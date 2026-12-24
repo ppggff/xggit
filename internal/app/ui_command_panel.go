@@ -205,12 +205,11 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 	if strings.HasPrefix(id, "theme.") {
 		p.values["target"] = a.prefs.Theme
 		p.values["path"] = ""
-		if a.themeEditor.Open {
-			p.values["name"] = a.themeEditor.Draft.Name
-			p.values["role"] = a.themeEditor.Role
-			p.values["color"] = a.themeEditor.Hex
-			if (id == "theme.export" || id == "theme.delete") && a.themeEditor.Draft.ID != "" {
-				p.values["target"] = a.themeEditor.Draft.ID
+		if a.themes.State.Open() {
+			var draft string
+			draft, p.values["name"], p.values["role"], p.values["color"] = a.themes.State.Edited()
+			if (id == "theme.export" || id == "theme.delete") && draft != "" {
+				p.values["target"] = draft
 			}
 		}
 	}

@@ -7,10 +7,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 )
 
 func TestPreviewPolishImageFitAndScrolling(t *testing.T) {
@@ -73,19 +74,19 @@ func TestPreviewPolishColorSearchAndKeyboard(t *testing.T) {
 		tt.Frame()
 	}
 	settleKeyboard(tt)
-	row, ok := tt.Find(a.themeEditor.Role)
-	if !ok || row.H < 15 || !tt.Focused("搜索颜色") || a.themeEditorScroll.Y == 0 {
-		t.Fatal("selected role clipped", a.themeEditor.Role, row)
+	row, ok := tt.Find(themeShown(a).Role)
+	if !ok || row.H < 15 || !tt.Focused("搜索颜色") || a.themes.Saved(a.themeHost()).Y == 0 {
+		t.Fatal("selected role clipped", themeShown(a).Role, row)
 	}
-	original := a.themeEditor.Draft.Colors["ui.Background"]
+	original := themeShown(a).Draft.Colors["ui.Background"]
 	for _, hex := range []string{original, strings.TrimPrefix(strings.ToUpper(original), "#"), original + "ff"} {
 		themeRun(t, a, "theme.filter", cmdexec.Args{Query: cmdexec.Text(hex)})
 		found := false
-		for _, role := range a.visibleThemeRoles() {
-			found = found || role.ID == "ui.Background"
+		for _, role := range themeReport(a).VisibleRoles {
+			found = found || role == "ui.Background"
 		}
 		if !found {
-			t.Fatal(hex, a.visibleThemeRoles())
+			t.Fatal(hex, themeReport(a).VisibleRoles)
 		}
 	}
 	themeRun(t, a, "theme.filter", cmdexec.Args{Query: cmdexec.Text("status.added")})
@@ -102,12 +103,12 @@ func TestPreviewPolishColorSearchAndKeyboard(t *testing.T) {
 	tt.Type("#12")
 	settleKeyboard(tt)
 	after, _ := tt.Find("保存并应用")
-	if a.themeEditorSnapshot().Valid || before.Y != after.Y || before.H == 0 {
+	if themeReport(a).Valid || before.Y != after.Y || before.H == 0 {
 		t.Fatal("validation moved controls", before, after)
 	}
 	themeRun(t, a, "theme.edit", cmdexec.Args{Role: "ui.Text", Color: original})
-	if !strings.Contains(themeWarnings(a.themeEditor.Draft), "正文 / 背景 1.00") {
-		t.Fatal(themeWarnings(a.themeEditor.Draft))
+	if !strings.Contains(themeWarning(themeShown(a).Draft), "正文 / 背景 1.00") {
+		t.Fatal(themeWarning(themeShown(a).Draft))
 	}
 }
 
@@ -257,7 +258,7 @@ func TestPreviewPolishSwatchInsideBorder(t *testing.T) {
 			a.refreshTheme()
 			themeRun(t, a, "theme.editor", cmdexec.Args{Target: base})
 			themeRun(t, a, "theme.filter", cmdexec.Args{Query: cmdexec.Text("status.added")})
-			tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.themeEditorView(c) }, 730, 490)
+			tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.themeEditorView(c) }, 730, 490)
 			settleKeyboard(tt)
 			const key = "status.added color"
 			box, ok := tt.Find(key)

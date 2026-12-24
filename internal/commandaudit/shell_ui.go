@@ -134,7 +134,7 @@ func shellHostSource(r *Report, rel string, file *ast.File) {
 		return true
 	})
 	guards := map[string][]string{
-		"consumeShellHeader": {"a.current() != f.owner", "f.token != a.shellHeaderToken(a.themeSummaries(f.locale))", "action.Token != f.token", "f.requests[action.Key]", "a.ExecuteUICommand"},
+		"consumeShellHeader": {"a.current() != f.owner", "f.token != a.shellHeaderToken(a.themeList(f.locale))", "action.Token != f.token", "f.requests[action.Key]", "a.ExecuteUICommand"},
 		"consumeShellStatus": {"f.token != a.shellStatusToken()", "action.Token != f.token", "f.requests[action.Key]", "a.shellProgressCurrent(f.progress, action.Key)", "a.ExecuteUICommand"},
 		"consumeShellLayout": {"f.owner != a.current()", "f.token != a.shellLayoutToken()", "action.Size > 10000", "f.requests[action.Key]", "a.ExecuteUICommand"},
 		"shellRoster":        {"s.commandEpoch", "a.repositoryCommandKey(s)", "%p"},

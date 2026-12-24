@@ -14,10 +14,12 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
+	"xggit/internal/colors"
 	"xggit/internal/gitread"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestEnglishCatalogCoversExplicitKeys(t *testing.T) {
@@ -123,9 +125,9 @@ func TestEnglishNavigationAndRepositoryData(t *testing.T) {
 		t.Fatal(got)
 	}
 	for _, theme := range []string{"", "gitweb"} {
-		a.theme = appTheme(theme)
+		a.colors = colors.New(theme, nil)
 		auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
-		tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.paletteView(c) }, 500, 500)
+		tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.paletteView(c) }, 500, 500)
 		tt.SetLocale("en")
 		if !tt.HasText("Repository") && !tt.HasText("History") {
 			t.Fatal(tt.Texts())
@@ -139,7 +141,7 @@ func TestEnglishReadingSurfacesAtCompactWidth(t *testing.T) {
 		a := navFixture()
 		a.prefs.Language = "en"
 		a.prefs.Theme = theme
-		a.theme = appTheme(theme)
+		a.colors = colors.New(theme, nil)
 		tt := ui.NewTester(a.view, 800, 650)
 		tt.SetLocale("en")
 		for _, label := range []string{"History", "Search", "Application menu", "Commit"} {

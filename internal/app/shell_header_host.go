@@ -5,8 +5,10 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/theme"
 	"xggit/internal/shellui"
 	"xggit/internal/shellview"
+	"xggit/internal/typeface"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -26,7 +28,7 @@ func (a *App) shellRoster() string {
 	}
 	return cmdkernel.Key(rows)
 }
-func (a *App) shellHeaderToken(themes []themeSummary) string {
+func (a *App) shellHeaderToken(themes []theme.Listed) string {
 	active := ""
 	detailsAvailable, detailsHidden := false, false
 	if s := a.current(); s != nil {
@@ -39,25 +41,23 @@ func (a *App) shellHeaderToken(themes []themeSummary) string {
 	if a.catalog.store != nil {
 		catalogRevision = a.catalog.store.Revision()
 	}
-	return cmdkernel.Key([]any{a.shellScene(), a.shellRoster(), a.sessions.Selection(), active, detailsAvailable, detailsHidden, a.prefs.Sidebar, a.prefs.SidebarHidden, a.maximizedDetail() != nil, a.prefs.ToolbarSlots, a.prefs.ToolbarOrder, a.prefs.ToolbarUsage, a.workspacePanelOpen(), a.prefs.Theme, a.themeEditor.Open, a.prefs.Language, themes, fmt.Sprintf("%p", a.catalog.store), catalogRevision, a.catalogChangeDisabled()})
+	return cmdkernel.Key([]any{a.shellScene(), a.shellRoster(), a.sessions.Selection(), active, detailsAvailable, detailsHidden, a.prefs.Sidebar, a.prefs.SidebarHidden, a.maximizedDetail() != nil, a.prefs.ToolbarSlots, a.prefs.ToolbarOrder, a.prefs.ToolbarUsage, a.workspacePanelOpen(), a.prefs.Theme, a.themes.State.Open(), a.prefs.Language, themes, fmt.Sprintf("%p", a.catalog.store), catalogRevision, a.catalogChangeDisabled()})
 }
 func (a *App) projectShellHeader(c *ui.Context, width float32) shellHeaderFrame {
-	themes := a.themeSummaries(c.Locale())
+	themes := a.themeList(c.Locale())
 	f := shellHeaderFrame{scene: a.shellScene(), token: a.shellHeaderToken(themes), locale: c.Locale(), owner: a.current(), requests: map[string]UICommandRequest{}}
+	paint := a.paint(c)
 	control := func(label, icon, id string, args cmdexec.Args, disabled bool) shellview.Control {
 		data, argumentKey := cmdexec.EncodeControlArgs(args)
 		key := id + ":" + argumentKey
 		if !disabled {
 			f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: id, Arguments: data, Source: "button"}
 		}
-		color := paletteIcon(c, icon, a)
-		if widgetDecorated(c, "icon", a) {
-			color = paletteWidget(c, "icon", a)
-		}
+		color := paint.Control(icon)
 		return shellview.Control{Key: key, Label: tr(c, label), Tooltip: tr(c, label), Icon: icon, Color: color, Disabled: disabled}
 	}
-	v := shellview.HeaderValues{Scene: f.scene, Token: f.token, Roster: a.shellRoster(), Width: width, Sidebar: a.prefs.Sidebar, SidebarHidden: a.sidebarHidden(), HasRepository: a.sessions.Len() > 0, Background: a.customThemeRegion(c.Theme(), "toolbar"), SidebarBackground: a.customThemeRegion(c.Theme(), "sidebar"), MenuDecorated: widgetDecorated(c, "action.border", a), MenuBorder: paletteWidget(c, "action.border", a)}
-	v.Font, v.FontSize = a.prefs.regionFont("chrome", "", 0)
+	v := shellview.HeaderValues{Scene: f.scene, Token: f.token, Roster: a.shellRoster(), Width: width, Sidebar: a.prefs.Sidebar, SidebarHidden: a.sidebarHidden(), HasRepository: a.sessions.Len() > 0, Background: a.colors.Region(c.Theme(), "toolbar"), SidebarBackground: a.colors.Region(c.Theme(), "sidebar"), MenuDecorated: paint.Decorated("action.border"), MenuBorder: paint.Widget("action.border")}
+	v.Font, v.FontSize = typeface.Of(a.prefs.Typefaces, "chrome", "", 0)
 	repos := []shellview.Repository{}
 	repoLabels := repositoryLabels(a.sessions)
 	for _, s := range a.sessions.All() {
@@ -122,10 +122,7 @@ func (a *App) projectShellHeader(c *ui.Context, width float32) shellHeaderFrame 
 		}
 	}
 	v.Details = control(detailLabel, "detail", "layout.panel", detailArgs, !detailEnabled)
-	v.Menu = shellview.Control{Key: "app-menu", Label: tr(c, "应用菜单"), Tooltip: tr(c, "应用菜单"), Icon: "more", Color: paletteIcon(c, "more", a)}
-	if widgetDecorated(c, "icon", a) {
-		v.Menu.Color = paletteWidget(c, "icon", a)
-	}
+	v.Menu = shellview.Control{Key: "app-menu", Label: tr(c, "应用菜单"), Tooltip: tr(c, "应用菜单"), Icon: "more", Color: paint.Control("more")}
 	order := []shellview.Order{}
 	for _, item := range a.fixedToolbarActions() {
 		order = append(order, shellview.Order{ID: item.ID, Recent: item.Recent})
@@ -188,11 +185,11 @@ func (a *App) projectShellHeader(c *ui.Context, width float32) shellHeaderFrame 
 	return f
 }
 func (a *App) consumeShellHeader(f shellHeaderFrame, report shellui.Report) error {
-	if a.closing || a.current() != f.owner || f.scene != a.shellScene() || f.token != a.shellHeaderToken(a.themeSummaries(f.locale)) || report.Scene != f.scene || report.Token != f.token {
+	if a.closing || a.current() != f.owner || f.scene != a.shellScene() || f.token != a.shellHeaderToken(a.themeList(f.locale)) || report.Scene != f.scene || report.Token != f.token {
 		return fmt.Errorf("原仓库标题栏场景已变化")
 	}
 	for _, action := range report.Actions {
-		if action.Scene != f.scene || action.Token != f.token || action.Source != "button" && action.Source != "menu" || a.current() != f.owner || f.token != a.shellHeaderToken(a.themeSummaries(f.locale)) {
+		if action.Scene != f.scene || action.Token != f.token || action.Source != "button" && action.Source != "menu" || a.current() != f.owner || f.token != a.shellHeaderToken(a.themeList(f.locale)) {
 			return fmt.Errorf("原标题栏意图已失效")
 		}
 		request, ok := f.requests[action.Key]

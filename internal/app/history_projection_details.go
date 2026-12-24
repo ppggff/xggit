@@ -2,11 +2,12 @@ package app
 
 import (
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"slices"
 	"strings"
 	"xggit/internal/cmdexec"
 	"xggit/internal/historyview"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func (a *App) historyDetails(f *historyFrame, c *ui.Context, v *historyview.Values, palette historyLanePalette) {
@@ -75,11 +76,8 @@ func (a *App) historyBadgeValues(c *ui.Context, values []refBadge) []historyview
 		if badge.upstream != "" {
 			kind = "tracking"
 		}
-		bg, fg := badgeColors(kind)
-		if !c.Theme().Dark {
-			bg, fg = lightBadgeColors(kind)
-		}
-		out = append(out, historyview.Badge{Key: badge.historyKey(), Label: badgeLabel(badge), Icon: map[string]string{"tag": "tag", "branch": "branch", "remote": "remote"}[kind], Tooltip: badgeDescription(badge, c.Locale()), Background: a.themeColor("ref."+kind+".background", bg), Color: a.themeColor("ref."+kind+".text", fg)})
+		background, color := a.colors.Badge(kind, c.Theme().Dark)
+		out = append(out, historyview.Badge{Key: badge.historyKey(), Label: badgeLabel(badge), Icon: map[string]string{"tag": "tag", "branch": "branch", "remote": "remote"}[kind], Tooltip: badgeDescription(badge, c.Locale()), Background: background, Color: color})
 	}
 	return out
 }

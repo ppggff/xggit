@@ -2,7 +2,6 @@ package app
 
 import (
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"maps"
 	"reflect"
 	"slices"
@@ -10,6 +9,8 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func historyGraphFocus(commits []gitread.Commit, cursor string) map[string]bool {
@@ -39,7 +40,7 @@ func TestGraphNodeSelectDoesNotFoldOrChangeScope(t *testing.T) {
 	a, p, merge, side, wait := historyGraphFixture(t)
 	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{side}, Cursor: side})
 	before := captureInputs(p)
-	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.historyView(c, a.current(), p) }, 950, 550)
+	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.historyView(c, a.current(), p) }, 950, 550)
 	_, ok := tt.Find("Merge graph-side")
 	if !ok {
 		t.Fatal("missing row")

@@ -9,10 +9,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestDirectoryReadContinuationsRetainOwnerBindingAndFacts(t *testing.T) {
@@ -177,7 +178,7 @@ func TestDirectoryRetryNativeCommandAndFailureDoNotReplaceReader(t *testing.T) {
 	if err = os.WriteFile(object, data, 0444); err != nil {
 		t.Fatal(err)
 	}
-	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.filesView(c, p) }, 500, 140)
+	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.filesView(c, p) }, 500, 140)
 	if err = tt.Click("重试目录"); err != nil {
 		t.Fatal(err)
 	}

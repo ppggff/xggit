@@ -2,9 +2,10 @@ package app
 
 import (
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"strings"
 	"testing"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestBranchNameRuneBoundariesAndSiblingFocus(t *testing.T) {
@@ -67,7 +68,7 @@ func BenchmarkSidebarFrame(b *testing.B) {
 				s.current().id = "primary"
 				var count int
 				tt := ui.NewTester(func(c *ui.Context) {
-					c.SetTheme(a.theme)
+					c.SetTheme(a.colors.Theme())
 					var f navigationFrame
 					if render {
 						f, _ = a.renderSidebar(c, s)

@@ -2,11 +2,12 @@ package app
 
 import (
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"strings"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/searchview"
+
+	"github.com/egoist/mygo/ui"
 )
 
 type searchFrame struct {
@@ -208,8 +209,9 @@ func (a *App) projectSearch(c *ui.Context, s *session, p *page) searchFrame {
 	}
 	v.ClearRecords = f.control(fmt.Sprintf("%s (%d)", text("清除未收藏记录"), recent), "", "search.record.manage", cmdexec.Args{Mode: "clear-recent"}, !v.CanClearRecords, false)
 	v.ClearRecords.Scope = cmdkernel.Key(a.prefs.Searches[recordKey(p.repo)])
-	bg, fg := searchThemeColors(c.Theme().Dark)
-	style := searchview.Style{WrapContext: a.prefs.SearchContextWrap, HashLength: hashLength(a.prefs.HashLength), ContextFont: a.prefs.Font, ContextFontSize: a.prefs.FontSize, InputDecorated: widgetDecorated(c, "input.border", a), InputBorder: paletteWidget(c, "input.border", a), MatchBackground: a.themeColor("search.match.background", bg), MatchText: a.themeColor("search.match.text", fg)}
+	background, foreground := a.colors.Match(c.Theme().Dark)
+	paint := a.paint(c)
+	style := searchview.Style{WrapContext: a.prefs.SearchContextWrap, HashLength: hashLength(a.prefs.HashLength), ContextFont: a.prefs.Font, ContextFontSize: a.prefs.FontSize, InputDecorated: paint.Decorated("input.border"), InputBorder: paint.Widget("input.border"), MatchBackground: background, MatchText: foreground}
 	reading := searchview.Reading{Version: p.searchReadingVersion, LayoutVersion: a.tabLayouts[p.kind].revision, Position: p.searchPosition, ContextX: p.searchContextX, ContextY: p.searchContextY, Split: a.layoutSize("search-results", p)}
 	if displayed.id != "" {
 		reading.ContextX, reading.ContextY = displayed.x, displayed.y

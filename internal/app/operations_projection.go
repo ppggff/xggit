@@ -2,12 +2,13 @@ package app
 
 import (
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"time"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/diagnostic"
 	"xggit/internal/operation"
 	"xggit/internal/operationsview"
+
+	"github.com/egoist/mygo/ui"
 )
 
 type operationsFrame struct {
@@ -41,8 +42,9 @@ func (a *App) operationsProjection(c *ui.Context) operationsFrame {
 	state := a.operationsUIState()
 	t := func(key string) string { return localize(c.Locale(), key) }
 	v := operationsview.Values{NoRowHover: a.prefs.noListHover("operations"), Scene: a.operationsScene(), Token: state.Token, Query: state.Query, QueryLifetime: a.textLifetime("operations/filter"), Result: state.Result, ResultLabel: t(operationResultLabel(state.Result)), Open: state.Open, RepoOnly: state.Scope == "repository", Recording: state.Recording, SaveFailure: state.Failure != "", Reading: a.operationsReadingValue()}
-	v.MenuDecorated, v.MenuBorder = widgetDecorated(c, "action.border", a), paletteWidget(c, "action.border", a)
-	v.InputDecorated, v.InputBorder = widgetDecorated(c, "input.border", a), paletteWidget(c, "input.border", a)
+	paint := a.paint(c)
+	v.MenuDecorated, v.MenuBorder = paint.Decorated("action.border"), paint.Widget("action.border")
+	v.InputDecorated, v.InputBorder = paint.Decorated("input.border"), paint.Widget("input.border")
 	for _, redo := range []bool{false, true} {
 		cmd, reason := a.undoReady(f.owner, redo)
 		label, kind := "撤销", "undo"
@@ -156,10 +158,7 @@ func (a *App) operationsProjection(c *ui.Context) operationsFrame {
 	}
 	icons := []operationsview.Icon{}
 	for _, name := range []string{"close", "copy"} {
-		color := paletteIcon(c, name, a)
-		if widgetDecorated(c, "icon", a) {
-			color = paletteWidget(c, "icon", a)
-		}
+		color := paint.Control(name)
 		icons = append(icons, operationsview.Icon{Name: name, Image: appIcons[name], Color: color})
 	}
 	labels := map[string]string{}

@@ -224,7 +224,7 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 		v.EmptyText = text("此类型没有渲染预览，请查看源码")
 	}
 	for name, image := range appIcons {
-		v.Icons = append(v.Icons, filebodyview.Icon{Name: name, Image: image, Color: paletteIcon(c, name, a)})
+		v.Icons = append(v.Icons, filebodyview.Icon{Name: name, Image: image, Color: a.paint(c).Icon(name)})
 	}
 	f.model = f.model.WithSurface(v)
 	return f, nil
@@ -292,7 +292,7 @@ func (a *App) projectArtifactSurface(c *ui.Context, f fileBodyFrame) fileBodyFra
 		v.Message = tr(c, p.message)
 	}
 	for name, image := range appIcons {
-		v.Icons = append(v.Icons, filebodyview.Icon{Name: name, Image: image, Color: paletteIcon(c, name, a)})
+		v.Icons = append(v.Icons, filebodyview.Icon{Name: name, Image: image, Color: a.paint(c).Icon(name)})
 	}
 	f.model = f.model.WithSurface(v)
 	return f

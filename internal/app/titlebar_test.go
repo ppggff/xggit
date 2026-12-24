@@ -1,21 +1,23 @@
 package app
 
 import (
-	"github.com/egoist/mygo/ui"
 	"testing"
+	"xggit/internal/colors"
 	"xggit/internal/gitread"
 	"xggit/internal/shellui"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestTitleBarRespectsNativeControlsAndRepoActions(t *testing.T) {
 	a := navFixture()
-	a.theme = appTheme("")
+	a.colors = colors.New("", nil)
 	a.prefs.Language = "en"
 	a.sessions.Append(&session{repo: &gitread.Repo{Path: "/second", Common: "/second/.git"}})
 	second := a.sessions.At(1)
 	second.pages = workspacenav.Of(newPage(second.repo, "历史", "history"))
-	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.titleBarView(c, 1000) }, 1000, 200)
+	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.titleBarView(c, 1000) }, 1000, 200)
 	tt.SetLocale("en")
 	tt.SetTitleBar(ui.TitleBar{Left: 90, Right: 120, Height: 42})
 	bar, ok := tt.Find("Repository and app toolbar")
@@ -52,9 +54,9 @@ func TestTitleBarRespectsNativeControlsAndRepoActions(t *testing.T) {
 func TestTitleBarCompactLayoutKeepsActions(t *testing.T) {
 	for _, theme := range []string{"", "gitweb"} {
 		a := navFixture()
-		a.theme = appTheme(theme)
+		a.colors = colors.New(theme, nil)
 		a.sessions.Append(&session{repo: &gitread.Repo{Path: "/second", Common: "/second/.git"}})
-		tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.titleBarView(c, 600) }, 600, 200)
+		tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.titleBarView(c, 600) }, 600, 200)
 		tt.SetLocale("en")
 		tt.SetTitleBar(ui.TitleBar{Left: 90, Height: 38})
 		for _, label := range []string{"Application menu", "Open", "Quick navigation"} {
@@ -68,7 +70,7 @@ func TestTitleBarCompactLayoutKeepsActions(t *testing.T) {
 
 func TestNativeCompactBandCentersControls(t *testing.T) {
 	a := navFixture()
-	a.theme = appTheme("")
+	a.colors = colors.New("", nil)
 	for _, height := range []float32{0, 28, 32, 42} {
 		tt := ui.NewTester(func(c *ui.Context) { a.titleBarView(c, 1000) }, 1000, 160)
 		tt.SetTitleBar(ui.TitleBar{Left: 69, Height: height})

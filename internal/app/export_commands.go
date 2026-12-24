@@ -34,13 +34,27 @@ type fileExportIntent struct {
 
 func exportOf(e *cmdexec.Execution) *fileExportIntent { return cmdexec.ValueOf[fileExportIntent](e) }
 
+// unusedPath checks a file that is to be written without asking: nobody has
+// agreed to replace one that is there.
+func unusedPath(path string) error {
+	if path == "" {
+		return nil
+	}
+	if !filepath.IsAbs(path) {
+		return fmt.Errorf("导出路径须为绝对路径")
+	}
+	if _, err := os.Lstat(path); err == nil {
+		return fmt.Errorf("导出文件已存在，请使用保存对话框确认替换")
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+	return nil
+}
+
 func fileExportCommand(id string) bool {
-	return id == "results.export" || id == "artifact.export" || id == "theme.export"
+	return id == "results.export" || id == "artifact.export"
 }
 func (a *App) resolveFileExport(id string, args cmdexec.Args) (*fileExportIntent, error) {
-	if id == "theme.export" {
-		return a.resolveThemeExport(args)
-	}
 	if a.closing || a.exportJob.Busy || a.chooseJob.Busy {
 		return nil, fmt.Errorf("请等待当前保存任务结束或先取消")
 	}

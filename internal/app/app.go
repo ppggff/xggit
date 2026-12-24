@@ -20,6 +20,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/collaborationui"
+	"xggit/internal/colors"
 	"xggit/internal/commandui"
 	"xggit/internal/connectionui"
 	"xggit/internal/detailui"
@@ -34,6 +35,7 @@ import (
 	"xggit/internal/feature/restart"
 	"xggit/internal/feature/sidebar"
 	"xggit/internal/feature/tag"
+	"xggit/internal/feature/theme"
 	"xggit/internal/feature/updates"
 	"xggit/internal/filebodyui"
 	"xggit/internal/filebodyview"
@@ -61,8 +63,10 @@ import (
 	"xggit/internal/settingsview"
 	"xggit/internal/shellui"
 	"xggit/internal/stdwidgets"
+	"xggit/internal/themeedit"
 	"xggit/internal/themeui"
 	"xggit/internal/titlebar"
+	"xggit/internal/typeface"
 	"xggit/internal/updatesui"
 	"xggit/internal/viewstate"
 	"xggit/internal/workspacenav"
@@ -90,7 +94,7 @@ type prefs struct {
 	OpenSessions             []savedSession
 	ActiveRepo               string
 	Font                     string
-	CustomThemes             map[string]customTheme
+	CustomThemes             map[string]themeedit.Definition
 	Theme                    string
 	SidebarHidden            bool
 	HoverModifier            string
@@ -241,24 +245,12 @@ type App struct {
 	pathInput                                        string
 	error                                            string
 	saveMu                                           sync.Mutex
-	themeEditor                                      themeEditorState
-	themeImportEpoch                                 uint64
-	themeInputSession                                uint64
-	themeRoleInputSession                            uint64
-	themeImportJob                                   uint64
-	themeEditorScroll                                struct {
-		X, Y    float32
-		Version uint64
-	}
-	themeUI           *themeui.Runtime
-	themeReadingScene string
-	themeFocusHex     uint64
-	themeNotice       string
-	themeNoticeToken  string
-	systemDark        bool
-	themeBase         *ui.Theme
-	theme             *ui.Theme
-	closing           bool
+	themes                                           theme.Engine
+	themeUI                                          *themeui.Runtime
+	themeReadingScene                                string
+	systemDark                                       bool
+	colors                                           colors.Palette // of the theme in use, made by refreshTheme
+	closing                                          bool
 }
 type session struct {
 	enrichmentPaused        bool
@@ -512,14 +504,14 @@ func (a *App) load() {
 	if a.prefs.Theme == "dark" {
 		a.prefs.Theme = ""
 	}
-	if a.prefs.Theme != "system" && !builtinTheme(a.prefs.Theme) {
-		if _, ok := a.savedTheme(a.prefs.Theme); !ok {
+	if a.prefs.Theme != "system" && !colors.Known(a.prefs.Theme) {
+		if _, ok := theme.Own(a.prefs.CustomThemes, a.prefs.Theme); !ok {
 			a.prefs.Theme = ""
 			a.error = a.tr("主题不可用，已回退到默认主题")
 		}
 	}
 	a.prefs.FontSize = max(9, min(30, a.prefs.FontSize))
-	a.prefs.Typefaces = normalizeInterfaceFonts(a.prefs.Typefaces)
+	a.prefs.Typefaces = typeface.Normalize(a.prefs.Typefaces)
 	a.prefs.TabSize = max(1, min(16, a.prefs.TabSize))
 	a.prefs.ToolbarSlots = titlebar.SlotCount(a.prefs.ToolbarSlots)
 	a.prefs.ToolbarUsage = titlebar.Normalize(toolbarCommandIDs(), a.prefs.ToolbarUsage)
@@ -905,7 +897,7 @@ func Run(paths []string) error {
 		if !a.resume.blocked {
 			mygo.App.SetWindowStateStore(workspaceWindowStore{filepath.Join(workspacePath(), "window.json")})
 		}
-		a.win = mygo.NewWindow(mygo.WindowOptions{Title: a.tr("xggit — 只读 Git 浏览器"), Width: 1380, Height: 920, StateKey: "main", TitleBarStyle: mygo.TitleBarHidden, TitleBarHeight: 38, BackgroundColor: themeHex(a.customThemeRegion(a.theme, "toolbar")), Content: ui.View(a.view)})
+		a.win = mygo.NewWindow(mygo.WindowOptions{Title: a.tr("xggit — 只读 Git 浏览器"), Width: 1380, Height: 920, StateKey: "main", TitleBarStyle: mygo.TitleBarHidden, TitleBarHeight: 38, BackgroundColor: a.windowBackground(), Content: ui.View(a.view)})
 		a.startExternalMonitor()
 		offAppearance := mygo.Theme.OnUpdated(func() {
 			a.win.Update(func() {

@@ -1,13 +1,15 @@
 package app
 
 import (
-	"github.com/egoist/mygo/ui"
 	"path/filepath"
 	"strings"
 	"xggit/internal/blamestate"
 	"xggit/internal/blameview"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/typeface"
+
+	"github.com/egoist/mygo/ui"
 )
 
 type blameFrame struct {
@@ -38,8 +40,8 @@ func (a *App) projectBlame(c *ui.Context, s *session, p *page) blameFrame {
 	if !values.OpenDisabled {
 		values.OpenDisabled = !blamestate.Navigable(lines[row].OID)
 	}
-	font, size := a.prefs.regionFont("blame", a.prefs.Font, a.prefs.FontSize)
-	options := blameview.Options{Wrap: a.prefs.BlameWrap, Font: font, FontSize: size, TabSize: a.prefs.TabSize, HashLength: hashLength(a.prefs.HashLength), ShowWhitespace: a.effectiveReadingOptions(p).ShowWhitespace, Theme: *a.customCodeTheme(c), UpIcon: appIcons["up"], DownIcon: appIcons["down"]}
+	font, size := typeface.Of(a.prefs.Typefaces, "blame", a.prefs.Font, a.prefs.FontSize)
+	options := blameview.Options{Wrap: a.prefs.BlameWrap, Font: font, FontSize: size, TabSize: a.prefs.TabSize, HashLength: hashLength(a.prefs.HashLength), ShowWhitespace: a.effectiveReadingOptions(p).ShowWhitespace, Theme: *a.colors.Code(c.Theme()), UpIcon: appIcons["up"], DownIcon: appIcons["down"]}
 	columns := historyColumnValues(a.tabLayouts[p.kind].Primary)
 	reading := blameview.Reading{Version: p.blame.Version(), LayoutVersion: a.tabLayouts[p.kind].revision, Position: p.blame.Position(), Order: columns.Order}
 	for _, w := range columns.Widths {

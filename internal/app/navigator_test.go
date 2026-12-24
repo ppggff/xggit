@@ -7,11 +7,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/colors"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func navFixture() *App {
@@ -124,7 +126,7 @@ func TestNavigatorKeyboardCancelHoverAndIME(t *testing.T) {
 	a := &App{prefs: defaults()}
 	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
 	a.navigator.source = []navCandidate{{ID: "a", Kind: "command", Title: "Alpha settings 测试", Command: "settings", Default: true}, {ID: "b", Kind: "command", Title: "Beta settings 测试", Command: "settings", Default: true}}
-	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(appTheme("")); a.paletteView(c) }, 900, 650)
+	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(colors.Theme("")); a.paletteView(c) }, 900, 650)
 	tt.Key(0, ui.KeyDown)
 	if a.navigator.row != 1 {
 		t.Fatalf("Down did not select second candidate: %d, error=%s, records=%+v", a.navigator.row, a.error, a.operationStore().Snapshot())
@@ -267,7 +269,7 @@ func TestNavigatorMouseDoesNotNavigateBeforeClick(t *testing.T) {
 	a := &App{prefs: defaults()}
 	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
 	a.navigator.source = []navCandidate{{ID: "a", Kind: "command", Title: "Alpha", Command: "settings", Default: true}, {ID: "b", Kind: "command", Title: "Beta", Command: "settings", Default: true}}
-	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(appTheme("gitweb")); a.paletteView(c) }, 900, 650)
+	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(colors.Theme("gitweb")); a.paletteView(c) }, 900, 650)
 	rect, ok := tt.Find("Beta · 命令")
 	if !ok {
 		t.Fatal("missing candidate")
@@ -295,7 +297,7 @@ func TestNavigatorTypingKeepsBestCandidateSelected(t *testing.T) {
 	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
 	a.navigator.source = []navCandidate{{ID: "a", Kind: "command", Title: "Alpha", Command: "settings", Default: true}, {ID: "b", Kind: "command", Title: "Beta", Command: "settings", Default: true}}
 	a.navigator.sourceIncludesCommits = true
-	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(appTheme("")); a.paletteView(c) }, 900, 650)
+	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(colors.Theme("")); a.paletteView(c) }, 900, 650)
 	tt.Type("Beta")
 	if a.navigator.row != 0 || len(a.navigator.results) != 1 || a.navigator.selectedID != "b" {
 		t.Fatalf("filter lost selection: row %d, id %s", a.navigator.row, a.navigator.selectedID)
@@ -366,7 +368,7 @@ func TestNavigatorNarrowPanelRemainsInsideWindow(t *testing.T) {
 		a := &App{prefs: defaults()}
 		auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
 		a.navigator.source = []navCandidate{{ID: "long", Kind: "branch", Title: strings.Repeat("很长的分支名称/", 10), Detail: strings.Repeat("worktree/path/", 20), Default: true}}
-		tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(appTheme(theme)); a.paletteView(c) }, 340, 500)
+		tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(colors.Theme(theme)); a.paletteView(c) }, 340, 500)
 		tt.Frame()
 		for _, label := range []string{"快速跳转输入", "跳转类型", "跳转候选"} {
 			r, ok := tt.Find(label)

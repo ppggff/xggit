@@ -2,11 +2,13 @@ package app
 
 import (
 	"fmt"
-	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/editor"
 	"testing"
+	"xggit/internal/colors"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
 )
 
 func TestFileStatsIgnoreHeadersAndNoNewlineMarker(t *testing.T) {
@@ -92,7 +94,7 @@ func TestFileColumnsFitCountsAndGiveRoomToNames(t *testing.T) {
 			p.buildTree()
 			a.sessions = workspacenav.Of(&session{repo: p.repo, pages: workspacenav.Of(p)})
 			tt := ui.NewTester(func(c *ui.Context) {
-				c.SetTheme(appTheme(theme))
+				c.SetTheme(colors.Theme(theme))
 				a.filesView(c, p)
 			}, 270, 240)
 			tt.Frame()

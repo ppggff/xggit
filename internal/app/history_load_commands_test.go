@@ -1,18 +1,17 @@
 package app
 
-import "xggit/internal/stdwidgets"
-
 import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
 	"testing"
 	"time"
-
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
+	"xggit/internal/stdwidgets"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func historyLoadFixture(t *testing.T) (*App, *page, func(cmdexec.Result) cmdexec.Result) {
@@ -353,7 +352,7 @@ func TestWorktreeActivationExplicitPageAndLaterTabKeepsForeground(t *testing.T) 
 func TestReadEntryButtonsUseStableCommands(t *testing.T) {
 	t.Run("history", func(t *testing.T) {
 		a, p, wait := historyLoadFixture(t)
-		tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.historyView(c, a.current(), p) }, 900, 600)
+		tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.historyView(c, a.current(), p) }, 900, 600)
 		if err := tt.Click("加载更多"); err != nil {
 			t.Fatal(err)
 		}
@@ -372,7 +371,7 @@ func TestReadEntryButtonsUseStableCommands(t *testing.T) {
 			t.Fatal(err, string(out))
 		}
 		p.module = &gitread.SubmoduleInfo{Initialized: true, HasRecorded: true, Path: "child", LocalPath: dir}
-		tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.fileView(c, a.current(), p) }, 700, 400)
+		tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.fileView(c, a.current(), p) }, 700, 400)
 		if err := tt.Click("打开本地子模块"); err != nil {
 			t.Fatal(err)
 		}

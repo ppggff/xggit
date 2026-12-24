@@ -240,7 +240,7 @@ func TestCommandLibraryNativeStyleControlsAndLayout(t *testing.T) {
 					a.refreshTheme()
 					auxiliaryRun(t, a, "commands.library.open", cmdexec.Args{Target: "history.scope"})
 					auxiliaryRun(t, a, "commands.library.filter", cmdexec.Args{Query: cmdexec.Text("history.scope")})
-					tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.commandLibraryView(c) }, width, height)
+					tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.commandLibraryView(c) }, width, height)
 					tt.SetLocale(locale)
 					label := localize(locale, "打开参数表单")
 					r, ok := tt.Find(label)

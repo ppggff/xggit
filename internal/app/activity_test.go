@@ -291,7 +291,7 @@ func TestActivityPaintOnlyAnimationAndReducedMotion(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	a.refreshTheme()
 	builds := 0
-	tt := ui.NewTester(func(c *ui.Context) { builds++; c.SetTheme(a.theme); a.titleBarView(c, 1000) }, 1000, 300)
+	tt := ui.NewTester(func(c *ui.Context) { builds++; c.SetTheme(a.colors.Theme()); a.titleBarView(c, 1000) }, 1000, 300)
 	tt.SetTitleBar(ui.TitleBar{Left: 69, Height: 32})
 	settleKeyboard(tt)
 	phase := a.activity.view.Metrics().Phase
@@ -380,7 +380,7 @@ func TestActivityCompactGeometryAndPopover(t *testing.T) {
 				a := navFixture()
 				a.refreshTheme()
 				a.prefs.SidebarHidden = hidden
-				tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.titleBarView(c, float32(width)) }, width, 360)
+				tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.titleBarView(c, float32(width)) }, width, 360)
 				tt.SetLocale(locale)
 				tt.SetTitleBar(ui.TitleBar{Left: 69, Right: 0, Height: 32})
 				settleKeyboard(tt)
@@ -444,7 +444,7 @@ func TestActivityUpdateBadgeLeavesTitleBarGeometryAndParticlesInPlace(t *testing
 	for _, width := range []int{360, 480, 1100} {
 		a := navFixture()
 		a.refreshTheme()
-		tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.titleBarView(c, float32(width)) }, width, 240)
+		tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.titleBarView(c, float32(width)) }, width, 240)
 		tt.SetTitleBar(ui.TitleBar{Left: 69, Height: 32})
 		tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 		settleKeyboard(tt)

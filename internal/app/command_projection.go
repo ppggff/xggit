@@ -6,13 +6,13 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/editor"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/commanddefs"
 	"xggit/internal/commandview"
 	"xggit/internal/feature"
+
+	"github.com/egoist/mygo/ui"
 )
 
 type commandFrame struct {
@@ -64,11 +64,7 @@ func (a *App) projectCommandBody(c *ui.Context, ed *commandText, args cmdexec.Ar
 	if err != nil || mount.document != ed {
 		return commandview.Body{}
 	}
-	theme := editor.Theme{}
-	if codeTheme := a.customCodeTheme(c); codeTheme != nil {
-		theme = *codeTheme
-	}
-	body := commandview.Body{WrapOutput: a.prefs.CommandOutputWrap, Identity: mount.identity, Lifetime: mount.lifetime, Source: mount.args.Source, Text: ed.index.String(), Label: localize(c.Locale(), "命令结果 JSON"), FontFamily: "monospace", FontSize: 11, TabSize: a.prefs.TabSize, ReadingVersion: readingVersion, ResetSerial: reset, Loaded: true, ReadOnly: args.Scope == "command-output", Reading: mount.reading, Theme: theme, BodyFocusSerial: focus, Reveal: reveal}
+	body := commandview.Body{WrapOutput: a.prefs.CommandOutputWrap, Identity: mount.identity, Lifetime: mount.lifetime, Source: mount.args.Source, Text: ed.index.String(), Label: localize(c.Locale(), "命令结果 JSON"), FontFamily: "monospace", FontSize: 11, TabSize: a.prefs.TabSize, ReadingVersion: readingVersion, ResetSerial: reset, Loaded: true, ReadOnly: args.Scope == "command-output", Reading: mount.reading, Theme: *a.colors.Code(c.Theme()), BodyFocusSerial: focus, Reveal: reveal}
 	body.FindKey, body.GoToKey = commandReaderFieldKey(mount.args, "find"), commandReaderFieldKey(mount.args, "goto")
 	if a.readerFocus.Token == body.Identity {
 		body.FocusKind, body.FocusSerial = a.readerFocus.Kind, a.readerFocus.Serial
@@ -83,7 +79,8 @@ func (a *App) commandProjection(c *ui.Context, library bool) commandFrame {
 	f := commandFrame{run: a.commandRun(), library: library, store: a.commands.definitions.store}
 	t := func(key string) string { return localize(c.Locale(), key) }
 	values := commandview.Values{}
-	values.Style = commandview.Style{MenuDecorated: widgetDecorated(c, "action.border", a), InputDecorated: widgetDecorated(c, "input.border", a), PrimaryDecorated: widgetDecorated(c, "primary", a), MenuBorder: paletteWidget(c, "action.border", a), InputBorder: paletteWidget(c, "input.border", a), PrimaryBackground: paletteWidget(c, "primary.background", a), PrimaryHover: paletteWidget(c, "primary.hover", a), PrimaryPressed: paletteWidget(c, "primary.pressed", a), PrimaryText: paletteWidget(c, "primary.text", a)}
+	paint := a.paint(c)
+	values.Style = commandview.Style{MenuDecorated: paint.Decorated("action.border"), InputDecorated: paint.Decorated("input.border"), PrimaryDecorated: paint.Decorated("primary"), MenuBorder: paint.Widget("action.border"), InputBorder: paint.Widget("input.border"), PrimaryBackground: paint.Widget("primary.background"), PrimaryHover: paint.Widget("primary.hover"), PrimaryPressed: paint.Widget("primary.pressed"), PrimaryText: paint.Widget("primary.text")}
 	if library {
 		f.session = a.commands.library.panelSession
 		a.projectCommandLibrary(c, &f, &values)
@@ -102,10 +99,7 @@ func (a *App) commandProjection(c *ui.Context, library bool) commandFrame {
 	}
 	icons := []commandview.Icon{}
 	for _, name := range []string{"toc", "copy", "close", "plus", "search", "code", "collapse", "expand", "run", "up", "down"} {
-		color := paletteIcon(c, name, a)
-		if widgetDecorated(c, "icon", a) {
-			color = paletteWidget(c, "icon", a)
-		}
+		color := paint.Control(name)
 		icons = append(icons, commandview.Icon{Name: name, Image: appIcons[name], Color: color})
 	}
 	labels := map[string]string{}

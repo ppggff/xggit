@@ -11,11 +11,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/commanddefs"
 	"xggit/internal/feature"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func definitionFixture(t *testing.T) (*App, *page, string) {
@@ -323,7 +324,7 @@ func TestDefinitionEditorControlsAndLayout(t *testing.T) {
 					a.prefs.Language, a.prefs.Theme = locale, theme
 					a.refreshTheme()
 					createDefinition(t, a, "composite")
-					tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.commandLibraryView(c) }, width, height)
+					tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.commandLibraryView(c) }, width, height)
 					tt.SetLocale(locale)
 					if r, ok := tt.Find(localize(locale, "保存定义")); !ok || r.X < 0 || r.X+r.W > float32(width) || r.Y+r.H > float32(height) {
 						t.Fatal("save clipped", r)

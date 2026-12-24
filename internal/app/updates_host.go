@@ -13,6 +13,7 @@ import (
 )
 
 func (a *App) updatesPanel(c *ui.Context) updates.Panel {
+	paint := a.paint(c)
 	return a.updates.Panel(a.updatesHost(), updates.Frame{
 		Text: func(key string) string { return localize(c.Locale(), key) },
 		Disabled: func(command string) string {
@@ -21,9 +22,9 @@ func (a *App) updatesPanel(c *ui.Context) updates.Panel {
 		},
 		Restart: updates.Action{Command: "app.restart", Arguments: cmdexec.EncodeArgs(cmdexec.Args{ProjectionToken: a.restarts.Token(a.restartHost())})},
 		Style: updatesview.Values{
-			PrimaryDecorated:  widgetDecorated(c, "primary", a),
-			PrimaryBackground: paletteWidget(c, "primary.background", a), PrimaryHover: paletteWidget(c, "primary.hover", a),
-			PrimaryPressed: paletteWidget(c, "primary.pressed", a), PrimaryText: paletteWidget(c, "primary.text", a),
+			PrimaryDecorated:  paint.Decorated("primary"),
+			PrimaryBackground: paint.Widget("primary.background"), PrimaryHover: paint.Widget("primary.hover"),
+			PrimaryPressed: paint.Widget("primary.pressed"), PrimaryText: paint.Widget("primary.text"),
 		},
 	})
 }

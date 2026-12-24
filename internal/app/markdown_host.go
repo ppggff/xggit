@@ -5,10 +5,11 @@ import (
 	"math"
 	"strconv"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/markdownui"
 	"xggit/internal/markdownview"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // This host adapter constructs detached values. No page, session, App method
@@ -50,12 +51,13 @@ func (a *App) markdownOwner(p *page) markdownview.Owner {
 }
 
 func (a *App) markdownStyle(c *ui.Context) markdownui.Style {
-	v := markdownui.Style{Outline: paletteIcon(c, "toc", a), Copy: paletteIcon(c, "copy", a), Decorated: widgetDecorated(c, "input.border", a)}
+	paint := a.paint(c)
+	v := markdownui.Style{Outline: paint.Icon("toc"), Copy: paint.Icon("copy"), Decorated: paint.Decorated("input.border")}
 	if v.Decorated {
-		v.InputBorder = paletteWidget(c, "input.border", a)
+		v.InputBorder = paint.Widget("input.border")
 	}
-	if widgetDecorated(c, "icon", a) {
-		v.Outline, v.Copy = paletteWidget(c, "icon", a), paletteWidget(c, "icon", a)
+	if paint.Decorated("icon") {
+		v.Outline, v.Copy = paint.Widget("icon"), paint.Widget("icon")
 	}
 	return v
 }

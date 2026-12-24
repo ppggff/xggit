@@ -2,24 +2,26 @@ package app
 
 import (
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"strings"
 	"testing"
+	"xggit/internal/colors"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestRepositoryOverflowKeepsAppActionsInsideWindow(t *testing.T) {
 	for _, width := range []int{757, 1000, 1380} {
 		a := navFixture()
-		a.theme = appTheme("")
+		a.colors = colors.New("", nil)
 		for i := 0; i < 8; i++ {
 			path := fmt.Sprintf("/repo-%d-with-a-long-descriptive-name", i)
 			repo := &gitread.Repo{Path: path, Common: path + "/.git"}
 			a.sessions.Append(&session{repo: repo, pages: workspacenav.Of(newPage(repo, "history", "history"))})
 		}
-		tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.titleBarView(c, float32(width)) }, width, 100)
+		tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.titleBarView(c, float32(width)) }, width, 100)
 		tt.SetTitleBar(ui.TitleBar{Left: 69, Height: 32})
 		for _, label := range []string{"打开", "快速跳转", "应用菜单"} {
 			r, ok := tt.Find(label)
@@ -60,7 +62,7 @@ func TestSettingsActionsStayInsideShortWindow(t *testing.T) {
 		for _, height := range []int{360, 480, 650} {
 			a := &App{prefs: defaults()}
 			installSettingsViewFixture(a)
-			tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(appTheme("")); a.settingsView(c) }, 757, height)
+			tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(colors.Theme("")); a.settingsView(c) }, 757, height)
 			tt.SetLocale(locale)
 			labels := []string{"保存", "取消"}
 			if locale == "en" {
@@ -110,7 +112,7 @@ func TestReadingLayoutMatrixKeepsControlsReachable(t *testing.T) {
 				for _, width := range []int{757, 1380} {
 					for _, height := range []int{380, 700} {
 						a := navFixture()
-						a.theme = appTheme(theme)
+						a.colors = colors.New(theme, nil)
 						a.prefs.FontSize = font
 						a.prefs.Language = locale
 						s := a.current()

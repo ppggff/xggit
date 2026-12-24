@@ -15,6 +15,7 @@ import (
 	"xggit/internal/feature/avatars"
 	"xggit/internal/historyview"
 	"xggit/internal/settingsview"
+	"xggit/internal/typeface"
 	"xggit/internal/updatecheck"
 	"xggit/internal/viewstate"
 	"xggit/internal/workspacesnapshot"
@@ -35,7 +36,7 @@ func settingsDraftRoute() commandRoute {
 		func(*auxiliaryIntent, settingsEditRequest) commandInvocation { return commandInvocation{} })
 }
 
-var settingsDraftFields = slices.Concat([]string{"automationEnabled", "cliUsageRecording", "cliFeedback", "autoUpdateChecks", "autoUpdateCheckIntervalHours", "font", "fontSize", "tabWidth", "hashLength", "graphLaneSpacing", "historyBatch", "autoHistoryLimit", "diffContext", "diffMarkerPosition", "columns", "diffWrap", "sourceWrap", "blameWrap", "searchContextWrap", "markdownCodeWrap", "commandOutputWrap", "showWhitespace", "theme", "language", "hoverModifier", "avatarSource", "avatarDirectory", "avatarShape", "activityMotion", "toolbarSlots", "gitExecutable", "recordOperations", "logLevel", "logSave", "logCaptureGit", "logFileMiB", "logFiles", "logDays", "logOutputKiB"}, listHoverFields(), interfaceFontFields())
+var settingsDraftFields = slices.Concat([]string{"automationEnabled", "cliUsageRecording", "cliFeedback", "autoUpdateChecks", "autoUpdateCheckIntervalHours", "font", "fontSize", "tabWidth", "hashLength", "graphLaneSpacing", "historyBatch", "autoHistoryLimit", "diffContext", "diffMarkerPosition", "columns", "diffWrap", "sourceWrap", "blameWrap", "searchContextWrap", "markdownCodeWrap", "commandOutputWrap", "showWhitespace", "theme", "language", "hoverModifier", "avatarSource", "avatarDirectory", "avatarShape", "activityMotion", "toolbarSlots", "gitExecutable", "recordOperations", "logLevel", "logSave", "logCaptureGit", "logFileMiB", "logFiles", "logDays", "logOutputKiB"}, listHoverFields(), typeface.Fields())
 
 // Keep the shared wrap field callable by older commands. The form displays the separate fields.
 var settingsEditNames = append(slices.Clone(settingsDraftFields), "wrap")
@@ -67,7 +68,7 @@ type UISettingsNumberState struct {
 }
 
 func cloneReadingPrefs(d readingPrefs) readingPrefs {
-	d.Typefaces = cloneInterfaceFonts(d.Typefaces)
+	d.Typefaces = maps.Clone(d.Typefaces)
 	d.ListHoverDisabled = slices.Clone(d.ListHoverDisabled)
 	d.SourceWrap = sourceWrapOverride(d.Wrap, sourceWrapValue(d.Wrap, d.SourceWrap))
 	if d.CLIFeedback != nil {
@@ -134,7 +135,7 @@ func (a *App) settingsFormState() UISettingsFormState {
 	category := settingsview.NormalizeCategory(a.settingsCategory)
 	navigation := a.activeSettingsNavigation()
 	return UISettingsFormState{Category: category, Token: fmt.Sprintf("settings:%s:%d:%s:%s:%d", a.commandRun(), a.settingsSession, category, key, navigation.revision), Key: key, Fields: slices.Clone(settingsDraftFields),
-		SearchQuery: navigation.query, RevealedField: navigation.reveal, Typefaces: cloneInterfaceFonts(a.settingsDraft.Typefaces)}
+		SearchQuery: navigation.query, RevealedField: navigation.reveal, Typefaces: maps.Clone(a.settingsDraft.Typefaces)}
 }
 func (a *App) settingsDraftKey(d readingPrefs, numbers map[string]*viewstate.NumberInput) string {
 	return cmdkernel.Key(struct {
@@ -196,7 +197,10 @@ func (a *App) resolveSettingsFields(args settingsEditRequest, requireOpen bool) 
 		}
 		seen[f.Name] = true
 		if strings.HasPrefix(f.Name, "typeface.") {
-			if !editInterfaceFont(&d, f) {
+			if d.Typefaces == nil {
+				d.Typefaces = typeface.Set{}
+			}
+			if !typeface.Edit(d.Typefaces, f.Name, f.Value) {
 				return nil, fmt.Errorf("设置草稿选项无效：%s", f.Name)
 			}
 			continue
@@ -289,7 +293,7 @@ func (a *App) resolveSettingsFields(args settingsEditRequest, requireOpen bool) 
 			d.ShowWhitespace = b
 		case "theme":
 			valid := false
-			for _, t := range a.themeSummaries(a.prefs.Language) {
+			for _, t := range a.themeList(a.prefs.Language) {
 				valid = valid || t.ID == f.Value
 			}
 			invalid = !valid

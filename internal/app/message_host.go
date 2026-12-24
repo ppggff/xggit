@@ -2,11 +2,12 @@ package app
 
 import (
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/pageui"
 	"xggit/internal/pageview"
+
+	"github.com/egoist/mygo/ui"
 )
 
 type messageFrame struct {
@@ -37,10 +38,7 @@ func (a *App) projectMessage(c *ui.Context) messageFrame {
 	control := func(label, icon, id string, args cmdexec.Args) pageview.Control {
 		key := id + ":" + cmdkernel.Key(args)
 		f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: id, Arguments: cmdexec.EncodeArgs(args), Source: "button"}
-		color := paletteIcon(c, icon, a)
-		if widgetDecorated(c, "icon", a) {
-			color = paletteWidget(c, "icon", a)
-		}
+		color := a.paint(c).Control(icon)
 		return pageview.Control{IconColor: color, Key: key, Label: tr(c, label), Tooltip: tr(c, label), Icon: icon}
 	}
 	co := a.messageCommit

@@ -96,12 +96,15 @@ func TestLogExportFromThePaletteClosesItAndEndsWithItsContext(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	out := &bytes.Buffer{}
-	v := a.featureExport(feature.Export{Write: func(_ context.Context, w io.Writer) error {
+	v, err := a.featureExport(feature.Export{Write: func(_ context.Context, w io.Writer) error {
 		_, _ = io.WriteString(w, "before")
 		cancel()
 		_, err := io.WriteString(w, "after")
 		return err
 	}})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := v.stream(ctx, out); err == nil || out.String() != "before" {
 		t.Fatal("wrote for a canceled command", out, err)
 	}

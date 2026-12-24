@@ -8,10 +8,11 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/collaboration"
 	"xggit/internal/collaborationview"
 	"xggit/internal/viewui"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func (a *App) projectTodoFind(c *ui.Context, s *session, p *page, m *collaborationview.Model) {
@@ -30,8 +31,7 @@ func (a *App) projectTodoFind(c *ui.Context, s *session, p *page, m *collaborati
 			m.LocateTarget = v.Find.Current
 		}
 	}
-	bg, fg := searchThemeColors(c.Theme().Dark)
-	m.MatchBackground, m.MatchText = a.themeColor("search.match.background", bg), a.themeColor("search.match.text", fg)
+	m.MatchBackground, m.MatchText = a.colors.Match(c.Theme().Dark)
 }
 
 func (v todoPageState) listQuery() string {

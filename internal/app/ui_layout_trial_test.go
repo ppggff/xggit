@@ -1,10 +1,11 @@
 package app
 
 import (
-	"github.com/egoist/mygo/ui"
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestLayoutPassSettingsOverflowAndStableChrome(t *testing.T) {
@@ -119,7 +120,7 @@ func TestLayoutPassOutsideFilterNeverEditsAnotherTarget(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	a.refreshTheme()
 	themeRun(t, a, "theme.editor", cmdexec.Args{Target: "macos-dark"})
-	original := a.themeEditor.Role
+	original := themeShown(a).Role
 	themeRun(t, a, "theme.filter", cmdexec.Args{Query: cmdexec.Text("status.added"), ModifiedOnly: cmdexec.Bool(true)})
 	tt := ui.NewTester(a.themeEditorView, 685, 515)
 	settleKeyboard(tt)
@@ -127,8 +128,8 @@ func TestLayoutPassOutsideFilterNeverEditsAnotherTarget(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleKeyboard(tt)
-	if a.themeEditor.Role != original || a.themeEditor.ModifiedOnly || a.themeEditor.Query != original || tt.HasText("筛选外") {
-		t.Fatal(a.error, a.themeEditor.Role, a.themeEditor.Query)
+	if themeShown(a).Role != original || themeShown(a).ModifiedOnly || themeShown(a).Query != original || tt.HasText("筛选外") {
+		t.Fatal(a.error, themeShown(a).Role, themeShown(a).Query)
 	}
 	b, _, _ := draftCatalogFixture(t)
 	installCatalogPanelFixture(t, b)

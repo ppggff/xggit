@@ -1,7 +1,5 @@
 package app
 
-import "xggit/internal/stdreader"
-
 import (
 	"encoding/json"
 	"fmt"
@@ -10,10 +8,12 @@ import (
 	"os"
 	"reflect"
 	"testing"
+	"xggit/internal/cmdexec"
+	"xggit/internal/colors"
+	"xggit/internal/stdreader"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
-	"xggit/internal/cmdexec"
 )
 
 // Exercise actual command workers and frame-owned focus at the same sizes and
@@ -162,7 +162,7 @@ func TestReadingFindFieldPaintsAboveHunkHeader(t *testing.T) {
 			a, p := dynamicFixture(t, layout)
 			var theme *ui.Theme
 			tt := ui.NewTester(func(c *ui.Context) {
-				c.SetTheme(appTheme("accent-light"))
+				c.SetTheme(colors.Theme("accent-light"))
 				theme = c.Theme()
 				renderFileBodyTextFixture(t, c, a, p, nil)
 			}, 410, 200)

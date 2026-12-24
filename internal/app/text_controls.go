@@ -48,11 +48,7 @@ func (a *App) textLifetime(key string) string {
 		}
 	}
 	if strings.HasPrefix(key, "theme/") {
-		role := ""
-		if key == "theme/hex" {
-			role = fmt.Sprintf("%d:%s", a.themeRoleInputSession, a.themeEditor.Role)
-		}
-		return fmt.Sprintf("%s:theme:%d:%s:%s:%s", run, a.themeInputSession, a.themeEditor.Draft.ID, a.themeEditor.Draft.Base, role)
+		return a.themes.State.Field(run, key)
 	}
 	if strings.HasPrefix(key, "catalog/") || strings.HasPrefix(key, "profile/") {
 		return fmt.Sprintf("%s:catalog:%d:%s", run, a.catalog.inputSession, a.catalog.panel.Section)

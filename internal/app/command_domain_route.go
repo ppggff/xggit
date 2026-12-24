@@ -111,7 +111,7 @@ func bindFeature[H feature.Host](f feature.Feature[H], host func(availabilityCon
 			if err != nil {
 				return nil, err
 			}
-			invocation := commandInvocation{applicationControl: d.ApplicationControl}
+			invocation := commandInvocation{applicationControl: d.ApplicationControl, dismissNavigator: d.KeepsPalette}
 			if d.Needs != feature.NeedsNothing {
 				invocation.owner = target.owner
 			}
@@ -120,7 +120,11 @@ func bindFeature[H feature.Host](f feature.Feature[H], host func(availabilityCon
 				return prepareTypedCommand(a, featureCopy(*v.Copy), (*App).newClipboardExecution, (*App).applyClipboard, invocation)
 			case v.Export != nil:
 				invocation.dismissNavigator = true
-				return prepareTypedCommand(a, a.featureExport(*v.Export), (*App).newFileExportExecution, (*App).applyFileExport, invocation)
+				export, err := a.featureExport(*v.Export)
+				if err != nil {
+					return nil, err
+				}
+				return prepareTypedCommand(a, export, (*App).newFileExportExecution, (*App).applyFileExport, invocation)
 			case v.Intent != nil:
 				return prepareFeatureIntent(h, v.Intent, invocation), nil
 			}
@@ -135,10 +139,13 @@ func featureCopy(c feature.Copy) *clipboardIntent {
 	return &clipboardIntent{text: c.Text, target: cmdkernel.Target{Facts: cmdkernel.Facts{feature.ClipboardFact.Of(&c.Summary)}}}
 }
 
-func (a *App) featureExport(x feature.Export) *fileExportIntent {
-	return &fileExportIntent{generation: a.exportJob.Seq + 1, name: x.Name, handoff: &exportHandoff{}, target: cmdkernel.Target{Facts: cmdkernel.Facts{feature.ExportFact.Of(&x.Summary)}}, stream: func(ctx context.Context, out io.Writer) error {
+func (a *App) featureExport(x feature.Export) (*fileExportIntent, error) {
+	if err := unusedPath(x.Destination); err != nil {
+		return nil, err
+	}
+	return &fileExportIntent{generation: a.exportJob.Seq + 1, name: x.Name, destination: x.Destination, handoff: &exportHandoff{}, target: cmdkernel.Target{Facts: cmdkernel.Facts{feature.ExportFact.Of(&x.Summary)}}, stream: func(ctx context.Context, out io.Writer) error {
 		return x.Write(ctx, contextExportWriter{ctx, out})
-	}}
+	}}, nil
 }
 
 func prepareFeatureIntent[H feature.Host](h H, intent feature.Intent[H], invocation commandInvocation) *preparedCommand {

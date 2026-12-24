@@ -32,9 +32,6 @@ const (
 	availableCatalogPanel   feature.AvailabilityID = "catalog-panel"
 	availableCatalog        feature.AvailabilityID = "catalog-write"
 	availableCatalogEdit    feature.AvailabilityID = "catalog-edit"
-	availableThemeFile      feature.AvailabilityID = "theme-file"
-	availableThemeEdit      feature.AvailabilityID = "theme-edit"
-	availableThemeDraft     feature.AvailabilityID = "theme-draft"
 	availableAnyTask        feature.AvailabilityID = "any-task"
 	availablePageCreation   feature.AvailabilityID = "page-creation"
 	availablePageClose      feature.AvailabilityID = "page-close"
@@ -142,17 +139,6 @@ func buildCommandAvailabilityProfiles() map[feature.AvailabilityID]availabilityP
 		availableCatalogPanel:   terminal(func(a availabilityContext, d commandDefinition) string { return a.catalogPanelDisabled(d.ID) }),
 		availableCatalog:        {rules: []availabilityRule{closing, availabilityCheck(availableCatalogWrite), owner, window}},
 		availableCatalogEdit:    {rules: []availabilityRule{closing, availabilityCheck(availableCatalogWrite), owner}},
-		availableThemeFile:      terminal(func(a availabilityContext, d commandDefinition) string { return a.themeFileDisabled(d.ID) }),
-		availableThemeEdit:      terminal(func(a availabilityContext, d commandDefinition) string { return a.themeEditDisabled(d.ID) }),
-		availableThemeDraft: base(availabilityCheck(func(a availabilityContext, _ commandDefinition) string {
-			if !a.themeEditor.Open {
-				return "请先打开主题编辑器"
-			}
-			if a.chooseJob.Busy {
-				return "请等待文件选择结束，或先取消"
-			}
-			return ""
-		})),
 		availableAnyTask: terminal(func(a availabilityContext, _ commandDefinition) string {
 			for _, ref := range a.commandJobRefs() {
 				if ref.job.Busy {

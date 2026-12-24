@@ -10,6 +10,7 @@ import (
 	"xggit/internal/pagekind"
 	"xggit/internal/pageui"
 	"xggit/internal/pageview"
+	"xggit/internal/typeface"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -61,6 +62,7 @@ func (a *App) projectPageHeader(c *ui.Context, s *session) pageHeaderFrame {
 	p := s.current()
 	f := pageHeaderFrame{owner: s, page: p, guard: a.historyOwnerGuard(s, p), scene: a.pageHeaderScene(s), requests: map[string]UICommandRequest{}}
 	f.token = a.pageHeaderToken(s, p)
+	paint := a.paint(c)
 	control := func(label, icon, id string, args cmdexec.Args, disabled, selected bool) pageview.Control {
 		definition, _ := findCommand(id)
 		for _, parameter := range definition.Parameters {
@@ -76,10 +78,7 @@ func (a *App) projectPageHeader(c *ui.Context, s *session) pageHeaderFrame {
 		if !disabled {
 			f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: id, Arguments: data, Source: "button"}
 		}
-		color := paletteIcon(c, icon, a)
-		if widgetDecorated(c, "icon", a) {
-			color = paletteWidget(c, "icon", a)
-		}
+		color := paint.Control(icon)
 		return pageview.Control{IconColor: color, Key: key, Label: tr(c, label), Tooltip: tr(c, label), Icon: icon, Disabled: disabled, Selected: selected}
 	}
 	tabs := []pageview.Tab{}
@@ -151,8 +150,8 @@ func (a *App) projectPageHeader(c *ui.Context, s *session) pageHeaderFrame {
 	for _, tab := range tabs {
 		identities = append(identities, []any{tab.ID, tab.Title, tab.Incarnation})
 	}
-	v := pageview.HeaderValues{MenuDecorated: widgetDecorated(c, "action.border", a), MenuBorder: paletteWidget(c, "action.border", a), Scene: f.scene, Token: f.token, TabsIdentity: cmdkernel.Key(identities), TabsScene: fmt.Sprintf("%s:tabs:%p:%d:%d", a.commandRun(), s, s.commandEpoch, a.sessions.Selection()), ActiveID: p.id, Notice: tr(c, p.notice), LocateError: jobErrorFor(c, &p.locationJob), RecentError: jobErrorFor(c, &s.recentJob)}
-	v.Font, v.FontSize = a.prefs.regionFont("chrome", "", 0)
+	v := pageview.HeaderValues{MenuDecorated: paint.Decorated("action.border"), MenuBorder: paint.Widget("action.border"), Scene: f.scene, Token: f.token, TabsIdentity: cmdkernel.Key(identities), TabsScene: fmt.Sprintf("%s:tabs:%p:%d:%d", a.commandRun(), s, s.commandEpoch, a.sessions.Selection()), ActiveID: p.id, Notice: tr(c, p.notice), LocateError: jobErrorFor(c, &p.locationJob), RecentError: jobErrorFor(c, &s.recentJob)}
+	v.Font, v.FontSize = typeface.Of(a.prefs.Typefaces, "chrome", "", 0)
 	v.Back = control("后退", "back", "navigation.back", cmdexec.Args{}, !s.navigation.can(-1), false)
 	v.Back.Tooltip = tr(c, "后退：页面与提交")
 	v.Forward = control("前进", "forward", "navigation.forward", cmdexec.Args{}, !s.navigation.can(1), false)

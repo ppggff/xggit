@@ -1,11 +1,11 @@
 package app
 
-import "xggit/internal/stdreader"
-
 import (
 	"fmt"
 	"strings"
 	"testing"
+	"xggit/internal/colors"
+	"xggit/internal/stdreader"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
@@ -26,8 +26,8 @@ func TestSplitDiffFillerDoesNotBecomeHorizontalRule(t *testing.T) {
 				d := &stdreader.DiffState{DiffState: editor.DiffState{Old: editor.NewBuffer(old), New: editor.NewBuffer(nw), ExpandUnchanged: true}}
 				d.Indicators = editor.DiffClassic
 				tt := ui.NewTester(func(c *ui.Context) {
-					c.SetTheme(appTheme("gitweb"))
-					d.Theme = codeTheme(c)
+					c.SetTheme(colors.Theme("gitweb"))
+					d.Theme = colors.New("gitweb", nil).Code(c.Theme())
 					stdreader.DiffView(c, d).Fill()
 				}, 600, 400)
 				img := tt.Image()

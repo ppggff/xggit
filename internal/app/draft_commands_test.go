@@ -20,17 +20,17 @@ func TestDraftThemeRawTextValidPreviewAndAtomicRejection(t *testing.T) {
 	installSettingsViewFixture(a)
 	themeRun(t, a, "theme.editor", cmdexec.Args{Target: "accent-dark"})
 	prefsKey := cmdkernel.Key(a.prefs)
-	role := a.themeEditor.Role
-	color := a.themeEditor.Draft.Colors[role]
+	role := themeShown(a).Role
+	color := themeShown(a).Draft.Colors[role]
 	token := a.draftFormState("theme", "").Token
 	r := auxiliaryRun(t, a, "theme.draft", cmdexec.Args{ProjectionToken: token, Fields: []cmdexec.FormField{{Name: "name", Value: ""}, {Name: "hex", Value: "#12"}}})
-	if a.themeEditor.Draft.Name != "" || a.themeEditor.Hex != "#12" || a.themeEditor.Error == "" || a.themeEditor.Draft.Colors[role] != color || !a.themeEditor.ReturnSettings || a.UIState().Drafts.ThemeEditor.Valid {
-		t.Fatal("incomplete draft/last valid color lost", a.themeEditor)
+	if themeShown(a).Draft.Name != "" || themeShown(a).Hex != "#12" || themeShown(a).Error == "" || themeShown(a).Draft.Colors[role] != color || !themeShown(a).ReturnSettings || a.UIState().Drafts.ThemeEditor.Valid {
+		t.Fatal("incomplete draft/last valid color lost", themeShown(a))
 	}
-	if len(presentationFacts(r, "theme.draft.applied")) != 1 || auxiliaryOf(a.commands.executions[r.RequestID]).swap != nil {
-		t.Fatal("missing fact or retained closure", r)
+	if len(presentationFacts(r, "theme.draft.applied")) != 1 {
+		t.Fatal("missing fact", r)
 	}
-	before := a.themeEditorSnapshot()
+	before := themeReport(a)
 	for _, args := range []cmdexec.Args{
 		{Fields: []cmdexec.FormField{{Name: "name", Value: "partial"}, {Name: "bogus", Value: "bad"}}},
 		{Fields: []cmdexec.FormField{{Name: "name", Value: "first"}, {Name: "name", Value: "second"}}},
@@ -38,12 +38,12 @@ func TestDraftThemeRawTextValidPreviewAndAtomicRejection(t *testing.T) {
 		{ProjectionToken: token, Fields: []cmdexec.FormField{{Name: "name", Value: "stale"}}},
 	} {
 		r := a.ExecuteUICommand(a.pageCommandRequest("theme.draft", string(cmdexec.EncodeArgs(args))))
-		if r.Status != "rejected" || len(r.Receipts) != 0 || !reflect.DeepEqual(a.themeEditorSnapshot(), before) {
+		if r.Status != "rejected" || len(r.Receipts) != 0 || !reflect.DeepEqual(themeReport(a), before) {
 			t.Fatal("invalid batch partly applied", r)
 		}
 	}
 	auxiliaryRun(t, a, "theme.draft", cmdexec.Args{Role: "ui.Background", Fields: []cmdexec.FormField{{Name: "hex", Value: "#AABBCC"}}})
-	if a.themeEditor.Hex != "#AABBCC" || a.themeEditor.Draft.Colors["ui.Background"] != "#aabbcc" || a.theme.Background != ui.Hex("#aabbcc") || a.themeEditor.Error != "" {
+	if themeShown(a).Hex != "#AABBCC" || themeShown(a).Draft.Colors["ui.Background"] != "#aabbcc" || a.colors.Theme().Background != ui.Hex("#aabbcc") || themeShown(a).Error != "" {
 		t.Fatal("valid color did not preview independently of empty name")
 	}
 	if r := a.ExecuteUICommand(a.pageCommandRequest("theme.save", "{}")); r.Status != "rejected" || len(r.Receipts) != 0 || cmdkernel.Key(a.prefs) != prefsKey {
@@ -51,7 +51,7 @@ func TestDraftThemeRawTextValidPreviewAndAtomicRejection(t *testing.T) {
 	}
 	auxiliaryRun(t, a, "theme.draft", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "name", Value: "New theme"}}})
 	themeRun(t, a, "theme.save", cmdexec.Args{})
-	if !a.settings || a.themeEditor.Open || a.prefs.CustomThemes[a.prefs.Theme].Name != "New theme" {
+	if !a.settings || a.themes.State.Open() || a.prefs.CustomThemes[a.prefs.Theme].Name != "New theme" {
 		t.Fatal("explicit save/return to settings changed")
 	}
 }
@@ -174,7 +174,7 @@ func TestDraftAllFormsRecoveryNoReplayOrSavedSettings(t *testing.T) {
 	b := &App{prefs: a.prefs, resume: &workspaceRuntime{panels: &w.Panels}}
 	b.catalog.store = a.catalog.store
 	b.restorePanels()
-	if !reflect.DeepEqual(b.themeEditor, a.themeEditor) || sshForm(b) != sshForm(a) || b.pathInput != a.pathInput || !reflect.DeepEqual(b.catalogPanelSnapshot(), a.catalogPanelSnapshot()) || len(b.commands.executions) != 0 || b.openJob.Busy || sshTask(b).Busy || b.catalog.job.Busy {
+	if !reflect.DeepEqual(themeShown(b), themeShown(a)) || sshForm(b) != sshForm(a) || b.pathInput != a.pathInput || !reflect.DeepEqual(b.catalogPanelSnapshot(), a.catalogPanelSnapshot()) || len(b.commands.executions) != 0 || b.openJob.Busy || sshTask(b).Busy || b.catalog.job.Busy {
 		t.Fatal("raw drafts not restored or commands replayed")
 	}
 	for panel, old := range state.DraftForms {
@@ -252,7 +252,7 @@ func TestDraftWidgetsUseCommandsAndKeepNativeInputIdentity(t *testing.T) {
 	newTester := func(body func(*ui.Context), width, height int) *ui.Tester {
 		tt := ui.NewTester(func(c *ui.Context) {
 			a.beginWorkspaceFrame()
-			c.SetTheme(a.theme)
+			c.SetTheme(a.colors.Theme())
 			ui.Box(c).Fill()
 			body(c)
 			a.endWorkspaceFrame(c)
@@ -304,8 +304,8 @@ func TestDraftWidgetsUseCommandsAndKeepNativeInputIdentity(t *testing.T) {
 	clickInput(tt, "theme/hex")
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Type("#12")
-	if a.themeEditor.Hex != "#12" {
-		t.Fatal(a.themeEditor.Hex)
+	if themeShown(a).Hex != "#12" {
+		t.Fatal(themeShown(a).Hex)
 	}
 	assertCommand("theme.draft")
 	themeRun(t, a, "theme.cancel", cmdexec.Args{})

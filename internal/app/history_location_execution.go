@@ -74,9 +74,6 @@ func (a *App) typedTaskGuard(e *cmdexec.Execution, j *cmdexec.Slot, generation u
 	if undoOf(e) != nil {
 		return a.undoReplayTaskGuard(undoOf(e), j, generation)
 	}
-	if themeImportOf(e) != nil {
-		return a.themeImportGuard(themeImportOf(e))
-	}
 	if auxiliaryOf(e) != nil {
 		if step := auxiliaryOf(e).step; step != nil && step.guard != nil {
 			return step.guard(generation)

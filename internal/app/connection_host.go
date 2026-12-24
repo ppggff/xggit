@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"xggit/internal/cmdexec"
+	"xggit/internal/colors"
 	"xggit/internal/connectionform"
 	"xggit/internal/connectionui"
 	"xggit/internal/connectionview"
@@ -29,7 +30,8 @@ type connectionFrame struct {
 }
 
 func (a *App) connectionStyle(c *ui.Context) connectionview.Style {
-	return connectionview.Style{LinkText: dialogLinkColor(c.Theme()), MenuDecorated: widgetDecorated(c, "action.border", a), InputDecorated: widgetDecorated(c, "input.border", a), PrimaryDecorated: widgetDecorated(c, "primary", a), MenuBorder: paletteWidget(c, "action.border", a), InputBorder: paletteWidget(c, "input.border", a), Primary: paletteWidget(c, "primary.background", a), PrimaryHover: paletteWidget(c, "primary.hover", a), PrimaryPressed: paletteWidget(c, "primary.pressed", a), PrimaryText: paletteWidget(c, "primary.text", a)}
+	paint := a.paint(c)
+	return connectionview.Style{LinkText: colors.Link(c.Theme()), MenuDecorated: paint.Decorated("action.border"), InputDecorated: paint.Decorated("input.border"), PrimaryDecorated: paint.Decorated("primary"), MenuBorder: paint.Widget("action.border"), InputBorder: paint.Widget("input.border"), Primary: paint.Widget("primary.background"), PrimaryHover: paint.Widget("primary.hover"), PrimaryPressed: paint.Widget("primary.pressed"), PrimaryText: paint.Widget("primary.text")}
 }
 
 // connectionForm starts the drawing of such a window.
@@ -41,10 +43,7 @@ func (a *App) connectionForm(c *ui.Context) (*connectionform.Builder, connection
 func (a *App) connectionIcons(c *ui.Context) []connectionview.Icon {
 	icons := []connectionview.Icon{}
 	for _, name := range []string{"plus", "close"} {
-		color := paletteIcon(c, name, a)
-		if widgetDecorated(c, "icon", a) {
-			color = paletteWidget(c, "icon", a)
-		}
+		color := a.paint(c).Control(name)
 		icons = append(icons, connectionview.Icon{Name: name, Image: appIcons[name], Color: color})
 	}
 	return icons

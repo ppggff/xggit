@@ -44,7 +44,7 @@ func TestUIAcceptanceMatrix(t *testing.T) {
 					a.refreshTheme()
 					tt := ui.NewTester(func(c *ui.Context) {
 						c.SetZoom(float32(v.zoom) / 100)
-						c.SetTheme(a.theme)
+						c.SetTheme(a.colors.Theme())
 						draw(c)
 					}, v.w, v.h)
 					tt.SetLocale("zh-Hans")

@@ -2,14 +2,16 @@ package app
 
 import (
 	"context"
-	"github.com/egoist/mygo/ui"
 	"strings"
 	"testing"
 	"time"
+	"xggit/internal/colors"
 	"xggit/internal/diagnostic"
 	"xggit/internal/feature/logs"
 	"xggit/internal/gitread"
 	"xggit/internal/previewexec"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestDiagnosticReportAndFailureFilter(t *testing.T) {
@@ -32,7 +34,7 @@ func TestDiagnosticsConsoleFitsAndCloses(t *testing.T) {
 		for _, height := range []int{360, 650} {
 			a := &App{prefs: defaults()}
 			setLogs(a, func(v *logs.Saved) { v.Diagnostics = true })
-			tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(appTheme("")); a.logsView(c) }, 757, height)
+			tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(colors.Theme("")); a.logsView(c) }, 757, height)
 			tt.SetLocale(locale)
 			label := localize(locale, "关闭")
 			r, ok := tt.Find(label)
@@ -87,7 +89,7 @@ func TestCommandDetailsModalAndExportPreserveBinary(t *testing.T) {
 	if !strings.Contains(text, "[base64]") || !strings.Contains(diagnostic.ExportText([]diagnostic.Entry{e}, time.Now()), "AP8K") {
 		t.Fatal(text)
 	}
-	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(appTheme("")); a.logsView(c) }, 757, 480)
+	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(colors.Theme("")); a.logsView(c) }, 757, 480)
 	if err := tt.Click("关闭命令详情"); err != nil || a.logs.State.DetailOpen() {
 		t.Fatal(err)
 	}

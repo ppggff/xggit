@@ -1,13 +1,58 @@
-package app
+// Package colors is what the application is painted with: the built-in themes,
+// the roles that a theme can color, and the palette in use.
+package colors
 
 import (
-	"fmt"
+	"slices"
+
 	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/editor"
-	"strings"
 )
 
-func appTheme(name string) *ui.Theme {
+// Named is a built-in theme.
+type Named struct{ ID, Label string }
+
+// Builtin lists the themes that come with the application, in menu order.
+var Builtin = []Named{
+	{"", "深色"},
+	{"gitweb", "Gitweb 浅色"},
+	{"ocean", "海洋"},
+	{"plum", "紫莓"},
+	{"prism-dark", "棱彩深色"},
+	{"prism-light", "棱彩浅色"},
+	{"macos-light", "macOS 浅色"},
+	{"macos-dark", "macOS 深色"},
+	{"accent-light", "点缀浅色"},
+	{"accent-dark", "点缀深色"},
+}
+
+// System names the theme for the appearance of the system.
+func System(dark bool) string {
+	if dark {
+		return "macos-dark"
+	}
+	return "macos-light"
+}
+
+// Known reports whether a built-in theme has the name.
+func Known(id string) bool {
+	return slices.ContainsFunc(Builtin, func(t Named) bool { return t.ID == id })
+}
+
+// Label is the name of a built-in theme, or of following the system.
+func Label(id string) string {
+	if id == "system" {
+		return "跟随系统"
+	}
+	for _, t := range Builtin {
+		if t.ID == id {
+			return t.Label
+		}
+	}
+	return "深色"
+}
+
+// Theme is a built-in theme; an unknown name gives the dark one.
+func Theme(name string) *ui.Theme {
 	var t *ui.Theme
 	if name == "gitweb" || name == "prism-light" || name == "macos-light" || name == "accent-light" {
 		t = ui.LightTheme()
@@ -135,123 +180,14 @@ func appTheme(name string) *ui.Theme {
 	t.Radius = 3
 	return t
 }
-func (a *App) syncWindowBackground() {
-	if a.win != nil {
-		if a.theme != nil {
-			color := a.customThemeRegion(a.theme, "toolbar")
-			_ = a.win.SetBackgroundColor(themeHex(color))
-		}
-	}
-}
-func codeTheme(c *ui.Context) *editor.Theme { return baseCodeTheme(c.Theme()) }
-func statusStyle(status string, dark bool) (string, string, ui.Color) {
-	code, label, light, deep := "", "文件", "#66645e", "#a1a1aa"
-	switch {
-	case status == "?":
-		code, label, light, deep = "?", "未跟踪", "#157c3d", "#7acb94"
-	case strings.HasPrefix(status, "A"):
-		code, label, light, deep = "A", "新增", "#157c3d", "#7acb94"
-	case strings.HasPrefix(status, "D"):
-		code, label, light, deep = "D", "删除", "#b42b2b", "#f28b87"
-	case strings.HasPrefix(status, "R"):
-		code, label, light, deep = "R", "重命名", "#7650a0", "#c4a1e9"
-	case strings.HasPrefix(status, "C"):
-		code, label, light, deep = "C", "复制", "#216b9b", "#86bde3"
-	case strings.HasPrefix(status, "U"):
-		code, label, light, deep = "U", "冲突", "#b45a00", "#edbd74"
-	case status == "submodule":
-		code, label, light, deep = "S", "子模块", "#216b9b", "#86bde3"
-	case status != "":
-		code, label, light, deep = string(status[0]), "修改", "#946000", "#e4c477"
-	}
-	color := ui.Hex(light)
-	if dark {
-		color = ui.Hex(deep)
-	}
-	return code, label, color
-}
-
-// Accent is a control/selection background, never a link foreground.
-func linkForeground(dark, selected bool) ui.Color {
-	if dark {
-		if selected {
-			return ui.Hex("#d4eaff")
-		}
-		return ui.Hex("#8fc7ff")
-	}
-	if selected {
-		return ui.Hex("#003b7a")
-	}
-	return ui.Hex("#064f9e")
-}
-func statusColor(status string, dark, selected bool) ui.Color {
-	_, _, normal := statusStyle(status, dark)
-	if !selected {
-		return normal
-	}
-	light, deep := "#333333", "#e5e7eb"
-	switch {
-	case status == "?" || strings.HasPrefix(status, "A"):
-		light, deep = "#0a5a2a", "#b2efc4"
-	case strings.HasPrefix(status, "D"):
-		light, deep = "#951f22", "#ffc0ba"
-	case strings.HasPrefix(status, "R"):
-		light, deep = "#592f85", "#e3ceff"
-	case strings.HasPrefix(status, "C") || status == "submodule":
-		light, deep = "#124f7a", "#bee3ff"
-	case strings.HasPrefix(status, "U"):
-		light, deep = "#7b3e00", "#ffe0ac"
-	case status != "":
-		light, deep = "#704600", "#ffe1a3"
-	}
-	if dark {
-		return ui.Hex(deep)
-	}
-	return ui.Hex(light)
-}
-func secondaryForeground(t *ui.Theme, selected bool) ui.Color {
-	if selected {
-		return t.AccentText
-	}
-	return t.TextMuted
-}
-
-// Match the initial native window fill to the toolbar before its first frame.
-func windowBackground(theme string) string {
-	color := themeRegion(appTheme(theme), "toolbar")
-	return fmt.Sprintf("#%02x%02x%02x", color.R, color.G, color.B)
-}
-
-type namedTheme struct{ id, label string }
-
-var themeChoices = []namedTheme{{"", "深色"}, {"gitweb", "Gitweb 浅色"}, {"ocean", "海洋"}, {"plum", "紫莓"}, {"prism-dark", "棱彩深色"}, {"prism-light", "棱彩浅色"}, {"macos-light", "macOS 浅色"}, {"macos-dark", "macOS 深色"}, {"accent-light", "点缀浅色"}, {"accent-dark", "点缀深色"}}
-
-func systemTheme(dark bool) string {
-	if dark {
-		return "macos-dark"
-	}
-	return "macos-light"
-}
-
-func themeLabel(name string) string {
-	if name == "system" {
-		return "跟随系统"
-	}
-	for _, choice := range themeChoices {
-		if choice.id == name {
-			return choice.label
-		}
-	}
-	return "深色"
-}
 
 // Multicolor themes distribute restrained hues by region and icon meaning.
 // All other themes keep their original surfaces and neutral icon colors.
-func prismTheme(t *ui.Theme) bool {
+func prism(t *ui.Theme) bool {
 	return t.Background == ui.Hex("#1b202b") || t.Background == ui.Hex("#faf9fc")
 }
-func themeRegion(t *ui.Theme, region string) ui.Color {
-	if !prismTheme(t) {
+func builtinRegion(t *ui.Theme, region string) ui.Color {
+	if !prism(t) {
 		if region == "detail" {
 			return t.Background
 		}
@@ -271,8 +207,8 @@ func themeRegion(t *ui.Theme, region string) ui.Color {
 	}
 	return ui.Hex(light)
 }
-func themeIconColor(t *ui.Theme, name string) ui.Color {
-	if !prismTheme(t) {
+func builtinIcon(t *ui.Theme, name string) ui.Color {
+	if !prism(t) {
 		return t.TextMuted
 	}
 	dark, light := "#8db6ef", "#315ea3"
@@ -293,10 +229,10 @@ func themeIconColor(t *ui.Theme, name string) ui.Color {
 }
 
 // These palettes keep every large surface neutral; only controls carry color.
-func accentWidgets(t *ui.Theme) bool {
+func accented(t *ui.Theme) bool {
 	return t.Focus == ui.Hex("#7850ba") || t.Focus == ui.Hex("#ba9aee")
 }
-func widgetAccent(t *ui.Theme, role string) ui.Color {
+func accent(t *ui.Theme, role string) ui.Color {
 	dark, light := "#d59bff", "#8926cb"
 	switch role {
 	case "input":

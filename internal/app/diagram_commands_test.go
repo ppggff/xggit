@@ -7,9 +7,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
+	"xggit/internal/colors"
 	"xggit/internal/feature"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestDiagramClipboardNestedRenderIndicesAndCommandButton(t *testing.T) {
@@ -34,7 +36,7 @@ func TestDiagramClipboardNestedRenderIndicesAndCommandButton(t *testing.T) {
 			// clipboard read determines the actual finite block, not a UI label.
 			want = diagramSourceForTest(source, block.Index)
 			installMarkdownViewFixture(p)
-			tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(appTheme("gitweb")); a.markdownPreview(c, p) }, 600, 400)
+			tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(colors.Theme("gitweb")); a.markdownPreview(c, p) }, 600, 400)
 			if err := tt.Click("复制图表源码"); err != nil {
 				t.Fatal(err)
 			}

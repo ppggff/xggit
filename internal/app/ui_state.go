@@ -14,6 +14,7 @@ import (
 	"xggit/internal/feature/connections"
 	"xggit/internal/feature/external"
 	"xggit/internal/feature/restart"
+	"xggit/internal/feature/theme"
 	"xggit/internal/feature/updates"
 	"xggit/internal/pagekind"
 	"xggit/internal/titlebar"
@@ -280,7 +281,7 @@ type UIPanelState struct {
 	About          bool `json:"about"`
 }
 type UIAppDrafts struct {
-	ThemeEditor              *themeEditorUI    `json:"themeEditor,omitempty"`
+	ThemeEditor              *theme.Report     `json:"themeEditor,omitempty"`
 	SSH                      *connections.Form `json:"ssh,omitempty"`
 	Settings                 *readingPrefs     `json:"settings,omitempty"`
 	SettingsHistoryLimitText string            `json:"settingsHistoryLimitText,omitempty"`
@@ -337,7 +338,7 @@ type UIStateSnapshot struct {
 	Catalog              UICatalogState                   `json:"catalog"`
 	CommandOutput        UICommandOutputState             `json:"commandOutput"`
 	Focus                UIFocusState                     `json:"focus"`
-	Themes               []themeSummary                   `json:"themes"`
+	Themes               []theme.Listed                   `json:"themes"`
 	ThemePreview         bool                             `json:"themePreview"`
 	SSHProbe             SSHProbeState                    `json:"sshProbe"`
 	SSHConnections       []gitread.SSHConfig              `json:"sshConnections"`
@@ -429,10 +430,10 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 	if a.prefs.Layout == 1 {
 		columns = 1
 	}
-	v := UIStateSnapshot{Collaboration: a.collaborationUIState(), Restart: a.restarts.Status(a.restartHost()), UserShortcuts: a.userShortcutState(), CommandSequences: a.sequenceState(), CommandForm: a.commandFormState(), ExportNotice: a.exportNotice, Notifications: a.notificationUIState(), SettingsSession: a.settingsSession, CommandOutput: UICommandOutputState{ProjectionToken: a.commandOutputToken(), Bytes: len(runtime.panel.resultJSON), PreviewLimit: commandPreviewBytes, Limited: runtime.panel.outputLimited, Expanded: runtime.panel.outputExpanded}, Focus: a.keyboardSnapshot(), Themes: a.themeSummaries(a.prefs.Language), ThemePreview: a.themeEditor.Open && a.themeEditor.Preview, SSHConnections: connections.Known(a.prefs.SSHProfiles), Git: a.connections.Program(a.prefs.GitExecutable), AppVersion: buildinfo.Version, Build: buildinfo.Build, Channel: buildinfo.Channel, Version: UICommandSchema, Repositories: make([]UIRepositoryState, 0, a.sessions.Len()), Jobs: []UIJobState{}, Commands: commands.users, Error: a.applicationError(),
-		Layout:         UILayoutState{InterfaceZoom: interfaceZoom(a.prefs.InterfaceZoom), Typefaces: cloneInterfaceFonts(a.prefs.Typefaces), TitlebarToken: a.titlebarSettingsToken(), ToolbarSlots: titlebar.SlotCount(a.prefs.ToolbarSlots), ToolbarActions: a.toolbarActionStates(), ToolbarFixedActions: toolbarStates(a.fixedToolbarActions()), ToolbarRecentActions: toolbarStates(a.recentToolbarActions()), Font: a.prefs.Font, FontSize: a.prefs.FontSize, TabSize: a.prefs.TabSize, SidebarVisible: !a.sidebarHidden(), SidebarPreferredVisible: !a.prefs.SidebarHidden, SidebarWidth: a.prefs.Sidebar, HistoryHeight: a.prefs.History, GraphLaneSpacing: historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing), FilesWidth: a.prefs.Files, Theme: a.prefs.Theme, Language: language(a.prefs.Language), ListHoverDisabled: slices.Clone(a.prefs.ListHoverDisabled), DiffMarkerPosition: normalizedDiffMarkerPosition(a.prefs.DiffMarkerPosition), AvatarSource: a.prefs.avatars().Known().Source, AvatarShape: a.prefs.avatars().Known().Shape, DiffColumns: columns, Wrap: a.prefs.Wrap, DiffWrap: a.prefs.Wrap, SourceWrap: sourceWrapValue(a.prefs.Wrap, a.prefs.SourceWrap), BlameWrap: a.prefs.BlameWrap, SearchContextWrap: a.prefs.SearchContextWrap, MarkdownCodeWrap: a.prefs.MarkdownCodeWrap, CommandOutputWrap: a.prefs.CommandOutputWrap, ShowWhitespace: a.prefs.ShowWhitespace, DiffContext: defaultDiffContext(a.prefs.DiffContext)},
+	v := UIStateSnapshot{Collaboration: a.collaborationUIState(), Restart: a.restarts.Status(a.restartHost()), UserShortcuts: a.userShortcutState(), CommandSequences: a.sequenceState(), CommandForm: a.commandFormState(), ExportNotice: a.exportNotice, Notifications: a.notificationUIState(), SettingsSession: a.settingsSession, CommandOutput: UICommandOutputState{ProjectionToken: a.commandOutputToken(), Bytes: len(runtime.panel.resultJSON), PreviewLimit: commandPreviewBytes, Limited: runtime.panel.outputLimited, Expanded: runtime.panel.outputExpanded}, Focus: a.keyboardSnapshot(), Themes: a.themeList(a.prefs.Language), ThemePreview: a.themes.State.Previewing(), SSHConnections: connections.Known(a.prefs.SSHProfiles), Git: a.connections.Program(a.prefs.GitExecutable), AppVersion: buildinfo.Version, Build: buildinfo.Build, Channel: buildinfo.Channel, Version: UICommandSchema, Repositories: make([]UIRepositoryState, 0, a.sessions.Len()), Jobs: []UIJobState{}, Commands: commands.users, Error: a.applicationError(),
+		Layout:         UILayoutState{InterfaceZoom: interfaceZoom(a.prefs.InterfaceZoom), Typefaces: maps.Clone(a.prefs.Typefaces), TitlebarToken: a.titlebarSettingsToken(), ToolbarSlots: titlebar.SlotCount(a.prefs.ToolbarSlots), ToolbarActions: a.toolbarActionStates(), ToolbarFixedActions: toolbarStates(a.fixedToolbarActions()), ToolbarRecentActions: toolbarStates(a.recentToolbarActions()), Font: a.prefs.Font, FontSize: a.prefs.FontSize, TabSize: a.prefs.TabSize, SidebarVisible: !a.sidebarHidden(), SidebarPreferredVisible: !a.prefs.SidebarHidden, SidebarWidth: a.prefs.Sidebar, HistoryHeight: a.prefs.History, GraphLaneSpacing: historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing), FilesWidth: a.prefs.Files, Theme: a.prefs.Theme, Language: language(a.prefs.Language), ListHoverDisabled: slices.Clone(a.prefs.ListHoverDisabled), DiffMarkerPosition: normalizedDiffMarkerPosition(a.prefs.DiffMarkerPosition), AvatarSource: a.prefs.avatars().Known().Source, AvatarShape: a.prefs.avatars().Known().Shape, DiffColumns: columns, Wrap: a.prefs.Wrap, DiffWrap: a.prefs.Wrap, SourceWrap: sourceWrapValue(a.prefs.Wrap, a.prefs.SourceWrap), BlameWrap: a.prefs.BlameWrap, SearchContextWrap: a.prefs.SearchContextWrap, MarkdownCodeWrap: a.prefs.MarkdownCodeWrap, CommandOutputWrap: a.prefs.CommandOutputWrap, ShowWhitespace: a.prefs.ShowWhitespace, DiffContext: defaultDiffContext(a.prefs.DiffContext)},
 		CommandLibrary: a.commandLibraryStateFrom(commands), CommandDefinitions: a.definitionState(),
-		Panels: UIPanelState{a.commands.library.open, a.catalog.panel.Open, a.themeEditor.Open, a.connections.State.Open(), runtime.panel.open, a.settings, a.palette, a.actionView.open, a.logs.State.Open(), a.updates.State.Open(), a.messageOpen, a.about.state.Open()},
+		Panels: UIPanelState{a.commands.library.open, a.catalog.panel.Open, a.themes.State.Open(), a.connections.State.Open(), runtime.panel.open, a.settings, a.palette, a.actionView.open, a.logs.State.Open(), a.updates.State.Open(), a.messageOpen, a.about.state.Open()},
 		About:  a.about.state.Summary(a.commandRun()),
 		Drafts: UIAppDrafts{RepositoryPath: a.pathInput, NavigatorQuery: a.navigator.query, OperationFilter: a.actionView.filter, DiagnosticQuery: a.logs.State.Query(), DiagnosticLevel: a.logs.State.Level(), CommandID: runtime.panel.id, CommandArguments: runtime.panel.values}}
 	v.Automation = a.automationState()
@@ -472,8 +473,8 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 	v.SSHProbe = SSHProbeState{Loading: server.Busy, Error: server.Err}
 	v.SSHProbe.Endpoint, v.SSHProbe.Info = a.connections.State.Tested()
 	v.Drafts.CommandArguments = maps.Clone(runtime.panel.values)
-	if a.themeEditor.Open {
-		draft := a.themeEditorSnapshot()
+	if a.themes.State.Open() {
+		draft := a.themes.Report(a.themeHost())
 		v.Drafts.ThemeEditor = &draft
 	}
 	sshDraft := a.connections.State.Form()

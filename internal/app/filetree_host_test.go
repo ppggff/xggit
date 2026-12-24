@@ -392,7 +392,7 @@ func TestFileDirectoryTransitionCommandsAndRows(t *testing.T) {
 	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other"})
 	readRun(t, a, wait, "tree.expand", cmdexec.Args{Tree: "files", Target: "node", Expanded: cmdexec.Bool(true)})
 	var frame fileTreeFrame
-	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); frame = a.projectFileTree(c, a.current(), p) }, 400, 400)
+	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); frame = a.projectFileTree(c, a.current(), p) }, 400, 400)
 	tt.Frame()
 	for _, name := range []string{"node", "dir"} {
 		folder, ok := frame.model.Node(name)

@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"encoding/json"
-	"github.com/egoist/mygo/ui"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,6 +13,8 @@ import (
 	"xggit/internal/gitread"
 	"xggit/internal/operation"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func readingFixture(t *testing.T, objectFormat ...string) (*App, *page, func(cmdexec.Result) cmdexec.Result) {
@@ -170,7 +171,7 @@ func TestReadingCommandsRealGitModesStrictPathsAndFailure(t *testing.T) {
 	}
 	// The previous content stays readable under the error, rather than becoming blank.
 	p.preview = 1
-	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.fileView(c, a.current(), p) }, 700, 400)
+	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.fileView(c, a.current(), p) }, 700, 400)
 	tt.Frame()
 	if a.keyboardUI == nil || !a.keyboardUI.HasBinding(pageFocusKey(p, "code")) {
 		t.Fatal("prior content hidden")
@@ -190,7 +191,7 @@ func TestReadingCommandsRealGitModesStrictPathsAndFailure(t *testing.T) {
 func TestReadingFileViewButtonsUseCommandAndRestore(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "README.md"})
-	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.fileView(c, a.current(), p) }, 1000, 500)
+	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.fileView(c, a.current(), p) }, 1000, 500)
 	tt.Frame()
 	if err := tt.Click("源码"); err != nil {
 		t.Fatal(err)

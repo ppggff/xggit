@@ -20,6 +20,7 @@ import (
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 	"xggit/internal/pageui"
+	"xggit/internal/typeface"
 	"xggit/internal/viewui"
 )
 
@@ -72,6 +73,7 @@ func (p *page) visibleWorkingCounts() map[string]int {
 func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInfo bool) detailFrame {
 	d := renderedDetailPage(p)
 	f := detailFrame{owner: s, page: p, display: d, guard: a.historyOwnerGuard(s, p), scene: a.detailScene(s, p), token: a.detailFrameToken(s, p), requests: map[string]UICommandRequest{}}
+	paint := a.paint(c)
 	control := func(label, icon, id string, args cmdexec.Args, disabled bool) detailview.Control {
 		definition, _ := findCommand(id)
 		for _, parameter := range definition.Parameters {
@@ -87,10 +89,7 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 		if !disabled {
 			f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: id, Arguments: data, Source: "button"}
 		}
-		color := paletteIcon(c, icon, a)
-		if widgetDecorated(c, "icon", a) {
-			color = paletteWidget(c, "icon", a)
-		}
+		color := paint.Control(icon)
 		return detailview.Control{Key: key, Label: tr(c, label), Tooltip: tr(c, label), Icon: icon, IconColor: color, Disabled: disabled}
 	}
 	w := detailview.Workspace{Scene: f.scene, Token: f.token, HasHistory: hasHistory(p) || p.kind == pagekind.Compare && (p.comparisonInspection != nil || p.explicitCommitComparison()), DetailsHidden: p.detailsHidden, DetailFocus: p.detailFocus, History: a.prefs.History}
@@ -105,8 +104,8 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 		w.Restoring, w.RestorePath, w.RestoreError = true, tr(c, "恢复页面：")+p.restoreLocation(), jobErrorFor(c, &p.primaryJob)
 	}
 	disabled := detailTargetPending(p) || d.loadingSnapshot || p.restoreUnfinished()
-	v := detailview.Values{Scene: f.scene, Token: f.token, DocumentID: infoDocumentIdentity(d), ReadingVersion: d.infoReadingVersion, Reading: d.infoReadingValue(), HasHistory: w.HasHistory, Empty: hasHistory(d) && d.commit.OID == "", Disabled: disabled, Working: d.kind == pagekind.Working, FilesHidden: p.filesHidden, InfoOpen: p.infoOpen, Files: a.prefs.Files, CommitInfoHeight: a.layoutSize("commit-info", p), Background: a.customThemeRegion(c.Theme(), "detail"), MenuBorder: paletteWidget(c, "action.border", a), MenuDecorated: widgetDecorated(c, "action.border", a), Comparison: comparisonLabel(a, d), ComparisonTooltip: comparisonIdentity(d), OID: d.commit.OID, Subject: d.commit.Subject(), Message: d.commit.Message, Author: d.commit.Author, AuthorEmail: d.commit.Identity().Email, Avatars: a.avatarProjection(c, p), AuthorTooltip: personTooltip(d.commit, c.Locale()), Date: time.Unix(d.commit.Time, 0).Format("2006-01-02"), DateTooltip: dateTooltip(d.commit, time.Now(), c.Locale()), Error: jobErrorFor(c, &p.detailJob)}
-	v.Font, v.FontSize = a.prefs.regionFont("detail", "", 0)
+	v := detailview.Values{Scene: f.scene, Token: f.token, DocumentID: infoDocumentIdentity(d), ReadingVersion: d.infoReadingVersion, Reading: d.infoReadingValue(), HasHistory: w.HasHistory, Empty: hasHistory(d) && d.commit.OID == "", Disabled: disabled, Working: d.kind == pagekind.Working, FilesHidden: p.filesHidden, InfoOpen: p.infoOpen, Files: a.prefs.Files, CommitInfoHeight: a.layoutSize("commit-info", p), Background: a.colors.Region(c.Theme(), "detail"), MenuBorder: paint.Widget("action.border"), MenuDecorated: paint.Decorated("action.border"), Comparison: comparisonLabel(a, d), ComparisonTooltip: comparisonIdentity(d), OID: d.commit.OID, Subject: d.commit.Subject(), Message: d.commit.Message, Author: d.commit.Author, AuthorEmail: d.commit.Identity().Email, Avatars: a.avatarProjection(c, p), AuthorTooltip: personTooltip(d.commit, c.Locale()), Date: time.Unix(d.commit.Time, 0).Format("2006-01-02"), DateTooltip: dateTooltip(d.commit, time.Now(), c.Locale()), Error: jobErrorFor(c, &p.detailJob)}
+	v.Font, v.FontSize = typeface.Of(a.prefs.Typefaces, "detail", "", 0)
 	if detailTargetPending(p) && d == p && !p.detailJob.Busy {
 		v.BodyPlaceholder = tr(c, "当前目标尚未载入")
 	}
@@ -228,9 +227,7 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 	v.Info = control(infoLabel, "info", "layout.panel", cmdexec.Args{Panel: "commit-info", Visible: cmdexec.Bool(!p.infoOpen)}, disabled || v.OID == "")
 	bodyMatch := !p.infoOpen && p.commitBodyMatches(d.commit)
 	if bodyMatch {
-		background, foreground := searchThemeColors(c.Theme().Dark)
-		v.Info.Marker = a.themeColor("search.match.background", background)
-		v.Info.IconColor = a.themeColor("search.match.text", foreground)
+		v.Info.Marker, v.Info.IconColor = a.colors.Match(c.Theme().Dark)
 	}
 	if (!disabled || v.Frozen) && (v.Working || fixedFileRevision(d.commit.OID) || fixedFileRevision(d.Comparison.New)) {
 		raw, _ := json.Marshal(collaboration.Request{Repository: a.repositoryCommandKey(s), Page: p.id, Kind: "toggle"})
@@ -241,7 +238,7 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 		if p.collaboration.Open {
 			tip = "收起评论"
 		}
-		v.Comments = detailview.Control{Key: "collaboration-toggle", Label: tr(c, "评论"), Tooltip: tr(c, tip), IconColor: paletteIcon(c, "discussion", a), Selected: p.collaboration.Open}
+		v.Comments = detailview.Control{Key: "collaboration-toggle", Label: tr(c, "评论"), Tooltip: tr(c, tip), IconColor: paint.Icon("discussion"), Selected: p.collaboration.Open}
 		v.CommentsOpen = p.collaboration.Open && !v.ListOnly
 		f.workspace.CommentsOpen = v.CommentsOpen
 		if v.CommentsOpen && includeCommitInfo {
@@ -353,13 +350,11 @@ func (p *page) commitBodyMatches(commit gitread.Commit) bool {
 }
 
 func (a *App) projectCommitInfo(c *ui.Context, p *page, commit gitread.Commit, id string) detailview.CommitInfo {
-	font, size := a.prefs.regionFont("detail", a.prefs.Font, a.prefs.FontSize)
+	font, size := typeface.Of(a.prefs.Typefaces, "detail", a.prefs.Font, a.prefs.FontSize)
 	if commit.OID == "" {
 		return detailview.CommitInfo{Font: font, FontSize: size, OID: []ui.Span{{Text: id}}}
 	}
-	highlightBG, highlightFG := searchThemeColors(c.Theme().Dark)
-	background := a.themeColor("search.match.background", highlightBG)
-	foreground := a.themeColor("search.match.text", highlightFG)
+	background, foreground := a.colors.Match(c.Theme().Dark)
 	query, locate, filter := p.commitTextMatchers()
 	spans := func(text string, applied bool) []ui.Span {
 		var ranges []viewui.TextRange

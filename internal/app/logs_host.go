@@ -13,22 +13,20 @@ import (
 )
 
 func (a *App) logsPanel(c *ui.Context) logs.Panel {
+	paint := a.paint(c)
 	f := logs.Frame{
 		Locale: c.Locale(), Text: func(key string) string { return localize(c.Locale(), key) },
 		Task:       func(operation string) string { return actionTaskLabel(operation, c.Locale()) },
 		NoRowHover: a.prefs.noListHover("diagnostics"), QueryLifetime: a.textLifetime("diagnostic/query"),
 		Style: logview.Style{
-			MenuDecorated: widgetDecorated(c, "action.border", a), InputDecorated: widgetDecorated(c, "input.border", a),
-			MenuBorder: paletteWidget(c, "action.border", a), InputBorder: paletteWidget(c, "input.border", a),
+			MenuDecorated: paint.Decorated("action.border"), InputDecorated: paint.Decorated("input.border"),
+			MenuBorder: paint.Widget("action.border"), InputBorder: paint.Widget("input.border"),
 		},
 		Colors: logs.Colors{Error: logColor(c.Theme(), "error"), Warning: logColor(c.Theme(), "warn"), Running: logColor(c.Theme(), "info"), Success: logColor(c.Theme(), "success"), Other: c.Theme().TextMuted},
-		Theme:  *a.customCodeTheme(c),
+		Theme:  *a.colors.Code(c.Theme()),
 	}
 	for _, name := range []string{"code", "refresh", "copy", "settings", "close", "search", "up", "down"} {
-		color := paletteIcon(c, name, a)
-		if widgetDecorated(c, "icon", a) {
-			color = paletteWidget(c, "icon", a)
-		}
+		color := paint.Control(name)
 		f.Icons = append(f.Icons, logview.Icon{Name: name, Image: appIcons[name], Color: color})
 	}
 	if m, err := a.readerMount(cmdexec.Args{Scope: "diagnostic", Target: "source"}); err == nil {

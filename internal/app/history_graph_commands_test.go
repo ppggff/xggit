@@ -1,7 +1,5 @@
 package app
 
-import "xggit/internal/stdwidgets"
-
 import (
 	"encoding/json"
 	"fmt"
@@ -10,12 +8,13 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
-
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
+	"xggit/internal/stdwidgets"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func historyGraphFixture(t *testing.T) (*App, *page, string, string, func(cmdexec.Result) cmdexec.Result) {
@@ -275,7 +274,7 @@ func TestHistoryFoldNestedBulkAndBoundedQuery(t *testing.T) {
 func TestHistoryFoldNativeNodeKeyboardAndMenuUseCommand(t *testing.T) {
 	a, p, merge, side, wait := historyGraphFixture(t)
 	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{side}, Cursor: side})
-	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.historyView(c, a.current(), p) }, 950, 550)
+	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.historyView(c, a.current(), p) }, 950, 550)
 	_, ok := tt.Find("Merge graph-side")
 	if !ok {
 		t.Fatal("merge not visible")

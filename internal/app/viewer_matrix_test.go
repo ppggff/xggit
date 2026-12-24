@@ -15,11 +15,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/editor"
 	"xggit/internal/cmdexec"
 	"xggit/internal/filebodyview"
 	"xggit/internal/gitread"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
 )
 
 type viewerSample struct {
@@ -213,7 +214,7 @@ func TestViewerRealGitByteAndLineMatrix(t *testing.T) {
 					if len(spans) != 1 || spans[0].OldStart != 0 || spans[0].NewStart != 0 || spans[0].OldEnd != fp.Hunks[0].OldLines || spans[0].NewEnd != fp.Hunks[0].NewLines {
 						t.Fatal("full range differs from Git line counts", spans)
 					}
-					tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.fileView(c, a.current(), p) }, 1000, 400)
+					tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.fileView(c, a.current(), p) }, 1000, 400)
 					tt.Frame()
 					if wantMarkers > 0 && sample.name != "sparse.txt" {
 						if _, ok := tt.Find("\\ No newline at end of file"); !ok {

@@ -10,6 +10,7 @@ import (
 	"xggit/internal/historyview"
 	"xggit/internal/pagekind"
 	"xggit/internal/titlebar"
+	"xggit/internal/typeface"
 	"xggit/internal/updatecheck"
 	"xggit/internal/workspacesnapshot"
 
@@ -77,7 +78,7 @@ func settingsDraftFor(p prefs) readingPrefs {
 	draft.autoLimitText = autoLimitText(draft.AutoHistoryLimit, p.Language)
 	draft.AutoUpdateChecks = &autoUpdateChecks
 	draft.AutoUpdateCheckIntervalHours = updatecheck.Hours(p.AutoUpdateCheckIntervalHours)
-	draft.Typefaces = normalizeInterfaceFonts(p.Typefaces)
+	draft.Typefaces = typeface.Normalize(p.Typefaces)
 	draft.ListHoverDisabled = append([]string{}, p.ListHoverDisabled...)
 	return draft
 }
@@ -89,7 +90,7 @@ func readingSettings(base prefs, d readingPrefs) prefs {
 		base.AutoUpdateCheckIntervalHours = updatecheck.Hours(d.AutoUpdateCheckIntervalHours)
 	}
 	if d.Typefaces != nil {
-		base.Typefaces = normalizeInterfaceFonts(d.Typefaces)
+		base.Typefaces = typeface.Normalize(d.Typefaces)
 	}
 	if d.AutomationEnabled != nil {
 		base.AutomationEnabled = *d.AutomationEnabled
@@ -161,7 +162,6 @@ func (a *App) syncReadingSettings() {
 		diagnostic.Default.Configure(*a.prefs.Diagnostics)
 	}
 	a.refreshTheme()
-	a.syncWindowBackground()
 	for _, session := range a.sessions.All() {
 		for _, page := range session.pages.All() {
 			a.configurePageDiff(page)

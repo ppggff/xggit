@@ -6,9 +6,11 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
+	"xggit/internal/typeface"
 	"xggit/internal/workspacesnapshot"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestInterfaceZoomRestoresPreferencesAndKeepsNativeControlClickable(t *testing.T) {
@@ -96,7 +98,7 @@ func TestRegionTypefacesUseSettingsDraftAndKeepIndependentFallbacks(t *testing.T
 		region, family string
 		size           float32
 	}{{"sidebar", "Georgia", 18}, {"diff", "Menlo", 20}, {"source", "Menlo", 14}, {"blame", "Menlo", 14}} {
-		family, size := restored.prefs.regionFont(expected.region, restored.prefs.Font, restored.prefs.FontSize)
+		family, size := typeface.Of(restored.prefs.Typefaces, expected.region, restored.prefs.Font, restored.prefs.FontSize)
 		if family != expected.family || size != expected.size {
 			t.Fatal(expected.region, family, size)
 		}

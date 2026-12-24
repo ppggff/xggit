@@ -5,9 +5,10 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/gitread"
 	"xggit/internal/navigationview"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestSidebarFrameRowsRefreshAndRelease(t *testing.T) {
@@ -22,7 +23,7 @@ func TestSidebarFrameRowsRefreshAndRelease(t *testing.T) {
 	s.worktrees = []gitread.Worktree{{Path: s.repo.Path, Head: s.repo.Head, Branch: s.refs[0].Name}}
 	var v navigationview.Sidebar
 	tt := ui.NewTester(func(c *ui.Context) {
-		c.SetTheme(a.theme)
+		c.SetTheme(a.colors.Theme())
 		frame, _ := a.renderSidebar(c, s)
 		v = frame.model.Values().Sidebar
 		// Compare to building independently, including labels, row keys and markers.
@@ -113,7 +114,11 @@ func BenchmarkSidebarChanges(b *testing.B) {
 					keys = append(keys, sidebarRowKey(r))
 				}
 				length := 0
-				tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); f, _ := a.renderSidebar(c, s); length = len(f.sidebarRows) }, 340, 690)
+				tt := ui.NewTester(func(c *ui.Context) {
+					c.SetTheme(a.colors.Theme())
+					f, _ := a.renderSidebar(c, s)
+					length = len(f.sidebarRows)
+				}, 340, 690)
 				tt.Frame()
 				if length < 2400 {
 					b.Fatal(length)

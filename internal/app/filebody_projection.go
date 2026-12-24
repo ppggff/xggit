@@ -9,6 +9,7 @@ import (
 	"xggit/internal/collaboration"
 	"xggit/internal/filebodyview"
 	"xggit/internal/pagekind"
+	"xggit/internal/typeface"
 	"xggit/internal/workingcommentread"
 	"xggit/internal/workspacenav"
 
@@ -80,8 +81,8 @@ func (a *App) projectFileBodyText(c *ui.Context, owner *session, p *page) (fileB
 		}
 	}
 	pageOptions := a.effectiveReadingOptions(p)
-	family, size := a.prefs.regionFont(values.Kind, a.prefs.Font, a.prefs.FontSize)
-	options := filebodyview.Options{FontFamily: family, FontSize: size, TabSize: a.prefs.TabSize, Layout: pageOptions.Layout, Wrap: pageOptions.Wrap, SourceWrap: pageOptions.SourceWrap, ShowWhitespace: pageOptions.ShowWhitespace, NativeDiffMarkers: a.prefs.DiffMarkerPosition == diffMarkerNative, Theme: *a.customCodeTheme(c), DynamicHunks: p.diffHeaders != nil, ExpansionLines: 20, ContextLines: 3, UpIcon: appIcons["up"], DownIcon: appIcons["down"], CloseIcon: appIcons["close"]}
+	family, size := typeface.Of(a.prefs.Typefaces, values.Kind, a.prefs.Font, a.prefs.FontSize)
+	options := filebodyview.Options{FontFamily: family, FontSize: size, TabSize: a.prefs.TabSize, Layout: pageOptions.Layout, Wrap: pageOptions.Wrap, SourceWrap: pageOptions.SourceWrap, ShowWhitespace: pageOptions.ShowWhitespace, NativeDiffMarkers: a.prefs.DiffMarkerPosition == diffMarkerNative, Theme: *a.colors.Code(c.Theme()), DynamicHunks: p.diffHeaders != nil, ExpansionLines: 20, ContextLines: 3, UpIcon: appIcons["up"], DownIcon: appIcons["down"], CloseIcon: appIcons["close"]}
 	options.DiffSplitPercent = a.layoutSize("diff-sides", p)
 	if values.Kind == "diff" && p.hasDiff() {
 		commits := p.comparisonCommitPair()

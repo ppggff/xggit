@@ -11,9 +11,11 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
+	"xggit/internal/colors"
 	"xggit/internal/gitread"
 	"xggit/internal/previewresource"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestMarkdownImagesStayBoundToRevisionAndIndex(t *testing.T) {
@@ -96,7 +98,7 @@ func TestMermaidPreviewSourceCopyAndErrorFallback(t *testing.T) {
 	p.toc = newMarkdownTOC(string(p.raw))
 	p.preview = 2
 	installMarkdownViewFixture(p)
-	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(appTheme("gitweb")); a.markdownPreview(c, p) }, 600, 400)
+	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(colors.Theme("gitweb")); a.markdownPreview(c, p) }, 600, 400)
 	if err := tt.Click("复制图表源码"); err != nil {
 		t.Fatal(err)
 	}

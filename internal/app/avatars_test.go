@@ -12,6 +12,7 @@ import (
 
 	"xggit/internal/avatar"
 	"xggit/internal/cmdexec"
+	"xggit/internal/colors"
 	"xggit/internal/feature/avatars"
 	"xggit/internal/gitread"
 	"xggit/internal/settingsview"
@@ -45,7 +46,7 @@ func TestAvatarSettingsKeepDraftAppliedAndRestartedValuesApart(t *testing.T) {
 	}
 	a.refreshTheme()
 	ui.NewTester(func(c *ui.Context) {
-		c.SetTheme(a.theme)
+		c.SetTheme(a.colors.Theme())
 		fields := a.settingsProjection(c).model.Fields()
 		i := slices.IndexFunc(fields, func(f settingsview.Field) bool { return f.Name == "avatarDirectory" })
 		if i < 0 || !fields[i].Invalid || fields[i].Hidden || fields[i].Lifetime == "" || fields[i].Lifetime != a.textLifetime(fields[i].InputKey) {
@@ -163,13 +164,13 @@ func TestAvatarLettersFollowTheThemeAndStayReadable(t *testing.T) {
 		return backgrounds
 	}
 	drawn := map[string][5]ui.Color{}
-	for _, choice := range themeChoices {
+	for _, choice := range colors.Builtin {
 		a := &App{prefs: defaults()}
-		a.prefs.Theme = choice.id
+		a.prefs.Theme = choice.ID
 		a.refreshTheme()
 		var palette historyLanePalette
-		ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); palette = a.historyLaneColors(c) }, 100, 100)
-		drawn[choice.id] = check(choice.id, a.theme, palette)
+		ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); palette = a.historyLaneColors(c) }, 100, 100)
+		drawn[choice.ID] = check(choice.ID, a.colors.Theme(), palette)
 	}
 	if drawn["macos-light"] == drawn["macos-dark"] || drawn["ocean"] == drawn["plum"] {
 		t.Error("tints did not follow the theme")

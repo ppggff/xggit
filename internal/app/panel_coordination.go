@@ -85,7 +85,7 @@ func (a *App) coordinateCommittedPanels(e *cmdexec.Execution) {
 		r := e.Kernel.Result.Receipts[v.through]
 		v.through++
 		for _, effect := range r.Effects {
-			if v.navigator && (themeImportOf(e) != nil && effect.Kind == "theme.imported" || exportOf(e) != nil && effect.Kind == "file.exported") {
+			if v.navigator && (effect.Kind == "theme.imported" || exportOf(e) != nil && effect.Kind == "file.exported") {
 				v.navigator = false
 				if a.palette && a.navigator.revision == v.navigatorRevision && a.navigator.query == v.navigatorQuery && a.navigator.category == v.navigatorCategory {
 					a.coordinatePanelClose(e, "navigator")

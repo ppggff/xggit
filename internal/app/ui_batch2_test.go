@@ -8,9 +8,11 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"xggit/internal/cmdexec"
+	"xggit/internal/colors"
 	"xggit/internal/historyui"
 	"xggit/internal/settingsview"
 	"xggit/internal/shellui"
+	"xggit/internal/themeedit"
 )
 
 func TestQuickThemeSystemRestoreAndPreviewIsolation(t *testing.T) {
@@ -20,7 +22,7 @@ func TestQuickThemeSystemRestoreAndPreviewIsolation(t *testing.T) {
 	for _, dark := range []bool{true, false} {
 		a.systemDark = dark
 		a.refreshTheme()
-		if a.theme.Dark != dark || a.prefs.Theme != "system" {
+		if a.colors.Theme().Dark != dark || a.prefs.Theme != "system" {
 			t.Fatal("system appearance did not resolve without rewriting preference")
 		}
 	}
@@ -28,21 +30,21 @@ func TestQuickThemeSystemRestoreAndPreviewIsolation(t *testing.T) {
 	b.load()
 	b.systemDark = true
 	b.refreshTheme()
-	if b.prefs.Theme != "system" || !b.theme.Dark {
+	if b.prefs.Theme != "system" || !b.colors.Theme().Dark {
 		t.Fatal("system setting did not survive load")
 	}
 	themeRun(t, a, "theme.editor", cmdexec.Args{Target: "accent-dark"})
 	themeRun(t, a, "theme.edit", cmdexec.Args{Name: "Unsubmitted", Role: "ui.Background", Color: "#123456"})
-	draft := a.themeEditor
-	color := a.theme.Background
+	draft := themeShown(a)
+	color := a.colors.Theme().Background
 	themeRun(t, a, "theme.select", cmdexec.Args{Target: "macos-light"})
 	a.systemDark = false
 	a.refreshTheme()
-	if !reflect.DeepEqual(draft, a.themeEditor) || a.theme.Background != color {
+	if !reflect.DeepEqual(draft, themeShown(a)) || a.colors.Theme().Background != color {
 		t.Fatal("quick theme or appearance destroyed preview/draft")
 	}
 	themeRun(t, a, "theme.cancel", cmdexec.Args{})
-	if a.theme.Dark || a.prefs.Theme != "macos-light" {
+	if a.colors.Theme().Dark || a.prefs.Theme != "macos-light" {
 		t.Fatal("ending preview did not show chosen theme")
 	}
 }
@@ -50,7 +52,7 @@ func TestQuickThemeSystemRestoreAndPreviewIsolation(t *testing.T) {
 func TestQuickThemeNativeMenuUsesCommandAndPreservesSettingsDraft(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	a.prefs.Theme = "macos-dark"
-	a.prefs.CustomThemes = map[string]customTheme{
+	a.prefs.CustomThemes = map[string]themeedit.Definition{
 		"custom:forest": {Version: 1, ID: "custom:forest", Name: "测试森林", Base: "ocean"},
 	}
 	a.refreshTheme()
@@ -90,7 +92,7 @@ func TestQuickThemeNativeMenuUsesCommandAndPreservesSettingsDraft(t *testing.T) 
 func TestQuickThemeMenuMatchesSettingsCatalog(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	a.prefs.Theme = "custom:z"
-	a.prefs.CustomThemes = map[string]customTheme{
+	a.prefs.CustomThemes = map[string]themeedit.Definition{
 		"custom:z": {Version: 1, ID: "custom:z", Name: "主题", Base: "ocean"},
 		"custom:a": {Version: 1, ID: "custom:a", Name: "A custom theme"},
 	}
@@ -129,7 +131,7 @@ func TestQuickThemeMenuMatchesSettingsCatalog(t *testing.T) {
 			selected = shellui.Action{Scene: header.scene, Token: header.token, Key: item.Control.Key, Source: "menu"}
 		}
 	}
-	if !reflect.DeepEqual(got, want) || len(got) != 1+len(themeChoices)+2 {
+	if !reflect.DeepEqual(got, want) || len(got) != 1+len(colors.Builtin)+2 {
 		t.Fatalf("theme lists differ:\nmenu: %+v\nsettings: %+v", got, want)
 	}
 	if got[0].Label != "Follow system" || got[len(got)-2].Value != "custom:a" || got[len(got)-1].Label != "主题" {

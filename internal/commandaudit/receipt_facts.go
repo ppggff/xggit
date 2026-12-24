@@ -44,7 +44,7 @@ var receiptFacts = map[string]string{
 	"sidebarFact":            "internal/app/repository_preferences_commands.go",
 	"sidebarInteractionFact": "internal/app/sidebar_commands.go",
 	"ServerFact":             "internal/feature/connections/summary.go",
-	"themeFact":              "internal/app/theme_edit_commands.go",
+	"EditorFact":             "internal/feature/theme/engine.go",
 	"titlebarFact":           "internal/app/titlebar_commands.go",
 	"toolbarUseFact":         "internal/app/titlebar_commands.go",
 	"undoFact":               "internal/app/undo_replay_effects.go",

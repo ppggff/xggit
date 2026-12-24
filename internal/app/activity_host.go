@@ -9,6 +9,7 @@ import (
 	"xggit/internal/buildinfo"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/typeface"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -72,7 +73,7 @@ func (a *App) activityProjection(c *ui.Context, jobs []UIActivityJob) activityFr
 		Epoch  uint64
 	}{f.panel, f.open, f.sourceKey, f.epoch})
 	v := activityview.Values{NoRecentHover: a.prefs.noListHover("recent"), Identity: identity, Open: a.activity.open, Active: len(jobs) > 0 || a.updates.Task().Busy, HasUpdate: a.updates.Offers(), Motion: !a.prefs.ActivityMotionDisabled}
-	v.Font, v.FontSize = a.prefs.regionFont("chrome", "", 0)
+	v.Font, v.FontSize = typeface.Of(a.prefs.Typefaces, "chrome", "", 0)
 	v.Update = a.activityUpdateProjection(c.Locale())
 	rows := []activityview.Job{}
 	recentRows := []activityview.Recent{}
@@ -93,16 +94,17 @@ func (a *App) activityProjection(c *ui.Context, jobs []UIActivityJob) activityFr
 		f.recents[recent.ID] = recent
 		names[recent.Icon] = true
 	}
+	paint := a.paint(c)
 	for name := range names {
 		image := appIcons[name]
 		if image == nil {
 			image = appIcons["file"]
 		}
-		color := paletteIcon(c, name, a)
+		color := paint.Icon(name)
 		icons = append(icons, activityview.Icon{Name: name, Image: image, Color: color})
 		buttonColor := color
-		if widgetDecorated(c, "icon", a) {
-			buttonColor = paletteWidget(c, "icon", a)
+		if paint.Decorated("icon") {
+			buttonColor = paint.Widget("icon")
 		}
 		icons = append(icons, activityview.Icon{Name: "button:" + name, Image: image, Color: buttonColor})
 	}

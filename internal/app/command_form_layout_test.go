@@ -9,8 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // The clipped hit box alone cannot detect this regression: an over-wide menu
@@ -25,7 +26,7 @@ func TestCommandEnumRightBorderRemainsVisible(t *testing.T) {
 				a.refreshTheme()
 				a.selectPanelCommand(item.id)
 				a.commands.panel.open = true
-				tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.commandPanelView(c) }, width, 650)
+				tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.commandPanelView(c) }, width, 650)
 				tt.SetLocale(locale)
 				r, ok := tt.Find(localize(locale, item.label))
 				if !ok || r.W < 50 {
@@ -60,7 +61,7 @@ func TestCommandFormLayoutSnapshots(t *testing.T) {
 		a.versionFiles.Kind = "blame"
 		a.selectPanelCommand("navigation.files.configure")
 		a.commands.panel.open = true
-		tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.commandPanelView(c) }, width, 650)
+		tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.commandPanelView(c) }, width, 650)
 		f, err := os.Create(filepath.Join(out, fmt.Sprintf("form-%d.png", width)))
 		if err != nil {
 			t.Fatal(err)

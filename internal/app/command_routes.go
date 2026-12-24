@@ -109,9 +109,6 @@ func buildFormalCommandRoutes() map[commandHandler]commandRoute {
 		handleExport: typedCommandRoute(fileExportCommand, []feature.ResultID{feature.ResultExternal}, (*App).resolveFileExport, (*App).newFileExportExecution, (*App).applyFileExport, func(v *fileExportIntent, _ cmdexec.Args) commandInvocation {
 			return commandInvocation{owner: v.owner, dismissNavigator: true}
 		}),
-		handleThemeImport: argumentCommandRoute(commandIDs("theme.import"), []feature.ResultID{feature.ResultTheme}, (*App).resolveThemeImport, (*App).newThemeImportExecution, (*App).applyThemeImport, func(*themeImportIntent, cmdexec.Args) commandInvocation {
-			return commandInvocation{applicationControl: true, dismissNavigator: true}
-		}),
 		handleClipboard: {results: []feature.ResultID{feature.ResultExternal}, accepts: commandIDs("clipboard.copy"), prepare: prepareClipboardCommand},
 		handleRepositoryPreferences: typedCommandRoute(repositoryPreferenceCommand, []feature.ResultID{feature.ResultPreferences}, (*App).resolveRepositoryPreference, (*App).newRepositoryPreferenceExecution, (*App).applyRepositoryPreference, func(v *repositoryPreferenceIntent, args cmdexec.Args) commandInvocation {
 			x := commandInvocation{owner: v.owner}

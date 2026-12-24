@@ -51,15 +51,13 @@ func (p *page) captureTagComponentPose() {
 }
 func (a *App) projectTag(c *ui.Context, s *session, p *page) tagFrame {
 	f := tagFrame{owner: s, page: p, guard: a.historyOwnerGuard(s, p), scene: a.tagScene(s, p), document: tagDocumentIdentity(p), token: a.tagFrameToken(s, p), requests: map[string]UICommandRequest{}}
+	paint := a.paint(c)
 	model, actions := tag.View(p.shownTag(), p.tagContent, tag.Frame{
 		Repository: s.repo.Identity(), Page: p.id,
 		Values: pageview.TagValues{ReadingVersion: p.tag.Moved(), Scene: f.scene, Token: f.token, DocumentID: f.document, Error: jobErrorFor(c, &p.primaryJob), Reading: p.tagReadingValue()},
 		Text:   func(text string) string { return tr(c, text) },
 		Style: func(icon string) pageview.Control {
-			if widgetDecorated(c, "icon", a) {
-				return pageview.Control{IconColor: paletteWidget(c, "icon", a)}
-			}
-			return pageview.Control{IconColor: paletteIcon(c, icon, a)}
+			return pageview.Control{IconColor: paint.Control(icon)}
 		},
 		Icons: []pageview.Icon{{Name: "hash", SVG: appIcons["hash"]}},
 	})

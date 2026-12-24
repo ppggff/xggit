@@ -15,6 +15,7 @@ import (
 	"xggit/internal/historyview"
 	"xggit/internal/navigationview"
 	"xggit/internal/pagekind"
+	"xggit/internal/typeface"
 	"xggit/internal/viewui"
 
 	"github.com/egoist/mygo/ui"
@@ -40,14 +41,7 @@ func (f *historyFrame) tr(key string) string { return localeText([]string{f.loca
 type historyLanePalette [5]ui.Color
 
 func (a *App) historyLaneColors(c *ui.Context) historyLanePalette {
-	colors := historyLanePalette{ui.Hex("#76b5c5"), ui.Hex("#c9a86a"), ui.Hex("#a899d4"), ui.Hex("#81b798"), ui.Hex("#cf8d9c")}
-	if !c.Theme().Dark {
-		colors = historyLanePalette{ui.Hex("#267288"), ui.Hex("#946a20"), ui.Hex("#6d51a2"), ui.Hex("#32794b"), ui.Hex("#a3475f")}
-	}
-	for i := range colors {
-		colors[i] = a.themeColor(fmt.Sprint("graph.", i+1), colors[i])
-	}
-	return colors
+	return a.colors.Graph(c.Theme().Dark)
 }
 func (colors historyLanePalette) color(key string) ui.Color {
 	return (historyview.CommitStyle{Palette: colors}).Color(key)
@@ -372,7 +366,7 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 		}
 	}
 	now := time.Now()
-	rowKey := cmdkernel.Key([]any{v.Reading.Rows, s.repo.Location(), p.repo.Location(), s.repo.Head, p.query.Kind, p.query.Text, p.query.Regexp, s.navigationReferencesToken(), s.repo.Branch, a.prefs.HashLength, a.displayTheme(), c.Theme().Dark, c.Locale(), now.Format("2006-01-02 15:04")})
+	rowKey := cmdkernel.Key([]any{v.Reading.Rows, s.repo.Location(), p.repo.Location(), s.repo.Head, p.query.Kind, p.query.Text, p.query.Regexp, s.navigationReferencesToken(), s.repo.Branch, a.prefs.HashLength, a.colors.Key(), c.Theme().Dark, c.Locale(), now.Format("2006-01-02 15:04")})
 	owner := historyRowsOwner{epoch: f.epoch, instance: f.instance, comparison: comparing}
 	cached := a.historyRows.slot(owner)
 	rebuildRows := cached.key != rowKey || !p.primaryJob.Busy && cached.generation != p.primaryJob.Seq
@@ -446,12 +440,13 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 		}
 		v.TableMenu = []historyview.MenuItem{f.item(f.tr("全部折叠（当前已加载区域）"), "history.fold", cmdexec.Args{Mode: "collapse-all", ProjectionToken: projection}, false, false), f.item(f.tr("全部展开"), "history.fold", cmdexec.Args{Mode: "expand-all", ProjectionToken: projection}, false, false)}
 	}
-	highlightBG, highlightFG := searchThemeColors(c.Theme().Dark)
-	style := historyview.Style{Avatars: a.avatarProjection(c, p), GraphFocus: paletteIcon(c, "branch", a), GraphFocusText: c.Theme().AccentText, GraphFocusBackground: c.Theme().Accent, HighlightBackground: a.themeColor("search.match.background", highlightBG), GraphBackground: c.Theme().Background, Highlight: a.themeColor("search.match.text", highlightFG), InputDecorated: widgetDecorated(c, "input.border", a), InputBorder: paletteWidget(c, "input.border", a), MenuDecorated: widgetDecorated(c, "action.border", a), MenuBorder: paletteWidget(c, "action.border", a)}
-	style.Font, style.FontSize = a.prefs.regionFont("history", "", 0)
+	background, highlight := a.colors.Match(c.Theme().Dark)
+	paint := a.paint(c)
+	style := historyview.Style{Avatars: a.avatarProjection(c, p), GraphFocus: paint.Icon("branch"), GraphFocusText: c.Theme().AccentText, GraphFocusBackground: c.Theme().Accent, HighlightBackground: background, GraphBackground: c.Theme().Background, Highlight: highlight, InputDecorated: paint.Decorated("input.border"), InputBorder: paint.Widget("input.border"), MenuDecorated: paint.Decorated("action.border"), MenuBorder: paint.Widget("action.border")}
+	style.Font, style.FontSize = typeface.Of(a.prefs.Typefaces, "history", "", 0)
 	icons := []historyview.Icon{}
 	for name, image := range appIcons {
-		icons = append(icons, historyview.Icon{Name: name, Image: image, Color: paletteIcon(c, name, a)})
+		icons = append(icons, historyview.Icon{Name: name, Image: image, Color: paint.Icon(name)})
 	}
 	labels := map[string]string{}
 	for _, label := range []string{"↑↓ 选择 · ↵ 执行搜索", "确认清除本仓库全部未收藏记录", "没有匹配的记录", "含当前选择", "范围", "当前文件", "共同提交", "返回", "收起", "正文命中", "过滤", "定位", "过滤：只显示匹配项", "定位：列表不变，跳到匹配项", "搜索模式", "分支图", "调整「%s」列宽", "自定义间距", "间距（点）", "请输入 16–48 点的整数", "取消", "应用"} {

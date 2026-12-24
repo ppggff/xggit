@@ -31,7 +31,6 @@ var executionLookups = map[string]string{
 	"sequenceOwnerOf":  "internal/app/command_sequence_model.go",
 	"sidebarOf":        "internal/app/sidebar_commands.go",
 	"tagOf":            "internal/app/tag_pages.go",
-	"themeImportOf":    "internal/app/theme_file_commands.go",
 	"undoOf":           "internal/app/undo_commands.go",
 	"undoProjectionOf": "internal/app/undo_receipts.go",
 	"workspaceOf":      "internal/app/workspace_commands.go",

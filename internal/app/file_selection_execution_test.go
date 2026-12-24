@@ -10,11 +10,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature/tag"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func fileSelectionQueue(a *App) chan func() {
@@ -219,7 +220,7 @@ func TestFileSelectionCapturedBindingSurvivesPreferenceChange(t *testing.T) {
 func TestFileTreeBulkButtonsUseCommandsAndRestore(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
-	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.filesView(c, p) }, 440, 450)
+	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.filesView(c, p) }, 440, 450)
 	tt.Frame()
 	// Loaded-only expansion must not read lazy directories.
 	r := readRun(t, a, wait, "tree.expand", cmdexec.Args{Tree: "files", Expanded: cmdexec.Bool(true), Mode: "loaded"})

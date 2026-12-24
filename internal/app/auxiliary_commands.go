@@ -30,7 +30,6 @@ type auxiliaryIntent struct {
 	catalogClosure *catalogClosureIntent
 	catalogPanel   *catalogPanelIntent
 	versionFiles   *versionFilesStateIntent
-	themeEdit      *themeEditIntent
 	panelOpen      *panelOpenIntent
 	before, after  cmdkernel.Target
 	kind           string
@@ -47,7 +46,7 @@ func auxiliaryCommand(id string) bool {
 	if id == "notification.history" || id == "ui.mark.set" || id == "ui.mark.clear" {
 		return true
 	}
-	return titlebarSettingsCommand(id) || catalogClosureCommand(id) || catalogPanelCommand(id) || versionFilesStateCommand(id) || themeEditCommand(id) || panelOpenCommand(id) || id == "commands.output" || id == "automation.configure" || id == "automation.report" || id == "commands.sequence.cancel" || id == "message.open" || id == "commands.form" || id == "panel.close" || definitionCommand(id) || commandLibraryCommand(id) || navigatorInputCommand(id) || draftCommand(id) || operationControlCommand(id)
+	return titlebarSettingsCommand(id) || catalogClosureCommand(id) || catalogPanelCommand(id) || versionFilesStateCommand(id) || panelOpenCommand(id) || id == "commands.output" || id == "automation.configure" || id == "automation.report" || id == "commands.sequence.cancel" || id == "message.open" || id == "commands.form" || id == "panel.close" || definitionCommand(id) || commandLibraryCommand(id) || navigatorInputCommand(id) || draftCommand(id) || operationControlCommand(id)
 }
 func formState(id string, values map[string]string) UICommandFormState {
 	v := UICommandFormState{ID: id, Key: cmdkernel.Key(values), Fields: len(values)}
@@ -150,9 +149,6 @@ func (a *App) resolveAuxiliary(id string, args cmdexec.Args) (*auxiliaryIntent, 
 	}
 	if versionFilesStateCommand(id) {
 		return a.resolveVersionFilesState(id, args)
-	}
-	if themeEditCommand(id) {
-		return a.resolveThemeEdit(id, args)
 	}
 	if panelOpenCommand(id) {
 		return a.resolvePanelOpen(id, args)
@@ -389,7 +385,6 @@ func (a *App) newAuxiliaryExecution(result cmdexec.Result, v *auxiliaryIntent) (
 		}
 		v.titlebar = nil
 		v.panelOpen = nil
-		v.themeEdit = nil
 		v.versionFiles = nil
 		v.catalogPanel = nil
 		if v.step != nil && v.step.Release != nil {
@@ -439,9 +434,6 @@ func (a *App) applyAuxiliary(e *cmdexec.Execution) error {
 	}
 	if v := auxiliaryOf(e).versionFiles; v != nil {
 		return a.applyVersionFilesState(e, v)
-	}
-	if v := auxiliaryOf(e).themeEdit; v != nil {
-		return a.applyThemeEdit(e, v)
 	}
 	if v := auxiliaryOf(e).panelOpen; v != nil {
 		return a.applyPanelOpen(e, v)

@@ -5,8 +5,9 @@ import (
 	"image"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestPendingComparisonKeepsDisplayedDetailControls(t *testing.T) {
@@ -16,7 +17,7 @@ func TestPendingComparisonKeepsDisplayedDetailControls(t *testing.T) {
 		t.Fatal(done.Error)
 	}
 	tt := ui.NewTester(func(c *ui.Context) {
-		c.SetTheme(a.theme)
+		c.SetTheme(a.colors.Theme())
 		a.detailView(c, a.current(), p)
 	}, 1000, 480)
 	settleKeyboard(tt)
@@ -71,7 +72,7 @@ func TestComparisonSwapKeepsAppearanceWhileSwitchingFiles(t *testing.T) {
 	p = a.current().current()
 	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "README.md"})
 	tt := ui.NewTester(func(c *ui.Context) {
-		c.SetTheme(a.theme)
+		c.SetTheme(a.colors.Theme())
 		a.detailView(c, a.current(), p)
 	}, 1000, 480)
 	const label = "交换比较方向"

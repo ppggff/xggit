@@ -34,7 +34,7 @@ func (a *App) browseComponent() *connectionui.Runtime {
 func (a *App) browseFrame(c *ui.Context) connectionview.Snapshot {
 	var icons []connectionview.Icon
 	for _, name := range browse.Icons {
-		icons = append(icons, connectionview.Icon{Name: name, Image: appIcons[name], Color: paletteIcon(c, name, a)})
+		icons = append(icons, connectionview.Icon{Name: name, Image: appIcons[name], Color: a.paint(c).Icon(name)})
 	}
 	return a.browse.Window(a.browseHost(), func(key string) string { return localize(c.Locale(), key) }, connectionview.Values{Style: a.connectionStyle(c)}, icons)
 }

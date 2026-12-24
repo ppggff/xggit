@@ -25,7 +25,7 @@ func TestThemeBoundaryRejectsBusinessOwnersAndNativeBypasses(t *testing.T) {
 		{"internal/themeview/snapshot.go", `func(s Snapshot)Rows()[]Row{return s.rows}`, "clone or fixed native identity missing"},
 		{"internal/themeview/snapshot.go", `func(s Snapshot)Themes()[]Choice{return s.themes}`, "clone or fixed native identity missing"},
 		{"internal/app/theme_host.go", `func(a *App)themeEditorView(c *Context){helper(a)}`, "assembly executes unbounded helper"},
-		{"internal/app/theme_host.go", `func(a *App)themeEditorView(c *Context){a.themeEditor.Hex="x"}`, "assembly writes business state"},
+		{"internal/app/theme_host.go", `func(a *App)themeEditorView(c *Context){a.prefs.Theme="x"}`, "assembly writes business state"},
 		{"internal/app/theme_host.go", `func(a *App)themeEditorView(c *Context){ui.Button(c,"x").OnClick(func(){a.invokeCommand(id,source,args)})}`, "assembly captures business closure"},
 		{"internal/app/old.go", `func themeSelect(c *Context,value *string){}`, "retired business text binding"},
 	} {

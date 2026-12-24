@@ -1,7 +1,5 @@
 package app
 
-import "xggit/internal/stdreader"
-
 import (
 	"encoding/json"
 	"fmt"
@@ -10,17 +8,19 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"xggit/internal/cmdexec"
+	"xggit/internal/colors"
+	"xggit/internal/gitread"
+	"xggit/internal/stdreader"
+	"xggit/internal/workspacenav"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
-	"xggit/internal/cmdexec"
-	"xggit/internal/gitread"
-	"xggit/internal/workspacenav"
 )
 
 func TestRestoredCodeReadingSurvivesFirstDetailFrames(t *testing.T) {
 	a, s, p := operationFixture(t)
-	a.theme = appTheme("gitweb")
+	a.colors = colors.New("gitweb", nil)
 	var body strings.Builder
 	for i := range 240 {
 		fmt.Fprintf(&body, "fixture line %03d version 8\n", i)
@@ -55,7 +55,7 @@ func TestRestoredCodeReadingSurvivesFirstDetailFrames(t *testing.T) {
 	setBodySourceFixture(q, textCode(q.currentPath, []byte(body.String())))
 	restoreReadingPreview(q)
 	s.pages = workspacenav.Of(q)
-	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.detailView(c, s, q) }, 1000, 500)
+	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.detailView(c, s, q) }, 1000, 500)
 	for range 3 {
 		tt.Frame()
 		got := q.fileBodyReadingValue().Code

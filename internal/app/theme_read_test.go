@@ -1,14 +1,17 @@
 package app
 
 import (
-	"github.com/egoist/mygo/ui"
 	"testing"
+	"xggit/internal/colors"
+	"xggit/internal/themeedit"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func paletteObservationApp(mode string) *App {
 	a := &App{prefs: defaults()}
-	colors, _ := themeDefaults("ocean")
-	definition := customTheme{ID: "custom:bench", Name: "Bench", Version: 1, Base: "ocean", Colors: colors}
+	roles, _ := colors.Defaults("ocean")
+	definition := themeedit.Definition{ID: "custom:bench", Name: "Bench", Version: 1, Base: "ocean", Colors: roles}
 	switch mode {
 	case "builtin":
 		a.prefs.Theme = "prism-light"
@@ -19,11 +22,9 @@ func paletteObservationApp(mode string) *App {
 			definition.Colors = map[string]string{"ui.Background": "#123456"}
 		}
 		a.prefs.Theme = definition.ID
-		a.prefs.CustomThemes = map[string]customTheme{definition.ID: definition}
+		a.prefs.CustomThemes = map[string]themeedit.Definition{definition.ID: definition}
 	case "preview":
-		a.themeEditor.Open = true
-		a.themeEditor.Preview = true
-		a.themeEditor.Draft = definition
+		changeTheme(a, func(e *themeedit.State) { *e = themeedit.State{Open: true, Preview: true, Draft: definition} })
 	}
 	a.refreshTheme()
 	return a
@@ -32,34 +33,44 @@ func TestThemeReadTracksPreviewSavedEditsAndFallbacks(t *testing.T) {
 	a := paletteObservationApp("custom")
 	fallback := ui.Hex("#010203")
 	key := "widget.icon"
-	saved := a.prefs.CustomThemes[a.prefs.Theme]
-	saved.Colors[key] = "#102030"
+	saved := themeedit.Clone(a.prefs.CustomThemes[a.prefs.Theme])
 	check := func(want ui.Color) {
 		t.Helper()
-		if got := a.themeColor(key, fallback); got != want {
+		a.refreshTheme()
+		if got := a.colors.Own(key, fallback); got != want {
 			t.Fatalf("color %#v, want %#v", got, want)
 		}
 	}
+	keep := func(id string, change func(*themeedit.Definition)) {
+		next := themeedit.Clone(saved)
+		change(&next)
+		a.prefs.CustomThemes = map[string]themeedit.Definition{id: next}
+	}
+	preview := func(color string) {
+		changeTheme(a, func(e *themeedit.State) {
+			*e = themeedit.State{Open: true, Preview: true, Draft: themeedit.Clone(saved)}
+			e.Draft.Colors[key] = color
+		})
+	}
+	colored := func(color string) func(*themeedit.Definition) {
+		return func(d *themeedit.Definition) { d.Colors[key] = color }
+	}
+	keep(saved.ID, colored("#102030"))
 	check(ui.Hex("#102030"))
-	a.themeEditor.Open = true
-	a.themeEditor.Preview = true
-	a.themeEditor.Draft = cloneTheme(saved)
-	a.themeEditor.Draft.Colors[key] = "#33669944"
+	preview("#33669944")
 	check(ui.Hex("#33669944"))
-	a.themeEditor.Draft.Colors[key] = ""
+	preview("")
 	check(fallback)
-	a.themeEditor.Draft.Colors[key] = "#0f0"
+	preview("#0f0")
 	check(fallback)
-	a.themeEditor.Draft.Base = "missing"
+	changeTheme(a, func(e *themeedit.State) { e.Draft.Base = "missing" })
 	check(ui.Hex("#102030"))
-	a.themeEditor.Preview = false
-	saved.Colors[key] = "#aBCdEf"
+	changeTheme(a, func(e *themeedit.State) { e.Preview = false })
+	keep(saved.ID, colored("#aBCdEf"))
 	check(ui.Hex("#abcdef"))
-	delete(saved.Colors, key)
+	keep(saved.ID, func(d *themeedit.Definition) { delete(d.Colors, key) })
 	check(fallback)
-	saved.Colors[key] = "#aBCdEf"
-	saved.ID = "custom:other"
-	a.prefs.CustomThemes[a.prefs.Theme] = saved
+	keep(saved.ID, func(d *themeedit.Definition) { d.ID = "custom:other" })
 	check(fallback)
 	a.prefs.Theme = "system"
 	check(fallback)
@@ -68,17 +79,18 @@ func TestThemeReadTracksPreviewSavedEditsAndFallbacks(t *testing.T) {
 func TestThemeWidgetColorOnlyForMatchingPalette(t *testing.T) {
 	a := paletteObservationApp("custom")
 	a.prefs.CustomThemes[a.prefs.Theme].Colors["widget.icon"] = "#102030"
+	a.refreshTheme()
 	var decorated bool
 	var role ui.Color
 	active := true
 	tt := ui.NewTester(func(c *ui.Context) {
-		theme := *a.theme
+		theme := *a.colors.Theme()
 		if !active {
 			theme.TextMuted = ui.Hex("#aa2233")
 		}
 		c.SetTheme(&theme)
-		decorated = widgetDecorated(c, "icon", a)
-		role = paletteWidget(c, "icon", a)
+		decorated = a.paint(c).Decorated("icon")
+		role = a.paint(c).Widget("icon")
 	}, 260, 200)
 	if !decorated || role != ui.Hex("#102030") {
 		t.Fatal("custom role missing", decorated, role)
@@ -96,17 +108,17 @@ func BenchmarkThemeReads(b *testing.B) {
 			a := paletteObservationApp(mode)
 			b.ReportAllocs()
 			for b.Loop() {
-				a.themeColor("region.sidebar", ui.Color{})
+				a.colors.Own("region.sidebar", ui.Color{})
 			}
 		})
 		b.Run(mode+"/palette", func(b *testing.B) {
 			a := paletteObservationApp(mode)
 			tt := ui.NewTester(func(c *ui.Context) {
-				c.SetTheme(a.theme)
+				c.SetTheme(a.colors.Theme())
 				for name := range appIcons {
-					paletteIcon(c, name, a)
-					if widgetDecorated(c, "icon", a) {
-						paletteWidget(c, "icon", a)
+					a.paint(c).Icon(name)
+					if a.paint(c).Decorated("icon") {
+						a.paint(c).Widget("icon")
 					}
 				}
 			}, 320, 640)
@@ -120,7 +132,7 @@ func BenchmarkThemeReads(b *testing.B) {
 			a := paletteObservationApp(mode)
 			_, s := sidebarScaleFixture(1)
 			a.sessions.Append(s)
-			tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.renderSidebar(c, s) }, 320, 640)
+			tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.renderSidebar(c, s) }, 320, 640)
 			tt.Frame()
 			b.ReportAllocs()
 			for b.Loop() {

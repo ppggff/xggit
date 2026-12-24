@@ -9,11 +9,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/titlebar"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestToolbarUsageSettingsAndRestoreDoNotReplay(t *testing.T) {
@@ -101,7 +102,7 @@ func TestToolbarOnlyLearnsEligibleCommandsAndStaysFixed(t *testing.T) {
 	if len(a.prefs.ToolbarUsage) != 0 {
 		t.Fatal("unsafe commands learned")
 	}
-	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.titleBarView(c, 1380) }, 1380, 80)
+	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.titleBarView(c, 1380) }, 1380, 80)
 	tt.SetTitleBar(ui.TitleBar{Left: 69, Height: 32})
 	settleKeyboard(tt)
 	visible := func() map[string]ui.Rect {
@@ -184,7 +185,7 @@ func TestRepoTabMenuClosesTheClickedRepository(t *testing.T) {
 
 func TestDetailModePendingRetainsAppliedReadingAndCancel(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.detailView(c, a.current(), p) }, 900, 500)
+	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.detailView(c, a.current(), p) }, 900, 500)
 	settleKeyboard(tt)
 	oldPath, oldBody, oldTree := p.currentPath, p.body, p.roots[0]
 	result := a.ExecuteUICommand(a.pageCommandRequest("detail.mode", `{"mode":"tree"}`))
@@ -231,7 +232,7 @@ func TestLazyDirectoryPendingDoesNotMoveOutline(t *testing.T) {
 	model := newDirectoryTree(treeKey(p))
 	model.dirs[""] = []gitread.File{{Path: "dir", Mode: "040000"}, {Path: "file.go"}}
 	p.publishDirectory(model)
-	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.filesView(c, p) }, 300, 400)
+	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.filesView(c, p) }, 300, 400)
 	settleKeyboard(tt)
 	before, _ := tt.Find("状态")
 	p.openDirs.Add("dir")
@@ -253,7 +254,7 @@ func TestBlameMatchesCodeDensityTabsAndWhitespace(t *testing.T) {
 	p.kind = "blame"
 	p.currentPath = "sample.go"
 	showBlameLines(p, []gitread.BlameLine{{Line: 1, Text: "\tfirst", Author: "A"}, {Line: 2, Text: "\tsecond", Author: "B"}, {Line: 3, Text: "tail"}})
-	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.blameView(c, s, p) }, 900, 400)
+	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.blameView(c, s, p) }, 900, 400)
 	settleKeyboard(tt)
 	one, ok := tt.Find("    first")
 	two, ok2 := tt.Find("    second")
@@ -362,7 +363,7 @@ func TestToolbarSlotGeometryAndBlameFontRange(t *testing.T) {
 			a.prefs.ToolbarSlots = slots
 			a.current().repo.Branch = strings.Repeat("long-branch/", 15)
 			a.sessions.Append(&session{repo: &gitread.Repo{Path: "/other-long-repository", Common: "/other/.git"}})
-			tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.titleBarView(c, float32(width)) }, width, 80)
+			tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.titleBarView(c, float32(width)) }, width, 80)
 			tt.SetLocale("en")
 			tt.SetTitleBar(ui.TitleBar{Left: 90, Right: 120, Height: 42})
 			settleKeyboard(tt)
@@ -381,7 +382,7 @@ func TestToolbarSlotGeometryAndBlameFontRange(t *testing.T) {
 		p.kind = "blame"
 		p.currentPath = "range.go"
 		showBlameLines(p, []gitread.BlameLine{{Line: 1, Text: "first", Author: "Author"}, {Line: 2, Text: "second", Author: "Author"}})
-		tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.blameView(c, s, p) }, 900, 400)
+		tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.blameView(c, s, p) }, 900, 400)
 		settleKeyboard(tt)
 		one, ok := tt.Find("first")
 		two, ok2 := tt.Find("second")

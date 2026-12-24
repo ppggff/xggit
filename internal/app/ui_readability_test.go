@@ -6,12 +6,13 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/gitread"
 	"xggit/internal/navigationcommand"
 	"xggit/internal/navigationui"
 	"xggit/internal/navigationview"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func colorContrast(a, b ui.Color) float64 {
@@ -30,29 +31,6 @@ func colorContrast(a, b ui.Color) float64 {
 		x, y = y, x
 	}
 	return (x + .05) / (y + .05)
-}
-func TestSmallTextColorsRemainReadableOnSelection(t *testing.T) {
-	for _, choice := range themeChoices {
-		name := choice.id
-		theme := appTheme(name)
-		for _, selected := range []bool{false, true} {
-			bg := theme.Background
-			if selected {
-				bg = theme.Accent
-			}
-			if ratio := colorContrast(linkForeground(theme.Dark, selected), bg); ratio < 4.5 {
-				t.Fatalf("theme %s selected %v link contrast %.3f", name, selected, ratio)
-			}
-			for _, status := range []string{"A", "M", "D", "R100", "C100", "U", "?", "submodule", ""} {
-				if ratio := colorContrast(statusColor(status, theme.Dark, selected), bg); ratio < 4.5 {
-					t.Fatalf("theme %s selected %v status %s contrast %.3f", name, selected, status, ratio)
-				}
-			}
-			if ratio := colorContrast(secondaryForeground(theme, selected), bg); ratio < 4.5 {
-				t.Fatalf("secondary contrast %.3f", ratio)
-			}
-		}
-	}
 }
 func TestWorktreeAndHEADMarkersAreIndependentOfRange(t *testing.T) {
 	s := &session{repo: &gitread.Repo{Path: "/repo/current", Branch: "topic/ui"}}

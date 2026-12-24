@@ -3,11 +3,12 @@ package app
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/egoist/mygo/ui"
 	"os"
 	"reflect"
 	"testing"
 	"xggit/internal/titlebar"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestToolbarFixedLegacyMigrationAndDurableOrder(t *testing.T) {
@@ -73,7 +74,7 @@ func TestToolbarRecentMenuUsesCommandAndPreservesPageAndDraft(t *testing.T) {
 	if a.UIState().Layout.ToolbarRecentActions[0].ID != "settings.open" {
 		t.Fatal("initial recent order")
 	}
-	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.titleBarView(c, 1100) }, 1100, 100)
+	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.titleBarView(c, 1100) }, 1100, 100)
 	settleKeyboard(tt)
 	if err := tt.Click("应用菜单"); err != nil {
 		t.Fatal(err)

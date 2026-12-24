@@ -4,15 +4,17 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
+	"xggit/internal/colors"
 	"xggit/internal/viewui"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestPolishDialogLinksUseReadableInk(t *testing.T) {
 	for _, name := range []string{"", "macos-light", "macos-dark", "ocean", "accent-light", "gitweb"} {
-		th := appTheme(name)
-		a := &App{theme: th}
+		th := colors.Theme(name)
+		a := &App{colors: colors.New(name, nil)}
 		link := a.aboutProjection().Values().LinkText
 		var ssh ui.Color
 		ui.NewTester(func(c *ui.Context) { c.SetTheme(th); ssh = a.connectionStyle(c).LinkText }, 700, 500)
@@ -23,7 +25,7 @@ func TestPolishDialogLinksUseReadableInk(t *testing.T) {
 		t.Logf("%s %.2f", name, ratio)
 		custom := *th
 		custom.Background = link
-		if viewui.Contrast(dialogLinkColor(&custom), custom.Background) < 4.5 {
+		if viewui.Contrast(colors.Link(&custom), custom.Background) < 4.5 {
 			t.Fatal("custom background hid link", name)
 		}
 	}

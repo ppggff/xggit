@@ -1,14 +1,16 @@
 package app
 
 import (
-	"github.com/egoist/mygo/ui"
 	"image/color"
 	"reflect"
 	"testing"
 	"xggit/internal/cmdexec"
+	"xggit/internal/colors"
 	"xggit/internal/filelist"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestSidebarBulkCollapseIncludesNestedFoldersAndWorksDuringFilter(t *testing.T) {
@@ -116,7 +118,7 @@ func TestFileCollapseKeepsContentAndRestoresWithoutRevealingFile(t *testing.T) {
 func TestPanelControlsCanAlwaysRestoreTheirContent(t *testing.T) {
 	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
 	a := navFixture()
-	a.theme = appTheme("macos-light")
+	a.colors = colors.New("macos-light", nil)
 	p := a.current().current()
 	p.commit = gitread.Commit{OID: "one", Message: "subject"}
 	p.message = "detail body"
@@ -146,23 +148,6 @@ func TestPanelControlsCanAlwaysRestoreTheirContent(t *testing.T) {
 		t.Fatal("detail could not restore")
 	}
 }
-func TestNewNeutralThemesOnlyAccentSmallControls(t *testing.T) {
-	for _, pair := range [][2]string{{"macos-light", "accent-light"}, {"macos-dark", "accent-dark"}} {
-		neutral, accent := appTheme(pair[0]), appTheme(pair[1])
-		if neutral.Background != accent.Background || neutral.Surface != accent.Surface {
-			t.Fatal("accent theme tinted large surfaces")
-		}
-		if !accentWidgets(accent) || accentWidgets(neutral) {
-			t.Fatal("wrong widget treatment")
-		}
-		for _, role := range []string{"input", "select", "action"} {
-			if ratio := colorContrast(widgetAccent(accent, role), accent.Surface); ratio < 3 {
-				t.Fatalf("widget border contrast %.2f", ratio)
-			}
-		}
-	}
-}
-
 func TestPendingFirstTreeSwitchKeepsRequestedSegmentAndPreviousContent(t *testing.T) {
 	a := navFixture()
 	s := a.current()
@@ -172,7 +157,7 @@ func TestPendingFirstTreeSwitchKeepsRequestedSegmentAndPreviousContent(t *testin
 	rememberDetail(p)
 	p.mode = 1
 	p.detailJob.Busy = true
-	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(appTheme("")); a.detailView(c, s, p) }, 900, 500)
+	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(colors.Theme("")); a.detailView(c, s, p) }, 900, 500)
 	if !tt.HasText("previous file remains visible") || p.detail.shown.mode != 0 {
 		t.Fatal("pending read discarded consistent old content")
 	}

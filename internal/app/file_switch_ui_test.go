@@ -6,10 +6,12 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
+	"xggit/internal/colors"
 	"xggit/internal/gitread"
 	"xggit/internal/stdwidgets"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // Same-scope file reads keep the actual live reader and outline mounted. The
@@ -18,7 +20,7 @@ func TestFileSwitchPendingKeepsLiveDetailPixels(t *testing.T) {
 	for _, theme := range []string{"accent-light", "accent-dark"} {
 		t.Run(theme, func(t *testing.T) {
 			a, s, p := operationFixture(t)
-			a.theme = appTheme(theme)
+			a.colors = colors.New(theme, nil)
 			p.commit = gitread.Commit{OID: "old", Message: "Old selection"}
 			p.Comparison = gitread.Comparison{Old: "parent", New: "old"}
 			p.files = []gitread.File{{Path: "src/a.go", Status: "M"}, {Path: "src/b.go", Status: "M"}}
@@ -30,7 +32,7 @@ func TestFileSwitchPendingKeepsLiveDetailPixels(t *testing.T) {
 			// A subsequent user filter and summary choice must not jump back
 			// to the last successful file's snapshot during another file read.
 			p.fileOptions, p.infoOpen = p.fileOptions.WithFilter("src"), true
-			tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.detailView(c, s, p) }, 900, 400)
+			tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.detailView(c, s, p) }, 900, 400)
 			settleKeyboard(tt)
 			before := append([]byte(nil), tt.Image().Pix...)
 			input, _ := tt.Find("文件过滤")
@@ -86,7 +88,7 @@ func TestVisibleFileClickKeepsFileTreeViewport(t *testing.T) {
 			}
 			rememberDetail(p)
 			p.restoreFilesPosition(stdwidgets.ListPosition{Row: 50}, p.currentPath)
-			tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.detailView(c, a.current(), p) }, 900, 400)
+			tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.detailView(c, a.current(), p) }, 900, 400)
 			settleKeyboard(tt)
 			before, top := p.fileTreeViewport()
 			projection, directory := p.treeProjection, p.directory

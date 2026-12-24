@@ -8,8 +8,6 @@ import (
 
 	"xggit/internal/gitread"
 	"xggit/internal/historyrow"
-
-	"github.com/egoist/mygo/ui"
 )
 
 // Use suffixes from the full roster, so filtering or sorting never renames a checkout.
@@ -183,20 +181,6 @@ func visitCommitBadges(s *session, include func(string) bool, add func(refBadge)
 	}
 }
 
-func badgeColors(kind string) (ui.Color, ui.Color) {
-	switch kind {
-	case "tracking":
-		return ui.Hex("#234247"), ui.Hex("#b0dde3")
-	case "branch":
-		return ui.Hex("#273e31"), ui.Hex("#b2d6b9")
-	case "remote":
-		return ui.Hex("#3c3048"), ui.Hex("#d5bce4")
-	case "tag":
-		return ui.Hex("#463d28"), ui.Hex("#e0cf9d")
-	default:
-		return ui.Hex("#293e4c"), ui.Hex("#b7d7ea")
-	}
-}
 func badgeDescription(b refBadge, locale ...string) string {
 	kind := map[string]string{"branch": "本地分支", "remote": "远程分支", "tag": "标签", "worktree": "工作区 HEAD"}[b.kind]
 	return localeText(locale)(kind) + " · " + b.target + func() string {
@@ -221,21 +205,6 @@ func badgeLabel(b refBadge) string {
 		return "tag: " + b.label
 	}
 	return b.label
-}
-
-func lightBadgeColors(kind string) (ui.Color, ui.Color) {
-	switch kind {
-	case "tracking":
-		return ui.Hex("#dcecef"), ui.Hex("#134952")
-	case "branch":
-		return ui.Hex("#e1efdf"), ui.Hex("#003300")
-	case "remote":
-		return ui.Hex("#e9e2ef"), ui.Hex("#4b2468")
-	case "tag":
-		return ui.Hex("#f2eac5"), ui.Hex("#4d4500")
-	default:
-		return ui.Hex("#dce8f2"), ui.Hex("#173a56")
-	}
 }
 
 func referenceHasHistory(s *session, name string) bool {

@@ -3,12 +3,15 @@ package app
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"slices"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/colors"
 	"xggit/internal/filelist"
 	"xggit/internal/filetreeview"
+	"xggit/internal/typeface"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // Executable requests and writable owners never cross the filetreeview boundary.
@@ -153,7 +156,7 @@ func (a *App) projectFileTree(c *ui.Context, s *session, p *page) fileTreeFrame 
 	// decorations immediately, even when the loaded paths did not change.
 	rowsKey := fileTreeRowsKey{
 		instance: p.commandInstance, generation: p.treeProjection, stats: p.fileStatsProjection,
-		count: len(p.roots), palette: cmdkernel.Key([]any{c.Locale(), c.Theme().Dark, a.displayTheme()}),
+		count: len(p.roots), palette: cmdkernel.Key([]any{c.Locale(), c.Theme().Dark, a.colors.Key()}),
 		decorated: list.changes != nil, showStats: list.showStats,
 	}
 	cached := a.fileTreeRows
@@ -164,15 +167,16 @@ func (a *App) projectFileTree(c *ui.Context, s *session, p *page) fileTreeFrame 
 	}
 	v.AddedWidest, v.DeletedWidest = cached.widest[0], cached.widest[1]
 	icons := []filetreeview.Icon{}
+	paint := a.paint(c)
 	for name, image := range appIcons {
-		icons = append(icons, filetreeview.Icon{Name: name, Image: image, Color: paletteIcon(c, name, a)})
+		icons = append(icons, filetreeview.Icon{Name: name, Image: image, Color: paint.Icon(name)})
 	}
 	labels := map[string]string{}
 	for _, key := range []string{"调整列布局", "拖动调整列宽", "调整文件名列宽", "排列", "状态", "行数", "文件列表", "二进制", "二进制文件不统计文本行数", "未读取行数；选择文件后更新，无明确比较的文件不统计", "文件行数 · 按当前比较与忽略空白设置统计；与单栏/双栏和上下文展开无关", "新增 %d 行", "删除 %d 行"} {
 		labels[key] = text(key)
 	}
-	style := filetreeview.Style{InputDecorated: widgetDecorated(c, "input.border", a), InputBorder: paletteWidget(c, "input.border", a), MenuDecorated: widgetDecorated(c, "action.border", a), MenuBorder: paletteWidget(c, "action.border", a), SelectedIcon: a.themeColor("icon.selected", c.Theme().AccentText)}
-	style.Font, style.FontSize = a.prefs.regionFont("files", "", 0)
+	style := filetreeview.Style{InputDecorated: paint.Decorated("input.border"), InputBorder: paint.Widget("input.border"), MenuDecorated: paint.Decorated("action.border"), MenuBorder: paint.Widget("action.border"), SelectedIcon: a.colors.Own("icon.selected", c.Theme().AccentText)}
+	style.Font, style.FontSize = typeface.Of(a.prefs.Typefaces, "files", "", 0)
 	f.model = cached.model.Reframe(v, style, icons, labels)
 	return f
 }
@@ -181,6 +185,7 @@ func (a *App) projectFileTreeRows(c *ui.Context, list fileList) (filetreeview.Sn
 	p := list.page
 	var widest [2]string
 	nodes := make([]filetreeview.Node, 0, len(p.fileMap)+len(p.children))
+	paint := a.paint(c)
 	for _, key := range fileTreeNodeKeys(p) {
 		path := fileRowPath(key)
 		children, folder := p.children[key]
@@ -195,11 +200,11 @@ func (a *App) projectFileTreeRows(c *ui.Context, list fileList) (filetreeview.Sn
 				node.Icon = "worktree"
 				status = "submodule"
 			}
-			symbol, meaning, _ := statusStyle(status, c.Theme().Dark)
+			symbol, meaning := colors.Status(status)
 			node.Status, node.StatusTooltip = symbol, tr(c, meaning)+" · "+file.Status
-			node.StatusColor, node.SelectedStatusColor = fileStatusForeground(c, status, false, a), fileStatusForeground(c, status, true, a)
-			node.AddedColor, node.SelectedAddedColor = fileStatusForeground(c, "A", false, a), fileStatusForeground(c, "A", true, a)
-			node.DeletedColor, node.SelectedDeletedColor = fileStatusForeground(c, "D", false, a), fileStatusForeground(c, "D", true, a)
+			node.StatusColor, node.SelectedStatusColor = paint.Status(status, false), paint.Status(status, true)
+			node.AddedColor, node.SelectedAddedColor = paint.Status("A", false), paint.Status("A", true)
+			node.DeletedColor, node.SelectedDeletedColor = paint.Status("D", false), paint.Status("D", true)
 			if stats := file.Stats; stats != nil {
 				node.Stats = filetreeview.Stats{Known: true, Binary: stats.Binary, Added: stats.Added, Deleted: stats.Deleted}
 				for i, count := range []int{stats.Added, stats.Deleted} {

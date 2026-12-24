@@ -1,16 +1,17 @@
 package app
 
-import "xggit/internal/stdreader"
-
 import (
-	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/editor"
 	"strings"
 	"testing"
 	"xggit/internal/cmdexec"
+	"xggit/internal/colors"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
+	"xggit/internal/stdreader"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
 )
 
 func TestSidebarBranchHierarchyAndFilterExpansion(t *testing.T) {
@@ -126,7 +127,7 @@ func TestPendingDetailKeepsGeometryAndPriorContent(t *testing.T) {
 	rememberDetail(p)
 	s := &session{repo: r, pages: workspacenav.Of(p)}
 	a.sessions = workspacenav.Of(s)
-	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(appTheme("")); a.detailView(c, s, p) }, 900, 500)
+	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(colors.Theme("")); a.detailView(c, s, p) }, 900, 500)
 	before, ok := tt.Find("完整信息")
 	if !ok {
 		t.Fatal("missing summary")
@@ -202,7 +203,7 @@ func TestThemeDraftAndDiffIndicators(t *testing.T) {
 	a.applySettings()
 	a.save()
 	a.load()
-	if a.prefs.Theme != "gitweb" || a.theme.Dark || appTheme("").Dark == false {
+	if a.prefs.Theme != "gitweb" || a.colors.Theme().Dark || colors.Theme("").Dark == false {
 		t.Fatal("theme selection failed")
 	}
 	d := &stdreader.DiffState{DiffState: editor.DiffState{}}
@@ -211,8 +212,8 @@ func TestThemeDraftAndDiffIndicators(t *testing.T) {
 		t.Fatal("striped deletion bars retained")
 	}
 	for _, status := range []string{"M", "A", "D", "R100", "C100", "?", "U", "submodule"} {
-		code, label, color := statusStyle(status, false)
-		if len(code) != 1 || label == "" || color.A == 0 {
+		code, label := colors.Status(status)
+		if len(code) != 1 || label == "" {
 			t.Fatal(status)
 		}
 	}

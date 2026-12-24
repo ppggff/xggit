@@ -2,14 +2,16 @@ package app
 
 import (
 	"encoding/json"
-	"github.com/egoist/mygo/ui"
 	"strings"
 	"testing"
 	"xggit/internal/cmdexec"
+	"xggit/internal/colors"
 	"xggit/internal/gitread"
 	"xggit/internal/operation"
 	"xggit/internal/searchread"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func operationFixture(t *testing.T) (*App, *session, *page) {
@@ -41,7 +43,7 @@ func TestActivityHistoryModalExpandFilterAndClose(t *testing.T) {
 	a, s, _ := operationFixture(t)
 	toggleFavoriteForTest(t, a, s, Bookmark{Kind: "branch", Target: "refs/heads/main", Label: "main"})
 	installOperationsViewFixture(a)
-	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(appTheme("")); a.operationsView(c) }, 757, 480)
+	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(colors.Theme("")); a.operationsView(c) }, 757, 480)
 	label := actionLabel("favorite-add", "zh-Hans") + " · " + actionStatus("succeeded", "zh-Hans")
 	if err := tt.Click(label); err != nil || a.actionView.expanded == "" {
 		t.Fatal(err)
@@ -59,7 +61,7 @@ func TestRepoSwitchFromCompactMenuIsRecordedAndFilterable(t *testing.T) {
 	other := &gitread.Repo{Path: "/other-repo", Common: "/other-repo/.git"}
 	p := newPage(other, "历史", "history")
 	a.sessions.Append(&session{repo: other, pages: workspacenav.Of(p)})
-	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(appTheme("")); a.titleBarView(c, 300) }, 300, 100)
+	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(colors.Theme("")); a.titleBarView(c, 300) }, 300, 100)
 	tt.SetTitleBar(ui.TitleBar{Left: 69, Height: 32})
 	picker, ok := tt.AccessByRole(ui.RoleMenuButton, "repo")
 	if !ok || picker.Bounds.W < 36 {
@@ -147,7 +149,7 @@ func TestScopedRefMenuCapturesStateBeforeMutation(t *testing.T) {
 	s.current().included["refs/heads/main"] = true
 	s.current().referenceMode = "selected"
 	tt := ui.NewTester(func(c *ui.Context) {
-		c.SetTheme(appTheme(""))
+		c.SetTheme(colors.Theme(""))
 		plan := a.newNavigationMenuPlan(s)
 		frame := navigationMenuFixture(plan, a.navigationScopeMenu(plan))
 		ui.MenuButton(c.Key(plan.token), "范围", func(m *ui.Menu) { renderNavigationMenuFixture(a, m, frame) })

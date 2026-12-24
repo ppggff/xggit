@@ -8,10 +8,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/colors"
 	"xggit/internal/feature"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestSettingsEditAtomicDraftsPersistenceAndFacts(t *testing.T) {
@@ -111,7 +113,7 @@ func TestSettingsDraftNativeWidgetsKeepInvalidNumberAndIME(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	installSettingsViewFixture(a)
 	a.submitSettingsEdit("test", settingsEditRequest{Category: "reading"})
-	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(appTheme("gitweb")); a.settingsView(c) }, 900, 1000)
+	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(colors.Theme("gitweb")); a.settingsView(c) }, 900, 1000)
 	rect, ok := tt.Find("代码字体")
 	if !ok {
 		t.Fatal("font missing")

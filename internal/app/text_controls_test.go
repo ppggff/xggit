@@ -1,12 +1,13 @@
 package app
 
 import (
-	"github.com/egoist/mygo/ui"
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/viewui"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestTextInputNativePendingEditCannotWriteSameIDReplacement(t *testing.T) {
@@ -131,7 +132,7 @@ func TestTextInputNativePendingEditCannotCrossThemeRole(t *testing.T) {
 			themeRun(t, a, "theme.role.select", cmdexec.Args{Role: "ui.Text"})
 			switchRole = false
 		}
-		edit := renderTextValueForTest(c, a, "theme/hex", a.themeEditor.Hex)
+		edit := renderTextValueForTest(c, a, "theme/hex", themeShown(a).Hex)
 		if edit.Element.Width(220).Label("color").Changed() {
 			a.invokeCommand("theme.draft", "button", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "hex", Value: edit.Value}}})
 		}
@@ -142,8 +143,8 @@ func TestTextInputNativePendingEditCannotCrossThemeRole(t *testing.T) {
 	before := len(a.commands.order)
 	switchRole = true
 	tt.Type("late")
-	if a.themeEditor.Role != "ui.Text" || a.themeEditor.Hex != "#102030" || a.themeEditor.Draft.Colors["ui.Background"] != "#102030" || a.themeEditor.Draft.Colors["ui.Text"] != "#102030" || len(a.commands.order) != before+1 {
-		t.Fatal("old native edit wrote another role", a.themeEditor.Hex, a.themeEditor.Role)
+	if themeShown(a).Role != "ui.Text" || themeShown(a).Hex != "#102030" || themeShown(a).Draft.Colors["ui.Background"] != "#102030" || themeShown(a).Draft.Colors["ui.Text"] != "#102030" || len(a.commands.order) != before+1 {
+		t.Fatal("old native edit wrote another role", themeShown(a).Hex, themeShown(a).Role)
 	}
 	if err := tt.Click("color"); err != nil {
 		t.Fatal(err)
@@ -151,8 +152,8 @@ func TestTextInputNativePendingEditCannotCrossThemeRole(t *testing.T) {
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Type("#112233")
 	tt.Type("44")
-	if a.themeEditor.Hex != "#11223344" || !tt.Focused("color") {
-		t.Fatal("ordinary edits replaced native client or lost focus", a.themeEditor.Hex)
+	if themeShown(a).Hex != "#11223344" || !tt.Focused("color") {
+		t.Fatal("ordinary edits replaced native client or lost focus", themeShown(a).Hex)
 	}
 }
 
@@ -429,9 +430,9 @@ func TestTextInputNativePendingEditCannotCrossOperationDiagnosticScope(t *testin
 
 // Mount the actual isolated value component; the fixture owns Core event mapping.
 func renderTextValueForTest(c *ui.Context, a *App, key, value string) viewui.TextEdit {
-	decoration := viewui.TextDecoration{Decorated: widgetDecorated(c, "input.border", a)}
+	decoration := viewui.TextDecoration{Decorated: a.paint(c).Decorated("input.border")}
 	if decoration.Decorated {
-		decoration.Border = paletteWidget(c, "input.border", a)
+		decoration.Border = a.paint(c).Widget("input.border")
 	}
 	edit := viewui.TextInput(c, key, a.textLifetime(key), value, decoration)
 	a.registerNativeInput(key, edit.Element)

@@ -108,6 +108,25 @@ var controllerRules = map[string]controllerRule{
 		keeper: "app/browse_pages.go:browseHost.Browser",
 	},
 	browseFeature + ".State": {free: []string{"Open", "Session"}, host: true},
+	themeFeature + ".Engine": {
+		free: []string{"Report", "Draft"},
+		steps: map[string][]string{
+			"Window":   {"app/theme_host.go:*App.themeFrame"},
+			"Belongs":  {"app/theme_host.go:*App.consumeThemeReport"},
+			"Scrolled": {"app/theme_host.go:*App.consumeThemeReport"},
+			"Order":    {"app/theme_host.go:*App.consumeThemeReport"},
+			"Refused":  {"app/theme_host.go:*App.consumeThemeReport"},
+			"Focus":    {"app/theme_host.go:*App.consumeThemeReport"},
+			"Saved":    {"app/workspace_state.go:*App.workspaceSnapshot"},
+			"Restore":  {"app/workspace_state.go:*App.restorePanels"},
+		},
+		keeper: "app/theme_pages.go:themeHost.Themes",
+	},
+	themeFeature + ".State": {
+		free:  []string{"Open", "Previewing", "Returns", "Edited", "Field"},
+		steps: map[string][]string{"Palette": {"app/theme_pages.go:*App.refreshTheme"}},
+		host:  true,
+	},
 	// Cleaning and exporting take a cut of the store. The commands that asked
 	// for it keep it to themselves.
 	"xggit/internal/diagnostic.Store": {
@@ -157,6 +176,7 @@ var openings = map[string][]string{
 var settingsWriters = []string{
 	"app/settings_apply.go:connectionSettings.write",
 	"app/browse_pages.go:browseSettings.SaveVisits",
+	"app/theme_pages.go:themeSettings.Save",
 }
 
 // checkSettingsWriter refuses a writer that installs before the file is written

@@ -246,7 +246,7 @@ func TestOperationControlsWidgetsAndUndoUseStableCommands(t *testing.T) {
 	bounds := map[string]ui.Rect{}
 	tt := ui.NewTester(func(c *ui.Context) {
 		a.beginWorkspaceFrame()
-		c.SetTheme(a.theme)
+		c.SetTheme(a.colors.Theme())
 		a.operationsView(c)
 		a.endWorkspaceFrame(c)
 		for _, key := range a.keyboardUI.InputKeys() {
@@ -309,8 +309,10 @@ func TestModalDismissalsShareFeatureCommandsAndKeepSideEffects(t *testing.T) {
 				case "theme":
 					installSettingsViewFixture(a)
 					themeRun(t, a, "theme.editor", cmdexec.Args{})
-					a.chooseJob = owned
-					a.themeImportJob = 8
+					fileSelectionQueue(a)
+					if r := a.ExecuteUICommand(a.pageExportRequest("theme.import", cmdexec.Args{Path: "/missing"})); r.Status != "accepted" {
+						t.Fatal(r)
+					}
 					draw = a.themeEditorView
 					want = "theme.cancel"
 				case "diagnostics":
@@ -340,7 +342,7 @@ func TestModalDismissalsShareFeatureCommandsAndKeepSideEffects(t *testing.T) {
 					draw = a.updatesView
 					want = "panel.close"
 				}
-				tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); ui.Box(c).Fill(); draw(c) }, 1200, 850)
+				tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); ui.Box(c).Fill(); draw(c) }, 1200, 850)
 				tt.Frame()
 				tt.Frame()
 				s.undo.cancel = func() { undoCanceled++ }
@@ -366,7 +368,7 @@ func TestModalDismissalsShareFeatureCommandsAndKeepSideEffects(t *testing.T) {
 						t.Fatal("catalog close lost cancel")
 					}
 				case "theme":
-					if a.themeEditor.Open || a.chooseJob.Busy || !a.settings {
+					if a.themes.State.Open() || a.chooseJob.Busy || !a.settings {
 						t.Fatal("theme close skipped import/settings")
 					}
 				case "diagnostics":

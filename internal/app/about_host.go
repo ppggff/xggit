@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 
 	"xggit/internal/cmdexec"
+	"xggit/internal/colors"
 	"xggit/internal/feature/about"
 	"xggit/internal/updatesui"
 	"xggit/internal/updatesview"
@@ -44,7 +45,7 @@ func (a *App) aboutAppMenu() *mygo.MenuItem {
 }
 
 func (a *App) aboutProjection() updatesview.Snapshot {
-	return a.about.state.View(a.commandRun(), dialogLinkColor(a.theme), a.tr)
+	return a.about.state.View(a.commandRun(), colors.Link(a.colors.Theme()), a.tr)
 }
 
 func (a *App) aboutView(c *ui.Context) {

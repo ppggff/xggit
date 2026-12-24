@@ -312,6 +312,37 @@ func (a *App) closeBrowser() { a.browse.HandOver() }
 	}
 }
 
+func TestThemeEditorIsDrivenByItsWindowAndCommands(t *testing.T) {
+	issues := judgeControllers(t, "internal/app/theme_pages.go", `package app
+import "xggit/internal/feature/theme"
+type App struct { themes theme.Engine; shown theme.State }
+type themeHost struct { a *App }
+func (h themeHost) Themes() *theme.Engine { return &h.a.themes }
+func (a *App) refreshTheme() { a.shown.Palette() }
+`, []string{
+		`a.themes.Window()`,
+		`a.themes.Order()`,
+		`a.themes.Scrolled()`,
+		`a.themes.Refused()`,
+		`a.themes.Focus()`,
+		`a.themes.Restore()`,
+		`a.themes.Unlisted()`,
+		`a.themes = b.themes`,
+		`a.themes.State = theme.Condition{}`,
+		`restore := themeHost{a}.Themes().Restore; restore()`,
+		`a.shown.Palette()`,
+		`a.shown.Unlisted()`,
+	}, []string{
+		`a.themes.Report(); a.themes.Draft()`,
+		`a.shown.Open(); a.shown.Previewing(); a.shown.Returns(); a.shown.Edited(); a.shown.Field()`,
+	})
+	for _, name := range []string{"themeHost.Themes", "*App.refreshTheme"} {
+		if strings.Contains(issues, "theme_pages.go:"+name+"\n") {
+			t.Error(name, issues)
+		}
+	}
+}
+
 func TestSettingsOfAFeatureAreWrittenBeforeTheyAreInstalled(t *testing.T) {
 	for body, refused := range map[string]bool{
 		`next := s.a.prefs; if err := s.a.persistPrefs(next); err != nil { return nil, err }; return func() { s.a.prefs = next }, nil`:                                false,

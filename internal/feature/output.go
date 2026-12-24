@@ -19,9 +19,12 @@ type Copy struct {
 // Export is what a command writes to a file. The application asks where to,
 // replaces the file only when everything has been written, and records it.
 type Export struct {
-	Name    string // suggested to the user
-	Summary ExportSummary
-	Write   func(context.Context, io.Writer) error // runs in the background
+	Name string // suggested to the user
+	// Destination is a file that must not exist yet. The user is asked when it is
+	// "".
+	Destination string
+	Summary     ExportSummary
+	Write       func(context.Context, io.Writer) error // runs in the background
 }
 
 type ClipboardSummary struct {

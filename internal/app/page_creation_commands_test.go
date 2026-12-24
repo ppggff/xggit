@@ -372,7 +372,7 @@ func TestPageCreationSearchIconAndRunUseStableCommands(t *testing.T) {
 	readRun(t, a, wait, "code.search", cmdexec.Args{Query: cmdexec.Text("new")})
 	p := s.current()
 	count := len(a.commands.order)
-	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.matchesView(c, s, p) }, 1000, 700)
+	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.matchesView(c, s, p) }, 1000, 700)
 	if err := tt.Click("所选结果在新标签页打开"); err != nil {
 		t.Fatal(err)
 	}

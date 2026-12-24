@@ -5,8 +5,10 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"xggit/internal/colors"
 	"xggit/internal/gitread"
 	"xggit/internal/settingsview"
+	"xggit/internal/typeface"
 	"xggit/internal/updatecheck"
 
 	"github.com/egoist/mygo/ui"
@@ -72,9 +74,10 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 	v.SearchQuery, v.RevealedField, v.RevealVersion = navigation.query, navigation.reveal, navigation.revealVersion
 	_, v.AutoLimitValid = parseAutoLimit(d.autoLimitText, c.Locale())
 	style := &v.Style
-	style.MenuDecorated, style.InputDecorated, style.PrimaryDecorated = widgetDecorated(c, "action.border", a), widgetDecorated(c, "input.border", a), widgetDecorated(c, "primary", a)
-	style.MenuBorder, style.InputBorder = paletteWidget(c, "action.border", a), paletteWidget(c, "input.border", a)
-	style.Primary, style.PrimaryHover, style.PrimaryPressed, style.PrimaryText = paletteWidget(c, "primary.background", a), paletteWidget(c, "primary.hover", a), paletteWidget(c, "primary.pressed", a), paletteWidget(c, "primary.text", a)
+	paint := a.paint(c)
+	style.MenuDecorated, style.InputDecorated, style.PrimaryDecorated = paint.Decorated("action.border"), paint.Decorated("input.border"), paint.Decorated("primary")
+	style.MenuBorder, style.InputBorder = paint.Widget("action.border"), paint.Widget("input.border")
+	style.Primary, style.PrimaryHover, style.PrimaryPressed, style.PrimaryText = paint.Widget("primary.background"), paint.Widget("primary.hover"), paint.Widget("primary.pressed"), paint.Widget("primary.text")
 	fields := []settingsview.Field{}
 	choice := func(value, label string) settingsview.Choice { return settingsview.Choice{Value: value, Label: label} }
 	add := func(name, label, value, caption string, kind settingsview.Kind) int {
@@ -117,8 +120,8 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 	i := add("language", "语言 / Language", d.Language, "", settingsview.Segmented)
 	fields[i].Header = t("界面外观")
 	fields[i].Options = []settingsview.Choice{choice("zh-Hans", "简体中文"), choice("en", "English")}
-	i = add("theme", "主题", d.Theme, themeLabel(d.Theme), settingsview.Theme)
-	for _, theme := range a.themeSummaries(c.Locale()) {
+	i = add("theme", "主题", d.Theme, colors.Label(d.Theme), settingsview.Theme)
+	for _, theme := range a.themeList(c.Locale()) {
 		fields[i].Options = append(fields[i].Options, choice(theme.ID, theme.Name))
 		if d.Theme == theme.ID {
 			fields[i].Caption = theme.Name
@@ -237,9 +240,9 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 	for size := 9; size <= 30; size++ {
 		fontSizes = append(fontSizes, choice(strconv.Itoa(size), fmt.Sprintf(t("%d 点"), size)))
 	}
-	for _, region := range interfaceFontRegions {
-		key := "typeface." + region.key
-		label, value := t(region.label), d.Typefaces[region.key]
+	for _, region := range typeface.Regions {
+		key := "typeface." + region.Key
+		label, value := t(region.Label), d.Typefaces[region.Key]
 		familyKey := key + ".family"
 		at := text(familyKey, fmt.Sprintf(t("%s字体"), label), "settings/"+familyKey, value.Family, fmt.Sprintf(t("%s字体"), label))
 		fields[at].Placeholder = t("默认字体")

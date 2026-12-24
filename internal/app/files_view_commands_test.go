@@ -18,7 +18,7 @@ import (
 func TestFilesViewFilterCandidateAndNativeSubmitUseCommands(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
-	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.filesView(c, p) }, 440, 420)
+	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.filesView(c, p) }, 440, 420)
 	if err := tt.Click("文件过滤"); err != nil {
 		t.Fatal(err)
 	}

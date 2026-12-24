@@ -2123,13 +2123,13 @@ defer func(){if command!=nil{command.Finish(appliedTaskResult(j,id,err))};a.comm
 
 func TestExecutionValuesHaveOneLookupAndNamedWriters(t *testing.T) {
 	for _, item := range []struct{ file, source, want string }{
-		{"theme_file_commands.go", `func themeImportOf(e *cmdexec.Execution) *themeImportIntent { return cmdexec.ValueOf[themeImportIntent](e) }`, ""},
-		{"helper.go", `func themeImportOf(e *cmdexec.Execution) *themeImportIntent { return cmdexec.ValueOf[themeImportIntent](e) }`, "lookup does more than read"},
-		{"theme_file_commands.go", `func themeImportOf(e *cmdexec.Execution) *themeImportIntent { run(e); return cmdexec.ValueOf[themeImportIntent](e) }`, "lookup does more than read"},
-		{"helper.go", `func helper(e *cmdexec.Execution) { _ = cmdexec.ValueOf[themeImportIntent](e) }`, "read outside its lookup"},
-		{"helper.go", `func helper(e *cmdexec.Execution) { e.Attach(&themeImportIntent{}) }`, "changed outside its owner"},
+		{"reader_commands.go", `func readerOf(e *cmdexec.Execution) *readerIntent { return cmdexec.ValueOf[readerIntent](e) }`, ""},
+		{"helper.go", `func readerOf(e *cmdexec.Execution) *readerIntent { return cmdexec.ValueOf[readerIntent](e) }`, "lookup does more than read"},
+		{"reader_commands.go", `func readerOf(e *cmdexec.Execution) *readerIntent { run(e); return cmdexec.ValueOf[readerIntent](e) }`, "lookup does more than read"},
+		{"helper.go", `func helper(e *cmdexec.Execution) { _ = cmdexec.ValueOf[readerIntent](e) }`, "read outside its lookup"},
+		{"helper.go", `func helper(e *cmdexec.Execution) { e.Attach(&readerIntent{}) }`, "changed outside its owner"},
 		{"helper.go", `func helper(e *cmdexec.Execution) { keep := e.Attach; keep(nil) }`, "changed outside its owner"},
-		{"helper.go", `func helper(e *cmdexec.Execution) { _, _ = cmdexec.IntentAs[*themeImportIntent](e) }`, "read outside its lookup"},
+		{"helper.go", `func helper(e *cmdexec.Execution) { _, _ = cmdexec.IntentAs[*readerIntent](e) }`, "read outside its lookup"},
 		{"helper.go", `func helper(e *cmdexec.Execution) { cmdexec.Detach[panelCoordination](e) }`, "changed outside its owner"},
 	} {
 		root := t.TempDir()
@@ -2147,18 +2147,18 @@ func TestExecutionValuesHaveOneLookupAndNamedWriters(t *testing.T) {
 
 func TestReceiptFactsHaveOneDefinitionAndNoOtherWriter(t *testing.T) {
 	for _, item := range []struct{ file, source, want string }{
-		{"theme_edit_commands.go", `var themeFact = cmdkernel.NewFact[themeEditSummary](180, "theme")`, ""},
-		{"helper.go", `func helper(t cmdkernel.Target) { _ = themeFact.In(t); themeFact.Set(&t, nil); _ = cmdkernel.Target{Facts: cmdkernel.Facts{themeFact.Of(nil)}} }`, ""},
-		{"helper.go", `var themeFact = cmdkernel.NewFact[themeEditSummary](180, "theme")`, "defined outside its place"},
-		{"theme_edit_commands.go", `var otherFact = cmdkernel.NewFact[themeEditSummary](180, "theme")`, "defined outside its place"},
-		{"theme_edit_commands.go", `var themeFact = wrap(cmdkernel.NewFact[themeEditSummary](180, "theme"))`, "defined outside its place"},
+		{"undo_replay_effects.go", `var undoFact = cmdkernel.NewFact[undoSummary](1, "undo")`, ""},
+		{"helper.go", `func helper(t cmdkernel.Target) { _ = undoFact.In(t); undoFact.Set(&t, nil); _ = cmdkernel.Target{Facts: cmdkernel.Facts{undoFact.Of(nil)}} }`, ""},
+		{"helper.go", `var undoFact = cmdkernel.NewFact[undoSummary](1, "undo")`, "defined outside its place"},
+		{"undo_replay_effects.go", `var otherFact = cmdkernel.NewFact[undoSummary](1, "undo")`, "defined outside its place"},
+		{"undo_replay_effects.go", `var undoFact = wrap(cmdkernel.NewFact[undoSummary](1, "undo"))`, "defined outside its place"},
 		{"helper.go", `func helper() { define := cmdkernel.NewFactWith[int]; _ = define }`, "defined outside its place"},
-		{"helper.go", `func helper() { themeFact = other }`, "replaced or hidden"},
-		{"helper.go", `func helper() { themeFact := other; _ = themeFact }`, "replaced or hidden"},
-		{"helper.go", `func helper(themeFact fake) { themeFact.In(1) }`, "replaced or hidden"},
-		{"helper.go", `func helper() { for _, themeFact := range all { _ = themeFact } }`, "replaced or hidden"},
-		{"helper.go", `func helper() { var themeFact fake; _ = themeFact }`, "replaced or hidden"},
-		{"helper.go", `func helper() { change(&themeFact) }`, "replaced or hidden"},
+		{"helper.go", `func helper() { undoFact = other }`, "replaced or hidden"},
+		{"helper.go", `func helper() { undoFact := other; _ = undoFact }`, "replaced or hidden"},
+		{"helper.go", `func helper(undoFact fake) { undoFact.In(1) }`, "replaced or hidden"},
+		{"helper.go", `func helper() { for _, undoFact := range all { _ = undoFact } }`, "replaced or hidden"},
+		{"helper.go", `func helper() { var undoFact fake; _ = undoFact }`, "replaced or hidden"},
+		{"helper.go", `func helper() { change(&undoFact) }`, "replaced or hidden"},
 		{"helper.go", `func helper(t *cmdkernel.Target) { t.Facts = nil }`, "list changed directly"},
 		{"helper.go", `func helper(t *cmdkernel.Target) { t.Facts[0], t.Facts[1] = t.Facts[1], t.Facts[0] }`, "list changed directly"},
 	} {

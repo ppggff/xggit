@@ -1,15 +1,16 @@
 package app
 
-import "xggit/internal/feature/sidebar"
-
 import (
-	"github.com/egoist/mygo/ui"
 	"reflect"
 	"testing"
+	"xggit/internal/colors"
+	"xggit/internal/feature/sidebar"
 	"xggit/internal/filelist"
 	"xggit/internal/gitread"
 	"xggit/internal/navigationcommand"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestSidebarFolderPriorityPreservesSiblingSort(t *testing.T) {
@@ -111,7 +112,7 @@ func TestSidebarGroupHoverExcludesGroupGap(t *testing.T) {
 	}
 	s.current().sidebar = s.current().sidebar.WithCollapsed(map[string]bool{})
 	a := &App{prefs: defaults()}
-	theme := appTheme("accent-light")
+	theme := colors.Theme("accent-light")
 	label := ""
 	for _, r := range a.sideRows(s) {
 		if r.Header && r.Target == "BRANCHES" {

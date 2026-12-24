@@ -80,7 +80,7 @@ func TestFilesViewSortCommandsMenuAndRestore(t *testing.T) {
 		t.Fatal(p.roots)
 	}
 	model, seq := p.directory, p.treeJob.Seq
-	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.filesView(c, p) }, 360, 420)
+	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.filesView(c, p) }, 360, 420)
 	choose := func(name string) {
 		t.Helper()
 		if err := tt.Click("排列"); err != nil {
@@ -163,7 +163,7 @@ func TestDefaultFileOrderFollowsLazyTree(t *testing.T) {
 		}
 	}
 	check()
-	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.filesView(c, p) }, 360, 420)
+	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.filesView(c, p) }, 360, 420)
 	n, found := tt.Find("你好 file.go")
 	root, ok := tt.Find("other.txt")
 	if !found || !ok || n.Y >= root.Y {

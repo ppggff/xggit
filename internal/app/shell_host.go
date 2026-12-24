@@ -2,7 +2,6 @@ package app
 
 import (
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"strconv"
 	"time"
 	"xggit/internal/cmdexec"
@@ -10,6 +9,8 @@ import (
 	"xggit/internal/navigationui"
 	"xggit/internal/shellui"
 	"xggit/internal/shellview"
+
+	"github.com/egoist/mygo/ui"
 )
 
 type shellStatusFrame struct {
@@ -81,10 +82,11 @@ func (a *App) projectShellStatus(c *ui.Context) shellStatusFrame {
 	if unread < len(a.notices.history) {
 		v.ClearRead = historyAction("clear-read", "clear-read", tr(c, "清除已读"))
 	}
+	paint := a.paint(c)
 	copyNotice := func(entry notificationRecord, key string) shellview.Control {
 		label := tr(c, "复制通知内容")
 		f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: "clipboard.copy", Arguments: cmdexec.EncodeArgs(cmdexec.Args{Kind: "notification", Target: entry.ID}), Source: "button"}
-		return shellview.Control{Key: key, Label: label, Tooltip: label, Color: paletteIcon(c, "copy", a)}
+		return shellview.Control{Key: key, Label: label, Tooltip: label, Color: paint.Icon("copy")}
 	}
 	updateAction := func(entry notificationRecord) shellview.Control {
 		if entry.Kind != updateNoticeKind {
@@ -120,7 +122,7 @@ func (a *App) projectShellStatus(c *ui.Context) shellStatusFrame {
 		if active.Kind == "exported" {
 			label, panel = tr(c, "关闭导出提示"), "export-notice"
 		}
-		v.Close = shellview.Control{Key: "close-notice", Label: label, Tooltip: label, Color: paletteIcon(c, "close", a)}
+		v.Close = shellview.Control{Key: "close-notice", Label: label, Tooltip: label, Color: paint.Icon("close")}
 		f.requests[v.Close.Key] = UICommandRequest{Version: UICommandSchema, ID: "panel.close", Arguments: cmdexec.EncodeArgs(cmdexec.Args{Panel: panel, ProjectionToken: active.ID}), Source: "button"}
 	}
 	f.model = v

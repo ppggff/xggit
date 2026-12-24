@@ -2,6 +2,7 @@
 package app
 
 import (
+	"maps"
 	"slices"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/connectionform"
@@ -760,7 +761,7 @@ func encodeAppReadingPrefs(v readingPrefs) workspacesnapshot.AppReadingPrefs {
 	out.ActivityMotion = snapshotPointer(v.ActivityMotion, func(v0 bool) bool { return v0 })
 	out.AutoUpdateChecks = snapshotPointer(v.AutoUpdateChecks, func(v bool) bool { return v })
 	out.AutoUpdateCheckIntervalHours = v.AutoUpdateCheckIntervalHours
-	out.Typefaces = cloneInterfaceFonts(v.Typefaces)
+	out.Typefaces = maps.Clone(v.Typefaces)
 	out.ToolbarSlots = snapshotPointer(v.ToolbarSlots, func(v0 int) int { return v0 })
 	out.GitExecutable = v.GitExecutable
 	out.RecordOperations = v.RecordOperations
@@ -802,7 +803,7 @@ func decodeAppReadingPrefs(v workspacesnapshot.AppReadingPrefs) readingPrefs {
 	out.ActivityMotion = snapshotPointer(v.ActivityMotion, func(v0 bool) bool { return v0 })
 	out.AutoUpdateChecks = snapshotPointer(v.AutoUpdateChecks, func(v bool) bool { return v })
 	out.AutoUpdateCheckIntervalHours = v.AutoUpdateCheckIntervalHours
-	out.Typefaces = cloneInterfaceFonts(v.Typefaces)
+	out.Typefaces = maps.Clone(v.Typefaces)
 	out.ToolbarSlots = snapshotPointer(v.ToolbarSlots, func(v0 int) int { return v0 })
 	out.GitExecutable = v.GitExecutable
 	out.RecordOperations = v.RecordOperations

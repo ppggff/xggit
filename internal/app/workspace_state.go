@@ -15,6 +15,7 @@ import (
 	"xggit/internal/feature/connections"
 	"xggit/internal/feature/logs"
 	"xggit/internal/feature/tag"
+	"xggit/internal/feature/theme"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/historyview"
@@ -23,6 +24,8 @@ import (
 	"xggit/internal/sessionstate"
 	"xggit/internal/stdreader"
 	"xggit/internal/stdwidgets"
+	"xggit/internal/themeedit"
+	"xggit/internal/typeface"
 	"xggit/internal/viewstate"
 	"xggit/internal/workspacesnapshot"
 
@@ -90,7 +93,7 @@ type savedPanels struct {
 	Activity                   bool
 	VersionFiles               savedVersionFiles
 	Catalog                    catalogPanelState
-	ThemeEditor                themeEditorState
+	ThemeEditor                themeedit.State
 	ThemeEditorX, ThemeEditorY float32
 	connections.SavedWindow
 	Commands savedCommandPanel
@@ -223,7 +226,8 @@ func (a *App) workspaceSnapshot() ([]byte, error) {
 	v.SourceReadings = a.catalog.readings
 	v.omitLegacyPageLayouts()
 	v.Notifications = a.notices.history
-	v.Panels = savedPanels{Activity: a.activity.open, VersionFiles: a.snapshotVersionFiles(), ThemeEditor: a.themeEditor, ThemeEditorX: a.themeReadingValue().X, ThemeEditorY: a.themeReadingValue().Y, SavedWindow: a.connections.State.Save(), Commands: a.snapshotCommandPanel(), ActionResult: a.actionView.result, Saved: a.logs.Save(), Updates: a.updates.State.Open(), Numbers: cloneNumberDrafts(a.numberDrafts), SettingsCategory: a.settingsCategory, SettingsX: a.settingsReadingValue().X, SettingsY: a.settingsReadingValue().Y, MessageX: a.messageReadingValue().X, MessageY: a.messageReadingValue().Y, ActionsList: a.operationsReadingValue().Position, PathInput: a.pathInput, NavigatorQuery: n.query, NavigatorCategory: n.category, NavigatorSelection: n.selectedID, Palette: a.palette, Settings: a.settings, Operations: a.actionView.open, Message: a.messageOpen, SettingsDraft: a.settingsDraft, AutoLimitText: a.settingsDraft.autoLimitText, ActionFilter: a.actionView.filter, ActionExpanded: a.actionView.expanded, ActionRepoOnly: a.actionView.repoOnly, MessageCommit: a.messageCommit}
+	editor := a.themes.Saved(a.themeHost())
+	v.Panels = savedPanels{Activity: a.activity.open, VersionFiles: a.snapshotVersionFiles(), ThemeEditor: editor.Editor, ThemeEditorX: editor.X, ThemeEditorY: editor.Y, SavedWindow: a.connections.State.Save(), Commands: a.snapshotCommandPanel(), ActionResult: a.actionView.result, Saved: a.logs.Save(), Updates: a.updates.State.Open(), Numbers: cloneNumberDrafts(a.numberDrafts), SettingsCategory: a.settingsCategory, SettingsX: a.settingsReadingValue().X, SettingsY: a.settingsReadingValue().Y, MessageX: a.messageReadingValue().X, MessageY: a.messageReadingValue().Y, ActionsList: a.operationsReadingValue().Position, PathInput: a.pathInput, NavigatorQuery: n.query, NavigatorCategory: n.category, NavigatorSelection: n.selectedID, Palette: a.palette, Settings: a.settings, Operations: a.actionView.open, Message: a.messageOpen, SettingsDraft: a.settingsDraft, AutoLimitText: a.settingsDraft.autoLimitText, ActionFilter: a.actionView.filter, ActionExpanded: a.actionView.expanded, ActionRepoOnly: a.actionView.repoOnly, MessageCommit: a.messageCommit}
 	if a.resume.restoreFocus != "" {
 		v.Focus = a.resume.restoreFocus
 	}
@@ -368,13 +372,7 @@ func (a *App) restorePanels() {
 	}
 	a.connections.Restore(v.SavedWindow)
 	a.installCatalogPanelSnapshot(v.Catalog)
-	a.themeInputSession++
-	a.themeEditor = v.ThemeEditor
-	a.themeEditor.Draft = completeThemeColors(a.themeEditor.Draft)
-	a.themeEditorScroll.X, a.themeEditorScroll.Y = v.ThemeEditorX, v.ThemeEditorY
-	a.themeEditorScroll.Version++
-	a.themeFocusHex = 0
-	a.themeNotice = ""
+	a.themes.Restore(theme.Saved{Editor: v.ThemeEditor, X: v.ThemeEditorX, Y: v.ThemeEditorY})
 	a.refreshTheme()
 	a.settingsDraft = v.SettingsDraft
 	if v.Settings || v.ThemeEditor.ReturnSettings {
@@ -392,9 +390,9 @@ func (a *App) restorePanels() {
 		}
 		a.settingsDraft.GraphLaneSpacing = historyview.NormalizeGraphLaneSpacing(spacing)
 		if a.settingsDraft.Typefaces == nil {
-			a.settingsDraft.Typefaces = normalizeInterfaceFonts(a.prefs.Typefaces)
+			a.settingsDraft.Typefaces = typeface.Normalize(a.prefs.Typefaces)
 		} else {
-			a.settingsDraft.Typefaces = normalizeInterfaceFonts(a.settingsDraft.Typefaces)
+			a.settingsDraft.Typefaces = typeface.Normalize(a.settingsDraft.Typefaces)
 		}
 	}
 	a.settingsDraft.autoLimitText = v.AutoLimitText

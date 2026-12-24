@@ -552,9 +552,9 @@
       "reason": "统一管理对话框：Dismisses both open sections through existing formal close commands and stops on failure."
     },
     "internal/app/app.go:Run": {
-      "digest": "8447772b7367e13128333908aca7531d9d6bf89cbd597380e0e3e0b9eb8a456f",
+      "digest": "72df31210b308e3e4c48dafe5cb1177ba20d857380b844ec354e0b0493464824",
       "kind": "lifecycle",
-      "reason": "Todo/comment phase A: Open/close isolated collaboration store with application lifetime; prevent normal close while failed-save draft candidates remain. 按导航顺序只读枚举仓库和页面，任务仍归原实例。 应用退出时取消页面所属的行数统计。 窗口启动后启动独立的自动检查定时器，关闭窗口时停止旧计时器。恢复面板仍只安装保存状态。 启动时读取正在运行的应用包发布说明，安装原生关于菜单和系统链接服务。 关闭窗口时取消当前比较历史只读任务，发布仍校验已打开页面和比较目标。 挂载带固定缩放命令的原生视图菜单，现有窗口与工作区启动顺序保持。 将原系统浏览器服务安装到应用，供关于和 SSH 说明共用。启动或恢复时不发起交接。 关闭时撤销定位定时器，已入队回调按原身份丢弃。 窗口关闭时停止头像读取，不改变退出保存的顺序。 发布说明改为启动时建立 about.State，读取位置和次数不变。 Startup and closing call the engine of the updates and the controller of the restart at the same points and in the same order: checks start after the panels are restored, a running installation keeps the window open, the restart goes on before commands are canceled, and the workspace is handed over before the manager closes. Closing stops both slots and the watch of the console through its engine. Starts and stops the tests through the engine at the same points of the lifecycle."
+      "reason": "Todo/comment phase A: Open/close isolated collaboration store with application lifetime; prevent normal close while failed-save draft candidates remain. 按导航顺序只读枚举仓库和页面，任务仍归原实例。 应用退出时取消页面所属的行数统计。 窗口启动后启动独立的自动检查定时器，关闭窗口时停止旧计时器。恢复面板仍只安装保存状态。 启动时读取正在运行的应用包发布说明，安装原生关于菜单和系统链接服务。 关闭窗口时取消当前比较历史只读任务，发布仍校验已打开页面和比较目标。 挂载带固定缩放命令的原生视图菜单，现有窗口与工作区启动顺序保持。 将原系统浏览器服务安装到应用，供关于和 SSH 说明共用。启动或恢复时不发起交接。 关闭时撤销定位定时器，已入队回调按原身份丢弃。 窗口关闭时停止头像读取，不改变退出保存的顺序。 发布说明改为启动时建立 about.State，读取位置和次数不变。 Startup and closing call the engine of the updates and the controller of the restart at the same points and in the same order: checks start after the panels are restored, a running installation keeps the window open, the restart goes on before commands are canceled, and the workspace is handed over before the manager closes. Closing stops both slots and the watch of the console through its engine. Starts and stops the tests through the engine at the same points of the lifecycle. The first background of the window is that of the palette in use, from one function that a change of theme uses too."
     },
     "internal/app/auxiliary_commands.go:*App.coordinatePanelClose": {
       "digest": "04d05878b492e6096ae5e59ccceaecba309fd36764bc501f8a093724d727b11e",
@@ -562,9 +562,9 @@
       "reason": "H3a：只解析既有panel.close计划并交显式原执行发布；错误结算同一根，不从ambient active借执行。"
     },
     "internal/app/auxiliary_commands.go:auxiliaryCommand": {
-      "digest": "fe535c9e20d34e4e790de5d146896053428afaf4672819101f39797b74f4c0de",
+      "digest": "5f8567f6af028e1c0f725d0a8744c0d10b83cab4bc05e0a3b62cfb478b304ff6",
       "kind": "execution",
-      "reason": "D5正式重启：将app.restart关联明确专用计划，旧helper与旧分派已删；集中注册归并仍待F，不因该入口改类宣称整体完成。 2026-11-12：仅移除settings.edit/activity.panel旧辅助分派资格，两者有独立正式typed工厂。 Admits the new notification history intent on the existing auxiliary execution route. 第 5 步：登记标记设置和清除的正式辅助执行。两端共用 clear，状态归当前运行。 登记 about.link 并转入原辅助执行，其中 app.about 由受限面板打开域登记。 将 repo.ssh.help 加入正式辅助命令分派。 登记 repo.browse 的原辅助执行路线。 通用辅助路由不再接受 repo.browse，命令由唯一的专用声明接纳。 将 automation.report 列入既有辅助路线，未添加对外执行入口。 about.link 不再属于辅助路线，由功能登记接纳。 Checking, installing, revealing and restarting left the auxiliary commands with their contracts, releases and branches. They are prepared, applied and released by their features. Closing the update window replaces its state as a whole. The log commands left for the feature. The SSH guide is no longer one of these commands."
+      "reason": "D5正式重启：将app.restart关联明确专用计划，旧helper与旧分派已删；集中注册归并仍待F，不因该入口改类宣称整体完成。 2026-11-12：仅移除settings.edit/activity.panel旧辅助分派资格，两者有独立正式typed工厂。 Admits the new notification history intent on the existing auxiliary execution route. 第 5 步：登记标记设置和清除的正式辅助执行。两端共用 clear，状态归当前运行。 登记 about.link 并转入原辅助执行，其中 app.about 由受限面板打开域登记。 将 repo.ssh.help 加入正式辅助命令分派。 登记 repo.browse 的原辅助执行路线。 通用辅助路由不再接受 repo.browse，命令由唯一的专用声明接纳。 将 automation.report 列入既有辅助路线，未添加对外执行入口。 about.link 不再属于辅助路线，由功能登记接纳。 Checking, installing, revealing and restarting left the auxiliary commands with their contracts, releases and branches. They are prepared, applied and released by their features. Closing the update window replaces its state as a whole. The log commands left for the feature. The SSH guide is no longer one of these commands. Theme commands are no longer among them."
     },
     "internal/app/command_definition_commands.go:definitionCommand": {
       "digest": "bd30217234aa2a567c4ba71198c48c8048184a362f45f77e302f7cad6bcd1da2",
@@ -602,9 +602,9 @@
       "reason": "Rendering/theme/geometry or component-local cache/input/list binding; parameterized callbacks are supplied by reviewed callers. This is not proof of arbitrary future helper reachability."
     },
     "internal/app/draft_commands.go:draftCommand": {
-      "digest": "43b8287c1cf57618d845790e92890849fbb5e35059ac502195a83937020cfd3b",
+      "digest": "0f591d234013392f59acf7e0300b4ed22681502bcc02902003b6593ea8875149",
       "kind": "execution",
-      "reason": "Reviewed command dispatcher/predicate/entry adapter; route classification and compatibility limitations are listed in command-boundary-audit-2026-11-07.md."
+      "reason": "Reviewed command dispatcher/predicate/entry adapter; route classification and compatibility limitations are listed in command-boundary-audit-2026-11-07.md. theme.draft is no longer one of them."
     },
     "internal/app/export.go:*App.artifactView": {
       "digest": "da67a2877c2dd02530def3691baa2421ef477110b53f388177411439397bdaf5",
@@ -612,9 +612,9 @@
       "reason": "H17: Assembles the same independent file-body UI as ordinary files; the artifact host no longer renders or owns an editor."
     },
     "internal/app/export_commands.go:fileExportCommand": {
-      "digest": "b64988f575a763be99f66eb5f3abb728bc99525156644f113e8a550f423f7c81",
+      "digest": "01b63f44f21aae452ccb205207b9eedc2ab789965487cacd725592b8cbb38b91",
       "kind": "execution",
-      "reason": "D3c-transfer: 增加已替换旧链的单一diagnostics.export稳定ID；无通用包装/兜底，新旧链没有并存调用。 diagnostics.export belongs to its feature."
+      "reason": "D3c-transfer: 增加已替换旧链的单一diagnostics.export稳定ID；无通用包装/兜底，新旧链没有并存调用。 diagnostics.export belongs to its feature. theme.export is no longer one of them."
     },
     "internal/app/file_payload_cache.go:*filePayloadCache.snapshot": {
       "digest": "8b17db33fd84c21d32891d2ae0288440504a1b50b3eb349d5ce09639a1c62b17",
@@ -691,51 +691,6 @@
       "kind": "execution",
       "reason": "Reviewed command dispatcher/predicate/entry adapter; route classification and compatibility limitations are listed in command-boundary-audit-2026-11-07.md."
     },
-    "internal/app/theme.go:codeTheme": {
-      "digest": "04f63a603b050af6ae56de447a68e3e1af1ef98aeda554d4d4d7dc280d27e85e",
-      "kind": "component",
-      "reason": "Rendering/theme/geometry or component-local cache/input/list binding; parameterized callbacks are supplied by reviewed callers. This is not proof of arbitrary future helper reachability."
-    },
-    "internal/app/theme_custom.go:*App.customCodeTheme": {
-      "digest": "ef624d5ef247fb9c8b4c7f76b5a7a13c6ba7f5e8f9eed98ffe184a3487ad45f9",
-      "kind": "component",
-      "reason": "Rendering/theme/geometry or component-local cache/input/list binding; parameterized callbacks are supplied by reviewed callers. This is not proof of arbitrary future helper reachability."
-    },
-    "internal/app/theme_palette.go:fileStatusForeground": {
-      "digest": "cbf02945abe90480323611eabe0dc319704429edebf6a84d109e27533168c2e6",
-      "kind": "component",
-      "reason": "Rendering/theme/geometry or component-local cache/input/list binding; parameterized callbacks are supplied by reviewed callers. This is not proof of arbitrary future helper reachability."
-    },
-    "internal/app/theme_palette.go:paletteApp": {
-      "digest": "d46a83f8dfa94f21a744a052d6943406cfacbc89ec29e3bd6348d460baba1148",
-      "kind": "component",
-      "reason": "H26：显式owner与当前palette值匹配才投影，删除跨UI共享主题指针的身份依赖；返回owner只在Core投影内使用，实际UI仅拿脱离色值。"
-    },
-    "internal/app/theme_palette.go:paletteBase": {
-      "digest": "810957462d2722f5bc98e3ce285e24d6978efec6821e3cb5de57765895030f24",
-      "kind": "component",
-      "reason": "Rendering/theme/geometry or component-local cache/input/list binding; parameterized callbacks are supplied by reviewed callers. This is not proof of arbitrary future helper reachability."
-    },
-    "internal/app/theme_palette.go:paletteColor": {
-      "digest": "e1f33597624c05cfd4136a511aa7a4cfdd9763817b2c8174c81ac1f20f1ca6da",
-      "kind": "component",
-      "reason": "Rendering/theme/geometry or component-local cache/input/list binding; parameterized callbacks are supplied by reviewed callers. This is not proof of arbitrary future helper reachability."
-    },
-    "internal/app/theme_palette.go:paletteIcon": {
-      "digest": "4b3f1ba7509af5b6026334fef2a1f6fd7ec39000589380a094814eb0b8ef0aff",
-      "kind": "component",
-      "reason": "Rendering/theme/geometry or component-local cache/input/list binding; parameterized callbacks are supplied by reviewed callers. This is not proof of arbitrary future helper reachability."
-    },
-    "internal/app/theme_palette.go:paletteWidget": {
-      "digest": "2f2971aff5b9f386fada672ccd898478cbcbbe80454698f650b4d15d21833f63",
-      "kind": "component",
-      "reason": "Rendering/theme/geometry or component-local cache/input/list binding; parameterized callbacks are supplied by reviewed callers. This is not proof of arbitrary future helper reachability."
-    },
-    "internal/app/theme_palette.go:widgetDecorated": {
-      "digest": "6daa029e1fc39d80a3a79afae0fcb89b2fd24584e6c75a581cbf8268b8cf53f6",
-      "kind": "component",
-      "reason": "先核对当前渲染主题与所属应用的一致性，沿用原有预览优先级和控件角色。只读当前配色，缺失或无效值沿用基础主题，不保存颜色表或发布操作。"
-    },
     "internal/app/ui_command_execution.go:*App.executeUICommand": {
       "digest": "f08407267ec1295c6d00abe6162d07d81cad0890e7c3a3ecd9de49a22dc3fcb5",
       "kind": "execution",
@@ -758,8 +713,8 @@
     },
     "internal/app/view.go:*App.view": {
       "kind": "command-entry",
-      "digest": "1377c8000026ddce425c155a85522e54c6f52f710f6e57931d970cc9ac99687a",
-      "reason": "每帧调度当前已安装页的派生读取，工具栏输入、任务控制仍由原宿主发布命令。 Binds the clipboard and draws the logs at the same place. The browser is drawn at the same place under a new name."
+      "digest": "322eda8ab84d07446da9385d2165dc24d6e719b7dc2a85a7ffebc8cce50aa6d3",
+      "reason": "每帧调度当前已安装页的派生读取，工具栏输入、任务控制仍由原宿主发布命令。 Binds the clipboard and draws the logs at the same place. The browser is drawn at the same place under a new name. Installs the theme of the palette in use. Nothing else changed."
     },
     "internal/app/view.go:jobErrorFor": {
       "digest": "4bd60a26dee98225e447b6212b55ef7551f091fa3edb4377f33ece8ed3fc22a2",
@@ -782,9 +737,9 @@
       "reason": "对本帧隐藏的 Markdown 释放派生位图，原工作区读姿捕获和检查点仍在 UI 线程。 七个阅读组件经 readingMount 释放本帧未绘制的场景，正文和文件树仅在实际释放时清除附属状态。"
     },
     "internal/app/auxiliary_commands.go:*App.applyAuxiliary": {
-      "digest": "8a98ad774ea787f6ac1bb93ca1454da74c82d0f32559d8f11ed6fad05e216f78",
+      "digest": "e97e091134567caa0e19e3bd68732db91ad7c326110b32ecf727522f1069b469",
       "kind": "execution",
-      "reason": "H3a：主发布成功后才沿显式原执行关闭命令来源；验证/保存失败保留来源面板，无新关闭根。专属领域处理合同保持。 关于链接仅转入专用执行准备与守卫，浏览器交接在实际收据之前完成。 SSH 说明在原运行执行内转入专用会话守卫和实际浏览器交接。消息摘要沿原辅助命令补读，成功发布后再关闭命令来源。 2026-12-24：逐项核对：辅助面板改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。 about.link 改由自己的功能路线执行，这里的分支删除；其余只改事实类型的名字。 Checking, installing, revealing and restarting left the auxiliary commands with their contracts, releases and branches. They are prepared, applied and released by their features. Closing the update window replaces its state as a whole. A step prepared by a feature runs through applyStep. operations.diagnostics is refused without one. The SSH guide left for the connections feature; the other branches are unchanged."
+      "reason": "H3a：主发布成功后才沿显式原执行关闭命令来源；验证/保存失败保留来源面板，无新关闭根。专属领域处理合同保持。 关于链接仅转入专用执行准备与守卫，浏览器交接在实际收据之前完成。 SSH 说明在原运行执行内转入专用会话守卫和实际浏览器交接。消息摘要沿原辅助命令补读，成功发布后再关闭命令来源。 2026-12-24：逐项核对：辅助面板改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。 about.link 改由自己的功能路线执行，这里的分支删除；其余只改事实类型的名字。 Checking, installing, revealing and restarting left the auxiliary commands with their contracts, releases and branches. They are prepared, applied and released by their features. Closing the update window replaces its state as a whole. A step prepared by a feature runs through applyStep. operations.diagnostics is refused without one. The SSH guide left for the connections feature; the other branches are unchanged. The commands of themes left for their package; the other branches and their order are unchanged."
     },
     "internal/app/auxiliary_commands.go:*App.publishAuxiliary": {
       "digest": "68e8e488f25b2adc5f0ffbf932d36dd719b529fb4de50e8c7f0b3f7b5b9659ec",
@@ -792,9 +747,9 @@
       "reason": "H3a：先校验原执行/内核身份和终态，再验证、保存及唯一kernel commit；删除无执行swap兜底，缺kind/swap明确失败。专属日志/目录仍显式透传原根。 2026-11-12：仅将原commitGuard中的token计算替换为轻量观察，原swap/guard/效果保持。 A step publishes through its feature, for a command that closes the console on the way."
     },
     "internal/app/auxiliary_commands.go:*App.resolveAuxiliary": {
-      "digest": "5f517cda1f929a651a5466eab6c12554efa4c6956831f80ab6b37f14804e78f9",
+      "digest": "b10a25f8777a503627adbe4f262259321e35ebcf94d18db03729b9a39797622d",
       "kind": "execution",
-      "reason": "通知关闭必须带原身份。沿现有面板关闭的准备及实际收据提交，只隐藏对应消息。历史、故障和任务均保留。旧导出关闭目标保持。 2026-11-12：删除设置草稿及活动面板旧分支，其余解析、目标校验和发布保持。 F1 2026-11-14: Bind command-form page incarnation only after explicit form selection or target edit; existing formal form publication remains owner. Resolves history intent as application-owned, and records an exported notice as read on its targeted dismissal. 第 5 步：AI 标记仅从已鉴权的运行时计划设置，本地清除解析原页、组和修订。沿用 auxiliary 发布，不恢复临时组。 关于关闭沿原面板发布并更新代次，有令牌时校验当前打开实例；固定外部链接转入专用准备。 SSH 说明在现有关闭检查后捕获打开中的 SSH 面板实例，不读取连接凭据。 将浏览交给专用准备器，捕获原会话和目标。 移出 repo.browse 的参数分派，原有辅助面板和命令的验证与提交保持原路径。 快速跳转只在原 panel.close 提交成功时解绑仓库。候选激活仍随原执行协调关闭，已有查询和选择保留。 automation.report 限定在当前连接设置会话，预览只记姿态，清空需已展开，原执行不保存报告正文。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。 删除 about.link 分支；关闭关于面板改为换上 WithOpen(false) 的新值，会话和清除失败提示不变；其余只改名。 Checking, installing, revealing and restarting left the auxiliary commands with their contracts, releases and branches. They are prepared, applied and released by their features. Closing the update window replaces its state as a whole. Of the log commands only panel.close remains here; it prepares the feature's own closing with the given token. Closing the SSH window installs the closed form and the session through the state, and closing the settings stops only their own test; both inside the same commit."
+      "reason": "通知关闭必须带原身份。沿现有面板关闭的准备及实际收据提交，只隐藏对应消息。历史、故障和任务均保留。旧导出关闭目标保持。 2026-11-12：删除设置草稿及活动面板旧分支，其余解析、目标校验和发布保持。 F1 2026-11-14: Bind command-form page incarnation only after explicit form selection or target edit; existing formal form publication remains owner. Resolves history intent as application-owned, and records an exported notice as read on its targeted dismissal. 第 5 步：AI 标记仅从已鉴权的运行时计划设置，本地清除解析原页、组和修订。沿用 auxiliary 发布，不恢复临时组。 关于关闭沿原面板发布并更新代次，有令牌时校验当前打开实例；固定外部链接转入专用准备。 SSH 说明在现有关闭检查后捕获打开中的 SSH 面板实例，不读取连接凭据。 将浏览交给专用准备器，捕获原会话和目标。 移出 repo.browse 的参数分派，原有辅助面板和命令的验证与提交保持原路径。 快速跳转只在原 panel.close 提交成功时解绑仓库。候选激活仍随原执行协调关闭，已有查询和选择保留。 automation.report 限定在当前连接设置会话，预览只记姿态，清空需已展开，原执行不保存报告正文。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。 删除 about.link 分支；关闭关于面板改为换上 WithOpen(false) 的新值，会话和清除失败提示不变；其余只改名。 Checking, installing, revealing and restarting left the auxiliary commands with their contracts, releases and branches. They are prepared, applied and released by their features. Closing the update window replaces its state as a whole. Of the log commands only panel.close remains here; it prepares the feature's own closing with the given token. Closing the SSH window installs the closed form and the session through the state, and closing the settings stops only their own test; both inside the same commit. It no longer prepares theme commands; they are bound by their package."
     },
     "internal/cmdkernel/execution.go:*Execution.CommitGuard": {
       "digest": "de371265f598177ec26fdfcd0ce8b83630c0eeee513ccebeda57b996ad0334d5",
@@ -817,9 +772,9 @@
       "reason": "B6: optional source-page close under captured owner guard and session/filter check; commits into original search root, no new operation. 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 2026-12-24：呈现设置事实改为按登记的种类读写，内容、条件和先后不变。"
     },
     "internal/app/panel_coordination.go:*App.coordinateCommittedPanels": {
-      "digest": "0f89faafc92f04df60148c25bd37320d28a9e15c5e508aa71b10874c0b5023fd",
+      "digest": "d30817857c8e865d1d073ca9ae2e20ec7d1625f59f6f4fbc1608004c2cfacb8c",
       "kind": "execution",
-      "reason": "H7：新增原SSH完成协调入口，只有实际匹配目标安装/激活/worktree-applied与主阅读成功才保存/关闭；重入保护及原guard保持，不创建附带用户根。 2026-12-24：逐项核对：面板协调、主题导入、导出改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：辅助面板、日志面板、正文结果事实改为按登记的种类读写，内容、条件和先后不变。 Reads the console receipt from its feature. Ends outdated commands of the connections through the engine, after the opening has been coordinated as before."
+      "reason": "H7：新增原SSH完成协调入口，只有实际匹配目标安装/激活/worktree-applied与主阅读成功才保存/关闭；重入保护及原guard保持，不创建附带用户根。 2026-12-24：逐项核对：面板协调、主题导入、导出改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：辅助面板、日志面板、正文结果事实改为按登记的种类读写，内容、条件和先后不变。 Reads the console receipt from its feature. Ends outdated commands of the connections through the engine, after the opening has been coordinated as before. The effect of an imported theme is written by one command only, so it alone identifies that command. The palette still closes only once the theme is there."
     },
     "internal/app/panel_coordination.go:*App.preparePanelCoordination": {
       "digest": "2f63625b60e9f17e4c62bfdfe2b79f1796591bf76c1a209839d3d936a01eddd4",
@@ -1057,14 +1012,14 @@
       "reason": "H17: Content focus targets are fenced by canonical document identity and accepted view, so replaced file models cannot consume an old focus request."
     },
     "internal/app/workspace_state.go:*App.workspaceSnapshot": {
-      "digest": "1eaefa3b30facc305da0ca79d4f046ca1793391644662b7336a40f75d4397a84",
+      "digest": "a5cf349b78a9ff28830111d44d62a12c3e0f0f2c370d67337a90f25ab115080f",
       "kind": "lifecycle",
-      "reason": "2026-11-13 UI第三阶段：workspace面板快照添加可选SettingsCategory，草稿/数字/页面/范围原字段保持；不是应用偏好。 附带工作区内按标签类型唯一保存的布局，避免逐页复制已提交的列宽或比例。 保存副本移除未激活或关闭仓库页面中的旧列宽和分隔字段，保持阅读快照、还原输入与逆向记录原样。 直接调用原工作区 v2 编码器，避免再次复制和扫描。捕获及恢复的字段和字节保持一致，不触发用户命令。 只在当前工作区运行时记录上次成功编码的字节数，用于预分配。仍从同一 v2 数据结构独立编码，不保存缓冲区或重放操作。 Reads whether the update window is open from the state of the feature. The logs save their part. Saves the SSH form through the state; the file has the same content."
+      "reason": "2026-11-13 UI第三阶段：workspace面板快照添加可选SettingsCategory，草稿/数字/页面/范围原字段保持；不是应用偏好。 附带工作区内按标签类型唯一保存的布局，避免逐页复制已提交的列宽或比例。 保存副本移除未激活或关闭仓库页面中的旧列宽和分隔字段，保持阅读快照、还原输入与逆向记录原样。 直接调用原工作区 v2 编码器，避免再次复制和扫描。捕获及恢复的字段和字节保持一致，不触发用户命令。 只在当前工作区运行时记录上次成功编码的字节数，用于预分配。仍从同一 v2 数据结构独立编码，不保存缓冲区或重放操作。 Reads whether the update window is open from the state of the feature. The logs save their part. Saves the SSH form through the state; the file has the same content. The editor gives what is saved; the fields of the file did not change."
     },
     "internal/app/auxiliary_commands.go:*App.newAuxiliaryExecution": {
-      "digest": "feb87fb8ebde3c8c0ad91680e4e281c49550954954594e300d4463d328e29180",
+      "digest": "b5fee44233d2e2a18cf16a820267d706679cf2cd1ee2e707c422d53d82f4d750",
       "kind": "command-entry",
-      "reason": "H10：终态除原日志Store外同时释放operations source Store；计划/原闭包照原规则释放，运行身份不保存。 2026-11-12：仅将重启释放后的AfterToken计算替换为等价轻量观察，任务和资源释放不变。命令终态解除消息读取对仓库、页面及提交的引用。 更新检查的终态清理改由 ReleaseCheck 完成：只在仍为当前检查时清除当前引用，并清空 manager、backend 和 scope。其余释放顺序不变。 恢复定位的终态清理改由 ReleaseReveal 完成，只在仍为当前请求时清除当前引用，并清空 manager、backend 和 scope。 安装的终态清理改由 ReleaseInstall 完成。只有它是当前安装且 manager 未被替换时才清除安装标志，与原条件相同。 2026-12-24：准备好的目标改存执行的唯一目标字段，合同、守卫和收尾不变。 执行改由 cmdexec.New 建立，交入同一个辅助状态目标，之后不能替换；内核、结果和收尾不变。 Checking, installing, revealing and restarting left the auxiliary commands with their contracts, releases and branches. They are prepared, applied and released by their features. Closing the update window replaces its state as a whole. A step brings its own guard and its own release, which drops what the feature had prepared."
+      "reason": "H10：终态除原日志Store外同时释放operations source Store；计划/原闭包照原规则释放，运行身份不保存。 2026-11-12：仅将重启释放后的AfterToken计算替换为等价轻量观察，任务和资源释放不变。命令终态解除消息读取对仓库、页面及提交的引用。 更新检查的终态清理改由 ReleaseCheck 完成：只在仍为当前检查时清除当前引用，并清空 manager、backend 和 scope。其余释放顺序不变。 恢复定位的终态清理改由 ReleaseReveal 完成，只在仍为当前请求时清除当前引用，并清空 manager、backend 和 scope。 安装的终态清理改由 ReleaseInstall 完成。只有它是当前安装且 manager 未被替换时才清除安装标志，与原条件相同。 2026-12-24：准备好的目标改存执行的唯一目标字段，合同、守卫和收尾不变。 执行改由 cmdexec.New 建立，交入同一个辅助状态目标，之后不能替换；内核、结果和收尾不变。 Checking, installing, revealing and restarting left the auxiliary commands with their contracts, releases and branches. They are prepared, applied and released by their features. Closing the update window replaces its state as a whole. A step brings its own guard and its own release, which drops what the feature had prepared. It no longer releases a theme edit, which its own package does."
     },
     "internal/app/auxiliary_commands.go:*App.panelAux": {
       "digest": "1b4e24c83c1ba0d5316e2cc4153eb0b65c153d288a2e4280af4f2159d22893d9",
@@ -1093,13 +1048,13 @@
     },
     "internal/app/reading.go:settingsDraftFor": {
       "kind": "command-entry",
-      "digest": "5063c1c093ea1e31616f0cac088fa0889962d7b11bc81b73ced77af2f93a94bd",
-      "reason": "为打开设置创建独立的悬停类型草稿，空列表表示全部启用，不共享设置切片。 从已生效的自动检查间隔创建草稿，未保存过间隔时沿用 24 小时默认值。 从应用设置创建独立字体草稿，空映射表示继承，避免草稿共享应用状态。 使用记录草稿从独立的偏好副本初始化，不访问调用记录。 反馈草稿来自已保存开关，不带任何记录。 从已生效的头像设置创建草稿，未知值显示为默认选项。 The draft takes the known avatar source and shape from avatars.Settings, with the same defaults."
+      "digest": "bc0f06e9c9f981374c019ebf13d06a9d644126f9df5346d09c6afd97677d252e",
+      "reason": "为打开设置创建独立的悬停类型草稿，空列表表示全部启用，不共享设置切片。 从已生效的自动检查间隔创建草稿，未保存过间隔时沿用 24 小时默认值。 从应用设置创建独立字体草稿，空映射表示继承，避免草稿共享应用状态。 使用记录草稿从独立的偏好副本初始化，不访问调用记录。 反馈草稿来自已保存开关，不带任何记录。 从已生效的头像设置创建草稿，未知值显示为默认选项。 The draft takes the known avatar source and shape from avatars.Settings, with the same defaults. Fonts are normalized by their package with the same rules."
     },
     "internal/app/workspace_state.go:*App.restorePanels": {
       "kind": "command-entry",
-      "digest": "b2ad1a91d2e7b2aa2432cf5fb71dc87407d2b6b9a7f6fdaa02ba5e7697d13187",
-      "reason": "旧设置草稿缺少列表字段时采用已保存偏好，新草稿保留明确的空列表，恢复不触发编辑命令。 恢复独立的字体设置草稿，旧快照继承应用设置，显式清空保留为独立空草稿。 仅打开的快速跳转在恢复时绑定当前仓库，继续等待原工作区恢复后校验目标。关闭时只恢复保存值，不保留仓库引用或执行跳转。 Opens or closes the update window as another session, by replacing the state of the feature. No update is started. The logs restore their part, which starts nothing. An open console then reads the store without a command, last as before. Restores the SSH form through the engine and starts nothing."
+      "digest": "d82604a990c93758d5abd3c8e2d4f608a583eb0b528cdc3dd584cebeb4b7eccf",
+      "reason": "旧设置草稿缺少列表字段时采用已保存偏好，新草稿保留明确的空列表，恢复不触发编辑命令。 恢复独立的字体设置草稿，旧快照继承应用设置，显式清空保留为独立空草稿。 仅打开的快速跳转在恢复时绑定当前仓库，继续等待原工作区恢复后校验目标。关闭时只恢复保存值，不保留仓库引用或执行跳转。 Opens or closes the update window as another session, by replacing the state of the feature. No update is started. The logs restore their part, which starts nothing. An open console then reads the store without a command, last as before. Restores the SSH form through the engine and starts nothing. The editor installs what was saved; no command runs, nothing is previewed again or saved."
     },
     "internal/cmdkernel/values.go:Target.Clone": {
       "digest": "428eb4df00ceaa7bb1e4414d633c63929ac1d1282ed142bd5d4a98eba0b9ebcd",
@@ -1112,79 +1067,14 @@
       "reason": "H7：SSHConnection按存在性/endpoint/key值比较，缺事实不等于保存成功；不会从文字或UI变化推断效果。 2026-12-24：逐个事实的比较改由事实自己的比较方式完成，公共字段的比较不变。"
     },
     "internal/app/draft_commands.go:*App.draftFormState": {
-      "digest": "e856df61e8423b3fbab0c460ddcddb0569076056a6df49a841125c2a513e2b58",
+      "digest": "2cb80ca121a4ecba4f43ec1409a6687b9d8868a95fafabdd15e6c0cf034154e7",
       "kind": "execution",
-      "reason": "C1: theme key remains persisted-state content, while runtime token adds theme publication epoch; reopening identical data cannot reuse an old same-run CAS. Other draft projections unchanged. Reads the SSH form from the connections; the token has the same content."
+      "reason": "C1: theme key remains persisted-state content, while runtime token adds theme publication epoch; reopening identical data cannot reuse an old same-run CAS. Other draft projections unchanged. Reads the SSH form from the connections; the token has the same content. The theme editor names its own token and fields; the token has the same parts."
     },
     "internal/app/draft_commands.go:*App.resolveDraft": {
-      "digest": "7dce10405d7ee72f4c3545c0b52a8164bdac12853a40b9e5d74a316852ab1d08",
+      "digest": "e76d5caf3d2a90994b02c30e88798568b8e0c0b5e66e106e7357b82d356784ac",
       "kind": "execution",
-      "reason": "D2b3: 移除已退休validateProfileCommand调用，正式profile草稿在所属解析器直接校验类型/目标，不重放或进入管理switch。 H1场景复核：主题draft显式Role变化失效原生场景，普通hex/name草稿变化只原业务revision递增，不把原生寿命绑定每次输入。 H1最终逐项复核：Role变更只推进hex专用运行identity，不重建主题搜索/name输入；普通字符编辑不变原生身份。仅查询工作区是否为空以决定草稿的原有可用性。 The form fills its fields on a copy and is installed through the state inside the commit."
-    },
-    "internal/app/theme_browser.go:*App.visibleThemeRoles": {
-      "digest": "9a6c4b637677e6c0cd5bd18645ead3ad138ce8c3a62f4bbcad4a80676fdb646c",
-      "kind": "execution",
-      "reason": "C1: pure domain role projection from detached palette data; localization search metadata remains supplied by app; no mutation or execution."
-    },
-    "internal/app/theme_browser.go:themeColorsDiffer": {
-      "digest": "b1972020771e074f4495a3fbf691c1834b3ba3aeedf6e67e474176a185396ae0",
-      "kind": "execution",
-      "reason": "C1: delegate canonical RGB/RGBA comparison to data-only themeedit, including implicit opaque alpha equivalence."
-    },
-    "internal/app/theme_custom.go:cloneTheme": {
-      "digest": "10bbf6ce406b9e37e54cb99ce4cbc4c6781b391519af84ece6aac270afc2ab14",
-      "kind": "execution",
-      "reason": "C1: detached Definition map clone now belongs to pure domain; preserves previous initialized-empty-map cloning behavior."
-    },
-    "internal/app/theme_custom.go:parseThemeColor": {
-      "digest": "95d8a5197e138a0a264c904fbea85d71e42e4f7c56ef4b2fb2e33399c8c9e8b5",
-      "kind": "execution",
-      "reason": "C1: domain validates strict hex before native color construction; no UI type enters pure model. Reject signed/non-hex pseudo-colors."
-    },
-    "internal/app/theme_custom.go:validateCustomTheme": {
-      "digest": "8d6128c68603d2a0c4b50b4176d61e998fa3a6fb782c10e7554d6dc24ab9e265",
-      "kind": "execution",
-      "reason": "C1: provide native-derived defaults as detached data to pure version/name/base/role/color validation; unknown base is represented by absent palette."
-    },
-    "internal/app/theme_edit_commands.go:*App.applyThemeEdit": {
-      "digest": "06cdb4cee2abaea78195c96b8c0c607bfff0dde2c44b749ca082c3bd64ccd29d",
-      "kind": "execution",
-      "reason": "H9：正式持久化/实际theme.state.applied保持；业务只装plain scroll XY/version，UI消费滚动重置；新session清runtime焦点/通知，原保存失败不替换prefs或草稿。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 2026-12-24：主题事实改为按登记的种类读写，内容、条件和先后不变。"
-    },
-    "internal/app/theme_edit_commands.go:*App.resolveThemeEdit": {
-      "digest": "9cbef2899b5a664cb461ea41404459ee17c144329188212d3afd12817742c31c",
-      "kind": "execution",
-      "reason": "C1: shared availability and optional external CAS, pure detached draft/store candidate, actual before/after scalar theme facts and fixed save identity; invalid preparation rejects without publication. UI第二批逐项复核：system 编辑派生为当前具体底色；theme.select 仍经原 planner、持久化候选、CAS 和 effect 发布。 2026-12-24：主题事实改为按登记的种类读写，内容、条件和先后不变。"
-    },
-    "internal/app/theme_edit_commands.go:*App.themeEditDisabled": {
-      "digest": "5b524f91a90560198b40829d1674a574c06febfee59faebbed97409302c5de85",
-      "kind": "execution",
-      "reason": "C1: UI catalog and handler share editor-required/file-choice/settings-probe availability; guards protect pending setting application and owned chooser. Asks the engine whether the settings wait."
-    },
-    "internal/app/theme_edit_commands.go:*App.themeEditEnvironment": {
-      "digest": "7d2d4f4872e95b92bd24c8d6f6e45fb20a7a22a3b4e4c045c0d72e8c5bd86a47",
-      "kind": "execution",
-      "reason": "C1: supply pure planner with native-derived palette values, valid resolved sparse themes and raw saved catalog; raw unrelated definitions are preserved for persistence."
-    },
-    "internal/app/theme_edit_commands.go:*App.themeEditFact": {
-      "digest": "9926a76d269ba54236fc3f5f7be5a36ae42010d7ab5db42c3e1a807d87a9bb0f",
-      "kind": "execution",
-      "reason": "H9：实际阅读位置从scene/version匹配的纯组件getter获取布局后值；正式事实仍Core草稿/应用偏好/原目标，失效旧组件不覆盖restore值。 2026-12-24：主题事实的类型移回应用包，计算不变。"
-    },
-    "internal/app/theme_edit_commands.go:*App.themeEditKey": {
-      "digest": "d3d3af90536bf10f5206d00a60615f4afa068e2f80ff74ce442b6861a6a5a760",
-      "kind": "execution",
-      "reason": "C1: freeze application run, actual theme/settings facts, prefs and chooser/import generation; stale or cross-run plans cannot publish. 2026-12-24：主题事实的类型移回应用包，计算不变。"
-    },
-    "internal/app/theme_edit_commands.go:themeEditCommand": {
-      "digest": "6d7ad8139f70966c2c4427f12735348b1e0d33f3a0585b95c3c131eb5934d178",
-      "kind": "execution",
-      "reason": "C1: exact thirteen existing IDs; import/export and raw draft explicitly remain separate, unknown IDs cannot enter this planner. UI第二批逐项复核：显式纳入 theme.select 到已审核 typed themeedit 路由。"
-    },
-    "internal/app/theme_edit_commands.go:themePaletteData": {
-      "digest": "44fe375370e2061c0d23b8236706168ce9168dae5fc81917b8574fc86838c8be",
-      "kind": "execution",
-      "reason": "C1: detached render defaults, role values and English search words; pure planner receives no native UI capabilities."
+      "reason": "D2b3: 移除已退休validateProfileCommand调用，正式profile草稿在所属解析器直接校验类型/目标，不重放或进入管理switch。 H1场景复核：主题draft显式Role变化失效原生场景，普通hex/name草稿变化只原业务revision递增，不把原生寿命绑定每次输入。 H1最终逐项复核：Role变更只推进hex专用运行identity，不重建主题搜索/name输入；普通字符编辑不变原生身份。仅查询工作区是否为空以决定草稿的原有可用性。 The form fills its fields on a copy and is installed through the state inside the commit. The branch for themes is a command of their package. The other drafts are unchanged."
     },
     "internal/app/ui_commands.go:*App.commandDisabled": {
       "digest": "e0368b074ab3ffdc9963900350a538d7489d129c8de8071715858d51c6c57987",
@@ -1231,15 +1121,10 @@
       "kind": "execution",
       "reason": "C1 pure domain: shared lifecycle prerequisite distinguishes opening/applying/deleting from operations requiring an existing draft. UI第二批逐项复核：快捷切换允许编辑器关闭时执行；已有命令准入不变。"
     },
-    "internal/app/theme_custom.go:themeDefaults": {
-      "digest": "e67a33ac25ba6b90091855a783880f315ed0c1b3f8b331edfc789df4c605e481",
-      "kind": "execution",
-      "reason": "C1: native-derived color defaults and keyed domain Role data only; no App/state/executor reference enters pure themeedit. Keyed literal required after moving Role ownership into the domain package; palette values unchanged."
-    },
     "internal/app/ui_commands.go:commandNeedsForm": {
-      "digest": "9f1a37ea87b55af6de8c65d6f0d7cae62f4f88aaf49007e976aa425f58ff0f4e",
+      "digest": "377865e1438f8a7b9104efc0f1638f03756e639a16c8405b1603c937a3a39c33",
       "kind": "execution",
-      "reason": "F：逆向可选状态围栏不把无参菜单/快捷入口转成参数表单，所有入口语义共用原命令。 版本文件打开仍直接进入专用面板，该面板持有版本编辑入口。新增可选参数供命令调用，省略时保持原打开行为。 Names updates.check directly instead of through a function of the application. The token of any log command is filled in, never asked for."
+      "reason": "F：逆向可选状态围栏不把无参菜单/快捷入口转成参数表单，所有入口语义共用原命令。 版本文件打开仍直接进入专用面板，该面板持有版本编辑入口。新增可选参数供命令调用，省略时保持原打开行为。 Names updates.check directly instead of through a function of the application. The token of any log command is filled in, never asked for. Theme commands are recognized by their prefix, which only they have; the same commands start without a form."
     },
     "internal/app/app.go:*App.completeTask": {
       "digest": "6becf9bd13a315653a4da2e0a3d45f7b6f2c033651a03972b45147d5da835bd3",
@@ -1287,9 +1172,9 @@
       "reason": "D3c-transfer: 终态同时清stream/produce及owner/binding，discard handoff销毁迟到准备文件，闭包不在缓存结果中留Store/正文能力。 2026-12-24：准备好的目标改存执行的唯一目标字段，合同、守卫和收尾不变。 执行改由 cmdexec.New 建立，交入同一个导出目标，之后不能替换；内核、结果和收尾不变。"
     },
     "internal/app/export_commands.go:*App.resolveFileExport": {
-      "digest": "06c66ca66949c86ce58eb0da74fc9dcb22ab04664cd846845a451ec1592f4cc1",
+      "digest": "39793a75eabff91986603cb26d41d56e6598a61a07fa0093c5472de8dec87a32",
       "kind": "execution",
-      "reason": "H17: Artifact readiness uses canonical source capability; frozen raw bytes, save path, actual export facts and cancellation transaction remain unchanged. 总数未知的前缀在原导出来源和绑定上解析为完整索引，继续遵守现有保存和忙态规则。已选摘要按冻结的提交集合补读完整信息，全范围沿用原索引读取。 2026-12-23：导出在页面等待恢复时仍拒绝，只改查询写法。 2026-12-23：等待恢复的判断合并为一个查询，拒绝条件不变。 2026-12-24：导出事实改为按登记的种类读写，内容、条件和先后不变。 导出摘要写入相同的类型文字。 Prepares results, artifacts and themes. The logs prepare their own."
+      "reason": "H17: Artifact readiness uses canonical source capability; frozen raw bytes, save path, actual export facts and cancellation transaction remain unchanged. 总数未知的前缀在原导出来源和绑定上解析为完整索引，继续遵守现有保存和忙态规则。已选摘要按冻结的提交集合补读完整信息，全范围沿用原索引读取。 2026-12-23：导出在页面等待恢复时仍拒绝，只改查询写法。 2026-12-23：等待恢复的判断合并为一个查询，拒绝条件不变。 2026-12-24：导出事实改为按登记的种类读写，内容、条件和先后不变。 导出摘要写入相同的类型文字。 Prepares results, artifacts and themes. The logs prepare their own. Themes are exported by their package; the other exports are unchanged."
     },
     "internal/app/export_prepared.go:*preparedExport.install": {
       "digest": "84543fc8d1b8bf55692678730111c60ecdf6738f7417ca62e0a5d13cb9619b2d",
@@ -1302,59 +1187,9 @@
       "reason": "复核现有prepare/fsync/close/取消/清理边界，共用本地主题导出；准备不是业务成功，安装与实际收据在owner线程。"
     },
     "internal/app/history_location_execution.go:*App.typedTaskGuard": {
-      "digest": "395fb4a758b880da480d09b88739be065afae368f071f77c5df1896810537a5d",
+      "digest": "01e8fb5d81d0b5ff82c7f5d07f08df7ab838795350498cbd58eb156226a70e21",
       "kind": "execution",
-      "reason": "Unified Todo comment index 2026-11-14: Collaboration source reads have explicit live owner and generation fences; all prior task domains retained.异步复制绑定原仓库页面和提交信息任务代次，防止跨页面交付。 2026-12-23：文件视图守卫改由 intent 提供，调用时机和请求代次相同。 2026-12-24：逐项核对：讨论、撤销、连接配置、执行配置、主题导入、辅助面板、剪贴板、导出、读取、标签、目录、文件选择、历史定位改用按类型的取值函数读取，条件、写入和先后不变。 执行目标成为私有字段，改用 cmdexec.IntentAs 按 guardedIntent 取用；取不到时仍走原来的各项判断。 Any feature that reads in the background supplies its own guard; the tag package's is the one tagReadGuard made, with the same lane and generation. No other intent has this method, so the order of the cases does not matter. The guards of update tasks are described by their own intents, which the branch for features asks. A step says itself what its background work may still change. The branches of profiles and configuration are gone because feature intents bring their own guard."
-    },
-    "internal/app/theme_file_commands.go:*App.applyThemeImport": {
-      "digest": "da8dbdb7baa7cd686d26d7613ac43a82c786907792e0185221bad0b5434d97b1",
-      "kind": "execution",
-      "reason": "复制原文档/草稿/调色板后启动本地fileTask，打开文件选择器和读取在worker；成功前不替换编辑器/设置，required任务沿原root。 2026-12-24：逐项核对：主题导入改用按类型的取值函数读取，条件、写入和先后不变。"
-    },
-    "internal/app/theme_file_commands.go:*App.commitThemeImport": {
-      "digest": "453ac4b4e3fb088045a3026be23978e31fb1e15b6f8440d192ec91461c09e858",
-      "kind": "execution",
-      "reason": "H9：原owner/代次/原执行发布保留；成功导入直接装draft/preview，plain scroll reset+runtime version失效旧组件，focus/通知不重放，不在UI读取文件。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 2026-12-24：逐项核对：主题导入改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：主题事实改为按登记的种类读写，内容、条件和先后不变。"
-    },
-    "internal/app/theme_file_commands.go:*App.newThemeImportExecution": {
-      "digest": "608c3edf35ff53a42df7e5616de3171c833c0498f4ff6f446af1e648f7ff3a90",
-      "kind": "execution",
-      "reason": "应用级正式root无Git/page依赖，choose lane绑定预测任务代次；终态清原草稿map/调色板/路径，历史仅保留独立标量事实。 2026-12-24：准备好的目标改存执行的唯一目标字段，合同、守卫和收尾不变。 2026-12-24：主题事实改为按登记的种类读写，内容、条件和先后不变。 执行改由 cmdexec.New 建立，交入同一个主题导入目标，之后不能替换；内核、结果和收尾不变。"
-    },
-    "internal/app/theme_file_commands.go:*App.resolveThemeExport": {
-      "digest": "4e7dccb094eef6c9f9d8329a60be0b9f4042609a2d8308d617952f5c2f6cf444",
-      "kind": "execution",
-      "reason": "冻结当前有效定义或指定已保存主题，校验外部CAS/版本/名称/颜色，独立字节交给正式导出；显式路径绝对且现存拒绝，最终安装仍原子无覆盖。 2026-12-24：导出事实改为按登记的种类读写，内容、条件和先后不变。 Uses the export receipt that features share."
-    },
-    "internal/app/theme_file_commands.go:*App.resolveThemeImport": {
-      "digest": "f27894983eb0c67d65d818a3ec0be937753b620bd6309477e68cccd69bf51bd9",
-      "kind": "execution",
-      "reason": "接纳前共用可用条件、窗口/绝对路径/可选草稿CAS校验；冻结应用run/prefs/编辑与设置原现场，深拷贝草稿和纯数据调色板，不预开编辑器。"
-    },
-    "internal/app/theme_file_commands.go:*App.themeFileDisabled": {
-      "digest": "d6b7664c7d9f5ff3aa0a6e2eb770c368e4ae3a952f1a5a25e9d1a51598a090eb",
-      "kind": "execution",
-      "reason": "目录与正式解析共用文件选择/导出busy、退出及设置探测条件；文件IO不依赖仓库可用性。 Asks the engine whether the settings wait."
-    },
-    "internal/app/theme_file_commands.go:*App.themeImportGuard": {
-      "digest": "70e57c54249315a4eacadec538f56b267b576e1295f157ea5e1beeaa3e5ac563",
-      "kind": "execution",
-      "reason": "明确choose原代次/themeImportJob和应用run/prefs/主题epoch/设置内容身份，缺任一返回空围栏；晚回调取消而非覆盖替换现场。"
-    },
-    "internal/app/theme_file_commands.go:*App.themeImportIdentity": {
-      "digest": "44a03e7e0598b4c26a206b804da9669677164c4245254ac412324eda5bb754f4",
-      "kind": "execution",
-      "reason": "仅原运行和业务内容标量key参与应用目标身份，排除自己启动改变的busy；仓库/页面切换不重定向本地主题，实际草稿或设置变化撤销。 2026-12-24：主题事实的类型移回应用包，计算不变。"
-    },
-    "internal/app/theme_file_commands.go:readThemeFile": {
-      "digest": "c55f2046e45c87c6f5299da6e5927e5c169ee858154e5a48e948cfcf91d77805",
-      "kind": "execution",
-      "reason": "执行层打开同一非阻塞只读描述符并Stat拒绝非普通文件，限制64KiB+1和前后取消校验；解码/候选在纯领域，worker不接触业务存储。"
-    },
-    "internal/app/theme_file_commands.go:themeFileCommand": {
-      "digest": "a0dea98c148a27a57d1b1c0ffb4d0e68ede26c28c549f560dd4c1c8f3d8467b8",
-      "kind": "execution",
-      "reason": "仅稳定theme.import/export两个ID，不泛收未注册主题动作。"
+      "reason": "Unified Todo comment index 2026-11-14: Collaboration source reads have explicit live owner and generation fences; all prior task domains retained.异步复制绑定原仓库页面和提交信息任务代次，防止跨页面交付。 2026-12-23：文件视图守卫改由 intent 提供，调用时机和请求代次相同。 2026-12-24：逐项核对：讨论、撤销、连接配置、执行配置、主题导入、辅助面板、剪贴板、导出、读取、标签、目录、文件选择、历史定位改用按类型的取值函数读取，条件、写入和先后不变。 执行目标成为私有字段，改用 cmdexec.IntentAs 按 guardedIntent 取用；取不到时仍走原来的各项判断。 Any feature that reads in the background supplies its own guard; the tag package's is the one tagReadGuard made, with the same lane and generation. No other intent has this method, so the order of the cases does not matter. The guards of update tasks are described by their own intents, which the branch for features asks. A step says itself what its background work may still change. The branches of profiles and configuration are gone because feature intents bring their own guard. The import of a theme guards its own task; the other kinds are unchanged."
     },
     "internal/themeedit/file.go:Decode": {
       "digest": "3b66f5034000bff4cf5e17f41c7969d864803a82231e2c4858ecc503c68b5d9c",
@@ -1793,8 +1628,8 @@
     },
     "internal/app/ui_command_panel.go:*App.commandFormDefaults": {
       "kind": "execution",
-      "digest": "e5164f3b227677bb8f8827d96638a86456ed5410d35e447e594fc70c640f0117",
-      "reason": "文件历史与 Blame 的预填参数分别绑定到原页面的历史起点和实际文件版本。 文件排序命令的默认参数从当前页面读取。 按页面默认引用顺序和文件夹优先分别填充侧栏命令草稿。 2026-12-23：四条 files.* 的预填值由 filesFormDefaults 给出，内容不变。 2026-12-23：Blame 命令的默认行号取自当前选中行，没有选中行时不预填。 2026-12-23：默认行号改从 State.Selected 取，没有内容的页面不预填。 2026-12-23：表单默认值从 draft 取，只读。 2026-12-24：侧栏命令的预填值改从状态值读取，只读。 2026-12-24：当前页已是组合条件时，表单的搜索文字留空、正则关闭，与搜索栏一致，不再填入内部编码；其余初始值不变，仍只读页面。 页面类型改用同名同值的具名常量，取值和比较不变。 The logs fill in their own forms. Fills the SSH fields from a copy of the form."
+      "digest": "f8d15702d806e18523ed6746a55e6da5f0181e27b59835c3cd97ea13f9b7fa82",
+      "reason": "文件历史与 Blame 的预填参数分别绑定到原页面的历史起点和实际文件版本。 文件排序命令的默认参数从当前页面读取。 按页面默认引用顺序和文件夹优先分别填充侧栏命令草稿。 2026-12-23：四条 files.* 的预填值由 filesFormDefaults 给出，内容不变。 2026-12-23：Blame 命令的默认行号取自当前选中行，没有选中行时不预填。 2026-12-23：默认行号改从 State.Selected 取，没有内容的页面不预填。 2026-12-23：表单默认值从 draft 取，只读。 2026-12-24：侧栏命令的预填值改从状态值读取，只读。 2026-12-24：当前页已是组合条件时，表单的搜索文字留空、正则关闭，与搜索栏一致，不再填入内部编码；其余初始值不变，仍只读页面。 页面类型改用同名同值的具名常量，取值和比较不变。 The logs fill in their own forms. Fills the SSH fields from a copy of the form. What the theme editor edits is read through its state; the same fields are filled in."
     },
     "internal/catalogstate/state.go:Prepare": {
       "digest": "8a528893b2816185067b82623ad9ed670ddce823c35a1ebd49d20d83af154379",
@@ -2537,14 +2372,14 @@
       "reason": "D3b-clean: 新纳入固定轮转数字纯格式审查，无状态/IO/命令执行。"
     },
     "internal/app/app.go:*App.load": {
-      "digest": "0f19c11e95481d6fb85a2d2ae98dde844695513f375c58b03f2a700bc72cf837",
+      "digest": "0da3153be046b07d4821a1366f48b1da85584ed16426d5d4f3e98ba4d0be0351",
       "kind": "execution",
-      "reason": "第四阶段：仅恢复应用偏好；缺失固定顺序时从旧Rank可见前缀构造完整脱离顺序，数量含0不变。此处不写盘、不重放命令；后续正常偏好保存持久化。 UI第二批逐项复核：system 为合法应用主题设置；加载直接安装，不重放选择。 读取到缺省或未知的增删标记位置时，在内存中恢复为固定栏。 读取应用偏好时规范化分支间距，旧文件沿用 24 点。 读取应用设置后规范化八个已知区域的字体覆盖，旧文件按原默认样式恢复，不执行命令。 头像来源和形状缺失或未知时在内存中恢复为姓名缩写与圆角方形，不写盘也不读取图片。 The avatar source and shape are still replaced by the defaults in memory when unknown, now by Settings.Known. Nothing is written or read for it."
+      "reason": "第四阶段：仅恢复应用偏好；缺失固定顺序时从旧Rank可见前缀构造完整脱离顺序，数量含0不变。此处不写盘、不重放命令；后续正常偏好保存持久化。 UI第二批逐项复核：system 为合法应用主题设置；加载直接安装，不重放选择。 读取到缺省或未知的增删标记位置时，在内存中恢复为固定栏。 读取应用偏好时规范化分支间距，旧文件沿用 24 点。 读取应用设置后规范化八个已知区域的字体覆盖，旧文件按原默认样式恢复，不执行命令。 头像来源和形状缺失或未知时在内存中恢复为姓名缩写与圆角方形，不写盘也不读取图片。 The avatar source and shape are still replaced by the defaults in memory when unknown, now by Settings.Known. Nothing is written or read for it. An own theme that cannot be used still gives way to the system theme; the theme package judges it with the same rules. Fonts are normalized by their package. Nothing is saved or run."
     },
     "internal/app/reading.go:readingSettings": {
       "kind": "execution",
-      "digest": "a148a85877857337f2007975653b6df5ad649cf44bb6719bef45322a1ef7df8f",
-      "reason": "保存统一连接开关时同步可读正文，旧版启用状态不自动继承。 记录开关作为独立偏好，仅由已校验的草稿合入候选设置，缺省保留原值。 主动反馈独立保存，缺少该字段的草稿不会改变当前选择。 合入头像来源、文件夹和形状。旧草稿缺少字段时保留当前值，不读取图片。 The avatar values are made known by avatars.Settings with the same defaults; an absent draft field still keeps the current choice."
+      "digest": "c91307a42f455ed7107459e1772ff1b0536b28414b601d15a9a34ce1e4f8bea9",
+      "reason": "保存统一连接开关时同步可读正文，旧版启用状态不自动继承。 记录开关作为独立偏好，仅由已校验的草稿合入候选设置，缺省保留原值。 主动反馈独立保存，缺少该字段的草稿不会改变当前选择。 合入头像来源、文件夹和形状。旧草稿缺少字段时保留当前值，不读取图片。 The avatar values are made known by avatars.Settings with the same defaults; an absent draft field still keeps the current choice. Fonts are normalized by their package with the same rules."
     },
     "internal/app/titlebar_commands.go:*App.applyTitlebarSettings": {
       "digest": "254eadc6a692c8a4127aa996693ca7938339e537dbab12e61713b775d1158360",
@@ -3583,8 +3418,8 @@
     },
     "internal/app/ui_commands.go:buildCommandDefinitions": {
       "kind": "execution",
-      "digest": "82037cdacf49847f9ef787ea9d66f80e59bb18bbb41090937d5523b13289a1ac",
-      "reason": "history.find 声明 set、clear、step，history.search 声明 set。沿用原页面准入、阅读或过滤发布和撤销合同。 注册 files.sort 及排序枚举、目录优先与原有页面和投影约束。 history.search 与 history.find 增加可选 scope=effective、join=and/or，定位补充 append、replace，命令 ID、所有权、撤销和结果合同不变。 2026-12-23：四条 files.* 的定义移到各自函数，目录顺序、参数和合同不变。 about.link 的定义改由 about 包提供，位置不变；app.about 的状态合同引用同一标识；其余只改名。 tag.open keeps its place in the list and takes its definition from the tag package. The published definition is the same. The commands of updates and restarting take their definitions from their features. The published descriptions are the same. diagnostics.open and the list of the console come from the feature, at the same places. Four commands come from the connections feature in the same places; settings.apply names the availability of the feature. repo.browse is listed at the same place from the declaration of its package."
+      "digest": "77d0a1643242ac3727ebd5329072eadc11414c5ef2417cd1483b1cf31a96cb13",
+      "reason": "history.find 声明 set、clear、step，history.search 声明 set。沿用原页面准入、阅读或过滤发布和撤销合同。 注册 files.sort 及排序枚举、目录优先与原有页面和投影约束。 history.search 与 history.find 增加可选 scope=effective、join=and/or，定位补充 append、replace，命令 ID、所有权、撤销和结果合同不变。 2026-12-23：四条 files.* 的定义移到各自函数，目录顺序、参数和合同不变。 about.link 的定义改由 about 包提供，位置不变；app.about 的状态合同引用同一标识；其余只改名。 tag.open keeps its place in the list and takes its definition from the tag package. The published definition is the same. The commands of updates and restarting take their definitions from their features. The published descriptions are the same. diagnostics.open and the list of the console come from the feature, at the same places. Four commands come from the connections feature in the same places; settings.apply names the availability of the feature. repo.browse is listed at the same place from the declaration of its package. The 17 theme commands are declared by their package and keep their places. Their contracts were compared: only the handlers changed."
     },
     "internal/feature/command.go:Admission.Foreground": {
       "digest": "6a8a6cfdd407fd03d9d51ffd0ae407c0f3ca60b031e3d6d2984059fba2efa91a",
@@ -3862,9 +3697,9 @@
       "reason": "独立引用跳转才解析为位置命令，组合条件沿过滤路径执行。 2026-12-23：缺省的引用文字和类型从 draft 取，解析与错误不变。"
     },
     "internal/app/text_controls.go:*App.textLifetime": {
-      "digest": "4ff3f82af28ad62c518678884978437006b1a8cdad5713dcaa63e1701b0d208b",
+      "digest": "35b024dd96eef5e9e979b8839a8bab34d89762f36cd721647a09e60798b696dd",
       "kind": "component",
-      "reason": "H12：命令库查询以run+panelSession隔离原生IME/输入，原参数表单仍有自身inputSession；不暴露业务字符串地址。取独立顺序列表并与隐藏页面合并，沿原控件实例查找。 The search field lives as long as the session of the console. Reads the session of the SSH window from the connections."
+      "reason": "H12：命令库查询以run+panelSession隔离原生IME/输入，原参数表单仍有自身inputSession；不暴露业务字符串地址。取独立顺序列表并与隐藏页面合并，沿原控件实例查找。 The search field lives as long as the session of the console. Reads the session of the SSH window from the connections. The theme editor identifies its own fields, with the same parts."
     },
     "internal/viewui/text.go:SearchFieldGroup": {
       "digest": "d143985de7aced0de47593ff9107a33430207c67f217c0729e516dc8ed43d756",
@@ -3898,8 +3733,8 @@
     },
     "internal/app/settings_draft_commands.go:*App.resolveSettingsFields": {
       "kind": "execution",
-      "digest": "77f448d882c8220e493b91bcaf3de1df42982b0331d2a188889ddef851dc88a3",
-      "reason": "唯一连接开关写入草稿，拒绝旧正文开关，不在编辑时启动服务。 cliUsageRecording 仅接受布尔草稿，提交设置前不生效。 cliFeedback 只校验并设置布尔草稿，未保存不改变接收能力。 头像来源和形状只接受列出的取值，文件夹只写入草稿。应用设置前不读取图片，也不联网。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。 A source or shape is accepted when Known leaves it alone, which is the same list as before. Only the draft changes. Asks the engine whether the settings wait, and lets it forget the last answer; a running test keeps it as before."
+      "digest": "c27682548f4c75d4f5a35e0a4616ceb62274618383c69a7d84c1bb214cd7fd03",
+      "reason": "唯一连接开关写入草稿，拒绝旧正文开关，不在编辑时启动服务。 cliUsageRecording 仅接受布尔草稿，提交设置前不生效。 cliFeedback 只校验并设置布尔草稿，未保存不改变接收能力。 头像来源和形状只接受列出的取值，文件夹只写入草稿。应用设置前不读取图片，也不联网。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。 A source or shape is accepted when Known leaves it alone, which is the same list as before. Only the draft changes. Asks the engine whether the settings wait, and lets it forget the last answer; a running test keeps it as before. One font field is checked and written by the typeface package, into the copy that belongs to this command. The list of themes comes from their package."
     },
     "internal/app/settings_draft_commands.go:*App.settingsDraftKey": {
       "digest": "3751cc5d9e533e3fc8e62b1fad5e8ae215b98eb40171967a575fabd2d9973efc",
@@ -3907,9 +3742,9 @@
       "reason": " H2逐项复核：新增整文件门禁：key只取独立业务draft/valid投影，caret/focus/RestoreNext不改变命令版本；不读取或写存储。"
     },
     "internal/app/settings_draft_commands.go:*App.settingsFormState": {
-      "digest": "19c0529bbb3e120c4999364e1c4bfc92a8812714e4fdc7ff21f98e27abbda2d1",
+      "digest": "f568ee8634f98d1e25761c793a95a6256ec2919a6966f6bf2d80efbf55240108",
       "kind": "execution",
-      "reason": "2026-11-13 UI第三阶段：查询增加category，token包含分类以拒绝旧面板事件；草稿key仍只描述原文和值。 Reports detached search and reveal facts, extends the stale-projection token, and keeps the stored draft key independent. 只读表单查询附带脱离草稿的字体覆盖副本，含新的受控字段目录。"
+      "reason": "2026-11-13 UI第三阶段：查询增加category，token包含分类以拒绝旧面板事件；草稿key仍只描述原文和值。 Reports detached search and reveal facts, extends the stale-projection token, and keeps the stored draft key independent. 只读表单查询附带脱离草稿的字体覆盖副本，含新的受控字段目录。 The fonts are copied before they are handed out, as before."
     },
     "internal/app/settings_draft_commands.go:*App.settingsNumberSpec": {
       "digest": "3be14abbd48c2ef365cd647993772195a8253457b1abbef2892bcd90079cb396",
@@ -3933,8 +3768,8 @@
     },
     "internal/app/settings_draft_commands.go:cloneReadingPrefs": {
       "kind": "execution",
-      "digest": "cd2f914b014ba108fe29809cc0a2a8eb840cc931dc1d789f4083f360054e51e3",
-      "reason": "旧版连接草稿仅保留独立副本用于兼容，不应用其开关。 复制记录偏好指针，避免草稿和已生效设置共享值。 反馈开关单独复制，恢复不执行反馈发送或清空。"
+      "digest": "0c64b3464369f93994083df293a498c0a17cd07052213773c3c666679237cbaa",
+      "reason": "旧版连接草稿仅保留独立副本用于兼容，不应用其开关。 复制记录偏好指针，避免草稿和已生效设置共享值。 反馈开关单独复制，恢复不执行反馈发送或清空。 The fonts are copied, as before."
     },
     "internal/app/settings_numbers.go:*App.installSettingsNumberReading": {
       "digest": "d435dd35c271b29bc9f65c65dbec51aecc37d34cd3c5f2d16ac186355bfe0ba5",
@@ -4367,9 +4202,9 @@
       "reason": "将文件身份、阅读状态和位图预算提示投影为脱离页面所有者的值。 应用代码块折行值进入当前 Markdown 快照，不修改图表或阅读状态。 读取随同一正文解析的源码字符串，继续投影文件和页面自己的目录状态。 仅投影清除筛选、错误详情显隐所需本地化文案。"
     },
     "internal/app/markdown_host.go:*App.markdownStyle": {
-      "digest": "497aca00ccdd95e78e710592dba4e933b04884e52ef0ca1b9f1e549fa4e7de6a",
+      "digest": "f9984b9afd14e30d27ae0a4efda13ac753d0bedf0a5852e5307e2e72a1830dce",
       "kind": "execution",
-      "reason": "H4：仅复制既有主题颜色/装饰布尔，保留原图标与输入样式；App/theme指针不进入UI。"
+      "reason": "H4：仅复制既有主题颜色/装饰布尔，保留原图标与输入样式；App/theme指针不进入UI。 It only draws. The colors come from the palette in use instead of functions of the application; the roles asked for, and their fallbacks, are the same."
     },
     "internal/app/markdown_host.go:*App.markdownTOCButton": {
       "digest": "7bfe01b18d41486452a49f1fe1eb770d0bee4cbaa6d093ae52da48e26dca04d9",
@@ -4608,8 +4443,8 @@
     },
     "internal/app/activity_host.go:*App.activityProjection": {
       "kind": "execution",
-      "digest": "5aca3183f80d31d89b8bb188a246ab6f78c9d4012e83fce719d13cc1188d816a",
-      "reason": "传入纯文本动作名，继续、暂停及重试命令保留在宿主原请求表。 诊断入口图标改名为 diagnostics，投影的数据与命令绑定不变。 Updates now answer through the engine of their feature; the same values are read and nothing is changed."
+      "digest": "375bad8cafda8bfce41b87bca7ec9705abaf0ec8171a636d31f8e6b7c710843e",
+      "reason": "传入纯文本动作名，继续、暂停及重试命令保留在宿主原请求表。 诊断入口图标改名为 diagnostics，投影的数据与命令绑定不变。 Updates now answer through the engine of their feature; the same values are read and nothing is changed. It only draws the jobs. The colors come from the palette in use instead of functions of the application; the roles asked for, and their fallbacks, are the same. The font of the region is read by the typeface package from the same settings."
     },
     "internal/app/activity_host.go:*App.activityUpdateProjection": {
       "digest": "bc149c835e7d276015791680bc293041fca138384d9eee2cecad1b1b18c88eed",
@@ -4633,8 +4468,8 @@
     },
     "internal/app/settings_projection.go:*App.settingsProjection": {
       "kind": "execution",
-      "digest": "ab03e84693b074ffe5d1085084a853917ba7a3bda341e906080d49f05a90dc0b",
-      "reason": "投影连接开关、状态和本地化的本机及 SSH 提示，移除独立正文开关及安装结果。 记录字段展示草稿，状态和计数仅从生效服务读取，不读取记录明细。 仅本机当前预览展示不可信摘要和主动反馈；计数不改变设置表单令牌。 更新本地化提示，区分调用摘要窗口与不限条数的主动反馈，沿用原设置投影。 头像字段由 avatarSettings 投影，说明网络来源会收到的内容。文件夹字段仅在本地图片时显示，编辑仍走 settings.edit。 头像文件夹无效时与其他无效字段一样停用保存。 The avatar rows come from avatars.Settings.Fields in the same place and order. The host adds the text lifetime, which it owns. Updates now answer through the engine of their feature; the same values are read and nothing is changed. Reads one copy of what is known about the program; every text and condition is unchanged."
+      "digest": "39d77c928ef75e9fd8bd148769bcebf6b5cf960a834e1ec10250a9d9eb257a66",
+      "reason": "投影连接开关、状态和本地化的本机及 SSH 提示，移除独立正文开关及安装结果。 记录字段展示草稿，状态和计数仅从生效服务读取，不读取记录明细。 仅本机当前预览展示不可信摘要和主动反馈；计数不改变设置表单令牌。 更新本地化提示，区分调用摘要窗口与不限条数的主动反馈，沿用原设置投影。 头像字段由 avatarSettings 投影，说明网络来源会收到的内容。文件夹字段仅在本地图片时显示，编辑仍走 settings.edit。 头像文件夹无效时与其他无效字段一样停用保存。 The avatar rows come from avatars.Settings.Fields in the same place and order. The host adds the text lifetime, which it owns. Updates now answer through the engine of their feature; the same values are read and nothing is changed. Reads one copy of what is known about the program; every text and condition is unchanged. It only draws. The colors come from the palette in use instead of functions of the application; the roles asked for, and their fallbacks, are the same. The font regions and the list of themes come from their packages."
     },
     "internal/app/settings_projection.go:updateCheckDescription": {
       "kind": "execution",
@@ -5036,30 +4871,15 @@
       "kind": "execution",
       "reason": "H8：Selections/FindScope/Folds及GoToOrigin逐项深复制，实例reading不共享Core内存，未来增引用须扩合同和测试。 逐容器复制日志正文阅读值，不保留原生控件。"
     },
-    "internal/app/theme_custom.go:*App.themeEditorSnapshot": {
-      "digest": "9025e26f7e08ff4fed14782811a5a5e3ff6fc6525a976aa1ab5cc835e5049ecc",
-      "kind": "execution",
-      "reason": "H9：新增关键纯查询锚点；草稿/颜色/roles/可见/修改列表深脱离，原Dirty/Valid保持；保存失败通知只在原draft token显示，不把runtime错误写进可持久化草稿，不触发命令或IO。"
-    },
     "internal/app/theme_host.go:*App.consumeThemeReport": {
-      "digest": "fdc68e0a828db497b3e03520a3154c66fb0850286e2cca35cfb93dc0002197d7",
+      "digest": "e134954ecde05501ee0bad8d1074ecbee41efaa33ac2d19418516d4b43886559",
       "kind": "execution",
-      "reason": "显示此项必须与冻结投影的角色一致，发出 theme.filter 修改查询及仅已修改条件，不切换颜色目标。"
+      "reason": "显示此项必须与冻结投影的角色一致，发出 theme.filter 修改查询及仅已修改条件，不切换颜色目标。 Leaves out a report that was drawn before the editor changed, registers the three inputs, keeps the scroll position, and submits each control as a command under its own source. The token is checked again before every control, and the rest is left out once one of them changed what is edited."
     },
     "internal/app/theme_host.go:*App.themeEditorView": {
-      "digest": "a7b6090d0711c0ccc83c534bb0aedf311a14413e175f3580a91279488e180cb5",
+      "digest": "ef3860a26eabe8f094fedaa88da72fba716ea104a226dddb462eee0ea48f33e9",
       "kind": "execution",
-      "reason": "H9：仅装配独立themeui、准备脱离投影并消费有限报告；不建widget、不捕获App闭包、不交themeEditor/prefs/chooseJob/scroll写对象。"
-    },
-    "internal/app/theme_projection.go:*App.themeProjection": {
-      "digest": "14642cb60b277a0b89254ab7e363753f39c085fc0e7c2e7a726797d04959c867",
-      "kind": "execution",
-      "reason": "只提供筛选外状态说明及显示此项文本，沿用原主题草稿版本。 有搜索词时显示跨组范围，色对与对比度取有效草稿值，不应用主题。"
-    },
-    "internal/app/theme_projection.go:*App.themeReadingValue": {
-      "digest": "9e4bd3d8e4fea388b3c3d1b30228683e7ffd81e387d034fb14d8f97147096ddc",
-      "kind": "execution",
-      "reason": "H9：nil安全按scene/version返回native布局后标量XY；恢复/新session失效旧组件，查询不执行或修改草稿。"
+      "reason": "H9：仅装配独立themeui、准备脱离投影并消费有限报告；不建widget、不捕获App闭包、不交themeEditor/prefs/chooseJob/scroll写对象。 Creates the native component on first use, draws the window while it is open and hands its report to one function; it only writes the message of a refused control."
     },
     "internal/themeui/view.go:*Runtime.Reading": {
       "digest": "a7ffcc57405d7b194986216ac6364eb510f075d9c7566cddc78f25b9321d5c21",
@@ -5198,8 +5018,8 @@
     },
     "internal/app/operations_projection.go:*App.operationsProjection": {
       "kind": "execution",
-      "digest": "f56e464aa7be199289ecd121f86ccc158229fe8a47feb2444eaeaa2e27fc85a9",
-      "reason": "投影仓库、收藏动作、可见数和清空范围，保留原逆向令牌和记录标识。 Durations come from the diagnostic package."
+      "digest": "b2b8e106de97c8592a41eac8d4cc56548b63f1168a4f51932b818379329968a1",
+      "reason": "投影仓库、收藏动作、可见数和清空范围，保留原逆向令牌和记录标识。 Durations come from the diagnostic package. It only draws. The colors come from the palette in use instead of functions of the application; the roles asked for, and their fallbacks, are the same."
     },
     "internal/app/operations_projection.go:*App.operationsReadingValue": {
       "digest": "6728b8f6ba242d864f40cd6a804841e32d7ee190d07c6307e39f4d2a4c9c0b3d",
@@ -5617,14 +5437,14 @@
       "reason": "H12：运行和面板session生成原生场景，不存为重启动作。"
     },
     "internal/app/command_projection.go:*App.commandProjection": {
-      "digest": "8fea333173b01f2fe88ce6e59e98365111b9bfb594065ea01133bd71548b27fb",
+      "digest": "099b0632245a6ba9456b5ee98a88262e99bb4fd3ba88668a920941a917815bf6",
       "kind": "execution",
-      "reason": "补充命令输出的正则错误和零命中提示，原命令身份与正式执行路径不变。"
+      "reason": "补充命令输出的正则错误和零命中提示，原命令身份与正式执行路径不变。 It only draws. The colors come from the palette in use instead of functions of the application; the roles asked for, and their fallbacks, are the same."
     },
     "internal/app/command_projection.go:*App.projectCommandBody": {
-      "digest": "9b12542a4865281458b7d944e718e04b1a025099403e21bbd969c13a310a6c86",
+      "digest": "08d841cc81430081a7779f125cc1b88bce557a50850fec6a78ddc027aab015f6",
       "kind": "execution",
-      "reason": "H25：正文投影来自原commandText索引/唯一Reading，内容identity、组件lifetime和ReadingVersion各司其职，不再发冗余Version。 命令结果取得独立的应用折行值，原输出身份、只读和草稿权限不变。"
+      "reason": "H25：正文投影来自原commandText索引/唯一Reading，内容identity、组件lifetime和ReadingVersion各司其职，不再发冗余Version。 命令结果取得独立的应用折行值，原输出身份、只读和草稿权限不变。 The code theme always exists, so the check for none is gone. It only draws."
     },
     "internal/app/command_projection.go:*App.projectCommandLibrary": {
       "kind": "execution",
@@ -5942,9 +5762,9 @@
       "reason": "H13：不可执行opaque key关联唯一原稳定请求及实际args，返回纯label/checked/disabled项，不接运行闭包。 F1 2026-11-14: Resolve required page at menu construction, never later from ambient foreground."
     },
     "internal/app/navigation_projection.go:*App.navigationPresentation": {
-      "digest": "66cc55f3ea0444d2e04402aa2323143f75e4e9a69c62e69017bd5fe4739c65fc",
+      "digest": "cb9e9c5e5468e442310108ee7bb12b0db7715eb4827866284d5b3dcd9f63f2b8",
       "kind": "execution",
-      "reason": "按现有图标和文本键数预留本帧容量，原有主题、翻译和输入提示不变。仍由值快照分离可写内容，不保留命令执行权。"
+      "reason": "按现有图标和文本键数预留本帧容量，原有主题、翻译和输入提示不变。仍由值快照分离可写内容，不保留命令执行权。 It only draws. The colors come from the palette in use instead of functions of the application; the roles asked for, and their fallbacks, are the same."
     },
     "internal/app/navigation_projection.go:*App.navigatorCandidateIdentity": {
       "digest": "5b1d5cf662c2343299721dd2340f1eb528ae4dd245842fa7f21b098368e6924a",
@@ -5963,8 +5783,8 @@
     },
     "internal/app/navigation_projection.go:*App.sidebarProjection": {
       "kind": "execution",
-      "digest": "e2233fe1e30736f28525ee378bd2f17037762a3161dbdfccb711131ae0f85b05",
-      "reason": "重算页面键、命令令牌、光标、层级、提示和样式。仅同场景、行输入、语言和所属工作树标识一致时共享原快照的纯展示行。菜单与快捷操作仍由新帧核对原目标，派生记录不保留页面、执行器或命令。 默认引用排序拆成基础顺序和文件夹优先两个只读值，维持同一页面和事件版本。 2026-12-24：过滤、排序、游标和分组排序改从状态值读取，投影不写页面。"
+      "digest": "bd409448ded207dfa30b2707343e7b6e68082add6ab01644c228d3ce484c706e",
+      "reason": "重算页面键、命令令牌、光标、层级、提示和样式。仅同场景、行输入、语言和所属工作树标识一致时共享原快照的纯展示行。菜单与快捷操作仍由新帧核对原目标，派生记录不保留页面、执行器或命令。 默认引用排序拆成基础顺序和文件夹优先两个只读值，维持同一页面和事件版本。 2026-12-24：过滤、排序、游标和分组排序改从状态值读取，投影不写页面。 It only draws. The font of the region is read by the typeface package from the same settings."
     },
     "internal/app/navigation_projection.go:*App.sidebarScene": {
       "digest": "1c5de9ce9d4d40d380176929de604cd4942e018acf9c598cea545893e0138b68",
@@ -6413,8 +6233,8 @@
     },
     "internal/app/history_projection.go:*App.projectHistory": {
       "kind": "execution",
-      "digest": "c08aedd39884c3f305e1f695d6be94fead9756f5f4dafb2ac7d9a02a1faa5a89",
-      "reason": "表格和 CLI 共用行序、位置与定位模型。高亮来自同一完整结果及正文，日期与组合在扫描前不预标。按钮共用移动准入，滚动按现有行索引查找，投影不启动任务。普通历史按筛选模型设置输入禁用与失败重试，定位模式下仍保留原筛选的独立重试入口。 侧栏隐藏时投影当前范围名称与说明。头像取已读取的图片快照，绘制前不发起读取。去掉只切换条件行的旧按钮。 头像颜色随当前主题投影。 过滤与定位图标的悬停说明只作本地化文字投影，命令不变。 2026-12-23：搜索、路径和日期输入框显示 draft，条件显示已生效查询；只生成显示值和稳定命令参数。 页面类型改用同名同值的具名常量，取值和比较不变。"
+      "digest": "bc601bd4f043b46b905e5338c442d62c6faa509281dfe58a05cb2ade8867affd",
+      "reason": "表格和 CLI 共用行序、位置与定位模型。高亮来自同一完整结果及正文，日期与组合在扫描前不预标。按钮共用移动准入，滚动按现有行索引查找，投影不启动任务。普通历史按筛选模型设置输入禁用与失败重试，定位模式下仍保留原筛选的独立重试入口。 侧栏隐藏时投影当前范围名称与说明。头像取已读取的图片快照，绘制前不发起读取。去掉只切换条件行的旧按钮。 头像颜色随当前主题投影。 过滤与定位图标的悬停说明只作本地化文字投影，命令不变。 2026-12-23：搜索、路径和日期输入框显示 draft，条件显示已生效查询；只生成显示值和稳定命令参数。 页面类型改用同名同值的具名常量，取值和比较不变。 It only draws; the key of the rows changes with the palette as before. The colors come from the palette in use instead of functions of the application; the roles asked for, and their fallbacks, are the same. The font of the region is read by the typeface package from the same settings."
     },
     "internal/app/history_projection_details.go:*App.historyDetails": {
       "kind": "execution",
@@ -6422,9 +6242,9 @@
       "reason": "组合查询逐项投影编辑与移除命令，历史记录展示可读条件组，保留引用与日期原菜单。移除菜单复用本次条件投影及其禁用状态，不重新解析条件。 引用范围不再作为条件显示，改为范围菜单，定位、复制和移除仍用原命令与目标。全部清除提交 history.filters.clear。 2026-12-23：正在替换的条件和清除按钮从 draft 判断，提交的命令不变。 2026-12-24：搜索记录的标题和过滤文字把组合类别显示为「组合条件」，重放、收藏和删除仍提交记录 ID。"
     },
     "internal/app/history_projection_details.go:*App.historyBadgeValues": {
-      "digest": "0c4e86ccefd2868f4596aaca2fb7125d271ddaf45f6132361f784b57289752b9",
+      "digest": "d4f62f819e3a5f7b229467558c4fbb718b59074c59b6de8818e9e86d1d11b0b0",
       "kind": "execution",
-      "reason": "只为标签、本地和远程引用投影图标名，保留引用键、上游关系、菜单及主题颜色。"
+      "reason": "只为标签、本地和远程引用投影图标名，保留引用键、上游关系、菜单及主题颜色。 The colors of a reference moved to the palette with their dark and light defaults. It only draws."
     },
     "internal/app/history_reading.go:*App.historyView": {
       "digest": "a3decb31bef368c6a3d346e347040548e3f2a97b199fb9885c52147336a15302",
@@ -6918,8 +6738,8 @@
     },
     "internal/app/filetree_projection.go:*App.projectFileTree": {
       "kind": "execution",
-      "digest": "3261fcaad824bcc50fe469724a0e090ce13b64cadcea279be51917676f0f39f6",
-      "reason": "文件树从同一份列表取得高亮和渲染行，比较标记或统计可用性改变时重建行缓存。同名目录与文件保留独立行键。原宿主持有展开、阅读和选择，点击提交 file.select，排列提交 files.sort，路径列表禁用文件夹优先。过滤占位符、悬停样式和字体仅供展示。 新增与删除的最长宽度分开传递，只用于列宽。行缓存键和命令不变。 2026-12-23：过滤、范围、形态和排序控件提交各自的请求类型，参数内容和键序不变，仍按本帧固定键发出。 2026-12-23：加载提示与禁用条件改用统一的等待恢复查询，不改变控件请求。 2026-12-23：加载与禁用条件合并为一个等待恢复查询，控件请求不变。 2026-12-23：待恢复标志中的文件位置改问 placePending，只影响占位显示，不发请求。"
+      "digest": "8cf581bbc5e0a4b3909356a5982ec0d4cdb1f4efba436373800e753d08ca01c6",
+      "reason": "文件树从同一份列表取得高亮和渲染行，比较标记或统计可用性改变时重建行缓存。同名目录与文件保留独立行键。原宿主持有展开、阅读和选择，点击提交 file.select，排列提交 files.sort，路径列表禁用文件夹优先。过滤占位符、悬停样式和字体仅供展示。 新增与删除的最长宽度分开传递，只用于列宽。行缓存键和命令不变。 2026-12-23：过滤、范围、形态和排序控件提交各自的请求类型，参数内容和键序不变，仍按本帧固定键发出。 2026-12-23：加载提示与禁用条件改用统一的等待恢复查询，不改变控件请求。 2026-12-23：加载与禁用条件合并为一个等待恢复查询，控件请求不变。 2026-12-23：待恢复标志中的文件位置改问 placePending，只影响占位显示，不发请求。 It only draws; the key of the rows changes with the palette as before. The colors come from the palette in use instead of functions of the application; the roles asked for, and their fallbacks, are the same. The font of the region is read by the typeface package from the same settings."
     },
     "internal/app/filetree_projection.go:*fileTreeFrame.control": {
       "digest": "9dc45f81f6dd2ed892f6960d949dd16d747d14cacebdf31b80cbdb0dfe653159",
@@ -7397,9 +7217,9 @@
       "reason": "仓库与页的前台代次共同标识连续显示的原生阅读场景。 正文采用共用挂载键，原文件版本与阅读原语仍由正文协议校验。 已核对的冻结正文使用原标签的组件场景，原快照和待安装目标的命令归属仍分离。"
     },
     "internal/app/filebody_projection.go:*App.projectFileBodyText": {
-      "digest": "3b9fd3ca30d84a5e6b604f7857d85c3a27a1c1074b9d945407ccab862599eb39",
+      "digest": "abd6f9b4f6ad089f867a58e947dffdc51f476ff2b5e2db4601bb34a1c2603b1b",
       "kind": "execution",
-      "reason": "提供文件阅读器的查找状态翻译，仍以原正文令牌与分区挂载查找。 2026-12-23：已显示的详情改从详情槽位读取，评论入口条件不变。 页面类型改用同名同值的具名常量，取值和比较不变。"
+      "reason": "提供文件阅读器的查找状态翻译，仍以原正文令牌与分区挂载查找。 2026-12-23：已显示的详情改从详情槽位读取，评论入口条件不变。 页面类型改用同名同值的具名常量，取值和比较不变。 It only draws. The colors come from the palette in use instead of functions of the application; the roles asked for, and their fallbacks, are the same. The font of the region is read by the typeface package from the same settings."
     },
     "internal/app/filebody_reader_commands.go:*App.applyFileReader": {
       "digest": "f3257de2d7adb7ed099f7432d02097dce45996d8234f52a10377eb7c0c7a979c",
@@ -7517,9 +7337,9 @@
       "reason": "H27：移除noticeOnly的repo/binding豁免；所有正文或notice必须属于原计划的实际目标和Binding。"
     },
     "internal/app/filebody_surface_projection.go:*App.projectArtifactSurface": {
-      "digest": "6882bf5d598d3044ad83a5e82f4ebf8a180f307f6d42200ec726c09046523a5b",
+      "digest": "a0ba324c9343b57568181c7e9eab5f096df8ecf714e8b8cf408b686b20447a03",
       "kind": "execution",
-      "reason": "H17: Projects artifact name, readiness, copy and export controls and freezes the original raw-byte export revision; native UI gets no page writer. 统一 Diff 和 Patch 的读取使用主窗口原文件任务进度。复制、导出、错误和正文归属继续使用各自原投影。 仅给目标一致的邮件补丁附加只读提交摘要，保留导出主体和剪贴板来源字节。"
+      "reason": "H17: Projects artifact name, readiness, copy and export controls and freezes the original raw-byte export revision; native UI gets no page writer. 统一 Diff 和 Patch 的读取使用主窗口原文件任务进度。复制、导出、错误和正文归属继续使用各自原投影。 仅给目标一致的邮件补丁附加只读提交摘要，保留导出主体和剪贴板来源字节。 It only draws. The colors come from the palette in use instead of functions of the application; the roles asked for, and their fallbacks, are the same."
     },
     "internal/app/filebody_surface_projection.go:*App.projectFileBodyModule": {
       "digest": "3a3dbf02ee2d27ede25375c305b3d1f2c7c253dc20858d25a719a78e1f023a41",
@@ -7528,8 +7348,8 @@
     },
     "internal/app/filebody_surface_projection.go:*App.projectFileBodySurface": {
       "kind": "execution",
-      "digest": "485b4bd0cd2fb10648198a3746779b8cbb3a0542a9ed42518d7507574857d774",
-      "reason": "预览比例按钮沿用 fileBodyFrame 的冻结目标，点击只请求 image.zoom reset。 空范围与过滤无结果只提供原页 comparison.configure、files.filter 请求，冲突版本继续 file.side。 适合窗口提交 image.zoom fit，大文件按实际两侧大小决定是否提供 file.load，不扩大读取权限。 全文和收起上下文从图标改为菜单项，仍提交带正文令牌的 diff.expand，勾选状态来自原全文判断。 2026-12-23：空列表提示改读选项中的过滤文字，清除按钮仍提交 files.filter。 页面类型改用同名同值的具名常量，取值和比较不变。"
+      "digest": "f594f6c4a2f67f64251820613e5b229b5ed1b1790c6c2882ab17f0ecc2914ee1",
+      "reason": "预览比例按钮沿用 fileBodyFrame 的冻结目标，点击只请求 image.zoom reset。 空范围与过滤无结果只提供原页 comparison.configure、files.filter 请求，冲突版本继续 file.side。 适合窗口提交 image.zoom fit，大文件按实际两侧大小决定是否提供 file.load，不扩大读取权限。 全文和收起上下文从图标改为菜单项，仍提交带正文令牌的 diff.expand，勾选状态来自原全文判断。 2026-12-23：空列表提示改读选项中的过滤文字，清除按钮仍提交 files.filter。 页面类型改用同名同值的具名常量，取值和比较不变。 It only draws. The colors come from the palette in use instead of functions of the application; the roles asked for, and their fallbacks, are the same."
     },
     "internal/app/filebody_surface_projection.go:*fileBodyFrame.control": {
       "digest": "407e0d6ed55e9812773530bec72c52066b4d3dc20a43cace3a3b37c17a546f60",
@@ -8053,8 +7873,8 @@
     },
     "internal/app/blame_projection.go:*App.projectBlame": {
       "kind": "execution",
-      "digest": "75743ce5c92939d320ddb0c745e726410e71f02b59390399adb9a3a23b8d48d9",
-      "reason": "只投影 Blame 悬停偏好，保留源码定位、选择与菜单请求的文档校验。 Blame 正文从本区覆盖与原代码样式得到字体标量，原读取请求与作用域不受影响。 2026-12-23：行、着色和选中行从槽位的已显示内容取出；恢复读取中或停下后仍禁用操作，渲染不写状态。 2026-12-23：文档行由 State.Document 按结果身份生成并缓存，路径和修订取自已显示的目标。投递的滚动请求原样带出，渲染仍不写状态。"
+      "digest": "8902adfe4b365bb96ffba49a6508216e855da0aeca66592fff9d423a5f0a171a",
+      "reason": "只投影 Blame 悬停偏好，保留源码定位、选择与菜单请求的文档校验。 Blame 正文从本区覆盖与原代码样式得到字体标量，原读取请求与作用域不受影响。 2026-12-23：行、着色和选中行从槽位的已显示内容取出；恢复读取中或停下后仍禁用操作，渲染不写状态。 2026-12-23：文档行由 State.Document 按结果身份生成并缓存，路径和修订取自已显示的目标。投递的滚动请求原样带出，渲染仍不写状态。 It only draws. The colors come from the palette in use instead of functions of the application; the roles asked for, and their fallbacks, are the same. The font of the region is read by the typeface package from the same settings."
     },
     "internal/app/blame_projection.go:*blameFrame.item": {
       "digest": "3edc024988135f7b14c4dc10b57e8cb387bb102560e9078d435f0f3af49a8065",
@@ -8483,8 +8303,8 @@
     },
     "internal/app/search_projection.go:*App.projectSearch": {
       "kind": "execution",
-      "digest": "98d19a14cfb06e2d25f5d310adf0d96392ad1644a0614f5b80ed14230ab8d02e",
-      "reason": "预览行号取实际显示的命中，清除数量取仓库记录。列宽、选择和查询仍由已有命令维护。 在结果文档发布时按路径区分同名文件；分别投影草稿、失败请求及已用查询。空态聚焦和搜索记录沿 ui.focus 与原面板命令，不发起查询。 2026-12-23：禁用条件仍为身份读取中或已停下，只改查询写法。 2026-12-23：输入框、正则和重试文案从 draft 取，结果与命中仍来自已生效搜索。 2026-12-24：搜索记录显示可读条件，不再显示内部编码；过滤匹配同一文字，重放、收藏和删除仍提交记录 ID。"
+      "digest": "fd2c958c0e15f213530758219830abee5e6c63ee227d591a3072c689db66d0d8",
+      "reason": "预览行号取实际显示的命中，清除数量取仓库记录。列宽、选择和查询仍由已有命令维护。 在结果文档发布时按路径区分同名文件；分别投影草稿、失败请求及已用查询。空态聚焦和搜索记录沿 ui.focus 与原面板命令，不发起查询。 2026-12-23：禁用条件仍为身份读取中或已停下，只改查询写法。 2026-12-23：输入框、正则和重试文案从 draft 取，结果与命中仍来自已生效搜索。 2026-12-24：搜索记录显示可读条件，不再显示内部编码；过滤匹配同一文字，重放、收藏和删除仍提交记录 ID。 It only draws. The colors come from the palette in use instead of functions of the application; the roles asked for, and their fallbacks, are the same."
     },
     "internal/app/search_read_result.go:*App.search": {
       "kind": "execution",
@@ -8822,9 +8642,9 @@
       "reason": "H20：只归档有限X/Y，不能改消息对象、显隐或执行业务。"
     },
     "internal/app/message_host.go:*App.projectMessage": {
-      "digest": "19e999384ec119aedde21a7aa7ac628ee8a2f776bb7e1e398f8d51734a019d77",
+      "digest": "e0a0ee634faee50ec3bf3b427c560e0347b498c46050e66c51dfd41cd65656b9",
       "kind": "execution",
-      "reason": "H20：只投影消息文本/作者/metadata与有限copy/close键、旧图标色，UI没有Commit切片/业务对象/执行器。"
+      "reason": "H20：只投影消息文本/作者/metadata与有限copy/close键、旧图标色，UI没有Commit切片/业务对象/执行器。 It only draws. The colors come from the palette in use instead of functions of the application; the roles asked for, and their fallbacks, are the same."
     },
     "internal/app/message_host.go:*App.consumeMessageReport": {
       "digest": "1870ca20a1132cca172ea387f87255ee49da24be488115f60c9bde390440f28c",
@@ -8853,8 +8673,8 @@
     },
     "internal/app/page_header_host.go:*App.projectPageHeader": {
       "kind": "execution",
-      "digest": "a775f51fbad6bcbc1ded86f61f1b4d816cb9c136722e272b6fa97d64ab4663de",
-      "reason": "只为当前标签栏的原始目标生成三个关闭范围请求，禁用空范围，保留主历史的固定关闭位与原事件校验。 页签样式投影本区的可选字体，原签标识和标签动作继续沿原命令根。 标签栏操作一次编码得到按钮身份与命令参数，保留页面实例和工具栏令牌检查，禁用项仍无请求。 同名工作页用范围区分。页签身份和请求仍绑定原页 ID 与一次编码的参数。 同名固定比较由原始端点生成显示名和悬停文本，查看单提交时仍用固定对，激活与关闭绑定原页 ID。 同名 Blame 页按目录区分，同路径附提交短号。完整路径保留在提示中，激活与关闭仍绑定精确页面。 文件类标签按类型区分路径和版本，重名编号仅在投影时产生，激活和关闭仍绑定原 ID。 同名文件的分组键换成具名类型，区分方式不变。"
+      "digest": "65ad40cbe86e1e8d5bffb21009fe74d634bae31b186a149dcff6c85569d678e1",
+      "reason": "只为当前标签栏的原始目标生成三个关闭范围请求，禁用空范围，保留主历史的固定关闭位与原事件校验。 页签样式投影本区的可选字体，原签标识和标签动作继续沿原命令根。 标签栏操作一次编码得到按钮身份与命令参数，保留页面实例和工具栏令牌检查，禁用项仍无请求。 同名工作页用范围区分。页签身份和请求仍绑定原页 ID 与一次编码的参数。 同名固定比较由原始端点生成显示名和悬停文本，查看单提交时仍用固定对，激活与关闭绑定原页 ID。 同名 Blame 页按目录区分，同路径附提交短号。完整路径保留在提示中，激活与关闭仍绑定精确页面。 文件类标签按类型区分路径和版本，重名编号仅在投影时产生，激活和关闭仍绑定原 ID。 同名文件的分组键换成具名类型，区分方式不变。 It only draws. The colors come from the palette in use instead of functions of the application; the roles asked for, and their fallbacks, are the same. The font of the region is read by the typeface package from the same settings."
     },
     "internal/app/page_header_host.go:*App.consumePageHeaderReport": {
       "digest": "5b1f76d4a4596d9ab2100588a5761ddf876d3e8560321aedcf963afb840d313d",
@@ -8877,9 +8697,9 @@
       "reason": "H20：冻结实际文档/阅读安装版本/接受Tag数据与任务状态，只用于有限事件scope，不保存。 Holds the same parts as before: scene, document, count of moves, content, busy and error. The content is passed as its values because its fields are private."
     },
     "internal/app/tag_host.go:*App.projectTag": {
-      "digest": "7be038b48a4a6cd7cf116f63fe6bb334e24f3448f10d5a82f98525c23b2a9366",
+      "digest": "c4513576fd322c291636c96d46a90e4c56e42740434d02e9bf86d317c9b6504a",
       "kind": "execution",
-      "reason": "标明附注标签对象及目标，复制按钮各自绑定原始对象命令。 按原始标签名及对象身份区分直达对象，复制沿 tag-target，普通标签与提交定位条件保持原样。 Takes the page's target and content to the tag package and turns the actions it returns into requests fixed for this frame. It draws nothing and runs nothing; colors, translation and the job's error stay here."
+      "reason": "标明附注标签对象及目标，复制按钮各自绑定原始对象命令。 按原始标签名及对象身份区分直达对象，复制沿 tag-target，普通标签与提交定位条件保持原样。 Takes the page's target and content to the tag package and turns the actions it returns into requests fixed for this frame. It draws nothing and runs nothing; colors, translation and the job's error stay here. It only draws. The colors come from the palette in use instead of functions of the application; the roles asked for, and their fallbacks, are the same."
     },
     "internal/app/tag_host.go:*App.consumeTagReport": {
       "digest": "f0350df940ab79a23a6db5b335460a6a9a5e81cd575058bd24366ccd8acb60be",
@@ -9093,8 +8913,8 @@
     },
     "internal/app/detail_host.go:*App.projectDetail": {
       "kind": "execution",
-      "digest": "6296e44b6d3958dfdc314fc48d6a17a52a52c09756c7a7401712e4cbc2a6d4f9",
-      "reason": "查看比较行时保留历史与详情分栏，按实际显示的目标投影单提交信息或比较端点；旧快照继续冻结操作。 向提交详情标题和元数据投影本区域的可选显示覆盖，原比较端点、操作及正文插槽保持。 详情区仍核对页面与仓库目标，同一次编码生成控件键和独立命令参数。禁用项不注册请求。 从详情提交中按原角色选择姓名和邮箱，仍生成相同的身份动作，不读取其他页面或触发 Git。 比较详情沿用只读身份投影的合并判断。父链接冻结目标 ID，工作范围和详情最大化仍用原命令参数及帧守卫。 仅从当前读取与快照投影等待提示和空态，完整记录经原页面的 layout.panel 控制，文件树仍用 detail.mode。 将同一投影已核对的评论开关同步给工作区布局，不重建评论模型，不增加命令或修改分隔偏好。 延时提示只在任务已有起始时刻且超过阈值时出现，保留上次已显示内容和原选择守卫。 信息收起且正文有命中时为原 layout.panel 按钮加底色和提示，命令参数不变。头像值来自只读投影。评论区按内容取高只传布尔值。 头像颜色随当前主题投影。 2026-12-23：只把过滤文字的读取改为页面选项值，条件不变。 2026-12-23：恢复提示显示存档的位置和任务错误，控件禁用条件不变。 2026-12-23：禁用条件合并为一个等待恢复查询，提示不变。 页面类型改用同名同值的具名常量，取值和比较不变。"
+      "digest": "abb543bce135c0392b45c8fbe0e27436e5275a1a32cf59f95f8221361d05bbc0",
+      "reason": "查看比较行时保留历史与详情分栏，按实际显示的目标投影单提交信息或比较端点；旧快照继续冻结操作。 向提交详情标题和元数据投影本区域的可选显示覆盖，原比较端点、操作及正文插槽保持。 详情区仍核对页面与仓库目标，同一次编码生成控件键和独立命令参数。禁用项不注册请求。 从详情提交中按原角色选择姓名和邮箱，仍生成相同的身份动作，不读取其他页面或触发 Git。 比较详情沿用只读身份投影的合并判断。父链接冻结目标 ID，工作范围和详情最大化仍用原命令参数及帧守卫。 仅从当前读取与快照投影等待提示和空态，完整记录经原页面的 layout.panel 控制，文件树仍用 detail.mode。 将同一投影已核对的评论开关同步给工作区布局，不重建评论模型，不增加命令或修改分隔偏好。 延时提示只在任务已有起始时刻且超过阈值时出现，保留上次已显示内容和原选择守卫。 信息收起且正文有命中时为原 layout.panel 按钮加底色和提示，命令参数不变。头像值来自只读投影。评论区按内容取高只传布尔值。 头像颜色随当前主题投影。 2026-12-23：只把过滤文字的读取改为页面选项值，条件不变。 2026-12-23：恢复提示显示存档的位置和任务错误，控件禁用条件不变。 2026-12-23：禁用条件合并为一个等待恢复查询，提示不变。 页面类型改用同名同值的具名常量，取值和比较不变。 It only draws. The colors come from the palette in use instead of functions of the application; the roles asked for, and their fallbacks, are the same. The font of the region is read by the typeface package from the same settings."
     },
     "internal/app/detail_host.go:*App.detailFrameValid": {
       "digest": "add1478fc7d8ddb6aaa32f7862b7ebd365e899d8b10864409b94f2cb039d1980",
@@ -9238,18 +9058,18 @@
     },
     "internal/app/shell_header_host.go:*App.shellHeaderToken": {
       "kind": "execution",
-      "digest": "82ed108b6320cbcd699c0410259def8d4f623fbdffd85573e63ea76c57a3116b",
-      "reason": "标题栏令牌覆盖活动页的最大化状态及保存偏好，拒绝跨状态释放的旧手势。 The token contains the same reason from the renamed rule."
+      "digest": "839839bd2ae8c74e32fdaa26eda46f8b6591ea9207067014cc338e85141b0df0",
+      "reason": "标题栏令牌覆盖活动页的最大化状态及保存偏好，拒绝跨状态释放的旧手势。 The token contains the same reason from the renamed rule. The list of themes has the same fields under a type of the theme package."
     },
     "internal/app/shell_header_host.go:*App.projectShellHeader": {
       "kind": "execution",
-      "digest": "dd91c74ea5a2de21fb00dbe570412b0ea2bd9c2032c890305ac9e2bb8143935a",
-      "reason": "固定生成详情按钮，从当前页发布 layout.panel 请求，不可用时保留无请求的按钮。 标题栏向仓库标签投影可选字体、字号，原动作、预测宽度和令牌来源保持。 加号首项沿原 repo.open，每个登记项绑定已保存的默认来源并使用 catalog.activate。 保留原标题栏打开控件的可访问名称和焦点身份。 标题栏使用同一次参数编码生成控件身份和请求，保留所属仓库及原场景检查，不注册禁用项。 复用已编码的命令参数，在详情最大化时发出还原请求，否则按原侧栏开关处理。 每个仓库标签绑定各自的 repo.close 请求与仓库标识，由标签的右键菜单使用。 诊断入口的图标名改为 diagnostics，命令不变。 Labels come from the entry and the catalog, and the rule it asks has a new name."
+      "digest": "6ab94f87dcd1d7f77d08eee01ddaf912362167e70b1711dbd005779f9a23830c",
+      "reason": "固定生成详情按钮，从当前页发布 layout.panel 请求，不可用时保留无请求的按钮。 标题栏向仓库标签投影可选字体、字号，原动作、预测宽度和令牌来源保持。 加号首项沿原 repo.open，每个登记项绑定已保存的默认来源并使用 catalog.activate。 保留原标题栏打开控件的可访问名称和焦点身份。 标题栏使用同一次参数编码生成控件身份和请求，保留所属仓库及原场景检查，不注册禁用项。 复用已编码的命令参数，在详情最大化时发出还原请求，否则按原侧栏开关处理。 每个仓库标签绑定各自的 repo.close 请求与仓库标识，由标签的右键菜单使用。 诊断入口的图标名改为 diagnostics，命令不变。 Labels come from the entry and the catalog, and the rule it asks has a new name. It only draws. The colors come from the palette in use instead of functions of the application; the roles asked for, and their fallbacks, are the same. The font of the region is read by the typeface package from the same settings."
     },
     "internal/app/shell_header_host.go:*App.consumeShellHeader": {
-      "digest": "7d7e2666cd8a7861b560c6d0826ddcab6e1a77a9cd152aa7694eda28e76db5f2",
+      "digest": "414bd29c4100991c5e81bfbf82ac2e92de873fa24d50b2518344c123bfa00477",
       "kind": "execution",
-      "reason": "H22：复核原owner/run/token及有限键后才正式执行；首次菜单/旧press失效不能转给新repo。 复核同一语言下的当前主题目录及原所有者、场景和动作身份，再执行原稳定命令。"
+      "reason": "H22：复核原owner/run/token及有限键后才正式执行；首次菜单/旧press失效不能转给新repo。 复核同一语言下的当前主题目录及原所有者、场景和动作身份，再执行原稳定命令。 The token is made from the same list of themes. Which controls are accepted did not change."
     },
     "internal/app/shell_header_host.go:*App.titleBarView": {
       "digest": "f8114c0af8309e126d4660b302a0c153f917fa6021d992a928770a66be87aa57",
@@ -9263,8 +9083,8 @@
     },
     "internal/app/shell_host.go:*App.projectShellStatus": {
       "kind": "execution",
-      "digest": "0f39a5202e5f6884ede526eeb2d5f536b6c639e56fcde58211b4da6fc4b44338",
-      "reason": "右下角按窗口语言显示当前页补全任务，隐藏和操作各绑定原任务代次，其他前台任务优先。列表正在读取时不提供旧补全操作。"
+      "digest": "10ddc5e9be1441506008a20382d09f21507c6ec2ff3ee8f50252d935a60be3ab",
+      "reason": "右下角按窗口语言显示当前页补全任务，隐藏和操作各绑定原任务代次，其他前台任务优先。列表正在读取时不提供旧补全操作。 It only draws. The colors come from the palette in use instead of functions of the application; the roles asked for, and their fallbacks, are the same."
     },
     "internal/app/shell_host.go:*App.consumeShellStatus": {
       "digest": "376223923d3988dbce7d326b134139d6025d7785ed2288e61026da8e515cf87d",
@@ -9948,8 +9768,8 @@
     },
     "internal/app/command_availability.go:buildCommandAvailabilityProfiles": {
       "kind": "execution",
-      "digest": "86e07890d7ffb5c64ee74437808bdeb1faa60c4da42147741fbc20eb43824432",
-      "reason": "以只读关闭范围计算判断指定标签是否有可关闭的目标，保护主历史并保持原命令准入。 SSH 帮助仅在当前 SSH 面板打开时可用，由同一规则供查询和执行检查。 浏览命令查询与执行共用面板打开条件。 登记模式复用仓库管理面板的草稿可用性观察。普通历史的筛选输入命令沿用页面编辑准入。 2026-12-23：历史筛选的不可用条件改用统一的等待恢复查询，提示文字不变。 2026-12-23：历史筛选的不可用条件合并为一个只读查询，提示不变。 关于面板的规则移到 about 包；功能提供的可用条件按命令接在原来的公共规则（关闭中、归属、窗口）之间，顺序不变，重名直接报错。 功能的规则改为按规则标识登记一次，仍放在关闭中、归属之后和窗口之前；多条命令共用一条规则时不再可能缺条件，与已有规则重名直接报错。about-link 的结果逐项对照相同。 页面类型改用同名同值的具名常量，取值和比较不变。 The rules of the updates and of restarting are declared by their features, with the same checks before and after them. The three rules of the logs moved to their feature. The three rules of the connections come from their feature. A windowless rule checks closing and the owner and leaves the window to the rule itself. The former profiles had no owner check; none of these commands needs a repository or page, so it refuses nothing. The rule of repo.browse moved to its package. It keeps closing, the owner check and the same reason."
+      "digest": "f73c94d62867c832d5158c20104d81b7d9e5f8760ce10bcd57022e63f95dd00a",
+      "reason": "以只读关闭范围计算判断指定标签是否有可关闭的目标，保护主历史并保持原命令准入。 SSH 帮助仅在当前 SSH 面板打开时可用，由同一规则供查询和执行检查。 浏览命令查询与执行共用面板打开条件。 登记模式复用仓库管理面板的草稿可用性观察。普通历史的筛选输入命令沿用页面编辑准入。 2026-12-23：历史筛选的不可用条件改用统一的等待恢复查询，提示文字不变。 2026-12-23：历史筛选的不可用条件合并为一个只读查询，提示不变。 关于面板的规则移到 about 包；功能提供的可用条件按命令接在原来的公共规则（关闭中、归属、窗口）之间，顺序不变，重名直接报错。 功能的规则改为按规则标识登记一次，仍放在关闭中、归属之后和窗口之前；多条命令共用一条规则时不再可能缺条件，与已有规则重名直接报错。about-link 的结果逐项对照相同。 页面类型改用同名同值的具名常量，取值和比较不变。 The rules of the updates and of restarting are declared by their features, with the same checks before and after them. The three rules of the logs moved to their feature. The three rules of the connections come from their feature. A windowless rule checks closing and the owner and leaves the window to the rule itself. The former profiles had no owner check; none of these commands needs a repository or page, so it refuses nothing. The rule of repo.browse moved to its package. It keeps closing, the owner check and the same reason. The three profiles of themes are declared by their package; the others are unchanged."
     },
     "internal/app/command_contracts.go:UICommandContract.clone": {
       "digest": "5d978ca56d95461a53b0860c19ab7e680e68c4ab7c3885d11a40a9a6bc8f39f5",
@@ -10017,9 +9837,9 @@
       "reason": "G2b2b：仅对已注册精确ID绑定原无ID参数typed resolver；共享最终正式绑定，不转旧分派或通用apply。"
     },
     "internal/app/command_routes.go:buildFormalCommandRoutes": {
-      "digest": "d20adecc75e74d9ea31b2c99d5ccd026adef1d7c3af196fb635af42814180bd5",
+      "digest": "6e5d0139f8c539726af3348811b2fdcd56c6868e3ccacc7420ca6c5274baf5e8",
       "kind": "execution",
-      "reason": "history.latest 与定位共用 location 处理器和选择结果。 files.sort 绑定现有文件视图解析、目标和提交路径，结果为 reading。 2026-12-23：四条 files.* 各自登记处理器和请求类型，共用执行构造、发布和 reading 结果。 2026-12-24：内核独立成包，自动化查询返回的错误写明字段名，内容不变，仍只读自动化上下文。 辅助路线不再需要判断关于链接；其余只改名。about.link 的面板控制属性由功能定义给出，值不变。 The tag route is gone because the feature's registration makes the same one: tag.open, repository result, resolved target, the action open-tag and the owner. updates.cancel and app.restart left this table for their features. The restart keeps its control over the application through its definition. Copying, exporting and canceling of the logs are routed by their feature. A step is a control of the application. The profile and configuration routes went to the feature; settings.apply keeps its handler and result. The route of repo.browse is gone; its package registers the command."
+      "reason": "history.latest 与定位共用 location 处理器和选择结果。 files.sort 绑定现有文件视图解析、目标和提交路径，结果为 reading。 2026-12-23：四条 files.* 各自登记处理器和请求类型，共用执行构造、发布和 reading 结果。 2026-12-24：内核独立成包，自动化查询返回的错误写明字段名，内容不变，仍只读自动化上下文。 辅助路线不再需要判断关于链接；其余只改名。about.link 的面板控制属性由功能定义给出，值不变。 The tag route is gone because the feature's registration makes the same one: tag.open, repository result, resolved target, the action open-tag and the owner. updates.cancel and app.restart left this table for their features. The restart keeps its control over the application through its definition. Copying, exporting and canceling of the logs are routed by their feature. A step is a control of the application. The profile and configuration routes went to the feature; settings.apply keeps its handler and result. The route of repo.browse is gone; its package registers the command. The route of theme imports is bound by its package."
     },
     "internal/app/command_routes.go:candidateCommandRoute": {
       "digest": "c539adcc4867a208f3ebc26d09e84f483a9b3dba6517c2af84aab878d01d82f6",
@@ -10232,9 +10052,9 @@
       "reason": "从原文件树行分别绑定文件历史及 Blame 的版本路径，仍通过原快照令牌核对菜单项。同名目录只提供路径复制，文件菜单按真实路径生成。"
     },
     "internal/app/filetree_projection.go:*App.projectFileTreeRows": {
-      "digest": "6d09965b23d449151ab6d1db97586dfce69cd8a61bc70c575386d89a1ad3d0d8",
+      "digest": "152bc21aa25b39cd881760ac8926e6fc3fa8277b6a92183e1491cbcc6474d128",
       "kind": "component",
-      "reason": "接收本帧已确定的文件列表，按同一比较的行副本映射图标、颜色和行数，统计失败保留未知值。仅文件行展示变更，同名后缀只进入渲染值，不修改 Git 原始记录、节点路径或选择目标。 分别记录新增和删除的最长文字，零值不占宽度，不修改 Git 记录。"
+      "reason": "接收本帧已确定的文件列表，按同一比较的行副本映射图标、颜色和行数，统计失败保留未知值。仅文件行展示变更，同名后缀只进入渲染值，不修改 Git 原始记录、节点路径或选择目标。 分别记录新增和删除的最长文字，零值不占宽度，不修改 Git 记录。 It only draws. The colors come from the palette in use instead of functions of the application; the roles asked for, and their fallbacks, are the same."
     },
     "internal/app/history_projection.go:*App.historyFrameTokenForMenu": {
       "kind": "execution",
@@ -11427,9 +11247,9 @@
       "reason": "目标和引用编号分开呈现，打开、排序、移除与编辑沿用源事项及条目身份。"
     },
     "internal/app/todo_list_find.go:*App.projectTodoFind": {
-      "digest": "0606508e8482ac2771c3a809ea878ae76b50b397b195b672ef2348f11e627b8b",
+      "digest": "ed46c58af890630c4d14240c331d4af7f91b30e05a45ef6bb3b4006d78fbaf72",
       "kind": "execution",
-      "reason": "用当前页的列表行、已发布协作索引和主题构造高亮与计数，命中的缓存只存显示值，动作仍由 collaboration.view 执行。 过滤模式只投影文本高亮，当前命中标记及计数仅来自定位模式。页面记忆的命中可在返回定位时恢复。"
+      "reason": "用当前页的列表行、已发布协作索引和主题构造高亮与计数，命中的缓存只存显示值，动作仍由 collaboration.view 执行。 过滤模式只投影文本高亮，当前命中标记及计数仅来自定位模式。页面记忆的命中可在返回定位时恢复。 Both colors of a match come from the palette in use. It only draws."
     },
     "internal/collaborationui/todo_search.go:todoNumberHighlight": {
       "digest": "bcabcddab0ecd7a198dee29b540e7e1ff7b0a3698e0a45d8f8f66dfaa727fb3e",
@@ -12158,8 +11978,8 @@
     },
     "internal/app/history_projection.go:*App.historyLaneColors": {
       "kind": "execution",
-      "reason": "只从当前主题读出五种图线颜色，提供给提交行和引用条件。",
-      "digest": "b6f07f33a47845465634bbf941ea07e5471b5fabdfba11045aa9e13fbb39af7c"
+      "reason": "只从当前主题读出五种图线颜色，提供给提交行和引用条件。 The five lane colors and their two sets of defaults moved to the palette.",
+      "digest": "6d3a329b9017ec9dd5780d78850c925737b088e6082d7e79e0abcfb89b089102"
     },
     "internal/app/history_projection.go:historyLanePalette.color": {
       "kind": "execution",
@@ -12303,8 +12123,8 @@
     },
     "internal/app/detail_host.go:*App.projectCommitInfo": {
       "kind": "component",
-      "digest": "48b60c5ddae5eb84ec3a14a3a8196cd3dc8834620a48efe06760fa43d06154ef",
-      "reason": "组合条件按消息正向匹配生成正文高亮，详情菜单及原提交身份保持不变。 匹配规则移到 commitTextMatchers，结果与原规则相同，仍只生成高亮片段。 作者与提交者的姓名、邮箱、时间按同一匹配规则生成片段，只在命中秒或时区时显示完整时间。"
+      "digest": "9f2d27f2cc312bb11b78b3a4db7f6abf25548254126733ac7cc35de8f004004c",
+      "reason": "组合条件按消息正向匹配生成正文高亮，详情菜单及原提交身份保持不变。 匹配规则移到 commitTextMatchers，结果与原规则相同，仍只生成高亮片段。 作者与提交者的姓名、邮箱、时间按同一匹配规则生成片段，只在命中秒或时区时显示完整时间。 It only draws; both colors of a match come from one function. The colors come from the palette in use instead of functions of the application; the roles asked for, and their fallbacks, are the same. The font of the region is read by the typeface package from the same settings."
     },
     "internal/viewui/commit_link.go:CommitLinkColor": {
       "kind": "execution",
@@ -12342,9 +12162,9 @@
       "reason": "应用菜单保留原有系统角色，关于项使用本地化标题，将点击提交给 app.about。"
     },
     "internal/app/about_host.go:*App.aboutProjection": {
-      "digest": "54c4cd5baa8a0f70e17b1210395f04712dfc10d42b11b52a47f7f81f4628222d",
+      "digest": "db4ddf32d134d9003b4cf738fa41c294cb04dca1c73b6eded8ed3c2b0888cc4d",
       "kind": "component",
-      "reason": "分开投影版本与构建渠道，链接颜色取可读前景。链接仅传固定动作键，保留随包说明与面板令牌。 窗口内容改从 about.State 读取，没有说明和失败提示的判断不变，仍只生成显示值。 The about package builds the values from its state. The host only hands over the run, the link color and the translation, so nothing else of the application is read."
+      "reason": "分开投影版本与构建渠道，链接颜色取可读前景。链接仅传固定动作键，保留随包说明与面板令牌。 窗口内容改从 about.State 读取，没有说明和失败提示的判断不变，仍只生成显示值。 The about package builds the values from its state. The host only hands over the run, the link color and the translation, so nothing else of the application is read. The link color is that of the palette in use. It only draws."
     },
     "internal/app/about_host.go:*App.aboutToken": {
       "digest": "2c0aa71a2ad8526123eb5d2f3ceb88d6d5199a9bab5f79e6e19118b4c4967a44",
@@ -12633,8 +12453,8 @@
     },
     "internal/app/ui_state.go:*App.observeState": {
       "kind": "execution",
-      "digest": "7a3786cc30d278c88315f79824b2d2c1aeb91d5479705135c1cce3bb26fddb13",
-      "reason": "页面历史搜索观察值只包含条件副本、读取状态和计数，不启动搜索或补全。 公开已生效的头像来源与形状，不包含文件夹、邮箱或图片。 2026-12-23：待恢复标志与归因摘要从查询方法取得，公开字段不变。 2026-12-23：待生效模式改从详情等待目标读取，公开字段不变。 2026-12-23：页面是否已有内容的判断改从 State.Lines 取归因行，公开字段不变。 2026-12-24：侧栏观察字段改从状态值读取，公开字段不变。 2026-12-24：状态标记写明字段名，运行标识、序号和指纹的计算不变。 2026-12-24：逐项核对：读取、历史定位改用按类型的取值函数读取，条件、写入和先后不变。 关于面板是否打开改从 about.State 读取，只读。 正在打开提交的 Blame 执行改由 opensFromBlame 判断，条件相同，公开字段不变。 页面状态仍输出相同的类型文字。 The history state of a tag page asks the content whether it is of the page's target. The published value is the same. About and freshness have types of their packages with the same JSON keys and values. The avatar settings are read through Known as before. The answers about updates and restarting come from their features with the same fields. The task slot is the same one. The logs summarize themselves. Their following slot is still left out of the tasks. Program, server, check and form come from the connections as copies; the answer has the same fields. Reads the state of the browser from its package; the JSON fields are the same."
+      "digest": "c644b44d39fdac84c82bc89d798c053fa3a8ca6e68c2fec0e0cc3ef88410dddc",
+      "reason": "页面历史搜索观察值只包含条件副本、读取状态和计数，不启动搜索或补全。 公开已生效的头像来源与形状，不包含文件夹、邮箱或图片。 2026-12-23：待恢复标志与归因摘要从查询方法取得，公开字段不变。 2026-12-23：待生效模式改从详情等待目标读取，公开字段不变。 2026-12-23：页面是否已有内容的判断改从 State.Lines 取归因行，公开字段不变。 2026-12-24：侧栏观察字段改从状态值读取，公开字段不变。 2026-12-24：状态标记写明字段名，运行标识、序号和指纹的计算不变。 2026-12-24：逐项核对：读取、历史定位改用按类型的取值函数读取，条件、写入和先后不变。 关于面板是否打开改从 about.State 读取，只读。 正在打开提交的 Blame 执行改由 opensFromBlame 判断，条件相同，公开字段不变。 页面状态仍输出相同的类型文字。 The history state of a tag page asks the content whether it is of the page's target. The published value is the same. About and freshness have types of their packages with the same JSON keys and values. The avatar settings are read through Known as before. The answers about updates and restarting come from their features with the same fields. The task slot is the same one. The logs summarize themselves. Their following slot is still left out of the tasks. Program, server, check and form come from the connections as copies; the answer has the same fields. Reads the state of the browser from its package; the JSON fields are the same. The editor reports itself, and the list of themes has the same fields. A copy of the state is handed out."
     },
     "internal/app/history_selection.go:historyProjection": {
       "kind": "execution",
@@ -14268,8 +14088,8 @@
     },
     "internal/app/command_domain_route.go:bindFeature": {
       "kind": "execution",
-      "digest": "485ca03b2f96f085225a0fbdc03755ec968473c82b0f60250776f78ebed389af",
-      "reason": "把功能的命令接到现有的正式路线：关闭中先拒绝，准备出目标后由 cmdexec.New 建立执行，再由功能执行；没有目标不能开始，也不建立第二套分派。 规则和准备都用命令指向的仓库、页面取得接口；关闭中仍最先拒绝，目标无效时不进入功能。执行、登记和应用级标志不变。 没有条件的规则在登记时就失败；询问时交出功能自己的参数原文，不再交出解不出功能字段的公共参数表。准备与执行不变。 The route fills the owner for a command that needs a repository, as the removed tag route did, and leaves it empty for one that needs nothing. Building the prepared command moved to prepareFeatureIntent. What a feature prepared decides the route: its own intent, a copy or an export. The target is found before preparation; its owner is passed on only when the command needs one. It tells the lookup whether the command's own definition needs a repository or a page; preparation still follows the lookup. Passes on whether a rule decides about the window itself."
+      "digest": "70852e1b500274545a235010130003cf9142bdbbf074a7981aacd264889a1fe5",
+      "reason": "把功能的命令接到现有的正式路线：关闭中先拒绝，准备出目标后由 cmdexec.New 建立执行，再由功能执行；没有目标不能开始，也不建立第二套分派。 规则和准备都用命令指向的仓库、页面取得接口；关闭中仍最先拒绝，目标无效时不进入功能。执行、登记和应用级标志不变。 没有条件的规则在登记时就失败；询问时交出功能自己的参数原文，不再交出解不出功能字段的公共参数表。准备与执行不变。 The route fills the owner for a command that needs a repository, as the removed tag route did, and leaves it empty for one that needs nothing. Building the prepared command moved to prepareFeatureIntent. What a feature prepared decides the route: its own intent, a copy or an export. The target is found before preparation; its owner is passed on only when the command needs one. It tells the lookup whether the command's own definition needs a repository or a page; preparation still follows the lookup. Passes on whether a rule decides about the window itself. A command that keeps the palette until it is done says so in its definition, and an export that cannot be written ends before it starts. Nothing else changed for the features that were there."
     },
     "internal/app/command_domain_route.go:featureHandler": {
       "kind": "execution",
@@ -15593,8 +15413,8 @@
     },
     "internal/app/updates_host.go:*App.updatesPanel": {
       "kind": "execution",
-      "digest": "797e857148dd36afa91114db4e05b30e49d2239117e1cb93a4799967265fb37b",
-      "reason": "Asks the engine for the window of this frame and adds texts, colors, why a control is disabled and the restart command with its token. Runs nothing."
+      "digest": "3c7056d7cc93044c2a060cf0529b3223faba60ad10c1e8e68f7211a9d575589a",
+      "reason": "Asks the engine for the window of this frame and adds texts, colors, why a control is disabled and the restart command with its token. Runs nothing. It only draws. The colors come from the palette in use instead of functions of the application; the roles asked for, and their fallbacks, are the same."
     },
     "internal/app/feature_work.go:*App.runWork": {
       "kind": "execution",
@@ -16268,8 +16088,8 @@
     },
     "internal/app/command_domain_route.go:*App.featureExport": {
       "kind": "execution",
-      "digest": "4b6e77aef73be8b9774f60d6b0046dd6e8e5de612e69e404286e7c07c75f9fbf",
-      "reason": "Writes a feature's file with the export of the application: one slot, a chosen path, replacement only when complete."
+      "digest": "150adc76f62484b7fde23eb393dd37bcb5383e89a32a0c24cb1428f91a685a5f",
+      "reason": "Writes a feature's file with the export of the application: one slot, a chosen path, replacement only when complete. An export can now name its file. A path has to be absolute and unused, checked before the command starts, as it was for themes; without one the dialog asks as before."
     },
     "internal/app/command_domain_route.go:featureCopy": {
       "kind": "execution",
@@ -16343,8 +16163,8 @@
     },
     "internal/app/logs_host.go:*App.logsPanel": {
       "kind": "execution",
-      "digest": "00017aa0df6471a76185f9765f55a48550da65b106873aa0b3332292919891b8",
-      "reason": "Gives the engine colors, icons, texts and the reader of the application. Changes nothing."
+      "digest": "977c1b29f8ccb88e5a18e701aa3b40a5596574133d231f54587d0527c9e6c734",
+      "reason": "Gives the engine colors, icons, texts and the reader of the application. Changes nothing. It only draws. The colors come from the palette in use instead of functions of the application; the roles asked for, and their fallbacks, are the same."
     },
     "internal/app/logs_host.go:*App.logsView": {
       "kind": "execution",
@@ -17443,8 +17263,8 @@
     },
     "internal/app/connection_host.go:*App.connectionIcons": {
       "kind": "execution",
-      "digest": "e655b597933fe144530e83e2038772a04a7fa708e1b88cfef9b974f0e3fbe07f",
-      "reason": "Reads two icons in the colors of the theme."
+      "digest": "2f056474509ed3fd3ef756c689d81f445470383f79feb50958f8d8342d051f3d",
+      "reason": "Reads two icons in the colors of the theme. It only draws. The colors come from the palette in use instead of functions of the application; the roles asked for, and their fallbacks, are the same."
     },
     "internal/app/connection_host.go:*App.connectionJob": {
       "kind": "execution",
@@ -17453,8 +17273,8 @@
     },
     "internal/app/connection_host.go:*App.connectionStyle": {
       "kind": "execution",
-      "digest": "64d00b6933f195bcdf377ede5c0cfa6c365fbf7d9b0b3956c6bf8b61e50f3a5a",
-      "reason": "Reads the colors of the present theme for the windows; moved unchanged."
+      "digest": "3876b3780f31fec81ce0af779ee5b8c046d10322b3a38a0672d024330879ec28",
+      "reason": "Reads the colors of the present theme for the windows; moved unchanged. It only draws. The colors come from the palette in use instead of functions of the application; the roles asked for, and their fallbacks, are the same."
     },
     "internal/app/connection_host.go:*App.sshFrame": {
       "kind": "execution",
@@ -18238,8 +18058,8 @@
     },
     "internal/app/browse_host.go:*App.browseFrame": {
       "kind": "execution",
-      "digest": "937d463a119d60afc673f79a12c7331658d350a6904f3f8b56201a79a9875524",
-      "reason": "Adds style and icons to the drawing that the package makes of its state; it changes nothing."
+      "digest": "645eda31dd0885f408993e9e220e37c9744e22054d253f7f1153b3ad7834bcb2",
+      "reason": "Adds style and icons to the drawing that the package makes of its state; it changes nothing. It only draws. The colors come from the palette in use instead of functions of the application; the roles asked for, and their fallbacks, are the same."
     },
     "internal/app/browse_host.go:*App.browseView": {
       "kind": "execution",
@@ -18630,6 +18450,546 @@
       "kind": "execution",
       "digest": "f99b1c4444b62d2cabc91100829128ec8c1f14df7dd555d74f6489c63c326985",
       "reason": "Maps three known errors to short texts."
+    },
+    "internal/app/theme_host.go:*App.cancelThemeFile": {
+      "kind": "execution",
+      "digest": "596a3d425b6e7f37a8a2fe8d48718df79f325264ab693cbccfa28bf6aa98518e",
+      "reason": "Cancels the file dialog that the drawing showed, and only while that request is still the one that is open."
+    },
+    "internal/app/theme_host.go:*App.themeFrame": {
+      "kind": "execution",
+      "digest": "30f7ebb22d677e208216aba1ba384e76ff31a7dceb01439e544a8a76abf8b43a",
+      "reason": "Adds the job of the file dialog to the drawing that the package makes of its state; it changes nothing."
+    },
+    "internal/app/theme_pages.go:*App.paint": {
+      "kind": "execution",
+      "digest": "80a297123fa99084590e7f403f4df0222f9a8b01dc0cbaf47497e9fbd759062c",
+      "reason": "Gives the palette for one drawing; it changes nothing."
+    },
+    "internal/app/theme_pages.go:*App.refreshTheme": {
+      "kind": "execution",
+      "digest": "1c1411a67cf027ffabb8398d289429df45bf750318cb84de3d460b04f81a499e",
+      "reason": "The only place that makes the palette in use. It derives it from the state of the editor and the settings, and gives the window its background; no command and no saving."
+    },
+    "internal/app/theme_pages.go:*App.themeHost": {
+      "kind": "execution",
+      "digest": "82b342b6c371f8066613e065e57f461c7326e22b8bbfd1c82d3451df9407a0e4",
+      "reason": "Wraps the application for the package; it starts nothing."
+    },
+    "internal/app/theme_pages.go:*App.themeList": {
+      "kind": "execution",
+      "digest": "a6c1f5f70f843870343bfc74dfef7e93f6b8b63f47b60386278035762ac8751e",
+      "reason": "Lists the themes that can be chosen, for menus and ui.state; it changes nothing."
+    },
+    "internal/app/theme_pages.go:*App.windowBackground": {
+      "kind": "execution",
+      "digest": "5473fc3135b77c4440b6e6f08eb78df9998dc2ebe7c2f3aec0f1d5bad0757ebe",
+      "reason": "Reads a color of the palette in use."
+    },
+    "internal/app/theme_pages.go:themeFiles.Choose": {
+      "kind": "execution",
+      "digest": "cb3b18b9f28bd4f699e99d0497adcfaee44ec7bd533c6185a9aaf587a6d01000",
+      "reason": "Reads what the dialog needs on the UI thread, and returns the function that opens it in the background. No choice is no error."
+    },
+    "internal/app/theme_pages.go:themeFiles.Exporting": {
+      "kind": "execution",
+      "digest": "003ecd9ce1320654e4d94bb445057cb1b082965b3b3742c8c95b2b5bade93719",
+      "reason": "Reports whether the dialog for writing a file is open."
+    },
+    "internal/app/theme_pages.go:themeFiles.Slot": {
+      "kind": "execution",
+      "digest": "d86e7978050e571048a9ac389ff09420da372961169d478c96f9ce45b8546b1a",
+      "reason": "Hands out the slot that all dialogs for choosing something share."
+    },
+    "internal/app/theme_pages.go:themeFiles.Windowed": {
+      "kind": "execution",
+      "digest": "0196c2c3b444123fb0b72c0b89f3bf1f603f6b8040e6256b7715ca27021b30b2",
+      "reason": "Reports whether a dialog can be shown."
+    },
+    "internal/app/theme_pages.go:themeHost.Files": {
+      "kind": "execution",
+      "digest": "da56c2df5a6b644770040f00e0266e88b8d71a78b58d22bd9729c3c35325d787",
+      "reason": "Wraps the file dialogs for the package; it opens none."
+    },
+    "internal/app/theme_pages.go:themeHost.Reading": {
+      "kind": "execution",
+      "digest": "433540998cde7c2a5f84089f3d57fa63fb09a9a016d816ce0c88cea4ef40b1fe",
+      "reason": "Prefers the position that the window shows, while it shows this editor and the state has not moved it since."
+    },
+    "internal/app/theme_pages.go:themeHost.Repaint": {
+      "kind": "execution",
+      "digest": "a2b2b444ea5c416676c7e9ba8606b6ad4fa2138cd15a7a8921d99869969dca54",
+      "reason": "Makes the palette again; it is called after a command has changed the editor or the settings."
+    },
+    "internal/app/theme_pages.go:themeHost.Settings": {
+      "kind": "execution",
+      "digest": "060b314f744d95e2f7d0326da8b158ccd5d24ba91e61c32135d09baa7072c88c",
+      "reason": "Wraps the settings for the package; it changes nothing."
+    },
+    "internal/app/theme_pages.go:themeHost.Themes": {
+      "kind": "execution",
+      "digest": "2f3df15d342a3e7b148bc52f9840d2e6d9ab9c93eeaaeb977e643da9dfd0fa8a",
+      "reason": "The only place that hands the engine to its package."
+    },
+    "internal/app/theme_pages.go:themeHost.Translate": {
+      "kind": "execution",
+      "digest": "b8bfbbb5d0731661931a64a82bacf9ce6356555759aa03e4d8c58808aed17348",
+      "reason": "Translates a text."
+    },
+    "internal/app/theme_pages.go:themeSettings.Applied": {
+      "kind": "execution",
+      "digest": "53a83845ce4c59aa2e132ebebc2e15556fae78ebf9083459a0a31b1703dcafb2",
+      "reason": "Reads the chosen theme."
+    },
+    "internal/app/theme_pages.go:themeSettings.Form": {
+      "kind": "execution",
+      "digest": "c2a50ebaba128b15a9f438da2e824434a0a633d265d62e5759ac6edb4382d4d2",
+      "reason": "Reads the settings window."
+    },
+    "internal/app/theme_pages.go:themeSettings.FormKey": {
+      "kind": "execution",
+      "digest": "8c8eb79db06f1c29e9322b975ed842eb1b52e21e93e2e82b4d797fd2ab5d0a96",
+      "reason": "Makes the key that the settings window would have with another theme; it works on a copy."
+    },
+    "internal/app/theme_pages.go:themeSettings.Key": {
+      "kind": "execution",
+      "digest": "381db199c6395ecb4acbfc0d1803680df611da59edcec45dc8ae74adab2a00ef",
+      "reason": "Reads a key of the settings."
+    },
+    "internal/app/theme_pages.go:themeSettings.Own": {
+      "kind": "execution",
+      "digest": "2d5bf80f7b06a3295bbac2996d4c167e879ec25e4a045b0ce324a7a84117679e",
+      "reason": "Hands out the themes of the user, which are replaced and never written to."
+    },
+    "internal/app/theme_pages.go:themeSettings.Save": {
+      "kind": "execution",
+      "digest": "0948f8a971747100516d77754c59d46e18cd472b02d0612431c1a4aa0c8d1c9f",
+      "reason": "Writes the settings with another theme before anything changes in memory. A failure leaves both as they were; the function that is returned installs what was written, in the commit of the command."
+    },
+    "internal/app/theme_pages.go:themeSettings.Show": {
+      "kind": "execution",
+      "digest": "a0e80809c1efef856a0b5fb5b0509aa200c933bd65f2b863a8d9238c22f2a6c2",
+      "reason": "Opens or closes the settings window with a theme chosen in it. It is called in the commit of a theme command."
+    },
+    "internal/app/theme_pages.go:themeSettings.System": {
+      "kind": "execution",
+      "digest": "0792ca92a555dbf5bc254f695725b2aecf3fa40fb2a4767ee864ea469cb6658a",
+      "reason": "Reads which built-in theme fits the appearance of the system."
+    },
+    "internal/app/theme_pages.go:themeSettings.Verifying": {
+      "kind": "execution",
+      "digest": "727d8be8bf66ebc9ea7fb94383240f1b81b67713d5b16450a6cf4541d017b4e5",
+      "reason": "Asks the connections whether settings are being checked."
+    },
+    "internal/feature/theme/edit.go:*Engine.planned": {
+      "kind": "execution",
+      "digest": "a5b553d4a08e3727869b041d8094fa898c38de5f7cf3bf5c83e470d5da675c04",
+      "reason": "Compares the plan with the present and makes the outcome as a value. Nothing is installed. Revision, scroll position and the session of the settings window advance only when what they stand for changes."
+    },
+    "internal/feature/theme/edit.go:*change.Apply": {
+      "kind": "execution",
+      "digest": "9dc06be4ca23013052f3803d6956b87810dba95218a294c4fd4f8418f59814b7",
+      "reason": "Refuses when the editor, the settings or the file dialog changed since the command was prepared. Settings are written first; a failure leaves everything as it was. The outcome is installed in the commit of the command. It then ends an import that is going on, which only cancel can meet."
+    },
+    "internal/feature/theme/edit.go:*change.Start": {
+      "kind": "execution",
+      "digest": "05a3f3e0ee38a0ced1e7c7390311539b2fe7639f0cbc62f939e29ecac89eab1b",
+      "reason": "The target of the receipt is the editor after the change; releasing drops the outcome."
+    },
+    "internal/feature/theme/edit.go:*typing.Apply": {
+      "kind": "execution",
+      "digest": "027d09439db053f24fabd14f02181efc770f4e1f01b2a9ef87fbd4db9007c64d",
+      "reason": "Installs what was typed in the commit of the command, and makes the palette again because the draft may be previewed. Nothing is saved."
+    },
+    "internal/feature/theme/edit.go:*typing.Start": {
+      "kind": "execution",
+      "digest": "0fde9e71f08d57c8250b41bc7240fd7399b14ea17260454be65105efef276b68",
+      "reason": "The target of the receipt is the draft after the change; releasing drops it."
+    },
+    "internal/feature/theme/edit.go:checkFields": {
+      "kind": "execution",
+      "digest": "3d0deeb8cad4543059b7ac00692d4b1510842fa7781bb90921c68380c3b76410",
+      "reason": "Accepts the two fields, each once."
+    },
+    "internal/feature/theme/edit.go:definite": {
+      "kind": "execution",
+      "digest": "1ed464dcaf85781192fa46dc8f2f7ba5edda794d3149731cc0b1451d0fc7efaf",
+      "reason": "Names the built-in theme that follows the system now, because that is what can be edited."
+    },
+    "internal/feature/theme/edit.go:panel": {
+      "kind": "execution",
+      "digest": "147f472154df294f8bc1e339ea1df8db5c0c6e42dcb875edcfec476f9fe19dd4",
+      "reason": "Describes the editor for the receipt."
+    },
+    "internal/feature/theme/edit.go:plan": {
+      "kind": "execution",
+      "digest": "a3d41bde9055ac73186de5f9d997616480be1eb3aaa04e19728d343e4542f24a",
+      "reason": "Checks that the editor can be used and the token, then prepares the plan on values. Nothing changes yet."
+    },
+    "internal/feature/theme/edit.go:prepareApply": {
+      "kind": "execution",
+      "digest": "43251ba6316f9ded90ddb6479fc03b395ff7c66fb78d6ec7b5e48d41984fe238",
+      "reason": "Turns the arguments of theme.apply into a request; plan does the checks."
+    },
+    "internal/feature/theme/edit.go:prepareCancel": {
+      "kind": "execution",
+      "digest": "4d2e0e0ec76b04c6bac40b3b9dd8ab0ba7c15abba236a5cdedae7f6a88931e17",
+      "reason": "Turns the arguments of theme.cancel into a request; plan does the checks."
+    },
+    "internal/feature/theme/edit.go:prepareChoose": {
+      "kind": "execution",
+      "digest": "4259157e1f0d4d39df61dfe4e9a4f3f3dc6e88d22d7e650211bdb7bbeefb08b2",
+      "reason": "Turns the arguments of theme.select into a request; plan does the checks."
+    },
+    "internal/feature/theme/edit.go:prepareDelete": {
+      "kind": "execution",
+      "digest": "7d3868c5b1b31d402f554d3d87b30479d5dd3dab02f0f48c0751a830eb4a875d",
+      "reason": "Turns the arguments of theme.delete into a request; plan does the checks."
+    },
+    "internal/feature/theme/edit.go:prepareDuplicate": {
+      "kind": "execution",
+      "digest": "072c30f206e06370aa54abef398ee6b8ad4dd877103d45b1fa5916b1d3ce1ef0",
+      "reason": "Turns the arguments of theme.duplicate into a request; plan does the checks."
+    },
+    "internal/feature/theme/edit.go:prepareEdit": {
+      "kind": "execution",
+      "digest": "3d788dd732d5ffebd7d17fe33009aab748c4e5bbc21198d50f8ab111178509c5",
+      "reason": "Turns the arguments of theme.edit into a request; plan does the checks."
+    },
+    "internal/feature/theme/edit.go:prepareEditor": {
+      "kind": "execution",
+      "digest": "4e63fa2c158fbf26579a634723e64d1bb3b7a238a397ad680aeb4b25b57ea0ae",
+      "reason": "Turns the arguments of theme.editor into a request; plan does the checks."
+    },
+    "internal/feature/theme/edit.go:prepareFilter": {
+      "kind": "execution",
+      "digest": "98bcc9858ef24b79705e6ec625f384ba853e39149bb2c615937f258ab497ad38",
+      "reason": "Turns the arguments of theme.filter into a request; plan does the checks."
+    },
+    "internal/feature/theme/edit.go:prepareGroup": {
+      "kind": "execution",
+      "digest": "f713c6b56a46cd033c0920a3f17b7f2c513347a65e4e8d1c667b5e7f74875dc7",
+      "reason": "Turns the arguments of theme.group into a request; plan does the checks."
+    },
+    "internal/feature/theme/edit.go:prepareMove": {
+      "kind": "execution",
+      "digest": "2eb599a14343c5335ab2e87aff4655fb3cdd846e086155431a680cadf9f547ad",
+      "reason": "Turns the arguments of theme.role.move into a request; plan does the checks."
+    },
+    "internal/feature/theme/edit.go:preparePreview": {
+      "kind": "execution",
+      "digest": "a3f1a4e90f55b31fa2956441e38d1591c6532a6b06f76486242b89c18abfa3de",
+      "reason": "The state of the preview has to be given; plan does the other checks."
+    },
+    "internal/feature/theme/edit.go:prepareReset": {
+      "kind": "execution",
+      "digest": "8bdd92c8591ac41e21aa9efd267b7dc107cd12c437389a61ff6ddeda8138e46a",
+      "reason": "Turns the arguments of theme.reset into a request; plan does the checks."
+    },
+    "internal/feature/theme/edit.go:prepareSave": {
+      "kind": "execution",
+      "digest": "150519fd67acccb73d89be97d8e9954387ac3ee8522077c6e54a810600e670e7",
+      "reason": "Makes an ID that a draft without one gets; plan does the checks. Writing happens when the command is applied."
+    },
+    "internal/feature/theme/edit.go:prepareSelect": {
+      "kind": "execution",
+      "digest": "8407f29a4a3c0d1c1341f6ab920a80ca5a117f222a755da75f459f4e6ccfb811",
+      "reason": "Turns the arguments of theme.role.select into a request; plan does the checks."
+    },
+    "internal/feature/theme/edit.go:prepareTyping": {
+      "kind": "execution",
+      "digest": "027527e699d90d8cdd747c997e660a77b48031a8f8f768b63a886ecbfc3a962c",
+      "reason": "Checks token, fields and role, then writes into a copy of the draft. A color that is not complete yet stays as text and is not used."
+    },
+    "internal/feature/theme/engine.go:*Engine.Draft": {
+      "kind": "execution",
+      "digest": "9285833c66001d99abdeab16707716dadf50aef0a254a03d0ea09ae401ff42a7",
+      "reason": "Makes the token and the key of the draft; it changes nothing."
+    },
+    "internal/feature/theme/engine.go:*Engine.Restore": {
+      "kind": "execution",
+      "digest": "70551eee5f2a9188200e9608d52e7748c39fd023bb9e19842d63c129ec219561",
+      "reason": "Installs the editor as it was saved. No command runs."
+    },
+    "internal/feature/theme/engine.go:*Engine.Saved": {
+      "kind": "execution",
+      "digest": "e1a8572b17570ef4ccbe0260b98be8af13a149e4807f455934bf3d89f7621ac4",
+      "reason": "Gives the editor for the workspace file, with the position that the window shows."
+    },
+    "internal/feature/theme/engine.go:*Engine.basis": {
+      "kind": "execution",
+      "digest": "36207651cb2476bb3e781544987e4d488e54f436d077a58a797be22cc725d6a8",
+      "reason": "Reads what a change is prepared from, with the file dialog."
+    },
+    "internal/feature/theme/engine.go:*Engine.checkToken": {
+      "kind": "execution",
+      "digest": "1ac0889b5feb9e430889ef0a4262a8d86be08fe56b3f52d4343746a1e4f66420",
+      "reason": "Refuses a command that has seen another draft."
+    },
+    "internal/feature/theme/engine.go:*Engine.identity": {
+      "kind": "execution",
+      "digest": "9df662556b74704460c3e4af3c23eb0fcb7ca516be8aa9ea87186ee105bb400d",
+      "reason": "Reads what a change or an import is prepared from: run, settings and editor."
+    },
+    "internal/feature/theme/engine.go:*Engine.install": {
+      "kind": "execution",
+      "digest": "dfb307d09b93f226d4ab030dbd9fe39117a09a72f0a9f112ecece23e773611fb",
+      "reason": "Shows an outcome: editor and settings window. It is called only in the commit of a command."
+    },
+    "internal/feature/theme/engine.go:*Engine.now": {
+      "kind": "execution",
+      "digest": "6105b8c382d3404eaf7a5f54973a61d2f1ef2ac4471a000136de2e2b15ac4be4",
+      "reason": "Reads editor and settings as an outcome."
+    },
+    "internal/feature/theme/engine.go:*Engine.token": {
+      "kind": "execution",
+      "digest": "b0f856a87c9cb9282fe213b5e29e0c8b08610b437139c417af24cff3fd438804",
+      "reason": "Reads the token of the draft."
+    },
+    "internal/feature/theme/engine.go:*Engine.visible": {
+      "kind": "execution",
+      "digest": "c363a5fa7625378fb332a2d42ed273903d8a187bdc887df88c7a2bf08882e257",
+      "reason": "Lists the roles that the filter leaves."
+    },
+    "internal/feature/theme/engine.go:Own": {
+      "kind": "execution",
+      "digest": "1eb4c0de1bc5f32dea54a441a62171a2ca6fc774de799bab716b7f28b1d31d63",
+      "reason": "Gives one theme of the user if it can be used."
+    },
+    "internal/feature/theme/engine.go:applied": {
+      "kind": "execution",
+      "digest": "5e58b12b9322e4607687ff26c32e29a680bcb7cc578ecfafec2af7ff0b5a6e99",
+      "reason": "Describes a change for the receipt."
+    },
+    "internal/feature/theme/engine.go:environment": {
+      "kind": "execution",
+      "digest": "a3a3a1805511006c0eccf6677e5049d33346fbe8eb0d8e19f8eec38c6860817b",
+      "reason": "Collects what planning needs, with completed copies of the themes."
+    },
+    "internal/feature/theme/engine.go:facts": {
+      "kind": "execution",
+      "digest": "d63f4319ef3ff2237a4f5d13f4d5cfc38407d57cb138efae3708be28bf953264",
+      "reason": "Describes the editor for the receipt."
+    },
+    "internal/feature/theme/engine.go:importing": {
+      "kind": "execution",
+      "digest": "2262d993c4cd2412e0588aa007ed556271fc677285bca7ab1d98494c76bfacbc",
+      "reason": "Reads whether the running job of the dialog slot is an import."
+    },
+    "internal/feature/theme/engine.go:outcome.summary": {
+      "kind": "execution",
+      "digest": "6c3a20dab8bb62d88d107344f60560f8c563ef6d1dab586f01c1614980fe1106",
+      "reason": "Describes an outcome for the receipt; it reads the host and changes nothing."
+    },
+    "internal/feature/theme/engine.go:palette": {
+      "kind": "execution",
+      "digest": "4e1dd3de790eee5291de4aa4f9dd4f7499945d421ecdd4f1c81ec56d50728b07",
+      "reason": "Describes a built-in theme for editing."
+    },
+    "internal/feature/theme/engine.go:palettes": {
+      "kind": "execution",
+      "digest": "87f8787e1a34dc11f408cea471972eab0b3fbdfa45bd757692316cafc7032fb7",
+      "reason": "Describes all built-in themes for editing."
+    },
+    "internal/feature/theme/engine.go:validate": {
+      "kind": "execution",
+      "digest": "e5f0e56bd58f29d67dfbd60bbb8de3c2f5f956da41b5e3b3e9e2cff967ed28dc",
+      "reason": "Checks a theme against its base."
+    },
+    "internal/feature/theme/feature.go:Feature": {
+      "kind": "execution",
+      "digest": "4051c1724e332aa4495912ecc7ca200708d7cc388982baee221379ab84355aa3",
+      "reason": "Declares the 17 commands with literal IDs, their three conditions and the state contract. Every command goes through the common execution."
+    },
+    "internal/feature/theme/feature.go:unavailable": {
+      "kind": "execution",
+      "digest": "d53ba3b53b265441998cc3a9eaf1f3746da7afa52f4996a04267044ad35d6e6f",
+      "reason": "The same conditions as before: a file dialog, a check of the settings, and an editor that has to be open."
+    },
+    "internal/feature/theme/state.go:State.Edited": {
+      "kind": "execution",
+      "digest": "130ecd66d0ffd03ddfd4def5e6122418c823f85d611105322fcd57ab3b1d15a4",
+      "reason": "Reads the draft."
+    },
+    "internal/feature/theme/state.go:State.Field": {
+      "kind": "execution",
+      "digest": "b1147a314652a8f9066c72c2ed52af1e084bccbeeb8f9d7299c997a9e168035c",
+      "reason": "Identifies a text field."
+    },
+    "internal/feature/theme/state.go:State.Open": {
+      "kind": "execution",
+      "digest": "3b8b0f30ccacc1f60a5dce3d556e08e278640b28629282249e882dc520d4d927",
+      "reason": "Reads whether the editor is open."
+    },
+    "internal/feature/theme/state.go:State.Palette": {
+      "kind": "execution",
+      "digest": "d6aab715b034aeca73c529e58bce1c237d514bc3d099b372833d954681b03559",
+      "reason": "Derives the palette from the preview, or from the chosen theme."
+    },
+    "internal/feature/theme/state.go:State.Previewing": {
+      "kind": "execution",
+      "digest": "b74f9246e26dc7e3b7a45ab04c25f7ae0c56c489f4b2d10354c5cd3130b881ee",
+      "reason": "Reads whether the draft is previewed."
+    },
+    "internal/feature/theme/state.go:State.Previews": {
+      "kind": "execution",
+      "digest": "cfb1210297e2a78e08596ba60b5c8026385e3635d3f9bab394dd00e354e4a832",
+      "reason": "Reads the draft that is previewed."
+    },
+    "internal/feature/theme/state.go:State.Returns": {
+      "kind": "execution",
+      "digest": "c4980740bb5ba05def4f59017b2c76e8ff910db0760e651c968affee5b152c21",
+      "reason": "Reads whether the settings window comes back."
+    },
+    "internal/feature/theme/state.go:State.restored": {
+      "kind": "execution",
+      "digest": "319faf5584684adafef88f8163b8147f6ca237eb11627bc6960e7c59ba15ebe9",
+      "reason": "Makes the state from what was saved, with new sessions for text fields and position."
+    },
+    "internal/feature/theme/state.go:State.scrolledUp": {
+      "kind": "execution",
+      "digest": "43d9eaf32a2dfa27fb1abbc31411d492826ae9b972aaeebe8316cc39faa2b278",
+      "reason": "Makes a state that starts at the top."
+    },
+    "internal/feature/theme/state.go:State.with": {
+      "kind": "execution",
+      "digest": "ebfea8a63d2b81580e2a0d2a9e080ae7660a47bd7acf15aeb82b9babaa1b3da4",
+      "reason": "Makes a state that edits another draft; the one before is not written to."
+    },
+    "internal/feature/theme/summary.go:*Engine.Report": {
+      "kind": "execution",
+      "digest": "811928df1268c51be26bacb06223770a5288b9fab54941d38382b4ece35a6e16",
+      "reason": "Describes a copy of the editor for ui.state."
+    },
+    "internal/feature/theme/summary.go:*Engine.refused": {
+      "kind": "execution",
+      "digest": "31aa27a229cd459dada1dff876ab3e53d73a18a2304de5611b97042e6595da07",
+      "reason": "Reads why the last control did nothing, while its draft is still there."
+    },
+    "internal/feature/theme/summary.go:dirty": {
+      "kind": "execution",
+      "digest": "ed6c585c983644ca688d2df57d942abcd86b42934dc0f822531f52603f47679d",
+      "reason": "Compares the draft with what is saved."
+    },
+    "internal/feature/theme/summary.go:savable": {
+      "kind": "execution",
+      "digest": "3cc03363f91f55b594df31308fc19ba333fea348e0d87557acb6a1fff2d70076",
+      "reason": "Checks whether the draft can be saved."
+    },
+    "internal/feature/theme/transfer.go:*importer.Apply": {
+      "kind": "execution",
+      "digest": "b8c37f8d36f1c73553822f28abb356935a43f34151e06d64ab66f1264376bd20",
+      "reason": "Refuses when the editor, the settings or the dialog changed. Choosing and reading run in the background on values that were taken before; nothing is written."
+    },
+    "internal/feature/theme/transfer.go:*importer.Start": {
+      "kind": "execution",
+      "digest": "8ee3197b0e6fe23fe48b93478f177bbd67a9b32b88ce0fd9ab3f0751c7614f6c",
+      "reason": "The receipt names the editor and the file; the guard is the generation of the dialog. Releasing drops what was taken."
+    },
+    "internal/feature/theme/transfer.go:*importer.TaskGuard": {
+      "kind": "execution",
+      "digest": "546ae9144e6b96984d692eb8b45d2968384e8a16b02ca9f91f52747be0daa0b4",
+      "reason": "A result counts only while editor, settings and generation are those of the start."
+    },
+    "internal/feature/theme/transfer.go:*importer.fence": {
+      "kind": "execution",
+      "digest": "3dc5a5618520eab226ab3c4cceefbf4de02f56d7894b4004fb01ba8ecb45c239",
+      "reason": "Names the generation."
+    },
+    "internal/feature/theme/transfer.go:*importer.publish": {
+      "kind": "execution",
+      "digest": "92ae39d745ecd174798c2629ea7c4740c8c0cb192b43c1dd7f16d0b499f5e119",
+      "reason": "Installs the imported draft in the commit of the command and closes the settings window under it. Nothing is saved until theme.save."
+    },
+    "internal/feature/theme/transfer.go:prepareExport": {
+      "kind": "execution",
+      "digest": "2592b13001885dac47eb4c22aba3a74c89cdd1adf083be65fc2bcc391d7728ed",
+      "reason": "Checks the token and takes the theme as bytes, so that a later edit does not change what is written. The common export writes it."
+    },
+    "internal/feature/theme/transfer.go:prepareImport": {
+      "kind": "execution",
+      "digest": "ca234f1c3130ba2d4afde8a85a8da26c78312894e6039f8aeb7fd0176f0d8325",
+      "reason": "Checks path and token and takes what the import starts from."
+    },
+    "internal/feature/theme/transfer.go:readFile": {
+      "kind": "execution",
+      "digest": "5a4f2c49b84e3b3f142ac8cdd422c261b8719eec0b12b8c9746708b7bd803c90",
+      "reason": "Reads a regular file up to the limit, from the file that was opened."
+    },
+    "internal/feature/theme/transfer.go:transferable": {
+      "kind": "execution",
+      "digest": "263934752937a829b62e213a9d79528c8b5c3d3813a0fd05dfb96b2ed573e6b9",
+      "reason": "Checks that no dialog is open and that there is a window."
+    },
+    "internal/feature/theme/view.go:*Engine.Belongs": {
+      "kind": "execution",
+      "digest": "61745cb81e8204554a8bbeceb4084775614f94db3286e6ace90c0c7c3a73fd3c",
+      "reason": "Refuses a drawing of another draft or position; it changes nothing."
+    },
+    "internal/feature/theme/view.go:*Engine.Focus": {
+      "kind": "execution",
+      "digest": "a85983ee03aaf90d15bf30f842f15068e9344df3f8387e1209418c7c2e882589",
+      "reason": "Counts a request to put the cursor into the color field."
+    },
+    "internal/feature/theme/view.go:*Engine.Order": {
+      "kind": "execution",
+      "digest": "c99fe9a275b4dc3907977562a71ec19b370904c99b8981fbdc1e98eaab4b89a7",
+      "reason": "Turns one control into the arguments of a stable command. The scene and the expected token are checked; it runs nothing."
+    },
+    "internal/feature/theme/view.go:*Engine.Refused": {
+      "kind": "execution",
+      "digest": "f4bb07115f4fd968d44ea0f3cddcf3362b6b6d7cd7ffa756631cebcca36aded2",
+      "reason": "Keeps why a control did nothing, for the draft that it was used on."
+    },
+    "internal/feature/theme/view.go:*Engine.Scrolled": {
+      "kind": "execution",
+      "digest": "55ca4b2af59ae7e05ee03ff765e75ecb78d1ca5deb6a3df922d23590fa073b26",
+      "reason": "Keeps the scroll position, which is reading state and no command."
+    },
+    "internal/feature/theme/view.go:*Engine.Window": {
+      "kind": "execution",
+      "digest": "6312a54c2d1c36694f02f644be0e34b63b46291241675d8e9b13268eec3dc432",
+      "reason": "Draws a snapshot; it changes nothing."
+    },
+    "internal/feature/theme/view.go:*Engine.found": {
+      "kind": "execution",
+      "digest": "2d6df6a938394981a30a7007d5d826deeb39570efb61011d21ddf2b590236fe7",
+      "reason": "Finds the role that a search goes to."
+    },
+    "internal/feature/theme/view.go:*Engine.rows": {
+      "kind": "execution",
+      "digest": "ec68894690a63953d59b5e51ca6ede683c9d87f9dd1c63ff284d823f2dc71bbc",
+      "reason": "Lists the colors that are shown."
+    },
+    "internal/feature/theme/view.go:*Engine.scene": {
+      "kind": "execution",
+      "digest": "de8accfae5448d052f70bc6ad668aa3432356ff43ecaa8411e0e36f01829bb35",
+      "reason": "Identifies the window."
+    },
+    "internal/feature/theme/view.go:List": {
+      "kind": "execution",
+      "digest": "a737a2197cb4cf161d150643d997b7543464d3d956ac339a8339f8cd3f444018",
+      "reason": "Lists the themes that can be chosen."
+    },
+    "internal/feature/theme/view.go:choices": {
+      "kind": "execution",
+      "digest": "8343a80e6aae8e749c8737c57f9b95d2db2b7ffbcbc6ba1dc3ab2f7ffa304c69",
+      "reason": "Lists the themes for the menu of the window."
+    },
+    "internal/feature/theme/view.go:groups": {
+      "kind": "execution",
+      "digest": "0750bcb52273f055c47a236c87ec8f025f5dee30aaeb1e86dfb066187d0cea51",
+      "reason": "Lists the groups of colors."
+    },
+    "internal/feature/theme/view.go:position": {
+      "kind": "execution",
+      "digest": "a21a071ef009b13f10fca045586dc17393939c1de0e468127f2c9b197de2d7ae",
+      "reason": "Checks a scroll position."
+    },
+    "internal/feature/theme/view.go:usable": {
+      "kind": "execution",
+      "digest": "b3bd61d7c4202ee362479a14fee975922e0f87b3e07444adca426793c91658fa",
+      "reason": "Sorts the themes of the user that can be used."
     }
   },
   "commands": {
@@ -20415,8 +20775,8 @@
     },
     "theme.apply": {
       "route": "dedicated",
-      "reason": "C1 formal themeedit: persist applied theme before explicit editor/settings transition; actual scalar theme fact, run/session/CAS validation and terminal release, no old dispatcher. Full UI isolation and file import/export remain pending. G2b1逐项核对：theme.apply显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：theme.apply准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H9逐项复核：设置/菜单/其它入口仍原主题应用语义，独立UI只是投影；不保留无调用setTheme旧桥。 G2b2b逐项核对：theme.apply直接绑定auxiliary正式路线；可用theme-edit、主要状态theme、实际结果theme，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "auxiliary",
+      "reason": "C1 formal themeedit: persist applied theme before explicit editor/settings transition; actual scalar theme fact, run/session/CAS validation and terminal release, no old dispatcher. Full UI isolation and file import/export remain pending. G2b1逐项核对：theme.apply显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：theme.apply准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H9逐项复核：设置/菜单/其它入口仍原主题应用语义，独立UI只是投影；不保留无调用setTheme旧桥。 G2b2b逐项核对：theme.apply直接绑定auxiliary正式路线；可用theme-edit、主要状态theme、实际结果theme，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The theme package declares and prepares it and installs its outcome in the commit of the same execution; conditions, arguments and receipts are the same.",
+      "handler": "feature:theme.apply",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "theme-edit",
@@ -20425,8 +20785,8 @@
     },
     "theme.cancel": {
       "route": "dedicated",
-      "reason": "C1 formal themeedit: invalidate owned edit/import generation and restore original settings visibility; actual scalar theme fact, run/session/CAS validation and terminal release, no old dispatcher. Full UI isolation and file import/export remain pending. G2b1逐项核对：theme.cancel显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：theme.cancel准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H9逐项复核：关闭/按钮/backdrop走原同根正式取消，保留返回设置/停止原导入；恢复不重放关闭或焦点事件。 G2b2b逐项核对：theme.cancel直接绑定auxiliary正式路线；可用theme-edit、主要状态theme、实际结果theme，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "auxiliary",
+      "reason": "C1 formal themeedit: invalidate owned edit/import generation and restore original settings visibility; actual scalar theme fact, run/session/CAS validation and terminal release, no old dispatcher. Full UI isolation and file import/export remain pending. G2b1逐项核对：theme.cancel显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：theme.cancel准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H9逐项复核：关闭/按钮/backdrop走原同根正式取消，保留返回设置/停止原导入；恢复不重放关闭或焦点事件。 G2b2b逐项核对：theme.cancel直接绑定auxiliary正式路线；可用theme-edit、主要状态theme、实际结果theme，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The theme package declares and prepares it and installs its outcome in the commit of the same execution; conditions, arguments and receipts are the same.",
+      "handler": "feature:theme.cancel",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "theme-edit",
@@ -20435,8 +20795,8 @@
     },
     "theme.delete": {
       "route": "dedicated",
-      "reason": "C1 formal themeedit: persist removal plus actual applied/settings fallback and detach editor ID; actual scalar theme fact, run/session/CAS validation and terminal release, no old dispatcher. Full UI isolation and file import/export remain pending. G2b1逐项核对：theme.delete显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：theme.delete准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H9逐项复核：只删除原saved DraftID，refs/当前应用回退仍原纯候选与真实保存，旧菜单不重定向。 G2b2b逐项核对：theme.delete直接绑定auxiliary正式路线；可用theme-edit、主要状态theme、实际结果theme，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "auxiliary",
+      "reason": "C1 formal themeedit: persist removal plus actual applied/settings fallback and detach editor ID; actual scalar theme fact, run/session/CAS validation and terminal release, no old dispatcher. Full UI isolation and file import/export remain pending. G2b1逐项核对：theme.delete显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：theme.delete准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H9逐项复核：只删除原saved DraftID，refs/当前应用回退仍原纯候选与真实保存，旧菜单不重定向。 G2b2b逐项核对：theme.delete直接绑定auxiliary正式路线；可用theme-edit、主要状态theme、实际结果theme，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The theme package declares and prepares it and installs its outcome in the commit of the same execution; conditions, arguments and receipts are the same.",
+      "handler": "feature:theme.delete",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "theme-edit",
@@ -20445,8 +20805,8 @@
     },
     "theme.draft": {
       "route": "dedicated",
-      "reason": "Dedicated intent/publication dispatch; see existing feature-state contracts. Does not imply universal Undo or composability. G2b1逐项核对：theme.draft显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：theme.draft准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H1场景复核：补Role/编辑会话原生输入隔离，原草稿/保存合同不变。 H9逐项复核：name/hex/颜色picker全部有限Edit共用原fields处理；空值和无效hex保留，临时picker值不直接绑定Draft.Colors。 G2b2b逐项核对：theme.draft直接绑定auxiliary正式路线；可用theme-draft、主要状态theme、实际结果theme，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "auxiliary",
+      "reason": "Dedicated intent/publication dispatch; see existing feature-state contracts. Does not imply universal Undo or composability. G2b1逐项核对：theme.draft显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：theme.draft准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H1场景复核：补Role/编辑会话原生输入隔离，原草稿/保存合同不变。 H9逐项复核：name/hex/颜色picker全部有限Edit共用原fields处理；空值和无效hex保留，临时picker值不直接绑定Draft.Colors。 G2b2b逐项核对：theme.draft直接绑定auxiliary正式路线；可用theme-draft、主要状态theme、实际结果theme，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The theme package declares and prepares it and installs its outcome in the commit of the same execution; conditions, arguments and receipts are the same.",
+      "handler": "feature:theme.draft",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "theme-draft",
@@ -20455,8 +20815,8 @@
     },
     "theme.duplicate": {
       "route": "dedicated",
-      "reason": "C1 formal themeedit: detach current or saved colors and prepare new identity-less draft; actual scalar theme fact, run/session/CAS validation and terminal release, no old dispatcher. Full UI isolation and file import/export remain pending. G2b1逐项核对：theme.duplicate显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：theme.duplicate准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H9逐项复核：原内置/当前未保存draft复制语义保持，菜单冻结原目标/表单token；未知或替换草稿不能借pending菜单。 G2b2b逐项核对：theme.duplicate直接绑定auxiliary正式路线；可用theme-edit、主要状态theme、实际结果theme，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "auxiliary",
+      "reason": "C1 formal themeedit: detach current or saved colors and prepare new identity-less draft; actual scalar theme fact, run/session/CAS validation and terminal release, no old dispatcher. Full UI isolation and file import/export remain pending. G2b1逐项核对：theme.duplicate显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：theme.duplicate准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H9逐项复核：原内置/当前未保存draft复制语义保持，菜单冻结原目标/表单token；未知或替换草稿不能借pending菜单。 G2b2b逐项核对：theme.duplicate直接绑定auxiliary正式路线；可用theme-edit、主要状态theme、实际结果theme，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The theme package declares and prepares it and installs its outcome in the commit of the same execution; conditions, arguments and receipts are the same.",
+      "handler": "feature:theme.duplicate",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "theme-edit",
@@ -20465,8 +20825,8 @@
     },
     "theme.edit": {
       "route": "dedicated",
-      "reason": "C1 formal themeedit: validate and prepare actual name/role/color changes; actual scalar theme fact, run/session/CAS validation and terminal release, no old dispatcher. Full UI isolation and file import/export remain pending. G2b1逐项核对：theme.edit显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：theme.edit准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H9逐项复核：其它入口仍原纯themeedit正式候选，与UI草稿最终发布同一业务模型；UI不调用旧setTheme桥。 G2b2b逐项核对：theme.edit直接绑定auxiliary正式路线；可用theme-edit、主要状态theme、实际结果theme，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "auxiliary",
+      "reason": "C1 formal themeedit: validate and prepare actual name/role/color changes; actual scalar theme fact, run/session/CAS validation and terminal release, no old dispatcher. Full UI isolation and file import/export remain pending. G2b1逐项核对：theme.edit显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：theme.edit准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H9逐项复核：其它入口仍原纯themeedit正式候选，与UI草稿最终发布同一业务模型；UI不调用旧setTheme桥。 G2b2b逐项核对：theme.edit直接绑定auxiliary正式路线；可用theme-edit、主要状态theme、实际结果theme，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The theme package declares and prepares it and installs its outcome in the commit of the same execution; conditions, arguments and receipts are the same.",
+      "handler": "feature:theme.edit",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "theme-edit",
@@ -20475,8 +20835,8 @@
     },
     "theme.editor": {
       "route": "dedicated",
-      "reason": "C1 formal themeedit: prepare existing/new palette and suspend original settings draft; actual scalar theme fact, run/session/CAS validation and terminal release, no old dispatcher. Full UI isolation and file import/export remain pending. G2b1逐项核对：theme.editor显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：theme.editor准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H6逐项复核：设置UI仅交显示主题ID，经scene/token守卫后原正式处理器执行；renderer无主题草稿或prefs指针。 H9逐项复核：整个编辑器无App/草稿写引用，Core正式准备原默认/返回设置会话，UI只收纯Safe主题和颜色行；恢复不重放editor命令。 G2b2b逐项核对：theme.editor直接绑定auxiliary正式路线；可用theme-edit、主要状态theme、实际结果theme，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "auxiliary",
+      "reason": "C1 formal themeedit: prepare existing/new palette and suspend original settings draft; actual scalar theme fact, run/session/CAS validation and terminal release, no old dispatcher. Full UI isolation and file import/export remain pending. G2b1逐项核对：theme.editor显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：theme.editor准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H6逐项复核：设置UI仅交显示主题ID，经scene/token守卫后原正式处理器执行；renderer无主题草稿或prefs指针。 H9逐项复核：整个编辑器无App/草稿写引用，Core正式准备原默认/返回设置会话，UI只收纯Safe主题和颜色行；恢复不重放editor命令。 G2b2b逐项核对：theme.editor直接绑定auxiliary正式路线；可用theme-edit、主要状态theme、实际结果theme，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The theme package declares and prepares it and installs its outcome in the commit of the same execution; conditions, arguments and receipts are the same.",
+      "handler": "feature:theme.editor",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "theme-edit",
@@ -20485,8 +20845,8 @@
     },
     "theme.export": {
       "route": "dedicated",
-      "reason": "正式fileExport路径，纯领域冻结已校验定义字节，无Git依赖；临时准备、原任务代次核验、owner线程实际安装/file.exported路径字节hash，显式路径原子不覆盖；旧exportFile/writeExport和themeCommand已删。 G2b1逐项核对：theme.export显式关联export，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：theme.export准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H9逐项复核：实际菜单固定原Definition编码与file export owner，真实file.exported后才成功；UI无文件服务，取消/失败及原字节合同保持。 G2b2b逐项核对：theme.export直接绑定export正式路线；可用theme-file、主要状态external-output、实际结果external-output，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "export",
+      "reason": "正式fileExport路径，纯领域冻结已校验定义字节，无Git依赖；临时准备、原任务代次核验、owner线程实际安装/file.exported路径字节hash，显式路径原子不覆盖；旧exportFile/writeExport和themeCommand已删。 G2b1逐项核对：theme.export显式关联export，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：theme.export准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H9逐项复核：实际菜单固定原Definition编码与file export owner，真实file.exported后才成功；UI无文件服务，取消/失败及原字节合同保持。 G2b2b逐项核对：theme.export直接绑定export正式路线；可用theme-file、主要状态external-output、实际结果external-output，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The theme package declares it and prepares the bytes; the common export asks for the file and writes it.",
+      "handler": "feature:theme.export",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "theme-file",
@@ -20495,8 +20855,8 @@
     },
     "theme.filter": {
       "route": "dedicated",
-      "reason": "C1 formal themeedit: prepare query/modified filter and reading reset; actual scalar theme fact, run/session/CAS validation and terminal release, no old dispatcher. Full UI isolation and file import/export remain pending. G2b1逐项核对：theme.filter显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：theme.filter准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H9逐项复核：query/modifiedOnly正式发布与默认/保存保持；原生IME与连续搜索在UI，scroll版本变化不能重新消费旧focus。 G2b2b逐项核对：theme.filter直接绑定auxiliary正式路线；可用theme-edit、主要状态theme、实际结果theme，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "auxiliary",
+      "reason": "C1 formal themeedit: prepare query/modified filter and reading reset; actual scalar theme fact, run/session/CAS validation and terminal release, no old dispatcher. Full UI isolation and file import/export remain pending. G2b1逐项核对：theme.filter显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：theme.filter准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H9逐项复核：query/modifiedOnly正式发布与默认/保存保持；原生IME与连续搜索在UI，scroll版本变化不能重新消费旧focus。 G2b2b逐项核对：theme.filter直接绑定auxiliary正式路线；可用theme-edit、主要状态theme、实际结果theme，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The theme package declares and prepares it and installs its outcome in the commit of the same execution; conditions, arguments and receipts are the same.",
+      "handler": "feature:theme.filter",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "theme-edit",
@@ -20505,8 +20865,8 @@
     },
     "theme.group": {
       "route": "dedicated",
-      "reason": "C1 formal themeedit: prepare group/query/role together; actual scalar theme fact, run/session/CAS validation and terminal release, no old dispatcher. Full UI isolation and file import/export remain pending. G2b1逐项核对：theme.group显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：theme.group准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H9逐项复核：固定分组ID/原token，控件不写Group；原分组切换清query和阅读重置由handler协调。 G2b2b逐项核对：theme.group直接绑定auxiliary正式路线；可用theme-edit、主要状态theme、实际结果theme，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "auxiliary",
+      "reason": "C1 formal themeedit: prepare group/query/role together; actual scalar theme fact, run/session/CAS validation and terminal release, no old dispatcher. Full UI isolation and file import/export remain pending. G2b1逐项核对：theme.group显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：theme.group准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H9逐项复核：固定分组ID/原token，控件不写Group；原分组切换清query和阅读重置由handler协调。 G2b2b逐项核对：theme.group直接绑定auxiliary正式路线；可用theme-edit、主要状态theme、实际结果theme，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The theme package declares and prepares it and installs its outcome in the commit of the same execution; conditions, arguments and receipts are the same.",
+      "handler": "feature:theme.group",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "theme-edit",
@@ -20515,8 +20875,8 @@
     },
     "theme.import": {
       "route": "dedicated",
-      "reason": "独立应用级正式resolve/new/apply；本地文件required任务绑定run/草稿/设置/choose代次，成功后一次theme.imported实际发布，取消/失败不预开或覆盖草稿；旧函数已删，workspace恢复直接安装。 G2b1逐项核对：theme.import显式关联theme-import，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：theme.import准入为foreground，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H9逐项复核：整个UI只交正式导入，原FileTask/owner/代次/原执行guard保持；取消后排队结果不能装draft。实际成功只preview，不保存prefs或重启重放。 G2b2b逐项核对：theme.import直接绑定theme-import正式路线；可用theme-file、主要状态theme、实际结果theme，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "theme-import",
+      "reason": "独立应用级正式resolve/new/apply；本地文件required任务绑定run/草稿/设置/choose代次，成功后一次theme.imported实际发布，取消/失败不预开或覆盖草稿；旧函数已删，workspace恢复直接安装。 G2b1逐项核对：theme.import显式关联theme-import，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：theme.import准入为foreground，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H9逐项复核：整个UI只交正式导入，原FileTask/owner/代次/原执行guard保持；取消后排队结果不能装draft。实际成功只preview，不保存prefs或重启重放。 G2b2b逐项核对：theme.import直接绑定theme-import正式路线；可用theme-file、主要状态theme、实际结果theme，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The theme package declares and prepares it and installs its outcome in the commit of the same execution; conditions, arguments and receipts are the same.",
+      "handler": "feature:theme.import",
       "admission": "foreground",
       "undo": "none",
       "availability": "theme-file",
@@ -20525,8 +20885,8 @@
     },
     "theme.preview": {
       "route": "dedicated",
-      "reason": "C1 formal themeedit: publish explicit preview state without saving; actual scalar theme fact, run/session/CAS validation and terminal release, no old dispatcher. Full UI isolation and file import/export remain pending. G2b1逐项核对：theme.preview显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：theme.preview准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H9逐项复核：UI临时checkbox仅意图，Core draft/Preview/已应用prefs分离，恢复只装预览状态不保存主题或执行操作。 H26：根native主题为脱离值副本；实际预览/草稿/已应用主题仍唯一Core归属，UI Context写入不能修改Core palette/prefs。 G2b2b逐项核对：theme.preview直接绑定auxiliary正式路线；可用theme-edit、主要状态theme、实际结果theme，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "auxiliary",
+      "reason": "C1 formal themeedit: publish explicit preview state without saving; actual scalar theme fact, run/session/CAS validation and terminal release, no old dispatcher. Full UI isolation and file import/export remain pending. G2b1逐项核对：theme.preview显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：theme.preview准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H9逐项复核：UI临时checkbox仅意图，Core draft/Preview/已应用prefs分离，恢复只装预览状态不保存主题或执行操作。 H26：根native主题为脱离值副本；实际预览/草稿/已应用主题仍唯一Core归属，UI Context写入不能修改Core palette/prefs。 G2b2b逐项核对：theme.preview直接绑定auxiliary正式路线；可用theme-edit、主要状态theme、实际结果theme，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The theme package declares and prepares it and installs its outcome in the commit of the same execution; conditions, arguments and receipts are the same.",
+      "handler": "feature:theme.preview",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "theme-edit",
@@ -20535,8 +20895,8 @@
     },
     "theme.reset": {
       "route": "dedicated",
-      "reason": "C1 formal themeedit: prepare actual one/all default colors without mutating saved definitions; actual scalar theme fact, run/session/CAS validation and terminal release, no old dispatcher. Full UI isolation and file import/export remain pending. G2b1逐项核对：theme.reset显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：theme.reset准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H9逐项复核：单色/全部重置共用正式handler，菜单/按钮原目标token固定，实际palette事实和原保存语义保持。 G2b2b逐项核对：theme.reset直接绑定auxiliary正式路线；可用theme-edit、主要状态theme、实际结果theme，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "auxiliary",
+      "reason": "C1 formal themeedit: prepare actual one/all default colors without mutating saved definitions; actual scalar theme fact, run/session/CAS validation and terminal release, no old dispatcher. Full UI isolation and file import/export remain pending. G2b1逐项核对：theme.reset显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：theme.reset准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H9逐项复核：单色/全部重置共用正式handler，菜单/按钮原目标token固定，实际palette事实和原保存语义保持。 G2b2b逐项核对：theme.reset直接绑定auxiliary正式路线；可用theme-edit、主要状态theme、实际结果theme，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The theme package declares and prepares it and installs its outcome in the commit of the same execution; conditions, arguments and receipts are the same.",
+      "handler": "feature:theme.reset",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "theme-edit",
@@ -20545,8 +20905,8 @@
     },
     "theme.role.move": {
       "route": "dedicated",
-      "reason": "C1 formal themeedit: prepare next visible role within frozen role projection; actual scalar theme fact, run/session/CAS validation and terminal release, no old dispatcher. Full UI isolation and file import/export remain pending. G2b1逐项核对：theme.role.move显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：theme.role.move准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H9逐项复核：搜索原生方向键提交稳定命令；不在UI计算业务候选游标，IME不导航。 G2b2b逐项核对：theme.role.move直接绑定auxiliary正式路线；可用theme-edit、主要状态theme、实际结果theme，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "auxiliary",
+      "reason": "C1 formal themeedit: prepare next visible role within frozen role projection; actual scalar theme fact, run/session/CAS validation and terminal release, no old dispatcher. Full UI isolation and file import/export remain pending. G2b1逐项核对：theme.role.move显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：theme.role.move准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H9逐项复核：搜索原生方向键提交稳定命令；不在UI计算业务候选游标，IME不导航。 G2b2b逐项核对：theme.role.move直接绑定auxiliary正式路线；可用theme-edit、主要状态theme、实际结果theme，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The theme package declares and prepares it and installs its outcome in the commit of the same execution; conditions, arguments and receipts are the same.",
+      "handler": "feature:theme.role.move",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "theme-edit",
@@ -20555,8 +20915,8 @@
     },
     "theme.role.select": {
       "route": "dedicated",
-      "reason": "C1 formal themeedit: prepare exact known role and valid applied hex; actual scalar theme fact, run/session/CAS validation and terminal release, no old dispatcher. Full UI isolation and file import/export remain pending. G2b1逐项核对：theme.role.select显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：theme.role.select准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H1场景复核：同颜色值切Role仍新native场景，旧pending不能写新Role。 H9逐项复核：固定原Role/草稿token，正式完成后有限纯焦点请求；颜色控件不能改其它session草稿。 G2b2b逐项核对：theme.role.select直接绑定auxiliary正式路线；可用theme-edit、主要状态theme、实际结果theme，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "auxiliary",
+      "reason": "C1 formal themeedit: prepare exact known role and valid applied hex; actual scalar theme fact, run/session/CAS validation and terminal release, no old dispatcher. Full UI isolation and file import/export remain pending. G2b1逐项核对：theme.role.select显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：theme.role.select准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H1场景复核：同颜色值切Role仍新native场景，旧pending不能写新Role。 H9逐项复核：固定原Role/草稿token，正式完成后有限纯焦点请求；颜色控件不能改其它session草稿。 G2b2b逐项核对：theme.role.select直接绑定auxiliary正式路线；可用theme-edit、主要状态theme、实际结果theme，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The theme package declares and prepares it and installs its outcome in the commit of the same execution; conditions, arguments and receipts are the same.",
+      "handler": "feature:theme.role.select",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "theme-edit",
@@ -20565,8 +20925,8 @@
     },
     "theme.save": {
       "route": "dedicated",
-      "reason": "C1 formal themeedit: persist stable-ID detached definition before coordinated apply/close/settings return; actual scalar theme fact, run/session/CAS validation and terminal release, no old dispatcher. Full UI isolation and file import/export remain pending. G2b1逐项核对：theme.save显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：theme.save准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H9逐项复核：真实UI保存前所有Edit已实际发布，持久化成功才替换prefs并发theme.state.applied；失败保留草稿/应用值、runtime原目标通知不混入保存状态。 G2b2b逐项核对：theme.save直接绑定auxiliary正式路线；可用theme-edit、主要状态theme、实际结果theme，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "auxiliary",
+      "reason": "C1 formal themeedit: persist stable-ID detached definition before coordinated apply/close/settings return; actual scalar theme fact, run/session/CAS validation and terminal release, no old dispatcher. Full UI isolation and file import/export remain pending. G2b1逐项核对：theme.save显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：theme.save准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H9逐项复核：真实UI保存前所有Edit已实际发布，持久化成功才替换prefs并发theme.state.applied；失败保留草稿/应用值、runtime原目标通知不混入保存状态。 G2b2b逐项核对：theme.save直接绑定auxiliary正式路线；可用theme-edit、主要状态theme、实际结果theme，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The theme package declares and prepares it and installs its outcome in the commit of the same execution; conditions, arguments and receipts are the same.",
+      "handler": "feature:theme.save",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "theme-edit",
@@ -20785,8 +21145,8 @@
     },
     "theme.select": {
       "route": "dedicated",
-      "reason": "UI第二批：theme.select 经正式 auxiliary/themeedit 准备、持久化、CAS/effect 发布，仅改已应用主题；干净设置主题字段同步，未提交设置和主题编辑草稿保留。system 持久化为模式，系统外观只派生配色；恢复直接安装，不重放。",
-      "handler": "auxiliary",
+      "reason": "UI第二批：theme.select 经正式 auxiliary/themeedit 准备、持久化、CAS/effect 发布，仅改已应用主题；干净设置主题字段同步，未提交设置和主题编辑草稿保留。system 持久化为模式，系统外观只派生配色；恢复直接安装，不重放。 The theme package declares and prepares it and installs its outcome in the commit of the same execution; conditions, arguments and receipts are the same.",
+      "handler": "feature:theme.select",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "theme-edit",

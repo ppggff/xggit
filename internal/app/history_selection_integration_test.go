@@ -11,11 +11,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestHistorySelectionPaintsConsistentFileListAndDiff(t *testing.T) {
@@ -29,7 +30,7 @@ func TestHistorySelectionPaintsConsistentFileListAndDiff(t *testing.T) {
 	type detailPaint struct{ rows, document, cursor string }
 	var paints []detailPaint
 	tt := ui.NewTester(func(c *ui.Context) {
-		c.SetTheme(a.theme)
+		c.SetTheme(a.colors.Theme())
 		a.detailView(c, s, p)
 		c.Root().DrawOver(func(*ui.Painter, ui.Rect) {
 			files, _ := a.fileTreeUI.Reading(a.fileTreeScene(s, p))

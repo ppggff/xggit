@@ -148,23 +148,23 @@ func buildCommandDefinitions() []commandDefinition {
 		featureDefinition("diagnostics.open"), def("operations.open", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateOperations, feature.ResultAuxiliary), "操作历史", "open-panel", false, false, false),
 		featureDefinition("git.probe"),
 		featureDefinition("git.configure"),
-		def("theme.filter", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableThemeEdit, stateTheme, feature.ResultTheme), "筛选主题颜色", "theme", false, false, false, str("query", "搜索颜色", false), feature.Parameter{Name: "modifiedOnly", Title: "仅已修改", Type: "boolean"}),
-		def("theme.role.select", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableThemeEdit, stateTheme, feature.ResultTheme), "选择主题颜色", "theme", false, false, false, str("role", "颜色角色", true)),
-		def("theme.role.move", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableThemeEdit, stateTheme, feature.ResultTheme), "移动颜色选择", "theme", false, false, false, choice("direction", "选择方向", "next", "previous")),
-		def("theme.group", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableThemeEdit, stateTheme, feature.ResultTheme), "选择颜色分组", "theme", false, false, false, choice("group", "颜色分组", "interface", "regions", "code", "syntax", "graph", "refs", "status", "search", "icons", "widgets")),
-		def("theme.editor", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableThemeEdit, stateTheme, feature.ResultTheme), "编辑主题", "theme", false, false, false, str("target", "主题 ID", false)),
-		def("theme.duplicate", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableThemeEdit, stateTheme, feature.ResultTheme), "复制主题", "theme", false, false, false, str("target", "主题 ID", false)),
-		def("theme.edit", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableThemeEdit, stateTheme, feature.ResultTheme), "编辑主题颜色", "theme", false, false, false, str("name", "主题名称", false), str("role", "颜色角色", false), str("color", "颜色值", false)),
-		def("theme.draft", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableThemeDraft, stateTheme, feature.ResultTheme), "编辑主题草稿", "theme-draft", false, false, false, feature.Parameter{Name: "fields", Title: "表单草稿", Type: "object[]", Required: true, Fields: []feature.Parameter{str("name", "字段", true), str("value", "草稿值", true)}}, str("role", "颜色角色", false), str("projectionToken", "草稿版本", false)),
-		def("theme.preview", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableThemeEdit, stateTheme, feature.ResultTheme), "主题预览", "theme", false, false, false, boolean("visible", "预览")),
-		def("theme.save", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableThemeEdit, stateTheme, feature.ResultTheme), "保存并应用主题", "theme", false, false, false),
-		def("theme.cancel", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableThemeEdit, stateTheme, feature.ResultTheme), "取消主题编辑", "theme", false, false, false),
-		def("theme.reset", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableThemeEdit, stateTheme, feature.ResultTheme), "还原主题颜色", "theme", false, false, false, str("role", "颜色角色", false)),
-		def("theme.select", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableThemeEdit, stateTheme, feature.ResultTheme), "快捷切换主题", "theme", false, false, false, str("target", "主题 ID", false)),
-		def("theme.apply", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableThemeEdit, stateTheme, feature.ResultTheme), "应用主题", "theme", false, false, false, str("target", "主题 ID", false)),
-		def("theme.delete", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableThemeEdit, stateTheme, feature.ResultTheme), "删除自定义主题", "theme", false, false, false, str("target", "主题 ID", true)),
-		def("theme.import", handleThemeImport, feature.AdmitForeground, undoNone, contract(availableThemeFile, stateTheme, feature.ResultTheme), "导入主题", "theme", false, false, true, str("path", "JSON 文件路径", false)),
-		def("theme.export", handleExport, feature.AdmitResolved, undoNone, contract(availableThemeFile, feature.StateExternalOutput, feature.ResultExternal), "导出主题", "theme", false, false, true, str("target", "主题 ID", false), str("path", "JSON 文件路径", false)),
+		featureDefinition("theme.filter"),
+		featureDefinition("theme.role.select"),
+		featureDefinition("theme.role.move"),
+		featureDefinition("theme.group"),
+		featureDefinition("theme.editor"),
+		featureDefinition("theme.duplicate"),
+		featureDefinition("theme.edit"),
+		featureDefinition("theme.draft"),
+		featureDefinition("theme.preview"),
+		featureDefinition("theme.save"),
+		featureDefinition("theme.cancel"),
+		featureDefinition("theme.reset"),
+		featureDefinition("theme.select"),
+		featureDefinition("theme.apply"),
+		featureDefinition("theme.delete"),
+		featureDefinition("theme.import"),
+		featureDefinition("theme.export"),
 		def("settings.apply", handleExecutionConfiguration, feature.AdmitForeground, undoNone, contract(connections.Available, stateExecution, feature.ResultExecution), "保存设置", "settings", false, false, true),
 		def("settings.open", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableSettingsOpen, stateSettingsDraft, feature.ResultAuxiliary), "设置", "open-panel", false, false, false, feature.Parameter{Name: "target", Title: "管理分类", Type: "string", Enum: []string{"settings", "drafts"}}), def("app.updates", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, feature.StateUpdate, feature.ResultUpdate), "版本与更新", "open-panel", false, false, false),
 		featureDefinition("updates.check"),
@@ -176,9 +176,6 @@ func buildCommandDefinitions() []commandDefinition {
 		featureDefinition("app.restart"), def("history.undo", handleUndo, feature.AdmitForeground, undoNone, contract(availableUndo, stateUndo, feature.ResultUndo), "撤销", "undo", true, false, true, str("projectionToken", "逆向栈版本", false)), def("history.redo", handleUndo, feature.AdmitForeground, undoNone, contract(availableRedo, stateUndo, feature.ResultUndo), "重做", "redo", true, false, true, str("projectionToken", "逆向栈版本", false)),
 	}
 	for i := range out {
-		if themeEditCommand(out[i].ID) || themeFileCommand(out[i].ID) {
-			out[i].Parameters = append(out[i].Parameters, str("projectionToken", "主题草稿版本", false))
-		}
 		out[i].Undoable = commandDefinitionInfo(out[i]).Undo.Mode == "state"
 	}
 	out = append(out, collaborationDefinitions()...)
@@ -383,7 +380,7 @@ func commandNeedsForm(d commandDefinition) bool {
 		if d.ID == "updates.cancel" && (param.Name == "taskToken" || param.Name == "projectionToken") {
 			continue
 		}
-		if (undoReplayCommand(d.ID) || d.ID == "app.restart" || d.ID == "updates.recovery.reveal" || d.ID == "updates.install" || d.ID == "updates.check" || strings.HasPrefix(d.ID, "diagnostics.") || themeEditCommand(d.ID) || versionFilesStateCommand(d.ID) || d.ID == "navigation.files.load" || d.ID == "navigation.files.activate") && param.Name == "projectionToken" {
+		if (undoReplayCommand(d.ID) || d.ID == "app.restart" || d.ID == "updates.recovery.reveal" || d.ID == "updates.install" || d.ID == "updates.check" || strings.HasPrefix(d.ID, "diagnostics.") || strings.HasPrefix(d.ID, "theme.") || versionFilesStateCommand(d.ID) || d.ID == "navigation.files.load" || d.ID == "navigation.files.activate") && param.Name == "projectionToken" {
 			continue
 		}
 		return true

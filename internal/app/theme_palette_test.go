@@ -1,29 +1,19 @@
 package app
 
 import (
-	"github.com/egoist/mygo/ui"
 	"math"
 	"strings"
 	"testing"
 	"xggit/internal/cmdexec"
+	"xggit/internal/colors"
+	"xggit/internal/feature/theme"
 	"xggit/internal/gitread"
 	"xggit/internal/navigationview"
+	"xggit/internal/themeedit"
 	"xggit/internal/workspacenav"
-)
 
-func TestThemePaletteBuiltinRenderingPreserved(t *testing.T) {
-	for _, choice := range themeChoices {
-		a := &App{prefs: defaults()}
-		a.prefs.Theme = choice.id
-		a.refreshTheme()
-		ui.NewTester(func(c *ui.Context) {
-			c.SetTheme(a.theme)
-			if paletteIcon(c, "branch", a) != paletteIcon(c, "branch") || paletteWidget(c, "input.border", a) != paletteWidget(c, "input.border") || widgetDecorated(c, "input.border", a) != widgetDecorated(c, "input.border") {
-				t.Fatal("built-in value projection changed when attaching its Core owner", choice.id)
-			}
-		}, 420, 280)
-	}
-}
+	"github.com/egoist/mygo/ui"
+)
 
 func TestCustomThemeExtendedColorsAndSafetyScope(t *testing.T) {
 	a, _, _ := operationFixture(t)
@@ -33,17 +23,17 @@ func TestCustomThemeExtendedColorsAndSafetyScope(t *testing.T) {
 		themeRun(t, a, "theme.edit", cmdexec.Args{Role: role, Color: color})
 	}
 	ui.NewTester(func(c *ui.Context) {
-		c.SetTheme(a.theme)
-		if got := fileStatusForeground(c, "M", false, a); got != ui.Hex(edits["status.modified"]) {
+		c.SetTheme(a.colors.Theme())
+		if got := a.paint(c).Status("M", false); got != ui.Hex(edits["status.modified"]) {
 			t.Fatal("normal status", got)
 		}
-		if got := fileStatusForeground(c, "M", true, a); got != ui.Hex(edits["status.modified.selected"]) {
+		if got := a.paint(c).Status("M", true); got != ui.Hex(edits["status.modified.selected"]) {
 			t.Fatal("selected status", got)
 		}
-		if paletteIcon(c, "branch", a) != ui.Hex(edits["icon.branch"]) {
+		if a.paint(c).Icon("branch") != ui.Hex(edits["icon.branch"]) {
 			t.Fatal("icon override lost")
 		}
-		if paletteWidget(c, "input.border", a) != ui.Hex(edits["widget.input.border"]) || !widgetDecorated(c, "input.border", a) {
+		if a.paint(c).Widget("input.border") != ui.Hex(edits["widget.input.border"]) || !a.paint(c).Decorated("input.border") {
 			t.Fatal("widget override lost")
 		}
 		search := a.projectSearch(c, a.current(), a.current().current())
@@ -55,8 +45,8 @@ func TestCustomThemeExtendedColorsAndSafetyScope(t *testing.T) {
 		if frame.model.Values().Style.Highlight != ui.Hex("#2fefaa") {
 			t.Fatal("navigation match color lost")
 		}
-		c.SetTheme(appTheme("macos-dark"))
-		if paletteApp(c, []*App{a}) != nil || paletteIcon(c, "branch", a) == ui.Hex(edits["icon.branch"]) {
+		c.SetTheme(colors.Theme("macos-dark"))
+		if a.paint(c).Icon("branch") == ui.Hex(edits["icon.branch"]) {
 			t.Fatal("preview entered safety theme")
 		}
 	}, 400, 200)
@@ -66,7 +56,7 @@ func TestCustomThemeExtendedColorsAndSafetyScope(t *testing.T) {
 	p.buildTree()
 	a.sessions = workspacenav.Of(&session{repo: p.repo, pages: workspacenav.Of(p)})
 	tt := ui.NewTester(func(c *ui.Context) {
-		c.SetTheme(a.theme)
+		c.SetTheme(a.colors.Theme())
 		a.filesView(c, p)
 	}, 400, 220)
 	for _, hex := range []string{edits["status.added"], edits["status.deleted"]} {
@@ -86,54 +76,34 @@ func TestCustomThemeExtendedColorsAndSafetyScope(t *testing.T) {
 		}
 	}
 }
-func TestCustomThemeBaseEffectsSurviveSurfaceEdits(t *testing.T) {
-	for _, base := range []string{"prism-dark", "prism-light", "accent-dark", "accent-light"} {
-		t.Run(base, func(t *testing.T) {
-			a, _, _ := operationFixture(t)
-			themeRun(t, a, "theme.editor", cmdexec.Args{Target: base})
-			original := appTheme(base)
-			themeRun(t, a, "theme.edit", cmdexec.Args{Role: "ui.Background", Color: "#102030"})
-			themeRun(t, a, "theme.edit", cmdexec.Args{Role: "ui.Focus", Color: "#ef90ab"})
-			ui.NewTester(func(c *ui.Context) {
-				c.SetTheme(a.theme)
-				if paletteIcon(c, "branch", a) != themeIconColor(original, "branch") {
-					t.Fatal("background edit disabled base icon effect")
-				}
-				if strings.HasPrefix(base, "accent-") && (!widgetDecorated(c, "input.border", a) || paletteWidget(c, "input.border", a) != widgetAccent(original, "input")) {
-					t.Fatal("focus edit disabled base widget effect")
-				}
-			}, 200, 100)
-		})
-	}
-}
 func TestLegacyThemeNewRolesRestoreAndCommands(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	colors, _ := themeDefaults("prism-dark")
-	for k := range colors {
+	roles, _ := colors.Defaults("prism-dark")
+	for k := range roles {
 		for _, prefix := range []string{"status.", "icon.", "widget.", "search."} {
 			if strings.HasPrefix(k, prefix) {
-				delete(colors, k)
+				delete(roles, k)
 			}
 		}
 	}
-	if len(colors) != 71 {
-		t.Fatal("legacy fixture no longer matches 71-color schema", len(colors))
+	if len(roles) != 71 {
+		t.Fatal("legacy fixture no longer matches 71-color schema", len(roles))
 	}
-	legacy := customTheme{Version: 1, ID: "custom:legacy", Name: "Legacy", Base: "prism-dark", Colors: colors}
-	if err := validateCustomTheme(legacy); err != nil {
-		t.Fatal(err)
+	legacy := themeedit.Definition{Version: 1, ID: "custom:legacy", Name: "Legacy", Base: "prism-dark", Colors: roles}
+	if _, ok := theme.Own(map[string]themeedit.Definition{legacy.ID: legacy}, legacy.ID); !ok {
+		t.Fatal("legacy theme cannot be used")
 	}
-	a.prefs.CustomThemes = map[string]customTheme{legacy.ID: legacy}
+	a.prefs.CustomThemes = map[string]themeedit.Definition{legacy.ID: legacy}
 	a.prefs.Theme = legacy.ID
 	themeRun(t, a, "theme.editor", cmdexec.Args{Target: legacy.ID})
-	if a.themeEditorSnapshot().Dirty {
+	if themeReport(a).Dirty {
 		t.Fatal("inherited new defaults marked legacy theme dirty")
 	}
 	if len(a.prefs.CustomThemes[legacy.ID].Colors) != 71 {
 		t.Fatal("opening migrated saved theme in place")
 	}
 	themeRun(t, a, "theme.group", cmdexec.Args{Group: "status"})
-	if a.UIState().Drafts.ThemeEditor.Group != "文件状态" || !strings.HasPrefix(a.themeEditor.Role, "status.") {
+	if a.UIState().Drafts.ThemeEditor.Group != "文件状态" || !strings.HasPrefix(themeShown(a).Role, "status.") {
 		t.Fatal("group command missing in state")
 	}
 	themeRun(t, a, "theme.edit", cmdexec.Args{Role: "status.modified", Color: "#ee60ab"})
@@ -148,43 +118,43 @@ func TestLegacyThemeNewRolesRestoreAndCommands(t *testing.T) {
 
 func TestLegacyThemeEffectiveColorInheritanceAndDraftRestore(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	colors, _ := themeDefaults("")
-	for k := range colors {
+	roles, _ := colors.Defaults("")
+	for k := range roles {
 		for _, prefix := range []string{"status.", "icon.", "widget.", "search."} {
 			if strings.HasPrefix(k, prefix) {
-				delete(colors, k)
+				delete(roles, k)
 			}
 		}
 	}
-	colors["ui.Text"] = "#f2eeaa"
-	colors["ui.TextMuted"] = "#40cabb"
-	colors["ui.AccentText"] = "#ffdca0"
-	legacy := customTheme{Version: 1, ID: "custom:effective", Name: "Effective", Base: "", Colors: colors}
-	a.prefs.CustomThemes = map[string]customTheme{legacy.ID: legacy}
+	roles["ui.Text"] = "#f2eeaa"
+	roles["ui.TextMuted"] = "#40cabb"
+	roles["ui.AccentText"] = "#ffdca0"
+	legacy := themeedit.Definition{Version: 1, ID: "custom:effective", Name: "Effective", Base: "", Colors: roles}
+	a.prefs.CustomThemes = map[string]themeedit.Definition{legacy.ID: legacy}
 	a.prefs.Theme = legacy.ID
 	a.refreshTheme()
 	iconBefore := ui.Color{}
-	ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); iconBefore = paletteIcon(c, "file", a) }, 200, 100)
+	ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); iconBefore = a.paint(c).Icon("file") }, 200, 100)
 	themeRun(t, a, "theme.editor", cmdexec.Args{Target: legacy.ID})
-	if a.themeEditorSnapshot().Dirty {
+	if themeReport(a).Dirty {
 		t.Fatal("opening legacy custom foregrounds marked dirty")
 	}
 	for role, want := range map[string]string{"icon.file": "#40cabb", "icon.selected": "#ffdca0", "search.navigation.text": "#f2eeaa", "search.navigation.text.selected": "#ffdca0"} {
-		if a.themeEditor.Draft.Colors[role] != want {
+		if themeShown(a).Draft.Colors[role] != want {
 			t.Fatal("legacy foreground changed", role)
 		}
 	}
 	ui.NewTester(func(c *ui.Context) {
-		c.SetTheme(a.theme)
-		if paletteIcon(c, "file", a) != iconBefore {
+		c.SetTheme(a.colors.Theme())
+		if a.paint(c).Icon("file") != iconBefore {
 			t.Fatal("preview changed old icon")
 		}
 	}, 200, 100)
 	// An old session draft also gains roles without committing or losing raw Hex.
-	panels := savedPanels{ThemeEditor: themeEditorState{Open: true, Draft: legacy, Role: "ui.Background", Hex: "#12", Group: "界面"}}
+	panels := savedPanels{ThemeEditor: themeedit.State{Open: true, Draft: legacy, Role: "ui.Background", Hex: "#12", Group: "界面"}}
 	b := &App{prefs: a.prefs, resume: &workspaceRuntime{panels: &panels}}
 	b.restorePanels()
-	if b.themeEditor.Hex != "#12" || b.themeEditor.Draft.Colors["icon.file"] != "#40cabb" || len(b.prefs.CustomThemes[legacy.ID].Colors) != 71 {
+	if themeShown(b).Hex != "#12" || themeShown(b).Draft.Colors["icon.file"] != "#40cabb" || len(b.prefs.CustomThemes[legacy.ID].Colors) != 71 {
 		t.Fatal("old session draft lost raw input or mutated saved colors")
 	}
 	themeRun(t, a, "theme.cancel", cmdexec.Args{})

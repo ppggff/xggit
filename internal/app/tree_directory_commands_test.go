@@ -6,12 +6,13 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/filetreeui"
 	"xggit/internal/filetreeview"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestDirectoryCandidateDoesNotPublishAndCompressesRecursiveGesture(t *testing.T) {
@@ -48,7 +49,7 @@ func TestDirectoryCandidateDoesNotPublishAndCompressesRecursiveGesture(t *testin
 func TestDirectoryNativeKeysDispatchAndPreserveChildPreference(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
-	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.filesView(c, p) }, 500, 500)
+	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.filesView(c, p) }, 500, 500)
 	if err := tt.Click("deep"); err != nil {
 		t.Fatal(err)
 	}

@@ -1,7 +1,5 @@
 package app
 
-import "xggit/internal/stdreader"
-
 import (
 	"encoding/json"
 	"fmt"
@@ -10,10 +8,12 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"xggit/internal/cmdexec"
+	"xggit/internal/colors"
+	"xggit/internal/stdreader"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
-	"xggit/internal/cmdexec"
 )
 
 // Actual laid-out rectangles, rather than a fixed reserve height: options wrap
@@ -54,7 +54,7 @@ func TestReadingDockNarrowLayout(t *testing.T) {
 						setBodyDiffFixture(p, d)
 						var panels []ui.Rect
 						tt := ui.NewTester(func(c *ui.Context) {
-							c.SetTheme(appTheme(theme))
+							c.SetTheme(colors.Theme(theme))
 							panels = nil
 							register := func(p ui.Element) { panels = append(panels, p.Bounds()) }
 							if mode == "source" {

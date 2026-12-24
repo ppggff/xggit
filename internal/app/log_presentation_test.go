@@ -1,7 +1,5 @@
 package app
 
-import "xggit/internal/stdreader"
-
 import (
 	"bytes"
 	"context"
@@ -11,14 +9,16 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/editor"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/colors"
 	"xggit/internal/diagnostic"
 	"xggit/internal/feature/logs"
 	"xggit/internal/operation"
+	"xggit/internal/stdreader"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
 )
 
 type diagnosticFailWriter struct{ err error }
@@ -265,7 +265,7 @@ func TestLogFollowPausesOnScrollAndNewRowsKeepReadingAnchor(t *testing.T) {
 
 func TestLogColorsHaveReadableBadgesInAllThemes(t *testing.T) {
 	for _, name := range []string{"", "gitweb", "ocean", "plum", "prism-light", "prism-dark", "macos-light", "macos-dark", "accent-light", "accent-dark"} {
-		theme := appTheme(name)
+		theme := colors.Theme(name)
 		for _, kind := range []string{"info", "success", "warn", "error"} {
 			fg := logColor(theme, kind)
 			for _, base := range []ui.Color{theme.Background, theme.SurfaceHover} {

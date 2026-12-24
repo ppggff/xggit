@@ -16,6 +16,8 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/theme"
+	"xggit/internal/themeedit"
 	"xggit/internal/workspacenav"
 )
 
@@ -41,25 +43,21 @@ func TestThemeImportAtomicActualFactSettingsAndSnapshotRestore(t *testing.T) {
 	cancels := 0
 	a.current().undo.cancel = func() { cancels++ }
 	r := a.ExecuteUICommand(a.pageExportRequest("theme.import", cmdexec.Args{Path: path}))
-	if r.Status != "accepted" || len(r.Receipts) != 0 || a.themeEditor.Open || !a.settings || a.chooseJob.Binding != nil || cancels != 0 {
+	if r.Status != "accepted" || len(r.Receipts) != 0 || a.themes.State.Open() || !a.settings || a.chooseJob.Binding != nil || cancels != 0 {
 		t.Fatal("import changed state before read success", r, cancels)
 	}
 	r = waitExport(t, a, q, r)
 	facts := presentationFacts(r, "theme.imported")
-	if r.Status != "completed" || len(facts) != 1 || a.settings || !a.themeEditor.Open || !a.themeEditor.ReturnSettings || a.themeEditor.Draft.ID != "" || a.themeEditor.Hex != "#102030" || a.settingsDraft.Font != "unsubmitted" || cmdkernel.Key(a.prefs) != before {
+	if r.Status != "completed" || len(facts) != 1 || a.settings || !a.themes.State.Open() || !themeShown(a).ReturnSettings || themeShown(a).Draft.ID != "" || themeShown(a).Hex != "#102030" || a.settingsDraft.Font != "unsubmitted" || cmdkernel.Key(a.prefs) != before {
 		t.Fatal("import applied/saved or lost settings draft", r)
 	}
-	f := themeFact.In(facts[0].After)
-	if f.FilePath != path || f.FileBytes != len(data) || f.FileKey != fmt.Sprintf("%x", sha256.Sum256(data)) || f.EditorKey != cmdkernel.Key(a.themeEditor) || r.Tasks[0].Binding != nil || r.Tasks[0].ExecutionID != r.RequestID {
+	f := theme.EditorFact.In(facts[0].After)
+	if f.FilePath != path || f.FileBytes != len(data) || f.FileKey != fmt.Sprintf("%x", sha256.Sum256(data)) || f.EditorKey != cmdkernel.Key(themeShown(a)) || r.Tasks[0].Binding != nil || r.Tasks[0].ExecutionID != r.RequestID {
 		t.Fatal("missing actual owned read fact", r)
 	}
 	stored := storedReceipts(t, a, r.ActionID)
 	if stored.History == nil || len(stored.History.Executions) != 1 || stored.History.Executions[0].Route != "dedicated" {
 		t.Fatal(stored)
-	}
-	v := themeImportOf(a.commands.executions[r.RequestID])
-	if v.palettes != nil || v.original.Open || v.path != "" {
-		t.Fatal("terminal retained draft plan")
 	}
 	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
 	snapshot, err := a.workspaceSnapshot()
@@ -72,7 +70,7 @@ func TestThemeImportAtomicActualFactSettingsAndSnapshotRestore(t *testing.T) {
 	}
 	b := &App{prefs: a.prefs, resume: &workspaceRuntime{panels: &w.Panels}}
 	b.restorePanels()
-	if cmdkernel.Key(b.themeEditor) != cmdkernel.Key(a.themeEditor) || b.chooseJob.Busy || b.exportJob.Busy || len(b.commands.executions) != 0 || b.settingsDraft.Font != "unsubmitted" {
+	if cmdkernel.Key(themeShown(b)) != cmdkernel.Key(themeShown(a)) || b.chooseJob.Busy || b.exportJob.Busy || len(b.commands.executions) != 0 || b.settingsDraft.Font != "unsubmitted" {
 		t.Fatal("restore executed import or lost draft")
 	}
 }
@@ -83,7 +81,7 @@ func TestThemeImportFailuresAndDialogCancelLeaveOriginalState(t *testing.T) {
 			a, q, path, _ := themeFileFixture(t)
 			themeRun(t, a, "theme.editor", cmdexec.Args{})
 			themeRun(t, a, "theme.draft", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "hex", Value: "#12"}}})
-			before, prefs := cmdkernel.Key(a.themeEditor), cmdkernel.Key(a.prefs)
+			before, prefs := cmdkernel.Key(themeShown(a)), cmdkernel.Key(a.prefs)
 			want := "failed"
 			switch scenario {
 			case "invalid":
@@ -112,7 +110,7 @@ func TestThemeImportFailuresAndDialogCancelLeaveOriginalState(t *testing.T) {
 			if want == "canceled" {
 				taskStatus = "canceled"
 			}
-			if r.Status != want || len(r.Receipts) != 0 || cmdkernel.Key(a.themeEditor) != before || cmdkernel.Key(a.prefs) != prefs || r.Tasks[0].Status != taskStatus {
+			if r.Status != want || len(r.Receipts) != 0 || cmdkernel.Key(themeShown(a)) != before || cmdkernel.Key(a.prefs) != prefs || r.Tasks[0].Status != taskStatus {
 				t.Fatal("failed import replaced original", r)
 			}
 			found := false
@@ -132,7 +130,7 @@ func TestThemeImportFailuresAndDialogCancelLeaveOriginalState(t *testing.T) {
 }
 
 func TestThemeImportLateResultsCannotReplaceNewDraftOrRun(t *testing.T) {
-	for _, scenario := range []string{"cancel-reopen", "task-cancel", "draft-aba", "settings", "new-run", "exit"} {
+	for _, scenario := range []string{"cancel-reopen", "task-cancel", "settings", "new-run", "exit"} {
 		t.Run(scenario, func(t *testing.T) {
 			a, q, path, _ := themeFileFixture(t)
 			themeRun(t, a, "theme.editor", cmdexec.Args{})
@@ -146,8 +144,6 @@ func TestThemeImportLateResultsCannotReplaceNewDraftOrRun(t *testing.T) {
 				themeRun(t, a, "theme.editor", cmdexec.Args{Target: "gitweb"})
 			case "task-cancel":
 				a.cancelTaskFromUI(a.jobCancelRequest(&a.chooseJob))
-			case "draft-aba":
-				a.themeImportEpoch += 2
 			case "settings":
 				a.settingsDraft.Font = "replacement"
 			case "new-run":
@@ -157,11 +153,11 @@ func TestThemeImportLateResultsCannotReplaceNewDraftOrRun(t *testing.T) {
 				a.chooseJob.Stop()
 				a.closing = true
 			}
-			before := cmdkernel.Key(a.themeEditor)
+			before := cmdkernel.Key(themeShown(a))
 			close(release)
 			fileSelectionApply(t, q)
 			r, _ = a.UICommandResult(r.RequestID)
-			if r.Status != "canceled" || len(r.Receipts) != 0 || cmdkernel.Key(a.themeEditor) != before {
+			if r.Status != "canceled" || len(r.Receipts) != 0 || cmdkernel.Key(themeShown(a)) != before {
 				t.Fatal("late import changed replacement state", r)
 			}
 		})
@@ -171,7 +167,7 @@ func TestThemeImportLateResultsCannotReplaceNewDraftOrRun(t *testing.T) {
 func TestThemeExportFrozenLocalFileAndActualFact(t *testing.T) {
 	a, q, _, _ := themeFileFixture(t)
 	themeRun(t, a, "theme.editor", cmdexec.Args{Target: "gitweb"})
-	original := cloneTheme(a.themeEditor.Draft)
+	original := themeedit.Clone(themeShown(a).Draft)
 	path := filepath.Join(t.TempDir(), "export.json")
 	entered, release := make(chan struct{}), make(chan struct{})
 	a.exportSave = func(mygo.SaveDialogOptions) (string, error) { close(entered); <-release; return path, nil }
@@ -186,10 +182,10 @@ func TestThemeExportFrozenLocalFileAndActualFact(t *testing.T) {
 	close(release)
 	r = waitExport(t, a, q, r)
 	data, err := os.ReadFile(path)
-	var got customTheme
+	var got themeedit.Definition
 	decodeErr := json.Unmarshal(data, &got)
 	facts := presentationFacts(r, "file.exported")
-	if err != nil || decodeErr != nil || r.Status != "completed" || cmdkernel.Key(got) != cmdkernel.Key(original) || len(facts) != 1 || a.themeEditor.Open || len(a.prefs.CustomThemes) != 0 {
+	if err != nil || decodeErr != nil || r.Status != "completed" || cmdkernel.Key(got) != cmdkernel.Key(original) || len(facts) != 1 || a.themes.State.Open() || len(a.prefs.CustomThemes) != 0 {
 		t.Fatal("export retargeted draft", r, err)
 	}
 	f := feature.ExportFact.In(facts[0].After)
@@ -225,7 +221,7 @@ func TestThemeExportSavedDefinitionAndConfirmedDialogOutcomes(t *testing.T) {
 			}
 			before := cmdkernel.Key(a.prefs)
 			r := waitExport(t, a, q, a.ExecuteUICommand(a.pageExportRequest("theme.export", args)))
-			if cmdkernel.Key(a.prefs) != before || a.themeEditor.Open {
+			if cmdkernel.Key(a.prefs) != before || a.themes.State.Open() {
 				t.Fatal("export applied editor or preferences", r)
 			}
 			if scenario == "dialog-cancel" || scenario == "dialog-error" {
@@ -241,7 +237,7 @@ func TestThemeExportSavedDefinitionAndConfirmedDialogOutcomes(t *testing.T) {
 				}
 			} else {
 				data, err := os.ReadFile(path)
-				var got customTheme
+				var got themeedit.Definition
 				if err != nil || json.Unmarshal(data, &got) != nil || got.ID != id || r.Status != "completed" || len(presentationFacts(r, "file.exported")) != 1 {
 					t.Fatal(r, err)
 				}
@@ -263,7 +259,7 @@ func TestThemeExportExplicitPathNoClobberFailureAndCancel(t *testing.T) {
 			if scenario == "failure" {
 				path = filepath.Join(path, "no-parent.json")
 			}
-			before := cmdkernel.Key(a.themeEditor)
+			before := cmdkernel.Key(themeShown(a))
 			r := a.ExecuteUICommand(a.pageExportRequest("theme.export", cmdexec.Args{Path: path}))
 			if scenario == "exists" {
 				if r.Status != "rejected" || len(r.Receipts) != 0 {
@@ -284,7 +280,7 @@ func TestThemeExportExplicitPathNoClobberFailureAndCancel(t *testing.T) {
 			if scenario == "cancel" {
 				want = "canceled"
 			}
-			if r.Status != want || len(r.Receipts) != 0 || a.exportNotice != "" || cmdkernel.Key(a.themeEditor) != before {
+			if r.Status != want || len(r.Receipts) != 0 || a.exportNotice != "" || cmdkernel.Key(themeShown(a)) != before {
 				t.Fatal(r)
 			}
 			if scenario == "raced" {

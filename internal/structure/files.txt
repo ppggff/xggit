@@ -186,7 +186,6 @@ history_table.go history split
 history_terms.go history split
 hover_policy.go settings split
 identity_search.go navigator split
-interface_typography.go theme split
 interface_zoom.go settings split
 keyboard_command_port.go keyboard split
 keyboard_focus.go keyboard split
@@ -324,15 +323,8 @@ tag_read_result.go tag coordination
 task_cancel_commands.go page split
 text_controls.go body split
 text_reader_commands.go body split
-theme.go theme split
-theme_browser.go theme split
-theme_custom.go theme split
-theme_edit_commands.go theme split
-theme_editor.go theme split
-theme_file_commands.go theme split
-theme_host.go theme split
-theme_palette.go theme split
-theme_projection.go theme split
+theme_host.go theme mount
+theme_pages.go theme coordination
 titlebar_commands.go settings split
 todo_item_navigation.go collaboration split
 todo_list_find.go collaboration split

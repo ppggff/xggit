@@ -9,10 +9,11 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func preferenceRun(t *testing.T, a *App, id string, args cmdexec.Args) cmdexec.Result {
@@ -210,7 +211,7 @@ func TestRepositoryPreferenceSidebarOwnerSessionAndFormRestore(t *testing.T) {
 func TestRepositoryPreferenceUIAndBoundedQuery(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	s := a.current()
-	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.sidebar(c, s) }, 400, 700)
+	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.sidebar(c, s) }, 400, 700)
 	if err := tt.Click("侧边栏过滤"); err != nil {
 		t.Fatal(err)
 	}
@@ -228,7 +229,7 @@ func TestRepositoryPreferenceUIAndBoundedQuery(t *testing.T) {
 		t.Fatal("filter clear not command")
 	}
 	a.rememberSearch(p.repo, searchRecord{Mode: "history", Worktree: p.repo.Path, Query: gitread.Query{Text: "record", Kind: "提交信息"}})
-	panel := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.historyView(c, s, p) }, 440, 550)
+	panel := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.historyView(c, s, p) }, 440, 550)
 	if err := panel.Click("搜索记录与收藏"); err != nil {
 		t.Fatal(err)
 	}

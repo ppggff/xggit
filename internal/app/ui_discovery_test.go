@@ -5,10 +5,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 	"xggit/internal/gitread"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestDiscoverySettingsTextAndKeyboard(t *testing.T) {
@@ -108,7 +109,7 @@ func TestDiscoveryTemplateResize(t *testing.T) {
 	a, _, _ := definitionFixture(t)
 	d := createDefinition(t, a, "preset")
 	a.refreshTheme()
-	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.commandLibraryView(c) }, 550, 445)
+	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.commandLibraryView(c) }, 550, 445)
 	if err := tt.Click("插入命令模板"); err != nil {
 		t.Fatal(err)
 	}
@@ -194,7 +195,7 @@ func TestDiscoveryReferenceFocus(t *testing.T) {
 		s.refs = append(s.refs, gitread.Ref{Name: "refs/heads/build-" + name + "-release-candidate-2026-12", Kind: "branch", OID: s.repo.Head})
 	}
 	a.refreshTheme()
-	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.sidebar(c, s) }, 236, 423)
+	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.sidebar(c, s) }, 236, 423)
 	settleKeyboard(tt)
 	for _, part := range []string{"linux", "macos", "windows"} {
 		visible := false

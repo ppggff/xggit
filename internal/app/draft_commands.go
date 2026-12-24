@@ -8,9 +8,9 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/connectionform"
 	"xggit/internal/feature"
+	"xggit/internal/feature/theme"
 )
 
-var themeDraftFields = []string{"name", "hex"}
 var repositoryDraftFields = []string{"path"}
 var sshDraftFields = []string{"host", "path", "user", "port", "git", "python", "adapter"}
 var catalogDraftFields = []string{"kind", "path", "name", "group", "favorite", "host", "user", "port", "git", "python", "adapter", "connection", "execution"}
@@ -24,7 +24,7 @@ type UIDraftFormState struct {
 }
 
 func draftCommand(id string) bool {
-	return id == "theme.draft" || id == "repo.draft" || id == "catalog.draft" || id == "catalog.profile.draft"
+	return id == "repo.draft" || id == "catalog.draft" || id == "catalog.profile.draft"
 }
 func (a *App) draftForm(panel, target string, value any, fields []string) UIDraftFormState {
 	key := cmdkernel.Key(value)
@@ -58,9 +58,8 @@ func (a *App) profileDraftValue(kind, target string) connectionform.Draft {
 func (a *App) draftFormState(panel, target string) UIDraftFormState {
 	switch panel {
 	case "theme":
-		form := a.draftForm(panel, a.themeEditor.Draft.ID, a.themeEditor, themeDraftFields)
-		form.Token = fmt.Sprintf("%s:%d", form.Token, a.themeImportEpoch)
-		return form
+		target, token, key := a.themes.Draft(a.themeHost())
+		return UIDraftFormState{target, token, key, slices.Clone(theme.Fields)}
 	case "repository":
 		return a.draftForm(panel, "local", a.pathInput, repositoryDraftFields)
 	case "ssh":
@@ -121,49 +120,6 @@ func draftIntent(panel, target, kind string, before, after any, visible bool, sw
 }
 func (a *App) resolveDraft(id string, args cmdexec.Args) (*auxiliaryIntent, error) {
 	switch id {
-	case "theme.draft":
-		if !a.themeEditor.Open || a.chooseJob.Busy {
-			return nil, fmt.Errorf("请先打开可编辑的主题")
-		}
-		if err := checkDraftToken(args.ProjectionToken, a.draftFormState("theme", "")); err != nil {
-			return nil, err
-		}
-		if err := checkDraftFields(args.Fields, themeDraftFields); err != nil {
-			return nil, err
-		}
-		next := a.themeEditor
-		next.Draft = cloneTheme(next.Draft)
-		if args.Role != "" {
-			_, roles := themeDefaults(next.Draft.Base)
-			i := slices.IndexFunc(roles, func(r themeRole) bool { return r.ID == args.Role })
-			if i < 0 || !slices.ContainsFunc(args.Fields, func(f cmdexec.FormField) bool { return f.Name == "hex" }) {
-				return nil, fmt.Errorf("颜色角色需要对应的颜色草稿")
-			}
-			next.Role, next.Group = args.Role, roles[i].Group
-		}
-		for _, f := range args.Fields {
-			switch f.Name {
-			case "name":
-				next.Draft.Name = f.Value
-			case "hex":
-				next.Hex = f.Value
-				if _, err := parseThemeColor(f.Value); err == nil {
-					next.Draft.Colors[next.Role] = strings.ToLower(f.Value)
-				}
-			}
-		}
-		next.Error = ""
-		if _, err := parseThemeColor(next.Hex); err != nil {
-			next.Error = err.Error()
-		}
-		return draftIntent("theme", next.Draft.ID, "theme.draft.applied", a.themeEditor, next, next.Open, func() {
-			if a.themeEditor.Role != next.Role {
-				a.themeRoleInputSession++
-			}
-			a.themeEditor = next
-			a.themeImportEpoch++
-			a.refreshTheme()
-		}), nil
 	case "repo.draft":
 		if args.Target != "local" && args.Target != "ssh" {
 			return nil, fmt.Errorf("打开仓库草稿类型无效")

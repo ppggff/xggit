@@ -40,6 +40,9 @@ type Definition struct {
 	Result             ResultID
 	Async              bool // ends after its request, so it needs a window
 	ApplicationControl bool
+	// KeepsPalette leaves the command palette open until the command has done
+	// something, because the user can still be asked for a file. Exports always do.
+	KeepsPalette bool
 }
 
 // Needs is what has to be open for a command. One that needs a page takes it as

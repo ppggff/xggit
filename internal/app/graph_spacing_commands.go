@@ -63,7 +63,7 @@ func (a *App) applyGraphSpacing(e *cmdexec.Execution) error {
 }
 
 func (a *App) rebaseGraphSpacingDraft(before, spacing int) {
-	if !a.settings && !(a.themeEditor.Open && a.themeEditor.ReturnSettings) {
+	if !a.settings && !a.themes.State.Returns() {
 		return
 	}
 	if a.settingsDraft.GraphLaneSpacing != before {

@@ -19,8 +19,8 @@ func (a *App) view(c *ui.Context) {
 	a.bindClipboard(c)
 	a.beginWorkspaceFrame()
 	defer a.endWorkspaceFrame(c)
-	if a.theme != nil {
-		viewui.InstallTheme(c, *a.theme)
+	if theme := a.colors.Theme(); theme != nil {
+		viewui.InstallTheme(c, *theme)
 	}
 	viewui.ConfigureHover(c, a.prefs.HoverModifier)
 	a.advanceHistoryWorkers(c)

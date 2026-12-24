@@ -10,10 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/operation"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // Exercise full-width identities through the actual command/worker/restore
@@ -57,7 +58,7 @@ func TestSHA256ReadingCommandsAndRestoration(t *testing.T) {
 	if history.Comparison.New != tip || history.Comparison.Old != history.commit.Parents[0] || !history.hasDiff() || string(history.raw) != "new\n" {
 		t.Fatal("diff has wrong versions or content", history.Comparison)
 	}
-	frame := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.fileView(c, a.current(), history) }, 1000, 500)
+	frame := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.fileView(c, a.current(), history) }, 1000, 500)
 	frame.Frame()
 	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
 	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "deep/nested/你好 file.go"})
