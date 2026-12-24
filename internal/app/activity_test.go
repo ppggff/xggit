@@ -24,6 +24,14 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+func TestActivityPanelTakesThePlaceOfTheCommandPanel(t *testing.T) {
+	a, _, _ := operationFixture(t)
+	openTestPanel(t, a, "commands.open", cmdexec.Args{Target: "layout.panel"})
+	if r := a.ExecuteUICommand(a.pageCommandRequest("activity.panel", `{"visible":true}`)); r.Status != "completed" || !a.activity.State.Open() || a.commands.panel.open {
+		t.Fatal(r, a.commands.panel.open)
+	}
+}
+
 func TestActivitySettingsAndPanelRestoreWithoutReplay(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	a.loadWorkspace()

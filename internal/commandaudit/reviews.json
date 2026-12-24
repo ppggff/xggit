@@ -18993,8 +18993,8 @@
     },
     "internal/app/activity_host.go:*App.activityFrame": {
       "kind": "execution",
-      "digest": "203a3a99200d0b71d6d715e263ae3eb2e4ae8e817c414c5f0dff0e8d7216a0ee",
-      "reason": "Gathers fonts, pictures, the update line and the tasks for one frame, and keeps the candidate of each recent place under its ID. It only reads."
+      "digest": "2f4cf91d0203f7f09b4ba9439e16b53b37f17a5ec5972836647b4d425b30ff4a",
+      "reason": "Gathers fonts, pictures, the update line and the tasks for one frame, and keeps the candidate of each recent place under its ID. It only reads. The recent places are looked up once: the panel shows the same list that the controls resolve against."
     },
     "internal/app/activity_host.go:*App.activityUpdate": {
       "kind": "execution",
@@ -19043,8 +19043,8 @@
     },
     "internal/feature/activity/engine.go:*Engine.Panel": {
       "kind": "execution",
-      "digest": "9be36c37cff60f784db8bfdf6b8374b3a5ef52cdecc295f2daebab76665a71c3",
-      "reason": "Makes one frame: tasks, places, pictures and words, with an identity made of run, session, visibility and repository. It copies the requests that it may resolve later."
+      "digest": "e1602c67d6ff48036731b49df85099335c5792e66a9cd95ba5dcc8558fa7f445",
+      "reason": "Makes one frame: tasks, places, pictures and words, with an identity made of run, session, visibility and repository. It copies the requests that it may resolve later. The recent places come with the frame instead of being asked for a second time."
     },
     "internal/feature/activity/engine.go:*Engine.Resolve": {
       "kind": "execution",

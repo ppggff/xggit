@@ -333,6 +333,10 @@ func checkFeatureControllers(r *Report, packages []*appsource.Package) {
 								issue("given a state that does not follow from its own")
 							}
 						}
+					case *ast.RangeStmt:
+						if v.Key != nil && state(v.Key) || v.Value != nil && state(v.Value) {
+							issue("given a state that does not follow from its own")
+						}
 					case *ast.UnaryExpr:
 						if v.Op == token.AND && state(v.X) {
 							issue("state shared")

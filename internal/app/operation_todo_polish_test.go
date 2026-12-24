@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
+	"slices"
 	"strings"
 	"testing"
 	"xggit/internal/cmdexec"
@@ -70,6 +71,31 @@ func TestReviewOperationsScopeAndTarget(t *testing.T) {
 		t.Fatal("redo failed")
 	}
 }
+
+// A step that is still running is not announced as made.
+func TestHistoryDoesNotAnnounceAnUnfinishedStep(t *testing.T) {
+	a, _, wait := draftFixture(t)
+	readRun(t, a, wait, "history.filter.add", cmdexec.Args{Path: "deep"})
+	installOperationsViewFixture(a)
+	tt := ui.NewTester(a.operationsView, 625, 450)
+	settleKeyboard(tt)
+	at := slices.IndexFunc(tt.Texts(), func(text string) bool { return strings.HasPrefix(text, "撤销 · ") })
+	if at < 0 {
+		t.Fatal("no step back is offered", tt.Texts())
+	}
+	if err := tt.Click(tt.Texts()[at]); err != nil {
+		t.Fatal(err)
+	}
+	defer a.cancelUICommands()
+	settleKeyboard(tt)
+	if !a.current().undo.busy {
+		t.Fatal("the step back is not running")
+	}
+	if texts := tt.Texts(); slices.ContainsFunc(texts, func(text string) bool { return strings.Contains(text, "已完成 · ") }) {
+		t.Fatal("announced early", texts)
+	}
+}
+
 func TestReviewDiagnosticCompactAndReader(t *testing.T) {
 	a := diagnosticCommandFixture(t)
 	tt := ui.NewTester(a.logsView, 510, 400)

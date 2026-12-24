@@ -1,6 +1,7 @@
 package commandaudit
 
 import (
+	"fmt"
 	"go/ast"
 	"go/types"
 	"slices"
@@ -30,8 +31,13 @@ func checkFeatureQueries(r *Report, packages []*appsource.Package) {
 				}
 				if sel, ok := call.Fun.(*ast.SelectorExpr); ok {
 					fn, ok := pkg.Info.Uses[sel.Sel].(*types.Func)
-					if id, named := call.Args[1].(*ast.Ident); ok && named && fn.FullName() == featurePackage+"."+queryConstructor {
-						answers[pkg.Info.Uses[id]] = true
+					if ok && fn.FullName() == featurePackage+"."+queryConstructor {
+						id, _ := call.Args[1].(*ast.Ident)
+						answer, declared := pkg.Info.Uses[id].(*types.Func)
+						if !declared {
+							r.Violations = append(r.Violations, fmt.Sprintf("query is not answered by a declared function: %s:%d", pkg.File(pkg.FileSet.PositionFor(file.Pos(), false).Filename), pkg.FileSet.Position(call.Pos()).Line))
+						}
+						answers[answer] = true
 					}
 				}
 				return true

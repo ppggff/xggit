@@ -48,6 +48,16 @@ var _ = feature.NewCommand(1, change)
 	for i, body := range slices.Concat(refused, allowed) {
 		fmt.Fprintf(source, "var _ = feature.NewQuery(1, case%d)\nfunc case%d(h Host, args Args) (any, *Failure) { %s }\n", i, i, body)
 	}
+	hidden := []string{
+		`feature.NewQuery(1, variable)`,
+		`feature.NewQuery(1, func(h Host, args Args) (any, *Failure) { return nil, nil })`,
+		`func() int { answer := change; return feature.NewQuery(1, answer) }()`,
+	}
+	source.WriteString("var variable = change\n")
+	first := strings.Count(source.String(), "\n") + 1
+	for _, query := range hidden {
+		fmt.Fprintf(source, "var _ = %s\n", query)
+	}
 	root := t.TempDir()
 	for file, text := range map[string]string{
 		"go.mod":                                    "module xggit\n\ngo 1.27\n",
@@ -79,6 +89,11 @@ var _ = feature.NewCommand(1, change)
 	for i, body := range allowed {
 		if strings.Contains(issues, fmt.Sprintf(":case%d\n", len(refused)+i)) {
 			t.Error("refused", body)
+		}
+	}
+	for i, query := range hidden {
+		if !strings.Contains(issues, fmt.Sprintf("operations.go:%d\n", first+i)) {
+			t.Error("accepted", query)
 		}
 	}
 	if strings.Contains(issues, ":change\n") {

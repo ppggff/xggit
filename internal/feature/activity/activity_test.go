@@ -39,7 +39,7 @@ func (h *fakeHost) commands() featuretest.Commands[Host] {
 }
 
 func (h *fakeHost) panel() Panel {
-	return h.engine.Panel(h, Frame{Text: h.Text, Icon: func(string) (*ui.SVG, ui.Color, ui.Color) { return nil, ui.Hex("#000001"), ui.Hex("#000002") }}, Jobs(h))
+	return h.engine.Panel(h, Frame{Text: h.Text, Recents: h.recents, Icon: func(string) (*ui.SVG, ui.Color, ui.Color) { return nil, ui.Hex("#000001"), ui.Hex("#000002") }}, Jobs(h))
 }
 
 func TestSavedActivityOpensWithoutAUse(t *testing.T) {

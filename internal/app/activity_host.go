@@ -35,6 +35,7 @@ func (a *App) activityFrame(c *ui.Context, jobs []activity.Job) activityFrame {
 	frame := activityFrame{recents: map[string]navCandidate{}}
 	for _, recent := range a.activityRecents() {
 		frame.recents[recent.ID] = recent.candidate
+		f.Recents = append(f.Recents, recent.Recent)
 	}
 	frame.Panel = a.activity.Panel(a.activityHost(), f, jobs)
 	return frame

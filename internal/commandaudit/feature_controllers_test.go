@@ -133,6 +133,8 @@ func TestApplicationDrivesControllersOnlyInTheirLifecycle(t *testing.T) {
 		`var s updates.Condition; a.updates.State = s.With()`,
 		`var s updates.Condition; _, a.updates.State = 0, s`,
 		`a.updates.State = b.updates.State`,
+		`for _, a.updates.State = range []updates.Condition{{}} {}`,
+		`for a.updates.State = range map[updates.Condition]int{} {}`,
 		`s := &a.updates.State; *s = updates.Condition{}`,
 		`c := a; (c.restarts).State = restart.Condition{}`,
 		`var m interface{ Install() } = a.updates.Manager(); m.Install()`,

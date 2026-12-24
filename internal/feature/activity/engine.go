@@ -58,6 +58,7 @@ type Frame struct {
 	FontSize      float32
 	NoRecentHover bool
 	Update        activityview.Update
+	Recents       []Recent // of the repository in front, latest first
 	// Icon gives a picture, and its colors by itself and on a button.
 	Icon func(name string) (picture *ui.SVG, plain, button ui.Color)
 }
@@ -101,7 +102,7 @@ func (l *Engine) Panel(h Host, f Frame, jobs []Job) Panel {
 			p.cancels[j.Identity] = request
 		}
 	}
-	for _, r := range h.Recents() {
+	for _, r := range f.Recents {
 		places = append(places, activityview.Recent{ID: r.ID, Icon: r.Icon, PageKind: r.PageKind, Summary: r.Summary, Title: r.Title, Detail: r.Detail, Disabled: r.Disabled})
 		names = append(names, r.Icon)
 		p.recents[r.ID] = r
