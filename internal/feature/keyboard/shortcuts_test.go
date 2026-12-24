@@ -1,6 +1,7 @@
 package keyboard
 
 import (
+	"maps"
 	"slices"
 	"testing"
 
@@ -90,6 +91,30 @@ func TestShortcutsByPage(t *testing.T) {
 	check(t, "blame", &fakeWindow{place: Place{Open: true, Page: "p", Kind: pagekind.Blame}}, onPage(map[chord]string{{ui.Cmd, ui.Key1}: "ui.focus sidebar", {ui.Cmd, ui.Key2}: "ui.focus blame"}))
 	check(t, "search", &fakeWindow{place: search(none)}, onPage(map[chord]string{{ui.Cmd, ui.Key1}: "ui.focus sidebar", {ui.Cmd, ui.Key2}: "ui.focus search-results", {ui.Cmd, ui.Key4}: "ui.focus search-context", {ui.Cmd, ui.KeyF}: "ui.focus search-input"}))
 	check(t, "searching while reading", &fakeWindow{place: search(func(p *Place) { p.Subset, p.Context = true, false }), region: "content"}, onPage(map[chord]string{{ui.Cmd, ui.Key1}: "ui.focus sidebar", {ui.Cmd, ui.Key2}: "ui.focus search-results"}))
+}
+
+// The list of targets names the chords that lead to them.
+func TestTargetsNameTheirChords(t *testing.T) {
+	named := map[string]string{}
+	for _, v := range targets {
+		if v.shortcut != "" {
+			named[v.id] = v.shortcut
+		}
+	}
+	letters := map[ui.Key]string{ui.Key1: "1", ui.Key2: "2", ui.Key3: "3", ui.Key4: "4", ui.KeyF: "F"}
+	led := map[string]string{}
+	for _, kind := range []pagekind.Kind{pagekind.History, pagekind.Blame, pagekind.Search} {
+		for _, c := range regionChords {
+			name := "⌘"
+			if c.mods&ui.Shift != 0 {
+				name += "⇧"
+			}
+			led[chordTarget(c.target, kind)] = name + letters[c.key]
+		}
+	}
+	if !maps.Equal(named, led) {
+		t.Error(named, led)
+	}
 }
 
 func TestStepsAndOwnCommands(t *testing.T) {

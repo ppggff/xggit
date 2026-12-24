@@ -20,9 +20,9 @@ type Shortcut struct {
 	Command           string
 	Target, Direction string // its arguments
 
-	focus, identity string
-	rows            string
-	own             string
+	identity string
+	rows     string
+	own      string
 }
 
 // UserShortcut is a chord that the user gave to a command of their own.
@@ -97,7 +97,7 @@ func Shortcuts(w Window) []Shortcut {
 			continue // the text has a search of its own
 		}
 		if key, err := place.Key(target); err == nil {
-			out = append(out, Shortcut{Mods: chord.mods, Key: chord.key, Command: "ui.focus", Target: target, focus: target, identity: w.Identity(target, key)})
+			out = append(out, Shortcut{Mods: chord.mods, Key: chord.key, Command: "ui.focus", Target: target, identity: w.Identity(target, key)})
 		}
 	}
 	if step := w.Step(); step != "" && !w.Exporting() && !reading {
@@ -124,9 +124,9 @@ func (s Shortcut) Current(w Window) bool {
 	place := w.Place()
 	covered := place.Covered || place.Palette
 	switch {
-	case s.focus != "":
-		key, err := place.Key(s.focus)
-		return err == nil && s.identity == w.Identity(s.focus, key)
+	case s.Command == "ui.focus":
+		key, err := place.Key(s.Target)
+		return err == nil && s.identity == w.Identity(s.Target, key)
 	case s.rows != "":
 		return !covered && !w.Exporting() && w.Region() != "content" && s.rows == w.Rows()
 	case s.own != "":

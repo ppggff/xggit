@@ -224,7 +224,8 @@ func keyboardHostSource(r *Report, rel string, file *ast.File) {
 						issue("native registry use escapes host")
 					}
 				}
-				if rel == "internal/app/keyboard_host.go" && slices.Contains([]string{"shortcutFrame", "model"}, fn.Name.Name) && slices.Contains([]string{"a.ExecuteUICommand", "a.invokeCommand", "a.runTask", "a.persistPrefs"}, callee) {
+				projects := rel == "internal/app/keyboard_host.go" && slices.Contains([]string{"shortcutFrame", "model"}, fn.Name.Name) || rel == "internal/app/keyboard_pages.go" && (fn.Name.Name == "keyboardPlace" || fn.Recv != nil && nodePublicationText(fn.Recv.List[0].Type) == "keyboardWindow")
+				if projects && slices.Contains([]string{"ExecuteUICommand", "invokeCommand", "runTask", "runWork", "persistPrefs"}, callee[strings.LastIndex(callee, ".")+1:]) {
 					issue("projection executes business")
 				}
 			}

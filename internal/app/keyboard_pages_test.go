@@ -83,6 +83,27 @@ func TestFocusRequestCannotReachReplacementBody(t *testing.T) {
 	}
 }
 
+// Whatever reloads what a region shows makes an older request void.
+func TestFocusIdentityFollowsWhatTheRegionShows(t *testing.T) {
+	a, _, p, _ := keyboardFixture(t)
+	for _, tc := range []struct {
+		target string
+		change func()
+	}{
+		{"content", func() { p.detailJob.Seq++ }},
+		{"content", func() { p.fileJob.Seq++ }},
+		{"search-context", func() { p.matchRow++ }},
+		{"search-context", func() { p.currentPath += "x" }},
+		{"search-context", func() { p.searchReading.job.Seq++ }},
+	} {
+		before := a.workspaceFocusIdentity(tc.target, "key")
+		tc.change()
+		if before == "" || a.workspaceFocusIdentity(tc.target, "key") == before {
+			t.Error(tc.target, before)
+		}
+	}
+}
+
 func TestFocusPreparedExecutionCannotPublishAfterCloseOrCancel(t *testing.T) {
 	for _, scenario := range []string{"close", "cancel"} {
 		a, s, p, _ := keyboardFixture(t)

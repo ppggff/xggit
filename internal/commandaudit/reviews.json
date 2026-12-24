@@ -18943,13 +18943,13 @@
     },
     "internal/feature/keyboard/shortcuts.go:Shortcut.Current": {
       "kind": "execution",
-      "digest": "14b918e924ab2352f42f54dbab7e3da2be55cf6e636d1999d855e0254a004fe4",
-      "reason": "A chord counts only while its region, its rows or the list of own commands are those it was listed for, and nothing covers them. It only reads."
+      "digest": "a67e0ea5b37f04636730ba4f44e2c33df273d3a21b1f44d0ed56c65c9e64ad21",
+      "reason": "A chord counts only while its region, its rows or the list of own commands are those it was listed for, and nothing covers them. It only reads. Recognizes a chord for a region by its command and target. The condition is the same."
     },
     "internal/feature/keyboard/shortcuts.go:Shortcuts": {
       "kind": "execution",
-      "digest": "e5304dc32c181cafc0e28dfb2403db9c38e30a346b80e9c9f6aa079dc5ae357f",
-      "reason": "It lists the chords that do something now with the command and arguments of each, and what each depends on. It runs nothing."
+      "digest": "6ae6e6295d6ae1b9d67e52e39ea59a178cc6aef04fe261e0002544657bdfb8fc",
+      "reason": "It lists the chords that do something now with the command and arguments of each, and what each depends on. It runs nothing. The region that a chord leads to is no longer noted twice; the list is the same."
     },
     "internal/feature/keyboard/shortcuts.go:chordTarget": {
       "kind": "execution",
@@ -18963,8 +18963,8 @@
     },
     "internal/feature/keyboard/state.go:State.Done": {
       "kind": "execution",
-      "digest": "f4016c0ab87341efb47e07d74307b835450bc666a0d611d4ebddf2996d009dd4",
-      "reason": "It ends the request only for the number and identity that the window reports, and keeps the last failure. It returns a copy."
+      "digest": "96f1a449a8d750d3c353d1e997a66fef47256bf32c52b764416330c059780658",
+      "reason": "It ends the request only for the number and identity that the window reports, and keeps the last failure. It returns a copy. A request that waits has no failure, because asking clears it, so the reason is taken over as it is."
     },
     "internal/feature/keyboard/state.go:State.GivenUp": {
       "kind": "execution",

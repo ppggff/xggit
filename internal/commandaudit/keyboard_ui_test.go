@@ -23,6 +23,9 @@ func TestKeyboardBoundaryRejectsBusinessCallbacksNativeLeaksAndRestoreActions(t 
 		{"internal/app/keyboard_host.go", `func(a *App)registerGlobalShortcuts(){keyboardcommand.NewClient(func(key string)bool{a.selected=1;return a.consumeShortcut(f,key)})}`, "command port hides arbitrary Core callback"},
 		{"internal/app/keyboard_host.go", `func(a *App)consumeShortcut(f shortcutFrame,key string)bool{return true}`, "original request or restore guard missing"},
 		{"internal/app/keyboard_host.go", `func(a *App)installWorkspaceInputReading(){a.invokeCommand("ui.focus","restore",args)}`, "original request or restore guard missing"},
+		{"internal/app/keyboard_host.go", `func(a *App)shortcutFrame()shortcutFrame{a.invokeCommand("page.refresh","shortcut",args)}`, "projection executes business"},
+		{"internal/app/keyboard_pages.go", `func(a *App)keyboardPlace()keyboard.Place{a.persistPrefs(p)}`, "projection executes business"},
+		{"internal/app/keyboard_pages.go", `func(w keyboardWindow)Step()string{w.a.invokeCommand("history.find","shortcut",args)}`, "projection executes business"},
 		{"internal/app/keyboard_host.go", `func(a *App)installWorkspaceInputReading(){helper(a)}`, "snapshot input installer executes business helper"},
 	} {
 		root := t.TempDir()

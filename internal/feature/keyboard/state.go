@@ -44,9 +44,6 @@ func (s State) Done(serial uint64, identity, failure string) State {
 	if s.waiting.Key == "" || serial != s.serial || identity != s.waiting.Identity {
 		return s
 	}
-	s.waiting = Request{}
-	if failure != "" {
-		s.failure = failure
-	}
+	s.waiting, s.failure = Request{}, failure
 	return s
 }
