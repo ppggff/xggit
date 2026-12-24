@@ -93,7 +93,7 @@ func (a *App) publishTagResult(plan *tagRead, content tag.Content, failure error
 		}
 		if e := plan.execution; e != nil && opensTag(e, p) != nil {
 			opening := opensTag(e, p)
-			v.opened, v.live = []cmdkernel.Effect{opening.Loaded(content)}, opening.TaskGuard(p.primaryJob.Seq)
+			v.commandEffects, v.commandGuard = []cmdkernel.Effect{opening.Loaded(content)}, opening.TaskGuard(p.primaryJob.Seq)
 		}
 	}
 	if !plan.publish(a, v) {

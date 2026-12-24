@@ -197,6 +197,17 @@ func TestFeatureRulesAndPreparationSeeTheNamedPage(t *testing.T) {
 			t.Errorf("%s %s: %s %q asked %q prepared %q %v", tc.id, tc.arguments, r.Status, code, asked, prepared, r.Error)
 		}
 	}
+	run("sample.front", `{"path":"file"}`)
+	run("sample.repository", `{"path":"file"}`)
+	recorded := map[string]string{}
+	for _, v := range a.operationStore().Snapshot() {
+		if v.Command != nil {
+			recorded[v.Command.ID] = v.RepositoryPath
+		}
+	}
+	if path, ok := recorded["sample.front"]; !ok || path != "" || recorded["sample.repository"] != s.repo.Location() {
+		t.Error("recorded for", recorded)
+	}
 	// A repository without pages can still be named, and nothing asks a rule
 	// for a page or repository that is not there.
 	s.pages = workspacenav.Tabs[*page]{}

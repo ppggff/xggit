@@ -15668,8 +15668,8 @@
     },
     "internal/app/tag_read_result.go:*App.publishTagResult": {
       "kind": "execution",
-      "digest": "441bc4a4031effa201a4a0c2ae4acf893514e578aeb2238cc94c39df98c11bf4",
-      "reason": "合并命令和恢复两个发布入口，先核对；tag.open 自己的提交路径不变，其他经 pageRead.publish；记录访问的条件不变。 Both forms go through the shared publication. The command that opened the page adds its own effect and guard; a failed read reports a failed body for either. Content is installed only inside the publication."
+      "digest": "361c0c6e434ed45b40e8104cb42a42d73f149b235f037114be041d264ed76c23",
+      "reason": "合并命令和恢复两个发布入口，先核对；tag.open 自己的提交路径不变，其他经 pageRead.publish；记录访问的条件不变。 Both forms go through the shared publication. The command that opened the page adds its own effect and guard; a failed read reports a failed body for either. Content is installed only inside the publication. The effects and guard of the opening command are now called commandEffects and commandGuard; the values are the same."
     },
     "internal/app/page_read.go:*App.newPageRead": {
       "kind": "execution",
@@ -15688,8 +15688,8 @@
     },
     "internal/app/page_read.go:*pageRead.publish": {
       "kind": "execution",
-      "digest": "acac488b958c6a2ea999b429d855ff01aa4f58eec7b165a509635399e0f2d14e",
-      "reason": "五条读取共用的提交：有执行时由原任务的内核提交一份回执，失败也有回执但不安装；没有执行时只在成功后安装。 The command that opened a page reports its own effects under its own guard, in the one commit of this function. Before, the tag read committed separately. The checks before it, the installation inside the commit and the failure after it are shared by all reads."
+      "digest": "6bdc3334be144346df9d2e160f53ffc9bccde2769d483240f28fa193edad90ea",
+      "reason": "五条读取共用的提交：有执行时由原任务的内核提交一份回执，失败也有回执但不安装；没有执行时只在成功后安装。 The command that opened a page reports its own effects under its own guard, in the one commit of this function. Before, the tag read committed separately. The checks before it, the installation inside the commit and the failure after it are shared by all reads. The replaced effects and guard are now called commandEffects and commandGuard; a gate allows only the tag read to set them."
     },
     "internal/app/page_read.go:*pageRead.start": {
       "kind": "execution",
@@ -16430,6 +16430,106 @@
       "kind": "execution",
       "digest": "04aa76e8e49bb7e6339597c46ac571ee0dfd9f4bfadccb5c0a038111bb3a0a36",
       "reason": "Pure WCAG arithmetic, moved from the theme editor so that a feature package can use it."
+    },
+    "internal/app/avatars_host.go:*App.avatarLoader": {
+      "kind": "execution",
+      "digest": "b8954b1b25907a0116910731510373cbcbad407decb9526fb0719447d73a06b3",
+      "reason": "Creates the picture loader on first use when pictures are on, the app is open and results can reach the UI, and passes it the current settings and cache folder. With pictures off it returns nothing. It changes no page and starts no request."
+    },
+    "internal/app/avatars_host.go:*App.requestAvatars": {
+      "kind": "execution",
+      "digest": "7f1e1caa06fed09691a6f51da5a71dda39dd4f734b9c9c0b6b3a42ce7122f48a",
+      "reason": "Runs from frame maintenance, not from an event. Without a loader it stops a running lookup of this page; when the page moved to another repository it cancels the old lookup and keeps the slot sequence, so that a late result is dropped. The rules of what to look up are in the avatars package. The one task belongs to the avatar slot of the page and its result is kept only while the page still shows the same repository."
+    },
+    "internal/app/avatars_host.go:*App.stopAvatars": {
+      "kind": "execution",
+      "digest": "e1fc087fdb545d7e30a7360bf2e6f94f458908213a0cf45aa3b64c6a81c2f26d",
+      "reason": "Closes the loader when the app shuts down. It touches no other state."
+    },
+    "internal/app/avatars_host.go:prefs.avatars": {
+      "kind": "execution",
+      "digest": "245c63f98be5b65376c7a793a84f7b68689c59dc8b5efe2db7e93182d5d08cfc",
+      "reason": "Copies the three avatar settings into the value the avatars package reads. Pure."
+    },
+    "internal/app/avatars_host.go:readingPrefs.avatars": {
+      "kind": "execution",
+      "digest": "d94123fd02943a5151bbb0784583dbbeb5d4db1ad5650f7effd61a23e5573e90",
+      "reason": "Copies the three avatar settings of the settings draft into the value the avatars package reads. Pure."
+    },
+    "internal/app/external_host.go:*App.setExternalForeground": {
+      "kind": "execution",
+      "digest": "87399f551d3479576bf45c6f7a11362fe375338949d3b0b7df278a80645fcaf1",
+      "reason": "Lifecycle entry for focus, blur and minimize. It installs the window value for the new state, whose generation makes results of an earlier stay stale, and stops the checks when the window goes away. It submits no command."
+    },
+    "internal/app/external_host.go:*App.stopExternalChecks": {
+      "kind": "execution",
+      "digest": "398dbec4d715c4eb7b5bbb97a6e9bd6952733922f4ceac36983da99c6b271526",
+      "reason": "Stops only the external check slot of each open repository. Reads that a command or a page started are not touched."
+    },
+    "internal/app/external_pages.go:*App.externalDisplay": {
+      "kind": "execution",
+      "digest": "463d1f6d66a5bd3b186c079b4711b7e3f9ad9c21bac37ae9a462e88591770024",
+      "reason": "Names what is on screen from the same focus that the navigation record uses, together with the window generation. It only reads."
+    },
+    "internal/app/external_pages.go:*App.externalPageReadCurrent": {
+      "kind": "execution",
+      "digest": "699c63ecec4f4b9cddf0a5f32e30035bd4930d9fef12ea4df58a107c3b80268d",
+      "reason": "Admission of an automatic page read. A read the user asked for has none and always passes; an automatic one needs the window in front, the same page on screen, no running command and the same page key, so that it never replaces what the user did meanwhile."
+    },
+    "internal/app/external_pages.go:*App.releaseRemovedExternalOwner": {
+      "kind": "execution",
+      "digest": "1d95421016500502490d5febdaf9ed376bca0a80c007744d73718ac953d3dd62",
+      "reason": "Runs when a workspace is installed. If the watched repository is no longer open it stops its check and forgets it; an open owner is left alone."
+    },
+    "internal/app/external_pages.go:*session.externalFailed": {
+      "kind": "execution",
+      "digest": "75aa4e0502c052a0521a0fb64171f50544151d0f9eece41f7f766585c8e8761c",
+      "reason": "Records a failed check in the external state, which sets the next attempt by its own rule. Page content stays as it is."
+    },
+    "internal/app/page_kinds.go:tagShown": {
+      "kind": "execution",
+      "digest": "d2b6aa783466ba54f450d8f61d8ae9bafcfe5341f9efa4499214df07776f8af1",
+      "reason": "Decides when an opened tag page counts as shown: its content is loaded and is the content of the tag the page is for, not of the one it showed before. Pure."
+    },
+    "internal/app/tag_pages.go:*App.rememberTagPage": {
+      "kind": "execution",
+      "digest": "ae61dc73151a25cba509980926a24800afac501ee5f293028f7e005e8e6032f5",
+      "reason": "Adds the tag page to the recent pages with its repository and worktree. Called after the content is published, never while restoring."
+    },
+    "internal/app/tag_pages.go:tagHost.Remember": {
+      "kind": "execution",
+      "digest": "ea75f6328951b3c5b00cb46583e7c396919ac3f72e4cb1fb5bfb1c53fbee062c",
+      "reason": "Adds the page that a command opened to the recent pages. It writes no reading state."
+    },
+    "internal/app/tag_pages.go:tagHost.hold": {
+      "kind": "execution",
+      "digest": "dd861228cad2c91607b614a2d6e0ff14d729607f7e8d4f5deb98fc2cc6e68fd9",
+      "reason": "Pairs a page with the host that found or created it. Pure."
+    },
+    "internal/app/tag_pages.go:tagHost.selectRow": {
+      "kind": "execution",
+      "digest": "2ba507431bb98a20964c5e5adf2e82a621e501dcc86b41c03a369861019225ab",
+      "reason": "Runs inside the commit that opens the tag, and only when the command came from a sidebar row. It rebuilds the rows of the page the command started from and moves the cursor of that page to the same row by key. A row that is gone leaves the cursor; nothing else is written."
+    },
+    "internal/app/tag_pages.go:tagOf": {
+      "kind": "execution",
+      "digest": "9841c4fe1b368d57aae2c49ca782b0095217cd531775e1115619c7966340b561",
+      "reason": "Returns the tag opening that an execution carries, if any. Pure."
+    },
+    "internal/app/tag_pages.go:tagPage.Content": {
+      "kind": "execution",
+      "digest": "27d40029659b35fd2b39210e8d8adf733368bcad356b4ee1fe34576be0716c7a",
+      "reason": "Returns the immutable content of the page. Pure."
+    },
+    "internal/app/tag_pages.go:tagPage.ID": {
+      "kind": "execution",
+      "digest": "2790c345780ef903af2531b4899d2775c839046efa78e362c9fdf9799c2b29cd",
+      "reason": "Returns the identity of the page. Pure."
+    },
+    "internal/app/tag_pages.go:tagPage.Owner": {
+      "kind": "execution",
+      "digest": "2f1d69e2893c6a68af1903f84f4d401e2877f5ca523ceea129d2e18860ba95ea",
+      "reason": "Names the repository, worktree and page of the opened page for the receipt, with the owner fields that the history guard uses. It only reads."
     }
   },
   "commands": {

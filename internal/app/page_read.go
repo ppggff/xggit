@@ -24,14 +24,14 @@ type pageRead struct {
 
 // pageReadResult is what a finished read changes. A failed read installs nothing.
 type pageReadResult struct {
-	body          bodySummary
-	before, after cmdkernel.FactValue
-	opened        []cmdkernel.Effect // Reported instead of the body by the command that opened the page,
-	live          cmdkernel.Guard    // while this still matches.
-	install       func()
-	from          *gitread.Repo // Reported as the repository that was read; the page's current one when nil.
-	restored      *gitread.Repo // Set when the read also proves the saved page's repository.
-	nested        bool          // The page body that owns this read already reports itself.
+	body           bodySummary
+	before, after  cmdkernel.FactValue
+	commandEffects []cmdkernel.Effect // Reported instead of the body by the command that opened the page,
+	commandGuard   cmdkernel.Guard    // while this still matches.
+	install        func()
+	from           *gitread.Repo // Reported as the repository that was read; the page's current one when nil.
+	restored       *gitread.Repo // Set when the read also proves the saved page's repository.
+	nested         bool          // The page body that owns this read already reports itself.
 }
 
 func (a *App) newPageRead(s *session, p *page, slot *cmdexec.Slot, e *cmdexec.Execution) pageRead {
@@ -99,8 +99,8 @@ func (r *pageRead) publish(a *App, v pageReadResult) bool {
 		Before: cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&before), v.before}},
 		After:  cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&after), bodyFact.Of(&v.body), v.after}}}
 	effects, live := []cmdkernel.Effect{fact}, guard
-	if v.opened != nil {
-		effects, live = v.opened, v.live
+	if v.commandEffects != nil {
+		effects, live = v.commandEffects, v.commandGuard
 	}
 	err := r.task.Kernel.Commit(live, effects, func() cmdkernel.StateToken {
 		if ready {

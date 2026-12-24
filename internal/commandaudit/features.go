@@ -1,9 +1,13 @@
 package commandaudit
 
 import (
+	"errors"
 	"go/ast"
 	"go/token"
+	"io/fs"
+	"os"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 )
@@ -66,6 +70,30 @@ const sameAs = "="
 // featureExecution reports the code of features and what they build on. All of
 // it is reviewed, wherever a feature puts its commands and state.
 func featureExecution(rel string) bool { return featureSupport(rel) || featureName(rel) != "" }
+
+// featureSideFiles are the application files that belong to a feature with a
+// package of its own, by the list the structure check keeps. Each function in
+// them is reviewed: what a feature leaves in the application acts for it.
+func featureSideFiles(root string) (map[string]bool, error) {
+	raw, err := os.ReadFile(filepath.Join(root, "internal/structure/files.txt"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	files := map[string]bool{}
+	for line := range strings.Lines(string(raw)) {
+		fields := strings.Fields(line)
+		if len(fields) != 3 || strings.HasPrefix(line, "#") || fields[2] == "split" {
+			continue
+		}
+		if info, err := os.Stat(filepath.Join(root, "internal/feature", fields[1])); err == nil && info.IsDir() {
+			files["internal/app/"+fields[0]] = true
+		}
+	}
+	return files, nil
+}
 
 // A feature declares each command in one feature.NewCommand call, so that its
 // listing, availability and preparation can be reviewed together.

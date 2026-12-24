@@ -19,7 +19,7 @@ var pageReads = map[string]struct {
 	prepare, start, current, publish, install, field string
 	target                                           []string
 }{
-	"internal/app/tag_read_result.go": {"prepareTagRead", "beginTagRead", "tagReadCurrent", "publishTagResult", "", "tagContent",
+	tagReadFile: {"prepareTagRead", "beginTagRead", "tagReadCurrent", "publishTagResult", "", "tagContent",
 		[]string{"sameReadRepository(p.repo, plan.repo)", "p.kind == pagekind.Tag", "p.shownTag() == plan.target"}},
 	"internal/app/blame_result.go": {"beginBlameRead", "beginBlameRead", "blameReadCurrent", "publishBlameResult", "showBlame", "",
 		[]string{"(plan.execution != nil || plan.next.Unverified)", "p.kind == pagekind.Blame", "sameReadRepository(p.repo, plan.repo)", "p.sourceRev == plan.next.Revision", "p.currentPath == plan.next.Path"}},
@@ -30,6 +30,14 @@ var pageReads = map[string]struct {
 	"internal/app/filebody_result.go": {"prepareFileBodyRead", "beginFileBodyRead", "fileBodyReadCurrent", "publishFileBody", "installFileBodyResult", "",
 		[]string{"sameReadComparison(p.repo, plan.repo, plan.comparison, plan.scope)", "fileBodyPoseKey(p) == plan.sourceKey"}},
 }
+
+// A read reports its own body, under the guard it started with. Only the read of
+// a page that a command has just opened answers for that command instead, and
+// then the command's own guard decides whether the result still belongs to it.
+const (
+	tagReadFile = "internal/app/tag_read_result.go"
+	tagReceipt  = "v.commandEffects, v.commandGuard = []cmdkernel.Effect{opening.Loaded(content)}, opening.TaskGuard(p.primaryJob.Seq)"
+)
 
 // pageReadIdentity is what pageRead fixes when a read is prepared or started.
 var pageReadIdentity = []string{"owner", "page", "repo", "slot", "guard", "task", "generation"}
@@ -73,9 +81,16 @@ func pageReadSource(r *Report, rel string, file *ast.File) {
 				if listed && read.install != "" && x.Name == read.install && name != read.install && !(name == read.publish && installFunction(stack)) {
 					issue("installs outside its publication in " + name)
 				}
+			case *ast.KeyValueExpr:
+				if key, ok := x.Key.(*ast.Ident); ok && rel != pageReadFile && (key.Name == "commandEffects" || key.Name == "commandGuard") {
+					issue("replaces the receipt of a read in " + name)
+				}
 			case *ast.AssignStmt:
 				for _, lhs := range x.Lhs {
 					sel, ok := lhs.(*ast.SelectorExpr)
+					if ok && rel != pageReadFile && (sel.Sel.Name == "commandEffects" || sel.Sel.Name == "commandGuard") && !(rel == tagReadFile && name == read.publish && nodePublicationText(x) == tagReceipt) {
+						issue("replaces the receipt of a read in " + name)
+					}
 					if listed && ok && read.field != "" && sel.Sel.Name == read.field && !(name == read.publish && installFunction(stack)) {
 						issue("installs outside its publication in " + name)
 					}
@@ -91,7 +106,7 @@ func pageReadSource(r *Report, rel string, file *ast.File) {
 				"newPageRead": {"owner: s, page: p, repo: p.repo, slot: slot, guard: a.historyOwnerGuard(s, p), execution: e"},
 				"start":       {"previous := r.slot.Seq", "a.runTask(r.execution, parent, r.slot, location, operation, r.resources, cmdkernel.DiscardCanceledRead, work)", "if r.slot.Seq == previous {", "r.generation, r.task = r.slot.Seq, r.slot.Command"},
 				"discard":     {"if r.generation == 0 || r.slot.Seq != r.generation {"},
-				"publish":     {"if r.execution == nil {", "if !ready {", "e, guard := r.execution, r.task.Kernel.Guard", "Before: cmdkernel.Target{Owner: guard.Owner,", "After: cmdkernel.Target{Owner: guard.Owner,", "effects, live := []cmdkernel.Effect{fact}, guard", "effects, live = v.opened, v.live", "r.task.Kernel.Commit(live, effects, "},
+				"publish":     {"if r.execution == nil {", "if !ready {", "e, guard := r.execution, r.task.Kernel.Guard", "Before: cmdkernel.Target{Owner: guard.Owner,", "After: cmdkernel.Target{Owner: guard.Owner,", "effects, live := []cmdkernel.Effect{fact}, guard", "effects, live = v.commandEffects, v.commandGuard", "r.task.Kernel.Commit(live, effects, "},
 			}[name] {
 				if !strings.Contains(nodePublicationText(fn.Body), guard) {
 					issue("guard missing " + name + ": " + guard)

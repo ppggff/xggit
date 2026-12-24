@@ -3,6 +3,8 @@ package commandaudit
 import (
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -106,6 +108,53 @@ func TestFeatureCommandsCannotBypassTheListOrTheDeclaration(t *testing.T) {
 	} {
 		if _, issues := scanFeature(t, map[string]string{tc.file: tc.source}); !strings.Contains(issues, tc.want) {
 			t.Error(tc.file, tc.source, issues)
+		}
+	}
+}
+
+// Every function that a feature leaves in the application is reviewed, also one
+// that no rule recognizes.
+func TestApplicationSideOfAFeatureIsReviewed(t *testing.T) {
+	const helper = "package app\nfunc plain() int { return 1 }\n"
+	r, _ := scanFeature(t, map[string]string{
+		"internal/structure/files.txt": "# list\nsample_host.go sample mount\nsample_pages.go sample coordination\nsample_old.go sample split\nother.go other mount\n",
+		"internal/app/sample_host.go":  helper,
+		"internal/app/sample_pages.go": helper,
+		"internal/app/sample_old.go":   helper,
+		"internal/app/other.go":        helper,
+	})
+	var got []string
+	for _, f := range r.Functions {
+		if strings.HasSuffix(f.Key, ":plain") && f.Boundary != "" {
+			got = append(got, f.Key)
+		}
+	}
+	if want := []string{"internal/app/sample_host.go:plain", "internal/app/sample_pages.go:plain"}; !slices.Equal(got, want) {
+		t.Fatal(got)
+	}
+	root, err := FindRoot(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := featureSideFiles(root)
+	if err != nil || !files["internal/app/tag_pages.go"] || files["internal/app/page_state.go"] {
+		t.Fatal(files, err)
+	}
+}
+
+// A rule that names a file which is gone reviews nothing.
+func TestReviewScopeNamesExistingFiles(t *testing.T) {
+	root, err := FindRoot(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile("audit.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range regexp.MustCompile(`"internal/app/[a-z0-9_]+\.go"`).FindAllString(string(raw), -1) {
+		if _, err := os.Stat(filepath.Join(root, strings.Trim(name, `"`))); err != nil {
+			t.Error(err)
 		}
 	}
 }

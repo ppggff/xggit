@@ -12,6 +12,8 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature/tag"
+	"xggit/internal/pagekind"
+	"xggit/internal/pageview"
 	"xggit/internal/workspacenav"
 )
 
@@ -405,5 +407,45 @@ func TestTagReadForAnotherObjectIsDropped(t *testing.T) {
 		if p.tagContent.Loaded() == change || !change && p.tagContent.Info() != before.Info() {
 			t.Fatal("wrong tag content after its object changed", change, r.Status, r.Error)
 		}
+	}
+}
+
+// A tag opened from the page on screen ends what that page was doing. One opened
+// for a page in the background leaves the page on screen alone.
+func TestOpeningATagStopsOnlyWorkOfThePageOnScreen(t *testing.T) {
+	for _, front := range []bool{true, false} {
+		a, origin, _ := readingFixture(t)
+		name, _ := typedTagFixture(t, a, "annotated")
+		fileSelectionQueue(a)
+		s, stopped := a.current(), map[string]int{}
+		other := newPage(origin.repo, "foreground", pagekind.History)
+		s.pages.Append(other)
+		if !front {
+			s.pages.SelectAt(1)
+		}
+		slot := func(name string) cmdexec.Slot {
+			return cmdexec.Slot{Busy: true, Cancel: func() { stopped[name]++ }}
+		}
+		s.workJob, s.locateJob = slot("work"), slot("locate")
+		a.keyboard.pending = "files"
+		r := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(cmdexec.EncodeArgs(cmdexec.Args{Repository: s.repo.Identity(), Page: origin.id, Target: name}))))
+		if r.Status == "rejected" {
+			t.Fatal(r)
+		}
+		if front != (stopped["work"] == 1 && stopped["locate"] == 1) || front == s.workJob.Busy || front == s.locateJob.Busy || front != (a.keyboard.pending == "") {
+			t.Error("in front", front, stopped, s.workJob.Busy, s.locateJob.Busy, a.keyboard.pending)
+		}
+		s.stop()
+	}
+}
+
+func TestMovingATagPageToItsTopTellsTheComponent(t *testing.T) {
+	_, p, _ := readingFixture(t)
+	q := newPage(p.repo, "Tag", pagekind.Tag)
+	q.tag = q.tag.WithReading(pageview.Reading{X: 3, Y: 40})
+	before := q.tag.Moved()
+	tagTop(q).move()
+	if q.tag.Moved() == before || q.tag.Reading() != (pageview.Reading{X: 3}) {
+		t.Fatal(q.tag.Reading(), before, q.tag.Moved())
 	}
 }
