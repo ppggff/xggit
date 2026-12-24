@@ -101,7 +101,7 @@ func bindFeature[H feature.Host](f feature.Feature[H], host func(availabilityCon
 			if a.closing {
 				return nil, fmt.Errorf("应用正在关闭")
 			}
-			target, err := a.commandTarget(args)
+			target, err := a.commandTarget(d.Needs != feature.NeedsNothing, args)
 			if err != nil {
 				return nil, err
 			}
@@ -160,9 +160,10 @@ func prepareFeatureIntent[H feature.Host](h H, intent feature.Intent[H], invocat
 }
 
 // commandTarget is what a feature's command acts on: the page or repository its
-// arguments name, or the foreground.
-func (a *App) commandTarget(args cmdexec.Args) (availabilityContext, error) {
-	if args.Page == "" && args.Repository == "" {
+// arguments name, or the foreground. Only a command that needs one names it
+// there; for others these arguments mean something of their own.
+func (a *App) commandTarget(needs bool, args cmdexec.Args) (availabilityContext, error) {
+	if !needs || args.Page == "" && args.Repository == "" {
 		target := availabilityContext{App: a, owner: a.current(), args: args}
 		if target.owner != nil {
 			target.page = target.owner.current()

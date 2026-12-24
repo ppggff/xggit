@@ -55,6 +55,27 @@ func TestSelectedRecordIsACopy(t *testing.T) {
 	}
 }
 
+func TestOpenedRecordStaysAsItWasWhenTheListIsReadAgain(t *testing.T) {
+	h := fixture(t)
+	l := &h.engine
+	h.run(t, "diagnostics.select", `{"target":"`+h.key("2")+`"}`)
+	h.run(t, "diagnostics.section", `{"section":"stdout"}`)
+	before, err := l.Text(h.Run())
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries := h.entries()
+	entries[2].Result, entries[2].Detail.Stdout = "changed", []byte("other")
+	l.Adopt(NewSnapshot(h.store.Run(), nil, entries))
+	if e, _ := l.find(h.key("2")); e.Result != "changed" {
+		t.Fatal("the list was not read again")
+	}
+	after, err := l.Text(h.Run())
+	if err != nil || l.record.entry.Result != "ok" || after.Text != before.Text {
+		t.Fatal("the opened record followed the list", l.record.entry.Result, err)
+	}
+}
+
 func TestClosingStopsOnlyItsOwnReading(t *testing.T) {
 	h := fixture(t)
 	l := &h.engine

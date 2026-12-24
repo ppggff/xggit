@@ -354,7 +354,7 @@ func (a *App) applyPanelOpen(e *cmdexec.Execution, v *panelOpenIntent) error {
 	// Release only jobs owned by the dismissed layer, outside the atomic swap.
 	a.releaseCatalogPanelTask(v.catalogClose)
 	if slices.Contains(v.close, "diagnostics") {
-		a.logs.Stop()
+		a.logs.StopReading()
 	}
 	if v.panel == "commands" {
 		if a.commands.panel.id == "ui.state" {

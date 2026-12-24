@@ -92,6 +92,17 @@ func (l *Engine) Stop() {
 	l.follow.Stop()
 }
 
+// StopReading ends what is being read, because another panel takes the place of
+// the console.
+func (l *Engine) StopReading() {
+	l.release()
+	for _, slot := range []*cmdexec.Slot{&l.task, &l.follow} {
+		if slot.Busy {
+			slot.Stop()
+		}
+	}
+}
+
 // Restore installs a saved window. It starts nothing.
 func (l *Engine) Restore(v Saved) {
 	l.Stop()

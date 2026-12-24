@@ -855,7 +855,7 @@ func (a *App) commandFormDisabled(d UICommandSpec) string {
 			return (availabilityContext{App: a, owner: owner, page: p, args: args}).reason(definition)
 		}
 		if owned {
-			target, err := a.commandTarget(args)
+			target, err := a.commandTarget(definition.repository, args)
 			if err != nil {
 				return a.tr(err.Error())
 			}

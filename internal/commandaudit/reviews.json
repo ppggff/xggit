@@ -1077,9 +1077,9 @@
       "reason": "通知关闭目标为当前运行、未过期且实际可见的通知身份，读取不变更通知或故障。 统一管理对话框：Settings auxiliary facts carry the selected management destination, fenced by the existing form session. 关于面板的可见性和代次与其他面板分开投影。 2026-12-24：辅助面板事实的类型移回应用包，计算不变。 关于面板的打开和会话改从 about.State 读取；其余只改名。 Reads whether the update window is open, its session and transaction from the state of the feature. The logs describe their own panel."
     },
     "internal/app/panel_open_commands.go:*App.applyPanelOpen": {
-      "digest": "a7c17e02896d53bb77f2f28cefd52933546de52f7e1571ddccda708426cd3f83",
+      "digest": "8b9c0d4326c49b6854838209926999c783e0bb5035aa406e1697e9f1ad4ac8cc",
       "kind": "command-entry",
-      "reason": "H14：原commands打开执行中的版本文件query焦点延迟请求推进serial，保持已加载picker返回焦点；不是恢复重放或UI自行业务写入。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 统一管理对话框：Selects management destination within formal settings publication; does not reset an open settings draft. 关于只发布自身可见性和代次及清除上次链接错误，保留原面板和草稿。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。 打开关于面板改为换上 WithOpen(true) 的新值，会话和清除失败提示不变；其余只改名。 Opening the update window reads manager, transaction and task from the engine and installs the transaction that was read together with the open window. A running installation still keeps its transaction. Reports what closing the console cancels, hides it inside the commit and stops its reading afterwards. The key of the panel has shown that the slots are still the same."
+      "reason": "H14：原commands打开执行中的版本文件query焦点延迟请求推进serial，保持已加载picker返回焦点；不是恢复重放或UI自行业务写入。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 统一管理对话框：Selects management destination within formal settings publication; does not reset an open settings draft. 关于只发布自身可见性和代次及清除上次链接错误，保留原面板和草稿。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。 打开关于面板改为换上 WithOpen(true) 的新值，会话和清除失败提示不变；其余只改名。 Opening the update window reads manager, transaction and task from the engine and installs the transaction that was read together with the open window. A running installation still keeps its transaction. Reports what closing the console cancels, hides it inside the commit and stops its reading afterwards. The key of the panel has shown that the slots are still the same. The console it replaces ends only the reads that are running; an idle slot keeps its generation, as before the console moved."
     },
     "internal/app/panel_open_commands.go:*App.panelOpenKey": {
       "digest": "256cbfa1ee1b3f5c7a0eeb237dbcb4e031cbe5053ffb9f71d08bcbfe4ad0600f",
@@ -10432,9 +10432,9 @@
       "reason": "G2b2b：内置和用户表单只返回脱离UICommandSpec/参数与合同值，移除缺handler的伪commandDefinition；可执行route留内核。"
     },
     "internal/app/ui_command_panel.go:*App.commandFormDisabled": {
-      "digest": "aba92b65db6fd3d0edc0aa9db13f6354853d11e9af1cb1c9ea65ed38b28c913c",
+      "digest": "79320737f4a52d57faec328d3ba92cffe261c40911453c2954fe763f9c717f35",
       "kind": "execution",
-      "reason": "表单以原仓库、页面实例和已解析参数求可用原因。失效实例拒绝执行，不改变前台。 功能命令的表单按填写的页面或仓库询问规则，并带上已填参数；其他命令走原来的分支。只读，不改状态。 Asks the controller whether a restart is going on."
+      "reason": "表单以原仓库、页面实例和已解析参数求可用原因。失效实例拒绝执行，不改变前台。 功能命令的表单按填写的页面或仓库询问规则，并带上已填参数；其他命令走原来的分支。只读，不改状态。 Asks the controller whether a restart is going on. The form asks the same lookup as the run does, with the need of the command it shows, so both accept the same arguments."
     },
     "internal/app/ui_command_panel.go:commandValuesFor": {
       "digest": "1abc7c5e1b189527ee04087af618be34e6ba994dbd184af2bb9d6c2b3461b29c",
@@ -14613,8 +14613,8 @@
     },
     "internal/app/command_domain_route.go:bindFeature": {
       "kind": "execution",
-      "digest": "6d61a3c070b300d1a21fcaec6e93b44790d53ab86a5808a3c79334b8cb7212da",
-      "reason": "把功能的命令接到现有的正式路线：关闭中先拒绝，准备出目标后由 cmdexec.New 建立执行，再由功能执行；没有目标不能开始，也不建立第二套分派。 规则和准备都用命令指向的仓库、页面取得接口；关闭中仍最先拒绝，目标无效时不进入功能。执行、登记和应用级标志不变。 没有条件的规则在登记时就失败；询问时交出功能自己的参数原文，不再交出解不出功能字段的公共参数表。准备与执行不变。 The route fills the owner for a command that needs a repository, as the removed tag route did, and leaves it empty for one that needs nothing. Building the prepared command moved to prepareFeatureIntent. What a feature prepared decides the route: its own intent, a copy or an export. The target is found before preparation; its owner is passed on only when the command needs one."
+      "digest": "5cb6b57151a02ef33553fe92334d1e36edc91b01d9e00031d94dd3463fbc8452",
+      "reason": "把功能的命令接到现有的正式路线：关闭中先拒绝，准备出目标后由 cmdexec.New 建立执行，再由功能执行；没有目标不能开始，也不建立第二套分派。 规则和准备都用命令指向的仓库、页面取得接口；关闭中仍最先拒绝，目标无效时不进入功能。执行、登记和应用级标志不变。 没有条件的规则在登记时就失败；询问时交出功能自己的参数原文，不再交出解不出功能字段的公共参数表。准备与执行不变。 The route fills the owner for a command that needs a repository, as the removed tag route did, and leaves it empty for one that needs nothing. Building the prepared command moved to prepareFeatureIntent. What a feature prepared decides the route: its own intent, a copy or an export. The target is found before preparation; its owner is passed on only when the command needs one. It tells the lookup whether the command's own definition needs a repository or a page; preparation still follows the lookup."
     },
     "internal/app/command_domain_route.go:featureHandler": {
       "kind": "execution",
@@ -14683,8 +14683,8 @@
     },
     "internal/app/command_domain_route.go:*App.commandTarget": {
       "kind": "execution",
-      "digest": "07d3a5702ecf2fec67893b4ea8e4e102234c67766da2852038f80f87661fdbf3",
-      "reason": "参数写明页面或仓库时用原有的归属查找，找不到就拒绝；没有写明时取前台仓库和页面。只读。 只指明仓库时按仓库取得，不再要求它有当前页面；找不到时拒绝，指明页面时仍按页面标识核对。只取目标，不改状态。"
+      "digest": "fbb3823dbc73de98ac817d45479178dc7a3147a0bbce3e5ba58739a39a6e6a63",
+      "reason": "参数写明页面或仓库时用原有的归属查找，找不到就拒绝；没有写明时取前台仓库和页面。只读。 只指明仓库时按仓库取得，不再要求它有当前页面；找不到时拒绝，指明页面时仍按页面标识核对。只取目标，不改状态。 A command that needs neither a repository nor a page acts in front whatever its arguments are called, so a condition named repository is no longer taken for an open repository; for the others the lookup is unchanged."
     },
     "internal/app/command_domain_route.go:featureOwned": {
       "kind": "execution",
@@ -15178,8 +15178,8 @@
     },
     "internal/app/tag_pages.go:*App.resolveSidebarTag": {
       "kind": "execution",
-      "digest": "876dbf1b68b9b022ce2af94cceff44da47d698fe1dcacc5fe893e440380157f1",
-      "reason": "The row, the current page and the refusal while closing are those of the code it replaces. The preparation is the tag package's; the host carries the row so that the cursor moves in the same receipt. It changes nothing except the hand-over of unfinished input, as before."
+      "digest": "4c5b2e053425b2e5a6790951c12a7d1befb457590b85fc87f74ce6cd4be27bdc",
+      "reason": "The row, the current page and the refusal while closing are those of the code it replaces. The preparation is the tag package's; the host carries the row so that the cursor moves in the same receipt. It changes nothing except the hand-over of unfinished input, as before. It names the repository and page of the session in front explicitly; only the signature of the lookup changed."
     },
     "internal/app/tag_pages.go:*page.savedInputs": {
       "kind": "execution",
@@ -17620,6 +17620,11 @@
       "kind": "execution",
       "digest": "238b396d39ec05785077e63487d7981824b8a54f487d82b6100172ef3eac0ec4",
       "reason": "Checks window, availability, token and record, then lets logconsole decide. The record is only named here; installing it copies it."
+    },
+    "internal/feature/logs/engine.go:*Engine.StopReading": {
+      "kind": "execution",
+      "digest": "48f583654c61ea9d7f594df9875fd4a7647580be75f8e996a50ab39f83542933",
+      "reason": "Releases the store the console follows and cancels only its running slots. It writes no state and publishes nothing; applyPanelOpen calls it after the panel has been replaced."
     }
   },
   "commands": {

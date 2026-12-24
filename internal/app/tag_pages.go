@@ -190,7 +190,7 @@ func (a *App) resolveSidebarTag(args cmdexec.Args) (tag.Host, feature.Intent[tag
 		if a.closing {
 			return nil, nil, nil, fmt.Errorf("应用正在关闭")
 		}
-		target, err := a.commandTarget(cmdexec.Args{Repository: s.repo.Identity(), Page: s.current().id})
+		target, err := a.commandTarget(true, cmdexec.Args{Repository: s.repo.Identity(), Page: s.current().id})
 		if err != nil {
 			return nil, nil, nil, err
 		}

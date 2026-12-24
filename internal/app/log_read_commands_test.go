@@ -66,7 +66,7 @@ func TestDiagnosticReadCoreArchiveFailurePublishesPartialMemoryAndFails(t *testi
 	e, q := startDiagnosticReadCore(t, a, "diagnostics.refresh")
 	r := waitReadLifecycle(t, a, q, executionResult(e))
 	data := r.Data.(logs.ReadResult)
-	if r.Status != "failed" || r.Error.Code != "log_read_failed" || !data.Refreshed || data.Complete || data.Records == 0 || len(presentationFacts(r, "log.snapshot.partial")) != 1 || len(presentationFacts(r, "log.snapshot.loaded")) != 0 || logState(a).Error == "" {
+	if r.Status != "failed" || r.Error.Code != "log_read_failed" || !data.Refreshed || data.Complete || data.Records == 0 || len(presentationFacts(r, "log.snapshot.partial")) != 1 || len(presentationFacts(r, "log.snapshot.loaded")) != 0 || logState(a).Error == "" || r.Tasks[0].Status != "content-error" {
 		t.Fatal("partial archive read invented full success or discarded actual memory", r.Status, r.Error, data)
 	}
 }
