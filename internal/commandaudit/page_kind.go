@@ -65,7 +65,7 @@ func checkPageKinds(r *Report, packages []*appsource.Package) {
 							issue("written as text " + x.Value)
 						}
 					case *ast.SwitchStmt:
-						if x.Tag != nil && isPageKind(pkg.Info.TypeOf(x.Tag)) && !table {
+						if !table && choosesPageKind(pkg.Info, x) {
 							issue("branches outside its table")
 						}
 					case *ast.CompositeLit:
@@ -99,11 +99,29 @@ func pageKindAsText(info *types.Info, x *ast.BinaryExpr) bool {
 	if x.Op != token.EQL && x.Op != token.NEQ {
 		return false
 	}
-	for _, side := range []ast.Expr{x.X, x.Y} {
-		call, ok := ast.Unparen(side).(*ast.CallExpr)
-		if ok && len(call.Args) == 1 && info.Types[call.Fun].IsType() && isPageKind(info.TypeOf(call.Args[0])) {
-			return true
+	return convertsPageKind(info, x.X) || convertsPageKind(info, x.Y)
+}
+
+// convertsPageKind reports a kind that is turned into another type.
+func convertsPageKind(info *types.Info, e ast.Expr) bool {
+	call, ok := ast.Unparen(e).(*ast.CallExpr)
+	return ok && len(call.Args) == 1 && info.Types[call.Fun].IsType() && isPageKind(info.TypeOf(call.Args[0]))
+}
+
+// choosesPageKind reports a switch over the kind, also over what the kind was
+// converted to, and one without a tag that compares it in two cases or more.
+func choosesPageKind(info *types.Info, x *ast.SwitchStmt) bool {
+	if x.Tag != nil {
+		return isPageKind(info.TypeOf(x.Tag)) || convertsPageKind(info, x.Tag)
+	}
+	compared := 0
+	for _, stmt := range x.Body.List {
+		for _, e := range stmt.(*ast.CaseClause).List {
+			if v, ok := ast.Unparen(e).(*ast.BinaryExpr); ok && v.Op == token.EQL && (isPageKind(info.TypeOf(v.X)) || isPageKind(info.TypeOf(v.Y))) {
+				compared++
+				break
+			}
 		}
 	}
-	return false
+	return compared > 1
 }

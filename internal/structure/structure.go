@@ -372,7 +372,9 @@ func Outside(table []Field, fileOwner map[string]string, host *appsource.Package
 
 // CheckValues finds code that changes a value struct in place: a write into
 // one of its fields outside its methods, a pointer to the value, or a method
-// that receives one.
+// that receives one. A method may write into its own copy, but not into what
+// the copy shares with the original, and its result must be used. A slice or
+// map that is given another name first is not followed.
 func CheckValues(host *appsource.Package) []string {
 	var issues []string
 	owned := map[types.Object]string{}
@@ -394,10 +396,13 @@ func CheckValues(host *appsource.Package) []string {
 			issues = append(issues, fmt.Sprintf("%s:%d %s", name, host.FileSet.Position(n.Pos()).Line, what))
 		}
 		for _, decl := range file.Decls {
-			own := ""
+			own, self := "", types.Object(nil)
 			if fn, ok := decl.(*ast.FuncDecl); ok && fn.Recv != nil {
 				recv := host.Info.TypeOf(fn.Recv.List[0].Type)
 				own = valueType(recv)
+				if names := fn.Recv.List[0].Names; own != "" && len(names) == 1 {
+					self = host.Info.Defs[names[0]]
+				}
 				if p, ok := recv.(*types.Pointer); ok && valueType(p.Elem()) != "" {
 					report(fn, "changes "+valueType(p.Elem())+" through a pointer: "+fn.Name.Name)
 				}
@@ -405,6 +410,9 @@ func CheckValues(host *appsource.Package) []string {
 			ast.PreorderStack(decl, nil, func(n ast.Node, stack []ast.Node) bool {
 				if unary, ok := n.(*ast.UnaryExpr); ok && unary.Op == token.AND && valueType(host.Info.TypeOf(unary.X)) != "" {
 					report(unary, "points to "+valueType(host.Info.TypeOf(unary.X)))
+				}
+				if call := unused(n); call != nil && valueType(host.Info.TypeOf(call)) != "" {
+					report(call, "drops the changed "+valueType(host.Info.TypeOf(call)))
 				}
 				sel, ok := n.(*ast.SelectorExpr)
 				if !ok {
@@ -415,7 +423,7 @@ func CheckValues(host *appsource.Package) []string {
 					return true
 				}
 				for _, v := range selected(s) {
-					if value := owned[v]; value != "" && value != own && (writes(host.Info, sel, stack) || s.Kind() == types.MethodVal && changes(s)) {
+					if value := owned[v]; value != "" && !(value == own && copied(host.Info, sel, stack, self)) && (writes(host.Info, sel, stack) || s.Kind() == types.MethodVal && changes(s)) {
 						report(sel, "writes "+value+"."+v.Name()+" in place")
 						break
 					}
@@ -426,6 +434,59 @@ func CheckValues(host *appsource.Package) []string {
 	}
 	slices.Sort(issues)
 	return issues
+}
+
+// unused is the call whose result n throws away.
+func unused(n ast.Node) *ast.CallExpr {
+	var e ast.Expr
+	switch n := n.(type) {
+	case *ast.ExprStmt:
+		e = n.X
+	case *ast.AssignStmt:
+		if name, ok := n.Lhs[0].(*ast.Ident); ok && name.Name == "_" && len(n.Lhs) == 1 && len(n.Rhs) == 1 {
+			e = n.Rhs[0]
+		}
+	}
+	call, _ := e.(*ast.CallExpr)
+	return call
+}
+
+// copied reports whether a write at one of the fields of self stays in the
+// copy that the method has: no slice, map or pointer lies on the way.
+func copied(info *types.Info, at ast.Expr, stack []ast.Node, self types.Object) bool {
+	for e := at; ; {
+		sel, ok := e.(*ast.SelectorExpr)
+		if !ok {
+			name, _ := e.(*ast.Ident)
+			if name == nil || self == nil || info.Uses[name] != self {
+				return false
+			}
+			break
+		}
+		e = ast.Unparen(sel.X)
+	}
+	expr := at
+	for _, parent := range slices.Backward(stack) {
+		shared := func() bool {
+			switch info.TypeOf(expr).Underlying().(type) {
+			case *types.Slice, *types.Map, *types.Pointer:
+				return true
+			}
+			return false
+		}
+		switch p := parent.(type) {
+		case *ast.SelectorExpr, *ast.IndexExpr, *ast.StarExpr, *ast.CallExpr:
+			if shared() {
+				return false
+			}
+			expr = p.(ast.Expr)
+		case *ast.ParenExpr:
+			expr = p
+		default:
+			return true
+		}
+	}
+	return true
 }
 
 // selected lists the fields a selection passes through, embedded ones included.

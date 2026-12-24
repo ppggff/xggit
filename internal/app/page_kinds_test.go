@@ -2,6 +2,7 @@ package app
 
 import (
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -13,24 +14,25 @@ import (
 func TestPageBehaviorTable(t *testing.T) {
 	fields := reflect.TypeFor[pageBehavior]()
 	for kind, want := range map[pagekind.Kind]string{
-		pagekind.History:  "ready settled details target top view refresh restore",
-		pagekind.File:     "ready settled details locator top view refresh restore",
-		pagekind.Revision: "ready settled details target revive reopen top view refresh restore",
-		pagekind.Working:  "settled details target top view refresh restore",
-		pagekind.Compare:  "settled details target revive reopen top view refresh restore",
-		pagekind.Stash:    "settled details target view refresh restore",
-		pagekind.Artifact: "settled target view refresh restore",
-		pagekind.Search:   "ready settled details target revive reopen top view refresh restore",
-		pagekind.Blame:    "ready settled locator top view refresh restore",
-		pagekind.Tag:      "ready settled target revive reopen top view refresh restore",
-		pagekind.Todo:     "settled details top view refresh restore",
-		pagekind.Commit:   "settled view refresh restore",
-		"later":           "settled view refresh restore",
+		pagekind.History:  "ready=historyReady settled=historySettled details=commitHasDetails target=queryTarget top=historyTop view=detailView refresh=refreshHistoryPage restore=restoreHistoryPage",
+		pagekind.File:     "ready=historyReady settled=historySettled details=commitHasDetails locator=fileLocator top=historyTop view=detailView refresh=refreshHistoryPage restore=restoreHistoryPage",
+		pagekind.Revision: "ready=historyReady settled=historySettled details=commitHasDetails target=queryTarget revive=reviveRevision reopen=reopenRevision top=historyTop view=detailView refresh=refreshHistoryPage restore=restoreHistoryPage",
+		pagekind.Working:  "settled=detailSettled details=hasFileRoots target=workingTarget top=filesTop view=detailView refresh=refreshDetailPage restore=restoreDetailPage",
+		pagekind.Compare:  "settled=detailSettled details=comparisonHasDetails target=comparisonTarget revive=reviveComparison reopen=reopenComparison top=filesTop view=detailView refresh=refreshDetailPage restore=restoreDetailPage",
+		pagekind.Stash:    "settled=detailSettled details=hasFileRoots target=stashTarget view=detailView refresh=refreshDetailPage restore=restoreDetailPage",
+		pagekind.Artifact: "settled=hasSource target=artifactTarget view=artifactPageView refresh=refreshArtifactPage restore=restoreArtifactPage",
+		pagekind.Search:   "ready=searchReady settled=primaryCompleted details=hasMatches target=searchTarget revive=reviveSearch reopen=reopenSearch top=searchTop view=matchesView refresh=refreshSearchPage restore=restoreSearchPage",
+		pagekind.Blame:    "ready=blameShown settled=blameShown locator=blameLocator top=blameTop view=blameView refresh=refreshBlamePage restore=restoreDetailPage",
+		pagekind.Tag:      "ready=tagPayloadReady settled=hasTag target=tagTarget revive=reviveTag reopen=reopenTag top=tagTop view=tagView refresh=refreshTagPage restore=restoreTagPage",
+		pagekind.Todo:     "settled=todoSettled details=todoHasDetails top=todoTop view=todoPageView refresh=refreshTodoPage restore=restoreTodoPage",
+		pagekind.Commit:   "settled=detailSettled view=detailView refresh=refreshDetailPage restore=restoreDetailPage",
+		"later":           "settled=detailSettled view=detailView refresh=refreshDetailPage restore=restoreDetailPage",
 	} {
 		v, has := reflect.ValueOf(behaviorOf(kind)), []string{}
 		for i := range fields.NumField() {
-			if !v.Field(i).IsNil() {
-				has = append(has, fields.Field(i).Name)
+			if f := v.Field(i); !f.IsNil() {
+				name := runtime.FuncForPC(f.Pointer()).Name()
+				has = append(has, fields.Field(i).Name+"="+name[strings.LastIndex(name, ".")+1:])
 			}
 		}
 		if got := strings.Join(has, " "); got != want {

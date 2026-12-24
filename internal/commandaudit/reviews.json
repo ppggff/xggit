@@ -4787,9 +4787,9 @@
       "reason": "建页与复用共用原执行的前台焦点检查，仍只在 page.created 回执中安装新页。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。"
     },
     "internal/app/navigator_recent_typed.go:*App.rebuildRecentTypedPage": {
-      "digest": "33cce2079b2c6a3fbd5c65769df5f8cac2fc88eda0c3aaae21920a4bcc2ca947",
+      "digest": "ebde7300df94ad104494ac4e134dd9e098a1dd240fceb20a37368f5f00c5f6b5",
       "kind": "execution",
-      "reason": "在原记录、来源选择和目标仍有效时复用或发布，重建页必须符合统一身份。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。 读取函数由类型表按访问记录的类型给出，任务名、重新校验和发布条件不变；能走到这里的类型已由重建条件限定。 The label of a recent version page replaces the title in the same initialisation, before the target is compared with the captured one."
+      "reason": "在原记录、来源选择和目标仍有效时复用或发布，重建页必须符合统一身份。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。 读取函数由类型表按访问记录的类型给出，任务名、重新校验和发布条件不变；能走到这里的类型已由重建条件限定。 The label of a recent version page replaces the title in the same initialisation, before the target is compared with the captured one. 2026-12-24：读取前先核对这一类型有重建函数，没有就以原来的说明结束，不再依赖较早的重建条件。读取、重新校验、发布条件和写入不变。"
     },
     "internal/app/read_lifecycle.go:*App.activateLifecyclePage": {
       "digest": "1c0fee47ea9fa3c97cfe9a1857ab28f0e607fba95ed3d72e72ce219cd2110a98",

@@ -201,7 +201,7 @@ func auditReadingFunc(name string, fn *ast.FuncDecl) []string {
 			if method == "withTarget" && name != "reading_model.go" {
 				bad = append(bad, "writes reading scope outside model")
 			}
-			if method == "newPage" && len(x.Args) > 2 && literal(x.Args[2]) == "compare" && key != "reading_load.go:newReadingPage" {
+			if method == "newPage" && len(x.Args) > 2 && callName(x.Args[2]) == "pagekind.Compare" && key != "reading_load.go:newReadingPage" {
 				bad = append(bad, "constructs comparison outside model")
 			}
 			switch key {
@@ -302,7 +302,7 @@ func TestReadingArchitectureRejectsBypasses(t *testing.T) {
 		{"cli_history_search.go", `func editTerms(){ts[i].Or = true}`},
 		{"history_terms.go", `func applyTermEdit(){parseHistoryExpression(); appendHistoryTerms(); terms[i].Or = true}`},
 		{"history_scan.go", `func advanceHistoryScan(){MatchTerms();locateMembership();ownsLocateScan();checkAction();listFindStep();applyLocateMove()}`},
-		{"another.go", `func other(){newPage(r,title,"compare")}`},
+		{"another.go", `func other(){newPage(r,title,pagekind.Compare)}`},
 		{"another.go", `func other(){p.SinglePath,p.Side=name,1}`},
 		{"another.go", `func other(){p.ReadingTarget=next}`},
 		{"cli_ui_show.go", `func readCLIShow(){v.prepare();repo.ChangedPaths(ctx,c)}`},

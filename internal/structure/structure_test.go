@@ -234,6 +234,7 @@ import "xggit/internal/target"
 type pageState struct { mode int; repo *target.Repo; target.Target }
 type page struct { pageState; row int }
 func (s pageState) withMode(mode int) pageState { s.mode = mode; return s }
+func (s pageState) withPath(path string) pageState { s.Target.Path, s.Names = path, append([]string(nil), s.Names...); s.Clear(); return s }
 `)
 	for source, want := range map[string]string{
 		`func f(p *page) { p.pageState = p.withMode(1); p.row++; p.repo.Read() }`:       "",
@@ -249,6 +250,12 @@ func (s pageState) withMode(mode int) pageState { s.mode = mode; return s }
 		`func f(p *page) *pageState { return &p.pageState }`:                            "app.go:2 points to pageState",
 		`func f(p *page) { s := p.pageState; s.mode = 1; p.pageState = s }`:             "app.go:2 writes pageState.mode in place",
 		`func (s *pageState) setMode() { s.mode = 1 }`:                                  "app.go:2 changes pageState through a pointer: setMode; app.go:2 writes pageState.mode in place",
+		`func (s pageState) withMark(p *page) { p.mode = 1 }`:                           "app.go:2 writes pageState.mode in place",
+		`func (s pageState) withName() pageState { s.Names[0] = "x"; return s }`:        "app.go:2 writes pageState.Target in place",
+		`func (s pageState) withNone() pageState { clear(s.Names); return s }`:          "app.go:2 writes pageState.Target in place",
+		`func (s pageState) withHead() pageState { s.repo.Head = ""; return s }`:        "app.go:2 writes pageState.repo in place",
+		`func f(p *page) { p.withMode(1) }`:                                             "app.go:2 drops the changed pageState",
+		`func f(p *page) { _ = p.withMode(1) }`:                                         "app.go:2 drops the changed pageState",
 		`func (p *page) read() { p.row = 1; (*page).read(p); for p.mode = range 2 {} }`: "app.go:2 writes pageState.mode in place",
 	} {
 		write("internal/app/app.go", "package app\n"+source+"\n")

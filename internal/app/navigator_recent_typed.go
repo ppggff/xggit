@@ -100,7 +100,11 @@ func (a *App) rebuildRecentTypedPage(e *cmdexec.Execution, s *session, v navVisi
 		if fresh.Identity() != v.Common {
 			return nil, fmt.Errorf("仓库身份已变化，原页面保持")
 		}
-		initialize, err := behaviorOf(v.PageKind).reopen(a, ctx, fresh, v.PageTarget, historyPolicy)
+		reopen := behaviorOf(v.PageKind).reopen
+		if reopen == nil {
+			return nil, fmt.Errorf("此类最近页面暂不支持重建")
+		}
+		initialize, err := reopen(a, ctx, fresh, v.PageTarget, historyPolicy)
 		if err != nil {
 			return nil, err
 		}
