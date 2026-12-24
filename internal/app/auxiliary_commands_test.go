@@ -52,9 +52,9 @@ func TestAuxiliaryFormSelectionBatchDraftAndDetachedFacts(t *testing.T) {
 	if strings.Contains(string(raw), "尚未提交") {
 		t.Fatal("draft retained in facts")
 	}
-	facts[0].After.Auxiliary.CommandID = "mutated"
+	auxiliaryFact.In(facts[0].After).CommandID = "mutated"
 	again, _ := a.UICommandResult(r.RequestID)
-	if presentationFacts(again, "command.form.applied")[0].After.Auxiliary.CommandID != "code.search" {
+	if auxiliaryFact.In(presentationFacts(again, "command.form.applied")[0].After).CommandID != "code.search" {
 		t.Fatal("fact aliases")
 	}
 	before := a.UIState()
@@ -154,7 +154,7 @@ func TestAuxiliarySettingsCloseCancelsPendingApplyAndRejectsLateCallback(t *test
 	session := a.settingsSession
 	closed := auxiliaryRun(t, a, "panel.close", uiCommandArgs{Panel: "settings"})
 	fs := presentationFacts(closed, "panel.closed")
-	if a.settings || a.git.job.busy || a.git.job.seq != generation+1 || a.settingsSession != session+1 || len(fs) != 1 || fs[0].After.Auxiliary.ProbeRunning {
+	if a.settings || a.git.job.busy || a.git.job.seq != generation+1 || a.settingsSession != session+1 || len(fs) != 1 || auxiliaryFact.In(fs[0].After).ProbeRunning {
 		t.Fatal("close didn't cancel probe", closed)
 	}
 	installSettingsViewFixture(a)

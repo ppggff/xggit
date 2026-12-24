@@ -17,11 +17,11 @@ type textReaderIntent struct {
 	failure   error
 }
 
-func textReaderFact(m *readerMount, view readingcontrol.TextView, mode string) *cmdkernel.Reader {
+func textReaderFact(m *readerMount, view readingcontrol.TextView, mode string) *readerSummary {
 	r := readingcontrol.CloneReading(view.Reading)
 	r.X, r.Y, r.AnchorLine, r.AnchorOffset = 0, 0, 0, 0
 	r.GoToOrigin = nil
-	return &cmdkernel.Reader{Scope: m.args.Scope, Source: m.args.Source, Side: m.args.Target, Identity: m.identity, Mode: mode, StateKey: cmdkernel.Key(r), FindOpen: r.FindOpen, GoToOpen: r.GoToOpen, LineCount: view.LineCount}
+	return &readerSummary{Scope: m.args.Scope, Source: m.args.Source, Side: m.args.Target, Identity: m.identity, Mode: mode, StateKey: cmdkernel.Key(r), FindOpen: r.FindOpen, GoToOpen: r.GoToOpen, LineCount: view.LineCount}
 }
 
 func (a *App) resolveTextReader(m *readerMount, args uiCommandArgs) (*readerIntent, error) {
@@ -34,8 +34,8 @@ func (a *App) resolveTextReader(m *readerMount, args uiCommandArgs) (*readerInte
 		return nil, failure
 	}
 	v := &readerIntent{args: args, text: &textReaderIntent{text: m.text, beforeKey: cmdkernel.Key(before), after: after, failure: failure}}
-	v.before = cmdkernel.Target{Reader: textReaderFact(m, m.text.View(before), args.Mode)}
-	v.after = cmdkernel.Target{Reader: textReaderFact(m, m.text.View(after), args.Mode)}
+	v.before = cmdkernel.Target{Facts: cmdkernel.Facts{readerFact.Of(textReaderFact(m, m.text.View(before), args.Mode))}}
+	v.after = cmdkernel.Target{Facts: cmdkernel.Facts{readerFact.Of(textReaderFact(m, m.text.View(after), args.Mode))}}
 	frozen := m.args
 	frozen.ProjectionToken = m.identity
 	v.mountArgs = frozen

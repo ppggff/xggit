@@ -97,16 +97,16 @@ func sequenceOutputs(result UICommandResult) map[string]string {
 		if t.Path != "" {
 			out["path"] = t.Path
 		}
-		if t.Lifecycle != nil {
-			if t.Lifecycle.PageID != "" {
-				out["page"] = t.Lifecycle.PageID
+		if lifecycleFact.In(t) != nil {
+			if lifecycleFact.In(t).PageID != "" {
+				out["page"] = lifecycleFact.In(t).PageID
 			}
-			if t.Lifecycle.Repository != "" {
-				out["repository"] = t.Lifecycle.Repository
+			if lifecycleFact.In(t).Repository != "" {
+				out["repository"] = lifecycleFact.In(t).Repository
 			}
 		}
-		if t.Workspace != nil {
-			out["repository"], out["page"] = t.Workspace.ActiveRepository, t.Workspace.ActivePage
+		if workspaceFact.In(t) != nil {
+			out["repository"], out["page"] = workspaceFact.In(t).ActiveRepository, workspaceFact.In(t).ActivePage
 		}
 		if t.CursorOID != "" {
 			out["commit"] = t.CursorOID
@@ -136,17 +136,17 @@ func (a *App) captureSequenceContext(r *commandSequenceRun, receipt cmdkernel.Re
 	for _, effect := range receipt.Effects {
 		t := effect.After
 		repository, pageID := t.Owner.RepoIdentity, t.DestinationPageID
-		if t.Lifecycle != nil {
-			if t.Lifecycle.PageID != "" {
-				pageID = t.Lifecycle.PageID
+		if lifecycleFact.In(t) != nil {
+			if lifecycleFact.In(t).PageID != "" {
+				pageID = lifecycleFact.In(t).PageID
 			}
-			if t.Lifecycle.Repository != "" {
-				repository = t.Lifecycle.Repository
+			if lifecycleFact.In(t).Repository != "" {
+				repository = lifecycleFact.In(t).Repository
 			}
 		}
-		explicitWorkspace := t.Workspace != nil && t.Workspace.ActivePage != "" && t.Workspace.RepositoryOpen
+		explicitWorkspace := workspaceFact.In(t) != nil && workspaceFact.In(t).ActivePage != "" && workspaceFact.In(t).RepositoryOpen
 		if explicitWorkspace {
-			repository, pageID = t.Workspace.ActiveRepository, t.Workspace.ActivePage
+			repository, pageID = workspaceFact.In(t).ActiveRepository, workspaceFact.In(t).ActivePage
 		}
 		if pageID == "" {
 			continue

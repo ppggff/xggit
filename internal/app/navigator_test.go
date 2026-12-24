@@ -449,7 +449,7 @@ func TestWorkspaceNavigatorEnterMatchesExplicitPageActivation(t *testing.T) {
 	auxiliaryRun(t, a, "repo.activate", uiCommandArgs{Repository: a.repositoryCommandKey(first)})
 	direct := auxiliaryRun(t, a, "page.activate", uiCommandArgs{Page: target.id})
 	facts := presentationFacts(direct, "page.activated")
-	if keyboard == nil || len(facts) != 1 || *keyboard.Before.Workspace != *facts[0].Before.Workspace || *keyboard.After.Workspace != *facts[0].After.Workspace {
+	if keyboard == nil || len(facts) != 1 || *workspaceFact.In(keyboard.Before) != *workspaceFact.In(facts[0].Before) || *workspaceFact.In(keyboard.After) != *workspaceFact.In(facts[0].After) {
 		t.Fatal("keyboard and public command disagree", keyboard, direct)
 	}
 }

@@ -37,16 +37,16 @@ func TestClipboardCommandFrozenOwnerMetadataAndNoPayloadRetention(t *testing.T) 
 			t.Fatal(kind, "clipboard differs")
 		}
 		facts := presentationFacts(r, "clipboard.written")
-		if len(facts) != 1 || facts[0].After.Clipboard.Bytes != len(want) || facts[0].After.Owner.PageID != p.id || r.Target.Clipboard.Kind != kind {
+		if len(facts) != 1 || clipboardFact.In(facts[0].After).Bytes != len(want) || facts[0].After.Owner.PageID != p.id || clipboardFact.In(*r.Target).Kind != kind {
 			t.Fatal(kind, r)
 		}
 		e := a.commands.executions[r.RequestID]
 		if clipboardOf(e).text != "" || clipboardOf(e).owner != nil || clipboardOf(e).page != nil {
 			t.Fatal("terminal payload retained")
 		}
-		facts[0].After.Clipboard.Kind = "mutated"
+		clipboardFact.In(facts[0].After).Kind = "mutated"
 		cached, _ := a.UICommandResult(r.RequestID)
-		if presentationFacts(cached, "clipboard.written")[0].After.Clipboard.Kind != kind {
+		if clipboardFact.In(presentationFacts(cached, "clipboard.written")[0].After).Kind != kind {
 			t.Fatal("fact aliases")
 		}
 	}
@@ -98,7 +98,7 @@ func TestClipboardCommandRejectsStaleTargetsAndCopiesLargeArtifact(t *testing.T)
 	p.raw = []byte(strings.Repeat("diff 日本語\n", 20000))
 	setBodySourceFixture(p, textCode("change.body", p.raw))
 	r := copyRun(t, a, uiCommandArgs{Kind: "artifact"})
-	if tt.Clipboard() != string(p.raw) || r.Target.Clipboard.Bytes != len(p.raw) {
+	if tt.Clipboard() != string(p.raw) || clipboardFact.In(*r.Target).Bytes != len(p.raw) {
 		t.Fatal("artifact truncated")
 	}
 	rbytes, _ := json.Marshal(r)

@@ -21,13 +21,13 @@ func TestSSHOpenCompletionSavesAndClosesOnlyAlongActualExecution(t *testing.T) {
 	if lifecycleOf(a.commands.executions[result.RequestID]).sshOpen != nil {
 		t.Fatal("terminal retained endpoint/owner completion plan")
 	}
-	fact := presentationFacts(result, "ssh.connection.saved")[0].After.SSHConnection
+	fact := sshConnectionFact.In(presentationFacts(result, "ssh.connection.saved")[0].After)
 	if fact == nil || !fact.Exists || fact.Key == "" || fact.Endpoint == "" {
 		t.Fatal("saved connection fact missing actual identity")
 	}
 	fact.Key = "mutated"
 	again, _ := a.UICommandResult(result.RequestID)
-	if presentationFacts(again, "ssh.connection.saved")[0].After.SSHConnection.Key == "mutated" {
+	if sshConnectionFact.In(presentationFacts(again, "ssh.connection.saved")[0].After).Key == "mutated" {
 		t.Fatal("fact leaked writable payload")
 	}
 }

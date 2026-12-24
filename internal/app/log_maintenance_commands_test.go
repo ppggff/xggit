@@ -95,10 +95,10 @@ func TestDiagnosticMaintenanceAllCommitsRealEffectsAndKeepsOtherState(t *testing
 		t.Fatal("missing actual file/snapshot facts")
 	}
 	for _, fact := range facts {
-		if fact.After.LogMaintenance.StoreRun != s.Run() || fact.After.LogMaintenance.BeforeBytes <= 0 || fact.After.LogMaintenance.AfterBytes != 0 {
+		if logMaintenanceFact.In(fact.After).StoreRun != s.Run() || logMaintenanceFact.In(fact.After).BeforeBytes <= 0 || logMaintenanceFact.In(fact.After).AfterBytes != 0 {
 			t.Fatal("wrong maintenance fact", fact)
 		}
-		if _, err := os.Stat(filepath.Join(dir, fact.After.LogMaintenance.File)); !os.IsNotExist(err) {
+		if _, err := os.Stat(filepath.Join(dir, logMaintenanceFact.In(fact.After).File)); !os.IsNotExist(err) {
 			t.Fatal("claimed deletion did not occur", err)
 		}
 	}
@@ -109,10 +109,10 @@ func TestDiagnosticMaintenanceAllCommitsRealEffectsAndKeepsOtherState(t *testing
 	if !bytes.Equal(prefs, after) || len(a.actions.Snapshot()) == 0 || auxiliaryOf(a.commands.executions[r.RequestID]).logMaintenance != nil {
 		t.Fatal("maintenance changed settings/history or retained authority")
 	}
-	got.Target.LogMaintenance.StoreRun = "mutated"
-	facts[0].After.LogMaintenance.File = "mutated"
+	logMaintenanceFact.In(*got.Target).StoreRun = "mutated"
+	logMaintenanceFact.In(facts[0].After).File = "mutated"
 	cached := mustUICommandResult(t, a, r.RequestID)
-	if cached.Target.LogMaintenance.StoreRun != s.Run() || presentationFacts(cached, "log.file.removed")[0].After.LogMaintenance.File == "mutated" {
+	if logMaintenanceFact.In(*cached.Target).StoreRun != s.Run() || logMaintenanceFact.In(presentationFacts(cached, "log.file.removed")[0].After).File == "mutated" {
 		t.Fatal("maintenance result aliases writable facts")
 	}
 	_, finish := s.Begin(t.Context(), "", "git", "show")
@@ -155,7 +155,7 @@ func TestDiagnosticMaintenanceExpiredUsesActualRewriteAndNoopHasNoFakeFileFact(t
 		}
 		facts := presentationFacts(got, "log.file.rewritten")
 		if attempt == 0 {
-			if len(facts) != 1 || facts[0].After.LogMaintenance.File != "read-1.jsonl" || facts[0].After.LogMaintenance.BeforeBytes != int64(len(raw)) || facts[0].After.LogMaintenance.AfterBytes != int64(len(recentRaw)+1) {
+			if len(facts) != 1 || logMaintenanceFact.In(facts[0].After).File != "read-1.jsonl" || logMaintenanceFact.In(facts[0].After).BeforeBytes != int64(len(raw)) || logMaintenanceFact.In(facts[0].After).AfterBytes != int64(len(recentRaw)+1) {
 				t.Fatal("rewrite did not describe actual bytes", facts)
 			}
 		} else if result.Files != 0 || len(facts) != 0 || len(presentationFacts(got, "log.file.removed")) != 0 {
@@ -192,7 +192,7 @@ func TestDiagnosticMaintenancePartialCommitKeepsActualPrefix(t *testing.T) {
 	got := settleDiagnosticMaintenance(t, a, q, r.RequestID)
 	result := got.Data.(diagnosticMaintenanceResult)
 	files := presentationFacts(got, "log.file.removed")
-	if got.Status != "failed" || got.Error.Code != "log_maintenance_failed" || result.Complete || !result.MemoryCleared || result.Files != 1 || len(files) != 1 || files[0].After.LogMaintenance.File != "read-2.jsonl" || len(presentationFacts(got, "log.memory.cleared")) != 1 || !result.Refreshed || result.SnapshotComplete || a.diagnostic.failure != "clear-failed" || len(s.Snapshot()) != 0 {
+	if got.Status != "failed" || got.Error.Code != "log_maintenance_failed" || result.Complete || !result.MemoryCleared || result.Files != 1 || len(files) != 1 || logMaintenanceFact.In(files[0].After).File != "read-2.jsonl" || len(presentationFacts(got, "log.memory.cleared")) != 1 || !result.Refreshed || result.SnapshotComplete || a.diagnostic.failure != "clear-failed" || len(s.Snapshot()) != 0 {
 		t.Fatal("partial maintenance reported false success or lost prefix", got.Status, got.Error, result)
 	}
 	if _, err := os.Stat(first); !os.IsNotExist(err) {

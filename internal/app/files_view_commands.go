@@ -11,6 +11,8 @@ import (
 	"xggit/internal/stdwidgets"
 )
 
+var fileTreeFact = cmdkernel.NewFact[filelist.Summary](400, "fileTree")
+
 // filesTarget is the part every files.* request shares.
 type filesTarget struct {
 	Repository      string `json:"repository,omitempty"`
@@ -226,7 +228,7 @@ func (a *App) newFilesViewExecution(result UICommandResult, v *filesViewIntent) 
 		}
 	}
 	desired := v.change.Apply(v.page.fileOptions).Summary(v.mode == 1)
-	target := cmdkernel.Target{Owner: v.guard.Owner, ObjectIDs: []string{v.comparison.Old, v.comparison.New}, FileTree: &desired}
+	target := cmdkernel.Target{Owner: v.guard.Owner, ObjectIDs: []string{v.comparison.Old, v.comparison.New}, Facts: cmdkernel.Facts{fileTreeFact.Of(&desired)}}
 	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Guard: v.guard, Binding: binding, Target: target})
 	if err != nil {
 		return nil, err
@@ -243,7 +245,8 @@ func (a *App) commitFilesView(e *uiCommandExecution, v *filesViewIntent, kind st
 	next := change.Apply(current)
 	before, after := e.kernel.Result.Target.Clone(), e.kernel.Result.Target.Clone()
 	from, to := current.Summary(p.mode == 1), next.Summary(p.mode == 1)
-	before.FileTree, after.FileTree = &from, &to
+	fileTreeFact.Set(&before, &from)
+	fileTreeFact.Set(&after, &to)
 	swap := func() cmdkernel.StateToken {
 		p.fileOptions = next
 		relist()
@@ -384,7 +387,7 @@ func (a *App) filesViewState(p *page) *UIFilesViewState {
 			if v := filesViewOf(e); v == nil || v.page != p || !v.read || !v.matches(p) {
 				continue
 			}
-			t := e.kernel.Result.Target.FileTree
+			t := fileTreeFact.In(e.kernel.Result.Target)
 			out.Pending = &UIFilesViewPending{RequestID: e.result.RequestID, Scope: t.Scope, Layout: t.Layout}
 			break
 		}

@@ -45,7 +45,7 @@ func TestUndoReadPreparationDoesNotPublishCandidateState(t *testing.T) {
 			for _, r := range result.Receipts {
 				body, inverse := false, false
 				for _, f := range r.Effects {
-					body = body || f.Kind == "page.body.ready" && f.After.Body.Kind == "history"
+					body = body || f.Kind == "page.body.ready" && bodyFact.In(f.After).Kind == "history"
 					inverse = inverse || f.Kind == "undo.applied"
 				}
 				joint = joint || body && inverse

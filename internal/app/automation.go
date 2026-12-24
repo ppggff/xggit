@@ -288,7 +288,7 @@ func (a *App) resolveAutomationConfigure(args uiCommandArgs) (*auxiliaryIntent, 
 	candidate := a.prefs
 	candidate.AutomationEnabled = *args.Enabled
 	candidate.AutomationContentRead = *args.Enabled
-	before := &cmdkernel.Auxiliary{Panel: "automation", Visible: a.prefs.AutomationEnabled, Key: cmdkernel.Key(struct{ Enabled, ContentRead bool }{a.prefs.AutomationEnabled, a.prefs.AutomationContentRead})}
-	after := &cmdkernel.Auxiliary{Panel: "automation", Visible: candidate.AutomationEnabled, Key: cmdkernel.Key(struct{ Enabled, ContentRead bool }{candidate.AutomationEnabled, candidate.AutomationContentRead})}
-	return &auxiliaryIntent{before: cmdkernel.Target{Auxiliary: before}, after: cmdkernel.Target{Auxiliary: after}, kind: "automation.configured", changed: true, persist: func() error { return a.persistPrefs(candidate) }, swap: func() { a.prefs = candidate; a.reconcileAutomation() }}, nil
+	before := &auxiliarySummary{Panel: "automation", Visible: a.prefs.AutomationEnabled, Key: cmdkernel.Key(struct{ Enabled, ContentRead bool }{a.prefs.AutomationEnabled, a.prefs.AutomationContentRead})}
+	after := &auxiliarySummary{Panel: "automation", Visible: candidate.AutomationEnabled, Key: cmdkernel.Key(struct{ Enabled, ContentRead bool }{candidate.AutomationEnabled, candidate.AutomationContentRead})}
+	return &auxiliaryIntent{before: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(before)}}, after: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(after)}}, kind: "automation.configured", changed: true, persist: func() error { return a.persistPrefs(candidate) }, swap: func() { a.prefs = candidate; a.reconcileAutomation() }}, nil
 }

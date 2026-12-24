@@ -43,7 +43,7 @@ func TestPageOpenRepeatedTodoKeepsBothPages(t *testing.T) {
 	}
 	for _, step := range []struct{ origin, want *page }{{second, second}, {origin, first}, {first, first}, {second, second}} {
 		r := readRun(t, a, wait, "todo.open", uiCommandArgs{Page: step.origin.id})
-		if s.current() != step.want || s.pages.Len() != 3 || !reflect.DeepEqual(lifecycleFacts(r), []string{"page.activated"}) || r.Receipts[0].Effects[0].After.Lifecycle.PageID != step.want.id {
+		if s.current() != step.want || s.pages.Len() != 3 || !reflect.DeepEqual(lifecycleFacts(r), []string{"page.activated"}) || lifecycleFact.In(r.Receipts[0].Effects[0].After).PageID != step.want.id {
 			t.Fatal("repeated open selected or created a different page", r)
 		}
 	}

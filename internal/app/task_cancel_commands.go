@@ -3,9 +3,22 @@ package app
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 	"xggit/internal/cmdkernel"
 )
+
+var jobsFact = cmdkernel.NewFactWith(110, "jobs", slices.Clone[[]jobSummary], slices.Equal[[]jobSummary])
+
+type jobSummary struct {
+	Name        string `json:"name"`
+	Owner       string `json:"owner,omitempty"`
+	Generation  uint64 `json:"generation"`
+	ExecutionID string `json:"executionId,omitempty"`
+	Requested   bool   `json:"cancelRequested"`
+}
+
+var taskFact = cmdkernel.NewFact[jobSummary](370, "task")
 
 type commandJobRef struct {
 	job   *job
@@ -324,8 +337,8 @@ func (a *App) taskCancelGuard(v *taskCancelIntent) cmdkernel.Guard {
 	return g
 }
 
-func taskCancelFact(ref commandJobRef, generation uint64) cmdkernel.Job {
-	task := cmdkernel.Job{Name: ref.name, Generation: generation}
+func taskCancelFact(ref commandJobRef, generation uint64) jobSummary {
+	task := jobSummary{Name: ref.name, Generation: generation}
 	if ref.page != nil {
 		task.Owner = ref.page.id
 	} else if ref.owner != nil {
@@ -341,15 +354,15 @@ func (a *App) newTaskCancelExecution(result UICommandResult, v *taskCancelIntent
 	if v == nil || v.ref.job == nil || v.updateCancel != nil && result.CommandID != "updates.cancel" || len(v.related) > 0 && v.logScope != "read" || result.CommandID == "diagnostics.cancel" && !a.diagnosticCancelValid(v) || result.CommandID == "updates.cancel" && !a.updateCancelValid(v) {
 		return nil, fmt.Errorf("缺少正式任务取消合同")
 	}
-	facts := []cmdkernel.Job{taskCancelFact(v.ref, v.generation)}
+	facts := []jobSummary{taskCancelFact(v.ref, v.generation)}
 	for _, target := range v.related {
 		facts = append(facts, taskCancelFact(target.ref, target.generation))
 	}
 	task := facts[0]
-	target := cmdkernel.Target{Owner: v.guard.Owner, Task: &task, Jobs: facts}
+	target := cmdkernel.Target{Owner: v.guard.Owner, Facts: cmdkernel.Facts{taskFact.Of(&task), jobsFact.Of(&facts)}}
 	if v.updateCancel != nil {
 		fact := v.updateCancel.fact
-		target.Update = &fact
+		updateFact.Set(&target, &fact)
 	}
 	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Guard: v.guard, Target: target})
 	if err != nil {
@@ -380,18 +393,19 @@ func (a *App) applyTaskCancel(e *uiCommandExecution) error {
 		}
 		defer unlock()
 	}
-	if len(e.kernel.Result.Target.Jobs) != 1+len(v.related) {
+	jobs := jobsFact.In(e.kernel.Result.Target)
+	if jobs == nil || len(*jobs) != 1+len(v.related) {
 		return fmt.Errorf("缺少取消目标合同")
 	}
-	effects := make([]cmdkernel.Effect, 0, len(e.kernel.Result.Target.Jobs))
-	for _, before := range e.kernel.Result.Target.Jobs {
+	effects := make([]cmdkernel.Effect, 0, len(*jobs))
+	for _, before := range *jobs {
 		after := before
 		after.Requested = true
-		effect := cmdkernel.Effect{Kind: "task.cancel.requested", Before: cmdkernel.Target{Owner: v.guard.Owner, Task: &before}, After: cmdkernel.Target{Owner: v.guard.Owner, Task: &after}}
+		effect := cmdkernel.Effect{Kind: "task.cancel.requested", Before: cmdkernel.Target{Owner: v.guard.Owner, Facts: cmdkernel.Facts{taskFact.Of(&before)}}, After: cmdkernel.Target{Owner: v.guard.Owner, Facts: cmdkernel.Facts{taskFact.Of(&after)}}}
 		if v.updateCancel != nil {
 			fact := v.updateCancel.fact
-			effect.Before.Update = &fact
-			effect.After.Update = &fact
+			updateFact.Set(&effect.Before, &fact)
+			updateFact.Set(&effect.After, &fact)
 		}
 		effects = append(effects, effect)
 	}

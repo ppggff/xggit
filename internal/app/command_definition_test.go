@@ -396,11 +396,11 @@ func TestDefinitionInactiveDraftFactsAndPureValidationStayDetached(t *testing.T)
 	active := second.ID
 	r := auxiliaryRun(t, a, "commands.definition.save", uiCommandArgs{Target: id})
 	facts := presentationFacts(r, "definition.saved")
-	if len(facts) != 1 || facts[0].After.Auxiliary.CommandID != id || facts[0].After.Auxiliary.Selected != active || a.commands.definitions.editing != active {
+	if len(facts) != 1 || auxiliaryFact.In(facts[0].After).CommandID != id || auxiliaryFact.In(facts[0].After).Selected != active || a.commands.definitions.editing != active {
 		t.Fatal("save fact guessed foreground owner", r)
 	}
 	r = auxiliaryRun(t, a, "commands.definition.discard", uiCommandArgs{Target: id})
-	if facts = presentationFacts(r, "definition.draft.discarded"); len(facts) != 1 || facts[0].After.Auxiliary.Selected != active || a.commands.definitions.editing != active {
+	if facts = presentationFacts(r, "definition.draft.discarded"); len(facts) != 1 || auxiliaryFact.In(facts[0].After).Selected != active || a.commands.definitions.editing != active {
 		t.Fatal("inactive discard closed other editor", r)
 	}
 	// A saved invalid record is inspectable but never grants mutation by alias.

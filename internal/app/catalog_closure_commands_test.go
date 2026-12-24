@@ -32,7 +32,7 @@ func TestCatalogClosureFormalArchiveRestoreAndNoopFacts(t *testing.T) {
 	p.fileJob.busy = true
 	p.fileJob.cancel = func() { cancel++ }
 	r := catalogRun(t, a, "catalog.remove", map[string]any{"repository": ref.EntryID})
-	if r.Status != "completed" || r.Target == nil || r.Target.Catalog == nil || r.Target.Catalog.EntryID != ref.EntryID || r.Target.Lifecycle.SourceID != ref.SourceID || len(presentationFacts(r, "catalog.archived")) != 1 || len(presentationFacts(r, "repository.closed")) != 1 {
+	if r.Status != "completed" || r.Target == nil || catalogFact.In(*r.Target) == nil || catalogFact.In(*r.Target).EntryID != ref.EntryID || lifecycleFact.In(*r.Target).SourceID != ref.SourceID || len(presentationFacts(r, "catalog.archived")) != 1 || len(presentationFacts(r, "repository.closed")) != 1 {
 		t.Fatal("archive omitted actual target/prefix", r.Status, r.Error)
 	}
 	outcome := r.Data.(catalogClosureResult)
@@ -52,7 +52,7 @@ func TestCatalogClosureFormalArchiveRestoreAndNoopFacts(t *testing.T) {
 		t.Fatal("already closed source fabricated business success")
 	}
 	e := a.commands.executions[r.RequestID]
-	if auxiliaryOf(e).catalogClosure != nil || auxiliaryOf(e).after.Catalog != nil {
+	if auxiliaryOf(e).catalogClosure != nil || catalogFact.In(auxiliaryOf(e).after) != nil {
 		t.Fatal("terminal retained closure state")
 	}
 }
@@ -186,7 +186,7 @@ func TestCatalogClosureTargetsResolvedSourceAndArchiveOwnsWholeEntry(t *testing.
 				id = "catalog.remove"
 			}
 			r := catalogRun(t, a, id, map[string]any{"repository": ref.SourceID})
-			if r.Target.Lifecycle.SourceID != ref.SourceID || r.OriginContext.SourceID != second.SourceID {
+			if lifecycleFact.In(*r.Target).SourceID != ref.SourceID || r.OriginContext.SourceID != second.SourceID {
 				t.Fatal("origin replaced explicit source target")
 			}
 			saved, ok := a.catalogReading(ref)
@@ -220,7 +220,7 @@ func TestCatalogClosurePublishesActualSuccessorActivation(t *testing.T) {
 	a.sessions.SelectAt(0)
 	r := catalogRun(t, a, "catalog.close", map[string]any{"repository": ref.SourceID})
 	facts := presentationFacts(r, "repository.activated")
-	if a.current() != other || len(facts) != 1 || facts[0].After.Lifecycle.Location != otherRepo.Location() || facts[0].After.Lifecycle.PageID != otherPage.id {
+	if a.current() != other || len(facts) != 1 || lifecycleFact.In(facts[0].After).Location != otherRepo.Location() || lifecycleFact.In(facts[0].After).PageID != otherPage.id {
 		t.Fatal("closure silently changed the foreground without an actual activation fact")
 	}
 	if len(a.prefs.NavigatorRecent) == 0 || a.prefs.NavigatorRecent[0].Target != otherRepo.Identity() && a.prefs.NavigatorRecent[0].Target != otherRepo.Location() {

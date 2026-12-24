@@ -12,6 +12,8 @@ import (
 	"xggit/internal/updateexec"
 )
 
+var updateFact = cmdkernel.NewFact[updatecontrol.Fact](70, "update")
+
 // These capabilities stay with the application execution owner. UI projections
 // receive only the copied offer summary and command/version references.
 type updateBackend struct {
@@ -51,7 +53,7 @@ func (a *App) resolveUpdateCheck(args uiCommandArgs) (*auxiliaryIntent, error) {
 		return nil, err
 	}
 	fact := a.updates.checkControl.Fact(v.Scope().Metadata())
-	return &auxiliaryIntent{updateCheck: v, before: cmdkernel.Target{Update: &fact}, after: cmdkernel.Target{Update: &fact}}, nil
+	return &auxiliaryIntent{updateCheck: v, before: cmdkernel.Target{Facts: cmdkernel.Facts{updateFact.Of(&fact)}}, after: cmdkernel.Target{Facts: cmdkernel.Facts{updateFact.Of(&fact)}}}, nil
 }
 
 func (a *App) updateCheckValid(v *updatecontrol.Check) bool {
@@ -148,7 +150,9 @@ func (h updateCheckHost) Start(work func(context.Context) (func(updatecontrol.Ru
 		guard: func(j *job, generation uint64) cmdkernel.Guard {
 			return h.a.updateCheckTaskGuard(h.check, j, generation)
 		},
-		target: func(fact *updatecontrol.Fact) cmdkernel.Target { return cmdkernel.Target{Update: fact} },
+		target: func(fact *updatecontrol.Fact) cmdkernel.Target {
+			return cmdkernel.Target{Facts: cmdkernel.Facts{updateFact.Of(fact)}}
+		},
 	}
 	h.a.fileTask(h.slot, "check-update", func(ctx context.Context) (func(), error) {
 		publish, err := work(ctx)

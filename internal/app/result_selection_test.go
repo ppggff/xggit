@@ -85,16 +85,16 @@ func TestResultSelectionLargeAllRangesTokensAndDetachedFacts(t *testing.T) {
 		t.Fatal("large all", r.Status, r.Error)
 	}
 	facts := resultFacts(r, "search.selection.applied")
-	if len(facts) != 1 || facts[0].After.ResultSelection.SelectedCount != 100000 || len(facts[0].After.ResultSelection.SelectionKey) != 64 {
+	if len(facts) != 1 || resultSelectionFact.In(facts[0].After).SelectedCount != 100000 || len(resultSelectionFact.In(facts[0].After).SelectionKey) != 64 {
 		t.Fatal("bounded fact", facts)
 	}
 	b, _ := json.Marshal(r)
 	if len(b) > 8192 {
 		t.Fatal("selection body leaked", len(b))
 	}
-	facts[0].After.ResultSelection.Path = "external mutation"
+	resultSelectionFact.In(facts[0].After).Path = "external mutation"
 	r2, _ := a.UICommandResult(r.RequestID)
-	if resultFacts(r2, "search.selection.applied")[0].After.ResultSelection.Path == "external mutation" {
+	if resultSelectionFact.In(resultFacts(r2, "search.selection.applied")[0].After).Path == "external mutation" {
 		t.Fatal("fact alias")
 	}
 	stale := args
@@ -185,7 +185,7 @@ func TestResultSelectionContextFailureCancellationStaleAndBackground(t *testing.
 			ready := 0
 			for _, rec := range done.Receipts {
 				for _, fact := range rec.Effects {
-					if fact.After.Body != nil && fact.After.Body.Kind == "search-context" && fact.After.Body.Status == "ready" {
+					if bodyFact.In(fact.After) != nil && bodyFact.In(fact.After).Kind == "search-context" && bodyFact.In(fact.After).Status == "ready" {
 						ready++
 					}
 				}
@@ -220,7 +220,7 @@ func TestBlameSelectionCandidateCommandsAndCancelPendingOpen(t *testing.T) {
 	}
 	r := readRun(t, a, wait, "blame.select", args)
 	facts := resultFacts(r, "blame.selection.applied")
-	if len(facts) != 1 || facts[0].After.ResultSelection.Line != 3 {
+	if len(facts) != 1 || resultSelectionFact.In(facts[0].After).Line != 3 {
 		t.Fatal("Blame fact", facts)
 	}
 	q := fileSelectionQueue(a)

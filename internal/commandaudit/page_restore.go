@@ -164,7 +164,7 @@ func pageRestoreSource(r *Report, rel string, file *ast.File) {
 					r.Violations = append(r.Violations, "page restore writes App state through increment alias: "+key)
 				}
 				if call, ok := n.(*ast.CallExpr); ok {
-					if !executionLookupCall(call) && !slices.Contains(helpers, nodePublicationText(call.Fun)) {
+					if !executionLookupCall(call) && !receiptFactRead(call) && !slices.Contains(helpers, nodePublicationText(call.Fun)) {
 						r.Violations = append(r.Violations, "page restore calls unbounded authority helper: "+key+":"+nodePublicationText(call.Fun))
 					}
 				}

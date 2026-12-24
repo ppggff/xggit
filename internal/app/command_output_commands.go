@@ -32,12 +32,12 @@ func (a *App) resolveCommandOutput(args uiCommandArgs) (*auxiliaryIntent, error)
 	if err := a.captureCommandNativeReading("command-output"); err != nil {
 		return nil, err
 	}
-	before := &cmdkernel.Auxiliary{Panel: "command-output", Visible: p.open, Key: p.resultKey, Bytes: len(p.resultJSON), OutputExpanded: p.outputExpanded, OutputBytes: p.output.index.Len()}
+	before := &auxiliarySummary{Panel: "command-output", Visible: p.open, Key: p.resultKey, Bytes: len(p.resultJSON), OutputExpanded: p.outputExpanded, OutputBytes: p.output.index.Len()}
 	after := *before
 	after.OutputExpanded = *args.Expanded
 	reading := commandReadingValue(p.outputReading)
 	readingKey := cmdkernel.Key(reading)
-	v := &auxiliaryIntent{before: cmdkernel.Target{Auxiliary: before}, after: cmdkernel.Target{Auxiliary: &after}, kind: "command.output.applied", changed: p.outputExpanded != after.OutputExpanded}
+	v := &auxiliaryIntent{before: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(before)}}, after: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&after)}}, kind: "command.output.applied", changed: p.outputExpanded != after.OutputExpanded}
 	v.validate = func() error {
 		if a.closing || a.commandOutputToken() != token || cmdkernel.Key(commandReadingValue(p.outputReading)) != readingKey {
 			return fmt.Errorf("命令结果已变化，请重新查询")

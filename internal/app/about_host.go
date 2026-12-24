@@ -152,8 +152,8 @@ func (a *App) resolveAboutLink(args uiCommandArgs) (*auxiliaryIntent, error) {
 	default:
 		return nil, fmt.Errorf("%s", a.tr("未知的关于面板链接"))
 	}
-	panel := &cmdkernel.Auxiliary{Panel: "about", Visible: true, Session: a.about.session, Selected: args.Target}
-	target := cmdkernel.Target{Auxiliary: panel}
+	panel := &auxiliarySummary{Panel: "about", Visible: true, Session: a.about.session, Selected: args.Target}
+	target := cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(panel)}}
 	return &auxiliaryIntent{after: target, aboutLink: &aboutLinkIntent{token: token, url: url}}, nil
 }
 

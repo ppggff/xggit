@@ -10,6 +10,20 @@ import (
 	"xggit/internal/cmdkernel"
 )
 
+type resultSelectionSummary struct {
+	Kind          string `json:"kind"`
+	Revision      string `json:"revision,omitempty"`
+	Path          string `json:"path,omitempty"`
+	Line          int    `json:"line"`
+	Commit        string `json:"commit,omitempty"`
+	Index         int    `json:"index"`
+	Count         int    `json:"count"`
+	SelectedCount int    `json:"selectedCount"`
+	SelectionKey  string `json:"selectionKey,omitempty"`
+}
+
+var resultSelectionFact = cmdkernel.NewFact[resultSelectionSummary](300, "resultSelection")
+
 // Model selection is never bound to a native table; only its candidate is.
 type resultSelected struct {
 	members  map[int]struct{}
@@ -72,7 +86,7 @@ func (s *resultSelected) replace(ids []int) {
 
 type resultSelectionIntent struct {
 	projection, beforeToken string
-	before, after           cmdkernel.ResultSelection
+	before, after           resultSelectionSummary
 	rows                    []int // Released at publication, not retained in the completed cache.
 	row                     int
 	reveal                  bool
@@ -90,8 +104,8 @@ func selectedResultRows(p *page) []int {
 	}
 	return out
 }
-func resultSelectionValue(p *page, row int, ids []int) cmdkernel.ResultSelection {
-	v := cmdkernel.ResultSelection{Kind: p.kind, Revision: p.sourceRev}
+func resultSelectionValue(p *page, row int, ids []int) resultSelectionSummary {
+	v := resultSelectionSummary{Kind: p.kind, Revision: p.sourceRev}
 	if p.kind == "blame" {
 		lines := p.blame.Lines()
 		v.Path, v.Count = p.currentPath, len(lines)
@@ -324,7 +338,7 @@ func (a *App) applyResultSelection(l *readLifecycleIntent) error {
 				kind = "reading.navigation.requested"
 			}
 		}
-		if !a.publishReadModel(a.commands.active, kind, cmdkernel.Target{ResultSelection: &v.before}, cmdkernel.Target{ResultSelection: &v.after}, func() {
+		if !a.publishReadModel(a.commands.active, kind, cmdkernel.Target{Facts: cmdkernel.Facts{resultSelectionFact.Of(&v.before)}}, cmdkernel.Target{Facts: cmdkernel.Facts{resultSelectionFact.Of(&v.after)}}, func() {
 			if p.kind == "blame" {
 				p.blame.Select(v.row)
 				if v.reveal {

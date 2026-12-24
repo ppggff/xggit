@@ -83,7 +83,7 @@ func TestFileExportArtifactFrozenBytesFactAndPostCommitCancel(t *testing.T) {
 	if err != nil || r.Status != "completed" || !bytes.Equal(got, data) || len(facts) != 1 || a.exportNotice != path || cancelCalls != 0 {
 		t.Fatal("export failed or retargeted", r, err)
 	}
-	f := facts[0].After.Export
+	f := exportFact.In(facts[0].After)
 	if f.Destination != path || f.Bytes != int64(len(data)) || f.Key != fmt.Sprintf("%x", sha256.Sum256(data)) || f.Source.PageID != p.id || facts[0].After.Owner.PageID != "" {
 		t.Fatal("wrong effect", f)
 	}
@@ -91,9 +91,9 @@ func TestFileExportArtifactFrozenBytesFactAndPostCommitCancel(t *testing.T) {
 	if exportOf(e).produce != nil || exportOf(e).owner != nil || !exportOf(e).handoff.closed {
 		t.Fatal("terminal retained producer/owner")
 	}
-	facts[0].After.Export.Destination = "changed"
+	exportFact.In(facts[0].After).Destination = "changed"
 	again, _ := a.UICommandResult(r.RequestID)
-	if presentationFacts(again, "file.exported")[0].After.Export.Destination != path {
+	if exportFact.In(presentationFacts(again, "file.exported")[0].After).Destination != path {
 		t.Fatal("fact aliases")
 	}
 	rejected := a.ExecuteUICommand(a.pageCommandRequest("task.cancel", `{"job":"export"}`))
@@ -237,7 +237,7 @@ func TestResultsExportAllUsesImmutableIndexAndAppliedQuery(t *testing.T) {
 	if err != nil || r.Status != "completed" || len(out.Commits) != 2 || !reflect.DeepEqual(out.Query, original) || p.draft.Text() != "unsubmitted draft" {
 		t.Fatal("all export used loaded window/draft/new backend", r, out, err)
 	}
-	if r.Target.Export.Count != 2 || r.Target.Export.SelectionKey != "" {
+	if exportFact.In(*r.Target).Count != 2 || exportFact.In(*r.Target).SelectionKey != "" {
 		t.Fatal("wrong all traversal summary", r.Target)
 	}
 }

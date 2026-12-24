@@ -100,15 +100,15 @@ func TestTagTypedObjectsFixedBindingAndDetachedFacts(t *testing.T) {
 					t.Fatal(done)
 				}
 				fact := done.Receipts[1].Effects[0]
-				if fact.Kind != "tag.loaded" || fact.Before.Owner.PageID != p.id || fact.After.Owner.PageID != p.id || fact.Before.Object != nil || fact.After.Object.OID != object || fact.After.Object.Target != p.tag.Target {
+				if fact.Kind != "tag.loaded" || fact.Before.Owner.PageID != p.id || fact.After.Owner.PageID != p.id || objectFact.In(fact.Before) != nil || objectFact.In(fact.After).OID != object || objectFact.In(fact.After).Target != p.tag.Target {
 					t.Fatal(fact)
 				}
 				if v := tagUIState(p); !v.Loaded || v.RequestID != "" || v.Object.TargetType != p.tag.TargetType {
 					t.Fatal(v)
 				}
-				done.Receipts[1].Effects[0].After.Object.OID = "external mutation"
+				objectFact.In(done.Receipts[1].Effects[0].After).OID = "external mutation"
 				actual, _ := a.UICommandResult(r.RequestID)
-				if actual.Receipts[1].Effects[0].After.Object.OID != object || p.tag.OID != object {
+				if objectFact.In(actual.Receipts[1].Effects[0].After).OID != object || p.tag.OID != object {
 					t.Fatal("object result aliases kernel/model")
 				}
 				if tagOf(a.commands.executions[r.RequestID]).destination != nil || tagOf(a.commands.executions[r.RequestID]).owner != nil {
@@ -262,7 +262,7 @@ func TestTagSidebarPaletteAndMenuUseOneTypedExecution(t *testing.T) {
 		t.Fatal(err)
 	}
 	latest, _ = a.UICommandResult(a.commands.order[len(a.commands.order)-1])
-	if latest.CommandID != "tag.open" || len(latest.Receipts) != 1 || latest.Receipts[0].Effects[0].After.Object.OID != object {
+	if latest.CommandID != "tag.open" || len(latest.Receipts) != 1 || objectFact.In(latest.Receipts[0].Effects[0].After).OID != object {
 		t.Fatal(latest)
 	}
 	state := a.UIState()

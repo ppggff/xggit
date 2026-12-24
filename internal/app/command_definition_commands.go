@@ -54,12 +54,12 @@ func (r *definitionRuntime) rawRecords() []json.RawMessage {
 	}
 	return out
 }
-func definitionAux(records []json.RawMessage, d *definitionDraft, editing string, open bool, session uint64) *cmdkernel.Auxiliary {
+func definitionAux(records []json.RawMessage, d *definitionDraft, editing string, open bool, session uint64) *auxiliarySummary {
 	id := editing
 	if d != nil {
 		id = d.ID
 	}
-	return &cmdkernel.Auxiliary{Panel: "command-library", Session: session, CommandID: id, Visible: open, Selected: editing, Key: cmdkernel.Key(struct {
+	return &auxiliarySummary{Panel: "command-library", Session: session, CommandID: id, Visible: open, Selected: editing, Key: cmdkernel.Key(struct {
 		Records []json.RawMessage
 		Draft   *definitionDraft
 	}{records, d}), Count: len(records)}
@@ -158,10 +158,10 @@ func (a *App) resolveDefinition(id string, args uiCommandArgs) (*auxiliaryIntent
 		if !validDefinitionDraft(next) {
 			return nil, fmt.Errorf("定义草稿超过保存预算")
 		}
-		v.before.Auxiliary = definitionAux(beforeRecords, r.drafts[r.editing], r.editing, p.open, p.panelSession)
-		v.after.Auxiliary = definitionAux(beforeRecords, next, next.ID, true, p.panelSession)
+		auxiliaryFact.Set(&v.before, definitionAux(beforeRecords, r.drafts[r.editing], r.editing, p.open, p.panelSession))
+		auxiliaryFact.Set(&v.after, definitionAux(beforeRecords, next, next.ID, true, p.panelSession))
 		if !p.open {
-			v.after.Auxiliary.Session++
+			auxiliaryFact.In(v.after).Session++
 		}
 		v.changed = !p.open || r.editing != next.ID || !reflect.DeepEqual(r.drafts[next.ID], next)
 		v.kind = "definition.draft.opened"
@@ -172,7 +172,7 @@ func (a *App) resolveDefinition(id string, args uiCommandArgs) (*auxiliaryIntent
 			next.epoch++
 			r.drafts[next.ID] = next
 			r.editing = next.ID
-			p.panelSession = v.after.Auxiliary.Session
+			p.panelSession = auxiliaryFact.In(v.after).Session
 			p.listVersion++
 			p.detailsVersion++
 			p.open = true
@@ -264,13 +264,13 @@ func (a *App) resolveDefinition(id string, args uiCommandArgs) (*auxiliaryIntent
 		return a.definitionSaveIntent(records, next, "definition.saved", next.ID), nil
 	}
 	if id == "commands.definition.discard" {
-		v.before.Auxiliary = definitionAux(beforeRecords, current, r.editing, p.open, p.panelSession)
+		auxiliaryFact.Set(&v.before, definitionAux(beforeRecords, current, r.editing, p.open, p.panelSession))
 		afterEditing := r.editing
 		if afterEditing == current.ID {
 			afterEditing = ""
 		}
-		v.after.Auxiliary = definitionAux(beforeRecords, nil, afterEditing, p.open, p.panelSession)
-		v.before.Auxiliary.CommandID, v.after.Auxiliary.CommandID = current.ID, current.ID
+		auxiliaryFact.Set(&v.after, definitionAux(beforeRecords, nil, afterEditing, p.open, p.panelSession))
+		auxiliaryFact.In(v.before).CommandID, auxiliaryFact.In(v.after).CommandID = current.ID, current.ID
 		v.kind = "definition.draft.discarded"
 		v.changed = true
 		v.swap = func() {
@@ -455,8 +455,8 @@ func (a *App) resolveDefinition(id string, args uiCommandArgs) (*auxiliaryIntent
 			return nil, fmt.Errorf("定义草稿超过预算，原内容已保留")
 		}
 	}
-	v.before.Auxiliary = definitionAux(beforeRecords, current, r.editing, p.open, p.panelSession)
-	v.after.Auxiliary = definitionAux(beforeRecords, next, r.editing, p.open, p.panelSession)
+	auxiliaryFact.Set(&v.before, definitionAux(beforeRecords, current, r.editing, p.open, p.panelSession))
+	auxiliaryFact.Set(&v.after, definitionAux(beforeRecords, next, r.editing, p.open, p.panelSession))
 	v.changed = !reflect.DeepEqual(current, next)
 	v.swap = func() {
 		next.epoch++
@@ -479,8 +479,8 @@ func (a *App) definitionSaveIntent(records []json.RawMessage, next *definitionDr
 	if afterDraft == nil {
 		afterDraft = r.drafts[target]
 	}
-	v := &auxiliaryIntent{kind: kind, changed: true, before: cmdkernel.Target{Auxiliary: definitionAux(old, r.drafts[target], r.editing, p.open, p.panelSession)}, after: cmdkernel.Target{Auxiliary: definitionAux(records, afterDraft, r.editing, p.open, p.panelSession)}}
-	v.before.Auxiliary.CommandID, v.after.Auxiliary.CommandID = target, target
+	v := &auxiliaryIntent{kind: kind, changed: true, before: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(definitionAux(old, r.drafts[target], r.editing, p.open, p.panelSession))}}, after: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(definitionAux(records, afterDraft, r.editing, p.open, p.panelSession))}}}
+	auxiliaryFact.In(v.before).CommandID, auxiliaryFact.In(v.after).CommandID = target, target
 	v.persist = func() error {
 		if r.store == nil {
 			return fmt.Errorf("用户定义存储不可用，草稿已保留")

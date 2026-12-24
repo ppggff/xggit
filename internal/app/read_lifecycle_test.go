@@ -31,7 +31,7 @@ func lifecycleFacts(r UICommandResult) []string {
 		for _, effect := range receipt.Effects {
 			// This helper asserts the earlier model-stage order; K2-L body
 			// publications are checked separately with their actual identities.
-			if effect.After.Body == nil {
+			if bodyFact.In(effect.After) == nil {
 				out = append(out, effect.Kind)
 			}
 		}
@@ -66,13 +66,13 @@ func TestReadLifecycleRepositoryInstallBindingAndCatalogReuse(t *testing.T) {
 			t.Fatal("discovery/catalog sync redirected a continuation", task)
 		}
 	}
-	fact := r.Receipts[0].Effects[0].After.Lifecycle
+	fact := lifecycleFact.In(r.Receipts[0].Effects[0].After)
 	if fact.SourceID == "" || fact.Repository != p.repo.Identity() || fact.PageID != a.current().current().id {
 		t.Fatal("missing discovered identity", fact)
 	}
 	fact.Head = "external"
 	copy, _ := a.UICommandResult(r.RequestID)
-	if copy.Receipts[0].Effects[0].After.Lifecycle.Head != p.repo.Head {
+	if lifecycleFact.In(copy.Receipts[0].Effects[0].After).Head != p.repo.Head {
 		t.Fatal("mutable lifecycle receipt")
 	}
 	a.prefs.GitExecutable = git
@@ -205,7 +205,7 @@ func TestReadLifecycleRecentRebuildAndReuseFacts(t *testing.T) {
 			v := typedRecentFixture(t, a, kind)
 			r := readRun(t, a, wait, "navigation.recent.open", uiCommandArgs{Target: recentPageID(v)})
 			p := a.current().current()
-			if p == origin || r.Receipts[0].Effects[0].Kind != "page.rebuilt" || r.Receipts[0].Effects[0].After.Lifecycle.PageID != p.id {
+			if p == origin || r.Receipts[0].Effects[0].Kind != "page.rebuilt" || lifecycleFact.In(r.Receipts[0].Effects[0].After).PageID != p.id {
 				t.Fatal(r)
 			}
 			r = readRun(t, a, wait, "navigation.recent.open", uiCommandArgs{Target: recentPageID(v)})

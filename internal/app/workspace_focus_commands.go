@@ -5,7 +5,7 @@ import "xggit/internal/cmdkernel"
 import "fmt"
 
 type workspaceFocusIntent struct {
-	before, after cmdkernel.Presentation
+	before, after presentationSummary
 	key, identity string
 	stored        *prefs
 }
@@ -54,7 +54,7 @@ func (a *App) prepareWorkspaceFocus(v *readLifecycleIntent) (*workspaceFocusInte
 		return nil, err
 	}
 	p := v.origin
-	before := cmdkernel.Presentation{Kind: "focus-request", Field: a.keyboard.pending, Value: a.keyboard.pendingTarget, Serial: a.keyboard.serial, Visible: !a.sidebarHidden(), DetailsVisible: !p.detailsHidden, FilesVisible: !p.filesHidden, Focused: p.detailFocus}
+	before := presentationSummary{Kind: "focus-request", Field: a.keyboard.pending, Value: a.keyboard.pendingTarget, Serial: a.keyboard.serial, Visible: !a.sidebarHidden(), DetailsVisible: !p.detailsHidden, FilesVisible: !p.filesHidden, Focused: p.detailFocus}
 	after := before
 	after.Field, after.Value, after.Serial = key, v.args.Target, before.Serial+1
 	plan := &workspaceFocusIntent{before: before, key: key, identity: a.workspaceFocusIdentity(v.args.Target, key)}
@@ -96,7 +96,7 @@ func (a *App) applyWorkspaceFocus(e *uiCommandExecution, v *readLifecycleIntent)
 			return fmt.Errorf("保存设置失败：%w", err)
 		}
 	}
-	if !a.publishReadModel(e, "focus.requested", cmdkernel.Target{Presentation: &plan.before}, cmdkernel.Target{Presentation: &plan.after}, func() {
+	if !a.publishReadModel(e, "focus.requested", cmdkernel.Target{Facts: cmdkernel.Facts{presentationFact.Of(&plan.before)}}, cmdkernel.Target{Facts: cmdkernel.Facts{presentationFact.Of(&plan.after)}}, func() {
 		if plan.stored != nil {
 			a.prefs = *plan.stored
 		}

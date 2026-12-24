@@ -34,10 +34,10 @@ func TestSharedProfileActualVerificationSaveAndRemoval(t *testing.T) {
 	a, _, wait := sharedProfileFixture(t)
 	before := a.catalog.store.Snapshot()
 	r := a.ExecuteUICommand(a.pageCommandRequest("execution.configure", `{"name":"formal local","kind":"local-git","git":"git"}`))
-	if r.Status != "accepted" || r.Target == nil || r.Target.Profile == nil || r.Target.Profile.Exists || r.Target.Profile.AppliedKey != "" || r.Target.Owner != (cmdkernel.Owner{}) {
+	if r.Status != "accepted" || r.Target == nil || profileFact.In(*r.Target) == nil || profileFact.In(*r.Target).Exists || profileFact.In(*r.Target).AppliedKey != "" || r.Target.Owner != (cmdkernel.Owner{}) {
 		t.Fatal("missing detached application candidate", r)
 	}
-	id := r.Target.Profile.ID
+	id := profileFact.In(*r.Target).ID
 	if _, ok := a.catalog.store.Snapshot().Executions[id]; ok {
 		t.Fatal("candidate saved before verification")
 	}
@@ -46,11 +46,11 @@ func TestSharedProfileActualVerificationSaveAndRemoval(t *testing.T) {
 		t.Fatal("missing actual effects", r.Status, r.Error)
 	}
 	p := a.catalog.store.Snapshot().Executions[id]
-	f := presentationFacts(r, "execution.probed")[0].After.Profile
+	f := profileFact.In(presentationFacts(r, "execution.probed")[0].After)
 	if p.Name != "formal local" || f.Version == "" || f.Completed != 1 || f.Total != 1 || f.AppliedKey != "" || f.Exists {
 		t.Fatal("probe claimed persistence", f, p)
 	}
-	installed := presentationFacts(r, "execution.configured")[0].After.Profile
+	installed := profileFact.In(presentationFacts(r, "execution.configured")[0].After)
 	if !installed.Exists || installed.AppliedKey != installed.Key || a.catalog.store.Snapshot().Revision <= before.Revision {
 		t.Fatal("save fact missing", installed)
 	}
@@ -59,7 +59,7 @@ func TestSharedProfileActualVerificationSaveAndRemoval(t *testing.T) {
 	}
 	installed.Key = "mutated"
 	again, _ := a.UICommandResult(r.RequestID)
-	if presentationFacts(again, "execution.configured")[0].After.Profile.Key == "mutated" {
+	if profileFact.In(presentationFacts(again, "execution.configured")[0].After).Key == "mutated" {
 		t.Fatal("profile target leaked writable alias")
 	}
 	raw := `{"target":"` + id + `"}`
@@ -222,11 +222,11 @@ func TestSharedProfilePreparedVerificationPrefixSurvivesLaterFailure(t *testing.
 	if record.Status != "partial" || !record.AfterApplied || record.Receipts == nil || len(record.Receipts.Items) != 1 || record.Receipts.Items[0].Effects[0].Kind != "execution.probed" {
 		t.Fatal("actual verification prefix lost from failed record", record.Status)
 	}
-	f := presentationFacts(r, "execution.probed")[0].After.Profile
+	f := profileFact.In(presentationFacts(r, "execution.probed")[0].After)
 	if f.Completed != 1 || f.Total != 2 {
 		t.Fatal("incorrect progress", f)
 	}
-	if _, ok := a.catalog.store.Snapshot().Executions[r.Target.Profile.ID]; ok {
+	if _, ok := a.catalog.store.Snapshot().Executions[profileFact.In(*r.Target).ID]; ok {
 		t.Fatal("partial verification saved unverified configuration")
 	}
 }
@@ -235,13 +235,13 @@ func TestSharedProfileMissingContractAndFactClone(t *testing.T) {
 	if err := a.applySharedProfile(&uiCommandExecution{result: UICommandResult{CommandID: "connection.configure"}}); err == nil {
 		t.Fatal("missing contract accepted")
 	}
-	f := cmdkernel.Profile{Kind: "execution", ID: "target", Key: "candidate", AppliedKey: "old", Completed: 1, Total: 2}
-	x := cmdkernel.Target{Profile: &f}
+	f := profileSummary{Kind: "execution", ID: "target", Key: "candidate", AppliedKey: "old", Completed: 1, Total: 2}
+	x := cmdkernel.Target{Facts: cmdkernel.Facts{profileFact.Of(&f)}}
 	y := x.Clone()
-	if !x.Equal(y) || x.Profile == y.Profile {
+	if !x.Equal(y) || profileFact.In(x) == profileFact.In(y) {
 		t.Fatal("profile clone aliases")
 	}
-	y.Profile.Completed++
+	profileFact.In(y).Completed++
 	if x.Equal(y) {
 		t.Fatal("progress missing from identity")
 	}

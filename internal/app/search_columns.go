@@ -44,7 +44,7 @@ func (a *App) prepareSearchColumns(p *page, args uiCommandArgs) (ui.TableLayout,
 	}
 	return prepareTableColumns(a.tabLayouts[p.kind].Primary, args, searchColumnID)
 }
-func searchColumnsPresentation(layout ui.TableLayout) cmdkernel.Presentation {
+func searchColumnsPresentation(layout ui.TableLayout) presentationSummary {
 	v := historyColumnsPresentation(layout)
 	v.Kind = "search-columns"
 	return v

@@ -33,6 +33,7 @@ func retiredDispatchSource(r *Report, rel string, file *ast.File) {
 	commandRootSource(r, rel, file)
 	commandObserverSource(r, rel, file)
 	executionValueSource(r, rel, file)
+	receiptFactSource(r, rel, file)
 	for _, decl := range file.Decls {
 		fn, _ := decl.(*ast.FuncDecl)
 		ast.Inspect(decl, func(n ast.Node) bool {

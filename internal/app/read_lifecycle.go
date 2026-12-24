@@ -10,6 +10,41 @@ import (
 	"xggit/internal/versionfiles"
 )
 
+// Applied content identity/counts only. Never retain code, matches or errors in
+// the result cache, nor treat a ready model as a persistence/Undo payload.
+type bodySummary struct {
+	SourceRevision string `json:"sourceRevision,omitempty"`
+	SourcePath     string `json:"sourcePath,omitempty"`
+	Kind           string `json:"kind"`
+	Status         string `json:"status"`
+	Revision       string `json:"revision,omitempty"`
+	Path           string `json:"path,omitempty"`
+	Count          int    `json:"count,omitempty"`
+	Bytes          int    `json:"bytes,omitempty"`
+}
+
+var bodyFact = cmdkernel.NewFact[bodySummary](340, "body")
+
+// A bounded publication summary, never a payload, saved command or Undo state.
+type lifecycleSummary struct {
+	Operation  string `json:"operation"`
+	Phase      string `json:"phase"`
+	Location   string `json:"location,omitempty"`
+	SourceID   string `json:"sourceId,omitempty"`
+	Repository string `json:"repository,omitempty"`
+	Worktree   string `json:"worktree,omitempty"`
+	PageID     string `json:"pageId,omitempty"`
+	PageKind   string `json:"pageKind,omitempty"`
+	Head       string `json:"head,omitempty"`
+	Revision   string `json:"revision,omitempty"`
+	Path       string `json:"path,omitempty"`
+	References int    `json:"referenceCount"`
+	Worktrees  int    `json:"worktreeCount"`
+	Stashes    int    `json:"stashCount"`
+}
+
+var lifecycleFact = cmdkernel.NewFact[lifecycleSummary](350, "lifecycle")
+
 // Repository discovery owns the application's open collection. Reads in an
 // already known source retain the stricter repository/page root owner.
 type readLifecycleIntent struct {
@@ -34,12 +69,12 @@ type readLifecycleIntent struct {
 	referenceScope                      *referenceScopeIntent
 	reading                             *readingTransitionIntent
 	result                              *resultSelectionIntent
-	presentation                        *cmdkernel.Presentation
+	presentation                        *presentationSummary
 	diff                                *diffReadingIntent
 	focusRequest                        *workspaceFocusIntent
 	load                                *historyLoadIntent
 	fold                                *historyFoldIntent
-	swap                                *cmdkernel.ReadingConfiguration
+	swap                                *readingConfigurationSummary
 	inspected                           gitread.Commit
 	activate                            bool
 	fence                               readingFence
@@ -51,7 +86,7 @@ type readLifecycleIntent struct {
 	guard                               cmdkernel.Guard
 	originGuard                         cmdkernel.Guard
 	binding                             *gitread.Binding
-	state                               cmdkernel.ReadLifecycle
+	state                               lifecycleSummary
 }
 
 func lifecycleOf(e *uiCommandExecution) *readLifecycleIntent { return valueOf[readLifecycleIntent](e) }
@@ -294,52 +329,54 @@ func (a *App) resolveReadLifecycle(id string, args uiCommandArgs) (*readLifecycl
 			return nil, err
 		}
 	}
-	v.state = cmdkernel.ReadLifecycle{Operation: id, Phase: "requested", Location: v.location}
+	v.state = lifecycleSummary{Operation: id, Phase: "requested", Location: v.location}
 	return v, nil
 }
 
 func (a *App) newReadLifecycleExecution(result UICommandResult, v *readLifecycleIntent) (*uiCommandExecution, error) {
-	target := cmdkernel.Target{Owner: v.guard.Owner, Lifecycle: &v.state, Presentation: v.presentation}
+	target := cmdkernel.Target{Owner: v.guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&v.state), presentationFact.Of(v.presentation)}}
 	if v.artifact != nil {
 		target.Revision = v.artifact.comparison.New
 	}
 	if v.message != nil {
-		target.Auxiliary, target.Revision = v.message.after.Auxiliary, v.message.after.Revision
+		auxiliaryFact.Set(&target, auxiliaryFact.In(v.message.after))
+		target.Revision = v.message.after.Revision
 	}
 	if source := v.catalogSource; source != nil {
 		target = catalogClosureTarget(source.before, source.base, source.id, "prepared")
-		target.Lifecycle = &v.state
+		lifecycleFact.Set(&target, &v.state)
 	}
 	if w := v.catalogWrite; w != nil {
 		target = catalogWriteTarget(w.before, w.ref, w, "prepared")
-		target.Lifecycle = &v.state
+		lifecycleFact.Set(&target, &v.state)
 	}
 	if v.versionFilesLoad != nil {
-		target.VersionFiles = &v.versionFilesLoad.before
+		versionFilesFact.Set(&target, &v.versionFilesLoad.before)
 	}
 	if v.fixedFile != nil {
 		target.Revision, target.Path = v.fixedFile.target.Target, v.fixedFile.target.Path
-		target.VersionFiles = v.fixedFile.picker
+		versionFilesFact.Set(&target, v.fixedFile.picker)
 	}
 	if v.fold != nil {
 		value := historyGraphSummary(v.origin)
-		target.Graph, target.Revision = &value, v.args.Target
+		graphFact.Set(&target, &value)
+		target.Revision = v.args.Target
 	}
 	if v.load != nil {
 		value := v.load.window
-		target.HistoryWindow = &value
+		historyWindowFact.Set(&target, &value)
 	}
 	if v.swap != nil {
 		value := *v.swap
-		target.Configuration = &value
+		configurationFact.Set(&target, &value)
 	}
 	if v.reading != nil {
 		value := v.reading.target()
-		target.Reading = &value
+		readingFact.Set(&target, &value)
 	}
 	if v.result != nil {
 		value := v.result.after
-		target.ResultSelection = &value
+		resultSelectionFact.Set(&target, &value)
 	}
 	if v.referenceScope != nil {
 		target.Reference = v.referenceScope.target
@@ -690,8 +727,8 @@ func (a *App) liveOpenPageGuard(s *session, p *page) cmdkernel.Guard {
 	return cmdkernel.Guard{}
 }
 
-func (a *App) lifecycleValue(s *session, p *page, r *gitread.Repo, phase string) cmdkernel.ReadLifecycle {
-	v := cmdkernel.ReadLifecycle{Phase: phase}
+func (a *App) lifecycleValue(s *session, p *page, r *gitread.Repo, phase string) lifecycleSummary {
+	v := lifecycleSummary{Phase: phase}
 	if r != nil {
 		v.Location, v.Repository, v.Worktree, v.Head = r.Location(), r.Identity(), r.Path, r.Head
 		if ref, ok := a.catalogLookup(r.Location()); ok {
@@ -723,11 +760,12 @@ func (a *App) lifecycleValue(s *session, p *page, r *gitread.Repo, phase string)
 
 // Only the model swap belongs in apply. Callers prepare values and keep disk
 // writes, cancellation and required follow-on registration outside the commit.
-func (a *App) publishReadLifecycle(e *uiCommandExecution, kind string, before, after cmdkernel.ReadLifecycle, apply func(), config ...cmdkernel.ReadingConfiguration) bool {
-	b := cmdkernel.Target{Lifecycle: &before}
-	z := cmdkernel.Target{Lifecycle: &after}
+func (a *App) publishReadLifecycle(e *uiCommandExecution, kind string, before, after lifecycleSummary, apply func(), config ...readingConfigurationSummary) bool {
+	b := cmdkernel.Target{Facts: cmdkernel.Facts{lifecycleFact.Of(&before)}}
+	z := cmdkernel.Target{Facts: cmdkernel.Facts{lifecycleFact.Of(&after)}}
 	if len(config) == 2 {
-		b.Configuration, z.Configuration = &config[0], &config[1]
+		configurationFact.Set(&b, &config[0])
+		configurationFact.Set(&z, &config[1])
 	}
 	return a.publishReadModel(e, kind, b, z, apply)
 }
@@ -749,16 +787,16 @@ func (a *App) publishReadModel(e *uiCommandExecution, kind string, b, z cmdkerne
 		g = task.kernel.Guard
 	}
 	b.Owner, z.Owner = g.Owner, g.Owner
-	if b.Lifecycle != nil {
-		b.Lifecycle.Operation = e.result.CommandID
+	if lifecycleFact.In(b) != nil {
+		lifecycleFact.In(b).Operation = e.result.CommandID
 	}
-	if z.Lifecycle != nil {
-		z.Lifecycle.Operation = e.result.CommandID
+	if lifecycleFact.In(z) != nil {
+		lifecycleFact.In(z).Operation = e.result.CommandID
 	}
 	commit := func() cmdkernel.StateToken {
 		apply()
-		if z.Lifecycle != nil && lifecycleOf(e) != nil {
-			lifecycleOf(e).state = *z.Lifecycle
+		if lifecycleFact.In(z) != nil && lifecycleOf(e) != nil {
+			lifecycleOf(e).state = *lifecycleFact.In(z)
 		}
 		return a.uiStateToken()
 	}

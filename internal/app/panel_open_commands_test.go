@@ -48,7 +48,7 @@ func TestPanelOpenActualDraftsEffectsAndNoUnrelatedCancellation(t *testing.T) {
 			p.fileJob = job{busy: true, seq: 9}
 			r := openTestPanel(t, a, id, uiCommandArgs{})
 			facts := presentationFacts(r, "panel.opened")
-			if len(facts) != 1 || r.Target == nil || !r.Target.Auxiliary.Visible || a.commands.panel.open || canceled != 0 || !p.fileJob.busy || p.fileJob.seq != 9 || len(r.Tasks) != 0 {
+			if len(facts) != 1 || r.Target == nil || !auxiliaryFact.In(*r.Target).Visible || a.commands.panel.open || canceled != 0 || !p.fileJob.busy || p.fileJob.seq != 9 || len(r.Tasks) != 0 {
 				t.Fatal("opener did not publish its actual application effect", r)
 			}
 			closed := presentationFacts(r, "panel.closed")
@@ -70,9 +70,9 @@ func TestPanelOpenActualDraftsEffectsAndNoUnrelatedCancellation(t *testing.T) {
 			if id == "settings.open" && (a.settingsSession != 1 || a.settingsDraft.Font != a.prefs.Font || a.settingsDraft.AutomationEnabled == nil) {
 				t.Fatal("missing owned settings draft")
 			}
-			facts[0].After.Auxiliary.Visible = false
+			auxiliaryFact.In(facts[0].After).Visible = false
 			retained, _ := a.UICommandResult(r.RequestID)
-			if !presentationFacts(retained, "panel.opened")[0].After.Auxiliary.Visible {
+			if !auxiliaryFact.In(presentationFacts(retained, "panel.opened")[0].After).Visible {
 				t.Fatal("shared effect payload")
 			}
 		})
@@ -215,7 +215,7 @@ func TestPanelDiagnosticTransitionsKeepRootAndCancelOwnedReads(t *testing.T) {
 			t.Fatal("diagnostic transition lost original effects or canceled unrelated export", r)
 		}
 		aux := auxiliaryOf(a.commands.executions[r.RequestID])
-		if aux.panelOpen != nil || aux.before.Auxiliary != nil || aux.after.Auxiliary != nil {
+		if aux.panelOpen != nil || auxiliaryFact.In(aux.before) != nil || auxiliaryFact.In(aux.after) != nil {
 			t.Fatal("terminal kept prepared owners and drafts")
 		}
 		late := 0
@@ -262,7 +262,7 @@ func TestPanelCancellationDoesNotReachReplacementGeneration(t *testing.T) {
 	found := false
 	for _, f := range facts {
 		if f.Kind == "panel.task.cancel.requested" {
-			found = f.After.Auxiliary.TaskGeneration == 7 && f.After.Auxiliary.TaskCancellationRequested
+			found = auxiliaryFact.In(f.After).TaskGeneration == 7 && auxiliaryFact.In(f.After).TaskCancellationRequested
 		}
 	}
 	if !found {

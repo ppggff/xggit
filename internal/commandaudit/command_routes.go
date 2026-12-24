@@ -20,18 +20,16 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 	availability := rel == "internal/app/command_availability.go"
 	issue := func(message string) { r.Violations = append(r.Violations, "registered route "+message+": "+rel) }
 	for _, imp := range file.Imports {
-		if imp.Name != nil && (literal(imp.Path) == kernelPackage || kernelSource(rel) && literal(imp.Path) == updateControlPackage) {
+		if imp.Name != nil && literal(imp.Path) == kernelPackage {
 			issue("package is reviewed by its own name")
+		}
+		// Features know the kernel. The kernel knows no feature, only the binding
+		// a Git command runs with.
+		if path := literal(imp.Path); kernelSource(rel) && path != "xggit/internal/gitread" && (strings.HasPrefix(path, "xggit/") || strings.Contains(path, ".")) {
+			issue("command kernel depends on another package")
 		}
 	}
 	if kernelSource(rel) {
-		// Receipts hold what an update step reported, never its controller.
-		ast.Inspect(file, func(n ast.Node) bool {
-			if sel, ok := n.(*ast.SelectorExpr); ok && nodePublicationText(sel.X) == "updatecontrol" && !slices.Contains([]string{"Fact", "InstallFact", "RevealFact"}, sel.Sel.Name) {
-				issue("command kernel reaches update control")
-			}
-			return true
-		})
 		for _, decl := range file.Decls {
 			if gen, ok := decl.(*ast.GenDecl); ok {
 				for _, spec := range gen.Specs {

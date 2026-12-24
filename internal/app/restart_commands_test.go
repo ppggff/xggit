@@ -13,7 +13,6 @@ import (
 
 	"xggit/internal/appexec"
 	"xggit/internal/buildinfo"
-	"xggit/internal/cmdkernel"
 	"xggit/internal/operation"
 	"xggit/internal/selfupdate"
 )
@@ -123,7 +122,7 @@ func TestRestartFormalCommandRetainsOriginalRootUntilActualLaunchAndPersistsIt(t
 	a, host, service, _, output := restartCommandFixture(t)
 	before := a.UIState()
 	r := a.ExecuteUICommand(UICommandRequest{Version: 1, ID: "app.restart", Arguments: commandArguments(uiCommandArgs{ProjectionToken: before.Restart.Token})})
-	if r.Status != "accepted" || host.requests != 1 || service.calls != 0 || host.callback == nil || !a.UIState().Restart.Pending || len(r.Tasks) != 1 || r.Tasks[0].ExecutionID != r.RequestID || r.Tasks[0].Generation == 0 || r.Target == nil || r.Target.Restart == nil || r.Target.Owner.SourceID != "" {
+	if r.Status != "accepted" || host.requests != 1 || service.calls != 0 || host.callback == nil || !a.UIState().Restart.Pending || len(r.Tasks) != 1 || r.Tasks[0].ExecutionID != r.RequestID || r.Tasks[0].Generation == 0 || r.Target == nil || restartFact.In(*r.Target) == nil || r.Target.Owner.SourceID != "" {
 		t.Fatal("restart did not retain original app task", r.Status, r.Error, r.Tasks, a.restartDisabled())
 	}
 	if _, err := os.Stat(output); !errors.Is(err, os.ErrNotExist) {
@@ -162,7 +161,7 @@ func TestRestartFormalCommandRetainsOriginalRootUntilActualLaunchAndPersistsIt(t
 	}
 	callback()
 	got := mustUICommandResult(t, a, r.RequestID)
-	fact, ok := got.Data.(cmdkernel.Restart)
+	fact, ok := got.Data.(restartSummary)
 	if got.Status != "completed" || !ok || !fact.CheckpointSaved || !fact.SettingsSaved || !fact.CloseSaved || !fact.WorkspaceReleased || !fact.ProcessStarted || fact.ProcessID != 4242 || fact.ResumeFingerprint != hex.EncodeToString(sum[:]) || fact.Executable != service.Metadata().Executable || fact.StateDir != service.Metadata().StateDir || fact.Version != buildinfo.Version || len(presentationFacts(got, "app.restart.process.created")) != 1 || service.calls != 1 || a.restartPending() {
 		t.Fatal("missing actual final launch facts", got.Status, got.Error, got.Data)
 	}
@@ -174,8 +173,8 @@ func TestRestartFormalCommandRetainsOriginalRootUntilActualLaunchAndPersistsIt(t
 	if err := json.Unmarshal(data, &metadata); err != nil || metadata != service.Metadata() {
 		t.Fatal("launch was retargeted", metadata, err)
 	}
-	got.Target.Restart.Executable = "caller modified projection"
-	if mustUICommandResult(t, a, r.RequestID).Target.Restart.Executable != service.Metadata().Executable {
+	restartFact.In(*got.Target).Executable = "caller modified projection"
+	if restartFact.In(*mustUICommandResult(t, a, r.RequestID).Target).Executable != service.Metadata().Executable {
 		t.Fatal("result exposed writable target")
 	}
 	callback()
@@ -526,7 +525,7 @@ func TestRestartStagedUpdateDelegatesAfterCheckpoint(t *testing.T) {
 	closeRestartFixture(t, a)
 	callback()
 	got := mustUICommandResult(t, a, r.RequestID)
-	fact := got.Data.(cmdkernel.Restart)
+	fact := got.Data.(restartSummary)
 	if got.Status != "completed" || !fact.UpdateRelaunchRequested || !fact.WorkspaceReleased || fact.TargetVersion != "9.9.9" || fact.ProcessStarted || service.calls != 0 || len(presentationFacts(got, "app.restart.process.created")) != 0 {
 		t.Fatal(got.Status, fact, service.calls)
 	}
@@ -545,7 +544,7 @@ func TestRestartCanceledAfterNativeUpdateRequestRetainsHandoffFact(t *testing.T)
 	a.commands.executions[r.RequestID].kernel.CancelCtx()
 	callback()
 	got := mustUICommandResult(t, a, r.RequestID)
-	fact := got.Data.(cmdkernel.Restart)
+	fact := got.Data.(restartSummary)
 	if got.Status != "canceled" || !fact.UpdateRelaunchRequested || fact.ProcessStarted || service.calls != 0 {
 		t.Fatal(got.Status, fact, service.calls)
 	}

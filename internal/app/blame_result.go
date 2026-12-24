@@ -133,7 +133,7 @@ func (a *App) publishBlameResult(plan *blameRead, result blameReadResult) bool {
 	e, p := plan.execution, plan.page
 	kind, before, after, body := a.blameReadFact(plan, result)
 	before.Operation, after.Operation = e.result.CommandID, e.result.CommandID
-	fact := cmdkernel.Effect{Kind: kind, Before: cmdkernel.Target{Owner: plan.task.kernel.Guard.Owner, Lifecycle: &before}, After: cmdkernel.Target{Owner: plan.task.kernel.Guard.Owner, Lifecycle: &after, Body: &body}}
+	fact := cmdkernel.Effect{Kind: kind, Before: cmdkernel.Target{Owner: plan.task.kernel.Guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&before)}}, After: cmdkernel.Target{Owner: plan.task.kernel.Guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&after), bodyFact.Of(&body)}}}
 	err := plan.task.kernel.Commit(plan.task.kernel.Guard, []cmdkernel.Effect{fact}, func() cmdkernel.StateToken {
 		install()
 		if lifecycleOf(e) != nil {
@@ -153,8 +153,8 @@ func (a *App) publishBlameResult(plan *blameRead, result blameReadResult) bool {
 }
 
 // Receipts keep telling a restored page from a page body that was read.
-func (a *App) blameReadFact(plan *blameRead, result blameReadResult) (string, cmdkernel.ReadLifecycle, cmdkernel.ReadLifecycle, cmdkernel.Body) {
-	body := cmdkernel.Body{Kind: "blame", Status: "ready", Revision: plan.next.Revision, Path: plan.next.Path, Count: len(result.content.Lines)}
+func (a *App) blameReadFact(plan *blameRead, result blameReadResult) (string, lifecycleSummary, lifecycleSummary, bodySummary) {
+	body := bodySummary{Kind: "blame", Status: "ready", Revision: plan.next.Revision, Path: plan.next.Path, Count: len(result.content.Lines)}
 	if plan.next.Unverified {
 		return "page.restored", a.lifecycleValue(plan.owner, plan.page, plan.page.repo, "restoring"), a.lifecycleValue(plan.owner, plan.page, result.repo, "restored"), body
 	}

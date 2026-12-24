@@ -10,13 +10,13 @@ func (a *App) resolveSSHHelp() (*auxiliaryIntent, error) {
 	if !a.ssh.Open {
 		return nil, fmt.Errorf("%s", a.tr("请先打开 SSH 仓库窗口"))
 	}
-	panel := &cmdkernel.Auxiliary{Panel: "ssh", Visible: true, Session: a.sshDialogSession}
-	return &auxiliaryIntent{after: cmdkernel.Target{Auxiliary: panel}}, nil
+	panel := &auxiliarySummary{Panel: "ssh", Visible: true, Session: a.sshDialogSession}
+	return &auxiliaryIntent{after: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(panel)}}}, nil
 }
 
 func (a *App) applySSHHelp(e *uiCommandExecution) error {
 	target := auxiliaryOf(e).after
-	if a.closing || !a.ssh.Open || target.Auxiliary == nil || target.Auxiliary.Session != a.sshDialogSession || !e.kernel.CheckContext() {
+	if a.closing || !a.ssh.Open || auxiliaryFact.In(target) == nil || auxiliaryFact.In(target).Session != a.sshDialogSession || !e.kernel.CheckContext() {
 		return fmt.Errorf("%s", a.tr("SSH 窗口已变化"))
 	}
 	const effect = "ssh.help.opened"

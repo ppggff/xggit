@@ -17,7 +17,7 @@ import (
 type themeImportIntent struct {
 	path, key  string
 	generation uint64
-	before     cmdkernel.Theme
+	before     themeEditSummary
 	original   themeEditorState
 	palettes   map[string]themeedit.Palette
 }
@@ -44,7 +44,7 @@ func (a *App) themeFileDisabled(id string) string {
 func (a *App) themeImportIdentity() string {
 	return cmdkernel.Key(struct {
 		Run, Prefs string
-		Fact       cmdkernel.Theme
+		Fact       themeEditSummary
 	}{a.commandRun(), cmdkernel.Key(a.prefs), a.themeEditFact()})
 }
 
@@ -73,7 +73,7 @@ func (a *App) themeImportGuard(v *themeImportIntent) cmdkernel.Guard {
 
 func (a *App) newThemeImportExecution(result UICommandResult, v *themeImportIntent) (*uiCommandExecution, error) {
 	g := cmdkernel.Guard{Requests: []cmdkernel.RequestFence{{Lane: "theme-import", Generation: v.generation}}}
-	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: cmdkernel.Target{Theme: &v.before, Path: v.path}, Guard: g})
+	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: cmdkernel.Target{Facts: cmdkernel.Facts{themeFact.Of(&v.before)}, Path: v.path}, Guard: g})
 	if err != nil {
 		return nil, err
 	}
@@ -172,7 +172,7 @@ func (a *App) commitThemeImport(e *uiCommandExecution, editor themeEditorState, 
 	}
 	after.ScrollX, after.ScrollY = 0, 0
 	after.FilePath, after.FileBytes, after.FileKey = path, size, key
-	err := task.kernel.Commit(a.themeImportGuard(v), []cmdkernel.Effect{{Kind: "theme.imported", Before: cmdkernel.Target{Theme: &v.before}, After: cmdkernel.Target{Theme: &after, Path: path}}}, func() cmdkernel.StateToken {
+	err := task.kernel.Commit(a.themeImportGuard(v), []cmdkernel.Effect{{Kind: "theme.imported", Before: cmdkernel.Target{Facts: cmdkernel.Facts{themeFact.Of(&v.before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{themeFact.Of(&after)}, Path: path}}}, func() cmdkernel.StateToken {
 		a.themeInputSession++
 		a.themeEditor, a.themeImportEpoch = editor, after.Revision
 		a.settings, a.settingsSession = false, after.SettingsSession
@@ -223,6 +223,6 @@ func (a *App) resolveThemeExport(args uiCommandArgs) (*fileExportIntent, error) 
 			return nil, err
 		}
 	}
-	meta := &cmdkernel.Export{Kind: "theme", Mode: "definition", Format: "json", Count: 1, Revision: cmdkernel.Key(t)}
-	return &fileExportIntent{generation: a.exportJob.seq + 1, name: "xggit-theme.json", destination: args.Path, handoff: &exportHandoff{}, target: cmdkernel.Target{Export: meta}, produce: func(context.Context) ([]byte, error) { return data, nil }}, nil
+	meta := &exportSummary{Kind: "theme", Mode: "definition", Format: "json", Count: 1, Revision: cmdkernel.Key(t)}
+	return &fileExportIntent{generation: a.exportJob.seq + 1, name: "xggit-theme.json", destination: args.Path, handoff: &exportHandoff{}, target: cmdkernel.Target{Facts: cmdkernel.Facts{exportFact.Of(meta)}}, produce: func(context.Context) ([]byte, error) { return data, nil }}, nil
 }

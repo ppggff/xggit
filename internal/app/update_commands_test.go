@@ -146,14 +146,14 @@ func TestUpdateCheckPublishesOriginalApplicationAndOfferWithoutGit(t *testing.T)
 	facts := presentationFacts(got, "update.checked")
 	installable := updateInstallable(a)
 	data, ok := got.Data.(updatecontrol.Result)
-	if got.Status != "completed" || len(facts) != 1 || !ok || !data.Checked || !data.Available || data.Version != "1.1.0" || a.updateUIState().Candidate != "1.1.0" || facts[0].After.Update.Target != m.Metadata().Target || facts[0].After.Update.Identity != "test.xggit" || !installable {
+	if got.Status != "completed" || len(facts) != 1 || !ok || !data.Checked || !data.Available || data.Version != "1.1.0" || a.updateUIState().Candidate != "1.1.0" || updateFact.In(facts[0].After).Target != m.Metadata().Target || updateFact.In(facts[0].After).Identity != "test.xggit" || !installable {
 		t.Fatal(got.Status, got.Error, got.Data)
 	}
 	if auxiliaryOf(a.commands.executions[r.RequestID]).updateCheck != nil || a.updates.checkControl.CurrentCheck(check) {
 		t.Fatal("terminal retained execution authority")
 	}
-	facts[0].After.Update.Version = "mutated"
-	if presentationFacts(mustUICommandResult(t, a, r.RequestID), "update.checked")[0].After.Update.Version != "1.1.0" {
+	updateFact.In(facts[0].After).Version = "mutated"
+	if updateFact.In(presentationFacts(mustUICommandResult(t, a, r.RequestID), "update.checked")[0].After).Version != "1.1.0" {
 		t.Fatal("returned receipt aliases cached offer")
 	}
 }

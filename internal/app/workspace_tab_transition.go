@@ -3,7 +3,6 @@ package app
 import (
 	"slices"
 
-	"xggit/internal/cmdkernel"
 	"xggit/internal/workspacenav"
 )
 
@@ -79,12 +78,12 @@ func (tabs workspaceTabs) install(a *App) {
 	}
 }
 
-func (tabs workspaceTabs) value(a *App, s *session, p *page) *cmdkernel.Workspace {
+func (tabs workspaceTabs) value(a *App, s *session, p *page) *workspaceSummary {
 	pages := s.pages
 	if tabs.owner == s {
 		pages = tabs.pages
 	}
-	w := &cmdkernel.Workspace{RepositoryOpen: tabs.repositories.Contains(s)}
+	w := &workspaceSummary{RepositoryOpen: tabs.repositories.Contains(s)}
 	w.PageOpen = w.RepositoryOpen && pages.Contains(p)
 	if current := tabs.repositories.Current(); current != nil {
 		w.ActiveRepository = current.repo.Identity()

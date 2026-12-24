@@ -65,7 +65,7 @@ func TestFilesViewSortCommandsMenuAndRestore(t *testing.T) {
 	old, body, path := fileTreeToken(p), p.body, p.currentPath
 	r := readRun(t, a, wait, "files.sort", uiCommandArgs{Sort: "name-desc", ProjectionToken: old})
 	e := r.Receipts[0].Effects[0]
-	if e.Kind != "files.view.applied" || e.Before.FileTree.Sort != "default" || e.After.FileTree.Sort != "name-desc" || p.body != body || p.currentPath != path || !slices.Equal(p.roots, []string{"README.md", "other.txt"}) {
+	if e.Kind != "files.view.applied" || fileTreeFact.In(e.Before).Sort != "default" || fileTreeFact.In(e.After).Sort != "name-desc" || p.body != body || p.currentPath != path || !slices.Equal(p.roots, []string{"README.md", "other.txt"}) {
 		t.Fatal(e, p.roots)
 	}
 	for _, args := range []uiCommandArgs{{}, {Sort: "bogus"}, {Sort: "name", ProjectionToken: old}} {
@@ -138,7 +138,7 @@ func TestFilesViewSortDuringDirectoryRead(t *testing.T) {
 	if done.Status != "completed" || !p.fileOptions.Flat() || !p.fileOptions.Order().FoldersFirst || !slices.Equal(p.roots, []string{"README.md", "other.txt", "linked", "deep/nested/你好 file.go"}) {
 		t.Fatal(done.Status, p.roots)
 	}
-	if after := done.Receipts[0].Effects[0].After.FileTree; after.Sort != "name-desc" || !after.FoldersFirst {
+	if after := fileTreeFact.In(done.Receipts[0].Effects[0].After); after.Sort != "name-desc" || !after.FoldersFirst {
 		t.Fatal(after)
 	}
 }

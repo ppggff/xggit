@@ -13,28 +13,28 @@ func TestVersionFilesFormalFactsTargetsAndDetachedData(t *testing.T) {
 	a, origin, wait := readingFixture(t)
 	r := readRun(t, a, wait, "navigation.files.open", uiCommandArgs{})
 	facts := presentationFacts(r, "version-files.changed")
-	if len(facts) != 1 || facts[0].After.VersionFiles.Common != origin.repo.Identity() || !facts[0].After.VersionFiles.Open {
+	if len(facts) != 1 || versionFilesFact.In(facts[0].After).Common != origin.repo.Identity() || !versionFilesFact.In(facts[0].After).Open {
 		t.Fatal(r)
 	}
 	aux := auxiliaryOf(a.commands.executions[r.RequestID])
-	if aux.versionFiles != nil || aux.before.VersionFiles != nil || aux.after.VersionFiles != nil {
+	if aux.versionFiles != nil || versionFilesFact.In(aux.before) != nil || versionFilesFact.In(aux.after) != nil {
 		t.Fatal("terminal retained picker plan")
 	}
 	r = readRun(t, a, wait, "navigation.files.load", uiCommandArgs{})
 	ready := presentationFacts(r, "version-files.loaded")
-	if len(ready) != 1 || !ready[0].After.VersionFiles.Loaded || ready[0].After.VersionFiles.Revision != origin.repo.Head || ready[0].After.VersionFiles.Count != 4 || len(r.Tasks) != 1 || r.Tasks[0].Binding == nil || r.Target == nil || r.Target.VersionFiles == nil {
+	if len(ready) != 1 || !versionFilesFact.In(ready[0].After).Loaded || versionFilesFact.In(ready[0].After).Revision != origin.repo.Head || versionFilesFact.In(ready[0].After).Count != 4 || len(r.Tasks) != 1 || r.Tasks[0].Binding == nil || r.Target == nil || versionFilesFact.In(*r.Target) == nil {
 		t.Fatal("missing actual fixed tree", r)
 	}
 	if lifecycleOf(a.commands.executions[r.RequestID]).versionFilesLoad != nil {
 		t.Fatal("terminal retained tree intent")
 	}
 	copy := ready[0].After.Clone()
-	copy.VersionFiles.Selected = "mutated"
+	versionFilesFact.In(copy).Selected = "mutated"
 	if copy.Equal(ready[0].After) {
 		t.Fatal("picker equality ignores actual selected path")
 	}
 	queried, _ := a.UICommandResult(r.RequestID)
-	if presentationFacts(queried, "version-files.loaded")[0].After.VersionFiles.Selected == "mutated" {
+	if versionFilesFact.In(presentationFacts(queried, "version-files.loaded")[0].After).Selected == "mutated" {
 		t.Fatal("picker receipt aliases")
 	}
 	state := a.UIState().VersionFiles
@@ -46,7 +46,7 @@ func TestVersionFilesFormalFactsTargetsAndDetachedData(t *testing.T) {
 	p := a.current().current()
 	opened := presentationFacts(r, "page.rebuilt")
 	closed := presentationFacts(r, "version-files.activated")
-	if p == origin || p.sourceRev != origin.repo.Head || p.query.Path != "other.txt" || a.versionFiles.Open || len(opened) != 1 || len(closed) != 1 || closed[0].After.VersionFiles.Open || opened[0].After.Lifecycle.PageID != p.id || len(opened[0].After.ObjectIDs) != 1 || opened[0].After.ObjectIDs[0] != p.commit.OID {
+	if p == origin || p.sourceRev != origin.repo.Head || p.query.Path != "other.txt" || a.versionFiles.Open || len(opened) != 1 || len(closed) != 1 || versionFilesFact.In(closed[0].After).Open || lifecycleFact.In(opened[0].After).PageID != p.id || len(opened[0].After.ObjectIDs) != 1 || opened[0].After.ObjectIDs[0] != p.commit.OID {
 		t.Fatal("fixed navigation fact wrong", r)
 	}
 	if len(a.prefs.Recent[p.repo.Identity()]) == 0 || a.prefs.Recent[p.repo.Identity()][0].Target != p.commit.OID {

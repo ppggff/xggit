@@ -147,7 +147,7 @@ func TestActivityDirectCancelTargetsBackgroundPageAndRejectsStale(t *testing.T) 
 		t.Fatal(err)
 	}
 	last, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
-	if p.fileJob.busy || !q.fileJob.busy || !a.activity.open || s.current() != q || last.CommandID != "task.cancel" || last.Status != "completed" || last.Receipts[0].Effects[0].After.Task.Owner != p.id {
+	if p.fileJob.busy || !q.fileJob.busy || !a.activity.open || s.current() != q || last.CommandID != "task.cancel" || last.Status != "completed" || taskFact.In(last.Receipts[0].Effects[0].After).Owner != p.id {
 		t.Fatal("row canceled foreground instead of captured background task", last)
 	}
 	p.fileJob = job{busy: true, seq: 5}

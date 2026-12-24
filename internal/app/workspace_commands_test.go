@@ -22,7 +22,7 @@ func TestWorkspaceStableActivationCloseAndBackgroundTargets(t *testing.T) {
 	other := &session{repo: &r2, pages: workspacenav.Of(p2), workPages: map[string]*page{r2.Path: p2}}
 	a.sessions.Append(other)
 	r := a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(commandArguments(uiCommandArgs{Page: q.id}))))
-	if r.Status != "completed" || s.current() != q || r.Target.Workspace.ActivePage != q.id || r.Receipts[0].Effects[0].After.Workspace.ActivePage != q.id {
+	if r.Status != "completed" || s.current() != q || workspaceFact.In(*r.Target).ActivePage != q.id || workspaceFact.In(r.Receipts[0].Effects[0].After).ActivePage != q.id {
 		t.Fatal(r)
 	}
 	r = readRun(t, a, wait, "repo.activate", uiCommandArgs{Repository: r2.Identity()})
@@ -38,20 +38,20 @@ func TestWorkspaceStableActivationCloseAndBackgroundTargets(t *testing.T) {
 	other.undo.cancel = func() { unrelatedUndoCanceled = true }
 	r = readRun(t, a, wait, "page.close", uiCommandArgs{Page: q.id})
 
-	if a.current() != other || other.current() != p2 || !other.locateJob.busy || !other.workJob.busy || unrelatedUndoCanceled || s.pages.Len() != 1 || len(s.undo.past) != 1 || s.undo.past[0].closed.SourceRev != q.sourceRev || r.Target.Workspace.PageOpen {
+	if a.current() != other || other.current() != p2 || !other.locateJob.busy || !other.workJob.busy || unrelatedUndoCanceled || s.pages.Len() != 1 || len(s.undo.past) != 1 || s.undo.past[0].closed.SourceRev != q.sourceRev || workspaceFact.In(*r.Target).PageOpen {
 		t.Fatal(r)
 	}
-	got := r.Receipts[0].Effects[0].After.Workspace
+	got := workspaceFact.In(r.Receipts[0].Effects[0].After)
 	got.ActivePage = "external"
 	copy, _ := a.UICommandResult(r.RequestID)
-	if copy.Receipts[0].Effects[0].After.Workspace.ActivePage != p2.id {
+	if workspaceFact.In(copy.Receipts[0].Effects[0].After).ActivePage != p2.id {
 		t.Fatal("workspace receipt aliases result")
 	}
 	// Closing a background repository must not cancel an unrelated app open.
 	a.openJob = job{busy: true}
 	r = readRun(t, a, wait, "repo.close", uiCommandArgs{Repository: s.repo.Identity()})
 
-	if a.sessions.Len() != 1 || a.current() != other || !a.openJob.busy || unrelatedUndoCanceled || r.Target.Workspace.RepositoryOpen || r.Receipts[0].Effects[0].After.Workspace.ActivePage != p2.id {
+	if a.sessions.Len() != 1 || a.current() != other || !a.openJob.busy || unrelatedUndoCanceled || workspaceFact.In(*r.Target).RepositoryOpen || workspaceFact.In(r.Receipts[0].Effects[0].After).ActivePage != p2.id {
 		t.Fatal(r)
 	}
 	a.openJob.stop()
@@ -144,7 +144,7 @@ func TestWorkspaceUnavailableRepositoryCanClose(t *testing.T) {
 	saved := savedSession{Path: p.repo.Path}
 	s.unavailable = &saved
 	r := a.ExecuteUICommand(a.pageCommandRequest("repo.close", `{}`))
-	if r.Status != "completed" || a.sessions.Len() != 0 || r.Receipts[0].Effects[0].After.Workspace.RepositoryOpen {
+	if r.Status != "completed" || a.sessions.Len() != 0 || workspaceFact.In(r.Receipts[0].Effects[0].After).RepositoryOpen {
 		t.Fatal(r)
 	}
 }

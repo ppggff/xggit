@@ -33,7 +33,7 @@ func TestWorkspaceCloseUndoRestoresMiddleSlotAndDraftBeforeRead(t *testing.T) {
 		if len(facts) != 1 {
 			t.Fatalf("%s facts: %v", kind, facts)
 		}
-		before, after := facts[0].Before.Workspace, facts[0].After.Workspace
+		before, after := workspaceFact.In(facts[0].Before), workspaceFact.In(facts[0].After)
 		if before == nil || after == nil || before.ActivePage != from.id || after.ActivePage != to.id || after.ActiveSourceID != source || after.ActiveRepository != s.repo.Identity() || before.PageOpen == open || after.PageOpen != open || !after.RepositoryOpen {
 			t.Fatalf("%s workspace: before=%+v after=%+v", kind, before, after)
 		}
@@ -100,7 +100,7 @@ func TestWorkspaceBackgroundClosePreservesPendingFocusAndTrail(t *testing.T) {
 		{"repo.close", uiCommandArgs{Repository: other.repo.Identity()}},
 	} {
 		r := readRun(t, a, wait, step.id, step.args)
-		after := r.Receipts[0].Effects[0].After.Workspace
+		after := workspaceFact.In(r.Receipts[0].Effects[0].After)
 		if a.current() != s || s.current() != p || a.navigationFocus() != generation || a.keyboard != focus || !reflect.DeepEqual(captureTrail(s), trail) || after.ActivePage != p.id || after.ActiveSourceID != a.repositoryCommandKey(s) {
 			t.Fatal(step.id, "changed the foreground or its pending input", a.keyboard, after)
 		}
@@ -127,7 +127,7 @@ func TestWorkspaceRepositoryCloseSelectsAdjacentRepositoryAndItsPage(t *testing.
 				if len(facts) != 1 || a.sessions.Contains(s) || a.current().current() != step.want {
 					t.Fatal(id, "wrong repository successor", r.Status)
 				}
-				before, after := facts[0].Before.Workspace, facts[0].After.Workspace
+				before, after := workspaceFact.In(facts[0].Before), workspaceFact.In(facts[0].After)
 				if before.ActivePage != step.close.id || !before.RepositoryOpen || after.ActivePage != step.want.id || after.ActiveSourceID != a.repositoryCommandKey(a.current()) || after.ActiveRepository != a.current().repo.Identity() || after.RepositoryOpen || after.PageOpen {
 					t.Fatal(id, "incorrect repository-close receipt", before, after)
 				}

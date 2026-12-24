@@ -50,7 +50,7 @@ func TestSourceSwitchRealGitReadingIsolationFailureAndReturn(t *testing.T) {
 	reconfigured := false
 	for _, receipt := range r.Receipts {
 		for _, effect := range receipt.Effects {
-			if effect.Kind == "repository.reconfigured" && effect.After.Lifecycle.Location == a.current().repo.Location() {
+			if effect.Kind == "repository.reconfigured" && lifecycleFact.In(effect.After).Location == a.current().repo.Location() {
 				reconfigured = true
 			}
 		}

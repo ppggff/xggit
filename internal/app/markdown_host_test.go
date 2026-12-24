@@ -60,7 +60,7 @@ func TestMarkdownCodeCopyUsesActualCommandAndFrozenBlock(t *testing.T) {
 	}
 	records := a.operationStore().Snapshot()
 	r, ok := a.UICommandResult(records[len(records)-1].Command.RequestID)
-	if !ok || r.CommandID != "clipboard.copy" || r.Status != "completed" || r.Target.Clipboard.Kind != "markdown-code" || r.Target.Path != p.currentPath || len(r.Receipts) != 1 {
+	if !ok || r.CommandID != "clipboard.copy" || r.Status != "completed" || clipboardFact.In(*r.Target).Kind != "markdown-code" || r.Target.Path != p.currentPath || len(r.Receipts) != 1 {
 		t.Fatal("copy bypassed actual receipt", r)
 	}
 	if !tt.HasText("已复制") {
@@ -139,7 +139,7 @@ func TestEmptyClosedMarkdownCodeCopyPreservesNativeClipboardBehavior(t *testing.
 	}
 	records := a.operationStore().Snapshot()
 	r, _ := a.UICommandResult(records[len(records)-1].Command.RequestID)
-	if r.Status != "completed" || r.Target.Clipboard == nil || r.Target.Clipboard.Bytes != 0 || len(r.Receipts) != 1 {
+	if r.Status != "completed" || clipboardFact.In(*r.Target) == nil || clipboardFact.In(*r.Target).Bytes != 0 || len(r.Receipts) != 1 {
 		t.Fatal("empty copy lacked actual receipt", r)
 	}
 }

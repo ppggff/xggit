@@ -15,6 +15,16 @@ import (
 	"xggit/internal/gitread"
 )
 
+// Metadata only: the result cache and operation history never retain copied text.
+type clipboardSummary struct {
+	Kind   string `json:"kind"`
+	Target string `json:"target,omitempty"`
+	Bytes  int    `json:"bytes"`
+	Key    string `json:"key"`
+}
+
+var clipboardFact = cmdkernel.NewFact[clipboardSummary](230, "clipboard")
+
 type clipboardIntent struct {
 	summary  gitread.Commit
 	expected string
@@ -159,7 +169,7 @@ func (a *App) resolveClipboard(args uiCommandArgs) (*clipboardIntent, error) {
 				if co.SummaryOnly && kind != "hash" && kind != "short-hash" && kind != "author-name" {
 					v.summary, v.expected = co, args.Revision
 					v.target.Revision = co.OID
-					v.target.Clipboard = &cmdkernel.Clipboard{Kind: kind, Target: co.OID}
+					clipboardFact.Set(&v.target, &clipboardSummary{Kind: kind, Target: co.OID})
 					return v, nil
 				}
 				text = a.commitClipboardText(co, kind)
@@ -264,7 +274,7 @@ func (a *App) resolveClipboard(args uiCommandArgs) (*clipboardIntent, error) {
 		return nil, fmt.Errorf("复制内容已变化，请重新查询")
 	}
 	v.text = text
-	v.target.Clipboard = &cmdkernel.Clipboard{Kind: kind, Target: target, Bytes: len(text), Key: key}
+	clipboardFact.Set(&v.target, &clipboardSummary{Kind: kind, Target: target, Bytes: len(text), Key: key})
 	return v, nil
 }
 
@@ -299,7 +309,7 @@ func (a *App) applyClipboard(e *uiCommandExecution) error {
 				e.kernel.Cancel("superseded", "已有新的复制操作")
 				return nil
 			}
-			kind := v.target.Clipboard.Kind
+			kind := clipboardFact.In(v.target).Kind
 			text := a.commitClipboardText(co, kind)
 			key := clipboardKey(text)
 			if text == "" && kind != "message" {
@@ -309,7 +319,7 @@ func (a *App) applyClipboard(e *uiCommandExecution) error {
 				return fmt.Errorf("复制内容已变化，请重新查询")
 			}
 			v.text = text
-			v.target.Clipboard = &cmdkernel.Clipboard{Kind: kind, Target: co.OID, Bytes: len(text), Key: key}
+			clipboardFact.Set(&v.target, &clipboardSummary{Kind: kind, Target: co.OID, Bytes: len(text), Key: key})
 			return a.writeClipboardIntent(e)
 		})
 	}

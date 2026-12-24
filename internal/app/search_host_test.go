@@ -410,7 +410,7 @@ func TestSearchNativeMenuUsesAcceptedRowAndFrozenOpeningScope(t *testing.T) {
 				t.Fatal("menu opened wrong actual subset", got.Status, got.Error, dest.matches)
 			}
 			for _, fact := range presentationFacts(got, "search.context.target.applied") {
-				if fact.After.Lifecycle == nil || fact.After.Lifecycle.PageID != dest.id || fact.After.Lifecycle.Path != target.Path {
+				if lifecycleFact.In(fact.After) == nil || lifecycleFact.In(fact.After).PageID != dest.id || lifecycleFact.In(fact.After).Path != target.Path {
 					t.Fatal("derived context lost destination", fact)
 				}
 			}
@@ -462,7 +462,7 @@ func TestSearchLoadedEmptyResultHasReadyFactsAndDirectSnapshot(t *testing.T) {
 	got := readRun(t, a, wait, "code.search", uiCommandArgs{Query: uiText("absent-needle")})
 	p := a.current().current()
 	state := a.UIState().Repositories[0].Pages[a.current().pages.Index()]
-	if len(p.matches) != 0 || p.searchReading.index == nil || !state.PrimaryReady || state.HistoryState != "loaded" || len(presentationFacts(got, "page.body.ready")) != 1 || presentationFacts(got, "page.body.ready")[0].After.Body.Count != 0 {
+	if len(p.matches) != 0 || p.searchReading.index == nil || !state.PrimaryReady || state.HistoryState != "loaded" || len(presentationFacts(got, "page.body.ready")) != 1 || bodyFact.In(presentationFacts(got, "page.body.ready")[0].After).Count != 0 {
 		t.Fatal("empty success misreported", state.PrimaryReady, state.HistoryState, got.Status)
 	}
 	saved := capturePage(p)
@@ -507,7 +507,7 @@ func TestCatalogReloadConcreteBodiesKeepTaskAuthorityAndActualPageTarget(t *test
 			}
 			actual := false
 			for _, fact := range append(presentationFacts(got, "page.body.ready"), presentationFacts(got, "page.restored")...) {
-				if fact.After.Lifecycle != nil && fact.After.Lifecycle.PageID == p.id && fact.After.Body != nil && fact.After.Body.Path == "README.md" {
+				if lifecycleFact.In(fact.After) != nil && lifecycleFact.In(fact.After).PageID == p.id && bodyFact.In(fact.After) != nil && bodyFact.In(fact.After).Path == "README.md" {
 					actual = true
 				}
 			}

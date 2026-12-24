@@ -102,7 +102,7 @@ func (a *App) coordinateCommittedPanels(e *uiCommandExecution) {
 					a.coordinatePanelClose(e, "navigator")
 				}
 			}
-			openedUtility := effect.After.Auxiliary != nil && effect.After.Auxiliary.Visible && (effect.After.Auxiliary.Panel == "updates" || effect.After.Auxiliary.Panel == "diagnostics") || e.result.CommandID == "diagnostics.open" && effect.After.LogConsole != nil && effect.After.LogConsole.Open
+			openedUtility := auxiliaryFact.In(effect.After) != nil && auxiliaryFact.In(effect.After).Visible && (auxiliaryFact.In(effect.After).Panel == "updates" || auxiliaryFact.In(effect.After).Panel == "diagnostics") || e.result.CommandID == "diagnostics.open" && logConsoleFact.In(effect.After) != nil && logConsoleFact.In(effect.After).Open
 			if v.settings && openedUtility {
 				v.settings = false
 				if a.settings && a.settingsSession == v.settingsSession {
@@ -125,7 +125,7 @@ func (a *App) coordinateCommittedPanels(e *uiCommandExecution) {
 					a.coordinatePanelClose(e, "activity")
 				}
 			}
-			if v.source != nil && effect.Kind == "page.body.ready" && effect.After.Body != nil && effect.After.Body.Status == "ready" {
+			if v.source != nil && effect.Kind == "page.body.ready" && bodyFact.In(effect.After) != nil && bodyFact.In(effect.After).Status == "ready" {
 				a.closeReplayedSearchRecords(e, v)
 			}
 			a.coordinateToolbarUse(e, effect)
@@ -143,9 +143,9 @@ func (a *App) closeReplayedSearchRecords(e *uiCommandExecution, v *panelCoordina
 	if !v.sourceGuard.Matches(live) {
 		return
 	}
-	before := cmdkernel.Target{Owner: v.sourceGuard.Owner, Presentation: &cmdkernel.Presentation{Kind: "panel", Field: "search-records", Visible: true}}
+	before := cmdkernel.Target{Owner: v.sourceGuard.Owner, Facts: cmdkernel.Facts{presentationFact.Of(&presentationSummary{Kind: "panel", Field: "search-records", Visible: true})}}
 	after := before.Clone()
-	after.Presentation.Visible = false
+	presentationFact.In(after).Visible = false
 	if err := e.kernel.CommitGuard(v.sourceGuard, live, []cmdkernel.Effect{{Kind: "panel.closed", Before: before, After: after}}, func() cmdkernel.StateToken {
 		p.searchRecords.open = false
 		p.searchRecords.revision++

@@ -16,6 +16,29 @@ import (
 	"xggit/internal/sessionstate"
 )
 
+type restartSummary struct {
+	Executable              string `json:"executable"`
+	Bundle                  string `json:"bundle,omitempty"`
+	StateDir                string `json:"stateDirectory"`
+	Version                 string `json:"currentVersion"`
+	TargetVersion           string `json:"targetVersion"`
+	UpdateTransactionID     string `json:"updateTransactionId,omitempty"`
+	ResumeFingerprint       string `json:"resumeFingerprint"`
+	ParentPID               int    `json:"parentPid"`
+	Generation              uint64 `json:"generation"`
+	CheckpointSaved         bool   `json:"checkpointSaved"`
+	SettingsSaved           bool   `json:"settingsSaved"`
+	UpdateRelaunchRequested bool   `json:"updateRelaunchRequested,omitempty"`
+	QuitRequested           bool   `json:"quitRequested"`
+	CloseSaved              bool   `json:"closeSaved"`
+	WorkspaceReleased       bool   `json:"workspaceReleased"`
+	ProcessStarted          bool   `json:"processStarted"`
+	ProcessID               int    `json:"processId,omitempty"`
+	UndoCancelRequests      int    `json:"undoCancelRequests"`
+}
+
+var restartFact = cmdkernel.NewFact[restartSummary](40, "restart")
+
 type restartHost interface {
 	// Registering does not request quit. RequestQuit posts, without reentering
 	// model publication; the native callback runs after windows and the loop close.
@@ -48,7 +71,7 @@ type restartIntent struct {
 	off                     func()
 	timer                   *time.Timer
 	finishTrace             func(string, int)
-	fact                    cmdkernel.Restart
+	fact                    restartSummary
 }
 type UIRestartState struct {
 	Token       string `json:"token"`
@@ -142,13 +165,13 @@ func (a *App) resolveRestart(args uiCommandArgs) (*auxiliaryIntent, error) {
 			return nil, fmt.Errorf("原更新目标已变化，拒绝重启")
 		}
 	}
-	v.fact = cmdkernel.Restart{Executable: metadata.Executable, Bundle: metadata.Bundle, StateDir: metadata.StateDir, ParentPID: metadata.ParentPID, Version: buildinfo.Version, ResumeFingerprint: plan.ResumeFingerprint(), Generation: v.generation}
+	v.fact = restartSummary{Executable: metadata.Executable, Bundle: metadata.Bundle, StateDir: metadata.StateDir, ParentPID: metadata.ParentPID, Version: buildinfo.Version, ResumeFingerprint: plan.ResumeFingerprint(), Generation: v.generation}
 	v.fact.TargetVersion = buildinfo.Version
 	if v.updateTransaction.Phase == "installed" || a.updates.swapArmed() {
 		v.fact.TargetVersion = v.updateTransaction.Version
 		v.fact.UpdateTransactionID = v.updateTransaction.ID
 	}
-	return &auxiliaryIntent{restart: v, before: cmdkernel.Target{Restart: &v.fact}, after: cmdkernel.Target{Restart: &v.fact}}, nil
+	return &auxiliaryIntent{restart: v, before: cmdkernel.Target{Facts: cmdkernel.Facts{restartFact.Of(&v.fact)}}, after: cmdkernel.Target{Facts: cmdkernel.Facts{restartFact.Of(&v.fact)}}}, nil
 }
 func (a *App) restartIntentCurrent(v *restartIntent) bool {
 	directory, pathErr := filepath.Abs(filepath.Dir(prefPath()))
@@ -180,12 +203,12 @@ func (a *App) restartTaskGuard(v *restartIntent) cmdkernel.Guard {
 	}
 	return cmdkernel.Guard{Requests: []cmdkernel.RequestFence{{Lane: "restart:" + a.commandRun(), Generation: v.generation}}}
 }
-func (a *App) publishRestartFact(v *restartIntent, kind string, next cmdkernel.Restart) error {
+func (a *App) publishRestartFact(v *restartIntent, kind string, next restartSummary) error {
 	if !a.restartIntentCurrent(v) || v.task == nil {
 		return fmt.Errorf("原重启执行已失效")
 	}
 	before := v.fact
-	return v.task.kernel.Commit(a.restartTaskGuard(v), []cmdkernel.Effect{{Kind: kind, Before: cmdkernel.Target{Restart: &before}, After: cmdkernel.Target{Restart: &next}}}, func() cmdkernel.StateToken { v.fact = next; v.root.result.Data = next; return a.uiStateToken() })
+	return v.task.kernel.Commit(a.restartTaskGuard(v), []cmdkernel.Effect{{Kind: kind, Before: cmdkernel.Target{Facts: cmdkernel.Facts{restartFact.Of(&before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{restartFact.Of(&next)}}}}, func() cmdkernel.StateToken { v.fact = next; v.root.result.Data = next; return a.uiStateToken() })
 }
 func (a *App) applyRestart(e *uiCommandExecution, v *restartIntent) error {
 	if e == nil || e.kernel == nil || !e.kernel.CheckContext() || e.result.CommandID != "app.restart" || a.commands.active != e || !a.restartIntentCurrent(v) || v.stage != "" {

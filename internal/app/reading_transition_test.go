@@ -59,12 +59,12 @@ func TestReadingTransitionRequestedAppliedAndDetachedFacts(t *testing.T) {
 				if done.Status != "completed" || len(facts) != 1 || p.mode != tc.mode || p.side != tc.side || string(p.raw) != tc.raw || p.detail.next.side != nil || p.detail.next.mode != nil {
 					t.Fatal("publication", done, readingValue(p), string(p.raw))
 				}
-				if *facts[0].After.Reading != readingValue(p) || done.Tasks[0].Binding == nil {
+				if *readingFact.In(facts[0].After) != readingValue(p) || done.Tasks[0].Binding == nil {
 					t.Fatal("actual source fact/binding", facts[0], readingValue(p))
 				}
-				facts[0].After.Reading.Side = "corrupt"
+				readingFact.In(facts[0].After).Side = "corrupt"
 				again, _ := a.UICommandResult(r.RequestID)
-				if readingFacts(again, "reading.applied")[0].After.Reading.Side == "corrupt" {
+				if readingFact.In(readingFacts(again, "reading.applied")[0].After).Side == "corrupt" {
 					t.Fatal("aliased fact")
 				}
 			}
@@ -234,7 +234,7 @@ func TestReadingTransitionRenameOldPathAndMissingConflictStage(t *testing.T) {
 	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "renamed.txt"})
 	r := readRun(t, a, wait, "file.side", uiCommandArgs{Side: "old"})
 	fact := readingFacts(r, "reading.applied")[0]
-	if p.sourcePath != "other.txt" || string(p.raw) != "new\n" || fact.After.Reading.SourcePath != p.sourcePath {
+	if p.sourcePath != "other.txt" || string(p.raw) != "new\n" || readingFact.In(fact.After).SourcePath != p.sourcePath {
 		t.Fatal("rename source", fact, readingValue(p))
 	}
 	// A nonexistent conflict stage is a successful, explicit placeholder,
@@ -244,7 +244,7 @@ func TestReadingTransitionRenameOldPathAndMissingConflictStage(t *testing.T) {
 	p.file.Path = "absent.txt"
 	p.currentPath = p.file.Path
 	r = readRun(t, a, wait, "file.side", uiCommandArgs{Side: "base"})
-	if p.side != 1 || p.hasSource() || p.raw != nil || !strings.Contains(p.message, "不存在所选版本") || readingFacts(r, "reading.applied")[0].After.Reading.SourceRevision != "STAGE1" {
+	if p.side != 1 || p.hasSource() || p.raw != nil || !strings.Contains(p.message, "不存在所选版本") || readingFact.In(readingFacts(r, "reading.applied")[0].After).SourceRevision != "STAGE1" {
 		t.Fatal("missing stage stale content", r, p.message)
 	}
 }

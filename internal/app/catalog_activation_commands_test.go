@@ -63,7 +63,7 @@ func TestCatalogActivationColdReopenWaitsForPrimaryAndKeepsRawReading(t *testing
 	q := fileSelectionQueue(a)
 	before := len(a.commands.executions)
 	r := catalogRun(t, a, "catalog.activate", map[string]any{"repository": ref.SourceID})
-	if r.Status != "accepted" || a.sessions.Len() != 0 || !a.catalog.panel.Open || r.Target.Lifecycle.SourceID != ref.SourceID {
+	if r.Status != "accepted" || a.sessions.Len() != 0 || !a.catalog.panel.Open || lifecycleFact.In(*r.Target).SourceID != ref.SourceID {
 		t.Fatal("cold activation published before discovery", r.Status, r.Error)
 	}
 	fileSelectionApply(t, q)
@@ -540,7 +540,7 @@ func TestCatalogActivationTagPrimaryRequiresActualOwnedRead(t *testing.T) {
 			} else {
 				ready := false
 				for _, fact := range presentationFacts(r, "page.body.ready") {
-					if fact.After.Body.Kind == "tag" && fact.After.Object != nil && fact.After.Object.OID == p.repo.Head {
+					if bodyFact.In(fact.After).Kind == "tag" && objectFact.In(fact.After) != nil && objectFact.In(fact.After).OID == p.repo.Head {
 						ready = true
 					}
 				}
@@ -594,7 +594,7 @@ func TestCatalogActivationTreeContentFailureCannotDismissOriginalPanel(t *testin
 		t.Fatal("failed tree content was published as primary success", r.Status, r.Error, "panel", a.catalog.panel.Open, "close facts", len(presentationFacts(r, "panel.closed")), "file error", a.current().current().fileJob.err)
 	}
 	for _, fact := range presentationFacts(r, "page.body.ready") {
-		if fact.After.Body.Kind == "detail" {
+		if bodyFact.In(fact.After).Kind == "detail" {
 			t.Fatal("failed tree content carried a ready body fact")
 		}
 	}

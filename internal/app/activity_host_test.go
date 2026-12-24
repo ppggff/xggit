@@ -92,7 +92,7 @@ func TestActivityRecentUIUsesOneRootAndItsActualAuxiliaryClose(t *testing.T) {
 	found := false
 	for _, receipt := range result.Receipts {
 		for _, effect := range receipt.Effects {
-			if effect.After.Auxiliary != nil && effect.After.Auxiliary.Panel == "activity" && !effect.After.Auxiliary.Visible {
+			if auxiliaryFact.In(effect.After) != nil && auxiliaryFact.In(effect.After).Panel == "activity" && !auxiliaryFact.In(effect.After).Visible {
 				found = true
 			}
 		}

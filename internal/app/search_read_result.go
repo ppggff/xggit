@@ -182,8 +182,8 @@ func (a *App) publishCommandSearchResult(plan *searchReadPlan, result searchRead
 	after := before
 	before.Operation, after.Operation = e.result.CommandID, e.result.CommandID
 	after.Phase, after.Revision, after.Path = "body-"+status, plan.query.Revision, ""
-	body := cmdkernel.Body{Kind: "search", Status: status, Revision: plan.query.Revision, Count: count}
-	fact := cmdkernel.Effect{Kind: "page.body." + status, Before: cmdkernel.Target{Owner: plan.task.kernel.Guard.Owner, Lifecycle: &before}, After: cmdkernel.Target{Owner: plan.task.kernel.Guard.Owner, Lifecycle: &after, Body: &body}}
+	body := bodySummary{Kind: "search", Status: status, Revision: plan.query.Revision, Count: count}
+	fact := cmdkernel.Effect{Kind: "page.body." + status, Before: cmdkernel.Target{Owner: plan.task.kernel.Guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&before)}}, After: cmdkernel.Target{Owner: plan.task.kernel.Guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&after), bodyFact.Of(&body)}}}
 	err := plan.task.kernel.Commit(plan.task.kernel.Guard, []cmdkernel.Effect{fact}, func() cmdkernel.StateToken {
 		if result.failure == nil {
 			installSearchResult(plan, result)

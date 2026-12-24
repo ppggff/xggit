@@ -21,7 +21,7 @@ func TestFocusCommandPublishesRequestAndPersistsReveal(t *testing.T) {
 	a.current().undo.cancel = func() { undoCanceled++ }
 	r := a.invokeCommand("ui.focus", "test", uiCommandArgs{Page: p.id, Target: "sidebar"})
 	facts := presentationFacts(r, "focus.requested")
-	if r.Status != "completed" || r.Target == nil || r.Target.Owner.PageID != p.id || len(facts) != 1 || facts[0].Before.Presentation.Visible || !facts[0].After.Presentation.Visible || facts[0].After.Presentation.Serial != 1 || a.keyboard.pendingTarget != "sidebar" || undoCanceled != 0 {
+	if r.Status != "completed" || r.Target == nil || r.Target.Owner.PageID != p.id || len(facts) != 1 || presentationFact.In(facts[0].Before).Visible || !presentationFact.In(facts[0].After).Visible || presentationFact.In(facts[0].After).Serial != 1 || a.keyboard.pendingTarget != "sidebar" || undoCanceled != 0 {
 		t.Fatal("focus did not publish its fixed request", r)
 	}
 	data, err := os.ReadFile(prefPath())

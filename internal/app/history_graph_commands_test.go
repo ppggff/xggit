@@ -74,12 +74,12 @@ func TestHistoryFoldCommandPreservesHiddenSelectionBodyAndRestores(t *testing.T)
 		t.Fatal("hidden top did not retain preceding anchor/offset", pos, beforeRow)
 	}
 	facts := presentationFacts(r, "history.graph.applied")
-	if len(facts) != 1 || facts[0].Before.Graph.HiddenCount != 0 || facts[0].After.Graph.HiddenCount != 1 || r.Target.Revision != merge || r.Target.Graph.HiddenCount != 0 {
+	if len(facts) != 1 || graphFact.In(facts[0].Before).HiddenCount != 0 || graphFact.In(facts[0].After).HiddenCount != 1 || r.Target.Revision != merge || graphFact.In(*r.Target).HiddenCount != 0 {
 		t.Fatal("graph facts", r)
 	}
-	facts[0].After.Graph.Cursor = "changed"
+	graphFact.In(facts[0].After).Cursor = "changed"
 	again, _ := a.UICommandResult(r.RequestID)
-	if presentationFacts(again, "history.graph.applied")[0].After.Graph.Cursor != side || a.historyTarget(a.current(), p).ObjectIDs[0] != side {
+	if graphFact.In(presentationFacts(again, "history.graph.applied")[0].After).Cursor != side || a.historyTarget(a.current(), p).ObjectIDs[0] != side {
 		t.Fatal("fact aliases or hidden selection omitted")
 	}
 	var frozen historyFrame

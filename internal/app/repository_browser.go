@@ -182,7 +182,7 @@ func (a *App) repositoryBrowserState() UIRepositoryBrowser {
 }
 
 func (b repositoryBrowser) target() cmdkernel.Target {
-	return cmdkernel.Target{Auxiliary: &cmdkernel.Auxiliary{Panel: "repository-browser", Visible: b.open, Session: b.session, Selected: b.source, Count: len(b.directory.Entries)}}
+	return cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&auxiliarySummary{Panel: "repository-browser", Visible: b.open, Session: b.session, Selected: b.source, Count: len(b.directory.Entries)})}}
 }
 
 func (a *App) loadRepositoryBrowser(e *uiCommandExecution, directory string) {

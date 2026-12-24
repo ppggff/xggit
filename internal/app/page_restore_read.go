@@ -230,7 +230,7 @@ func (a *App) publishCommandPageRestore(plan *pageRestoreRead, result historyrea
 	after := a.lifecycleValue(s, p, result.Repo, "restored")
 	before.Operation, after.Operation = e.result.CommandID, e.result.CommandID
 	guard := a.typedTaskGuard(e, &p.historyJob, plan.generation)
-	b, z := cmdkernel.Target{Owner: guard.Owner, Lifecycle: &before}, cmdkernel.Target{Owner: guard.Owner, Lifecycle: &after}
+	b, z := cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&before)}}, cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&after)}}
 	err := plan.task.kernel.Commit(guard, []cmdkernel.Effect{{Kind: "page.restored", Before: b, After: z}}, func() cmdkernel.StateToken {
 		a.installRestoredPageRead(plan, result)
 		if lifecycleOf(e) != nil {

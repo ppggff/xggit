@@ -52,7 +52,7 @@ func TestDiagnosticCancelUIReferenceOwnsReadGroupAndLateResult(t *testing.T) {
 	before := diagnosticSliceIdentity(a.diagnostic.entries)
 	done := a.ExecuteUICommand(*request)
 	facts := presentationFacts(done, "task.cancel.requested")
-	if done.Status != "completed" || len(facts) != 2 || len(done.Target.Jobs) != 2 || facts[0].After.Task.ExecutionID != r.RequestID || facts[1].After.Task.Name != "diagnostics-live" || facts[1].After.Task.Generation != 11 || a.diagnostic.job.busy || a.diagnostic.liveJob.busy || stopped != 1 || undoCanceled != 0 || a.diagnostic.lifetime != nil || life.ctx.Err() == nil || a.UIState().Diagnostics.Watching {
+	if done.Status != "completed" || len(facts) != 2 || len((*jobsFact.In(*done.Target))) != 2 || taskFact.In(facts[0].After).ExecutionID != r.RequestID || taskFact.In(facts[1].After).Name != "diagnostics-live" || taskFact.In(facts[1].After).Generation != 11 || a.diagnostic.job.busy || a.diagnostic.liveJob.busy || stopped != 1 || undoCanceled != 0 || a.diagnostic.lifetime != nil || life.ctx.Err() == nil || a.UIState().Diagnostics.Watching {
 		t.Fatal("group cancellation lost original targets, scope or unrelated Undo", done.Status, done.Error)
 	}
 	late()
@@ -60,9 +60,9 @@ func TestDiagnosticCancelUIReferenceOwnsReadGroupAndLateResult(t *testing.T) {
 	if original.Status != "canceled" || len(presentationFacts(original, "log.snapshot.loaded")) != 0 || diagnosticSliceIdentity(a.diagnostic.entries) != before {
 		t.Fatal("canceled read installed late results", original.Status)
 	}
-	done.Target.Jobs[1].Name = "mutate returned target"
+	(*jobsFact.In(*done.Target))[1].Name = "mutate returned target"
 	cached, _ := a.UICommandResult(done.RequestID)
-	if cached.Target.Jobs[1].Name != "diagnostics-live" || cancelOf(a.commands.executions[done.RequestID]).related != nil || cancelOf(a.commands.executions[done.RequestID]).logLifetime != nil {
+	if (*jobsFact.In(*cached.Target))[1].Name != "diagnostics-live" || cancelOf(a.commands.executions[done.RequestID]).related != nil || cancelOf(a.commands.executions[done.RequestID]).logLifetime != nil {
 		t.Fatal("result shared targets or terminal retained job authority")
 	}
 }
@@ -124,7 +124,7 @@ func TestDiagnosticCancelExportKeepsScopeAfterConsoleCloseAndRejectsOtherExport(
 	// A live reading pulse must not invalidate an unrelated frozen export token.
 	a.diagnostic.liveJob.seq++
 	result := a.ExecuteUICommand(*request)
-	if result.Status != "completed" || a.exportJob.busy || len(presentationFacts(result, "task.cancel.requested")) != 1 || result.Target.Task.ExecutionID != original.RequestID {
+	if result.Status != "completed" || a.exportJob.busy || len(presentationFacts(result, "task.cancel.requested")) != 1 || taskFact.In(*result.Target).ExecutionID != original.RequestID {
 		t.Fatal("closed source lost its application export cancellation", result.Status, result.Error)
 	}
 	late()
@@ -171,7 +171,7 @@ func TestDiagnosticCancelReadOnlyAndFollowOnlyReleaseOriginalLifetime(t *testing
 			}
 			*j = job{busy: true, seq: 3}
 			r := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.cancel", `{"target":"read"}`))
-			if r.Status != "completed" || len(r.Target.Jobs) != 1 || j.busy || j.seq != 4 || a.diagnostic.lifetime != nil || life.ctx.Err() == nil {
+			if r.Status != "completed" || len((*jobsFact.In(*r.Target))) != 1 || j.busy || j.seq != 4 || a.diagnostic.lifetime != nil || life.ctx.Err() == nil {
 				t.Fatal("single original read was not canceled", mode, r.Status, r.Error)
 			}
 		})

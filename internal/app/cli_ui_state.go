@@ -28,28 +28,28 @@ type cliUIViewTarget struct {
 }
 
 type cliUIView struct {
-	Search        objectData                 `json:"search,omitempty"`
-	HistoryWindow *cmdkernel.UIHistoryWindow `json:"historyWindow,omitempty"`
-	HistoryResult string                     `json:"historyResult,omitempty"`
-	SchemaVersion int                        `json:"schemaVersion"`
-	Instance      string                     `json:"instanceId"`
-	Run           string                     `json:"runId"`
-	Repository    string                     `json:"repository,omitempty"`
-	Page          string                     `json:"page,omitempty"`
-	Kind          string                     `json:"kind,omitempty"`
-	Readiness     string                     `json:"readiness"`
-	Reason        string                     `json:"reason,omitempty"`
-	View          string                     `json:"viewToken,omitempty"`
-	Selected      *cliUIViewTarget           `json:"selectedTarget,omitempty"`
-	Displayed     *cliUIViewTarget           `json:"displayedTarget,omitempty"`
-	Selection     []cliUIViewTarget          `json:"selection"`
-	Targets       []cliUIViewTarget          `json:"targets,omitempty"`
-	Panels        map[string]bool            `json:"panels,omitempty"`
-	Focus         string                     `json:"focus,omitempty"`
-	Jobs          []string                   `json:"jobs,omitempty"`
-	Actions       map[string]string          `json:"actions,omitempty"`
-	MarkCount     int                        `json:"markCount"`
-	Find          *cliUIFindView             `json:"find,omitempty"`
+	Search        objectData        `json:"search,omitempty"`
+	HistoryWindow *UIHistoryWindow  `json:"historyWindow,omitempty"`
+	HistoryResult string            `json:"historyResult,omitempty"`
+	SchemaVersion int               `json:"schemaVersion"`
+	Instance      string            `json:"instanceId"`
+	Run           string            `json:"runId"`
+	Repository    string            `json:"repository,omitempty"`
+	Page          string            `json:"page,omitempty"`
+	Kind          string            `json:"kind,omitempty"`
+	Readiness     string            `json:"readiness"`
+	Reason        string            `json:"reason,omitempty"`
+	View          string            `json:"viewToken,omitempty"`
+	Selected      *cliUIViewTarget  `json:"selectedTarget,omitempty"`
+	Displayed     *cliUIViewTarget  `json:"displayedTarget,omitempty"`
+	Selection     []cliUIViewTarget `json:"selection"`
+	Targets       []cliUIViewTarget `json:"targets,omitempty"`
+	Panels        map[string]bool   `json:"panels,omitempty"`
+	Focus         string            `json:"focus,omitempty"`
+	Jobs          []string          `json:"jobs,omitempty"`
+	Actions       map[string]string `json:"actions,omitempty"`
+	MarkCount     int               `json:"markCount"`
+	Find          *cliUIFindView    `json:"find,omitempty"`
 }
 
 func (a *App) cliViewToken(s *session, p *page) string {

@@ -217,7 +217,7 @@ func (a *App) resolveCatalogWrite(id string, args uiCommandArgs) (*readLifecycle
 	// An application write may discover an existing managed choice through a
 	// previously unknown alias. Validation and post-save reading each own their
 	// frozen Binding; the root must not pretend they necessarily use one program.
-	return &readLifecycleIntent{id: id, route: id, args: args, application: true, location: v.location, catalogWrite: v, state: cmdkernel.ReadLifecycle{Operation: id, Phase: "prepared", SourceID: v.ref.SourceID, Location: v.location, Repository: v.expectedIdentity}}, nil
+	return &readLifecycleIntent{id: id, route: id, args: args, application: true, location: v.location, catalogWrite: v, state: lifecycleSummary{Operation: id, Phase: "prepared", SourceID: v.ref.SourceID, Location: v.location, Repository: v.expectedIdentity}}, nil
 }
 
 func (a *App) catalogWriteValid(v *catalogWriteIntent) error {
@@ -299,7 +299,7 @@ func catalogWriteTarget(c repocatalog.Catalog, ref repocatalog.Reference, v *cat
 		}
 	}
 	fact := catalogExecutionFact(c)
-	return cmdkernel.Target{Catalog: &fact, Lifecycle: &cmdkernel.ReadLifecycle{Operation: v.id, Phase: phase, SourceID: ref.SourceID, Location: v.location, Repository: v.expectedIdentity}}
+	return cmdkernel.Target{Facts: cmdkernel.Facts{catalogFact.Of(&fact), lifecycleFact.Of(&lifecycleSummary{Operation: v.id, Phase: phase, SourceID: ref.SourceID, Location: v.location, Repository: v.expectedIdentity})}}
 }
 
 // The storage CAS succeeds before the non-failing business swap. Only a draft
@@ -366,7 +366,7 @@ func (a *App) publishCatalogWrite(e *uiCommandExecution, next repocatalog.Catalo
 	afterPanel := catalogPanelFact(state, drafts, a.catalog.panel.ProfileDrafts, a.catalog.panelEpoch)
 	if beforePanel.Key != afterPanel.Key {
 		afterPanel.Session++
-		effects = append(effects, cmdkernel.Effect{Kind: "catalog.panel.changed", Before: cmdkernel.Target{Auxiliary: &beforePanel}, After: cmdkernel.Target{Auxiliary: &afterPanel}})
+		effects = append(effects, cmdkernel.Effect{Kind: "catalog.panel.changed", Before: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&beforePanel)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&afterPanel)}}})
 	}
 	swap := func() cmdkernel.StateToken {
 		v.saved, v.ref = true, ref

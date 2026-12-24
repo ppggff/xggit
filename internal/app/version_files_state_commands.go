@@ -1,17 +1,38 @@
 package app
 
-import "xggit/internal/stdwidgets"
-
 import (
 	"fmt"
 
 	"xggit/internal/cmdkernel"
+	"xggit/internal/stdwidgets"
 	"xggit/internal/versionfiles"
 )
 
+type versionFilesSummary struct {
+	Common        string `json:"repository"`
+	Worktree      string `json:"worktree"`
+	Source        string `json:"sourceId"`
+	RevisionDraft string `json:"revisionDraft"`
+	Query         string `json:"query"`
+	Kind          string `json:"kind"`
+	Selected      string `json:"selectedPath"`
+	Revision      string `json:"revision"`
+	Snapshot      string `json:"snapshot"`
+	Open          bool   `json:"open"`
+	Loaded        bool   `json:"loaded"`
+	Restoring     bool   `json:"restoring"`
+	Count         int    `json:"pathCount"`
+	Matched       int    `json:"matchedCount"`
+	Row           int    `json:"row"`
+	Epoch         uint64 `json:"epoch"`
+	ReadEpoch     uint64 `json:"readEpoch"`
+}
+
+var versionFilesFact = cmdkernel.NewFact[versionFilesSummary](170, "versionFiles")
+
 type versionFilesStateIntent struct {
 	plan             versionfiles.Plan
-	before, after    cmdkernel.VersionFiles
+	before, after    versionFilesSummary
 	key              string
 	owner, stopOwner *session
 	stopGeneration   uint64
@@ -26,7 +47,7 @@ func versionFilesStateCommand(id string) bool {
 	return false
 }
 
-func (a *App) versionFilesFact() cmdkernel.VersionFiles {
+func (a *App) versionFilesFact() versionFilesSummary {
 	return versionFilesDataFact(a.versionFiles)
 }
 
@@ -44,7 +65,7 @@ func (a *App) versionFilesIdentity() string {
 	}
 	return cmdkernel.Key(struct {
 		Run           string
-		Fact          cmdkernel.VersionFiles
+		Fact          versionFilesSummary
 		Guard         cmdkernel.Guard
 		Generation    uint64
 		Configuration string
@@ -97,11 +118,11 @@ func (a *App) resolveVersionFilesState(id string, args uiCommandArgs) (*auxiliar
 	if p.before != p.after || plan.NewSession || p.stopRunning {
 		p.after.Epoch++
 	}
-	return &auxiliaryIntent{before: cmdkernel.Target{VersionFiles: &p.before}, after: cmdkernel.Target{VersionFiles: &p.after}, versionFiles: p}, nil
+	return &auxiliaryIntent{before: cmdkernel.Target{Facts: cmdkernel.Facts{versionFilesFact.Of(&p.before)}}, after: cmdkernel.Target{Facts: cmdkernel.Facts{versionFilesFact.Of(&p.after)}}, versionFiles: p}, nil
 }
 
-func versionFilesDataFact(v versionFileState) cmdkernel.VersionFiles {
-	return cmdkernel.VersionFiles{Common: v.Common, Worktree: v.Worktree, Source: v.Source, RevisionDraft: v.RevisionDraft, Query: v.Query, Kind: v.Kind, Selected: v.Selected, Revision: v.Revision, Snapshot: v.Snapshot, Open: v.Open, Loaded: v.Loaded, Restoring: v.restoreList, Count: v.CandidateCount(), Matched: v.Total, Row: v.Row, Epoch: v.epoch, ReadEpoch: v.readEpoch}
+func versionFilesDataFact(v versionFileState) versionFilesSummary {
+	return versionFilesSummary{Common: v.Common, Worktree: v.Worktree, Source: v.Source, RevisionDraft: v.RevisionDraft, Query: v.Query, Kind: v.Kind, Selected: v.Selected, Revision: v.Revision, Snapshot: v.Snapshot, Open: v.Open, Loaded: v.Loaded, Restoring: v.restoreList, Count: v.CandidateCount(), Matched: v.Total, Row: v.Row, Epoch: v.epoch, ReadEpoch: v.readEpoch}
 }
 
 func (a *App) applyVersionFilesState(e *uiCommandExecution, p *versionFilesStateIntent) error {
@@ -115,14 +136,14 @@ func (a *App) applyVersionFilesState(e *uiCommandExecution, p *versionFilesState
 		}
 		return nil
 	}
-	effects := []cmdkernel.Effect{{Kind: "version-files.changed", Before: cmdkernel.Target{VersionFiles: &p.before}, After: cmdkernel.Target{VersionFiles: &p.after}}}
+	effects := []cmdkernel.Effect{{Kind: "version-files.changed", Before: cmdkernel.Target{Facts: cmdkernel.Facts{versionFilesFact.Of(&p.before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{versionFilesFact.Of(&p.after)}}}}
 	if p.stopRunning {
-		before := cmdkernel.Target{Task: &cmdkernel.Job{Name: "version-files", Generation: p.stopGeneration}}
+		before := cmdkernel.Target{Facts: cmdkernel.Facts{taskFact.Of(&jobSummary{Name: "version-files", Generation: p.stopGeneration})}}
 		if c := p.stopOwner.versionFilesJob.command; c != nil {
-			before.Task.ExecutionID = c.execution.result.RequestID
+			taskFact.In(before).ExecutionID = c.execution.result.RequestID
 		}
 		after := before.Clone()
-		after.Task.Requested = true
+		taskFact.In(after).Requested = true
 		effects = append(effects, cmdkernel.Effect{Kind: "task.cancel.requested", Before: before, After: after})
 	}
 	err := e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, effects, func() cmdkernel.StateToken {

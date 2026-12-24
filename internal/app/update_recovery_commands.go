@@ -8,6 +8,8 @@ import (
 	"xggit/internal/updatecontrol"
 )
 
+var recoveryFact = cmdkernel.NewFact[updatecontrol.RevealFact](50, "recovery")
+
 func (a *App) resolveUpdateRecovery(args uiCommandArgs) (*auxiliaryIntent, error) {
 	if a.closing {
 		return nil, fmt.Errorf("应用正在关闭")
@@ -26,7 +28,7 @@ func (a *App) resolveUpdateRecovery(args uiCommandArgs) (*auxiliaryIntent, error
 		return nil, err
 	}
 	fact := v.Fact()
-	return &auxiliaryIntent{updateRecovery: v, before: cmdkernel.Target{Recovery: &fact}, after: cmdkernel.Target{Recovery: &fact}}, nil
+	return &auxiliaryIntent{updateRecovery: v, before: cmdkernel.Target{Facts: cmdkernel.Facts{recoveryFact.Of(&fact)}}, after: cmdkernel.Target{Facts: cmdkernel.Facts{recoveryFact.Of(&fact)}}}, nil
 }
 func (a *App) updateRecoveryValid(v *updatecontrol.Reveal) bool {
 	return a.updates.revealControl.ValidReveal(updateHost{a, &a.updates.revealJob}, v)
@@ -61,7 +63,9 @@ func (h updateRevealHost) Start(work func(context.Context) (func(updatecontrol.R
 		guard: func(j *job, generation uint64) cmdkernel.Guard {
 			return a.updateRecoveryTaskGuard(h.reveal, j, generation)
 		},
-		target: func(fact *updatecontrol.RevealFact) cmdkernel.Target { return cmdkernel.Target{Recovery: fact} },
+		target: func(fact *updatecontrol.RevealFact) cmdkernel.Target {
+			return cmdkernel.Target{Facts: cmdkernel.Facts{recoveryFact.Of(fact)}}
+		},
 	}
 	a.runTask(e, a.commands.activeTask, h.slot, "", "reveal-recovery", taskResources{}, cmdkernel.SettleCanceledTransaction, func(ctx context.Context) (func(), error) {
 		publish, err := work(ctx)

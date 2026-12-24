@@ -53,7 +53,7 @@ func TestUpdateCancelBindsOriginalExecutionAndWaitsForSettlement(t *testing.T) {
 	before := a.updateUIState()
 	result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: "updates.cancel", Arguments: commandArguments(uiCommandArgs{TaskToken: before.CancelToken, ProjectionToken: before.Token})})
 	facts := presentationFacts(result, "task.cancel.requested")
-	if result.Status != "completed" || len(facts) != 1 || facts[0].After.Task.ExecutionID != original.RequestID || !facts[0].After.Task.Requested || facts[0].After.Update == nil || facts[0].After.Update.Target != a.updates.manager.Metadata().Target || !a.updates.job.busy || !a.updateUIState().CancelRequested {
+	if result.Status != "completed" || len(facts) != 1 || taskFact.In(facts[0].After).ExecutionID != original.RequestID || !taskFact.In(facts[0].After).Requested || updateFact.In(facts[0].After) == nil || updateFact.In(facts[0].After).Target != a.updates.manager.Metadata().Target || !a.updates.job.busy || !a.updateUIState().CancelRequested {
 		t.Fatal("cancel did not bind actual original task", result)
 	}
 	if a.updateUIState().Token == before.Token || a.updateUIState().CancelToken == before.CancelToken || a.updateCommandDisabled("updates.cancel") == "" {

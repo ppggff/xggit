@@ -155,7 +155,7 @@ func TestSearchReplayDismissesOnlyAfterActualSuccess(t *testing.T) {
 			closed := false
 			for _, receipt := range done.Receipts {
 				for _, effect := range receipt.Effects {
-					if effect.Kind == "panel.closed" && effect.After.Presentation != nil && effect.After.Presentation.Field == "search-records" {
+					if effect.Kind == "panel.closed" && presentationFact.In(effect.After) != nil && presentationFact.In(effect.After).Field == "search-records" {
 						closed = true
 					}
 				}

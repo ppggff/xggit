@@ -113,7 +113,7 @@ func TestOperationControlsClearRemovesOwnRecordPreservesUndoAndReads(t *testing.
 			if enabled {
 				want++
 			}
-			if len(fs) != 1 || fs[0].Before.Auxiliary.Count != want || fs[0].After.Auxiliary.Count != 0 {
+			if len(fs) != 1 || auxiliaryFact.In(fs[0].Before).Count != want || auxiliaryFact.In(fs[0].After).Count != 0 {
 				t.Fatal("not actual retained clear count", r)
 			}
 			// A later task completion for a removed record cannot recreate it.

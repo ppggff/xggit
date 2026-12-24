@@ -11,6 +11,8 @@ import (
 	"xggit/internal/updatecontrol"
 )
 
+var installationFact = cmdkernel.NewFact[updatecontrol.InstallFact](60, "installation")
+
 func (a *App) resolveUpdateInstall(args uiCommandArgs) (*auxiliaryIntent, error) {
 	if a.closing {
 		return nil, fmt.Errorf("应用正在关闭")
@@ -29,7 +31,7 @@ func (a *App) resolveUpdateInstall(args uiCommandArgs) (*auxiliaryIntent, error)
 		return nil, err
 	}
 	fact := v.Fact()
-	return &auxiliaryIntent{updateInstall: v, before: cmdkernel.Target{Installation: &fact}, after: cmdkernel.Target{Installation: &fact}}, nil
+	return &auxiliaryIntent{updateInstall: v, before: cmdkernel.Target{Facts: cmdkernel.Facts{installationFact.Of(&fact)}}, after: cmdkernel.Target{Facts: cmdkernel.Facts{installationFact.Of(&fact)}}}, nil
 }
 func (a *App) updateInstallValid(v *updatecontrol.Install) bool {
 	return a.updates.checkControl.ValidInstall(updateHost{a, &a.updates.job}, v)
@@ -60,7 +62,7 @@ func (r updateInstallAdmission) Commit(kind string, before, after updatecontrol.
 	if !r.a.updateInstallValid(r.install) {
 		return fmt.Errorf("原安装目标已变化")
 	}
-	effect := cmdkernel.Effect{Kind: kind, Before: cmdkernel.Target{Installation: &before}, After: cmdkernel.Target{Installation: &after}}
+	effect := cmdkernel.Effect{Kind: kind, Before: cmdkernel.Target{Facts: cmdkernel.Facts{installationFact.Of(&before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{installationFact.Of(&after)}}}
 	return r.e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{effect}, func() cmdkernel.StateToken {
 		apply()
 		return r.a.uiStateToken()
@@ -98,7 +100,7 @@ func (h updateInstallHost) Start(work func(context.Context) (func(updatecontrol.
 			return a.updateInstallTaskGuard(h.install, j, generation)
 		},
 		target: func(fact *updatecontrol.InstallFact) cmdkernel.Target {
-			return cmdkernel.Target{Installation: fact}
+			return cmdkernel.Target{Facts: cmdkernel.Facts{installationFact.Of(fact)}}
 		},
 	}
 	a.runTask(e, a.commands.activeTask, h.slot, "", "install-update", taskResources{}, cmdkernel.SettleCanceledTransaction, func(ctx context.Context) (func(), error) {

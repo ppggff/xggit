@@ -362,10 +362,10 @@ func (a *App) resolveSettingsFields(args settingsEditRequest, requireOpen bool) 
 	before := a.settingsFormState()
 	nextKey := a.settingsDraftKey(d, numbers)
 	v := &auxiliaryIntent{kind: "settings.draft.applied", changed: before.Key != nextKey}
-	v.before.Auxiliary = &cmdkernel.Auxiliary{Panel: "settings", Visible: a.settings, Key: before.Key, Fields: len(settingsDraftFields), SettingsSession: a.settingsSession}
-	x := *v.before.Auxiliary
+	auxiliaryFact.Set(&v.before, &auxiliarySummary{Panel: "settings", Visible: a.settings, Key: before.Key, Fields: len(settingsDraftFields), SettingsSession: a.settingsSession})
+	x := *auxiliaryFact.In(v.before)
 	x.Key = nextKey
-	v.after.Auxiliary = &x
+	auxiliaryFact.Set(&v.after, &x)
 	v.swap = func() {
 		a.settingsDraft = d
 		a.numberDrafts = numbers
@@ -420,10 +420,10 @@ func (a *App) resolveSettingsNavigation(args settingsEditRequest) (*auxiliaryInt
 		nextCategory, next.query, next.reveal = args.Category, "", ""
 	}
 	v := &auxiliaryIntent{kind: kind, changed: next != before || category != nextCategory}
-	v.before.Auxiliary = &cmdkernel.Auxiliary{Panel: "settings", Visible: a.settings, Key: category, Selected: before.reveal, SettingsSession: a.settingsSession}
-	after := *v.before.Auxiliary
+	auxiliaryFact.Set(&v.before, &auxiliarySummary{Panel: "settings", Visible: a.settings, Key: category, Selected: before.reveal, SettingsSession: a.settingsSession})
+	after := *auxiliaryFact.In(v.before)
 	after.Key, after.Selected = nextCategory, next.reveal
-	v.after.Auxiliary = &after
+	auxiliaryFact.Set(&v.after, &after)
 	v.swap = func() {
 		next.revision++
 		a.settingsNavigation = next

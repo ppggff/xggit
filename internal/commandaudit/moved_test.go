@@ -136,9 +136,8 @@ func TestServicesCannotImportOwnedPackages(t *testing.T) {
 func TestKernelKeepsReviewedNamesAndPlainValues(t *testing.T) {
 	control := "package updatecontrol\ntype Fact struct{}\ntype Controller struct{}\n"
 	for _, test := range []struct{ file, source, want string }{
-		{"internal/cmdkernel/values.go", "package cmdkernel\nimport \"xggit/internal/updatecontrol\"\ntype Target struct{ Update *updatecontrol.Fact }\n", ""},
-		{"internal/cmdkernel/values.go", "package cmdkernel\nimport \"xggit/internal/updatecontrol\"\ntype Target struct{ Update *updatecontrol.Controller }\n", "command kernel reaches update control"},
-		{"internal/cmdkernel/values.go", "package cmdkernel\nimport control \"xggit/internal/updatecontrol\"\ntype Target struct{ Update *control.Controller }\n", "package is reviewed by its own name"},
+		{"internal/cmdkernel/values.go", "package cmdkernel\nimport \"xggit/internal/gitread\"\ntype Execution struct{ Binding *gitread.Binding }\n", ""},
+		{"internal/cmdkernel/values.go", "package cmdkernel\nimport \"xggit/internal/updatecontrol\"\ntype Target struct{ Update *updatecontrol.Fact }\n", "command kernel depends on another package"},
 		{"internal/app/other.go", "package app\nimport k \"xggit/internal/cmdkernel\"\nvar _ k.Policy\n", "package is reviewed by its own name"},
 		{"internal/cmdkernel/facts.go", "package cmdkernel\ntype ResultContract struct{ Effects []string }\n", ""},
 		{"internal/cmdkernel/facts.go", "package cmdkernel\ntype ResultContract struct{ Allow func(string) bool }\n", "leaks mutable or callable shape"},
@@ -150,6 +149,7 @@ func TestKernelKeepsReviewedNamesAndPlainValues(t *testing.T) {
 	} {
 		got := violations(t, map[string]string{
 			"internal/updatecontrol/control.go": control,
+			"internal/gitread/binding.go":       "package gitread\ntype Binding struct{}\n",
 			"internal/cmdkernel/policy.go":      "package cmdkernel\ntype Policy int\n",
 			test.file:                           test.source,
 		})

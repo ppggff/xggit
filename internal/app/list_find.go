@@ -205,7 +205,7 @@ func (p *page) filteredHistoryList(list historyListProjection, find workspacesna
 	return list
 }
 
-func (p *page) historyFindPlan(args uiCommandArgs, focus navigationFocus) (before, after cmdkernel.Presentation, swap func(), stored *prefs, err error) {
+func (p *page) historyFindPlan(args uiCommandArgs, focus navigationFocus) (before, after presentationSummary, swap func(), stored *prefs, err error) {
 	swap = func() {}
 	if !p.hasCommitTable() {
 		err = fmt.Errorf("当前页面没有历史列表")

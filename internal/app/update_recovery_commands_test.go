@@ -82,8 +82,8 @@ func TestUpdateRecoveryPublishesOriginalRetainedToolAndRequest(t *testing.T) {
 		t.Fatal("missing actual retained reveal", got.Status, got.Error, got.Data, expected, err)
 	}
 	facts := presentationFacts(got, "update.recovery.reveal.accepted")
-	facts[0].After.Recovery.Path = "changed caller copy"
-	if presentationFacts(mustUICommandResult(t, a, r.RequestID), "update.recovery.reveal.accepted")[0].After.Recovery.Path != expected.Path {
+	recoveryFact.In(facts[0].After).Path = "changed caller copy"
+	if recoveryFact.In(presentationFacts(mustUICommandResult(t, a, r.RequestID), "update.recovery.reveal.accepted")[0].After).Path != expected.Path {
 		t.Fatal("receipt projection leaked writable target")
 	}
 	if a.updates.revealControl != (updatecontrol.RevealController{}) || a.updates.revealJob.busy || a.updateUIState().RecoveryRevealing || auxiliaryOf(a.commands.executions[r.RequestID]).updateRecovery != nil {

@@ -37,11 +37,11 @@ func TestCatalogPanelFormalTargetsActualSortAndDetachedProjection(t *testing.T) 
 		t.Fatal("open did not publish prepared defaults", r.Status, r.Error)
 	}
 	r = a.ExecuteUICommand(a.pageExportRequest("catalog.select", uiCommandArgs{Repository: entry}))
-	if r.Status != "completed" || a.catalog.panel.Selected != source || r.Target.Auxiliary.Selected != source || a.catalog.store.Snapshot().Revision != c.Revision {
+	if r.Status != "completed" || a.catalog.panel.Selected != source || auxiliaryFact.In(*r.Target).Selected != source || a.catalog.store.Snapshot().Revision != c.Revision {
 		t.Fatal("selection used wrong target or persisted", r.Status)
 	}
 	r = a.ExecuteUICommand(a.pageExportRequest("catalog.profile.select", uiCommandArgs{Kind: "connection", Target: "test-connection"}))
-	if r.Status != "completed" || a.catalog.panel.ProfileSelected != "connection/test-connection" || r.Target.Auxiliary.ProfileSelected != a.catalog.panel.ProfileSelected {
+	if r.Status != "completed" || a.catalog.panel.ProfileSelected != "connection/test-connection" || auxiliaryFact.In(*r.Target).ProfileSelected != a.catalog.panel.ProfileSelected {
 		t.Fatal("profile target missing", r.Status)
 	}
 	r = a.ExecuteUICommand(a.pageExportRequest("catalog.section", uiCommandArgs{Mode: "executions"}))
@@ -50,7 +50,7 @@ func TestCatalogPanelFormalTargetsActualSortAndDetachedProjection(t *testing.T) 
 	}
 	r = a.ExecuteUICommand(a.pageExportRequest("catalog.filter", uiCommandArgs{Query: uiText("unsent query"), Mode: "favorites", Sort: "name"}))
 	facts := presentationFacts(r, "catalog.sorted")
-	if r.Status != "completed" || a.catalog.panel.Query != "unsent query" || a.catalog.panel.Mode != "favorites" || a.catalog.store.Snapshot().Sort != "name" || len(facts) != 1 || facts[0].After.Catalog.Sort != "name" || r.Target.Catalog == nil || r.Target.Catalog.Sort != "name" {
+	if r.Status != "completed" || a.catalog.panel.Query != "unsent query" || a.catalog.panel.Mode != "favorites" || a.catalog.store.Snapshot().Sort != "name" || len(facts) != 1 || catalogFact.In(facts[0].After).Sort != "name" || catalogFact.In(*r.Target) == nil || catalogFact.In(*r.Target).Sort != "name" {
 		t.Fatal("sort request confused with actual save", r.Status, r.Error)
 	}
 	projection := a.catalogUIState()

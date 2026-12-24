@@ -38,7 +38,7 @@ func TestHistoryInputsActualFactsAreSeparateFromReadAndLaterDraft(t *testing.T) 
 		t.Fatal("input publication was confused with successful history", r.Status, r.Error)
 	}
 	fact := presentationFacts(r, "history.inputs.applied")[0]
-	if fact.After.HistoryInputs == nil || fact.After.Owner.PageID != p.id || fact.Before.HistoryInputs.Key == fact.After.HistoryInputs.Key {
+	if historyInputsFact.In(fact.After) == nil || fact.After.Owner.PageID != p.id || historyInputsFact.In(fact.Before).Key == historyInputsFact.In(fact.After).Key {
 		t.Fatal("missing actual inputs/owner")
 	}
 	p.draft = p.draft.WithText("later unsent draft")
@@ -47,9 +47,9 @@ func TestHistoryInputsActualFactsAreSeparateFromReadAndLaterDraft(t *testing.T) 
 		t.Fatal("read lost fixed intent or overwrote later input", got.Status, got.Error)
 	}
 	// Public targets/facts are detached scalar values.
-	fact.After.HistoryInputs.Key = "changed"
+	historyInputsFact.In(fact.After).Key = "changed"
 	frozen := mustUICommandResult(t, a, r.RequestID)
-	if presentationFacts(frozen, "history.inputs.applied")[0].After.HistoryInputs.Key == "changed" {
+	if historyInputsFact.In(presentationFacts(frozen, "history.inputs.applied")[0].After).Key == "changed" {
 		t.Fatal("receipt aliases cached target")
 	}
 }

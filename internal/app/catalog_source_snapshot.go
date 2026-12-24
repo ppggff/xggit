@@ -6,7 +6,6 @@ import (
 	"slices"
 
 	"xggit/internal/catalogstate"
-	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/repocatalog"
@@ -71,7 +70,7 @@ type catalogSourceInstallation struct {
 	reading                 savedPage
 	runtime                 *session // Detached proposal; only declared fields are installed.
 	reused                  bool
-	panelBefore, panelAfter cmdkernel.Auxiliary
+	panelBefore, panelAfter auxiliarySummary
 	panelState              catalogstate.State
 	drafts                  map[string]*catalogDraft
 	renames                 []catalogInputRename

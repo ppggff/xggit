@@ -6,15 +6,14 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
-	"xggit/internal/cmdkernel"
 )
 
-func bodyFacts(r UICommandResult) []cmdkernel.Body {
-	var out []cmdkernel.Body
+func bodyFacts(r UICommandResult) []bodySummary {
+	var out []bodySummary
 	for _, receipt := range r.Receipts {
 		for _, effect := range receipt.Effects {
-			if effect.After.Body != nil {
-				out = append(out, *effect.After.Body)
+			if bodyFact.In(effect.After) != nil {
+				out = append(out, *bodyFact.In(effect.After))
 			}
 		}
 	}
@@ -52,8 +51,8 @@ func TestPageBodyPublicationsRealGitAndDetachedResults(t *testing.T) {
 			}
 			for _, receipt := range r.Receipts {
 				for _, effect := range receipt.Effects {
-					if effect.After.Body != nil {
-						effect.After.Body.Path = "external"
+					if bodyFact.In(effect.After) != nil {
+						bodyFact.In(effect.After).Path = "external"
 					}
 				}
 			}
@@ -79,7 +78,7 @@ func TestPageBodyPublicationsRealGitAndDetachedResults(t *testing.T) {
 func TestPageBodyFailureAndRetiredPublication(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	r := wait(a.ExecuteUICommand(a.pageCommandRequest("code.search", `{"query":"[","regexp":true}`)))
-	if r.Status != "failed" || !reflect.DeepEqual(bodyFacts(r), []cmdkernel.Body{{Kind: "search", Status: "failed", Revision: p.repo.Head}}) {
+	if r.Status != "failed" || !reflect.DeepEqual(bodyFacts(r), []bodySummary{{Kind: "search", Status: "failed", Revision: p.repo.Head}}) {
 		t.Fatal("failed read was not an explicit body failure", r.Status, bodyFacts(r))
 	}
 	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
@@ -157,7 +156,7 @@ func TestReadingConfigurationWorkingAndStashScopes(t *testing.T) {
 	stash := a.current().current()
 	readRun(t, a, wait, "comparison.configure", uiCommandArgs{IgnoreSpace: uiBool(true)})
 	r := readRun(t, a, wait, "comparison.configure", uiCommandArgs{Part: "staged"})
-	if stash.stashPart != 1 || !stash.comparison.IgnoreSpace || r.Receipts[0].Effects[0].After.Configuration.Part != 1 {
+	if stash.stashPart != 1 || !stash.comparison.IgnoreSpace || configurationFact.In(r.Receipts[0].Effects[0].After).Part != 1 {
 		t.Fatal("stash configuration/receipt incorrect")
 	}
 	saved := capturePage(stash)
@@ -243,7 +242,7 @@ func TestPageBodyEmptyHistoryClearsModelAndRestoringConfigRejects(t *testing.T) 
 		t.Fatal("empty history retained old selection")
 	}
 	last := r.Receipts[len(r.Receipts)-1].Effects[0]
-	if last.After.Body == nil || last.After.Body.Kind != "history" || last.After.Lifecycle.Revision != "" || last.After.Lifecycle.Path != "" {
+	if bodyFact.In(last.After) == nil || bodyFact.In(last.After).Kind != "history" || lifecycleFact.In(last.After).Revision != "" || lifecycleFact.In(last.After).Path != "" {
 		t.Fatal("empty body fact retained old identity", last)
 	}
 	p.awaitList(new(savedPage))

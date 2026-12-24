@@ -239,7 +239,7 @@ func TestCoordinatedCommandPrefillAndApplicationFactsStayWithParent(t *testing.T
 	a.selectPanelCommand("history.search")
 	r := auxiliaryRun(t, a, "settings.open", uiCommandArgs{})
 	fs := presentationFacts(r, "panel.closed")
-	if len(fs) != 1 || fs[0].After.Auxiliary.Panel != "commands" || !a.settings || a.commands.panel.open {
+	if len(fs) != 1 || auxiliaryFact.In(fs[0].After).Panel != "commands" || !a.settings || a.commands.panel.open {
 		t.Fatal("coordinator bypassed shared close", r)
 	}
 	if len(a.operationStore().Snapshot()) != 1 {
@@ -278,7 +278,7 @@ func TestNavigatorActivationClosesWithinOriginalCommand(t *testing.T) {
 	}
 	r, _ := a.UICommandResult(a.commands.order[before])
 	fs := presentationFacts(r, "panel.closed")
-	if r.CommandID != "settings.open" || r.ActionID == opened.ActionID || len(fs) != 1 || fs[0].After.Auxiliary.Panel != "navigator" || len(a.operationStore().Snapshot()) != 2 {
+	if r.CommandID != "settings.open" || r.ActionID == opened.ActionID || len(fs) != 1 || auxiliaryFact.In(fs[0].After).Panel != "navigator" || len(a.operationStore().Snapshot()) != 2 {
 		t.Fatal("closure detached from parent", r)
 	}
 }

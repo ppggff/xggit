@@ -124,12 +124,12 @@ func (a *App) publishCommandTagResult(plan *tagRead, result tagReadResult) bool 
 		after := before
 		before.Operation, after.Operation = e.result.CommandID, e.result.CommandID
 		after.Phase, after.Revision, after.Path = "body-"+status, plan.object, ""
-		body := cmdkernel.Body{Kind: "tag", Status: status, Revision: plan.object}
+		body := bodySummary{Kind: "tag", Status: status, Revision: plan.object}
 		owner := plan.task.kernel.Guard.Owner
-		b := cmdkernel.Target{Owner: owner, Lifecycle: &before, Object: tagObjectValue(p.tag)}
-		z := cmdkernel.Target{Owner: owner, Lifecycle: &after, Body: &body}
+		b := cmdkernel.Target{Owner: owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&before), objectFact.Of(tagObjectValue(p.tag))}}
+		z := cmdkernel.Target{Owner: owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&after), bodyFact.Of(&body)}}
 		if result.failure == nil {
-			z.Object = tagObjectValue(&result.info)
+			objectFact.Set(&z, tagObjectValue(&result.info))
 		}
 		err := plan.task.kernel.Commit(plan.task.kernel.Guard, []cmdkernel.Effect{{Kind: "page.body." + status, Before: b, After: z}}, func() cmdkernel.StateToken {
 			if result.failure == nil {

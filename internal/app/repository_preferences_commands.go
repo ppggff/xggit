@@ -14,6 +14,45 @@ import (
 	"xggit/internal/workspacenav"
 )
 
+// Scalar facts describe applied preferences, never full search queries, lists,
+// session snapshots or executable Undo data.
+type favoriteSummary struct {
+	Kind    string `json:"kind"`
+	Target  string `json:"target"`
+	Path    string `json:"path,omitempty"`
+	Present bool   `json:"present"`
+	Index   int    `json:"index"`
+	Count   int    `json:"count"`
+	Key     string `json:"key"`
+}
+
+var favoriteFact = cmdkernel.NewFact[favoriteSummary](240, "favorite")
+
+type searchRecordSummary struct {
+	ID      string `json:"id,omitempty"`
+	Present bool   `json:"present"`
+	Starred bool   `json:"starred"`
+	Count   int    `json:"count"`
+	Key     string `json:"key"`
+}
+
+var searchRecordFact = cmdkernel.NewFact[searchRecordSummary](250, "searchRecord")
+
+type sidebarSummary struct {
+	Sort         string `json:"sort"`
+	Mode         string `json:"mode"`
+	FilterKey    string `json:"filterKey"`
+	FilterBytes  int    `json:"filterBytes"`
+	Group        string `json:"group,omitempty"`
+	Order        string `json:"order,omitempty"`
+	Override     bool   `json:"override"`
+	FoldersFirst bool   `json:"foldersFirst"`
+	StarredFirst bool   `json:"starredFirst"`
+	Key          string `json:"key"`
+}
+
+var sidebarFact = cmdkernel.NewFact[sidebarSummary](260, "sidebar")
+
 type repositoryPreferenceIntent struct {
 	page   *page
 	id     string
@@ -110,12 +149,12 @@ func (a *App) newRepositoryPreferenceExecution(result UICommandResult, v *reposi
 	k.OnTerminal = func() { v.owner = nil; v.args = uiCommandArgs{}; v.target = cmdkernel.Target{} }
 	return e, nil
 }
-func favoriteSummary(xs []Bookmark, b Bookmark) *cmdkernel.Favorite {
+func favoriteValue(xs []Bookmark, b Bookmark) *favoriteSummary {
 	i := bookmarkIndex(xs, b)
-	return &cmdkernel.Favorite{Kind: b.Kind, Target: b.Target, Path: b.Path, Present: i >= 0, Index: i, Count: len(xs), Key: cmdkernel.Key(xs)}
+	return &favoriteSummary{Kind: b.Kind, Target: b.Target, Path: b.Path, Present: i >= 0, Index: i, Count: len(xs), Key: cmdkernel.Key(xs)}
 }
-func searchRecordSummary(xs []searchRecord, id string) *cmdkernel.SearchRecord {
-	v := &cmdkernel.SearchRecord{ID: id, Count: len(xs), Key: cmdkernel.Key(xs)}
+func searchRecordValue(xs []searchRecord, id string) *searchRecordSummary {
+	v := &searchRecordSummary{ID: id, Count: len(xs), Key: cmdkernel.Key(xs)}
 	for _, r := range xs {
 		if r.ID == id {
 			v.Present, v.Starred = true, r.Starred
@@ -161,8 +200,8 @@ func sidebarOrderID(order string) string {
 	}
 	return ""
 }
-func sidebarSummary(s *session, group string) *cmdkernel.Sidebar {
-	v := &cmdkernel.Sidebar{Sort: sidebarSortID(s.current().sidebar.Sort()), Order: sidebarBaseOrder(s.current().sidebar.Sort()), FoldersFirst: sidebarFoldersFirst(s.current().sidebar.Sort()), Mode: sidebarModeID(s), FilterBytes: len(s.current().sidebar.Filter()), FilterKey: cmdkernel.Key(s.current().sidebar.Filter()), Group: sidebarGroupID(group)}
+func sidebarValue(s *session, group string) *sidebarSummary {
+	v := &sidebarSummary{Sort: sidebarSortID(s.current().sidebar.Sort()), Order: sidebarBaseOrder(s.current().sidebar.Sort()), FoldersFirst: sidebarFoldersFirst(s.current().sidebar.Sort()), Mode: sidebarModeID(s), FilterBytes: len(s.current().sidebar.Filter()), FilterKey: cmdkernel.Key(s.current().sidebar.Filter()), Group: sidebarGroupID(group)}
 	if group != "" {
 		o := groupOrder(s, group)
 		_, v.Override = s.current().sidebar.Order(group)
@@ -229,7 +268,7 @@ func (a *App) repositoryPreferencePlan(v *repositoryPreferenceIntent) (*reposito
 			}
 			to := map[string]int{"up": max(0, at-1), "down": min(len(positions)-1, at+1), "first": 0, "last": len(positions) - 1}[args.Direction]
 			if at == to {
-				p.before.Favorite = favoriteSummary(old, b)
+				favoriteFact.Set(&p.before, favoriteValue(old, b))
 				p.after = p.before
 				return p, nil
 			}
@@ -246,7 +285,8 @@ func (a *App) repositoryPreferencePlan(v *repositoryPreferenceIntent) (*reposito
 			o := sidebarOrder{Order: "自定义顺序"}
 			order = &o
 		}
-		p.before.Favorite, p.after.Favorite = favoriteSummary(old, b), favoriteSummary(next, b)
+		favoriteFact.Set(&p.before, favoriteValue(old, b))
+		favoriteFact.Set(&p.after, favoriteValue(next, b))
 		p.kind = "favorite.applied"
 		p.changed = !reflect.DeepEqual(old, next)
 		stored := a.prefs
@@ -258,10 +298,10 @@ func (a *App) repositoryPreferencePlan(v *repositoryPreferenceIntent) (*reposito
 		p.stored = &stored
 		if order != nil {
 			p.favoriteOrder = order
-			p.before.Sidebar = sidebarSummary(s, "收藏")
+			sidebarFact.Set(&p.before, sidebarValue(s, "收藏"))
 			model := &session{pages: workspacenav.Of(newPage(nil, "history", "history"))}
 			model.current().sidebar = s.current().sidebar.WithOrder("收藏", *order)
-			p.after.Sidebar = sidebarSummary(model, "收藏")
+			sidebarFact.Set(&p.after, sidebarValue(model, "收藏"))
 			p.swap = func() {
 				a.prefs.Stars = stored.Stars
 				s.current().sidebar = s.current().sidebar.WithOrders(model.current().sidebar.Orders())
@@ -289,7 +329,8 @@ func (a *App) repositoryPreferencePlan(v *repositoryPreferenceIntent) (*reposito
 			}
 			next = append(next, r)
 		}
-		p.before.SearchRecord, p.after.SearchRecord = searchRecordSummary(old, args.Target), searchRecordSummary(next, args.Target)
+		searchRecordFact.Set(&p.before, searchRecordValue(old, args.Target))
+		searchRecordFact.Set(&p.after, searchRecordValue(next, args.Target))
 		p.kind, p.changed = "search.record.applied", !reflect.DeepEqual(old, next)
 		stored := a.prefs
 		stored.Searches = maps.Clone(a.prefs.Searches)
@@ -372,8 +413,9 @@ func (a *App) repositoryPreferencePlan(v *repositoryPreferenceIntent) (*reposito
 				model.current().sidebar = model.current().sidebar.WithSort(order)
 			}
 		}
-		p.before.Sidebar, p.after.Sidebar = sidebarSummary(s, group), sidebarSummary(model, group)
-		p.kind, p.changed = "sidebar.preferences.applied", p.before.Sidebar.Key != p.after.Sidebar.Key
+		sidebarFact.Set(&p.before, sidebarValue(s, group))
+		sidebarFact.Set(&p.after, sidebarValue(model, group))
+		p.kind, p.changed = "sidebar.preferences.applied", sidebarFact.In(p.before).Key != sidebarFact.In(p.after).Key
 		p.swap = func() {
 			s.current().sidebar = model.current().sidebar.WithCursor(s.current().sidebar.Cursor()).WithCollapsed(s.current().sidebar.Collapsed())
 		}

@@ -135,8 +135,8 @@ func (a *App) resolveDefinitionEditor(d *definitionDraft, args uiCommandArgs) (*
 	}
 	records := r.rawRecords()
 	v := &auxiliaryIntent{kind: "definition.editor.applied", changed: nextText != text || !reflect.DeepEqual(reading, &after) || focus,
-		before: cmdkernel.Target{Auxiliary: definitionAux(records, d, r.editing, a.commands.library.open, a.commands.library.panelSession)},
-		after:  cmdkernel.Target{Auxiliary: definitionAux(records, next, r.editing, a.commands.library.open, a.commands.library.panelSession)}}
+		before: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(definitionAux(records, d, r.editing, a.commands.library.open, a.commands.library.panelSession))}},
+		after:  cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(definitionAux(records, next, r.editing, a.commands.library.open, a.commands.library.panelSession))}}}
 	v.swap = func() {
 		next.epoch++
 		next.readerEpoch++

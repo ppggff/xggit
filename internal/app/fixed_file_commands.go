@@ -21,7 +21,7 @@ type fixedFileNavigationIntent struct {
 	target                 navVisit
 	request                historyread.FixedFileRequest
 	recentID               string
-	picker                 *cmdkernel.VersionFiles
+	picker                 *versionFilesSummary
 	published              bool
 	cached                 *page
 	steering               uint64
@@ -115,7 +115,7 @@ func (a *App) resolveFixedFileNavigation(id string, args uiCommandArgs, target n
 	} else {
 		f.recentID = args.Target
 	}
-	return &readLifecycleIntent{id: id, route: id, args: args, location: s.repo.Location(), owner: s, origin: p, guard: guard, originGuard: guard, binding: binding, fixedFile: f, state: cmdkernel.ReadLifecycle{Operation: id, Phase: "requested", Location: s.repo.Location(), Revision: target.Target, Path: target.Path}}, nil
+	return &readLifecycleIntent{id: id, route: id, args: args, location: s.repo.Location(), owner: s, origin: p, guard: guard, originGuard: guard, binding: binding, fixedFile: f, state: lifecycleSummary{Operation: id, Phase: "requested", Location: s.repo.Location(), Revision: target.Target, Path: target.Path}}, nil
 }
 
 func (a *App) resolveVersionFileActivation(args uiCommandArgs) (*readLifecycleIntent, error) {
@@ -268,7 +268,7 @@ func (a *App) publishFixedFileNavigation(e *uiCommandExecution, p *page, created
 		kind = "page.rebuilt"
 		after.Phase = "rebuilt"
 	}
-	base := cmdkernel.Effect{Kind: kind, Before: cmdkernel.Target{Owner: live.Owner, Lifecycle: &before}, After: cmdkernel.Target{Owner: live.Owner, Lifecycle: &after, Revision: v.target.Target, Path: v.target.Path}}
+	base := cmdkernel.Effect{Kind: kind, Before: cmdkernel.Target{Owner: live.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&before)}}, After: cmdkernel.Target{Owner: live.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&after)}, Revision: v.target.Target, Path: v.target.Path}}
 	if created {
 		bodyKind := "history"
 		count := len(p.commits)
@@ -276,7 +276,7 @@ func (a *App) publishFixedFileNavigation(e *uiCommandExecution, p *page, created
 			bodyKind = "blame"
 			count = len(p.blame.Lines())
 		}
-		base.After.Body = &cmdkernel.Body{Kind: bodyKind, Status: "ready", Revision: v.target.Target, Path: v.target.Path, Count: count}
+		bodyFact.Set(&base.After, &bodySummary{Kind: bodyKind, Status: "ready", Revision: v.target.Target, Path: v.target.Path, Count: count})
 		if len(p.commits) > 0 {
 			base.After.ObjectIDs = []string{p.commits[0].OID}
 		}
@@ -286,7 +286,7 @@ func (a *App) publishFixedFileNavigation(e *uiCommandExecution, p *page, created
 		effects = append(effects, base)
 	}
 	var pickerPlan *versionfiles.Plan
-	var pickerAfter cmdkernel.VersionFiles
+	var pickerAfter versionFilesSummary
 	if v.picker != nil {
 		plan, err := versionfiles.Prepare(a.versionFiles.State, versionfiles.Environment{}, versionfiles.Request{ID: "navigation.files.close"})
 		if err != nil {
@@ -299,7 +299,7 @@ func (a *App) publishFixedFileNavigation(e *uiCommandExecution, p *page, created
 		pickerPlan = &plan
 		b := a.versionFilesFact()
 		pickerAfter = versionFilesDataFact(versionFileState{State: plan.State, restoreList: a.versionFiles.restoreList, epoch: a.versionFiles.epoch + 1, readEpoch: a.versionFiles.readEpoch + 1})
-		effects = append(effects, cmdkernel.Effect{Kind: "version-files.activated", Before: cmdkernel.Target{Owner: live.Owner, VersionFiles: &b, Path: v.target.Path, Revision: v.target.Target}, After: cmdkernel.Target{Owner: live.Owner, VersionFiles: &pickerAfter, Path: v.target.Path, Revision: v.target.Target}})
+		effects = append(effects, cmdkernel.Effect{Kind: "version-files.activated", Before: cmdkernel.Target{Owner: live.Owner, Facts: cmdkernel.Facts{versionFilesFact.Of(&b)}, Path: v.target.Path, Revision: v.target.Target}, After: cmdkernel.Target{Owner: live.Owner, Facts: cmdkernel.Facts{versionFilesFact.Of(&pickerAfter)}, Path: v.target.Path, Revision: v.target.Target}})
 	}
 	if len(effects) == 0 {
 		return nil

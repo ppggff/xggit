@@ -99,7 +99,7 @@ func makeLinkedUndo(t *testing.T, kind string) (*App, *session, *page, func(UICo
 	}
 	return a, s, p, wait, r
 }
-func assertUndoLink(t *testing.T, ref *cmdkernel.UndoReceiptReference, r UICommandResult, kind string, c undoCommand) {
+func assertUndoLink(t *testing.T, ref *UndoReceiptReference, r UICommandResult, kind string, c undoCommand) {
 	t.Helper()
 	if ref == nil || ref.ExecutionID != r.RequestID || ref.CommandID != r.CommandID || ref.OperationID != r.ActionID || ref.Effect != kind || ref.PayloadKey != undoPayloadKey(c) {
 		t.Fatal("bad receipt association", ref, r.CommandID)
@@ -164,12 +164,12 @@ func TestUndoReceiptReplayAndRestartKeepOriginAndLatest(t *testing.T) {
 				t.Fatal("undo replaced original provenance")
 			}
 			assertUndoLink(t, c.latest, r, "undo.applied", c)
-			var fact *cmdkernel.Undo
+			var fact *undoSummary
 			for _, receipt := range r.Receipts {
 				for _, effect := range receipt.Effects {
 					if effect.Kind == "undo.applied" {
-						fact = effect.After.Undo
-						if effect.Before.Undo.Position != "past" {
+						fact = undoFact.In(effect.After)
+						if undoFact.In(effect.Before).Position != "past" {
 							t.Fatal("wrong actual source stack")
 						}
 					}
@@ -368,7 +368,7 @@ func TestUndoReceiptInvalidLinksPreserveOriginalPayload(t *testing.T) {
 			case "effect":
 				saved.Origin.Effect = "file.selected"
 			case "latest":
-				saved.Latest = cmdkernel.CloneUndoReference(saved.Origin)
+				saved.Latest = cloneUndoReference(saved.Origin)
 				saved.Latest.CommandID = "history.redo"
 				saved.Latest.Effect = "undo.applied"
 			}

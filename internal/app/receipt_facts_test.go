@@ -1,0 +1,83 @@
+package app
+
+import (
+	"encoding/json"
+	"encoding/json/jsontext"
+	"slices"
+	"strings"
+	"testing"
+
+	"xggit/internal/cmdkernel"
+	"xggit/internal/filelist"
+	"xggit/internal/logconsole"
+	"xggit/internal/titlebar"
+	"xggit/internal/updatecontrol"
+)
+
+// The order of keys in a receipt target is part of the published format.
+func TestReceiptFactsKeepTheirPublishedOrder(t *testing.T) {
+	facts := cmdkernel.Facts{
+		sshConnectionFact.Of(new(sshConnectionSummary)),
+		historyInputsFact.Of(new(historyInputsSummary)),
+		sidebarInteractionFact.Of(new(sidebarInteractionSummary)),
+		restartFact.Of(new(restartSummary)),
+		recoveryFact.Of(new(updatecontrol.RevealFact)),
+		installationFact.Of(new(updatecontrol.InstallFact)),
+		updateFact.Of(new(updatecontrol.Fact)),
+		titlebarFact.Of(new(titlebar.Configuration)),
+		toolbarUseFact.Of(new(toolbarUseSummary)),
+		logMaintenanceFact.Of(new(logMaintenanceSummary)),
+		jobsFact.Of(new([]jobSummary)),
+		logSnapshotFact.Of(new(logSnapshotSummary)),
+		logConsoleFact.Of(new(logconsole.State)),
+		profileFact.Of(new(profileSummary)),
+		catalogFact.Of(new(catalogSummary)),
+		executionConfigurationFact.Of(new(executionConfigurationSummary)),
+		versionFilesFact.Of(new(versionFilesSummary)),
+		themeFact.Of(new(themeEditSummary)),
+		readerFact.Of(new(readerSummary)),
+		undoFact.Of(new(undoSummary)),
+		auxiliaryFact.Of(new(auxiliarySummary)),
+		exportFact.Of(new(exportSummary)),
+		clipboardFact.Of(new(clipboardSummary)),
+		favoriteFact.Of(new(favoriteSummary)),
+		searchRecordFact.Of(new(searchRecordSummary)),
+		sidebarFact.Of(new(sidebarSummary)),
+		graphFact.Of(new(UIHistoryGraphSummary)),
+		historyWindowFact.Of(new(UIHistoryWindow)),
+		presentationFact.Of(new(presentationSummary)),
+		resultSelectionFact.Of(new(resultSelectionSummary)),
+		readingFact.Of(new(readingSummary)),
+		referenceScopeFact.Of(new(referenceScopeSummary)),
+		configurationFact.Of(new(readingConfigurationSummary)),
+		bodyFact.Of(new(bodySummary)),
+		lifecycleFact.Of(new(lifecycleSummary)),
+		workspaceFact.Of(new(workspaceSummary)),
+		taskFact.Of(new(jobSummary)),
+		objectFact.Of(new(objectSummary)),
+		directoryFact.Of(new(directorySummary)),
+		fileTreeFact.Of(new(filelist.Summary)),
+	}
+	slices.Reverse(facts)
+	raw, err := json.Marshal(cmdkernel.Target{Facts: facts})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var keys []string
+	for d := jsontext.NewDecoder(strings.NewReader(string(raw))); ; {
+		token, err := d.ReadToken()
+		if err != nil {
+			break
+		}
+		if d.StackDepth() == 1 && token.Kind() == '"' {
+			keys = append(keys, token.String())
+			if err := d.SkipValue(); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	want := strings.Fields("sshConnection historyInputs sidebarInteraction restart recovery installation update titlebar toolbarUse logMaintenance jobs logSnapshot logConsole profile catalog executionConfiguration versionFiles theme reader undo auxiliary export clipboard favorite searchRecord sidebar graph historyWindow presentation resultSelection reading referenceScope configuration body lifecycle workspace task object directory fileTree selectionCount owner")
+	if !slices.Equal(keys, want) {
+		t.Fatal(keys)
+	}
+}

@@ -26,7 +26,7 @@ func TestFilesViewFilterCandidateAndNativeSubmitUseCommands(t *testing.T) {
 		t.Fatal("filter did not preserve local tree", p.fileOptions.Filter())
 	}
 	r, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
-	if r.CommandID != "files.filter" || r.Status != "completed" || r.Receipts[0].Effects[0].After.FileTree.Filter != "你好" {
+	if r.CommandID != "files.filter" || r.Status != "completed" || fileTreeFact.In(r.Receipts[0].Effects[0].After).Filter != "你好" {
 		t.Fatal(r)
 	}
 	tt.Key(0, ui.KeyEnter)
@@ -68,12 +68,12 @@ func TestFilesViewPreparedLayoutUsesLatestFilterAndCapturedBinding(t *testing.T)
 		t.Fatal("prepared view lost filter/reader/binding", done)
 	}
 	effect := done.Receipts[0].Effects[0]
-	if effect.Kind != "files.view.applied" || effect.After.FileTree.Filter != "你好" || effect.After.FileTree.Scope != "all" || effect.Before.FileTree.Layout != "tree" {
+	if effect.Kind != "files.view.applied" || fileTreeFact.In(effect.After).Filter != "你好" || fileTreeFact.In(effect.After).Scope != "all" || fileTreeFact.In(effect.Before).Layout != "tree" {
 		t.Fatal(effect)
 	}
-	done.Receipts[0].Effects[0].After.FileTree.Filter = "external mutation"
+	fileTreeFact.In(done.Receipts[0].Effects[0].After).Filter = "external mutation"
 	copy, _ := a.UICommandResult(r.RequestID)
-	if copy.Receipts[0].Effects[0].After.FileTree.Filter != "你好" {
+	if fileTreeFact.In(copy.Receipts[0].Effects[0].After).Filter != "你好" {
 		t.Fatal("result aliases tree facts")
 	}
 	if a.UIState().Repositories[0].Pages[0].FilesView.Pending != nil {

@@ -169,7 +169,7 @@ func TestSidebarDefaultSortMenuKeepsFolderPriority(t *testing.T) {
 		if got.CommandID != "sidebar.configure" || got.Status != "completed" {
 			t.Fatal(got)
 		}
-		after := got.Receipts[0].Effects[0].After.Sidebar
+		after := sidebarFact.In(got.Receipts[0].Effects[0].After)
 		if after.Order != order || after.FoldersFirst != folders || after.Sort != v.Sort {
 			t.Fatal(after)
 		}

@@ -15,6 +15,26 @@ import (
 	"xggit/internal/gitread"
 )
 
+type exportSummary struct {
+	StoreRun     string          `json:"storeRun,omitempty"`
+	CutID        uint64          `json:"cutId,omitempty"`
+	Captured     string          `json:"captured,omitempty"`
+	Kind         string          `json:"kind"`
+	Mode         string          `json:"mode"`
+	Format       string          `json:"format"`
+	Source       cmdkernel.Owner `json:"source"`
+	QueryKey     string          `json:"queryKey,omitempty"`
+	SelectionKey string          `json:"selectionKey,omitempty"`
+	Revision     string          `json:"revision,omitempty"`
+	CountPending bool            `json:"countPending,omitempty"`
+	Count        int             `json:"count"`
+	Destination  string          `json:"destination,omitempty"`
+	Bytes        int64           `json:"bytes"`
+	Key          string          `json:"key,omitempty"`
+}
+
+var exportFact = cmdkernel.NewFact[exportSummary](220, "export")
+
 type fileExportIntent struct {
 	owner          *session
 	generation     uint64
@@ -54,8 +74,8 @@ func (a *App) resolveFileExport(id string, args uiCommandArgs) (*fileExportInten
 		return nil, fmt.Errorf("请等待页面恢复完成")
 	}
 	v := &fileExportIntent{owner: s, generation: a.exportJob.seq + 1, location: p.repo.Location(), handoff: &exportHandoff{}}
-	meta := &cmdkernel.Export{Kind: p.kind, Mode: args.Mode, Format: args.Format, Source: a.historyOwner(s, p)}
-	v.target.Export = meta // The export is application-owned; its frozen source may close.
+	meta := &exportSummary{Kind: p.kind, Mode: args.Mode, Format: args.Format, Source: a.historyOwner(s, p)}
+	exportFact.Set(&v.target, meta) // The export is application-owned; its frozen source may close.
 	if id == "artifact.export" {
 		if p.kind != "artifact" || p.fileJob.busy || !p.hasSource() {
 			return nil, fmt.Errorf("Diff/Patch 尚未读取")
@@ -266,13 +286,13 @@ func (a *App) commitFileExport(e *uiCommandExecution) {
 	}
 	before := v.target.Clone()
 	after := before.Clone()
-	after.Export.Destination = p.destination
-	after.Export.Bytes = p.bytes
+	exportFact.In(after).Destination = p.destination
+	exportFact.In(after).Bytes = p.bytes
 	if v.resolvedCount != nil {
-		after.Export.Count = int(v.resolvedCount.Load())
-		after.Export.CountPending = false
+		exportFact.In(after).Count = int(v.resolvedCount.Load())
+		exportFact.In(after).CountPending = false
 	}
-	after.Export.Key = p.key
+	exportFact.In(after).Key = p.key
 	err := a.commands.activeTask.kernel.Commit(live, []cmdkernel.Effect{{Kind: "file.exported", Before: before, After: after}}, func() cmdkernel.StateToken {
 		a.exportNotice = p.destination
 		a.notices.observeExport(p.destination, time.Now())

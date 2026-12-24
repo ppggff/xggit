@@ -11,10 +11,34 @@ import (
 	"xggit/internal/cmdkernel"
 )
 
+type referenceScopeSummary struct {
+	Mode            string   `json:"mode"`
+	Included        []string `json:"included"`
+	Hidden          []string `json:"hidden"`
+	IncludedCount   int      `json:"includedCount"`
+	HiddenCount     int      `json:"hiddenCount"`
+	IncludedOmitted int      `json:"includedOmitted"`
+	HiddenOmitted   int      `json:"hiddenOmitted"`
+	Key             string   `json:"key"`
+}
+
+var referenceScopeFact = cmdkernel.NewFactWith(320, "referenceScope", referenceScopeSummary.clone, referenceScopeSummary.equal)
+
+func (v referenceScopeSummary) clone() referenceScopeSummary {
+	v.Included, v.Hidden = slices.Clone(v.Included), slices.Clone(v.Hidden)
+	return v
+}
+
+func (v referenceScopeSummary) equal(other referenceScopeSummary) bool {
+	return v.Mode == other.Mode && v.Key == other.Key && v.IncludedCount == other.IncludedCount && v.HiddenCount == other.HiddenCount &&
+		v.IncludedOmitted == other.IncludedOmitted && v.HiddenOmitted == other.HiddenOmitted &&
+		slices.Equal(v.Included, other.Included) && slices.Equal(v.Hidden, other.Hidden)
+}
+
 const referenceScopeSummaryLimit = 128
 const referenceScopeSummaryBytes = 8 << 10
 
-func referenceScopeValue(included, hidden map[string]bool, modes ...string) cmdkernel.ReferenceScope {
+func referenceScopeValue(included, hidden map[string]bool, modes ...string) referenceScopeSummary {
 	keys := func(values map[string]bool) []string {
 		out := []string{}
 		for name, enabled := range values {
@@ -35,7 +59,7 @@ func referenceScopeValue(included, hidden map[string]bool, modes ...string) cmdk
 	i, h := keys(included), keys(hidden)
 	data, _ := json.Marshal([]any{mode, i, h})
 	hash := sha256.Sum256(data)
-	v := cmdkernel.ReferenceScope{Mode: mode, IncludedCount: len(i), HiddenCount: len(h), Key: hex.EncodeToString(hash[:])}
+	v := referenceScopeSummary{Mode: mode, IncludedCount: len(i), HiddenCount: len(h), Key: hex.EncodeToString(hash[:])}
 	bounded := func(names []string) []string {
 		count, size := 0, 0
 		for count < len(names) && count < referenceScopeSummaryLimit && size+len(names[count]) <= referenceScopeSummaryBytes {
@@ -50,11 +74,11 @@ func referenceScopeValue(included, hidden map[string]bool, modes ...string) cmdk
 }
 
 type UIReferenceScopeState struct {
-	Input         cmdkernel.ReferenceScope  `json:"input"`
-	Applied       *cmdkernel.ReferenceScope `json:"applied,omitempty"`
-	HistoryPageID string                    `json:"historyPageId"`
-	Loading       bool                      `json:"loading"`
-	Error         string                    `json:"error,omitempty"`
+	Input         referenceScopeSummary  `json:"input"`
+	Applied       *referenceScopeSummary `json:"applied,omitempty"`
+	HistoryPageID string                 `json:"historyPageId"`
+	Loading       bool                   `json:"loading"`
+	Error         string                 `json:"error,omitempty"`
 }
 
 func referenceScopeState(s *session) *UIReferenceScopeState {
@@ -77,7 +101,7 @@ type referenceScopeIntent struct {
 	target           string
 	mode             string
 	included, hidden map[string]bool
-	before, after    cmdkernel.ReferenceScope
+	before, after    referenceScopeSummary
 	conditions       []string
 	onlyReferences   bool
 }
@@ -201,8 +225,8 @@ func (a *App) applyReferenceScope(v *readLifecycleIntent) error {
 		s.workJob.stop()
 	}
 	before, after := a.lifecycleValue(s, p, p.repo, "reading"), a.lifecycleValue(s, p, p.repo, "scope-applied")
-	b := cmdkernel.Target{Lifecycle: &before, Reference: scope.target, ReferenceScope: &scope.before}
-	z := cmdkernel.Target{Lifecycle: &after, Reference: scope.target, ReferenceScope: &scope.after}
+	b := cmdkernel.Target{Facts: cmdkernel.Facts{lifecycleFact.Of(&before), referenceScopeFact.Of(&scope.before)}, Reference: scope.target}
+	z := cmdkernel.Target{Facts: cmdkernel.Facts{lifecycleFact.Of(&after), referenceScopeFact.Of(&scope.after)}, Reference: scope.target}
 	if !a.publishReadModel(a.commands.active, "history.scope.applied", b, z, func() {
 		p.included, p.hidden = scope.included, scope.hidden
 		p.referenceMode = scope.mode

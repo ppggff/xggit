@@ -5,12 +5,23 @@ import (
 	"strconv"
 
 	"xggit/internal/cmdkernel"
+	"xggit/internal/gitread"
 )
+
+type readingConfigurationSummary struct {
+	Comparison gitread.Comparison `json:"comparison"`
+	Scope      string             `json:"scope,omitempty"`
+	Part       int                `json:"stashPart"`
+	Parent     int                `json:"parent"`
+	Order      string             `json:"order,omitempty"`
+}
+
+var configurationFact = cmdkernel.NewFact[readingConfigurationSummary](330, "configuration")
 
 var stashPartNames = []string{"all", "staged", "unstaged", "untracked"}
 
-func readingConfiguration(p *page) cmdkernel.ReadingConfiguration {
-	return cmdkernel.ReadingConfiguration{Comparison: p.comparison, Scope: p.scope, Part: p.stashPart, Parent: p.parent + 1, Order: p.query.Order}
+func readingConfiguration(p *page) readingConfigurationSummary {
+	return readingConfigurationSummary{Comparison: p.comparison, Scope: p.scope, Part: p.stashPart, Parent: p.parent + 1, Order: p.query.Order}
 }
 
 type UIComparisonOptions struct {

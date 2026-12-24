@@ -17,7 +17,7 @@ type catalogPanelIntent struct {
 	drafts                map[string]*catalogDraft
 	profiles              map[string]*profileDraft
 	renames               []catalogInputRename
-	beforeFact, afterFact cmdkernel.Auxiliary
+	beforeFact, afterFact auxiliarySummary
 	storeBefore           repocatalog.Catalog
 	sort                  string
 	persistSort, stopJob  bool
@@ -87,8 +87,8 @@ func cloneProfileDrafts(in map[string]*profileDraft) map[string]*profileDraft {
 	}
 	return out
 }
-func catalogPanelFact(state catalogstate.State, drafts map[string]*catalogDraft, profiles map[string]*profileDraft, epoch uint64) cmdkernel.Auxiliary {
-	return cmdkernel.Auxiliary{Panel: "catalog", Visible: state.Open, Category: state.Section, Selected: state.Selected, ProfileSelected: state.ProfileSelected, Mode: state.Mode, Session: epoch, Count: len(drafts) + len(profiles), Key: cmdkernel.Key(struct {
+func catalogPanelFact(state catalogstate.State, drafts map[string]*catalogDraft, profiles map[string]*profileDraft, epoch uint64) auxiliarySummary {
+	return auxiliarySummary{Panel: "catalog", Visible: state.Open, Category: state.Section, Selected: state.Selected, ProfileSelected: state.ProfileSelected, Mode: state.Mode, Session: epoch, Count: len(drafts) + len(profiles), Key: cmdkernel.Key(struct {
 		State    catalogstate.State
 		Drafts   map[string]*catalogDraft
 		Profiles map[string]*profileDraft
@@ -188,7 +188,7 @@ func (a *App) resolveCatalogPanel(id string, args uiCommandArgs) (*auxiliaryInte
 		after.Session = v.epoch
 	}
 	v.beforeFact, v.afterFact = before, after
-	out := &auxiliaryIntent{catalogPanel: v, before: cmdkernel.Target{Auxiliary: &v.beforeFact}, after: cmdkernel.Target{Auxiliary: &v.afterFact}}
+	out := &auxiliaryIntent{catalogPanel: v, before: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&v.beforeFact)}}, after: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&v.afterFact)}}}
 	if args.Sort != "" {
 		before := catalogExecutionFact(c)
 		after := before
@@ -198,7 +198,8 @@ func (a *App) resolveCatalogPanel(id string, args uiCommandArgs) (*auxiliaryInte
 			planned.Revision++
 			after = catalogExecutionFact(planned)
 		}
-		out.before.Catalog, out.after.Catalog = &before, &after
+		catalogFact.Set(&out.before, &before)
+		catalogFact.Set(&out.after, &after)
 	}
 	return out, nil
 }
@@ -215,7 +216,7 @@ func (a *App) applyCatalogPanel(e *uiCommandExecution, v *catalogPanelIntent) er
 			return err
 		}
 		b, z := catalogExecutionFact(v.storeBefore), catalogExecutionFact(a.catalog.store.Snapshot())
-		effects = append(effects, cmdkernel.Effect{Kind: "catalog.sorted", Before: cmdkernel.Target{Catalog: &b}, After: cmdkernel.Target{Catalog: &z}})
+		effects = append(effects, cmdkernel.Effect{Kind: "catalog.sorted", Before: cmdkernel.Target{Facts: cmdkernel.Facts{catalogFact.Of(&b)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{catalogFact.Of(&z)}}})
 	}
 	focusCatalog := v.id == "catalog.open" && v.after.Open && a.managementSection != "catalog"
 	if v.beforeFact != v.afterFact || focusCatalog {
@@ -228,13 +229,13 @@ func (a *App) applyCatalogPanel(e *uiCommandExecution, v *catalogPanelIntent) er
 				kind = "panel.opened"
 			}
 		}
-		effects = append(effects, cmdkernel.Effect{Kind: kind, Before: cmdkernel.Target{Auxiliary: &v.beforeFact}, After: cmdkernel.Target{Auxiliary: &after}})
+		effects = append(effects, cmdkernel.Effect{Kind: kind, Before: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&v.beforeFact)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&after)}}})
 	}
 	if v.stopJob {
-		before := cmdkernel.Job{Name: "catalog", Generation: v.jobGeneration}
+		before := jobSummary{Name: "catalog", Generation: v.jobGeneration}
 		after := before
 		after.Requested = true
-		effects = append(effects, cmdkernel.Effect{Kind: "task.cancel.requested", Before: cmdkernel.Target{Task: &before}, After: cmdkernel.Target{Task: &after}})
+		effects = append(effects, cmdkernel.Effect{Kind: "task.cancel.requested", Before: cmdkernel.Target{Facts: cmdkernel.Facts{taskFact.Of(&before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{taskFact.Of(&after)}}})
 	}
 	if len(effects) > 0 {
 		if err := e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, effects, func() cmdkernel.StateToken {

@@ -10,12 +10,11 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
-	"xggit/internal/cmdkernel"
 	"xggit/internal/readingcontrol"
 	"xggit/internal/workspacenav"
 )
 
-func readerFactForTest(m *readerMount, mode string) *cmdkernel.Reader {
+func readerFactForTest(m *readerMount, mode string) *readerSummary {
 	if m.file != nil {
 		return fileReaderActualFact(m, mode)
 	}
@@ -25,7 +24,7 @@ func readerFactForTest(m *readerMount, mode string) *cmdkernel.Reader {
 func readerRun(t *testing.T, b readerBinding, mode string, edit func(*uiCommandArgs)) UICommandResult {
 	t.Helper()
 	r := b.send(mode, "test", edit)
-	if r.Status != "completed" || r.Error != nil || r.Target == nil || r.Target.Reader == nil || len(r.Receipts) != 1 {
+	if r.Status != "completed" || r.Error != nil || r.Target == nil || readerFact.In(*r.Target) == nil || len(r.Receipts) != 1 {
 		t.Fatalf("reader command not committed: %+v", r)
 	}
 	m, err := b.app.readerMount(b.args)
@@ -33,8 +32,8 @@ func readerRun(t *testing.T, b readerBinding, mode string, edit func(*uiCommandA
 		t.Fatal(err)
 	}
 	actual := readerFactForTest(m, mode)
-	if !reflect.DeepEqual(r.Receipts[0].Effects[0].After.Reader, actual) {
-		t.Fatalf("receipt not actual reading state: %+v / %+v", r.Receipts[0].Effects[0].After.Reader, actual)
+	if !reflect.DeepEqual(readerFact.In(r.Receipts[0].Effects[0].After), actual) {
+		t.Fatalf("receipt not actual reading state: %+v / %+v", readerFact.In(r.Receipts[0].Effects[0].After), actual)
 	}
 	return r
 }
@@ -315,7 +314,7 @@ func TestReaderDiffFieldShortcutKeepsExplicitSide(t *testing.T) {
 		t.Fatal("old input shortcut operated on new side")
 	}
 	last, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
-	if last.Target == nil || last.Target.Reader.Side != "old" {
+	if last.Target == nil || readerFact.In(*last.Target).Side != "old" {
 		t.Fatal("wrong explicit side receipt", last)
 	}
 }

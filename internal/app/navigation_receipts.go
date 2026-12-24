@@ -61,8 +61,8 @@ func (a *App) consumeNavigationReceipt(e *uiCommandExecution, r cmdkernel.Receip
 		case "reading.requested", "reading.failed":
 			continue
 		}
-		if (f.Kind == "repository.installed" || f.Kind == "repository.reconfigured") && f.After.Lifecycle != nil {
-			location := f.After.Lifecycle.Location
+		if (f.Kind == "repository.installed" || f.Kind == "repository.reconfigured") && lifecycleFact.In(f.After) != nil {
+			location := lifecycleFact.In(f.After).Location
 			if location != "" && a.navigationReadVisible(e) {
 				a.projectRecentRepo(n, location)
 			}
@@ -127,8 +127,8 @@ func (a *App) consumeNavigationReceipt(e *uiCommandExecution, r cmdkernel.Receip
 				continue
 			}
 			a.projectTrail(n, s, p)
-			if f.After.Body != nil {
-				body := f.After.Body
+			if bodyFact.In(f.After) != nil {
+				body := bodyFact.In(f.After)
 				if (body.Kind == "history" && (p.kind == "file" || p.kind == "revision")) || body.Kind == "blame" || body.Kind == "search" {
 					a.projectRecentPage(n, s, p)
 					if p.kind == "file" || p.kind == "blame" {
@@ -193,10 +193,10 @@ func (a *App) navigationEffectPage(t cmdkernel.Target) (*session, *page) {
 	if t.DestinationPageID != "" {
 		pageID = t.DestinationPageID
 	}
-	if v := t.Lifecycle; v != nil {
+	if v := lifecycleFact.In(t); v != nil {
 		repository, source, worktree, pageID = v.Repository, v.SourceID, v.Worktree, v.PageID
 	}
-	if v := t.Workspace; v != nil {
+	if v := workspaceFact.In(t); v != nil {
 		repository, source, pageID = v.ActiveRepository, v.ActiveSourceID, v.ActivePage
 		worktree = ""
 	}

@@ -51,7 +51,7 @@ func sshOpenCompletionSource(r *Report, rel string, file *ast.File) {
 		})
 		if rel == "internal/app/ssh_open_completion.go" && fn.Name.Name == "coordinateSSHOpenCompletion" {
 			body := nodePublicationText(fn.Body)
-			for _, required := range []string{"a.openJob.seq != v.generation", "a.openJob.location != v.requestedLocation", "v.guard.Matches", "effect.After.Lifecycle.Location != v.location", "repository.worktree.applied", "a.persistPrefs(candidate)", "ssh.connection.saved", "a.sshDialogSession == v.dialogSession", "a.coordinatePanelClose(e, \"ssh\")"} {
+			for _, required := range []string{"a.openJob.seq != v.generation", "a.openJob.location != v.requestedLocation", "v.guard.Matches", "lifecycleFact.In(effect.After).Location != v.location", "repository.worktree.applied", "a.persistPrefs(candidate)", "ssh.connection.saved", "a.sshDialogSession == v.dialogSession", "a.coordinatePanelClose(e, \"ssh\")"} {
 				if !strings.Contains(body, required) {
 					r.Violations = append(r.Violations, "SSH completion loses original target/persistence guard: "+key)
 				}
@@ -72,9 +72,12 @@ func sshOpenCompletionSource(r *Report, rel string, file *ast.File) {
 	}
 	if rel == "internal/app/ssh_open_completion.go" {
 		for _, decl := range file.Decls {
-			if d, ok := decl.(*ast.GenDecl); ok && d.Tok == token.VAR {
+			if d, ok := decl.(*ast.GenDecl); ok && d.Tok == token.VAR && nodePublicationText(d) != sshConnectionFactDefinition {
 				r.Violations = append(r.Violations, "SSH completion retains global owner: "+rel)
 			}
 		}
 	}
 }
+
+// The one global the completion file holds is an immutable receipt definition.
+const sshConnectionFactDefinition = `var sshConnectionFact = cmdkernel.NewFact[sshConnectionSummary](10, "sshConnection")`

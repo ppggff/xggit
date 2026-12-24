@@ -29,7 +29,7 @@ func TestSettingsEditAtomicDraftsPersistenceAndFacts(t *testing.T) {
 		t.Fatal("editing wrote settings", err)
 	}
 	fs := presentationFacts(r, "settings.draft.applied")
-	if len(fs) != 1 || fs[0].After.Auxiliary.Key == fs[0].Before.Auxiliary.Key {
+	if len(fs) != 1 || auxiliaryFact.In(fs[0].After).Key == auxiliaryFact.In(fs[0].Before).Key {
 		t.Fatal("missing actual fact", r)
 	}
 	raw, _ := json.Marshal(r)

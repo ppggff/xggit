@@ -11,7 +11,7 @@ func TestLogConsolePublicSelectionOwnsExactBodyAndPublishesActualFields(t *testi
 	key := diagnosticKey(a.diagnostic.entries[2])
 	token := a.diagnosticConsoleToken()
 	r := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.select", `{"target":"`+key+`","projectionToken":"`+token+`"}`))
-	if r.Status != "completed" || len(r.Receipts) != 1 || r.Receipts[0].Effects[0].Kind != "log.record.selected" || r.Receipts[0].Effects[0].After.LogConsole.Detail.Key != key || !r.Receipts[0].Effects[0].After.LogConsole.Detail.HasOutput || a.diagnostic.detail.Detail == a.diagnostic.entries[2].Detail {
+	if r.Status != "completed" || len(r.Receipts) != 1 || r.Receipts[0].Effects[0].Kind != "log.record.selected" || logConsoleFact.In(r.Receipts[0].Effects[0].After).Detail.Key != key || !logConsoleFact.In(r.Receipts[0].Effects[0].After).Detail.HasOutput || a.diagnostic.detail.Detail == a.diagnostic.entries[2].Detail {
 		t.Fatal("selection did not own actual target/snapshot", r.Status, r.Error)
 	}
 	a.diagnostic.entries[2].Detail.Stdout[0] = '!'
@@ -21,8 +21,8 @@ func TestLogConsolePublicSelectionOwnsExactBodyAndPublishesActualFields(t *testi
 	if x := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.wrap", `{"enabled":true,"projectionToken":"`+token+`"}`)); x.Status != "rejected" || a.diagnostic.detailWrap {
 		t.Fatal("stale console token changed new detail")
 	}
-	r.Receipts[0].Effects[0].After.LogConsole.Detail.Key = "mutate result"
-	if x, _ := a.UICommandResult(r.RequestID); x.Receipts[0].Effects[0].After.LogConsole.Detail.Key != key {
+	logConsoleFact.In(r.Receipts[0].Effects[0].After).Detail.Key = "mutate result"
+	if x, _ := a.UICommandResult(r.RequestID); logConsoleFact.In(x.Receipts[0].Effects[0].After).Detail.Key != key {
 		t.Fatal("result returned shared command metadata")
 	}
 	if auxiliaryOf(a.commands.executions[r.RequestID]).logConsole != nil {

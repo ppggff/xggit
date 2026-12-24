@@ -217,7 +217,7 @@ func TestLocalSummaryOnFirstOpen(t *testing.T) {
 			p := a.current().current()
 			var windows []int
 			for _, e := range presentationFacts(r, "page.body.ready") {
-				if h := e.After.HistoryWindow; h != nil {
+				if h := historyWindowFact.In(e.After); h != nil {
 					windows = append(windows, h.Loaded)
 				}
 			}
@@ -349,7 +349,7 @@ func TestRemoteSummaryWindowAndFullActions(t *testing.T) {
 	}
 	var windows []int
 	for _, effect := range presentationFacts(r, "page.body.ready") {
-		if h := effect.After.HistoryWindow; h != nil {
+		if h := historyWindowFact.In(effect.After); h != nil {
 			windows = append(windows, h.Loaded)
 		}
 	}

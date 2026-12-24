@@ -11,6 +11,18 @@ import (
 	"xggit/internal/gitread"
 )
 
+// Directory facts describe applied expansion/metadata, not an in-flight read.
+// Counts keep bulk results bounded; Path on the target identifies a single dir.
+type directorySummary struct {
+	Expanded    bool   `json:"expanded"`
+	Loaded      bool   `json:"loaded"`
+	LoadedCount int    `json:"loadedCount"`
+	FullLoaded  bool   `json:"fullLoaded"`
+	Error       string `json:"error,omitempty"`
+}
+
+var directoryFact = cmdkernel.NewFact[directorySummary](390, "directory")
+
 func (a *App) directoryIntent(s *session, p *page) *treeDirectoryIntent {
 	v := &treeDirectoryIntent{owner: s, page: p, guard: a.historyOwnerGuard(s, p), comparison: p.comparison, mode: p.mode, side: p.side, scope: p.scope, selection: p.selected.revision}
 	if p.directory != nil {
@@ -104,8 +116,8 @@ func (a *App) directoryGuard(v *treeDirectoryIntent, generation *uint64) cmdkern
 	return g
 }
 
-func directoryValue(p *page, dir string) *cmdkernel.Directory {
-	v := &cmdkernel.Directory{Expanded: !p.treeCollapsed, Loaded: p.directory == nil}
+func directoryValue(p *page, dir string) *directorySummary {
+	v := &directorySummary{Expanded: !p.treeCollapsed, Loaded: p.directory == nil}
 	if dir != "" {
 		v.Expanded = p.openDirs.Has(dir)
 	}
@@ -130,9 +142,9 @@ func (a *App) newDirectoryExecution(result UICommandResult, v *treeDirectoryInte
 			return nil, err
 		}
 	}
-	target := cmdkernel.Target{Owner: v.guard.Owner, ObjectIDs: []string{v.comparison.Old, v.comparison.New}, Path: v.args.Target, Directory: directoryValue(v.page, v.args.Target)}
+	target := cmdkernel.Target{Owner: v.guard.Owner, ObjectIDs: []string{v.comparison.Old, v.comparison.New}, Path: v.args.Target, Facts: cmdkernel.Facts{directoryFact.Of(directoryValue(v.page, v.args.Target))}}
 	if !v.retry && v.args.Expanded != nil {
-		target.Directory.Expanded = *v.args.Expanded
+		directoryFact.In(target).Expanded = *v.args.Expanded
 	}
 	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Guard: v.guard, Binding: binding, Target: target})
 	if err != nil {
@@ -143,12 +155,13 @@ func (a *App) newDirectoryExecution(result UICommandResult, v *treeDirectoryInte
 	return e, nil
 }
 
-func (a *App) commitDirectory(e *uiCommandExecution, kind, dir string, after *cmdkernel.Directory, swap func()) error {
+func (a *App) commitDirectory(e *uiCommandExecution, kind, dir string, after *directorySummary, swap func()) error {
 	v, p := directoryOf(e), directoryOf(e).page
 	before := e.kernel.Result.Target.Clone()
-	before.Path, before.Directory = dir, directoryValue(p, dir)
+	before.Path = dir
+	directoryFact.Set(&before, directoryValue(p, dir))
 	next := before.Clone()
-	next.Directory = after
+	directoryFact.Set(&next, after)
 	facts := []cmdkernel.Effect{{Kind: kind, Before: before, After: next}}
 	apply := func() cmdkernel.StateToken { swap(); return a.uiStateToken() }
 	var err error
@@ -186,9 +199,10 @@ func (a *App) applyDirectoryCommand(e *uiCommandExecution) error {
 		facts := []cmdkernel.Effect{}
 		for _, change := range v.changes {
 			before := e.kernel.Result.Target.Clone()
-			before.Path, before.Directory = change.target, directoryValue(p, change.target)
+			before.Path = change.target
+			directoryFact.Set(&before, directoryValue(p, change.target))
 			after := before.Clone()
-			after.Directory.Expanded = change.expanded
+			directoryFact.In(after).Expanded = change.expanded
 			facts = append(facts, cmdkernel.Effect{Kind: "directory.expansion.applied", Before: before, After: after})
 		}
 		if err := e.kernel.Commit(a.directoryGuard(v, nil), facts, func() cmdkernel.StateToken {

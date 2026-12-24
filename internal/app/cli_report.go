@@ -68,7 +68,7 @@ func (a *App) resolveCLIReport(args uiCommandArgs) (*auxiliaryIntent, error) {
 	}
 	session := a.settingsSession
 	state := func(open bool) cmdkernel.Target {
-		return cmdkernel.Target{Auxiliary: &cmdkernel.Auxiliary{Panel: "cli-report", Visible: open, SettingsSession: session}}
+		return cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&auxiliarySummary{Panel: "cli-report", Visible: open, SettingsSession: session})}}
 	}
 	v := &auxiliaryIntent{before: state(visible), after: state(show), kind: "automation.report." + args.Kind, changed: clear || visible != show}
 	v.validate = func() error {

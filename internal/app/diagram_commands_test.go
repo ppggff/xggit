@@ -69,7 +69,7 @@ func TestDiagramClipboardNestedRenderIndicesAndCommandButton(t *testing.T) {
 				t.Fatal("button bypassed command")
 			}
 			r, _ := a.UICommandResult(records[len(records)-1].Command.RequestID)
-			if r.Target.Path != p.currentPath || r.Target.Revision != p.sourceRev || r.Target.Clipboard.Kind != "diagram" {
+			if r.Target.Path != p.currentPath || r.Target.Revision != p.sourceRev || clipboardFact.In(*r.Target).Kind != "diagram" {
 				t.Fatal("source identity", r)
 			}
 			state := markdownUIState(p)

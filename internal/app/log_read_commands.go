@@ -12,6 +12,17 @@ import (
 	"xggit/internal/operation"
 )
 
+type logSnapshotSummary struct {
+	StoreRun string `json:"storeRun"`
+	Version  uint64 `json:"version"`
+	Records  int    `json:"records"`
+	Complete bool   `json:"complete"`
+	Captured string `json:"captured"`
+	Phase    string `json:"phase"`
+}
+
+var logSnapshotFact = cmdkernel.NewFact[logSnapshotSummary](120, "logSnapshot")
+
 // The command owns one exact Store and console lifetime; no UI model, draft,
 // current repository executor or global Store lookup is lent to its worker.
 type diagnosticReadIntent struct {
@@ -22,9 +33,9 @@ type diagnosticReadIntent struct {
 	generation, liveGeneration uint64
 	installed                  bool
 	result                     diagnosticReadResult
-	panelBefore                cmdkernel.Auxiliary
+	panelBefore                auxiliarySummary
 	operationStore             *operation.Store
-	operationBefore            cmdkernel.Auxiliary
+	operationBefore            auxiliarySummary
 }
 
 type diagnosticReadResult struct {
@@ -48,8 +59,8 @@ func diagnosticReadCommand(id string) bool {
 }
 
 func diagnosticReadAuxiliary(v *diagnosticReadIntent) *auxiliaryIntent {
-	meta := cmdkernel.LogSnapshot{StoreRun: v.store.Run(), Phase: "prepared"}
-	return &auxiliaryIntent{logRead: v, before: cmdkernel.Target{LogConsole: &v.plan.Before}, after: cmdkernel.Target{LogConsole: &v.plan.After, LogSnapshot: &meta}}
+	meta := logSnapshotSummary{StoreRun: v.store.Run(), Phase: "prepared"}
+	return &auxiliaryIntent{logRead: v, before: cmdkernel.Target{Facts: cmdkernel.Facts{logConsoleFact.Of(&v.plan.Before)}}, after: cmdkernel.Target{Facts: cmdkernel.Facts{logConsoleFact.Of(&v.plan.After), logSnapshotFact.Of(&meta)}}}
 }
 
 func (a *App) resolveDiagnosticRead(id string, args uiCommandArgs, origin logconsole.OpenContext) (*diagnosticReadIntent, error) {
@@ -130,9 +141,9 @@ func readDiagnosticSnapshot(ctx context.Context, store *diagnostic.Store) (diagn
 	return diagnosticReadSnapshot{archive: archive, cache: cache, policy: policy, dirty: err != nil || !reflect.DeepEqual(before, memory) || policy != store.Config(), captured: time.Now()}, err
 }
 
-func (a *App) diagnosticSnapshotFact(phase string) cmdkernel.LogSnapshot {
+func (a *App) diagnosticSnapshotFact(phase string) logSnapshotSummary {
 	d := &a.diagnostic
-	return cmdkernel.LogSnapshot{StoreRun: d.snapshotRun, Version: d.snapshotEpoch, Records: len(d.entries), Complete: d.snapshotComplete, Captured: d.captured.Format(time.RFC3339Nano), Phase: phase}
+	return logSnapshotSummary{StoreRun: d.snapshotRun, Version: d.snapshotEpoch, Records: len(d.entries), Complete: d.snapshotComplete, Captured: d.captured.Format(time.RFC3339Nano), Phase: phase}
 }
 
 func (a *App) applyDiagnosticRead(e *uiCommandExecution, v *diagnosticReadIntent) error {
@@ -140,12 +151,13 @@ func (a *App) applyDiagnosticRead(e *uiCommandExecution, v *diagnosticReadIntent
 		return fmt.Errorf("缺少有效的正式日志读取合同")
 	}
 	if v.plan.Before != v.plan.After {
-		before, after := cmdkernel.Target{LogConsole: &v.plan.Before}, cmdkernel.Target{LogConsole: &v.plan.After}
+		before, after := cmdkernel.Target{Facts: cmdkernel.Facts{logConsoleFact.Of(&v.plan.Before)}}, cmdkernel.Target{Facts: cmdkernel.Facts{logConsoleFact.Of(&v.plan.After)}}
 		kind := v.plan.Kind
 		if v.id == "operations.diagnostics" {
 			kind = "operations.diagnostics.opened"
-			afterPanel := cmdkernel.Auxiliary{Panel: "diagnostics", Visible: true, Session: v.plan.After.Epoch, Selected: v.plan.After.Action, Key: cmdkernel.Key([]string{v.plan.After.Action, v.plan.After.Task})}
-			before.Auxiliary, after.Auxiliary = &v.panelBefore, &afterPanel
+			afterPanel := auxiliarySummary{Panel: "diagnostics", Visible: true, Session: v.plan.After.Epoch, Selected: v.plan.After.Action, Key: cmdkernel.Key([]string{v.plan.After.Action, v.plan.After.Task})}
+			auxiliaryFact.Set(&before, &v.panelBefore)
+			auxiliaryFact.Set(&after, &afterPanel)
 		}
 		if err := e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: kind, Before: before, After: after}}, func() cmdkernel.StateToken {
 			a.installDiagnosticConsole(&diagnosticConsoleIntent{plan: v.plan})
@@ -193,7 +205,7 @@ func (a *App) publishDiagnosticRead(e *uiCommandExecution, v *diagnosticReadInte
 	}
 
 	before := a.diagnosticSnapshotFact("reading")
-	after := cmdkernel.LogSnapshot{StoreRun: v.store.Run(), Version: before.Version + 1, Records: len(snapshot.cache.entries), Complete: readErr == nil, Captured: snapshot.captured.Format(time.RFC3339Nano), Phase: "loaded"}
+	after := logSnapshotSummary{StoreRun: v.store.Run(), Version: before.Version + 1, Records: len(snapshot.cache.entries), Complete: readErr == nil, Captured: snapshot.captured.Format(time.RFC3339Nano), Phase: "loaded"}
 	kind := "log.snapshot.loaded"
 	if readErr != nil {
 		after.Phase, kind = "partial", "log.snapshot.partial"
@@ -204,7 +216,7 @@ func (a *App) publishDiagnosticRead(e *uiCommandExecution, v *diagnosticReadInte
 		e.result.Data = v.result
 		return a.uiStateToken()
 	}
-	effects := []cmdkernel.Effect{{Kind: kind, Before: cmdkernel.Target{LogSnapshot: &before}, After: cmdkernel.Target{LogSnapshot: &after}}}
+	effects := []cmdkernel.Effect{{Kind: kind, Before: cmdkernel.Target{Facts: cmdkernel.Facts{logSnapshotFact.Of(&before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{logSnapshotFact.Of(&after)}}}}
 	task := a.commands.activeTask
 	err := task.kernel.Commit(a.diagnosticReadTaskGuard(v, task.slot, task.generation), effects, swap)
 	if err != nil {

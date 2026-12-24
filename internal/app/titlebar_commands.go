@@ -8,6 +8,17 @@ import (
 	"xggit/internal/titlebar"
 )
 
+var titlebarFact = cmdkernel.NewFact[titlebar.Configuration](80, "titlebar")
+
+type toolbarUseSummary struct {
+	CommandID string `json:"commandId"`
+	Count     uint32 `json:"count"`
+	Last      uint64 `json:"last"`
+	Key       string `json:"key"`
+}
+
+var toolbarUseFact = cmdkernel.NewFact[toolbarUseSummary](90, "toolbarUse")
+
 type titlebarSettingsIntent struct {
 	id, key       string
 	before, after titlebar.Configuration
@@ -55,7 +66,7 @@ func (a *App) resolveTitlebarSettings(id string, args uiCommandArgs) (*auxiliary
 		return nil, err
 	}
 	v := &titlebarSettingsIntent{id: id, key: cmdkernel.Key(a.prefs), before: before, after: after, next: withTitlebarConfiguration(a.prefs, after)}
-	return &auxiliaryIntent{titlebar: v, before: cmdkernel.Target{Titlebar: &v.before}, after: cmdkernel.Target{Titlebar: &v.after}}, nil
+	return &auxiliaryIntent{titlebar: v, before: cmdkernel.Target{Facts: cmdkernel.Facts{titlebarFact.Of(&v.before)}}, after: cmdkernel.Target{Facts: cmdkernel.Facts{titlebarFact.Of(&v.after)}}}, nil
 }
 
 func (a *App) applyTitlebarSettings(e *uiCommandExecution, v *titlebarSettingsIntent) error {
@@ -70,7 +81,7 @@ func (a *App) applyTitlebarSettings(e *uiCommandExecution, v *titlebarSettingsIn
 		e.fail("settings_save_failed", fmt.Sprintf("保存设置失败：%s", err))
 		return err
 	}
-	return e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: "titlebar.settings.saved", Before: cmdkernel.Target{Titlebar: &v.before}, After: cmdkernel.Target{Titlebar: &v.after}}}, func() cmdkernel.StateToken { a.prefs = v.next; e.result.Data = v.after; return a.uiStateToken() })
+	return e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: "titlebar.settings.saved", Before: cmdkernel.Target{Facts: cmdkernel.Facts{titlebarFact.Of(&v.before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{titlebarFact.Of(&v.after)}}}}, func() cmdkernel.StateToken { a.prefs = v.next; e.result.Data = v.after; return a.uiStateToken() })
 }
 
 // Only an actual eligible opening/refresh publication may request learning.
@@ -81,9 +92,9 @@ func toolbarUseEffect(id string, effect cmdkernel.Effect) bool {
 			continue
 		}
 		if item.Panel == "diagnostics" {
-			return (effect.Kind == "log.console.opened" || effect.Kind == "log.console.refreshed") && effect.After.LogConsole != nil && effect.After.LogConsole.Open
+			return (effect.Kind == "log.console.opened" || effect.Kind == "log.console.refreshed") && logConsoleFact.In(effect.After) != nil && logConsoleFact.In(effect.After).Open
 		}
-		return (effect.Kind == "panel.opened" || effect.Kind == "panel.refreshed" || effect.Kind == "catalog.panel.changed") && effect.After.Auxiliary != nil && effect.After.Auxiliary.Panel == item.Panel && effect.After.Auxiliary.Visible
+		return (effect.Kind == "panel.opened" || effect.Kind == "panel.refreshed" || effect.Kind == "catalog.panel.changed") && auxiliaryFact.In(effect.After) != nil && auxiliaryFact.In(effect.After).Panel == item.Panel && auxiliaryFact.In(effect.After).Visible
 	}
 	return false
 }
@@ -112,9 +123,9 @@ func (a *App) coordinateToolbarUse(e *uiCommandExecution, effect cmdkernel.Effec
 		return
 	}
 	beforeUse, afterUse := a.prefs.ToolbarUsage[e.result.CommandID], uses[e.result.CommandID]
-	before := cmdkernel.ToolbarUse{CommandID: e.result.CommandID, Count: beforeUse.Count, Last: beforeUse.Last, Key: cmdkernel.Key(a.prefs.ToolbarUsage)}
-	after := cmdkernel.ToolbarUse{CommandID: e.result.CommandID, Count: afterUse.Count, Last: afterUse.Last, Key: cmdkernel.Key(uses)}
-	if err := e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: "titlebar.usage.saved", Before: cmdkernel.Target{ToolbarUse: &before}, After: cmdkernel.Target{ToolbarUse: &after}}}, func() cmdkernel.StateToken { a.prefs = next; return a.uiStateToken() }); err != nil {
+	before := toolbarUseSummary{CommandID: e.result.CommandID, Count: beforeUse.Count, Last: beforeUse.Last, Key: cmdkernel.Key(a.prefs.ToolbarUsage)}
+	after := toolbarUseSummary{CommandID: e.result.CommandID, Count: afterUse.Count, Last: afterUse.Last, Key: cmdkernel.Key(uses)}
+	if err := e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: "titlebar.usage.saved", Before: cmdkernel.Target{Facts: cmdkernel.Facts{toolbarUseFact.Of(&before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{toolbarUseFact.Of(&after)}}}}, func() cmdkernel.StateToken { a.prefs = next; return a.uiStateToken() }); err != nil {
 		a.commandContentFailure(err)
 	}
 }

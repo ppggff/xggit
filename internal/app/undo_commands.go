@@ -36,7 +36,7 @@ type undoReplayIntent struct {
 func undoOf(e *uiCommandExecution) *undoReplayIntent { return valueOf[undoReplayIntent](e) }
 
 func cloneUndoPayload(c undoCommand) (undoCommand, error) {
-	c.origin, c.latest, c.group = cmdkernel.CloneUndoReference(c.origin), cmdkernel.CloneUndoReference(c.latest), cloneUndoGroup(c.group)
+	c.origin, c.latest, c.group = cloneUndoReference(c.origin), cloneUndoReference(c.latest), cloneUndoGroup(c.group)
 	clone := func(v filterState) filterState {
 		v.Context = slices.Clone(v.Context)
 		v.Query = cloneUIQuery(v.Query)
@@ -174,7 +174,7 @@ func (a *App) undoReplayGuard(v *undoReplayIntent) cmdkernel.Guard {
 	if len(stack) == 0 || !sameUndoPayload(stack[len(stack)-1], v.command) || !sameUndoGroup(stack[len(stack)-1].group, v.command.group) {
 		return cmdkernel.Guard{}
 	}
-	if !v.applied && a.undoBusinessTarget(s, v.command).Undo.StateKey != v.before.Undo.StateKey {
+	if !v.applied && undoFact.In(a.undoBusinessTarget(s, v.command)).StateKey != undoFact.In(v.before).StateKey {
 		return cmdkernel.Guard{}
 	}
 	return g
@@ -235,16 +235,16 @@ func (a *App) prepareUndoMove(e *uiCommandExecution, after cmdkernel.Target, swa
 	}
 	before := v.before.Clone()
 	after.Owner, before.Owner = v.guard.Owner, v.guard.Owner
-	before.Undo.EntryID, after.Undo.EntryID = c.id, c.id
-	before.Undo.Origin, after.Undo.Origin = cmdkernel.CloneUndoReference(c.origin), cmdkernel.CloneUndoReference(c.origin)
-	before.Undo.Past, before.Undo.Future = len(s.undo.past), len(s.undo.future)
-	after.Undo.Past, after.Undo.Future = before.Undo.Past-1, before.Undo.Future+1
-	before.Undo.Position, after.Undo.Position = "past", "future"
+	undoFact.In(before).EntryID, undoFact.In(after).EntryID = c.id, c.id
+	undoFact.In(before).Origin, undoFact.In(after).Origin = cloneUndoReference(c.origin), cloneUndoReference(c.origin)
+	undoFact.In(before).Past, undoFact.In(before).Future = len(s.undo.past), len(s.undo.future)
+	undoFact.In(after).Past, undoFact.In(after).Future = undoFact.In(before).Past-1, undoFact.In(before).Future+1
+	undoFact.In(before).Position, undoFact.In(after).Position = "past", "future"
 	kind := "undo.applied"
 	if v.redo {
 		kind = "redo.applied"
-		before.Undo.Position, after.Undo.Position = "future", "past"
-		after.Undo.Past, after.Undo.Future = before.Undo.Past+1, before.Undo.Future-1
+		undoFact.In(before).Position, undoFact.In(after).Position = "future", "past"
+		undoFact.In(after).Past, undoFact.In(after).Future = undoFact.In(before).Past+1, undoFact.In(before).Future-1
 	}
 	undoProjectionOf(e).moveOwner, undoProjectionOf(e).moveSequence = s, uint64(len(e.kernel.Result.Receipts)+1)
 	move := func() {
@@ -315,8 +315,8 @@ func (a *App) applyUndoReplay(e *uiCommandExecution) error {
 		if err := a.persistUndoFavorite(e, stored); err != nil {
 			return err
 		}
-		after.Favorite = favoriteSummary(xs, c.bookmark)
-		after.Undo.StateKey = after.Favorite.Key
+		favoriteFact.Set(&after, favoriteValue(xs, c.bookmark))
+		undoFact.In(after).StateKey = favoriteFact.In(after).Key
 		swap = func() { a.prefs.Stars = stored.Stars }
 	case "close-page":
 		next := a.workspaceTabs(s)
@@ -325,8 +325,8 @@ func (a *App) applyUndoReplay(e *uiCommandExecution) error {
 		} else {
 			next = next.reopenPage(p, c.index)
 		}
-		after.Workspace = next.value(a, s, p)
-		after.Undo.StateKey = cmdkernel.Key(after.Workspace.PageOpen)
+		workspaceFact.Set(&after, next.value(a, s, p))
+		undoFact.In(after).StateKey = cmdkernel.Key(workspaceFact.In(after).PageOpen)
 		swap = func() {
 			if v.redo {
 				a.retirePage(s, p)
@@ -360,9 +360,10 @@ func (a *App) prepareUndoHistoryPublication(e *uiCommandExecution, p *page) (cmd
 	after := v.before.Clone()
 	if v.command.kind == "scope" {
 		scope := referenceScopeValue(v.target.Included, v.target.Hidden, v.target.ReferenceMode)
-		after.ReferenceScope, after.Undo.StateKey = &scope, scope.Key
+		referenceScopeFact.Set(&after, &scope)
+		undoFact.In(after).StateKey = scope.Key
 	} else {
-		after.Undo.StateKey = cmdkernel.Key(v.target)
+		undoFact.In(after).StateKey = cmdkernel.Key(v.target)
 	}
 	return a.prepareUndoMove(e, after, func() {})
 }

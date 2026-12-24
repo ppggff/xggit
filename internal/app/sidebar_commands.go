@@ -12,6 +12,16 @@ import (
 	"xggit/internal/sidebarstate"
 )
 
+type sidebarInteractionSummary struct {
+	Cursor       string `json:"cursor"`
+	Filtered     bool   `json:"filtered"`
+	VisibleRows  int    `json:"visibleRows"`
+	ClosedCount  int    `json:"closedCount"`
+	ExpansionKey string `json:"expansionKey"`
+}
+
+var sidebarInteractionFact = cmdkernel.NewFact[sidebarInteractionSummary](30, "sidebarInteraction")
+
 // Only detached row and expansion values leave the projection builder. In
 // particular, its temporary session copy is never returned to a UI caller.
 type sidebarRowsView struct {
@@ -122,8 +132,8 @@ func (a *App) sidebarPageToken(s *session, p *page) string {
 	return a.sidebarPageTokenForRows(s, p, a.cachedSidebarRows(&context, nil).key)
 }
 
-func sidebarInteractionValue(cursor string, rows []sideRow, closed map[string]bool, filtered bool) *cmdkernel.SidebarInteraction {
-	value := &cmdkernel.SidebarInteraction{Cursor: cursor, Filtered: filtered, VisibleRows: len(rows), ExpansionKey: cmdkernel.Key(closed)}
+func sidebarInteractionValue(cursor string, rows []sideRow, closed map[string]bool, filtered bool) *sidebarInteractionSummary {
+	value := &sidebarInteractionSummary{Cursor: cursor, Filtered: filtered, VisibleRows: len(rows), ExpansionKey: cmdkernel.Key(closed)}
 	for _, on := range closed {
 		if on {
 			value.ClosedCount++
@@ -242,8 +252,8 @@ func (a *App) resolveSidebarInteraction(id string, args uiCommandArgs) (*sidebar
 	plan.CursorChanged = plan.Cursor != s.current().sidebar.Cursor()
 	v := &sidebarInteractionIntent{foreground: id == "sidebar.navigate", page: target, owner: owner, workspace: a.resume, store: a.resume.store, guard: a.liveOpenPageGuard(owner, target), plan: plan, rows: nextRows, filtered: view.filtered}
 	v.projection = a.sidebarPageToken(owner, target)
-	v.before = cmdkernel.Target{Owner: v.guard.Owner, Reference: args.Target, SidebarInteraction: sidebarInteractionValue(s.current().sidebar.Cursor(), rows, view.active(), view.filtered)}
-	v.after = cmdkernel.Target{Owner: v.guard.Owner, Reference: args.Target, SidebarInteraction: sidebarInteractionValue(plan.Cursor, nextRows, plan.Closed, view.filtered)}
+	v.before = cmdkernel.Target{Owner: v.guard.Owner, Reference: args.Target, Facts: cmdkernel.Facts{sidebarInteractionFact.Of(sidebarInteractionValue(s.current().sidebar.Cursor(), rows, view.active(), view.filtered))}}
+	v.after = cmdkernel.Target{Owner: v.guard.Owner, Reference: args.Target, Facts: cmdkernel.Facts{sidebarInteractionFact.Of(sidebarInteractionValue(plan.Cursor, nextRows, plan.Closed, view.filtered))}}
 	return v, nil
 }
 func (a *App) sidebarInteractionGuard(v *sidebarInteractionIntent) cmdkernel.Guard {

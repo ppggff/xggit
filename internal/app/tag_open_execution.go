@@ -8,6 +8,17 @@ import (
 	"xggit/internal/gitread"
 )
 
+// Bounded object identity, never an annotation/body or an Undo payload.
+type objectSummary struct {
+	OID        string `json:"oid"`
+	Type       string `json:"type"`
+	Target     string `json:"target"`
+	TargetType string `json:"targetType"`
+	Annotated  bool   `json:"annotated"`
+}
+
+var objectFact = cmdkernel.NewFact[objectSummary](380, "object")
+
 type tagOpenIntent struct {
 	owner                  *session
 	origin, destination    *page
@@ -83,7 +94,7 @@ func (a *App) tagReadGuard(v *tagOpenIntent, generation *uint64) cmdkernel.Guard
 	return g
 }
 
-func tagObjectValue(info *gitread.TagInfo) *cmdkernel.Object {
+func tagObjectValue(info *gitread.TagInfo) *objectSummary {
 	if info == nil {
 		return nil
 	}
@@ -91,7 +102,7 @@ func tagObjectValue(info *gitread.TagInfo) *cmdkernel.Object {
 	if info.Annotated {
 		typ = "tag"
 	}
-	return &cmdkernel.Object{OID: info.OID, Type: typ, Target: info.Target, TargetType: info.TargetType, Annotated: info.Annotated}
+	return &objectSummary{OID: info.OID, Type: typ, Target: info.Target, TargetType: info.TargetType, Annotated: info.Annotated}
 }
 
 func (a *App) newTagExecution(result UICommandResult, v *tagOpenIntent) (*uiCommandExecution, error) {
@@ -107,7 +118,7 @@ func (a *App) newTagExecution(result UICommandResult, v *tagOpenIntent) (*uiComm
 		v.destination.sourceRev, v.destination.draft = v.object, v.destination.draft.WithText(v.name)
 	}
 	v.pageGuard = a.historyOwnerGuard(v.owner, v.destination)
-	target := cmdkernel.Target{Owner: v.originGuard.Owner, Reference: v.name, Revision: v.object, ObjectIDs: []string{v.object}, DestinationPageID: v.destination.id, Object: tagObjectValue(v.destination.tag)}
+	target := cmdkernel.Target{Owner: v.originGuard.Owner, Reference: v.name, Revision: v.object, ObjectIDs: []string{v.object}, DestinationPageID: v.destination.id, Facts: cmdkernel.Facts{objectFact.Of(tagObjectValue(v.destination.tag))}}
 	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Guard: v.originGuard, Target: target, Binding: binding})
 	if err != nil {
 		return nil, err
@@ -139,9 +150,10 @@ func (a *App) applyTagOpen(e *uiCommandExecution) error {
 	}
 	before, after := e.kernel.Result.Target.Clone(), e.kernel.Result.Target.Clone()
 	if v.created {
-		before.DestinationPageID, before.Object = "", nil
+		before.DestinationPageID = ""
+		objectFact.Set(&before, nil)
 	}
-	after.Object = tagObjectValue(p.tag)
+	objectFact.Set(&after, tagObjectValue(p.tag))
 	kind := "tag.page.reused"
 	if v.created {
 		kind = "tag.page.created"
@@ -186,9 +198,10 @@ func (a *App) applyTagOpen(e *uiCommandExecution) error {
 func (a *App) commitTagLoaded(e *uiCommandExecution, info gitread.TagInfo) error {
 	v, p := tagOf(e), tagOf(e).destination
 	before := e.kernel.Result.Target.Clone()
-	before.Owner, before.Object = v.pageGuard.Owner, tagObjectValue(p.tag)
+	before.Owner = v.pageGuard.Owner
+	objectFact.Set(&before, tagObjectValue(p.tag))
 	after := before.Clone()
-	after.Object = tagObjectValue(&info)
+	objectFact.Set(&after, tagObjectValue(&info))
 	task := a.commands.activeTask
 	if task == nil || task.execution != e {
 		return fmt.Errorf("标签读取任务已失效")
@@ -200,11 +213,11 @@ func (a *App) commitTagLoaded(e *uiCommandExecution, info gitread.TagInfo) error
 }
 
 type UITagState struct {
-	Name      string            `json:"name"`
-	Revision  string            `json:"revision"`
-	Loaded    bool              `json:"loaded"`
-	Object    *cmdkernel.Object `json:"object,omitempty"`
-	RequestID string            `json:"requestId,omitempty"`
+	Name      string         `json:"name"`
+	Revision  string         `json:"revision"`
+	Loaded    bool           `json:"loaded"`
+	Object    *objectSummary `json:"object,omitempty"`
+	RequestID string         `json:"requestId,omitempty"`
 }
 
 func tagUIState(p *page) *UITagState {

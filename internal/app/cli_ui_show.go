@@ -245,7 +245,7 @@ func (a *App) prepareShowIntent(command string, s *session, p *page, d *cliShowA
 	guard := a.historyOwnerGuard(s, p)
 	v := &readLifecycleIntent{id: command, route: command, cliShow: d, owner: s, origin: p,
 		focus: p, activate: true, guard: guard, originGuard: guard, startFocus: a.navigationFocus(), location: p.repo.Location(),
-		state: cmdkernel.ReadLifecycle{Operation: command, Phase: "requested", Location: p.repo.Location()}}
+		state: lifecycleSummary{Operation: command, Phase: "requested", Location: p.repo.Location()}}
 	if d.source && d.line.Start == 0 {
 		binding, err := a.newExecutionBinding(d.binding.executor)
 		if err != nil {

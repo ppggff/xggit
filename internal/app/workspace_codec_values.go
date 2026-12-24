@@ -288,10 +288,10 @@ func encodeAppSavedUndo(v savedUndo) workspacesnapshot.AppSavedUndo {
 	var out workspacesnapshot.AppSavedUndo
 	out.Group = snapshotPointer(v.Group, func(v0 undoGroup) workspacesnapshot.AppUndoGroup { return encodeAppUndoGroup(v0) })
 	out.ID = v.ID
-	out.Origin = snapshotPointer(v.Origin, func(v0 cmdkernel.UndoReceiptReference) workspacesnapshot.AppUndoReceiptReference {
+	out.Origin = snapshotPointer(v.Origin, func(v0 UndoReceiptReference) workspacesnapshot.AppUndoReceiptReference {
 		return encodeAppUndoReceiptReference(v0)
 	})
-	out.Latest = snapshotPointer(v.Latest, func(v0 cmdkernel.UndoReceiptReference) workspacesnapshot.AppUndoReceiptReference {
+	out.Latest = snapshotPointer(v.Latest, func(v0 UndoReceiptReference) workspacesnapshot.AppUndoReceiptReference {
 		return encodeAppUndoReceiptReference(v0)
 	})
 	out.Kind = v.Kind
@@ -310,10 +310,10 @@ func decodeAppSavedUndo(v workspacesnapshot.AppSavedUndo) savedUndo {
 	var out savedUndo
 	out.Group = snapshotPointer(v.Group, func(v0 workspacesnapshot.AppUndoGroup) undoGroup { return decodeAppUndoGroup(v0) })
 	out.ID = v.ID
-	out.Origin = snapshotPointer(v.Origin, func(v0 workspacesnapshot.AppUndoReceiptReference) cmdkernel.UndoReceiptReference {
+	out.Origin = snapshotPointer(v.Origin, func(v0 workspacesnapshot.AppUndoReceiptReference) UndoReceiptReference {
 		return decodeAppUndoReceiptReference(v0)
 	})
-	out.Latest = snapshotPointer(v.Latest, func(v0 workspacesnapshot.AppUndoReceiptReference) cmdkernel.UndoReceiptReference {
+	out.Latest = snapshotPointer(v.Latest, func(v0 workspacesnapshot.AppUndoReceiptReference) UndoReceiptReference {
 		return decodeAppUndoReceiptReference(v0)
 	})
 	out.Kind = v.Kind
@@ -873,7 +873,7 @@ func decodeAppUndoGroup(v workspacesnapshot.AppUndoGroup) undoGroup {
 	out.Count = v.Count
 	return out
 }
-func encodeAppUndoReceiptReference(v cmdkernel.UndoReceiptReference) workspacesnapshot.AppUndoReceiptReference {
+func encodeAppUndoReceiptReference(v UndoReceiptReference) workspacesnapshot.AppUndoReceiptReference {
 	var out workspacesnapshot.AppUndoReceiptReference
 	out.Version = v.Version
 	out.OperationID = v.OperationID
@@ -885,8 +885,8 @@ func encodeAppUndoReceiptReference(v cmdkernel.UndoReceiptReference) workspacesn
 	out.PayloadKey = v.PayloadKey
 	return out
 }
-func decodeAppUndoReceiptReference(v workspacesnapshot.AppUndoReceiptReference) cmdkernel.UndoReceiptReference {
-	var out cmdkernel.UndoReceiptReference
+func decodeAppUndoReceiptReference(v workspacesnapshot.AppUndoReceiptReference) UndoReceiptReference {
+	var out UndoReceiptReference
 	out.Version = v.Version
 	out.OperationID = v.OperationID
 	out.ExecutionID = v.ExecutionID

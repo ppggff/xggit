@@ -182,9 +182,9 @@ func TestAppliedHistoryRangeMetadataPublication(t *testing.T) {
 	}
 	result := readRun(t, a, f.wait, "history.latest", uiCommandArgs{})
 	facts := presentationFacts(result, "history.location.applied")
-	if len(facts) != 1 || facts[0].Before.Lifecycle == nil || facts[0].After.Lifecycle == nil ||
-		facts[0].Before.Lifecycle.Head != head || facts[0].After.Lifecycle.Head != next ||
-		facts[0].After.Lifecycle.Operation != "history.latest" || p.repo.Head != next ||
+	if len(facts) != 1 || lifecycleFact.In(facts[0].Before) == nil || lifecycleFact.In(facts[0].After) == nil ||
+		lifecycleFact.In(facts[0].Before).Head != head || lifecycleFact.In(facts[0].After).Head != next ||
+		lifecycleFact.In(facts[0].After).Operation != "history.latest" || p.repo.Head != next ||
 		a.current().repo.Head != next || p.commit.OID != next || !p.historyIndex.Matches(p.repo, p.query) {
 		t.Fatal("the location receipt, repository and index must agree on HEAD")
 	}
@@ -192,7 +192,7 @@ func TestAppliedHistoryRangeMetadataPublication(t *testing.T) {
 	repo := p.repo
 	again := readRun(t, a, f.wait, "history.latest", uiCommandArgs{})
 	facts = presentationFacts(again, "history.location.applied")
-	if len(facts) != 1 || facts[0].After.Lifecycle != nil || p.repo != repo {
+	if len(facts) != 1 || lifecycleFact.In(facts[0].After) != nil || p.repo != repo {
 		t.Fatal("unchanged metadata was published again")
 	}
 }

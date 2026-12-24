@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
 
@@ -78,7 +77,7 @@ func (b *historyEnrichment) status(s *session, now time.Time, locale ...string) 
 		return t("正在补全提交信息") + count, t("暂停"), "pause"
 	}
 }
-func (p *page) backgroundPlan(s *session, args uiCommandArgs) (before, after cmdkernel.Presentation, swap func(), stored *prefs, err error) {
+func (p *page) backgroundPlan(s *session, args uiCommandArgs) (before, after presentationSummary, swap func(), stored *prefs, err error) {
 	if p.historyFilter().reading {
 		err = historyReadNotReady()
 		return
@@ -93,7 +92,7 @@ func (p *page) backgroundPlan(s *session, args uiCommandArgs) (before, after cmd
 		err = fmt.Errorf("补全状态已变化")
 		return
 	}
-	before = cmdkernel.Presentation{Kind: "history-background", Serial: b.version, Value: mode}
+	before = presentationSummary{Kind: "history-background", Serial: b.version, Value: mode}
 	after = before
 	after.Serial++
 	after.Value = args.Mode

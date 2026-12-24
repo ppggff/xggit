@@ -894,7 +894,7 @@ func Scan(root string) (Report, error) {
 					checkUpdateTypes(&r, rel, gen, file.Imports)
 					for _, spec := range gen.Specs {
 						t := spec.(*ast.TypeSpec)
-						if slices.Contains([]string{"UIRestartState", "UIUpdateState"}, t.Name.Name) || kernelSource(rel) && t.Name.Name == "Restart" {
+						if slices.Contains([]string{"UIRestartState", "UIUpdateState", "restartSummary"}, t.Name.Name) {
 							st, ok := t.Type.(*ast.StructType)
 							if !ok {
 								r.Violations = append(r.Violations, "update projection hides authority: "+rel+":"+t.Name.Name)

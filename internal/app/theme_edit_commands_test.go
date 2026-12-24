@@ -14,18 +14,18 @@ func TestThemeFormalPublishesActualPaletteAndDetachedFacts(t *testing.T) {
 	canceled := 0
 	s.undo.cancel = func() { canceled++ }
 	r := themeRun(t, a, "theme.editor", uiCommandArgs{Target: "gitweb"})
-	if r.Target == nil || r.Target.Theme == nil || !r.Target.Theme.Open || len(r.Receipts) != 1 || a.settings || !a.themeEditor.ReturnSettings || canceled != 0 {
+	if r.Target == nil || themeFact.In(*r.Target) == nil || !themeFact.In(*r.Target).Open || len(r.Receipts) != 1 || a.settings || !a.themeEditor.ReturnSettings || canceled != 0 {
 		t.Fatal("missing application theme target", r)
 	}
 	r = themeRun(t, a, "theme.edit", uiCommandArgs{Role: "ui.Background", Color: "#102030"})
 	facts := presentationFacts(r, "theme.state.applied")
-	if len(facts) != 1 || facts[0].After.Theme.Color != "#102030" || facts[0].After.Theme.EditorKey != cmdkernel.Key(a.themeEditor) || a.prefs.Theme != "" || len(a.prefs.CustomThemes) != 0 {
+	if len(facts) != 1 || themeFact.In(facts[0].After).Color != "#102030" || themeFact.In(facts[0].After).EditorKey != cmdkernel.Key(a.themeEditor) || a.prefs.Theme != "" || len(a.prefs.CustomThemes) != 0 {
 		t.Fatal("not actual unsaved palette fact", r)
 	}
 	copy := facts[0].After.Clone()
-	copy.Theme.Color = "#ffffff"
+	themeFact.In(copy).Color = "#ffffff"
 	retained, _ := a.UICommandResult(r.RequestID)
-	if presentationFacts(retained, "theme.state.applied")[0].After.Theme.Color != "#102030" || copy.Equal(facts[0].After) {
+	if themeFact.In(presentationFacts(retained, "theme.state.applied")[0].After).Color != "#102030" || copy.Equal(facts[0].After) {
 		t.Fatal("theme target aliases or equality ignores palette")
 	}
 	r = themeRun(t, a, "theme.save", uiCommandArgs{})
@@ -33,7 +33,7 @@ func TestThemeFormalPublishesActualPaletteAndDetachedFacts(t *testing.T) {
 		t.Fatal("save did not coordinate original settings draft", r)
 	}
 	aux := auxiliaryOf(a.commands.executions[r.RequestID])
-	if aux.themeEdit != nil || aux.before.Theme != nil || aux.after.Theme != nil || canceled != 0 {
+	if aux.themeEdit != nil || themeFact.In(aux.before) != nil || themeFact.In(aux.after) != nil || canceled != 0 {
 		t.Fatal("terminal retained plan or canceled unrelated Undo")
 	}
 	data, err := os.ReadFile(prefPath())

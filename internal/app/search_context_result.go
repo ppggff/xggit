@@ -84,8 +84,8 @@ func (a *App) searchContext(p *page) {
 		return
 	}
 	plan.resources = a.repositoryTaskResources(e, &p.searchReading.job, p.repo)
-	before := cmdkernel.Body{Kind: "search-context", Revision: p.sourceRev, Path: p.searchReading.path, Count: len(p.searchReading.lines)}
-	after := cmdkernel.Body{Kind: "search-context", Revision: plan.revision, Path: plan.hit.Path, Status: "pending"}
+	before := bodySummary{Kind: "search-context", Revision: p.sourceRev, Path: p.searchReading.path, Count: len(p.searchReading.lines)}
+	after := bodySummary{Kind: "search-context", Revision: plan.revision, Path: plan.hit.Path, Status: "pending"}
 	if plan.cached {
 		after.Status, after.Count = "ready", len(p.searchReading.lines)
 	} else if plan.hit.Line == 0 {
@@ -95,7 +95,7 @@ func (a *App) searchContext(p *page) {
 	afterTarget := beforeTarget
 	beforeTarget.Revision, beforeTarget.Path = p.sourceRev, p.searchReading.path
 	afterTarget.Phase, afterTarget.Revision, afterTarget.Path = "context-requested", plan.revision, plan.hit.Path
-	if !a.publishReadModel(e, "search.context.target.applied", cmdkernel.Target{Body: &before, Lifecycle: &beforeTarget}, cmdkernel.Target{Body: &after, Lifecycle: &afterTarget}, func() { installSearchContextTarget(plan) }) {
+	if !a.publishReadModel(e, "search.context.target.applied", cmdkernel.Target{Facts: cmdkernel.Facts{bodyFact.Of(&before), lifecycleFact.Of(&beforeTarget)}}, cmdkernel.Target{Facts: cmdkernel.Facts{bodyFact.Of(&after), lifecycleFact.Of(&afterTarget)}}, func() { installSearchContextTarget(plan) }) {
 		return
 	}
 	if plan.hit.Line > 0 && !plan.cached {
@@ -184,8 +184,8 @@ func (a *App) publishCommandSearchContext(plan *searchContextRead, result search
 	after := before
 	before.Operation, after.Operation = e.result.CommandID, e.result.CommandID
 	after.Phase, after.Revision, after.Path = "body-"+status, plan.revision, plan.hit.Path
-	body := cmdkernel.Body{Kind: "search-context", Status: status, Revision: plan.revision, Path: plan.hit.Path, Count: count}
-	fact := cmdkernel.Effect{Kind: "page.body." + status, Before: cmdkernel.Target{Owner: plan.task.kernel.Guard.Owner, Lifecycle: &before}, After: cmdkernel.Target{Owner: plan.task.kernel.Guard.Owner, Lifecycle: &after, Body: &body}}
+	body := bodySummary{Kind: "search-context", Status: status, Revision: plan.revision, Path: plan.hit.Path, Count: count}
+	fact := cmdkernel.Effect{Kind: "page.body." + status, Before: cmdkernel.Target{Owner: plan.task.kernel.Guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&before)}}, After: cmdkernel.Target{Owner: plan.task.kernel.Guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&after), bodyFact.Of(&body)}}}
 	err := plan.task.kernel.Commit(plan.task.kernel.Guard, []cmdkernel.Effect{fact}, func() cmdkernel.StateToken {
 		installSearchContextResult(plan, result)
 		if lifecycleOf(e) != nil {

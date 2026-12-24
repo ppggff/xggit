@@ -33,7 +33,7 @@ type fileBodyRead struct {
 	file                              gitread.File
 }
 type fileBodyResult struct {
-	body     cmdkernel.Body
+	body     bodySummary
 	content  *fileContent
 	artifact []byte
 	model    *filereading.Model
@@ -111,7 +111,7 @@ func (a *App) beginFileBodyRead(plan *fileBodyRead, parent *uiCommandTask) {
 	kind, artifactKind, commit, snapshotPatch := plan.kind, plan.artifactKind, plan.commit, plan.snapshotPatch
 	req := detailread.FileRequest{Comparison: plan.comparison, Mode: plan.mode, Side: plan.side, Scope: plan.scope, File: plan.file, Limit: plan.limit}
 	a.runTask(plan.execution, parent, &plan.page.fileJob, plan.repo.Location(), operation, plan.resources, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
-		result := fileBodyResult{body: cmdkernel.Body{Kind: kind, Revision: req.Comparison.New, Path: req.File.Path, Status: "ready"}}
+		result := fileBodyResult{body: bodySummary{Kind: kind, Revision: req.Comparison.New, Path: req.File.Path, Status: "ready"}}
 		if kind == "file" {
 			result.content, result.failure = reader.read(ctx, repo, req)
 			if result.content != nil {
@@ -186,7 +186,7 @@ func (a *App) publishCommandFileBody(plan *fileBodyRead, result fileBodyResult) 
 	after := before
 	before.Operation, after.Operation = e.result.CommandID, e.result.CommandID
 	after.Phase, after.Revision, after.Path = "body-"+result.body.Status, result.body.Revision, result.body.Path
-	fact := cmdkernel.Effect{Kind: "page.body." + result.body.Status, Before: cmdkernel.Target{Owner: plan.task.kernel.Guard.Owner, Lifecycle: &before}, After: cmdkernel.Target{Owner: plan.task.kernel.Guard.Owner, Lifecycle: &after, Body: &result.body}}
+	fact := cmdkernel.Effect{Kind: "page.body." + result.body.Status, Before: cmdkernel.Target{Owner: plan.task.kernel.Guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&before)}}, After: cmdkernel.Target{Owner: plan.task.kernel.Guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&after), bodyFact.Of(&result.body)}}}
 	// The scheduler has already validated this exact task's request fences;
 	// fileBodyReadCurrent additionally proves its concrete page/document target.
 	err := plan.task.kernel.Commit(plan.task.kernel.Guard, []cmdkernel.Effect{fact}, func() cmdkernel.StateToken {

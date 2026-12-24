@@ -137,7 +137,7 @@ func TestPreviewPolishTOCNavigation(t *testing.T) {
 		}
 		result := mustUICommandResult(t, a, a.commands.order[n])
 		facts := presentationFacts(result, "reading.navigation.requested")
-		if result.CommandID != "markdown.toc" || len(facts) != 1 || facts[0].After.Presentation.Target != p.toc.headings[1].start {
+		if result.CommandID != "markdown.toc" || len(facts) != 1 || presentationFact.In(facts[0].After).Target != p.toc.headings[1].start {
 			t.Fatal(query, result.CommandID, facts)
 		}
 	}

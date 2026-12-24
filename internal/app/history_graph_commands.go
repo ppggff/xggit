@@ -13,6 +13,18 @@ import (
 	"xggit/internal/graph"
 )
 
+// Detached counts and identity, never the fold map, graph or an Undo payload.
+type UIHistoryGraphSummary struct {
+	CollapsedCount int    `json:"collapsedCount"`
+	VisibleCount   int    `json:"visibleCount"`
+	HiddenCount    int    `json:"hiddenCount"`
+	FoldsKey       string `json:"foldsKey"`
+	Cursor         string `json:"cursor,omitempty"`
+	CursorVisible  bool   `json:"cursorVisible"`
+}
+
+var graphFact = cmdkernel.NewFact[UIHistoryGraphSummary](270, "graph")
+
 type UIHistoryGraphCandidate struct {
 	Commit    string `json:"commit"`
 	Collapsed bool   `json:"collapsed"`
@@ -21,7 +33,7 @@ type UIHistoryGraphCandidate struct {
 }
 
 type UIHistoryGraphState struct {
-	cmdkernel.UIHistoryGraphSummary
+	UIHistoryGraphSummary
 	ProjectionToken string                    `json:"projectionToken"`
 	FoldableCount   int                       `json:"foldableCount"`
 	Candidates      []UIHistoryGraphCandidate `json:"candidates"`
@@ -64,9 +76,9 @@ func historyFoldsKey(folds map[string]bool) (string, int) {
 	return fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join(ids, "\x00")))), len(ids)
 }
 
-func historyGraphSummary(p *page) cmdkernel.UIHistoryGraphSummary {
+func historyGraphSummary(p *page) UIHistoryGraphSummary {
 	key, count := historyFoldsKey(p.folds)
-	return cmdkernel.UIHistoryGraphSummary{CollapsedCount: count, VisibleCount: len(p.graph.Rows), HiddenCount: len(p.commits) - len(p.graph.Rows), FoldsKey: key, Cursor: historyGraphCursor(p), CursorVisible: p.row >= 0 && p.row < len(p.graph.Rows)}
+	return UIHistoryGraphSummary{CollapsedCount: count, VisibleCount: len(p.graph.Rows), HiddenCount: len(p.commits) - len(p.graph.Rows), FoldsKey: key, Cursor: historyGraphCursor(p), CursorVisible: p.row >= 0 && p.row < len(p.graph.Rows)}
 }
 
 func historyGraphState(p *page) *UIHistoryGraphState {
@@ -224,7 +236,7 @@ func (a *App) applyHistoryFold(v *readLifecycleIntent) error {
 	model := page{historyPageState: historyPageState{commits: p.commits, graph: layout, folds: folds, row: -1}}
 	remapHistoryGraphCursor(&model, before.Cursor)
 	after := historyGraphSummary(&model)
-	if !a.publishReadModel(a.commands.active, "history.graph.applied", cmdkernel.Target{Graph: &before}, cmdkernel.Target{Graph: &after}, func() {
+	if !a.publishReadModel(a.commands.active, "history.graph.applied", cmdkernel.Target{Facts: cmdkernel.Facts{graphFact.Of(&before)}}, cmdkernel.Target{Facts: cmdkernel.Facts{graphFact.Of(&after)}}, func() {
 		p.folds, p.graph = folds, layout
 		p.row, p.hiddenGraphCursor = model.row, model.hiddenGraphCursor
 		p.restoreHistoryPosition(position)

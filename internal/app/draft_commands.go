@@ -113,8 +113,8 @@ func checkDraftFields(fields []commandFormField, allowed []string) error {
 func draftIntent(panel, target, kind string, before, after any, visible bool, swap func()) *auxiliaryIntent {
 	b, n := cmdkernel.Key(before), cmdkernel.Key(after)
 	return &auxiliaryIntent{kind: kind, changed: b != n, swap: swap,
-		before: cmdkernel.Target{Auxiliary: &cmdkernel.Auxiliary{Panel: panel, Selected: target, Visible: visible, Key: b}},
-		after:  cmdkernel.Target{Auxiliary: &cmdkernel.Auxiliary{Panel: panel, Selected: target, Visible: visible, Key: n}}}
+		before: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&auxiliarySummary{Panel: panel, Selected: target, Visible: visible, Key: b})}},
+		after:  cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&auxiliarySummary{Panel: panel, Selected: target, Visible: visible, Key: n})}}}
 }
 func (a *App) resolveDraft(id string, args uiCommandArgs) (*auxiliaryIntent, error) {
 	switch id {

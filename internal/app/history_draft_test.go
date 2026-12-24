@@ -594,14 +594,14 @@ func TestUndoReceiptDescribesTheList(t *testing.T) {
 			applied := appliedFilter(s, p)
 			startAndStop(t, a, p, wait, "cancel", "history.scope", uiCommandArgs{Mode: "only", Target: topic})
 			facts := presentationFacts(readRun(t, a, wait, "history.undo", uiCommandArgs{}), "undo.applied")
-			if len(facts) != 1 || facts[0].Before.Undo == nil || facts[0].Before.Undo.Kind != kind {
+			if len(facts) != 1 || undoFact.In(facts[0].Before) == nil || undoFact.In(facts[0].Before).Kind != kind {
 				t.Fatal(facts)
 			}
 			want := cmdkernel.Key(applied)
 			if kind == "scope" {
 				want = referenceScopeValue(applied.Included, applied.Hidden, applied.ReferenceMode).Key
 			}
-			if facts[0].Before.Undo.StateKey != want {
+			if undoFact.In(facts[0].Before).StateKey != want {
 				t.Fatal("the receipt describes a selection that was never listed")
 			}
 		})

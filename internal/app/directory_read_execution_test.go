@@ -22,7 +22,7 @@ func TestDirectoryReadContinuationsRetainOwnerBindingAndFacts(t *testing.T) {
 	q := fileSelectionQueue(a)
 	r := a.ExecuteUICommand(a.pageCommandRequest("tree.expand", `{"tree":"files","target":"deep","expanded":true}`))
 	oldPath, oldCode := p.currentPath, p.body
-	if r.Status != "accepted" || len(r.Receipts) != 1 || r.Receipts[0].Effects[0].After.Directory.Loaded || !r.Receipts[0].Effects[0].After.Directory.Expanded {
+	if r.Status != "accepted" || len(r.Receipts) != 1 || directoryFact.In(r.Receipts[0].Effects[0].After).Loaded || !directoryFact.In(r.Receipts[0].Effects[0].After).Expanded {
 		t.Fatal("expansion claimed metadata was already loaded", r)
 	}
 	state := a.UIState().Repositories[0].Pages[0]
@@ -44,14 +44,14 @@ func TestDirectoryReadContinuationsRetainOwnerBindingAndFacts(t *testing.T) {
 	}
 	for i, dir := range []string{"deep", "deep/nested"} {
 		fact := done.Receipts[i+1].Effects[0]
-		if fact.Kind != "directory.metadata.loaded" || fact.Before.Path != dir || fact.Before.Directory.Loaded || !fact.After.Directory.Loaded || len(fact.After.ObjectIDs[1]) != 64 {
+		if fact.Kind != "directory.metadata.loaded" || fact.Before.Path != dir || directoryFact.In(fact.Before).Loaded || !directoryFact.In(fact.After).Loaded || len(fact.After.ObjectIDs[1]) != 64 {
 			t.Fatal(fact)
 		}
 	}
-	done.Target.Directory.Expanded = false
-	done.Receipts[1].Effects[0].After.Directory.Loaded = false
+	directoryFact.In(*done.Target).Expanded = false
+	directoryFact.In(done.Receipts[1].Effects[0].After).Loaded = false
 	actual, _ := a.UICommandResult(r.RequestID)
-	if !actual.Target.Directory.Expanded || !actual.Receipts[1].Effects[0].After.Directory.Loaded {
+	if !directoryFact.In(*actual.Target).Expanded || !directoryFact.In(actual.Receipts[1].Effects[0].After).Loaded {
 		t.Fatal("directory result aliases kernel")
 	}
 	if directoryOf(a.commands.executions[r.RequestID]).page != nil {
@@ -134,7 +134,7 @@ func TestDirectoryBulkPreparedPublicationFailureAndCancellation(t *testing.T) {
 				t.Fatal("bulk result/context/reader", done)
 			}
 			if want == "completed" {
-				if !p.openDirs.Has("deep/nested") || !p.directory.fullLoaded || len(done.Receipts) != 1 || done.Receipts[0].Effects[0].After.Path != "" || !done.Receipts[0].Effects[0].After.Directory.Loaded {
+				if !p.openDirs.Has("deep/nested") || !p.directory.fullLoaded || len(done.Receipts) != 1 || done.Receipts[0].Effects[0].After.Path != "" || !directoryFact.In(done.Receipts[0].Effects[0].After).Loaded {
 					t.Fatal(done)
 				}
 			} else if p.directory != oldModel || len(done.Receipts) != 0 {

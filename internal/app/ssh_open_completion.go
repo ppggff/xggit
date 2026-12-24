@@ -7,6 +7,14 @@ import (
 	"xggit/internal/gitread"
 )
 
+type sshConnectionSummary struct {
+	Endpoint string `json:"endpoint"`
+	Key      string `json:"key"`
+	Exists   bool   `json:"exists"`
+}
+
+var sshConnectionFact = cmdkernel.NewFact[sshConnectionSummary](10, "sshConnection")
+
 // An SSH open owns the endpoint it actually discovered. Preference persistence
 // and optional dismissal are consequences of that execution, never UI roots.
 type sshOpenCompletion struct {
@@ -43,13 +51,13 @@ func (a *App) prepareSSHOpenCompletion(e *uiCommandExecution, location string, c
 	}
 	return v
 }
-func sshConnectionFact(values map[string]gitread.SSHConfig, id string) cmdkernel.SSHConnection {
+func sshConnectionValue(values map[string]gitread.SSHConfig, id string) sshConnectionSummary {
 	cfg, exists := values[id]
 	key := ""
 	if exists {
 		key = cmdkernel.Key(cleanSSHConnection(cfg))
 	}
-	return cmdkernel.SSHConnection{Endpoint: id, Key: key, Exists: exists}
+	return sshConnectionSummary{Endpoint: id, Key: key, Exists: exists}
 }
 func (a *App) coordinateSSHOpenCompletion(e *uiCommandExecution) {
 	if lifecycleOf(e) == nil || lifecycleOf(e).sshOpen == nil || e.kernel.Result.Error != nil {
@@ -63,13 +71,13 @@ func (a *App) coordinateSSHOpenCompletion(e *uiCommandExecution) {
 		receipt := e.kernel.Result.Receipts[v.through]
 		v.through++
 		for _, effect := range receipt.Effects {
-			if v.owner != nil || effect.After.Lifecycle == nil || effect.After.Lifecycle.Repository != v.repository || effect.After.Lifecycle.Location != v.location || effect.Kind != "repository.installed" && effect.Kind != "repository.activated" && effect.Kind != "repository.worktree.applied" {
+			if v.owner != nil || lifecycleFact.In(effect.After) == nil || lifecycleFact.In(effect.After).Repository != v.repository || lifecycleFact.In(effect.After).Location != v.location || effect.Kind != "repository.installed" && effect.Kind != "repository.activated" && effect.Kind != "repository.worktree.applied" {
 				continue
 			}
 			for _, s := range a.sessions.All() {
 				if s.repo != nil && s.repo.Identity() == v.repository && s.repo.Location() == v.location {
 					for _, p := range s.pages.All() {
-						if p.id == effect.After.Lifecycle.PageID {
+						if p.id == lifecycleFact.In(effect.After).PageID {
 							v.owner, v.page = s, p
 							v.guard = a.historyOwnerGuard(s, p)
 							break
@@ -84,21 +92,21 @@ func (a *App) coordinateSSHOpenCompletion(e *uiCommandExecution) {
 	}
 	if !v.persisted {
 		v.saving = true
-		before := sshConnectionFact(a.prefs.SSHProfiles, v.cfg.ID())
+		before := sshConnectionValue(a.prefs.SSHProfiles, v.cfg.ID())
 		candidate := a.prefs
 		candidate.SSHProfiles = maps.Clone(a.prefs.SSHProfiles)
 		if candidate.SSHProfiles == nil {
 			candidate.SSHProfiles = map[string]gitread.SSHConfig{}
 		}
 		candidate.SSHProfiles[v.cfg.ID()] = v.cfg
-		after := sshConnectionFact(candidate.SSHProfiles, v.cfg.ID())
+		after := sshConnectionValue(candidate.SSHProfiles, v.cfg.ID())
 		if before != after {
 			if err := a.persistPrefs(candidate); err != nil {
 				v.saving = false
 				e.fail("settings_save_failed", fmt.Sprintf("保存 SSH 连接失败：%v", err))
 				return
 			}
-			if err := e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: "ssh.connection.saved", Before: cmdkernel.Target{SSHConnection: &before}, After: cmdkernel.Target{SSHConnection: &after}}}, func() cmdkernel.StateToken { a.prefs = candidate; return a.uiStateToken() }); err != nil {
+			if err := e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: "ssh.connection.saved", Before: cmdkernel.Target{Facts: cmdkernel.Facts{sshConnectionFact.Of(&before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{sshConnectionFact.Of(&after)}}}}, func() cmdkernel.StateToken { a.prefs = candidate; return a.uiStateToken() }); err != nil {
 				v.saving = false
 				e.fail("publication_failed", err.Error())
 				return

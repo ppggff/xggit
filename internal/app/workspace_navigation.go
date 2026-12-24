@@ -3,7 +3,6 @@ package app
 import (
 	"fmt"
 	"slices"
-	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
 
@@ -75,10 +74,10 @@ func (a *App) foregroundPage(s *session, p *page) bool {
 }
 
 type savedUndo struct {
-	Group                  *undoGroup                      `json:",omitempty"`
-	ID                     string                          `json:",omitempty"`
-	Origin                 *cmdkernel.UndoReceiptReference `json:",omitempty"`
-	Latest                 *cmdkernel.UndoReceiptReference `json:",omitempty"`
+	Group                  *undoGroup            `json:",omitempty"`
+	ID                     string                `json:",omitempty"`
+	Origin                 *UndoReceiptReference `json:",omitempty"`
+	Latest                 *UndoReceiptReference `json:",omitempty"`
 	Kind, PageID, Worktree string
 	Before, After          filterState
 	Bookmark               Bookmark
@@ -89,7 +88,7 @@ type savedUndo struct {
 }
 
 func savedUndoFrom(c undoCommand) savedUndo {
-	return savedUndo{Group: cloneUndoGroup(c.group), ID: c.id, Origin: cmdkernel.CloneUndoReference(c.origin), Latest: cmdkernel.CloneUndoReference(c.latest), Kind: c.kind, PageID: c.pageID, Worktree: c.worktree, Before: c.before, After: c.after, Bookmark: c.bookmark, WasStarred: c.wasStarred, StarIndex: c.starIndex, Closed: c.closed, Index: c.index}
+	return savedUndo{Group: cloneUndoGroup(c.group), ID: c.id, Origin: cloneUndoReference(c.origin), Latest: cloneUndoReference(c.latest), Kind: c.kind, PageID: c.pageID, Worktree: c.worktree, Before: c.before, After: c.after, Bookmark: c.bookmark, WasStarred: c.wasStarred, StarIndex: c.starIndex, Closed: c.closed, Index: c.index}
 }
 func saveUndo(xs []undoCommand) []savedUndo {
 	var out []savedUndo
@@ -113,7 +112,7 @@ func loadUndo(xs []savedUndo) []undoCommand {
 		if c.Kind == "close-page" && (c.Closed == nil || c.Closed.PageID != c.PageID) {
 			continue
 		}
-		v := undoCommand{group: cloneUndoGroup(c.Group), id: c.ID, origin: cmdkernel.CloneUndoReference(c.Origin), latest: cmdkernel.CloneUndoReference(c.Latest), kind: c.Kind, pageID: c.PageID, worktree: c.Worktree, before: c.Before, after: c.After, bookmark: c.Bookmark, wasStarred: c.WasStarred, starIndex: c.StarIndex, closed: c.Closed, index: c.Index}
+		v := undoCommand{group: cloneUndoGroup(c.Group), id: c.ID, origin: cloneUndoReference(c.Origin), latest: cloneUndoReference(c.Latest), kind: c.Kind, pageID: c.PageID, worktree: c.Worktree, before: c.Before, after: c.After, bookmark: c.Bookmark, wasStarred: c.WasStarred, starIndex: c.StarIndex, closed: c.Closed, index: c.Index}
 		normalizeUndoLinks(&v)
 		if !validUndoSize(v) {
 			continue

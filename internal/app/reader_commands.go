@@ -1,7 +1,5 @@
 package app
 
-import "xggit/internal/stdreader"
-
 import (
 	"context"
 	"fmt"
@@ -11,7 +9,18 @@ import (
 	"xggit/internal/filebodyview"
 	"xggit/internal/filereading"
 	"xggit/internal/readingcontrol"
+	"xggit/internal/stdreader"
 )
+
+// Reader targets are mounted presentations, never a pointer supplied by a
+// caller. The ephemeral token changes when its document or editor is replaced.
+type readerSummary struct {
+	Scope, Source, Side, Identity, Mode, StateKey string
+	FindOpen, GoToOpen                            bool
+	LineCount                                     int
+}
+
+var readerFact = cmdkernel.NewFact[readerSummary](190, "reader")
 
 type fileReaderIntent struct {
 	model   *filereading.Model
@@ -207,7 +216,7 @@ func (a *App) resolveReader(id string, args uiCommandArgs) (*readerIntent, error
 }
 
 func (a *App) newReaderExecution(result UICommandResult, v *readerIntent) (*uiCommandExecution, error) {
-	if v == nil || v.file == nil && v.text == nil || v.after.Reader == nil {
+	if v == nil || v.file == nil && v.text == nil || readerFact.In(v.after) == nil {
 		return nil, fmt.Errorf("阅读执行缺少必要正文合同")
 	}
 	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Guard: v.guard, Target: v.after})

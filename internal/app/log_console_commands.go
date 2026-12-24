@@ -10,6 +10,8 @@ import (
 	"xggit/internal/logconsole"
 )
 
+var logConsoleFact = cmdkernel.NewFact[logconsole.State](130, "logConsole")
+
 type diagnosticConsoleIntent struct {
 	plan               logconsole.Transition
 	record             diagnostic.Entry
@@ -82,7 +84,7 @@ func (a *App) resolveDiagnosticConsole(id string, args uiCommandArgs) (*auxiliar
 	if id == "diagnostics.close" {
 		v.stopRead, v.stopLive = a.diagnostic.job.busy, a.diagnostic.liveJob.busy
 	}
-	return &auxiliaryIntent{logConsole: v, before: cmdkernel.Target{LogConsole: &v.plan.Before}, after: cmdkernel.Target{LogConsole: &v.plan.After}}, nil
+	return &auxiliaryIntent{logConsole: v, before: cmdkernel.Target{Facts: cmdkernel.Facts{logConsoleFact.Of(&v.plan.Before)}}, after: cmdkernel.Target{Facts: cmdkernel.Facts{logConsoleFact.Of(&v.plan.After)}}}, nil
 }
 
 func (a *App) applyDiagnosticConsole(e *uiCommandExecution, v *diagnosticConsoleIntent) error {
@@ -91,7 +93,7 @@ func (a *App) applyDiagnosticConsole(e *uiCommandExecution, v *diagnosticConsole
 	}
 	effects := []cmdkernel.Effect{}
 	if v.plan.Before != v.plan.After {
-		effects = append(effects, cmdkernel.Effect{Kind: v.plan.Kind, Before: cmdkernel.Target{LogConsole: &v.plan.Before}, After: cmdkernel.Target{LogConsole: &v.plan.After}})
+		effects = append(effects, cmdkernel.Effect{Kind: v.plan.Kind, Before: cmdkernel.Target{Facts: cmdkernel.Facts{logConsoleFact.Of(&v.plan.Before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{logConsoleFact.Of(&v.plan.After)}}})
 	}
 	for _, target := range []struct {
 		stop       bool
@@ -101,10 +103,10 @@ func (a *App) applyDiagnosticConsole(e *uiCommandExecution, v *diagnosticConsole
 		if !target.stop {
 			continue
 		}
-		before := cmdkernel.Job{Name: target.name, Generation: target.generation}
+		before := jobSummary{Name: target.name, Generation: target.generation}
 		after := before
 		after.Requested = true
-		effects = append(effects, cmdkernel.Effect{Kind: "task.cancel.requested", Before: cmdkernel.Target{Task: &before}, After: cmdkernel.Target{Task: &after}})
+		effects = append(effects, cmdkernel.Effect{Kind: "task.cancel.requested", Before: cmdkernel.Target{Facts: cmdkernel.Facts{taskFact.Of(&before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{taskFact.Of(&after)}}})
 	}
 	if len(effects) == 0 {
 		return nil

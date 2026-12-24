@@ -15,8 +15,8 @@ type panelOpenIntent struct {
 	operationStore                                     *operation.Store
 	panel, key, settingsSection                        string
 	close                                              []string
-	before                                             *cmdkernel.Auxiliary
-	after                                              cmdkernel.Auxiliary
+	before                                             *auxiliarySummary
+	after                                              auxiliarySummary
 	form                                               *auxiliaryIntent
 	settings                                           *readingPrefs
 	numbers                                            map[string]*viewstate.NumberInput
@@ -38,13 +38,13 @@ func panelOpenCommand(id string) bool {
 }
 
 func (a *App) panelOpenKey(v *panelOpenIntent) string {
-	panels := []cmdkernel.Auxiliary{}
+	panels := []auxiliarySummary{}
 	for _, name := range append([]string{v.panel}, v.close...) {
 		p, _ := a.panelAux(name)
 		panels = append(panels, *p)
 	}
 	key := struct {
-		Panels                           []cmdkernel.Auxiliary
+		Panels                           []auxiliarySummary
 		Draft, Defaults, Source, Catalog string
 		Revision                         uint64
 		DiagnosticJobs                   string
@@ -191,7 +191,7 @@ func (a *App) resolvePanelOpen(id string, args uiCommandArgs) (*auxiliaryIntent,
 		v.after.Key = cmdkernel.Key(v.ssh)
 	}
 	if v.form != nil {
-		v.after = *v.form.after.Auxiliary
+		v.after = *auxiliaryFact.In(v.form.after)
 		v.after.Visible = true
 	}
 	v.key = a.panelOpenKey(v)
@@ -205,7 +205,7 @@ func (a *App) resolvePanelOpen(id string, args uiCommandArgs) (*auxiliaryIntent,
 			v.catalogClose = closed.catalogPanel
 		}
 	}
-	return &auxiliaryIntent{before: cmdkernel.Target{Auxiliary: v.before}, after: cmdkernel.Target{Auxiliary: &v.after}, panelOpen: v}, nil
+	return &auxiliaryIntent{before: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(v.before)}}, after: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&v.after)}}, panelOpen: v}, nil
 }
 
 func (a *App) applyPanelOpen(e *uiCommandExecution, v *panelOpenIntent) error {
@@ -236,10 +236,10 @@ func (a *App) applyPanelOpen(e *uiCommandExecution, v *panelOpenIntent) error {
 	}
 	effects := []cmdkernel.Effect{}
 	requestCancel := func(panel string, j *job) {
-		b := cmdkernel.Auxiliary{Panel: panel, TaskGeneration: j.seq}
+		b := auxiliarySummary{Panel: panel, TaskGeneration: j.seq}
 		z := b
 		z.TaskCancellationRequested = true
-		effects = append(effects, cmdkernel.Effect{Kind: "panel.task.cancel.requested", Before: cmdkernel.Target{Auxiliary: &b}, After: cmdkernel.Target{Auxiliary: &z}})
+		effects = append(effects, cmdkernel.Effect{Kind: "panel.task.cancel.requested", Before: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&b)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&z)}}})
 	}
 	if v.catalogClose != nil && v.catalogClose.stopJob {
 		requestCancel("catalog", &a.catalog.job)
@@ -255,21 +255,21 @@ func (a *App) applyPanelOpen(e *uiCommandExecution, v *panelOpenIntent) error {
 		}
 	}
 	if v.panel == "commands" && a.versionFiles.Open && a.versionFiles.Loaded && !a.versionFiles.focusQuery {
-		effects = append(effects, cmdkernel.Effect{Kind: "panel.focus.deferred", Before: cmdkernel.Target{Auxiliary: &cmdkernel.Auxiliary{Panel: "version-files", Visible: true}}, After: cmdkernel.Target{Auxiliary: &cmdkernel.Auxiliary{Panel: "version-files", Visible: true, FocusRequested: true}}})
+		effects = append(effects, cmdkernel.Effect{Kind: "panel.focus.deferred", Before: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&auxiliarySummary{Panel: "version-files", Visible: true})}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&auxiliarySummary{Panel: "version-files", Visible: true, FocusRequested: true})}}})
 	}
 	if v.form != nil && v.form.changed {
 		effects = append(effects, cmdkernel.Effect{Kind: "command.form.applied", Before: v.form.before, After: v.form.after})
 	}
 	before := *v.before
 	if v.form != nil {
-		before = *v.form.after.Auxiliary
+		before = *auxiliaryFact.In(v.form.after)
 	}
 	if before != v.after {
 		kind := "panel.opened"
 		if before.Visible {
 			kind = "panel.refreshed"
 		}
-		effects = append(effects, cmdkernel.Effect{Kind: kind, Before: cmdkernel.Target{Auxiliary: &before}, After: cmdkernel.Target{Auxiliary: &v.after}})
+		effects = append(effects, cmdkernel.Effect{Kind: kind, Before: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&v.after)}}})
 	}
 	for _, panel := range v.close {
 		b, _ := a.panelAux(panel)
@@ -282,7 +282,7 @@ func (a *App) applyPanelOpen(e *uiCommandExecution, v *panelOpenIntent) error {
 			z.Session++
 		}
 		if *b != z {
-			effects = append(effects, cmdkernel.Effect{Kind: "panel.closed", Before: cmdkernel.Target{Auxiliary: b}, After: cmdkernel.Target{Auxiliary: &z}})
+			effects = append(effects, cmdkernel.Effect{Kind: "panel.closed", Before: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(b)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&z)}}})
 		}
 	}
 	if len(effects) != 0 {

@@ -94,9 +94,9 @@ func TestReferenceScopePureRejectionStaleRemovalAndBoundedCopies(t *testing.T) {
 		t.Fatal("stale name not removed")
 	}
 	r = runScope(t, a, wait, "only", main, nil)
-	r.Receipts[0].Effects[0].After.ReferenceScope.Included[0] = "external"
+	referenceScopeFact.In(r.Receipts[0].Effects[0].After).Included[0] = "external"
 	copy, _ := a.UICommandResult(r.RequestID)
-	if copy.Receipts[0].Effects[0].After.ReferenceScope.Included[0] != main {
+	if referenceScopeFact.In(copy.Receipts[0].Effects[0].After).Included[0] != main {
 		t.Fatal("receipt alias")
 	}
 	state := a.UIState()
@@ -184,7 +184,7 @@ func TestReferenceScopeInterruptsUndoFromRestoredPrestate(t *testing.T) {
 					t.Fatal("lost canceled Undo prestate")
 				}
 			} else {
-				before := r.Receipts[0].Effects[0].Before.ReferenceScope
+				before := referenceScopeFact.In(r.Receipts[0].Effects[0].Before)
 				if before.IncludedCount != 2 {
 					t.Fatal("receipt used transient undo input", before)
 				}

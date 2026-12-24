@@ -86,8 +86,8 @@ func navigatorEffectiveSelection(n *navigatorState) string {
 	}
 	return ""
 }
-func navAux(n *navigatorState, open bool) *cmdkernel.Auxiliary {
-	return &cmdkernel.Auxiliary{Panel: "navigator", Visible: open, Key: cmdkernel.Key(struct{ Query, Category string }{n.query, n.category}), Category: navigatorCategoryID(n.category), Selected: n.selectedID, Count: len(n.results), FocusRequested: n.focus}
+func navAux(n *navigatorState, open bool) *auxiliarySummary {
+	return &auxiliarySummary{Panel: "navigator", Visible: open, Key: cmdkernel.Key(struct{ Query, Category string }{n.query, n.category}), Category: navigatorCategoryID(n.category), Selected: n.selectedID, Count: len(n.results), FocusRequested: n.focus}
 }
 func (a *App) resolveNavigatorInput(id string, args uiCommandArgs) (*auxiliaryIntent, error) {
 	n := &a.navigator
@@ -98,12 +98,12 @@ func (a *App) resolveNavigatorInput(id string, args uiCommandArgs) (*auxiliaryIn
 		return nil, fmt.Errorf("跳转候选已变化，请重新查询")
 	}
 	v := &auxiliaryIntent{kind: "navigator.input.applied"}
-	v.before.Auxiliary = navAux(n, a.palette)
+	auxiliaryFact.Set(&v.before, navAux(n, a.palette))
 	if id == "navigation.open" {
 		if a.palette {
-			x := *v.before.Auxiliary
+			x := *auxiliaryFact.In(v.before)
 			x.FocusRequested = true
-			v.after.Auxiliary = &x
+			auxiliaryFact.Set(&v.after, &x)
 			v.swap = func() { n.focus = true; n.focusSerial++ }
 			v.changed = !n.focus
 			v.kind = "navigator.focus.requested"
@@ -112,7 +112,7 @@ func (a *App) resolveNavigatorInput(id string, args uiCommandArgs) (*auxiliaryIn
 		x := navigatorState{category: "全部", row: -1, focus: true, context: a.current(), revision: n.revision + 1, inputSession: n.inputSession + 1, focusSerial: n.focusSerial + 1, readingVersion: n.readingVersion + 1, dirty: true}
 		a.refreshNavigatorSource(&x)
 		x.refresh(a.prefs.Language)
-		v.after.Auxiliary = navAux(&x, true)
+		auxiliaryFact.Set(&v.after, navAux(&x, true))
 		v.kind = "panel.opened"
 		v.changed = true
 		v.swap = func() { a.navigator = x; a.palette = true }
@@ -150,9 +150,9 @@ func (a *App) resolveNavigatorInput(id string, args uiCommandArgs) (*auxiliaryIn
 		if row < 0 || row >= len(n.results) || n.results[row].Item.Disabled != "" {
 			return nil, fmt.Errorf("跳转候选不可用")
 		}
-		x := *v.before.Auxiliary
+		x := *auxiliaryFact.In(v.before)
 		x.Selected = n.results[row].Item.ID
-		v.after.Auxiliary = &x
+		auxiliaryFact.Set(&v.after, &x)
 		v.kind = "navigator.selection.applied"
 		v.changed = n.selectedID != x.Selected
 		v.swap = func() {
@@ -183,7 +183,7 @@ func (a *App) resolveNavigatorInput(id string, args uiCommandArgs) (*auxiliaryIn
 	x := navigatorState{query: query, category: category, lastQuery: n.lastQuery, lastCategory: n.lastCategory, selectedID: n.selectedID, source: n.source, commits: n.commits, sourceIncludesCommits: n.sourceIncludesCommits, context: n.context, row: n.row, revision: n.revision + 1, dirty: n.dirty}
 	a.refreshNavigatorSource(&x)
 	x.refresh(a.prefs.Language)
-	v.after.Auxiliary = navAux(&x, true)
+	auxiliaryFact.Set(&v.after, navAux(&x, true))
 	v.changed = query != n.query || category != n.category || n.dirty
 	v.swap = func() {
 		n.query, n.category, n.lastQuery, n.lastCategory = query, category, x.lastQuery, x.lastCategory

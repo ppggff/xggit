@@ -63,7 +63,7 @@ func TestDirectoryBatchExpansionPublishesOneRootAndActualTargets(t *testing.T) {
 	}
 	for i, path := range []string{"deep", "deep/nested"} {
 		effect := result.Receipts[0].Effects[i]
-		if effect.After.Path != path || effect.After.Directory.Expanded {
+		if effect.After.Path != path || directoryFact.In(effect.After).Expanded {
 			t.Fatal("batch fact lost actual target", effect)
 		}
 	}

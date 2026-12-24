@@ -294,7 +294,7 @@ func TestTagOpenStablePublicEntryFreezesObjectAndPalette(t *testing.T) {
 	if done.Status != "completed" || dest.tag == nil || dest.tag.OID != ref.ObjectOID || dest.sourceRev != ref.ObjectOID {
 		t.Fatal(done)
 	}
-	if done.Target == nil || done.Target.Revision != ref.ObjectOID || len(done.Receipts) != 2 || done.Receipts[1].Effects[0].Kind != "tag.loaded" || done.Receipts[1].Effects[0].After.Object.OID != ref.ObjectOID {
+	if done.Target == nil || done.Target.Revision != ref.ObjectOID || len(done.Receipts) != 2 || done.Receipts[1].Effects[0].Kind != "tag.loaded" || objectFact.In(done.Receipts[1].Effects[0].After).OID != ref.ObjectOID {
 		t.Fatal("tag publication missing guarded facts", done)
 	}
 	if a.prefs.NavigatorRecent[0].PageKind != "tag" {

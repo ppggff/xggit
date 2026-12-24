@@ -160,9 +160,9 @@ func (a *App) resolveOperationControl(id string, args uiCommandArgs) (*auxiliary
 	}
 	store := a.operationStore()
 	view := &a.actionView
-	before := &cmdkernel.Auxiliary{Session: view.session, Panel: "operations", Visible: view.open, Key: a.operationControlKey(), Selected: view.expanded}
+	before := &auxiliarySummary{Session: view.session, Panel: "operations", Visible: view.open, Key: a.operationControlKey(), Selected: view.expanded}
 	after := *before
-	v := &auxiliaryIntent{before: cmdkernel.Target{Auxiliary: before}, after: cmdkernel.Target{Auxiliary: &after}, kind: "operations.view.applied", swap: func() {}}
+	v := &auxiliaryIntent{before: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(before)}}, after: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&after)}}, kind: "operations.view.applied", swap: func() {}}
 	switch id {
 	case "operations.filter":
 		if args.Query == nil && !args.present["scope"] && !args.present["result"] {

@@ -40,7 +40,7 @@ func (a *App) prepareFilesColumns(p *page, args uiCommandArgs) (ui.TableLayout, 
 	}
 	return prepareTableColumns(a.tabLayouts[p.kind].Files, args, filesColumnID)
 }
-func filesColumnsPresentation(layout ui.TableLayout) cmdkernel.Presentation {
+func filesColumnsPresentation(layout ui.TableLayout) presentationSummary {
 	v := historyColumnsPresentation(layout)
 	v.Kind = "files-columns"
 	return v

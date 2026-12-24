@@ -9,6 +9,21 @@ import (
 	"xggit/internal/repocatalog"
 )
 
+type profileSummary struct {
+	Kind         string `json:"kind"`
+	ID           string `json:"id"`
+	Key          string `json:"key"`
+	AppliedKey   string `json:"appliedKey,omitempty"`
+	Endpoint     string `json:"endpoint,omitempty"`
+	ConnectionID string `json:"connectionId,omitempty"`
+	Version      string `json:"verifiedVersion,omitempty"`
+	Exists       bool   `json:"exists"`
+	Completed    int    `json:"completed"`
+	Total        int    `json:"total"`
+}
+
+var profileFact = cmdkernel.NewFact[profileSummary](140, "profile")
+
 type profileVerification struct {
 	connection string
 	binding    *gitread.Binding
@@ -23,7 +38,7 @@ type sharedProfileIntent struct {
 	execution                       repocatalog.ExecutionProfile
 	steps                           []profileVerification
 	completed                       int
-	fact                            cmdkernel.Profile
+	fact                            profileSummary
 }
 
 func sharedProfileOf(e *uiCommandExecution) *sharedProfileIntent {
@@ -76,8 +91,8 @@ func (a *App) sharedProfileKey(v *sharedProfileIntent) string {
 		Revision   uint64
 	}{a.commandRun(), panel, revision})
 }
-func sharedProfileFact(c repocatalog.Catalog, kind, id string) cmdkernel.Profile {
-	f := cmdkernel.Profile{Kind: kind, ID: id}
+func sharedProfileFact(c repocatalog.Catalog, kind, id string) profileSummary {
+	f := profileSummary{Kind: kind, ID: id}
 	if kind == "connection" {
 		p, ok := c.Connections[id]
 		f.Exists = ok
@@ -179,7 +194,7 @@ func (a *App) resolveSharedProfile(id string, args uiCommandArgs) (*sharedProfil
 	}
 	v.fact = sharedProfileFact(v.next, v.kind, idTarget)
 	if id == "connection.probe" {
-		v.fact = cmdkernel.Profile{Kind: v.kind, ID: idTarget, Endpoint: v.connection.Endpoint(), Key: cmdkernel.Key(v.connection)}
+		v.fact = profileSummary{Kind: v.kind, ID: idTarget, Endpoint: v.connection.Endpoint(), Key: cmdkernel.Key(v.connection)}
 	}
 	prior := sharedProfileFact(v.before, v.kind, idTarget)
 	v.fact.Exists = prior.Exists
@@ -212,7 +227,7 @@ func (a *App) newSharedProfileExecution(result UICommandResult, v *sharedProfile
 		binding = v.steps[0].binding
 	}
 	c := catalogExecutionFact(v.before)
-	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: cmdkernel.Target{Catalog: &c, Profile: &v.fact}, Guard: sharedProfileFence(v), Binding: binding})
+	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: cmdkernel.Target{Facts: cmdkernel.Facts{catalogFact.Of(&c), profileFact.Of(&v.fact)}}, Guard: sharedProfileFence(v), Binding: binding})
 	if err != nil {
 		return nil, err
 	}
@@ -281,7 +296,7 @@ func (a *App) startSharedProfileVerification(e *uiCommandExecution) error {
 			after.ConnectionID = step.connection
 			after.Endpoint = location
 			after.Completed = v.completed + 1
-			if err := a.commitSharedProfile(e, live, []cmdkernel.Effect{{Kind: v.kind + ".probed", Before: cmdkernel.Target{Profile: &before}, After: cmdkernel.Target{Profile: &after}}}, func() cmdkernel.StateToken {
+			if err := a.commitSharedProfile(e, live, []cmdkernel.Effect{{Kind: v.kind + ".probed", Before: cmdkernel.Target{Facts: cmdkernel.Facts{profileFact.Of(&before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{profileFact.Of(&after)}}}}, func() cmdkernel.StateToken {
 				v.completed++
 				v.fact = after
 				a.catalog.check = &profileCheck{Kind: v.kind, Target: after.ID, Version: version}
@@ -346,7 +361,7 @@ func (a *App) publishSharedProfile(e *uiCommandExecution) error {
 	}
 	effects := []cmdkernel.Effect{}
 	if beforeCatalog != afterCatalog {
-		effects = append(effects, cmdkernel.Effect{Kind: kind, Before: cmdkernel.Target{Catalog: &beforeCatalog, Profile: &before}, After: cmdkernel.Target{Catalog: &afterCatalog, Profile: &after}})
+		effects = append(effects, cmdkernel.Effect{Kind: kind, Before: cmdkernel.Target{Facts: cmdkernel.Facts{catalogFact.Of(&beforeCatalog), profileFact.Of(&before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{catalogFact.Of(&afterCatalog), profileFact.Of(&after)}}})
 	}
 	// Only the captured panel owns draft cleanup/selection. Background commands
 	// never submit or discard an unrelated management draft.
@@ -366,7 +381,7 @@ func (a *App) publishSharedProfile(e *uiCommandExecution) error {
 		panelAfter := catalogPanelFact(nextState, a.catalog.panel.Drafts, drafts, a.catalog.panelEpoch+1)
 		ownPanel = panelBefore.Key != panelAfter.Key
 		if ownPanel {
-			effects = append(effects, cmdkernel.Effect{Kind: "catalog.panel.changed", Before: cmdkernel.Target{Auxiliary: &panelBefore}, After: cmdkernel.Target{Auxiliary: &panelAfter}})
+			effects = append(effects, cmdkernel.Effect{Kind: "catalog.panel.changed", Before: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&panelBefore)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&panelAfter)}}})
 		}
 	}
 	if len(effects) == 0 {

@@ -12,7 +12,7 @@ import (
 )
 
 type diffReadingIntent struct {
-	before, after cmdkernel.Presentation
+	before, after presentationSummary
 	state         diffreading.State
 	token         string
 	model         *filereading.Model
@@ -29,8 +29,8 @@ func (a *App) diffReadingIdentity(p *page) string {
 	return cmdkernel.Key([]any{a.commandRun(), p.id, p.currentPath, p.sourceRev, p.comparison, p.bodyDocumentVersion, fmt.Sprintf("%p", p.body), p.fileJob.seq, p.detailJob.seq, p.mode, p.side})
 }
 
-func (a *App) diffReadingPresentation(p *page, state diffreading.State) cmdkernel.Presentation {
-	return cmdkernel.Presentation{Kind: "diff-reading", Field: a.diffReadingIdentity(p), Path: p.currentPath, Revision: p.sourceRev, Value: state.EffectiveContext(defaultDiffContext(a.prefs.DiffContext)), Visible: state.EffectiveContext(defaultDiffContext(a.prefs.DiffContext)) == "full", TextKey: cmdkernel.Key(state), Target: len(state.Revealed)}
+func (a *App) diffReadingPresentation(p *page, state diffreading.State) presentationSummary {
+	return presentationSummary{Kind: "diff-reading", Field: a.diffReadingIdentity(p), Path: p.currentPath, Revision: p.sourceRev, Value: state.EffectiveContext(defaultDiffContext(a.prefs.DiffContext)), Visible: state.EffectiveContext(defaultDiffContext(a.prefs.DiffContext)) == "full", TextKey: cmdkernel.Key(state), Target: len(state.Revealed)}
 }
 
 func (a *App) diffReadingToken(p *page) string {
@@ -77,7 +77,7 @@ func (a *App) applyDiffReading(v *readLifecycleIntent) error {
 	if plan.before == plan.after {
 		return nil
 	}
-	if !a.publishReadModel(a.commands.active, "reading.diff.applied", cmdkernel.Target{Presentation: &plan.before}, cmdkernel.Target{Presentation: &plan.after}, func() {
+	if !a.publishReadModel(a.commands.active, "reading.diff.applied", cmdkernel.Target{Facts: cmdkernel.Facts{presentationFact.Of(&plan.before)}}, cmdkernel.Target{Facts: cmdkernel.Facts{presentationFact.Of(&plan.after)}}, func() {
 		value := p.fileBodyReadingValue()
 		value.Diff.Revealed = slices.Clone(plan.state.Revealed)
 		p.body.Install(value)

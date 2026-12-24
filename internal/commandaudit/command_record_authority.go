@@ -138,7 +138,7 @@ func commandObserverSource(r *Report, rel string, file *ast.File) {
 						}
 					}
 					tabOrderRead := name == "commandPublicationState" && slices.Contains([]string{"a.sessions.All", "owner.pages.All"}, nodePublicationText(call.Fun))
-					if !tabOrderRead && !executionLookupCall(call) && !slices.Contains(observerCalls, callee) && !slices.Contains([]string{"e.attach", "detachValue[commandRecord]", "valueOf[commandRecord]"}, nodePublicationText(call.Fun)) {
+					if !tabOrderRead && !executionLookupCall(call) && !receiptFactRead(call) && !slices.Contains(observerCalls, callee) && !slices.Contains([]string{"e.attach", "detachValue[commandRecord]", "valueOf[commandRecord]"}, nodePublicationText(call.Fun)) {
 						r.Violations = append(r.Violations, "record observer acquires business execution: "+rel+":"+name+":"+callee)
 					}
 				}

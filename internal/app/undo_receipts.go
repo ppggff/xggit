@@ -8,6 +8,27 @@ import (
 	"xggit/internal/operation"
 )
 
+// Provenance, never inverse instructions or authorization to replay an Effect.
+// Each reference binds an observed receipt to the separately stored payload.
+type UndoReceiptReference struct {
+	Version     int                  `json:"version"`
+	OperationID string               `json:"operationId,omitempty"`
+	ExecutionID string               `json:"executionId"`
+	CommandID   string               `json:"commandId"`
+	Sequence    uint64               `json:"sequence"`
+	Effect      string               `json:"effect"`
+	Token       cmdkernel.StateToken `json:"committedToken"`
+	PayloadKey  string               `json:"payloadKey"`
+}
+
+func cloneUndoReference(v *UndoReceiptReference) *UndoReceiptReference {
+	if v == nil {
+		return nil
+	}
+	copy := *v
+	return &copy
+}
+
 type stagedUndo struct {
 	owner    *session
 	command  undoCommand
@@ -23,8 +44,8 @@ type undoProjection struct {
 func undoProjectionOf(e *uiCommandExecution) *undoProjection { return valueOf[undoProjection](e) }
 
 func undoPayloadKey(c undoCommand) string { return cmdkernel.Key(cmdState(c)) }
-func undoReference(e *uiCommandExecution, r cmdkernel.Receipt, effect string, c undoCommand) *cmdkernel.UndoReceiptReference {
-	return &cmdkernel.UndoReceiptReference{Version: 1, OperationID: e.result.ActionID, ExecutionID: r.ExecutionID, CommandID: e.result.CommandID, Sequence: r.Sequence, Effect: effect, Token: r.CommittedToken, PayloadKey: undoPayloadKey(c)}
+func undoReference(e *uiCommandExecution, r cmdkernel.Receipt, effect string, c undoCommand) *UndoReceiptReference {
+	return &UndoReceiptReference{Version: 1, OperationID: e.result.ActionID, ExecutionID: r.ExecutionID, CommandID: e.result.CommandID, Sequence: r.Sequence, Effect: effect, Token: r.CommittedToken, PayloadKey: undoPayloadKey(c)}
 }
 func undoIdentity(s string, max int) bool {
 	if s == "" || len(s) > max {
@@ -37,7 +58,7 @@ func undoIdentity(s string, max int) bool {
 	}
 	return true
 }
-func validUndoReference(v *cmdkernel.UndoReceiptReference, c undoCommand) bool {
+func validUndoReference(v *UndoReceiptReference, c undoCommand) bool {
 	if v == nil {
 		return true
 	}
@@ -70,9 +91,9 @@ func (e *uiCommandExecution) stageUndo(s *session, c undoCommand) bool {
 func undoOriginEffect(kind string, f cmdkernel.Effect) bool {
 	switch kind {
 	case "favorite":
-		return f.Kind == "favorite.applied" && f.Before.Favorite != nil && f.After.Favorite != nil
+		return f.Kind == "favorite.applied" && favoriteFact.In(f.Before) != nil && favoriteFact.In(f.After) != nil
 	case "filter", "scope":
-		return f.Kind == "page.body.ready" && f.After.Body != nil && f.After.Body.Kind == "history"
+		return f.Kind == "page.body.ready" && bodyFact.In(f.After) != nil && bodyFact.In(f.After).Kind == "history"
 	case "close-page":
 		return f.Kind == "page.closed"
 	}
@@ -110,10 +131,10 @@ func (a *App) consumeUndoReceipt(e *uiCommandExecution, r cmdkernel.Receipt) {
 		}
 	}
 	for _, f := range r.Effects {
-		if (f.Kind != "undo.applied" && f.Kind != "redo.applied") || f.After.Undo == nil {
+		if (f.Kind != "undo.applied" && f.Kind != "redo.applied") || undoFact.In(f.After) == nil {
 			continue
 		}
-		v := f.After.Undo
+		v := undoFact.In(f.After)
 		s := n.moveOwner
 		if s == nil || n.moveSequence != r.Sequence || !a.sessions.Contains(s) || s.repo.Identity() != v.Repository {
 			continue
@@ -134,18 +155,18 @@ func (a *App) consumeUndoReceipt(e *uiCommandExecution, r cmdkernel.Receipt) {
 
 // A bounded query of the top entries; the inverse payload remains private.
 type UIUndoEntry struct {
-	GroupRemaining int                             `json:"groupRemaining,omitempty"`
-	Group          *undoGroup                      `json:"group,omitempty"`
-	ID             string                          `json:"id,omitempty"`
-	Kind           string                          `json:"kind"`
-	PayloadKey     string                          `json:"payloadKey"`
-	Linked         bool                            `json:"linked"`
-	Origin         *cmdkernel.UndoReceiptReference `json:"origin,omitempty"`
-	Latest         *cmdkernel.UndoReceiptReference `json:"latest,omitempty"`
+	GroupRemaining int                   `json:"groupRemaining,omitempty"`
+	Group          *undoGroup            `json:"group,omitempty"`
+	ID             string                `json:"id,omitempty"`
+	Kind           string                `json:"kind"`
+	PayloadKey     string                `json:"payloadKey"`
+	Linked         bool                  `json:"linked"`
+	Origin         *UndoReceiptReference `json:"origin,omitempty"`
+	Latest         *UndoReceiptReference `json:"latest,omitempty"`
 }
 
 func undoEntryState(c undoCommand) *UIUndoEntry {
-	return &UIUndoEntry{Group: cloneUndoGroup(c.group), ID: c.id, Kind: c.kind, PayloadKey: undoPayloadKey(c), Linked: c.origin != nil, Origin: cmdkernel.CloneUndoReference(c.origin), Latest: cmdkernel.CloneUndoReference(c.latest)}
+	return &UIUndoEntry{Group: cloneUndoGroup(c.group), ID: c.id, Kind: c.kind, PayloadKey: undoPayloadKey(c), Linked: c.origin != nil, Origin: cloneUndoReference(c.origin), Latest: cloneUndoReference(c.latest)}
 }
 
 // Only these four existing inverse payload kinds are executable. Corrupt or
@@ -194,7 +215,7 @@ func validUndoSize(c undoCommand) bool {
 	}
 	metadata, err := json.Marshal(struct {
 		ID             string
-		Origin, Latest *cmdkernel.UndoReceiptReference
+		Origin, Latest *UndoReceiptReference
 		Group          *undoGroup
 	}{c.id, c.origin, c.latest, c.group})
 	return err == nil && len(metadata) <= undoProvenanceLimit

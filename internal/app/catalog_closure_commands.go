@@ -50,8 +50,8 @@ func catalogClosureTarget(c repocatalog.Catalog, ref repocatalog.Reference, id, 
 	source := entry.Sources[ref.SourceID]
 	fact.EntryID, fact.SourceID, fact.Archived = ref.EntryID, ref.SourceID, entry.Archived
 	fact.EntryName, fact.EntryGroup, fact.EntryFavorite, fact.ExecutionProfileID = entry.Name, entry.Group, entry.Favorite, source.ExecutionID
-	lifecycle := cmdkernel.ReadLifecycle{Operation: id, Phase: phase, SourceID: ref.SourceID, Repository: source.CanonicalIdentity, Location: catalogSourceLocation(c, source)}
-	return cmdkernel.Target{Catalog: &fact, Lifecycle: &lifecycle}
+	lifecycle := lifecycleSummary{Operation: id, Phase: phase, SourceID: ref.SourceID, Repository: source.CanonicalIdentity, Location: catalogSourceLocation(c, source)}
+	return cmdkernel.Target{Facts: cmdkernel.Facts{catalogFact.Of(&fact), lifecycleFact.Of(&lifecycle)}}
 }
 func (a *App) resolveCatalogClosure(id string, args uiCommandArgs) (*auxiliaryIntent, error) {
 	if !catalogClosureCommand(id) {
@@ -158,21 +158,21 @@ func (a *App) applyCatalogClosure(e *uiCommandExecution, v *catalogClosureIntent
 		z := b
 		z.Phase = "closed"
 		z.PageID, z.PageKind = "", ""
-		before := cmdkernel.Target{Lifecycle: &b, Workspace: a.workspaceTabs(nil).value(a, s, s.current())}
-		after := cmdkernel.Target{Lifecycle: &z, Workspace: plan.tabs.value(a, s, s.current())}
+		before := cmdkernel.Target{Facts: cmdkernel.Facts{lifecycleFact.Of(&b), workspaceFact.Of(a.workspaceTabs(nil).value(a, s, s.current()))}}
+		after := cmdkernel.Target{Facts: cmdkernel.Facts{lifecycleFact.Of(&z), workspaceFact.Of(plan.tabs.value(a, s, s.current()))}}
 		effects = append(effects, cmdkernel.Effect{Kind: "repository.closed", Before: before, After: after})
 	}
 
 	previous := a.current()
 	successor := plan.tabs.repositories.Current()
 	if previous != successor && successor != nil {
-		b := cmdkernel.ReadLifecycle{Phase: "open"}
+		b := lifecycleSummary{Phase: "open"}
 		if previous != nil {
 			b = a.lifecycleValue(previous, previous.current(), previous.repo, "open")
 		}
 		z := a.lifecycleValue(successor, successor.current(), successor.repo, "activated")
 		b.Operation, z.Operation = v.id, v.id
-		effects = append(effects, cmdkernel.Effect{Kind: "repository.activated", Before: cmdkernel.Target{Lifecycle: &b}, After: cmdkernel.Target{Lifecycle: &z}})
+		effects = append(effects, cmdkernel.Effect{Kind: "repository.activated", Before: cmdkernel.Target{Facts: cmdkernel.Facts{lifecycleFact.Of(&b)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{lifecycleFact.Of(&z)}}})
 	}
 	if err = e.kernel.Commit(cmdkernel.Guard{}, effects, func() cmdkernel.StateToken { a.installCatalogClosingSnapshot(plan); return a.uiStateToken() }); err != nil {
 		return err

@@ -1,7 +1,5 @@
 package app
 
-import "xggit/internal/cmdkernel"
-
 import "slices"
 
 // historyTable is the displayed row order, distinct from both the repository
@@ -57,11 +55,11 @@ func (p *page) displayedHistory() historyTable {
 
 // Ordinary history keeps pagination metadata even when folding hides rows.
 // A comparison is a separate, locally filtered list with no next page.
-func (t historyTable) window(p *page) *cmdkernel.UIHistoryWindow {
+func (t historyTable) window(p *page) *UIHistoryWindow {
 	if t.mode == "" {
 		return historyWindow(p)
 	}
-	w := &cmdkernel.UIHistoryWindow{Loaded: len(t.layout.Rows), TotalKnown: !t.partial}
+	w := &UIHistoryWindow{Loaded: len(t.layout.Rows), TotalKnown: !t.partial}
 	if w.TotalKnown {
 		w.Total = w.Loaded
 	}

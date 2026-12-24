@@ -3,7 +3,6 @@ package app
 import (
 	"fmt"
 
-	"xggit/internal/cmdkernel"
 	"xggit/internal/stdwidgets"
 )
 
@@ -18,7 +17,7 @@ func (p *page) pageListTopDisabled() string {
 	return "当前页面没有可滚动的列表"
 }
 
-func (p *page) pageListTopPlan() (before, after cmdkernel.Presentation, swap func(), err error) {
+func (p *page) pageListTopPlan() (before, after presentationSummary, swap func(), err error) {
 	if reason := p.pageListTopDisabled(); reason != "" {
 		return before, after, nil, fmt.Errorf("%s", reason)
 	}

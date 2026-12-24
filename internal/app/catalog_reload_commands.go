@@ -162,7 +162,7 @@ func (a *App) coordinateCatalogReload(e *uiCommandExecution) {
 		}
 		for _, receipt := range e.kernel.Result.Receipts {
 			for _, effect := range receipt.Effects {
-				if effect.After.Lifecycle != nil && effect.After.Lifecycle.PageID == target.page.id && (effect.After.Body != nil && effect.After.Body.Status == "ready" || effect.Kind == "page.restored" && (target.emptySearch || target.page.kind == "todo")) {
+				if lifecycleFact.In(effect.After) != nil && lifecycleFact.In(effect.After).PageID == target.page.id && (bodyFact.In(effect.After) != nil && bodyFact.In(effect.After).Status == "ready" || effect.Kind == "page.restored" && (target.emptySearch || target.page.kind == "todo")) {
 					target.ready = true
 				}
 			}

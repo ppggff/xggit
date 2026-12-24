@@ -8,6 +8,16 @@ import (
 	"xggit/internal/historyread"
 )
 
+// A bounded fact identifies the exact accepted inputs, never a successful read.
+type historyInputsSummary struct {
+	Key     string `json:"key"`
+	Kind    string `json:"kind"`
+	Filters int    `json:"filterCount"`
+	Regexp  bool   `json:"regexp"`
+}
+
+var historyInputsFact = cmdkernel.NewFact[historyInputsSummary](20, "historyInputs")
+
 type historyInputIntent struct {
 	before, after historyread.Inputs
 	draft, next   historyread.Draft
@@ -31,8 +41,8 @@ func (a *App) readHistoryQuery(s *session, p *page, q gitread.Query) {
 	q.Skip, q.Limit = 0, a.historyBatchSize()
 	a.historyMode(s, p, false, a.prefs.HistoryBatch == 0, q)
 }
-func historyInputFact(v historyread.Inputs) *cmdkernel.HistoryInputs {
-	return &cmdkernel.HistoryInputs{Key: cmdkernel.Key(v), Kind: v.Kind, Filters: len(v.Filters), Regexp: v.Regexp}
+func historyInputFact(v historyread.Inputs) *historyInputsSummary {
+	return &historyInputsSummary{Key: cmdkernel.Key(v), Kind: v.Kind, Filters: len(v.Filters), Regexp: v.Regexp}
 }
 func prepareHistoryInputs(id string, args uiCommandArgs, p *page) (*historyInputIntent, error) {
 	change := historyread.InputChange{File: p.kind == "file"}
@@ -119,9 +129,9 @@ func (a *App) applyHistoryInputs(e *uiCommandExecution) error {
 	}
 	p := v.origin
 	next := v.inputs.after
-	b := cmdkernel.Target{HistoryInputs: historyInputFact(v.inputs.before)}
-	z := cmdkernel.Target{HistoryInputs: historyInputFact(next)}
-	if *b.HistoryInputs != *z.HistoryInputs {
+	b := cmdkernel.Target{Facts: cmdkernel.Facts{historyInputsFact.Of(historyInputFact(v.inputs.before))}}
+	z := cmdkernel.Target{Facts: cmdkernel.Facts{historyInputsFact.Of(historyInputFact(next))}}
+	if *historyInputsFact.In(b) != *historyInputsFact.In(z) {
 		if !a.publishReadModel(e, "history.inputs.applied", b, z, func() {
 			p.draft = v.inputs.next
 			p.termSelection = termSelection{}

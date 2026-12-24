@@ -446,21 +446,21 @@ func (a *App) publishCommandDetailResult(plan *detailReadPlan, result detailRead
 		guard = plan.task.kernel.Guard
 	}
 	var fact cmdkernel.Effect
-	var lifecycle *cmdkernel.ReadLifecycle
+	var lifecycle *lifecycleSummary
 	if lifecycleOf(e) != nil && lifecycleOf(e).reading != nil && lifecycleOf(e).origin == p {
 		before := readingValue(p)
 		after := before
 		name := "reading.failed"
 		if result.failure == nil {
 			name = "reading.applied"
-			after = cmdkernel.Reading{Mode: detailModeName(plan.mode), Side: fileSideName(plan.scope, plan.side), Path: result.chosen.Path}
+			after = readingSummary{Mode: detailModeName(plan.mode), Side: fileSideName(plan.scope, plan.side), Path: result.chosen.Path}
 			if result.chosen.Path != "" {
 				after.SourceRevision, after.SourcePath = fileSource(plan.repo, plan.comparison, result.chosen, plan.scope, plan.side)
 			}
 		} else {
 			after.PendingMode, after.PendingSide = "", ""
 		}
-		fact = cmdkernel.Effect{Kind: name, Before: cmdkernel.Target{Owner: guard.Owner, Reading: &before}, After: cmdkernel.Target{Owner: guard.Owner, Reading: &after}}
+		fact = cmdkernel.Effect{Kind: name, Before: cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{readingFact.Of(&before)}}, After: cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{readingFact.Of(&after)}}}
 	} else if selectionOf(e) != nil && selectionOf(e).page == p {
 		before := a.historyTarget(selectionOf(e).owner, p)
 		before.Path = p.currentPath
@@ -483,8 +483,8 @@ func (a *App) publishCommandDetailResult(plan *detailReadPlan, result detailRead
 		after := before
 		before.Operation, after.Operation = e.result.CommandID, e.result.CommandID
 		after.Phase, after.Revision, after.Path = "body-"+status, plan.comparison.New, result.chosen.Path
-		body := cmdkernel.Body{Kind: "detail", Status: status, Revision: plan.comparison.New, Path: result.chosen.Path}
-		fact = cmdkernel.Effect{Kind: "page.body." + status, Before: cmdkernel.Target{Owner: guard.Owner, Lifecycle: &before}, After: cmdkernel.Target{Owner: guard.Owner, Lifecycle: &after, Body: &body}}
+		body := bodySummary{Kind: "detail", Status: status, Revision: plan.comparison.New, Path: result.chosen.Path}
+		fact = cmdkernel.Effect{Kind: "page.body." + status, Before: cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&before)}}, After: cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&after), bodyFact.Of(&body)}}}
 		lifecycle = &after
 	}
 	swap := func() cmdkernel.StateToken {

@@ -54,7 +54,7 @@ func (a *App) resolveDiagnosticClipboard(args uiCommandArgs) (*clipboardIntent, 
 		text = a.diagnosticReport()
 	}
 	v := &clipboardIntent{text: text}
-	v.target.Clipboard = &cmdkernel.Clipboard{Kind: "log-" + args.Scope, Target: target, Bytes: len(text), Key: clipboardKey(text)}
+	clipboardFact.Set(&v.target, &clipboardSummary{Kind: "log-" + args.Scope, Target: target, Bytes: len(text), Key: clipboardKey(text)})
 	return v, nil
 }
 
@@ -70,8 +70,8 @@ func (a *App) resolveDiagnosticExport(args uiCommandArgs) (*fileExportIntent, er
 	}
 	d := &a.diagnostic
 	v := &fileExportIntent{generation: a.exportJob.seq + 1, handoff: &exportHandoff{}}
-	meta := &cmdkernel.Export{Kind: "diagnostics", Mode: args.Scope, Format: "txt", QueryKey: cmdkernel.Key(a.diagnosticConsoleState()), StoreRun: diagnostic.Default.Run(), Captured: d.captured.Format(time.RFC3339Nano)}
-	v.target.Export = meta
+	meta := &exportSummary{Kind: "diagnostics", Mode: args.Scope, Format: "txt", QueryKey: cmdkernel.Key(a.diagnosticConsoleState()), StoreRun: diagnostic.Default.Run(), Captured: d.captured.Format(time.RFC3339Nano)}
+	exportFact.Set(&v.target, meta)
 	switch args.Scope {
 	case "record":
 		e := diagnostic.CloneEntry(d.detail)

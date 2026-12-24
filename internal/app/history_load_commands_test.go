@@ -56,7 +56,7 @@ func TestHistoryLoadCommandContinuesIndexPreservesDraftAndRestores(t *testing.T)
 		t.Fatal("continuation changed query/selection", r.Status)
 	}
 	facts := presentationFacts(r, "page.body.ready")
-	if r.Target.HistoryWindow.Loaded != 2 || len(facts) != 1 || facts[0].After.HistoryWindow.Loaded != 4 {
+	if historyWindowFact.In(*r.Target).Loaded != 2 || len(facts) != 1 || historyWindowFact.In(facts[0].After).Loaded != 4 {
 		t.Fatal("window facts", r)
 	}
 	r = readRun(t, a, wait, "history.load", uiCommandArgs{Mode: "all"})
@@ -71,9 +71,9 @@ func TestHistoryLoadCommandContinuesIndexPreservesDraftAndRestores(t *testing.T)
 		seen[commit.OID] = true
 	}
 	copy, _ := a.UICommandResult(r.RequestID)
-	copy.Target.HistoryWindow.Loaded = 999
+	historyWindowFact.In(*copy.Target).Loaded = 999
 	again, _ := a.UICommandResult(r.RequestID)
-	if again.Target.HistoryWindow.Loaded != 4 {
+	if historyWindowFact.In(*again.Target).Loaded != 4 {
 		t.Fatal("window aliases model/result")
 	}
 	fresh := restorePresentationPage(t, p)

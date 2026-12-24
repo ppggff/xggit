@@ -150,7 +150,7 @@ func (a *App) commandPublicationState(e *uiCommandExecution, receipt cmdkernel.R
 		if target.DestinationPageID != "" {
 			identity.PageID = target.DestinationPageID
 		}
-		if value := target.Lifecycle; value != nil && value.Repository != "" {
+		if value := lifecycleFact.In(target); value != nil && value.Repository != "" {
 			identity = cmdkernel.Owner{SourceID: value.SourceID, RepoIdentity: value.Repository, Worktree: value.Worktree, PageID: value.PageID}
 		}
 	}

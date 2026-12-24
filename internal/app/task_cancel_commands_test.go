@@ -33,7 +33,7 @@ func TestTaskCancelQueryReferenceTargetsExactJobAndGeneration(t *testing.T) {
 	}
 	oldPath, oldCode := p.currentPath, p.body
 	result := a.ExecuteUICommand(*request)
-	if result.Status != "completed" || p.fileJob.busy || !p.historyJob.busy || !a.current().recentJob.busy || p.currentPath != oldPath || p.body != oldCode || result.Receipts[0].Effects[0].Kind != "task.cancel.requested" || result.Receipts[0].Effects[0].After.Task.ExecutionID != r.RequestID {
+	if result.Status != "completed" || p.fileJob.busy || !p.historyJob.busy || !a.current().recentJob.busy || p.currentPath != oldPath || p.body != oldCode || result.Receipts[0].Effects[0].Kind != "task.cancel.requested" || taskFact.In(result.Receipts[0].Effects[0].After).ExecutionID != r.RequestID {
 		t.Fatal(result)
 	}
 	fileSelectionApply(t, queue)

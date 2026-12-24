@@ -1554,13 +1554,9 @@ func TestRestartProjectionCannotPublishOrWriteBusinessState(t *testing.T) {
 		`func (a *App) restartDisabled(){a.prefs.Font="changed"}`,
 		`func (a *App) restartPending(){a.restarts.generation++}`,
 		`type UIRestartState struct{Plan *restartIntent}`,
-		`type Restart struct{Environment []string}`,
+		`type restartSummary struct{Environment []string}`,
 	} {
 		root := t.TempDir()
-		if strings.HasPrefix(body, "type Restart ") {
-			writeFile(t, filepath.Join(root, "internal/cmdkernel/values.go"), "package cmdkernel\n"+body)
-			body = ""
-		}
 		writeSource(t, root, "restart_commands.go", fixture+"\n"+body)
 		r, err := Scan(root)
 		if err != nil {
@@ -1793,7 +1789,7 @@ func TestSidebarStateCannotLeakThroughUIHelpersRestoreOrOldDispatch(t *testing.T
 		`func (a *App) applyUICommand(id string){switch id {case "sidebar.navigate":helper()}}`,
 		`func helper(){a.buildSidebarRows(s)}`,
 		`func (a *App) sidebar(c *u.Context){_ = func(i int){_ = s.sidebarRows[i]}}`,
-		`type SidebarInteraction struct{State map[string]bool}`,
+		`type sidebarInteractionSummary struct{State map[string]bool}`,
 		`func (a *App) sidebarRowsSnapshot(s *session) ([]Row,*session){return nil,s}`,
 		`func (a *App) sidebarRowsSnapshot(s *session){view:=s;a.buildSidebarRows(&view)}`,
 		`func (a *App) sidebarRowsSnapshot(s *session){view:=*s;view.sidebar=s.sidebar;a.buildSidebarRows(&view)}`,
@@ -1808,10 +1804,6 @@ func TestSidebarStateCannotLeakThroughUIHelpersRestoreOrOldDispatch(t *testing.T
 		`func sidebarEffectiveCursor(rows []sideRow, requested string)string{rows[0]=replacement;return ""}`,
 	} {
 		root := t.TempDir()
-		if strings.HasPrefix(body, "type SidebarInteraction ") {
-			writeFile(t, filepath.Join(root, "internal/cmdkernel/values.go"), "package cmdkernel\n"+body)
-			body = ""
-		}
 		writeSource(t, root, "sidebar_commands.go", fixture+"\n"+body)
 		report, err := Scan(root)
 		if err != nil {
@@ -2602,6 +2594,36 @@ func TestExecutionValuesHaveOneLookupAndNamedWriters(t *testing.T) {
 		}
 		found := strings.Join(Check(r, reviewed(r)), "\n")
 		if item.want == "" && strings.Contains(found, "execution ") || !strings.Contains(found, item.want) {
+			t.Error(item.source, found)
+		}
+	}
+}
+
+func TestReceiptFactsHaveOneDefinitionAndNoOtherWriter(t *testing.T) {
+	for _, item := range []struct{ file, source, want string }{
+		{"theme_edit_commands.go", `var themeFact = cmdkernel.NewFact[themeEditSummary](180, "theme")`, ""},
+		{"helper.go", `func helper(t cmdkernel.Target) { _ = themeFact.In(t); themeFact.Set(&t, nil); _ = cmdkernel.Target{Facts: cmdkernel.Facts{themeFact.Of(nil)}} }`, ""},
+		{"helper.go", `var themeFact = cmdkernel.NewFact[themeEditSummary](180, "theme")`, "defined outside its place"},
+		{"theme_edit_commands.go", `var otherFact = cmdkernel.NewFact[themeEditSummary](180, "theme")`, "defined outside its place"},
+		{"theme_edit_commands.go", `var themeFact = wrap(cmdkernel.NewFact[themeEditSummary](180, "theme"))`, "defined outside its place"},
+		{"helper.go", `func helper() { define := cmdkernel.NewFactWith[int]; _ = define }`, "defined outside its place"},
+		{"helper.go", `func helper() { themeFact = other }`, "replaced or hidden"},
+		{"helper.go", `func helper() { themeFact := other; _ = themeFact }`, "replaced or hidden"},
+		{"helper.go", `func helper(themeFact fake) { themeFact.In(1) }`, "replaced or hidden"},
+		{"helper.go", `func helper() { for _, themeFact := range all { _ = themeFact } }`, "replaced or hidden"},
+		{"helper.go", `func helper() { var themeFact fake; _ = themeFact }`, "replaced or hidden"},
+		{"helper.go", `func helper() { change(&themeFact) }`, "replaced or hidden"},
+		{"helper.go", `func helper(t *cmdkernel.Target) { t.Facts = nil }`, "list changed directly"},
+		{"helper.go", `func helper(t *cmdkernel.Target) { t.Facts[0], t.Facts[1] = t.Facts[1], t.Facts[0] }`, "list changed directly"},
+	} {
+		root := t.TempDir()
+		writeSource(t, root, item.file, "package app\n"+item.source)
+		r, err := Scan(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := strings.Join(Check(r, reviewed(r)), "\n")
+		if item.want == "" && strings.Contains(found, "receipt fact") || !strings.Contains(found, item.want) {
 			t.Error(item.source, found)
 		}
 	}

@@ -9,11 +9,11 @@ import (
 	"xggit/internal/filereading"
 )
 
-func fileReaderFact(m *readerMount, view filereading.View, mode string) *cmdkernel.Reader {
+func fileReaderFact(m *readerMount, view filereading.View, mode string) *readerSummary {
 	reading := view.Reading
 	reading.X, reading.Y, reading.AnchorLine, reading.AnchorOffset = 0, 0, 0, 0
 	reading.GoToOrigin = nil
-	return &cmdkernel.Reader{Scope: m.args.Scope, Source: m.args.Source, Side: m.args.Target, Identity: m.identity, Mode: mode, StateKey: cmdkernel.Key(reading), FindOpen: reading.FindOpen, GoToOpen: reading.GoToOpen, LineCount: view.LineCount}
+	return &readerSummary{Scope: m.args.Scope, Source: m.args.Source, Side: m.args.Target, Identity: m.identity, Mode: mode, StateKey: cmdkernel.Key(reading), FindOpen: reading.FindOpen, GoToOpen: reading.GoToOpen, LineCount: view.LineCount}
 }
 func (a *App) resolveFileReader(m *readerMount, args uiCommandArgs) (*readerIntent, error) {
 	before := m.page.fileBodyReadingValue()
@@ -30,8 +30,8 @@ func (a *App) resolveFileReader(m *readerMount, args uiCommandArgs) (*readerInte
 		return nil, err
 	}
 	v := &readerIntent{args: args, owner: m.owner, page: m.page, guard: a.historyOwnerGuard(m.owner, m.page), file: &fileReaderIntent{model: m.file, after: after, failure: actionError}}
-	v.before = cmdkernel.Target{Owner: v.guard.Owner, Reader: fileReaderFact(m, beforeView, args.Mode)}
-	v.after = cmdkernel.Target{Owner: v.guard.Owner, Reader: fileReaderFact(m, afterView, args.Mode)}
+	v.before = cmdkernel.Target{Owner: v.guard.Owner, Facts: cmdkernel.Facts{readerFact.Of(fileReaderFact(m, beforeView, args.Mode))}}
+	v.after = cmdkernel.Target{Owner: v.guard.Owner, Facts: cmdkernel.Facts{readerFact.Of(fileReaderFact(m, afterView, args.Mode))}}
 	frozen := m.args
 	frozen.ProjectionToken = m.identity
 	v.mountArgs = frozen
@@ -73,7 +73,7 @@ func (a *App) applyFileReader(e *uiCommandExecution) error {
 }
 
 // Other Core scopes still use transient facts from their own canonical work.
-func fileReaderActualFact(m *readerMount, mode string) *cmdkernel.Reader {
+func fileReaderActualFact(m *readerMount, mode string) *readerSummary {
 	view, err := m.file.ReaderView(m.args.Target, m.page.fileBodyReadingValue())
 	if err != nil {
 		return nil

@@ -21,14 +21,14 @@ func (a *App) coordinateVersionFilesContext(e *uiCommandExecution) {
 	state := versionfiles.Invalidate(v.State, removed)
 	after := versionFilesDataFact(versionFileState{State: state, restoreList: v.restoreList, epoch: v.epoch + 1, readEpoch: v.readEpoch + 1})
 	owner, generation, running := v.owner, v.owner.versionFilesJob.seq, v.owner.versionFilesJob.busy
-	effects := []cmdkernel.Effect{{Kind: "version-files.context.invalidated", Before: cmdkernel.Target{VersionFiles: &before}, After: cmdkernel.Target{VersionFiles: &after}}}
+	effects := []cmdkernel.Effect{{Kind: "version-files.context.invalidated", Before: cmdkernel.Target{Facts: cmdkernel.Facts{versionFilesFact.Of(&before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{versionFilesFact.Of(&after)}}}}
 	if running {
-		b := cmdkernel.Target{Task: &cmdkernel.Job{Name: "version-files", Generation: generation}}
+		b := cmdkernel.Target{Facts: cmdkernel.Facts{taskFact.Of(&jobSummary{Name: "version-files", Generation: generation})}}
 		if c := owner.versionFilesJob.command; c != nil {
-			b.Task.ExecutionID = c.execution.result.RequestID
+			taskFact.In(b).ExecutionID = c.execution.result.RequestID
 		}
 		z := b.Clone()
-		z.Task.Requested = true
+		taskFact.In(z).Requested = true
 		effects = append(effects, cmdkernel.Effect{Kind: "task.cancel.requested", Before: b, After: z})
 	}
 	err := e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, effects, func() cmdkernel.StateToken {
@@ -102,10 +102,10 @@ func (a *App) coordinateFixedFileRestore(e *uiCommandExecution) {
 	if !v.cachedPrimaryPublished && len(e.kernel.Result.Receipts) > 0 {
 		last := e.kernel.Result.Receipts[len(e.kernel.Result.Receipts)-1]
 		for _, effect := range last.Effects {
-			if effect.After.Lifecycle == nil || effect.After.Lifecycle.PageID != p.id || effect.After.Body == nil {
+			if lifecycleFact.In(effect.After) == nil || lifecycleFact.In(effect.After).PageID != p.id || bodyFact.In(effect.After) == nil {
 				continue
 			}
-			body := effect.After.Body
+			body := bodyFact.In(effect.After)
 			if body.Status == "ready" && (body.Kind == "history" || body.Kind == "blame") {
 				v.cachedPrimaryPublished = true
 			}

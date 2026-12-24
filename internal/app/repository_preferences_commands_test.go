@@ -37,7 +37,7 @@ func TestRepositoryPreferenceFavoritePreservesUndoAndRestores(t *testing.T) {
 	r := preferenceRun(t, a, "favorite.set", args)
 	firstRequest := r.RequestID
 	facts := presentationFacts(r, "favorite.applied")
-	if len(facts) != 1 || facts[0].Before.Favorite.Present || !facts[0].After.Favorite.Present || len(s.undo.past) != 1 || a.UIState().Repositories[0].Favorites.Count != 1 {
+	if len(facts) != 1 || favoriteFact.In(facts[0].Before).Present || !favoriteFact.In(facts[0].After).Present || len(s.undo.past) != 1 || a.UIState().Repositories[0].Favorites.Count != 1 {
 		t.Fatal("favorite model/fact/undo", r)
 	}
 	n := len(s.undo.past)
@@ -68,9 +68,9 @@ func TestRepositoryPreferenceFavoritePreservesUndoAndRestores(t *testing.T) {
 	if !reflect.DeepEqual(before, viewerFingerprint(t, p.repo.Path)) {
 		t.Fatal("favorite wrote repository")
 	}
-	facts[0].After.Favorite.Target = "mutated"
+	favoriteFact.In(facts[0].After).Target = "mutated"
 	stored, _ := a.UICommandResult(firstRequest)
-	if presentationFacts(stored, "favorite.applied")[0].After.Favorite.Target != args.Target {
+	if favoriteFact.In(presentationFacts(stored, "favorite.applied")[0].After).Target != args.Target {
 		t.Fatal("favorite fact aliases")
 	}
 }
@@ -117,12 +117,12 @@ func TestRepositoryPreferenceSearchRecordsManageWithoutReplay(t *testing.T) {
 	beforeQuery, beforeGeneration, draft := cloneUIQuery(p.query), p.historyJob.seq, p.draft.Text()
 	r := preferenceRun(t, a, "search.record.manage", uiCommandArgs{Mode: "star", Target: id})
 	facts := presentationFacts(r, "search.record.applied")
-	if len(facts) != 1 || facts[0].Before.SearchRecord.Starred || !facts[0].After.SearchRecord.Starred {
+	if len(facts) != 1 || searchRecordFact.In(facts[0].Before).Starred || !searchRecordFact.In(facts[0].After).Starred {
 		t.Fatal("record facts", r)
 	}
-	facts[0].After.SearchRecord.ID = "changed"
+	searchRecordFact.In(facts[0].After).ID = "changed"
 	again, _ := a.UICommandResult(r.RequestID)
-	if presentationFacts(again, "search.record.applied")[0].After.SearchRecord.ID != id {
+	if searchRecordFact.In(presentationFacts(again, "search.record.applied")[0].After).ID != id {
 		t.Fatal("record fact aliases")
 	}
 	preferenceRun(t, a, "search.record.manage", uiCommandArgs{Mode: "clear-recent"})

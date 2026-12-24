@@ -91,9 +91,9 @@ func TestSidebarFormalFactsAndSavedValuesUseOriginalRepository(t *testing.T) {
 		t.Fatal("saved state did not consume actual publication")
 	}
 	result, _ := a.UICommandResult(r.RequestID)
-	result.Target.SidebarInteraction.Cursor = "external"
+	sidebarInteractionFact.In(*result.Target).Cursor = "external"
 	again, _ := a.UICommandResult(r.RequestID)
-	if again.Target.SidebarInteraction.Cursor == "external" {
+	if sidebarInteractionFact.In(*again.Target).Cursor == "external" {
 		t.Fatal("public target aliases execution")
 	}
 }

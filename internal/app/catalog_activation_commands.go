@@ -209,7 +209,7 @@ func (a *App) resolveCatalogActivation(args uiCommandArgs) (*readLifecycleIntent
 	if err != nil {
 		return nil, err
 	}
-	state := cmdkernel.ReadLifecycle{Phase: "requested", SourceID: v.ref.SourceID, Location: v.location, Repository: v.expectedIdentity}
+	state := lifecycleSummary{Phase: "requested", SourceID: v.ref.SourceID, Location: v.location, Repository: v.expectedIdentity}
 	if v.owner != nil {
 		state = a.lifecycleValue(v.owner, v.page, v.page.repo, "requested")
 	}
@@ -360,10 +360,10 @@ func (a *App) coordinateCatalogActivation(e *uiCommandExecution) {
 	if !v.ready {
 		for _, receipt := range e.kernel.Result.Receipts {
 			for _, effect := range receipt.Effects {
-				if effect.After.Lifecycle == nil || effect.After.Lifecycle.PageID != v.page.id {
+				if lifecycleFact.In(effect.After) == nil || lifecycleFact.In(effect.After).PageID != v.page.id {
 					continue
 				}
-				body := effect.After.Body
+				body := bodyFact.In(effect.After)
 				if body != nil && body.Status == "ready" || effect.Kind == "tag.loaded" || effect.Kind == "page.restored" && (v.emptySearch || v.page.kind == "todo") {
 					v.ready = true
 				}
@@ -418,7 +418,7 @@ func (a *App) finishCatalogActivation(e *uiCommandExecution) error {
 func (a *App) observeCatalogActivationSteering(current *uiCommandExecution, receipt cmdkernel.Receipt) {
 	steered := false
 	for _, effect := range receipt.Effects {
-		if b, z := effect.Before.Workspace, effect.After.Workspace; b != nil && z != nil {
+		if b, z := workspaceFact.In(effect.Before), workspaceFact.In(effect.After); b != nil && z != nil {
 			steered = steered || b.ActiveRepository != z.ActiveRepository || b.ActiveSourceID != z.ActiveSourceID || b.ActivePage != z.ActivePage
 			continue
 		}

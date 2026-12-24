@@ -54,7 +54,7 @@ func sidebarPreferencesState(s *session) *UISidebarPreferences {
 	return sidebarPreferencesForRemotes(s, s.referenceLookup().remoteGroups)
 }
 func sidebarPreferencesForRemotes(s *session, remote []string) *UISidebarPreferences {
-	summary := sidebarSummary(s, "")
+	summary := sidebarValue(s, "")
 	v := &UISidebarPreferences{Sort: summary.Sort, Order: summary.Order, FoldersFirst: summary.FoldersFirst, Mode: summary.Mode, Key: summary.Key}
 	// Use one list for defaults, live remotes and saved overrides. An
 	// override can name a remote that no longer appears in the refs.

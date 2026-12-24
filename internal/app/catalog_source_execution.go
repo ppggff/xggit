@@ -15,7 +15,7 @@ func (a *App) resolveCatalogSourceLifecycle(id string, args uiCommandArgs) (*rea
 	if err != nil {
 		return nil, err
 	}
-	return &readLifecycleIntent{id: id, route: id, args: v.args, application: true, location: v.location, binding: v.binding, catalogSource: v, state: cmdkernel.ReadLifecycle{Operation: id, Phase: "prepared", SourceID: v.target.SourceID, Location: v.location, Repository: v.expected}}, nil
+	return &readLifecycleIntent{id: id, route: id, args: v.args, application: true, location: v.location, binding: v.binding, catalogSource: v, state: lifecycleSummary{Operation: id, Phase: "prepared", SourceID: v.target.SourceID, Location: v.location, Repository: v.expected}}, nil
 }
 
 func (a *App) catalogSourceTaskGuard(v *catalogSourceIntent, j *job, generation uint64) cmdkernel.Guard {
@@ -218,12 +218,12 @@ func (a *App) installCatalogSource(e *uiCommandExecution, p *catalogSourceInstal
 		b, z := a.lifecycleValue(prior, prior.current(), prior.repo, "open"), a.lifecycleValue(p.target, p.page, p.runtime.repo, "installed")
 		z.SourceID = v.target.SourceID
 		z.References, z.Worktrees, z.Stashes = len(p.runtime.refs), len(p.runtime.worktrees), len(p.runtime.stashes)
-		effects = append(effects, cmdkernel.Effect{Kind: kind, Before: cmdkernel.Target{Lifecycle: &b}, After: cmdkernel.Target{Lifecycle: &z}})
+		effects = append(effects, cmdkernel.Effect{Kind: kind, Before: cmdkernel.Target{Facts: cmdkernel.Facts{lifecycleFact.Of(&b)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{lifecycleFact.Of(&z)}}})
 		for _, old := range p.retired {
 			before := a.lifecycleValue(old, old.current(), old.repo, "open")
 			after := before
 			after.Phase = "closed"
-			effects = append(effects, cmdkernel.Effect{Kind: "repository.closed", Before: cmdkernel.Target{Lifecycle: &before}, After: cmdkernel.Target{Lifecycle: &after}})
+			effects = append(effects, cmdkernel.Effect{Kind: "repository.closed", Before: cmdkernel.Target{Facts: cmdkernel.Facts{lifecycleFact.Of(&before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{lifecycleFact.Of(&after)}}})
 		}
 		if p.reused {
 			for _, j := range []*job{&p.page.historyJob, &p.page.detailJob, &p.page.fileJob, &p.page.treeJob, &p.page.searchReading.job} {
@@ -232,7 +232,7 @@ func (a *App) installCatalogSource(e *uiCommandExecution, p *catalogSourceInstal
 		}
 	}
 	if p.panelBefore != p.panelAfter {
-		effects = append(effects, cmdkernel.Effect{Kind: "catalog.panel.changed", Before: cmdkernel.Target{Auxiliary: &p.panelBefore}, After: cmdkernel.Target{Auxiliary: &p.panelAfter}})
+		effects = append(effects, cmdkernel.Effect{Kind: "catalog.panel.changed", Before: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&p.panelBefore)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&p.panelAfter)}}})
 	}
 	swap := func() cmdkernel.StateToken {
 		if p.target != nil {

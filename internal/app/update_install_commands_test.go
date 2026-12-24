@@ -393,8 +393,8 @@ func TestUpdateInstallPublishesRealOwnedBundleAndIndependentProgress(t *testing.
 		t.Fatal("late progress rewrote completed run", before, after)
 	}
 	facts := presentationFacts(got, "update.transaction.settled")
-	facts[0].After.Installation.Version = "mutated"
-	if presentationFacts(mustUICommandResult(t, a, r.RequestID), "update.transaction.settled")[0].After.Installation.Version != "1.1.0" {
+	installationFact.In(facts[0].After).Version = "mutated"
+	if installationFact.In(presentationFacts(mustUICommandResult(t, a, r.RequestID), "update.transaction.settled")[0].After).Version != "1.1.0" {
 		t.Fatal("installation receipt leaked shared state")
 	}
 }
@@ -559,7 +559,7 @@ func TestUpdateInstallStagesForExitAndKeepsRunningVersion(t *testing.T) {
 			state := a.updateUIState()
 			started := presentationFacts(got, "update.transaction.started")
 			if !ok || err != nil || tx.ID != data.TransactionID || a.updates.transaction != tx || data.Installed || !data.TerminalSaved || data.CandidateVerified || state.Installing || state.Downloaded != 64 ||
-				len(started) != 1 || started[0].After.Installation.LastSavedPhase != "staging" || len(presentationFacts(got, "update.transaction.settled")) != 1 {
+				len(started) != 1 || installationFact.In(started[0].After).LastSavedPhase != "staging" || len(presentationFacts(got, "update.transaction.settled")) != 1 {
 				t.Fatal("staging lost its actual state", got.Status, got.Error, data, tx, err, state)
 			}
 			if failed {

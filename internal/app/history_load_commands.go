@@ -8,11 +8,22 @@ import (
 	"xggit/internal/gitread"
 )
 
-func historyWindow(p *page) *cmdkernel.UIHistoryWindow {
+// A detached description of the displayed window, not its commits or index.
+type UIHistoryWindow struct {
+	Start      int  `json:"start"`
+	Loaded     int  `json:"loaded"`
+	Total      int  `json:"total"`
+	TotalKnown bool `json:"totalKnown"`
+	HasMore    bool `json:"hasMore"`
+}
+
+var historyWindowFact = cmdkernel.NewFact[UIHistoryWindow](280, "historyWindow")
+
+func historyWindow(p *page) *UIHistoryWindow {
 	if !hasHistory(p) {
 		return nil
 	}
-	v := &cmdkernel.UIHistoryWindow{Start: p.historyStart, Loaded: len(p.commits), HasMore: p.more}
+	v := &UIHistoryWindow{Start: p.historyStart, Loaded: len(p.commits), HasMore: p.more}
 	if p.historyIndex.TotalKnown() {
 		v.TotalKnown, v.Total = true, p.historyIndex.Len()
 	}
@@ -20,7 +31,7 @@ func historyWindow(p *page) *cmdkernel.UIHistoryWindow {
 }
 
 type historyLoadIntent struct {
-	window cmdkernel.UIHistoryWindow
+	window UIHistoryWindow
 	query  gitread.Query
 }
 

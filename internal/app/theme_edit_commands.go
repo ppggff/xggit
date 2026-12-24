@@ -7,10 +7,34 @@ import (
 	"xggit/internal/themeedit"
 )
 
+type themeEditSummary struct {
+	FilePath        string  `json:"filePath,omitempty"`
+	FileBytes       int     `json:"fileBytes,omitempty"`
+	FileKey         string  `json:"fileKey,omitempty"`
+	EditorKey       string  `json:"editorKey"`
+	CatalogKey      string  `json:"catalogKey"`
+	Applied         string  `json:"applied"`
+	DraftID         string  `json:"draftId"`
+	Role            string  `json:"role"`
+	Color           string  `json:"color"`
+	SettingsKey     string  `json:"settingsKey"`
+	Open            bool    `json:"open"`
+	Preview         bool    `json:"preview"`
+	SettingsVisible bool    `json:"settingsVisible"`
+	Revision        uint64  `json:"revision"`
+	SettingsSession uint64  `json:"settingsSession"`
+	Themes          int     `json:"themeCount"`
+	Colors          int     `json:"colorCount"`
+	ScrollX         float32 `json:"scrollX"`
+	ScrollY         float32 `json:"scrollY"`
+}
+
+var themeFact = cmdkernel.NewFact[themeEditSummary](180, "theme")
+
 type themeEditIntent struct {
 	plan             themeedit.Plan
 	key              string
-	before, after    cmdkernel.Theme
+	before, after    themeEditSummary
 	stored           *prefs
 	importGeneration uint64
 }
@@ -61,15 +85,15 @@ func themePaletteData(base, name string) themeedit.Palette {
 	return themeedit.Palette{Name: name, Defaults: defaults, Roles: roles, Search: search}
 }
 
-func (a *App) themeEditFact() cmdkernel.Theme {
+func (a *App) themeEditFact() themeEditSummary {
 	e := a.themeEditor
 	reading := a.themeReadingValue()
-	return cmdkernel.Theme{EditorKey: cmdkernel.Key(e), CatalogKey: cmdkernel.Key(a.prefs.CustomThemes), Applied: a.prefs.Theme, DraftID: e.Draft.ID, Role: e.Role, Color: e.Draft.Colors[e.Role], SettingsKey: a.settingsDraftKey(a.settingsDraft, a.numberDrafts), Open: e.Open, Preview: e.Preview, SettingsVisible: a.settings, Revision: a.themeImportEpoch, SettingsSession: a.settingsSession, Themes: len(a.prefs.CustomThemes), Colors: len(e.Draft.Colors), ScrollX: reading.X, ScrollY: reading.Y}
+	return themeEditSummary{EditorKey: cmdkernel.Key(e), CatalogKey: cmdkernel.Key(a.prefs.CustomThemes), Applied: a.prefs.Theme, DraftID: e.Draft.ID, Role: e.Role, Color: e.Draft.Colors[e.Role], SettingsKey: a.settingsDraftKey(a.settingsDraft, a.numberDrafts), Open: e.Open, Preview: e.Preview, SettingsVisible: a.settings, Revision: a.themeImportEpoch, SettingsSession: a.settingsSession, Themes: len(a.prefs.CustomThemes), Colors: len(e.Draft.Colors), ScrollX: reading.X, ScrollY: reading.Y}
 }
 
 func (a *App) themeEditKey() string {
 	return cmdkernel.Key(struct {
-		Fact           cmdkernel.Theme
+		Fact           themeEditSummary
 		Run, Prefs     string
 		Choose, Import uint64
 		Choosing       bool
@@ -129,7 +153,7 @@ func (a *App) resolveThemeEdit(id string, args uiCommandArgs) (*auxiliaryIntent,
 		candidate.Theme, candidate.CustomThemes = plan.Applied, plan.Saved
 		v.stored = &candidate
 	}
-	return &auxiliaryIntent{before: cmdkernel.Target{Theme: &v.before}, after: cmdkernel.Target{Theme: &v.after}, themeEdit: v}, nil
+	return &auxiliaryIntent{before: cmdkernel.Target{Facts: cmdkernel.Facts{themeFact.Of(&v.before)}}, after: cmdkernel.Target{Facts: cmdkernel.Facts{themeFact.Of(&v.after)}}, themeEdit: v}, nil
 }
 
 func (a *App) applyThemeEdit(e *uiCommandExecution, v *themeEditIntent) error {
@@ -142,7 +166,7 @@ func (a *App) applyThemeEdit(e *uiCommandExecution, v *themeEditIntent) error {
 		}
 	}
 	if v.before != v.after {
-		if err := e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: "theme.state.applied", Before: cmdkernel.Target{Theme: &v.before}, After: cmdkernel.Target{Theme: &v.after}}}, func() cmdkernel.StateToken {
+		if err := e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: "theme.state.applied", Before: cmdkernel.Target{Facts: cmdkernel.Facts{themeFact.Of(&v.before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{themeFact.Of(&v.after)}}}}, func() cmdkernel.StateToken {
 			if v.stored != nil {
 				a.prefs = *v.stored
 			}

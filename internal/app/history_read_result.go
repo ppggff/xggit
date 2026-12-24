@@ -53,7 +53,7 @@ type historyInstallation struct {
 	result      historyReadResult
 	position    stdwidgets.ListPosition
 	top, cursor string
-	window      cmdkernel.UIHistoryWindow
+	window      UIHistoryWindow
 }
 type historyFollowup struct {
 	needsFiles   bool
@@ -442,7 +442,7 @@ func (a *App) prepareHistoryInstallation(plan *historyReadPlan, result historyRe
 	if result.failure == nil && !maps.Equal(p.folds, plan.read.Folds) {
 		result.data.Graph = graph.BuildIndexed(result.data.Commits, p.folds)
 	}
-	next := historyInstallation{result: result, position: p.historyViewportPosition(), cursor: plan.selectedID, window: cmdkernel.UIHistoryWindow{Start: p.historyStart, Loaded: len(result.data.Commits), HasMore: result.data.More, TotalKnown: result.data.Index.TotalKnown()}}
+	next := historyInstallation{result: result, position: p.historyViewportPosition(), cursor: plan.selectedID, window: UIHistoryWindow{Start: p.historyStart, Loaded: len(result.data.Commits), HasMore: result.data.More, TotalKnown: result.data.Index.TotalKnown()}}
 	if plan.more || plan.saved == nil {
 		if next.position.Row >= 0 && next.position.Row < len(p.graph.Rows) {
 			next.top = p.graph.Rows[next.position.Row].Commit.OID
@@ -480,12 +480,12 @@ func (a *App) publishCommandHistoryResult(plan *historyReadPlan, result historyR
 	}
 	before.Operation, after.Operation = e.result.CommandID, e.result.CommandID
 	after.Phase, after.Revision, after.Path = "body-"+status, "", ""
-	body := cmdkernel.Body{Kind: "history", Status: status, Count: len(result.data.Commits)}
+	body := bodySummary{Kind: "history", Status: status, Count: len(result.data.Commits)}
 	guard := plan.task.kernel.Guard
-	fact := cmdkernel.Effect{Kind: "page.body." + status, Before: cmdkernel.Target{Owner: guard.Owner, Lifecycle: &before}, After: cmdkernel.Target{Owner: guard.Owner, Lifecycle: &after, Body: &body}}
+	fact := cmdkernel.Effect{Kind: "page.body." + status, Before: cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&before)}}, After: cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&after), bodyFact.Of(&body)}}}
 	if result.failure == nil {
-		fact.Before.HistoryWindow = historyWindow(p)
-		fact.After.HistoryWindow = &next.window
+		historyWindowFact.Set(&fact.Before, historyWindow(p))
+		historyWindowFact.Set(&fact.After, &next.window)
 	}
 	effects := []cmdkernel.Effect{fact}
 	if result.failure == nil && !plan.more && (e.result.CommandID == "history.order" || e.result.CommandID == "history.condition.remove" && lifecycleOf(e).referenceScope == nil) {
@@ -495,8 +495,8 @@ func (a *App) publishCommandHistoryResult(plan *historyReadPlan, result historyR
 		configured := before
 		configured.Phase = "configured"
 		effects = append(effects, cmdkernel.Effect{Kind: "reading.configuration.applied",
-			Before: cmdkernel.Target{Owner: guard.Owner, Lifecycle: &before, Configuration: &old},
-			After:  cmdkernel.Target{Owner: guard.Owner, Lifecycle: &configured, Configuration: &ordered}})
+			Before: cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&before), configurationFact.Of(&old)}},
+			After:  cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&configured), configurationFact.Of(&ordered)}}})
 	}
 	var forward *undoCommand
 	if result.failure == nil && plan.recordUndo {

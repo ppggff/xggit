@@ -8,6 +8,16 @@ import (
 	"xggit/internal/cmdkernel"
 )
 
+type workspaceSummary struct {
+	ActiveRepository string `json:"activeRepository"`
+	ActiveSourceID   string `json:"activeSourceId,omitempty"`
+	ActivePage       string `json:"activePage"`
+	RepositoryOpen   bool   `json:"repositoryOpen"`
+	PageOpen         bool   `json:"pageOpen"`
+}
+
+var workspaceFact = cmdkernel.NewFact[workspaceSummary](360, "workspace")
+
 type workspaceIntent struct {
 	owner *session
 	page  *page
@@ -122,7 +132,7 @@ func (a *App) newWorkspaceExecution(result UICommandResult, v *workspaceIntent) 
 		return nil, fmt.Errorf("目标仓库或页面已关闭，请重新选择")
 	}
 	current := a.workspaceTabs(v.owner)
-	target := cmdkernel.Target{Owner: v.guard.Owner, DestinationPageID: v.page.id, Workspace: current.after(v).value(a, v.owner, v.page)}
+	target := cmdkernel.Target{Owner: v.guard.Owner, DestinationPageID: v.page.id, Facts: cmdkernel.Facts{workspaceFact.Of(current.after(v).value(a, v.owner, v.page))}}
 	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Guard: v.guard, Target: target})
 	if err != nil {
 		return nil, err
@@ -145,9 +155,9 @@ func (a *App) applyWorkspace(e *uiCommandExecution) error {
 	before := e.kernel.Result.Target.Clone()
 	current := a.workspaceTabs(s)
 	next := current.after(v)
-	before.Workspace = current.value(a, s, p)
+	workspaceFact.Set(&before, current.value(a, s, p))
 	after := before.Clone()
-	after.Workspace = next.value(a, s, p)
+	workspaceFact.Set(&after, next.value(a, s, p))
 	kinds := map[string]string{"repo.activate": "repository.activated", "repo.close": "repository.closed", "page.activate": "page.activated", "page.close": "page.closed"}
 	effects := []cmdkernel.Effect{{Kind: kinds[v.id], Before: before, After: after}}
 	var undo []undoCommand
@@ -169,7 +179,8 @@ func (a *App) applyWorkspace(e *uiCommandExecution) error {
 		for _, target := range v.close {
 			from, to := before.Clone(), after.Clone()
 			from.DestinationPageID, to.DestinationPageID = target.id, target.id
-			from.Workspace, to.Workspace = current.value(a, s, target), next.value(a, s, target)
+			workspaceFact.Set(&from, current.value(a, s, target))
+			workspaceFact.Set(&to, next.value(a, s, target))
 			effects = append(effects, cmdkernel.Effect{Kind: kinds[v.id], Before: from, After: to})
 		}
 	}

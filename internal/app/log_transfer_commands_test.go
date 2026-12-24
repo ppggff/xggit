@@ -36,7 +36,7 @@ func TestDiagnosticClipboardUsesActualFrozenContentAndReleasesPayload(t *testing
 		t.Fatal(err)
 	}
 	e.kernel.FinishBody(nil)
-	if tt.Clipboard() != want || prepared.text != "" || len(e.kernel.Result.Receipts) != 1 || e.kernel.Result.Receipts[0].Effects[0].Kind != "clipboard.written" || e.kernel.Result.Receipts[0].Effects[0].After.Clipboard.Bytes != len(want) || e.kernel.Result.Receipts[0].Effects[0].After.Clipboard.Key != clipboardKey(want) {
+	if tt.Clipboard() != want || prepared.text != "" || len(e.kernel.Result.Receipts) != 1 || e.kernel.Result.Receipts[0].Effects[0].Kind != "clipboard.written" || clipboardFact.In(e.kernel.Result.Receipts[0].Effects[0].After).Bytes != len(want) || clipboardFact.In(e.kernel.Result.Receipts[0].Effects[0].After).Key != clipboardKey(want) {
 		t.Fatal("copy used live mutable body or retained payload")
 	}
 	before := tt.Clipboard()
@@ -45,7 +45,7 @@ func TestDiagnosticClipboardUsesActualFrozenContentAndReleasesPayload(t *testing
 	}
 	public := diagnosticExecute(t, a, "copy", `{"scope":"filtered"}`)
 	facts := presentationFacts(public, "clipboard.written")
-	if len(facts) != 1 || tt.Clipboard() != a.diagnosticReport() || facts[0].After.Clipboard.Key != clipboardKey(tt.Clipboard()) || clipboardOf(a.commands.executions[public.RequestID]).text != "" {
+	if len(facts) != 1 || tt.Clipboard() != a.diagnosticReport() || clipboardFact.In(facts[0].After).Key != clipboardKey(tt.Clipboard()) || clipboardOf(a.commands.executions[public.RequestID]).text != "" {
 		t.Fatal("public copy lacked actual content fact or retained payload")
 	}
 
@@ -101,7 +101,7 @@ func TestDiagnosticExportLateCommitOwnsDestinationAndFrozenSection(t *testing.T)
 				data, err := os.ReadFile(path)
 				want := []byte{'e', 0, 255}
 				facts := presentationFacts(done, "file.exported")
-				if err != nil || !bytes.Equal(data, want) || done.Status != "completed" || len(facts) != 1 || facts[0].After.Export.Destination != path || facts[0].After.Export.Bytes != int64(len(want)) || facts[0].After.Export.Key != fmt.Sprintf("%x", sha256.Sum256(want)) {
+				if err != nil || !bytes.Equal(data, want) || done.Status != "completed" || len(facts) != 1 || exportFact.In(facts[0].After).Destination != path || exportFact.In(facts[0].After).Bytes != int64(len(want)) || exportFact.In(facts[0].After).Key != fmt.Sprintf("%x", sha256.Sum256(want)) {
 					t.Fatal("closed source lost captured export or actual physical fact", done.Status, err)
 				}
 			}
@@ -144,7 +144,7 @@ func TestDiagnosticBundleSaveDelayCannotRetargetStoreOrIncludeLaterCommands(t *t
 	awaitDiagnosticOwner(t, q)()
 	done, _ := a.UICommandResult(r.RequestID)
 	data, err := os.ReadFile(path)
-	if err != nil || done.Status != "completed" || !bytes.Contains(data, []byte(store.Run())) || bytes.Contains(data, []byte(other.Run())) || strings.Contains(string(data), "status") || done.Target.Export.CutID != 1 || done.Target.Export.StoreRun != store.Run() || len(presentationFacts(done, "file.exported")) != 1 {
+	if err != nil || done.Status != "completed" || !bytes.Contains(data, []byte(store.Run())) || bytes.Contains(data, []byte(other.Run())) || strings.Contains(string(data), "status") || exportFact.In(*done.Target).CutID != 1 || exportFact.In(*done.Target).StoreRun != store.Run() || len(presentationFacts(done, "file.exported")) != 1 {
 		t.Fatal("bundle borrowed Default/future commands or omitted physical fact", done.Status, done.Error, err)
 	}
 }

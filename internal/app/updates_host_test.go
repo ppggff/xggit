@@ -243,7 +243,7 @@ func TestUpdatesUIPendingCancelCannotCancelVerificationAndThenFreshCancelSettles
 	cancelID := a.commands.order[len(a.commands.order)-1]
 	canceled := mustUICommandResult(t, a, cancelID)
 	facts := presentationFacts(canceled, "task.cancel.requested")
-	if canceled.Status != "completed" || len(facts) != 1 || facts[0].After.Task.ExecutionID != original.RequestID || !a.updates.job.busy {
+	if canceled.Status != "completed" || len(facts) != 1 || taskFact.In(facts[0].After).ExecutionID != original.RequestID || !a.updates.job.busy {
 		t.Fatal("cancel lost original execution", canceled.Status, canceled.Error)
 	}
 	finish()
@@ -272,7 +272,7 @@ func TestUpdatesUILocalRejectionDoesNotHideRemoteResult(t *testing.T) {
 		facts := presentationFacts(got, "update.checked")
 		data, ok := got.Data.(updatecontrol.Result)
 		state := a.updateUIState()
-		if got.Status != "completed" || len(facts) != 1 || !ok || !data.Available || data.LocalRejected != rejected || facts[0].After.Update.LocalRejected != rejected || state.Candidate != "1.1.0" || state.LocalRejected != rejected {
+		if got.Status != "completed" || len(facts) != 1 || !ok || !data.Available || data.LocalRejected != rejected || updateFact.In(facts[0].After).LocalRejected != rejected || state.Candidate != "1.1.0" || state.LocalRejected != rejected {
 			t.Fatal(got.Status, got.Data, state)
 		}
 		var frame updatesFrame

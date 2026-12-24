@@ -17,6 +17,32 @@ import (
 	"xggit/internal/updatecontrol"
 )
 
+type auxiliarySummary struct {
+	ProfileSelected           string `json:"profileSelected,omitempty"`
+	Mode                      string `json:"mode,omitempty"`
+	TaskGeneration            uint64 `json:"taskGeneration,omitempty"`
+	TaskCancellationRequested bool   `json:"taskCancellationRequested,omitempty"`
+	DetailVisible             bool   `json:"detailVisible,omitempty"`
+	OutputExpanded            bool   `json:"outputExpanded,omitempty"`
+	OutputBytes               int    `json:"outputBytes,omitempty"`
+	Panel                     string `json:"panel"`
+	Visible                   bool   `json:"visible"`
+	CommandID                 string `json:"commandId,omitempty"`
+	Key                       string `json:"key,omitempty"`
+	Fields                    int    `json:"fieldCount,omitempty"`
+	Bytes                     int    `json:"bytes,omitempty"`
+	SettingsSession           uint64 `json:"settingsSession,omitempty"`
+	Session                   uint64 `json:"session,omitempty"`
+	ProbeGeneration           uint64 `json:"probeGeneration,omitempty"`
+	ProbeRunning              bool   `json:"probeRunning,omitempty"`
+	Category                  string `json:"category,omitempty"`
+	Selected                  string `json:"selected,omitempty"`
+	Count                     int    `json:"count,omitempty"`
+	FocusRequested            bool   `json:"focusRequested,omitempty"`
+}
+
+var auxiliaryFact = cmdkernel.NewFact[auxiliarySummary](210, "auxiliary")
+
 type commandFormField struct {
 	Name  string `json:"name"`
 	Value string `json:"value"`
@@ -92,12 +118,12 @@ func (a *App) commandFormState() UICommandFormState {
 	v.Token = fmt.Sprintf("form:%s:%d:%s", a.commandRun(), p.formRevision, cmdkernel.Key(struct{ ID, Key string }{v.ID, v.Key}))
 	return v
 }
-func formAux(id string, values map[string]string, visible bool) *cmdkernel.Auxiliary {
+func formAux(id string, values map[string]string, visible bool) *auxiliarySummary {
 	v := formState(id, values)
-	return &cmdkernel.Auxiliary{Panel: "commands", Visible: visible, CommandID: v.ID, Key: v.Key, Fields: v.Fields, Bytes: v.Bytes}
+	return &auxiliarySummary{Panel: "commands", Visible: visible, CommandID: v.ID, Key: v.Key, Fields: v.Fields, Bytes: v.Bytes}
 }
-func (a *App) panelAux(panel string) (*cmdkernel.Auxiliary, error) {
-	v := &cmdkernel.Auxiliary{Panel: panel}
+func (a *App) panelAux(panel string) (*auxiliarySummary, error) {
+	v := &auxiliarySummary{Panel: panel}
 	switch panel {
 	case "activity":
 		v.Visible = a.activity.open
@@ -229,7 +255,7 @@ func (a *App) resolveAuxiliary(id string, args uiCommandArgs) (*auxiliaryIntent,
 			}
 			return nil, fmt.Errorf("组合已结束或运行摘要已不存在")
 		}
-		return &auxiliaryIntent{kind: "sequence.cancel.requested", changed: true, after: cmdkernel.Target{Auxiliary: &cmdkernel.Auxiliary{Panel: "command-sequence", CommandID: args.Target}}, swap: func() {
+		return &auxiliaryIntent{kind: "sequence.cancel.requested", changed: true, after: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&auxiliarySummary{Panel: "command-sequence", CommandID: args.Target})}}, swap: func() {
 			a.stopSequence(r, "canceled", &cmdkernel.Error{Code: "canceled", Message: a.tr("用户取消了组合")})
 		}}, nil
 	}
@@ -304,7 +330,8 @@ func (a *App) resolveAuxiliary(id string, args uiCommandArgs) (*auxiliaryIntent,
 			closed.Open = false
 			after.Key = cmdkernel.Key(closed)
 		}
-		v.before.Auxiliary, v.after.Auxiliary = before, &after
+		auxiliaryFact.Set(&v.before, before)
+		auxiliaryFact.Set(&v.after, &after)
 		v.kind, v.changed = "panel.closed", *before != after
 		v.swap = func() {
 			switch args.Panel {
@@ -409,7 +436,8 @@ func (a *App) resolveAuxiliary(id string, args uiCommandArgs) (*auxiliaryIntent,
 		}
 		values[field.Name] = field.Value
 	}
-	v.before.Auxiliary, v.after.Auxiliary = formAux(p.id, p.values, p.open), formAux(target, values, p.open)
+	auxiliaryFact.Set(&v.before, formAux(p.id, p.values, p.open))
+	auxiliaryFact.Set(&v.after, formAux(target, values, p.open))
 	v.kind, v.changed = "command.form.applied", args.Mode == "select" || p.id != target || !reflect.DeepEqual(p.values, values)
 	v.swap = func() {
 		if args.Mode == "select" {
@@ -573,7 +601,7 @@ func (a *App) applyAuxiliary(e *uiCommandExecution) error {
 		// The transient clear intent is included: clearing removes its own
 		// descriptive record too. Finish() never recreates a removed record.
 		_, n, _, failure := a.operationStore().Metadata()
-		auxiliaryOf(e).before.Auxiliary.Count = n
+		auxiliaryFact.In(auxiliaryOf(e).before).Count = n
 		auxiliaryOf(e).changed = n > 0 || a.actionView.expanded != "" || failure != ""
 	}
 	if auxiliaryOf(e).messageRead != nil {
@@ -582,7 +610,7 @@ func (a *App) applyAuxiliary(e *uiCommandExecution) error {
 	if err := a.publishAuxiliary(e, auxiliaryOf(e)); err != nil {
 		return err
 	}
-	closeCommands := e.result.CommandID == "activity.panel" && auxiliaryOf(e).after.Auxiliary.Visible || e.result.CommandID == "navigation.open" || e.result.CommandID == "message.open" || e.result.CommandID == "commands.library.open" || e.result.CommandID == "commands.definition.new" || e.result.CommandID == "commands.definition.edit"
+	closeCommands := e.result.CommandID == "activity.panel" && auxiliaryFact.In(auxiliaryOf(e).after).Visible || e.result.CommandID == "navigation.open" || e.result.CommandID == "message.open" || e.result.CommandID == "commands.library.open" || e.result.CommandID == "commands.definition.new" || e.result.CommandID == "commands.definition.edit"
 	if closeCommands {
 		if err := a.coordinatePanelClose(e, "commands"); err != nil {
 			return err

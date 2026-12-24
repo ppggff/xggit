@@ -47,7 +47,7 @@ func TestThemeImportAtomicActualFactSettingsAndSnapshotRestore(t *testing.T) {
 	if r.Status != "completed" || len(facts) != 1 || a.settings || !a.themeEditor.Open || !a.themeEditor.ReturnSettings || a.themeEditor.Draft.ID != "" || a.themeEditor.Hex != "#102030" || a.settingsDraft.Font != "unsubmitted" || cmdkernel.Key(a.prefs) != before {
 		t.Fatal("import applied/saved or lost settings draft", r)
 	}
-	f := facts[0].After.Theme
+	f := themeFact.In(facts[0].After)
 	if f.FilePath != path || f.FileBytes != len(data) || f.FileKey != fmt.Sprintf("%x", sha256.Sum256(data)) || f.EditorKey != cmdkernel.Key(a.themeEditor) || r.Tasks[0].Binding != nil || r.Tasks[0].ExecutionID != r.RequestID {
 		t.Fatal("missing actual owned read fact", r)
 	}
@@ -190,7 +190,7 @@ func TestThemeExportFrozenLocalFileAndActualFact(t *testing.T) {
 	if err != nil || decodeErr != nil || r.Status != "completed" || cmdkernel.Key(got) != cmdkernel.Key(original) || len(facts) != 1 || a.themeEditor.Open || len(a.prefs.CustomThemes) != 0 {
 		t.Fatal("export retargeted draft", r, err)
 	}
-	f := facts[0].After.Export
+	f := exportFact.In(facts[0].After)
 	if f.Kind != "theme" || f.Source.PageID != "" || f.Destination != path || f.Bytes != int64(len(data)) || f.Key != fmt.Sprintf("%x", sha256.Sum256(data)) || a.exportNotice != path || r.Tasks[0].Binding != nil {
 		t.Fatal("wrong export fact", r)
 	}
@@ -341,7 +341,7 @@ func TestThemeFilePaletteDismissalUsesActualOriginalExecution(t *testing.T) {
 			r, _ = a.UICommandResult(r.RequestID)
 			closed := presentationFacts(r, "panel.closed")
 			if scenario == "success" || scenario == "recording-disabled" {
-				if r.Status != "completed" || a.palette || len(closed) != 1 || closed[0].After.Auxiliary.Panel != "navigator" {
+				if r.Status != "completed" || a.palette || len(closed) != 1 || auxiliaryFact.In(closed[0].After).Panel != "navigator" {
 					t.Fatal(r)
 				}
 				if scenario == "recording-disabled" && len(a.actions.Snapshot()) != 0 {
