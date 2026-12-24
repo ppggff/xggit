@@ -1978,21 +1978,17 @@ func TestRegisteredCommandsRequireConcreteImplementedBindings(t *testing.T) {
  type commandHandler string
  const handleQuery commandHandler = "query:ui.state"
  const handleAction commandHandler = "workspace"
- type commandAdmission string
- const admitForeground commandAdmission = "foreground"
+ const admitForeground feature.Admission = "foreground"
  type commandUndo string
  const undoNone commandUndo = "none"
- type commandAvailability string
- const availableObservation commandAvailability="observation"
- type commandStateContract string
- const stateObservation commandStateContract="observation"
- type commandResultContract string
- const resultObservation commandResultContract="observation"
+ const availableObservation feature.AvailabilityID="observation"
+ const stateObservation feature.StateID="observation"
+ const resultObservation feature.ResultID="observation"
  `
 	dispatcher := `package app
  func buildFormalCommandRoutes()map[commandHandler]commandRoute{return map[commandHandler]commandRoute{
- handleAction:typedCommandRoute(workspaceCommand,[]commandResultContract{resultRepository},(*App).resolveWorkspace,(*App).newWorkspaceExecution,(*App).applyWorkspace,applicationInvocation[workspaceIntent]),
- handleQuery:{results:[]commandResultContract{resultObservation},accepts:commandIDs("demo.new"),query:func(a *App,before Snapshot,args arguments)(any,*cmdkernel.Error){return before,nil}},
+ handleAction:typedCommandRoute(workspaceCommand,[]feature.ResultID{resultRepository},(*App).resolveWorkspace,(*App).newWorkspaceExecution,(*App).applyWorkspace,applicationInvocation[workspaceIntent]),
+ handleQuery:{results:[]feature.ResultID{resultObservation},accepts:commandIDs("demo.new"),query:func(a *App,before Snapshot,args arguments)(any,*cmdkernel.Error){return before,nil}},
  }}
  `
 	for _, source := range []string{
@@ -2086,8 +2082,7 @@ func TestRegisteredTargetAndInverseContractsCannotBeOmittedOrReclassified(t *tes
 	registry := `package app
 type commandHandler string
 const handleQuery commandHandler="query:ui.state"
-type commandAdmission string
-const admitForeground commandAdmission="foreground"
+const admitForeground feature.Admission="foreground"
 type commandUndo string
 const undoNone commandUndo="none"
 const undoFavorite commandUndo="favorite"

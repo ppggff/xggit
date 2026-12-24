@@ -12,6 +12,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/commanddefs"
 	"xggit/internal/commandview"
+	"xggit/internal/feature"
 )
 
 type commandFrame struct {
@@ -316,7 +317,7 @@ func (a *App) projectCommandLibrary(c *ui.Context, f *commandFrame, values *comm
 	}
 	values.Library = lib
 }
-func commandParameterInformation(parameters []UIParameter, depth int) []commandview.Line {
+func commandParameterInformation(parameters []feature.Parameter, depth int) []commandview.Line {
 	lines := []commandview.Line{}
 	for _, parameter := range parameters {
 		name := parameter.Name + " · " + parameter.Type

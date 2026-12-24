@@ -208,12 +208,12 @@
     },
     "internal/app/message_commands.go:*App.loadMessageIntent": {
       "kind": "execution",
-      "digest": "d2277da71008d319b74729b766e9f6bcc84ebc9f8e3e77d513b0ed840cb08d6d",
+      "digest": "1c7ee71e7387e6397ba0cc47073bea64b640d9c2a78b6f2be45b8fa45864fe6b",
       "reason": "复核原消息面板会话及状态后发布补全内容，按原命令关闭来源面板。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。"
     },
     "internal/app/message_commands.go:*App.messageIntent": {
       "kind": "execution",
-      "digest": "16b36c7e6ced3542c8c513a4fdede73caa4e8ae5df0bfe566e9e632a1d7c68b3",
+      "digest": "00f490a2268ee50fec95c58eed8f4fbe324343a90f4a9e4e222aec0d66ce751f",
       "reason": "克隆父提交并冻结面板快照，只由正式辅助命令提交回调变更消息面板。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。"
     },
     "internal/app/page_creation_commands.go:*App.preparePageCreation": {
@@ -377,7 +377,7 @@
       "reason": "保留打开时的描述范围，选择回调用相同范围和选项键提交有限意图。失效范围丢弃。"
     },
     "internal/app/shell_notices.go:*App.resolveNoticeHistory": {
-      "digest": "334372603785d2f82a69019b23ee9f89c7a6318dc51ea9c9ca445318d35e0d67",
+      "digest": "43e824763d2b8e49713d8b7e29aaa801b7cd1f61719c07a05e53c80b5a58430c",
       "kind": "command-entry",
       "reason": "Prepares an application-owned guarded history read or clear; only read entries are removed and source diagnostics are preserved. 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。"
     },
@@ -407,7 +407,7 @@
       "reason": "Uses a versioned native scroll request plus one scheduled repaint for the temporary row overlay."
     },
     "internal/app/settings_draft_commands.go:*App.resolveSettingsNavigation": {
-      "digest": "24b3c5bf6b683491f2f157118ed44d329ba9fd0763c5d0bf8cf53443d7e7bee1",
+      "digest": "f41a1d970c96a827bdae8256a5c2c98150872c872f1b00171e13bfc31606704f",
       "kind": "command-entry",
       "reason": "Prepares exclusive search, category or reveal intents; stable field IDs resolve to original categories, and only reading state may change alongside navigation. 旧 wrap 定位映射到当前的新页 Diff 开关。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。"
     },
@@ -562,9 +562,9 @@
       "reason": "统一管理对话框：Dismisses both open sections through existing formal close commands and stops on failure."
     },
     "internal/app/app.go:Run": {
-      "digest": "ac02b00be080470db3bd0fece0acd488540da925f9d7d0ea9178423fb595bce8",
+      "digest": "7db3159cd3906224ce1181e64cfd75064cc207d71b0bb55c1c0a9c760e3d8eb6",
       "kind": "lifecycle",
-      "reason": "Todo/comment phase A: Open/close isolated collaboration store with application lifetime; prevent normal close while failed-save draft candidates remain. 按导航顺序只读枚举仓库和页面，任务仍归原实例。 应用退出时取消页面所属的行数统计。 窗口启动后启动独立的自动检查定时器，关闭窗口时停止旧计时器。恢复面板仍只安装保存状态。 启动时读取正在运行的应用包发布说明，安装原生关于菜单和系统链接服务。 关闭窗口时取消当前比较历史只读任务，发布仍校验已打开页面和比较目标。 挂载带固定缩放命令的原生视图菜单，现有窗口与工作区启动顺序保持。 将原系统浏览器服务安装到应用，供关于和 SSH 说明共用。启动或恢复时不发起交接。 关闭时撤销定位定时器，已入队回调按原身份丢弃。 窗口关闭时停止头像读取，不改变退出保存的顺序。"
+      "reason": "Todo/comment phase A: Open/close isolated collaboration store with application lifetime; prevent normal close while failed-save draft candidates remain. 按导航顺序只读枚举仓库和页面，任务仍归原实例。 应用退出时取消页面所属的行数统计。 窗口启动后启动独立的自动检查定时器，关闭窗口时停止旧计时器。恢复面板仍只安装保存状态。 启动时读取正在运行的应用包发布说明，安装原生关于菜单和系统链接服务。 关闭窗口时取消当前比较历史只读任务，发布仍校验已打开页面和比较目标。 挂载带固定缩放命令的原生视图菜单，现有窗口与工作区启动顺序保持。 将原系统浏览器服务安装到应用，供关于和 SSH 说明共用。启动或恢复时不发起交接。 关闭时撤销定位定时器，已入队回调按原身份丢弃。 窗口关闭时停止头像读取，不改变退出保存的顺序。 发布说明改为启动时建立 about.State，读取位置和次数不变。"
     },
     "internal/app/auxiliary_commands.go:*App.coordinatePanelClose": {
       "digest": "04d05878b492e6096ae5e59ccceaecba309fd36764bc501f8a093724d727b11e",
@@ -572,9 +572,9 @@
       "reason": "H3a：只解析既有panel.close计划并交显式原执行发布；错误结算同一根，不从ambient active借执行。"
     },
     "internal/app/auxiliary_commands.go:auxiliaryCommand": {
-      "digest": "49f750d9d8d973479becb205d8c84624bec7073d7fc6b09d52bbf9910bc97649",
+      "digest": "9f1889394e45c89bb21b50f389bf08b3295d8062082e4659b9ac8ec571aca64c",
       "kind": "execution",
-      "reason": "D5正式重启：将app.restart关联明确专用计划，旧helper与旧分派已删；集中注册归并仍待F，不因该入口改类宣称整体完成。 2026-11-12：仅移除settings.edit/activity.panel旧辅助分派资格，两者有独立正式typed工厂。 Admits the new notification history intent on the existing auxiliary execution route. 第 5 步：登记标记设置和清除的正式辅助执行。两端共用 clear，状态归当前运行。 登记 about.link 并转入原辅助执行，其中 app.about 由受限面板打开域登记。 将 repo.ssh.help 加入正式辅助命令分派。 登记 repo.browse 的原辅助执行路线。 通用辅助路由不再接受 repo.browse，命令由唯一的专用声明接纳。 将 automation.report 列入既有辅助路线，未添加对外执行入口。"
+      "reason": "D5正式重启：将app.restart关联明确专用计划，旧helper与旧分派已删；集中注册归并仍待F，不因该入口改类宣称整体完成。 2026-11-12：仅移除settings.edit/activity.panel旧辅助分派资格，两者有独立正式typed工厂。 Admits the new notification history intent on the existing auxiliary execution route. 第 5 步：登记标记设置和清除的正式辅助执行。两端共用 clear，状态归当前运行。 登记 about.link 并转入原辅助执行，其中 app.about 由受限面板打开域登记。 将 repo.ssh.help 加入正式辅助命令分派。 登记 repo.browse 的原辅助执行路线。 通用辅助路由不再接受 repo.browse，命令由唯一的专用声明接纳。 将 automation.report 列入既有辅助路线，未添加对外执行入口。 about.link 不再属于辅助路线，由功能登记接纳。"
     },
     "internal/app/command_definition_commands.go:definitionCommand": {
       "digest": "bd30217234aa2a567c4ba71198c48c8048184a362f45f77e302f7cad6bcd1da2",
@@ -757,9 +757,9 @@
       "reason": "先核对当前渲染主题与所属应用的一致性，沿用原有预览优先级和控件角色。只读当前配色，缺失或无效值沿用基础主题，不保存颜色表或发布操作。"
     },
     "internal/app/ui_command_execution.go:*App.executeUICommand": {
-      "digest": "ad3def612f175fd4e42a00b0286602ca4e09dff1c41fa7661c02e264b5f5e571",
+      "digest": "4534e9c70842ec06fea5751ea4c11b00a8f44e2702bd678dfc16169b27b760dc",
       "kind": "execution",
-      "reason": "正式路由准备原执行。无窗口下文件或历史选择在命令根结束后投递已登记任务，返回最终状态令牌。 传递调度器内部来源位到同一个命令准备流程。来源位不从 JSON 解码，保留原准入、任务与事实发布。 变更命令结算后依据当前页面协调定位，涵盖取消筛选和切换页面。只读查询和拒绝的请求不调度。 2026-12-24：执行对象的方法和字段随内核改名，合同、取消、收尾的先后不变；拒绝时的错误写明字段名。 2026-12-24：所属组合命令按类型附加，关闭来源面板的标志改名为 dismissSource，判断同步读取的两个目标改用取值函数。准入、执行和收尾的先后不变。 2026-12-24：结果改由 executionResult 取得，内容不变。"
+      "reason": "正式路由准备原执行。无窗口下文件或历史选择在命令根结束后投递已登记任务，返回最终状态令牌。 传递调度器内部来源位到同一个命令准备流程。来源位不从 JSON 解码，保留原准入、任务与事实发布。 变更命令结算后依据当前页面协调定位，涵盖取消筛选和切换页面。只读查询和拒绝的请求不调度。 2026-12-24：执行对象的方法和字段随内核改名，合同、取消、收尾的先后不变；拒绝时的错误写明字段名。 2026-12-24：所属组合命令按类型附加，关闭来源面板的标志改名为 dismissSource，判断同步读取的两个目标改用取值函数。准入、执行和收尾的先后不变。 2026-12-24：结果改由 executionResult 取得，内容不变。 只有准入方法和拒绝错误改名，错误码和文字的取法不变。"
     },
     "internal/app/ui_command_execution.go:*App.trackUICommandTask": {
       "digest": "0caf9c7173c5262e26aea6f6c9d1c12a0d32861ba35b3d5b1565681b2d34855a",
@@ -802,9 +802,9 @@
       "reason": "对本帧隐藏的 Markdown 释放派生位图，原工作区读姿捕获和检查点仍在 UI 线程。 七个阅读组件经 readingMount 释放本帧未绘制的场景，正文和文件树仅在实际释放时清除附属状态。"
     },
     "internal/app/auxiliary_commands.go:*App.applyAuxiliary": {
-      "digest": "d7dd3c625f9f118f0a78484f5c49c6a1223933d73d6a483fa4d7f784e6c8a3b1",
+      "digest": "31a8f7d541cd96e7092480fa98b20cf3009454ef30026829206f6758d8565d4f",
       "kind": "execution",
-      "reason": "H3a：主发布成功后才沿显式原执行关闭命令来源；验证/保存失败保留来源面板，无新关闭根。专属领域处理合同保持。 关于链接仅转入专用执行准备与守卫，浏览器交接在实际收据之前完成。 SSH 说明在原运行执行内转入专用会话守卫和实际浏览器交接。消息摘要沿原辅助命令补读，成功发布后再关闭命令来源。 2026-12-24：逐项核对：辅助面板改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。"
+      "reason": "H3a：主发布成功后才沿显式原执行关闭命令来源；验证/保存失败保留来源面板，无新关闭根。专属领域处理合同保持。 关于链接仅转入专用执行准备与守卫，浏览器交接在实际收据之前完成。 SSH 说明在原运行执行内转入专用会话守卫和实际浏览器交接。消息摘要沿原辅助命令补读，成功发布后再关闭命令来源。 2026-12-24：逐项核对：辅助面板改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。 about.link 改由自己的功能路线执行，这里的分支删除；其余只改事实类型的名字。"
     },
     "internal/app/auxiliary_commands.go:*App.publishAuxiliary": {
       "digest": "ca2537de26fb32a17384162455b47187ba2dc4a9db09f04aed3f5238e00b97d9",
@@ -812,9 +812,9 @@
       "reason": "H3a：先校验原执行/内核身份和终态，再验证、保存及唯一kernel commit；删除无执行swap兜底，缺kind/swap明确失败。专属日志/目录仍显式透传原根。 2026-11-12：仅将原commitGuard中的token计算替换为轻量观察，原swap/guard/效果保持。"
     },
     "internal/app/auxiliary_commands.go:*App.resolveAuxiliary": {
-      "digest": "40b25e3de3a43e1dfee6cd12f68196df3009291bc0cc75349179d5f5141c6c55",
+      "digest": "2e629b136cd2e91f22905cdc1ac03296da16c19dcfc174d5505a94d0f773b320",
       "kind": "execution",
-      "reason": "通知关闭必须带原身份。沿现有面板关闭的准备及实际收据提交，只隐藏对应消息。历史、故障和任务均保留。旧导出关闭目标保持。 2026-11-12：删除设置草稿及活动面板旧分支，其余解析、目标校验和发布保持。 F1 2026-11-14: Bind command-form page incarnation only after explicit form selection or target edit; existing formal form publication remains owner. Resolves history intent as application-owned, and records an exported notice as read on its targeted dismissal. 第 5 步：AI 标记仅从已鉴权的运行时计划设置，本地清除解析原页、组和修订。沿用 auxiliary 发布，不恢复临时组。 关于关闭沿原面板发布并更新代次，有令牌时校验当前打开实例；固定外部链接转入专用准备。 SSH 说明在现有关闭检查后捕获打开中的 SSH 面板实例，不读取连接凭据。 将浏览交给专用准备器，捕获原会话和目标。 移出 repo.browse 的参数分派，原有辅助面板和命令的验证与提交保持原路径。 快速跳转只在原 panel.close 提交成功时解绑仓库。候选激活仍随原执行协调关闭，已有查询和选择保留。 automation.report 限定在当前连接设置会话，预览只记姿态，清空需已展开，原执行不保存报告正文。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。"
+      "reason": "通知关闭必须带原身份。沿现有面板关闭的准备及实际收据提交，只隐藏对应消息。历史、故障和任务均保留。旧导出关闭目标保持。 2026-11-12：删除设置草稿及活动面板旧分支，其余解析、目标校验和发布保持。 F1 2026-11-14: Bind command-form page incarnation only after explicit form selection or target edit; existing formal form publication remains owner. Resolves history intent as application-owned, and records an exported notice as read on its targeted dismissal. 第 5 步：AI 标记仅从已鉴权的运行时计划设置，本地清除解析原页、组和修订。沿用 auxiliary 发布，不恢复临时组。 关于关闭沿原面板发布并更新代次，有令牌时校验当前打开实例；固定外部链接转入专用准备。 SSH 说明在现有关闭检查后捕获打开中的 SSH 面板实例，不读取连接凭据。 将浏览交给专用准备器，捕获原会话和目标。 移出 repo.browse 的参数分派，原有辅助面板和命令的验证与提交保持原路径。 快速跳转只在原 panel.close 提交成功时解绑仓库。候选激活仍随原执行协调关闭，已有查询和选择保留。 automation.report 限定在当前连接设置会话，预览只记姿态，清空需已展开，原执行不保存报告正文。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。 删除 about.link 分支；关闭关于面板改为换上 WithOpen(false) 的新值，会话和清除失败提示不变；其余只改名。"
     },
     "internal/cmdkernel/execution.go:*Execution.CommitGuard": {
       "digest": "de371265f598177ec26fdfcd0ce8b83630c0eeee513ccebeda57b996ad0334d5",
@@ -837,7 +837,7 @@
       "reason": "B6: optional source-page close under captured owner guard and session/filter check; commits into original search root, no new operation. 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 2026-12-24：呈现设置事实改为按登记的种类读写，内容、条件和先后不变。"
     },
     "internal/app/panel_coordination.go:*App.coordinateCommittedPanels": {
-      "digest": "265ba05d8ea4a6ff4c6b14b456ffdf0ba6e7dd2ef0cba569aa169fd2cd70aeab",
+      "digest": "6342860d8310e57193608bc39416ade4077fdd9999f2ac13d67ee09207fc58d1",
       "kind": "execution",
       "reason": "H7：新增原SSH完成协调入口，只有实际匹配目标安装/激活/worktree-applied与主阅读成功才保存/关闭；重入保护及原guard保持，不创建附带用户根。 2026-12-24：逐项核对：面板协调、主题导入、导出改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：辅助面板、日志面板、正文结果事实改为按登记的种类读写，内容、条件和先后不变。"
     },
@@ -972,7 +972,7 @@
       "reason": "H17: Reads applied page context/full and detached canonical revealed ranges; native scroll/focus is excluded from semantic expansion state."
     },
     "internal/app/read_lifecycle.go:*App.newReadLifecycleExecution": {
-      "digest": "470ee0535e0e33564c4f4331606eb86d14fd571d6277fd1ef9ee827ce4e1d314",
+      "digest": "7fbb8f6590039195dfe8763481a4759aaf0e72412c75e29d3465c1567c7c0b1c",
       "kind": "execution",
       "reason": "Keeps the original formal execution identity and releases the captured comment target on every terminal outcome. 2026-12-24：准备好的目标改存执行的唯一目标字段，合同、守卫和收尾不变。 2026-12-24：各类读取的目标事实逐项改为登记的写法，消息和提交图两处成对赋值拆成两句，每个分支设置的事实不变。 执行改由 cmdexec.New 建立，交入同一个读取目标，之后不能替换；内核、结果和收尾不变。"
     },
@@ -1007,7 +1007,7 @@
       "reason": "H25：只原结果/内容代次/展开选择形成意图token，删除原SDK Buffer/Version，无分派兜底。"
     },
     "internal/app/command_output_commands.go:*App.resolveCommandOutput": {
-      "digest": "a102f76aa7f80ffbc7e91a7dbac095deac8ba1b76744ae6e695daab428549e68",
+      "digest": "bab3ec00156a99d60f72850232a81376ddf6adf194bd7c439b12847e3c4eff39",
       "kind": "execution",
       "reason": "H25：最后原生pose有限捕获，原结果与完整Reading守卫，准备不可变预览/完整索引并同根交换唯一outputReading；旧NativeDocument/RestoreReading删除。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。"
     },
@@ -1087,9 +1087,9 @@
       "reason": "H10：终态除原日志Store外同时释放operations source Store；计划/原闭包照原规则释放，运行身份不保存。 2026-11-12：仅将重启释放后的AfterToken计算替换为等价轻量观察，任务和资源释放不变。命令终态解除消息读取对仓库、页面及提交的引用。 更新检查的终态清理改由 ReleaseCheck 完成：只在仍为当前检查时清除当前引用，并清空 manager、backend 和 scope。其余释放顺序不变。 恢复定位的终态清理改由 ReleaseReveal 完成，只在仍为当前请求时清除当前引用，并清空 manager、backend 和 scope。 安装的终态清理改由 ReleaseInstall 完成。只有它是当前安装且 manager 未被替换时才清除安装标志，与原条件相同。 2026-12-24：准备好的目标改存执行的唯一目标字段，合同、守卫和收尾不变。 执行改由 cmdexec.New 建立，交入同一个辅助状态目标，之后不能替换；内核、结果和收尾不变。"
     },
     "internal/app/auxiliary_commands.go:*App.panelAux": {
-      "digest": "61908148261073c6209a73d6590acdb42b365ae8cb56881a5c9dfad52a06b160",
+      "digest": "a482074a153eb0afa758c27fb7efc1a25160f565e29b2208ec579c84a77bd2f1",
       "kind": "command-entry",
-      "reason": "通知关闭目标为当前运行、未过期且实际可见的通知身份，读取不变更通知或故障。 统一管理对话框：Settings auxiliary facts carry the selected management destination, fenced by the existing form session. 关于面板的可见性和代次与其他面板分开投影。 2026-12-24：辅助面板事实的类型移回应用包，计算不变。"
+      "reason": "通知关闭目标为当前运行、未过期且实际可见的通知身份，读取不变更通知或故障。 统一管理对话框：Settings auxiliary facts carry the selected management destination, fenced by the existing form session. 关于面板的可见性和代次与其他面板分开投影。 2026-12-24：辅助面板事实的类型移回应用包，计算不变。 关于面板的打开和会话改从 about.State 读取；其余只改名。"
     },
     "internal/app/diagnostic_detail.go:diagnosticCommand": {
       "digest": "c11984049c6436531377bd4b03d215e2d23636e4353c487143d016ee349eb36d",
@@ -1097,17 +1097,17 @@
       "reason": "B3 anchor expansion: unchanged pure display predicate deciding which diagnostic detail sections expose a command; no execution or state mutation."
     },
     "internal/app/panel_open_commands.go:*App.applyPanelOpen": {
-      "digest": "66539a036141302aefe925278a105982a9355816dade31d29e7c3fdb57a14d73",
+      "digest": "4615054d453f052a29a7072eb566aeefd959fdc8361586fbed1044277b0c1fe4",
       "kind": "command-entry",
-      "reason": "H14：原commands打开执行中的版本文件query焦点延迟请求推进serial，保持已加载picker返回焦点；不是恢复重放或UI自行业务写入。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 统一管理对话框：Selects management destination within formal settings publication; does not reset an open settings draft. 关于只发布自身可见性和代次及清除上次链接错误，保留原面板和草稿。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。"
+      "reason": "H14：原commands打开执行中的版本文件query焦点延迟请求推进serial，保持已加载picker返回焦点；不是恢复重放或UI自行业务写入。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 统一管理对话框：Selects management destination within formal settings publication; does not reset an open settings draft. 关于只发布自身可见性和代次及清除上次链接错误，保留原面板和草稿。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。 打开关于面板改为换上 WithOpen(true) 的新值，会话和清除失败提示不变；其余只改名。"
     },
     "internal/app/panel_open_commands.go:*App.panelOpenKey": {
-      "digest": "c4789d5ce78be303ea9b102d5766b35fa2c9d90a0e484b2f38b6cb6d3bee9b96",
+      "digest": "54c015de9cecb6dee4b8caf0d2e746aca8cad492a2e5f07370d9966b25cbfd28",
       "kind": "command-entry",
       "reason": "H10：检查记录命令的计划同时核原Store实例及当前一致性，沿原panel session/key守卫防ABA。 2026-12-24：辅助面板事实的类型移回应用包，计算不变。"
     },
     "internal/app/panel_open_commands.go:*App.resolvePanelOpen": {
-      "digest": "0da68065fd70e3656c87144b76acadfe55d580b0f0ed7ae401c55b0d0be8d335",
+      "digest": "e037eb2d585ddae699b6210589e6568f9d99f1594c9e23756d5871d2f38d7a9f",
       "kind": "command-entry",
       "reason": "设置只接受设置与草稿，客户端授权分类不再可打开。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。"
     },
@@ -1397,7 +1397,7 @@
       "reason": "深拷贝已校验定义并补基础默认，构造新预览草稿和设置返回标志；不改输入颜色map，不应用/持久化，不接收回调/存储/UI能力。"
     },
     "internal/app/navigation_input_commands.go:*App.resolveNavigatorInput": {
-      "digest": "537a9c9f9156ff5ab800cfeabb5ee265ae302c2180a3566d777f41989026d9b1",
+      "digest": "6483cbb0307d81599fe0e573ef521f5562d6445884592d2fd1b8fbfedd26ab86",
       "kind": "execution",
       "reason": "H13：正式 open/input/select 持有查询、分类、请求选择和 focus/reveal 版本。打开时只构建首屏所需的提交候选，查询或选择提交分类时按原版本校验同步扩展候选。控件和 CLI 共用命令，下发回执前完成排名。 输入命令把不可变的普通提交快照带入准备副本，按原令牌校验，仅与同批来源、结果和选择一并安装。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。"
     },
@@ -1527,7 +1527,7 @@
       "reason": "只观察私有快照计数与派生的有限结果，返回独立候选值，不返回底层路径表或发起读取。"
     },
     "internal/app/version_files_commands.go:versionFileCommandDefinitions": {
-      "digest": "9a3740e2d9ed6aac5cadde99bd8508c4ff56858351faae28d6e15312392cbd76",
+      "digest": "18758a37ee0f0083447e6052267829396b80e2e23dee44a57c75ac6beead2eb6",
       "kind": "execution",
       "reason": "G2b2b：八项逐项关联真实versionFiles状态/保存恢复及reading结果；非通用navigator归属，候选、激活与取消原目标保持。 打开接受可选版本草稿及仓库、工作区目标，正式处理器和状态合同保持一致。"
     },
@@ -1722,7 +1722,7 @@
       "reason": "应用级正式root冻结目标候选/Endpoint及Binding，任务归属独立于前台仓库；终态释放独立草稿/绑定/候选配置。 2026-12-24：准备好的目标改存执行的唯一目标字段，合同、守卫和收尾不变。 2026-12-24：执行配置事实改为按登记的种类读写，内容、条件和先后不变。 执行改由 cmdexec.New 建立，交入同一个执行设置目标，之后不能替换；内核、结果和收尾不变。"
     },
     "internal/app/execution_configuration_commands.go:*App.publishExecutionConfiguration": {
-      "digest": "cc48909708f9f1a928d9154e6f650d264f97157b672fe70300835bdc8021173b",
+      "digest": "1f9dfedeab6ea5724388d86352ceea99b88167b98ec019b46fe348ff43e0174b",
       "kind": "execution",
       "reason": "G2b2b：git/ssh探测与settings/catalog实际事实保持分步；保存前预检必要kind，避免合同拒绝导致磁盘/内存分裂，部分保存真实前缀保持。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 保存设置成功后，在同一次发布中先用旧默认值固定既有页面，再安装候选偏好。 2026-12-24：逐项核对：执行配置改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：执行配置、辅助面板、仓库目录事实改为按登记的种类读写，内容、条件和先后不变。"
     },
@@ -1767,7 +1767,7 @@
       "reason": "纯目录数据只修改应用默认执行profile并完整Validate，保留仓库/连接/显式执行配置；正式处理器执行CAS持久化，不承载旧用户执行。"
     },
     "internal/app/catalog_commands.go:catalogCommandDefinitions": {
-      "digest": "bec0d00ccc6040f7fea367ce69c6e5f2841c8c18c12a16908b720929aede5a8f",
+      "digest": "b09fd967c96acf5685b7e503e96e99faa5590ff60d276595e2c291f7bd6d2fce",
       "kind": "execution",
       "reason": "catalog.edit 新增可选 CLI 别名字段，仍使用目录写入合同。"
     },
@@ -1802,7 +1802,7 @@
       "reason": "独立目录快照转换成纯排序数据，catalogstate返回IDs；不向纯域提供store/执行能力，无写入副作用。"
     },
     "internal/app/catalog_panel_commands.go:*App.applyCatalogPanel": {
-      "digest": "a25c014cf4739676a0db6b7302284ba694192d845c15e32fd6d5bed649b84dee",
+      "digest": "1cb271291d5948db8ceab3e156923331117d5ff2328e36604376bf0b50e74017",
       "kind": "execution",
       "reason": "H3a：正式目录发布后的三个附带关闭均显式携带原e；原CAS/epoch/任务释放保持，不借当前active。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 统一管理对话框：Catalog selection publishes shared-dialog focus together with existing catalog facts; no repository mutation. 2026-12-24：仓库目录、辅助面板、任务事实改为按登记的种类读写，内容、条件和先后不变。"
     },
@@ -1837,7 +1837,7 @@
       "reason": "只释放准备时fromPanel且具体generation匹配的目录任务，保护替换任务和应用级任务；仍同原执行。"
     },
     "internal/app/catalog_panel_commands.go:*App.resolveCatalogPanel": {
-      "digest": "a8899cd8cb86e7fce3b7077f5a0d5cd3069bcf6e2517a674911c0727b9a41db3",
+      "digest": "21e02a04b4be8c0ff484cfa79be8297ade5213214d5efd21fae95ab898ee1019",
       "kind": "execution",
       "reason": "五项正式目标与独立计划；显式选择保留原alias用于读取草稿/输入键迁移，但同Source已有canonical时保持其权威，不由选择覆盖当前草稿；Sort目标/revision明确。 统一管理对话框：Opening catalog from the shared dialog keeps original detached prepared catalog state and unrelated modal guards. 2026-12-24：辅助面板、仓库目录事实改为按登记的种类读写，内容、条件和先后不变。"
     },
@@ -1847,7 +1847,7 @@
       "reason": "准确五ID清单，无前缀fallback；catalog.open/filter/select/section/profile.select旧switch对应分支均删除。"
     },
     "internal/app/catalog_panel_commands.go:catalogPanelFact": {
-      "digest": "360930aa97c240d555b65573b39676a73c018b20d32450313f44a92a2a67d494",
+      "digest": "efaab56531789067e00c61994d68d5b9c125c4bae8add7177ff246cc59b6b31c",
       "kind": "execution",
       "reason": "实际准备的面板业务状态/草稿key、Mode/区域/仓库与profile选择及epoch，不以全UI变化摘要代业务效果。 2026-12-24：辅助面板事实的类型移回应用包，计算不变。"
     },
@@ -1892,7 +1892,7 @@
       "reason": "D2b3: 原草稿类型/目标存在性检查迁入唯一正式草稿准备；未知类型/目标失败，原文/default/save保持。 H1场景复核：显式共享配置owner变化使旧native场景失效，当前配置连续输入不变native身份，仍原profile.draft正式发布。"
     },
     "internal/app/profile_commands.go:profileCommandDefinitions": {
-      "digest": "484d5e627cce5265e2f3f5f5ec2835c66276d1daedb7028d27b3b64004e20dfe",
+      "digest": "9e8ea73219f04d9d91ecf76dff262287869301f10c9e7da2dec9d9f3a863df4b",
       "kind": "execution",
       "reason": "G2b2b：连接/执行/来源管理逐项显式合同，唯一Store/冻结Binding/草稿/保存失败保持；未扩权限。"
     },
@@ -1957,7 +1957,7 @@
       "reason": "应用级正式root关联候选配置/目录revision、冻结Binding及请求围栏，终态释放Store、maps、绑定步骤与候选内容。 2026-12-24：准备好的目标改存执行的唯一目标字段，合同、守卫和收尾不变。 2026-12-24：仓库目录、连接配置事实改为按登记的种类读写，内容、条件和先后不变。 执行改由 cmdexec.New 建立，交入同一个共享资料目标，之后不能替换；内核、结果和收尾不变。"
     },
     "internal/app/shared_profile_commands.go:*App.publishSharedProfile": {
-      "digest": "5705e5f5f501c99b54e985e2e343a303256c14ee49e43b6b1d23322fe3b18d9c",
+      "digest": "e4f184f0495ef9fca64e0136c674cbfb9f76b08c2bf6eb39038830ec0ba35d87",
       "kind": "execution",
       "reason": "全部必要验证成功才CAS保存准备目录；保存失败保留真实探测前缀/原草稿并明确失败。实际持久/目标草稿清理逐项effect，无变化不伪造收据。 H1场景复核：实际保存/删除自己的配置草稿时失效原生inputSession，避免旧值候选写入新基线/新配置；不新增持久字段。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 2026-12-24：逐项核对：连接配置改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：仓库目录、连接配置、辅助面板事实改为按登记的种类读写，内容、条件和先后不变。"
     },
@@ -2277,7 +2277,7 @@
       "reason": "D2b2W: 只在实际Git验证之后准备脱离Store的RegisterObserved候选；保留省略元数据/默认profile/别名有效配置，不使用ImportLegacy大桥，不保存。"
     },
     "internal/app/catalog_write_commands.go:*App.publishCatalogWrite": {
-      "digest": "519febf5774d2b4857c3a52a6d74c448701506bedf22ea6b4436c7908018f7c9",
+      "digest": "200b45e97260c7e469d1eeed2e5437eef2038fd878307890c0df7f904f470267",
       "kind": "execution",
       "reason": "D2b2W: 验证精确目标及实际validated事实，先目录CAS再真实字段效果与可拥有草稿交换；保存前冻结任务guard避免自增revision抹掉收据，失败保持原模型/草稿。 H1场景复核：成功保存并清理自己拥有的目录草稿时失效原生场景，旧pending文本不能写入新已保存基线。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。"
     },
@@ -2427,7 +2427,7 @@
       "reason": "D2b3: 结果只镜像本root实际必需阅读完成数，不以处理器调用或安装当正文成功；无新命令根。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。"
     },
     "internal/app/catalog_source_execution.go:*App.installCatalogSource": {
-      "digest": "5ed79739c370b7e2e5b9b10b76b80be0c18898dcbef57eef7f85f5c98fdd6d83",
+      "digest": "b3857809203872c850ae9bc4575ddce6ca125fab9771818d1e14ad31a7eaf91e",
       "kind": "execution",
       "reason": "安装准备好的来源集合与选择，保留同一前台实例的输入。 来源持久化及原执行校验通过后一次安装已准备的页面和仓库顺序，同工作树只更新相应页的 Git 描述。 2026-12-23：来源切换后的阅读用 awaitRestore 写入，读取仍由后续重载任务启动。 2026-12-23：写入存档后仍清掉已选中未读完的标记，字段移到详情等待目标，不启动读取。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：读取过程、辅助面板事实改为按登记的种类读写，内容、条件和先后不变。"
     },
@@ -2467,7 +2467,7 @@
       "reason": "H24：查找准入观察唯一detailReading与已加载不可变Text，不再通过Core native editor推断状态；旧ID准入语义保持。"
     },
     "internal/app/diagnostic_commands.go:diagnosticCommandDefinitions": {
-      "digest": "34ecf6778232ae9080acfc3b78e898a1f48208bb0293a7dedfbbf22cf2b58a19",
+      "digest": "e739fb3ca390c291fc44351c41173afa6f75cab6392720670932b8595b8c0517",
       "kind": "execution",
       "reason": "G2b2b：各日志读取/控制/阅读/复制导出/取消明确状态和结果合同，panel及原根附带效果核对。"
     },
@@ -2567,7 +2567,7 @@
       "reason": "D3b准备：共享的纯值筛选默认计算，不接收Store、UI、闭包或执行器，保留其它阅读/运行身份。"
     },
     "internal/app/log_read_commands.go:*App.applyDiagnosticRead": {
-      "digest": "70ef47109a97b91e61fa2175751e5a4458ccb9ae0e00901ef15d8eeddbb96882",
+      "digest": "ed19f089ce738d8bc784234dd8078c9f67b2f43b719206b1fb679e7c3df007b7",
       "kind": "execution",
       "reason": "H3a：实际控制台打开成功后commands/activity/operations关闭显式原e；独立轮询仍归日志scene，不创建读取用户根。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 2026-12-24：日志面板、辅助面板事实改为按登记的种类读写，内容、条件和先后不变。"
     },
@@ -2637,12 +2637,12 @@
       "reason": "D3b-read: 快照安装后的独立system读取捕获原Store/config/lifetime；不准备/执行用户命令，无diagnostic采集任务根，结果按原scope安装。"
     },
     "internal/app/operation_commands.go:*App.resolveOperationControl": {
-      "digest": "f4f012ddbcac9cc89d20f8e12222adb24f3552d2160b94c68c138805f2ee2dc9",
+      "digest": "d357f9d5ea81f54cd750404f70f7c7bf5b213c7b8ea3ec1ac0398ce19c2ac93d",
       "kind": "execution",
       "reason": "H10：正式filter/select/clear固定原Store/session/open/controlKey；clear仅原Store整体内存清空，异步保存失败另显示；诊断冻结原记录run/task及来源守卫。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。"
     },
     "internal/app/operation_commands.go:operationCommandDefinitions": {
-      "digest": "51c600f718dadc9b58b3b1e2573e9ad53b5dcda60f799c988e06150d87e406b9",
+      "digest": "e32c01407d8347eb8c5d3fed89f63ffc5d969844ef54fe156d4f0dc82419c29d",
       "kind": "execution",
       "reason": "G2b2b：真实历史控制与receipts只读query分别明确合同；记录仍只消费实际效果/终态。"
     },
@@ -3047,7 +3047,7 @@
       "reason": "D4: 精确两个稳定ID，无前缀/默认兼容兜底。"
     },
     "internal/app/titlebar_commands.go:toolbarUseEffect": {
-      "digest": "05e311b4141e3388d08224f896e9694b5fa95fd85cfe6a47369b550f3da683d1",
+      "digest": "888a890a81a771c3f00e85d4cd0f5a766e52f88a00f185bb7f6d039dff3b1129",
       "kind": "execution",
       "reason": "D4: 必须命令ID与七池的原面板相符，实际opened/refreshed及Visible/Open才承认；查询、关闭、错误前置和无效果处理器调用不学习。 2026-12-24：日志面板、辅助面板事实改为按登记的种类读写，内容、条件和先后不变。"
     },
@@ -4187,7 +4187,7 @@
       "reason": "H3b3b1：选择器入口显式接原e且先校验typed lifecycle/当前根/父任务，再开原生对话框；结果沿捕获原e打开，不另建根。 无路径打开沿原 repo.open 发布浏览面板，再读取本地一级目录。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。"
     },
     "internal/app/command_sequence_execution.go:*App.newSequenceFrame": {
-      "digest": "7bbfacdfa139fd060a9a7c52fdb42b0b3e0919c1251d3182085d557bc66320e0",
+      "digest": "d2de96ba54400ffd722902bd2544203bf14d950e1749dc181219ff72b97df5c4",
       "kind": "execution",
       "reason": "G2b2b：原编译计划根安装明确结果/sequence屏障合同后开始逻辑任务；子步骤原独立正式合同与真实完成前缀保持。 2026-12-24：组合命令的运行记录作为准备好的目标保存，执行、登记和收尾不变。 执行改由 cmdexec.New 建立，交入同一个组合命令的运行记录，之后不能替换；内核、结果和收尾不变。"
     },
@@ -4317,7 +4317,7 @@
       "reason": "G2a：新扩内核全文件门禁：必须ctx/稳定执行与命令身份、有效guard和同owner目标；捕获原Binding、深拷贝值，纯准入不取消其它业务。"
     },
     "internal/app/command_definition_commands.go:definitionCommandDefinitions": {
-      "digest": "2a57b385e808eb6686e3df221d3345e364f02b330dd6ecb35f383791d45a8a59",
+      "digest": "706859b4b2b65edaabf2a360ef2068acba81a599d547d4bc4ec948706c65e177",
       "kind": "execution",
       "reason": "G2b2b：十个操作及validate query逐项显式状态/结果/可用；Source/Reading/保存与编译运行分离。"
     },
@@ -4327,7 +4327,7 @@
       "reason": "G2b2b：参数/schema及新增合同所有嵌套容器脱离；正式函数能力仅私有路由字段，不进入UICommandSpec。"
     },
     "internal/app/command_registry.go:cloneRegisteredParameters": {
-      "digest": "0d7f85ce2f8441a9d69aacab63a60d55f422d674ad90a3b1d3e39724789c97fe",
+      "digest": "33749b4e2df43c28b18c0cf21e2996832ea9458845aa918c5864e15f6f837361",
       "kind": "execution",
       "reason": "G2b1：递归复制Parameters/Fields/Enum，单项和全目录均使用，保留nil与空值语义。"
     },
@@ -4357,7 +4357,7 @@
       "reason": "G2b1：启动前纯数据注册失败明确panic，尚未创建业务Store/用户现场；不会回旧默认执行。"
     },
     "internal/app/command_registry.go:registerCommands": {
-      "digest": "f628ec6d95ec673ec225df24ac06c9d0a35e9862d558eb22cf8e1e0efee61326",
+      "digest": "2d053cb8f62e69309962eb9abc32e3f843c9ddbb9ce5126188ced0b4d06596b0",
       "kind": "execution",
       "reason": "G2b2b：逐声明校验真实支持ID、实际路线/结果家族、async任务cap和完整状态合同；原参数/目标/逆向校验保持，缺失不发布注册。 2026-11-12：领域路由以自身请求类型校验声明，legacy继续原union；其余注册合同校验保留。"
     },
@@ -4367,42 +4367,42 @@
       "reason": "G2b1：校验静态稳定ID的非空点分段及允许字符，纯计算无运行状态或IO。"
     },
     "internal/app/command_registry.go:validateRegisteredParameters": {
-      "digest": "3c1e7353e24c6153273630039afa89dc718dafd41db0a960bfd54b19e04ef10b",
+      "digest": "cda0a443bba394656510acb9444805b5e96f37d1ba8029028fdc42a263721d47",
       "kind": "execution",
       "reason": "Unified Todo comment index 2026-11-14: Nested object command values validated recursively with declared fields; no runtime dispatch bypass."
     },
     "internal/app/content_commands.go:contentCommandDefinitions": {
-      "digest": "f4ee76514e4fc608f44703bbf8d12f6e2aa6f9aab4fc1def818b21e031a84fbe",
+      "digest": "75ef5d8e509f6fac945c70371e7461aeb6265cd2ff65dde113c4b5aa96711dd9",
       "kind": "execution",
       "reason": "G2b2b：六内容阅读声明显式纯内容可用、原文档状态/Reading与reader.changed合同，query和物理读取分离。"
     },
     "internal/app/history_selection_schema.go:historySelectionDefinition": {
-      "digest": "d2abb0c0cfb1b240e0725f5e9e79df72803624168fbeb87be1d0a0eb64800d35",
+      "digest": "9150a554a70b4dfb33f750beeba7bc5af4b32f2666665d16e64315678d112079",
       "kind": "execution",
       "reason": "G2b2b：选集声明完整状态/实际selection合同，必要读取cap与原集合/投影版本保持。"
     },
     "internal/app/page_creation_commands.go:pageCreationDefinitions": {
-      "digest": "3c43f5e27beca90045482a64e9514fb08fc3f9f9d93afa4a08efd4d56d543bcc",
+      "digest": "b5040608302de43b2506107c4dc2bce0cbe7a72c7c652739bcdf9cfbb299f9dd",
       "kind": "execution",
       "reason": "Unified Todo comment index 2026-11-14: comment.locate joins explicit page-creation declaration and lifecycle routing; no direct UI mutations.身份搜索可提交原行 ID，由正式执行校验并解析，与直接提交查询共用路由。"
     },
     "internal/app/result_selection.go:resultSelectionDefinition": {
-      "digest": "f00e2fbd99afedccc3a33dbb63b29e8f373d448f14ba6805e63a8c600a4482fe",
+      "digest": "39dbfe79e18deee669b76d3aad961fbfb1beef1d64578779c9cbd91fb428fd71",
       "kind": "execution",
       "reason": "G2b2b：search.select显式可用/历史状态/实际selection结果；原选择与跟读目标合同保持。"
     },
     "internal/app/ui_commands.go:buildCommandDefinitions": {
       "kind": "execution",
-      "digest": "a9061010f3ad15ccb9b0b475bc05fad4f5333646ef07d93805c938a22e14ef34",
-      "reason": "history.find 声明 set、clear、step，history.search 声明 set。沿用原页面准入、阅读或过滤发布和撤销合同。 注册 files.sort 及排序枚举、目录优先与原有页面和投影约束。 history.search 与 history.find 增加可选 scope=effective、join=and/or，定位补充 append、replace，命令 ID、所有权、撤销和结果合同不变。 2026-12-23：四条 files.* 的定义移到各自函数，目录顺序、参数和合同不变。"
+      "digest": "c0f518736a66b8c263ee46ecd9d01c594af577a12a12b8773af2b008b24266e9",
+      "reason": "history.find 声明 set、clear、step，history.search 声明 set。沿用原页面准入、阅读或过滤发布和撤销合同。 注册 files.sort 及排序枚举、目录优先与原有页面和投影约束。 history.search 与 history.find 增加可选 scope=effective、join=and/or，定位补充 append、replace，命令 ID、所有权、撤销和结果合同不变。 2026-12-23：四条 files.* 的定义移到各自函数，目录顺序、参数和合同不变。 about.link 的定义改由 about 包提供，位置不变；app.about 的状态合同引用同一标识；其余只改名。"
     },
-    "internal/app/command_registry.go:commandAdmission.foreground": {
-      "digest": "9eeab0127617a92905da3dad7bf89e1d11164d79d130bfe8601d81c6c9a42d3d",
+    "internal/feature/command.go:Admission.Foreground": {
+      "digest": "6a8a6cfdd407fd03d9d51ffd0ae407c0f3ca60b031e3d6d2984059fba2efa91a",
       "kind": "execution",
       "reason": "G2b2a：纯值决定前台可用校验：foreground总检查，resolved交目标resolver，explicit仅未给owner时检查；保持迁移前实际条件。"
     },
-    "internal/app/command_registry.go:commandAdmission.valid": {
-      "digest": "d3ca9286e5f7a0d51913f16284bdb742f6fdbf1d3fa0eb207c0ca3bbb7f02f35",
+    "internal/feature/command.go:Admission.Valid": {
+      "digest": "2014d32fee21533fd836d1704192a719e4e93f3d32f4adffd089cdc31effdae4",
       "kind": "execution",
       "reason": "G2b2a：只允许三项明确准入类型；零值/未知不能借默认豁免可用检查。"
     },
@@ -4708,7 +4708,7 @@
     },
     "internal/app/settings_draft_commands.go:*App.resolveSettingsFields": {
       "kind": "execution",
-      "digest": "3e701b528f6ab6e69ea5140f08a840aae116bed9fdac24115e72bc4386e3261b",
+      "digest": "af21216b78d1fbe4d459ddbda05146d0ba71e91dc5c74eacff9aad5369e5d467",
       "reason": "唯一连接开关写入草稿，拒绝旧正文开关，不在编辑时启动服务。 cliUsageRecording 仅接受布尔草稿，提交设置前不生效。 cliFeedback 只校验并设置布尔草稿，未保存不改变接收能力。 头像来源和形状只接受列出的取值，文件夹只写入草稿。应用设置前不读取图片，也不联网。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。"
     },
     "internal/app/settings_draft_commands.go:*App.settingsDraftKey": {
@@ -6332,12 +6332,12 @@
       "reason": "H12：只接受同reading版本及有限非负XY，作为明确原生布局例外。"
     },
     "internal/app/command_definition_commands.go:*App.definitionSaveIntent": {
-      "digest": "cfef7b91fd29c9539a722853eac12877f6a7ea12fcbbf78e76de1123ec07cc9e",
+      "digest": "7ead3c2c39d802e61ac4ea0cb81d394f6049afc039b1791a57131e1115af7224",
       "kind": "execution",
       "reason": "H12：Core冻结records/key与原draft，Store.Replace成功后才安装entries/base修订；失败保留原草稿和实际前缀。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。"
     },
     "internal/app/command_definition_commands.go:*App.resolveDefinition": {
-      "digest": "50b7598c9b2a1994560560c79fc0f5ed7026541c1d5c014c3e513f8118816532",
+      "digest": "c4f0a08d737d94b4ee27a822777b23421efe6f935bf2e57c75b98e873bcc291e",
       "kind": "execution",
       "reason": "H25：实际Source/结构化文本变化同步规范化唯一Reading并推进原readerEpoch，附带原生编辑reading仍一次实际草稿发布；预算在派生索引前验证，拒绝保存/草稿不丢既有状态，旧editorSources/map清理。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。"
     },
@@ -6347,7 +6347,7 @@
       "reason": "H12：只复制原始JSON记录用于准备/保存，未知有效数据仍保留；UI不能访问Store或该运行对象。"
     },
     "internal/app/command_definition_commands.go:definitionAux": {
-      "digest": "079e425c1c4d58a5c634198d5e79c1271ef41b4f737cc162c42c42a22c3a268f",
+      "digest": "b4aa2fe9abbaddb34514f1653cbe9d315d236b33ba2399f1b3377119c62554fe",
       "kind": "execution",
       "reason": "H12：实际定义收据包含原records/draft/visible/session摘要，不从UI变化或日志文字推断成功。 2026-12-24：辅助面板事实的类型移回应用包，计算不变。"
     },
@@ -6392,7 +6392,7 @@
       "reason": "H12：启动Core加载当前commands目录Store及原始记录；存储不可用保留错误，不重放步骤。"
     },
     "internal/app/command_definition_drafts.go:*App.userCommandSpecs": {
-      "digest": "8585246bb781f2d58795f1898b8ff5d7f7ec83f3ebd012f36e13a538c98aa377",
+      "digest": "1a9e601e56f42711de0c2baa2d01e6f5491d9b5943823a39942616bd6b00cc11",
       "kind": "execution",
       "reason": "G2b2b：preset/composite公开原编译计划状态/屏障合同，元数据脱离；不执行定义、提交草稿或改变禁用原因。 按当前定义条数预留独立结果，保留空数组、发布顺序、归档原因、参数和撤销模式。"
     },
@@ -6447,7 +6447,7 @@
       "reason": "H12：保存和恢复预算/ID唯一性校验，超预算拒绝，原有效草稿不被覆盖。"
     },
     "internal/app/command_definition_editor.go:*App.resolveDefinitionEditor": {
-      "digest": "ef746624eb089cfa15eac44ad0d1a4969cdc8ac25bb5586798c530d8994bb251",
+      "digest": "d8b3a0968ef862fdaedcc6753500392fa2dfe2b6c737802f82c0ea821f620de8",
       "kind": "execution",
       "reason": "Unified Todo comment index 2026-11-14: Nested object command values validated recursively with declared fields; no runtime dispatch bypass. 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。"
     },
@@ -6512,7 +6512,7 @@
       "reason": "H12：只检查注册定义/已保存/草稿是否存在，不通过未知ID回落。 只检查内置 ID 是否存在，再读取用户目录和草稿的既有项，不向选择状态借出规范或执行权限。"
     },
     "internal/app/command_library.go:*App.resolveCommandLibrary": {
-      "digest": "66246e731b1bbd2194167daec2fbb65bfd2b1db118d11f238747f02354bdb440",
+      "digest": "8435e8d225b89d8830d013aad35264c752cdbfae9508df5ff566ff111db3c076",
       "kind": "execution",
       "reason": "显式打开目标或选择时由已校验的辅助命令发布一次列表定位序号，保留原会话、筛选、存储和草稿校验。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。"
     },
@@ -6532,7 +6532,7 @@
       "reason": "H12：纯归一化保存source默认all，不隐藏运行旁路。"
     },
     "internal/app/command_library.go:libraryAux": {
-      "digest": "09073935f75a874bd8e07cefc82edad8a897840d06159207d9dd04b6f5e939fa",
+      "digest": "b5d0ccff52097dc48580867d7b2df292a36654d454cfdf8a39708aeb94effa08",
       "kind": "execution",
       "reason": "H12：纯构造库filter/selected/visible事实，session由具体准备计划填入。 2026-12-24：辅助面板事实的类型移回应用包，计算不变。"
     },
@@ -6582,7 +6582,7 @@
       "reason": "G2b2b：表单投影读取纯schema值，参数和执行请求仍有限DTO；真实执行经唯一注册路线，不把缺合同假definition送UI。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 表单选择器只用注册顺序下的 ID、本地化名称和当前禁用原因，完整字段、执行请求及按下时的上下文仍来自原表单目标。 命令选项与按下时的上下文来自同一次观测，仍只用 ID、标题和禁用原因组成列表。原表单字段和执行请求继续由既有目标构造。"
     },
     "internal/app/command_projection.go:commandParameterInformation": {
-      "digest": "297b3d2f144e46cbfa88b49bbbe7641562eea6228eff00859a1c9ebe82c735b2",
+      "digest": "dfec588ac14cb28b2a59690f4e00a4ff5162c7bf753c340bb36975a819ce94f3",
       "kind": "execution",
       "reason": "参数名、类型和枚举归入同一只读行，保留嵌套深度、必填标记及原始顺序。"
     },
@@ -6822,7 +6822,7 @@
       "reason": "H13：返回实际候选/激活参数与effective Selected和独立RequestedSelection；不重放、不安装渲染默认。"
     },
     "internal/app/navigation_input_commands.go:navAux": {
-      "digest": "c4da27080a2f2ab0a953b0b6dcdc36d69e083a1dac8b29ddcd0380cb7cb8f2d4",
+      "digest": "b45fdaa142d46a0df81f337bbc3d5afbbd1069d560dbd767dd6372ae2169b320",
       "kind": "execution",
       "reason": "H13：命令事实描述用户请求选择和面板状态的值摘要，组件派生highlight不冒充实际选择发布。 2026-12-24：辅助面板事实的类型移回应用包，计算不变。"
     },
@@ -7202,7 +7202,7 @@
       "reason": "H15：准备时冻结明确已加载提交或普通当前比较、clone Parents并验证浅边界；拒未知目标，mail资格由实际来源计算，无临时page/ambient回退。"
     },
     "internal/app/history_columns.go:historyColumnsDefinition": {
-      "digest": "e9e3d95b425b2f54f9331c0950bb890b444d007a2e4a086880541bdf8f5c1780",
+      "digest": "8c92b271db831d63894c429b08e2bf98bfcf1cd6749a65a9913bf9f3a9a9922a",
       "kind": "execution",
       "reason": "G2b2b：历史列显式原页面状态和reading实际发布；恢复只安装，不把宽度测量当业务写入。 历史列命令保留原页面定位和校验，主要状态改为工作区的共享布局。"
     },
@@ -7322,7 +7322,7 @@
       "reason": "H15：递归转换有限菜单值，无执行闭包/owner。"
     },
     "internal/app/history_projection.go:*historyFrame.item": {
-      "digest": "1fa37d238de169b5bc13e14b693b1b839fe81f4b2907ec7d63be6b3986a90b7c",
+      "digest": "14088d3d29810c89cdb6051e37e9ed9482e0a87a44fde4f9b5823c0a601a4f0b",
       "kind": "execution",
       "reason": "历史查找与筛选按页面可编辑性和原操作限制共同禁用，命令仍绑定原仓库与页面。"
     },
@@ -7817,7 +7817,7 @@
       "reason": "H16：封闭name/status/stats三种ID，未知不能入业务布局。"
     },
     "internal/app/filetree_columns.go:filesColumnsDefinition": {
-      "digest": "a8b5e3173d8da1e04890fa6a35e34f83f30f57dc470249ab338369a7e490d6d6",
+      "digest": "3b177ead651c29361f7614c882ac8a3880335e8da13ec95756523a95f615418a",
       "kind": "execution",
       "reason": "G2b2b：文件列显式page/file状态和reading结果，原稳定ID/参数/保存保持。 列布局主要状态改为标签类型共享，准入、原命令参数和结果合同保持。"
     },
@@ -8967,7 +8967,7 @@
       "reason": "H18: Closed stable commit/author/line/text IDs validate both command inputs and direct snapshot conversion."
     },
     "internal/app/blame_columns.go:blameColumnsDefinition": {
-      "digest": "579b22b1a8cc884af93747285257d2fc1c66917e4e22d6ff32687c624f335ef9",
+      "digest": "ccd9f2007f584cd964305f8330668c922d02d29f3568c5ed5bad7bfecc0164ec",
       "kind": "execution",
       "reason": "G2b2b：Blame列显式关联原可用策略、页面状态与reading实际发布合同，不误用纯文本reader合同。 主要状态改为共享标签布局，沿用原页面解析、列参数和读取回执。"
     },
@@ -9262,7 +9262,7 @@
       "reason": "H19：contextState只承认同一接受游标/路径的成功正文，避免旧上下文在新选择事实中声称ready。 只读报告当前命令选中的搜索结果及实际显示的上下文路径和行，旧画面数据不会被授予执行资格。"
     },
     "internal/app/search_columns.go:searchColumnsDefinition": {
-      "digest": "f932cbf2e46229e70c02e3c96346272932abfcd23f2ab8f46f129c835ce12487",
+      "digest": "3e6d41506bc6ab4848fcb8764c6230a3b396dcf44441b5f912e9160f21cb2620",
       "kind": "execution",
       "reason": "G2b2b：搜索列声明对应页面状态和reading实际发布，纠正与文本reader语义错配；原列值/保存保持。 主要状态改为共享布局，搜索页定址、原参数和真实读取结果保持。"
     },
@@ -11003,8 +11003,8 @@
     },
     "internal/app/command_availability.go:buildCommandAvailabilityProfiles": {
       "kind": "execution",
-      "digest": "3d7a9de16f864f40ca50b7a2c36a1f46896a93c7704e67232fcfe4173fa6821e",
-      "reason": "以只读关闭范围计算判断指定标签是否有可关闭的目标，保护主历史并保持原命令准入。 SSH 帮助仅在当前 SSH 面板打开时可用，由同一规则供查询和执行检查。 浏览命令查询与执行共用面板打开条件。 登记模式复用仓库管理面板的草稿可用性观察。普通历史的筛选输入命令沿用页面编辑准入。 2026-12-23：历史筛选的不可用条件改用统一的等待恢复查询，提示文字不变。 2026-12-23：历史筛选的不可用条件合并为一个只读查询，提示不变。"
+      "digest": "7fe7a731a1474d30b383c9e85d9d42ccc8b2640fdb0c90bee00d3c94e583fa77",
+      "reason": "以只读关闭范围计算判断指定标签是否有可关闭的目标，保护主历史并保持原命令准入。 SSH 帮助仅在当前 SSH 面板打开时可用，由同一规则供查询和执行检查。 浏览命令查询与执行共用面板打开条件。 登记模式复用仓库管理面板的草稿可用性观察。普通历史的筛选输入命令沿用页面编辑准入。 2026-12-23：历史筛选的不可用条件改用统一的等待恢复查询，提示文字不变。 2026-12-23：历史筛选的不可用条件合并为一个只读查询，提示不变。 关于面板的规则移到 about 包；功能提供的可用条件按命令接在原来的公共规则（关闭中、归属、窗口）之间，顺序不变，重名直接报错。"
     },
     "internal/app/command_contracts.go:UICommandContract.clone": {
       "digest": "5d978ca56d95461a53b0860c19ab7e680e68c4ab7c3885d11a40a9a6bc8f39f5",
@@ -11027,12 +11027,12 @@
       "reason": "G2b2b：只读合同的真实任务cap；async声明不能绑定无任务合同或组合屏障冒充物理读取。"
     },
     "internal/app/command_contracts.go:commandContract.info": {
-      "digest": "7f38294c7723a4ded517e657c3e1a0cf11413a2d724ba19c25fd2d2336923e42",
+      "digest": "b8dce8dfceee7bdfbe2f07d2edb58655bd9a85a31a660a08b044ed1051d4b432",
       "kind": "execution",
       "reason": "G2b2b：主要与原执行附带状态、实际效果/任务描述从集中合同投影并深克隆；无应用对象/IO或恢复动作。"
     },
     "internal/app/command_contracts.go:commandContract.validate": {
-      "digest": "3c2dae49dcc63ae15d17efe0d29adc10b8551221d8c9deb9d4f8949c9c8e0522",
+      "digest": "61652c64e89906657ee8008dafa97cb41566f26128c76f164b7e437de8ab545c",
       "kind": "execution",
       "reason": "G2b2b：注册检查可用、owner/default/save/failure/restore、真实UI JSON字段、effect规则/任务cap及query零业务合同；缺项明确失败。"
     },
@@ -11042,7 +11042,7 @@
       "reason": "G2b2b：只读反射UIStateSnapshot的真实JSON路径，穿透容器/指针验证字段，不读用户状态或调用业务。"
     },
     "internal/app/command_contracts.go:contract": {
-      "digest": "7f20851a869bde5178e81cd289b58a3bcf64ce60ee6f7c6e9c1c6f204b9e3a36",
+      "digest": "e12efcd8c05c7402e773b1ea13ddaf4a5eced53b52a072aad505a93d882127c5",
       "kind": "execution",
       "reason": "G2b2b：每个声明显式三类合同构造；不按ID推导默认分类、执行或保存动作。"
     },
@@ -11057,14 +11057,9 @@
       "reason": "G2b2b：纯预检实际kind能力；保存前可验证，不建根/发布/结算，内核交换处再核对。"
     },
     "internal/app/command_registry.go:init": {
-      "digest": "136d4b59e8a467c114ea01a814629680deb1a6148665e27c4048cc292c1585c4",
+      "digest": "0f389c52753b84eb34ebb156617d88569a0759496901a334af4c4596d7ed03ae",
       "kind": "execution",
-      "reason": "G2b2b：显式纯引导正式路线/可用策略再注册；消除自引用函数值初始化环，无App/用户文件/任务或恢复。"
-    },
-    "internal/app/command_routes.go:*commandPreparationError.Error": {
-      "digest": "4a357dee39fd6ff95eb10d87052fdade0942a89b88272c997cdf44ab91a5bea2",
-      "kind": "execution",
-      "reason": "G2b2b：准备错误只携明确拒绝码与原因；不创建原根或改变目标状态。"
+      "reason": "G2b2b：显式纯引导正式路线/可用策略再注册；消除自引用函数值初始化环，无App/用户文件/任务或恢复。 建立公共路线和规则后，接入登记清单里各功能的状态合同与路线，再校验全部命令。"
     },
     "internal/app/command_routes.go:applicationInvocation": {
       "digest": "1e3ecf8376585f0eacb1f2fca32d8fb0e39ec450650af8266f1e90de5327877a",
@@ -11072,14 +11067,14 @@
       "reason": "G2b2b：显式应用层执行姿态值，原profile/配置所有权保持；不持原生组件或自行执行。"
     },
     "internal/app/command_routes.go:argumentCommandRoute": {
-      "digest": "114b43b96143aaad1e2a40b1e2289b00c9a43adebabeeadc270c4ec6556e3e3c",
+      "digest": "4b5c658063f3d397459a5767047b94be7e8871070329cfcc8a0fcf735ed6d4ed",
       "kind": "execution",
       "reason": "G2b2b：仅对已注册精确ID绑定原无ID参数typed resolver；共享最终正式绑定，不转旧分派或通用apply。"
     },
     "internal/app/command_routes.go:buildFormalCommandRoutes": {
-      "digest": "0ddc5af1ae0145dc33f0da2b5b486e05dbb1acc15aa432ba846aaffd665ba21e",
+      "digest": "c86b486c908a755c6d520cd18f30db4a050866f485a3d0a24032fb21f2b81c23",
       "kind": "execution",
-      "reason": "history.latest 与定位共用 location 处理器和选择结果。 files.sort 绑定现有文件视图解析、目标和提交路径，结果为 reading。 2026-12-23：四条 files.* 各自登记处理器和请求类型，共用执行构造、发布和 reading 结果。 2026-12-24：内核独立成包，自动化查询返回的错误写明字段名，内容不变，仍只读自动化上下文。"
+      "reason": "history.latest 与定位共用 location 处理器和选择结果。 files.sort 绑定现有文件视图解析、目标和提交路径，结果为 reading。 2026-12-23：四条 files.* 各自登记处理器和请求类型，共用执行构造、发布和 reading 结果。 2026-12-24：内核独立成包，自动化查询返回的错误写明字段名，内容不变，仍只读自动化上下文。 辅助路线不再需要判断关于链接；其余只改名。about.link 的面板控制属性由功能定义给出，值不变。"
     },
     "internal/app/command_routes.go:candidateCommandRoute": {
       "digest": "c539adcc4867a208f3ebc26d09e84f483a9b3dba6517c2af84aab878d01d82f6",
@@ -11142,7 +11137,7 @@
       "reason": "G2b2b：唯一临时typed准备捕获，仅至原kernel启动/执行返回，随即释放；不存UI/恢复/全局，不接受旧执行链。"
     },
     "internal/app/command_routes.go:typedCommandRoute": {
-      "digest": "9aacca2c761c75f07e83100dbf58253006bc21586e65ecb3b23cb043bae6f6bc",
+      "digest": "753c0cc8800059e4a08efd6a2c3d0d9b155bbc1c6fab0b6c2a8141e7b02e8fc6",
       "kind": "execution",
       "reason": "G2b2b：泛型确保resolver意图与constructor类型一致，真实apply直接绑定；必要函数/支持ID/结果家族缺一即无路线，避免大量模板。"
     },
@@ -11157,12 +11152,12 @@
       "reason": "G2b2b：两精确打开ID校验归档/SSH绝对路径/选择器能力；未知目标失败，不保默认nil validator。 存在浏览令牌时核对完整路径和连接参数，普通显式路径沿原准入。"
     },
     "internal/app/command_sequence_state.go:*App.formDefinition": {
-      "digest": "f64a58a8893b732d5e59b63b36174209e99fab1973c176c4270082de9107f834",
+      "digest": "a09813783fb4923933767537afa2638cd422af04d46f95199cadc91daf216896",
       "kind": "execution",
       "reason": "G2b2b：内置和用户表单只返回脱离UICommandSpec/参数与合同值，移除缺handler的伪commandDefinition；可执行route留内核。"
     },
     "internal/app/ui_command_panel.go:*App.commandFormDisabled": {
-      "digest": "24e31aa9ceae15ee1c3f11016e6370c7e1292bea4bdbb8586cb15842c4a1ebe3",
+      "digest": "2a8ea57832df47381b17595bf284351bf74511a68aa037e41afa6a4bf5c791e0",
       "kind": "execution",
       "reason": "表单以原仓库、页面实例和已解析参数求可用原因。失效实例拒绝执行，不改变前台。"
     },
@@ -11313,7 +11308,7 @@
     },
     "internal/app/activity_panel_commands.go:*App.resolveActivityPanel": {
       "kind": "execution",
-      "digest": "fcea972e7dcf6460c287fb89c6864476df2900d4e12b89e0d15f1d9f5e55b6e8",
+      "digest": "2b51d5bf3c42a64d1cf048db877817b3a9361de7f0182d3c84d002f813e4e1ca",
       "reason": "2026-11-12：冻结当前面板前后状态，沿原auxiliary实际发布；显隐变更推进原session，关闭态拒绝。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。"
     },
     "internal/app/activity_panel_commands.go:*App.submitActivityPanel": {
@@ -11323,18 +11318,18 @@
     },
     "internal/app/activity_panel_commands.go:activityPanelDefinition": {
       "kind": "execution",
-      "digest": "a1ac04c35d00b4e8191d165e6d9a1204956dc3c31167e8bd93afa651e88f42c6",
+      "digest": "f4d817542e41d99e7ec14e0fe1e772f0adcfdda68404ca120518ee0f452176e2",
       "reason": "2026-11-12：保留activity.panel原ID、参数、顺序及状态/结果合同，唯一handler改为activity-panel。"
     },
     "internal/app/activity_panel_commands.go:activityPanelRoute": {
       "kind": "execution",
-      "digest": "ce4f875d0b0ab5ac28ba670bf9d1d261d5dae3282fab18ccff4a4160bbc6fb91",
+      "digest": "15a16b2bc0ba688bafa7c41b95e63533a08d91cd0057bb9a80852069fcedfe38",
       "reason": "2026-11-12：只注册activity.panel领域请求，复用原newAuxiliaryExecution/applyAuxiliary与结果合同。"
     },
     "internal/app/command_domain_route.go:requestCommandRoute": {
       "kind": "execution",
-      "digest": "3f2d73a0ff63ad2c7d838b8107c6d2296a856eaf77a5d9ed10e04524e9b6034c",
-      "reason": "2026-11-12：按领域struct严格解码，参数错误保留invalid_arguments；解析候选后仅调用原prepareTypedCommand，无第二执行或恢复入口。"
+      "digest": "5876d3b005fdccd6ffdd9a100edef877050f0f8a7a1647b54520780bdd30ca47",
+      "reason": "2026-11-12：按领域struct严格解码，参数错误保留invalid_arguments；解析候选后仅调用原prepareTypedCommand，无第二执行或恢复入口。 参数解码移到 feature.Decode，与功能命令共用，错误码和文字不变。"
     },
     "internal/app/command_library.go:*App.commandLibraryStateFrom": {
       "kind": "execution",
@@ -11363,12 +11358,12 @@
     },
     "internal/app/settings_draft_commands.go:settingsDraftDefinition": {
       "kind": "execution",
-      "digest": "7ba974f21b8ac623417728d1036d62a201ffbc6a1c229d3caf0bb9a674f7bafa",
+      "digest": "4d88f7042e2de3b9d7aaf295f745d0823151112195f214b24a6b6e36b7d1d4d3",
       "reason": "稳定的 settings.edit 参数目录加入列表悬停分类和已枚举字段，保留原命令解析和草稿发布。 原设置编辑命令的分类参数增加分区字体，同时沿用已登记字段与值合同。"
     },
     "internal/app/settings_draft_commands.go:settingsDraftRoute": {
       "kind": "execution",
-      "digest": "7cea218e415765fbee29fac0a1e2bc1e6e56045e9b0f89f9c40ebc5d00f7c5d1",
+      "digest": "9d2521e533b27251289a607785410af4d2adc76c4fd693c484486b17c6f73f28",
       "reason": "2026-11-12：只接settings.edit请求并沿原auxiliary执行/发布，未扩全局参数。"
     },
     "internal/app/ui_command_execution.go:*App.UICommandResult": {
@@ -11382,7 +11377,7 @@
       "reason": "2026-11-12：唯一ExecuteUICommand入口，返回原结果并按原规则显示错误，不写业务模型。"
     },
     "internal/app/ui_commands.go:parseCommandArguments": {
-      "digest": "680fe3023d1930d81757bc0d088b7983fff82b6957279dd3fb08c233c41f3596",
+      "digest": "ea7eaa41d3d1cba165c4c315d2625b432832e11b398e11d4c02e2db01f333b1c",
       "kind": "execution",
       "reason": "Unified Todo comment index 2026-11-14: Nested object command values validated recursively with declared fields; no runtime dispatch bypass. 2026-12-23：使用领域请求类型的命令也在这里检查布尔参数，类型错误时返回与共用参数相同的错误，不进入目标解析。"
     },
@@ -11682,9 +11677,9 @@
       "reason": "Shared page-only selection transition for collaboration.view and targeted todo.open. Updates the selected ID and clears the displayed editor and discussion, retaining repository drafts. No command dispatch or persistence side effects."
     },
     "internal/app/collaboration_commands.go:*App.resolveCollaboration": {
-      "digest": "3d6dddb8886780774dc418b6028e674d53c830f10ed59def38e608b9f16eb736",
+      "digest": "77892843829bb59aaa74a7c0a5a39b7b99faa20286757dbc562d1eac0d08e108",
       "kind": "execution",
-      "reason": "修正已退役编辑目标的设置提示，保留旧草稿保护。"
+      "reason": "修正已退役编辑目标的设置提示，保留旧草稿保护。 拒绝执行的错误类型移到 feature.Rejection，字段写明名称，错误码和文字逐条不变。"
     },
     "internal/app/collaboration_commands.go:*App.submitCollaboration": {
       "digest": "eeb9e059c9414c8ad1f69aeec570bb9b2e83eef063fa919a0a225a0307daa078",
@@ -11697,7 +11692,7 @@
       "reason": "Unified Todo comment index 2026-11-14: Canonical command preparation, same-page drafts, CAS persistence, explicit owner and captured binding; working publication rereads snapshot and retains stale drafts."
     },
     "internal/app/collaboration_commands.go:collaborationDefinitions": {
-      "digest": "860283f47918613e0a19f1bda395574be7e866244e16331bbd048599b6ccf84c",
+      "digest": "5031482eb3bb549079962cfe581f5419215de7c50d0f919593dda1617d351e13",
       "kind": "execution",
       "reason": "Registers the dedicated asynchronous thread.delete route and describes location-only anchor input. The new route uses the existing guarded collaboration state and result contract. 第 6 步：声明组合类型、引用修改和临时标记采用的原有正式命令参数。"
     },
@@ -11752,7 +11747,7 @@
       "reason": "Unified Todo comment index 2026-11-14: Bounded union query and read DTOs strip snapshot patch; no draft or grant disclosure. 第 6 步：列表摘要省略每项引用内容，避免将多项摘录混入列表。"
     },
     "internal/app/command_routes.go:collaborationRoute": {
-      "digest": "3fedf5193567bff9cf3783d3b49becd594925d813df8704fb8ec5b4444a9861c",
+      "digest": "d542e5ad5a257f945dd7e522f60da9f9fccc658d8570b4a961f3b8d02c4cd83f",
       "kind": "execution",
       "reason": "Todo/comment phase A: Typed Request resolves immutable entity/repository owner, starts dedicated kernel and publishes atomic store result."
     },
@@ -12042,9 +12037,9 @@
       "reason": "将当前原生文本观测按场景匹配原宿主，验证导航代次和文档后还原原草稿请求。"
     },
     "internal/app/collaboration_handoff.go:*App.handoffCollaborationInput": {
-      "digest": "d714defcb3ed68191bd2b2461450342ea603615df0c07e7b921abc80b7f63e1e",
+      "digest": "6979fd0955c51dc792359937eb4adce4889f18bc3fe14e43b20006ff611af0af",
       "kind": "execution",
-      "reason": "原页仍在前台时采集最后的原生阅读位置，然后沿现有事务交接评论输入。"
+      "reason": "原页仍在前台时采集最后的原生阅读位置，然后沿现有事务交接评论输入。 拒绝执行的错误类型移到 feature.Rejection，字段写明名称，错误码和文字逐条不变。"
     },
     "internal/collaborationui/input.go:*InputRuntime.Clear": {
       "digest": "a9e7f4b9cff2680d8f38e4cd1691719f8f0a06b8d03ad742f84e59807fa71e1b",
@@ -12593,8 +12588,8 @@
     },
     "internal/app/list_find.go:*page.historyFindPlan": {
       "kind": "execution",
-      "digest": "70d6a35c8ce7212a25ca9a3d0c2fbc6787b3eb45fe2a0d0b2f7edd89d5ca2060",
-      "reason": "普通历史方向与取消、重试委托统一准备。编辑发布只在有效条件或模式改变时重置扫描，无效草稿保留旧条件并撤销待跳转，比较列表沿用自己的本地结果。 有效条件模式在本页合并可用草稿后编辑，控件操作只改固定项并保持正在编辑的目标。变更前检查页面可编辑性，允许替换筛选期间编辑定位。 2026-12-24：呈现设置事实的类型移回应用包，计算不变。"
+      "digest": "e35b3d168842bf07ca081f7875e98851ece2155fe26137d30524b40cd2f31cac",
+      "reason": "普通历史方向与取消、重试委托统一准备。编辑发布只在有效条件或模式改变时重置扫描，无效草稿保留旧条件并撤销待跳转，比较列表沿用自己的本地结果。 有效条件模式在本页合并可用草稿后编辑，控件操作只改固定项并保持正在编辑的目标。变更前检查页面可编辑性，允许替换筛选期间编辑定位。 2026-12-24：呈现设置事实的类型移回应用包，计算不变。 拒绝执行的错误类型移到 feature.Rejection，字段写明名称，错误码和文字逐条不变。"
     },
     "internal/app/todo_list_find.go:*App.prepareTodoFind": {
       "digest": "d115ed87c41ed0b50a397617d83ebf296c9ca1e97f45e4935402c6c193a742fd",
@@ -13467,49 +13462,39 @@
       "reason": "应用菜单保留原有系统角色，关于项使用本地化标题，将点击提交给 app.about。"
     },
     "internal/app/about_host.go:*App.aboutProjection": {
-      "digest": "2f62095e8a8eb675b3741e06109690c0a1d56422537b587c7be7fa557178b421",
+      "digest": "2dbc1d9f77a59ccb1dfd26cf1d79355f2a05de0618b938b0bef4a2810163442f",
       "kind": "component",
-      "reason": "分开投影版本与构建渠道，链接颜色取可读前景。链接仅传固定动作键，保留随包说明与面板令牌。"
+      "reason": "分开投影版本与构建渠道，链接颜色取可读前景。链接仅传固定动作键，保留随包说明与面板令牌。 窗口内容改从 about.State 读取，没有说明和失败提示的判断不变，仍只生成显示值。"
     },
     "internal/app/about_host.go:*App.aboutToken": {
-      "digest": "e052e5fce9117b6232dc01566bafe41d385a5e642245f2269febce74d18c22be",
+      "digest": "2c0aa71a2ad8526123eb5d2f3ceb88d6d5199a9bab5f79e6e19118b4c4967a44",
       "kind": "execution",
-      "reason": "由应用运行标识和关于面板代次组成；关闭时为空，重开时从新代次生成。"
+      "reason": "由应用运行标识和关于面板代次组成；关闭时为空，重开时从新代次生成。 窗口标识改由 about.State 生成，格式和关闭时为空不变。"
     },
     "internal/app/about_host.go:*App.aboutUIState": {
-      "digest": "c354306d2383ca727e1167691f532e1b2e446658450aa4fe130f7e955aa814f9",
+      "digest": "4ecf6320e74dead1754c8b9c11ad5ec8c01d7d1334eb02899a4f428469afdd4b",
       "kind": "component",
-      "reason": "只查询随包说明可用性和面板动作令牌；启动后的查询无需读取磁盘或访问网络。"
+      "reason": "只查询随包说明可用性和面板动作令牌；启动后的查询无需读取磁盘或访问网络。 查询值改从 about.State 读取，字段不变。"
     },
     "internal/app/about_host.go:*App.aboutView": {
-      "digest": "0f738024ec74285d291f983198457363ecc320e58e32aa9b9509ee46d0f18fee",
+      "digest": "f3af085bc9942c98f83584db63fdbbfa89b154103ba66f1f00cd0f3653f9acd4",
       "kind": "component",
-      "reason": "仅组织关于面板投影和独立渲染器；回传动作由宿主提交正式命令。"
-    },
-    "internal/app/about_host.go:*App.applyAboutLink": {
-      "digest": "bee2d838dae4e91a6c4fca39dfcb79ab7e4c59ed5f0a9e57d3d8f4a9ff389117",
-      "kind": "execution",
-      "reason": "执行前再次校验原面板令牌及原执行。仅在系统接收浏览器交接后发布实际外部收据。 系统浏览器服务由应用统一持有，沿用关于面板的会话校验和固定地址。 2026-12-24：逐项核对：辅助面板改用按类型的取值函数读取，条件、写入和先后不变。"
+      "reason": "仅组织关于面板投影和独立渲染器；回传动作由宿主提交正式命令。 是否打开改从 about.State 读取，仍只挂载和转交动作。"
     },
     "internal/app/ssh_help.go:*App.resolveSSHHelp": {
-      "digest": "26f198de550ab23c608953b871060a96690bc430eb6bb8af111505624cbf30e2",
+      "digest": "28a391aa960feed55d3fa1484624080a21cc5b0ea76bbeabcd78c1d12e3e91e2",
       "kind": "execution",
       "reason": "只为打开中的 SSH 面板捕获原会话，不接受外部 URL，不读写连接草稿。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。"
     },
     "internal/app/ssh_help.go:*App.applySSHHelp": {
-      "digest": "304b35855ea52fae3d90ceecbe81ab612a1edb6261b4c6fb63561ea532efa90a",
+      "digest": "e216e26c1681407daf9c365351d3bfd19402e85c6e522fd19e42b5723db6113b",
       "kind": "execution",
       "reason": "检查原执行与面板会话后只交接固定 README 章节。系统服务失败保留草稿，成功才记录外部效果。 2026-12-24：逐项核对：辅助面板改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。"
     },
     "internal/app/about_host.go:*App.consumeAboutActions": {
-      "digest": "488f8e7ec74d9cc3de2f7ada858b321303a006e4c2f918dcc574ca4ee58c1ae2",
+      "digest": "9d11e9635ecd3efe351f03641b1f38ddd557fbe642842fd0413ae165e2bad5c2",
       "kind": "command-entry",
-      "reason": "核对原面板代次及固定按钮身份，将关闭和两个链接动作映射给独立正式命令。 文字链接单独报告 link 来源，继续核对当前面板版本及两个固定动作键。"
-    },
-    "internal/app/about_host.go:*App.resolveAboutLink": {
-      "digest": "02b58edd1f324613dfad19eb1fc606a5b07948dc36e4c7ec7d5f7081418e7d3a",
-      "kind": "execution",
-      "reason": "只接受打开中面板和两个已知目的地，将固定地址及原面板代次冻结到辅助执行。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。"
+      "reason": "核对原面板代次及固定按钮身份，将关闭和两个链接动作映射给独立正式命令。 文字链接单独报告 link 来源，继续核对当前面板版本及两个固定动作键。 仍核对窗口和动作的标识后执行 panel.close 或 about.link；链接参数改用 about.LinkRequest 编码，失败提示用 WithFailure 换上新值。"
     },
     "internal/updatesui/view.go:*Runtime.link": {
       "kind": "component",
@@ -13714,17 +13699,17 @@
     "internal/app/command_definition_model.go:definitionCommandSchema": {
       "kind": "execution",
       "reason": "整份命令定义校验也走既有的单项参数与版本查询。内置规范按 ID 复制，用户定义从候选目录读取，归档和未知引用继续拒绝。",
-      "digest": "b4b3bf6cca16b1cff2d2701d13e37552afc9324e2f6bb0bef1e2273ae3521fb5"
+      "digest": "c6e0e370cc237d78f76a72f0a9929191bf677456352903c188034fca138a4df6"
     },
     "internal/app/command_definition_model.go:validateDefinition": {
       "kind": "execution",
       "reason": "各步按当前不可变的内置注册目录和候选用户定义查询参数与版本。重复调用共享本次校验内至多 32 种隔离参数表，实参和绑定逐步检查，依赖遍历只读内置成员判断，保留归档、绑定、循环、深度及展开步数校验。",
-      "digest": "280d100d09c3197c903067bc8203af99af6f1c3a6f92a2de28b939b2ff9f7512"
+      "digest": "1f9799dbce4cb448d42f13d54b1c3215f4670d8a727ab25c3d2ea91b87bf438c"
     },
     "internal/app/command_metadata.go:*App.localizeCommandParameters": {
       "kind": "execution",
       "reason": "只在公开命令已经深复制的参数上递归翻译标题，按原规则输出空枚举，不修改注册目录。",
-      "digest": "f5b5187c5f3cc65000e25c1671c08f00bfe3c059bc98de0fc0cb9fc3570d5c1b"
+      "digest": "fe97501d0c4565ab86dc13c3d60a07b89df7f55595ec8abcaf4c9d715536854b"
     },
     "internal/app/command_registry.go:builtinCommandExists": {
       "kind": "execution",
@@ -13783,8 +13768,8 @@
     },
     "internal/app/ui_state.go:*App.observeState": {
       "kind": "execution",
-      "digest": "39d2c21a744ffaae6391b5110b88c8488a43a757dbf20250f37301f3642c610d",
-      "reason": "页面历史搜索观察值只包含条件副本、读取状态和计数，不启动搜索或补全。 公开已生效的头像来源与形状，不包含文件夹、邮箱或图片。 2026-12-23：待恢复标志与归因摘要从查询方法取得，公开字段不变。 2026-12-23：待生效模式改从详情等待目标读取，公开字段不变。 2026-12-23：页面是否已有内容的判断改从 State.Lines 取归因行，公开字段不变。 2026-12-24：侧栏观察字段改从状态值读取，公开字段不变。 2026-12-24：状态标记写明字段名，运行标识、序号和指纹的计算不变。 2026-12-24：逐项核对：读取、历史定位改用按类型的取值函数读取，条件、写入和先后不变。"
+      "digest": "b2357adb2a92986b8d6c05684c9c781f0f9a86d7b72d93575d65b50100a582ad",
+      "reason": "页面历史搜索观察值只包含条件副本、读取状态和计数，不启动搜索或补全。 公开已生效的头像来源与形状，不包含文件夹、邮箱或图片。 2026-12-23：待恢复标志与归因摘要从查询方法取得，公开字段不变。 2026-12-23：待生效模式改从详情等待目标读取，公开字段不变。 2026-12-23：页面是否已有内容的判断改从 State.Lines 取归因行，公开字段不变。 2026-12-24：侧栏观察字段改从状态值读取，公开字段不变。 2026-12-24：状态标记写明字段名，运行标识、序号和指纹的计算不变。 2026-12-24：逐项核对：读取、历史定位改用按类型的取值函数读取，条件、写入和先后不变。 关于面板是否打开改从 about.State 读取，只读。"
     },
     "internal/app/history_selection.go:historyProjection": {
       "kind": "execution",
@@ -14238,8 +14223,8 @@
     },
     "internal/app/history_locate.go:*page.historyLocateAction": {
       "kind": "execution",
-      "digest": "012b651c9617cd69eaeaf30fb1fb3f488a38c6f537f6f0689514151d80366903",
-      "reason": "命令准备拒绝混合参数和不合阶段的操作。仅发布后清空旧扫描、保留取消条件或按同一移动计划更新页面意图，重试不重放旧方向。 2026-12-24：呈现设置事实的类型移回应用包，计算不变。"
+      "digest": "b0fbc691865e750121c8cad9f8d7cbc0b1cf738c83e96f0390782dd4c614fcc0",
+      "reason": "命令准备拒绝混合参数和不合阶段的操作。仅发布后清空旧扫描、保留取消条件或按同一移动计划更新页面意图，重试不重放旧方向。 2026-12-24：呈现设置事实的类型移回应用包，计算不变。 拒绝执行的错误类型移到 feature.Rejection，字段写明名称，错误码和文字逐条不变。"
     },
     "internal/app/history_locate.go:*page.planLocateMove": {
       "kind": "execution",
@@ -14253,8 +14238,8 @@
     },
     "internal/app/history_locate.go:historyLocateState.checkAction": {
       "kind": "execution",
-      "digest": "013a7eca8c466c2209a0f62d8ef19e98064b9f2f5327216a73296f7c2890c456",
-      "reason": "统一拒绝历史加载中、不合阶段的取消和重试以及未启用、无效、失败或已取消的移动，不修改回执、扫描或光标。历史读取期间统一返回 view_not_ready。"
+      "digest": "445f7861ba1dc599f51ab73f69a37c1d3465c0db0eb1d8ee6fa42fdd1844b72b",
+      "reason": "统一拒绝历史加载中、不合阶段的取消和重试以及未启用、无效、失败或已取消的移动，不修改回执、扫描或光标。历史读取期间统一返回 view_not_ready。 拒绝执行的错误类型移到 feature.Rejection，字段写明名称，错误码和文字逐条不变。"
     },
     "internal/app/history_scan.go:*App.readFindPreview": {
       "kind": "lifecycle",
@@ -14368,8 +14353,8 @@
     },
     "internal/app/history_terms.go:editEffectiveTerms": {
       "kind": "execution",
-      "digest": "be0f9b084993c9182e6b68cae6f87052af1b6566eb4272a871d13172bae8a9c9",
-      "reason": "将有效条件编辑错误映射为 invalid_arguments，保留原列表、命中与操作回执。"
+      "digest": "782dc6e6db5222c46e9dcd5d21876c2d0fd45c2bae79d647da8d5a2e63c4c93f",
+      "reason": "将有效条件编辑错误映射为 invalid_arguments，保留原列表、命中与操作回执。 拒绝执行的错误类型移到 feature.Rejection，字段写明名称，错误码和文字逐条不变。"
     },
     "internal/app/history_terms.go:fieldsForTermEdit": {
       "kind": "execution",
@@ -14378,8 +14363,8 @@
     },
     "internal/app/history_terms.go:filterTermChange": {
       "kind": "execution",
-      "digest": "f9cb62346577740ff05957fd8ad74ef6f4683173bda8e0cc522b9b65291fd752",
-      "reason": "按本页生效查询编辑条件。定位转过滤检查定位已启用且草稿有效。返回候选值，沿原过滤命令提交。 2026-12-23：缺省的文字、类型和正则从 draft 取，被编辑的组合条件仍来自已生效查询，不写页面。"
+      "digest": "98ff8af74bfeab28d3068f4152bae80c2cc06388e63065c5cabdc5effec759c4",
+      "reason": "按本页生效查询编辑条件。定位转过滤检查定位已启用且草稿有效。返回候选值，沿原过滤命令提交。 2026-12-23：缺省的文字、类型和正则从 draft 取，被编辑的组合条件仍来自已生效查询，不写页面。 拒绝执行的错误类型移到 feature.Rejection，字段写明名称，错误码和文字逐条不变。"
     },
     "internal/app/history_terms.go:historyFindDraftTerms": {
       "kind": "execution",
@@ -14398,8 +14383,8 @@
     },
     "internal/app/history_terms.go:validateHistoryTermEdit": {
       "kind": "execution",
-      "digest": "2c9628549dd1ea0714fbfa2c3ebe7cd95783e6c98ebfbb47e49911c464714aed",
-      "reason": "在正式搜索与定位准备时拒绝混合操作或缺失目标，保留原控件省略连接词的切换语义。"
+      "digest": "01c04a03252869b52a946520bbd5727f47e4a8d6756990536be1c97f82699647",
+      "reason": "在正式搜索与定位准备时拒绝混合操作或缺失目标，保留原控件省略连接词的切换语义。 拒绝执行的错误类型移到 feature.Rejection，字段写明名称，错误码和文字逐条不变。"
     },
     "internal/app/reading_presentation.go:*App.readingPresentationFormField": {
       "kind": "execution",
@@ -15032,27 +15017,27 @@
       "reason": "2026-12-23：只在发布内调用，有目录时重新发布已加载目录，否则重建变更列表。"
     },
     "internal/app/files_view_commands.go:filesParameters": {
-      "digest": "5e3a6ebd2c73c3b7df4f134d43c34ec173c9114c8d1bfb9fbcac0fb6eeb87ed0",
+      "digest": "2ad8e3d35446bb5e1b85c91e4893067504388c750b25134b27acc0f31b4f41aa",
       "kind": "execution",
       "reason": "2026-12-23：为四条命令追加相同的目标参数声明，没有行为。"
     },
     "internal/app/files_view_commands.go:filesFilterDefinition": {
-      "digest": "cdd258419734bd0f28ea512058068f9fa47e892dcfbf93637edeca84c86ce7d6",
+      "digest": "171563213b8a857688e23700db7da8d97d876d26b6b81ea00b61ee80aa517ad2",
       "kind": "execution",
       "reason": "2026-12-23：files.filter 的静态定义，准入、合同和参数与迁移前相同。"
     },
     "internal/app/files_view_commands.go:filesScopeDefinition": {
-      "digest": "4e452732d6ade447d1b11deb429c87b71dbda31bd0ad37f59a6173cb89bbd699",
+      "digest": "61a30df518e1e6da87813c8e778ce073908ed15f328945618a0a6e4491cdbed9",
       "kind": "execution",
       "reason": "2026-12-23：files.scope 的静态定义，准入、合同和参数与迁移前相同。"
     },
     "internal/app/files_view_commands.go:filesSortDefinition": {
-      "digest": "b7db5641f9d83eb464fa7c76555c4fc0ef20b8f172a4eb7c36a77f47154f3dc6",
+      "digest": "9c6cfb2b8538efa82f535068eaa11904071151d5dc369bf2ece8b9dc241cd28e",
       "kind": "execution",
       "reason": "2026-12-23：files.sort 的静态定义，准入、合同和参数与迁移前相同。"
     },
     "internal/app/files_view_commands.go:filesLayoutDefinition": {
-      "digest": "e1f52869f970db6da29d55340c5638a874be8a7a92911e6a14235814e68ad794",
+      "digest": "ec906eb0aba0dacda4bbc03d6751be19fb3cdfbe1d2911f0a1e795b3da0a46ce",
       "kind": "execution",
       "reason": "2026-12-23：files.layout 的静态定义，准入、合同和参数与迁移前相同。"
     },
@@ -15550,6 +15535,106 @@
       "kind": "execution",
       "digest": "1497a8d0fa9dcd6f1917280df6badcb90befd789d940e8567fefe23833fe02aa",
       "reason": "建立一次执行并固定其目标，不启动任务，也不发布结果。"
+    },
+    "internal/app/about_host.go:aboutHost.About": {
+      "kind": "execution",
+      "digest": "ace3e3d6bf52d9ddd8904f324f6f3513a002f1af59595f2459394cc55e205b19",
+      "reason": "把当前窗口状态的值交给 about 包，只读。"
+    },
+    "internal/app/about_host.go:aboutHost.Browser": {
+      "kind": "execution",
+      "digest": "853c00f836bda81ec530396606413f1754497ff4dc1077dd7c60edfe0544b826",
+      "reason": "把已注入的浏览器入口交给 about 包，没有时为 nil，与原判断一致。"
+    },
+    "internal/app/command_contracts.go:addStateContracts": {
+      "kind": "execution",
+      "digest": "4f5d608b91184d550f06352791657b78b4f6d5f9e804ca4ae8e56b08f2f5b432",
+      "reason": "启动时登记功能自己的状态合同，重名直接报错，不执行业务。"
+    },
+    "internal/app/command_domain_route.go:bindFeature": {
+      "kind": "execution",
+      "digest": "2e3da7161873abd9fad5557c5221714ddc0efc1ac3dbce051f995a960c9cc40c",
+      "reason": "把功能的命令接到现有的正式路线：关闭中先拒绝，准备出目标后由 cmdexec.New 建立执行，再由功能执行；没有目标不能开始，也不建立第二套分派。"
+    },
+    "internal/app/command_domain_route.go:featureHandler": {
+      "kind": "execution",
+      "digest": "34e68efee520902fa9e19a8d4e9a59685243ada55515e322211e0055d554bea2",
+      "reason": "每条功能命令一个处理器标识，只拼接名字。"
+    },
+    "internal/app/features.go:featureDefinition": {
+      "kind": "execution",
+      "digest": "23c003fd2a021860a2e833b8e5a0400c6b072a7ef3e90c5b97598031aec49a1d",
+      "reason": "按命令 ID 从登记清单取功能的定义，放在命令列表原来的位置；找不到时启动即报错。"
+    },
+    "internal/feature/about/link.go:*link.Apply": {
+      "kind": "execution",
+      "digest": "5671fcf6e6a6fb8008ed6a88c143965e201bbd48fb231673440cc0461286a0d1",
+      "reason": "执行前核对窗口标识、关闭状态和取消；只打开准备时固定的地址；浏览器接受后才提交 about.link.opened，失败没有回执。"
+    },
+    "internal/feature/about/link.go:*link.Target": {
+      "kind": "execution",
+      "digest": "bd5f2e69ec0c4ed622d946f299ab7232af4afbae375380b230ac2d066dfe441b",
+      "reason": "返回准备时固定的回执目标。"
+    },
+    "internal/feature/about/link.go:Feature": {
+      "kind": "execution",
+      "digest": "807fd9fd8b16ffbcda263d60fb8747938f3b98e5c4f2fb16159de771cdb28a75",
+      "reason": "列出关于窗口的状态合同和 about.link，标题、参数、准入、合同与搬移前相同。"
+    },
+    "internal/feature/about/link.go:linkUnavailable": {
+      "kind": "execution",
+      "digest": "f6a279e7bcc31c55098e3e8eed519ecccd6ed931bd9790e92bc5aa6495a20bfa",
+      "reason": "窗口没有打开时说明原因，只读。"
+    },
+    "internal/feature/about/link.go:prepareLink": {
+      "kind": "execution",
+      "digest": "0b5e149012b23f4051386388b2dcd237b4c770d83e1e47130144ade57e46c73c",
+      "reason": "核对窗口标识，只接受 repository 和 releases 两个固定地址，不执行任何动作。"
+    },
+    "internal/feature/arguments.go:*Rejection.Error": {
+      "kind": "execution",
+      "digest": "f7028c767979a29810f6ce2e0a7951d74ce1961b1f748b2373b18ebebea0db7f",
+      "reason": "返回拒绝的说明文字。"
+    },
+    "internal/feature/arguments.go:Decode": {
+      "kind": "execution",
+      "digest": "4049a3c5241610a62b958538cd763d391b43403dbc0079bd5ccf03168fdcb0cc",
+      "reason": "按功能声明的类型解码参数，拒绝未知字段和多余内容，错误码和文字与原实现相同。"
+    },
+    "internal/feature/feature.go:Command[H].Arguments": {
+      "kind": "execution",
+      "digest": "9806b95e295a68fee59c2c010b13c9eaa1be77222964b2a13c6305716108c5cc",
+      "reason": "返回参数类型，供登记时核对参数说明。"
+    },
+    "internal/feature/feature.go:Command[H].Available": {
+      "kind": "execution",
+      "digest": "ef280d8af4e80cb466060c7dece9de25bae22f9b88801de7e590d6e866794e9f",
+      "reason": "返回功能自己的可用条件，没有时为 nil，由公共规则处理。"
+    },
+    "internal/feature/feature.go:Command[H].Prepare": {
+      "kind": "execution",
+      "digest": "2ba89b440cd9ca8fa54548c4b96e704620ec09b101b811a54aa1a575384c0e26",
+      "reason": "用执行时传入的接口准备一次命令，不保存接口。"
+    },
+    "internal/feature/feature.go:NewCommand": {
+      "kind": "execution",
+      "digest": "8cc5be9ca176c2fbda16f767b6668daaa77720415500a07a341269c04f425b91",
+      "reason": "把定义、参数类型、可用条件和准备放在一起，解码失败不进入准备。"
+    },
+    "internal/feature/part.go:NewPart": {
+      "kind": "execution",
+      "digest": "3f14b5b539febb0e1e523aeacb9ee739e7fc6b720c4b93a9dae327fbacea4b6b",
+      "reason": "登记存档中归一个功能的字段和恢复函数，恢复只建立状态值，不启动工作。"
+    },
+    "internal/feature/part.go:Part.Reload": {
+      "kind": "execution",
+      "digest": "684194580da9da5287fa450f5ffdb619ac6c2bbc3be0fd199e7b9da875e3e5bc",
+      "reason": "恢复后再保存，用来核对字段不会丢失，不读写文件。"
+    },
+    "internal/feature/part.go:Part.Saved": {
+      "kind": "execution",
+      "digest": "8b53f992bab9b9761d978f2b0aa416c18464e63736e18053458b780bca380e92",
+      "reason": "返回存档形式的类型，供核对字段归属。"
     }
   },
   "commands": {
@@ -18064,14 +18149,14 @@
       "reason": "只打开当前运行的关于面板并发布实际可见性，应用启停及切换共用随包只读元数据。"
     },
     "about.link": {
-      "handler": "auxiliary",
+      "handler": "feature:about.link",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "about-link",
       "state": "about",
       "result": "external-output",
       "route": "dedicated",
-      "reason": "校验关于面板会话，交接到固定 GitHub 仓库或发布记录，仅记录已发生的浏览器交接。"
+      "reason": "校验关于面板会话，交接到固定 GitHub 仓库或发布记录，仅记录已发生的浏览器交接。 定义、参数和执行移到 about 包，经登记清单接入，行为不变。"
     },
     "history.latest": {
       "route": "dedicated",

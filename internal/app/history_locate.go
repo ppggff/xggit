@@ -5,6 +5,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 )
 
@@ -86,25 +87,25 @@ func (l historyLocateState) incomplete() bool {
 	return l.status != "complete" && l.status != "inactive"
 }
 
-func (l historyLocateState) checkAction(action string) *commandPreparationError {
+func (l historyLocateState) checkAction(action string) *feature.Rejection {
 	if l.reading {
 		return historyReadNotReady()
 	}
 	if action == "cancel" || action == "retry" {
 		if action != l.action {
-			return &commandPreparationError{code: "invalid_arguments", message: "定位状态已变化"}
+			return &feature.Rejection{Code: "invalid_arguments", Message: "定位状态已变化"}
 		}
 		return nil
 	}
 	switch l.status {
 	case "inactive":
-		return &commandPreparationError{code: "locate_disabled", message: "尚未启用定位"}
+		return &feature.Rejection{Code: "locate_disabled", Message: "尚未启用定位"}
 	case "invalid":
-		return &commandPreparationError{code: "search_invalid", message: "请先补全定位表达式"}
+		return &feature.Rejection{Code: "search_invalid", Message: "请先补全定位表达式"}
 	case "canceled":
-		return &commandPreparationError{code: "search_canceled", message: "定位已取消，请重试或修改定位条件"}
+		return &feature.Rejection{Code: "search_canceled", Message: "定位已取消，请重试或修改定位条件"}
 	case "failed":
-		return &commandPreparationError{code: "search_failed", message: "定位失败，请重试或修改定位条件"}
+		return &feature.Rejection{Code: "search_failed", Message: "定位失败，请重试或修改定位条件"}
 	}
 	return nil
 }
@@ -133,7 +134,7 @@ func (p *page) canStepHistoryFind() bool {
 func (p *page) historyLocateAction(args cmdexec.Args, focus navigationFocus, after presentationSummary) (presentationSummary, func(), error) {
 	if args.Query != nil || args.Kind != "" || args.Regexp != nil || args.Target != "" ||
 		args.Direction != "" && args.Mode != "" && args.Mode != "step" {
-		return after, nil, &commandPreparationError{code: "invalid_arguments", message: "请单独提交定位操作"}
+		return after, nil, &feature.Rejection{Code: "invalid_arguments", Message: "请单独提交定位操作"}
 	}
 	l := p.historyLocate()
 	if err := l.checkAction(args.Mode); err != nil {

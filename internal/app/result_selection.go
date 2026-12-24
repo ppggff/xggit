@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 )
 
 type resultSelectionSummary struct {
@@ -368,12 +369,14 @@ func (a *App) applyResultSelection(l *readLifecycleIntent) error {
 // Candidate operations use the same compact ranges as history selection, but
 // their endpoints are 1-based result indexes guarded by projectionToken.
 func resultSelectionDefinition() commandDefinition {
-	str := func(name, title string) UIParameter { return UIParameter{Name: name, Title: title, Type: "string"} }
-	return commandDefinition{contract: contract(availableResult, stateHistory, resultSelection), handler: handleReadLifecycle, admission: admitResolved, undo: undoNone, UICommandSpec: UICommandSpec{ID: "search.select", Title: "选择代码搜索结果", Parameters: []UIParameter{
+	str := func(name, title string) feature.Parameter {
+		return feature.Parameter{Name: name, Title: title, Type: "string"}
+	}
+	return commandDefinition{contract: contract(availableResult, stateHistory, feature.ResultSelection), handler: handleReadLifecycle, admission: feature.AdmitResolved, undo: undoNone, UICommandSpec: UICommandSpec{ID: "search.select", Title: "选择代码搜索结果", Parameters: []feature.Parameter{
 		{Name: "mode", Title: "选择方式", Type: "string", Enum: []string{"replace", "all", "clear", "toggle", "range", "ranges"}},
 		str("path", "文件路径"), str("line", "行号"), str("repository", "仓库 ID"), str("page", "页面 ID"), str("projectionToken", "结果列表版本"), str("selectionToken", "结果选集版本"), str("cursor", "光标行序号"), str("first", "起点行序号"), str("last", "终点行序号"),
 		{Name: "operation", Title: "区间操作", Type: "string", Enum: []string{"replace", "add", "remove"}},
-		{Name: "ranges", Title: "区间操作数组", Type: "object[]", Fields: []UIParameter{str("first", "起点行序号"), str("last", "终点行序号"), {Name: "operation", Title: "区间操作", Type: "string", Enum: []string{"replace", "add", "remove"}}}},
+		{Name: "ranges", Title: "区间操作数组", Type: "object[]", Fields: []feature.Parameter{str("first", "起点行序号"), str("last", "终点行序号"), {Name: "operation", Title: "区间操作", Type: "string", Enum: []string{"replace", "add", "remove"}}}},
 		{Name: "reveal", Title: "滚动到所选行", Type: "boolean"},
 	}}, repository: true, page: true, async: true, action: "search-navigation"}
 }

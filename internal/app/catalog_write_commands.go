@@ -7,6 +7,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
 )
@@ -367,7 +368,7 @@ func (a *App) publishCatalogWrite(e *cmdexec.Execution, next repocatalog.Catalog
 	afterPanel := catalogPanelFact(state, drafts, a.catalog.panel.ProfileDrafts, a.catalog.panelEpoch)
 	if beforePanel.Key != afterPanel.Key {
 		afterPanel.Session++
-		effects = append(effects, cmdkernel.Effect{Kind: "catalog.panel.changed", Before: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&beforePanel)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&afterPanel)}}})
+		effects = append(effects, cmdkernel.Effect{Kind: "catalog.panel.changed", Before: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&beforePanel)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&afterPanel)}}})
 	}
 	swap := func() cmdkernel.StateToken {
 		v.saved, v.ref = true, ref

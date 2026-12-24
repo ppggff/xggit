@@ -1,5 +1,7 @@
 package app
 
+import "xggit/internal/feature"
+
 import "xggit/internal/cmdexec"
 
 import "xggit/internal/cmdkernel"
@@ -104,7 +106,7 @@ func (a *App) coordinateCommittedPanels(e *cmdexec.Execution) {
 					a.coordinatePanelClose(e, "navigator")
 				}
 			}
-			openedUtility := auxiliaryFact.In(effect.After) != nil && auxiliaryFact.In(effect.After).Visible && (auxiliaryFact.In(effect.After).Panel == "updates" || auxiliaryFact.In(effect.After).Panel == "diagnostics") || e.Result.CommandID == "diagnostics.open" && logConsoleFact.In(effect.After) != nil && logConsoleFact.In(effect.After).Open
+			openedUtility := feature.PanelFact.In(effect.After) != nil && feature.PanelFact.In(effect.After).Visible && (feature.PanelFact.In(effect.After).Panel == "updates" || feature.PanelFact.In(effect.After).Panel == "diagnostics") || e.Result.CommandID == "diagnostics.open" && logConsoleFact.In(effect.After) != nil && logConsoleFact.In(effect.After).Open
 			if v.settings && openedUtility {
 				v.settings = false
 				if a.settings && a.settingsSession == v.settingsSession {

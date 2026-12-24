@@ -10,6 +10,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/titlebar"
 )
 
@@ -148,7 +149,7 @@ func TestTitlebarUsageSaveFailureKeepsPrimaryFactAndDoesNotRetry(t *testing.T) {
 	}
 	// A later effect/query cannot silently retry the failed companion save.
 	e := a.commands.executions[r.RequestID]
-	a.coordinateToolbarUse(e, cmdkernel.Effect{Kind: "panel.opened", After: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&auxiliarySummary{Panel: "operations", Visible: true})}}})
+	a.coordinateToolbarUse(e, cmdkernel.Effect{Kind: "panel.opened", After: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&feature.PanelSummary{Panel: "operations", Visible: true})}}})
 	if len(a.prefs.ToolbarUsage) != 0 || len(a.commands.order) != 1 {
 		t.Fatal("terminal callback retried companion")
 	}

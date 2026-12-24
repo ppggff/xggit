@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature"
 )
 
 const noticeHistoryLimit = 50
@@ -114,7 +115,7 @@ func (a *App) resolveNoticeHistory(args cmdexec.Args) (*auxiliaryIntent, error) 
 	if args.ProjectionToken != token {
 		return nil, fmt.Errorf("通知记录已变化")
 	}
-	before := auxiliarySummary{Panel: "notification", Key: token, Count: len(a.notices.history)}
+	before := feature.PanelSummary{Panel: "notification", Key: token, Count: len(a.notices.history)}
 	after := before
 	unread, _ := a.notices.unread()
 	v := &auxiliaryIntent{}
@@ -132,8 +133,8 @@ func (a *App) resolveNoticeHistory(args cmdexec.Args) (*auxiliaryIntent, error) 
 	if v.changed {
 		after.Key = fmt.Sprintf("%s:%d", a.commandRun(), a.notices.revision+1)
 	}
-	auxiliaryFact.Set(&v.before, &before)
-	auxiliaryFact.Set(&v.after, &after)
+	feature.PanelFact.Set(&v.before, &before)
+	feature.PanelFact.Set(&v.after, &after)
 	v.validate = func() error {
 		if a.noticeHistoryToken() != token {
 			return fmt.Errorf("通知记录已变化")

@@ -6,6 +6,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
 )
@@ -391,7 +392,7 @@ func (a *App) publishExecutionConfiguration(e *cmdexec.Execution, info *gitread.
 	}
 	effects := []cmdkernel.Effect{{Kind: kind, Before: cmdkernel.Target{Facts: cmdkernel.Facts{executionConfigurationFact.Of(&observed)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{executionConfigurationFact.Of(&after)}}}}
 	if v.id == "settings.apply" {
-		effects = append(effects, cmdkernel.Effect{Kind: "settings.closed", Before: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&auxiliarySummary{Panel: "settings", Visible: true, SettingsSession: v.before.SettingsSession})}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&auxiliarySummary{Panel: "settings", Visible: false, SettingsSession: after.SettingsSession})}}})
+		effects = append(effects, cmdkernel.Effect{Kind: "settings.closed", Before: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&feature.PanelSummary{Panel: "settings", Visible: true, SettingsSession: v.before.SettingsSession})}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&feature.PanelSummary{Panel: "settings", Visible: false, SettingsSession: after.SettingsSession})}}})
 	}
 	err := a.commitExecutionConfiguration(e, live, effects, func() cmdkernel.StateToken {
 		if v.id == "settings.apply" {

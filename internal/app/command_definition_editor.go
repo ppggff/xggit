@@ -8,6 +8,7 @@ import (
 	"strings"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/readingcontrol"
 )
 
@@ -136,8 +137,8 @@ func (a *App) resolveDefinitionEditor(d *definitionDraft, args cmdexec.Args) (*a
 	}
 	records := r.rawRecords()
 	v := &auxiliaryIntent{kind: "definition.editor.applied", changed: nextText != text || !reflect.DeepEqual(reading, &after) || focus,
-		before: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(definitionAux(records, d, r.editing, a.commands.library.open, a.commands.library.panelSession))}},
-		after:  cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(definitionAux(records, next, r.editing, a.commands.library.open, a.commands.library.panelSession))}}}
+		before: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(definitionAux(records, d, r.editing, a.commands.library.open, a.commands.library.panelSession))}},
+		after:  cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(definitionAux(records, next, r.editing, a.commands.library.open, a.commands.library.panelSession))}}}
 	v.swap = func() {
 		next.epoch++
 		next.readerEpoch++

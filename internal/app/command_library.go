@@ -10,6 +10,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/commandview"
+	"xggit/internal/feature"
 )
 
 const commandLibraryQueryLimit = 2048
@@ -180,8 +181,8 @@ func (a *App) matchCommandLibrary(specs commandObservation, withTitles bool) (UI
 	v.SelectedMissing = !a.libraryKnows(v.Selected)
 	return v, titles
 }
-func libraryAux(v savedCommandLibrary) *auxiliarySummary {
-	return &auxiliarySummary{Panel: "command-library", Visible: v.Open, Key: cmdkernel.Key(struct{ Query, Kind, Source string }{v.Query, v.Kind, v.Source}), Category: v.Kind, Selected: v.Selected}
+func libraryAux(v savedCommandLibrary) *feature.PanelSummary {
+	return &feature.PanelSummary{Panel: "command-library", Visible: v.Open, Key: cmdkernel.Key(struct{ Query, Kind, Source string }{v.Query, v.Kind, v.Source}), Category: v.Kind, Selected: v.Selected}
 }
 func (a *App) resolveCommandLibrary(id string, args cmdexec.Args) (*auxiliaryIntent, error) {
 	p := &a.commands.library
@@ -235,7 +236,7 @@ func (a *App) resolveCommandLibrary(id string, args cmdexec.Args) (*auxiliaryInt
 	if !before.Open && after.Open {
 		afterFact.Session++
 	}
-	return &auxiliaryIntent{kind: effect, before: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(beforeFact)}}, after: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(afterFact)}}, changed: !reflect.DeepEqual(before, after), validate: func() error {
+	return &auxiliaryIntent{kind: effect, before: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(beforeFact)}}, after: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(afterFact)}}, changed: !reflect.DeepEqual(before, after), validate: func() error {
 		if a.commands.definitions.store != store || a.commandLibraryToken() != token {
 			return fmt.Errorf("原命令库目标已变化")
 		}

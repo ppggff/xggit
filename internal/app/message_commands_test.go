@@ -11,6 +11,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
 )
@@ -34,7 +35,7 @@ func TestMessageOpenExplicitSnapshotFactsAndNoSteering(t *testing.T) {
 			t.Fatal("message open steered reading or used cursor", r)
 		}
 		facts := presentationFacts(r, "message.opened")
-		if len(facts) != 1 || facts[0].After.Revision != target || auxiliaryFact.In(facts[0].After).Selected != target {
+		if len(facts) != 1 || facts[0].After.Revision != target || feature.PanelFact.In(facts[0].After).Selected != target {
 			t.Fatal("wrong fixed target fact", r)
 		}
 		raw, _ := json.Marshal(r)

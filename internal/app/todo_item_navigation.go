@@ -9,12 +9,13 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 	"xggit/internal/collaborationview"
+	"xggit/internal/feature"
 )
 
 func (a *App) resolveTodoItemOpen(args cmdexec.Args) (*readLifecycleIntent, error) {
 	s, p, err := a.commandOwnerPageByID(args, func(p *page) bool { return p.kind == "todo" })
 	if err != nil || !a.foregroundPage(s, p) || p.todoListValue().Selected != args.Source || a.workspaceModalOpen() || a.collaboration.store == nil {
-		return nil, &commandPreparationError{"view_changed", "原组合事项已离开前台"}
+		return nil, &feature.Rejection{Code: "view_changed", Message: "原组合事项已离开前台"}
 	}
 	space := a.collaborationSpace(s)
 	state := a.collaboration.store.Published(map[string]bool{space: true})
@@ -22,11 +23,11 @@ func (a *App) resolveTodoItemOpen(args cmdexec.Args) (*readLifecycleIntent, erro
 	revision, _ := strconv.ParseUint(args.Revision, 10, 64)
 	index := slices.IndexFunc(todo.Items, func(item collaboration.TodoItem) bool { return item.ID == args.Target })
 	if todo.Revision != revision || index < 0 {
-		return nil, &commandPreparationError{"revision_conflict", "事项引用已变化，请重新选择"}
+		return nil, &feature.Rejection{Code: "revision_conflict", Message: "事项引用已变化，请重新选择"}
 	}
 	plan := &cliShowAdmission{local: true, repo: space, originalView: a.cliViewToken(s, p)}
 	if err := a.prepareTodoItemDestination(plan, state, todo, todo.Items[index], true); err != nil {
-		return nil, &commandPreparationError{err.Code, err.Message}
+		return nil, &feature.Rejection{Code: err.Code, Message: err.Message}
 	}
 	return a.prepareShowIntent("todo.item.open", s, p, plan)
 }

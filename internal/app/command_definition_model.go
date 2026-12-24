@@ -10,6 +10,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature"
 )
 
 const definitionVersion = 1
@@ -123,10 +124,10 @@ func decodeDefinitionEntries(raw []json.RawMessage) []definitionEntry {
 	}
 	return out
 }
-func definitionParameters(parameters []definitionParameter) []UIParameter {
-	out := make([]UIParameter, len(parameters))
+func definitionParameters(parameters []definitionParameter) []feature.Parameter {
+	out := make([]feature.Parameter, len(parameters))
 	for i, p := range parameters {
-		out[i] = UIParameter{Name: p.Name, Title: p.Name, Type: p.Type, Required: p.Required, Enum: slices.Clone(p.Enum)}
+		out[i] = feature.Parameter{Name: p.Name, Title: p.Name, Type: p.Type, Required: p.Required, Enum: slices.Clone(p.Enum)}
 	}
 	return out
 }
@@ -139,7 +140,7 @@ func definitionCatalog(entries []definitionEntry) map[string]*userCommandDefinit
 	}
 	return out
 }
-func definitionCommandSchema(id string, catalog map[string]*userCommandDefinition) ([]UIParameter, int, bool) {
+func definitionCommandSchema(id string, catalog map[string]*userCommandDefinition) ([]feature.Parameter, int, bool) {
 	if d, ok := findCommand(id); ok {
 		return d.Parameters, commandDefinitionInfo(d).Version, true
 	}
@@ -148,7 +149,7 @@ func definitionCommandSchema(id string, catalog map[string]*userCommandDefinitio
 	}
 	return nil, 0, false
 }
-func literalValue(p UIParameter, raw json.RawMessage) error {
+func literalValue(p feature.Parameter, raw json.RawMessage) error {
 	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
 		return fmt.Errorf("参数不能为 null")
 	}
@@ -209,8 +210,8 @@ func literalValue(p UIParameter, raw json.RawMessage) error {
 	}
 	return nil
 }
-func literalArguments(parameters []UIParameter, fields map[string]json.RawMessage) error {
-	allowed := map[string]UIParameter{}
+func literalArguments(parameters []feature.Parameter, fields map[string]json.RawMessage) error {
+	allowed := map[string]feature.Parameter{}
 	for _, p := range parameters {
 		allowed[p.Name] = p
 		if p.Required && fields[p.Name] == nil {
@@ -278,8 +279,8 @@ func validateDefinition(d *userCommandDefinition, catalog map[string]*userComman
 	// Share a detached schema only within this validation. Each step has
 	// its own arguments, bindings, and required-field checks.
 	type stepSchema struct {
-		params  []UIParameter
-		allowed map[string]UIParameter
+		params  []feature.Parameter
+		allowed map[string]feature.Parameter
 		version int
 		valid   bool
 	}
@@ -294,7 +295,7 @@ func validateDefinition(d *userCommandDefinition, catalog map[string]*userComman
 		if !known {
 			schema.params, schema.version, schema.valid = definitionCommandSchema(s.Command, catalog)
 			if len(schema.params) > 0 {
-				schema.allowed = make(map[string]UIParameter, len(schema.params))
+				schema.allowed = make(map[string]feature.Parameter, len(schema.params))
 				for _, p := range schema.params {
 					schema.allowed[p.Name] = p
 				}

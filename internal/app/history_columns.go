@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/historyview"
 )
 
@@ -20,9 +21,9 @@ type UIHistoryColumns struct {
 }
 
 func historyColumnsDefinition() commandDefinition {
-	return commandDefinition{contract: contract(availableBase, stateTabLayout, resultReading), handler: handleReadLifecycle, admission: admitExplicitOwner, undo: undoNone, repository: true, page: true, action: "layout", UICommandSpec: UICommandSpec{ID: "history.columns", Title: "设置历史列布局", Parameters: []UIParameter{
+	return commandDefinition{contract: contract(availableBase, stateTabLayout, feature.ResultReading), handler: handleReadLifecycle, admission: feature.AdmitExplicitOwner, undo: undoNone, repository: true, page: true, action: "layout", UICommandSpec: UICommandSpec{ID: "history.columns", Title: "设置历史列布局", Parameters: []feature.Parameter{
 		{Name: "columnOrder", Title: "列顺序", Type: "string[]"},
-		{Name: "columnWidths", Title: "列宽", Type: "object[]", Fields: []UIParameter{{Name: "id", Title: "列 ID", Type: "string", Required: true}, {Name: "width", Title: "列宽", Type: "string", Required: true}}},
+		{Name: "columnWidths", Title: "列宽", Type: "object[]", Fields: []feature.Parameter{{Name: "id", Title: "列 ID", Type: "string", Required: true}, {Name: "width", Title: "列宽", Type: "string", Required: true}}},
 		{Name: "reset", Title: "恢复默认列", Type: "boolean"},
 		{Name: "projectionToken", Title: "历史列版本", Type: "string"},
 		{Name: "repository", Title: "仓库身份", Type: "string"}, {Name: "page", Title: "页面 ID", Type: "string"},

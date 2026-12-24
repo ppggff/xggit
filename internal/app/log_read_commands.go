@@ -9,6 +9,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/diagnostic"
+	"xggit/internal/feature"
 	"xggit/internal/logconsole"
 	"xggit/internal/operation"
 )
@@ -34,9 +35,9 @@ type diagnosticReadIntent struct {
 	generation, liveGeneration uint64
 	installed                  bool
 	result                     diagnosticReadResult
-	panelBefore                auxiliarySummary
+	panelBefore                feature.PanelSummary
 	operationStore             *operation.Store
-	operationBefore            auxiliarySummary
+	operationBefore            feature.PanelSummary
 }
 
 type diagnosticReadResult struct {
@@ -156,9 +157,9 @@ func (a *App) applyDiagnosticRead(e *cmdexec.Execution, v *diagnosticReadIntent)
 		kind := v.plan.Kind
 		if v.id == "operations.diagnostics" {
 			kind = "operations.diagnostics.opened"
-			afterPanel := auxiliarySummary{Panel: "diagnostics", Visible: true, Session: v.plan.After.Epoch, Selected: v.plan.After.Action, Key: cmdkernel.Key([]string{v.plan.After.Action, v.plan.After.Task})}
-			auxiliaryFact.Set(&before, &v.panelBefore)
-			auxiliaryFact.Set(&after, &afterPanel)
+			afterPanel := feature.PanelSummary{Panel: "diagnostics", Visible: true, Session: v.plan.After.Epoch, Selected: v.plan.After.Action, Key: cmdkernel.Key([]string{v.plan.After.Action, v.plan.After.Task})}
+			feature.PanelFact.Set(&before, &v.panelBefore)
+			feature.PanelFact.Set(&after, &afterPanel)
 		}
 		if err := e.Kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: kind, Before: before, After: after}}, func() cmdkernel.StateToken {
 			a.installDiagnosticConsole(&diagnosticConsoleIntent{plan: v.plan})

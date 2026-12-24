@@ -13,6 +13,7 @@ import (
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 )
 
 type automationRuntime struct {
@@ -289,7 +290,7 @@ func (a *App) resolveAutomationConfigure(args cmdexec.Args) (*auxiliaryIntent, e
 	candidate := a.prefs
 	candidate.AutomationEnabled = *args.Enabled
 	candidate.AutomationContentRead = *args.Enabled
-	before := &auxiliarySummary{Panel: "automation", Visible: a.prefs.AutomationEnabled, Key: cmdkernel.Key(struct{ Enabled, ContentRead bool }{a.prefs.AutomationEnabled, a.prefs.AutomationContentRead})}
-	after := &auxiliarySummary{Panel: "automation", Visible: candidate.AutomationEnabled, Key: cmdkernel.Key(struct{ Enabled, ContentRead bool }{candidate.AutomationEnabled, candidate.AutomationContentRead})}
-	return &auxiliaryIntent{before: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(before)}}, after: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(after)}}, kind: "automation.configured", changed: true, persist: func() error { return a.persistPrefs(candidate) }, swap: func() { a.prefs = candidate; a.reconcileAutomation() }}, nil
+	before := &feature.PanelSummary{Panel: "automation", Visible: a.prefs.AutomationEnabled, Key: cmdkernel.Key(struct{ Enabled, ContentRead bool }{a.prefs.AutomationEnabled, a.prefs.AutomationContentRead})}
+	after := &feature.PanelSummary{Panel: "automation", Visible: candidate.AutomationEnabled, Key: cmdkernel.Key(struct{ Enabled, ContentRead bool }{candidate.AutomationEnabled, candidate.AutomationContentRead})}
+	return &auxiliaryIntent{before: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(before)}}, after: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(after)}}, kind: "automation.configured", changed: true, persist: func() error { return a.persistPrefs(candidate) }, swap: func() { a.prefs = candidate; a.reconcileAutomation() }}, nil
 }

@@ -7,6 +7,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature"
 )
 
 const interfaceZoomSaved = "settings.interface.zoom.saved"
@@ -35,8 +36,8 @@ func (a *App) resolveInterfaceZoom(args cmdexec.Args) (*auxiliaryIntent, error) 
 		return nil, fmt.Errorf("无效的界面缩放操作")
 	}
 	intent := &auxiliaryIntent{kind: interfaceZoomSaved, changed: before != after}
-	auxiliaryFact.Set(&intent.before, &auxiliarySummary{Panel: "interface-zoom", Key: strconv.Itoa(before)})
-	auxiliaryFact.Set(&intent.after, &auxiliarySummary{Panel: "interface-zoom", Key: strconv.Itoa(after)})
+	feature.PanelFact.Set(&intent.before, &feature.PanelSummary{Panel: "interface-zoom", Key: strconv.Itoa(before)})
+	feature.PanelFact.Set(&intent.after, &feature.PanelSummary{Panel: "interface-zoom", Key: strconv.Itoa(after)})
 	intent.validate = func() error {
 		if a.closing || interfaceZoom(a.prefs.InterfaceZoom) != before {
 			return fmt.Errorf("界面缩放已变化，请重试")

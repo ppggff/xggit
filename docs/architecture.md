@@ -53,13 +53,21 @@ flowchart TD
 
 `app` 正在按功能拆成 `internal/feature/` 下的独立包。[files.txt](../internal/structure/files.txt) 列出每个文件归哪个功能、是否还要搬走，[fields.txt](../internal/structure/fields.txt) 列出 `App`、`page`、`session` 每个字段的归属、类别和对应的存档字段。
 
-已搬出的功能状态写成不可变的值：字段不导出，修改用 `With…` 方法返回新值，map 在出入时复制。`app` 只在命令提交时把新值装进页面。目前有 `feature/sidebar`（侧栏的过滤、排序、展开与选中）。
+已搬出的功能状态写成不可变的值：字段不导出，修改用 `With…` 方法返回新值，map 在出入时复制。`app` 只在命令提交时把新值装进页面。目前有 `feature/sidebar`（侧栏的过滤、排序、展开与选中）和 `feature/about`（关于窗口的状态和链接命令，窗口的挂载还在 `app`）。
 
 其余小包的职责见各自的包注释。`app` 仍是最大的包。
 
 命令内核在 `cmdkernel`：执行和任务的登记与结算、目标守卫、提交时的核对、回执，以及取消策略。它不依赖 `app`，也不认识按钮、页面和任务槽，这些由 `app` 接上。`cmdexec` 在它之上一层，放一次执行（`Execution`）、它的任务（`Task`）、任务所在的槽（`Slot`）、参数（`Args`）和结果（`Result`），同样不认识任何功能，功能包和 `app` 都可以使用它。启动任务、安装结果和发布仍由 `app` 完成。`Args` 是现有命令共用的参数表，功能包里的命令声明自己的参数类型。回执的目标只有各功能共用的字段（归属、路径、版本、提交等），另有三个只由历史选择填写的字段，因为每份回执都会输出其中的 `selectionCount`，为保持格式留下，各功能报告的事实由功能自己登记：`cmdkernel.NewFact` 给出事实的类型、JSON 名字和位置，`xFact.In(target)` 读取，`xFact.Of(v)` 写入。名字和位置属于对外格式，登记后不能改。内核不依赖任何功能的包。
 
-目前功能包不直接用内核。功能包用小接口声明需要的应用事实、任务启动和提交，由 `app` 的适配器接到任务槽和内核，构造守卫、效果和状态令牌。功能包不导入 `app` 或界面包，状态字段不导出，只有 `app` 可以导入它。目前更新检查、安装和恢复工具定位按这种方式放在 `updatecontrol`，适配器在 `internal/app/update_commands.go`、`update_install_commands.go` 和 `update_recovery_commands.go`。更新的取消命令和启动后的健康确认仍在 `app`。
+功能包在 `internal/feature` 之上编写，这个包规定三件事：
+
+- **应用服务。** `feature.Host` 是每个功能都能用的接口：是否正在关闭、运行标识、翻译和界面状态令牌。功能需要更多时，在自己的包里写一个包含它的小接口，例如 `about.Host`。接口不出现 `App`、`page` 和 `session`，由 `app` 的适配器实现。
+- **命令。** 功能用 `feature.NewCommand` 声明命令，一处写明定义、可用条件和准备函数。参数由功能自己的类型解码。登记时只记录定义，接口在执行时传入。准备得到的目标交给 `cmdexec.New`，之后沿用同一条执行路径，没有第二套分派。
+- **存档。** `feature.NewPart` 写明功能的保存形式和恢复函数。保存形式的字段就是它在工作区存档某个记录里拥有的字段，一个字段只能有一个归属，由测试核对名称、JSON 形状和恢复后不丢失。存档格式仍由 `workspacesnapshot` 定义。
+
+每个功能用一个 `Feature()` 列出它的命令、状态合同和存档部分，`app` 只在 `internal/app/features.go` 的 `registeredFeatures` 里接入。功能包不导入 `app` 和别的功能。
+
+`updatecontrol` 早于这套接口，用自己的小接口声明应用事实、任务启动和提交，适配器在 `internal/app/update_commands.go`、`update_install_commands.go` 和 `update_recovery_commands.go`。更新的取消命令和启动后的健康确认仍在 `app`。
 
 ## 命令路径
 
@@ -176,7 +184,7 @@ Git 子进程正常退出后会读完全部输出。取消时等待 250 毫秒�
 
 | 目标 | 起点 |
 | --- | --- |
-| 新增命令 | `ui_commands.go` 或对应领域文件的定义、`command_registry.go` 的处理器标识、`command_routes.go` 的路由、对应的 `*_commands.go`，再更新合同和审查记录 |
+| 新增命令 | 功能已有自己的包时，写进它的 `Feature()`，并在 `ui_commands.go` 用 `featureDefinition` 放到列表中的位置。其他命令改 `ui_commands.go` 或对应领域文件的定义、`command_registry.go` 的处理器标识、`command_routes.go` 的路由、对应的 `*_commands.go`，再更新合同和审查记录 |
 | 新增文件列表显示选项 | `filelist` 的值与修改规则、`workspacesnapshot` 的存档分组、`files_view_commands.go` 的请求与定义、`filetree_projection.go` 的控件，以及使用它的列表代码 |
 | 新增组件 | `*view` 的显示值、`*ui` 的绘制、`app` 中的 `*_projection.go` 与 `*_host.go`。阅读组件的挂载使用 `readingMount` |
 | 新增 Git 读取 | `gitread` 的命令，按需在 `*read` 整理结果，由 `app` 的任务安装 |

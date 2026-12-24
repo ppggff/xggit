@@ -5,24 +5,17 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/operation"
 )
 
 const UICommandSchema = 1
 
-type UIParameter struct {
-	Fields   []UIParameter `json:"fields,omitempty"`
-	Name     string        `json:"name"`
-	Title    string        `json:"title"`
-	Type     string        `json:"type"`
-	Required bool          `json:"required,omitempty"`
-	Enum     []string      `json:"enum,omitempty"`
-}
 type UICommandSpec struct {
 	Definition UICommandDefinitionInfo `json:"definition"`
 	ID         string                  `json:"id"`
 	Title      string                  `json:"title"`
-	Parameters []UIParameter           `json:"parameters,omitempty"`
+	Parameters []feature.Parameter     `json:"parameters,omitempty"`
 	Disabled   string                  `json:"disabledReason,omitempty"`
 	Undoable   bool                    `json:"undoable"`
 }

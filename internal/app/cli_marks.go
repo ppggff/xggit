@@ -9,6 +9,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
+	"xggit/internal/feature"
 	"xggit/internal/sourceread"
 )
 
@@ -162,8 +163,8 @@ func (a *App) resolveCLIMark(id string, args cmdexec.Args) (*auxiliaryIntent, er
 	admitted := a.automation.ui.markAdmission
 	number, revision := cliMarkNumber(args.Target), cliMarkNumber(args.Revision)
 	before, ok := a.automation.ui.marks[number]
-	after := &auxiliarySummary{Panel: "ai-marks", Selected: args.Target}
-	v := &auxiliaryIntent{kind: "automation.marks.changed", changed: true, after: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(after)}}}
+	after := &feature.PanelSummary{Panel: "ai-marks", Selected: args.Target}
+	v := &auxiliaryIntent{kind: "automation.marks.changed", changed: true, after: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(after)}}}
 	if id == "ui.mark.set" {
 		if admitted == nil || admitted.group == nil || admitted.group.Number != number || admitted.group.Revision != revision {
 			return nil, fmt.Errorf("标记缺少已核验的 AI 目标")

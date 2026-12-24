@@ -17,6 +17,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/commandview"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 )
 
@@ -835,7 +836,7 @@ func (a *App) commandFormDisabled(d UICommandSpec) string {
 	if !ok {
 		return a.tr("所选命令已不可用")
 	}
-	if definition.admission != admitForeground && a.commands.panel.values["page"] != "" && !a.restartPending() {
+	if definition.admission != feature.AdmitForeground && a.commands.panel.values["page"] != "" && !a.restartPending() {
 		args, err := parseCommandArguments(definition, a.panelCommandArguments(d))
 		if err != nil {
 			return a.tr(err.Error())

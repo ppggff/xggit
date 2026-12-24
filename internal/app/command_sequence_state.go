@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 )
 
 // Forms receive detached value schemas, never the registry's executable route.
@@ -15,7 +16,7 @@ func (a *App) formDefinition(id string) (UICommandSpec, bool) {
 		return spec, true
 	}
 	if e := a.commands.definitions.entry(id); e != nil && e.record != nil {
-		return UICommandSpec{ID: id, Title: e.record.Name, Parameters: definitionParameters(e.record.Parameters), Definition: UICommandDefinitionInfo{Version: e.record.Version, Revision: e.record.Revision, Kind: e.kind, Origin: "user", Contract: contract(availableUserSequence, stateDefinitions, resultSequence).info()}}, true
+		return UICommandSpec{ID: id, Title: e.record.Name, Parameters: definitionParameters(e.record.Parameters), Definition: UICommandDefinitionInfo{Version: e.record.Version, Revision: e.record.Revision, Kind: e.kind, Origin: "user", Contract: contract(availableUserSequence, stateDefinitions, feature.ResultSequence).info()}}, true
 	}
 	return UICommandSpec{}, false
 }

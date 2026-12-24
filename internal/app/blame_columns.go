@@ -8,6 +8,7 @@ import (
 	"xggit/internal/blameview"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 )
 
 func blameColumnsDefinition() commandDefinition {
@@ -17,7 +18,7 @@ func blameColumnsDefinition() commandDefinition {
 			parameters[i].Title = "Blame列版本"
 		}
 	}
-	return commandDefinition{contract: contract(availableBase, stateTabLayout, resultReading), handler: handleReadLifecycle, admission: admitExplicitOwner, undo: undoNone, repository: true, page: true, action: "layout", UICommandSpec: UICommandSpec{ID: "blame.columns", Title: "设置Blame列布局", Parameters: parameters}}
+	return commandDefinition{contract: contract(availableBase, stateTabLayout, feature.ResultReading), handler: handleReadLifecycle, admission: feature.AdmitExplicitOwner, undo: undoNone, repository: true, page: true, action: "layout", UICommandSpec: UICommandSpec{ID: "blame.columns", Title: "设置Blame列布局", Parameters: parameters}}
 }
 func blameColumnID(id string) bool {
 	return slices.Contains([]string{"commit", "author", "line", "text"}, id)

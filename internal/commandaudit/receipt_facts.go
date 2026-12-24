@@ -10,7 +10,7 @@ import (
 // Receipt facts are defined once, beside the type they report. Their order and
 // names are part of the published format, so they are listed here.
 var receiptFacts = map[string]string{
-	"auxiliaryFact":              "internal/app/auxiliary_commands.go",
+	"PanelFact":                  "internal/feature/panel.go",
 	"bodyFact":                   "internal/app/read_lifecycle.go",
 	"catalogFact":                "internal/app/execution_configuration_commands.go",
 	"clipboardFact":              "internal/app/clipboard_commands.go",
@@ -58,7 +58,15 @@ func receiptFactRead(call *ast.CallExpr) bool {
 	if !ok || sel.Sel.Name != "In" && sel.Sel.Name != "Of" {
 		return false
 	}
-	id, ok := sel.X.(*ast.Ident)
+	return receiptFact(sel.X)
+}
+
+func receiptFact(expr ast.Expr) bool {
+	expr = ast.Unparen(expr)
+	if sel, ok := expr.(*ast.SelectorExpr); ok && nodePublicationText(sel.X) == "feature" {
+		expr = sel.Sel
+	}
+	id, ok := expr.(*ast.Ident)
 	return ok && receiptFacts[id.Name] != ""
 }
 
@@ -110,18 +118,18 @@ func receiptFactSource(r *Report, rel string, file *ast.File) {
 			}
 		case *ast.AssignStmt:
 			for _, left := range v.Lhs {
-				if id, ok := ast.Unparen(left).(*ast.Ident); ok && receiptFacts[id.Name] != "" {
+				if receiptFact(left) {
 					issue("replaced or hidden")
 				}
 			}
 		case *ast.RangeStmt:
 			for _, left := range []ast.Expr{v.Key, v.Value} {
-				if id, ok := left.(*ast.Ident); ok && receiptFacts[id.Name] != "" {
+				if left != nil && receiptFact(left) {
 					issue("replaced or hidden")
 				}
 			}
 		case *ast.UnaryExpr:
-			if id, ok := ast.Unparen(v.X).(*ast.Ident); ok && v.Op == token.AND && receiptFacts[id.Name] != "" {
+			if v.Op == token.AND && receiptFact(v.X) {
 				issue("replaced or hidden")
 			}
 		}

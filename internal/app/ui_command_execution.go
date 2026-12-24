@@ -5,6 +5,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 )
 
 func commandOrigin(state UIStateSnapshot) cmdexec.Context {
@@ -92,7 +93,7 @@ func (a *App) executeUICommand(req UICommandRequest) cmdexec.Result {
 	}
 	// Explicit owners are checked by the pure resolvers, independently
 	// from a potentially unavailable foreground repository/page.
-	if d.admission.foreground(args.Repository != "" || args.Page != "") {
+	if d.admission.Foreground(args.Repository != "" || args.Page != "") {
 		if reason := a.commandDisabled(d); reason != "" {
 			return reject("unavailable", reason)
 		}
@@ -132,8 +133,8 @@ func (a *App) executeUICommand(req UICommandRequest) cmdexec.Result {
 	}
 	prepared, err := route.prepare(a, req, args)
 	if err != nil {
-		if failure, ok := err.(*commandPreparationError); ok {
-			return reject(failure.code, failure.message)
+		if failure, ok := err.(*feature.Rejection); ok {
+			return reject(failure.Code, failure.Message)
 		}
 		return reject("invalid_target", err.Error())
 	}

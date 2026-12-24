@@ -26,6 +26,7 @@ import (
 	"xggit/internal/detailui"
 	"xggit/internal/diagnostic"
 	"xggit/internal/durablefile"
+	"xggit/internal/feature/about"
 	"xggit/internal/filebodyui"
 	"xggit/internal/filebodyview"
 	"xggit/internal/filereading"
@@ -828,7 +829,7 @@ func Run(paths []string) error {
 		return err
 	}
 	a := &App{commands: uiCommandRuntime{run: operation.Token()}}
-	a.about.notes = buildinfo.BundledReleaseNotes()
+	a.about.state = about.New(buildinfo.BundledReleaseNotes())
 	a.openExternal = mygo.Shell.OpenExternal
 	a.load()
 	a.loadWorkspace()

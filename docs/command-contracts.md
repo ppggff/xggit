@@ -8,7 +8,7 @@
 
 | ID | 正式处理器 | 目标准入 | 逆向 | 可用策略 | 主要状态 | 实际结果 |
 | --- | --- | --- | --- | --- | --- | --- |
-| about.link | auxiliary | resolved-target | none | about-link | about | external-output |
+| about.link | feature:about.link | resolved-target | none | about-link | about | external-output |
 | activity.configure | auxiliary | resolved-target | none | base | settings | auxiliary |
 | activity.panel | activity-panel | resolved-target | none | base | settings | auxiliary |
 | app.about | auxiliary | resolved-target | none | base | about | auxiliary |

@@ -3,6 +3,7 @@ package app
 import (
 	"xggit/internal/collaboration"
 	"xggit/internal/collaborationui"
+	"xggit/internal/feature"
 )
 
 // Handoff runs during formal preparation, before steering or navigation effects.
@@ -21,19 +22,19 @@ func (a *App) handoffCollaborationInput(s *session, p *page) error {
 		return nil
 	}
 	if capture.Page != p.id || capture.Repository != a.repositoryCommandKey(s) || capture.Editing != p.collaboration.Editing {
-		return &commandPreparationError{"stale_input", "评论输入目标已变化，请等待界面更新后重试"}
+		return &feature.Rejection{Code: "stale_input", Message: "评论输入目标已变化，请等待界面更新后重试"}
 	}
 	if capture.Queued {
-		return &commandPreparationError{"input_pending", "评论输入仍在处理，请等待界面更新后重试"}
+		return &feature.Rejection{Code: "input_pending", Message: "评论输入仍在处理，请等待界面更新后重试"}
 	}
 	if capture.Composing {
-		return &commandPreparationError{"input_in_progress", "评论正在进行输入法组合，请确认或取消候选后重试"}
+		return &feature.Rejection{Code: "input_in_progress", Message: "评论正在进行输入法组合，请确认或取消候选后重试"}
 	}
 	if a.collaboration.store == nil {
-		return &commandPreparationError{"input_save_failed", "评论草稿存储不可用，已保留当前页面"}
+		return &feature.Rejection{Code: "input_save_failed", Message: "评论草稿存储不可用，已保留当前页面"}
 	}
 	if _, pending := a.collaboration.pending[capture.Request.DraftID]; pending {
-		return &commandPreparationError{"input_save_failed", "评论草稿尚未保存，请先重试保存"}
+		return &feature.Rejection{Code: "input_save_failed", Message: "评论草稿尚未保存，请先重试保存"}
 	}
 	if !capture.Modified {
 		return nil
@@ -41,7 +42,7 @@ func (a *App) handoffCollaborationInput(s *session, p *page) error {
 	state := a.collaborationReadContext("collaboration.draft", capture.Request, p)
 	current, _, err := collaborationDraft(state, a.collaborationSpace(s), p.id, p.collaboration.Editing)
 	if err != nil || current.DraftID != capture.Request.DraftID {
-		return &commandPreparationError{"stale_input", "评论草稿目标已变化，未覆盖原草稿"}
+		return &feature.Rejection{Code: "stale_input", Message: "评论草稿目标已变化，未覆盖原草稿"}
 	}
 	if current.Title == capture.Request.Title && current.Body == capture.Request.Body {
 		return nil
@@ -49,7 +50,7 @@ func (a *App) handoffCollaborationInput(s *session, p *page) error {
 	titleChanged := capture.Request.Title != capture.BeforeTitle
 	bodyChanged := capture.Request.Body != capture.BeforeBody
 	if (titleChanged && current.Title != capture.BeforeTitle && current.Title != capture.Request.Title) || (bodyChanged && current.Body != capture.BeforeBody && current.Body != capture.Request.Body) {
-		return &commandPreparationError{"stale_input", "评论草稿已由其他操作更新，未覆盖新内容"}
+		return &feature.Rejection{Code: "stale_input", Message: "评论草稿已由其他操作更新，未覆盖新内容"}
 	}
 	beforeTitle, beforeBody := current.Title, current.Body
 	if titleChanged {
@@ -64,10 +65,10 @@ func (a *App) handoffCollaborationInput(s *session, p *page) error {
 	current.Repository = a.repositoryCommandKey(s)
 	result := a.submitCollaboration("collaboration.draft", current)
 	if result.Error != nil || result.Status != "completed" {
-		return &commandPreparationError{"input_save_failed", "评论输入尚未保存，已保留当前页面；请重试保存草稿"}
+		return &feature.Rejection{Code: "input_save_failed", Message: "评论输入尚未保存，已保留当前页面；请重试保存草稿"}
 	}
 	if a.current() != s || s.current() != p || p.collaboration.Editing != capture.Editing {
-		return &commandPreparationError{"stale_input", "评论输入所属页面已变化，请重试"}
+		return &feature.Rejection{Code: "stale_input", Message: "评论输入所属页面已变化，请重试"}
 	}
 	return nil
 }

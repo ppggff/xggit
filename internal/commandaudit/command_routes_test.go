@@ -28,7 +28,7 @@ func TestCommandRoutesCannotLeakToUIRestoreOrHelpers(t *testing.T) {
 		{"command_availability.go", `func availableNew(){p.historyFilter()}`},
 		{"command_availability.go", `func buildCommandAvailabilityProfiles(){other.historyFilter()}`},
 		{"command_availability.go", `func buildCommandAvailabilityProfiles(){p.historyFilter(args)}`},
-		{"command_contracts.go", `type UICommandStateContract struct{Owner *App}`},
+		{"command_contracts.go", `type UICommandContract struct{Owner *App}`},
 		{"command_contracts.go", `type resultContracts struct{Apply func()}`},
 		{"command_contracts.go", `func info(){hiddenBusiness()}`},
 	} {
@@ -48,20 +48,16 @@ func TestRegisteredLifecycleContractsCannotBeOmittedBehindValidRoute(t *testing.
 	registry := `package app
  type commandHandler string
  const handleQuery commandHandler="query:ui.state"
- type commandAdmission string
- const admitForeground commandAdmission="foreground"
+ const admitForeground feature.Admission="foreground"
  type commandUndo string
  const undoNone commandUndo="none"
- type commandAvailability string
- const availableObservation commandAvailability="observation"
- type commandStateContract string
- const stateObservation commandStateContract="observation"
- type commandResultContract string
- const resultObservation commandResultContract="observation"
+ const availableObservation feature.AvailabilityID="observation"
+ const stateObservation feature.StateID="observation"
+ const resultObservation feature.ResultID="observation"
  `
 	route := `package app
  func buildFormalCommandRoutes()map[commandHandler]commandRoute{return map[commandHandler]commandRoute{
- handleQuery:{results:[]commandResultContract{resultObservation},accepts:commandIDs("demo.query"),query:func(a *App,before Snapshot,args arguments)(any,*cmdkernel.Error){return before,nil}},
+ handleQuery:{results:[]feature.ResultID{resultObservation},accepts:commandIDs("demo.query"),query:func(a *App,before Snapshot,args arguments)(any,*cmdkernel.Error){return before,nil}},
  }}
  `
 	for _, declaration := range []string{

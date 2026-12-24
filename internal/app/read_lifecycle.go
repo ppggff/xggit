@@ -6,6 +6,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
 	"xggit/internal/versionfiles"
@@ -342,7 +343,7 @@ func (a *App) newReadLifecycleExecution(result cmdexec.Result, v *readLifecycleI
 		target.Revision = v.artifact.comparison.New
 	}
 	if v.message != nil {
-		auxiliaryFact.Set(&target, auxiliaryFact.In(v.message.after))
+		feature.PanelFact.Set(&target, feature.PanelFact.In(v.message.after))
 		target.Revision = v.message.after.Revision
 	}
 	if source := v.catalogSource; source != nil {

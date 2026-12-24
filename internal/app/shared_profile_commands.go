@@ -6,6 +6,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
 )
@@ -382,7 +383,7 @@ func (a *App) publishSharedProfile(e *cmdexec.Execution) error {
 		panelAfter := catalogPanelFact(nextState, a.catalog.panel.Drafts, drafts, a.catalog.panelEpoch+1)
 		ownPanel = panelBefore.Key != panelAfter.Key
 		if ownPanel {
-			effects = append(effects, cmdkernel.Effect{Kind: "catalog.panel.changed", Before: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&panelBefore)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&panelAfter)}}})
+			effects = append(effects, cmdkernel.Effect{Kind: "catalog.panel.changed", Before: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&panelBefore)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&panelAfter)}}})
 		}
 	}
 	if len(effects) == 0 {

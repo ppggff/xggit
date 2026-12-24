@@ -9,6 +9,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/selfupdate"
 )
 
@@ -49,7 +50,7 @@ func TestPanelOpenActualDraftsEffectsAndNoUnrelatedCancellation(t *testing.T) {
 			p.fileJob = cmdexec.Slot{Busy: true, Seq: 9}
 			r := openTestPanel(t, a, id, cmdexec.Args{})
 			facts := presentationFacts(r, "panel.opened")
-			if len(facts) != 1 || r.Target == nil || !auxiliaryFact.In(*r.Target).Visible || a.commands.panel.open || canceled != 0 || !p.fileJob.Busy || p.fileJob.Seq != 9 || len(r.Tasks) != 0 {
+			if len(facts) != 1 || r.Target == nil || !feature.PanelFact.In(*r.Target).Visible || a.commands.panel.open || canceled != 0 || !p.fileJob.Busy || p.fileJob.Seq != 9 || len(r.Tasks) != 0 {
 				t.Fatal("opener did not publish its actual application effect", r)
 			}
 			closed := presentationFacts(r, "panel.closed")
@@ -71,9 +72,9 @@ func TestPanelOpenActualDraftsEffectsAndNoUnrelatedCancellation(t *testing.T) {
 			if id == "settings.open" && (a.settingsSession != 1 || a.settingsDraft.Font != a.prefs.Font || a.settingsDraft.AutomationEnabled == nil) {
 				t.Fatal("missing owned settings draft")
 			}
-			auxiliaryFact.In(facts[0].After).Visible = false
+			feature.PanelFact.In(facts[0].After).Visible = false
 			retained, _ := a.UICommandResult(r.RequestID)
-			if !auxiliaryFact.In(presentationFacts(retained, "panel.opened")[0].After).Visible {
+			if !feature.PanelFact.In(presentationFacts(retained, "panel.opened")[0].After).Visible {
 				t.Fatal("shared effect payload")
 			}
 		})
@@ -216,7 +217,7 @@ func TestPanelDiagnosticTransitionsKeepRootAndCancelOwnedReads(t *testing.T) {
 			t.Fatal("diagnostic transition lost original effects or canceled unrelated export", r)
 		}
 		aux := auxiliaryOf(a.commands.executions[r.RequestID])
-		if aux.panelOpen != nil || auxiliaryFact.In(aux.before) != nil || auxiliaryFact.In(aux.after) != nil {
+		if aux.panelOpen != nil || feature.PanelFact.In(aux.before) != nil || feature.PanelFact.In(aux.after) != nil {
 			t.Fatal("terminal kept prepared owners and drafts")
 		}
 		late := 0
@@ -263,7 +264,7 @@ func TestPanelCancellationDoesNotReachReplacementGeneration(t *testing.T) {
 	found := false
 	for _, f := range facts {
 		if f.Kind == "panel.task.cancel.requested" {
-			found = auxiliaryFact.In(f.After).TaskGeneration == 7 && auxiliaryFact.In(f.After).TaskCancellationRequested
+			found = feature.PanelFact.In(f.After).TaskGeneration == 7 && feature.PanelFact.In(f.After).TaskCancellationRequested
 		}
 	}
 	if !found {

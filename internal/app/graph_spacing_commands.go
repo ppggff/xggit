@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature"
 	"xggit/internal/historyview"
 	"xggit/internal/navigationview"
 )
@@ -23,8 +24,8 @@ func (a *App) resolveGraphSpacing(args cmdexec.Args) (*auxiliaryIntent, error) {
 	}
 	before := historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing)
 	v := &auxiliaryIntent{kind: graphSpacingSaved, changed: before != spacing}
-	auxiliaryFact.Set(&v.before, &auxiliarySummary{Panel: "history-graph", Key: strconv.Itoa(before)})
-	auxiliaryFact.Set(&v.after, &auxiliarySummary{Panel: "history-graph", Key: strconv.Itoa(spacing)})
+	feature.PanelFact.Set(&v.before, &feature.PanelSummary{Panel: "history-graph", Key: strconv.Itoa(before)})
+	feature.PanelFact.Set(&v.after, &feature.PanelSummary{Panel: "history-graph", Key: strconv.Itoa(spacing)})
 	v.validate = func() error {
 		if historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing) != before {
 			return fmt.Errorf("%s", a.tr("分支图间距已变化，请重新选择"))

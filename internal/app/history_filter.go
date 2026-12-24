@@ -1,11 +1,13 @@
 package app
 
+import "xggit/internal/feature"
+
 import "xggit/internal/gitread"
 
 const historyReadingReason = "历史列表正在读取"
 
-func historyReadNotReady() *commandPreparationError {
-	return &commandPreparationError{code: "view_not_ready", message: historyReadingReason}
+func historyReadNotReady() *feature.Rejection {
+	return &feature.Rejection{Code: "view_not_ready", Message: historyReadingReason}
 }
 
 // A history read can be a replaceable filter or a change of the list itself

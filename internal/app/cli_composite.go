@@ -9,6 +9,7 @@ import (
 
 	"xggit/internal/automation"
 	"xggit/internal/collaboration"
+	"xggit/internal/feature"
 	"xggit/internal/sourceread"
 )
 
@@ -350,7 +351,7 @@ func (a *App) queryCLICompositeExcerpt(ctx context.Context, req automation.Reque
 func (a *App) resolveNativeMarkSave(s *session, p *page, command string, r collaboration.Request) (collaboration.TodoItem, error) {
 	if command != "todo.update" || r.ViewToken == "" || r.ViewToken != a.cliViewToken(s, p) ||
 		len(r.ItemChanges) != 0 || r.DraftID != "" {
-		return collaboration.TodoItem{}, &commandPreparationError{"view_changed", "原标记现场已变化"}
+		return collaboration.TodoItem{}, &feature.Rejection{Code: "view_changed", Message: "原标记现场已变化"}
 	}
 	for _, group := range a.activeCLIMarks(s, p) {
 		for _, mark := range group.Items {
@@ -359,5 +360,5 @@ func (a *App) resolveNativeMarkSave(s *session, p *page, command string, r colla
 			}
 		}
 	}
-	return collaboration.TodoItem{}, &commandPreparationError{"target_changed", "标记已清除或失效"}
+	return collaboration.TodoItem{}, &feature.Rejection{Code: "target_changed", Message: "标记已清除或失效"}
 }

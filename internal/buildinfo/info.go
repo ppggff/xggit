@@ -1,6 +1,9 @@
 // Package buildinfo contains public build metadata injected by the packager.
 package buildinfo
 
+// RepositoryURL is the project page the application links to.
+const RepositoryURL = "https://github.com/ppggff/xggit"
+
 var (
 	// FixedStateDirectory pins the regular QA bundle to its own workspace,
 	// including when it inherits a state directory from its launcher.

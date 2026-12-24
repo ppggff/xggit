@@ -10,35 +10,36 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/commanddefs"
+	"xggit/internal/feature"
 	"xggit/internal/operation"
 	"xggit/internal/readingcontrol"
 )
 
 func definitionCommandDefinitions() []commandDefinition {
-	str := func(n, t string, required bool) UIParameter {
-		return UIParameter{Name: n, Title: t, Type: "string", Required: required}
+	str := func(n, t string, required bool) feature.Parameter {
+		return feature.Parameter{Name: n, Title: t, Type: "string", Required: required}
 	}
-	choice := func(n, t string, values ...string) UIParameter {
-		return UIParameter{Name: n, Title: t, Type: "string", Required: true, Enum: values}
+	choice := func(n, t string, values ...string) feature.Parameter {
+		return feature.Parameter{Name: n, Title: t, Type: "string", Required: true, Enum: values}
 	}
-	fields := UIParameter{Name: "fields", Title: "编辑字段", Type: "object[]", Fields: []UIParameter{str("name", "字段", true), str("value", "草稿值", true)}}
-	def := func(id string, handler commandHandler, admission commandAdmission, undo commandUndo, contract commandContract, title string, args ...UIParameter) commandDefinition {
+	fields := feature.Parameter{Name: "fields", Title: "编辑字段", Type: "object[]", Fields: []feature.Parameter{str("name", "字段", true), str("value", "草稿值", true)}}
+	def := func(id string, handler commandHandler, admission feature.Admission, undo commandUndo, contract commandContract, title string, args ...feature.Parameter) commandDefinition {
 		return commandDefinition{handler: handler, contract: contract, admission: admission, undo: undo, UICommandSpec: UICommandSpec{ID: "commands.definition." + id, Title: title, Parameters: args}, action: "command-definition"}
 	}
 	target := str("target", "用户定义 ID", true)
 	token := str("projectionToken", "定义草稿版本", false)
 	return []commandDefinition{
-		def("new", handleAuxiliary, admitResolved, undoNone, contract(availableBase, stateDefinitions, resultDefinitions), "新建用户命令", choice("kind", "定义类型", "preset", "composite")),
-		def("edit", handleAuxiliary, admitResolved, undoNone, contract(availableBase, stateDefinitions, resultDefinitions), "编辑或复制命令", str("target", "命令 ID", true), choice("mode", "编辑方式", "edit", "copy")),
-		def("draft", handleAuxiliary, admitResolved, undoNone, contract(availableBase, stateDefinitions, resultDefinitions), "编辑定义草稿", target, fields, token),
-		def("editor", handleAuxiliary, admitResolved, undoNone, contract(availableBase, stateDefinitions, resultDefinitions), "操作定义编辑器", target, choice("mode", "编辑器操作", "format", "fold-all", "unfold-all", "toggle-fold", "insert", "find", "focus", "reveal"), str("source", "模板命令 ID", false), str("line", "行号", false), str("query", "查找文本", false), token),
-		def("input", handleAuxiliary, admitResolved, undoNone, contract(availableBase, stateDefinitions, resultDefinitions), "编辑命令输入", target, choice("mode", "输入操作", "add", "remove", "edit"), str("input", "输入 ID", false), fields, token),
-		def("step", handleAuxiliary, admitResolved, undoNone, contract(availableBase, stateDefinitions, resultDefinitions), "编辑命令步骤", target, choice("mode", "步骤操作", "add", "remove", "move", "select", "edit"), str("step", "步骤 ID", false), str("direction", "移动方向", false), fields, token),
-		def("binding", handleAuxiliary, admitResolved, undoNone, contract(availableBase, stateDefinitions, resultDefinitions), "编辑参数绑定", target, choice("mode", "绑定操作", "add", "remove", "edit"), str("step", "步骤 ID", true), str("binding", "绑定 ID", false), fields, token),
-		def("validate", handleQueryCommandsDefinitionValidate, admitForeground, undoNone, contract(availableObservation, stateObservation, resultObservation), "校验用户命令", str("target", "用户定义 ID", false)),
-		def("save", handleAuxiliary, admitResolved, undoNone, contract(availableBase, stateDefinitions, resultDefinitions), "保存用户命令", target, token),
-		def("discard", handleAuxiliary, admitResolved, undoNone, contract(availableBase, stateDefinitions, resultDefinitions), "丢弃定义草稿", target, token),
-		def("archive", handleAuxiliary, admitResolved, undoNone, contract(availableBase, stateDefinitions, resultDefinitions), "归档或恢复定义", target, choice("mode", "定义操作", "archive", "restore"), str("revision", "定义修订", true)),
+		def("new", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateDefinitions, feature.ResultDefinitions), "新建用户命令", choice("kind", "定义类型", "preset", "composite")),
+		def("edit", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateDefinitions, feature.ResultDefinitions), "编辑或复制命令", str("target", "命令 ID", true), choice("mode", "编辑方式", "edit", "copy")),
+		def("draft", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateDefinitions, feature.ResultDefinitions), "编辑定义草稿", target, fields, token),
+		def("editor", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateDefinitions, feature.ResultDefinitions), "操作定义编辑器", target, choice("mode", "编辑器操作", "format", "fold-all", "unfold-all", "toggle-fold", "insert", "find", "focus", "reveal"), str("source", "模板命令 ID", false), str("line", "行号", false), str("query", "查找文本", false), token),
+		def("input", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateDefinitions, feature.ResultDefinitions), "编辑命令输入", target, choice("mode", "输入操作", "add", "remove", "edit"), str("input", "输入 ID", false), fields, token),
+		def("step", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateDefinitions, feature.ResultDefinitions), "编辑命令步骤", target, choice("mode", "步骤操作", "add", "remove", "move", "select", "edit"), str("step", "步骤 ID", false), str("direction", "移动方向", false), fields, token),
+		def("binding", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateDefinitions, feature.ResultDefinitions), "编辑参数绑定", target, choice("mode", "绑定操作", "add", "remove", "edit"), str("step", "步骤 ID", true), str("binding", "绑定 ID", false), fields, token),
+		def("validate", handleQueryCommandsDefinitionValidate, feature.AdmitForeground, undoNone, contract(availableObservation, stateObservation, feature.ResultObservation), "校验用户命令", str("target", "用户定义 ID", false)),
+		def("save", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateDefinitions, feature.ResultDefinitions), "保存用户命令", target, token),
+		def("discard", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateDefinitions, feature.ResultDefinitions), "丢弃定义草稿", target, token),
+		def("archive", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateDefinitions, feature.ResultDefinitions), "归档或恢复定义", target, choice("mode", "定义操作", "archive", "restore"), str("revision", "定义修订", true)),
 	}
 }
 func definitionCommand(id string) bool {
@@ -55,12 +56,12 @@ func (r *definitionRuntime) rawRecords() []json.RawMessage {
 	}
 	return out
 }
-func definitionAux(records []json.RawMessage, d *definitionDraft, editing string, open bool, session uint64) *auxiliarySummary {
+func definitionAux(records []json.RawMessage, d *definitionDraft, editing string, open bool, session uint64) *feature.PanelSummary {
 	id := editing
 	if d != nil {
 		id = d.ID
 	}
-	return &auxiliarySummary{Panel: "command-library", Session: session, CommandID: id, Visible: open, Selected: editing, Key: cmdkernel.Key(struct {
+	return &feature.PanelSummary{Panel: "command-library", Session: session, CommandID: id, Visible: open, Selected: editing, Key: cmdkernel.Key(struct {
 		Records []json.RawMessage
 		Draft   *definitionDraft
 	}{records, d}), Count: len(records)}
@@ -159,10 +160,10 @@ func (a *App) resolveDefinition(id string, args cmdexec.Args) (*auxiliaryIntent,
 		if !validDefinitionDraft(next) {
 			return nil, fmt.Errorf("定义草稿超过保存预算")
 		}
-		auxiliaryFact.Set(&v.before, definitionAux(beforeRecords, r.drafts[r.editing], r.editing, p.open, p.panelSession))
-		auxiliaryFact.Set(&v.after, definitionAux(beforeRecords, next, next.ID, true, p.panelSession))
+		feature.PanelFact.Set(&v.before, definitionAux(beforeRecords, r.drafts[r.editing], r.editing, p.open, p.panelSession))
+		feature.PanelFact.Set(&v.after, definitionAux(beforeRecords, next, next.ID, true, p.panelSession))
 		if !p.open {
-			auxiliaryFact.In(v.after).Session++
+			feature.PanelFact.In(v.after).Session++
 		}
 		v.changed = !p.open || r.editing != next.ID || !reflect.DeepEqual(r.drafts[next.ID], next)
 		v.kind = "definition.draft.opened"
@@ -173,7 +174,7 @@ func (a *App) resolveDefinition(id string, args cmdexec.Args) (*auxiliaryIntent,
 			next.epoch++
 			r.drafts[next.ID] = next
 			r.editing = next.ID
-			p.panelSession = auxiliaryFact.In(v.after).Session
+			p.panelSession = feature.PanelFact.In(v.after).Session
 			p.listVersion++
 			p.detailsVersion++
 			p.open = true
@@ -265,13 +266,13 @@ func (a *App) resolveDefinition(id string, args cmdexec.Args) (*auxiliaryIntent,
 		return a.definitionSaveIntent(records, next, "definition.saved", next.ID), nil
 	}
 	if id == "commands.definition.discard" {
-		auxiliaryFact.Set(&v.before, definitionAux(beforeRecords, current, r.editing, p.open, p.panelSession))
+		feature.PanelFact.Set(&v.before, definitionAux(beforeRecords, current, r.editing, p.open, p.panelSession))
 		afterEditing := r.editing
 		if afterEditing == current.ID {
 			afterEditing = ""
 		}
-		auxiliaryFact.Set(&v.after, definitionAux(beforeRecords, nil, afterEditing, p.open, p.panelSession))
-		auxiliaryFact.In(v.before).CommandID, auxiliaryFact.In(v.after).CommandID = current.ID, current.ID
+		feature.PanelFact.Set(&v.after, definitionAux(beforeRecords, nil, afterEditing, p.open, p.panelSession))
+		feature.PanelFact.In(v.before).CommandID, feature.PanelFact.In(v.after).CommandID = current.ID, current.ID
 		v.kind = "definition.draft.discarded"
 		v.changed = true
 		v.swap = func() {
@@ -456,8 +457,8 @@ func (a *App) resolveDefinition(id string, args cmdexec.Args) (*auxiliaryIntent,
 			return nil, fmt.Errorf("定义草稿超过预算，原内容已保留")
 		}
 	}
-	auxiliaryFact.Set(&v.before, definitionAux(beforeRecords, current, r.editing, p.open, p.panelSession))
-	auxiliaryFact.Set(&v.after, definitionAux(beforeRecords, next, r.editing, p.open, p.panelSession))
+	feature.PanelFact.Set(&v.before, definitionAux(beforeRecords, current, r.editing, p.open, p.panelSession))
+	feature.PanelFact.Set(&v.after, definitionAux(beforeRecords, next, r.editing, p.open, p.panelSession))
 	v.changed = !reflect.DeepEqual(current, next)
 	v.swap = func() {
 		next.epoch++
@@ -480,8 +481,8 @@ func (a *App) definitionSaveIntent(records []json.RawMessage, next *definitionDr
 	if afterDraft == nil {
 		afterDraft = r.drafts[target]
 	}
-	v := &auxiliaryIntent{kind: kind, changed: true, before: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(definitionAux(old, r.drafts[target], r.editing, p.open, p.panelSession))}}, after: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(definitionAux(records, afterDraft, r.editing, p.open, p.panelSession))}}}
-	auxiliaryFact.In(v.before).CommandID, auxiliaryFact.In(v.after).CommandID = target, target
+	v := &auxiliaryIntent{kind: kind, changed: true, before: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(definitionAux(old, r.drafts[target], r.editing, p.open, p.panelSession))}}, after: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(definitionAux(records, afterDraft, r.editing, p.open, p.panelSession))}}}
+	feature.PanelFact.In(v.before).CommandID, feature.PanelFact.In(v.after).CommandID = target, target
 	v.persist = func() error {
 		if r.store == nil {
 			return fmt.Errorf("用户定义存储不可用，草稿已保留")

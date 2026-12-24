@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/filelist"
 	"xggit/internal/logconsole"
 	"xggit/internal/titlebar"
@@ -37,7 +38,7 @@ func TestReceiptFactsKeepTheirPublishedOrder(t *testing.T) {
 		themeFact.Of(new(themeEditSummary)),
 		readerFact.Of(new(readerSummary)),
 		undoFact.Of(new(undoSummary)),
-		auxiliaryFact.Of(new(auxiliarySummary)),
+		feature.PanelFact.Of(new(feature.PanelSummary)),
 		exportFact.Of(new(exportSummary)),
 		clipboardFact.Of(new(clipboardSummary)),
 		favoriteFact.Of(new(favoriteSummary)),

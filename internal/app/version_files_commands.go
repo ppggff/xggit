@@ -1,23 +1,27 @@
 package app
 
+import "xggit/internal/feature"
+
 func versionFileCommandDefinitions() []commandDefinition {
-	def := func(id string, handler commandHandler, admission commandAdmission, undo commandUndo, contract commandContract, title string, repo, async bool, args ...UIParameter) commandDefinition {
-		args = append(args, UIParameter{Name: "projectionToken", Title: "版本文件选择版本", Type: "string"})
+	def := func(id string, handler commandHandler, admission feature.Admission, undo commandUndo, contract commandContract, title string, repo, async bool, args ...feature.Parameter) commandDefinition {
+		args = append(args, feature.Parameter{Name: "projectionToken", Title: "版本文件选择版本", Type: "string"})
 		return commandDefinition{handler: handler, contract: contract, admission: admission, undo: undo, UICommandSpec: UICommandSpec{ID: "navigation.files." + id, Title: title, Parameters: args}, repository: repo, async: async, action: "version-files"}
 	}
-	str := func(name, title string) UIParameter { return UIParameter{Name: name, Title: title, Type: "string"} }
-	kind := UIParameter{Name: "kind", Title: "文件跳转方式", Type: "string", Enum: []string{"history", "blame"}}
+	str := func(name, title string) feature.Parameter {
+		return feature.Parameter{Name: name, Title: title, Type: "string"}
+	}
+	kind := feature.Parameter{Name: "kind", Title: "文件跳转方式", Type: "string", Enum: []string{"history", "blame"}}
 	target := str("path", "版本内完整文件路径")
 	target.Required = true
 	return []commandDefinition{
-		def("open", handleAuxiliary, admitResolved, undoNone, contract(availableVersionFiles, stateVersionFiles, resultReading), "选择版本文件…", true, false, str("revision", "版本草稿"), str("repository", "仓库"), str("worktree", "工作区")),
-		def("configure", handleAuxiliary, admitResolved, undoNone, contract(availableVersionFiles, stateVersionFiles, resultReading), "编辑版本文件选项", true, false, str("revision", "版本草稿"), kind),
-		def("load", handleReadLifecycle, admitExplicitOwner, undoNone, contract(availableVersionFiles, stateVersionFiles, resultReading), "加载版本文件候选", true, true),
-		def("filter", handleAuxiliary, admitResolved, undoNone, contract(availableVersionFiles, stateVersionFiles, resultReading), "筛选版本文件路径", true, false, str("query", "路径 fuzzy 查询")),
-		def("select", handleAuxiliary, admitResolved, undoNone, contract(availableVersionFiles, stateVersionFiles, resultReading), "选择版本文件路径", true, false, target),
-		def("activate", handleReadLifecycle, admitExplicitOwner, undoNone, contract(availableVersionFiles, stateVersionFiles, resultReading), "打开选中的版本文件", true, true, str("path", "版本内完整文件路径"), kind),
-		def("cancel", handleAuxiliary, admitResolved, undoNone, contract(availableVersionFiles, stateVersionFiles, resultReading), "取消版本文件查询", false, false),
-		def("close", handleAuxiliary, admitResolved, undoNone, contract(availableVersionFiles, stateVersionFiles, resultReading), "关闭版本文件选择", false, false),
+		def("open", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableVersionFiles, stateVersionFiles, feature.ResultReading), "选择版本文件…", true, false, str("revision", "版本草稿"), str("repository", "仓库"), str("worktree", "工作区")),
+		def("configure", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableVersionFiles, stateVersionFiles, feature.ResultReading), "编辑版本文件选项", true, false, str("revision", "版本草稿"), kind),
+		def("load", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availableVersionFiles, stateVersionFiles, feature.ResultReading), "加载版本文件候选", true, true),
+		def("filter", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableVersionFiles, stateVersionFiles, feature.ResultReading), "筛选版本文件路径", true, false, str("query", "路径 fuzzy 查询")),
+		def("select", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableVersionFiles, stateVersionFiles, feature.ResultReading), "选择版本文件路径", true, false, target),
+		def("activate", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availableVersionFiles, stateVersionFiles, feature.ResultReading), "打开选中的版本文件", true, true, str("path", "版本内完整文件路径"), kind),
+		def("cancel", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableVersionFiles, stateVersionFiles, feature.ResultReading), "取消版本文件查询", false, false),
+		def("close", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableVersionFiles, stateVersionFiles, feature.ResultReading), "关闭版本文件选择", false, false),
 	}
 }
 func (a *App) versionFileCommandDisabled(id string) string {

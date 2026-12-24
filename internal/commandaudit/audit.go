@@ -619,14 +619,24 @@ func Scan(root string) (Report, error) {
 			registrationDecls = append(registrationDecls, file.Decls...)
 		}
 		if application(rel) {
-			collectRegisteredValues(availabilityValues, file, "commandAvailability")
-			collectRegisteredValues(stateValues, file, "commandStateContract")
-			collectRegisteredValues(resultValues, file, "commandResultContract")
+			collectRegisteredValues(availabilityValues, rel, file, "AvailabilityID")
+			collectRegisteredValues(stateValues, rel, file, "StateID")
+			collectRegisteredValues(resultValues, rel, file, "ResultID")
+			collectRegisteredValues(admissionValues, rel, file, "Admission")
+			for _, c := range featureCommands(&r, rel, file, func(p token.Pos) int { return fset.Position(p).Line }) {
+				if ids[c.ID] {
+					return r, fmt.Errorf("duplicate feature command %s", c.ID)
+				}
+				ids[c.ID] = true
+				r.Commands = append(r.Commands, c)
+			}
+			for _, name := range featureBindings(&r, rel, file) {
+				implementedHandlers[name], handlerValues[name] = true, "feature"
+			}
 		}
 		if rel == "internal/app/command_registry.go" {
-			collectRegisteredValues(handlerValues, file, "commandHandler")
-			collectRegisteredValues(admissionValues, file, "commandAdmission")
-			collectRegisteredValues(undoValues, file, "commandUndo")
+			collectRegisteredValues(handlerValues, rel, file, "commandHandler")
+			collectRegisteredValues(undoValues, rel, file, "commandUndo")
 		}
 		updateIOPackage := strings.HasPrefix(rel, "internal/updateexec/") || strings.HasPrefix(rel, "internal/selfupdate/") || strings.HasPrefix(rel, "internal/appexec/")
 		if updateIOPackage {
@@ -1009,7 +1019,7 @@ func Scan(root string) (Report, error) {
 			if strings.HasPrefix(rel, "internal/detailread/") {
 				boundary = "execution"
 			}
-			if commandDeclarationUse || kernelSource(rel) || executionSource(rel) || rel == "internal/app/task_cancel_commands.go" && name == "*page.jobRefs" || rel == "internal/app/shell_progress.go" || rel == "internal/app/update_commands.go" || rel == "internal/app/update_install_commands.go" || rel == "internal/app/update_recovery_commands.go" || strings.HasPrefix(rel, "internal/updatecontrol/") {
+			if commandDeclarationUse || featureExecution(rel, file) || kernelSource(rel) || executionSource(rel) || rel == "internal/app/task_cancel_commands.go" && name == "*page.jobRefs" || rel == "internal/app/shell_progress.go" || rel == "internal/app/update_commands.go" || rel == "internal/app/update_install_commands.go" || rel == "internal/app/update_recovery_commands.go" || strings.HasPrefix(rel, "internal/updatecontrol/") {
 				boundary = "execution"
 			}
 			if slices.Contains([]string{"internal/app/command_result_observation.go", "internal/app/navigation_reference_projection.go", "internal/app/history_read_result.go", "internal/app/detail_read_result.go", "internal/historyread/window.go", "internal/app/command_routes.go", "internal/app/command_domain_route.go", "internal/app/activity_panel_commands.go", "internal/app/workspace_state.go", "internal/app/ui_state.go", "internal/app/ui_state_observation.go", "internal/app/command_availability.go", "internal/app/command_contracts.go", "internal/app/command_target_validation.go", "internal/app/repository_preferences_commands.go", "internal/app/paired_preferences.go", "internal/app/undo_commands.go", "internal/app/command_sequence_context.go"}, rel) {
@@ -1360,9 +1370,7 @@ func Scan(root string) (Report, error) {
 					if handler, ok := call.Args[1].(*ast.Ident); ok && len(call.Args) > 2 {
 						binding, title = handler.Name, literal(call.Args[2])
 						if len(call.Args) > 4 {
-							if value, ok := call.Args[2].(*ast.Ident); ok {
-								admission = value.Name
-							}
+							admission = declaredName(call.Args[2])
 							if value, ok := call.Args[3].(*ast.Ident); ok {
 								undo = value.Name
 							}
@@ -1406,9 +1414,7 @@ func Scan(root string) (Report, error) {
 							availability, state, result = registeredContract(kv.Value)
 						}
 						if key.Name == "admission" {
-							if id, ok := kv.Value.(*ast.Ident); ok {
-								admission = id.Name
-							}
+							admission = declaredName(kv.Value)
 						}
 						if key.Name == "undo" {
 							if id, ok := kv.Value.(*ast.Ident); ok {
@@ -1459,9 +1465,12 @@ func Scan(root string) (Report, error) {
 				r.Violations = append(r.Violations, "command registration lacks an implemented handler: "+c.ID+":"+c.Handler)
 			}
 			c.Handler = handlerValues[c.Handler]
-			c.Admission = admissionValues[c.Admission]
+			if c.Handler == "feature" {
+				c.Handler += ":" + c.ID // Each feature command has a route of its own.
+			}
+			c.Admission = declaredValue(admissionValues, c.File, c.Admission)
 			c.Undo = undoValues[c.Undo]
-			c.Availability, c.State, c.Result = availabilityValues[c.Availability], stateValues[c.State], resultValues[c.Result]
+			c.Availability, c.State, c.Result = declaredValue(availabilityValues, c.File, c.Availability), declaredValue(stateValues, c.File, c.State), declaredValue(resultValues, c.File, c.Result)
 			if c.Availability == "" || c.State == "" || c.Result == "" {
 				r.Violations = append(r.Violations, "command registration lacks availability/state/effect/task/recovery contracts: "+c.ID)
 			}

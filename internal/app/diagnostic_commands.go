@@ -6,19 +6,22 @@ import (
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/diagnostic"
+	"xggit/internal/feature"
 )
 
 func diagnosticCommandDefinitions() []commandDefinition {
-	str := func(name, title string) UIParameter { return UIParameter{Name: name, Title: title, Type: "string"} }
-	boolean := func(name, title string, required bool) UIParameter {
-		return UIParameter{Name: name, Title: title, Type: "boolean", Required: required}
+	str := func(name, title string) feature.Parameter {
+		return feature.Parameter{Name: name, Title: title, Type: "string"}
 	}
-	choice := func(name, title string, required bool, values ...string) UIParameter {
-		return UIParameter{Name: name, Title: title, Type: "string", Required: required, Enum: values}
+	boolean := func(name, title string, required bool) feature.Parameter {
+		return feature.Parameter{Name: name, Title: title, Type: "boolean", Required: required}
+	}
+	choice := func(name, title string, required bool, values ...string) feature.Parameter {
+		return feature.Parameter{Name: name, Title: title, Type: "string", Required: required, Enum: values}
 	}
 	target := str("target", "记录 ID（完整运行身份/数字 ID）")
 	target.Required = true
-	def := func(id string, handler commandHandler, admission commandAdmission, undo commandUndo, contract commandContract, title string, async bool, args ...UIParameter) commandDefinition {
+	def := func(id string, handler commandHandler, admission feature.Admission, undo commandUndo, contract commandContract, title string, async bool, args ...feature.Parameter) commandDefinition {
 		d := commandDefinition{handler: handler, contract: contract, admission: admission, undo: undo, UICommandSpec: UICommandSpec{ID: "diagnostics." + id, Title: title, Parameters: args}, async: async, action: "diagnostics"}
 		if d.ID == "diagnostics.clean" || d.ID == "diagnostics.cancel" || d.ID == "diagnostics.copy" || d.ID == "diagnostics.export" || diagnosticReadCommand(d.ID) || diagnosticConsoleCommand(d.ID) {
 			d.Parameters = append(d.Parameters, str("projectionToken", "日志控制台版本"))
@@ -26,25 +29,25 @@ func diagnosticCommandDefinitions() []commandDefinition {
 		return d
 	}
 	return []commandDefinition{
-		def("close", handleAuxiliary, admitResolved, undoNone, contract(availableDiagnostic, stateLog, resultLog), "关闭日志控制台", false),
-		def("refresh", handleAuxiliary, admitResolved, undoNone, contract(availableDiagnosticRead, stateLog, resultLog), "刷新日志", true),
-		def("cancel", handleCancel, admitResolved, undoNone, contract(availableDiagnostic, stateLog, resultCancel), "取消日志任务", false, choice("target", "任务", true, "read", "export"), str("taskToken", "日志任务版本")),
-		def("filter", handleAuxiliary, admitResolved, undoNone, contract(availableDiagnostic, stateLog, resultLog), "筛选日志", false, str("query", "搜索文本"), choice("source", "运行范围", false, "current", "previous", "all"), choice("kind", "类型", false, "all", "app", "git"), choice("result", "结果", false, "all", "abnormal", "running"), choice("level", "级别", false, "all", "INFO", "WARN", "ERROR"), str("repository", "日志仓库键，空值清除"), str("operation", "任务名称，空值清除"), str("task", "任务记录 ID，空值清除"), str("action", "关联操作 ID，空值清除")),
-		def("filters.clear", handleAuxiliary, admitResolved, undoNone, contract(availableDiagnostic, stateLog, resultLog), "清除全部日志条件", false),
-		def("follow", handleAuxiliary, admitResolved, undoNone, contract(availableDiagnostic, stateLog, resultLog), "跟随最新日志", false, boolean("enabled", "跟随最新", true)),
-		def("select", handleAuxiliary, admitResolved, undoNone, contract(availableDiagnostic, stateLog, resultLog), "打开日志记录", false, target),
-		def("task", handleAuxiliary, admitResolved, undoNone, contract(availableDiagnostic, stateLog, resultLog), "查看任务及关联 Git 日志", false, target),
-		def("detail.close", handleAuxiliary, admitResolved, undoNone, contract(availableDiagnostic, stateLog, resultLog), "关闭日志详情", false),
-		def("section", handleAuxiliary, admitResolved, undoNone, contract(availableDiagnostic, stateLog, resultLog), "选择日志输出分区", false, choice("section", "分区", true, "command", "stdin", "stdout", "stderr")),
-		def("wrap", handleAuxiliary, admitResolved, undoNone, contract(availableDiagnostic, stateLog, resultLog), "日志输出自动换行", false, boolean("enabled", "自动换行", true)),
-		def("find", handleReader, admitForeground, undoNone, contract(availableDiagnostic, stateLog, resultReader), "查找日志输出", false, str("query", "查找文本"), boolean("caseSensitive", "区分大小写", false), boolean("wholeWord", "全词匹配", false), boolean("regexp", "正则表达式", false), boolean("inSelection", "仅选中范围", false)),
-		def("find.move", handleReader, admitForeground, undoNone, contract(availableDiagnostic, stateLog, resultReader), "上一个或下一个日志匹配", false, choice("direction", "方向", true, "next", "previous")),
-		def("find.close", handleReader, admitForeground, undoNone, contract(availableDiagnostic, stateLog, resultReader), "关闭日志输出查找", false),
-		def("copy", handleClipboard, admitResolved, undoNone, contract(availableDiagnostic, stateExternalOutput, resultExternal), "复制日志", false, choice("scope", "内容", true, "filtered", "record", "section")),
-		def("export", handleExport, admitResolved, undoNone, contract(availableDiagnostic, stateExternalOutput, resultExternal), "导出日志…", true, choice("scope", "内容", true, "filtered", "bundle", "record", "section")),
-		def("clean", handleAuxiliary, admitResolved, undoNone, contract(availableDiagnostic, stateLog, resultLog), "清理日志", true, choice("mode", "清理范围", true, "expired", "all")),
-		def("settings", handleAuxiliary, admitResolved, undoNone, contract(availableDiagnostic, stateLog, resultLog), "打开日志设置", false),
-		def("operations", handleAuxiliary, admitResolved, undoNone, contract(availableDiagnostic, stateLog, resultLog), "返回关联操作历史", false),
+		def("close", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableDiagnostic, stateLog, feature.ResultLog), "关闭日志控制台", false),
+		def("refresh", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableDiagnosticRead, stateLog, feature.ResultLog), "刷新日志", true),
+		def("cancel", handleCancel, feature.AdmitResolved, undoNone, contract(availableDiagnostic, stateLog, feature.ResultCancel), "取消日志任务", false, choice("target", "任务", true, "read", "export"), str("taskToken", "日志任务版本")),
+		def("filter", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableDiagnostic, stateLog, feature.ResultLog), "筛选日志", false, str("query", "搜索文本"), choice("source", "运行范围", false, "current", "previous", "all"), choice("kind", "类型", false, "all", "app", "git"), choice("result", "结果", false, "all", "abnormal", "running"), choice("level", "级别", false, "all", "INFO", "WARN", "ERROR"), str("repository", "日志仓库键，空值清除"), str("operation", "任务名称，空值清除"), str("task", "任务记录 ID，空值清除"), str("action", "关联操作 ID，空值清除")),
+		def("filters.clear", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableDiagnostic, stateLog, feature.ResultLog), "清除全部日志条件", false),
+		def("follow", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableDiagnostic, stateLog, feature.ResultLog), "跟随最新日志", false, boolean("enabled", "跟随最新", true)),
+		def("select", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableDiagnostic, stateLog, feature.ResultLog), "打开日志记录", false, target),
+		def("task", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableDiagnostic, stateLog, feature.ResultLog), "查看任务及关联 Git 日志", false, target),
+		def("detail.close", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableDiagnostic, stateLog, feature.ResultLog), "关闭日志详情", false),
+		def("section", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableDiagnostic, stateLog, feature.ResultLog), "选择日志输出分区", false, choice("section", "分区", true, "command", "stdin", "stdout", "stderr")),
+		def("wrap", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableDiagnostic, stateLog, feature.ResultLog), "日志输出自动换行", false, boolean("enabled", "自动换行", true)),
+		def("find", handleReader, feature.AdmitForeground, undoNone, contract(availableDiagnostic, stateLog, feature.ResultReader), "查找日志输出", false, str("query", "查找文本"), boolean("caseSensitive", "区分大小写", false), boolean("wholeWord", "全词匹配", false), boolean("regexp", "正则表达式", false), boolean("inSelection", "仅选中范围", false)),
+		def("find.move", handleReader, feature.AdmitForeground, undoNone, contract(availableDiagnostic, stateLog, feature.ResultReader), "上一个或下一个日志匹配", false, choice("direction", "方向", true, "next", "previous")),
+		def("find.close", handleReader, feature.AdmitForeground, undoNone, contract(availableDiagnostic, stateLog, feature.ResultReader), "关闭日志输出查找", false),
+		def("copy", handleClipboard, feature.AdmitResolved, undoNone, contract(availableDiagnostic, stateExternalOutput, feature.ResultExternal), "复制日志", false, choice("scope", "内容", true, "filtered", "record", "section")),
+		def("export", handleExport, feature.AdmitResolved, undoNone, contract(availableDiagnostic, stateExternalOutput, feature.ResultExternal), "导出日志…", true, choice("scope", "内容", true, "filtered", "bundle", "record", "section")),
+		def("clean", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableDiagnostic, stateLog, feature.ResultLog), "清理日志", true, choice("mode", "清理范围", true, "expired", "all")),
+		def("settings", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableDiagnostic, stateLog, feature.ResultLog), "打开日志设置", false),
+		def("operations", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableDiagnostic, stateLog, feature.ResultLog), "返回关联操作历史", false),
 	}
 }
 

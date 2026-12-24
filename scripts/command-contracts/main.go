@@ -14,6 +14,7 @@ import (
 	"xggit/internal/app"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/commandaudit"
+	"xggit/internal/feature"
 )
 
 func main() {
@@ -66,7 +67,7 @@ func render(root string) ([]byte, error) {
 	// no native services, settings, repository, task, restore or execution setup.
 	specs := (&app.App{}).UICommands()
 	byID := map[string]app.UICommandSpec{}
-	states := map[string]app.UICommandStateContract{}
+	states := map[string]feature.StateContract{}
 	results := map[string]cmdkernel.ResultContract{}
 	for _, spec := range specs {
 		byID[spec.ID] = spec

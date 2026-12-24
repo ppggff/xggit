@@ -12,6 +12,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/sourceread"
 )
@@ -234,7 +235,7 @@ func (a *App) resolveCLIShow(args cmdexec.Args) (*readLifecycleIntent, error) {
 	d := a.automation.ui.showAdmission
 	s, p, err := a.commandOwnerPageByID(args, func(p *page) bool { return p != nil })
 	if err != nil || d == nil || !a.foregroundPage(s, p) || d.originalView != args.ProjectionToken || a.cliViewToken(s, p) != d.originalView {
-		return nil, &commandPreparationError{"view_changed", "前台现场已变化"}
+		return nil, &feature.Rejection{Code: "view_changed", Message: "前台现场已变化"}
 	}
 	return a.prepareShowIntent("ui.show", s, p, d)
 }
@@ -268,7 +269,7 @@ func (a *App) cliShowCurrent(v *readLifecycleIntent) bool {
 func (a *App) applyCLIShow(v *readLifecycleIntent) error {
 	s, p, d := v.owner, v.origin, v.cliShow
 	if !a.cliShowCurrent(v) {
-		return &commandPreparationError{"view_changed", "前台现场已变化"}
+		return &feature.Rejection{Code: "view_changed", Message: "前台现场已变化"}
 	}
 	a.automation.ui.steering++
 	d.originalView = a.cliViewToken(s, p)
@@ -286,7 +287,7 @@ func (a *App) applyCLIShow(v *readLifecycleIntent) error {
 		return a.revealCLILine(v)
 	}
 	if d.target.Scope != "" && d.target.Path == "" {
-		return &commandPreparationError{"target_unavailable", "工作区展示需要明确的文件引用"}
+		return &feature.Rejection{Code: "target_unavailable", Message: "工作区展示需要明确的文件引用"}
 	}
 	e, parent := a.commands.active, a.commands.activeTask
 	reader := a.fileReader()

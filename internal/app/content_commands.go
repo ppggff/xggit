@@ -5,21 +5,24 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui/editor"
+	"xggit/internal/feature"
 )
 
 func contentCommandDefinitions() []commandDefinition {
-	target := UIParameter{Name: "target", Title: "文本区域", Type: "string", Required: true, Enum: []string{"source", "old", "new"}}
-	boolean := func(name, title string) UIParameter { return UIParameter{Name: name, Title: title, Type: "boolean"} }
-	def := func(id string, handler commandHandler, admission commandAdmission, undo commandUndo, contract commandContract, title string, args ...UIParameter) commandDefinition {
-		return commandDefinition{handler: handler, contract: contract, admission: admission, undo: undo, UICommandSpec: UICommandSpec{ID: "content." + id, Title: title, Parameters: append([]UIParameter{target}, args...)}, repository: true, page: true, action: "content-reading"}
+	target := feature.Parameter{Name: "target", Title: "文本区域", Type: "string", Required: true, Enum: []string{"source", "old", "new"}}
+	boolean := func(name, title string) feature.Parameter {
+		return feature.Parameter{Name: name, Title: title, Type: "boolean"}
+	}
+	def := func(id string, handler commandHandler, admission feature.Admission, undo commandUndo, contract commandContract, title string, args ...feature.Parameter) commandDefinition {
+		return commandDefinition{handler: handler, contract: contract, admission: admission, undo: undo, UICommandSpec: UICommandSpec{ID: "content." + id, Title: title, Parameters: append([]feature.Parameter{target}, args...)}, repository: true, page: true, action: "content-reading"}
 	}
 	return []commandDefinition{
-		def("find", handleReader, admitForeground, undoNone, contract(availableContent, stateReader, resultReader), "查找当前文件", UIParameter{Name: "query", Title: "查找文本", Type: "string"}, boolean("caseSensitive", "区分大小写"), boolean("wholeWord", "全词匹配"), boolean("regexp", "正则表达式"), boolean("inSelection", "仅选中范围")),
-		def("find.move", handleReader, admitForeground, undoNone, contract(availableContent, stateReader, resultReader), "移动文件内匹配", UIParameter{Name: "direction", Title: "方向", Type: "string", Required: true, Enum: []string{"next", "previous"}}),
-		def("find.close", handleReader, admitForeground, undoNone, contract(availableContent, stateReader, resultReader), "关闭文件内查找"),
-		def("goto", handleReader, admitForeground, undoNone, contract(availableContent, stateReader, resultReader), "编辑跳行草稿", UIParameter{Name: "line", Title: "行[:列]或相对行，留空不跳转", Type: "string"}),
-		def("goto.apply", handleReader, admitForeground, undoNone, contract(availableContent, stateReader, resultReader), "执行文件跳行"),
-		def("goto.close", handleReader, admitForeground, undoNone, contract(availableContent, stateReader, resultReader), "关闭文件跳行"),
+		def("find", handleReader, feature.AdmitForeground, undoNone, contract(availableContent, stateReader, feature.ResultReader), "查找当前文件", feature.Parameter{Name: "query", Title: "查找文本", Type: "string"}, boolean("caseSensitive", "区分大小写"), boolean("wholeWord", "全词匹配"), boolean("regexp", "正则表达式"), boolean("inSelection", "仅选中范围")),
+		def("find.move", handleReader, feature.AdmitForeground, undoNone, contract(availableContent, stateReader, feature.ResultReader), "移动文件内匹配", feature.Parameter{Name: "direction", Title: "方向", Type: "string", Required: true, Enum: []string{"next", "previous"}}),
+		def("find.close", handleReader, feature.AdmitForeground, undoNone, contract(availableContent, stateReader, feature.ResultReader), "关闭文件内查找"),
+		def("goto", handleReader, feature.AdmitForeground, undoNone, contract(availableContent, stateReader, feature.ResultReader), "编辑跳行草稿", feature.Parameter{Name: "line", Title: "行[:列]或相对行，留空不跳转", Type: "string"}),
+		def("goto.apply", handleReader, feature.AdmitForeground, undoNone, contract(availableContent, stateReader, feature.ResultReader), "执行文件跳行"),
+		def("goto.close", handleReader, feature.AdmitForeground, undoNone, contract(availableContent, stateReader, feature.ResultReader), "关闭文件跳行"),
 	}
 }
 

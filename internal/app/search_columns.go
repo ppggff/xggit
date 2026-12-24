@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/searchview"
 )
 
@@ -17,7 +18,7 @@ func searchColumnsDefinition() commandDefinition {
 			parameters[i].Title = "搜索列版本"
 		}
 	}
-	return commandDefinition{contract: contract(availableBase, stateTabLayout, resultReading), handler: handleReadLifecycle, admission: admitExplicitOwner, undo: undoNone, repository: true, page: true, action: "layout", UICommandSpec: UICommandSpec{ID: "search.columns", Title: "设置搜索列布局", Parameters: parameters}}
+	return commandDefinition{contract: contract(availableBase, stateTabLayout, feature.ResultReading), handler: handleReadLifecycle, admission: feature.AdmitExplicitOwner, undo: undoNone, repository: true, page: true, action: "layout", UICommandSpec: UICommandSpec{ID: "search.columns", Title: "设置搜索列布局", Parameters: parameters}}
 }
 func searchColumnID(id string) bool {
 	return slices.Contains([]string{"path", "line", "text"}, id)

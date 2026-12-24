@@ -11,6 +11,7 @@ import (
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 )
 
 func TestRegisteredContractsRejectMissingLifecycleAndUnknownFamilyIDs(t *testing.T) {
@@ -19,7 +20,7 @@ func TestRegisteredContractsRejectMissingLifecycleAndUnknownFamilyIDs(t *testing
 		func(d *commandDefinition) { d.contract.availability = "missing" },
 		func(d *commandDefinition) { d.contract.state = "missing" },
 		func(d *commandDefinition) { d.contract.result = "missing" },
-		func(d *commandDefinition) { d.contract.result = resultObservation },
+		func(d *commandDefinition) { d.contract.result = feature.ResultObservation },
 		func(d *commandDefinition) { d.handler = handleQueryUiState; d.ID = "ui.state" },
 	} {
 		d := registryTestDefinition()
@@ -89,7 +90,7 @@ func TestRegisteredActualEffectAndTaskContractPrecedeStateReplacement(t *testing
 	i := builtinCommandRegistry.byID["search.navigate"]
 	saved := builtinCommandRegistry.definitions[i]
 	defer func() { builtinCommandRegistry.definitions[i] = saved }()
-	builtinCommandRegistry.definitions[i].contract.result = resultReader
+	builtinCommandRegistry.definitions[i].contract.result = feature.ResultReader
 	result := wait(a.ExecuteUICommand(a.pageCommandRequest("search.navigate", `{"direction":"next"}`)))
 	if result.Status != "failed" || p.commit.OID != before || len(result.Receipts) != 0 || len(a.commands.order) != roots+1 {
 		t.Fatal("undeclared effect mutated actual selection", result.Status, result.Error)

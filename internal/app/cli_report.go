@@ -5,6 +5,7 @@ import (
 	"strings"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 )
 
 func (a *App) cliReportVisible() bool {
@@ -69,7 +70,7 @@ func (a *App) resolveCLIReport(args cmdexec.Args) (*auxiliaryIntent, error) {
 	}
 	session := a.settingsSession
 	state := func(open bool) cmdkernel.Target {
-		return cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&auxiliarySummary{Panel: "cli-report", Visible: open, SettingsSession: session})}}
+		return cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&feature.PanelSummary{Panel: "cli-report", Visible: open, SettingsSession: session})}}
 	}
 	v := &auxiliaryIntent{before: state(visible), after: state(show), kind: "automation.report." + args.Kind, changed: clear || visible != show}
 	v.validate = func() error {

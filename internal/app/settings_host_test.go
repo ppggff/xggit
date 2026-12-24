@@ -9,6 +9,7 @@ import (
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/settingsui"
 )
 
@@ -63,7 +64,7 @@ func TestSettingsPanelJumpClosesAlongTheOpeningExecution(t *testing.T) {
 			found := false
 			for _, receipt := range result.Receipts {
 				for _, effect := range receipt.Effects {
-					if auxiliaryFact.In(effect.After) != nil && auxiliaryFact.In(effect.After).Panel == "settings" && !auxiliaryFact.In(effect.After).Visible {
+					if feature.PanelFact.In(effect.After) != nil && feature.PanelFact.In(effect.After).Panel == "settings" && !feature.PanelFact.In(effect.After).Visible {
 						found = true
 					}
 				}

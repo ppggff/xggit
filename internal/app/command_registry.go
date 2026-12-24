@@ -6,29 +6,12 @@ import (
 	"slices"
 	"strings"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature"
 )
 
 // Each declaration selects a concrete formal preparation branch or query.
 // Zero never supplies a default execution path.
 type commandHandler string
-
-// Admission describes which owner supplies availability. Resolvers always
-// validate their prepared target; foreground checks must not reject a valid
-// explicit background owner merely because the current page is unavailable.
-type commandAdmission string
-
-const (
-	admitForeground    commandAdmission = "foreground"
-	admitResolved      commandAdmission = "resolved-target"
-	admitExplicitOwner commandAdmission = "explicit-or-foreground"
-)
-
-func (p commandAdmission) valid() bool {
-	return p == admitForeground || p == admitResolved || p == admitExplicitOwner
-}
-func (p commandAdmission) foreground(explicitOwner bool) bool {
-	return p == admitForeground || p == admitExplicitOwner && !explicitOwner
-}
 
 type commandUndo string
 
@@ -127,6 +110,12 @@ var builtinCommandRegistry commandRegistry
 func init() {
 	formalCommandRoutes = buildFormalCommandRoutes()
 	commandAvailabilityProfiles = buildCommandAvailabilityProfiles()
+	for _, f := range registeredFeatures() {
+		addStateContracts(f.states)
+		for _, c := range f.commands {
+			formalCommandRoutes[featureHandler(c.ID)] = c.route
+		}
+	}
 	builtinCommandRegistry = mustRegisterCommands(buildCommandDefinitions())
 }
 
@@ -152,7 +141,7 @@ func registerCommands(definitions []commandDefinition) (commandRegistry, error) 
 		if !d.handler.valid() {
 			return commandRegistry{}, fmt.Errorf("missing formal command handler: %s", d.ID)
 		}
-		if !d.admission.valid() || !d.undo.valid() {
+		if !d.admission.Valid() || !d.undo.valid() {
 			return commandRegistry{}, fmt.Errorf("missing target/undo contract: %s", d.ID)
 		}
 		if d.handler.query() && d.undo != undoNone {
@@ -210,7 +199,7 @@ func stableBuiltinCommandID(id string) bool {
 	}
 	return true
 }
-func validateRegisteredParameters(params []UIParameter, model reflect.Type, depth int) error {
+func validateRegisteredParameters(params []feature.Parameter, model reflect.Type, depth int) error {
 	if depth > 8 {
 		return fmt.Errorf("parameter schema nesting limit")
 	}
@@ -280,7 +269,7 @@ func validateRegisteredParameters(params []UIParameter, model reflect.Type, dept
 	}
 	return nil
 }
-func cloneRegisteredParameters(src []UIParameter) []UIParameter {
+func cloneRegisteredParameters(src []feature.Parameter) []feature.Parameter {
 	if src == nil {
 		return nil
 	}

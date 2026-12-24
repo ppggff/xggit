@@ -6,10 +6,11 @@ import (
 	"strings"
 	"testing"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature"
 )
 
 func registryTestDefinition() commandDefinition {
-	return commandDefinition{contract: contract(availableBase, stateSettingsDraft, resultAuxiliary), handler: handleSettingsDraft, admission: admitResolved, undo: undoNone, UICommandSpec: UICommandSpec{ID: "settings.edit", Title: "Registered", Parameters: []UIParameter{{Name: "fields", Title: "Fields", Type: "object[]", Fields: []UIParameter{{Name: "name", Title: "Name", Type: "string", Enum: []string{"one", "two"}}, {Name: "value", Title: "Value", Type: "string"}}}}}, action: "settings-draft"}
+	return commandDefinition{contract: contract(availableBase, stateSettingsDraft, feature.ResultAuxiliary), handler: handleSettingsDraft, admission: feature.AdmitResolved, undo: undoNone, UICommandSpec: UICommandSpec{ID: "settings.edit", Title: "Registered", Parameters: []feature.Parameter{{Name: "fields", Title: "Fields", Type: "object[]", Fields: []feature.Parameter{{Name: "name", Title: "Name", Type: "string", Enum: []string{"one", "two"}}, {Name: "value", Title: "Value", Type: "string"}}}}}, action: "settings-draft"}
 }
 func TestCommandRegistryRejectsMissingHandlerAndMalformedContracts(t *testing.T) {
 	for _, tc := range []struct {

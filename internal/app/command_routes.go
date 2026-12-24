@@ -6,6 +6,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
+	"xggit/internal/feature"
 )
 
 // A route binds the existing typed domain preparation, kernel constructor and
@@ -13,7 +14,7 @@ import (
 // catch-all executor. Preparations live only until their original kernel starts.
 type commandRoute struct {
 	arguments reflect.Type // Concrete domain request; nil denotes the existing shared request schema.
-	results   []commandResultContract
+	results   []feature.ResultID
 	accepts   func(string) bool
 	prepare   func(*App, UICommandRequest, cmdexec.Args) (*preparedCommand, error)
 	query     func(*App, UIStateSnapshot, cmdexec.Args) (any, *cmdkernel.Error)
@@ -37,7 +38,7 @@ func prepareTypedCommand[T any](a *App, intent *T, start func(*App, cmdexec.Resu
 	}
 	return &preparedCommand{start: func(result cmdexec.Result) (*cmdexec.Execution, error) { return start(a, result, intent) }, apply: apply, invocation: invocation}, nil
 }
-func typedCommandRoute[T any](accepts func(string) bool, results []commandResultContract, resolve func(*App, string, cmdexec.Args) (*T, error), start func(*App, cmdexec.Result, *T) (*cmdexec.Execution, error), apply func(*App, *cmdexec.Execution) error, describe func(*T, cmdexec.Args) commandInvocation) commandRoute {
+func typedCommandRoute[T any](accepts func(string) bool, results []feature.ResultID, resolve func(*App, string, cmdexec.Args) (*T, error), start func(*App, cmdexec.Result, *T) (*cmdexec.Execution, error), apply func(*App, *cmdexec.Execution) error, describe func(*T, cmdexec.Args) commandInvocation) commandRoute {
 	if len(results) == 0 || accepts == nil || resolve == nil || start == nil || apply == nil || describe == nil {
 		return commandRoute{}
 	}
@@ -52,7 +53,7 @@ func typedCommandRoute[T any](accepts func(string) bool, results []commandResult
 		return prepareTypedCommand(a, intent, start, apply, describe(intent, args))
 	}}
 }
-func argumentCommandRoute[T any](accepts func(string) bool, results []commandResultContract, resolve func(*App, cmdexec.Args) (*T, error), start func(*App, cmdexec.Result, *T) (*cmdexec.Execution, error), apply func(*App, *cmdexec.Execution) error, describe func(*T, cmdexec.Args) commandInvocation) commandRoute {
+func argumentCommandRoute[T any](accepts func(string) bool, results []feature.ResultID, resolve func(*App, cmdexec.Args) (*T, error), start func(*App, cmdexec.Result, *T) (*cmdexec.Execution, error), apply func(*App, *cmdexec.Execution) error, describe func(*T, cmdexec.Args) commandInvocation) commandRoute {
 	if resolve == nil {
 		return commandRoute{}
 	}
@@ -78,44 +79,44 @@ var formalCommandRoutes map[commandHandler]commandRoute
 func buildFormalCommandRoutes() map[commandHandler]commandRoute {
 	return map[commandHandler]commandRoute{
 		handleCollaboration: collaborationRoute(),
-		handleQueryTodoList: {arguments: reflect.TypeFor[collaboration.Request](), results: []commandResultContract{resultObservation}, accepts: commandIDs("todo.list"), query: func(a *App, _ UIStateSnapshot, args cmdexec.Args) (any, *cmdkernel.Error) {
+		handleQueryTodoList: {arguments: reflect.TypeFor[collaboration.Request](), results: []feature.ResultID{feature.ResultObservation}, accepts: commandIDs("todo.list"), query: func(a *App, _ UIStateSnapshot, args cmdexec.Args) (any, *cmdkernel.Error) {
 			return a.queryCollaborationCommand("todo.list", args.DomainRaw)
 		}},
-		handleQueryTodoGet: {arguments: reflect.TypeFor[collaboration.Request](), results: []commandResultContract{resultObservation}, accepts: commandIDs("todo.get"), query: func(a *App, _ UIStateSnapshot, args cmdexec.Args) (any, *cmdkernel.Error) {
+		handleQueryTodoGet: {arguments: reflect.TypeFor[collaboration.Request](), results: []feature.ResultID{feature.ResultObservation}, accepts: commandIDs("todo.get"), query: func(a *App, _ UIStateSnapshot, args cmdexec.Args) (any, *cmdkernel.Error) {
 			return a.queryCollaborationCommand("todo.get", args.DomainRaw)
 		}},
-		handleQueryThreadList: {arguments: reflect.TypeFor[collaboration.Request](), results: []commandResultContract{resultObservation}, accepts: commandIDs("thread.list"), query: func(a *App, _ UIStateSnapshot, args cmdexec.Args) (any, *cmdkernel.Error) {
+		handleQueryThreadList: {arguments: reflect.TypeFor[collaboration.Request](), results: []feature.ResultID{feature.ResultObservation}, accepts: commandIDs("thread.list"), query: func(a *App, _ UIStateSnapshot, args cmdexec.Args) (any, *cmdkernel.Error) {
 			return a.queryCollaborationCommand("thread.list", args.DomainRaw)
 		}},
-		handleQueryThreadGet: {arguments: reflect.TypeFor[collaboration.Request](), results: []commandResultContract{resultObservation}, accepts: commandIDs("thread.get"), query: func(a *App, _ UIStateSnapshot, args cmdexec.Args) (any, *cmdkernel.Error) {
+		handleQueryThreadGet: {arguments: reflect.TypeFor[collaboration.Request](), results: []feature.ResultID{feature.ResultObservation}, accepts: commandIDs("thread.get"), query: func(a *App, _ UIStateSnapshot, args cmdexec.Args) (any, *cmdkernel.Error) {
 			return a.queryCollaborationCommand("thread.get", args.DomainRaw)
 		}},
 		handleSettingsDraft: settingsDraftRoute(),
-		handleGraphSpacing:  argumentCommandRoute(commandIDs("history.graph.spacing"), []commandResultContract{resultAuxiliary}, (*App).resolveGraphSpacing, (*App).newAuxiliaryExecution, (*App).applyGraphSpacing, applicationInvocation[auxiliaryIntent]),
-		handleInterfaceZoom: argumentCommandRoute(commandIDs("interface.zoom"), []commandResultContract{resultAuxiliary}, (*App).resolveInterfaceZoom, (*App).newAuxiliaryExecution, (*App).applyInterfaceZoom, applicationInvocation[auxiliaryIntent]),
+		handleGraphSpacing:  argumentCommandRoute(commandIDs("history.graph.spacing"), []feature.ResultID{feature.ResultAuxiliary}, (*App).resolveGraphSpacing, (*App).newAuxiliaryExecution, (*App).applyGraphSpacing, applicationInvocation[auxiliaryIntent]),
+		handleInterfaceZoom: argumentCommandRoute(commandIDs("interface.zoom"), []feature.ResultID{feature.ResultAuxiliary}, (*App).resolveInterfaceZoom, (*App).newAuxiliaryExecution, (*App).applyInterfaceZoom, applicationInvocation[auxiliaryIntent]),
 		handleActivityPanel: activityPanelRoute(),
-		handleRepositoryBrowse: requestCommandRoute(commandIDs("repo.browse"), []commandResultContract{resultAuxiliary},
+		handleRepositoryBrowse: requestCommandRoute(commandIDs("repo.browse"), []feature.ResultID{feature.ResultAuxiliary},
 			(*App).resolveRepositoryBrowse, (*App).newAuxiliaryExecution, (*App).applyAuxiliary,
 			func(*auxiliaryIntent, repositoryBrowseRequest) commandInvocation { return commandInvocation{} }),
-		handleAuxiliary: typedCommandRoute(auxiliaryCommand, []commandResultContract{resultAuxiliary, resultCatalog, resultTheme, resultDefinitions, resultUpdate, resultLog, resultReading, resultExternal}, (*App).resolveAuxiliary, (*App).newAuxiliaryExecution, (*App).applyAuxiliary, func(v *auxiliaryIntent, _ cmdexec.Args) commandInvocation {
-			return commandInvocation{applicationControl: v.restart != nil || v.catalogClosure != nil || v.logConsole != nil || v.logRead != nil || v.aboutLink != nil}
+		handleAuxiliary: typedCommandRoute(auxiliaryCommand, []feature.ResultID{feature.ResultAuxiliary, feature.ResultCatalog, feature.ResultTheme, feature.ResultDefinitions, feature.ResultUpdate, feature.ResultLog, feature.ResultReading, feature.ResultExternal}, (*App).resolveAuxiliary, (*App).newAuxiliaryExecution, (*App).applyAuxiliary, func(v *auxiliaryIntent, _ cmdexec.Args) commandInvocation {
+			return commandInvocation{applicationControl: v.restart != nil || v.catalogClosure != nil || v.logConsole != nil || v.logRead != nil}
 		}),
-		handleUndo: typedCommandRoute(commandIDs("history.undo", "history.redo"), []commandResultContract{resultUndo}, (*App).resolveUndoReplay, (*App).newUndoReplayExecution, (*App).applyUndoReplay, func(v *undoReplayIntent, _ cmdexec.Args) commandInvocation {
+		handleUndo: typedCommandRoute(commandIDs("history.undo", "history.redo"), []feature.ResultID{feature.ResultUndo}, (*App).resolveUndoReplay, (*App).newUndoReplayExecution, (*App).applyUndoReplay, func(v *undoReplayIntent, _ cmdexec.Args) commandInvocation {
 			return commandInvocation{owner: v.owner, applicationControl: true}
 		}),
-		handleProfile:                typedCommandRoute(sharedProfileCommand, []commandResultContract{resultCatalog}, (*App).resolveSharedProfile, (*App).newSharedProfileExecution, (*App).applySharedProfile, applicationInvocation[sharedProfileIntent]),
-		handleExecutionConfiguration: typedCommandRoute(executionConfigurationCommand, []commandResultContract{resultExecution}, (*App).resolveExecutionConfiguration, (*App).newExecutionConfigurationExecution, (*App).applyExecutionConfiguration, applicationInvocation[executionConfigurationIntent]),
-		handleReader: typedCommandRoute(readerCommand, []commandResultContract{resultReader}, (*App).resolveReader, (*App).newReaderExecution, (*App).applyReader, func(v *readerIntent, _ cmdexec.Args) commandInvocation {
+		handleProfile:                typedCommandRoute(sharedProfileCommand, []feature.ResultID{feature.ResultCatalog}, (*App).resolveSharedProfile, (*App).newSharedProfileExecution, (*App).applySharedProfile, applicationInvocation[sharedProfileIntent]),
+		handleExecutionConfiguration: typedCommandRoute(executionConfigurationCommand, []feature.ResultID{feature.ResultExecution}, (*App).resolveExecutionConfiguration, (*App).newExecutionConfigurationExecution, (*App).applyExecutionConfiguration, applicationInvocation[executionConfigurationIntent]),
+		handleReader: typedCommandRoute(readerCommand, []feature.ResultID{feature.ResultReader}, (*App).resolveReader, (*App).newReaderExecution, (*App).applyReader, func(v *readerIntent, _ cmdexec.Args) commandInvocation {
 			return commandInvocation{owner: v.owner, applicationControl: true}
 		}),
-		handleExport: typedCommandRoute(fileExportCommand, []commandResultContract{resultExternal}, (*App).resolveFileExport, (*App).newFileExportExecution, (*App).applyFileExport, func(v *fileExportIntent, _ cmdexec.Args) commandInvocation {
+		handleExport: typedCommandRoute(fileExportCommand, []feature.ResultID{feature.ResultExternal}, (*App).resolveFileExport, (*App).newFileExportExecution, (*App).applyFileExport, func(v *fileExportIntent, _ cmdexec.Args) commandInvocation {
 			return commandInvocation{owner: v.owner, dismissNavigator: true}
 		}),
-		handleThemeImport: argumentCommandRoute(commandIDs("theme.import"), []commandResultContract{resultTheme}, (*App).resolveThemeImport, (*App).newThemeImportExecution, (*App).applyThemeImport, func(*themeImportIntent, cmdexec.Args) commandInvocation {
+		handleThemeImport: argumentCommandRoute(commandIDs("theme.import"), []feature.ResultID{feature.ResultTheme}, (*App).resolveThemeImport, (*App).newThemeImportExecution, (*App).applyThemeImport, func(*themeImportIntent, cmdexec.Args) commandInvocation {
 			return commandInvocation{applicationControl: true, dismissNavigator: true}
 		}),
-		handleClipboard: {results: []commandResultContract{resultExternal}, accepts: clipboardCommand, prepare: prepareClipboardCommand},
-		handleRepositoryPreferences: typedCommandRoute(repositoryPreferenceCommand, []commandResultContract{resultPreferences}, (*App).resolveRepositoryPreference, (*App).newRepositoryPreferenceExecution, (*App).applyRepositoryPreference, func(v *repositoryPreferenceIntent, args cmdexec.Args) commandInvocation {
+		handleClipboard: {results: []feature.ResultID{feature.ResultExternal}, accepts: clipboardCommand, prepare: prepareClipboardCommand},
+		handleRepositoryPreferences: typedCommandRoute(repositoryPreferenceCommand, []feature.ResultID{feature.ResultPreferences}, (*App).resolveRepositoryPreference, (*App).newRepositoryPreferenceExecution, (*App).applyRepositoryPreference, func(v *repositoryPreferenceIntent, args cmdexec.Args) commandInvocation {
 			x := commandInvocation{owner: v.owner}
 			if v.id == "favorite.set" {
 				x.action = "favorite-remove"
@@ -125,59 +126,59 @@ func buildFormalCommandRoutes() map[commandHandler]commandRoute {
 			}
 			return x
 		}),
-		handleReadLifecycle: {results: []commandResultContract{resultReading, resultRepository, resultCatalog, resultSelection}, accepts: readLifecycleCommand, prepare: prepareLifecycleCommand, candidate: true},
-		handleWorkspace:     candidateCommandRoute(typedCommandRoute(workspaceCommand, []commandResultContract{resultRepository}, (*App).resolveWorkspace, (*App).newWorkspaceExecution, (*App).applyWorkspace, func(v *workspaceIntent, _ cmdexec.Args) commandInvocation { return commandInvocation{owner: v.owner} })),
-		handleCancel:        {results: []commandResultContract{resultCancel}, accepts: commandIDs("task.cancel", "page.cancel", "diagnostics.cancel", "updates.cancel"), prepare: prepareCancelCommand},
-		handleTag:           argumentCommandRoute(commandIDs("tag.open"), []commandResultContract{resultRepository}, (*App).resolveTagIntent, (*App).newTagExecution, (*App).applyTagOpen, func(v *tagOpenIntent, _ cmdexec.Args) commandInvocation { return commandInvocation{owner: v.owner} }),
-		handleFilesFilter: requestCommandRoute(commandIDs("files.filter"), []commandResultContract{resultReading},
+		handleReadLifecycle: {results: []feature.ResultID{feature.ResultReading, feature.ResultRepository, feature.ResultCatalog, feature.ResultSelection}, accepts: readLifecycleCommand, prepare: prepareLifecycleCommand, candidate: true},
+		handleWorkspace:     candidateCommandRoute(typedCommandRoute(workspaceCommand, []feature.ResultID{feature.ResultRepository}, (*App).resolveWorkspace, (*App).newWorkspaceExecution, (*App).applyWorkspace, func(v *workspaceIntent, _ cmdexec.Args) commandInvocation { return commandInvocation{owner: v.owner} })),
+		handleCancel:        {results: []feature.ResultID{feature.ResultCancel}, accepts: commandIDs("task.cancel", "page.cancel", "diagnostics.cancel", "updates.cancel"), prepare: prepareCancelCommand},
+		handleTag:           argumentCommandRoute(commandIDs("tag.open"), []feature.ResultID{feature.ResultRepository}, (*App).resolveTagIntent, (*App).newTagExecution, (*App).applyTagOpen, func(v *tagOpenIntent, _ cmdexec.Args) commandInvocation { return commandInvocation{owner: v.owner} }),
+		handleFilesFilter: requestCommandRoute(commandIDs("files.filter"), []feature.ResultID{feature.ResultReading},
 			(*App).resolveFilesFilter, (*App).newFilesViewExecution, (*App).applyFilesView,
 			func(v *filesViewIntent, _ filesFilterRequest) commandInvocation {
 				return commandInvocation{owner: v.owner}
 			}),
-		handleFilesScope: requestCommandRoute(commandIDs("files.scope"), []commandResultContract{resultReading},
+		handleFilesScope: requestCommandRoute(commandIDs("files.scope"), []feature.ResultID{feature.ResultReading},
 			(*App).resolveFilesScope, (*App).newFilesViewExecution, (*App).applyFilesView,
 			func(v *filesViewIntent, _ filesScopeRequest) commandInvocation {
 				return commandInvocation{owner: v.owner}
 			}),
-		handleFilesSort: requestCommandRoute(commandIDs("files.sort"), []commandResultContract{resultReading},
+		handleFilesSort: requestCommandRoute(commandIDs("files.sort"), []feature.ResultID{feature.ResultReading},
 			(*App).resolveFilesSort, (*App).newFilesViewExecution, (*App).applyFilesView,
 			func(v *filesViewIntent, _ filesSortRequest) commandInvocation {
 				return commandInvocation{owner: v.owner}
 			}),
-		handleFilesLayout: requestCommandRoute(commandIDs("files.layout"), []commandResultContract{resultReading},
+		handleFilesLayout: requestCommandRoute(commandIDs("files.layout"), []feature.ResultID{feature.ResultReading},
 			(*App).resolveFilesLayout, (*App).newFilesViewExecution, (*App).applyFilesView,
 			func(v *filesViewIntent, _ filesLayoutRequest) commandInvocation {
 				return commandInvocation{owner: v.owner}
 			}),
-		handleFileSelection: argumentCommandRoute(commandIDs("file.select"), []commandResultContract{resultSelection}, (*App).resolveFileSelection, (*App).newFileSelectionExecution, (*App).applyFileSelection, func(v *fileSelectionIntent, _ cmdexec.Args) commandInvocation {
+		handleFileSelection: argumentCommandRoute(commandIDs("file.select"), []feature.ResultID{feature.ResultSelection}, (*App).resolveFileSelection, (*App).newFileSelectionExecution, (*App).applyFileSelection, func(v *fileSelectionIntent, _ cmdexec.Args) commandInvocation {
 			return commandInvocation{owner: v.owner}
 		}),
-		handleHistorySelection: {results: []commandResultContract{resultSelection}, accepts: commandIDs("history.select"), prepare: prepareHistorySelectionCommand},
-		handleLocation:         {results: []commandResultContract{resultSelection}, accepts: commandIDs("history.locate", "history.latest", "blame.open"), prepare: prepareLocationCommand, candidate: true},
-		handleHistorySearch:    {results: []commandResultContract{resultSelection}, accepts: commandIDs("history.search"), prepare: prepareHistorySearchCommand},
-		handleSidebar:          {results: []commandResultContract{resultRepository}, accepts: commandIDs("sidebar.navigate"), prepare: prepareSidebarCommand},
-		handleTree:             {results: []commandResultContract{resultReading}, accepts: commandIDs("tree.expand", "tree.retry"), prepare: prepareTreeCommand},
-		handleQueryUiState:     {results: []commandResultContract{resultObservation}, accepts: commandIDs("ui.state"), query: func(_ *App, before UIStateSnapshot, _ cmdexec.Args) (any, *cmdkernel.Error) { return before, nil }},
-		handleQueryUiCommands: {results: []commandResultContract{resultObservation}, accepts: commandIDs("ui.commands"), query: func(a *App, _ UIStateSnapshot, _ cmdexec.Args) (any, *cmdkernel.Error) {
+		handleHistorySelection: {results: []feature.ResultID{feature.ResultSelection}, accepts: commandIDs("history.select"), prepare: prepareHistorySelectionCommand},
+		handleLocation:         {results: []feature.ResultID{feature.ResultSelection}, accepts: commandIDs("history.locate", "history.latest", "blame.open"), prepare: prepareLocationCommand, candidate: true},
+		handleHistorySearch:    {results: []feature.ResultID{feature.ResultSelection}, accepts: commandIDs("history.search"), prepare: prepareHistorySearchCommand},
+		handleSidebar:          {results: []feature.ResultID{feature.ResultRepository}, accepts: commandIDs("sidebar.navigate"), prepare: prepareSidebarCommand},
+		handleTree:             {results: []feature.ResultID{feature.ResultReading}, accepts: commandIDs("tree.expand", "tree.retry"), prepare: prepareTreeCommand},
+		handleQueryUiState:     {results: []feature.ResultID{feature.ResultObservation}, accepts: commandIDs("ui.state"), query: func(_ *App, before UIStateSnapshot, _ cmdexec.Args) (any, *cmdkernel.Error) { return before, nil }},
+		handleQueryUiCommands: {results: []feature.ResultID{feature.ResultObservation}, accepts: commandIDs("ui.commands"), query: func(a *App, _ UIStateSnapshot, _ cmdexec.Args) (any, *cmdkernel.Error) {
 			return a.UICommands(), nil
 		}},
-		handleQueryAutomationStatus: {results: []commandResultContract{resultObservation}, accepts: commandIDs("automation.status"), query: func(a *App, _ UIStateSnapshot, _ cmdexec.Args) (any, *cmdkernel.Error) {
+		handleQueryAutomationStatus: {results: []feature.ResultID{feature.ResultObservation}, accepts: commandIDs("automation.status"), query: func(a *App, _ UIStateSnapshot, _ cmdexec.Args) (any, *cmdkernel.Error) {
 			return a.automationState(), nil
 		}},
-		handleQueryAutomationContext: {results: []commandResultContract{resultObservation}, accepts: commandIDs("automation.context"), query: func(a *App, _ UIStateSnapshot, args cmdexec.Args) (any, *cmdkernel.Error) {
+		handleQueryAutomationContext: {results: []feature.ResultID{feature.ResultObservation}, accepts: commandIDs("automation.context"), query: func(a *App, _ UIStateSnapshot, args cmdexec.Args) (any, *cmdkernel.Error) {
 			v := a.commandAutomationContext(args)
 			if v.Error != nil {
 				return nil, &cmdkernel.Error{Code: v.Error.Code, Message: v.Error.Message}
 			}
 			return v, nil
 		}},
-		handleQueryUiResult: {results: []commandResultContract{resultObservation}, accepts: commandIDs("ui.result"), query: func(a *App, _ UIStateSnapshot, args cmdexec.Args) (any, *cmdkernel.Error) {
+		handleQueryUiResult: {results: []feature.ResultID{feature.ResultObservation}, accepts: commandIDs("ui.result"), query: func(a *App, _ UIStateSnapshot, args cmdexec.Args) (any, *cmdkernel.Error) {
 			if v, ok := a.UICommandResult(args.RequestID); ok {
 				return v, nil
 			}
 			return nil, &cmdkernel.Error{Code: "unknown_request", Message: "命令结果已不存在"}
 		}},
-		handleQueryOperationsReceipts: {results: []commandResultContract{resultObservation}, accepts: commandIDs("operations.receipts"), query: func(a *App, _ UIStateSnapshot, args cmdexec.Args) (any, *cmdkernel.Error) {
+		handleQueryOperationsReceipts: {results: []feature.ResultID{feature.ResultObservation}, accepts: commandIDs("operations.receipts"), query: func(a *App, _ UIStateSnapshot, args cmdexec.Args) (any, *cmdkernel.Error) {
 			if a.actions != nil {
 				if v, ok := a.actions.ReceiptSnapshot(args.Target); ok {
 					return UIOperationReceipts{OperationID: args.Target, Summary: v.Summary(), History: v}, nil
@@ -185,13 +186,13 @@ func buildFormalCommandRoutes() map[commandHandler]commandRoute {
 			}
 			return nil, &cmdkernel.Error{Code: "unknown_operation", Message: "操作记录已不再保留"}
 		}},
-		handleQueryCommandsSequenceResult: {results: []commandResultContract{resultObservation}, accepts: commandIDs("commands.sequence.result"), query: func(a *App, _ UIStateSnapshot, args cmdexec.Args) (any, *cmdkernel.Error) {
+		handleQueryCommandsSequenceResult: {results: []feature.ResultID{feature.ResultObservation}, accepts: commandIDs("commands.sequence.result"), query: func(a *App, _ UIStateSnapshot, args cmdexec.Args) (any, *cmdkernel.Error) {
 			if v, ok := a.sequenceResult(args.Target); ok {
 				return v, nil
 			}
 			return nil, &cmdkernel.Error{Code: "unknown_request", Message: "组合运行摘要已不存在"}
 		}},
-		handleQueryCommandsDefinitionValidate: {results: []commandResultContract{resultObservation}, accepts: commandIDs("commands.definition.validate"), query: func(a *App, _ UIStateSnapshot, args cmdexec.Args) (any, *cmdkernel.Error) {
+		handleQueryCommandsDefinitionValidate: {results: []feature.ResultID{feature.ResultObservation}, accepts: commandIDs("commands.definition.validate"), query: func(a *App, _ UIStateSnapshot, args cmdexec.Args) (any, *cmdkernel.Error) {
 			if v, ok := a.definitionValidation(args.Target); ok {
 				return v, nil
 			}
@@ -381,12 +382,8 @@ func prepareTreeCommand(a *App, req UICommandRequest, args cmdexec.Args) (*prepa
 	return nil, fmt.Errorf("missing tree target contract")
 }
 
-type commandPreparationError struct{ code, message string }
-
-func (e *commandPreparationError) Error() string { return e.message }
-
 func collaborationRoute() commandRoute {
-	return requestCommandRoute(collaborationWriteCommand, []commandResultContract{resultCollaboration}, (*App).resolveCollaboration, (*App).newCollaborationExecution, (*App).applyCollaboration, func(v *collaborationIntent, _ collaboration.Request) commandInvocation {
+	return requestCommandRoute(collaborationWriteCommand, []feature.ResultID{feature.ResultCollaboration}, (*App).resolveCollaboration, (*App).newCollaborationExecution, (*App).applyCollaboration, func(v *collaborationIntent, _ collaboration.Request) commandInvocation {
 		return commandInvocation{owner: v.owner, applicationControl: true}
 	})
 }

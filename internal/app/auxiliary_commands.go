@@ -12,36 +12,11 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/diagnostic"
+	"xggit/internal/feature"
 	"xggit/internal/logconsole"
 	"xggit/internal/repocatalog"
 	"xggit/internal/updatecontrol"
 )
-
-type auxiliarySummary struct {
-	ProfileSelected           string `json:"profileSelected,omitempty"`
-	Mode                      string `json:"mode,omitempty"`
-	TaskGeneration            uint64 `json:"taskGeneration,omitempty"`
-	TaskCancellationRequested bool   `json:"taskCancellationRequested,omitempty"`
-	DetailVisible             bool   `json:"detailVisible,omitempty"`
-	OutputExpanded            bool   `json:"outputExpanded,omitempty"`
-	OutputBytes               int    `json:"outputBytes,omitempty"`
-	Panel                     string `json:"panel"`
-	Visible                   bool   `json:"visible"`
-	CommandID                 string `json:"commandId,omitempty"`
-	Key                       string `json:"key,omitempty"`
-	Fields                    int    `json:"fieldCount,omitempty"`
-	Bytes                     int    `json:"bytes,omitempty"`
-	SettingsSession           uint64 `json:"settingsSession,omitempty"`
-	Session                   uint64 `json:"session,omitempty"`
-	ProbeGeneration           uint64 `json:"probeGeneration,omitempty"`
-	ProbeRunning              bool   `json:"probeRunning,omitempty"`
-	Category                  string `json:"category,omitempty"`
-	Selected                  string `json:"selected,omitempty"`
-	Count                     int    `json:"count,omitempty"`
-	FocusRequested            bool   `json:"focusRequested,omitempty"`
-}
-
-var auxiliaryFact = cmdkernel.NewFact[auxiliarySummary](210, "auxiliary")
 
 type UICommandFormState struct {
 	ID     string `json:"id"`
@@ -52,7 +27,6 @@ type UICommandFormState struct {
 }
 type auxiliaryIntent struct {
 	messageRead    *historyMetadataRequest
-	aboutLink      *aboutLinkIntent
 	restart        *restartIntent
 	updateRecovery *updatecontrol.Reveal
 	updateInstall  *updatecontrol.Install
@@ -78,7 +52,7 @@ type auxiliaryIntent struct {
 func auxiliaryOf(e *cmdexec.Execution) *auxiliaryIntent { return cmdexec.ValueOf[auxiliaryIntent](e) }
 
 func auxiliaryCommand(id string) bool {
-	if id == "notification.history" || id == "ui.mark.set" || id == "ui.mark.clear" || id == "about.link" || id == "repo.ssh.help" {
+	if id == "notification.history" || id == "ui.mark.set" || id == "ui.mark.clear" || id == "repo.ssh.help" {
 		return true
 	}
 	return id == "app.restart" || id == "updates.recovery.reveal" || id == "updates.install" || updateReadCommand(id) || titlebarSettingsCommand(id) || id == "diagnostics.clean" || diagnosticReadCommand(id) || diagnosticConsoleCommand(id) || catalogClosureCommand(id) || catalogPanelCommand(id) || versionFilesStateCommand(id) || themeEditCommand(id) || panelOpenCommand(id) || id == "commands.output" || id == "automation.configure" || id == "automation.report" || id == "commands.sequence.cancel" || id == "message.open" || id == "commands.form" || id == "panel.close" || definitionCommand(id) || commandLibraryCommand(id) || navigatorInputCommand(id) || draftCommand(id) || operationControlCommand(id)
@@ -96,12 +70,12 @@ func (a *App) commandFormState() UICommandFormState {
 	v.Token = fmt.Sprintf("form:%s:%d:%s", a.commandRun(), p.formRevision, cmdkernel.Key(struct{ ID, Key string }{v.ID, v.Key}))
 	return v
 }
-func formAux(id string, values map[string]string, visible bool) *auxiliarySummary {
+func formAux(id string, values map[string]string, visible bool) *feature.PanelSummary {
 	v := formState(id, values)
-	return &auxiliarySummary{Panel: "commands", Visible: visible, CommandID: v.ID, Key: v.Key, Fields: v.Fields, Bytes: v.Bytes}
+	return &feature.PanelSummary{Panel: "commands", Visible: visible, CommandID: v.ID, Key: v.Key, Fields: v.Fields, Bytes: v.Bytes}
 }
-func (a *App) panelAux(panel string) (*auxiliarySummary, error) {
-	v := &auxiliarySummary{Panel: panel}
+func (a *App) panelAux(panel string) (*feature.PanelSummary, error) {
+	v := &feature.PanelSummary{Panel: panel}
 	switch panel {
 	case "activity":
 		v.Visible = a.activity.open
@@ -139,7 +113,7 @@ func (a *App) panelAux(panel string) (*auxiliarySummary, error) {
 		v.Visible, v.Session = a.updates.open, a.updates.panelSession
 		v.Key = cmdkernel.Key(a.updates.transaction)
 	case "about":
-		v.Visible, v.Session = a.about.open, a.about.session
+		v.Visible, v.Session = a.about.state.Open(), a.about.state.Session()
 	case "navigator":
 		v.Visible = a.palette
 	case "notification":
@@ -160,9 +134,6 @@ func (a *App) resolveAuxiliary(id string, args cmdexec.Args) (*auxiliaryIntent, 
 	}
 	if a.closing {
 		return nil, fmt.Errorf("应用正在关闭")
-	}
-	if id == "about.link" {
-		return a.resolveAboutLink(args)
 	}
 	if id == "repo.ssh.help" {
 		return a.resolveSSHHelp()
@@ -233,7 +204,7 @@ func (a *App) resolveAuxiliary(id string, args cmdexec.Args) (*auxiliaryIntent, 
 			}
 			return nil, fmt.Errorf("组合已结束或运行摘要已不存在")
 		}
-		return &auxiliaryIntent{kind: "sequence.cancel.requested", changed: true, after: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&auxiliarySummary{Panel: "command-sequence", CommandID: args.Target})}}, swap: func() {
+		return &auxiliaryIntent{kind: "sequence.cancel.requested", changed: true, after: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&feature.PanelSummary{Panel: "command-sequence", CommandID: args.Target})}}, swap: func() {
 			a.stopSequence(r, "canceled", &cmdkernel.Error{Code: "canceled", Message: a.tr("用户取消了组合")})
 		}}, nil
 	}
@@ -308,8 +279,8 @@ func (a *App) resolveAuxiliary(id string, args cmdexec.Args) (*auxiliaryIntent, 
 			closed.Open = false
 			after.Key = cmdkernel.Key(closed)
 		}
-		auxiliaryFact.Set(&v.before, before)
-		auxiliaryFact.Set(&v.after, &after)
+		feature.PanelFact.Set(&v.before, before)
+		feature.PanelFact.Set(&v.after, &after)
 		v.kind, v.changed = "panel.closed", *before != after
 		v.swap = func() {
 			switch args.Panel {
@@ -345,8 +316,7 @@ func (a *App) resolveAuxiliary(id string, args cmdexec.Args) (*auxiliaryIntent, 
 				a.updates.open = false
 				a.updates.panelSession = after.Session
 			case "about":
-				a.about.open, a.about.session = false, after.Session
-				a.about.actionError = ""
+				a.about.state = a.about.state.WithOpen(false, after.Session)
 			case "navigator":
 				a.palette = false
 				a.navigator.context = nil
@@ -399,7 +369,7 @@ func (a *App) resolveAuxiliary(id string, args cmdexec.Args) (*auxiliaryIntent, 
 			return nil, fmt.Errorf("参数草稿重复：%s", field.Name)
 		}
 		seen[field.Name] = true
-		index := slices.IndexFunc(d.Parameters, func(p UIParameter) bool { return p.Name == field.Name })
+		index := slices.IndexFunc(d.Parameters, func(p feature.Parameter) bool { return p.Name == field.Name })
 		if index < 0 {
 			return nil, fmt.Errorf("未知草稿参数：%s", field.Name)
 		}
@@ -414,8 +384,8 @@ func (a *App) resolveAuxiliary(id string, args cmdexec.Args) (*auxiliaryIntent, 
 		}
 		values[field.Name] = field.Value
 	}
-	auxiliaryFact.Set(&v.before, formAux(p.id, p.values, p.open))
-	auxiliaryFact.Set(&v.after, formAux(target, values, p.open))
+	feature.PanelFact.Set(&v.before, formAux(p.id, p.values, p.open))
+	feature.PanelFact.Set(&v.after, formAux(target, values, p.open))
 	v.kind, v.changed = "command.form.applied", args.Mode == "select" || p.id != target || !reflect.DeepEqual(p.values, values)
 	v.swap = func() {
 		if args.Mode == "select" {
@@ -530,9 +500,6 @@ func (a *App) applyAuxiliary(e *cmdexec.Execution) error {
 	if !e.Kernel.Running() {
 		return fmt.Errorf("命令已结束")
 	}
-	if e.Result.CommandID == "about.link" {
-		return a.applyAboutLink(e, auxiliaryOf(e).aboutLink)
-	}
 	if e.Result.CommandID == "repo.ssh.help" {
 		return a.applySSHHelp(e)
 	}
@@ -579,7 +546,7 @@ func (a *App) applyAuxiliary(e *cmdexec.Execution) error {
 		// The transient clear intent is included: clearing removes its own
 		// descriptive record too. Finish() never recreates a removed record.
 		_, n, _, failure := a.operationStore().Metadata()
-		auxiliaryFact.In(auxiliaryOf(e).before).Count = n
+		feature.PanelFact.In(auxiliaryOf(e).before).Count = n
 		auxiliaryOf(e).changed = n > 0 || a.actionView.expanded != "" || failure != ""
 	}
 	if auxiliaryOf(e).messageRead != nil {
@@ -588,7 +555,7 @@ func (a *App) applyAuxiliary(e *cmdexec.Execution) error {
 	if err := a.publishAuxiliary(e, auxiliaryOf(e)); err != nil {
 		return err
 	}
-	closeCommands := e.Result.CommandID == "activity.panel" && auxiliaryFact.In(auxiliaryOf(e).after).Visible || e.Result.CommandID == "navigation.open" || e.Result.CommandID == "message.open" || e.Result.CommandID == "commands.library.open" || e.Result.CommandID == "commands.definition.new" || e.Result.CommandID == "commands.definition.edit"
+	closeCommands := e.Result.CommandID == "activity.panel" && feature.PanelFact.In(auxiliaryOf(e).after).Visible || e.Result.CommandID == "navigation.open" || e.Result.CommandID == "message.open" || e.Result.CommandID == "commands.library.open" || e.Result.CommandID == "commands.definition.new" || e.Result.CommandID == "commands.definition.edit"
 	if closeCommands {
 		if err := a.coordinatePanelClose(e, "commands"); err != nil {
 			return err

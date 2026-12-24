@@ -6,6 +6,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/titlebar"
 )
 
@@ -95,7 +96,7 @@ func toolbarUseEffect(id string, effect cmdkernel.Effect) bool {
 		if item.Panel == "diagnostics" {
 			return (effect.Kind == "log.console.opened" || effect.Kind == "log.console.refreshed") && logConsoleFact.In(effect.After) != nil && logConsoleFact.In(effect.After).Open
 		}
-		return (effect.Kind == "panel.opened" || effect.Kind == "panel.refreshed" || effect.Kind == "catalog.panel.changed") && auxiliaryFact.In(effect.After) != nil && auxiliaryFact.In(effect.After).Panel == item.Panel && auxiliaryFact.In(effect.After).Visible
+		return (effect.Kind == "panel.opened" || effect.Kind == "panel.refreshed" || effect.Kind == "catalog.panel.changed") && feature.PanelFact.In(effect.After) != nil && feature.PanelFact.In(effect.After).Panel == item.Panel && feature.PanelFact.In(effect.After).Visible
 	}
 	return false
 }

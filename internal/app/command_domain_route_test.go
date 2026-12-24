@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"testing"
+	"xggit/internal/feature"
 )
 
 func TestDomainRequestExtendsRegistrationWithoutSharedArgumentFields(t *testing.T) {
@@ -12,7 +13,7 @@ func TestDomainRequestExtendsRegistrationWithoutSharedArgumentFields(t *testing.
 	}
 	const handler commandHandler = "test-domain"
 	called := false
-	route := requestCommandRoute(commandIDs("domain.example"), []commandResultContract{resultAuxiliary},
+	route := requestCommandRoute(commandIDs("domain.example"), []feature.ResultID{feature.ResultAuxiliary},
 		func(_ *App, _ string, v request) (*auxiliaryIntent, error) {
 			called = true
 			if v.FutureOption != "independent" || !v.Count {
@@ -24,7 +25,7 @@ func TestDomainRequestExtendsRegistrationWithoutSharedArgumentFields(t *testing.
 	t.Cleanup(func() { delete(formalCommandRoutes, handler) })
 	d := registryTestDefinition()
 	d.ID, d.handler = "domain.example", handler
-	d.Parameters = []UIParameter{{Name: "futureOption", Title: "Option", Type: "string", Required: true}, {Name: "count", Title: "Domain boolean", Type: "boolean", Required: true}}
+	d.Parameters = []feature.Parameter{{Name: "futureOption", Title: "Option", Type: "string", Required: true}, {Name: "count", Title: "Domain boolean", Type: "boolean", Required: true}}
 	registry, err := registerCommands([]commandDefinition{d})
 	if err != nil {
 		t.Fatal(err)

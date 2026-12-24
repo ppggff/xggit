@@ -9,6 +9,7 @@ import (
 	"time"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 	"xggit/internal/historyrow"
@@ -81,7 +82,7 @@ func (f *historyFrame) item(label, id string, args cmdexec.Args, disabled, check
 		args.Repository = f.ownerKey
 	}
 	if args.Page == "" {
-		if definition, ok := findCommand(id); ok && (definition.page || slices.ContainsFunc(definition.Parameters, func(parameter UIParameter) bool { return parameter.Name == "page" })) {
+		if definition, ok := findCommand(id); ok && (definition.page || slices.ContainsFunc(definition.Parameters, func(parameter feature.Parameter) bool { return parameter.Name == "page" })) {
 			args.Page = f.page.id
 		}
 	}

@@ -130,6 +130,7 @@ export.go export split
 export_commands.go export split
 export_prepared.go export split
 external_observation.go external split
+features.go app registry
 file_content.go body split
 file_list.go files split
 file_payload_cache.go body split

@@ -4,7 +4,7 @@
 # in savedPage; Reading.X and Inputs.X are fields of those parts.
 # state: the user's choice. content: read from a source. derived: computed from
 # the two. runtime: belongs to a task or a component.
-App.about about state - 7
+App.about about state - 3
 App.activity activity state Panels.Activity 5
 App.systemDark app derived - 0
 App.tabLayouts app state TabLayouts 5

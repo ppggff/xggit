@@ -168,9 +168,7 @@ func registeredContract(expr ast.Expr) (availability, state, result string) {
 	}
 	values := []*string{&availability, &state, &result}
 	for i, arg := range call.Args {
-		if id, ok := arg.(*ast.Ident); ok {
-			*values[i] = id.Name
-		}
+		*values[i] = declaredName(arg)
 	}
 	return
 }
@@ -184,7 +182,7 @@ func handlerSelector(expr ast.Expr) bool {
 	return ok && id.Name == "d"
 }
 
-func collectRegisteredValues(out map[string]string, file *ast.File, kind string) {
+func collectRegisteredValues(out map[string]string, rel string, file *ast.File, kind string) {
 	for _, decl := range file.Decls {
 		gen, ok := decl.(*ast.GenDecl)
 		if !ok {
@@ -195,9 +193,12 @@ func collectRegisteredValues(out map[string]string, file *ast.File, kind string)
 			if !ok || len(value.Names) != 1 || len(value.Values) != 1 {
 				continue
 			}
-			typ, ok := value.Type.(*ast.Ident)
-			if ok && typ.Name == kind {
-				out[value.Names[0].Name] = literal(value.Values[0])
+			if text := nodePublicationText(value.Type); value.Type != nil && (text == kind || text == "feature."+kind) {
+				name := value.Names[0].Name
+				if pkg := featureName(rel); pkg != "" {
+					name = pkg + "." + name
+				}
+				out[name] = literal(value.Values[0])
 			}
 		}
 	}
@@ -241,9 +242,9 @@ func registrySource(r *Report, rel string, file *ast.File) {
 		return
 	}
 	allowedFunctions := []string{"init", "valid", "query", "foreground", "info", "mustRegisterCommands", "registerCommands", "stableBuiltinCommandID", "validateRegisteredParameters", "cloneRegisteredParameters", "cloneCommandDefinition", "commandDefinitionAt", "builtinCommandExists", "commandDefinitions", "commandObservationCount", "commandObservationDefinition", "usesDomainArguments", "findCommand"}
-	allowedCalls := append(slices.Clone(allowedFunctions), "buildCommandDefinitions", "buildFormalCommandRoutes", "buildCommandAvailabilityProfiles", "commandDefinitionInfo", "make", "len", "append", "panic", "string")
+	allowedCalls := append(slices.Clone(allowedFunctions), "buildCommandDefinitions", "buildFormalCommandRoutes", "buildCommandAvailabilityProfiles", "commandDefinitionInfo", "registeredFeatures", "featureHandler", "addStateContracts", "make", "len", "append", "panic", "string")
 	for _, imp := range file.Imports {
-		if imp.Name != nil || !slices.Contains([]string{"fmt", "reflect", "slices", "strings", executionPackage}, literal(imp.Path)) {
+		if imp.Name != nil || !slices.Contains([]string{"fmt", "reflect", "slices", "strings", executionPackage, featurePackage}, literal(imp.Path)) {
 			r.Violations = append(r.Violations, "registered catalog imports execution authority: "+rel)
 		}
 	}
@@ -281,7 +282,7 @@ func registrySource(r *Report, rel string, file *ast.File) {
 			if pkg, ok := sel.X.(*ast.Ident); ok {
 				allowed = pkg.Name == "fmt" && sel.Sel.Name == "Errorf" || pkg.Name == "strings" && slices.Contains([]string{"Split", "TrimSpace"}, sel.Sel.Name) || pkg.Name == "slices" && slices.Contains([]string{"Clone", "Contains"}, sel.Sel.Name) || pkg.Name == "reflect" && slices.Contains([]string{"TypeFor", "VisibleFields"}, sel.Sel.Name)
 			}
-			allowed = allowed || slices.Contains([]string{"valid", "validate", "clone", "allowsAsync", "accepts", "query", "foreground", "info", "Kind", "Elem", "IsExported", "Get"}, sel.Sel.Name)
+			allowed = allowed || slices.Contains([]string{"valid", "Valid", "validate", "clone", "allowsAsync", "accepts", "query", "foreground", "info", "Kind", "Elem", "IsExported", "Get"}, sel.Sel.Name)
 		}
 		if !allowed {
 			r.Violations = append(r.Violations, "registered catalog calls execution or unbounded helper: "+rel)

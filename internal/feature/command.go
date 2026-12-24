@@ -1,0 +1,70 @@
+package feature
+
+// Ordered pure rules preserve menu explanations as well as admission. A terminal
+// rule can explicitly allow a query or delegate the complete domain policy.
+// There is no default policy for an unregistered declaration.
+type AvailabilityID string
+
+// These identifiers bind every declaration to a complete, reviewable state and
+// result contract. They describe ownership; they never grant UI write authority
+// or authorize replay. Values returned through ui.commands are detached.
+type StateID string
+type ResultID string
+
+type StateContract struct {
+	ID          string   `json:"id"`
+	Owners      []string `json:"owners"`
+	Fields      []string `json:"fields"`
+	Default     string   `json:"default"`
+	Save        string   `json:"save"`
+	SaveFailure string   `json:"saveFailure"`
+	Restore     string   `json:"restore"`
+}
+
+const (
+	ResultCollaboration ResultID = "collaboration"
+	ResultExecution     ResultID = "execution-configuration"
+	ResultSequence      ResultID = "compiled-sequence"
+	ResultObservation   ResultID = "observation"
+	ResultAuxiliary     ResultID = "auxiliary"
+	ResultReading       ResultID = "reading"
+	ResultSelection     ResultID = "selection"
+	ResultRepository    ResultID = "repository"
+	ResultPreferences   ResultID = "preferences"
+	ResultReader        ResultID = "reader"
+	ResultCatalog       ResultID = "catalog"
+	ResultTheme         ResultID = "theme"
+	ResultExternal      ResultID = "external-output"
+	ResultCancel        ResultID = "cancel"
+	ResultUndo          ResultID = "undo"
+	ResultUpdate        ResultID = "update-restart"
+	ResultLog           ResultID = "log-console"
+	ResultDefinitions   ResultID = "command-definitions"
+)
+
+// Admission describes which owner supplies availability. Resolvers always
+// validate their prepared target; foreground checks must not reject a valid
+// explicit background owner merely because the current page is unavailable.
+type Admission string
+
+const (
+	AdmitForeground    Admission = "foreground"
+	AdmitResolved      Admission = "resolved-target"
+	AdmitExplicitOwner Admission = "explicit-or-foreground"
+)
+
+func (p Admission) Valid() bool {
+	return p == AdmitForeground || p == AdmitResolved || p == AdmitExplicitOwner
+}
+func (p Admission) Foreground(explicitOwner bool) bool {
+	return p == AdmitForeground || p == AdmitExplicitOwner && !explicitOwner
+}
+
+type Parameter struct {
+	Fields   []Parameter `json:"fields,omitempty"`
+	Name     string      `json:"name"`
+	Title    string      `json:"title"`
+	Type     string      `json:"type"`
+	Required bool        `json:"required,omitempty"`
+	Enum     []string    `json:"enum,omitempty"`
+}

@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacesnapshot"
 )
@@ -43,7 +44,7 @@ func validateHistoryTermEdit(args cmdexec.Args) error {
 		args.Kind != "" || args.Regexp != nil || args.Direction != "" ||
 		fields.target != (args.Target != "") || fields.expression != (args.Query != nil) ||
 		!fields.join && args.Join != "" || args.Mode == "join" && args.Join == "" {
-		return &commandPreparationError{"invalid_arguments", "请单独指定条件操作和相应的目标、表达式或连接词"}
+		return &feature.Rejection{Code: "invalid_arguments", Message: "请单独指定条件操作和相应的目标、表达式或连接词"}
 	}
 	return nil
 }
@@ -54,7 +55,7 @@ func validateHistoryTermEdit(args cmdexec.Args) error {
 func editEffectiveTerms(terms []gitread.HistoryTerm, args cmdexec.Args) ([]gitread.HistoryTerm, error) {
 	updated, err := applyTermEdit(terms, args)
 	if err != nil {
-		return nil, &commandPreparationError{"invalid_arguments", err.Error()}
+		return nil, &feature.Rejection{Code: "invalid_arguments", Message: err.Error()}
 	}
 	return updated, nil
 }
@@ -246,7 +247,7 @@ func filterTermChange(p *page, args cmdexec.Args) (string, string, error) {
 		}
 	} else if args.Mode == "convert" {
 		if !p.historyFind.Enabled {
-			return "", "", &commandPreparationError{"invalid_arguments", "尚未启用定位"}
+			return "", "", &feature.Rejection{Code: "invalid_arguments", Message: "尚未启用定位"}
 		}
 		extra, err := resolveFindTerms(p.historyFind)
 		if err != nil {

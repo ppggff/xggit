@@ -12,6 +12,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
+	"xggit/internal/feature"
 	"xggit/internal/workingcommentread"
 	"xggit/internal/workspacesnapshot"
 )
@@ -200,12 +201,12 @@ func (a *App) resolveCollaboration(id string, r collaboration.Request) (*collabo
 	if id == "collaboration.draft" {
 		if input, ok := a.captureCollaborationInput(s, p); ok && input.Request.DraftID == r.DraftID && input.Editing == p.collaboration.Editing {
 			if input.Queued {
-				return nil, &commandPreparationError{"input_pending", "评论输入仍在处理，请等待界面更新后重试"}
+				return nil, &feature.Rejection{Code: "input_pending", Message: "评论输入仍在处理，请等待界面更新后重试"}
 			}
 			titleChanged := input.Request.Title != input.BeforeTitle
 			bodyChanged := input.Request.Body != input.BeforeBody
 			if (titleChanged && r.Title != input.Request.Title) || (bodyChanged && r.Body != input.Request.Body) || (input.Composing && (r.Title != input.Request.Title || r.Body != input.Request.Body)) {
-				return nil, &commandPreparationError{"input_in_progress", "评论有尚未交接的本地输入，未覆盖当前内容"}
+				return nil, &feature.Rejection{Code: "input_in_progress", Message: "评论有尚未交接的本地输入，未覆盖当前内容"}
 			}
 		}
 	}
@@ -447,7 +448,7 @@ func (a *App) resolveCollaboration(id string, r collaboration.Request) (*collabo
 				}
 				for _, page := range source.pages.All() {
 					if page.id == d.Page && page.collaboration.Editing == d.Kind {
-						return nil, &commandPreparationError{"input_in_progress", "草稿仍在另一仓库来源中编辑，请先收起原回复框后重试"}
+						return nil, &feature.Rejection{Code: "input_in_progress", Message: "草稿仍在另一仓库来源中编辑，请先收起原回复框后重试"}
 					}
 				}
 			}
@@ -871,57 +872,57 @@ func (a *App) applyCollaboration(e *cmdexec.Execution) error {
 	return err
 }
 func collaborationDefinitions() []commandDefinition {
-	str := func(n, t string) UIParameter { return UIParameter{Name: n, Title: t, Type: "string"} }
-	params := []UIParameter{{Name: "anchor", Title: "评论定位", Type: "object", Fields: []UIParameter{str("kind", "类型"), str("oid", "提交"), str("source", "来源"), str("todo", "Todo"), str("old", "旧版本"), str("new", "新版本"), str("path", "文件"), str("side", "侧"), str("worktree", "工作区位置"), str("context", "原文指纹"), {Name: "line", Title: "起始行", Type: "integer"}, {Name: "endLine", Title: "结束行", Type: "integer"}}}, str("parent", "父评论ID"), str("cursor", "分页游标"), {Name: "limit", Title: "页大小", Type: "integer"}, str("repository", "仓库身份"), str("page", "页面ID"), str("target", "目标ID"), str("title", "标题"), str("body", "正文"), str("status", "状态"), str("oid", "完整提交ID"), str("source", "来源ID"), str("kind", "目标类型"), str("draftId", "草稿ID"), str("requestId", "幂等请求ID"), {Name: "expectedRevision", Title: "预期版本", Type: "integer"}, {Name: "statusWrite", Title: "允许AI状态管理", Type: "boolean"}}
-	def := func(id string, h commandHandler, ad commandAdmission, undo commandUndo, ct commandContract, title string) commandDefinition {
+	str := func(n, t string) feature.Parameter { return feature.Parameter{Name: n, Title: t, Type: "string"} }
+	params := []feature.Parameter{{Name: "anchor", Title: "评论定位", Type: "object", Fields: []feature.Parameter{str("kind", "类型"), str("oid", "提交"), str("source", "来源"), str("todo", "Todo"), str("old", "旧版本"), str("new", "新版本"), str("path", "文件"), str("side", "侧"), str("worktree", "工作区位置"), str("context", "原文指纹"), {Name: "line", Title: "起始行", Type: "integer"}, {Name: "endLine", Title: "结束行", Type: "integer"}}}, str("parent", "父评论ID"), str("cursor", "分页游标"), {Name: "limit", Title: "页大小", Type: "integer"}, str("repository", "仓库身份"), str("page", "页面ID"), str("target", "目标ID"), str("title", "标题"), str("body", "正文"), str("status", "状态"), str("oid", "完整提交ID"), str("source", "来源ID"), str("kind", "目标类型"), str("draftId", "草稿ID"), str("requestId", "幂等请求ID"), {Name: "expectedRevision", Title: "预期版本", Type: "integer"}, {Name: "statusWrite", Title: "允许AI状态管理", Type: "boolean"}}
+	def := func(id string, h commandHandler, ad feature.Admission, undo commandUndo, ct commandContract, title string) commandDefinition {
 		parameters := params
 		if id == "todo.create" || id == "collaboration.draft" {
 			parameters = append(parameters[:len(parameters):len(parameters)], str("todoType", "事项类型"))
 		}
 		if id == "todo.create" || id == "todo.update" {
-			parameters = append(parameters[:len(parameters):len(parameters)], UIParameter{
+			parameters = append(parameters[:len(parameters):len(parameters)], feature.Parameter{
 				Name: "itemChanges", Title: "有序引用修改", Type: "object[]",
-				Fields: []UIParameter{str("action", "动作"), str("id", "条目 ID"), str("note", "说明"),
+				Fields: []feature.Parameter{str("action", "动作"), str("id", "条目 ID"), str("note", "说明"),
 					{Name: "position", Title: "新位置", Type: "integer"}, {Name: "item", Title: "已解析引用", Type: "object",
-						Fields: []UIParameter{str("kind", "目标类型"), str("target", "目标 ID"), str("note", "说明")}}},
+						Fields: []feature.Parameter{str("kind", "目标类型"), str("target", "目标 ID"), str("note", "说明")}}},
 			})
 		}
 		if id == "todo.update" {
-			parameters = append(parameters, UIParameter{Name: "markNumber", Title: "临时标记号", Type: "integer"}, str("viewToken", "标记现场"))
+			parameters = append(parameters, feature.Parameter{Name: "markNumber", Title: "临时标记号", Type: "integer"}, str("viewToken", "标记现场"))
 		}
 		if id == "collaboration.view" {
-			parameters = append(parameters, UIParameter{Name: "reading", Title: "评论阅读锚点", Type: "object", Fields: []UIParameter{
+			parameters = append(parameters, feature.Parameter{Name: "reading", Title: "评论阅读锚点", Type: "object", Fields: []feature.Parameter{
 				str("rowKey", "可见行标识"), {Name: "ordinal", Title: "行顺序", Type: "integer"},
 			}})
 		}
 		return commandDefinition{async: id == "thread.create" || id == "thread.delete" || id == "collaboration.view", handler: h, admission: ad, undo: undo, contract: ct, UICommandSpec: UICommandSpec{ID: id, Title: title, Parameters: parameters}, action: "collaboration"}
 	}
 	return []commandDefinition{
-		def("todo.list", handleQueryTodoList, admitResolved, undoNone, contract(availableObservation, stateObservation, resultObservation), "查询仓库 Todo"),
-		def("todo.get", handleQueryTodoGet, admitResolved, undoNone, contract(availableObservation, stateObservation, resultObservation), "读取 Todo"),
-		def("thread.list", handleQueryThreadList, admitResolved, undoNone, contract(availableObservation, stateObservation, resultObservation), "查询讨论"),
-		def("thread.get", handleQueryThreadGet, admitResolved, undoNone, contract(availableObservation, stateObservation, resultObservation), "读取讨论"),
-		def("todo.create", handleCollaboration, admitResolved, undoNone, contract(availableBase, stateCollaboration, resultCollaboration), "创建待办事项"),
-		def("todo.update", handleCollaboration, admitResolved, undoNone, contract(availableBase, stateCollaboration, resultCollaboration), "编辑待办事项"),
-		def("todo.status", handleCollaboration, admitResolved, undoNone, contract(availableBase, stateCollaboration, resultCollaboration), "设置事项状态"),
-		def("todo.archive", handleCollaboration, admitResolved, undoNone, contract(availableBase, stateCollaboration, resultCollaboration), "归档事项"),
-		def("todo.restore", handleCollaboration, admitResolved, undoNone, contract(availableBase, stateCollaboration, resultCollaboration), "恢复事项"),
-		def("todo.create-from-thread", handleCollaboration, admitResolved, undoNone, contract(availableBase, stateCollaboration, resultCollaboration), "评论创建 Todo"),
-		def("thread.create", handleCollaboration, admitResolved, undoNone, contract(availableBase, stateCollaboration, resultCollaboration), "创建整体评论"),
-		def("thread.resolve", handleCollaboration, admitResolved, undoNone, contract(availableBase, stateCollaboration, resultCollaboration), "解决讨论"),
-		def("thread.reopen", handleCollaboration, admitResolved, undoNone, contract(availableBase, stateCollaboration, resultCollaboration), "重新打开讨论"),
-		def("thread.delete", handleCollaboration, admitResolved, undoNone, contract(availableBase, stateCollaboration, resultCollaboration), "删除历史话题"),
-		def("comment.reply", handleCollaboration, admitResolved, undoNone, contract(availableBase, stateCollaboration, resultCollaboration), "回复评论"),
-		def("comment.edit", handleCollaboration, admitResolved, undoNone, contract(availableBase, stateCollaboration, resultCollaboration), "编辑评论"),
-		def("comment.retract", handleCollaboration, admitResolved, undoNone, contract(availableBase, stateCollaboration, resultCollaboration), "撤回评论"),
-		def("comment.restore", handleCollaboration, admitResolved, undoNone, contract(availableBase, stateCollaboration, resultCollaboration), "恢复评论"),
-		def("collaboration.draft", handleCollaboration, admitResolved, undoNone, contract(availableBase, stateCollaboration, resultCollaboration), "保存讨论草稿"),
-		def("collaboration.draft.discard", handleCollaboration, admitResolved, undoNone, contract(availableBase, stateCollaboration, resultCollaboration), "丢弃讨论草稿"),
-		def("collaboration.view", handleCollaboration, admitResolved, undoNone, contract(availableBase, stateCollaboration, resultCollaboration), "设置讨论页面视图"),
-		def("collaboration.client", handleCollaboration, admitResolved, undoNone, contract(availableBase, stateCollaboration, resultCollaboration), "管理 AI 客户端"),
-		def("collaboration.management", handleCollaboration, admitResolved, undoNone, contract(availableBase, stateCollaboration, resultCollaboration), "选择协作管理对象"),
-		def("collaboration.grant", handleCollaboration, admitResolved, undoNone, contract(availableBase, stateCollaboration, resultCollaboration), "授权 AI 访问仓库讨论"),
-		def("collaboration.revoke", handleCollaboration, admitResolved, undoNone, contract(availableBase, stateCollaboration, resultCollaboration), "撤销 AI 协作授权"),
+		def("todo.list", handleQueryTodoList, feature.AdmitResolved, undoNone, contract(availableObservation, stateObservation, feature.ResultObservation), "查询仓库 Todo"),
+		def("todo.get", handleQueryTodoGet, feature.AdmitResolved, undoNone, contract(availableObservation, stateObservation, feature.ResultObservation), "读取 Todo"),
+		def("thread.list", handleQueryThreadList, feature.AdmitResolved, undoNone, contract(availableObservation, stateObservation, feature.ResultObservation), "查询讨论"),
+		def("thread.get", handleQueryThreadGet, feature.AdmitResolved, undoNone, contract(availableObservation, stateObservation, feature.ResultObservation), "读取讨论"),
+		def("todo.create", handleCollaboration, feature.AdmitResolved, undoNone, contract(availableBase, stateCollaboration, feature.ResultCollaboration), "创建待办事项"),
+		def("todo.update", handleCollaboration, feature.AdmitResolved, undoNone, contract(availableBase, stateCollaboration, feature.ResultCollaboration), "编辑待办事项"),
+		def("todo.status", handleCollaboration, feature.AdmitResolved, undoNone, contract(availableBase, stateCollaboration, feature.ResultCollaboration), "设置事项状态"),
+		def("todo.archive", handleCollaboration, feature.AdmitResolved, undoNone, contract(availableBase, stateCollaboration, feature.ResultCollaboration), "归档事项"),
+		def("todo.restore", handleCollaboration, feature.AdmitResolved, undoNone, contract(availableBase, stateCollaboration, feature.ResultCollaboration), "恢复事项"),
+		def("todo.create-from-thread", handleCollaboration, feature.AdmitResolved, undoNone, contract(availableBase, stateCollaboration, feature.ResultCollaboration), "评论创建 Todo"),
+		def("thread.create", handleCollaboration, feature.AdmitResolved, undoNone, contract(availableBase, stateCollaboration, feature.ResultCollaboration), "创建整体评论"),
+		def("thread.resolve", handleCollaboration, feature.AdmitResolved, undoNone, contract(availableBase, stateCollaboration, feature.ResultCollaboration), "解决讨论"),
+		def("thread.reopen", handleCollaboration, feature.AdmitResolved, undoNone, contract(availableBase, stateCollaboration, feature.ResultCollaboration), "重新打开讨论"),
+		def("thread.delete", handleCollaboration, feature.AdmitResolved, undoNone, contract(availableBase, stateCollaboration, feature.ResultCollaboration), "删除历史话题"),
+		def("comment.reply", handleCollaboration, feature.AdmitResolved, undoNone, contract(availableBase, stateCollaboration, feature.ResultCollaboration), "回复评论"),
+		def("comment.edit", handleCollaboration, feature.AdmitResolved, undoNone, contract(availableBase, stateCollaboration, feature.ResultCollaboration), "编辑评论"),
+		def("comment.retract", handleCollaboration, feature.AdmitResolved, undoNone, contract(availableBase, stateCollaboration, feature.ResultCollaboration), "撤回评论"),
+		def("comment.restore", handleCollaboration, feature.AdmitResolved, undoNone, contract(availableBase, stateCollaboration, feature.ResultCollaboration), "恢复评论"),
+		def("collaboration.draft", handleCollaboration, feature.AdmitResolved, undoNone, contract(availableBase, stateCollaboration, feature.ResultCollaboration), "保存讨论草稿"),
+		def("collaboration.draft.discard", handleCollaboration, feature.AdmitResolved, undoNone, contract(availableBase, stateCollaboration, feature.ResultCollaboration), "丢弃讨论草稿"),
+		def("collaboration.view", handleCollaboration, feature.AdmitResolved, undoNone, contract(availableBase, stateCollaboration, feature.ResultCollaboration), "设置讨论页面视图"),
+		def("collaboration.client", handleCollaboration, feature.AdmitResolved, undoNone, contract(availableBase, stateCollaboration, feature.ResultCollaboration), "管理 AI 客户端"),
+		def("collaboration.management", handleCollaboration, feature.AdmitResolved, undoNone, contract(availableBase, stateCollaboration, feature.ResultCollaboration), "选择协作管理对象"),
+		def("collaboration.grant", handleCollaboration, feature.AdmitResolved, undoNone, contract(availableBase, stateCollaboration, feature.ResultCollaboration), "授权 AI 访问仓库讨论"),
+		def("collaboration.revoke", handleCollaboration, feature.AdmitResolved, undoNone, contract(availableBase, stateCollaboration, feature.ResultCollaboration), "撤销 AI 协作授权"),
 	}
 }
 

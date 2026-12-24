@@ -6,91 +6,57 @@ import (
 	"slices"
 	"strings"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 )
 
-// These identifiers bind every declaration to a complete, reviewable state and
-// result contract. They describe ownership; they never grant UI write authority
-// or authorize replay. Values returned through ui.commands are detached.
-type commandStateContract string
-type commandResultContract string
 type commandContract struct {
-	availability commandAvailability
-	state        commandStateContract
-	result       commandResultContract
+	availability feature.AvailabilityID
+	state        feature.StateID
+	result       feature.ResultID
 }
 
-func contract(availability commandAvailability, state commandStateContract, result commandResultContract) commandContract {
+func contract(availability feature.AvailabilityID, state feature.StateID, result feature.ResultID) commandContract {
 	return commandContract{availability, state, result}
 }
 
-type UICommandStateContract struct {
-	ID          string   `json:"id"`
-	Owners      []string `json:"owners"`
-	Fields      []string `json:"fields"`
-	Default     string   `json:"default"`
-	Save        string   `json:"save"`
-	SaveFailure string   `json:"saveFailure"`
-	Restore     string   `json:"restore"`
-}
 type UICommandContract struct {
-	Ancillary    []UICommandStateContract `json:"ancillary,omitempty"`
+	Ancillary    []feature.StateContract  `json:"ancillary,omitempty"`
 	Availability string                   `json:"availability"`
-	State        UICommandStateContract   `json:"state"`
+	State        feature.StateContract    `json:"state"`
 	Result       cmdkernel.ResultContract `json:"result"`
 }
 
 const (
-	stateCompanions            commandStateContract = "original-execution-companions"
-	stateExecution             commandStateContract = "execution-configuration"
-	stateObservation           commandStateContract = "observation"
-	stateCollaboration         commandStateContract = "collaboration"
-	stateCLIMarks              commandStateContract = "cli-marks"
-	stateSettings              commandStateContract = "settings"
-	stateRepositoryPreferences commandStateContract = "repository-preferences"
-	stateWorkspace             commandStateContract = "workspace"
-	stateHistory               commandStateContract = "history"
-	stateFileReading           commandStateContract = "file-reading"
-	stateTabLayout             commandStateContract = "tab-layout"
-	stateReader                commandStateContract = "reader"
-	statePageListReading       commandStateContract = "page-list-reading"
-	stateNavigator             commandStateContract = "navigator"
-	stateSettingsDraft         commandStateContract = "settings-draft"
-	stateTheme                 commandStateContract = "theme"
-	stateCatalog               commandStateContract = "catalog"
-	stateLog                   commandStateContract = "log-console"
-	stateOperations            commandStateContract = "operation-history"
-	stateCommandPanel          commandStateContract = "command-panel"
-	stateDefinitions           commandStateContract = "command-definitions"
-	stateUpdate                commandStateContract = "update-restart"
-	stateAbout                 commandStateContract = "about"
-	stateExternalOutput        commandStateContract = "external-output"
-	stateRepositoryBrowser     commandStateContract = "repository-browser"
-	stateUndo                  commandStateContract = "undo"
-	stateTasks                 commandStateContract = "task-lifetime"
-	stateVersionFiles          commandStateContract = "version-files"
-)
-const (
-	resultCollaboration commandResultContract = "collaboration"
-	resultExecution     commandResultContract = "execution-configuration"
-	resultSequence      commandResultContract = "compiled-sequence"
-	resultObservation   commandResultContract = "observation"
-	resultAuxiliary     commandResultContract = "auxiliary"
-	resultReading       commandResultContract = "reading"
-	resultSelection     commandResultContract = "selection"
-	resultRepository    commandResultContract = "repository"
-	resultPreferences   commandResultContract = "preferences"
-	resultReader        commandResultContract = "reader"
-	resultCatalog       commandResultContract = "catalog"
-	resultTheme         commandResultContract = "theme"
-	resultExternal      commandResultContract = "external-output"
-	resultCancel        commandResultContract = "cancel"
-	resultUndo          commandResultContract = "undo"
-	resultUpdate        commandResultContract = "update-restart"
-	resultLog           commandResultContract = "log-console"
-	resultDefinitions   commandResultContract = "command-definitions"
+	stateCompanions            feature.StateID = "original-execution-companions"
+	stateExecution             feature.StateID = "execution-configuration"
+	stateObservation           feature.StateID = "observation"
+	stateCollaboration         feature.StateID = "collaboration"
+	stateCLIMarks              feature.StateID = "cli-marks"
+	stateSettings              feature.StateID = "settings"
+	stateRepositoryPreferences feature.StateID = "repository-preferences"
+	stateWorkspace             feature.StateID = "workspace"
+	stateHistory               feature.StateID = "history"
+	stateFileReading           feature.StateID = "file-reading"
+	stateTabLayout             feature.StateID = "tab-layout"
+	stateReader                feature.StateID = "reader"
+	statePageListReading       feature.StateID = "page-list-reading"
+	stateNavigator             feature.StateID = "navigator"
+	stateSettingsDraft         feature.StateID = "settings-draft"
+	stateTheme                 feature.StateID = "theme"
+	stateCatalog               feature.StateID = "catalog"
+	stateLog                   feature.StateID = "log-console"
+	stateOperations            feature.StateID = "operation-history"
+	stateCommandPanel          feature.StateID = "command-panel"
+	stateDefinitions           feature.StateID = "command-definitions"
+	stateUpdate                feature.StateID = "update-restart"
+	stateExternalOutput        feature.StateID = "external-output"
+	stateRepositoryBrowser     feature.StateID = "repository-browser"
+	stateUndo                  feature.StateID = "undo"
+	stateTasks                 feature.StateID = "task-lifetime"
+	stateVersionFiles          feature.StateID = "version-files"
 )
 
-var commandStateContracts = map[commandStateContract]UICommandStateContract{
+var commandStateContracts = map[feature.StateID]feature.StateContract{
 
 	stateCompanions:            {ID: string(stateCompanions), Owners: []string{"application-settings", "current-run"}, Fields: []string{"panels", "navigator", "layout", "catalog", "repositories", "jobs"}, Default: "默认无待消费附带意图；沿原prefs最近/工具栏统计和受限面板姿态", Save: "只消费实际原执行事实；最近/工具栏usage按原settings保存，面板/阅读按workspace v2", SaveFailure: "保主业务真实前缀及旧有效快照，原根报告附带失败；不创建新根或自动重试", Restore: "直接安装已有最近/usage/面板姿态；不增统计、不重放关闭/激活/焦点"},
 	stateExecution:             {ID: string(stateExecution), Owners: []string{"application-settings", "repository", "current-run"}, Fields: []string{"settingsForm", "git", "sshProbe", "catalog"}, Default: "defaults()/settingsDraftFor原Git/SSH默认；已应用、草稿与运行探测分离", Save: "原settings与catalog默认执行配置分步真实保存；探测/Binding不保存为动作", SaveFailure: "已保存settings前缀保留；catalog失败独立报告，旧有效目录不丢，明确重试补齐", Restore: "直接装已应用配置/草稿/目录，独立启动读取；不重放probe/configure或借旧Binding续任务"},
@@ -114,32 +80,41 @@ var commandStateContracts = map[commandStateContract]UICommandStateContract{
 	stateCommandPanel:          {ID: string(stateCommandPanel), Owners: []string{"current-run"}, Fields: []string{"commandForm", "commandOutput", "commandLibrary", "commandSequences", "panels", "notifications"}, Default: "原表单/空结果和面板默认；通知历史为空并收起", Save: "原workspace表单/阅读及最近50条通知历史；执行、当前弹出和通知展开不保存", SaveFailure: "保未提交参数和真实执行前缀、旧有效快照", Restore: "直接安装只读历史及原表单/阅读，不重弹通知、执行选中命令或继续组合"},
 	stateDefinitions:           {ID: string(stateDefinitions), Owners: []string{"application-settings", "current-run"}, Fields: []string{"commandDefinitions", "userShortcuts", "readers", "commandLibrary"}, Default: "原定义目录/空新建草稿；Source与Reading唯一Core归属", Save: "原定义存储与workspace草稿/阅读；明确save才保存定义和绑定", SaveFailure: "保原已保存定义/绑定、未提交Source和实际前缀", Restore: "直接安装定义/草稿/阅读；不保存草稿、不执行组合/步骤"},
 	stateUpdate:                {ID: string(stateUpdate), Owners: []string{"application-settings", "current-run"}, Fields: []string{"updates", "restart", "panels", "activity.updateAvailable", "notifications"}, Default: "原selfupdate状态机；自动检查开启；当前任务、候选与提醒记录默认为空", Save: "原事务journal与备份；按渠道和源保存最近检查、最后成功时间、远程可用版本和提醒去重；通知历史随workspace", SaveFailure: "原事务按真实验证/回滚结算；检查失败保留远程候选并撤销旧本地候选，本地复核失败保留原事务；去重写入失败不发新提醒", Restore: "直接恢复已观察版本和历史；无下载能力和待执行操作；调度和健康确认归启动生命周期"},
-	stateAbout:                 {ID: string(stateAbout), Owners: []string{"current-run"}, Fields: []string{"panels.about", "about", "appVersion", "build", "channel"}, Default: "面板关闭；版本、构建、渠道和发布说明来自运行中的应用包", Save: "面板与滚动位置不保存；浏览器交接只记录真实收据", SaveFailure: "无法读取发布说明时仍显示版本与链接；浏览器交接失败报告实际错误", Restore: "每次启动读取当前包内说明；重新打开从顶部阅读，不重放链接"},
 	stateExternalOutput:        {ID: string(stateExternalOutput), Owners: []string{"current-run"}, Fields: []string{"exportNotice", "commandOutput", "panels"}, Default: "无待执行复制/导出；显式冻结原目标/载荷", Save: "只显式外部目标/实际收据；原面板关闭/Reading沿原workspace", SaveFailure: "真实外部完成前缀保留；失败不得伪造输出或删除用户数据", Restore: "不重放复制/导出/对话框，不保存资源任务"},
 	stateRepositoryBrowser:     {ID: string(stateRepositoryBrowser), Owners: []string{"application-settings", "current-run"}, Fields: []string{"repositoryBrowser", "catalog"}, Default: "关闭；直接打开时从本地开始，管理选择沿原草稿来源；名称升序、无过滤、隐藏点目录，默认无历史", Save: "成功读取的目录按来源保存；确认管理选择只填写原草稿，草稿沿管理面板保存", SaveFailure: "读取失败保留同一来源上次目录；历史保存失败保留当前目录与原历史；过期草稿不提交", Restore: "重启加载历史及原管理草稿，浏览面板默认关闭，不重放目录读取或选择"},
 	stateUndo:                  {ID: string(stateUndo), Owners: []string{"repository", "page", "file", "current-run"}, Fields: []string{"repositories.undo", "repositories.pages", "commandSequences"}, Default: "原真实逆向栈/端点；不从记录文字推导", Save: "原workspace/settings及paired snapshot的真实载荷和组合完成前缀", SaveFailure: "保真实已应用前缀与可恢复配对证据，明确失败，不吞入新草稿", Restore: "独立安装栈/值与只读重建，不自动执行Undo/Redo或续组合"},
 	stateTasks:                 {ID: string(stateTasks), Owners: []string{"current-run"}, Fields: []string{"jobs", "updates", "diagnostics", "commandSequences"}, Default: "当前运行无旧任务；原execution/target/job代次/Binding限定寿命", Save: "不保存任务/取消意图为待执行动作；实际记录按原operation存储", SaveFailure: "保实际事实与原事务取消结算，不伪造业务成功", Restore: "不恢复旧执行/PID/取消请求；独立读取按保存目标重新取得资源"},
 	stateVersionFiles:          {ID: string(stateVersionFiles), Owners: []string{"page", "current-run"}, Fields: []string{"versionFiles", "repositories.pages"}, Default: "原文件候选默认类型/空筛选，原版本目标与草稿分离", Save: "原workspace候选面板目标、筛选/布局及阅读；cache/任务不保存", SaveFailure: "保原应用候选/旧快照及未提交输入，原执行失败", Restore: "直接装面板/目标，必要独立只读重建，不激活文件或续旧任务"},
 }
-var commandResultContracts = map[commandResultContract]cmdkernel.ResultContract{
-	resultExecution:     {ID: string(resultExecution), Effects: []string{"git.*", "ssh.*", "settings.*", "catalog.execution.synced"}, TaskPolicies: []string{"read"}, Tasks: "原执行配置意图/设置scene与冻结探测资源；成功后同步真实catalog默认项", Notification: "git/ssh实际探测、settings已保存和catalog同步分步事实；失败保真实前缀"},
-	resultSequence:      {ID: string(resultSequence), Effects: []string{"sequence.*"}, TaskPolicies: []string{"sequence-barrier"}, Tasks: "原编译计划唯一sequence屏障；每个子步骤继续自己的完整注册合同，不借父级执行业务", Notification: "只汇总真实子收据/完成前缀和终态；根协调关闭沿原执行"},
-	resultObservation:   {ID: string(resultObservation), Effects: []string{}, TaskPolicies: []string{}, Tasks: "none:observation", Notification: "独立只读Data/查询错误；不生成业务成功收据"},
-	resultCollaboration: {ID: "collaboration", Effects: []string{"collaboration.*"}, TaskPolicies: []string{"read"}, Tasks: "atomic local store; cancellable anchor navigation and derived Git branch reads", Notification: "durable revision and explicit target"},
-	resultAuxiliary:     {ID: string(resultAuxiliary), Effects: []string{"panel.*", "command.*", "commands.*", "operations.*", "settings.*", "activity.*", "toolbar.*", "titlebar.*", "automation.*", "repository.draft.*", "repository.inputs.*", "repository.browse.*", "catalog.draft.applied", "repo.draft.*", "ssh.draft.*", "message.*", "navigation.*", "navigator.*", "version-files.*", "log.*"}, TaskPolicies: []string{"read"}, Tasks: "原执行的明确文件/领域读取；快照与派生读取另属所属生命周期", Notification: "实际receipt和原根终态；失败/取消/已完成前缀分开"},
-	resultReading:       {ID: string(resultReading), Effects: []string{"page.*", "history.*", "reading.*", "file.*", "files.*", "directory.*", "sidebar.*", "version-files.*", "search.*", "blame.*", "diff.*", "layout.*", "focus.*", "editor.*", "markdown.*", "image.*"}, TaskPolicies: []string{"read"}, Tasks: "原execution+原parent+原target/version/job.seq+冻结Binding；必需读取取消封闭原根", Notification: "具体结果沿原任务发布；失败/迟到不改替换目标，快照安装无根"},
-	resultSelection:     {ID: string(resultSelection), Effects: []string{"history.*", "file.*", "page.*", "reading.*", "search.*", "blame.*", "directory.*"}, TaskPolicies: []string{"read"}, Tasks: "原执行/目标的明确读取或精确同根复用；晚到及取消失效", Notification: "选择实际前缀与后续读取成功/失败分别通知，不把调用或UI摘要当成功"},
-	resultRepository:    {ID: string(resultRepository), Effects: []string{"tag.*", "message.opened", "repository.*", "worktree.*", "page.*", "history.*", "file.*", "reading.*", "directory.*", "sidebar.*", "search.*", "blame.*", "version-files.*", "navigation.*", "settings.*", "git.*", "ssh.*", "execution.*"}, TaskPolicies: []string{"read"}, Tasks: "原执行/页面/来源/版本和冻结Binding；独立恢复另有端口", Notification: "原根收据及实际终态；已重建/已关闭前缀如实保留"},
-	resultPreferences:   {ID: string(resultPreferences), Effects: []string{"favorite.*", "sidebar.*", "search.records.*", "search.record.*", "search-records.*"}, TaskPolicies: []string{}, Tasks: "同步准备/保存/实际发布；不自动启动Git读取", Notification: "保存失败与实际应用前缀按原根通知；无变化不伪造变化"},
-	resultReader:        {ID: string(resultReader), Effects: []string{"reader.*"}, TaskPolicies: []string{}, Tasks: "只操作已加载原文档；派生渲染归文件/页面生命周期，不建资源命令根", Notification: "原文档/参数/内容版本核对后实际发布，拒绝旧候选/原生确认"},
-	resultCatalog:       {ID: string(resultCatalog), Effects: []string{"panel.opened", "panel.refreshed", "catalog.*", "profile.*", "connection.*", "execution.*", "repository.*", "worktree.*", "page.*", "history.*", "file.*", "reading.*", "directory.*", "sidebar.*", "version-files.*", "ssh.*", "search.context.target.applied"}, TaskPolicies: []string{"read"}, Tasks: "原Store/来源/目标与冻结Binding；只原必需任务或明确事务结算", Notification: "实际保存、读取、取消/部分完成与终态逐步归原根"},
-	resultTheme:         {ID: string(resultTheme), Effects: []string{"theme.*", "settings.*"}, TaskPolicies: []string{"read"}, Tasks: "文件对话框/IO明确原执行归属；取消不apply草稿", Notification: "真实保存/导入/预览事实及原根终态；附带关闭同根"},
-	resultExternal:      {ID: string(resultExternal), Effects: []string{"clipboard.*", "file.exported", "export.*", "artifact.export.*", "about.link.opened", "ssh.help.opened"}, TaskPolicies: []string{"read"}, Tasks: "原冻结载荷/目标/Binding及受限handoff；取消/失败结算原资源", Notification: "以实际外部交接完成为准；部分/失败不冒充成功，不要求Undo"},
-	resultCancel:        {ID: string(resultCancel), Effects: []string{"task.*", "panel.task.*", "update.*", "log.*"}, TaskPolicies: []string{}, Tasks: "只取消原任务/代次；读取封闭，事务等待实际结果；不创建无关任务", Notification: "取消请求与被取消原根终态分开，保真实已完成前缀"},
-	resultUndo:          {ID: string(resultUndo), Effects: []string{"history.*", "favorite.*", "sidebar.*", "search.*", "undo.*", "redo.*", "page.*", "repository.*", "reading.*", "file.*", "directory.*", "navigation.*", "workspace.*"}, TaskPolicies: []string{"read"}, Tasks: "固定原Store/栈端点/载荷/Binding；读取成功后移栈，事务取消守原屏障", Notification: "原逆向根/子步骤的实际效果，失败/取消/保存前缀与终态明确"},
-	resultUpdate:        {ID: string(resultUpdate), Effects: []string{"panel.opened", "panel.refreshed", "update.*", "app.restart.*"}, TaskPolicies: []string{"read", "transaction"}, Tasks: "原update/restart意图/代次；事务取消等待实际验证/回滚/退出释放", Notification: "退出换包以 staged 记录交接，以新版实际校验和会话恢复确认健康。框架重启只记录请求，普通重启记录实际创建的进程"},
-	resultLog:           {ID: string(resultLog), Effects: []string{"panel.opened", "panel.refreshed", "log.*", "task.*", "reader.*"}, TaskPolicies: []string{"read"}, Tasks: "原store/run/console intent与任务；恢复独立，迟到拒绝", Notification: "只实际console结果与外部交接；失败/取消/PID释放归原任务"},
-	resultDefinitions:   {ID: string(resultDefinitions), Effects: []string{"definition.*", "command.*", "commands.*", "sequence.*"}, TaskPolicies: []string{}, Tasks: "Source编辑同步；执行仅原编译计划/子根/任务，恢复不执行", Notification: "实际Source接受/保存/组合前缀及终态；原生InputVersion只组件确认"},
+var commandResultContracts = map[feature.ResultID]cmdkernel.ResultContract{
+	feature.ResultExecution:     {ID: string(feature.ResultExecution), Effects: []string{"git.*", "ssh.*", "settings.*", "catalog.execution.synced"}, TaskPolicies: []string{"read"}, Tasks: "原执行配置意图/设置scene与冻结探测资源；成功后同步真实catalog默认项", Notification: "git/ssh实际探测、settings已保存和catalog同步分步事实；失败保真实前缀"},
+	feature.ResultSequence:      {ID: string(feature.ResultSequence), Effects: []string{"sequence.*"}, TaskPolicies: []string{"sequence-barrier"}, Tasks: "原编译计划唯一sequence屏障；每个子步骤继续自己的完整注册合同，不借父级执行业务", Notification: "只汇总真实子收据/完成前缀和终态；根协调关闭沿原执行"},
+	feature.ResultObservation:   {ID: string(feature.ResultObservation), Effects: []string{}, TaskPolicies: []string{}, Tasks: "none:observation", Notification: "独立只读Data/查询错误；不生成业务成功收据"},
+	feature.ResultCollaboration: {ID: "collaboration", Effects: []string{"collaboration.*"}, TaskPolicies: []string{"read"}, Tasks: "atomic local store; cancellable anchor navigation and derived Git branch reads", Notification: "durable revision and explicit target"},
+	feature.ResultAuxiliary:     {ID: string(feature.ResultAuxiliary), Effects: []string{"panel.*", "command.*", "commands.*", "operations.*", "settings.*", "activity.*", "toolbar.*", "titlebar.*", "automation.*", "repository.draft.*", "repository.inputs.*", "repository.browse.*", "catalog.draft.applied", "repo.draft.*", "ssh.draft.*", "message.*", "navigation.*", "navigator.*", "version-files.*", "log.*"}, TaskPolicies: []string{"read"}, Tasks: "原执行的明确文件/领域读取；快照与派生读取另属所属生命周期", Notification: "实际receipt和原根终态；失败/取消/已完成前缀分开"},
+	feature.ResultReading:       {ID: string(feature.ResultReading), Effects: []string{"page.*", "history.*", "reading.*", "file.*", "files.*", "directory.*", "sidebar.*", "version-files.*", "search.*", "blame.*", "diff.*", "layout.*", "focus.*", "editor.*", "markdown.*", "image.*"}, TaskPolicies: []string{"read"}, Tasks: "原execution+原parent+原target/version/job.seq+冻结Binding；必需读取取消封闭原根", Notification: "具体结果沿原任务发布；失败/迟到不改替换目标，快照安装无根"},
+	feature.ResultSelection:     {ID: string(feature.ResultSelection), Effects: []string{"history.*", "file.*", "page.*", "reading.*", "search.*", "blame.*", "directory.*"}, TaskPolicies: []string{"read"}, Tasks: "原执行/目标的明确读取或精确同根复用；晚到及取消失效", Notification: "选择实际前缀与后续读取成功/失败分别通知，不把调用或UI摘要当成功"},
+	feature.ResultRepository:    {ID: string(feature.ResultRepository), Effects: []string{"tag.*", "message.opened", "repository.*", "worktree.*", "page.*", "history.*", "file.*", "reading.*", "directory.*", "sidebar.*", "search.*", "blame.*", "version-files.*", "navigation.*", "settings.*", "git.*", "ssh.*", "execution.*"}, TaskPolicies: []string{"read"}, Tasks: "原执行/页面/来源/版本和冻结Binding；独立恢复另有端口", Notification: "原根收据及实际终态；已重建/已关闭前缀如实保留"},
+	feature.ResultPreferences:   {ID: string(feature.ResultPreferences), Effects: []string{"favorite.*", "sidebar.*", "search.records.*", "search.record.*", "search-records.*"}, TaskPolicies: []string{}, Tasks: "同步准备/保存/实际发布；不自动启动Git读取", Notification: "保存失败与实际应用前缀按原根通知；无变化不伪造变化"},
+	feature.ResultReader:        {ID: string(feature.ResultReader), Effects: []string{"reader.*"}, TaskPolicies: []string{}, Tasks: "只操作已加载原文档；派生渲染归文件/页面生命周期，不建资源命令根", Notification: "原文档/参数/内容版本核对后实际发布，拒绝旧候选/原生确认"},
+	feature.ResultCatalog:       {ID: string(feature.ResultCatalog), Effects: []string{"panel.opened", "panel.refreshed", "catalog.*", "profile.*", "connection.*", "execution.*", "repository.*", "worktree.*", "page.*", "history.*", "file.*", "reading.*", "directory.*", "sidebar.*", "version-files.*", "ssh.*", "search.context.target.applied"}, TaskPolicies: []string{"read"}, Tasks: "原Store/来源/目标与冻结Binding；只原必需任务或明确事务结算", Notification: "实际保存、读取、取消/部分完成与终态逐步归原根"},
+	feature.ResultTheme:         {ID: string(feature.ResultTheme), Effects: []string{"theme.*", "settings.*"}, TaskPolicies: []string{"read"}, Tasks: "文件对话框/IO明确原执行归属；取消不apply草稿", Notification: "真实保存/导入/预览事实及原根终态；附带关闭同根"},
+	feature.ResultExternal:      {ID: string(feature.ResultExternal), Effects: []string{"clipboard.*", "file.exported", "export.*", "artifact.export.*", "about.link.opened", "ssh.help.opened"}, TaskPolicies: []string{"read"}, Tasks: "原冻结载荷/目标/Binding及受限handoff；取消/失败结算原资源", Notification: "以实际外部交接完成为准；部分/失败不冒充成功，不要求Undo"},
+	feature.ResultCancel:        {ID: string(feature.ResultCancel), Effects: []string{"task.*", "panel.task.*", "update.*", "log.*"}, TaskPolicies: []string{}, Tasks: "只取消原任务/代次；读取封闭，事务等待实际结果；不创建无关任务", Notification: "取消请求与被取消原根终态分开，保真实已完成前缀"},
+	feature.ResultUndo:          {ID: string(feature.ResultUndo), Effects: []string{"history.*", "favorite.*", "sidebar.*", "search.*", "undo.*", "redo.*", "page.*", "repository.*", "reading.*", "file.*", "directory.*", "navigation.*", "workspace.*"}, TaskPolicies: []string{"read"}, Tasks: "固定原Store/栈端点/载荷/Binding；读取成功后移栈，事务取消守原屏障", Notification: "原逆向根/子步骤的实际效果，失败/取消/保存前缀与终态明确"},
+	feature.ResultUpdate:        {ID: string(feature.ResultUpdate), Effects: []string{"panel.opened", "panel.refreshed", "update.*", "app.restart.*"}, TaskPolicies: []string{"read", "transaction"}, Tasks: "原update/restart意图/代次；事务取消等待实际验证/回滚/退出释放", Notification: "退出换包以 staged 记录交接，以新版实际校验和会话恢复确认健康。框架重启只记录请求，普通重启记录实际创建的进程"},
+	feature.ResultLog:           {ID: string(feature.ResultLog), Effects: []string{"panel.opened", "panel.refreshed", "log.*", "task.*", "reader.*"}, TaskPolicies: []string{"read"}, Tasks: "原store/run/console intent与任务；恢复独立，迟到拒绝", Notification: "只实际console结果与外部交接；失败/取消/PID释放归原任务"},
+	feature.ResultDefinitions:   {ID: string(feature.ResultDefinitions), Effects: []string{"definition.*", "command.*", "commands.*", "sequence.*"}, TaskPolicies: []string{}, Tasks: "Source编辑同步；执行仅原编译计划/子根/任务，恢复不执行", Notification: "实际Source接受/保存/组合前缀及终态；原生InputVersion只组件确认"},
+}
+
+// addStateContracts adds the contracts that a feature states about itself.
+func addStateContracts(contracts []feature.StateContract) {
+	for _, c := range contracts {
+		if _, exists := commandStateContracts[feature.StateID(c.ID)]; exists {
+			panic("duplicate state contract: " + c.ID)
+		}
+		commandStateContracts[feature.StateID(c.ID)] = c
+	}
 }
 
 func (c commandContract) validate(query bool) error {
@@ -152,7 +127,7 @@ func (c commandContract) validate(query bool) error {
 			return fmt.Errorf("missing command availability rule")
 		}
 	}
-	states := []commandStateContract{c.state}
+	states := []feature.StateID{c.state}
 	if !query {
 		states = append(states, stateCompanions)
 	}
@@ -176,7 +151,7 @@ func (c commandContract) validate(query bool) error {
 	if !ok || r.Effects == nil || r.TaskPolicies == nil || !query && len(r.Effects) == 0 || r.Tasks == "" || r.Notification == "" {
 		return fmt.Errorf("missing actual effect/task/result contract")
 	}
-	if query && (c.state != stateObservation || c.result != resultObservation) || !query && c.result == resultObservation {
+	if query && (c.state != stateObservation || c.result != feature.ResultObservation) || !query && c.result == feature.ResultObservation {
 		return fmt.Errorf("query/action contract mismatch")
 	}
 	for _, kind := range r.Effects {
@@ -215,8 +190,8 @@ func commandStateFieldExists(t reflect.Type, path []string) bool {
 }
 func (c commandContract) info() UICommandContract {
 	info := UICommandContract{Availability: string(c.availability), State: commandStateContracts[c.state], Result: commandResultContracts[c.result]}
-	if c.result != resultObservation {
-		info.Ancillary = []UICommandStateContract{commandStateContracts[stateCompanions]}
+	if c.result != feature.ResultObservation {
+		info.Ancillary = []feature.StateContract{commandStateContracts[stateCompanions]}
 		info.Result.Effects = append(slices.Clone(info.Result.Effects), commandAncillaryEffects...)
 	}
 	return info.clone()

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 )
 
 func (a *App) commandOutputToken() string {
@@ -33,12 +34,12 @@ func (a *App) resolveCommandOutput(args cmdexec.Args) (*auxiliaryIntent, error) 
 	if err := a.captureCommandNativeReading("command-output"); err != nil {
 		return nil, err
 	}
-	before := &auxiliarySummary{Panel: "command-output", Visible: p.open, Key: p.resultKey, Bytes: len(p.resultJSON), OutputExpanded: p.outputExpanded, OutputBytes: p.output.index.Len()}
+	before := &feature.PanelSummary{Panel: "command-output", Visible: p.open, Key: p.resultKey, Bytes: len(p.resultJSON), OutputExpanded: p.outputExpanded, OutputBytes: p.output.index.Len()}
 	after := *before
 	after.OutputExpanded = *args.Expanded
 	reading := commandReadingValue(p.outputReading)
 	readingKey := cmdkernel.Key(reading)
-	v := &auxiliaryIntent{before: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(before)}}, after: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&after)}}, kind: "command.output.applied", changed: p.outputExpanded != after.OutputExpanded}
+	v := &auxiliaryIntent{before: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(before)}}, after: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&after)}}, kind: "command.output.applied", changed: p.outputExpanded != after.OutputExpanded}
 	v.validate = func() error {
 		if a.closing || a.commandOutputToken() != token || cmdkernel.Key(commandReadingValue(p.outputReading)) != readingKey {
 			return fmt.Errorf("命令结果已变化，请重新查询")

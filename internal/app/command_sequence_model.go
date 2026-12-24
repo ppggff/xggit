@@ -11,6 +11,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 )
 
@@ -221,7 +222,7 @@ func sequenceInputs(d *userCommandDefinition, raw json.RawMessage) (map[string]j
 	if json.Unmarshal(raw, &values) != nil || values == nil {
 		return nil, fmt.Errorf("命令参数必须是对象")
 	}
-	allowed := map[string]UIParameter{}
+	allowed := map[string]feature.Parameter{}
 	for _, p := range definitionParameters(d.Parameters) {
 		allowed[p.Name] = p
 		if p.Required && values[p.Name] == nil {

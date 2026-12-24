@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature"
 )
 
 func TestAuxiliaryMutatingDefinitionsHavePersistentActionKinds(t *testing.T) {
@@ -53,9 +54,9 @@ func TestAuxiliaryFormSelectionBatchDraftAndDetachedFacts(t *testing.T) {
 	if strings.Contains(string(raw), "尚未提交") {
 		t.Fatal("draft retained in facts")
 	}
-	auxiliaryFact.In(facts[0].After).CommandID = "mutated"
+	feature.PanelFact.In(facts[0].After).CommandID = "mutated"
 	again, _ := a.UICommandResult(r.RequestID)
-	if auxiliaryFact.In(presentationFacts(again, "command.form.applied")[0].After).CommandID != "code.search" {
+	if feature.PanelFact.In(presentationFacts(again, "command.form.applied")[0].After).CommandID != "code.search" {
 		t.Fatal("fact aliases")
 	}
 	before := a.UIState()
@@ -155,7 +156,7 @@ func TestAuxiliarySettingsCloseCancelsPendingApplyAndRejectsLateCallback(t *test
 	session := a.settingsSession
 	closed := auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "settings"})
 	fs := presentationFacts(closed, "panel.closed")
-	if a.settings || a.git.job.Busy || a.git.job.Seq != generation+1 || a.settingsSession != session+1 || len(fs) != 1 || auxiliaryFact.In(fs[0].After).ProbeRunning {
+	if a.settings || a.git.job.Busy || a.git.job.Seq != generation+1 || a.settingsSession != session+1 || len(fs) != 1 || feature.PanelFact.In(fs[0].After).ProbeRunning {
 		t.Fatal("close didn't cancel probe", closed)
 	}
 	installSettingsViewFixture(a)

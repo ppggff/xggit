@@ -6,6 +6,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 )
 
@@ -58,8 +59,8 @@ func (a *App) messageIntent(s *session, p *page, co gitread.Commit) *auxiliaryIn
 	}
 	guard := a.historyOwnerGuard(s, p)
 	return &auxiliaryIntent{
-		before: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(before)}},
-		after:  cmdkernel.Target{Revision: co.OID, Facts: cmdkernel.Facts{auxiliaryFact.Of(&after)}},
+		before: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(before)}},
+		after:  cmdkernel.Target{Revision: co.OID, Facts: cmdkernel.Facts{feature.PanelFact.Of(&after)}},
 		kind:   "message.opened", changed: *before != after,
 		validate: func() error {
 			if !guard.Matches(a.liveOpenPageGuard(s, p)) {
@@ -80,7 +81,7 @@ func (a *App) loadMessageIntent(e *cmdexec.Execution, v *auxiliaryIntent) error 
 	request := *v.messageRead
 	session := a.messageSession
 	return a.readHistoryMetadata(e, request, func(co gitread.Commit) error {
-		if a.messageSession != session || a.commitMessageState().Key != auxiliaryFact.In(v.before).Key {
+		if a.messageSession != session || a.commitMessageState().Key != feature.PanelFact.In(v.before).Key {
 			return fmt.Errorf("页面目标已变化，请重新选择")
 		}
 		if err := a.publishAuxiliary(e, a.messageIntent(request.owner, request.page, co)); err != nil {

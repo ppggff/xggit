@@ -13,6 +13,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/buildinfo"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature"
 	"xggit/internal/operation"
 )
 
@@ -114,7 +115,7 @@ func TestOperationControlsClearRemovesOwnRecordPreservesUndoAndReads(t *testing.
 			if enabled {
 				want++
 			}
-			if len(fs) != 1 || auxiliaryFact.In(fs[0].Before).Count != want || auxiliaryFact.In(fs[0].After).Count != 0 {
+			if len(fs) != 1 || feature.PanelFact.In(fs[0].Before).Count != want || feature.PanelFact.In(fs[0].After).Count != 0 {
 				t.Fatal("not actual retained clear count", r)
 			}
 			// A later task completion for a removed record cannot recreate it.

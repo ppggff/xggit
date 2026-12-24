@@ -1,13 +1,10 @@
 package app
 
+import "xggit/internal/feature"
+
 import "xggit/internal/cmdexec"
 
 import "xggit/internal/gitread"
-
-// Ordered pure rules preserve menu explanations as well as admission. A terminal
-// rule can explicitly allow a query or delegate the complete domain policy.
-// There is no default policy for an unregistered declaration.
-type commandAvailability string
 
 // The catalog uses the foreground owner. A bound form supplies its own
 // resolved page and arguments without temporarily activating that page.
@@ -24,58 +21,57 @@ type availabilityProfile struct {
 }
 
 const (
-	availableUserSequence   commandAvailability = "user-sequence-plan"
-	availableBase           commandAvailability = "base"
-	availableObservation    commandAvailability = "observation"
-	availableOutput         commandAvailability = "command-output"
-	availableVersionFiles   commandAvailability = "version-files"
-	availableDiagnostic     commandAvailability = "diagnostic"
-	availableDiagnosticRead commandAvailability = "diagnostic-read"
-	availableDiagnosticOpen commandAvailability = "diagnostic-open"
-	availableContent        commandAvailability = "content"
-	availableUpdates        commandAvailability = "updates"
-	availableAboutLink      commandAvailability = "about-link"
-	availableCatalogClosure commandAvailability = "catalog-closure"
-	availableSharedProfile  commandAvailability = "shared-profile"
-	availableCatalogPanel   commandAvailability = "catalog-panel"
-	availableCatalog        commandAvailability = "catalog-write"
-	availableCatalogEdit    commandAvailability = "catalog-edit"
-	availableExecution      commandAvailability = "execution-configuration"
-	availableThemeFile      commandAvailability = "theme-file"
-	availableThemeEdit      commandAvailability = "theme-edit"
-	availableThemeDraft     commandAvailability = "theme-draft"
-	availableAnyTask        commandAvailability = "any-task"
-	availablePageCreation   commandAvailability = "page-creation"
-	availablePageClose      commandAvailability = "page-close"
-	availableRepoClose      commandAvailability = "repository-close"
-	availablePageRefresh    commandAvailability = "page-refresh"
-	availablePageCancel     commandAvailability = "page-cancel"
-	availableWorktree       commandAvailability = "working-tree"
-	availableHistoryScope   commandAvailability = "history-scope"
-	availableHistoryInput   commandAvailability = "history-input"
-	availableSettingsOpen   commandAvailability = "settings-open"
-	availableSSHOpen        commandAvailability = "ssh-open"
-	availableSSHHelp        commandAvailability = "ssh-help"
-	availableHistoryFold    commandAvailability = "history-fold"
-	availableHistoryLoad    commandAvailability = "history-load"
-	availableComparisonSwap commandAvailability = "comparison-swap"
-	availableFiles          commandAvailability = "files"
-	availableResult         commandAvailability = "result-selection"
-	availableReading        commandAvailability = "reading"
-	availableQueryRetry     commandAvailability = "query-retry"
-	availableModal          commandAvailability = "workspace-modal"
-	availablePresentation   commandAvailability = "reading-presentation"
-	availableDiff           commandAvailability = "diff-context"
-	availableBack           commandAvailability = "back"
-	availableForward        commandAvailability = "forward"
-	availableUndo           commandAvailability = "undo"
-	availableRedo           commandAvailability = "redo"
-	availableRepositoryOpen commandAvailability = "repository-open"
-	availableRepoBrowse     commandAvailability = "repository-browse"
-	availableRestart        commandAvailability = "restart"
+	availableUserSequence   feature.AvailabilityID = "user-sequence-plan"
+	availableBase           feature.AvailabilityID = "base"
+	availableObservation    feature.AvailabilityID = "observation"
+	availableOutput         feature.AvailabilityID = "command-output"
+	availableVersionFiles   feature.AvailabilityID = "version-files"
+	availableDiagnostic     feature.AvailabilityID = "diagnostic"
+	availableDiagnosticRead feature.AvailabilityID = "diagnostic-read"
+	availableDiagnosticOpen feature.AvailabilityID = "diagnostic-open"
+	availableContent        feature.AvailabilityID = "content"
+	availableUpdates        feature.AvailabilityID = "updates"
+	availableCatalogClosure feature.AvailabilityID = "catalog-closure"
+	availableSharedProfile  feature.AvailabilityID = "shared-profile"
+	availableCatalogPanel   feature.AvailabilityID = "catalog-panel"
+	availableCatalog        feature.AvailabilityID = "catalog-write"
+	availableCatalogEdit    feature.AvailabilityID = "catalog-edit"
+	availableExecution      feature.AvailabilityID = "execution-configuration"
+	availableThemeFile      feature.AvailabilityID = "theme-file"
+	availableThemeEdit      feature.AvailabilityID = "theme-edit"
+	availableThemeDraft     feature.AvailabilityID = "theme-draft"
+	availableAnyTask        feature.AvailabilityID = "any-task"
+	availablePageCreation   feature.AvailabilityID = "page-creation"
+	availablePageClose      feature.AvailabilityID = "page-close"
+	availableRepoClose      feature.AvailabilityID = "repository-close"
+	availablePageRefresh    feature.AvailabilityID = "page-refresh"
+	availablePageCancel     feature.AvailabilityID = "page-cancel"
+	availableWorktree       feature.AvailabilityID = "working-tree"
+	availableHistoryScope   feature.AvailabilityID = "history-scope"
+	availableHistoryInput   feature.AvailabilityID = "history-input"
+	availableSettingsOpen   feature.AvailabilityID = "settings-open"
+	availableSSHOpen        feature.AvailabilityID = "ssh-open"
+	availableSSHHelp        feature.AvailabilityID = "ssh-help"
+	availableHistoryFold    feature.AvailabilityID = "history-fold"
+	availableHistoryLoad    feature.AvailabilityID = "history-load"
+	availableComparisonSwap feature.AvailabilityID = "comparison-swap"
+	availableFiles          feature.AvailabilityID = "files"
+	availableResult         feature.AvailabilityID = "result-selection"
+	availableReading        feature.AvailabilityID = "reading"
+	availableQueryRetry     feature.AvailabilityID = "query-retry"
+	availableModal          feature.AvailabilityID = "workspace-modal"
+	availablePresentation   feature.AvailabilityID = "reading-presentation"
+	availableDiff           feature.AvailabilityID = "diff-context"
+	availableBack           feature.AvailabilityID = "back"
+	availableForward        feature.AvailabilityID = "forward"
+	availableUndo           feature.AvailabilityID = "undo"
+	availableRedo           feature.AvailabilityID = "redo"
+	availableRepositoryOpen feature.AvailabilityID = "repository-open"
+	availableRepoBrowse     feature.AvailabilityID = "repository-browse"
+	availableRestart        feature.AvailabilityID = "restart"
 )
 
-var commandAvailabilityProfiles map[commandAvailability]availabilityProfile
+var commandAvailabilityProfiles map[feature.AvailabilityID]availabilityProfile
 
 func availabilityCheck(check func(availabilityContext, commandDefinition) string) availabilityRule {
 	return func(a availabilityContext, d commandDefinition) (bool, string) { return false, check(a, d) }
@@ -139,7 +135,7 @@ func availableModalTarget(a availabilityContext, _ commandDefinition) string {
 	return ""
 }
 
-func buildCommandAvailabilityProfiles() map[commandAvailability]availabilityProfile {
+func buildCommandAvailabilityProfiles() map[feature.AvailabilityID]availabilityProfile {
 	closing, owner, window := availabilityCheck(availableClosing), availabilityCheck(availableOwner), availabilityCheck(availableWindow)
 	base := func(extra ...availabilityRule) availabilityProfile {
 		return availabilityProfile{rules: append(append([]availabilityRule{closing, owner}, extra...), window)}
@@ -147,7 +143,7 @@ func buildCommandAvailabilityProfiles() map[commandAvailability]availabilityProf
 	terminal := func(check func(availabilityContext, commandDefinition) string) availabilityProfile {
 		return availabilityProfile{rules: []availabilityRule{closing, availabilityFinish(check)}}
 	}
-	profiles := map[commandAvailability]availabilityProfile{
+	profiles := map[feature.AvailabilityID]availabilityProfile{
 		availableUserSequence: terminal(func(a availabilityContext, d commandDefinition) string { return a.sequenceDisabled(d.ID) }),
 		availableBase:         base(),
 		availableSSHHelp: base(availabilityCheck(func(a availabilityContext, _ commandDefinition) string {
@@ -169,12 +165,6 @@ func buildCommandAvailabilityProfiles() map[commandAvailability]availabilityProf
 		availableDiagnosticOpen: {rules: []availabilityRule{closing, availabilityCheck(availableDiagnosticWindow), owner, window}},
 		availableContent:        {rules: []availabilityRule{closing, availabilityCheck(func(a availabilityContext, _ commandDefinition) string { return a.contentCommandDisabled() }), owner, window}},
 		availableUpdates:        {rules: []availabilityRule{closing, availabilityCheck(func(a availabilityContext, d commandDefinition) string { return a.updateCommandDisabled(d.ID) }), owner, window}},
-		availableAboutLink: base(availabilityCheck(func(a availabilityContext, _ commandDefinition) string {
-			if !a.about.open {
-				return "请先打开关于 xggit"
-			}
-			return ""
-		})),
 		availableCatalogClosure: terminal(func(a availabilityContext, _ commandDefinition) string { return a.catalogClosureDisabled() }),
 		availableSharedProfile:  terminal(func(a availabilityContext, _ commandDefinition) string { return a.sharedProfileDisabled() }),
 		availableCatalogPanel:   terminal(func(a availabilityContext, d commandDefinition) string { return a.catalogPanelDisabled(d.ID) }),
@@ -337,10 +327,31 @@ func buildCommandAvailabilityProfiles() map[commandAvailability]availabilityProf
 		})),
 		availableRestart: {rules: []availabilityRule{closing, owner, availabilityFinish(func(a availabilityContext, _ commandDefinition) string { return a.restartDisabled() })}},
 	}
-	for _, id := range []commandAvailability{availableRepoClose, availablePageClose, availablePageRefresh} {
+	for _, id := range []feature.AvailabilityID{availableRepoClose, availablePageClose, availablePageRefresh} {
 		p := profiles[id]
 		p.allowUnavailable = true
 		profiles[id] = p
+	}
+	checks := map[feature.AvailabilityID]map[string]func(*App) string{}
+	for _, f := range registeredFeatures() {
+		for _, c := range f.commands {
+			if c.available == nil {
+				continue
+			}
+			if checks[c.Availability] == nil {
+				checks[c.Availability] = map[string]func(*App) string{}
+			}
+			checks[c.Availability][c.ID] = c.available
+		}
+	}
+	for id, byCommand := range checks {
+		if _, exists := profiles[id]; exists {
+			panic("duplicate availability rules: " + string(id))
+		}
+		profiles[id] = base(availabilityCheck(func(a availabilityContext, d commandDefinition) string {
+			available := byCommand[d.ID]
+			return available(a.App)
+		}))
 	}
 	return profiles
 }

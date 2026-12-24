@@ -1,5 +1,7 @@
 package app
 
+import "xggit/internal/feature"
+
 // Definition metadata describes a registered action, not its implementation
 // granularity or an authorization to replay/undo a particular execution.
 type UICommandDefinitionInfo struct {
@@ -34,7 +36,7 @@ func commandDefinitionInfo(d commandDefinition) UICommandDefinitionInfo {
 
 // The caller owns the deep copy returned by commandDefinitionAt or
 // findCommand. Localize its fields in place, including nested object arrays.
-func (a *App) localizeCommandParameters(params []UIParameter) {
+func (a *App) localizeCommandParameters(params []feature.Parameter) {
 	for i := range params {
 		p := &params[i]
 		p.Title = a.tr(p.Title)

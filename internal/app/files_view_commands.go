@@ -7,6 +7,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/filelist"
 	"xggit/internal/gitread"
 	"xggit/internal/stdwidgets"
@@ -40,33 +41,33 @@ type filesLayoutRequest struct {
 }
 
 // filesParameters adds the target shared by files.* after a command's own values.
-func filesParameters(own ...UIParameter) []UIParameter {
+func filesParameters(own ...feature.Parameter) []feature.Parameter {
 	return append(own,
-		UIParameter{Name: "repository", Title: "仓库 ID", Type: "string"},
-		UIParameter{Name: "page", Title: "页面 ID", Type: "string"},
-		UIParameter{Name: "projectionToken", Title: "目录视图版本", Type: "string"})
+		feature.Parameter{Name: "repository", Title: "仓库 ID", Type: "string"},
+		feature.Parameter{Name: "page", Title: "页面 ID", Type: "string"},
+		feature.Parameter{Name: "projectionToken", Title: "目录视图版本", Type: "string"})
 }
 func filesFilterDefinition() commandDefinition {
-	return commandDefinition{handler: handleFilesFilter, contract: contract(availableFiles, stateFileReading, resultReading), admission: admitResolved, undo: undoNone, repository: true, page: true, action: "filter-files",
+	return commandDefinition{handler: handleFilesFilter, contract: contract(availableFiles, stateFileReading, feature.ResultReading), admission: feature.AdmitResolved, undo: undoNone, repository: true, page: true, action: "filter-files",
 		UICommandSpec: UICommandSpec{ID: "files.filter", Title: "过滤文件路径", Parameters: filesParameters(
-			UIParameter{Name: "query", Title: "文件路径过滤", Type: "string"})}}
+			feature.Parameter{Name: "query", Title: "文件路径过滤", Type: "string"})}}
 }
 func filesScopeDefinition() commandDefinition {
-	return commandDefinition{handler: handleFilesScope, contract: contract(availableFiles, stateFileReading, resultReading), admission: admitResolved, undo: undoNone, repository: true, page: true, async: true, action: "search-files",
+	return commandDefinition{handler: handleFilesScope, contract: contract(availableFiles, stateFileReading, feature.ResultReading), admission: feature.AdmitResolved, undo: undoNone, repository: true, page: true, async: true, action: "search-files",
 		UICommandSpec: UICommandSpec{ID: "files.scope", Title: "切换文件路径范围", Parameters: filesParameters(
-			UIParameter{Name: "scope", Title: "文件路径范围", Type: "string", Required: true, Enum: []string{"loaded", "all"}},
-			UIParameter{Name: "query", Title: "文件路径过滤", Type: "string"})}}
+			feature.Parameter{Name: "scope", Title: "文件路径范围", Type: "string", Required: true, Enum: []string{"loaded", "all"}},
+			feature.Parameter{Name: "query", Title: "文件路径过滤", Type: "string"})}}
 }
 func filesSortDefinition() commandDefinition {
-	return commandDefinition{handler: handleFilesSort, contract: contract(availableFiles, stateFileReading, resultReading), admission: admitResolved, undo: undoNone, repository: true, page: true, action: "layout",
+	return commandDefinition{handler: handleFilesSort, contract: contract(availableFiles, stateFileReading, feature.ResultReading), admission: feature.AdmitResolved, undo: undoNone, repository: true, page: true, action: "layout",
 		UICommandSpec: UICommandSpec{ID: "files.sort", Title: "设置文件排序", Parameters: filesParameters(
-			UIParameter{Name: "sort", Title: "排序方式", Type: "string", Enum: []string{filelist.SortDefault, filelist.SortName, filelist.SortNameDescending}},
-			UIParameter{Name: "foldersFirst", Title: "文件夹优先", Type: "boolean"})}}
+			feature.Parameter{Name: "sort", Title: "排序方式", Type: "string", Enum: []string{filelist.SortDefault, filelist.SortName, filelist.SortNameDescending}},
+			feature.Parameter{Name: "foldersFirst", Title: "文件夹优先", Type: "boolean"})}}
 }
 func filesLayoutDefinition() commandDefinition {
-	return commandDefinition{handler: handleFilesLayout, contract: contract(availableFiles, stateFileReading, resultReading), admission: admitResolved, undo: undoNone, repository: true, page: true, async: true, action: "layout",
+	return commandDefinition{handler: handleFilesLayout, contract: contract(availableFiles, stateFileReading, feature.ResultReading), admission: feature.AdmitResolved, undo: undoNone, repository: true, page: true, async: true, action: "layout",
 		UICommandSpec: UICommandSpec{ID: "files.layout", Title: "切换文件列表形态", Parameters: filesParameters(
-			UIParameter{Name: "mode", Title: "文件列表形态", Type: "string", Required: true, Enum: []string{"tree", "list"}})}}
+			feature.Parameter{Name: "mode", Title: "文件列表形态", Type: "string", Required: true, Enum: []string{"tree", "list"}})}}
 }
 
 // filesFormDefaults fills a command form from the page, which may be absent.

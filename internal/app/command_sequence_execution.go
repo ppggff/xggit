@@ -9,6 +9,7 @@ import (
 	"time"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 )
 
 func (a *App) rememberCommandExecution(e *cmdexec.Execution) {
@@ -137,7 +138,7 @@ func (a *App) newSequenceFrame(r *commandSequenceRun, d *userCommandDefinition, 
 	if err != nil {
 		return nil, err
 	}
-	resultContract := contract(availableUserSequence, stateDefinitions, resultSequence).info().Result
+	resultContract := contract(availableUserSequence, stateDefinitions, feature.ResultSequence).info().Result
 	k.EffectContract = &resultContract
 	e := cmdexec.New(result, k, r)
 	anchor, err := e.Kernel.BeginTask("sequence", cmdkernel.Guard{}, true)

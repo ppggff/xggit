@@ -8,6 +8,7 @@ import (
 	"xggit/internal/catalogstate"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/repocatalog"
 )
 
@@ -18,7 +19,7 @@ type catalogPanelIntent struct {
 	drafts                map[string]*catalogDraft
 	profiles              map[string]*profileDraft
 	renames               []catalogInputRename
-	beforeFact, afterFact auxiliarySummary
+	beforeFact, afterFact feature.PanelSummary
 	storeBefore           repocatalog.Catalog
 	sort                  string
 	persistSort, stopJob  bool
@@ -88,8 +89,8 @@ func cloneProfileDrafts(in map[string]*profileDraft) map[string]*profileDraft {
 	}
 	return out
 }
-func catalogPanelFact(state catalogstate.State, drafts map[string]*catalogDraft, profiles map[string]*profileDraft, epoch uint64) auxiliarySummary {
-	return auxiliarySummary{Panel: "catalog", Visible: state.Open, Category: state.Section, Selected: state.Selected, ProfileSelected: state.ProfileSelected, Mode: state.Mode, Session: epoch, Count: len(drafts) + len(profiles), Key: cmdkernel.Key(struct {
+func catalogPanelFact(state catalogstate.State, drafts map[string]*catalogDraft, profiles map[string]*profileDraft, epoch uint64) feature.PanelSummary {
+	return feature.PanelSummary{Panel: "catalog", Visible: state.Open, Category: state.Section, Selected: state.Selected, ProfileSelected: state.ProfileSelected, Mode: state.Mode, Session: epoch, Count: len(drafts) + len(profiles), Key: cmdkernel.Key(struct {
 		State    catalogstate.State
 		Drafts   map[string]*catalogDraft
 		Profiles map[string]*profileDraft
@@ -189,7 +190,7 @@ func (a *App) resolveCatalogPanel(id string, args cmdexec.Args) (*auxiliaryInten
 		after.Session = v.epoch
 	}
 	v.beforeFact, v.afterFact = before, after
-	out := &auxiliaryIntent{catalogPanel: v, before: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&v.beforeFact)}}, after: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&v.afterFact)}}}
+	out := &auxiliaryIntent{catalogPanel: v, before: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&v.beforeFact)}}, after: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&v.afterFact)}}}
 	if args.Sort != "" {
 		before := catalogExecutionFact(c)
 		after := before
@@ -230,7 +231,7 @@ func (a *App) applyCatalogPanel(e *cmdexec.Execution, v *catalogPanelIntent) err
 				kind = "panel.opened"
 			}
 		}
-		effects = append(effects, cmdkernel.Effect{Kind: kind, Before: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&v.beforeFact)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&after)}}})
+		effects = append(effects, cmdkernel.Effect{Kind: kind, Before: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&v.beforeFact)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&after)}}})
 	}
 	if v.stopJob {
 		before := jobSummary{Name: "catalog", Generation: v.jobGeneration}

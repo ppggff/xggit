@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature"
 	"xggit/internal/workspacenav"
 )
 
@@ -93,7 +94,7 @@ func TestActivityRecentUIUsesOneRootAndItsActualAuxiliaryClose(t *testing.T) {
 	found := false
 	for _, receipt := range result.Receipts {
 		for _, effect := range receipt.Effects {
-			if auxiliaryFact.In(effect.After) != nil && auxiliaryFact.In(effect.After).Panel == "activity" && !auxiliaryFact.In(effect.After).Visible {
+			if feature.PanelFact.In(effect.After) != nil && feature.PanelFact.In(effect.After).Panel == "activity" && !feature.PanelFact.In(effect.After).Visible {
 				found = true
 			}
 		}

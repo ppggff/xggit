@@ -16,6 +16,7 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature"
 	"xggit/internal/workspacenav"
 )
 
@@ -40,8 +41,8 @@ func TestCommandLibraryMetadataIsHonestDetachedAndPure(t *testing.T) {
 		if len(d.Undo.Kinds) > 0 {
 			d.Undo.Kinds[0] = "mutated"
 		}
-		var mutate func([]UIParameter)
-		mutate = func(p []UIParameter) {
+		var mutate func([]feature.Parameter)
+		mutate = func(p []feature.Parameter) {
 			for i := range p {
 				p[i].Title = "mutated"
 				if len(p[i].Enum) > 0 {

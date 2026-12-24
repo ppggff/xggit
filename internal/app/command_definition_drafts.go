@@ -13,6 +13,7 @@ import (
 
 	"xggit/internal/cmdkernel"
 	"xggit/internal/commanddefs"
+	"xggit/internal/feature"
 	"xggit/internal/operation"
 )
 
@@ -378,7 +379,7 @@ func (a *App) userCommandSpecs() []UICommandSpec {
 	r := &a.commands.definitions
 	out := make([]UICommandSpec, 0, len(r.entries))
 	for _, e := range r.entries {
-		spec := UICommandSpec{ID: e.id, Title: e.name, Definition: UICommandDefinitionInfo{Contract: contract(availableUserSequence, stateDefinitions, resultSequence).info(), Version: 1, Kind: e.kind, Origin: "user", Undo: UICommandUndoPolicy{Mode: "none"}}, Disabled: a.sequenceDisabled(e.id)}
+		spec := UICommandSpec{ID: e.id, Title: e.name, Definition: UICommandDefinitionInfo{Contract: contract(availableUserSequence, stateDefinitions, feature.ResultSequence).info(), Version: 1, Kind: e.kind, Origin: "user", Undo: UICommandUndoPolicy{Mode: "none"}}, Disabled: a.sequenceDisabled(e.id)}
 		if len(e.issues) > 0 {
 			spec.Disabled = a.tr(e.issues[0].Message)
 		}

@@ -15,6 +15,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/workspacenav"
 )
 
@@ -342,7 +343,7 @@ func TestThemeFilePaletteDismissalUsesActualOriginalExecution(t *testing.T) {
 			r, _ = a.UICommandResult(r.RequestID)
 			closed := presentationFacts(r, "panel.closed")
 			if scenario == "success" || scenario == "recording-disabled" {
-				if r.Status != "completed" || a.palette || len(closed) != 1 || auxiliaryFact.In(closed[0].After).Panel != "navigator" {
+				if r.Status != "completed" || a.palette || len(closed) != 1 || feature.PanelFact.In(closed[0].After).Panel != "navigator" {
 					t.Fatal(r)
 				}
 				if scenario == "recording-disabled" && len(a.actions.Snapshot()) != 0 {

@@ -7,6 +7,7 @@ import (
 	"xggit/internal/catalogstate"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/historyread"
 	"xggit/internal/repocatalog"
 )
@@ -233,7 +234,7 @@ func (a *App) installCatalogSource(e *cmdexec.Execution, p *catalogSourceInstall
 		}
 	}
 	if p.panelBefore != p.panelAfter {
-		effects = append(effects, cmdkernel.Effect{Kind: "catalog.panel.changed", Before: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&p.panelBefore)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&p.panelAfter)}}})
+		effects = append(effects, cmdkernel.Effect{Kind: "catalog.panel.changed", Before: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&p.panelBefore)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&p.panelAfter)}}})
 	}
 	swap := func() cmdkernel.StateToken {
 		if p.target != nil {

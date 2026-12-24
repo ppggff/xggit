@@ -33,11 +33,11 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 			}
 		}
 	}
-	if kernelSource(rel) {
+	if kernelSource(rel) || featureSupport(rel) {
 		for _, decl := range file.Decls {
 			if gen, ok := decl.(*ast.GenDecl); ok {
 				for _, spec := range gen.Specs {
-					if typ, ok := spec.(*ast.TypeSpec); ok && typ.Name.Name == "ResultContract" {
+					if typ, ok := spec.(*ast.TypeSpec); ok && (typ.Name.Name == "ResultContract" || typ.Name.Name == "StateContract") {
 						contractShape(typ, issue)
 						// A named type could carry the same shape from another file.
 						ast.Inspect(typ.Type, func(n ast.Node) bool {
@@ -111,10 +111,10 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 	}
 	if routes || typedBridge || availability || contracts {
 		allowed := map[string][]string{
-			"internal/app/command_routes.go":       {"fmt", "reflect", kernelPackage, executionPackage, "xggit/internal/collaboration"},
-			"internal/app/command_domain_route.go": {"bytes", "encoding/json", "fmt", "io", "reflect", executionPackage},
-			"internal/app/command_availability.go": {"xggit/internal/gitread", executionPackage},
-			"internal/app/command_contracts.go":    {"fmt", "reflect", "slices", "strings", kernelPackage},
+			"internal/app/command_routes.go":       {"fmt", "reflect", kernelPackage, executionPackage, featurePackage, "xggit/internal/collaboration"},
+			"internal/app/command_domain_route.go": {"context", "fmt", "reflect", kernelPackage, executionPackage, featurePackage},
+			"internal/app/command_availability.go": {"xggit/internal/gitread", executionPackage, featurePackage},
+			"internal/app/command_contracts.go":    {"fmt", "reflect", "slices", "strings", kernelPackage, featurePackage},
 		}
 		for _, imp := range file.Imports {
 			if imp.Name != nil || !slices.Contains(allowed[rel], literal(imp.Path)) {
@@ -243,7 +243,7 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 						name = s.Sel.Name
 					}
 				}
-				if !slices.Contains([]string{"Errorf", "Kind", "Elem", "NumField", "Field", "Get", "Split", "Clone", "Contains", "HasSuffix", "HasPrefix", "TrimSuffix", "stableBuiltinCommandID", "validCommandEffectRule", "clone", "commandStateFieldExists", "string", "len", "append", "TypeFor"}, name) {
+				if !slices.Contains([]string{"Errorf", "Kind", "Elem", "NumField", "Field", "Get", "Split", "Clone", "Contains", "HasSuffix", "HasPrefix", "TrimSuffix", "stableBuiltinCommandID", "validCommandEffectRule", "clone", "commandStateFieldExists", "string", "len", "append", "panic", "StateID", "TypeFor"}, name) {
 					issue("metadata invokes non-observation helper")
 				}
 			}
@@ -262,7 +262,7 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 				localFunctions[fn.Name.Name] = true
 			}
 		}
-		allowedCalls := []string{"jobBelongsToPage", "restorePending", "restoreUnfinished", "dynamicReferences", "availabilityCheck", "availabilityFinish", "base", "terminal", "append", "len", "can", "current", "Capability", "preparePageCreation", "Error", "contentCommandDisabled", "updateCommandDisabled", "catalogClosureDisabled", "sharedProfileDisabled", "catalogPanelDisabled", "executionConfigurationDisabled", "themeFileDisabled", "themeEditDisabled", "commandJobRefs", "historyFoldDisabled", "historyLoadDisabled", "comparisonSwapDisabled", "resultPageDisabled", "readingPageDisabled", "retryQueryDisabled", "readingPresentationAvailability", "closingPageTargets", "undoReady", "restartDisabled", "versionFileCommandDisabled", "diagnosticCommandDisabled", "readingPage", "hasHistory", "hasDiff", "workspaceModalOpen", "sequenceDisabled", "tr"}
+		allowedCalls := []string{"registeredFeatures", "available", "panic", "string", "jobBelongsToPage", "restorePending", "restoreUnfinished", "dynamicReferences", "availabilityCheck", "availabilityFinish", "base", "terminal", "append", "len", "can", "current", "Capability", "preparePageCreation", "Error", "contentCommandDisabled", "updateCommandDisabled", "catalogClosureDisabled", "sharedProfileDisabled", "catalogPanelDisabled", "executionConfigurationDisabled", "themeFileDisabled", "themeEditDisabled", "commandJobRefs", "historyFoldDisabled", "historyLoadDisabled", "comparisonSwapDisabled", "resultPageDisabled", "readingPageDisabled", "retryQueryDisabled", "readingPresentationAvailability", "closingPageTargets", "undoReady", "restartDisabled", "versionFileCommandDisabled", "diagnosticCommandDisabled", "readingPage", "hasHistory", "hasDiff", "workspaceModalOpen", "sequenceDisabled", "tr"}
 		for _, decl := range file.Decls {
 			fn, ok := decl.(*ast.FuncDecl)
 			if !ok {

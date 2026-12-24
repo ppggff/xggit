@@ -5,6 +5,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/operation"
 	"xggit/internal/selfupdate"
 	"xggit/internal/viewstate"
@@ -16,8 +17,8 @@ type panelOpenIntent struct {
 	operationStore                                     *operation.Store
 	panel, key, settingsSection                        string
 	close                                              []string
-	before                                             *auxiliarySummary
-	after                                              auxiliarySummary
+	before                                             *feature.PanelSummary
+	after                                              feature.PanelSummary
 	form                                               *auxiliaryIntent
 	settings                                           *readingPrefs
 	numbers                                            map[string]*viewstate.NumberInput
@@ -39,13 +40,13 @@ func panelOpenCommand(id string) bool {
 }
 
 func (a *App) panelOpenKey(v *panelOpenIntent) string {
-	panels := []auxiliarySummary{}
+	panels := []feature.PanelSummary{}
 	for _, name := range append([]string{v.panel}, v.close...) {
 		p, _ := a.panelAux(name)
 		panels = append(panels, *p)
 	}
 	key := struct {
-		Panels                           []auxiliarySummary
+		Panels                           []feature.PanelSummary
 		Draft, Defaults, Source, Catalog string
 		Revision                         uint64
 		DiagnosticJobs                   string
@@ -192,7 +193,7 @@ func (a *App) resolvePanelOpen(id string, args cmdexec.Args) (*auxiliaryIntent, 
 		v.after.Key = cmdkernel.Key(v.ssh)
 	}
 	if v.form != nil {
-		v.after = *auxiliaryFact.In(v.form.after)
+		v.after = *feature.PanelFact.In(v.form.after)
 		v.after.Visible = true
 	}
 	v.key = a.panelOpenKey(v)
@@ -206,7 +207,7 @@ func (a *App) resolvePanelOpen(id string, args cmdexec.Args) (*auxiliaryIntent, 
 			v.catalogClose = closed.catalogPanel
 		}
 	}
-	return &auxiliaryIntent{before: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(v.before)}}, after: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&v.after)}}, panelOpen: v}, nil
+	return &auxiliaryIntent{before: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(v.before)}}, after: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&v.after)}}, panelOpen: v}, nil
 }
 
 func (a *App) applyPanelOpen(e *cmdexec.Execution, v *panelOpenIntent) error {
@@ -237,10 +238,10 @@ func (a *App) applyPanelOpen(e *cmdexec.Execution, v *panelOpenIntent) error {
 	}
 	effects := []cmdkernel.Effect{}
 	requestCancel := func(panel string, j *cmdexec.Slot) {
-		b := auxiliarySummary{Panel: panel, TaskGeneration: j.Seq}
+		b := feature.PanelSummary{Panel: panel, TaskGeneration: j.Seq}
 		z := b
 		z.TaskCancellationRequested = true
-		effects = append(effects, cmdkernel.Effect{Kind: "panel.task.cancel.requested", Before: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&b)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&z)}}})
+		effects = append(effects, cmdkernel.Effect{Kind: "panel.task.cancel.requested", Before: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&b)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&z)}}})
 	}
 	if v.catalogClose != nil && v.catalogClose.stopJob {
 		requestCancel("catalog", &a.catalog.job)
@@ -256,21 +257,21 @@ func (a *App) applyPanelOpen(e *cmdexec.Execution, v *panelOpenIntent) error {
 		}
 	}
 	if v.panel == "commands" && a.versionFiles.Open && a.versionFiles.Loaded && !a.versionFiles.focusQuery {
-		effects = append(effects, cmdkernel.Effect{Kind: "panel.focus.deferred", Before: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&auxiliarySummary{Panel: "version-files", Visible: true})}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&auxiliarySummary{Panel: "version-files", Visible: true, FocusRequested: true})}}})
+		effects = append(effects, cmdkernel.Effect{Kind: "panel.focus.deferred", Before: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&feature.PanelSummary{Panel: "version-files", Visible: true})}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&feature.PanelSummary{Panel: "version-files", Visible: true, FocusRequested: true})}}})
 	}
 	if v.form != nil && v.form.changed {
 		effects = append(effects, cmdkernel.Effect{Kind: "command.form.applied", Before: v.form.before, After: v.form.after})
 	}
 	before := *v.before
 	if v.form != nil {
-		before = *auxiliaryFact.In(v.form.after)
+		before = *feature.PanelFact.In(v.form.after)
 	}
 	if before != v.after {
 		kind := "panel.opened"
 		if before.Visible {
 			kind = "panel.refreshed"
 		}
-		effects = append(effects, cmdkernel.Effect{Kind: kind, Before: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&v.after)}}})
+		effects = append(effects, cmdkernel.Effect{Kind: kind, Before: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&v.after)}}})
 	}
 	for _, panel := range v.close {
 		b, _ := a.panelAux(panel)
@@ -283,7 +284,7 @@ func (a *App) applyPanelOpen(e *cmdexec.Execution, v *panelOpenIntent) error {
 			z.Session++
 		}
 		if *b != z {
-			effects = append(effects, cmdkernel.Effect{Kind: "panel.closed", Before: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(b)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&z)}}})
+			effects = append(effects, cmdkernel.Effect{Kind: "panel.closed", Before: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(b)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&z)}}})
 		}
 	}
 	if len(effects) != 0 {
@@ -348,8 +349,7 @@ func (a *App) applyPanelOpen(e *cmdexec.Execution, v *panelOpenIntent) error {
 				a.updates.open, a.updates.transaction = true, v.transaction
 				a.updates.panelSession = v.after.Session
 			case "about":
-				a.about.open, a.about.session = true, v.after.Session
-				a.about.actionError = ""
+				a.about.state = a.about.state.WithOpen(true, v.after.Session)
 			}
 			return a.uiStateToken()
 		}); err != nil {

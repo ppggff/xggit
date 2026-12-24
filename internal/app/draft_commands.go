@@ -6,6 +6,7 @@ import (
 	"strings"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 )
 
 var themeDraftFields = []string{"name", "hex"}
@@ -114,8 +115,8 @@ func checkDraftFields(fields []cmdexec.FormField, allowed []string) error {
 func draftIntent(panel, target, kind string, before, after any, visible bool, swap func()) *auxiliaryIntent {
 	b, n := cmdkernel.Key(before), cmdkernel.Key(after)
 	return &auxiliaryIntent{kind: kind, changed: b != n, swap: swap,
-		before: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&auxiliarySummary{Panel: panel, Selected: target, Visible: visible, Key: b})}},
-		after:  cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&auxiliarySummary{Panel: panel, Selected: target, Visible: visible, Key: n})}}}
+		before: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&feature.PanelSummary{Panel: panel, Selected: target, Visible: visible, Key: b})}},
+		after:  cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&feature.PanelSummary{Panel: panel, Selected: target, Visible: visible, Key: n})}}}
 }
 func (a *App) resolveDraft(id string, args cmdexec.Args) (*auxiliaryIntent, error) {
 	switch id {

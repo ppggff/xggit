@@ -7,7 +7,9 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/buildinfo"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/about"
 	"xggit/internal/updatesui"
 	"xggit/internal/updatesview"
 )
@@ -20,7 +22,7 @@ func TestAboutPanelUsesInstalledNotesAndStableLinkCommands(t *testing.T) {
 		t.Run(locale.code, func(t *testing.T) {
 			a, _, _ := operationFixture(t)
 			a.prefs.Language = locale.code
-			a.about.notes = "# First installed change\n\n" + strings.Repeat("- An installed change.\n", 40) + "\nLast installed change"
+			a.about.state = about.New("# First installed change\n\n" + strings.Repeat("- An installed change.\n", 40) + "\nLast installed change")
 			var opened []string
 			a.openExternal = func(url string) error { opened = append(opened, url); return nil }
 			if state := a.UIState(); state.Panels.About || !state.About.HasReleaseNotes || state.About.Token != "" {
@@ -75,7 +77,7 @@ func TestAboutPanelUsesInstalledNotesAndStableLinkCommands(t *testing.T) {
 					t.Fatal("link bypassed its stable command", r)
 				}
 			}
-			want := []string{aboutRepositoryURL, aboutRepositoryURL + "/releases"}
+			want := []string{buildinfo.RepositoryURL, buildinfo.RepositoryURL + "/releases"}
 			if !slices.Equal(opened, want) {
 				t.Fatal("unexpected browser destinations", opened)
 			}

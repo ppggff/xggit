@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature"
 )
 
 func outputCommandFixture(t *testing.T) *App {
@@ -25,7 +26,7 @@ func TestCommandOutputPublishesActualPresentationAndRejectsStaleResult(t *testin
 	a.current().undo.cancel = func() { undoCanceled++ }
 	r := a.invokeCommand("commands.output", "test", cmdexec.Args{Expanded: cmdexec.Bool(true), ProjectionToken: token})
 	facts := presentationFacts(r, "command.output.applied")
-	if r.Status != "completed" || len(facts) != 1 || r.Target == nil || auxiliaryFact.In(*r.Target).Panel != "command-output" || !auxiliaryFact.In(facts[0].After).OutputExpanded || auxiliaryFact.In(facts[0].After).OutputBytes != p.output.index.Len() || p.output.index.Len() <= commandPreviewBytes || p.resultJSON != complete || undoCanceled != 0 {
+	if r.Status != "completed" || len(facts) != 1 || r.Target == nil || feature.PanelFact.In(*r.Target).Panel != "command-output" || !feature.PanelFact.In(facts[0].After).OutputExpanded || feature.PanelFact.In(facts[0].After).OutputBytes != p.output.index.Len() || p.output.index.Len() <= commandPreviewBytes || p.resultJSON != complete || undoCanceled != 0 {
 		t.Fatal("missing actual output effect or replaced full result", r)
 	}
 	if now := commandReadingValue(p.outputReading); !now.FindOpen || now.Find != "payload" || !now.CaseSensitive {
@@ -37,9 +38,9 @@ func TestCommandOutputPublishesActualPresentationAndRejectsStaleResult(t *testin
 	if r := a.invokeCommand("commands.output", "test", cmdexec.Args{Expanded: cmdexec.Bool(true)}); r.Status != "completed" || len(r.Receipts) != 0 {
 		t.Fatal("no-op fabricated output publication", r)
 	}
-	auxiliaryFact.In(facts[0].After).OutputBytes = 1
+	feature.PanelFact.In(facts[0].After).OutputBytes = 1
 	again, _ := a.UICommandResult(r.RequestID)
-	if auxiliaryFact.In(presentationFacts(again, "command.output.applied")[0].After).OutputBytes == 1 {
+	if feature.PanelFact.In(presentationFacts(again, "command.output.applied")[0].After).OutputBytes == 1 {
 		t.Fatal("output facts shared mutable state")
 	}
 }

@@ -8,6 +8,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/logconsole"
 	"xggit/internal/operation"
 )
@@ -16,16 +17,16 @@ func operationControlCommand(id string) bool {
 	return id == "operations.filter" || id == "operations.select" || id == "operations.clear" || id == "operations.diagnostics"
 }
 func operationCommandDefinitions() []commandDefinition {
-	str := func(n, t string) UIParameter { return UIParameter{Name: n, Title: t, Type: "string"} }
-	def := func(id string, handler commandHandler, admission commandAdmission, undo commandUndo, contract commandContract, title string, async bool, params ...UIParameter) commandDefinition {
+	str := func(n, t string) feature.Parameter { return feature.Parameter{Name: n, Title: t, Type: "string"} }
+	def := func(id string, handler commandHandler, admission feature.Admission, undo commandUndo, contract commandContract, title string, async bool, params ...feature.Parameter) commandDefinition {
 		return commandDefinition{handler: handler, contract: contract, admission: admission, undo: undo, UICommandSpec: UICommandSpec{ID: id, Title: title, Parameters: params}, action: "operations-control", async: async}
 	}
 	return []commandDefinition{
-		def("operations.receipts", handleQueryOperationsReceipts, admitForeground, undoNone, contract(availableBase, stateObservation, resultObservation), "查询实际执行收据", false, UIParameter{Name: "target", Title: "操作记录 ID", Type: "string", Required: true}),
-		def("operations.filter", handleAuxiliary, admitResolved, undoNone, contract(availableBase, stateOperations, resultAuxiliary), "筛选操作历史", false, str("query", "搜索操作历史"), UIParameter{Name: "scope", Title: "仓库范围", Type: "string", Enum: []string{"all", "repository"}}, UIParameter{Name: "result", Title: "操作结果", Type: "string", Enum: []string{"all", "abnormal", "running", "canceled"}}, str("projectionToken", "操作历史版本")),
-		def("operations.select", handleAuxiliary, admitResolved, undoNone, contract(availableBase, stateOperations, resultAuxiliary), "展开操作记录", false, str("target", "操作记录 ID，空值收起"), UIParameter{Name: "visible", Title: "展开记录", Type: "boolean"}, str("projectionToken", "操作历史版本")),
-		def("operations.clear", handleAuxiliary, admitResolved, undoNone, contract(availableBase, stateOperations, resultAuxiliary), "清空操作记录", false, str("projectionToken", "操作历史版本")),
-		def("operations.diagnostics", handleAuxiliary, admitResolved, undoNone, contract(availableBase, stateOperations, resultAuxiliary), "查看操作关联诊断", true, UIParameter{Name: "target", Title: "操作记录 ID", Type: "string", Required: true}, str("task", "操作任务键"), str("projectionToken", "操作历史版本")),
+		def("operations.receipts", handleQueryOperationsReceipts, feature.AdmitForeground, undoNone, contract(availableBase, stateObservation, feature.ResultObservation), "查询实际执行收据", false, feature.Parameter{Name: "target", Title: "操作记录 ID", Type: "string", Required: true}),
+		def("operations.filter", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateOperations, feature.ResultAuxiliary), "筛选操作历史", false, str("query", "搜索操作历史"), feature.Parameter{Name: "scope", Title: "仓库范围", Type: "string", Enum: []string{"all", "repository"}}, feature.Parameter{Name: "result", Title: "操作结果", Type: "string", Enum: []string{"all", "abnormal", "running", "canceled"}}, str("projectionToken", "操作历史版本")),
+		def("operations.select", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateOperations, feature.ResultAuxiliary), "展开操作记录", false, str("target", "操作记录 ID，空值收起"), feature.Parameter{Name: "visible", Title: "展开记录", Type: "boolean"}, str("projectionToken", "操作历史版本")),
+		def("operations.clear", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateOperations, feature.ResultAuxiliary), "清空操作记录", false, str("projectionToken", "操作历史版本")),
+		def("operations.diagnostics", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateOperations, feature.ResultAuxiliary), "查看操作关联诊断", true, feature.Parameter{Name: "target", Title: "操作记录 ID", Type: "string", Required: true}, str("task", "操作任务键"), str("projectionToken", "操作历史版本")),
 	}
 }
 
@@ -161,9 +162,9 @@ func (a *App) resolveOperationControl(id string, args cmdexec.Args) (*auxiliaryI
 	}
 	store := a.operationStore()
 	view := &a.actionView
-	before := &auxiliarySummary{Session: view.session, Panel: "operations", Visible: view.open, Key: a.operationControlKey(), Selected: view.expanded}
+	before := &feature.PanelSummary{Session: view.session, Panel: "operations", Visible: view.open, Key: a.operationControlKey(), Selected: view.expanded}
 	after := *before
-	v := &auxiliaryIntent{before: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(before)}}, after: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&after)}}, kind: "operations.view.applied", swap: func() {}}
+	v := &auxiliaryIntent{before: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(before)}}, after: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&after)}}, kind: "operations.view.applied", swap: func() {}}
 	switch id {
 	case "operations.filter":
 		if args.Query == nil && !args.Present["scope"] && !args.Present["result"] {

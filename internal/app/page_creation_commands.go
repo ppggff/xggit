@@ -6,29 +6,30 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 )
 
 func pageCreationDefinitions() []commandDefinition {
-	str := func(name, title string, required bool) UIParameter {
-		return UIParameter{Name: name, Title: title, Type: "string", Required: required}
+	str := func(name, title string, required bool) feature.Parameter {
+		return feature.Parameter{Name: name, Title: title, Type: "string", Required: required}
 	}
-	def := func(id string, handler commandHandler, admission commandAdmission, undo commandUndo, contract commandContract, title, action string, args ...UIParameter) commandDefinition {
+	def := func(id string, handler commandHandler, admission feature.Admission, undo commandUndo, contract commandContract, title, action string, args ...feature.Parameter) commandDefinition {
 		args = append(args, str("repository", "仓库身份", false), str("page", "页面 ID", false))
 		return commandDefinition{handler: handler, contract: contract, admission: admission, undo: undo, UICommandSpec: UICommandSpec{ID: id, Title: title, Parameters: args}, repository: true, page: true, async: true, action: action}
 	}
 	return []commandDefinition{
-		def("comment.locate", handleReadLifecycle, admitExplicitOwner, undoNone, contract(availableBase, stateWorkspace, resultRepository), "跳转评论原位置", "new-search-tab", str("target", "统一列表条目 ID", true)),
-		def("todo.open", handleReadLifecycle, admitExplicitOwner, undoNone, contract(availableBase, stateWorkspace, resultRepository), "仓库 Todo 与讨论", "new-search-tab", str("target", "事项ID", false), str("mode", "new 或留空复用", false)),
-		def("history.related.open", handleReadLifecycle, admitExplicitOwner, undoNone, contract(availableBase, stateWorkspace, resultRepository), "在新标签页查看相关分支 / tag", "new-search-tab", str("target", "完整提交 ID", true)),
-		def("stash.open", handleReadLifecycle, admitExplicitOwner, undoNone, contract(availableBase, stateWorkspace, resultRepository), "查看 Stash", "open-stash", str("target", "Stash 引用或提交", true)),
-		def("submodule.open", handleReadLifecycle, admitExplicitOwner, undoNone, contract(availableBase, stateWorkspace, resultRepository), "查看子模块详情", "open-submodule", str("path", "子模块路径", true), str("revision", "提交版本", false)),
-		def("comparison.pin", handleReadLifecycle, admitExplicitOwner, undoNone, contract(availablePageCreation, stateWorkspace, resultRepository), "固定比较", "compare-commits"),
-		def("artifact.open", handleReadLifecycle, admitExplicitOwner, undoNone, contract(availablePageCreation, stateWorkspace, resultRepository), "生成 Diff 或 Patch", "open-file", UIParameter{Name: "kind", Title: "产物类型", Type: "string", Required: true, Enum: []string{"diff", "patch"}}, str("target", "已加载的提交 ID", false)),
-		def("results.open", handleReadLifecycle, admitExplicitOwner, undoNone, contract(availablePageCreation, stateWorkspace, resultRepository), "所选结果在新标签页打开", "new-search-tab"),
-		def("identity.search", handleReadLifecycle, admitExplicitOwner, undoFilter, contract(availableBase, stateWorkspace, resultRepository), "搜索提交身份", "search", UIParameter{Name: "kind", Title: "身份类型", Type: "string", Required: true, Enum: []string{"author", "committer"}}, str("query", "身份搜索内容", false), str("target", "提交 ID", false), str("name", "显示姓名", false), UIParameter{Name: "mode", Title: "搜索位置", Type: "string", Enum: []string{"current", "new"}}),
-		def("search.replay", handleReadLifecycle, admitExplicitOwner, undoNone, contract(availableBase, stateWorkspace, resultRepository), "执行已保存搜索", "replay-search", str("target", "搜索记录 ID", true)),
+		def("comment.locate", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availableBase, stateWorkspace, feature.ResultRepository), "跳转评论原位置", "new-search-tab", str("target", "统一列表条目 ID", true)),
+		def("todo.open", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availableBase, stateWorkspace, feature.ResultRepository), "仓库 Todo 与讨论", "new-search-tab", str("target", "事项ID", false), str("mode", "new 或留空复用", false)),
+		def("history.related.open", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availableBase, stateWorkspace, feature.ResultRepository), "在新标签页查看相关分支 / tag", "new-search-tab", str("target", "完整提交 ID", true)),
+		def("stash.open", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availableBase, stateWorkspace, feature.ResultRepository), "查看 Stash", "open-stash", str("target", "Stash 引用或提交", true)),
+		def("submodule.open", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availableBase, stateWorkspace, feature.ResultRepository), "查看子模块详情", "open-submodule", str("path", "子模块路径", true), str("revision", "提交版本", false)),
+		def("comparison.pin", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availablePageCreation, stateWorkspace, feature.ResultRepository), "固定比较", "compare-commits"),
+		def("artifact.open", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availablePageCreation, stateWorkspace, feature.ResultRepository), "生成 Diff 或 Patch", "open-file", feature.Parameter{Name: "kind", Title: "产物类型", Type: "string", Required: true, Enum: []string{"diff", "patch"}}, str("target", "已加载的提交 ID", false)),
+		def("results.open", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availablePageCreation, stateWorkspace, feature.ResultRepository), "所选结果在新标签页打开", "new-search-tab"),
+		def("identity.search", handleReadLifecycle, feature.AdmitExplicitOwner, undoFilter, contract(availableBase, stateWorkspace, feature.ResultRepository), "搜索提交身份", "search", feature.Parameter{Name: "kind", Title: "身份类型", Type: "string", Required: true, Enum: []string{"author", "committer"}}, str("query", "身份搜索内容", false), str("target", "提交 ID", false), str("name", "显示姓名", false), feature.Parameter{Name: "mode", Title: "搜索位置", Type: "string", Enum: []string{"current", "new"}}),
+		def("search.replay", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availableBase, stateWorkspace, feature.ResultRepository), "执行已保存搜索", "replay-search", str("target", "搜索记录 ID", true)),
 	}
 }
 

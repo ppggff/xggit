@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 	"xggit/internal/historyview"
@@ -234,7 +235,7 @@ func (p *page) historyFindPlan(args cmdexec.Args, focus navigationFocus) (before
 	case !local && args.Scope == "effective":
 		terms, e := resolveFindTerms(old)
 		if e != nil {
-			err = &commandPreparationError{"invalid_arguments", "请先补全定位表达式"}
+			err = &feature.Rejection{Code: "invalid_arguments", Message: "请先补全定位表达式"}
 			return
 		}
 		terms, err = editEffectiveTerms(terms, args)

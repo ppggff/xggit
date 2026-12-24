@@ -7,6 +7,7 @@ import (
 	"testing"
 	"xggit/internal/catalogstate"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature"
 )
 
 // Rendering/draft fixture installation uses the production prepare/publisher,
@@ -38,11 +39,11 @@ func TestCatalogPanelFormalTargetsActualSortAndDetachedProjection(t *testing.T) 
 		t.Fatal("open did not publish prepared defaults", r.Status, r.Error)
 	}
 	r = a.ExecuteUICommand(a.pageExportRequest("catalog.select", cmdexec.Args{Repository: entry}))
-	if r.Status != "completed" || a.catalog.panel.Selected != source || auxiliaryFact.In(*r.Target).Selected != source || a.catalog.store.Snapshot().Revision != c.Revision {
+	if r.Status != "completed" || a.catalog.panel.Selected != source || feature.PanelFact.In(*r.Target).Selected != source || a.catalog.store.Snapshot().Revision != c.Revision {
 		t.Fatal("selection used wrong target or persisted", r.Status)
 	}
 	r = a.ExecuteUICommand(a.pageExportRequest("catalog.profile.select", cmdexec.Args{Kind: "connection", Target: "test-connection"}))
-	if r.Status != "completed" || a.catalog.panel.ProfileSelected != "connection/test-connection" || auxiliaryFact.In(*r.Target).ProfileSelected != a.catalog.panel.ProfileSelected {
+	if r.Status != "completed" || a.catalog.panel.ProfileSelected != "connection/test-connection" || feature.PanelFact.In(*r.Target).ProfileSelected != a.catalog.panel.ProfileSelected {
 		t.Fatal("profile target missing", r.Status)
 	}
 	r = a.ExecuteUICommand(a.pageExportRequest("catalog.section", cmdexec.Args{Mode: "executions"}))

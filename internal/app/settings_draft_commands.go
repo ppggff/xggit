@@ -12,6 +12,7 @@ import (
 	"xggit/internal/avatar"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/historyview"
 	"xggit/internal/settingsview"
 	"xggit/internal/updatecheck"
@@ -28,7 +29,7 @@ type settingsEditRequest struct {
 }
 
 func settingsDraftRoute() commandRoute {
-	return requestCommandRoute(commandIDs("settings.edit"), []commandResultContract{resultAuxiliary},
+	return requestCommandRoute(commandIDs("settings.edit"), []feature.ResultID{feature.ResultAuxiliary},
 		(*App).resolveSettingsEdit,
 		(*App).newAuxiliaryExecution, (*App).applyAuxiliary,
 		func(*auxiliaryIntent, settingsEditRequest) commandInvocation { return commandInvocation{} })
@@ -363,10 +364,10 @@ func (a *App) resolveSettingsFields(args settingsEditRequest, requireOpen bool) 
 	before := a.settingsFormState()
 	nextKey := a.settingsDraftKey(d, numbers)
 	v := &auxiliaryIntent{kind: "settings.draft.applied", changed: before.Key != nextKey}
-	auxiliaryFact.Set(&v.before, &auxiliarySummary{Panel: "settings", Visible: a.settings, Key: before.Key, Fields: len(settingsDraftFields), SettingsSession: a.settingsSession})
-	x := *auxiliaryFact.In(v.before)
+	feature.PanelFact.Set(&v.before, &feature.PanelSummary{Panel: "settings", Visible: a.settings, Key: before.Key, Fields: len(settingsDraftFields), SettingsSession: a.settingsSession})
+	x := *feature.PanelFact.In(v.before)
 	x.Key = nextKey
-	auxiliaryFact.Set(&v.after, &x)
+	feature.PanelFact.Set(&v.after, &x)
 	v.swap = func() {
 		a.settingsDraft = d
 		a.numberDrafts = numbers
@@ -421,10 +422,10 @@ func (a *App) resolveSettingsNavigation(args settingsEditRequest) (*auxiliaryInt
 		nextCategory, next.query, next.reveal = args.Category, "", ""
 	}
 	v := &auxiliaryIntent{kind: kind, changed: next != before || category != nextCategory}
-	auxiliaryFact.Set(&v.before, &auxiliarySummary{Panel: "settings", Visible: a.settings, Key: category, Selected: before.reveal, SettingsSession: a.settingsSession})
-	after := *auxiliaryFact.In(v.before)
+	feature.PanelFact.Set(&v.before, &feature.PanelSummary{Panel: "settings", Visible: a.settings, Key: category, Selected: before.reveal, SettingsSession: a.settingsSession})
+	after := *feature.PanelFact.In(v.before)
 	after.Key, after.Selected = nextCategory, next.reveal
-	auxiliaryFact.Set(&v.after, &after)
+	feature.PanelFact.Set(&v.after, &after)
 	v.swap = func() {
 		next.revision++
 		a.settingsNavigation = next
@@ -443,14 +444,14 @@ func (a *App) submitSettingsEdit(source string, args settingsEditRequest) cmdexe
 }
 
 func settingsDraftDefinition() commandDefinition {
-	str := func(name, title string, required bool) UIParameter {
-		return UIParameter{Name: name, Title: title, Type: "string", Required: required}
+	str := func(name, title string, required bool) feature.Parameter {
+		return feature.Parameter{Name: name, Title: title, Type: "string", Required: required}
 	}
-	choice := func(name, title string, values ...string) UIParameter {
-		return UIParameter{Name: name, Title: title, Type: "string", Required: true, Enum: values}
+	choice := func(name, title string, values ...string) feature.Parameter {
+		return feature.Parameter{Name: name, Title: title, Type: "string", Required: true, Enum: values}
 	}
-	def := func(id string, handler commandHandler, admission commandAdmission, undo commandUndo, contract commandContract, title, action string, repo, page, async bool, args ...UIParameter) commandDefinition {
+	def := func(id string, handler commandHandler, admission feature.Admission, undo commandUndo, contract commandContract, title, action string, repo, page, async bool, args ...feature.Parameter) commandDefinition {
 		return commandDefinition{handler: handler, contract: contract, admission: admission, undo: undo, UICommandSpec: UICommandSpec{ID: id, Title: title, Parameters: args}, repository: repo, page: page, async: async, action: action}
 	}
-	return def("settings.edit", handleSettingsDraft, admitResolved, undoNone, contract(availableBase, stateSettingsDraft, resultAuxiliary), "编辑设置草稿", "settings-draft", false, false, false, UIParameter{Name: "fields", Title: "设置草稿", Type: "object[]", Fields: []UIParameter{choice("name", "设置字段", settingsEditNames...), str("value", "草稿值", true)}}, str("projectionToken", "设置草稿版本", false), UIParameter{Name: "category", Title: "设置分类", Type: "string", Enum: []string{"general", "reading", "typefaces", "list-hover", "repository", "connection", "diagnostics"}}, str("query", "搜索设置项", false), UIParameter{Name: "reveal", Title: "定位设置项", Type: "string", Enum: settingsEditNames})
+	return def("settings.edit", handleSettingsDraft, feature.AdmitResolved, undoNone, contract(availableBase, stateSettingsDraft, feature.ResultAuxiliary), "编辑设置草稿", "settings-draft", false, false, false, feature.Parameter{Name: "fields", Title: "设置草稿", Type: "object[]", Fields: []feature.Parameter{choice("name", "设置字段", settingsEditNames...), str("value", "草稿值", true)}}, str("projectionToken", "设置草稿版本", false), feature.Parameter{Name: "category", Title: "设置分类", Type: "string", Enum: []string{"general", "reading", "typefaces", "list-hover", "repository", "connection", "diagnostics"}}, str("query", "搜索设置项", false), feature.Parameter{Name: "reveal", Title: "定位设置项", Type: "string", Enum: settingsEditNames})
 }

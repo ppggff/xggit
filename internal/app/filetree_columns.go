@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/filetreeview"
 )
 
@@ -17,7 +18,7 @@ func filesColumnsDefinition() commandDefinition {
 			parameters[i].Title = "文件列版本"
 		}
 	}
-	return commandDefinition{contract: contract(availableBase, stateTabLayout, resultReading), handler: handleReadLifecycle, admission: admitExplicitOwner, undo: undoNone, repository: true, page: true, action: "layout", UICommandSpec: UICommandSpec{ID: "files.columns", Title: "设置文件列布局", Parameters: parameters}}
+	return commandDefinition{contract: contract(availableBase, stateTabLayout, feature.ResultReading), handler: handleReadLifecycle, admission: feature.AdmitExplicitOwner, undo: undoNone, repository: true, page: true, action: "layout", UICommandSpec: UICommandSpec{ID: "files.columns", Title: "设置文件列布局", Parameters: parameters}}
 
 }
 func filesColumnID(id string) bool { return slices.Contains([]string{"name", "status", "stats"}, id) }

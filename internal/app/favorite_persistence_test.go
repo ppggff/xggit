@@ -11,6 +11,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/workspacenav"
 )
 
@@ -128,7 +129,7 @@ func TestFavoriteForwardPersistenceFailuresAndMissingEffectKeepOldState(t *testi
 				i := builtinCommandRegistry.byID["favorite.set"]
 				d := builtinCommandRegistry.definitions[i]
 				defer func() { builtinCommandRegistry.definitions[i] = d }()
-				builtinCommandRegistry.definitions[i].contract.result = resultReader
+				builtinCommandRegistry.definitions[i].contract.result = feature.ResultReader
 			}
 			r := a.ExecuteUICommand(a.pageExportRequest("favorite.set", cmdexec.Args{Kind: "branch", Target: "next", Enabled: cmdexec.Bool(true)}))
 			after, _ := os.ReadFile(prefPath())
