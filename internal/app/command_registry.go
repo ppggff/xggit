@@ -75,7 +75,6 @@ const (
 	handleReader                          commandHandler = "reader"
 	handleRepositoryPreferences           commandHandler = "repository-preferences"
 	handleSidebar                         commandHandler = "sidebar"
-	handleTag                             commandHandler = "tag"
 	handleThemeImport                     commandHandler = "theme-import"
 	handleTree                            commandHandler = "tree"
 	handleUndo                            commandHandler = "undo"

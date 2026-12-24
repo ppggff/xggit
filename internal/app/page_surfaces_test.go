@@ -146,8 +146,8 @@ func TestTagNativePoseSameDocumentInstallationAndIndependentSnapshot(t *testing.
 	roots := len(a.commands.order)
 	restorePageReading(p, &pageReading{TagY: 25})
 	p.captureTagComponentPose()
-	if p.tagY != 25 || len(a.commands.order) != roots {
-		t.Fatal("old native pose overwrote installed snapshot", p.tagY)
+	if p.tag.Reading().Y != 25 || len(a.commands.order) != roots {
+		t.Fatal("old native pose overwrote installed snapshot", p.tag.Reading().Y)
 	}
 	tt.Frame()
 	tt.Frame()
@@ -166,7 +166,7 @@ func TestTagNativePoseSameDocumentInstallationAndIndependentSnapshot(t *testing.
 		fileSelectionApply(t, q)
 	}
 	ui.NewTester(func(c *ui.Context) { b.tagView(c, owner, dest) }, 700, 350).Frame()
-	if !tagPayloadReady(dest) || dest.tag.OID != p.tag.OID || dest.tagReadingValue().Y != 25 || len(b.commands.order) != 0 || len(b.prefs.NavigatorRecent) != 0 {
+	if !tagShown(dest) || dest.tagContent.Info().OID != p.tagContent.Info().OID || dest.tagReadingValue().Y != 25 || len(b.commands.order) != 0 || len(b.prefs.NavigatorRecent) != 0 {
 		t.Fatal("Tag snapshot lost fixed target/pose or replayed", b.error, dest.tagReadingValue())
 	}
 	owner.stop()

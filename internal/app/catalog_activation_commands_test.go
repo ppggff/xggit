@@ -13,6 +13,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/tag"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/repocatalog"
@@ -511,13 +512,13 @@ func TestCatalogActivationTagPrimaryRequiresActualOwnedRead(t *testing.T) {
 				t.Fatal(err, string(out))
 			}
 			s := a.current()
-			tag := newPage(p.repo, "owned tag", "tag")
-			tag.sourceRev = p.repo.Head
-			tag.nameTag("refs/tags/catalog-owned-tag")
+			shown := newPage(p.repo, "owned tag", "tag")
+			shown.sourceRev = p.repo.Head
+			shown.nameTag("refs/tags/catalog-owned-tag")
 			if mode == "failure" {
-				tag.sourceRev = strings.Repeat("d", 40)
+				shown.sourceRev = strings.Repeat("d", 40)
 			}
-			s.pages.Append(tag)
+			s.pages.Append(shown)
 			s.pages.SelectAt(1)
 			catalogRun(t, a, "catalog.close", map[string]any{"repository": ref.SourceID})
 			installCatalogPanelFixture(t, a)
@@ -531,22 +532,22 @@ func TestCatalogActivationTagPrimaryRequiresActualOwnedRead(t *testing.T) {
 					break
 				}
 			}
-			if !a.catalog.panel.Open || a.current().current().tag != nil || len(presentationFacts(r, "panel.closed")) != 0 {
+			if !a.catalog.panel.Open || a.current().current().tagContent.Loaded() || len(presentationFacts(r, "panel.closed")) != 0 {
 				t.Fatal("tag identity restoration counted as tag body success")
 			}
 			r = waitReadLifecycle(t, a, q, r)
 			if mode == "failure" {
-				if r.Status != "failed" || !a.catalog.panel.Open || a.current().current().tag != nil || len(presentationFacts(r, "panel.closed")) != 0 {
+				if r.Status != "failed" || !a.catalog.panel.Open || a.current().current().tagContent.Loaded() || len(presentationFacts(r, "panel.closed")) != 0 {
 					t.Fatal("failed tag read dismissed original panel", r.Status, r.Error)
 				}
 			} else {
 				ready := false
 				for _, fact := range presentationFacts(r, "page.body.ready") {
-					if bodyFact.In(fact.After).Kind == "tag" && objectFact.In(fact.After) != nil && objectFact.In(fact.After).OID == p.repo.Head {
+					if bodyFact.In(fact.After).Kind == "tag" && tag.ObjectFact.In(fact.After) != nil && tag.ObjectFact.In(fact.After).OID == p.repo.Head {
 						ready = true
 					}
 				}
-				if r.Status != "completed" || !ready || a.catalog.panel.Open || a.current().current().tag == nil || a.current().current().tag.Target != p.repo.Head || len(presentationFacts(r, "panel.closed")) != 1 || len(presentationFacts(r, "tag.loaded")) != 0 {
+				if r.Status != "completed" || !ready || a.catalog.panel.Open || !a.current().current().tagContent.Loaded() || a.current().current().tagContent.Info().Target != p.repo.Head || len(presentationFacts(r, "panel.closed")) != 1 || len(presentationFacts(r, "tag.loaded")) != 0 {
 					t.Fatal("owned tag body was not published through original activation", r.Status, r.Error)
 				}
 			}

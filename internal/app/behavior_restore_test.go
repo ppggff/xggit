@@ -29,7 +29,8 @@ func savedLeaves(v reflect.Value, path string, visit func(path string, set func(
 	case reflect.Struct:
 		for i := range v.NumField() {
 			f := v.Type().Field(i)
-			if !f.IsExported() || f.Tag.Get("json") == "-" {
+			// As in encoding/json, an embedded struct counts whatever its name.
+			if !f.IsExported() && !(f.Anonymous && f.Type.Kind() == reflect.Struct) || f.Tag.Get("json") == "-" {
 				continue
 			}
 			name := strings.TrimPrefix(path+"."+f.Name, ".")

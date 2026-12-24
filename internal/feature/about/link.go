@@ -76,7 +76,7 @@ func prepareLink(h Host, args LinkRequest) (feature.Intent[Host], error) {
 	return v, nil
 }
 
-func (v *link) Target() cmdkernel.Target { return v.target }
+func (v *link) Start(Host) (feature.Start, error) { return feature.Start{Target: v.target}, nil }
 
 func (v *link) Apply(h Host, e *cmdexec.Execution) error {
 	if h.Closing() || v.token != h.About().Token(h.Run()) || !e.Kernel.CheckContext() {

@@ -23,7 +23,7 @@ func TestPageBehaviorTable(t *testing.T) {
 		pagekind.Artifact: "settled=hasSource target=artifactTarget view=artifactPageView refresh=refreshArtifactPage restore=restoreArtifactPage",
 		pagekind.Search:   "ready=searchReady settled=primaryCompleted details=hasMatches target=searchTarget revive=reviveSearch reopen=reopenSearch top=searchTop view=matchesView refresh=refreshSearchPage restore=restoreSearchPage",
 		pagekind.Blame:    "ready=blameShown settled=blameShown locator=blameLocator top=blameTop view=blameView refresh=refreshBlamePage restore=restoreDetailPage",
-		pagekind.Tag:      "ready=tagPayloadReady settled=hasTag target=tagTarget revive=reviveTag reopen=reopenTag top=tagTop view=tagView refresh=refreshTagPage restore=restoreTagPage",
+		pagekind.Tag:      "ready=tagShown settled=hasTag target=tagTarget revive=reviveTag reopen=reopenTag top=tagTop view=tagView refresh=refreshTagPage restore=restoreTagPage",
 		pagekind.Todo:     "settled=todoSettled details=todoHasDetails top=todoTop view=todoPageView refresh=refreshTodoPage restore=restoreTodoPage",
 		pagekind.Commit:   "settled=detailSettled view=detailView refresh=refreshDetailPage restore=restoreDetailPage",
 		"later":           "settled=detailSettled view=detailView refresh=refreshDetailPage restore=restoreDetailPage",

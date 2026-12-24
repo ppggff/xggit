@@ -5,11 +5,17 @@ package feature
 // There is no default policy for an unregistered declaration.
 type AvailabilityID string
 
+// AvailableBase asks for nothing beyond what the command Needs.
+const AvailableBase AvailabilityID = "base"
+
 // These identifiers bind every declaration to a complete, reviewable state and
 // result contract. They describe ownership; they never grant UI write authority
 // or authorize replay. Values returned through ui.commands are detached.
 type StateID string
 type ResultID string
+
+// StateWorkspace is the contract of the open repositories and pages.
+const StateWorkspace StateID = "workspace"
 
 type StateContract struct {
 	ID          string   `json:"id"`

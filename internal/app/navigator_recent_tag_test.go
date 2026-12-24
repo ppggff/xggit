@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/tag"
 	"xggit/internal/gitread"
 )
 
@@ -48,7 +49,7 @@ func recentTagFixture(t *testing.T, a *App, kind string) navVisit {
 	}
 	info.Name = "refs/tags/" + name
 	p := newPage(a.current().repo, "Tag · "+name, "tag")
-	p.sourceRev, p.tag = object, &info
+	p.sourceRev, p.tagContent = object, tag.ContentOf(info, info.Name)
 	p.nameTag(info.Name)
 	a.current().pages.Append(p)
 	v := rememberRecentPage(t, a, p)
@@ -90,21 +91,21 @@ func TestRecentTagRebuildFrozenObjectsRealGit(t *testing.T) {
 					t.Fatal(done)
 				}
 				p := a.current().current()
-				if p.kind != "tag" || p.tag == nil || p.tag.OID != v.PageTarget.Revision || p.tag.Name != v.PageTarget.Name || navPageLocator(p) != v.Target {
-					t.Fatal("changed frozen tag", p.tag)
+				if p.kind != "tag" || !p.tagContent.Loaded() || p.tagContent.Info().OID != v.PageTarget.Revision || p.tagContent.Info().Name != v.PageTarget.Name || navPageLocator(p) != v.Target {
+					t.Fatal("changed frozen tag", p.tagContent)
 				}
-				if kind == "blob" && p.tag.TargetType != "blob" || kind == "tree" && p.tag.TargetType != "tree" {
-					t.Fatal(p.tag)
+				if kind == "blob" && p.tagContent.Info().TargetType != "blob" || kind == "tree" && p.tagContent.Info().TargetType != "tree" {
+					t.Fatal(p.tagContent)
 				}
-				if kind == "lightweight" && p.tag.Annotated || kind != "lightweight" && !p.tag.Annotated {
-					t.Fatal(p.tag)
+				if kind == "lightweight" && p.tagContent.Info().Annotated || kind != "lightweight" && !p.tagContent.Info().Annotated {
+					t.Fatal(p.tagContent)
 				}
-				if kind == "moved" && p.tag.Message != "Frozen annotation moved\n" {
-					t.Fatal("read current reference", p.tag)
+				if kind == "moved" && p.tagContent.Info().Message != "Frozen annotation moved\n" {
+					t.Fatal("read current reference", p.tagContent)
 				}
-				detail := p.tag
+				detail := p.tagContent
 				readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: state.ID})
-				if a.current().pages.Len() != 2 || a.current().current() != p || p.tag != detail {
+				if a.current().pages.Len() != 2 || a.current().current() != p || p.tagContent != detail {
 					t.Fatal("exact reuse rebuilt page")
 				}
 				if !reflect.DeepEqual(before, viewerFingerprint(t, origin.repo.Path)) {
@@ -181,7 +182,7 @@ func TestRecentTagExplicitReadRecordsButRestoreReadDoesNot(t *testing.T) {
 		}
 	}
 	apply()
-	if p.tag == nil || len(a.prefs.NavigatorRecent) == 0 || a.prefs.NavigatorRecent[0].PageKind != "tag" || a.prefs.NavigatorRecent[0].PageTarget.Revision != p.tag.OID {
+	if !p.tagContent.Loaded() || len(a.prefs.NavigatorRecent) == 0 || a.prefs.NavigatorRecent[0].PageKind != "tag" || a.prefs.NavigatorRecent[0].PageTarget.Revision != p.tagContent.Info().OID {
 		t.Fatal("normal UI open did not record frozen page")
 	}
 	saved, _ := json.Marshal(a.prefs.NavigatorRecent)

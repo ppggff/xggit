@@ -184,7 +184,7 @@ func applyPageInputs(p *page, v savedPage) {
 	p.blame.Select(v.BlameRow)
 	applyInputs(p, v.Inputs)
 	if p.kind == pagekind.Tag {
-		p.tagName = p.draft.Text()
+		p.tag = p.tag.WithName(p.draft.Text())
 	}
 	p.draft = p.draft.WithFilter(savedFilterDraft(p, v))
 	restorePageReading(p, v.Reading)

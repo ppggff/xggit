@@ -236,3 +236,12 @@ func lightBadgeColors(kind string) (ui.Color, ui.Color) {
 		return ui.Hex("#dce8f2"), ui.Hex("#173a56")
 	}
 }
+
+func referenceHasHistory(s *session, name string) bool {
+	for _, r := range s.refs {
+		if r.Name == name {
+			return r.IsCommit()
+		}
+	}
+	return true
+}

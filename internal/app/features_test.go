@@ -67,7 +67,7 @@ type sampleHost struct {
 
 type sampleIntent struct{}
 
-func (sampleIntent) Target() cmdkernel.Target { return cmdkernel.Target{} }
+func (sampleIntent) Start(sampleHost) (feature.Start, error) { return feature.Start{}, nil }
 func (sampleIntent) Apply(_ sampleHost, e *cmdexec.Execution) error {
 	return e.Kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: "about.link.opened"}}, func() cmdkernel.StateToken { return cmdkernel.StateToken{} })
 }
@@ -278,7 +278,7 @@ func TestEveryFeatureCommandIsListedOnce(t *testing.T) {
 // Each field of a saved record has one owner, and the feature's own form keeps
 // the field's name and JSON shape.
 func TestFeaturePartsOwnFieldsOfTheWorkspaceFile(t *testing.T) {
-	records := map[string]any{"AppPageSidebar": workspacesnapshot.AppPageSidebar{}}
+	records := map[string]any{"AppPageSidebar": workspacesnapshot.AppPageSidebar{}, "AppPageReading": workspacesnapshot.AppPageReading{}}
 	owner := map[string]string{}
 	for _, f := range registeredFeatures() {
 		for _, p := range f.parts {

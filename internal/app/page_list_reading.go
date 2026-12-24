@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"xggit/internal/pageview"
 	"xggit/internal/stdwidgets"
 )
 
@@ -66,9 +67,6 @@ func todoTop(p *page) listTop {
 }
 func tagTop(p *page) listTop {
 	reading := p.tagReadingValue()
-	return listTop{at: presentationSummary{Field: "tag", Size: reading.Y, Serial: p.tagReadingVersion},
-		move: func() {
-			p.tagX, p.tagY = reading.X, 0
-			p.tagReadingVersion++
-		}}
+	return listTop{at: presentationSummary{Field: "tag", Size: reading.Y, Serial: p.tag.Moved()},
+		move: func() { p.tag = p.tag.MovedTo(pageview.Reading{X: reading.X}) }}
 }

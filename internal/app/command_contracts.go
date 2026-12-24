@@ -34,7 +34,7 @@ const (
 	stateCLIMarks              feature.StateID = "cli-marks"
 	stateSettings              feature.StateID = "settings"
 	stateRepositoryPreferences feature.StateID = "repository-preferences"
-	stateWorkspace             feature.StateID = "workspace"
+	stateWorkspace             feature.StateID = feature.StateWorkspace
 	stateHistory               feature.StateID = "history"
 	stateFileReading           feature.StateID = "file-reading"
 	stateTabLayout             feature.StateID = "tab-layout"

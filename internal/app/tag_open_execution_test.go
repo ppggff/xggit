@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/tag"
 	"xggit/internal/workspacenav"
 )
 
@@ -54,7 +55,7 @@ func TestTagCancelButtonUsesTargetedCommandWithoutCancelingOtherReads(t *testing
 	s.recentJob = cmdexec.Slot{Busy: true, Cancel: func() { otherCanceled = true }}
 	clickShellProgressCancel(t, a, "history")
 	last, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
-	if last.CommandID != "task.cancel" || last.Status != "completed" || !s.recentJob.Busy || otherCanceled || p.primaryJob.Busy || p.tag != nil {
+	if last.CommandID != "task.cancel" || last.Status != "completed" || !s.recentJob.Busy || otherCanceled || p.primaryJob.Busy || p.tagContent.Loaded() {
 		t.Fatal("cancel bypassed command or stopped unrelated read", last)
 	}
 	fileSelectionApply(t, q)
@@ -81,7 +82,7 @@ func TestTagTypedObjectsFixedBindingAndDetachedFacts(t *testing.T) {
 				q := fileSelectionQueue(a)
 				r := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: name, Revision: object, Page: origin.id}))))
 				s, p := a.current(), a.current().current()
-				if r.Status != "accepted" || r.Target.Revision != object || r.Target.DestinationPageID != p.id || len(r.Receipts) != 1 || r.Receipts[0].Effects[0].Kind != "tag.page.created" || p.tag != nil || p.kind != "tag" {
+				if r.Status != "accepted" || r.Target.Revision != object || r.Target.DestinationPageID != p.id || len(r.Receipts) != 1 || r.Receipts[0].Effects[0].Kind != "tag.page.created" || p.tagContent.Loaded() || p.kind != "tag" {
 					t.Fatal(r)
 				}
 				v := tagUIState(p)
@@ -97,22 +98,22 @@ func TestTagTypedObjectsFixedBindingAndDetachedFacts(t *testing.T) {
 				}
 				fileSelectionApply(t, q)
 				done, _ := a.UICommandResult(r.RequestID)
-				if done.Status != "completed" || p.tag == nil || p.tag.OID != object || len(done.Receipts) != 2 || *done.Tasks[0].Binding != binding {
+				if done.Status != "completed" || !p.tagContent.Loaded() || p.tagContent.Info().OID != object || len(done.Receipts) != 2 || *done.Tasks[0].Binding != binding {
 					t.Fatal(done)
 				}
 				fact := done.Receipts[1].Effects[0]
-				if fact.Kind != "tag.loaded" || fact.Before.Owner.PageID != p.id || fact.After.Owner.PageID != p.id || objectFact.In(fact.Before) != nil || objectFact.In(fact.After).OID != object || objectFact.In(fact.After).Target != p.tag.Target {
+				if fact.Kind != "tag.loaded" || fact.Before.Owner.PageID != p.id || fact.After.Owner.PageID != p.id || tag.ObjectFact.In(fact.Before) != nil || tag.ObjectFact.In(fact.After).OID != object || tag.ObjectFact.In(fact.After).Target != p.tagContent.Info().Target {
 					t.Fatal(fact)
 				}
-				if v := tagUIState(p); !v.Loaded || v.RequestID != "" || v.Object.TargetType != p.tag.TargetType {
+				if v := tagUIState(p); !v.Loaded || v.RequestID != "" || v.Object.TargetType != p.tagContent.Info().TargetType {
 					t.Fatal(v)
 				}
-				objectFact.In(done.Receipts[1].Effects[0].After).OID = "external mutation"
+				tag.ObjectFact.In(done.Receipts[1].Effects[0].After).OID = "external mutation"
 				actual, _ := a.UICommandResult(r.RequestID)
-				if objectFact.In(actual.Receipts[1].Effects[0].After).OID != object || p.tag.OID != object {
+				if tag.ObjectFact.In(actual.Receipts[1].Effects[0].After).OID != object || p.tagContent.Info().OID != object {
 					t.Fatal("object result aliases kernel/model")
 				}
-				if tagOf(a.commands.executions[r.RequestID]).destination != nil || tagOf(a.commands.executions[r.RequestID]).owner != nil {
+				if tagOf(a.commands.executions[r.RequestID]).Page() != nil {
 					t.Fatal("terminal tag retained live owner/page")
 				}
 				if !reflect.DeepEqual(before, viewerFingerprint(t, origin.repo.Path)) {
@@ -124,7 +125,7 @@ func TestTagTypedObjectsFixedBindingAndDetachedFacts(t *testing.T) {
 }
 
 func TestTagCancellationInvalidationAndIndependentOrigin(t *testing.T) {
-	for _, mode := range []string{"cancel", "page-closed", "repo-closed", "name", "object", "worktree", "epoch", "failure", "origin-closed", "foreground-switch", "background"} {
+	for _, mode := range []string{"cancel", "page-closed", "repo-closed", "name", "object", "worktree", "epoch", "failure", "origin-closed", "origin-worktree", "page-worktree", "unavailable", "foreground-switch", "background"} {
 		t.Run(mode, func(t *testing.T) {
 			a, origin, _ := readingFixture(t)
 			name, object := typedTagFixture(t, a, "annotated")
@@ -162,6 +163,16 @@ func TestTagCancellationInvalidationAndIndependentOrigin(t *testing.T) {
 				next := *s.repo
 				next.Path += "-other-worktree"
 				s.repo = &next
+			case "origin-worktree", "page-worktree":
+				moved := origin
+				if mode == "page-worktree" {
+					moved = p
+				}
+				next := *moved.repo
+				next.Path += "-other-worktree"
+				moved.repo = &next
+			case "unavailable":
+				s.unavailable = &savedSession{}
 			case "epoch":
 				s.commandEpoch++
 			case "origin-closed":
@@ -185,7 +196,7 @@ func TestTagCancellationInvalidationAndIndependentOrigin(t *testing.T) {
 			if want == "failed" && (len(presentationFacts(done, "page.body.failed")) != 1 || len(presentationFacts(done, "tag.loaded")) != 0) {
 				t.Fatal("missing actual Tag failure fact")
 			}
-			if want != "completed" && (p.tag != nil || tagUIState(p).RequestID != "") {
+			if want != "completed" && (p.tagContent.Loaded() || tagUIState(p).RequestID != "") {
 				t.Fatal("stale tag published or remained pending")
 			}
 			if mode == "foreground-switch" && s.current() != origin {
@@ -225,7 +236,7 @@ func TestTagSidebarPaletteAndMenuUseOneTypedExecution(t *testing.T) {
 	p := s.current()
 	fileSelectionApply(t, q)
 	done, _ := a.UICommandResult(r.RequestID)
-	if done.Status != "completed" || p.tag.OID != object || done.Receipts[1].Effects[0].Kind != "tag.loaded" {
+	if done.Status != "completed" || p.tagContent.Info().OID != object || done.Receipts[1].Effects[0].Kind != "tag.loaded" {
 		t.Fatal(done)
 	}
 	if origin.sideCursor < 0 || sidebarRowKey(origin.sidebarRows[origin.sideCursor]) != key {
@@ -263,13 +274,13 @@ func TestTagSidebarPaletteAndMenuUseOneTypedExecution(t *testing.T) {
 		t.Fatal(err)
 	}
 	latest, _ = a.UICommandResult(a.commands.order[len(a.commands.order)-1])
-	if latest.CommandID != "tag.open" || len(latest.Receipts) != 1 || objectFact.In(latest.Receipts[0].Effects[0].After).OID != object {
+	if latest.CommandID != "tag.open" || len(latest.Receipts) != 1 || tag.ObjectFact.In(latest.Receipts[0].Effects[0].After).OID != object {
 		t.Fatal(latest)
 	}
 	state := a.UIState()
 	token := state.Token
 	state.Repositories[0].Pages[1].Tag.Object.OID = "external mutation"
-	if a.UIState().Token != token || p.tag.OID != object || a.UIState().Repositories[0].Pages[1].Tag.Object.OID != object {
+	if a.UIState().Token != token || p.tagContent.Info().OID != object || a.UIState().Repositories[0].Pages[1].Tag.Object.OID != object {
 		t.Fatal("tag state impure or aliased")
 	}
 	_ = origin
@@ -313,8 +324,8 @@ func TestTagPendingAndLoadedRestoreFrozenObjectWithoutReplay(t *testing.T) {
 				fileSelectionApply(t, queue)
 			}
 			after, _ := json.Marshal(b.prefs.NavigatorRecent)
-			if dest.tag == nil || dest.tag.OID != object || dest.tag.Message != "Typed annotation annotated\n" || len(b.commands.executions) != 0 || !reflect.DeepEqual(mru, after) || b.commands.panel.values["revision"] != "unsubmitted object" || tagUIState(dest).RequestID != "" {
-				t.Fatal("restore followed moved ref/replayed/lost draft", dest.tag)
+			if !dest.tagContent.Loaded() || dest.tagContent.Info().OID != object || dest.tagContent.Info().Message != "Typed annotation annotated\n" || len(b.commands.executions) != 0 || !reflect.DeepEqual(mru, after) || b.commands.panel.values["revision"] != "unsubmitted object" || tagUIState(dest).RequestID != "" {
+				t.Fatal("restore followed moved ref/replayed/lost draft", dest.tagContent)
 			}
 			if again := capturePage(dest); tagUIState(dest).Name != name || again.SearchText != name || again.Inputs.Text != name {
 				t.Fatal("restore lost the tag name", tagUIState(dest).Name, again.SearchText)
@@ -331,5 +342,68 @@ func TestTagPendingAndLoadedRestoreFrozenObjectWithoutReplay(t *testing.T) {
 				b.bindingFactory.Close()
 			}
 		})
+	}
+}
+
+func (p *page) nameTag(name string) { p.showTag(tag.Target{Name: name, Object: p.sourceRev}) }
+
+func TestTagPageBelongsToItsWorktree(t *testing.T) {
+	a, origin, _ := readingFixture(t)
+	name, object := typedTagFixture(t, a, "annotated")
+	s := a.current()
+	elsewhere := *origin.repo
+	elsewhere.Path += "-other-worktree"
+	p := newPage(&elsewhere, "Tag", "tag")
+	p.sourceRev = object
+	p.nameTag(name)
+	s.pages.Append(p)
+	target := tag.Target{Name: name, Object: object}
+	if found, ok := newTagHost(availabilityContext{App: a, owner: s, page: origin}).Find(target); ok {
+		t.Fatal("reused the page of another worktree", found.ID())
+	}
+	if found, ok := newTagHost(availabilityContext{App: a, owner: s, page: p}).Find(target); !ok || found.ID() != p.id {
+		t.Fatal("did not find the page of its own worktree")
+	}
+}
+
+func TestOpeningATagEndsAnUndoAndAboutLinksDoNot(t *testing.T) {
+	a, _, _ := readingFixture(t)
+	name, _ := typedTagFixture(t, a, "annotated")
+	fileSelectionQueue(a)
+	s, calls := a.current(), 0
+	s.undo.cancel = func() { calls++ }
+	defer func() { s.undo.cancel = nil }()
+	auxiliaryRun(t, a, "app.about", cmdexec.Args{})
+	if calls != 0 {
+		t.Fatal("the About window ended an undo")
+	}
+	if r := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: name})))); r.Status == "rejected" || calls != 1 {
+		t.Fatal("opening a tag left the undo running", r, calls)
+	}
+}
+
+func TestTagReadForAnotherObjectIsDropped(t *testing.T) {
+	for _, change := range []bool{false, true} {
+		a, p, wait := readingFixture(t)
+		name, _ := typedTagFixture(t, a, "annotated")
+		readRun(t, a, wait, "tag.open", cmdexec.Args{Target: name})
+		p = a.current().current()
+		before := p.tagContent
+		q := fileSelectionQueue(a)
+		r := a.ExecuteUICommand(a.pageCommandRequest("page.refresh", `{}`))
+		for !p.primaryJob.Busy {
+			fileSelectionApply(t, q) // the repository is opened again first
+		}
+		p.tagContent = tag.Content{}
+		if change {
+			p.pageState = p.withRevision(p.repo.Head)
+		}
+		for r.Status == "accepted" {
+			fileSelectionApply(t, q)
+			r = mustUICommandResult(t, a, r.RequestID)
+		}
+		if p.tagContent.Loaded() == change || !change && p.tagContent.Info() != before.Info() {
+			t.Fatal("wrong tag content after its object changed", change, r.Status, r.Error)
+		}
 	}
 }

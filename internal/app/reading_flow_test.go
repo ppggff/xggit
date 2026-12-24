@@ -11,6 +11,7 @@ import (
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/tag"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
 )
@@ -135,7 +136,7 @@ func TestNonCommitTagCannotBecomeHistoryRoot(t *testing.T) {
 	saved := pageSnapshot(p)
 	q := newPage(s.repo, saved.Title, saved.Kind)
 	applyPageInputs(q, saved)
-	if q.sourceRev != "object" || q.tagName != "refs/tags/blob" || q.draft.Text() != q.tagName {
+	if q.sourceRev != "object" || q.tag.Name() != "refs/tags/blob" || q.draft.Text() != q.tag.Name() {
 		t.Fatal("tag object identity lost")
 	}
 }
@@ -146,10 +147,11 @@ func TestTagAliasesAndFileOnlyRefreshIdentity(t *testing.T) {
 	p.sourceRev = "same-object"
 	p.nameTag("refs/tags/first")
 	s := &session{pages: workspacenav.Of(p)}
-	if tagPageIndex(s, "refs/tags/second", "same-object", r.Location()) != -1 {
+	h := tagHost{owner: s, location: r.Location()}
+	if _, ok := h.Find(tag.Target{Name: "refs/tags/second", Object: "same-object"}); ok {
 		t.Fatal("alias reused wrong tag name")
 	}
-	if tagPageIndex(s, "refs/tags/first", "same-object", r.Location()) != 0 {
+	if found, ok := h.Find(tag.Target{Name: "refs/tags/first", Object: "same-object"}); !ok || found.(tagPage).page != p {
 		t.Fatal("same tag not reused")
 	}
 	p = newPage(r, "working result", "compare")
@@ -170,18 +172,18 @@ func TestTagContentBelongsToItsNameAndObject(t *testing.T) {
 	p := newPage(&gitread.Repo{}, "Tag · one", "tag")
 	p.sourceRev = "object"
 	p.nameTag("refs/tags/one")
-	p.tag = &gitread.TagInfo{OID: "object", Name: "refs/tags/one"}
+	p.tagContent = tag.ContentOf(gitread.TagInfo{OID: "object"}, "refs/tags/one")
 	document := tagDocumentIdentity(p)
-	if !tagPayloadReady(p) {
+	if !tagShown(p) {
 		t.Fatal("the content of the tag is not ready")
 	}
 	p.nameTag("refs/tags/two")
-	if tagPayloadReady(p) || tagDocumentIdentity(p) == document {
+	if tagShown(p) || tagDocumentIdentity(p) == document {
 		t.Error("another tag of the same object shows this content")
 	}
 	p.nameTag("refs/tags/one")
 	p.sourceRev = "other"
-	if tagPayloadReady(p) || tagDocumentIdentity(p) == document {
+	if tagShown(p) || tagDocumentIdentity(p) == document {
 		t.Error("another object shows this content")
 	}
 }

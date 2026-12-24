@@ -194,7 +194,11 @@ func collectRegisteredValues(out map[string]string, rel string, file *ast.File, 
 				continue
 			}
 			if text := nodePublicationText(value.Type); value.Type != nil && (text == kind || text == "feature."+kind) {
-				out[valueName(rel, value.Names[0].Name)] = literal(value.Values[0])
+				text := literal(value.Values[0])
+				if name := declaredName(value.Values[0]); name != "" {
+					text = sameAs + name
+				}
+				out[valueName(rel, value.Names[0].Name)] = text
 			}
 		}
 	}

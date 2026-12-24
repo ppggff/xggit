@@ -12,6 +12,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/tag"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
 )
@@ -281,7 +282,7 @@ func TestTagOpenStablePublicEntryFreezesObjectAndPalette(t *testing.T) {
 	dest := s.current()
 	count := s.pages.Len()
 	reused := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: ref.Name, Page: p.id, Revision: ref.ObjectOID}))))
-	if reused.Status != "completed" || len(reused.Tasks) != 0 || s.pages.Len() != count || !dest.primaryJob.Busy || dest.tag != nil {
+	if reused.Status != "completed" || len(reused.Tasks) != 0 || s.pages.Len() != count || !dest.primaryJob.Busy || dest.tagContent.Loaded() {
 		t.Fatal("reuse must only activate the existing pending page", reused)
 	}
 	// A ref refresh after admission cannot redirect the captured object read.
@@ -292,10 +293,10 @@ func TestTagOpenStablePublicEntryFreezesObjectAndPalette(t *testing.T) {
 	}
 	fileSelectionApply(t, q)
 	done, _ := a.UICommandResult(r.RequestID)
-	if done.Status != "completed" || dest.tag == nil || dest.tag.OID != ref.ObjectOID || dest.sourceRev != ref.ObjectOID {
+	if done.Status != "completed" || !dest.tagContent.Loaded() || dest.tagContent.Info().OID != ref.ObjectOID || dest.sourceRev != ref.ObjectOID {
 		t.Fatal(done)
 	}
-	if done.Target == nil || done.Target.Revision != ref.ObjectOID || len(done.Receipts) != 2 || done.Receipts[1].Effects[0].Kind != "tag.loaded" || objectFact.In(done.Receipts[1].Effects[0].After).OID != ref.ObjectOID {
+	if done.Target == nil || done.Target.Revision != ref.ObjectOID || len(done.Receipts) != 2 || done.Receipts[1].Effects[0].Kind != "tag.loaded" || tag.ObjectFact.In(done.Receipts[1].Effects[0].After).OID != ref.ObjectOID {
 		t.Fatal("tag publication missing guarded facts", done)
 	}
 	if a.prefs.NavigatorRecent[0].PageKind != "tag" {
@@ -316,7 +317,7 @@ func TestTagOpenStablePublicEntryFreezesObjectAndPalette(t *testing.T) {
 	a.executeNavigator(v)
 	fileSelectionApply(t, q)
 	latest, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
-	if latest.CommandID != "tag.open" || latest.Status != "completed" || s.current().tag.TargetType != "blob" {
+	if latest.CommandID != "tag.open" || latest.Status != "completed" || s.current().tagContent.Info().TargetType != "blob" {
 		t.Fatal(latest)
 	}
 	before := a.UIState().Token
@@ -327,7 +328,7 @@ func TestTagOpenStablePublicEntryFreezesObjectAndPalette(t *testing.T) {
 	}
 	// Reusing a failed page also activates it; retry is an explicit refresh.
 	dest = s.current()
-	dest.tag = nil
+	dest.tagContent = tag.Content{}
 	dest.primaryJob.Err = "prior read failed"
 	seq := dest.primaryJob.Seq
 	args.Revision = ""

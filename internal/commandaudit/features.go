@@ -50,11 +50,18 @@ func valueName(rel, name string) string {
 }
 
 func declaredValue(values map[string]string, rel, name string) string {
-	if v := values[valueName(rel, name)]; v != "" && !strings.Contains(name, ".") {
-		return v
+	v := values[valueName(rel, name)]
+	if v == "" || strings.Contains(name, ".") {
+		v = values[name]
 	}
-	return values[name]
+	if other, ok := strings.CutPrefix(v, sameAs); ok {
+		return values[other]
+	}
+	return v
 }
+
+// sameAs marks a constant declared as another one, which follows by name.
+const sameAs = "="
 
 // featureExecution reports the code of features and what they build on. All of
 // it is reviewed, wherever a feature puts its commands and state.

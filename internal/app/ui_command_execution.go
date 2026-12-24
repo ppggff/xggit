@@ -252,7 +252,7 @@ func (a *App) taskOwnerAllowed(execution *cmdexec.Execution, parent *cmdexec.Tas
 		message = "execution is closed for task registration"
 	} else if parent != nil && (execution == nil || parent.Execution != execution || parent.Kernel == nil || parent.Kernel.Owner != execution.Kernel || parent.Done || parent.Kernel.Done) {
 		message = "task parent does not belong to the original execution"
-	} else if execution != nil && featureOwned(execution.Result.CommandID) {
+	} else if execution != nil && featureOwned(execution.Result.CommandID) && !readsInBackground(execution) {
 		message = "a feature's target does not say what its background work may still change"
 	}
 	if message == "" {

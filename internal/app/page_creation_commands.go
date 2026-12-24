@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"context"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
@@ -407,4 +408,24 @@ func (a *App) openTodoPageDestination(s *session, origin *page, target string, n
 		return nil, fmt.Errorf("无法打开目标 Todo 页面")
 	}
 	return dest, nil
+}
+
+func (a *App) openSubmodulePage(s *session, source *page, revision, path string) {
+	r := source.repo
+	a.taskRepo(&source.sourceJob, r, "inspect-submodule", func(ctx context.Context) (func(), error) {
+		entry, err := r.FileEntry(ctx, revision, path)
+		if err != nil {
+			return nil, err
+		}
+		if entry.Mode != "160000" {
+			return nil, fmt.Errorf("该路径不是子模块")
+		}
+		return func() {
+			p := newReadingPage(r, "Submodule · "+path, readingLoad{ReadingTarget: readtarget.ReadingTarget{Comparison: gitread.Comparison{New: revision}}, mode: 1, files: []gitread.File{{Path: path, Mode: "160000", Status: "submodule"}}})
+			if !a.addReadingPage(s, p) {
+				return
+			}
+			a.loadFile(p, p.files[0])
+		}, nil
+	})
 }

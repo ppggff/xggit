@@ -62,7 +62,7 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 		"commandResultContracts":      {"internal/app/command_contracts.go"},
 		"commandAncillaryEffects":     {"internal/app/command_contracts.go"},
 	}
-	constructors := []string{"newCollaborationExecution", "newFileSelectionExecution", "newUndoReplayExecution", "newTaskCancelExecution", "newAuxiliaryExecution", "newSharedProfileExecution", "newThemeImportExecution", "newHistorySelectionExecution", "newReaderExecution", "newSidebarInteractionExecution", "newHistoryLocationExecution", "newRepositoryPreferenceExecution", "newExecutionConfigurationExecution", "newDirectoryExecution", "newFileExportExecution", "newClipboardExecution", "newWorkspaceExecution", "newFilesViewExecution", "newTagExecution", "newReadLifecycleExecution"}
+	constructors := []string{"newCollaborationExecution", "newFileSelectionExecution", "newUndoReplayExecution", "newTaskCancelExecution", "newAuxiliaryExecution", "newSharedProfileExecution", "newThemeImportExecution", "newHistorySelectionExecution", "newReaderExecution", "newSidebarInteractionExecution", "newHistoryLocationExecution", "newRepositoryPreferenceExecution", "newExecutionConfigurationExecution", "newDirectoryExecution", "newFileExportExecution", "newClipboardExecution", "newWorkspaceExecution", "newFilesViewExecution", "newReadLifecycleExecution"}
 	for _, decl := range file.Decls {
 		fn, _ := decl.(*ast.FuncDecl)
 		domainFactory := fn != nil && (rel == "internal/app/settings_draft_commands.go" && fn.Name.Name == "settingsDraftRoute" || rel == "internal/app/activity_panel_commands.go" && fn.Name.Name == "activityPanelRoute")

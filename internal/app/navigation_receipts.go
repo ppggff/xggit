@@ -101,7 +101,7 @@ func (a *App) consumeNavigationReceipt(e *cmdexec.Execution, r cmdkernel.Receipt
 				a.projectRecent(n, navCandidate{Kind: "commit", Target: co.OID, Title: co.Subject(), Owner: s, Common: p.repo.Identity(), Worktree: p.repo.Path})
 				a.installRecent(s, Bookmark{Kind: "commit", Target: co.OID, Label: co.Subject()})
 			}
-			if f.Kind == "page.rebuilt" || f.Kind == "page.activated" || p.tag != nil {
+			if f.Kind == "page.rebuilt" || f.Kind == "page.activated" || p.tagContent.Loaded() {
 				a.projectReadingRecent(n, s, p)
 			}
 			// Search-result/selected-result pages can be fully prepared before creation.

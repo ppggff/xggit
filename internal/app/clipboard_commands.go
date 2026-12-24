@@ -243,16 +243,15 @@ func (a *App) resolveClipboard(args cmdexec.Args) (*clipboardIntent, error) {
 				}
 				text, target = string(p.raw), p.id
 			case "tag-object", "tag-target":
-				if p.tag == nil {
-					return nil, fmt.Errorf("标签尚未读取")
-				}
-				text, target = p.tag.Target, p.tag.Name
+				id := p.tagContent.TargetID
 				if kind == "tag-object" {
-					if !p.tag.Annotated {
-						return nil, fmt.Errorf("轻量标签没有独立标签对象")
-					}
-					text = p.tag.OID
+					id = p.tagContent.TagID
 				}
+				var err error
+				if text, err = id(); err != nil {
+					return nil, err
+				}
+				target = p.tagContent.Info().Name
 			case "submodule-recorded", "submodule-head":
 				if p.module == nil {
 					return nil, fmt.Errorf("子模块尚未读取")

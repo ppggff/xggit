@@ -7,6 +7,7 @@ import (
 	"xggit/internal/blamestate"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/tag"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 	"xggit/internal/readwait"
@@ -180,7 +181,7 @@ func TestEveryPageReadComparesItsTarget(t *testing.T) {
 	prepared(&tag.pageRead, err)
 	wantTag := *tag
 	check("tag", &tag.pageRead, func() bool { return a.tagReadCurrent(tag) }, func() { *tag = wantTag; p.kind = "tag" },
-		change{"object", func() { tag.object = "other" }}, change{"name", func() { tag.name = "other" }}, change{"kind of page", func() { p.kind = "commit" }})
+		change{"object", func() { tag.target.Object = "other" }}, change{"name", func() { tag.target.Name = "other" }}, change{"kind of page", func() { p.kind = "commit" }})
 
 	p = pageOf("blame")
 	p.currentPath = "README.md"
@@ -247,8 +248,8 @@ func TestPageReadPublishesOnlyWithItsReceipt(t *testing.T) {
 				read.task = &cmdexec.Task{Kernel: task}
 				task.Done = refused
 				installed := 0
-				old, next := &objectSummary{OID: "old"}, &objectSummary{OID: "next"}
-				ok := read.publish(a, pageReadResult{body: bodySummary{Kind: "tag", Status: status}, before: old, after: next, install: func() {
+				old, next := &tag.Object{OID: "old"}, &tag.Object{OID: "next"}
+				ok := read.publish(a, pageReadResult{body: bodySummary{Kind: "tag", Status: status}, before: tag.ObjectFact.Of(old), after: tag.ObjectFact.Of(next), install: func() {
 					installed++
 					if len(k.Result.Receipts) != 0 || !k.Applying {
 						t.Error("installed outside the commit")
@@ -268,7 +269,7 @@ func TestPageReadPublishesOnlyWithItsReceipt(t *testing.T) {
 				if effect.Kind != "page.body."+status || before.Operation != "page.refresh" || after.Operation != "page.refresh" || after.Phase != "body-"+status || lifecycleOf(e).state != *after {
 					t.Error("receipt", effect.Kind, before, after, lifecycleOf(e).state)
 				}
-				if objectFact.In(effect.Before).OID != "old" || objectFact.In(effect.After).OID != "next" {
+				if tag.ObjectFact.In(effect.Before).OID != "old" || tag.ObjectFact.In(effect.After).OID != "next" {
 					t.Error("receipt loses an object", effect)
 				}
 			})

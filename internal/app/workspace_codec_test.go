@@ -50,7 +50,7 @@ func populatedWorkspaceValue(v reflect.Value) {
 	switch v.Kind() {
 	case reflect.Struct:
 		for i := 0; i < v.NumField(); i++ {
-			if v.Field(i).CanSet() {
+			if f := v.Type().Field(i); v.Field(i).CanSet() || f.Anonymous && f.Type.Kind() == reflect.Struct {
 				populatedWorkspaceValue(v.Field(i))
 			}
 		}

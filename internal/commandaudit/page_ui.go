@@ -147,12 +147,12 @@ func pageHostSource(r *Report, rel string, file *ast.File) {
 	})
 	guards := map[string][]string{
 		"projectPageHeader":       {"Incarnation: tab.commandInstance", "[]any{tab.ID, tab.Title, tab.Incarnation}"},
-		"tagFrameToken":           {"p.tagReadingVersion"},
+		"tagFrameToken":           {"p.tag.Moved()"},
 		"messageReadingValue":     {"pose.Scene == a.messageScene()", "pose.DocumentID == a.messageToken()", "validHistoryCoordinate"},
 		"consumeMessageReport":    {"report.Scene != frame.scene", "report.Token != frame.token", "frame.scene != a.messageScene()", "frame.token != a.messageToken()", "frame.requests[action.Key]", "a.ExecuteUICommand"},
 		"consumePageHeaderReport": {"a.current() != frame.owner", "frame.owner.current() != frame.page", "frame.guard.Matches(a.liveOpenPageGuard", "frame.token != a.pageHeaderToken", "action.Token != frame.token", "frame.requests[action.Key]"},
 		"consumeTagReport":        {"a.current() != frame.owner", "frame.owner.current() != frame.page", "frame.guard.Matches(a.liveOpenPageGuard", "report.DocumentID != frame.document", "frame.token != a.tagFrameToken", "frame.requests[action.Key]"},
-		"tagReadingValue":         {"p.tagSource.owner == p", "pose.Version == p.tagReadingVersion", "pose.DocumentID == tagDocumentIdentity(p)", "validHistoryCoordinate"},
+		"tagReadingValue":         {"p.tagSource.owner == p", "pose.Version == p.tag.Moved()", "pose.DocumentID == tagDocumentIdentity(p)", "validHistoryCoordinate"},
 		"readRestoredTag":         {"!a.pageRestoreContinuationCurrent(origin)", "origin.resources", "origin.snapshot", "a.beginTagRead"},
 	}
 	for _, decl := range file.Decls {

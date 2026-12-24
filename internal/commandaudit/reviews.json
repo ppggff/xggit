@@ -907,14 +907,14 @@
       "reason": "HEAD 推进后仍恢复同一工作区目标支持的预览。旧源码修订或补丁摘要失效时，沿原规则清理旧坐标并保留输入。 2026-12-23：要回到的位置从详情等待目标取出，使用一次即丢弃，规则不变。 页面类型改用同名同值的具名常量，取值和比较不变。 The saved view is installed by replacing the page state under the same conditions; only the view changes."
     },
     "internal/app/workspace_state.go:captureReading": {
-      "digest": "7dab423f301ea216c40745b80d3f4b23da4790e4bf1084893f93e67883f5560d",
+      "digest": "cc7b11491ff4baa756a2fe540ba5eadcf2fecffdca956be23404e787462667ac",
       "kind": "lifecycle",
-      "reason": "捕获原页和文件的阅读位置，忽略现由工作区类型布局持有的列宽与分隔。 同时保存适合窗口选择和原手动倍率，不落盘临时几何。 2026-12-23：未重建的搜索选择和未显示的文件位置改从两个槽位读取，匹配条件不变；历史列表的存档不参与搜索选择。 页面类型改用同名同值的具名常量，取值和比较不变。"
+      "reason": "捕获原页和文件的阅读位置，忽略现由工作区类型布局持有的列宽与分隔。 同时保存适合窗口选择和原手动倍率，不落盘临时几何。 2026-12-23：未重建的搜索选择和未显示的文件位置改从两个槽位读取，匹配条件不变；历史列表的存档不参与搜索选择。 页面类型改用同名同值的具名常量，取值和比较不变。 The tag position is written from the state's saved form, embedded where its two fields were, so the file does not change."
     },
     "internal/app/workspace_state.go:restorePageReading": {
-      "digest": "07069166ac3c3f80f88f35f4f250f854840494efac40ab309e1345744a9280be",
+      "digest": "a60ec6c6da5794d40cf9f933e522a9f64143e746fa4f70eeafc36dced3a9fad2",
       "kind": "lifecycle",
-      "reason": "按页安装滚动、光标、锚点等阅读姿态；共享列布局由加载工作区时独立安装。 直接安装页面 imageFit，旧快照默认 false，不提交缩放命令。 2026-12-23：Blame 的滚动位置经 State.MoveTo 装入，坐标修正规则随之移到 State，不提交滚动命令。"
+      "reason": "按页安装滚动、光标、锚点等阅读姿态；共享列布局由加载工作区时独立安装。 直接安装页面 imageFit，旧快照默认 false，不提交缩放命令。 2026-12-23：Blame 的滚动位置经 State.MoveTo 装入，坐标修正规则随之移到 State，不提交滚动命令。 Moves the tag text to the saved position and counts one move, as before."
     },
     "internal/app/workspace_state.go:applyInputs": {
       "kind": "lifecycle",
@@ -1327,9 +1327,9 @@
       "reason": "复核现有prepare/fsync/close/取消/清理边界，共用本地主题导出；准备不是业务成功，安装与实际收据在owner线程。"
     },
     "internal/app/history_location_execution.go:*App.typedTaskGuard": {
-      "digest": "3b46d5f364ae6e4c2b718f7779bd5644ffb3b8f0f7f57b9796b68ff019553ed5",
+      "digest": "2576670f95fa72704419f45fef9661c0707f89111a162d99fffcc6965b773ff1",
       "kind": "execution",
-      "reason": "Unified Todo comment index 2026-11-14: Collaboration source reads have explicit live owner and generation fences; all prior task domains retained.异步复制绑定原仓库页面和提交信息任务代次，防止跨页面交付。 2026-12-23：文件视图守卫改由 intent 提供，调用时机和请求代次相同。 2026-12-24：逐项核对：讨论、撤销、连接配置、执行配置、主题导入、辅助面板、剪贴板、导出、读取、标签、目录、文件选择、历史定位改用按类型的取值函数读取，条件、写入和先后不变。 执行目标成为私有字段，改用 cmdexec.IntentAs 按 guardedIntent 取用；取不到时仍走原来的各项判断。"
+      "reason": "Unified Todo comment index 2026-11-14: Collaboration source reads have explicit live owner and generation fences; all prior task domains retained.异步复制绑定原仓库页面和提交信息任务代次，防止跨页面交付。 2026-12-23：文件视图守卫改由 intent 提供，调用时机和请求代次相同。 2026-12-24：逐项核对：讨论、撤销、连接配置、执行配置、主题导入、辅助面板、剪贴板、导出、读取、标签、目录、文件选择、历史定位改用按类型的取值函数读取，条件、写入和先后不变。 执行目标成为私有字段，改用 cmdexec.IntentAs 按 guardedIntent 取用；取不到时仍走原来的各项判断。 Any feature that reads in the background supplies its own guard; the tag package's is the one tagReadGuard made, with the same lane and generation. No other intent has this method, so the order of the cases does not matter."
     },
     "internal/app/theme_file_commands.go:*App.applyThemeImport": {
       "digest": "da8dbdb7baa7cd686d26d7613ac43a82c786907792e0185221bad0b5434d97b1",
@@ -1452,9 +1452,9 @@
       "reason": "H20：Tag以实际固定对象/名称匹配的已加载payload报告ready，避免把identity成功当正文成功；原固定文件逻辑保持。 2026-12-23：Blame 是否就绪由槽位的已显示标志决定，空文件也算已读到。 2026-12-23：等待恢复的判断合并为一个查询，各类页面的就绪条件不变。 2026-12-23：搜索页未重建的存档改从首层槽位读取，就绪条件不变。 2026-12-23：Blame 是否读到改问 State.Shown，条件不变。 各类型的判断移到类型表，没有这项能力的类型仍返回假。"
     },
     "internal/app/navigation_receipts.go:*App.consumeNavigationReceipt": {
-      "digest": "09d3c29da57246154847cf7608bb9a7b84039d5465342349b4ac943961670ff0",
+      "digest": "04c0cdba58ac284fe93e2829c0de2cfb5698fbdcd5573a8228be56ba72d6052c",
       "kind": "execution",
-      "reason": "真实历史、页面和仓库回执写入导航及最近访问。阅读成功只更新原访问快照，包括仍存活的后台条目，失败或等待回执不落入导航。 2026-12-23：最近访问的路径：文件历史取已生效查询，Blame 取页面路径，记录内容与原来相同，仍只由成功回执触发。 2026-12-24：逐项核对：导航投影、历史定位、历史选择、读取改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：读取过程、正文结果事实改为按登记的种类读写，内容、条件和先后不变。 最近记录仍写入相同的类型文字。"
+      "reason": "真实历史、页面和仓库回执写入导航及最近访问。阅读成功只更新原访问快照，包括仍存活的后台条目，失败或等待回执不落入导航。 2026-12-23：最近访问的路径：文件历史取已生效查询，Blame 取页面路径，记录内容与原来相同，仍只由成功回执触发。 2026-12-24：逐项核对：导航投影、历史定位、历史选择、读取改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：读取过程、正文结果事实改为按登记的种类读写，内容、条件和先后不变。 最近记录仍写入相同的类型文字。 Asks the content whether it was loaded instead of comparing a pointer. Nothing else changed."
     },
     "internal/app/navigator_recent.go:*App.openRecentPage": {
       "digest": "8a09b97afb3bb80e294af764f9891249f192688f399456bff98d34750087006d",
@@ -4393,8 +4393,8 @@
     },
     "internal/app/ui_commands.go:buildCommandDefinitions": {
       "kind": "execution",
-      "digest": "c0f518736a66b8c263ee46ecd9d01c594af577a12a12b8773af2b008b24266e9",
-      "reason": "history.find 声明 set、clear、step，history.search 声明 set。沿用原页面准入、阅读或过滤发布和撤销合同。 注册 files.sort 及排序枚举、目录优先与原有页面和投影约束。 history.search 与 history.find 增加可选 scope=effective、join=and/or，定位补充 append、replace，命令 ID、所有权、撤销和结果合同不变。 2026-12-23：四条 files.* 的定义移到各自函数，目录顺序、参数和合同不变。 about.link 的定义改由 about 包提供，位置不变；app.about 的状态合同引用同一标识；其余只改名。"
+      "digest": "a51a1928fa6367548f3e6c2075860ad90421a8414088b3e8c8ae5245289a9cdc",
+      "reason": "history.find 声明 set、clear、step，history.search 声明 set。沿用原页面准入、阅读或过滤发布和撤销合同。 注册 files.sort 及排序枚举、目录优先与原有页面和投影约束。 history.search 与 history.find 增加可选 scope=effective、join=and/or，定位补充 append、replace，命令 ID、所有权、撤销和结果合同不变。 2026-12-23：四条 files.* 的定义移到各自函数，目录顺序、参数和合同不变。 about.link 的定义改由 about 包提供，位置不变；app.about 的状态合同引用同一标识；其余只改名。 tag.open keeps its place in the list and takes its definition from the tag package. The published definition is the same."
     },
     "internal/feature/command.go:Admission.Foreground": {
       "digest": "6a8a6cfdd407fd03d9d51ffd0ae407c0f3ca60b031e3d6d2984059fba2efa91a",
@@ -4517,9 +4517,9 @@
       "reason": "G2c2：正式执行持有运行kind和深拷贝筛选引用基线/域owner，终态清理；观察器无业务引用，不保存、不恢复动作。 F1 2026-11-14: Capture reference baseline from lifecycle origin, so background operations do not borrow foreground scope. 筛选引用在命令准入处按生命周期来源页捕获，之后的读取可在后台交付。 2026-12-23：不再在准入处捕获引用选择。撤销基线改取原页面已生效的范围，与前台无关，因此后台交付同样正确。 2026-12-24：所属仓库按类型附加，执行结束时取下，时机不变。"
     },
     "internal/app/command_steering.go:*App.prepareCommandSteering": {
-      "digest": "72cf424baed639897d6a87b3a80a56658eda3bb36b4ff95ffb3b51ea508390ee",
+      "digest": "009b06ca256873ea5008299be5a7b76ca5c50ac7a14f7fa48856c366bf8c2b93",
       "kind": "execution",
-      "reason": "G2c2：从旧根提取显式admission协调取消旧导航/Undo；仅正式execute入口一次调用，不在异步回调重入，不接受通用执行callback。按可见仓库枚举原任务的取消范围。 2026-12-24：逐项核对：工作区、读取、取消任务、剪贴板、导出、辅助面板、仓库偏好改用按类型的取值函数读取，条件、写入和先后不变。 功能声明的命令默认不取消正在进行的撤销；原来的分类要靠 app 里的意图类型，功能包的类型不在其中。已有命令的范围不变。"
+      "reason": "G2c2：从旧根提取显式admission协调取消旧导航/Undo；仅正式execute入口一次调用，不在异步回调重入，不接受通用执行callback。按可见仓库枚举原任务的取消范围。 2026-12-24：逐项核对：工作区、读取、取消任务、剪贴板、导出、辅助面板、仓库偏好改用按类型的取值函数读取，条件、写入和先后不变。 功能声明的命令默认不取消正在进行的撤销；原来的分类要靠 app 里的意图类型，功能包的类型不在其中。已有命令的范围不变。 Only features without a repository are left out of cancelling a running undo. tag.open cancels it as before it moved."
     },
     "internal/app/history_selection_execution.go:*App.applyHistorySelection": {
       "kind": "execution",
@@ -4802,9 +4802,9 @@
       "reason": "H3b2a：补入审查；同步跨页commit任务显式e和已捕获prior父任务，原owner guard/错误终态不变，不能借无关active根。"
     },
     "internal/app/ui_command_execution.go:*App.taskOwnerAllowed": {
-      "digest": "bc6e1c1f36d04cd1d4f63a914f14a8d2b9f698b7d1500d1cca338e6367e7a49e",
+      "digest": "cb29cfe05c3375919baaa18e6854632c053fde2f39d732c859fb18c9fe18d7fa",
       "kind": "execution",
-      "reason": "H3b2a：统一校验query/untyped/缺kernel、终态或applying、sealed缺parent、foreign/closed父任务；错误归显式原根或独立App错误，不取ambient。 功能声明的命令还不能说明后台任务的守卫，登记任务时明确失败，不再走到空目标。目前没有这样的命令登记任务。"
+      "reason": "H3b2a：统一校验query/untyped/缺kernel、终态或applying、sealed缺parent、foreign/closed父任务；错误归显式原根或独立App错误，不取ambient。 功能声明的命令还不能说明后台任务的守卫，登记任务时明确失败，不再走到空目标。目前没有这样的命令登记任务。 A feature may own background work once its intent says what the results still belong to. A feature without that is refused as before."
     },
     "internal/app/execution_binding.go:*App.bindingForTask": {
       "digest": "477d4b0d9726ae597018a946ac8e564cd1fa644209fef89e6550220b00743d4b",
@@ -4883,8 +4883,8 @@
     },
     "internal/app/restore.go:applyPageInputs": {
       "kind": "lifecycle",
-      "digest": "a2017349e263cedabee5cf6e0802429f2c24fa4dfecb36e52df0dda3854ccb8b",
-      "reason": "由工作区目标值直接恢复范围、模式和侧别，不回放命令。 2026-12-23：显示选项一次装回，未知排序按默认处理，不提交命令。 2026-12-23：存档行号写进 Blame 槽位的状态，不提交命令。 2026-12-23：装入存档时重置详情等待目标，再写入要打开的文件；Blame 页不等待正文。 2026-12-23：存档的文件和位置由 reopenAt 一次写入，此前清空目标时已撤下版本侧请求；不启动读取。 2026-12-23：存档行号经 State.Select 写入，不提交命令。 2026-12-23：从存档装回查询和 draft。旧存档中未生效的路径和日期只放进输入框，首次读取前保存的文件页沿用输入中的路径；不提交命令。 标签页在输入恢复之后从同一份搜索文字取回标签名，存档格式不变；不提交命令。 页面类型改用同名同值的具名常量，取值和比较不变。 Mode, view, file limit, version and path are restored in one replacement. The three that used to follow are not read by the comparison values restored in between."
+      "digest": "69db70680852d9fe9cbd0db45c8850adfd98ea475c033fa1a71cec193c9f28cf",
+      "reason": "由工作区目标值直接恢复范围、模式和侧别，不回放命令。 2026-12-23：显示选项一次装回，未知排序按默认处理，不提交命令。 2026-12-23：存档行号写进 Blame 槽位的状态，不提交命令。 2026-12-23：装入存档时重置详情等待目标，再写入要打开的文件；Blame 页不等待正文。 2026-12-23：存档的文件和位置由 reopenAt 一次写入，此前清空目标时已撤下版本侧请求；不启动读取。 2026-12-23：存档行号经 State.Select 写入，不提交命令。 2026-12-23：从存档装回查询和 draft。旧存档中未生效的路径和日期只放进输入框，首次读取前保存的文件页沿用输入中的路径；不提交命令。 标签页在输入恢复之后从同一份搜索文字取回标签名，存档格式不变；不提交命令。 页面类型改用同名同值的具名常量，取值和比较不变。 Mode, view, file limit, version and path are restored in one replacement. The three that used to follow are not read by the comparison values restored in between. The name of a restored tag page is still the saved search text, now set through the state's WithName."
     },
     "internal/app/restore.go:applyRestoredPageInputs": {
       "digest": "9d122150fa34b3eea7549a56623012b2964b1de68706b2c9cdb0e151ab9a05c5",
@@ -5148,8 +5148,8 @@
     },
     "internal/app/clipboard_commands.go:*App.resolveClipboard": {
       "kind": "execution",
-      "digest": "287921fdf2dc490a868d5561525aa8a768bcad63c5bef6d11b81be2b34a742ab",
-      "reason": "表达式复制只格式化已解析的过滤或定位条件，继续通过原剪贴板命令校验页面、冻结内容和交付结果。 2026-12-23：从槽位的已显示内容匹配归因行，找不到时的拒绝规则不变。 2026-12-23：归因行改从 State.Lines 匹配，拒绝规则不变。 2026-12-24：剪贴板事实改为按登记的种类读写，内容、条件和先后不变。 两处类型比较换成同值常量，复制内容的选取不变。"
+      "digest": "dfae93a8960c118a0593fba458b466f6804ee2e52575f3e3cf8c053ba0ec1386",
+      "reason": "表达式复制只格式化已解析的过滤或定位条件，继续通过原剪贴板命令校验页面、冻结内容和交付结果。 2026-12-23：从槽位的已显示内容匹配归因行，找不到时的拒绝规则不变。 2026-12-23：归因行改从 State.Lines 匹配，拒绝规则不变。 2026-12-24：剪贴板事实改为按登记的种类读写，内容、条件和先后不变。 两处类型比较换成同值常量，复制内容的选取不变。 Tag IDs now come from the tag package, which refuses unread content and an ID a lightweight tag does not have, with the messages used before. It still only reads; the copied text and its target are the same."
     },
     "internal/app/clipboard_commands.go:clipboardFormField": {
       "digest": "c5b2af732c31278d491ed38335f45daf798dad981895ccc14ad7c59b5d6a92ad",
@@ -6947,9 +6947,9 @@
       "reason": "仅在完成比较的当前会话用公共比较身份生成最近记录。"
     },
     "internal/app/navigator_actions.go:*App.rememberLoadedReadingPage": {
-      "digest": "7aec11c06fe74fd0c55e6f59fbcb98207f1e64b3137cb6e6e0173a8bdccfddb8",
+      "digest": "1c6c04cf1d49888fa74bb0965acdcb65581e872622916de72f6abcc510d3aec8",
       "kind": "execution",
-      "reason": "H13：既有阅读结果完成且无restore/error/busy才记录真实页面；本批非改动，仍纳整文件审查。按原已打开来源枚举并记录稳定阅读目标。 2026-12-23：Blame 以槽位的已显示标志判断是否读到，取消过刷新的空文件也会记入最近阅读。 2026-12-23：Blame 是否读到改问 State.Shown，条件不变。 页面类型改用同名同值的具名常量，取值和比较不变。"
+      "reason": "H13：既有阅读结果完成且无restore/error/busy才记录真实页面；本批非改动，仍纳整文件审查。按原已打开来源枚举并记录稳定阅读目标。 2026-12-23：Blame 以槽位的已显示标志判断是否读到，取消过刷新的空文件也会记入最近阅读。 2026-12-23：Blame 是否读到改问 State.Shown，条件不变。 页面类型改用同名同值的具名常量，取值和比较不变。 Asks the content whether it was loaded instead of comparing a pointer. Nothing else changed."
     },
     "internal/app/navigator_actions.go:*App.rememberNavigator": {
       "digest": "6be8157cb7b8eb0dfb6fd03b0540bd95e5fcfa7b86311f9a72886a4b403ddd44",
@@ -9811,35 +9811,20 @@
       "kind": "execution",
       "reason": "H20：实际标签/工具条绘制在pageui，宿主只投影和映射有限事件，无&s.active原生绑定。 F1 2026-11-14: Consume header reports via existing guard after render helper."
     },
-    "internal/app/tag_component_reading.go:tagDocumentIdentity": {
-      "digest": "2246c5a9cfbb4e248c22076517e321b7492b00d0636e9cac86609454b3b19dc3",
-      "kind": "execution",
-      "reason": "H20：复用固定object/name与原historyJob代次定义数据文档，不冒充阅读安装版本。 2026-12-23：标签名从 draft 取，身份组成不变。 标签名改从页面自己的字段取，值和身份组成不变。"
-    },
-    "internal/app/tag_component_reading.go:*page.tagReadingValue": {
-      "digest": "1f96db640cfc225f0221060eae53fd652d33831fac99389cef50e286814ac670",
-      "kind": "execution",
-      "reason": "H20：原self-owner/scene/document/单ReadingVersion及finite坐标共同限定pose，旧组件不能覆盖新快照位置。 页面类型改用同名同值的具名常量，取值和比较不变。"
-    },
-    "internal/app/tag_component_reading.go:*page.captureTagComponentPose": {
-      "digest": "8035b4f97a40172cc536be414e22e10073e5c5bd24232adfb587ad420c17e9a7",
-      "kind": "execution",
-      "reason": "H20：仅归档Tag X/Y；不改固定对象/名称/载荷或调用执行器。"
-    },
     "internal/app/tag_host.go:*App.tagScene": {
       "digest": "1701fc9755493dfda683e2d46d0176fd59b6647d0f3a82c1e6777c7e9eee64e7",
       "kind": "execution",
       "reason": "H20：原run/session epoch/page实例决定native场景；不同页/源互不借手势。 标签详情的手势随仓库或页面离开前台而失效。"
     },
     "internal/app/tag_host.go:*App.tagFrameToken": {
-      "digest": "eeb68f0ee160cc86c1a17d571fa8a9064057c673224d6e1bcdcafc9b73583ec7",
+      "digest": "ecae494cd4862ce047d316df4633e9cfabef63998776f1ef47f6cb379ac6bfbe",
       "kind": "execution",
-      "reason": "H20：冻结实际文档/阅读安装版本/接受Tag数据与任务状态，只用于有限事件scope，不保存。"
+      "reason": "H20：冻结实际文档/阅读安装版本/接受Tag数据与任务状态，只用于有限事件scope，不保存。 Holds the same parts as before: scene, document, count of moves, content, busy and error. The content is passed as its values because its fields are private."
     },
     "internal/app/tag_host.go:*App.projectTag": {
-      "digest": "78ec8330fbaa9c42b5cb52bc575dfb7ebd40ef606b52daa2c984906c5f3ce5d1",
+      "digest": "7be038b48a4a6cd7cf116f63fe6bb334e24f3448f10d5a82f98525c23b2a9366",
       "kind": "execution",
-      "reason": "标明附注标签对象及目标，复制按钮各自绑定原始对象命令。 按原始标签名及对象身份区分直达对象，复制沿 tag-target，普通标签与提交定位条件保持原样。"
+      "reason": "标明附注标签对象及目标，复制按钮各自绑定原始对象命令。 按原始标签名及对象身份区分直达对象，复制沿 tag-target，普通标签与提交定位条件保持原样。 Takes the page's target and content to the tag package and turns the actions it returns into requests fixed for this frame. It draws nothing and runs nothing; colors, translation and the job's error stay here."
     },
     "internal/app/tag_host.go:*App.consumeTagReport": {
       "digest": "f0350df940ab79a23a6db5b335460a6a9a5e81cd575058bd24366ccd8acb60be",
@@ -9852,14 +9837,14 @@
       "reason": "H20：整个Tag UI在独立包；旧scene先归档再释放，Source仅有限pose，无旧App renderer。 场景切换交给 readingMount，先保存旧页位置再释放；来源、归属、场景和文档一次装入 pageSource。"
     },
     "internal/app/tag_read_result.go:*App.prepareTagRead": {
-      "digest": "a7e900359a7be2d5c3a506fb67cf9b45645cb131b3e1604bf311d39515983457",
+      "digest": "54dee65537691936a44cc0280ee163337b89e1d12e56043a253e59b86a254667",
       "kind": "execution",
-      "reason": "H20：只接受原固定对象Tag页，冻结owner/page/repo/guard/object/name并先归档pose。 2026-12-23：受理时记录 draft 中的标签名，对象与任务归属不变。 归属、槽和守卫由 newPageRead 取得，不启动任务。 受理时记录的标签名改从页面自己的字段取。 页面类型改用同名同值的具名常量，取值和比较不变。"
+      "reason": "H20：只接受原固定对象Tag页，冻结owner/page/repo/guard/object/name并先归档pose。 2026-12-23：受理时记录 draft 中的标签名，对象与任务归属不变。 归属、槽和守卫由 newPageRead 取得，不启动任务。 受理时记录的标签名改从页面自己的字段取。 页面类型改用同名同值的具名常量，取值和比较不变。 Fixes the target as one value. Its conditions are unchanged."
     },
     "internal/app/tag_read_result.go:*App.loadTag": {
-      "digest": "caafda86471029df51493531fcf0d6b0968981e3f194e1e244398e013799bcac",
+      "digest": "af3721711689e84a97607cf48127329fa2ad5c2a33ef9178e7c0a3d4871ade71",
       "kind": "execution",
-      "reason": "H20：普通读取必须原tag.open/lifecycle/Undo合同；原执行资源及父task显式传递，不再nil执行兼容。 2026-12-24：逐项核对：标签、读取、撤销改用按类型的取值函数读取，条件、写入和先后不变。"
+      "reason": "H20：普通读取必须原tag.open/lifecycle/Undo合同；原执行资源及父task显式传递，不再nil执行兼容。 2026-12-24：逐项核对：标签、读取、撤销改用按类型的取值函数读取，条件、写入和先后不变。 Needs a command that opens this page, a reading command or an undo, as before; opensTag asks the first of these."
     },
     "internal/app/tag_read_result.go:*App.readRestoredTag": {
       "digest": "eb2b6f67cf6852efaf01c4095adf13a7bbdef73b8f5d08792a6d3da714e9ad87",
@@ -9867,19 +9852,14 @@
       "reason": "H20：只消费原pageRestoreRead已接受安装能力、saved与资源，不借环境执行或重放用户动作。"
     },
     "internal/app/tag_read_result.go:*App.beginTagRead": {
-      "digest": "5d134a8ec4a26fc5592c0e6364348d67715b76341481b4e34c4e7a1c78bf05a8",
+      "digest": "906f49db2fedbb844f899a630a75bc68c655ee28cb6c3b615dd7940a8e31703b",
       "kind": "execution",
-      "reason": "H20：唯一显式原e/parent/historyJob/Binding/discard调度；worker只读固定Git对象，返回具体结果，准备err仍标准失败结算。 启动改走 pageRead.start，任务槽、资源、取消策略和操作名不变；完成后统一由 publishTagResult 处理。"
+      "reason": "H20：唯一显式原e/parent/historyJob/Binding/discard调度；worker只读固定Git对象，返回具体结果，准备err仍标准失败结算。 启动改走 pageRead.start，任务槽、资源、取消策略和操作名不变；完成后统一由 publishTagResult 处理。 The object and the name are read by the tag package. Admission, resources and the shared start are unchanged."
     },
     "internal/app/tag_read_result.go:*App.tagReadCurrent": {
-      "digest": "57e0a5a1cdcb713c9064807a2b657e25c34e752b80828992f48773b4e7b4bd0f",
+      "digest": "ad80f65d0fbae87704e6ae997341d9f119372b4214fc36b26ddfeb62b9db9991",
       "kind": "execution",
-      "reason": "原来源和工作树的描述可刷新；目标标签对象、名称、任务代次和绑定必须匹配。 2026-12-23：交付前仍核对标签名与受理时一致，只改字段来源；其余条件逐项不变。 页面、代次、执行、任务和绑定的核对改由 pageRead.current 统一做，这里只留自己的目标条件，全部必须成立。 标签名改为与页面自己的字段核对，搜索输入变化不再使读取过期；其余条件不变。 页面类型改用同名同值的具名常量，取值和比较不变。"
-    },
-    "internal/app/tags.go:tagPayloadReady": {
-      "digest": "523eb988bf50666bf2a4b264eb8e82b8406c2f81b53c3879339b9acefb5deec2",
-      "kind": "execution",
-      "reason": "H20：固定对象OID（允许同值大小写）及固定名称都匹配才已加载，UI/查询共用纯谓词。 2026-12-23：仍要求标签对象与名称都与页面一致，名称从 draft 取。 标签名改与页面自己的字段核对，仍要求对象和名称都一致。 页面类型改用同名同值的具名常量，取值和比较不变。"
+      "reason": "原来源和工作树的描述可刷新；目标标签对象、名称、任务代次和绑定必须匹配。 2026-12-23：交付前仍核对标签名与受理时一致，只改字段来源；其余条件逐项不变。 页面、代次、执行、任务和绑定的核对改由 pageRead.current 统一做，这里只留自己的目标条件，全部必须成立。 标签名改为与页面自己的字段核对，搜索输入变化不再使读取过期；其余条件不变。 页面类型改用同名同值的具名常量，取值和比较不变。 Compares name and object as one target, with the same conditions otherwise."
     },
     "internal/pageui/runtime.go:New": {
       "digest": "4f0212ae94339dae6e3349702e2a63b4043a9b4dc1a6b3c6813da134d67cbeba",
@@ -11002,9 +10982,9 @@
       "reason": "G2b2b：仅对已注册精确ID绑定原无ID参数typed resolver；共享最终正式绑定，不转旧分派或通用apply。"
     },
     "internal/app/command_routes.go:buildFormalCommandRoutes": {
-      "digest": "c86b486c908a755c6d520cd18f30db4a050866f485a3d0a24032fb21f2b81c23",
+      "digest": "214a92ff37de3b0ba103de8ebe8b9b7b1a48eb4661b00c834e9172f240f6b8d2",
       "kind": "execution",
-      "reason": "history.latest 与定位共用 location 处理器和选择结果。 files.sort 绑定现有文件视图解析、目标和提交路径，结果为 reading。 2026-12-23：四条 files.* 各自登记处理器和请求类型，共用执行构造、发布和 reading 结果。 2026-12-24：内核独立成包，自动化查询返回的错误写明字段名，内容不变，仍只读自动化上下文。 辅助路线不再需要判断关于链接；其余只改名。about.link 的面板控制属性由功能定义给出，值不变。"
+      "reason": "history.latest 与定位共用 location 处理器和选择结果。 files.sort 绑定现有文件视图解析、目标和提交路径，结果为 reading。 2026-12-23：四条 files.* 各自登记处理器和请求类型，共用执行构造、发布和 reading 结果。 2026-12-24：内核独立成包，自动化查询返回的错误写明字段名，内容不变，仍只读自动化上下文。 辅助路线不再需要判断关于链接；其余只改名。about.link 的面板控制属性由功能定义给出，值不变。 The tag route is gone because the feature's registration makes the same one: tag.open, repository result, resolved target, the action open-tag and the owner."
     },
     "internal/app/command_routes.go:candidateCommandRoute": {
       "digest": "c539adcc4867a208f3ebc26d09e84f483a9b3dba6517c2af84aab878d01d82f6",
@@ -11052,9 +11032,9 @@
       "digest": "0e0e0edc142050ade9105458debfedf9b6480e86cb398c2fce278db06805905e"
     },
     "internal/app/command_routes.go:prepareSidebarCommand": {
-      "digest": "4f9c1635d9a9f0d255f481fb41a6c768f2e9be236641ea4f15edf2f9407b9c30",
+      "digest": "3644a214fc7d623e2d3f5dbf78b6f77fad814b12643351988cc24cb12fcc920d",
       "kind": "execution",
-      "reason": "G2b2b：具体location/tag/page/结构意图协调保持同一原根；叶项分别正式处理器，非旧switch或递归userOperation。"
+      "reason": "G2b2b：具体location/tag/page/结构意图协调保持同一原根；叶项分别正式处理器，非旧switch或递归userOperation。 A tag without history goes through the tag package's preparation with the same owner and action. It stays one sidebar.navigate command, in the same place among the alternatives."
     },
     "internal/app/command_routes.go:prepareTreeCommand": {
       "digest": "1a417689a15fbbd883ed42f6da2e50d15046970f9b2276f24a8facc696b78fe6",
@@ -12245,16 +12225,6 @@
       "digest": "3c5a48a659ddf06f3b3e1981cf085e8afc0adb244429ec22f011379d3d0304c3",
       "kind": "execution",
       "reason": "只在原命令已通过校验的模型提交中安装，追加新实例、按调用意图选择目标并安装新页阅读选项。 5b：在命令原有回执内只应用本次追加、已验证的工作树首槽安装和活动页选择。 回访已登记主页时复用工作树首槽安装；常规建页和复用继续在原回执内进行。"
-    },
-    "internal/app/tag_open_execution.go:*App.applyTagOpen": {
-      "digest": "d780371f6467739d773645b2bec35b0493a3807937316b095a64005b9e3a617a",
-      "kind": "execution",
-      "reason": "保持标签对象及源页守卫，在原标签回执内安装创建或复用。仅新页开始读取，失败和取消保留已发布步骤。 5b：标签页显式指定追加或复用，保持标签原回执与前台意图。 2026-12-24：来源页游标的前值与新值改经状态值读写，仍在原标签回执内。 2026-12-24：逐项核对：标签改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：清空目标页和标签对象、设置归属和标签对象各拆成两句，互不依赖，发布内容不变。"
-    },
-    "internal/app/tag_open_execution.go:*App.resolveTagIntent": {
-      "digest": "ece540f2f61a88a9ccdc6530b177ae48fbfee91a4c90f12f182f8da8f0240e94",
-      "kind": "execution",
-      "reason": "冻结仓库、工作树、标签名及对象身份，确认目标后交接将离开的前台输入，再准入执行。"
     },
     "internal/app/file_selection_execution.go:*App.fileSelectionGuard": {
       "digest": "1fa5e03ab30ef8e94436d2707d3e40a4bf9b8f0c91834d51ac9c5e98f8b857f7",
@@ -13698,8 +13668,8 @@
     },
     "internal/app/ui_state.go:*App.observeState": {
       "kind": "execution",
-      "digest": "05e6b2edcb5c04e0ff9aa3267ff03a6ccaa91790686d749f64d40c5649372162",
-      "reason": "页面历史搜索观察值只包含条件副本、读取状态和计数，不启动搜索或补全。 公开已生效的头像来源与形状，不包含文件夹、邮箱或图片。 2026-12-23：待恢复标志与归因摘要从查询方法取得，公开字段不变。 2026-12-23：待生效模式改从详情等待目标读取，公开字段不变。 2026-12-23：页面是否已有内容的判断改从 State.Lines 取归因行，公开字段不变。 2026-12-24：侧栏观察字段改从状态值读取，公开字段不变。 2026-12-24：状态标记写明字段名，运行标识、序号和指纹的计算不变。 2026-12-24：逐项核对：读取、历史定位改用按类型的取值函数读取，条件、写入和先后不变。 关于面板是否打开改从 about.State 读取，只读。 正在打开提交的 Blame 执行改由 opensFromBlame 判断，条件相同，公开字段不变。 页面状态仍输出相同的类型文字。"
+      "digest": "f98b15ed332fd06282488cc5dd89d1a46b024b397c08ee0507647475ea729fbc",
+      "reason": "页面历史搜索观察值只包含条件副本、读取状态和计数，不启动搜索或补全。 公开已生效的头像来源与形状，不包含文件夹、邮箱或图片。 2026-12-23：待恢复标志与归因摘要从查询方法取得，公开字段不变。 2026-12-23：待生效模式改从详情等待目标读取，公开字段不变。 2026-12-23：页面是否已有内容的判断改从 State.Lines 取归因行，公开字段不变。 2026-12-24：侧栏观察字段改从状态值读取，公开字段不变。 2026-12-24：状态标记写明字段名，运行标识、序号和指纹的计算不变。 2026-12-24：逐项核对：读取、历史定位改用按类型的取值函数读取，条件、写入和先后不变。 关于面板是否打开改从 about.State 读取，只读。 正在打开提交的 Blame 执行改由 opensFromBlame 判断，条件相同，公开字段不变。 页面状态仍输出相同的类型文字。 The history state of a tag page asks the content whether it is of the page's target. The published value is the same."
     },
     "internal/app/history_selection.go:historyProjection": {
       "kind": "execution",
@@ -15478,8 +15448,8 @@
     },
     "internal/app/command_domain_route.go:bindFeature": {
       "kind": "execution",
-      "digest": "32d7d4f883bd7900c994ccd8254dd8aff32df92ec3f7c16989c8d5b0fd4055b9",
-      "reason": "把功能的命令接到现有的正式路线：关闭中先拒绝，准备出目标后由 cmdexec.New 建立执行，再由功能执行；没有目标不能开始，也不建立第二套分派。 规则和准备都用命令指向的仓库、页面取得接口；关闭中仍最先拒绝，目标无效时不进入功能。执行、登记和应用级标志不变。 没有条件的规则在登记时就失败；询问时交出功能自己的参数原文，不再交出解不出功能字段的公共参数表。准备与执行不变。"
+      "digest": "bfda6e92b6c896a34eb62c5e044dcce75292b5042fec9dfb23b32ff0b97c4a8c",
+      "reason": "把功能的命令接到现有的正式路线：关闭中先拒绝，准备出目标后由 cmdexec.New 建立执行，再由功能执行；没有目标不能开始，也不建立第二套分派。 规则和准备都用命令指向的仓库、页面取得接口；关闭中仍最先拒绝，目标无效时不进入功能。执行、登记和应用级标志不变。 没有条件的规则在登记时就失败；询问时交出功能自己的参数原文，不再交出解不出功能字段的公共参数表。准备与执行不变。 The route fills the owner for a command that needs a repository, as the removed tag route did, and leaves it empty for one that needs nothing. Building the prepared command moved to prepareFeatureIntent."
     },
     "internal/app/command_domain_route.go:featureHandler": {
       "kind": "execution",
@@ -15490,11 +15460,6 @@
       "kind": "execution",
       "digest": "5671fcf6e6a6fb8008ed6a88c143965e201bbd48fb231673440cc0461286a0d1",
       "reason": "执行前核对窗口标识、关闭状态和取消；只打开准备时固定的地址；浏览器接受后才提交 about.link.opened，失败没有回执。"
-    },
-    "internal/feature/about/link.go:*link.Target": {
-      "kind": "execution",
-      "digest": "bd5f2e69ec0c4ed622d946f299ab7232af4afbae375380b230ac2d066dfe441b",
-      "reason": "返回准备时固定的回执目标。"
     },
     "internal/feature/about/link.go:Feature": {
       "kind": "execution",
@@ -15763,8 +15728,8 @@
     },
     "internal/app/tag_read_result.go:*App.publishTagResult": {
       "kind": "execution",
-      "digest": "e892536c1a81b009a8e614154c2bae576a35a2058d3ac1c3d40e040231ff86d9",
-      "reason": "合并命令和恢复两个发布入口，先核对；tag.open 自己的提交路径不变，其他经 pageRead.publish；记录访问的条件不变。"
+      "digest": "441bc4a4031effa201a4a0c2ae4acf893514e578aeb2238cc94c39df98c11bf4",
+      "reason": "合并命令和恢复两个发布入口，先核对；tag.open 自己的提交路径不变，其他经 pageRead.publish；记录访问的条件不变。 Both forms go through the shared publication. The command that opened the page adds its own effect and guard; a failed read reports a failed body for either. Content is installed only inside the publication."
     },
     "internal/app/page_read.go:*App.newPageRead": {
       "kind": "execution",
@@ -15783,8 +15748,8 @@
     },
     "internal/app/page_read.go:*pageRead.publish": {
       "kind": "execution",
-      "digest": "d4e0209dafeda9ed4339801815e8dfb7d3c698956aece1bbe5d3893edc9e0d89",
-      "reason": "五条读取共用的提交：有执行时由原任务的内核提交一份回执，失败也有回执但不安装；没有执行时只在成功后安装。"
+      "digest": "acac488b958c6a2ea999b429d855ff01aa4f58eec7b165a509635399e0f2d14e",
+      "reason": "五条读取共用的提交：有执行时由原任务的内核提交一份回执，失败也有回执但不安装；没有执行时只在成功后安装。 The command that opened a page reports its own effects under its own guard, in the one commit of this function. Before, the tag read committed separately. The checks before it, the installation inside the commit and the failure after it are shared by all reads."
     },
     "internal/app/page_read.go:*pageRead.start": {
       "kind": "execution",
@@ -15798,8 +15763,8 @@
     },
     "internal/app/command_domain_route.go:featureCommand.command": {
       "kind": "execution",
-      "digest": "d05296987fef1a513b4349309bf1f38d8b712571c2ef671f74dc271a9ce0392b",
-      "reason": "由原 featureDefinition 移来，并把功能声明的「需要仓库或页面」带入命令定义，由公共入口核对；其余字段取值不变，about.link 不声明需要，定义与原来相同。"
+      "digest": "b81b10f6ac18b4a55ecba3feed372fcefed8a021fae5227b7162b8f2945e298a",
+      "reason": "由原 featureDefinition 移来，并把功能声明的「需要仓库或页面」带入命令定义，由公共入口核对；其余字段取值不变，about.link 不声明需要，定义与原来相同。 Async is copied from the feature's definition, so a command that needs the window says so in its availability like any other."
     },
     "internal/app/ui_commands.go:*App.commandDisabledWith": {
       "kind": "execution",
@@ -15823,8 +15788,8 @@
     },
     "internal/app/navigator_recent_typed.go:*App.reopenTag": {
       "kind": "execution",
-      "digest": "fe0a4185b2f05ac975bff9f6797df181b86cc5461643ab5ff72eb648d780395f",
-      "reason": "由原来的重建读取按类型拆出，读取和初始化逐句相同，只填写尚未发布的候选页面。 Title and verified version of the tag are installed in one replacement before the tag is named."
+      "digest": "8c108f46c7efd698d30aafa671e7c4e146084e0f3b0e58c1c76576118902d5c9",
+      "reason": "由原来的重建读取按类型拆出，读取和初始化逐句相同，只填写尚未发布的候选页面。 Title and verified version of the tag are installed in one replacement before the tag is named. Reads the saved object through the tag package, which keeps the saved name as the label, and installs title, target and content together once the read succeeded. A failed read installs nothing."
     },
     "internal/app/navigator_recent_typed.go:reviveComparison": {
       "kind": "execution",
@@ -15843,8 +15808,8 @@
     },
     "internal/app/navigator_recent_typed.go:reviveTag": {
       "kind": "execution",
-      "digest": "282ce2b47248e83f87042099d28ca7071c7f05860cbf96c2e3cb09d341300eb5",
-      "reason": "由重建条件按类型拆出，校验和拒绝文字逐句相同，只构造用来比较的目标。 The page used only to build a target gives its kind and version in a state value."
+      "digest": "c607de6ca2ed28601f802c6721a4272f8d11dd1da2b9b4a88ac18de2051ad359",
+      "reason": "由重建条件按类型拆出，校验和拒绝文字逐句相同，只构造用来比较的目标。 The page used only to build a target gives its kind and version in a state value. Builds the target from a page given the same name and revision through showTag. The checks before it are unchanged."
     },
     "internal/app/page_kinds.go:*App.artifactPageView": {
       "kind": "execution",
@@ -15888,8 +15853,8 @@
     },
     "internal/app/page_kinds.go:behaviorOf": {
       "kind": "execution",
-      "digest": "da9f44285c35a1b2170127f21594a0f209318969a00ca6697595f8fc2fb81860",
-      "reason": "唯一按页面类型分派的地方，只给出函数，不执行任何一个；读取、恢复和重建各由一个入口调用，未知类型按详情页处理，与原来的默认分支一致。"
+      "digest": "09029c674290f75b754af2d56877afd651f36742dd68c7c98e90fcad76552741",
+      "reason": "唯一按页面类型分派的地方，只给出函数，不执行任何一个；读取、恢复和重建各由一个入口调用，未知类型按详情页处理，与原来的默认分支一致。 The tag row asks whether the content is of the page's target; every other row is the same."
     },
     "internal/app/page_kinds.go:blameShown": {
       "kind": "execution",
@@ -15903,8 +15868,8 @@
     },
     "internal/app/page_kinds.go:hasTag": {
       "kind": "execution",
-      "digest": "22ff872c14a283ad75e9f11363266a3b3164f329fa6b870a48c006be1cf71844",
-      "reason": "由「主内容可用」或「打开已完成」的判断按类型拆出，只读页面已有内容，条件与原分支相同。"
+      "digest": "3144000686b738ed98982aebf6e6be7d02577584997faec6c7cce2eb034db47c",
+      "reason": "由「主内容可用」或「打开已完成」的判断按类型拆出，只读页面已有内容，条件与原分支相同。 Reports loaded content. It only reads."
     },
     "internal/app/page_kinds.go:historyBehavior": {
       "kind": "execution",
@@ -15986,21 +15951,6 @@
       "digest": "cc2b12601471298c7e26211030a549acab111563deb4074701296cfe0e26d59e",
       "reason": "Finds the running location command that was started from a line of this page. It only reads; the callers cancel it or describe it."
     },
-    "internal/app/tags.go:*page.nameTag": {
-      "kind": "execution",
-      "digest": "a750b1811cd39b78bdb156ca60a115d82b56aa2e47d0730113f8e68491e987dc",
-      "reason": "The only place that names the tag of an open page; the search field starts with the same text."
-    },
-    "internal/app/tags.go:*page.savedInputs": {
-      "kind": "execution",
-      "digest": "642355d30750917020d0bda2e4898fcf9c9bf570f65dd3af545d0d1b28bbcbdb",
-      "reason": "The live inputs for a saved page, with the search text chosen by savedSearchText. The live draft is not changed."
-    },
-    "internal/app/tags.go:*page.savedSearchText": {
-      "kind": "execution",
-      "digest": "0860ddede4233571442b0aefc8b6978daaccfdd125a3eff865ff5f500e59e926",
-      "reason": "What the search text of a saved page holds: the tag of a tag page, otherwise the typed text. It only reads."
-    },
     "internal/readtarget/target.go:ReadingTarget.CheckWorkingFileBase": {
       "kind": "execution",
       "digest": "2881ccf9c451b5c3f4a522ed11779ef52f3cd7550eb20fffb7dfd7c709fe14e1",
@@ -16030,6 +15980,276 @@
       "kind": "execution",
       "digest": "721c6f1817b4b149448919b384a5f329606310ff20020d6b2ade7fa001e11531",
       "reason": "A pure test of the target: one named file of the working tree without a change list."
+    },
+    "internal/app/command_domain_route.go:featureAlone": {
+      "kind": "execution",
+      "digest": "e4e59583d86f5f1aed1c2cb19aef0d61f01ed6aed0f29632d1c81372c177c19a",
+      "reason": "Reads the registered definition. True only for a feature's command without a repository, which is what about and sidebar were when every feature was left out of steering."
+    },
+    "internal/app/command_domain_route.go:prepareFeatureIntent": {
+      "kind": "execution",
+      "digest": "6cb72401f7196364d7e5a714ba9f06d21747e897c2edb2772e326aca046a8374",
+      "reason": "Start is called once, when the command is accepted. Its target, guard and binding go to the kernel unchanged, and Release runs on the kernel's end so that nothing holds the page afterwards. An error from Start or the kernel leaves no execution."
+    },
+    "internal/app/command_domain_route.go:readsInBackground": {
+      "kind": "execution",
+      "digest": "33e8f95ab25a6e8a4b4b82026a34ed65d91e08728c8de0fb7b70a07c0c533bab",
+      "reason": "Asks whether the intent has a guard for its reads. It only reads, and a command of the application's own is never one."
+    },
+    "internal/app/tag_host.go:*page.captureTagComponentPose": {
+      "kind": "execution",
+      "digest": "d1bb102c610e38e11300b1133caf04e8ca4de8832f7256ebae36dc8d3d2bba40",
+      "reason": "Replaces the state with one that has the reported position. The count of moves does not change, so the text is not asked to scroll."
+    },
+    "internal/app/tag_host.go:*page.tagReadingValue": {
+      "kind": "execution",
+      "digest": "69ae925c95cf4c2156e69e7888e4b6e58f8f46bf87f31bb3d421b6f7380b6ef5",
+      "reason": "Accepts a position only from the component that shows this page, this document and this count of moves, otherwise the recorded one. The conditions are unchanged."
+    },
+    "internal/app/tag_host.go:tagDocumentIdentity": {
+      "kind": "execution",
+      "digest": "fa96f5b391a9c6d7f3f2a8921e37a48d9f8d839d5f7a7d3bd49853ccbc89652d",
+      "reason": "Object, name and read number, as before."
+    },
+    "internal/app/tag_pages.go:*App.resolveSidebarTag": {
+      "kind": "execution",
+      "digest": "876dbf1b68b9b022ce2af94cceff44da47d698fe1dcacc5fe893e440380157f1",
+      "reason": "The row, the current page and the refusal while closing are those of the code it replaces. The preparation is the tag package's; the host carries the row so that the cursor moves in the same receipt. It changes nothing except the hand-over of unfinished input, as before."
+    },
+    "internal/app/tag_pages.go:*page.savedInputs": {
+      "kind": "execution",
+      "digest": "642355d30750917020d0bda2e4898fcf9c9bf570f65dd3af545d0d1b28bbcbdb",
+      "reason": "Only its file changed name; the saved text of a tag page is its name."
+    },
+    "internal/app/tag_pages.go:*page.savedSearchText": {
+      "kind": "execution",
+      "digest": "345d5e7b01456c24c8f1950aadb4acd315dd11693c9fb3a3c6fdb969e042fd76",
+      "reason": "Returns the name from the tag state for a tag page and the search text for others, as before."
+    },
+    "internal/app/tag_pages.go:*page.showTag": {
+      "kind": "execution",
+      "digest": "760cd6873878a10855a38bea62d6cd5232ab466767345f4dfc0ceaed96292624",
+      "reason": "Sets the object and the name together, and the search field to the name. Used for a page that is being created or filled, never for one that shows another tag."
+    },
+    "internal/app/tag_pages.go:*page.shownTag": {
+      "kind": "execution",
+      "digest": "051a0e198f2ee6bcd593d033a5f3ef6b9caa38b8693196abc47dd6624e0603a8",
+      "reason": "Reads the name and the object as one target."
+    },
+    "internal/app/tag_pages.go:newTagHost": {
+      "kind": "execution",
+      "digest": "51e4860d51e730e667b04bca84ab53d7d1857efca1cc16cffbd24f282e958b78",
+      "reason": "Fixes the page the command starts from, its location, and whether it is in front, when the command is prepared. It only reads."
+    },
+    "internal/app/tag_pages.go:opensTag": {
+      "kind": "execution",
+      "digest": "d9525e4ac142b3c649cde2ae9e042d21c3e9809bc65a79076610cffbb93c3bc7",
+      "reason": "Finds the command that opens this page. The page is released when the command ends, so a finished one is never found. It only reads."
+    },
+    "internal/app/tag_pages.go:tagHost.Create": {
+      "kind": "execution",
+      "digest": "cf357aed127fdf1be45587e5fef1e7937ea6ca9b67fb28c8092f7ab213e8b5d4",
+      "reason": "Prepares the binding first and then a page outside the window with the target. Nothing in the window changes."
+    },
+    "internal/app/tag_pages.go:tagHost.Find": {
+      "kind": "execution",
+      "digest": "fa913b9b28daf296c381f4748016a223913249e870dd46998972c217f449a0ff",
+      "reason": "Same location, kind, name and object as the search it replaces. It only reads."
+    },
+    "internal/app/tag_pages.go:tagHost.Leave": {
+      "kind": "execution",
+      "digest": "7add2512f62493de75814a07b9db93dd2d1ec4693fbcfc6100add89c0e0a5a40",
+      "reason": "Hands over unfinished input unless the page to show is the one the command came from, as before."
+    },
+    "internal/app/tag_pages.go:tagHost.Object": {
+      "kind": "execution",
+      "digest": "f6e0a96434ea5938ff05b072fb5d1542f0c8d9e323304fe635ab849e9eec2f32",
+      "reason": "First tag of that name in the owner's list, its object ID or else its ID, as before. It only reads."
+    },
+    "internal/app/tag_pages.go:tagHost.Open": {
+      "kind": "execution",
+      "digest": "f80a405e97d63a8dcfc14e44f3b96b280358d8e36a3abfb3ecb53b068e1878e2",
+      "reason": "The page is prepared before anything is stopped, and installed only inside the commit under the starting page's live guard. The sidebar's cursor is reported in the same receipt. Jobs are stopped only when the page comes to the front, as before."
+    },
+    "internal/app/tag_pages.go:tagHost.Read": {
+      "kind": "execution",
+      "digest": "28f84e5651d9709571cc2c3b662878cf65e1f58315f10e5113d16314f4896d84",
+      "reason": "Starts the shared page read under the command's binding, for a page Open has added."
+    },
+    "internal/app/tag_pages.go:tagHost.Source": {
+      "kind": "execution",
+      "digest": "38ed550f03bb1caf50f4267beebcfce7e72a3b784604eab634cfc8a01f567993",
+      "reason": "Refuses a missing page and an unavailable repository, then describes the page with its live guard. It only reads."
+    },
+    "internal/app/tag_pages.go:tagPage.Guard": {
+      "kind": "execution",
+      "digest": "6d5c314843b1a382b58795dfa0d51a47c6db624da8a0fc36a92350ef3b16ebcf",
+      "reason": "Empty when the repository is unavailable or either page has changed location, otherwise the live guard of the page. The target is compared by the tag package. Together these are the conditions of tagReadGuard."
+    },
+    "internal/app/tag_pages.go:tagPage.Target": {
+      "kind": "execution",
+      "digest": "28e2f73767b4bc53a52d435ad2c9542ed656fff045f344065e87d7b96be44b16",
+      "reason": "Empty for a page that is no longer a tag page, so it matches no target."
+    },
+    "internal/app/tag_pages.go:tagUIState": {
+      "kind": "execution",
+      "digest": "eed6aa0d2aab09c821b4cb5f3874c96585fc60316e26eb80fbd9a781f2023880",
+      "reason": "Reads target, content and the command still reading the page. The published fields are unchanged."
+    },
+    "internal/feature/about/link.go:*link.Start": {
+      "kind": "execution",
+      "digest": "3afaac4ac8252ea6332c8f5974f088ede79a82e83895a7ef7abe68ccea39c3ac",
+      "reason": "Returns the target that Target returned. The command has no guard, binding or anything to release."
+    },
+    "internal/feature/tag/content.go:Content.Info": {
+      "kind": "execution",
+      "digest": "bff15d19f8fe9d1389f266c8dd34138316d5c079f6919dd22421ee5771f83bc0",
+      "reason": "Returns a copy of plain values."
+    },
+    "internal/feature/tag/content.go:Content.Label": {
+      "kind": "execution",
+      "digest": "1feca45d03ec26b78073dc21b90b8cc70ae08dcde0521c814aa548a0ce0087a9",
+      "reason": "Names the type of a raw object. It only reads."
+    },
+    "internal/feature/tag/content.go:Content.Loaded": {
+      "kind": "execution",
+      "digest": "67b395b18a3924c8fac9147a9feea0a0a619a1b1561b359089e6444e0e4551bd",
+      "reason": "Tells content that was read from none. It only reads."
+    },
+    "internal/feature/tag/content.go:Content.Object": {
+      "kind": "execution",
+      "digest": "64365b2fc63d34dd8638bbb5bf370dc34ebe4845ff30bd2f17952ae9d698262b",
+      "reason": "Builds a new value with the fields the receipt had, and none before loading. The message of the tag is not among them."
+    },
+    "internal/feature/tag/content.go:Content.Raw": {
+      "kind": "execution",
+      "digest": "2662cc93fd97a61ec20db008e58edaf8ebdd633dd08f5e316fb72c0f2f0586be",
+      "reason": "Same conditions as the view it was taken from. It only reads."
+    },
+    "internal/feature/tag/content.go:Content.Shows": {
+      "kind": "execution",
+      "digest": "d797845dbb79bdf9692d729d16d70d00c6b03a0383eebd4ec69ba11c01ab90aa",
+      "reason": "Loaded, same object regardless of case, same name: the conditions the page used."
+    },
+    "internal/feature/tag/content.go:Content.TagID": {
+      "kind": "execution",
+      "digest": "de3ae22436643d11482898fa71044618a109695f261efa3ac119e32ad64933bf",
+      "reason": "Refuses unread content and a lightweight tag, otherwise the tag object's ID."
+    },
+    "internal/feature/tag/content.go:Content.TargetID": {
+      "kind": "execution",
+      "digest": "c1510ecd53bc7799cfc09861df9793dc0c01976fe56ba7ab0dab50c9ceafca1c",
+      "reason": "Refuses unread content, otherwise the target's ID."
+    },
+    "internal/feature/tag/content.go:ContentOf": {
+      "kind": "execution",
+      "digest": "da417d67103b43158b303010814350d6459af65c1303f99ab12b419fc5f2fbee",
+      "reason": "Builds loaded content that carries the name the page was opened by. The argument is a copy."
+    },
+    "internal/feature/tag/content.go:Read": {
+      "kind": "execution",
+      "digest": "862f72016fd3106c2a2d9969df58f4380bfc4bbf844b6e985698f1fe3989af21",
+      "reason": "Reads the fixed object, not the name. A failed read returns no content."
+    },
+    "internal/feature/tag/content.go:Summarize": {
+      "kind": "execution",
+      "digest": "361a47c290effb49b42d388305e36e6dcb646356df49d10dbf9896cf9534220f",
+      "reason": "Builds the published state from its arguments, with the same fields as before."
+    },
+    "internal/feature/tag/content.go:taggerLabel": {
+      "kind": "execution",
+      "digest": "caefaaba68c3cf4addbea09fd15843276d9caaff61f6c2c890a587a74a474389",
+      "reason": "Moved unchanged. It formats text."
+    },
+    "internal/feature/tag/open.go:*Open.Apply": {
+      "kind": "execution",
+      "digest": "db4bd41121393ac8660cf4398f962ffd23e00932b2ffa757517384cefbb9f7bf",
+      "reason": "Checks again that the starting page and, for an open page, its target are the same, then reports one effect through the host. Only a page that was added is read. An open page keeps its own read and is not read again."
+    },
+    "internal/feature/tag/open.go:*Open.Loaded": {
+      "kind": "execution",
+      "digest": "65f05faa3b70b7d014961c50015863891611f335af8d37075f3f24be4001024d",
+      "reason": "Describes the object before and after with the page's owner. It changes nothing; the host commits it."
+    },
+    "internal/feature/tag/open.go:*Open.Page": {
+      "kind": "execution",
+      "digest": "e25633b221ac8aee460ddfadd2bd2f3369d95cf55cdf70a040685815a8700915",
+      "reason": "Returns the page being opened, nil after the command. It only reads."
+    },
+    "internal/feature/tag/open.go:*Open.Start": {
+      "kind": "execution",
+      "digest": "effc20d3dcb36ee1423a9d815ecb048008362c7a2b1f2e873db7c7e66aa40dfc",
+      "reason": "Creates the page only when none is open, and fixes the guard and target. The page is let go when the command ends. A failure leaves the window as it was."
+    },
+    "internal/feature/tag/open.go:*Open.TaskGuard": {
+      "kind": "execution",
+      "digest": "820c2c63cc136b33358d93c9da2e2d966866931176f61d079d2caa11284e25a1",
+      "reason": "The page's live guard with the read's number, or an empty one once the page is gone or shows another target, which matches nothing."
+    },
+    "internal/feature/tag/open.go:*Open.live": {
+      "kind": "execution",
+      "digest": "2a72b665d204cb693cd2322b2ab42bc41b216175598e3cdb8913e604e979e733",
+      "reason": "Empty without a page or with another target, otherwise the page's own guard. It only reads."
+    },
+    "internal/feature/tag/open.go:Feature": {
+      "kind": "execution",
+      "digest": "c370be0e8dac6d7dc27464d792420b61e56df1fa9036d09f392d951bd4de5b18",
+      "reason": "One command with the parameters, admission, availability, state and result it had in the application's table, and the saved reading position."
+    },
+    "internal/feature/tag/open.go:Prepare": {
+      "kind": "execution",
+      "digest": "9af198fdfd9a58ce4ee2119e62cb0dfec95de86a2f1876b2c1ebb62f9067f39d",
+      "reason": "Same checks in the same order as before: worktree, object, expected object, window. The object is fixed here. Unfinished input is handed over last and only when the page comes to the front."
+    },
+    "internal/feature/tag/open.go:prepareOpen": {
+      "kind": "execution",
+      "digest": "50ed4e5c6c7c638ec99cf33e54c29f3b309fcd7635c354949085a1df227e477c",
+      "reason": "Returns a plain nil with an error, so that no half-made intent is taken for a command."
+    },
+    "internal/feature/tag/state.go:Restore": {
+      "kind": "execution",
+      "digest": "5f9dcfb3afbc33f0ac0c2f867e50edc45425ab9e3111955019a5c7a70536f271",
+      "reason": "Reads the two saved numbers. The name is not here because it shares a field with other pages."
+    },
+    "internal/feature/tag/state.go:State.Moved": {
+      "kind": "execution",
+      "digest": "93a70bd39706f15d9f22e22ea73c4c45bd6645c9ca8f4667460de04950244b82",
+      "reason": "It only reads."
+    },
+    "internal/feature/tag/state.go:State.MovedTo": {
+      "kind": "execution",
+      "digest": "a95479feb0e0ecae92b059404240a8f37fe670f8d17591a0ccfc34c1551b563d",
+      "reason": "Returns a copy with the position and one more move."
+    },
+    "internal/feature/tag/state.go:State.Name": {
+      "kind": "execution",
+      "digest": "6544105ccbbbacb7089e51f7d7a7a63f948c7dd54cea903f3e5c4d793d6e369a",
+      "reason": "It only reads."
+    },
+    "internal/feature/tag/state.go:State.Reading": {
+      "kind": "execution",
+      "digest": "8aa4271eff933cbedee4cfebf2f2a9ef81a32bfee0b50fc152e905124169ead1",
+      "reason": "It only reads."
+    },
+    "internal/feature/tag/state.go:State.Save": {
+      "kind": "execution",
+      "digest": "a988f037cdf33703cbc3fc7b930604277730c6317f46d3f73d26bf17d02609bf",
+      "reason": "Writes the two numbers that were saved before, omitted when zero."
+    },
+    "internal/feature/tag/state.go:State.WithName": {
+      "kind": "execution",
+      "digest": "2971fcad28d42c224c635bfd4ca2c81048a2cfb71924cc87c49848e16f695b52",
+      "reason": "Returns a copy with another name."
+    },
+    "internal/feature/tag/state.go:State.WithReading": {
+      "kind": "execution",
+      "digest": "2a14fa4b1a3b4397ddbb3975fd4f334e657f45b89ed25ab20572e47a54578713",
+      "reason": "Returns a copy with the position and the same count of moves."
+    },
+    "internal/feature/tag/view.go:View": {
+      "kind": "execution",
+      "digest": "201c411bdec3ce4c3310ac62142be65c3b7e0896a6c13acef742a9d35dba4604",
+      "reason": "Fixes the arguments of each control when the page is described. It shows content only of the target, and returns the commands without running them."
     }
   },
   "commands": {
@@ -17795,8 +18015,8 @@
     },
     "tag.open": {
       "route": "dedicated",
-      "reason": "Dedicated intent/publication dispatch; see existing feature-state contracts. Does not imply universal Undo or composability. G2b1逐项核对：tag.open显式关联tag，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：tag.open准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 G2c1逐项核对：openUserTag菜单不再自行创建userOperation根；正式处理/参数/状态保存保持，外层记录桥G2c2和UI结构H仍待完成。 H13：侧栏/导航/共享菜单冻结真实原对象OID与page，旧openUserTag旁路已删；真实原根读取与取消保持。 H20：固定object/name的正式task发布tag.loaded；失败补真实body.failed而非只统计调用，迟到/关闭/换源拒写；独立恢复专口不重放。 G2b2b逐项核对：tag.open直接绑定tag正式路线；可用base、主要状态workspace、实际结果repository，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "tag",
+      "reason": "Dedicated intent/publication dispatch; see existing feature-state contracts. Does not imply universal Undo or composability. G2b1逐项核对：tag.open显式关联tag，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：tag.open准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 G2c1逐项核对：openUserTag菜单不再自行创建userOperation根；正式处理/参数/状态保存保持，外层记录桥G2c2和UI结构H仍待完成。 H13：侧栏/导航/共享菜单冻结真实原对象OID与page，旧openUserTag旁路已删；真实原根读取与取消保持。 H20：固定object/name的正式task发布tag.loaded；失败补真实body.failed而非只统计调用，迟到/关闭/换源拒写；独立恢复专口不重放。 G2b2b逐项核对：tag.open直接绑定tag正式路线；可用base、主要状态workspace、实际结果repository，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The command is declared and prepared in internal/feature/tag and registered by its package. Its admission, availability, state, result, parameters and place in the list are the same.",
+      "handler": "feature:tag.open",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "base",

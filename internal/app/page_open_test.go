@@ -146,7 +146,7 @@ func TestPageOpenRepeatAfterTagFailureOrCancel(t *testing.T) {
 					t.Fatal("missing tag failure receipt", done)
 				}
 			}
-			if done.Status != mode || len(done.Receipts) != expectedReceipts || dest.tag != nil {
+			if done.Status != mode || len(done.Receipts) != expectedReceipts || dest.tagContent.Loaded() {
 				t.Fatal("terminal tag read changed its published prefix", done)
 			}
 			assertReuse()

@@ -7,6 +7,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
+	"xggit/internal/pageview"
 	"xggit/internal/stdwidgets"
 
 	"github.com/egoist/mygo/ui"
@@ -30,7 +31,7 @@ func TestPageTopCommandPreservesSelectedTargetsAndStoresReadingPosition(t *testi
 			q.restoreSearchPosition(beyond)
 			q.blame.MoveTo(beyond)
 			q.restoreFilesPosition(beyond, "other.txt")
-			q.tagX, q.tagY = 8, 90
+			q.tag = q.tag.WithReading(pageview.Reading{X: 8, Y: 90})
 			if q.todo != nil {
 				q.todo.Selected, q.todo.ListScroll, q.todo.FindReveal = "selected", 150, 30
 			}
@@ -47,7 +48,7 @@ func TestPageTopCommandPreservesSelectedTargetsAndStoresReadingPosition(t *testi
 			case "todo":
 				ok = q.todo.Selected == "selected" && q.todo.ListScroll == 0 && q.todo.FindReveal == 0
 			case "tag":
-				ok = q.tagY == 0 && q.tagX == 8
+				ok = q.tag.Reading() == pageview.Reading{X: 8}
 			}
 			if !ok {
 				t.Fatal("wrong saved position or changed selection", saved.Reading)

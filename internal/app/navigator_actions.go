@@ -255,7 +255,7 @@ func (a *App) rememberLoadedReadingPage(p *page) {
 		if p.primaryJob.Busy || p.detailJob.Busy || p.primaryJob.Err != "" || p.detailJob.Err != "" {
 			return
 		}
-		if p.kind == pagekind.Tag && p.tag == nil {
+		if p.kind == pagekind.Tag && !p.tagContent.Loaded() {
 			return
 		}
 		if (p.kind == pagekind.File || p.kind == pagekind.Revision) && len(p.commits) == 0 && !p.primaryJob.Completed {

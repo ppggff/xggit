@@ -211,7 +211,7 @@
 | sidebar.navigate | sidebar | foreground | none | workspace-modal | workspace | repository |
 | stash.open | read-lifecycle | explicit-or-foreground | none | base | workspace | repository |
 | submodule.open | read-lifecycle | explicit-or-foreground | none | base | workspace | repository |
-| tag.open | tag | resolved-target | none | base | workspace | repository |
+| tag.open | feature:tag.open | resolved-target | none | base | workspace | repository |
 | task.cancel | cancel | resolved-target | none | any-task | task-lifetime | cancel |
 | theme.apply | auxiliary | resolved-target | none | theme-edit | theme | theme |
 | theme.cancel | auxiliary | resolved-target | none | theme-edit | theme | theme |

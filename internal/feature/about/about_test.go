@@ -33,7 +33,11 @@ func newHost() *fakeHost {
 
 func run(t *testing.T, h *fakeHost, intent feature.Intent[Host]) (*cmdkernel.Execution, error) {
 	t.Helper()
-	k, err := cmdkernel.New(t.Context(), cmdkernel.Start{ExecutionID: "1", CommandID: "about.link", Target: intent.Target()})
+	start, err := intent.Start(h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	k, err := cmdkernel.New(t.Context(), cmdkernel.Start{ExecutionID: "1", CommandID: "about.link", Target: start.Target})
 	if err != nil {
 		t.Fatal(err)
 	}

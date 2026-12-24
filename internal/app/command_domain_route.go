@@ -42,6 +42,20 @@ func featureOwned(id string) bool {
 	return ok && d.handler == featureHandler(id)
 }
 
+// featureAlone reports a feature's command that needs no repository, so it
+// leaves the pages and their undo alone.
+func featureAlone(id string) bool {
+	d, ok := findCommand(id)
+	return ok && !d.repository && featureOwned(id)
+}
+
+// readsInBackground reports a feature's command that says what its results
+// still belong to.
+func readsInBackground(e *cmdexec.Execution) bool {
+	_, ok := cmdexec.IntentAs[feature.Reader](e)
+	return ok
+}
+
 // registeredFeature is a feature bound to the application. Its commands run
 // through the same routes as the application's own.
 type registeredFeature struct {
@@ -63,7 +77,7 @@ type featureCommand struct {
 }
 
 func (c featureCommand) command() commandDefinition {
-	return commandDefinition{handler: featureHandler(c.ID), contract: contract(c.Availability, c.State, c.Result), admission: c.Admission, undo: undoNone, UICommandSpec: UICommandSpec{ID: c.ID, Title: c.Title, Parameters: c.Parameters}, repository: c.Needs != feature.NeedsNothing, page: c.Needs == feature.NeedsPage, action: c.Action}
+	return commandDefinition{handler: featureHandler(c.ID), contract: contract(c.Availability, c.State, c.Result), admission: c.Admission, undo: undoNone, async: c.Async, UICommandSpec: UICommandSpec{ID: c.ID, Title: c.Title, Parameters: c.Parameters}, repository: c.Needs != feature.NeedsNothing, page: c.Needs == feature.NeedsPage, action: c.Action}
 }
 
 func featureHandler(id string) commandHandler { return commandHandler("feature:" + id) }
@@ -98,20 +112,33 @@ func bindFeature[H feature.Host](f feature.Feature[H], host func(availabilityCon
 			if intent == nil {
 				return nil, fmt.Errorf("missing formal target: %s", req.ID)
 			}
-			return &preparedCommand{
-				start: func(result cmdexec.Result) (*cmdexec.Execution, error) {
-					k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: intent.Target()})
-					if err != nil {
-						return nil, err
-					}
-					return cmdexec.New(result, k, intent), nil
-				},
-				apply:      func(_ *App, e *cmdexec.Execution) error { return intent.Apply(h, e) },
-				invocation: commandInvocation{applicationControl: d.ApplicationControl},
-			}, nil
+			invocation := commandInvocation{applicationControl: d.ApplicationControl}
+			if d.Needs != feature.NeedsNothing {
+				invocation.owner = target.owner
+			}
+			return prepareFeatureIntent(h, intent, invocation), nil
 		}}})
 	}
 	return out
+}
+
+func prepareFeatureIntent[H feature.Host](h H, intent feature.Intent[H], invocation commandInvocation) *preparedCommand {
+	return &preparedCommand{
+		start: func(result cmdexec.Result) (*cmdexec.Execution, error) {
+			v, err := intent.Start(h)
+			if err != nil {
+				return nil, err
+			}
+			k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: v.Target, Guard: v.Guard, Binding: v.Binding})
+			if err != nil {
+				return nil, err
+			}
+			k.OnTerminal = v.Release
+			return cmdexec.New(result, k, intent), nil
+		},
+		apply:      func(_ *App, e *cmdexec.Execution) error { return intent.Apply(h, e) },
+		invocation: invocation,
+	}
 }
 
 // commandTarget is what a feature's command acts on: the page or repository its

@@ -350,8 +350,8 @@ func TestRecentCompareSearchWorkspaceRestoreDoesNotReplay(t *testing.T) {
 			if kind == "source" && (q.currentPath != "other.txt" || !q.hasSource() || q.mode != 1) {
 				t.Fatal("source restore")
 			}
-			if kind == "tag" && (q.tag == nil || q.tag.OID != v.PageTarget.Revision || q.tag.Name != v.PageTarget.Name) {
-				t.Fatal("tag restore changed frozen object", q.tag)
+			if kind == "tag" && (!q.tagContent.Loaded() || q.tagContent.Info().OID != v.PageTarget.Revision || q.tagContent.Info().Name != v.PageTarget.Name) {
+				t.Fatal("tag restore changed frozen object", q.tagContent)
 			}
 		})
 	}

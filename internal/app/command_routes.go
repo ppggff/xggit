@@ -130,7 +130,6 @@ func buildFormalCommandRoutes() map[commandHandler]commandRoute {
 		handleReadLifecycle: {results: []feature.ResultID{feature.ResultReading, feature.ResultRepository, feature.ResultCatalog, feature.ResultSelection}, accepts: readLifecycleCommand, prepare: prepareLifecycleCommand, candidate: true},
 		handleWorkspace:     candidateCommandRoute(typedCommandRoute(workspaceCommand, []feature.ResultID{feature.ResultRepository}, (*App).resolveWorkspace, (*App).newWorkspaceExecution, (*App).applyWorkspace, func(v *workspaceIntent, _ cmdexec.Args) commandInvocation { return commandInvocation{owner: v.owner} })),
 		handleCancel:        {results: []feature.ResultID{feature.ResultCancel}, accepts: commandIDs("task.cancel", "page.cancel", "diagnostics.cancel", "updates.cancel"), prepare: prepareCancelCommand},
-		handleTag:           argumentCommandRoute(commandIDs("tag.open"), []feature.ResultID{feature.ResultRepository}, (*App).resolveTagIntent, (*App).newTagExecution, (*App).applyTagOpen, func(v *tagOpenIntent, _ cmdexec.Args) commandInvocation { return commandInvocation{owner: v.owner} }),
 		handleFilesFilter: requestCommandRoute(commandIDs("files.filter"), []feature.ResultID{feature.ResultReading},
 			(*App).resolveFilesFilter, (*App).newFilesViewExecution, (*App).applyFilesView,
 			func(v *filesViewIntent, _ filesFilterRequest) commandInvocation {
@@ -345,12 +344,12 @@ func prepareSidebarCommand(a *App, req UICommandRequest, args cmdexec.Args) (*pr
 	if locate != nil {
 		return prepareTypedCommand(a, locate, (*App).newHistoryLocationExecution, (*App).applyHistoryLocation, commandInvocation{owner: locate.owner, action: "locate"})
 	}
-	tag, err := a.resolveSidebarTag(args)
+	from, opening, owner, err := a.resolveSidebarTag(args)
 	if err != nil {
 		return nil, err
 	}
-	if tag != nil {
-		return prepareTypedCommand(a, tag, (*App).newTagExecution, (*App).applyTagOpen, commandInvocation{owner: tag.owner, action: "open-tag"})
+	if opening != nil {
+		return prepareFeatureIntent(from, opening, commandInvocation{owner: owner, action: "open-tag"}), nil
 	}
 	lifecycle, err := a.resolveSidebarPageCreation(args)
 	if err != nil {

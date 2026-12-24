@@ -289,16 +289,13 @@ func savedField(pkg *types.Package, owner, name string) bool {
 		if p, ok := at.Underlying().(*types.Pointer); ok {
 			at = p.Elem()
 		}
-		st, ok := at.Underlying().(*types.Struct)
+		// A feature's saved form is embedded, so its fields are promoted.
+		o, _, _ := types.LookupFieldOrMethod(at, true, pkg, part)
+		field, ok := o.(*types.Var)
 		if !ok {
 			return false
 		}
-		fields := slices.Collect(st.Fields())
-		i := slices.IndexFunc(fields, func(v *types.Var) bool { return v.Name() == part })
-		if i < 0 {
-			return false
-		}
-		at = fields[i].Type()
+		at = field.Type()
 	}
 	return true
 }

@@ -32,7 +32,7 @@ var executionLookups = map[string]string{
 	"sequenceOwnerOf":  "internal/app/command_sequence_model.go",
 	"sharedProfileOf":  "internal/app/shared_profile_commands.go",
 	"sidebarOf":        "internal/app/sidebar_commands.go",
-	"tagOf":            "internal/app/tag_open_execution.go",
+	"tagOf":            "internal/app/tag_pages.go",
 	"themeImportOf":    "internal/app/theme_file_commands.go",
 	"undoOf":           "internal/app/undo_commands.go",
 	"undoProjectionOf": "internal/app/undo_receipts.go",
@@ -52,7 +52,10 @@ var executionAttachers = []string{
 	"internal/app/undo_receipts.go:prepareUndoProjection",
 }
 
-var executionLookup = regexp.MustCompile(`^\{\s*return cmdexec\.ValueOf\[\w+\]\(e\)\s*\}$`)
+// Where a feature's own guard of its background reads is found.
+var executionReaders = []string{"internal/app/history_location_execution.go:typedTaskGuard", "internal/app/command_domain_route.go:readsInBackground"}
+
+var executionLookup = regexp.MustCompile(`^\{\s*return cmdexec\.ValueOf\[[\w.]+\]\(e\)\s*\}$`)
 
 const sequenceOwnerLookup = "{\n\tif v := cmdexec.ValueOf[sequenceParent](e); v != nil {\n\t\treturn v.run\n\t}\n\treturn nil\n}"
 
@@ -95,7 +98,7 @@ func executionValueSource(r *Report, rel string, file *ast.File) {
 			switch v := n.(type) {
 			case *ast.SelectorExpr:
 				text := nodePublicationText(v)
-				if text == "cmdexec.ValueOf" || text == "cmdexec.IntentAs" && rel+":"+name != "internal/app/history_location_execution.go:typedTaskGuard" {
+				if text == "cmdexec.ValueOf" || text == "cmdexec.IntentAs" && !slices.Contains(executionReaders, rel+":"+name) {
 					r.Violations = append(r.Violations, "execution value read outside its lookup: "+rel+":"+name)
 				}
 				if (text == "cmdexec.Detach" || v.Sel.Name == "Attach") && !slices.Contains(executionAttachers, rel+":"+name) {

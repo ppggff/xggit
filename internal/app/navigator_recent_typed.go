@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/tag"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 	"xggit/internal/readtarget"
@@ -48,7 +49,9 @@ func reviveTag(t *navPageTarget) (*navPageTarget, string) {
 	if !fixedFileRevision(t.Revision) || t.Name == "" || strings.ContainsRune(t.Name, 0) {
 		return nil, "最近页面的版本或路径无效"
 	}
-	return buildPageTarget(&page{tagName: t.Name, pageState: pageState{kind: pagekind.Tag, sourceRev: t.Revision}}), ""
+	p := &page{pageState: pageState{kind: pagekind.Tag}}
+	p.showTag(tag.Target{Name: t.Name, Object: t.Revision})
+	return buildPageTarget(p), ""
 }
 func reviveComparison(t *navPageTarget) (*navPageTarget, string) {
 	if t.Comparison == nil {
@@ -179,14 +182,15 @@ func (*App) reopenRevision(ctx context.Context, r *gitread.Repo, t *navPageTarge
 func (*App) reopenTag(ctx context.Context, r *gitread.Repo, t *navPageTarget, _ recentHistoryPolicy) (func(*page), error) {
 	// The name is a display label. The saved object remains the target even
 	// when that reference has moved or disappeared since the page closed.
-	info, err := r.TagInfo(ctx, t.Revision)
+	target := tag.Target{Name: t.Name, Object: t.Revision}
+	content, err := tag.Read(ctx, r, target)
 	if err != nil {
 		return nil, err
 	}
-	info.Name = t.Name
 	return func(p *page) {
-		p.pageState, p.tag = p.withTitle("Tag · "+refLabel(t.Name)).withRevision(t.Revision), &info
-		p.nameTag(t.Name)
+		p.pageState = p.withTitle("Tag · " + refLabel(t.Name))
+		p.showTag(target)
+		p.tagContent = content
 	}, nil
 }
 

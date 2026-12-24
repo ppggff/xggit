@@ -288,7 +288,7 @@ page.recordHistoryVisit history state - 2
 page.relatedOrigin history state RelatedOrigin 1
 page.requestedQuery history state RequestedQuery 1
 page.commandInstance page runtime - 4
-page.primaryJob page runtime - 47
+page.primaryJob page runtime - 46
 page.loadingSnapshot page runtime - 1
 page.observation page runtime - 3
 page.primary page runtime - 9
@@ -323,12 +323,9 @@ page.sideRevealSerial sidebar runtime - 0
 page.referenceKey sidebar state - 2
 page.scopeRefs sidebar state - 0
 page.sideCursor sidebar state - 4
-page.tag tag content - 1
-page.tagName tag state SearchText,Inputs.Text 2
-page.tagReadingVersion tag runtime - 2
+page.tag tag state SearchText,Inputs.Text,Reading.TagX,Reading.TagY 3
+page.tagContent tag content - 1
 page.tagSource tag runtime - 0
-page.tagX tag runtime Reading.TagX 2
-page.tagY tag runtime Reading.TagY 2
 pageState.commit page state Commit 0
 pageState.currentPath page state CurrentPath 0
 pageState.file page state - 0
@@ -336,7 +333,7 @@ pageState.mode page state Mode 0
 pageState.preview page state Preview 0
 pageState.ReadingTarget page state Comparison,Scope,Side,SinglePath 18
 pageState.sourcePath page state - 0
-pageState.sourceRev page state SourceRev 3
+pageState.sourceRev page state SourceRev 2
 pageState.id page state PageID 1
 pageState.kind page state Kind 6
 pageState.onlyFile page state OnlyFile 1

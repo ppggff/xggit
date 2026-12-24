@@ -8,6 +8,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/gitread"
 )
 
 // Host is what every feature may ask of the application. A feature that needs
@@ -37,6 +38,7 @@ type Definition struct {
 	Availability       AvailabilityID
 	State              StateID
 	Result             ResultID
+	Async              bool // ends after its request, so it needs a window
 	ApplicationControl bool
 }
 
@@ -67,10 +69,25 @@ type Question struct {
 	Arguments json.RawMessage
 }
 
-// Intent is one admitted command: the target its receipts name, and its work.
+// Intent is one admitted command. The application begins it with Start and then
+// lets it Apply its work.
 type Intent[H Host] interface {
-	Target() cmdkernel.Target
+	Start(H) (Start, error)
 	Apply(H, *cmdexec.Execution) error
+}
+
+// Start is what a command begins with.
+type Start struct {
+	Target  cmdkernel.Target // what its receipts name
+	Guard   cmdkernel.Guard  // what has to stay unchanged
+	Binding *gitread.Binding // the source its reads use, if it reads
+	Release func()           // drops what the intent holds once the command ends
+}
+
+// Reader is an intent whose command goes on reading after Apply. Before a
+// result is installed, TaskGuard describes what it still belongs to.
+type Reader interface {
+	TaskGuard(generation uint64) cmdkernel.Guard
 }
 
 // Command joins a definition with the way the feature prepares it. The

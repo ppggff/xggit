@@ -19,8 +19,8 @@ var pageReads = map[string]struct {
 	prepare, start, current, publish, install, field string
 	target                                           []string
 }{
-	"internal/app/tag_read_result.go": {"prepareTagRead", "beginTagRead", "tagReadCurrent", "publishTagResult", "", "tag",
-		[]string{"sameReadRepository(p.repo, plan.repo)", "p.kind == pagekind.Tag", "p.sourceRev == plan.object", "p.tagName == plan.name"}},
+	"internal/app/tag_read_result.go": {"prepareTagRead", "beginTagRead", "tagReadCurrent", "publishTagResult", "", "tagContent",
+		[]string{"sameReadRepository(p.repo, plan.repo)", "p.kind == pagekind.Tag", "p.shownTag() == plan.target"}},
 	"internal/app/blame_result.go": {"beginBlameRead", "beginBlameRead", "blameReadCurrent", "publishBlameResult", "showBlame", "",
 		[]string{"(plan.execution != nil || plan.next.Unverified)", "p.kind == pagekind.Blame", "sameReadRepository(p.repo, plan.repo)", "p.sourceRev == plan.next.Revision", "p.currentPath == plan.next.Path"}},
 	"internal/app/search_read_result.go": {"prepareSearchRead", "beginSearchRead", "searchReadCurrent", "publishSearchResult", "installSearchResult", "",
@@ -91,7 +91,7 @@ func pageReadSource(r *Report, rel string, file *ast.File) {
 				"newPageRead": {"owner: s, page: p, repo: p.repo, slot: slot, guard: a.historyOwnerGuard(s, p), execution: e"},
 				"start":       {"previous := r.slot.Seq", "a.runTask(r.execution, parent, r.slot, location, operation, r.resources, cmdkernel.DiscardCanceledRead, work)", "if r.slot.Seq == previous {", "r.generation, r.task = r.slot.Seq, r.slot.Command"},
 				"discard":     {"if r.generation == 0 || r.slot.Seq != r.generation {"},
-				"publish":     {"if r.execution == nil {", "if !ready {", "e, guard := r.execution, r.task.Kernel.Guard", "Before: cmdkernel.Target{Owner: guard.Owner,", "After: cmdkernel.Target{Owner: guard.Owner,", "r.task.Kernel.Commit(guard,"},
+				"publish":     {"if r.execution == nil {", "if !ready {", "e, guard := r.execution, r.task.Kernel.Guard", "Before: cmdkernel.Target{Owner: guard.Owner,", "After: cmdkernel.Target{Owner: guard.Owner,", "effects, live := []cmdkernel.Effect{fact}, guard", "effects, live = v.opened, v.live", "r.task.Kernel.Commit(live, effects, "},
 			}[name] {
 				if !strings.Contains(nodePublicationText(fn.Body), guard) {
 					issue("guard missing " + name + ": " + guard)

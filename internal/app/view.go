@@ -186,8 +186,8 @@ func historyScope(s *session, locale ...string) (string, string) {
 			label = fmt.Sprintf(t("精确提交集 · %d"), len(p.query.Exact))
 		case p.kind == pagekind.Working:
 			label = t("未提交") + " · " + t(worktreeCommentScopeLabel(p.Scope))
-		case p.rawGitObject():
-			label = t(p.objectLabel())
+		case p.kind == pagekind.Tag && p.tagContent.Raw():
+			label = t(p.tagContent.Label())
 		}
 		target := p.sourceRev
 		if (p.kind == pagekind.File || target == "") && len(p.query.Tips) == 1 {

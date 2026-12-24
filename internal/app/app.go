@@ -27,6 +27,7 @@ import (
 	"xggit/internal/durablefile"
 	"xggit/internal/feature/about"
 	"xggit/internal/feature/sidebar"
+	"xggit/internal/feature/tag"
 	"xggit/internal/filebodyui"
 	"xggit/internal/filebodyview"
 	"xggit/internal/filelist"
@@ -406,10 +407,8 @@ type page struct {
 
 	raw                            []byte
 	module                         *gitread.SubmoduleInfo
-	tag                            *gitread.TagInfo
-	tagName                        string // Kept as the search text of a saved tag page.
-	tagX, tagY                     float32
-	tagReadingVersion              uint64
+	tag                            tag.State
+	tagContent                     tag.Content
 	tagSource                      pageSource[pageui.Source]
 	largeFile                      bool
 	fileSize                       int64

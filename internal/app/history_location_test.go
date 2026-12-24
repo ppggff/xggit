@@ -205,8 +205,8 @@ func TestTagPageKeepsItsNameWhenItsSearchTextChanges(t *testing.T) {
 		t.Fatal(done)
 	}
 	p := s.current()
-	if p.kind != "tag" || p.tagName != name {
-		t.Fatal(p.kind, p.tagName)
+	if p.kind != "tag" || p.tag.Name() != name {
+		t.Fatal(p.kind, p.tag.Name())
 	}
 	r = a.ExecuteUICommand(a.pageCommandRequest("history.search", `{"kind":"ref","query":"refs/heads/location","page":"`+p.id+`"}`))
 	if done := finishHistorySelection(t, a, q, r); done.Status != "completed" || p.draft.Text() != "refs/heads/location" {
@@ -218,8 +218,8 @@ func TestTagPageKeepsItsNameWhenItsSearchTextChanges(t *testing.T) {
 	}
 	restored := newPage(p.repo, saved.Title, saved.Kind)
 	applyPageInputs(restored, saved)
-	if restored.tagName != name {
-		t.Fatal("restored another tag", restored.tagName)
+	if restored.tag.Name() != name {
+		t.Fatal("restored another tag", restored.tag.Name())
 	}
 }
 

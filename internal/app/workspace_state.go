@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 	"xggit/internal/durablefile"
+	"xggit/internal/feature/tag"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/historyview"
@@ -43,11 +44,12 @@ type pageInputs struct {
 	SearchRecordsOpen                          bool
 	SearchRecordsFilter                        string
 }
+type savedTag = tag.Saved
 type pageReading struct {
-	SourceDigest                                         string             `json:",omitempty"`
-	DiffDigest                                           string             `json:",omitempty"`
-	DiffSplitPercent                                     float32            `json:",omitempty"`
-	TagX, TagY                                           float32            `json:",omitempty"`
+	SourceDigest     string  `json:",omitempty"`
+	DiffDigest       string  `json:",omitempty"`
+	DiffSplitPercent float32 `json:",omitempty"`
+	savedTag
 	MatchesAnchor                                        *searchread.Target `json:",omitempty"`
 	MatchesColumnVersion                                 int                `json:",omitempty"`
 	BlameColumnVersion                                   int                `json:",omitempty"`
@@ -627,7 +629,7 @@ func captureReading(p *page) *pageReading {
 	p.captureTagComponentPose()
 	p.captureInfoComponentPose()
 	p.captureSearchComponentPose()
-	v := &pageReading{TagX: p.tagX, TagY: p.tagY, ImageX: p.imageX, ImageY: p.imageY, InfoX: p.infoX, InfoY: p.infoY, ConditionX: p.historyConditionX, ConditionY: p.historyConditionY, History: p.historyPosition, Files: p.filesPosition, FilesAnchor: p.filesAnchor, Blame: p.blameViewport(), Matches: p.searchViewport(), GraphX: p.graphX, SearchX: p.searchContextX, SearchY: p.searchContextY, MatchRow: p.matchRow, Zoom: p.zoom, ImageFit: p.imageFit}
+	v := &pageReading{savedTag: p.tag.Save(), ImageX: p.imageX, ImageY: p.imageY, InfoX: p.infoX, InfoY: p.infoY, ConditionX: p.historyConditionX, ConditionY: p.historyConditionY, History: p.historyPosition, Files: p.filesPosition, FilesAnchor: p.filesAnchor, Blame: p.blameViewport(), Matches: p.searchViewport(), GraphX: p.graphX, SearchX: p.searchContextX, SearchY: p.searchContextY, MatchRow: p.matchRow, Zoom: p.zoom, ImageFit: p.imageFit}
 	if p.kind == pagekind.Search && v.Matches.Row >= 0 && v.Matches.Row < len(p.matches) {
 		hit := p.matches[v.Matches.Row]
 		v.MatchesAnchor = &searchread.Target{Path: hit.Path, Line: hit.Line}
@@ -719,8 +721,7 @@ func restorePageReading(p *page, v *pageReading) {
 	if v == nil {
 		return
 	}
-	p.tagReadingVersion++
-	p.tagX, p.tagY = v.TagX, v.TagY
+	p.tag = p.tag.MovedTo(tag.Restore(v.savedTag).Reading())
 	p.imageX, p.imageY = v.ImageX, v.ImageY
 	p.infoReadingVersion++
 	p.infoX, p.infoY = v.InfoX, v.InfoY

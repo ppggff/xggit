@@ -78,7 +78,7 @@ var readingEdges = map[string][]string{
 	"cli_ui_state.go:cliViewToken":                       {"displayedReading"},
 	"result_navigation.go:openMatchedFile":               {"prepare", "newReadingPage", "openPreparedReading"},
 	"page_creation_commands.go:applyPageCreation":        {"newReadingPage", "addReadingPage"},
-	"tags.go:openSubmodulePage":                          {"newReadingPage", "addReadingPage"},
+	"page_creation_commands.go:openSubmodulePage":        {"newReadingPage", "addReadingPage"},
 	"navigator_recent_typed.go:reopenComparison":         {"prepare", "install"},
 	"navigator_recent_typed.go:rebuildRecentTypedPage":   {"readingStillCurrent", "matches"},
 	"navigator_recent.go:recentPageMatch":                {"chooseReadingPage", "readingKey"},

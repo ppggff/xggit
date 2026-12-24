@@ -9,6 +9,7 @@ import (
 
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/tag"
 	"xggit/internal/filelist"
 	"xggit/internal/logconsole"
 	"xggit/internal/titlebar"
@@ -55,7 +56,7 @@ func TestReceiptFactsKeepTheirPublishedOrder(t *testing.T) {
 		lifecycleFact.Of(new(lifecycleSummary)),
 		workspaceFact.Of(new(workspaceSummary)),
 		taskFact.Of(new(jobSummary)),
-		objectFact.Of(new(objectSummary)),
+		tag.ObjectFact.Of(new(tag.Object)),
 		directoryFact.Of(new(directorySummary)),
 		fileTreeFact.Of(new(filelist.Summary)),
 	}

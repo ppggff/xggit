@@ -65,7 +65,7 @@ func behaviorOf(kind pagekind.Kind) pageBehavior {
 		v.ready, v.settled, v.top, v.locator = blameShown, blameShown, blameTop, blameLocator
 		v.view, v.refresh = (*App).blameView, (*App).refreshBlamePage
 	case pagekind.Tag:
-		v.ready, v.settled, v.top = tagPayloadReady, hasTag, tagTop
+		v.ready, v.settled, v.top = tagShown, hasTag, tagTop
 		v.target, v.revive, v.reopen = tagTarget, reviveTag, (*App).reopenTag
 		v.view, v.refresh, v.restore = (*App).tagView, (*App).refreshTagPage, (*App).restoreTagPage
 	case pagekind.Todo:
@@ -96,7 +96,8 @@ func searchReady(p *page) bool      { return p.listTarget() == nil && p.searchRe
 func primaryCompleted(p *page) bool { return p.primaryJob.Completed }
 func hasMatches(p *page) bool       { return len(p.matches) > 0 }
 func blameShown(p *page) bool       { return p.blame.Shown() }
-func hasTag(p *page) bool           { return p.tag != nil }
+func tagShown(p *page) bool         { return p.tagContent.Shows(p.shownTag()) }
+func hasTag(p *page) bool           { return p.tagContent.Loaded() }
 func todoSettled(*page) bool        { return true }
 func todoHasDetails(p *page) bool   { return p.collaboration.Editing == "" || p.detailsHidden }
 

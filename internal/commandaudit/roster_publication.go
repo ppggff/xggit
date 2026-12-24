@@ -12,7 +12,7 @@ import (
 // Submitting an installation through its original command/restore path also
 // matters: a page helper must not bypass the receipt by calling a writer.
 var rosterInstallCallers = map[string][]string{
-	"pageOpenPlan.install":        {"App.addPage", "App.activateLifecyclePage", "App.applyVisit", "App.rebuildRecentTypedPage", "App.publishHistoryLocation", "App.publishFixedFileNavigation", "App.applyTagOpen", "App.openTodoPageDestination", "App.activateReadingTarget"},
+	"pageOpenPlan.install":        {"App.addPage", "App.activateLifecyclePage", "App.applyVisit", "App.rebuildRecentTypedPage", "App.publishHistoryLocation", "App.publishFixedFileNavigation", "tagHost.Open", "App.openTodoPageDestination", "App.activateReadingTarget"},
 	"workspaceTabs.install":       {"App.applyWorkspace", "App.applyUndoReplay", "App.installCatalogClosingSnapshot"},
 	"session.installSourcePages":  {"App.prepareCatalogSourceInstallation", "App.restoreSession", "App.installCatalogSource"},
 	"session.installWorktreeMain": {"pageOpenPlan.install", "preserveMergedReading", "App.switchWorktree", "App.publishRepositorySnapshotRead"},
@@ -36,7 +36,7 @@ var rosterContinuations = map[string]string{
 	"App.applyVisit":                 "App.publishReadLifecycle",
 	"App.openTodoPageDestination":    "App.publishReadLifecycle",
 	"App.activateReadingTarget":      "App.publishReadLifecycle",
-	"App.applyTagOpen":               "cmdkernel.Execution.Commit",
+	"tagHost.Open":                   "cmdkernel.Execution.Commit",
 	"App.applyWorkspace":             "cmdkernel.Execution.Commit",
 	"App.rebuildRecentTypedPage":     "App.taskRepo/return",
 }

@@ -11,6 +11,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 
@@ -119,8 +120,8 @@ func (a *App) typedTaskGuard(e *cmdexec.Execution, j *cmdexec.Slot, generation u
 	if lifecycleOf(e) != nil {
 		return a.readLifecycleGuard(e, j, generation)
 	}
-	if tagOf(e) != nil {
-		return a.tagReadGuard(tagOf(e), &generation)
+	if v, ok := cmdexec.IntentAs[feature.Reader](e); ok {
+		return v.TaskGuard(generation)
 	}
 	if directoryOf(e) != nil {
 		return a.directoryGuard(directoryOf(e), &generation)

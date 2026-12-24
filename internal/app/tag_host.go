@@ -3,9 +3,9 @@ package app
 import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
-	"strings"
-	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/tag"
+	"xggit/internal/pagekind"
 	"xggit/internal/pageui"
 	"xggit/internal/pageview"
 )
@@ -22,46 +22,50 @@ type tagFrame struct {
 func (a *App) tagScene(s *session, p *page) string {
 	return a.pageMountScene("tag", s, p)
 }
+func tagDocumentIdentity(p *page) string {
+	return cmdkernel.Key([]any{p.sourceRev, p.tag.Name(), p.primaryJob.Seq})
+}
 func (a *App) tagFrameToken(s *session, p *page) string {
-	return cmdkernel.Key([]any{a.tagScene(s, p), tagDocumentIdentity(p), p.tagReadingVersion, p.tag, p.primaryJob.Busy, p.primaryJob.Err})
+	return cmdkernel.Key([]any{a.tagScene(s, p), tagDocumentIdentity(p), p.tag.Moved(), p.tagContent.Loaded(), p.tagContent.Info(), p.primaryJob.Busy, p.primaryJob.Err})
+}
+
+// tagReadingValue is where the text is scrolled to: what the component shows, or
+// what is recorded while it does not show this page.
+func (p *page) tagReadingValue() pageview.Reading {
+	if p != nil && p.kind == pagekind.Tag && p.tagSource.owner == p {
+		pose, ok := p.tagSource.native.Read()
+		if ok && pose.Ready && pose.Version == p.tag.Moved() && pose.Scene == p.tagSource.scene && pose.DocumentID == p.tagSource.document && pose.DocumentID == tagDocumentIdentity(p) && validHistoryCoordinate(float64(pose.X)) && validHistoryCoordinate(float64(pose.Y)) {
+			return pageview.Reading{X: pose.X, Y: pose.Y}
+		}
+	}
+	if p == nil {
+		return pageview.Reading{}
+	}
+	return p.tag.Reading()
+}
+func (p *page) captureTagComponentPose() {
+	if p != nil {
+		p.tag = p.tag.WithReading(p.tagReadingValue())
+	}
 }
 func (a *App) projectTag(c *ui.Context, s *session, p *page) tagFrame {
-	f := tagFrame{owner: s, page: p, guard: a.historyOwnerGuard(s, p), scene: a.tagScene(s, p), document: tagDocumentIdentity(p), requests: map[string]UICommandRequest{}}
-	f.token = a.tagFrameToken(s, p)
-	control := func(label, icon, id string, args cmdexec.Args) pageview.Control {
-		args.Repository, args.Page = s.repo.Identity(), p.id
-		key := id + ":" + cmdkernel.Key(args)
-		f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: id, Arguments: cmdexec.EncodeArgs(args), Source: "button"}
-		color := paletteIcon(c, icon, a)
-		if widgetDecorated(c, "icon", a) {
-			color = paletteWidget(c, "icon", a)
-		}
-		return pageview.Control{IconColor: color, Key: key, Label: tr(c, label), Tooltip: tr(c, label), Icon: icon}
+	f := tagFrame{owner: s, page: p, guard: a.historyOwnerGuard(s, p), scene: a.tagScene(s, p), document: tagDocumentIdentity(p), token: a.tagFrameToken(s, p), requests: map[string]UICommandRequest{}}
+	model, actions := tag.View(p.shownTag(), p.tagContent, tag.Frame{
+		Repository: s.repo.Identity(), Page: p.id,
+		Values: pageview.TagValues{ReadingVersion: p.tag.Moved(), Scene: f.scene, Token: f.token, DocumentID: f.document, Error: jobErrorFor(c, &p.primaryJob), Reading: p.tagReadingValue()},
+		Text:   func(text string) string { return tr(c, text) },
+		Style: func(icon string) pageview.Control {
+			if widgetDecorated(c, "icon", a) {
+				return pageview.Control{IconColor: paletteWidget(c, "icon", a)}
+			}
+			return pageview.Control{IconColor: paletteIcon(c, icon, a)}
+		},
+		Icons: []pageview.Icon{{Name: "hash", SVG: appIcons["hash"]}},
+	})
+	f.model = model
+	for key, v := range actions {
+		f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: v.Command, Arguments: v.Arguments, Source: "button"}
 	}
-	v := pageview.TagValues{ReadingVersion: p.tagReadingVersion, Scene: f.scene, Token: f.token, DocumentID: f.document, Error: jobErrorFor(c, &p.primaryJob), Reading: p.tagReadingValue()}
-	if tagPayloadReady(p) {
-		info := p.tag
-		v.Ready = true
-		v.Info = pageview.TagInfo{Name: strings.TrimPrefix(info.Name, "refs/tags/"), OID: info.OID, Target: info.Target, TargetType: info.TargetType, Tagger: taggerLabel(info.Tagger), Message: info.Message, Annotated: info.Annotated}
-		if p.rawGitObject() {
-			v.Info.Raw = true
-			v.Info.Name = tr(c, p.objectLabel())
-		}
-		v.CopyObject = control("复制标签对象", "hash", "clipboard.copy", cmdexec.Args{Kind: "tag-object", Target: info.Name})
-		v.CopyTarget = control("复制目标对象", "hash", "clipboard.copy", cmdexec.Args{Kind: "tag-target", Target: info.Name})
-		if v.Info.Raw {
-			v.CopyTarget.Label = tr(c, "复制对象 ID")
-		}
-		v.CopyObject.Tooltip, v.CopyTarget.Tooltip = v.CopyObject.Label, v.CopyTarget.Label
-		if info.TargetType == "commit" {
-			v.Locate = control("定位到提交", "", "history.locate", cmdexec.Args{Target: info.Target})
-		}
-	}
-	labels := []pageview.Label{}
-	for _, entry := range []struct{ key, text string }{{"lightweight", "轻量标签"}, {"annotated", "附注标签"}, {"object", "标签对象："}, {"target", "目标："}, {"not-commit", "此标签不指向提交"}, {"raw-object", "此对象没有可直接定位的提交"}} {
-		labels = append(labels, pageview.Label{Key: entry.key, Text: tr(c, entry.text)})
-	}
-	f.model = pageview.NewTag(v, labels, []pageview.Icon{{Name: "hash", SVG: appIcons["hash"]}})
 	return f
 }
 func (a *App) consumeTagReport(frame tagFrame, report pageui.Report) error {

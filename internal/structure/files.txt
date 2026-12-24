@@ -336,11 +336,9 @@ ssh_help.go connections split
 ssh_open.go connections split
 ssh_open_completion.go connections split
 tab_layout.go page split
-tag_component_reading.go tag split
-tag_host.go tag split
-tag_open_execution.go tag split
-tag_read_result.go tag split
-tags.go tag split
+tag_host.go tag mount
+tag_pages.go tag coordination
+tag_read_result.go tag coordination
 task_cancel_commands.go page split
 text_controls.go body split
 text_reader_commands.go body split

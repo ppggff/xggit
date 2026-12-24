@@ -10,6 +10,7 @@ import (
 // Receipt facts are defined once, beside the type they report. Their order and
 // names are part of the published format, so they are listed here.
 var receiptFacts = map[string]string{
+	"ObjectFact":                 "internal/feature/tag/content.go",
 	"PanelFact":                  "internal/feature/panel.go",
 	"bodyFact":                   "internal/app/read_lifecycle.go",
 	"catalogFact":                "internal/app/execution_configuration_commands.go",
@@ -29,7 +30,6 @@ var receiptFacts = map[string]string{
 	"logConsoleFact":             "internal/app/log_console_commands.go",
 	"logMaintenanceFact":         "internal/app/log_maintenance_commands.go",
 	"logSnapshotFact":            "internal/app/log_read_commands.go",
-	"objectFact":                 "internal/app/tag_open_execution.go",
 	"presentationFact":           "internal/app/reading_presentation.go",
 	"profileFact":                "internal/app/shared_profile_commands.go",
 	"readerFact":                 "internal/app/reader_commands.go",

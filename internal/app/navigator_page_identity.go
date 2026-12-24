@@ -150,9 +150,9 @@ func artifactTarget(p *page, t *navPageTarget) bool {
 	return t.Artifact != ""
 }
 func tagTarget(p *page, t *navPageTarget) bool {
-	t.Name, t.Revision = p.tagName, p.sourceRev
-	if p.tag != nil && p.tag.OID != "" {
-		t.Revision = p.tag.OID
+	t.Name, t.Revision = p.tag.Name(), p.sourceRev
+	if oid := p.tagContent.Info().OID; oid != "" {
+		t.Revision = oid
 	}
 	return t.Name != "" && fixedFileRevision(t.Revision)
 }

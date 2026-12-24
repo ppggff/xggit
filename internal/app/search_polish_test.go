@@ -156,12 +156,12 @@ func TestSearchPolishRawObjects(t *testing.T) {
 		readRun(t, a, wait, "tag.open", cmdexec.Args{Target: target})
 		page := a.current().current()
 		raw := strings.HasPrefix(kind, "raw-")
-		if page.rawGitObject() != raw {
+		if page.tagContent.Raw() != raw {
 			t.Fatal(kind)
 		}
 		tt := ui.NewTester(a.view, 990, 600)
 		settleKeyboard(tt)
-		if raw && (!tt.HasText(page.objectLabel()) || tt.HasText("轻量标签") || !tt.HasText("复制对象 ID")) {
+		if raw && (!tt.HasText(page.tagContent.Label()) || tt.HasText("轻量标签") || !tt.HasText("复制对象 ID")) {
 			t.Fatal(kind, tt.Texts())
 		}
 		if kind == "lightweight" && !tt.HasText("轻量标签") {

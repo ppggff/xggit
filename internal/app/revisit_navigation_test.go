@@ -190,7 +190,7 @@ func TestRevisitColdRecentLoadsExistingPageWithoutReplaying(t *testing.T) {
 			s := a.current()
 			readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: recentPageID(v)})
 			loaded := s.current()
-			if loaded.tag == nil {
+			if !loaded.tagContent.Loaded() {
 				t.Fatal("fixture did not read tag")
 			}
 			saved := capturePage(loaded)
@@ -214,7 +214,7 @@ func TestRevisitColdRecentLoadsExistingPageWithoutReplaying(t *testing.T) {
 			for readingJob(cold) != nil {
 				fileSelectionApply(t, q)
 			}
-			if cold.tag == nil || cold.tag.OID != v.PageTarget.Revision || len(a.commands.order) != commandCount {
+			if !cold.tagContent.Loaded() || cold.tagContent.Info().OID != v.PageTarget.Revision || len(a.commands.order) != commandCount {
 				t.Fatal("restoration lost the tag or replayed a command")
 			}
 			if route == "complete" {
