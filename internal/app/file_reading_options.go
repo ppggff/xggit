@@ -52,7 +52,7 @@ func (a *App) applyFileReadingOptions(v *readLifecycleIntent) error {
 		return nil
 	}
 	if !a.publishReadModel(a.commands.active, "reading.options.applied", cmdkernel.Target{Facts: cmdkernel.Facts{presentationFact.Of(&before)}}, cmdkernel.Target{Facts: cmdkernel.Facts{presentationFact.Of(&after)}}, func() {
-		p.onlyFile, p.follow = after.OnlyFile, after.Follow
+		p.pageState, p.follow = p.withOnlyFile(after.OnlyFile), after.Follow
 		p.reopenFile(p.currentPath)
 		p.dropReading()
 	}) {

@@ -238,7 +238,7 @@ func workspaceResultSource(r *Report, rel string, file *ast.File) {
 			"historyRangeFor":               {"scope.ReferenceMode", "scope.Included", "scope.Hidden"},
 			"resolve":                       {"s.referenceTips(repo, r.mode, r.included, r.hidden)"},
 			"installHistoryRange":           {"installedFilterState(q, scope)", "p.query, p.historyIndex, p.appliedFilter = q, index, &applied"},
-			"installPageMetadata":           {"s.repo.Path == fresh.Repo.Path", "s.refs, s.worktrees, s.stashes = fresh.Refs, fresh.Worktrees, fresh.Stashes", "p.repo = fresh.Repo"},
+			"installPageMetadata":           {"s.repo.Path == fresh.Repo.Path", "s.refs, s.worktrees, s.stashes = fresh.Refs, fresh.Worktrees, fresh.Stashes", "p.pageState = p.withRepo(fresh.Repo)"},
 			"historyReadCurrent":            {"plan.installed", "a.closing", "plan.sourceCurrent()", "plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p))", "p.primaryJob.Seq == plan.generation", "p.primary.owns(plan.generation)", "a.commands.active == plan.execution", "a.commands.activeTask == plan.task", "a.taskBinding == plan.resources.binding"},
 			"readRestoredHistory":           {"!a.pageRestoreContinuationCurrent(origin)", "plan.resources = origin.resources"},
 			"readRepositoryHistory":         {"origin.generation != a.openJob.Seq", "a.taskBinding != origin.resources.binding", "s.pages.At(0) != p", "plan.snapshot = true"},

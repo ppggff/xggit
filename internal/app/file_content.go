@@ -41,9 +41,9 @@ func (v *fileContent) install(a *App, p *page) {
 	p.bodyImageData = v.imageData
 	p.body = v.model
 	p.bodyDocumentVersion++
-	p.sourceRev, p.sourcePath = v.revision, v.path
+	p.pageState = p.withSource(v.revision, v.path)
 	if v.noticeOnly {
-		p.preview = 1
+		p.pageState = p.withPreview(1)
 		p.message = v.message
 		p.module = v.module
 		p.largeFile = v.large
@@ -64,7 +64,7 @@ func (v *fileContent) install(a *App, p *page) {
 	a.installMarkdownRead(p, v.repo, v.revision, v.path, v.binding, v.toc)
 	p.message = v.message
 	if v.mode == 1 || !p.hasDiff() {
-		p.preview = 1
+		p.pageState = p.withPreview(1)
 	}
 	if p.pendingLine > 0 && p.hasSource() {
 		after, err := p.body.PlanReader("source", readingcontrol.Request{Mode: "goto.apply", Line: fmt.Sprint(p.pendingLine), HasLine: true}, p.body.Reading(), a.fileBodyDiffOptions(p))

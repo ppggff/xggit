@@ -175,7 +175,7 @@ func (a *App) newHistoryLocationExecution(result cmdexec.Result, v *historyLocat
 				commit, comparison := p.commit, p.Comparison
 				p.clearCommitDetailsState("")
 				setFileIdentity(p, gitread.File{})
-				p.commit, p.Comparison = commit, comparison
+				p.pageState = p.withCommit(commit).withComparison(comparison)
 				p.message = "读取已取消，请刷新重试"
 			}
 		}

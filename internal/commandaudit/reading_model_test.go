@@ -6,6 +6,7 @@ import (
 	"go/token"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -188,7 +189,7 @@ func auditReadingFunc(name string, fn *ast.FuncDecl) []string {
 					}
 				case "ReadingTarget", "SinglePath":
 					// The codec fills snapshot values, which spell the field the same way.
-					if name != "reading_model.go" && name != "reading_load.go" && name != "workspace_codec_values.go" {
+					if !slices.Contains([]string{"reading_model.go", "reading_load.go", "page_state.go", "workspace_codec_values.go"}, name) {
 						bad = append(bad, "writes reading scope outside model")
 					}
 				}
@@ -197,6 +198,9 @@ func auditReadingFunc(name string, fn *ast.FuncDecl) []string {
 			call := callName(x.Fun)
 			method := call[strings.LastIndex(call, ".")+1:]
 			seen[method] = true
+			if method == "withTarget" && name != "reading_model.go" {
+				bad = append(bad, "writes reading scope outside model")
+			}
 			if method == "newPage" && len(x.Args) > 2 && literal(x.Args[2]) == "compare" && key != "reading_load.go:newReadingPage" {
 				bad = append(bad, "constructs comparison outside model")
 			}

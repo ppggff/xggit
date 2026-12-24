@@ -201,7 +201,7 @@ func (a *App) openCollaborationLocation(v *readLifecycleIntent) error {
 				saved.Selected = []string{anchor.Old, anchor.New}
 			}
 			if fileLine {
-				q.mode, saved.Mode, q.pendingLine = 1, 1, anchor.Line
+				q.pageState, saved.Mode, q.pendingLine = q.withMode(1), 1, anchor.Line
 			} else if anchor.Kind == "line" {
 				frozen := anchor
 				q.pendingComment = &frozen

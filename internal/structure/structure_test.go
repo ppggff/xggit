@@ -89,7 +89,7 @@ func TestEverySharedFieldHasAnOwner(t *testing.T) {
 		lower(t, files, fields, host)
 		return
 	}
-	for _, issue := range CheckFields(fields, files, host) {
+	for _, issue := range append(CheckFields(fields, files, host), CheckValues(host)...) {
 		t.Error(issue)
 	}
 }
@@ -208,5 +208,52 @@ func (p *page) openTag(name string) { p.tag = append(p.tag, name); p.tagVersion.
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("table errors %q", got)
+	}
+}
+
+func TestValuesAreReplacedNotChanged(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, source string) {
+		t.Helper()
+		path := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(source), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("go.mod", "module xggit\n\ngo 1.27\n")
+	write("internal/target/target.go", "package target\ntype Target struct { Path string; Names []string }\nfunc (t *Target) Clear() { t.Path = \"\" }\ntype Repo struct { Head string }\nfunc (r *Repo) Read() {}\n")
+	write("internal/app/state.go", `package app
+import "xggit/internal/target"
+type pageState struct { mode int; repo *target.Repo; target.Target }
+type page struct { pageState; row int }
+func (s pageState) withMode(mode int) pageState { s.mode = mode; return s }
+`)
+	for source, want := range map[string]string{
+		`func f(p *page) { p.pageState = p.withMode(1); p.row++; p.repo.Read() }`:       "",
+		`func f(p, q *page) { q.pageState, q.row = p.pageState.withMode(1), p.mode }`:   "",
+		`func f(p *page) *page { return &page{pageState: pageState{mode: p.mode}} }`:    "",
+		`func f(p *page) { p.mode = 1 }`:                                                "app.go:2 writes pageState.mode in place",
+		`func f(p *page) { p.pageState.mode++ }`:                                        "app.go:2 writes pageState.mode in place",
+		`func f(p *page) { p.Path = "" }`:                                               "app.go:2 writes pageState.Target in place",
+		`func f(p *page) { p.Target.Path = "" }`:                                        "app.go:2 writes pageState.Target in place",
+		`func f(p *page) { p.Names[0] = "" }`:                                           "app.go:2 writes pageState.Target in place",
+		`func f(p *page) { p.Clear() }`:                                                 "app.go:2 writes pageState.Target in place",
+		`func f(p *page) *int { return &p.mode }`:                                       "app.go:2 writes pageState.mode in place",
+		`func f(p *page) *pageState { return &p.pageState }`:                            "app.go:2 points to pageState",
+		`func f(p *page) { s := p.pageState; s.mode = 1; p.pageState = s }`:             "app.go:2 writes pageState.mode in place",
+		`func (s *pageState) setMode() { s.mode = 1 }`:                                  "app.go:2 changes pageState through a pointer: setMode; app.go:2 writes pageState.mode in place",
+		`func (p *page) read() { p.row = 1; (*page).read(p); for p.mode = range 2 {} }`: "app.go:2 writes pageState.mode in place",
+	} {
+		write("internal/app/app.go", "package app\n"+source+"\n")
+		host, err := appsource.Load(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Join(CheckValues(host), "; "); got != want {
+			t.Errorf("%s got %q, want %q", source, got, want)
+		}
 	}
 }

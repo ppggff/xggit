@@ -64,7 +64,7 @@ func (a *App) selectedSearchTab(s *session, p *page) {
 		return
 	}
 	q := newPage(p.repo, "", pagekind.Search)
-	q.sourceRev = p.sourceRev
+	q.pageState = q.withRevision(p.sourceRev)
 	q.draft = q.draft.WithText(p.searchReading.text).WithRegexp(p.searchReading.regexp)
 	for i, m := range hits {
 		hits[i].Ranges = slices.Clone(m.Ranges)

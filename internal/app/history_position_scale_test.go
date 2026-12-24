@@ -6,6 +6,7 @@ import (
 
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
+	"xggit/internal/pagekind"
 )
 
 func BenchmarkPublishedHistoryProjection(b *testing.B) {
@@ -41,7 +42,7 @@ func BenchmarkDisplayedHistorySelection(b *testing.B) {
 	const rows = 78000
 	for _, n := range []int{2, rows} {
 		b.Run(fmt.Sprintf("selected=%d", n), func(b *testing.B) {
-			p := &page{kind: "history"}
+			p := &page{pageState: pageState{kind: pagekind.History}}
 			p.commits = make([]gitread.Commit, rows)
 			for i := range p.commits {
 				p.commits[i].OID = fmt.Sprintf("%040x", i+1)

@@ -48,13 +48,14 @@ func (p *page) resetSearchResultState(hits []gitread.Match, index map[string]map
 	p.matches = hits
 	p.matchRow = -1
 	p.matchSelected.Clear()
-	p.title = "搜索"
+	title := "搜索"
 	if text != "" {
-		p.title += " · " + text
+		title += " · " + text
 		if len(p.searchSubset) > 0 {
-			p.title = "结果选集 · " + text
+			title = "结果选集 · " + text
 		}
 	}
+	p.pageState = p.withTitle(title)
 }
 
 // This display-only matcher never selects commits. Git remains authoritative;

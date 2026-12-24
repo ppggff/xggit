@@ -261,6 +261,7 @@ page_reference_scope.go history split
 page_restore_read.go workspace split
 page_sidebar_state.go sidebar split
 page_slots.go page split
+page_state.go page coordination
 pages.go navigator split
 paired_preferences.go settings split
 panel_coordination.go app coordination

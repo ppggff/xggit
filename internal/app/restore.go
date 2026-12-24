@@ -154,7 +154,7 @@ func applyPageInputs(p *page, v savedPage) {
 	}
 	p.detailFocus = v.DetailFocus
 	if v.PageID != "" {
-		p.id = v.PageID
+		p.pageState = p.withID(v.PageID)
 	}
 	p.notice = v.Notice
 	p.diffContext = validDiffContext(v.DiffContext)
@@ -169,7 +169,8 @@ func applyPageInputs(p *page, v savedPage) {
 	if v.SearchKind != "" {
 		p.draft = p.draft.WithText(v.SearchText).WithKind(v.SearchKind).WithRegexp(v.SearchRegexp)
 	}
-	p.mode, p.preview, p.parent = v.Mode, v.Preview, v.Parent
+	p.pageState = p.withMode(v.Mode).withPreview(v.Preview).withOnlyFile(v.OnlyFile).withRevision(v.SourceRev).withPath(v.CurrentPath)
+	p.parent = v.Parent
 	p.comparisonOnly = hasHistory(p) && v.ComparisonOnly && p.explicitCommitComparison()
 	p.comparisonCompact = p.kind == pagekind.Compare && v.ComparisonCompact
 	p.comparisonMetadata = v.ComparisonMetadata
@@ -178,8 +179,7 @@ func applyPageInputs(p *page, v savedPage) {
 	if other := v.OtherFilesMode; other != nil && (other.Mode == 0 || other.Mode == 1) && other.Mode != p.mode {
 		p.otherFilesMode = &otherFilesModeReading{comparison: p.Comparison, value: *cloneFilesModeReading(other)}
 	}
-	p.onlyFile, p.fullContext, p.infoOpen = v.OnlyFile, v.FullContext, v.InfoOpen
-	p.sourceRev, p.currentPath = v.SourceRev, v.CurrentPath
+	p.fullContext, p.infoOpen = v.FullContext, v.InfoOpen
 	p.stashPart = v.StashPart
 	p.blame.Select(v.BlameRow)
 	applyInputs(p, v.Inputs)
@@ -276,15 +276,15 @@ func restoreReadingPreview(p *page) {
 	switch saved.Preview {
 	case 0:
 		if p.hasDiff() {
-			p.preview = 0
+			p.pageState = p.withPreview(0)
 		}
 	case 1:
 		if p.hasSource() {
-			p.preview = 1
+			p.pageState = p.withPreview(1)
 		}
 	case 2:
 		if renderedPreviewAvailable(p) {
-			p.preview = 2
+			p.pageState = p.withPreview(2)
 		}
 	}
 }

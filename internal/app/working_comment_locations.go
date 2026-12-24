@@ -208,11 +208,11 @@ func (a *App) openWorkingCommentLocation(v *readLifecycleIntent) {
 				}
 			}
 			q := newPage(repo, "未提交 · "+filepath.Base(repo.Path), pagekind.Working)
-			q.Scope = anchor.Source
-			if !workingcommentread.ValidScope(q.Scope) {
-				q.Scope = "unstaged"
+			scope := anchor.Source
+			if !workingcommentread.ValidScope(scope) {
+				scope = "unstaged"
 			}
-			q.Comparison.Scope = q.Scope
+			q.readWorkingScope(scope)
 			view := q.collaborationValue()
 			view.Open = true
 			restorePageSidebar(q, capturePageSidebar(p))

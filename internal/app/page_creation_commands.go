@@ -195,7 +195,7 @@ func (a *App) applyPageCreation(v *readLifecycleIntent) error {
 	case "workspace.open":
 		a.working(s, p)
 	case "code.search":
-		a.codeSearch(s, &page{pageQueryState: pageQueryState{draft: historyread.NewDraft().WithText(*args.Query).WithRegexp(*args.Regexp)}, repo: p.repo, kind: p.kind, readingSession: readingSession{ReadingTarget: p.ReadingTarget, sourceRev: p.sourceRev}})
+		a.codeSearch(s, &page{pageQueryState: pageQueryState{draft: historyread.NewDraft().WithText(*args.Query).WithRegexp(*args.Regexp)}, pageState: pageState{repo: p.repo, kind: p.kind, ReadingTarget: p.ReadingTarget, sourceRev: p.sourceRev}})
 	case "search.open":
 		if p.kind == pagekind.Search {
 			row, _ := searchRowForTarget(p, args)

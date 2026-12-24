@@ -72,7 +72,9 @@ func setLoadedFileStats(p *page, stats *fileChangeStats) {
 	if stats == nil {
 		return
 	}
-	p.file.Stats = stats
+	file := p.file
+	file.Stats = stats
+	p.pageState = p.withFile(file)
 	if f, ok := p.fileMap[p.currentPath]; ok {
 		if f.Stats == nil || *f.Stats != *stats {
 			p.fileStatsProjection++

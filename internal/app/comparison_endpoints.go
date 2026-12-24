@@ -32,7 +32,7 @@ func (p *page) installComparisonEndpoints(pair [2]gitread.Commit) {
 	}
 	p.comparisonEndpoints = pair
 	if p.kind == pagekind.Compare && p.comparisonInspection == nil && pair[1].OID != "" && pair[1].OID == p.Comparison.New {
-		p.commit = pair[1]
+		p.pageState = p.withCommit(pair[1])
 	}
 }
 

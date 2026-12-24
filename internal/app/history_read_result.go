@@ -630,7 +630,7 @@ func (a *App) installHistoryResult(plan *historyReadPlan, next historyInstallati
 			if row.Commit.OID == plan.saved.Commit {
 				p.row = i
 				if !row.Commit.SummaryOnly || p.commit.SummaryOnly || p.commit.OID != row.Commit.OID {
-					p.commit = *row.Commit
+					p.pageState = p.withCommit(*row.Commit)
 				}
 				break
 			}
@@ -646,7 +646,9 @@ func (a *App) installHistoryResult(plan *historyReadPlan, next historyInstallati
 			p.restoreHistoryPosition(position)
 		}
 		if restoredCommit.Shallow && !p.commit.Shallow && p.selected.Len() == 1 && len(p.commit.Parents) > 0 && p.Comparison.Old == "" {
-			p.Comparison.Old = p.commit.Parents[0]
+			comparison := p.Comparison
+			comparison.Old = p.commit.Parents[0]
+			p.pageState = p.withComparison(comparison)
 			follow.needsFiles = true
 		}
 		return
@@ -702,19 +704,19 @@ func (a *App) installHistoryResult(plan *historyReadPlan, next historyInstallati
 		// filter installed with the index: dynamic tips may have advanced
 		// since the checkpoint, while fixed revisions already kept theirs.
 		p.historyPageState.selected.replace(saved.Selected)
-		p.Comparison, p.currentPath = saved.Comparison, saved.CurrentPath
+		p.pageState = p.withComparison(saved.Comparison).withPath(saved.CurrentPath)
 		p.reopenAt(saved)
 		if saved.CurrentPath == "" {
 			p.dropReading()
 		}
 		if saved.Commit != "" {
-			p.commit = restoredCommit
+			p.pageState = p.withCommit(restoredCommit)
 			if len(saved.Selected) == 0 {
 				p.selected.Add(saved.Commit)
 			}
 			for i, row := range p.graph.Rows {
 				if row.Commit.OID == saved.Commit {
-					p.commit = *row.Commit
+					p.pageState = p.withCommit(*row.Commit)
 					p.row = i
 					p.revealHistoryRow(i, ui.Center)
 					break
@@ -787,7 +789,7 @@ func (a *App) installHistoryReading(p *page, next historyInstallation, refresh b
 		// Freeze the last complete metadata before handing a summary to the
 		// next read. A refresh must also reload same-OID, body-only changes.
 		if refresh || !chosen.SummaryOnly || p.commit.SummaryOnly {
-			p.commit = chosen
+			p.pageState = p.withCommit(chosen)
 		}
 		if keepDetail {
 			return historyFollowup{}

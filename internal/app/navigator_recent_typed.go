@@ -42,13 +42,13 @@ func reviveRevision(t *navPageTarget) (*navPageTarget, string) {
 	if !validRecentHistoryQuery(t.Query) {
 		return nil, "最近页面的版本或路径无效"
 	}
-	return buildPageTarget(&page{pageQueryState: pageQueryState{query: *t.Query}, kind: pagekind.Revision}), ""
+	return buildPageTarget(&page{pageQueryState: pageQueryState{query: *t.Query}, pageState: pageState{kind: pagekind.Revision}}), ""
 }
 func reviveTag(t *navPageTarget) (*navPageTarget, string) {
 	if !fixedFileRevision(t.Revision) || t.Name == "" || strings.ContainsRune(t.Name, 0) {
 		return nil, "最近页面的版本或路径无效"
 	}
-	return buildPageTarget(&page{tagName: t.Name, kind: pagekind.Tag, readingSession: readingSession{sourceRev: t.Revision}}), ""
+	return buildPageTarget(&page{tagName: t.Name, pageState: pageState{kind: pagekind.Tag, sourceRev: t.Revision}}), ""
 }
 func reviveComparison(t *navPageTarget) (*navPageTarget, string) {
 	if t.Comparison == nil {
@@ -78,7 +78,7 @@ func reviveSearch(t *navPageTarget) (*navPageTarget, string) {
 			return nil, "最近页面目标无效"
 		}
 	}
-	return buildPageTarget(&page{kind: pagekind.Search, readingSession: readingSession{sourceRev: t.Revision}, searchSubset: t.Subset,
+	return buildPageTarget(&page{pageState: pageState{kind: pagekind.Search, sourceRev: t.Revision}, searchSubset: t.Subset,
 		searchReading: searchReading{index: map[string]map[int]gitread.Match{}, text: t.Text, regexp: t.Regexp}}), ""
 }
 
@@ -125,7 +125,7 @@ func (a *App) rebuildRecentTypedPage(e *cmdexec.Execution, s *session, v navVisi
 			p := newPage(fresh, "", v.PageKind)
 			initialize(p)
 			if p.kind == pagekind.Revision && v.Label != "" {
-				p.title = v.Label
+				p.pageState = p.withTitle(v.Label)
 			}
 			// Reject any reader/default that cannot preserve the captured semantic target.
 			if !v.readingKey().matches(p) {
@@ -181,8 +181,7 @@ func (*App) reopenTag(ctx context.Context, r *gitread.Repo, t *navPageTarget, _ 
 	}
 	info.Name = t.Name
 	return func(p *page) {
-		p.title = "Tag · " + refLabel(t.Name)
-		p.sourceRev, p.tag = t.Revision, &info
+		p.pageState, p.tag = p.withTitle("Tag · "+refLabel(t.Name)).withRevision(t.Revision), &info
 		p.nameTag(t.Name)
 	}, nil
 }
@@ -197,7 +196,7 @@ func (*App) reopenSearch(ctx context.Context, r *gitread.Repo, t *navPageTarget,
 		return nil, err
 	}
 	return func(p *page) {
-		p.sourceRev, p.draft = t.Revision, p.draft.WithText(t.Text).WithRegexp(t.Regexp)
+		p.pageState, p.draft = p.withRevision(t.Revision), p.draft.WithText(t.Text).WithRegexp(t.Regexp)
 		p.searchSubset = slices.Clone(t.Subset)
 		p.resetSearchResults(result.Hits, result.Index, t.Text, t.Regexp)
 		if len(result.Hits) > 0 {
@@ -219,13 +218,14 @@ func (a *App) reopenComparison(ctx context.Context, r *gitread.Repo, t *navPageT
 		t.Path = load.SinglePath
 	}
 	return func(p *page) {
-		p.title = "比较 · " + a.short(load.Comparison.Old) + " → " + a.short(load.Comparison.New)
+		title := "比较 · " + a.short(load.Comparison.Old) + " → " + a.short(load.Comparison.New)
 		if load.SinglePath != "" {
-			p.title = path.Base(load.SinglePath)
+			title = path.Base(load.SinglePath)
 			if load.mode == 1 {
-				p.title = "文件 · " + p.title
+				title = "文件 · " + title
 			}
 		}
+		p.pageState = p.withTitle(title)
 		load.install(p)
 		if load.content != nil {
 			load.content.install(a, p)

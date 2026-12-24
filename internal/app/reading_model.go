@@ -4,22 +4,9 @@ import (
 	"path"
 	"strings"
 
-	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 	"xggit/internal/readtarget"
 )
-
-// The session owns the live selection. During inspection the original target
-// lives in the checkpoint, and only this live selection follows the clicked row.
-type readingSession struct {
-	readtarget.ReadingTarget
-	comparisonInspection               *comparisonInspection
-	comparisonEndpoints                [2]gitread.Commit
-	commit                             gitread.Commit
-	file                               gitread.File
-	currentPath, sourceRev, sourcePath string
-	mode, preview                      int
-}
 
 func (s *savedPage) target() readtarget.ReadingTarget {
 	return readtarget.ReadingTarget{Comparison: s.Comparison, Scope: s.Scope, SinglePath: s.SinglePath, Side: s.Side}
@@ -27,11 +14,14 @@ func (s *savedPage) target() readtarget.ReadingTarget {
 func saveTarget(s *savedPage, v readtarget.ReadingTarget) {
 	s.Comparison, s.Scope, s.SinglePath, s.Side = v.Comparison, v.Scope, v.SinglePath, v.Side
 }
-func (s *readingSession) persistentTarget() readtarget.ReadingTarget {
-	if view := s.comparisonInspection; view != nil {
+
+// While a commit of a comparison is inspected, the page state follows the
+// clicked row and the original target stays in the checkpoint.
+func (p *page) persistentTarget() readtarget.ReadingTarget {
+	if view := p.comparisonInspection; view != nil {
 		return view.saved.target()
 	}
-	return s.ReadingTarget
+	return p.ReadingTarget
 }
 
 // The file shown in a diff may have a different name from the selected row.
@@ -145,7 +135,7 @@ func (a *App) comparisonVisitPage(p *page) *page {
 		return p
 	}
 	t := readtarget.ReadingTarget{Comparison: p.persistentTarget().Comparison}
-	return &page{kind: pagekind.Compare, repo: p.repo, readingSession: readingSession{ReadingTarget: t}, title: a.short(t.Comparison.Old) + " ↔ " + a.short(t.Comparison.New)}
+	return &page{pageState: pageState{kind: pagekind.Compare, repo: p.repo, ReadingTarget: t, title: a.short(t.Comparison.Old) + " ↔ " + a.short(t.Comparison.New)}}
 }
 
 // Move the scope with the ordered pair before any asynchronous read starts.
@@ -159,19 +149,22 @@ func (p *page) configureReading(next readingConfigurationSummary, swap bool) {
 	p.installTarget(t)
 }
 func (p *page) installTarget(next readtarget.ReadingTarget) {
-	if p.SinglePath != "" && next.SinglePath != "" && p.title == path.Base(p.SinglePath) {
-		p.title = path.Base(next.SinglePath)
+	title := p.title
+	if p.SinglePath != "" && next.SinglePath != "" && title == path.Base(p.SinglePath) {
+		title = path.Base(next.SinglePath)
 	}
-	p.ReadingTarget = next
+	p.pageState = p.withTitle(title).withTarget(next)
 }
 
 func (v *visit) restoreTarget(saved *savedPage) {
 	v.commit.OID, v.ReadingTarget, v.parent = saved.Commit, saved.target(), saved.Parent
 }
 
-func (s *readingSession) inspectComparison(view *comparisonInspection) {
+func (p *page) inspectComparison(view *comparisonInspection) {
 	// The previous scope is already in view.saved. A commit row owns its
 	// own change list, not the file restriction of the comparison underneath.
-	s.comparisonInspection = view
-	s.SinglePath = ""
+	p.comparisonInspection = view
+	target := p.ReadingTarget
+	target.SinglePath = ""
+	p.pageState = p.withTarget(target)
 }

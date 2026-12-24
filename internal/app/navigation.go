@@ -334,7 +334,7 @@ func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, ve
 		snapshot.Selected = append([]string(nil), v.selected...)
 		destination := newPage(repo, p.title+" · "+a.tr("历史访问"), pagekind.Revision)
 		if p.kind != pagekind.History {
-			destination.kind = p.kind
+			destination.pageState = destination.withKind(p.kind)
 		}
 		snapshot.Kind, snapshot.PageID = destination.kind, destination.id
 		applyPageInputs(destination, snapshot)
@@ -374,7 +374,7 @@ func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, ve
 	var window *page
 	if !cold && !same && hasHistory(p) {
 		// Build geometry on an isolated model before entering the publication.
-		window = &page{historyPageState: historyPageState{folds: maps.Clone(p.folds)}, repo: p.repo}
+		window = &page{historyPageState: historyPageState{folds: maps.Clone(p.folds)}, pageState: pageState{repo: p.repo}}
 		restoreHistoryWindow(window, v)
 		revealCommit(window, v.commit.OID)
 	}
@@ -426,10 +426,10 @@ func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, ve
 		p.retargetDetail(p.detail.next.selected)
 		p.installTarget(v.ReadingTarget)
 		if comparisonReading != nil {
-			p.mode = comparisonReading.Mode
+			p.pageState = p.withMode(comparisonReading.Mode)
 			p.reopenAt(comparisonReading)
 		}
-		p.commit, p.parent = v.commit, v.parent
+		p.pageState, p.parent = p.withCommit(v.commit), v.parent
 		p.comparisonInspection = nil
 		p.selected.Clear()
 		p.row = -1

@@ -100,7 +100,7 @@ func TestSavedRenderedPreviewRestoredAfterRealFileLoad(t *testing.T) {
 		t.Fatal("old restore intent leaked")
 	}
 	// Unsupported rendered files retain the readable fallback.
-	p = &page{readingSession: readingSession{preview: 1, currentPath: "file.txt"}, detail: detailSlot{slotWait: slotWait[detailTarget]{next: detailTarget{reading: &savedPage{CurrentPath: "file.txt", Preview: 2}}}}}
+	p = &page{pageState: pageState{preview: 1, currentPath: "file.txt"}, detail: detailSlot{slotWait: slotWait[detailTarget]{next: detailTarget{reading: &savedPage{CurrentPath: "file.txt", Preview: 2}}}}}
 	restoreReadingPreview(p)
 	if p.preview != 1 {
 		t.Fatal("unavailable renderer selected")

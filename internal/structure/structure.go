@@ -46,7 +46,11 @@ var owners = strings.Fields(`about activity app blame body catalog cli collabora
 var classes = []string{"state", "content", "derived", "runtime"}
 
 // Shared lists the host structs whose fields several features still use.
-var shared = []string{"App", "session", "page", "readingSession", "readingTarget", "pageQueryState", "historyPageState", "pageCollaborationState", "detailSlot"}
+var shared = []string{"App", "session", "page", "pageState", "pageQueryState", "historyPageState", "pageCollaborationState", "detailSlot"}
+
+// Values are the shared structs that change only by being replaced. Their
+// fields are written by their own methods, which work on a copy.
+var values = []string{"pageState"}
 
 func rows(text string, columns int) ([][]string, error) {
 	var out [][]string
@@ -350,8 +354,104 @@ func Outside(table []Field, fileOwner map[string]string, host *appsource.Package
 	return counts
 }
 
-func writes(info *types.Info, id *ast.Ident, stack []ast.Node) bool {
-	expr := ast.Expr(id)
+// CheckValues finds code that changes a value struct in place: a write into
+// one of its fields outside its methods, a pointer to the value, or a method
+// that receives one.
+func CheckValues(host *appsource.Package) []string {
+	var issues []string
+	owned := map[types.Object]string{}
+	for _, name := range values {
+		for _, v := range structFields(host.Host, name) {
+			owned[v] = name
+		}
+	}
+	valueType := func(t types.Type) string {
+		n, _ := types.Unalias(t).(*types.Named)
+		if n == nil || n.Obj().Pkg() != host.Host || !slices.Contains(values, n.Obj().Name()) {
+			return ""
+		}
+		return n.Obj().Name()
+	}
+	for _, file := range host.Files {
+		name := path.Base(host.File(host.FileSet.Position(file.Pos()).Filename))
+		report := func(n ast.Node, what string) {
+			issues = append(issues, fmt.Sprintf("%s:%d %s", name, host.FileSet.Position(n.Pos()).Line, what))
+		}
+		for _, decl := range file.Decls {
+			own := ""
+			if fn, ok := decl.(*ast.FuncDecl); ok && fn.Recv != nil {
+				recv := host.Info.TypeOf(fn.Recv.List[0].Type)
+				own = valueType(recv)
+				if p, ok := recv.(*types.Pointer); ok && valueType(p.Elem()) != "" {
+					report(fn, "changes "+valueType(p.Elem())+" through a pointer: "+fn.Name.Name)
+				}
+			}
+			ast.PreorderStack(decl, nil, func(n ast.Node, stack []ast.Node) bool {
+				if unary, ok := n.(*ast.UnaryExpr); ok && unary.Op == token.AND && valueType(host.Info.TypeOf(unary.X)) != "" {
+					report(unary, "points to "+valueType(host.Info.TypeOf(unary.X)))
+				}
+				sel, ok := n.(*ast.SelectorExpr)
+				if !ok {
+					return true
+				}
+				s := host.Info.Selections[sel]
+				if s == nil {
+					return true
+				}
+				for _, v := range selected(s) {
+					if value := owned[v]; value != "" && value != own && (writes(host.Info, sel, stack) || s.Kind() == types.MethodVal && changes(s)) {
+						report(sel, "writes "+value+"."+v.Name()+" in place")
+						break
+					}
+				}
+				return true
+			})
+		}
+	}
+	slices.Sort(issues)
+	return issues
+}
+
+// selected lists the fields a selection passes through, embedded ones included.
+func selected(s *types.Selection) []*types.Var {
+	var out []*types.Var
+	if s.Kind() == types.MethodExpr {
+		return nil
+	}
+	t, index := s.Recv(), s.Index()
+	if s.Kind() == types.MethodVal {
+		index = index[:len(index)-1]
+	}
+	for _, i := range index {
+		if p, ok := t.Underlying().(*types.Pointer); ok {
+			t = p.Elem()
+		}
+		st, ok := t.Underlying().(*types.Struct)
+		if !ok {
+			break
+		}
+		out = append(out, st.Field(i))
+		t = st.Field(i).Type()
+	}
+	return out
+}
+
+// changes reports whether a promoted method gets a pointer into the value that
+// holds it. A field that is itself a pointer names something outside the value.
+func changes(s *types.Selection) bool {
+	if _, pointer := s.Obj().(*types.Func).Signature().Recv().Type().(*types.Pointer); !pointer {
+		return false
+	}
+	path := selected(s)
+	if len(path) == 0 {
+		return false
+	}
+	_, held := path[len(path)-1].Type().Underlying().(*types.Pointer)
+	return !held
+}
+
+func writes(info *types.Info, at ast.Expr, stack []ast.Node) bool {
+	expr := at
 	for _, parent := range slices.Backward(stack) {
 		switch p := parent.(type) {
 		case *ast.SelectorExpr:

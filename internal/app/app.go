@@ -294,7 +294,9 @@ type sideRow struct {
 	Depth                     int
 }
 type page struct {
-	readingSession
+	pageState
+	comparisonInspection *comparisonInspection
+	comparisonEndpoints  [2]gitread.Commit
 	pageQueryState
 	historyPageState
 	avatars pageAvatars
@@ -365,7 +367,6 @@ type page struct {
 	infoReadingVersion                       uint64
 	infoSource                               pageSource[detailui.Source]
 	inputsRestored                           bool
-	id                                       string
 	directory                                *directoryTree
 	directoryCache                           map[string]*directoryTree
 	directoryOrder                           []string
@@ -390,15 +391,11 @@ type page struct {
 	detail                                   detailSlot              // runs on detailJob
 	stashParts                               []gitread.Comparison
 	stashPart                                int
-	onlyFile                                 bool
 	fullContext                              bool
 	diffContext                              string
 	infoOpen                                 bool
 	zoom                                     float32
 	imageFit                                 bool
-	repo                                     *gitread.Repo
-	title                                    string
-	kind                                     pagekind.Kind
 	primaryJob, detailJob, statsJob, fileJob cmdexec.Slot
 	metadataJob                              cmdexec.Slot
 	parent                                   int
@@ -451,8 +448,8 @@ type page struct {
 
 func newPage(r *gitread.Repo, title string, kind pagekind.Kind) *page {
 	p := &page{
-		id: operation.Token(), commandInstance: historyCommandIdentity.Add(1), repo: r, title: title, kind: kind,
-		onlyFile: true, zoom: 1, matchRow: -1,
+		pageState:       pageState{id: operation.Token(), repo: r, title: title, kind: kind, onlyFile: true},
+		commandInstance: historyCommandIdentity.Add(1), zoom: 1, matchRow: -1,
 		blame:          blamestate.New(),
 		pageQueryState: pageQueryState{draft: historyread.NewDraft()}, historyPageState: historyPageState{row: -1},
 	}
@@ -1432,8 +1429,7 @@ func (a *App) working(s *session, source *page) {
 		}
 	}
 	p := newPage(source.repo, "未提交 · "+filepath.Base(source.repo.Path), pagekind.Working)
-	p.Scope = "unstaged"
-	p.Comparison.Scope = p.Scope
+	p.readWorkingScope("unstaged")
 	if !a.addPage(s, p) {
 		return
 	}
@@ -1526,10 +1522,7 @@ func (p *page) clearCommitDetailsState(message string) {
 	p.previewResourceError = ""
 	p.detail.shown = nil
 	p.retargetDetail(false)
-	p.commit = gitread.Commit{}
-	p.Comparison = gitread.Comparison{}
-	p.currentPath = ""
-	p.file = gitread.File{}
+	p.pageState = p.withCommit(gitread.Commit{}).withComparison(gitread.Comparison{}).withPath("").withFile(gitread.File{})
 	p.directory = nil
 	p.directoryLoading = ""
 	p.files, p.roots = nil, nil

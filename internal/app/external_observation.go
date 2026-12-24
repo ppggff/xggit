@@ -346,7 +346,7 @@ func (a *App) readExternalPage(s *session, p *page) {
 	}
 	saved := capturePage(p)
 	if p.repo.Path == s.repo.Path {
-		p.repo = s.repo
+		p.pageState = p.withRepo(s.repo)
 	}
 	if hasHistory(p) {
 		q := restoreHistoryQuery(s, p, saved, a.historyBatchSize())

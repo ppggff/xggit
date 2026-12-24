@@ -113,7 +113,7 @@ func newReadingPage(repo *gitread.Repo, title string, l readingLoad) *page {
 
 func (l readingLoad) install(p *page) {
 	p.installTarget(l.ReadingTarget)
-	p.mode, p.commit = l.mode, l.commit
+	p.pageState = p.withMode(l.mode).withCommit(l.commit)
 	p.installComparisonEndpoints(l.endpoints)
 	if l.files != nil {
 		p.installReadingList(l.files)

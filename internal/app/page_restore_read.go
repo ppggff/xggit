@@ -122,7 +122,7 @@ func (a *App) beginPageRestore(e *cmdexec.Execution, parent *cmdexec.Task, s *se
 		saved.Kind = pagekind.Revision
 		saved.Query = gitread.Query{Tips: []string{saved.Commit}, Limit: 200}
 		saved.Notice = "此页显示目标提交及其祖先；原历史筛选条件已保留。"
-		p.kind = saved.Kind
+		p.pageState = p.withKind(saved.Kind)
 	}
 	request := historyread.RestoreRequest{Location: saved.Path, Common: s.repo.Identity(), Kind: string(saved.Kind), Commit: saved.Commit, Revision: saved.SourceRev, Path: saved.CurrentPath}
 	if _, live := saved.target().HeadScopedTarget(); live {
@@ -189,10 +189,10 @@ func discardPageRestoreRead(plan *pageRestoreRead) {
 func (a *App) installRestoredPageRead(plan *pageRestoreRead, result historyread.RestoreResult) {
 	p, v := plan.page, plan.snapshot
 	p.primary.clear()
-	p.repo = result.Repo
+	p.pageState = p.withRepo(result.Repo)
 	plan.installedRepo = result.Repo
 	applyRestoredPageInputs(p, *v)
-	p.commit, p.stashParts = result.Commit, result.StashParts
+	p.pageState, p.stashParts = p.withCommit(result.Commit), result.StashParts
 	// A validated identity result may move the page to a linked worktree.
 	// Advance only this consumed read plan, never the execution/task kernel.
 	plan.guard = a.historyOwnerGuard(plan.owner, p)

@@ -743,7 +743,7 @@ func (a *App) commandSuggestionLabel(id, value string) string {
 	if id == "navigation.recent.open" {
 		for _, v := range a.prefs.NavigatorRecent {
 			if v.Kind == "page" && recentPageID(v) == value {
-				label := a.pageTitle(&page{kind: v.PageKind, title: v.Label})
+				label := a.pageTitle(&page{pageState: pageState{kind: v.PageKind, title: v.Label}})
 				if v.PageTarget != nil {
 					if rev := v.PageTarget.Revision; rev != "" {
 						label += " · " + a.short(rev)

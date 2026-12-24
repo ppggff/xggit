@@ -26,7 +26,7 @@ func (a *App) openPreparedReading(v *readLifecycleIntent, candidate *page, conte
 	if content != nil {
 		content.install(a, candidate)
 		if side == "source" {
-			candidate.preview = 1
+			candidate.pageState = candidate.withPreview(1)
 		}
 		position, ok := a.planReadingPosition(candidate, side, line)
 		if !ok {
@@ -67,9 +67,9 @@ func (a *App) activateReadingTarget(v *readLifecycleIntent, dest *page, side str
 		if side != "" {
 			dest.detailsHidden = false
 			if side == "source" || !dest.hasDiff() {
-				dest.preview = 1
+				dest.pageState = dest.withPreview(1)
 			} else {
-				dest.preview = 0
+				dest.pageState = dest.withPreview(0)
 			}
 		}
 		position.install(dest)

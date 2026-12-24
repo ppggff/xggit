@@ -20,11 +20,11 @@ func rememberDetail(p *page) {
 	// The published tree rows and document buffers retain their identities
 	// until the next publication. Keep live tasks, history and input mounts out.
 	snapshot := &page{
-		id: p.id, commandInstance: p.commandInstance, repo: p.repo, kind: p.kind, title: p.title,
+		pageState: p.detached(), commandInstance: p.commandInstance,
 		loadingSnapshot: true, detailDisplayOwner: p,
-		pageQueryState: pageQueryState{follow: p.follow, query: gitread.Query{Path: p.query.Path, Tips: slices.Clone(p.query.Tips)}},
-		readingSession: p.readingSession, parent: p.parent,
-		stashParts: p.stashParts, stashPart: p.stashPart, onlyFile: p.onlyFile,
+		pageQueryState:       pageQueryState{follow: p.follow, query: gitread.Query{Path: p.query.Path, Tips: slices.Clone(p.query.Tips)}},
+		comparisonInspection: p.comparisonInspection, comparisonEndpoints: p.comparisonEndpoints, parent: p.parent,
+		stashParts: p.stashParts, stashPart: p.stashPart,
 		infoX: p.infoX, infoY: p.infoY, infoReadingVersion: p.infoReadingVersion, infoOpen: p.infoOpen,
 
 		files:       p.files,
@@ -43,7 +43,6 @@ func rememberDetail(p *page) {
 		markdownInstance: p.markdownInstance, md: p.md, diagramModes: maps.Clone(p.diagramModes),
 		artifactKind: p.artifactKind, artifactName: p.artifactName,
 	}
-	snapshot.commit.Parents = slices.Clone(p.commit.Parents)
 	if p.readingOptions != nil {
 		options := *p.readingOptions
 		snapshot.readingOptions = &options
@@ -82,11 +81,7 @@ func (p *page) revealFileParents(path string) {
 func installFileIdentity(p *page, f gitread.File) {
 	stopPreviewResources(p)
 	p.previewResourceError = ""
-	p.file = f
-	p.currentPath = f.Path
-	p.preview = 0
-	p.sourceRev = ""
-	p.sourcePath = ""
+	p.pageState = p.withFile(f).withPath(f.Path).withPreview(0).withSource("", "")
 	p.diffHeaders = nil
 	p.body = nil
 	p.bodyImageData = ""

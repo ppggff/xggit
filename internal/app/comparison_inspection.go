@@ -89,8 +89,8 @@ func (a *App) applyComparisonInspection(e *cmdexec.Execution) error {
 			p.comparisonInspection = nil
 			p.selected.replace(saved.Selected)
 			p.installTarget(saved.target())
-			p.commit, p.comparisonEndpoints = view.commit, view.endpoints
-			p.mode, p.parent = saved.Mode, saved.Parent
+			p.pageState = p.withCommit(view.commit).withMode(saved.Mode)
+			p.comparisonEndpoints, p.parent = view.endpoints, saved.Parent
 			p.infoOpen, p.fullContext, p.diffContext = saved.InfoOpen, saved.FullContext, saved.DiffContext
 			p.fileOptions, p.treeCollapsed = p.fileOptions.WithView(saved.FileFilter, saved.AppFilesLayout), saved.TreeCollapsed
 			for _, dir := range saved.OpenDirs {

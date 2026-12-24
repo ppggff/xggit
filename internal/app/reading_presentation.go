@@ -468,7 +468,7 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 					p.captureBodyComponentPose()
 					p.bodyReadingVersion++
 					p.bodyDelivery = filebodyview.Delivery{}
-					p.preview = next
+					p.pageState = p.withPreview(next)
 				}
 				p.detailsHidden = false
 				rememberDetail(p)

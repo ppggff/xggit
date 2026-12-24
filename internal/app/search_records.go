@@ -152,9 +152,9 @@ func prepareRecordedSearch(r *gitread.Repo, v searchRecord) *page {
 	p := newPage(r, v.Query.Kind+" · "+v.Query.SearchLabel(), kind)
 	p.query = cloneSearchQuery(v.Query)
 	p.draft, p.follow = p.draft.Show(p.query), p.query.Follow
-	p.sourceRev = v.Revision
+	p.pageState = p.withRevision(v.Revision)
 	if v.FileHistory {
-		p.currentPath = v.Query.Path
+		p.pageState = p.withPath(v.Query.Path)
 	}
 	p.recordSearch = true
 	return p

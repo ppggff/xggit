@@ -217,7 +217,7 @@ func (a *App) applyFixedFileNavigation(e *cmdexec.Execution) error {
 			}
 			p := newPage(prepared.Repo, request.Kind+" · "+filepath.Base(request.Path), pagekind.Kind(request.Kind))
 			p.primaryReady = true
-			p.sourceRev, p.currentPath = request.Revision, request.Path
+			p.pageState = p.withRevision(request.Revision).withPath(request.Path)
 			p.query = prepared.Query
 			if request.Kind == "blame" {
 				p.showBlame(blamestate.Target{Location: prepared.Repo.Location(), Revision: request.Revision, Path: request.Path, Row: -1}, blamestate.Content{Lines: prepared.Lines, Tokens: tokens})

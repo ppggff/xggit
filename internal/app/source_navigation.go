@@ -14,7 +14,7 @@ func (s *session) installWorktreeMain(r *gitread.Repo, main *page, selectMain bo
 	}
 	s.workPages[s.repo.Path] = s.pages.At(0)
 	s.workPages[r.Path] = main
-	s.repo, main.repo = r, r
+	s.repo, main.pageState = r, main.withRepo(r)
 	if s.pages.At(0) != main {
 		s.pages.Replace(0, main)
 	}
@@ -41,7 +41,7 @@ func (s *session) updateWorktreeRepository(r *gitread.Repo) {
 	}
 	update := func(p *page) {
 		if p != nil && sameReadRepository(p.repo, r) {
-			p.repo = r
+			p.pageState = p.withRepo(r)
 		}
 	}
 	for _, p := range s.pages.All() {

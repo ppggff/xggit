@@ -558,11 +558,11 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 	p := plan.page
 	if p.commit.SummaryOnly {
 		if result.complete.OID == p.commit.OID {
-			p.commit = result.complete
+			p.pageState = p.withCommit(result.complete)
 		}
 		for _, co := range result.endpoints {
 			if co.OID == p.commit.OID && !co.SummaryOnly {
-				p.commit = co
+				p.pageState = p.withCommit(co)
 			}
 		}
 	}
@@ -596,7 +596,9 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 				p.fileMap[f.Path] = shown
 			}
 			if p.currentPath == f.Path {
-				p.file.Stats = f.Stats
+				file := p.file
+				file.Stats = f.Stats
+				p.pageState = p.withFile(file)
 			}
 		}
 		p.fileStatsProjection++
@@ -632,7 +634,7 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 		// Install the applied comparison and both projected identities in the
 		// same publication that installs the renamed file list and its body.
 		p.installTarget(base.target)
-		p.commit = base.commit
+		p.pageState = p.withCommit(base.commit)
 	}
 	if plan.reading != nil {
 		p.detail.next.reading = plan.reading
@@ -658,13 +660,13 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 	switch plan.kind {
 	case detailShallow:
 		p.detail.next.path = waiting.path // No file was read; keep it for a later one.
-		p.mode = plan.mode
+		p.pageState = p.withMode(plan.mode)
 		p.detailJob.Err, p.fileJob.Err, p.treeJob.Err = "", "", ""
 		p.directory, p.files, p.roots, p.children, p.fileMap = nil, nil, nil, nil, nil
 		setFileIdentity(p, gitread.File{})
 		p.message = "浅克隆边界：父提交不在本地，无法计算此提交的变更；可查看文件树"
 	case detailChanges:
-		p.mode, p.directory = plan.mode, nil
+		p.pageState, p.directory = p.withMode(plan.mode), nil
 		p.workingCounts = result.workingCounts
 		p.fileStatisticsError = result.statisticsError
 		p.resetFilesReading()
@@ -683,12 +685,12 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 			p.message = "当前文件在此视图中不可见"
 		}
 	case detailTree:
-		p.mode, p.Side = 1, plan.Side
+		p.pageState = p.withMode(1).withSide(plan.Side)
 		p.fileOptions = p.fileOptions.WithWhole(plan.whole)
 		p.publishDirectory(result.directory)
 		installIdentity(p, result.chosen)
 		if result.chosen.Path == "" {
-			p.preview = 1
+			p.pageState = p.withPreview(1)
 			p.message = "选择文件查看内容"
 			if plan.pendingMode != nil && plan.treeRequest.Path != "" {
 				p.message = "当前文件在此视图中不可见"
@@ -702,14 +704,14 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 			p.fileJob.Err = result.contentError.Error()
 		}
 	case detailSide:
-		p.Side, p.detail.next.side = plan.Side, nil
+		p.pageState, p.detail.next.side = p.withSide(plan.Side), nil
 		setFileIdentity(p, result.chosen)
 		result.content.install(a, p)
 		if plan.preview == 1 && p.hasSource() {
-			p.preview = 1
+			p.pageState = p.withPreview(1)
 		}
 		if plan.preview == 2 && renderedPreviewAvailable(p) {
-			p.preview = 2
+			p.pageState = p.withPreview(2)
 		}
 	}
 	rememberDetail(p)

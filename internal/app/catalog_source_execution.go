@@ -248,7 +248,7 @@ func (a *App) installCatalogSource(e *cmdexec.Execution, p *catalogSourceInstall
 			a.catalog.readings = p.state.SourceReadings
 			a.prefs.OpenSessions, a.prefs.ActiveRepo = p.state.Sessions, p.state.ActiveRepo
 			if p.page.repo.Location() == p.runtime.repo.Location() {
-				p.page.repo = p.runtime.repo
+				p.page.pageState = p.page.withRepo(p.runtime.repo)
 			}
 			p.page.awaitRestore(&p.reading)
 			p.page.detail.next.selected = false

@@ -20,7 +20,7 @@ func (s *session) installPageMetadata(p *page, fresh historyread.Repository) {
 	for _, page := range s.pages.All() {
 		page.referenceKey = ""
 	}
-	p.repo = fresh.Repo
+	p.pageState = p.withRepo(fresh.Repo)
 }
 
 func (a *App) refreshPage(e *cmdexec.Execution, s *session, p *page) {
@@ -133,8 +133,7 @@ func (a *App) filePage(s *session, source *page, rev, path string, kind pagekind
 	r := source.repo
 	p := newPage(r, string(kind)+" · "+filepath.Base(path), kind)
 	p.query.Tips = []string{rev}
-	p.sourceRev = rev
-	p.currentPath = path
+	p.pageState = p.withRevision(rev).withPath(path)
 	if kind == pagekind.File {
 		p.query.Path = path
 	}
@@ -170,7 +169,7 @@ func (a *App) codeSearch(s *session, source *page) {
 	rev := codeSearchRevision(s, source)
 	p := newPage(source.repo, "搜索 · "+source.draft.Text(), pagekind.Search)
 	p.draft = p.draft.WithText(source.draft.Text()).WithRegexp(source.draft.Regexp())
-	p.sourceRev = rev
+	p.pageState = p.withRevision(rev)
 	if !a.addPage(s, p) {
 		return
 	}
@@ -187,9 +186,7 @@ func (a *App) stashPage(s *session, source *page, target string) {
 		}
 		return func() {
 			p := newPage(r, "Stash · "+a.short(commit.OID), pagekind.Stash)
-			p.commit = commit
-			p.stashParts = parts
-			p.Comparison = parts[0]
+			p.pageState, p.stashParts = p.withCommit(commit).withComparison(parts[0]), parts
 			if !a.addReadingPage(s, p) {
 				return
 			}

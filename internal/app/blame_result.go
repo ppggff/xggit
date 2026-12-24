@@ -113,7 +113,7 @@ func (a *App) publishBlameResult(plan *blameRead, result blameReadResult) bool {
 	if restoring {
 		v.from, v.restored = p.repo, result.repo
 		v.install = func() {
-			p.repo = result.repo
+			p.pageState = p.withRepo(result.repo)
 			p.showBlame(plan.next, result.content)
 		}
 	}

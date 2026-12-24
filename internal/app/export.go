@@ -56,14 +56,14 @@ func exportName(prefix, ext string) string { return "xggit-" + prefix + "." + ex
 
 func (a *App) artifactPage(s *session, source artifactSource, kind string) {
 	p := newPage(source.repo, kind+" · "+a.short(source.comparison.New), pagekind.Artifact)
-	p.Comparison = source.comparison
-	p.Comparison.IgnoreSpace = false
-	p.commit = source.commit
+	comparison := source.comparison
+	comparison.IgnoreSpace = false
+	p.pageState = p.withComparison(comparison).withCommit(source.commit)
 	p.artifactKind = kind
 	if kind == "patch" && source.mail {
 		p.artifactKind = "mail-patch"
 	}
-	p.title = artifactTitle(a, p)
+	p.pageState = p.withTitle(artifactTitle(a, p))
 	if !a.addReadingPage(s, p) {
 		return
 	}
@@ -71,7 +71,7 @@ func (a *App) artifactPage(s *session, source artifactSource, kind string) {
 }
 func (a *App) loadArtifact(p *page) {
 	p.message = ""
-	p.title = artifactTitle(a, p)
+	p.pageState = p.withTitle(artifactTitle(a, p))
 	a.prepareArtifactName(p)
 	a.readCommandFileBody(p, "artifact", gitread.File{}, 0)
 }
@@ -121,8 +121,7 @@ func cancelPageRead(p *page) {
 	commit, comparison := p.commit, p.Comparison
 	p.clearCommitDetails("读取已取消，请重新选择")
 	if p.kind == pagekind.Working || p.kind == pagekind.Compare || p.kind == pagekind.Stash {
-		p.commit = commit
-		p.Comparison = comparison
+		p.pageState = p.withCommit(commit).withComparison(comparison)
 		p.message = "读取已取消，请刷新重试"
 	}
 	p.selected.Clear()

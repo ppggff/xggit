@@ -117,7 +117,7 @@ func (a *App) newTagExecution(result cmdexec.Result, v *tagOpenIntent) (*cmdexec
 			return nil, err
 		}
 		v.destination = newPage(v.origin.repo, "Tag · "+refLabel(v.name), pagekind.Tag)
-		v.destination.sourceRev = v.object
+		v.destination.pageState = v.destination.withRevision(v.object)
 		v.destination.nameTag(v.name)
 	}
 	v.pageGuard = a.historyOwnerGuard(v.owner, v.destination)

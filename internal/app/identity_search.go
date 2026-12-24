@@ -31,9 +31,7 @@ func prepareIdentitySearch(s *session, source *page, co gitread.Commit, kind str
 			p.query.Tips = scope.resolve(s, source.repo).Tips
 		}
 		if source.kind == pagekind.File {
-			p.kind = pagekind.File
-			p.currentPath = source.query.Path
-			p.sourceRev = source.sourceRev
+			p.pageState = p.withKind(pagekind.File).withPath(source.query.Path).withRevision(source.sourceRev)
 		}
 		p.follow = p.query.Follow
 	}
