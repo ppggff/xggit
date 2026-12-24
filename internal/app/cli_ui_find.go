@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"xggit/internal/automation"
+	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 )
 
@@ -128,10 +129,10 @@ func (a *App) cliUIFind(req automation.Request, r automation.UIRequest, g cliSco
 		if args.Direction != "" && req.WaitMillis > 0 {
 			args.Mode = "step"
 		}
-		command.ID, command.Arguments = id, commandArguments(args)
+		command.ID, command.Arguments = id, cmdexec.EncodeArgs(args)
 	} else if p.todo == nil {
 		command.ID = "history.find"
-		args := uiCommandArgs{Repository: a.repositoryCommandKey(s), Page: p.id}
+		args := cmdexec.Args{Repository: a.repositoryCommandKey(s), Page: p.id}
 		switch find.Action {
 		case "set":
 			args.Mode, args.Query = "locate", find.Query
@@ -140,7 +141,7 @@ func (a *App) cliUIFind(req automation.Request, r automation.UIRequest, g cliSco
 		default:
 			args.Direction = find.Action
 		}
-		command.Arguments = commandArguments(args)
+		command.Arguments = cmdexec.EncodeArgs(args)
 	} else {
 		command.ID = "collaboration.view"
 		args := collaboration.Request{Repository: a.repositoryCommandKey(s), Page: p.id}

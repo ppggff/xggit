@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"math"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/themeui"
 	"xggit/internal/themeview"
@@ -44,7 +45,7 @@ func (a *App) consumeThemeReport(f themeFrame, report themeui.Report) error {
 			}
 			id = "theme.draft"
 			args["projectionToken"] = expected
-			args["fields"] = []commandFormField{{Name: action.Name, Value: action.Value}}
+			args["fields"] = []cmdexec.FormField{{Name: action.Name, Value: action.Value}}
 			if action.Role != "" {
 				found := false
 				for _, row := range f.model.Rows() {

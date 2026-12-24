@@ -4,6 +4,7 @@ import (
 	"context"
 	"github.com/egoist/mygo/ui"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/diagnostic"
 	"xggit/internal/workspacenav"
 )
@@ -26,8 +27,8 @@ func TestLogConsoleRealSSHActualCopyAndSnapshotRestore(t *testing.T) {
 	t.Cleanup(func() {
 		a.cancelUICommands()
 		a.releaseDiagnosticLifetime()
-		a.diagnostic.job.stop()
-		a.diagnostic.liveJob.stop()
+		a.diagnostic.job.Stop()
+		a.diagnostic.liveJob.Stop()
 		for _, s := range a.sessions.All() {
 			s.stop()
 		}
@@ -35,7 +36,7 @@ func TestLogConsoleRealSSHActualCopyAndSnapshotRestore(t *testing.T) {
 			a.bindingFactory.Close()
 		}
 	})
-	r := a.ExecuteUICommand(a.pageCommandRequest("repo.ssh.open", string(commandArguments(uiCommandArgs{Host: f.Host, Path: f.Repo, Git: dir + "/git", Adapter: "ssh-native"}))))
+	r := a.ExecuteUICommand(a.pageCommandRequest("repo.ssh.open", string(cmdexec.EncodeArgs(cmdexec.Args{Host: f.Host, Path: f.Repo, Git: dir + "/git", Adapter: "ssh-native"}))))
 	if r = wait(r.RequestID); r.Status != "completed" {
 		t.Fatal("real remote open", r.Status, r.Error)
 	}

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"xggit/internal/automation"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/gitread"
@@ -137,10 +138,10 @@ func (a *App) cliShow(req automation.Request, r automation.UIRequest, g cliScope
 			return cliTodoFailure(err)
 		}
 	}
-	args := uiCommandArgs{Page: p.id, Repository: a.repositoryCommandKey(s), ProjectionToken: r.View}
+	args := cmdexec.Args{Page: p.id, Repository: a.repositoryCommandKey(s), ProjectionToken: r.View}
 	a.automation.ui.showAdmission = plan
 	defer func() { a.automation.ui.showAdmission = nil }()
-	result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: "ui.show", Source: "automation", Arguments: commandArguments(args)})
+	result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: "ui.show", Source: "automation", Arguments: cmdexec.EncodeArgs(args)})
 	if result.RequestID == "" {
 		if result.Error != nil {
 			return automationError(result.Error.Code)
@@ -229,7 +230,7 @@ func (a *App) cliShowResult(id string, g cliScope, actor collaboration.Actor) au
 	return automationResponse(response, response.Status != "running" && response.Status != "queued" && response.Status != "accepted")
 }
 
-func (a *App) resolveCLIShow(args uiCommandArgs) (*readLifecycleIntent, error) {
+func (a *App) resolveCLIShow(args cmdexec.Args) (*readLifecycleIntent, error) {
 	d := a.automation.ui.showAdmission
 	s, p, err := a.commandOwnerPageByID(args, func(p *page) bool { return p != nil })
 	if err != nil || d == nil || !a.foregroundPage(s, p) || d.originalView != args.ProjectionToken || a.cliViewToken(s, p) != d.originalView {
@@ -300,7 +301,7 @@ func (a *App) applyCLIShow(v *readLifecycleIntent) error {
 			return func() {
 				if !a.cliShowCurrent(v) {
 					d.rejection = "view_changed"
-					e.fail("view_changed", a.tr("前台现场已变化"))
+					e.Fail("view_changed", a.tr("前台现场已变化"))
 					return
 				}
 				if sourceErr != nil {
@@ -309,11 +310,11 @@ func (a *App) applyCLIShow(v *readLifecycleIntent) error {
 					if sourceErr.Code == "source_changed" {
 						message = a.tr("原代码版本已变化")
 					}
-					e.fail(sourceErr.Code, message)
+					e.Fail(sourceErr.Code, message)
 					return
 				}
 				if err := a.handoffCollaborationInput(s, p); err != nil {
-					e.fail("input_pending", a.tr("输入尚未交接"))
+					e.Fail("input_pending", a.tr("输入尚未交接"))
 					return
 				}
 				a.installCLIShow(v, snapshot)

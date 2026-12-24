@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 )
 
@@ -15,7 +16,7 @@ func TestTaskBindingSSHContinuationUsesCapturedProfile(t *testing.T) {
 	defer func() { a.bindingFactory.Close() }()
 	old := gitread.SSHConfig{Host: "binding-test", Git: "/old/git", Python: "/old/python3"}
 	a.prefs.SSHProfiles = map[string]gitread.SSHConfig{old.ID(): old}
-	var parent, child, other job
+	var parent, child, other cmdexec.Slot
 	seen := make(chan *gitread.Binding, 3)
 	a.taskNamed(&parent, old.Location("/repo"), "snapshot", func(ctx context.Context) (func(), error) {
 		seen <- gitread.BindingFromContext(ctx)
@@ -71,11 +72,11 @@ func TestBindingFailureDoesNotRunTaskOrFallBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.bindingFactory.Close()
-	var j job
+	var j cmdexec.Slot
 	ran := false
 	a.taskWithExecutor(&j, ep.Location("/repo"), "closed-owner", &gitread.Executor{SSH: ep}, func(context.Context) (func(), error) { ran = true; return nil, nil })
 	(<-queue)()
-	if ran || j.busy || j.result != "canceled" || j.completed || j.binding != nil {
+	if ran || j.Busy || j.Result != "canceled" || j.Completed || j.Binding != nil {
 		t.Fatal("failed bind executed a fallback task", j)
 	}
 	data, err := json.Marshal(a.UIState())

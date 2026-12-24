@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 )
 
 // The clipped hit box alone cannot detect this regression: an over-wide menu
@@ -54,7 +55,7 @@ func TestCommandFormLayoutSnapshots(t *testing.T) {
 		a, _, _ := operationFixture(t)
 		a.prefs.Theme = "accent-light"
 		a.refreshTheme()
-		auxiliaryRun(t, a, "navigation.files.open", uiCommandArgs{})
+		auxiliaryRun(t, a, "navigation.files.open", cmdexec.Args{})
 		a.versionFiles.RevisionDraft = strings.Repeat("a", 64)
 		a.versionFiles.Kind = "blame"
 		a.selectPanelCommand("navigation.files.configure")

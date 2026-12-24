@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"maps"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
@@ -32,14 +33,14 @@ type sshOpenCompletion struct {
 func cleanSSHConnection(cfg gitread.SSHConfig) gitread.SSHConfig {
 	return gitread.SSHConfig{Host: cfg.Host, User: cfg.User, Port: cfg.Port, Git: cfg.Git, Python: cfg.Python, Adapter: cfg.Adapter}
 }
-func (a *App) prepareSSHOpenCompletion(e *uiCommandExecution, location string, cfg gitread.SSHConfig, dialog bool, dialogSession uint64) *sshOpenCompletion {
+func (a *App) prepareSSHOpenCompletion(e *cmdexec.Execution, location string, cfg gitread.SSHConfig, dialog bool, dialogSession uint64) *sshOpenCompletion {
 	if cfg.Host == "" {
 		return nil
 	}
 	v := &sshOpenCompletion{requestedLocation: location, cfg: cleanSSHConnection(cfg), dialog: dialog, dialogSession: dialogSession}
 	lifecycleOf(e).sshOpen = v
-	prior := e.kernel.OnTerminal
-	e.kernel.OnTerminal = func() {
+	prior := e.Kernel.OnTerminal
+	e.Kernel.OnTerminal = func() {
 		if prior != nil {
 			prior()
 		}
@@ -59,16 +60,16 @@ func sshConnectionValue(values map[string]gitread.SSHConfig, id string) sshConne
 	}
 	return sshConnectionSummary{Endpoint: id, Key: key, Exists: exists}
 }
-func (a *App) coordinateSSHOpenCompletion(e *uiCommandExecution) {
-	if lifecycleOf(e) == nil || lifecycleOf(e).sshOpen == nil || e.kernel.Result.Error != nil {
+func (a *App) coordinateSSHOpenCompletion(e *cmdexec.Execution) {
+	if lifecycleOf(e) == nil || lifecycleOf(e).sshOpen == nil || e.Kernel.Result.Error != nil {
 		return
 	}
 	v := lifecycleOf(e).sshOpen
-	if v.saving || v.repository == "" || a.openJob.seq != v.generation || a.openJob.location != v.requestedLocation {
+	if v.saving || v.repository == "" || a.openJob.Seq != v.generation || a.openJob.Location != v.requestedLocation {
 		return
 	}
-	for v.through < len(e.kernel.Result.Receipts) {
-		receipt := e.kernel.Result.Receipts[v.through]
+	for v.through < len(e.Kernel.Result.Receipts) {
+		receipt := e.Kernel.Result.Receipts[v.through]
 		v.through++
 		for _, effect := range receipt.Effects {
 			if v.owner != nil || lifecycleFact.In(effect.After) == nil || lifecycleFact.In(effect.After).Repository != v.repository || lifecycleFact.In(effect.After).Location != v.location || effect.Kind != "repository.installed" && effect.Kind != "repository.activated" && effect.Kind != "repository.worktree.applied" {
@@ -103,12 +104,12 @@ func (a *App) coordinateSSHOpenCompletion(e *uiCommandExecution) {
 		if before != after {
 			if err := a.persistPrefs(candidate); err != nil {
 				v.saving = false
-				e.fail("settings_save_failed", fmt.Sprintf("保存 SSH 连接失败：%v", err))
+				e.Fail("settings_save_failed", fmt.Sprintf("保存 SSH 连接失败：%v", err))
 				return
 			}
-			if err := e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: "ssh.connection.saved", Before: cmdkernel.Target{Facts: cmdkernel.Facts{sshConnectionFact.Of(&before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{sshConnectionFact.Of(&after)}}}}, func() cmdkernel.StateToken { a.prefs = candidate; return a.uiStateToken() }); err != nil {
+			if err := e.Kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: "ssh.connection.saved", Before: cmdkernel.Target{Facts: cmdkernel.Facts{sshConnectionFact.Of(&before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{sshConnectionFact.Of(&after)}}}}, func() cmdkernel.StateToken { a.prefs = candidate; return a.uiStateToken() }); err != nil {
 				v.saving = false
-				e.fail("publication_failed", err.Error())
+				e.Fail("publication_failed", err.Error())
 				return
 			}
 		}

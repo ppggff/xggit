@@ -173,7 +173,7 @@ func (a *App) undoReady(s *session, redo bool) (undoCommand, string) {
 		}
 	} else {
 		p := findUndoPage(s, cmd.pageID)
-		if p == nil || p.repo.Path != cmd.worktree || p.restorePending() || p.historyJob.busy {
+		if p == nil || p.repo.Path != cmd.worktree || p.restorePending() || p.historyJob.Busy {
 			return cmd, "目标历史不可用或正在加载"
 		}
 		expected := cmd.after

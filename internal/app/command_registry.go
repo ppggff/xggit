@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"xggit/internal/cmdexec"
 )
 
 // Each declaration selects a concrete formal preparation branch or query.
@@ -168,7 +169,7 @@ func registerCommands(definitions []commandDefinition) (commandRegistry, error) 
 		}
 		argumentType := formalCommandRoutes[d.handler].arguments
 		if argumentType == nil {
-			argumentType = reflect.TypeFor[uiCommandArgs]()
+			argumentType = reflect.TypeFor[cmdexec.Args]()
 		}
 		if err := validateRegisteredParameters(d.Parameters, argumentType, 0); err != nil {
 			return commandRegistry{}, fmt.Errorf("%s: %w", d.ID, err)

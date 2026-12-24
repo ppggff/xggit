@@ -5,6 +5,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"reflect"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/filelist"
 	"xggit/internal/gitread"
@@ -73,13 +74,13 @@ func TestDirectoryCacheVersionIsolationAndBound(t *testing.T) {
 	before := p.directory
 	a := &App{sessions: workspacenav.Of(&session{repo: p.repo, pages: workspacenav.Of(p)})}
 	j := &p.treeJob
-	j.seq = 4
-	j.busy = true
+	j.Seq = 4
+	j.Busy = true
 	a.completeTask(j, 3, func() { p.publishDirectory(one) }, nil, cmdkernel.DiscardCanceledRead)
 	if p.directory != before {
 		t.Fatal("late directory installed")
 	}
-	j.stop()
+	j.Stop()
 	a.completeTask(j, 4, func() { p.publishDirectory(one) }, nil, cmdkernel.DiscardCanceledRead)
 	if p.directory != before {
 		t.Fatal("canceled directory installed")
@@ -109,17 +110,17 @@ func TestDirectoryCollapseCancelsHiddenChildButNotWholeSearch(t *testing.T) {
 	p.openDirs.Add("src/nested")
 	p.directoryLoading = "src/nested"
 	canceled := false
-	p.treeJob = job{busy: true, cancel: func() { canceled = true }}
+	p.treeJob = cmdexec.Slot{Busy: true, Cancel: func() { canceled = true }}
 	a := &App{sessions: workspacenav.Of(&session{repo: p.repo, pages: workspacenav.Of(p)})}
 	a.maintainDirectoryReads()
-	if !canceled || p.treeJob.busy {
+	if !canceled || p.treeJob.Busy {
 		t.Fatal("hidden child kept reading")
 	}
-	p.treeJob = job{busy: true}
+	p.treeJob = cmdexec.Slot{Busy: true}
 	p.directoryLoading = "*"
 	p.directoryReadFull = true
 	a.maintainDirectoryReads()
-	if !p.treeJob.busy {
+	if !p.treeJob.Busy {
 		t.Fatal("whole-commit search mistaken for collapsed directory")
 	}
 	p.openDirs.Add("src")

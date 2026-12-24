@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
 	"xggit/internal/workspacenav"
@@ -186,7 +187,7 @@ func TestShellFrozenRepositoryMenusRejectDifferentOwner(t *testing.T) {
 					t.Fatal("missing repo close menu")
 				}
 			}
-			result := a.ExecuteUICommand(a.pageExportRequest("repo.activate", uiCommandArgs{Repository: a.repositoryCommandKey(second)}))
+			result := a.ExecuteUICommand(a.pageExportRequest("repo.activate", cmdexec.Args{Repository: a.repositoryCommandKey(second)}))
 			if result.Status != "completed" {
 				t.Fatal(result.Status, result.Error)
 			}

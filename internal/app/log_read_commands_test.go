@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/diagnostic"
 	"xggit/internal/logconsole"
 )
@@ -16,8 +17,8 @@ func TestDiagnosticReadPreparationOwnsStoreLifetimeAndDoesNotStartWork(t *testin
 	a.diagnostic.open = false
 	a.diagnostic.query = "retain ordinary log query"
 	before, roots := a.diagnosticConsoleState(), len(a.commands.executions)
-	v, err := a.resolveDiagnosticRead("diagnostics.open", uiCommandArgs{}, logconsole.OpenContext{})
-	if err != nil || v.store != diagnostic.Default || !a.diagnosticReadValid(v) || v.plan.After.Query != before.Query || v.plan.After.Epoch != before.Epoch+1 || !v.plan.After.Open || a.diagnosticConsoleState() != before || len(a.commands.executions) != roots || a.diagnostic.job.busy || a.diagnostic.liveJob.busy {
+	v, err := a.resolveDiagnosticRead("diagnostics.open", cmdexec.Args{}, logconsole.OpenContext{})
+	if err != nil || v.store != diagnostic.Default || !a.diagnosticReadValid(v) || v.plan.After.Query != before.Query || v.plan.After.Epoch != before.Epoch+1 || !v.plan.After.Open || a.diagnosticConsoleState() != before || len(a.commands.executions) != roots || a.diagnostic.job.Busy || a.diagnostic.liveJob.Busy {
 		t.Fatal("read preparation borrowed or executed state", err)
 	}
 	a.diagnostic.consoleEpoch++
@@ -26,30 +27,30 @@ func TestDiagnosticReadPreparationOwnsStoreLifetimeAndDoesNotStartWork(t *testin
 	}
 }
 
-func startDiagnosticReadCore(t *testing.T, a *App, id string) (*uiCommandExecution, *diagnosticReadIntent, chan func()) {
+func startDiagnosticReadCore(t *testing.T, a *App, id string) (*cmdexec.Execution, *diagnosticReadIntent, chan func()) {
 	t.Helper()
 	q := fileSelectionQueue(a)
-	v, err := a.resolveDiagnosticRead(id, uiCommandArgs{}, logconsole.OpenContext{})
+	v, err := a.resolveDiagnosticRead(id, cmdexec.Args{}, logconsole.OpenContext{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, err := a.newAuxiliaryExecution(UICommandResult{RequestID: "owned-read-core", CommandID: id}, diagnosticReadAuxiliary(v))
+	e, err := a.newAuxiliaryExecution(cmdexec.Result{RequestID: "owned-read-core", CommandID: id}, diagnosticReadAuxiliary(v))
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.commands.executions = map[string]*uiCommandExecution{e.result.RequestID: e}
+	a.commands.executions = map[string]*cmdexec.Execution{e.Result.RequestID: e}
 	a.commands.active = e
 	err = a.applyAuxiliary(e)
-	e.kernel.FinishBody(err)
+	e.Kernel.FinishBody(err)
 	a.commands.active = nil
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		a.diagnostic.job.stop()
-		a.diagnostic.liveJob.stop()
+		a.diagnostic.job.Stop()
+		a.diagnostic.liveJob.Stop()
 		a.releaseDiagnosticLifetime()
-		e.kernel.Cancel("fixture_done", "done")
+		e.Kernel.Cancel("fixture_done", "done")
 	})
 	return e, v, q
 }
@@ -136,7 +137,7 @@ func TestDiagnosticReadCoreLateResultCannotInstallNewConsoleOrStore(t *testing.T
 func TestDiagnosticReadPreparationRejectsStoreReplacementAndInvalidRefreshContext(t *testing.T) {
 	a := diagnosticCommandFixture(t)
 	fileSelectionQueue(a)
-	v, err := a.resolveDiagnosticRead("diagnostics.refresh", uiCommandArgs{}, logconsole.OpenContext{})
+	v, err := a.resolveDiagnosticRead("diagnostics.refresh", cmdexec.Args{}, logconsole.OpenContext{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,7 +147,7 @@ func TestDiagnosticReadPreparationRejectsStoreReplacementAndInvalidRefreshContex
 	if a.diagnosticReadValid(v) {
 		t.Fatal("new Store inherited old read authority")
 	}
-	if _, err = a.resolveDiagnosticRead("diagnostics.refresh", uiCommandArgs{}, logconsole.OpenContext{FromOperations: true, Operation: "other"}); err == nil {
+	if _, err = a.resolveDiagnosticRead("diagnostics.refresh", cmdexec.Args{}, logconsole.OpenContext{FromOperations: true, Operation: "other"}); err == nil {
 		t.Fatal("refresh retargeted operation scope")
 	}
 }

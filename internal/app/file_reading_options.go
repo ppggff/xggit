@@ -1,14 +1,16 @@
 package app
 
+import "xggit/internal/cmdexec"
+
 import "xggit/internal/cmdkernel"
 
 import "fmt"
 
-func validateFileReadingOptions(id string, args uiCommandArgs, p *page) error {
+func validateFileReadingOptions(id string, args cmdexec.Args, p *page) error {
 	if id != "file.history.configure" && id != "file.load" {
 		return nil
 	}
-	if p.restoreUnfinished() || p.historyJob.busy || p.detailJob.busy || p.fileJob.busy {
+	if p.restoreUnfinished() || p.historyJob.Busy || p.detailJob.Busy || p.fileJob.Busy {
 		return fmt.Errorf("请等待读取完成")
 	}
 	if id == "file.load" {

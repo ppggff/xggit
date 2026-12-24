@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 	"unicode/utf8"
-	"xggit/internal/searchread"
-
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+	"xggit/internal/searchread"
 )
 
 func TestPageTargetsUseSemanticFields(t *testing.T) {
@@ -154,7 +154,7 @@ func TestSearchTargetAppliedFailedDraftAndPendingRestore(t *testing.T) {
 		t.Fatal("lazy restore lost applied target")
 	}
 	q.primary.clear()
-	q.primary.begin(primaryTarget{saved: &saved, unverified: true}, q.historyJob.seq)
+	q.primary.begin(primaryTarget{saved: &saved, unverified: true}, q.historyJob.Seq)
 	if navPageLocator(q) != subset {
 		t.Fatal("identity restore changed target")
 	}
@@ -260,7 +260,7 @@ func TestRecentLegacyUnknownAndMalformedTargetsNeverGuess(t *testing.T) {
 		if state.PageID != "" || state.Disabled == "" {
 			t.Fatal("query guessed a target", state)
 		}
-		if got := a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(commandArguments(uiCommandArgs{Target: recentPageID(v)})))); got.Status != "rejected" || len(got.Tasks) != 0 {
+		if got := a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: recentPageID(v)})))); got.Status != "rejected" || len(got.Tasks) != 0 {
 			t.Fatal("invalid target executed", got)
 		}
 	}
@@ -272,12 +272,12 @@ func TestRecentLegacyUnknownAndMalformedTargetsNeverGuess(t *testing.T) {
 }
 func TestRecentTypedActivationAndStalePageGuardsRealGit(t *testing.T) {
 	a, _, wait := readingFixture(t, "sha256")
-	readRun(t, a, wait, "code.search", uiCommandArgs{Query: uiText("new")})
+	readRun(t, a, wait, "code.search", cmdexec.Args{Query: cmdexec.Text("new")})
 	p := a.current().current()
 	before := viewerFingerprint(t, p.repo.Path)
 	visit := rememberRecentPage(t, a, p)
 	p.draft = p.draft.WithText("draft C")
-	result := readRun(t, a, wait, "navigation.recent.open", uiCommandArgs{Target: recentPageID(visit)})
+	result := readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: recentPageID(visit)})
 	if len(result.Tasks) != 0 || a.current().current() != p || p.draft.Text() != "draft C" {
 		t.Fatal("reuse rebuilt or submitted draft", result)
 	}
@@ -293,7 +293,7 @@ func TestRecentTypedActivationAndStalePageGuardsRealGit(t *testing.T) {
 	}
 	visit = rememberRecentPage(t, a, p)
 	closePageForTest(t, a, a.current())
-	readRun(t, a, wait, "navigation.recent.open", uiCommandArgs{Target: recentPageID(visit)})
+	readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: recentPageID(visit)})
 	if reopened := a.current().current(); reopened == p || navPageLocator(reopened) != visit.Target || reopened.draft.Text() != "package" {
 		t.Fatal("closed search did not rebuild its applied target")
 	}

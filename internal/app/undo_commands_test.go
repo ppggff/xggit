@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"testing"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/workspacenav"
 )
@@ -121,7 +122,7 @@ func TestUndoMissingStoreUnknownPayloadAndStaleProjectionFailClosed(t *testing.T
 	a.UIState()
 	token := a.undoState(s).Token
 	toggleFavoriteForTest(t, a, s, Bookmark{Kind: "branch", Target: "other"})
-	if r := a.ExecuteUICommand(a.pageExportRequest("history.undo", uiCommandArgs{ProjectionToken: token})); r.Status != "rejected" || len(s.undo.future) != 0 {
+	if r := a.ExecuteUICommand(a.pageExportRequest("history.undo", cmdexec.Args{ProjectionToken: token})); r.Status != "rejected" || len(s.undo.future) != 0 {
 		t.Fatal("stale inverse projection admitted", r.Status)
 	}
 	s.undo.past = append(s.undo.past, undoCommand{kind: "unknown"})
@@ -134,7 +135,7 @@ func TestUndoPreparedPayloadIsDetachedAndKeepsItsExactKey(t *testing.T) {
 	for _, kind := range []string{"favorite", "filter", "scope", "close-page"} {
 		t.Run(kind, func(t *testing.T) {
 			a, s, _, _, _ := makeLinkedUndo(t, kind)
-			intent, err := a.resolveUndoReplay("history.undo", uiCommandArgs{})
+			intent, err := a.resolveUndoReplay("history.undo", cmdexec.Args{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -157,11 +158,11 @@ func TestUndoReopenedPageDoesNotOwnTheStoredInverseMaps(t *testing.T) {
 	a, history, wait := readingFixture(t)
 	ensureUndoStorage(t, a)
 	s := a.current()
-	readRun(t, a, wait, "file.history", uiCommandArgs{Revision: history.commit.OID, Path: "README.md"})
+	readRun(t, a, wait, "file.history", cmdexec.Args{Revision: history.commit.OID, Path: "README.md"})
 	filePage := s.current()
 	filePage.folds["initial"] = true
-	readRun(t, a, wait, "page.close", uiCommandArgs{Page: filePage.id})
-	result := readRun(t, a, wait, "history.undo", uiCommandArgs{})
+	readRun(t, a, wait, "page.close", cmdexec.Args{Page: filePage.id})
+	result := readRun(t, a, wait, "history.undo", cmdexec.Args{})
 	if result.Status != "completed" {
 		t.Fatal(result.Error)
 	}
@@ -196,7 +197,7 @@ func TestUndoFavoritePreparationFailureAndPairedColdSnapshotInstall(t *testing.T
 	t.Run("cold-between-writes", func(t *testing.T) {
 		a, s, p, _, _ := makeLinkedUndo(t, "favorite")
 		p.draft = p.draft.WithText("unsubmitted preserved paired snapshot")
-		intent, err := a.resolveUndoReplay("history.undo", uiCommandArgs{})
+		intent, err := a.resolveUndoReplay("history.undo", cmdexec.Args{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -204,7 +205,7 @@ func TestUndoFavoritePreparationFailureAndPairedColdSnapshotInstall(t *testing.T
 		stored.Stars = map[string][]Bookmark{s.repo.Identity(): {}}
 		// Simulate a process loss exactly after the real settings write and before
 		// the owner model/normal workspace publication, without executing a command.
-		if err = a.persistUndoFavorite(&uiCommandExecution{intent: intent}, stored); err != nil {
+		if err = a.persistUndoFavorite(&cmdexec.Execution{Intent: intent}, stored); err != nil {
 			t.Fatal(err)
 		}
 		a.resume.store.Close()
@@ -216,7 +217,7 @@ func TestUndoFavoritePreparationFailureAndPairedColdSnapshotInstall(t *testing.T
 			t.Fatal("paired recovery failed", b.error)
 		}
 		saved := b.prefs.OpenSessions[0]
-		if len(b.prefs.Stars[s.repo.Identity()]) != 0 || len(saved.Undo) != 0 || len(saved.Redo) != 1 || saved.Redo[0].Latest != nil || saved.Pages[0].Inputs.Text != p.draft.Text() || len(b.commands.executions) != 0 || b.openJob.busy {
+		if len(b.prefs.Stars[s.repo.Identity()]) != 0 || len(saved.Undo) != 0 || len(saved.Redo) != 1 || saved.Redo[0].Latest != nil || saved.Pages[0].Inputs.Text != p.draft.Text() || len(b.commands.executions) != 0 || b.openJob.Busy {
 			t.Fatal("paired installer lost payload/draft or replayed action")
 		}
 		if b.resume.store.HasPairedSnapshot() {

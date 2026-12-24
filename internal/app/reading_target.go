@@ -14,7 +14,7 @@ func (a *App) openPreparedReading(v *readLifecycleIntent, candidate *page, conte
 	if dest := a.matchingReadingPage(v.owner, candidate, content); dest != nil {
 		a.whenReadingReady(v, dest, func() {
 			if !sameReadingTarget(dest, candidate, content) || content != nil && !matchesReadingContent(dest, candidate, content) {
-				a.commands.active.fail("source_changed", a.tr("原代码版本已变化"))
+				a.commands.active.Fail("source_changed", a.tr("原代码版本已变化"))
 				return
 			}
 			if a.activateReadingTarget(v, dest, side, line) && v.cliShow != nil {
@@ -50,7 +50,7 @@ func (a *App) activateReadingTarget(v *readLifecycleIntent, dest *page, side str
 	s := v.owner
 	plan, err := a.preparePageOpen(s, v.origin, pageOpenPlan{destination: dest, activate: true})
 	if err != nil {
-		a.commands.active.fail("invalid_target", err.Error())
+		a.commands.active.Fail("invalid_target", err.Error())
 		return false
 	}
 	position, ok := a.planReadingPosition(dest, side, line)
@@ -114,7 +114,7 @@ func (a *App) planReadingPosition(dest *page, side string, line int) (readingPos
 		row = diffReadingRow(dest.bodyDocumentValue(), side, line)
 	}
 	if row == 0 || dest.body == nil {
-		a.commands.active.fail("target_changed", a.tr("当前正文没有该行"))
+		a.commands.active.Fail("target_changed", a.tr("当前正文没有该行"))
 		return readingPosition{}, false
 	}
 	position, err := dest.body.PlanReader(side, readingcontrol.Request{Mode: "goto.apply", Line: fmt.Sprint(row), HasLine: true}, dest.fileBodyReadingValue(), a.fileBodyDiffOptions(dest))

@@ -12,16 +12,16 @@ type UILocationRequest struct {
 func (a *App) locationRequestState(s *session) *UILocationRequest {
 	for i := len(a.commands.order) - 1; i >= 0; i-- {
 		e := a.commands.executions[a.commands.order[i]]
-		if e == nil || locateOf(e) == nil || locateOf(e).owner != s || !e.kernel.Running() {
+		if e == nil || locateOf(e) == nil || locateOf(e).owner != s || !e.Kernel.Running() {
 			continue
 		}
 		v := locateOf(e)
-		state := &UILocationRequest{RequestID: e.result.RequestID, Reference: v.reference, Commit: v.oid, SourcePageID: v.source.id, DestinationPageID: v.history.id, Phase: "locating"}
+		state := &UILocationRequest{RequestID: e.Result.RequestID, Reference: v.reference, Commit: v.oid, SourcePageID: v.source.id, DestinationPageID: v.history.id, Phase: "locating"}
 		if selectionOf(e) != nil && len(selectionOf(e).chosen) > 0 {
 			state.DestinationPageID = selectionOf(e).page.id
 			state.Commit = selectionOf(e).chosen[0].OID
 			state.Phase = "reading"
-			if !selectionOf(e).page.detail.next.selected && !selectionOf(e).page.detailJob.busy && !selectionOf(e).page.fileJob.busy {
+			if !selectionOf(e).page.detail.next.selected && !selectionOf(e).page.detailJob.Busy && !selectionOf(e).page.fileJob.Busy {
 				state.Phase = "ready"
 			}
 		}

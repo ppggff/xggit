@@ -6,20 +6,21 @@ import (
 	"fmt"
 	"io"
 	"reflect"
+	"xggit/internal/cmdexec"
 )
 
 // requestCommandRoute extends the one registered execution system with a domain
-// request type. It does not add fields to uiCommandArgs or another dispatcher.
+// request type. It does not add fields to cmdexec.Args or another dispatcher.
 // The catalog validates the schema against A before any request can execute.
 func requestCommandRoute[A, T any](accepts func(string) bool, results []commandResultContract,
 	resolve func(*App, string, A) (*T, error),
-	start func(*App, UICommandResult, *T) (*uiCommandExecution, error),
-	apply func(*App, *uiCommandExecution) error,
+	start func(*App, cmdexec.Result, *T) (*cmdexec.Execution, error),
+	apply func(*App, *cmdexec.Execution) error,
 	describe func(*T, A) commandInvocation) commandRoute {
 	if accepts == nil || len(results) == 0 || resolve == nil || start == nil || apply == nil || describe == nil || reflect.TypeFor[A]().Kind() != reflect.Struct {
 		return commandRoute{}
 	}
-	return commandRoute{arguments: reflect.TypeFor[A](), accepts: accepts, results: results, prepare: func(a *App, req UICommandRequest, _ uiCommandArgs) (*preparedCommand, error) {
+	return commandRoute{arguments: reflect.TypeFor[A](), accepts: accepts, results: results, prepare: func(a *App, req UICommandRequest, _ cmdexec.Args) (*preparedCommand, error) {
 		var args A
 		raw := req.Arguments
 		if len(raw) == 0 {

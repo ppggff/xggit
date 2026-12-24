@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 )
 
@@ -29,7 +30,7 @@ func TestUIAcceptanceMatrix(t *testing.T) {
 		t.Helper()
 		for _, theme := range []string{"macos-light", "macos-dark"} {
 			if name == "theme" {
-				themeRun(t, a, "theme.editor", uiCommandArgs{Target: theme})
+				themeRun(t, a, "theme.editor", cmdexec.Args{Target: theme})
 			}
 			for _, v := range []struct {
 				suffix     string
@@ -86,31 +87,31 @@ func TestUIAcceptanceMatrix(t *testing.T) {
 	t.Run("reading", func(t *testing.T) {
 		a, p, wait := readingFixture(t)
 		capture(t, "history", a, a.view, "最大化详情", "通知记录")
-		readRun(t, a, wait, "layout.detail", uiCommandArgs{Expanded: uiBool(true)})
+		readRun(t, a, wait, "layout.detail", cmdexec.Args{Expanded: cmdexec.Bool(true)})
 		capture(t, "diff", a, a.view, "还原布局", "通知记录")
-		readRun(t, a, wait, "layout.detail", uiCommandArgs{Expanded: uiBool(false)})
+		readRun(t, a, wait, "layout.detail", cmdexec.Args{Expanded: cmdexec.Bool(false)})
 		if err := os.WriteFile(filepath.Join(p.repo.Path, "other.txt"), []byte("changed\n"), 0600); err != nil {
 			t.Fatal(err)
 		}
-		readRun(t, a, wait, "workspace.open", uiCommandArgs{})
+		readRun(t, a, wait, "workspace.open", cmdexec.Args{})
 		capture(t, "workspace", a, a.view, "通知记录")
-		readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
-		readRun(t, a, wait, "code.search", uiCommandArgs{Query: uiText("hello")})
+		readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
+		readRun(t, a, wait, "code.search", cmdexec.Args{Query: cmdexec.Text("hello")})
 		capture(t, "search", a, a.view, "通知记录")
 	})
 	t.Run("compare", func(t *testing.T) {
 		a, p, queue := historyReadFixture(t)
-		wait := func(r UICommandResult) UICommandResult { return finishHistorySelection(t, a, queue, r) }
-		readRun(t, a, wait, "history.select", uiCommandArgs{Mode: "replace", Commits: []string{p.commits[1].OID, p.commits[0].OID}})
-		readRun(t, a, wait, "comparison.pin", uiCommandArgs{})
+		wait := func(r cmdexec.Result) cmdexec.Result { return finishHistorySelection(t, a, queue, r) }
+		readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{p.commits[1].OID, p.commits[0].OID}})
+		readRun(t, a, wait, "comparison.pin", cmdexec.Args{})
 		capture(t, "compare", a, a.view, "通知记录")
 	})
 	t.Run("files", func(t *testing.T) {
 		a, _, _ := blameFixture(t)
 		capture(t, "blame", a, a.view, "通知记录")
 		a, _, wait := previewReadingFixture(t)
-		readRun(t, a, wait, "file.select", uiCommandArgs{Path: "README.md"})
-		readRun(t, a, wait, "file.view", uiCommandArgs{Mode: "preview"})
+		readRun(t, a, wait, "file.select", cmdexec.Args{Path: "README.md"})
+		readRun(t, a, wait, "file.view", cmdexec.Args{Mode: "preview"})
 		capture(t, "preview", a, a.view, "通知记录")
 	})
 	t.Run("collaboration", func(t *testing.T) {
@@ -124,7 +125,7 @@ func TestUIAcceptanceMatrix(t *testing.T) {
 		draft.Body = "请核对 README 在预览和双栏视图中的显示。"
 		collabRun(t, a, p, "collaboration.draft", draft)
 		capture(t, "comment", a, a.view, "通知记录", "下一改动", "发布评论或保存 Todo")
-		readRun(t, a, wait, "todo.open", uiCommandArgs{})
+		readRun(t, a, wait, "todo.open", cmdexec.Args{})
 		p = a.current().current()
 		collabRun(t, a, p, "todo.create", collaboration.Request{Title: "核对文件预览与提交历史"})
 		editor := "todo:new-composite"
@@ -136,7 +137,7 @@ func TestUIAcceptanceMatrix(t *testing.T) {
 		req.Title = "阅读流程验收"
 		collabRun(t, a, p, "collaboration.draft", req)
 		item := collabRun(t, a, p, cmd, req).Data.(collaboration.Result)
-		readRun(t, a, wait, "todo.open", uiCommandArgs{Target: item.ID})
+		readRun(t, a, wait, "todo.open", cmdexec.Args{Target: item.ID})
 		a.prefs.InterfaceZoom = 100
 		tt := ui.NewTester(a.view, 1000, 662)
 		settleKeyboard(tt)
@@ -176,7 +177,7 @@ func TestUIAcceptanceMatrix(t *testing.T) {
 		if err := os.Mkdir(filepath.Join(repo, "mobile-kit"), 0700); err != nil {
 			t.Fatal(err)
 		}
-		r := a.ExecuteUICommand(a.pageExportRequest("repo.open", uiCommandArgs{}))
+		r := a.ExecuteUICommand(a.pageExportRequest("repo.open", cmdexec.Args{}))
 		if r.Status == "accepted" {
 			r = wait(r.RequestID)
 		}
@@ -192,13 +193,13 @@ func TestUIAcceptanceMatrix(t *testing.T) {
 	})
 	t.Run("ssh", func(t *testing.T) {
 		a, _, _ := appSSHFixture(t)
-		openTestPanel(t, a, "repo.ssh.dialog", uiCommandArgs{})
-		auxiliaryRun(t, a, "repo.draft", uiCommandArgs{Target: "ssh", Fields: []commandFormField{{"host", "demo-server"}, {"port", "99999"}, {"path", "/srv/project"}, {"adapter", "ssh-helper"}}})
+		openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Args{})
+		auxiliaryRun(t, a, "repo.draft", cmdexec.Args{Target: "ssh", Fields: []cmdexec.FormField{{Name: "host", Value: "demo-server"}, {Name: "port", Value: "99999"}, {Name: "path", Value: "/srv/project"}, {Name: "adapter", Value: "ssh-helper"}}})
 		capture(t, "ssh", a, a.sshOpenView, "取消", "打开", "测试连接")
 	})
 	t.Run("management", func(t *testing.T) {
 		a, _, _ := operationFixture(t)
-		auxiliaryRun(t, a, "settings.open", uiCommandArgs{})
+		auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
 		capture(t, "settings", a, a.managementView, "关闭", "保存")
 		a, _, _ = operationFixture(t)
 		capture(t, "theme", a, a.themeEditorView, "保存并应用", "取消")

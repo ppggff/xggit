@@ -36,7 +36,7 @@ func TestWorkspaceResultPortsCannotReturnGenericOrAmbientPublication(t *testing.
 		{"escape.go", `import d "xggit/internal/detailread";func helper(){d.ReadFile(ctx,repo,request)}`},
 		{"escape.go", `func(a *App) helper(){a.publishReadingFile(p, f)}`},
 		{"escape.go", `func(a *App) helper(){a.commitFileSelection(e, result)}`},
-		{"file_selection_execution.go", `func(a *App) commitFileSelection(e *uiCommandExecution, result *selectedFileResult){result.content.install(a, e.file.page)}`},
+		{"file_selection_execution.go", `func(a *App) commitFileSelection(e *cmdexec.Execution, result *selectedFileResult){result.content.install(a, e.file.page)}`},
 	} {
 		root := t.TempDir()
 		writeSource(t, root, tc.file, "package app;"+tc.source)

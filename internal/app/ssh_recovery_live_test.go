@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/gitread"
@@ -81,7 +82,7 @@ func TestRealAppSSHDisconnectRetryCancelAndCurrentRestore(t *testing.T) {
 	t.Cleanup(a.collaboration.store.Close)
 	queue := make(chan func(), 200)
 	a.uiPost = func(fn func()) { queue <- fn }
-	wait := func(r UICommandResult) UICommandResult {
+	wait := func(r cmdexec.Result) cmdexec.Result {
 		t.Helper()
 		deadline := time.After(25 * time.Second)
 		for r.Status == "accepted" {
@@ -113,8 +114,8 @@ func TestRealAppSSHDisconnectRetryCancelAndCurrentRestore(t *testing.T) {
 			a.bindingFactory.Close()
 		}
 	}()
-	openTestPanel(t, a, "repo.ssh.dialog", uiCommandArgs{})
-	auxiliaryRun(t, a, "repo.draft", uiCommandArgs{Target: "ssh", Fields: []commandFormField{{"host", f.Host}, {"path", f.Repo}, {"git", f.Git}, {"adapter", "ssh-native"}}})
+	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Args{})
+	auxiliaryRun(t, a, "repo.draft", cmdexec.Args{Target: "ssh", Fields: []cmdexec.FormField{{Name: "host", Value: f.Host}, {Name: "path", Value: f.Repo}, {Name: "git", Value: f.Git}, {Name: "adapter", Value: "ssh-native"}}})
 	tt := ui.NewTester(a.sshOpenView, 700, 700)
 	roots := len(a.commands.order)
 	if err := tt.Click(a.tr("打开")); err != nil {
@@ -137,7 +138,7 @@ func TestRealAppSSHDisconnectRetryCancelAndCurrentRestore(t *testing.T) {
 	}
 	const searchDraft = "unsent remote recovery"
 	const commentDraft = "未提交的 SSH 恢复测试草稿"
-	draft := a.ExecuteUICommand(a.pageCommandRequest("search.input", string(commandArguments(uiCommandArgs{Query: uiText(searchDraft)}))))
+	draft := a.ExecuteUICommand(a.pageCommandRequest("search.input", string(cmdexec.EncodeArgs(cmdexec.Args{Query: cmdexec.Text(searchDraft)}))))
 	if draft.Status != "completed" {
 		t.Fatal("edit draft", draft.Error)
 	}
@@ -191,7 +192,7 @@ func TestRealAppSSHDisconnectRetryCancelAndCurrentRestore(t *testing.T) {
 			t.Fatalf("%s changed the saved connection", stage)
 		}
 	}
-	checkRefresh := func(result UICommandResult, status, taskStatus string, publications int) {
+	checkRefresh := func(result cmdexec.Result, status, taskStatus string, publications int) {
 		t.Helper()
 		if result.Status != status || len(presentationFacts(result, "repository.refreshed")) != publications {
 			t.Fatalf("refresh outcome: status=%s error=%v receipts=%v", result.Status, result.Error, result.Receipts)

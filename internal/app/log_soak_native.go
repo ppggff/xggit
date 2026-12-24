@@ -229,7 +229,7 @@ func (a *App) observeLogSoak(c *ui.Context) {
 			p.command(a, "diagnostics.open", nil)
 			return
 		}
-		if a.diagnostic.job.busy {
+		if a.diagnostic.job.Busy {
 			return
 		}
 		p.started, p.tick, p.sample = now, now, now.Add(-time.Minute)
@@ -251,7 +251,7 @@ func (a *App) observeLogSoak(c *ui.Context) {
 	default:
 	}
 	phase := int(now.Sub(p.started).Seconds()) / p.plan.PhaseSeconds
-	if phase != p.phase && !a.diagnostic.job.busy {
+	if phase != p.phase && !a.diagnostic.job.Busy {
 		p.setPhase(a, phase, now)
 		c.After(0)
 	}
@@ -259,7 +259,7 @@ func (a *App) observeLogSoak(c *ui.Context) {
 	if now.Sub(p.sample) >= time.Minute || complete {
 		p.sampleDue = true
 	}
-	if p.sampleDue && (a.diagnostic.job.busy || a.diagnostic.liveJob.busy) {
+	if p.sampleDue && (a.diagnostic.job.Busy || a.diagnostic.liveJob.Busy) {
 		c.After(100 * time.Millisecond)
 		return
 	}

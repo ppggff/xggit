@@ -10,15 +10,16 @@ import (
 	"testing"
 	"time"
 	"xggit/internal/automation"
+	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 )
 
 func TestObjectHistoryLatest(t *testing.T) {
 	a, p, wait := collaborationFixture(t)
-	readRun(t, a, wait, "history.filters.clear", uiCommandArgs{})
-	readRun(t, a, wait, "todo.open", uiCommandArgs{})
+	readRun(t, a, wait, "history.filters.clear", cmdexec.Args{})
+	readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	creationGit(t, p.repo.Path, "commit", "--allow-empty", "-m", "Fresh after opening")
-	readRun(t, a, wait, "history.latest", uiCommandArgs{})
+	readRun(t, a, wait, "history.latest", cmdexec.Args{})
 	if a.current().current() != p || p.commit.Subject() != "Fresh after opening" || p.selected.Len() != 1 || p.row != 0 {
 		t.Fatalf("wrong landing %s %s row %d", a.current().current().kind, p.commit.Subject(), p.row)
 	}
@@ -32,9 +33,9 @@ func TestObjectBlindSession(t *testing.T) {
 		t.Skip("interactive CLI acceptance")
 	}
 	a, p, wait := collaborationFixture(t)
-	readRun(t, a, wait, "history.filters.clear", uiCommandArgs{})
+	readRun(t, a, wait, "history.filters.clear", cmdexec.Args{})
 	key := a.collaborationSpace(a.current())
-	readRun(t, a, wait, "catalog.edit", uiCommandArgs{Repository: key, Target: "demo"})
+	readRun(t, a, wait, "catalog.edit", cmdexec.Args{Repository: key, Target: "demo"})
 	collabRun(t, a, p, "todo.create", collaboration.Request{Title: "Review the new greeting", Body: "Check README.md and other.txt"})
 	var body strings.Builder
 	for i := 1; i <= 237; i++ {
@@ -47,10 +48,10 @@ func TestObjectBlindSession(t *testing.T) {
 	creationGit(t, p.repo.Path, "add", "long.txt")
 	creationGit(t, p.repo.Path, "commit", "-m", "Long fixture")
 	openOtherNavigationRepo(t, a, wait)
-	readRun(t, a, wait, "catalog.edit", uiCommandArgs{Repository: a.collaborationSpace(a.current()), Target: "other"})
+	readRun(t, a, wait, "catalog.edit", cmdexec.Args{Repository: a.collaborationSpace(a.current()), Target: "other"})
 	collabRun(t, a, a.current().current(), "todo.create", collaboration.Request{Title: "Other repository review", Body: "A second discussion"})
-	readRun(t, a, wait, "repo.activate", uiCommandArgs{Repository: p.repo.Identity()})
-	readRun(t, a, wait, "todo.open", uiCommandArgs{})
+	readRun(t, a, wait, "repo.activate", cmdexec.Args{Repository: p.repo.Identity()})
+	readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	q := make(chan func(), 64)
 	a.uiPost = func(fn func()) { q <- fn }
 	a.prefs.AutomationEnabled = true
@@ -84,13 +85,13 @@ func TestObjectBlindSession(t *testing.T) {
 
 func TestObjectHeadRefreshesStaleHistory(t *testing.T) {
 	a, p, wait := collaborationFixture(t)
-	readRun(t, a, wait, "history.filters.clear", uiCommandArgs{})
-	readRun(t, a, wait, "todo.open", uiCommandArgs{})
+	readRun(t, a, wait, "history.filters.clear", cmdexec.Args{})
+	readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	count := a.current().pages.Len()
 	creationGit(t, p.repo.Path, "commit", "--allow-empty", "-m", "New HEAD")
 	for range 2 {
 		origin := a.current().current()
-		result := wait(a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, Source: "automation", ID: "history.locate", Arguments: commandArguments(uiCommandArgs{Repository: a.repositoryCommandKey(a.current()), Page: origin.id, Target: "HEAD"})}))
+		result := wait(a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, Source: "automation", ID: "history.locate", Arguments: cmdexec.EncodeArgs(cmdexec.Args{Repository: a.repositoryCommandKey(a.current()), Page: origin.id, Target: "HEAD"})}))
 		if result.Error != nil || a.current().current() != p || p.commit.Subject() != "New HEAD" || a.current().pages.Len() != count {
 			t.Fatal("stale main index", result.Error, p.commit.Subject(), a.current().pages.Len())
 		}
@@ -114,12 +115,12 @@ func TestObjectProtocolState(t *testing.T) {
 
 func TestObjectLatestKeepsFilterAndRestoresSelection(t *testing.T) {
 	a, p, wait := collaborationFixture(t)
-	readRun(t, a, wait, "history.filters.clear", uiCommandArgs{})
-	readRun(t, a, wait, "history.search", uiCommandArgs{Query: uiText("First"), Kind: "message"})
-	readRun(t, a, wait, "todo.open", uiCommandArgs{})
+	readRun(t, a, wait, "history.filters.clear", cmdexec.Args{})
+	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("First"), Kind: "message"})
+	readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	count := a.current().pages.Len()
 	for range 2 {
-		readRun(t, a, wait, "history.latest", uiCommandArgs{})
+		readRun(t, a, wait, "history.latest", cmdexec.Args{})
 		if a.current().current() != p || p.commit.Subject() != "First" || a.current().pages.Len() != count {
 			t.Fatal("filtered location changed scope", p.commit.Subject(), p.query)
 		}
@@ -133,7 +134,7 @@ func TestObjectFilePagingAndStaleView(t *testing.T) {
 	instance, _ := a.cliInstance()
 	req := automation.Request{Local: true, Method: "cli.object", Instance: instance, Run: a.commandRun(), Protocol: automation.CLIProtocol}
 	before := a.cliViewToken(a.current(), p)
-	readRun(t, a, wait, "todo.open", uiCommandArgs{})
+	readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	a.uiPost = func(f func()) { f() }
 	query := func(r automation.ObjectRequest) automation.Response {
 		req.Arguments, _ = json.Marshal(r)
@@ -167,8 +168,8 @@ func TestObjectFilePagingAndStaleView(t *testing.T) {
 // stale Todo view must not publish a navigation or depend on a loaded first row.
 func TestObjectReviewThroughReturnedAddresses(t *testing.T) {
 	a, p, wait := collaborationFixture(t)
-	readRun(t, a, wait, "history.filters.clear", uiCommandArgs{})
-	readRun(t, a, wait, "todo.open", uiCommandArgs{})
+	readRun(t, a, wait, "history.filters.clear", cmdexec.Args{})
+	readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	if err := os.WriteFile(filepath.Join(p.repo.Path, "changes.txt"), []byte(strings.Repeat("change\n", 237)+"last-line\n"), 0600); err != nil {
 		t.Fatal(err)
 	}

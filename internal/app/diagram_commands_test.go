@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 )
 
 func TestDiagramClipboardNestedRenderIndicesAndCommandButton(t *testing.T) {
@@ -39,7 +40,7 @@ func TestDiagramClipboardNestedRenderIndicesAndCommandButton(t *testing.T) {
 			if tt.Clipboard() != want {
 				t.Fatal("wrong diagram copied")
 			}
-			mode := a.invokeReadingPresentation(p, "markdown.diagram", "test", uiCommandArgs{Target: strconv.Itoa(block.Index), Revision: block.Key, Mode: "source"})
+			mode := a.invokeReadingPresentation(p, "markdown.diagram", "test", cmdexec.Args{Target: strconv.Itoa(block.Index), Revision: block.Key, Mode: "source"})
 			if mode.Status != "completed" {
 				t.Fatal(mode)
 			}
@@ -53,7 +54,7 @@ func TestDiagramClipboardNestedRenderIndicesAndCommandButton(t *testing.T) {
 			if tt.Clipboard() != want {
 				t.Fatal("source mode command copied different code")
 			}
-			mode = a.invokeReadingPresentation(p, "markdown.diagram", "test", uiCommandArgs{Target: strconv.Itoa(block.Index), Revision: block.Key, Mode: "graph"})
+			mode = a.invokeReadingPresentation(p, "markdown.diagram", "test", cmdexec.Args{Target: strconv.Itoa(block.Index), Revision: block.Key, Mode: "graph"})
 			if mode.Status != "completed" {
 				t.Fatal(mode)
 			}
@@ -93,7 +94,7 @@ func TestDiagramClipboardNestedRenderIndicesAndCommandButton(t *testing.T) {
 			}
 			before := tt.Clipboard()
 			p.raw = []byte(strings.ReplaceAll(source, "A --> B", "A --> C"))
-			r = a.ExecuteUICommand(a.pageCommandRequest("clipboard.copy", string(commandArguments(uiCommandArgs{Kind: "diagram", Target: strconv.Itoa(block.Index), Revision: block.Key}))))
+			r = a.ExecuteUICommand(a.pageCommandRequest("clipboard.copy", string(cmdexec.EncodeArgs(cmdexec.Args{Kind: "diagram", Target: strconv.Itoa(block.Index), Revision: block.Key}))))
 			if r.Status != "rejected" || tt.Clipboard() != before {
 				t.Fatal("stale diagram copied", r)
 			}

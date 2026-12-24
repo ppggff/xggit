@@ -55,7 +55,7 @@ func revealCommit(p *page, id string) bool {
 // Explicit location supersedes the saved row/file on a lazily restored history.
 // Clear it before activation, so workspace cannot start a second restoration.
 func clearRestoreForLocatedCommit(p *page) {
-	p.historyJob.stop()
+	p.historyJob.Stop()
 	p.primary.clear()
 	p.reopenFile("")
 }

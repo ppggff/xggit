@@ -36,7 +36,7 @@ func commandObserverOwner(rel, name, capability string) bool {
 func commandObserverSource(r *Report, rel string, file *ast.File) {
 	if rel == "internal/app/command_record.go" {
 		for _, imp := range file.Imports {
-			if !slices.Contains([]string{"encoding/json", kernelPackage, "xggit/internal/operation"}, literal(imp.Path)) || imp.Name != nil {
+			if !slices.Contains([]string{"encoding/json", kernelPackage, executionPackage, "xggit/internal/operation"}, literal(imp.Path)) || imp.Name != nil {
 				r.Violations = append(r.Violations, "record observer imports unrelated capability: "+rel)
 			}
 		}
@@ -138,7 +138,7 @@ func commandObserverSource(r *Report, rel string, file *ast.File) {
 						}
 					}
 					tabOrderRead := name == "commandPublicationState" && slices.Contains([]string{"a.sessions.All", "owner.pages.All"}, nodePublicationText(call.Fun))
-					if !tabOrderRead && !executionLookupCall(call) && !receiptFactRead(call) && !slices.Contains(observerCalls, callee) && !slices.Contains([]string{"e.attach", "detachValue[commandRecord]", "valueOf[commandRecord]"}, nodePublicationText(call.Fun)) {
+					if !tabOrderRead && !executionLookupCall(call) && !receiptFactRead(call) && !slices.Contains(observerCalls, callee) && !slices.Contains([]string{"e.Attach", "cmdexec.Detach[commandRecord]", "cmdexec.ValueOf[commandRecord]"}, nodePublicationText(call.Fun)) {
 						r.Violations = append(r.Violations, "record observer acquires business execution: "+rel+":"+name+":"+callee)
 					}
 				}

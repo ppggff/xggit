@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/repocatalog"
 )
 
@@ -33,7 +34,7 @@ func (a *App) catalogBrowserCurrent(target *catalogBrowserTarget) bool {
 }
 
 func (a *App) resolveCatalogBrowser(args repositoryBrowseRequest) (*auxiliaryIntent, error) {
-	if a.repoBrowser.open || a.chooseJob.busy || a.exportJob.busy || !a.catalogBrowserAvailable() {
+	if a.repoBrowser.open || a.chooseJob.Busy || a.exportJob.Busy || !a.catalogBrowserAvailable() {
 		return nil, fmt.Errorf("仓库配置当前不可编辑")
 	}
 	key, d := a.catalogDraftValue(a.catalog.panel.Selected)
@@ -54,7 +55,7 @@ func (a *App) resolveCatalogBrowser(args repositoryBrowseRequest) (*auxiliaryInt
 					break
 				}
 			}
-		} else if cfg, _, err := sshArguments(uiCommandArgs{Host: d.Host, User: d.User, Port: d.Port, Adapter: d.Adapter, Git: d.Git, Python: d.Python}); err == nil {
+		} else if cfg, _, err := sshArguments(cmdexec.Args{Host: d.Host, User: d.User, Port: d.Port, Adapter: d.Adapter, Git: d.Git, Python: d.Python}); err == nil {
 			target.custom = browserSource{id: "catalog-draft", label: a.tr("自定义连接") + " · " + strings.TrimSuffix(cfg.ID(), "/"), cfg: cfg}
 			next.source, next.cfg = target.custom.id, cfg
 		}
@@ -85,8 +86,8 @@ func (a *App) resolveCatalogBrowserSelection() (*auxiliaryIntent, error) {
 	if !ready {
 		return nil, fmt.Errorf("请先打开目录")
 	}
-	args := uiCommandArgs{Repository: b.catalog.key, ProjectionToken: b.catalog.draftToken, Path: directory, Kind: "local-git",
-		present: map[string]bool{"kind": true, "path": true, "host": true, "user": true, "port": true, "connection": true}}
+	args := cmdexec.Args{Repository: b.catalog.key, ProjectionToken: b.catalog.draftToken, Path: directory, Kind: "local-git",
+		Present: map[string]bool{"kind": true, "path": true, "host": true, "user": true, "port": true, "connection": true}}
 	if b.cfg.Host != "" {
 		args.Kind, args.Host, args.User = "ssh-git", b.cfg.Host, b.cfg.User
 		if b.cfg.Port != 0 {
@@ -98,7 +99,7 @@ func (a *App) resolveCatalogBrowserSelection() (*auxiliaryIntent, error) {
 	}
 	_, before := a.catalogDraftValue(b.catalog.key)
 	if args.Kind != before.Kind {
-		args.present["git"], args.present["python"] = true, true
+		args.Present["git"], args.Present["python"] = true, true
 		args.Git, args.Python = b.cfg.Git, b.cfg.Python
 	}
 	intent, err := a.resolveCatalogDraft(args)
@@ -108,7 +109,7 @@ func (a *App) resolveCatalogBrowserSelection() (*auxiliaryIntent, error) {
 	intent.afterApply = func() {
 		e := a.commands.active
 		if err := a.publishRepositoryBrowser(e, "panel.closed", repositoryBrowser{session: b.session}); err != nil {
-			e.fail("repository_browser_publication", err.Error())
+			e.Fail("repository_browser_publication", err.Error())
 		}
 	}
 	return intent, nil

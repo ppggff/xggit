@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
@@ -30,20 +31,20 @@ type catalogReloadTarget struct {
 	prepared, ready bool
 	completed       bool
 	emptySearch     bool
-	tasks           map[*job]*uiCommandTask
+	tasks           map[*cmdexec.Slot]*cmdexec.Task
 }
 
-func (a *App) startCatalogReload(e *uiCommandExecution, v *catalogReloadIntent, binding *gitread.Binding) error {
-	if e == nil || e.kernel == nil || !e.kernel.Running() || e.kernel.Applying || lifecycleOf(e) == nil || lifecycleOf(e).catalogReload != nil || v == nil || v.store == nil || v.sourceKey == "" || len(v.targets) == 0 || binding == nil {
+func (a *App) startCatalogReload(e *cmdexec.Execution, v *catalogReloadIntent, binding *gitread.Binding) error {
+	if e == nil || e.Kernel == nil || !e.Kernel.Running() || e.Kernel.Applying || lifecycleOf(e) == nil || lifecycleOf(e).catalogReload != nil || v == nil || v.store == nil || v.sourceKey == "" || len(v.targets) == 0 || binding == nil {
 		return fmt.Errorf("缺少正式目录重载合同")
 	}
 	lifecycleOf(e).catalogReload, lifecycleOf(e).binding = v, binding
 	for _, target := range v.targets {
 		if !a.catalogReloadTargetValid(v, target) {
-			e.fail("catalog_reload_target_changed", "目录已保存，原页面已变化，未重载该页面")
+			e.Fail("catalog_reload_target_changed", "目录已保存，原页面已变化，未重载该页面")
 			continue
 		}
-		target.generation = target.owner.workJob.seq + 1
+		target.generation = target.owner.workJob.Seq + 1
 		location, identity := target.owner.repo.Location(), target.owner.repo.Identity()
 		a.runTask(e, a.commands.activeTask, &target.owner.workJob, location, "catalog-reload", taskResources{executor: binding.Executor(), binding: binding, sourceID: v.ref.SourceID}, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
 			prepared, err := historyread.Discover(ctx, location, identity)
@@ -60,8 +61,8 @@ func (a *App) startCatalogReload(e *uiCommandExecution, v *catalogReloadIntent, 
 	return nil
 }
 
-func (a *App) beginCatalogReloadReading(e *uiCommandExecution, v *catalogReloadIntent, target *catalogReloadTarget) error {
-	if e == nil || e.kernel == nil || !e.kernel.Running() || e.kernel.Applying || lifecycleOf(e) == nil || lifecycleOf(e).catalogReload != v || !a.catalogReloadTargetValid(v, target) || !target.prepared || !target.page.restoreParked() {
+func (a *App) beginCatalogReloadReading(e *cmdexec.Execution, v *catalogReloadIntent, target *catalogReloadTarget) error {
+	if e == nil || e.Kernel == nil || !e.Kernel.Running() || e.Kernel.Applying || lifecycleOf(e) == nil || lifecycleOf(e).catalogReload != v || !a.catalogReloadTargetValid(v, target) || !target.prepared || !target.page.restoreParked() {
 		return fmt.Errorf("缺少已安装的目录阅读快照")
 	}
 	a.loadModules(target.owner)
@@ -83,7 +84,7 @@ func (a *App) catalogReloadTargetValid(v *catalogReloadIntent, target *catalogRe
 	return true
 }
 
-func catalogReloadTaskTarget(v *catalogReloadIntent, j *job) *catalogReloadTarget {
+func catalogReloadTaskTarget(v *catalogReloadIntent, j *cmdexec.Slot) *catalogReloadTarget {
 	if v == nil {
 		return nil
 	}
@@ -96,36 +97,36 @@ func catalogReloadTaskTarget(v *catalogReloadIntent, j *job) *catalogReloadTarge
 	return nil
 }
 
-func (a *App) trackCatalogReloadTask(e *uiCommandExecution, j *job) {
+func (a *App) trackCatalogReloadTask(e *cmdexec.Execution, j *cmdexec.Slot) {
 	if lifecycleOf(e) == nil || lifecycleOf(e).catalogReload == nil {
 		return
 	}
 	if target := catalogReloadTaskTarget(lifecycleOf(e).catalogReload, j); target != nil {
 		if target.tasks == nil {
-			target.tasks = map[*job]*uiCommandTask{}
+			target.tasks = map[*cmdexec.Slot]*cmdexec.Task{}
 		}
-		target.tasks[j] = j.command
+		target.tasks[j] = j.Command
 	}
 }
 
 // Reload metadata and the active reading in place. Undo payloads, all page
 // identities, unrelated pages and raw draft input remain owned by the session.
-func (a *App) installCatalogReload(e *uiCommandExecution, target *catalogReloadTarget, prepared historyread.Repository) error {
+func (a *App) installCatalogReload(e *cmdexec.Execution, target *catalogReloadTarget, prepared historyread.Repository) error {
 	v := lifecycleOf(e).catalogReload
 	if !a.catalogReloadTargetValid(v, target) || target.prepared || prepared.Repo == nil || prepared.Repo.Identity() != target.owner.repo.Identity() {
 		return fmt.Errorf("目录已保存，原页面重载目标已变化")
 	}
 	s, p := target.owner, target.page
 	if !a.allowCommentPublication(s, p) {
-		e.fail("input_blocked", "目录配置已保存；评论输入尚未交接，原页面保持，请处理输入后刷新页面")
+		e.Fail("input_blocked", "目录配置已保存；评论输入尚未交接，原页面保持，请处理输入后刷新页面")
 		return fmt.Errorf("目录已保存，页面重载被评论输入阻止")
 	}
 	saved, err := cloneCatalogPageReading(pageSnapshot(p))
 	if err != nil {
 		return err
 	}
-	for _, j := range []*job{&p.historyJob, &p.detailJob, &p.fileJob, &p.treeJob, &p.searchReading.job} {
-		j.stop()
+	for _, j := range []*cmdexec.Slot{&p.historyJob, &p.detailJob, &p.fileJob, &p.treeJob, &p.searchReading.job} {
+		j.Stop()
 	}
 	before, after := a.lifecycleValue(s, p, p.repo, "reading"), a.lifecycleValue(s, p, prepared.Repo, "reloaded")
 	after.References, after.Worktrees, after.Stashes = len(prepared.Refs), len(prepared.Worktrees), len(prepared.Stashes)
@@ -151,7 +152,7 @@ func cloneCatalogPageReading(reading savedPage) (savedPage, error) {
 	return value.Pages[0], nil
 }
 
-func (a *App) coordinateCatalogReload(e *uiCommandExecution) {
+func (a *App) coordinateCatalogReload(e *cmdexec.Execution) {
 	if lifecycleOf(e) == nil || lifecycleOf(e).catalogReload == nil {
 		return
 	}
@@ -160,7 +161,7 @@ func (a *App) coordinateCatalogReload(e *uiCommandExecution) {
 		if !target.prepared || target.completed || !a.catalogReloadTargetValid(v, target) {
 			continue
 		}
-		for _, receipt := range e.kernel.Result.Receipts {
+		for _, receipt := range e.Kernel.Result.Receipts {
 			for _, effect := range receipt.Effects {
 				if lifecycleFact.In(effect.After) != nil && lifecycleFact.In(effect.After).PageID == target.page.id && (bodyFact.In(effect.After) != nil && bodyFact.In(effect.After).Status == "ready" || effect.Kind == "page.restored" && (target.emptySearch || target.page.kind == "todo")) {
 					target.ready = true
@@ -173,7 +174,7 @@ func (a *App) coordinateCatalogReload(e *uiCommandExecution) {
 // Run after a task's callback has registered all required children. A primary
 // publication can start its selected file/context read after commit observers;
 // that intermediate moment is not a completed target reload.
-func (a *App) settleCatalogReloads(e *uiCommandExecution) {
+func (a *App) settleCatalogReloads(e *cmdexec.Execution) {
 	a.coordinateCatalogReload(e)
 	if lifecycleOf(e) == nil || lifecycleOf(e).catalogReload == nil {
 		return
@@ -188,11 +189,11 @@ func (a *App) settleCatalogReloads(e *uiCommandExecution) {
 			// A slot's previous failure/busy state is not this execution's
 			// fact. Inspect only the task and generation actually admitted by
 			// this reload, including the current fully-applied callback.
-			if task == nil || j.seq != task.generation || j.busy || !j.completed || j.err != "" || task.override != "" && task.override != "ok" {
+			if task == nil || j.Seq != task.Generation || j.Busy || !j.Completed || j.Err != "" || task.Override != "" && task.Override != "ok" {
 				finished = false
 				break
 			}
-			if task.done && task.kernel.State.Status != "ok" || !task.done && task != a.commands.activeTask {
+			if task.Done && task.Kernel.State.Status != "ok" || !task.Done && task != a.commands.activeTask {
 				finished = false
 				break
 			}

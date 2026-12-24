@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 	"xggit/internal/workspacenav"
@@ -36,7 +37,7 @@ func selectionFixture(t *testing.T, n, width int) (*App, *session, *page) {
 	return a, s, p
 }
 
-func selectHistory(t *testing.T, a *App, p *page, args uiCommandArgs) UICommandResult {
+func selectHistory(t *testing.T, a *App, p *page, args cmdexec.Args) cmdexec.Result {
 	t.Helper()
 	args.Page = p.id
 	if args.ProjectionToken == "" {
@@ -45,13 +46,13 @@ func selectHistory(t *testing.T, a *App, p *page, args uiCommandArgs) UICommandR
 	if args.SelectionToken == "" {
 		args.SelectionToken = historySelectionToken(p)
 	}
-	return a.ExecuteUICommand(a.pageCommandRequest("history.select", string(commandArguments(args))))
+	return a.ExecuteUICommand(a.pageCommandRequest("history.select", string(cmdexec.EncodeArgs(args))))
 }
 
 func TestHistorySelectionLargeSHA256CommandsStayCompact(t *testing.T) {
 	a, s, p := selectionFixture(t, 100000, 64)
-	all := uiCommandArgs{Mode: "all", Page: p.id, ProjectionToken: historyProjectionToken(p)}
-	if len(commandArguments(all)) > 1024 {
+	all := cmdexec.Args{Mode: "all", Page: p.id, ProjectionToken: historyProjectionToken(p)}
+	if len(cmdexec.EncodeArgs(all)) > 1024 {
 		t.Fatal("bulk command expanded hashes")
 	}
 	r := selectHistory(t, a, p, all)
@@ -64,24 +65,24 @@ func TestHistorySelectionLargeSHA256CommandsStayCompact(t *testing.T) {
 	if selectionOf(a.commands.executions[r.RequestID]).page != nil {
 		t.Fatal("completed result retained page graph")
 	}
-	toggle := selectHistory(t, a, p, uiCommandArgs{Mode: "toggle", Target: p.commits[500].OID})
+	toggle := selectHistory(t, a, p, cmdexec.Args{Mode: "toggle", Target: p.commits[500].OID})
 	if toggle.Status != "completed" || p.selected.Len() != 99999 || p.selected.Has(p.commits[500].OID) {
 		t.Fatal(toggle.Status, p.selected.Len())
 	}
 	// The concrete native component verifies compression separately. Core accepts
 	// the same compact actual visible interval without retaining widget state.
-	args := uiCommandArgs{Mode: "ranges", Ranges: []historySelectionRange{{First: p.commits[1500].OID, Last: p.commits[1999].OID, Operation: "remove"}}}
-	if len(commandArguments(args)) > 1024 {
-		t.Fatal("candidate delta was not compact", len(commandArguments(args)))
+	args := cmdexec.Args{Mode: "ranges", Ranges: []cmdexec.SelectionRange{{First: p.commits[1500].OID, Last: p.commits[1999].OID, Operation: "remove"}}}
+	if len(cmdexec.EncodeArgs(args)) > 1024 {
+		t.Fatal("candidate delta was not compact", len(cmdexec.EncodeArgs(args)))
 	}
 	delta := selectHistory(t, a, p, args)
 	if delta.Status != "completed" || p.selected.Len() != 99499 {
-		t.Fatal(delta.Status, p.selected.Len(), string(commandArguments(args)))
+		t.Fatal(delta.Status, p.selected.Len(), string(cmdexec.EncodeArgs(args)))
 	}
 	if len(s.navigation.visits) > 2 {
 		t.Fatal("paint/selection duplicated trail", len(s.navigation.visits))
 	}
-	clear := selectHistory(t, a, p, uiCommandArgs{Mode: "clear"})
+	clear := selectHistory(t, a, p, cmdexec.Args{Mode: "clear"})
 	if clear.Status != "completed" || p.selected.Len() != 0 || p.commit.OID != "" {
 		t.Fatal(clear)
 	}
@@ -89,12 +90,12 @@ func TestHistorySelectionLargeSHA256CommandsStayCompact(t *testing.T) {
 
 func TestHistorySelectionRejectsStaleAndMalformedWithoutCanceling(t *testing.T) {
 	a, _, p := selectionFixture(t, 4, 40)
-	first := selectHistory(t, a, p, uiCommandArgs{Mode: "replace", Commits: []string{p.commits[0].OID}})
+	first := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.commits[0].OID}})
 	if first.Status != "completed" {
 		t.Fatal(first)
 	}
 	before := capturePage(p)
-	seq := p.detailJob.seq
+	seq := p.detailJob.Seq
 	records := len(a.actions.Snapshot())
 	cases := []string{
 		`{"mode":"replace","commits":"oops"}`, `{"mode":"replace","commits":[null]}`, `{"mode":"replace","commits":[42]}`,
@@ -105,7 +106,7 @@ func TestHistorySelectionRejectsStaleAndMalformedWithoutCanceling(t *testing.T) 
 	}
 	for _, args := range cases {
 		r := a.ExecuteUICommand(a.pageCommandRequest("history.select", args))
-		if r.Status != "rejected" || p.detailJob.seq != seq || len(a.actions.Snapshot()) != records || !reflect.DeepEqual(before, capturePage(p)) {
+		if r.Status != "rejected" || p.detailJob.Seq != seq || len(a.actions.Snapshot()) != records || !reflect.DeepEqual(before, capturePage(p)) {
 			t.Fatal("rejection changed selection/read", args, r)
 		}
 	}
@@ -117,16 +118,16 @@ func TestHistorySelectionRejectsStaleAndMalformedWithoutCanceling(t *testing.T) 
 
 func TestHistorySelectionExplicitOwnerAndReadyReadingArePreserved(t *testing.T) {
 	a, first, p := selectionFixture(t, 3, 40)
-	r := selectHistory(t, a, p, uiCommandArgs{Mode: "replace", Commits: []string{p.commits[0].OID}})
+	r := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.commits[0].OID}})
 	if r.Status != "completed" {
 		t.Fatal(r)
 	}
 	p.mode, p.side, p.currentPath = 1, 1, "second.go"
 	setBodySourceFixture(p, textCode("second.go", []byte("old-side source\n")))
 	rememberDetail(p)
-	seq := p.detailJob.seq
-	ready := selectHistory(t, a, p, uiCommandArgs{Mode: "replace", Commits: []string{p.commits[0].OID}})
-	if ready.Status != "completed" || p.mode != 1 || p.side != 1 || p.currentPath != "second.go" || !p.hasSource() || p.detailJob.seq != seq {
+	seq := p.detailJob.Seq
+	ready := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.commits[0].OID}})
+	if ready.Status != "completed" || p.mode != 1 || p.side != 1 || p.currentPath != "second.go" || !p.hasSource() || p.detailJob.Seq != seq {
 		t.Fatal("ready path reset loaded reading", ready.Status, p.mode, p.side)
 	}
 	otherRepo := &gitread.Repo{Path: "/other", Common: "/other/.git", EmptyTree: strings.Repeat("0", 40)}
@@ -136,8 +137,8 @@ func TestHistorySelectionExplicitOwnerAndReadyReadingArePreserved(t *testing.T) 
 	other := &session{repo: otherRepo, pages: workspacenav.Of(otherPage)}
 	a.sessions.Append(other)
 	// Explicit repository and page must not fall back to the foreground.
-	args := uiCommandArgs{Repository: otherRepo.Identity(), Page: otherPage.id, Mode: "replace", Commits: []string{p.commits[1].OID}}
-	result := a.ExecuteUICommand(a.pageCommandRequest("history.select", string(commandArguments(args))))
+	args := cmdexec.Args{Repository: otherRepo.Identity(), Page: otherPage.id, Mode: "replace", Commits: []string{p.commits[1].OID}}
+	result := a.ExecuteUICommand(a.pageCommandRequest("history.select", string(cmdexec.EncodeArgs(args))))
 	if result.Status != "completed" || !otherPage.selected.Has(p.commits[1].OID) || p.selected.Has(p.commits[1].OID) || a.current() != first || result.Target.Owner.RepoIdentity != otherRepo.Identity() {
 		t.Fatal("explicit owner used active repository", result)
 	}
@@ -229,7 +230,7 @@ func TestHistorySelectionMenuSelectAllKeepsKeyboardPivot(t *testing.T) {
 
 func TestHistorySelectionFormModesKeepIndependentArrayDrafts(t *testing.T) {
 	a, _, p := selectionFixture(t, 3, 40)
-	openTestPanel(t, a, "commands.open", uiCommandArgs{Target: "history.select"})
+	openTestPanel(t, a, "commands.open", cmdexec.Args{Target: "history.select"})
 	d, _ := findCommand("history.select")
 	for _, mode := range []string{"all", "clear", "replace"} {
 		a.commands.panel.values["mode"] = mode
@@ -247,7 +248,7 @@ func TestHistorySelectionFormModesKeepIndependentArrayDrafts(t *testing.T) {
 	if a.commands.panel.values["commits"] != "[]" {
 		t.Fatal("switching mode destroyed array draft")
 	}
-	args := uiCommandArgs{Mode: "replace", Page: p.id, Commits: []string{p.commits[0].OID, p.commits[0].OID}}
+	args := cmdexec.Args{Mode: "replace", Page: p.id, Commits: []string{p.commits[0].OID, p.commits[0].OID}}
 	if got := selectHistory(t, a, p, args); got.Status != "completed" || p.selected.Len() != 1 {
 		t.Fatal("duplicate OIDs did not normalize", got)
 	}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"strings"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/pageui"
@@ -25,8 +26,8 @@ func (a *App) pageHeaderScene(s *session) string {
 }
 
 func pageHeaderRefreshBusy(s *session, p *page) bool {
-	return p.sourceJob.busy || p.locationJob.busy || s.locateJob.busy || s.workJob.busy ||
-		s.recentJob.busy && jobBelongsToPage(&s.recentJob, p) || p.detailJob.busy || p.fileJob.busy
+	return p.sourceJob.Busy || p.locationJob.Busy || s.locateJob.Busy || s.workJob.Busy ||
+		s.recentJob.Busy && jobBelongsToPage(&s.recentJob, p) || p.detailJob.Busy || p.fileJob.Busy
 }
 
 func (a *App) pageHeaderToken(s *session, p *page) string {
@@ -52,13 +53,13 @@ func (a *App) pageHeaderToken(s *session, p *page) string {
 	if len(marks) != 0 {
 		choices = a.markTodoChoices(s)
 	}
-	return cmdkernel.Key([]any{a.pageHeaderScene(s), focus.repository, focus.page, p.id, p.commandInstance, p.detailsHidden, tabs, trail, s.navigation.index, pageHeaderRefreshBusy(s, p), p.locationJob.err, s.recentJob.err, marks, choices})
+	return cmdkernel.Key([]any{a.pageHeaderScene(s), focus.repository, focus.page, p.id, p.commandInstance, p.detailsHidden, tabs, trail, s.navigation.index, pageHeaderRefreshBusy(s, p), p.locationJob.Err, s.recentJob.Err, marks, choices})
 }
 func (a *App) projectPageHeader(c *ui.Context, s *session) pageHeaderFrame {
 	p := s.current()
 	f := pageHeaderFrame{owner: s, page: p, guard: a.historyOwnerGuard(s, p), scene: a.pageHeaderScene(s), requests: map[string]UICommandRequest{}}
 	f.token = a.pageHeaderToken(s, p)
-	control := func(label, icon, id string, args uiCommandArgs, disabled, selected bool) pageview.Control {
+	control := func(label, icon, id string, args cmdexec.Args, disabled, selected bool) pageview.Control {
 		definition, _ := findCommand(id)
 		for _, parameter := range definition.Parameters {
 			if parameter.Name == "repository" && args.Repository == "" {
@@ -68,7 +69,7 @@ func (a *App) projectPageHeader(c *ui.Context, s *session) pageHeaderFrame {
 				args.Page = p.id
 			}
 		}
-		data, argumentKey := controlArguments(args)
+		data, argumentKey := cmdexec.EncodeControlArgs(args)
 		key := id + ":" + argumentKey + ":" + f.token
 		if !disabled {
 			f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: id, Arguments: data, Source: "button"}
@@ -103,7 +104,7 @@ func (a *App) projectPageHeader(c *ui.Context, s *session) pageHeaderFrame {
 	occurrence := map[string]int{}
 	for _, tab := range s.pages.All() {
 		key := "activate:" + tab.id
-		f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: "page.activate", Arguments: commandArguments(uiCommandArgs{Page: tab.id}), Source: "button"}
+		f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: "page.activate", Arguments: cmdexec.EncodeArgs(cmdexec.Args{Page: tab.id}), Source: "button"}
 		item := pageview.Tab{Incarnation: tab.commandInstance, ID: tab.id, Title: a.pageTitle(tab), Notice: tr(c, tab.notice), ActivateKey: key}
 		if name, revision := tabFileTarget(tab); name != "" {
 			item.Tooltip = name
@@ -133,11 +134,11 @@ func (a *App) projectPageHeader(c *ui.Context, s *session) pageHeaderFrame {
 		for i, entry := range [...]struct{ label, mode string }{
 			{"关闭其他标签", "others"}, {"关闭右侧所有标签", "right"}, {"关闭左侧所有标签", "left"},
 		} {
-			item.CloseMenu[i] = control(entry.label, "", "page.close", uiCommandArgs{Page: tab.id, Mode: entry.mode}, len(closingPageTargets(s, tab, entry.mode)) == 0, false)
+			item.CloseMenu[i] = control(entry.label, "", "page.close", cmdexec.Args{Page: tab.id, Mode: entry.mode}, len(closingPageTargets(s, tab, entry.mode)) == 0, false)
 		}
 		if tab.pageListTopDisabled() == "" {
 			item.TopKey = "top:" + tab.id
-			f.requests[item.TopKey] = UICommandRequest{Version: UICommandSchema, ID: "page.top", Arguments: commandArguments(uiCommandArgs{Page: tab.id}), Source: "button"}
+			f.requests[item.TopKey] = UICommandRequest{Version: UICommandSchema, ID: "page.top", Arguments: cmdexec.EncodeArgs(cmdexec.Args{Page: tab.id}), Source: "button"}
 		}
 		tabs = append(tabs, item)
 	}
@@ -147,12 +148,12 @@ func (a *App) projectPageHeader(c *ui.Context, s *session) pageHeaderFrame {
 	}
 	v := pageview.HeaderValues{MenuDecorated: widgetDecorated(c, "action.border", a), MenuBorder: paletteWidget(c, "action.border", a), Scene: f.scene, Token: f.token, TabsIdentity: cmdkernel.Key(identities), TabsScene: fmt.Sprintf("%s:tabs:%p:%d:%d", a.commandRun(), s, s.commandEpoch, a.sessions.Selection()), ActiveID: p.id, Notice: tr(c, p.notice), LocateError: jobErrorFor(c, &p.locationJob), RecentError: jobErrorFor(c, &s.recentJob)}
 	v.Font, v.FontSize = a.prefs.regionFont("chrome", "", 0)
-	v.Back = control("后退", "back", "navigation.back", uiCommandArgs{}, !s.navigation.can(-1), false)
+	v.Back = control("后退", "back", "navigation.back", cmdexec.Args{}, !s.navigation.can(-1), false)
 	v.Back.Tooltip = tr(c, "后退：页面与提交")
-	v.Forward = control("前进", "forward", "navigation.forward", uiCommandArgs{}, !s.navigation.can(1), false)
+	v.Forward = control("前进", "forward", "navigation.forward", cmdexec.Args{}, !s.navigation.can(1), false)
 	v.Forward.Tooltip = tr(c, "前进：页面与提交")
-	v.Close = control("关闭当前页面", "close", "page.close", uiCommandArgs{Page: p.id}, s.pages.Index() <= 0, false)
-	v.Task = control("刷新", "refresh", "page.refresh", uiCommandArgs{}, pageHeaderRefreshBusy(s, p), false)
+	v.Close = control("关闭当前页面", "close", "page.close", cmdexec.Args{Page: p.id}, s.pages.Index() <= 0, false)
+	v.Task = control("刷新", "refresh", "page.refresh", cmdexec.Args{}, pageHeaderRefreshBusy(s, p), false)
 	icons := []pageview.Icon{}
 	for _, name := range []string{"back", "forward", "close", "refresh"} {
 		icons = append(icons, pageview.Icon{Name: name, SVG: appIcons[name]})
@@ -165,7 +166,7 @@ func (a *App) projectPageHeader(c *ui.Context, s *session) pageHeaderFrame {
 	}
 	for _, g := range groups {
 		clear := control(fmt.Sprintf("清除 %s 的标记 #%d", g.Actor.Name, g.Number), "", "ui.mark.clear",
-			uiCommandArgs{Target: fmt.Sprint(g.Number), Revision: fmt.Sprint(g.Revision), ProjectionToken: a.cliViewToken(s, p)}, false, false)
+			cmdexec.Args{Target: fmt.Sprint(g.Number), Revision: fmt.Sprint(g.Revision), ProjectionToken: a.cliViewToken(s, p)}, false, false)
 		mark := pageview.MarkMenu{Clear: clear}
 		for _, item := range g.Items {
 			title := fmt.Sprintf("#%d · %s", item.Number, g.Actor.Name)

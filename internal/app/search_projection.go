@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"strings"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/searchview"
 )
@@ -22,12 +23,12 @@ func (a *App) searchScene(s *session, p *page) string {
 	return a.pageMountScene("search", s, p)
 }
 func (a *App) searchFrameToken(s *session, p *page) string {
-	return cmdkernel.Key([]any{a.searchScene(s, p), resultProjectionToken(p), resultSelectionToken(p), p.searchReadingVersion, a.tabLayouts[p.kind].revision, p.draft.Text(), p.draft.Regexp(), p.historyJob.seq, p.historyJob.busy, p.historyJob.err, p.failedQuery, p.searchRecords, a.exportJob.seq, a.exportJob.busy, p.fileJob.seq, p.fileJob.busy, p.fileJob.err, a.prefs.Searches[recordKey(p.repo)], p.loadingSnapshot, a.prefs.SearchContextWrap})
+	return cmdkernel.Key([]any{a.searchScene(s, p), resultProjectionToken(p), resultSelectionToken(p), p.searchReadingVersion, a.tabLayouts[p.kind].revision, p.draft.Text(), p.draft.Regexp(), p.historyJob.Seq, p.historyJob.Busy, p.historyJob.Err, p.failedQuery, p.searchRecords, a.exportJob.Seq, a.exportJob.Busy, p.fileJob.Seq, p.fileJob.Busy, p.fileJob.Err, a.prefs.Searches[recordKey(p.repo)], p.loadingSnapshot, a.prefs.SearchContextWrap})
 }
 func (a *App) searchFrameValid(f searchFrame) bool {
 	return !a.closing && f.owner != nil && f.page != nil && a.current() == f.owner && f.owner.current() == f.page && f.guard.Matches(a.liveOpenPageGuard(f.owner, f.page)) && f.document == resultProjectionToken(f.page)
 }
-func (f *searchFrame) control(label, icon, id string, args uiCommandArgs, disabled, selected bool) searchview.Control {
+func (f *searchFrame) control(label, icon, id string, args cmdexec.Args, disabled, selected bool) searchview.Control {
 	if definition, ok := findCommand(id); ok {
 		for _, parameter := range definition.Parameters {
 			if parameter.Name == "repository" && args.Repository == "" {
@@ -38,12 +39,12 @@ func (f *searchFrame) control(label, icon, id string, args uiCommandArgs, disabl
 			}
 		}
 	}
-	request := UICommandRequest{Version: UICommandSchema, ID: id, Arguments: commandArguments(args), Source: "button"}
+	request := UICommandRequest{Version: UICommandSchema, ID: id, Arguments: cmdexec.EncodeArgs(args), Source: "button"}
 	key := id + ":" + cmdkernel.Key(request.Arguments)
 	f.requests[key] = request
 	return searchview.Control{Key: key, Label: label, Tooltip: label, Icon: icon, Disabled: disabled, Selected: selected}
 }
-func (f *searchFrame) item(label, id string, args uiCommandArgs, disabled bool) searchview.MenuItem {
+func (f *searchFrame) item(label, id string, args cmdexec.Args, disabled bool) searchview.MenuItem {
 	control := f.control(label, "", id, args, disabled, false)
 	if disabled {
 		delete(f.requests, control.Key)
@@ -59,7 +60,7 @@ func (a *App) searchResultMenu(f *searchFrame, text func(string) string) []searc
 		}
 		return label
 	}
-	items := []searchview.MenuItem{f.item(scoped(text("所选结果在新标签页打开")), "results.open", uiCommandArgs{}, selected || p.historyJob.busy), {Separator: true}}
+	items := []searchview.MenuItem{f.item(scoped(text("所选结果在新标签页打开")), "results.open", cmdexec.Args{}, selected || p.historyJob.Busy), {Separator: true}}
 	for _, format := range []string{"csv", "json"} {
 		for _, mode := range []string{"all", "selected"} {
 			label := "导出全部结果 · CSV…"
@@ -77,7 +78,7 @@ func (a *App) searchResultMenu(f *searchFrame, text func(string) string) []searc
 			if mode == "selected" {
 				caption = scoped(caption)
 			}
-			items = append(items, f.item(caption, "results.export", uiCommandArgs{Mode: mode, Format: format}, disabled || p.historyJob.busy || a.exportJob.busy))
+			items = append(items, f.item(caption, "results.export", cmdexec.Args{Mode: mode, Format: format}, disabled || p.historyJob.Busy || a.exportJob.Busy))
 		}
 	}
 	return items
@@ -103,23 +104,23 @@ func (a *App) projectSearch(c *ui.Context, s *session, p *page) searchFrame {
 	}
 	text := func(key string) string { return tr(c, key) }
 	displayed := displayedSearchContext(p)
-	v := searchview.Values{NoRowHover: a.prefs.noListHover("search"), NoRecordHover: a.prefs.noListHover("search-records"), Scene: f.scene, Token: f.token, SelectionToken: resultSelectionToken(p), SelectedRow: p.matchRow, Files: p.searchReading.files, Disabled: p.loadingSnapshot || p.restoring(), Loading: p.historyJob.busy, Ready: p.searchReading.index != nil, Stale: p.draft.Text() != p.searchReading.text || p.draft.Regexp() != p.searchReading.regexp, RecordsOpen: p.searchRecords.open, Delivery: p.searchDelivery, Error: jobErrorFor(c, &p.historyJob), ContextID: displayed.id, ContextReady: searchContextReady(p), ContextError: jobErrorFor(c, &p.searchReading.job), FileError: jobErrorFor(c, &p.fileJob)}
+	v := searchview.Values{NoRowHover: a.prefs.noListHover("search"), NoRecordHover: a.prefs.noListHover("search-records"), Scene: f.scene, Token: f.token, SelectionToken: resultSelectionToken(p), SelectedRow: p.matchRow, Files: p.searchReading.files, Disabled: p.loadingSnapshot || p.restoring(), Loading: p.historyJob.Busy, Ready: p.searchReading.index != nil, Stale: p.draft.Text() != p.searchReading.text || p.draft.Regexp() != p.searchReading.regexp, RecordsOpen: p.searchRecords.open, Delivery: p.searchDelivery, Error: jobErrorFor(c, &p.historyJob), ContextID: displayed.id, ContextReady: searchContextReady(p), ContextError: jobErrorFor(c, &p.searchReading.job), FileError: jobErrorFor(c, &p.fileJob)}
 	v.DetailsHidden = p.detailsHidden
 	key := pageFocusKey(p, "query")
 	v.Query = searchview.Field{Key: key, Lifetime: a.textLifetime(key), Value: p.draft.Text(), Label: text("代码搜索输入")}
 	key = pageFocusKey(p, "search-records")
 	v.RecordFilter = searchview.Field{Key: key, Lifetime: a.textLifetime(key), Value: p.searchRecords.filter, Label: text("筛选搜索记录"), Placeholder: text("筛选搜索记录…")}
-	v.Search = f.control(text("搜索"), "", "history.search", uiCommandArgs{Kind: "code", Query: uiText(p.draft.Text()), Regexp: uiBool(p.draft.Regexp())}, false, false)
-	v.ClearQuery = f.control(text("清除代码搜索"), "close", "history.search", uiCommandArgs{Kind: "code", Query: uiText(""), Regexp: uiBool(p.draft.Regexp())}, false, false)
-	v.RegexpControl = f.control(text("正则表达式"), "", "search.input", uiCommandArgs{Regexp: uiBool(!p.draft.Regexp())}, false, p.draft.Regexp())
+	v.Search = f.control(text("搜索"), "", "history.search", cmdexec.Args{Kind: "code", Query: cmdexec.Text(p.draft.Text()), Regexp: cmdexec.Bool(p.draft.Regexp())}, false, false)
+	v.ClearQuery = f.control(text("清除代码搜索"), "close", "history.search", cmdexec.Args{Kind: "code", Query: cmdexec.Text(""), Regexp: cmdexec.Bool(p.draft.Regexp())}, false, false)
+	v.RegexpControl = f.control(text("正则表达式"), "", "search.input", cmdexec.Args{Regexp: cmdexec.Bool(!p.draft.Regexp())}, false, p.draft.Regexp())
 	v.RegexpControl.Caption = ".*"
 	v.RegexpControl.Tooltip = text("正则表达式（POSIX ERE）；提交与身份忽略大小写，代码变更区分大小写，版本代码正则忽略大小写")
-	v.Records = f.control(text("搜索记录与收藏"), "clock", "layout.panel", uiCommandArgs{Panel: "search-records", Visible: uiBool(!p.searchRecords.open)}, false, p.searchRecords.open)
-	v.Previous = f.control(text("上一个搜索结果"), "up", "search.navigate", uiCommandArgs{Direction: "previous"}, len(p.matches) == 0 || p.matchRow <= 0 || p.historyJob.busy, false)
-	v.Next = f.control(text("下一个搜索结果"), "down", "search.navigate", uiCommandArgs{Direction: "next"}, len(p.matches) == 0 || p.matchRow >= len(p.matches)-1 || p.historyJob.busy, false)
+	v.Records = f.control(text("搜索记录与收藏"), "clock", "layout.panel", cmdexec.Args{Panel: "search-records", Visible: cmdexec.Bool(!p.searchRecords.open)}, false, p.searchRecords.open)
+	v.Previous = f.control(text("上一个搜索结果"), "up", "search.navigate", cmdexec.Args{Direction: "previous"}, len(p.matches) == 0 || p.matchRow <= 0 || p.historyJob.Busy, false)
+	v.Next = f.control(text("下一个搜索结果"), "down", "search.navigate", cmdexec.Args{Direction: "next"}, len(p.matches) == 0 || p.matchRow >= len(p.matches)-1 || p.historyJob.Busy, false)
 	v.Previous.Tooltip = text("上一个搜索结果 · ⇧F3")
 	v.Next.Tooltip = text("下一个搜索结果 · F3")
-	v.OpenResults = f.control(text("所选结果在新标签页打开"), "new-tab", "results.open", uiCommandArgs{}, p.matchSelected.Len() == 0 || p.historyJob.busy, false)
+	v.OpenResults = f.control(text("所选结果在新标签页打开"), "new-tab", "results.open", cmdexec.Args{}, p.matchSelected.Len() == 0 || p.historyJob.Busy, false)
 	for _, control := range []*searchview.Control{&v.Previous, &v.Next, &v.OpenResults} {
 		control.Scope = v.SelectionToken
 	}
@@ -142,14 +143,14 @@ func (a *App) projectSearch(c *ui.Context, s *session, p *page) searchFrame {
 	}
 	if v.Ready && !v.Loading && v.Error == "" && len(p.matches) == 0 && p.searchReading.text != "" && len(p.searchSubset) == 0 {
 		v.EmptyTitle = fmt.Sprintf(text("此版本中没有找到「%s」"), p.searchReading.text)
-		v.EmptyFocusKey = f.control(text("修改搜索词"), "", "ui.focus", uiCommandArgs{Target: "search-input"}, v.Disabled, false).Key
+		v.EmptyFocusKey = f.control(text("修改搜索词"), "", "ui.focus", cmdexec.Args{Target: "search-input"}, v.Disabled, false).Key
 	}
 	if fquery := p.failedQuery; fquery != nil {
 		label := "重试"
 		if fquery.Query.Text != p.draft.Text() || fquery.Query.Regexp != p.draft.Regexp() {
 			label = "重试原查询"
 		}
-		v.Retry = f.control(text(label), "", "page.query.retry", uiCommandArgs{}, retryQueryDisabled(p) != "", false)
+		v.Retry = f.control(text(label), "", "page.query.retry", cmdexec.Args{}, retryQueryDisabled(p) != "", false)
 		v.Retry.Tooltip = fmt.Sprintf(text("重新执行「%s」"), fquery.Query.Text)
 		if v.Error != "" {
 			v.ErrorDetail = v.Error
@@ -195,17 +196,17 @@ func (a *App) projectSearch(c *ui.Context, s *session, p *page) searchFrame {
 				continue
 			}
 			entry := searchview.Record{Key: record.ID, Title: text(searchKindLabel(record.Query.Kind)) + " · " + record.Query.SearchLabel(), Detail: recordScope(record, c.Locale())}
-			entry.Replay = f.control(text("执行搜索：")+record.Query.SearchLabel(), "", "search.replay", uiCommandArgs{Target: record.ID}, false, false)
+			entry.Replay = f.control(text("执行搜索：")+record.Query.SearchLabel(), "", "search.replay", cmdexec.Args{Target: record.ID}, false, false)
 			mode, label := "star", "收藏搜索"
 			if record.Starred {
 				mode, label = "unstar", "取消收藏搜索"
 			}
-			entry.Star = f.control(text(label), "star", "search.record.manage", uiCommandArgs{Target: record.ID, Mode: mode}, false, record.Starred)
-			entry.Delete = f.control(text("删除搜索记录"), "trash", "search.record.manage", uiCommandArgs{Target: record.ID, Mode: "delete"}, false, false)
+			entry.Star = f.control(text(label), "star", "search.record.manage", cmdexec.Args{Target: record.ID, Mode: mode}, false, record.Starred)
+			entry.Delete = f.control(text("删除搜索记录"), "trash", "search.record.manage", cmdexec.Args{Target: record.ID, Mode: "delete"}, false, false)
 			records = append(records, entry)
 		}
 	}
-	v.ClearRecords = f.control(fmt.Sprintf("%s (%d)", text("清除未收藏记录"), recent), "", "search.record.manage", uiCommandArgs{Mode: "clear-recent"}, !v.CanClearRecords, false)
+	v.ClearRecords = f.control(fmt.Sprintf("%s (%d)", text("清除未收藏记录"), recent), "", "search.record.manage", cmdexec.Args{Mode: "clear-recent"}, !v.CanClearRecords, false)
 	v.ClearRecords.Scope = cmdkernel.Key(a.prefs.Searches[recordKey(p.repo)])
 	bg, fg := searchThemeColors(c.Theme().Dark)
 	style := searchview.Style{WrapContext: a.prefs.SearchContextWrap, HashLength: hashLength(a.prefs.HashLength), ContextFont: a.prefs.Font, ContextFontSize: a.prefs.FontSize, InputDecorated: widgetDecorated(c, "input.border", a), InputBorder: paletteWidget(c, "input.border", a), MatchBackground: a.themeColor("search.match.background", bg), MatchText: a.themeColor("search.match.text", fg)}

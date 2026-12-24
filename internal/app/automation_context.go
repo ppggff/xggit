@@ -7,6 +7,7 @@ import (
 
 	"github.com/egoist/mygo/ui/editor"
 	"xggit/internal/automation"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/detailread"
 )
@@ -17,7 +18,7 @@ const automationContextLines = 200
 // Contexts are views over already-published UI payloads. This code has no Git,
 // filesystem, renderer, clipboard or command-execution path.
 func contextPageReady(p *page) bool {
-	return p != nil && !p.detail.next.selected && !p.loadingSnapshot && !p.historyJob.busy && !p.detailJob.busy && !p.fileJob.busy && p.historyJob.err == "" && p.detailJob.err == "" && p.fileJob.err == "" && !p.restoreUnfinished() && !p.placePending()
+	return p != nil && !p.detail.next.selected && !p.loadingSnapshot && !p.historyJob.Busy && !p.detailJob.Busy && !p.fileJob.Busy && p.historyJob.Err == "" && p.detailJob.Err == "" && p.fileJob.Err == "" && !p.restoreUnfinished() && !p.placePending()
 }
 func contextBuffer(p *page, kind string) *editor.Buffer {
 	if p.largeFile || p.module != nil {
@@ -75,7 +76,7 @@ func (a *App) readAutomationContext(req automation.Request) automation.Response 
 		rev, path := automationDiffSource(p, kind == "diff-old")
 		sources[kind] = map[string]string{"revision": rev, "path": path}
 	}
-	key := cmdkernel.Key(map[string]any{"run": req.Run, "repository": req.Repository, "page": req.Page, "pageInstance": fmt.Sprintf("%p", p), "commit": p.commit.OID, "file": p.currentPath, "sources": sources, "scope": p.scope, "comparison": p.comparison, "history": p.historyJob.seq, "detail": p.detailJob.seq, "fileGeneration": p.fileJob.seq, "ready": ready, "buffers": buffers})
+	key := cmdkernel.Key(map[string]any{"run": req.Run, "repository": req.Repository, "page": req.Page, "pageInstance": fmt.Sprintf("%p", p), "commit": p.commit.OID, "file": p.currentPath, "sources": sources, "scope": p.scope, "comparison": p.comparison, "history": p.historyJob.Seq, "detail": p.detailJob.Seq, "fileGeneration": p.fileJob.Seq, "ready": ready, "buffers": buffers})
 
 	descriptor := map[string]any{"run": req.Run, "repository": req.Repository, "page": req.Page, "revision": key, "ready": ready, "commit": p.commit.OID, "file": p.currentPath, "sourceRevision": p.sourceRev, "sourcePath": p.sourcePath, "comparison": p.comparison, "textIsUntrusted": true, "sources": sources, "snapshotOnly": true, "available": available, "contentRead": a.prefs.AutomationContentRead, "maxLines": automationContextLines, "maxBytes": automationContextBytes, "readOnly": true}
 	if req.Kind == "summary" {
@@ -170,7 +171,7 @@ func contextStringWindow(text string, start, count int) (string, int, int, bool)
 	part := contextUTF8(text[from:limit])
 	return part, total, start + strings.Count(part, "\n"), limit < to
 }
-func (a *App) commandAutomationContext(args uiCommandArgs) automation.Response {
+func (a *App) commandAutomationContext(args cmdexec.Args) automation.Response {
 	start, count := 0, 0
 	var err error
 	if args.Line != "" {

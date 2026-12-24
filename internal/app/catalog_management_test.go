@@ -8,11 +8,12 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
 )
 
-func catalogRun(t *testing.T, a *App, id string, args map[string]any) UICommandResult {
+func catalogRun(t *testing.T, a *App, id string, args map[string]any) cmdexec.Result {
 	t.Helper()
 	raw, _ := json.Marshal(args)
 	result := a.ExecuteUICommand(a.pageCommandRequest(id, string(raw)))
@@ -109,7 +110,7 @@ func TestCatalogCloseArchiveRecoveryAndDraftsDoNotReplay(t *testing.T) {
 	b.load()
 	catalogLoadForTest(t, b)
 	b.restorePanels()
-	if !b.catalog.panel.Open || b.catalog.panel.Query != "keep input" || b.catalog.panel.Drafts["new"].Git != "/bad/candidate" || b.catalog.job.busy || b.openJob.busy {
+	if !b.catalog.panel.Open || b.catalog.panel.Query != "keep input" || b.catalog.panel.Drafts["new"].Git != "/bad/candidate" || b.catalog.job.Busy || b.openJob.Busy {
 		t.Fatal("draft restore replayed/lost")
 	}
 	if _, ok := b.catalogReading(ref); !ok {
@@ -134,12 +135,12 @@ func TestCatalogRealGitRegistrationConfigFailureAndReopen(t *testing.T) {
 	catalogLoadForTest(t, a)
 	a.syncCatalog(p.repo)
 	t.Cleanup(func() {
-		a.catalog.job.stop()
+		a.catalog.job.Stop()
 		for _, s := range a.sessions.All() {
 			s.stop()
 		}
 	})
-	run := func(id string, args map[string]any) UICommandResult {
+	run := func(id string, args map[string]any) cmdexec.Result {
 		t.Helper()
 		raw, _ := json.Marshal(args)
 		return wait(a.ExecuteUICommand(a.pageCommandRequest(id, string(raw))))
@@ -204,7 +205,7 @@ func TestCatalogAsyncSaveConflictAndCancelKeepCatalog(t *testing.T) {
 			a, p, wait := readingFixture(t)
 			catalogLoadForTest(t, a)
 			a.syncCatalog(p.repo)
-			t.Cleanup(a.catalog.job.stop)
+			t.Cleanup(a.catalog.job.Stop)
 			a.catalog.panel.Open = true
 			raw, _ := json.Marshal(map[string]any{"kind": "local-git", "path": p.repo.Path, "name": "should not commit"})
 			pending := a.ExecuteUICommand(a.pageCommandRequest("catalog.add", string(raw)))
@@ -297,7 +298,7 @@ func TestCatalogArchivedCommandOpenNeverProbes(t *testing.T) {
 	queue := make(chan func(), 4)
 	a.uiPost = func(fn func()) { queue <- fn }
 	r := a.ExecuteUICommand(a.pageCommandRequest("repo.open", `{"path":"/repo"}`))
-	if r.Status != "rejected" || a.openJob.busy || len(queue) != 0 || a.current() != s {
+	if r.Status != "rejected" || a.openJob.Busy || len(queue) != 0 || a.current() != s {
 		t.Fatal("archived command bypassed admission", r)
 	}
 }

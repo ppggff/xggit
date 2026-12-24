@@ -8,14 +8,15 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 )
 
 func TestHistoryColumnsCommandActualFactsRestoreAndSaveFailure(t *testing.T) {
 	a, _, p := selectionFixture(t, 4, 40)
 	a.refreshTheme()
-	args := uiCommandArgs{Page: p.id, ColumnOrder: []string{"subject", "graph", "author", "date", "id"}, ColumnWidths: []historyColumnWidth{{"subject", "310"}, {"author", "140"}}, ProjectionToken: a.historyColumnsState(p).Token}
-	r := a.ExecuteUICommand(a.pageCommandRequest("history.columns", string(commandArguments(args))))
+	args := cmdexec.Args{Page: p.id, ColumnOrder: []string{"subject", "graph", "author", "date", "id"}, ColumnWidths: []cmdexec.ColumnWidth{{ID: "subject", Width: "310"}, {ID: "author", Width: "140"}}, ProjectionToken: a.historyColumnsState(p).Token}
+	r := a.ExecuteUICommand(a.pageCommandRequest("history.columns", string(cmdexec.EncodeArgs(args))))
 	if r.Status != "completed" || a.tabLayouts[p.kind].Primary.Widths["author"] != 140 || len(presentationFacts(r, "reading.presentation.applied")) != 1 {
 		t.Fatal("missing actual columns", r.Status, r.Error, a.tabLayouts[p.kind].Primary)
 	}
@@ -43,13 +44,13 @@ func TestHistoryColumnsCommandActualFactsRestoreAndSaveFailure(t *testing.T) {
 	before := cmdkernel.Key(capturePage(p))
 	roots := len(a.commands.order)
 	args.ProjectionToken = "stale"
-	if r = a.ExecuteUICommand(a.pageCommandRequest("history.columns", string(commandArguments(args)))); r.Status != "rejected" || cmdkernel.Key(capturePage(p)) != before || len(a.commands.order) != roots {
+	if r = a.ExecuteUICommand(a.pageCommandRequest("history.columns", string(cmdexec.EncodeArgs(args)))); r.Status != "rejected" || cmdkernel.Key(capturePage(p)) != before || len(a.commands.order) != roots {
 		t.Fatal("stale column write", r)
 	}
 	for _, width := range []string{"NaN", "+Inf", "0", "-1", "10001", "bad"} {
 		args.ProjectionToken = ""
-		args.ColumnWidths = []historyColumnWidth{{"author", width}}
-		if r = a.ExecuteUICommand(a.pageCommandRequest("history.columns", string(commandArguments(args)))); r.Status != "rejected" || cmdkernel.Key(capturePage(p)) != before {
+		args.ColumnWidths = []cmdexec.ColumnWidth{{ID: "author", Width: width}}
+		if r = a.ExecuteUICommand(a.pageCommandRequest("history.columns", string(cmdexec.EncodeArgs(args)))); r.Status != "rejected" || cmdkernel.Key(capturePage(p)) != before {
 			t.Fatal("bad width installed", width, r)
 		}
 	}
@@ -58,8 +59,8 @@ func TestHistoryColumnsCommandActualFactsRestoreAndSaveFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.resume = &workspaceRuntime{blocked: true}
-	args.ColumnWidths = []historyColumnWidth{{"author", "180"}}
-	r = a.ExecuteUICommand(a.pageCommandRequest("history.columns", string(commandArguments(args))))
+	args.ColumnWidths = []cmdexec.ColumnWidth{{ID: "author", Width: "180"}}
+	r = a.ExecuteUICommand(a.pageCommandRequest("history.columns", string(cmdexec.EncodeArgs(args))))
 	if r.Status != "failed" || a.tabLayouts[p.kind].Primary.Widths["author"] != 180 || len(presentationFacts(r, "reading.presentation.applied")) != 1 || len(presentationFacts(r, "history.columns.saved")) != 0 {
 		t.Fatal("save failure discarded actual prefix", r.Status, r.Error, a.tabLayouts[p.kind].Primary)
 	}
@@ -114,8 +115,8 @@ func TestHistoryNativeColumnsPreviewDoesNotPublishUntilRelease(t *testing.T) {
 func TestHistoryColumnsRealSaveFailureRetainsDurableSnapshotAndRetries(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	ensureUndoStorage(t, a)
-	args := uiCommandArgs{ColumnWidths: []historyColumnWidth{{"author", "140"}}}
-	first := a.ExecuteUICommand(a.pageCommandRequest("history.columns", string(commandArguments(args))))
+	args := cmdexec.Args{ColumnWidths: []cmdexec.ColumnWidth{{ID: "author", Width: "140"}}}
+	first := a.ExecuteUICommand(a.pageCommandRequest("history.columns", string(cmdexec.EncodeArgs(args))))
 	if first.Status != "completed" {
 		t.Fatal(first)
 	}
@@ -129,7 +130,7 @@ func TestHistoryColumnsRealSaveFailureRetainsDurableSnapshotAndRetries(t *testin
 	}
 	t.Cleanup(func() { os.Chmod(workspacePath(), 0700) })
 	args.ColumnWidths[0].Width = "180"
-	failed := a.ExecuteUICommand(a.pageCommandRequest("history.columns", string(commandArguments(args))))
+	failed := a.ExecuteUICommand(a.pageCommandRequest("history.columns", string(cmdexec.EncodeArgs(args))))
 	after, err := os.ReadFile(path)
 	if failed.Status != "failed" || a.tabLayouts[p.kind].Primary.Widths["author"] != 180 || len(presentationFacts(failed, "reading.presentation.applied")) != 1 || err != nil || !bytes.Equal(before, after) {
 		t.Fatal("real save failure lost actual prefix or old durable data", failed.Status, failed.Error, err)
@@ -137,7 +138,7 @@ func TestHistoryColumnsRealSaveFailureRetainsDurableSnapshotAndRetries(t *testin
 	if err = os.Chmod(workspacePath(), 0700); err != nil {
 		t.Fatal(err)
 	}
-	retried := a.ExecuteUICommand(a.pageCommandRequest("history.columns", string(commandArguments(args))))
+	retried := a.ExecuteUICommand(a.pageCommandRequest("history.columns", string(cmdexec.EncodeArgs(args))))
 	if retried.Status != "completed" || len(presentationFacts(retried, "reading.presentation.applied")) != 0 || len(presentationFacts(retried, "history.columns.saved")) != 1 {
 		t.Fatal("explicit same-value retry did not persist", retried.Status, retried.Error)
 	}

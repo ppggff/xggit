@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/commanddefs"
 	"xggit/internal/operation"
@@ -64,7 +65,7 @@ func definitionAux(records []json.RawMessage, d *definitionDraft, editing string
 		Draft   *definitionDraft
 	}{records, d}), Count: len(records)}
 }
-func editDefinitionFields(fields []commandFormField, allowed map[string]*string) error {
+func editDefinitionFields(fields []cmdexec.FormField, allowed map[string]*string) error {
 	if len(fields) == 0 {
 		return fmt.Errorf("请提供编辑字段")
 	}
@@ -82,7 +83,7 @@ func editDefinitionFields(fields []commandFormField, allowed map[string]*string)
 func newDefinitionStep() definitionStepDraft {
 	return definitionStepDraft{ID: operation.Token(), Command: "ui.state", Version: "1", Arguments: "{}", Bindings: []definitionBindingDraft{}}
 }
-func (a *App) resolveDefinition(id string, args uiCommandArgs) (*auxiliaryIntent, error) {
+func (a *App) resolveDefinition(id string, args cmdexec.Args) (*auxiliaryIntent, error) {
 	r := &a.commands.definitions
 	p := &a.commands.library
 	beforeRecords := r.rawRecords()
@@ -329,7 +330,7 @@ func (a *App) resolveDefinition(id string, args uiCommandArgs) (*auxiliaryIntent
 				next.Inputs = slices.Delete(next.Inputs, i, i+1)
 			} else if args.Mode == "edit" {
 				p := &next.Inputs[i]
-				fields := []commandFormField{}
+				fields := []cmdexec.FormField{}
 				seenRequired := false
 				for _, f := range args.Fields {
 					if f.Name == "required" {
@@ -415,7 +416,7 @@ func (a *App) resolveDefinition(id string, args uiCommandArgs) (*auxiliaryIntent
 						next.Steps[i], next.Steps[j] = next.Steps[j], next.Steps[i]
 					}
 				case "edit":
-					fields := []commandFormField{}
+					fields := []cmdexec.FormField{}
 					seenRaw := false
 					for _, f := range args.Fields {
 						if f.Name == "raw" {

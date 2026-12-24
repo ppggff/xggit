@@ -5,6 +5,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"slices"
 	"strconv"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/filetreeview"
 )
@@ -25,13 +26,13 @@ func (a *App) filesColumnsState(p *page) *UIHistoryColumns {
 		return nil
 	}
 	v := historyColumnValues(a.tabLayouts[p.kind].Files)
-	out := &UIHistoryColumns{Version: 1, Token: cmdkernel.Key(v), Order: slices.Clone(v.Order), Widths: []historyColumnWidth{}}
+	out := &UIHistoryColumns{Version: 1, Token: cmdkernel.Key(v), Order: slices.Clone(v.Order), Widths: []cmdexec.ColumnWidth{}}
 	for _, width := range v.Widths {
-		out.Widths = append(out.Widths, historyColumnWidth{ID: width.ID, Width: strconv.FormatFloat(float64(width.Width), 'f', -1, 32)})
+		out.Widths = append(out.Widths, cmdexec.ColumnWidth{ID: width.ID, Width: strconv.FormatFloat(float64(width.Width), 'f', -1, 32)})
 	}
 	return out
 }
-func (a *App) prepareFilesColumns(p *page, args uiCommandArgs) (ui.TableLayout, error) {
+func (a *App) prepareFilesColumns(p *page, args cmdexec.Args) (ui.TableLayout, error) {
 	if !readingPage(p) {
 		return ui.TableLayout{}, fmt.Errorf("当前页面不支持文件列布局")
 	}
@@ -45,13 +46,13 @@ func filesColumnsPresentation(layout ui.TableLayout) presentationSummary {
 	v.Kind = "files-columns"
 	return v
 }
-func filesColumnArguments(reading filetreeview.Reading) uiCommandArgs {
-	args := uiCommandArgs{ColumnOrder: slices.Clone(reading.ColumnOrder), ColumnWidths: []historyColumnWidth{}}
+func filesColumnArguments(reading filetreeview.Reading) cmdexec.Args {
+	args := cmdexec.Args{ColumnOrder: slices.Clone(reading.ColumnOrder), ColumnWidths: []cmdexec.ColumnWidth{}}
 	for _, width := range reading.ColumnWidths {
-		args.ColumnWidths = append(args.ColumnWidths, historyColumnWidth{ID: width.ID, Width: strconv.FormatFloat(float64(width.Width), 'f', -1, 32)})
+		args.ColumnWidths = append(args.ColumnWidths, cmdexec.ColumnWidth{ID: width.ID, Width: strconv.FormatFloat(float64(width.Width), 'f', -1, 32)})
 	}
 	if len(args.ColumnOrder) == 0 && len(args.ColumnWidths) == 0 {
-		args.Reset = uiBool(true)
+		args.Reset = cmdexec.Bool(true)
 		args.ColumnOrder = nil
 		args.ColumnWidths = nil
 	}

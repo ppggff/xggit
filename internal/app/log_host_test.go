@@ -54,7 +54,7 @@ func TestLogUIActualExportMenuWriteAndOwnedCancel(t *testing.T) {
 				t.Fatal(err)
 			}
 			id := a.commands.order[len(a.commands.order)-1]
-			if !a.exportJob.busy || !a.diagnosticExportOwned() {
+			if !a.exportJob.Busy || !a.diagnosticExportOwned() {
 				t.Fatal("actual menu did not own export", a.error)
 			}
 			if cancel {
@@ -240,13 +240,13 @@ func TestLogUIRestoreWaitsForRowsAndKeepsUnloadedBodyDraft(t *testing.T) {
 	draft := stdreader.ReadingState{Selections: []editor.Selection{{Anchor: 2, Head: 5}}, FindScope: []editor.Selection{{Anchor: 1, Head: 8}}, FindOpen: true, Find: "unsubmitted", GoToOpen: true, GoToText: "-"}
 	a.restoreLogView(savedLogView{Present: true, Position: stdwidgets.ListPosition{Row: 49, Offset: 7}, Anchor: diagnosticKey(entries[49]), DetailOpen: true, DetailRun: "missing", DetailID: 999, Section: "stdout", Reading: map[string]stdreader.ReadingState{"stdout": draft}})
 	a.diagnostic.entries = nil
-	a.diagnostic.job.busy = true
+	a.diagnostic.job.Busy = true
 	tt := ui.NewTester(a.diagnosticsView, 1100, 800)
 	tt.Frame()
 	if got := a.snapshotLogView(); !reflect.DeepEqual(got.Reading["stdout"].Selections, draft.Selections) || !reflect.DeepEqual(got.Reading["stdout"].FindScope, draft.FindScope) || got.Position.Offset != 7 || got.Reading["stdout"].Find != "unsubmitted" || len(a.commands.order) != 0 || a.error != "" {
 		t.Fatal("waiting layout destroyed saved reading", got.Position, a.error)
 	}
-	a.diagnostic.job.busy = false
+	a.diagnostic.job.Busy = false
 	a.diagnostic.entries = entries
 	tt.Frame()
 	tt.Frame()

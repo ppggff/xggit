@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"strconv"
+	"xggit/internal/cmdexec"
 	"xggit/internal/searchcommand"
 	"xggit/internal/searchview"
 )
@@ -30,7 +31,7 @@ func (p *searchCommandPort) selectIntent(intent searchview.Selection) searchcomm
 	if !p.valid() || intent.Projection != p.frame.document || intent.Base != resultSelectionToken(p.frame.page) || intent.Source != "button" && intent.Source != "menu" {
 		return searchcommand.SelectionResult{Error: "搜索选择来源已变化"}
 	}
-	args := uiCommandArgs{Repository: p.frame.owner.repo.Identity(), Page: p.frame.page.id, ProjectionToken: intent.Projection, SelectionToken: intent.Base, Mode: intent.Mode, Path: intent.Path, Reveal: uiBool(false)}
+	args := cmdexec.Args{Repository: p.frame.owner.repo.Identity(), Page: p.frame.page.id, ProjectionToken: intent.Projection, SelectionToken: intent.Base, Mode: intent.Mode, Path: intent.Path, Reveal: cmdexec.Bool(false)}
 	if intent.Line > 0 {
 		args.Line = strconv.Itoa(intent.Line)
 	}
@@ -38,7 +39,7 @@ func (p *searchCommandPort) selectIntent(intent searchview.Selection) searchcomm
 		args.Cursor = strconv.Itoa(intent.Cursor)
 	}
 	for _, span := range intent.Ranges {
-		args.Ranges = append(args.Ranges, historySelectionRange{First: strconv.Itoa(span.First), Last: strconv.Itoa(span.Last), Operation: span.Operation})
+		args.Ranges = append(args.Ranges, cmdexec.SelectionRange{First: strconv.Itoa(span.First), Last: strconv.Itoa(span.Last), Operation: span.Operation})
 	}
 	plan, err := prepareResultSelection("search.select", args, p.frame.owner, p.frame.page)
 	if err != nil {

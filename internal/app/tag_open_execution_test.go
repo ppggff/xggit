@@ -10,6 +10,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/workspacenav"
 )
 
@@ -47,13 +48,13 @@ func TestTagCancelButtonUsesTargetedCommandWithoutCancelingOtherReads(t *testing
 	a, origin, _ := readingFixture(t)
 	name, _ := typedTagFixture(t, a, "annotated")
 	q := fileSelectionQueue(a)
-	r := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(commandArguments(uiCommandArgs{Target: name}))))
+	r := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: name}))))
 	s, p := a.current(), a.current().current()
 	otherCanceled := false
-	s.recentJob = job{busy: true, cancel: func() { otherCanceled = true }}
+	s.recentJob = cmdexec.Slot{Busy: true, Cancel: func() { otherCanceled = true }}
 	clickShellProgressCancel(t, a, "history")
 	last, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
-	if last.CommandID != "task.cancel" || last.Status != "completed" || !s.recentJob.busy || otherCanceled || p.historyJob.busy || p.tag != nil {
+	if last.CommandID != "task.cancel" || last.Status != "completed" || !s.recentJob.Busy || otherCanceled || p.historyJob.Busy || p.tag != nil {
 		t.Fatal("cancel bypassed command or stopped unrelated read", last)
 	}
 	fileSelectionApply(t, q)
@@ -61,7 +62,7 @@ func TestTagCancelButtonUsesTargetedCommandWithoutCancelingOtherReads(t *testing
 	if done.Status != "canceled" || len(done.Receipts) != 1 || tagUIState(p).RequestID != "" {
 		t.Fatal(done)
 	}
-	s.recentJob.stop()
+	s.recentJob.Stop()
 	s.pages.SelectAt(0)
 	before := a.UIState().Token
 	bad := a.ExecuteUICommand(a.pageCommandRequest("page.cancel", `{"target":"tag"}`))
@@ -78,7 +79,7 @@ func TestTagTypedObjectsFixedBindingAndDetachedFacts(t *testing.T) {
 				name, object := typedTagFixture(t, a, kind)
 				before := viewerFingerprint(t, origin.repo.Path)
 				q := fileSelectionQueue(a)
-				r := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(commandArguments(uiCommandArgs{Target: name, Revision: object, Page: origin.id}))))
+				r := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: name, Revision: object, Page: origin.id}))))
 				s, p := a.current(), a.current().current()
 				if r.Status != "accepted" || r.Target.Revision != object || r.Target.DestinationPageID != p.id || len(r.Receipts) != 1 || r.Receipts[0].Effects[0].Kind != "tag.page.created" || p.tag != nil || p.kind != "tag" {
 					t.Fatal(r)
@@ -140,7 +141,7 @@ func TestTagCancellationInvalidationAndIndependentOrigin(t *testing.T) {
 				a.sessions.Append(&session{repo: origin.repo, pages: workspacenav.Of(other)})
 				a.sessions.SelectAt(1)
 			}
-			r := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(commandArguments(uiCommandArgs{Target: name, Repository: s.repo.Identity(), Page: origin.id}))))
+			r := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: name, Repository: s.repo.Identity(), Page: origin.id}))))
 			p := s.pages.At(s.pages.Len() - 1)
 			if r.Status != "accepted" {
 				t.Fatal(r)
@@ -217,7 +218,7 @@ func TestTagSidebarPaletteAndMenuUseOneTypedExecution(t *testing.T) {
 	s.current().sidebarRows = a.sideRows(s)
 	s.current().sideCursor = sidebarCursorIndex(s.current().sidebarRows, s.current().sidebar.Cursor())
 	count := len(a.commands.order)
-	r := a.invokeCommand("sidebar.navigate", "shortcut", uiCommandArgs{Page: origin.id, Direction: "activate", Target: key})
+	r := a.invokeCommand("sidebar.navigate", "shortcut", cmdexec.Args{Page: origin.id, Direction: "activate", Target: key})
 	if r.Status != "accepted" || r.CommandID != "sidebar.navigate" || origin.sidebar.Cursor() != key || len(a.commands.order) != count+1 || len(r.Receipts[0].Effects) != 2 {
 		t.Fatal("sidebar nested/bypassed tag command", r)
 	}
@@ -233,9 +234,9 @@ func TestTagSidebarPaletteAndMenuUseOneTypedExecution(t *testing.T) {
 	if p.sidebar.Cursor() != "" {
 		t.Fatal("new tag page inherited source sidebar cursor")
 	}
-	a.invokeCommand("page.activate", "test", uiCommandArgs{Page: origin.id})
+	a.invokeCommand("page.activate", "test", cmdexec.Args{Page: origin.id})
 	want := sidebarRowKey(s.current().sidebarRows[max(0, s.current().sideCursor-1)])
-	moved := a.invokeCommand("sidebar.navigate", "shortcut", uiCommandArgs{Page: origin.id, Direction: "previous"})
+	moved := a.invokeCommand("sidebar.navigate", "shortcut", cmdexec.Args{Page: origin.id, Direction: "previous"})
 	if moved.Status != "completed" || s.current().sidebar.Cursor() != want {
 		t.Fatal("keyboard moved from old cursor", moved)
 	}
@@ -280,7 +281,7 @@ func TestTagPendingAndLoadedRestoreFrozenObjectWithoutReplay(t *testing.T) {
 			a, _, _ := readingFixture(t)
 			name, object := typedTagFixture(t, a, "annotated")
 			q := fileSelectionQueue(a)
-			r := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(commandArguments(uiCommandArgs{Target: name}))))
+			r := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: name}))))
 			p := a.current().current()
 			if !pending {
 				fileSelectionApply(t, q)
@@ -294,7 +295,7 @@ func TestTagPendingAndLoadedRestoreFrozenObjectWithoutReplay(t *testing.T) {
 			if decoded.SourceRev != object || decoded.SearchText != name {
 				t.Fatal("lost frozen object")
 			}
-			openTestPanel(t, a, "commands.open", uiCommandArgs{Target: "tag.open"})
+			openTestPanel(t, a, "commands.open", cmdexec.Args{Target: "tag.open"})
 			a.commands.panel.values["target"], a.commands.panel.values["revision"] = "draft tag", "unsubmitted object"
 			panel := a.snapshotCommandPanel()
 			recentTagGit(t, a, "tag", "-f", "-a", "typed-annotated", "-m", "Moved", "HEAD^")
@@ -308,7 +309,7 @@ func TestTagPendingAndLoadedRestoreFrozenObjectWithoutReplay(t *testing.T) {
 			b.restoreCommandPanel(panel)
 			dest.awaitRestore(&decoded)
 			b.readRestoredPage(owner, dest)
-			for dest.historyJob.busy || dest.detailJob.busy || dest.fileJob.busy {
+			for dest.historyJob.Busy || dest.detailJob.Busy || dest.fileJob.Busy {
 				fileSelectionApply(t, queue)
 			}
 			after, _ := json.Marshal(b.prefs.NavigatorRecent)

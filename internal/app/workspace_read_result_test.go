@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/detailread"
 	"xggit/internal/gitread"
 )
@@ -13,21 +14,21 @@ import (
 func TestWorkspaceReadMissingExecutionPreservesExistingWork(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	canceled := 0
-	p.historyJob = job{busy: true, seq: 41, cancel: func() { canceled++ }}
-	p.detailJob = job{busy: true, seq: 43, cancel: func() { canceled++ }}
-	p.fileJob = job{busy: true, seq: 47, cancel: func() { canceled++ }}
+	p.historyJob = cmdexec.Slot{Busy: true, Seq: 41, Cancel: func() { canceled++ }}
+	p.detailJob = cmdexec.Slot{Busy: true, Seq: 43, Cancel: func() { canceled++ }}
+	p.fileJob = cmdexec.Slot{Busy: true, Seq: 47, Cancel: func() { canceled++ }}
 	model, path, roots := p.body, p.currentPath, len(a.commands.order)
 	a.history(a.current(), p, false)
 	a.readCommandDetail(nil, p)
-	a.openJob.seq = 99
+	a.openJob.Seq = 99
 	a.readRepositoryHistory(&repositorySnapshotRead{generation: 99}, a.current(), p)
-	a.readSnapshotHistoryDetail(&historyReadPlan{owner: a.current(), page: p, repo: p.repo, guard: a.historyOwnerGuard(a.current(), p), generation: p.historyJob.seq, snapshot: true, installed: true})
+	a.readSnapshotHistoryDetail(&historyReadPlan{owner: a.current(), page: p, repo: p.repo, guard: a.historyOwnerGuard(a.current(), p), generation: p.historyJob.Seq, snapshot: true, installed: true})
 	observation := testUICommandExecution(t, "ui.state")
-	observation.observation, observation.intent = true, &readLifecycleIntent{}
+	observation.Observation, observation.Intent = true, &readLifecycleIntent{}
 	a.commands.active = observation
 	a.history(a.current(), p, false)
 	a.commands.active = nil
-	if a.error == "" || canceled != 0 || !p.historyJob.busy || !p.detailJob.busy || !p.fileJob.busy || p.historyJob.seq != 41 || p.detailJob.seq != 43 || p.fileJob.seq != 47 || p.body != model || p.currentPath != path || len(a.commands.order) != roots {
+	if a.error == "" || canceled != 0 || !p.historyJob.Busy || !p.detailJob.Busy || !p.fileJob.Busy || p.historyJob.Seq != 41 || p.detailJob.Seq != 43 || p.fileJob.Seq != 47 || p.body != model || p.currentPath != path || len(a.commands.order) != roots {
 		t.Fatal("missing formal contract canceled or published existing work", a.error, canceled)
 	}
 }
@@ -45,12 +46,12 @@ func TestHistorySnapshotDiscardsRuntimeIntentWithoutReplayOrMRU(t *testing.T) {
 	q := fileSelectionQueue(a)
 	a.readRestoredPage(owner, p)
 	deadline := time.After(15 * time.Second)
-	for p.historyJob.busy || p.detailJob.busy || p.fileJob.busy || p.treeJob.busy {
+	for p.historyJob.Busy || p.detailJob.Busy || p.fileJob.Busy || p.treeJob.Busy {
 		select {
 		case apply := <-q:
 			apply()
 		case <-deadline:
-			t.Fatal("snapshot history/detail did not settle", a.error, p.historyJob.err, p.detailJob.err)
+			t.Fatal("snapshot history/detail did not settle", a.error, p.historyJob.Err, p.detailJob.Err)
 		}
 	}
 	after, _ := json.Marshal([]any{a.prefs.NavigatorRecent, a.prefs.Recent, a.prefs.Searches})
@@ -68,7 +69,7 @@ func TestHistorySearchNavigationPublishesSelectionInOriginalExecution(t *testing
 				a.prefs.HistoryBatch = 1
 				a.prefs.AutoHistoryLimit = 0
 			}
-			readRun(t, a, wait, "history.search", uiCommandArgs{Query: uiText("First|Second"), Kind: "message", Regexp: uiBool(true)})
+			readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("First|Second"), Kind: "message", Regexp: cmdexec.Bool(true)})
 			if mode == "next-window" && (!p.more || len(p.commits) != 1) {
 				t.Fatal("fixture did not require the original window continuation")
 			}
@@ -111,7 +112,7 @@ func snapshotDetailCandidateForTest(t *testing.T, a *App, p *page) (*detailReadP
 	if plan.resources.err != nil || plan.resources.binding == nil {
 		t.Fatal("missing actual fixture binding", plan.resources.err)
 	}
-	plan.generation = plan.job.seq
+	plan.generation = plan.job.Seq
 	p.detail.begin(p.detail.next, plan.generation)
 	a.taskBinding = plan.resources.binding // Simulate only the original accepted completion context.
 	ctx := gitread.WithBinding(t.Context(), plan.resources.binding)
@@ -156,7 +157,7 @@ func TestDetailSnapshotResultRejectsLateTargetsAndConsumesOnlyOnce(t *testing.T)
 				mode := 1
 				p.detail.next.mode = &mode
 			case "generation":
-				plan.job.seq++
+				plan.job.Seq++
 			case "binding":
 				a.taskBinding = nil
 			case "full":
@@ -174,8 +175,8 @@ func TestDetailSnapshotResultRejectsLateTargetsAndConsumesOnlyOnce(t *testing.T)
 				if !installed || p.bodyDocumentVersion <= version || p.currentPath != result.chosen.Path {
 					t.Fatal("actual snapshot result did not install")
 				}
-				body, installedVersion, outcome := p.body, p.bodyDocumentVersion, plan.job.result
-				if a.installSnapshotDetailResult(plan, result) || p.body != body || p.bodyDocumentVersion != installedVersion || plan.job.result != outcome {
+				body, installedVersion, outcome := p.body, p.bodyDocumentVersion, plan.job.Result
+				if a.installSnapshotDetailResult(plan, result) || p.body != body || p.bodyDocumentVersion != installedVersion || plan.job.Result != outcome {
 					t.Fatal("duplicate snapshot replayed or relabeled its consumed result")
 				}
 			} else if installed || p.body != model || p.currentPath != path || p.bodyDocumentVersion != version {

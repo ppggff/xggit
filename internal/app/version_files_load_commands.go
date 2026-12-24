@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/versionfiles"
 )
@@ -21,7 +22,7 @@ type versionFilesLoadIntent struct {
 	restoreRevision, restoreSelected string
 }
 
-func (a *App) resolveVersionFilesLoad(args uiCommandArgs) (*readLifecycleIntent, error) {
+func (a *App) resolveVersionFilesLoad(args cmdexec.Args) (*readLifecycleIntent, error) {
 	if a.closing {
 		return nil, fmt.Errorf("应用正在关闭")
 	}
@@ -45,13 +46,13 @@ func (a *App) resolveVersionFilesLoad(args uiCommandArgs) (*readLifecycleIntent,
 		return nil, err
 	}
 	guard := a.historyOwnerGuard(s, p)
-	v := &versionFilesLoadIntent{owner: s, origin: p, guard: guard, key: a.versionFilesIdentity(), initial: state, before: a.versionFilesFact(), generation: s.versionFilesJob.seq + 1, restoreRevision: a.versionFiles.Revision, restoreSelected: a.versionFiles.Selected}
+	v := &versionFilesLoadIntent{owner: s, origin: p, guard: guard, key: a.versionFilesIdentity(), initial: state, before: a.versionFilesFact(), generation: s.versionFilesJob.Seq + 1, restoreRevision: a.versionFiles.Revision, restoreSelected: a.versionFiles.Selected}
 	v.requested = versionFilesDataFact(versionFileState{State: state, restoreList: a.versionFiles.restoreList, epoch: a.versionFiles.epoch + 1, readEpoch: a.versionFiles.readEpoch + 1})
 	return &readLifecycleIntent{id: "navigation.files.load", route: "navigation.files.load", args: args, location: s.repo.Location(), owner: s, origin: p, guard: guard, originGuard: guard, binding: binding, versionFilesLoad: v, state: lifecycleSummary{Operation: "navigation.files.load", Phase: "requested", Location: s.repo.Location()}}, nil
 }
 
 func (a *App) versionFilesLoadGuard(v *versionFilesLoadIntent, generation uint64) cmdkernel.Guard {
-	if v == nil || v.owner == nil || v.origin == nil || a.closing || generation != v.generation || v.owner.versionFilesJob.seq != generation || !a.versionFiles.Open || !a.versionFileContext(v.owner) || a.versionFiles.readEpoch != v.requested.ReadEpoch || a.versionFiles.RevisionDraft != v.initial.RevisionDraft {
+	if v == nil || v.owner == nil || v.origin == nil || a.closing || generation != v.generation || v.owner.versionFilesJob.Seq != generation || !a.versionFiles.Open || !a.versionFileContext(v.owner) || a.versionFiles.readEpoch != v.requested.ReadEpoch || a.versionFiles.RevisionDraft != v.initial.RevisionDraft {
 		return invalidLifecycleGuard()
 	}
 	live := a.liveOpenPageGuard(v.owner, v.origin)
@@ -62,14 +63,14 @@ func (a *App) versionFilesLoadGuard(v *versionFilesLoadIntent, generation uint64
 	return live
 }
 
-func (a *App) applyVersionFilesLoad(e *uiCommandExecution) error {
+func (a *App) applyVersionFilesLoad(e *cmdexec.Execution) error {
 	v := lifecycleOf(e).versionFilesLoad
 	if a.versionFilesIdentity() != v.key || !v.guard.Matches(a.liveOpenPageGuard(v.owner, v.origin)) {
 		return fmt.Errorf("版本文件选择已变化，请重新查询")
 	}
 	before := cmdkernel.Target{Owner: v.guard.Owner, Facts: cmdkernel.Facts{versionFilesFact.Of(&v.before)}}
 	after := cmdkernel.Target{Owner: v.guard.Owner, Facts: cmdkernel.Facts{versionFilesFact.Of(&v.requested)}}
-	if err := e.kernel.Commit(a.liveOpenPageGuard(v.owner, v.origin), []cmdkernel.Effect{{Kind: "version-files.read.requested", Before: before, After: after}}, func() cmdkernel.StateToken {
+	if err := e.Kernel.Commit(a.liveOpenPageGuard(v.owner, v.origin), []cmdkernel.Effect{{Kind: "version-files.read.requested", Before: before, After: after}}, func() cmdkernel.StateToken {
 		a.versionFiles.State = v.initial
 		a.versionFiles.epoch, a.versionFiles.readEpoch = v.requested.Epoch, v.requested.ReadEpoch
 		return a.uiStateToken()
@@ -97,14 +98,14 @@ func (a *App) applyVersionFilesLoad(e *uiCommandExecution) error {
 	return nil
 }
 
-func (a *App) commitVersionFilesLoad(e *uiCommandExecution, snapshot versionfiles.Snapshot) {
+func (a *App) commitVersionFilesLoad(e *cmdexec.Execution, snapshot versionfiles.Snapshot) {
 	v, task := lifecycleOf(e).versionFilesLoad, a.commands.activeTask
-	if task == nil || task.execution != e {
+	if task == nil || task.Execution != e {
 		return
 	}
 	live := a.versionFilesLoadGuard(v, v.generation)
-	if !task.kernel.Guard.Matches(live) {
-		task.override = "canceled"
+	if !task.Kernel.Guard.Matches(live) {
+		task.Override = "canceled"
 		return
 	}
 	// Query/kind are reading preferences, not the immutable Git request. Typing
@@ -112,7 +113,7 @@ func (a *App) commitVersionFilesLoad(e *uiCommandExecution, snapshot versionfile
 	prepared := versionfiles.Install(a.versionFiles.State, snapshot)
 	before := a.versionFilesFact()
 	after := versionFilesDataFact(versionFileState{State: prepared, epoch: a.versionFiles.epoch + 1, readEpoch: a.versionFiles.readEpoch})
-	err := task.kernel.Commit(live, []cmdkernel.Effect{{Kind: "version-files.loaded", Before: cmdkernel.Target{Owner: live.Owner, Facts: cmdkernel.Facts{versionFilesFact.Of(&before)}}, After: cmdkernel.Target{Owner: live.Owner, Facts: cmdkernel.Facts{versionFilesFact.Of(&after)}}}}, func() cmdkernel.StateToken {
+	err := task.Kernel.Commit(live, []cmdkernel.Effect{{Kind: "version-files.loaded", Before: cmdkernel.Target{Owner: live.Owner, Facts: cmdkernel.Facts{versionFilesFact.Of(&before)}}, After: cmdkernel.Target{Owner: live.Owner, Facts: cmdkernel.Facts{versionFilesFact.Of(&after)}}}}, func() cmdkernel.StateToken {
 		picker := &a.versionFiles
 		picker.State, picker.epoch = prepared, after.Epoch
 		picker.focusQuery = true

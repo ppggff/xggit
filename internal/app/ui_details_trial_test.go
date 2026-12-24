@@ -4,13 +4,14 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 )
 
 func TestUIDetailsTodoEmptySelectionClearsFilterWithoutReselect(t *testing.T) {
 	a, p, wait := collaborationFixture(t)
 	wait(collabRun(t, a, p, "thread.create", collaboration.Request{Kind: "commit", OID: p.commit.OID, Body: "visible thread"}))
-	readRun(t, a, wait, "todo.open", uiCommandArgs{})
+	readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	s := a.current()
 	target := s.current()
 	var id string
@@ -38,13 +39,13 @@ func TestUIDetailsTodoEmptySelectionClearsFilterWithoutReselect(t *testing.T) {
 
 func TestUIDetailsFilePickerReturnHintFollowsInput(t *testing.T) {
 	a, _, wait := readingFixture(t)
-	readRun(t, a, wait, "navigation.files.open", uiCommandArgs{})
+	readRun(t, a, wait, "navigation.files.open", cmdexec.Args{})
 	tt := ui.NewTester(a.versionFilesView, 760, 460)
 	settleKeyboard(tt)
 	if !tt.HasText("↵ 加载文件 · Esc 关闭") {
 		t.Fatal(tt.Texts())
 	}
-	readRun(t, a, wait, "navigation.files.load", uiCommandArgs{})
+	readRun(t, a, wait, "navigation.files.load", cmdexec.Args{})
 	settleKeyboard(tt)
 	if !tt.HasText("↑↓ 选择 · ↵ 打开文件历史 · Esc 关闭") {
 		t.Fatal(tt.Texts())
@@ -54,7 +55,7 @@ func TestUIDetailsFilePickerReturnHintFollowsInput(t *testing.T) {
 func TestUIDetailsLibraryRevealOnlyOnExplicitTarget(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	a.uiPost = func(f func()) { f() }
-	auxiliaryRun(t, a, "commands.library.open", uiCommandArgs{Target: "history.scope"})
+	auxiliaryRun(t, a, "commands.library.open", cmdexec.Args{Target: "history.scope"})
 	tt := ui.NewTester(a.commandLibraryView, 554, 462)
 	settleKeyboard(tt)
 	p := &a.commands.library
@@ -73,9 +74,9 @@ func TestUIDetailsLibraryRevealOnlyOnExplicitTarget(t *testing.T) {
 
 func TestUIDetailsComparisonDirectionTracksSwap(t *testing.T) {
 	a, p, q := historyReadFixture(t)
-	wait := func(r UICommandResult) UICommandResult { return finishHistorySelection(t, a, q, r) }
-	wait(selectHistory(t, a, p, uiCommandArgs{Mode: "replace", Commits: []string{p.commits[1].OID, p.commits[0].OID}}))
-	readRun(t, a, wait, "comparison.pin", uiCommandArgs{})
+	wait := func(r cmdexec.Result) cmdexec.Result { return finishHistorySelection(t, a, q, r) }
+	wait(selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.commits[1].OID, p.commits[0].OID}}))
+	readRun(t, a, wait, "comparison.pin", cmdexec.Args{})
 	page := a.current().current()
 	old, newID := page.comparison.Old, page.comparison.New
 	tt := ui.NewTester(func(c *ui.Context) { a.workspace(c, a.current()) }, 555, 490)
@@ -85,7 +86,7 @@ func TestUIDetailsComparisonDirectionTracksSwap(t *testing.T) {
 			t.Fatal(tt.Texts())
 		}
 		if i == 0 {
-			readRun(t, a, wait, "comparison.swap", uiCommandArgs{})
+			readRun(t, a, wait, "comparison.swap", cmdexec.Args{})
 			old, newID = newID, old
 		}
 	}

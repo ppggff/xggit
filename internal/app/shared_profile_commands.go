@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
@@ -41,8 +42,8 @@ type sharedProfileIntent struct {
 	fact                            profileSummary
 }
 
-func sharedProfileOf(e *uiCommandExecution) *sharedProfileIntent {
-	return valueOf[sharedProfileIntent](e)
+func sharedProfileOf(e *cmdexec.Execution) *sharedProfileIntent {
+	return cmdexec.ValueOf[sharedProfileIntent](e)
 }
 
 func sharedProfileCommand(id string) bool {
@@ -59,10 +60,10 @@ func (a *App) sharedProfileDisabled() string {
 	if a.catalog.store == nil || a.catalog.err != "" {
 		return "仓库目录不可用"
 	}
-	if a.catalog.job.busy {
+	if a.catalog.job.Busy {
 		return "请等待仓库验证结束，或关闭管理窗口取消"
 	}
-	if a.openJob.busy || len(a.openQueue) > 0 {
+	if a.openJob.Busy || len(a.openQueue) > 0 {
 		return "请等待仓库读取结束"
 	}
 	return ""
@@ -111,7 +112,7 @@ func sharedProfileFact(c repocatalog.Catalog, kind, id string) profileSummary {
 	}
 	return f
 }
-func (a *App) resolveSharedProfile(id string, args uiCommandArgs) (*sharedProfileIntent, error) {
+func (a *App) resolveSharedProfile(id string, args cmdexec.Args) (*sharedProfileIntent, error) {
 	if !sharedProfileCommand(id) {
 		return nil, fmt.Errorf("未知共享配置命令")
 	}
@@ -121,7 +122,7 @@ func (a *App) resolveSharedProfile(id string, args uiCommandArgs) (*sharedProfil
 	if args.ProjectionToken != "" && args.ProjectionToken != a.catalogPanelToken() {
 		return nil, fmt.Errorf("仓库管理状态已变化，请重新查询")
 	}
-	v := &sharedProfileIntent{id: id, kind: "execution", target: profileTarget(args.Target), fromPanel: a.catalog.panel.Open, before: a.catalog.store.Snapshot(), firstGeneration: a.catalog.job.seq + 1}
+	v := &sharedProfileIntent{id: id, kind: "execution", target: profileTarget(args.Target), fromPanel: a.catalog.panel.Open, before: a.catalog.store.Snapshot(), firstGeneration: a.catalog.job.Seq + 1}
 	v.store = a.catalog.store
 	v.next = v.before.Clone()
 	if id == "connection.configure" || id == "connection.probe" || id == "connection.remove" {
@@ -213,15 +214,15 @@ func (a *App) sharedProfileGuard(v *sharedProfileIntent) cmdkernel.Guard {
 	}
 	return sharedProfileFence(v)
 }
-func (a *App) sharedProfileTaskGuard(v *sharedProfileIntent, j *job, generation uint64) cmdkernel.Guard {
+func (a *App) sharedProfileTaskGuard(v *sharedProfileIntent, j *cmdexec.Slot, generation uint64) cmdkernel.Guard {
 	live := a.sharedProfileGuard(v)
-	if len(live.Requests) == 0 || j != &a.catalog.job || generation != v.generation || j.seq != generation {
+	if len(live.Requests) == 0 || j != &a.catalog.job || generation != v.generation || j.Seq != generation {
 		return cmdkernel.Guard{}
 	}
 	live.Requests = append(live.Requests, cmdkernel.RequestFence{Lane: "shared-profile-job", Generation: generation})
 	return live
 }
-func (a *App) newSharedProfileExecution(result UICommandResult, v *sharedProfileIntent) (*uiCommandExecution, error) {
+func (a *App) newSharedProfileExecution(result cmdexec.Result, v *sharedProfileIntent) (*cmdexec.Execution, error) {
 	var binding *gitread.Binding
 	if len(v.steps) > 0 {
 		binding = v.steps[0].binding
@@ -231,7 +232,7 @@ func (a *App) newSharedProfileExecution(result UICommandResult, v *sharedProfile
 	if err != nil {
 		return nil, err
 	}
-	e := &uiCommandExecution{result: result, kernel: k, intent: v}
+	e := &cmdexec.Execution{Result: result, Kernel: k, Intent: v}
 	k.OnTerminal = func() {
 		v.store = nil
 		v.steps = nil
@@ -242,9 +243,9 @@ func (a *App) newSharedProfileExecution(result UICommandResult, v *sharedProfile
 	}
 	return e, nil
 }
-func (a *App) applySharedProfile(e *uiCommandExecution) error {
+func (a *App) applySharedProfile(e *cmdexec.Execution) error {
 	v := sharedProfileOf(e)
-	if v == nil || !sharedProfileCommand(e.result.CommandID) {
+	if v == nil || !sharedProfileCommand(e.Result.CommandID) {
 		return fmt.Errorf("缺少正式共享配置合同")
 	}
 	if len(a.sharedProfileGuard(v).Requests) == 0 {
@@ -257,17 +258,17 @@ func (a *App) applySharedProfile(e *uiCommandExecution) error {
 	a.catalog.fromPanel = v.fromPanel
 	return a.startSharedProfileVerification(e)
 }
-func (a *App) startSharedProfileVerification(e *uiCommandExecution) error {
+func (a *App) startSharedProfileVerification(e *cmdexec.Execution) error {
 	v := sharedProfileOf(e)
 	if len(a.sharedProfileGuard(v).Requests) == 0 {
-		e.kernel.Cancel("superseded", "共享配置或草稿已变化")
+		e.Kernel.Cancel("superseded", "共享配置或草稿已变化")
 		return nil
 	}
 	if v.completed >= len(v.steps) {
 		return a.publishSharedProfile(e)
 	}
 	step := v.steps[v.completed]
-	v.generation = a.catalog.job.seq + 1
+	v.generation = a.catalog.job.Seq + 1
 	exec := step.binding.Executor()
 	location := ""
 	if exec.SSH.Host != "" {
@@ -305,7 +306,7 @@ func (a *App) startSharedProfileVerification(e *uiCommandExecution) error {
 				a.executionConfigurationFailure(e, &a.catalog.job, err)
 				return
 			}
-			if !e.kernel.Running() {
+			if !e.Kernel.Running() {
 				return
 			}
 			if err := a.startSharedProfileVerification(e); err != nil {
@@ -315,31 +316,31 @@ func (a *App) startSharedProfileVerification(e *uiCommandExecution) error {
 	})
 	return nil
 }
-func (a *App) commitSharedProfile(e *uiCommandExecution, live cmdkernel.Guard, effects []cmdkernel.Effect, swap func() cmdkernel.StateToken) error {
+func (a *App) commitSharedProfile(e *cmdexec.Execution, live cmdkernel.Guard, effects []cmdkernel.Effect, swap func() cmdkernel.StateToken) error {
 	if len(live.Requests) == 0 {
-		e.kernel.Cancel("superseded", "共享配置或草稿已变化")
+		e.Kernel.Cancel("superseded", "共享配置或草稿已变化")
 		return nil
 	}
-	if task := a.commands.activeTask; task != nil && task.execution == e {
-		return task.kernel.Commit(live, effects, swap)
+	if task := a.commands.activeTask; task != nil && task.Execution == e {
+		return task.Kernel.Commit(live, effects, swap)
 	}
-	return e.kernel.Commit(live, effects, swap)
+	return e.Kernel.Commit(live, effects, swap)
 }
-func (a *App) publishSharedProfile(e *uiCommandExecution) error {
+func (a *App) publishSharedProfile(e *cmdexec.Execution) error {
 	v := sharedProfileOf(e)
 	if v.id == "connection.probe" {
 		return nil
 	}
 	live := a.sharedProfileGuard(v)
 	if len(live.Requests) == 0 {
-		e.kernel.Cancel("superseded", "共享配置或草稿已变化")
+		e.Kernel.Cancel("superseded", "共享配置或草稿已变化")
 		return nil
 	}
-	if task := a.commands.activeTask; task != nil && task.execution == e {
+	if task := a.commands.activeTask; task != nil && task.Execution == e {
 		live = a.sharedProfileTaskGuard(v, &a.catalog.job, v.generation)
 	}
 	if len(live.Requests) == 0 {
-		e.kernel.Cancel("superseded", "共享配置任务已变化")
+		e.Kernel.Cancel("superseded", "共享配置任务已变化")
 		return nil
 	}
 	beforeCatalog := catalogExecutionFact(v.before)
@@ -407,14 +408,14 @@ func (a *App) publishSharedProfile(e *uiCommandExecution) error {
 		return a.uiStateToken()
 	})
 }
-func (a *App) retireSharedProfiles(current *uiCommandExecution) {
+func (a *App) retireSharedProfiles(current *cmdexec.Execution) {
 	for _, e := range a.commands.executions {
-		if e == current || sharedProfileOf(e) == nil || !e.kernel.Running() || len(a.sharedProfileGuard(sharedProfileOf(e)).Requests) > 0 {
+		if e == current || sharedProfileOf(e) == nil || !e.Kernel.Running() || len(a.sharedProfileGuard(sharedProfileOf(e)).Requests) > 0 {
 			continue
 		}
-		e.kernel.Cancel("superseded", "共享配置或草稿已变化")
-		if a.catalog.job.command != nil && a.catalog.job.command.execution == e {
-			a.catalog.job.stop()
+		e.Kernel.Cancel("superseded", "共享配置或草稿已变化")
+		if a.catalog.job.Command != nil && a.catalog.job.Command.Execution == e {
+			a.catalog.job.Stop()
 		}
 	}
 }

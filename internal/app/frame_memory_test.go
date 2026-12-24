@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
@@ -76,20 +77,20 @@ func TestFramePreferenceKeyMatchesOriginalEncoding(t *testing.T) {
 }
 
 func TestFrameControlArgumentsKeepCommandAndKeyEncodings(t *testing.T) {
-	for _, v := range []uiCommandArgs{
-		{}, {Page: "历史<&>", Mode: "right"}, {Query: uiText(""), Enabled: uiBool(false)},
+	for _, v := range []cmdexec.Args{
+		{}, {Page: "历史<&>", Mode: "right"}, {Query: cmdexec.Text(""), Enabled: cmdexec.Bool(false)},
 		{Commits: []string{"abc", "def"}, SelectionToken: "selection", Line: "42"},
-		{present: map[string]bool{"line": true}},
+		{Present: map[string]bool{"line": true}},
 	} {
 		original, err := json.Marshal(v)
 		if err != nil {
 			t.Fatal(err)
 		}
 		want := string(original)
-		if v.present["line"] {
+		if v.Present["line"] {
 			want = `{"line":""}`
 		}
-		data, key := controlArguments(v)
+		data, key := cmdexec.EncodeControlArgs(v)
 		if string(data) != want || key != fmt.Sprintf("%x", sha256.Sum256(original)) {
 			t.Fatalf("unexpected arguments %s or control key %s", data, key)
 		}

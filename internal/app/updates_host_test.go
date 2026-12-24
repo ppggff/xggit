@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/selfupdate"
 	"xggit/internal/updatecheck"
 	"xggit/internal/updatecontrol"
@@ -25,7 +26,7 @@ func TestUpdatesUISnapshotFailurePreservesWindowAndActualPrefix(t *testing.T) {
 		called.Store(true)
 		return errors.New("must not start")
 	}
-	openTestPanel(t, a, "app.updates", uiCommandArgs{})
+	openTestPanel(t, a, "app.updates", cmdexec.Args{})
 	if err := os.Mkdir(filepath.Join(workspacePath(), "window.json"), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +49,7 @@ func TestUpdatesUISnapshotFailurePreservesWindowAndActualPrefix(t *testing.T) {
 func TestUpdatesUIRestartRetainsRootUntilOwnedHostAcknowledges(t *testing.T) {
 	a, host, service, _, output := restartCommandFixture(t)
 	a.updates.transaction = selfupdate.Transaction{Phase: "installed", Version: "99.0.0"}
-	openTestPanel(t, a, "app.updates", uiCommandArgs{})
+	openTestPanel(t, a, "app.updates", cmdexec.Args{})
 	tt := ui.NewTester(a.updatesView, 800, 800)
 	roots := len(a.commands.order)
 	if err := tt.Click("重启并使用新版本"); err != nil {
@@ -73,7 +74,7 @@ func TestUpdatesUIRestartRetainsRootUntilOwnedHostAcknowledges(t *testing.T) {
 
 func TestUpdatesUIPendingCloseCannotCloseReopenedPanel(t *testing.T) {
 	a, _, _, _ := updateCommandFixture(t)
-	openTestPanel(t, a, "app.updates", uiCommandArgs{})
+	openTestPanel(t, a, "app.updates", cmdexec.Args{})
 	tt := ui.NewTester(a.updatesView, 800, 800)
 	var frame updatesFrame
 	_ = ui.NewTester(func(c *ui.Context) { frame = a.updatesProjection(c) }, 800, 800)
@@ -82,8 +83,8 @@ func TestUpdatesUIPendingCloseCannotCloseReopenedPanel(t *testing.T) {
 		t.Fatal("missing close")
 	}
 	tt.Press(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
-	auxiliaryRun(t, a, "panel.close", uiCommandArgs{Panel: "updates"})
-	openTestPanel(t, a, "app.updates", uiCommandArgs{})
+	auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "updates"})
+	openTestPanel(t, a, "app.updates", cmdexec.Args{})
 	roots := len(a.commands.order)
 	tt.Release(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
 	tt.Frame()
@@ -111,7 +112,7 @@ func TestUpdatesUICheckUsesActualOfferAndFailureWithoutQueryExecution(t *testing
 				}
 				return &updateCheckFixtureCandidate{info: updateexec.Summary{Version: "1.1.0", Notes: "## owned UI release notes\n\n- Rendered changelog entry\n\n[Release page](https://example.test/release)"}}, nil
 			}
-			openTestPanel(t, a, "app.updates", uiCommandArgs{})
+			openTestPanel(t, a, "app.updates", cmdexec.Args{})
 			roots := len(a.commands.order)
 			tt := ui.NewTester(a.updatesView, 800, 800)
 			tt.Frame()
@@ -130,7 +131,7 @@ func TestUpdatesUICheckUsesActualOfferAndFailureWithoutQueryExecution(t *testing
 			awaitDiagnosticOwner(t, q)()
 			tt.Frame()
 			result := mustUICommandResult(t, a, requestID)
-			if calls.Load() != 1 || result.CommandID != "updates.check" || a.updates.job.busy {
+			if calls.Load() != 1 || result.CommandID != "updates.check" || a.updates.job.Busy {
 				t.Fatal("wrong actual check", result.Status, result.Error)
 			}
 			if failure {
@@ -153,7 +154,7 @@ func TestUpdatesUIPendingCheckAndCloseCannotAdoptNewPanelOrBackend(t *testing.T)
 	for _, mode := range []string{"backend", "panel"} {
 		t.Run(mode, func(t *testing.T) {
 			a, _, q, client := updateCommandFixture(t)
-			openTestPanel(t, a, "app.updates", uiCommandArgs{})
+			openTestPanel(t, a, "app.updates", cmdexec.Args{})
 			tt := ui.NewTester(a.updatesView, 800, 800)
 			bounds, ok := tt.Find("检查更新")
 			if !ok {
@@ -163,13 +164,13 @@ func TestUpdatesUIPendingCheckAndCloseCannotAdoptNewPanelOrBackend(t *testing.T)
 			if mode == "backend" {
 				a.updates.backend = &updateBackend{checker: client}
 			} else {
-				auxiliaryRun(t, a, "panel.close", uiCommandArgs{Panel: "updates"})
-				openTestPanel(t, a, "app.updates", uiCommandArgs{})
+				auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "updates"})
+				openTestPanel(t, a, "app.updates", cmdexec.Args{})
 			}
 			roots := len(a.commands.order)
 			tt.Release(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
 			tt.Frame()
-			if len(a.commands.order) != roots || a.updates.job.busy {
+			if len(a.commands.order) != roots || a.updates.job.Busy {
 				t.Fatal("pending check adopted replacement", a.error)
 			}
 			if err := tt.Click("检查更新"); err != nil {
@@ -184,7 +185,7 @@ func TestUpdatesUIPendingCheckAndCloseCannotAdoptNewPanelOrBackend(t *testing.T)
 }
 func TestUpdatesUIInstallAndSnapshotRestoreKeepActualTransactions(t *testing.T) {
 	a, m, q, _ := managedUpdateCommandFixture(t)
-	openTestPanel(t, a, "app.updates", uiCommandArgs{})
+	openTestPanel(t, a, "app.updates", cmdexec.Args{})
 	tt := ui.NewTester(a.updatesView, 800, 800)
 	roots := len(a.commands.order)
 	if err := tt.Click("下载并安装"); err != nil {
@@ -215,13 +216,13 @@ func TestUpdatesUIInstallAndSnapshotRestoreKeepActualTransactions(t *testing.T) 
 	b.restorePanels()
 	roots = len(b.commands.order)
 	_ = ui.NewTester(b.updatesView, 800, 800)
-	if !b.updates.open || b.updates.job.busy || b.updateCancellationPending() || updateCandidateVersion(b) != "" || len(b.commands.order) != roots {
+	if !b.updates.open || b.updates.job.Busy || b.updateCancellationPending() || updateCandidateVersion(b) != "" || len(b.commands.order) != roots {
 		t.Fatal("restoration replayed update")
 	}
 }
 func TestUpdatesUIPendingCancelCannotCancelVerificationAndThenFreshCancelSettles(t *testing.T) {
 	a, q, original, finish := blockingManagedInstall(t)
-	openTestPanel(t, a, "app.updates", uiCommandArgs{})
+	openTestPanel(t, a, "app.updates", cmdexec.Args{})
 	tt := ui.NewTester(a.updatesView, 800, 800)
 	bounds, ok := tt.Find("取消下载")
 	if !ok {
@@ -243,21 +244,21 @@ func TestUpdatesUIPendingCancelCannotCancelVerificationAndThenFreshCancelSettles
 	cancelID := a.commands.order[len(a.commands.order)-1]
 	canceled := mustUICommandResult(t, a, cancelID)
 	facts := presentationFacts(canceled, "task.cancel.requested")
-	if canceled.Status != "completed" || len(facts) != 1 || taskFact.In(facts[0].After).ExecutionID != original.RequestID || !a.updates.job.busy {
+	if canceled.Status != "completed" || len(facts) != 1 || taskFact.In(facts[0].After).ExecutionID != original.RequestID || !a.updates.job.Busy {
 		t.Fatal("cancel lost original execution", canceled.Status, canceled.Error)
 	}
 	finish()
 	awaitDiagnosticOwner(t, q)()
 	tt.Frame()
 	result := mustUICommandResult(t, a, original.RequestID)
-	if result.Status != "canceled" || a.updates.job.busy || strings.Contains(strings.Join(tt.Texts(), "\n"), "更新已安装") {
+	if result.Status != "canceled" || a.updates.job.Busy || strings.Contains(strings.Join(tt.Texts(), "\n"), "更新已安装") {
 		t.Fatal("canceled run reported installed", result.Status, result.Error)
 	}
 }
 
 func TestUpdatesUILocalRejectionDoesNotHideRemoteResult(t *testing.T) {
 	a, _, q, client := updateCommandFixture(t)
-	openTestPanel(t, a, "app.updates", uiCommandArgs{})
+	openTestPanel(t, a, "app.updates", cmdexec.Args{})
 	client.check = func(context.Context) (updateexec.Candidate, error) {
 		return &updateCheckFixtureCandidate{info: updateexec.Summary{Version: "1.1.0", SwapOnExit: true}}, nil
 	}
@@ -291,7 +292,7 @@ func TestUpdatesUILocalRejectionDoesNotHideRemoteResult(t *testing.T) {
 
 func TestAutomaticFailureSupersedesUpToDateInPanel(t *testing.T) {
 	a, _, q, client := updateCommandFixture(t)
-	openTestPanel(t, a, "app.updates", uiCommandArgs{})
+	openTestPanel(t, a, "app.updates", cmdexec.Args{})
 	for _, offline := range []bool{false, true, false} {
 		client.localRejected = offline
 		client.check = func(context.Context) (updateexec.Candidate, error) {
@@ -316,7 +317,7 @@ func TestAutomaticFailureSupersedesUpToDateInPanel(t *testing.T) {
 			latest = latest || strings.Contains(line.Text, "当前已是最新版本")
 			retry = retry || strings.Contains(line.Text, "上次检查失败")
 		}
-		if latest == offline || retry != offline || a.updates.job.err != "" || (a.updateUIState().LatestCheckOutcome == updatecheck.Failed) != offline || a.updateCommandDisabled("updates.check") != "" {
+		if latest == offline || retry != offline || a.updates.job.Err != "" || (a.updateUIState().LatestCheckOutcome == updatecheck.Failed) != offline || a.updateCommandDisabled("updates.check") != "" {
 			t.Fatal(offline, frame.model.Lines(), a.updateUIState())
 		}
 	}

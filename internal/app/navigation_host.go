@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"math"
+	"xggit/internal/cmdexec"
 	"xggit/internal/navigationui"
 	"xggit/internal/navigationview"
 )
@@ -81,12 +82,12 @@ func (a *App) consumeNavigatorReport(frame navigationFrame, report navigationui.
 			return fmt.Errorf("未知跳转事件来源")
 		}
 		id := ""
-		args := uiCommandArgs{}
+		args := cmdexec.Args{}
 		continued := false
 		switch action.Kind {
 		case navigationview.Input:
 			id = "navigation.input"
-			args.Query = uiText(action.Value)
+			args.Query = cmdexec.Text(action.Value)
 			args.ProjectionToken = expected
 			continued, ownInput = true, true
 		case navigationview.Category:
@@ -216,14 +217,14 @@ func (a *App) consumeSidebarReport(frame navigationFrame, report navigationui.Re
 			return fmt.Errorf("未知侧栏事件来源")
 		}
 		id := ""
-		args := uiCommandArgs{Repository: a.repositoryCommandKey(owner), Page: frame.page.id}
+		args := cmdexec.Args{Repository: a.repositoryCommandKey(owner), Page: frame.page.id}
 		continued := false
 		switch action.Kind {
 		case navigationview.Preference:
 			id = "sidebar.configure"
 			switch action.Name {
 			case "query":
-				args.Query = uiText(action.Value)
+				args.Query = cmdexec.Text(action.Value)
 				continued = true
 			case "sort":
 				args.Sort = action.Value
@@ -237,7 +238,7 @@ func (a *App) consumeSidebarReport(frame navigationFrame, report navigationui.Re
 			args.Target, args.Direction, args.ProjectionToken = action.Target, action.Direction, expected
 		case navigationview.Expand:
 			id = "tree.expand"
-			args.Tree, args.Expanded, args.ProjectionToken = "sidebar", uiBool(action.Enabled), expected
+			args.Tree, args.Expanded, args.ProjectionToken = "sidebar", cmdexec.Bool(action.Enabled), expected
 		case navigationview.SidebarMenu, navigationview.SidebarQuick:
 			request, err := a.resolveSidebarAction(frame, action)
 			if err != nil {

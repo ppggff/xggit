@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
@@ -18,7 +19,7 @@ import (
 	"xggit/internal/workspacenav"
 )
 
-func catalogActivationFixture(t *testing.T) (*App, *page, repocatalog.Reference, func(UICommandResult) UICommandResult) {
+func catalogActivationFixture(t *testing.T) (*App, *page, repocatalog.Reference, func(cmdexec.Result) cmdexec.Result) {
 	t.Helper()
 	a, p, wait := readingFixture(t)
 	catalogLoadForTest(t, a)
@@ -174,7 +175,7 @@ func TestCatalogActivationDiscoveryUsesFrozenBindingWithoutLegacySync(t *testing
 	catalogRun(t, a, "catalog.close", map[string]any{"repository": ref.SourceID})
 	q := fileSelectionQueue(a)
 	r := a.ExecuteUICommand(a.pageCommandRequest("catalog.activate", `{"repository":"`+ref.SourceID+`"}`))
-	binding := a.openJob.binding.Info()
+	binding := a.openJob.Binding.Info()
 	a.prefs.GitExecutable = "/unapplied/application-change"
 	before := a.catalog.store.Snapshot()
 	r = waitReadLifecycle(t, a, q, r)
@@ -342,7 +343,7 @@ func TestCatalogActivationObservedRegistrationSaveFailureHasActualReadPrefix(t *
 
 func TestCatalogActivationMissingPlanFailsClosed(t *testing.T) {
 	a, _, _, _ := catalogActivationFixture(t)
-	e := &uiCommandExecution{intent: &readLifecycleIntent{id: "catalog.activate"}}
+	e := &cmdexec.Execution{Intent: &readLifecycleIntent{id: "catalog.activate"}}
 	if err := a.applyReadLifecycle(e); err == nil {
 		t.Fatal("missing activation plan fell through")
 	}
@@ -497,7 +498,7 @@ func TestCatalogActivationAsyncFailureFeedbackIsReadOnlyAndNotRestored(t *testin
 		t.Fatal("snapshot retained a pending command or transient failure")
 	}
 	a.installCatalogPanelSnapshot(snapshot)
-	if a.catalogInteractionError() != "" || a.catalog.panel.interactionRequest != "" || a.openJob.busy {
+	if a.catalogInteractionError() != "" || a.catalog.panel.interactionRequest != "" || a.openJob.Busy {
 		t.Fatal("snapshot replayed transient feedback")
 	}
 }
@@ -590,8 +591,8 @@ func TestCatalogActivationTreeContentFailureCannotDismissOriginalPanel(t *testin
 	installCatalogPanelFixture(t, a)
 	q := fileSelectionQueue(a)
 	r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageCommandRequest("catalog.activate", `{"repository":"`+ref.SourceID+`"}`)))
-	if r.Status != "failed" || !a.catalog.panel.Open || len(presentationFacts(r, "panel.closed")) != 0 || a.current().current().fileJob.err == "" {
-		t.Fatal("failed tree content was published as primary success", r.Status, r.Error, "panel", a.catalog.panel.Open, "close facts", len(presentationFacts(r, "panel.closed")), "file error", a.current().current().fileJob.err)
+	if r.Status != "failed" || !a.catalog.panel.Open || len(presentationFacts(r, "panel.closed")) != 0 || a.current().current().fileJob.Err == "" {
+		t.Fatal("failed tree content was published as primary success", r.Status, r.Error, "panel", a.catalog.panel.Open, "close facts", len(presentationFacts(r, "panel.closed")), "file error", a.current().current().fileJob.Err)
 	}
 	for _, fact := range presentationFacts(r, "page.body.ready") {
 		if bodyFact.In(fact.After).Kind == "detail" {

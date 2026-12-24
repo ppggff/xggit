@@ -77,7 +77,7 @@ func TestCatalogActivationRealSSHFailureRetryAndOwnedCancellation(t *testing.T) 
 		t.Fatal(err)
 	}
 	r, _ = a.UICommandResult(a.commands.order[len(a.commands.order)-1])
-	admitted := a.openJob.binding.Info()
+	admitted := a.openJob.Binding.Info()
 	r = waitReadLifecycle(t, a, q, r)
 	remote := a.current()
 	if r.Status != "completed" || remote == local || remote.repo.Identity() != repo.Identity() || !primaryPageReady(remote.current()) || a.catalog.panel.Open || len(presentationFacts(r, "repository.discovered")) != 1 || len(presentationFacts(r, "repository.installed")) != 1 || len(presentationFacts(r, "panel.closed")) != 1 || len(a.commands.executions) != before+1 {

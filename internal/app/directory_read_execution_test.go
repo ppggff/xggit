@@ -10,13 +10,14 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
 )
 
 func TestDirectoryReadContinuationsRetainOwnerBindingAndFacts(t *testing.T) {
 	a, p, wait := readingFixture(t, "sha256")
-	readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "tree"})
+	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
 	// Saved descendants may already be expanded before their parent is loaded.
 	p.openDirs.Add("deep/nested")
 	q := fileSelectionQueue(a)
@@ -39,7 +40,7 @@ func TestDirectoryReadContinuationsRetainOwnerBindingAndFacts(t *testing.T) {
 	}
 	fileSelectionApply(t, q)
 	done, _ := a.UICommandResult(r.RequestID)
-	if done.Status != "completed" || len(done.Receipts) != 3 || p.currentPath != oldPath || p.body != oldCode || p.treeJob.busy || p.directoryLoading != "" || directoryReadState(p) != nil {
+	if done.Status != "completed" || len(done.Receipts) != 3 || p.currentPath != oldPath || p.body != oldCode || p.treeJob.Busy || p.directoryLoading != "" || directoryReadState(p) != nil {
 		t.Fatal("directory chain did not settle", done)
 	}
 	for i, dir := range []string{"deep", "deep/nested"} {
@@ -64,11 +65,11 @@ func TestDirectoryReadContinuationsRetainOwnerBindingAndFacts(t *testing.T) {
 	queue := fileSelectionQueue(b)
 	dest.awaitRestore(&pendingSaved)
 	b.readRestoredPage(owner, dest)
-	for dest.historyJob.busy || dest.detailJob.busy || dest.fileJob.busy {
+	for dest.historyJob.Busy || dest.detailJob.Busy || dest.fileJob.Busy {
 		fileSelectionApply(t, queue)
 	}
 	b.maintainDirectoryReads()
-	for dest.treeJob.busy {
+	for dest.treeJob.Busy {
 		fileSelectionApply(t, queue)
 		b.maintainDirectoryReads()
 	}
@@ -85,7 +86,7 @@ func TestDirectoryBulkPreparedPublicationFailureAndCancellation(t *testing.T) {
 	for _, mode := range []string{"success", "failure", "cancel", "collapse", "closed", "mode", "side", "scope", "selection", "background"} {
 		t.Run(mode, func(t *testing.T) {
 			a, p, wait := readingFixture(t)
-			readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "tree"})
+			readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
 			q := fileSelectionQueue(a)
 			oldModel, oldPath, oldCode := p.directory, p.currentPath, p.body
 			if mode == "failure" {
@@ -146,7 +147,7 @@ func TestDirectoryBulkPreparedPublicationFailureAndCancellation(t *testing.T) {
 
 func TestDirectoryRetryNativeCommandAndFailureDoNotReplaceReader(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "tree"})
+	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
 	q := fileSelectionQueue(a)
 	// Break a real subtree object, then restore it for the retry command.
 	out, err := exec.Command("git", "-C", p.repo.Path, "rev-parse", "HEAD:deep").Output()
@@ -170,7 +171,7 @@ func TestDirectoryRetryNativeCommandAndFailureDoNotReplaceReader(t *testing.T) {
 		t.Fatal("failure lost metadata/reader or recorded success", done)
 	}
 	a.maintainDirectoryReads()
-	if p.treeJob.busy {
+	if p.treeJob.Busy {
 		t.Fatal("failure automatically retried")
 	}
 	if err = os.WriteFile(object, data, 0444); err != nil {
@@ -202,13 +203,13 @@ func TestDirectoryRetryNativeCommandAndFailureDoNotReplaceReader(t *testing.T) {
 
 func TestDirectoryReplacementExplicitOwnerAndRestoreWithoutReplay(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "tree"})
+	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
 	q := fileSelectionQueue(a)
 	r := a.ExecuteUICommand(a.pageCommandRequest("tree.expand", `{"tree":"files","target":"deep","expanded":true}`))
 	// A newer complete expansion replaces the lazy demand without undoing its
 	// applied expansion. Late completion cannot publish over the replacement.
 	bulk := a.ExecuteUICommand(a.pageCommandRequest("tree.expand", `{"tree":"files","expanded":true}`))
-	for p.treeJob.busy {
+	for p.treeJob.Busy {
 		fileSelectionApply(t, q)
 	}
 	first, _ := a.UICommandResult(r.RequestID)
@@ -216,7 +217,7 @@ func TestDirectoryReplacementExplicitOwnerAndRestoreWithoutReplay(t *testing.T) 
 	if first.Status != "canceled" || second.Status != "completed" || !p.openDirs.Has("deep/nested") {
 		t.Fatal(first, second)
 	}
-	openTestPanel(t, a, "commands.open", uiCommandArgs{Target: "tree.retry"})
+	openTestPanel(t, a, "commands.open", cmdexec.Args{Target: "tree.retry"})
 	a.commands.panel.values["target"] = "deep"
 	draft := a.snapshotCommandPanel()
 	data, _ := json.Marshal(capturePage(p))
@@ -235,11 +236,11 @@ func TestDirectoryReplacementExplicitOwnerAndRestoreWithoutReplay(t *testing.T) 
 	queue := fileSelectionQueue(b)
 	dest.awaitRestore(&saved)
 	b.readRestoredPage(owner, dest)
-	for dest.historyJob.busy || dest.detailJob.busy || dest.fileJob.busy {
+	for dest.historyJob.Busy || dest.detailJob.Busy || dest.fileJob.Busy {
 		fileSelectionApply(t, queue)
 	}
 	b.maintainDirectoryReads()
-	for dest.treeJob.busy {
+	for dest.treeJob.Busy {
 		fileSelectionApply(t, queue)
 		b.maintainDirectoryReads()
 	}
@@ -252,7 +253,7 @@ func TestDirectoryCanceledDemandAndQueuedFailuresStayPausedAndRetryable(t *testi
 	for _, mode := range []string{"cancel", "replace"} {
 		t.Run(mode, func(t *testing.T) {
 			a, p, wait := readingFixture(t)
-			readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "tree"})
+			readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
 			next := p.directory.copy()
 			next.failed["deep"], next.failed["deep/nested"] = "first failure", "unattempted failure"
 			p.publishDirectory(next)
@@ -264,14 +265,14 @@ func TestDirectoryCanceledDemandAndQueuedFailuresStayPausedAndRetryable(t *testi
 			if mode == "cancel" {
 				a.ExecuteUICommand(a.pageCommandRequest("page.cancel", `{"target":"tree"}`))
 				a.maintainDirectoryReads()
-				if p.treeJob.busy || !p.directoryReadPaused || !a.UIState().Repositories[0].Pages[0].DirectoryReadPaused {
+				if p.treeJob.Busy || !p.directoryReadPaused || !a.UIState().Repositories[0].Pages[0].DirectoryReadPaused {
 					t.Fatal("cancel restarted queued demand")
 				}
 			} else {
 				// Replacing with one targeted retry must retain the unattempted
 				// sibling's failure rather than clear the old queue eagerly.
 				a.ExecuteUICommand(a.pageCommandRequest("tree.retry", `{"target":"deep"}`))
-				for p.treeJob.busy {
+				for p.treeJob.Busy {
 					fileSelectionApply(t, q)
 				}
 			}
@@ -280,7 +281,7 @@ func TestDirectoryCanceledDemandAndQueuedFailuresStayPausedAndRetryable(t *testi
 				t.Fatal("lost unattempted retry", first, p.directory.failed)
 			}
 			second := a.ExecuteUICommand(a.pageCommandRequest("tree.retry", `{"target":"deep/nested"}`))
-			for p.treeJob.busy {
+			for p.treeJob.Busy {
 				fileSelectionApply(t, q)
 			}
 			done, _ := a.UICommandResult(second.RequestID)
@@ -292,7 +293,7 @@ func TestDirectoryCanceledDemandAndQueuedFailuresStayPausedAndRetryable(t *testi
 	// Two pending visible folders demonstrate that the ordinary frame pump
 	// would have read the second folder after canceling the first demand.
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "tree"})
+	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
 	next := p.directory.copy()
 	next.dirs[""] = append(slices.Clone(next.dirs[""]), gitread.File{Path: "other-folder", Mode: "040000"})
 	p.publishDirectory(next)
@@ -302,7 +303,7 @@ func TestDirectoryCanceledDemandAndQueuedFailuresStayPausedAndRetryable(t *testi
 	a.ExecuteUICommand(a.pageCommandRequest("page.cancel", `{"target":"tree"}`))
 	fileSelectionApply(t, q)
 	a.maintainDirectoryReads()
-	if p.treeJob.busy || !p.directoryReadPaused || pendingDirectory(p) != "other-folder" {
+	if p.treeJob.Busy || !p.directoryReadPaused || pendingDirectory(p) != "other-folder" {
 		t.Fatal("remaining folder resumed after cancel", r)
 	}
 	data, _ := json.Marshal(capturePage(p))
@@ -333,10 +334,10 @@ func TestDirectoryLiteralStarIsNotFullTreeRequest(t *testing.T) {
 			t.Fatal(err, string(out))
 		}
 	}
-	readRun(t, a, wait, "page.refresh", uiCommandArgs{})
-	readRun(t, a, wait, "history.search", uiCommandArgs{Query: uiText("Literal star folder"), Kind: "message"})
-	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "README.md"})
-	readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "tree"})
+	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
+	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("Literal star folder"), Kind: "message"})
+	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "README.md"})
+	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
 	q := fileSelectionQueue(a)
 	r := a.ExecuteUICommand(a.pageCommandRequest("tree.expand", `{"tree":"files","target":"*","expanded":true}`))
 	if r.Status != "accepted" || p.directoryReadFull || directoryReadState(p).Kind != "load-directory" {
@@ -348,7 +349,7 @@ func TestDirectoryLiteralStarIsNotFullTreeRequest(t *testing.T) {
 		t.Fatal("literal star treated as bulk cancellation")
 	}
 	retry := a.ExecuteUICommand(a.pageCommandRequest("tree.retry", `{"target":"*"}`))
-	for p.treeJob.busy {
+	for p.treeJob.Busy {
 		fileSelectionApply(t, q)
 	}
 	done, _ := a.UICommandResult(retry.RequestID)

@@ -9,10 +9,11 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 )
 
-func referenceFixture(t *testing.T) (*App, *page, func(UICommandResult) UICommandResult, string, string) {
+func referenceFixture(t *testing.T) (*App, *page, func(cmdexec.Result) cmdexec.Result, string, string) {
 	t.Helper()
 	a, p, wait := readingFixture(t)
 	ensureUndoStorage(t, a)
@@ -26,9 +27,9 @@ func referenceFixture(t *testing.T) (*App, *page, func(UICommandResult) UIComman
 	return a, p, wait, "refs/heads/" + p.repo.Branch, "refs/heads/scope-topic"
 }
 
-func runScope(t *testing.T, a *App, wait func(UICommandResult) UICommandResult, mode, target string, enabled *bool) UICommandResult {
+func runScope(t *testing.T, a *App, wait func(cmdexec.Result) cmdexec.Result, mode, target string, enabled *bool) cmdexec.Result {
 	t.Helper()
-	return readRun(t, a, wait, "history.scope", uiCommandArgs{Mode: mode, Target: target, Enabled: enabled})
+	return readRun(t, a, wait, "history.scope", cmdexec.Args{Mode: mode, Target: target, Enabled: enabled})
 }
 
 func TestReferenceScopeModesPreserveUnsubmittedInputsAndReadonly(t *testing.T) {
@@ -50,23 +51,23 @@ func TestReferenceScopeModesPreserveUnsubmittedInputsAndReadonly(t *testing.T) {
 	if !s.current().hidden[topic] || s.current().included[topic] || !s.current().included[main] {
 		t.Fatal("hide")
 	}
-	runScope(t, a, wait, "hide", topic, uiBool(false))
+	runScope(t, a, wait, "hide", topic, cmdexec.Bool(false))
 	if s.current().hidden[topic] || s.current().included[topic] {
 		t.Fatal("unhide must not include")
 	}
-	runScope(t, a, wait, "hide", topic, uiBool(true))
+	runScope(t, a, wait, "hide", topic, cmdexec.Bool(true))
 	runScope(t, a, wait, "restore", topic, nil)
 	if s.current().hidden[topic] || !s.current().included[topic] {
 		t.Fatal("restore must rejoin a selected scope")
 	}
-	runScope(t, a, wait, "include", main, uiBool(false))
+	runScope(t, a, wait, "include", main, cmdexec.Bool(false))
 	if s.current().included[main] || !s.current().included[topic] {
 		t.Fatal("remove include")
 	}
 	runScope(t, a, wait, "all", "", nil)
-	generation := p.historyJob.seq
+	generation := p.historyJob.Seq
 	r = runScope(t, a, wait, "all", "", nil)
-	if len(r.Tasks)+len(r.Receipts) != 0 || p.historyJob.seq != generation {
+	if len(r.Tasks)+len(r.Receipts) != 0 || p.historyJob.Seq != generation {
 		t.Fatal("no-op reloaded")
 	}
 	if !reflect.DeepEqual(viewerFingerprint(t, p.repo.Path), baseline) || !reflect.DeepEqual(captureInputs(p), draft) {
@@ -76,20 +77,20 @@ func TestReferenceScopeModesPreserveUnsubmittedInputsAndReadonly(t *testing.T) {
 
 func TestReferenceScopePureRejectionStaleRemovalAndBoundedCopies(t *testing.T) {
 	a, p, wait, main, _ := referenceFixture(t)
-	for _, args := range []uiCommandArgs{
+	for _, args := range []cmdexec.Args{
 		{Mode: "only", Target: "refs/tags/scope-blob"}, {Mode: "only", Target: "refs/heads/missing"},
-		{Mode: "only", Target: main, Enabled: uiBool(false)}, {Mode: "all", Target: main}, {Mode: "include"},
+		{Mode: "only", Target: main, Enabled: cmdexec.Bool(false)}, {Mode: "all", Target: main}, {Mode: "include"},
 	} {
-		before, seq := a.UIState().Token, p.historyJob.seq
+		before, seq := a.UIState().Token, p.historyJob.Seq
 		args.Page = a.current().current().id
-		r := a.ExecuteUICommand(a.pageCommandRequest("history.scope", string(commandArguments(args))))
-		if r.Status != "rejected" || a.UIState().Token != before || p.historyJob.seq != seq {
+		r := a.ExecuteUICommand(a.pageCommandRequest("history.scope", string(cmdexec.EncodeArgs(args))))
+		if r.Status != "rejected" || a.UIState().Token != before || p.historyJob.Seq != seq {
 			t.Fatal(r)
 		}
 	}
 	s := a.current()
 	s.current().hidden["refs/heads/deleted"] = true
-	r := runScope(t, a, wait, "hide", "refs/heads/deleted", uiBool(false))
+	r := runScope(t, a, wait, "hide", "refs/heads/deleted", cmdexec.Bool(false))
 	if len(s.current().hidden) != 0 {
 		t.Fatal("stale name not removed")
 	}
@@ -138,11 +139,11 @@ func TestReferenceScopeUndoRedoPreservesDraftAndSurvivesSave(t *testing.T) {
 		t.Fatal("saved undo")
 	}
 	s.undo.past = loadUndo(saved)
-	readRun(t, a, wait, "history.undo", uiCommandArgs{})
+	readRun(t, a, wait, "history.undo", cmdexec.Args{})
 	if len(s.current().included) != 0 || !reflect.DeepEqual(captureInputs(p), draft) {
 		t.Fatal("undo changed inputs")
 	}
-	readRun(t, a, wait, "history.redo", uiCommandArgs{})
+	readRun(t, a, wait, "history.redo", cmdexec.Args{})
 	if !s.current().included[topic] || !reflect.DeepEqual(captureInputs(p), draft) {
 		t.Fatal("redo changed inputs")
 	}
@@ -169,12 +170,12 @@ func TestReferenceScopeInterruptsUndoFromRestoredPrestate(t *testing.T) {
 			if !s.undo.busy || !s.current().included[topic] {
 				t.Fatal("undo was not pending")
 			}
-			args := uiCommandArgs{Mode: mode, Target: topic}
+			args := cmdexec.Args{Mode: mode, Target: topic}
 			if mode == "all" {
 				args.Target = ""
 			}
 			args.Page = a.current().current().id
-			r := a.ExecuteUICommand(a.pageCommandRequest("history.scope", string(commandArguments(args))))
+			r := a.ExecuteUICommand(a.pageCommandRequest("history.scope", string(cmdexec.EncodeArgs(args))))
 			r = waitReadLifecycle(t, a, queue, r)
 			if r.Status != "completed" {
 				t.Fatal(r)
@@ -193,7 +194,7 @@ func TestReferenceScopeInterruptsUndoFromRestoredPrestate(t *testing.T) {
 				}
 			}
 			undo, _ = a.UICommandResult(undo.RequestID)
-			if undo.Status != "canceled" || s.undo.busy || p.historyJob.busy {
+			if undo.Status != "canceled" || s.undo.busy || p.historyJob.Busy {
 				t.Fatal("old undo still owns work", undo)
 			}
 		})
@@ -207,7 +208,7 @@ func TestReferenceScopeFailureAndCancelDoNotMoveUndo(t *testing.T) {
 	count := len(s.undo.past)
 	git := a.prefs.GitExecutable
 	a.prefs.GitExecutable = "/nonexistent/k2m-git"
-	r := wait(a.ExecuteUICommand(a.pageCommandRequest("history.scope", string(commandArguments(uiCommandArgs{Page: a.current().current().id, Mode: "only", Target: topic})))))
+	r := wait(a.ExecuteUICommand(a.pageCommandRequest("history.scope", string(cmdexec.EncodeArgs(cmdexec.Args{Page: a.current().current().id, Mode: "only", Target: topic})))))
 	if r.Status != "failed" || len(s.undo.past) != count || !s.current().included[topic] {
 		t.Fatal(r.Status, "failed input or undo")
 	}
@@ -220,7 +221,7 @@ func TestReferenceScopeFailureAndCancelDoNotMoveUndo(t *testing.T) {
 	queue := fileSelectionQueue(a)
 	r = a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`))
 	before := cloneFlags(s.undo.past[len(s.undo.past)-1].after.Included)
-	readRun(t, a, waitReadQueue(a, queue, t), "page.cancel", uiCommandArgs{})
+	readRun(t, a, waitReadQueue(a, queue, t), "page.cancel", cmdexec.Args{})
 	r = waitReadLifecycle(t, a, queue, r)
 	if r.Status != "canceled" || s.undo.busy || !reflect.DeepEqual(s.current().included, before) {
 		t.Fatal("cancel did not restore range", r)
@@ -232,7 +233,7 @@ func TestReferenceScopeConditionRemovalAndBackgroundSource(t *testing.T) {
 	s := a.current()
 	runScope(t, a, wait, "only", main, nil)
 	runScope(t, a, wait, "include", topic, nil)
-	r := readRun(t, a, wait, "history.condition.remove", uiCommandArgs{Target: "include:" + topic})
+	r := readRun(t, a, wait, "history.condition.remove", cmdexec.Args{Target: "include:" + topic})
 	if r.CommandID != "history.condition.remove" || r.Receipts[0].Effects[0].Kind != "history.scope.applied" || s.current().included[topic] {
 		t.Fatal(r)
 	}
@@ -241,17 +242,17 @@ func TestReferenceScopeConditionRemovalAndBackgroundSource(t *testing.T) {
 	other := b.current()
 	a.sessions.Append(other)
 	t.Setenv("XGGIT_STATE_DIR", stateDir)
-	s.workJob.busy, s.locateJob.busy = true, true
-	r = readRun(t, a, wait, "history.scope", uiCommandArgs{Repository: q.repo.Identity(), Page: q.id, Mode: "only", Target: otherMain})
-	if a.current() != s || !s.workJob.busy || !s.locateJob.busy || !other.current().included[otherMain] || r.Target.Owner.Worktree != q.repo.Path {
+	s.workJob.Busy, s.locateJob.Busy = true, true
+	r = readRun(t, a, wait, "history.scope", cmdexec.Args{Repository: q.repo.Identity(), Page: q.id, Mode: "only", Target: otherMain})
+	if a.current() != s || !s.workJob.Busy || !s.locateJob.Busy || !other.current().included[otherMain] || r.Target.Owner.Worktree != q.repo.Path {
 		t.Fatal("background scope stole foreground")
 	}
-	s.workJob.stop()
-	s.locateJob.stop()
+	s.workJob.Stop()
+	s.locateJob.Stop()
 	// Restoration must finish before reference scope can replace its query.
 	p.awaitList(&savedPage{})
 	before := a.UIState().Token
-	r = a.ExecuteUICommand(a.pageCommandRequest("history.scope", string(commandArguments(uiCommandArgs{Page: a.current().current().id, Mode: "all"}))))
+	r = a.ExecuteUICommand(a.pageCommandRequest("history.scope", string(cmdexec.EncodeArgs(cmdexec.Args{Page: a.current().current().id, Mode: "all"}))))
 	if r.Status != "rejected" || a.UIState().Token != before {
 		t.Fatal("restore rejection mutated state")
 	}
@@ -266,21 +267,21 @@ func TestReferenceScopeDelayedBackgroundAndRetirement(t *testing.T) {
 			other := newPage(p.repo, "other", "compare")
 			s.pages.Append(other)
 			queue := fileSelectionQueue(a)
-			r := a.ExecuteUICommand(a.pageCommandRequest("history.scope", string(commandArguments(uiCommandArgs{Page: a.current().current().id, Mode: "only", Target: topic}))))
+			r := a.ExecuteUICommand(a.pageCommandRequest("history.scope", string(cmdexec.EncodeArgs(cmdexec.Args{Page: a.current().current().id, Mode: "only", Target: topic}))))
 			if r.Status != "accepted" || len(r.Receipts) != 1 {
 				t.Fatal(r)
 			}
-			readRun(t, a, waitReadQueue(a, queue, t), "page.activate", uiCommandArgs{Page: other.id})
-			s.workJob.busy, s.locateJob.busy = true, true
+			readRun(t, a, waitReadQueue(a, queue, t), "page.activate", cmdexec.Args{Page: other.id})
+			s.workJob.Busy, s.locateJob.Busy = true, true
 			if mode == "epoch" {
 				s.commandEpoch++
 			}
 			if mode == "close" {
-				readRun(t, a, waitReadQueue(a, queue, t), "repo.close", uiCommandArgs{Repository: s.repo.Identity()})
+				readRun(t, a, waitReadQueue(a, queue, t), "repo.close", cmdexec.Args{Repository: s.repo.Identity()})
 			}
 			r = waitReadLifecycle(t, a, queue, r)
 			if mode == "background" {
-				if r.Status != "completed" || s.current() != other || !s.workJob.busy || !s.locateJob.busy {
+				if r.Status != "completed" || s.current() != other || !s.workJob.Busy || !s.locateJob.Busy {
 					t.Fatal("late read changed foreground", r)
 				}
 			} else if r.Status != "canceled" || len(bodyFacts(r)) != 0 {
@@ -295,16 +296,16 @@ func TestReferenceScopeMixedConditionRemovalKeepsOneCommand(t *testing.T) {
 	a, p, wait, main, _ := referenceFixture(t)
 	s := a.current()
 	runScope(t, a, wait, "only", main, nil)
-	readRun(t, a, wait, "history.filter.add", uiCommandArgs{Path: "README.md"})
+	readRun(t, a, wait, "history.filter.add", cmdexec.Args{Path: "README.md"})
 	count := len(a.commands.order)
-	r := readRun(t, a, wait, "history.condition.remove", uiCommandArgs{Target: "all"})
+	r := readRun(t, a, wait, "history.condition.remove", cmdexec.Args{Target: "all"})
 	if r.CommandID != "history.condition.remove" || len(a.commands.order) != count+1 || r.Receipts[0].Effects[0].Kind != "history.scope.applied" || len(s.current().included)+len(s.current().hidden) != 0 || len(p.query.Filters) != 0 || p.query.Text != "" {
 		t.Fatal(r)
 	}
 	if s.undo.past[len(s.undo.past)-1].kind != "filter" {
 		t.Fatal("mixed condition undo lost its query ownership")
 	}
-	readRun(t, a, wait, "history.undo", uiCommandArgs{})
+	readRun(t, a, wait, "history.undo", cmdexec.Args{})
 	if !s.current().included[main] || len(p.query.Filters) != 1 || p.query.Text != "Second" {
 		t.Fatal("mixed conditions not restored")
 	}
@@ -333,7 +334,7 @@ func TestReferenceScopeConditionAllAfterCancelingUndoCanLoseScopeRoute(t *testin
 
 func TestReferenceScopeCommandFormOnlySendsApplicableArguments(t *testing.T) {
 	a, _, wait, main, _ := referenceFixture(t)
-	openTestPanel(t, a, "commands.open", uiCommandArgs{Target: "history.scope"})
+	openTestPanel(t, a, "commands.open", cmdexec.Args{Target: "history.scope"})
 	spec, _ := findCommand("history.scope")
 	args := a.panelCommandArguments(spec.UICommandSpec)
 	var values map[string]any
@@ -369,7 +370,7 @@ func TestReferenceScopeCommandFormOnlySendsApplicableArguments(t *testing.T) {
 
 func TestRemoveLastBranchScopeRestoresEntireGitHistory(t *testing.T) {
 	a, p, wait, main, topic := referenceFixture(t)
-	readRun(t, a, wait, "history.condition.remove", uiCommandArgs{Target: "all"})
+	readRun(t, a, wait, "history.condition.remove", cmdexec.Args{Target: "all"})
 	runScope(t, a, wait, "only", topic, nil)
 	ui.NewTester(func(c *ui.Context) {
 		v := a.projectHistory(c, a.current(), p).model.Values()
@@ -377,7 +378,7 @@ func TestRemoveLastBranchScopeRestoresEntireGitHistory(t *testing.T) {
 			t.Fatal("scope is not separate from conditions", v.Conditions, v.ScopeMenu)
 		}
 	}, 900, 650)
-	readRun(t, a, wait, "history.condition.remove", uiCommandArgs{Target: "include:" + topic})
+	readRun(t, a, wait, "history.condition.remove", cmdexec.Args{Target: "include:" + topic})
 	if p.referenceMode != "all" || len(historyConditions(a.current(), p)) != 0 || len(p.commits) == 0 {
 		t.Fatal("last removal did not clear scope")
 	}

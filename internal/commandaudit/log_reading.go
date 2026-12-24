@@ -42,7 +42,7 @@ func logReadingSource(r *Report, rel string, file *ast.File) {
 			}
 			for _, field := range st.Fields.List {
 				typ := settingsType(field.Type, aliases)
-				allowed := slices.Contains([]string{"bool", "string", "uint64", "stdwidgets.ListPosition", "*diagnosticReadLifetime", "ui.Services", "job", "[]diagnostic.Entry", "time.Time", "diagnostic.Config", "map[string]*readingcontrol.Text", "map[string]string", "diagnosticViewCache", "diagnosticArchiveFilter", "diagnosticLiveCache", "map[string]stdreader.ReadingState", "diagnostic.Entry", "[]gitread.Diagnostic"}, typ)
+				allowed := slices.Contains([]string{"bool", "string", "uint64", "stdwidgets.ListPosition", "*diagnosticReadLifetime", "ui.Services", "cmdexec.Slot", "[]diagnostic.Entry", "time.Time", "diagnostic.Config", "map[string]*readingcontrol.Text", "map[string]string", "diagnosticViewCache", "diagnosticArchiveFilter", "diagnosticLiveCache", "map[string]stdreader.ReadingState", "diagnostic.Entry", "[]gitread.Diagnostic"}, typ)
 				allowed = allowed || strings.Join(strings.Fields(nodePublicationText(field.Type)), "") == "struct{X,Yfloat32}"
 				if strings.HasPrefix(typ, "map[") {
 					for _, name := range field.Names {

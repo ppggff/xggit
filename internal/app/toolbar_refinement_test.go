@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/titlebar"
 	"xggit/internal/workspacenav"
@@ -201,11 +202,11 @@ func TestDetailModePendingRetainsAppliedReadingAndCancel(t *testing.T) {
 	if r := a.ExecuteUICommand(a.pageCommandRequest("page.cancel", `{}`)); r.Status != "completed" || p.detail.next.mode != nil || p.mode != 0 || p.currentPath != oldPath {
 		t.Fatal(r)
 	}
-	readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "tree"})
+	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
 	if p.mode != 1 || p.directory == nil || p.detail.next.mode != nil || p.currentPath != oldPath {
 		t.Fatal("tree not committed atomically")
 	}
-	readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "changes"})
+	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "changes"})
 	if p.mode != 0 || p.directory != nil {
 		t.Fatal("changes mode kept directory")
 	}
@@ -234,7 +235,7 @@ func TestLazyDirectoryPendingDoesNotMoveOutline(t *testing.T) {
 	settleKeyboard(tt)
 	before, _ := tt.Find("状态")
 	p.openDirs.Add("dir")
-	p.treeJob.busy = true
+	p.treeJob.Busy = true
 	p.directoryLoading = "dir"
 	settleKeyboard(tt)
 	after, _ := tt.Find("状态")
@@ -292,7 +293,7 @@ func TestToolbarLearnsAsyncPanelOpenBeforeReadCompletes(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	queue := make(chan func(), 10)
 	a.uiPost = func(fn func()) { queue <- fn }
-	defer a.diagnostic.liveJob.stop()
+	defer a.diagnostic.liveJob.Stop()
 	r := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.open", `{}`))
 	if r.Status != "accepted" || !a.diagnostic.open || a.prefs.ToolbarUsage["diagnostics.open"].Count != 1 {
 		t.Fatal("async opener not learned", r, a.prefs.ToolbarUsage)
@@ -316,12 +317,12 @@ func TestDetailModeShallowAndExecutorBindingCancellation(t *testing.T) {
 	a.bindingFactory = nil
 	p.commit.Shallow = true
 	p.comparison.Old = ""
-	readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "tree"})
-	readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "changes"})
+	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
+	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "changes"})
 	if p.mode != 0 || p.detail.next.mode != nil || !strings.Contains(p.message, "浅克隆边界") {
 		t.Fatal("shallow boundary kept pending mode")
 	}
-	readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "tree"})
+	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
 	if p.mode != 1 || p.directory == nil || p.detail.next.mode != nil {
 		t.Fatal("shallow file tree no longer opens")
 	}
@@ -338,9 +339,9 @@ func TestDetailModeNavigationCancelsPendingMode(t *testing.T) {
 	}
 	p.query = gitread.Query{Tips: []string{p.repo.Head}}
 	p.commits = cs
-	readRun(t, a, wait, "history.locate", uiCommandArgs{Target: cs[1].OID})
+	readRun(t, a, wait, "history.locate", cmdexec.Args{Target: cs[1].OID})
 	s.navigation.push(currentVisit(p))
-	readRun(t, a, wait, "history.locate", uiCommandArgs{Target: cs[0].OID})
+	readRun(t, a, wait, "history.locate", cmdexec.Args{Target: cs[0].OID})
 	s.navigation.push(currentVisit(p))
 	r := a.ExecuteUICommand(a.pageCommandRequest("detail.mode", `{"mode":"tree"}`))
 	if r.Status != "accepted" {

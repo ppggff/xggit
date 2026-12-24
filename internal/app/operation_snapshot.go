@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"sort"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/operation"
 )
@@ -172,28 +173,28 @@ func (a *App) retirePage(s *session, p *page) {
 	a.cancelLocationPageCommands(p)
 	if s.current() == p {
 		cancelResultOpen(s)
-		s.workJob.stop()
-		s.locateJob.stop()
+		s.workJob.Stop()
+		s.locateJob.Stop()
 	}
 	s.navigation.remove(p)
 	stopPreviewResources(p)
-	p.sourceJob.stop()
-	p.locationJob.stop()
-	p.metadataJob.stop()
+	p.sourceJob.Stop()
+	p.locationJob.Stop()
+	p.metadataJob.Stop()
 	p.stopHistoryWorkers()
-	p.referenceJob.stop()
-	p.historyJob.stop()
-	p.searchReading.job.stop()
-	p.detailJob.stop()
-	p.statsJob.stop()
-	p.fileJob.stop()
-	p.treeJob.stop()
+	p.referenceJob.Stop()
+	p.historyJob.Stop()
+	p.searchReading.job.Stop()
+	p.detailJob.Stop()
+	p.statsJob.Stop()
+	p.fileJob.Stop()
+	p.treeJob.Stop()
 }
 func (a *App) removeUserCondition(s *session, p *page, key string) {
-	a.invokePageCommand("history.condition.remove", "button", s, p, uiCommandArgs{Target: key})
+	a.invokePageCommand("history.condition.remove", "button", s, p, cmdexec.Args{Target: key})
 }
 func (a *App) userSearchCode(s *session, p *page) {
-	a.invokePageCommand("history.search", "button", s, p, uiCommandArgs{Kind: "code", Query: uiText(p.draft.Text()), Regexp: uiBool(p.draft.Regexp())})
+	a.invokePageCommand("history.search", "button", s, p, cmdexec.Args{Kind: "code", Query: cmdexec.Text(p.draft.Text()), Regexp: cmdexec.Bool(p.draft.Regexp())})
 }
 
 func (a *App) sessionForPage(p *page) *session {

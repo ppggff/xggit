@@ -16,6 +16,7 @@ import (
 	"xggit/internal/workspacenav"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/operation"
 )
@@ -26,11 +27,11 @@ func TestVersionFilesFixedRevisionOpenReuseAndRestore(t *testing.T) {
 			a, origin, wait := readingFixture(t, format)
 			s := a.current()
 			tip := s.repo.Head
-			readRun(t, a, wait, "navigation.files.open", uiCommandArgs{})
+			readRun(t, a, wait, "navigation.files.open", cmdexec.Args{})
 			if a.versionFiles.RevisionDraft != tip || a.versionFiles.Loaded {
 				t.Fatal("opening scanned or chose wrong revision")
 			}
-			readRun(t, a, wait, "navigation.files.load", uiCommandArgs{})
+			readRun(t, a, wait, "navigation.files.load", cmdexec.Args{})
 			v := a.UIState().VersionFiles
 			if !v.Loaded || v.Revision != tip || v.Count != 4 || len(v.Candidates) != 4 || len(v.Revision) != len(tip) {
 				t.Fatal(v)
@@ -41,7 +42,7 @@ func TestVersionFilesFixedRevisionOpenReuseAndRestore(t *testing.T) {
 			if a.UIState().Token != token || a.UIState().VersionFiles.Candidates[0].Path == "mutated" {
 				t.Fatal("state query mutates or aliases")
 			}
-			readRun(t, a, wait, "navigation.files.filter", uiCommandArgs{Query: uiText("dnf")})
+			readRun(t, a, wait, "navigation.files.filter", cmdexec.Args{Query: cmdexec.Text("dnf")})
 			if got := a.UIState().VersionFiles; got.Matched != 1 || got.Selected != "deep/nested/你好 file.go" {
 				t.Fatal(got)
 			}
@@ -49,7 +50,7 @@ func TestVersionFilesFixedRevisionOpenReuseAndRestore(t *testing.T) {
 			if bad.Status != "rejected" || a.versionFiles.Selected != "deep/nested/你好 file.go" {
 				t.Fatal("invisible selection silently changed", bad)
 			}
-			readRun(t, a, wait, "navigation.files.filter", uiCommandArgs{Query: uiText("other")})
+			readRun(t, a, wait, "navigation.files.filter", cmdexec.Args{Query: cmdexec.Text("other")})
 			saved := a.snapshotVersionFiles()
 			encoded, _ := json.Marshal(saved)
 			var copy savedVersionFiles
@@ -70,24 +71,24 @@ func TestVersionFilesFixedRevisionOpenReuseAndRestore(t *testing.T) {
 					t.Fatal(string(out), err)
 				}
 			}
-			readRun(t, a, wait, "navigation.files.activate", uiCommandArgs{})
+			readRun(t, a, wait, "navigation.files.activate", cmdexec.Args{})
 			p := s.current()
 			if p == origin || p.kind != "file" || navPageLocator(p) != tip || p.query.Path != "other.txt" || len(p.commits) != 2 {
 				t.Fatal("opened moving HEAD or lost history", p.kind, navPageLocator(p))
 			}
-			readRun(t, a, wait, "navigation.files.open", uiCommandArgs{})
-			readRun(t, a, wait, "navigation.files.activate", uiCommandArgs{})
+			readRun(t, a, wait, "navigation.files.open", cmdexec.Args{})
+			readRun(t, a, wait, "navigation.files.activate", cmdexec.Args{})
 			if s.current() != p || s.pages.Len() != 2 {
 				t.Fatal("did not reuse exact page")
 			}
-			readRun(t, a, wait, "navigation.files.open", uiCommandArgs{})
-			readRun(t, a, wait, "navigation.files.activate", uiCommandArgs{Kind: "blame"})
+			readRun(t, a, wait, "navigation.files.open", cmdexec.Args{})
+			readRun(t, a, wait, "navigation.files.activate", cmdexec.Args{Kind: "blame"})
 			if got := s.current(); got.kind != "blame" || got.sourceRev != tip || len(got.blame.Lines()) != 1 || got.blame.Lines()[0].Text != "new" {
 				t.Fatal("wrong blame")
 			}
-			readRun(t, a, wait, "navigation.files.open", uiCommandArgs{})
-			auxiliaryRun(t, a, "navigation.files.configure", uiCommandArgs{Revision: "HEAD"})
-			readRun(t, a, wait, "navigation.files.load", uiCommandArgs{})
+			readRun(t, a, wait, "navigation.files.open", cmdexec.Args{})
+			auxiliaryRun(t, a, "navigation.files.configure", cmdexec.Args{Revision: "HEAD"})
+			readRun(t, a, wait, "navigation.files.load", cmdexec.Args{})
 			if a.versionFiles.Revision == tip || a.versionFiles.CandidateCount() != 5 {
 				t.Fatal("explicit refresh did not resolve latest HEAD")
 			}
@@ -98,7 +99,7 @@ func TestVersionFilesLateLoadCannotPublishAfterNewIntent(t *testing.T) {
 	for _, mode := range []string{"cancel", "close", "revision", "page-away-back", "source"} {
 		t.Run(mode, func(t *testing.T) {
 			a, origin, wait := readingFixture(t)
-			readRun(t, a, wait, "navigation.files.open", uiCommandArgs{})
+			readRun(t, a, wait, "navigation.files.open", cmdexec.Args{})
 			queue := make(chan func(), 100)
 			a.uiPost = func(fn func()) { queue <- fn }
 			r := a.ExecuteUICommand(a.pageCommandRequest("navigation.files.load", `{}`))
@@ -113,19 +114,19 @@ func TestVersionFilesLateLoadCannotPublishAfterNewIntent(t *testing.T) {
 			}
 			switch mode {
 			case "cancel":
-				a.invokeCommand("navigation.files.cancel", "test", uiCommandArgs{})
+				a.invokeCommand("navigation.files.cancel", "test", cmdexec.Args{})
 			case "close":
-				a.invokeCommand("navigation.files.close", "test", uiCommandArgs{})
+				a.invokeCommand("navigation.files.close", "test", cmdexec.Args{})
 			case "revision":
-				auxiliaryRun(t, a, "navigation.files.configure", uiCommandArgs{Revision: "HEAD~1"})
+				auxiliaryRun(t, a, "navigation.files.configure", cmdexec.Args{Revision: "HEAD~1"})
 			case "source":
 				a.versionFiles.Source = "changed"
 			case "page-away-back":
 				s := a.current()
 				other := newPage(s.repo, "other", "history")
 				s.pages.Append(other)
-				a.invokeCommand("page.activate", "test", uiCommandArgs{Page: other.id})
-				a.invokeCommand("page.activate", "test", uiCommandArgs{Page: origin.id})
+				a.invokeCommand("page.activate", "test", cmdexec.Args{Page: other.id})
+				a.invokeCommand("page.activate", "test", cmdexec.Args{Page: origin.id})
 			}
 			callback()
 			result, _ := a.UICommandResult(r.RequestID)
@@ -137,8 +138,8 @@ func TestVersionFilesLateLoadCannotPublishAfterNewIntent(t *testing.T) {
 }
 func TestVersionFilesOpenFailureKeepsOriginAndRejectsStaleContext(t *testing.T) {
 	a, origin, wait := readingFixture(t)
-	readRun(t, a, wait, "navigation.files.open", uiCommandArgs{})
-	readRun(t, a, wait, "navigation.files.load", uiCommandArgs{})
+	readRun(t, a, wait, "navigation.files.open", cmdexec.Args{})
+	readRun(t, a, wait, "navigation.files.load", cmdexec.Args{})
 	// Remove the loose file object from our owned fixture. Tree enumeration remains
 	// valid; primary Blame must fail without publishing an empty page.
 	c, err := a.versionFileCandidate("other.txt")
@@ -157,7 +158,7 @@ func TestVersionFilesOpenFailureKeepsOriginAndRejectsStaleContext(t *testing.T) 
 	if r.Status != "failed" || a.current().current() != origin || a.current().pages.Len() != 1 {
 		t.Fatal("failure replaced origin", r)
 	}
-	readRun(t, a, wait, "navigation.files.open", uiCommandArgs{})
+	readRun(t, a, wait, "navigation.files.open", cmdexec.Args{})
 	a.versionFiles.Source = "changed"
 	token := a.UIState().Token
 	r = a.ExecuteUICommand(a.pageCommandRequest("navigation.files.activate", `{"path":"README.md"}`))
@@ -167,9 +168,9 @@ func TestVersionFilesOpenFailureKeepsOriginAndRejectsStaleContext(t *testing.T) 
 }
 func TestVersionFilesButtonsClearAndCloseUseCommands(t *testing.T) {
 	a, _, wait := readingFixture(t)
-	readRun(t, a, wait, "navigation.files.open", uiCommandArgs{})
-	readRun(t, a, wait, "navigation.files.load", uiCommandArgs{})
-	readRun(t, a, wait, "navigation.files.filter", uiCommandArgs{Query: uiText("other")})
+	readRun(t, a, wait, "navigation.files.open", cmdexec.Args{})
+	readRun(t, a, wait, "navigation.files.load", cmdexec.Args{})
+	readRun(t, a, wait, "navigation.files.filter", cmdexec.Args{Query: cmdexec.Text("other")})
 	tt := ui.NewTester(func(c *ui.Context) { a.versionFilesView(c) }, 900, 650)
 	if err := tt.Click("清除路径查询"); err != nil {
 		t.Fatal(err)
@@ -201,16 +202,16 @@ func TestVersionFilesLiteralCommandPrefixAndVisibleCap(t *testing.T) {
 }
 func TestVersionFilesRestoreCommandDraftDoesNotLoadOrActivate(t *testing.T) {
 	a, _, wait := readingFixture(t)
-	readRun(t, a, wait, "navigation.files.open", uiCommandArgs{})
-	readRun(t, a, wait, "navigation.files.load", uiCommandArgs{})
+	readRun(t, a, wait, "navigation.files.open", cmdexec.Args{})
+	readRun(t, a, wait, "navigation.files.load", cmdexec.Args{})
 	for _, id := range []string{"navigation.files.load", "navigation.files.activate"} {
 		a.selectPanelCommand(id)
 		a.commands.panel.open = true
 		saved := a.snapshotCommandPanel()
 		before := a.current().pages.Len()
-		generation := a.current().versionFilesJob.seq
+		generation := a.current().versionFilesJob.Seq
 		a.restoreCommandPanel(saved)
-		if a.current().pages.Len() != before || a.current().versionFilesJob.seq != generation || a.commands.panel.result.CommandID != "ui.state" {
+		if a.current().pages.Len() != before || a.current().versionFilesJob.Seq != generation || a.commands.panel.result.CommandID != "ui.state" {
 			t.Fatal("restored command executed", id)
 		}
 	}
@@ -218,7 +219,7 @@ func TestVersionFilesRestoreCommandDraftDoesNotLoadOrActivate(t *testing.T) {
 
 func TestVersionFilesEditsDuringLoadDoNotCancel(t *testing.T) {
 	a, _, wait := readingFixture(t)
-	readRun(t, a, wait, "navigation.files.open", uiCommandArgs{})
+	readRun(t, a, wait, "navigation.files.open", cmdexec.Args{})
 	queue := make(chan func(), 100)
 	a.uiPost = func(fn func()) { queue <- fn }
 	r := a.ExecuteUICommand(a.pageCommandRequest("navigation.files.load", `{}`))
@@ -228,9 +229,9 @@ func TestVersionFilesEditsDuringLoadDoNotCancel(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("query did not finish")
 	}
-	a.invokeCommand("navigation.files.filter", "test", uiCommandArgs{Query: uiText("other")})
-	a.invokeCommand("navigation.files.configure", "test", uiCommandArgs{Kind: "blame"})
-	if !a.current().versionFilesJob.busy {
+	a.invokeCommand("navigation.files.filter", "test", cmdexec.Args{Query: cmdexec.Text("other")})
+	a.invokeCommand("navigation.files.configure", "test", cmdexec.Args{Kind: "blame"})
+	if !a.current().versionFilesJob.Busy {
 		t.Fatal("local edit canceled enumeration")
 	}
 	callback()
@@ -261,10 +262,10 @@ func TestVersionFilesBoundsAndCancellation(t *testing.T) {
 }
 func TestVersionFilesMovingRefRestoreUsesPathAnchor(t *testing.T) {
 	a, _, wait := readingFixture(t)
-	readRun(t, a, wait, "navigation.files.open", uiCommandArgs{})
-	auxiliaryRun(t, a, "navigation.files.configure", uiCommandArgs{Revision: "HEAD"})
-	readRun(t, a, wait, "navigation.files.load", uiCommandArgs{})
-	readRun(t, a, wait, "navigation.files.select", uiCommandArgs{Path: "other.txt"})
+	readRun(t, a, wait, "navigation.files.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "navigation.files.configure", cmdexec.Args{Revision: "HEAD"})
+	readRun(t, a, wait, "navigation.files.load", cmdexec.Args{})
+	readRun(t, a, wait, "navigation.files.select", cmdexec.Args{Path: "other.txt"})
 	saved := a.snapshotVersionFiles()
 	saved.Position = stdwidgets.ListPosition{Row: 49, Offset: 12}
 	a.restoreVersionFiles(saved)
@@ -275,7 +276,7 @@ func TestVersionFilesMovingRefRestoreUsesPathAnchor(t *testing.T) {
 			t.Fatal(string(out), err)
 		}
 	}
-	readRun(t, a, wait, "navigation.files.load", uiCommandArgs{})
+	readRun(t, a, wait, "navigation.files.load", cmdexec.Args{})
 	if a.versionFiles.Selected != "other.txt" || a.versionFiles.Revision == saved.Revision || a.versionFiles.position.Row == 49 {
 		t.Fatal("old row index restored at new HEAD")
 	}
@@ -283,8 +284,8 @@ func TestVersionFilesMovingRefRestoreUsesPathAnchor(t *testing.T) {
 
 func TestVersionFilesKeyboardAndTypedFilter(t *testing.T) {
 	a, _, wait := readingFixture(t)
-	readRun(t, a, wait, "navigation.files.open", uiCommandArgs{})
-	readRun(t, a, wait, "navigation.files.load", uiCommandArgs{})
+	readRun(t, a, wait, "navigation.files.open", cmdexec.Args{})
+	readRun(t, a, wait, "navigation.files.load", cmdexec.Args{})
 	tt := ui.NewTester(func(c *ui.Context) { a.versionFilesView(c) }, 900, 650)
 	before := a.versionFiles.Selected
 	tt.Key(0, ui.KeyDown)
@@ -324,8 +325,8 @@ func TestVersionFilesKeyboardAndTypedFilter(t *testing.T) {
 
 func TestVersionFilesQueryFocusWaitsForCommandPanel(t *testing.T) {
 	a, _, wait := readingFixture(t)
-	readRun(t, a, wait, "navigation.files.open", uiCommandArgs{})
-	readRun(t, a, wait, "navigation.files.load", uiCommandArgs{})
+	readRun(t, a, wait, "navigation.files.open", cmdexec.Args{})
+	readRun(t, a, wait, "navigation.files.load", cmdexec.Args{})
 	a.selectPanelCommand("navigation.files.load")
 	a.commands.panel.open = true
 	focused := false

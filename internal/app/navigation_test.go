@@ -2,6 +2,7 @@ package app
 
 import (
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 )
@@ -257,22 +258,22 @@ func TestBackRestoresPaginationAndInvalidatesPendingHistory(t *testing.T) {
 	v := currentVisit(p)
 	p.historyStart = 194
 	p.more = false
-	p.historyJob.busy = true
-	generation := p.historyJob.seq
+	p.historyJob.Busy = true
+	generation := p.historyJob.Seq
 	restoreHistoryWindow(p, v)
-	if !p.more || p.historyStart != 0 || p.historyJob.busy || p.historyJob.seq == generation {
+	if !p.more || p.historyStart != 0 || p.historyJob.Busy || p.historyJob.Seq == generation {
 		t.Fatal("back lost pagination or kept pending completion")
 	}
 }
 func TestNewSelectionInvalidatesPendingLocate(t *testing.T) {
 	a, _, p := operationFixture(t)
-	p.locationJob.busy = true
-	generation := p.locationJob.seq
-	result := selectHistory(t, a, p, uiCommandArgs{Mode: "clear"})
+	p.locationJob.Busy = true
+	generation := p.locationJob.Seq
+	result := selectHistory(t, a, p, cmdexec.Args{Mode: "clear"})
 	if result.Status != "completed" {
 		t.Fatal("formal selection failed", result.Status, result.Error)
 	}
-	if p.locationJob.busy || p.locationJob.seq == generation {
+	if p.locationJob.Busy || p.locationJob.Seq == generation {
 		t.Fatal("old locate can override newer selection")
 	}
 }

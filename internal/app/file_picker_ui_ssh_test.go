@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/workspacenav"
 )
 
@@ -28,13 +29,13 @@ func TestFilePickerUIRealSSHFailureCancelAndFixedBlameActivation(t *testing.T) {
 			a.bindingFactory.Close()
 		}
 	})
-	opened := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.ssh.open", uiCommandArgs{Host: f.Host, Path: f.Repo, Git: dir + "/git", Adapter: "ssh-native"})))
+	opened := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.ssh.open", cmdexec.Args{Host: f.Host, Path: f.Repo, Git: dir + "/git", Adapter: "ssh-native"})))
 	if opened.Status != "completed" {
 		t.Fatal("real SSH open failed", opened.Status, opened.Error)
 	}
-	auxiliaryRun(t, a, "navigation.files.open", uiCommandArgs{})
+	auxiliaryRun(t, a, "navigation.files.open", cmdexec.Args{})
 	tt := ui.NewTester(a.versionFilesView, 900, 650)
-	clickLoad := func() UICommandResult {
+	clickLoad := func() cmdexec.Result {
 		t.Helper()
 		if err := tt.Click("加载版本文件候选"); err != nil {
 			t.Fatal(err)
@@ -47,7 +48,7 @@ func TestFilePickerUIRealSSHFailureCancelAndFixedBlameActivation(t *testing.T) {
 	}
 	f.remote(t, "printf fail > "+owned+"/mode")
 	failed := waitReadLifecycle(t, a, q, clickLoad())
-	if failed.Status != "failed" || a.versionFiles.Loaded || a.current().versionFilesJob.err == "" {
+	if failed.Status != "failed" || a.versionFiles.Loaded || a.current().versionFilesJob.Err == "" {
 		t.Fatal("remote failure published a false tree", failed.Status)
 	}
 	tt.Frame()
@@ -69,7 +70,7 @@ func TestFilePickerUIRealSSHFailureCancelAndFixedBlameActivation(t *testing.T) {
 		t.Fatal(err)
 	}
 	canceled := waitReadLifecycle(t, a, q, pending)
-	if canceled.Status != "canceled" || a.versionFiles.Loaded || a.current().versionFilesJob.busy {
+	if canceled.Status != "canceled" || a.versionFiles.Loaded || a.current().versionFilesJob.Busy {
 		t.Fatal("cancel accepted late tree", canceled.Status)
 	}
 	for _, pid := range pids {

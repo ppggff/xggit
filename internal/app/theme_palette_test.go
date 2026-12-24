@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/navigationview"
 	"xggit/internal/workspacenav"
@@ -26,10 +27,10 @@ func TestThemePaletteBuiltinRenderingPreserved(t *testing.T) {
 
 func TestCustomThemeExtendedColorsAndSafetyScope(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	themeRun(t, a, "theme.editor", uiCommandArgs{Target: "prism-dark"})
+	themeRun(t, a, "theme.editor", cmdexec.Args{Target: "prism-dark"})
 	edits := map[string]string{"status.modified": "#f12390", "status.modified.selected": "#f5ee12", "status.added": "#01fe77", "status.deleted": "#fe0144", "icon.branch": "#10c3f5", "icon.folder": "#fa4201", "search.match.background": "#7b14c2", "search.match.text": "#ffffff", "search.navigation.text": "#2fefaa", "widget.input.border": "#f652a2", "widget.action.border": "#13edaa"}
 	for role, color := range edits {
-		themeRun(t, a, "theme.edit", uiCommandArgs{Role: role, Color: color})
+		themeRun(t, a, "theme.edit", cmdexec.Args{Role: role, Color: color})
 	}
 	ui.NewTester(func(c *ui.Context) {
 		c.SetTheme(a.theme)
@@ -89,10 +90,10 @@ func TestCustomThemeBaseEffectsSurviveSurfaceEdits(t *testing.T) {
 	for _, base := range []string{"prism-dark", "prism-light", "accent-dark", "accent-light"} {
 		t.Run(base, func(t *testing.T) {
 			a, _, _ := operationFixture(t)
-			themeRun(t, a, "theme.editor", uiCommandArgs{Target: base})
+			themeRun(t, a, "theme.editor", cmdexec.Args{Target: base})
 			original := appTheme(base)
-			themeRun(t, a, "theme.edit", uiCommandArgs{Role: "ui.Background", Color: "#102030"})
-			themeRun(t, a, "theme.edit", uiCommandArgs{Role: "ui.Focus", Color: "#ef90ab"})
+			themeRun(t, a, "theme.edit", cmdexec.Args{Role: "ui.Background", Color: "#102030"})
+			themeRun(t, a, "theme.edit", cmdexec.Args{Role: "ui.Focus", Color: "#ef90ab"})
 			ui.NewTester(func(c *ui.Context) {
 				c.SetTheme(a.theme)
 				if paletteIcon(c, "branch", a) != themeIconColor(original, "branch") {
@@ -124,19 +125,19 @@ func TestLegacyThemeNewRolesRestoreAndCommands(t *testing.T) {
 	}
 	a.prefs.CustomThemes = map[string]customTheme{legacy.ID: legacy}
 	a.prefs.Theme = legacy.ID
-	themeRun(t, a, "theme.editor", uiCommandArgs{Target: legacy.ID})
+	themeRun(t, a, "theme.editor", cmdexec.Args{Target: legacy.ID})
 	if a.themeEditorSnapshot().Dirty {
 		t.Fatal("inherited new defaults marked legacy theme dirty")
 	}
 	if len(a.prefs.CustomThemes[legacy.ID].Colors) != 71 {
 		t.Fatal("opening migrated saved theme in place")
 	}
-	themeRun(t, a, "theme.group", uiCommandArgs{Group: "status"})
+	themeRun(t, a, "theme.group", cmdexec.Args{Group: "status"})
 	if a.UIState().Drafts.ThemeEditor.Group != "文件状态" || !strings.HasPrefix(a.themeEditor.Role, "status.") {
 		t.Fatal("group command missing in state")
 	}
-	themeRun(t, a, "theme.edit", uiCommandArgs{Role: "status.modified", Color: "#ee60ab"})
-	themeRun(t, a, "theme.save", uiCommandArgs{})
+	themeRun(t, a, "theme.edit", cmdexec.Args{Role: "status.modified", Color: "#ee60ab"})
+	themeRun(t, a, "theme.save", cmdexec.Args{})
 	b := &App{}
 	b.load()
 	b.refreshTheme()
@@ -164,7 +165,7 @@ func TestLegacyThemeEffectiveColorInheritanceAndDraftRestore(t *testing.T) {
 	a.refreshTheme()
 	iconBefore := ui.Color{}
 	ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); iconBefore = paletteIcon(c, "file", a) }, 200, 100)
-	themeRun(t, a, "theme.editor", uiCommandArgs{Target: legacy.ID})
+	themeRun(t, a, "theme.editor", cmdexec.Args{Target: legacy.ID})
 	if a.themeEditorSnapshot().Dirty {
 		t.Fatal("opening legacy custom foregrounds marked dirty")
 	}
@@ -186,9 +187,9 @@ func TestLegacyThemeEffectiveColorInheritanceAndDraftRestore(t *testing.T) {
 	if b.themeEditor.Hex != "#12" || b.themeEditor.Draft.Colors["icon.file"] != "#40cabb" || len(b.prefs.CustomThemes[legacy.ID].Colors) != 71 {
 		t.Fatal("old session draft lost raw input or mutated saved colors")
 	}
-	themeRun(t, a, "theme.cancel", uiCommandArgs{})
-	themeRun(t, a, "theme.editor", uiCommandArgs{Target: legacy.ID})
-	themeRun(t, a, "theme.save", uiCommandArgs{})
+	themeRun(t, a, "theme.cancel", cmdexec.Args{})
+	themeRun(t, a, "theme.editor", cmdexec.Args{Target: legacy.ID})
+	themeRun(t, a, "theme.save", cmdexec.Args{})
 	if a.prefs.CustomThemes[legacy.ID].Colors["icon.file"] != "#40cabb" {
 		t.Fatal("saving changed inherited icon")
 	}

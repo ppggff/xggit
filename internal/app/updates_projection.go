@@ -5,6 +5,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"strings"
 	"xggit/internal/buildinfo"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/selfupdate"
 	"xggit/internal/updatecheck"
@@ -27,15 +28,15 @@ func (a *App) updatesProjection(c *ui.Context) updatesFrame {
 	u := &a.updates
 	state := a.updateUIState()
 	t := func(key string) string { return localize(c.Locale(), key) }
-	v := updatesview.Values{Scene: a.updatesScene(), Token: state.Token, Open: u.open, Busy: u.job.busy, Version: "xggit " + buildinfo.Version, BuildLabel: a.buildLabel()}
+	v := updatesview.Values{Scene: a.updatesScene(), Token: state.Token, Open: u.open, Busy: u.job.Busy, Version: "xggit " + buildinfo.Version, BuildLabel: a.buildLabel()}
 	lines := []updatesview.Line{}
 	add := func(section updatesview.Section, text string, danger, muted, bold bool) {
 		if text != "" {
 			lines = append(lines, updatesview.Line{Section: section, Text: text, Danger: danger, Muted: muted, Bold: bold, Small: section == updatesview.Recovery})
 		}
 	}
-	button := func(kind updatesview.ActionKind, id, label string, args uiCommandArgs, primary bool) updatesview.Button {
-		request := UICommandRequest{Version: UICommandSchema, ID: id, Arguments: commandArguments(args), Source: "button"}
+	button := func(kind updatesview.ActionKind, id, label string, args cmdexec.Args, primary bool) updatesview.Button {
+		request := UICommandRequest{Version: UICommandSchema, ID: id, Arguments: cmdexec.EncodeArgs(args), Source: "button"}
 		key := v.Scene + ":" + id + ":" + cmdkernel.Key(request.Arguments)
 		f.requests[kind], f.keys[kind] = request, key
 		definition, _ := findCommand(id)
@@ -49,7 +50,7 @@ func (a *App) updatesProjection(c *ui.Context) updatesFrame {
 		v.Feed = buildinfo.Feed
 	}
 	ready := state.Phase == "installed" || state.SwapOnExit || u.transaction.CanConfirm(buildinfo.Version)
-	if state.Pending && !ready && !u.job.busy {
+	if state.Pending && !ready && !u.job.Busy {
 		add(updatesview.Status, t("上次更新尚未完成，请先退出应用并运行恢复工具"), true, false, false)
 	}
 	runningUpdate := u.transaction.MatchesRunning(buildinfo.Version, buildinfo.Build)
@@ -83,13 +84,13 @@ func (a *App) updatesProjection(c *ui.Context) updatesFrame {
 		}
 	} else if state.AvailableVersion != "" && !ready {
 		add(updatesview.Status, fmt.Sprintf(t("上次发现可用版本 %s，请检查更新"), state.AvailableVersion), false, false, true)
-	} else if u.checkControl.Checked() && state.LatestCheckOutcome == updatecheck.UpToDate && !state.Pending && !ready && !u.job.busy && u.job.err == "" {
+	} else if u.checkControl.Checked() && state.LatestCheckOutcome == updatecheck.UpToDate && !state.Pending && !ready && !u.job.Busy && u.job.Err == "" {
 		add(updatesview.Status, t("当前已是最新版本"), false, false, false)
 	}
-	if state.LatestCheckOutcome == updatecheck.Failed && !state.Pending && !ready && !u.job.busy && u.job.err == "" {
+	if state.LatestCheckOutcome == updatecheck.Failed && !state.Pending && !ready && !u.job.Busy && u.job.Err == "" {
 		add(updatesview.Status, t("上次检查失败，请点击“检查更新”重试"), false, false, true)
 	}
-	if u.job.busy {
+	if u.job.Busy {
 		label := "取消"
 		v.ProgressText = t("正在检查更新…")
 		if u.installing {
@@ -116,7 +117,7 @@ func (a *App) updatesProjection(c *ui.Context) updatesFrame {
 				v.Progress = min(1, float64(state.Downloaded)/float64(state.Total))
 			}
 		}
-		v.Cancel = button(updatesview.Cancel, "updates.cancel", label, uiCommandArgs{TaskToken: state.CancelToken, ProjectionToken: state.Token}, false)
+		v.Cancel = button(updatesview.Cancel, "updates.cancel", label, cmdexec.Args{TaskToken: state.CancelToken, ProjectionToken: state.Token}, false)
 	}
 	if state.LocalRejected {
 		add(updatesview.Errors, t("已跳过无法验证的本地更新。请移走或替换 local-updates 中的清单和安装包后重试。"), true, false, false)
@@ -135,17 +136,17 @@ func (a *App) updatesProjection(c *ui.Context) updatesFrame {
 			previous += " (" + state.FromBuild + ")"
 		}
 		add(updatesview.Recovery, t("已保留上一版本及升级前会话")+" · "+previous, false, true, false)
-		v.Reveal = button(updatesview.Reveal, "updates.recovery.reveal", "打开恢复工具位置", uiCommandArgs{ProjectionToken: state.Token}, false)
+		v.Reveal = button(updatesview.Reveal, "updates.recovery.reveal", "打开恢复工具位置", cmdexec.Args{ProjectionToken: state.Token}, false)
 	}
-	v.Check = button(updatesview.Check, "updates.check", "检查更新", uiCommandArgs{ProjectionToken: state.Token}, false)
+	v.Check = button(updatesview.Check, "updates.check", "检查更新", cmdexec.Args{ProjectionToken: state.Token}, false)
 	if ready && !runningUpdate {
-		v.Primary = button(updatesview.Restart, "app.restart", "重启并使用新版本", uiCommandArgs{ProjectionToken: a.restartProjectionToken()}, true)
+		v.Primary = button(updatesview.Restart, "app.restart", "重启并使用新版本", cmdexec.Args{ProjectionToken: a.restartProjectionToken()}, true)
 	} else if offered && !ready {
 		label := "下载并安装"
 		if offer.Build != "" {
 			label = "安装本地更新"
 		}
-		v.Primary = button(updatesview.Install, "updates.install", label, uiCommandArgs{ProjectionToken: state.Token}, true)
+		v.Primary = button(updatesview.Install, "updates.install", label, cmdexec.Args{ProjectionToken: state.Token}, true)
 	}
 	v.PrimaryDecorated = widgetDecorated(c, "primary", a)
 	v.PrimaryBackground, v.PrimaryHover, v.PrimaryPressed, v.PrimaryText = paletteWidget(c, "primary.background", a), paletteWidget(c, "primary.hover", a), paletteWidget(c, "primary.pressed", a), paletteWidget(c, "primary.text", a)

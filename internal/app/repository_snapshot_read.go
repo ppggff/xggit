@@ -71,8 +71,8 @@ func (a *App) readRepositorySnapshot(location string) {
 			a.publishRepositorySnapshotRead(v, prepared, nil)
 		}, nil
 	})
-	v.generation = a.openJob.seq
-	a.openJob.onResult = func(err error) {
+	v.generation = a.openJob.Seq
+	a.openJob.OnResult = func(err error) {
 		if err != nil {
 			a.publishRepositorySnapshotRead(v, historyread.Repository{}, err)
 		}
@@ -80,7 +80,7 @@ func (a *App) readRepositorySnapshot(location string) {
 }
 
 func (a *App) repositorySnapshotReadCurrent(v *repositorySnapshotRead) bool {
-	if v == nil || v.generation == 0 || a.closing || v.generation != a.openJob.seq || a.catalog.store != v.store || a.commands.active != nil || a.commands.activeTask != nil || a.taskBinding != v.resources.binding {
+	if v == nil || v.generation == 0 || a.closing || v.generation != a.openJob.Seq || a.catalog.store != v.store || a.commands.active != nil || a.commands.activeTask != nil || a.taskBinding != v.resources.binding {
 		return false
 	}
 	if v.ref.SourceID != "" && (a.catalog.store == nil || catalogActivationSourceKey(a.catalog.store.Snapshot(), v.ref) != v.sourceKey) {
@@ -91,8 +91,8 @@ func (a *App) repositorySnapshotReadCurrent(v *repositorySnapshotRead) bool {
 
 func (a *App) publishRepositorySnapshotRead(v *repositorySnapshotRead, result historyread.Repository, readErr error) bool {
 	if !a.repositorySnapshotReadCurrent(v) {
-		if v != nil && v.generation == a.openJob.seq {
-			a.openJob.result, a.openJob.completed = "canceled", false
+		if v != nil && v.generation == a.openJob.Seq {
+			a.openJob.Result, a.openJob.Completed = "canceled", false
 		}
 		return false
 	}
@@ -104,13 +104,13 @@ func (a *App) publishRepositorySnapshotRead(v *repositorySnapshotRead, result hi
 			previous := a.current()
 			activate := !a.startupNavigated && a.navigationFocus() == v.focus && previous == v.foreground && (previous == nil || previous.current() == v.page)
 			a.addUnavailable(*v.saved, readErr, activate)
-			a.openJob.err = ""
+			a.openJob.Err = ""
 		}
 		return false
 	}
 	if v.resources.binding == nil || result.Repo == nil || result.Location != v.location || v.expected != "" && result.Repo.Identity() != v.expected {
-		a.openJob.err = "仓库恢复结果与原目标不匹配"
-		a.openJob.result, a.openJob.completed = "failed", false
+		a.openJob.Err = "仓库恢复结果与原目标不匹配"
+		a.openJob.Result, a.openJob.Completed = "failed", false
 		return false
 	}
 	r := result.Repo

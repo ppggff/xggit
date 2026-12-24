@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
@@ -63,7 +64,7 @@ func readingValue(p *page) readingSummary {
 	}
 	return v
 }
-func prepareReadingTransition(id string, args uiCommandArgs, p *page) (*readingTransitionIntent, error) {
+func prepareReadingTransition(id string, args cmdexec.Args, p *page) (*readingTransitionIntent, error) {
 	if id != "detail.mode" && id != "file.side" {
 		return nil, nil
 	}

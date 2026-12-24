@@ -1,15 +1,10 @@
 package app
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
-	"reflect"
-	"slices"
-	"sync"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
-	"xggit/internal/gitread"
 	"xggit/internal/operation"
 )
 
@@ -42,108 +37,7 @@ type UICommandRequest struct {
 
 	automaticUpdate bool
 }
-type UICommandResult struct {
-	ParentRequestID string                `json:"parentRequestId,omitempty"`
-	RootRequestID   string                `json:"rootRequestId,omitempty"`
-	StepID          string                `json:"stepId,omitempty"`
-	Target          *cmdkernel.Target     `json:"target,omitempty"`
-	Receipts        []cmdkernel.Receipt   `json:"receipts,omitempty"`
-	CommittedToken  *cmdkernel.StateToken `json:"committedToken,omitempty"`
-	OriginContext   UICommandContext      `json:"originContext"`
-	OmittedTasks    int                   `json:"omittedTasks,omitempty"`
-	Version         int                   `json:"version"`
-	RequestID       string                `json:"requestId"`
-	CommandID       string                `json:"commandId"`
-	Status          string                `json:"status"`
-	BeforeToken     cmdkernel.StateToken  `json:"before"`
-	AfterToken      cmdkernel.StateToken  `json:"after"`
-	ActionID        string                `json:"actionId,omitempty"`
-	Tasks           []UICommandTaskState  `json:"tasks,omitempty"`
-	Error           *cmdkernel.Error      `json:"error,omitempty"`
-	Data            any                   `json:"data,omitempty"`
-}
 
-// OriginContext describes the UI at admission, not a normalized command target.
-// Actual read locations/bindings are captured independently per task.
-type UICommandContext struct {
-	SourceID   string `json:"sourceId,omitempty"`
-	Repository string `json:"repository,omitempty"`
-	Worktree   string `json:"worktree,omitempty"`
-	PageID     string `json:"pageId,omitempty"`
-}
-type UICommandTaskState struct {
-	ReusedExecutionID string               `json:"reusedExecutionId,omitempty"`
-	ExecutionID       string               `json:"executionId,omitempty"`
-	ExecutionTaskID   uint64               `json:"executionTaskId,omitempty"`
-	SourceID          string               `json:"sourceId,omitempty"`
-	Location          string               `json:"location,omitempty"`
-	Binding           *gitread.BindingInfo `json:"executionBinding,omitempty"`
-	Run               string               `json:"run,omitempty"`
-	ID                uint64               `json:"id,omitempty"`
-	Kind              string               `json:"kind"`
-	Generation        uint64               `json:"generation"`
-	Status            string               `json:"status"`
-}
-
-// uiCommandExecution is one invocation of a command. It names no feature: the
-// prepared target and what coordinators keep with it are looked up by type.
-type uiCommandExecution struct {
-	// intent is the prepared target of the command, a pointer to its feature's
-	// own type. Pages reach this type through their jobs, so it must not name App.
-	intent   any
-	attached []any // One value of each type, kept until detached.
-	// A non-nil queue delivers this command's reads on its calling goroutine
-	// when neither a window nor an owner-thread dispatcher is present.
-	localReadCompletions []func()
-	operationKind        string // Semantic purpose of this formal invocation; independent of recording.
-	observation          bool   // A sequence query result can be inspected but owns no business task.
-	admission            uint64
-	dismissSource        bool // The panel that submitted this command closes once it is accepted.
-	applicationControl   bool // Panel dismissal cannot cancel workspace Undo/read work.
-	result               UICommandResult
-	kernel               *cmdkernel.Execution
-}
-
-func (e *uiCommandExecution) typed() bool { return e.intent != nil }
-
-// attach keeps v, a pointer, with the execution in place of a value of its type.
-func (e *uiCommandExecution) attach(v any) {
-	for i, old := range e.attached {
-		if reflect.TypeOf(old) == reflect.TypeOf(v) {
-			e.attached[i] = v
-			return
-		}
-	}
-	e.attached = append(e.attached, v)
-}
-
-// valueOf returns the T an execution was prepared with or was given, if any.
-func valueOf[T any](e *uiCommandExecution) *T {
-	if v, ok := e.intent.(*T); ok {
-		return v
-	}
-	for _, v := range e.attached {
-		if v, ok := v.(*T); ok {
-			return v
-		}
-	}
-	return nil
-}
-
-func detachValue[T any](e *uiCommandExecution) {
-	e.attached = slices.DeleteFunc(e.attached, func(v any) bool { _, ok := v.(*T); return ok })
-}
-
-type uiCommandTask struct {
-	slot       *job
-	generation uint64
-	kernel     *cmdkernel.Task
-	override   string
-	kind       string
-	execution  *uiCommandExecution
-	index      int
-	done       bool
-}
 type uiCommandRuntime struct {
 	admission   uint64 // Current run only; orders actual execution admission, never restored.
 	sequences   sequenceRuntime
@@ -153,159 +47,17 @@ type uiCommandRuntime struct {
 	revision    uint64
 	fingerprint [32]byte
 	initialized bool
-	active      *uiCommandExecution
-	activeTask  *uiCommandTask
-	executions  map[string]*uiCommandExecution
+	active      *cmdexec.Execution
+	activeTask  *cmdexec.Task
+	executions  map[string]*cmdexec.Execution
 	order       []string
 	panel       uiCommandPanel
 }
-type uiCommandArgs struct {
-	domainRaw       json.RawMessage
-	automaticUpdate bool
-	TreeChanges     []directoryChange       `json:"treeChanges,omitempty"`
-	ColumnOrder     []string                `json:"columnOrder,omitempty"`
-	ColumnWidths    []historyColumnWidth    `json:"columnWidths,omitempty"`
-	Folds           string                  `json:"folds,omitempty"`
-	TaskToken       string                  `json:"taskToken,omitempty"`
-	Run             string                  `json:"run,omitempty"`
-	ContentRead     *bool                   `json:"contentRead,omitempty"`
-	Input           string                  `json:"input,omitempty"`
-	Step            string                  `json:"step,omitempty"`
-	Binding         string                  `json:"binding,omitempty"`
-	Fields          []commandFormField      `json:"fields,omitempty"`
-	Format          string                  `json:"format,omitempty"`
-	FoldersFirst    *bool                   `json:"foldersFirst,omitempty"`
-	StarredFirst    *bool                   `json:"starredFirst,omitempty"`
-	Reset           *bool                   `json:"reset,omitempty"`
-	Columns         string                  `json:"columns,omitempty"`
-	WrapEditor      string                  `json:"wrapEditor,omitempty"`
-	Wrap            *bool                   `json:"wrap,omitempty"`
-	Value           string                  `json:"value,omitempty"`
-	OnlyFile        *bool                   `json:"onlyFile,omitempty"`
-	Follow          *bool                   `json:"follow,omitempty"`
-	Reveal          *bool                   `json:"reveal,omitempty"`
-	Side            string                  `json:"side,omitempty"`
-	Part            string                  `json:"part,omitempty"`
-	Parent          string                  `json:"parent,omitempty"`
-	IgnoreSpace     *bool                   `json:"ignoreSpace,omitempty"`
-	Job             string                  `json:"job,omitempty"`
-	Generation      string                  `json:"generation,omitempty"`
-	Recursive       *bool                   `json:"recursive,omitempty"`
-	Worktree        string                  `json:"worktree,omitempty"`
-	Commits         []string                `json:"commits,omitempty"`
-	Ranges          []historySelectionRange `json:"ranges,omitempty"`
-	First           string                  `json:"first,omitempty"`
-	Last            string                  `json:"last,omitempty"`
-	Cursor          string                  `json:"cursor,omitempty"`
-	ProjectionToken string                  `json:"projectionToken,omitempty"`
-	SelectionToken  string                  `json:"selectionToken,omitempty"`
-	Count           string                  `json:"count,omitempty"`
-	Source          string                  `json:"source,omitempty"`
-	Result          string                  `json:"result,omitempty"`
-	Level           string                  `json:"level,omitempty"`
-	Operation       string                  `json:"operation,omitempty"`
-	Task            string                  `json:"task,omitempty"`
-	Action          string                  `json:"action,omitempty"`
-	Section         string                  `json:"section,omitempty"`
-	Scope           string                  `json:"scope,omitempty"`
-	Enabled         *bool                   `json:"enabled,omitempty"`
-	CaseSensitive   *bool                   `json:"caseSensitive,omitempty"`
-	WholeWord       *bool                   `json:"wholeWord,omitempty"`
-	InSelection     *bool                   `json:"inSelection,omitempty"`
-	Connection      string                  `json:"connection,omitempty"`
-	Execution       string                  `json:"execution,omitempty"`
-	Favorite        *bool                   `json:"favorite,omitempty"`
-	Open            *bool                   `json:"open,omitempty"`
-	Sort            string                  `json:"sort,omitempty"`
-	present         map[string]bool
-	Line            string  `json:"line,omitempty"`
-	Mode            string  `json:"mode,omitempty"`
-	ModifiedOnly    *bool   `json:"modifiedOnly,omitempty"`
-	Group           string  `json:"group,omitempty"`
-	Name            string  `json:"name,omitempty"`
-	Role            string  `json:"role,omitempty"`
-	Color           string  `json:"color,omitempty"`
-	Host            string  `json:"host,omitempty"`
-	User            string  `json:"user,omitempty"`
-	Port            string  `json:"port,omitempty"`
-	Git             string  `json:"git,omitempty"`
-	Python          string  `json:"python,omitempty"`
-	Adapter         string  `json:"adapter,omitempty"`
-	Executable      *string `json:"executable,omitempty"`
-	Context         string  `json:"context,omitempty"`
-	Category        string  `json:"category,omitempty"`
-	Region          string  `json:"region,omitempty"`
-	Edge            string  `json:"edge,omitempty"`
-	Direction       string  `json:"direction,omitempty"`
-	TabWidth        string  `json:"tabWidth,omitempty"`
-	Whitespace      *bool   `json:"whitespace,omitempty"`
-	RequestID       string  `json:"requestId,omitempty"`
-	Repository      string  `json:"repository,omitempty"`
-	Page            string  `json:"page,omitempty"`
-	Target          string  `json:"target,omitempty"`
-	Join            string  `json:"join,omitempty"`
-	Path            string  `json:"path,omitempty"`
-	Revision        string  `json:"revision,omitempty"`
-	Kind            string  `json:"kind,omitempty"`
-	Query           *string `json:"query,omitempty"`
-	Panel           string  `json:"panel,omitempty"`
-	Tree            string  `json:"tree,omitempty"`
-	Visible         *bool   `json:"visible,omitempty"`
-	Expanded        *bool   `json:"expanded,omitempty"`
-	Regexp          *bool   `json:"regexp,omitempty"`
-	Since           string  `json:"since,omitempty"`
-	Until           string  `json:"until,omitempty"`
+
+func (a *App) invokeCommand(id, source string, args cmdexec.Args) cmdexec.Result {
+	return a.invokeRawCommand(id, source, cmdexec.EncodeArgs(args))
 }
-
-func uiBool(v bool) *bool     { return &v }
-func uiText(v string) *string { return &v }
-
-// Only the struct storage is pooled. Callers own the encoded JSON.
-type commandArgumentBuffer struct {
-	uiCommandArgs
-	Line string `json:"line"`
-}
-
-var argumentBuffers = sync.Pool{New: func() any { return new(commandArgumentBuffer) }}
-
-func commandArguments(v uiCommandArgs) json.RawMessage {
-	data, _ := encodeCommandArguments(v, false)
-	return data
-}
-
-func controlArguments(v uiCommandArgs) (json.RawMessage, string) {
-	return encodeCommandArguments(v, true)
-}
-
-func encodeCommandArguments(v uiCommandArgs, control bool) (json.RawMessage, string) {
-	buf := argumentBuffers.Get().(*commandArgumentBuffer)
-	buf.uiCommandArgs = v
-	var data []byte
-	var key string
-	if v.Line == "" && v.present["line"] {
-		// Clearing the mounted Go To field sends an explicit empty line.
-		// Control keys still hash the ordinary encoding with line omitted.
-		data, _ = json.Marshal(buf)
-		if control {
-			key = cmdkernel.Key(&buf.uiCommandArgs)
-		}
-	} else {
-		data, _ = json.Marshal(&buf.uiCommandArgs)
-		if control {
-			sum := sha256.Sum256(data)
-			key = hex.EncodeToString(sum[:])
-		}
-	}
-	// Do not retain a page, draft, selection, or connection argument between calls.
-	*buf = commandArgumentBuffer{}
-	argumentBuffers.Put(buf)
-	return data, key
-}
-
-func (a *App) invokeCommand(id, source string, args uiCommandArgs) UICommandResult {
-	return a.invokeRawCommand(id, source, commandArguments(args))
-}
-func (a *App) invokeRawCommand(id, source string, args json.RawMessage) UICommandResult {
+func (a *App) invokeRawCommand(id, source string, args json.RawMessage) cmdexec.Result {
 	result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: id, Arguments: args, Source: source})
 	if result.Error != nil {
 		a.error = result.Error.Message

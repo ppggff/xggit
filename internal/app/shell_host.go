@@ -5,6 +5,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"strconv"
 	"time"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/navigationui"
 	"xggit/internal/shellui"
@@ -71,7 +72,7 @@ func (a *App) projectShellStatus(c *ui.Context) shellStatusFrame {
 	}
 	v.Collapse = tr(c, "收起通知")
 	historyAction := func(key, mode, label string) shellview.Control {
-		f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: "notification.history", Arguments: commandArguments(uiCommandArgs{Mode: mode, ProjectionToken: a.noticeHistoryToken()}), Source: "button"}
+		f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: "notification.history", Arguments: cmdexec.EncodeArgs(cmdexec.Args{Mode: mode, ProjectionToken: a.noticeHistoryToken()}), Source: "button"}
 		return shellview.Control{Key: key, Label: label}
 	}
 	if unread > 0 {
@@ -82,7 +83,7 @@ func (a *App) projectShellStatus(c *ui.Context) shellStatusFrame {
 	}
 	copyNotice := func(entry notificationRecord, key string) shellview.Control {
 		label := tr(c, "复制通知内容")
-		f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: "clipboard.copy", Arguments: commandArguments(uiCommandArgs{Kind: "notification", Target: entry.ID}), Source: "button"}
+		f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: "clipboard.copy", Arguments: cmdexec.EncodeArgs(cmdexec.Args{Kind: "notification", Target: entry.ID}), Source: "button"}
 		return shellview.Control{Key: key, Label: label, Tooltip: label, Color: paletteIcon(c, "copy", a)}
 	}
 	updateAction := func(entry notificationRecord) shellview.Control {
@@ -120,7 +121,7 @@ func (a *App) projectShellStatus(c *ui.Context) shellStatusFrame {
 			label, panel = tr(c, "关闭导出提示"), "export-notice"
 		}
 		v.Close = shellview.Control{Key: "close-notice", Label: label, Tooltip: label, Color: paletteIcon(c, "close", a)}
-		f.requests[v.Close.Key] = UICommandRequest{Version: UICommandSchema, ID: "panel.close", Arguments: commandArguments(uiCommandArgs{Panel: panel, ProjectionToken: active.ID}), Source: "button"}
+		f.requests[v.Close.Key] = UICommandRequest{Version: UICommandSchema, ID: "panel.close", Arguments: cmdexec.EncodeArgs(cmdexec.Args{Panel: panel, ProjectionToken: active.ID}), Source: "button"}
 	}
 	f.model = v
 	return f
@@ -174,7 +175,7 @@ func (a *App) shellLayoutToken() string {
 	if s := a.current(); s != nil {
 		owner = fmt.Sprintf("%p:%d:%t:%s", s, s.commandEpoch, s.unavailable != nil, s.unavailableError)
 	}
-	return cmdkernel.Key([]any{a.shellScene(), owner, a.prefs.Sidebar, a.sidebarHidden(), a.openJob.seq, a.openJob.busy})
+	return cmdkernel.Key([]any{a.shellScene(), owner, a.prefs.Sidebar, a.sidebarHidden(), a.openJob.Seq, a.openJob.Busy})
 }
 func (a *App) projectShellLayout(c *ui.Context) shellLayoutFrame {
 	f := shellLayoutFrame{owner: a.current(), scene: a.shellScene(), token: a.shellLayoutToken(), requests: map[string]UICommandRequest{}}
@@ -185,9 +186,9 @@ func (a *App) projectShellLayout(c *ui.Context) shellLayoutFrame {
 		v.Hint = tr(c, "检查仓库是否仍在原位置，以及当前连接是否可用。")
 		v.Path = s.repo.Path
 		v.Error = s.unavailableError
-		v.Retry = shellview.Control{Key: "retry", Label: tr(c, "重试"), Disabled: a.openJob.busy}
+		v.Retry = shellview.Control{Key: "retry", Label: tr(c, "重试"), Disabled: a.openJob.Busy}
 		if !v.Retry.Disabled {
-			f.requests["retry"] = UICommandRequest{Version: UICommandSchema, ID: "repo.open", Arguments: commandArguments(uiCommandArgs{Path: s.repo.Location()}), Source: "button"}
+			f.requests["retry"] = UICommandRequest{Version: UICommandSchema, ID: "repo.open", Arguments: cmdexec.EncodeArgs(cmdexec.Args{Path: s.repo.Location()}), Source: "button"}
 		}
 	}
 	f.model = v
@@ -206,7 +207,7 @@ func (a *App) consumeShellLayout(f shellLayoutFrame, report shellui.Report) erro
 			if !validHistoryCoordinate(float64(action.Size)) || action.Size < 100 || action.Size > 10000 || f.owner == nil || f.model.Unavailable || f.model.SidebarHidden {
 				return fmt.Errorf("无效侧栏布局候选")
 			}
-			request = UICommandRequest{Version: UICommandSchema, ID: "layout.resize", Arguments: commandArguments(uiCommandArgs{Panel: "sidebar", Value: strconv.FormatFloat(float64(action.Size), 'f', -1, 32)}), Source: "button"}
+			request = UICommandRequest{Version: UICommandSchema, ID: "layout.resize", Arguments: cmdexec.EncodeArgs(cmdexec.Args{Panel: "sidebar", Value: strconv.FormatFloat(float64(action.Size), 'f', -1, 32)}), Source: "button"}
 		} else {
 			var ok bool
 			request, ok = f.requests[action.Key]

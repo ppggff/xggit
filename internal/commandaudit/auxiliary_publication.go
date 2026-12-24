@@ -43,20 +43,20 @@ func auxiliaryPublicationSource(r *Report, rel string, file *ast.File) {
 		if !ok || !slices.Contains([]string{"publishAuxiliary", "coordinatePanelClose"}, fn.Name.Name) {
 			continue
 		}
-		if rel != "internal/app/auxiliary_commands.go" || fn.Type.Params == nil || len(fn.Type.Params.List) != 2 || nodePublicationText(fn.Type.Params.List[0].Type) != "*uiCommandExecution" {
+		if rel != "internal/app/auxiliary_commands.go" || fn.Type.Params == nil || len(fn.Type.Params.List) != 2 || nodePublicationText(fn.Type.Params.List[0].Type) != "*cmdexec.Execution" {
 			r.Violations = append(r.Violations, "auxiliary publication loses typed execution: "+rel)
 		}
 		if fn.Name.Name == "publishAuxiliary" && !auxiliaryRootGuard(fn.Body) {
 			r.Violations = append(r.Violations, "auxiliary publication lacks admission guard before callbacks: "+rel)
 		}
-		allowed := []string{"a.resolveAuxiliary", "a.publishAuxiliary", "e.fail", "err.Error"}
+		allowed := []string{"a.resolveAuxiliary", "a.publishAuxiliary", "e.Fail", "err.Error"}
 		if fn.Name.Name == "publishAuxiliary" {
-			allowed = []string{"fmt.Errorf", "e.kernel.Running", "a.applyDiagnosticConsole", "a.applyCatalogPanel", "v.validate", "v.persist", "e.kernel.CommitGuard", "v.swap", "a.uiStateToken"}
+			allowed = []string{"fmt.Errorf", "e.Kernel.Running", "a.applyDiagnosticConsole", "a.applyCatalogPanel", "v.validate", "v.persist", "e.Kernel.CommitGuard", "v.swap", "a.uiStateToken"}
 		}
 		guardedSwap := map[*ast.CallExpr]bool{}
 		ast.Inspect(fn.Body, func(n ast.Node) bool {
 			call, ok := n.(*ast.CallExpr)
-			if !ok || nodePublicationText(call.Fun) != "e.kernel.CommitGuard" || len(call.Args) != 4 {
+			if !ok || nodePublicationText(call.Fun) != "e.Kernel.CommitGuard" || len(call.Args) != 4 {
 				return true
 			}
 			if body, ok := call.Args[3].(*ast.FuncLit); ok {
@@ -131,7 +131,7 @@ func auxiliaryRootGuard(body *ast.BlockStmt) bool {
 		terms[nodePublicationText(expr)] = true
 	}
 	collect(guard.Cond)
-	for _, required := range []string{"e == nil", "e.kernel == nil", "v == nil", "a.closing", "!e.kernel.Running()", "e.result.RequestID != e.kernel.Result.ExecutionID", "e.result.CommandID != e.kernel.Result.CommandID"} {
+	for _, required := range []string{"e == nil", "e.Kernel == nil", "v == nil", "a.closing", "!e.Kernel.Running()", "e.Result.RequestID != e.Kernel.Result.ExecutionID", "e.Result.CommandID != e.Kernel.Result.CommandID"} {
 		if !terms[required] {
 			return false
 		}

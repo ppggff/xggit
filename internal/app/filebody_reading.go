@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/filebodyui"
 	"xggit/internal/filebodyview"
@@ -91,7 +92,7 @@ func (p *page) installBodyComponentPose(report filebodyui.Report) {
 		p.body.Install(p.mergeBodyPose(p.body.Reading(), report))
 	}
 }
-func (a *App) capturePageBodyReading(args uiCommandArgs) error {
+func (a *App) capturePageBodyReading(args cmdexec.Args) error {
 	owner, p, err := a.commandOwnerPage(args, func(p *page) bool { return contentAvailable(p) || p.kind == "artifact" && p.hasSource() })
 	if err != nil {
 		return err

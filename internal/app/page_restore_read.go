@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
@@ -18,8 +19,8 @@ type pageRestoreRead struct {
 	generation uint64
 	resources  taskResources
 	request    historyread.RestoreRequest
-	execution  *uiCommandExecution
-	task       *uiCommandTask
+	execution  *cmdexec.Execution
+	task       *cmdexec.Task
 	// Set only by the accepted identity installation; retained until this
 	// callback starts its concrete content continuation, then the plan expires.
 	installedRepo *gitread.Repo
@@ -61,11 +62,11 @@ func (a *App) readRestoredPage(s *session, p *page) {
 	}
 }
 
-func (a *App) restoreCommandPage(e *uiCommandExecution, parent *uiCommandTask, s *session, p *page) {
-	if e == nil || e.kernel == nil || lifecycleOf(e) == nil && undoOf(e) == nil {
+func (a *App) restoreCommandPage(e *cmdexec.Execution, parent *cmdexec.Task, s *session, p *page) {
+	if e == nil || e.Kernel == nil || lifecycleOf(e) == nil && undoOf(e) == nil {
 		a.error = "恢复读取缺少原执行合同"
-		if e != nil && e.kernel != nil {
-			e.fail("missing_restore_contract", a.error)
+		if e != nil && e.Kernel != nil {
+			e.Fail("missing_restore_contract", a.error)
 		}
 		return
 	}
@@ -73,7 +74,7 @@ func (a *App) restoreCommandPage(e *uiCommandExecution, parent *uiCommandTask, s
 		return
 	}
 	if s == nil || p == nil || !p.restorePending() {
-		e.fail("missing_restore_contract", "缺少恢复页面快照")
+		e.Fail("missing_restore_contract", "缺少恢复页面快照")
 		return
 	}
 	resources := taskResources{}
@@ -94,11 +95,11 @@ func (a *App) restoreCommandPage(e *uiCommandExecution, parent *uiCommandTask, s
 		resources.executor = resources.binding.Executor()
 	}
 	if err := a.beginPageRestore(e, parent, s, p, resources); err != nil {
-		e.fail("restore_failed", err.Error())
+		e.Fail("restore_failed", err.Error())
 	}
 }
 
-func (a *App) beginPageRestore(e *uiCommandExecution, parent *uiCommandTask, s *session, p *page, resources taskResources) error {
+func (a *App) beginPageRestore(e *cmdexec.Execution, parent *cmdexec.Task, s *session, p *page, resources taskResources) error {
 	if s == nil || s.repo == nil || p == nil {
 		return fmt.Errorf("缺少恢复页面快照")
 	}
@@ -127,7 +128,7 @@ func (a *App) beginPageRestore(e *uiCommandExecution, parent *uiCommandTask, s *
 		request.Commit = "" // The previously displayed HEAD need not still exist.
 	}
 	plan := &pageRestoreRead{owner: s, page: p, snapshot: &saved, guard: a.historyOwnerGuard(s, p), resources: resources, execution: e, request: request}
-	previous := p.historyJob.seq
+	previous := p.historyJob.Seq
 	a.runTask(e, parent, &p.historyJob, saved.Path, "restore-page", resources, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
 		result, err := historyread.Restore(ctx, request)
 		if err != nil {
@@ -146,10 +147,10 @@ func (a *App) beginPageRestore(e *uiCommandExecution, parent *uiCommandTask, s *
 			p.endPrimary(plan.generation)
 		}, nil
 	})
-	if p.historyJob.seq == previous {
+	if p.historyJob.Seq == previous {
 		return nil // Not admitted: the page keeps waiting.
 	}
-	plan.generation, plan.task = p.historyJob.seq, p.historyJob.command
+	plan.generation, plan.task = p.historyJob.Seq, p.historyJob.Command
 	p.beginPrimary(primaryTarget{saved: &saved, unverified: true}, nil)
 	return nil
 }
@@ -163,7 +164,7 @@ func (a *App) pageRestoreContextCurrent(plan *pageRestoreRead) bool {
 		return false
 	}
 	p := plan.page
-	return p.historyJob.seq == plan.generation && plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p)) && a.commands.active == plan.execution && a.commands.activeTask == plan.task && a.taskBinding == plan.resources.binding
+	return p.historyJob.Seq == plan.generation && plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p)) && a.commands.active == plan.execution && a.commands.activeTask == plan.task && a.taskBinding == plan.resources.binding
 }
 
 func (a *App) pageRestoreContinuationCurrent(plan *pageRestoreRead) bool {
@@ -179,8 +180,8 @@ func pageRestoreResultMatches(plan *pageRestoreRead, result historyread.RestoreR
 }
 
 func discardPageRestoreRead(plan *pageRestoreRead) {
-	if plan != nil && plan.page != nil && plan.page.historyJob.seq == plan.generation {
-		plan.page.historyJob.result, plan.page.historyJob.completed = "canceled", false
+	if plan != nil && plan.page != nil && plan.page.historyJob.Seq == plan.generation {
+		plan.page.historyJob.Result, plan.page.historyJob.Completed = "canceled", false
 	}
 }
 
@@ -204,8 +205,8 @@ func (a *App) publishSnapshotPageRead(plan *pageRestoreRead, result historyread.
 		return false
 	}
 	if !pageRestoreResultMatches(plan, result) {
-		plan.page.historyJob.result, plan.page.historyJob.completed = "failed", false
-		plan.page.historyJob.err = "恢复读取结果与请求不匹配"
+		plan.page.historyJob.Result, plan.page.historyJob.Completed = "failed", false
+		plan.page.historyJob.Err = "恢复读取结果与请求不匹配"
 		return false
 	}
 	a.installRestoredPageRead(plan, result)
@@ -221,17 +222,17 @@ func (a *App) publishCommandPageRestore(plan *pageRestoreRead, result historyrea
 		return false
 	}
 	if !pageRestoreResultMatches(plan, result) {
-		plan.page.historyJob.result, plan.page.historyJob.completed = "failed", false
-		plan.execution.fail("invalid_restore_result", "恢复读取结果与请求不匹配")
+		plan.page.historyJob.Result, plan.page.historyJob.Completed = "failed", false
+		plan.execution.Fail("invalid_restore_result", "恢复读取结果与请求不匹配")
 		return false
 	}
 	e, p, s := plan.execution, plan.page, plan.owner
 	before := a.lifecycleValue(s, p, p.repo, "restoring")
 	after := a.lifecycleValue(s, p, result.Repo, "restored")
-	before.Operation, after.Operation = e.result.CommandID, e.result.CommandID
+	before.Operation, after.Operation = e.Result.CommandID, e.Result.CommandID
 	guard := a.typedTaskGuard(e, &p.historyJob, plan.generation)
 	b, z := cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&before)}}, cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&after)}}
-	err := plan.task.kernel.Commit(guard, []cmdkernel.Effect{{Kind: "page.restored", Before: b, After: z}}, func() cmdkernel.StateToken {
+	err := plan.task.Kernel.Commit(guard, []cmdkernel.Effect{{Kind: "page.restored", Before: b, After: z}}, func() cmdkernel.StateToken {
 		a.installRestoredPageRead(plan, result)
 		if lifecycleOf(e) != nil {
 			lifecycleOf(e).state = after
@@ -239,7 +240,7 @@ func (a *App) publishCommandPageRestore(plan *pageRestoreRead, result historyrea
 		return a.uiStateToken()
 	})
 	if err != nil {
-		e.fail("publication_failed", err.Error())
+		e.Fail("publication_failed", err.Error())
 		return false
 	}
 	return true

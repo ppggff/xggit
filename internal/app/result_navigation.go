@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/searchread"
 )
@@ -58,7 +59,7 @@ func blameRowForLine(p *page, line string) (int, error) {
 	}
 	return -1, fmt.Errorf("该行号不在当前 Blame 中")
 }
-func searchRowForTarget(p *page, args uiCommandArgs) (int, error) {
+func searchRowForTarget(p *page, args cmdexec.Args) (int, error) {
 	if args.Path == "" && args.Line == "" {
 		if p.matchRow >= 0 && p.matchRow < len(p.matches) {
 			return p.matchRow, nil
@@ -80,7 +81,7 @@ func searchRowForTarget(p *page, args uiCommandArgs) (int, error) {
 	return -1, fmt.Errorf("此路径和行号不在当前搜索结果中")
 }
 func resultPageDisabled(s *session, p *page, id string) string {
-	if p.restoreUnfinished() || p.listTarget() != nil || p.historyJob.busy {
+	if p.restoreUnfinished() || p.listTarget() != nil || p.historyJob.Busy {
 		return "请等待读取完成"
 	}
 	if strings.HasPrefix(id, "blame.") {
@@ -109,7 +110,7 @@ func resultPageDisabled(s *session, p *page, id string) string {
 	}
 	return ""
 }
-func (a *App) validateResultCommand(id string, args uiCommandArgs) error {
+func (a *App) validateResultCommand(id string, args cmdexec.Args) error {
 	p := a.current().current()
 	switch id {
 	case "blame.select":
@@ -142,7 +143,7 @@ func (a *App) validateResultCommand(id string, args uiCommandArgs) error {
 // read between validation and page publication.
 func (a *App) openMatchedFile(v *readLifecycleIntent, hit gitread.Match) error {
 	e := a.commands.active
-	if v == nil || v.owner == nil || v.origin == nil || v.route != "search.open" || e == nil || lifecycleOf(e) != v || !e.kernel.Running() {
+	if v == nil || v.owner == nil || v.origin == nil || v.route != "search.open" || e == nil || lifecycleOf(e) != v || !e.Kernel.Running() {
 		return fmt.Errorf("missing formal search result execution")
 	}
 	p := v.origin
@@ -163,9 +164,9 @@ func (a *App) openMatchedFile(v *readLifecycleIntent, hit gitread.Match) error {
 				_, err = searchread.ContextLines(content.raw, hit)
 			}
 			if err != nil {
-				p.fileJob.err = err.Error()
-				p.fileJob.result = "content-error"
-				p.fileJob.completed = false
+				p.fileJob.Err = err.Error()
+				p.fileJob.Result = "content-error"
+				p.fileJob.Completed = false
 				a.commandContentFailure(err)
 				return
 			}
@@ -257,11 +258,11 @@ func restoreResultSelection(p *page, saved *savedPage) {
 
 func cancelResultOpen(s *session) {
 	if s != nil {
-		s.versionFilesJob.stop()
-		s.recentJob.stop()
-		s.recentJob.err = ""
+		s.versionFilesJob.Stop()
+		s.recentJob.Stop()
+		s.recentJob.Err = ""
 	}
-	if s != nil && s.current() != nil && s.current().kind == "search" && s.current().fileJob.busy {
-		s.current().fileJob.stop()
+	if s != nil && s.current() != nil && s.current().kind == "search" && s.current().fileJob.Busy {
+		s.current().fileJob.Stop()
 	}
 }

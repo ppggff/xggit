@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"xggit/internal/automation"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 )
 
@@ -281,7 +282,7 @@ func (a *App) readAutomation(req automation.Request) automation.Response {
 	}
 	return automationError("read_only")
 }
-func (a *App) resolveAutomationConfigure(args uiCommandArgs) (*auxiliaryIntent, error) {
+func (a *App) resolveAutomationConfigure(args cmdexec.Args) (*auxiliaryIntent, error) {
 	if args.Enabled == nil {
 		return nil, fmt.Errorf("请指定启用状态")
 	}

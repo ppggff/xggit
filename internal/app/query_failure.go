@@ -45,7 +45,7 @@ func beginQuery(p *page, request QueryFailure) *QueryFailure {
 }
 func trackQuery(p *page, request QueryFailure) {
 	pending := beginQuery(p, request)
-	p.historyJob.onResult = func(err error) { settleQuery(p, pending, err) }
+	p.historyJob.OnResult = func(err error) { settleQuery(p, pending, err) }
 }
 func settleQuery(p *page, pending *QueryFailure, err error) {
 	if pending == nil || p.requestedQuery != pending {
@@ -72,7 +72,7 @@ func retryQueryDisabled(p *page) string {
 		return "没有可重试的失败查询"
 	}
 	f := p.failedQuery
-	if p.historyJob.busy || p.detailJob.busy || p.fileJob.busy || p.listTarget() != nil || p.historySourcePending() {
+	if p.historyJob.Busy || p.detailJob.Busy || p.fileJob.Busy || p.listTarget() != nil || p.historySourcePending() {
 		return "请等待读取或恢复完成"
 	}
 	if f.Kind == "code" && (p.kind != "search" || f.Revision != p.sourceRev || len(p.searchSubset) > 0) || f.Kind == "history" && !hasHistory(p) {
@@ -89,7 +89,7 @@ func (a *App) retryQuery(s *session, p *page) error {
 	}
 	f := failedQuery(p)
 	if a.current() == s && s.current() == p {
-		s.locateJob.stop()
+		s.locateJob.Stop()
 	}
 	if f.Kind == "code" {
 		a.searchText(p, f.Query.Text, f.Query.Regexp, true)

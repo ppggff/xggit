@@ -8,11 +8,12 @@ import (
 	"slices"
 	"time"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/diagnostic"
 )
 
-func (a *App) validateDiagnosticTransfer(id string, args uiCommandArgs) error {
+func (a *App) validateDiagnosticTransfer(id string, args cmdexec.Args) error {
 	if a.closing {
 		return fmt.Errorf("应用正在关闭")
 	}
@@ -39,7 +40,7 @@ func (a *App) validateDiagnosticTransfer(id string, args uiCommandArgs) error {
 	return nil
 }
 
-func (a *App) resolveDiagnosticClipboard(args uiCommandArgs) (*clipboardIntent, error) {
+func (a *App) resolveDiagnosticClipboard(args cmdexec.Args) (*clipboardIntent, error) {
 	if err := a.validateDiagnosticTransfer("diagnostics.copy", args); err != nil {
 		return nil, err
 	}
@@ -58,7 +59,7 @@ func (a *App) resolveDiagnosticClipboard(args uiCommandArgs) (*clipboardIntent, 
 	return v, nil
 }
 
-func (a *App) resolveDiagnosticExport(args uiCommandArgs) (*fileExportIntent, error) {
+func (a *App) resolveDiagnosticExport(args cmdexec.Args) (*fileExportIntent, error) {
 	if err := a.validateDiagnosticTransfer("diagnostics.export", args); err != nil {
 		return nil, err
 	}
@@ -69,7 +70,7 @@ func (a *App) resolveDiagnosticExport(args uiCommandArgs) (*fileExportIntent, er
 		return nil, fmt.Errorf("日志存储不可用")
 	}
 	d := &a.diagnostic
-	v := &fileExportIntent{generation: a.exportJob.seq + 1, handoff: &exportHandoff{}}
+	v := &fileExportIntent{generation: a.exportJob.Seq + 1, handoff: &exportHandoff{}}
 	meta := &exportSummary{Kind: "diagnostics", Mode: args.Scope, Format: "txt", QueryKey: cmdkernel.Key(a.diagnosticConsoleState()), StoreRun: diagnostic.Default.Run(), Captured: d.captured.Format(time.RFC3339Nano)}
 	exportFact.Set(&v.target, meta)
 	switch args.Scope {

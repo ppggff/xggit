@@ -5,12 +5,13 @@ import (
 	"fmt"
 
 	"xggit/internal/catalogstate"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/historyread"
 	"xggit/internal/repocatalog"
 )
 
-func (a *App) resolveCatalogSourceLifecycle(id string, args uiCommandArgs) (*readLifecycleIntent, error) {
+func (a *App) resolveCatalogSourceLifecycle(id string, args cmdexec.Args) (*readLifecycleIntent, error) {
 	v, err := a.resolveCatalogSource(id, args)
 	if err != nil {
 		return nil, err
@@ -18,31 +19,31 @@ func (a *App) resolveCatalogSourceLifecycle(id string, args uiCommandArgs) (*rea
 	return &readLifecycleIntent{id: id, route: id, args: v.args, application: true, location: v.location, binding: v.binding, catalogSource: v, state: lifecycleSummary{Operation: id, Phase: "prepared", SourceID: v.target.SourceID, Location: v.location, Repository: v.expected}}, nil
 }
 
-func (a *App) catalogSourceTaskGuard(v *catalogSourceIntent, j *job, generation uint64) cmdkernel.Guard {
+func (a *App) catalogSourceTaskGuard(v *catalogSourceIntent, j *cmdexec.Slot, generation uint64) cmdkernel.Guard {
 	if a.catalogSourceValid(v) != nil || j != &a.catalog.job || generation != v.firstGeneration {
 		return invalidLifecycleGuard()
 	}
 	return cmdkernel.Guard{Requests: []cmdkernel.RequestFence{{Lane: fmt.Sprintf("catalog-source:%s:%d", v.base.EntryID, v.before.Revision), Generation: generation}}}
 }
 
-func (a *App) applyCatalogSource(e *uiCommandExecution) error {
-	if e == nil || e.kernel == nil || !e.kernel.Running() || lifecycleOf(e) == nil || lifecycleOf(e).catalogSource == nil {
+func (a *App) applyCatalogSource(e *cmdexec.Execution) error {
+	if e == nil || e.Kernel == nil || !e.Kernel.Running() || lifecycleOf(e) == nil || lifecycleOf(e).catalogSource == nil {
 		return fmt.Errorf("缺少正式来源执行合同")
 	}
 	v := lifecycleOf(e).catalogSource
-	if !catalogSourceCommand(v.id) || v.id != e.result.CommandID || v.saved || e.kernel.Binding != v.binding || v.binding == nil {
+	if !catalogSourceCommand(v.id) || v.id != e.Result.CommandID || v.saved || e.Kernel.Binding != v.binding || v.binding == nil {
 		return fmt.Errorf("来源执行合同不完整或已结算")
 	}
 	if err := a.catalogSourceValid(v); err != nil {
 		return err
 	}
 	a.catalog.fromPanel = v.fromPanel
-	e.result.Data = v.result
+	e.Result.Data = v.result
 	location, expected := v.location, v.expected
 	a.runTask(e, a.commands.activeTask, &a.catalog.job, location, "catalog-source-validate", taskResources{executor: v.binding.Executor(), binding: v.binding, sourceID: v.target.SourceID}, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
 		prepared, err := historyread.Discover(ctx, location, expected)
 		if err != nil {
-			return func() { e.fail("source_validation_failed", err.Error()) }, err
+			return func() { e.Fail("source_validation_failed", err.Error()) }, err
 		}
 		return func() {
 			if err := a.acceptCatalogSource(e, prepared); err != nil {
@@ -53,7 +54,7 @@ func (a *App) applyCatalogSource(e *uiCommandExecution) error {
 	return nil
 }
 
-func (a *App) acceptCatalogSource(e *uiCommandExecution, prepared historyread.Repository) error {
+func (a *App) acceptCatalogSource(e *cmdexec.Execution, prepared historyread.Repository) error {
 	v := lifecycleOf(e).catalogSource
 	if err := a.catalogSourceValid(v); err != nil {
 		return err
@@ -62,7 +63,7 @@ func (a *App) acceptCatalogSource(e *uiCommandExecution, prepared historyread.Re
 	after.References, after.Worktrees, after.Stashes = len(prepared.Refs), len(prepared.Worktrees), len(prepared.Stashes)
 	if !a.publishReadLifecycle(e, "repository.validated", before, after, func() {
 		v.validatedIdentity, v.result.Validated = prepared.Repo.Identity(), true
-		e.result.Data = v.result
+		e.Result.Data = v.result
 	}) {
 		return cmdkernel.ErrClosed
 	}
@@ -86,15 +87,15 @@ func (a *App) acceptCatalogSource(e *uiCommandExecution, prepared historyread.Re
 	v.installation = p
 	if p.target != nil {
 		if err := a.checkpoint(true); err != nil {
-			e.fail("workspace_save_failed", err.Error())
+			e.Fail("workspace_save_failed", err.Error())
 			return err
 		}
 		v.result.PreviousSnapshotSaved = true
-		e.result.Data = v.result
+		e.Result.Data = v.result
 		settings := a.prefs
 		settings.OpenSessions, settings.ActiveRepo = nil, ""
 		if err := a.persistPrefs(settings); err != nil {
-			e.fail("settings_save_failed", err.Error())
+			e.Fail("settings_save_failed", err.Error())
 			return err
 		}
 	}
@@ -106,18 +107,18 @@ func (a *App) acceptCatalogSource(e *uiCommandExecution, prepared historyread.Re
 	}
 	if p.target != nil {
 		if err := a.resume.store.Save(p.data); err != nil {
-			e.fail("workspace_save_failed", "来源选择已保存，页面现场保存失败："+err.Error())
+			e.Fail("workspace_save_failed", "来源选择已保存，页面现场保存失败："+err.Error())
 			return err
 		}
 		a.resume.persisted = true
 		v.result.SnapshotSaved = true
-		e.result.Data = v.result
+		e.Result.Data = v.result
 	}
 	return a.installCatalogSource(e, p)
 }
 
-func (a *App) publishCatalogSourceBinding(e *uiCommandExecution, next repocatalog.Catalog, ref repocatalog.Reference) error {
-	if e == nil || lifecycleOf(e) == nil || lifecycleOf(e).catalogSource == nil || a.commands.activeTask == nil || a.commands.activeTask.execution != e || a.commands.activeTask.slot != &a.catalog.job {
+func (a *App) publishCatalogSourceBinding(e *cmdexec.Execution, next repocatalog.Catalog, ref repocatalog.Reference) error {
+	if e == nil || lifecycleOf(e) == nil || lifecycleOf(e).catalogSource == nil || a.commands.activeTask == nil || a.commands.activeTask.Execution != e || a.commands.activeTask.Slot != &a.catalog.job {
 		return fmt.Errorf("缺少来源验证任务合同")
 	}
 	v, task := lifecycleOf(e).catalogSource, a.commands.activeTask
@@ -128,11 +129,11 @@ func (a *App) publishCatalogSourceBinding(e *uiCommandExecution, next repocatalo
 	if err != nil || actual != ref || ref.EntryID != v.base.EntryID || !v.result.Validated || source.CanonicalIdentity != v.validatedIdentity || catalogSourceChoiceKey(next, ref) == "" {
 		return fmt.Errorf("来源绑定缺少确切验证及选择合同")
 	}
-	g := a.catalogSourceTaskGuard(v, task.slot, task.generation)
+	g := a.catalogSourceTaskGuard(v, task.Slot, task.Generation)
 	changed := cmdkernel.Key(v.before) != cmdkernel.Key(next)
 	if changed {
 		if err := v.store.Update(v.before.Revision, nil, func(c *repocatalog.Catalog) error { *c = next.Clone(); return nil }); err != nil {
-			e.fail("catalog_save_failed", err.Error())
+			e.Fail("catalog_save_failed", err.Error())
 			return err
 		}
 	}
@@ -140,7 +141,7 @@ func (a *App) publishCatalogSourceBinding(e *uiCommandExecution, next repocatalo
 	swap := func() cmdkernel.StateToken {
 		v.target, v.saved, v.choiceKey = ref, true, catalogSourceChoiceKey(current, ref)
 		v.result.SourceID, v.result.CatalogSaved = ref.SourceID, changed
-		e.result.Data = v.result
+		e.Result.Data = v.result
 		a.syncCatalogNames()
 		return a.uiStateToken()
 	}
@@ -149,7 +150,7 @@ func (a *App) publishCatalogSourceBinding(e *uiCommandExecution, next repocatalo
 		return nil
 	}
 	b, z := catalogClosureTarget(v.before, v.base, v.id, "registered"), catalogClosureTarget(current, ref, v.id, "saved")
-	return task.kernel.Commit(g, []cmdkernel.Effect{{Kind: "catalog.source.bound", Before: b, After: z}}, swap)
+	return task.Kernel.Commit(g, []cmdkernel.Effect{{Kind: "catalog.source.bound", Before: b, After: z}}, swap)
 }
 
 func (a *App) prepareCatalogSourcePanel(v *catalogSourceIntent, p *catalogSourceInstallation) error {
@@ -189,13 +190,13 @@ func (a *App) prepareCatalogSourcePanel(v *catalogSourceIntent, p *catalogSource
 	return err
 }
 
-func (a *App) installCatalogSource(e *uiCommandExecution, p *catalogSourceInstallation) error {
+func (a *App) installCatalogSource(e *cmdexec.Execution, p *catalogSourceInstallation) error {
 	v := lifecycleOf(e).catalogSource
 	if err := a.catalogSourceValid(v); err != nil {
 		return err
 	}
 	task := a.commands.activeTask
-	if task == nil || task.execution != e || task.slot != &a.catalog.job || p == nil {
+	if task == nil || task.Execution != e || task.Slot != &a.catalog.job || p == nil {
 		return fmt.Errorf("缺少来源快照安装任务合同")
 	}
 	effects := []cmdkernel.Effect{}
@@ -226,8 +227,8 @@ func (a *App) installCatalogSource(e *uiCommandExecution, p *catalogSourceInstal
 			effects = append(effects, cmdkernel.Effect{Kind: "repository.closed", Before: cmdkernel.Target{Facts: cmdkernel.Facts{lifecycleFact.Of(&before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{lifecycleFact.Of(&after)}}})
 		}
 		if p.reused {
-			for _, j := range []*job{&p.page.historyJob, &p.page.detailJob, &p.page.fileJob, &p.page.treeJob, &p.page.searchReading.job} {
-				j.stop()
+			for _, j := range []*cmdexec.Slot{&p.page.historyJob, &p.page.detailJob, &p.page.fileJob, &p.page.treeJob, &p.page.searchReading.job} {
+				j.Stop()
 			}
 		}
 	}
@@ -262,12 +263,12 @@ func (a *App) installCatalogSource(e *uiCommandExecution, p *catalogSourceInstal
 			a.catalog.panel.State, a.catalog.panel.Drafts, a.catalog.panelEpoch = p.panelState, p.drafts, p.panelAfter.Session
 			a.installCatalogInputRenames(p.renames)
 		}
-		e.result.Data = v.result
+		e.Result.Data = v.result
 		a.syncCatalogNames()
 		return a.uiStateToken()
 	}
 	if len(effects) > 0 {
-		if err := task.kernel.Commit(task.kernel.Guard, effects, swap); err != nil {
+		if err := task.Kernel.Commit(task.Kernel.Guard, effects, swap); err != nil {
 			return err
 		}
 	} else {
@@ -284,7 +285,7 @@ func (a *App) installCatalogSource(e *uiCommandExecution, p *catalogSourceInstal
 	return a.beginCatalogReloadReading(e, reading, reading.targets[0])
 }
 
-func (a *App) coordinateCatalogSource(e *uiCommandExecution) {
+func (a *App) coordinateCatalogSource(e *cmdexec.Execution) {
 	if lifecycleOf(e) == nil || lifecycleOf(e).catalogSource == nil {
 		return
 	}
@@ -292,5 +293,5 @@ func (a *App) coordinateCatalogSource(e *uiCommandExecution) {
 	if reading := lifecycleOf(e).catalogReload; reading != nil {
 		v.result.ReadingReady = len(reading.targets) > 0 && reading.completed == len(reading.targets)
 	}
-	e.result.Data = v.result
+	e.Result.Data = v.result
 }

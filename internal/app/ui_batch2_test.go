@@ -7,6 +7,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/historyui"
 	"xggit/internal/settingsview"
 	"xggit/internal/shellui"
@@ -15,7 +16,7 @@ import (
 func TestQuickThemeSystemRestoreAndPreviewIsolation(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	a.refreshTheme()
-	themeRun(t, a, "theme.select", uiCommandArgs{Target: "system"})
+	themeRun(t, a, "theme.select", cmdexec.Args{Target: "system"})
 	for _, dark := range []bool{true, false} {
 		a.systemDark = dark
 		a.refreshTheme()
@@ -30,17 +31,17 @@ func TestQuickThemeSystemRestoreAndPreviewIsolation(t *testing.T) {
 	if b.prefs.Theme != "system" || !b.theme.Dark {
 		t.Fatal("system setting did not survive load")
 	}
-	themeRun(t, a, "theme.editor", uiCommandArgs{Target: "accent-dark"})
-	themeRun(t, a, "theme.edit", uiCommandArgs{Name: "Unsubmitted", Role: "ui.Background", Color: "#123456"})
+	themeRun(t, a, "theme.editor", cmdexec.Args{Target: "accent-dark"})
+	themeRun(t, a, "theme.edit", cmdexec.Args{Name: "Unsubmitted", Role: "ui.Background", Color: "#123456"})
 	draft := a.themeEditor
 	color := a.theme.Background
-	themeRun(t, a, "theme.select", uiCommandArgs{Target: "macos-light"})
+	themeRun(t, a, "theme.select", cmdexec.Args{Target: "macos-light"})
 	a.systemDark = false
 	a.refreshTheme()
 	if !reflect.DeepEqual(draft, a.themeEditor) || a.theme.Background != color {
 		t.Fatal("quick theme or appearance destroyed preview/draft")
 	}
-	themeRun(t, a, "theme.cancel", uiCommandArgs{})
+	themeRun(t, a, "theme.cancel", cmdexec.Args{})
 	if a.theme.Dark || a.prefs.Theme != "macos-light" {
 		t.Fatal("ending preview did not show chosen theme")
 	}
@@ -116,7 +117,7 @@ func TestQuickThemeMenuMatchesSettingsCatalog(t *testing.T) {
 			continue
 		}
 		request := header.requests[item.Control.Key]
-		var args uiCommandArgs
+		var args cmdexec.Args
 		if err := json.Unmarshal(request.Arguments, &args); err != nil {
 			t.Fatal(err)
 		}
@@ -170,7 +171,7 @@ func TestDiffQuickColumnsUseCommandAndDiffOnly(t *testing.T) {
 
 func TestHistoryRegexpIconAndToggleRemainVisible(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "history.search", uiCommandArgs{Query: uiText(""), Kind: "message"})
+	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text(""), Kind: "message"})
 	r := historyui.New()
 	tt := ui.NewTester(func(c *ui.Context) {
 		f := a.projectHistory(c, a.current(), p)

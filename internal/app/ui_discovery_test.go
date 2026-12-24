@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 	"xggit/internal/gitread"
 )
@@ -19,7 +20,7 @@ func TestDiscoverySettingsTextAndKeyboard(t *testing.T) {
 		{"新页显示", "showWhitespace", false}, {"显示不可见字符", "showWhitespace", false}, {"保留天数", "logDays", false},
 	} {
 		a, _, _ := operationFixture(t)
-		auxiliaryRun(t, a, "settings.open", uiCommandArgs{})
+		auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
 		tt := ui.NewTester(a.managementView, 684, 465)
 		if err := tt.Click("搜索设置项"); err != nil {
 			t.Fatal(err)
@@ -39,7 +40,7 @@ func TestDiscoverySettingsTextAndKeyboard(t *testing.T) {
 }
 func TestDiscoverySettingsEscape(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	auxiliaryRun(t, a, "settings.open", uiCommandArgs{})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
 	tt := ui.NewTester(a.managementView, 684, 465)
 	if err := tt.Click("搜索设置项"); err != nil {
 		t.Fatal(err)
@@ -59,7 +60,7 @@ func TestDiscoverySettingsEscape(t *testing.T) {
 }
 func TestDiscoveryShortCategoryLists(t *testing.T) {
 	a := sidebarFixture(t)
-	auxiliaryRun(t, a, "navigation.open", uiCommandArgs{})
+	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
 	tt := ui.NewTester(a.paletteView, 545, 325)
 	if err := tt.Click("快速跳转输入"); err != nil {
 		t.Fatal(err)
@@ -217,7 +218,7 @@ func TestDiscoveryReferenceFocus(t *testing.T) {
 }
 func TestDiscoveryInlineDraftUsesSpace(t *testing.T) {
 	a, p, wait := collaborationFixture(t)
-	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
+	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
 	anchor, err := collaborationLineAnchor(p, "new", 1, 1)
 	if err != nil {
 		t.Fatal(err)
@@ -243,10 +244,10 @@ func TestDiscoveryInlineDraftUsesSpace(t *testing.T) {
 
 func TestDiscoveryEmptyFocusCue(t *testing.T) {
 	a, _, p, tt := keyboardFixture(t)
-	themeRun(t, a, "ui.focus", uiCommandArgs{Page: p.id, Target: "sidebar"})
+	themeRun(t, a, "ui.focus", cmdexec.Args{Page: p.id, Target: "sidebar"})
 	settleKeyboard(tt)
 	side := append([]byte(nil), tt.Image().Pix...)
-	themeRun(t, a, "ui.focus", uiCommandArgs{Page: p.id, Target: "history"})
+	themeRun(t, a, "ui.focus", cmdexec.Args{Page: p.id, Target: "history"})
 	settleKeyboard(tt)
 	if a.UIState().Focus.Region != "history" || bytes.Equal(side, tt.Image().Pix) {
 		t.Fatal("empty list focus is invisible")

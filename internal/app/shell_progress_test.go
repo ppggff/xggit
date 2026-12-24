@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/shellui"
 )
 
@@ -47,11 +48,11 @@ func TestShellProgressCommitReadingDelayAndCancellation(t *testing.T) {
 			settleKeyboard(tt)
 			bellBefore, _ := tt.Find("通知记录")
 			target := p.commits[1].OID
-			selection := selectHistory(t, a, p, uiCommandArgs{Mode: "replace", Commits: []string{target}})
-			if selection.Status != "accepted" || !p.detailJob.busy {
+			selection := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{target}})
+			if selection.Status != "accepted" || !p.detailJob.Busy {
 				t.Fatal(selection)
 			}
-			p.detailJob.started = tt.Now()
+			p.detailJob.Started = tt.Now()
 			tt.Frame()
 			tt.Advance(shellProgressDelay - time.Millisecond)
 			if tt.HasText("读取提交详情") || tt.HasText("读取当前目标…") || tt.HasText("取消读取") {
@@ -77,13 +78,13 @@ func TestShellProgressCommitReadingDelayAndCancellation(t *testing.T) {
 				t.Fatal("scheduled progress did not appear left of the stable bell", cancel, bell, bellBefore)
 			}
 			progress := a.shellProgressUIState(tt.Now())
-			if progress == nil || progress.Name != "detail" || progress.Generation != p.detailJob.seq || progress.Cancel == nil || progress.Cancel.ID != "task.cancel" {
+			if progress == nil || progress.Name != "detail" || progress.Generation != p.detailJob.Seq || progress.Cancel == nil || progress.Cancel.ID != "task.cancel" {
 				t.Fatal("progress did not expose the active task", progress)
 			}
 			if err := tt.Click("取消"); err != nil {
 				t.Fatal(err)
 			}
-			if result := finishHistorySelection(t, a, queue, selection); result.Status != "canceled" || p.detailJob.busy {
+			if result := finishHistorySelection(t, a, queue, selection); result.Status != "canceled" || p.detailJob.Busy {
 				t.Fatal("cancel did not settle the reading command", result)
 			}
 			receiveProfileCallback(t, queue)()
@@ -99,7 +100,7 @@ func TestShellProgressIgnoresReplacingTaskAndPage(t *testing.T) {
 	a, s, p := operationFixture(t)
 	other := newPage(s.repo, "Other", "history")
 	other.id = "other"
-	p.detailJob = job{busy: true, seq: 3}
+	p.detailJob = cmdexec.Slot{Busy: true, Seq: 3}
 	var f shellStatusFrame
 	ui.NewTester(func(c *ui.Context) { f = a.projectShellStatus(c) }, 400, 200).Frame()
 	if f.model.Cancel.Key == "" {
@@ -107,16 +108,16 @@ func TestShellProgressIgnoresReplacingTaskAndPage(t *testing.T) {
 	}
 	report := shellui.Report{Scene: f.scene, Token: f.token, Actions: []shellui.Action{{Scene: f.scene, Token: f.token, Key: f.model.Cancel.Key, Source: "button"}}}
 	count := len(a.commands.order)
-	p.detailJob.seq++
-	if err := a.consumeShellStatus(f, report); err != nil || !p.detailJob.busy || len(a.commands.order) != count {
+	p.detailJob.Seq++
+	if err := a.consumeShellStatus(f, report); err != nil || !p.detailJob.Busy || len(a.commands.order) != count {
 		t.Fatal("stale progress issued a command against a replacement", err)
 	}
-	p.detailJob.seq--
+	p.detailJob.Seq--
 	s.pages.Append(other)
 	s.pages.Select(other)
-	other.referenceJob = job{busy: true, seq: 1}
-	s.moduleJob = job{busy: true, seq: 1}
-	if err := a.consumeShellStatus(f, report); err != nil || !p.detailJob.busy || len(a.commands.order) != count || a.UIState().Activity.Progress != nil {
+	other.referenceJob = cmdexec.Slot{Busy: true, Seq: 1}
+	s.moduleJob = cmdexec.Slot{Busy: true, Seq: 1}
+	if err := a.consumeShellStatus(f, report); err != nil || !p.detailJob.Busy || len(a.commands.order) != count || a.UIState().Activity.Progress != nil {
 		t.Fatal("stale action remained or a passive read became foreground after switching tabs", err)
 	}
 }

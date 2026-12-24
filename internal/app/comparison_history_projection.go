@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 	"xggit/internal/historyview"
@@ -103,13 +104,13 @@ func comparisonHistoryControls(f *historyFrame, v *historyview.Values, rows hist
 	}
 	var back historyview.Control
 	if p.comparisonInspection != nil {
-		back = f.control(f.tr("返回比较"), "", "comparison.inspect", uiCommandArgs{}, false, false)
+		back = f.control(f.tr("返回比较"), "", "comparison.inspect", cmdexec.Args{}, false, false)
 	}
 	if !rows.fixed {
 		if p.comparisonInspection != nil {
 			v.LoadControls = []historyview.Control{back}
 		} else {
-			v.LoadControls = []historyview.Control{f.control(f.tr("显示全部历史"), "", "layout.panel", uiCommandArgs{Panel: "comparison-items", Visible: uiBool(false)}, false, false)}
+			v.LoadControls = []historyview.Control{f.control(f.tr("显示全部历史"), "", "layout.panel", cmdexec.Args{Panel: "comparison-items", Visible: cmdexec.Bool(false)}, false, false)}
 		}
 		v.Count = fmt.Sprintf(f.tr("%d 条"), len(rows.layout.Rows))
 		return
@@ -125,17 +126,17 @@ func comparisonHistoryControls(f *historyFrame, v *historyview.Values, rows hist
 	if p.comparisonHistoryOpen {
 		label = "收起提交差距"
 	}
-	v.Compare = f.control(f.tr(label), "", "layout.panel", uiCommandArgs{Panel: "comparison-history", Visible: uiBool(!p.comparisonHistoryOpen)}, false, false)
+	v.Compare = f.control(f.tr(label), "", "layout.panel", cmdexec.Args{Panel: "comparison-history", Visible: cmdexec.Bool(!p.comparisonHistoryOpen)}, false, false)
 	if !p.comparisonHistoryOpen {
-		v.Compact = f.control(f.tr("紧凑显示"), "", "layout.panel", uiCommandArgs{Panel: "comparison-compact", Visible: uiBool(!p.comparisonCompact)}, false, p.comparisonCompact)
+		v.Compact = f.control(f.tr("紧凑显示"), "", "layout.panel", cmdexec.Args{Panel: "comparison-compact", Visible: cmdexec.Bool(!p.comparisonCompact)}, false, p.comparisonCompact)
 		return
 	}
 
 	status := p.comparisonHistoryObservation()
 	path, _ := p.comparisonListFile()
 	v.ScopeControls = []historyview.Control{
-		f.control(f.tr("显示共同提交"), "", "layout.panel", uiCommandArgs{Panel: "comparison-common", Visible: uiBool(!p.comparisonCommon)}, p.comparisonFileHistory || status.Limited, p.comparisonCommon && !p.comparisonFileHistory && !status.Limited),
-		f.control(f.tr("只看当前文件"), "", "layout.panel", uiCommandArgs{Panel: "comparison-file-history", Visible: uiBool(!p.comparisonFileHistory)}, path == "" && !p.comparisonFileHistory, p.comparisonFileHistory),
+		f.control(f.tr("显示共同提交"), "", "layout.panel", cmdexec.Args{Panel: "comparison-common", Visible: cmdexec.Bool(!p.comparisonCommon)}, p.comparisonFileHistory || status.Limited, p.comparisonCommon && !p.comparisonFileHistory && !status.Limited),
+		f.control(f.tr("只看当前文件"), "", "layout.panel", cmdexec.Args{Panel: "comparison-file-history", Visible: cmdexec.Bool(!p.comparisonFileHistory)}, path == "" && !p.comparisonFileHistory, p.comparisonFileHistory),
 	}
 	switch status.Status {
 	case "no-file":

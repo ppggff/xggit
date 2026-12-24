@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
@@ -68,11 +69,6 @@ func fileDirectoryPaths(p *page, root string, recursive bool) []string {
 	return out
 }
 
-type directoryChange struct {
-	Target    string `json:"target"`
-	Expanded  bool   `json:"expanded"`
-	Recursive bool   `json:"recursive,omitempty"`
-}
 type resolvedDirectoryChange struct {
 	target   string
 	paths    []string
@@ -83,7 +79,7 @@ type treeDirectoryIntent struct {
 	owner            *session
 	page             *page
 	paths            []string
-	args             uiCommandArgs
+	args             cmdexec.Args
 	guard            cmdkernel.Guard
 	comparison       gitread.Comparison
 	mode, side       int
@@ -92,9 +88,11 @@ type treeDirectoryIntent struct {
 	read, all, retry bool
 }
 
-func directoryOf(e *uiCommandExecution) *treeDirectoryIntent { return valueOf[treeDirectoryIntent](e) }
+func directoryOf(e *cmdexec.Execution) *treeDirectoryIntent {
+	return cmdexec.ValueOf[treeDirectoryIntent](e)
+}
 
-func (a *App) resolveFileDirectoryExpansion(args uiCommandArgs) (*treeDirectoryIntent, error) {
+func (a *App) resolveFileDirectoryExpansion(args cmdexec.Args) (*treeDirectoryIntent, error) {
 	if len(args.TreeChanges) > 0 {
 		if args.Tree != "files" || args.Expanded != nil || args.Target != "" || args.Mode != "" || args.Recursive != nil {
 			return nil, fmt.Errorf("批量目录意图不能混合单项目标")
@@ -105,8 +103,8 @@ func (a *App) resolveFileDirectoryExpansion(args uiCommandArgs) (*treeDirectoryI
 			check := args
 			check.TreeChanges = nil
 			check.Target = change.Target
-			check.Expanded = uiBool(change.Expanded)
-			check.Recursive = uiBool(change.Recursive)
+			check.Expanded = cmdexec.Bool(change.Expanded)
+			check.Recursive = cmdexec.Bool(change.Recursive)
 			if check.Target == "" {
 				return nil, fmt.Errorf("批量目录意图缺少路径")
 			}
@@ -141,7 +139,7 @@ func (a *App) resolveFileDirectoryExpansion(args uiCommandArgs) (*treeDirectoryI
 		return nil, fmt.Errorf("仓库暂不可用，请重试")
 	}
 	v := &treeDirectoryIntent{owner: s, page: p}
-	if args.Tree == "files" && (p.loadingSnapshot || p.detailJob.busy || p.detail.next.selected || p.restoreUnfinished() || p.detail.next.mode != nil) {
+	if args.Tree == "files" && (p.loadingSnapshot || p.detailJob.Busy || p.detail.next.selected || p.restoreUnfinished() || p.detail.next.mode != nil) {
 		return nil, fmt.Errorf("请等待读取完成")
 	}
 	if args.Target == "" {

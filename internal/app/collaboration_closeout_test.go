@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 	"xggit/internal/workspacenav"
 )
@@ -15,7 +16,7 @@ func TestCollaborationLegacySnapshotDraftRecoveryPreservesBody(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(p.repo.Path, "other.txt"), []byte(content), 0600); err != nil {
 		t.Fatal(err)
 	}
-	readRun(t, a, wait, "workspace.open", uiCommandArgs{})
+	readRun(t, a, wait, "workspace.open", cmdexec.Args{})
 	w := a.current().current()
 	if v := wait(collabRun(t, a, w, "collaboration.view", collaboration.Request{Kind: "toggle"})); v.Status != "completed" {
 		t.Fatal(v.Error)
@@ -40,7 +41,7 @@ func TestCollaborationLegacySnapshotDraftRecoveryPreservesBody(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(p.repo.Path, "other.txt"), []byte("new working content\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	readRun(t, a, wait, "todo.open", uiCommandArgs{})
+	readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	q := a.current().current()
 	// The original page may be closed; recovery must depend only on persisted identity.
 	s := a.current()
@@ -93,7 +94,7 @@ func TestCollaborationTypedCommitRecoveryAndSourceEditor(t *testing.T) {
 	r := m.Draft
 	r.Body = "typed commit draft"
 	collabRun(t, a, p, "collaboration.draft", r)
-	readRun(t, a, wait, "todo.open", uiCommandArgs{})
+	readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	q := a.current().current()
 	collabRun(t, a, q, "collaboration.view", collaboration.Request{Kind: "resume", Target: r.DraftID})
 	if p.collaboration.Editing != "" {
@@ -130,21 +131,21 @@ func TestCollaborationDirectDraftRejectsUnverifiedAnchor(t *testing.T) {
 
 func TestCollaborationIncompleteCachesRetrySameKey(t *testing.T) {
 	a, _, wait := collaborationFixture(t)
-	readRun(t, a, wait, "todo.open", uiCommandArgs{})
+	readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	q := a.current().current()
 	q.todo.Branch = "refs/heads/main"
 	q.collaborationIndex = collaborationIndex{key: a.collaborationIndexKey(a.current(), q)}
-	seq := q.sourceJob.seq
+	seq := q.sourceJob.Seq
 	a.maintainCollaborationIndex(a.current(), q)
-	if q.sourceJob.seq <= seq {
+	if q.sourceJob.Seq <= seq {
 		t.Fatal("cancelled branch index never retried")
 	}
-	q.sourceJob.stop()
+	q.sourceJob.Stop()
 }
 
 func TestCollaborationResumeLineOpensOnlyItsPanel(t *testing.T) {
 	a, p, wait := collaborationFixture(t)
-	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
+	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
 	anchor, err := collaborationLineAnchor(p, "new", 1, 1)
 	if err != nil {
 		t.Fatal(err)
@@ -191,7 +192,7 @@ func TestCollaborationRecoveredEditShowsCurrentBodyAndKeepsBaseline(t *testing.T
 	r.Body = "my preserved edit"
 	collabRun(t, a, p, "collaboration.draft", r)
 	collabRun(t, a, p, "comment.edit", collaboration.Request{Target: id, ExpectedRevision: state.Comments[id].Revision, Body: "newer body"})
-	readRun(t, a, wait, "todo.open", uiCommandArgs{})
+	readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	q := a.current().current()
 	collabRun(t, a, q, "collaboration.view", collaboration.Request{Kind: "resume", Target: r.DraftID})
 	m := a.collaborationModel(a.current(), q, false, nil)

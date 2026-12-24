@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
@@ -12,8 +13,8 @@ type tagRead struct {
 	page         *page
 	repo         *gitread.Repo
 	guard        cmdkernel.Guard
-	execution    *uiCommandExecution
-	task         *uiCommandTask
+	execution    *cmdexec.Execution
+	task         *cmdexec.Task
 	resources    taskResources
 	snapshot     *savedPage
 	generation   uint64
@@ -25,7 +26,7 @@ type tagReadResult struct {
 	failure error
 }
 
-func (a *App) prepareTagRead(p *page, e *uiCommandExecution) (*tagRead, error) {
+func (a *App) prepareTagRead(p *page, e *cmdexec.Execution) (*tagRead, error) {
 	s := a.sessionForPage(p)
 	if a.closing || s == nil || p.repo == nil || p.kind != "tag" || !fixedFileRevision(p.sourceRev) {
 		return nil, fmt.Errorf("Tag读取缺少原固定对象页面")
@@ -35,16 +36,16 @@ func (a *App) prepareTagRead(p *page, e *uiCommandExecution) (*tagRead, error) {
 }
 func (a *App) loadTag(p *page, remember ...bool) {
 	e := a.commands.active
-	if e == nil || e.kernel == nil || (tagOf(e) == nil || tagOf(e).destination != p) && lifecycleOf(e) == nil && undoOf(e) == nil {
+	if e == nil || e.Kernel == nil || (tagOf(e) == nil || tagOf(e).destination != p) && lifecycleOf(e) == nil && undoOf(e) == nil {
 		a.error = "Tag读取缺少正式执行合同"
 		if e != nil {
-			e.fail("missing_tag_contract", a.error)
+			e.Fail("missing_tag_contract", a.error)
 		}
 		return
 	}
 	plan, err := a.prepareTagRead(p, e)
 	if err != nil {
-		e.fail("missing_tag_contract", err.Error())
+		e.Fail("missing_tag_contract", err.Error())
 		return
 	}
 	plan.record = len(remember) > 0 && remember[0]
@@ -64,11 +65,11 @@ func (a *App) readRestoredTag(origin *pageRestoreRead) {
 	plan.resources, plan.snapshot = origin.resources, origin.snapshot
 	a.beginTagRead(plan, origin.task)
 }
-func (a *App) beginTagRead(plan *tagRead, parent *uiCommandTask) {
+func (a *App) beginTagRead(plan *tagRead, parent *cmdexec.Task) {
 	if plan == nil || plan.resources.binding == nil && plan.resources.err == nil || plan.execution == nil && plan.snapshot == nil {
 		a.error = "Tag缺少执行或快照结果合同"
 		if plan != nil && plan.execution != nil {
-			plan.execution.fail("missing_tag_contract", a.error)
+			plan.execution.Fail("missing_tag_contract", a.error)
 		}
 		return
 	}
@@ -84,18 +85,18 @@ func (a *App) beginTagRead(plan *tagRead, parent *uiCommandTask) {
 			}
 		}, err
 	})
-	plan.generation, plan.task = plan.page.historyJob.seq, plan.page.historyJob.command
+	plan.generation, plan.task = plan.page.historyJob.Seq, plan.page.historyJob.Command
 }
 func (a *App) tagReadCurrent(plan *tagRead) bool {
 	if plan == nil || a.closing || plan.owner == nil || plan.page == nil || plan.resources.binding == nil || plan.generation == 0 {
 		return false
 	}
 	p := plan.page
-	return plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p)) && sameReadRepository(p.repo, plan.repo) && p.kind == "tag" && p.sourceRev == plan.object && p.draft.Text() == plan.name && p.historyJob.seq == plan.generation && a.commands.active == plan.execution && a.commands.activeTask == plan.task && a.taskBinding == plan.resources.binding
+	return plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p)) && sameReadRepository(p.repo, plan.repo) && p.kind == "tag" && p.sourceRev == plan.object && p.draft.Text() == plan.name && p.historyJob.Seq == plan.generation && a.commands.active == plan.execution && a.commands.activeTask == plan.task && a.taskBinding == plan.resources.binding
 }
 func discardTagRead(plan *tagRead) {
-	if plan != nil && plan.page != nil && plan.page.historyJob.seq == plan.generation {
-		plan.page.historyJob.result, plan.page.historyJob.completed = "canceled", false
+	if plan != nil && plan.page != nil && plan.page.historyJob.Seq == plan.generation {
+		plan.page.historyJob.Result, plan.page.historyJob.Completed = "canceled", false
 	}
 }
 func installTagResult(plan *tagRead, result tagReadResult) {
@@ -112,7 +113,7 @@ func (a *App) publishCommandTagResult(plan *tagRead, result tagReadResult) bool 
 	if result.failure == nil && tagOf(e) != nil && tagOf(e).destination == p {
 		p.captureTagComponentPose()
 		if err := a.commitTagLoaded(e, result.info); err != nil {
-			e.fail("publication_failed", err.Error())
+			e.Fail("publication_failed", err.Error())
 			return false
 		}
 	} else {
@@ -122,16 +123,16 @@ func (a *App) publishCommandTagResult(plan *tagRead, result tagReadResult) bool 
 		}
 		before := a.lifecycleValue(plan.owner, p, p.repo, "reading")
 		after := before
-		before.Operation, after.Operation = e.result.CommandID, e.result.CommandID
+		before.Operation, after.Operation = e.Result.CommandID, e.Result.CommandID
 		after.Phase, after.Revision, after.Path = "body-"+status, plan.object, ""
 		body := bodySummary{Kind: "tag", Status: status, Revision: plan.object}
-		owner := plan.task.kernel.Guard.Owner
+		owner := plan.task.Kernel.Guard.Owner
 		b := cmdkernel.Target{Owner: owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&before), objectFact.Of(tagObjectValue(p.tag))}}
 		z := cmdkernel.Target{Owner: owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&after), bodyFact.Of(&body)}}
 		if result.failure == nil {
 			objectFact.Set(&z, tagObjectValue(&result.info))
 		}
-		err := plan.task.kernel.Commit(plan.task.kernel.Guard, []cmdkernel.Effect{{Kind: "page.body." + status, Before: b, After: z}}, func() cmdkernel.StateToken {
+		err := plan.task.Kernel.Commit(plan.task.Kernel.Guard, []cmdkernel.Effect{{Kind: "page.body." + status, Before: b, After: z}}, func() cmdkernel.StateToken {
 			if result.failure == nil {
 				installTagResult(plan, result)
 			}
@@ -141,7 +142,7 @@ func (a *App) publishCommandTagResult(plan *tagRead, result tagReadResult) bool 
 			return a.uiStateToken()
 		})
 		if err != nil {
-			e.fail("publication_failed", err.Error())
+			e.Fail("publication_failed", err.Error())
 			return false
 		}
 	}

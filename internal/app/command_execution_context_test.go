@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/gitread"
@@ -98,7 +99,7 @@ func TestCommandExecutionGestureRejectsPageChanges(t *testing.T) {
 			other.query.Exact = []string{"one", "two"}
 			s.pages.Append(other)
 			s.pages.Select(p)
-			auxiliaryRun(t, a, "commands.open", uiCommandArgs{Target: "commands.library.open"})
+			auxiliaryRun(t, a, "commands.open", cmdexec.Args{Target: "commands.library.open"})
 			tt := ui.NewTester(a.commandPanelView, 1000, 700)
 			bounds, ok := tt.Find("执行命令")
 			if !ok || a.commands.library.open {
@@ -109,7 +110,7 @@ func TestCommandExecutionGestureRejectsPageChanges(t *testing.T) {
 			case "background":
 				other.query.Exact[1] = "changed"
 			case "activate":
-				readRun(t, a, wait, "page.activate", uiCommandArgs{Page: other.id})
+				readRun(t, a, wait, "page.activate", cmdexec.Args{Page: other.id})
 			}
 			roots := len(a.commands.order)
 			tt.Release(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
@@ -130,12 +131,12 @@ func TestCommandExecutionObservationIncludesWorkingDetails(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(p.repo.Path, "other.txt"), []byte("line\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	readRun(t, a, wait, "workspace.open", uiCommandArgs{})
+	readRun(t, a, wait, "workspace.open", cmdexec.Args{})
 	w := a.current().current()
 	if result := wait(collabRun(t, a, w, "collaboration.view", collaboration.Request{Kind: "toggle"})); result.Status != "completed" {
 		t.Fatal(result.Error)
 	}
-	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
+	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
 	full := a.UIState()
 	got := a.observeState(observeForPanel).State
 	for ri, repo := range full.Repositories {

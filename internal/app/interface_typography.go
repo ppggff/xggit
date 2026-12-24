@@ -6,6 +6,7 @@ import (
 	"strings"
 	"unicode"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/workspacesnapshot"
 )
 
@@ -63,7 +64,7 @@ func normalizeInterfaceFonts(values map[string]workspacesnapshot.AppTypeface) ma
 	return out
 }
 
-func editInterfaceFont(d *readingPrefs, field commandFormField) bool {
+func editInterfaceFont(d *readingPrefs, field cmdexec.FormField) bool {
 	region, parameter, ok := strings.Cut(strings.TrimPrefix(field.Name, "typeface."), ".")
 	if !ok {
 		return false

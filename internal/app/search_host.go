@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"strconv"
+	"xggit/internal/cmdexec"
 	"xggit/internal/searchui"
 	"xggit/internal/searchview"
 )
@@ -37,7 +38,7 @@ func (a *App) consumeSearchReport(port *searchCommandPort, report searchui.Repor
 		port.expected = a.searchFrameToken(f.owner, f.page)
 	}
 	if report.HasSplit {
-		result := a.invokeCommand("layout.resize", "button", uiCommandArgs{Repository: f.owner.repo.Identity(), Page: f.page.id, Panel: "search-results", Value: strconv.FormatFloat(float64(report.Split), 'f', -1, 32)})
+		result := a.invokeCommand("layout.resize", "button", cmdexec.Args{Repository: f.owner.repo.Identity(), Page: f.page.id, Panel: "search-results", Value: strconv.FormatFloat(float64(report.Split), 'f', -1, 32)})
 		if result.Error != nil {
 			return fmt.Errorf("%s", result.Error.Message)
 		}
@@ -50,7 +51,7 @@ func (a *App) consumeSearchReport(port *searchCommandPort, report searchui.Repor
 		if action.Source != "button" && action.Source != "menu" && action.Source != "shortcut" {
 			return fmt.Errorf("未知搜索事件来源")
 		}
-		args := uiCommandArgs{Repository: f.owner.repo.Identity(), Page: f.page.id}
+		args := cmdexec.Args{Repository: f.owner.repo.Identity(), Page: f.page.id}
 		id := ""
 		switch action.Kind {
 		case "control":
@@ -65,7 +66,7 @@ func (a *App) consumeSearchReport(port *searchCommandPort, report searchui.Repor
 			}
 		case "edit":
 			id = "search.input"
-			args.Query = uiText(action.Value)
+			args.Query = cmdexec.Text(action.Value)
 			if action.Name == "search-records" {
 				args.Target = "search-records"
 			} else if action.Name != "query" {
@@ -74,12 +75,12 @@ func (a *App) consumeSearchReport(port *searchCommandPort, report searchui.Repor
 		case "submit":
 			id = "history.search"
 			args.Kind = "code"
-			args.Query = uiText(action.Value)
-			args.Regexp = uiBool(f.model.Values().RegexpControl.Selected)
+			args.Query = cmdexec.Text(action.Value)
+			args.Regexp = cmdexec.Bool(f.model.Values().RegexpControl.Selected)
 		case "records":
 			id = "layout.panel"
 			args.Panel = "search-records"
-			args.Visible = uiBool(action.Enabled)
+			args.Visible = cmdexec.Bool(action.Enabled)
 		case "open":
 			id = "search.open"
 			args.Path, args.Line = action.Name, action.Value

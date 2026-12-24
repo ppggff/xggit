@@ -7,19 +7,16 @@ import (
 	"math"
 	"slices"
 	"strconv"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/historyview"
 )
 
-type historyColumnWidth struct {
-	ID    string `json:"id"`
-	Width string `json:"width"`
-}
 type UIHistoryColumns struct {
-	Version int                  `json:"version"`
-	Token   string               `json:"token"`
-	Order   []string             `json:"order"`
-	Widths  []historyColumnWidth `json:"widths"`
+	Version int                   `json:"version"`
+	Token   string                `json:"token"`
+	Order   []string              `json:"order"`
+	Widths  []cmdexec.ColumnWidth `json:"widths"`
 }
 
 func historyColumnsDefinition() commandDefinition {
@@ -40,13 +37,13 @@ func (a *App) historyColumnsState(p *page) *UIHistoryColumns {
 		return nil
 	}
 	v := historyColumnValues(a.tabLayouts[p.kind].Primary)
-	out := &UIHistoryColumns{Version: 1, Token: cmdkernel.Key(v), Order: slices.Clone(v.Order), Widths: []historyColumnWidth{}}
+	out := &UIHistoryColumns{Version: 1, Token: cmdkernel.Key(v), Order: slices.Clone(v.Order), Widths: []cmdexec.ColumnWidth{}}
 	for _, column := range v.Widths {
-		out.Widths = append(out.Widths, historyColumnWidth{column.ID, strconv.FormatFloat(float64(column.Width), 'f', -1, 32)})
+		out.Widths = append(out.Widths, cmdexec.ColumnWidth{ID: column.ID, Width: strconv.FormatFloat(float64(column.Width), 'f', -1, 32)})
 	}
 	return out
 }
-func (a *App) prepareHistoryColumns(p *page, args uiCommandArgs) (ui.TableLayout, error) {
+func (a *App) prepareHistoryColumns(p *page, args cmdexec.Args) (ui.TableLayout, error) {
 	h := p.historyState()
 	if h == nil && (p == nil || p.kind != "compare") {
 		return ui.TableLayout{}, fmt.Errorf("当前页面不支持历史列布局")
@@ -56,7 +53,7 @@ func (a *App) prepareHistoryColumns(p *page, args uiCommandArgs) (ui.TableLayout
 	}
 	return prepareTableColumns(a.tabLayouts[p.kind].Primary, args, historyColumnID)
 }
-func prepareTableColumns(current ui.TableLayout, args uiCommandArgs, valid func(string) bool) (ui.TableLayout, error) {
+func prepareTableColumns(current ui.TableLayout, args cmdexec.Args, valid func(string) bool) (ui.TableLayout, error) {
 	layout := ui.TableLayout{Order: slices.Clone(current.Order), Widths: map[string]float32{}}
 	for id, width := range current.Widths {
 		layout.Widths[id] = width
@@ -132,21 +129,21 @@ func installSavedHistoryColumns(layout ui.TableLayout, version int) ui.TableLayo
 	}
 	return out
 }
-func historyColumnArguments(v historyview.ColumnLayout) uiCommandArgs {
-	args := uiCommandArgs{ColumnOrder: slices.Clone(v.Order), ColumnWidths: []historyColumnWidth{}}
+func historyColumnArguments(v historyview.ColumnLayout) cmdexec.Args {
+	args := cmdexec.Args{ColumnOrder: slices.Clone(v.Order), ColumnWidths: []cmdexec.ColumnWidth{}}
 	for _, column := range v.Widths {
-		args.ColumnWidths = append(args.ColumnWidths, historyColumnWidth{column.ID, strconv.FormatFloat(float64(column.Width), 'f', -1, 32)})
+		args.ColumnWidths = append(args.ColumnWidths, cmdexec.ColumnWidth{ID: column.ID, Width: strconv.FormatFloat(float64(column.Width), 'f', -1, 32)})
 	}
 	return args
 }
 
-func (a *App) saveReadingColumns(e *uiCommandExecution, after presentationSummary) error {
+func (a *App) saveReadingColumns(e *cmdexec.Execution, after presentationSummary) error {
 	if err := a.checkpoint(true); err != nil {
-		e.fail("columns_save_failed", err.Error())
+		e.Fail("columns_save_failed", err.Error())
 		return fmt.Errorf("列布局已应用，会话保存失败：%w", err)
 	}
 	if a.resume != nil {
-		if !a.publishReadModel(e, e.result.CommandID+".saved", cmdkernel.Target{}, cmdkernel.Target{Facts: cmdkernel.Facts{presentationFact.Of(&after)}}, func() {}) {
+		if !a.publishReadModel(e, e.Result.CommandID+".saved", cmdkernel.Target{}, cmdkernel.Target{Facts: cmdkernel.Facts{presentationFact.Of(&after)}}, func() {}) {
 			return fmt.Errorf("列布局保存结算已失效")
 		}
 	}

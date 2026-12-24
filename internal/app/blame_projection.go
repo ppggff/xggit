@@ -6,6 +6,7 @@ import (
 	"strings"
 	"xggit/internal/blamestate"
 	"xggit/internal/blameview"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 )
 
@@ -22,7 +23,7 @@ func (a *App) blameScene(s *session, p *page) string {
 	return a.pageMountScene("blame", s, p)
 }
 func (a *App) blameFrameToken(s *session, p *page) string {
-	return cmdkernel.Key([]any{a.blameScene(s, p), resultProjectionToken(p), resultSelectionToken(p), p.blame.Version(), a.tabLayouts[p.kind].revision, p.historyJob.busy, p.historyJob.err, p.loadingSnapshot, a.navigationMenuToken(s), a.prefs.Font, a.prefs.FontSize, a.prefs.Typefaces["blame"], a.prefs.TabSize, a.prefs.HashLength, a.effectiveReadingOptions(p).ShowWhitespace, a.prefs.BlameWrap})
+	return cmdkernel.Key([]any{a.blameScene(s, p), resultProjectionToken(p), resultSelectionToken(p), p.blame.Version(), a.tabLayouts[p.kind].revision, p.historyJob.Busy, p.historyJob.Err, p.loadingSnapshot, a.navigationMenuToken(s), a.prefs.Font, a.prefs.FontSize, a.prefs.Typefaces["blame"], a.prefs.TabSize, a.prefs.HashLength, a.effectiveReadingOptions(p).ShowWhitespace, a.prefs.BlameWrap})
 }
 func (a *App) blameFrameValid(f blameFrame) bool {
 	return !a.closing && f.owner != nil && f.page != nil && a.current() == f.owner && f.owner.current() == f.page && f.guard.Matches(a.liveOpenPageGuard(f.owner, f.page)) && f.document == resultProjectionToken(f.page) && f.token == a.blameFrameToken(f.owner, f.page)
@@ -33,7 +34,7 @@ func (a *App) projectBlame(c *ui.Context, s *session, p *page) blameFrame {
 	f := blameFrame{owner: s, page: p, guard: a.historyOwnerGuard(s, p), scene: a.blameScene(s, p), document: document, requests: map[string]UICommandRequest{}}
 	f.token = a.blameFrameToken(s, p)
 	lines, row := p.blame.Lines(), p.blame.Row()
-	values := blameview.Values{NoRowHover: a.prefs.noListHover("blame"), Scene: f.scene, Token: f.token, ProjectionToken: document, SelectionToken: resultSelectionToken(p), Selected: row, Disabled: p.loadingSnapshot || p.historyJob.busy || p.restoring(), Ready: primaryPageReady(p), PreviousDisabled: row < 0 || p.blame.GroupRow(-1) == row, NextDisabled: len(lines) == 0 || p.blame.GroupRow(1) == row, OpenDisabled: row < 0 || row >= len(lines), Delivery: p.blame.Delivery()}
+	values := blameview.Values{NoRowHover: a.prefs.noListHover("blame"), Scene: f.scene, Token: f.token, ProjectionToken: document, SelectionToken: resultSelectionToken(p), Selected: row, Disabled: p.loadingSnapshot || p.historyJob.Busy || p.restoring(), Ready: primaryPageReady(p), PreviousDisabled: row < 0 || p.blame.GroupRow(-1) == row, NextDisabled: len(lines) == 0 || p.blame.GroupRow(1) == row, OpenDisabled: row < 0 || row >= len(lines), Delivery: p.blame.Delivery()}
 	if !values.OpenDisabled {
 		values.OpenDisabled = !blamestate.Navigable(lines[row].OID)
 	}
@@ -63,18 +64,18 @@ func (a *App) projectBlame(c *ui.Context, s *session, p *page) blameFrame {
 			}
 			missing := strings.TrimSpace(name+email) == ""
 			items := []blameview.MenuItem{
-				f.item(tr(c, "在当前页筛选此身份"), "identity.search", uiCommandArgs{Kind: role, Query: uiText(identityQuery(name, email)), Name: name, Mode: "current"}, true),
-				f.item(tr(c, "在新标签页搜索此身份"), "identity.search", uiCommandArgs{Kind: role, Query: uiText(identityQuery(name, email)), Name: name, Mode: "new"}, missing),
-				{Separator: true}, f.item(tr(c, "复制姓名"), "clipboard.copy", uiCommandArgs{Kind: role + "-name", Target: line.OID}, name == ""), f.item(tr(c, "复制邮箱"), "clipboard.copy", uiCommandArgs{Kind: role + "-email", Target: line.OID}, email == "")}
+				f.item(tr(c, "在当前页筛选此身份"), "identity.search", cmdexec.Args{Kind: role, Query: cmdexec.Text(identityQuery(name, email)), Name: name, Mode: "current"}, true),
+				f.item(tr(c, "在新标签页搜索此身份"), "identity.search", cmdexec.Args{Kind: role, Query: cmdexec.Text(identityQuery(name, email)), Name: name, Mode: "new"}, missing),
+				{Separator: true}, f.item(tr(c, "复制姓名"), "clipboard.copy", cmdexec.Args{Kind: role + "-name", Target: line.OID}, name == ""), f.item(tr(c, "复制邮箱"), "clipboard.copy", cmdexec.Args{Kind: role + "-email", Target: line.OID}, email == "")}
 			menus = append(menus, blameview.PersonMenu{Key: key, Items: items})
 		}
 	}
 	f.model = blameview.New(values, options, p.blame.Document(blameview.DocumentValues{ID: document, Path: p.currentPath, Revision: p.sourceRev}), reading, labels, menus)
 	return f
 }
-func (f *blameFrame) item(label, id string, args uiCommandArgs, disabled bool) blameview.MenuItem {
+func (f *blameFrame) item(label, id string, args cmdexec.Args, disabled bool) blameview.MenuItem {
 	args.Repository, args.Page = f.owner.repo.Identity(), f.page.id
-	request := UICommandRequest{Version: UICommandSchema, ID: id, Arguments: commandArguments(args), Source: "menu"}
+	request := UICommandRequest{Version: UICommandSchema, ID: id, Arguments: cmdexec.EncodeArgs(args), Source: "menu"}
 	key := id + ":" + cmdkernel.Key(request.Arguments)
 	f.requests[key] = request
 	return blameview.MenuItem{Key: key, Label: label, Disabled: disabled}

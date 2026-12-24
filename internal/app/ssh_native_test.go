@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 )
 
@@ -29,8 +30,8 @@ func TestSSHNativeCommandAndSourceProfile(t *testing.T) {
 			a.bindingFactory.Close()
 		}
 	}()
-	args := uiCommandArgs{Host: "native-host", Path: repo, Adapter: "ssh-native", Python: "/must/not/run/python"}
-	result := a.ExecuteUICommand(a.pageCommandRequest("repo.ssh.open", string(commandArguments(args))))
+	args := cmdexec.Args{Host: "native-host", Path: repo, Adapter: "ssh-native", Python: "/must/not/run/python"}
+	result := a.ExecuteUICommand(a.pageCommandRequest("repo.ssh.open", string(cmdexec.EncodeArgs(args))))
 	if result.Status != "accepted" {
 		t.Fatal(result)
 	}
@@ -71,7 +72,7 @@ func TestSSHNativeCommandAndSourceProfile(t *testing.T) {
 		}
 	}
 	// Existing endpoint-only commands still default to helper; no silent migration.
-	cfg, _, err := sshArguments(uiCommandArgs{Host: "old-host", Path: repo})
+	cfg, _, err := sshArguments(cmdexec.Args{Host: "old-host", Path: repo})
 	if err != nil || cfg.EffectiveAdapter() != "ssh-helper" {
 		t.Fatal(cfg, err)
 	}
@@ -85,7 +86,7 @@ func TestSSHNativeDormantPythonDoesNotBlockSave(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	a.save()
 	catalogLoadForTest(t, a)
-	args := uiCommandArgs{Kind: "ssh-git", Adapter: "ssh-native", Python: "unfinished-relative-python", present: map[string]bool{"adapter": true, "python": true}}
+	args := cmdexec.Args{Kind: "ssh-git", Adapter: "ssh-native", Python: "unfinished-relative-python", Present: map[string]bool{"adapter": true, "python": true}}
 	p, err := a.executionCandidate(args)
 	if err != nil || p.Python != "" || p.Adapter != "ssh-native" {
 		t.Fatal(p, err)
@@ -94,7 +95,7 @@ func TestSSHNativeDormantPythonDoesNotBlockSave(t *testing.T) {
 	if _, err := a.executionCandidate(args); err == nil {
 		t.Fatal("helper accepted invalid Python")
 	}
-	if cfg, _, err := sshArguments(uiCommandArgs{Host: "host", Adapter: "ssh-native", Python: "bad-relative"}); err != nil || cfg.Python != "" {
+	if cfg, _, err := sshArguments(cmdexec.Args{Host: "host", Adapter: "ssh-native", Python: "bad-relative"}); err != nil || cfg.Python != "" {
 		t.Fatal(cfg, err)
 	}
 }
@@ -136,7 +137,7 @@ func TestSSHNativeStrategyDraftRestoreWithoutReplay(t *testing.T) {
 	b.load()
 	catalogLoadForTest(t, b)
 	b.restorePanels()
-	if b.profileDraftFor("execution", "new").Adapter != "ssh-native" || b.catalogDraftFor("new").Adapter != "ssh-native" || b.ssh.Adapter != "ssh-native" || b.catalog.job.busy || b.sshProbe.busy || b.openJob.busy {
+	if b.profileDraftFor("execution", "new").Adapter != "ssh-native" || b.catalogDraftFor("new").Adapter != "ssh-native" || b.ssh.Adapter != "ssh-native" || b.catalog.job.Busy || b.sshProbe.Busy || b.openJob.Busy {
 		t.Fatal("draft lost or replayed")
 	}
 	var parts = []string{"ssh-git", "/repo", "", "host", "", "", "", "git", "python3"}

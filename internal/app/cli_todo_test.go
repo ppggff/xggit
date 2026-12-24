@@ -10,6 +10,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/automation"
+	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 )
 
@@ -18,7 +19,7 @@ func TestCLITodoRoundTripFromRealDiffAndConcurrentReplies(t *testing.T) {
 	s := a.current()
 	space := a.collaborationSpace(s)
 	_, excluded := registerManagementRepo(t, a, p)
-	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
+	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
 	anchor, err := collaborationLineAnchor(p, "new", 1, 1)
 	if err != nil {
 		t.Fatal(err)
@@ -202,7 +203,7 @@ func TestCLITodoRoundTripFromRealDiffAndConcurrentReplies(t *testing.T) {
 			todoID = id
 		}
 	}
-	readRun(t, a, wait, "todo.open", uiCommandArgs{})
+	readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	page := s.current()
 	collabRun(t, a, page, "collaboration.view", collaboration.Request{Kind: "select", Target: todoID})
 	collabRun(t, a, page, "thread.create", collaboration.Request{Kind: "todo", Target: todoID, Body: "Local answer to the new question"})

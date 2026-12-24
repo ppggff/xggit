@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/readingcontrol"
 )
@@ -24,13 +25,13 @@ func textReaderFact(m *readerMount, view readingcontrol.TextView, mode string) *
 	return &readerSummary{Scope: m.args.Scope, Source: m.args.Source, Side: m.args.Target, Identity: m.identity, Mode: mode, StateKey: cmdkernel.Key(r), FindOpen: r.FindOpen, GoToOpen: r.GoToOpen, LineCount: view.LineCount}
 }
 
-func (a *App) resolveTextReader(m *readerMount, args uiCommandArgs) (*readerIntent, error) {
+func (a *App) resolveTextReader(m *readerMount, args cmdexec.Args) (*readerIntent, error) {
 	if args.Scope != "diagnostic" && args.Scope != "definition" && args.Scope != "command-output" {
 		return nil, fmt.Errorf("未知文本阅读处理合同")
 	}
 	before := m.reading
 	after, failure := m.text.Plan(before, preparedReaderRequest(args))
-	if failure != nil && !(args.Mode == "goto.apply" && (args.Line != "" || args.present["line"]) && cmdkernel.Key(before) != cmdkernel.Key(after)) {
+	if failure != nil && !(args.Mode == "goto.apply" && (args.Line != "" || args.Present["line"]) && cmdkernel.Key(before) != cmdkernel.Key(after)) {
 		return nil, failure
 	}
 	v := &readerIntent{args: args, text: &textReaderIntent{text: m.text, beforeKey: cmdkernel.Key(before), after: after, failure: failure}}
@@ -42,7 +43,7 @@ func (a *App) resolveTextReader(m *readerMount, args uiCommandArgs) (*readerInte
 	return v, nil
 }
 
-func (a *App) applyTextReader(e *uiCommandExecution) error {
+func (a *App) applyTextReader(e *cmdexec.Execution) error {
 	v := readerOf(e)
 	if v.args.Scope != "diagnostic" && v.args.Scope != "definition" && v.args.Scope != "command-output" {
 		return fmt.Errorf("未知文本阅读发布合同")
@@ -55,7 +56,7 @@ func (a *App) applyTextReader(e *uiCommandExecution) error {
 		return fmt.Errorf("文本阅读状态已变化")
 	}
 	failure := v.text.failure
-	err = e.kernel.Commit(cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: "reader.changed", Before: v.before, After: v.after}}, func() cmdkernel.StateToken {
+	err = e.Kernel.Commit(cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: "reader.changed", Before: v.before, After: v.after}}, func() cmdkernel.StateToken {
 		reveal := v.text.failure == nil && (v.args.Mode == "find.selection" || v.args.Mode == "find" || v.args.Mode == "find.edit" || v.args.Mode == "find.move" || v.args.Mode == "find.all" || v.args.Mode == "goto.apply")
 		switch v.args.Scope {
 		case "diagnostic":
@@ -73,7 +74,7 @@ func (a *App) applyTextReader(e *uiCommandExecution) error {
 			a.commands.panel.bodyReveal = reveal
 		}
 
-		if (v.args.Mode == "find.selection" || v.args.Mode == "find.open" || v.args.Mode == "find") && v.args.Query == nil && v.args.CaseSensitive == nil && v.args.WholeWord == nil && v.args.Regexp == nil && v.args.InSelection == nil || v.args.Mode == "goto" && v.args.Line == "" && !v.args.present["line"] {
+		if (v.args.Mode == "find.selection" || v.args.Mode == "find.open" || v.args.Mode == "find") && v.args.Query == nil && v.args.CaseSensitive == nil && v.args.WholeWord == nil && v.args.Regexp == nil && v.args.InSelection == nil || v.args.Mode == "goto" && v.args.Line == "" && !v.args.Present["line"] {
 			a.readerFocus = readerFocusRequest{Token: mounted.identity, Kind: strings.TrimSuffix(strings.TrimSuffix(v.args.Mode, ".selection"), ".open"), Serial: a.readerFocus.Serial + 1}
 		}
 		if v.text.failure == nil && (v.args.Mode == "find.close" || v.args.Mode == "find.all" || v.args.Mode == "goto.close" || v.args.Mode == "goto.apply") {

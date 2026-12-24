@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 )
 
@@ -27,7 +28,7 @@ func BenchmarkNavigatorOpen(b *testing.B) {
 	a.refreshTheme()
 	tt := ui.NewTester(a.view, 1200, 760)
 	tt.Frame()
-	close := UICommandRequest{Version: UICommandSchema, ID: "panel.close", Arguments: commandArguments(uiCommandArgs{Panel: "navigator"}), Source: "shortcut"}
+	close := UICommandRequest{Version: UICommandSchema, ID: "panel.close", Arguments: cmdexec.EncodeArgs(cmdexec.Args{Panel: "navigator"}), Source: "shortcut"}
 	open := UICommandRequest{Version: UICommandSchema, ID: "navigation.open", Source: "shortcut"}
 	b.Run("command", func(b *testing.B) {
 		b.ReportAllocs()
@@ -57,7 +58,7 @@ func BenchmarkNavigatorOpen(b *testing.B) {
 	})
 	b.Run("first-query", func(b *testing.B) {
 		b.ReportAllocs()
-		search := UICommandRequest{Version: UICommandSchema, ID: "navigation.input", Arguments: commandArguments(uiCommandArgs{Query: uiText("calibration adjustment")}), Source: "button"}
+		search := UICommandRequest{Version: UICommandSchema, ID: "navigation.input", Arguments: cmdexec.EncodeArgs(cmdexec.Args{Query: cmdexec.Text("calibration adjustment")}), Source: "button"}
 		for b.Loop() {
 			b.StopTimer()
 			if result := a.ExecuteUICommand(open); result.Status != "completed" {

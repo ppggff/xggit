@@ -8,6 +8,7 @@ import (
 	"reflect"
 
 	"github.com/egoist/mygo/ui/editor"
+	"xggit/internal/cmdexec"
 )
 
 // Reading accompanying a source edit is a value payload of that exact edit,
@@ -17,7 +18,7 @@ type definitionSourceReading struct {
 	Reading  stdreader.ReadingState
 }
 
-func (a *App) prepareDefinitionSourceFields(current, next *definitionDraft, args uiCommandArgs) (bool, error) {
+func (a *App) prepareDefinitionSourceFields(current, next *definitionDraft, args cmdexec.Args) (bool, error) {
 	var source, reading string
 	hasSource, hasReading := false, false
 	for _, field := range args.Fields {
@@ -52,7 +53,7 @@ func (a *App) prepareDefinitionSourceFields(current, next *definitionDraft, args
 		if err := strictDefinitionJSON([]byte(reading), &value); err != nil {
 			return true, fmt.Errorf("源码编辑阅读参数无效：%w", err)
 		}
-		mount, err := a.readerMount(uiCommandArgs{Scope: "definition", Source: current.ID, Target: "source"})
+		mount, err := a.readerMount(cmdexec.Args{Scope: "definition", Source: current.ID, Target: "source"})
 		if err != nil || value.Identity == "" || mount.identity != value.Identity {
 			return true, fmt.Errorf("原定义编辑正文已变化")
 		}

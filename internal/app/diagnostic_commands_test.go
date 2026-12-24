@@ -12,6 +12,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/diagnostic"
 )
 
@@ -32,7 +33,7 @@ func diagnosticCommandFixture(t *testing.T) *App {
 	}
 	return a
 }
-func diagnosticExecute(t *testing.T, a *App, id, args string) UICommandResult {
+func diagnosticExecute(t *testing.T, a *App, id, args string) cmdexec.Result {
 	t.Helper()
 	r := a.ExecuteUICommand(a.pageCommandRequest("diagnostics."+id, args))
 	if r.Error != nil || r.Status != "completed" {
@@ -171,13 +172,13 @@ func TestDiagnosticCommandsExportFrozenTargetCancelAndFailures(t *testing.T) {
 		t.Fatal(got)
 	}
 	// Do not allow this console to cancel another feature's export generation.
-	a.exportJob.busy = true
-	a.exportJob.seq++
+	a.exportJob.Busy = true
+	a.exportJob.Seq++
 	rejected := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.cancel", `{"target":"export"}`))
-	if rejected.Status != "rejected" || !a.exportJob.busy {
+	if rejected.Status != "rejected" || !a.exportJob.Busy {
 		t.Fatal(rejected)
 	}
-	a.exportJob.busy = false
+	a.exportJob.Busy = false
 	a.exportSave = func(mygo.SaveDialogOptions) (string, error) {
 		return filepath.Join(t.TempDir(), "missing", "no.txt"), nil
 	}
@@ -197,7 +198,7 @@ func TestDiagnosticCommandsRestoreFormDoesNotReplayEffects(t *testing.T) {
 			saved := a.snapshotCommandPanel()
 			b := diagnosticCommandFixture(t)
 			b.restoreCommandPanel(saved)
-			if b.commands.panel.id != id || b.commands.panel.values["scope"] != saved.Values["scope"] && id != "diagnostics.clean" || b.exportJob.busy || len(b.actions.Snapshot()) != 0 || len(b.diagnostic.entries) != 4 {
+			if b.commands.panel.id != id || b.commands.panel.values["scope"] != saved.Values["scope"] && id != "diagnostics.clean" || b.exportJob.Busy || len(b.actions.Snapshot()) != 0 || len(b.diagnostic.entries) != 4 {
 				t.Fatal("replayed saved draft")
 			}
 		})

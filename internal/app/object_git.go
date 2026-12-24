@@ -7,6 +7,7 @@ import (
 	"strings"
 	"xggit/internal/address"
 	"xggit/internal/automation"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/gitread"
@@ -519,7 +520,7 @@ func (a *App) finishObjectGit(req automation.Request, p *objectGitPlan, data obj
 		return a.executeCLIUI(req, automation.UIRequest{View: p.view, Items: []automation.UIMarkItem{{At: ref, Label: p.request.Label}}})
 	}
 	target := p.target
-	args := uiCommandArgs{Page: s.current().id, Repository: p.repo.Source}
+	args := cmdexec.Args{Page: s.current().id, Repository: p.repo.Source}
 	if strings.HasPrefix(target.Path, "commit/") {
 		args.Target = strings.TrimPrefix(target.Path, "commit/")
 		return a.submitObject("history.locate", args, target.String())

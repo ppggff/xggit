@@ -107,7 +107,7 @@ func boundRoute(info *types.Info, expr ast.Expr, field string, defs localTargetV
 	case *ast.CallExpr:
 		fn := resolvedTargetFunc(info, n.Fun)
 		if field == "Arguments" {
-			if fn != nil && fn.Pkg() != nil && appsource.Owns(fn.Pkg().Path()) && rosterFunction(fn) == "commandArguments" {
+			if fn != nil && fn.Pkg() != nil && fn.Pkg().Path() == executionPackage && rosterFunction(fn) == "EncodeArgs" {
 				return true
 			}
 			// A literal marshaled payload is also checked field by field. A
@@ -167,7 +167,7 @@ func commandRouteType(t types.Type) bool {
 	if !ok || n.Obj().Pkg() == nil {
 		return false
 	}
-	return appsource.Owns(n.Obj().Pkg().Path()) && n.Obj().Name() == "uiCommandArgs" || n.Obj().Pkg().Path() == "xggit/internal/collaboration" && n.Obj().Name() == "Request"
+	return n.Obj().Pkg().Path() == executionPackage && n.Obj().Name() == "Args" || n.Obj().Pkg().Path() == "xggit/internal/collaboration" && n.Obj().Name() == "Request"
 }
 
 func checkEventRoutes(info *types.Info, n ast.Node, defs localTargetValues, issue func(ast.Node, string)) {

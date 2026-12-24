@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui/editor"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/detailread"
 	"xggit/internal/filebodyview"
@@ -19,8 +20,8 @@ type fileBodyRead struct {
 	owner                             *session
 	page                              *page
 	guard                             cmdkernel.Guard
-	execution                         *uiCommandExecution
-	task                              *uiCommandTask
+	execution                         *cmdexec.Execution
+	task                              *cmdexec.Task
 	snapshot                          *savedPage
 	resources                         taskResources
 	generation                        uint64
@@ -69,16 +70,16 @@ func (a *App) prepareFileBodyRead(p *page, kind string, f gitread.File, limit in
 }
 func (a *App) readCommandFileBody(p *page, kind string, f gitread.File, limit int) {
 	e, parent := a.commands.active, a.commands.activeTask
-	if e == nil || e.kernel == nil || lifecycleOf(e) == nil && undoOf(e) == nil {
+	if e == nil || e.Kernel == nil || lifecycleOf(e) == nil && undoOf(e) == nil {
 		a.error = "正文读取缺少正式执行合同"
-		if e != nil && e.kernel != nil {
-			e.fail("missing_body_contract", a.error)
+		if e != nil && e.Kernel != nil {
+			e.Fail("missing_body_contract", a.error)
 		}
 		return
 	}
 	plan, err := a.prepareFileBodyRead(p, kind, f, limit)
 	if err != nil {
-		e.fail("missing_body_contract", err.Error())
+		e.Fail("missing_body_contract", err.Error())
 		return
 	}
 	plan.execution = e
@@ -98,7 +99,7 @@ func (a *App) readSnapshotFileBody(origin *pageRestoreRead, kind string, f gitre
 	plan.snapshot, plan.resources = origin.snapshot, origin.resources
 	a.beginFileBodyRead(plan, nil)
 }
-func (a *App) beginFileBodyRead(plan *fileBodyRead, parent *uiCommandTask) {
+func (a *App) beginFileBodyRead(plan *fileBodyRead, parent *cmdexec.Task) {
 	if plan == nil || plan.execution == nil && plan.snapshot == nil {
 		a.error = "正文读取缺少发布合同"
 		return
@@ -143,14 +144,14 @@ func (a *App) beginFileBodyRead(plan *fileBodyRead, parent *uiCommandTask) {
 			}
 		}, result.failure
 	})
-	plan.generation, plan.task = plan.page.fileJob.seq, plan.page.fileJob.command
+	plan.generation, plan.task = plan.page.fileJob.Seq, plan.page.fileJob.Command
 }
 func (a *App) fileBodyReadCurrent(plan *fileBodyRead) bool {
 	if plan == nil || a.closing || plan.owner == nil || plan.page == nil || plan.resources.binding == nil || plan.generation == 0 {
 		return false
 	}
 	p := plan.page
-	return plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p)) && sameReadComparison(p.repo, plan.repo, plan.comparison, plan.scope) && fileBodyPoseKey(p) == plan.sourceKey && p.fileJob.seq == plan.generation && a.commands.active == plan.execution && a.commands.activeTask == plan.task && a.taskBinding == plan.resources.binding
+	return plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p)) && sameReadComparison(p.repo, plan.repo, plan.comparison, plan.scope) && fileBodyPoseKey(p) == plan.sourceKey && p.fileJob.Seq == plan.generation && a.commands.active == plan.execution && a.commands.activeTask == plan.task && a.taskBinding == plan.resources.binding
 }
 func (a *App) installFileBodyResult(plan *fileBodyRead, result fileBodyResult) {
 	if result.failure != nil {
@@ -177,19 +178,19 @@ func (a *App) publishCommandFileBody(plan *fileBodyRead, result fileBodyResult) 
 		return false
 	}
 	if !fileBodyResultMatches(plan, result) {
-		plan.page.fileJob.result, plan.page.fileJob.completed = "failed", false
-		plan.execution.fail("missing_body_result", "正文结果与原请求合同不匹配")
+		plan.page.fileJob.Result, plan.page.fileJob.Completed = "failed", false
+		plan.execution.Fail("missing_body_result", "正文结果与原请求合同不匹配")
 		return false
 	}
 	e, p := plan.execution, plan.page
 	before := a.lifecycleValue(plan.owner, p, p.repo, "reading")
 	after := before
-	before.Operation, after.Operation = e.result.CommandID, e.result.CommandID
+	before.Operation, after.Operation = e.Result.CommandID, e.Result.CommandID
 	after.Phase, after.Revision, after.Path = "body-"+result.body.Status, result.body.Revision, result.body.Path
-	fact := cmdkernel.Effect{Kind: "page.body." + result.body.Status, Before: cmdkernel.Target{Owner: plan.task.kernel.Guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&before)}}, After: cmdkernel.Target{Owner: plan.task.kernel.Guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&after), bodyFact.Of(&result.body)}}}
+	fact := cmdkernel.Effect{Kind: "page.body." + result.body.Status, Before: cmdkernel.Target{Owner: plan.task.Kernel.Guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&before)}}, After: cmdkernel.Target{Owner: plan.task.Kernel.Guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&after), bodyFact.Of(&result.body)}}}
 	// The scheduler has already validated this exact task's request fences;
 	// fileBodyReadCurrent additionally proves its concrete page/document target.
-	err := plan.task.kernel.Commit(plan.task.kernel.Guard, []cmdkernel.Effect{fact}, func() cmdkernel.StateToken {
+	err := plan.task.Kernel.Commit(plan.task.Kernel.Guard, []cmdkernel.Effect{fact}, func() cmdkernel.StateToken {
 		a.installFileBodyResult(plan, result)
 		if lifecycleOf(e) != nil {
 			lifecycleOf(e).state = after
@@ -197,7 +198,7 @@ func (a *App) publishCommandFileBody(plan *fileBodyRead, result fileBodyResult) 
 		return a.uiStateToken()
 	})
 	if err != nil {
-		e.fail("publication_failed", err.Error())
+		e.Fail("publication_failed", err.Error())
 		return false
 	}
 	return true
@@ -211,7 +212,7 @@ func (a *App) installSnapshotFileBody(plan *fileBodyRead, result fileBodyResult)
 		return false
 	}
 	if !fileBodyResultMatches(plan, result) {
-		plan.page.fileJob.result, plan.page.fileJob.completed, plan.page.fileJob.err = "failed", false, "恢复正文结果与快照不匹配"
+		plan.page.fileJob.Result, plan.page.fileJob.Completed, plan.page.fileJob.Err = "failed", false, "恢复正文结果与快照不匹配"
 		return false
 	}
 	a.installFileBodyResult(plan, result)
@@ -220,9 +221,9 @@ func (a *App) installSnapshotFileBody(plan *fileBodyRead, result fileBodyResult)
 }
 
 func discardFileBodyRead(plan *fileBodyRead) {
-	if plan != nil && plan.page != nil && plan.page.fileJob.seq == plan.generation {
-		plan.page.fileJob.result = "canceled"
-		plan.page.fileJob.completed = false
+	if plan != nil && plan.page != nil && plan.page.fileJob.Seq == plan.generation {
+		plan.page.fileJob.Result = "canceled"
+		plan.page.fileJob.Completed = false
 	}
 }
 

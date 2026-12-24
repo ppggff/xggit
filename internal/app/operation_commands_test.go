@@ -12,6 +12,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/buildinfo"
+	"xggit/internal/cmdexec"
 	"xggit/internal/operation"
 )
 
@@ -44,12 +45,12 @@ func TestOperationControlsStableTargetsTokensAndBoundedQueries(t *testing.T) {
 	other := seedOperation(a, "search", "other", "/other")
 	installOperationsViewFixture(a)
 	before := a.UIState()
-	auxiliaryRun(t, a, "operations.filter", uiCommandArgs{Query: uiText("main"), Scope: "repository", Result: "all", ProjectionToken: before.Operations.Token})
+	auxiliaryRun(t, a, "operations.filter", cmdexec.Args{Query: cmdexec.Text("main"), Scope: "repository", Result: "all", ProjectionToken: before.Operations.Token})
 	v := a.UIState().Operations
 	if v.Query != "main" || v.Scope != "repository" || v.Visible != 1 || v.Candidates[0].ID != id {
 		t.Fatal(v)
 	}
-	r := auxiliaryRun(t, a, "operations.select", uiCommandArgs{Target: id, Visible: uiBool(true), ProjectionToken: v.Token})
+	r := auxiliaryRun(t, a, "operations.select", cmdexec.Args{Target: id, Visible: cmdexec.Bool(true), ProjectionToken: v.Token})
 	if a.actionView.expanded != id || len(presentationFacts(r, "operations.view.applied")) != 1 {
 		t.Fatal(r)
 	}
@@ -64,12 +65,12 @@ func TestOperationControlsStableTargetsTokensAndBoundedQueries(t *testing.T) {
 		t.Fatal(r)
 	}
 	// Expansion belongs to the record and survives a filter hiding its row.
-	auxiliaryRun(t, a, "operations.filter", uiCommandArgs{Query: uiText("other"), Scope: "all"})
+	auxiliaryRun(t, a, "operations.filter", cmdexec.Args{Query: cmdexec.Text("other"), Scope: "all"})
 	if a.UIState().Operations.Expanded != id || a.UIState().Operations.Candidates[0].ID != other {
 		t.Fatal("filter lost identity")
 	}
-	auxiliaryRun(t, a, "operations.filter", uiCommandArgs{Query: uiText("")})
-	auxiliaryRun(t, a, "operations.select", uiCommandArgs{Target: id, Visible: uiBool(false)})
+	auxiliaryRun(t, a, "operations.filter", cmdexec.Args{Query: cmdexec.Text("")})
+	auxiliaryRun(t, a, "operations.select", cmdexec.Args{Target: id, Visible: cmdexec.Bool(false)})
 	if a.actionView.expanded != "" {
 		t.Fatal("collapse ignored")
 	}
@@ -84,7 +85,7 @@ func TestOperationControlsStableTargetsTokensAndBoundedQueries(t *testing.T) {
 	if a.UIState().Operations.Candidates[0].Target == "mutated query" {
 		t.Fatal("query aliases")
 	}
-	auxiliaryRun(t, a, "panel.close", uiCommandArgs{Panel: "operations"})
+	auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "operations"})
 	a.actionView.entries = nil
 	closed := a.UIState().Operations
 	if closed.CandidatesAvailable || len(closed.Candidates) != 0 || closed.Retained == 0 || a.actionView.entries != nil {
@@ -102,10 +103,10 @@ func TestOperationControlsClearRemovesOwnRecordPreservesUndoAndReads(t *testing.
 			a.actions.SetEnabled(enabled)
 			canceled := 0
 			s.undo.cancel = func() { canceled++ }
-			p.fileJob = job{busy: true, seq: 10}
+			p.fileJob = cmdexec.Slot{Busy: true, Seq: 10}
 			undo := a.UIState().Repositories[0].Undo
-			r := auxiliaryRun(t, a, "operations.clear", uiCommandArgs{ProjectionToken: a.operationProjectionToken()})
-			if len(a.actions.Snapshot()) != 0 || a.actionView.expanded != "" || !p.fileJob.busy || p.fileJob.seq != 10 || canceled != 0 || a.UIState().Repositories[0].Undo.Digest != undo.Digest {
+			r := auxiliaryRun(t, a, "operations.clear", cmdexec.Args{ProjectionToken: a.operationProjectionToken()})
+			if len(a.actions.Snapshot()) != 0 || a.actionView.expanded != "" || !p.fileJob.Busy || p.fileJob.Seq != 10 || canceled != 0 || a.UIState().Repositories[0].Undo.Digest != undo.Digest {
 				t.Fatal("clear changed business state", r)
 			}
 			fs := presentationFacts(r, "operations.history.cleared")
@@ -130,8 +131,8 @@ func TestOperationControlsRecoveryDoesNotExecuteAndExpiredRecordIsSafe(t *testin
 	a, _, _ := operationFixture(t)
 	id := seedOperation(a, "favorite", "main", "/repo")
 	installOperationsViewFixture(a)
-	auxiliaryRun(t, a, "operations.select", uiCommandArgs{Target: id})
-	auxiliaryRun(t, a, "operations.filter", uiCommandArgs{Query: uiText("hidden draft"), Scope: "repository", Result: "abnormal"})
+	auxiliaryRun(t, a, "operations.select", cmdexec.Args{Target: id})
+	auxiliaryRun(t, a, "operations.filter", cmdexec.Args{Query: cmdexec.Text("hidden draft"), Scope: "repository", Result: "abnormal"})
 	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
 	data, err := a.workspaceSnapshot()
 	if err != nil {
@@ -170,7 +171,7 @@ func TestOperationControlsDiagnosticsUsesRecordedRunAndRejectsForeignTask(t *tes
 	if r.Status != "rejected" || !a.actionView.open || a.diagnostic.query != "stale" {
 		t.Fatal(r)
 	}
-	r = a.ExecuteUICommand(a.pageCommandRequest("operations.diagnostics", string(commandArguments(uiCommandArgs{Target: id, Task: "older-run/7", ProjectionToken: token}))))
+	r = a.ExecuteUICommand(a.pageCommandRequest("operations.diagnostics", string(cmdexec.EncodeArgs(cmdexec.Args{Target: id, Task: "older-run/7", ProjectionToken: token}))))
 	if r.Status != "accepted" {
 		t.Fatalf("%+v %v", r, r.Error)
 	}
@@ -192,7 +193,7 @@ func TestOperationControlsCapacityRechecksSelectedRecord(t *testing.T) {
 	for i := 1; i < operation.Capacity; i++ {
 		seedOperation(a, "favorite", "other", "/repo")
 	}
-	r := a.ExecuteUICommand(a.pageCommandRequest("operations.select", string(commandArguments(uiCommandArgs{Target: id}))))
+	r := a.ExecuteUICommand(a.pageCommandRequest("operations.select", string(cmdexec.EncodeArgs(cmdexec.Args{Target: id}))))
 	if r.Status != "failed" || a.actionView.expanded != "" || len(r.Receipts) != 0 {
 		t.Fatal("own record eviction left stale selection", r)
 	}
@@ -214,7 +215,7 @@ func TestOperationControlsClearRepairsCorruptHistoryWithRecordingDisabled(t *tes
 	if a.actions.Status() != "read-failed" {
 		t.Fatal(a.actions.Status())
 	}
-	r := auxiliaryRun(t, a, "operations.clear", uiCommandArgs{})
+	r := auxiliaryRun(t, a, "operations.clear", cmdexec.Args{})
 	if len(presentationFacts(r, "operations.history.cleared")) != 1 {
 		t.Fatal("recovery clear skipped", r)
 	}
@@ -256,7 +257,7 @@ func TestOperationControlsWidgetsAndUndoUseStableCommands(t *testing.T) {
 		t.Fatal("input")
 	}
 	last := func() string {
-		return a.commands.executions[a.commands.order[len(a.commands.order)-1]].result.CommandID
+		return a.commands.executions[a.commands.order[len(a.commands.order)-1]].Result.CommandID
 	}
 	if last() != "operations.filter" {
 		t.Fatal("filter bypass")
@@ -264,7 +265,7 @@ func TestOperationControlsWidgetsAndUndoUseStableCommands(t *testing.T) {
 	if err := tt.Click("清除操作搜索"); err != nil || a.actionView.filter != "" {
 		t.Fatal(err)
 	}
-	auxiliaryRun(t, a, "operations.select", uiCommandArgs{Target: id})
+	auxiliaryRun(t, a, "operations.select", cmdexec.Args{Target: id})
 	tt.Frame()
 	// The favorite created before opening the modal retains its real inverse.
 	tt.Frame()
@@ -292,7 +293,7 @@ func TestModalDismissalsShareFeatureCommandsAndKeepSideEffects(t *testing.T) {
 				undoCanceled := 0
 				var draw func(*ui.Context)
 				var want string
-				owned := job{busy: true, seq: 8, cancel: func() {}}
+				owned := cmdexec.Slot{Busy: true, Seq: 8, Cancel: func() {}}
 				switch mode {
 				case "catalog":
 					a.catalog.panel.Open = true
@@ -302,7 +303,7 @@ func TestModalDismissalsShareFeatureCommandsAndKeepSideEffects(t *testing.T) {
 					want = "catalog.open"
 				case "theme":
 					installSettingsViewFixture(a)
-					themeRun(t, a, "theme.editor", uiCommandArgs{})
+					themeRun(t, a, "theme.editor", cmdexec.Args{})
 					a.chooseJob = owned
 					a.themeImportJob = 8
 					draw = a.themeEditorView
@@ -346,7 +347,7 @@ func TestModalDismissalsShareFeatureCommandsAndKeepSideEffects(t *testing.T) {
 				if len(a.commands.order) == 0 {
 					t.Fatal("dismissal bypassed command")
 				}
-				last := a.commands.executions[a.commands.order[len(a.commands.order)-1]].result
+				last := a.commands.executions[a.commands.order[len(a.commands.order)-1]].Result
 				if last.CommandID != want || last.Status != "completed" {
 					t.Fatalf("%s: %+v %v", want, last, last.Error)
 				}
@@ -356,27 +357,27 @@ func TestModalDismissalsShareFeatureCommandsAndKeepSideEffects(t *testing.T) {
 				s.undo.cancel = nil
 				switch mode {
 				case "catalog":
-					if a.catalog.panel.Open || a.catalog.job.busy {
+					if a.catalog.panel.Open || a.catalog.job.Busy {
 						t.Fatal("catalog close lost cancel")
 					}
 				case "theme":
-					if a.themeEditor.Open || a.chooseJob.busy || !a.settings {
+					if a.themeEditor.Open || a.chooseJob.Busy || !a.settings {
 						t.Fatal("theme close skipped import/settings")
 					}
 				case "diagnostics":
-					if a.diagnostic.open || a.diagnostic.liveJob.busy {
+					if a.diagnostic.open || a.diagnostic.liveJob.Busy {
 						t.Fatal("console close lost cancel")
 					}
 				case "diagnostic-detail":
-					if a.diagnostic.detailOpen || !a.diagnostic.open || !a.diagnostic.liveJob.busy {
+					if a.diagnostic.detailOpen || !a.diagnostic.open || !a.diagnostic.liveJob.Busy {
 						t.Fatal("detail close affected console")
 					}
 				case "version-files":
-					if a.versionFiles.Open || s.versionFilesJob.busy {
+					if a.versionFiles.Open || s.versionFilesJob.Busy {
 						t.Fatal("files close lost cancel")
 					}
 				case "updates":
-					if a.updates.open || !a.updates.installing || !a.updates.job.busy {
+					if a.updates.open || !a.updates.installing || !a.updates.job.Busy {
 						t.Fatal("close canceled update")
 					}
 				}

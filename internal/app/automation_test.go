@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"xggit/internal/automation"
+	"xggit/internal/cmdexec"
 )
 
 func TestAutomationProjectionsPureAndAllowlisted(t *testing.T) {
@@ -18,8 +19,8 @@ func TestAutomationProjectionsPureAndAllowlisted(t *testing.T) {
 	a.pathInput = "PRIVATE-DRAFT"
 	p.draft = p.draft.WithText("PRIVATE-DRAFT")
 	a.prefs.GitExecutable = "PRIVATE-PROGRAM"
-	r := auxiliaryRun(t, a, "layout.panel", uiCommandArgs{Panel: "sidebar", Visible: uiBool(false)})
-	a.commands.executions[r.RequestID].result.Data = "PRIVATE-BODY"
+	r := auxiliaryRun(t, a, "layout.panel", cmdexec.Args{Panel: "sidebar", Visible: cmdexec.Bool(false)})
+	a.commands.executions[r.RequestID].Result.Data = "PRIVATE-BODY"
 	before := a.UIState()
 	records := len(a.actions.Snapshot())
 	n := len(a.commands.order)
@@ -51,7 +52,7 @@ func TestAutomationProjectionsPureAndAllowlisted(t *testing.T) {
 func TestAutomationSettingsDraftRestoreDoesNotApply(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	installSettingsViewFixture(a)
-	auxiliaryRun(t, a, "settings.edit", uiCommandArgs{Fields: []commandFormField{{Name: "automationEnabled", Value: "true"}}})
+	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "automationEnabled", Value: "true"}}})
 	if a.prefs.AutomationEnabled || a.automation.server != nil || a.settingsDraft.AutomationEnabled == nil || !*a.settingsDraft.AutomationEnabled {
 		t.Fatal("draft enabled access")
 	}
@@ -99,7 +100,7 @@ func TestAutomationConfigureSaveLifecycleAndExpiredUIRead(t *testing.T) {
 	os.Remove(filepath.Join(dir, "settings.json.tmp"))
 	queue := make(chan func(), 32)
 	a.uiPost = func(fn func()) { queue <- fn }
-	auxiliaryRun(t, a, "automation.configure", uiCommandArgs{Enabled: uiBool(true)})
+	auxiliaryRun(t, a, "automation.configure", cmdexec.Args{Enabled: cmdexec.Bool(true)})
 	if !a.automationState().Running {
 		t.Fatal(a.automationState())
 	}
@@ -122,7 +123,7 @@ func TestAutomationConfigureSaveLifecycleAndExpiredUIRead(t *testing.T) {
 	result := make(chan automation.Response, 1)
 	go func() { result <- a.queryAutomation(context.Background(), automation.Request{Method: "state"}) }()
 	fn = <-queue
-	auxiliaryRun(t, a, "automation.configure", uiCommandArgs{Enabled: uiBool(false)})
+	auxiliaryRun(t, a, "automation.configure", cmdexec.Args{Enabled: cmdexec.Bool(false)})
 	fn()
 	if v := <-result; v.Error == nil || v.Error.Code != "access_disabled" {
 		t.Fatal("pending query survived disable", v)
@@ -130,7 +131,7 @@ func TestAutomationConfigureSaveLifecycleAndExpiredUIRead(t *testing.T) {
 	if _, err = os.Stat(automation.DiscoveryPath(dir)); !os.IsNotExist(err) {
 		t.Fatal("disabled discovery remains")
 	}
-	auxiliaryRun(t, a, "automation.configure", uiCommandArgs{Enabled: uiBool(true)})
+	auxiliaryRun(t, a, "automation.configure", cmdexec.Args{Enabled: cmdexec.Bool(true)})
 	next, _ := automation.ReadDiscoveryFile(automation.DiscoveryPath(dir))
 	if old.Token == next.Token || old.Instance != next.Instance || old.Run != next.Run {
 		t.Fatal("reconfiguring should rotate only the transport credential")

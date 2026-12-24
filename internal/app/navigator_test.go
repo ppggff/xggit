@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
@@ -121,7 +122,7 @@ func TestNavigatorExactPageActivationAndStaleTargets(t *testing.T) {
 func TestNavigatorKeyboardCancelHoverAndIME(t *testing.T) {
 	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
 	a := &App{prefs: defaults()}
-	auxiliaryRun(t, a, "navigation.open", uiCommandArgs{})
+	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
 	a.navigator.source = []navCandidate{{ID: "a", Kind: "command", Title: "Alpha settings 测试", Command: "settings", Default: true}, {ID: "b", Kind: "command", Title: "Beta settings 测试", Command: "settings", Default: true}}
 	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(appTheme("")); a.paletteView(c) }, 900, 650)
 	tt.Key(0, ui.KeyDown)
@@ -143,7 +144,7 @@ func TestNavigatorKeyboardCancelHoverAndIME(t *testing.T) {
 	if a.palette || !a.settings {
 		t.Fatalf("Enter did not execute selected candidate: open=%v settings=%v query=%q rows=%d row=%d composing=%v", a.palette, a.settings, a.navigator.query, len(a.navigator.results), a.navigator.row, tt.HasText("测试"))
 	}
-	auxiliaryRun(t, a, "navigation.open", uiCommandArgs{})
+	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
 	tt.Frame()
 	tt.Key(0, ui.KeyEscape)
 	if a.palette {
@@ -244,7 +245,7 @@ func TestNavigatorStableSelectionAndDiscovery(t *testing.T) {
 	n := &a.navigator
 	*n = navigatorState{category: "本地分支", source: []navCandidate{{ID: "a", Title: "a", Kind: "branch"}, {ID: "b", Title: "b", Kind: "branch"}}}
 	n.refresh()
-	auxiliaryRun(t, a, "navigation.select", uiCommandArgs{Direction: "next"})
+	auxiliaryRun(t, a, "navigation.select", cmdexec.Args{Direction: "next"})
 	n.source = append(n.source, navCandidate{ID: "0", Title: "0", Kind: "branch"})
 	n.results = nil
 	n.refresh()
@@ -264,7 +265,7 @@ func TestNavigatorStableSelectionAndDiscovery(t *testing.T) {
 func TestNavigatorMouseDoesNotNavigateBeforeClick(t *testing.T) {
 	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
 	a := &App{prefs: defaults()}
-	auxiliaryRun(t, a, "navigation.open", uiCommandArgs{})
+	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
 	a.navigator.source = []navCandidate{{ID: "a", Kind: "command", Title: "Alpha", Command: "settings", Default: true}, {ID: "b", Kind: "command", Title: "Beta", Command: "settings", Default: true}}
 	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(appTheme("gitweb")); a.paletteView(c) }, 900, 650)
 	rect, ok := tt.Find("Beta · 命令")
@@ -291,7 +292,7 @@ func TestNavigatorMouseDoesNotNavigateBeforeClick(t *testing.T) {
 func TestNavigatorTypingKeepsBestCandidateSelected(t *testing.T) {
 	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
 	a := &App{prefs: defaults()}
-	auxiliaryRun(t, a, "navigation.open", uiCommandArgs{})
+	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
 	a.navigator.source = []navCandidate{{ID: "a", Kind: "command", Title: "Alpha", Command: "settings", Default: true}, {ID: "b", Kind: "command", Title: "Beta", Command: "settings", Default: true}}
 	a.navigator.sourceIncludesCommits = true
 	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(appTheme("")); a.paletteView(c) }, 900, 650)
@@ -326,12 +327,12 @@ func TestNavigatorHistoryCommandCancelsPendingNavigation(t *testing.T) {
 	s.pages.Append(newPage(s.repo, "blame", "blame"))
 	s.pages.SelectAt(1)
 	cancelled := 0
-	s.workJob.cancel = func() { cancelled++ }
-	s.locateJob.cancel = func() { cancelled++ }
-	a.openJob.cancel = func() { cancelled++ }
-	before := s.workJob.seq
+	s.workJob.Cancel = func() { cancelled++ }
+	s.locateJob.Cancel = func() { cancelled++ }
+	a.openJob.Cancel = func() { cancelled++ }
+	before := s.workJob.Seq
 	a.executeNavigator(navCandidate{Kind: "command", Command: "history", Owner: s, Common: s.repo.Common, Worktree: s.repo.Path})
-	if s.pages.Index() != 0 || cancelled != 3 || s.workJob.seq == before {
+	if s.pages.Index() != 0 || cancelled != 3 || s.workJob.Seq == before {
 		t.Fatal("late navigation still owns the page", s.pages.Index(), cancelled)
 	}
 }
@@ -363,7 +364,7 @@ func TestNavigatorCodeSearchUsesBoundPageVersion(t *testing.T) {
 func TestNavigatorNarrowPanelRemainsInsideWindow(t *testing.T) {
 	for _, theme := range []string{"", "gitweb"} {
 		a := &App{prefs: defaults()}
-		auxiliaryRun(t, a, "navigation.open", uiCommandArgs{})
+		auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
 		a.navigator.source = []navCandidate{{ID: "long", Kind: "branch", Title: strings.Repeat("很长的分支名称/", 10), Detail: strings.Repeat("worktree/path/", 20), Default: true}}
 		tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(appTheme(theme)); a.paletteView(c) }, 340, 500)
 		tt.Frame()
@@ -445,9 +446,9 @@ func TestWorkspaceNavigatorEnterMatchesExplicitPageActivation(t *testing.T) {
 			keyboard = &facts[0]
 		}
 	}
-	auxiliaryRun(t, a, "page.activate", uiCommandArgs{Page: s.pages.At(0).id})
-	auxiliaryRun(t, a, "repo.activate", uiCommandArgs{Repository: a.repositoryCommandKey(first)})
-	direct := auxiliaryRun(t, a, "page.activate", uiCommandArgs{Page: target.id})
+	auxiliaryRun(t, a, "page.activate", cmdexec.Args{Page: s.pages.At(0).id})
+	auxiliaryRun(t, a, "repo.activate", cmdexec.Args{Repository: a.repositoryCommandKey(first)})
+	direct := auxiliaryRun(t, a, "page.activate", cmdexec.Args{Page: target.id})
 	facts := presentationFacts(direct, "page.activated")
 	if keyboard == nil || len(facts) != 1 || *workspaceFact.In(keyboard.Before) != *workspaceFact.In(facts[0].Before) || *workspaceFact.In(keyboard.After) != *workspaceFact.In(facts[0].After) {
 		t.Fatal("keyboard and public command disagree", keyboard, direct)

@@ -9,6 +9,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"xggit/internal/buildinfo"
+	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 	"xggit/internal/selfupdate"
 	"xggit/internal/updatecheck"
@@ -19,14 +20,14 @@ import (
 type updateState struct {
 	checks             updatecheck.Schedule
 	revealControl      updatecontrol.RevealController
-	revealJob          job
+	revealJob          cmdexec.Slot
 	backend            *updateBackend
 	checkControl       updatecontrol.Controller
 	open               bool
 	panelSession       uint64
 	actionErrorSession uint64
 	actionError        string
-	job                job
+	job                cmdexec.Slot
 	manager            *selfupdate.Manager
 	unavailable        string
 	stagedHere         string // transaction handed to MyGo by this process
@@ -71,13 +72,13 @@ func (a *App) initUpdates() {
 func (a *App) updateCommandDisabled(id string) string {
 	u := &a.updates
 	if id == "updates.cancel" {
-		if !u.job.busy || u.job.cancel == nil {
+		if !u.job.Busy || u.job.Cancel == nil {
 			return a.tr("当前没有可取消的更新任务")
 		}
 		if a.updateCancellationPending() {
 			return a.tr("已请求取消，请等待更新事务结算")
 		}
-		if u.job.command == nil || u.job.command.execution == nil {
+		if u.job.Command == nil || u.job.Command.Execution == nil {
 			return a.tr("缺少原更新执行及任务合同")
 		}
 
@@ -97,7 +98,7 @@ func (a *App) updateCommandDisabled(id string) string {
 		return a.tr("更新存储暂不可用")
 	}
 	if id == "updates.recovery.reveal" {
-		if u.revealJob.busy {
+		if u.revealJob.Busy {
 			return a.tr("请等待恢复工具定位结束")
 		}
 		if !selfupdate.RecoveryAvailable(u.transaction) {
@@ -105,7 +106,7 @@ func (a *App) updateCommandDisabled(id string) string {
 		}
 		return ""
 	}
-	if u.job.busy {
+	if u.job.Busy {
 		return a.tr("请等待更新任务结束")
 	}
 	if u.swapArmed() {

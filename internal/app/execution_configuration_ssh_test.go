@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/workspacenav"
 )
@@ -66,10 +67,10 @@ func TestExecutionConfigurationRealSSHProbeCancellation(t *testing.T) {
 		}
 	})
 	profiles := cmdkernel.Key(a.prefs.SSHProfiles)
-	args := uiCommandArgs{Host: f.Host, Git: probeDir + "/git", Adapter: "ssh-native"}
-	run := func() UICommandResult { return a.ExecuteUICommand(a.pageExportRequest("repo.ssh.probe", args)) }
-	openTestPanel(t, a, "repo.ssh.dialog", uiCommandArgs{})
-	auxiliaryRun(t, a, "repo.draft", uiCommandArgs{Target: "ssh", Fields: []commandFormField{{"host", f.Host}, {"git", probeDir + "/git"}, {"adapter", "ssh-native"}}})
+	args := cmdexec.Args{Host: f.Host, Git: probeDir + "/git", Adapter: "ssh-native"}
+	run := func() cmdexec.Result { return a.ExecuteUICommand(a.pageExportRequest("repo.ssh.probe", args)) }
+	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Args{})
+	auxiliaryRun(t, a, "repo.draft", cmdexec.Args{Target: "ssh", Fields: []cmdexec.FormField{{Name: "host", Value: f.Host}, {Name: "git", Value: probeDir + "/git"}, {Name: "adapter", Value: "ssh-native"}}})
 	tt := ui.NewTester(a.sshOpenView, 700, 650)
 	roots := len(a.commands.order)
 	if err := tt.Click(a.tr("测试连接")); err != nil {

@@ -5,6 +5,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"strings"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/operation"
 	"xggit/internal/searchread"
@@ -125,7 +126,7 @@ func TestFormalFavoriteMoveDoesNotUseLegacyTargetText(t *testing.T) {
 	two := Bookmark{Kind: "branch", Target: "refs/heads/two", Label: "two"}
 	toggleFavoriteForTest(t, a, s, one)
 	toggleFavoriteForTest(t, a, s, two)
-	result := a.ExecuteUICommand(a.pageExportRequest("favorite.move", uiCommandArgs{Repository: a.repositoryCommandKey(s), Kind: one.Kind, Target: one.Target, Direction: "down"}))
+	result := a.ExecuteUICommand(a.pageExportRequest("favorite.move", cmdexec.Args{Repository: a.repositoryCommandKey(s), Kind: one.Kind, Target: one.Target, Direction: "down"}))
 	if result.Status != "completed" || len(a.prefs.Stars[s.repo.Identity()]) != 2 || a.prefs.Stars[s.repo.Identity()][1].Target != one.Target || len(result.Receipts) != 1 {
 		t.Fatal("formal favorite order did not apply", result.Status, result.Error)
 	}

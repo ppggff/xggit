@@ -5,6 +5,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"strings"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 	"xggit/internal/diagnostic"
 )
@@ -136,7 +137,7 @@ func TestReviewDiagnosticCompactAndReader(t *testing.T) {
 }
 func TestReviewReferencePickerAndNote(t *testing.T) {
 	a, _, wait := collaborationFixture(t)
-	readRun(t, a, wait, "todo.open", uiCommandArgs{})
+	readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	p := a.current().current()
 	create := func(title string) collaboration.Result {
 		return collabRun(t, a, p, "todo.create", collaboration.Request{Title: title}).Data.(collaboration.Result)
@@ -154,7 +155,7 @@ func TestReviewReferencePickerAndNote(t *testing.T) {
 	req.Title = "汇总"
 	collabRun(t, a, p, "collaboration.draft", req)
 	x := collabRun(t, a, p, cmd, req).Data.(collaboration.Result)
-	readRun(t, a, wait, "todo.open", uiCommandArgs{Target: x.ID})
+	readRun(t, a, wait, "todo.open", cmdexec.Args{Target: x.ID})
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "tag", Target: "composite"})
 	tt := ui.NewTester(a.view, 1000, 662)
 	click := func(label string) {

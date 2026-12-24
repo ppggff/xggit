@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/commanddefs"
 )
 
@@ -20,10 +21,10 @@ func saveSequence(t *testing.T, a *App, source string) string {
 	if _, issues := a.checkDefinitionDraft(a.commands.definitions.drafts[d.ID]); len(issues) > 0 {
 		t.Fatal("invalid sequence fixture", issues)
 	}
-	auxiliaryRun(t, a, "commands.definition.save", uiCommandArgs{Target: d.ID})
+	auxiliaryRun(t, a, "commands.definition.save", cmdexec.Args{Target: d.ID})
 	return d.ID
 }
-func sequenceView(t *testing.T, result UICommandResult) UISequenceRun {
+func sequenceView(t *testing.T, result cmdexec.Result) UISequenceRun {
 	t.Helper()
 	v, ok := result.Data.(UISequenceRun)
 	if !ok {
@@ -31,7 +32,7 @@ func sequenceView(t *testing.T, result UICommandResult) UISequenceRun {
 	}
 	return v
 }
-func drainSequence(t *testing.T, a *App, q chan func(), result UICommandResult) UICommandResult {
+func drainSequence(t *testing.T, a *App, q chan func(), result cmdexec.Result) cmdexec.Result {
 	t.Helper()
 	deadline := time.After(10 * time.Second)
 	for result.Status == "accepted" {
@@ -90,12 +91,12 @@ func TestSequenceWaitsForAsyncReadsAndUsesFrozenDefinition(t *testing.T) {
 	if result.Status != "accepted" || len(sequenceView(t, result).Steps) != 1 {
 		t.Fatal("second step started before read completion", result)
 	}
-	auxiliaryRun(t, a, "commands.definition.edit", uiCommandArgs{Target: child, Mode: "edit"})
+	auxiliaryRun(t, a, "commands.definition.edit", cmdexec.Args{Target: child, Mode: "edit"})
 	setDefinitionSource(t, a, child, `{"name":"child new","steps":[{"command":"history.search","arguments":{"query":"Second","kind":"message"}}]}`)
-	auxiliaryRun(t, a, "commands.definition.save", uiCommandArgs{Target: child})
+	auxiliaryRun(t, a, "commands.definition.save", cmdexec.Args{Target: child})
 	result = drainSequence(t, a, q, result)
 	view := sequenceView(t, result)
-	if result.Status != "completed" || p.query.Text != "First" || view.Definitions[child] != 1 || a.commands.definitions.entry(child).record.Revision != 2 || p.historyJob.busy || p.detailJob.busy || p.fileJob.busy {
+	if result.Status != "completed" || p.query.Text != "First" || view.Definitions[child] != 1 || a.commands.definitions.entry(child).record.Revision != 2 || p.historyJob.Busy || p.detailJob.Busy || p.fileJob.Busy {
 		t.Fatal("definition drift or early task barrier", result, p.query.Text)
 	}
 	run := sequenceOf(a.commands.executions[result.RequestID])
@@ -155,13 +156,13 @@ func TestSequenceCancelStopsOwnedReadAndNeverRunsFollowingStep(t *testing.T) {
 	if result.Status != "accepted" {
 		t.Fatal(result)
 	}
-	auxiliaryRun(t, a, "commands.sequence.cancel", uiCommandArgs{Target: result.RequestID})
+	auxiliaryRun(t, a, "commands.sequence.cancel", cmdexec.Args{Target: result.RequestID})
 	final, _ := a.UICommandResult(result.RequestID)
 	view := sequenceView(t, final)
 	if view.HasEffects && final.CommittedToken == nil {
 		t.Fatal("cancel lost actual child committed token")
 	}
-	if final.Status != "partial" && final.Status != "canceled" || view.Cause != "canceled" || p.historyJob.busy || len(view.Steps) != 1 || a.prefs.Layout == 1 {
+	if final.Status != "partial" && final.Status != "canceled" || view.Cause != "canceled" || p.historyJob.Busy || len(view.Steps) != 1 || a.prefs.Layout == 1 {
 		t.Fatal("cancel continued or failed to stop owned work", final)
 	}
 	for i := 0; i < 8; i++ {
@@ -194,7 +195,7 @@ func TestSequenceNewPageOutputAndImplicitContext(t *testing.T) {
 func TestSequenceRestoreRetainsInterruptedRunsWithFullHistoryAndInputForms(t *testing.T) {
 	a, _, _ := definitionFixture(t)
 	root := saveSequence(t, a, `{"name":"params","parameters":[{"name":"kind","type":"string"}],"steps":[{"command":"ui.state"}]}`)
-	auxiliaryRun(t, a, "commands.open", uiCommandArgs{Target: root, Fields: []commandFormField{{"kind", "作者"}}})
+	auxiliaryRun(t, a, "commands.open", cmdexec.Args{Target: root, Fields: []cmdexec.FormField{{Name: "kind", Value: "作者"}}})
 	for i := 0; i < 10; i++ {
 		if result := a.ExecuteUICommand(a.pageCommandRequest(root, `{}`)); result.Status != "completed" {
 			t.Fatal(result)
@@ -270,11 +271,11 @@ func TestSequenceReusedReadWaitsAndCancelDoesNotStopProducer(t *testing.T) {
 		_, a.commands.definitions.key = store.Snapshot()
 		oid := p.commits[1].OID
 		root := saveSequence(t, a, fmt.Sprintf(`{"name":"reused","steps":[{"command":"history.select","arguments":{"mode":"replace","commits":[%q]}},{"command":"editor.configure","arguments":{"scope":"defaults","columns":"1"}}]}`, oid))
-		auxiliaryRun(t, a, "panel.close", uiCommandArgs{Panel: "command-library"})
-		producer := selectHistory(t, a, p, uiCommandArgs{Mode: "replace", Commits: []string{oid}})
-		seq := p.detailJob.seq
+		auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "command-library"})
+		producer := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{oid}})
+		seq := p.detailJob.Seq
 		result := a.ExecuteUICommand(a.pageCommandRequest(root, `{}`))
-		if result.Status != "accepted" || p.detailJob.seq != seq || a.prefs.Layout == 1 {
+		if result.Status != "accepted" || p.detailJob.Seq != seq || a.prefs.Layout == 1 {
 			t.Fatal("sequence did not wait for reused producer", result)
 		}
 		view := sequenceView(t, result)
@@ -283,9 +284,9 @@ func TestSequenceReusedReadWaitsAndCancelDoesNotStopProducer(t *testing.T) {
 			t.Fatal("reused dependency not exposed", child)
 		}
 		if cancel {
-			auxiliaryRun(t, a, "commands.sequence.cancel", uiCommandArgs{Target: result.RequestID})
+			auxiliaryRun(t, a, "commands.sequence.cancel", cmdexec.Args{Target: result.RequestID})
 			pstate, _ := a.UICommandResult(producer.RequestID)
-			if pstate.Status != "accepted" || !p.detailJob.busy {
+			if pstate.Status != "accepted" || !p.detailJob.Busy {
 				t.Fatal("sequence cancellation stopped shared producer", pstate)
 			}
 			finished := finishHistorySelection(t, a, q, producer)
@@ -294,7 +295,7 @@ func TestSequenceReusedReadWaitsAndCancelDoesNotStopProducer(t *testing.T) {
 			}
 		} else {
 			result = drainSequence(t, a, q, result)
-			if result.Status != "completed" || a.prefs.Layout != 1 || p.detailJob.busy || p.fileJob.busy {
+			if result.Status != "completed" || a.prefs.Layout != 1 || p.detailJob.Busy || p.fileJob.Busy {
 				t.Fatal("reuse barrier skipped continuation", result)
 			}
 		}
@@ -316,7 +317,7 @@ func TestSequenceLaterReadsRetainCapturedGitExecutor(t *testing.T) {
 		t.Fatal("later step used live changed Git configuration", result)
 	}
 	for _, step := range sequenceView(t, result).Steps {
-		if child := a.commands.executions[step.RequestID]; child != nil && child.kernel.OnReceipt != nil {
+		if child := a.commands.executions[step.RequestID]; child != nil && child.Kernel.OnReceipt != nil {
 			t.Fatal("terminal child retained sequence observer")
 		}
 	}
@@ -355,7 +356,7 @@ func TestSequenceExplicitNewPageBindingAndTerminalCancelAreStable(t *testing.T) 
 		t.Fatal("page output did not target admitted destination", result)
 	}
 	before := a.sequenceState()
-	auxiliaryRun(t, a, "commands.sequence.cancel", uiCommandArgs{Target: result.RequestID})
+	auxiliaryRun(t, a, "commands.sequence.cancel", cmdexec.Args{Target: result.RequestID})
 	if !reflect.DeepEqual(before, a.sequenceState()) {
 		t.Fatal("terminal cancel altered history")
 	}
@@ -430,7 +431,7 @@ func TestSequenceNestedCanceledAndInterruptedCausesStayFrozen(t *testing.T) {
 		}
 		id := view.Steps[0].RequestID
 		if cause == "canceled" {
-			auxiliaryRun(t, a, "commands.sequence.cancel", uiCommandArgs{Target: result.RequestID})
+			auxiliaryRun(t, a, "commands.sequence.cancel", cmdexec.Args{Target: result.RequestID})
 		} else {
 			a.cancelUICommands()
 		}

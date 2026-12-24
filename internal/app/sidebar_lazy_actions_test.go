@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 )
 
 func TestSidebarLazyMenusTargetWorktreePathInRealGit(t *testing.T) {
@@ -30,12 +31,12 @@ func TestSidebarLazyMenusTargetWorktreePathInRealGit(t *testing.T) {
 		return path
 	}
 	alpha, beta := add("alpha"), add("beta")
-	readRun(t, a, wait, "page.refresh", uiCommandArgs{})
+	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
 	tt := ui.NewTester(func(c *ui.Context) {
 		a.bindDiagnosticServices(c)
 		a.sidebar(c, s)
 	}, 300, 680)
-	choose := func(row, item string) UICommandResult {
+	choose := func(row, item string) cmdexec.Result {
 		t.Helper()
 		tt.Frame()
 		n := len(a.commands.order)
@@ -70,9 +71,9 @@ func TestSidebarLazyMenusTargetWorktreePathInRealGit(t *testing.T) {
 
 func TestSidebarScopePublishesHistoryWithoutFlashingInstalledDetail(t *testing.T) {
 	a, p, wait, main, topic := referenceFixture(t)
-	readRun(t, a, wait, "history.search", uiCommandArgs{Query: uiText("")})
+	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("")})
 	runScope(t, a, wait, "only", main, nil)
-	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
+	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
 	p.fileOptions = p.fileOptions.WithFilter("other")
 	tt := ui.NewTester(a.view, 1200, 720)
 	settleKeyboard(tt)
@@ -131,7 +132,7 @@ func TestSidebarScopePublishesHistoryWithoutFlashingInstalledDetail(t *testing.T
 		if err := tt.Click(actionLabel); err != nil {
 			t.Fatal(err)
 		}
-		if len(a.commands.order) != order+1 || !p.historyJob.busy {
+		if len(a.commands.order) != order+1 || !p.historyJob.Busy {
 			t.Fatal("scope click did not start exactly one history read", actionLabel, a.error)
 		}
 		return a.commands.order[order]
@@ -139,30 +140,30 @@ func TestSidebarScopePublishesHistoryWithoutFlashingInstalledDetail(t *testing.T
 	for _, label := range []string{"加入/移出历史范围", "隐藏此引用"} {
 		id := click(refLabel(topic), label)
 		assertOldDiff()
-		for p.historyJob.busy {
+		for p.historyJob.Busy {
 			next()
 			assertOldDiff()
 		}
 		result := mustUICommandResult(t, a, id)
-		if result.Status != "completed" || p.detailJob.busy || p.commit.OID != old || p.currentPath != file || p.bodyDocumentVersion != version || p.fileOptions.Filter() != "other" {
+		if result.Status != "completed" || p.detailJob.Busy || p.commit.OID != old || p.currentPath != file || p.bodyDocumentVersion != version || p.fileOptions.Filter() != "other" {
 			t.Fatal("scope edit restarted the current reading", label, result.Status, p.commit.OID, p.currentPath)
 		}
 	}
 	// Restore the topic and arrange for hiding main to leave only the older
 	// commit. Observe the published history before its new Diff can publish.
-	start := a.ExecuteUICommand(a.pageExportRequest("history.scope", uiCommandArgs{Page: p.id, Mode: "restore", Target: topic}))
-	for p.historyJob.busy {
+	start := a.ExecuteUICommand(a.pageExportRequest("history.scope", cmdexec.Args{Page: p.id, Mode: "restore", Target: topic}))
+	for p.historyJob.Busy {
 		next()
 	}
 	if got := mustUICommandResult(t, a, start.RequestID); got.Status != "completed" {
 		t.Fatal(got)
 	}
 	id := click(refLabel(main), "隐藏此引用")
-	for p.historyJob.busy {
+	for p.historyJob.Busy {
 		assertOldDiff()
 		next()
 	}
-	if p.commit.OID == old || !p.detailJob.busy || renderedDetailPage(p).commit.OID != old {
+	if p.commit.OID == old || !p.detailJob.Busy || renderedDetailPage(p).commit.OID != old {
 		t.Fatal("new history did not retain the previous displayed detail while reading the replacement")
 	}
 	assertOldDiff()
@@ -171,7 +172,7 @@ func TestSidebarScopePublishesHistoryWithoutFlashingInstalledDetail(t *testing.T
 	if !pending.ReadingPending || pending.SelectedTarget == nil || pending.SelectedTarget.Commit != p.commit.OID || pending.SelectedTarget.File != "" {
 		t.Fatal("the command state query confused the requested and the displayed details", pending.SelectedTarget)
 	}
-	for p.detailJob.busy {
+	for p.detailJob.Busy {
 		next()
 	}
 	if result := mustUICommandResult(t, a, id); result.Status != "completed" || renderedDetailPage(p) != p || p.bodyDocumentVersion == version {
@@ -200,12 +201,12 @@ func TestSidebarLazyMenuRejectsOldNativeChoiceAfterContextChanges(t *testing.T) 
 			case "range":
 				p.included["refs/heads/another"] = true
 			case "refresh":
-				p.historyJob.seq++
+				p.historyJob.Seq++
 			case "page-round-trip":
 				other := newPage(s.repo, "Todo", "todo")
 				s.pages.Append(other)
-				sidebarRun(t, a, "page.activate", uiCommandArgs{Page: other.id})
-				sidebarRun(t, a, "page.activate", uiCommandArgs{Page: p.id})
+				sidebarRun(t, a, "page.activate", cmdexec.Args{Page: other.id})
+				sidebarRun(t, a, "page.activate", cmdexec.Args{Page: p.id})
 			case "repo-round-trip":
 				other := navFixture().current()
 				repo := *s.repo
@@ -214,7 +215,7 @@ func TestSidebarLazyMenuRejectsOldNativeChoiceAfterContextChanges(t *testing.T) 
 				other.pages.Replace(0, newPage(&repo, "其他", "history"))
 				a.sessions.Append(other)
 				for _, owner := range []*session{other, s} {
-					result := a.ExecuteUICommand(a.pageExportRequest("repo.activate", uiCommandArgs{Repository: a.repositoryCommandKey(owner)}))
+					result := a.ExecuteUICommand(a.pageExportRequest("repo.activate", cmdexec.Args{Repository: a.repositoryCommandKey(owner)}))
 					if result.Status != "completed" {
 						t.Fatal(result.Status, result.Error)
 					}
@@ -244,7 +245,7 @@ func TestSidebarLazyQuickActionUsesOriginalPageAndReference(t *testing.T) {
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatal(err, string(out))
 	}
-	readRun(t, a, wait, "page.refresh", uiCommandArgs{})
+	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
 	ensureUndoStorage(t, a)
 	for _, row := range a.sideRows(s) {
 		if row.Kind == "worktree" && row.Path == s.repo.Path {
@@ -301,7 +302,7 @@ func TestSidebarLazyQuickActionUsesOriginalPageAndReference(t *testing.T) {
 			t.Fatal("quick action moved or removed the selected worktree outline", action.label)
 		}
 	}
-	readRun(t, a, wait, "sidebar.configure", uiCommandArgs{Mode: "hidden"})
+	readRun(t, a, wait, "sidebar.configure", cmdexec.Args{Mode: "hidden"})
 	tt.Frame()
 	marker, ok := tt.Find("已隐藏")
 	if !ok || markerInkColors(tt, marker) < 2 {

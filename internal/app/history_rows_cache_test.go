@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 	"xggit/internal/historyview"
@@ -33,7 +34,7 @@ func TestHistoryRowsCacheReusesValuesAcrossNativeUnmount(t *testing.T) {
 	first, sampledAt := rendered, time.Now().Truncate(time.Minute)
 	activate := func(target *page) {
 		t.Helper()
-		result := a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(commandArguments(uiCommandArgs{Page: target.id}))))
+		result := a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Args{Page: target.id}))))
 		if result.Status != "completed" {
 			t.Fatal(result)
 		}
@@ -63,10 +64,10 @@ func TestHistoryRowsCacheReusesValuesAcrossNativeUnmount(t *testing.T) {
 		t.Fatal("applied search must rebuild matching rows")
 	}
 	filtered, sampledAt := rendered, time.Now().Truncate(time.Minute)
-	find := func(args uiCommandArgs) {
+	find := func(args cmdexec.Args) {
 		t.Helper()
 		args.Page = p.id
-		result := a.ExecuteUICommand(a.pageCommandRequest("history.find", string(commandArguments(args))))
+		result := a.ExecuteUICommand(a.pageCommandRequest("history.find", string(cmdexec.EncodeArgs(args))))
 		if result.Status != "completed" {
 			t.Fatal(result)
 		}
@@ -75,16 +76,16 @@ func TestHistoryRowsCacheReusesValuesAcrossNativeUnmount(t *testing.T) {
 			t.Fatal("locate mode or text rebuilt the history row cache")
 		}
 	}
-	find(uiCommandArgs{Mode: "locate", Query: uiText("ject")})
+	find(cmdexec.Args{Mode: "locate", Query: cmdexec.Text("ject")})
 	row := rendered.model.Row(0)
 	if got := row.SubjectMatches; len(got) != 1 || got[0].Start != strings.Index(row.Subject, "ject") {
 		t.Fatal("locate did not replace the applied search highlight", got)
 	}
-	find(uiCommandArgs{Query: uiText("missing")})
+	find(cmdexec.Args{Query: cmdexec.Text("missing")})
 	if got := rendered.model.Row(0).SubjectMatches; len(got) != 0 {
 		t.Fatal("locate retained highlights for an old query", got)
 	}
-	find(uiCommandArgs{Mode: "filter"})
+	find(cmdexec.Args{Mode: "filter"})
 	if got := rendered.model.Row(0).SubjectMatches; !reflect.DeepEqual(got, filtered.model.Row(0).SubjectMatches) {
 		t.Fatal("filter mode did not restore the applied search highlight", got)
 	}
@@ -95,7 +96,7 @@ func TestHistoryRowsCacheReusesValuesAcrossNativeUnmount(t *testing.T) {
 		t.Fatal("new references must update cached badges")
 	}
 	first = rendered
-	p.historyJob.seq++
+	p.historyJob.Seq++
 	tester.Frame()
 	if sameRows(first, rendered) || first.model.Values().Projection == rendered.model.Values().Projection {
 		t.Fatal("a refreshed history generation must replace the cached projection")
@@ -121,7 +122,7 @@ func TestHistoryRowsCacheKeepsOldGenerationAfterReplacement(t *testing.T) {
 	p.commits = []gitread.Commit{{OID: "replacement", Message: "new"}}
 	p.graph = graph.Build(p.commits, nil)
 	p.row = 0
-	p.historyJob.seq++
+	p.historyJob.Seq++
 	tester.Frame()
 	if first.OID(0) != id || frame.rows.OID(0) != "replacement" {
 		t.Fatal("native snapshot changed across graph replacement")

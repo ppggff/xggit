@@ -3,9 +3,10 @@ package app
 import (
 	"fmt"
 	"strings"
+	"xggit/internal/cmdexec"
 )
 
-func (a *App) validateRepositoryOpen(id string, args uiCommandArgs) error {
+func (a *App) validateRepositoryOpen(id string, args cmdexec.Args) error {
 	if args.ProjectionToken != "" {
 		if err := a.validateRepositoryBrowserOpen(id, args); err != nil {
 			return err
@@ -30,7 +31,7 @@ func (a *App) validateRepositoryOpen(id string, args uiCommandArgs) error {
 		return fmt.Errorf("missing repository open target contract: %s", id)
 	}
 }
-func (a *App) validateHistorySearchTarget(args uiCommandArgs) error {
+func (a *App) validateHistorySearchTarget(args cmdexec.Args) error {
 	_, p, err := a.commandOwnerPage(args, func(p *page) bool { return p != nil })
 	if err != nil {
 		return err

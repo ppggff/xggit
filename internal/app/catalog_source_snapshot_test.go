@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"testing"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
@@ -71,17 +72,17 @@ func TestCatalogSourceInstallationProposalKeepsLiveIdentityOrSeparateSourceReadi
 			base, _ := a.catalog.store.Snapshot().Resolve(p.repo.Identity())
 			p.draft = p.draft.WithText("source proposal raw must survive")
 			oldRepo := s.repo
-			args := uiCommandArgs{Repository: base.SourceID, Git: "/usr/bin/git", present: map[string]bool{"repository": true, "git": true}}
+			args := cmdexec.Args{Repository: base.SourceID, Git: "/usr/bin/git", Present: map[string]bool{"repository": true, "git": true}}
 			if kind == "different-source" {
 				args.Path = secondSourceRepo(t)
-				args.present["path"] = true
+				args.Present["path"] = true
 			}
 			if kind == "linked-worktree" {
 				args.Path = filepath.Join(t.TempDir(), "source-proposal-linked")
 				if out, err := exec.Command("git", "-C", p.repo.Path, "-c", "core.hooksPath=/dev/null", "worktree", "add", "--detach", args.Path, "HEAD").CombinedOutput(); err != nil {
 					t.Fatal(err, string(out))
 				}
-				args.present["path"] = true
+				args.Present["path"] = true
 			}
 			v, err := a.resolveCatalogSource("repo.source.configure", args)
 			if err != nil {

@@ -4,6 +4,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"reflect"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/navigationcommand"
 	"xggit/internal/navigationui"
@@ -20,7 +21,7 @@ func TestNavigationReportsRejectReplacedOriginalOwnersAndScenes(t *testing.T) {
 				a := sidebarFixture(t)
 				s := a.current()
 				p := s.current()
-				auxiliaryRun(t, a, "navigation.open", uiCommandArgs{})
+				auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
 				var frame navigationFrame
 				_ = ui.NewTester(func(c *ui.Context) {
 					if kind == "navigator" {
@@ -55,8 +56,8 @@ func TestNavigationReportsRejectReplacedOriginalOwnersAndScenes(t *testing.T) {
 				case "refs":
 					s.refs[0].OID = "replacement-oid"
 				case "reopen":
-					auxiliaryRun(t, a, "panel.close", uiCommandArgs{Panel: "navigator"})
-					auxiliaryRun(t, a, "navigation.open", uiCommandArgs{})
+					auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "navigator"})
+					auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
 				}
 				roots, selected, filter := len(a.commands.order), a.navigator.selectedID, s.current().sidebar.Filter()
 				var err error
@@ -169,7 +170,7 @@ func TestNavigationMissingSelectionQueriesMatchDerivedUIWithoutInstalling(t *tes
 	a := sidebarFixture(t)
 	s := a.current()
 	s.current().sidebar = s.current().sidebar.WithCursor("missing-saved-row")
-	auxiliaryRun(t, a, "navigation.open", uiCommandArgs{})
+	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
 	a.navigator.selectedID = "missing-saved-candidate"
 	a.prepareNavigatorPresentation()
 	var nav, side navigationFrame
@@ -207,7 +208,7 @@ func TestNavigationMissingSelectionQueriesMatchDerivedUIWithoutInstalling(t *tes
 
 func TestNavigatorStaleActionIsDiscardedWithoutExecuting(t *testing.T) {
 	a := navFixture()
-	auxiliaryRun(t, a, "navigation.open", uiCommandArgs{})
+	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
 	var frame navigationFrame
 	_ = ui.NewTester(func(c *ui.Context) { frame = a.navigatorProjection(c) }, 650, 550)
 	roots := len(a.commands.order)
@@ -232,8 +233,8 @@ func TestNavigationSameReportSelectionPrefixStillActivatesOriginalTarget(t *test
 			first := s.current()
 			second := newPage(s.repo, "second page", "history")
 			s.pages.Append(second)
-			auxiliaryRun(t, a, "navigation.open", uiCommandArgs{})
-			auxiliaryRun(t, a, "navigation.input", uiCommandArgs{Category: "pages"})
+			auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
+			auxiliaryRun(t, a, "navigation.input", cmdexec.Args{Category: "pages"})
 			var frame navigationFrame
 			_ = ui.NewTester(func(c *ui.Context) { frame = a.navigatorProjection(c) }, 700, 600)
 			target := ""
@@ -248,7 +249,7 @@ func TestNavigationSameReportSelectionPrefixStillActivatesOriginalTarget(t *test
 			// Force a distinct starting selection through the actual formal path.
 			for id, candidate := range frame.candidates {
 				if candidate.Page == first {
-					auxiliaryRun(t, a, "navigation.select", uiCommandArgs{Target: id})
+					auxiliaryRun(t, a, "navigation.select", cmdexec.Args{Target: id})
 				}
 			}
 			_ = ui.NewTester(func(c *ui.Context) { frame = a.navigatorProjection(c) }, 700, 600)

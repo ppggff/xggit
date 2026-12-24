@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 )
 
@@ -11,15 +12,15 @@ func TestAuxiliaryPublicationRejectsMissingTerminalAndForeignExecutionBeforeCall
 	for _, scenario := range []string{"missing", "missing-kernel", "terminal", "canceled", "wrong-request", "wrong-command", "missing-intent", "missing-kind", "missing-swap", "closing"} {
 		t.Run(scenario, func(t *testing.T) {
 			a, _, _ := operationFixture(t)
-			v, err := a.resolveAuxiliary("panel.close", uiCommandArgs{Panel: "message"})
+			v, err := a.resolveAuxiliary("panel.close", cmdexec.Args{Panel: "message"})
 			if err != nil {
 				t.Fatal(err)
 			}
-			e, err := a.newAuxiliaryExecution(UICommandResult{RequestID: newCommandRequestID(), CommandID: "panel.close"}, v)
+			e, err := a.newAuxiliaryExecution(cmdexec.Result{RequestID: newCommandRequestID(), CommandID: "panel.close"}, v)
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer e.kernel.Cancel("fixture_done", "done")
+			defer e.Kernel.Cancel("fixture_done", "done")
 			calls := 0
 			v.changed = true
 			v.validate = func() error { calls++; return nil }
@@ -30,15 +31,15 @@ func TestAuxiliaryPublicationRejectsMissingTerminalAndForeignExecutionBeforeCall
 			case "missing":
 				target = nil
 			case "missing-kernel":
-				target = &uiCommandExecution{}
+				target = &cmdexec.Execution{}
 			case "terminal":
-				e.kernel.FinishBody(nil)
+				e.Kernel.FinishBody(nil)
 			case "canceled":
-				e.kernel.Cancel("user_canceled", "canceled")
+				e.Kernel.Cancel("user_canceled", "canceled")
 			case "wrong-request":
-				e.result.RequestID = "foreign"
+				e.Result.RequestID = "foreign"
 			case "wrong-command":
-				e.result.CommandID = "foreign"
+				e.Result.CommandID = "foreign"
 			case "missing-intent":
 				v = nil
 			case "missing-kind":
@@ -48,7 +49,7 @@ func TestAuxiliaryPublicationRejectsMissingTerminalAndForeignExecutionBeforeCall
 			case "closing":
 				a.closing = true
 			}
-			if err := a.publishAuxiliary(target, v); err == nil || calls != 0 || a.messageOpen || len(e.kernel.Result.Receipts) != 0 {
+			if err := a.publishAuxiliary(target, v); err == nil || calls != 0 || a.messageOpen || len(e.Kernel.Result.Receipts) != 0 {
 				t.Fatal("invalid publication executed callbacks", scenario, err, calls)
 			}
 		})
@@ -59,15 +60,15 @@ func TestAuxiliaryPublicationKeepsPreparationAndSaveFailureBeforeStateSwap(t *te
 	for _, stage := range []string{"validation", "save"} {
 		t.Run(stage, func(t *testing.T) {
 			a, _, _ := operationFixture(t)
-			v, err := a.resolveAuxiliary("panel.close", uiCommandArgs{Panel: "message"})
+			v, err := a.resolveAuxiliary("panel.close", cmdexec.Args{Panel: "message"})
 			if err != nil {
 				t.Fatal(err)
 			}
-			e, err := a.newAuxiliaryExecution(UICommandResult{RequestID: newCommandRequestID(), CommandID: "panel.close"}, v)
+			e, err := a.newAuxiliaryExecution(cmdexec.Result{RequestID: newCommandRequestID(), CommandID: "panel.close"}, v)
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer e.kernel.Cancel("fixture_done", "done")
+			defer e.Kernel.Cancel("fixture_done", "done")
 			v.changed = true
 			persisted, swapped := false, false
 			v.validate = func() error {
@@ -78,7 +79,7 @@ func TestAuxiliaryPublicationKeepsPreparationAndSaveFailureBeforeStateSwap(t *te
 			}
 			v.persist = func() error { persisted = true; return errors.New("save failed") }
 			v.swap = func() { swapped = true }
-			if err := a.publishAuxiliary(e, v); err == nil || swapped || len(e.kernel.Result.Receipts) != 0 || persisted != (stage == "save") {
+			if err := a.publishAuxiliary(e, v); err == nil || swapped || len(e.Kernel.Result.Receipts) != 0 || persisted != (stage == "save") {
 				t.Fatal("failed publication changed model or fabricated effects", stage, err)
 			}
 		})
@@ -93,7 +94,7 @@ func TestAuxiliaryAttachedCloseNeedsExplicitExecutionEvenWhenUnrelatedRootIsActi
 		t.Fatal(err)
 	}
 	defer k.Cancel("fixture_done", "done")
-	a.commands.active = &uiCommandExecution{kernel: k, result: UICommandResult{RequestID: "unrelated-root", CommandID: "unrelated"}}
+	a.commands.active = &cmdexec.Execution{Kernel: k, Result: cmdexec.Result{RequestID: "unrelated-root", CommandID: "unrelated"}}
 	defer func() { a.commands.active = nil }()
 	if err := a.coordinatePanelClose(nil, "message"); err == nil || !a.messageOpen || len(k.Result.Receipts) != 0 {
 		t.Fatal("missing original execution borrowed active root", err)

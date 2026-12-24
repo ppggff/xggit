@@ -6,6 +6,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"path/filepath"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/connectionui"
 	"xggit/internal/connectionview"
 	"xggit/internal/repocatalog"
@@ -39,7 +40,7 @@ func TestConnectionReferenceMenuUsesOneSemanticRoot(t *testing.T) {
 }
 func TestConnectionSSHProbeUsesPublishedEditAndKeepsDraftUnapplied(t *testing.T) {
 	a, _, wait := appSSHFixture(t)
-	openTestPanel(t, a, "repo.ssh.dialog", uiCommandArgs{})
+	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Args{})
 	var frame connectionFrame
 	_ = ui.NewTester(func(c *ui.Context) { frame = a.connectionProjection(c, "ssh") }, 700, 600)
 	v := frame.model.Values()
@@ -57,8 +58,8 @@ func TestConnectionSSHProbeUsesPublishedEditAndKeepsDraftUnapplied(t *testing.T)
 }
 func TestConnectionSSHActualProbeButton(t *testing.T) {
 	a, _, wait := appSSHFixture(t)
-	openTestPanel(t, a, "repo.ssh.dialog", uiCommandArgs{})
-	auxiliaryRun(t, a, "repo.draft", uiCommandArgs{Target: "ssh", Fields: []commandFormField{{"host", "host-a"}}})
+	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Args{})
+	auxiliaryRun(t, a, "repo.draft", cmdexec.Args{Target: "ssh", Fields: []cmdexec.FormField{{Name: "host", Value: "host-a"}}})
 	tt := ui.NewTester(a.sshOpenView, 700, 600)
 	roots := len(a.commands.order)
 	tt.SetLocale("en")
@@ -90,8 +91,8 @@ func TestConnectionSSHSetupGuideLink(t *testing.T) {
 	if r := a.ExecuteUICommand(commandRequest("repo.ssh.help", `{}`)); r.Status == "completed" || len(opened) != 0 {
 		t.Fatal("guide opened without its SSH dialog", r.Status, opened)
 	}
-	openTestPanel(t, a, "repo.ssh.dialog", uiCommandArgs{})
-	auxiliaryRun(t, a, "repo.draft", uiCommandArgs{Target: "ssh", Fields: []commandFormField{{"host", "host-a"}}})
+	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Args{})
+	auxiliaryRun(t, a, "repo.draft", cmdexec.Args{Target: "ssh", Fields: []cmdexec.FormField{{Name: "host", Value: "host-a"}}})
 	draft := a.ssh
 	tt := ui.NewTester(a.sshOpenView, 700, 600)
 	tt.SetLocale("en")
@@ -200,7 +201,7 @@ func TestConnectionWelcomePendingClickCannotOpenNewDefaultSource(t *testing.T) {
 	tt.Press(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
 	replace = true
 	tt.Release(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
-	if len(a.commands.order) != roots || a.openJob.busy {
+	if len(a.commands.order) != roots || a.openJob.Busy {
 		t.Fatal("old click opened replacement source", a.error)
 	}
 }
@@ -230,7 +231,7 @@ func TestConnectionCatalogReadingRestoresWithoutReplayingDraftOrJobs(t *testing.
 	}
 	tt.Frame()
 	_, draft := a.catalogDraftValue(source)
-	if draft.Host != "pending host" || draft.Port != "2e" || len(a.commands.order) != roots || a.catalog.job.busy || a.openJob.busy || a.sshProbe.busy {
+	if draft.Host != "pending host" || draft.Port != "2e" || len(a.commands.order) != roots || a.catalog.job.Busy || a.openJob.Busy || a.sshProbe.Busy {
 		t.Fatal("restoration submitted draft, executed probe or lost raw text", draft)
 	}
 }

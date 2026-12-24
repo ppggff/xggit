@@ -6,12 +6,13 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 )
 
 func TestSettingsSearchNativeRevealPreservesDraftAndReading(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	auxiliaryRun(t, a, "settings.open", uiCommandArgs{})
-	a.submitSettingsEdit("test", settingsEditRequest{Fields: []commandFormField{{"font", "pending font"}, {"fontSize", "unfinished"}}})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+	a.submitSettingsEdit("test", settingsEditRequest{Fields: []cmdexec.FormField{{Name: "font", Value: "pending font"}, {Name: "fontSize", Value: "unfinished"}}})
 	before := a.settingsFormState()
 	tt := ui.NewTester(a.managementView, 680, 410)
 	click := func(label string) {
@@ -57,8 +58,8 @@ func TestSettingsSearchNativeRevealPreservesDraftAndReading(t *testing.T) {
 
 func TestSettingsListHoverUsesOneDescriptionAndSearchesIt(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	auxiliaryRun(t, a, "settings.open", uiCommandArgs{})
-	auxiliaryRun(t, a, "settings.edit", uiCommandArgs{Category: "list-hover"})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Category: "list-hover"})
 	tt := ui.NewTester(a.managementView, 680, 480)
 	click := func(label string) {
 		t.Helper()
@@ -90,7 +91,7 @@ func TestSettingsListHoverUsesOneDescriptionAndSearchesIt(t *testing.T) {
 
 func TestSettingsSearchCommandBindsResultsToCurrentQueryAndDialog(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	auxiliaryRun(t, a, "settings.open", uiCommandArgs{})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
 	q := "diff"
 	if r := a.submitSettingsEdit("test", settingsEditRequest{Query: &q}); r.Error != nil {
 		t.Fatal(r.Error)
@@ -105,14 +106,14 @@ func TestSettingsSearchCommandBindsResultsToCurrentQueryAndDialog(t *testing.T) 
 		{Reveal: "columns", ProjectionToken: old.Token},
 		{Reveal: "missing", ProjectionToken: before.Token},
 		{Reveal: "columns", Query: &q},
-		{Query: uiText(strings.Repeat("x", 1025))},
+		{Query: cmdexec.Text(strings.Repeat("x", 1025))},
 	} {
 		if r := a.submitSettingsEdit("test", bad); r.Error == nil || !reflect.DeepEqual(before, a.settingsFormState()) {
 			t.Fatal("invalid result changed navigation")
 		}
 	}
-	auxiliaryRun(t, a, "panel.close", uiCommandArgs{Panel: "settings"})
-	auxiliaryRun(t, a, "settings.open", uiCommandArgs{})
+	auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "settings"})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
 	if state := a.settingsFormState(); state.SearchQuery != "" || state.RevealedField != "" {
 		t.Fatal("search survived its dialog lifetime")
 	}

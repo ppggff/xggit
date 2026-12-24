@@ -5,6 +5,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"slices"
 	"strconv"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/searchview"
 )
@@ -26,13 +27,13 @@ func (a *App) searchColumnsState(p *page) *UIHistoryColumns {
 		return nil
 	}
 	v := historyColumnValues(a.tabLayouts[p.kind].Primary)
-	out := &UIHistoryColumns{Version: 1, Token: cmdkernel.Key(v), Order: slices.Clone(v.Order), Widths: []historyColumnWidth{}}
+	out := &UIHistoryColumns{Version: 1, Token: cmdkernel.Key(v), Order: slices.Clone(v.Order), Widths: []cmdexec.ColumnWidth{}}
 	for _, w := range v.Widths {
-		out.Widths = append(out.Widths, historyColumnWidth{ID: w.ID, Width: strconv.FormatFloat(float64(w.Width), 'f', -1, 32)})
+		out.Widths = append(out.Widths, cmdexec.ColumnWidth{ID: w.ID, Width: strconv.FormatFloat(float64(w.Width), 'f', -1, 32)})
 	}
 	return out
 }
-func (a *App) prepareSearchColumns(p *page, args uiCommandArgs) (ui.TableLayout, error) {
+func (a *App) prepareSearchColumns(p *page, args cmdexec.Args) (ui.TableLayout, error) {
 	if p.listTarget() != nil {
 		return ui.TableLayout{}, fmt.Errorf("请等待搜索恢复完成")
 	}
@@ -49,15 +50,15 @@ func searchColumnsPresentation(layout ui.TableLayout) presentationSummary {
 	v.Kind = "search-columns"
 	return v
 }
-func searchColumnArguments(order []string, widths []searchview.ColumnWidth) uiCommandArgs {
-	args := uiCommandArgs{ColumnOrder: slices.Clone(order), ColumnWidths: []historyColumnWidth{}}
+func searchColumnArguments(order []string, widths []searchview.ColumnWidth) cmdexec.Args {
+	args := cmdexec.Args{ColumnOrder: slices.Clone(order), ColumnWidths: []cmdexec.ColumnWidth{}}
 	for _, w := range widths {
-		args.ColumnWidths = append(args.ColumnWidths, historyColumnWidth{ID: w.ID, Width: strconv.FormatFloat(float64(w.Width), 'f', -1, 32)})
+		args.ColumnWidths = append(args.ColumnWidths, cmdexec.ColumnWidth{ID: w.ID, Width: strconv.FormatFloat(float64(w.Width), 'f', -1, 32)})
 	}
 	if len(order) == 0 && len(widths) == 0 {
 		args.ColumnOrder = nil
 		args.ColumnWidths = nil
-		args.Reset = uiBool(true)
+		args.Reset = cmdexec.Bool(true)
 	}
 	return args
 }

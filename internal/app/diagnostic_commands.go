@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/diagnostic"
 )
 
@@ -108,15 +109,15 @@ func (a *App) diagnosticCommandDisabled(id string) string {
 	}
 	switch id {
 	case "diagnostics.cancel":
-		if !d.job.busy && !d.liveJob.busy && !a.diagnosticExportOwned() {
+		if !d.job.Busy && !d.liveJob.Busy && !a.diagnosticExportOwned() {
 			return "当前没有日志任务"
 		}
 	case "diagnostics.refresh", "diagnostics.clean":
-		if d.job.busy {
+		if d.job.Busy {
 			return "请等待日志读取结束，或先取消"
 		}
 	case "diagnostics.export":
-		if a.exportJob.busy || a.chooseJob.busy {
+		if a.exportJob.Busy || a.chooseJob.Busy {
 			return "请等待文件对话框结束"
 		}
 	case "diagnostics.copy":
@@ -140,7 +141,7 @@ func (a *App) diagnosticCommandDisabled(id string) string {
 	}
 	return ""
 }
-func (a *App) validateDiagnosticCommand(id string, args uiCommandArgs) error {
+func (a *App) validateDiagnosticCommand(id string, args cmdexec.Args) error {
 	if id == "diagnostics.clean" {
 		_, err := a.resolveDiagnosticMaintenance(args)
 		return err

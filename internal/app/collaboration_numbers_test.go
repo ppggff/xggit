@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 )
 
@@ -13,7 +14,7 @@ func TestCollaborationNumbersUseSamePublishedObjectsInTodoAndDiff(t *testing.T) 
 	a, p, wait := collaborationFixture(t)
 	s := a.current()
 	repository := a.repositoryCommandKey(s)
-	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
+	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
 	anchor, err := collaborationLineAnchor(p, "new", 1, 1)
 	if err != nil {
 		t.Fatal(err)
@@ -74,7 +75,7 @@ func TestCollaborationNumbersUseSamePublishedObjectsInTodoAndDiff(t *testing.T) 
 	publicReply := fmt.Sprintf("#%d", reply.PublicNumber)
 	checkCopy("复制评论编号 "+publicReply, publicReply)
 
-	readRun(t, a, wait, "todo.open", uiCommandArgs{})
+	readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	p = s.current()
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "filter", Title: publicThread})
 	m := a.collaborationModel(s, p, false, nil)

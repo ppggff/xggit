@@ -1,37 +1,39 @@
 package app
 
+import "xggit/internal/cmdexec"
+
 import "xggit/internal/cmdkernel"
 
 import "fmt"
 
 func (a *App) diagnosticExportOwned() bool {
 	j := &a.exportJob
-	return j.busy && a.diagnostic.exportGeneration != 0 && a.diagnostic.exportGeneration == j.seq && j.command != nil && j.command.execution != nil && j.command.execution.result.CommandID == "diagnostics.export"
+	return j.Busy && a.diagnostic.exportGeneration != 0 && a.diagnostic.exportGeneration == j.Seq && j.Command != nil && j.Command.Execution != nil && j.Command.Execution.Result.CommandID == "diagnostics.export"
 }
 
 func (a *App) diagnosticCancelToken(scope string) string {
 	if scope == "export" {
 		execution := ""
-		if c := a.exportJob.command; c != nil && c.execution != nil {
-			execution = c.execution.result.RequestID
+		if c := a.exportJob.Command; c != nil && c.Execution != nil {
+			execution = c.Execution.Result.RequestID
 		}
 		return "log-export:" + a.commandRun() + ":" + cmdkernel.Key(struct {
 			Generation, Owned uint64
 			Busy              bool
 			Execution         string
-		}{a.exportJob.seq, a.diagnostic.exportGeneration, a.exportJob.busy, execution})
+		}{a.exportJob.Seq, a.diagnostic.exportGeneration, a.exportJob.Busy, execution})
 	}
 	if scope == "read" {
 		d := &a.diagnostic
 		return "log-read:" + a.commandRun() + ":" + cmdkernel.Key(struct {
 			Epoch, Read, Follow  uint64
 			ReadBusy, FollowBusy bool
-		}{d.consoleEpoch, d.job.seq, d.liveJob.seq, d.job.busy, d.liveJob.busy})
+		}{d.consoleEpoch, d.job.Seq, d.liveJob.Seq, d.job.Busy, d.liveJob.Busy})
 	}
 	return ""
 }
 
-func (a *App) resolveDiagnosticCancel(args uiCommandArgs) (*taskCancelIntent, error) {
+func (a *App) resolveDiagnosticCancel(args cmdexec.Args) (*taskCancelIntent, error) {
 	if a.closing {
 		return nil, fmt.Errorf("应用正在关闭")
 	}
@@ -51,7 +53,7 @@ func (a *App) resolveDiagnosticCancel(args uiCommandArgs) (*taskCancelIntent, er
 			return nil, fmt.Errorf("请先打开诊断控制台")
 		}
 		for _, ref := range a.commandJobRefs() {
-			if (ref.job == &a.diagnostic.job || ref.job == &a.diagnostic.liveJob) && ref.job.busy {
+			if (ref.job == &a.diagnostic.job || ref.job == &a.diagnostic.liveJob) && ref.job.Busy {
 				refs = append(refs, ref)
 			}
 		}
@@ -71,8 +73,8 @@ func (a *App) resolveDiagnosticCancel(args uiCommandArgs) (*taskCancelIntent, er
 	}
 	v.logScope = args.Target
 	for _, ref := range refs[1:] {
-		v.related = append(v.related, taskCancelTarget{ref: ref, generation: ref.job.seq})
-		v.guard.Requests = append(v.guard.Requests, cmdkernel.RequestFence{Lane: "cancel-job:" + ref.name, Generation: ref.job.seq})
+		v.related = append(v.related, taskCancelTarget{ref: ref, generation: ref.job.Seq})
+		v.guard.Requests = append(v.guard.Requests, cmdkernel.RequestFence{Lane: "cancel-job:" + ref.name, Generation: ref.job.Seq})
 	}
 	if v.logScope == "read" {
 		v.logEpoch, v.logLifetime = a.diagnostic.consoleEpoch, a.diagnostic.lifetime
@@ -96,7 +98,7 @@ func (a *App) diagnosticCancelValid(v *taskCancelIntent) bool {
 		if len(targets) > 2 {
 			return false
 		}
-		seen := map[*job]bool{}
+		seen := map[*cmdexec.Slot]bool{}
 		for _, target := range targets {
 			if target.ref.owner != nil || target.ref.page != nil || (target.ref.job != &a.diagnostic.job && target.ref.job != &a.diagnostic.liveJob) || seen[target.ref.job] {
 				return false

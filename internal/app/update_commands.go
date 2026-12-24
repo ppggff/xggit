@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/selfupdate"
 	"xggit/internal/sessionstate"
@@ -32,10 +33,10 @@ func (a *App) updateProjectionToken() string {
 		Offer, Job, Reveal                         uint64
 		Busy, RevealBusy, Checked, CancelRequested bool
 		Transaction                                selfupdate.Transaction
-	}{fmt.Sprintf("%p", u.manager), fmt.Sprintf("%p", u.backend), u.checkControl.OfferVersion(), u.job.seq, u.revealJob.seq, u.job.busy, u.revealJob.busy, u.checkControl.Checked(), a.updateCancellationPending(), u.transaction})
+	}{fmt.Sprintf("%p", u.manager), fmt.Sprintf("%p", u.backend), u.checkControl.OfferVersion(), u.job.Seq, u.revealJob.Seq, u.job.Busy, u.revealJob.Busy, u.checkControl.Checked(), a.updateCancellationPending(), u.transaction})
 }
 
-func (a *App) resolveUpdateCheck(args uiCommandArgs) (*auxiliaryIntent, error) {
+func (a *App) resolveUpdateCheck(args cmdexec.Args) (*auxiliaryIntent, error) {
 	if a.closing {
 		return nil, fmt.Errorf("应用正在关闭")
 	}
@@ -48,7 +49,7 @@ func (a *App) resolveUpdateCheck(args uiCommandArgs) (*auxiliaryIntent, error) {
 	if args.ProjectionToken != "" && args.ProjectionToken != a.updateProjectionToken() {
 		return nil, fmt.Errorf("更新状态已变化，请重新查询")
 	}
-	v, err := a.updates.checkControl.PrepareCheck(updateHost{a, &a.updates.job}, args.automaticUpdate)
+	v, err := a.updates.checkControl.PrepareCheck(updateHost{a, &a.updates.job}, args.AutomaticUpdate)
 	if err != nil {
 		return nil, err
 	}
@@ -59,15 +60,15 @@ func (a *App) resolveUpdateCheck(args uiCommandArgs) (*auxiliaryIntent, error) {
 func (a *App) updateCheckValid(v *updatecontrol.Check) bool {
 	return a.updates.checkControl.ValidCheck(updateHost{a, &a.updates.job}, v)
 }
-func (a *App) updateCheckTaskGuard(v *updatecontrol.Check, j *job, generation uint64) cmdkernel.Guard {
+func (a *App) updateCheckTaskGuard(v *updatecontrol.Check, j *cmdexec.Slot, generation uint64) cmdkernel.Guard {
 	if !a.updateCheckValid(v) || j != &a.updates.job || !v.Owns(generation) {
 		return invalidLifecycleGuard()
 	}
 	return cmdkernel.Guard{Requests: []cmdkernel.RequestFence{{Lane: "update-check:" + v.Scope().Metadata().Target, Generation: generation}}}
 }
 
-func (a *App) applyUpdateCheck(e *uiCommandExecution, v *updatecontrol.Check) error {
-	if e == nil || e.kernel == nil || !e.kernel.CheckContext() || e.result.CommandID != "updates.check" {
+func (a *App) applyUpdateCheck(e *cmdexec.Execution, v *updatecontrol.Check) error {
+	if e == nil || e.Kernel == nil || !e.Kernel.CheckContext() || e.Result.CommandID != "updates.check" {
 		return fmt.Errorf("缺少有效的正式更新检查合同")
 	}
 	return a.updates.checkControl.ApplyCheck(updateCheckHost{updateHost{a, &a.updates.job}, e, v}, v)
@@ -77,14 +78,14 @@ func (a *App) applyUpdateCheck(e *uiCommandExecution, v *updatecontrol.Check) er
 // the task slot it was made for.
 type updateHost struct {
 	a    *App
-	slot *job
+	slot *cmdexec.Slot
 }
 
 func (h updateHost) Closing() bool                       { return h.a.closing }
 func (h updateHost) ProjectionToken() string             { return h.a.updateProjectionToken() }
 func (h updateHost) Manager() *selfupdate.Manager        { return h.a.updates.manager }
 func (h updateHost) Transaction() selfupdate.Transaction { return h.a.updates.transaction }
-func (h updateHost) Job() (uint64, bool)                 { return h.slot.seq, h.slot.busy }
+func (h updateHost) Job() (uint64, bool)                 { return h.slot.Seq, h.slot.Busy }
 func (h updateHost) Backend() updatecontrol.Backend {
 	// A nil *updateBackend must not become a non-nil interface.
 	if h.a.updates.backend == nil {
@@ -111,19 +112,19 @@ func (h updateHost) Workspace() (any, bool) {
 // the receipt value and R the command's data.
 type updateRun[F, R any] struct {
 	updateHost
-	e      *uiCommandExecution
-	guard  func(*job, uint64) cmdkernel.Guard
+	e      *cmdexec.Execution
+	guard  func(*cmdexec.Slot, uint64) cmdkernel.Guard
 	target func(*F) cmdkernel.Target
 }
 
 func (r updateRun[F, R]) Live() bool {
 	task := r.a.commands.activeTask
-	return r.e != nil && r.e.kernel.CheckContext() && task != nil && task.execution == r.e && task.slot == r.slot
+	return r.e != nil && r.e.Kernel.CheckContext() && task != nil && task.Execution == r.e && task.Slot == r.slot
 }
 func (r updateRun[F, R]) Commit(kind string, before, after F, apply func()) error {
 	task := r.a.commands.activeTask
 	effect := cmdkernel.Effect{Kind: kind, Before: r.target(&before), After: r.target(&after)}
-	err := task.kernel.Commit(r.guard(task.slot, task.generation), []cmdkernel.Effect{effect}, func() cmdkernel.StateToken {
+	err := task.Kernel.Commit(r.guard(task.Slot, task.Generation), []cmdkernel.Effect{effect}, func() cmdkernel.StateToken {
 		apply()
 		return r.a.uiStateToken()
 	})
@@ -132,22 +133,22 @@ func (r updateRun[F, R]) Commit(kind string, before, after F, apply func()) erro
 	}
 	return err
 }
-func (r updateRun[F, R]) Report(result R)           { r.e.result.Data = result }
-func (r updateRun[F, R]) Fail(code, message string) { r.e.fail(code, message) }
+func (r updateRun[F, R]) Report(result R)           { r.e.Result.Data = result }
+func (r updateRun[F, R]) Fail(code, message string) { r.e.Fail(code, message) }
 
 // updateCheckHost runs one admitted check in the original update task slot.
 type updateCheckHost struct {
 	updateHost
-	e     *uiCommandExecution
+	e     *cmdexec.Execution
 	check *updatecontrol.Check
 }
 
 func (h updateCheckHost) Start(work func(context.Context) (func(updatecontrol.Run[updatecontrol.Fact, updatecontrol.Result]), error)) {
 	h.a.updates.installing = false
-	h.e.result.Data = updatecontrol.Result{}
+	h.e.Result.Data = updatecontrol.Result{}
 	run := updateRun[updatecontrol.Fact, updatecontrol.Result]{
 		updateHost: h.updateHost, e: h.e,
-		guard: func(j *job, generation uint64) cmdkernel.Guard {
+		guard: func(j *cmdexec.Slot, generation uint64) cmdkernel.Guard {
 			return h.a.updateCheckTaskGuard(h.check, j, generation)
 		},
 		target: func(fact *updatecontrol.Fact) cmdkernel.Target {
@@ -167,7 +168,7 @@ func (h updateCheckHost) Recorded(version, build string, automatic bool) {
 }
 func (h updateCheckHost) Failed(automatic bool) {
 	if automatic {
-		h.slot.err = ""
+		h.slot.Err = ""
 	}
 	h.a.updates.checks.RecordFailure(time.Now())
 }

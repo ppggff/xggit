@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/stdwidgets"
 	"xggit/internal/versionfiles"
@@ -61,7 +62,7 @@ func (a *App) versionFilesIdentity() string {
 	generation := uint64(0)
 	if v.owner != nil {
 		guard = a.liveOpenPageGuard(v.owner, v.owner.current())
-		generation = v.owner.versionFilesJob.seq
+		generation = v.owner.versionFilesJob.Seq
 	}
 	return cmdkernel.Key(struct {
 		Run           string
@@ -72,7 +73,7 @@ func (a *App) versionFilesIdentity() string {
 	}{a.commandRun(), a.versionFilesFact(), guard, generation, a.filePickerExecutionKey()})
 }
 
-func (a *App) resolveVersionFilesState(id string, args uiCommandArgs) (*auxiliaryIntent, error) {
+func (a *App) resolveVersionFilesState(id string, args cmdexec.Args) (*auxiliaryIntent, error) {
 	if reason := a.versionFileCommandDisabled(id); reason != "" {
 		return nil, fmt.Errorf("%s", reason)
 	}
@@ -89,7 +90,7 @@ func (a *App) resolveVersionFilesState(id string, args uiCommandArgs) (*auxiliar
 		env.Current = versionfiles.Identity{Common: s.repo.Identity(), Worktree: s.repo.Path, Source: a.versionFileSource(s)}
 		env.DefaultRevision = versionFileDefaultRevision(s)
 	}
-	req := versionfiles.Request{ID: id, Revision: args.Revision, Kind: args.Kind, Path: args.Path, HasRevision: args.present["revision"], HasKind: args.present["kind"]}
+	req := versionfiles.Request{ID: id, Revision: args.Revision, Kind: args.Kind, Path: args.Path, HasRevision: args.Present["revision"], HasKind: args.Present["kind"]}
 	if args.Query != nil {
 		req.HasQuery, req.Query = true, *args.Query
 	}
@@ -103,8 +104,8 @@ func (a *App) resolveVersionFilesState(id string, args uiCommandArgs) (*auxiliar
 	}
 	if plan.StopRead && v.owner != nil {
 		p.stopOwner = v.owner
-		p.stopGeneration = v.owner.versionFilesJob.seq
-		p.stopRunning = v.owner.versionFilesJob.busy
+		p.stopGeneration = v.owner.versionFilesJob.Seq
+		p.stopRunning = v.owner.versionFilesJob.Busy
 	}
 	p.after = p.before
 	candidate := versionFileState{State: plan.State, restoreList: v.restoreList, epoch: v.epoch, readEpoch: v.readEpoch}
@@ -125,12 +126,12 @@ func versionFilesDataFact(v versionFileState) versionFilesSummary {
 	return versionFilesSummary{Common: v.Common, Worktree: v.Worktree, Source: v.Source, RevisionDraft: v.RevisionDraft, Query: v.Query, Kind: v.Kind, Selected: v.Selected, Revision: v.Revision, Snapshot: v.Snapshot, Open: v.Open, Loaded: v.Loaded, Restoring: v.restoreList, Count: v.CandidateCount(), Matched: v.Total, Row: v.Row, Epoch: v.epoch, ReadEpoch: v.readEpoch}
 }
 
-func (a *App) applyVersionFilesState(e *uiCommandExecution, p *versionFilesStateIntent) error {
-	if a.closing || !e.kernel.Running() || a.versionFilesIdentity() != p.key {
+func (a *App) applyVersionFilesState(e *cmdexec.Execution, p *versionFilesStateIntent) error {
+	if a.closing || !e.Kernel.Running() || a.versionFilesIdentity() != p.key {
 		return fmt.Errorf("版本文件选择已变化，请重新查询")
 	}
 	if p.before == p.after && !p.stopRunning {
-		if e.result.CommandID == "navigation.files.open" {
+		if e.Result.CommandID == "navigation.files.open" {
 			a.coordinatePanelClose(e, "navigator")
 			a.coordinatePanelClose(e, "commands")
 		}
@@ -139,16 +140,16 @@ func (a *App) applyVersionFilesState(e *uiCommandExecution, p *versionFilesState
 	effects := []cmdkernel.Effect{{Kind: "version-files.changed", Before: cmdkernel.Target{Facts: cmdkernel.Facts{versionFilesFact.Of(&p.before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{versionFilesFact.Of(&p.after)}}}}
 	if p.stopRunning {
 		before := cmdkernel.Target{Facts: cmdkernel.Facts{taskFact.Of(&jobSummary{Name: "version-files", Generation: p.stopGeneration})}}
-		if c := p.stopOwner.versionFilesJob.command; c != nil {
-			taskFact.In(before).ExecutionID = c.execution.result.RequestID
+		if c := p.stopOwner.versionFilesJob.Command; c != nil {
+			taskFact.In(before).ExecutionID = c.Execution.Result.RequestID
 		}
 		after := before.Clone()
 		taskFact.In(after).Requested = true
 		effects = append(effects, cmdkernel.Effect{Kind: "task.cancel.requested", Before: before, After: after})
 	}
-	err := e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, effects, func() cmdkernel.StateToken {
-		if p.stopRunning && p.stopOwner.versionFilesJob.seq == p.stopGeneration {
-			p.stopOwner.versionFilesJob.stop()
+	err := e.Kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, effects, func() cmdkernel.StateToken {
+		if p.stopRunning && p.stopOwner.versionFilesJob.Seq == p.stopGeneration {
+			p.stopOwner.versionFilesJob.Stop()
 		}
 		a.captureFilePickerReading()
 		v := &a.versionFiles
@@ -161,7 +162,7 @@ func (a *App) applyVersionFilesState(e *uiCommandExecution, p *versionFilesState
 			v.readingVersion++
 			v.position = stdwidgets.ListPosition{}
 		}
-		if e.result.CommandID == "navigation.files.open" {
+		if e.Result.CommandID == "navigation.files.open" {
 			v.focusQuery = v.Loaded
 			v.focusRevision = !v.Loaded
 			v.focusSerial++
@@ -175,7 +176,7 @@ func (a *App) applyVersionFilesState(e *uiCommandExecution, p *versionFilesState
 	if err != nil {
 		return err
 	}
-	if e.result.CommandID == "navigation.files.open" {
+	if e.Result.CommandID == "navigation.files.open" {
 		a.coordinatePanelClose(e, "navigator")
 		a.coordinatePanelClose(e, "commands")
 	}

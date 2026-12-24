@@ -117,19 +117,23 @@ func TestImportRules(t *testing.T) {
 	graph := map[string][]string{
 		"xggit/internal/app":            {"xggit/internal/feature/tag", "xggit/internal/cmdkernel"},
 		"xggit/internal/feature/tag":    {"xggit/internal/feature", "xggit/internal/cmdkernel", "xggit/internal/gitread", "xggit/internal/feature/tag/part"},
-		"xggit/internal/feature":        {"xggit/internal/cmdkernel"},
+		"xggit/internal/feature":        {"xggit/internal/cmdkernel", "xggit/internal/cmdexec"},
+		"xggit/internal/cmdexec":        {"xggit/internal/cmdkernel", "xggit/internal/feature/tag"},
 		"xggit/internal/gitread":        {"strings"},
 		"xggit/internal/feature/blame":  {"xggit/internal/feature/tag"},
 		"xggit/internal/feature/search": {"xggit/internal/app"},
-		"xggit/internal/cmdkernel":      {"xggit/internal/feature", "xggit/internal/cmdkernel/part"},
+		"xggit/internal/cmdkernel":      {"xggit/internal/feature", "xggit/internal/cmdexec", "xggit/internal/cmdkernel/part"},
 		"xggit/internal/historyread":    {"xggit/internal/cmdkernel"},
-		"xggit/internal/viewstate":      {"xggit/internal/cmdkernel/part"},
+		"xggit/internal/viewstate":      {"xggit/internal/cmdkernel/part", "xggit/internal/cmdexec"},
 	}
 	want := []string{
+		"xggit/internal/cmdexec must not import xggit/internal/feature/tag",
+		"xggit/internal/cmdkernel must not import xggit/internal/cmdexec",
 		"xggit/internal/cmdkernel must not import xggit/internal/feature",
 		"xggit/internal/feature/blame must not import xggit/internal/feature/tag",
 		"xggit/internal/feature/search must not import xggit/internal/app",
 		"xggit/internal/historyread must not import xggit/internal/cmdkernel",
+		"xggit/internal/viewstate must not import xggit/internal/cmdexec",
 		"xggit/internal/viewstate must not import xggit/internal/cmdkernel/part",
 	}
 	if got := CheckImports(graph); !slices.Equal(got, want) {

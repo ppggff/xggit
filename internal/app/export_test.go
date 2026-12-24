@@ -14,6 +14,7 @@ import (
 	"xggit/internal/workspacenav"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
@@ -170,14 +171,14 @@ func TestCancelArtifactPreservesRefreshAndRestoreDescriptor(t *testing.T) {
 	p.artifactKind = "mail-patch"
 	p.commit = gitread.Commit{OID: strings.Repeat("b", 40)}
 	p.comparison = gitread.Comparison{Old: strings.Repeat("a", 40), New: p.commit.OID}
-	p.fileJob.busy = true
-	stale := p.fileJob.seq
+	p.fileJob.Busy = true
+	stale := p.fileJob.Seq
 	cancelPageRead(p)
 	(&App{}).completeTask(&p.fileJob, stale, func() { p.artifactKind = "wrong" }, nil, cmdkernel.DiscardCanceledRead)
 	q := newPage(r, "", "artifact")
 	saved := capturePage(p)
 	applyPageInputs(q, saved)
-	if p.fileJob.busy || q.artifactKind != "mail-patch" || q.comparison != p.comparison || saved.Commit != p.commit.OID || saved.Commit == "" {
+	if p.fileJob.Busy || q.artifactKind != "mail-patch" || q.comparison != p.comparison || saved.Commit != p.commit.OID || saved.Commit == "" {
 		t.Fatal("cancel lost descriptor", saved)
 	}
 	if q.comparison.Old == "" || q.comparison.New == "" {
@@ -210,12 +211,12 @@ func TestCancelSingleFileCommandKeepsReadingAndRejectsLateResult(t *testing.T) {
 	p.largeFile = true
 	p.fileSize = 16 << 20
 	p.draft = p.draft.WithText("unsubmitted cancel draft")
-	p.fileJob.busy = true
-	stale := p.fileJob.seq
+	p.fileJob.Busy = true
+	stale := p.fileJob.Seq
 	canceled := false
-	p.fileJob.cancel = func() { canceled = true }
+	p.fileJob.Cancel = func() { canceled = true }
 	result := a.ExecuteUICommand(a.pageCommandRequest("page.cancel", "{}"))
-	if result.Status != "completed" || !canceled || p.fileJob.busy || len(p.files) != 1 || p.currentPath != "kept.txt" || string(p.raw) != "kept content" || !p.largeFile || p.comparison.Scope != "unstaged" {
+	if result.Status != "completed" || !canceled || p.fileJob.Busy || len(p.files) != 1 || p.currentPath != "kept.txt" || string(p.raw) != "kept content" || !p.largeFile || p.comparison.Scope != "unstaged" {
 		t.Fatal(result, p.currentPath, p.comparison)
 	}
 	a.completeTask(&p.fileJob, stale, func() { p.raw = []byte("late wrong content") }, nil, cmdkernel.DiscardCanceledRead)
@@ -237,9 +238,9 @@ func TestCancelWorkingDetailRetainsRefreshScope(t *testing.T) {
 	p.kind = "working"
 	p.scope = "unstaged"
 	p.comparison = gitread.Comparison{Scope: "unstaged"}
-	p.detailJob.busy = true
+	p.detailJob.Busy = true
 	cancelPageRead(p)
-	if p.comparison.Scope != "unstaged" || p.scope != "unstaged" || p.detailJob.busy {
+	if p.comparison.Scope != "unstaged" || p.scope != "unstaged" || p.detailJob.Busy {
 		t.Fatal("working refresh lost scope", p.comparison, p.scope)
 	}
 }
@@ -251,7 +252,7 @@ func TestCancelCompareAndStashRetainRefreshDescriptors(t *testing.T) {
 			p.kind = kind
 			p.commit = gitread.Commit{OID: strings.Repeat("b", 40)}
 			p.comparison = gitread.Comparison{Old: strings.Repeat("a", 40), New: p.commit.OID}
-			p.detailJob.busy = true
+			p.detailJob.Busy = true
 			comp, commit := p.comparison, p.commit.OID
 			result := a.ExecuteUICommand(a.pageCommandRequest("page.cancel", "{}"))
 			if result.Status != "completed" {
@@ -270,11 +271,11 @@ func TestCancelComparisonThenRefreshReadsSameEndpoints(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	p.kind = "compare"
 	comp := p.comparison
-	p.detailJob.busy = true
-	readRun(t, a, wait, "page.cancel", uiCommandArgs{})
-	readRun(t, a, wait, "page.refresh", uiCommandArgs{})
+	p.detailJob.Busy = true
+	readRun(t, a, wait, "page.cancel", cmdexec.Args{})
+	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
 	if p.comparison != comp || !p.hasDiff() || len(p.files) == 0 {
-		t.Fatal("canceled comparison cannot refresh", p.comparison, p.detailJob.err, p.fileJob.err)
+		t.Fatal("canceled comparison cannot refresh", p.comparison, p.detailJob.Err, p.fileJob.Err)
 	}
 }
 

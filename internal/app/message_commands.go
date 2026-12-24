@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
@@ -24,7 +25,7 @@ func (a *App) commitMessageState() UICommitMessageState {
 	return v
 }
 
-func (a *App) resolveMessageOpen(args uiCommandArgs) (*auxiliaryIntent, error) {
+func (a *App) resolveMessageOpen(args cmdexec.Args) (*auxiliaryIntent, error) {
 	s, p, err := a.commandOwnerPage(args, func(p *page) bool { return p != nil })
 	if err != nil {
 		return nil, err
@@ -75,7 +76,7 @@ func (a *App) messageIntent(s *session, p *page, co gitread.Commit) *auxiliaryIn
 	}
 }
 
-func (a *App) loadMessageIntent(e *uiCommandExecution, v *auxiliaryIntent) error {
+func (a *App) loadMessageIntent(e *cmdexec.Execution, v *auxiliaryIntent) error {
 	request := *v.messageRead
 	session := a.messageSession
 	return a.readHistoryMetadata(e, request, func(co gitread.Commit) error {
@@ -88,7 +89,7 @@ func (a *App) loadMessageIntent(e *uiCommandExecution, v *auxiliaryIntent) error
 		if err := a.coordinatePanelClose(e, "commands"); err != nil {
 			return err
 		}
-		if e.result.CommandID == "message.open" {
+		if e.Result.CommandID == "message.open" {
 			return a.coordinatePanelClose(e, "command-library")
 		}
 		return nil

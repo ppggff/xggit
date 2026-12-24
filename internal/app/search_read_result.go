@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/searchread"
@@ -14,8 +15,8 @@ type searchReadPlan struct {
 	page              *page
 	repo              *gitread.Repo
 	guard             cmdkernel.Guard
-	execution         *uiCommandExecution
-	task              *uiCommandTask
+	execution         *cmdexec.Execution
+	task              *cmdexec.Task
 	resources         taskResources
 	generation        uint64
 	query             searchread.Query
@@ -36,10 +37,10 @@ func (a *App) search(p *page, remember ...bool) {
 // searchText reads an explicit search. The page's field may hold other text.
 func (a *App) searchText(p *page, text string, regexp, record bool) {
 	e := a.commands.active
-	if e == nil || e.kernel == nil || lifecycleOf(e) == nil && undoOf(e) == nil {
+	if e == nil || e.Kernel == nil || lifecycleOf(e) == nil && undoOf(e) == nil {
 		a.error = "Search读取缺少正式执行合同"
 		if e != nil {
-			e.fail("missing_search_contract", a.error)
+			e.Fail("missing_search_contract", a.error)
 		}
 		return
 	}
@@ -48,7 +49,7 @@ func (a *App) searchText(p *page, text string, regexp, record bool) {
 	}
 	plan, err := a.prepareSearchRead(p, e)
 	if err != nil {
-		e.fail("missing_search_contract", err.Error())
+		e.Fail("missing_search_contract", err.Error())
 		return
 	}
 	plan.query.Text, plan.query.Regexp = text, regexp
@@ -70,7 +71,7 @@ func (a *App) searchText(p *page, text string, regexp, record bool) {
 		trackQuery(p, QueryFailure{Kind: "code", Query: gitread.Query{Text: plan.query.Text, Kind: "版本代码", Regexp: plan.query.Regexp}, Revision: plan.query.Revision})
 	}
 }
-func (a *App) prepareSearchRead(p *page, e *uiCommandExecution) (*searchReadPlan, error) {
+func (a *App) prepareSearchRead(p *page, e *cmdexec.Execution) (*searchReadPlan, error) {
 	s := a.sessionForPage(p)
 	if s == nil || p.repo == nil || p.kind != "search" {
 		return nil, fmt.Errorf("Search读取缺少原页面")
@@ -97,18 +98,18 @@ func (a *App) readRestoredSearch(origin *pageRestoreRead) {
 	plan.page.awaitList(origin.snapshot)
 	a.beginSearchRead(plan, origin.task)
 }
-func (a *App) beginSearchRead(plan *searchReadPlan, parent *uiCommandTask) {
+func (a *App) beginSearchRead(plan *searchReadPlan, parent *cmdexec.Task) {
 	if plan == nil || plan.resources.binding == nil && plan.resources.err == nil || plan.execution == nil && !plan.restoring {
 		a.error = "Search缺少执行或快照发布合同"
 		if plan != nil && plan.execution != nil {
-			plan.execution.fail("missing_search_contract", a.error)
+			plan.execution.Fail("missing_search_contract", a.error)
 		}
 		return
 	}
 	p := plan.page
-	p.fileJob.stop()
-	p.searchReading.job.stop()
-	previous := p.historyJob.seq
+	p.fileJob.Stop()
+	p.searchReading.job.Stop()
+	previous := p.historyJob.Seq
 	a.runTask(plan.execution, parent, &p.historyJob, plan.repo.Location(), "search-code", plan.resources, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
 		data, err := searchread.Read(ctx, plan.repo, plan.query)
 		result := searchReadResult{data: data, failure: err}
@@ -121,10 +122,10 @@ func (a *App) beginSearchRead(plan *searchReadPlan, parent *uiCommandTask) {
 			p.endPrimary(plan.generation)
 		}, err
 	})
-	if p.historyJob.seq == previous {
+	if p.historyJob.Seq == previous {
 		return // Not admitted: another read may still own the job.
 	}
-	plan.generation, plan.task = p.historyJob.seq, p.historyJob.command
+	plan.generation, plan.task = p.historyJob.Seq, p.historyJob.Command
 	p.beginPrimary(p.primary.next, nil)
 }
 func (a *App) searchReadCurrent(plan *searchReadPlan) bool {
@@ -132,11 +133,11 @@ func (a *App) searchReadCurrent(plan *searchReadPlan) bool {
 		return false
 	}
 	p := plan.page
-	return p.primary.owns(plan.generation) && plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p)) && sameReadRepository(p.repo, plan.repo) && p.kind == "search" && p.sourceRev == plan.query.Revision && p.historyJob.seq == plan.generation && a.commands.active == plan.execution && a.commands.activeTask == plan.task && a.taskBinding == plan.resources.binding
+	return p.primary.owns(plan.generation) && plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p)) && sameReadRepository(p.repo, plan.repo) && p.kind == "search" && p.sourceRev == plan.query.Revision && p.historyJob.Seq == plan.generation && a.commands.active == plan.execution && a.commands.activeTask == plan.task && a.taskBinding == plan.resources.binding
 }
 func discardSearchRead(plan *searchReadPlan) {
-	if plan != nil && plan.page != nil && plan.page.historyJob.seq == plan.generation {
-		plan.page.historyJob.result, plan.page.historyJob.completed = "canceled", false
+	if plan != nil && plan.page != nil && plan.page.historyJob.Seq == plan.generation {
+		plan.page.historyJob.Result, plan.page.historyJob.Completed = "canceled", false
 	}
 }
 func installSearchResult(plan *searchReadPlan, result searchReadResult) {
@@ -180,11 +181,11 @@ func (a *App) publishCommandSearchResult(plan *searchReadPlan, result searchRead
 	e, p := plan.execution, plan.page
 	before := a.lifecycleValue(plan.owner, p, p.repo, "reading")
 	after := before
-	before.Operation, after.Operation = e.result.CommandID, e.result.CommandID
+	before.Operation, after.Operation = e.Result.CommandID, e.Result.CommandID
 	after.Phase, after.Revision, after.Path = "body-"+status, plan.query.Revision, ""
 	body := bodySummary{Kind: "search", Status: status, Revision: plan.query.Revision, Count: count}
-	fact := cmdkernel.Effect{Kind: "page.body." + status, Before: cmdkernel.Target{Owner: plan.task.kernel.Guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&before)}}, After: cmdkernel.Target{Owner: plan.task.kernel.Guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&after), bodyFact.Of(&body)}}}
-	err := plan.task.kernel.Commit(plan.task.kernel.Guard, []cmdkernel.Effect{fact}, func() cmdkernel.StateToken {
+	fact := cmdkernel.Effect{Kind: "page.body." + status, Before: cmdkernel.Target{Owner: plan.task.Kernel.Guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&before)}}, After: cmdkernel.Target{Owner: plan.task.Kernel.Guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&after), bodyFact.Of(&body)}}}
+	err := plan.task.Kernel.Commit(plan.task.Kernel.Guard, []cmdkernel.Effect{fact}, func() cmdkernel.StateToken {
 		if result.failure == nil {
 			installSearchResult(plan, result)
 		}
@@ -194,7 +195,7 @@ func (a *App) publishCommandSearchResult(plan *searchReadPlan, result searchRead
 		return a.uiStateToken()
 	})
 	if err != nil {
-		e.fail("publication_failed", err.Error())
+		e.Fail("publication_failed", err.Error())
 		return false
 	}
 	if result.failure == nil {

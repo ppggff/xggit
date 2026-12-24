@@ -3,12 +3,13 @@ package app
 import (
 	"fmt"
 	"math"
+	"xggit/internal/cmdexec"
 	"xggit/internal/commandui"
 	"xggit/internal/commandview"
 )
 
 func (a *App) commandBodyBinding(scope string) (*readerMount, uint64, error) {
-	args := uiCommandArgs{Scope: scope, Target: "source"}
+	args := cmdexec.Args{Scope: scope, Target: "source"}
 	version := a.commands.panel.readingVersion
 	if scope == "definition" {
 		args.Source = a.commands.definitions.editing

@@ -4,13 +4,14 @@ import (
 	"context"
 	"fmt"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/updatecontrol"
 )
 
 var recoveryFact = cmdkernel.NewFact[updatecontrol.RevealFact](50, "recovery")
 
-func (a *App) resolveUpdateRecovery(args uiCommandArgs) (*auxiliaryIntent, error) {
+func (a *App) resolveUpdateRecovery(args cmdexec.Args) (*auxiliaryIntent, error) {
 	if a.closing {
 		return nil, fmt.Errorf("应用正在关闭")
 	}
@@ -33,15 +34,15 @@ func (a *App) resolveUpdateRecovery(args uiCommandArgs) (*auxiliaryIntent, error
 func (a *App) updateRecoveryValid(v *updatecontrol.Reveal) bool {
 	return a.updates.revealControl.ValidReveal(updateHost{a, &a.updates.revealJob}, v)
 }
-func (a *App) updateRecoveryTaskGuard(v *updatecontrol.Reveal, j *job, generation uint64) cmdkernel.Guard {
+func (a *App) updateRecoveryTaskGuard(v *updatecontrol.Reveal, j *cmdexec.Slot, generation uint64) cmdkernel.Guard {
 	if !a.updateRecoveryValid(v) || j != &a.updates.revealJob || !v.Owns(generation) {
 		return invalidLifecycleGuard()
 	}
 	manager := v.Scope().Metadata()
 	return cmdkernel.Guard{Requests: []cmdkernel.RequestFence{{Lane: "update-recovery:" + v.TransactionID(), Generation: generation}, {Lane: "update-manager:" + manager.Target, Generation: manager.Generation}}}
 }
-func (a *App) applyUpdateRecovery(e *uiCommandExecution, v *updatecontrol.Reveal) error {
-	if e == nil || e.kernel == nil || !e.kernel.CheckContext() || e.result.CommandID != "updates.recovery.reveal" {
+func (a *App) applyUpdateRecovery(e *cmdexec.Execution, v *updatecontrol.Reveal) error {
+	if e == nil || e.Kernel == nil || !e.Kernel.CheckContext() || e.Result.CommandID != "updates.recovery.reveal" {
 		return fmt.Errorf("缺少有效的正式恢复定位合同")
 	}
 	return a.updates.revealControl.ApplyReveal(updateRevealHost{updateHost{a, &a.updates.revealJob}, e, v}, v)
@@ -52,7 +53,7 @@ func (a *App) applyUpdateRecovery(e *uiCommandExecution, v *updatecontrol.Reveal
 // returned outcome settles it.
 type updateRevealHost struct {
 	updateHost
-	e      *uiCommandExecution
+	e      *cmdexec.Execution
 	reveal *updatecontrol.Reveal
 }
 
@@ -60,7 +61,7 @@ func (h updateRevealHost) Start(work func(context.Context) (func(updatecontrol.R
 	a, e := h.a, h.e
 	run := updateRun[updatecontrol.RevealFact, updatecontrol.RevealFact]{
 		updateHost: h.updateHost, e: e,
-		guard: func(j *job, generation uint64) cmdkernel.Guard {
+		guard: func(j *cmdexec.Slot, generation uint64) cmdkernel.Guard {
 			return a.updateRecoveryTaskGuard(h.reveal, j, generation)
 		},
 		target: func(fact *updatecontrol.RevealFact) cmdkernel.Target {

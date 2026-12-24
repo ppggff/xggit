@@ -4,12 +4,13 @@ import (
 	"github.com/egoist/mygo/ui"
 	"reflect"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/historyui"
 )
 
 func TestHistorySlashTypeChooserPreservesDraftAndUsesCommand(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "search.input", uiCommandArgs{Query: uiText("未提交草稿"), Kind: "commit"})
+	readRun(t, a, wait, "search.input", cmdexec.Args{Query: cmdexec.Text("未提交草稿"), Kind: "commit"})
 	before := p.query
 	r := historyui.New()
 	tt := ui.NewTester(func(c *ui.Context) {
@@ -44,7 +45,7 @@ func TestHistorySlashTypeChooserPreservesDraftAndUsesCommand(t *testing.T) {
 		t.Fatal("draft/type not restored")
 	}
 	// A slash at the start opens a transient chooser, without entering the draft.
-	readRun(t, a, wait, "search.input", uiCommandArgs{Query: uiText("")})
+	readRun(t, a, wait, "search.input", cmdexec.Args{Query: cmdexec.Text("")})
 	tt.Frame()
 	if err := tt.Click("历史搜索"); err != nil {
 		t.Fatal(err)

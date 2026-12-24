@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"github.com/egoist/mygo"
+	"xggit/internal/cmdexec"
 )
 
 const interfaceZoomSaved = "settings.interface.zoom.saved"
@@ -19,7 +20,7 @@ func interfaceZoom(percent int) int {
 	return 100
 }
 
-func (a *App) resolveInterfaceZoom(args uiCommandArgs) (*auxiliaryIntent, error) {
+func (a *App) resolveInterfaceZoom(args cmdexec.Args) (*auxiliaryIntent, error) {
 	before := interfaceZoom(a.prefs.InterfaceZoom)
 	index := slices.Index(interfaceZoomLevels, before)
 	var after int
@@ -51,8 +52,8 @@ func (a *App) resolveInterfaceZoom(args uiCommandArgs) (*auxiliaryIntent, error)
 	return intent, nil
 }
 
-func (a *App) applyInterfaceZoom(e *uiCommandExecution) error {
-	if err := e.kernel.RequireEffects(interfaceZoomSaved); err != nil {
+func (a *App) applyInterfaceZoom(e *cmdexec.Execution) error {
+	if err := e.Kernel.RequireEffects(interfaceZoomSaved); err != nil {
 		return err
 	}
 	return a.publishAuxiliary(e, auxiliaryOf(e))
@@ -62,7 +63,7 @@ func (a *App) interfaceViewMenu() *mygo.MenuItem {
 	item := func(label, direction string, role mygo.MenuRole) *mygo.MenuItem {
 		return &mygo.MenuItem{Label: a.tr(label), Role: role, Click: func(_ *mygo.MenuItem, _ *mygo.Window) {
 			if a.win != nil {
-				a.win.Update(func() { a.invokeCommand("interface.zoom", "menu", uiCommandArgs{Direction: direction}) })
+				a.win.Update(func() { a.invokeCommand("interface.zoom", "menu", cmdexec.Args{Direction: direction}) })
 			}
 		}}
 	}

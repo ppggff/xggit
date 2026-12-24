@@ -9,6 +9,7 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+	"xggit/internal/cmdexec"
 )
 
 const definitionVersion = 1
@@ -460,5 +461,5 @@ func validateDefinitionCatalog(entries []definitionEntry) []definitionEntry {
 // context before formal admission; arbitrary user input parameters stay required.
 func sequenceContextParameter(id, name string) bool {
 	d, ok := findCommand(id)
-	return ok && name == "page" && commandNeedsPage(d, uiCommandArgs{})
+	return ok && name == "page" && commandNeedsPage(d, cmdexec.Args{})
 }

@@ -11,6 +11,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/buildinfo"
+	"xggit/internal/cmdexec"
 	"xggit/internal/updatecheck"
 	"xggit/internal/updatecontrol"
 	"xggit/internal/updateexec"
@@ -25,21 +26,21 @@ func TestAutomaticUpdateCheckScheduleAndSilentFailure(t *testing.T) {
 		return &updateCheckFixtureCandidate{info: updateexec.Summary{Version: "9.1.0"}}, nil
 	}
 	a.runAutomaticUpdateCheck(now)
-	if a.updates.job.busy {
+	if a.updates.job.Busy {
 		t.Fatal("checked before startup wait")
 	}
 	a.prefs.AutoUpdateChecksDisabled = true
 	due := now.Add(updatecheck.StartupWait)
 	a.runAutomaticUpdateCheck(due)
-	if a.updates.job.busy {
+	if a.updates.job.Busy {
 		t.Fatal("checked while automatic checks were disabled")
 	}
 	a.prefs.AutoUpdateChecksDisabled = false
 	a.runAutomaticUpdateCheck(due)
-	if !a.updates.job.busy || a.updates.job.command == nil || a.updates.installing {
+	if !a.updates.job.Busy || a.updates.job.Command == nil || a.updates.installing {
 		t.Fatal("due time did not start the regular check command")
 	}
-	first := a.updates.job.command.execution.result.RequestID
+	first := a.updates.job.Command.Execution.Result.RequestID
 	awaitDiagnosticOwner(t, queue)()
 	state := a.UIState()
 	if !state.Updates.AutomaticChecks || state.Updates.LastCheckedAt == "" || state.Updates.Candidate != "9.1.0" ||
@@ -54,14 +55,14 @@ func TestAutomaticUpdateCheckScheduleAndSilentFailure(t *testing.T) {
 	}
 	next := last.Add(updatecheck.DefaultHours * time.Hour)
 	a.runAutomaticUpdateCheck(next.Add(-time.Second))
-	if a.updates.job.busy {
+	if a.updates.job.Busy {
 		t.Fatal("checked again within the period")
 	}
 	client.check = func(context.Context) (updateexec.Candidate, error) {
 		return nil, errors.New("offline fixture")
 	}
 	a.runAutomaticUpdateCheck(next)
-	second := a.updates.job.command.execution.result.RequestID
+	second := a.updates.job.Command.Execution.Result.RequestID
 	awaitDiagnosticOwner(t, queue)()
 	state = a.UIState()
 	if state.Updates.Candidate != "9.1.0" || state.Updates.Error != "" ||
@@ -112,7 +113,7 @@ func TestUpdateReminderRestoresAsDisplayAndDeduplicatesAcrossRestart(t *testing.
 	a.updates.checks.Load(manager.Metadata().StateDir)
 	state := a.UIState()
 	if state.Updates.AvailableVersion != version || state.Updates.Candidate != "" || !state.Activity.UpdateAvailable ||
-		a.updateCommandDisabled("updates.install") == "" || state.Notifications.Count != 0 || a.updates.job.busy {
+		a.updateCommandDisabled("updates.install") == "" || state.Notifications.Count != 0 || a.updates.job.Busy {
 		t.Fatal(state.Updates, state.Notifications)
 	}
 	check(version)
@@ -174,7 +175,7 @@ func TestAutomaticUpdateSettingDraftAndPersistence(t *testing.T) {
 	if live, saved := a.UIState().Updates, restored.UIState().Updates; live.AutomaticChecks || saved.AutomaticChecks ||
 		live.CheckIntervalHours != 48 || saved.CheckIntervalHours != 48 ||
 		readingSettings(restored.prefs, readingPrefs{}).AutoUpdateCheckIntervalHours != 48 ||
-		!readingSettings(restored.prefs, readingPrefs{}).AutoUpdateChecksDisabled || restored.updates.job.busy {
+		!readingSettings(restored.prefs, readingPrefs{}).AutoUpdateChecksDisabled || restored.updates.job.Busy {
 		t.Fatal("applied preferences did not survive restart", live, saved)
 	}
 }
@@ -209,14 +210,14 @@ func TestAutomaticUpdateIntervalReschedulesOnlyAfterApply(t *testing.T) {
 	if hours, armed := schedule.Armed(); !armed || hours != 48 || delay(now) != 46*time.Hour {
 		t.Fatal("longer interval did not replace the timer")
 	}
-	auxiliaryRun(t, a, "settings.open", uiCommandArgs{})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
 	if result := a.ExecuteUICommand(commandRequest("settings.edit", `{"fields":[{"name":"autoUpdateCheckIntervalHours","value":"0"}]}`)); result.Status != "rejected" {
 		t.Fatal("unsupported interval accepted", result)
 	}
 	a.editSetting("autoUpdateCheckIntervalHours", "1", "test")
-	auxiliaryRun(t, a, "settings.apply", uiCommandArgs{})
+	auxiliaryRun(t, a, "settings.apply", cmdexec.Args{})
 	awaitDiagnosticOwner(t, queue)()
-	if !a.updates.job.busy {
+	if !a.updates.job.Busy {
 		t.Fatal("shorter interval did not trigger the overdue check")
 	}
 	awaitDiagnosticOwner(t, queue)()
@@ -313,7 +314,7 @@ func TestActivityAvailableUpdateOpensPanelAndCanCheckAgain(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]); got.CommandID != "app.updates" ||
-		got.Status != "completed" || !a.updates.open || a.updates.job.busy || a.updates.installing {
+		got.Status != "completed" || !a.updates.open || a.updates.job.Busy || a.updates.installing {
 		t.Fatal("activity item did not simply open the update panel", got)
 	}
 	client.check = func(context.Context) (updateexec.Candidate, error) {
@@ -322,7 +323,7 @@ func TestActivityAvailableUpdateOpensPanelAndCanCheckAgain(t *testing.T) {
 	if err := tt.Click("检查更新"); err != nil {
 		t.Fatal(err)
 	}
-	if !a.updates.job.busy || a.updates.installing {
+	if !a.updates.job.Busy || a.updates.installing {
 		t.Fatal("panel did not allow checking again with an existing offer")
 	}
 	awaitDiagnosticOwner(t, q)()
@@ -376,7 +377,7 @@ func TestUpdateNoticeOpensPanelFromToastAndRestoredHistory(t *testing.T) {
 					t.Fatal(err)
 				}
 				tt.Frame()
-				if !a.updates.open || a.updates.job.busy || a.updates.installing || len(a.commands.order) == 0 {
+				if !a.updates.open || a.updates.job.Busy || a.updates.installing || len(a.commands.order) == 0 {
 					t.Fatal("notice did not navigate through the panel command")
 				}
 				if got := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]); got.CommandID != "app.updates" || got.Status != "completed" {

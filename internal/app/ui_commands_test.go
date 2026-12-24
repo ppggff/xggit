@@ -9,6 +9,7 @@ import (
 	"unicode"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
@@ -17,15 +18,15 @@ func commandRequest(id, args string) UICommandRequest {
 	return UICommandRequest{Version: 1, ID: id, Arguments: json.RawMessage(args), Source: "test"}
 }
 
-func testUICommandExecution(t *testing.T, id string) *uiCommandExecution {
+func testUICommandExecution(t *testing.T, id string) *cmdexec.Execution {
 	t.Helper()
-	result := UICommandResult{Version: 1, RequestID: newCommandRequestID(), CommandID: id}
+	result := cmdexec.Result{Version: 1, RequestID: newCommandRequestID(), CommandID: id}
 	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: id})
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := &uiCommandExecution{result: result, kernel: k, intent: &auxiliaryIntent{}}
-	t.Cleanup(func() { e.kernel.Cancel("test_cleanup", "test ended") })
+	e := &cmdexec.Execution{Result: result, Kernel: k, Intent: &auxiliaryIntent{}}
+	t.Cleanup(func() { e.Kernel.Cancel("test_cleanup", "test ended") })
 	return e
 }
 func TestUIStateQueryIsStableDetachedAndSeparatesDraftFromApplied(t *testing.T) {
@@ -111,15 +112,15 @@ func TestCommandResultsTrackDependentJobsAndRejectLateCompletion(t *testing.T) {
 			a, _, _ := operationFixture(t)
 			e := testUICommandExecution(t, "test")
 			a.commands.active = e
-			first, second := job{busy: true}, job{busy: true}
+			first, second := cmdexec.Slot{Busy: true}, cmdexec.Slot{Busy: true}
 			a.trackUICommandTask(a.commands.active, a.commands.activeTask, &first, "first", "r", 1, 0)
 			a.commands.active = nil
-			e.kernel.FinishBody(nil)
+			e.Kernel.FinishBody(nil)
 			if executionResult(e).Status != "accepted" {
 				t.Fatal("running command reported completed")
 			}
 			a.completeTask(&first, 0, func() { a.trackUICommandTask(a.commands.active, a.commands.activeTask, &second, "second", "r", 2, 0) }, nil, cmdkernel.DiscardCanceledRead)
-			if executionResult(e).Status != "accepted" || len(e.result.Tasks) != 2 {
+			if executionResult(e).Status != "accepted" || len(e.Result.Tasks) != 2 {
 				t.Fatal(executionResult(e))
 			}
 			switch finish {
@@ -128,7 +129,7 @@ func TestCommandResultsTrackDependentJobsAndRejectLateCompletion(t *testing.T) {
 			case "error":
 				a.completeTask(&second, 0, nil, errors.New("read failed"), cmdkernel.DiscardCanceledRead)
 			case "cancel":
-				second.stop()
+				second.Stop()
 				a.completeTask(&second, 0, func() { t.Fatal("late apply") }, nil, cmdkernel.DiscardCanceledRead)
 			}
 			want := map[string]string{"ok": "completed", "error": "failed", "cancel": "canceled"}[finish]
@@ -144,21 +145,21 @@ func TestUIStateDistinguishesLoadedEmptyLoadingAndCancellation(t *testing.T) {
 	if state() != "unloaded" {
 		t.Fatal(state())
 	}
-	p.historyJob.busy = true
+	p.historyJob.Busy = true
 	if state() != "loading" {
 		t.Fatal(state())
 	}
-	a.completeTask(&p.historyJob, p.historyJob.seq, nil, nil, cmdkernel.DiscardCanceledRead)
+	a.completeTask(&p.historyJob, p.historyJob.Seq, nil, nil, cmdkernel.DiscardCanceledRead)
 	if state() != "loaded" {
 		t.Fatal("successful empty read is not loaded", state())
 	}
-	p.historyJob.completed = false
-	p.historyJob.busy = true
-	p.historyJob.stop()
+	p.historyJob.Completed = false
+	p.historyJob.Busy = true
+	p.historyJob.Stop()
 	if state() != "canceled" {
 		t.Fatal(state())
 	}
-	p.historyJob.err = context.DeadlineExceeded.Error()
+	p.historyJob.Err = context.DeadlineExceeded.Error()
 	if state() != "error" {
 		t.Fatal(state())
 	}
@@ -191,12 +192,12 @@ func TestCommandFileSourcePreservesRenameOldSideAndExplicitTargets(t *testing.T)
 	p.currentPath = "new.go"
 	p.side = 1
 	p.comparison = gitread.Comparison{Old: strings.Repeat("a", 40), New: strings.Repeat("b", 40)}
-	rev, file := commandFileSource("file.history", p, uiCommandArgs{})
+	rev, file := commandFileSource("file.history", p, cmdexec.Args{})
 	if rev != p.comparison.Old || file != "old.go" {
 		t.Fatal(rev, file)
 	}
 	p.file.Mode = "160000"
-	args := uiCommandArgs{Revision: p.comparison.New, Path: "normal.go"}
+	args := cmdexec.Args{Revision: p.comparison.New, Path: "normal.go"}
 	if _, _, err := a.preparePageCreation("file.blame", args, a.current(), p); err != nil {
 		t.Fatal("unrelated selected submodule blocked explicit file", err)
 	}
@@ -205,7 +206,7 @@ func TestRepeatedEmptyLocateSearchRemainsInvalid(t *testing.T) {
 	a, _, p := operationFixture(t)
 	p.draft = p.draft.WithKind("提交 ID / 引用")
 	for i := 0; i < 2; i++ {
-		if _, err := prepareHistorySearchCommand(a, commandRequest("history.search", `{}`), uiCommandArgs{Query: uiText("")}); err == nil {
+		if _, err := prepareHistorySearchCommand(a, commandRequest("history.search", `{}`), cmdexec.Args{Query: cmdexec.Text("")}); err == nil {
 			t.Fatal("empty locate accepted")
 		}
 	}
@@ -214,22 +215,22 @@ func TestCommandKeepsLoadedListButReportsNestedContentError(t *testing.T) {
 	a, _, p := operationFixture(t)
 	e := testUICommandExecution(t, "file.history")
 	a.commands.active = e
-	j := job{busy: true}
+	j := cmdexec.Slot{Busy: true}
 	a.trackUICommandTask(a.commands.active, a.commands.activeTask, &j, "load-commit", "r", 1, 0)
 	a.commands.active = nil
-	e.kernel.FinishBody(nil)
+	e.Kernel.FinishBody(nil)
 	a.completeTask(&j, 0, func() {
 		p.files = []gitread.File{{Path: "broken.go"}}
-		p.fileJob.err = "blob missing"
+		p.fileJob.Err = "blob missing"
 		a.commandContentFailure(errors.New("blob missing"))
 	}, nil, cmdkernel.DiscardCanceledRead)
-	if len(p.files) != 1 || executionResult(e).Status != "failed" || e.result.Error.Code != "content_read_failed" || e.result.Tasks[0].Status != "content-error" {
+	if len(p.files) != 1 || executionResult(e).Status != "failed" || e.Result.Error.Code != "content_read_failed" || e.Result.Tasks[0].Status != "content-error" {
 		t.Fatal(executionResult(e))
 	}
 }
 func TestRestoredCommandFormNeverReplaysMutation(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	openTestPanel(t, a, "commands.open", uiCommandArgs{Target: "layout.panel"})
+	openTestPanel(t, a, "commands.open", cmdexec.Args{Target: "layout.panel"})
 	a.commands.panel.values["visible"] = "false"
 	saved := a.snapshotCommandPanel()
 	b, _, _ := operationFixture(t)
@@ -278,7 +279,7 @@ func TestCommandStateReportsTreeExpansionAndGuardsUndoChanges(t *testing.T) {
 // directly and therefore exercise the production admission unchanged.
 func (a *App) pageCommandRequest(id, raw string) UICommandRequest {
 	req := commandRequest(id, raw)
-	var args uiCommandArgs
+	var args cmdexec.Args
 	if json.Unmarshal(req.Arguments, &args) != nil {
 		return req
 	}
@@ -296,6 +297,6 @@ func (a *App) pageCommandRequest(id, raw string) UICommandRequest {
 	return req
 }
 
-func (a *App) pageExportRequest(id string, args uiCommandArgs) UICommandRequest {
-	return a.pageCommandRequest(id, string(commandArguments(args)))
+func (a *App) pageExportRequest(id string, args cmdexec.Args) UICommandRequest {
+	return a.pageCommandRequest(id, string(cmdexec.EncodeArgs(args)))
 }

@@ -5,6 +5,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"testing"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/workspacenav"
 )
 
@@ -13,12 +14,12 @@ func TestStartupPanelRestoreCannotOverwriteAcceptedDraft(t *testing.T) {
 	old := settingsDraftFor(a.prefs)
 	old.Font = "saved-old-draft"
 	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}, panels: &savedPanels{Settings: true, SettingsDraft: old}}
-	a.openJob.busy = true
+	a.openJob.Busy = true
 	a.openQueue = []string{"pending repository"}
 	// Startup installs application panels before exposing input or automation.
 	a.restorePanels()
 	// Repository recovery can still be slow when the first edit arrives.
-	auxiliaryRun(t, a, "settings.edit", uiCommandArgs{Fields: []commandFormField{{"font", "new-accepted-draft"}, {"fontSize", "1e"}}})
+	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "font", Value: "new-accepted-draft"}, {Name: "fontSize", Value: "1e"}}})
 	if a.resume.panels != nil || a.settingsDraft.Font != "new-accepted-draft" {
 		t.Fatal("application drafts were not installed before command admission")
 	}
@@ -33,7 +34,7 @@ func TestStartupPanelRestoreCannotOverwriteAcceptedDraft(t *testing.T) {
 	if saved.Panels.SettingsDraft.Font != "new-accepted-draft" {
 		t.Fatal("checkpoint replaced accepted draft")
 	}
-	a.openJob.busy, a.openQueue = false, nil
+	a.openJob.Busy, a.openQueue = false, nil
 	a.restorePanels()
 	if a.settingsDraft.Font != "new-accepted-draft" || a.settingsNumbers()["fontSize"].Text != "1e" {
 		t.Fatal("delayed recovery replaced accepted draft")
@@ -53,13 +54,13 @@ func TestStartupPickerRestoreUsesOriginalEpoch(t *testing.T) {
 		a.resume.restoreInputs = map[string]inputPosition{"version-files/query": {Anchor: 3, Caret: 8}}
 		a.resume.inputs["version-files/query"] = inputPosition{Anchor: 3, Caret: 8}
 		a.resume.restoreFocus, a.resume.focus = "version-files/query", "version-files/query"
-		a.openJob.busy = true
+		a.openJob.Busy = true
 		a.restorePanels()
 		if a.resume.versionFiles == nil {
 			t.Fatal("picker not deferred")
 		}
 		if changed {
-			auxiliaryRun(t, a, "navigation.files.open", uiCommandArgs{})
+			auxiliaryRun(t, a, "navigation.files.open", cmdexec.Args{})
 		}
 		raw, err := a.workspaceSnapshot()
 		if err != nil {
@@ -77,7 +78,7 @@ func TestStartupPickerRestoreUsesOriginalEpoch(t *testing.T) {
 				t.Fatal("new picker inherited old recovery input pose")
 			}
 		}
-		a.openJob.busy = false
+		a.openJob.Busy = false
 		a.restorePanels()
 		if changed && a.versionFiles.Query == "saved query" {
 			t.Fatal("late picker replaced new interaction")
@@ -94,7 +95,7 @@ func TestQueriesAndRejectedCommandsNeverInstallPendingWorkspace(t *testing.T) {
 	a.resume = &workspaceRuntime{panels: pending}
 	for _, id := range []string{"ui.state", "ui.commands", "unknown.command"} {
 		a.ExecuteUICommand(a.pageCommandRequest(id, `{}`))
-		if a.resume.panels != pending || a.settings || a.diagnostic.open || a.diagnostic.job.busy {
+		if a.resume.panels != pending || a.settings || a.diagnostic.open || a.diagnostic.job.Busy {
 			t.Fatal("observation or rejected request installed workspace", id)
 		}
 	}
@@ -111,8 +112,8 @@ func TestStartupNavigatorBindsContextWithoutReplacingDrafts(t *testing.T) {
 			t.Fatal("bad early navigator installation")
 		}
 		if reopen {
-			auxiliaryRun(t, a, "panel.close", uiCommandArgs{Panel: "navigator"})
-			auxiliaryRun(t, a, "navigation.open", uiCommandArgs{})
+			auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "navigator"})
+			auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
 		}
 		a.sessions = workspacenav.Of(owner)
 		a.openQueue = nil
@@ -142,12 +143,12 @@ func TestStartupPickerSameFrameInputCannotConsumeOldPose(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	const key = "version-files/query"
 	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}, restoreInputs: map[string]inputPosition{key: {Anchor: 3, Caret: 8}}, restoreFocus: key, versionFiles: &pendingVersionFilesRestore{epoch: a.versionFiles.epoch}}
-	a.openJob.busy = true
+	a.openJob.Busy = true
 	mounted := false
 	_ = ui.NewTester(func(c *ui.Context) {
 		a.beginKeyboardInputs()
 		if !mounted {
-			auxiliaryRun(t, a, "navigation.files.open", uiCommandArgs{})
+			auxiliaryRun(t, a, "navigation.files.open", cmdexec.Args{})
 			mounted = true
 		}
 		input := renderTextValueForTest(c, a, key, "new picker text").Element.Width(220).Label("new picker")

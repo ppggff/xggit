@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 )
 
 func TestRepoCloseMenuCommandAndSavedSession(t *testing.T) {
@@ -26,7 +27,7 @@ func TestRepoCloseMenuCommandAndSavedSession(t *testing.T) {
 					t.Fatal(err)
 				}
 			} else {
-				themeRun(t, a, "repo.close", uiCommandArgs{})
+				themeRun(t, a, "repo.close", cmdexec.Args{})
 			}
 			if a.current() != nil || a.UIState().Token == before {
 				t.Fatal("repository close did not update state")

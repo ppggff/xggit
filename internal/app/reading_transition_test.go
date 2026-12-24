@@ -8,11 +8,12 @@ import (
 	"strings"
 	"testing"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/workspacenav"
 )
 
-func readingFacts(r UICommandResult, kind string) []cmdkernel.Effect {
+func readingFacts(r cmdexec.Result, kind string) []cmdkernel.Effect {
 	var out []cmdkernel.Effect
 	for _, receipt := range r.Receipts {
 		for _, fact := range receipt.Effects {
@@ -27,8 +28,8 @@ func TestReadingTransitionRequestedAppliedAndDetachedFacts(t *testing.T) {
 	for _, format := range []string{"sha1", "sha256"} {
 		t.Run(format, func(t *testing.T) {
 			a, p, wait := readingFixture(t, format)
-			readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
-			readRun(t, a, wait, "file.view", uiCommandArgs{Mode: "source"})
+			readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
+			readRun(t, a, wait, "file.view", cmdexec.Args{Mode: "source"})
 			q := fileSelectionQueue(a)
 			for _, tc := range []struct {
 				id, args   string
@@ -69,7 +70,7 @@ func TestReadingTransitionRequestedAppliedAndDetachedFacts(t *testing.T) {
 				}
 			}
 			// The source reader remains selected after changing versions.
-			readRun(t, a, wait, "file.view", uiCommandArgs{Mode: "source"})
+			readRun(t, a, wait, "file.view", cmdexec.Args{Mode: "source"})
 			r := a.ExecuteUICommand(a.pageCommandRequest("file.side", `{"side":"old"}`))
 			fileSelectionApply(t, q)
 			r, _ = a.UICommandResult(r.RequestID)
@@ -87,7 +88,7 @@ func TestReadingTransitionFailureRetainsLastSuccessfulContent(t *testing.T) {
 	for _, id := range []string{"detail.mode", "file.side"} {
 		t.Run(id, func(t *testing.T) {
 			a, p, wait := readingFixture(t)
-			readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
+			readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
 			oldCode, oldRaw := p.body, string(p.raw)
 			args := `{"mode":"tree"}`
 			if id == "file.side" {
@@ -111,7 +112,7 @@ func TestReadingTransitionCancellationStaleAndBackground(t *testing.T) {
 		for _, change := range []string{"cancel", "scope", "context", "selection", "closed", "background"} {
 			t.Run(id+"/"+change, func(t *testing.T) {
 				a, p, wait := readingFixture(t)
-				readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
+				readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
 				q := fileSelectionQueue(a)
 				args := `{"mode":"tree"}`
 				if id == "file.side" {
@@ -122,9 +123,9 @@ func TestReadingTransitionCancellationStaleAndBackground(t *testing.T) {
 				switch change {
 				case "cancel":
 					if id == "file.side" {
-						p.fileJob.stop()
+						p.fileJob.Stop()
 					} else {
-						p.detailJob.stop()
+						p.detailJob.Stop()
 					}
 				case "scope":
 					p.scope = "staged"
@@ -158,9 +159,9 @@ func TestReadingTransitionRestoreAppliedAndPendingWithoutReplay(t *testing.T) {
 	for _, pending := range []bool{false, true} {
 		t.Run(map[bool]string{false: "applied", true: "pending"}[pending], func(t *testing.T) {
 			a, p, wait := readingFixture(t)
-			readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "tree"})
-			readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
-			readRun(t, a, wait, "file.side", uiCommandArgs{Side: "old"})
+			readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
+			readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
+			readRun(t, a, wait, "file.side", cmdexec.Args{Side: "old"})
 			p.draft = p.draft.WithText("unsubmitted detail draft")
 			q := fileSelectionQueue(a)
 			if pending {
@@ -173,7 +174,7 @@ func TestReadingTransitionRestoreAppliedAndPendingWithoutReplay(t *testing.T) {
 				t.Fatal("saved target instead of applied", saved.Mode, saved.Side)
 			}
 			if pending {
-				p.fileJob.stop()
+				p.fileJob.Stop()
 				fileSelectionApply(t, q)
 			}
 			b := &App{prefs: defaults()}
@@ -183,7 +184,7 @@ func TestReadingTransitionRestoreAppliedAndPendingWithoutReplay(t *testing.T) {
 			rq := fileSelectionQueue(b)
 			dest.awaitRestore(&saved)
 			b.readRestoredPage(owner, dest)
-			for dest.historyJob.busy || dest.detailJob.busy || dest.fileJob.busy {
+			for dest.historyJob.Busy || dest.detailJob.Busy || dest.fileJob.Busy {
 				fileSelectionApply(t, rq)
 			}
 			if dest.mode != 1 || dest.side != 1 || dest.currentPath != "other.txt" || string(dest.raw) != "old\n" || dest.draft.Text() != p.draft.Text() || len(b.commands.executions) != 0 || dest.detail.next.side != nil || dest.detail.next.mode != nil {
@@ -198,13 +199,13 @@ func TestReadingTransitionRestoreAppliedAndPendingWithoutReplay(t *testing.T) {
 }
 func TestReadingTransitionExplicitOwnerAndValidation(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
+	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
 	owner := a.current()
 	other := newPage(p.repo, "foreground", "tag")
 	owner.pages.Append(other)
 	owner.pages.SelectAt(1)
 	q := fileSelectionQueue(a)
-	r := a.ExecuteUICommand(a.pageCommandRequest("file.side", string(commandArguments(uiCommandArgs{Side: "old", Page: p.id}))))
+	r := a.ExecuteUICommand(a.pageCommandRequest("file.side", string(cmdexec.EncodeArgs(cmdexec.Args{Side: "old", Page: p.id}))))
 	fileSelectionApply(t, q)
 	r, _ = a.UICommandResult(r.RequestID)
 	if r.Status != "completed" || p.side != 1 || owner.current() != other {
@@ -228,11 +229,11 @@ func TestReadingTransitionRenameOldPathAndMissingConflictStage(t *testing.T) {
 	}
 	creationGit(t, p.repo.Path, "add", ".")
 	creationGit(t, p.repo.Path, "commit", "-m", "Rename")
-	readRun(t, a, wait, "page.refresh", uiCommandArgs{})
+	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
 	query := "Rename"
-	readRun(t, a, wait, "history.search", uiCommandArgs{Query: &query, Kind: "message"})
-	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "renamed.txt"})
-	r := readRun(t, a, wait, "file.side", uiCommandArgs{Side: "old"})
+	readRun(t, a, wait, "history.search", cmdexec.Args{Query: &query, Kind: "message"})
+	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "renamed.txt"})
+	r := readRun(t, a, wait, "file.side", cmdexec.Args{Side: "old"})
 	fact := readingFacts(r, "reading.applied")[0]
 	if p.sourcePath != "other.txt" || string(p.raw) != "new\n" || readingFact.In(fact.After).SourcePath != p.sourcePath {
 		t.Fatal("rename source", fact, readingValue(p))
@@ -243,7 +244,7 @@ func TestReadingTransitionRenameOldPathAndMissingConflictStage(t *testing.T) {
 	p.side = 0
 	p.file.Path = "absent.txt"
 	p.currentPath = p.file.Path
-	r = readRun(t, a, wait, "file.side", uiCommandArgs{Side: "base"})
+	r = readRun(t, a, wait, "file.side", cmdexec.Args{Side: "base"})
 	if p.side != 1 || p.hasSource() || p.raw != nil || !strings.Contains(p.message, "不存在所选版本") || readingFact.In(readingFacts(r, "reading.applied")[0].After).SourceRevision != "STAGE1" {
 		t.Fatal("missing stage stale content", r, p.message)
 	}

@@ -182,7 +182,7 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 	v.UpdateResult = updateCheckDescription(a.updates.checks.Latest(), t)
 	v.UpdateCheckLabel = t("立即检查")
 	v.UpdateCheckReason = a.commandDisabled(checkCommand)
-	if a.updates.job.busy && !a.updates.installing {
+	if a.updates.job.Busy && !a.updates.installing {
 		v.UpdateCheckLabel = t("正在检查更新…")
 	}
 	for _, option := range listHoverOptions {
@@ -310,9 +310,9 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 	fields[i].Tooltip = fmt.Sprintf(t("每个输入/输出流实际上限 %d KiB；也受轮转大小限制，截断会明确标记"), d.Diagnostics.OutputBytes()>>10)
 	normalized, pathError := gitread.NormalizeExecutable(d.GitExecutable)
 	matches := pathError == nil && normalized == a.git.candidate
-	probeVisible := a.git.probe != nil && !a.git.job.busy && matches
-	v.Git.Busy, v.Git.SettingsBusy = a.git.job.busy, a.git.job.busy && a.git.mode == "settings"
-	v.Git.ProbeDisabled = a.git.job.busy || pathError != nil
+	probeVisible := a.git.probe != nil && !a.git.job.Busy && matches
+	v.Git.Busy, v.Git.SettingsBusy = a.git.job.Busy, a.git.job.Busy && a.git.mode == "settings"
+	v.Git.ProbeDisabled = a.git.job.Busy || pathError != nil
 	if pathError != nil {
 		v.Git.Error = a.tr(pathError.Error())
 	}
@@ -323,14 +323,14 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 	if probeVisible {
 		v.Git.Probe = a.git.probe.Path + " · " + a.git.probe.Version
 	}
-	if a.git.job.err != "" && matches {
+	if a.git.job.Err != "" && matches {
 		v.Git.Failure = t("Git 探测失败，当前配置未更改")
 		if a.git.probe != nil {
 			v.Git.Failure = t("设置保存失败，当前配置未更改")
 		}
-		v.Git.FailureDetail = a.git.job.err
+		v.Git.FailureDetail = a.git.job.Err
 	}
-	v.Git.JobError, v.Git.JobErrorDetail = jobErrorFor(c, &a.git.job), a.git.job.err
+	v.Git.JobError, v.Git.JobErrorDetail = jobErrorFor(c, &a.git.job), a.git.job.Err
 	f := settingsFrame{updateCheckToken: a.updateProjectionToken()}
 	for _, task := range a.activityJobs() {
 		if task.Name == "git-configuration" {
@@ -341,7 +341,7 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 	if f.gitCancel != nil {
 		v.Git.CancelKey = f.gitIdentity
 	}
-	v.SaveDisabled = !v.AutoLimitValid || !avatarDirectoryValid(d) || !v.NumbersValid || a.git.job.busy || pathError != nil
+	v.SaveDisabled = !v.AutoLimitValid || !avatarDirectoryValid(d) || !v.NumbersValid || a.git.job.Busy || pathError != nil
 	invalidCount := 0
 	for i, field := range fields {
 		if field.Name == "gitExecutable" && pathError != nil {

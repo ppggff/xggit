@@ -1,5 +1,7 @@
 package app
 
+import "xggit/internal/cmdexec"
+
 import "time"
 
 // Command-result display observes one admitted execution. It neither executes
@@ -7,7 +9,7 @@ import "time"
 type commandPanelObservation struct {
 	run, request string
 	session      uint64
-	result       UICommandResult
+	result       cmdexec.Result
 }
 
 func (a *App) maintainCommandPanelResult(now time.Time) {

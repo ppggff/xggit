@@ -3,6 +3,7 @@ package app
 import (
 	"slices"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
@@ -52,7 +53,7 @@ func (p *page) historyLocate() historyLocateState {
 		return l
 	}
 	v := &p.scan
-	l.matches, l.generation = p.completeLocate(l.key), v.task.seq
+	l.matches, l.generation = p.completeLocate(l.key), v.task.Seq
 	switch {
 	case l.draftErr != nil:
 		l.status = "invalid"
@@ -64,7 +65,7 @@ func (p *page) historyLocate() historyLocateState {
 		l.status = "running"
 	case v.problem() != "":
 		l.status, l.failure = "failed", v.problem()
-	case l.matches == nil || v.task.busy || v.pending != "" || v.step != "":
+	case l.matches == nil || v.task.Busy || v.pending != "" || v.step != "":
 		l.status, l.progress = "running", v.progress
 	default:
 		l.status = "complete"
@@ -129,7 +130,7 @@ func (p *page) canStepHistoryFind() bool {
 
 // All entry points use this preparation before publication. Rejection must
 // leave the previous intent, result and timer intact.
-func (p *page) historyLocateAction(args uiCommandArgs, focus navigationFocus, after presentationSummary) (presentationSummary, func(), error) {
+func (p *page) historyLocateAction(args cmdexec.Args, focus navigationFocus, after presentationSummary) (presentationSummary, func(), error) {
 	if args.Query != nil || args.Kind != "" || args.Regexp != nil || args.Target != "" ||
 		args.Direction != "" && args.Mode != "" && args.Mode != "step" {
 		return after, nil, &commandPreparationError{code: "invalid_arguments", message: "请单独提交定位操作"}

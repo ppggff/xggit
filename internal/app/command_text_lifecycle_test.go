@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/commandui"
 )
 
@@ -69,7 +70,7 @@ func TestCommandUIExternalCloseArchivesOutputAndRestoresWithoutExecution(t *test
 	a, _, _ := operationFixture(t)
 	a.commands.panel.open = true
 	a.selectPanelCommand("ui.state")
-	a.setCommandPanelResult(UICommandResult{CommandID: "ui.state", Status: "completed", Data: "short result"})
+	a.setCommandPanelResult(cmdexec.Result{CommandID: "ui.state", Status: "completed", Data: "short result"})
 	value := commandReadingValue(a.commands.panel.outputReading)
 	value.Y = 1e9
 	a.commands.panel.outputReading = cloneCommandReading(&value)

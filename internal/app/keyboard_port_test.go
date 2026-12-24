@@ -3,6 +3,7 @@ package app
 import (
 	"github.com/egoist/mygo/ui"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/keyboardcommand"
 	"xggit/internal/keyboardui"
 )
@@ -17,7 +18,7 @@ func TestGlobalShortcutOriginalDocumentRejectsReplacedContent(t *testing.T) {
 	if old == next {
 		next = "README.md"
 	}
-	readRun(t, a, wait, "file.select", uiCommandArgs{Path: next})
+	readRun(t, a, wait, "file.select", cmdexec.Args{Path: next})
 	if p.currentPath == old {
 		t.Fatal("fixture did not actually replace file")
 	}

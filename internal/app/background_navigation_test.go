@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"testing"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 	"xggit/internal/gitread"
 )
@@ -41,18 +42,18 @@ func TestBackgroundRangeReadKeepsNavigation(t *testing.T) {
 					t.Fatal(err)
 				}
 				s.refs = refs
-				readRun(t, a, wait, "todo.open", uiCommandArgs{})
+				readRun(t, a, wait, "todo.open", cmdexec.Args{})
 				todo := s.current()
-				readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
+				readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
 				var peer *page
 				if route == "repo-return" {
 					peer = openOtherNavigationRepo(t, a, wait)
-					readRun(t, a, wait, "repo.activate", uiCommandArgs{Repository: p.repo.Identity()})
+					readRun(t, a, wait, "repo.activate", cmdexec.Args{Repository: p.repo.Identity()})
 				}
 				if route == "hidden-at-start" {
-					readRun(t, a, wait, "page.activate", uiCommandArgs{Page: todo.id})
+					readRun(t, a, wait, "page.activate", cmdexec.Args{Page: todo.id})
 				}
-				args := uiCommandArgs{Page: p.id, Mode: "only", Target: "refs/heads/scope-background"}
+				args := cmdexec.Args{Page: p.id, Mode: "only", Target: "refs/heads/scope-background"}
 				if command == "history.locate" {
 					args.Mode, args.Target = "", "HEAD~1" // resolves in Git even with a loaded window
 				}
@@ -62,14 +63,14 @@ func TestBackgroundRangeReadKeepsNavigation(t *testing.T) {
 				}
 				switch route {
 				case "hidden", "page-return":
-					readRun(t, a, wait, "page.activate", uiCommandArgs{Page: todo.id})
+					readRun(t, a, wait, "page.activate", cmdexec.Args{Page: todo.id})
 				case "repo-return":
-					readRun(t, a, wait, "repo.activate", uiCommandArgs{Repository: peer.repo.Identity()})
+					readRun(t, a, wait, "repo.activate", cmdexec.Args{Repository: peer.repo.Identity()})
 				}
 				if route == "page-return" || route == "hidden-at-start" {
-					readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
+					readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
 				} else if route == "repo-return" {
-					readRun(t, a, wait, "repo.activate", uiCommandArgs{Repository: p.repo.Identity()})
+					readRun(t, a, wait, "repo.activate", cmdexec.Args{Repository: p.repo.Identity()})
 				}
 				before, focus, sibling := workspaceVisits(t, a), a.navigationFocus(), capturePage(todo)
 				done := waitReadLifecycle(t, a, q, r)
@@ -89,13 +90,13 @@ func TestHiddenRefreshInstallsOnlyOwner(t *testing.T) {
 		t.Run(route, func(t *testing.T) {
 			a, p, wait := readingFixture(t)
 			s := a.current()
-			readRun(t, a, wait, "workspace.open", uiCommandArgs{})
+			readRun(t, a, wait, "workspace.open", cmdexec.Args{})
 			work := s.current()
 			if err := os.WriteFile(filepath.Join(p.repo.Path, "other.txt"), []byte("before\n"), 0600); err != nil {
 				t.Fatal(err)
 			}
-			readRun(t, a, wait, "page.refresh", uiCommandArgs{Page: work.id})
-			readRun(t, a, wait, "file.select", uiCommandArgs{Page: work.id, Path: "other.txt"})
+			readRun(t, a, wait, "page.refresh", cmdexec.Args{Page: work.id})
+			readRun(t, a, wait, "file.select", cmdexec.Args{Page: work.id, Path: "other.txt"})
 			if string(work.raw) != "before\n" {
 				t.Fatal("working page not loaded", work.currentPath)
 			}
@@ -103,14 +104,14 @@ func TestHiddenRefreshInstallsOnlyOwner(t *testing.T) {
 			if route == "repository" {
 				front = openOtherNavigationRepo(t, a, wait)
 			} else {
-				readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
+				readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
 				front = p
 			}
 			if err := os.WriteFile(filepath.Join(p.repo.Path, "other.txt"), []byte("owner only\n"), 0600); err != nil {
 				t.Fatal(err)
 			}
 			before, focus, sibling, body := workspaceVisits(t, a), a.navigationFocus(), capturePage(front), front.body
-			r := readRun(t, a, wait, "page.refresh", uiCommandArgs{Page: work.id})
+			r := readRun(t, a, wait, "page.refresh", cmdexec.Args{Page: work.id})
 			if len(presentationFacts(r, "repository.refreshed")) != 1 || string(work.raw) != "owner only\n" {
 				t.Fatal("refresh missed owner", r.Status, work.currentPath, string(work.raw))
 			}
@@ -131,15 +132,15 @@ func TestExternalDisplayExpiresAcrossRoundTrip(t *testing.T) {
 				var peer *page
 				if route == "repository" {
 					peer = openOtherNavigationRepo(t, a, wait)
-					readRun(t, a, wait, "repo.activate", uiCommandArgs{Repository: p.repo.Identity()})
+					readRun(t, a, wait, "repo.activate", cmdexec.Args{Repository: p.repo.Identity()})
 				}
-				readRun(t, a, wait, "todo.open", uiCommandArgs{})
+				readRun(t, a, wait, "todo.open", cmdexec.Args{})
 				todo := s.current()
-				readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
+				readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
 				a.setExternalForeground(true)
 				s.external = &externalRepository{}
 				if phase == "working" {
-					readRun(t, a, wait, "workspace.open", uiCommandArgs{})
+					readRun(t, a, wait, "workspace.open", cmdexec.Args{})
 					p = s.current()
 					if err := os.WriteFile(filepath.Join(p.repo.Path, "other.txt"), []byte("observed working edit\n"), 0600); err != nil {
 						t.Fatal(err)
@@ -157,17 +158,17 @@ func TestExternalDisplayExpiresAcrossRoundTrip(t *testing.T) {
 				}
 				p.externalDirty = phase != "observation"
 				a.maintainExternalReads()
-				if !s.external.job.busy && !p.historyJob.busy && !p.detailJob.busy {
+				if !s.external.job.Busy && !p.historyJob.Busy && !p.detailJob.Busy {
 					t.Fatal("fixture did not start read")
 				}
 				deliver := receiveProfileCallback(t, q)
 				switch route {
 				case "page":
-					readRun(t, a, wait, "page.activate", uiCommandArgs{Page: todo.id})
-					readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
+					readRun(t, a, wait, "page.activate", cmdexec.Args{Page: todo.id})
+					readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
 				case "repository":
-					readRun(t, a, wait, "repo.activate", uiCommandArgs{Repository: peer.repo.Identity()})
-					readRun(t, a, wait, "repo.activate", uiCommandArgs{Repository: p.repo.Identity()})
+					readRun(t, a, wait, "repo.activate", cmdexec.Args{Repository: peer.repo.Identity()})
+					readRun(t, a, wait, "repo.activate", cmdexec.Args{Repository: p.repo.Identity()})
 				case "window":
 					a.setExternalForeground(false)
 					a.setExternalForeground(true)
@@ -197,9 +198,9 @@ func TestDerivedDisplayReadsRestartAfterRoundTrip(t *testing.T) {
 			t.Run(kind+map[bool]string{false: "/success", true: "/failure"}[failed], func(t *testing.T) {
 				a, p, wait := readingFixture(t)
 				s := a.current()
-				readRun(t, a, wait, "todo.open", uiCommandArgs{})
+				readRun(t, a, wait, "todo.open", cmdexec.Args{})
 				other := s.current()
-				readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
+				readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
 				maintain := a.maintainSidebarReferenceReads
 				switch kind {
 				case "references":
@@ -210,7 +211,7 @@ func TestDerivedDisplayReadsRestartAfterRoundTrip(t *testing.T) {
 					}
 					s.refs = refs
 				case "directory":
-					readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "tree"})
+					readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
 					p.openDirs.Add("deep")
 					maintain = a.maintainDirectoryReads
 				}
@@ -220,11 +221,11 @@ func TestDerivedDisplayReadsRestartAfterRoundTrip(t *testing.T) {
 				q := fileSelectionQueue(a)
 				maintain()
 				old := receiveProfileCallback(t, q)
-				readRun(t, a, wait, "page.activate", uiCommandArgs{Page: other.id})
-				readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
+				readRun(t, a, wait, "page.activate", cmdexec.Args{Page: other.id})
+				readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
 				before, model, focus := workspaceVisits(t, a), p.directory, a.navigationFocus()
 				old()
-				if p.referenceKey != "" || p.scopeRefs != nil || p.referenceJob.err != "" || p.directory != model || p.treeJob.err != "" || before != workspaceVisits(t, a) || focus != a.navigationFocus() {
+				if p.referenceKey != "" || p.scopeRefs != nil || p.referenceJob.Err != "" || p.directory != model || p.treeJob.Err != "" || before != workspaceVisits(t, a) || focus != a.navigationFocus() {
 					t.Fatal("stale derived read published")
 				}
 				if failed {
@@ -245,7 +246,7 @@ func TestExternalWorkingCommentResultKeepsOriginalDisplay(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(history.repo.Path, "other.txt"), []byte("line for discussion\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	readRun(t, a, wait, "workspace.open", uiCommandArgs{})
+	readRun(t, a, wait, "workspace.open", cmdexec.Args{})
 	s := a.current()
 	p := s.current()
 	anchor, err := collaborationLineAnchor(p, "new", 1, 1)
@@ -267,8 +268,8 @@ func TestExternalWorkingCommentResultKeepsOriginalDisplay(t *testing.T) {
 	q := fileSelectionQueue(a)
 	a.maintainWorkingCommentLocations(s, p)
 	late := receiveProfileCallback(t, q)
-	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: history.id})
-	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: history.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
 	visits, generation, focus := workspaceVisits(t, a), p.workingCommentLocations.revision, a.navigationFocus()
 	late()
 	if p.workingCommentLocations.revision != generation || workspaceVisits(t, a) != visits {
@@ -288,19 +289,19 @@ func TestHiddenRefreshOfUnavailablePageKeepsForegroundRepository(t *testing.T) {
 			a.captureSessions()
 			saved := a.prefs.OpenSessions[0]
 			peer := openOtherNavigationRepo(t, a, wait)
-			readRun(t, a, wait, "repo.close", uiCommandArgs{Repository: p.repo.Identity()})
+			readRun(t, a, wait, "repo.close", cmdexec.Args{Repository: p.repo.Identity()})
 			a.addUnavailable(saved, os.ErrNotExist, route != "hidden")
 			placeholder := a.sessions.At(a.sessions.Len() - 1)
 			q := fileSelectionQueue(a)
-			r := a.ExecuteUICommand(a.pageExportRequest("page.refresh", uiCommandArgs{Page: placeholder.current().id}))
+			r := a.ExecuteUICommand(a.pageExportRequest("page.refresh", cmdexec.Args{Page: placeholder.current().id}))
 			if r.Status != "accepted" {
 				t.Fatal(r)
 			}
 			if route == "left" || route == "returned" {
-				readRun(t, a, wait, "repo.activate", uiCommandArgs{Repository: peer.repo.Identity()})
+				readRun(t, a, wait, "repo.activate", cmdexec.Args{Repository: peer.repo.Identity()})
 			}
 			if route == "returned" {
-				readRun(t, a, wait, "repo.activate", uiCommandArgs{Repository: placeholder.repo.Identity()})
+				readRun(t, a, wait, "repo.activate", cmdexec.Args{Repository: placeholder.repo.Identity()})
 			}
 			before, visit, body := a.navigationFocus(), string(navigationJSON(t, a)), peer.body
 			recents := append([]string(nil), a.prefs.RecentRepos...)
@@ -332,16 +333,16 @@ func TestFrozenVisitKeepsLoadedWorkingPageWarm(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(p.repo.Path, "other.txt"), []byte("still loaded\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	readRun(t, a, wait, "workspace.open", uiCommandArgs{})
+	readRun(t, a, wait, "workspace.open", cmdexec.Args{})
 	s := a.current()
 	work := s.current()
-	readRun(t, a, wait, "page.refresh", uiCommandArgs{Page: work.id})
+	readRun(t, a, wait, "page.refresh", cmdexec.Args{Page: work.id})
 	body := work.body
 	if string(work.raw) != "still loaded\n" || body == nil {
 		t.Fatal("missing loaded working page")
 	}
-	readRun(t, a, wait, "todo.open", uiCommandArgs{})
-	r := readRun(t, a, wait, "navigation.back", uiCommandArgs{})
+	readRun(t, a, wait, "todo.open", cmdexec.Args{})
+	r := readRun(t, a, wait, "navigation.back", cmdexec.Args{})
 	if s.current() != work || work.body != body || len(r.Tasks) != 0 {
 		t.Fatal("frozen visit re-read a loaded working page", len(r.Tasks))
 	}

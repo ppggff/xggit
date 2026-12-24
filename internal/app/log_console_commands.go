@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/diagnostic"
 	"xggit/internal/logconsole"
@@ -38,7 +39,7 @@ func (a *App) diagnosticConsoleToken() string {
 	return "log-console:" + a.commandRun() + ":" + cmdkernel.Key(a.diagnosticConsoleState())
 }
 
-func (a *App) resolveDiagnosticConsole(id string, args uiCommandArgs) (*auxiliaryIntent, error) {
+func (a *App) resolveDiagnosticConsole(id string, args cmdexec.Args) (*auxiliaryIntent, error) {
 	if a.closing || !diagnosticConsoleCommand(id) {
 		return nil, fmt.Errorf("日志状态命令不可用")
 	}
@@ -58,11 +59,11 @@ func (a *App) resolveDiagnosticConsole(id string, args uiCommandArgs) (*auxiliar
 		patch.Fields["query"] = *args.Query
 	}
 	for field, value := range map[string]string{"source": args.Source, "kind": args.Kind, "result": args.Result, "level": args.Level, "repository": args.Repository, "operation": args.Operation, "action": args.Action, "task": args.Task} {
-		if args.present[field] {
+		if args.Present[field] {
 			patch.Fields[field] = value
 		}
 	}
-	v := &diagnosticConsoleIntent{read: a.diagnostic.job.seq, live: a.diagnostic.liveJob.seq}
+	v := &diagnosticConsoleIntent{read: a.diagnostic.job.Seq, live: a.diagnostic.liveJob.Seq}
 	key := ""
 	if id == "diagnostics.select" || id == "diagnostics.task" {
 		key = args.Target
@@ -82,13 +83,13 @@ func (a *App) resolveDiagnosticConsole(id string, args uiCommandArgs) (*auxiliar
 		return nil, err
 	}
 	if id == "diagnostics.close" {
-		v.stopRead, v.stopLive = a.diagnostic.job.busy, a.diagnostic.liveJob.busy
+		v.stopRead, v.stopLive = a.diagnostic.job.Busy, a.diagnostic.liveJob.Busy
 	}
 	return &auxiliaryIntent{logConsole: v, before: cmdkernel.Target{Facts: cmdkernel.Facts{logConsoleFact.Of(&v.plan.Before)}}, after: cmdkernel.Target{Facts: cmdkernel.Facts{logConsoleFact.Of(&v.plan.After)}}}, nil
 }
 
-func (a *App) applyDiagnosticConsole(e *uiCommandExecution, v *diagnosticConsoleIntent) error {
-	if e == nil || e.kernel == nil || !e.kernel.Running() || v == nil || a.closing || a.diagnosticConsoleState() != v.plan.Before || a.diagnostic.job.seq != v.read || a.diagnostic.liveJob.seq != v.live {
+func (a *App) applyDiagnosticConsole(e *cmdexec.Execution, v *diagnosticConsoleIntent) error {
+	if e == nil || e.Kernel == nil || !e.Kernel.Running() || v == nil || a.closing || a.diagnosticConsoleState() != v.plan.Before || a.diagnostic.job.Seq != v.read || a.diagnostic.liveJob.Seq != v.live {
 		return fmt.Errorf("日志控制台目标已变化")
 	}
 	effects := []cmdkernel.Effect{}
@@ -111,14 +112,14 @@ func (a *App) applyDiagnosticConsole(e *uiCommandExecution, v *diagnosticConsole
 	if len(effects) == 0 {
 		return nil
 	}
-	if err := e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, effects, func() cmdkernel.StateToken { a.installDiagnosticConsole(v); return a.uiStateToken() }); err != nil {
+	if err := e.Kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, effects, func() cmdkernel.StateToken { a.installDiagnosticConsole(v); return a.uiStateToken() }); err != nil {
 		return err
 	}
-	if v.stopRead && a.diagnostic.job.seq == v.read {
-		a.diagnostic.job.stop()
+	if v.stopRead && a.diagnostic.job.Seq == v.read {
+		a.diagnostic.job.Stop()
 	}
-	if v.stopLive && a.diagnostic.liveJob.seq == v.live {
-		a.diagnostic.liveJob.stop()
+	if v.stopLive && a.diagnostic.liveJob.Seq == v.live {
+		a.diagnostic.liveJob.Stop()
 	}
 	if !v.plan.After.Open {
 		a.releaseDiagnosticLifetime()

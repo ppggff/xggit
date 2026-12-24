@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 )
 
@@ -21,7 +22,7 @@ type jobSummary struct {
 var taskFact = cmdkernel.NewFact[jobSummary](370, "task")
 
 type commandJobRef struct {
-	job   *job
+	job   *cmdexec.Slot
 	owner *session
 	page  *page
 	name  string
@@ -40,7 +41,7 @@ type taskCancelIntent struct {
 	cascade      bool
 }
 
-func cancelOf(e *uiCommandExecution) *taskCancelIntent { return valueOf[taskCancelIntent](e) }
+func cancelOf(e *cmdexec.Execution) *taskCancelIntent { return cmdexec.ValueOf[taskCancelIntent](e) }
 
 type taskCancelTarget struct {
 	ref        commandJobRef
@@ -114,8 +115,8 @@ func (a *App) commandJobRefs() []commandJobRef {
 	return out
 }
 
-func (a *App) cancelArguments(ref commandJobRef) uiCommandArgs {
-	args := uiCommandArgs{Job: ref.name, Generation: strconv.FormatUint(ref.job.seq, 10)}
+func (a *App) cancelArguments(ref commandJobRef) cmdexec.Args {
+	args := cmdexec.Args{Job: ref.name, Generation: strconv.FormatUint(ref.job.Seq, 10)}
 	if ref.owner != nil {
 		args.Repository = a.repositoryCommandKey(ref.owner)
 	}
@@ -128,7 +129,7 @@ func (a *App) cancelArguments(ref commandJobRef) uiCommandArgs {
 // Capture the owner and generation while building the control. A delayed click
 // must not resolve its target again against the current page or a newer read.
 func (a *App) taskCancelRequest(ref commandJobRef) *UICommandRequest {
-	if ref.job == nil || !ref.job.busy {
+	if ref.job == nil || !ref.job.Busy {
 		return nil
 	}
 	if ref.owner == nil && ref.page == nil {
@@ -140,13 +141,13 @@ func (a *App) taskCancelRequest(ref commandJobRef) *UICommandRequest {
 			scope = "export"
 		}
 		if scope != "" {
-			return &UICommandRequest{Version: UICommandSchema, ID: "diagnostics.cancel", Arguments: commandArguments(uiCommandArgs{Target: scope, TaskToken: a.diagnosticCancelToken(scope)})}
+			return &UICommandRequest{Version: UICommandSchema, ID: "diagnostics.cancel", Arguments: cmdexec.EncodeArgs(cmdexec.Args{Target: scope, TaskToken: a.diagnosticCancelToken(scope)})}
 		}
 	}
-	return &UICommandRequest{Version: UICommandSchema, ID: "task.cancel", Arguments: commandArguments(a.cancelArguments(ref))}
+	return &UICommandRequest{Version: UICommandSchema, ID: "task.cancel", Arguments: cmdexec.EncodeArgs(a.cancelArguments(ref))}
 }
 
-func (a *App) jobCancelRequest(j *job) *UICommandRequest {
+func (a *App) jobCancelRequest(j *cmdexec.Slot) *UICommandRequest {
 	for _, ref := range a.commandJobRefs() {
 		if ref.job == j {
 			return a.taskCancelRequest(ref)
@@ -166,7 +167,7 @@ func (a *App) cancelTaskFromUI(request *UICommandRequest) {
 	}
 }
 
-func (a *App) resolveTaskCancel(args uiCommandArgs) (*taskCancelIntent, error) {
+func (a *App) resolveTaskCancel(args cmdexec.Args) (*taskCancelIntent, error) {
 	if a.closing {
 		return nil, fmt.Errorf("应用正在关闭")
 	}
@@ -208,16 +209,16 @@ func (a *App) resolveTaskCancel(args uiCommandArgs) (*taskCancelIntent, error) {
 		return nil, fmt.Errorf("任务目标不唯一或已变化，请重新查询")
 	}
 	ref := candidates[0]
-	if !ref.job.busy {
+	if !ref.job.Busy {
 		return nil, fmt.Errorf("当前没有可取消的读取")
 	}
 	if args.Generation != "" {
 		n, err := strconv.ParseUint(args.Generation, 10, 64)
-		if err != nil || n != ref.job.seq {
+		if err != nil || n != ref.job.Seq {
 			return nil, fmt.Errorf("任务已变化，请重新查询")
 		}
 	}
-	v := &taskCancelIntent{ref: ref, generation: ref.job.seq}
+	v := &taskCancelIntent{ref: ref, generation: ref.job.Seq}
 	if ref.owner != nil {
 		v.actor = ref.page
 		if v.actor == nil {
@@ -232,7 +233,7 @@ func (a *App) resolveTaskCancel(args uiCommandArgs) (*taskCancelIntent, error) {
 	return v, nil
 }
 
-func (a *App) resolvePageCancel(args uiCommandArgs) (*taskCancelIntent, error) {
+func (a *App) resolvePageCancel(args cmdexec.Args) (*taskCancelIntent, error) {
 	s := a.current()
 	if s == nil || s.current() == nil {
 		return nil, fmt.Errorf("请先打开仓库")
@@ -248,38 +249,38 @@ func (a *App) resolvePageCancel(args uiCommandArgs) (*taskCancelIntent, error) {
 	name := ""
 	switch args.Target {
 	case "tag":
-		if p.kind == "tag" && p.historyJob.busy {
+		if p.kind == "tag" && p.historyJob.Busy {
 			name = "history"
 		}
 	case "tree":
-		if p.treeJob.busy {
+		if p.treeJob.Busy {
 			name = "tree"
 		}
 	default:
-		if s.locateJob.busy && jobBelongsToPage(&s.locateJob, p) {
+		if s.locateJob.Busy && jobBelongsToPage(&s.locateJob, p) {
 			name = "locate"
-		} else if s.recentJob.busy && jobBelongsToPage(&s.recentJob, p) {
+		} else if s.recentJob.Busy && jobBelongsToPage(&s.recentJob, p) {
 			name = "recent-page"
-		} else if p.locationJob.busy {
+		} else if p.locationJob.Busy {
 			name = "page-location"
-		} else if p.sourceJob.busy {
+		} else if p.sourceJob.Busy {
 			name = "page-source"
-		} else if p.historyJob.busy {
+		} else if p.historyJob.Busy {
 			name = "history"
-		} else if p.detailJob.busy {
+		} else if p.detailJob.Busy {
 			name = "detail"
-		} else if p.fileJob.busy {
+		} else if p.fileJob.Busy {
 			name = "file"
-		} else if p.statsJob.busy {
+		} else if p.statsJob.Busy {
 			name = "file-statistics"
-		} else if p.treeJob.busy {
+		} else if p.treeJob.Busy {
 			name = "tree"
 		}
 	}
 	if name == "" {
 		return nil, fmt.Errorf("当前没有可取消的读取")
 	}
-	request := uiCommandArgs{Job: name, Repository: a.repositoryCommandKey(s)}
+	request := cmdexec.Args{Job: name, Repository: a.repositoryCommandKey(s)}
 	if name != "locate" && name != "recent-page" {
 		request.Page = p.id
 	}
@@ -294,7 +295,7 @@ func (a *App) taskCancelGuard(v *taskCancelIntent) cmdkernel.Guard {
 	if v != nil && v.updateCancel != nil {
 		return a.updateCancelGuard(v)
 	}
-	if v == nil || v.ref.job == nil || !v.ref.job.busy || v.ref.job.seq != v.generation {
+	if v == nil || v.ref.job == nil || !v.ref.job.Busy || v.ref.job.Seq != v.generation {
 		return cmdkernel.Guard{}
 	}
 	found := false
@@ -313,7 +314,7 @@ func (a *App) taskCancelGuard(v *taskCancelIntent) cmdkernel.Guard {
 	}
 	g.Requests = []cmdkernel.RequestFence{{Lane: "cancel-job", Generation: v.generation}}
 	for _, target := range v.related {
-		if target.ref.job == nil || !target.ref.job.busy || target.ref.job.seq != target.generation {
+		if target.ref.job == nil || !target.ref.job.Busy || target.ref.job.Seq != target.generation {
 			return cmdkernel.Guard{}
 		}
 		found := false
@@ -344,13 +345,13 @@ func taskCancelFact(ref commandJobRef, generation uint64) jobSummary {
 	} else if ref.owner != nil {
 		task.Owner = ref.owner.repo.Identity()
 	}
-	if c := ref.job.command; c != nil {
-		task.ExecutionID = c.execution.result.RequestID
+	if c := ref.job.Command; c != nil {
+		task.ExecutionID = c.Execution.Result.RequestID
 	}
 	return task
 }
 
-func (a *App) newTaskCancelExecution(result UICommandResult, v *taskCancelIntent) (*uiCommandExecution, error) {
+func (a *App) newTaskCancelExecution(result cmdexec.Result, v *taskCancelIntent) (*cmdexec.Execution, error) {
 	if v == nil || v.ref.job == nil || v.updateCancel != nil && result.CommandID != "updates.cancel" || len(v.related) > 0 && v.logScope != "read" || result.CommandID == "diagnostics.cancel" && !a.diagnosticCancelValid(v) || result.CommandID == "updates.cancel" && !a.updateCancelValid(v) {
 		return nil, fmt.Errorf("缺少正式任务取消合同")
 	}
@@ -368,7 +369,7 @@ func (a *App) newTaskCancelExecution(result UICommandResult, v *taskCancelIntent
 	if err != nil {
 		return nil, err
 	}
-	e := &uiCommandExecution{result: result, kernel: k, intent: v}
+	e := &cmdexec.Execution{Result: result, Kernel: k, Intent: v}
 	k.OnTerminal = func() {
 		releaseUpdateCancel(v)
 		v.ref.job = nil
@@ -381,8 +382,8 @@ func (a *App) newTaskCancelExecution(result UICommandResult, v *taskCancelIntent
 	return e, nil
 }
 
-func (a *App) applyTaskCancel(e *uiCommandExecution) error {
-	if e == nil || e.kernel == nil || cancelOf(e) == nil || cancelOf(e).updateCancel != nil && e.result.CommandID != "updates.cancel" || len(cancelOf(e).related) > 0 && cancelOf(e).logScope != "read" || e.result.CommandID == "diagnostics.cancel" && !a.diagnosticCancelValid(cancelOf(e)) || e.result.CommandID == "updates.cancel" && !a.updateCancelValid(cancelOf(e)) {
+func (a *App) applyTaskCancel(e *cmdexec.Execution) error {
+	if e == nil || e.Kernel == nil || cancelOf(e) == nil || cancelOf(e).updateCancel != nil && e.Result.CommandID != "updates.cancel" || len(cancelOf(e).related) > 0 && cancelOf(e).logScope != "read" || e.Result.CommandID == "diagnostics.cancel" && !a.diagnosticCancelValid(cancelOf(e)) || e.Result.CommandID == "updates.cancel" && !a.updateCancelValid(cancelOf(e)) {
 		return fmt.Errorf("缺少正式任务取消合同")
 	}
 	v := cancelOf(e)
@@ -393,7 +394,7 @@ func (a *App) applyTaskCancel(e *uiCommandExecution) error {
 		}
 		defer unlock()
 	}
-	jobs := jobsFact.In(e.kernel.Result.Target)
+	jobs := jobsFact.In(e.Kernel.Result.Target)
 	if jobs == nil || len(*jobs) != 1+len(v.related) {
 		return fmt.Errorf("缺少取消目标合同")
 	}
@@ -409,9 +410,9 @@ func (a *App) applyTaskCancel(e *uiCommandExecution) error {
 		}
 		effects = append(effects, effect)
 	}
-	return e.kernel.Commit(a.taskCancelGuard(v), effects, func() cmdkernel.StateToken {
+	return e.Kernel.Commit(a.taskCancelGuard(v), effects, func() cmdkernel.StateToken {
 		if v.updateCancel != nil {
-			a.applyUpdateCancelRequest(v, e.result.RequestID)
+			a.applyUpdateCancelRequest(v, e.Result.RequestID)
 			return a.uiStateToken()
 		}
 		ref, p := v.ref, v.ref.page
@@ -422,29 +423,29 @@ func (a *App) applyTaskCancel(e *uiCommandExecution) error {
 			case "history":
 				cancelPageHistoryRead(p)
 				if v.cascade {
-					p.fileJob.stop()
-					p.searchReading.job.stop()
+					p.fileJob.Stop()
+					p.searchReading.job.Stop()
 				}
 			case "tree":
 				cancelDirectoryRead(p)
 			case "detail":
 				cancelPageRead(p)
 			case "file":
-				p.fileJob.stop()
-				p.fileJob.err = ""
+				p.fileJob.Stop()
+				p.fileJob.Err = ""
 				if p.kind == "artifact" {
 					p.message = "读取已取消，请刷新重试"
 				}
 			case "open-repository":
 				a.openQueue = nil
-				ref.job.stop()
+				ref.job.Stop()
 			default:
-				ref.job.stop()
+				ref.job.Stop()
 			}
 		}
 		for _, target := range v.related {
-			if target.ref.job.busy && target.ref.job.seq == target.generation {
-				target.ref.job.stop()
+			if target.ref.job.Busy && target.ref.job.Seq == target.generation {
+				target.ref.job.Stop()
 			}
 		}
 		if v.logScope == "read" && a.diagnostic.lifetime == v.logLifetime {
@@ -455,10 +456,10 @@ func (a *App) applyTaskCancel(e *uiCommandExecution) error {
 }
 
 // A shared discovery slot is cancelable through a page only by its captured actor.
-func jobBelongsToPage(j *job, p *page) bool {
-	if j == nil || j.command == nil || j.command.execution == nil || p == nil {
+func jobBelongsToPage(j *cmdexec.Slot, p *page) bool {
+	if j == nil || j.Command == nil || j.Command.Execution == nil || p == nil {
 		return false
 	}
-	e := j.command.execution
-	return e.kernel != nil && e.kernel.Result.Target.Owner.PageID == p.id
+	e := j.Command.Execution
+	return e.Kernel != nil && e.Kernel.Result.Target.Owner.PageID == p.id
 }

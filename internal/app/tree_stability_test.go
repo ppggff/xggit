@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/filelist"
 	"xggit/internal/gitread"
@@ -80,13 +81,13 @@ func TestTaskFailureCleanupDoesNotApplyOnCancellation(t *testing.T) {
 	p := newPage(&gitread.Repo{}, "history", "history")
 	p.currentPath = "old.go"
 	cleanup := func() { p.currentPath = "" }
-	j := &job{}
+	j := &cmdexec.Slot{}
 	applyTaskResult(j, cleanup, context.Canceled, cmdkernel.DiscardCanceledRead)
-	if p.currentPath != "old.go" || j.err != "" {
+	if p.currentPath != "old.go" || j.Err != "" {
 		t.Fatal("canceled cleanup altered content")
 	}
 	applyTaskResult(j, cleanup, errors.New("missing tree"), cmdkernel.DiscardCanceledRead)
-	if p.currentPath != "" || j.err != "missing tree" {
+	if p.currentPath != "" || j.Err != "missing tree" {
 		t.Fatal("failed tree retained stale file identity")
 	}
 }
@@ -101,7 +102,7 @@ func TestCanceledDetailIsNotTreatedAsLoaded(t *testing.T) {
 	}
 	p.commit.OID = "new"
 	p.comparison.New = "new"
-	p.detailJob.busy = false
+	p.detailJob.Busy = false
 	if detailMatchesSnapshot(p) {
 		t.Fatal("canceled new selection accepted old file contents")
 	}

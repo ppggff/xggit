@@ -9,6 +9,7 @@ import (
 	"xggit/internal/historyread"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
@@ -23,7 +24,7 @@ type historyLocationIntent struct {
 	origin                              *page
 	focus                               navigationFocus
 	target, reference, refKind, sideKey string
-	searchInputs                        *uiCommandArgs
+	searchInputs                        *cmdexec.Args
 	owner                               *session
 	source, history                     *page
 	dormant                             *savedPage
@@ -35,7 +36,9 @@ type historyLocationIntent struct {
 	sourceGeneration                    uint64
 }
 
-func locateOf(e *uiCommandExecution) *historyLocationIntent { return valueOf[historyLocationIntent](e) }
+func locateOf(e *cmdexec.Execution) *historyLocationIntent {
+	return cmdexec.ValueOf[historyLocationIntent](e)
+}
 
 func (a *App) liveLocationOrigin(v *historyLocationIntent) cmdkernel.Guard {
 	if v == nil || v.owner == nil || v.source == nil {
@@ -46,7 +49,7 @@ func (a *App) liveLocationOrigin(v *historyLocationIntent) cmdkernel.Guard {
 	if !v.originGuard.Matches(live) || v.source.repo.Location() != v.history.repo.Location() {
 		return cmdkernel.Guard{}
 	}
-	if v.blame && (p.sourceRev != v.revision || p.currentPath != v.path || p.historyJob.seq != v.sourceGeneration || v.row >= len(p.blame.Lines()) || p.blame.Lines()[v.row].OID != v.oid || p.blame.Lines()[v.row].Line != v.line) {
+	if v.blame && (p.sourceRev != v.revision || p.currentPath != v.path || p.historyJob.Seq != v.sourceGeneration || v.row >= len(p.blame.Lines()) || p.blame.Lines()[v.row].OID != v.oid || p.blame.Lines()[v.row].Line != v.line) {
 		return cmdkernel.Guard{}
 	}
 	return live
@@ -58,7 +61,7 @@ type guardedIntent interface {
 	taskGuard(a *App, generation uint64) cmdkernel.Guard
 }
 
-func (a *App) typedTaskGuard(e *uiCommandExecution, j *job, generation uint64) cmdkernel.Guard {
+func (a *App) typedTaskGuard(e *cmdexec.Execution, j *cmdexec.Slot, generation uint64) cmdkernel.Guard {
 	if collaborationOf(e) != nil {
 		v := collaborationOf(e)
 		if j != &v.page.sourceJob {
@@ -123,7 +126,7 @@ func (a *App) typedTaskGuard(e *uiCommandExecution, j *job, generation uint64) c
 	if directoryOf(e) != nil {
 		return a.directoryGuard(directoryOf(e), &generation)
 	}
-	if v, ok := e.intent.(guardedIntent); ok {
+	if v, ok := e.Intent.(guardedIntent); ok {
 		return v.taskGuard(a, generation)
 	}
 	if fileOf(e) != nil {
@@ -139,14 +142,14 @@ func (a *App) typedTaskGuard(e *uiCommandExecution, j *job, generation uint64) c
 			if g.Owner.PageID == "" {
 				return g
 			}
-			g.Requests = []cmdkernel.RequestFence{{Lane: "selection", Generation: v.history.selected.revision}, {Lane: "history", Generation: v.history.historyJob.seq}, {Lane: "job", Generation: generation}}
+			g.Requests = []cmdkernel.RequestFence{{Lane: "selection", Generation: v.history.selected.revision}, {Lane: "history", Generation: v.history.historyJob.Seq}, {Lane: "job", Generation: generation}}
 			return g
 		}
 	}
 	return a.historyReadGuard(e, generation)
 }
 
-func (a *App) newHistoryLocationExecution(result UICommandResult, v *historyLocationIntent) (*uiCommandExecution, error) {
+func (a *App) newHistoryLocationExecution(result cmdexec.Result, v *historyLocationIntent) (*cmdexec.Execution, error) {
 	binding, err := a.bindingForTask(a.executionForLocation(v.source.repo.Location()))
 	if err != nil {
 		return nil, err
@@ -159,7 +162,7 @@ func (a *App) newHistoryLocationExecution(result UICommandResult, v *historyLoca
 	if err != nil {
 		return nil, err
 	}
-	e := &uiCommandExecution{result: result, kernel: k, intent: v}
+	e := &cmdexec.Execution{Result: result, Kernel: k, Intent: v}
 	k.OnTerminal = func() {
 		// Invalidating the source stops its in-flight destination read. Keep
 		// the applied selection, but retire the old-version waiting snapshot.
@@ -190,30 +193,30 @@ func (a *App) newHistoryLocationExecution(result UICommandResult, v *historyLoca
 	return e, nil
 }
 
-func (a *App) withLocationBinding(e *uiCommandExecution, fn func()) {
-	executor := e.kernel.Binding.Executor()
+func (a *App) withLocationBinding(e *cmdexec.Execution, fn func()) {
+	executor := e.Kernel.Binding.Executor()
 	oldExecutor, oldBinding, oldSource := a.taskExecutor, a.taskBinding, a.taskSourceID
-	a.taskExecutor, a.taskBinding, a.taskSourceID = &executor, e.kernel.Binding, e.kernel.Guard.Owner.SourceID
+	a.taskExecutor, a.taskBinding, a.taskSourceID = &executor, e.Kernel.Binding, e.Kernel.Guard.Owner.SourceID
 	defer func() { a.taskExecutor, a.taskBinding, a.taskSourceID = oldExecutor, oldBinding, oldSource }()
 	fn()
 }
 
-func (a *App) applyHistoryLocation(e *uiCommandExecution) error {
+func (a *App) applyHistoryLocation(e *cmdexec.Execution) error {
 	v := locateOf(e)
 	s, p := v.owner, v.history
 	if v.blame {
-		before := e.kernel.Result.Target.Clone()
+		before := e.Kernel.Result.Target.Clone()
 		before.Line = v.source.blame.SelectedLine()
 		before.ObjectIDs = nil
 		if line, ok := v.source.blame.Selected(); ok {
 			before.ObjectIDs = []string{line.OID}
 		}
-		err := e.kernel.Commit(a.liveLocationOrigin(v), []cmdkernel.Effect{{Kind: "blame.line.selected", Before: before, After: e.kernel.Result.Target}}, func() cmdkernel.StateToken { v.source.blame.Select(v.row); return a.uiStateToken() })
+		err := e.Kernel.Commit(a.liveLocationOrigin(v), []cmdkernel.Effect{{Kind: "blame.line.selected", Before: before, After: e.Kernel.Result.Target}}, func() cmdkernel.StateToken { v.source.blame.Select(v.row); return a.uiStateToken() })
 		if err != nil {
 			return err
 		}
 	} else if v.sideKey != "" || v.searchInputs != nil {
-		before, after := e.kernel.Result.Target.Clone(), e.kernel.Result.Target.Clone()
+		before, after := e.Kernel.Result.Target.Clone(), e.Kernel.Result.Target.Clone()
 		kind := "history.location.requested"
 		if v.sideKey != "" {
 			before.Reference = s.current().sidebar.Cursor()
@@ -222,7 +225,7 @@ func (a *App) applyHistoryLocation(e *uiCommandExecution) error {
 		} else {
 			before.Reference = v.source.draft.Text()
 		}
-		if err := e.kernel.Commit(a.liveLocationOrigin(v), []cmdkernel.Effect{{Kind: kind, Before: before, After: after}}, func() cmdkernel.StateToken {
+		if err := e.Kernel.Commit(a.liveLocationOrigin(v), []cmdkernel.Effect{{Kind: kind, Before: before, After: after}}, func() cmdkernel.StateToken {
 			if v.sideKey != "" {
 				rows := a.sideRows(s)
 				s.current().sidebarRows = rows
@@ -259,21 +262,21 @@ func (a *App) applyHistoryLocation(e *uiCommandExecution) error {
 		a.navPending = nil
 	}
 	for _, old := range a.commands.executions {
-		if old != e && locateOf(old) != nil && locateOf(old).owner == s && locateOf(old).source == v.source && old.kernel.Running() {
+		if old != e && locateOf(old) != nil && locateOf(old).owner == s && locateOf(old).source == v.source && old.Kernel.Running() {
 			a.cancelLocationExecution(old, "superseded", "new location requested")
 		}
 	}
 	if v.activate {
-		s.workJob.stop()
+		s.workJob.Stop()
 	}
-	v.source.locationJob.stop()
+	v.source.locationJob.Stop()
 	scope := p.appliedHistoryRange()
 	// Preserve the old successful history until the prepared location is ready.
 	if v.refreshScope {
 		v.refsVersion = p.historyRefsVersion(s)
 	} else {
 		q := scope.resolve(s, p.repo)
-		if hasHistory(p) && !p.historyJob.busy && slices.Equal(p.query.Tips, q.Tips) {
+		if hasHistory(p) && !p.historyJob.Busy && slices.Equal(p.query.Tips, q.Tips) {
 			for _, c := range p.commits {
 				if c.OID == v.oid {
 					return a.publishHistoryLocation(e, locatedHistory{keepWindow: true, commit: c, commits: p.commits, layout: p.graph, query: p.query, index: p.historyIndex, canFold: p.canFold, position: 0}, false)
@@ -287,7 +290,7 @@ func (a *App) applyHistoryLocation(e *uiCommandExecution) error {
 	snapshot, folds, r := p.historyIndex, maps.Clone(p.folds), p.repo
 	all, auto := a.prefs.HistoryBatch == 0, a.prefs.AutoHistoryLimit
 	if hasHistory(p) && !v.refreshScope {
-		p.historyJob.stop()
+		p.historyJob.Stop()
 	}
 	latest, refreshScope := v.latest, v.refreshScope
 	target, wasHistory := v.oid, hasHistory(p)
@@ -331,8 +334,8 @@ func (a *App) applyHistoryLocation(e *uiCommandExecution) error {
 				}
 				prepared := locatedHistory{metadata: metadata, commit: cs[0], index: index, query: q, commits: cs, layout: layout, canFold: can}
 				return func() {
-					if err := a.publishHistoryLocation(e, prepared, false); err != nil && e.kernel.Result.Error == nil {
-						e.fail("location_failed", err.Error())
+					if err := a.publishHistoryLocation(e, prepared, false); err != nil && e.Kernel.Result.Error == nil {
+						e.Fail("location_failed", err.Error())
 					}
 				}, nil
 			}
@@ -360,8 +363,8 @@ func (a *App) applyHistoryLocation(e *uiCommandExecution) error {
 				prepared.metadata = metadata
 			}
 			return func() {
-				if err := a.publishHistoryLocation(e, prepared, outside); err != nil && e.kernel.Result.Error == nil {
-					e.fail("location_failed", err.Error())
+				if err := a.publishHistoryLocation(e, prepared, outside); err != nil && e.Kernel.Result.Error == nil {
+					e.Fail("location_failed", err.Error())
 				}
 			}, nil
 		})
@@ -371,25 +374,25 @@ func (a *App) applyHistoryLocation(e *uiCommandExecution) error {
 
 // A scoped synchronous task allows a source-page command to commit a different
 // page under that page's guard, without nesting public commands or fake Effects.
-func (a *App) locationCommitTask(e *uiCommandExecution, p *page, kind string, fn func(*uiCommandTask) error) error {
+func (a *App) locationCommitTask(e *cmdexec.Execution, p *page, kind string, fn func(*cmdexec.Task) error) error {
 	prior := a.commands.activeTask
-	j := &job{location: p.repo.Location(), sourceID: e.kernel.Guard.Owner.SourceID, binding: e.kernel.Binding}
+	j := &cmdexec.Slot{Location: p.repo.Location(), SourceID: e.Kernel.Guard.Owner.SourceID, Binding: e.Kernel.Binding}
 	if !a.trackUICommandTask(e, prior, j, kind, "", 0, 0) {
 		return fmt.Errorf("无法登记定位提交")
 	}
-	task := j.command
+	task := j.Command
 	a.commands.activeTask = task
 	err := fn(task)
 	a.commands.activeTask = prior
 	if err != nil {
-		task.finish("failed")
+		task.Finish("failed")
 	} else {
-		task.finish("ok")
+		task.Finish("ok")
 	}
 	return err
 }
 
-func (a *App) publishHistoryLocation(e *uiCommandExecution, prepared locatedHistory, outside bool) error {
+func (a *App) publishHistoryLocation(e *cmdexec.Execution, prepared locatedHistory, outside bool) error {
 	v := locateOf(e)
 	s, p := v.owner, v.history
 	if !v.originGuard.Matches(a.liveLocationOrigin(v)) || !v.historyGuard.Matches(a.liveHistoryGuard(&historySelectionIntent{owner: s, page: p})) {
@@ -415,7 +418,7 @@ func (a *App) publishHistoryLocation(e *uiCommandExecution, prepared locatedHist
 	// result, but ends the original request's permission to move focus.
 	originActive := v.activate && a.current() == s && s.current() == v.origin &&
 		a.navigationFocus() == v.focus
-	if v.refreshScope && (!originActive || a.workspacePanelOpen() || p.parkedReading() != v.dormant || p.historyJob.busy) {
+	if v.refreshScope && (!originActive || a.workspacePanelOpen() || p.parkedReading() != v.dormant || p.historyJob.Busy) {
 		return fmt.Errorf("view_changed")
 	}
 	if v.refreshScope && p.historyRefsVersion(s) != v.refsVersion {
@@ -441,24 +444,24 @@ func (a *App) publishHistoryLocation(e *uiCommandExecution, prepared locatedHist
 	}
 	// A location task is guarded by the original history page even when it
 	// creates a separate filtered-out page. Its Effect names that destination.
-	e.attach(&historySelectionIntent{owner: s, page: p})
-	err = a.locationCommitTask(e, p, "publish-location", func(task *uiCommandTask) error {
+	e.Attach(&historySelectionIntent{owner: s, page: p})
+	err = a.locationCommitTask(e, p, "publish-location", func(task *cmdexec.Task) error {
 		before := a.historyTarget(s, p)
 		after := before.Clone()
 		after.ObjectIDs = []string{prepared.commit.OID}
 		after.DestinationPageID = destination.id
-		live := a.typedTaskGuard(e, &job{}, 0)
+		live := a.typedTaskGuard(e, &cmdexec.Slot{}, 0)
 		if metadata != nil {
 			// The observed HEAD and reference counts belong to this location.
 			// No independent refresh request or separate commit is made.
 			old := a.lifecycleValue(s, p, p.repo, "open")
 			fresh := a.lifecycleValue(s, p, metadata.Repo, "refreshed")
-			old.Operation, fresh.Operation = e.result.CommandID, e.result.CommandID
+			old.Operation, fresh.Operation = e.Result.CommandID, e.Result.CommandID
 			fresh.References, fresh.Worktrees, fresh.Stashes = len(metadata.Refs), len(metadata.Worktrees), len(metadata.Stashes)
 			lifecycleFact.Set(&before, &old)
 			lifecycleFact.Set(&after, &fresh)
 		}
-		return task.kernel.Commit(live, []cmdkernel.Effect{{Kind: "history.location.applied", Before: before, After: after}}, func() cmdkernel.StateToken {
+		return task.Kernel.Commit(live, []cmdkernel.Effect{{Kind: "history.location.applied", Before: before, After: after}}, func() cmdkernel.StateToken {
 			opening.install()
 			if originActive {
 				// Carry the explicit navigation into its destination's selection receipt.
@@ -495,15 +498,15 @@ func (a *App) publishHistoryLocation(e *uiCommandExecution, prepared locatedHist
 	if err != nil {
 		return err
 	}
-	intent, err := a.resolveHistorySelection(uiCommandArgs{Repository: s.repo.Identity(), Page: destination.id, Mode: "replace", Commits: []string{prepared.commit.OID}, Cursor: prepared.commit.OID})
+	intent, err := a.resolveHistorySelection(cmdexec.Args{Repository: s.repo.Identity(), Page: destination.id, Mode: "replace", Commits: []string{prepared.commit.OID}, Cursor: prepared.commit.OID})
 	if err != nil {
 		return err
 	}
 	// A history.select producer has a different command/root target from
 	// blame.open. Its reuse candidate is not an admitted cross-command lease.
 	intent.reuse = nil
-	e.attach(intent)
-	err = a.locationCommitTask(e, destination, "select-located-commit", func(*uiCommandTask) error { return a.applyHistorySelection(e, selectionOf(e)) })
+	e.Attach(intent)
+	err = a.locationCommitTask(e, destination, "select-located-commit", func(*cmdexec.Task) error { return a.applyHistorySelection(e, selectionOf(e)) })
 	if err == nil {
 		destination.revealHistoryRow(intent.row, ui.Center)
 	}
@@ -512,34 +515,34 @@ func (a *App) publishHistoryLocation(e *uiCommandExecution, prepared locatedHist
 
 func (a *App) cancelLocationPageCommands(p *page) {
 	for _, e := range a.commands.executions {
-		if locateOf(e) == nil || (locateOf(e).source != p && locateOf(e).origin != p) || !e.kernel.Running() {
+		if locateOf(e) == nil || (locateOf(e).source != p && locateOf(e).origin != p) || !e.Kernel.Running() {
 			continue
 		}
 		a.cancelLocationExecution(e, "page_closed", "source page closed")
 	}
 }
 
-func (a *App) cancelLocationExecution(e *uiCommandExecution, code, message string) {
+func (a *App) cancelLocationExecution(e *cmdexec.Execution, code, message string) {
 	source := locateOf(e).source
 	var destination *page
 	if selectionOf(e) != nil {
 		destination = selectionOf(e).page
 	}
-	e.kernel.Cancel(code, message)
-	if source.locationJob.command != nil && source.locationJob.command.execution == e {
-		source.locationJob.stop()
+	e.Kernel.Cancel(code, message)
+	if source.locationJob.Command != nil && source.locationJob.Command.Execution == e {
+		source.locationJob.Stop()
 	}
 	if destination != nil {
-		for _, j := range []*job{&destination.detailJob, &destination.fileJob, &destination.treeJob} {
-			if j.command != nil && j.command.execution == e {
-				j.stop()
+		for _, j := range []*cmdexec.Slot{&destination.detailJob, &destination.fileJob, &destination.treeJob} {
+			if j.Command != nil && j.Command.Execution == e {
+				j.Stop()
 			}
 		}
 	}
 }
 
 func stopLegacyLocation(s *session) {
-	if s.locateJob.command == nil || locateOf(s.locateJob.command.execution) == nil {
-		s.locateJob.stop()
+	if s.locateJob.Command == nil || locateOf(s.locateJob.Command.Execution) == nil {
+		s.locateJob.Stop()
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/operation"
 	"xggit/internal/workspacenav"
@@ -50,13 +51,13 @@ func TestRecentPagesRealSSH(t *testing.T) {
 	a.sessions = workspacenav.Of(s)
 	t.Cleanup(func() {
 		s.stop()
-		a.openJob.stop()
+		a.openJob.Stop()
 		if a.bindingFactory != nil {
 			a.bindingFactory.Close()
 		}
 	})
 	a.refreshTheme()
-	wait := func(v UICommandResult) UICommandResult {
+	wait := func(v cmdexec.Result) cmdexec.Result {
 		t.Helper()
 		deadline := time.After(60 * time.Second)
 		for v.Status == "accepted" {
@@ -70,16 +71,16 @@ func TestRecentPagesRealSSH(t *testing.T) {
 		}
 		return v
 	}
-	readRun(t, a, wait, "history.search", uiCommandArgs{Query: uiText(""), Kind: "commit"})
+	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text(""), Kind: "commit"})
 	for _, kind := range []string{"file", "blame"} {
 		command := "file.history"
 		if kind == "blame" {
 			command = "file.blame"
 		}
-		readRun(t, a, wait, command, uiCommandArgs{Revision: r.Head, Path: "README.md"})
+		readRun(t, a, wait, command, cmdexec.Args{Revision: r.Head, Path: "README.md"})
 		v := rememberRecentPage(t, a, s.current())
 		closePageForTest(t, a, s)
-		readRun(t, a, wait, "navigation.recent.open", uiCommandArgs{Target: recentPageID(v)})
+		readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: recentPageID(v)})
 		opened := s.current()
 		if opened.kind != kind || opened.repo.Identity() != r.Identity() || opened.repo.Path != r.Path || navPageLocator(opened) != r.Head || opened.query.Path != "README.md" {
 			t.Fatal("SSH reopened another source, worktree or revision")

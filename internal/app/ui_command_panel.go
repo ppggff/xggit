@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/commandview"
 	"xggit/internal/gitread"
@@ -26,7 +27,7 @@ type uiCommandPanel struct {
 	open                                          bool
 	id                                            string
 	values                                        map[string]string
-	result                                        UICommandResult
+	result                                        cmdexec.Result
 	resultJSON                                    string
 	resultKey                                     string
 	outputLimited                                 bool
@@ -77,7 +78,7 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 			p.values["path"] = page.currentPath
 			p.values["revision"] = codeSearchRevision(s, page)
 			if id == "file.history" || id == "file.blame" {
-				rev, file := commandFileSource(id, page, uiCommandArgs{})
+				rev, file := commandFileSource(id, page, cmdexec.Args{})
 				p.values["revision"], p.values["path"] = rev, file
 			}
 		}
@@ -399,7 +400,7 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 	}
 	return commandValuesFor(a, id, p.values)
 }
-func (a *App) setCommandPanelResult(result UICommandResult) {
+func (a *App) setCommandPanelResult(result cmdexec.Result) {
 	p := &a.commands.panel
 	p.result = result
 	if state, ok := result.Data.(UIStateSnapshot); ok {
@@ -527,7 +528,7 @@ func (a *App) commandSuggestions(id, name string) []string {
 		out := []string{}
 		seen := map[string]bool{}
 		for _, ref := range a.commandJobRefs() {
-			if ref.job.busy && !seen[ref.name] {
+			if ref.job.Busy && !seen[ref.name] {
 				out = append(out, ref.name)
 				seen[ref.name] = true
 			}
@@ -624,13 +625,13 @@ func (a *App) commandSuggestions(id, name string) []string {
 			break
 		}
 		if id == "history.fold" {
-			if _, p, err := a.commandOwnerPage(uiCommandArgs{Repository: a.commands.panel.values["repository"], Page: a.commands.panel.values["page"]}, func(p *page) bool { return p != nil && hasHistory(p) }); err == nil {
+			if _, p, err := a.commandOwnerPage(cmdexec.Args{Repository: a.commands.panel.values["repository"], Page: a.commands.panel.values["page"]}, func(p *page) bool { return p != nil && hasHistory(p) }); err == nil {
 				out.addFolds(p.commits, p.graph, p.canFold, p.folds)
 			}
 			break
 		}
 		if id == "history.scope" {
-			if s, p, err := a.commandOwnerPage(uiCommandArgs{Repository: a.commands.panel.values["repository"], Page: a.commands.panel.values["page"]}, func(p *page) bool { return p != nil }); err == nil {
+			if s, p, err := a.commandOwnerPage(cmdexec.Args{Repository: a.commands.panel.values["repository"], Page: a.commands.panel.values["page"]}, func(p *page) bool { return p != nil }); err == nil {
 				for _, ref := range s.refs {
 					if ref.IsCommit() && isReference(sideRow{Kind: ref.Kind}) {
 						out.add(ref.Name)
@@ -813,7 +814,7 @@ func (a *App) executePanelRequest(req UICommandRequest) {
 		if err == nil && commandNeedsPage(d, args) && a.commands.panel.pageTarget != 0 {
 			_, p, e := a.commandOwnerPage(args, func(p *page) bool { return p != nil })
 			if e != nil || p.commandInstance != a.commands.panel.pageTarget {
-				a.setCommandPanelResult(UICommandResult{Version: UICommandSchema, CommandID: req.ID, Status: "rejected", Error: &cmdkernel.Error{Code: "invalid_target", Message: "原页面已关闭或重建，请重新选择命令目标"}})
+				a.setCommandPanelResult(cmdexec.Result{Version: UICommandSchema, CommandID: req.ID, Status: "rejected", Error: &cmdkernel.Error{Code: "invalid_target", Message: "原页面已关闭或重建，请重新选择命令目标"}})
 				return
 			}
 		}
@@ -852,7 +853,7 @@ func (a *App) commandFormDisabled(d UICommandSpec) string {
 	}
 	return a.commandDisabled(definition)
 }
-func (a *App) commandResultCaption(result UICommandResult) string {
+func (a *App) commandResultCaption(result cmdexec.Result) string {
 	name := result.CommandID
 	if d, ok := findCommand(result.CommandID); ok {
 		name = a.tr(d.Title)
@@ -899,14 +900,14 @@ func (a *App) sequenceCurrentStep(run UISequenceRun) string {
 func (a *App) panelOwnerContext() *session {
 	v := a.commands.panel.values
 	if v["page"] != "" {
-		s, p, err := a.commandOwnerPage(uiCommandArgs{Page: v["page"], Repository: v["repository"]}, func(p *page) bool { return p != nil })
+		s, p, err := a.commandOwnerPage(cmdexec.Args{Page: v["page"], Repository: v["repository"]}, func(p *page) bool { return p != nil })
 		if err != nil {
 			return nil
 		}
 		view := sidebarContext(s, p)
 		return &view
 	}
-	if d, ok := findCommand(a.commands.panel.id); ok && commandNeedsPage(d, uiCommandArgs{Scope: v["scope"]}) {
+	if d, ok := findCommand(a.commands.panel.id); ok && commandNeedsPage(d, cmdexec.Args{Scope: v["scope"]}) {
 		return nil
 	}
 	for _, s := range a.sessions.All() {
@@ -922,7 +923,7 @@ func (a *App) bindPanelPage() {
 	if id == "" {
 		return
 	}
-	s, p, err := a.commandOwnerPage(uiCommandArgs{Page: id, Repository: a.commands.panel.values["repository"]}, func(p *page) bool { return p != nil })
+	s, p, err := a.commandOwnerPage(cmdexec.Args{Page: id, Repository: a.commands.panel.values["repository"]}, func(p *page) bool { return p != nil })
 	if err == nil {
 		a.historyOwnerGuard(s, p)
 		a.commands.panel.pageTarget = p.commandInstance

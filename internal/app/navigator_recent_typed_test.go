@@ -14,6 +14,7 @@ import (
 	"xggit/internal/workspacenav"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 )
 
@@ -80,14 +81,14 @@ func TestRecentCompareSearchRebuildRealGit(t *testing.T) {
 				// Pure availability and prefs restore never create pages or start jobs.
 				snap := a.UIState()
 				recent := snap.Repositories[0].RecentPages[0]
-				if recent.Disabled != "" || recent.PageID != "" || s.pages.Len() != 1 || s.recentJob.busy {
+				if recent.Disabled != "" || recent.PageID != "" || s.pages.Len() != 1 || s.recentJob.Busy {
 					t.Fatal(recent)
 				}
 				a.selectPanelCommand("navigation.recent.open")
 				if suggestions := a.commandSuggestions("navigation.recent.open", "target"); !slicesContain(suggestions, recent.ID) {
 					t.Fatal("recent command suggests wrong target", suggestions)
 				}
-				result := a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(commandArguments(uiCommandArgs{Target: recent.ID}))))
+				result := a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: recent.ID}))))
 				if result.Status != "accepted" || s.current() != origin || s.pages.Len() != 1 {
 					t.Fatal("published before reading", result)
 				}
@@ -121,7 +122,7 @@ func TestRecentCompareSearchRebuildRealGit(t *testing.T) {
 				}
 				// Exact reuse is synchronous and retains live page state.
 				p.fileOptions, p.draft = p.fileOptions.WithFilter("live filter"), p.draft.WithText("live draft")
-				again := readRun(t, a, wait, "navigation.recent.open", uiCommandArgs{Target: recent.ID})
+				again := readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: recent.ID})
 				if len(again.Tasks) != 0 || s.pages.Len() != 2 || s.current() != p || p.fileOptions.Filter() != "live filter" || p.draft.Text() != "live draft" {
 					t.Fatal("reuse reset reading")
 				}
@@ -179,8 +180,8 @@ func TestRecentCompareSearchFailureKeepsOrigin(t *testing.T) {
 				})
 			}
 			a.prefs.NavigatorRecent = []navVisit{v}
-			r := wait(a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(commandArguments(uiCommandArgs{Target: recentPageID(v)})))))
-			if r.Status != "failed" || a.current().current() != origin || a.current().pages.Len() != 1 || a.current().recentJob.err == "" {
+			r := wait(a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: recentPageID(v)})))))
+			if r.Status != "failed" || a.current().current() != origin || a.current().pages.Len() != 1 || a.current().recentJob.Err == "" {
 				t.Fatal("failed rebuild published page", r)
 			}
 		})
@@ -208,8 +209,8 @@ func TestRecentCompareSearchRejectUnsupportedTargets(t *testing.T) {
 		if state.Disabled == "" {
 			t.Fatal("bad target exposed", record)
 		}
-		got := a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(commandArguments(uiCommandArgs{Target: recentPageID(record)}))))
-		if got.Status != "rejected" || len(got.Tasks) != 0 || s.recentJob.busy {
+		got := a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: recentPageID(record)}))))
+		if got.Status != "rejected" || len(got.Tasks) != 0 || s.recentJob.Busy {
 			t.Fatal("bad target executed", got)
 		}
 	}
@@ -224,7 +225,7 @@ func TestRecentCompareSearchLatePublicationAndCancellation(t *testing.T) {
 				s := a.current()
 				queue := make(chan func(), 100)
 				a.uiPost = func(fn func()) { queue <- fn }
-				got := a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(commandArguments(uiCommandArgs{Target: recentPageID(v)}))))
+				got := a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: recentPageID(v)}))))
 				var callback func()
 				select {
 				case callback = <-queue:
@@ -243,12 +244,12 @@ func TestRecentCompareSearchLatePublicationAndCancellation(t *testing.T) {
 					s.repo = &gitread.Repo{Common: "/changed/.git", Path: s.repo.Path}
 				case "switch-page":
 					s.pages.Append(newPage(s.repo, "other", "compare"))
-					a.invokeCommand("page.activate", "test", uiCommandArgs{Page: s.pages.At(1).id})
+					a.invokeCommand("page.activate", "test", cmdexec.Args{Page: s.pages.At(1).id})
 				case "replay-search":
 					record := searchRecord{Mode: "code", Worktree: filepath.Join(t.TempDir(), "missing-worktree"), Revision: s.repo.Head, Query: gitread.Query{Text: "later"}}
 					record.ID = searchRecordID(record)
 					a.prefs.Searches[recordKey(s.repo)] = append(a.prefs.Searches[recordKey(s.repo)], record)
-					replay := a.ExecuteUICommand(a.pageExportRequest("search.replay", uiCommandArgs{Target: record.ID}))
+					replay := a.ExecuteUICommand(a.pageExportRequest("search.replay", cmdexec.Args{Target: record.ID}))
 					if replay.Status != "accepted" {
 						t.Fatal("formal replay did not start", replay.Status, replay.Error)
 					}
@@ -258,7 +259,7 @@ func TestRecentCompareSearchLatePublicationAndCancellation(t *testing.T) {
 					case <-time.After(10 * time.Second):
 						t.Fatal("replay did not finish")
 					}
-					if origin.sourceJob.err == "" {
+					if origin.sourceJob.Err == "" {
 						t.Fatal("later replay unexpectedly succeeded")
 					}
 				case "reuse-appeared":
@@ -298,7 +299,7 @@ func TestRecentCompareSearchWorkspaceRestoreDoesNotReplay(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			a, origin, wait := readingFixture(t, "sha256")
 			v := typedRecentFixture(t, a, kind)
-			readRun(t, a, wait, "navigation.recent.open", uiCommandArgs{Target: recentPageID(v)})
+			readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: recentPageID(v)})
 			p := a.current().current()
 			if kind != "tag" {
 				p.draft = p.draft.WithText("D draft after rebuild")
@@ -325,12 +326,12 @@ func TestRecentCompareSearchWorkspaceRestoreDoesNotReplay(t *testing.T) {
 			t.Cleanup(s.stop)
 			b.restoreSession(s)
 			q := s.current()
-			if navPageLocator(q) != v.Target || len(b.commands.order) != 0 || s.recentJob.busy {
+			if navPageLocator(q) != v.Target || len(b.commands.order) != 0 || s.recentJob.Busy {
 				t.Fatal("restore replayed recent open")
 			}
 			b.readRestoredPage(s, q)
 			deadline := time.After(10 * time.Second)
-			for q.historyJob.busy || q.detailJob.busy || q.fileJob.busy || q.searchReading.job.busy {
+			for q.historyJob.Busy || q.detailJob.Busy || q.fileJob.Busy || q.searchReading.job.Busy {
 				select {
 				case fn := <-queue:
 					fn()

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"xggit/internal/address"
 	"xggit/internal/automation"
-
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/filebodyview"
 )
@@ -36,8 +36,8 @@ func (a *App) checkObjectView(r automation.ObjectRequest) *automation.Response {
 	}
 	return nil
 }
-func (a *App) submitObject(id string, args uiCommandArgs, uri string) automation.Response {
-	result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: id, Source: "automation", Arguments: commandArguments(args)})
+func (a *App) submitObject(id string, args cmdexec.Args, uri string) automation.Response {
+	result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: id, Source: "automation", Arguments: cmdexec.EncodeArgs(args)})
 	if result.Error != nil {
 		return cliFailure(result.Error.Code, fmt.Errorf("%s", result.Error.Message))
 	}
@@ -98,7 +98,7 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 	p := s.current()
 	region := t.Path
 	if r.Action == "open" || r.Action == "select" {
-		args := uiCommandArgs{Repository: repo.Source, Page: p.id}
+		args := cmdexec.Args{Repository: repo.Source, Page: p.id}
 		id := ""
 		switch t.Path {
 		case "repository":
@@ -106,7 +106,7 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 			args.Page = ""
 		case "history":
 			id = "history.main"
-			args = uiCommandArgs{}
+			args = cmdexec.Args{}
 		case "history/latest":
 			id = "history.latest"
 		case "history/next", "history/prev":
@@ -126,7 +126,7 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 			}
 		case "back", "forward":
 			id = "navigation." + t.Path
-			args = uiCommandArgs{}
+			args = cmdexec.Args{}
 		case "current/top":
 			id = "page.top"
 		case "current/refresh":
@@ -161,7 +161,7 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 				return automationError("not_found")
 			}
 			id = "page.activate"
-			args = uiCommandArgs{Page: key}
+			args = cmdexec.Args{Page: key}
 		}
 		return a.submitObject(id, args, t.String())
 	}
@@ -237,7 +237,7 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 			if len(fields) == 5 {
 				links["displayed"] = address.Address{Repo: repo.Alias, Space: "collab", Path: fields[3] + "/" + fields[4]}.With("instance", req.Instance).With("space", repo.ID).String()
 			}
-		} else if !detailTargetPending(p) && !p.fileJob.busy {
+		} else if !detailTargetPending(p) && !p.fileJob.Busy {
 			target := p.displayedReading()
 			if fixedFileRevision(target.commit) {
 				links["commit"] = gitAddress(repo, "commit/"+target.commit).String()
@@ -341,7 +341,7 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 		if !a.foregroundPage(s, p) {
 			return automationError("view_not_foreground")
 		}
-		if a.workspacePanelOpen() || p.detailsHidden || detailTargetPending(p) || p.fileJob.busy {
+		if a.workspacePanelOpen() || p.detailsHidden || detailTargetPending(p) || p.fileJob.Busy {
 			return automationError("reading_pending")
 		}
 		if strings.HasSuffix(region, "visible") {

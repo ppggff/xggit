@@ -14,22 +14,23 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/blameui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
 )
 
-func blameFixture(t *testing.T) (*App, *page, func(UICommandResult) UICommandResult) {
+func blameFixture(t *testing.T) (*App, *page, func(cmdexec.Result) cmdexec.Result) {
 	t.Helper()
 	a, source, wait := readingFixture(t)
-	readRun(t, a, wait, "file.blame", uiCommandArgs{Path: "README.md", Revision: source.comparison.New})
+	readRun(t, a, wait, "file.blame", cmdexec.Args{Path: "README.md", Revision: source.comparison.New})
 	return a, a.current().current(), wait
 }
 func TestBlameColumnsFactsSaveFailureRetryAndSnapshotInstallation(t *testing.T) {
 	a, p, _ := blameFixture(t)
 	ensureUndoStorage(t, a)
-	args := uiCommandArgs{Page: p.id, ColumnOrder: []string{"author", "commit", "line", "text"}, ColumnWidths: []historyColumnWidth{{ID: "author", Width: "140"}}}
-	result := a.ExecuteUICommand(a.pageCommandRequest("blame.columns", string(commandArguments(args))))
+	args := cmdexec.Args{Page: p.id, ColumnOrder: []string{"author", "commit", "line", "text"}, ColumnWidths: []cmdexec.ColumnWidth{{ID: "author", Width: "140"}}}
+	result := a.ExecuteUICommand(a.pageCommandRequest("blame.columns", string(cmdexec.EncodeArgs(args))))
 	if result.Status != "completed" || a.tabLayouts[p.kind].Primary.Widths["author"] != 140 || len(presentationFacts(result, "reading.presentation.applied")) != 1 {
 		t.Fatal(result)
 	}
@@ -49,7 +50,7 @@ func TestBlameColumnsFactsSaveFailureRetryAndSnapshotInstallation(t *testing.T) 
 	}
 	t.Cleanup(func() { os.Chmod(workspacePath(), 0700) })
 	args.ColumnWidths[0].Width = "180"
-	failed := a.ExecuteUICommand(a.pageCommandRequest("blame.columns", string(commandArguments(args))))
+	failed := a.ExecuteUICommand(a.pageCommandRequest("blame.columns", string(cmdexec.EncodeArgs(args))))
 	after, err := os.ReadFile(path)
 	if failed.Status != "failed" || a.tabLayouts[p.kind].Primary.Widths["author"] != 180 || len(presentationFacts(failed, "reading.presentation.applied")) != 1 || len(presentationFacts(failed, "blame.columns.saved")) != 0 || err != nil || !bytes.Equal(before, after) {
 		t.Fatal("lost applied prefix or old durable state", failed.Status, failed.Error, err)
@@ -57,7 +58,7 @@ func TestBlameColumnsFactsSaveFailureRetryAndSnapshotInstallation(t *testing.T) 
 	if err = os.Chmod(workspacePath(), 0700); err != nil {
 		t.Fatal(err)
 	}
-	retry := a.ExecuteUICommand(a.pageCommandRequest("blame.columns", string(commandArguments(args))))
+	retry := a.ExecuteUICommand(a.pageCommandRequest("blame.columns", string(cmdexec.EncodeArgs(args))))
 	if retry.Status != "completed" || len(presentationFacts(retry, "reading.presentation.applied")) != 0 || len(presentationFacts(retry, "blame.columns.saved")) != 1 {
 		t.Fatal(retry)
 	}
@@ -84,8 +85,8 @@ func TestBlameColumnsFactsSaveFailureRetryAndSnapshotInstallation(t *testing.T) 
 		}
 	}
 	original, roots := cmdkernel.Key(capturePage(p)), len(a.commands.order)
-	for _, bad := range []uiCommandArgs{{ColumnWidths: []historyColumnWidth{{ID: "author", Width: "NaN"}}}, {ColumnOrder: []string{"author", "author"}}, {ColumnOrder: []string{"unknown"}}, {ColumnOrder: []string{"author"}, ProjectionToken: "stale"}} {
-		r := a.ExecuteUICommand(a.pageCommandRequest("blame.columns", string(commandArguments(bad))))
+	for _, bad := range []cmdexec.Args{{ColumnWidths: []cmdexec.ColumnWidth{{ID: "author", Width: "NaN"}}}, {ColumnOrder: []string{"author", "author"}}, {ColumnOrder: []string{"unknown"}}, {ColumnOrder: []string{"author"}, ProjectionToken: "stale"}} {
+		r := a.ExecuteUICommand(a.pageCommandRequest("blame.columns", string(cmdexec.EncodeArgs(bad))))
 		if r.Status != "rejected" || cmdkernel.Key(capturePage(p)) != original || len(a.commands.order) != roots {
 			t.Fatal("invalid layout changed state", r)
 		}
@@ -106,7 +107,7 @@ func TestBlameNativePendingRelativeGestureCannotAcquireNewSelection(t *testing.T
 			}
 			x, y := rect.X+rect.W/2, rect.Y+rect.H/2
 			tt.Press(x, y)
-			readRun(t, a, wait, "blame.select", uiCommandArgs{Line: "1", Reveal: uiBool(false)})
+			readRun(t, a, wait, "blame.select", cmdexec.Args{Line: "1", Reveal: cmdexec.Bool(false)})
 			roots := len(a.commands.order)
 			tt.Frame()
 			tt.Release(x, y)
@@ -169,7 +170,7 @@ func TestBlameNativeScrollRefreshSuccessFailureAndSnapshotKeepViewport(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	readRun(t, a, wait, "file.blame", uiCommandArgs{Path: "long.txt", Revision: strings.TrimSpace(string(oid))})
+	readRun(t, a, wait, "file.blame", cmdexec.Args{Path: "long.txt", Revision: strings.TrimSpace(string(oid))})
 	p = a.current().current()
 	tt := ui.NewTester(func(c *ui.Context) { a.blameView(c, a.current(), p) }, 850, 330)
 	list, ok := tt.Find("Blame 列表")
@@ -183,7 +184,7 @@ func TestBlameNativeScrollRefreshSuccessFailureAndSnapshotKeepViewport(t *testin
 		t.Fatal("actual native scroll did not move", wanted)
 	}
 	selected := p.blame.Row()
-	readRun(t, a, wait, "page.refresh", uiCommandArgs{})
+	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
 	tt.Frame()
 	if p.blameViewport() != wanted || p.blame.Row() != selected {
 		t.Fatal("refresh lost current native pose", wanted, p.blameViewport())
@@ -192,7 +193,7 @@ func TestBlameNativeScrollRefreshSuccessFailureAndSnapshotKeepViewport(t *testin
 	// A successful async result must not restore the older request-time pose.
 	queue := fileSelectionQueue(a)
 	pending := a.ExecuteUICommand(a.pageCommandRequest("page.refresh", "{}"))
-	for !p.historyJob.busy {
+	for !p.historyJob.Busy {
 		fileSelectionApply(t, queue)
 	}
 	tt.Frame()
@@ -208,7 +209,7 @@ func TestBlameNativeScrollRefreshSuccessFailureAndSnapshotKeepViewport(t *testin
 		t.Fatal("async refresh overwrote later native scroll", pending.Status, latest, p.blameViewport())
 	}
 	wanted = latest
-	wait = func(r UICommandResult) UICommandResult { return waitReadLifecycle(t, a, queue, r) }
+	wait = func(r cmdexec.Result) cmdexec.Result { return waitReadLifecycle(t, a, queue, r) }
 	// A missing current path makes the real Git refresh fail. The last accepted
 	// rows and exact posture survive; no false ready fact is published.
 	p.currentPath = "missing.txt"
@@ -228,7 +229,7 @@ func TestBlameNativeScrollRefreshSuccessFailureAndSnapshotKeepViewport(t *testin
 	dest.awaitRestore(&saved)
 	roots := len(b.commands.order)
 	b.readRestoredPage(owner, dest)
-	for dest.historyJob.busy {
+	for dest.historyJob.Busy {
 		fileSelectionApply(t, q)
 	}
 	ui.NewTester(func(c *ui.Context) { b.blameView(c, owner, dest) }, 850, 330).Frame()
@@ -247,7 +248,7 @@ func TestBlameReadQueuedLateResultCannotReplaceClosedOrSupersededPage(t *testing
 			if started.Status != "accepted" {
 				t.Fatal(started)
 			}
-			for !p.historyJob.busy {
+			for !p.historyJob.Busy {
 				fileSelectionApply(t, q)
 			}
 			var callback func()
@@ -264,7 +265,7 @@ func TestBlameReadQueuedLateResultCannotReplaceClosedOrSupersededPage(t *testing
 				}
 				a.cancelTaskFromUI(request)
 			case "close":
-				themeRun(t, a, "page.close", uiCommandArgs{Page: p.id})
+				themeRun(t, a, "page.close", cmdexec.Args{Page: p.id})
 			case "replace":
 				p.currentPath = "replacement.txt"
 			}
@@ -318,7 +319,7 @@ func TestBlameNativeIdentityMenuCopiesOriginalRowAndRejectsLaterSelection(t *tes
 				t.Fatal("missing native row menu")
 			}
 			if stale {
-				readRun(t, a, wait, "blame.select", uiCommandArgs{Line: "2", Reveal: uiBool(false)})
+				readRun(t, a, wait, "blame.select", cmdexec.Args{Line: "2", Reveal: cmdexec.Bool(false)})
 				tt.Frame()
 			}
 			roots := len(a.commands.order)

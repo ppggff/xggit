@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"math"
+	"xggit/internal/cmdexec"
 	"xggit/internal/operationsui"
 	"xggit/internal/operationsview"
 )
@@ -120,7 +121,7 @@ func (a *App) consumeOperationsReport(f operationsFrame, report operationsui.Rep
 				}
 				id = "commands.open"
 				args["target"] = "operations.receipts"
-				args["fields"] = []commandFormField{{Name: "target", Value: row.ID}}
+				args["fields"] = []cmdexec.FormField{{Name: "target", Value: row.ID}}
 			}
 		default:
 			return fmt.Errorf("未知操作历史语义事件")

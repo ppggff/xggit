@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"xggit/internal/blameread"
 	"xggit/internal/blamestate"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
@@ -45,7 +46,7 @@ func primaryPageReady(p *page) bool {
 	return false
 }
 
-func (a *App) beginCachedFixedFileRestore(e *uiCommandExecution, cached *page) error {
+func (a *App) beginCachedFixedFileRestore(e *cmdexec.Execution, cached *page) error {
 	v := lifecycleOf(e).fixedFile
 	if !a.fixedFileFence(v) {
 		return fmt.Errorf("版本文件上下文已变化，请重新加载")
@@ -53,7 +54,7 @@ func (a *App) beginCachedFixedFileRestore(e *uiCommandExecution, cached *page) e
 	if readingJob(cached) != nil {
 		a.whenReadingReady(lifecycleOf(e), cached, func() {
 			if !primaryPageReady(cached) || recentPageMatch(v.owner, v.target) != cached {
-				e.fail("target_changed", a.tr("页面目标已变化，请重新选择"))
+				e.Fail("target_changed", a.tr("页面目标已变化，请重新选择"))
 				return
 			}
 			if err := a.publishFixedFileNavigation(e, cached, false); err != nil {
@@ -74,15 +75,15 @@ func (a *App) beginCachedFixedFileRestore(e *uiCommandExecution, cached *page) e
 		}
 		cached.awaitRestore(&saved)
 	}
-	cached.detailJob.stop()
-	cached.statsJob.stop()
-	cached.fileJob.stop()
-	cached.treeJob.stop()
+	cached.detailJob.Stop()
+	cached.statsJob.Stop()
+	cached.fileJob.Stop()
+	cached.treeJob.Stop()
 	a.restoreCommandPage(e, a.commands.activeTask, v.owner, cached)
 	return nil
 }
 
-func (a *App) resolveFixedFileNavigation(id string, args uiCommandArgs, target navVisit, s *session) (*readLifecycleIntent, error) {
+func (a *App) resolveFixedFileNavigation(id string, args cmdexec.Args, target navVisit, s *session) (*readLifecycleIntent, error) {
 	if a.closing {
 		return nil, fmt.Errorf("应用正在关闭")
 	}
@@ -108,7 +109,7 @@ func (a *App) resolveFixedFileNavigation(id string, args uiCommandArgs, target n
 		}
 	}
 	guard := a.historyOwnerGuard(s, p)
-	f := &fixedFileNavigationIntent{fence: a.readingFence(s, p), steering: s.recentJob.seq, owner: s, origin: p, target: target, request: historyread.FixedFileRequest{Location: s.repo.Location(), Common: target.Common, Revision: target.Target, Path: target.Path, Kind: target.PageKind, Batch: a.historyBatchSize(), AutoLimit: a.prefs.AutoHistoryLimit, All: a.prefs.HistoryBatch == 0}}
+	f := &fixedFileNavigationIntent{fence: a.readingFence(s, p), steering: s.recentJob.Seq, owner: s, origin: p, target: target, request: historyread.FixedFileRequest{Location: s.repo.Location(), Common: target.Common, Revision: target.Target, Path: target.Path, Kind: target.PageKind, Batch: a.historyBatchSize(), AutoLimit: a.prefs.AutoHistoryLimit, All: a.prefs.HistoryBatch == 0}}
 	if id == "navigation.files.activate" {
 		v := a.versionFilesFact()
 		f.picker = &v
@@ -118,7 +119,7 @@ func (a *App) resolveFixedFileNavigation(id string, args uiCommandArgs, target n
 	return &readLifecycleIntent{id: id, route: id, args: args, location: s.repo.Location(), owner: s, origin: p, guard: guard, originGuard: guard, binding: binding, fixedFile: f, state: lifecycleSummary{Operation: id, Phase: "requested", Location: s.repo.Location(), Revision: target.Target, Path: target.Path}}, nil
 }
 
-func (a *App) resolveVersionFileActivation(args uiCommandArgs) (*readLifecycleIntent, error) {
+func (a *App) resolveVersionFileActivation(args cmdexec.Args) (*readLifecycleIntent, error) {
 	if reason := a.versionFileCommandDisabled("navigation.files.activate"); reason != "" {
 		return nil, fmt.Errorf("%s", reason)
 	}
@@ -127,7 +128,7 @@ func (a *App) resolveVersionFileActivation(args uiCommandArgs) (*readLifecycleIn
 	}
 	v := &a.versionFiles
 	name := args.Path
-	if !args.present["path"] {
+	if !args.Present["path"] {
 		name = v.Selected
 	}
 	c, err := a.versionFileCandidate(name)
@@ -150,7 +151,7 @@ func (a *App) resolveVersionFileActivation(args uiCommandArgs) (*readLifecycleIn
 }
 
 func (a *App) fixedFileFence(v *fixedFileNavigationIntent) bool {
-	if v == nil || !v.fence.current(a, v.owner, v.origin) || v.owner.recentJob.seq != v.steering {
+	if v == nil || !v.fence.current(a, v.owner, v.origin) || v.owner.recentJob.Seq != v.steering {
 		return false
 	}
 	if v.picker != nil {
@@ -161,7 +162,7 @@ func (a *App) fixedFileFence(v *fixedFileNavigationIntent) bool {
 }
 
 func (a *App) fixedFileReadGuard(v *fixedFileNavigationIntent, generation uint64) cmdkernel.Guard {
-	if !a.fixedFileFence(v) || v.owner.recentJob.seq != generation {
+	if !a.fixedFileFence(v) || v.owner.recentJob.Seq != generation {
 		return invalidLifecycleGuard()
 	}
 	g := a.liveOpenPageGuard(v.owner, v.origin)
@@ -172,7 +173,7 @@ func (a *App) fixedFileReadGuard(v *fixedFileNavigationIntent, generation uint64
 	return g
 }
 
-func (a *App) applyFixedFileNavigation(e *uiCommandExecution) error {
+func (a *App) applyFixedFileNavigation(e *cmdexec.Execution) error {
 	v := lifecycleOf(e).fixedFile
 	if !a.fixedFileFence(v) {
 		return fmt.Errorf("版本文件上下文已变化，请重新加载")
@@ -181,10 +182,10 @@ func (a *App) applyFixedFileNavigation(e *uiCommandExecution) error {
 	// Only this repository's competing navigation is retired. Other sources'
 	// reads and workspace Undo remain owned by their original executions.
 	cancelResultOpen(s)
-	v.steering = s.recentJob.seq
+	v.steering = s.recentJob.Seq
 	a.retireFixedFileSource(s, e)
-	s.locateJob.stop()
-	s.workJob.stop()
+	s.locateJob.Stop()
+	s.workJob.Stop()
 	if cached := recentPageMatch(s, v.target); cached != nil {
 		if !primaryPageReady(cached) {
 			return a.beginCachedFixedFileRestore(e, cached)
@@ -192,7 +193,7 @@ func (a *App) applyFixedFileNavigation(e *uiCommandExecution) error {
 		return a.publishFixedFileNavigation(e, cached, false)
 	}
 	r, request := s.repo, v.request
-	v.steering = s.recentJob.seq + 1
+	v.steering = s.recentJob.Seq + 1
 	a.taskRepo(&s.recentJob, r, "open-fixed-file-page", func(ctx context.Context) (func(), error) {
 		prepared, err := historyread.FixedFile(ctx, request)
 		if err != nil {
@@ -205,7 +206,7 @@ func (a *App) applyFixedFileNavigation(e *uiCommandExecution) error {
 		return func() {
 			if !a.fixedFileFence(v) {
 				if task := a.commands.activeTask; task != nil {
-					task.override = "canceled"
+					task.Override = "canceled"
 				}
 				return
 			}
@@ -247,7 +248,7 @@ func (a *App) applyFixedFileNavigation(e *uiCommandExecution) error {
 	return nil
 }
 
-func (a *App) publishFixedFileNavigation(e *uiCommandExecution, p *page, created bool) error {
+func (a *App) publishFixedFileNavigation(e *cmdexec.Execution, p *page, created bool) error {
 	v := lifecycleOf(e).fixedFile
 	if !a.fixedFileFence(v) {
 		return fmt.Errorf("版本文件上下文已变化，请重新加载")
@@ -255,14 +256,14 @@ func (a *App) publishFixedFileNavigation(e *uiCommandExecution, p *page, created
 	s, origin := v.owner, v.origin
 	live := a.liveOpenPageGuard(s, origin)
 	if task := a.commands.activeTask; task != nil {
-		if task.execution != e || task.slot == nil || task.slot.seq != task.generation {
+		if task.Execution != e || task.Slot == nil || task.Slot.Seq != task.Generation {
 			return fmt.Errorf("原执行任务已变化")
 		}
-		live = a.typedTaskGuard(e, task.slot, task.generation)
+		live = a.typedTaskGuard(e, task.Slot, task.Generation)
 	}
 	before := a.lifecycleValue(s, origin, origin.repo, "reading")
 	after := a.lifecycleValue(s, p, p.repo, "activated")
-	before.Operation, after.Operation = e.result.CommandID, e.result.CommandID
+	before.Operation, after.Operation = e.Result.CommandID, e.Result.CommandID
 	kind := "page.activated"
 	if created {
 		kind = "page.rebuilt"
@@ -321,9 +322,9 @@ func (a *App) publishFixedFileNavigation(e *uiCommandExecution, p *page, created
 		return a.uiStateToken()
 	}
 	if task := a.commands.activeTask; task != nil {
-		err = task.kernel.Commit(live, effects, swap)
+		err = task.Kernel.Commit(live, effects, swap)
 	} else {
-		err = e.kernel.Commit(live, effects, swap)
+		err = e.Kernel.Commit(live, effects, swap)
 	}
 	if err == nil {
 		a.coordinatePanelClose(e, "commands")

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"slices"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/filelist"
 	"xggit/internal/filetreeview"
@@ -39,14 +40,14 @@ func (a *App) fileTreeScene(s *session, p *page) string {
 	return a.pageMountScene("files", s, detailMountPage(p))
 }
 func (a *App) fileTreeFrameToken(s *session, p *page) string {
-	return cmdkernel.Key([]any{a.fileTreeScene(s, p), a.navigationMenuToken(s), fileTreeToken(p), p.comparison, p.mode, p.side, p.scope, p.currentPath, p.fileOptions, p.loadingSnapshot, p.detailJob.seq, p.detailJob.busy, p.fileJob.seq, p.fileJob.busy, p.treeJob.seq, p.treeJob.busy, p.treeJob.err, p.directoryLoading, p.directoryReadPaused, a.tabLayouts[p.kind].revision, p.filesReadingVersion})
+	return cmdkernel.Key([]any{a.fileTreeScene(s, p), a.navigationMenuToken(s), fileTreeToken(p), p.comparison, p.mode, p.side, p.scope, p.currentPath, p.fileOptions, p.loadingSnapshot, p.detailJob.Seq, p.detailJob.Busy, p.fileJob.Seq, p.fileJob.Busy, p.treeJob.Seq, p.treeJob.Busy, p.treeJob.Err, p.directoryLoading, p.directoryReadPaused, a.tabLayouts[p.kind].revision, p.filesReadingVersion})
 }
 func (a *App) fileTreeFrameValid(f fileTreeFrame) bool {
 	return !a.closing && f.owner != nil && f.page != nil && a.current() == f.owner && f.owner.current() == f.page && f.guard.Matches(a.historyOwnerGuard(f.owner, f.page)) && f.token == a.fileTreeFrameToken(f.owner, f.page)
 }
-func (f *fileTreeFrame) item(label, id string, args uiCommandArgs, disabled, checked bool) filetreeview.MenuItem {
+func (f *fileTreeFrame) item(label, id string, args cmdexec.Args, disabled, checked bool) filetreeview.MenuItem {
 	args.Repository, args.Page = f.page.repo.Identity(), f.page.id
-	return f.rawItem(label, id, commandArguments(args), disabled, checked)
+	return f.rawItem(label, id, cmdexec.EncodeArgs(args), disabled, checked)
 }
 
 // filesItem submits one of the files.* requests, which carry their own target.
@@ -62,7 +63,7 @@ func (f *fileTreeFrame) rawItem(label, id string, args json.RawMessage, disabled
 	}
 	return filetreeview.MenuItem{Key: key, Label: label, Disabled: disabled, Checked: checked}
 }
-func (f *fileTreeFrame) control(label, tip, icon, id string, args uiCommandArgs, disabled, selected bool) filetreeview.Control {
+func (f *fileTreeFrame) control(label, tip, icon, id string, args cmdexec.Args, disabled, selected bool) filetreeview.Control {
 	return itemControl(f.item(label, id, args, disabled, selected), tip, icon)
 }
 func itemControl(v filetreeview.MenuItem, tip, icon string) filetreeview.Control {
@@ -91,48 +92,48 @@ func (a *App) projectFileTree(c *ui.Context, s *session, p *page) fileTreeFrame 
 	if p.directory != nil || p.fileListPartial {
 		v.Input.Short = v.Input.Minimal
 	}
-	if p.fileListPartial && p.statsJob.busy {
+	if p.fileListPartial && p.statsJob.Busy {
 		v.StatisticsHint = text("正在读取完整改动文件清单…")
 	} else if p.fileListPartial && !p.loadingSnapshot {
 		v.Error = text("改动文件清单不完整，请刷新详情")
 		if p.fileStatisticsError != "" {
 			v.Error += " · " + p.fileStatisticsError
 		}
-	} else if p.statsJob.busy {
+	} else if p.statsJob.Busy {
 		v.StatisticsHint = text("正在计算改动行数…")
 	} else if p.mode == 0 && len(p.files) > 0 && p.fileStatisticsError != "" {
 		v.Error = text("未能取得改动行数") + " · " + p.fileStatisticsError
 	}
 	target := filesTarget{Repository: p.repo.Identity(), Page: p.id}
-	v.Clear = itemControl(f.filesItem(text("清除文件过滤"), "files.filter", filesFilterRequest{filesTarget: target, Query: uiText("")}, false, false), text("清除文件过滤"), "close")
+	v.Clear = itemControl(f.filesItem(text("清除文件过滤"), "files.filter", filesFilterRequest{filesTarget: target, Query: cmdexec.Text("")}, false, false), text("清除文件过滤"), "close")
 	scope, label, tip := "all", text("查找整个提交"), text("搜索整个提交的文件路径 · 回车；不会搜索代码内容")
 	if p.fileOptions.Whole() {
 		scope, label = "loaded", text("返回目录浏览")
 		tip = label
 	}
-	v.Scope = itemControl(f.filesItem(label, "files.scope", filesScopeRequest{filesTarget: target, Scope: scope}, p.treeJob.busy, p.fileOptions.Whole()), tip, "search")
+	v.Scope = itemControl(f.filesItem(label, "files.scope", filesScopeRequest{filesTarget: target, Scope: scope}, p.treeJob.Busy, p.fileOptions.Whole()), tip, "search")
 	expand := fileTreeAllCollapsed(p) && !p.expandAllPending
 	label, tip, icon := text("折叠文件目录"), text("折叠全部目录"), "collapse"
 	if expand {
 		label, tip, icon = text("展开文件目录"), text("展开全部目录"), "expand"
 	}
-	v.Toggle = f.control(label, tip, icon, "tree.expand", uiCommandArgs{Tree: "files", Expanded: uiBool(expand)}, !fileTreeHasFolders(p), false)
+	v.Toggle = f.control(label, tip, icon, "tree.expand", cmdexec.Args{Tree: "files", Expanded: cmdexec.Bool(expand)}, !fileTreeHasFolders(p), false)
 	order := p.fileOptions.Order()
 	v.Arrange = []filetreeview.MenuItem{
-		f.item(text("折叠全部目录"), "tree.expand", uiCommandArgs{Tree: "files", Expanded: uiBool(false)}, false, false),
-		f.item(text("展开全部目录"), "tree.expand", uiCommandArgs{Tree: "files", Expanded: uiBool(true)}, false, false),
-		f.item(text("展开已加载目录"), "tree.expand", uiCommandArgs{Tree: "files", Expanded: uiBool(true), Mode: "loaded"}, false, false),
-		f.item(text("收起文件栏"), "layout.panel", uiCommandArgs{Panel: "files", Visible: uiBool(false)}, false, false), {Separator: true},
+		f.item(text("折叠全部目录"), "tree.expand", cmdexec.Args{Tree: "files", Expanded: cmdexec.Bool(false)}, false, false),
+		f.item(text("展开全部目录"), "tree.expand", cmdexec.Args{Tree: "files", Expanded: cmdexec.Bool(true)}, false, false),
+		f.item(text("展开已加载目录"), "tree.expand", cmdexec.Args{Tree: "files", Expanded: cmdexec.Bool(true), Mode: "loaded"}, false, false),
+		f.item(text("收起文件栏"), "layout.panel", cmdexec.Args{Panel: "files", Visible: cmdexec.Bool(false)}, false, false), {Separator: true},
 		f.filesItem(text("目录树"), "files.layout", filesLayoutRequest{filesTarget: target, Mode: "tree"}, false, !p.fileOptions.Flat()),
 		f.filesItem(text("路径列表"), "files.layout", filesLayoutRequest{filesTarget: target, Mode: "list"}, false, p.fileOptions.Flat()), {Separator: true},
 		f.filesItem(text("默认顺序"), "files.sort", filesSortRequest{filesTarget: target, Sort: "default"}, false, order.Sort == filelist.SortDefault),
 		f.filesItem(text("名称升序"), "files.sort", filesSortRequest{filesTarget: target, Sort: "name"}, false, order.Sort == filelist.SortName),
 		f.filesItem(text("名称降序"), "files.sort", filesSortRequest{filesTarget: target, Sort: "name-desc"}, false, order.Sort == filelist.SortNameDescending),
-		{Separator: true}, f.filesItem(text("文件夹优先"), "files.sort", filesSortRequest{filesTarget: target, FoldersFirst: uiBool(!order.FoldersFirst)}, p.fileOptions.Flat(), order.FoldersFirst)}
+		{Separator: true}, f.filesItem(text("文件夹优先"), "files.sort", filesSortRequest{filesTarget: target, FoldersFirst: cmdexec.Bool(!order.FoldersFirst)}, p.fileOptions.Flat(), order.FoldersFirst)}
 	if p.mode == 1 && p.directory != nil {
-		v.Error = p.treeJob.err
+		v.Error = p.treeJob.Err
 		if len(p.directory.failed) > 0 {
-			v.Retry = f.control(text("重试目录"), text("重试目录"), "", "tree.retry", uiCommandArgs{}, false, false)
+			v.Retry = f.control(text("重试目录"), text("重试目录"), "", "tree.retry", cmdexec.Args{}, false, false)
 		}
 	}
 	v.Reading = filetreeview.Reading{Rows: fileTreeRowsToken(p), Installed: p.filesPositionKnown, Version: p.filesReadingVersion, ColumnsVersion: a.tabLayouts[p.kind].revision, RevealSerial: p.filesRevealSerial, Position: p.filesPosition, Anchor: p.filesAnchor, ColumnOrder: slices.Clone(a.tabLayouts[p.kind].Files.Order)}
@@ -229,8 +230,8 @@ func (a *App) fileTreeRowMenu(f fileTreeFrame, target string) ([]filetreeview.Me
 		historyRev, historyPath := historyFileSource(p.repo, p.comparison, file, p.scope, side)
 		blameRev, blamePath := fileSource(p.repo, p.comparison, file, p.scope, side)
 		return []filetreeview.MenuItem{
-			f.item(text("文件历史"), "file.history", uiCommandArgs{Path: historyPath, Revision: historyRev}, !fileNavigationTarget(p.repo, historyRev, historyPath), false),
-			f.item("Blame", "file.blame", uiCommandArgs{Path: blamePath, Revision: blameRev}, !fileNavigationTarget(p.repo, blameRev, blamePath) || file.Mode == "160000" || file.Status == "submodule" || p.module != nil && file.Path == p.currentPath, false),
+			f.item(text("文件历史"), "file.history", cmdexec.Args{Path: historyPath, Revision: historyRev}, !fileNavigationTarget(p.repo, historyRev, historyPath), false),
+			f.item("Blame", "file.blame", cmdexec.Args{Path: blamePath, Revision: blameRev}, !fileNavigationTarget(p.repo, blameRev, blamePath) || file.Mode == "160000" || file.Status == "submodule" || p.module != nil && file.Path == p.currentPath, false),
 		}
 	}
 	var items []filetreeview.MenuItem
@@ -238,7 +239,7 @@ func (a *App) fileTreeRowMenu(f fileTreeFrame, target string) ([]filetreeview.Me
 		if folder && value.kind == "file-old-path" {
 			continue
 		}
-		items = append(items, f.item(text(value.label), "clipboard.copy", uiCommandArgs{Kind: value.kind, Target: value.target, Revision: clipboardKey(value.text)}, false, false))
+		items = append(items, f.item(text(value.label), "clipboard.copy", cmdexec.Args{Kind: value.kind, Target: value.target, Revision: clipboardKey(value.text)}, false, false))
 	}
 	if folder || !ok {
 		return items, f.requests

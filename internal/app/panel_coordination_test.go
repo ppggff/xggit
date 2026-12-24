@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
 )
@@ -21,7 +22,7 @@ func TestDiagramModesCommandAndFileScopedRestore(t *testing.T) {
 	installMarkdownViewFixture(p)
 	p.preview = 2
 	d := markdownUIState(p).Diagrams[0]
-	r := a.invokeReadingPresentation(p, "markdown.diagram", "test", uiCommandArgs{Target: fmt.Sprint(d.Index), Revision: d.Key, Mode: "source"})
+	r := a.invokeReadingPresentation(p, "markdown.diagram", "test", cmdexec.Args{Target: fmt.Sprint(d.Index), Revision: d.Key, Mode: "source"})
 	if r.Status != "completed" || len(r.Receipts) != 1 || markdownUIState(p).Diagrams[0].Mode != "source" || markdownUIState(p).Diagrams[1].Mode != "graph" {
 		t.Fatal(r, markdownUIState(p))
 	}
@@ -48,7 +49,7 @@ func TestDiagramModesCommandAndFileScopedRestore(t *testing.T) {
 	if markdownUIState(q).Diagrams[0].Mode != "graph" {
 		t.Fatal("mode applied to replaced block")
 	}
-	bad := a.invokeReadingPresentation(p, "markdown.diagram", "test", uiCommandArgs{Target: fmt.Sprint(d.Index), Revision: "old", Mode: "graph"})
+	bad := a.invokeReadingPresentation(p, "markdown.diagram", "test", cmdexec.Args{Target: fmt.Sprint(d.Index), Revision: "old", Mode: "graph"})
 	if bad.Status != "rejected" || markdownUIState(p).Diagrams[0].Mode != "source" {
 		t.Fatal("stale block changed mode", bad)
 	}
@@ -121,25 +122,25 @@ func TestSearchReplayDismissesOnlyAfterActualSuccess(t *testing.T) {
 			if mode == "recording-disabled" {
 				a.operationStore().SetEnabled(false)
 			}
-			r := a.invokePageCommandResult("search.replay", s, p, uiCommandArgs{Target: v.ID})
+			r := a.invokePageCommandResult("search.replay", s, p, cmdexec.Args{Target: v.ID})
 			if r.Status != "accepted" || !p.searchRecords.open {
 				t.Fatal("admission closed source", r, a.error)
 			}
 			destination := s.current()
 			switch mode {
 			case "canceled":
-				a.ExecuteUICommand(a.pageCommandRequest("task.cancel", string(commandArguments(uiCommandArgs{Job: "history", Repository: a.repositoryCommandKey(s), Page: destination.id, Generation: fmt.Sprint(destination.historyJob.seq)}))))
+				a.ExecuteUICommand(a.pageCommandRequest("task.cancel", string(cmdexec.EncodeArgs(cmdexec.Args{Job: "history", Repository: a.repositoryCommandKey(s), Page: destination.id, Generation: fmt.Sprint(destination.historyJob.Seq)}))))
 			case "reopened", "reopened-restored-inputs":
-				a.invokeReadingPresentation(p, "layout.panel", "test", uiCommandArgs{Panel: "search-records", Visible: uiBool(false)})
-				a.invokeReadingPresentation(p, "layout.panel", "test", uiCommandArgs{Panel: "search-records", Visible: uiBool(true)})
+				a.invokeReadingPresentation(p, "layout.panel", "test", cmdexec.Args{Panel: "search-records", Visible: cmdexec.Bool(false)})
+				a.invokeReadingPresentation(p, "layout.panel", "test", cmdexec.Args{Panel: "search-records", Visible: cmdexec.Bool(true)})
 				if mode == "reopened-restored-inputs" {
 					applyInputs(p, captureInputs(p))
 				}
 			case "edited":
-				a.invokeReadingPresentation(p, "search.input", "test", uiCommandArgs{Target: "search-records", Query: uiText("later")})
+				a.invokeReadingPresentation(p, "search.input", "test", cmdexec.Args{Target: "search-records", Query: cmdexec.Text("later")})
 			case "edited-reverted":
-				a.invokeReadingPresentation(p, "search.input", "test", uiCommandArgs{Target: "search-records", Query: uiText("later")})
-				a.invokeReadingPresentation(p, "search.input", "test", uiCommandArgs{Target: "search-records", Query: uiText("")})
+				a.invokeReadingPresentation(p, "search.input", "test", cmdexec.Args{Target: "search-records", Query: cmdexec.Text("later")})
+				a.invokeReadingPresentation(p, "search.input", "test", cmdexec.Args{Target: "search-records", Query: cmdexec.Text("")})
 			case "closed-source":
 				s.pages = workspacenav.Restore(s.pages.Snapshot()[1:], 0)
 				delete(s.workPages, p.repo.Path)
@@ -168,7 +169,7 @@ func TestSearchReplayDismissesOnlyAfterActualSuccess(t *testing.T) {
 }
 
 // Preserve the stable page command path while returning its execution to tests.
-func (a *App) invokePageCommandResult(id string, s *session, p *page, args uiCommandArgs) UICommandResult {
+func (a *App) invokePageCommandResult(id string, s *session, p *page, args cmdexec.Args) cmdexec.Result {
 	args.Repository = a.repositoryCommandKey(s)
 	args.Page = p.id
 	return a.invokeCommand(id, "test", args)

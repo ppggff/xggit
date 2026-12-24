@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/logconsole"
 	"xggit/internal/operation"
@@ -154,7 +155,7 @@ func (a *App) operationsUIState() UIOperationsState {
 	v.Omitted = len(rows) - len(v.Candidates)
 	return v
 }
-func (a *App) resolveOperationControl(id string, args uiCommandArgs) (*auxiliaryIntent, error) {
+func (a *App) resolveOperationControl(id string, args cmdexec.Args) (*auxiliaryIntent, error) {
 	if args.ProjectionToken != "" && args.ProjectionToken != a.operationProjectionToken() {
 		return nil, fmt.Errorf("操作历史已变化，请重新查询")
 	}
@@ -165,17 +166,17 @@ func (a *App) resolveOperationControl(id string, args uiCommandArgs) (*auxiliary
 	v := &auxiliaryIntent{before: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(before)}}, after: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&after)}}, kind: "operations.view.applied", swap: func() {}}
 	switch id {
 	case "operations.filter":
-		if args.Query == nil && !args.present["scope"] && !args.present["result"] {
+		if args.Query == nil && !args.Present["scope"] && !args.Present["result"] {
 			return nil, fmt.Errorf("请提供操作历史条件")
 		}
 		query, repoOnly, result := view.filter, view.repoOnly, view.result
 		if args.Query != nil {
 			query = *args.Query
 		}
-		if args.present["scope"] {
+		if args.Present["scope"] {
 			repoOnly = args.Scope == "repository"
 		}
-		if args.present["result"] {
+		if args.Present["result"] {
 			result = operationResultLabel(args.Result)
 		}
 		after.Key = operationControlKeyFor(query, map[bool]string{false: "all", true: "repository"}[repoOnly], operationResultID(result), view.expanded)
@@ -233,7 +234,7 @@ func (a *App) resolveOperationControl(id string, args uiCommandArgs) (*auxiliary
 				return nil, fmt.Errorf("任务不属于此操作记录")
 			}
 		}
-		read, err := a.resolveDiagnosticRead(id, uiCommandArgs{}, logconsole.OpenContext{FromOperations: true, Operation: r.ID, Task: task})
+		read, err := a.resolveDiagnosticRead(id, cmdexec.Args{}, logconsole.OpenContext{FromOperations: true, Operation: r.ID, Task: task})
 		if err != nil {
 			return nil, err
 		}

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 )
 
@@ -17,17 +18,17 @@ func TestCollaborationRemainingReadPublication(t *testing.T) {
 				t.Run(fmt.Sprintf("%s/%s/inline=%v", route, mode, inline), func(t *testing.T) {
 					a, p, wait := collaborationFixture(t)
 					s := a.current()
-					args := uiCommandArgs{Page: p.id}
+					args := cmdexec.Args{Page: p.id}
 					command := route
 					if route == "recent-file" || route == "recent-blame" {
 						open := "file.history"
 						if route == "recent-blame" {
 							open = "file.blame"
 						}
-						readRun(t, a, wait, open, uiCommandArgs{Revision: p.commit.OID, Path: "other.txt"})
+						readRun(t, a, wait, open, cmdexec.Args{Revision: p.commit.OID, Path: "other.txt"})
 						visit := rememberRecentPage(t, a, s.current())
 						closePageForTest(t, a, s)
-						args = uiCommandArgs{Target: recentPageID(visit)}
+						args = cmdexec.Args{Target: recentPageID(visit)}
 						command = "navigation.recent.open"
 					} else if route == "history.locate" {
 						args.Target = p.commit.Parents[0]
@@ -35,7 +36,7 @@ func TestCollaborationRemainingReadPublication(t *testing.T) {
 
 					target := "thread:commit:" + p.commit.OID
 					if inline {
-						readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
+						readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
 						anchor, err := collaborationLineAnchor(p, "new", 1, 1)
 						if err != nil {
 							t.Fatal(err)
@@ -58,7 +59,7 @@ func TestCollaborationRemainingReadPublication(t *testing.T) {
 					tt.Type("saved")
 					draftID := p.id + "/" + p.collaboration.Editing
 					q := fileSelectionQueue(a)
-					result := a.ExecuteUICommand(a.pageCommandRequest(command, string(commandArguments(args))))
+					result := a.ExecuteUICommand(a.pageCommandRequest(command, string(cmdexec.EncodeArgs(args))))
 					if result.Status != "accepted" {
 						t.Fatal(result.Error)
 					}
@@ -116,7 +117,7 @@ func TestCollaborationRemainingReadPublication(t *testing.T) {
 						if err := tt.Click("重试保存草稿"); err != nil {
 							t.Fatal(err)
 						}
-						retry := a.ExecuteUICommand(a.pageCommandRequest(command, string(commandArguments(args))))
+						retry := a.ExecuteUICommand(a.pageCommandRequest(command, string(cmdexec.EncodeArgs(args))))
 						retry = waitReadLifecycle(t, a, q, retry)
 						if retry.Status != "completed" || a.collaboration.store.Snapshot().Drafts[draftID].Body != "saved late" {
 							t.Fatal("save retry failed", retry)
@@ -129,7 +130,7 @@ func TestCollaborationRemainingReadPublication(t *testing.T) {
 							t.Fatal("replaced live editor", done.Status, done.Error)
 						}
 						tt.Type(" confirmed")
-						retry := a.ExecuteUICommand(a.pageCommandRequest(command, string(commandArguments(args))))
+						retry := a.ExecuteUICommand(a.pageCommandRequest(command, string(cmdexec.EncodeArgs(args))))
 						retry = waitReadLifecycle(t, a, q, retry)
 						if retry.Status != "completed" || a.collaboration.store.Snapshot().Drafts[draftID].Body != "saved confirmed" {
 							t.Fatal("retry lost input", retry.Status, retry.Error)

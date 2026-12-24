@@ -9,13 +9,14 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 )
 
 func TestPreviewPolishImageFitAndScrolling(t *testing.T) {
 	a, p, wait := previewReadingFixture(t)
-	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "pixel.png"})
-	readRun(t, a, wait, "file.view", uiCommandArgs{Mode: "preview"})
+	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "pixel.png"})
+	readRun(t, a, wait, "file.view", cmdexec.Args{Mode: "preview"})
 	tt := ui.NewTester(func(c *ui.Context) { a.fileView(c, a.current(), p) }, 345, 345)
 	settleKeyboard(tt)
 	if !tt.HasText("4 × 4 px") {
@@ -53,7 +54,7 @@ func TestPreviewPolishImageFitAndScrolling(t *testing.T) {
 	if p.imageFit || p.zoom >= .47 || p.zoom < .25 {
 		t.Fatal("zoom-out enlarged fitted bitmap", p.zoom)
 	}
-	readRun(t, a, wait, "image.zoom", uiCommandArgs{Direction: "reset"})
+	readRun(t, a, wait, "image.zoom", cmdexec.Args{Direction: "reset"})
 	settleKeyboard(tt)
 	if p.imageFit || p.zoom != 1 {
 		t.Fatal("reset", p.imageFit, p.zoom)
@@ -62,7 +63,7 @@ func TestPreviewPolishImageFitAndScrolling(t *testing.T) {
 
 func TestPreviewPolishColorSearchAndKeyboard(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	themeRun(t, a, "theme.editor", uiCommandArgs{Target: "macos-dark"})
+	themeRun(t, a, "theme.editor", cmdexec.Args{Target: "macos-dark"})
 	tt := ui.NewTester(a.themeEditorView, 730, 490)
 	if err := tt.Click("搜索颜色"); err != nil {
 		t.Fatal(err)
@@ -78,7 +79,7 @@ func TestPreviewPolishColorSearchAndKeyboard(t *testing.T) {
 	}
 	original := a.themeEditor.Draft.Colors["ui.Background"]
 	for _, hex := range []string{original, strings.TrimPrefix(strings.ToUpper(original), "#"), original + "ff"} {
-		themeRun(t, a, "theme.filter", uiCommandArgs{Query: uiText(hex)})
+		themeRun(t, a, "theme.filter", cmdexec.Args{Query: cmdexec.Text(hex)})
 		found := false
 		for _, role := range a.visibleThemeRoles() {
 			found = found || role.ID == "ui.Background"
@@ -87,7 +88,7 @@ func TestPreviewPolishColorSearchAndKeyboard(t *testing.T) {
 			t.Fatal(hex, a.visibleThemeRoles())
 		}
 	}
-	themeRun(t, a, "theme.filter", uiCommandArgs{Query: uiText("status.added")})
+	themeRun(t, a, "theme.filter", cmdexec.Args{Query: cmdexec.Text("status.added")})
 	settleKeyboard(tt)
 	if !tt.HasText("所有分组") {
 		t.Fatal(tt.Texts())
@@ -104,7 +105,7 @@ func TestPreviewPolishColorSearchAndKeyboard(t *testing.T) {
 	if a.themeEditorSnapshot().Valid || before.Y != after.Y || before.H == 0 {
 		t.Fatal("validation moved controls", before, after)
 	}
-	themeRun(t, a, "theme.edit", uiCommandArgs{Role: "ui.Text", Color: original})
+	themeRun(t, a, "theme.edit", cmdexec.Args{Role: "ui.Text", Color: original})
 	if !strings.Contains(themeWarnings(a.themeEditor.Draft), "正文 / 背景 1.00") {
 		t.Fatal(themeWarnings(a.themeEditor.Draft))
 	}
@@ -112,10 +113,10 @@ func TestPreviewPolishColorSearchAndKeyboard(t *testing.T) {
 
 func TestPreviewPolishTOCNavigation(t *testing.T) {
 	a, p, wait := previewReadingFixture(t)
-	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "README.md"})
-	readRun(t, a, wait, "file.view", uiCommandArgs{Mode: "preview"})
+	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "README.md"})
+	readRun(t, a, wait, "file.view", cmdexec.Args{Mode: "preview"})
 	run := func(q string) {
-		readRun(t, a, wait, "markdown.toc", uiCommandArgs{Visible: uiBool(true), Query: uiText(q)})
+		readRun(t, a, wait, "markdown.toc", cmdexec.Args{Visible: cmdexec.Bool(true), Query: cmdexec.Text(q)})
 	}
 	run("")
 	tt := ui.NewTester(func(c *ui.Context) { a.fileView(c, a.current(), p) }, 630, 415)
@@ -158,7 +159,7 @@ func TestPreviewPolishActivityScopeAndFixedHeader(t *testing.T) {
 	for _, scope := range []string{"unstaged", "all", "untracked", "conflicts", "staged"} {
 		p := newPage(s.repo, "未提交 · repo", "working")
 		p.scope = scope
-		p.fileJob = job{busy: true, seq: 7}
+		p.fileJob = cmdexec.Slot{Busy: true, Seq: 7}
 		s.pages.Append(p)
 	}
 	jobs := a.activityJobs()
@@ -217,8 +218,8 @@ func TestPreviewPolishPatchKeepsRawBytes(t *testing.T) {
 	}
 	git("commit", "-qam", "更新项目说明")
 	refreshHistoryLoadFixture(t, a, p)
-	readRun(t, a, wait, "history.search", uiCommandArgs{Kind: "message", Query: uiText("更新项目说明")})
-	readRun(t, a, wait, "artifact.open", uiCommandArgs{Kind: "patch"})
+	readRun(t, a, wait, "history.search", cmdexec.Args{Kind: "message", Query: cmdexec.Text("更新项目说明")})
+	readRun(t, a, wait, "artifact.open", cmdexec.Args{Kind: "patch"})
 	artifact := a.current().current()
 	raw := bytes.Clone(artifact.raw)
 	tt := ui.NewTester(func(c *ui.Context) { a.artifactView(c, artifact) }, 670, 424)
@@ -231,7 +232,7 @@ func TestPreviewPolishPatchKeepsRawBytes(t *testing.T) {
 	}
 	path := filepath.Join(t.TempDir(), "export.patch")
 	a.exportSave = func(mygo.SaveDialogOptions) (string, error) { return path, nil }
-	r := wait(a.ExecuteUICommand(a.pageExportRequest("artifact.export", uiCommandArgs{Revision: clipboardKey(string(raw))})))
+	r := wait(a.ExecuteUICommand(a.pageExportRequest("artifact.export", cmdexec.Args{Revision: clipboardKey(string(raw))})))
 	data, err := os.ReadFile(path)
 	if err != nil || r.Status != "completed" || !bytes.Equal(raw, data) {
 		t.Fatal("export changed source", r.Status, r.Error, err)
@@ -254,8 +255,8 @@ func TestPreviewPolishSwatchInsideBorder(t *testing.T) {
 			a, _, _ := operationFixture(t)
 			a.prefs.Theme = base
 			a.refreshTheme()
-			themeRun(t, a, "theme.editor", uiCommandArgs{Target: base})
-			themeRun(t, a, "theme.filter", uiCommandArgs{Query: uiText("status.added")})
+			themeRun(t, a, "theme.editor", cmdexec.Args{Target: base})
+			themeRun(t, a, "theme.filter", cmdexec.Args{Query: cmdexec.Text("status.added")})
 			tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.themeEditorView(c) }, 730, 490)
 			settleKeyboard(tt)
 			const key = "status.added color"

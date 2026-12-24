@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 )
 
@@ -12,8 +13,8 @@ func TestTodoReviewFiltersAndEnglishControls(t *testing.T) {
 	a, history, wait := collaborationFixture(t)
 	branch := strings.Repeat("long-segment/", 16) + "branch-tail"
 	creationGit(t, history.repo.Path, "branch", branch)
-	readRun(t, a, wait, "repo.open", uiCommandArgs{Path: history.repo.Path})
-	readRun(t, a, wait, "todo.open", uiCommandArgs{})
+	readRun(t, a, wait, "repo.open", cmdexec.Args{Path: history.repo.Path})
+	readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	s, p := a.current(), a.current().current()
 	set := func(kind, target, status string) {
 		t.Helper()

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
 )
@@ -20,7 +21,7 @@ func (a *App) catalogUpdate(edit func(*repocatalog.Catalog) error) error {
 	a.syncCatalogNames()
 	return nil
 }
-func catalogArgumentText(args uiCommandArgs, name string) string {
+func catalogArgumentText(args cmdexec.Args, name string) string {
 	switch name {
 	case "connection":
 		return args.Connection
@@ -72,7 +73,7 @@ func (a *App) catalogCandidate(d catalogDraft) (string, gitread.Executor, error)
 	if d.Kind != "ssh-git" {
 		return "", gitread.Executor{}, fmt.Errorf("无效仓库来源类型")
 	}
-	cfg, location, err := sshArguments(uiCommandArgs{Host: d.Host, User: d.User, Port: d.Port, Path: d.Path, Git: d.Git, Python: d.Python, Adapter: d.Adapter})
+	cfg, location, err := sshArguments(cmdexec.Args{Host: d.Host, User: d.User, Port: d.Port, Path: d.Path, Git: d.Git, Python: d.Python, Adapter: d.Adapter})
 	if err != nil {
 		return "", gitread.Executor{}, err
 	}

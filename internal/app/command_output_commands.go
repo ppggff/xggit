@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"fmt"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 )
 
@@ -17,7 +18,7 @@ func (a *App) commandOutputToken() string {
 	}{a.commandRun(), p.resultKey, p.output.identity, p.outputExpanded})
 }
 
-func (a *App) resolveCommandOutput(args uiCommandArgs) (*auxiliaryIntent, error) {
+func (a *App) resolveCommandOutput(args cmdexec.Args) (*auxiliaryIntent, error) {
 	p := &a.commands.panel
 	if args.Expanded == nil || p.output == nil || !p.outputLimited || p.resultJSON == "" || p.resultKey == "" {
 		return nil, fmt.Errorf("当前结果无需展开")

@@ -6,12 +6,13 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/filebodyview"
 	"xggit/internal/gitread"
 )
 
-func (f *fileBodyFrame) item(label, id string, args uiCommandArgs, disabled, checked bool) filebodyview.MenuItem {
+func (f *fileBodyFrame) item(label, id string, args cmdexec.Args, disabled, checked bool) filebodyview.MenuItem {
 	// Global actions such as repo.open have no page arguments. Use the same
 	// registered parameter contract as every other entry, rather than adding
 	// undeclared owner fields to their finite requests.
@@ -27,14 +28,14 @@ func (f *fileBodyFrame) item(label, id string, args uiCommandArgs, disabled, che
 			args.Page = f.page.id
 		}
 	}
-	request := UICommandRequest{Version: UICommandSchema, ID: id, Arguments: commandArguments(args), Source: "menu"}
+	request := UICommandRequest{Version: UICommandSchema, ID: id, Arguments: cmdexec.EncodeArgs(args), Source: "menu"}
 	key := id + ":" + cmdkernel.Key(request.Arguments)
 	if !disabled {
 		f.requests[key] = request
 	}
 	return filebodyview.MenuItem{Key: key, Label: label, Disabled: disabled, Checked: checked}
 }
-func (f *fileBodyFrame) control(label, tip, icon, id string, args uiCommandArgs, disabled, selected bool) filebodyview.Control {
+func (f *fileBodyFrame) control(label, tip, icon, id string, args cmdexec.Args, disabled, selected bool) filebodyview.Control {
 	item := f.item(label, id, args, disabled, selected)
 	return filebodyview.Control{Key: item.Key, Label: label, Tooltip: tip, Icon: icon, Disabled: disabled, Selected: selected}
 }
@@ -60,8 +61,8 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 		}
 	}
 	v.ImageData = p.bodyImageData
-	v.Panel = f.control(text("文件"), text("显示/收起文件栏"), "panel", "layout.panel", uiCommandArgs{Panel: "files", Visible: uiBool(p.filesHidden)}, false, p.filesHidden)
-	path := f.item(text("复制文件路径"), "clipboard.copy", uiCommandArgs{Kind: "path", Target: p.currentPath}, p.currentPath == "", false)
+	v.Panel = f.control(text("文件"), text("显示/收起文件栏"), "panel", "layout.panel", cmdexec.Args{Panel: "files", Visible: cmdexec.Bool(p.filesHidden)}, false, p.filesHidden)
+	path := f.item(text("复制文件路径"), "clipboard.copy", cmdexec.Args{Kind: "path", Target: p.currentPath}, p.currentPath == "", false)
 	if request, ok := f.requests[path.Key]; ok {
 		delete(f.requests, path.Key)
 		f.requests["copy-path"] = request
@@ -69,7 +70,7 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 	path.Key = "copy-path"
 	v.Options = append(v.Options, path)
 	for _, value := range copyPathValues(p, p.currentPath) {
-		v.PathMenu = append(v.PathMenu, f.item(text(value.label), "clipboard.copy", uiCommandArgs{Kind: value.kind, Target: value.target, Revision: clipboardKey(value.text)}, false, false))
+		v.PathMenu = append(v.PathMenu, f.item(text(value.label), "clipboard.copy", cmdexec.Args{Kind: value.kind, Target: value.target, Revision: clipboardKey(value.text)}, false, false))
 	}
 	v.CopyHeaderLabel, v.CopySectionLabel = text("复制完整段落标题"), text("复制函数上下文")
 
@@ -77,7 +78,7 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 		for _, view := range availableReadingViews(p) {
 			label := map[string]string{"diff": "Diff", "source": text("源码"), "preview": text("预览")}[view]
 			index := map[string]int{"diff": 0, "source": 1, "preview": 2}[view]
-			item := f.item(label, "file.view", uiCommandArgs{Mode: view}, false, index == p.preview)
+			item := f.item(label, "file.view", cmdexec.Args{Mode: view}, false, index == p.preview)
 			v.Views = append(v.Views, filebodyview.Choice{Key: item.Key, Label: item.Label, Selected: item.Checked})
 		}
 	}
@@ -85,8 +86,8 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 		historyRev, historyPath := historyFileSource(p.repo, p.comparison, p.file, p.scope, side)
 		blameRev, blamePath := fileSource(p.repo, p.comparison, p.file, p.scope, side)
 		return []filebodyview.MenuItem{
-			f.item(text("文件历史"), "file.history", uiCommandArgs{Path: historyPath, Revision: historyRev}, !fileNavigationTarget(p.repo, historyRev, historyPath), false),
-			f.item("Blame", "file.blame", uiCommandArgs{Path: blamePath, Revision: blameRev}, !fileNavigationTarget(p.repo, blameRev, blamePath) || p.file.Mode == "160000" || p.file.Status == "submodule" || p.module != nil, false),
+			f.item(text("文件历史"), "file.history", cmdexec.Args{Path: historyPath, Revision: historyRev}, !fileNavigationTarget(p.repo, historyRev, historyPath), false),
+			f.item("Blame", "file.blame", cmdexec.Args{Path: blamePath, Revision: blameRev}, !fileNavigationTarget(p.repo, blameRev, blamePath) || p.file.Mode == "160000" || p.file.Status == "submodule" || p.module != nil, false),
 		}
 	}
 	v.FileMenu = actions(fileNavigationSide(p))
@@ -94,42 +95,42 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 		v.FileMenu = append(v.FileMenu, filebodyview.MenuItem{Label: text("新版本"), Children: actions(0)}, filebodyview.MenuItem{Label: text("旧版本"), Children: actions(1)})
 	}
 	if p.comparison.IgnoreSpace {
-		v.Ignore = f.control(text("忽略空白"), "", "", "comparison.configure", uiCommandArgs{IgnoreSpace: uiBool(false)}, false, false)
+		v.Ignore = f.control(text("忽略空白"), "", "", "comparison.configure", cmdexec.Args{IgnoreSpace: cmdexec.Bool(false)}, false, false)
 	}
 	if p.preview == 0 && p.hasDiff() {
 		if p.kind == "compare" && p.explicitCommitComparison() {
-			v.FileMenu = append(v.FileMenu, f.item(text("查看修改此文件的提交"), "layout.panel", uiCommandArgs{Panel: "comparison-file-history", Visible: uiBool(true)}, false, false))
+			v.FileMenu = append(v.FileMenu, f.item(text("查看修改此文件的提交"), "layout.panel", cmdexec.Args{Panel: "comparison-file-history", Visible: cmdexec.Bool(true)}, false, false))
 		}
 		label, tip, icon, columns := text("双栏 Diff"), text("当前双栏 · 点击切换为单栏"), "diff-double", "1"
 		if a.effectiveReadingOptions(p).Layout == 1 {
 			label, tip, icon, columns = text("单栏 Diff"), text("当前单栏 · 点击切换为双栏"), "diff-single", "2"
 		}
-		v.Columns = f.control(label, tip, icon, "editor.configure", uiCommandArgs{Columns: columns}, false, columns == "1")
+		v.Columns = f.control(label, tip, icon, "editor.configure", cmdexec.Args{Columns: columns}, false, columns == "1")
 		full := a.pageDiffContext(p) == "full"
 		direction := "all"
 		if full {
 			direction = "collapse"
 		}
-		v.Options = append(v.Options, f.item(text("全文"), "diff.expand", uiCommandArgs{Direction: direction, ProjectionToken: a.diffReadingToken(p)}, false, full))
+		v.Options = append(v.Options, f.item(text("全文"), "diff.expand", cmdexec.Args{Direction: direction, ProjectionToken: a.diffReadingToken(p)}, false, full))
 		if !full && len(p.fileBodyReadingValue().Diff.Revealed) > 0 {
-			v.Options = append(v.Options, f.item(text("收起展开的上下文"), "diff.expand", uiCommandArgs{Direction: "collapse", ProjectionToken: a.diffReadingToken(p)}, false, false))
+			v.Options = append(v.Options, f.item(text("收起展开的上下文"), "diff.expand", cmdexec.Args{Direction: "collapse", ProjectionToken: a.diffReadingToken(p)}, false, false))
 		}
 		contexts := []filebodyview.MenuItem{}
 		for _, context := range diffContextChoices {
-			contexts = append(contexts, f.item(diffContextLabel(c, context), "diff.context", uiCommandArgs{Context: context, ProjectionToken: a.diffReadingToken(p)}, false, a.pageDiffContext(p) == context))
+			contexts = append(contexts, f.item(diffContextLabel(c, context), "diff.context", cmdexec.Args{Context: context, ProjectionToken: a.diffReadingToken(p)}, false, a.pageDiffContext(p) == context))
 		}
 		v.Options = append(v.Options, filebodyview.MenuItem{Label: text("Diff 上下文"), Children: contexts})
-		v.Previous = f.control(text("上一改动"), text("上一改动"), "up", "diff.navigate", uiCommandArgs{Direction: "previous"}, false, false)
-		v.Next = f.control(text("下一改动"), text("下一改动"), "down", "diff.navigate", uiCommandArgs{Direction: "next"}, false, false)
+		v.Previous = f.control(text("上一改动"), text("上一改动"), "up", "diff.navigate", cmdexec.Args{Direction: "previous"}, false, false)
+		v.Next = f.control(text("下一改动"), text("下一改动"), "down", "diff.navigate", cmdexec.Args{Direction: "next"}, false, false)
 	}
 	pageOptions := a.effectiveReadingOptions(p)
 	v.Options = append(v.Options,
-		f.item(text("双栏 Diff"), "editor.configure", uiCommandArgs{Columns: "2"}, false, pageOptions.Layout == 0),
-		f.item(text("单栏 Diff"), "editor.configure", uiCommandArgs{Columns: "1"}, false, pageOptions.Layout == 1),
-		f.item(text("Diff 自动换行"), "editor.configure", uiCommandArgs{WrapEditor: "diff", Wrap: uiBool(!pageOptions.Wrap)}, false, pageOptions.Wrap),
-		f.item(text("源码自动换行"), "editor.configure", uiCommandArgs{WrapEditor: "source", Wrap: uiBool(!pageOptions.SourceWrap)}, false, pageOptions.SourceWrap),
-		f.item(text("忽略空白"), "comparison.configure", uiCommandArgs{IgnoreSpace: uiBool(!p.comparison.IgnoreSpace)}, false, p.comparison.IgnoreSpace),
-		f.item(text("显示不可见字符"), "editor.configure", uiCommandArgs{Whitespace: uiBool(!pageOptions.ShowWhitespace)}, false, pageOptions.ShowWhitespace),
+		f.item(text("双栏 Diff"), "editor.configure", cmdexec.Args{Columns: "2"}, false, pageOptions.Layout == 0),
+		f.item(text("单栏 Diff"), "editor.configure", cmdexec.Args{Columns: "1"}, false, pageOptions.Layout == 1),
+		f.item(text("Diff 自动换行"), "editor.configure", cmdexec.Args{WrapEditor: "diff", Wrap: cmdexec.Bool(!pageOptions.Wrap)}, false, pageOptions.Wrap),
+		f.item(text("源码自动换行"), "editor.configure", cmdexec.Args{WrapEditor: "source", Wrap: cmdexec.Bool(!pageOptions.SourceWrap)}, false, pageOptions.SourceWrap),
+		f.item(text("忽略空白"), "comparison.configure", cmdexec.Args{IgnoreSpace: cmdexec.Bool(!p.comparison.IgnoreSpace)}, false, p.comparison.IgnoreSpace),
+		f.item(text("显示不可见字符"), "editor.configure", cmdexec.Args{Whitespace: cmdexec.Bool(!pageOptions.ShowWhitespace)}, false, pageOptions.ShowWhitespace),
 	)
 	if p.preview != 0 && (p.comparison.Old != "" || p.scope == "conflicts") {
 		labels := []string{text("新版本"), text("旧版本")}
@@ -138,12 +139,12 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 			labels = []string{text("工作区"), text("共同基准"), text("我方"), text("对方")}
 		}
 		for i, side := range availableFileSides(p) {
-			item := f.item(labels[i], "file.side", uiCommandArgs{Side: side}, false, p.side == i)
+			item := f.item(labels[i], "file.side", cmdexec.Args{Side: side}, false, p.side == i)
 			v.Sides = append(v.Sides, filebodyview.Choice{Key: item.Key, Label: item.Label, Selected: item.Checked})
 		}
 	}
-	if p.fileJob.err != "" {
-		v.Error, v.ErrorTip = jobErrorFor(c, &p.fileJob), p.fileJob.err
+	if p.fileJob.Err != "" {
+		v.Error, v.ErrorTip = jobErrorFor(c, &p.fileJob), p.fileJob.Err
 	}
 	if p.message != "" {
 		v.Message = text(p.message)
@@ -156,7 +157,7 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 		if p.message == "二进制文件 · 无文本差异预览" {
 			v.FileStats = ""
 		}
-		if p.kind == "working" && !p.detailJob.busy && p.detailJob.err == "" && p.message == "此范围没有文件改动" {
+		if p.kind == "working" && !p.detailJob.Busy && p.detailJob.Err == "" && p.message == "此范围没有文件改动" {
 			v.EmptyTitle = fmt.Sprintf(text("%s范围内没有文件改动"), text(worktreeCommentScopeLabel(p.scope)))
 			v.Message = ""
 			counts := p.visibleWorkingCounts()
@@ -168,20 +169,20 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 					v.EmptyTitle = text("没有冲突")
 				}
 				label := fmt.Sprintf(text("查看全部 %d 个文件"), counts["all"])
-				v.EmptyAction = f.control(label, label, "", "comparison.configure", uiCommandArgs{Scope: "all"}, false, false)
+				v.EmptyAction = f.control(label, label, "", "comparison.configure", cmdexec.Args{Scope: "all"}, false, false)
 			}
 		}
 	}
-	v.HideContent = p.fileJob.busy && !hasDisplayedFile(p) || p.fileJob.err != "" && !p.hasDiff() && !p.hasSource() && p.module == nil && !p.hasImage() || len(p.files) == 0
+	v.HideContent = p.fileJob.Busy && !hasDisplayedFile(p) || p.fileJob.Err != "" && !p.hasDiff() && !p.hasSource() && p.module == nil && !p.hasImage() || len(p.files) == 0
 	if p.message == "新增空文件 · 0 字节" || p.message == "删除空文件 · 0 字节" || p.message == "二进制文件 · 无文本差异预览" {
 		v.HideContent = true
 		v.Views = nil
 		v.Markdown = false
 		v.TOC = false
 	}
-	if p.kind == "working" && p.fileOptions.Filter() != "" && len(p.roots) == 0 && len(p.files) > 0 && !p.loadingSnapshot && v.Error == "" && !p.detailJob.busy && !p.fileJob.busy {
+	if p.kind == "working" && p.fileOptions.Filter() != "" && len(p.roots) == 0 && len(p.files) > 0 && !p.loadingSnapshot && v.Error == "" && !p.detailJob.Busy && !p.fileJob.Busy {
 		v.EmptyTitle = text("没有匹配的文件")
-		v.EmptyAction = f.control(text("清除文件过滤"), text("清除文件过滤"), "", "files.filter", uiCommandArgs{Query: uiText("")}, false, false)
+		v.EmptyAction = f.control(text("清除文件过滤"), text("清除文件过滤"), "", "files.filter", cmdexec.Args{Query: cmdexec.Text("")}, false, false)
 		v.HideContent = true
 		v.Message = ""
 	}
@@ -203,17 +204,17 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 			}
 		}
 		if p.fileSize <= gitread.MaxOutput {
-			v.Load = f.control(label, label, "", "file.load", uiCommandArgs{}, p.loadingSnapshot || p.fileJob.busy, false)
+			v.Load = f.control(label, label, "", "file.load", cmdexec.Args{}, p.loadingSnapshot || p.fileJob.Busy, false)
 		}
 	}
 	if v.HasImage {
 		v.PreviewLabel = text("预览")
 		v.ResetLabel = text("重置")
 		v.ImageFit = p.imageFit
-		v.Fit = f.control(text("适合窗口"), text("适合窗口"), "", "image.zoom", uiCommandArgs{Direction: "fit"}, false, p.imageFit)
-		v.ZoomReset = f.control(fmt.Sprintf("%.0f%%", p.zoom*100), text("重置预览比例"), "", "image.zoom", uiCommandArgs{Direction: "reset"}, false, false)
-		v.ZoomIn = f.control(text("放大"), "", "", "image.zoom", uiCommandArgs{Direction: "in"}, false, false)
-		v.ZoomOut = f.control(text("缩小"), "", "", "image.zoom", uiCommandArgs{Direction: "out"}, false, false)
+		v.Fit = f.control(text("适合窗口"), text("适合窗口"), "", "image.zoom", cmdexec.Args{Direction: "fit"}, false, p.imageFit)
+		v.ZoomReset = f.control(fmt.Sprintf("%.0f%%", p.zoom*100), text("重置预览比例"), "", "image.zoom", cmdexec.Args{Direction: "reset"}, false, false)
+		v.ZoomIn = f.control(text("放大"), "", "", "image.zoom", cmdexec.Args{Direction: "in"}, false, false)
+		v.ZoomOut = f.control(text("缩小"), "", "", "image.zoom", cmdexec.Args{Direction: "out"}, false, false)
 	}
 	if p.preview == 0 && !p.hasDiff() {
 		v.EmptyText = text("此文件没有可显示的文本 patch")
@@ -239,7 +240,7 @@ func (a *App) projectFileBodyModule(c *ui.Context, f *fileBodyFrame, v *filebody
 	}
 	v.ModuleTitle, v.ModulePath = text("子模块"), info.Path
 	v.RecordedLabel, v.Recorded, v.RecordedShort = strings.TrimSuffix(text("记录的提交："), "："), info.Recorded, a.short(info.Recorded)
-	v.CopyRecorded = f.control(text("复制记录的提交"), text("复制完整 hash"), "copy", "clipboard.copy", uiCommandArgs{Kind: "submodule-recorded"}, false, false)
+	v.CopyRecorded = f.control(text("复制记录的提交"), text("复制完整 hash"), "copy", "clipboard.copy", cmdexec.Args{Kind: "submodule-recorded"}, false, false)
 	if !info.Initialized {
 		v.ModuleState = text("本地未初始化")
 	} else {
@@ -248,7 +249,7 @@ func (a *App) projectFileBodyModule(c *ui.Context, f *fileBodyFrame, v *filebody
 			pair := []string{info.Recorded, info.LocalHead}
 			v.RecordedShort, v.HeadShort = a.parentShort(info.Recorded, pair), a.parentShort(info.LocalHead, pair)
 		}
-		v.CopyHead = f.control(text("复制本地 HEAD"), text("复制完整 hash"), "copy", "clipboard.copy", uiCommandArgs{Kind: "submodule-head"}, false, false)
+		v.CopyHead = f.control(text("复制本地 HEAD"), text("复制完整 hash"), "copy", "clipboard.copy", cmdexec.Args{Kind: "submodule-head"}, false, false)
 		v.ModuleState = text("与记录版本一致")
 		if info.LocalHead != info.Recorded {
 			v.ModuleState = text("与记录版本不同")
@@ -259,7 +260,7 @@ func (a *App) projectFileBodyModule(c *ui.Context, f *fileBodyFrame, v *filebody
 		if !info.HasRecorded {
 			v.ModuleMissing = text("记录的提交在本地不可用")
 		}
-		v.OpenModule = f.control(text("打开本地子模块"), info.Path, "", "repo.open", uiCommandArgs{Path: info.LocalPath}, p.loadingSnapshot, false)
+		v.OpenModule = f.control(text("打开本地子模块"), info.Path, "", "repo.open", cmdexec.Args{Path: info.LocalPath}, p.loadingSnapshot, false)
 	}
 	v.ModuleError = info.LocalError
 }
@@ -280,10 +281,10 @@ func (a *App) projectArtifactSurface(c *ui.Context, f fileBodyFrame) fileBodyFra
 			v.ArtifactSummary = name + " · " + v.ArtifactSummary
 		}
 	}
-	v.Previous = f.control(tr(c, "复制全部"), tr(c, "复制全部"), "copy", "clipboard.copy", uiCommandArgs{Kind: "artifact"}, p.fileJob.busy || !p.hasSource(), false)
-	v.Next = f.control(tr(c, "导出文件"), tr(c, "导出文件"), "export", "artifact.export", uiCommandArgs{Revision: clipboardKey(string(p.raw))}, a.exportJob.busy || p.fileJob.busy || !p.hasSource() && p.raw == nil, false)
-	if p.fileJob.err != "" {
-		v.Error, v.ErrorTip = jobErrorFor(c, &p.fileJob), p.fileJob.err
+	v.Previous = f.control(tr(c, "复制全部"), tr(c, "复制全部"), "copy", "clipboard.copy", cmdexec.Args{Kind: "artifact"}, p.fileJob.Busy || !p.hasSource(), false)
+	v.Next = f.control(tr(c, "导出文件"), tr(c, "导出文件"), "export", "artifact.export", cmdexec.Args{Revision: clipboardKey(string(p.raw))}, a.exportJob.Busy || p.fileJob.Busy || !p.hasSource() && p.raw == nil, false)
+	if p.fileJob.Err != "" {
+		v.Error, v.ErrorTip = jobErrorFor(c, &p.fileJob), p.fileJob.Err
 	}
 	if p.message != "" {
 		v.Message = tr(c, p.message)

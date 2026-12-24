@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"sort"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
 	"xggit/internal/sessionstate"
@@ -20,7 +21,7 @@ type catalogRuntime struct {
 	panelEpoch     uint64
 	inputSession   uint64
 	panel          catalogPanelState
-	job            job
+	job            cmdexec.Slot
 	readings       map[string]savedSession
 	check          *profileCheck
 	fromPanel      bool

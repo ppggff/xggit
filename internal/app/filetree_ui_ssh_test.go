@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/workspacenav"
 )
 
@@ -31,16 +32,16 @@ func TestFileTreeUIRealSSHMetadataFailureRetryDerivedCancelAndRestore(t *testing
 			a.bindingFactory.Close()
 		}
 	})
-	opened := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.ssh.open", uiCommandArgs{Host: f.Host, Path: repo, Git: dir + "/git", Adapter: "ssh-native"})))
+	opened := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.ssh.open", cmdexec.Args{Host: f.Host, Path: repo, Git: dir + "/git", Adapter: "ssh-native"})))
 	if opened.Status != "completed" {
 		t.Fatal("SSH open failed", opened.Status, opened.Error)
 	}
 	s, p := a.current(), a.current().current()
-	selected := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("file.select", uiCommandArgs{Path: "00-tree-root.txt"})))
+	selected := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("file.select", cmdexec.Args{Path: "00-tree-root.txt"})))
 	if selected.Status != "completed" {
 		t.Fatal("root file selection", selected.Status, selected.Error)
 	}
-	mode := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("detail.mode", uiCommandArgs{Mode: "tree"})))
+	mode := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("detail.mode", cmdexec.Args{Mode: "tree"})))
 	if mode.Status != "completed" {
 		t.Fatal(mode.Status, mode.Error)
 	}
@@ -78,7 +79,7 @@ func TestFileTreeUIRealSSHMetadataFailureRetryDerivedCancelAndRestore(t *testing
 	if history.CommandID != "file.history" || history.Status != "completed" || s.current() == p || s.current().query.Path != "tree-ui/file.go" {
 		t.Fatal("original row menu lost remote path", history.Status, history.Error)
 	}
-	activated := a.ExecuteUICommand(a.pageExportRequest("page.activate", uiCommandArgs{Page: p.id}))
+	activated := a.ExecuteUICommand(a.pageExportRequest("page.activate", cmdexec.Args{Page: p.id}))
 	if activated.Status != "completed" {
 		t.Fatal(activated.Status, activated.Error)
 	}
@@ -90,7 +91,7 @@ func TestFileTreeUIRealSSHMetadataFailureRetryDerivedCancelAndRestore(t *testing
 	roots := len(a.commands.order)
 	f.remote(t, "rm -f "+owned+"/ready\nprintf slow > "+owned+"/mode")
 	a.maintainDirectoryReads()
-	if !p.treeJob.busy || p.treeJob.command != nil || len(a.commands.order) != roots {
+	if !p.treeJob.Busy || p.treeJob.Command != nil || len(a.commands.order) != roots {
 		t.Fatal("derived SSH read created/borrowed user root")
 	}
 	deadline := time.Now().Add(12 * time.Second)
@@ -107,7 +108,7 @@ func TestFileTreeUIRealSSHMetadataFailureRetryDerivedCancelAndRestore(t *testing
 	}
 	clickShellProgressCancel(t, a, "tree")
 	fileSelectionApply(t, q)
-	if p.treeJob.busy || !p.directoryReadPaused {
+	if p.treeJob.Busy || !p.directoryReadPaused {
 		t.Fatal("derived cancellation did not settle")
 	}
 	if _, loaded := p.directory.dirs["tree-ui"]; loaded {
@@ -130,11 +131,11 @@ func TestFileTreeUIRealSSHMetadataFailureRetryDerivedCancelAndRestore(t *testing
 	dest.awaitRestore(&saved)
 	roots = len(a.commands.order)
 	a.readRestoredPage(s, dest)
-	for dest.historyJob.busy || dest.detailJob.busy || dest.fileJob.busy {
+	for dest.historyJob.Busy || dest.detailJob.Busy || dest.fileJob.Busy {
 		fileSelectionApply(t, q)
 	}
 	a.maintainDirectoryReads()
-	for dest.treeJob.busy {
+	for dest.treeJob.Busy {
 		fileSelectionApply(t, q)
 		a.maintainDirectoryReads()
 	}

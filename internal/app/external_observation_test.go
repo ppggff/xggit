@@ -17,7 +17,7 @@ import (
 
 func externalDrain(t *testing.T, a *App, p *page, q chan func()) {
 	t.Helper()
-	for a.current().external.job.busy || p.historyJob.busy || p.detailJob.busy || p.fileJob.busy {
+	for a.current().external.job.Busy || p.historyJob.Busy || p.detailJob.Busy || p.fileJob.Busy {
 		fileSelectionApply(t, q)
 	}
 }
@@ -32,7 +32,7 @@ func TestExternalHistoryPreservesDraftSelectionBodyAndReading(t *testing.T) {
 	originalBody := p.body
 	original := capturePage(p)
 	commands := len(a.commands.executions)
-	locSeq := s.locateJob.seq
+	locSeq := s.locateJob.Seq
 	a.maintainExternalReads()
 	externalDrain(t, a, p, q)
 	if p.externalDirty {
@@ -57,7 +57,7 @@ func TestExternalHistoryPreservesDraftSelectionBodyAndReading(t *testing.T) {
 	a.maintainExternalReads()
 	externalDrain(t, a, p, q)
 	got := capturePage(p)
-	if p.externalDirty || len(p.commits) != 3 || got.Commit != original.Commit || got.TopCommit != original.TopCommit || got.SearchText != original.SearchText || !reflect.DeepEqual(got.Inputs, original.Inputs) || p.body != originalBody || len(a.commands.executions) != commands || s.locateJob.seq != locSeq {
+	if p.externalDirty || len(p.commits) != 3 || got.Commit != original.Commit || got.TopCommit != original.TopCommit || got.SearchText != original.SearchText || !reflect.DeepEqual(got.Inputs, original.Inputs) || p.body != originalBody || len(a.commands.executions) != commands || s.locateJob.Seq != locSeq {
 		t.Fatalf("preservation mismatch dirty=%v count=%d old=%+v got=%+v", p.externalDirty, len(p.commits), original, got)
 	}
 }
@@ -70,7 +70,7 @@ func TestExternalHistoryRejectsLateDraftAndPanelChange(t *testing.T) {
 			p.externalDirty = true
 			original := p.body
 			a.maintainExternalReads()
-			if !p.historyJob.busy || p.listTarget() != nil {
+			if !p.historyJob.Busy || p.listTarget() != nil {
 				t.Fatal("auto read interfered with command restore state")
 			}
 			if change == "draft" {
@@ -157,9 +157,9 @@ func TestExternalDefersPendingFileSelection(t *testing.T) {
 	if r.Status != "accepted" {
 		t.Fatal(r)
 	}
-	seq := p.historyJob.seq
+	seq := p.historyJob.Seq
 	a.maintainExternalReads()
-	if p.historyJob.seq != seq {
+	if p.historyJob.Seq != seq {
 		t.Fatal("auto read started during command")
 	}
 	externalDrain(t, a, p, q)

@@ -79,7 +79,7 @@ func (a *App) pulseDiagnosticLifetime(l *diagnosticReadLifetime, now time.Time) 
 		return
 	}
 	d := &a.diagnostic
-	if d.job.busy || d.liveJob.busy || !d.lastPoll.IsZero() && now.Sub(d.lastPoll) < time.Second {
+	if d.job.Busy || d.liveJob.Busy || !d.lastPoll.IsZero() && now.Sub(d.lastPoll) < time.Second {
 		return
 	}
 	d.lastPoll = now
@@ -138,7 +138,7 @@ func (a *App) startDiagnosticSceneRead() {
 	store := diagnostic.Default
 	l := a.ownDiagnosticLifetime(store, a.diagnostic.consoleEpoch)
 	configuration, lifeCtx := store.Config(), l.ctx
-	a.diagnostic.liveJob.stop()
+	a.diagnostic.liveJob.Stop()
 	a.fileTask(&a.diagnostic.job, "", func(ctx context.Context) (func(), error) {
 		ctx, cancel := context.WithCancel(ctx)
 		stopLife := context.AfterFunc(lifeCtx, cancel)

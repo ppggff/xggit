@@ -77,7 +77,7 @@ func (a *App) restoreVersionFiles(saved savedVersionFiles) {
 		return
 	}
 	if owner := a.versionFiles.owner; owner != nil {
-		owner.versionFilesJob.stop()
+		owner.versionFilesJob.Stop()
 	}
 	a.versionFiles = versionFileState{State: versionfiles.State{Open: saved.Open, Common: saved.Common, Worktree: saved.Worktree, Source: saved.Source, RevisionDraft: saved.RevisionDraft, Query: saved.Query, Kind: saved.Kind, Selected: saved.Selected, Revision: saved.Revision, Row: -1}, restoreList: true, position: saved.Position, readingVersion: a.versionFiles.readingVersion + 1, inputSession: a.versionFiles.inputSession + 1, epoch: a.versionFiles.epoch + 1, readEpoch: a.versionFiles.readEpoch + 1}
 	if a.versionFiles.Kind != "blame" {

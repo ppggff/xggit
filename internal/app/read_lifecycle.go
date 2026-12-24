@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
@@ -64,7 +65,7 @@ type readLifecycleIntent struct {
 	cliShow                             *cliShowAdmission
 	id, location                        string
 	route, sideKey                      string
-	args                                uiCommandArgs
+	args                                cmdexec.Args
 	record                              *searchRecord
 	referenceScope                      *referenceScopeIntent
 	reading                             *readingTransitionIntent
@@ -89,7 +90,9 @@ type readLifecycleIntent struct {
 	state                               lifecycleSummary
 }
 
-func lifecycleOf(e *uiCommandExecution) *readLifecycleIntent { return valueOf[readLifecycleIntent](e) }
+func lifecycleOf(e *cmdexec.Execution) *readLifecycleIntent {
+	return cmdexec.ValueOf[readLifecycleIntent](e)
+}
 
 func readLifecycleCommand(id string) bool {
 	if catalogWriteCommand(id) || catalogSourceCommand(id) {
@@ -111,7 +114,7 @@ func readLifecycleCommand(id string) bool {
 	return false
 }
 
-func (a *App) resolveReadLifecycle(id string, args uiCommandArgs) (*readLifecycleIntent, error) {
+func (a *App) resolveReadLifecycle(id string, args cmdexec.Args) (*readLifecycleIntent, error) {
 	if !readLifecycleCommand(id) && id != "history.search" {
 		return nil, fmt.Errorf("missing formal reading resolver: %s", id)
 	}
@@ -232,7 +235,7 @@ func (a *App) resolveReadLifecycle(id string, args uiCommandArgs) (*readLifecycl
 		}
 		if v.inputs != nil && id == "history.search" && v.inputs.after.Kind == "版本代码" && p.kind != "search" {
 			v.route = "code.search"
-			v.args.Query, v.args.Regexp = uiText(v.inputs.after.Text), uiBool(v.inputs.after.Regexp)
+			v.args.Query, v.args.Regexp = cmdexec.Text(v.inputs.after.Text), cmdexec.Bool(v.inputs.after.Regexp)
 			v.args, v.record, err = a.preparePageCreation(v.route, v.args, s, p)
 			if err != nil {
 				return nil, err
@@ -269,7 +272,7 @@ func (a *App) resolveReadLifecycle(id string, args uiCommandArgs) (*readLifecycl
 			}
 		}
 		if id == "search.open" && p.kind != "search" {
-			v.message, err = a.resolveMessageOpen(uiCommandArgs{Repository: a.repositoryCommandKey(s), Page: p.id, Target: p.graph.Rows[p.row].Commit.OID})
+			v.message, err = a.resolveMessageOpen(cmdexec.Args{Repository: a.repositoryCommandKey(s), Page: p.id, Target: p.graph.Rows[p.row].Commit.OID})
 			if err != nil {
 				return nil, err
 			}
@@ -333,7 +336,7 @@ func (a *App) resolveReadLifecycle(id string, args uiCommandArgs) (*readLifecycl
 	return v, nil
 }
 
-func (a *App) newReadLifecycleExecution(result UICommandResult, v *readLifecycleIntent) (*uiCommandExecution, error) {
+func (a *App) newReadLifecycleExecution(result cmdexec.Result, v *readLifecycleIntent) (*cmdexec.Execution, error) {
 	target := cmdkernel.Target{Owner: v.guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&v.state), presentationFact.Of(v.presentation)}}
 	if v.artifact != nil {
 		target.Revision = v.artifact.comparison.New
@@ -385,12 +388,12 @@ func (a *App) newReadLifecycleExecution(result UICommandResult, v *readLifecycle
 	if err != nil {
 		return nil, err
 	}
-	e := &uiCommandExecution{result: result, kernel: k, intent: v}
+	e := &cmdexec.Execution{Result: result, Kernel: k, Intent: v}
 	k.OnTerminal = func() {
 		if source := v.catalogSource; source != nil {
 			source.store, source.binding = nil, nil
 			source.before = repocatalog.Catalog{}
-			source.args = uiCommandArgs{}
+			source.args = cmdexec.Args{}
 			for _, owner := range source.owners {
 				owner.owner, owner.active, owner.unavailable = nil, nil, nil
 				owner.pages, owner.workPages, owner.fences = nil, nil, nil
@@ -411,7 +414,7 @@ func (a *App) newReadLifecycleExecution(result UICommandResult, v *readLifecycle
 			w.store, w.validationBinding = nil, nil
 			w.foreground, w.origin = nil, nil
 			w.before, w.next = repocatalog.Catalog{}, repocatalog.Catalog{}
-			w.args = uiCommandArgs{}
+			w.args = cmdexec.Args{}
 			for _, target := range w.reloads {
 				target.owner, target.page = nil, nil
 				target.tasks = nil
@@ -452,7 +455,7 @@ func (a *App) newReadLifecycleExecution(result UICommandResult, v *readLifecycle
 	return e, nil
 }
 
-func (a *App) applyReadLifecycle(e *uiCommandExecution) error {
+func (a *App) applyReadLifecycle(e *cmdexec.Execution) error {
 	v := lifecycleOf(e)
 	if v == nil {
 		return fmt.Errorf("missing formal reading execution contract")
@@ -493,7 +496,7 @@ func (a *App) applyReadLifecycle(e *uiCommandExecution) error {
 	}
 	if v.focus != nil {
 		v.fence = a.readingFence(v.owner, v.focus)
-		v.focusLocate, v.focusWork, v.focusRecent = v.owner.locateJob.seq, v.owner.workJob.seq, v.owner.recentJob.seq
+		v.focusLocate, v.focusWork, v.focusRecent = v.owner.locateJob.Seq, v.owner.workJob.Seq, v.owner.recentJob.Seq
 	}
 	if v.sideKey != "" {
 		if err := a.applyPageSidebarCursor(e); err != nil {
@@ -566,9 +569,9 @@ func (a *App) applyReadLifecycle(e *uiCommandExecution) error {
 		a.switchWorktree(v.owner, v.args.Path, v.activate)
 	case "history.main":
 		cancelResultOpen(v.owner)
-		a.openJob.stop()
-		v.owner.locateJob.stop()
-		v.owner.workJob.stop()
+		a.openJob.Stop()
+		v.owner.locateJob.Stop()
+		v.owner.workJob.Stop()
 		a.activateLifecyclePage(v.owner, v.owner.pages.At(0))
 	case "page.refresh":
 		a.refreshPage(e, v.owner, v.origin)
@@ -585,7 +588,7 @@ func (a *App) applyReadLifecycle(e *uiCommandExecution) error {
 // Each actual job is resolved again on the owner thread. Cached worktree pages
 // are intentionally excluded by commandJobRefs. Foreground selection is not an
 // ownership check: background reads can finish without taking focus.
-func (a *App) readLifecycleGuard(e *uiCommandExecution, j *job, generation uint64) cmdkernel.Guard {
+func (a *App) readLifecycleGuard(e *cmdexec.Execution, j *cmdexec.Slot, generation uint64) cmdkernel.Guard {
 	v := lifecycleOf(e)
 	if v != nil && v.catalogSource != nil {
 		source := v.catalogSource
@@ -690,7 +693,7 @@ func (a *App) readLifecycleGuard(e *uiCommandExecution, j *job, generation uint6
 			// displayed file. The first detail can arrive before the next batch.
 			// Keep the source revision fence for restores, search, blame and tags.
 			target := "page-target:" + p.kind + ":" + p.sourceRev
-			if ref.name == "history" && j.operation == "load-history" && hasHistory(p) {
+			if ref.name == "history" && j.Operation == "load-history" && hasHistory(p) {
 				target = "history-target:" + p.kind + ":" + p.query.Path
 			}
 			g.Requests = append(g.Requests, cmdkernel.RequestFence{Lane: target})
@@ -760,7 +763,7 @@ func (a *App) lifecycleValue(s *session, p *page, r *gitread.Repo, phase string)
 
 // Only the model swap belongs in apply. Callers prepare values and keep disk
 // writes, cancellation and required follow-on registration outside the commit.
-func (a *App) publishReadLifecycle(e *uiCommandExecution, kind string, before, after lifecycleSummary, apply func(), config ...readingConfigurationSummary) bool {
+func (a *App) publishReadLifecycle(e *cmdexec.Execution, kind string, before, after lifecycleSummary, apply func(), config ...readingConfigurationSummary) bool {
 	b := cmdkernel.Target{Facts: cmdkernel.Facts{lifecycleFact.Of(&before)}}
 	z := cmdkernel.Target{Facts: cmdkernel.Facts{lifecycleFact.Of(&after)}}
 	if len(config) == 2 {
@@ -770,28 +773,28 @@ func (a *App) publishReadLifecycle(e *uiCommandExecution, kind string, before, a
 	return a.publishReadModel(e, kind, b, z, apply)
 }
 
-func (a *App) publishReadModel(e *uiCommandExecution, kind string, b, z cmdkernel.Target, apply func()) bool {
-	if e == nil || e.kernel == nil || lifecycleOf(e) == nil && undoOf(e) == nil || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask) {
+func (a *App) publishReadModel(e *cmdexec.Execution, kind string, b, z cmdkernel.Target, apply func()) bool {
+	if e == nil || e.Kernel == nil || lifecycleOf(e) == nil && undoOf(e) == nil || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask) {
 		a.error = "阅读发布缺少原执行合同"
-		if e != nil && e.kernel != nil {
-			e.fail("missing_read_contract", a.error)
+		if e != nil && e.Kernel != nil {
+			e.Fail("missing_read_contract", a.error)
 		}
 		return false
 	}
-	g := e.kernel.Guard
+	g := e.Kernel.Guard
 	if lifecycleOf(e) != nil {
 		g = lifecycleOf(e).guard
 	}
 	task := a.commands.activeTask
 	if task != nil {
-		g = task.kernel.Guard
+		g = task.Kernel.Guard
 	}
 	b.Owner, z.Owner = g.Owner, g.Owner
 	if lifecycleFact.In(b) != nil {
-		lifecycleFact.In(b).Operation = e.result.CommandID
+		lifecycleFact.In(b).Operation = e.Result.CommandID
 	}
 	if lifecycleFact.In(z) != nil {
-		lifecycleFact.In(z).Operation = e.result.CommandID
+		lifecycleFact.In(z).Operation = e.Result.CommandID
 	}
 	commit := func() cmdkernel.StateToken {
 		apply()
@@ -802,12 +805,12 @@ func (a *App) publishReadModel(e *uiCommandExecution, kind string, b, z cmdkerne
 	}
 	var err error
 	if task != nil {
-		err = task.kernel.Commit(g, []cmdkernel.Effect{{Kind: kind, Before: b, After: z}}, commit)
+		err = task.Kernel.Commit(g, []cmdkernel.Effect{{Kind: kind, Before: b, After: z}}, commit)
 	} else {
-		err = e.kernel.Commit(g, []cmdkernel.Effect{{Kind: kind, Before: b, After: z}}, commit)
+		err = e.Kernel.Commit(g, []cmdkernel.Effect{{Kind: kind, Before: b, After: z}}, commit)
 	}
 	if err != nil {
-		e.fail("publication_failed", err.Error())
+		e.Fail("publication_failed", err.Error())
 		return false
 	}
 	return true
@@ -817,8 +820,8 @@ func (a *App) activateLifecyclePage(s *session, p *page) {
 	origin := s.current()
 	plan, err := a.preparePageOpen(s, origin, pageOpenPlan{destination: p, activate: true})
 	if err != nil {
-		if e := a.commands.active; e != nil && e.kernel != nil && e.kernel.Result.Error == nil {
-			e.fail("invalid_target", err.Error())
+		if e := a.commands.active; e != nil && e.Kernel != nil && e.Kernel.Result.Error == nil {
+			e.Fail("invalid_target", err.Error())
 		}
 		return
 	}
@@ -830,7 +833,7 @@ func (a *App) activateLifecyclePage(s *session, p *page) {
 	}
 }
 
-func validateWorktreeActivation(s *session, p *page, args uiCommandArgs) error {
+func validateWorktreeActivation(s *session, p *page, args cmdexec.Args) error {
 	if p.restoreUnfinished() {
 		return fmt.Errorf("请等待页面恢复完成")
 	}

@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/avatar"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/settingsview"
 	"xggit/internal/viewui"
@@ -128,7 +129,7 @@ func (a *App) avatarProjection(c *ui.Context, p *page) viewui.Avatars {
 
 // pageAvatars is rebuilt from Git and never saved.
 type pageAvatars struct {
-	job    job
+	job    cmdexec.Slot
 	key    string
 	ready  bool
 	host   string
@@ -143,8 +144,8 @@ func (a *App) requestAvatars(p *page) {
 	loader := a.avatarLoader()
 	v := &p.avatars
 	if loader == nil || p.repo == nil {
-		if v.job.busy {
-			v.job.stop()
+		if v.job.Busy {
+			v.job.Stop()
 			clear(v.asked)
 			v.retry = time.Time{}
 		}
@@ -152,10 +153,10 @@ func (a *App) requestAvatars(p *page) {
 	}
 	now := time.Now()
 	if key := p.repo.Location(); v.key != key {
-		if v.job.cancel != nil {
-			v.job.cancel()
+		if v.job.Cancel != nil {
+			v.job.Cancel()
 		}
-		*v = pageAvatars{key: key, emails: map[string]string{}, asked: map[string]time.Time{}, job: job{seq: v.job.seq}}
+		*v = pageAvatars{key: key, emails: map[string]string{}, asked: map[string]time.Time{}, job: cmdexec.Slot{Seq: v.job.Seq}}
 	}
 	start := max(0, min(captureReading(p).History.Row, len(p.graph.Rows)))
 	var unknown []string
@@ -170,12 +171,12 @@ func (a *App) requestAvatars(p *page) {
 			}
 			continue
 		}
-		if now.After(v.asked[row.Commit.Author]) && row.Commit.OID != "" && !v.job.busy {
+		if now.After(v.asked[row.Commit.Author]) && row.Commit.OID != "" && !v.job.Busy {
 			v.asked[row.Commit.Author] = now.Add(avatar.RetryAfter)
 			unknown = append(unknown, row.Commit.OID)
 		}
 	}
-	if v.job.busy || len(unknown) == 0 && (v.ready || now.Before(v.retry)) {
+	if v.job.Busy || len(unknown) == 0 && (v.ready || now.Before(v.retry)) {
 		return
 	}
 	v.retry = now.Add(avatar.RetryAfter)

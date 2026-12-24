@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/repocatalog"
 )
@@ -71,7 +72,7 @@ func TestSharedProfileRealSSHCompletedPrefixCancellationAndRetry(t *testing.T) {
 		return cmdkernel.Key(state.Sessions)
 	}
 	originalSessions := sessionKey()
-	run := func(id string, args map[string]any) UICommandResult {
+	run := func(id string, args map[string]any) cmdexec.Result {
 		raw, _ := json.Marshal(args)
 		r := a.ExecuteUICommand(a.pageCommandRequest(id, string(raw)))
 		return wait(r.RequestID)

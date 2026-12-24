@@ -8,6 +8,7 @@ import (
 	"xggit/internal/collaboration"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/filebodyui"
 	"xggit/internal/filebodyview"
@@ -89,7 +90,7 @@ func (a *App) consumeFileBodyReport(f fileBodyFrame, report filebodyui.Report) e
 		if action.Source != "button" && action.Source != "menu" && action.Source != "shortcut" {
 			return fmt.Errorf("未知文件正文事件来源")
 		}
-		var result UICommandResult
+		var result cmdexec.Result
 		switch action.Mode {
 		case "control":
 			request, ok := f.requests[action.Key]
@@ -117,12 +118,12 @@ func (a *App) consumeFileBodyReport(f fileBodyFrame, report filebodyui.Report) e
 				return fmt.Errorf("未知段落复制目标")
 			}
 			target := cmdkernel.Key([]string{f.document, action.Key})
-			result = a.invokeCommand("clipboard.copy", action.Source, uiCommandArgs{Repository: f.owner.repo.Identity(), Page: f.page.id, Kind: "hunk-" + action.Target, Target: target})
+			result = a.invokeCommand("clipboard.copy", action.Source, cmdexec.Args{Repository: f.owner.repo.Identity(), Page: f.page.id, Kind: "hunk-" + action.Target, Target: target})
 		case "diff.expand":
 			if !f.page.hasDiff() || values.Kind != "diff" {
 				return fmt.Errorf("缺少原 Diff 展开合同")
 			}
-			result = a.invokeCommand("diff.expand", action.Source, uiCommandArgs{Repository: f.owner.repo.Identity(), Page: f.page.id, ProjectionToken: a.diffReadingToken(f.page), Region: action.Region, Direction: action.Direction, Edge: action.Edge})
+			result = a.invokeCommand("diff.expand", action.Source, cmdexec.Args{Repository: f.owner.repo.Identity(), Page: f.page.id, ProjectionToken: a.diffReadingToken(f.page), Region: action.Region, Direction: action.Direction, Edge: action.Edge})
 		default:
 			plan, ok := f.readers[action.Target]
 			if !ok {
@@ -131,22 +132,22 @@ func (a *App) consumeFileBodyReport(f fileBodyFrame, report filebodyui.Report) e
 			args := plan.args
 			args.Mode, args.Direction = action.Mode, action.Direction
 			if action.HasQuery {
-				args.Query = uiText(action.Query)
+				args.Query = cmdexec.Text(action.Query)
 			}
 			if action.HasLine {
 				args.Line = action.Line
-				args.present = map[string]bool{"line": true}
+				args.Present = map[string]bool{"line": true}
 			}
 			switch action.Option {
 			case "":
 			case "caseSensitive":
-				args.CaseSensitive = uiBool(action.Enabled)
+				args.CaseSensitive = cmdexec.Bool(action.Enabled)
 			case "wholeWord":
-				args.WholeWord = uiBool(action.Enabled)
+				args.WholeWord = cmdexec.Bool(action.Enabled)
 			case "regexp":
-				args.Regexp = uiBool(action.Enabled)
+				args.Regexp = cmdexec.Bool(action.Enabled)
 			case "inSelection":
-				args.InSelection = uiBool(action.Enabled)
+				args.InSelection = cmdexec.Bool(action.Enabled)
 			default:
 				return fmt.Errorf("未知文件查找选项")
 			}
@@ -184,7 +185,7 @@ func (a *App) consumeFileBodyReport(f fileBodyFrame, report filebodyui.Report) e
 		if values.Disabled || values.Kind != "diff" || f.model.Options().Layout != 0 {
 			return fmt.Errorf("Diff 分隔线来源已变化")
 		}
-		r := a.invokeReadingPresentation(f.page, "layout.resize", "button", uiCommandArgs{Panel: "diff-sides", Value: strconv.FormatFloat(float64(report.DiffSplitPercent), 'f', -1, 32)})
+		r := a.invokeReadingPresentation(f.page, "layout.resize", "button", cmdexec.Args{Panel: "diff-sides", Value: strconv.FormatFloat(float64(report.DiffSplitPercent), 'f', -1, 32)})
 		if r.Error != nil {
 			return fmt.Errorf("%s", r.Error.Message)
 		}

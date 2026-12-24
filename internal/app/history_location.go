@@ -3,11 +3,12 @@ package app
 import (
 	"fmt"
 	"strings"
+	"xggit/internal/cmdexec"
 )
 
 // Page identifies the originating open page. The repository's main history is
 // the destination; explicit owners never activate a different repository.
-func (a *App) resolveHistoryLocation(args uiCommandArgs) (*historyLocationIntent, error) {
+func (a *App) resolveHistoryLocation(args cmdexec.Args) (*historyLocationIntent, error) {
 	if a.closing {
 		return nil, fmt.Errorf("应用正在关闭")
 	}
@@ -60,7 +61,7 @@ func sidebarLocationRow(r sideRow) bool {
 
 // Preserve sidebar.navigate as one request/record; a reference activation is a
 // typed location within that execution, rather than a nested public command.
-func (a *App) resolveSidebarLocation(args uiCommandArgs) (*historyLocationIntent, error) {
+func (a *App) resolveSidebarLocation(args cmdexec.Args) (*historyLocationIntent, error) {
 	if args.Direction != "activate" {
 		return nil, nil
 	}
@@ -80,7 +81,7 @@ func (a *App) resolveSidebarLocation(args uiCommandArgs) (*historyLocationIntent
 		if !sidebarLocationRow(r) || r.Kind == "tag" && !referenceHasHistory(s, r.Target) {
 			return nil, nil
 		}
-		v, err := a.resolveHistoryLocation(uiCommandArgs{Repository: s.repo.Identity(), Page: s.current().id, Target: r.Target})
+		v, err := a.resolveHistoryLocation(cmdexec.Args{Repository: s.repo.Identity(), Page: s.current().id, Target: r.Target})
 		if err == nil {
 			v.sideKey = key
 		}
@@ -89,7 +90,7 @@ func (a *App) resolveSidebarLocation(args uiCommandArgs) (*historyLocationIntent
 	return nil, fmt.Errorf("侧栏条目已不可见，请重新选择")
 }
 
-func (a *App) resolveSearchLocation(args uiCommandArgs) (*historyLocationIntent, error) {
+func (a *App) resolveSearchLocation(args cmdexec.Args) (*historyLocationIntent, error) {
 	if args.Mode != "" {
 		return nil, nil
 	}
@@ -108,7 +109,7 @@ func (a *App) resolveSearchLocation(args uiCommandArgs) (*historyLocationIntent,
 	if args.Query != nil {
 		text = *args.Query
 	}
-	v, err := a.resolveHistoryLocation(uiCommandArgs{Repository: a.repositoryCommandKey(s), Page: p.id, Target: text})
+	v, err := a.resolveHistoryLocation(cmdexec.Args{Repository: a.repositoryCommandKey(s), Page: p.id, Target: text})
 	if err == nil {
 		copy := args
 		v.searchInputs = &copy

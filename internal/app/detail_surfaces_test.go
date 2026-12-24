@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 )
 
@@ -178,7 +179,7 @@ func TestDetailNativeInfoPoseInstallSwitchAndSnapshotWithoutReplay(t *testing.T)
 		t.Fatal("new native info ignored install", q.infoReadingValue())
 	}
 	// Hiding and repainting the panel does not create another user root.
-	readRun(t, a, wait, "layout.panel", uiCommandArgs{Panel: "commit-info", Visible: uiBool(false)})
+	readRun(t, a, wait, "layout.panel", cmdexec.Args{Panel: "commit-info", Visible: cmdexec.Bool(false)})
 	tt.Frame()
 	before = len(a.commands.order)
 	tt.Frame()
@@ -231,7 +232,7 @@ func TestDetailPendingSelectionArchivesLatestPoseToOriginalDisplayedDocument(t *
 		t.Fatal("native info did not scroll")
 	}
 	old := p.detail.shown
-	r := selectHistory(t, a, p, uiCommandArgs{Mode: "replace", Commits: []string{p.commits[1].OID}})
+	r := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.commits[1].OID}})
 	if r.Status != "accepted" || displayedDetailPage(p) != p || !detailTargetPending(p) {
 		t.Fatal("fixture did not enter new-target placeholder")
 	}
@@ -262,7 +263,7 @@ func TestDetailFrozenMenuAndOldInfoPressRejectReplacedTarget(t *testing.T) {
 	if len(tt.Menu()) == 0 {
 		t.Fatal("missing real commit menu")
 	}
-	r := selectHistory(t, a, p, uiCommandArgs{Mode: "replace", Commits: []string{p.commits[1].OID}})
+	r := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.commits[1].OID}})
 	r = finishHistorySelection(t, a, queue, r)
 	if r.Status != "completed" {
 		t.Fatal(r.Status, r.Error)
@@ -316,7 +317,7 @@ func TestDetailNativeMenusPublishActualClipboardFavoriteAndParentTarget(t *testi
 	if bookmarkIndex(a.prefs.Stars[s.repo.Identity()], Bookmark{Kind: "commit", Target: p.commit.OID}) < 0 {
 		t.Fatal("favorite menu did not persist target", a.error)
 	}
-	readRun(t, a, wait, "layout.panel", uiCommandArgs{Panel: "commit-info", Visible: uiBool(true)})
+	readRun(t, a, wait, "layout.panel", cmdexec.Args{Panel: "commit-info", Visible: cmdexec.Bool(true)})
 	tt.Frame()
 	parent := p.commit.Parents[0]
 	if err := tt.Click("父提交 " + parent); err != nil {
@@ -390,15 +391,15 @@ func TestDetailInfoCloseUndoAndFailedCheckpointRetainFinalNativePose(t *testing.
 	a, p, wait := readingFixture(t)
 	s := a.current()
 	creationGit(t, p.repo.Path, "commit", "--allow-empty", "-m", strings.Repeat("long durable commit information\n", 160))
-	readRun(t, a, wait, "page.refresh", uiCommandArgs{})
-	readRun(t, a, wait, "history.search", uiCommandArgs{Kind: "message", Query: uiText("")})
-	readRun(t, a, wait, "history.select", uiCommandArgs{Mode: "replace", Commits: []string{p.repo.Head}})
-	readRun(t, a, wait, "results.open", uiCommandArgs{Page: p.id})
+	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
+	readRun(t, a, wait, "history.search", cmdexec.Args{Kind: "message", Query: cmdexec.Text("")})
+	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{p.repo.Head}})
+	readRun(t, a, wait, "results.open", cmdexec.Args{Page: p.id})
 	p = s.current()
 	if s.pages.Index() == 0 {
 		t.Fatal("missing closable result page")
 	}
-	readRun(t, a, wait, "layout.panel", uiCommandArgs{Panel: "commit-info", Visible: uiBool(true)})
+	readRun(t, a, wait, "layout.panel", cmdexec.Args{Panel: "commit-info", Visible: cmdexec.Bool(true)})
 	ensureUndoStorage(t, a)
 	tt := ui.NewTester(func(c *ui.Context) {
 		a.beginWorkspaceFrame()
@@ -446,8 +447,8 @@ func TestDetailInfoCloseUndoAndFailedCheckpointRetainFinalNativePose(t *testing.
 		t.Fatal(err)
 	}
 	id := p.id
-	readRun(t, a, wait, "page.close", uiCommandArgs{Page: id})
-	readRun(t, a, wait, "history.undo", uiCommandArgs{})
+	readRun(t, a, wait, "page.close", cmdexec.Args{Page: id})
+	readRun(t, a, wait, "history.undo", cmdexec.Args{})
 	p = s.current()
 	if p.id != id || !p.infoOpen {
 		t.Fatal("Undo did not restore page info")
@@ -466,7 +467,7 @@ func TestDetailInfoCloseUndoAndFailedCheckpointRetainFinalNativePose(t *testing.
 	s.pages.Replace(s.pages.Index(), q)
 	queue := fileSelectionQueue(a)
 	tt.Frame()
-	for q.historyJob.busy || q.detailJob.busy || q.fileJob.busy {
+	for q.historyJob.Busy || q.detailJob.Busy || q.fileJob.Busy {
 		fileSelectionApply(t, queue)
 		tt.Frame()
 	}
@@ -499,9 +500,9 @@ func TestDetailNativeIdentityStashAndWorkingControlsShareSemanticImplementations
 	if r.CommandID != "identity.search" || r.Status != "completed" || identity == p || identity.query.Kind != "作者" || identity.query.Text != identityQuery(p.commit.Author, p.commit.Identity().Email) {
 		t.Fatal("identity menu did not apply original role/query", r.Status, r.Error, a.error)
 	}
-	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
 	creationStash(t, a, p)
-	readRun(t, a, wait, "stash.open", uiCommandArgs{Target: s.stashes[0].Name})
+	readRun(t, a, wait, "stash.open", cmdexec.Args{Target: s.stashes[0].Name})
 	tt.Frame()
 	stash := s.current()
 	if err := tt.Click("已暂存"); err != nil {
@@ -512,7 +513,7 @@ func TestDetailNativeIdentityStashAndWorkingControlsShareSemanticImplementations
 	if r.CommandID != "comparison.configure" || r.Status != "completed" || stash.stashPart != 1 || capturePage(stash).StashPart != 1 {
 		t.Fatal("native stash candidate did not become actual applied part", r.Status, r.Error, a.error)
 	}
-	readRun(t, a, wait, "workspace.open", uiCommandArgs{})
+	readRun(t, a, wait, "workspace.open", cmdexec.Args{})
 	tt.Frame()
 	working := s.current()
 	if err := tt.Click("未跟踪"); err != nil {

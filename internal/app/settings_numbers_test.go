@@ -4,6 +4,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"reflect"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/settingsui"
 	"xggit/internal/settingsview"
@@ -12,7 +13,7 @@ import (
 
 func TestSettingsNumberDefaultOwnershipAndPaintDoesNotPublish(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	auxiliaryRun(t, a, "settings.open", uiCommandArgs{})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
 	before := a.settingsNumbers()
 	roots := len(a.commands.order)
 	prefs := cmdkernel.Key(a.prefs)
@@ -29,7 +30,7 @@ func TestSettingsNumberDefaultOwnershipAndPaintDoesNotPublish(t *testing.T) {
 
 func TestSettingsGraphLaneSpacingDraftAndRestart(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	auxiliaryRun(t, a, "settings.open", uiCommandArgs{})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
 	if a.UIState().Layout.GraphLaneSpacing != 24 || a.settingsNumbers()["graphLaneSpacing"].Text != "24" {
 		t.Fatal("initial spacing differs from the previous built-in spacing")
 	}
@@ -45,13 +46,13 @@ func TestSettingsGraphLaneSpacingDraftAndRestart(t *testing.T) {
 	if state.Layout.GraphLaneSpacing != 24 || state.Drafts.Settings.GraphLaneSpacing != 40 {
 		t.Fatal("editing spacing modified applied settings or lost the draft")
 	}
-	auxiliaryRun(t, a, "settings.edit", uiCommandArgs{Fields: []commandFormField{{"graphLaneSpacing", "49"}}})
-	invalid := a.ExecuteUICommand(a.pageExportRequest("settings.apply", uiCommandArgs{}))
+	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "graphLaneSpacing", Value: "49"}}})
+	invalid := a.ExecuteUICommand(a.pageExportRequest("settings.apply", cmdexec.Args{}))
 	if a.settingsNumbers()["graphLaneSpacing"].Valid || invalid.Status != "rejected" || a.UIState().Layout.GraphLaneSpacing != 24 {
 		t.Fatal("out-of-range spacing was accepted", invalid)
 	}
-	auxiliaryRun(t, a, "settings.edit", uiCommandArgs{Fields: []commandFormField{{"graphLaneSpacing", "40"}}})
-	result := a.ExecuteUICommand(a.pageExportRequest("settings.apply", uiCommandArgs{}))
+	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "graphLaneSpacing", Value: "40"}}})
+	result := a.ExecuteUICommand(a.pageExportRequest("settings.apply", cmdexec.Args{}))
 	if result.Status != "completed" || a.UIState().Layout.GraphLaneSpacing != 40 {
 		t.Fatal("new spacing was not applied", result)
 	}
@@ -70,12 +71,12 @@ func TestSettingsGraphLaneSpacingDraftAndRestart(t *testing.T) {
 
 func TestSettingsNumberPendingNativeEditCannotCrossReopen(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	auxiliaryRun(t, a, "settings.open", uiCommandArgs{})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
 	reopen := false
 	tt := ui.NewTester(func(c *ui.Context) {
 		if reopen {
-			auxiliaryRun(t, a, "panel.close", uiCommandArgs{Panel: "settings"})
-			auxiliaryRun(t, a, "settings.open", uiCommandArgs{})
+			auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "settings"})
+			auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
 			reopen = false
 		}
 		renderSettingsNumberFixture(t, c, a, "fontSize")

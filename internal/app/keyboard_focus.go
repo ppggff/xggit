@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"strings"
+	"xggit/internal/cmdexec"
 )
 
 type keyboardRuntime struct {
@@ -43,7 +44,7 @@ func (a *App) workspacePanelOpen() bool {
 }
 
 func (a *App) otherWorkspacePanelOpen() bool {
-	return a.commands.library.open || a.versionFiles.Open || a.themeEditor.Open || a.ssh.Open || a.actionView.open || a.diagnostic.open || a.diagnostic.detailOpen || a.updates.open || a.about.open || a.messageOpen || a.repoBrowser.open || a.chooseJob.busy
+	return a.commands.library.open || a.versionFiles.Open || a.themeEditor.Open || a.ssh.Open || a.actionView.open || a.diagnostic.open || a.diagnostic.detailOpen || a.updates.open || a.about.open || a.messageOpen || a.repoBrowser.open || a.chooseJob.Busy
 }
 func pageFocusKey(p *page, name string) string { return "page/" + p.id + "/" + name }
 func (a *App) workspaceFocusKey(target string) (string, error) {
@@ -89,7 +90,7 @@ func (a *App) workspaceFocusKey(target string) (string, error) {
 			}
 			return pageFocusKey(p, "query"), nil
 		}
-		if p.searchReading.lines == nil || p.searchReading.job.busy || p.searchReading.job.err != "" {
+		if p.searchReading.lines == nil || p.searchReading.job.Busy || p.searchReading.job.Err != "" {
 			return "", fmt.Errorf("请先加载搜索上下文")
 		}
 		return pageFocusKey(p, "search-context"), nil
@@ -118,7 +119,7 @@ func (a *App) workspaceFocusKey(target string) (string, error) {
 		if hasHistory(p) && p.commit.OID == "" {
 			return "", fmt.Errorf("请先选择提交")
 		}
-		if p.fileJob.busy || p.loadingSnapshot || p.largeFile || p.module != nil || len(p.files) == 0 || p.fileJob.err != "" {
+		if p.fileJob.Busy || p.loadingSnapshot || p.largeFile || p.module != nil || len(p.files) == 0 || p.fileJob.Err != "" {
 			return "", fmt.Errorf("请先打开文本内容")
 		}
 		if p.preview == 0 && p.hasDiff() {
@@ -207,7 +208,7 @@ func sidebarCursorIndex(rows []sideRow, key string) int {
 	}
 	return 0
 }
-func (a *App) validateSidebarNavigation(args uiCommandArgs) error {
+func (a *App) validateSidebarNavigation(args cmdexec.Args) error {
 	if a.workspaceModalOpen() {
 		return fmt.Errorf("请先关闭当前面板")
 	}

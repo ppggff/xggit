@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/updatesui"
 	"xggit/internal/updatesview"
 )
@@ -29,7 +30,7 @@ func TestAboutPanelUsesInstalledNotesAndStableLinkCommands(t *testing.T) {
 				t.Fatal("native About menu is missing its localized command entry")
 			}
 			installSettingsViewFixture(a)
-			openTestPanel(t, a, "app.about", uiCommandArgs{})
+			openTestPanel(t, a, "app.about", cmdexec.Args{})
 			if !a.UIState().Panels.Settings {
 				t.Fatal("opening About discarded the settings draft")
 			}
@@ -78,11 +79,11 @@ func TestAboutPanelUsesInstalledNotesAndStableLinkCommands(t *testing.T) {
 			if !slices.Equal(opened, want) {
 				t.Fatal("unexpected browser destinations", opened)
 			}
-			if r := openTestPanel(t, a, "panel.close", uiCommandArgs{Panel: "about"}); a.UIState().Panels.About || !a.UIState().Panels.Settings {
+			if r := openTestPanel(t, a, "panel.close", cmdexec.Args{Panel: "about"}); a.UIState().Panels.About || !a.UIState().Panels.Settings {
 				t.Fatal("closing About disturbed the underlying panel", r)
 			}
-			openTestPanel(t, a, "app.about", uiCommandArgs{})
-			if state := a.UIState(); !state.Panels.About || state.About.Token == old.Token || a.updates.open || a.updates.job.busy {
+			openTestPanel(t, a, "app.about", cmdexec.Args{})
+			if state := a.UIState(); !state.Panels.About || state.About.Token == old.Token || a.updates.open || a.updates.job.Busy {
 				t.Fatal("reopening About reused an old session or touched the updater", state.About)
 			}
 			a.consumeAboutActions(oldFrame, []updatesui.Action{{Kind: updatesview.OpenProject, Scene: old.Scene, Token: old.Token, Key: "repository", Source: "link"}})
@@ -106,7 +107,7 @@ func TestAboutPanelUsesInstalledNotesAndStableLinkCommands(t *testing.T) {
 func TestAboutShowsVersionAndLinksWithoutBundledNotes(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	a.prefs.Language = "en"
-	openTestPanel(t, a, "app.about", uiCommandArgs{})
+	openTestPanel(t, a, "app.about", cmdexec.Args{})
 	tt := ui.NewTester(a.aboutView, 900, 600)
 	if a.UIState().About.HasReleaseNotes || !tt.HasText("This build has no bundled release notes.") || !tt.HasText("All releases") {
 		t.Fatal("missing notes made About unavailable", tt.Texts())

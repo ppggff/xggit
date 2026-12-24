@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"xggit/internal/catalogstate"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/repocatalog"
 )
@@ -45,10 +46,10 @@ func (a *App) catalogPanelDisabled(id string) string {
 	if a.catalog.store == nil || a.catalog.err != "" {
 		return "仓库目录不可用"
 	}
-	if id != "catalog.filter" && a.catalog.job.busy {
+	if id != "catalog.filter" && a.catalog.job.Busy {
 		return "请等待仓库验证结束，或关闭管理窗口取消"
 	}
-	if id != "catalog.filter" && (a.openJob.busy || len(a.openQueue) > 0) {
+	if id != "catalog.filter" && (a.openJob.Busy || len(a.openQueue) > 0) {
 		return "请等待仓库读取结束"
 	}
 	return ""
@@ -94,7 +95,7 @@ func catalogPanelFact(state catalogstate.State, drafts map[string]*catalogDraft,
 		Profiles map[string]*profileDraft
 	}{state, drafts, profiles})}
 }
-func (a *App) resolveCatalogPanel(id string, args uiCommandArgs) (*auxiliaryIntent, error) {
+func (a *App) resolveCatalogPanel(id string, args cmdexec.Args) (*auxiliaryIntent, error) {
 	if reason := a.catalogPanelDisabled(id); reason != "" && !(id == "catalog.open" && args.Visible != nil && !*args.Visible && !a.closing) {
 		return nil, fmt.Errorf("%s", reason)
 	}
@@ -132,7 +133,7 @@ func (a *App) resolveCatalogPanel(id string, args uiCommandArgs) (*auxiliaryInte
 		}
 	}
 	if args.Sort != "" {
-		if a.catalog.job.busy {
+		if a.catalog.job.Busy {
 			return nil, fmt.Errorf("请等待仓库验证结束")
 		}
 		if args.Sort != "recent" && args.Sort != "name" && args.Sort != "custom" {
@@ -143,7 +144,7 @@ func (a *App) resolveCatalogPanel(id string, args uiCommandArgs) (*auxiliaryInte
 	if err != nil {
 		return nil, err
 	}
-	v := &catalogPanelIntent{id: id, key: a.catalogPanelKey(), before: a.catalog.panel.State, after: plan.After, drafts: cloneCatalogDrafts(a.catalog.panel.Drafts), profiles: cloneProfileDrafts(a.catalog.panel.ProfileDrafts), storeBefore: c, sort: args.Sort, persistSort: args.Sort != "" && args.Sort != c.Sort, epoch: a.catalog.panelEpoch, jobGeneration: a.catalog.job.seq}
+	v := &catalogPanelIntent{id: id, key: a.catalogPanelKey(), before: a.catalog.panel.State, after: plan.After, drafts: cloneCatalogDrafts(a.catalog.panel.Drafts), profiles: cloneProfileDrafts(a.catalog.panel.ProfileDrafts), storeBefore: c, sort: args.Sort, persistSort: args.Sort != "" && args.Sort != c.Sort, epoch: a.catalog.panelEpoch, jobGeneration: a.catalog.job.Seq}
 	if id == "catalog.select" || id == "catalog.open" && in.Visible {
 		raw := v.after.Selected
 		if id == "catalog.select" {
@@ -180,7 +181,7 @@ func (a *App) resolveCatalogPanel(id string, args uiCommandArgs) (*auxiliaryInte
 		d := a.profileDraftValue(kind, target)
 		v.profiles[profileKey(kind, target)] = &d
 	}
-	v.stopJob = id == "catalog.open" && !in.Visible && a.catalog.fromPanel && a.catalog.job.busy
+	v.stopJob = id == "catalog.open" && !in.Visible && a.catalog.fromPanel && a.catalog.job.Busy
 	before := catalogPanelFact(v.before, a.catalog.panel.Drafts, a.catalog.panel.ProfileDrafts, v.epoch)
 	after := catalogPanelFact(v.after, v.drafts, v.profiles, v.epoch)
 	if before.Key != after.Key {
@@ -203,8 +204,8 @@ func (a *App) resolveCatalogPanel(id string, args uiCommandArgs) (*auxiliaryInte
 	}
 	return out, nil
 }
-func (a *App) applyCatalogPanel(e *uiCommandExecution, v *catalogPanelIntent) error {
-	if a.closing || a.catalogPanelKey() != v.key || a.catalog.job.seq != v.jobGeneration {
+func (a *App) applyCatalogPanel(e *cmdexec.Execution, v *catalogPanelIntent) error {
+	if a.closing || a.catalogPanelKey() != v.key || a.catalog.job.Seq != v.jobGeneration {
 		return fmt.Errorf("仓库管理状态已变化，请重新查询")
 	}
 	effects := []cmdkernel.Effect{}
@@ -238,7 +239,7 @@ func (a *App) applyCatalogPanel(e *uiCommandExecution, v *catalogPanelIntent) er
 		effects = append(effects, cmdkernel.Effect{Kind: "task.cancel.requested", Before: cmdkernel.Target{Facts: cmdkernel.Facts{taskFact.Of(&before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{taskFact.Of(&after)}}})
 	}
 	if len(effects) > 0 {
-		if err := e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, effects, func() cmdkernel.StateToken {
+		if err := e.Kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, effects, func() cmdkernel.StateToken {
 			a.installCatalogPanelPlan(v)
 			if focusCatalog {
 				a.managementSection = "catalog"
@@ -269,8 +270,8 @@ func (a *App) installCatalogPanelPlan(v *catalogPanelIntent) {
 	a.installCatalogInputRenames(v.renames)
 }
 func (a *App) releaseCatalogPanelTask(v *catalogPanelIntent) {
-	if v != nil && v.stopJob && a.catalog.job.seq == v.jobGeneration {
-		a.catalog.job.stop()
+	if v != nil && v.stopJob && a.catalog.job.Seq == v.jobGeneration {
+		a.catalog.job.Stop()
 	}
 }
 func (a *App) installCatalogInputRenames(renames []catalogInputRename) {

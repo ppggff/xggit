@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/workspacenav"
 )
 
@@ -25,7 +26,7 @@ func TestSidebarRealSSHStateLeafAndOwnedCancellation(t *testing.T) {
 			a.bindingFactory.Close()
 		}
 	})
-	run := func(id string, args uiCommandArgs) UICommandResult {
+	run := func(id string, args cmdexec.Args) cmdexec.Result {
 		t.Helper()
 		r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest(id, args)))
 		if r.Status != "completed" {
@@ -33,7 +34,7 @@ func TestSidebarRealSSHStateLeafAndOwnedCancellation(t *testing.T) {
 		}
 		return r
 	}
-	run("repo.ssh.open", uiCommandArgs{Host: f.Host, Path: f.Repo, Git: dir + "/git", Adapter: "ssh-native"})
+	run("repo.ssh.open", cmdexec.Args{Host: f.Host, Path: f.Repo, Git: dir + "/git", Adapter: "ssh-native"})
 	s, p := a.current(), a.current().current()
 	if len(p.commits) != 2 {
 		t.Fatal("incomplete actual remote history")
@@ -41,13 +42,13 @@ func TestSidebarRealSSHStateLeafAndOwnedCancellation(t *testing.T) {
 	// In-memory sidebar state needs neither a Git binding nor a live executable.
 	f.remote(t, "printf fail > "+owned+"/mode")
 	before := len(a.commands.order)
-	expanded := run("tree.expand", uiCommandArgs{Tree: "sidebar", Repository: s.repo.Identity(), Expanded: uiBool(true), ProjectionToken: a.sidebarProjectionToken(s)})
+	expanded := run("tree.expand", cmdexec.Args{Tree: "sidebar", Repository: s.repo.Identity(), Expanded: cmdexec.Bool(true), ProjectionToken: a.sidebarProjectionToken(s)})
 	if len(expanded.Tasks) != 0 || len(presentationFacts(expanded, "sidebar.expansion.applied")) != 1 || len(a.commands.order) != before+1 {
 		t.Fatal("sidebar expansion started unrelated roots/reads")
 	}
 	f.remote(t, "printf normal > "+owned+"/mode")
 	target := p.commits[len(p.commits)-1].OID
-	run("favorite.set", uiCommandArgs{Kind: "commit", Target: target, Name: "owned remote old commit", Enabled: uiBool(true)})
+	run("favorite.set", cmdexec.Args{Kind: "commit", Target: target, Name: "owned remote old commit", Enabled: cmdexec.Bool(true)})
 	key := ""
 	for _, row := range a.sideRows(s) {
 		if row.Group == "收藏" && row.Kind == "commit" && row.Target == target {
@@ -58,7 +59,7 @@ func TestSidebarRealSSHStateLeafAndOwnedCancellation(t *testing.T) {
 		t.Fatal("original remote leaf missing")
 	}
 	count := len(a.commands.order)
-	result := a.ExecuteUICommand(a.pageExportRequest("sidebar.navigate", uiCommandArgs{Direction: "activate", Target: key, Repository: s.repo.Identity(), ProjectionToken: a.sidebarProjectionToken(s)}))
+	result := a.ExecuteUICommand(a.pageExportRequest("sidebar.navigate", cmdexec.Args{Direction: "activate", Target: key, Repository: s.repo.Identity(), ProjectionToken: a.sidebarProjectionToken(s)}))
 	result = waitReadLifecycle(t, a, q, result)
 	if result.Status != "completed" || p.commit.OID != target || s.current().sidebar.Cursor() != key || len(a.commands.order) != count+1 || len(presentationFacts(result, "sidebar.cursor.applied")) != 1 || len(result.Tasks) == 0 {
 		t.Fatal("remote leaf did not use one formal execution", result.Status, result.Error)
@@ -69,9 +70,9 @@ func TestSidebarRealSSHStateLeafAndOwnedCancellation(t *testing.T) {
 		}
 	}
 	// A second actual leaf read must be canceled through its original task.
-	run("history.locate", uiCommandArgs{Target: s.repo.Head})
+	run("history.locate", cmdexec.Args{Target: s.repo.Head})
 	f.remote(t, "printf slow > "+owned+"/mode")
-	pending := a.ExecuteUICommand(a.pageExportRequest("sidebar.navigate", uiCommandArgs{Direction: "activate", Target: key, ProjectionToken: a.sidebarProjectionToken(s)}))
+	pending := a.ExecuteUICommand(a.pageExportRequest("sidebar.navigate", cmdexec.Args{Direction: "activate", Target: key, ProjectionToken: a.sidebarProjectionToken(s)}))
 	if pending.Status != "accepted" {
 		t.Fatal("no owned remote leaf task", pending.Status, pending.Error)
 	}
@@ -89,7 +90,7 @@ func TestSidebarRealSSHStateLeafAndOwnedCancellation(t *testing.T) {
 	}
 	found := false
 	for _, ref := range a.commandJobRefs() {
-		if ref.job.command != nil && ref.job.command.execution.result.RequestID == pending.RequestID {
+		if ref.job.Command != nil && ref.job.Command.Execution.Result.RequestID == pending.RequestID {
 			run("task.cancel", a.cancelArguments(ref))
 			found = true
 			break

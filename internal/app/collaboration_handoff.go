@@ -167,13 +167,13 @@ func (a *App) allowCommentPublication(s *session, p *page) bool {
 	if err := a.handoffCollaborationInput(s, p); err != nil {
 		a.error = err.Error()
 		if task := a.commands.activeTask; task != nil {
-			if task.slot != nil {
-				task.slot.result = "input_blocked"
-				task.slot.completed = false
+			if task.Slot != nil {
+				task.Slot.Result = "input_blocked"
+				task.Slot.Completed = false
 			}
 		}
 		if e := a.commands.active; e != nil {
-			e.fail("input_blocked", err.Error())
+			e.Fail("input_blocked", err.Error())
 		}
 		return false
 	}

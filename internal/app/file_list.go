@@ -34,7 +34,7 @@ func (a *App) displayedFiles(s *session, p *page) fileList {
 	list := p.fileList()
 	if detailTargetPending(p) {
 		list.selected = ""
-	} else if p.fileJob.busy {
+	} else if p.fileJob.Busy {
 		if request := a.fileRequestState(s, p); request != nil && request.Status == "accepted" {
 			list.selected = request.Path
 		} else if p.detail.next.path != "" {

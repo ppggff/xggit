@@ -17,8 +17,8 @@ func collapseFileTree(p *page) {
 	if p.filterTreeActive {
 		p.filterTreeOpen = nil
 	}
-	if p.treeJob.busy && (!p.directoryReadFull || p.expandAllPending) {
-		p.treeJob.stop()
+	if p.treeJob.Busy && (!p.directoryReadFull || p.expandAllPending) {
+		p.treeJob.Stop()
 		p.directoryLoading = ""
 	}
 	p.expandAllPending = false

@@ -5,37 +5,37 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
-	"reflect"
 	"strings"
 	"sync"
 	"testing"
+	"xggit/internal/cmdexec"
 )
 
-func benchmarkCommandValues() []uiCommandArgs {
-	return []uiCommandArgs{
+func benchmarkCommandValues() []cmdexec.Args {
+	return []cmdexec.Args{
 		{},
 		{Repository: "repo", Page: "page001", Target: "history", Path: "src/internal/history.go"},
-		{Visible: uiBool(false), CaseSensitive: uiBool(true), Query: uiText("a<&>🧪\u2028\xff"), Enabled: uiBool(false), Mode: "both"},
-		{Folds: "a", Fields: []commandFormField{{Name: "name", Value: "<value>"}, {Name: "path", Value: "/a"}}, Commits: []string{strings.Repeat("a", 40), strings.Repeat("f", 64)}, Ranges: []historySelectionRange{{First: "first", Last: "last"}}, TreeChanges: []directoryChange{{Target: "ab", Expanded: true}}},
-		{present: map[string]bool{"line": true}, Repository: "R", Page: "document"},
-		{Line: "21", present: map[string]bool{"line": true}, Query: uiText(""), RequestID: "A"},
+		{Visible: cmdexec.Bool(false), CaseSensitive: cmdexec.Bool(true), Query: cmdexec.Text("a<&>🧪\u2028\xff"), Enabled: cmdexec.Bool(false), Mode: "both"},
+		{Folds: "a", Fields: []cmdexec.FormField{{Name: "name", Value: "<value>"}, {Name: "path", Value: "/a"}}, Commits: []string{strings.Repeat("a", 40), strings.Repeat("f", 64)}, Ranges: []cmdexec.SelectionRange{{First: "first", Last: "last"}}, TreeChanges: []cmdexec.DirectoryChange{{Target: "ab", Expanded: true}}},
+		{Present: map[string]bool{"line": true}, Repository: "R", Page: "document"},
+		{Line: "21", Present: map[string]bool{"line": true}, Query: cmdexec.Text(""), RequestID: "A"},
 	}
 }
 func TestSerializedCommandArgsAreDetached(t *testing.T) {
 	values := benchmarkCommandValues()
 	var keep [][]byte
 	for _, v := range values {
-		keep = append(keep, commandArguments(v))
+		keep = append(keep, cmdexec.EncodeArgs(v))
 	}
-	check := func(i int, v uiCommandArgs) {
-		data, key := controlArguments(v)
+	check := func(i int, v cmdexec.Args) {
+		data, key := cmdexec.EncodeControlArgs(v)
 		original, _ := json.Marshal(v)
 		wire := original
-		if v.Line == "" && v.present["line"] {
+		if v.Line == "" && v.Present["line"] {
 			wire, _ = json.Marshal(struct {
-				uiCommandArgs
+				cmdexec.Args
 				Line string `json:"line"`
-			}{uiCommandArgs: v})
+			}{Args: v})
 		}
 		if !bytes.Equal(data, wire) || key != fmt.Sprintf("%x", sha256.Sum256(original)) || !bytes.Equal(keep[i], wire) {
 			t.Errorf("command %d changed bytes or key", i)
@@ -65,7 +65,7 @@ func BenchmarkFrameCommandEncoding(b *testing.B) {
 			v := values[i]
 			b.ReportAllocs()
 			for b.Loop() {
-				data, key := controlArguments(v)
+				data, key := cmdexec.EncodeControlArgs(v)
 				if len(data) == 0 || len(key) != 64 {
 					b.Fatal("empty output")
 				}
@@ -85,57 +85,4 @@ func BenchmarkFrameCommandEncoding(b *testing.B) {
 			}
 		}
 	})
-}
-
-func TestCommandArgumentEncodingPreservesEveryField(t *testing.T) {
-	var args uiCommandArgs
-	value := reflect.ValueOf(&args).Elem()
-	for i := 0; i < value.NumField(); i++ {
-		field := value.Field(i)
-		if !field.CanSet() {
-			continue
-		}
-		switch field.Kind() {
-		case reflect.String:
-			field.SetString("field<&>\u2028\xff")
-		case reflect.Pointer:
-			field.Set(reflect.New(field.Type().Elem()))
-		case reflect.Slice:
-			field.Set(reflect.MakeSlice(field.Type(), 1, 1))
-		default:
-			t.Fatal("new field needs a sample", value.Type().Field(i).Name)
-		}
-	}
-	args.automaticUpdate = true
-	args.domainRaw = json.RawMessage(`{"private":true}`)
-	args.present = map[string]bool{"line": true}
-	for _, line := range []string{"42", ""} {
-		args.Line = line
-		wire, err := json.Marshal(&args)
-		if err != nil {
-			t.Fatal(err)
-		}
-		keyInput, err := json.Marshal(args)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if line == "" {
-			wire, err = json.Marshal(struct {
-				uiCommandArgs
-				Line string `json:"line"`
-			}{uiCommandArgs: args})
-			if err != nil {
-				t.Fatal(err)
-			}
-		}
-		data, key := controlArguments(args)
-		if !bytes.Equal(data, wire) || !bytes.Equal(commandArguments(args), wire) || key != fmt.Sprintf("%x", sha256.Sum256(keyInput)) {
-			t.Fatal("typed command and control differ from the original encoding")
-		}
-	}
-	buf := argumentBuffers.Get().(*commandArgumentBuffer)
-	if !reflect.ValueOf(*buf).IsZero() {
-		t.Fatal("argument pool retained a request")
-	}
-	argumentBuffers.Put(buf)
 }

@@ -36,6 +36,7 @@ flowchart TD
 | Git 读取 | `gitread` | 通过已绑定的执行环境只读访问本地或 SSH 仓库 |
 | 读取准备 | `historyread`、`detailread`、`searchread`、`blameread`、`sourceread`、`workingcommentread` | 把 Git 数据整理成页面、CLI 或评论需要的结果，不依赖 `app` |
 | 命令内核 | `cmdkernel` | 命令的执行、任务、守卫、提交和回执，只在 UI 线程上修改 |
+| 命令执行 | `cmdexec` | 一次命令执行携带的内容：参数、准备好的目标、任务槽、任务和结果。只依赖 `cmdkernel` 和 `gitread` |
 | 显示值 | `*view`、`historyrow` | 与宿主状态分离的显示数据 |
 | 原生组件 | `*ui`、`stdwidgets`、`stdreader`、`viewui` | 绘制、布局和临时手势，向宿主报告用户意图 |
 | 语义动作 | `historycommand`、`filetreecommand`、`navigationcommand`、`searchcommand`、`keyboardcommand` | 组件可以提出的有限动作，由宿主解析成稳定命令 |
@@ -56,7 +57,7 @@ flowchart TD
 
 其余小包的职责见各自的包注释。`app` 仍是最大的包。
 
-命令内核在 `cmdkernel`：执行和任务的登记与结算、目标守卫、提交时的核对、回执，以及取消策略。它不依赖 `app`，也不认识按钮、页面和任务槽，这些由 `app` 接上。回执的目标只有各功能共用的字段（归属、路径、版本、提交等），各功能报告的事实由功能自己登记：`cmdkernel.NewFact` 给出事实的类型、JSON 名字和位置，`xFact.In(target)` 读取，`xFact.Of(v)` 写入。名字和位置属于对外格式，登记后不能改。内核不依赖任何功能的包。
+命令内核在 `cmdkernel`：执行和任务的登记与结算、目标守卫、提交时的核对、回执，以及取消策略。它不依赖 `app`，也不认识按钮、页面和任务槽，这些由 `app` 接上。`cmdexec` 在它之上一层，放一次执行（`Execution`）、它的任务（`Task`）、任务所在的槽（`Slot`）、参数（`Args`）和结果（`Result`），同样不认识任何功能，功能包和 `app` 都可以使用它。启动任务、安装结果和发布仍由 `app` 完成。回执的目标只有各功能共用的字段（归属、路径、版本、提交等），各功能报告的事实由功能自己登记：`cmdkernel.NewFact` 给出事实的类型、JSON 名字和位置，`xFact.In(target)` 读取，`xFact.Of(v)` 写入。名字和位置属于对外格式，登记后不能改。内核不依赖任何功能的包。
 
 目前功能包不直接用内核。功能包用小接口声明需要的应用事实、任务启动和提交，由 `app` 的适配器接到任务槽和内核，构造守卫、效果和状态令牌。功能包不导入 `app` 或界面包，状态字段不导出，只有 `app` 可以导入它。目前更新检查、安装和恢复工具定位按这种方式放在 `updatecontrol`，适配器在 `internal/app/update_commands.go`、`update_install_commands.go` 和 `update_recovery_commands.go`。更新的取消命令和启动后的健康确认仍在 `app`。
 
@@ -84,13 +85,13 @@ flowchart LR
 4. **任务**。`runTask`（`internal/app/app.go`）替换同一任务槽中的旧任务，固定 Git 绑定，在后台读取。`completeTask` 回到 UI 线程，按任务代次和目标守卫丢弃过期结果。取消策略有两种：读取被取消后丢弃结果，事务类任务以实际返回的结果为准。
 5. **发布**。`Commit`（`internal/cmdkernel/execution.go`）核对来源、仓库、工作树、页面实例和请求代次，以及效果是否在结果合同内，再一次性替换状态并留下回执。
 
-命令的参数有两种写法。多数命令共用 `uiCommandArgs`。较新的命令用 `requestCommandRoute`（`internal/app/command_domain_route.go`）声明自己的请求类型，注册时核对它与公开参数是否一致。`uiCommandExecution` 不写死任何功能：准备好的目标放在 `intent`，执行过程中由协调代码附加的值（操作记录、面板协调、撤销和导航投影等）按类型各存一份。每个功能在自己的类型旁提供一个取值函数，例如 `lifecycleOf(e)`，除读取外不做别的事，附加和取下只允许在登记过的几处。需要后台读取的目标可以实现 `guardedIntent`。页面经任务可以引用到 `uiCommandExecution`，因此它和组合命令的运行记录都不引用 `App`。
+命令的参数有两种写法。多数命令共用 `cmdexec.Args`。较新的命令用 `requestCommandRoute`（`internal/app/command_domain_route.go`）声明自己的请求类型，注册时核对它与公开参数是否一致。`cmdexec.Execution` 不写死任何功能：准备好的目标放在 `Intent`，执行过程中由协调代码附加的值（操作记录、面板协调、撤销和导航投影等）按类型各存一份。每个功能在自己的类型旁提供一个取值函数，例如 `lifecycleOf(e)`，除读取外不做别的事，附加和取下只允许在登记过的几处。需要后台读取的目标可以实现 `guardedIntent`。读取结果用 `executionResult`，它在通用结果上补充组合命令的进度。页面经任务可以引用到执行，因此附加在执行上的值和组合命令的运行记录都不引用 `App`。
 
 用户自定义的组合命令逐步调用同一入口，每一步有自己的执行身份。恢复工作区只安装保存的状态，不重放命令。
 
 CLI 请求先由 `automation` 校验，再由 `App.queryAutomation` 分发。读取可变状态的部分切回 UI 线程，Git 读取使用独立的查询快照。
 
-当前全部命令见自动生成的[命令合同](command-contracts.md)。入口、分派和写入位置由 `internal/commandaudit` 检查，人工审查的原因保存在 `reviews.json`。规则适用于 `app`、`internal/cmdkernel` 和 `internal/feature/` 下的功能包，范围由 `appsource.Owns` 决定。
+当前全部命令见自动生成的[命令合同](command-contracts.md)。入口、分派和写入位置由 `internal/commandaudit` 检查，人工审查的原因保存在 `reviews.json`。规则适用于 `app`、`internal/cmdkernel`、`internal/cmdexec` 和 `internal/feature/` 下的功能包，范围由 `appsource.Owns` 决定。
 
 ## 状态归属
 
@@ -100,7 +101,7 @@ CLI 请求先由 `automation` 校验，再由 `App.queryAutomation` 分发。读
 | 仓库 | `session` | Git 仓库、引用、工作树、打开的页面、访问轨迹、撤销记录 | 可恢复部分写入工作区快照 |
 | 页面 | `page` | 查询条件、列表、选择、面板布局和各任务槽 | 可恢复部分写入工作区快照 |
 | 当前文件 | `page` 内的 `readingSession` | 阅读目标、已安装的正文、侧别和位置 | 目标和位置随页面保存，正文重新读取 |
-| 运行时 | `job`、`uiCommandExecution`、各 `*Mount` | 任务、命令执行、组件挂载和令牌 | 不保存。组合命令的运行记录和命令面板的表单例外，随工作区快照保存，恢复后不续跑 |
+| 运行时 | `cmdexec.Slot`、`cmdexec.Execution`、各 `*Mount` | 任务、命令执行、组件挂载和令牌 | 不保存。组合命令的运行记录和命令面板的表单例外，随工作区快照保存，恢复后不续跑 |
 
 文件列表的显示选项是 `page.fileOptions` 一个值（`filelist.Options`）。命令准备好 `filelist.Change`，发布时应用到当前选项得到新值，回执的前后描述和安装使用同一对值。状态令牌直接包含该值，它的 JSON 编码必须覆盖每个字段。存档仍使用原来的平铺字段名。
 

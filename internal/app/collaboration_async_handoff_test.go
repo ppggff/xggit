@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 )
@@ -19,7 +20,7 @@ func TestCollaborationFileCompletionProtectsLateInput(t *testing.T) {
 			}
 			t.Run(route+"/"+name, func(t *testing.T) {
 				a, p, wait := collaborationFixture(t)
-				readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
+				readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
 				anchor, err := collaborationLineAnchor(p, "new", 1, 1)
 				if err != nil {
 					t.Fatal(err)
@@ -42,18 +43,18 @@ func TestCollaborationFileCompletionProtectsLateInput(t *testing.T) {
 				tt.Type("saved")
 				draftID := p.id + "/" + p.collaboration.Editing
 				q := fileSelectionQueue(a)
-				args := uiCommandArgs{Page: p.id, Path: "README.md"}
+				args := cmdexec.Args{Page: p.id, Path: "README.md"}
 				if route == "detail.mode" {
-					args = uiCommandArgs{Page: p.id, Mode: "tree"}
+					args = cmdexec.Args{Page: p.id, Mode: "tree"}
 				}
 				if route == "file.side" {
-					args = uiCommandArgs{Page: p.id, Side: "old"}
+					args = cmdexec.Args{Page: p.id, Side: "old"}
 				}
 				if route == "history.select" {
-					p.detailJob.result = "input_blocked"
-					args = uiCommandArgs{Page: p.id, Mode: "replace", Commits: []string{p.commit.OID}}
+					p.detailJob.Result = "input_blocked"
+					args = cmdexec.Args{Page: p.id, Mode: "replace", Commits: []string{p.commit.OID}}
 				}
-				result := a.ExecuteUICommand(a.pageCommandRequest(route, string(commandArguments(args))))
+				result := a.ExecuteUICommand(a.pageCommandRequest(route, string(cmdexec.EncodeArgs(args))))
 				if result.Status != "accepted" {
 					t.Fatal(result)
 				}
@@ -79,7 +80,7 @@ func TestCollaborationFileCompletionProtectsLateInput(t *testing.T) {
 					if a.collaboration.store.Snapshot().Drafts[draftID].Body != "saved confirmed" {
 						t.Fatal("editor no longer usable")
 					}
-					retry := a.ExecuteUICommand(a.pageCommandRequest(route, string(commandArguments(args))))
+					retry := a.ExecuteUICommand(a.pageCommandRequest(route, string(cmdexec.EncodeArgs(args))))
 					retry = waitReadLifecycle(t, a, q, retry)
 					if retry.Status != "completed" {
 						t.Fatal("retry failed", retry.Error)
@@ -102,12 +103,12 @@ func TestCollaborationAsyncPagePublication(t *testing.T) {
 			t.Run(fmt.Sprintf("%s/%v", route, composing), func(t *testing.T) {
 				a, p, wait := collaborationFixture(t)
 				s := a.current()
-				args := uiCommandArgs{Page: p.id}
+				args := cmdexec.Args{Page: p.id}
 				if route == "navigation.recent.open" {
-					readRun(t, a, wait, "code.search", uiCommandArgs{Query: uiText("new")})
+					readRun(t, a, wait, "code.search", cmdexec.Args{Query: cmdexec.Text("new")})
 					visit := rememberRecentPage(t, a, a.current().current())
 					closePageForTest(t, a, s)
-					args = uiCommandArgs{Target: recentPageID(visit)}
+					args = cmdexec.Args{Target: recentPageID(visit)}
 				} else if route == "stash.open" {
 					creationStash(t, a, p)
 					args.Target = s.stashes[0].Name
@@ -139,7 +140,7 @@ func TestCollaborationAsyncPagePublication(t *testing.T) {
 				tt.Type("saved")
 				draftID := p.id + "/" + p.collaboration.Editing
 				q := fileSelectionQueue(a)
-				result := a.ExecuteUICommand(a.pageCommandRequest(route, string(commandArguments(args))))
+				result := a.ExecuteUICommand(a.pageCommandRequest(route, string(cmdexec.EncodeArgs(args))))
 				if result.Status != "accepted" {
 					t.Fatal(result.Error)
 				}
@@ -168,7 +169,7 @@ func TestCollaborationAsyncPagePublication(t *testing.T) {
 
 func TestCollaborationAsyncSaveFailureAndRetry(t *testing.T) {
 	a, p, wait := collaborationFixture(t)
-	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
+	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
 	anchor, err := collaborationLineAnchor(p, "new", 1, 1)
 	if err != nil {
 		t.Fatal(err)
@@ -191,7 +192,7 @@ func TestCollaborationAsyncSaveFailureAndRetry(t *testing.T) {
 	tt.Type("saved")
 	draftID := p.id + "/" + p.collaboration.Editing
 	q := fileSelectionQueue(a)
-	result := a.ExecuteUICommand(a.pageCommandRequest("file.select", string(commandArguments(uiCommandArgs{Page: p.id, Path: "README.md"}))))
+	result := a.ExecuteUICommand(a.pageCommandRequest("file.select", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id, Path: "README.md"}))))
 	path := filepath.Join(filepath.Dir(prefPath()), "collaboration.json")
 	backup := path + ".old"
 	if err := os.Rename(path, backup); err != nil {
@@ -210,7 +211,7 @@ func TestCollaborationAsyncSaveFailureAndRetry(t *testing.T) {
 	hook = func() { fileSelectionApply(t, q) }
 	tt.Type(" late")
 	done, _ := a.UICommandResult(result.RequestID)
-	if done.Status != "failed" || p.currentPath != "other.txt" || p.fileJob.completed || p.fileJob.result != "input_blocked" || a.collaboration.pending[draftID].Body != "saved late" {
+	if done.Status != "failed" || p.currentPath != "other.txt" || p.fileJob.Completed || p.fileJob.Result != "input_blocked" || a.collaboration.pending[draftID].Body != "saved late" {
 		t.Fatal("failed publication not preserved", done.Status, done.Error)
 	}
 	if err := os.Remove(path); err != nil {
@@ -224,7 +225,7 @@ func TestCollaborationAsyncSaveFailureAndRetry(t *testing.T) {
 	if err := tt.Click("重试保存草稿"); err != nil {
 		t.Fatal(err)
 	}
-	retry := a.ExecuteUICommand(a.pageCommandRequest("file.select", string(commandArguments(uiCommandArgs{Page: p.id, Path: "other.txt"}))))
+	retry := a.ExecuteUICommand(a.pageCommandRequest("file.select", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id, Path: "other.txt"}))))
 	if retry.Status != "accepted" {
 		t.Fatal("same-file retry skipped reading", retry.Status, retry.Error)
 	}
@@ -236,7 +237,7 @@ func TestCollaborationAsyncSaveFailureAndRetry(t *testing.T) {
 
 func TestCollaborationPendingSameTargetKeepsEditor(t *testing.T) {
 	a, p, wait := collaborationFixture(t)
-	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
+	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
 	anchor, err := collaborationLineAnchor(p, "new", 1, 1)
 	if err != nil {
 		t.Fatal(err)
@@ -250,7 +251,7 @@ func TestCollaborationPendingSameTargetKeepsEditor(t *testing.T) {
 	}
 	tt.Compose("候选", 2)
 	p.detail.next.selected = true
-	p.detailJob.busy = true
+	p.detailJob.Busy = true
 	tt.Frame()
 	if displayedDetailPage(p) != p {
 		t.Fatal("same-target composer moved to snapshot")
@@ -258,12 +259,12 @@ func TestCollaborationPendingSameTargetKeepsEditor(t *testing.T) {
 	if c, ok := a.captureCollaborationInput(a.current(), p); !ok || !c.Composing {
 		t.Fatal("same-target reread lost candidate")
 	}
-	p.detailJob.busy = false
+	p.detailJob.Busy = false
 	p.detail.next.selected = false
 	// Projection safety: a new comparison paired with an old patch may not
 	// expose editable line anchors while its replacement is loading.
 	p.comparison.New = p.comparison.Old
-	p.detailJob.busy = true
+	p.detailJob.Busy = true
 	ui.NewTester(func(c *ui.Context) {
 		f, err := a.projectFileBodyText(c, a.current(), p)
 		if err != nil {
@@ -273,12 +274,12 @@ func TestCollaborationPendingSameTargetKeepsEditor(t *testing.T) {
 			t.Fatal("old patch exposed under new comparison")
 		}
 	}, 1200, 900)
-	p.detailJob.busy = false
+	p.detailJob.Busy = false
 }
 
 func TestCollaborationExternalDirtyWaitsForInput(t *testing.T) {
 	a, p, wait := collaborationFixture(t)
-	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
+	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "thread:commit:" + p.commit.OID})
 	tt := ui.NewTester(a.view, 1200, 900)
 	if err := tt.Click("讨论草稿"); err != nil {
@@ -290,18 +291,18 @@ func TestCollaborationExternalDirtyWaitsForInput(t *testing.T) {
 	s := a.current()
 	s.external = &externalRepository{location: p.repo.Location()}
 	p.externalDirty = true
-	before := p.detailJob.seq
+	before := p.detailJob.Seq
 	for i := 0; i < 20; i++ {
 		a.maintainExternalReads()
 		tt.Frame()
 	}
-	if p.detailJob.busy || p.historyJob.busy || s.external.job.busy || p.detailJob.seq != before {
+	if p.detailJob.Busy || p.historyJob.Busy || s.external.job.Busy || p.detailJob.Seq != before {
 		t.Fatal("blocked input restarted external read")
 	}
 	tt.Type("confirmed")
 	tt.Frame()
 	a.maintainExternalReads()
-	if !p.detailJob.busy && !p.historyJob.busy {
+	if !p.detailJob.Busy && !p.historyJob.Busy {
 		t.Fatal("confirmed input did not permit retry")
 	}
 	externalDrain(t, a, p, q)
@@ -318,9 +319,9 @@ func TestCollaborationWorkingReadRetainsFrozenDraft(t *testing.T) {
 				if err := os.WriteFile(filepath.Join(h.repo.Path, "README.md"), []byte("# working\n"), 0600); err != nil {
 					t.Fatal(err)
 				}
-				readRun(t, a, wait, "workspace.open", uiCommandArgs{})
+				readRun(t, a, wait, "workspace.open", cmdexec.Args{})
 				p := a.current().current()
-				readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
+				readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
 				anchor := collaborationAnchor(p)
 				if inline {
 					var err error
@@ -338,7 +339,7 @@ func TestCollaborationWorkingReadRetainsFrozenDraft(t *testing.T) {
 				}
 				tt.Type("saved")
 				q := fileSelectionQueue(a)
-				r := a.ExecuteUICommand(a.pageCommandRequest("file.select", string(commandArguments(uiCommandArgs{Page: p.id, Path: "README.md"}))))
+				r := a.ExecuteUICommand(a.pageCommandRequest("file.select", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id, Path: "README.md"}))))
 				if r.Status != "accepted" {
 					t.Fatal(r.Error)
 				}
@@ -350,9 +351,9 @@ func TestCollaborationWorkingReadRetainsFrozenDraft(t *testing.T) {
 				if outcome == "blocked" {
 					fileSelectionApply(t, q)
 				} else if outcome == "canceled" {
-					p.fileJob.stop()
+					p.fileJob.Stop()
 				} else {
-					a.completeTask(&p.fileJob, p.fileJob.seq, nil, fmt.Errorf("injected Git read failure"), cmdkernel.DiscardCanceledRead)
+					a.completeTask(&p.fileJob, p.fileJob.Seq, nil, fmt.Errorf("injected Git read failure"), cmdkernel.DiscardCanceledRead)
 				}
 				tt.Frame()
 				if c, ok := a.captureCollaborationInput(a.current(), p); !ok || !c.Composing {
@@ -369,7 +370,7 @@ func TestCollaborationWorkingReadRetainsFrozenDraft(t *testing.T) {
 				}
 				// A newly installed document at the same path cannot borrow this
 				// old observation, even if a different job remains input_blocked.
-				p.fileJob.result = "input_blocked"
+				p.fileJob.Result = "input_blocked"
 				p.bodyDocumentVersion++
 				if a.retainWorkingDraftAnchor(a.current(), p, anchor) {
 					t.Fatal("old draft observation authorized new body")

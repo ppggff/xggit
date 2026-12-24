@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"slices"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 )
 
@@ -17,12 +18,12 @@ type navigationProjection struct {
 	recent     map[string]bool
 }
 
-func navigationOf(e *uiCommandExecution) *navigationProjection {
-	return valueOf[navigationProjection](e)
+func navigationOf(e *cmdexec.Execution) *navigationProjection {
+	return cmdexec.ValueOf[navigationProjection](e)
 }
 
-func (a *App) prepareNavigationProjection(e *uiCommandExecution) {
-	if !catalogClosureCommand(e.result.CommandID) && selectionOf(e) == nil && locateOf(e) == nil && lifecycleOf(e) == nil && workspaceOf(e) == nil && tagOf(e) == nil && fileOf(e) == nil {
+func (a *App) prepareNavigationProjection(e *cmdexec.Execution) {
+	if !catalogClosureCommand(e.Result.CommandID) && selectionOf(e) == nil && locateOf(e) == nil && lifecycleOf(e) == nil && workspaceOf(e) == nil && tagOf(e) == nil && fileOf(e) == nil {
 		return
 	}
 	n := &navigationProjection{owner: a.current(), recent: map[string]bool{}}
@@ -34,10 +35,10 @@ func (a *App) prepareNavigationProjection(e *uiCommandExecution) {
 			n.reading = trail.visits[trail.index].saved
 		}
 	}
-	e.attach(n)
-	terminal := e.kernel.OnTerminal
-	e.kernel.OnTerminal = func() {
-		detachValue[navigationProjection](e)
+	e.Attach(n)
+	terminal := e.Kernel.OnTerminal
+	e.Kernel.OnTerminal = func() {
+		cmdexec.Detach[navigationProjection](e)
 		if terminal != nil {
 			terminal()
 		}
@@ -46,9 +47,9 @@ func (a *App) prepareNavigationProjection(e *uiCommandExecution) {
 
 // All user-command MRU/trail writes enter here after an actual guarded swap.
 // It is independent of operation recording, persistence budgets and UI paint.
-func (a *App) consumeNavigationReceipt(e *uiCommandExecution, r cmdkernel.Receipt) {
+func (a *App) consumeNavigationReceipt(e *cmdexec.Execution, r cmdkernel.Receipt) {
 	n := navigationOf(e)
-	if n == nil || r.ExecutionID != e.result.RequestID || r.Sequence == 0 || r.Sequence <= n.through {
+	if n == nil || r.ExecutionID != e.Result.RequestID || r.Sequence == 0 || r.Sequence <= n.through {
 		return
 	}
 	n.through = r.Sequence
@@ -122,7 +123,7 @@ func (a *App) consumeNavigationReceipt(e *uiCommandExecution, r cmdkernel.Receip
 			a.reconcileNavigationPage(p)
 			a.projectRecentPage(n, s, p)
 		case "page.body.ready":
-			if navigationRebuildOnly(e.result.CommandID) || lifecycleOf(e) != nil && lifecycleOf(e).catalogSource != nil && !lifecycleOf(e).catalogSource.navigation {
+			if navigationRebuildOnly(e.Result.CommandID) || lifecycleOf(e) != nil && lifecycleOf(e).catalogSource != nil && !lifecycleOf(e).catalogSource.navigation {
 				a.reconcileNavigationPage(p, true)
 				continue
 			}
@@ -145,7 +146,7 @@ func (a *App) consumeNavigationReceipt(e *uiCommandExecution, r cmdkernel.Receip
 				if body.Kind == "history" && fixedFileRevision(p.commit.OID) {
 					a.installRecent(s, Bookmark{Kind: "commit", Target: p.commit.OID, Label: p.commit.Subject()})
 				}
-				if body.Kind == "detail" && (e.result.CommandID == "comparison.configure" || e.result.CommandID == "comparison.swap") {
+				if body.Kind == "detail" && (e.Result.CommandID == "comparison.configure" || e.Result.CommandID == "comparison.swap") {
 					a.projectComparison(n, s, p)
 				}
 			}
@@ -162,7 +163,7 @@ func (a *App) consumeNavigationReceipt(e *uiCommandExecution, r cmdkernel.Receip
 
 // An asynchronous range result can update its page after navigation. Its
 // appearance in the current tab does not turn that result into a new visit.
-func (a *App) navigationReadVisible(e *uiCommandExecution) bool {
+func (a *App) navigationReadVisible(e *cmdexec.Execution) bool {
 	if v := locateOf(e); v != nil {
 		return v.activate && v.focus == a.navigationFocus()
 	}

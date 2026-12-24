@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 )
 
@@ -139,8 +140,8 @@ func TestNavigationFrozenTipsHistoryCommandsAfterRestore(t *testing.T) {
 	git(commands.String(), "update-ref", "--stdin")
 	a.prefs.AutoHistoryLimit = 100000
 	a.prefs.HistoryBatch = 200
-	run := func(id string, args uiCommandArgs) { t.Helper(); readRun(t, a, wait, id, args) }
-	run("repo.open", uiCommandArgs{Path: dir})
+	run := func(id string, args cmdexec.Args) { t.Helper(); readRun(t, a, wait, id, args) }
+	run("repo.open", cmdexec.Args{Path: dir})
 	s := a.current()
 	p := s.current()
 	runScope(t, a, wait, "only", "refs/heads/summaries", nil)
@@ -151,7 +152,7 @@ func TestNavigationFrozenTipsHistoryCommandsAfterRestore(t *testing.T) {
 	tips := slices.Clone(p.query.Tips)
 	first, last := p.commits[99].OID, p.commits[1900].OID
 	for _, oid := range []string{first, last} {
-		run("history.select", uiCommandArgs{Mode: "replace", Commits: []string{oid}, Cursor: oid})
+		run("history.select", cmdexec.Args{Mode: "replace", Commits: []string{oid}, Cursor: oid})
 	}
 	p.draft = p.draft.WithText("unsubmitted")
 	saved := (workspaceState{Version: 2, Sessions: []savedSession{captureSessionReading(s)}})
@@ -173,7 +174,7 @@ func TestNavigationFrozenTipsHistoryCommandsAfterRestore(t *testing.T) {
 		command, target string
 		position        int
 	}{{"navigation.back", first, index - 1}, {"navigation.forward", last, index}} {
-		run(step.command, uiCommandArgs{})
+		run(step.command, cmdexec.Args{})
 		if s.current() != p || p.commit.OID != step.target || p.commit.SummaryOnly || p.draft.Text() != "unsubmitted" || !slices.Equal(p.query.Tips, tips) || s.navigation.index != step.position || len(s.navigation.visits) != n {
 			t.Fatalf("lost reading for %s, visits=%d current=%d tips=%d draft=%t detail=%t", step.command, len(s.navigation.visits), s.navigation.index, len(p.query.Tips), p.draft.Text() == "unsubmitted", p.commit.OID == step.target)
 		}
@@ -183,12 +184,12 @@ func TestNavigationFrozenTipsHistoryCommandsAfterRestore(t *testing.T) {
 	// stop when its saved history has been read. Neither step should split
 	// equal frozen tips into one large array per trip through repo.open.
 	for range 2 {
-		run("repo.close", uiCommandArgs{Repository: s.repo.Identity()})
-		run("repo.open", uiCommandArgs{Path: dir})
+		run("repo.close", cmdexec.Args{Repository: s.repo.Identity()})
+		run("repo.open", cmdexec.Args{Path: dir})
 		s = a.current()
 		p = s.current()
 		a.maintainPageRestores()
-		for p.restoring() || p.historyJob.busy || p.detailJob.busy || p.fileJob.busy || p.statsJob.busy || s.moduleJob.busy {
+		for p.restoring() || p.historyJob.Busy || p.detailJob.Busy || p.fileJob.Busy || p.statsJob.Busy || s.moduleJob.Busy {
 			fileSelectionApply(t, queue)
 		}
 		if !primaryPageReady(p) || p.commit.OID != last || p.commit.SummaryOnly || p.draft.Text() != "unsubmitted" || !slices.Equal(tips, p.query.Tips) || s.navigation.index != index || len(s.navigation.visits) != n {
@@ -232,7 +233,7 @@ func TestNavigationColdStopLeavesRestoreSourceUntouched(t *testing.T) {
 			t.Fatal("cold visit shares changed input")
 		}
 	}
-	p.primary.begin(primaryTarget{saved: &saved, unverified: true}, p.historyJob.seq)
+	p.primary.begin(primaryTarget{saved: &saved, unverified: true}, p.historyJob.Seq)
 	another := n.freeze(navigationSnapshot(p))
 	if another.saved.Query.Tips[0] != "changed" || another.saved.RequestedQuery.Query.Tips[0] != "request changed" || another.saved.FailedQuery.Query.Tips[0] != "failure changed" {
 		t.Fatal("distinct restored queries were coalesced")

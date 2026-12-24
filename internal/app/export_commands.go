@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
@@ -48,19 +49,19 @@ type fileExportIntent struct {
 	target         cmdkernel.Target
 }
 
-func exportOf(e *uiCommandExecution) *fileExportIntent { return valueOf[fileExportIntent](e) }
+func exportOf(e *cmdexec.Execution) *fileExportIntent { return cmdexec.ValueOf[fileExportIntent](e) }
 
 func fileExportCommand(id string) bool {
 	return id == "results.export" || id == "artifact.export" || id == "theme.export" || id == "diagnostics.export"
 }
-func (a *App) resolveFileExport(id string, args uiCommandArgs) (*fileExportIntent, error) {
+func (a *App) resolveFileExport(id string, args cmdexec.Args) (*fileExportIntent, error) {
 	if id == "diagnostics.export" {
 		return a.resolveDiagnosticExport(args)
 	}
 	if id == "theme.export" {
 		return a.resolveThemeExport(args)
 	}
-	if a.closing || a.exportJob.busy || a.chooseJob.busy {
+	if a.closing || a.exportJob.Busy || a.chooseJob.Busy {
 		return nil, fmt.Errorf("请等待当前保存任务结束或先取消")
 	}
 	if a.win == nil && a.uiPost == nil {
@@ -73,11 +74,11 @@ func (a *App) resolveFileExport(id string, args uiCommandArgs) (*fileExportInten
 	if p.restoreUnfinished() {
 		return nil, fmt.Errorf("请等待页面恢复完成")
 	}
-	v := &fileExportIntent{owner: s, generation: a.exportJob.seq + 1, location: p.repo.Location(), handoff: &exportHandoff{}}
+	v := &fileExportIntent{owner: s, generation: a.exportJob.Seq + 1, location: p.repo.Location(), handoff: &exportHandoff{}}
 	meta := &exportSummary{Kind: p.kind, Mode: args.Mode, Format: args.Format, Source: a.historyOwner(s, p)}
 	exportFact.Set(&v.target, meta) // The export is application-owned; its frozen source may close.
 	if id == "artifact.export" {
-		if p.kind != "artifact" || p.fileJob.busy || !p.hasSource() {
+		if p.kind != "artifact" || p.fileJob.Busy || !p.hasSource() {
 			return nil, fmt.Errorf("Diff/Patch 尚未读取")
 		}
 		data := slices.Clone(p.raw)
@@ -92,7 +93,7 @@ func (a *App) resolveFileExport(id string, args uiCommandArgs) (*fileExportInten
 		if args.Mode != "all" && args.Mode != "selected" || args.Format != "csv" && args.Format != "json" {
 			return nil, fmt.Errorf("导出范围或格式无效")
 		}
-		if p.historyJob.busy {
+		if p.historyJob.Busy {
 			return nil, fmt.Errorf("请等待当前结果读取完成")
 		}
 		if p.kind == "search" {
@@ -190,27 +191,27 @@ func commitIDs(cs []gitread.Commit) []string {
 	return ids
 }
 func (a *App) fileExportGuard(v *fileExportIntent) cmdkernel.Guard {
-	if v == nil || a.closing || a.exportJob.seq != v.generation {
+	if v == nil || a.closing || a.exportJob.Seq != v.generation {
 		return cmdkernel.Guard{}
 	}
 	return cmdkernel.Guard{Requests: []cmdkernel.RequestFence{{Lane: "export", Generation: v.generation}}}
 }
-func (a *App) newFileExportExecution(result UICommandResult, v *fileExportIntent) (*uiCommandExecution, error) {
+func (a *App) newFileExportExecution(result cmdexec.Result, v *fileExportIntent) (*cmdexec.Execution, error) {
 	g := cmdkernel.Guard{Requests: []cmdkernel.RequestFence{{Lane: "export", Generation: v.generation}}}
 	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: v.target, Guard: g, Binding: v.binding})
 	if err != nil {
 		return nil, err
 	}
-	e := &uiCommandExecution{result: result, kernel: k, intent: v}
+	e := &cmdexec.Execution{Result: result, Kernel: k, Intent: v}
 	k.OnTerminal = func() { v.handoff.discard(); v.produce = nil; v.stream = nil; v.owner = nil; v.binding = nil }
 	return e, nil
 }
-func (a *App) applyFileExport(e *uiCommandExecution) error {
+func (a *App) applyFileExport(e *cmdexec.Execution) error {
 	v := exportOf(e)
 	if v == nil || v.handoff == nil || (v.produce == nil) == (v.stream == nil) {
 		return fmt.Errorf("缺少正式导出内容合同")
 	}
-	if a.exportJob.busy || a.exportJob.seq+1 != v.generation {
+	if a.exportJob.Busy || a.exportJob.Seq+1 != v.generation {
 		return fmt.Errorf("保存任务已变化，请重试")
 	}
 	a.exportNotice, a.error = "", ""
@@ -260,12 +261,12 @@ func (a *App) applyFileExport(e *uiCommandExecution) error {
 	} else {
 		a.taskNamed(&a.exportJob, v.location, "export-file", work)
 	}
-	if e.result.CommandID == "diagnostics.export" {
-		a.diagnostic.exportGeneration = a.exportJob.seq
+	if e.Result.CommandID == "diagnostics.export" {
+		a.diagnostic.exportGeneration = a.exportJob.Seq
 	}
 	return nil
 }
-func (a *App) commitFileExport(e *uiCommandExecution) {
+func (a *App) commitFileExport(e *cmdexec.Execution) {
 	v := exportOf(e)
 	p := v.handoff.take()
 	if p == nil {
@@ -273,14 +274,14 @@ func (a *App) commitFileExport(e *uiCommandExecution) {
 	}
 	defer p.discard()
 	live := a.fileExportGuard(v)
-	if !e.kernel.Guard.Matches(live) || !e.kernel.CheckContext() || a.commands.activeTask == nil || a.commands.activeTask.execution != e {
+	if !e.Kernel.Guard.Matches(live) || !e.Kernel.CheckContext() || a.commands.activeTask == nil || a.commands.activeTask.Execution != e {
 		return
 	}
 	// One small final metadata operation is serialized on the UI owner. No UI
 	// cancellation can interleave between this rename and its actual receipt.
 	if err := p.install(v.destination != ""); err != nil {
-		a.exportJob.err = err.Error()
-		a.exportJob.result = "failed"
+		a.exportJob.Err = err.Error()
+		a.exportJob.Result = "failed"
 		a.commandContentFailure(err)
 		return
 	}
@@ -293,7 +294,7 @@ func (a *App) commitFileExport(e *uiCommandExecution) {
 		exportFact.In(after).CountPending = false
 	}
 	exportFact.In(after).Key = p.key
-	err := a.commands.activeTask.kernel.Commit(live, []cmdkernel.Effect{{Kind: "file.exported", Before: before, After: after}}, func() cmdkernel.StateToken {
+	err := a.commands.activeTask.Kernel.Commit(live, []cmdkernel.Effect{{Kind: "file.exported", Before: before, After: after}}, func() cmdkernel.StateToken {
 		a.exportNotice = p.destination
 		a.notices.observeExport(p.destination, time.Now())
 		return a.uiStateToken()

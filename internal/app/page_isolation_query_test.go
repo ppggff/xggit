@@ -3,13 +3,14 @@ package app
 import (
 	"reflect"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 )
 
 func TestPageIsolationAppliedRefreshKeepsNewScopeIntent(t *testing.T) {
 	a, p, wait, main, topic := referenceFixture(t)
 	s := a.current()
-	readRun(t, a, wait, "history.scope", uiCommandArgs{Page: p.id, Mode: "only", Target: main})
+	readRun(t, a, wait, "history.scope", cmdexec.Args{Page: p.id, Mode: "only", Target: main})
 	applied := cloneFilterState(p.appliedFilter)
 	p.referenceMode = "selected"
 	p.included = map[string]bool{topic: true}
@@ -49,7 +50,7 @@ func TestPageIsolationPendingQueryRestoresAsRetryableIntent(t *testing.T) {
 	if restored.failedQuery == nil || restored.failedQuery.Query.Text != "submitted" || restored.draft.Text() != "new unsubmitted draft" || retryQueryDisabled(restored) != "" {
 		t.Fatal("cold restore lost retry or submitted live draft")
 	}
-	p.historyJob.stop()
+	p.historyJob.Stop()
 	if p.requestedQuery.Status != "interrupted" || p.failedQuery == nil {
 		t.Fatal("cancel silently discarded user intent")
 	}
@@ -58,15 +59,15 @@ func TestPageIsolationPendingQueryRestoresAsRetryableIntent(t *testing.T) {
 func TestPageIsolationRefreshDefersRunningQuery(t *testing.T) {
 	a, p, queue := historyReadFixture(t)
 	s := a.current()
-	query := a.ExecuteUICommand(commandRequest("history.search", string(commandArguments(uiCommandArgs{Page: p.id, Query: uiText("First"), Kind: "message"}))))
+	query := a.ExecuteUICommand(commandRequest("history.search", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id, Query: cmdexec.Text("First"), Kind: "message"}))))
 	if query.Status != "accepted" {
 		t.Fatalf("query: %s %+v", query.Status, query.Error)
 	}
 	request := p.requestedQuery
-	generation := p.historyJob.seq
+	generation := p.historyJob.Seq
 	p.draft = p.draft.WithText("new unsubmitted draft")
-	refreshed := a.ExecuteUICommand(commandRequest("page.refresh", string(commandArguments(uiCommandArgs{Page: p.id}))))
-	if refreshed.Status != "completed" || !p.refreshPending || p.requestedQuery != request || p.historyJob.seq != generation {
+	refreshed := a.ExecuteUICommand(commandRequest("page.refresh", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id}))))
+	if refreshed.Status != "completed" || !p.refreshPending || p.requestedQuery != request || p.historyJob.Seq != generation {
 		t.Fatalf("refresh interrupted pending query: %s %+v", refreshed.Status, refreshed.Error)
 	}
 	query = waitReadLifecycle(t, a, queue, query)

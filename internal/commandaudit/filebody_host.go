@@ -83,8 +83,8 @@ func fileBodyHostSource(r *Report, rel string, file *ast.File) {
 				"bindFileBodySource":      {"f.repoLifetime, f.pageLifetime", "a.fileBodyUI.Source(f.scene)"},
 				"fileBodyComponentPose":   {"p.bodySource.native.Read()", "p.acceptsBodyPose(report)"},
 				"acceptsBodyPose":         {"p.bodySource.owner != p", "p.bodySourceModel != p.body", "!p.bodyRepoLifetime.Current()", "!p.bodyPageLifetime.Current()", "!p.bodySource.native.Owns(report.Mount)", "report.Scene != p.bodySource.scene", "report.DocumentID != p.bodySource.document", "report.ReadingVersion != p.bodyReadingVersion", "validFileBodyPose"},
-				"fileBodyReadCurrent":     {"plan.resources.binding == nil", "plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p))", "sameReadComparison(p.repo, plan.repo, plan.comparison, plan.scope)", "fileBodyPoseKey(p) == plan.sourceKey", "p.fileJob.seq == plan.generation", "a.commands.active == plan.execution", "a.commands.activeTask == plan.task", "a.taskBinding == plan.resources.binding"},
-				"publishCommandFileBody":  {"!a.fileBodyReadCurrent(plan)", "plan.execution == nil", "plan.task == nil", "!fileBodyResultMatches(plan, result)", "plan.task.kernel.Commit"},
+				"fileBodyReadCurrent":     {"plan.resources.binding == nil", "plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p))", "sameReadComparison(p.repo, plan.repo, plan.comparison, plan.scope)", "fileBodyPoseKey(p) == plan.sourceKey", "p.fileJob.Seq == plan.generation", "a.commands.active == plan.execution", "a.commands.activeTask == plan.task", "a.taskBinding == plan.resources.binding"},
+				"publishCommandFileBody":  {"!a.fileBodyReadCurrent(plan)", "plan.execution == nil", "plan.task == nil", "!fileBodyResultMatches(plan, result)", "plan.task.Kernel.Commit"},
 				"readSnapshotFileBody":    {"origin.execution != nil", "origin.task != nil", "!a.pageRestoreContinuationCurrent(origin)", "plan.snapshot, plan.resources = origin.snapshot, origin.resources"},
 				"installSnapshotFileBody": {"!a.fileBodyReadCurrent(plan)", "plan.execution != nil", "plan.task != nil", "plan.snapshot == nil", "!fileBodyResultMatches(plan, result)", "a.installFileBodyResult(plan, result)"},
 			}

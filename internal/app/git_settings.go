@@ -1,11 +1,12 @@
 package app
 
 import (
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 )
 
 type gitExecutionState struct {
-	job             job
+	job             cmdexec.Slot
 	mode, candidate string
 	active          *gitread.Executor
 	probe           *gitread.Executor
@@ -35,5 +36,5 @@ func (a *App) gitUIState() UIGitExecutionState {
 		x := *a.git.probe
 		probe = &x
 	}
-	return UIGitExecutionState{Configured: a.prefs.GitExecutable, Active: a.gitExecutor(), Verified: a.git.active != nil && a.git.active.Executable == a.prefs.GitExecutable, Candidate: a.git.candidate, Mode: a.git.mode, Probe: probe, Loading: a.git.job.busy, Error: a.git.job.err}
+	return UIGitExecutionState{Configured: a.prefs.GitExecutable, Active: a.gitExecutor(), Verified: a.git.active != nil && a.git.active.Executable == a.prefs.GitExecutable, Candidate: a.git.candidate, Mode: a.git.mode, Probe: probe, Loading: a.git.job.Busy, Error: a.git.job.Err}
 }

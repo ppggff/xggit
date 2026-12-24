@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"strconv"
+	"xggit/internal/cmdexec"
 )
 
 func (a *App) layoutSize(panel string, p *page) float32 {
@@ -33,7 +34,7 @@ func sharedLayoutPanel(panel string) bool {
 	return panel == "search-results" || panel == "diff-sides" || panel == "commit-info"
 }
 
-func layoutResizeValue(args uiCommandArgs) (float32, error) {
+func layoutResizeValue(args cmdexec.Args) (float32, error) {
 	v, err := strconv.ParseFloat(args.Value, 32)
 	min, max := float64(100), float64(10000)
 	switch args.Panel {

@@ -8,11 +8,12 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 )
 
 type historyEnrichment struct {
-	task                        job
+	task                        cmdexec.Slot
 	index                       *gitread.HistoryIndex
 	done, total, attempt, bytes int
 	version                     uint64
@@ -77,7 +78,7 @@ func (b *historyEnrichment) status(s *session, now time.Time, locale ...string) 
 		return t("正在补全提交信息") + count, t("暂停"), "pause"
 	}
 }
-func (p *page) backgroundPlan(s *session, args uiCommandArgs) (before, after presentationSummary, swap func(), stored *prefs, err error) {
+func (p *page) backgroundPlan(s *session, args cmdexec.Args) (before, after presentationSummary, swap func(), stored *prefs, err error) {
 	if p.historyFilter().reading {
 		err = historyReadNotReady()
 		return
@@ -105,7 +106,7 @@ func (p *page) backgroundPlan(s *session, args uiCommandArgs) (before, after pre
 		s.enrichmentPaused = args.Mode == "pause"
 		if s.enrichmentPaused {
 			for _, other := range s.pages.All() {
-				other.enrich.task.stop()
+				other.enrich.task.Stop()
 				other.enrich.retry = time.Time{}
 				other.enrich.version++
 			}
@@ -117,11 +118,11 @@ func (p *page) backgroundPlan(s *session, args uiCommandArgs) (before, after pre
 	return
 }
 func (a *App) backgroundRequest(s *session, p *page, mode string) UICommandRequest {
-	return UICommandRequest{Version: UICommandSchema, ID: "history.background", Source: "button", Arguments: commandArguments(uiCommandArgs{Repository: a.repositoryCommandKey(s), Page: p.id, Mode: mode, Generation: strconv.FormatUint(p.enrich.version, 10)})}
+	return UICommandRequest{Version: UICommandSchema, ID: "history.background", Source: "button", Arguments: cmdexec.EncodeArgs(cmdexec.Args{Repository: a.repositoryCommandKey(s), Page: p.id, Mode: mode, Generation: strconv.FormatUint(p.enrich.version, 10)})}
 }
 func (p *page) stopHistoryWorkers() {
-	p.enrich.task.stop()
-	p.scan.task.stop()
+	p.enrich.task.Stop()
+	p.scan.task.Stop()
 }
 func (a *App) advanceHistoryWorkers(c *ui.Context) {
 	s, p := a.reconcileHistoryScan()
@@ -134,9 +135,9 @@ func (a *App) advanceHistoryWorkers(c *ui.Context) {
 		return
 	}
 	if b.index != idx {
-		b.task.stop()
+		b.task.Stop()
 		p.historyFindCache = historyFindCache{}
-		version, task := p.historyBackgroundGeneration(), job{seq: b.task.seq}
+		version, task := p.historyBackgroundGeneration(), cmdexec.Slot{Seq: b.task.Seq}
 		*b = historyEnrichment{index: idx, total: idx.Len(), version: version, task: task}
 		if !p.more && p.historyStart == 0 && len(p.commits) == idx.Len() {
 			b.complete = true
@@ -148,11 +149,11 @@ func (a *App) advanceHistoryWorkers(c *ui.Context) {
 			}
 		}
 	}
-	if !b.task.completed && b.task.err != "" && b.failure == "" && !b.task.busy {
-		b.failed(errors.New(b.task.err), time.Now())
-		b.task.err = ""
+	if !b.task.Completed && b.task.Err != "" && b.failure == "" && !b.task.Busy {
+		b.failed(errors.New(b.task.Err), time.Now())
+		b.task.Err = ""
 	}
-	if b.complete || b.task.busy {
+	if b.complete || b.task.Busy {
 		return
 	}
 	now := time.Now()
@@ -174,7 +175,7 @@ func (a *App) advanceHistoryWorkers(c *ui.Context) {
 	if b.failure != "" {
 		return
 	}
-	if p.detailJob.busy || p.metadataJob.busy {
+	if p.detailJob.Busy || p.metadataJob.Busy {
 		return
 	}
 	start := b.done
@@ -186,7 +187,7 @@ func (a *App) advanceHistoryWorkers(c *ui.Context) {
 			}
 			if err != nil {
 				b.failed(err, time.Now())
-				b.task.err = ""
+				b.task.Err = ""
 				return
 			}
 			block := map[string]gitread.Commit{}

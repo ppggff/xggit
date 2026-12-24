@@ -10,11 +10,12 @@ import (
 	"testing"
 	"time"
 	"xggit/internal/automation"
+	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 	"xggit/internal/repocatalog"
 )
 
-func collaborationFixture(t *testing.T) (*App, *page, func(UICommandResult) UICommandResult) {
+func collaborationFixture(t *testing.T) (*App, *page, func(cmdexec.Result) cmdexec.Result) {
 	a, p, wait := readingFixture(t)
 	var err error
 	a.catalog.store, err = repocatalog.Open(t.TempDir())
@@ -29,7 +30,7 @@ func collaborationFixture(t *testing.T) (*App, *page, func(UICommandResult) UICo
 	}
 	return a, p, wait
 }
-func collabRun(t *testing.T, a *App, p *page, cmd string, r collaboration.Request) UICommandResult {
+func collabRun(t *testing.T, a *App, p *page, cmd string, r collaboration.Request) cmdexec.Result {
 	t.Helper()
 	r.Repository = a.repositoryCommandKey(a.current())
 	r.Page = p.id
@@ -57,7 +58,7 @@ func TestCollaborationCommandsDraftsAndIsolation(t *testing.T) {
 	if !reflect.DeepEqual(q.collaboration, p.collaboration) {
 		t.Fatal("view not restored")
 	}
-	readRun(t, a, wait, "todo.open", uiCommandArgs{})
+	readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	todoPage := a.current().current()
 	if todoPage.kind != "todo" || p.draft.Text() != "original search draft" {
 		t.Fatal("page creation altered original")
@@ -153,7 +154,7 @@ func TestCollaborationResumeCommitDraftFromClosedPage(t *testing.T) {
 	r, _, _ := collaborationDraft(a.collaboration.store.Snapshot(), space, p.id, edit)
 	r.Body = "保留的评论"
 	collabRun(t, a, p, "collaboration.draft", r)
-	readRun(t, a, wait, "todo.open", uiCommandArgs{})
+	readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	q := a.current().current()
 	collabRun(t, a, q, "collaboration.view", collaboration.Request{Kind: "resume", Target: r.DraftID})
 	r, cmd, e := collaborationDraft(a.collaboration.store.Snapshot(), space, q.id, q.collaboration.Editing)
@@ -238,7 +239,7 @@ func TestCollaborationReadCommandsArePureAndBodyPrivate(t *testing.T) {
 
 func TestCollaborationTodoSnapshotRestoresWithoutDetailOrReplay(t *testing.T) {
 	a, p, wait := collaborationFixture(t)
-	readRun(t, a, wait, "todo.open", uiCommandArgs{})
+	readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	original := a.current().current()
 	original.restoreCollaborationView(collaborationView{Filter: "doing", Query: "独立筛选", Editing: "todo:new", Scroll: 24, ListScroll: 12})
 	saved := capturePage(original)
@@ -250,16 +251,16 @@ func TestCollaborationTodoSnapshotRestoresWithoutDetailOrReplay(t *testing.T) {
 	count := len(a.commands.order)
 	a.readRestoredPage(s, q)
 	deadline := time.After(10 * time.Second)
-	for q.restoring() || q.historyJob.busy {
+	for q.restoring() || q.historyJob.Busy {
 		select {
 		case fn := <-queue:
 			fn()
 		case <-deadline:
-			t.Fatal("Todo restore timed out", q.historyJob.err)
+			t.Fatal("Todo restore timed out", q.historyJob.Err)
 		}
 	}
-	if q.historyJob.err != "" || q.parkedReading() != nil || !reflect.DeepEqual(q.collaborationValue(), original.collaborationValue()) || q.detailJob.busy || q.fileJob.busy || len(a.commands.order) != count {
-		t.Fatal("Todo restoration changed view, failed or replayed work", q.historyJob.err, q.collaboration)
+	if q.historyJob.Err != "" || q.parkedReading() != nil || !reflect.DeepEqual(q.collaborationValue(), original.collaborationValue()) || q.detailJob.Busy || q.fileJob.Busy || len(a.commands.order) != count {
+		t.Fatal("Todo restoration changed view, failed or replayed work", q.historyJob.Err, q.collaboration)
 	}
 }
 

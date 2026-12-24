@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"testing"
 	"time"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/gitread"
@@ -12,7 +13,7 @@ import (
 
 func TestCollaborationProjectionMatchesReference(t *testing.T) {
 	a, _, wait := collaborationFixture(t)
-	readRun(t, a, wait, "todo.open", uiCommandArgs{})
+	readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	s := a.current()
 	p := s.current()
 	space := a.collaborationSpace(s)
@@ -53,7 +54,7 @@ func TestCollaborationProjectionMatchesReference(t *testing.T) {
 
 func TestCollaborationProjectionDraftAndPageIsolation(t *testing.T) {
 	a, _, wait := collaborationFixture(t)
-	readRun(t, a, wait, "todo.open", uiCommandArgs{})
+	readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	s := a.current()
 	p := s.current()
 	collabRun(t, a, p, "todo.create", collaboration.Request{Title: "original"})
@@ -97,7 +98,7 @@ func TestCollaborationProjectionDraftAndPageIsolation(t *testing.T) {
 
 func TestCollaborationIndexRefreshRejectsHeldResult(t *testing.T) {
 	a, _, wait := collaborationFixture(t)
-	readRun(t, a, wait, "todo.open", uiCommandArgs{})
+	readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	s := a.current()
 	p := s.current()
 	p.todo.Branch = "refs/heads/main"
@@ -158,7 +159,7 @@ func TestCollaborationCompactProjectionDoesNotBuildListOrLendSlices(t *testing.T
 
 func TestCollaborationProjectionCurrentActionsAndHiddenSelection(t *testing.T) {
 	a, _, wait := collaborationFixture(t)
-	readRun(t, a, wait, "todo.open", uiCommandArgs{})
+	readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	s := a.current()
 	p := s.current()
 	space := a.collaborationSpace(s)

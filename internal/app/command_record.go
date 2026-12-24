@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/operation"
 )
@@ -16,9 +17,9 @@ type commandRecord struct {
 	tasks       map[uint64]int
 }
 
-func recordOf(e *uiCommandExecution) *commandRecord { return valueOf[commandRecord](e) }
+func recordOf(e *cmdexec.Execution) *commandRecord { return cmdexec.ValueOf[commandRecord](e) }
 
-func (a *App) beginCommandRecord(e *uiCommandExecution, kind, label string, owner *session, req UICommandRequest, revision uint64) {
+func (a *App) beginCommandRecord(e *cmdexec.Execution, kind, label string, owner *session, req UICommandRequest, revision uint64) {
 	// A transient settings filter neither edits preferences nor belongs in
 	// persisted operation history, where typed search text would be retained.
 	if auxiliaryOf(e) != nil && auxiliaryOf(e).kind == "settings.search.applied" {
@@ -31,31 +32,31 @@ func (a *App) beginCommandRecord(e *uiCommandExecution, kind, label string, owne
 	}
 	before := a.operationState(owner)
 	id := store.Begin(kind, label, repo, path, before)
-	e.result.ActionID = id
+	e.Result.ActionID = id
 	if id != "" {
-		e.attach(&commandRecord{store: store, id: id, after: before, tasks: map[uint64]int{}})
+		e.Attach(&commandRecord{store: store, id: id, after: before, tasks: map[uint64]int{}})
 		args := req.Arguments
 		if collaborationOf(e) != nil {
 			args = nil
 		}
 
-		store.Command(id, e.result.CommandID, commandSource(req.Source), e.result.RequestID, args, e.result.BeforeToken.Revision)
-		parent, root, step := e.result.ParentRequestID, e.result.RootRequestID, e.result.StepID
+		store.Command(id, e.Result.CommandID, commandSource(req.Source), e.Result.RequestID, args, e.Result.BeforeToken.Revision)
+		parent, root, step := e.Result.ParentRequestID, e.Result.RootRequestID, e.Result.StepID
 		if call := req.sequence; call != nil {
 			parent, root, step = call.parent, call.root, call.step
 		}
 		store.LinkCommand(id, parent, root, step, revision)
-		store.Capture(id, e.kernel.Result.ExecutionID, e.result.CommandID, "dedicated")
+		store.Capture(id, e.Kernel.Result.ExecutionID, e.Result.CommandID, "dedicated")
 	}
-	e.kernel.OnTask = func(task cmdkernel.TaskState) {
+	e.Kernel.OnTask = func(task cmdkernel.TaskState) {
 		if record := recordOf(e); record != nil {
 			if index, ok := record.tasks[task.ID]; ok {
 				record.store.TaskResult(record.id, index, task.Status)
 			}
 		}
 	}
-	terminal := e.kernel.OnTerminal
-	e.kernel.OnTerminal = func() {
+	terminal := e.Kernel.OnTerminal
+	e.Kernel.OnTerminal = func() {
 		a.finishCommandRecord(e)
 		if terminal != nil {
 			terminal()
@@ -63,7 +64,7 @@ func (a *App) beginCommandRecord(e *uiCommandExecution, kind, label string, owne
 	}
 }
 
-func (a *App) observeCommandTask(e *uiCommandExecution, task uint64, kind, run string, trace uint64) {
+func (a *App) observeCommandTask(e *cmdexec.Execution, task uint64, kind, run string, trace uint64) {
 	if e == nil || recordOf(e) == nil {
 		return
 	}
@@ -76,12 +77,12 @@ func (a *App) observeCommandTask(e *uiCommandExecution, task uint64, kind, run s
 	}
 }
 
-func (a *App) finishCommandRecord(e *uiCommandExecution) {
+func (a *App) finishCommandRecord(e *cmdexec.Execution) {
 	record := recordOf(e)
 	if record == nil {
 		return
 	}
-	status := e.kernel.Result.Status
+	status := e.Kernel.Result.Status
 	if status == "accepted" {
 		return
 	}
@@ -94,17 +95,17 @@ func (a *App) finishCommandRecord(e *uiCommandExecution) {
 	record.after = nil
 	record.tasks = nil
 	record.store = nil
-	detachValue[commandRecord](e)
+	cmdexec.Detach[commandRecord](e)
 }
 
-func (a *App) recordCommandRepository(e *uiCommandExecution, s *session) {
+func (a *App) recordCommandRepository(e *cmdexec.Execution, s *session) {
 	if record := recordOf(e); record != nil {
 		record.store.Repository(record.id, repoName(s), s.repo.Location())
 	}
 }
 
-func (a *App) retainCommandPublication(e *uiCommandExecution, receipt cmdkernel.Receipt, snapshot []byte) {
-	observers := []*uiCommandExecution{e}
+func (a *App) retainCommandPublication(e *cmdexec.Execution, receipt cmdkernel.Receipt, snapshot []byte) {
+	observers := []*cmdexec.Execution{e}
 	if run := sequenceOwnerOf(e); run != nil && !run.stopped {
 		for i := len(run.stack) - 1; i >= 0; i-- {
 			observers = append(observers, run.stack[i].execution)
@@ -134,14 +135,14 @@ func (a *App) retainCommandPublication(e *uiCommandExecution, receipt cmdkernel.
 		after, _ := json.Marshal(effect.After)
 		value.Effects = append(value.Effects, operation.Effect{Kind: effect.Kind, Before: before, After: after})
 	}
-	recipient.store.ObservePublication(recipient.id, e.result.CommandID, value, snapshot, ancestors)
+	recipient.store.ObservePublication(recipient.id, e.Result.CommandID, value, snapshot, ancestors)
 }
 
 // Bind the display snapshot to the actual publication target. The foreground
 // repository/page is not a substitute for an original background owner.
-func (a *App) commandPublicationState(e *uiCommandExecution, receipt cmdkernel.Receipt) []byte {
+func (a *App) commandPublicationState(e *cmdexec.Execution, receipt cmdkernel.Receipt) []byte {
 	owner := domainOwnerOf(e)
-	identity := e.kernel.Guard.Owner
+	identity := e.Kernel.Guard.Owner
 	for _, effect := range receipt.Effects {
 		target := effect.After
 		if target.Owner.RepoIdentity != "" {

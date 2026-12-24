@@ -7,10 +7,11 @@ import (
 	"testing"
 	"time"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/workspacenav"
 )
 
-func waitReadLifecycle(t *testing.T, a *App, q chan func(), r UICommandResult) UICommandResult {
+func waitReadLifecycle(t *testing.T, a *App, q chan func(), r cmdexec.Result) cmdexec.Result {
 	t.Helper()
 	deadline := time.After(15 * time.Second)
 	for r.Status == "accepted" {
@@ -25,7 +26,7 @@ func waitReadLifecycle(t *testing.T, a *App, q chan func(), r UICommandResult) U
 	return r
 }
 
-func lifecycleFacts(r UICommandResult) []string {
+func lifecycleFacts(r cmdexec.Result) []string {
 	var out []string
 	for _, receipt := range r.Receipts {
 		for _, effect := range receipt.Effects {
@@ -50,11 +51,11 @@ func TestReadLifecycleRepositoryInstallBindingAndCatalogReuse(t *testing.T) {
 		}
 	})
 	q := fileSelectionQueue(a)
-	r := a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(commandArguments(uiCommandArgs{Path: p.repo.Path}))))
+	r := a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(cmdexec.EncodeArgs(cmdexec.Args{Path: p.repo.Path}))))
 	if r.Status != "accepted" || r.Target.Owner.RepoIdentity != "" || a.sessions.Len() != 0 {
 		t.Fatal("discovery borrowed a foreground owner or installed before read", r)
 	}
-	binding := a.openJob.binding.Info()
+	binding := a.openJob.Binding.Info()
 	git := a.prefs.GitExecutable
 	a.prefs.GitExecutable = "/nonexistent/k2j-git"
 	r = waitReadLifecycle(t, a, q, r)
@@ -76,7 +77,7 @@ func TestReadLifecycleRepositoryInstallBindingAndCatalogReuse(t *testing.T) {
 		t.Fatal("mutable lifecycle receipt")
 	}
 	a.prefs.GitExecutable = git
-	r = waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageCommandRequest("catalog.activate", string(commandArguments(uiCommandArgs{Repository: a.repositoryCommandKey(a.current())})))))
+	r = waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageCommandRequest("catalog.activate", string(cmdexec.EncodeArgs(cmdexec.Args{Repository: a.repositoryCommandKey(a.current())})))))
 	if r.Status != "completed" || a.sessions.Len() != 1 || len(r.Receipts) != 0 || len(r.Tasks) != 0 {
 		t.Fatal("already active cached source invented an activation or read", r)
 	}
@@ -89,18 +90,18 @@ func TestReadLifecycleOpenCancelAndReplacementRejectLateInstall(t *testing.T) {
 			a.current().stop()
 			a.sessions = workspacenav.Tabs[*session]{}
 			q := fileSelectionQueue(a)
-			r := a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(commandArguments(uiCommandArgs{Path: p.repo.Path}))))
+			r := a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(cmdexec.EncodeArgs(cmdexec.Args{Path: p.repo.Path}))))
 			var old func()
 			select {
 			case old = <-q:
 			case <-time.After(10 * time.Second):
 				t.Fatal("open callback missing")
 			}
-			var next UICommandResult
+			var next cmdexec.Result
 			if mode == "cancel" {
 				next = a.ExecuteUICommand(a.pageCommandRequest("task.cancel", `{"job":"open-repository"}`))
 			} else {
-				next = a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(commandArguments(uiCommandArgs{Path: p.repo.Path}))))
+				next = a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(cmdexec.EncodeArgs(cmdexec.Args{Path: p.repo.Path}))))
 			}
 			old()
 			done, _ := a.UICommandResult(r.RequestID)
@@ -129,7 +130,7 @@ func TestReadLifecycleCrossWorktreeDiscoveryKeepsOneExecution(t *testing.T) {
 		t.Fatal(err)
 	}
 	q := fileSelectionQueue(a)
-	r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(commandArguments(uiCommandArgs{Path: dir})))))
+	r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(cmdexec.EncodeArgs(cmdexec.Args{Path: dir})))))
 	if r.Status != "completed" || a.sessions.Len() != 1 || a.current().repo.Path != dir || !reflect.DeepEqual(lifecycleFacts(r), []string{"repository.activated", "repository.worktree.applied"}) {
 		t.Fatal("cross-worktree continuation lost its application scope", r)
 	}
@@ -152,10 +153,10 @@ func TestReadLifecycleWorktreeOpenKeepsNewForegroundPage(t *testing.T) {
 	q := newPage(p.repo, "keep foreground", "tag")
 	s.pages.Append(q)
 	queue := fileSelectionQueue(a)
-	r := a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(commandArguments(uiCommandArgs{Path: dir}))))
+	r := a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(cmdexec.EncodeArgs(cmdexec.Args{Path: dir}))))
 	// A user tab activation while discovery is still pending supersedes focus,
 	// without canceling the independent target repository's metadata read.
-	a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(commandArguments(uiCommandArgs{Page: q.id}))))
+	a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Args{Page: q.id}))))
 	r = waitReadLifecycle(t, a, queue, r)
 	if r.Status != "completed" || s.current() != q {
 		t.Fatal("worktree open stole the new content tab", r)
@@ -174,7 +175,7 @@ func TestReadLifecycleRefreshBackgroundAndRetiredTargets(t *testing.T) {
 			s.pages.SelectAt(1)
 			q := fileSelectionQueue(a)
 			oldRepo := p.repo
-			r := a.ExecuteUICommand(a.pageCommandRequest("page.refresh", string(commandArguments(uiCommandArgs{Page: p.id, Repository: p.repo.Identity()}))))
+			r := a.ExecuteUICommand(a.pageCommandRequest("page.refresh", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id, Repository: p.repo.Identity()}))))
 			if r.Status != "accepted" || s.current() != other {
 				t.Fatal(r)
 			}
@@ -203,19 +204,19 @@ func TestReadLifecycleRecentRebuildAndReuseFacts(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			a, origin, wait := readingFixture(t)
 			v := typedRecentFixture(t, a, kind)
-			r := readRun(t, a, wait, "navigation.recent.open", uiCommandArgs{Target: recentPageID(v)})
+			r := readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: recentPageID(v)})
 			p := a.current().current()
 			if p == origin || r.Receipts[0].Effects[0].Kind != "page.rebuilt" || lifecycleFact.In(r.Receipts[0].Effects[0].After).PageID != p.id {
 				t.Fatal(r)
 			}
-			r = readRun(t, a, wait, "navigation.recent.open", uiCommandArgs{Target: recentPageID(v)})
+			r = readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: recentPageID(v)})
 			if len(r.Tasks) != 0 || !reflect.DeepEqual(lifecycleFacts(r), []string{"page.activated"}) {
 				t.Fatal("reuse manufactured another read", r)
 			}
 			if kind == "search" {
 				applied := p.searchReading.text
 				p.draft = p.draft.WithText("unsubmitted different search")
-				r = readRun(t, a, wait, "page.refresh", uiCommandArgs{})
+				r = readRun(t, a, wait, "page.refresh", cmdexec.Args{})
 				if p.draft.Text() != "unsubmitted different search" || p.searchReading.text != applied {
 					t.Fatal("refresh submitted a draft", r)
 				}
@@ -241,7 +242,7 @@ func TestReadLifecycleReadonlyRecoveryAndPanelDoNotReplay(t *testing.T) {
 	if !q.restoring() || q.repo != p.repo || len(a.commands.order) != count {
 		t.Fatal("retired restoration published or dispatched")
 	}
-	openTestPanel(t, a, "commands.open", uiCommandArgs{Target: "page.refresh"})
+	openTestPanel(t, a, "commands.open", cmdexec.Args{Target: "page.refresh"})
 	a.commands.panel.values["page"] = "unsubmitted page"
 	draft := a.snapshotCommandPanel()
 	b := &App{prefs: defaults()}
@@ -271,7 +272,7 @@ func TestReadLifecycleRefreshColdCrossWorktreePage(t *testing.T) {
 	q.awaitRestore(&saved)
 	s.pages.Append(q)
 	queue := fileSelectionQueue(a)
-	r := waitReadLifecycle(t, a, queue, a.ExecuteUICommand(a.pageCommandRequest("page.refresh", string(commandArguments(uiCommandArgs{Page: q.id})))))
+	r := waitReadLifecycle(t, a, queue, a.ExecuteUICommand(a.pageCommandRequest("page.refresh", string(cmdexec.EncodeArgs(cmdexec.Args{Page: q.id})))))
 	if r.Status != "completed" || q.repo.Path != dir || q.restoring() || len(q.commits) == 0 || !reflect.DeepEqual(lifecycleFacts(r), []string{"page.restored"}) {
 		t.Fatal("cross-worktree restoration lost its continuation", r)
 	}

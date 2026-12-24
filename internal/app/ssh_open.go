@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 )
 
@@ -15,7 +16,7 @@ type sshOpenState struct {
 	Host, User, Port, Path, Git, Python, Adapter string
 }
 
-func sshArguments(args uiCommandArgs) (gitread.SSHConfig, string, error) {
+func sshArguments(args cmdexec.Args) (gitread.SSHConfig, string, error) {
 	cfg := gitread.SSHConfig{Host: strings.TrimSpace(args.Host), User: strings.TrimSpace(args.User), Git: strings.TrimSpace(args.Git), Python: strings.TrimSpace(args.Python), Adapter: args.Adapter}
 	if cfg.Adapter == "ssh-native" {
 		cfg.Python = ""
@@ -62,33 +63,33 @@ func (a *App) stopSSHDialogJobs() {
 		if !v.dialog || v.closed || v.dialogSession != a.sshDialogSession {
 			continue
 		}
-		execution.kernel.Cancel("panel_closed", "SSH 对话框已关闭")
+		execution.Kernel.Cancel("panel_closed", "SSH 对话框已关闭")
 		for _, ref := range a.commandJobRefs() {
-			if ref.job.busy && ref.job.command != nil && ref.job.command.execution == execution {
-				ref.job.stop()
+			if ref.job.Busy && ref.job.Command != nil && ref.job.Command.Execution == execution {
+				ref.job.Stop()
 			}
 		}
 	}
 
-	if a.openJob.busy && a.openJob.seq == a.sshDialogJob {
-		a.openJob.stop()
+	if a.openJob.Busy && a.openJob.Seq == a.sshDialogJob {
+		a.openJob.Stop()
 	}
-	if a.sshProbe.busy && a.sshProbeFromDialog {
-		a.sshProbe.stop()
+	if a.sshProbe.Busy && a.sshProbeFromDialog {
+		a.sshProbe.Stop()
 	}
 }
 func (a *App) sshResultCanceled(fromDialog bool, session uint64) bool {
 	if !fromDialog || a.ssh.Open && a.sshDialogSession == session {
 		return false
 	}
-	a.openJob.result = "canceled"
-	a.openJob.completed = false
-	a.openJob.err = ""
+	a.openJob.Result = "canceled"
+	a.openJob.Completed = false
+	a.openJob.Err = ""
 	if task := a.commands.activeTask; task != nil {
-		task.override = "canceled"
+		task.Override = "canceled"
 	}
 	return true
 }
-func (a *App) sshDraftArgs() uiCommandArgs {
-	return uiCommandArgs{Host: a.ssh.Host, Path: a.ssh.Path, User: a.ssh.User, Port: a.ssh.Port, Git: a.ssh.Git, Python: a.ssh.Python, Adapter: a.ssh.Adapter}
+func (a *App) sshDraftArgs() cmdexec.Args {
+	return cmdexec.Args{Host: a.ssh.Host, Path: a.ssh.Path, User: a.ssh.User, Port: a.ssh.Port, Git: a.ssh.Git, Python: a.ssh.Python, Adapter: a.ssh.Adapter}
 }

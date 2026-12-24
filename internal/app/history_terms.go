@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacesnapshot"
 )
@@ -33,7 +34,7 @@ func fieldsForTermEdit(mode string) termEditFields {
 	return termEditFields{}
 }
 
-func validateHistoryTermEdit(args uiCommandArgs) error {
+func validateHistoryTermEdit(args cmdexec.Args) error {
 	if args.Scope == "" && args.Join == "" {
 		return nil // A chip without a join value toggles its existing operator.
 	}
@@ -50,7 +51,7 @@ func validateHistoryTermEdit(args uiCommandArgs) error {
 // An effective edit targets the terms exposed by the state query, including
 // any valid locate draft. A chip instead addresses the pinned list and leaves
 // its input field live. Both operate on a detached slice in command preparation.
-func editEffectiveTerms(terms []gitread.HistoryTerm, args uiCommandArgs) ([]gitread.HistoryTerm, error) {
+func editEffectiveTerms(terms []gitread.HistoryTerm, args cmdexec.Args) ([]gitread.HistoryTerm, error) {
 	updated, err := applyTermEdit(terms, args)
 	if err != nil {
 		return nil, &commandPreparationError{"invalid_arguments", err.Error()}
@@ -58,7 +59,7 @@ func editEffectiveTerms(terms []gitread.HistoryTerm, args uiCommandArgs) ([]gitr
 	return updated, nil
 }
 
-func applyTermEdit(terms []gitread.HistoryTerm, args uiCommandArgs) ([]gitread.HistoryTerm, error) {
+func applyTermEdit(terms []gitread.HistoryTerm, args cmdexec.Args) ([]gitread.HistoryTerm, error) {
 	var term gitread.HistoryTerm
 	if args.Mode == "append" || args.Mode == "replace" {
 		if args.Query == nil {
@@ -221,7 +222,7 @@ func groupDisjunction(ts []gitread.HistoryTerm) error {
 	}
 	return nil
 }
-func filterTermChange(p *page, args uiCommandArgs) (string, string, error) {
+func filterTermChange(p *page, args cmdexec.Args) (string, string, error) {
 	terms := p.query.Terms()
 	if args.Mode == "set" && args.Query == nil {
 		return "", "", fmt.Errorf("请指定新的筛选表达式")

@@ -5,13 +5,14 @@ import (
 	"github.com/egoist/mygo/ui"
 	"reflect"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/settingsview"
 )
 
 func TestSettingsCategorySwitchPreservesSharedDraftAndInvalidInput(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	auxiliaryRun(t, a, "settings.open", uiCommandArgs{})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
 	prefs := cmdkernel.Key(a.prefs)
 	tt := ui.NewTester(a.settingsView, 900, 700)
 	click := func(label string) {
@@ -62,7 +63,7 @@ func TestSettingsCategorySwitchPreservesSharedDraftAndInvalidInput(t *testing.T)
 
 func TestSettingsCategoryCommandRestoreAndAtomicRejection(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	auxiliaryRun(t, a, "settings.open", uiCommandArgs{})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
 	a.editSetting("font", "restart draft", "test")
 	a.editSetting("fontSize", "-", "test")
 	token := a.settingsFormState().Token
@@ -71,7 +72,7 @@ func TestSettingsCategoryCommandRestoreAndAtomicRejection(t *testing.T) {
 		t.Fatal(r)
 	}
 	before := a.settingsFormState()
-	for _, req := range []settingsEditRequest{{Category: "missing"}, {Category: "general", Fields: []commandFormField{{Name: "font", Value: "bad"}}}, {Category: "general", ProjectionToken: token}} {
+	for _, req := range []settingsEditRequest{{Category: "missing"}, {Category: "general", Fields: []cmdexec.FormField{{Name: "font", Value: "bad"}}}, {Category: "general", ProjectionToken: token}} {
 		r = a.submitSettingsEdit("test", req)
 		if r.Status != "rejected" || !reflect.DeepEqual(before, a.settingsFormState()) {
 			t.Fatal("invalid switch published", r)
@@ -102,7 +103,7 @@ func TestSettingsCategoryCommandRestoreAndAtomicRejection(t *testing.T) {
 
 func TestSettingsCategoryAllDeclaredFieldsHaveExactlyOneCategory(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	auxiliaryRun(t, a, "settings.open", uiCommandArgs{})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
 	known := map[string]bool{}
 	for _, c := range settingsview.Categories() {
 		known[c.Value] = true

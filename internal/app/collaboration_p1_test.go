@@ -5,12 +5,13 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 )
 
 func TestCollaborationPureViewsKeepStoreAndUseSmallContext(t *testing.T) {
 	a, _, wait := collaborationFixture(t)
-	readRun(t, a, wait, "todo.open", uiCommandArgs{})
+	readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	p := a.current().current()
 	collabRun(t, a, p, "todo.create", collaboration.Request{Title: "existing"})
 	var target string
@@ -48,7 +49,7 @@ func TestCollaborationPreparedWriteRejectsReplacedStore(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	execution, e := a.newCollaborationExecution(UICommandResult{RequestID: "stale", CommandID: "todo.create"}, v)
+	execution, e := a.newCollaborationExecution(cmdexec.Result{RequestID: "stale", CommandID: "todo.create"}, v)
 	if e != nil {
 		t.Fatal(e)
 	}

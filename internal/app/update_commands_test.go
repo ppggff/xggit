@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"xggit/internal/buildinfo"
+	"xggit/internal/cmdexec"
 	"xggit/internal/selfupdate"
 	"xggit/internal/updatecontrol"
 	"xggit/internal/updateexec"
@@ -124,7 +125,7 @@ func updateCommandFixture(t *testing.T) (*App, *selfupdate.Manager, chan func(),
 	client := &updateCheckFixtureClient{target: m.Metadata().Target, check: func(context.Context) (updateexec.Candidate, error) { return nil, nil }}
 	a.updates.manager = m
 	a.updates.backend = &updateBackend{checker: client}
-	t.Cleanup(func() { a.updates.job.stop(); m.Close(); buildinfo.Feed, buildinfo.PublicKey = feed, key })
+	t.Cleanup(func() { a.updates.job.Stop(); m.Close(); buildinfo.Feed, buildinfo.PublicKey = feed, key })
 	return a, m, q, client
 }
 
@@ -134,7 +135,7 @@ func TestUpdateCheckPublishesOriginalApplicationAndOfferWithoutGit(t *testing.T)
 		return &updateCheckFixtureCandidate{info: updateexec.Summary{Version: "1.1.0", Notes: "owned note"}}, nil
 	}
 	r := a.ExecuteUICommand(a.pageCommandRequest("updates.check", `{}`))
-	if r.Status != "accepted" || a.updates.job.binding != nil || !a.updates.job.busy {
+	if r.Status != "accepted" || a.updates.job.Binding != nil || !a.updates.job.Busy {
 		t.Fatal(r.Status, r.Error)
 	}
 	check := auxiliaryOf(a.commands.executions[r.RequestID]).updateCheck
@@ -211,11 +212,11 @@ func TestUpdateCheckLateResultCannotCrossManagerBackendOrTask(t *testing.T) {
 			case "backend":
 				a.updates.backend = &updateBackend{checker: client}
 			case "generation":
-				a.updates.job.stop()
+				a.updates.job.Stop()
 			case "close":
 				m.Close()
 			case "cancel":
-				a.updates.job.stop()
+				a.updates.job.Stop()
 			}
 			late()
 			got := mustUICommandResult(t, a, r.RequestID)
@@ -228,14 +229,14 @@ func TestUpdateCheckLateResultCannotCrossManagerBackendOrTask(t *testing.T) {
 
 func TestUpdateCheckRejectsMissingBackendContractAndOldToken(t *testing.T) {
 	a, _, _, _ := updateCommandFixture(t)
-	if got := a.ExecuteUICommand(a.pageCommandRequest("updates.check", `{"projectionToken":"old"}`)); got.Status != "rejected" || a.updates.job.busy {
+	if got := a.ExecuteUICommand(a.pageCommandRequest("updates.check", `{"projectionToken":"old"}`)); got.Status != "rejected" || a.updates.job.Busy {
 		t.Fatal("old token started IO")
 	}
 	a.updates.backend = nil
-	if got := a.ExecuteUICommand(a.pageCommandRequest("updates.check", `{}`)); got.Status != "rejected" || a.updates.job.busy {
+	if got := a.ExecuteUICommand(a.pageCommandRequest("updates.check", `{}`)); got.Status != "rejected" || a.updates.job.Busy {
 		t.Fatal("missing execution backend accepted")
 	}
-	if err := a.applyAuxiliary(&uiCommandExecution{result: UICommandResult{CommandID: "updates.check"}}); err == nil {
+	if err := a.applyAuxiliary(&cmdexec.Execution{Result: cmdexec.Result{CommandID: "updates.check"}}); err == nil {
 		t.Fatal("missing formal read contract accepted")
 	}
 
@@ -277,7 +278,7 @@ func TestUpdateCheckProjectionAndRestorationNeverExecuteService(t *testing.T) {
 	}
 	a.resume = &workspaceRuntime{panels: &savedPanels{Updates: true}}
 	a.restorePanels()
-	if calls != 0 || a.updates.job.busy || a.updates.checkControl.Checked() || updateCandidateVersion(a) != "" || first.Token == "" {
+	if calls != 0 || a.updates.job.Busy || a.updates.checkControl.Checked() || updateCandidateVersion(a) != "" || first.Token == "" {
 		t.Fatal("query/restore executed update")
 	}
 }

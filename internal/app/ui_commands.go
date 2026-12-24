@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"xggit/internal/cmdexec"
 )
 
 type commandDefinition struct {
@@ -187,7 +188,7 @@ func buildCommandDefinitions() []commandDefinition {
 	out = append(out, definitionCommandDefinitions()...)
 	for i := range out {
 		d := &out[i]
-		if d.ID == "clipboard.copy" || !commandNeedsPage(*d, uiCommandArgs{}) {
+		if d.ID == "clipboard.copy" || !commandNeedsPage(*d, cmdexec.Args{}) {
 			continue
 		}
 		d.page = true
@@ -242,8 +243,8 @@ func (a *App) UICommands() []UICommandSpec {
 	}
 	return append(out, a.userCommandSpecs()...)
 }
-func parseCommandArguments(d commandDefinition, raw json.RawMessage) (uiCommandArgs, error) {
-	var args uiCommandArgs
+func parseCommandArguments(d commandDefinition, raw json.RawMessage) (cmdexec.Args, error) {
+	var args cmdexec.Args
 	if len(raw) == 0 {
 		raw = json.RawMessage(`{}`)
 	}
@@ -334,7 +335,7 @@ func parseCommandArguments(d commandDefinition, raw json.RawMessage) (uiCommandA
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	var target any = &args
 	if d.usesDomainArguments() {
-		args.domainRaw = raw
+		args.DomainRaw = raw
 		for _, p := range d.Parameters {
 			var value bool
 			if v := fields[p.Name]; p.Type == "boolean" && v != nil && json.Unmarshal(v, &value) != nil {
@@ -356,9 +357,9 @@ func parseCommandArguments(d commandDefinition, raw json.RawMessage) (uiCommandA
 	if dec.Decode(&struct{}{}) != io.EOF {
 		return args, fmt.Errorf("命令参数包含多余内容")
 	}
-	args.present = map[string]bool{}
+	args.Present = map[string]bool{}
 	for key := range fields {
-		args.present[key] = true
+		args.Present[key] = true
 	}
 	return args, nil
 }
@@ -382,7 +383,7 @@ func commandNeedsForm(d commandDefinition) bool {
 	return false
 }
 
-func commandFileSource(id string, p *page, args uiCommandArgs) (rev, file string) {
+func commandFileSource(id string, p *page, args cmdexec.Args) (rev, file string) {
 	if args.Revision != "" {
 		file = args.Path
 		if file == "" {

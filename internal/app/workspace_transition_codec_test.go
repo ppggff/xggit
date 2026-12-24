@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"xggit/internal/cmdexec"
 )
 
 func TestWorkspaceDirectDecodeRejectsTrailingBytesBeforeInstallation(t *testing.T) {
@@ -27,7 +28,7 @@ func TestLargeWorkspaceCatalogSnapshotsKeepDraftAndWireBytes(t *testing.T) {
 	a, p, ref, _ := catalogActivationFixture(t)
 	draft := strings.Repeat("unsubmitted <&> 草稿\n", 4500)
 	p.draft = p.draft.WithText(draft)
-	r := waitReadLifecycle(t, a, fileSelectionQueue(a), a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", uiCommandArgs{Repository: ref.SourceID, Git: "/usr/bin/git"})))
+	r := waitReadLifecycle(t, a, fileSelectionQueue(a), a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", cmdexec.Args{Repository: ref.SourceID, Git: "/usr/bin/git"})))
 	if r.Status != "completed" || a.current().current() != p || p.draft.Text() != draft {
 		t.Fatal("source reload lost the draft", r.Status, r.Error)
 	}

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 	"xggit/internal/collaborationui"
 	"xggit/internal/gitread"
@@ -21,10 +22,10 @@ import (
 func TestHistoryListFindRevealsCompleteMatchesAndRestoresWithoutMoving(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	s := a.current()
-	readRun(t, a, wait, "history.search", uiCommandArgs{Query: uiText("")})
+	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("")})
 	before := cloneUIQuery(p.query)
 	commits := historyReadingRowsToken(p)
-	selection, job := historySelectionToken(p), p.historyJob.seq
+	selection, job := historySelectionToken(p), p.historyJob.Seq
 	queue := make(chan func(), 32)
 	a.uiPost = func(fn func()) { queue <- fn }
 	t.Cleanup(a.stopHistoryWake)
@@ -60,7 +61,7 @@ func TestHistoryListFindRevealsCompleteMatchesAndRestoresWithoutMoving(t *testin
 	if p.historyFind.Current != p.graph.Rows[0].Commit.OID {
 		t.Fatalf("Enter did not locate first match: %+v, %s", p.historyFind, a.error)
 	}
-	readRun(t, a, wait, "history.find", uiCommandArgs{Direction: "previous"})
+	readRun(t, a, wait, "history.find", cmdexec.Args{Direction: "previous"})
 	if p.historyFind.Current != p.graph.Rows[1].Commit.OID || p.historyRevealIndex != 1 {
 		t.Fatalf("previous did not wrap to second match: %+v", p.historyFind)
 	}
@@ -69,7 +70,7 @@ func TestHistoryListFindRevealsCompleteMatchesAndRestoresWithoutMoving(t *testin
 	if frame.model.Count() != 2 || frame.model.Values().FindStatus != "2 / 2" || !strings.Contains(frame.model.Row(0).FindPreview, "Reading Fixture") || len(frame.model.Row(0).AuthorMatches) != 1 {
 		t.Fatal("author match was not projected as a visible highlight", frame.model.Values().FindStatus)
 	}
-	if p.historyJob.seq != job || !reflect.DeepEqual(p.query, before) || historyReadingRowsToken(p) != commits || historySelectionToken(p) != selection {
+	if p.historyJob.Seq != job || !reflect.DeepEqual(p.query, before) || historyReadingRowsToken(p) != commits || historySelectionToken(p) != selection {
 		t.Fatal("locate changed the applied Git query, rows or selection")
 	}
 	tt.Frame()
@@ -82,8 +83,8 @@ func TestHistoryListFindRevealsCompleteMatchesAndRestoresWithoutMoving(t *testin
 	if restored.historyFind != p.historyFind || restored.historyRevealIndex >= 0 || restored.historyFindReveal != 0 {
 		t.Fatal("restart did not restore mode and hit independently of motion")
 	}
-	readRun(t, a, wait, "history.find", uiCommandArgs{Query: uiText("missing")})
-	readRun(t, a, wait, "history.find", uiCommandArgs{Direction: "next"})
+	readRun(t, a, wait, "history.find", cmdexec.Args{Query: cmdexec.Text("missing")})
+	readRun(t, a, wait, "history.find", cmdexec.Args{Direction: "next"})
 	awaitLocate()
 	if _, total := p.historyFindResults().position(p.historyFind.Current); p.historyFind.Current != "" || total != 0 || historyReadingRowsToken(p) != commits {
 		t.Fatal("no-result locate changed the list or carried over a previous hit")
@@ -92,7 +93,7 @@ func TestHistoryListFindRevealsCompleteMatchesAndRestoresWithoutMoving(t *testin
 
 func TestTodoListFindHighlightsAndScrollsWithoutChangingSelection(t *testing.T) {
 	a, history, wait := collaborationFixture(t)
-	readRun(t, a, wait, "todo.open", uiCommandArgs{})
+	readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	s := a.current()
 	p := s.current()
 	target := collabRun(t, a, p, "todo.create", collaboration.Request{Title: "长列表末尾", Body: "说明\nİ needle 中文"}).Data.(collaboration.Result).ID
@@ -137,9 +138,9 @@ func TestTodoListFindHighlightsAndScrollsWithoutChangingSelection(t *testing.T) 
 	if restored.todo.Find != p.todo.Find || restored.todo.FindReveal != 0 || restored.todo.ListScroll != p.todo.ListScroll {
 		t.Fatal("restart did not restore mode, row and pose independently of replays")
 	}
-	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: history.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: history.id})
 	tt.Frame()
-	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
 	tt.Frame()
 	if p.todo.Find.Current != target || p.todo.ListScroll != restored.todo.ListScroll {
 		t.Fatal("page change lost find state or moved viewport")
@@ -398,16 +399,16 @@ func TestComparisonListSearchSharesToolbarAndKeepsOriginalRange(t *testing.T) {
 	for _, fixed := range []bool{false, true} {
 		t.Run(fmt.Sprintf("fixed=%v", fixed), func(t *testing.T) {
 			a, p, wait := readingFixture(t)
-			readRun(t, a, wait, "history.search", uiCommandArgs{Query: uiText("")})
+			readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("")})
 			old, next := p.commits[1].OID, p.commits[0].OID
-			wait(selectHistory(t, a, p, uiCommandArgs{Mode: "replace", Commits: []string{old, next}}))
+			wait(selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{old, next}}))
 			if fixed {
-				readRun(t, a, wait, "comparison.pin", uiCommandArgs{})
+				readRun(t, a, wait, "comparison.pin", cmdexec.Args{})
 				p = a.current().current()
 			} else {
-				readRun(t, a, wait, "layout.panel", uiCommandArgs{Panel: "comparison-items", Visible: uiBool(true)})
+				readRun(t, a, wait, "layout.panel", cmdexec.Args{Panel: "comparison-items", Visible: cmdexec.Bool(true)})
 			}
-			before, job := p.comparison, p.historyJob.seq
+			before, job := p.comparison, p.historyJob.Seq
 			s := a.current()
 			tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, 1100, 670)
 			if err := tt.Click("搜索当前比较列表"); err != nil {
@@ -417,13 +418,13 @@ func TestComparisonListSearchSharesToolbarAndKeepsOriginalRange(t *testing.T) {
 			if !tt.HasText("First") || tt.HasText("Second") || p.comparisonFind.Query != "First" || p.historyFind.Query != "" {
 				t.Fatal("comparison search did not filter actual rows independently", p.comparisonFind, a.error)
 			}
-			readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "locate"})
+			readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "locate"})
 			tt.Frame()
 			if !tt.HasText("First") || !tt.HasText("Second") {
 				t.Fatal("locate should retain the comparison rows")
 			}
-			readRun(t, a, wait, "history.find", uiCommandArgs{Direction: "next"})
-			if p.comparisonFind.Current != old || p.comparison != before || p.historyJob.seq != job {
+			readRun(t, a, wait, "history.find", cmdexec.Args{Direction: "next"})
+			if p.comparisonFind.Current != old || p.comparison != before || p.historyJob.Seq != job {
 				t.Fatal("search moved the comparison while locating the matching row", p.comparisonFind)
 			}
 			tt.Frame()

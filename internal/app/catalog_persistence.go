@@ -163,8 +163,8 @@ func (a *App) catalogRefForSession(s *session) (repocatalog.Reference, bool) {
 // Install saved panel data independently of user intent. Alias/input-key
 // normalization happens once here, never as a side effect of painting/querying.
 func (a *App) installCatalogPanelSnapshot(saved catalogPanelState) {
-	if a.catalog.fromPanel && a.catalog.job.busy {
-		a.catalog.job.stop()
+	if a.catalog.fromPanel && a.catalog.job.Busy {
+		a.catalog.job.Stop()
 	}
 	saved.Drafts = cloneCatalogDrafts(saved.Drafts)
 	saved.ProfileDrafts = cloneProfileDrafts(saved.ProfileDrafts)

@@ -8,12 +8,13 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 )
 
 func TestLayoutResizeCommandsSaveAndRestoreWithoutReplay(t *testing.T) {
 	a, _, p := operationFixture(t)
 	for panel, value := range map[string]string{"sidebar": "310", "history": "340", "files": "320"} {
-		r := a.ExecuteUICommand(a.pageCommandRequest("layout.resize", string(commandArguments(uiCommandArgs{Panel: panel, Value: value}))))
+		r := a.ExecuteUICommand(a.pageCommandRequest("layout.resize", string(cmdexec.EncodeArgs(cmdexec.Args{Panel: panel, Value: value}))))
 		if r.Status != "completed" || len(r.Receipts) != 1 || r.Target == nil {
 			t.Fatal(panel, r)
 		}
@@ -26,7 +27,7 @@ func TestLayoutResizeCommandsSaveAndRestoreWithoutReplay(t *testing.T) {
 	ensureUndoStorage(t, a)
 	p.kind = "search"
 	before, _ := os.ReadFile(prefPath())
-	r := a.invokeReadingPresentation(p, "layout.resize", "test", uiCommandArgs{Panel: "search-results", Value: "72"})
+	r := a.invokeReadingPresentation(p, "layout.resize", "test", cmdexec.Args{Panel: "search-results", Value: "72"})
 	if r.Status != "completed" || len(r.Receipts) != 1 {
 		t.Fatal(r)
 	}
@@ -82,14 +83,14 @@ func TestLayoutResizeDiffSidesSavesPerKind(t *testing.T) {
 	if state := a.UIState(); state.Repositories[0].Pages[0].DiffSplitPercent != percent {
 		t.Fatal("resize missing from public state")
 	}
-	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
+	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
 	tt.Frame()
 	tt.Frame()
 	if next := divider(tt); next.X < x+90 {
 		t.Fatal("switching files lost the page split", next, line)
 	}
 
-	r := a.ExecuteUICommand(a.pageExportRequest("layout.resize", uiCommandArgs{Panel: "diff-sides", Value: "42"}))
+	r := a.ExecuteUICommand(a.pageExportRequest("layout.resize", cmdexec.Args{Panel: "diff-sides", Value: "42"}))
 	if a.tabLayouts[p.kind].DiffSplit != 42 || r.Status != "completed" || len(r.Receipts) != 1 {
 		t.Fatal("stable command did not set split", r)
 	}
@@ -98,7 +99,7 @@ func TestLayoutResizeDiffSidesSavesPerKind(t *testing.T) {
 	if next := divider(tt); next.X >= line.X {
 		t.Fatal("stable command did not change the mounted divider", next, line)
 	}
-	r = a.ExecuteUICommand(a.pageExportRequest("layout.resize", uiCommandArgs{Panel: "diff-sides", Value: "100"}))
+	r = a.ExecuteUICommand(a.pageExportRequest("layout.resize", cmdexec.Args{Panel: "diff-sides", Value: "100"}))
 	if r.Status != "rejected" || a.tabLayouts[p.kind].DiffSplit != 42 {
 		t.Fatal("invalid ratio changed state", r)
 	}
@@ -130,7 +131,7 @@ func readTabLayoutFixtureWorkspace(t *testing.T) workspaceState {
 func TestLayoutResizeRejectsInvalidAndFailedPersistence(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	for _, value := range []string{"NaN", "Inf", "-1", "99", "10001", "bad"} {
-		r := a.ExecuteUICommand(a.pageCommandRequest("layout.resize", string(commandArguments(uiCommandArgs{Panel: "sidebar", Value: value}))))
+		r := a.ExecuteUICommand(a.pageCommandRequest("layout.resize", string(cmdexec.EncodeArgs(cmdexec.Args{Panel: "sidebar", Value: value}))))
 		if r.Status != "rejected" {
 			t.Fatal(value, r)
 		}

@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"xggit/internal/cmdexec"
 	"xggit/internal/detailread"
-
 	"xggit/internal/diagnostic"
 	"xggit/internal/gitread"
 )
@@ -225,7 +225,7 @@ func TestFileHistoryMissingBlobRetainsFileRow(t *testing.T) {
 	p.onlyFile = true
 	p.query.Path = "README.md"
 	p.follow = false
-	readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "tree"})
+	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
 	if len(p.files) != 1 || p.currentPath != "README.md" || p.file.Mode != "100644" || !strings.Contains(p.message, "对象不可用") {
 		t.Fatal("missing blob erased file-history row", p.files, p.currentPath, p.message)
 	}

@@ -186,7 +186,7 @@ func previewResourceSource(r *Report, rel string, file *ast.File) {
 			if fn != nil && fn.Name.Name == "executeUICommand" && fn.Body != nil {
 				admitted := false
 				for _, stmt := range fn.Body.List {
-					if guard, ok := stmt.(*ast.IfStmt); ok && nodePublicationText(guard.Cond) == "execution == nil || execution.kernel == nil || execution.observation || !execution.typed()" && len(guard.Body.List) > 0 {
+					if guard, ok := stmt.(*ast.IfStmt); ok && nodePublicationText(guard.Cond) == "execution == nil || execution.Kernel == nil || execution.Observation || !execution.Typed()" && len(guard.Body.List) > 0 {
 						_, admitted = guard.Body.List[len(guard.Body.List)-1].(*ast.ReturnStmt)
 					}
 					ast.Inspect(stmt, func(n ast.Node) bool {

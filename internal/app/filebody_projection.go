@@ -5,6 +5,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"sort"
 	"strings"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/filebodyview"
@@ -15,7 +16,7 @@ import (
 // All writable owners and formal reader arguments remain in Core. The native
 // component receives only model, which contains detached data and closed values.
 type fileBodyReaderPlan struct {
-	args     uiCommandArgs
+	args     cmdexec.Args
 	identity string
 }
 type fileBodyFrame struct {
@@ -38,7 +39,7 @@ func (a *App) fileBodyScene(owner *session, p *page) string {
 	return a.pageMountScene("file-body", owner, detailMountPage(p))
 }
 func (a *App) fileBodyFrameToken(owner *session, p *page) string {
-	return cmdkernel.Key([]any{a.fileBodyScene(owner, p), a.fileBodyDocumentIdentity(p), p.bodyReadingVersion, p.preview, p.zoom, p.imageFit, p.loadingSnapshot, p.fileJob.seq, p.fileJob.busy, p.detailJob.seq, p.detailJob.busy, p.historyJob.seq, p.historyJob.busy, a.readerFocus, a.prefs.Font, a.prefs.FontSize, a.prefs.Typefaces["diff"], a.prefs.Typefaces["source"], a.prefs.TabSize, a.effectiveReadingOptions(p), a.tabLayouts[p.kind].DiffSplit, a.prefs.DiffMarkerPosition, a.pageDiffContext(p)})
+	return cmdkernel.Key([]any{a.fileBodyScene(owner, p), a.fileBodyDocumentIdentity(p), p.bodyReadingVersion, p.preview, p.zoom, p.imageFit, p.loadingSnapshot, p.fileJob.Seq, p.fileJob.Busy, p.detailJob.Seq, p.detailJob.Busy, p.historyJob.Seq, p.historyJob.Busy, a.readerFocus, a.prefs.Font, a.prefs.FontSize, a.prefs.Typefaces["diff"], a.prefs.Typefaces["source"], a.prefs.TabSize, a.effectiveReadingOptions(p), a.tabLayouts[p.kind].DiffSplit, a.prefs.DiffMarkerPosition, a.pageDiffContext(p)})
 }
 func (a *App) fileBodyFrameValid(frame fileBodyFrame) bool {
 	return !a.closing && frame.owner != nil && frame.page != nil && a.current() == frame.owner && frame.owner.current() == frame.page && frame.preview == frame.page.preview && frame.scene == a.fileBodyScene(frame.owner, frame.page) && frame.guard.Matches(a.liveHistoryGuard(&historySelectionIntent{owner: frame.owner, page: frame.page})) && frame.document == a.fileBodyDocumentIdentity(frame.page) && frame.token == a.fileBodyFrameToken(frame.owner, frame.page)
@@ -59,7 +60,7 @@ func (a *App) projectFileBodyText(c *ui.Context, owner *session, p *page) (fileB
 	frame.scene = a.fileBodyScene(owner, p)
 	frame.document = a.fileBodyDocumentIdentity(p)
 	frame.token = a.fileBodyFrameToken(owner, p)
-	values := filebodyview.Values{Scene: frame.scene, Token: frame.token, DocumentID: frame.document, ReadingVersion: p.bodyReadingVersion, TextAvailable: p.hasSource(), Disabled: p.loadingSnapshot || !(contentAvailable(p) || p.kind == "artifact" && p.hasSource() && !p.fileJob.busy)}
+	values := filebodyview.Values{Scene: frame.scene, Token: frame.token, DocumentID: frame.document, ReadingVersion: p.bodyReadingVersion, TextAvailable: p.hasSource(), Disabled: p.loadingSnapshot || !(contentAvailable(p) || p.kind == "artifact" && p.hasSource() && !p.fileJob.Busy)}
 	if p.bodyDelivery.Version == p.bodyReadingVersion {
 		values.Delivery = p.bodyDelivery
 	}
@@ -112,7 +113,7 @@ func (a *App) projectFileBodyText(c *ui.Context, owner *session, p *page) (fileB
 	options.DiffLabels = filebodyview.DiffLabels{CommentSelection: tr(c, "评论选中行"), Up: tr(c, "展开上方 20 行"), Down: tr(c, "展开下方 20 行"), AllAbove: tr(c, "展开上方全部隐藏行"), AllBelow: tr(c, "展开下方全部隐藏行"), All: tr(c, "展开此段"), Omitted: tr(c, "省略 %d 行")}
 	options.ReaderLabels = filebodyview.ReaderLabels{InvalidPattern: tr(c, "正则无效"), MissingBracket: tr(c, "正则无效 · 缺少 ]"), NoMatches: tr(c, "没有匹配"), Position: tr(c, "当前 %d 行 · %d 列   共 %d 行"), InvalidPosition: tr(c, "请输入有效位置（1–%d 行）"), FindText: tr(c, "查找文本"), GoToText: tr(c, "跳转到行"), CloseFind: tr(c, "关闭文件内查找"), CloseGoTo: tr(c, "关闭文件跳行"), CaseSensitive: tr(c, "区分大小写"), WholeWord: tr(c, "全词匹配"), Regexp: tr(c, "正则表达式"), InSelection: tr(c, "仅选中范围"), Previous: tr(c, "上一个匹配"), Next: tr(c, "下一个匹配")}
 	for _, target := range targets {
-		args := uiCommandArgs{Scope: "page", Target: target, Repository: a.repositoryCommandKey(owner), Page: p.id}
+		args := cmdexec.Args{Scope: "page", Target: target, Repository: a.repositoryCommandKey(owner), Page: p.id}
 		if !values.Disabled && p.hasDiff() || !values.Disabled && p.hasSource() {
 			mount, err := a.readerMount(args)
 			if err != nil {

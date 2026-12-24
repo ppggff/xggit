@@ -14,9 +14,9 @@ func TestSidebarProjectionDoesNotStartDerivedGitRead(t *testing.T) {
 	owner := a.current()
 	owner.current().sidebar = owner.current().sidebar.WithMode("仅引用")
 	_ = fileSelectionQueue(a)
-	roots, generation := len(a.commands.order), owner.current().referenceJob.seq
+	roots, generation := len(a.commands.order), owner.current().referenceJob.Seq
 	_ = ui.NewTester(func(c *ui.Context) { a.sidebar(c, owner) }, 400, 700)
-	if owner.current().referenceJob.seq != generation || owner.current().referenceJob.busy || len(a.commands.order) != roots {
+	if owner.current().referenceJob.Seq != generation || owner.current().referenceJob.Busy || len(a.commands.order) != roots {
 		t.Fatal("rendering started a Git task or user operation")
 	}
 }
@@ -44,16 +44,16 @@ func TestSidebarReferenceReadHasOwnBindingAndActualMembership(t *testing.T) {
 	a.taskExecutor = &bad
 	roots := len(a.commands.order)
 	a.maintainSidebarReferenceReads()
-	if !owner.current().referenceJob.busy || owner.current().referenceJob.command != nil || owner.current().referenceJob.binding == nil || owner.current().referenceJob.executor.Executable == bad.Executable || len(a.commands.order) != roots {
+	if !owner.current().referenceJob.Busy || owner.current().referenceJob.Command != nil || owner.current().referenceJob.Binding == nil || owner.current().referenceJob.Executor.Executable == bad.Executable || len(a.commands.order) != roots {
 		t.Fatal("derived reading borrowed unrelated execution or binding")
 	}
 	receiveProfileCallback(t, q)()
-	if owner.current().referenceJob.busy || owner.current().referenceJob.err != "" || !reflect.DeepEqual(expected, owner.current().scopeRefs) || len(a.commands.order) != roots {
-		t.Fatal("actual reference membership not installed", owner.current().referenceJob.err, owner.current().scopeRefs, expected)
+	if owner.current().referenceJob.Busy || owner.current().referenceJob.Err != "" || !reflect.DeepEqual(expected, owner.current().scopeRefs) || len(a.commands.order) != roots {
+		t.Fatal("actual reference membership not installed", owner.current().referenceJob.Err, owner.current().scopeRefs, expected)
 	}
-	generation := owner.current().referenceJob.seq
+	generation := owner.current().referenceJob.Seq
 	a.maintainSidebarReferenceReads()
-	if owner.current().referenceJob.seq != generation {
+	if owner.current().referenceJob.Seq != generation {
 		t.Fatal("same accepted query restarted derived task")
 	}
 }
@@ -93,18 +93,18 @@ func TestSidebarReferenceReadCancellationRejectsQueuedResultAndRestartsExplicitL
 	q := fileSelectionQueue(a)
 	a.maintainSidebarReferenceReads()
 	late := receiveProfileCallback(t, q)
-	generation := owner.current().referenceJob.seq
+	generation := owner.current().referenceJob.Seq
 	owner.current().sidebar = owner.current().sidebar.WithMode("全部")
 	a.maintainSidebarReferenceReads()
 	late()
-	if owner.current().referenceJob.busy || owner.current().referenceKey != "" || owner.current().scopeRefs != nil || owner.current().referenceJob.seq == generation {
+	if owner.current().referenceJob.Busy || owner.current().referenceKey != "" || owner.current().scopeRefs != nil || owner.current().referenceJob.Seq == generation {
 		t.Fatal("leaving reference mode retained old read")
 	}
 	owner.current().sidebar = owner.current().sidebar.WithMode("仅引用")
 	a.maintainSidebarReferenceReads()
 	receiveProfileCallback(t, q)()
-	if owner.current().referenceJob.err != "" || owner.current().scopeRefs == nil {
-		t.Fatal("new derived lifetime could not read after cancellation", owner.current().referenceJob.err)
+	if owner.current().referenceJob.Err != "" || owner.current().scopeRefs == nil {
+		t.Fatal("new derived lifetime could not read after cancellation", owner.current().referenceJob.Err)
 	}
 }
 
@@ -128,8 +128,8 @@ func TestSidebarReferenceLateFailureCannotPublishIntoReplacement(t *testing.T) {
 				a.prefs.GitExecutable = ""
 			}
 			late()
-			if owner.current().referenceJob.err != "" || owner.current().scopeRefs != nil || len(a.commands.order) != roots {
-				t.Fatal("old failure poisoned replacement through generic settlement", owner.current().referenceJob.err)
+			if owner.current().referenceJob.Err != "" || owner.current().scopeRefs != nil || len(a.commands.order) != roots {
+				t.Fatal("old failure poisoned replacement through generic settlement", owner.current().referenceJob.Err)
 			}
 		})
 	}
@@ -143,24 +143,24 @@ func TestSidebarReferenceLoadingOrRestoringTargetImmediatelyCancelsOldLifetime(t
 			q := fileSelectionQueue(a)
 			a.maintainSidebarReferenceReads()
 			late := receiveProfileCallback(t, q)
-			generation := owner.current().referenceJob.seq
+			generation := owner.current().referenceJob.Seq
 			stopped := false
-			cancel := owner.current().referenceJob.cancel
-			owner.current().referenceJob.cancel = func() { stopped = true; cancel() }
+			cancel := owner.current().referenceJob.Cancel
+			owner.current().referenceJob.Cancel = func() { stopped = true; cancel() }
 			if restoring {
 				p.awaitRestore(&savedPage{})
 			} else {
 				replacement := newPage(p.repo, "replacement", "history")
-				replacement.historyJob.busy = true
+				replacement.historyJob.Busy = true
 				owner.pages.Append(replacement)
 				owner.pages.SelectAt(owner.pages.Len() - 1)
 			}
 			a.maintainSidebarReferenceReads()
-			if !stopped || owner.current().referenceJob.busy || owner.current().referenceJob.seq == generation || owner.current().referenceKey != "" {
+			if !stopped || owner.current().referenceJob.Busy || owner.current().referenceJob.Seq == generation || owner.current().referenceKey != "" {
 				t.Fatal("new target loading retained old IO lifetime")
 			}
 			late()
-			if owner.current().scopeRefs != nil || owner.current().referenceJob.err != "" {
+			if owner.current().scopeRefs != nil || owner.current().referenceJob.Err != "" {
 				t.Fatal("old result entered loading/recovered target")
 			}
 		})

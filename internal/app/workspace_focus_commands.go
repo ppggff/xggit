@@ -1,5 +1,7 @@
 package app
 
+import "xggit/internal/cmdexec"
+
 import "xggit/internal/cmdkernel"
 
 import "fmt"
@@ -32,14 +34,14 @@ func (a *App) workspaceFocusIdentity(target, key string) string {
 				Document     string
 				File, Detail uint64
 				Preview      int
-			}{Document: a.fileBodyDocumentIdentity(p), File: p.fileJob.seq, Detail: p.detailJob.seq, Preview: p.preview}
+			}{Document: a.fileBodyDocumentIdentity(p), File: p.fileJob.Seq, Detail: p.detailJob.Seq, Preview: p.preview}
 			value.Document = cmdkernel.Key(doc)
 		}
 		if target == "search-context" {
 			value.Document = cmdkernel.Key(struct {
 				Row, File string
 				Seq       uint64
-			}{fmt.Sprint(p.matchRow), p.currentPath, p.searchReading.job.seq})
+			}{fmt.Sprint(p.matchRow), p.currentPath, p.searchReading.job.Seq})
 		}
 	}
 	return cmdkernel.Key(value)
@@ -79,8 +81,8 @@ func (a *App) prepareWorkspaceFocus(v *readLifecycleIntent) (*workspaceFocusInte
 	return plan, nil
 }
 
-func (a *App) applyWorkspaceFocus(e *uiCommandExecution, v *readLifecycleIntent) error {
-	if e == nil || e.kernel == nil || lifecycleOf(e) != v || a.commands.active != e || !e.kernel.Running() {
+func (a *App) applyWorkspaceFocus(e *cmdexec.Execution, v *readLifecycleIntent) error {
+	if e == nil || e.Kernel == nil || lifecycleOf(e) != v || a.commands.active != e || !e.Kernel.Running() {
 		return fmt.Errorf("焦点请求缺少原执行")
 	}
 	plan, p := v.focusRequest, v.origin

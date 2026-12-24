@@ -1,5 +1,7 @@
 package app
 
+import "xggit/internal/cmdexec"
+
 import "time"
 
 const shellProgressDelay = 250 * time.Millisecond
@@ -10,7 +12,7 @@ type shellProgressTask struct {
 }
 
 func (a *App) shellProgressCurrent(ref commandJobRef, identity string) bool {
-	if ref.job == nil || !ref.job.busy || identity != a.activityJobIdentity(ref) {
+	if ref.job == nil || !ref.job.Busy || identity != a.activityJobIdentity(ref) {
 		return false
 	}
 	if ref.owner == nil {
@@ -42,7 +44,7 @@ func (a *App) shellProgress(now time.Time) (shellProgressTask, time.Duration) {
 			// Suppress only the duplicate cancel button. In locate mode
 			// the search bar belongs to the locate operation.
 			if filter := p.historyFilter(); filter.inline && filter.action == "cancel" {
-				slots[pageHistorySlot].job = &job{}
+				slots[pageHistorySlot].job = &cmdexec.Slot{}
 			}
 			tasks = append(tasks,
 				shellProgressTask{slots[pageSourceSlot], "读取页面来源"},
@@ -66,10 +68,10 @@ func (a *App) shellProgress(now time.Time) (shellProgressTask, time.Duration) {
 	}
 	var next time.Duration
 	for _, task := range tasks {
-		if !task.ref.job.busy {
+		if !task.ref.job.Busy {
 			continue
 		}
-		remaining := task.ref.job.started.Add(shellProgressDelay).Sub(now)
+		remaining := task.ref.job.Started.Add(shellProgressDelay).Sub(now)
 		if remaining <= 0 {
 			return task, next
 		}
@@ -92,5 +94,5 @@ func (a *App) shellProgressUIState(now time.Time) *UIActivityJob {
 	} else if ref.owner != nil {
 		owner = ref.owner.repo.Identity()
 	}
-	return &UIActivityJob{Identity: a.activityJobIdentity(ref), Icon: activityJobIcon(ref.name), Name: ref.name, Title: a.tr(task.label), Owner: owner, Generation: ref.job.seq, Cancel: a.taskCancelRequest(ref)}
+	return &UIActivityJob{Identity: a.activityJobIdentity(ref), Icon: activityJobIcon(ref.name), Name: ref.name, Title: a.tr(task.label), Owner: owner, Generation: ref.job.Seq, Cancel: a.taskCancelRequest(ref)}
 }

@@ -94,12 +94,13 @@ func dispatch(k *cmdkernel.Kernel, p *cmdkernel.Page, r exampleui.Report) { ` + 
 
 // Command arguments of a page event stay bound to the page in every package.
 func TestEventRoutesCoverFeatures(t *testing.T) {
-	for args, want := range map[string]bool{"[]byte(r.Actions[0].Value)": true, "commandArguments(r.Actions[0].Value)": false} {
-		issues := violations(t, map[string]string{"internal/feature/sample/f.go": `package sample
+	for args, want := range map[string]bool{"[]byte(r.Actions[0].Value)": true, "cmdexec.EncodeArgs(r.Actions[0].Value)": false} {
+		issues := violations(t, map[string]string{"internal/cmdexec/a.go": "package cmdexec\nfunc EncodeArgs(v any) []byte { return nil }\n", "internal/feature/sample/f.go": `package sample
+import "xggit/internal/cmdexec"
 import "xggit/internal/exampleui"
 type App struct{}
+var _ = cmdexec.EncodeArgs
 func (a *App) invokeRawCommand(id string, args []byte) {}
-func commandArguments(v any) []byte { return nil }
 func (a *App) dispatch(r exampleui.Report) { a.invokeRawCommand("file.select", ` + args + `) }`})
 		if got := strings.Contains(issues, "event supplies command Arguments"); got != want {
 			t.Errorf("%s reported %v: %s", args, got, issues)
@@ -108,7 +109,7 @@ func (a *App) dispatch(r exampleui.Report) { a.invokeRawCommand("file.select", `
 }
 
 func TestRulesCoverEveryOwnedDirectory(t *testing.T) {
-	for _, dir := range []string{"internal/cmdkernel", "internal/cmdkernel/sub", "internal/feature", "internal/feature/f", "internal/feature/f/sub"} {
+	for _, dir := range []string{"internal/cmdkernel", "internal/cmdkernel/sub", "internal/cmdexec", "internal/feature", "internal/feature/f", "internal/feature/f/sub"} {
 		if issues := violations(t, map[string]string{dir + "/x.go": "package x\ntype App struct{}\nfunc (a *App) loadFiles(int) {}\nfunc helper(a *App) { a.loadFiles(1) }\n"}); !strings.Contains(issues, "workspace result") {
 			t.Errorf("%s is not checked: %s", dir, issues)
 		}
@@ -116,7 +117,7 @@ func TestRulesCoverEveryOwnedDirectory(t *testing.T) {
 }
 
 func TestServicesCannotImportOwnedPackages(t *testing.T) {
-	for _, owned := range []string{"internal/cmdkernel", "internal/feature/f"} {
+	for _, owned := range []string{"internal/cmdkernel", "internal/cmdexec", "internal/feature/f"} {
 		for name, want := range map[string]string{
 			"sessionstate": "snapshot storage imports application/UI authority",
 			"updateexec":   "update execution package imports UI authority",
@@ -138,6 +139,10 @@ func TestKernelKeepsReviewedNamesAndPlainValues(t *testing.T) {
 	for _, test := range []struct{ file, source, want string }{
 		{"internal/cmdkernel/values.go", "package cmdkernel\nimport \"xggit/internal/gitread\"\ntype Execution struct{ Binding *gitread.Binding }\n", ""},
 		{"internal/cmdkernel/values.go", "package cmdkernel\nimport \"xggit/internal/updatecontrol\"\ntype Target struct{ Update *updatecontrol.Fact }\n", "command kernel depends on another package"},
+		{"internal/cmdexec/execution.go", "package cmdexec\nimport \"xggit/internal/cmdkernel\"\nvar _ cmdkernel.Policy\n", ""},
+		{"internal/cmdexec/execution.go", "package cmdexec\nimport \"xggit/internal/updatecontrol\"\ntype Execution struct{ Update *updatecontrol.Fact }\n", "command execution depends on another package"},
+		{"internal/app/other.go", "package app\nimport x \"xggit/internal/cmdexec\"\nvar _ x.Args\n", "package is reviewed by its own name"},
+		{"internal/copy/run.go", "package cmdexec\ntype Args struct{}\n", "package takes the reviewed name cmdexec"},
 		{"internal/app/other.go", "package app\nimport k \"xggit/internal/cmdkernel\"\nvar _ k.Policy\n", "package is reviewed by its own name"},
 		{"internal/cmdkernel/facts.go", "package cmdkernel\ntype ResultContract struct{ Effects []string }\n", ""},
 		{"internal/cmdkernel/facts.go", "package cmdkernel\ntype ResultContract struct{ Allow func(string) bool }\n", "leaks mutable or callable shape"},
@@ -151,6 +156,7 @@ func TestKernelKeepsReviewedNamesAndPlainValues(t *testing.T) {
 			"internal/updatecontrol/control.go": control,
 			"internal/gitread/binding.go":       "package gitread\ntype Binding struct{}\n",
 			"internal/cmdkernel/policy.go":      "package cmdkernel\ntype Policy int\n",
+			"internal/cmdexec/arguments.go":     "package cmdexec\ntype Args struct{}\n",
 			test.file:                           test.source,
 		})
 		found := strings.Contains(got, "registered route")

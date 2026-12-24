@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
@@ -29,8 +30,8 @@ func TestCatalogClosureFormalArchiveRestoreAndNoopFacts(t *testing.T) {
 	a, _, p, ref := catalogClosureFixture(t)
 	p.draft = p.draft.WithText("source unsent reading")
 	cancel := 0
-	p.fileJob.busy = true
-	p.fileJob.cancel = func() { cancel++ }
+	p.fileJob.Busy = true
+	p.fileJob.Cancel = func() { cancel++ }
 	r := catalogRun(t, a, "catalog.remove", map[string]any{"repository": ref.EntryID})
 	if r.Status != "completed" || r.Target == nil || catalogFact.In(*r.Target) == nil || catalogFact.In(*r.Target).EntryID != ref.EntryID || lifecycleFact.In(*r.Target).SourceID != ref.SourceID || len(presentationFacts(r, "catalog.archived")) != 1 || len(presentationFacts(r, "repository.closed")) != 1 {
 		t.Fatal("archive omitted actual target/prefix", r.Status, r.Error)
@@ -59,8 +60,8 @@ func TestCatalogClosureFormalArchiveRestoreAndNoopFacts(t *testing.T) {
 func TestCatalogClosureFailedCatalogSaveDoesNotCloseOrCancel(t *testing.T) {
 	a, _, p, ref := catalogClosureFixture(t)
 	cancel := 0
-	p.fileJob.busy = true
-	p.fileJob.cancel = func() { cancel++ }
+	p.fileJob.Busy = true
+	p.fileJob.Cancel = func() { cancel++ }
 	before := cmdkernel.Key(a.catalog.store.Snapshot())
 	path := filepath.Join(filepath.Dir(prefPath()), "catalog.json")
 	raw, err := os.ReadFile(path)
@@ -83,8 +84,8 @@ func TestCatalogClosureSavedArchivePrefixSurvivesSettingsFailureAndRetry(t *test
 	a, _, p, ref := catalogClosureFixture(t)
 	p.draft = p.draft.WithText("keep partial archive reading")
 	cancel := 0
-	p.fileJob.busy = true
-	p.fileJob.cancel = func() { cancel++ }
+	p.fileJob.Busy = true
+	p.fileJob.Cancel = func() { cancel++ }
 	path := prefPath()
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -149,10 +150,10 @@ func TestCatalogClosureProjectionStaleAndMissingPlanFailClosed(t *testing.T) {
 	if r.Status != "rejected" || a.sessions.Len() != 1 {
 		t.Fatal("stale closure accepted")
 	}
-	if err := a.applyAuxiliary(&uiCommandExecution{result: UICommandResult{CommandID: "catalog.close"}}); err == nil {
+	if err := a.applyAuxiliary(&cmdexec.Execution{Result: cmdexec.Result{CommandID: "catalog.close"}}); err == nil {
 		t.Fatal("missing closure contract accepted")
 	}
-	plan, err := a.resolveCatalogClosure("catalog.close", uiCommandArgs{Repository: ref.SourceID})
+	plan, err := a.resolveCatalogClosure("catalog.close", cmdexec.Args{Repository: ref.SourceID})
 	if err != nil {
 		t.Fatal(err)
 	}

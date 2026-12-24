@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/address"
 	"xggit/internal/automation"
+	"xggit/internal/cmdexec"
 	"xggit/internal/filetreeview"
 )
 
@@ -90,14 +91,14 @@ func TestCommandQueryFileOrder(t *testing.T) {
 		}
 		return state["viewToken"].(string)
 	}
-	run := func(id string, args uiCommandArgs) { t.Helper(); readRun(t, a, f.wait, id, args) }
-	run("detail.mode", uiCommandArgs{Mode: "tree"})
+	run := func(id string, args cmdexec.Args) { t.Helper(); readRun(t, a, f.wait, id, args) }
+	run("detail.mode", cmdexec.Args{Mode: "tree"})
 	check([]string{"README.md", "linked", "other.txt"}, "README.md")
-	run("files.scope", uiCommandArgs{Scope: "all"})
+	run("files.scope", cmdexec.Args{Scope: "all"})
 	order := []string{"README.md", nested, "linked", "other.txt"}
 	old := check(order, "README.md")
 	first := f.object(t, automation.ObjectRequest{Action: "read", URI: queryFilesURI, Limit: 2})
-	run("files.sort", uiCommandArgs{Sort: "name-desc", FoldersFirst: uiBool(true)})
+	run("files.sort", cmdexec.Args{Sort: "name-desc", FoldersFirst: cmdexec.Bool(true)})
 	roots := len(a.commands.order)
 	f.call(t, "cli.object", automation.ObjectRequest{Action: "read", URI: queryFilesURI, Cursor: first["nextCursor"].(string)}, 0, "cursor_expired")
 	f.call(t, "cli.object", automation.ObjectRequest{Action: "open", URI: queryFilesURI + "/next", View: old}, 0, "view_changed")
@@ -107,12 +108,12 @@ func TestCommandQueryFileOrder(t *testing.T) {
 	desc := []string{nested, "README.md", "other.txt", "linked"}
 	f.open(t, queryFilesURI+"/prev", check(desc, "README.md"), "file.select")
 	f.open(t, queryFilesURI+"/next", check(desc, nested), "file.select")
-	run("files.layout", uiCommandArgs{Mode: "list"})
+	run("files.layout", cmdexec.Args{Mode: "list"})
 	check([]string{"README.md", "other.txt", "linked", nested}, "README.md")
-	run("files.filter", uiCommandArgs{Query: uiText(".go")})
+	run("files.filter", cmdexec.Args{Query: cmdexec.Text(".go")})
 	check([]string{nested}, "README.md")
-	run("files.filter", uiCommandArgs{Query: uiText("")})
-	run("files.layout", uiCommandArgs{Mode: "tree"})
+	run("files.filter", cmdexec.Args{Query: cmdexec.Text("")})
+	run("files.layout", cmdexec.Args{Mode: "tree"})
 	check(desc, "README.md")
 }
 
@@ -205,13 +206,13 @@ func TestCommandQueryFileRowIdentity(t *testing.T) {
 		t.Fatal("missing changed file")
 		return nil
 	}
-	readRun(t, a, f.wait, "file.select", uiCommandArgs{Path: name})
+	readRun(t, a, f.wait, "file.select", cmdexec.Args{Path: name})
 	change := row()
 	patch, err := address.Parse(change["address"].(string))
 	if err != nil || patch.Path != "diff/"+name || change["status"] != "M" || patch.Get("new") != p.repo.Head || patch.Get("old") != p.commit.Parents[0] {
 		t.Fatal("unexpected patch row", change)
 	}
-	readRun(t, a, f.wait, "file.view", uiCommandArgs{Mode: "source"})
+	readRun(t, a, f.wait, "file.view", cmdexec.Args{Mode: "source"})
 	source := row()
 	display := f.state(t)["relations"].(map[string]any)["displayed"].(string)
 	blob, err := address.Parse(display)
@@ -223,7 +224,7 @@ func TestCommandQueryFileRowIdentity(t *testing.T) {
 			t.Fatal("wrong patch identity", source)
 		}
 	})
-	readRun(t, a, f.wait, "detail.mode", uiCommandArgs{Mode: "tree"})
+	readRun(t, a, f.wait, "detail.mode", cmdexec.Args{Mode: "tree"})
 	var model filetreeview.Snapshot
 	tt := ui.NewTester(func(c *ui.Context) { model = a.projectFileTree(c, a.current(), p).model }, 500, 500)
 	tt.Frame()

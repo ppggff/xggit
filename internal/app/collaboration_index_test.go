@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 )
 
@@ -32,7 +33,7 @@ func TestCollaborationTypedAnchorsIndexAndLocation(t *testing.T) {
 	var result collaboration.Result
 	b, _ := json.Marshal(v.Data)
 	json.Unmarshal(b, &result)
-	readRun(t, a, wait, "todo.open", uiCommandArgs{})
+	readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	q := a.current().current()
 	m := a.collaborationModel(a.current(), q, false, nil)
 	if len(m.Entries) != 1 || m.Entries[0].Kind != "comment" {
@@ -43,7 +44,7 @@ func TestCollaborationTypedAnchorsIndexAndLocation(t *testing.T) {
 		t.Fatal("ordinary Todo filter includes comment")
 	}
 	collabRun(t, a, q, "collaboration.view", collaboration.Request{Kind: "tag", Target: "comment"})
-	readRun(t, a, wait, "comment.locate", uiCommandArgs{Target: "thread:" + result.ID})
+	readRun(t, a, wait, "comment.locate", cmdexec.Args{Target: "thread:" + result.ID})
 	dest := a.current().current()
 	if dest != p || !dest.collaboration.Open || dest.commit.OID != anchor.OID {
 		t.Fatal("source navigation failed")
@@ -58,11 +59,11 @@ func TestCollaborationWorkingLocationAndStalePublish(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(p.repo.Path, "other.txt"), []byte("working comment\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	readRun(t, a, wait, "workspace.open", uiCommandArgs{})
+	readRun(t, a, wait, "workspace.open", cmdexec.Args{})
 	w := a.current().current()
-	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
-	readRun(t, a, wait, "workspace.open", uiCommandArgs{})
-	readRun(t, a, wait, "workspace.open", uiCommandArgs{})
+	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
+	readRun(t, a, wait, "workspace.open", cmdexec.Args{})
+	readRun(t, a, wait, "workspace.open", cmdexec.Args{})
 	if a.current().current() != w || a.current().pages.Len() != 2 {
 		t.Fatal("repeated workspace.open created another tab")
 	}
@@ -70,7 +71,7 @@ func TestCollaborationWorkingLocationAndStalePublish(t *testing.T) {
 	if v.Status != "completed" {
 		t.Fatal(v.Error)
 	}
-	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
+	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
 	anchor, lineErr := collaborationLineAnchor(w, "new", 1, 1)
 	if lineErr != nil || anchor.Snapshot != "" || anchor.Patch != "" || anchor.Worktree != w.repo.Location() {
 		t.Fatal("expected location-only anchor", anchor, lineErr)
@@ -93,12 +94,12 @@ func TestCollaborationWorkingLocationAndStalePublish(t *testing.T) {
 	var result collaboration.Result
 	b, _ := json.Marshal(v.Data)
 	json.Unmarshal(b, &result)
-	readRun(t, a, wait, "comment.locate", uiCommandArgs{Target: "thread:" + result.ID})
+	readRun(t, a, wait, "comment.locate", cmdexec.Args{Target: "thread:" + result.ID})
 	dest := a.current().current()
 	if dest != w || !dest.collaboration.Expanded[key] || dest.currentPath != "other.txt" {
 		t.Fatal("expected live worktree location", dest.kind, dest.currentPath)
 	}
-	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: w.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: w.id})
 	collabRun(t, a, w, "collaboration.view", collaboration.Request{Kind: "edit", Target: key})
 	r, cmd, _ = collaborationDraft(a.collaboration.snapshot(), a.collaborationSpace(a.current()), w.id, key)
 	r.Body = "draft retained"
@@ -111,7 +112,7 @@ func TestCollaborationWorkingLocationAndStalePublish(t *testing.T) {
 	if a.collaboration.snapshot().Drafts[r.DraftID].Body != r.Body {
 		t.Fatal("lost stale draft")
 	}
-	readRun(t, a, wait, "comment.locate", uiCommandArgs{Target: "thread:" + result.ID})
+	readRun(t, a, wait, "comment.locate", cmdexec.Args{Target: "thread:" + result.ID})
 	page := a.current().current()
 	if page.kind != "working" || !page.collaboration.HistoryOpen || page.collaboration.HistoryThread != result.ID {
 		t.Fatal("missing history destination")
@@ -157,7 +158,7 @@ func TestCollaborationWorkingEmptyScopeAndOverview(t *testing.T) {
 	if err := os.WriteFile(path, []byte("working overview line\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	readRun(t, a, wait, "workspace.open", uiCommandArgs{})
+	readRun(t, a, wait, "workspace.open", cmdexec.Args{})
 	s, w := a.current(), a.current().current()
 	publish := func(anchor collaboration.Anchor, body string) string {
 		t.Helper()
@@ -177,17 +178,17 @@ func TestCollaborationWorkingEmptyScopeAndOverview(t *testing.T) {
 		}
 		return result.ID
 	}
-	readRun(t, a, wait, "comparison.configure", uiCommandArgs{Scope: "staged"})
+	readRun(t, a, wait, "comparison.configure", cmdexec.Args{Scope: "staged"})
 	empty := publish(collaborationAnchor(w), "Review even with an empty index")
-	readRun(t, a, wait, "comparison.configure", uiCommandArgs{Scope: "unstaged"})
+	readRun(t, a, wait, "comparison.configure", cmdexec.Args{Scope: "unstaged"})
 	changed := publish(collaborationAnchor(w), "Unstaged file review")
-	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
+	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
 	anchor, err := collaborationLineAnchor(w, "new", 1, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
 	line := publish(anchor, "Review on the changed line")
-	readRun(t, a, wait, "comparison.configure", uiCommandArgs{Scope: "all"})
+	readRun(t, a, wait, "comparison.configure", cmdexec.Args{Scope: "all"})
 	all := publish(collaborationAnchor(w), "Review across the workspace")
 	toggleHistory := func() {
 		t.Helper()
@@ -204,17 +205,17 @@ func TestCollaborationWorkingEmptyScopeAndOverview(t *testing.T) {
 		!strings.Contains(m.WorkingOrigins[line], "other.txt L1") || m.WorkingOrigins[all] != "" {
 		t.Fatalf("incorrect overview: %+v; locations: %+v", m, status)
 	}
-	readRun(t, a, wait, "comment.locate", uiCommandArgs{Target: "thread:" + empty})
+	readRun(t, a, wait, "comment.locate", cmdexec.Args{Target: "thread:" + empty})
 	dest := s.current()
 	m = a.collaborationModel(s, dest, true, nil)
 	if dest.scope != "staged" || dest.collaboration.HistoryOpen || len(m.Threads) != 1 || m.Threads[0].ID != empty || len(m.WorkingOrigins) != 0 {
 		t.Fatalf("empty scope lost its comment after locating: %s %+v", dest.scope, m)
 	}
-	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: w.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: w.id})
 	if err := os.WriteFile(path, []byte("new\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	readRun(t, a, wait, "page.refresh", uiCommandArgs{})
+	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
 	toggleHistory()
 	toggleHistory()
 	m = a.collaborationModel(s, w, true, nil)
@@ -230,7 +231,7 @@ func TestCollaborationWorkingEmptyScopeAndOverview(t *testing.T) {
 	if b, err := commit.CombinedOutput(); err != nil {
 		t.Fatalf("advance Git baseline: %v %s", err, b)
 	}
-	readRun(t, a, wait, "page.refresh", uiCommandArgs{})
+	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
 	toggleHistory()
 	if state := a.workingCommentsUIState(s, w, true); state.Locations[empty].Status != "history" || state.Locations[clean].Status != "history" {
 		t.Fatalf("empty-scope comments should keep their original Git baseline: %+v", state)
@@ -282,15 +283,15 @@ func TestCollaborationWorkingRenameAndLinkedWorktreeIsolation(t *testing.T) {
 		write(filepath.Join(path, "other.txt"), changed)
 		git(path, "add", "--", "other.txt")
 	}
-	readRun(t, a, wait, "page.refresh", uiCommandArgs{})
+	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
 	s := a.current()
 	s.worktrees, err = s.repo.Worktrees(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	readRun(t, a, wait, "workspace.open", uiCommandArgs{})
+	readRun(t, a, wait, "workspace.open", cmdexec.Args{})
 	w := s.current()
-	readRun(t, a, wait, "comparison.configure", uiCommandArgs{Scope: "staged"})
+	readRun(t, a, wait, "comparison.configure", cmdexec.Args{Scope: "staged"})
 	anchor, err := collaborationLineAnchor(w, "new", 12, 12)
 	if err != nil {
 		t.Fatal(err)
@@ -320,15 +321,15 @@ func TestCollaborationWorkingRenameAndLinkedWorktreeIsolation(t *testing.T) {
 	git(p.repo.Path, "mv", "--", "other.txt", "renamed.txt")
 	write(filepath.Join(p.repo.Path, "renamed.txt"), "New first line\n"+changed)
 	git(p.repo.Path, "add", "--", "renamed.txt")
-	readRun(t, a, wait, "worktree.activate", uiCommandArgs{Path: linked, Repository: s.repo.Identity(), Page: w.id})
-	readRun(t, a, wait, "workspace.open", uiCommandArgs{})
+	readRun(t, a, wait, "worktree.activate", cmdexec.Args{Path: linked, Repository: s.repo.Identity(), Page: w.id})
+	readRun(t, a, wait, "workspace.open", cmdexec.Args{})
 	b := s.current()
-	readRun(t, a, wait, "comparison.configure", uiCommandArgs{Scope: "staged"})
+	readRun(t, a, wait, "comparison.configure", cmdexec.Args{Scope: "staged"})
 	wait(collabRun(t, a, b, "collaboration.view", collaboration.Request{Kind: "toggle"}))
 	if history := a.workingCommentsUIState(s, b, true); b.repo.Path != linked || history == nil || len(history.Locations) != 0 {
 		t.Fatal("similar staged content in B inherited A's comment", b.repo.Path, history)
 	}
-	readRun(t, a, wait, "comment.locate", uiCommandArgs{Target: "thread:" + result.ID})
+	readRun(t, a, wait, "comment.locate", cmdexec.Args{Target: "thread:" + result.ID})
 	dest := s.current()
 	if dest.repo.Location() != anchor.Worktree || dest.currentPath != "renamed.txt" || dest.collaboration.HistoryOpen {
 		t.Fatal("location did not open the renamed file in worktree A", dest.repo.Location(), dest.currentPath)
@@ -348,7 +349,7 @@ func TestCollaborationWorkingRenameAndLinkedWorktreeIsolation(t *testing.T) {
 
 func TestCollaborationLineCreationAndBranchFilter(t *testing.T) {
 	a, p, wait := collaborationFixture(t)
-	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
+	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
 	anchor, err := collaborationLineAnchor(p, "new", 1, 1)
 	if err != nil {
 		t.Fatal(err)
@@ -360,7 +361,7 @@ func TestCollaborationLineCreationAndBranchFilter(t *testing.T) {
 	var result collaboration.Result
 	b, _ := json.Marshal(v.Data)
 	json.Unmarshal(b, &result)
-	readRun(t, a, wait, "todo.open", uiCommandArgs{})
+	readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	q := a.current().current()
 	refs, err := p.repo.Refs(context.Background())
 	if err != nil {
@@ -381,7 +382,7 @@ func TestCollaborationLineCreationAndBranchFilter(t *testing.T) {
 	if len(a.collaborationModel(a.current(), q, false, nil).Entries) != 1 {
 		t.Fatal("branch index not installed", q.collaborationIndex)
 	}
-	readRun(t, a, wait, "comment.locate", uiCommandArgs{Target: "thread:" + result.ID})
+	readRun(t, a, wait, "comment.locate", cmdexec.Args{Target: "thread:" + result.ID})
 	dest := a.current().current()
 	if dest != p || !dest.collaboration.Expanded[anchorEditor(anchor)] || dest.currentPath != "other.txt" || !dest.hasDiff() {
 		t.Fatal("line source not restored", dest.currentPath)
@@ -393,7 +394,7 @@ func TestCollaborationLineCreationAndBranchFilter(t *testing.T) {
 
 func TestCollaborationInlineEditorActuallyMounted(t *testing.T) {
 	a, p, wait := collaborationFixture(t)
-	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
+	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
 	anchor, err := collaborationLineAnchor(p, "new", 1, 1)
 	if err != nil {
 		t.Fatal(err)
@@ -432,9 +433,9 @@ func TestCollaborationLateInlineEditorActuallyMounted(t *testing.T) {
 	git("commit", "-am", "late base")
 	os.WriteFile(filepath.Join(p.repo.Path, "other.txt"), []byte(text+"new\nend\n"), 0600)
 	git("commit", "-am", "late changed")
-	readRun(t, a, wait, "page.refresh", uiCommandArgs{})
-	readRun(t, a, wait, "history.search", uiCommandArgs{Query: uiText("late changed"), Kind: "message"})
-	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
+	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
+	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("late changed"), Kind: "message"})
+	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
 	anchor, err := collaborationLineAnchor(p, "new", 24, 24)
 	if err != nil {
 		t.Fatal(err)
@@ -450,9 +451,9 @@ func TestCollaborationLateInlineEditorActuallyMounted(t *testing.T) {
 
 func TestCollaborationComparisonAnchorRoundTrip(t *testing.T) {
 	a, p, wait := collaborationFixture(t)
-	readRun(t, a, wait, "history.search", uiCommandArgs{Query: uiText(""), Kind: "message"})
+	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text(""), Kind: "message"})
 	old, next := p.commits[1].OID, p.commits[0].OID
-	readRun(t, a, wait, "history.select", uiCommandArgs{Mode: "replace", Commits: []string{old, next}})
+	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{old, next}})
 	q := a.current().current()
 	anchor := collaborationAnchor(q)
 	if anchor.Kind != "comparison" {
@@ -465,7 +466,7 @@ func TestCollaborationComparisonAnchorRoundTrip(t *testing.T) {
 	var result collaboration.Result
 	b, _ := json.Marshal(v.Data)
 	json.Unmarshal(b, &result)
-	readRun(t, a, wait, "comment.locate", uiCommandArgs{Target: "thread:" + result.ID})
+	readRun(t, a, wait, "comment.locate", cmdexec.Args{Target: "thread:" + result.ID})
 	dest := a.current().current()
 	if dest != q || dest.comparison.Old != old || dest.comparison.New != next {
 		t.Fatal(dest.comparison)

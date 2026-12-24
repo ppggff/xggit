@@ -37,13 +37,13 @@ func searchHostSource(r *Report, rel string, file *ast.File) {
 			"searchFrameValid":             {"!a.closing", "a.current() == f.owner", "f.owner.current() == f.page", "f.guard.Matches(a.liveOpenPageGuard(f.owner, f.page))", "f.document == resultProjectionToken(f.page)"},
 			"consumeSearchReport":          {"report.Scene != f.scene", "report.DocumentID != f.document", "port.check()", "action.Token != original", "!port.valid()", "f.requests[action.Key]", "a.ExecuteUICommand"},
 			"searchComponentPose":          {"p.searchSource.owner != p", "p.searchSource.native.Read()", "report.DocumentID != resultProjectionToken(p)", "report.Version != p.searchReadingVersion", "validHistoryCoordinate"},
-			"searchReadCurrent":            {"a.closing", "plan.resources.binding == nil", "plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p))", "sameReadRepository(p.repo, plan.repo)", "p.sourceRev == plan.query.Revision", "p.historyJob.seq == plan.generation", "a.commands.active == plan.execution", "a.commands.activeTask == plan.task", "a.taskBinding == plan.resources.binding"},
-			"publishCommandSearchResult":   {"!a.searchReadCurrent(plan)", "plan.execution == nil", "plan.task == nil", "plan.task.kernel.Commit", "Owner: plan.task.kernel.Guard.Owner"},
+			"searchReadCurrent":            {"a.closing", "plan.resources.binding == nil", "plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p))", "sameReadRepository(p.repo, plan.repo)", "p.sourceRev == plan.query.Revision", "p.historyJob.Seq == plan.generation", "a.commands.active == plan.execution", "a.commands.activeTask == plan.task", "a.taskBinding == plan.resources.binding"},
+			"publishCommandSearchResult":   {"!a.searchReadCurrent(plan)", "plan.execution == nil", "plan.task == nil", "plan.task.Kernel.Commit", "Owner: plan.task.Kernel.Guard.Owner"},
 			"installSnapshotSearchResult":  {"!a.searchReadCurrent(plan)", "plan.execution != nil", "plan.task != nil", "!plan.restoring", "plan.saved == nil", "installSearchResult"},
 			"readRestoredSearch":           {"!a.pageRestoreContinuationCurrent(origin)", "origin.resources", "origin.snapshot", "a.beginSearchRead"},
 			"readSnapshotSearchContext":    {"!origin.installed", "origin.execution != nil", "!origin.restoring", "origin.resources.binding == nil", "a.commands.active != nil", "a.commands.activeTask != nil", "a.taskBinding != origin.resources.binding", "origin.guard.Matches"},
-			"searchContextReadCurrent":     {"plan.resources.binding == nil", "a.closing", "plan.guard.Matches", "!sameReadRepository(p.repo, plan.repo)", "p.sourceRev != plan.revision", "resultProjectionToken(p) != plan.projection", "p.searchReading.job.seq != plan.generation", "p.matchRow != plan.row", "p.searchReading.row != plan.row", "a.commands.active != plan.execution", "a.commands.activeTask != plan.task", "a.taskBinding != plan.resources.binding", "hit.Path == plan.hit.Path", "hit.Line == plan.hit.Line", "hit.Text == plan.hit.Text"},
-			"publishCommandSearchContext":  {"!a.searchContextReadCurrent(plan)", "plan.execution == nil", "plan.task == nil", "plan.task.kernel.Commit", "Owner: plan.task.kernel.Guard.Owner"},
+			"searchContextReadCurrent":     {"plan.resources.binding == nil", "a.closing", "plan.guard.Matches", "!sameReadRepository(p.repo, plan.repo)", "p.sourceRev != plan.revision", "resultProjectionToken(p) != plan.projection", "p.searchReading.job.Seq != plan.generation", "p.matchRow != plan.row", "p.searchReading.row != plan.row", "a.commands.active != plan.execution", "a.commands.activeTask != plan.task", "a.taskBinding != plan.resources.binding", "hit.Path == plan.hit.Path", "hit.Line == plan.hit.Line", "hit.Text == plan.hit.Text"},
+			"publishCommandSearchContext":  {"!a.searchContextReadCurrent(plan)", "plan.execution == nil", "plan.task == nil", "plan.task.Kernel.Commit", "Owner: plan.task.Kernel.Guard.Owner"},
 			"installSnapshotSearchContext": {"!a.searchContextReadCurrent(plan)", "plan.execution != nil", "plan.task != nil", "plan.snapshot == nil", "installSearchContextResult"},
 		}
 		if rel == "internal/app/search_command_port.go" {
@@ -58,7 +58,7 @@ func searchHostSource(r *Report, rel string, file *ast.File) {
 			}
 		}
 		if rel == "internal/app/blame_result.go" && fn.Name.Name == "publishBlameResult" || rel == "internal/app/filebody_result.go" && fn.Name.Name == "publishCommandFileBody" {
-			guards[fn.Name.Name] = []string{"Owner: plan.task.kernel.Guard.Owner"}
+			guards[fn.Name.Name] = []string{"Owner: plan.task.Kernel.Guard.Owner"}
 		}
 		for _, guard := range guards[fn.Name.Name] {
 			if !strings.Contains(nodePublicationText(fn.Body), guard) {

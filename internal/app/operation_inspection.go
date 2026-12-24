@@ -3,11 +3,12 @@ package app
 import (
 	"encoding/json"
 	"fmt"
+	"xggit/internal/cmdexec"
 )
 
 // A recorded command is inspected as a form, never executed or reconstructed
 // from display text. Resolution freezes its exact retained argument values.
-func (a *App) recordedCommandForm(operationID string) (string, []commandFormField, error) {
+func (a *App) recordedCommandForm(operationID string) (string, []cmdexec.FormField, error) {
 	r, ok := a.retainedOperation(operationID)
 	if !ok || r.Command == nil {
 		return "", nil, fmt.Errorf("操作记录或原命令已不再保留")
@@ -20,7 +21,7 @@ func (a *App) recordedCommandForm(operationID string) (string, []commandFormFiel
 	if err := json.Unmarshal(r.Command.Arguments, &values); err != nil {
 		return "", nil, fmt.Errorf("原命令参数不可读：%w", err)
 	}
-	fields := []commandFormField{}
+	fields := []cmdexec.FormField{}
 	for _, parameter := range d.Parameters {
 		if raw, ok := values[parameter.Name]; ok {
 			value := string(raw)
@@ -29,7 +30,7 @@ func (a *App) recordedCommandForm(operationID string) (string, []commandFormFiel
 					return "", nil, fmt.Errorf("原命令字段 %s 不是字符串", parameter.Name)
 				}
 			}
-			fields = append(fields, commandFormField{Name: parameter.Name, Value: value})
+			fields = append(fields, cmdexec.FormField{Name: parameter.Name, Value: value})
 		}
 	}
 	return d.ID, fields, nil

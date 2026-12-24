@@ -39,7 +39,7 @@ func (a *App) consumeLogReport(f logFrame, report logui.Report, detailView bool)
 		}
 		d.position = reading.Position
 		d.listDrawn = true
-		if d.restoreAnchor != "" && !d.job.busy {
+		if d.restoreAnchor != "" && !d.job.Busy {
 			d.restoreAnchor = ""
 		}
 	}

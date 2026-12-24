@@ -11,8 +11,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+	"xggit/internal/cmdexec"
 	"xggit/internal/detailread"
-
 	"xggit/internal/diagnostic"
 	"xggit/internal/gitread"
 )
@@ -274,14 +274,14 @@ func TestFileCacheValidatesCurrentGitPatch(t *testing.T) {
 func TestFileCacheCommandsTokenAndRestoration(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	before := a.UIState()
-	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
-	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "README.md"})
+	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
+	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "README.md"})
 	if state := a.UIState(); state.FilePayloadCache.Hits <= before.FilePayloadCache.Hits || state.Token == before.Token {
 		t.Fatal("command/query bypassed cache", state.FilePayloadCache)
 	}
 	oldDiff := p.body
-	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
-	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "README.md"})
+	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
+	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "README.md"})
 	if p.body == oldDiff {
 		t.Fatal("mutable DiffState shared")
 	}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"xggit/internal/blameread"
 	"xggit/internal/blamestate"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
@@ -19,8 +20,8 @@ type blameRead struct {
 	repo       *gitread.Repo
 	common     string
 	guard      cmdkernel.Guard
-	execution  *uiCommandExecution
-	task       *uiCommandTask
+	execution  *cmdexec.Execution
+	task       *cmdexec.Task
 	resources  taskResources
 	generation uint64
 	next       blamestate.Target
@@ -35,10 +36,10 @@ type blameReadResult struct {
 func (a *App) loadBlame(p *page) {
 	e := a.commands.active
 	s := a.sessionForPage(p)
-	if e == nil || e.kernel == nil || lifecycleOf(e) == nil || s == nil || p.repo == nil || p.kind != "blame" {
+	if e == nil || e.Kernel == nil || lifecycleOf(e) == nil || s == nil || p.repo == nil || p.kind != "blame" {
 		a.error = "Blame读取缺少正式执行合同"
 		if e != nil {
-			e.fail("missing_blame_contract", a.error)
+			e.Fail("missing_blame_contract", a.error)
 		}
 		return
 	}
@@ -47,28 +48,28 @@ func (a *App) loadBlame(p *page) {
 	a.beginBlameRead(e, a.commands.activeTask, s, p, next, a.repositoryTaskResources(e, &p.historyJob, p.repo))
 }
 
-func (a *App) beginBlameRead(e *uiCommandExecution, parent *uiCommandTask, s *session, p *page, next blamestate.Target, resources taskResources) {
+func (a *App) beginBlameRead(e *cmdexec.Execution, parent *cmdexec.Task, s *session, p *page, next blamestate.Target, resources taskResources) {
 	plan := &blameRead{owner: s, page: p, repo: p.repo, common: s.repo.Identity(), guard: a.historyOwnerGuard(s, p), execution: e, resources: resources, next: next, record: p.recordReadingVisit}
 	p.recordReadingVisit = false
 	operation := "load-blame"
 	if next.Unverified {
 		operation = "restore-page"
 	}
-	previous := p.historyJob.seq
+	previous := p.historyJob.Seq
 	a.runTask(e, parent, &p.historyJob, next.Location, operation, resources, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
 		result := readBlame(ctx, plan)
 		return func() { a.publishBlameResult(plan, result) }, result.failure
 	})
-	if p.historyJob.seq == previous {
+	if p.historyJob.Seq == previous {
 		return // Not admitted: another read may still own the job.
 	}
-	plan.generation, plan.task = p.historyJob.seq, p.historyJob.command
+	plan.generation, plan.task = p.historyJob.Seq, p.historyJob.Command
 	p.blame.Begin(next, plan.generation)
-	if !p.historyJob.busy {
+	if !p.historyJob.Busy {
 		p.blame.Drop(plan.generation)
 		return
 	}
-	p.historyJob.onResult = func(err error) {
+	p.historyJob.OnResult = func(err error) {
 		if err != nil {
 			p.blame.Drop(plan.generation)
 		}
@@ -95,7 +96,7 @@ func (a *App) blameReadCurrent(plan *blameRead) bool {
 		return false
 	}
 	p := plan.page
-	return plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p)) && p.kind == "blame" && sameReadRepository(p.repo, plan.repo) && p.sourceRev == plan.next.Revision && p.currentPath == plan.next.Path && p.historyJob.seq == plan.generation && a.commands.active == plan.execution && a.commands.activeTask == plan.task && a.taskBinding == plan.resources.binding
+	return plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p)) && p.kind == "blame" && sameReadRepository(p.repo, plan.repo) && p.sourceRev == plan.next.Revision && p.currentPath == plan.next.Path && p.historyJob.Seq == plan.generation && a.commands.active == plan.execution && a.commands.activeTask == plan.task && a.taskBinding == plan.resources.binding
 }
 
 func (a *App) publishBlameResult(plan *blameRead, result blameReadResult) bool {
@@ -105,12 +106,12 @@ func (a *App) publishBlameResult(plan *blameRead, result blameReadResult) bool {
 	// A failed read has already left the slot; its receipt still belongs to it.
 	current := a.blameReadCurrent(plan) && (result.failure != nil || plan.page.blame.Reading(plan.generation))
 	if !current || plan.next.Unverified && (result.repo == nil || result.repo.Identity() != plan.common) {
-		if p := plan.page; p.historyJob.seq == plan.generation {
-			p.historyJob.result, p.historyJob.completed = "canceled", false
+		if p := plan.page; p.historyJob.Seq == plan.generation {
+			p.historyJob.Result, p.historyJob.Completed = "canceled", false
 			if current {
-				p.historyJob.result, p.historyJob.err = "failed", "恢复读取结果与请求不匹配"
+				p.historyJob.Result, p.historyJob.Err = "failed", "恢复读取结果与请求不匹配"
 				if plan.execution != nil {
-					plan.execution.fail("invalid_restore_result", p.historyJob.err)
+					plan.execution.Fail("invalid_restore_result", p.historyJob.Err)
 				}
 			}
 			p.blame.Drop(plan.generation)
@@ -132,9 +133,9 @@ func (a *App) publishBlameResult(plan *blameRead, result blameReadResult) bool {
 	}
 	e, p := plan.execution, plan.page
 	kind, before, after, body := a.blameReadFact(plan, result)
-	before.Operation, after.Operation = e.result.CommandID, e.result.CommandID
-	fact := cmdkernel.Effect{Kind: kind, Before: cmdkernel.Target{Owner: plan.task.kernel.Guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&before)}}, After: cmdkernel.Target{Owner: plan.task.kernel.Guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&after), bodyFact.Of(&body)}}}
-	err := plan.task.kernel.Commit(plan.task.kernel.Guard, []cmdkernel.Effect{fact}, func() cmdkernel.StateToken {
+	before.Operation, after.Operation = e.Result.CommandID, e.Result.CommandID
+	fact := cmdkernel.Effect{Kind: kind, Before: cmdkernel.Target{Owner: plan.task.Kernel.Guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&before)}}, After: cmdkernel.Target{Owner: plan.task.Kernel.Guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&after), bodyFact.Of(&body)}}}
+	err := plan.task.Kernel.Commit(plan.task.Kernel.Guard, []cmdkernel.Effect{fact}, func() cmdkernel.StateToken {
 		install()
 		if lifecycleOf(e) != nil {
 			lifecycleOf(e).state = after
@@ -143,7 +144,7 @@ func (a *App) publishBlameResult(plan *blameRead, result blameReadResult) bool {
 	})
 	if err != nil {
 		p.blame.Drop(plan.generation)
-		e.fail("publication_failed", fmt.Sprint(err))
+		e.Fail("publication_failed", fmt.Sprint(err))
 		return false
 	}
 	if result.failure == nil && plan.record {

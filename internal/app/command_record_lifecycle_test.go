@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/diagnostic"
 	"xggit/internal/operation"
@@ -40,7 +41,7 @@ func TestCommandRecordRealReadContinuationUsesOneKernelTerminal(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	q := fileSelectionQueue(a)
 	target := p.commit.Parents[0]
-	r := a.ExecuteUICommand(a.pageExportRequest("history.locate", uiCommandArgs{Target: target}))
+	r := a.ExecuteUICommand(a.pageExportRequest("history.locate", cmdexec.Args{Target: target}))
 	if r.Status != "accepted" || retainedCommandRecord(t, a, r.ActionID).Status != "running" {
 		t.Fatal("read was not pending", r.Status, r.Error)
 	}
@@ -60,7 +61,7 @@ func TestCommandRecordRealReadContinuationUsesOneKernelTerminal(t *testing.T) {
 		}
 	}
 	e := a.commands.executions[r.RequestID]
-	if recordOf(e) != nil || e.operationKind != "" || e.kernel.OnTask != nil {
+	if recordOf(e) != nil || e.OperationKind != "" || e.Kernel.OnTask != nil {
 		t.Fatal("terminal retained record/business admission context")
 	}
 }
@@ -68,16 +69,16 @@ func TestCommandRecordRealReadContinuationUsesOneKernelTerminal(t *testing.T) {
 func TestCommandRecordCanceledReadRejectsLateCallbackAndNewerDraft(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	q := fileSelectionQueue(a)
-	r := a.ExecuteUICommand(a.pageExportRequest("history.locate", uiCommandArgs{Target: p.commit.Parents[0]}))
+	r := a.ExecuteUICommand(a.pageExportRequest("history.locate", cmdexec.Args{Target: p.commit.Parents[0]}))
 	if r.Status != "accepted" {
 		t.Fatal(r.Status, r.Error)
 	}
 	late := commandRecordCallback(t, q)
-	canceled := a.ExecuteUICommand(a.pageExportRequest("page.cancel", uiCommandArgs{}))
+	canceled := a.ExecuteUICommand(a.pageExportRequest("page.cancel", cmdexec.Args{}))
 	if canceled.Status != "completed" {
 		t.Fatal("formal cancellation failed", canceled.Status, canceled.Error)
 	}
-	next := a.ExecuteUICommand(a.pageExportRequest("search.input", uiCommandArgs{Page: p.id, Query: uiText("later unsubmitted draft")}))
+	next := a.ExecuteUICommand(a.pageExportRequest("search.input", cmdexec.Args{Page: p.id, Query: cmdexec.Text("later unsubmitted draft")}))
 	if next.Status != "completed" {
 		t.Fatal(next.Status, next.Error)
 	}
@@ -94,7 +95,7 @@ func TestCommandRecordFailedReadKeepsItsActualInputPrefix(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	q := fileSelectionQueue(a)
 	a.prefs.GitExecutable = filepath.Join(t.TempDir(), "missing-git")
-	r := a.ExecuteUICommand(a.pageExportRequest("history.search", uiCommandArgs{Query: uiText("actual input prefix"), Kind: "message"}))
+	r := a.ExecuteUICommand(a.pageExportRequest("history.search", cmdexec.Args{Query: cmdexec.Text("actual input prefix"), Kind: "message"}))
 	if r.Status != "accepted" || len(r.Receipts) == 0 {
 		t.Fatal("input prefix not published before read", r.Status, r.Error)
 	}
@@ -112,13 +113,13 @@ func TestCommandRecordsSurviveDiagnosticsOffAndUseActualTraceIdentity(t *testing
 	cfg := diagnostic.Defaults()
 	cfg.Level = "off"
 	diagnostic.Default.Configure(cfg)
-	off := readRun(t, a, wait, "history.search", uiCommandArgs{Query: uiText("First"), Kind: "message"})
+	off := readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("First"), Kind: "message"})
 	if record := retainedCommandRecord(t, a, off.ActionID); record.Status != "succeeded" || !record.AfterApplied {
 		t.Fatal("diagnostics disabled execution recording")
 	}
 	cfg.Level = "info"
 	diagnostic.Default.Configure(cfg)
-	on := readRun(t, a, wait, "history.search", uiCommandArgs{Query: uiText("Second"), Kind: "message"})
+	on := readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("Second"), Kind: "message"})
 	found := false
 	for _, entry := range diagnostic.Default.Snapshot() {
 		if entry.ActionID == on.ActionID {
@@ -143,7 +144,7 @@ func TestCommandRecordNoEffectAndSaveFailureDoNotInventApplication(t *testing.T)
 		t.Fatal(err)
 	}
 	t.Setenv("XGGIT_STATE_DIR", blocked)
-	failed := a.ExecuteUICommand(a.pageExportRequest("favorite.set", uiCommandArgs{Kind: "branch", Target: "refs/heads/main", Enabled: uiBool(true)}))
+	failed := a.ExecuteUICommand(a.pageExportRequest("favorite.set", cmdexec.Args{Kind: "branch", Target: "refs/heads/main", Enabled: cmdexec.Bool(true)}))
 	record := retainedCommandRecord(t, a, failed.ActionID)
 	if failed.Status != "failed" || record.Status != "failed" || record.AfterApplied || len(failed.Receipts) != 0 || len(a.prefs.Stars[s.repo.Identity()]) != 0 || len(record.Before) > operation.MaxStateBytes || strings.Contains(string(record.Before), "private full body") {
 		t.Fatal("save failure invented application", failed.Status, record.Status, record.AfterApplied)
@@ -152,7 +153,7 @@ func TestCommandRecordNoEffectAndSaveFailureDoNotInventApplication(t *testing.T)
 	if err := json.Unmarshal(record.Before, &state); err != nil || state.Complete {
 		t.Fatal("unbounded snapshot claimed complete", err)
 	}
-	noop := a.ExecuteUICommand(a.pageExportRequest("favorite.set", uiCommandArgs{Kind: "branch", Target: "refs/heads/main", Enabled: uiBool(false)}))
+	noop := a.ExecuteUICommand(a.pageExportRequest("favorite.set", cmdexec.Args{Kind: "branch", Target: "refs/heads/main", Enabled: cmdexec.Bool(false)}))
 	record = retainedCommandRecord(t, a, noop.ActionID)
 	if noop.Status != "completed" || record.Status != "succeeded" || record.AfterApplied || len(noop.Receipts) != 0 || noop.CommittedToken != nil {
 		t.Fatal("idempotent completion invented actual changes", noop.Status, record.Status, record.AfterApplied)
@@ -161,24 +162,24 @@ func TestCommandRecordNoEffectAndSaveFailureDoNotInventApplication(t *testing.T)
 
 func TestCommandTaskSuccessAndUIChangeCannotInventReceipt(t *testing.T) {
 	a, _, p := operationFixture(t)
-	intent, err := a.resolveAuxiliary("operations.open", uiCommandArgs{})
+	intent, err := a.resolveAuxiliary("operations.open", cmdexec.Args{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, err := a.newAuxiliaryExecution(UICommandResult{Version: UICommandSchema, RequestID: "test-record-task", CommandID: "operations.open"}, intent)
+	e, err := a.newAuxiliaryExecution(cmdexec.Result{Version: UICommandSchema, RequestID: "test-record-task", CommandID: "operations.open"}, intent)
 	if err != nil {
 		t.Fatal(err)
 	}
 	a.beginCommandRecord(e, "open-panel", "operations.open", nil, UICommandRequest{Source: "test"}, 0)
-	task, err := e.kernel.BeginTask("observed-read", e.kernel.Guard, true)
+	task, err := e.Kernel.BeginTask("observed-read", e.Kernel.Guard, true)
 	if err != nil {
 		t.Fatal(err)
 	}
 	a.observeCommandTask(e, task.State.ID, "observed-read", "run", 1)
-	e.kernel.FinishBody(nil)
+	e.Kernel.FinishBody(nil)
 	p.draft = p.draft.WithText("unrelated UI state")
 	task.Finish(nil)
-	record := retainedCommandRecord(t, a, e.result.ActionID)
+	record := retainedCommandRecord(t, a, e.Result.ActionID)
 	if record.Status != "succeeded" || record.AfterApplied || record.Receipts.Summary().Count != 0 || len(record.Tasks) != 1 || record.Tasks[0].Result != "ok" || strings.Contains(string(record.After), p.draft.Text()) {
 		t.Fatal("task counter or UI snapshot became business application", record.Status, record.AfterApplied)
 	}
@@ -196,7 +197,7 @@ func TestCommandRecordNestedPartialFreezesActualPrefixBeforeLaterDraft(t *testin
 	root := saveSequence(t, a, fmt.Sprintf(`{"name":"parent","steps":[{"command":%q}]}`, child))
 	q := fileSelectionQueue(a)
 	r := a.ExecuteUICommand(a.pageCommandRequest(root, `{}`))
-	for !p.historyJob.busy {
+	for !p.historyJob.Busy {
 		commandRecordCallback(t, q)()
 	}
 	late := commandRecordCallback(t, q)
@@ -212,11 +213,11 @@ func TestCommandRecordNestedPartialFreezesActualPrefixBeforeLaterDraft(t *testin
 	if len(originals) != 2 {
 		t.Fatal("nested records missing", len(originals))
 	}
-	input := a.ExecuteUICommand(a.pageExportRequest("search.input", uiCommandArgs{Page: p.id, Query: uiText("newer unsubmitted draft")}))
+	input := a.ExecuteUICommand(a.pageExportRequest("search.input", cmdexec.Args{Page: p.id, Query: cmdexec.Text("newer unsubmitted draft")}))
 	if input.Status != "completed" {
 		t.Fatal(input.Status, input.Error)
 	}
-	auxiliaryRun(t, a, "commands.sequence.cancel", uiCommandArgs{Target: r.RequestID})
+	auxiliaryRun(t, a, "commands.sequence.cancel", cmdexec.Args{Target: r.RequestID})
 	final, _ := a.UICommandResult(r.RequestID)
 	if final.Status != "partial" || !sequenceView(t, final).HasEffects || p.draft.Text() != "newer unsubmitted draft" {
 		t.Fatal("partial prefix lost", final.Status)
@@ -241,12 +242,12 @@ func TestCommandRecordBackgroundOpenSnapshotsActualRepository(t *testing.T) {
 	bs, cs := b.current(), c.current()
 	a.sessions.Append(bs, cs)
 	q := fileSelectionQueue(a)
-	r := a.ExecuteUICommand(a.pageExportRequest("repo.open", uiCommandArgs{Path: bp.repo.Location()}))
+	r := a.ExecuteUICommand(a.pageExportRequest("repo.open", cmdexec.Args{Path: bp.repo.Location()}))
 	if r.Status != "accepted" {
 		t.Fatal(r.Status, r.Error)
 	}
 	late := commandRecordCallback(t, q)
-	activated := a.ExecuteUICommand(a.pageExportRequest("repo.activate", uiCommandArgs{Repository: a.repositoryCommandKey(cs)}))
+	activated := a.ExecuteUICommand(a.pageExportRequest("repo.activate", cmdexec.Args{Repository: a.repositoryCommandKey(cs)}))
 	if activated.Status != "completed" {
 		t.Fatal(activated.Status, activated.Error)
 	}

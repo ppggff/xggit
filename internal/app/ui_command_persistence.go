@@ -4,6 +4,7 @@ import "xggit/internal/stdreader"
 
 import (
 	"slices"
+	"xggit/internal/cmdexec"
 )
 
 type savedCommandPanel struct {
@@ -49,7 +50,7 @@ func (a *App) restoreCommandPanel(v savedCommandPanel) {
 	// provides current data rather than replaying an old command or stale result.
 	if p.open {
 		state := a.UIState()
-		a.setCommandPanelResult(UICommandResult{Version: UICommandSchema, CommandID: "ui.state", Status: "completed", BeforeToken: state.Token, AfterToken: state.Token, OriginContext: commandOrigin(state), Data: state})
+		a.setCommandPanelResult(cmdexec.Result{Version: UICommandSchema, CommandID: "ui.state", Status: "completed", BeforeToken: state.Token, AfterToken: state.Token, OriginContext: commandOrigin(state), Data: state})
 		if v.OutputExpanded && p.outputLimited {
 			p.outputExpanded = true
 			p.output = commandOutputDocument(p.resultJSON, true)

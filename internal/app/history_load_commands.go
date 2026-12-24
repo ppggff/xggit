@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"reflect"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
@@ -39,7 +40,7 @@ func historyLoadDisabled(p *page, mode string) string {
 	if !hasHistory(p) || p.restoreUnfinished() {
 		return "当前页面不支持加载历史"
 	}
-	if p.historyJob.busy {
+	if p.historyJob.Busy {
 		return "请等待历史读取完成"
 	}
 	if !p.more && (mode != "all" || p.historyStart == 0) {
@@ -48,7 +49,7 @@ func historyLoadDisabled(p *page, mode string) string {
 	return ""
 }
 
-func prepareHistoryLoad(p *page, args uiCommandArgs) (*historyLoadIntent, error) {
+func prepareHistoryLoad(p *page, args cmdexec.Args) (*historyLoadIntent, error) {
 	if reason := historyLoadDisabled(p, args.Mode); reason != "" {
 		return nil, fmt.Errorf("%s", reason)
 	}

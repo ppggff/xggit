@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path"
 	"strings"
+	"xggit/internal/cmdexec"
 )
 
 type UIRecentPageState struct {
@@ -91,7 +92,7 @@ func (a *App) recentPageStates(s *session) []UIRecentPageState {
 }
 
 // Fixed file and blame visits are resolved by their primary-read command path.
-func (a *App) openRecentPage(e *uiCommandExecution, s *session, target navVisit) {
+func (a *App) openRecentPage(e *cmdexec.Execution, s *session, target navVisit) {
 	if p := recentPageMatch(s, target); p != nil {
 		cancelResultOpen(s)
 		a.activateRecentReader(e, p, target)
@@ -100,11 +101,11 @@ func (a *App) openRecentPage(e *uiCommandExecution, s *session, target navVisit)
 	a.rebuildRecentTypedPage(e, s, target)
 }
 
-func (a *App) activateRecentReader(e *uiCommandExecution, p *page, target navVisit) {
+func (a *App) activateRecentReader(e *cmdexec.Execution, p *page, target navVisit) {
 	v := lifecycleOf(e)
 	a.whenReadingReady(v, p, func() {
 		if recentPageMatch(v.owner, target) != p {
-			e.fail("target_changed", a.tr("页面目标已变化，请重新选择"))
+			e.Fail("target_changed", a.tr("页面目标已变化，请重新选择"))
 			return
 		}
 		a.activateLifecyclePage(v.owner, p)

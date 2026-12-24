@@ -12,6 +12,7 @@ import (
 	"xggit/internal/address"
 	"xggit/internal/automation"
 	"xggit/internal/buildinfo"
+	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 	"xggit/internal/repocatalog"
 )
@@ -233,7 +234,7 @@ func (a *App) queryObject(ctx context.Context, req automation.Request) automatio
 				if a.workspacePanelOpen() {
 					return automationError("modal_open")
 				}
-				return a.submitObject("catalog.activate", uiCommandArgs{Repository: repo.Source}, t.String())
+				return a.submitObject("catalog.activate", cmdexec.Args{Repository: repo.Source}, t.String())
 			}
 			if s == nil || s.current() == nil {
 				return automationError("repository_not_open")
@@ -313,7 +314,7 @@ func (a *App) objectApp(req automation.Request, r automation.ObjectRequest, t ad
 		if a.workspacePanelOpen() || t.Get("id") == "" || !address.Alias(t.Get("name")) {
 			return badObject("close panels and specify repo alias OLD NEW")
 		}
-		return a.submitObject("catalog.edit", uiCommandArgs{Repository: repo.ID, Target: t.Get("name")}, t.String())
+		return a.submitObject("catalog.edit", cmdexec.Args{Repository: repo.ID, Target: t.Get("name")}, t.String())
 	}
 	if r.Action != "read" && r.Action != "inspect" && r.Action != "resolve" {
 		return badObject("application objects are read-only")
@@ -392,7 +393,7 @@ func (a *App) objectCollab(req automation.Request, r automation.ObjectRequest, t
 		req.Method = "cli.todo.show"
 		args.Target = ref
 	} else if r.Action == "open" {
-		return a.submitObject("todo.open", uiCommandArgs{Page: repo.session.current().id, Repository: repo.Source}, t.String())
+		return a.submitObject("todo.open", cmdexec.Args{Page: repo.session.current().id, Repository: repo.Source}, t.String())
 	} else if t.Path == "threads" {
 		args.Kind = "thread"
 	} else {

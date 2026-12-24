@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/stdwidgets"
 )
@@ -72,7 +73,7 @@ func TestNavigationLargeQueryBackForwardRestoresReading(t *testing.T) {
 		stream.WriteByte('\n')
 	}
 	git(stream.String(), "fast-import", "--quiet")
-	readRun(t, a, wait, "repo.open", uiCommandArgs{Path: dir})
+	readRun(t, a, wait, "repo.open", cmdexec.Args{Path: dir})
 	s := a.current()
 	t.Cleanup(s.stop)
 	p := s.current()
@@ -80,31 +81,31 @@ func TestNavigationLargeQueryBackForwardRestoresReading(t *testing.T) {
 		t.Fatal("unexpected initial history", len(p.commits))
 	}
 	id := p.commits[10].OID
-	readRun(t, a, wait, "history.select", uiCommandArgs{Mode: "replace", Commits: []string{id}, Cursor: id})
-	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "b.txt"})
+	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{id}, Cursor: id})
+	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "b.txt"})
 	p.restoreHistoryPosition(stdwidgets.ListPosition{Row: 6, Offset: 3})
 	a.reconcileNavigationPage(p)
 	n := &s.navigation
 	start := n.index
 	top := p.commits[6].OID
-	readRun(t, a, wait, "history.search", uiCommandArgs{Kind: "message", Query: uiText("line 0001")})
+	readRun(t, a, wait, "history.search", cmdexec.Args{Kind: "message", Query: cmdexec.Text("line 0001")})
 	if n.index != start+1 || n.visits[start].commits != nil || !n.visits[start].needsRestore {
 		t.Fatalf("query retained old history: %d -> %d, rows=%d", start, n.index, len(n.visits[start].commits))
 	}
 	p.draft = p.draft.WithText("unsent")
 	count := len(n.visits)
-	readRun(t, a, wait, "navigation.back", uiCommandArgs{})
+	readRun(t, a, wait, "navigation.back", cmdexec.Args{})
 	back := s.current()
 	saved := capturePage(back)
 	if back == p || len(back.commits) != 2100 || back.commit.OID != id || historyGraphCursor(back) != id || !back.selected.Has(id) ||
 		back.currentPath != "b.txt" || saved.TopCommit != top || saved.Reading.History.Offset != 3 {
 		t.Fatalf("restored rows=%d commit=%s cursor=%s file=%s anchor=%s offset=%v", len(back.commits), back.commit.OID, historyGraphCursor(back), back.currentPath, saved.TopCommit, saved.Reading.History.Offset)
 	}
-	readRun(t, a, wait, "navigation.forward", uiCommandArgs{})
+	readRun(t, a, wait, "navigation.forward", cmdexec.Args{})
 	if s.current() != p || p.draft.Text() != "unsent" || len(p.commits) != 1 || len(n.visits) != count || n.index != start+1 {
 		t.Fatal("forward changed the newer query, draft or trail")
 	}
-	readRun(t, a, wait, "navigation.back", uiCommandArgs{})
+	readRun(t, a, wait, "navigation.back", cmdexec.Args{})
 	if s.current() != back || s.pages.Len() != 2 || n.index != start {
 		t.Fatal("repeated back created another tab or changed the cursor")
 	}

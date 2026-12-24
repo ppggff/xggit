@@ -10,6 +10,7 @@ import (
 	"slices"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
@@ -22,8 +23,8 @@ type historyReadPlan struct {
 	page                                    *page
 	repo                                    *gitread.Repo
 	guard                                   cmdkernel.Guard
-	execution                               *uiCommandExecution
-	task                                    *uiCommandTask
+	execution                               *cmdexec.Execution
+	task                                    *cmdexec.Task
 	resources                               taskResources
 	generation                              uint64
 	snapshot, installed                     bool
@@ -65,22 +66,22 @@ func (a *App) history(s *session, p *page, more bool) {
 }
 func (a *App) historyMode(s *session, p *page, more, all bool, applied ...gitread.Query) {
 	execution := a.commands.active
-	if execution == nil || execution.kernel == nil || lifecycleOf(execution) == nil && undoOf(execution) == nil || !a.taskOwnerAllowed(execution, a.commands.activeTask) {
+	if execution == nil || execution.Kernel == nil || lifecycleOf(execution) == nil && undoOf(execution) == nil || !a.taskOwnerAllowed(execution, a.commands.activeTask) {
 		a.error = "历史读取缺少正式执行合同"
-		if execution != nil && execution.kernel != nil {
-			execution.fail("missing_history_contract", a.error)
+		if execution != nil && execution.Kernel != nil {
+			execution.Fail("missing_history_contract", a.error)
 		}
 		return
 	}
 	plan, err := a.prepareHistoryRead(s, p, execution, more, all, applied...)
 	if err != nil {
-		execution.fail("missing_history_contract", err.Error())
+		execution.Fail("missing_history_contract", err.Error())
 		return
 	}
 	plan.resources = a.repositoryTaskResources(execution, &p.historyJob, p.repo)
 	a.beginHistoryRead(plan, a.commands.activeTask)
 }
-func (a *App) prepareHistoryRead(s *session, p *page, execution *uiCommandExecution, more, all bool, applied ...gitread.Query) (*historyReadPlan, error) {
+func (a *App) prepareHistoryRead(s *session, p *page, execution *cmdexec.Execution, more, all bool, applied ...gitread.Query) (*historyReadPlan, error) {
 	h := p.historyState()
 	if h == nil || s == nil || p.repo == nil {
 		return nil, fmt.Errorf("历史读取缺少已安装原页面")
@@ -93,9 +94,9 @@ func (a *App) prepareHistoryRead(s *session, p *page, execution *uiCommandExecut
 		return nil, fmt.Errorf("请等待页面恢复完成")
 	}
 	continuing := more && execution != nil && lifecycleOf(execution) != nil && lifecycleOf(execution).load != nil
-	recordUndo := !more && !s.undo.busy && execution != nil && (execution.operationKind == "filter" || execution.operationKind == "scope" || execution.operationKind == "search")
+	recordUndo := !more && !s.undo.busy && execution != nil && (execution.OperationKind == "filter" || execution.OperationKind == "scope" || execution.OperationKind == "search")
 	undoKind := "filter"
-	if execution != nil && execution.operationKind == "scope" {
+	if execution != nil && execution.OperationKind == "scope" {
 		undoKind = "scope"
 	}
 	if e := execution; e != nil && lifecycleOf(e) != nil && lifecycleOf(e).referenceScope != nil && lifecycleOf(e).referenceScope.onlyReferences {
@@ -128,8 +129,8 @@ func (a *App) prepareHistoryRead(s *session, p *page, execution *uiCommandExecut
 	advance := p.searchAdvance
 	p.searchAdvance = false
 	if e := execution; e == nil || lifecycleOf(e) == nil || s.current() == p {
-		p.locationJob.stop()
-		p.locationJob.err = ""
+		p.locationJob.Stop()
+		p.locationJob.Err = ""
 	}
 	q := cloneUIQuery(p.query)
 	if q.Kind == "" {
@@ -144,7 +145,7 @@ func (a *App) prepareHistoryRead(s *session, p *page, execution *uiCommandExecut
 	restoreCount := 0
 	saved := p.listTarget()
 	restoringQuery := saved != nil
-	recordQuery := execution != nil && execution.operationKind != "refresh" && execution.operationKind != "navigate-history" && execution.operationKind != "undo" && execution.operationKind != "redo"
+	recordQuery := execution != nil && execution.OperationKind != "refresh" && execution.OperationKind != "navigate-history" && execution.OperationKind != "undo" && execution.OperationKind != "redo"
 	recordPage := !more && !restoringQuery && !s.undo.busy && (p.kind == "revision" && (p.recordHistoryVisit || recordQuery) || p.kind == "file" && p.recordReadingVisit)
 	p.recordReadingVisit = false
 	p.recordHistoryVisit = false
@@ -209,7 +210,7 @@ func (a *App) prepareHistoryRead(s *session, p *page, execution *uiCommandExecut
 	if more && !replaceWindow {
 		previous = slices.Clone(p.commits)
 	}
-	refresh := execution != nil && execution.result.CommandID == "page.refresh" && p.primaryReady && saved != nil
+	refresh := execution != nil && execution.Result.CommandID == "page.refresh" && p.primaryReady && saved != nil
 	live := !more && !advance && p.primaryReady && (saved == nil || refresh)
 	if !continuing && !live {
 		stopHistoryDetailReads(p)
@@ -227,10 +228,10 @@ func (a *App) prepareHistoryRead(s *session, p *page, execution *uiCommandExecut
 }
 
 func stopHistoryDetailReads(p *page) {
-	p.detailJob.stop()
-	p.statsJob.stop()
-	p.fileJob.stop()
-	p.treeJob.stop()
+	p.detailJob.Stop()
+	p.statsJob.Stop()
+	p.fileJob.Stop()
+	p.treeJob.Stop()
 	p.retargetDetail(p.detail.next.selected)
 }
 func (a *App) readRestoredHistory(origin *pageRestoreRead) {
@@ -250,7 +251,7 @@ func (a *App) readRestoredHistory(origin *pageRestoreRead) {
 	a.beginHistoryRead(plan, origin.task)
 }
 func (a *App) readRepositoryHistory(origin *repositorySnapshotRead, s *session, p *page) {
-	if origin == nil || origin.resources.binding == nil || origin.generation == 0 || origin.generation != a.openJob.seq || a.commands.active != nil || a.commands.activeTask != nil || a.taskBinding != origin.resources.binding || s == nil || s.pages.Len() == 0 || s.pages.At(0) != p || p.repo != s.repo || p.restorePending() {
+	if origin == nil || origin.resources.binding == nil || origin.generation == 0 || origin.generation != a.openJob.Seq || a.commands.active != nil || a.commands.activeTask != nil || a.taskBinding != origin.resources.binding || s == nil || s.pages.Len() == 0 || s.pages.At(0) != p || p.repo != s.repo || p.restorePending() {
 		a.error = "首屏历史缺少原仓库快照安装合同"
 		return
 	}
@@ -263,7 +264,7 @@ func (a *App) readRepositoryHistory(origin *repositorySnapshotRead, s *session, 
 	plan.resources = origin.resources
 	a.beginHistoryRead(plan, nil)
 }
-func (a *App) beginHistoryRead(plan *historyReadPlan, parent *uiCommandTask) {
+func (a *App) beginHistoryRead(plan *historyReadPlan, parent *cmdexec.Task) {
 	if plan == nil || plan.owner == nil || plan.page == nil || plan.repo == nil || plan.guard.PageIncarnation == 0 || plan.guard.SourceEpoch == 0 || (plan.execution == nil) != plan.snapshot || plan.snapshot && parent != nil || plan.resources.binding == nil && plan.resources.err == nil {
 		a.error = "历史读取缺少执行或快照发布合同"
 		return
@@ -272,15 +273,15 @@ func (a *App) beginHistoryRead(plan *historyReadPlan, parent *uiCommandTask) {
 		plan.record, plan.recordPage, plan.recordUndo, plan.advance = false, false, false, false
 	}
 	p := plan.page
-	p.enrich.task.stop()
+	p.enrich.task.Stop()
 	p.invalidateLocateIndex()
 	if plan.expansion == nil {
 		p.historyFindIntent++
 	}
-	p.filterRunning = plan.execution != nil && (plan.execution.result.CommandID == "history.search" || plan.execution.result.CommandID == "history.filters.clear" || plan.execution.result.CommandID == "page.query.retry")
+	p.filterRunning = plan.execution != nil && (plan.execution.Result.CommandID == "history.search" || plan.execution.Result.CommandID == "history.filters.clear" || plan.execution.Result.CommandID == "page.query.retry")
 	var windows *historyread.BranchWindows
 	large := len(plan.owner.refs) >= 128 || p.historyIndex != nil && p.historyIndex.Len() >= historyread.LargeBranchCommits
-	messageSearch := plan.execution != nil && plan.execution.result.CommandID == "history.search" && plan.read.Query.MessageTraversal()
+	messageSearch := plan.execution != nil && plan.execution.Result.CommandID == "history.search" && plan.read.Query.MessageTraversal()
 	if e := plan.execution; e != nil && lifecycleOf(e) != nil && (lifecycleOf(e).referenceScope != nil || messageSearch) && plan.saved == nil && plan.external == nil && !p.externalDirty && large {
 		if plan.owner.branchWindows == nil {
 			if a.branchBudget == nil {
@@ -292,7 +293,7 @@ func (a *App) beginHistoryRead(plan *historyReadPlan, parent *uiCommandTask) {
 	} else if !plan.more {
 		plan.owner.releaseBranchWindows()
 	}
-	opening := plan.snapshot && !p.primaryReady || plan.execution != nil && plan.execution.result.CommandID == "repo.open"
+	opening := plan.snapshot && !p.primaryReady || plan.execution != nil && plan.execution.Result.CommandID == "repo.open"
 	fresh := !plan.more && !plan.advance && plan.external == nil && plan.saved == nil
 	plan.read.Compact = plan.repo.Endpoint.Host != "" || large
 	// A newly opened repository can have a deep history with very few refs.
@@ -306,7 +307,7 @@ func (a *App) beginHistoryRead(plan *historyReadPlan, parent *uiCommandTask) {
 	remoteFirst := !plan.more && !plan.advance && plan.external == nil && plan.read.CanStartRemote(plan.repo)
 	first := remoteFirst || fresh && (large || plan.read.CompactLarge) && (windows != nil || opening) && plan.read.CanStage(plan.repo)
 	var loaded *historyread.LoadedFilter
-	if fresh && !p.externalDirty && plan.execution != nil && plan.execution.result.CommandID == "history.search" {
+	if fresh && !p.externalDirty && plan.execution != nil && plan.execution.Result.CommandID == "history.search" {
 		loaded = p.loadedFilter
 	}
 	rememberLoaded := (fresh || plan.expansion != nil || plan.saved != nil && plan.external == nil) && plan.read.Query.BranchTraversal() && !plan.read.Query.Follow
@@ -316,7 +317,7 @@ func (a *App) beginHistoryRead(plan *historyReadPlan, parent *uiCommandTask) {
 	}
 	progress := gitread.NewHistoryProgress(len(plan.read.Query.Terms()))
 	p.filterProgress = progress
-	previous := p.historyJob.seq
+	previous := p.historyJob.Seq
 	a.runTask(plan.execution, parent, &p.historyJob, plan.repo.Location(), "load-history", plan.resources, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
 		ctx = progress.WithContext(ctx)
 		var data historyread.WindowResult
@@ -374,21 +375,21 @@ func (a *App) beginHistoryRead(plan *historyReadPlan, parent *uiCommandTask) {
 				a.beginHistoryRead(&fill, plan.task)
 			}
 			if plan.queryAttempt != nil && !plan.installed {
-				if p.historyJob.result == "canceled" {
+				if p.historyJob.Result == "canceled" {
 					settleQuery(p, plan.queryAttempt, context.Canceled)
-				} else if plan.execution != nil && plan.execution.result.Error != nil {
-					settleQuery(p, plan.queryAttempt, fmt.Errorf("%s", plan.execution.result.Error.Message))
+				} else if plan.execution != nil && plan.execution.Result.Error != nil {
+					settleQuery(p, plan.queryAttempt, fmt.Errorf("%s", plan.execution.Result.Error.Message))
 				} else if err == nil {
 					settleQuery(p, plan.queryAttempt, fmt.Errorf("历史结果未能发布"))
 				}
 			}
 		}, err
 	})
-	if p.historyJob.seq == previous {
+	if p.historyJob.Seq == previous {
 		return // Not admitted: another read may still own the job.
 	}
-	plan.generation, plan.task = p.historyJob.seq, p.historyJob.command
-	if p.historyJob.busy && !plan.more && plan.saved == nil && !plan.refresh {
+	plan.generation, plan.task = p.historyJob.Seq, p.historyJob.Command
+	if p.historyJob.Busy && !plan.more && plan.saved == nil && !plan.refresh {
 		plan.queryAttempt = beginQuery(p, QueryFailure{Scope: &plan.requestedFilter, Kind: "history", Query: plan.read.Query, All: plan.read.All})
 	}
 	next := primaryTarget{}
@@ -435,7 +436,7 @@ func (a *App) historyReadCurrent(plan *historyReadPlan) bool {
 		return false
 	}
 	p := plan.page
-	return a.externalPageReadCurrent(plan.external, plan.owner, p) && plan.sourceCurrent() && plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p)) && p.historyJob.seq == plan.generation && p.primary.owns(plan.generation) && a.commands.active == plan.execution && a.commands.activeTask == plan.task && a.taskBinding == plan.resources.binding
+	return a.externalPageReadCurrent(plan.external, plan.owner, p) && plan.sourceCurrent() && plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p)) && p.historyJob.Seq == plan.generation && p.primary.owns(plan.generation) && a.commands.active == plan.execution && a.commands.activeTask == plan.task && a.taskBinding == plan.resources.binding
 }
 func (a *App) prepareHistoryInstallation(plan *historyReadPlan, result historyReadResult) historyInstallation {
 	p := plan.page
@@ -467,8 +468,8 @@ func (a *App) publishCommandHistoryResult(plan *historyReadPlan, result historyR
 	}
 	e, p := plan.execution, plan.page
 	if result.failure == nil && !result.data.Index.Matches(plan.repo, plan.read.Query) {
-		p.historyJob.result, p.historyJob.completed = "failed", false
-		e.fail("invalid_history_result", "历史结果与原请求不匹配")
+		p.historyJob.Result, p.historyJob.Completed = "failed", false
+		e.Fail("invalid_history_result", "历史结果与原请求不匹配")
 		return false
 	}
 	next := a.prepareHistoryInstallation(plan, result)
@@ -478,17 +479,17 @@ func (a *App) publishCommandHistoryResult(plan *historyReadPlan, result historyR
 	if result.failure != nil {
 		status = "failed"
 	}
-	before.Operation, after.Operation = e.result.CommandID, e.result.CommandID
+	before.Operation, after.Operation = e.Result.CommandID, e.Result.CommandID
 	after.Phase, after.Revision, after.Path = "body-"+status, "", ""
 	body := bodySummary{Kind: "history", Status: status, Count: len(result.data.Commits)}
-	guard := plan.task.kernel.Guard
+	guard := plan.task.Kernel.Guard
 	fact := cmdkernel.Effect{Kind: "page.body." + status, Before: cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&before)}}, After: cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&after), bodyFact.Of(&body)}}}
 	if result.failure == nil {
 		historyWindowFact.Set(&fact.Before, historyWindow(p))
 		historyWindowFact.Set(&fact.After, &next.window)
 	}
 	effects := []cmdkernel.Effect{fact}
-	if result.failure == nil && !plan.more && (e.result.CommandID == "history.order" || e.result.CommandID == "history.condition.remove" && lifecycleOf(e).referenceScope == nil) {
+	if result.failure == nil && !plan.more && (e.Result.CommandID == "history.order" || e.Result.CommandID == "history.condition.remove" && lifecycleOf(e).referenceScope == nil) {
 		old := readingConfiguration(p)
 		ordered := old
 		ordered.Order = plan.read.Query.Order
@@ -501,7 +502,7 @@ func (a *App) publishCommandHistoryResult(plan *historyReadPlan, result historyR
 	var forward *undoCommand
 	if result.failure == nil && plan.recordUndo {
 		if undoProjectionOf(e) == nil || plan.undoKind != "filter" && plan.undoKind != "scope" {
-			e.fail("missing_undo_contract", "缺少原历史撤销发布合同")
+			e.Fail("missing_undo_contract", "缺少原历史撤销发布合同")
 			return false
 		}
 		applied := installedFilterState(plan.read.Query, plan.requestedFilter)
@@ -513,13 +514,13 @@ func (a *App) publishCommandHistoryResult(plan *historyReadPlan, result historyR
 	if undoOf(e) != nil && !undoOf(e).applied && result.failure == nil {
 		effect, move, err := a.prepareUndoHistoryPublication(e, p)
 		if err != nil {
-			e.fail("undo_failed", err.Error())
+			e.Fail("undo_failed", err.Error())
 			return false
 		}
 		effects, inverse = append(effects, effect), move
 	}
 	var follow historyFollowup
-	err := plan.task.kernel.Commit(guard, effects, func() cmdkernel.StateToken {
+	err := plan.task.Kernel.Commit(guard, effects, func() cmdkernel.StateToken {
 		if inverse != nil {
 			installUndoHistoryState(undoOf(e))
 		}
@@ -536,7 +537,7 @@ func (a *App) publishCommandHistoryResult(plan *historyReadPlan, result historyR
 		return a.uiStateToken()
 	})
 	if err != nil {
-		e.fail("publication_failed", err.Error())
+		e.Fail("publication_failed", err.Error())
 		return false
 	}
 	if inverse != nil && a.persistUndoPublication(e) != nil {
@@ -553,8 +554,8 @@ func (a *App) installSnapshotHistoryResult(plan *historyReadPlan, result history
 		return false
 	}
 	if result.failure == nil && !result.data.Index.Matches(plan.repo, plan.read.Query) {
-		plan.page.historyJob.err = "历史快照结果与原请求不匹配"
-		plan.page.historyJob.result, plan.page.historyJob.completed = "failed", false
+		plan.page.historyJob.Err = "历史快照结果与原请求不匹配"
+		plan.page.historyJob.Result, plan.page.historyJob.Completed = "failed", false
 		return false
 	}
 	if plan.external != nil && result.failure != nil {
@@ -661,7 +662,7 @@ func (a *App) installHistoryResult(plan *historyReadPlan, next historyInstallati
 			}
 		}
 		if plan.expansion != nil {
-			follow.needsFiles = p.commit.OID != "" && p.commit.OID == plan.selectedID && p.selected.revision == plan.expansionSelection && !p.detailJob.busy && !p.fileJob.busy && !detailMatchesSnapshot(p)
+			follow.needsFiles = p.commit.OID != "" && p.commit.OID == plan.selectedID && p.selected.revision == plan.expansionSelection && !p.detailJob.Busy && !p.fileJob.Busy && !detailMatchesSnapshot(p)
 			return
 		}
 	}
@@ -777,7 +778,7 @@ func (a *App) installHistoryReading(p *page, next historyInstallation, refresh b
 			remapHistoryGraphCursor(p, chosen.OID)
 		}
 		restoreHistoryReadingAnchor(p, next)
-		keepDetail := !refresh && (ready || p.detailJob.busy || p.fileJob.busy || p.statsJob.busy)
+		keepDetail := !refresh && (ready || p.detailJob.Busy || p.fileJob.Busy || p.statsJob.Busy)
 		if !keepDetail && p.detail.shown != nil && detailFileBelongsToSelection(p) && !p.detail.next.selected {
 			saved := capturePage(p)
 			rememberDetail(p)
@@ -842,7 +843,7 @@ func (a *App) continueCommandHistoryResult(plan *historyReadPlan, follow history
 	}
 	if plan.advance {
 		if err := a.stepHistory(plan.execution, s, p, 1); err != nil {
-			plan.execution.fail("history_navigation_failed", err.Error())
+			plan.execution.Fail("history_navigation_failed", err.Error())
 		}
 		return
 	}
@@ -859,8 +860,8 @@ func (a *App) continueSnapshotHistoryResult(plan *historyReadPlan, follow histor
 	}
 }
 func discardHistoryRead(plan *historyReadPlan) {
-	if plan != nil && !plan.installed && plan.page != nil && plan.page.historyJob.seq == plan.generation {
-		plan.page.historyJob.result, plan.page.historyJob.completed, plan.page.historyJob.err = "canceled", false, ""
+	if plan != nil && !plan.installed && plan.page != nil && plan.page.historyJob.Seq == plan.generation {
+		plan.page.historyJob.Result, plan.page.historyJob.Completed, plan.page.historyJob.Err = "canceled", false, ""
 		if plan.external != nil {
 			plan.page.externalDirty = true
 		}

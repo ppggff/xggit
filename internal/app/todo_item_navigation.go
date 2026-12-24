@@ -6,11 +6,12 @@ import (
 	"strconv"
 
 	"xggit/internal/automation"
+	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 	"xggit/internal/collaborationview"
 )
 
-func (a *App) resolveTodoItemOpen(args uiCommandArgs) (*readLifecycleIntent, error) {
+func (a *App) resolveTodoItemOpen(args cmdexec.Args) (*readLifecycleIntent, error) {
 	s, p, err := a.commandOwnerPageByID(args, func(p *page) bool { return p.kind == "todo" })
 	if err != nil || !a.foregroundPage(s, p) || p.todoListValue().Selected != args.Source || a.workspaceModalOpen() || a.collaboration.store == nil {
 		return nil, &commandPreparationError{"view_changed", "原组合事项已离开前台"}

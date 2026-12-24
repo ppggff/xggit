@@ -7,6 +7,7 @@ import (
 
 	"xggit/internal/activityui"
 	"xggit/internal/buildinfo"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 )
 
@@ -29,16 +30,16 @@ type UIActivityJob struct {
 	Cancel     *UICommandRequest `json:"cancel,omitempty"`
 }
 type UIActivityRecent struct {
-	Icon      string        `json:"icon"`
-	PageKind  string        `json:"pageKind,omitempty"`
-	Summary   string        `json:"summary,omitempty"`
-	ID        string        `json:"id"`
-	Kind      string        `json:"kind"`
-	Title     string        `json:"title"`
-	Detail    string        `json:"detail,omitempty"`
-	Command   string        `json:"commandId"`
-	Arguments uiCommandArgs `json:"arguments"`
-	Disabled  string        `json:"disabledReason,omitempty"`
+	Icon      string       `json:"icon"`
+	PageKind  string       `json:"pageKind,omitempty"`
+	Summary   string       `json:"summary,omitempty"`
+	ID        string       `json:"id"`
+	Kind      string       `json:"kind"`
+	Title     string       `json:"title"`
+	Detail    string       `json:"detail,omitempty"`
+	Command   string       `json:"commandId"`
+	Arguments cmdexec.Args `json:"arguments"`
+	Disabled  string       `json:"disabledReason,omitempty"`
 }
 type UIActivityState struct {
 	NameVisible      bool               `json:"nameVisible"`
@@ -59,7 +60,7 @@ func (a *App) activityJobs() []UIActivityJob {
 func (a *App) activityJobsFor(refs []commandJobRef) []UIActivityJob {
 	out := []UIActivityJob{}
 	for _, ref := range refs {
-		if !ref.job.busy {
+		if !ref.job.Busy {
 			continue
 		}
 		name, title := ref.name, ""
@@ -130,7 +131,7 @@ func (a *App) activityJobsFor(refs []commandJobRef) []UIActivityJob {
 			}
 			context = strings.TrimPrefix(context+" · "+titlePart, " · ")
 		}
-		out = append(out, UIActivityJob{Identity: a.activityJobIdentity(ref), Icon: activityJobIcon(name), Name: name, Owner: owner, Title: a.tr(title), Generation: ref.job.seq, Context: context, Cancel: a.taskCancelRequest(ref)})
+		out = append(out, UIActivityJob{Identity: a.activityJobIdentity(ref), Icon: activityJobIcon(name), Name: name, Owner: owner, Title: a.tr(title), Generation: ref.job.Seq, Context: context, Cancel: a.taskCancelRequest(ref)})
 	}
 	for _, s := range a.sessions.All() {
 		if s.repo == nil || s.unavailable != nil {
@@ -238,7 +239,7 @@ func (a *App) activityUIStateFor(refs []commandJobRef) UIActivityState {
 	v := UIActivityState{Open: a.activity.open, AnimationEnabled: !a.prefs.ActivityMotionDisabled, Mode: "idle", UpdateAvailable: a.activityHasUpdate(), Jobs: a.activityJobsFor(refs), Recent: []UIActivityRecent{}}
 	metrics := a.activity.view.Metrics()
 	v.NameVisible, v.Width = metrics.NameVisible, metrics.Width
-	if len(v.Jobs) > 0 || a.updates.job.busy {
+	if len(v.Jobs) > 0 || a.updates.job.Busy {
 		v.Mode = "tasks"
 	}
 	for _, recent := range a.activityRecents() {

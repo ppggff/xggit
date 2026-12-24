@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"testing"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/workspacenav"
 )
 
@@ -15,7 +16,7 @@ func TestPageIsolationSidebarBackgroundQueryAndDurableState(t *testing.T) {
 	p.sidebar = p.sidebar.WithFilter("foreground draft")
 	p.sidebar = p.sidebar.WithCollapsed(map[string]bool{"BRANCHES": true})
 	before := capturePageSidebar(p)
-	preferenceRun(t, a, "sidebar.configure", uiCommandArgs{Page: other.id, Query: uiText("background draft"), Sort: "folders-recent", Mode: "hidden"})
+	preferenceRun(t, a, "sidebar.configure", cmdexec.Args{Page: other.id, Query: cmdexec.Text("background draft"), Sort: "folders-recent", Mode: "hidden"})
 	if s.current() != p || !reflect.DeepEqual(before, capturePageSidebar(p)) {
 		t.Fatal("background configuration altered foreground")
 	}
@@ -61,8 +62,8 @@ func TestPageIsolationReferenceJobsStayBoundToPages(t *testing.T) {
 		t.Fatal("background reference job missing from cancellation registry")
 	}
 	stopped := false
-	other.referenceJob.cancel = func() { stopped = true }
-	preferenceRun(t, a, "page.close", uiCommandArgs{Page: other.id})
+	other.referenceJob.Cancel = func() { stopped = true }
+	preferenceRun(t, a, "page.close", cmdexec.Args{Page: other.id})
 	if !stopped || s.current() != p {
 		t.Fatal("close did not retire only target page reference job")
 	}
@@ -80,14 +81,14 @@ func TestPageIsolationBackgroundSidebarExpansionAndFocusRejection(t *testing.T) 
 	s.pages.Append(other)
 	before := capturePageSidebar(p)
 	token := a.pageSidebarState(s, other, s.referenceLookup()).Token
-	result := a.ExecuteUICommand(exportRequest("tree.expand", uiCommandArgs{Page: other.id, Tree: "sidebar", Expanded: uiBool(true), ProjectionToken: token}))
+	result := a.ExecuteUICommand(exportRequest("tree.expand", cmdexec.Args{Page: other.id, Tree: "sidebar", Expanded: cmdexec.Bool(true), ProjectionToken: token}))
 	if result.Status != "completed" || result.Target.Owner.PageID != other.id || s.current() != p || !reflect.DeepEqual(before, capturePageSidebar(p)) {
 		t.Fatal("background expansion changed foreground", result.Status, result.Error)
 	}
 	if !sidebarAllExpandedForTest(a, s, other) {
 		t.Fatal("background expansion not installed")
 	}
-	result = a.ExecuteUICommand(exportRequest("sidebar.navigate", uiCommandArgs{Page: other.id, Direction: "next"}))
+	result = a.ExecuteUICommand(exportRequest("sidebar.navigate", cmdexec.Args{Page: other.id, Direction: "next"}))
 	if result.Status != "rejected" || s.current() != p {
 		t.Fatal("background keyboard action borrowed foreground")
 	}

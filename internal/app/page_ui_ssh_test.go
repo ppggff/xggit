@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/workspacenav"
 )
 
@@ -39,24 +40,24 @@ func TestTagUIRealSSHReadFailureCancelPoseAndIndependentSnapshot(t *testing.T) {
 			a.bindingFactory.Close()
 		}
 	})
-	run := func(id string, args uiCommandArgs) UICommandResult {
+	run := func(id string, args cmdexec.Args) cmdexec.Result {
 		t.Helper()
 		return waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest(id, args)))
 	}
-	opened := run("repo.ssh.open", uiCommandArgs{Host: f.Host, Path: repo, Git: dir + "/git", Adapter: "ssh-native"})
+	opened := run("repo.ssh.open", cmdexec.Args{Host: f.Host, Path: repo, Git: dir + "/git", Adapter: "ssh-native"})
 	if opened.Status != "completed" {
 		t.Fatal(opened.Status, opened.Error)
 	}
 	s := a.current()
 	f.remote(t, "printf fail > "+owned+"/mode")
-	failed := run("tag.open", uiCommandArgs{Target: "refs/tags/page-info"})
+	failed := run("tag.open", cmdexec.Args{Target: "refs/tags/page-info"})
 	p := s.current()
 	if failed.Status != "failed" || p.tag != nil || len(presentationFacts(failed, "page.body.failed")) != 1 || len(presentationFacts(failed, "tag.loaded")) != 0 {
 		t.Fatal("actual Tag failure lacked truthful prefix", failed.Status, failed.Error)
 	}
 	tt := ui.NewTester(func(c *ui.Context) { a.tagView(c, s, p) }, 750, 350)
 	f.remote(t, "printf normal > "+owned+"/mode")
-	ready := run("page.refresh", uiCommandArgs{})
+	ready := run("page.refresh", cmdexec.Args{})
 	tt.Frame()
 	if ready.Status != "completed" || !tagPayloadReady(p) || len(presentationFacts(ready, "page.body.ready")) != 1 {
 		t.Fatal("Tag retry", ready.Status, ready.Error)
@@ -77,8 +78,8 @@ func TestTagUIRealSSHReadFailureCancelPoseAndIndependentSnapshot(t *testing.T) {
 	}
 
 	f.remote(t, "rm -f "+owned+"/ready\nprintf slow > "+owned+"/mode")
-	pending := a.ExecuteUICommand(a.pageExportRequest("page.refresh", uiCommandArgs{}))
-	for !p.historyJob.busy {
+	pending := a.ExecuteUICommand(a.pageExportRequest("page.refresh", cmdexec.Args{}))
+	for !p.historyJob.Busy {
 		fileSelectionApply(t, q)
 	}
 	deadline := time.Now().Add(12 * time.Second)
@@ -119,11 +120,11 @@ func TestTagUIRealSSHReadFailureCancelPoseAndIndependentSnapshot(t *testing.T) {
 	s.pages.Append(dest)
 	roots := len(a.commands.order)
 	a.readRestoredPage(s, dest)
-	for dest.historyJob.busy {
+	for dest.historyJob.Busy {
 		fileSelectionApply(t, q)
 	}
-	if !tagPayloadReady(dest) || dest.tag.OID != p.tag.OID || dest.tagReadingValue().Y != wanted || len(a.commands.order) != roots || dest.historyJob.command != nil || s.current() != p {
-		t.Fatal("independent SSH snapshot replayed/steered/lost pose", dest.historyJob.err, a.error, dest.tagReadingValue())
+	if !tagPayloadReady(dest) || dest.tag.OID != p.tag.OID || dest.tagReadingValue().Y != wanted || len(a.commands.order) != roots || dest.historyJob.Command != nil || s.current() != p {
+		t.Fatal("independent SSH snapshot replayed/steered/lost pose", dest.historyJob.Err, a.error, dest.tagReadingValue())
 	}
 	t.Log("owned actual SSH/native Git + SDK: failed/readied Tag facts, targeted task.cancel, original Binding, actual object clipboard, native scroll preserved, late cancel/PID release, independent fixed-object snapshot with zero user roots/foreground steering; original shared remote Git fingerprint retained")
 }

@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 	"xggit/internal/workspacenav"
@@ -28,9 +29,9 @@ func blameOpenFixture(t *testing.T) (*App, *page, *page, chan func()) {
 	return a, h, p, q
 }
 
-func openBlame(t *testing.T, a *App, p *page, line string) UICommandResult {
+func openBlame(t *testing.T, a *App, p *page, line string) cmdexec.Result {
 	t.Helper()
-	return a.ExecuteUICommand(a.pageCommandRequest("blame.open", string(commandArguments(uiCommandArgs{Page: p.id, Repository: p.repo.Identity(), Line: line}))))
+	return a.ExecuteUICommand(a.pageCommandRequest("blame.open", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id, Repository: p.repo.Identity(), Line: line}))))
 }
 
 func TestBlameExecutionLoadedSelectionEffectsAndRequiredDetail(t *testing.T) {
@@ -105,9 +106,9 @@ func TestBlameExecutionAsyncFrozenLineAndBackgroundCompletion(t *testing.T) {
 	p.blame.Select(1) // The accepted attribution must remain the first row.
 	other := newPage(h.repo, "another", "blame")
 	a.current().pages.Append(other)
-	a.invokeCommand("page.activate", "test", uiCommandArgs{Page: a.current().pages.At(2).id})
+	a.invokeCommand("page.activate", "test", cmdexec.Args{Page: a.current().pages.At(2).id})
 	// Configuration changes cannot redirect continuation reads.
-	binding := a.commands.executions[r.RequestID].kernel.Binding
+	binding := a.commands.executions[r.RequestID].Kernel.Binding
 	a.prefs.GitExecutable = "/missing/new-git"
 	got := finishHistorySelection(t, a, q, r)
 	if got.Status != "completed" || a.current().pages.At(a.current().pages.Len()-1).commit.OID != p.blame.Lines()[0].OID || a.current().current() != other || p.blame.SelectedLine() != 2 {
@@ -161,8 +162,8 @@ func TestBlameExecutionRejectsStaleOIDWithoutMutation(t *testing.T) {
 	old := p.blame.Row()
 	count := len(a.commands.executions)
 	token := a.UIState().Token
-	r := a.ExecuteUICommand(a.pageCommandRequest("blame.open", string(commandArguments(uiCommandArgs{Page: p.id, Line: "1", Target: p.blame.Lines()[1].OID}))))
-	if r.Status != "rejected" || p.blame.Row() != old || a.UIState().Token != token || h.detailJob.busy || len(a.commands.executions) != count {
+	r := a.ExecuteUICommand(a.pageCommandRequest("blame.open", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id, Line: "1", Target: p.blame.Lines()[1].OID}))))
+	if r.Status != "rejected" || p.blame.Row() != old || a.UIState().Token != token || h.detailJob.Busy || len(a.commands.executions) != count {
 		t.Fatal(r)
 	}
 }
@@ -290,7 +291,7 @@ func TestBlameExecutionNewHistorySelectionDoesNotCancelOtherPage(t *testing.T) {
 	// A newly published history projection/selection must not be overwritten.
 	h.commits = loaded
 	h.graph = graph.Build(loaded, nil)
-	selected := selectHistory(t, a, h, uiCommandArgs{Mode: "replace", Commits: []string{loaded[0].OID}})
+	selected := selectHistory(t, a, h, cmdexec.Args{Mode: "replace", Commits: []string{loaded[0].OID}})
 	finishHistorySelection(t, a, q, selected)
 	old := finishHistorySelection(t, a, q, r)
 	if old.Status != "completed" || h.commit.OID != loaded[0].OID {
@@ -301,7 +302,7 @@ func TestBlameExecutionNewHistorySelectionDoesNotCancelOtherPage(t *testing.T) {
 
 func TestBlameExecutionPreservesDifferentPageProducer(t *testing.T) {
 	a, h, p, q := blameOpenFixture(t)
-	old := selectHistory(t, a, h, uiCommandArgs{Mode: "replace", Commits: []string{p.blame.Lines()[0].OID}})
+	old := selectHistory(t, a, h, cmdexec.Args{Mode: "replace", Commits: []string{p.blame.Lines()[0].OID}})
 	if old.Status != "accepted" {
 		t.Fatal(old)
 	}

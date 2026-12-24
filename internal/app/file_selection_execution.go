@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/detailread"
 	"xggit/internal/gitread"
@@ -25,9 +26,11 @@ type fileSelectionIntent struct {
 	ready           bool
 }
 
-func fileOf(e *uiCommandExecution) *fileSelectionIntent { return valueOf[fileSelectionIntent](e) }
+func fileOf(e *cmdexec.Execution) *fileSelectionIntent {
+	return cmdexec.ValueOf[fileSelectionIntent](e)
+}
 
-func (a *App) commandOwnerPageByID(args uiCommandArgs, accepts func(*page) bool) (*session, *page, error) {
+func (a *App) commandOwnerPageByID(args cmdexec.Args, accepts func(*page) bool) (*session, *page, error) {
 	if args.Page == "" {
 		return nil, nil, fmt.Errorf("请明确指定页面 ID")
 	}
@@ -55,7 +58,7 @@ func (a *App) commandOwnerPageByID(args uiCommandArgs, accepts func(*page) bool)
 	return owner, target, nil
 }
 
-func (a *App) commandOwnerPage(args uiCommandArgs, accepts func(*page) bool) (*session, *page, error) {
+func (a *App) commandOwnerPage(args cmdexec.Args, accepts func(*page) bool) (*session, *page, error) {
 	if args.Page != "" {
 		return a.commandOwnerPageByID(args, accepts)
 	}
@@ -84,7 +87,7 @@ func (a *App) commandOwnerPage(args uiCommandArgs, accepts func(*page) bool) (*s
 	return nil, nil, fmt.Errorf("当前页面不支持此阅读操作")
 }
 
-func (a *App) resolveFileSelection(args uiCommandArgs) (*fileSelectionIntent, error) {
+func (a *App) resolveFileSelection(args cmdexec.Args) (*fileSelectionIntent, error) {
 	if a.closing {
 		return nil, fmt.Errorf("应用正在关闭")
 	}
@@ -101,7 +104,7 @@ func (a *App) resolveFileSelection(args uiCommandArgs) (*fileSelectionIntent, er
 	if err := validateReadingFile(p, args.Path); err != nil {
 		return nil, err
 	}
-	if args.Path != p.currentPath || p.fileJob.busy || p.fileJob.err != "" || p.fileJob.result == "input_blocked" {
+	if args.Path != p.currentPath || p.fileJob.Busy || p.fileJob.Err != "" || p.fileJob.Result == "input_blocked" {
 		if err := a.handoffCollaborationInput(s, p); err != nil {
 			return nil, err
 		}
@@ -110,7 +113,7 @@ func (a *App) resolveFileSelection(args uiCommandArgs) (*fileSelectionIntent, er
 		readingTarget: p.readingTarget, readingSelectionFence: a.captureReadingSelection(s, p),
 		repo: p.repo, documentVersion: p.bodyDocumentVersion, owner: s, page: p,
 		mode: p.mode, full: p.fullContext, expansion: p.openDirs.revision, path: args.Path,
-		ready: args.Path == p.currentPath && !p.fileJob.busy && p.fileJob.err == "" && p.fileJob.result != "input_blocked",
+		ready: args.Path == p.currentPath && !p.fileJob.Busy && p.fileJob.Err == "" && p.fileJob.Result != "input_blocked",
 	}, nil
 }
 
@@ -145,7 +148,7 @@ func (a *App) fileSelectionGuard(v *fileSelectionIntent, generation *uint64) cmd
 	return g
 }
 
-func (a *App) newFileSelectionExecution(result UICommandResult, v *fileSelectionIntent) (*uiCommandExecution, error) {
+func (a *App) newFileSelectionExecution(result cmdexec.Result, v *fileSelectionIntent) (*cmdexec.Execution, error) {
 	var binding *gitread.Binding
 	var err error
 	if !v.ready {
@@ -159,12 +162,12 @@ func (a *App) newFileSelectionExecution(result UICommandResult, v *fileSelection
 	if err != nil {
 		return nil, err
 	}
-	e := &uiCommandExecution{result: result, kernel: k, intent: v}
+	e := &cmdexec.Execution{Result: result, Kernel: k, Intent: v}
 	k.OnTerminal = func() { v.repo, v.owner, v.page = nil, nil, nil }
 	return e, nil
 }
 
-func (a *App) applyFileSelection(e *uiCommandExecution) error {
+func (a *App) applyFileSelection(e *cmdexec.Execution) error {
 	v := fileOf(e)
 	if !v.guard.Matches(a.fileSelectionGuard(v, nil)) {
 		return fmt.Errorf("历史目标已失效")
@@ -187,7 +190,7 @@ func (a *App) applyFileSelection(e *uiCommandExecution) error {
 	req.Blobs = v.owner.mergeChanges.BlobHint(repo, v.comparison, chosen)
 	reader := a.fileReader()
 	p.dropReading()
-	binding := e.kernel.Binding
+	binding := e.Kernel.Binding
 	resources := taskResources{binding: binding, executor: binding.Executor(), sourceID: v.guard.Owner.SourceID}
 	a.runTask(e, a.commands.activeTask, &p.fileJob, repo.Location(), "select-file", resources, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
 		result := reader.readSelection(ctx, repo, selection, req)
@@ -202,7 +205,7 @@ func (a *App) applyFileSelection(e *uiCommandExecution) error {
 		}
 		return func() {
 			if err := a.commitFileSelection(e, &result); err != nil {
-				e.fail("publication_failed", err.Error())
+				e.Fail("publication_failed", err.Error())
 			}
 		}, nil
 	})
@@ -211,7 +214,7 @@ func (a *App) applyFileSelection(e *uiCommandExecution) error {
 
 // Only this execution can publish its selected file. Failure and cancellation
 // leave the previously installed directory, document, and reading pose intact.
-func (a *App) commitFileSelection(e *uiCommandExecution, result *selectedFileResult) error {
+func (a *App) commitFileSelection(e *cmdexec.Execution, result *selectedFileResult) error {
 	if e == nil || fileOf(e) == nil || a.commands.active != e {
 		return fmt.Errorf("文件选择缺少原执行")
 	}
@@ -222,7 +225,7 @@ func (a *App) commitFileSelection(e *uiCommandExecution, result *selectedFileRes
 	p := v.page
 	task := a.commands.activeTask
 	if result != nil {
-		if task == nil || task.execution != e || task.slot != &p.fileJob || task.generation != p.fileJob.seq || a.taskBinding != e.kernel.Binding {
+		if task == nil || task.Execution != e || task.Slot != &p.fileJob || task.Generation != p.fileJob.Seq || a.taskBinding != e.Kernel.Binding {
 			return fmt.Errorf("文件选择读取已失效")
 		}
 		chosen, content := result.selection.File, result.content
@@ -230,7 +233,7 @@ func (a *App) commitFileSelection(e *uiCommandExecution, result *selectedFileRes
 		if result.selection.Dirs != nil && (p.directory == nil || p.directory.key != treeKey(p)) {
 			return fmt.Errorf("原文件树已变化")
 		}
-		if chosen.Path != v.path || content == nil || content.repo != v.repo || content.binding != e.kernel.Binding || content.revision != rev || content.path != path {
+		if chosen.Path != v.path || content == nil || content.repo != v.repo || content.binding != e.Kernel.Binding || content.revision != rev || content.path != path {
 			return fmt.Errorf("文件内容与原请求不匹配")
 		}
 		if !a.allowCommentPublication(v.owner, p) {
@@ -239,9 +242,9 @@ func (a *App) commitFileSelection(e *uiCommandExecution, result *selectedFileRes
 	} else if !v.ready || task != nil {
 		return fmt.Errorf("缺少已读取的文件")
 	}
-	before := e.kernel.Result.Target.Clone()
+	before := e.Kernel.Result.Target.Clone()
 	before.Path = p.currentPath
-	facts := []cmdkernel.Effect{{Kind: "file.selected", Before: before, After: e.kernel.Result.Target.Clone()}}
+	facts := []cmdkernel.Effect{{Kind: "file.selected", Before: before, After: e.Kernel.Result.Target.Clone()}}
 	swap := func() cmdkernel.StateToken {
 		if result != nil {
 			var merged *directoryTree
@@ -274,9 +277,9 @@ func (a *App) commitFileSelection(e *uiCommandExecution, result *selectedFileRes
 		return a.uiStateToken()
 	}
 	if task != nil {
-		return task.kernel.Commit(a.fileSelectionGuard(v, &task.generation), facts, swap)
+		return task.Kernel.Commit(a.fileSelectionGuard(v, &task.Generation), facts, swap)
 	}
-	return e.kernel.Commit(a.fileSelectionGuard(v, nil), facts, swap)
+	return e.Kernel.Commit(a.fileSelectionGuard(v, nil), facts, swap)
 }
 
 type UIFileRequest struct {
@@ -291,7 +294,7 @@ func (a *App) fileRequestState(s *session, p *page) *UIFileRequest {
 		if e == nil || fileOf(e) == nil || !fileOf(e).matches(p) || !fileOf(e).guard.Matches(a.historyOwnerGuard(s, p)) {
 			continue
 		}
-		return &UIFileRequest{RequestID: e.result.RequestID, Path: fileOf(e).path, Status: e.kernel.Result.Status}
+		return &UIFileRequest{RequestID: e.Result.RequestID, Path: fileOf(e).path, Status: e.Kernel.Result.Status}
 	}
 	return nil
 }

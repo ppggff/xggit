@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/commanddefs"
 )
 
@@ -26,9 +27,9 @@ func TestUserShortcutValidationAndConflicts(t *testing.T) {
 	if _, issues := a.checkDefinitionDraft(a.commands.definitions.drafts[d.ID]); len(issues) == 0 {
 		t.Fatal("duplicate accepted")
 	}
-	auxiliaryRun(t, a, "commands.definition.archive", uiCommandArgs{Target: id, Mode: "archive", Revision: "1"})
-	auxiliaryRun(t, a, "commands.definition.save", uiCommandArgs{Target: d.ID})
-	if _, err := a.resolveDefinition("commands.definition.archive", uiCommandArgs{Target: id, Mode: "restore", Revision: "2"}); err == nil {
+	auxiliaryRun(t, a, "commands.definition.archive", cmdexec.Args{Target: id, Mode: "archive", Revision: "1"})
+	auxiliaryRun(t, a, "commands.definition.save", cmdexec.Args{Target: d.ID})
+	if _, err := a.resolveDefinition("commands.definition.archive", cmdexec.Args{Target: id, Mode: "restore", Revision: "2"}); err == nil {
 		t.Fatal("restoring an archived binding stole an occupied chord")
 	}
 	if !a.commands.definitions.entry(id).record.Archived {
@@ -87,7 +88,7 @@ func TestUserShortcutPersistenceModalAndFormOnly(t *testing.T) {
 		t.Fatal("modal shortcut repeated")
 	}
 	// Copies do not inherit a live binding.
-	auxiliaryRun(t, a, "commands.definition.edit", uiCommandArgs{Target: id, Mode: "copy"})
+	auxiliaryRun(t, a, "commands.definition.edit", cmdexec.Args{Target: id, Mode: "copy"})
 	draft := a.commands.definitions.drafts[a.commands.definitions.editing]
 	value, issues := a.checkDefinitionDraft(draft)
 	if value.Shortcut != "" || len(issues) > 0 {
@@ -95,7 +96,7 @@ func TestUserShortcutPersistenceModalAndFormOnly(t *testing.T) {
 	}
 	// Removing binding is an ordinary explicit save, not a preference mutation.
 	setDefinitionSource(t, a, id, `{"name":"jump","steps":[{"command":"ui.state"}]}`)
-	auxiliaryRun(t, a, "commands.definition.save", uiCommandArgs{Target: id})
+	auxiliaryRun(t, a, "commands.definition.save", cmdexec.Args{Target: id})
 	if len(a.userShortcutState()) != 0 {
 		t.Fatal("binding removal failed")
 	}

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 )
 
 func TestPolishDialogLinksUseReadableInk(t *testing.T) {
@@ -29,7 +30,7 @@ func TestPolishDialogLinksUseReadableInk(t *testing.T) {
 
 func TestPolishNavigatorSummaryAndKeyboardDoNotOverlap(t *testing.T) {
 	a, _, _ := readingFixture(t)
-	auxiliaryRun(t, a, "navigation.open", uiCommandArgs{})
+	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
 	for _, z := range []int{100, 125} {
 		a.prefs.InterfaceZoom = z
 		a.refreshTheme()

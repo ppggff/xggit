@@ -4,18 +4,19 @@ import (
 	"github.com/egoist/mygo/ui"
 	"testing"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/workspacenav"
 )
 
 func TestActivityNativePendingCancelCannotCrossTaskReplacement(t *testing.T) {
 	a, s, p := operationFixture(t)
-	p.fileJob = job{busy: true, seq: 4}
+	p.fileJob = cmdexec.Slot{Busy: true, Seq: 4}
 	a.activity.open = true
 	_ = s
 	replace := false
 	tt := ui.NewTester(func(c *ui.Context) {
 		if replace {
-			p.fileJob = job{busy: true, seq: 5}
+			p.fileJob = cmdexec.Slot{Busy: true, Seq: 5}
 			replace = false
 		}
 		a.activityPanel(c, a.activityJobs())
@@ -27,18 +28,18 @@ func TestActivityNativePendingCancelCannotCrossTaskReplacement(t *testing.T) {
 	tt.Press(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
 	replace = true
 	tt.Release(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
-	if !p.fileJob.busy || p.fileJob.seq != 5 || len(a.commands.order) != 0 {
-		t.Fatal("pending native click canceled replacement task", p.fileJob.busy, p.fileJob.seq, len(a.commands.order))
+	if !p.fileJob.Busy || p.fileJob.Seq != 5 || len(a.commands.order) != 0 {
+		t.Fatal("pending native click canceled replacement task", p.fileJob.Busy, p.fileJob.Seq, len(a.commands.order))
 	}
 }
 
 func TestActivityNativePendingCancelCannotCrossSameSavedIDPageRebuild(t *testing.T) {
 	a, s, old := operationFixture(t)
-	old.fileJob = job{busy: true, seq: 4}
+	old.fileJob = cmdexec.Slot{Busy: true, Seq: 4}
 	a.activity.open = true
 	replacement := newPage(s.repo, "replacement", "history")
 	replacement.id = old.id
-	replacement.fileJob = job{busy: true, seq: 4}
+	replacement.fileJob = cmdexec.Slot{Busy: true, Seq: 4}
 	replace := false
 	tt := ui.NewTester(func(c *ui.Context) {
 		if replace {
@@ -56,14 +57,14 @@ func TestActivityNativePendingCancelCannotCrossSameSavedIDPageRebuild(t *testing
 	tt.Press(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
 	replace = true
 	tt.Release(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
-	if !replacement.fileJob.busy || replacement.fileJob.seq != 4 || len(a.commands.order) != 0 {
+	if !replacement.fileJob.Busy || replacement.fileJob.Seq != 4 || len(a.commands.order) != 0 {
 		t.Fatal("old native click crossed reconstructed page")
 	}
 }
 func TestActivityRecentUIUsesOneRootAndItsActualAuxiliaryClose(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "file.blame", uiCommandArgs{Revision: p.commit.OID, Path: "README.md"})
-	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
+	readRun(t, a, wait, "file.blame", cmdexec.Args{Revision: p.commit.OID, Path: "README.md"})
+	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
 	a.activity.open = true
 	var recent activityRecent
 	for _, row := range a.activityRecents() {

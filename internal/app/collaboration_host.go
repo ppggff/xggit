@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 	"xggit/internal/collaborationui"
 	"xggit/internal/collaborationview"
@@ -478,11 +479,11 @@ func (a *App) consumeCollaborationActions(mount collaborationMount, actions []co
 			break
 		}
 		if id == "collaboration.view" && request.Kind == "edit" && (request.Target == "drafts" || request.Target == "grants") {
-			a.invokeCommand("settings.open", "button", uiCommandArgs{Target: request.Target})
+			a.invokeCommand("settings.open", "button", cmdexec.Args{Target: request.Target})
 			continue
 		}
 		if action.ID == "todo.open" || action.ID == "comment.locate" || action.ID == "todo.item.open" {
-			args := uiCommandArgs{Target: request.Target, Source: request.Source, Revision: fmt.Sprint(request.ExpectedRevision)}
+			args := cmdexec.Args{Target: request.Target, Source: request.Source, Revision: fmt.Sprint(request.ExpectedRevision)}
 			if action.ID != "todo.item.open" {
 				args.Source, args.Revision = "", ""
 			}
@@ -490,7 +491,7 @@ func (a *App) consumeCollaborationActions(mount collaborationMount, actions []co
 			continue
 		}
 		if id == "clipboard.copy" {
-			a.invokePageCommand(id, "button", mount.owner, mount.page, uiCommandArgs{Kind: request.Kind, Target: request.Target})
+			a.invokePageCommand(id, "button", mount.owner, mount.page, cmdexec.Args{Kind: request.Kind, Target: request.Target})
 			continue
 		}
 		if result := a.submitCollaboration(id, request); result.Error != nil {

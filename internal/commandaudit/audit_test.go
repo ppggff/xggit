@@ -549,7 +549,7 @@ func TestRetiredCatalogPanelExecutionAndPaintWritesCannotBeApproved(t *testing.T
 		`func (a *App) catalogEditor(c *u.Context){p:=&a.catalog.panel;p.Selected="changed"}`,
 		`func (a *App) catalogEditor(c *u.Context){d:=a.catalogDraftFor("new");draw(d)}`,
 		`func (a *App) profileEditor(c *u.Context){d:=a.profileDraftFor("execution","new");draw(d)}`,
-		`func (a *App) catalogView(c *u.Context){a.catalog.job.stop()}`,
+		`func (a *App) catalogView(c *u.Context){a.catalog.job.Stop()}`,
 		`func (a *App) catalogHomeEntries(){a.catalog.panel.Query=""}`,
 		`func (a *App) catalogCall(){a.catalog.job.err="bad"}`,
 		`func (a *App) installCatalogPanelSnapshot(){a.ExecuteUICommand(req)}`,
@@ -1712,8 +1712,8 @@ func TestInversePayloadCannotBypassOriginalPublication(t *testing.T) {
 		{"undo.go", `func appliedHistoryFilter(){}`},
 		{"undo_receipts.go", `func helper(){s.pushUndo(payload)}`},
 		{"repository_preferences_commands.go", `func (a *App) applyRepositoryPreference(){stageUndo(e,s,payload)}`},
-		{"repository_preferences_commands.go", `func (a *App) applyRepositoryPreference(){e.kernel.Commit(g,f,func(){go stageUndo(e,s,payload)})}`},
-		{"workspace_commands.go", `func (a *App) applyWorkspace(){e.kernel.Commit(g,f,func(){x:=stageUndo;_ = x})}`},
+		{"repository_preferences_commands.go", `func (a *App) applyRepositoryPreference(){e.Kernel.Commit(g,f,func(){go stageUndo(e,s,payload)})}`},
+		{"workspace_commands.go", `func (a *App) applyWorkspace(){e.Kernel.Commit(g,f,func(){x:=stageUndo;_ = x})}`},
 	} {
 		root := t.TempDir()
 		writeSource(t, root, tc.file, fixture+"\n"+tc.body)
@@ -2201,12 +2201,12 @@ func TestRecordObserverCannotEscapeOrAcquireBusinessExecution(t *testing.T) {
 		{"command_record.go", `type commandRecord struct{Owner *session}`},
 		{"command_record.go", `type commandRecord struct{Publish func()}`},
 		{"command_record.go", `func(a *App) beginCommandRecord(){a.ExecuteUICommand(req)}`},
-		{"command_record.go", `func(a *App) finishCommandRecord(){e.kernel.FinishBody(nil)}`},
+		{"command_record.go", `func(a *App) finishCommandRecord(){e.Kernel.FinishBody(nil)}`},
 		{"command_record.go", `func(a *App) observeCommandTask(){hiddenExecutor()}`},
 		{"command_record.go", `func(a *App) beginCommandRecord(){a.updates.manager.Capture(target)}`},
 		{"command_record.go", `func(a *App) beginCommandRecord(){store:=a.updates.manager;store.Capture(target)}`},
 		{"command_record.go", `func(a *App) beginCommandRecord(){var store=a.updates.manager;store.Capture(target)}`},
-		{"command_record.go", `func helper(e *uiCommandExecution)*commandRecord{return recordOf(e)}`},
+		{"command_record.go", `func helper(e *cmdexec.Execution)*commandRecord{return recordOf(e)}`},
 		{"command_record.go", `var retained = recordOf(e)`},
 		{"ui_command_types.go", `type Fake struct{record *commandRecord}`},
 	} {
@@ -2385,9 +2385,9 @@ func TestAuxiliaryPublisherCannotRegainAmbientOrFallbackExecution(t *testing.T) 
 		`var publish=(*App).publishAuxiliary`,
 		`func helper(){_ = a.openCommitMessage}`,
 		`func(a *App) publishAuxiliary(v *auxiliaryIntent)error{v.swap();return nil}`,
-		`func(a *App) publishAuxiliary(e *uiCommandExecution,v *auxiliaryIntent)error{if e==nil {v.swap();return nil};return nil}`,
-		`func(a *App) coordinatePanelClose(e *uiCommandExecution,panel string)error{root:=a.commands.active;return a.publishAuxiliary(root,v)}`,
-		`func(a *App) coordinatePanelClose(e *uiCommandExecution,panel string)error{root:=a.lookupCurrentExecution();return a.publishAuxiliary(root,v)}`,
+		`func(a *App) publishAuxiliary(e *cmdexec.Execution,v *auxiliaryIntent)error{if e==nil {v.swap();return nil};return nil}`,
+		`func(a *App) coordinatePanelClose(e *cmdexec.Execution,panel string)error{root:=a.commands.active;return a.publishAuxiliary(root,v)}`,
+		`func(a *App) coordinatePanelClose(e *cmdexec.Execution,panel string)error{root:=a.lookupCurrentExecution();return a.publishAuxiliary(root,v)}`,
 	} {
 		root := t.TempDir()
 		writeSource(t, root, "auxiliary_commands.go", "package app\n"+source)
@@ -2408,12 +2408,12 @@ func TestTaskOwnershipCannotBorrowAmbientRootParentOrHelper(t *testing.T) {
 		{"app.go", `func helper(){a.runTask(a.commands.active,nil,j,"","read",resources,cmdkernel.DiscardCanceledRead,work)}`, "omits explicit owner"},
 		{"app.go", `func helper(){_ = a.trackUICommandTask}`, "omits explicit owner"},
 		{"app.go", `func helper(){a.gitTaskResources(j,path,nil)}`, "omits explicit owner"},
-		{"app.go", `func(a *App) gitTaskResources(e *uiCommandExecution,j *job){_ = a.commands.active}`, "resources borrow ambient"},
-		{"app.go", `func(a *App) runTask(execution *uiCommandExecution,parentTask *uiCommandTask){if false{return};if !a.taskOwnerAllowed(execution,parentTask){return};_ = a.commands.active}`, "borrows ambient authority"},
-		{"app.go", `func(a *App) runTask(execution *uiCommandExecution,parentTask *uiCommandTask){if false{return};if !a.taskOwnerAllowed(execution,parentTask){return};a.borrowOwner()}`, "unbounded owner helper"},
-		{"app.go", `func(a *App) runTask(execution *uiCommandExecution,parentTask *uiCommandTask){j.stop()}`, "lacks owner admission"},
-		{"ui_command_execution.go", `func(a *App) trackUICommandTask(execution *uiCommandExecution,parent *uiCommandTask)bool{if !a.taskOwnerAllowed(execution,parent){return false};parent=a.commands.activeTask;return true}`, "borrows ambient authority"},
-		{"ui_command_execution.go", `func(a *App) taskOwnerAllowed(execution *uiCommandExecution,parent *uiCommandTask)bool{return true}`, "loses root or parent contract"},
+		{"app.go", `func(a *App) gitTaskResources(e *cmdexec.Execution,j *job){_ = a.commands.active}`, "resources borrow ambient"},
+		{"app.go", `func(a *App) runTask(execution *cmdexec.Execution,parentTask *cmdexec.Task){if false{return};if !a.taskOwnerAllowed(execution,parentTask){return};_ = a.commands.active}`, "borrows ambient authority"},
+		{"app.go", `func(a *App) runTask(execution *cmdexec.Execution,parentTask *cmdexec.Task){if false{return};if !a.taskOwnerAllowed(execution,parentTask){return};a.borrowOwner()}`, "unbounded owner helper"},
+		{"app.go", `func(a *App) runTask(execution *cmdexec.Execution,parentTask *cmdexec.Task){j.Stop()}`, "lacks owner admission"},
+		{"ui_command_execution.go", `func(a *App) trackUICommandTask(execution *cmdexec.Execution,parent *cmdexec.Task)bool{if !a.taskOwnerAllowed(execution,parent){return false};parent=a.commands.activeTask;return true}`, "borrows ambient authority"},
+		{"ui_command_execution.go", `func(a *App) taskOwnerAllowed(execution *cmdexec.Execution,parent *cmdexec.Task)bool{return true}`, "loses root or parent contract"},
 	} {
 		root := t.TempDir()
 		writeSource(t, root, item.file, fixture+"\n"+item.source)
@@ -2429,7 +2429,7 @@ func TestTaskOwnershipCannotBorrowAmbientRootParentOrHelper(t *testing.T) {
 
 func TestIndependentCompletionCannotRetainAmbientOriginWithMatchingReviews(t *testing.T) {
 	for _, body := range []string{
-		`command:=j.command;if command!=nil{a.commands.active,a.commands.activeTask=command.execution,command};applyTaskResult(j,apply,err,policy)`,
+		`command:=j.command;if command!=nil{a.commands.active,a.commands.activeTask=command.Execution,command};applyTaskResult(j,apply,err,policy)`,
 		`if j.command==nil{a.commands.active,a.commands.activeTask=nil,nil};applyTaskResult(j,apply,err,policy)`,
 		`a.taskExecutor,a.taskBinding,a.taskSourceID=nil,nil,"";prior,priorTask:=a.commands.active,a.commands.activeTask;a.commands.active,a.commands.activeTask=nil,nil;a.installAmbient();applyTaskResult(j,apply,err,policy)`,
 	} {
@@ -2505,10 +2505,10 @@ func TestRepositorySnapshotAndReadPublicationCannotRegainFallbackAuthority(t *te
 		{"repository_snapshot_read.go", `func(a *App) publishRepositorySnapshotRead(v *repositorySnapshotRead,r historyread.Repository,err error)bool{return true}`, "lacks original read"},
 		{"repository_snapshot_read.go", `func(a *App) repositorySnapshotReadCurrent(v *repositorySnapshotRead)bool{return true}`, "loses instance"},
 		{"read_lifecycle.go", `func(a *App) publishReadModel(kind string,apply func())bool{apply();return true}`, "original execution"},
-		{"read_lifecycle.go", `func(a *App) publishReadModel(e *uiCommandExecution,apply func())bool{if e==nil{apply();return true};return true}`, "mandatory original contract"},
-		{"read_lifecycle.go", `func(a *App) publishReadModel(e *uiCommandExecution,apply func())bool{if e==nil||e.kernel==nil||lifecycleOf(e)==nil&&undoOf(e)==nil||a.commands.active!=e||!a.taskOwnerAllowed(e,a.commands.activeTask){apply();return false};return true}`, "rejection performs business work"},
+		{"read_lifecycle.go", `func(a *App) publishReadModel(e *cmdexec.Execution,apply func())bool{if e==nil{apply();return true};return true}`, "mandatory original contract"},
+		{"read_lifecycle.go", `func(a *App) publishReadModel(e *cmdexec.Execution,apply func())bool{if e==nil||e.Kernel==nil||lifecycleOf(e)==nil&&undoOf(e)==nil||a.commands.active!=e||!a.taskOwnerAllowed(e,a.commands.activeTask){apply();return false};return true}`, "rejection performs business work"},
 		{"app.go", `func(a *App) open(path string){a.openConfigured(nil,path,nil)}`, "retired repository open bridge"},
-		{"app.go", `func(a *App) openConfigured(e *uiCommandExecution,path string,ep *Endpoint){run()}`, "mandatory original contract"},
+		{"app.go", `func(a *App) openConfigured(e *cmdexec.Execution,path string,ep *Endpoint){run()}`, "mandatory original contract"},
 		{"session.go", `func(a *App) nextOpen(){a.commands.active,a.commands.activeTask=nil,nil}`, "startup queue manipulates"},
 		{"app.go", `func(a *App) completeTask(){if j==&a.openJob{defer func(){a.commands.active=nil;a.nextOpen()}()}}`, "context-clearing bridge"},
 	} {
@@ -2559,8 +2559,8 @@ func(a *App) completeTask(){
 a.taskExecutor,a.taskBinding,a.taskSourceID=nil,nil,""
 prior,priorTask:=a.commands.active,a.commands.activeTask
 a.commands.active,a.commands.activeTask=nil,nil
-if command!=nil { a.commands.active,a.commands.activeTask=command.execution,command }
-defer func(){if command!=nil{command.finish(appliedTaskResult(j,id,err))};a.commands.active,a.commands.activeTask=prior,priorTask}()
+if command!=nil { a.commands.active,a.commands.activeTask=command.Execution,command }
+defer func(){if command!=nil{command.Finish(appliedTaskResult(j,id,err))};a.commands.active,a.commands.activeTask=prior,priorTask}()
 `+tc.after+`
 }`)
 		r, err := Scan(root)
@@ -2576,15 +2576,15 @@ defer func(){if command!=nil{command.finish(appliedTaskResult(j,id,err))};a.comm
 
 func TestExecutionValuesHaveOneLookupAndNamedWriters(t *testing.T) {
 	for _, item := range []struct{ file, source, want string }{
-		{"theme_file_commands.go", `func themeImportOf(e *uiCommandExecution) *themeImportIntent { return valueOf[themeImportIntent](e) }`, ""},
-		{"helper.go", `func themeImportOf(e *uiCommandExecution) *themeImportIntent { return valueOf[themeImportIntent](e) }`, "lookup does more than read"},
-		{"theme_file_commands.go", `func themeImportOf(e *uiCommandExecution) *themeImportIntent { run(e); return valueOf[themeImportIntent](e) }`, "lookup does more than read"},
-		{"helper.go", `func helper(e *uiCommandExecution) { _ = valueOf[themeImportIntent](e) }`, "read outside its lookup"},
-		{"helper.go", `func helper(e *uiCommandExecution) { e.attach(&themeImportIntent{}) }`, "changed outside its owner"},
-		{"helper.go", `func helper(e *uiCommandExecution) { keep := e.attach; keep(nil) }`, "changed outside its owner"},
-		{"helper.go", `func helper(e *uiCommandExecution) { e.attached = nil }`, "changed outside its owner"},
-		{"helper.go", `func helper(e *uiCommandExecution) { detachValue[panelCoordination](e) }`, "changed outside its owner"},
-		{"helper.go", `func helper(e *uiCommandExecution) { e.intent = &themeImportIntent{} }`, "target replaced"},
+		{"theme_file_commands.go", `func themeImportOf(e *cmdexec.Execution) *themeImportIntent { return cmdexec.ValueOf[themeImportIntent](e) }`, ""},
+		{"helper.go", `func themeImportOf(e *cmdexec.Execution) *themeImportIntent { return cmdexec.ValueOf[themeImportIntent](e) }`, "lookup does more than read"},
+		{"theme_file_commands.go", `func themeImportOf(e *cmdexec.Execution) *themeImportIntent { run(e); return cmdexec.ValueOf[themeImportIntent](e) }`, "lookup does more than read"},
+		{"helper.go", `func helper(e *cmdexec.Execution) { _ = cmdexec.ValueOf[themeImportIntent](e) }`, "read outside its lookup"},
+		{"helper.go", `func helper(e *cmdexec.Execution) { e.Attach(&themeImportIntent{}) }`, "changed outside its owner"},
+		{"helper.go", `func helper(e *cmdexec.Execution) { keep := e.Attach; keep(nil) }`, "changed outside its owner"},
+		{"helper.go", `func helper(e *cmdexec.Execution) { _ = e.Intent.(*themeImportIntent) }`, "read outside its lookup"},
+		{"helper.go", `func helper(e *cmdexec.Execution) { cmdexec.Detach[panelCoordination](e) }`, "changed outside its owner"},
+		{"helper.go", `func helper(e *cmdexec.Execution) { e.Intent = &themeImportIntent{} }`, "target replaced"},
 	} {
 		root := t.TempDir()
 		writeSource(t, root, item.file, "package app\n"+item.source)

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
@@ -131,7 +132,7 @@ func catalogActivationSourceKey(c repocatalog.Catalog, ref repocatalog.Reference
 	}{source, execution, connection, entry.DefaultSourceID})
 }
 
-func (a *App) prepareCatalogActivation(args uiCommandArgs, admittedDefault *gitread.Executor) (*catalogActivationIntent, *gitread.Binding, error) {
+func (a *App) prepareCatalogActivation(args cmdexec.Args, admittedDefault *gitread.Executor) (*catalogActivationIntent, *gitread.Binding, error) {
 	if reason := a.sharedProfileDisabled(); reason != "" {
 		return nil, nil, fmt.Errorf("%s", reason)
 	}
@@ -204,7 +205,7 @@ func (a *App) prepareCatalogActivation(args uiCommandArgs, admittedDefault *gitr
 	return v, binding, nil
 }
 
-func (a *App) resolveCatalogActivation(args uiCommandArgs) (*readLifecycleIntent, error) {
+func (a *App) resolveCatalogActivation(args cmdexec.Args) (*readLifecycleIntent, error) {
 	v, binding, err := a.prepareCatalogActivation(args, nil)
 	if err != nil {
 		return nil, err
@@ -227,7 +228,7 @@ func (a *App) catalogActivationValid(v *catalogActivationIntent) bool {
 	return v.owner == nil || a.sessions.Contains(v.owner) && v.owner.pages.Contains(v.page) && v.owner.unavailable == nil
 }
 
-func (a *App) applyCatalogActivation(e *uiCommandExecution) error {
+func (a *App) applyCatalogActivation(e *cmdexec.Execution) error {
 	v := lifecycleOf(e).catalogActivation
 	if !a.catalogActivationValid(v) {
 		return fmt.Errorf("仓库来源已变化，请重新选择")
@@ -244,10 +245,10 @@ func (a *App) applyCatalogActivation(e *uiCommandExecution) error {
 			saved := pageSnapshot(p)
 			p.awaitRestore(&saved)
 		}
-		p.historyJob.stop()
-		p.detailJob.stop()
-		p.statsJob.stop()
-		p.fileJob.stop()
+		p.historyJob.Stop()
+		p.detailJob.Stop()
+		p.statsJob.Stop()
+		p.fileJob.Stop()
 		a.restoreCommandPage(e, a.commands.activeTask, v.owner, p)
 		return nil
 	}
@@ -265,7 +266,7 @@ func (a *App) applyCatalogActivation(e *uiCommandExecution) error {
 	return nil
 }
 
-func (a *App) installCatalogActivation(e *uiCommandExecution, prepared historyread.Repository) error {
+func (a *App) installCatalogActivation(e *cmdexec.Execution, prepared historyread.Repository) error {
 	v := lifecycleOf(e).catalogActivation
 	if !a.catalogActivationValid(v) || v.owner != nil || prepared.Repo == nil {
 		return fmt.Errorf("仓库来源已变化，请重新选择")
@@ -294,11 +295,11 @@ func (a *App) installCatalogActivation(e *uiCommandExecution, prepared historyre
 	}
 	if cmdkernel.Key(c) != cmdkernel.Key(next) {
 		if err := v.store.Update(c.Revision, nil, func(c *repocatalog.Catalog) error { *c = next.Clone(); return nil }); err != nil {
-			e.fail("catalog_save_failed", err.Error())
+			e.Fail("catalog_save_failed", err.Error())
 			return err
 		}
-		before := catalogClosureTarget(c, v.ref, e.result.CommandID, "registered")
-		after := catalogClosureTarget(v.store.Snapshot(), ref, e.result.CommandID, "observed")
+		before := catalogClosureTarget(c, v.ref, e.Result.CommandID, "registered")
+		after := catalogClosureTarget(v.store.Snapshot(), ref, e.Result.CommandID, "observed")
 		if !a.publishReadModel(e, "catalog.source.observed", before, after, func() { a.navigator.dirty = true }) {
 			return cmdkernel.ErrClosed
 		}
@@ -349,8 +350,8 @@ func newRepositorySession(prepared historyread.Repository) *session {
 
 // Read completion coordinates its original activation and optional dismissal.
 // Snapshot installation and merely invoking a handler cannot arm this step.
-func (a *App) coordinateCatalogActivation(e *uiCommandExecution) {
-	if lifecycleOf(e) == nil || lifecycleOf(e).catalogActivation == nil || e.kernel.Result.Error != nil {
+func (a *App) coordinateCatalogActivation(e *cmdexec.Execution) {
+	if lifecycleOf(e) == nil || lifecycleOf(e).catalogActivation == nil || e.Kernel.Result.Error != nil {
 		return
 	}
 	v := lifecycleOf(e).catalogActivation
@@ -358,7 +359,7 @@ func (a *App) coordinateCatalogActivation(e *uiCommandExecution) {
 		return
 	}
 	if !v.ready {
-		for _, receipt := range e.kernel.Result.Receipts {
+		for _, receipt := range e.Kernel.Result.Receipts {
 			for _, effect := range receipt.Effects {
 				if lifecycleFact.In(effect.After) == nil || lifecycleFact.In(effect.After).PageID != v.page.id {
 					continue
@@ -377,7 +378,7 @@ func (a *App) coordinateCatalogActivation(e *uiCommandExecution) {
 	}
 }
 
-func (a *App) finishCatalogActivation(e *uiCommandExecution) error {
+func (a *App) finishCatalogActivation(e *cmdexec.Execution) error {
 	v := lifecycleOf(e).catalogActivation
 	if !a.catalogActivationValid(v) || !v.ready || !panelNavigationReady(v.page) {
 		return fmt.Errorf("仓库阅读尚未完成")
@@ -415,7 +416,7 @@ func (a *App) finishCatalogActivation(e *uiCommandExecution) error {
 // Observe actual publications independently of logging/MRU. Older read results,
 // queries, failed commands and this activation's own continuations cannot revoke
 // its intent. The admission order and revocation are never persisted.
-func (a *App) observeCatalogActivationSteering(current *uiCommandExecution, receipt cmdkernel.Receipt) {
+func (a *App) observeCatalogActivationSteering(current *cmdexec.Execution, receipt cmdkernel.Receipt) {
 	steered := false
 	for _, effect := range receipt.Effects {
 		if b, z := workspaceFact.In(effect.Before), workspaceFact.In(effect.After); b != nil && z != nil {
@@ -439,7 +440,7 @@ func (a *App) observeCatalogActivationSteering(current *uiCommandExecution, rece
 		return
 	}
 	for _, e := range a.commands.executions {
-		if e == current || e.admission >= current.admission || lifecycleOf(e) == nil || !e.kernel.Running() {
+		if e == current || e.Admission >= current.Admission || lifecycleOf(e) == nil || !e.Kernel.Running() {
 			continue
 		}
 		if v := lifecycleOf(e).catalogActivation; v != nil {

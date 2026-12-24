@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/operation"
 	"xggit/internal/selfupdate"
@@ -54,7 +55,7 @@ func (a *App) panelOpenKey(v *panelOpenIntent) string {
 			key.DiagnosticJobs = cmdkernel.Key(struct {
 				Read, Live         uint64
 				Reading, Following bool
-			}{a.diagnostic.job.seq, a.diagnostic.liveJob.seq, a.diagnostic.job.busy, a.diagnostic.liveJob.busy})
+			}{a.diagnostic.job.Seq, a.diagnostic.liveJob.Seq, a.diagnostic.job.Busy, a.diagnostic.liveJob.Busy})
 		}
 	}
 	switch v.panel {
@@ -68,7 +69,7 @@ func (a *App) panelOpenKey(v *panelOpenIntent) string {
 		key.Catalog = cmdkernel.Key(struct {
 			FromPanel, Busy, Focus, Open, Loaded bool
 			Seq                                  uint64
-		}{a.catalog.fromPanel, a.catalog.job.busy, a.versionFiles.focusQuery, a.versionFiles.Open, a.versionFiles.Loaded, a.catalog.job.seq})
+		}{a.catalog.fromPanel, a.catalog.job.Busy, a.versionFiles.focusQuery, a.versionFiles.Open, a.versionFiles.Loaded, a.catalog.job.Seq})
 		if s := a.current(); s != nil && s.repo != nil {
 			key.Source = fmt.Sprintf("%p:%d:%s", s, s.commandEpoch, cmdkernel.Key(a.liveOpenPageGuard(s, s.current())))
 		}
@@ -78,7 +79,7 @@ func (a *App) panelOpenKey(v *panelOpenIntent) string {
 			Transaction      selfupdate.Transaction
 			Seq              uint64
 			Busy, Installing bool
-		}{fmt.Sprintf("%p", a.updates.manager), a.updates.transaction, a.updates.job.seq, a.updates.job.busy, a.updates.installing})
+		}{fmt.Sprintf("%p", a.updates.manager), a.updates.transaction, a.updates.job.Seq, a.updates.job.Busy, a.updates.installing})
 	}
 	if v.operationStore != nil {
 		key.Catalog += fmt.Sprintf(":operation-store:%p:%t", v.operationStore, a.actions == v.operationStore)
@@ -86,7 +87,7 @@ func (a *App) panelOpenKey(v *panelOpenIntent) string {
 	return cmdkernel.Key(key)
 }
 
-func (a *App) resolvePanelOpen(id string, args uiCommandArgs) (*auxiliaryIntent, error) {
+func (a *App) resolvePanelOpen(id string, args cmdexec.Args) (*auxiliaryIntent, error) {
 	v := &panelOpenIntent{close: []string{"commands"}}
 	switch id {
 	case "commands.open":
@@ -118,14 +119,14 @@ func (a *App) resolvePanelOpen(id string, args uiCommandArgs) (*auxiliaryIntent,
 		}
 		if args.Target != "" || p.id != target || p.values == nil {
 			var err error
-			v.form, err = a.resolveAuxiliary("commands.form", uiCommandArgs{Mode: "select", Target: target, Fields: args.Fields})
+			v.form, err = a.resolveAuxiliary("commands.form", cmdexec.Args{Mode: "select", Target: target, Fields: args.Fields})
 			if err != nil {
 				return nil, err
 			}
 		}
 	case "settings.open", "diagnostics.settings":
 		v.panel = "settings"
-		if a.git.job.busy && a.git.mode == "settings" {
+		if a.git.job.Busy && a.git.mode == "settings" {
 			return nil, fmt.Errorf("请等待设置探测完成")
 		}
 		v.settingsSection = args.Target
@@ -159,7 +160,7 @@ func (a *App) resolvePanelOpen(id string, args uiCommandArgs) (*auxiliaryIntent,
 		v.panel, v.close = "updates", []string{"commands", "activity"}
 		v.manager, v.transaction = a.updates.manager, a.updates.transaction
 		// A live download/installation owns its transaction. Opening only observes it.
-		v.loadTransaction = v.manager != nil && !a.updates.job.busy && !a.updates.installing
+		v.loadTransaction = v.manager != nil && !a.updates.job.Busy && !a.updates.installing
 	case "app.about":
 		v.panel, v.close = "about", nil
 	default:
@@ -195,10 +196,10 @@ func (a *App) resolvePanelOpen(id string, args uiCommandArgs) (*auxiliaryIntent,
 		v.after.Visible = true
 	}
 	v.key = a.panelOpenKey(v)
-	v.diagnosticReadGeneration, v.diagnosticLiveGeneration = a.diagnostic.job.seq, a.diagnostic.liveJob.seq
+	v.diagnosticReadGeneration, v.diagnosticLiveGeneration = a.diagnostic.job.Seq, a.diagnostic.liveJob.Seq
 	for _, panel := range v.close {
 		if panel == "catalog" {
-			closed, err := a.resolveCatalogPanel("catalog.open", uiCommandArgs{Visible: uiBool(false)})
+			closed, err := a.resolveCatalogPanel("catalog.open", cmdexec.Args{Visible: cmdexec.Bool(false)})
 			if err != nil {
 				return nil, err
 			}
@@ -208,8 +209,8 @@ func (a *App) resolvePanelOpen(id string, args uiCommandArgs) (*auxiliaryIntent,
 	return &auxiliaryIntent{before: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(v.before)}}, after: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&v.after)}}, panelOpen: v}, nil
 }
 
-func (a *App) applyPanelOpen(e *uiCommandExecution, v *panelOpenIntent) error {
-	valid := func() bool { return !a.closing && e.kernel.Running() && v.key == a.panelOpenKey(v) }
+func (a *App) applyPanelOpen(e *cmdexec.Execution, v *panelOpenIntent) error {
+	valid := func() bool { return !a.closing && e.Kernel.Running() && v.key == a.panelOpenKey(v) }
 	if !valid() {
 		return fmt.Errorf("面板目标或草稿已变化，请重新选择")
 	}
@@ -218,7 +219,7 @@ func (a *App) applyPanelOpen(e *uiCommandExecution, v *panelOpenIntent) error {
 			if v.catalogClose == nil {
 				return fmt.Errorf("缺少目录关闭合同")
 			}
-			if v.catalogClose.key != a.catalogPanelKey() || v.catalogClose.jobGeneration != a.catalog.job.seq {
+			if v.catalogClose.key != a.catalogPanelKey() || v.catalogClose.jobGeneration != a.catalog.job.Seq {
 				return fmt.Errorf("目录关闭目标已变化，请重新选择")
 			}
 		}
@@ -235,8 +236,8 @@ func (a *App) applyPanelOpen(e *uiCommandExecution, v *panelOpenIntent) error {
 		return fmt.Errorf("面板目标或草稿已变化，请重新选择")
 	}
 	effects := []cmdkernel.Effect{}
-	requestCancel := func(panel string, j *job) {
-		b := auxiliarySummary{Panel: panel, TaskGeneration: j.seq}
+	requestCancel := func(panel string, j *cmdexec.Slot) {
+		b := auxiliarySummary{Panel: panel, TaskGeneration: j.Seq}
 		z := b
 		z.TaskCancellationRequested = true
 		effects = append(effects, cmdkernel.Effect{Kind: "panel.task.cancel.requested", Before: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&b)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&z)}}})
@@ -246,10 +247,10 @@ func (a *App) applyPanelOpen(e *uiCommandExecution, v *panelOpenIntent) error {
 	}
 	for _, panel := range v.close {
 		if panel == "diagnostics" {
-			if a.diagnostic.job.busy {
+			if a.diagnostic.job.Busy {
 				requestCancel("diagnostic-read", &a.diagnostic.job)
 			}
-			if a.diagnostic.liveJob.busy {
+			if a.diagnostic.liveJob.Busy {
 				requestCancel("diagnostic-follow", &a.diagnostic.liveJob)
 			}
 		}
@@ -286,7 +287,7 @@ func (a *App) applyPanelOpen(e *uiCommandExecution, v *panelOpenIntent) error {
 		}
 	}
 	if len(effects) != 0 {
-		if err := e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, effects, func() cmdkernel.StateToken {
+		if err := e.Kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, effects, func() cmdkernel.StateToken {
 			for _, panel := range v.close {
 				switch panel {
 				case "operations":
@@ -311,7 +312,7 @@ func (a *App) applyPanelOpen(e *uiCommandExecution, v *panelOpenIntent) error {
 						a.activity.panelRevision++
 					}
 				case "diagnostics":
-					v.cancelDiagnosticRead, v.cancelDiagnosticLive = a.diagnostic.job.busy, a.diagnostic.liveJob.busy
+					v.cancelDiagnosticRead, v.cancelDiagnosticLive = a.diagnostic.job.Busy, a.diagnostic.liveJob.Busy
 					if a.diagnostic.open || a.diagnostic.detailOpen {
 						a.diagnostic.consoleEpoch++
 					}
@@ -357,11 +358,11 @@ func (a *App) applyPanelOpen(e *uiCommandExecution, v *panelOpenIntent) error {
 	}
 	// Release only jobs owned by the dismissed layer, outside the atomic swap.
 	a.releaseCatalogPanelTask(v.catalogClose)
-	if v.cancelDiagnosticRead && a.diagnostic.job.seq == v.diagnosticReadGeneration {
-		a.diagnostic.job.stop()
+	if v.cancelDiagnosticRead && a.diagnostic.job.Seq == v.diagnosticReadGeneration {
+		a.diagnostic.job.Stop()
 	}
-	if v.cancelDiagnosticLive && a.diagnostic.liveJob.seq == v.diagnosticLiveGeneration {
-		a.diagnostic.liveJob.stop()
+	if v.cancelDiagnosticLive && a.diagnostic.liveJob.Seq == v.diagnosticLiveGeneration {
+		a.diagnostic.liveJob.Stop()
 	}
 	for _, panel := range v.close {
 		if panel == "diagnostics" {
@@ -371,7 +372,7 @@ func (a *App) applyPanelOpen(e *uiCommandExecution, v *panelOpenIntent) error {
 	if v.panel == "commands" {
 		if a.commands.panel.id == "ui.state" {
 			state := a.UIState()
-			a.setCommandPanelResult(UICommandResult{Version: UICommandSchema, CommandID: "ui.state", Status: "completed", BeforeToken: state.Token, AfterToken: state.Token, OriginContext: commandOrigin(state), Data: state})
+			a.setCommandPanelResult(cmdexec.Result{Version: UICommandSchema, CommandID: "ui.state", Status: "completed", BeforeToken: state.Token, AfterToken: state.Token, OriginContext: commandOrigin(state), Data: state})
 		}
 	}
 	if v.panel == "operations" {

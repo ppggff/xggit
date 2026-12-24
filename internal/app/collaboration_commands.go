@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/workingcommentread"
@@ -69,8 +70,8 @@ type collaborationIntent struct {
 	managementSection string
 }
 
-func collaborationOf(e *uiCommandExecution) *collaborationIntent {
-	return valueOf[collaborationIntent](e)
+func collaborationOf(e *cmdexec.Execution) *collaborationIntent {
+	return cmdexec.ValueOf[collaborationIntent](e)
 }
 
 func (a *App) loadCollaboration() {
@@ -682,7 +683,7 @@ func (a *App) resolveCollaboration(id string, r collaboration.Request) (*collabo
 	}
 	return v, nil
 }
-func (a *App) newCollaborationExecution(result UICommandResult, v *collaborationIntent) (*uiCommandExecution, error) {
+func (a *App) newCollaborationExecution(result cmdexec.Result, v *collaborationIntent) (*cmdexec.Execution, error) {
 	if v.page == nil {
 		target := cmdkernel.Target{Path: v.request.Repository, Revision: strconv.FormatUint(v.before.Revision, 10)}
 		k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: target})
@@ -690,7 +691,7 @@ func (a *App) newCollaborationExecution(result UICommandResult, v *collaboration
 			return nil, err
 		}
 		k.OnTerminal = func() { v.next = collaboration.State{}; v.before = collaboration.State{}; v.secret = "" }
-		return &uiCommandExecution{result: result, kernel: k, intent: v}, nil
+		return &cmdexec.Execution{Result: result, Kernel: k, Intent: v}, nil
 	}
 	binding, err := a.bindingForTask(a.executionForLocation(v.page.repo.Location()))
 	if err != nil {
@@ -700,11 +701,11 @@ func (a *App) newCollaborationExecution(result UICommandResult, v *collaboration
 	if e != nil {
 		return nil, e
 	}
-	x := &uiCommandExecution{result: result, kernel: k, intent: v}
+	x := &cmdexec.Execution{Result: result, Kernel: k, Intent: v}
 	k.OnTerminal = func() { v.next = collaboration.State{}; v.before = collaboration.State{}; v.secret = "" }
 	return x, nil
 }
-func (a *App) applyCollaboration(e *uiCommandExecution) error {
+func (a *App) applyCollaboration(e *cmdexec.Execution) error {
 	v := collaborationOf(e)
 	if v == nil || a.closing || v.store != a.collaboration.store {
 		return fmt.Errorf("协作执行目标已失效")
@@ -731,7 +732,7 @@ func (a *App) applyCollaboration(e *uiCommandExecution) error {
 					current, err = collaborationLineAnchor(v.page, v.request.Anchor.Side, v.request.Anchor.Line, v.request.Anchor.EndLine)
 				}
 				if err != nil || !sameCollaborationAnchor(current, v.request.Anchor) {
-					e.fail("stale_comment_anchor", "评论位置已变化，草稿保留")
+					e.Fail("stale_comment_anchor", "评论位置已变化，草稿保留")
 					return
 				}
 				if scopeOnly && v.changed {
@@ -741,7 +742,7 @@ func (a *App) applyCollaboration(e *uiCommandExecution) error {
 				}
 				v.verified = true
 				if err := a.applyCollaboration(e); err != nil {
-					e.fail("comment_publish_failed", err.Error())
+					e.Fail("comment_publish_failed", err.Error())
 				}
 			}, nil
 		})
@@ -756,12 +757,12 @@ func (a *App) applyCollaboration(e *uiCommandExecution) error {
 				return func() {
 					if row.Status != "history" || p.repo != repo || p.collaboration.HistoryConfirm != v.request.Target ||
 						p.collaboration.HistoryConfirmRevision != v.request.ExpectedRevision {
-						e.fail("comment_location_changed", "原位置已变化或暂不可核对，未删除话题")
+						e.Fail("comment_location_changed", "原位置已变化或暂不可核对，未删除话题")
 						return
 					}
 					v.verified = true
 					if err := a.applyCollaboration(e); err != nil {
-						e.fail("comment_delete_failed", err.Error())
+						e.Fail("comment_delete_failed", err.Error())
 					}
 				}, nil
 			})
@@ -774,7 +775,7 @@ func (a *App) applyCollaboration(e *uiCommandExecution) error {
 			return fmt.Errorf("协作记录已变化，请重试")
 		}
 	}
-	guard := e.kernel.Guard
+	guard := e.Kernel.Guard
 	live := a.liveOpenPageGuard(v.owner, v.page)
 	if !guard.Matches(live) {
 		return fmt.Errorf("协作页面已变化，草稿保留")
@@ -785,7 +786,7 @@ func (a *App) applyCollaboration(e *uiCommandExecution) error {
 		if err = a.collaboration.store.Commit(v.before.Revision, v.next); err != nil {
 			if v.id == "collaboration.draft" {
 				d := v.next.Drafts[v.request.DraftID]
-				_ = e.kernel.CommitGuard(guard, live, []cmdkernel.Effect{{Kind: "collaboration.draft.unsaved", Before: before, After: before}}, func() cmdkernel.StateToken {
+				_ = e.Kernel.CommitGuard(guard, live, []cmdkernel.Effect{{Kind: "collaboration.draft.unsaved", Before: before, After: before}}, func() cmdkernel.StateToken {
 					if a.collaboration.pending == nil {
 						a.collaboration.pending = map[string]collaboration.Draft{}
 					}
@@ -798,7 +799,7 @@ func (a *App) applyCollaboration(e *uiCommandExecution) error {
 		after.Revision = strconv.FormatUint(v.before.Revision+1, 10)
 		after.ObjectIDs = []string{v.result.ID}
 	}
-	err = e.kernel.CommitGuard(guard, live, []cmdkernel.Effect{{Kind: "collaboration.applied", Before: before, After: after}}, func() cmdkernel.StateToken {
+	err = e.Kernel.CommitGuard(guard, live, []cmdkernel.Effect{{Kind: "collaboration.applied", Before: before, After: after}}, func() cmdkernel.StateToken {
 		if v.id == "thread.delete" {
 			view := v.page.collaborationValue()
 			view.HistoryConfirm, view.HistoryConfirmRevision = "", 0
@@ -862,9 +863,9 @@ func (a *App) applyCollaboration(e *uiCommandExecution) error {
 	}
 	if err == nil {
 		if v.data != nil {
-			e.result.Data = v.data
+			e.Result.Data = v.data
 		} else {
-			e.result.Data = v.result
+			e.Result.Data = v.result
 		}
 	}
 	return err
@@ -928,7 +929,7 @@ func collaborationTitle(id string) string {
 	labels := map[string]string{"todo.list": "查询仓库Todo", "todo.get": "读取Todo", "thread.list": "查询讨论", "thread.get": "读取讨论", "todo.create": "创建待办事项", "todo.update": "编辑待办事项", "todo.status": "设置事项状态", "todo.archive": "归档事项", "todo.restore": "恢复事项", "todo.create-from-thread": "评论创建Todo", "thread.create": "创建整体评论", "thread.resolve": "解决讨论", "thread.reopen": "重新打开讨论", "comment.reply": "回复评论", "comment.edit": "编辑评论", "comment.retract": "撤回评论", "comment.restore": "恢复评论", "collaboration.draft": "保存讨论草稿", "collaboration.draft.discard": "丢弃讨论草稿", "collaboration.view": "设置讨论页面视图", "collaboration.grant": "授权AI访问仓库讨论", "collaboration.revoke": "撤销AI协作授权"}
 	return labels[id]
 }
-func (a *App) submitCollaboration(id string, r collaboration.Request) UICommandResult {
+func (a *App) submitCollaboration(id string, r collaboration.Request) cmdexec.Result {
 	if r.RequestID == "" {
 		r.RequestID = collaboration.ID()
 	}

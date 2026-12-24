@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/operation"
 )
 
@@ -25,7 +26,7 @@ func persistentReceiptStore(t *testing.T, a *App) string {
 }
 func storedReceipts(t *testing.T, a *App, id string) UIOperationReceipts {
 	t.Helper()
-	r := a.ExecuteUICommand(a.pageCommandRequest("operations.receipts", string(commandArguments(uiCommandArgs{Target: id}))))
+	r := a.ExecuteUICommand(a.pageCommandRequest("operations.receipts", string(cmdexec.EncodeArgs(cmdexec.Args{Target: id}))))
 	if r.Status != "completed" {
 		t.Fatal("query failed", r.Error)
 	}
@@ -36,15 +37,15 @@ func TestReceiptPersistenceDedicatedPanelQueryAndRestart(t *testing.T) {
 	a, _, p := selectionFixture(t, 2, 40)
 	dir := persistentReceiptStore(t, a)
 	legacy := seedOperation(a, "layout", "old uninstrumented", "")
-	r := auxiliaryRun(t, a, "message.open", uiCommandArgs{Target: p.commits[1].OID})
+	r := auxiliaryRun(t, a, "message.open", cmdexec.Args{Target: p.commits[1].OID})
 	dedicated := storedReceipts(t, a, r.ActionID)
 	if !dedicated.Summary.Available || dedicated.Summary.Count != 1 || dedicated.History.Items[0].ExecutionID != r.RequestID || dedicated.History.Items[0].Effects[0].Kind != "message.opened" || dedicated.History.Executions[0].Route != "dedicated" {
 		t.Fatal("dedicated fact not captured", dedicated)
 	}
-	if a.commands.executions[r.RequestID].kernel.OnReceipt != nil {
+	if a.commands.executions[r.RequestID].Kernel.OnReceipt != nil {
 		t.Fatal("terminal observer retained application")
 	}
-	panel := auxiliaryRun(t, a, "commands.open", uiCommandArgs{Target: "ui.state"})
+	panel := auxiliaryRun(t, a, "commands.open", cmdexec.Args{Target: "ui.state"})
 	h := storedReceipts(t, a, panel.ActionID)
 	if !h.Summary.Available || h.Summary.Count == 0 || h.History.Executions[0].Route != "dedicated" {
 		t.Fatal("formal panel facts not captured", h)
@@ -52,8 +53,8 @@ func TestReceiptPersistenceDedicatedPanelQueryAndRestart(t *testing.T) {
 	if old := storedReceipts(t, a, legacy); old.Summary.Available || old.History != nil {
 		t.Fatal("AfterApplied invented effects for old data")
 	}
-	auxiliaryRun(t, a, "panel.close", uiCommandArgs{Panel: "message"})
-	empty := auxiliaryRun(t, a, "panel.close", uiCommandArgs{Panel: "message"})
+	auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "message"})
+	empty := auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "message"})
 	if v := storedReceipts(t, a, empty.ActionID); !v.Summary.Available || v.Summary.Count != 0 || v.History.Executions[0].Through != 0 {
 		t.Fatal("no-change execution fabricated an effect", v)
 	}
@@ -82,7 +83,7 @@ func TestReceiptPersistenceAsyncCancelAndClearNeverCreateLateFacts(t *testing.T)
 		t.Run(map[bool]string{false: "cancel", true: "clear"}[clear], func(t *testing.T) {
 			a, p, q := historyReadFixture(t)
 			persistentReceiptStore(t, a)
-			r := selectHistory(t, a, p, uiCommandArgs{Mode: "replace", Commits: []string{p.commits[1].OID}})
+			r := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.commits[1].OID}})
 			if r.Status != "accepted" {
 				t.Fatal(r)
 			}
@@ -97,9 +98,9 @@ func TestReceiptPersistenceAsyncCancelAndClearNeverCreateLateFacts(t *testing.T)
 				t.Fatal("no queued completion")
 			}
 			if clear {
-				auxiliaryRun(t, a, "operations.clear", uiCommandArgs{})
+				auxiliaryRun(t, a, "operations.clear", cmdexec.Args{})
 			} else {
-				auxiliaryRun(t, a, "page.cancel", uiCommandArgs{})
+				auxiliaryRun(t, a, "page.cancel", cmdexec.Args{})
 			}
 			late()
 			if clear {
@@ -124,12 +125,12 @@ func TestReceiptPersistenceDisabledAndPanelRecoveryDoNotReplay(t *testing.T) {
 	a, _, p := selectionFixture(t, 2, 40)
 	persistentReceiptStore(t, a)
 	a.actions.SetEnabled(false)
-	r := auxiliaryRun(t, a, "message.open", uiCommandArgs{Target: p.commits[1].OID})
+	r := auxiliaryRun(t, a, "message.open", cmdexec.Args{Target: p.commits[1].OID})
 	if len(r.Receipts) != 1 || r.ActionID != "" || len(a.actions.Snapshot()) != 0 {
 		t.Fatal("recording switch controlled application effects")
 	}
 	a.actions.SetEnabled(true)
-	r = auxiliaryRun(t, a, "panel.close", uiCommandArgs{Panel: "message"})
+	r = auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "message"})
 	installOperationsViewFixture(a)
 	a.actionView.expanded = r.ActionID
 	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}

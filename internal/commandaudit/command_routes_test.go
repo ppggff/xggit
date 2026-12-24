@@ -11,7 +11,7 @@ func TestCommandRoutesCannotLeakToUIRestoreOrHelpers(t *testing.T) {
 		{"escape.go", `func helper(){run:=d.formalRoute.prepare;_ = run}`},
 		{"restore.go", `func restore(){prepareTypedCommand(a,intent,start,apply,invocation)}`},
 		{"escape.go", `type View struct{Prepared *preparedCommand}`},
-		{"escape.go", `func helper(){contract:=e.kernel.EffectContract;_ = contract}`},
+		{"escape.go", `func helper(){contract:=e.Kernel.EffectContract;_ = contract}`},
 		{"ui_command_execution.go", `func(a *App)executeUICommand(){switch d.handler{case handleAuxiliary:a.hidden()}}`},
 		{"ui_command_execution.go", `func(a *App)executeUICommand(){if d.handler==handleMissing{hidden()}}`},
 		{"escape.go", `func(a *App)validateCommandTarget(){}`},

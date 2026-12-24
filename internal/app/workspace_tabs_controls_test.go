@@ -10,6 +10,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 	"xggit/internal/workspacesnapshot"
 )
@@ -34,7 +35,7 @@ func TestPageTabCloseMenuTargetsTheClickedTab(t *testing.T) {
 		t.Fatal("menu followed the active tab instead of the clicked tab", a.error)
 	}
 	for _, restored := range []*page{middle, right} {
-		readRun(t, a, wait, "history.undo", uiCommandArgs{})
+		readRun(t, a, wait, "history.undo", cmdexec.Args{})
 		if s.current().id != restored.id {
 			t.Fatal("bulk close undo did not reopen in original order")
 		}
@@ -52,7 +53,7 @@ func TestPageTabCloseMenuTargetsTheClickedTab(t *testing.T) {
 	if s.pages.Len() != 2 || s.pages.At(0) != home || s.current().id != right.id {
 		t.Fatal("left close removed a protected tab or the right target")
 	}
-	readRun(t, a, wait, "page.close", uiCommandArgs{Page: home.id, Mode: "others"})
+	readRun(t, a, wait, "page.close", cmdexec.Args{Page: home.id, Mode: "others"})
 	tt.Frame()
 	button, ok := tt.AccessByRole(ui.RoleButton, "关闭当前页面")
 	if s.pages.Len() != 1 || !ok || !button.Disabled {
@@ -80,9 +81,9 @@ func TestWorkingFileTreeKeepsExpandedRowsAcrossPageAndScopeSwitches(t *testing.T
 	writeChanges("package staged\n")
 	creationGit(t, home.repo.Path, "add", "--", "deep/nested")
 	writeChanges("package unstaged\n")
-	readRun(t, a, wait, "workspace.open", uiCommandArgs{})
+	readRun(t, a, wait, "workspace.open", cmdexec.Args{})
 	work := s.current()
-	readRun(t, a, wait, "tree.expand", uiCommandArgs{Tree: "files", Mode: "loaded", Expanded: uiBool(true)})
+	readRun(t, a, wait, "tree.expand", cmdexec.Args{Tree: "files", Mode: "loaded", Expanded: cmdexec.Bool(true)})
 	tt := ui.NewTester(a.view, 1100, 700)
 	check := func() {
 		t.Helper()
@@ -104,15 +105,15 @@ func TestWorkingFileTreeKeepsExpandedRowsAcrossPageAndScopeSwitches(t *testing.T
 	if position.Row <= 0 || anchor == "" {
 		t.Fatalf("did not move from the top of the working file tree: %+v, %q", position, anchor)
 	}
-	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: home.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: home.id})
 	tt.Frame()
-	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: work.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: work.id})
 	tt.Frame()
 	check()
 	if restored, name := work.fileTreeViewport(); restored != position || name != anchor {
 		t.Fatalf("working file list did not recover its original viewport: %+v, %q; want %+v, %q", restored, name, position, anchor)
 	}
-	readRun(t, a, wait, "comparison.configure", uiCommandArgs{Scope: "staged"})
+	readRun(t, a, wait, "comparison.configure", cmdexec.Args{Scope: "staged"})
 	tt.Frame()
 	check()
 	if err := tt.Click("收起详情"); err != nil {
@@ -137,7 +138,7 @@ func TestTitlebarDetailsControlsSearchAndTodo(t *testing.T) {
 		if !tt.HasText("layout-resize/search-results") {
 			t.Fatal("search results did not show the context split")
 		}
-		readRun(t, a, wait, "layout.panel", uiCommandArgs{Page: p.id, Panel: "details", Visible: uiBool(false)})
+		readRun(t, a, wait, "layout.panel", cmdexec.Args{Page: p.id, Panel: "details", Visible: cmdexec.Bool(false)})
 		tt.Frame()
 		if !p.detailsHidden || tt.HasText("layout-resize/search-results") || !tt.HasText("long.txt") {
 			t.Fatal("hiding search details did not keep the search result list")
@@ -151,7 +152,7 @@ func TestTitlebarDetailsControlsSearchAndTodo(t *testing.T) {
 	})
 	t.Run("todo", func(t *testing.T) {
 		a, _, wait := collaborationFixture(t)
-		readRun(t, a, wait, "todo.open", uiCommandArgs{})
+		readRun(t, a, wait, "todo.open", cmdexec.Args{})
 		p := a.current().current()
 		tt := ui.NewTester(a.view, 1100, 700)
 		if err := tt.Click("收起详情"); err != nil {
@@ -171,22 +172,22 @@ func TestTitlebarDetailsControlsSearchAndTodo(t *testing.T) {
 
 func TestListHoverSettingsHaveIndependentDraftAndSavedValues(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	auxiliaryRun(t, a, "settings.open", uiCommandArgs{})
-	auxiliaryRun(t, a, "settings.edit", uiCommandArgs{Category: "list-hover"})
-	fields := make([]commandFormField, 0, len(listHoverOptions))
+	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Category: "list-hover"})
+	fields := make([]cmdexec.FormField, 0, len(listHoverOptions))
 	for _, option := range listHoverOptions {
-		fields = append(fields, commandFormField{Name: option.field, Value: "false"})
+		fields = append(fields, cmdexec.FormField{Name: option.field, Value: "false"})
 	}
-	auxiliaryRun(t, a, "settings.edit", uiCommandArgs{Fields: fields})
-	auxiliaryRun(t, a, "settings.edit", uiCommandArgs{Fields: []commandFormField{{Name: "filesRowHover", Value: "true"}}})
-	bad := a.submitSettingsEdit("test", settingsEditRequest{Fields: []commandFormField{{Name: "filesRowHover", Value: "invalid"}}})
+	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: fields})
+	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "filesRowHover", Value: "true"}}})
+	bad := a.submitSettingsEdit("test", settingsEditRequest{Fields: []cmdexec.FormField{{Name: "filesRowHover", Value: "invalid"}}})
 	if bad.Status != "rejected" || len(a.UIState().Layout.ListHoverDisabled) != 0 || len(a.settingsDraft.ListHoverDisabled) != len(fields)-1 {
 		t.Fatal("invalid edit or draft changed applied settings", bad)
 	}
 	if got := decodeAppReadingPrefs(encodeAppReadingPrefs(a.settingsDraft)); !slices.Equal(got.ListHoverDisabled, a.settingsDraft.ListHoverDisabled) {
 		t.Fatal("workspace draft lost per-list hover choices")
 	}
-	auxiliaryRun(t, a, "settings.apply", uiCommandArgs{})
+	auxiliaryRun(t, a, "settings.apply", cmdexec.Args{})
 	restarted := &App{}
 	restarted.load()
 	if restarted.prefs.noListHover("files") || !restarted.prefs.noListHover("history") || !slices.Equal(a.UIState().Layout.ListHoverDisabled, restarted.UIState().Layout.ListHoverDisabled) {

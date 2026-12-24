@@ -9,12 +9,13 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/automation"
+	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 )
 
 func TestCLIUIFindSharesHistoryAndTodoListState(t *testing.T) {
 	a, history, wait, req, second := cliUIFixture(t)
-	readRun(t, a, wait, "history.search", uiCommandArgs{Query: uiText("")})
+	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("")})
 	state := func(r automation.Request, page string) cliUIView {
 		t.Helper()
 		var out cliUIView
@@ -47,17 +48,17 @@ func TestCLIUIFindSharesHistoryAndTodoListState(t *testing.T) {
 	if v := state(noAuthor, "").Find; v.Availability != "collaboration_access_required" || v.ViewToken != "" {
 		t.Fatal(v)
 	}
-	find(noAuthor, start.Find.ViewToken, "set", uiText("Reading Fixture"), "", "permission_denied")
-	find(req, start.View, "set", uiText("Reading Fixture"), "", "view_changed")
+	find(noAuthor, start.Find.ViewToken, "set", cmdexec.Text("Reading Fixture"), "", "permission_denied")
+	find(req, start.View, "set", cmdexec.Text("Reading Fixture"), "", "view_changed")
 	a.prefs.AutomationContentRead = false
-	find(req, start.Find.ViewToken, "set", uiText("Reading Fixture"), "", "content_read_disabled")
+	find(req, start.Find.ViewToken, "set", cmdexec.Text("Reading Fixture"), "", "content_read_disabled")
 	a.prefs.AutomationContentRead = true
 
 	queue := make(chan func(), 32)
 	a.uiPost = func(fn func()) { queue <- fn }
 	t.Cleanup(a.stopHistoryWake)
 	beforeQuery, beforeSelection := cloneUIQuery(history.query), historySelectionToken(history)
-	set := find(req, start.Find.ViewToken, "set", uiText("Reading Fixture"), "", "")
+	set := find(req, start.Find.ViewToken, "set", cmdexec.Text("Reading Fixture"), "", "")
 	if set.Count != 2 || set.Mode != "locate" || set.Index != 0 || history.historyFind.Query != "Reading Fixture" {
 		t.Fatal(set)
 	}
@@ -85,7 +86,7 @@ func TestCLIUIFindSharesHistoryAndTodoListState(t *testing.T) {
 		t.Fatal(prev)
 	}
 
-	readRun(t, a, waitReadQueue(a, queue, t), "todo.open", uiCommandArgs{})
+	readRun(t, a, waitReadQueue(a, queue, t), "todo.open", cmdexec.Args{})
 	todo := a.current().current()
 	if v := state(req, history.id).Find; v.Availability != "view_not_foreground" || v.ViewToken != "" {
 		t.Fatal(v)
@@ -97,13 +98,13 @@ func TestCLIUIFindSharesHistoryAndTodoListState(t *testing.T) {
 	original := todo.todo.Selected
 	originalStore := a.collaboration.store.Snapshot()
 	a.prefs.AutomationContentRead = false
-	set = find(second, state(second, "").Find.ViewToken, "set", uiText("TodoBodyNeedle"), "", "")
+	set = find(second, state(second, "").Find.ViewToken, "set", cmdexec.Text("TodoBodyNeedle"), "", "")
 	next = find(second, set.ViewToken, "next", nil, "", "")
 	if next.Count != 1 || next.Target == nil || next.Target.Kind != "todo" || next.Target.Ref == "" || todo.todo.Find.Current != target ||
 		todo.todo.Selected != original || !reflect.DeepEqual(a.collaboration.store.Snapshot(), originalStore) {
 		t.Fatal(next)
 	}
-	cleared := find(req, next.ViewToken, "set", uiText(""), "", "")
+	cleared := find(req, next.ViewToken, "set", cmdexec.Text(""), "", "")
 	if cleared.Count != 0 || cleared.Index != 0 || cleared.Target != nil {
 		t.Fatal(cleared)
 	}
@@ -113,7 +114,7 @@ func TestCLIUIFindSharesHistoryAndTodoListState(t *testing.T) {
 	}
 	find(req, filter.ViewToken, "next", nil, "", "locate_disabled")
 	collabRun(t, a, todo, "collaboration.view", collaboration.Request{Kind: "find-mode", Target: "locate"})
-	find(req, filter.ViewToken, "set", uiText("stale"), "", "view_changed")
+	find(req, filter.ViewToken, "set", cmdexec.Text("stale"), "", "view_changed")
 	grant, _, err := a.collaboration.store.AuthenticateCLI(req.Grant, req.Author)
 	if err != nil {
 		t.Fatal(err)
@@ -135,7 +136,7 @@ func TestCLIUIFindDoesNotReplaceNativeComposition(t *testing.T) {
 	} {
 		t.Run(test.page, func(t *testing.T) {
 			if test.page == "todo" {
-				readRun(t, a, wait, "todo.open", uiCommandArgs{})
+				readRun(t, a, wait, "todo.open", cmdexec.Args{})
 				p = a.current().current()
 			}
 			tt := ui.NewTester(a.view, 1100, 740)
@@ -147,7 +148,7 @@ func TestCLIUIFindDoesNotReplaceNativeComposition(t *testing.T) {
 			if err := json.Unmarshal(cliUICall(t, a, req, "state", automation.UIRequest{Include: []string{"find"}}, ""), &state); err != nil {
 				t.Fatal(err)
 			}
-			intent := automation.UIRequest{View: state.Find.ViewToken, Find: &automation.UIFindRequest{Action: "set", Query: uiText("replacement")}}
+			intent := automation.UIRequest{View: state.Find.ViewToken, Find: &automation.UIFindRequest{Action: "set", Query: cmdexec.Text("replacement")}}
 			cliUICall(t, a, req, "find", intent, "input_in_progress")
 			if hasHistory(p) && p.historyFind.Enabled || p.todo != nil && p.todo.Find.Enabled {
 				t.Fatal("find replaced an active search input")
@@ -173,7 +174,7 @@ func TestCLIUIFindRejectsTokensAfterNativeListChanges(t *testing.T) {
 	}
 	set := func(view, code string) {
 		t.Helper()
-		cliUICall(t, a, req, "find", automation.UIRequest{View: view, Find: &automation.UIFindRequest{Action: "set", Query: uiText("Second")}}, code)
+		cliUICall(t, a, req, "find", automation.UIRequest{View: view, Find: &automation.UIFindRequest{Action: "set", Query: cmdexec.Text("Second")}}, code)
 	}
 	selectMode := func(current, next string) {
 		t.Helper()
@@ -189,7 +190,7 @@ func TestCLIUIFindRejectsTokensAfterNativeListChanges(t *testing.T) {
 	selectMode("定位", "过滤")
 	set(old, "view_changed")
 
-	readRun(t, a, wait, "todo.open", uiCommandArgs{})
+	readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	s := a.current()
 	p := s.current()
 	for _, title := range []string{"First", "Second"} {

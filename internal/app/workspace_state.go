@@ -421,8 +421,8 @@ func (a *App) restorePanels() {
 	a.diagnostic.operation = v.DiagnosticOperation
 	a.diagnostic.actionID = v.DiagnosticAction
 	a.releaseDiagnosticLifetime()
-	a.diagnostic.job.stop()
-	a.diagnostic.liveJob.stop()
+	a.diagnostic.job.Stop()
+	a.diagnostic.liveJob.Stop()
 	a.restoreLogView(v.Logs)
 	a.diagnostic.open = v.Diagnostics
 	if v.Diagnostics {
@@ -444,7 +444,7 @@ func (a *App) restorePendingVersionFiles() {
 		return
 	}
 	pending := w.versionFiles
-	if a.openJob.busy || len(a.openQueue) > 0 {
+	if a.openJob.Busy || len(a.openQueue) > 0 {
 		return
 	}
 	w.versionFiles = nil
@@ -460,7 +460,7 @@ func (a *App) restoreNavigatorContext() {
 		w.navigatorSession = nil
 		return
 	}
-	if a.openJob.busy || len(a.openQueue) > 0 {
+	if a.openJob.Busy || len(a.openQueue) > 0 {
 		return
 	}
 	w.navigatorSession = nil

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"reflect"
 	"testing"
+	"xggit/internal/cmdexec"
 )
 
 func TestRemovingLastBranchRestoresAllHistoryOnItsOwnPage(t *testing.T) {
@@ -14,11 +15,11 @@ func TestRemovingLastBranchRestoresAllHistoryOnItsOwnPage(t *testing.T) {
 	p.draft = p.draft.WithText("keep main draft")
 	other.draft = other.draft.WithText("keep other draft")
 	before := captureInputs(p)
-	readRun(t, a, wait, "history.scope", uiCommandArgs{Page: other.id, Mode: "only", Target: topic})
+	readRun(t, a, wait, "history.scope", cmdexec.Args{Page: other.id, Mode: "only", Target: topic})
 	if !other.included[topic] || len(p.included) != 0 || s.current() != p || !reflect.DeepEqual(before, captureInputs(p)) {
 		t.Fatal("background range command affected foreground")
 	}
-	readRun(t, a, wait, "history.scope", uiCommandArgs{Page: other.id, Mode: "include", Target: topic, Enabled: uiBool(false)})
+	readRun(t, a, wait, "history.scope", cmdexec.Args{Page: other.id, Mode: "include", Target: topic, Enabled: cmdexec.Bool(false)})
 	if other.referenceMode != "all" || len(s.tips(other)) == 0 || len(other.commits) == 0 {
 		t.Fatal("last branch removal failed to restore history")
 	}
@@ -28,7 +29,7 @@ func TestRemovingLastBranchRestoresAllHistoryOnItsOwnPage(t *testing.T) {
 	if restored.referenceMode != "all" || !reflect.DeepEqual(s.tips(restored), s.tips(p)) {
 		t.Fatal("unrestricted history did not survive restore")
 	}
-	readRun(t, a, wait, "history.scope", uiCommandArgs{Page: p.id, Mode: "only", Target: main})
+	readRun(t, a, wait, "history.scope", cmdexec.Args{Page: p.id, Mode: "only", Target: main})
 	if len(other.included) != 0 || other.draft.Text() != "keep other draft" {
 		t.Fatal("foreground command rewrote background")
 	}

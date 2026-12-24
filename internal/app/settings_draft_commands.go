@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"xggit/internal/avatar"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/historyview"
 	"xggit/internal/settingsview"
@@ -19,11 +20,11 @@ import (
 )
 
 type settingsEditRequest struct {
-	Category        string             `json:"category,omitempty"`
-	Fields          []commandFormField `json:"fields,omitempty"`
-	ProjectionToken string             `json:"projectionToken,omitempty"`
-	Query           *string            `json:"query,omitempty"`
-	Reveal          string             `json:"reveal,omitempty"`
+	Category        string              `json:"category,omitempty"`
+	Fields          []cmdexec.FormField `json:"fields,omitempty"`
+	ProjectionToken string              `json:"projectionToken,omitempty"`
+	Query           *string             `json:"query,omitempty"`
+	Reveal          string              `json:"reveal,omitempty"`
 }
 
 func settingsDraftRoute() commandRoute {
@@ -166,7 +167,7 @@ func (a *App) resolveSettingsFields(args settingsEditRequest, requireOpen bool) 
 	if requireOpen && !a.settings {
 		return nil, fmt.Errorf("请先打开设置")
 	}
-	if requireOpen && a.git.job.busy && a.git.mode == "settings" {
+	if requireOpen && a.git.job.Busy && a.git.mode == "settings" {
 		return nil, fmt.Errorf("请等待设置探测完成")
 	}
 	if args.ProjectionToken != "" && args.ProjectionToken != a.settingsFormState().Token {
@@ -369,15 +370,15 @@ func (a *App) resolveSettingsFields(args settingsEditRequest, requireOpen bool) 
 	v.swap = func() {
 		a.settingsDraft = d
 		a.numberDrafts = numbers
-		if gitChanged && !a.git.job.busy {
-			a.git.job.err = ""
+		if gitChanged && !a.git.job.Busy {
+			a.git.job.Err = ""
 			a.git.probe = nil
 		}
 	}
 	return v, nil
 }
 func (a *App) editSetting(name, value, source string) {
-	a.submitSettingsEdit(source, settingsEditRequest{Fields: []commandFormField{{name, value}}})
+	a.submitSettingsEdit(source, settingsEditRequest{Fields: []cmdexec.FormField{{Name: name, Value: value}}})
 }
 
 func (a *App) resolveSettingsNavigation(args settingsEditRequest) (*auxiliaryIntent, error) {
@@ -436,7 +437,7 @@ func (a *App) resolveSettingsNavigation(args settingsEditRequest) (*auxiliaryInt
 	return v, nil
 }
 
-func (a *App) submitSettingsEdit(source string, args settingsEditRequest) UICommandResult {
+func (a *App) submitSettingsEdit(source string, args settingsEditRequest) cmdexec.Result {
 	raw, _ := json.Marshal(args)
 	return a.invokeRawCommand("settings.edit", source, raw)
 }

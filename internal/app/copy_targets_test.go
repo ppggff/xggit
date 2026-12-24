@@ -9,6 +9,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 )
 
@@ -26,7 +27,7 @@ func TestCopyMetadataCommandsPreservePageAndRejectUnavailable(t *testing.T) {
 		{"ref-name", "refs/heads/feature/中文", "feature/中文"}, {"ref-full", "refs/heads/feature/中文", "refs/heads/feature/中文"},
 		{"worktree-path", p.repo.Path, p.repo.Path},
 	} {
-		result := copyRun(t, a, uiCommandArgs{Kind: test.kind, Target: test.target, Revision: clipboardKey(test.want)})
+		result := copyRun(t, a, cmdexec.Args{Kind: test.kind, Target: test.target, Revision: clipboardKey(test.want)})
 		fact := presentationFacts(result, "clipboard.written")[0].After
 		wantPath := ""
 		if strings.HasPrefix(test.kind, "file-") {
@@ -45,9 +46,9 @@ func TestCopyMetadataCommandsPreservePageAndRejectUnavailable(t *testing.T) {
 	if !reflect.DeepEqual(before, capturePage(p)) {
 		t.Fatal("copy changed page, drafts, or reading")
 	}
-	for _, args := range []uiCommandArgs{{Kind: "file-path", Target: "missing"}, {Kind: "file-path", Target: name, Revision: "stale"}, {Kind: "ref-full", Target: "refs/heads/gone"}, {Kind: "hunk-header", Target: "gone"}} {
+	for _, args := range []cmdexec.Args{{Kind: "file-path", Target: "missing"}, {Kind: "file-path", Target: name, Revision: "stale"}, {Kind: "ref-full", Target: "refs/heads/gone"}, {Kind: "hunk-header", Target: "gone"}} {
 		old := tt.Clipboard()
-		r := a.ExecuteUICommand(a.pageCommandRequest("clipboard.copy", string(commandArguments(args))))
+		r := a.ExecuteUICommand(a.pageCommandRequest("clipboard.copy", string(cmdexec.EncodeArgs(args))))
 		if r.Status != "rejected" || tt.Clipboard() != old {
 			t.Fatal(args, r)
 		}
@@ -77,7 +78,7 @@ func TestCopyFileTreeMenusTargetRowAndKeepOriginalNavigation(t *testing.T) {
 	if err := tt.ChooseMenuItem("复制文件名"); err != nil {
 		t.Fatal(err)
 	}
-	if tt.Clipboard() != "other.go" || p.currentPath != before.CurrentPath || p.fileJob.busy {
+	if tt.Clipboard() != "other.go" || p.currentPath != before.CurrentPath || p.fileJob.Busy {
 		t.Fatal("copy navigated", tt.Clipboard(), p.currentPath)
 	}
 	if err := tt.RightClick("sub"); err != nil {

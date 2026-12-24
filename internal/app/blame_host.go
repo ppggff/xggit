@@ -5,6 +5,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"strconv"
 	"xggit/internal/blameui"
+	"xggit/internal/cmdexec"
 )
 
 func (a *App) consumeBlameReport(f blameFrame, report blameui.Report) error {
@@ -41,7 +42,7 @@ func (a *App) consumeBlameReport(f blameFrame, report blameui.Report) error {
 		if action.Source != "button" && action.Source != "menu" && action.Source != "shortcut" {
 			return fmt.Errorf("未知Blame事件来源")
 		}
-		args := uiCommandArgs{Repository: f.owner.repo.Identity(), Page: f.page.id, ProjectionToken: f.document, SelectionToken: f.model.Values().SelectionToken}
+		args := cmdexec.Args{Repository: f.owner.repo.Identity(), Page: f.page.id, ProjectionToken: f.document, SelectionToken: f.model.Values().SelectionToken}
 		id := ""
 		switch action.Kind {
 		case "select", "open":
@@ -59,7 +60,7 @@ func (a *App) consumeBlameReport(f blameFrame, report blameui.Report) error {
 			args.Line, args.Target = strconv.Itoa(action.Line), action.OID
 			if action.Kind == "select" {
 				id = "blame.select"
-				args.Reveal = uiBool(false)
+				args.Reveal = cmdexec.Bool(false)
 			} else {
 				id = "blame.open"
 				args.ProjectionToken = ""

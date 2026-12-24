@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"xggit/internal/automation"
+	"xggit/internal/cmdexec"
 )
 
 func TestRenamedComparisonTreeKeepsOldSource(t *testing.T) {
@@ -17,7 +18,7 @@ func TestRenamedComparisonTreeKeepsOldSource(t *testing.T) {
 	q := showFile(t, a, req, wait)(automation.GitRequest{Old: p.repo.Head, New: next, Path: "renamed.txt", Side: "old"})
 	checkComparisonEndpoints(t, q)
 	for _, step := range []struct{ id, mode string }{{"detail.mode", "tree"}, {"page.refresh", ""}, {"detail.mode", "changes"}} {
-		readRun(t, a, wait, step.id, uiCommandArgs{Mode: step.mode})
+		readRun(t, a, wait, step.id, cmdexec.Args{Mode: step.mode})
 		if !q.hasSource() || q.sourcePath != "other.txt" || q.file.OldPath != "other.txt" {
 			t.Fatalf("%s lost old source: %q %s", step.id, q.sourcePath, q.message)
 		}
@@ -46,17 +47,17 @@ func TestComparisonRowsRefreshAfterEndpointLoad(t *testing.T) {
 
 func TestExplicitComparisonAfterInspect(t *testing.T) {
 	a, p, wait, req, _ := cliUIFixture(t)
-	readRun(t, a, wait, "history.filters.clear", uiCommandArgs{})
+	readRun(t, a, wait, "history.filters.clear", cmdexec.Args{})
 	old, next := p.commit.Parents[0], p.commit.OID
-	sel := wait(selectHistory(t, a, p, uiCommandArgs{Mode: "replace", Commits: []string{old, next}}))
+	sel := wait(selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{old, next}}))
 	if sel.Error != nil {
 		t.Fatal(sel.Error)
 	}
-	readRun(t, a, wait, "comparison.pin", uiCommandArgs{})
+	readRun(t, a, wait, "comparison.pin", cmdexec.Args{})
 	q := a.current().current()
 	pair := q.comparison
-	readRun(t, a, wait, "comparison.inspect", uiCommandArgs{Target: old})
-	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
+	readRun(t, a, wait, "comparison.inspect", cmdexec.Args{Target: old})
+	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
 	reopen := showFile(t, a, req, wait)(automation.GitRequest{Old: pair.Old, New: pair.New})
 	checkComparisonEndpoints(t, reopen)
 	if reopen == q || q.comparisonInspection == nil || reopen.comparison != pair {
@@ -71,31 +72,31 @@ func TestSearchSelectionDuringReadingRestore(t *testing.T) {
 			s := a.current()
 			q := showFile(t, a, req, wait)(automation.GitRequest{Old: p.repo.Head, New: p.repo.Head, Path: "README.md"})
 			saved := decodeAppSavedPage(encodeAppSavedPage(capturePage(q)))
-			readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
-			readRun(t, a, wait, "code.search", uiCommandArgs{Query: uiText("e")})
+			readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
+			readRun(t, a, wait, "code.search", cmdexec.Args{Query: cmdexec.Text("e")})
 			origin := s.current()
-			readRun(t, a, wait, "search.select", uiCommandArgs{Path: "README.md", Line: "3"})
+			readRun(t, a, wait, "search.select", cmdexec.Args{Path: "README.md", Line: "3"})
 			cold := newPage(s.repo, saved.Title, saved.Kind)
 			applyPageInputs(cold, saved)
 			cold.awaitRestore(&saved)
 			s.pages.Replace(s.pages.IndexOf(q), cold)
 			queue := fileSelectionQueue(a)
-			opening := a.ExecuteUICommand(a.pageExportRequest("search.open", uiCommandArgs{Page: origin.id}))
+			opening := a.ExecuteUICommand(a.pageExportRequest("search.open", cmdexec.Args{Page: origin.id}))
 			if opening.Status != "accepted" {
 				t.Fatal("preparation", opening.Status, opening.Error)
 			}
 			fileSelectionApply(t, queue)
-			if !origin.sourceJob.busy || !cold.historyJob.busy || s.current() != origin {
-				t.Fatalf("not waiting for dormant page: %v %v %s", origin.sourceJob.busy, cold.historyJob.busy, s.current().kind)
+			if !origin.sourceJob.Busy || !cold.historyJob.Busy || s.current() != origin {
+				t.Fatalf("not waiting for dormant page: %v %v %s", origin.sourceJob.Busy, cold.historyJob.Busy, s.current().kind)
 			}
-			var selection UICommandResult
+			var selection cmdexec.Result
 			if action != "keep" {
-				selection = a.ExecuteUICommand(a.pageExportRequest("search.select", uiCommandArgs{Page: origin.id, Path: "other.txt", Line: "1"}))
+				selection = a.ExecuteUICommand(a.pageExportRequest("search.select", cmdexec.Args{Page: origin.id, Path: "other.txt", Line: "1"}))
 				if selection.Error != nil {
 					t.Fatal(selection.Error)
 				}
 				if action == "change-and-back" {
-					selection = a.ExecuteUICommand(a.pageExportRequest("search.select", uiCommandArgs{Page: origin.id, Path: "README.md", Line: "3"}))
+					selection = a.ExecuteUICommand(a.pageExportRequest("search.select", cmdexec.Args{Page: origin.id, Path: "README.md", Line: "3"}))
 				}
 			}
 			got := waitReadLifecycle(t, a, queue, opening)

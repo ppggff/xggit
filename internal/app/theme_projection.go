@@ -36,7 +36,7 @@ func (a *App) themeProjection(c *ui.Context) themeFrame {
 		safe = appTheme("macos-light")
 	}
 	_, colorErr := parseThemeColor(e.Hex)
-	v := themeview.Values{Scene: fmt.Sprintf("%s:theme:%d", f.run, f.inputSession), Token: a.draftFormState("theme", "").Token, Name: e.Draft.Name, Query: e.Query, Hex: e.Hex, NameLifetime: a.textLifetime("theme/name"), QueryLifetime: a.textLifetime("theme/query"), HexLifetime: a.textLifetime("theme/hex"), Role: e.Role, RoleLabel: a.localizedThemeRole(e.Role), GroupLabel: t(e.Group), BaseLabel: t(themeLabel(e.Draft.Base)), Error: t(e.Error), DraftID: e.Draft.ID, Open: e.Open, Preview: e.Preview, ModifiedOnly: e.ModifiedOnly, Busy: a.chooseJob.busy, TransferBusy: a.chooseJob.busy || a.exportJob.busy, CanSave: validateCustomTheme(e.Draft) == nil && colorErr == nil, FocusHex: a.themeFocusHex, Reading: a.themeReadingValue(), Safe: themeview.Palette{Dark: safe.Dark, Background: safe.Background, Surface: safe.Surface, SurfaceHover: safe.SurfaceHover, SurfacePressed: safe.SurfacePressed, Border: safe.Border, Text: safe.Text, TextMuted: safe.TextMuted, Accent: safe.Accent, AccentHover: safe.AccentHover, AccentPressed: safe.AccentPressed, AccentText: safe.AccentText, Focus: safe.Focus, Selection: safe.Selection, Radius: safe.Radius, Spacing: safe.Spacing, FontSize: safe.FontSize}}
+	v := themeview.Values{Scene: fmt.Sprintf("%s:theme:%d", f.run, f.inputSession), Token: a.draftFormState("theme", "").Token, Name: e.Draft.Name, Query: e.Query, Hex: e.Hex, NameLifetime: a.textLifetime("theme/name"), QueryLifetime: a.textLifetime("theme/query"), HexLifetime: a.textLifetime("theme/hex"), Role: e.Role, RoleLabel: a.localizedThemeRole(e.Role), GroupLabel: t(e.Group), BaseLabel: t(themeLabel(e.Draft.Base)), Error: t(e.Error), DraftID: e.Draft.ID, Open: e.Open, Preview: e.Preview, ModifiedOnly: e.ModifiedOnly, Busy: a.chooseJob.Busy, TransferBusy: a.chooseJob.Busy || a.exportJob.Busy, CanSave: validateCustomTheme(e.Draft) == nil && colorErr == nil, FocusHex: a.themeFocusHex, Reading: a.themeReadingValue(), Safe: themeview.Palette{Dark: safe.Dark, Background: safe.Background, Surface: safe.Surface, SurfaceHover: safe.SurfaceHover, SurfacePressed: safe.SurfacePressed, Border: safe.Border, Text: safe.Text, TextMuted: safe.TextMuted, Accent: safe.Accent, AccentHover: safe.AccentHover, AccentPressed: safe.AccentPressed, AccentText: safe.AccentText, Focus: safe.Focus, Selection: safe.Selection, Radius: safe.Radius, Spacing: safe.Spacing, FontSize: safe.FontSize}}
 	v.Warning, v.SampleText, v.SampleBackground = themeContrastPreview(e.Draft, t)
 	if strings.TrimSpace(e.Query) != "" {
 		v.GroupLabel = t("所有分组")
@@ -46,7 +46,7 @@ func (a *App) themeProjection(c *ui.Context) themeFrame {
 	}
 	v.MenuDecorated, v.MenuBorder = accentWidgets(safe), widgetBaseColor(safe, "action.border")
 	v.InputDecorated, v.InputBorder = accentWidgets(safe), widgetBaseColor(safe, "input.border")
-	v.Job = themeview.Job{Identity: f.cancelIdentity, Label: t("读取中…"), Error: jobErrorFor(c, &a.chooseJob), Detail: a.chooseJob.err, Busy: a.chooseJob.busy, CanCancel: f.cancel != nil}
+	v.Job = themeview.Job{Identity: f.cancelIdentity, Label: t("读取中…"), Error: jobErrorFor(c, &a.chooseJob), Detail: a.chooseJob.Err, Busy: a.chooseJob.Busy, CanCancel: f.cancel != nil}
 	defaults, _ := themeDefaults(e.Draft.Base)
 	rows := []themeview.Row{}
 	for _, role := range a.visibleThemeRoles() {

@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/workspacenav"
 )
 
@@ -27,7 +28,7 @@ func TestNavigationUIRealSSHDerivedReadFailureRetryAndModeCancellation(t *testin
 			a.bindingFactory.Close()
 		}
 	})
-	opened := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.ssh.open", uiCommandArgs{Host: f.Host, Path: f.Repo, Git: dir + "/git", Adapter: "ssh-native"})))
+	opened := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.ssh.open", cmdexec.Args{Host: f.Host, Path: f.Repo, Git: dir + "/git", Adapter: "ssh-native"})))
 	if opened.Status != "completed" {
 		t.Fatal("real SSH open failed", opened.Status, opened.Error)
 	}
@@ -52,12 +53,12 @@ func TestNavigationUIRealSSHDerivedReadFailureRetryAndModeCancellation(t *testin
 	bad.Executable = "/unrelated-must-not-run"
 	a.taskExecutor = &bad
 	a.maintainSidebarReferenceReads()
-	if !s.current().referenceJob.busy || s.current().referenceJob.command != nil || s.current().referenceJob.binding == nil || s.current().referenceJob.executor.SSH.Host == "" || len(a.commands.order) != roots {
+	if !s.current().referenceJob.Busy || s.current().referenceJob.Command != nil || s.current().referenceJob.Binding == nil || s.current().referenceJob.Executor.SSH.Host == "" || len(a.commands.order) != roots {
 		t.Fatal("derived read borrowed execution/root")
 	}
 	receiveProfileCallback(t, q)()
-	if s.current().referenceJob.busy || s.current().referenceJob.err != "" || len(s.current().scopeRefs) == 0 || len(a.commands.order) != roots {
-		t.Fatal("actual remote membership missing", s.current().referenceJob.err)
+	if s.current().referenceJob.Busy || s.current().referenceJob.Err != "" || len(s.current().scopeRefs) == 0 || len(a.commands.order) != roots {
+		t.Fatal("actual remote membership missing", s.current().referenceJob.Err)
 	}
 	// An actual remote error queued for the old page instance cannot become the
 	// replacement page's error. Retry belongs to its newly resolved lifetime.
@@ -67,15 +68,15 @@ func TestNavigationUIRealSSHDerivedReadFailureRetryAndModeCancellation(t *testin
 	late := receiveProfileCallback(t, q)
 	p.commandInstance++
 	late()
-	if s.current().referenceJob.err != "" || len(a.commands.order) != roots {
-		t.Fatal("late remote failure escaped final target guard", s.current().referenceJob.err)
+	if s.current().referenceJob.Err != "" || len(a.commands.order) != roots {
+		t.Fatal("late remote failure escaped final target guard", s.current().referenceJob.Err)
 	}
 	f.remote(t, "printf normal > "+owned+"/mode")
 	p.query.Text = ""
 	a.maintainSidebarReferenceReads()
 	receiveProfileCallback(t, q)()
-	if s.current().referenceJob.err != "" || len(s.current().scopeRefs) == 0 {
-		t.Fatal("new page lifetime failed remote retry", s.current().referenceJob.err)
+	if s.current().referenceJob.Err != "" || len(s.current().scopeRefs) == 0 {
+		t.Fatal("new page lifetime failed remote retry", s.current().referenceJob.Err)
 	}
 	f.remote(t, "printf slow > "+owned+"/mode")
 	p.query.Text = "slow-window"
@@ -97,7 +98,7 @@ func TestNavigationUIRealSSHDerivedReadFailureRetryAndModeCancellation(t *testin
 	roots = len(a.commands.order)
 	a.maintainSidebarReferenceReads()
 	receiveProfileCallback(t, q)()
-	if s.current().referenceJob.busy || s.current().referenceJob.err != "" || s.current().referenceKey != "" || s.current().scopeRefs != nil || len(a.commands.order) != roots {
+	if s.current().referenceJob.Busy || s.current().referenceJob.Err != "" || s.current().referenceKey != "" || s.current().scopeRefs != nil || len(a.commands.order) != roots {
 		t.Fatal("mode switch retained or published canceled derived task")
 	}
 	for _, pid := range pids {

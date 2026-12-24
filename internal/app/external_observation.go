@@ -5,6 +5,7 @@ import (
 	"maps"
 	"slices"
 	"time"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
@@ -60,8 +61,8 @@ func (a *App) releaseRemovedExternalOwner() {
 	if a.externalOwner == nil || a.sessions.Contains(a.externalOwner) {
 		return
 	}
-	if state := a.externalOwner.external; state != nil && state.job.busy {
-		state.job.stop()
+	if state := a.externalOwner.external; state != nil && state.job.Busy {
+		state.job.Stop()
 	}
 	a.externalOwner = nil
 	a.observedDisplay = externalDisplay{}
@@ -79,7 +80,7 @@ func (a *App) setExternalForeground(active bool) {
 	if !active {
 		for _, s := range a.sessions.All() {
 			if s.external != nil {
-				s.external.job.stop()
+				s.external.job.Stop()
 			}
 		}
 	}
@@ -94,7 +95,7 @@ func (s *externalRepository) failed(repo *gitread.Repo, err error) {
 
 type externalRepository struct {
 	failures int
-	job      job
+	job      cmdexec.Slot
 	next     time.Time
 	observed gitread.RepositoryObservation
 	working  bool
@@ -132,7 +133,7 @@ type externalRead struct {
 func (a *App) repositoryFreshness(s *session) UIRepositoryFreshness {
 	v := UIRepositoryFreshness{Supported: s.unavailable == nil, Paused: !a.externalForeground() || a.current() != s}
 	if s.external != nil {
-		v.Checking, v.Error = s.external.job.busy, s.external.issue
+		v.Checking, v.Error = s.external.job.Busy, s.external.issue
 		if !s.external.next.IsZero() {
 			v.NextCheck = s.external.next.UTC().Format(time.RFC3339)
 		}
@@ -155,7 +156,7 @@ func (a *App) startExternalMonitor() {
 		a.heap.stop()
 		for _, s := range a.sessions.All() {
 			if s.external != nil {
-				s.external.job.stop()
+				s.external.job.Stop()
 			}
 		}
 	})
@@ -193,7 +194,7 @@ func externalWorkingPage(p *page) bool {
 // Called by application lifecycle maintenance, never by a view projection.
 // Only the current repository is polled; inactive pages retain their dirty bit.
 func (a *App) maintainExternalReads() {
-	if !a.externalForeground() || a.closing || a.win == nil && a.uiPost == nil || a.commands.active != nil || a.openJob.busy {
+	if !a.externalForeground() || a.closing || a.win == nil && a.uiPost == nil || a.commands.active != nil || a.openJob.Busy {
 		return
 	}
 	if a.externalCommandPending() {
@@ -209,7 +210,7 @@ func (a *App) maintainExternalReads() {
 	display := a.externalDisplay()
 	if a.externalOwner != s || a.observedDisplay != display || p != nil && a.externalPath != p.currentPath {
 		if a.externalOwner != nil && a.externalOwner.external != nil {
-			a.externalOwner.external.job.stop()
+			a.externalOwner.external.job.Stop()
 		}
 		a.externalOwner, a.observedDisplay = s, display
 		if p != nil {
@@ -219,7 +220,7 @@ func (a *App) maintainExternalReads() {
 			s.external.next = s.external.checked.Add(externalEventDebounce)
 		}
 	}
-	if p == nil || p.restorePending() || p.historyJob.busy || p.detailJob.busy || p.fileJob.busy || p.treeJob.busy {
+	if p == nil || p.restorePending() || p.historyJob.Busy || p.detailJob.Busy || p.fileJob.Busy || p.treeJob.Busy {
 		return
 	}
 	if s.external == nil {
@@ -228,7 +229,7 @@ func (a *App) maintainExternalReads() {
 	state := s.external
 	observedRepo := p.repo
 	if state.location != observedRepo.Location() {
-		if state.job.busy {
+		if state.job.Busy {
 			return
 		}
 		state.ready = false
@@ -238,7 +239,7 @@ func (a *App) maintainExternalReads() {
 		state.location = observedRepo.Location()
 	}
 	// A saved list that could not be read keeps its target for a refresh.
-	if p.externalDirty && p.listTarget() == nil && !p.refreshPending && !state.job.busy && state.issue == "" {
+	if p.externalDirty && p.listTarget() == nil && !p.refreshPending && !state.job.Busy && state.issue == "" {
 		// A blocked body remains dirty, but must not start another Git read on
 		// every frame while the same native input still prevents publication.
 		if input, ok := a.captureCollaborationInput(s, p); ok {
@@ -251,7 +252,7 @@ func (a *App) maintainExternalReads() {
 		return
 	}
 	working := externalWorkingPage(p)
-	if state.job.busy || time.Now().Before(state.next) && (state.issue != "" || state.working == working && !p.refreshPending) {
+	if state.job.Busy || time.Now().Before(state.next) && (state.issue != "" || state.working == working && !p.refreshPending) {
 		return
 	}
 	state.next = time.Now().Add(externalInterval(observedRepo))
@@ -276,13 +277,13 @@ func (a *App) maintainExternalReads() {
 		}
 		return func() { a.installExternalObservation(read, finger, fresh, err) }, err
 	})
-	read.generation = state.job.seq
+	read.generation = state.job.Seq
 }
 
 func (a *App) installExternalObservation(read *externalRead, fingerprint gitread.RepositoryObservation, fresh historyread.Repository, err error) {
 	s := read.owner
 	state := read.state
-	if !a.externalForeground() || a.closing || !a.foregroundPage(s, read.page) || a.externalDisplay() != read.display || s.repo != read.ownerRepo || read.working && read.page.currentPath != read.path || s.commandEpoch != read.epoch || s.external != state || state.job.seq != read.generation || a.taskBinding != read.resources.binding || a.commands.active != nil || a.commands.activeTask != nil || a.externalCommandPending() {
+	if !a.externalForeground() || a.closing || !a.foregroundPage(s, read.page) || a.externalDisplay() != read.display || s.repo != read.ownerRepo || read.working && read.page.currentPath != read.path || s.commandEpoch != read.epoch || s.external != state || state.job.Seq != read.generation || a.taskBinding != read.resources.binding || a.commands.active != nil || a.commands.activeTask != nil || a.externalCommandPending() {
 		return
 	}
 	state.checked = time.Now()
@@ -381,7 +382,7 @@ func (a *App) readExternalPage(s *session, p *page) {
 
 func (a *App) externalCommandPending() bool {
 	for _, e := range a.commands.executions {
-		if e.kernel != nil && e.kernel.Running() {
+		if e.Kernel != nil && e.Kernel.Running() {
 			return true
 		}
 	}

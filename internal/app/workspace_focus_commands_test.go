@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/workspacenav"
 )
 
@@ -19,7 +20,7 @@ func TestFocusCommandPublishesRequestAndPersistsReveal(t *testing.T) {
 	a.prefs.SidebarHidden = true
 	undoCanceled := 0
 	a.current().undo.cancel = func() { undoCanceled++ }
-	r := a.invokeCommand("ui.focus", "test", uiCommandArgs{Page: p.id, Target: "sidebar"})
+	r := a.invokeCommand("ui.focus", "test", cmdexec.Args{Page: p.id, Target: "sidebar"})
 	facts := presentationFacts(r, "focus.requested")
 	if r.Status != "completed" || r.Target == nil || r.Target.Owner.PageID != p.id || len(facts) != 1 || presentationFact.In(facts[0].Before).Visible || !presentationFact.In(facts[0].After).Visible || presentationFact.In(facts[0].After).Serial != 1 || a.keyboard.pendingTarget != "sidebar" || undoCanceled != 0 {
 		t.Fatal("focus did not publish its fixed request", r)
@@ -47,7 +48,7 @@ func TestFocusPreferenceSaveFailureDoesNotRequestOrPublish(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("XGGIT_STATE_DIR", path)
-	r := a.invokeCommand("ui.focus", "test", uiCommandArgs{Page: p.id, Target: "sidebar"})
+	r := a.invokeCommand("ui.focus", "test", cmdexec.Args{Page: p.id, Target: "sidebar"})
 	if r.Status != "failed" || len(r.Receipts) != 0 || !a.prefs.SidebarHidden || a.keyboard.pending != "" || a.keyboard.serial != 0 {
 		t.Fatal("failed save published layout or native focus request", r)
 	}
@@ -57,7 +58,7 @@ func TestFocusRequestCannotReachReplacementBody(t *testing.T) {
 	for _, scenario := range []string{"replace", "changed-content", "mode"} {
 		t.Run(scenario, func(t *testing.T) {
 			a, _, p, _ := keyboardFixture(t)
-			r := a.invokeCommand("ui.focus", "test", uiCommandArgs{Page: p.id, Target: "content"})
+			r := a.invokeCommand("ui.focus", "test", cmdexec.Args{Page: p.id, Target: "content"})
 			if r.Status != "completed" || a.keyboard.pendingIdentity == "" {
 				t.Fatal(r)
 			}
@@ -84,11 +85,11 @@ func TestFocusRequestCannotReachReplacementBody(t *testing.T) {
 func TestFocusPreparedExecutionCannotPublishAfterCloseOrCancel(t *testing.T) {
 	for _, scenario := range []string{"close", "cancel"} {
 		a, s, _, _ := keyboardFixture(t)
-		v, err := a.resolveReadLifecycle("ui.focus", uiCommandArgs{Target: "history"})
+		v, err := a.resolveReadLifecycle("ui.focus", cmdexec.Args{Target: "history"})
 		if err != nil {
 			t.Fatal(err)
 		}
-		e, err := a.newReadLifecycleExecution(UICommandResult{RequestID: newCommandRequestID(), CommandID: "ui.focus"}, v)
+		e, err := a.newReadLifecycleExecution(cmdexec.Result{RequestID: newCommandRequestID(), CommandID: "ui.focus"}, v)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -96,9 +97,9 @@ func TestFocusPreparedExecutionCannotPublishAfterCloseOrCancel(t *testing.T) {
 		if scenario == "close" {
 			s.pages = workspacenav.Tabs[*page]{}
 		} else {
-			e.kernel.Cancel("canceled", "test")
+			e.Kernel.Cancel("canceled", "test")
 		}
-		if err := a.applyWorkspaceFocus(e, v); err == nil || len(e.kernel.Snapshot().Receipts) != 0 || a.keyboard.serial != 0 || a.keyboard.pending != "" {
+		if err := a.applyWorkspaceFocus(e, v); err == nil || len(e.Kernel.Snapshot().Receipts) != 0 || a.keyboard.serial != 0 || a.keyboard.pending != "" {
 			t.Fatal("invalidated focus published", scenario, err)
 		}
 	}

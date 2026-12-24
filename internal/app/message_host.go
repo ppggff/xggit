@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/pageui"
 	"xggit/internal/pageview"
@@ -33,9 +34,9 @@ func (a *App) captureMessageComponentPose() {
 }
 func (a *App) projectMessage(c *ui.Context) messageFrame {
 	f := messageFrame{scene: a.messageScene(), token: a.messageToken(), requests: map[string]UICommandRequest{}}
-	control := func(label, icon, id string, args uiCommandArgs) pageview.Control {
+	control := func(label, icon, id string, args cmdexec.Args) pageview.Control {
 		key := id + ":" + cmdkernel.Key(args)
-		f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: id, Arguments: commandArguments(args), Source: "button"}
+		f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: id, Arguments: cmdexec.EncodeArgs(args), Source: "button"}
 		color := paletteIcon(c, icon, a)
 		if widgetDecorated(c, "icon", a) {
 			color = paletteWidget(c, "icon", a)
@@ -44,10 +45,10 @@ func (a *App) projectMessage(c *ui.Context) messageFrame {
 	}
 	co := a.messageCommit
 	v := pageview.MessageValues{Scene: f.scene, Token: f.token, Open: a.messageOpen, OID: co.OID, Message: co.Message, People: personTooltip(co, c.Locale()), Reading: a.messageReadingValue()}
-	v.CopyHash = control("复制完整 hash", "hash", "clipboard.copy", uiCommandArgs{Kind: "hash", Target: co.OID, Scope: "message-panel"})
-	v.CopyMessage = control("复制完整 message", "copy", "clipboard.copy", uiCommandArgs{Kind: "message", Target: co.OID, Scope: "message-panel"})
+	v.CopyHash = control("复制完整 hash", "hash", "clipboard.copy", cmdexec.Args{Kind: "hash", Target: co.OID, Scope: "message-panel"})
+	v.CopyMessage = control("复制完整 message", "copy", "clipboard.copy", cmdexec.Args{Kind: "message", Target: co.OID, Scope: "message-panel"})
 	v.CopyMessage.Tooltip = tr(c, "复制完整 commit message")
-	v.Close = control("关闭", "", "panel.close", uiCommandArgs{Panel: "message"})
+	v.Close = control("关闭", "", "panel.close", cmdexec.Args{Panel: "message"})
 	f.model = pageview.NewMessage(v, []pageview.Label{{Key: "title", Text: tr(c, "完整提交信息")}, {Key: "body", Text: tr(c, "提交信息正文")}}, []pageview.Icon{{Name: "hash", SVG: appIcons["hash"]}, {Name: "copy", SVG: appIcons["copy"]}})
 	return f
 }

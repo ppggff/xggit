@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"fmt"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 )
 
@@ -35,7 +36,7 @@ func (a *App) resolveActivityPanel(_ string, args activityPanelRequest) (*auxili
 	}}, nil
 }
 
-func (a *App) submitActivityPanel(source string, args activityPanelRequest) UICommandResult {
+func (a *App) submitActivityPanel(source string, args activityPanelRequest) cmdexec.Result {
 	raw, _ := json.Marshal(args)
 	return a.invokeRawCommand("activity.panel", source, raw)
 }

@@ -4,6 +4,7 @@ import (
 	"os"
 	"testing"
 	"time"
+	"xggit/internal/cmdexec"
 )
 
 // Measures final command receipts, including asynchronous Git reads, in isolated
@@ -20,13 +21,13 @@ func TestMeasureBranchOperations(t *testing.T) {
 		fn()
 		t.Logf("%s %.3f ms", name, float64(time.Since(start))/float64(time.Millisecond))
 	}
-	measure("open", func() { readRun(t, a, wait, "repo.open", uiCommandArgs{Path: path}) })
+	measure("open", func() { readRun(t, a, wait, "repo.open", cmdexec.Args{Path: path}) })
 	s := a.current()
 	t.Cleanup(s.stop)
 	p := s.current()
 	branch := "refs/heads/" + s.repo.Branch
 	t.Logf("initial %d commits, %d refs", len(p.commits), len(s.refs))
-	run := func(name, id string, args uiCommandArgs) {
+	run := func(name, id string, args cmdexec.Args) {
 		t.Helper()
 		begin := time.Now()
 		args.Page = p.id
@@ -39,13 +40,13 @@ func TestMeasureBranchOperations(t *testing.T) {
 		t.Logf("%s submit %.3f ms complete %.3f ms", name, float64(submit)/1e6, float64(time.Since(begin))/1e6)
 	}
 	for i := 0; i < 4; i++ {
-		run("only", "history.scope", uiCommandArgs{Mode: "only", Target: branch})
-		run("all", "history.scope", uiCommandArgs{Mode: "all"})
+		run("only", "history.scope", cmdexec.Args{Mode: "only", Target: branch})
+		run("all", "history.scope", cmdexec.Args{Mode: "all"})
 	}
 	for i := 1; i <= 5 && i < len(p.commits); i++ {
 		id := p.commits[i].OID
-		run("select", "history.select", uiCommandArgs{Mode: "replace", Commits: []string{id}, Cursor: id})
-		run("detail", "layout.detail", uiCommandArgs{Expanded: uiBool(i%2 == 1)})
+		run("select", "history.select", cmdexec.Args{Mode: "replace", Commits: []string{id}, Cursor: id})
+		run("detail", "layout.detail", cmdexec.Args{Expanded: cmdexec.Bool(i%2 == 1)})
 	}
 	for i := 0; i < 5; i++ {
 		measure("state", func() { a.UIState() })

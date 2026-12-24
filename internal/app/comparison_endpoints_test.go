@@ -6,11 +6,12 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 )
 
 func TestPendingComparisonKeepsDisplayedDetailControls(t *testing.T) {
 	a, p, queue := historyReadFixture(t)
-	one := selectHistory(t, a, p, uiCommandArgs{Mode: "replace", Commits: []string{p.commits[1].OID}})
+	one := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.commits[1].OID}})
 	if done := finishHistorySelection(t, a, queue, one); done.Status != "completed" {
 		t.Fatal(done.Error)
 	}
@@ -43,7 +44,7 @@ func TestPendingComparisonKeepsDisplayedDetailControls(t *testing.T) {
 	for _, control := range controls {
 		snapshots[control] = read(control)
 	}
-	comparison := selectHistory(t, a, p, uiCommandArgs{Mode: "replace", Commits: []string{p.commits[0].OID, p.commits[1].OID}})
+	comparison := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.commits[0].OID, p.commits[1].OID}})
 	if comparison.Status != "accepted" || !detailTargetPending(p) {
 		t.Fatal("comparison read must be pending for the control check", comparison.Status, comparison.Error)
 	}
@@ -61,14 +62,14 @@ func TestPendingComparisonKeepsDisplayedDetailControls(t *testing.T) {
 
 func TestComparisonSwapKeepsAppearanceWhileSwitchingFiles(t *testing.T) {
 	a, p, queue := historyReadFixture(t)
-	wait := func(r UICommandResult) UICommandResult { return finishHistorySelection(t, a, queue, r) }
+	wait := func(r cmdexec.Result) cmdexec.Result { return finishHistorySelection(t, a, queue, r) }
 	first, second := p.commits[1].OID, p.commits[0].OID
-	if done := wait(selectHistory(t, a, p, uiCommandArgs{Mode: "replace", Commits: []string{first, second}})); done.Status != "completed" {
+	if done := wait(selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{first, second}})); done.Status != "completed" {
 		t.Fatal(done)
 	}
-	readRun(t, a, wait, "comparison.pin", uiCommandArgs{})
+	readRun(t, a, wait, "comparison.pin", cmdexec.Args{})
 	p = a.current().current()
-	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "README.md"})
+	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "README.md"})
 	tt := ui.NewTester(func(c *ui.Context) {
 		c.SetTheme(a.theme)
 		a.detailView(c, a.current(), p)
@@ -95,7 +96,7 @@ func TestComparisonSwapKeepsAppearanceWhileSwitchingFiles(t *testing.T) {
 	tt.Press(x, y)
 	_, pixels := readButton()
 	read := a.ExecuteUICommand(a.pageCommandRequest("file.select", `{"path":"other.txt"}`))
-	if read.Status != "accepted" || !p.fileJob.busy {
+	if read.Status != "accepted" || !p.fileJob.Busy {
 		t.Fatal("fixture did not pause file reading", read)
 	}
 	tt.Frame()
@@ -123,9 +124,9 @@ func TestComparisonSwapKeepsAppearanceWhileSwitchingFiles(t *testing.T) {
 
 func TestFixedComparisonDetailsSwapAndHistoryDisplay(t *testing.T) {
 	a, p, queue := historyReadFixture(t)
-	wait := func(r UICommandResult) UICommandResult { return finishHistorySelection(t, a, queue, r) }
+	wait := func(r cmdexec.Result) cmdexec.Result { return finishHistorySelection(t, a, queue, r) }
 	old, next := p.commits[1], p.commits[0]
-	if got := wait(selectHistory(t, a, p, uiCommandArgs{Mode: "replace", Commits: []string{old.OID, next.OID}})); got.Status != "completed" {
+	if got := wait(selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{old.OID, next.OID}})); got.Status != "completed" {
 		t.Fatal(got)
 	}
 	tt := ui.NewTester(a.view, 1100, 720)
@@ -170,12 +171,12 @@ func TestFixedComparisonDetailsSwapAndHistoryDisplay(t *testing.T) {
 	if p.comparisonOnly || p.selected.Len() != 2 {
 		t.Fatal("full history did not resume with both selections")
 	}
-	readRun(t, a, wait, "comparison.pin", uiCommandArgs{})
+	readRun(t, a, wait, "comparison.pin", cmdexec.Args{})
 	q := a.current().current()
 	if q == p || q.kind != "compare" {
 		t.Fatal("fixed comparison did not open")
 	}
-	readRun(t, a, wait, "layout.panel", uiCommandArgs{Panel: "commit-info", Visible: uiBool(true)})
+	readRun(t, a, wait, "layout.panel", cmdexec.Args{Panel: "commit-info", Visible: cmdexec.Bool(true)})
 	var frame detailFrame
 	var history historyFrame
 	ui.NewTester(func(c *ui.Context) {
@@ -207,7 +208,7 @@ func TestFixedComparisonDetailsSwapAndHistoryDisplay(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleKeyboard(tt)
-	for a.comparisonHistoryRead.job.busy {
+	for a.comparisonHistoryRead.job.Busy {
 		fileSelectionApply(t, queue)
 	}
 	settleKeyboard(tt)
@@ -226,7 +227,7 @@ func TestFixedComparisonDetailsSwapAndHistoryDisplay(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleKeyboard(tt)
-	for a.comparisonHistoryRead.job.busy {
+	for a.comparisonHistoryRead.job.Busy {
 		fileSelectionApply(t, queue)
 	}
 	settleKeyboard(tt)
@@ -257,14 +258,14 @@ func TestFixedComparisonDetailsSwapAndHistoryDisplay(t *testing.T) {
 
 func TestComparisonInspectionSupersedesPendingReads(t *testing.T) {
 	a, p, queue := historyReadFixture(t)
-	wait := func(r UICommandResult) UICommandResult { return finishHistorySelection(t, a, queue, r) }
+	wait := func(r cmdexec.Result) cmdexec.Result { return finishHistorySelection(t, a, queue, r) }
 	old, next := p.commits[1].OID, p.commits[0].OID
-	wait(selectHistory(t, a, p, uiCommandArgs{Mode: "replace", Commits: []string{old, next}}))
-	readRun(t, a, wait, "comparison.pin", uiCommandArgs{})
+	wait(selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{old, next}}))
+	readRun(t, a, wait, "comparison.pin", cmdexec.Args{})
 	p = a.current().current()
 	initial, path := p.comparison, p.currentPath
-	inspect := func(oid string) UICommandResult {
-		return a.ExecuteUICommand(a.pageCommandRequest("comparison.inspect", string(commandArguments(uiCommandArgs{Target: oid}))))
+	inspect := func(oid string) cmdexec.Result {
+		return a.ExecuteUICommand(a.pageCommandRequest("comparison.inspect", string(cmdexec.EncodeArgs(cmdexec.Args{Target: oid}))))
 	}
 	if rejected := inspect("not-a-comparison-row"); rejected.Error == nil || p.comparisonInspection != nil {
 		t.Fatal("comparison inspection accepted a foreign row", rejected)
@@ -281,7 +282,7 @@ func TestComparisonInspectionSupersedesPendingReads(t *testing.T) {
 	if done := wait(back); done.Status != "completed" || p.comparisonInspection != nil || p.comparison != initial || p.currentPath != path || !p.explicitCommitComparison() {
 		t.Fatal("pending inspection replaced the restored comparison", done, p.comparison, p.currentPath)
 	}
-	for _, request := range []UICommandResult{first, second} {
+	for _, request := range []cmdexec.Result{first, second} {
 		if done := wait(request); done.Status != "canceled" && done.Status != "superseded" {
 			t.Fatal("a canceled inspection could still publish", done)
 		}

@@ -23,9 +23,9 @@ import (
 const Path = "xggit/internal/app"
 
 // Owns reports whether path is one of the packages that may hold commands,
-// page state or tasks: the host, the command kernel and the features.
+// page state or tasks: the host, the command kernel, executions and the features.
 func Owns(path string) bool {
-	return path == Path || strings.HasPrefix(path+"/", "xggit/internal/cmdkernel/") || strings.HasPrefix(path+"/", "xggit/internal/feature/")
+	return path == Path || strings.HasPrefix(path+"/", "xggit/internal/cmdkernel/") || strings.HasPrefix(path+"/", "xggit/internal/cmdexec/") || strings.HasPrefix(path+"/", "xggit/internal/feature/")
 }
 
 type Package struct {

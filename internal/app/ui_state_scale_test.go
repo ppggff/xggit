@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 )
 
@@ -88,7 +89,7 @@ func TestCommandPreviewNoticeAndRestoreAreDerived(t *testing.T) {
 	a.commands.panel.open = true
 	a.selectPanelCommand("layout.panel")
 	a.commands.panel.values["visible"] = "false"
-	a.setCommandPanelResult(UICommandResult{Data: strings.Repeat("字", commandPreviewBytes)})
+	a.setCommandPanelResult(cmdexec.Result{Data: strings.Repeat("字", commandPreviewBytes)})
 	tt := ui.NewTester(func(c *ui.Context) { a.bindDiagnosticServices(c); a.commandPanelView(c) }, 1000, 800)
 	notice := false
 	for _, text := range tt.Texts() {
@@ -138,7 +139,7 @@ func TestCommandOutputExpansionSharesCommandAndPreservesResult(t *testing.T) {
 	if p.outputExpanded || p.output.index.Len() > commandPreviewBytes || p.resultJSON != complete {
 		t.Fatal("collapse lost complete result")
 	}
-	a.setCommandPanelResult(UICommandResult{Status: "completed"})
+	a.setCommandPanelResult(cmdexec.Result{Status: "completed"})
 	if p.outputLimited || p.outputExpanded {
 		t.Fatal("new result reused old presentation state")
 	}
@@ -150,7 +151,7 @@ func TestExpandedCommandOutputRestoresWithoutReplayingCommand(t *testing.T) {
 	a.selectPanelCommand("layout.panel")
 	a.commands.panel.values["visible"] = "false"
 	a.setCommandPanelResult(a.ExecuteUICommand(a.pageCommandRequest("ui.state", "{}")))
-	if r := a.invokeCommand("commands.output", "test", uiCommandArgs{Expanded: uiBool(true)}); r.Status != "completed" {
+	if r := a.invokeCommand("commands.output", "test", cmdexec.Args{Expanded: cmdexec.Bool(true)}); r.Status != "completed" {
 		t.Fatal(r)
 	}
 	saved := a.snapshotCommandPanel()

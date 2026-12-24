@@ -206,7 +206,7 @@ func (a *App) catalogInteractionError() string {
 		// projection is itself part of UIState, so read the owned terminal result
 		// directly rather than recursively asking for a complete UI result.
 		if execution := a.commands.executions[p.interactionRequest]; execution != nil {
-			result := execution.kernel.Result
+			result := execution.Kernel.Result
 			if result.Status == "failed" && result.Error != nil {
 				return result.Error.Message
 			}

@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 	"strings"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 	"xggit/internal/workspacenav"
@@ -131,7 +132,7 @@ func TestPendingDetailKeepsGeometryAndPriorContent(t *testing.T) {
 		t.Fatal("missing summary")
 	}
 	p.commit = gitread.Commit{OID: "new", Message: "New selection"}
-	p.detailJob.busy = true
+	p.detailJob.Busy = true
 	p.detail.next.selected = true
 	tt.Frame()
 	if !tt.HasText("Old selection") || tt.HasText("New selection") || tt.HasText("读取当前目标…") {
@@ -141,7 +142,7 @@ func TestPendingDetailKeepsGeometryAndPriorContent(t *testing.T) {
 	if before.Y != after.Y {
 		t.Fatal("pending status changed geometry")
 	}
-	p.detailJob.busy = false
+	p.detailJob.Busy = false
 	p.detail.next.selected = false
 	p.files = []gitread.File{{Path: "src/new.go", Status: "A"}}
 	p.buildTree()
@@ -165,23 +166,23 @@ func TestWorktreePendingCanceledByUserNotObservation(t *testing.T) {
 	p.graph = graph.Build(p.commits, nil)
 	p.selected.Add(c.OID)
 	canceled := false
-	s.workJob = job{busy: true, cancel: func() { canceled = true }}
+	s.workJob = cmdexec.Slot{Busy: true, Cancel: func() { canceled = true }}
 	rememberDetail(p)
 	_ = a.UIState()
-	if canceled || !s.workJob.busy {
+	if canceled || !s.workJob.Busy {
 		t.Fatal("state observation canceled worktree switch")
 	}
-	result := selectHistory(t, a, p, uiCommandArgs{Mode: "replace", Commits: []string{c.OID}})
+	result := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{c.OID}})
 	if result.Status != "completed" {
 		t.Fatal("formal selection failed", result.Status, result.Error)
 	}
-	if !canceled || s.workJob.busy {
+	if !canceled || s.workJob.Busy {
 		t.Fatal("explicit selection did not cancel worktree switch")
 	}
-	s.workJob.busy = true
+	s.workJob.Busy = true
 	canceled = false
 	a.switchWorktree(s, "/same")
-	if !canceled || s.workJob.busy {
+	if !canceled || s.workJob.Busy {
 		t.Fatal("reselecting current worktree did not cancel pending switch")
 	}
 }
@@ -229,7 +230,7 @@ func TestCompactPageSelectionAndCloseCancelWorktreeSwitch(t *testing.T) {
 			p := newPage(r, "历史", "blame")
 			q := newPage(r, "Blame", "blame")
 			canceled := 0
-			s := &session{repo: r, pages: workspacenav.Of(p, q), workJob: job{busy: true, cancel: func() { canceled++ }}}
+			s := &session{repo: r, pages: workspacenav.Of(p, q), workJob: cmdexec.Slot{Busy: true, Cancel: func() { canceled++ }}}
 			a.sessions = workspacenav.Of(s)
 			tt := ui.NewTester(func(c *ui.Context) { a.workspace(c, s) }, tc.width, 600)
 			tt.Frame()
@@ -237,7 +238,7 @@ func TestCompactPageSelectionAndCloseCancelWorktreeSwitch(t *testing.T) {
 				if err := tt.Click("历史"); err != nil {
 					t.Fatal(err)
 				}
-				if !s.workJob.busy || canceled != 0 {
+				if !s.workJob.Busy || canceled != 0 {
 					t.Fatal("opening a menu canceled work before a tab was chosen")
 				}
 				if err := tt.ChooseMenuItem("Blame"); err != nil {
@@ -246,15 +247,15 @@ func TestCompactPageSelectionAndCloseCancelWorktreeSwitch(t *testing.T) {
 			} else if err := tt.Click("Blame"); err != nil {
 				t.Fatal(err)
 			}
-			if s.current() != q || s.workJob.busy || canceled != 1 {
+			if s.current() != q || s.workJob.Busy || canceled != 1 {
 				t.Fatal("tab activation must cancel exactly one worktree switch")
 			}
-			s.workJob.busy = true
+			s.workJob.Busy = true
 			tt.Frame()
 			if err := tt.Click("关闭当前页面"); err != nil {
 				t.Fatal(err)
 			}
-			if s.pages.Len() != 1 || s.current() != p || s.workJob.busy || canceled != 2 {
+			if s.pages.Len() != 1 || s.current() != p || s.workJob.Busy || canceled != 2 {
 				t.Fatal("page close must cancel the new switch and restore the other tab")
 			}
 		})

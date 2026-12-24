@@ -13,6 +13,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/diagnostic"
 	"xggit/internal/gitread"
 	"xggit/internal/readingcontrol"
@@ -36,7 +37,7 @@ type diagnosticState struct {
 	services                                    ui.Services
 	servicesReady                               bool
 	exportGeneration                            uint64
-	liveJob                                     job
+	liveJob                                     cmdexec.Slot
 	restoreAnchor                               string
 	listInitialized, listDrawn                  bool
 	scroll                                      struct{ X, Y float32 }
@@ -65,7 +66,7 @@ type diagnosticState struct {
 	entries                                     []gitread.Diagnostic
 	captured                                    time.Time
 	filter, source, repository, kind, operation string
-	job                                         job
+	job                                         cmdexec.Slot
 	failure                                     string
 }
 

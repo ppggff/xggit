@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/filetreeui"
 	"xggit/internal/filetreeview"
 	"xggit/internal/gitread"
@@ -15,9 +16,9 @@ import (
 
 func TestDirectoryCandidateDoesNotPublishAndCompressesRecursiveGesture(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "tree"})
-	readRun(t, a, wait, "tree.expand", uiCommandArgs{Tree: "files", Expanded: uiBool(true)})
-	readRun(t, a, wait, "tree.expand", uiCommandArgs{Tree: "files", Expanded: uiBool(false)})
+	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
+	readRun(t, a, wait, "tree.expand", cmdexec.Args{Tree: "files", Expanded: cmdexec.Bool(true)})
+	readRun(t, a, wait, "tree.expand", cmdexec.Args{Tree: "files", Expanded: cmdexec.Bool(false)})
 	var frame fileTreeFrame
 	ui.NewTester(func(c *ui.Context) { frame = a.projectFileTree(c, a.current(), p) }, 500, 500)
 	before := capturePage(p)
@@ -46,7 +47,7 @@ func TestDirectoryCandidateDoesNotPublishAndCompressesRecursiveGesture(t *testin
 
 func TestDirectoryNativeKeysDispatchAndPreserveChildPreference(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "tree"})
+	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
 	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.filesView(c, p) }, 500, 500)
 	if err := tt.Click("deep"); err != nil {
 		t.Fatal(err)
@@ -60,7 +61,7 @@ func TestDirectoryNativeKeysDispatchAndPreserveChildPreference(t *testing.T) {
 	if r.CommandID != "tree.expand" {
 		t.Fatal(r)
 	}
-	for p.treeJob.busy {
+	for p.treeJob.Busy {
 		wait(r)
 		tt.Frame()
 		r, _ = a.UICommandResult(rid)
@@ -70,8 +71,8 @@ func TestDirectoryNativeKeysDispatchAndPreserveChildPreference(t *testing.T) {
 		t.Fatal("native Left did not collapse")
 	}
 	// A nonrecursive collapse retains remembered descendants.
-	readRun(t, a, wait, "tree.expand", uiCommandArgs{Tree: "files", Target: "deep", Expanded: uiBool(true), Recursive: uiBool(true)})
-	readRun(t, a, wait, "tree.expand", uiCommandArgs{Tree: "files", Target: "deep", Expanded: uiBool(false)})
+	readRun(t, a, wait, "tree.expand", cmdexec.Args{Tree: "files", Target: "deep", Expanded: cmdexec.Bool(true), Recursive: cmdexec.Bool(true)})
+	readRun(t, a, wait, "tree.expand", cmdexec.Args{Tree: "files", Target: "deep", Expanded: cmdexec.Bool(false)})
 	if p.openDirs.Has("deep") || !p.openDirs.Has("deep/nested") {
 		t.Fatal("single collapse erased child preference")
 	}
@@ -79,16 +80,16 @@ func TestDirectoryNativeKeysDispatchAndPreserveChildPreference(t *testing.T) {
 
 func TestDirectoryReadCancellationAndProjectionAdmissionRealGit(t *testing.T) {
 	a, p, wait := readingFixture(t, "sha256")
-	readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "tree"})
+	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
 	q := fileSelectionQueue(a)
 	oldFile, oldCode, model := p.currentPath, p.body, p.directory
 	token := fileTreeToken(p)
-	r := a.ExecuteUICommand(a.pageCommandRequest("tree.expand", string(commandArguments(uiCommandArgs{Tree: "files", Target: "deep", Expanded: uiBool(true), ProjectionToken: token}))))
+	r := a.ExecuteUICommand(a.pageCommandRequest("tree.expand", string(cmdexec.EncodeArgs(cmdexec.Args{Tree: "files", Target: "deep", Expanded: cmdexec.Bool(true), ProjectionToken: token}))))
 	if r.Status != "accepted" || len(r.Tasks) != 1 || r.Tasks[0].Binding == nil || p.directory != model {
 		t.Fatal(r)
 	}
 	closed := a.ExecuteUICommand(a.pageCommandRequest("tree.expand", `{"tree":"files","target":"deep","expanded":false}`))
-	if closed.Status != "completed" || p.treeJob.busy {
+	if closed.Status != "completed" || p.treeJob.Busy {
 		t.Fatal(closed)
 	}
 	fileSelectionApply(t, q)
@@ -97,14 +98,14 @@ func TestDirectoryReadCancellationAndProjectionAdmissionRealGit(t *testing.T) {
 		t.Fatal("collapsed directory published late", r)
 	}
 	before := a.UIState().Token
-	for _, args := range []uiCommandArgs{
-		{Tree: "files", Target: "deep", Expanded: uiBool(true), ProjectionToken: token},
-		{Tree: "files", Target: "../deep", Expanded: uiBool(true)},
-		{Tree: "files", Target: "README.md", Expanded: uiBool(true)},
-		{Tree: "files", Target: "deep", Mode: "all", Expanded: uiBool(true)},
-		{Tree: "files", Target: "deep", Page: "closed-page", Expanded: uiBool(true)},
+	for _, args := range []cmdexec.Args{
+		{Tree: "files", Target: "deep", Expanded: cmdexec.Bool(true), ProjectionToken: token},
+		{Tree: "files", Target: "../deep", Expanded: cmdexec.Bool(true)},
+		{Tree: "files", Target: "README.md", Expanded: cmdexec.Bool(true)},
+		{Tree: "files", Target: "deep", Mode: "all", Expanded: cmdexec.Bool(true)},
+		{Tree: "files", Target: "deep", Page: "closed-page", Expanded: cmdexec.Bool(true)},
 	} {
-		bad := a.ExecuteUICommand(a.pageCommandRequest("tree.expand", string(commandArguments(args))))
+		bad := a.ExecuteUICommand(a.pageCommandRequest("tree.expand", string(cmdexec.EncodeArgs(args))))
 		if bad.Status != "rejected" || a.UIState().Token != before {
 			t.Fatal("bad directory intent mutated state", bad)
 		}
@@ -113,10 +114,10 @@ func TestDirectoryReadCancellationAndProjectionAdmissionRealGit(t *testing.T) {
 
 func TestDirectoryRestoreUsesPublishedStateAndDraftDoesNotReplay(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "tree"})
-	readRun(t, a, wait, "tree.expand", uiCommandArgs{Tree: "files", Target: "deep", Expanded: uiBool(true)})
-	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "deep/nested/你好 file.go"})
-	readRun(t, a, wait, "tree.expand", uiCommandArgs{Tree: "files", Target: "deep", Expanded: uiBool(false)})
+	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
+	readRun(t, a, wait, "tree.expand", cmdexec.Args{Tree: "files", Target: "deep", Expanded: cmdexec.Bool(true)})
+	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "deep/nested/你好 file.go"})
+	readRun(t, a, wait, "tree.expand", cmdexec.Args{Tree: "files", Target: "deep", Expanded: cmdexec.Bool(false)})
 	candidate := filetreeview.Expansion{Target: "deep", Expanded: true}
 	_ = candidate // Detached native proposal is never part of capturePage.
 	saved := capturePage(p)
@@ -133,7 +134,7 @@ func TestDirectoryRestoreUsesPublishedStateAndDraftDoesNotReplay(t *testing.T) {
 	q := fileSelectionQueue(b)
 	dest.awaitRestore(&decoded)
 	b.readRestoredPage(s, dest)
-	for dest.historyJob.busy || dest.detailJob.busy || dest.fileJob.busy {
+	for dest.historyJob.Busy || dest.detailJob.Busy || dest.fileJob.Busy {
 		fileSelectionApply(t, q)
 	}
 	if dest.openDirs.Has("deep") || !dest.openDirs.Has("deep/nested") || dest.currentPath != saved.CurrentPath || len(b.commands.executions) != 0 {
@@ -142,7 +143,7 @@ func TestDirectoryRestoreUsesPublishedStateAndDraftDoesNotReplay(t *testing.T) {
 	if dest.openDirs.Has("deep") {
 		t.Fatal("restored model not projected")
 	}
-	openTestPanel(t, a, "commands.open", uiCommandArgs{Target: "tree.expand"})
+	openTestPanel(t, a, "commands.open", cmdexec.Args{Target: "tree.expand"})
 	a.commands.panel.values["tree"] = "files"
 	a.commands.panel.values["target"] = "deep"
 	a.commands.panel.values["recursive"] = "true"
@@ -160,23 +161,23 @@ func TestDirectoryRestoreUsesPublishedStateAndDraftDoesNotReplay(t *testing.T) {
 func TestDirectoryExplicitBackgroundAndSidebarParity(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	ensureUndoStorage(t, a)
-	readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "tree"})
+	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
 	s := a.current()
 	other := newPage(p.repo, "other", "tag")
 	a.sessions.Append(&session{repo: p.repo, pages: workspacenav.Of(other)})
 	a.sessions.SelectAt(1)
-	r := readRun(t, a, wait, "tree.expand", uiCommandArgs{Tree: "files", Target: "deep", Page: p.id, Expanded: uiBool(true)})
+	r := readRun(t, a, wait, "tree.expand", cmdexec.Args{Tree: "files", Target: "deep", Page: p.id, Expanded: cmdexec.Bool(true)})
 	if !p.openDirs.Has("deep") || a.sessions.Index() != 1 || r.OriginContext.PageID != other.id {
 		t.Fatal("lost explicit owner", r)
 	}
 	a.sessions.SelectAt(0)
 	for _, row := range a.sideRows(s) {
 		if row.Header {
-			readRun(t, a, wait, "tree.expand", uiCommandArgs{Tree: "sidebar", Target: sidebarRowKey(row), Expanded: uiBool(false)})
+			readRun(t, a, wait, "tree.expand", cmdexec.Args{Tree: "sidebar", Target: sidebarRowKey(row), Expanded: cmdexec.Bool(false)})
 			if !sidebarClosed(s, row.Target) {
 				t.Fatal("sidebar command did not collapse")
 			}
-			readRun(t, a, wait, "sidebar.navigate", uiCommandArgs{Direction: "open", Target: sidebarRowKey(row)})
+			readRun(t, a, wait, "sidebar.navigate", cmdexec.Args{Direction: "open", Target: sidebarRowKey(row)})
 			if sidebarClosed(s, row.Target) {
 				t.Fatal("sidebar keyboard did not use same state")
 			}
@@ -188,7 +189,7 @@ func TestDirectoryExplicitBackgroundAndSidebarParity(t *testing.T) {
 
 func TestDirectoryStateCopiesBulkFormAndTagAction(t *testing.T) {
 	a, _, wait := readingFixture(t)
-	readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "tree"})
+	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
 	state := a.UIState().Repositories[0].Pages[0]
 	if state.FileTreeToken == "" || len(state.FileDirectories) == 0 {
 		t.Fatal("missing query candidates")
@@ -197,7 +198,7 @@ func TestDirectoryStateCopiesBulkFormAndTagAction(t *testing.T) {
 	if a.UIState().Repositories[0].Pages[0].FileDirectories[0].Path == "mutated" {
 		t.Fatal("query aliases model")
 	}
-	openTestPanel(t, a, "commands.open", uiCommandArgs{Target: "tree.expand"})
+	openTestPanel(t, a, "commands.open", cmdexec.Args{Target: "tree.expand"})
 	a.commands.panel.values["tree"] = "files"
 	a.commands.panel.values["expanded"] = "false"
 	d, _ := findCommand("tree.expand")
@@ -214,16 +215,16 @@ func TestDirectoryStateCopiesBulkFormAndTagAction(t *testing.T) {
 
 func TestDirectoryFilteredGestureKeepsUnrelatedTemporaryExpansionOutOfSave(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "tree"})
-	readRun(t, a, wait, "tree.expand", uiCommandArgs{Tree: "files", Expanded: uiBool(true)})
-	readRun(t, a, wait, "tree.expand", uiCommandArgs{Tree: "files", Expanded: uiBool(false)})
+	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
+	readRun(t, a, wait, "tree.expand", cmdexec.Args{Tree: "files", Expanded: cmdexec.Bool(true)})
+	readRun(t, a, wait, "tree.expand", cmdexec.Args{Tree: "files", Expanded: cmdexec.Bool(false)})
 	p.treeCollapsed = false // Permit automatic filter reveal after the explicit bulk collapse.
 	p.fileOptions = p.fileOptions.WithFilter("file.go")
 	p.buildTree()
 	if !p.openDirs.Has("deep") || len(p.filterTreeOpen) != 0 {
 		t.Fatal("fixture did not temporarily reveal filter matches")
 	}
-	readRun(t, a, wait, "tree.expand", uiCommandArgs{Tree: "files", Target: "deep/nested", Expanded: uiBool(false)})
+	readRun(t, a, wait, "tree.expand", cmdexec.Args{Tree: "files", Target: "deep/nested", Expanded: cmdexec.Bool(false)})
 	if len(capturePage(p).OpenDirs) != 0 {
 		t.Fatal("unrelated auto-expanded parent persisted")
 	}
@@ -235,7 +236,7 @@ func TestDirectoryFilteredGestureKeepsUnrelatedTemporaryExpansionOutOfSave(t *te
 	// Explicit expansion is remembered independently of automatic parents.
 	p.fileOptions = p.fileOptions.WithFilter("file.go")
 	p.buildTree()
-	readRun(t, a, wait, "tree.expand", uiCommandArgs{Tree: "files", Target: "deep/nested", Expanded: uiBool(true)})
+	readRun(t, a, wait, "tree.expand", cmdexec.Args{Tree: "files", Target: "deep/nested", Expanded: cmdexec.Bool(true)})
 	saved := capturePage(p)
 	if len(saved.OpenDirs) != 1 || saved.OpenDirs[0] != "deep/nested" {
 		t.Fatal("explicit filtered choice lost", saved.OpenDirs)
@@ -250,8 +251,8 @@ func TestDirectoryRecursiveIntentAndStateBudget(t *testing.T) {
 		p.children["root"] = append(p.children["root"], key)
 		p.children[key] = []string{}
 	}
-	args := uiCommandArgs{Tree: "files", TreeChanges: []directoryChange{{Target: "root", Expanded: true, Recursive: true}}}
-	if len(commandArguments(args)) > 1024 {
+	args := cmdexec.Args{Tree: "files", TreeChanges: []cmdexec.DirectoryChange{{Target: "root", Expanded: true, Recursive: true}}}
+	if len(cmdexec.EncodeArgs(args)) > 1024 {
 		t.Fatal("recursive gesture produced oversized request")
 	}
 	if len(fileDirectoriesState(p)) != 256 {
@@ -285,7 +286,7 @@ func TestDirectoryAdmissionRequiresCompletionChannelOnlyForReads(t *testing.T) {
 	a := &App{prefs: defaults(), sessions: workspacenav.Of(&session{repo: p.repo, pages: workspacenav.Of(p)})}
 	before := a.UIState().Token
 	r := a.ExecuteUICommand(a.pageCommandRequest("tree.expand", `{"tree":"files","target":"src","expanded":true}`))
-	if r.Status != "rejected" || p.treeJob.busy || p.openDirs.Len() != 0 || a.UIState().Token != before {
+	if r.Status != "rejected" || p.treeJob.Busy || p.openDirs.Len() != 0 || a.UIState().Token != before {
 		t.Fatal("read admitted without completion channel", r)
 	}
 	r = a.ExecuteUICommand(a.pageCommandRequest("tree.expand", `{"tree":"files","target":"src","expanded":false}`))
@@ -296,7 +297,7 @@ func TestDirectoryAdmissionRequiresCompletionChannelOnlyForReads(t *testing.T) {
 	next.dirs["src"] = []gitread.File{}
 	p.publishDirectory(next)
 	r = a.ExecuteUICommand(a.pageCommandRequest("tree.expand", `{"tree":"files","target":"src","expanded":true}`))
-	if r.Status != "completed" || !p.openDirs.Has("src") || p.treeJob.busy {
+	if r.Status != "completed" || !p.openDirs.Has("src") || p.treeJob.Busy {
 		t.Fatal("loaded expansion incorrectly requires window", r)
 	}
 }

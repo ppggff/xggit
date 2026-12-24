@@ -7,6 +7,7 @@ import (
 	"iter"
 	"slices"
 	"strconv"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 )
 
@@ -131,7 +132,7 @@ func resultSelectionValue(p *page, row int, ids []int) resultSelectionSummary {
 	}
 	return v
 }
-func prepareResultSelection(id string, args uiCommandArgs, s *session, p *page) (*resultSelectionIntent, error) {
+func prepareResultSelection(id string, args cmdexec.Args, s *session, p *page) (*resultSelectionIntent, error) {
 	if !resultSelectionCommand(id) {
 		return nil, nil
 	}
@@ -215,7 +216,7 @@ func resultRowIndex(value string, count int) (int, error) {
 	}
 	return n - 1, nil
 }
-func prepareResultRows(p *page, args uiCommandArgs, mode string, v *resultSelectionIntent, ids []int) error {
+func prepareResultRows(p *page, args cmdexec.Args, mode string, v *resultSelectionIntent, ids []int) error {
 	if mode != "replace" && mode != "toggle" && (args.Path != "" || args.Line != "") {
 		return fmt.Errorf("此选择方式不接受结果路径和行号")
 	}
@@ -257,7 +258,7 @@ func prepareResultRows(p *page, args uiCommandArgs, mode string, v *resultSelect
 	case "range", "ranges":
 		ranges := args.Ranges
 		if mode == "range" {
-			ranges = []historySelectionRange{{First: args.First, Last: args.Last, Operation: args.Operation}}
+			ranges = []cmdexec.SelectionRange{{First: args.First, Last: args.Last, Operation: args.Operation}}
 		}
 		if len(ranges) == 0 {
 			return fmt.Errorf("请指定结果区间")
@@ -321,14 +322,14 @@ func (a *App) applyResultSelection(l *readLifecycleIntent) error {
 	}
 	if p.kind == "blame" && v.row != p.blame.Row() {
 		for _, e := range a.commands.executions {
-			if locateOf(e) != nil && locateOf(e).blame && locateOf(e).source == p && e.kernel.Running() {
+			if locateOf(e) != nil && locateOf(e).blame && locateOf(e).source == p && e.Kernel.Running() {
 				a.cancelLocationExecution(e, "superseded", "Blame selection changed")
 			}
 		}
 	}
 	if p.kind == "search" && (v.row != p.matchRow || v.row != p.searchReading.row) {
-		p.fileJob.stop()
-		p.fileJob.err = ""
+		p.fileJob.Stop()
+		p.fileJob.Err = ""
 	}
 	if v.before != v.after || p.kind == "blame" && v.reveal {
 		kind := "search.selection.applied"

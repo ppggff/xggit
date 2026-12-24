@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"strings"
+	"xggit/internal/cmdexec"
 	"xggit/internal/historyui"
 	"xggit/internal/historyview"
 )
@@ -108,11 +109,11 @@ func (a *App) consumeHistoryReport(frame historyFrame, bridge *historyCommandBri
 		args := historyColumnArguments(report.Reading.Columns)
 		args.Repository, args.Page, args.ProjectionToken = frame.ownerKey, frame.page.id, meta.ColumnsToken
 		if len(args.ColumnOrder) == 0 && len(args.ColumnWidths) == 0 {
-			args.Reset = uiBool(true)
+			args.Reset = cmdexec.Bool(true)
 			args.ColumnOrder = nil
 			args.ColumnWidths = nil
 		}
-		result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: "history.columns", Arguments: commandArguments(args), Source: "button"})
+		result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: "history.columns", Arguments: cmdexec.EncodeArgs(args), Source: "button"})
 		if result.Error != nil {
 			return fmt.Errorf("%s", result.Error.Message)
 		}
@@ -127,7 +128,7 @@ func (a *App) consumeHistoryReport(frame historyFrame, bridge *historyCommandBri
 			return fmt.Errorf("未知历史事件来源")
 		}
 		id := ""
-		args := uiCommandArgs{Repository: frame.ownerKey, Page: frame.page.id}
+		args := cmdexec.Args{Repository: frame.ownerKey, Page: frame.page.id}
 		continued := false
 		switch action.Kind {
 		case historyview.Edit:
@@ -138,7 +139,7 @@ func (a *App) consumeHistoryReport(frame historyFrame, bridge *historyCommandBri
 				if meta.LocateMode || meta.LocalSearch {
 					id = "history.find"
 				}
-				args.Query = uiText(action.Value)
+				args.Query = cmdexec.Text(action.Value)
 			case "kind":
 				if meta.LocateMode {
 					id = "history.find"
@@ -148,19 +149,19 @@ func (a *App) consumeHistoryReport(frame historyFrame, bridge *historyCommandBri
 					if op == action.Value {
 						op = historyAlias(commandSearchKind(op))
 					}
-					args.Query = uiText(syntaxInsertion(meta.Kind, meta.Query.Value, meta.Regexp, op))
+					args.Query = cmdexec.Text(syntaxInsertion(meta.Kind, meta.Query.Value, meta.Regexp, op))
 					args.Kind = "commit"
-					args.Regexp = uiBool(false)
+					args.Regexp = cmdexec.Bool(false)
 				} else {
 					args.Kind = action.Value
 				}
 			case "path", "since", "until":
 				args.Target = action.Name
-				args.Query = uiText(action.Value)
+				args.Query = cmdexec.Text(action.Value)
 				ownFilterDraft = true
 			case "search-records":
 				args.Target = "search-records"
-				args.Query = uiText(action.Value)
+				args.Query = cmdexec.Text(action.Value)
 			default:
 				return fmt.Errorf("未知历史输入字段")
 			}
@@ -184,7 +185,7 @@ func (a *App) consumeHistoryReport(frame historyFrame, bridge *historyCommandBri
 		case historyview.RecordsPanel:
 			id = "layout.panel"
 			args.Panel = "search-records"
-			args.Visible = uiBool(action.Enabled)
+			args.Visible = cmdexec.Bool(action.Enabled)
 		case historyview.Button, historyview.Check, historyview.MenuAction:
 			if action.Key == "history-submit" {
 				if _, ok := frame.model.Index(action.Target); !ok || meta.ComparisonView == "" && historyGraphCursor(frame.page) != action.Target {
@@ -209,7 +210,7 @@ func (a *App) consumeHistoryReport(frame historyFrame, bridge *historyCommandBri
 				}
 				if ownFilterDraft && request.ID == "history.filter.add" {
 					draft := frame.page.draft.Filter()
-					request.Arguments = commandArguments(uiCommandArgs{Repository: frame.ownerKey, Page: frame.page.id, Path: draft.Path, Since: draft.Since, Until: draft.Until})
+					request.Arguments = cmdexec.EncodeArgs(cmdexec.Args{Repository: frame.ownerKey, Page: frame.page.id, Path: draft.Path, Since: draft.Since, Until: draft.Until})
 				}
 				result := a.ExecuteUICommand(request)
 				if result.Error != nil {
@@ -220,7 +221,7 @@ func (a *App) consumeHistoryReport(frame historyFrame, bridge *historyCommandBri
 		default:
 			return fmt.Errorf("未知历史意图")
 		}
-		result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: id, Arguments: commandArguments(args), Source: action.Source})
+		result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: id, Arguments: cmdexec.EncodeArgs(args), Source: action.Source})
 		if result.Error != nil {
 			return fmt.Errorf("%s", result.Error.Message)
 		}

@@ -4,6 +4,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"slices"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
 )
@@ -20,7 +21,7 @@ func TestTrailingClearOnlyClearsItsFieldAndDisappears(t *testing.T) {
 		if err := tt.Click(label); err != nil {
 			t.Fatal(err)
 		}
-		if p.draft.Text() != "" || p.query.Text != "applied query" || p.query.Path != "src" || p.query.Since != "2026-01-01" || p.historyJob.busy || len(a.commands.order) != 1 {
+		if p.draft.Text() != "" || p.query.Text != "applied query" || p.query.Path != "src" || p.query.Since != "2026-01-01" || p.historyJob.Busy || len(a.commands.order) != 1 {
 			t.Fatal("clear bypassed intent or touched applied filters")
 		}
 		r, _ := a.UICommandResult(a.commands.order[0])
@@ -43,7 +44,7 @@ func TestFileQuickClearCancelsSearchAndRestoresTreeExpansion(t *testing.T) {
 	p.publishDirectory(d)
 	canceled := false
 	p.directoryLoading = "*"
-	p.treeJob = job{busy: true, cancel: func() { canceled = true }}
+	p.treeJob = cmdexec.Slot{Busy: true, Cancel: func() { canceled = true }}
 	a := &App{prefs: defaults(), sessions: workspacenav.Of(&session{repo: p.repo, pages: workspacenav.Of(p)})}
 	tt := ui.NewTester(func(c *ui.Context) { a.filesView(c, p) }, 300, 400)
 	if err := tt.Click("清除文件过滤"); err != nil {

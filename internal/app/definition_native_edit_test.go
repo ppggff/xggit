@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui/editor"
+	"xggit/internal/cmdexec"
 )
 
 func TestDefinitionSourceEditPublishesDetachedTextAndAssociatedReading(t *testing.T) {
@@ -16,7 +17,7 @@ func TestDefinitionSourceEditPublishesDetachedTextAndAssociatedReading(t *testin
 	readingBefore.FindOpen = true
 	readingBefore.Find = "steps"
 	installDefinitionReadingForTest(a, d.ID, readingBefore)
-	mount, err := a.readerMount(uiCommandArgs{Scope: "definition", Source: d.ID, Target: "source"})
+	mount, err := a.readerMount(cmdexec.Args{Scope: "definition", Source: d.ID, Target: "source"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,7 +26,7 @@ func TestDefinitionSourceEditPublishesDetachedTextAndAssociatedReading(t *testin
 	reading.Selections = []editor.Selection{{Anchor: len(source), Head: len(source)}}
 	reading.Folds = [][2]int{{0, 3}}
 	raw, _ := json.Marshal(definitionSourceReading{Identity: mount.identity, Reading: reading})
-	result := auxiliaryRun(t, a, "commands.definition.draft", uiCommandArgs{Target: d.ID, ProjectionToken: a.definitionDraftToken(d), Fields: []commandFormField{{"source", source}, {"reading", string(raw)}}})
+	result := auxiliaryRun(t, a, "commands.definition.draft", cmdexec.Args{Target: d.ID, ProjectionToken: a.definitionDraftToken(d), Fields: []cmdexec.FormField{{Name: "source", Value: source}, {Name: "reading", Value: string(raw)}}})
 	actual := a.commands.definitions.drafts[d.ID]
 	if definitionSource(actual) != source || actual.Name != "edited" || live.index.String() != source || !reflect.DeepEqual(definitionReadingForTest(a, d.ID), reading) || !reflect.DeepEqual(actual.Reading, &reading) || len(presentationFacts(result, "definition.draft.applied")) != 1 {
 		t.Fatal("source and reading were not one actual publication", result.Status, result.Receipts)
@@ -42,7 +43,7 @@ func TestDefinitionSourceEditRejectsForeignReadingAndMissingSourceContract(t *te
 			a, _, _ := definitionFixture(t)
 			d := createDefinition(t, a, "preset")
 			a.definitionText(d)
-			mount, err := a.readerMount(uiCommandArgs{Scope: "definition", Source: d.ID, Target: "source"})
+			mount, err := a.readerMount(cmdexec.Args{Scope: "definition", Source: d.ID, Target: "source"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -69,12 +70,12 @@ func TestDefinitionSourceEditRejectsForeignReadingAndMissingSourceContract(t *te
 			if mode == "unknown" {
 				raw = append([]byte(`{"Unknown":true,`), raw[1:]...)
 			}
-			fields := []commandFormField{{"source", source}, {"reading", string(raw)}}
+			fields := []cmdexec.FormField{{Name: "source", Value: source}, {Name: "reading", Value: string(raw)}}
 			if mode == "reading-only" {
 				fields = fields[1:]
 			}
 			before := a.commands.definitions.snapshotDrafts()
-			result := a.ExecuteUICommand(a.pageExportRequest("commands.definition.draft", uiCommandArgs{Target: target, ProjectionToken: token, Fields: fields}))
+			result := a.ExecuteUICommand(a.pageExportRequest("commands.definition.draft", cmdexec.Args{Target: target, ProjectionToken: token, Fields: fields}))
 			if result.Status != "rejected" || !reflect.DeepEqual(before, a.commands.definitions.snapshotDrafts()) {
 				t.Fatal("native payload crossed its original edit contract", result.Status, result.Error)
 			}

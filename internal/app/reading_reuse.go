@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 )
 
@@ -92,9 +93,9 @@ func matchesReadingContent(tab, candidate *page, content *fileContent) bool {
 	return bytes.Equal(tab.raw, content.raw)
 }
 
-func readingJob(p *page) *job {
-	for _, j := range []*job{&p.historyJob, &p.detailJob, &p.fileJob} {
-		if j.busy {
+func readingJob(p *page) *cmdexec.Slot {
+	for _, j := range []*cmdexec.Slot{&p.historyJob, &p.detailJob, &p.fileJob} {
+		if j.Busy {
 			return j
 		}
 	}
@@ -112,7 +113,7 @@ func (a *App) whenReadingReady(v *readLifecycleIntent, dest *page, ready func())
 	e := a.commands.active
 	if dest.restoreParked() && readingJob(dest) == nil {
 		if a.win == nil && a.uiPost == nil {
-			e.fail("target_unavailable", a.tr("此命令需要应用窗口"))
+			e.Fail("target_unavailable", a.tr("此命令需要应用窗口"))
 			return
 		}
 		a.readRestoredPage(v.owner, dest)
@@ -120,7 +121,7 @@ func (a *App) whenReadingReady(v *readLifecycleIntent, dest *page, ready func())
 	j := readingJob(dest)
 	if j == nil {
 		if readingPending(dest) || !contextPageReady(dest) {
-			e.fail("target_unavailable", a.tr("页面目标已变化，请重新选择"))
+			e.Fail("target_unavailable", a.tr("页面目标已变化，请重新选择"))
 			return
 		}
 		ready()
@@ -129,9 +130,9 @@ func (a *App) whenReadingReady(v *readLifecycleIntent, dest *page, ready func())
 	guard := a.historyOwnerGuard(v.owner, dest)
 	// Completion callbacks run on the UI thread before the next stage is
 	// installed. The waiting worker only signals the UI queue, never reads a page.
-	previous := j.onResult
+	previous := j.OnResult
 	done := make(chan error, 1)
-	j.onResult = func(err error) {
+	j.OnResult = func(err error) {
 		if previous != nil {
 			previous(err)
 		}
@@ -148,7 +149,7 @@ func (a *App) whenReadingReady(v *readLifecycleIntent, dest *page, ready func())
 		}
 		return func() {
 			if !a.readingStillCurrent(v) || !guard.Matches(a.liveOpenPageGuard(v.owner, dest)) {
-				e.fail("view_changed", a.tr("前台现场已变化"))
+				e.Fail("view_changed", a.tr("前台现场已变化"))
 				return
 			}
 			a.whenReadingReady(v, dest, ready)

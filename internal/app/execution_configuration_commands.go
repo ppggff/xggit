@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
@@ -52,8 +53,8 @@ type executionConfigurationIntent struct {
 	before           executionConfigurationSummary
 }
 
-func configurationOf(e *uiCommandExecution) *executionConfigurationIntent {
-	return valueOf[executionConfigurationIntent](e)
+func configurationOf(e *cmdexec.Execution) *executionConfigurationIntent {
+	return cmdexec.ValueOf[executionConfigurationIntent](e)
 }
 
 type configurationWriteError struct {
@@ -79,10 +80,10 @@ func (a *App) executionConfigurationDisabled(id string) string {
 		return "应用正在关闭"
 	}
 	if id == "repo.ssh.probe" {
-		if a.sshProbe.busy {
+		if a.sshProbe.Busy {
 			return "请等待 SSH 测试结束，或先取消"
 		}
-	} else if a.git.job.busy {
+	} else if a.git.job.Busy {
 		return "请等待 Git 探测结束，或先取消"
 	}
 	if id == "settings.apply" && !a.settings {
@@ -131,7 +132,7 @@ func (a *App) executionConfigurationKey(v *executionConfigurationIntent) string 
 		Fact executionConfigurationSummary
 	}{a.commandRun(), f})
 }
-func (a *App) resolveExecutionConfiguration(id string, args uiCommandArgs) (*executionConfigurationIntent, error) {
+func (a *App) resolveExecutionConfiguration(id string, args cmdexec.Args) (*executionConfigurationIntent, error) {
 	if reason := a.executionConfigurationDisabled(id); reason != "" {
 		return nil, fmt.Errorf("%s", reason)
 	}
@@ -156,7 +157,7 @@ func (a *App) resolveExecutionConfiguration(id string, args uiCommandArgs) (*exe
 			return nil, err
 		}
 		v.dialog = a.ssh.Open
-		v.generation = a.sshProbe.seq + 1
+		v.generation = a.sshProbe.Seq + 1
 		x := a.gitExecutor()
 		x.SSH = v.cfg
 		v.binding, err = a.bindingForTask(x)
@@ -188,9 +189,9 @@ func (a *App) resolveExecutionConfiguration(id string, args uiCommandArgs) (*exe
 		if err != nil {
 			return nil, err
 		}
-		v.generation = a.git.job.seq + 1
+		v.generation = a.git.job.Seq + 1
 		if id == "settings.apply" && v.value == a.prefs.GitExecutable {
-			v.generation = a.git.job.seq
+			v.generation = a.git.job.Seq
 		}
 		v.binding = gitread.NewBinding(gitread.Executor{Executable: v.value})
 	}
@@ -208,7 +209,7 @@ func (a *App) executionConfigurationGuard(v *executionConfigurationIntent) cmdke
 	if v.id == "repo.ssh.probe" {
 		j = &a.sshProbe
 	}
-	if j.seq != v.generation {
+	if j.Seq != v.generation {
 		return cmdkernel.Guard{}
 	}
 	return executionConfigurationFence(v.generation)
@@ -216,7 +217,7 @@ func (a *App) executionConfigurationGuard(v *executionConfigurationIntent) cmdke
 func executionConfigurationFence(generation uint64) cmdkernel.Guard {
 	return cmdkernel.Guard{Requests: []cmdkernel.RequestFence{{Lane: "execution-configuration", Generation: generation}}}
 }
-func (a *App) newExecutionConfigurationExecution(result UICommandResult, v *executionConfigurationIntent) (*uiCommandExecution, error) {
+func (a *App) newExecutionConfigurationExecution(result cmdexec.Result, v *executionConfigurationIntent) (*cmdexec.Execution, error) {
 	target := v.before
 	if v.id != "repo.ssh.probe" {
 		target.Candidate = v.value
@@ -227,11 +228,11 @@ func (a *App) newExecutionConfigurationExecution(result UICommandResult, v *exec
 	if err != nil {
 		return nil, err
 	}
-	e := &uiCommandExecution{result: result, kernel: k, intent: v}
+	e := &cmdexec.Execution{Result: result, Kernel: k, Intent: v}
 	k.OnTerminal = func() { v.draft = readingPrefs{}; v.binding = nil; v.cfg = gitread.SSHConfig{} }
 	return e, nil
 }
-func (a *App) applyExecutionConfiguration(e *uiCommandExecution) error {
+func (a *App) applyExecutionConfiguration(e *cmdexec.Execution) error {
 	v := configurationOf(e)
 	if a.executionConfigurationKey(v) != v.key || a.closing {
 		return fmt.Errorf("执行配置或草稿已变化，请重新查询")
@@ -261,7 +262,7 @@ func (a *App) applyExecutionConfiguration(e *uiCommandExecution) error {
 			a.git.mode = "settings"
 		}
 	}
-	if j.busy || j.seq+1 != v.generation {
+	if j.Busy || j.Seq+1 != v.generation {
 		return fmt.Errorf("探测任务已变化，请重新查询")
 	}
 	binding, value, cfg := v.binding, v.value, v.cfg
@@ -289,27 +290,27 @@ func (a *App) applyExecutionConfiguration(e *uiCommandExecution) error {
 	})
 	return nil
 }
-func (a *App) executionConfigurationFailure(e *uiCommandExecution, j *job, err error) {
+func (a *App) executionConfigurationFailure(e *cmdexec.Execution, j *cmdexec.Slot, err error) {
 	if j != nil {
-		j.completed, j.result, j.err = false, "error", err.Error()
+		j.Completed, j.Result, j.Err = false, "error", err.Error()
 	}
-	if task := a.commands.activeTask; task != nil && task.execution == e {
-		task.override = "error"
+	if task := a.commands.activeTask; task != nil && task.Execution == e {
+		task.Override = "error"
 	}
 	code := "execution_failed"
 	if failure, ok := err.(*configurationWriteError); ok {
 		code = failure.code
 	}
-	e.fail(code, err.Error())
+	e.Fail(code, err.Error())
 }
 
 // A successful probe is a real prefix even if a later settings write fails.
 // Publishing it never implies that the candidate configuration was applied.
-func (a *App) publishExecutionConfiguration(e *uiCommandExecution, info *gitread.Executor, remote *gitread.Capabilities) error {
+func (a *App) publishExecutionConfiguration(e *cmdexec.Execution, info *gitread.Executor, remote *gitread.Capabilities) error {
 	v := configurationOf(e)
 	live := a.executionConfigurationGuard(v)
 	if len(live.Requests) == 0 {
-		e.kernel.Cancel("superseded", "执行配置或草稿已变化")
+		e.Kernel.Cancel("superseded", "执行配置或草稿已变化")
 		return nil
 	}
 	before := a.executionConfigurationFact()
@@ -352,10 +353,10 @@ func (a *App) publishExecutionConfiguration(e *uiCommandExecution, info *gitread
 			return err
 		}
 		if info != nil {
-			e.result.Data = *info
+			e.Result.Data = *info
 		}
 		if remote != nil {
-			e.result.Data = *remote
+			e.Result.Data = *remote
 		}
 	}
 	if v.id != "git.configure" && v.id != "settings.apply" {
@@ -375,7 +376,7 @@ func (a *App) publishExecutionConfiguration(e *uiCommandExecution, info *gitread
 	if a.catalog.store != nil {
 		required = append(required, "catalog.execution.synced")
 	}
-	if err := e.kernel.RequireEffects(required...); err != nil {
+	if err := e.Kernel.RequireEffects(required...); err != nil {
 		return err
 	}
 	if err := a.persistPrefs(candidate); err != nil {
@@ -442,21 +443,21 @@ func (a *App) publishExecutionConfiguration(e *uiCommandExecution, info *gitread
 
 	return nil
 }
-func (a *App) commitExecutionConfiguration(e *uiCommandExecution, live cmdkernel.Guard, effects []cmdkernel.Effect, swap func() cmdkernel.StateToken) error {
-	if task := a.commands.activeTask; task != nil && task.execution == e {
-		return task.kernel.Commit(live, effects, swap)
+func (a *App) commitExecutionConfiguration(e *cmdexec.Execution, live cmdkernel.Guard, effects []cmdkernel.Effect, swap func() cmdkernel.StateToken) error {
+	if task := a.commands.activeTask; task != nil && task.Execution == e {
+		return task.Kernel.Commit(live, effects, swap)
 	}
-	return e.kernel.Commit(live, effects, swap)
+	return e.Kernel.Commit(live, effects, swap)
 }
-func (a *App) retireExecutionConfiguration(current *uiCommandExecution) {
+func (a *App) retireExecutionConfiguration(current *cmdexec.Execution) {
 	for _, e := range a.commands.executions {
-		if e == current || configurationOf(e) == nil || !e.kernel.Running() || a.executionConfigurationKey(configurationOf(e)) == configurationOf(e).key {
+		if e == current || configurationOf(e) == nil || !e.Kernel.Running() || a.executionConfigurationKey(configurationOf(e)) == configurationOf(e).key {
 			continue
 		}
-		e.kernel.Cancel("superseded", "执行配置或草稿已变化")
+		e.Kernel.Cancel("superseded", "执行配置或草稿已变化")
 		for _, ref := range a.commandJobRefs() {
-			if ref.job.command != nil && ref.job.command.execution == e {
-				ref.job.stop()
+			if ref.job.Command != nil && ref.job.Command.Execution == e {
+				ref.job.Stop()
 			}
 		}
 	}

@@ -20,7 +20,7 @@ func populateHistoryReadingState(state *UIPageState, p *page) {
 	s := &UIHistorySelectionState{ProjectionToken: historyProjectionToken(p), SelectionToken: historySelectionToken(p), Count: p.selected.Len()}
 	s.Cursor, s.CursorVisible = historyGraphCursor(p), p.row >= 0 && p.row < len(p.graph.Rows)
 	state.SelectionState = s
-	state.ReadingPending = p.detail.next.selected || p.detailJob.busy || p.fileJob.busy
+	state.ReadingPending = p.detail.next.selected || p.detailJob.Busy || p.fileJob.Busy
 	if p.commit.OID != "" {
 		state.SelectedTarget = &UIReadingTarget{Commit: p.commit.OID, Comparison: p.comparison}
 		if !state.ReadingPending && detailMatchesSnapshot(p) {
@@ -32,9 +32,9 @@ func populateHistoryReadingState(state *UIPageState, p *page) {
 		state.DisplayedTarget = &UIReadingTarget{Commit: display.commit.OID, Comparison: display.comparison, File: display.currentPath}
 	}
 	if !state.ReadingPending {
-		state.ReadingError = p.detailJob.err
+		state.ReadingError = p.detailJob.Err
 		if state.ReadingError == "" {
-			state.ReadingError = p.fileJob.err
+			state.ReadingError = p.fileJob.Err
 		}
 	}
 }

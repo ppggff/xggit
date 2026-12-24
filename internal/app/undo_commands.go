@@ -6,6 +6,7 @@ import (
 	"maps"
 	"slices"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/operation"
@@ -33,7 +34,7 @@ type undoReplayIntent struct {
 	outputID   string
 }
 
-func undoOf(e *uiCommandExecution) *undoReplayIntent { return valueOf[undoReplayIntent](e) }
+func undoOf(e *cmdexec.Execution) *undoReplayIntent { return cmdexec.ValueOf[undoReplayIntent](e) }
 
 func cloneUndoPayload(c undoCommand) (undoCommand, error) {
 	c.origin, c.latest, c.group = cloneUndoReference(c.origin), cloneUndoReference(c.latest), cloneUndoGroup(c.group)
@@ -60,7 +61,7 @@ func (a *App) undoState(s *session) UIUndoState {
 	return v
 }
 
-func (a *App) resolveUndoReplay(id string, args uiCommandArgs) (*undoReplayIntent, error) {
+func (a *App) resolveUndoReplay(id string, args cmdexec.Args) (*undoReplayIntent, error) {
 	if !undoReplayCommand(id) || a.closing {
 		return nil, fmt.Errorf("缺少正式逆向命令合同")
 	}
@@ -184,12 +185,12 @@ func sameUndoGroup(a, b *undoGroup) bool {
 	return a == nil && b == nil || a != nil && b != nil && *a == *b
 }
 
-func (a *App) newUndoReplayExecution(result UICommandResult, v *undoReplayIntent) (*uiCommandExecution, error) {
+func (a *App) newUndoReplayExecution(result cmdexec.Result, v *undoReplayIntent) (*cmdexec.Execution, error) {
 	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Guard: v.guard, Target: v.before, Binding: v.binding})
 	if err != nil {
 		return nil, err
 	}
-	e := &uiCommandExecution{result: result, kernel: k, intent: v}
+	e := &cmdexec.Execution{Result: result, Kernel: k, Intent: v}
 	k.OnTerminal = func() {
 		if s := v.owner; s != nil && s.undo.current == v {
 			s.undo.current, s.undo.cancel, s.undo.busy = nil, nil, false
@@ -203,9 +204,9 @@ func (a *App) newUndoReplayExecution(result UICommandResult, v *undoReplayIntent
 	return e, nil
 }
 
-func (a *App) undoReplayTaskGuard(v *undoReplayIntent, j *job, generation uint64) cmdkernel.Guard {
+func (a *App) undoReplayTaskGuard(v *undoReplayIntent, j *cmdexec.Slot, generation uint64) cmdkernel.Guard {
 	g := a.undoReplayGuard(v)
-	if g.SourceEpoch == 0 || j.seq != generation {
+	if g.SourceEpoch == 0 || j.Seq != generation {
 		return cmdkernel.Guard{}
 	}
 	for _, ref := range a.commandJobRefs() {
@@ -221,9 +222,9 @@ func (a *App) undoReplayTaskGuard(v *undoReplayIntent, j *job, generation uint64
 // Prepare the complete stack transition before a single model commit. A
 // history publication includes the inverse in that same commit, so no handler
 // invocation or intermediate input mutation can masquerade as inverse success.
-func (a *App) prepareUndoMove(e *uiCommandExecution, after cmdkernel.Target, swap func()) (cmdkernel.Effect, func(), error) {
+func (a *App) prepareUndoMove(e *cmdexec.Execution, after cmdkernel.Target, swap func()) (cmdkernel.Effect, func(), error) {
 	v := undoOf(e)
-	if v == nil || v.applied || !v.guard.Matches(a.undoReplayGuard(v)) || a.commands.active != e || !e.kernel.CheckContext() {
+	if v == nil || v.applied || !v.guard.Matches(a.undoReplayGuard(v)) || a.commands.active != e || !e.Kernel.CheckContext() {
 		return cmdkernel.Effect{}, nil, fmt.Errorf("原逆向目标或载荷已变化")
 	}
 	s, c := v.owner, v.command
@@ -246,7 +247,7 @@ func (a *App) prepareUndoMove(e *uiCommandExecution, after cmdkernel.Target, swa
 		undoFact.In(before).Position, undoFact.In(after).Position = "future", "past"
 		undoFact.In(after).Past, undoFact.In(after).Future = undoFact.In(before).Past+1, undoFact.In(before).Future-1
 	}
-	undoProjectionOf(e).moveOwner, undoProjectionOf(e).moveSequence = s, uint64(len(e.kernel.Result.Receipts)+1)
+	undoProjectionOf(e).moveOwner, undoProjectionOf(e).moveSequence = s, uint64(len(e.Kernel.Result.Receipts)+1)
 	move := func() {
 		swap()
 		if v.redo {
@@ -262,19 +263,19 @@ func (a *App) prepareUndoMove(e *uiCommandExecution, after cmdkernel.Target, swa
 	return cmdkernel.Effect{Kind: kind, Before: before, After: after}, move, nil
 }
 
-func (a *App) persistUndoPublication(e *uiCommandExecution) error {
+func (a *App) persistUndoPublication(e *cmdexec.Execution) error {
 	if err := a.checkpoint(true); err != nil {
-		e.fail("undo_save_failed", err.Error())
+		e.Fail("undo_save_failed", err.Error())
 		a.error = "保存逆向状态失败：" + err.Error()
-		if task := a.commands.activeTask; task != nil && task.execution == e {
-			task.override = "save-error"
+		if task := a.commands.activeTask; task != nil && task.Execution == e {
+			task.Override = "save-error"
 		}
 		return err
 	}
 	return nil
 }
 
-func (a *App) applyUndoReplay(e *uiCommandExecution) error {
+func (a *App) applyUndoReplay(e *cmdexec.Execution) error {
 	v := undoOf(e)
 	if v == nil || !v.guard.Matches(a.undoReplayGuard(v)) || undoProjectionOf(e) == nil {
 		return fmt.Errorf("缺少正式逆向执行合同")
@@ -284,7 +285,7 @@ func (a *App) applyUndoReplay(e *uiCommandExecution) error {
 	v.generation = s.undo.generation
 	s.undo.current, s.undo.busy, s.undo.notice = v, true, ""
 	if c.kind == "filter" || c.kind == "scope" {
-		s.undo.cancel = func() { p.historyJob.stop() }
+		s.undo.cancel = func() { p.historyJob.Stop() }
 		a.historyMode(s, p, false, a.prefs.HistoryBatch == 0, v.query)
 		return nil
 	}
@@ -296,7 +297,7 @@ func (a *App) applyUndoReplay(e *uiCommandExecution) error {
 		if v.redo {
 			kind = "redo.applied"
 		}
-		if err := e.kernel.RequireEffects(kind); err != nil {
+		if err := e.Kernel.RequireEffects(kind); err != nil {
 			return err
 		}
 		xs := slices.Clone(a.prefs.Stars[s.repo.Identity()])
@@ -340,7 +341,7 @@ func (a *App) applyUndoReplay(e *uiCommandExecution) error {
 	if err != nil {
 		return err
 	}
-	if err := e.kernel.Commit(a.undoReplayGuard(v), []cmdkernel.Effect{fact}, func() cmdkernel.StateToken { move(); return a.uiStateToken() }); err != nil {
+	if err := e.Kernel.Commit(a.undoReplayGuard(v), []cmdkernel.Effect{fact}, func() cmdkernel.StateToken { move(); return a.uiStateToken() }); err != nil {
 		return err
 	}
 	if err := a.persistUndoPublication(e); err != nil {
@@ -352,7 +353,7 @@ func (a *App) applyUndoReplay(e *uiCommandExecution) error {
 	return nil
 }
 
-func (a *App) prepareUndoHistoryPublication(e *uiCommandExecution, p *page) (cmdkernel.Effect, func(), error) {
+func (a *App) prepareUndoHistoryPublication(e *cmdexec.Execution, p *page) (cmdkernel.Effect, func(), error) {
 	v := undoOf(e)
 	if v == nil || v.page != p || v.applied || v.command.kind != "filter" && v.command.kind != "scope" {
 		return cmdkernel.Effect{}, nil, fmt.Errorf("缺少逆向历史发布合同")
@@ -379,7 +380,7 @@ func installUndoHistoryState(v *undoReplayIntent) {
 
 // The settings file and inverse stack form a recoverable pair. A pending
 // snapshot stores values only; restart never invokes this handler or any task.
-func (a *App) persistUndoFavorite(e *uiCommandExecution, stored prefs) error {
+func (a *App) persistUndoFavorite(e *cmdexec.Execution, stored prefs) error {
 	v := undoOf(e)
 	if v == nil || a.resume != v.workspace || a.resume == nil || a.resume.store != v.store {
 		return fmt.Errorf("原逆向存储已变化")
@@ -408,6 +409,6 @@ func (a *App) persistUndoFavorite(e *uiCommandExecution, stored prefs) error {
 		next.Undo = next.Undo[:len(next.Undo)-1]
 		next.Redo = append(next.Redo, savedUndoFrom(c))
 	}
-	markPairedSequenceEffect(&pair.after, e.result)
+	markPairedSequenceEffect(&pair.after, e.Result)
 	return a.writePairedPreferenceSnapshot(pair)
 }

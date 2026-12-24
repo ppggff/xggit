@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 )
@@ -16,7 +17,7 @@ type historyScan struct {
 	result                      *historyLocateResult
 	message                     *regexp.Regexp
 	progress                    *gitread.HistoryProgress
-	task                        job
+	task                        cmdexec.Slot
 	index                       *gitread.HistoryIndex
 	moveFocus                   navigationFocus
 	key, failure, pending, step string
@@ -67,7 +68,7 @@ func (v *historyScan) problem() string {
 	if v.failure != "" {
 		return v.failure
 	}
-	return v.task.err
+	return v.task.Err
 }
 
 func (p *page) scanMatches(key string) bool {
@@ -87,8 +88,8 @@ func (p *page) invalidateLocateIndex() {
 }
 
 func (p *page) resetScan() {
-	p.scan.task.stop()
-	p.scan = historyScan{task: job{seq: p.scan.task.seq}}
+	p.scan.task.Stop()
+	p.scan = historyScan{task: cmdexec.Slot{Seq: p.scan.task.Seq}}
 }
 
 // Bind a queued direction to exactly one query and index. Replacing either
@@ -105,10 +106,10 @@ func (p *page) ensureLocateScan(q *historyLocateConditions) {
 
 func (p *page) dropLocateMove() {
 	v := &p.scan
-	if v.pending != "" && v.task.busy {
+	if v.pending != "" && v.task.Busy {
 		// Retire the target read before forgetting its identity. The
 		// underlying scan may still finish for highlighting.
-		v.task.stop()
+		v.task.Stop()
 	}
 	v.step, v.pending, v.moveFocus = "", "", navigationFocus{}
 }
@@ -131,7 +132,7 @@ func (a *App) stopHistoryWake() {
 func (a *App) scheduleHistoryWake(p *page, wait time.Duration) {
 	// Restore can replace the query or index without issuing a find command.
 	// Check the generation after advanceHistoryScan has reset the scan.
-	if w := a.historyWake; w != nil && w.page == p && w.generation == p.scan.task.seq {
+	if w := a.historyWake; w != nil && w.page == p && w.generation == p.scan.task.Seq {
 		return
 	}
 	a.stopHistoryWake()
@@ -139,7 +140,7 @@ func (a *App) scheduleHistoryWake(p *page, wait time.Duration) {
 	if post == nil {
 		post = a.win.Update
 	}
-	w := &historyScanWake{page: p, generation: p.scan.task.seq}
+	w := &historyScanWake{page: p, generation: p.scan.task.Seq}
 	a.historyWake = w
 	w.timer = time.AfterFunc(wait, func() {
 		post(func() {
@@ -148,7 +149,7 @@ func (a *App) scheduleHistoryWake(p *page, wait time.Duration) {
 				return
 			}
 			a.historyWake = nil
-			if s := a.current(); s != nil && s.current() == p && p.scan.task.seq == w.generation {
+			if s := a.current(); s != nil && s.current() == p && p.scan.task.Seq == w.generation {
 				a.reconcileHistoryScan()
 			}
 		})
@@ -167,7 +168,7 @@ func (a *App) reconcileHistoryScan() (*session, *page) {
 		return nil, nil
 	}
 	p := s.current()
-	if p == nil || !hasHistory(p) || p.repo == nil || p.historyJob.busy || p.historyIndex == nil || p.hasComparisonTable() || p.restoreUnfinished() {
+	if p == nil || !hasHistory(p) || p.repo == nil || p.historyJob.Busy || p.historyIndex == nil || p.hasComparisonTable() || p.restoreUnfinished() {
 		a.stopHistoryWake()
 		return nil, nil
 	}
@@ -206,7 +207,7 @@ func (a *App) advanceHistoryScan(p *page) bool {
 	if resolved.draftErr != nil || v.moveFocus != (navigationFocus{}) && v.moveFocus != a.navigationFocus() {
 		p.dropLocateMove()
 	}
-	if v.task.busy {
+	if v.task.Busy {
 		return true
 	}
 	if v.problem() != "" {
@@ -355,7 +356,7 @@ func (a *App) readFindPreview(p *page, id string) {
 			}
 			v.pending = ""
 			if focus != (navigationFocus{}) && focus != a.navigationFocus() {
-				v.task.err = ""
+				v.task.Err = ""
 				return
 			}
 			if err != nil {
@@ -413,7 +414,7 @@ func (a *App) readFindTarget(p *page, id string) {
 				return
 			}
 			if focus != a.navigationFocus() {
-				v.pending, v.task.err = "", ""
+				v.pending, v.task.Err = "", ""
 				return
 			}
 			if original != historyProjectionToken(p) {

@@ -3,11 +3,12 @@ package app
 import (
 	"encoding/json"
 	"fmt"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 )
 
 func (a *App) sequenceLeafOwner(r *commandSequenceRun, def commandDefinition, values map[string]json.RawMessage) (*session, *page, error) {
-	var args uiCommandArgs
+	var args cmdexec.Args
 	raw, err := json.Marshal(values)
 	if err != nil {
 		return nil, nil, err
@@ -81,7 +82,7 @@ func (a *App) sequenceLeafOwner(r *commandSequenceRun, def commandDefinition, va
 
 // Only actual domain publications supply these optional outputs. Queries and
 // commands without a corresponding publication leave them empty.
-func sequenceOutputs(result UICommandResult) map[string]string {
+func sequenceOutputs(result cmdexec.Result) map[string]string {
 	out := map[string]string{"requestId": result.RequestID, "commandId": result.CommandID, "status": result.Status, "actionId": result.ActionID}
 	for _, effect := range sequenceEffects(result) {
 		t := effect.After
@@ -118,19 +119,19 @@ func sequenceOutputs(result UICommandResult) map[string]string {
 }
 
 // Capture context at actual publication, before unrelated UI input can run.
-func (a *App) captureSequenceContext(r *commandSequenceRun, receipt cmdkernel.Receipt, request UICommandResult) {
+func (a *App) captureSequenceContext(r *commandSequenceRun, receipt cmdkernel.Receipt, request cmdexec.Result) {
 	if r.stopped {
 		return
 	}
 	// Inverse groups count only actual stack movement. A failed body read is
 	// still an inspectable child receipt, not a partially applied inverse.
-	if sequenceStepHasEffects(r, UICommandResult{Receipts: []cmdkernel.Receipt{receipt}}) {
+	if sequenceStepHasEffects(r, cmdexec.Result{Receipts: []cmdkernel.Receipt{receipt}}) {
 		markSequenceStepEffect(&r.view, request)
 		for _, frame := range r.stack {
 			frame.effect = true
 			token := receipt.CommittedToken
-			frame.execution.result.CommittedToken = &token
-			frame.execution.result.AfterToken = token
+			frame.execution.Result.CommittedToken = &token
+			frame.execution.Result.AfterToken = token
 		}
 	}
 	for _, effect := range receipt.Effects {
@@ -171,7 +172,7 @@ func (a *App) captureSequenceContext(r *commandSequenceRun, receipt cmdkernel.Re
 // Original leaf identity handles both synchronous publication (before the
 // scheduler can retain r.active) and asynchronous results. No completion count,
 // status or receipt is invented by this bounded summary update.
-func markSequenceStepEffect(r *UISequenceRun, request UICommandResult) {
+func markSequenceStepEffect(r *UISequenceRun, request cmdexec.Result) {
 	if request.RootRequestID == "" || r.RequestID != request.RootRequestID {
 		return
 	}
@@ -202,7 +203,7 @@ func markSequenceStepEffect(r *UISequenceRun, request UICommandResult) {
 	}
 }
 
-func sequenceEffects(result UICommandResult) []cmdkernel.Effect {
+func sequenceEffects(result cmdexec.Result) []cmdkernel.Effect {
 	effects := []cmdkernel.Effect{}
 	for _, receipt := range result.Receipts {
 		effects = append(effects, receipt.Effects...)

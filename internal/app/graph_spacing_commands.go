@@ -6,13 +6,14 @@ import (
 	"strconv"
 	"strings"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/historyview"
 	"xggit/internal/navigationview"
 )
 
 const graphSpacingSaved = "settings.graph.spacing.saved"
 
-func (a *App) resolveGraphSpacing(args uiCommandArgs) (*auxiliaryIntent, error) {
+func (a *App) resolveGraphSpacing(args cmdexec.Args) (*auxiliaryIntent, error) {
 	if a.closing {
 		return nil, fmt.Errorf("应用正在关闭")
 	}
@@ -53,8 +54,8 @@ func (a *App) graphSpacingValue(value string) (int, error) {
 	return spacing, nil
 }
 
-func (a *App) applyGraphSpacing(e *uiCommandExecution) error {
-	if err := e.kernel.RequireEffects(graphSpacingSaved); err != nil {
+func (a *App) applyGraphSpacing(e *cmdexec.Execution) error {
+	if err := e.Kernel.RequireEffects(graphSpacingSaved); err != nil {
 		return err
 	}
 	return a.publishAuxiliary(e, auxiliaryOf(e))
@@ -85,7 +86,7 @@ func historyGraphSpacingMenu(f *historyFrame, current int) historyview.MenuItem 
 		slices.Sort(spacings)
 	}
 	item := func(label string, spacing int, disabled, checked bool) navigationview.MenuItem {
-		return f.plan.item(label, "history.graph.spacing", uiCommandArgs{Value: strconv.Itoa(spacing)}, disabled, checked)
+		return f.plan.item(label, "history.graph.spacing", cmdexec.Args{Value: strconv.Itoa(spacing)}, disabled, checked)
 	}
 	var children []navigationview.MenuItem
 	for _, spacing := range spacings {

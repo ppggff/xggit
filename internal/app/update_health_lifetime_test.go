@@ -82,7 +82,7 @@ func TestUpdateHealthWaitsForStartupOwnersAndSnapshotInstallation(t *testing.T) 
 			case "queue":
 				a.openQueue = []string{"not opened"}
 			case "open":
-				a.openJob.busy = true
+				a.openJob.Busy = true
 			case "panel":
 				a.resume.panels = &savedPanels{}
 			case "blocked":
@@ -90,7 +90,7 @@ func TestUpdateHealthWaitsForStartupOwnersAndSnapshotInstallation(t *testing.T) 
 			case "missing-store":
 				a.resume.store = nil
 			case "update-job":
-				a.updates.job.busy = true
+				a.updates.job.Busy = true
 			}
 			a.startUpdateHealth()
 			actual, err := m.Load()
@@ -178,7 +178,7 @@ func TestUpdateHealthActualSaveFailureVisibleWithoutChangingOriginalJournal(t *t
 	}
 	t.Cleanup(func() { os.Chmod(path, 0700) })
 	original := a.updates.transaction
-	a.updates.job.err = "original update error"
+	a.updates.job.Err = "original update error"
 	a.updates.open = true
 	a.nextOpen()
 	awaitDiagnosticOwner(t, q)()

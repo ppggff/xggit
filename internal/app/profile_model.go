@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 	"strconv"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
 )
@@ -118,7 +119,7 @@ func (a *App) installCandidateProfiles(c *repocatalog.Catalog, d catalogDraft, e
 	}
 	return execution, connection, nil
 }
-func (a *App) connectionCandidate(args uiCommandArgs) (repocatalog.ConnectionProfile, error) {
+func (a *App) connectionCandidate(args cmdexec.Args) (repocatalog.ConnectionProfile, error) {
 	var p repocatalog.ConnectionProfile
 	if args.Target != "" && args.Target != "new" {
 		var ok bool
@@ -127,16 +128,16 @@ func (a *App) connectionCandidate(args uiCommandArgs) (repocatalog.ConnectionPro
 			return p, fmt.Errorf("连接配置不存在")
 		}
 	}
-	if args.present["name"] {
+	if args.Present["name"] {
 		p.Name = args.Name
 	}
-	if args.present["host"] {
+	if args.Present["host"] {
 		p.Host = args.Host
 	}
-	if args.present["user"] {
+	if args.Present["user"] {
 		p.User = args.User
 	}
-	if args.present["port"] {
+	if args.Present["port"] {
 		p.Port = 0
 		if args.Port != "" {
 			n, e := strconv.Atoi(args.Port)
@@ -149,7 +150,7 @@ func (a *App) connectionCandidate(args uiCommandArgs) (repocatalog.ConnectionPro
 	cfg := gitread.SSHConfig{Host: p.Host, User: p.User, Port: p.Port}
 	return p, cfg.Validate()
 }
-func (a *App) executionCandidate(args uiCommandArgs) (repocatalog.ExecutionProfile, error) {
+func (a *App) executionCandidate(args cmdexec.Args) (repocatalog.ExecutionProfile, error) {
 	p := repocatalog.ExecutionProfile{Backend: repocatalog.LocalGit, Adapter: "local"}
 	if args.Target != "" && args.Target != "new" {
 		var ok bool
@@ -158,20 +159,20 @@ func (a *App) executionCandidate(args uiCommandArgs) (repocatalog.ExecutionProfi
 			return p, fmt.Errorf("执行配置不存在")
 		}
 	}
-	if args.present["name"] {
+	if args.Present["name"] {
 		p.Name = args.Name
 	}
 	if args.Kind != "" {
 		p.Backend = repocatalog.Kind(args.Kind)
 	}
-	if args.present["git"] {
+	if args.Present["git"] {
 		p.Git = args.Git
 	}
-	if args.present["python"] {
+	if args.Present["python"] {
 		p.Python = args.Python
 	}
 	if p.Backend == repocatalog.LocalGit {
-		if args.present["adapter"] && args.Adapter != "" && args.Adapter != "local" {
+		if args.Present["adapter"] && args.Adapter != "" && args.Adapter != "local" {
 			return p, fmt.Errorf("本地执行配置不接受 SSH 策略")
 		}
 		p.Adapter, p.Python = "local", ""
@@ -182,7 +183,7 @@ func (a *App) executionCandidate(args uiCommandArgs) (repocatalog.ExecutionProfi
 	if p.Backend != repocatalog.SSHGit {
 		return p, fmt.Errorf("不支持的执行后端")
 	}
-	if args.present["adapter"] {
+	if args.Present["adapter"] {
 		p.Adapter = args.Adapter
 	}
 	if p.Adapter == "" || p.Adapter == "local" {

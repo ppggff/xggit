@@ -9,6 +9,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
+	"xggit/internal/cmdexec"
 )
 
 func TestContentCommandsTargetsScopeAndRestore(t *testing.T) {
@@ -46,7 +47,7 @@ func TestContentCommandsTargetsScopeAndRestore(t *testing.T) {
 					v.Sides[side] = r
 					restoreBodyDiffFixture(p, v)
 				}
-				themeRun(t, a, "content.find", uiCommandArgs{Target: target, Query: uiText("cat"), CaseSensitive: uiBool(true), InSelection: uiBool(true)})
+				themeRun(t, a, "content.find", cmdexec.Args{Target: target, Query: cmdexec.Text("cat"), CaseSensitive: cmdexec.Bool(true), InSelection: cmdexec.Bool(true)})
 				v := a.contentUIState(p)
 				var selected UIContentSide
 				for _, s := range v.Sides {
@@ -63,31 +64,31 @@ func TestContentCommandsTargetsScopeAndRestore(t *testing.T) {
 				if state1.Token != state2.Token || !reflect.DeepEqual(before, bodyReaderViewForTest(t, p, target).Reading) {
 					t.Fatal("state query navigated or changed token")
 				}
-				themeRun(t, a, "content.find.move", uiCommandArgs{Target: target, Direction: "next"})
+				themeRun(t, a, "content.find.move", cmdexec.Args{Target: target, Direction: "next"})
 				if reflect.DeepEqual(before.Selections, bodyReaderViewForTest(t, p, target).Reading.Selections) {
 					t.Fatal("next did not move")
 				}
-				themeRun(t, a, "content.find.move", uiCommandArgs{Target: target, Direction: "previous"})
+				themeRun(t, a, "content.find.move", cmdexec.Args{Target: target, Direction: "previous"})
 				if !reflect.DeepEqual(before.Selections, bodyReaderViewForTest(t, p, target).Reading.Selections) {
 					t.Fatal("previous failed")
 				}
-				themeRun(t, a, "content.find", uiCommandArgs{Target: target, Query: uiText("["), Regexp: uiBool(true)})
+				themeRun(t, a, "content.find", cmdexec.Args{Target: target, Query: cmdexec.Text("["), Regexp: cmdexec.Bool(true)})
 				for _, s := range a.contentUIState(p).Sides {
 					if s.Target == target && (s.Find.Error == "" || s.Find.Query != "[") {
 						t.Fatal("invalid regex lost", s)
 					}
 				}
-				themeRun(t, a, "content.find.close", uiCommandArgs{Target: target})
+				themeRun(t, a, "content.find.close", cmdexec.Args{Target: target})
 				caret := bodyReaderViewForTest(t, p, target).Reading.Selections
-				themeRun(t, a, "content.goto", uiCommandArgs{Target: target, Line: "1:3"})
+				themeRun(t, a, "content.goto", cmdexec.Args{Target: target, Line: "1:3"})
 				if !reflect.DeepEqual(caret, bodyReaderViewForTest(t, p, target).Reading.Selections) {
 					t.Fatal("draft executed")
 				}
-				themeRun(t, a, "content.goto.apply", uiCommandArgs{Target: target})
+				themeRun(t, a, "content.goto.apply", cmdexec.Args{Target: target})
 				if got := bodyReaderViewForTest(t, p, target).Cursor; got.Line != 0 || got.Col != 6 {
 					t.Fatalf("unicode column: %+v", got)
 				}
-				themeRun(t, a, "content.goto", uiCommandArgs{Target: target, Line: "+1:2"})
+				themeRun(t, a, "content.goto", cmdexec.Args{Target: target, Line: "+1:2"})
 				before = bodyReaderViewForTest(t, p, target).Reading
 				data, _ := json.Marshal(capturePage(p))
 				var saved savedPage
@@ -106,7 +107,7 @@ func TestContentCommandsTargetsScopeAndRestore(t *testing.T) {
 				// Resuming is an explicit action; relative input is resolved from the
 				// restored caret, rather than being saved as a previously executed jump.
 				a.current().pages.Replace(a.current().pages.Index(), q)
-				themeRun(t, a, "content.goto.apply", uiCommandArgs{Target: target})
+				themeRun(t, a, "content.goto.apply", cmdexec.Args{Target: target})
 				if pos := bodyReaderViewForTest(t, q, target).Cursor; pos.Line != 1 || pos.Col != 1 {
 					t.Fatal("relative jump", pos)
 				}
@@ -119,7 +120,7 @@ func TestContentCommandsTargetsScopeAndRestore(t *testing.T) {
 func TestContentCommandsGuardAndUIPath(t *testing.T) {
 	a, _, p, tt := keyboardFixture(t)
 	p.preview = 1
-	themeRun(t, a, "content.find", uiCommandArgs{Target: "source", Query: uiText("package")})
+	themeRun(t, a, "content.find", cmdexec.Args{Target: "source", Query: cmdexec.Text("package")})
 	settleKeyboard(tt)
 	if err := tt.Click(a.tr("关闭文件内查找")); err != nil {
 		t.Fatal(err)
@@ -128,7 +129,7 @@ func TestContentCommandsGuardAndUIPath(t *testing.T) {
 	if a.contentUIState(p).Sides[0].Find.Open {
 		t.Fatal("UI close diverged from command state", a.error, a.commands.order)
 	}
-	themeRun(t, a, "content.goto", uiCommandArgs{Target: "source", Line: "2"})
+	themeRun(t, a, "content.goto", cmdexec.Args{Target: "source", Line: "2"})
 	settleKeyboard(tt)
 	if _, ok := tt.Find(a.tr("跳转到行")); !ok {
 		t.Fatal("command did not open bar")
@@ -151,19 +152,19 @@ func TestContentCommandsGuardAndUIPath(t *testing.T) {
 			t.Fatal("invalid command passed", raw)
 		}
 	}
-	themeRun(t, a, "content.goto", uiCommandArgs{Target: "source", Line: "nonsense"})
+	themeRun(t, a, "content.goto", cmdexec.Args{Target: "source", Line: "nonsense"})
 	got := a.ExecuteUICommand(a.pageCommandRequest("content.goto.apply", `{"target":"source"}`))
 	if got.Status == "completed" {
 		t.Fatal("invalid draft applied")
 	}
 	for _, reason := range []string{"loading", "preview", "restore", "modal", "unified-old"} {
 		p.preview = 1
-		p.fileJob.busy = false
+		p.fileJob.Busy = false
 		p.detail.clear()
 		a.settings = false
 		switch reason {
 		case "loading":
-			p.fileJob.busy = true
+			p.fileJob.Busy = true
 		case "preview":
 			p.preview = 2
 		case "restore":
@@ -186,19 +187,19 @@ func TestContentCommandsGuardAndUIPath(t *testing.T) {
 }
 func TestContentCommandsRealGitNoWrite(t *testing.T) {
 	a, p, wait := readingFixture(t, "sha256")
-	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
+	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
 	before := viewerFingerprint(t, p.repo.Path)
-	readRun(t, a, wait, "file.view", uiCommandArgs{Mode: "source"})
-	readRun(t, a, wait, "content.find", uiCommandArgs{Target: "source", Query: uiText("new")})
+	readRun(t, a, wait, "file.view", cmdexec.Args{Mode: "source"})
+	readRun(t, a, wait, "content.find", cmdexec.Args{Target: "source", Query: cmdexec.Text("new")})
 	if got := a.contentUIState(p).Sides[0]; got.Find.Matches != 1 || got.Find.Query != "new" {
 		t.Fatal(got)
 	}
-	readRun(t, a, wait, "content.goto", uiCommandArgs{Target: "source", Line: "1"})
-	readRun(t, a, wait, "content.goto.apply", uiCommandArgs{Target: "source"})
-	readRun(t, a, wait, "file.view", uiCommandArgs{Mode: "diff"})
+	readRun(t, a, wait, "content.goto", cmdexec.Args{Target: "source", Line: "1"})
+	readRun(t, a, wait, "content.goto.apply", cmdexec.Args{Target: "source"})
+	readRun(t, a, wait, "file.view", cmdexec.Args{Mode: "diff"})
 	a.prefs.Layout = int(editor.DiffSplit)
 	for _, v := range []struct{ target, query string }{{"old", "old"}, {"new", "new"}} {
-		readRun(t, a, wait, "content.find", uiCommandArgs{Target: v.target, Query: uiText(v.query)})
+		readRun(t, a, wait, "content.find", cmdexec.Args{Target: v.target, Query: cmdexec.Text(v.query)})
 	}
 	state := a.contentUIState(p)
 	if len(state.Sides) != 2 || state.Sides[0].Find.Matches != 1 || state.Sides[1].Find.Matches != 1 {
@@ -212,7 +213,7 @@ func TestContentCommandsRealGitNoWrite(t *testing.T) {
 func TestContentCommandPanelFocusAndUnsubmittedDraftRestore(t *testing.T) {
 	a, _, p, tt := keyboardFixture(t)
 	p.preview = 1
-	openTestPanel(t, a, "commands.open", uiCommandArgs{Target: "content.goto"})
+	openTestPanel(t, a, "commands.open", cmdexec.Args{Target: "content.goto"})
 	settleKeyboard(tt)
 	label := a.tr("行[:列]或相对行，留空不跳转")
 	rect, ok := tt.Find(label)

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui/editor"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/operation"
 	"xggit/internal/workspacenav"
@@ -37,12 +38,12 @@ func TestMutableReadingThroughWorkspaceRestore(t *testing.T) {
 				if scope == "staged" {
 					creationGit(t, dir, "add", "README.md")
 				}
-				readRun(t, a, wait, "workspace.open", uiCommandArgs{})
+				readRun(t, a, wait, "workspace.open", cmdexec.Args{})
 				p = a.current().current()
 				if scope == "staged" {
-					readRun(t, a, wait, "comparison.configure", uiCommandArgs{Scope: scope})
+					readRun(t, a, wait, "comparison.configure", cmdexec.Args{Scope: scope})
 				}
-				readRun(t, a, wait, "file.select", uiCommandArgs{Page: p.id, Path: "README.md"})
+				readRun(t, a, wait, "file.select", cmdexec.Args{Page: p.id, Path: "README.md"})
 				if string(p.raw) != first || !p.hasDiff() {
 					t.Fatal("missing working file", p.scope, p.sourceRev, string(p.raw))
 				}
@@ -103,7 +104,7 @@ func TestMutableReadingThroughWorkspaceRestore(t *testing.T) {
 				q := s.current()
 				b.readRestoredPage(s, q)
 				deadline := time.After(10 * time.Second)
-				for q.historyJob.busy || q.detailJob.busy || q.fileJob.busy {
+				for q.historyJob.Busy || q.detailJob.Busy || q.fileJob.Busy {
 					checkpoint := pageSnapshot(q)
 					original := saved.Pages[saved.Active].Reading
 					if checkpoint.Reading == nil || checkpoint.Reading.SourceDigest != original.SourceDigest || checkpoint.Reading.DiffDigest != original.DiffDigest {

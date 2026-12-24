@@ -7,6 +7,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/automation"
+	"xggit/internal/cmdexec"
 )
 
 func TestCLIFeedbackSettingsAndLocalReport(t *testing.T) {
@@ -21,7 +22,7 @@ func TestCLIFeedbackSettingsAndLocalReport(t *testing.T) {
 			a.prefs.Language = tc.lang
 			a.refreshTheme()
 			open := func() {
-				auxiliaryRun(t, a, "settings.open", uiCommandArgs{})
+				auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
 				a.submitSettingsEdit("test", settingsEditRequest{Category: "connection"})
 			}
 			open()
@@ -35,11 +36,11 @@ func TestCLIFeedbackSettingsAndLocalReport(t *testing.T) {
 				}
 				tt.Frame()
 			}
-			copyRun(t, a, uiCommandArgs{Kind: "cli-ai"})
+			copyRun(t, a, cmdexec.Args{Kind: "cli-ai"})
 			if strings.Contains(tt.Clipboard(), tc.note) || a.automationState().FeedbackEnabled {
 				t.Fatal("feedback on by default")
 			}
-			auxiliaryRun(t, a, "settings.edit", uiCommandArgs{Fields: []commandFormField{{"automationEnabled", "true"}, {"cliFeedback", "true"}}})
+			auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "automationEnabled", Value: "true"}, {Name: "cliFeedback", Value: "true"}}})
 			if a.prefs.CLIFeedback || a.automation.server != nil {
 				t.Fatal("draft applied")
 			}
@@ -55,11 +56,11 @@ func TestCLIFeedbackSettingsAndLocalReport(t *testing.T) {
 				t.Fatal("draft replayed or lost")
 			}
 			a.resume = nil
-			auxiliaryRun(t, a, "settings.apply", uiCommandArgs{})
+			auxiliaryRun(t, a, "settings.apply", cmdexec.Args{})
 			if st := a.automationState(); !st.FeedbackActive || !st.FeedbackEnabled || st.UsageActive {
 				t.Fatal(st)
 			}
-			copyRun(t, a, uiCommandArgs{Kind: "cli-ai"})
+			copyRun(t, a, cmdexec.Args{Kind: "cli-ai"})
 			if !strings.Contains(tt.Clipboard(), tc.note) {
 				t.Fatal("no handoff note")
 			}
@@ -95,7 +96,7 @@ func TestCLIFeedbackSettingsAndLocalReport(t *testing.T) {
 				t.Fatal("changed clipboard")
 			}
 			a.editSetting("cliFeedback", "false", "test")
-			auxiliaryRun(t, a, "settings.apply", uiCommandArgs{})
+			auxiliaryRun(t, a, "settings.apply", cmdexec.Args{})
 			if a.automationState().FeedbackActive {
 				t.Fatal("still enabled")
 			}

@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"xggit/internal/cmdexec"
 )
 
 func registryTestDefinition() commandDefinition {
@@ -142,7 +143,7 @@ func TestQueryKindComesFromRegisteredImplementation(t *testing.T) {
 		if !d.handler.query() {
 			continue
 		}
-		args := uiCommandArgs{Target: "missing", RequestID: "missing", Run: state.Token.Run, Repository: a.current().repo.Identity(), Page: p.id, Mode: "summary"}
+		args := cmdexec.Args{Target: "missing", RequestID: "missing", Run: state.Token.Run, Repository: a.current().repo.Identity(), Page: p.id, Mode: "summary"}
 		// Supply only fields actually declared by this query.
 		all := map[string]string{"target": args.Target, "requestId": args.RequestID, "run": args.Run, "repository": args.Repository, "page": args.Page, "mode": args.Mode}
 		fields := map[string]string{}

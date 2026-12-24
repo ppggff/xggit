@@ -8,6 +8,7 @@ import (
 	"xggit/internal/activityui"
 	"xggit/internal/activityview"
 	"xggit/internal/buildinfo"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 )
 
@@ -51,7 +52,7 @@ func (a *App) activityUpdateProjection(locale string) activityview.Update {
 		text = t("已请求取消，请等待更新事务结算")
 	}
 	d, _ := findCommand("app.updates")
-	v := activityview.Update{Key: "app.updates", Text: text, Label: t("版本与更新"), Disabled: a.commandDisabled(d), Error: u.Error, Busy: a.updates.job.busy, ShowProgress: u.Installing && u.Total > 0, RestartReady: restartReady}
+	v := activityview.Update{Key: "app.updates", Text: text, Label: t("版本与更新"), Disabled: a.commandDisabled(d), Error: u.Error, Busy: a.updates.job.Busy, ShowProgress: u.Installing && u.Total > 0, RestartReady: restartReady}
 	if v.ShowProgress {
 		v.Progress = min(1, float64(u.Downloaded)/float64(u.Total))
 	}
@@ -69,7 +70,7 @@ func (a *App) activityProjection(c *ui.Context, jobs []UIActivityJob) activityFr
 		Source string
 		Epoch  uint64
 	}{f.panel, f.open, f.sourceKey, f.epoch})
-	v := activityview.Values{NoRecentHover: a.prefs.noListHover("recent"), Identity: identity, Open: a.activity.open, Active: len(jobs) > 0 || a.updates.job.busy, HasUpdate: a.activityHasUpdate(), Motion: !a.prefs.ActivityMotionDisabled}
+	v := activityview.Values{NoRecentHover: a.prefs.noListHover("recent"), Identity: identity, Open: a.activity.open, Active: len(jobs) > 0 || a.updates.job.Busy, HasUpdate: a.activityHasUpdate(), Motion: !a.prefs.ActivityMotionDisabled}
 	v.Font, v.FontSize = a.prefs.regionFont("chrome", "", 0)
 	v.Update = a.activityUpdateProjection(c.Locale())
 	rows := []activityview.Job{}
@@ -124,9 +125,9 @@ func (a *App) consumeActivityActions(f activityFrame, actions []activityui.Actio
 		}
 		switch action.Kind {
 		case activityui.PanelVisibility:
-			a.submitActivityPanel("button", activityPanelRequest{Visible: uiBool(action.Visible)})
+			a.submitActivityPanel("button", activityPanelRequest{Visible: cmdexec.Bool(action.Visible)})
 		case activityui.OpenDiagnostics:
-			a.invokeCommand("diagnostics.open", "button", uiCommandArgs{})
+			a.invokeCommand("diagnostics.open", "button", cmdexec.Args{})
 		case activityui.CancelJob:
 			request, ok := f.jobs[action.Key]
 			if !ok {
@@ -149,12 +150,12 @@ func (a *App) consumeActivityActions(f activityFrame, actions []activityui.Actio
 				return fmt.Errorf("最近浏览目标已变化")
 			}
 			candidate := recent.candidate
-			result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: recent.Command, Arguments: commandArguments(recent.Arguments), Source: "button", candidate: &candidate})
+			result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: recent.Command, Arguments: cmdexec.EncodeArgs(recent.Arguments), Source: "button", candidate: &candidate})
 			if result.Error != nil {
 				return fmt.Errorf("%s", result.Error.Message)
 			}
 		case activityui.ActivateUpdate:
-			a.invokeCommand("app.updates", "button", uiCommandArgs{})
+			a.invokeCommand("app.updates", "button", cmdexec.Args{})
 		default:
 			return fmt.Errorf("未知活动面板语义事件")
 		}
@@ -196,11 +197,11 @@ func (a *App) activityJobIdentity(ref commandJobRef) string {
 		instance = ref.page.commandInstance
 	}
 	execution := ""
-	if ref.job.command != nil && ref.job.command.execution != nil {
-		execution = ref.job.command.execution.result.RequestID
+	if ref.job.Command != nil && ref.job.Command.Execution != nil {
+		execution = ref.job.Command.Execution.Result.RequestID
 	}
 	return a.commandRun() + ":" + cmdkernel.Key(struct {
 		Slot, Name, Execution   string
 		Epoch, Page, Generation uint64
-	}{fmt.Sprintf("%p", ref.job), ref.name, execution, epoch, instance, ref.job.seq})
+	}{fmt.Sprintf("%p", ref.job), ref.name, execution, epoch, instance, ref.job.Seq})
 }

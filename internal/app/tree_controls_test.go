@@ -5,6 +5,7 @@ import (
 	"image/color"
 	"reflect"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/filelist"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
@@ -17,7 +18,7 @@ func TestSidebarBulkCollapseIncludesNestedFoldersAndWorksDuringFilter(t *testing
 	s.refs = append(s.refs, gitread.Ref{Name: "refs/heads/topic/nested/one", Kind: "branch"})
 	for _, filter := range []string{"", "one"} {
 		s.current().sidebar = s.current().sidebar.WithFilter(filter)
-		sidebarRun(t, a, "tree.expand", uiCommandArgs{Tree: "sidebar", Expanded: uiBool(true)})
+		sidebarRun(t, a, "tree.expand", cmdexec.Args{Tree: "sidebar", Expanded: cmdexec.Bool(true)})
 		rows := a.sideRows(s)
 		nested := false
 		for _, r := range rows {
@@ -28,13 +29,13 @@ func TestSidebarBulkCollapseIncludesNestedFoldersAndWorksDuringFilter(t *testing
 		if !nested {
 			t.Fatal("bulk expand did not expose nested ref", filter, rows)
 		}
-		sidebarRun(t, a, "tree.expand", uiCommandArgs{Tree: "sidebar", Expanded: uiBool(false)})
+		sidebarRun(t, a, "tree.expand", cmdexec.Args{Tree: "sidebar", Expanded: cmdexec.Bool(false)})
 		for _, r := range a.sideRows(s) {
 			if r.Kind == "branch" || r.Folder {
 				t.Fatal("child survived collapse", filter, r)
 			}
 		}
-		sidebarRun(t, a, "tree.expand", uiCommandArgs{Tree: "sidebar", Expanded: uiBool(true)})
+		sidebarRun(t, a, "tree.expand", cmdexec.Args{Tree: "sidebar", Expanded: cmdexec.Bool(true)})
 		if sidebarClosed(s, "BRANCHES") {
 			t.Fatal("group did not reopen", filter)
 		}
@@ -80,7 +81,7 @@ func TestFilteringRestoresExpansionAndNeverLoadsUnqueriedDirectories(t *testing.
 		t.Fatal("filter opened unrelated unloaded folder")
 	}
 	(&App{sessions: workspacenav.Of(&session{repo: p.repo, pages: workspacenav.Of(p)})}).maintainDirectoryReads()
-	if p.treeJob.busy {
+	if p.treeJob.Busy {
 		t.Fatal("local filter started directory reads")
 	}
 	p.fileOptions = p.fileOptions.WithFilter("")
@@ -98,7 +99,7 @@ func TestFileCollapseKeepsContentAndRestoresWithoutRevealingFile(t *testing.T) {
 	p.filesHidden = true
 	p.detailsHidden = true
 	canceled := false
-	p.treeJob = job{busy: true, cancel: func() { canceled = true }}
+	p.treeJob = cmdexec.Slot{Busy: true, Cancel: func() { canceled = true }}
 	p.directoryLoading = "src"
 	collapseFileTree(p)
 	if !canceled || p.openDirs.Has("src") || p.message != "visible content" {
@@ -170,7 +171,7 @@ func TestPendingFirstTreeSwitchKeepsRequestedSegmentAndPreviousContent(t *testin
 	p.message = "previous file remains visible"
 	rememberDetail(p)
 	p.mode = 1
-	p.detailJob.busy = true
+	p.detailJob.Busy = true
 	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(appTheme("")); a.detailView(c, s, p) }, 900, 500)
 	if !tt.HasText("previous file remains visible") || p.detail.shown.mode != 0 {
 		t.Fatal("pending read discarded consistent old content")

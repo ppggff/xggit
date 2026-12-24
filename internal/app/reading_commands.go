@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/repopath"
 )
@@ -37,7 +38,7 @@ func readingPageDisabled(p *page, id string) string {
 			return "请先加载可查看的文件"
 		}
 	}
-	if id != "layout.detail" && (p.detailJob.busy || p.historyJob.busy || id != "file.select" && p.fileJob.busy) {
+	if id != "layout.detail" && (p.detailJob.Busy || p.historyJob.Busy || id != "file.select" && p.fileJob.Busy) {
 		return "请等待读取完成"
 	}
 	return ""
@@ -52,7 +53,7 @@ func loadedReadingFile(p *page, name string) (gitread.File, bool) {
 	}
 	return gitread.File{}, false
 }
-func (a *App) validateReadingCommand(id string, args uiCommandArgs) error {
+func (a *App) validateReadingCommand(id string, args cmdexec.Args) error {
 	p := a.current().current()
 	switch id {
 	case "file.select":

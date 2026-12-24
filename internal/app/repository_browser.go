@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
@@ -156,7 +157,7 @@ func (a *App) repositoryBrowserToken() string {
 	if !a.repoBrowser.open {
 		return ""
 	}
-	return fmt.Sprintf("browse:%s:%d:%d", a.commandRun(), a.repoBrowser.session, a.chooseJob.seq)
+	return fmt.Sprintf("browse:%s:%d:%d", a.commandRun(), a.repoBrowser.session, a.chooseJob.Seq)
 }
 
 func (a *App) repositoryBrowserState() UIRepositoryBrowser {
@@ -177,15 +178,15 @@ func (a *App) repositoryBrowserState() UIRepositoryBrowser {
 	if b.catalog != nil && !a.catalogBrowserCurrent(b.catalog) {
 		target, ready = "", false
 	}
-	return UIRepositoryBrowser{Open: true, Ready: ready, Target: target, MissingSelection: b.missingSelection, Busy: a.chooseJob.busy, Source: b.source, Path: b.directory.Path, Address: b.address, Query: b.query, Catalog: catalog,
-		Selected: b.selected, ShowHidden: b.hidden, Sort: b.sortOrder(), History: a.repositoryBrowserHistory(b), Entries: entries, Names: names, Error: a.chooseJob.err, Token: a.repositoryBrowserToken()}
+	return UIRepositoryBrowser{Open: true, Ready: ready, Target: target, MissingSelection: b.missingSelection, Busy: a.chooseJob.Busy, Source: b.source, Path: b.directory.Path, Address: b.address, Query: b.query, Catalog: catalog,
+		Selected: b.selected, ShowHidden: b.hidden, Sort: b.sortOrder(), History: a.repositoryBrowserHistory(b), Entries: entries, Names: names, Error: a.chooseJob.Err, Token: a.repositoryBrowserToken()}
 }
 
 func (b repositoryBrowser) target() cmdkernel.Target {
 	return cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&auxiliarySummary{Panel: "repository-browser", Visible: b.open, Session: b.session, Selected: b.source, Count: len(b.directory.Entries)})}}
 }
 
-func (a *App) loadRepositoryBrowser(e *uiCommandExecution, directory string) {
+func (a *App) loadRepositoryBrowser(e *cmdexec.Execution, directory string) {
 	active := a.repoBrowser
 	executor := gitread.Executor{SSH: active.cfg}
 	a.taskWithExecutor(&a.chooseJob, active.cfg.Location(directory), "browse-repository-directories", &executor, func(ctx context.Context) (func(), error) {
@@ -211,12 +212,12 @@ func (a *App) loadRepositoryBrowser(e *uiCommandExecution, directory string) {
 				next.selected, next.missingSelection = "", true
 			}
 			if err := a.publishRepositoryBrowser(e, "repository.browse.loaded", next); err != nil {
-				e.fail("repository_browser_publication", err.Error())
+				e.Fail("repository_browser_publication", err.Error())
 				return
 			}
 			if err := a.recordRepositoryBrowserVisit(e, next); err != nil {
-				a.chooseJob.err = fmt.Sprintf("%s: %v", a.tr("保存路径历史失败"), err)
-				e.fail("repository_browser_history", a.chooseJob.err)
+				a.chooseJob.Err = fmt.Sprintf("%s: %v", a.tr("保存路径历史失败"), err)
+				e.Fail("repository_browser_history", a.chooseJob.Err)
 			}
 		}, nil
 	})
@@ -240,9 +241,9 @@ func (a *App) repositoryBrowserHistory(b repositoryBrowser) []string {
 	return paths
 }
 
-func (a *App) recordRepositoryBrowserVisit(e *uiCommandExecution, b repositoryBrowser) error {
+func (a *App) recordRepositoryBrowserVisit(e *cmdexec.Execution, b repositoryBrowser) error {
 	const effect = "repository.browse.visited"
-	if err := e.kernel.RequireEffects(effect); err != nil {
+	if err := e.Kernel.RequireEffects(effect); err != nil {
 		return err
 	}
 	visit := repositoryBrowserVisit{Source: b.historySource(), Path: b.directory.Path}
@@ -269,18 +270,18 @@ func (a *App) recordRepositoryBrowserVisit(e *uiCommandExecution, b repositoryBr
 	if err := a.persistPrefs(stored); err != nil {
 		return err
 	}
-	return e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: effect, After: b.target()}}, func() cmdkernel.StateToken {
+	return e.Kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: effect, After: b.target()}}, func() cmdkernel.StateToken {
 		a.prefs.RepositoryBrowserHistory = history
 		return a.uiStateToken()
 	})
 }
 
-func (a *App) publishRepositoryBrowser(e *uiCommandExecution, kind string, next repositoryBrowser) error {
-	if !e.kernel.CheckContext() {
+func (a *App) publishRepositoryBrowser(e *cmdexec.Execution, kind string, next repositoryBrowser) error {
+	if !e.Kernel.CheckContext() {
 		return fmt.Errorf("仓库浏览窗口已变化")
 	}
 	effect := cmdkernel.Effect{Kind: kind, Before: a.repoBrowser.target(), After: next.target()}
-	return e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{effect}, func() cmdkernel.StateToken {
+	return e.Kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{effect}, func() cmdkernel.StateToken {
 		a.repoBrowser = next
 		return a.uiStateToken()
 	})
@@ -353,7 +354,7 @@ func (a *App) resolveRepositoryBrowse(_ string, args repositoryBrowseRequest) (*
 			}
 			directory = args.Target
 		case "enter":
-			if a.chooseJob.busy || !before.contains(args.Target) {
+			if a.chooseJob.Busy || !before.contains(args.Target) {
 				return nil, fmt.Errorf("目录选项已变化")
 			}
 			directory = filepath.Join(before.directory.Path, args.Target)
@@ -375,7 +376,7 @@ func (a *App) resolveRepositoryBrowse(_ string, args repositoryBrowseRequest) (*
 		}
 		next.hidden = *args.Enabled
 	case "select":
-		if a.chooseJob.busy || args.Target != "" && !before.contains(args.Target) {
+		if a.chooseJob.Busy || args.Target != "" && !before.contains(args.Target) {
 			return nil, fmt.Errorf("目录选项已变化")
 		}
 		next.selected, next.missingSelection = args.Target, false
@@ -405,12 +406,12 @@ func (a *App) resolveRepositoryBrowse(_ string, args repositoryBrowseRequest) (*
 	}
 	intent.swap = func() {
 		a.repoBrowser = next
-		if args.Mode == "address" && next.address != before.address && !a.chooseJob.busy {
-			a.chooseJob.err = ""
+		if args.Mode == "address" && next.address != before.address && !a.chooseJob.Busy {
+			a.chooseJob.Err = ""
 		}
 	}
 	if stop {
-		intent.afterApply = func() { a.chooseJob.stop() }
+		intent.afterApply = func() { a.chooseJob.Stop() }
 	}
 	if list {
 		intent.afterApply = func() { a.loadRepositoryBrowser(a.commands.active, directory) }
@@ -420,7 +421,7 @@ func (a *App) resolveRepositoryBrowse(_ string, args repositoryBrowseRequest) (*
 
 func (a *App) repositoryBrowserSelection() (string, bool) {
 	b := a.repoBrowser
-	if !b.open || a.chooseJob.busy || b.directory.Path == "" || b.address != b.directory.Path || b.selected == ".." || b.missingSelection || (b.selected == "" && strings.TrimSpace(b.query) != "") {
+	if !b.open || a.chooseJob.Busy || b.directory.Path == "" || b.address != b.directory.Path || b.selected == ".." || b.missingSelection || (b.selected == "" && strings.TrimSpace(b.query) != "") {
 		return "", false
 	}
 	directory := b.directory.Path
@@ -430,13 +431,13 @@ func (a *App) repositoryBrowserSelection() (string, bool) {
 	return directory, true
 }
 
-func (a *App) repositoryBrowserOpenRequest() (string, uiCommandArgs, bool) {
+func (a *App) repositoryBrowserOpenRequest() (string, cmdexec.Args, bool) {
 	b := a.repoBrowser
 	directory, ok := a.repositoryBrowserSelection()
 	if !ok || b.catalog != nil {
-		return "", uiCommandArgs{}, false
+		return "", cmdexec.Args{}, false
 	}
-	args := uiCommandArgs{Path: directory, ProjectionToken: a.repositoryBrowserToken()}
+	args := cmdexec.Args{Path: directory, ProjectionToken: a.repositoryBrowserToken()}
 	if b.cfg.Host == "" {
 		return "repo.open", args, true
 	}
@@ -447,7 +448,7 @@ func (a *App) repositoryBrowserOpenRequest() (string, uiCommandArgs, bool) {
 	return "repo.ssh.open", args, true
 }
 
-func (a *App) validateRepositoryBrowserOpen(id string, args uiCommandArgs) error {
+func (a *App) validateRepositoryBrowserOpen(id string, args cmdexec.Args) error {
 	command, expected, ready := a.repositoryBrowserOpenRequest()
 	if !ready || command != id || expected.ProjectionToken != args.ProjectionToken || expected.Path != args.Path ||
 		expected.Host != args.Host || expected.User != args.User || expected.Port != args.Port || expected.Adapter != args.Adapter || expected.Git != args.Git || expected.Python != args.Python {
@@ -456,7 +457,7 @@ func (a *App) validateRepositoryBrowserOpen(id string, args uiCommandArgs) error
 	return nil
 }
 
-func (a *App) finishRepositoryBrowserSelection(e *uiCommandExecution, id string, args uiCommandArgs) error {
+func (a *App) finishRepositoryBrowserSelection(e *cmdexec.Execution, id string, args cmdexec.Args) error {
 	if args.ProjectionToken == "" {
 		return nil
 	}

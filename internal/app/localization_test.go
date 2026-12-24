@@ -15,6 +15,7 @@ import (
 	"unicode"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 	"xggit/internal/gitread"
 )
@@ -123,7 +124,7 @@ func TestEnglishNavigationAndRepositoryData(t *testing.T) {
 	}
 	for _, theme := range []string{"", "gitweb"} {
 		a.theme = appTheme(theme)
-		auxiliaryRun(t, a, "navigation.open", uiCommandArgs{})
+		auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
 		tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.paletteView(c) }, 500, 500)
 		tt.SetLocale("en")
 		if !tt.HasText("Repository") && !tt.HasText("History") {

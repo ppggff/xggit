@@ -30,7 +30,7 @@ func (a *App) directoryDerivedCurrent(read *directoryDerivedRead) bool {
 	}
 	v := read.intent
 	p := v.page
-	return p != nil && !a.closing && read.run == a.commandRun() && p.directoryRead == read && p.treeJob.seq == read.generation && read.focus == a.navigationFocus() && a.foregroundPage(v.owner, p) && p.mode == 1 && p.directory != nil && !p.fileOptions.Whole() && !p.directoryReadPaused && !p.filesHidden && !p.detailsHidden && directoryExpanded(p, read.dir) && v.guard.Matches(a.directoryGuard(v, nil)) && read.configuration == a.directoryConfiguration(p)
+	return p != nil && !a.closing && read.run == a.commandRun() && p.directoryRead == read && p.treeJob.Seq == read.generation && read.focus == a.navigationFocus() && a.foregroundPage(v.owner, p) && p.mode == 1 && p.directory != nil && !p.fileOptions.Whole() && !p.directoryReadPaused && !p.filesHidden && !p.detailsHidden && directoryExpanded(p, read.dir) && v.guard.Matches(a.directoryGuard(v, nil)) && read.configuration == a.directoryConfiguration(p)
 }
 func (a *App) installDirectoryDerivedRead(read *directoryDerivedRead, entries []gitread.File, err error) {
 	if read == nil || read.intent == nil {
@@ -38,8 +38,8 @@ func (a *App) installDirectoryDerivedRead(read *directoryDerivedRead, entries []
 	}
 	p := read.intent.page
 	if !a.directoryDerivedCurrent(read) {
-		if p != nil && p.directoryRead == read && p.treeJob.seq == read.generation {
-			p.treeJob.err = ""
+		if p != nil && p.directoryRead == read && p.treeJob.Seq == read.generation {
+			p.treeJob.Err = ""
 			p.directoryLoading = ""
 			p.directoryReadFull = false
 			p.directoryRead = nil
@@ -69,20 +69,20 @@ func (a *App) maintainDirectoryReads() {
 		}
 		for _, p := range pages {
 			if read := p.directoryRead; read != nil && !a.directoryDerivedCurrent(read) {
-				if p.treeJob.seq == read.generation {
-					p.treeJob.stop()
+				if p.treeJob.Seq == read.generation {
+					p.treeJob.Stop()
 					p.directoryLoading = ""
 					p.directoryReadFull = false
 				}
 				p.directoryRead = nil
 			}
-			if a.closing || owner != a.current() || owner.current() != p || p.loadingSnapshot || p.mode != 1 || p.directory == nil || p.fileOptions.Whole() || p.detailJob.busy || p.detail.next.selected || p.restoreUnfinished() || p.filesHidden || p.detailsHidden {
+			if a.closing || owner != a.current() || owner.current() != p || p.loadingSnapshot || p.mode != 1 || p.directory == nil || p.fileOptions.Whole() || p.detailJob.Busy || p.detail.next.selected || p.restoreUnfinished() || p.filesHidden || p.detailsHidden {
 				continue
 			}
-			if p.treeJob.busy {
+			if p.treeJob.Busy {
 				if !p.directoryReadFull && !directoryExpanded(p, p.directoryLoading) {
-					if command := p.treeJob.command; command == nil || directoryOf(command.execution) == nil || !directoryOf(command.execution).retry {
-						p.treeJob.stop()
+					if command := p.treeJob.Command; command == nil || directoryOf(command.Execution) == nil || !directoryOf(command.Execution).retry {
+						p.treeJob.Stop()
 						p.directoryLoading = ""
 						p.directoryRead = nil
 					}
@@ -114,7 +114,7 @@ func (a *App) maintainDirectoryReads() {
 				entries, err := repo.TreeDirectory(ctx, revision, dir)
 				return func() { a.installDirectoryDerivedRead(read, entries, err) }, err
 			})
-			read.generation = p.treeJob.seq
+			read.generation = p.treeJob.Seq
 		}
 	}
 }

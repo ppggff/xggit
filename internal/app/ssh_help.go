@@ -1,5 +1,7 @@
 package app
 
+import "xggit/internal/cmdexec"
+
 import "xggit/internal/cmdkernel"
 
 import "fmt"
@@ -14,13 +16,13 @@ func (a *App) resolveSSHHelp() (*auxiliaryIntent, error) {
 	return &auxiliaryIntent{after: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(panel)}}}, nil
 }
 
-func (a *App) applySSHHelp(e *uiCommandExecution) error {
+func (a *App) applySSHHelp(e *cmdexec.Execution) error {
 	target := auxiliaryOf(e).after
-	if a.closing || !a.ssh.Open || auxiliaryFact.In(target) == nil || auxiliaryFact.In(target).Session != a.sshDialogSession || !e.kernel.CheckContext() {
+	if a.closing || !a.ssh.Open || auxiliaryFact.In(target) == nil || auxiliaryFact.In(target).Session != a.sshDialogSession || !e.Kernel.CheckContext() {
 		return fmt.Errorf("%s", a.tr("SSH 窗口已变化"))
 	}
 	const effect = "ssh.help.opened"
-	if err := e.kernel.RequireEffects(effect); err != nil {
+	if err := e.Kernel.RequireEffects(effect); err != nil {
 		return err
 	}
 	if a.openExternal == nil {
@@ -29,5 +31,5 @@ func (a *App) applySSHHelp(e *uiCommandExecution) error {
 	if err := a.openExternal(sshSetupGuideURL); err != nil {
 		return fmt.Errorf("%s: %w", a.tr("无法打开浏览器"), err)
 	}
-	return e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: effect, After: target}}, a.uiStateToken)
+	return e.Kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: effect, After: target}}, a.uiStateToken)
 }

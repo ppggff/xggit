@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/workspacenav"
 )
 
@@ -17,7 +18,7 @@ func TestMessageNativePoseSnapshotAndOldPressCannotCloseReopenedPanel(t *testing
 	// The panel's contract is the accepted loaded commit snapshot, independent
 	// of later Git reads. A long snapshot exercises the actual native Scroll.
 	p.commit.Message = "Long message\n\n" + strings.Repeat("a long accepted message line\n", 200)
-	themeRun(t, a, "message.open", uiCommandArgs{Target: p.commit.OID})
+	themeRun(t, a, "message.open", cmdexec.Args{Target: p.commit.OID})
 	tt := ui.NewTester(a.commitMessageView, 900, 600)
 	body, ok := tt.Find("提交信息正文")
 	if !ok {
@@ -35,8 +36,8 @@ func TestMessageNativePoseSnapshotAndOldPressCannotCloseReopenedPanel(t *testing
 	}
 	x, y := close.X+close.W/2, close.Y+close.H/2
 	tt.Press(x, y)
-	themeRun(t, a, "panel.close", uiCommandArgs{Panel: "message"})
-	themeRun(t, a, "message.open", uiCommandArgs{Target: p.commit.OID})
+	themeRun(t, a, "panel.close", cmdexec.Args{Panel: "message"})
+	themeRun(t, a, "message.open", cmdexec.Args{Target: p.commit.OID})
 	roots := len(a.commands.order)
 	tt.Frame()
 	tt.Release(x, y)
@@ -72,7 +73,7 @@ func TestPageHeaderTabsAndNarrowMenuUseStablePages(t *testing.T) {
 	}{{"wide", 1100, false}, {"two-fitting-tabs", 500, false}, {"narrow", 185, true}} {
 		t.Run(tc.name, func(t *testing.T) {
 			a, _, wait := readingFixture(t)
-			readRun(t, a, wait, "code.search", uiCommandArgs{Query: uiText("e")})
+			readRun(t, a, wait, "code.search", cmdexec.Args{Query: cmdexec.Text("e")})
 			s := a.current()
 			target := s.current()
 			first := s.pages.At(0)
@@ -107,7 +108,7 @@ func TestPageHeaderTabsAndNarrowMenuUseStablePages(t *testing.T) {
 				if err := tt.Click(a.pageTitle(target)); err != nil {
 					t.Fatal(err)
 				}
-				readRun(t, a, wait, "page.activate", uiCommandArgs{Page: first.id})
+				readRun(t, a, wait, "page.activate", cmdexec.Args{Page: first.id})
 				tt.Frame()
 				roots := len(a.commands.order)
 				if err := tt.ChooseMenuItem(a.pageTitle(target)); err != nil {
@@ -129,7 +130,7 @@ func TestTagNativePoseSameDocumentInstallationAndIndependentSnapshot(t *testing.
 		t.Fatal(err)
 	}
 	s.refs = refs
-	readRun(t, a, wait, "tag.open", uiCommandArgs{Target: "refs/tags/long-info"})
+	readRun(t, a, wait, "tag.open", cmdexec.Args{Target: "refs/tags/long-info"})
 	p := s.current()
 	tt := ui.NewTester(func(c *ui.Context) { a.tagView(c, s, p) }, 700, 350)
 	tt.Scroll(670, 200, 0, 900)
@@ -161,7 +162,7 @@ func TestTagNativePoseSameDocumentInstallationAndIndependentSnapshot(t *testing.
 	q := fileSelectionQueue(b)
 	dest.awaitRestore(&saved)
 	b.readRestoredPage(owner, dest)
-	for dest.historyJob.busy {
+	for dest.historyJob.Busy {
 		fileSelectionApply(t, q)
 	}
 	ui.NewTester(func(c *ui.Context) { b.tagView(c, owner, dest) }, 700, 350).Frame()
@@ -180,7 +181,7 @@ func TestTagNativeSaveFailureRetainsActualPoseAndOldDurableSnapshot(t *testing.T
 		t.Fatal(err)
 	}
 	s.refs = refs
-	readRun(t, a, wait, "tag.open", uiCommandArgs{Target: "refs/tags/saved-info"})
+	readRun(t, a, wait, "tag.open", cmdexec.Args{Target: "refs/tags/saved-info"})
 	p := s.current()
 	ensureUndoStorage(t, a)
 	tt := ui.NewTester(func(c *ui.Context) { a.tagView(c, s, p) }, 700, 350)
@@ -240,7 +241,7 @@ func TestTagNativeSaveFailureRetainsActualPoseAndOldDurableSnapshot(t *testing.T
 }
 func TestPageHeaderOldClosePressCannotAcquireAnotherPage(t *testing.T) {
 	a, _, wait := readingFixture(t)
-	readRun(t, a, wait, "code.search", uiCommandArgs{Query: uiText("e")})
+	readRun(t, a, wait, "code.search", cmdexec.Args{Query: cmdexec.Text("e")})
 	s := a.current()
 	original := s.current()
 	tt := ui.NewTester(func(c *ui.Context) { a.pageHeaderView(c, s) }, 1100, 100)
@@ -250,7 +251,7 @@ func TestPageHeaderOldClosePressCannotAcquireAnotherPage(t *testing.T) {
 	}
 	x, y := close.X+close.W/2, close.Y+close.H/2
 	tt.Press(x, y)
-	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: s.pages.At(0).id})
+	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: s.pages.At(0).id})
 	roots, pages := len(a.commands.order), s.pages.Len()
 	tt.Frame()
 	tt.Release(x, y)
@@ -261,11 +262,11 @@ func TestPageHeaderOldClosePressCannotAcquireAnotherPage(t *testing.T) {
 
 func TestPageHeaderTabPressCannotAcquireRebuiltSameIDPage(t *testing.T) {
 	a, _, wait := readingFixture(t)
-	readRun(t, a, wait, "code.search", uiCommandArgs{Query: uiText("e")})
+	readRun(t, a, wait, "code.search", cmdexec.Args{Query: cmdexec.Text("e")})
 	s := a.current()
 	target := s.current()
 	main := s.pages.At(0)
-	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: main.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: main.id})
 	ensureUndoStorage(t, a)
 	tt := ui.NewTester(func(c *ui.Context) { a.pageHeaderView(c, s) }, 1100, 100)
 	tt.Frame()
@@ -278,8 +279,8 @@ func TestPageHeaderTabPressCannotAcquireRebuiltSameIDPage(t *testing.T) {
 	if s.current() != main {
 		t.Fatal("fixture tab activated before release")
 	}
-	readRun(t, a, wait, "page.close", uiCommandArgs{Page: target.id})
-	readRun(t, a, wait, "history.undo", uiCommandArgs{})
+	readRun(t, a, wait, "page.close", cmdexec.Args{Page: target.id})
+	readRun(t, a, wait, "history.undo", cmdexec.Args{})
 	var rebuilt *page
 	for _, p := range s.pages.All() {
 		if p.id == target.id {
@@ -290,7 +291,7 @@ func TestPageHeaderTabPressCannotAcquireRebuiltSameIDPage(t *testing.T) {
 		t.Fatal("Undo did not restore target")
 	}
 	if s.current() != main {
-		readRun(t, a, wait, "page.activate", uiCommandArgs{Page: main.id})
+		readRun(t, a, wait, "page.activate", cmdexec.Args{Page: main.id})
 	}
 	if rebuilt == target || rebuilt.commandInstance == target.commandInstance || rebuilt.title != target.title {
 		t.Fatalf("replacement fixture samePointer=%v instance=%d/%d title=%q/%q", rebuilt == target, rebuilt.commandInstance, target.commandInstance, rebuilt.title, target.title)

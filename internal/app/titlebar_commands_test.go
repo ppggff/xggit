@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"testing"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/titlebar"
 )
@@ -56,7 +57,7 @@ func TestTitlebarSettingsPublishSavedValuesAndKeepDraftsDetached(t *testing.T) {
 	if !bytes.Equal(stored, after) {
 		t.Fatal("no-op wrote settings")
 	}
-	if err = a.applyAuxiliary(&uiCommandExecution{result: UICommandResult{CommandID: "toolbar.configure"}}); err == nil {
+	if err = a.applyAuxiliary(&cmdexec.Execution{Result: cmdexec.Result{CommandID: "toolbar.configure"}}); err == nil {
 		t.Fatal("missing settings contract accepted")
 	}
 
@@ -65,7 +66,7 @@ func TestTitlebarSettingsPublishSavedValuesAndKeepDraftsDetached(t *testing.T) {
 func TestTitlebarPreparedSettingsCannotReplaceNewPreferences(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	enabled := false
-	v, err := a.resolveTitlebarSettings("activity.configure", uiCommandArgs{Enabled: &enabled})
+	v, err := a.resolveTitlebarSettings("activity.configure", cmdexec.Args{Enabled: &enabled})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,15 +74,15 @@ func TestTitlebarPreparedSettingsCannotReplaceNewPreferences(t *testing.T) {
 	if v.titlebar.after.Motion {
 		t.Fatal("preparation borrowed caller boolean")
 	}
-	e, err := a.newAuxiliaryExecution(UICommandResult{RequestID: "prepared-titlebar", CommandID: "activity.configure"}, v)
+	e, err := a.newAuxiliaryExecution(cmdexec.Result{RequestID: "prepared-titlebar", CommandID: "activity.configure"}, v)
 	if err != nil {
 		t.Fatal(err)
 	}
 	a.prefs.FontSize++
-	if err = a.applyAuxiliary(e); err == nil || a.prefs.ActivityMotionDisabled || len(e.kernel.Result.Receipts) != 0 {
+	if err = a.applyAuxiliary(e); err == nil || a.prefs.ActivityMotionDisabled || len(e.Kernel.Result.Receipts) != 0 {
 		t.Fatal("old prepared preferences replaced newer value")
 	}
-	e.kernel.Cancel("fixture_done", "done")
+	e.Kernel.Cancel("fixture_done", "done")
 	if v.titlebar != nil {
 		t.Fatal("terminal retained whole writable preferences")
 	}

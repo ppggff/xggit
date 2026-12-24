@@ -12,6 +12,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/buildinfo"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/selfupdate"
@@ -57,7 +58,7 @@ func TestActivitySettingsAndPanelRestoreWithoutReplay(t *testing.T) {
 	b.load()
 	b.resume = &workspaceRuntime{panels: &saved.Panels}
 	b.restorePanels()
-	if !b.activity.open || !b.prefs.ActivityMotionDisabled || !*b.settingsDraft.ActivityMotion || len(b.commands.order) != 0 || b.activity.view.Metrics().HasClock || b.updates.job.busy {
+	if !b.activity.open || !b.prefs.ActivityMotionDisabled || !*b.settingsDraft.ActivityMotion || len(b.commands.order) != 0 || b.activity.view.Metrics().HasClock || b.updates.job.Busy {
 		t.Fatal("restore replayed an action or applied a draft")
 	}
 	if !readingSettings(b.prefs, readingPrefs{}).ActivityMotionDisabled {
@@ -84,17 +85,17 @@ func prefPathDir() string { return strings.TrimSuffix(prefPath(), "/settings.jso
 
 func TestActivityUsesRuntimeJobsAndManualUpdateOnly(t *testing.T) {
 	a, s, p := operationFixture(t)
-	a.diagnostic.job.busy = true
-	a.diagnostic.liveJob.busy = true
+	a.diagnostic.job.Busy = true
+	a.diagnostic.liveJob.Busy = true
 	if v := a.activityUIState(); v.Mode != "idle" || len(v.Jobs) != 0 {
 		t.Fatal(v)
 	}
-	p.fileJob.busy = true
-	p.fileJob.seq = 4
-	s.moduleJob.busy = true
+	p.fileJob.Busy = true
+	p.fileJob.Seq = 4
+	s.moduleJob.Busy = true
 	q := newPage(s.repo, "Other page", "blame")
 	s.pages.Append(q)
-	q.historyJob.busy = true
+	q.historyJob.Busy = true
 	seedUpdateOffer(t, a, updateexec.Summary{Version: "99.1.0"})
 	v := a.UIState()
 	if v.Activity.Mode != "tasks" || !v.Activity.UpdateAvailable || len(v.Activity.Jobs) != 3 {
@@ -105,14 +106,14 @@ func TestActivityUsesRuntimeJobsAndManualUpdateOnly(t *testing.T) {
 			t.Fatal("query advances animation")
 		}
 	}
-	if done, _ := a.updates.checkControl.Progress(); a.updates.job.busy || a.updates.installing || done != 0 {
+	if done, _ := a.updates.checkControl.Progress(); a.updates.job.Busy || a.updates.installing || done != 0 {
 		t.Fatal("query starts download")
 	}
-	a.updates.job.busy = true
+	a.updates.job.Busy = true
 	if next := a.activityUIState(); next.Mode != "tasks" || len(next.Jobs) != len(v.Activity.Jobs) {
 		t.Fatal("update row duplicated as a generic task", next)
 	}
-	a.updates.job.busy = false
+	a.updates.job.Busy = false
 	a.updates.transaction.Phase = "installed"
 	a.updates.transaction.Version = buildinfo.Version
 	if a.activityHasUpdate() {
@@ -125,14 +126,14 @@ func TestActivityDirectCancelTargetsBackgroundPageAndRejectsStale(t *testing.T) 
 	q := newPage(s.repo, "Other", "history")
 	s.pages.Append(q)
 	s.pages.SelectAt(1)
-	p.fileJob = job{busy: true, seq: 4}
-	q.fileJob = job{busy: true, seq: 9}
+	p.fileJob = cmdexec.Slot{Busy: true, Seq: 4}
+	q.fileJob = cmdexec.Slot{Busy: true, Seq: 9}
 	a.activity.open = true
 	jobs := a.activityJobs()
 	if len(jobs) != 2 || jobs[0].Cancel == nil || jobs[1].Cancel == nil {
 		t.Fatal(jobs)
 	}
-	var args uiCommandArgs
+	var args cmdexec.Args
 	if err := json.Unmarshal(jobs[0].Cancel.Arguments, &args); err != nil || args.Page != p.id || args.Generation != "4" {
 		t.Fatal("background cancel lacks exact owner", args, err)
 	}
@@ -147,19 +148,19 @@ func TestActivityDirectCancelTargetsBackgroundPageAndRejectsStale(t *testing.T) 
 		t.Fatal(err)
 	}
 	last, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
-	if p.fileJob.busy || !q.fileJob.busy || !a.activity.open || s.current() != q || last.CommandID != "task.cancel" || last.Status != "completed" || taskFact.In(last.Receipts[0].Effects[0].After).Owner != p.id {
+	if p.fileJob.Busy || !q.fileJob.Busy || !a.activity.open || s.current() != q || last.CommandID != "task.cancel" || last.Status != "completed" || taskFact.In(last.Receipts[0].Effects[0].After).Owner != p.id {
 		t.Fatal("row canceled foreground instead of captured background task", last)
 	}
-	p.fileJob = job{busy: true, seq: 5}
+	p.fileJob = cmdexec.Slot{Busy: true, Seq: 5}
 	count := len(a.commands.order)
 	a.cancelTaskFromUI(jobs[0].Cancel)
-	if len(a.commands.order) != count || a.error != "任务已变化，请重新查询" || !p.fileJob.busy || !q.fileJob.busy {
+	if len(a.commands.order) != count || a.error != "任务已变化，请重新查询" || !p.fileJob.Busy || !q.fileJob.Busy {
 		t.Fatal("stale row canceled replacement", a.error)
 	}
 	// Queries return detached DTOs and don't operate on the tasks.
 	next := a.activityJobs()
 	next[0].Cancel.Arguments[0] = ' '
-	var valid uiCommandArgs
+	var valid cmdexec.Args
 	if err := json.Unmarshal(a.activityJobs()[0].Cancel.Arguments, &valid); err != nil || valid.Generation != "5" {
 		t.Fatal("query aliases model", err)
 	}
@@ -173,8 +174,8 @@ func TestRepositoryReadCancelBannerAndActivityRestore(t *testing.T) {
 			defer a.resume.store.Close()
 			p.draft = p.draft.WithText("unsubmitted")
 			p.currentPath = "README.md"
-			a.openJob = job{busy: true, seq: 6}
-			p.fileJob = job{busy: true, seq: 7}
+			a.openJob = cmdexec.Slot{Busy: true, Seq: 6}
+			p.fileJob = cmdexec.Slot{Busy: true, Seq: 7}
 			a.activity.open = surface == "activity"
 			settings := cmdkernel.Key(a.prefs)
 			tt := ui.NewTester(func(c *ui.Context) {
@@ -192,7 +193,7 @@ func TestRepositoryReadCancelBannerAndActivityRestore(t *testing.T) {
 				t.Fatal(err)
 			}
 			last, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
-			if a.openJob.busy || !p.fileJob.busy || p.draft.Text() != "unsubmitted" || p.currentPath != "README.md" || cmdkernel.Key(a.prefs) != settings || last.CommandID != "task.cancel" || last.Status != "completed" {
+			if a.openJob.Busy || !p.fileJob.Busy || p.draft.Text() != "unsubmitted" || p.currentPath != "README.md" || cmdkernel.Key(a.prefs) != settings || last.CommandID != "task.cancel" || last.Status != "completed" {
 				t.Fatal("cancel lost unrelated task, draft or setting", last)
 			}
 			if surface == "banner" && tt.HasText("正在读取仓库…") || surface == "activity" && tt.HasText(label) {
@@ -220,7 +221,7 @@ func TestDirectReadCancelControlsCompactAndLocalized(t *testing.T) {
 		for _, width := range []int{240, 480} {
 			a, _, _ := operationFixture(t)
 			a.prefs.Language = locale
-			a.openJob = job{busy: true, seq: 2}
+			a.openJob = cmdexec.Slot{Busy: true, Seq: 2}
 			for _, surface := range []string{"banner", "activity"} {
 				tt := ui.NewTester(func(c *ui.Context) {
 					if surface == "banner" {
@@ -266,7 +267,7 @@ func TestRepositoryReadCancelDuringStartupKeepsPendingReading(t *testing.T) {
 	a.pendingRestores = map[string]savedSession{first.Path: first, second.Path: second}
 	a.openQueue = []string{second.Path}
 	a.prefs.ActiveRepo = first.Path
-	a.openJob = job{busy: true, seq: 3}
+	a.openJob = cmdexec.Slot{Busy: true, Seq: 3}
 	tt := ui.NewTester(a.shellView, 420, 260)
 	if err := tt.Click("取消"); err != nil {
 		t.Fatal(err)
@@ -279,7 +280,7 @@ func TestRepositoryReadCancelDuringStartupKeepsPendingReading(t *testing.T) {
 	if err = json.Unmarshal(data, &saved); err != nil {
 		t.Fatal(err)
 	}
-	if a.openJob.busy || len(a.openQueue) != 0 || !reflect.DeepEqual(saved.Sessions, a.restore) || saved.ActiveRepo != first.Path {
+	if a.openJob.Busy || len(a.openQueue) != 0 || !reflect.DeepEqual(saved.Sessions, a.restore) || saved.ActiveRepo != first.Path {
 		t.Fatal("startup cancellation lost unread saved pages or continued queue")
 	}
 }
@@ -297,7 +298,7 @@ func TestActivityPaintOnlyAnimationAndReducedMotion(t *testing.T) {
 	if a.activity.view.Metrics().Phase != phase || builds != count {
 		t.Fatal("settled idle title bar scheduled work")
 	}
-	a.updates.job.busy = true
+	a.updates.job.Busy = true
 	tt.Frame()
 	before := a.UIState().Token
 	count = builds
@@ -306,7 +307,7 @@ func TestActivityPaintOnlyAnimationAndReducedMotion(t *testing.T) {
 	if a.activity.view.Metrics().Phase <= phase || builds != count || a.UIState().Token != before {
 		t.Fatal("animation rebuilt UI or changed semantic state", builds, count, a.activity.view.Metrics().Phase, phase)
 	}
-	a.updates.job.busy = false
+	a.updates.job.Busy = false
 	tt.Frame()
 	for range 20 {
 		tt.Advance(80 * time.Millisecond)
@@ -316,7 +317,7 @@ func TestActivityPaintOnlyAnimationAndReducedMotion(t *testing.T) {
 	if a.activity.view.Metrics().Phase != phase {
 		t.Fatal("activity motion did not settle")
 	}
-	a.updates.job.busy = true
+	a.updates.job.Busy = true
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 	settleKeyboard(tt)
 	phase = a.activity.view.Metrics().Phase
@@ -350,7 +351,7 @@ func TestActivityRecentsUseStableCommandsAndSourceIsolation(t *testing.T) {
 	p.kind = "revision"
 	p.query = gitread.Query{Tips: []string{strings.Repeat("a", 40)}, Kind: "提交"}
 	// A reused empty result is loaded, rather than an unstarted placeholder.
-	p.historyJob.completed = true
+	p.historyJob.Completed = true
 	rememberRecentPage(t, a, p)
 	items := a.activityRecents()
 	if items[0].Command != "navigation.recent.open" || items[0].Disabled != "" {
@@ -509,7 +510,7 @@ func TestActivityPanelHasSemanticIconsAndRecentDetails(t *testing.T) {
 	p.query.Tips = []string{strings.Repeat("a", 40)}
 	p.sourceRev = p.query.Tips[0]
 	rememberRecentPage(t, a, p)
-	p.fileJob.busy = true
+	p.fileJob.Busy = true
 	v := a.activityUIState()
 	if len(v.Jobs) != 1 || appIcons[v.Jobs[0].Icon] == nil {
 		t.Fatal(v.Jobs)
@@ -517,7 +518,7 @@ func TestActivityPanelHasSemanticIconsAndRecentDetails(t *testing.T) {
 	if len(v.Recent) != 1 || v.Recent[0].PageKind != "blame" || v.Recent[0].Icon != "blame" || !strings.Contains(v.Recent[0].Summary, a.short(p.query.Tips[0])) {
 		t.Fatal(v.Recent)
 	}
-	s.workJob.busy = true
+	s.workJob.Busy = true
 	a.activity.open = true
 	tt := ui.NewTester(func(c *ui.Context) { a.titleBarView(c, 900) }, 900, 500)
 	settleKeyboard(tt)

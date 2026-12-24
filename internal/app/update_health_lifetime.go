@@ -24,7 +24,7 @@ type updateHealthLifetime struct {
 }
 
 func (a *App) finishWorkspaceStartup() {
-	if a.closing || a.openJob.busy || len(a.openQueue) > 0 {
+	if a.closing || a.openJob.Busy || len(a.openQueue) > 0 {
 		return
 	}
 	a.restorePanels()
@@ -33,7 +33,7 @@ func (a *App) finishWorkspaceStartup() {
 
 func (a *App) startUpdateHealth() {
 	u := &a.updates
-	if a.closing || u.healthChecked || u.job.busy || u.manager == nil || a.resume == nil || a.resume.blocked || a.resume.store == nil || a.resume.panels != nil || a.openJob.busy || len(a.openQueue) > 0 || a.win == nil && a.uiPost == nil {
+	if a.closing || u.healthChecked || u.job.Busy || u.manager == nil || a.resume == nil || a.resume.blocked || a.resume.store == nil || a.resume.panels != nil || a.openJob.Busy || len(a.openQueue) > 0 || a.win == nil && a.uiPost == nil {
 		return
 	}
 	u.healthChecked = true

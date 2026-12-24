@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/diagnostic"
 )
 
@@ -18,8 +19,8 @@ func diagnosticLifetimeFixture(t *testing.T) (*App, *diagnostic.Store, chan func
 	q := fileSelectionQueue(a)
 	t.Cleanup(func() {
 		a.releaseDiagnosticLifetime()
-		a.diagnostic.job.stop()
-		a.diagnostic.liveJob.stop()
+		a.diagnostic.job.Stop()
+		a.diagnostic.liveJob.Stop()
 		store.Close(context.Background())
 		diagnostic.Default = prior
 	})
@@ -50,7 +51,7 @@ func TestDiagnosticSceneReadInstallsSavedIdentityWithoutUserExecution(t *testing
 	before := a.diagnosticConsoleState()
 	roots, records, memory := len(a.commands.executions), a.actions.Snapshot(), store.Snapshot()
 	a.startDiagnosticSceneRead()
-	if !a.diagnostic.job.busy || a.diagnostic.job.command != nil || a.diagnostic.job.binding != nil || a.diagnostic.lifetime == nil {
+	if !a.diagnostic.job.Busy || a.diagnostic.job.Command != nil || a.diagnostic.job.Binding != nil || a.diagnostic.lifetime == nil {
 		t.Fatal("scene read borrowed a user execution or failed to own lifecycle")
 	}
 	awaitDiagnosticOwner(t, q)()
@@ -59,7 +60,7 @@ func TestDiagnosticSceneReadInstallsSavedIdentityWithoutUserExecution(t *testing
 	}
 	// A state query is never the trigger for IO or another user root.
 	a.UIState()
-	if a.diagnostic.job.busy || a.diagnostic.liveJob.busy || len(a.commands.executions) != roots {
+	if a.diagnostic.job.Busy || a.diagnostic.liveJob.Busy || len(a.commands.executions) != roots {
 		t.Fatal("query restarted reading")
 	}
 }
@@ -73,7 +74,7 @@ func TestDiagnosticDerivedPulseLateResultsCannotCrossScopeOrStore(t *testing.T) 
 			life := a.ownDiagnosticLifetime(store, a.diagnostic.consoleEpoch)
 			before, roots := diagnosticSliceIdentity(a.diagnostic.entries), len(a.commands.executions)
 			a.pulseDiagnosticLifetime(life, time.Now())
-			if a.diagnostic.liveJob.command != nil || a.diagnostic.liveJob.binding != nil {
+			if a.diagnostic.liveJob.Command != nil || a.diagnostic.liveJob.Binding != nil {
 				t.Fatal("derived resource created a command or borrowed Git")
 			}
 			late := awaitDiagnosticOwner(t, q)
@@ -91,7 +92,7 @@ func TestDiagnosticDerivedPulseLateResultsCannotCrossScopeOrStore(t *testing.T) 
 				store.Configure(config)
 			case "exit":
 				a.cancelUICommands()
-				a.diagnostic.liveJob.stop()
+				a.diagnostic.liveJob.Stop()
 				a.closing = true
 			}
 			late()
@@ -100,7 +101,7 @@ func TestDiagnosticDerivedPulseLateResultsCannotCrossScopeOrStore(t *testing.T) 
 			}
 			// The same lifetime fence also rejects a queued old timer callback.
 			a.pulseDiagnosticLifetime(life, time.Now().Add(time.Minute))
-			if mode != "configuration" && a.diagnostic.liveJob.busy {
+			if mode != "configuration" && a.diagnostic.liveJob.Busy {
 				t.Fatal("obsolete lifetime started another read")
 			}
 			if mode == "close" || mode == "new-console" || mode == "exit" {
@@ -157,13 +158,13 @@ func TestDiagnosticPublicReadUsesFormalContractAndOptionalFence(t *testing.T) {
 		t.Fatal("optional fence changed argument-free application launch")
 	}
 	a.executeNavigator(navCandidate{Kind: "command", Command: definition.ID})
-	if a.commands.panel.open || !a.diagnostic.open || !a.diagnostic.job.busy {
+	if a.commands.panel.open || !a.diagnostic.open || !a.diagnostic.job.Busy {
 		t.Fatal("navigator did not share formal application command")
 	}
 	awaitDiagnosticOwner(t, q)()
 	var request string
 	for id, execution := range a.commands.executions {
-		if execution.result.CommandID == "diagnostics.open" {
+		if execution.Result.CommandID == "diagnostics.open" {
 			request = id
 		}
 	}
@@ -172,11 +173,11 @@ func TestDiagnosticPublicReadUsesFormalContractAndOptionalFence(t *testing.T) {
 		t.Fatal("public read lacked actual snapshot fact or retained authority", result.Status, result.Error)
 	}
 	before := a.diagnosticConsoleState()
-	if rejected := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.refresh", `{"projectionToken":"stale"}`)); rejected.Status != "rejected" || a.diagnosticConsoleState() != before || a.diagnostic.job.busy {
+	if rejected := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.refresh", `{"projectionToken":"stale"}`)); rejected.Status != "rejected" || a.diagnosticConsoleState() != before || a.diagnostic.job.Busy {
 		t.Fatal("stale refresh started IO")
 	}
 
-	if err := a.applyAuxiliary(&uiCommandExecution{result: UICommandResult{CommandID: "operations.diagnostics"}}); err == nil {
+	if err := a.applyAuxiliary(&cmdexec.Execution{Result: cmdexec.Result{CommandID: "operations.diagnostics"}}); err == nil {
 		t.Fatal("missing operation-linked read contract accepted")
 	}
 }

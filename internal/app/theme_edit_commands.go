@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/themeedit"
 )
@@ -51,10 +52,10 @@ func (a *App) themeEditDisabled(id string) string {
 	if themeedit.RequiresEditor(id) && !a.themeEditor.Open {
 		return "请先打开主题编辑器"
 	}
-	if a.chooseJob.busy && id != "theme.cancel" {
+	if a.chooseJob.Busy && id != "theme.cancel" {
 		return "请等待文件选择结束，或先取消"
 	}
-	if a.git.job.busy && a.git.mode == "settings" && (id == "theme.editor" || id == "theme.duplicate") {
+	if a.git.job.Busy && a.git.mode == "settings" && (id == "theme.editor" || id == "theme.duplicate") {
 		return "请等待设置探测完成"
 	}
 	return ""
@@ -97,10 +98,10 @@ func (a *App) themeEditKey() string {
 		Run, Prefs     string
 		Choose, Import uint64
 		Choosing       bool
-	}{a.themeEditFact(), a.commandRun(), cmdkernel.Key(a.prefs), a.chooseJob.seq, a.themeImportJob, a.chooseJob.busy})
+	}{a.themeEditFact(), a.commandRun(), cmdkernel.Key(a.prefs), a.chooseJob.Seq, a.themeImportJob, a.chooseJob.Busy})
 }
 
-func (a *App) resolveThemeEdit(id string, args uiCommandArgs) (*auxiliaryIntent, error) {
+func (a *App) resolveThemeEdit(id string, args cmdexec.Args) (*auxiliaryIntent, error) {
 	if reason := a.themeEditDisabled(id); reason != "" {
 		return nil, fmt.Errorf("%s", reason)
 	}
@@ -156,8 +157,8 @@ func (a *App) resolveThemeEdit(id string, args uiCommandArgs) (*auxiliaryIntent,
 	return &auxiliaryIntent{before: cmdkernel.Target{Facts: cmdkernel.Facts{themeFact.Of(&v.before)}}, after: cmdkernel.Target{Facts: cmdkernel.Facts{themeFact.Of(&v.after)}}, themeEdit: v}, nil
 }
 
-func (a *App) applyThemeEdit(e *uiCommandExecution, v *themeEditIntent) error {
-	if a.closing || !e.kernel.Running() || a.themeEditKey() != v.key {
+func (a *App) applyThemeEdit(e *cmdexec.Execution, v *themeEditIntent) error {
+	if a.closing || !e.Kernel.Running() || a.themeEditKey() != v.key {
 		return fmt.Errorf("主题编辑会话已变化，请重新查询")
 	}
 	if v.stored != nil {
@@ -166,7 +167,7 @@ func (a *App) applyThemeEdit(e *uiCommandExecution, v *themeEditIntent) error {
 		}
 	}
 	if v.before != v.after {
-		if err := e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: "theme.state.applied", Before: cmdkernel.Target{Facts: cmdkernel.Facts{themeFact.Of(&v.before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{themeFact.Of(&v.after)}}}}, func() cmdkernel.StateToken {
+		if err := e.Kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: "theme.state.applied", Before: cmdkernel.Target{Facts: cmdkernel.Facts{themeFact.Of(&v.before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{themeFact.Of(&v.after)}}}}, func() cmdkernel.StateToken {
 			if v.stored != nil {
 				a.prefs = *v.stored
 			}
@@ -191,8 +192,8 @@ func (a *App) applyThemeEdit(e *uiCommandExecution, v *themeEditIntent) error {
 			return err
 		}
 	}
-	if v.plan.NewSession && a.chooseJob.busy && a.chooseJob.seq == v.importGeneration {
-		a.chooseJob.stop()
+	if v.plan.NewSession && a.chooseJob.Busy && a.chooseJob.Seq == v.importGeneration {
+		a.chooseJob.Stop()
 	}
 	a.refreshTheme() // Render-derived palette; the model swap and disk write have settled.
 	return nil

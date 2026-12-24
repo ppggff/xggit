@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/buildinfo"
+	"xggit/internal/cmdexec"
 	"xggit/internal/workspacenav"
 )
 
@@ -59,16 +60,16 @@ func TestActivityOrdinaryBrowsingPersistsWithoutRefreshOrRestoreReplay(t *testin
 	a.prefs.NavigatorRecent = nil
 	a.prefs.Recent = map[string][]Bookmark{}
 	// Ordinary table selection, including reselecting the initially loaded row.
-	readRun(t, a, wait, "history.select", uiCommandArgs{Mode: "replace", Page: p.id, Commits: []string{p.commit.OID}})
+	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Page: p.id, Commits: []string{p.commit.OID}})
 	if len(a.prefs.NavigatorRecent) != 1 || a.prefs.NavigatorRecent[0].Kind != "commit" {
 		t.Fatal("table selection not recorded")
 	}
-	readRun(t, a, wait, "file.blame", uiCommandArgs{Revision: p.commit.OID, Path: "README.md"})
+	readRun(t, a, wait, "file.blame", cmdexec.Args{Revision: p.commit.OID, Path: "README.md"})
 	if a.prefs.NavigatorRecent[0].PageKind != "blame" {
 		t.Fatal("ordinary blame entry not recorded", a.prefs.NavigatorRecent)
 	}
 	saved, _ := json.Marshal(a.prefs.NavigatorRecent)
-	readRun(t, a, wait, "page.refresh", uiCommandArgs{})
+	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
 	after, _ := json.Marshal(a.prefs.NavigatorRecent)
 	if string(saved) != string(after) {
 		t.Fatal("refresh changed MRU")
@@ -89,12 +90,12 @@ func TestActivityLegacyVisitsAndComparisonDoNotDisappear(t *testing.T) {
 	if v := a.activityRecents(); len(v) != 1 || v[0].Kind != "commit" {
 		t.Fatal("legacy ordinary visits hidden", v)
 	}
-	readRun(t, a, wait, "history.search", uiCommandArgs{Query: uiText(""), Kind: "message"})
+	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text(""), Kind: "message"})
 	if len(p.commits) != 2 {
 		t.Fatal("comparison fixture needs two actual commits")
 	}
-	readRun(t, a, wait, "history.select", uiCommandArgs{Page: p.id, Mode: "replace", Commits: []string{p.commits[0].OID, p.commits[1].OID}})
-	readRun(t, a, wait, "comparison.pin", uiCommandArgs{})
+	readRun(t, a, wait, "history.select", cmdexec.Args{Page: p.id, Mode: "replace", Commits: []string{p.commits[0].OID, p.commits[1].OID}})
+	readRun(t, a, wait, "comparison.pin", cmdexec.Args{})
 	p = s.current()
 	if len(a.prefs.NavigatorRecent) == 0 || a.prefs.NavigatorRecent[0].PageKind != "compare" || a.prefs.NavigatorRecent[0].PageTarget.Comparison.New != p.comparison.New {
 		t.Fatal("comparison identity lost")
@@ -111,13 +112,13 @@ func TestActivityRevisionRefreshDoesNotReorderRecent(t *testing.T) {
 	a, origin, wait := readingFixture(t)
 	recentHistoryFixture(t, a, "revision")
 	target := a.UIState().Repositories[0].RecentPages[0].ID
-	readRun(t, a, wait, "navigation.recent.open", uiCommandArgs{Target: target})
+	readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: target})
 	if a.current().current().kind != "revision" {
 		t.Fatal("revision fixture did not open")
 	}
 	a.rememberNavigator(navCandidate{Kind: "commit", Target: origin.commit.OID, Title: origin.commit.Subject(), Common: origin.repo.Common, Worktree: origin.repo.Path})
 	before, _ := json.Marshal(a.prefs.NavigatorRecent)
-	readRun(t, a, wait, "page.refresh", uiCommandArgs{})
+	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
 	after, _ := json.Marshal(a.prefs.NavigatorRecent)
 	if string(before) != string(after) {
 		t.Fatal("explicit refresh reordered recent targets")

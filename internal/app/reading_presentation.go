@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/filebodyview"
 	"xggit/internal/gitread"
@@ -57,7 +58,7 @@ func readingPresentationCommand(id string) bool {
 	}
 	return false
 }
-func globalReadingPresentation(id string, args uiCommandArgs) bool {
+func globalReadingPresentation(id string, args cmdexec.Args) bool {
 	return id == "layout.resize" && !sharedLayoutPanel(args.Panel) || id == "editor.configure" && args.Scope == "defaults" || id == "layout.panel" && args.Panel == "sidebar"
 }
 func textPresentation(kind, field, value string) presentationSummary {
@@ -79,7 +80,7 @@ func markdownPresentation(p *page) presentationSummary {
 
 // Validation and planning are pure. The swap runs only inside kernel.commit;
 // prefs are persisted outside that swap before publishing a successful change.
-func (a *App) readingPresentationPlan(id string, args uiCommandArgs, p *page) (before, after presentationSummary, swap func(), stored *prefs, err error) {
+func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (before, after presentationSummary, swap func(), stored *prefs, err error) {
 	swap = func() {}
 	fail := func(message string) (presentationSummary, presentationSummary, func(), *prefs, error) {
 		return before, after, swap, nil, fmt.Errorf("%s", message)
@@ -472,7 +473,7 @@ func (a *App) readingPresentationPlan(id string, args uiCommandArgs, p *page) (b
 			}
 		}
 	case "image.zoom":
-		if !p.hasImage() || p.preview != 2 || p.fileJob.busy || p.detailJob.busy || p.historyJob.busy {
+		if !p.hasImage() || p.preview != 2 || p.fileJob.Busy || p.detailJob.Busy || p.historyJob.Busy {
 			return fail("请先打开图片预览")
 		}
 		before = presentationSummary{Kind: "image", Path: p.currentPath, Revision: p.sourceRev, Zoom: p.zoom, ImageFit: p.imageFit}
@@ -515,7 +516,7 @@ func (a *App) readingPresentationPlan(id string, args uiCommandArgs, p *page) (b
 		}
 		swap = func() { p.zoom, p.imageFit = after.Zoom, after.ImageFit }
 	case "markdown.toc":
-		if p.preview != 2 || p.toc == nil || p.md == nil || !strings.EqualFold(filepath.Ext(p.currentPath), ".md") || p.fileJob.busy || p.detailJob.busy || p.historyJob.busy {
+		if p.preview != 2 || p.toc == nil || p.md == nil || !strings.EqualFold(filepath.Ext(p.currentPath), ".md") || p.fileJob.Busy || p.detailJob.Busy || p.historyJob.Busy {
 			return fail("请先打开 Markdown 预览")
 		}
 		if args.Visible == nil && args.Query == nil && args.Target == "" {
@@ -551,7 +552,7 @@ func (a *App) readingPresentationPlan(id string, args uiCommandArgs, p *page) (b
 		}
 		swap = func() { p.toc.open = after.Visible; p.toc.filter = filter; p.toc.target = target }
 	case "diff.navigate":
-		if !p.hasDiff() || p.preview != 0 || p.fileJob.busy || p.detailJob.busy || p.historyJob.busy {
+		if !p.hasDiff() || p.preview != 0 || p.fileJob.Busy || p.detailJob.Busy || p.historyJob.Busy {
 			return fail("请先打开文本 Diff")
 		}
 		pose := p.fileBodyReadingValue()
@@ -579,7 +580,7 @@ func (a *App) readingPresentationPlan(id string, args uiCommandArgs, p *page) (b
 	}
 	return
 }
-func (a *App) searchInputPlan(p *page, args uiCommandArgs) (before, after presentationSummary, swap func(), stored *prefs, err error) {
+func (a *App) searchInputPlan(p *page, args cmdexec.Args) (before, after presentationSummary, swap func(), stored *prefs, err error) {
 	swap = func() {}
 	if !hasHistory(p) && p.kind != "search" {
 		err = fmt.Errorf("当前页面没有搜索输入")
@@ -754,7 +755,7 @@ func (a *App) searchInputPlan(p *page, args uiCommandArgs) (before, after presen
 	}
 	return
 }
-func (a *App) applyReadingPresentation(e *uiCommandExecution, v *readLifecycleIntent) error {
+func (a *App) applyReadingPresentation(e *cmdexec.Execution, v *readLifecycleIntent) error {
 	if v.focusRequest != nil {
 		return a.applyWorkspaceFocus(e, v)
 	}
@@ -775,7 +776,7 @@ func (a *App) applyReadingPresentation(e *uiCommandExecution, v *readLifecycleIn
 	// Other pages may own the repository's newer locate and remain untouched.
 	if v.id == "search.input" && v.origin != nil && v.origin.draft.Kind() == "提交 ID / 引用" && v.args.Query != nil && *v.args.Query == "" && (v.args.Target == "" || v.args.Target == "text") {
 		for _, old := range a.commands.executions {
-			if locateOf(old) != nil && old.kernel.Running() && locateOf(old).source == v.origin {
+			if locateOf(old) != nil && old.Kernel.Running() && locateOf(old).source == v.origin {
 				a.cancelLocationExecution(old, "superseded", "Reference input cleared")
 			}
 		}
@@ -814,7 +815,7 @@ func appliedFilterDraft(p *page) gitread.HistoryFilter {
 	return gitread.HistoryFilter{Path: p.query.Path, Since: p.query.Since, Until: p.query.Until}
 }
 
-func (a *App) invokeReadingPresentation(p *page, id, source string, args uiCommandArgs) UICommandResult {
+func (a *App) invokeReadingPresentation(p *page, id, source string, args cmdexec.Args) cmdexec.Result {
 	args.Page = p.id
 	if s := a.sessionForPage(p); s != nil {
 		args.Repository = a.repositoryCommandKey(s)

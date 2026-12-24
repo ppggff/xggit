@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
@@ -134,7 +135,7 @@ func historyFoldFormField(mode, key string) bool {
 	return key != "target" || mode == "collapse" || mode == "expand"
 }
 
-func prepareHistoryFold(p *page, args uiCommandArgs) (*historyFoldIntent, error) {
+func prepareHistoryFold(p *page, args cmdexec.Args) (*historyFoldIntent, error) {
 	if reason := historyFoldDisabled(p); reason != "" {
 		return nil, fmt.Errorf("%s", reason)
 	}
@@ -265,6 +266,6 @@ func (a *App) foldFrom(p *page, id string, on bool, source string) {
 		mode = "collapse"
 	}
 	if s := a.sessionForPage(p); s != nil {
-		a.invokePageCommand("history.fold", source, s, p, uiCommandArgs{Mode: mode, Target: id, ProjectionToken: historyProjectionToken(p)})
+		a.invokePageCommand("history.fold", source, s, p, cmdexec.Args{Mode: mode, Target: id, ProjectionToken: historyProjectionToken(p)})
 	}
 }

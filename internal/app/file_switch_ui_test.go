@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/stdwidgets"
 )
@@ -33,7 +34,7 @@ func TestFileSwitchPendingKeepsLiveDetailPixels(t *testing.T) {
 			settleKeyboard(tt)
 			before := append([]byte(nil), tt.Image().Pix...)
 			input, _ := tt.Find("文件过滤")
-			p.fileJob.busy = true
+			p.fileJob.Busy = true
 			settleKeyboard(tt)
 			if tt.HasText("更新详情…") || !tt.HasText("a.go") {
 				t.Fatal("file read replaced live detail with a loading snapshot")
@@ -48,7 +49,7 @@ func TestFileSwitchPendingKeepsLiveDetailPixels(t *testing.T) {
 			if !tt.Focused("文件过滤") {
 				t.Fatal("file filter disabled while only the reader is changing", input)
 			}
-			p.fileJob.busy = false
+			p.fileJob.Busy = false
 			setFileIdentity(p, p.files[1])
 			setBodySourceFixture(p, textCode(p.currentPath, []byte("package new\n")))
 			p.preview = 1
@@ -66,7 +67,7 @@ func TestVisibleFileClickKeepsFileTreeViewport(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			a, p, wait := readingFixture(t)
 			if mode == "tree" {
-				readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: mode})
+				readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: mode})
 			}
 			// Insert enough fixture rows to expose unwanted centering. Both files
 			// participating in the click and the read come from the real Git fixture.
@@ -94,7 +95,7 @@ func TestVisibleFileClickKeepsFileTreeViewport(t *testing.T) {
 				t.Fatal(err)
 			}
 			settleKeyboard(tt)
-			if pos, path := p.fileTreeViewport(); pos != before || path != top || len(a.commands.order) != order+1 || !p.fileJob.busy {
+			if pos, path := p.fileTreeViewport(); pos != before || path != top || len(a.commands.order) != order+1 || !p.fileJob.Busy {
 				t.Fatal("click moved the list or failed to start the file read", before, top, pos, path)
 			}
 			command, _ := a.UICommandResult(a.commands.order[order])
@@ -112,10 +113,10 @@ func TestVisibleFileClickKeepsFileTreeViewport(t *testing.T) {
 func TestDetailModeKeepsIndependentFileTreeReading(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	p.restoreFilesPosition(stdwidgets.ListPosition{Row: 1}, "other.txt")
-	readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "tree"})
-	readRun(t, a, wait, "tree.expand", uiCommandArgs{Tree: "files", Target: "deep", Expanded: uiBool(true)})
+	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
+	readRun(t, a, wait, "tree.expand", cmdexec.Args{Tree: "files", Target: "deep", Expanded: cmdexec.Bool(true)})
 	p.restoreFilesPosition(stdwidgets.ListPosition{Row: 1}, "deep")
-	readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "changes"})
+	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "changes"})
 	if _, path := p.fileTreeViewport(); path != "other.txt" || p.openDirs.Has("deep") {
 		t.Fatal("changes adopted file tree reading state", path)
 	}
@@ -123,7 +124,7 @@ func TestDetailModeKeepsIndependentFileTreeReading(t *testing.T) {
 	if other := restored.savedOtherFilesMode(1); other == nil || other.Anchor != "deep" || len(other.OpenDirs) != 1 || other.OpenDirs[0] != "deep" {
 		t.Fatal("inactive mode reading was not restored", other)
 	}
-	readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "tree"})
+	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
 	if _, path := p.fileTreeViewport(); path != "deep" || !p.openDirs.Has("deep") {
 		t.Fatal("file tree reading was lost after round trip", path)
 	}
@@ -138,7 +139,7 @@ func TestFileSelectBusySaveCancelAndLatestRequest(t *testing.T) {
 	// The fixture deliberately queues UI completions, so this frame is taken
 	// while a real Git worker may have finished but has not published its data.
 	started := a.ExecuteUICommand(a.pageCommandRequest("file.select", `{"path":"other.txt"}`))
-	if started.Status != "accepted" || !p.fileJob.busy {
+	if started.Status != "accepted" || !p.fileJob.Busy {
 		t.Fatal("file read did not start", started)
 	}
 	settleKeyboard(tt)
@@ -156,26 +157,26 @@ func TestFileSelectBusySaveCancelAndLatestRequest(t *testing.T) {
 	if saved.CurrentPath != before.CurrentPath || !reflect.DeepEqual(saved.Comparison, before.Comparison) {
 		t.Fatal("workspace persisted an uncommitted file request")
 	}
-	themeRun(t, a, "page.cancel", uiCommandArgs{})
-	if p.fileJob.busy || p.currentPath != oldPath || p.body != oldBody {
+	themeRun(t, a, "page.cancel", cmdexec.Args{})
+	if p.fileJob.Busy || p.currentPath != oldPath || p.body != oldBody {
 		t.Fatal("cancel discarded retained content")
 	}
-	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
+	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
 	settleKeyboard(tt)
 	if p.currentPath != "other.txt" || p.body == oldBody || !p.hasSource() {
 		t.Fatal("latest successful selection did not replace the reader")
 	}
 	q := newPage(p.repo, "history", "history")
 	applyPageInputs(q, saved)
-	if q.currentPath != oldPath || q.fileJob.busy || q.detailJob.busy {
+	if q.currentPath != oldPath || q.fileJob.Busy || q.detailJob.Busy {
 		t.Fatal("restore replayed the pending selection")
 	}
 	// Retained old content never means content commands target the requested
 	// new file while that file is still loading.
 	p.preview = 1
-	p.fileJob.busy = true
+	p.fileJob.Busy = true
 	if result := a.ExecuteUICommand(a.pageCommandRequest("content.find", `{"target":"source","query":"pending"}`)); result.Status != "rejected" {
 		t.Fatal("content command accepted a pending file target")
 	}
-	p.fileJob.busy = false
+	p.fileJob.Busy = false
 }

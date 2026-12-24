@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/updatesui"
 	"xggit/internal/updatesview"
 )
@@ -16,7 +17,7 @@ func (a *App) consumeUpdatesActions(f updatesFrame, actions []updatesui.Action) 
 		if action.Source != "button" && (action.Source != "internal" || action.Kind != updatesview.Close) {
 			return fmt.Errorf("未知更新事件来源")
 		}
-		request := UICommandRequest{Version: UICommandSchema, ID: "panel.close", Arguments: commandArguments(uiCommandArgs{Panel: "updates"}), Source: action.Source}
+		request := UICommandRequest{Version: UICommandSchema, ID: "panel.close", Arguments: cmdexec.EncodeArgs(cmdexec.Args{Panel: "updates"}), Source: action.Source}
 		if action.Kind != updatesview.Close {
 			original, ok := f.requests[action.Kind]
 			if !ok || action.Key != f.keys[action.Kind] || action.Token != v.Token || a.updateProjectionToken() != v.Token {

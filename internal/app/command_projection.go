@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/commanddefs"
 	"xggit/internal/commandview"
@@ -51,10 +52,10 @@ func (a *App) commandPanelObservation() (string, commandObservation) {
 		Session                            uint64
 	}{run, form, result, source, context, p.panelSession}), choices
 }
-func commandReaderFieldKey(args uiCommandArgs, kind string) string {
+func commandReaderFieldKey(args cmdexec.Args, kind string) string {
 	return "reader/" + cmdkernel.Key(struct{ Scope, Repository, Page, Source, Side, Kind string }{args.Scope, args.Repository, args.Page, args.Source, args.Target, kind})
 }
-func (a *App) projectCommandBody(c *ui.Context, ed *commandText, args uiCommandArgs, readingVersion, focus, reset uint64, reveal bool) commandview.Body {
+func (a *App) projectCommandBody(c *ui.Context, ed *commandText, args cmdexec.Args, readingVersion, focus, reset uint64, reveal bool) commandview.Body {
 	if ed == nil || ed.index == nil {
 		return commandview.Body{}
 	}
@@ -182,7 +183,7 @@ func (a *App) projectCommandPanel(c *ui.Context, f *commandFrame, values *comman
 	}
 	f.output = p.output
 	values.Panel = v
-	values.Output = a.projectCommandBody(c, p.output, uiCommandArgs{Scope: "command-output", Target: "source"}, p.readingVersion, p.bodyFocusSerial, 0, p.bodyReveal)
+	values.Output = a.projectCommandBody(c, p.output, cmdexec.Args{Scope: "command-output", Target: "source"}, p.readingVersion, p.bodyFocusSerial, 0, p.bodyReveal)
 }
 func (a *App) projectCommandLibrary(c *ui.Context, f *commandFrame, values *commandview.Values) {
 	p, r := &a.commands.library, &a.commands.definitions
@@ -213,7 +214,7 @@ func (a *App) projectCommandLibrary(c *ui.Context, f *commandFrame, values *comm
 		f.source = ed
 		_, issues := a.checkDefinitionDraft(draft)
 		definition := commandview.Definition{ID: draft.ID, Token: a.definitionDraftToken(draft), Visible: true, Folded: len(commandReadingValue(draft.Reading).Folds) > 0, CanSave: len(issues) == 0 && a.definitionDirty(draft) && r.store != nil, RunDisabled: a.definitionRunDisabled(draft), Shortcut: a.savedDefinitionShortcut(draft.ID)}
-		values.Source = a.projectCommandBody(c, ed, uiCommandArgs{Scope: "definition", Source: draft.ID, Target: "source"}, draft.readerEpoch, draft.bodyFocusSerial, draft.nativeRejectSerial, draft.bodyReveal)
+		values.Source = a.projectCommandBody(c, ed, cmdexec.Args{Scope: "definition", Source: draft.ID, Target: "source"}, draft.readerEpoch, draft.bodyFocusSerial, draft.nativeRejectSerial, draft.bodyReveal)
 		source := definitionSource(draft)
 		for _, issue := range issues {
 			offset := definitionDiagnosticOffset(source, issue)

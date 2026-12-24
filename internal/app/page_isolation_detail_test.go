@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 )
 
@@ -15,7 +16,7 @@ func TestDetailSnapshotRetainsOnlyDisplayState(t *testing.T) {
 	p.readingOptions = &pageReadingOptions{Wrap: true}
 	p.diagramModes = map[string]string{"diagram": "source"}
 	p.matches = []gitread.Match{{Text: "background"}}
-	p.searchReading.job.busy, p.metadataJob.busy = true, true
+	p.searchReading.job.Busy, p.metadataJob.Busy = true, true
 	p.awaitList(&savedPage{})
 	rememberDetail(p)
 	d := p.detail.shown
@@ -26,7 +27,7 @@ func TestDetailSnapshotRetainsOnlyDisplayState(t *testing.T) {
 		t.Fatal("snapshot captured unrelated page or mount data")
 	}
 	for _, ref := range d.jobRefs(nil) {
-		if ref.job.busy || ref.job.command != nil || ref.job.cancel != nil || ref.job.seq != 0 {
+		if ref.job.Busy || ref.job.Command != nil || ref.job.Cancel != nil || ref.job.Seq != 0 {
 			t.Fatal("captured live task", ref.name)
 		}
 	}
@@ -46,7 +47,7 @@ func TestPageIsolationDetailTargetDuringReadAndRecovery(t *testing.T) {
 	oldText := bodyTextForTest(t, p, "new")
 	tt := ui.NewTester(func(c *ui.Context) { a.detailView(c, s, p) }, 1000, 550)
 	target := p.commits[1].OID
-	r := selectHistory(t, a, p, uiCommandArgs{Mode: "replace", Commits: []string{target}})
+	r := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{target}})
 	if r.Status != "accepted" || !detailTargetPending(p) || renderedDetailPage(p) != old {
 		t.Fatal("cross-target read did not retain the original display")
 	}
@@ -71,7 +72,7 @@ func TestPageIsolationDetailTargetDuringReadAndRecovery(t *testing.T) {
 		state.DisplayedTarget.Commit != old.commit.OID || state.DisplayedTarget.File != old.currentPath {
 		t.Fatal("query or commands expose old body as new target")
 	}
-	attempt := a.ExecuteUICommand(a.pageCommandRequest("file.select", string(commandArguments(uiCommandArgs{Page: p.id, Path: "other.txt"}))))
+	attempt := a.ExecuteUICommand(a.pageCommandRequest("file.select", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id, Path: "other.txt"}))))
 	if attempt.Status != "rejected" {
 		t.Fatal("old displayed file could be selected during the new read", attempt)
 	}

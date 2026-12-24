@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/readingcontrol"
 )
@@ -14,7 +15,7 @@ func definitionEditorKey(id string) string { return "definition/" + id + "/sourc
 
 // Explicit editor actions prepare text/reading on a detached editor. Nothing
 // reaches the live draft until the existing auxiliary commit accepts it.
-func (a *App) resolveDefinitionEditor(d *definitionDraft, args uiCommandArgs) (*auxiliaryIntent, error) {
+func (a *App) resolveDefinitionEditor(d *definitionDraft, args cmdexec.Args) (*auxiliaryIntent, error) {
 	r := &a.commands.definitions
 	visible := a.commands.library.open && a.commands.library.selected == d.ID && r.editing == d.ID
 	if (args.Mode == "find" || args.Mode == "reveal" || args.Mode == "focus") && !visible {
@@ -104,7 +105,7 @@ func (a *App) resolveDefinitionEditor(d *definitionDraft, args uiCommandArgs) (*
 			mode = "find.open"
 		}
 		var err error
-		after, err = index.Plan(after, preparedReaderRequest(uiCommandArgs{Mode: mode, Query: args.Query}))
+		after, err = index.Plan(after, preparedReaderRequest(cmdexec.Args{Mode: mode, Query: args.Query}))
 		if err != nil {
 			return nil, err
 		}
@@ -144,7 +145,7 @@ func (a *App) resolveDefinitionEditor(d *definitionDraft, args uiCommandArgs) (*
 		r.drafts[d.ID] = next
 		a.definitionText(next)
 		if args.Mode == "find" {
-			if m, err := a.readerMount(uiCommandArgs{Scope: "definition", Source: d.ID, Target: "source"}); err == nil {
+			if m, err := a.readerMount(cmdexec.Args{Scope: "definition", Source: d.ID, Target: "source"}); err == nil {
 				a.readerFocus = readerFocusRequest{Token: m.identity, Kind: "find", Serial: a.readerFocus.Serial + 1}
 			}
 		}

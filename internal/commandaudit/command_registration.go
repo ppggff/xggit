@@ -243,7 +243,7 @@ func registrySource(r *Report, rel string, file *ast.File) {
 	allowedFunctions := []string{"init", "valid", "query", "foreground", "info", "mustRegisterCommands", "registerCommands", "stableBuiltinCommandID", "validateRegisteredParameters", "cloneRegisteredParameters", "cloneCommandDefinition", "commandDefinitionAt", "builtinCommandExists", "commandDefinitions", "commandObservationCount", "commandObservationDefinition", "usesDomainArguments", "findCommand"}
 	allowedCalls := append(slices.Clone(allowedFunctions), "buildCommandDefinitions", "buildFormalCommandRoutes", "buildCommandAvailabilityProfiles", "commandDefinitionInfo", "make", "len", "append", "panic", "string")
 	for _, imp := range file.Imports {
-		if imp.Name != nil || !slices.Contains([]string{"fmt", "reflect", "slices", "strings"}, literal(imp.Path)) {
+		if imp.Name != nil || !slices.Contains([]string{"fmt", "reflect", "slices", "strings", executionPackage}, literal(imp.Path)) {
 			r.Violations = append(r.Violations, "registered catalog imports execution authority: "+rel)
 		}
 	}
@@ -262,7 +262,7 @@ func registrySource(r *Report, rel string, file *ast.File) {
 		}
 	}
 	ast.Inspect(file, func(n ast.Node) bool {
-		if id, ok := n.(*ast.Ident); ok && slices.Contains([]string{"App", "session", "readingPrefs", "workspaceRuntime", "uiCommandExecution"}, id.Name) {
+		if id, ok := n.(*ast.Ident); ok && slices.Contains([]string{"App", "session", "readingPrefs", "workspaceRuntime", "Execution"}, id.Name) {
 			r.Violations = append(r.Violations, "registered catalog retains writable business owner: "+rel+":"+id.Name)
 		}
 		call, ok := n.(*ast.CallExpr)

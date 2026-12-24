@@ -10,6 +10,7 @@ import (
 
 	"github.com/egoist/mygo/ui/editor"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/workspacenav"
 )
@@ -20,7 +21,7 @@ func TestDiffReadingPublishesActualTargetAndDetachedFacts(t *testing.T) {
 	prefsBefore := cmdkernel.Key(a.prefs)
 	projection := a.diffUIState(p)
 	region := projection.Regions[0]
-	r := a.invokeDiffReading(p, "diff.expand", "test", uiCommandArgs{Region: strconv.Itoa(region.Start), Direction: "up", Edge: "above"})
+	r := a.invokeDiffReading(p, "diff.expand", "test", cmdexec.Args{Region: strconv.Itoa(region.Start), Direction: "up", Edge: "above"})
 	facts := presentationFacts(r, "reading.diff.applied")
 	if r.Status != "completed" || r.Target == nil || r.Target.Owner.PageID != p.id || len(facts) != 1 || len(r.Tasks) != 0 {
 		t.Fatal("missing actual diff execution", r)
@@ -48,7 +49,7 @@ func TestDiffReadingPublishesActualTargetAndDetachedFacts(t *testing.T) {
 func TestDiffReadingRejectsStaleExpansionAndReplacedDocument(t *testing.T) {
 	a, p := dynamicFixture(t, editor.DiffSplit)
 	projection := a.diffUIState(p)
-	args := uiCommandArgs{Repository: a.repositoryCommandKey(a.current()), Page: p.id, ProjectionToken: projection.ProjectionToken, Region: strconv.Itoa(projection.Regions[0].Start), Direction: "down"}
+	args := cmdexec.Args{Repository: a.repositoryCommandKey(a.current()), Page: p.id, ProjectionToken: projection.ProjectionToken, Region: strconv.Itoa(projection.Regions[0].Start), Direction: "down"}
 	if r := a.invokeCommand("diff.expand", "test", args); r.Status != "completed" {
 		t.Fatal(r)
 	}
@@ -70,11 +71,11 @@ func TestDiffReadingPreparedExecutionCannotWriteAfterInvalidation(t *testing.T) 
 	for _, scenario := range []string{"replacement", "changed-content", "closed-page", "canceled", "shutdown"} {
 		t.Run(scenario, func(t *testing.T) {
 			a, p := dynamicFixture(t, editor.DiffUnified)
-			v, err := a.resolveReadLifecycle("diff.context", uiCommandArgs{Context: "20"})
+			v, err := a.resolveReadLifecycle("diff.context", cmdexec.Args{Context: "20"})
 			if err != nil {
 				t.Fatal(err)
 			}
-			e, err := a.newReadLifecycleExecution(UICommandResult{RequestID: newCommandRequestID(), CommandID: "diff.context"}, v)
+			e, err := a.newReadLifecycleExecution(cmdexec.Result{RequestID: newCommandRequestID(), CommandID: "diff.context"}, v)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -89,12 +90,12 @@ func TestDiffReadingPreparedExecutionCannotWriteAfterInvalidation(t *testing.T) 
 			case "closed-page":
 				a.current().pages = workspacenav.Tabs[*page]{}
 			case "canceled":
-				e.kernel.Cancel("canceled", "test cancellation")
+				e.Kernel.Cancel("canceled", "test cancellation")
 			case "shutdown":
 				a.closing = true
 			}
 			before := diffReadingState(p)
-			if err := a.applyDiffReading(v); err == nil || len(e.kernel.Snapshot().Receipts) != 0 || !reflect.DeepEqual(before, diffReadingState(p)) {
+			if err := a.applyDiffReading(v); err == nil || len(e.Kernel.Snapshot().Receipts) != 0 || !reflect.DeepEqual(before, diffReadingState(p)) {
 				t.Fatal("invalidated execution published", scenario, err)
 			}
 		})
@@ -103,16 +104,16 @@ func TestDiffReadingPreparedExecutionCannotWriteAfterInvalidation(t *testing.T) 
 
 func TestDiffReadingBackgroundOwnerRestoreAndNoop(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
+	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
 	s := a.current()
 	q := newPage(p.repo, "unrelated", "history")
 	s.pages.Append(q)
 	s.pages.SelectAt(1)
-	r := a.invokeCommand("diff.context", "test", uiCommandArgs{Context: "full", Repository: a.repositoryCommandKey(s), Page: p.id})
+	r := a.invokeCommand("diff.context", "test", cmdexec.Args{Context: "full", Repository: a.repositoryCommandKey(s), Page: p.id})
 	if r.Status != "completed" || a.pageDiffContext(p) != "full" || q.diffContext != "" || s.current() != q {
 		t.Fatal("explicit background owner depended on foreground", r)
 	}
-	if r := a.invokeCommand("diff.context", "test", uiCommandArgs{Context: "full", Repository: a.repositoryCommandKey(s), Page: p.id}); r.Status != "completed" || len(r.Receipts) != 0 || r.CommittedToken != nil {
+	if r := a.invokeCommand("diff.context", "test", cmdexec.Args{Context: "full", Repository: a.repositoryCommandKey(s), Page: p.id}); r.Status != "completed" || len(r.Receipts) != 0 || r.CommittedToken != nil {
 		t.Fatal("no-op fabricated a publication", r)
 	}
 	raw, err := json.Marshal(capturePage(p))
@@ -139,11 +140,11 @@ func TestDiffReadingExpansionReceiptsMatchNativeState(t *testing.T) {
 	for _, layout := range []editor.DiffLayout{editor.DiffSplit, editor.DiffUnified} {
 		for _, context := range []string{"0", "3", "20", "full"} {
 			a, p := dynamicFixture(t, layout)
-			if r := a.invokeDiffReading(p, "diff.context", "test", uiCommandArgs{Context: context}); r.Status != "completed" {
+			if r := a.invokeDiffReading(p, "diff.context", "test", cmdexec.Args{Context: context}); r.Status != "completed" {
 				t.Fatal(r)
 			}
 			for _, direction := range []string{"up", "down", "all", "collapse", "all", "collapse"} {
-				args := uiCommandArgs{Direction: direction}
+				args := cmdexec.Args{Direction: direction}
 				if regions := bodyDiffViewForTest(t, a, p).Regions; len(regions) > 0 && direction != "collapse" {
 					args.Region, args.Edge = strconv.Itoa(regions[len(regions)/2].Start), "below"
 				} else if direction == "up" || direction == "down" {
@@ -169,7 +170,7 @@ func TestDiffReadingReceiptIncludesInheritedFullContext(t *testing.T) {
 	a.prefs.DiffContext = "full"
 	p.diffContext, p.fullContext = "", false
 	a.configurePageDiff(p)
-	r := a.invokeDiffReading(p, "diff.expand", "test", uiCommandArgs{Direction: "collapse"})
+	r := a.invokeDiffReading(p, "diff.expand", "test", cmdexec.Args{Direction: "collapse"})
 	facts := presentationFacts(r, "reading.diff.applied")
 	if r.Status != "completed" || len(facts) != 1 || !presentationFact.In(facts[0].Before).Visible || presentationFact.In(facts[0].After).Visible || a.pageDiffContext(p) != "3" || p.fileBodyReadingValue().Diff.ExpandUnchanged || a.prefs.DiffContext != "full" {
 		t.Fatal("inherited full context disagrees with actual receipt or changed the default", r)

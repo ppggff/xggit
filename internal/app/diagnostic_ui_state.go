@@ -84,7 +84,7 @@ type UIDiagnosticSnapshot struct {
 
 func (a *App) diagnosticUIState() UIDiagnosticState {
 	d := &a.diagnostic
-	v := UIDiagnosticState{Token: a.diagnosticConsoleToken(), Open: d.open, Source: diagnosticSourceID(d.source), Kind: diagnosticKindID(d.kind), Result: diagnosticResultID(d.filter), Level: diagnosticLevelID(d.level), Query: d.query, Repository: d.repository, Operation: d.operation, Action: d.actionID, FromOperations: d.fromOperations, Follow: d.follow, Following: d.follow, Loading: d.job.busy || d.liveJob.busy, Exporting: a.diagnosticExportOwned(), Error: d.failure, Retained: len(d.entries), Limit: diagnostic.ArchiveCapacity, Records: []UIDiagnosticRecord{}, Policy: diagnostic.Default.Config(), Storage: diagnostic.Default.Status()}
+	v := UIDiagnosticState{Token: a.diagnosticConsoleToken(), Open: d.open, Source: diagnosticSourceID(d.source), Kind: diagnosticKindID(d.kind), Result: diagnosticResultID(d.filter), Level: diagnosticLevelID(d.level), Query: d.query, Repository: d.repository, Operation: d.operation, Action: d.actionID, FromOperations: d.fromOperations, Follow: d.follow, Following: d.follow, Loading: d.job.Busy || d.liveJob.Busy, Exporting: a.diagnosticExportOwned(), Error: d.failure, Retained: len(d.entries), Limit: diagnostic.ArchiveCapacity, Records: []UIDiagnosticRecord{}, Policy: diagnostic.Default.Config(), Storage: diagnostic.Default.Status()}
 	v.Watching = a.diagnosticLifetimeCurrent(d.lifetime)
 	v.ReadCancelToken, v.ExportCancelToken = a.diagnosticCancelToken("read"), a.diagnosticCancelToken("export")
 	v.Snapshot = UIDiagnosticSnapshot{StoreRun: d.snapshotRun, Version: d.snapshotEpoch, Complete: d.snapshotComplete}

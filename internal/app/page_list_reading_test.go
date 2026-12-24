@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/stdwidgets"
 )
@@ -14,7 +15,7 @@ func TestPageTopCommandPreservesSelectedTargetsAndStoresReadingPosition(t *testi
 	anchor := p.commit.OID
 	beyond := stdwidgets.ListPosition{Row: 4, Offset: 2}
 	p.restoreHistoryPosition(beyond)
-	readRun(t, a, wait, "page.top", uiCommandArgs{})
+	readRun(t, a, wait, "page.top", cmdexec.Args{})
 	if p.commit.OID != anchor || p.historyViewportPosition() != (stdwidgets.ListPosition{}) || capturePage(p).Reading.History != (stdwidgets.ListPosition{}) {
 		t.Fatal("history top changed the selected commit or lost the saved position")
 	}
@@ -31,7 +32,7 @@ func TestPageTopCommandPreservesSelectedTargetsAndStoresReadingPosition(t *testi
 			if q.todo != nil {
 				q.todo.Selected, q.todo.ListScroll, q.todo.FindReveal = "selected", 150, 30
 			}
-			readRun(t, a, wait, "page.top", uiCommandArgs{Page: q.id})
+			readRun(t, a, wait, "page.top", cmdexec.Args{Page: q.id})
 			saved := capturePage(q)
 			var ok bool
 			switch kind {
@@ -58,8 +59,8 @@ func TestExpandedCommitHighlightsAppliedFilterAndLiveLocate(t *testing.T) {
 	p.commit.Message = "subject\n\nBody Cache and 你好\nnext line"
 	p.query = gitread.Query{Kind: "提交信息", Text: "^Body Cache", Regexp: true}
 	p.draft = p.draft.WithText("next line")
-	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "locate", Query: uiText("你好")})
-	readRun(t, a, wait, "layout.panel", uiCommandArgs{Panel: "commit-info", Visible: uiBool(true)})
+	readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "locate", Query: cmdexec.Text("你好")})
+	readRun(t, a, wait, "layout.panel", cmdexec.Args{Panel: "commit-info", Visible: cmdexec.Bool(true)})
 	var hits []string
 	ui.NewTester(func(c *ui.Context) {
 		value := a.projectDetail(c, a.current(), p, true).model.Values().CommitInfo
@@ -81,11 +82,11 @@ func TestExpandedCommitHighlightsAppliedFilterAndLiveLocate(t *testing.T) {
 func TestHistorySearchReusesCompleteLoadedPagination(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	a.prefs.AutoHistoryLimit, a.prefs.HistoryBatch = 1, 1
-	readRun(t, a, wait, "history.search", uiCommandArgs{Kind: "message", Query: uiText("")})
+	readRun(t, a, wait, "history.search", cmdexec.Args{Kind: "message", Query: cmdexec.Text("")})
 	if !p.more || len(p.commits) != 1 || p.loadedFilter == nil {
 		t.Fatalf("expected a partial base window, got %d rows, more=%v", len(p.commits), p.more)
 	}
-	readRun(t, a, wait, "history.load", uiCommandArgs{Mode: "all"})
+	readRun(t, a, wait, "history.load", cmdexec.Args{Mode: "all"})
 	if p.more || len(p.commits) != 2 {
 		t.Fatalf("expected to finish paging, got %d rows, more=%v", len(p.commits), p.more)
 	}
@@ -93,11 +94,11 @@ func TestHistorySearchReusesCompleteLoadedPagination(t *testing.T) {
 	if base == nil {
 		t.Fatal("lost the loaded source after pagination")
 	}
-	readRun(t, a, wait, "history.search", uiCommandArgs{Kind: "message", Query: uiText("First")})
+	readRun(t, a, wait, "history.search", cmdexec.Args{Kind: "message", Query: cmdexec.Text("First")})
 	if p.loadedFilter != base || len(p.commits) != 1 || p.commits[0].Subject() != "First" {
 		t.Fatal("command did not reuse the original complete base")
 	}
-	readRun(t, a, wait, "history.search", uiCommandArgs{Kind: "message", Query: uiText("")})
+	readRun(t, a, wait, "history.search", cmdexec.Args{Kind: "message", Query: cmdexec.Text("")})
 	if p.loadedFilter != base || p.historyIndex.Len() != 2 || !p.more {
 		t.Fatal("clearing the search lost the original index or default paging")
 	}

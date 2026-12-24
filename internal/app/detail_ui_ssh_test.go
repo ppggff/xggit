@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/workspacenav"
 )
 
@@ -37,17 +38,17 @@ func TestDetailUIRealSSHModeFailureRetryCancelAndOriginalMetadata(t *testing.T) 
 			a.bindingFactory.Close()
 		}
 	})
-	run := func(id string, args uiCommandArgs) UICommandResult {
+	run := func(id string, args cmdexec.Args) cmdexec.Result {
 		t.Helper()
 		return waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest(id, args)))
 	}
-	opened := run("repo.ssh.open", uiCommandArgs{Host: f.Host, Path: f.Repo, Git: dir + "/git", Adapter: "ssh-native"})
+	opened := run("repo.ssh.open", cmdexec.Args{Host: f.Host, Path: f.Repo, Git: dir + "/git", Adapter: "ssh-native"})
 	if opened.Status != "completed" {
 		t.Fatal(opened.Status, opened.Error)
 	}
 	s, p := a.current(), a.current().current()
 	tt := ui.NewTester(func(c *ui.Context) { a.beginWorkspaceFrame(); defer a.endWorkspaceFrame(c); a.workspace(c, s) }, 1100, 800)
-	start := func(label string) UICommandResult {
+	start := func(label string) cmdexec.Result {
 		t.Helper()
 		if err := tt.Click(label); err != nil {
 			t.Fatal(err)
@@ -86,7 +87,7 @@ func TestDetailUIRealSSHModeFailureRetryCancelAndOriginalMetadata(t *testing.T) 
 	if len(p.commits) < 2 {
 		t.Fatal("missing uncached second commit")
 	}
-	selected := run("history.select", uiCommandArgs{Mode: "replace", Commits: []string{p.commits[1].OID}})
+	selected := run("history.select", cmdexec.Args{Mode: "replace", Commits: []string{p.commits[1].OID}})
 	if selected.Status != "completed" {
 		t.Fatal(selected.Status, selected.Error)
 	}
@@ -128,7 +129,7 @@ func TestDetailUIRealSSHModeFailureRetryCancelAndOriginalMetadata(t *testing.T) 
 	rebuilt.awaitRestore(&saved)
 	s.pages.Replace(s.pages.Index(), rebuilt)
 	tt.Frame()
-	for rebuilt.historyJob.busy || rebuilt.detailJob.busy || rebuilt.fileJob.busy {
+	for rebuilt.historyJob.Busy || rebuilt.detailJob.Busy || rebuilt.fileJob.Busy {
 		fileSelectionApply(t, q)
 		tt.Frame()
 	}

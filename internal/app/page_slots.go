@@ -98,13 +98,13 @@ func (p *page) awaitList(saved *savedPage) { p.primary.park(primaryTarget{saved:
 // beginPrimary follows the read that historyJob has just started. A saved
 // target outlives a failed read.
 func (p *page) beginPrimary(next primaryTarget, failed func(error)) {
-	read := p.historyJob.seq
+	read := p.historyJob.Seq
 	p.primary.begin(next, read)
-	if !p.historyJob.busy {
+	if !p.historyJob.Busy {
 		p.endPrimary(read)
 		return
 	}
-	p.historyJob.onResult = func(err error) {
+	p.historyJob.OnResult = func(err error) {
 		if err != nil {
 			p.endPrimary(read)
 			if failed != nil {

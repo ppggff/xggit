@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 	"strings"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
 )
@@ -39,13 +40,13 @@ func TestKeyboardRegionCommandsAndShortcuts(t *testing.T) {
 		key    ui.Key
 		mods   ui.Modifiers
 	}{{"sidebar", ui.Key1, ui.Cmd}, {"history", ui.Key2, ui.Cmd}, {"files", ui.Key3, ui.Cmd}, {"content", ui.Key4, ui.Cmd}, {"history-search", ui.KeyF, ui.Cmd}, {"file-filter", ui.KeyF, ui.Cmd | ui.Shift}} {
-		themeRun(t, a, "ui.focus", uiCommandArgs{Target: spec.target})
+		themeRun(t, a, "ui.focus", cmdexec.Args{Target: spec.target})
 		settleKeyboard(tt)
 		if got := a.UIState().Focus; got.Region != spec.target || got.PendingKey != "" {
 			t.Fatalf("%s command: %+v", spec.target, got)
 		}
 		// Leave the target first; each shortcut must cause an actual transfer.
-		themeRun(t, a, "ui.focus", uiCommandArgs{Target: "sidebar-filter"})
+		themeRun(t, a, "ui.focus", cmdexec.Args{Target: "sidebar-filter"})
 		settleKeyboard(tt)
 		tt.Key(spec.mods, spec.key)
 		settleKeyboard(tt)
@@ -58,7 +59,7 @@ func TestKeyboardRegionCommandsAndShortcuts(t *testing.T) {
 		t.Fatal("focus executed a search or lost input")
 	}
 	p.preview = 1
-	themeRun(t, a, "ui.focus", uiCommandArgs{Target: "content"})
+	themeRun(t, a, "ui.focus", cmdexec.Args{Target: "content"})
 	settleKeyboard(tt)
 	if a.UIState().Focus.Key != pageFocusKey(p, "code") {
 		t.Fatal("source focus")
@@ -70,23 +71,23 @@ func TestKeyboardFocusRevealsPanelsAndRejectsUnavailableTargets(t *testing.T) {
 	p.detailsHidden = true
 	p.filesHidden = true
 	p.detailFocus = true
-	themeRun(t, a, "ui.focus", uiCommandArgs{Target: "sidebar"})
+	themeRun(t, a, "ui.focus", cmdexec.Args{Target: "sidebar"})
 	settleKeyboard(tt)
 	if a.prefs.SidebarHidden {
 		t.Fatal("sidebar not revealed")
 	}
-	themeRun(t, a, "ui.focus", uiCommandArgs{Target: "history-search"})
+	themeRun(t, a, "ui.focus", cmdexec.Args{Target: "history-search"})
 	settleKeyboard(tt)
 	if p.detailFocus {
 		t.Fatal("history not revealed")
 	}
-	themeRun(t, a, "ui.focus", uiCommandArgs{Target: "files"})
+	themeRun(t, a, "ui.focus", cmdexec.Args{Target: "files"})
 	settleKeyboard(tt)
 	if p.detailsHidden || p.filesHidden {
 		t.Fatal("files not revealed")
 	}
 	a.commands.panel.open = true
-	themeRun(t, a, "ui.focus", uiCommandArgs{Target: "history"})
+	themeRun(t, a, "ui.focus", cmdexec.Args{Target: "history"})
 	settleKeyboard(tt)
 	if a.commands.panel.open || a.UIState().Focus.Region != "history" {
 		t.Fatal("command panel did not hand off focus")
@@ -118,7 +119,7 @@ func TestKeyboardFocusRevealsPanelsAndRejectsUnavailableTargets(t *testing.T) {
 }
 func TestKeyboardSidebarCursorIdentityAndCommands(t *testing.T) {
 	a, s, _, tt := keyboardFixture(t)
-	themeRun(t, a, "ui.focus", uiCommandArgs{Target: "sidebar"})
+	themeRun(t, a, "ui.focus", cmdexec.Args{Target: "sidebar"})
 	settleKeyboard(tt)
 	tt.Key(0, ui.KeyDown)
 	settleKeyboard(tt)
@@ -132,7 +133,7 @@ func TestKeyboardSidebarCursorIdentityAndCommands(t *testing.T) {
 			key = sidebarRowKey(r)
 		}
 	}
-	themeRun(t, a, "sidebar.navigate", uiCommandArgs{Direction: "activate", Target: key})
+	themeRun(t, a, "sidebar.navigate", cmdexec.Args{Direction: "activate", Target: key})
 	settleKeyboard(tt)
 	if !sidebarClosed(s, "BRANCHES") {
 		t.Fatal("Enter group action")
@@ -168,7 +169,7 @@ func TestKeyboardPendingFocusAndInputRestoreWithoutReplay(t *testing.T) {
 	a, _, p, tt := keyboardFixture(t)
 	p.draft = p.draft.WithText("keep draft")
 	previousFocus := a.resume.focus
-	themeRun(t, a, "ui.focus", uiCommandArgs{Target: "history-search"})
+	themeRun(t, a, "ui.focus", cmdexec.Args{Target: "history-search"})
 	data, err := a.workspaceSnapshot()
 	if err != nil {
 		t.Fatal(err)
@@ -187,12 +188,12 @@ func TestKeyboardPendingFocusAndInputRestoreWithoutReplay(t *testing.T) {
 	if err = json.Unmarshal(data, &saved); err != nil {
 		t.Fatal(err)
 	}
-	themeRun(t, a, "ui.focus", uiCommandArgs{Target: "content"})
+	themeRun(t, a, "ui.focus", cmdexec.Args{Target: "content"})
 	settleKeyboard(tt)
 	a.resume.restoreFocus = saved.Focus
 	a.resume.restoreInputs = saved.Inputs
 	settleKeyboard(tt)
-	if !tt.Focused("历史搜索") || p.draft.Text() != "draft2" || p.query.Text != "" || p.historyJob.busy {
+	if !tt.Focused("历史搜索") || p.draft.Text() != "draft2" || p.query.Text != "" || p.historyJob.Busy {
 		t.Fatal("restoration submitted query")
 	}
 	state := a.UIState()
@@ -204,7 +205,7 @@ func TestKeyboardPendingFocusAndInputRestoreWithoutReplay(t *testing.T) {
 		t.Fatal("snapshot aliased runtime")
 	}
 	// A different page must not receive a deferred transfer intended for this one.
-	themeRun(t, a, "ui.focus", uiCommandArgs{Target: "history-search"})
+	themeRun(t, a, "ui.focus", cmdexec.Args{Target: "history-search"})
 	s := a.current()
 	s.pages.Append(newPage(p.repo, "other", "history"))
 	s.pages.SelectAt(1)
@@ -216,7 +217,7 @@ func TestKeyboardPendingFocusAndInputRestoreWithoutReplay(t *testing.T) {
 
 func TestKeyboardEditorFindKeepsPriorityAndPendingIsBounded(t *testing.T) {
 	a, _, _, tt := keyboardFixture(t)
-	themeRun(t, a, "ui.focus", uiCommandArgs{Target: "content"})
+	themeRun(t, a, "ui.focus", cmdexec.Args{Target: "content"})
 	settleKeyboard(tt)
 	tt.Key(ui.Cmd, ui.KeyF)
 	settleKeyboard(tt)
@@ -231,7 +232,7 @@ func TestKeyboardEditorFindKeepsPriorityAndPendingIsBounded(t *testing.T) {
 
 	// A missing current-pass native mount fails and releases the formal request;
 	// it cannot remain pending and steal a later component's focus.
-	themeRun(t, a, "ui.focus", uiCommandArgs{Target: "content"})
+	themeRun(t, a, "ui.focus", cmdexec.Args{Target: "content"})
 	a.beginKeyboardInputs()
 	probe := ui.NewTester(func(c *ui.Context) { a.updateKeyboardFocus(c) }, 200, 100)
 	probe.Frame()
@@ -286,7 +287,7 @@ func TestKeyboardSidebarButtonEnterAndOtherInputRestoration(t *testing.T) {
 	}
 	hidden := "page/hidden/query"
 	a.resume.restoreInputs = map[string]inputPosition{hidden: {Anchor: 2, Caret: 5}}
-	themeRun(t, a, "ui.focus", uiCommandArgs{Target: "history-search"})
+	themeRun(t, a, "ui.focus", cmdexec.Args{Target: "history-search"})
 	settleKeyboard(tt)
 	tt.Type("edit")
 	if pos, ok := a.resume.restoreInputs[hidden]; !ok || pos.Anchor != 2 || pos.Caret != 5 {
@@ -294,7 +295,7 @@ func TestKeyboardSidebarButtonEnterAndOtherInputRestoration(t *testing.T) {
 	}
 	a.resume.restoreFocus = pageFocusKey(p, "code")
 	s.pages.Append(newPage(p.repo, "other", "history"))
-	a.invokeCommand("page.activate", "test", uiCommandArgs{Page: s.pages.At(1).id})
+	a.invokeCommand("page.activate", "test", cmdexec.Args{Page: s.pages.At(1).id})
 	if a.resume.restoreFocus != "" {
 		t.Fatal("user page switch kept a deferred restore focus")
 	}
@@ -305,7 +306,7 @@ func TestKeyboardSidebarButtonEnterAndOtherInputRestoration(t *testing.T) {
 
 func TestKeyboardRestoreWaitsForCommandPanel(t *testing.T) {
 	a, _, p, tt := keyboardFixture(t)
-	openTestPanel(t, a, "commands.open", uiCommandArgs{Target: "ui.focus"})
+	openTestPanel(t, a, "commands.open", cmdexec.Args{Target: "ui.focus"})
 	a.resume.restoreFocus = pageFocusKey(p, "query")
 	settleKeyboard(tt)
 	if a.resume.restoreFocus != pageFocusKey(p, "query") || tt.Focused("历史搜索") {
@@ -320,14 +321,14 @@ func TestKeyboardRestoreWaitsForCommandPanel(t *testing.T) {
 
 func TestHiddenSidebarReleasesNativeListAndCannotKeepFocus(t *testing.T) {
 	a, s, _, tt := keyboardFixture(t)
-	themeRun(t, a, "ui.focus", uiCommandArgs{Target: "sidebar"})
+	themeRun(t, a, "ui.focus", cmdexec.Args{Target: "sidebar"})
 	settleKeyboard(tt)
 	scene := a.sidebarScene(s)
 	if a.UIState().Focus.Region != "sidebar" {
 		t.Fatal("fixture sidebar not focused")
 	}
 	before, _ := a.navigationUI.SidebarReading(scene)
-	themeRun(t, a, "layout.panel", uiCommandArgs{Panel: "sidebar", Visible: uiBool(false)})
+	themeRun(t, a, "layout.panel", cmdexec.Args{Panel: "sidebar", Visible: cmdexec.Bool(false)})
 	settleKeyboard(tt)
 	if _, ok := a.navigationUI.SidebarReading(scene); ok || a.UIState().Focus.Region == "sidebar" {
 		t.Fatal("hidden sidebar retained native capability/focus")

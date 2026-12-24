@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/diagnostic"
 	"xggit/internal/logview"
@@ -18,7 +19,7 @@ type logFrame struct {
 	store                     *diagnostic.Store
 	consoleEpoch, detailEpoch uint64
 	reader                    *readingcontrol.Text
-	readerArgs                uiCommandArgs
+	readerArgs                cmdexec.Args
 }
 
 func (a *App) logProjection(c *ui.Context) logFrame {
@@ -27,7 +28,7 @@ func (a *App) logProjection(c *ui.Context) logFrame {
 	f := logFrame{run: a.commandRun(), store: diagnostic.Default, consoleEpoch: d.consoleEpoch, detailEpoch: d.detailEpoch}
 	state := a.diagnosticConsoleState()
 	native := a.diagnosticConsoleReadingValue()
-	v := logview.Values{NoRowHover: a.prefs.noListHover("diagnostics"), Scene: fmt.Sprintf("%s:log:%d:%s", f.run, d.consoleEpoch, cmdkernel.Key(fmt.Sprintf("%p", f.store))), Token: a.diagnosticConsoleToken(), Open: d.open, Query: d.query, QueryLifetime: a.textLifetime("diagnostic/query"), FromOperations: d.fromOperations, Follow: state.Follow, Following: native.Position.Following, ReadBusy: d.job.busy, ExportBusy: a.exportJob.busy, ConsoleVersion: d.readingVersion, FollowEpoch: d.followEpoch, ListPosition: native.Position, ListAnchor: d.restoreAnchor, RestorePending: d.restoreAnchor != ""}
+	v := logview.Values{NoRowHover: a.prefs.noListHover("diagnostics"), Scene: fmt.Sprintf("%s:log:%d:%s", f.run, d.consoleEpoch, cmdkernel.Key(fmt.Sprintf("%p", f.store))), Token: a.diagnosticConsoleToken(), Open: d.open, Query: d.query, QueryLifetime: a.textLifetime("diagnostic/query"), FromOperations: d.fromOperations, Follow: state.Follow, Following: native.Position.Following, ReadBusy: d.job.Busy, ExportBusy: a.exportJob.Busy, ConsoleVersion: d.readingVersion, FollowEpoch: d.followEpoch, ListPosition: native.Position, ListAnchor: d.restoreAnchor, RestorePending: d.restoreAnchor != ""}
 	v.Style = logview.Style{MenuDecorated: widgetDecorated(c, "action.border", a), InputDecorated: widgetDecorated(c, "input.border", a), MenuBorder: paletteWidget(c, "action.border", a), InputBorder: paletteWidget(c, "input.border", a)}
 	if d.actionID != "" || d.taskID != 0 {
 		v.Association = t("正在查看此操作的关联诊断")
@@ -112,7 +113,7 @@ func (a *App) logProjection(c *ui.Context) logFrame {
 	cfg := diagnostic.Default.Config()
 	status := diagnostic.Default.Status()
 	v.Status = fmt.Sprintf(t("快照 %s · %d 条 · 采集 %s · 磁盘最多 %d MiB"), d.captured.Format("15:04:05"), len(entries), strings.ToUpper(cfg.Level), cfg.FileMiB*cfg.Files)
-	if d.job.busy {
+	if d.job.Busy {
 		v.Status = t("正在读取诊断日志…")
 	}
 	if !cfg.Save {
@@ -142,7 +143,7 @@ func (a *App) logProjection(c *ui.Context) logFrame {
 		}
 		rows = append(rows, logview.Row{StatusTip: tip, Key: diagnosticKey(e), Label: fmt.Sprintf("#%d %s · %s", e.ID, e.Operation, diagnosticStatus(e, c.Locale())), Time: e.Started.Local().Format("15:04:05.000"), Level: diagnostic.Level(e), ID: fmt.Sprintf("#%d", e.ID), Title: title, Repository: diagnosticRepoKey(e), Duration: diagnosticDuration(e, d.captured), Status: diagnosticStatus(e, c.Locale()), Task: e.Kind == "app", Color: diagnosticColor(c, e)})
 	}
-	detail := logview.Detail{Scene: fmt.Sprintf("%s:detail:%d:%s", v.Scene, d.detailEpoch, diagnosticKey(d.detail)), Token: v.Token, Key: diagnosticKey(d.detail), Section: diagnosticSectionID(d.detailSection), Open: d.detailOpen, Loaded: d.detailLoaded, HasOutput: d.detail.Detail != nil, Wrap: d.detailWrap, ExportBusy: a.exportJob.busy, Level: diagnostic.Level(d.detail), Color: diagnosticColor(c, d.detail), ReaderVersion: d.readerVersion, BodyFocusSerial: d.bodyFocusSerial, Reveal: d.readerReveal}
+	detail := logview.Detail{Scene: fmt.Sprintf("%s:detail:%d:%s", v.Scene, d.detailEpoch, diagnosticKey(d.detail)), Token: v.Token, Key: diagnosticKey(d.detail), Section: diagnosticSectionID(d.detailSection), Open: d.detailOpen, Loaded: d.detailLoaded, HasOutput: d.detail.Detail != nil, Wrap: d.detailWrap, ExportBusy: a.exportJob.Busy, Level: diagnostic.Level(d.detail), Color: diagnosticColor(c, d.detail), ReaderVersion: d.readerVersion, BodyFocusSerial: d.bodyFocusSerial, Reveal: d.readerReveal}
 	e := d.detail
 	detail.Summary = fmt.Sprintf("#%d @%s · %s · %s · %s", e.ID, shortRun(e.Run), e.Operation, diagnosticDuration(e, time.Now()), diagnosticStatus(e, c.Locale()))
 	detail.Note = a.diagnosticNote(c.Locale())
@@ -165,7 +166,7 @@ func (a *App) logProjection(c *ui.Context) logFrame {
 		body.Text = ed.String()
 		body.Reading = a.diagnosticBodyReadingValue(diagnosticSectionKey(d.detailSection))
 		body.Theme = *a.customCodeTheme(c)
-		if m, err := a.readerMount(uiCommandArgs{Scope: "diagnostic", Target: "source"}); err == nil {
+		if m, err := a.readerMount(cmdexec.Args{Scope: "diagnostic", Target: "source"}); err == nil {
 			detail.ReaderToken, detail.ReaderSource = m.identity, m.args.Source
 			f.readerArgs = m.args
 			f.readerArgs.ProjectionToken = m.identity

@@ -31,7 +31,7 @@ func reservedPackageNames(root string) ([]string, error) {
 			return err
 		}
 		rel = filepath.ToSlash(rel)
-		for _, own := range []string{kernelPackage, updateControlPackage} {
+		for _, own := range []string{kernelPackage, executionPackage, updateControlPackage} {
 			name := path.Base(own)
 			if strings.TrimSuffix(parsed.Name.Name, "_test") == name && "xggit/"+path.Dir(rel) != own {
 				issues = append(issues, "package takes the reviewed name "+name+": "+rel)

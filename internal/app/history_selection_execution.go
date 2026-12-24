@@ -5,15 +5,16 @@ import (
 	"fmt"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
 
-func (a *App) newHistorySelectionExecution(result UICommandResult, intent *historySelectionIntent) (*uiCommandExecution, error) {
+func (a *App) newHistorySelectionExecution(result cmdexec.Result, intent *historySelectionIntent) (*cmdexec.Execution, error) {
 	var binding *gitread.Binding
 	var err error
 	if intent.reuse != nil {
-		binding = intent.reuse.kernel.Binding
+		binding = intent.reuse.Kernel.Binding
 	} else if len(intent.chosen) > 0 && !intent.ready {
 		binding, err = a.bindingForTask(a.executionForLocation(intent.page.repo.Location()))
 		if err != nil {
@@ -24,7 +25,7 @@ func (a *App) newHistorySelectionExecution(result UICommandResult, intent *histo
 	if err != nil {
 		return nil, err
 	}
-	e := &uiCommandExecution{result: result, kernel: kernel, intent: intent}
+	e := &cmdexec.Execution{Result: result, Kernel: kernel, Intent: intent}
 	kernel.OnTerminal = func() {
 		intent.owner = nil
 		intent.page = nil
@@ -35,15 +36,15 @@ func (a *App) newHistorySelectionExecution(result UICommandResult, intent *histo
 	return e, nil
 }
 
-func (a *App) activeHistorySelection(p *page) *uiCommandExecution {
+func (a *App) activeHistorySelection(p *page) *cmdexec.Execution {
 	e := a.commands.active
-	if e != nil && selectionOf(e) != nil && selectionOf(e).page == p && e.kernel.Running() {
+	if e != nil && selectionOf(e) != nil && selectionOf(e).page == p && e.Kernel.Running() {
 		return e
 	}
 	return nil
 }
 
-func (a *App) historyReadGuard(e *uiCommandExecution, generation uint64) cmdkernel.Guard {
+func (a *App) historyReadGuard(e *cmdexec.Execution, generation uint64) cmdkernel.Guard {
 	g := a.liveHistoryGuard(selectionOf(e))
 	if g.Owner.PageID == "" {
 		return g
@@ -66,24 +67,24 @@ func (a *App) applySelectedCommitState(p *page, c gitread.Commit) {
 	p.comparison = gitread.Comparison{Old: old, New: c.OID}
 }
 
-func (a *App) applyHistorySelection(e *uiCommandExecution, intent *historySelectionIntent) error {
-	if e == nil || e.kernel == nil || intent == nil || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask) {
+func (a *App) applyHistorySelection(e *cmdexec.Execution, intent *historySelectionIntent) error {
+	if e == nil || e.Kernel == nil || intent == nil || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask) {
 		return fmt.Errorf("历史选择缺少原执行合同")
 	}
 	s, p := intent.owner, intent.page
 	live := a.liveHistoryGuard(intent)
-	if live.PageIncarnation == 0 || locateOf(e) == nil && !e.kernel.Guard.Matches(live) {
+	if live.PageIncarnation == 0 || locateOf(e) == nil && !e.Kernel.Guard.Matches(live) {
 		return fmt.Errorf("历史目标已失效")
 	}
-	s.workJob.stop()
+	s.workJob.Stop()
 	if locateOf(e) == nil {
-		p.locationJob.stop()
+		p.locationJob.Stop()
 	}
 	if intent.reuse == nil && !intent.ready {
-		p.detailJob.stop()
-		p.statsJob.stop()
-		p.fileJob.stop()
-		p.treeJob.stop()
+		p.detailJob.Stop()
+		p.statsJob.Stop()
+		p.fileJob.Stop()
+		p.treeJob.Stop()
 	}
 	after := intent.target.Clone()
 	before := intent.before.Clone()
@@ -130,9 +131,9 @@ func (a *App) applyHistorySelection(e *uiCommandExecution, intent *historySelect
 	}
 	var err error
 	if task := a.commands.activeTask; task != nil {
-		err = task.kernel.Commit(a.typedTaskGuard(e, task.slot, task.generation), facts, swap)
+		err = task.Kernel.Commit(a.typedTaskGuard(e, task.Slot, task.Generation), facts, swap)
 	} else {
-		err = e.kernel.Commit(a.liveHistoryGuard(intent), facts, swap)
+		err = e.Kernel.Commit(a.liveHistoryGuard(intent), facts, swap)
 	}
 	intent.ids = nil // The cache retains bounded semantic targets, not a 100k-key set.
 	if err != nil {
@@ -140,10 +141,10 @@ func (a *App) applyHistorySelection(e *uiCommandExecution, intent *historySelect
 	}
 	if intent.reuse != nil {
 		var task *cmdkernel.Task
-		task, err = e.kernel.ReuseRead(intent.reuse.kernel)
+		task, err = e.Kernel.ReuseRead(intent.reuse.Kernel)
 		if err == nil {
-			info := e.kernel.Binding.Info()
-			e.result.Tasks = append(e.result.Tasks, UICommandTaskState{ExecutionID: e.result.RequestID, ExecutionTaskID: task.State.ID, ReusedExecutionID: intent.reuse.result.RequestID, Kind: "reused-read", Status: "running", Location: p.repo.Location(), SourceID: e.kernel.Guard.Owner.SourceID, Binding: &info})
+			info := e.Kernel.Binding.Info()
+			e.Result.Tasks = append(e.Result.Tasks, cmdexec.TaskState{ExecutionID: e.Result.RequestID, ExecutionTaskID: task.State.ID, ReusedExecutionID: intent.reuse.Result.RequestID, Kind: "reused-read", Status: "running", Location: p.repo.Location(), SourceID: e.Kernel.Guard.Owner.SourceID, Binding: &info})
 			a.observeCommandTask(e, task.State.ID, "reused-read", "", 0)
 		}
 		return err
@@ -155,7 +156,7 @@ func (a *App) applyHistorySelection(e *uiCommandExecution, intent *historySelect
 }
 
 func historyReadReplacesDetail(p *page) bool {
-	return p.historyJob.busy && (p.historyState() == nil || p.listTarget() != nil)
+	return p.historyJob.Busy && (p.historyState() == nil || p.listTarget() != nil)
 }
 
 func displayedDetailPage(p *page) *page {
@@ -164,7 +165,7 @@ func displayedDetailPage(p *page) *page {
 	if p.collaboration.Editing != "" && detailMatchesSnapshot(p) && p.currentPath == p.detail.shown.currentPath && !p.loadingSnapshot {
 		return p
 	}
-	pending := (p.detail.next.selected || p.detailJob.busy || historyReadReplacesDetail(p) || p.fileJob.busy && !detailMatchesSnapshot(p)) && p.detail.shown != nil
+	pending := (p.detail.next.selected || p.detailJob.Busy || historyReadReplacesDetail(p) || p.fileJob.Busy && !detailMatchesSnapshot(p)) && p.detail.shown != nil
 	if pending && detailMatchesSnapshot(p) && p.currentPath == p.detail.shown.currentPath && p.detail.next.mode == nil {
 		return p.detail.shown
 	}

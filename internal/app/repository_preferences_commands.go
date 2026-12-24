@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/operation"
 	"xggit/internal/workspacenav"
@@ -56,14 +57,14 @@ var sidebarFact = cmdkernel.NewFact[sidebarSummary](260, "sidebar")
 type repositoryPreferenceIntent struct {
 	page   *page
 	id     string
-	args   uiCommandArgs
+	args   cmdexec.Args
 	owner  *session
 	guard  cmdkernel.Guard
 	target cmdkernel.Target
 }
 
-func preferencesOf(e *uiCommandExecution) *repositoryPreferenceIntent {
-	return valueOf[repositoryPreferenceIntent](e)
+func preferencesOf(e *cmdexec.Execution) *repositoryPreferenceIntent {
+	return cmdexec.ValueOf[repositoryPreferenceIntent](e)
 }
 
 type repositoryPreferencePlan struct {
@@ -95,7 +96,7 @@ func (a *App) liveRepositoryPreferenceGuard(s *session) cmdkernel.Guard {
 	}
 	return cmdkernel.Guard{}
 }
-func (a *App) resolveRepositoryPreference(id string, args uiCommandArgs) (*repositoryPreferenceIntent, error) {
+func (a *App) resolveRepositoryPreference(id string, args cmdexec.Args) (*repositoryPreferenceIntent, error) {
 	if a.closing {
 		return nil, fmt.Errorf("应用正在关闭")
 	}
@@ -140,13 +141,13 @@ func (a *App) resolveRepositoryPreference(id string, args uiCommandArgs) (*repos
 	v.target = plan.after
 	return v, nil
 }
-func (a *App) newRepositoryPreferenceExecution(result UICommandResult, v *repositoryPreferenceIntent) (*uiCommandExecution, error) {
+func (a *App) newRepositoryPreferenceExecution(result cmdexec.Result, v *repositoryPreferenceIntent) (*cmdexec.Execution, error) {
 	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Guard: v.guard, Target: v.target})
 	if err != nil {
 		return nil, err
 	}
-	e := &uiCommandExecution{result: result, kernel: k, intent: v}
-	k.OnTerminal = func() { v.owner = nil; v.args = uiCommandArgs{}; v.target = cmdkernel.Target{} }
+	e := &cmdexec.Execution{Result: result, Kernel: k, Intent: v}
+	k.OnTerminal = func() { v.owner = nil; v.args = cmdexec.Args{}; v.target = cmdkernel.Target{} }
 	return e, nil
 }
 func favoriteValue(xs []Bookmark, b Bookmark) *favoriteSummary {
@@ -425,7 +426,7 @@ func (a *App) repositoryPreferencePlan(v *repositoryPreferenceIntent) (*reposito
 	return p, nil
 }
 
-func (a *App) applyRepositoryPreference(e *uiCommandExecution) error {
+func (a *App) applyRepositoryPreference(e *cmdexec.Execution) error {
 	v := preferencesOf(e)
 	live := a.liveRepositoryPreferenceGuard(v.owner)
 	if v.page != nil {
@@ -446,7 +447,7 @@ func (a *App) applyRepositoryPreference(e *uiCommandExecution) error {
 	if p.undo != nil && undoProjectionOf(e) == nil {
 		return fmt.Errorf("缺少原收藏撤销发布合同")
 	}
-	if err = e.kernel.RequireEffects(p.kind); err != nil {
+	if err = e.Kernel.RequireEffects(p.kind); err != nil {
 		return err
 	}
 	if p.stored != nil {
@@ -459,7 +460,7 @@ func (a *App) applyRepositoryPreference(e *uiCommandExecution) error {
 			return fmt.Errorf("保存设置失败：%w", err)
 		}
 	}
-	err = e.kernel.Commit(live, []cmdkernel.Effect{{Kind: p.kind, Before: p.before, After: p.after}}, func() cmdkernel.StateToken {
+	err = e.Kernel.Commit(live, []cmdkernel.Effect{{Kind: p.kind, Before: p.before, After: p.after}}, func() cmdkernel.StateToken {
 		p.swap()
 		if p.undo != nil {
 			stageUndo(e, v.owner, *p.undo)
@@ -480,7 +481,7 @@ func (a *App) applyRepositoryPreference(e *uiCommandExecution) error {
 	return nil
 }
 
-func (a *App) persistForwardFavorite(e *uiCommandExecution, plan *repositoryPreferencePlan) error {
+func (a *App) persistForwardFavorite(e *cmdexec.Execution, plan *repositoryPreferencePlan) error {
 	v := preferencesOf(e)
 	if v == nil || plan == nil || plan.stored == nil || plan.kind != "favorite.applied" || v.id != "favorite.set" && v.id != "favorite.move" {
 		return fmt.Errorf("缺少原收藏保存合同")
@@ -510,10 +511,10 @@ func (a *App) persistForwardFavorite(e *uiCommandExecution, plan *repositoryPref
 		}
 		next.GroupSort["收藏"] = *plan.favoriteOrder
 	}
-	markPairedSequenceEffect(&pair.after, e.result)
+	markPairedSequenceEffect(&pair.after, e.Result)
 	return a.writePairedPreferenceSnapshot(pair)
 }
 
 func (a *App) invokeFavorite(s *session, b Bookmark, source string) {
-	a.invokeCommand("favorite.set", source, uiCommandArgs{Repository: a.repositoryCommandKey(s), Kind: b.Kind, Target: b.Target, Path: b.Path, Name: b.Label, Enabled: uiBool(bookmarkIndex(a.prefs.Stars[s.repo.Identity()], b) < 0)})
+	a.invokeCommand("favorite.set", source, cmdexec.Args{Repository: a.repositoryCommandKey(s), Kind: b.Kind, Target: b.Target, Path: b.Path, Name: b.Label, Enabled: cmdexec.Bool(bookmarkIndex(a.prefs.Stars[s.repo.Identity()], b) < 0)})
 }

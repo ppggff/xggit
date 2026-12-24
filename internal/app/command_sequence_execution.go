@@ -7,22 +7,23 @@ import (
 	"maps"
 	"slices"
 	"time"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 )
 
-func (a *App) rememberCommandExecution(e *uiCommandExecution) {
+func (a *App) rememberCommandExecution(e *cmdexec.Execution) {
 	a.commands.admission++
-	e.admission = a.commands.admission
+	e.Admission = a.commands.admission
 	r := &a.commands
 	if r.executions == nil {
-		r.executions = map[string]*uiCommandExecution{}
+		r.executions = map[string]*cmdexec.Execution{}
 	}
-	r.executions[e.result.RequestID] = e
-	r.order = append(r.order, e.result.RequestID)
+	r.executions[e.Result.RequestID] = e
+	r.order = append(r.order, e.Result.RequestID)
 	for len(r.order) > 100 {
 		removed := false
 		for i, id := range r.order {
-			if old := r.executions[id]; old != nil && !old.kernel.Running() {
+			if old := r.executions[id]; old != nil && !old.Kernel.Running() {
 				delete(r.executions, id)
 				r.order = append(r.order[:i], r.order[i+1:]...)
 				removed = true
@@ -34,8 +35,8 @@ func (a *App) rememberCommandExecution(e *uiCommandExecution) {
 		}
 	}
 }
-func (a *App) executeUserSequence(req UICommandRequest, result UICommandResult) UICommandResult {
-	reject := func(code string, err error) UICommandResult {
+func (a *App) executeUserSequence(req UICommandRequest, result cmdexec.Result) cmdexec.Result {
+	reject := func(code string, err error) cmdexec.Result {
 		result.Status = "rejected"
 		result.Error = &cmdkernel.Error{Code: code, Message: a.definitionIssueText(err.Error())}
 		return result
@@ -61,8 +62,8 @@ func (a *App) executeUserSequence(req UICommandRequest, result UICommandResult) 
 	}
 	return a.startSequencePlan(req, result, plan, plan.definitions[req.ID], inputs)
 }
-func (a *App) startSequencePlan(req UICommandRequest, result UICommandResult, plan *sequencePlan, root *userCommandDefinition, inputs map[string]json.RawMessage) UICommandResult {
-	reject := func(code string, err error) UICommandResult {
+func (a *App) startSequencePlan(req UICommandRequest, result cmdexec.Result, plan *sequencePlan, root *userCommandDefinition, inputs map[string]json.RawMessage) cmdexec.Result {
+	reject := func(code string, err error) cmdexec.Result {
 		result.Status = "rejected"
 		result.Error = &cmdkernel.Error{Code: code, Message: a.tr(err.Error())}
 		return result
@@ -118,7 +119,7 @@ func (a *App) startSequencePlan(req UICommandRequest, result UICommandResult, pl
 		return reject("execution_unavailable", err)
 	}
 	r.stack = append(r.stack, frame)
-	r.view.ActionID = frame.execution.result.ActionID
+	r.view.ActionID = frame.execution.Result.ActionID
 	if a.commands.sequences.live == nil {
 		a.commands.sequences.live = map[string]*commandSequenceRun{}
 	}
@@ -131,19 +132,19 @@ func (a *App) startSequencePlan(req UICommandRequest, result UICommandResult, pl
 	a.driveSequence(r)
 	return executionResult(frame.execution)
 }
-func (a *App) newSequenceFrame(r *commandSequenceRun, d *userCommandDefinition, inputs map[string]json.RawMessage, result UICommandResult, parentStep int) (*sequenceFrame, error) {
+func (a *App) newSequenceFrame(r *commandSequenceRun, d *userCommandDefinition, inputs map[string]json.RawMessage, result cmdexec.Result, parentStep int) (*sequenceFrame, error) {
 	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID})
 	if err != nil {
 		return nil, err
 	}
 	resultContract := contract(availableUserSequence, stateDefinitions, resultSequence).info().Result
 	k.EffectContract = &resultContract
-	e := &uiCommandExecution{result: result, kernel: k, intent: r}
-	anchor, err := e.kernel.BeginTask("sequence", cmdkernel.Guard{}, true)
+	e := &cmdexec.Execution{Result: result, Kernel: k, Intent: r}
+	anchor, err := e.Kernel.BeginTask("sequence", cmdkernel.Guard{}, true)
 	if err != nil {
 		return nil, err
 	}
-	e.kernel.FinishBody(nil)
+	e.Kernel.FinishBody(nil)
 	label := d.Name
 	if r.view.Mode != "" {
 		label = a.tr(map[string]string{"undo": "撤销", "redo": "重做"}[r.view.Mode]) + " · " + label
@@ -190,7 +191,7 @@ func (a *App) driveSequence(r *commandSequenceRun) {
 			return
 		}
 		if r.active != nil {
-			if r.active.kernel.Running() {
+			if r.active.Kernel.Running() {
 				return
 			}
 			result := executionResult(r.active)
@@ -198,8 +199,8 @@ func (a *App) driveSequence(r *commandSequenceRun) {
 			if result.CommittedToken != nil && r.plan.replay == nil {
 				for _, f := range r.stack {
 					token := *result.CommittedToken
-					f.execution.result.CommittedToken = &token
-					f.execution.result.AfterToken = token
+					f.execution.Result.CommittedToken = &token
+					f.execution.Result.AfterToken = token
 				}
 			}
 			step := &r.view.Steps[r.waitingIndex]
@@ -240,7 +241,7 @@ func (a *App) driveSequence(r *commandSequenceRun) {
 			if item.Outputs == nil {
 				item.Outputs = map[string]string{}
 			}
-			item.Outputs["requestId"], item.Outputs["commandId"], item.Outputs["status"], item.Outputs["actionId"] = frame.execution.result.RequestID, frame.definition.ID, "completed", frame.execution.result.ActionID
+			item.Outputs["requestId"], item.Outputs["commandId"], item.Outputs["status"], item.Outputs["actionId"] = frame.execution.Result.RequestID, frame.definition.ID, "completed", frame.execution.Result.ActionID
 			parent.results[item.StepID] = *item
 			parent.effect = parent.effect || frame.effect
 			parent.index++
@@ -249,7 +250,7 @@ func (a *App) driveSequence(r *commandSequenceRun) {
 		step := frame.definition.Steps[frame.index]
 		raw, err := sequenceArguments(frame, step)
 		idx := len(r.view.Steps)
-		r.view.Steps = append(r.view.Steps, UISequenceStep{StepID: step.ID, ParentID: frame.execution.result.RequestID, CommandID: step.Command, Status: "accepted"})
+		r.view.Steps = append(r.view.Steps, UISequenceStep{StepID: step.ID, ParentID: frame.execution.Result.RequestID, CommandID: step.Command, Status: "accepted"})
 		if err != nil {
 			r.view.Steps[idx].Status = "rejected"
 			r.view.Steps[idx].Error = &cmdkernel.Error{Code: "invalid_arguments", Message: err.Error()}
@@ -264,7 +265,7 @@ func (a *App) driveSequence(r *commandSequenceRun) {
 				return
 			}
 			state := a.UIState()
-			result := UICommandResult{Version: UICommandSchema, RequestID: newCommandRequestID(), ParentRequestID: frame.execution.result.RequestID, RootRequestID: r.view.RequestID, StepID: step.ID, CommandID: step.Command, Status: "accepted", BeforeToken: state.Token, AfterToken: state.Token, OriginContext: commandOrigin(state)}
+			result := cmdexec.Result{Version: UICommandSchema, RequestID: newCommandRequestID(), ParentRequestID: frame.execution.Result.RequestID, RootRequestID: r.view.RequestID, StepID: step.ID, CommandID: step.Command, Status: "accepted", BeforeToken: state.Token, AfterToken: state.Token, OriginContext: commandOrigin(state)}
 			child, err := a.newSequenceFrame(r, definition, inputs, result, idx)
 			if err != nil {
 				a.stopSequence(r, "failed", &cmdkernel.Error{Code: "execution_unavailable", Message: err.Error()})
@@ -290,9 +291,9 @@ func (a *App) driveSequence(r *commandSequenceRun) {
 			return
 		}
 		r.active, r.waitingIndex = child, idx
-		if child.kernel.Running() {
-			prior := child.kernel.OnTerminal
-			child.kernel.OnTerminal = func() {
+		if child.Kernel.Running() {
+			prior := child.Kernel.OnTerminal
+			child.Kernel.OnTerminal = func() {
 				if prior != nil {
 					prior()
 				}
@@ -302,9 +303,9 @@ func (a *App) driveSequence(r *commandSequenceRun) {
 		}
 	}
 }
-func (a *App) executeSequenceLeaf(r *commandSequenceRun, frame *sequenceFrame, step definitionStep, raw json.RawMessage) UICommandResult {
+func (a *App) executeSequenceLeaf(r *commandSequenceRun, frame *sequenceFrame, step definitionStep, raw json.RawMessage) cmdexec.Result {
 	if err := a.checkSequenceInverse(r, frame.index); err != nil {
-		return UICommandResult{RequestID: newCommandRequestID(), CommandID: step.Command, Status: "rejected", Error: &cmdkernel.Error{Code: "undo_changed", Message: a.tr(err.Error())}}
+		return cmdexec.Result{RequestID: newCommandRequestID(), CommandID: step.Command, Status: "rejected", Error: &cmdkernel.Error{Code: "undo_changed", Message: a.tr(err.Error())}}
 	}
 	def, _ := findCommand(step.Command)
 	var values map[string]json.RawMessage
@@ -321,7 +322,7 @@ func (a *App) executeSequenceLeaf(r *commandSequenceRun, frame *sequenceFrame, s
 		err = fmt.Errorf("可逆组合只能操作同一仓库")
 	}
 	if err != nil {
-		return UICommandResult{RequestID: newCommandRequestID(), CommandID: step.Command, Status: "rejected", Error: &cmdkernel.Error{Code: "context_changed", Message: a.tr(err.Error())}}
+		return cmdexec.Result{RequestID: newCommandRequestID(), CommandID: step.Command, Status: "rejected", Error: &cmdkernel.Error{Code: "context_changed", Message: a.tr(err.Error())}}
 	}
 	raw, _ = sequenceJSON(values)
 	priorCommand, priorTask := a.commands.active, a.commands.activeTask
@@ -336,22 +337,22 @@ func (a *App) executeSequenceLeaf(r *commandSequenceRun, frame *sequenceFrame, s
 		if source.binding == nil {
 			source.binding, err = a.bindingForTask(source.executor)
 			if err != nil {
-				return UICommandResult{RequestID: newCommandRequestID(), CommandID: step.Command, Status: "rejected", Error: &cmdkernel.Error{Code: "execution_unavailable", Message: err.Error()}}
+				return cmdexec.Result{RequestID: newCommandRequestID(), CommandID: step.Command, Status: "rejected", Error: &cmdkernel.Error{Code: "execution_unavailable", Message: err.Error()}}
 			}
 		}
 		a.taskExecutor, a.taskBinding, a.taskSourceID = &source.executor, source.binding, a.historyOwner(owner, p).SourceID
 	} else {
 		a.taskExecutor, a.taskBinding, a.taskSourceID = nil, nil, ""
 	}
-	return a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: step.Command, Arguments: raw, Source: "composite", sequence: &sequenceInvocation{run: r, parent: frame.execution.result.RequestID, root: r.view.RequestID, step: step.ID}})
+	return a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: step.Command, Arguments: raw, Source: "composite", sequence: &sequenceInvocation{run: r, parent: frame.execution.Result.RequestID, root: r.view.RequestID, step: step.ID}})
 }
 func (a *App) finishSequenceFrame(r *commandSequenceRun, f *sequenceFrame, status string, reason *cmdkernel.Error) {
-	if !f.execution.kernel.Running() {
+	if !f.execution.Kernel.Running() {
 		return
 	}
 	if f.parentStep >= 0 {
 		view := cloneSequenceRun(r.view)
-		view.RequestID, view.DefinitionID, view.Name, view.Revision = f.execution.result.RequestID, f.definition.ID, f.definition.Name, f.definition.Revision
+		view.RequestID, view.DefinitionID, view.Name, view.Revision = f.execution.Result.RequestID, f.definition.ID, f.definition.Name, f.definition.Revision
 		view.Status, view.Cause, view.HasEffects, view.Error = status, "", f.effect, cmdkernel.CloneError(reason)
 		if status != "completed" {
 			view.Cause = r.view.Cause
@@ -359,11 +360,11 @@ func (a *App) finishSequenceFrame(r *commandSequenceRun, f *sequenceFrame, statu
 				view.Cause = "failed"
 			}
 		}
-		view.ActionID, view.Finished = f.execution.result.ActionID, time.Now()
+		view.ActionID, view.Finished = f.execution.Result.ActionID, time.Now()
 		view.Steps = nil
 		view.Definitions = map[string]uint64{f.definition.ID: f.definition.Revision}
 		view.Total, view.Completed = sequenceDefinitionLeaves(r.plan, f.definition.ID), 0
-		parents := map[string]bool{f.execution.result.RequestID: true}
+		parents := map[string]bool{f.execution.Result.RequestID: true}
 		for _, step := range r.view.Steps {
 			if parents[step.ParentID] {
 				view.Steps = append(view.Steps, step)
@@ -377,12 +378,12 @@ func (a *App) finishSequenceFrame(r *commandSequenceRun, f *sequenceFrame, statu
 				}
 			}
 		}
-		f.execution.result.Data = cloneSequenceRun(view)
+		f.execution.Result.Data = cloneSequenceRun(view)
 	} else {
 		view := cloneSequenceRun(r.view)
 		view.Status, view.HasEffects, view.Error = status, f.effect, cmdkernel.CloneError(reason)
 		view.Finished = time.Now()
-		f.execution.result.Data = view
+		f.execution.Result.Data = view
 	}
 	taskStatus := "ok"
 	if status != "completed" {
@@ -392,8 +393,8 @@ func (a *App) finishSequenceFrame(r *commandSequenceRun, f *sequenceFrame, statu
 		}
 	}
 	f.anchor.Close(taskStatus)
-	f.execution.kernel.Pending = 0
-	f.execution.kernel.Terminate(status, reason)
+	f.execution.Kernel.Pending = 0
+	f.execution.Kernel.Terminate(status, reason)
 
 }
 func (a *App) stopSequence(r *commandSequenceRun, cause string, reason *cmdkernel.Error) {
@@ -408,11 +409,11 @@ func (a *App) stopSequence(r *commandSequenceRun, cause string, reason *cmdkerne
 	if r.active != nil {
 		child := r.active
 		for _, ref := range a.commandJobRefs() {
-			if ref.job.command != nil && ref.job.command.execution == child {
-				ref.job.stop()
+			if ref.job.Command != nil && ref.job.Command.Execution == child {
+				ref.job.Stop()
 			}
 		}
-		child.kernel.Cancel(cause, reason.Message)
+		child.Kernel.Cancel(cause, reason.Message)
 		if r.waitingIndex >= 0 {
 			item := &r.view.Steps[r.waitingIndex]
 			result := executionResult(child)

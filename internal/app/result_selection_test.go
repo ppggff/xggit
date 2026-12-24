@@ -8,13 +8,14 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/searchview"
 	"xggit/internal/workspacenav"
 )
 
-func resultFacts(r UICommandResult, kind string) []cmdkernel.Effect {
+func resultFacts(r cmdexec.Result, kind string) []cmdkernel.Effect {
 	var out []cmdkernel.Effect
 	for _, rec := range r.Receipts {
 		for _, f := range rec.Effects {
@@ -25,9 +26,9 @@ func resultFacts(r UICommandResult, kind string) []cmdkernel.Effect {
 	}
 	return out
 }
-func resultSearchFixture(t *testing.T) (*App, *page, func(UICommandResult) UICommandResult) {
+func resultSearchFixture(t *testing.T) (*App, *page, func(cmdexec.Result) cmdexec.Result) {
 	a, _, wait := readingFixture(t)
-	readRun(t, a, wait, "code.search", uiCommandArgs{Query: uiText("e")})
+	readRun(t, a, wait, "code.search", cmdexec.Args{Query: cmdexec.Text("e")})
 	return a, a.current().current(), wait
 }
 func TestResultSelectionCandidatesDoNotMutateModelAndUseCompactCommands(t *testing.T) {
@@ -79,9 +80,9 @@ func TestResultSelectionLargeAllRangesTokensAndDetachedFacts(t *testing.T) {
 	p.searchReading.row = 0
 	p.searchReading.path = "file.txt"
 	p.searchReading.lines = []string{"cached"}
-	args := uiCommandArgs{Mode: "all", ProjectionToken: resultProjectionToken(p), SelectionToken: resultSelectionToken(p)}
-	r := a.ExecuteUICommand(a.pageCommandRequest("search.select", string(commandArguments(args))))
-	if r.Status != "completed" || p.matchSelected.Len() != len(p.matches) || len(commandArguments(args)) > 1024 {
+	args := cmdexec.Args{Mode: "all", ProjectionToken: resultProjectionToken(p), SelectionToken: resultSelectionToken(p)}
+	r := a.ExecuteUICommand(a.pageCommandRequest("search.select", string(cmdexec.EncodeArgs(args))))
+	if r.Status != "completed" || p.matchSelected.Len() != len(p.matches) || len(cmdexec.EncodeArgs(args)) > 1024 {
 		t.Fatal("large all", r.Status, r.Error)
 	}
 	facts := resultFacts(r, "search.selection.applied")
@@ -99,7 +100,7 @@ func TestResultSelectionLargeAllRangesTokensAndDetachedFacts(t *testing.T) {
 	}
 	stale := args
 	stale.Mode = "clear"
-	r = a.ExecuteUICommand(a.pageCommandRequest("search.select", string(commandArguments(stale))))
+	r = a.ExecuteUICommand(a.pageCommandRequest("search.select", string(cmdexec.EncodeArgs(stale))))
 	if r.Status != "rejected" || p.matchSelected.Len() != 100000 {
 		t.Fatal("stale selection accepted")
 	}
@@ -109,15 +110,15 @@ func TestResultSelectionLargeAllRangesTokensAndDetachedFacts(t *testing.T) {
 			t.Fatal("invalid admitted", raw, r.Status)
 		}
 	}
-	args = uiCommandArgs{Mode: "ranges", ProjectionToken: resultProjectionToken(p), Ranges: []historySelectionRange{{First: "2", Last: "99999", Operation: "remove"}}}
-	r = a.ExecuteUICommand(a.pageCommandRequest("search.select", string(commandArguments(args))))
+	args = cmdexec.Args{Mode: "ranges", ProjectionToken: resultProjectionToken(p), Ranges: []cmdexec.SelectionRange{{First: "2", Last: "99999", Operation: "remove"}}}
+	r = a.ExecuteUICommand(a.pageCommandRequest("search.select", string(cmdexec.EncodeArgs(args))))
 	if r.Status != "completed" || !reflect.DeepEqual(selectedResultRows(p), []int{0, 99999}) {
 		t.Fatal("range removal", r.Error)
 	}
 	old := resultProjectionToken(p)
 	p.matches = append([]gitread.Match(nil), p.matches...)
 	args.ProjectionToken = old
-	r = a.ExecuteUICommand(a.pageCommandRequest("search.select", string(commandArguments(args))))
+	r = a.ExecuteUICommand(a.pageCommandRequest("search.select", string(cmdexec.EncodeArgs(args))))
 	if r.Status != "rejected" {
 		t.Fatal("replaced results accepted")
 	}
@@ -130,7 +131,7 @@ func TestResultSelectionTableKeyboardAndNativeEditAll(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleKeyboard(tt)
-	if len(a.commands.order) == 0 || a.commands.executions[a.commands.order[len(a.commands.order)-1]].result.CommandID != "search.select" {
+	if len(a.commands.order) == 0 || a.commands.executions[a.commands.order[len(a.commands.order)-1]].Result.CommandID != "search.select" {
 		t.Fatal("mouse bypassed command")
 	}
 	tt.Key(ui.Cmd, ui.Key2)
@@ -145,7 +146,7 @@ func TestResultSelectionTableKeyboardAndNativeEditAll(t *testing.T) {
 	if p.matchSelected.Len() != 1 {
 		t.Fatal("keyboard selection")
 	}
-	p.searchReading.job.stop()
+	p.searchReading.job.Stop()
 }
 func TestResultSelectionContextFailureCancellationStaleAndBackground(t *testing.T) {
 	for _, change := range []string{"cancel", "selection", "projection", "source", "epoch", "closed", "background", "failure"} {
@@ -162,7 +163,7 @@ func TestResultSelectionContextFailureCancellationStaleAndBackground(t *testing.
 			}
 			switch change {
 			case "cancel":
-				rr := a.ExecuteUICommand(a.pageCommandRequest("task.cancel", string(commandArguments(uiCommandArgs{Job: "search-context", Page: p.id}))))
+				rr := a.ExecuteUICommand(a.pageCommandRequest("task.cancel", string(cmdexec.EncodeArgs(cmdexec.Args{Job: "search-context", Page: p.id}))))
 				if rr.Status != "completed" {
 					t.Fatal(rr.Error)
 				}
@@ -195,7 +196,7 @@ func TestResultSelectionContextFailureCancellationStaleAndBackground(t *testing.
 					t.Fatal("background publication", done.Status)
 				}
 			} else if change == "failure" {
-				if done.Status != "failed" || p.searchReading.job.err == "" || ready != 0 {
+				if done.Status != "failed" || p.searchReading.job.Err == "" || ready != 0 {
 					t.Fatal("failed context", done.Status)
 				}
 			} else if done.Status != "canceled" || ready != 0 {
@@ -206,7 +207,7 @@ func TestResultSelectionContextFailureCancellationStaleAndBackground(t *testing.
 }
 func TestBlameSelectionCandidateCommandsAndCancelPendingOpen(t *testing.T) {
 	a, source, wait := readingFixture(t)
-	readRun(t, a, wait, "file.blame", uiCommandArgs{Path: "README.md", Revision: source.comparison.New})
+	readRun(t, a, wait, "file.blame", cmdexec.Args{Path: "README.md", Revision: source.comparison.New})
 	p := a.current().current()
 	s := a.current()
 	old := p.blame.Row()
@@ -214,7 +215,7 @@ func TestBlameSelectionCandidateCommandsAndCancelPendingOpen(t *testing.T) {
 	tt := ui.NewTester(func(c *ui.Context) { frame = a.projectBlame(c, s, p) }, 800, 400)
 	_ = tt
 	row, _ := frame.model.Document().Row(2)
-	args := uiCommandArgs{Page: p.id, ProjectionToken: frame.document, SelectionToken: frame.model.Values().SelectionToken, Line: strconv.Itoa(row.Line), Target: row.OID, Reveal: uiBool(false)}
+	args := cmdexec.Args{Page: p.id, ProjectionToken: frame.document, SelectionToken: frame.model.Values().SelectionToken, Line: strconv.Itoa(row.Line), Target: row.OID, Reveal: cmdexec.Bool(false)}
 	if p.blame.Row() != old {
 		t.Fatal("projection mutated Blame")
 	}
@@ -241,7 +242,7 @@ func TestBlameSelectionCandidateCommandsAndCancelPendingOpen(t *testing.T) {
 	}
 	state := blameNavigationState(p)
 	before := a.UIState().Token
-	bad := a.ExecuteUICommand(a.pageCommandRequest("blame.select", string(commandArguments(uiCommandArgs{Line: "1", ProjectionToken: state.ProjectionToken, SelectionToken: "stale"}))))
+	bad := a.ExecuteUICommand(a.pageCommandRequest("blame.select", string(cmdexec.EncodeArgs(cmdexec.Args{Line: "1", ProjectionToken: state.ProjectionToken, SelectionToken: "stale"}))))
 	if bad.Status != "rejected" || a.UIState().Token != before {
 		t.Fatal("stale Blame changed state")
 	}
@@ -251,16 +252,16 @@ func TestResultSelectionRestorationAndExplicitOwner(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			a, source, wait := readingFixture(t)
 			if kind == "search" {
-				readRun(t, a, wait, "code.search", uiCommandArgs{Query: uiText("e")})
+				readRun(t, a, wait, "code.search", cmdexec.Args{Query: cmdexec.Text("e")})
 			} else {
-				readRun(t, a, wait, "file.blame", uiCommandArgs{Path: "README.md", Revision: source.comparison.New})
+				readRun(t, a, wait, "file.blame", cmdexec.Args{Path: "README.md", Revision: source.comparison.New})
 			}
 			s, p := a.current(), a.current().current()
 			if kind == "search" {
-				readRun(t, a, wait, "search.select", uiCommandArgs{Mode: "all", ProjectionToken: resultProjectionToken(p)})
-				readRun(t, a, wait, "search.select", uiCommandArgs{Mode: "toggle", Path: "other.txt", Line: "1", Cursor: "2"})
+				readRun(t, a, wait, "search.select", cmdexec.Args{Mode: "all", ProjectionToken: resultProjectionToken(p)})
+				readRun(t, a, wait, "search.select", cmdexec.Args{Mode: "toggle", Path: "other.txt", Line: "1", Cursor: "2"})
 			} else {
-				readRun(t, a, wait, "blame.select", uiCommandArgs{Line: "3"})
+				readRun(t, a, wait, "blame.select", cmdexec.Args{Line: "3"})
 			}
 			p.draft = p.draft.WithText("unsubmitted selection draft")
 			data, _ := json.Marshal(capturePage(p))
@@ -273,7 +274,7 @@ func TestResultSelectionRestorationAndExplicitOwner(t *testing.T) {
 			rq := fileSelectionQueue(b)
 			dest.awaitRestore(&saved)
 			b.readRestoredPage(owner, dest)
-			for dest.historyJob.busy || dest.detailJob.busy || dest.fileJob.busy || dest.searchReading.job.busy {
+			for dest.historyJob.Busy || dest.detailJob.Busy || dest.fileJob.Busy || dest.searchReading.job.Busy {
 				fileSelectionApply(t, rq)
 			}
 			if len(b.commands.executions) != 0 || dest.draft.Text() != p.draft.Text() {
@@ -293,11 +294,11 @@ func TestResultSelectionRestorationAndExplicitOwner(t *testing.T) {
 			other := newPage(p.repo, "foreground", "tag")
 			s.pages.Append(other)
 			s.pages.SelectAt(s.pages.Len() - 1)
-			id, args := "blame.select", uiCommandArgs{Line: "1", Page: p.id}
+			id, args := "blame.select", cmdexec.Args{Line: "1", Page: p.id}
 			if kind == "search" {
-				id, args = "search.select", uiCommandArgs{Mode: "clear", Page: p.id}
+				id, args = "search.select", cmdexec.Args{Mode: "clear", Page: p.id}
 			}
-			r := a.ExecuteUICommand(a.pageCommandRequest(id, string(commandArguments(args))))
+			r := a.ExecuteUICommand(a.pageCommandRequest(id, string(cmdexec.EncodeArgs(args))))
 			if r.Status != "completed" || s.current() != other {
 				t.Fatal("explicit background", r.Status, r.Error)
 			}
@@ -336,7 +337,7 @@ func TestResultSelectionSetChangeKeepsPendingCursorContext(t *testing.T) {
 			if first.Status != "accepted" {
 				t.Fatal(first.Status, first.Error)
 			}
-			second := a.ExecuteUICommand(a.pageCommandRequest("search.select", string(commandArguments(uiCommandArgs{Mode: mode, ProjectionToken: resultProjectionToken(p)}))))
+			second := a.ExecuteUICommand(a.pageCommandRequest("search.select", string(cmdexec.EncodeArgs(cmdexec.Args{Mode: mode, ProjectionToken: resultProjectionToken(p)}))))
 			if second.Status != "completed" || p.searchReading.lines != nil {
 				t.Fatal("fixture", second.Status)
 			}

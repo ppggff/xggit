@@ -6,6 +6,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 )
 
@@ -16,7 +17,7 @@ func TestExplicitBlameLocationSupersedesSavedHistorySelection(t *testing.T) {
 	p.awaitRestore(saved)
 	p.detail.next.path = "old.go"
 	canceled := false
-	p.historyJob.cancel = func() { canceled = true }
+	p.historyJob.Cancel = func() { canceled = true }
 	clearRestoreForLocatedCommit(p)
 	if !canceled || p.parkedReading() != nil || p.restoring() || p.listTarget() != nil || p.detail.next.path != "" {
 		t.Fatal("saved selection can override explicit location")
@@ -30,7 +31,7 @@ func TestBlameSnapshotRestorationKeepsAppliedViewportAwayFromSelection(t *testin
 	for _, hasReading := range []bool{true, false} {
 		t.Run(map[bool]string{true: "saved-reading", false: "default-reading"}[hasReading], func(t *testing.T) {
 			a, source, wait := readingFixture(t)
-			readRun(t, a, wait, "file.blame", uiCommandArgs{Path: "README.md", Revision: source.comparison.New})
+			readRun(t, a, wait, "file.blame", cmdexec.Args{Path: "README.md", Revision: source.comparison.New})
 			p := a.current().current()
 			lines := make([]gitread.BlameLine, 400)
 			for i := range lines {

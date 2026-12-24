@@ -160,7 +160,7 @@ func taskOwnershipSource(r *Report, rel string, file *ast.File) {
 		if fn.Name.Name == "trackUICommandTask" || fn.Name.Name == "taskOwnerAllowed" {
 			owner = "internal/app/ui_command_execution.go"
 		}
-		if rel != owner || fn.Type.Params == nil || len(fn.Type.Params.List) < 2 || nodePublicationText(fn.Type.Params.List[0].Type) != "*uiCommandExecution" {
+		if rel != owner || fn.Type.Params == nil || len(fn.Type.Params.List) < 2 || nodePublicationText(fn.Type.Params.List[0].Type) != "*cmdexec.Execution" {
 			r.Violations = append(r.Violations, "task scheduler loses typed execution: "+rel)
 		}
 		if fn.Name.Name == "gitTaskResources" {
@@ -172,18 +172,18 @@ func taskOwnershipSource(r *Report, rel string, file *ast.File) {
 			})
 			continue
 		}
-		if fn.Type.Params == nil || len(fn.Type.Params.List) < 2 || nodePublicationText(fn.Type.Params.List[1].Type) != "*uiCommandTask" {
+		if fn.Type.Params == nil || len(fn.Type.Params.List) < 2 || nodePublicationText(fn.Type.Params.List[1].Type) != "*cmdexec.Task" {
 			r.Violations = append(r.Violations, "task scheduler loses typed parent: "+rel)
 		}
-		allowed := []string{"execution.fail", "execution.kernel.Running", "execution.typed"}
+		allowed := []string{"execution.Fail", "execution.Kernel.Running", "execution.Typed"}
 		switch fn.Name.Name {
 		case "runTask":
-			allowed = []string{"append", "read", "post", "a.completeTask", "a.taskOwnerAllowed", "a.trackUICommandTask", "a.uiPost", "a.win.Update", "cancel", "context.Background", "context.WithCancel", "context.WithValue", "ctx.Err", "diagnostic.Default.Begin", "diagnostic.Identity", "diagnostic.WithAction", "execution.fail", "execution.kernel.EffectContract.AllowsTask", "finish", "gitread.ClassifyDiagnosticError", "gitread.WithBinding", "j.stop", "time.Now", "work"}
+			allowed = []string{"append", "read", "post", "a.completeTask", "a.taskOwnerAllowed", "a.trackUICommandTask", "a.uiPost", "a.win.Update", "cancel", "context.Background", "context.WithCancel", "context.WithValue", "ctx.Err", "diagnostic.Default.Begin", "diagnostic.Identity", "diagnostic.WithAction", "execution.Fail", "execution.Kernel.EffectContract.AllowsTask", "finish", "gitread.ClassifyDiagnosticError", "gitread.WithBinding", "j.Stop", "time.Now", "work"}
 			if !taskOwnerCheck(fn.Body, 1, "!a.taskOwnerAllowed(execution, parentTask)", "") {
 				r.Violations = append(r.Violations, "task scheduler lacks owner admission before replacing job: "+rel)
 			}
 		case "trackUICommandTask":
-			allowed = []string{"a.observeCommandTask", "a.taskOwnerAllowed", "a.trackCatalogReloadTask", "a.typedTaskGuard", "append", "err.Error", "execution.fail", "execution.kernel.BeginTask", "j.binding.Info", "kindOrBackground", "len", "parent.kernel.ContinueTask"}
+			allowed = []string{"a.observeCommandTask", "a.taskOwnerAllowed", "a.trackCatalogReloadTask", "a.typedTaskGuard", "append", "err.Error", "execution.Fail", "execution.Kernel.BeginTask", "j.Binding.Info", "kindOrBackground", "len", "parent.Kernel.ContinueTask"}
 			if !taskOwnerCheck(fn.Body, 0, "!a.taskOwnerAllowed(execution, parent)", "false") {
 				r.Violations = append(r.Violations, "task registration lacks owner admission: "+rel)
 			}
@@ -195,7 +195,7 @@ func taskOwnershipSource(r *Report, rel string, file *ast.File) {
 				}
 				return true
 			})
-			for _, term := range []string{"execution != nil && (execution.kernel == nil || execution.observation || !execution.typed())", "execution != nil && (!execution.kernel.Running() || execution.kernel.Applying || execution.kernel.Sealed && parent == nil)", "parent != nil && (execution == nil || parent.execution != execution || parent.kernel == nil || parent.kernel.Owner != execution.kernel || parent.done || parent.kernel.Done)"} {
+			for _, term := range []string{"execution != nil && (execution.Kernel == nil || execution.Observation || !execution.Typed())", "execution != nil && (!execution.Kernel.Running() || execution.Kernel.Applying || execution.Kernel.Sealed && parent == nil)", "parent != nil && (execution == nil || parent.Execution != execution || parent.Kernel == nil || parent.Kernel.Owner != execution.Kernel || parent.Done || parent.Kernel.Done)"} {
 				if !terms[term] {
 					r.Violations = append(r.Violations, "task owner validation loses root or parent contract: "+rel)
 				}
@@ -244,13 +244,13 @@ func taskCompletionOrigin(r *Report, rel string, fn *ast.FuncDecl) {
 	}
 	capture := statements["prior, priorTask := a.commands.active, a.commands.activeTask"]
 	clear := statements["a.commands.active, a.commands.activeTask = nil, nil"]
-	owned := statements["if command != nil {\n\ta.commands.active, a.commands.activeTask = command.execution, command\n}"]
-	restore := statements["defer func() {\n\tif command != nil {\n\t\tcommand.finish(appliedTaskResult(j, id, err))\n\t}\n\ta.commands.active, a.commands.activeTask = prior, priorTask\n}()"]
+	owned := statements["if command != nil {\n\ta.commands.active, a.commands.activeTask = command.Execution, command\n}"]
+	restore := statements["defer func() {\n\tif command != nil {\n\t\tcommand.Finish(appliedTaskResult(j, id, err))\n\t}\n\ta.commands.active, a.commands.activeTask = prior, priorTask\n}()"]
 	resources := statements[`a.taskExecutor, a.taskBinding, a.taskSourceID = nil, nil, ""`]
 	if capture == 0 || clear <= capture || owned <= clear || restore <= owned || resources == 0 || resources >= clear {
 		r.Violations = append(r.Violations, "task completion lacks unconditional origin installation or restoration: "+rel)
 	}
-	allowed := []string{"a.nextOpen", "a.startPreviewResources", "a.settleCatalogReloads", "a.typedTaskGuard", "appliedTaskResult", "applyTaskResult", "command.execution.kernel.CheckContext", "command.finish", "command.kernel.Guard.Matches", "fmt.Errorf", "gitread.ClassifyDiagnosticError", "j.stop", "resultCallback"}
+	allowed := []string{"a.nextOpen", "a.startPreviewResources", "a.settleCatalogReloads", "a.typedTaskGuard", "appliedTaskResult", "applyTaskResult", "command.Execution.Kernel.CheckContext", "command.Finish", "command.Kernel.Guard.Matches", "fmt.Errorf", "gitread.ClassifyDiagnosticError", "j.Stop", "resultCallback"}
 	for i, stmt := range fn.Body.List {
 		ast.Inspect(stmt, func(n ast.Node) bool {
 			call, ok := n.(*ast.CallExpr)

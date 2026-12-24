@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"xggit/internal/cmdexec"
 )
 
 func TestCommandPanelObservationPublishesActualTerminalOutsideProjection(t *testing.T) {
@@ -13,18 +14,18 @@ func TestCommandPanelObservationPublishesActualTerminalOutsideProjection(t *test
 		t.Run(outcome, func(t *testing.T) {
 			a, _, _ := readingFixture(t)
 			q := fileSelectionQueue(a)
-			auxiliaryRun(t, a, "commands.open", uiCommandArgs{Target: "history.search"})
+			auxiliaryRun(t, a, "commands.open", cmdexec.Args{Target: "history.search"})
 			if outcome == "failed" {
 				a.prefs.GitExecutable = filepath.Join(t.TempDir(), "missing-git")
 			}
-			r := a.ExecuteUICommand(a.pageExportRequest("history.search", uiCommandArgs{Query: uiText("First"), Kind: "message"}))
+			r := a.ExecuteUICommand(a.pageExportRequest("history.search", cmdexec.Args{Query: cmdexec.Text("First"), Kind: "message"}))
 			if r.Status != "accepted" {
 				t.Fatal("read was not admitted", r.Status, r.Error)
 			}
 			a.setCommandPanelResult(r)
 			if outcome == "canceled" {
 				late := commandRecordCallback(t, q)
-				auxiliaryRun(t, a, "page.cancel", uiCommandArgs{})
+				auxiliaryRun(t, a, "page.cancel", cmdexec.Args{})
 				late()
 				r, _ = a.UICommandResult(r.RequestID)
 			}
@@ -56,8 +57,8 @@ func TestCommandPanelObservationRejectsReplacedClosedAndRestoredTargets(t *testi
 	for _, change := range []string{"run", "session", "request", "closed", "closing", "already-terminal", "wrong-result", "restored"} {
 		t.Run(change, func(t *testing.T) {
 			a, _, _ := operationFixture(t)
-			auxiliaryRun(t, a, "commands.open", uiCommandArgs{Target: "layout.panel"})
-			done := auxiliaryRun(t, a, "layout.panel", uiCommandArgs{Panel: "sidebar", Visible: uiBool(false)})
+			auxiliaryRun(t, a, "commands.open", cmdexec.Args{Target: "layout.panel"})
+			done := auxiliaryRun(t, a, "layout.panel", cmdexec.Args{Panel: "sidebar", Visible: cmdexec.Bool(false)})
 			pending := done
 			pending.Status = "accepted"
 			a.setCommandPanelResult(pending)
@@ -68,7 +69,7 @@ func TestCommandPanelObservationRejectsReplacedClosedAndRestoredTargets(t *testi
 			case "session":
 				a.commands.panel.panelSession++
 			case "request":
-				a.setCommandPanelResult(UICommandResult{RequestID: "newer", Status: "accepted"})
+				a.setCommandPanelResult(cmdexec.Result{RequestID: "newer", Status: "accepted"})
 			case "closed":
 				a.commands.panel.open = false
 			case "closing":

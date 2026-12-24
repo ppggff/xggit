@@ -15,6 +15,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/diagnostic"
 	"xggit/internal/operation"
@@ -157,8 +158,8 @@ func TestDiagnosticCleanupCannotBeOverwrittenByAnOlderLivePoll(t *testing.T) {
 	a.diagnostic.open = true
 	ghost := []diagnostic.Entry{{ID: 123, Run: "stale"}}
 	a.diagnostic.entries = ghost
-	a.diagnostic.liveJob.busy = true
-	oldSeq := a.diagnostic.liveJob.seq
+	a.diagnostic.liveJob.Busy = true
+	oldSeq := a.diagnostic.liveJob.Seq
 	r := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.clean", `{"mode":"expired"}`))
 	if got := wait(r.RequestID); got.Status != "completed" {
 		t.Fatal(got)
@@ -322,7 +323,7 @@ func TestOperationTaskLinkResetsUnrelatedFiltersAndIncludesDescendants(t *testin
 	task := operation.Task{Run: "old", ID: 1}
 	a.operationStore().Task(id, "load-history", task.Run, task.ID)
 	r := a.operationStore().Snapshot()[0]
-	a.invokeCommand("operations.diagnostics", "button", uiCommandArgs{Target: r.ID, Task: operationTaskKey(task)})
+	a.invokeCommand("operations.diagnostics", "button", cmdexec.Args{Target: r.ID, Task: operationTaskKey(task)})
 	if result := wait(a.commands.order[len(a.commands.order)-1]); result.Status != "completed" {
 		t.Fatal(result)
 	}

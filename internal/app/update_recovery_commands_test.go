@@ -13,6 +13,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/selfupdate"
 	"xggit/internal/updatecontrol"
@@ -45,7 +46,7 @@ func installedRecoveryFixture(t *testing.T) (*App, *selfupdate.Manager, chan fun
 		return updateexec.RevealResult{Started: true, Accepted: true, ProcessID: 234}, nil
 	}
 	a.updates.backend.revealer = client
-	t.Cleanup(func() { a.updates.revealJob.stop(); a.cancelUICommands() })
+	t.Cleanup(func() { a.updates.revealJob.Stop(); a.cancelUICommands() })
 	return a, m, q, client
 }
 
@@ -66,8 +67,8 @@ func TestUpdateRecoveryPublishesOriginalRetainedToolAndRequest(t *testing.T) {
 	if called.Load() != 0 {
 		t.Fatal("query launched reveal")
 	}
-	r := a.ExecuteUICommand(UICommandRequest{Version: 1, ID: "updates.recovery.reveal", Arguments: commandArguments(uiCommandArgs{ProjectionToken: before.Token})})
-	if r.Status != "accepted" || !a.updateUIState().RecoveryRevealing || a.updates.revealJob.binding != nil || a.updates.job.busy {
+	r := a.ExecuteUICommand(UICommandRequest{Version: 1, ID: "updates.recovery.reveal", Arguments: cmdexec.EncodeArgs(cmdexec.Args{ProjectionToken: before.Token})})
+	if r.Status != "accepted" || !a.updateUIState().RecoveryRevealing || a.updates.revealJob.Binding != nil || a.updates.job.Busy {
 		t.Fatal("reveal did not use independent app task", r)
 	}
 	if repeat := a.ExecuteUICommand(a.pageCommandRequest("updates.recovery.reveal", `{}`)); repeat.Status != "rejected" {
@@ -86,7 +87,7 @@ func TestUpdateRecoveryPublishesOriginalRetainedToolAndRequest(t *testing.T) {
 	if recoveryFact.In(presentationFacts(mustUICommandResult(t, a, r.RequestID), "update.recovery.reveal.accepted")[0].After).Path != expected.Path {
 		t.Fatal("receipt projection leaked writable target")
 	}
-	if a.updates.revealControl != (updatecontrol.RevealController{}) || a.updates.revealJob.busy || a.updateUIState().RecoveryRevealing || auxiliaryOf(a.commands.executions[r.RequestID]).updateRecovery != nil {
+	if a.updates.revealControl != (updatecontrol.RevealController{}) || a.updates.revealJob.Busy || a.updateUIState().RecoveryRevealing || auxiliaryOf(a.commands.executions[r.RequestID]).updateRecovery != nil {
 		t.Fatal("terminal retained recovery authority")
 	}
 	actual, err := m.Load()
@@ -105,18 +106,18 @@ func TestUpdateRecoveryPublicationIsBoundToItsTask(t *testing.T) {
 	e := a.commands.executions[r.RequestID]
 	v := auxiliaryOf(e).updateRecovery
 	want := []cmdkernel.RequestFence{
-		{Lane: "update-recovery:" + a.updates.transaction.ID, Generation: slot.seq},
+		{Lane: "update-recovery:" + a.updates.transaction.ID, Generation: slot.Seq},
 		{Lane: "update-manager:" + m.Metadata().Target, Generation: m.Metadata().Generation},
 	}
-	if got := a.updateRecoveryTaskGuard(v, slot, slot.seq).Requests; !slices.Equal(got, want) {
+	if got := a.updateRecoveryTaskGuard(v, slot, slot.Seq).Requests; !slices.Equal(got, want) {
 		t.Fatal("reveal guard lost a fence", got)
 	}
 	prior := a.commands.activeTask
-	a.commands.activeTask = &uiCommandTask{slot: slot, generation: slot.seq, execution: e}
-	run := func(e *uiCommandExecution, slot *job) bool {
+	a.commands.activeTask = &cmdexec.Task{Slot: slot, Generation: slot.Seq, Execution: e}
+	run := func(e *cmdexec.Execution, slot *cmdexec.Slot) bool {
 		return updateRun[updatecontrol.RevealFact, updatecontrol.RevealFact]{updateHost: updateHost{a, slot}, e: e}.Live()
 	}
-	own, otherSlot, otherExecution := run(e, slot), run(e, &a.updates.job), run(&uiCommandExecution{kernel: e.kernel}, slot)
+	own, otherSlot, otherExecution := run(e, slot), run(e, &a.updates.job), run(&cmdexec.Execution{Kernel: e.Kernel}, slot)
 	a.commands.activeTask = prior
 	if !own || otherSlot || otherExecution {
 		t.Fatal("update run accepted another task", own, otherSlot, otherExecution)
@@ -131,7 +132,7 @@ func TestUpdateRecoveryActualFailureAndPartialRequest(t *testing.T) {
 	for _, mode := range []string{"before-start", "after-start", "canceled", "deadline", "inconsistent-accept", "accept-with-error", "missing-pid", "not-accepted", "missing-file", "changed-journal"} {
 		t.Run(mode, func(t *testing.T) {
 			a, m, q, client := installedRecoveryFixture(t)
-			a.updates.job.err = "original update error"
+			a.updates.job.Err = "original update error"
 			var called atomic.Int64
 			client.reveal = func(context.Context, string, string) (updateexec.RevealResult, error) {
 				called.Add(1)
@@ -215,13 +216,13 @@ func TestUpdateRecoveryLateResultCannotPublishIntoReplacement(t *testing.T) {
 			case "transaction":
 				a.updates.transaction = sentinel
 			case "generation":
-				a.updates.revealJob.stop()
+				a.updates.revealJob.Stop()
 			case "scope-close":
 				m.Close()
 			case "close":
 				a.closing = true
 				a.cancelUICommands()
-				a.updates.revealJob.stop()
+				a.updates.revealJob.Stop()
 				m.Close()
 			}
 			late()
@@ -261,7 +262,7 @@ func TestUpdateRecoveryCloseCancelsOriginalWorkerAndRetainsScopeUntilAcknowledge
 	metadata := m.Metadata()
 	a.closing = true
 	a.cancelUICommands()
-	a.updates.revealJob.stop()
+	a.updates.revealJob.Stop()
 	m.Close()
 	select {
 	case <-canceled:
@@ -295,7 +296,7 @@ func TestUpdateRecoveryRejectsMissingContractsAndRestorationDoesNotReplay(t *tes
 	if got := a.ExecuteUICommand(a.pageCommandRequest("updates.recovery.reveal", `{"projectionToken":"old"}`)); got.Status != "rejected" {
 		t.Fatal(got)
 	}
-	if err := a.applyAuxiliary(&uiCommandExecution{result: UICommandResult{CommandID: "updates.recovery.reveal"}}); err == nil {
+	if err := a.applyAuxiliary(&cmdexec.Execution{Result: cmdexec.Result{CommandID: "updates.recovery.reveal"}}); err == nil {
 		t.Fatal("missing formal contract accepted")
 	}
 
@@ -331,7 +332,7 @@ func TestUpdateRecoveryRejectsMissingContractsAndRestorationDoesNotReplay(t *tes
 		b.resume.panels = &saved.Panels
 		b.restorePanels()
 		b.UIState()
-		if b.updates.revealJob.busy || b.updates.revealControl != (updatecontrol.RevealController{}) || b.updateUIState().RecoveryRevealing || b.updateUIState().RecoveryError != "" || !b.updates.open || len(b.commands.executions) != 0 || b.settingsDraft.GitExecutable != "unsubmitted recovery draft" || called.Load() != before {
+		if b.updates.revealJob.Busy || b.updates.revealControl != (updatecontrol.RevealController{}) || b.updateUIState().RecoveryRevealing || b.updateUIState().RecoveryError != "" || !b.updates.open || len(b.commands.executions) != 0 || b.settingsDraft.GitExecutable != "unsubmitted recovery draft" || called.Load() != before {
 			t.Fatal("restoration replayed reveal or submitted input")
 		}
 	}
@@ -344,7 +345,7 @@ func TestUpdateRecoveryRejectsMissingContractsAndRestorationDoesNotReplay(t *tes
 func TestUpdateRecoveryButtonFailureIsVisibleAndRetryClearsOnlyItsError(t *testing.T) {
 	a, _, q, client := installedRecoveryFixture(t)
 	a.updates.open = true
-	a.updates.job.err = "original check error"
+	a.updates.job.Err = "original check error"
 	client.reveal = func(context.Context, string, string) (updateexec.RevealResult, error) {
 		return updateexec.RevealResult{}, errors.New("owned reveal failure")
 	}

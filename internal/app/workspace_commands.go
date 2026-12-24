@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 )
 
@@ -27,7 +28,7 @@ type workspaceIntent struct {
 	close []*page
 }
 
-func workspaceOf(e *uiCommandExecution) *workspaceIntent { return valueOf[workspaceIntent](e) }
+func workspaceOf(e *cmdexec.Execution) *workspaceIntent { return cmdexec.ValueOf[workspaceIntent](e) }
 
 func closingPageTargets(s *session, p *page, mode string) []*page {
 	index := s.pages.IndexOf(p)
@@ -57,7 +58,7 @@ func (a *App) repositoryCommandKey(s *session) string {
 	return s.repo.Identity()
 }
 
-func (a *App) resolveWorkspace(id string, args uiCommandArgs) (*workspaceIntent, error) {
+func (a *App) resolveWorkspace(id string, args cmdexec.Args) (*workspaceIntent, error) {
 	if a.closing {
 		return nil, fmt.Errorf("应用正在关闭")
 	}
@@ -127,7 +128,7 @@ func (a *App) resolveWorkspace(id string, args uiCommandArgs) (*workspaceIntent,
 	return &workspaceIntent{owner: s, page: p, guard: a.historyOwnerGuard(s, p), id: id, mode: args.Mode, close: closeTargets}, nil
 }
 
-func (a *App) newWorkspaceExecution(result UICommandResult, v *workspaceIntent) (*uiCommandExecution, error) {
+func (a *App) newWorkspaceExecution(result cmdexec.Result, v *workspaceIntent) (*cmdexec.Execution, error) {
 	if !a.sessions.Contains(v.owner) || !v.owner.pages.Contains(v.page) {
 		return nil, fmt.Errorf("目标仓库或页面已关闭，请重新选择")
 	}
@@ -137,12 +138,12 @@ func (a *App) newWorkspaceExecution(result UICommandResult, v *workspaceIntent) 
 	if err != nil {
 		return nil, err
 	}
-	e := &uiCommandExecution{result: result, kernel: k, intent: v}
+	e := &cmdexec.Execution{Result: result, Kernel: k, Intent: v}
 	k.OnTerminal = func() { v.owner = nil; v.page = nil; v.close = nil }
 	return e, nil
 }
 
-func (a *App) applyWorkspace(e *uiCommandExecution) error {
+func (a *App) applyWorkspace(e *cmdexec.Execution) error {
 	v := workspaceOf(e)
 	s, p := v.owner, v.page
 	live := a.liveHistoryGuard(&historySelectionIntent{owner: s, page: p})
@@ -152,7 +153,7 @@ func (a *App) applyWorkspace(e *uiCommandExecution) error {
 	if v.id == "page.close" && !slices.Equal(v.close, closingPageTargets(s, p, v.mode)) {
 		return fmt.Errorf("原关闭范围已变化")
 	}
-	before := e.kernel.Result.Target.Clone()
+	before := e.Kernel.Result.Target.Clone()
 	current := a.workspaceTabs(s)
 	next := current.after(v)
 	workspaceFact.Set(&before, current.value(a, s, p))
@@ -184,13 +185,13 @@ func (a *App) applyWorkspace(e *uiCommandExecution) error {
 			effects = append(effects, cmdkernel.Effect{Kind: kinds[v.id], Before: from, After: to})
 		}
 	}
-	err := e.kernel.Commit(live, effects, func() cmdkernel.StateToken {
+	err := e.Kernel.Commit(live, effects, func() cmdkernel.StateToken {
 		switch v.id {
 		case "repo.activate", "page.activate":
 			cancelResultOpen(a.current())
 			if v.id == "page.activate" {
 				cancelResultOpen(s)
-				s.workJob.stop()
+				s.workJob.Stop()
 				stopLegacyLocation(s)
 			}
 		case "page.close":

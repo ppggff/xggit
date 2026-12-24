@@ -1,5 +1,7 @@
 package app
 
+import "xggit/internal/cmdexec"
+
 import "xggit/internal/cmdkernel"
 
 // Optional UI consequences are armed at admission. Reopening the panel or
@@ -22,25 +24,25 @@ type panelCoordination struct {
 	sourceFilter      string
 }
 
-func panelsOf(e *uiCommandExecution) *panelCoordination { return valueOf[panelCoordination](e) }
+func panelsOf(e *cmdexec.Execution) *panelCoordination { return cmdexec.ValueOf[panelCoordination](e) }
 
-func (a *App) preparePanelCoordination(e *uiCommandExecution) {
-	v := &panelCoordination{navigator: e.dismissSource && a.palette, navigatorRevision: a.navigator.revision, navigatorQuery: a.navigator.query, navigatorCategory: a.navigator.category, activity: a.activity.open, activityRevision: a.activity.panelRevision, settings: a.settings, settingsSession: a.settingsSession}
-	if e.result.CommandID == "search.replay" && lifecycleOf(e) != nil && lifecycleOf(e).origin != nil && lifecycleOf(e).origin.searchRecords.open {
+func (a *App) preparePanelCoordination(e *cmdexec.Execution) {
+	v := &panelCoordination{navigator: e.DismissSource && a.palette, navigatorRevision: a.navigator.revision, navigatorQuery: a.navigator.query, navigatorCategory: a.navigator.category, activity: a.activity.open, activityRevision: a.activity.panelRevision, settings: a.settings, settingsSession: a.settingsSession}
+	if e.Result.CommandID == "search.replay" && lifecycleOf(e) != nil && lifecycleOf(e).origin != nil && lifecycleOf(e).origin.searchRecords.open {
 		v.sourceOwner, v.source = lifecycleOf(e).owner, lifecycleOf(e).origin
 		v.sourceGuard = a.historyOwnerGuard(v.sourceOwner, v.source)
 		v.sourceRevision, v.sourceFilter = v.source.searchRecords.revision, v.source.searchRecords.filter
 	}
-	e.attach(v)
-	e.kernel.AfterCommit = func() { a.coordinateCommittedPanels(e) }
-	prior := e.kernel.OnTerminal
-	e.kernel.OnTerminal = func() {
+	e.Attach(v)
+	e.Kernel.AfterCommit = func() { a.coordinateCommittedPanels(e) }
+	prior := e.Kernel.OnTerminal
+	e.Kernel.OnTerminal = func() {
 		if prior != nil {
 			prior()
 		}
 		v.source = nil
 		v.sourceOwner = nil
-		detachValue[panelCoordination](e)
+		cmdexec.Detach[panelCoordination](e)
 	}
 }
 
@@ -53,14 +55,14 @@ func navigationPanelCommand(id string) bool {
 }
 
 func panelNavigationReady(p *page) bool {
-	if p == nil || p.restoreUnfinished() || p.historyJob.err != "" || p.detailJob.err != "" {
+	if p == nil || p.restoreUnfinished() || p.historyJob.Err != "" || p.detailJob.Err != "" {
 		return false
 	}
 	switch p.kind {
 	case "todo":
 		return true
 	case "history", "file", "revision":
-		return len(p.commits) > 0 || p.historyJob.completed
+		return len(p.commits) > 0 || p.historyJob.Completed
 	case "blame":
 		return p.blame.Shown()
 	case "tag":
@@ -68,13 +70,13 @@ func panelNavigationReady(p *page) bool {
 	case "artifact":
 		return p.hasSource()
 	case "search":
-		return p.historyJob.completed
+		return p.historyJob.Completed
 	default:
-		return p.hasSource() || p.hasDiff() || p.detailJob.completed
+		return p.hasSource() || p.hasDiff() || p.detailJob.Completed
 	}
 }
 
-func (a *App) coordinateCommittedPanels(e *uiCommandExecution) {
+func (a *App) coordinateCommittedPanels(e *cmdexec.Execution) {
 	v := panelsOf(e)
 	if v == nil || a.commands.active != e {
 		return
@@ -89,11 +91,11 @@ func (a *App) coordinateCommittedPanels(e *uiCommandExecution) {
 	a.coordinateCatalogReload(e)
 	a.coordinateCatalogWrite(e)
 	a.coordinateCatalogSource(e)
-	if e.kernel.Result.Error != nil {
+	if e.Kernel.Result.Error != nil {
 		return
 	}
-	for v.through < uint64(len(e.kernel.Result.Receipts)) {
-		r := e.kernel.Result.Receipts[v.through]
+	for v.through < uint64(len(e.Kernel.Result.Receipts)) {
+		r := e.Kernel.Result.Receipts[v.through]
 		v.through++
 		for _, effect := range r.Effects {
 			if v.navigator && (themeImportOf(e) != nil && effect.Kind == "theme.imported" || exportOf(e) != nil && effect.Kind == "file.exported") {
@@ -102,7 +104,7 @@ func (a *App) coordinateCommittedPanels(e *uiCommandExecution) {
 					a.coordinatePanelClose(e, "navigator")
 				}
 			}
-			openedUtility := auxiliaryFact.In(effect.After) != nil && auxiliaryFact.In(effect.After).Visible && (auxiliaryFact.In(effect.After).Panel == "updates" || auxiliaryFact.In(effect.After).Panel == "diagnostics") || e.result.CommandID == "diagnostics.open" && logConsoleFact.In(effect.After) != nil && logConsoleFact.In(effect.After).Open
+			openedUtility := auxiliaryFact.In(effect.After) != nil && auxiliaryFact.In(effect.After).Visible && (auxiliaryFact.In(effect.After).Panel == "updates" || auxiliaryFact.In(effect.After).Panel == "diagnostics") || e.Result.CommandID == "diagnostics.open" && logConsoleFact.In(effect.After) != nil && logConsoleFact.In(effect.After).Open
 			if v.settings && openedUtility {
 				v.settings = false
 				if a.settings && a.settingsSession == v.settingsSession {
@@ -110,7 +112,7 @@ func (a *App) coordinateCommittedPanels(e *uiCommandExecution) {
 				}
 			}
 			closeActivity := openedUtility
-			if v.activity && navigationPanelCommand(e.result.CommandID) {
+			if v.activity && navigationPanelCommand(e.Result.CommandID) {
 				s, p := a.navigationEffectPage(effect.After)
 				if s != nil && s == a.current() && p == s.current() && panelNavigationReady(p) {
 					switch effect.Kind {
@@ -133,7 +135,7 @@ func (a *App) coordinateCommittedPanels(e *uiCommandExecution) {
 	}
 }
 
-func (a *App) closeReplayedSearchRecords(e *uiCommandExecution, v *panelCoordination) {
+func (a *App) closeReplayedSearchRecords(e *cmdexec.Execution, v *panelCoordination) {
 	p, s := v.source, v.sourceOwner
 	v.source = nil
 	if !p.searchRecords.open || p.searchRecords.revision != v.sourceRevision || p.searchRecords.filter != v.sourceFilter {
@@ -146,11 +148,11 @@ func (a *App) closeReplayedSearchRecords(e *uiCommandExecution, v *panelCoordina
 	before := cmdkernel.Target{Owner: v.sourceGuard.Owner, Facts: cmdkernel.Facts{presentationFact.Of(&presentationSummary{Kind: "panel", Field: "search-records", Visible: true})}}
 	after := before.Clone()
 	presentationFact.In(after).Visible = false
-	if err := e.kernel.CommitGuard(v.sourceGuard, live, []cmdkernel.Effect{{Kind: "panel.closed", Before: before, After: after}}, func() cmdkernel.StateToken {
+	if err := e.Kernel.CommitGuard(v.sourceGuard, live, []cmdkernel.Effect{{Kind: "panel.closed", Before: before, After: after}}, func() cmdkernel.StateToken {
 		p.searchRecords.open = false
 		p.searchRecords.revision++
 		return a.uiStateToken()
 	}); err != nil {
-		e.fail("coordination_failed", err.Error())
+		e.Fail("coordination_failed", err.Error())
 	}
 }

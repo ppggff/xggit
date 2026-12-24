@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"strings"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 )
 
@@ -53,7 +54,7 @@ func (a *App) cliReportPreview() string {
 	return b.String()
 }
 
-func (a *App) resolveCLIReport(args uiCommandArgs) (*auxiliaryIntent, error) {
+func (a *App) resolveCLIReport(args cmdexec.Args) (*auxiliaryIntent, error) {
 	s := a.automation.server
 	usage, _ := s.UsageState()
 	feedback, _ := s.FeedbackState()

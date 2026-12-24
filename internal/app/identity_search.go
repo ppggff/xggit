@@ -1,6 +1,7 @@
 package app
 
 import (
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 )
 
@@ -47,7 +48,7 @@ func showIdentitySearch(p *page, kind, text string) gitread.Query {
 	p.recordSearch = true
 	return q
 }
-func (a *App) applyIdentitySearch(s *session, source *page, args uiCommandArgs) {
+func (a *App) applyIdentitySearch(s *session, source *page, args cmdexec.Args) {
 	kind := "作者"
 	if args.Kind == "committer" {
 		kind = "提交者"

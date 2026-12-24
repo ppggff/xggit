@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui/editor"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 )
 
@@ -20,7 +21,7 @@ func TestFileBodyIndependentArtifactAndWorktreeSnapshotContinuation(t *testing.T
 			var saved savedPage
 			var want []byte
 			if kind == "artifact" {
-				readRun(t, a, wait, "artifact.open", uiCommandArgs{Kind: "diff"})
+				readRun(t, a, wait, "artifact.open", cmdexec.Args{Kind: "diff"})
 				p = s.current()
 				want = bytes.Clone(p.raw)
 				if len(want) == 0 || !p.hasSource() {
@@ -49,18 +50,18 @@ func TestFileBodyIndependentArtifactAndWorktreeSnapshotContinuation(t *testing.T
 			count := len(a.commands.order)
 			a.readRestoredPage(s, q)
 			deadline := time.After(10 * time.Second)
-			for q.historyJob.busy || q.fileJob.busy {
+			for q.historyJob.Busy || q.fileJob.Busy {
 				select {
 				case callback := <-queue:
 					callback()
 				case <-deadline:
-					t.Fatal("snapshot body did not settle", q.historyJob.err, q.fileJob.err, a.error)
+					t.Fatal("snapshot body did not settle", q.historyJob.Err, q.fileJob.Err, a.error)
 				}
 			}
-			if !q.hasSource() || !bytes.Equal(q.raw, want) || bodyTextForTest(t, q, "source") != string(want) || q.fileJob.result != "ok" {
-				t.Fatal("installed identity did not continue actual body", q.fileJob.result, q.fileJob.err, a.error)
+			if !q.hasSource() || !bytes.Equal(q.raw, want) || bodyTextForTest(t, q, "source") != string(want) || q.fileJob.Result != "ok" {
+				t.Fatal("installed identity did not continue actual body", q.fileJob.Result, q.fileJob.Err, a.error)
 			}
-			if q.restoring() || q.fileJob.command != nil || len(a.commands.order) != count || q.bodyDelivery.Kind != "" {
+			if q.restoring() || q.fileJob.Command != nil || len(a.commands.order) != count || q.bodyDelivery.Kind != "" {
 				t.Fatal("snapshot continuation replayed a command or navigation")
 			}
 			if kind == "artifact" {
@@ -91,7 +92,7 @@ func TestFileBodySnapshotLateSuccessAndFailureRejectReplacementPage(t *testing.T
 			count := len(a.commands.order)
 			a.readRestoredPage(s, q)
 			fileSelectionApply(t, queue) // Accept identity, then launch its body read.
-			if !q.fileJob.busy {
+			if !q.fileJob.Busy {
 				t.Fatal("test did not start concrete body", a.error)
 			}
 			var callback func()
@@ -106,8 +107,8 @@ func TestFileBodySnapshotLateSuccessAndFailureRejectReplacementPage(t *testing.T
 			s.pages.Replace(s.pages.Len()-1, replacement)
 			before := p.body
 			callback()
-			if q.body != nil || replacement.body != nil || p.body != before || replacement.draft.Text() != "unsubmitted replacement draft" || q.fileJob.result != "canceled" || len(a.commands.order) != count {
-				t.Fatal("late snapshot body acquired replacement page", failed, q.fileJob.result)
+			if q.body != nil || replacement.body != nil || p.body != before || replacement.draft.Text() != "unsubmitted replacement draft" || q.fileJob.Result != "canceled" || len(a.commands.order) != count {
+				t.Fatal("late snapshot body acquired replacement page", failed, q.fileJob.Result)
 			}
 		})
 	}
@@ -117,9 +118,9 @@ func TestFileBodyMissingExecutionContractPreservesExistingTask(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	defer a.current().stop()
 	canceled := false
-	p.fileJob = job{seq: 500, busy: true, cancel: func() { canceled = true }}
+	p.fileJob = cmdexec.Slot{Seq: 500, Busy: true, Cancel: func() { canceled = true }}
 	a.readCommandFileBody(p, "file", p.file, 1)
-	if canceled || p.fileJob.seq != 500 || !p.fileJob.busy || a.error != "正文读取缺少正式执行合同" {
+	if canceled || p.fileJob.Seq != 500 || !p.fileJob.Busy || a.error != "正文读取缺少正式执行合同" {
 		t.Fatal("missing body contract replaced a live task")
 	}
 }

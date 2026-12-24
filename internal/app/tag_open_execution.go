@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
@@ -28,9 +29,9 @@ type tagOpenIntent struct {
 	created, activate      bool
 }
 
-func tagOf(e *uiCommandExecution) *tagOpenIntent { return valueOf[tagOpenIntent](e) }
+func tagOf(e *cmdexec.Execution) *tagOpenIntent { return cmdexec.ValueOf[tagOpenIntent](e) }
 
-func (a *App) resolveTagIntent(args uiCommandArgs) (*tagOpenIntent, error) {
+func (a *App) resolveTagIntent(args cmdexec.Args) (*tagOpenIntent, error) {
 	s, object, err := a.resolveTagOpen(args)
 	if err != nil {
 		return nil, err
@@ -53,7 +54,7 @@ func (a *App) resolveTagIntent(args uiCommandArgs) (*tagOpenIntent, error) {
 
 // Non-commit sidebar tags keep one sidebar.navigate execution/operation. Their
 // cursor and object read use the same prepared publisher as tag.open.
-func (a *App) resolveSidebarTag(args uiCommandArgs) (*tagOpenIntent, error) {
+func (a *App) resolveSidebarTag(args cmdexec.Args) (*tagOpenIntent, error) {
 	if args.Direction != "activate" {
 		return nil, nil
 	}
@@ -70,7 +71,7 @@ func (a *App) resolveSidebarTag(args uiCommandArgs) (*tagOpenIntent, error) {
 		if sidebarRowKey(row) != key || row.Kind != "tag" || row.Header || row.Folder || referenceHasHistory(s, row.Target) {
 			continue
 		}
-		v, err := a.resolveTagIntent(uiCommandArgs{Target: row.Target, Repository: s.repo.Identity(), Page: s.current().id, Worktree: s.repo.Path})
+		v, err := a.resolveTagIntent(cmdexec.Args{Target: row.Target, Repository: s.repo.Identity(), Page: s.current().id, Worktree: s.repo.Path})
 		if err == nil {
 			v.sideKey = key
 		}
@@ -105,7 +106,7 @@ func tagObjectValue(info *gitread.TagInfo) *objectSummary {
 	return &objectSummary{OID: info.OID, Type: typ, Target: info.Target, TargetType: info.TargetType, Annotated: info.Annotated}
 }
 
-func (a *App) newTagExecution(result UICommandResult, v *tagOpenIntent) (*uiCommandExecution, error) {
+func (a *App) newTagExecution(result cmdexec.Result, v *tagOpenIntent) (*cmdexec.Execution, error) {
 	var binding *gitread.Binding
 	var err error
 	v.created = v.destination == nil
@@ -123,12 +124,12 @@ func (a *App) newTagExecution(result UICommandResult, v *tagOpenIntent) (*uiComm
 	if err != nil {
 		return nil, err
 	}
-	e := &uiCommandExecution{result: result, kernel: k, intent: v}
+	e := &cmdexec.Execution{Result: result, Kernel: k, Intent: v}
 	k.OnTerminal = func() { v.owner = nil; v.origin = nil; v.destination = nil }
 	return e, nil
 }
 
-func (a *App) applyTagOpen(e *uiCommandExecution) error {
+func (a *App) applyTagOpen(e *cmdexec.Execution) error {
 	v := tagOf(e)
 	live := a.liveHistoryGuard(&historySelectionIntent{owner: v.owner, page: v.origin})
 	if !v.originGuard.Matches(live) || v.origin.repo.Location() != v.location {
@@ -145,10 +146,10 @@ func (a *App) applyTagOpen(e *uiCommandExecution) error {
 	if v.activate {
 		a.cancelKeyboardTransfer()
 		cancelResultOpen(s)
-		s.workJob.stop()
-		s.locateJob.stop()
+		s.workJob.Stop()
+		s.locateJob.Stop()
 	}
-	before, after := e.kernel.Result.Target.Clone(), e.kernel.Result.Target.Clone()
+	before, after := e.Kernel.Result.Target.Clone(), e.Kernel.Result.Target.Clone()
 	if v.created {
 		before.DestinationPageID = ""
 		objectFact.Set(&before, nil)
@@ -166,7 +167,7 @@ func (a *App) applyTagOpen(e *uiCommandExecution) error {
 		old.Reference, next.Reference = v.origin.sidebar.Cursor(), v.sideKey
 		facts = append(facts, cmdkernel.Effect{Kind: "sidebar.cursor.applied", Before: old, After: next})
 	}
-	if err := e.kernel.Commit(live, facts, func() cmdkernel.StateToken {
+	if err := e.Kernel.Commit(live, facts, func() cmdkernel.StateToken {
 		opening.install()
 		if v.sideKey != "" {
 			context := sidebarContext(s, v.origin)
@@ -195,18 +196,18 @@ func (a *App) applyTagOpen(e *uiCommandExecution) error {
 	return nil
 }
 
-func (a *App) commitTagLoaded(e *uiCommandExecution, info gitread.TagInfo) error {
+func (a *App) commitTagLoaded(e *cmdexec.Execution, info gitread.TagInfo) error {
 	v, p := tagOf(e), tagOf(e).destination
-	before := e.kernel.Result.Target.Clone()
+	before := e.Kernel.Result.Target.Clone()
 	before.Owner = v.pageGuard.Owner
 	objectFact.Set(&before, tagObjectValue(p.tag))
 	after := before.Clone()
 	objectFact.Set(&after, tagObjectValue(&info))
 	task := a.commands.activeTask
-	if task == nil || task.execution != e {
+	if task == nil || task.Execution != e {
 		return fmt.Errorf("标签读取任务已失效")
 	}
-	return task.kernel.Commit(a.tagReadGuard(v, &p.historyJob.seq), []cmdkernel.Effect{{Kind: "tag.loaded", Before: before, After: after}}, func() cmdkernel.StateToken {
+	return task.Kernel.Commit(a.tagReadGuard(v, &p.historyJob.Seq), []cmdkernel.Effect{{Kind: "tag.loaded", Before: before, After: after}}, func() cmdkernel.StateToken {
 		p.tag = &info
 		return a.uiStateToken()
 	})
@@ -225,8 +226,8 @@ func tagUIState(p *page) *UITagState {
 		return nil
 	}
 	v := &UITagState{Name: p.draft.Text(), Revision: p.sourceRev, Loaded: p.tag != nil, Object: tagObjectValue(p.tag)}
-	if c := p.historyJob.command; p.historyJob.busy && c != nil && tagOf(c.execution) != nil && tagOf(c.execution).destination == p && c.execution.kernel.Running() {
-		v.RequestID = c.execution.result.RequestID
+	if c := p.historyJob.Command; p.historyJob.Busy && c != nil && tagOf(c.Execution) != nil && tagOf(c.Execution).destination == p && c.Execution.Kernel.Running() {
+		v.RequestID = c.Execution.Result.RequestID
 	}
 	return v
 }

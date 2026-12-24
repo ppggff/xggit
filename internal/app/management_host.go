@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/collaborationui"
@@ -42,12 +43,12 @@ func (a *App) managementDestination() string {
 
 func (a *App) closeManagement(source string) error {
 	if a.catalog.panel.Open {
-		if result := a.invokeCommand("catalog.open", source, uiCommandArgs{Visible: uiBool(false)}); result.Error != nil {
+		if result := a.invokeCommand("catalog.open", source, cmdexec.Args{Visible: cmdexec.Bool(false)}); result.Error != nil {
 			return fmt.Errorf("%s", result.Error.Message)
 		}
 	}
 	if a.settings {
-		if result := a.invokeCommand("panel.close", source, uiCommandArgs{Panel: "settings"}); result.Error != nil {
+		if result := a.invokeCommand("panel.close", source, cmdexec.Args{Panel: "settings"}); result.Error != nil {
 			return fmt.Errorf("%s", result.Error.Message)
 		}
 	}
@@ -130,9 +131,9 @@ func (a *App) consumeManagementReport(section string, state collaboration.State,
 	}
 	if r.Section != "" {
 		a.managementRestore = nil
-		id, args := "settings.open", uiCommandArgs{Target: r.Section}
+		id, args := "settings.open", cmdexec.Args{Target: r.Section}
 		if r.Section == "catalog" {
-			id, args = "catalog.open", uiCommandArgs{}
+			id, args = "catalog.open", cmdexec.Args{}
 		}
 		return managementCommandError(a.invokeCommand(id, "button", args))
 	}
@@ -179,7 +180,7 @@ func (a *App) consumeManagementReport(section string, state collaboration.State,
 	return nil
 }
 
-func managementCommandError(result UICommandResult) error {
+func managementCommandError(result cmdexec.Result) error {
 	if result.Error != nil {
 		return fmt.Errorf("%s", result.Error.Message)
 	}
@@ -337,7 +338,7 @@ func (a *App) beginManagementDraftRestore(d collaboration.Draft) error {
 	if current := a.current(); current != nil && d.Space == a.collaborationSpace(current) && current.unavailable == nil {
 		return a.restoreManagementDraft(current, d)
 	}
-	result := a.invokeCommand("catalog.activate", "button", uiCommandArgs{Repository: d.Space})
+	result := a.invokeCommand("catalog.activate", "button", cmdexec.Args{Repository: d.Space})
 	if err := managementCommandError(result); err != nil {
 		return err
 	}

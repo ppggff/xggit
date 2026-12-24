@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/durablefile"
 	"xggit/internal/sessionstate"
 )
@@ -81,7 +82,7 @@ func (a *App) writePairedPreferenceSnapshot(v *pairedPreferenceSnapshot) error {
 // Only the recovered summary records this externally proven effect. It remains
 // interrupted, with its real completed prefix, and has no invented receipt or
 // committed token. The live summary is still updated solely by actual receipts.
-func markPairedSequenceEffect(snapshot *workspaceState, request UICommandResult) {
+func markPairedSequenceEffect(snapshot *workspaceState, request cmdexec.Result) {
 	if request.RootRequestID == "" {
 		return
 	}

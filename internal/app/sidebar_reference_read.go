@@ -45,7 +45,7 @@ func (a *App) sidebarReferenceKey(owner *session) (string, gitread.Executor, err
 	return cmdkernel.Key([]any{a.commandRun(), fmt.Sprintf("%p:%d:%p:%d:%p", owner, owner.commandEpoch, p, p.commandInstance, p.repo), p.repo.Location(), query, owner.refs, executor, errorKey}), executor, err
 }
 func (a *App) sidebarReferenceReadCurrent(read *sidebarReferenceRead) bool {
-	if read == nil || read.page == nil || read.owner == nil || a.closing || !a.foregroundPage(read.owner, read.page) || read.focus != a.navigationFocus() || a.commandRun() != read.run || read.owner.commandEpoch != read.epoch || sidebarMode(read.owner) != "仅引用" || sidebarReferenceTarget(read.owner) != read.page || read.page.commandInstance != read.instance || read.page.repo != read.repository || read.page.restorePending() || read.page.referenceJob.seq != read.generation || read.page.referenceKey != read.key {
+	if read == nil || read.page == nil || read.owner == nil || a.closing || !a.foregroundPage(read.owner, read.page) || read.focus != a.navigationFocus() || a.commandRun() != read.run || read.owner.commandEpoch != read.epoch || sidebarMode(read.owner) != "仅引用" || sidebarReferenceTarget(read.owner) != read.page || read.page.commandInstance != read.instance || read.page.repo != read.repository || read.page.restorePending() || read.page.referenceJob.Seq != read.generation || read.page.referenceKey != read.key {
 		return false
 	}
 	key, _, _ := a.sidebarReferenceKey(read.owner)
@@ -56,8 +56,8 @@ func (a *App) sidebarReferenceReadCurrent(read *sidebarReferenceRead) bool {
 // can install membership for its original applied query, references and task.
 func (a *App) installSidebarReferenceRead(read *sidebarReferenceRead, visible map[string]bool, err error) {
 	if !a.sidebarReferenceReadCurrent(read) {
-		if read != nil && read.page != nil && read.page.referenceJob.seq == read.generation {
-			read.page.referenceJob.err = ""
+		if read != nil && read.page != nil && read.page.referenceJob.Seq == read.generation {
+			read.page.referenceJob.Err = ""
 			if read.key == read.page.referenceKey {
 				read.page.referenceKey = ""
 			}
@@ -71,8 +71,8 @@ func (a *App) installSidebarReferenceRead(read *sidebarReferenceRead, visible ma
 func (a *App) maintainSidebarReferenceReads() {
 	for _, owner := range a.sessions.All() {
 		for _, page := range owner.pages.All() {
-			if (owner != a.current() || page != owner.current()) && (page.referenceJob.busy || page.referenceKey != "") {
-				page.referenceJob.stop()
+			if (owner != a.current() || page != owner.current()) && (page.referenceJob.Busy || page.referenceKey != "") {
+				page.referenceJob.Stop()
 				page.referenceKey = ""
 				page.scopeRefs = nil
 			}
@@ -82,27 +82,27 @@ func (a *App) maintainSidebarReferenceReads() {
 		}
 		p := sidebarReferenceTarget(owner)
 		if a.closing || owner != a.current() || sidebarMode(owner) != "仅引用" || p == nil {
-			if owner.current().referenceJob.busy {
-				owner.current().referenceJob.stop()
+			if owner.current().referenceJob.Busy {
+				owner.current().referenceJob.Stop()
 			}
 			owner.current().referenceKey = ""
-			owner.current().referenceJob.err = ""
+			owner.current().referenceJob.Err = ""
 			continue
 		}
 		key, executor, configurationErr := a.sidebarReferenceKey(owner)
 		if p.restorePending() || owner.current().referenceKey != "" && owner.current().referenceKey != key {
-			owner.current().referenceJob.stop()
+			owner.current().referenceJob.Stop()
 			owner.current().referenceKey = ""
 			owner.current().scopeRefs = nil
-			owner.current().referenceJob.err = ""
+			owner.current().referenceJob.Err = ""
 		}
-		if p.historyJob.busy || p.restorePending() {
+		if p.historyJob.Busy || p.restorePending() {
 			continue
 		}
 		if key == owner.current().referenceKey || a.win == nil && a.uiPost == nil {
 			continue
 		}
-		owner.current().referenceJob.stop()
+		owner.current().referenceJob.Stop()
 		owner.current().referenceKey = key
 		owner.current().scopeRefs = nil
 		read := &sidebarReferenceRead{focus: a.navigationFocus(), owner: owner, page: p, repository: p.repo, epoch: owner.commandEpoch, instance: p.commandInstance, key: key, run: a.commandRun(), query: cloneUIQuery(p.query), refs: slices.Clone(owner.refs)}
@@ -132,7 +132,7 @@ func (a *App) maintainSidebarReferenceReads() {
 			visible, err := read.repository.HistoryReferences(ctx, read.query, read.refs)
 			return func() { a.installSidebarReferenceRead(read, visible, err) }, err
 		})
-		read.generation = p.referenceJob.seq
+		read.generation = p.referenceJob.Seq
 
 	}
 }

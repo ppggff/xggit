@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/operation"
 	"xggit/internal/workspacenav"
@@ -21,7 +22,7 @@ func sidebarFixture(t *testing.T) *App {
 	ensureUndoStorage(t, a)
 	return a
 }
-func sidebarRun(t *testing.T, a *App, id string, args uiCommandArgs) UICommandResult {
+func sidebarRun(t *testing.T, a *App, id string, args cmdexec.Args) cmdexec.Result {
 	t.Helper()
 	if args.Page == "" {
 		args.Page = a.current().current().id
@@ -66,16 +67,16 @@ func TestSidebarFormalFactsAndSavedValuesUseOriginalRepository(t *testing.T) {
 	s := a.current()
 	s.current().hidden = map[string]bool{}
 	before := a.UIState().Repositories[0].SidebarToken
-	r := sidebarRun(t, a, "tree.expand", uiCommandArgs{Tree: "sidebar", Expanded: uiBool(true), ProjectionToken: before})
+	r := sidebarRun(t, a, "tree.expand", cmdexec.Args{Tree: "sidebar", Expanded: cmdexec.Bool(true), ProjectionToken: before})
 	if len(presentationFacts(r, "sidebar.expansion.applied")) != 1 || len(r.Tasks) != 0 || a.bindingFactory != nil || r.Target.Owner.PageID != s.current().id || r.Target.Owner.RepoIdentity != s.repo.Identity() {
 		t.Fatal("expansion did not use a formal repository-only publication", r.Status)
 	}
 	token := a.UIState().Repositories[0].SidebarToken
-	stale := a.ExecuteUICommand(a.pageExportRequest("tree.expand", uiCommandArgs{Page: s.current().id, Tree: "sidebar", Expanded: uiBool(false), ProjectionToken: before}))
+	stale := a.ExecuteUICommand(a.pageExportRequest("tree.expand", cmdexec.Args{Page: s.current().id, Tree: "sidebar", Expanded: cmdexec.Bool(false), ProjectionToken: before}))
 	if stale.Status != "rejected" || a.UIState().Repositories[0].SidebarToken != token {
 		t.Fatal("stale sidebar projection admitted")
 	}
-	r = sidebarRun(t, a, "sidebar.navigate", uiCommandArgs{Direction: "next", ProjectionToken: token})
+	r = sidebarRun(t, a, "sidebar.navigate", cmdexec.Args{Direction: "next", ProjectionToken: token})
 	if len(presentationFacts(r, "sidebar.cursor.applied")) != 1 || s.current().sideCursor != 0 || s.current().sidebar.Cursor() != sidebarRowKey(s.current().sidebarRows[0]) {
 		t.Fatal("formal first cursor skipped or lacked actual fact")
 	}
@@ -114,7 +115,7 @@ func TestSidebarSaveFailureRetainsActualPrefixAndOldSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.Chmod(workspacePath(), 0700) })
-	r := a.ExecuteUICommand(a.pageExportRequest("tree.expand", uiCommandArgs{Page: s.current().id, Tree: "sidebar", Expanded: uiBool(true)}))
+	r := a.ExecuteUICommand(a.pageExportRequest("tree.expand", cmdexec.Args{Page: s.current().id, Tree: "sidebar", Expanded: cmdexec.Bool(true)}))
 	if r.Status != "failed" || r.Error == nil || r.Error.Code != "sidebar_save_failed" || len(presentationFacts(r, "sidebar.expansion.applied")) != 1 || sidebarClosed(s, "BRANCHES") {
 		t.Fatal("save failure lost actual prefix or hid failure", r.Status, r.Error)
 	}
@@ -137,7 +138,7 @@ func TestSidebarSaveFailureRetainsActualPrefixAndOldSnapshot(t *testing.T) {
 	b := &App{prefs: defaults()}
 	b.loadWorkspace()
 	defer b.resume.store.Close()
-	if b.resume.blocked || len(b.prefs.OpenSessions) != 1 || b.prefs.OpenSessions[0].Collapsed["BRANCHES"] || len(b.commands.executions) != 0 || b.openJob.busy {
+	if b.resume.blocked || len(b.prefs.OpenSessions) != 1 || b.prefs.OpenSessions[0].Collapsed["BRANCHES"] || len(b.commands.executions) != 0 || b.openJob.Busy {
 		t.Fatal("snapshot recovery replayed action or lost actual expansion", b.error)
 	}
 }
@@ -148,11 +149,11 @@ func TestSidebarIntentRejectsReplacedOwnersAndChangedProjection(t *testing.T) {
 			a := sidebarFixture(t)
 			s := a.current()
 			s.current().hidden = map[string]bool{}
-			v, err := a.resolveSidebarInteraction("tree.expand", uiCommandArgs{Tree: "sidebar", Expanded: uiBool(true)})
+			v, err := a.resolveSidebarInteraction("tree.expand", cmdexec.Args{Tree: "sidebar", Expanded: cmdexec.Bool(true)})
 			if err != nil {
 				t.Fatal(err)
 			}
-			e, err := a.newSidebarInteractionExecution(UICommandResult{Version: 1, RequestID: newCommandRequestID(), CommandID: "tree.expand"}, v)
+			e, err := a.newSidebarInteractionExecution(cmdexec.Result{Version: 1, RequestID: newCommandRequestID(), CommandID: "tree.expand"}, v)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -169,10 +170,10 @@ func TestSidebarIntentRejectsReplacedOwnersAndChangedProjection(t *testing.T) {
 				a.resume = &next
 			}
 			before := cmdkernel.Key(captureSessionReading(s))
-			if err = a.applySidebarInteraction(e); err == nil || len(e.kernel.Result.Receipts) != 0 || cmdkernel.Key(captureSessionReading(s)) != before {
+			if err = a.applySidebarInteraction(e); err == nil || len(e.Kernel.Result.Receipts) != 0 || cmdkernel.Key(captureSessionReading(s)) != before {
 				t.Fatal("prepared state reached a replaced owner or projection")
 			}
-			e.kernel.Cancel("superseded", "test owner changed")
+			e.Kernel.Cancel("superseded", "test owner changed")
 			if v.owner != nil || v.store != nil || v.plan.Closed != nil {
 				t.Fatal("terminal inverse retained authority")
 			}
@@ -194,12 +195,12 @@ func TestSidebarUnknownLeafAndMissingAuthorityNeverFallBack(t *testing.T) {
 		}
 	}
 	before := cmdkernel.Key(captureSessionReading(s))
-	r := a.ExecuteUICommand(a.pageExportRequest("sidebar.navigate", uiCommandArgs{Direction: "activate", Target: key}))
+	r := a.ExecuteUICommand(a.pageExportRequest("sidebar.navigate", cmdexec.Args{Direction: "activate", Target: key}))
 	if key == "" || r.Status != "rejected" || len(r.Receipts) != 0 || a.bindingFactory != nil || cmdkernel.Key(captureSessionReading(s)) != before {
 		t.Fatal("unknown leaf entered implicit navigation", r.Status, r.Error)
 	}
 	a.resume.blocked = true
-	r = a.ExecuteUICommand(a.pageExportRequest("sidebar.navigate", uiCommandArgs{Direction: "next"}))
+	r = a.ExecuteUICommand(a.pageExportRequest("sidebar.navigate", cmdexec.Args{Direction: "next"}))
 	if r.Status != "rejected" || s.current().sidebar.Cursor() != "" {
 		t.Fatal("missing necessary state authority was ignored")
 	}

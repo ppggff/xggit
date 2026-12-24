@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/diagnostic"
 )
@@ -21,12 +22,12 @@ func TestTaskCancellationPolicyPreservesActualSettlementAndTrace(t *testing.T) {
 			store, prior := diagnostic.New(), diagnostic.Default
 			diagnostic.Default = store
 			t.Cleanup(func() { diagnostic.Default = prior; store.Close(context.Background()) })
-			e, err := a.newAuxiliaryExecution(UICommandResult{Version: 1, RequestID: newCommandRequestID(), CommandID: "updates.install"}, &auxiliaryIntent{})
+			e, err := a.newAuxiliaryExecution(cmdexec.Result{Version: 1, RequestID: newCommandRequestID(), CommandID: "updates.install"}, &auxiliaryIntent{})
 			if err != nil {
 				t.Fatal(err)
 			}
-			var j job
-			t.Cleanup(func() { j.stop(); e.kernel.Cancel("test_cleanup", "test ended") })
+			var j cmdexec.Slot
+			t.Cleanup(func() { j.Stop(); e.Kernel.Cancel("test_cleanup", "test ended") })
 			entered := make(chan struct{})
 			artifact := filepath.Join(t.TempDir(), "owned-result")
 			policy := cmdkernel.SettleCanceledTransaction
@@ -55,38 +56,38 @@ func TestTaskCancellationPolicyPreservesActualSettlementAndTrace(t *testing.T) {
 				return func() {
 					bytes, err := os.ReadFile(artifact)
 					if err != nil {
-						e.fail("fixture_read_failed", err.Error())
+						e.Fail("fixture_read_failed", err.Error())
 						return
 					}
 					task := a.commands.activeTask
-					if err := task.kernel.Commit(a.typedTaskGuard(e, &j, j.seq), []cmdkernel.Effect{{Kind: "fixture.transaction.settled", Before: cmdkernel.Target{Reference: "prepared"}, After: cmdkernel.Target{Reference: string(bytes)}}}, func() cmdkernel.StateToken { published = true; e.result.Data = string(bytes); return a.UIState().Token }); err != nil {
-						e.fail("fixture_publish_failed", err.Error())
+					if err := task.Kernel.Commit(a.typedTaskGuard(e, &j, j.Seq), []cmdkernel.Effect{{Kind: "fixture.transaction.settled", Before: cmdkernel.Target{Reference: "prepared"}, After: cmdkernel.Target{Reference: string(bytes)}}}, func() cmdkernel.StateToken { published = true; e.Result.Data = string(bytes); return a.UIState().Token }); err != nil {
+						e.Fail("fixture_publish_failed", err.Error())
 					}
 					if mode == "failed" {
-						e.fail("settlement_failed", outcomeErr.Error())
+						e.Fail("settlement_failed", outcomeErr.Error())
 					}
 				}, outcomeErr
 			})
 			a.commands.active = nil
-			e.kernel.FinishBody(nil)
+			e.Kernel.FinishBody(nil)
 			select {
 			case <-entered:
 			case <-time.After(5 * time.Second):
 				t.Fatal("worker never started")
 			}
-			if j.binding != nil {
+			if j.Binding != nil {
 				t.Fatal("transaction borrowed a Git binding")
 			}
-			j.cancel()
+			j.Cancel()
 			late := awaitDiagnosticOwner(t, q)
 			switch mode {
 			case "stale":
-				j.stop()
+				j.Stop()
 			case "closing":
 				a.closing = true
-				e.kernel.Cancel("app_closing", "closing")
+				e.Kernel.Cancel("app_closing", "closing")
 			case "kernel-canceled":
-				e.kernel.Cancel("canceled", "explicit root cancellation")
+				e.Kernel.Cancel("canceled", "explicit root cancellation")
 			}
 			late()
 			got := executionResult(e)
@@ -123,13 +124,13 @@ func TestTaskMissingCancellationContractRejectsBeforeReplacingExistingJob(t *tes
 	a, _, _ := operationFixture(t)
 	e := testUICommandExecution(t, "updates.install")
 	a.commands.active = e
-	j := job{seq: 7, busy: true}
+	j := cmdexec.Slot{Seq: 7, Busy: true}
 	called := false
 	a.runTask(a.commands.active, a.commands.activeTask, &j, "", "invalid-contract", taskResources{}, 0, func(context.Context) (func(), error) { called = true; return nil, nil })
 	a.commands.active = nil
-	e.kernel.FinishBody(nil)
+	e.Kernel.FinishBody(nil)
 	got := executionResult(e)
-	if called || j.seq != 7 || !j.busy || got.Status != "failed" || got.Error.Code != "missing_task_contract" {
-		t.Fatal("missing contract started or superseded work", got, j.seq, j.busy, called)
+	if called || j.Seq != 7 || !j.Busy || got.Status != "failed" || got.Error.Code != "missing_task_contract" {
+		t.Fatal("missing contract started or superseded work", got, j.Seq, j.Busy, called)
 	}
 }

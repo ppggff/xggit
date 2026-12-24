@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
 )
@@ -31,11 +32,11 @@ func TestTabLayoutSharesByKindAcrossRepositories(t *testing.T) {
 	token := a.historyColumnsState(second).Token
 	for _, change := range []struct {
 		id   string
-		args uiCommandArgs
+		args cmdexec.Args
 	}{
-		{"history.columns", uiCommandArgs{ColumnWidths: []historyColumnWidth{{"graph", "130"}}}},
-		{"files.columns", uiCommandArgs{ColumnWidths: []historyColumnWidth{{"name", "170"}}}},
-		{"layout.resize", uiCommandArgs{Panel: "diff-sides", Value: "63"}},
+		{"history.columns", cmdexec.Args{ColumnWidths: []cmdexec.ColumnWidth{{ID: "graph", Width: "130"}}}},
+		{"files.columns", cmdexec.Args{ColumnWidths: []cmdexec.ColumnWidth{{ID: "name", Width: "170"}}}},
+		{"layout.resize", cmdexec.Args{Panel: "diff-sides", Value: "63"}},
 	} {
 		result := a.invokeReadingPresentation(first, change.id, "test", change.args)
 		if result.Status != "completed" {
@@ -50,7 +51,7 @@ func TestTabLayoutSharesByKindAcrossRepositories(t *testing.T) {
 		len(a.filesColumnsState(file).Widths) != 0 || a.layoutSize("diff-sides", file) != 50 {
 		t.Fatal("file history acquired a regular history layout")
 	}
-	stale := a.invokeReadingPresentation(second, "history.columns", "test", uiCommandArgs{ProjectionToken: token, Reset: uiBool(true)})
+	stale := a.invokeReadingPresentation(second, "history.columns", "test", cmdexec.Args{ProjectionToken: token, Reset: cmdexec.Bool(true)})
 	if stale.Status != "rejected" || a.historyColumnsState(first).Widths[0].Width != "130" {
 		t.Fatal("stale column token acquired another repository's change", stale.Status)
 	}

@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/commandui"
 	"xggit/internal/commandview"
 )
@@ -23,7 +24,7 @@ func emptyCommandReport(f commandFrame) commandui.Report {
 }
 func TestCommandUIExecuteClickCannotAdoptSameIDReplacementPage(t *testing.T) {
 	a, p, _ := readingFixture(t)
-	auxiliaryRun(t, a, "commands.open", uiCommandArgs{Target: "history.search"})
+	auxiliaryRun(t, a, "commands.open", cmdexec.Args{Target: "history.search"})
 	tt := ui.NewTester(a.commandPanelView, 1000, 700)
 	bounds, ok := tt.Find("执行命令")
 	if !ok {
@@ -59,8 +60,8 @@ func TestCommandUIPendingLibraryCloseAndOldSourceCannotAdoptNewScene(t *testing.
 		t.Fatal("close missing")
 	}
 	tt.Press(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
-	auxiliaryRun(t, a, "panel.close", uiCommandArgs{Panel: "command-library"})
-	auxiliaryRun(t, a, "commands.library.open", uiCommandArgs{Target: d.ID})
+	auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "command-library"})
+	auxiliaryRun(t, a, "commands.library.open", cmdexec.Args{Target: d.ID})
 	roots := len(a.commands.order)
 	tt.Release(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
 	settleKeyboard(tt)
@@ -174,7 +175,7 @@ func TestCommandUITemplateOpenHasOneSemanticRoot(t *testing.T) {
 }
 func TestCommandUIOwnFieldPrefixExecutesAcceptedFormOnce(t *testing.T) {
 	a, _, _ := definitionFixture(t)
-	auxiliaryRun(t, a, "commands.open", uiCommandArgs{Target: "commands.library.open"})
+	auxiliaryRun(t, a, "commands.open", cmdexec.Args{Target: "commands.library.open"})
 	frame := projectedCommandFrame(a, false)
 	v := frame.model.Values()
 	report := emptyCommandReport(frame)
@@ -211,7 +212,7 @@ func TestCommandUICompositionKeepsNativeDraftAndDefersSaveShortcut(t *testing.T)
 }
 func TestCommandUIExecuteClickDoesNotRefreshChangedSemanticContext(t *testing.T) {
 	a, _, _ := readingFixture(t)
-	auxiliaryRun(t, a, "commands.open", uiCommandArgs{Target: "history.search"})
+	auxiliaryRun(t, a, "commands.open", cmdexec.Args{Target: "history.search"})
 	tt := ui.NewTester(a.commandPanelView, 1000, 700)
 	bounds, ok := tt.Find("执行命令")
 	if !ok {
@@ -252,7 +253,7 @@ func TestCommandUINativeFoldsPublishOneActualReaderFact(t *testing.T) {
 			t.Fatal(err)
 		}
 		before := definitionReadingForTest(a, d.ID)
-		failed := a.ExecuteUICommand(a.pageExportRequest("reader.control", uiCommandArgs{Scope: "definition", Source: d.ID, Target: "source", Mode: "folds.set", ProjectionToken: mount.identity, Folds: folds}))
+		failed := a.ExecuteUICommand(a.pageExportRequest("reader.control", cmdexec.Args{Scope: "definition", Source: d.ID, Target: "source", Mode: "folds.set", ProjectionToken: mount.identity, Folds: folds}))
 		if failed.Status != "rejected" || !reflect.DeepEqual(before, definitionReadingForTest(a, d.ID)) {
 			t.Fatal("invalid fold set changed original reader", folds, failed.Status)
 		}
@@ -266,13 +267,13 @@ func TestCommandUIProjectionDoesNotNormalizeUneditedCRLFSource(t *testing.T) {
 	roots := len(a.commands.order)
 	tt := ui.NewTester(a.commandLibraryView, 1000, 700)
 	settleKeyboard(tt)
-	mount, _ := a.readerMount(uiCommandArgs{Scope: "definition", Source: d.ID, Target: "source"})
+	mount, _ := a.readerMount(cmdexec.Args{Scope: "definition", Source: d.ID, Target: "source"})
 	identity := mount.identity
 	for range 4 {
 		tt.Frame()
 		a.UIState()
 	}
-	again, _ := a.readerMount(uiCommandArgs{Scope: "definition", Source: d.ID, Target: "source"})
+	again, _ := a.readerMount(cmdexec.Args{Scope: "definition", Source: d.ID, Target: "source"})
 	if again.identity != identity {
 		t.Fatal("unchanged CRLF source recreated its content generation")
 	}

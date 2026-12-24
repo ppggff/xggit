@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strconv"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/titlebar"
 )
@@ -40,7 +41,7 @@ func (a *App) titlebarSettingsToken() string {
 	return "titlebar:" + a.commandRun() + ":" + cmdkernel.Key(titlebarConfiguration(a.prefs))
 }
 
-func (a *App) resolveTitlebarSettings(id string, args uiCommandArgs) (*auxiliaryIntent, error) {
+func (a *App) resolveTitlebarSettings(id string, args cmdexec.Args) (*auxiliaryIntent, error) {
 	if a.closing || !titlebarSettingsCommand(id) {
 		return nil, fmt.Errorf("标题栏设置命令不可用")
 	}
@@ -69,19 +70,19 @@ func (a *App) resolveTitlebarSettings(id string, args uiCommandArgs) (*auxiliary
 	return &auxiliaryIntent{titlebar: v, before: cmdkernel.Target{Facts: cmdkernel.Facts{titlebarFact.Of(&v.before)}}, after: cmdkernel.Target{Facts: cmdkernel.Facts{titlebarFact.Of(&v.after)}}}, nil
 }
 
-func (a *App) applyTitlebarSettings(e *uiCommandExecution, v *titlebarSettingsIntent) error {
-	if e == nil || e.kernel == nil || !e.kernel.CheckContext() || v == nil || !titlebarSettingsCommand(e.result.CommandID) || v.id != e.result.CommandID || v.key != cmdkernel.Key(a.prefs) || v.before != titlebarConfiguration(a.prefs) {
+func (a *App) applyTitlebarSettings(e *cmdexec.Execution, v *titlebarSettingsIntent) error {
+	if e == nil || e.Kernel == nil || !e.Kernel.CheckContext() || v == nil || !titlebarSettingsCommand(e.Result.CommandID) || v.id != e.Result.CommandID || v.key != cmdkernel.Key(a.prefs) || v.before != titlebarConfiguration(a.prefs) {
 		return fmt.Errorf("缺少有效的正式标题栏设置合同")
 	}
-	e.result.Data = v.before
+	e.Result.Data = v.before
 	if v.before == v.after {
 		return nil
 	}
 	if err := a.persistPrefs(v.next); err != nil {
-		e.fail("settings_save_failed", fmt.Sprintf("保存设置失败：%s", err))
+		e.Fail("settings_save_failed", fmt.Sprintf("保存设置失败：%s", err))
 		return err
 	}
-	return e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: "titlebar.settings.saved", Before: cmdkernel.Target{Facts: cmdkernel.Facts{titlebarFact.Of(&v.before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{titlebarFact.Of(&v.after)}}}}, func() cmdkernel.StateToken { a.prefs = v.next; e.result.Data = v.after; return a.uiStateToken() })
+	return e.Kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: "titlebar.settings.saved", Before: cmdkernel.Target{Facts: cmdkernel.Facts{titlebarFact.Of(&v.before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{titlebarFact.Of(&v.after)}}}}, func() cmdkernel.StateToken { a.prefs = v.next; e.Result.Data = v.after; return a.uiStateToken() })
 }
 
 // Only an actual eligible opening/refresh publication may request learning.
@@ -99,33 +100,33 @@ func toolbarUseEffect(id string, effect cmdkernel.Effect) bool {
 	return false
 }
 
-func (a *App) coordinateToolbarUse(e *uiCommandExecution, effect cmdkernel.Effect) {
-	if e == nil || panelsOf(e) == nil || panelsOf(e).toolbarRecorded || !e.kernel.CheckContext() || !toolbarUseEffect(e.result.CommandID, effect) {
+func (a *App) coordinateToolbarUse(e *cmdexec.Execution, effect cmdkernel.Effect) {
+	if e == nil || panelsOf(e) == nil || panelsOf(e).toolbarRecorded || !e.Kernel.CheckContext() || !toolbarUseEffect(e.Result.CommandID, effect) {
 		return
 	}
 	// Arm before persistence/publication: nested companion receipts cannot learn
 	// twice, and later callbacks cannot retry a failed save without user intent.
 	panelsOf(e).toolbarRecorded = true
-	uses, ok := titlebar.Learn(toolbarCommandIDs(), a.prefs.ToolbarUsage, e.result.CommandID)
+	uses, ok := titlebar.Learn(toolbarCommandIDs(), a.prefs.ToolbarUsage, e.Result.CommandID)
 	if !ok {
 		return
 	}
-	if err := e.kernel.RequireEffects("titlebar.usage.saved"); err != nil {
-		e.fail("missing_effect_contract", err.Error())
+	if err := e.Kernel.RequireEffects("titlebar.usage.saved"); err != nil {
+		e.Fail("missing_effect_contract", err.Error())
 		a.commandContentFailure(err)
 		return
 	}
 	next := a.prefs
 	next.ToolbarUsage = uses
 	if err := a.persistPrefs(next); err != nil {
-		e.fail("settings_save_failed", fmt.Sprintf("保存设置失败：%s", err))
+		e.Fail("settings_save_failed", fmt.Sprintf("保存设置失败：%s", err))
 		a.commandContentFailure(err)
 		return
 	}
-	beforeUse, afterUse := a.prefs.ToolbarUsage[e.result.CommandID], uses[e.result.CommandID]
-	before := toolbarUseSummary{CommandID: e.result.CommandID, Count: beforeUse.Count, Last: beforeUse.Last, Key: cmdkernel.Key(a.prefs.ToolbarUsage)}
-	after := toolbarUseSummary{CommandID: e.result.CommandID, Count: afterUse.Count, Last: afterUse.Last, Key: cmdkernel.Key(uses)}
-	if err := e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: "titlebar.usage.saved", Before: cmdkernel.Target{Facts: cmdkernel.Facts{toolbarUseFact.Of(&before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{toolbarUseFact.Of(&after)}}}}, func() cmdkernel.StateToken { a.prefs = next; return a.uiStateToken() }); err != nil {
+	beforeUse, afterUse := a.prefs.ToolbarUsage[e.Result.CommandID], uses[e.Result.CommandID]
+	before := toolbarUseSummary{CommandID: e.Result.CommandID, Count: beforeUse.Count, Last: beforeUse.Last, Key: cmdkernel.Key(a.prefs.ToolbarUsage)}
+	after := toolbarUseSummary{CommandID: e.Result.CommandID, Count: afterUse.Count, Last: afterUse.Last, Key: cmdkernel.Key(uses)}
+	if err := e.Kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: "titlebar.usage.saved", Before: cmdkernel.Target{Facts: cmdkernel.Facts{toolbarUseFact.Of(&before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{toolbarUseFact.Of(&after)}}}}, func() cmdkernel.StateToken { a.prefs = next; return a.uiStateToken() }); err != nil {
 		a.commandContentFailure(err)
 	}
 }

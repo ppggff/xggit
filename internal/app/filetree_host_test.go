@@ -12,6 +12,7 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/filelist"
 	"xggit/internal/gitread"
@@ -20,8 +21,8 @@ import (
 func TestFileTreeColumnsFactsSaveFailureRetryAndSnapshotInstallation(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	ensureUndoStorage(t, a)
-	args := uiCommandArgs{Page: p.id, ColumnOrder: []string{"name", "stats", "status"}, ColumnWidths: []historyColumnWidth{{ID: "name", Width: "140"}}}
-	r := a.ExecuteUICommand(a.pageCommandRequest("files.columns", string(commandArguments(args))))
+	args := cmdexec.Args{Page: p.id, ColumnOrder: []string{"name", "stats", "status"}, ColumnWidths: []cmdexec.ColumnWidth{{ID: "name", Width: "140"}}}
+	r := a.ExecuteUICommand(a.pageCommandRequest("files.columns", string(cmdexec.EncodeArgs(args))))
 	if r.Status != "completed" || a.tabLayouts[p.kind].Files.Widths["name"] != 140 || len(presentationFacts(r, "reading.presentation.applied")) != 1 {
 		t.Fatal(r)
 	}
@@ -41,7 +42,7 @@ func TestFileTreeColumnsFactsSaveFailureRetryAndSnapshotInstallation(t *testing.
 	}
 	t.Cleanup(func() { os.Chmod(workspacePath(), 0700) })
 	args.ColumnWidths[0].Width = "180"
-	failed := a.ExecuteUICommand(a.pageCommandRequest("files.columns", string(commandArguments(args))))
+	failed := a.ExecuteUICommand(a.pageCommandRequest("files.columns", string(cmdexec.EncodeArgs(args))))
 	after, err := os.ReadFile(path)
 	if failed.Status != "failed" || a.tabLayouts[p.kind].Files.Widths["name"] != 180 || len(presentationFacts(failed, "reading.presentation.applied")) != 1 || len(presentationFacts(failed, "files.columns.saved")) != 0 || err != nil || !bytes.Equal(before, after) {
 		t.Fatal("lost real prefix/durable snapshot", failed.Status, failed.Error, err)
@@ -49,7 +50,7 @@ func TestFileTreeColumnsFactsSaveFailureRetryAndSnapshotInstallation(t *testing.
 	if err = os.Chmod(workspacePath(), 0700); err != nil {
 		t.Fatal(err)
 	}
-	retried := a.ExecuteUICommand(a.pageCommandRequest("files.columns", string(commandArguments(args))))
+	retried := a.ExecuteUICommand(a.pageCommandRequest("files.columns", string(cmdexec.EncodeArgs(args))))
 	if retried.Status != "completed" || len(presentationFacts(retried, "reading.presentation.applied")) != 0 || len(presentationFacts(retried, "files.columns.saved")) != 1 {
 		t.Fatal(retried)
 	}
@@ -76,8 +77,8 @@ func TestFileTreeColumnsFactsSaveFailureRetryAndSnapshotInstallation(t *testing.
 		}
 	}
 	beforeState, roots := cmdkernel.Key(capturePage(p)), len(a.commands.order)
-	for _, args := range []uiCommandArgs{{ColumnWidths: []historyColumnWidth{{ID: "name", Width: "NaN"}}}, {ColumnOrder: []string{"name", "name"}}, {ColumnOrder: []string{"unknown"}}, {ColumnOrder: []string{"name"}, ProjectionToken: "stale"}} {
-		result := a.ExecuteUICommand(a.pageCommandRequest("files.columns", string(commandArguments(args))))
+	for _, args := range []cmdexec.Args{{ColumnWidths: []cmdexec.ColumnWidth{{ID: "name", Width: "NaN"}}}, {ColumnOrder: []string{"name", "name"}}, {ColumnOrder: []string{"unknown"}}, {ColumnOrder: []string{"name"}, ProjectionToken: "stale"}} {
+		result := a.ExecuteUICommand(a.pageCommandRequest("files.columns", string(cmdexec.EncodeArgs(args))))
 		if result.Status != "rejected" || cmdkernel.Key(capturePage(p)) != beforeState || len(a.commands.order) != roots {
 			t.Fatal("invalid columns changed model", result)
 		}
@@ -96,7 +97,7 @@ func TestFileTreeNativePendingClickCannotSelectSamePathFromReplacementComparison
 	p.buildTree()
 	roots := len(a.commands.order)
 	tt.Release(x, y)
-	if len(a.commands.order) != roots || p.fileJob.busy {
+	if len(a.commands.order) != roots || p.fileJob.Busy {
 		t.Fatal("old native gesture selected replacement source", a.error)
 	}
 }
@@ -158,7 +159,7 @@ func TestFileTreeRejectedFileReadResetsNativeCandidateToAppliedFile(t *testing.T
 	}
 	tt.Frame()
 	pose, ok := a.fileTreeUI.Reading(a.fileTreeScene(a.current(), p))
-	if !ok || pose.Cursor != original || p.currentPath != original || p.body != body || len(a.commands.order) != roots || p.fileJob.busy {
+	if !ok || pose.Cursor != original || p.currentPath != original || p.body != body || len(a.commands.order) != roots || p.fileJob.Busy {
 		t.Fatal("rejected selection retained pending business cursor", pose.Cursor, original, a.error)
 	}
 }
@@ -387,8 +388,8 @@ func TestFileDirectoryTransitionCommandsAndRows(t *testing.T) {
 	if len(p.files) != 5 {
 		t.Fatal(p.files)
 	}
-	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other"})
-	readRun(t, a, wait, "tree.expand", uiCommandArgs{Tree: "files", Target: "node", Expanded: uiBool(true)})
+	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other"})
+	readRun(t, a, wait, "tree.expand", cmdexec.Args{Tree: "files", Target: "node", Expanded: cmdexec.Bool(true)})
 	var frame fileTreeFrame
 	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); frame = a.projectFileTree(c, a.current(), p) }, 400, 400)
 	tt.Frame()
@@ -411,8 +412,8 @@ func TestFileDirectoryTransitionCommandsAndRows(t *testing.T) {
 			t.Fatal(err)
 		}
 		result, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
-		if result = wait(result); result.Status != "completed" || p.currentPath != name || p.fileJob.err != "" || !p.hasDiff() {
-			t.Fatal(name, result.Status, result.Error, p.currentPath, p.fileJob.err)
+		if result = wait(result); result.Status != "completed" || p.currentPath != name || p.fileJob.Err != "" || !p.hasDiff() {
+			t.Fatal(name, result.Status, result.Error, p.currentPath, p.fileJob.Err)
 		}
 		tt.Frame()
 		if frame.model.Values().CurrentPath != leaf.Key {
@@ -424,11 +425,11 @@ func TestFileDirectoryTransitionCommandsAndRows(t *testing.T) {
 		t.Fatal(saved.CurrentPath, saved.OpenDirs)
 	}
 	for _, mode := range []string{"list", "tree"} {
-		readRun(t, a, wait, "files.layout", uiCommandArgs{Mode: mode})
+		readRun(t, a, wait, "files.layout", cmdexec.Args{Mode: mode})
 		for _, name := range []string{"node", "node/new", "dir", "dir/inner", "other"} {
-			readRun(t, a, wait, "file.select", uiCommandArgs{Path: name})
+			readRun(t, a, wait, "file.select", cmdexec.Args{Path: name})
 			if p.currentPath != name || !p.hasDiff() {
-				t.Fatal(mode, name, p.currentPath, p.fileJob.err)
+				t.Fatal(mode, name, p.currentPath, p.fileJob.Err)
 			}
 		}
 	}

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/filetreeui"
 	"xggit/internal/filetreeview"
 	"xggit/internal/markdownui"
@@ -118,16 +119,16 @@ func TestPageReadAfterCloseAndUndoUsesOriginalInstance(t *testing.T) {
 	// with the same real Git fixture, and hold its delivery outside the UI queue.
 	home := newPage(p.repo, "home", "history")
 	s.pages.Install([]*page{home, p}, 1)
-	readRun(t, a, wait, "file.select", uiCommandArgs{Page: p.id, Path: "README.md"})
+	readRun(t, a, wait, "file.select", cmdexec.Args{Page: p.id, Path: "README.md"})
 	q := fileSelectionQueue(a)
-	drain := func(r UICommandResult) UICommandResult { return waitReadLifecycle(t, a, q, r) }
-	result := a.ExecuteUICommand(a.pageCommandRequest("file.select", string(commandArguments(uiCommandArgs{Page: p.id, Path: "other.txt"}))))
+	drain := func(r cmdexec.Result) cmdexec.Result { return waitReadLifecycle(t, a, q, r) }
+	result := a.ExecuteUICommand(a.pageCommandRequest("file.select", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id, Path: "other.txt"}))))
 	if result.Status != "accepted" {
 		t.Fatal(result)
 	}
 	deliver := receiveProfileCallback(t, q)
-	readRun(t, a, drain, "page.close", uiCommandArgs{Page: p.id})
-	readRun(t, a, drain, "history.undo", uiCommandArgs{})
+	readRun(t, a, drain, "page.close", cmdexec.Args{Page: p.id})
+	readRun(t, a, drain, "history.undo", cmdexec.Args{})
 	reopened := s.current()
 	if reopened == p || reopened.id != p.id || reopened.commandInstance == p.commandInstance || reopened.currentPath != "README.md" {
 		t.Fatal("undo did not restore an independent reader", reopened.id, reopened.currentPath)
@@ -143,14 +144,14 @@ func TestPageReadAfterCloseAndUndoUsesOriginalInstance(t *testing.T) {
 func TestFileTreeActionPortExpiresOnReturn(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	s := a.current()
-	readRun(t, a, wait, "file.select", uiCommandArgs{Page: p.id, Path: "README.md"})
+	readRun(t, a, wait, "file.select", cmdexec.Args{Page: p.id, Path: "README.md"})
 	var f fileTreeFrame
 	tester := ui.NewTester(func(c *ui.Context) { f = a.projectFileTree(c, s, p) }, 600, 400)
 	old := mountedFileTreeCommands{app: a, frame: f, source: "button"}
 	other := newPage(p.repo, "other", "history")
 	s.pages.Append(other)
-	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: other.id})
-	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: other.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
 	count := len(a.commands.order)
 	intent := filetreeui.Action{Kind: filetreeview.SelectFile, Target: "other.txt"}
 	if err := intent.Dispatch(old); err == nil || len(a.commands.order) != count || p.currentPath != "README.md" {
@@ -175,8 +176,8 @@ func TestPageCommandCannotInferTargetAfterReturn(t *testing.T) {
 	s.pages.Select(other)
 	s.pages.Select(p)
 	path := p.currentPath
-	result := a.invokeCommand("file.select", "button", uiCommandArgs{Path: "other.txt"})
-	if result.Status != "rejected" || result.Error == nil || result.Error.Code != "invalid_arguments" || p.fileJob.busy || p.currentPath != path {
+	result := a.invokeCommand("file.select", "button", cmdexec.Args{Path: "other.txt"})
+	if result.Status != "rejected" || result.Error == nil || result.Error.Code != "invalid_arguments" || p.fileJob.Busy || p.currentPath != path {
 		t.Fatal("accepted a page command without a bound target", result)
 	}
 }

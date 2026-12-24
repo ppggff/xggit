@@ -3,9 +3,9 @@ package app
 import (
 	"fmt"
 	"strings"
-	"xggit/internal/filebodyview"
-
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/filebodyview"
 	"xggit/internal/filereading"
 )
 
@@ -15,10 +15,10 @@ func fileReaderFact(m *readerMount, view filereading.View, mode string) *readerS
 	reading.GoToOrigin = nil
 	return &readerSummary{Scope: m.args.Scope, Source: m.args.Source, Side: m.args.Target, Identity: m.identity, Mode: mode, StateKey: cmdkernel.Key(reading), FindOpen: reading.FindOpen, GoToOpen: reading.GoToOpen, LineCount: view.LineCount}
 }
-func (a *App) resolveFileReader(m *readerMount, args uiCommandArgs) (*readerIntent, error) {
+func (a *App) resolveFileReader(m *readerMount, args cmdexec.Args) (*readerIntent, error) {
 	before := m.page.fileBodyReadingValue()
 	after, actionError := m.file.PlanReader(args.Target, preparedReaderRequest(args), before, a.fileBodyDiffOptions(m.page))
-	if actionError != nil && !(args.Mode == "goto.apply" && (args.Line != "" || args.present["line"]) && cmdkernel.Key(before) != cmdkernel.Key(after)) {
+	if actionError != nil && !(args.Mode == "goto.apply" && (args.Line != "" || args.Present["line"]) && cmdkernel.Key(before) != cmdkernel.Key(after)) {
 		return nil, actionError
 	}
 	beforeView, err := m.file.ReaderView(args.Target, before)
@@ -37,7 +37,7 @@ func (a *App) resolveFileReader(m *readerMount, args uiCommandArgs) (*readerInte
 	v.mountArgs = frozen
 	return v, nil
 }
-func (a *App) applyFileReader(e *uiCommandExecution) error {
+func (a *App) applyFileReader(e *cmdexec.Execution) error {
 	v := readerOf(e)
 	mounted, err := a.readerMount(v.mountArgs)
 	if err != nil {
@@ -48,7 +48,7 @@ func (a *App) applyFileReader(e *uiCommandExecution) error {
 	}
 	live := a.liveOpenPageGuard(v.owner, v.page)
 	var actionError error
-	err = e.kernel.Commit(live, []cmdkernel.Effect{{Kind: "reader.changed", Before: v.before, After: v.after}}, func() cmdkernel.StateToken {
+	err = e.Kernel.Commit(live, []cmdkernel.Effect{{Kind: "reader.changed", Before: v.before, After: v.after}}, func() cmdkernel.StateToken {
 		p := v.page
 		p.body.Install(v.file.after)
 		p.bodyReadingVersion++
@@ -57,7 +57,7 @@ func (a *App) applyFileReader(e *uiCommandExecution) error {
 		if reveal && v.file.failure == nil {
 			p.bodyDelivery = filebodyview.Delivery{Kind: "reveal", Version: p.bodyReadingVersion}
 		}
-		if (v.args.Mode == "find.selection" || v.args.Mode == "find.open" || v.args.Mode == "find") && v.args.Query == nil && v.args.CaseSensitive == nil && v.args.WholeWord == nil && v.args.Regexp == nil && v.args.InSelection == nil || v.args.Mode == "goto" && v.args.Line == "" && !v.args.present["line"] {
+		if (v.args.Mode == "find.selection" || v.args.Mode == "find.open" || v.args.Mode == "find") && v.args.Query == nil && v.args.CaseSensitive == nil && v.args.WholeWord == nil && v.args.Regexp == nil && v.args.InSelection == nil || v.args.Mode == "goto" && v.args.Line == "" && !v.args.Present["line"] {
 			a.readerFocus = readerFocusRequest{Token: mounted.identity, Kind: strings.TrimSuffix(strings.TrimSuffix(v.args.Mode, ".selection"), ".open"), Serial: a.readerFocus.Serial + 1}
 		}
 		if v.file.failure == nil && (v.args.Mode == "find.close" || v.args.Mode == "find.all" || v.args.Mode == "goto.close" || v.args.Mode == "goto.apply") {

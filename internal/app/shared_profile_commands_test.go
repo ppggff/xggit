@@ -6,18 +6,19 @@ import (
 	"testing"
 	"time"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
 )
 
-func sharedProfileFixture(t *testing.T) (*App, chan func(), func(string) UICommandResult) {
+func sharedProfileFixture(t *testing.T) (*App, chan func(), func(string) cmdexec.Result) {
 	t.Helper()
 	a, _, _ := operationFixture(t)
 	a.save()
 	catalogLoadForTest(t, a)
 	queue, wait := gitSettingQueue(t, a)
-	t.Cleanup(a.catalog.job.stop)
+	t.Cleanup(a.catalog.job.Stop)
 	return a, queue, wait
 }
 func receiveProfileCallback(t *testing.T, q chan func()) func() {
@@ -192,14 +193,14 @@ func TestSharedProfilePreparedVerificationPrefixSurvivesLaterFailure(t *testing.
 	// the serial required-step contract. Remote target construction has separate
 	// domain tests and real SSH acceptance, never inferred from this fixture.
 	a, _, wait := sharedProfileFixture(t)
-	args := uiCommandArgs{Name: "not saved", Kind: "local-git", present: map[string]bool{"name": true, "kind": true}}
+	args := cmdexec.Args{Name: "not saved", Kind: "local-git", Present: map[string]bool{"name": true, "kind": true}}
 	v, err := a.resolveSharedProfile("execution.configure", args)
 	if err != nil {
 		t.Fatal(err)
 	}
 	v.steps = append(v.steps, profileVerification{binding: gitread.NewBinding(gitread.Executor{Executable: "/missing/second-verification"})})
 	v.fact.Total = 2
-	result := UICommandResult{Version: UICommandSchema, RequestID: newCommandRequestID(), CommandID: "execution.configure", Status: "completed"}
+	result := cmdexec.Result{Version: UICommandSchema, RequestID: newCommandRequestID(), CommandID: "execution.configure", Status: "completed"}
 	e, err := a.newSharedProfileExecution(result, v)
 	if err != nil {
 		t.Fatal(err)
@@ -213,7 +214,7 @@ func TestSharedProfilePreparedVerificationPrefixSurvivesLaterFailure(t *testing.
 		t.Fatal(err)
 	}
 	a.commands.active = prior
-	e.kernel.FinishBody(nil)
+	e.Kernel.FinishBody(nil)
 	r := wait(result.RequestID)
 	if r.Status != "failed" || len(presentationFacts(r, "execution.probed")) != 1 || len(presentationFacts(r, "execution.configured")) != 0 || len(r.Tasks) != 2 || r.Tasks[0].Status != "ok" || r.Tasks[1].Status != "error" {
 		t.Fatal("serial failure lost actual prefix", r.Status, r.Error, r.Tasks)
@@ -232,7 +233,7 @@ func TestSharedProfilePreparedVerificationPrefixSurvivesLaterFailure(t *testing.
 }
 func TestSharedProfileMissingContractAndFactClone(t *testing.T) {
 	a, _, _ := sharedProfileFixture(t)
-	if err := a.applySharedProfile(&uiCommandExecution{result: UICommandResult{CommandID: "connection.configure"}}); err == nil {
+	if err := a.applySharedProfile(&cmdexec.Execution{Result: cmdexec.Result{CommandID: "connection.configure"}}); err == nil {
 		t.Fatal("missing contract accepted")
 	}
 	f := profileSummary{Kind: "execution", ID: "target", Key: "candidate", AppliedKey: "old", Completed: 1, Total: 2}

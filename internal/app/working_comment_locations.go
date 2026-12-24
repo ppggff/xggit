@@ -119,7 +119,7 @@ func (a *App) workingCommentLocationKey(s *session, p *page) string {
 	if s.external != nil {
 		observed = s.external.observed.Worktree
 	}
-	return cmdkernel.Key([]any{p.repo.Location(), p.repo.Head, p.detailJob.seq, observed, projection.generation})
+	return cmdkernel.Key([]any{p.repo.Location(), p.repo.Head, p.detailJob.Seq, observed, projection.generation})
 }
 
 func (a *App) workingCommentRow(s *session, p *page, id string) workingcommentread.Location {
@@ -130,14 +130,14 @@ func (a *App) workingCommentRow(s *session, p *page, id string) workingcommentre
 }
 
 func (a *App) currentWorkingCommentRows(s *session, p *page) map[string]workingcommentread.Location {
-	if p.externalDirty || p.refreshPending || p.detailJob.busy || s.external != nil && s.external.issue != "" || p.workingCommentLocations.key != a.workingCommentLocationKey(s, p) {
+	if p.externalDirty || p.refreshPending || p.detailJob.Busy || s.external != nil && s.external.issue != "" || p.workingCommentLocations.key != a.workingCommentLocationKey(s, p) {
 		return nil
 	}
 	return p.workingCommentLocations.rows
 }
 
 func (a *App) maintainWorkingCommentLocations(s *session, p *page) {
-	if p == nil || p.kind != "working" || p.sourceJob.busy || p.detailJob.busy || p.externalDirty || a.collaboration.store == nil {
+	if p == nil || p.kind != "working" || p.sourceJob.Busy || p.detailJob.Busy || p.externalDirty || a.collaboration.store == nil {
 		return
 	}
 	key := a.workingCommentLocationKey(s, p)
@@ -194,7 +194,7 @@ func (a *App) openWorkingCommentLocation(v *readLifecycleIntent) {
 		}
 		return func() {
 			if row.Status != "current" && row.Status != "history" && row.Status != "legacy" {
-				e.fail("comment_location_pending", "原位置暂不可核对，原页面保留")
+				e.Fail("comment_location_pending", "原位置暂不可核对，原页面保留")
 				return
 			}
 			location := anchor

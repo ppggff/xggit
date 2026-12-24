@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacesnapshot"
 )
@@ -48,7 +49,7 @@ func prepareComparisonInspection(p *page, target string) (gitread.Commit, error)
 	return commit, nil
 }
 
-func (a *App) applyComparisonInspection(e *uiCommandExecution) error {
+func (a *App) applyComparisonInspection(e *cmdexec.Execution) error {
 	v := lifecycleOf(e)
 	s, p := v.owner, v.origin
 	if !a.foregroundPage(s, p) || !v.originGuard.Matches(a.liveOpenPageGuard(s, p)) {
@@ -58,7 +59,7 @@ func (a *App) applyComparisonInspection(e *uiCommandExecution) error {
 	if err != nil || chosen.OID != v.inspected.OID {
 		return fmt.Errorf("原比较提交已变化")
 	}
-	if p.comparisonInspection != nil && chosen.OID != "" && chosen.OID == p.commit.OID && !detailTargetPending(p) && p.detailJob.err == "" {
+	if p.comparisonInspection != nil && chosen.OID != "" && chosen.OID == p.commit.OID && !detailTargetPending(p) && p.detailJob.Err == "" {
 		return nil
 	}
 	view := p.comparisonInspection

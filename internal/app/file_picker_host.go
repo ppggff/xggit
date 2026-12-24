@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf8"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/navigationui"
 	"xggit/internal/navigationview"
@@ -62,8 +63,8 @@ func (a *App) filePickerProjection(c *ui.Context) filePickerFrame {
 		f.Status = fmt.Sprintf(localize(c.Locale(), "匹配 %d 项，共 %d 个文件"), f.Matched, f.PathCount) + " · " + repoName(v.owner) + " · " + a.short(v.Revision)
 	}
 	if v.owner != nil {
-		f.Loading = v.owner.versionFilesJob.busy
-		f.Error = v.owner.versionFilesJob.err
+		f.Loading = v.owner.versionFilesJob.Busy
+		f.Error = v.owner.versionFilesJob.Err
 		if strings.Contains(f.Error, "Needed a single revision") {
 			f.ResolvedRevision = f.Error
 			f.Error = fmt.Sprintf(localize(c.Locale(), "找不到版本「%s」，请检查分支、标签或提交号"), v.RevisionDraft)
@@ -133,7 +134,7 @@ func (a *App) consumeFilePickerReport(frame filePickerFrame, report navigationui
 			return fmt.Errorf("未知版本文件事件来源")
 		}
 		id := ""
-		args := uiCommandArgs{ProjectionToken: expected}
+		args := cmdexec.Args{ProjectionToken: expected}
 		continued := false
 		switch action.Kind {
 		case navigationview.Input:
@@ -142,7 +143,7 @@ func (a *App) consumeFilePickerReport(frame filePickerFrame, report navigationui
 				args.Revision = action.Value
 			} else if action.Name == "query" {
 				id = "navigation.files.filter"
-				args.Query = uiText(action.Value)
+				args.Query = cmdexec.Text(action.Value)
 			} else {
 				return fmt.Errorf("未知版本文件字段")
 			}
@@ -159,7 +160,7 @@ func (a *App) consumeFilePickerReport(frame filePickerFrame, report navigationui
 			id = "navigation.files.close"
 		case navigationview.Commands:
 			id = "commands.open"
-			args = uiCommandArgs{}
+			args = cmdexec.Args{}
 		case navigationview.Select:
 			id = "navigation.files.select"
 			args.Path = action.Target
@@ -208,7 +209,7 @@ func (a *App) consumeFilePickerReport(frame filePickerFrame, report navigationui
 				return fmt.Errorf("原版本文件路径已变化")
 			}
 		}
-		raw := commandArguments(args)
+		raw := cmdexec.EncodeArgs(args)
 		if action.Kind == navigationview.Input && action.Name == "revision" {
 			raw, _ = json.Marshal(map[string]string{"revision": action.Value, "projectionToken": expected})
 		}

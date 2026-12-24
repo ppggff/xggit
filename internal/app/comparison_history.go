@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
@@ -25,7 +26,7 @@ type comparisonHistoryResult struct {
 type comparisonHistoryRun struct {
 	page  *page
 	query comparisonHistoryQuery
-	job   job
+	job   cmdexec.Slot
 }
 
 func (a *App) comparisonHistoryQuery(p *page) comparisonHistoryQuery {
@@ -61,10 +62,10 @@ func (a *App) maintainComparisonHistoryRead() {
 		p = nil
 	}
 	if active.page != p || active.query != query {
-		active.job.stop()
+		active.job.Stop()
 		active.page, active.query = p, query
 	}
-	if p == nil || active.job.busy || p.comparisonHistory != nil && p.comparisonHistory.query == query || a.win == nil && a.uiPost == nil {
+	if p == nil || active.job.Busy || p.comparisonHistory != nil && p.comparisonHistory.query == query || a.win == nil && a.uiPost == nil {
 		return
 	}
 	paths := []string{}

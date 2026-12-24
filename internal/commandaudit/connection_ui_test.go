@@ -34,8 +34,8 @@ func TestConnectionBoundaryRejectsWritableAuthorityAndStaleNativeIdentity(t *tes
 		{"internal/app/old.go", `func(a *App)catalogDraftField(){}`, "retired business text binding"},
 		{"internal/app/helper.go", `func(a *App) helperView(c *Context){_=a.prepareSSHOpenCompletion}`, "captures SSH completion"},
 		{"internal/app/helper.go", `func(a *App) restorePanels(){a.coordinateSSHOpenCompletion(e)}`, "captures SSH completion"},
-		{"internal/app/app.go", `func(a *App) openConfigured(e *uiCommandExecution,path string,cfg *Config){a.ssh.Open=false;a.prefs.SSHProfiles[id]=cfg;a.save()}`, "bypasses original completion publication"},
-		{"internal/app/app.go", `func(a *App) openConfigured(e *uiCommandExecution,path string,cfg *Config){a.save()}`, "hides preference save failure"},
+		{"internal/app/app.go", `func(a *App) openConfigured(e *cmdexec.Execution,path string,cfg *Config){a.ssh.Open=false;a.prefs.SSHProfiles[id]=cfg;a.save()}`, "bypasses original completion publication"},
+		{"internal/app/app.go", `func(a *App) openConfigured(e *cmdexec.Execution,path string,cfg *Config){a.save()}`, "hides preference save failure"},
 		{"internal/app/ssh_open_completion.go", `func(a *App) coordinateSSHOpenCompletion(e *Exec){a.prefs=candidate}`, "loses original target/persistence guard"},
 	} {
 		root := t.TempDir()

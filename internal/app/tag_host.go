@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"strings"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/pageui"
 	"xggit/internal/pageview"
@@ -22,15 +23,15 @@ func (a *App) tagScene(s *session, p *page) string {
 	return a.pageMountScene("tag", s, p)
 }
 func (a *App) tagFrameToken(s *session, p *page) string {
-	return cmdkernel.Key([]any{a.tagScene(s, p), tagDocumentIdentity(p), p.tagReadingVersion, p.tag, p.historyJob.busy, p.historyJob.err})
+	return cmdkernel.Key([]any{a.tagScene(s, p), tagDocumentIdentity(p), p.tagReadingVersion, p.tag, p.historyJob.Busy, p.historyJob.Err})
 }
 func (a *App) projectTag(c *ui.Context, s *session, p *page) tagFrame {
 	f := tagFrame{owner: s, page: p, guard: a.historyOwnerGuard(s, p), scene: a.tagScene(s, p), document: tagDocumentIdentity(p), requests: map[string]UICommandRequest{}}
 	f.token = a.tagFrameToken(s, p)
-	control := func(label, icon, id string, args uiCommandArgs) pageview.Control {
+	control := func(label, icon, id string, args cmdexec.Args) pageview.Control {
 		args.Repository, args.Page = s.repo.Identity(), p.id
 		key := id + ":" + cmdkernel.Key(args)
-		f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: id, Arguments: commandArguments(args), Source: "button"}
+		f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: id, Arguments: cmdexec.EncodeArgs(args), Source: "button"}
 		color := paletteIcon(c, icon, a)
 		if widgetDecorated(c, "icon", a) {
 			color = paletteWidget(c, "icon", a)
@@ -46,14 +47,14 @@ func (a *App) projectTag(c *ui.Context, s *session, p *page) tagFrame {
 			v.Info.Raw = true
 			v.Info.Name = tr(c, p.objectLabel())
 		}
-		v.CopyObject = control("复制标签对象", "hash", "clipboard.copy", uiCommandArgs{Kind: "tag-object", Target: info.Name})
-		v.CopyTarget = control("复制目标对象", "hash", "clipboard.copy", uiCommandArgs{Kind: "tag-target", Target: info.Name})
+		v.CopyObject = control("复制标签对象", "hash", "clipboard.copy", cmdexec.Args{Kind: "tag-object", Target: info.Name})
+		v.CopyTarget = control("复制目标对象", "hash", "clipboard.copy", cmdexec.Args{Kind: "tag-target", Target: info.Name})
 		if v.Info.Raw {
 			v.CopyTarget.Label = tr(c, "复制对象 ID")
 		}
 		v.CopyObject.Tooltip, v.CopyTarget.Tooltip = v.CopyObject.Label, v.CopyTarget.Label
 		if info.TargetType == "commit" {
-			v.Locate = control("定位到提交", "", "history.locate", uiCommandArgs{Target: info.Target})
+			v.Locate = control("定位到提交", "", "history.locate", cmdexec.Args{Target: info.Target})
 		}
 	}
 	labels := []pageview.Label{}

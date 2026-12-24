@@ -1,5 +1,7 @@
 package app
 
+import "xggit/internal/cmdexec"
+
 import "xggit/internal/gitread"
 
 // Ordered pure rules preserve menu explanations as well as admission. A terminal
@@ -13,7 +15,7 @@ type availabilityContext struct {
 	*App
 	owner *session
 	page  *page
-	args  uiCommandArgs
+	args  cmdexec.Args
 }
 type availabilityRule func(availabilityContext, commandDefinition) (bool, string)
 type availabilityProfile struct {
@@ -110,10 +112,10 @@ func availableCatalogWrite(a availabilityContext, _ commandDefinition) string {
 	if a.catalog.store == nil || a.catalog.err != "" {
 		return "仓库目录不可用"
 	}
-	if a.catalog.job.busy {
+	if a.catalog.job.Busy {
 		return "请等待仓库验证结束，或关闭管理窗口取消"
 	}
-	if a.openJob.busy || len(a.openQueue) > 0 {
+	if a.openJob.Busy || len(a.openQueue) > 0 {
 		return "请等待仓库读取结束"
 	}
 	return ""
@@ -185,14 +187,14 @@ func buildCommandAvailabilityProfiles() map[commandAvailability]availabilityProf
 			if !a.themeEditor.Open {
 				return "请先打开主题编辑器"
 			}
-			if a.chooseJob.busy {
+			if a.chooseJob.Busy {
 				return "请等待文件选择结束，或先取消"
 			}
 			return ""
 		})),
 		availableAnyTask: terminal(func(a availabilityContext, _ commandDefinition) string {
 			for _, ref := range a.commandJobRefs() {
-				if ref.job.busy {
+				if ref.job.Busy {
 					return ""
 				}
 			}
@@ -219,7 +221,7 @@ func buildCommandAvailabilityProfiles() map[commandAvailability]availabilityProf
 		availablePageCancel: base(availabilityCheck(func(a availabilityContext, _ commandDefinition) string {
 			s := a.owner
 			p := a.page
-			if !p.sourceJob.busy && !p.locationJob.busy && !p.historyJob.busy && !p.fileJob.busy && !p.detailJob.busy && !p.statsJob.busy && !p.treeJob.busy && !(s.recentJob.busy && jobBelongsToPage(&s.recentJob, p)) && !(s.locateJob.busy && jobBelongsToPage(&s.locateJob, p)) {
+			if !p.sourceJob.Busy && !p.locationJob.Busy && !p.historyJob.Busy && !p.fileJob.Busy && !p.detailJob.Busy && !p.statsJob.Busy && !p.treeJob.Busy && !(s.recentJob.Busy && jobBelongsToPage(&s.recentJob, p)) && !(s.locateJob.Busy && jobBelongsToPage(&s.locateJob, p)) {
 				return "当前没有可取消的读取"
 			}
 			return ""
@@ -252,13 +254,13 @@ func buildCommandAvailabilityProfiles() map[commandAvailability]availabilityProf
 			return ""
 		})),
 		availableSettingsOpen: base(availabilityCheck(func(a availabilityContext, _ commandDefinition) string {
-			if a.git.job.busy {
+			if a.git.job.Busy {
 				return "请等待 Git 探测结束，或先取消"
 			}
 			return ""
 		})),
 		availableSSHOpen: base(availabilityCheck(func(a availabilityContext, _ commandDefinition) string {
-			if a.openJob.busy {
+			if a.openJob.Busy {
 				return "请等待仓库读取结束，或先取消"
 			}
 			return ""
@@ -296,7 +298,7 @@ func buildCommandAvailabilityProfiles() map[commandAvailability]availabilityProf
 		})),
 		availableDiff: base(availabilityCheck(func(a availabilityContext, _ commandDefinition) string {
 			p := a.page
-			if !p.hasDiff() || p.fileJob.busy || p.detailJob.busy || p.preview != 0 {
+			if !p.hasDiff() || p.fileJob.Busy || p.detailJob.Busy || p.preview != 0 {
 				return "请先打开文本 Diff"
 			}
 			return ""
@@ -322,7 +324,7 @@ func buildCommandAvailabilityProfiles() map[commandAvailability]availabilityProf
 			return reason
 		})}},
 		availableRepositoryOpen: base(availabilityCheck(func(a availabilityContext, _ commandDefinition) string {
-			if a.chooseJob.busy || a.exportJob.busy {
+			if a.chooseJob.Busy || a.exportJob.Busy {
 				return "请等待文件对话框结束"
 			}
 			return ""

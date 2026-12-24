@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"xggit/internal/automation"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 )
 
@@ -117,8 +118,8 @@ func cliHistorySearch(s *session, p *page, view cliUIFindView) objectData {
 	return objectData{"availability": view.Availability, "mode": view.Mode, "viewToken": view.ViewToken, "filter": filter, "locate": locate, "background": cliBackground(s, p)}
 }
 
-func (a *App) cliHistoryCommand(s *session, p *page, r *automation.UIFindRequest) (string, uiCommandArgs, error) {
-	args := uiCommandArgs{Repository: a.repositoryCommandKey(s), Page: p.id}
+func (a *App) cliHistoryCommand(s *session, p *page, r *automation.UIFindRequest) (string, cmdexec.Args, error) {
+	args := cmdexec.Args{Repository: a.repositoryCommandKey(s), Page: p.id}
 	if r.Scope == "background" {
 		args.Mode, args.Generation = r.Action, strconv.FormatUint(p.enrich.version, 10)
 		return "history.background", args, nil

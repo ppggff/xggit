@@ -6,11 +6,12 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 )
 
 // Public admission freezes the object independently of the foreground page.
-func (a *App) resolveTagOpen(args uiCommandArgs) (*session, string, error) {
+func (a *App) resolveTagOpen(args cmdexec.Args) (*session, string, error) {
 	if a.closing {
 		return nil, "", fmt.Errorf("应用正在关闭")
 	}

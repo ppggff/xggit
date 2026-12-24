@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/operation"
 )
@@ -41,11 +42,13 @@ type undoProjection struct {
 	pending      []stagedUndo
 }
 
-func undoProjectionOf(e *uiCommandExecution) *undoProjection { return valueOf[undoProjection](e) }
+func undoProjectionOf(e *cmdexec.Execution) *undoProjection {
+	return cmdexec.ValueOf[undoProjection](e)
+}
 
 func undoPayloadKey(c undoCommand) string { return cmdkernel.Key(cmdState(c)) }
-func undoReference(e *uiCommandExecution, r cmdkernel.Receipt, effect string, c undoCommand) *UndoReceiptReference {
-	return &UndoReceiptReference{Version: 1, OperationID: e.result.ActionID, ExecutionID: r.ExecutionID, CommandID: e.result.CommandID, Sequence: r.Sequence, Effect: effect, Token: r.CommittedToken, PayloadKey: undoPayloadKey(c)}
+func undoReference(e *cmdexec.Execution, r cmdkernel.Receipt, effect string, c undoCommand) *UndoReceiptReference {
+	return &UndoReceiptReference{Version: 1, OperationID: e.Result.ActionID, ExecutionID: r.ExecutionID, CommandID: e.Result.CommandID, Sequence: r.Sequence, Effect: effect, Token: r.CommittedToken, PayloadKey: undoPayloadKey(c)}
 }
 func undoIdentity(s string, max int) bool {
 	if s == "" || len(s) > max {
@@ -64,12 +67,12 @@ func validUndoReference(v *UndoReceiptReference, c undoCommand) bool {
 	}
 	return v.Version == 1 && undoIdentity(v.ExecutionID, 80) && undoIdentity(v.CommandID, 128) && undoIdentity(v.Effect, 128) && undoIdentity(v.Token.Run, 80) && v.Sequence > 0 && (v.OperationID == "" || undoIdentity(v.OperationID, 80)) && v.PayloadKey == undoPayloadKey(c)
 }
-func (a *App) prepareUndoProjection(e *uiCommandExecution) {
-	e.attach(&undoProjection{})
-	terminal := e.kernel.OnTerminal
-	e.kernel.OnTerminal = func() {
-		detachValue[undoProjection](e)
-		detachValue[sequenceParent](e)
+func (a *App) prepareUndoProjection(e *cmdexec.Execution) {
+	e.Attach(&undoProjection{})
+	terminal := e.Kernel.OnTerminal
+	e.Kernel.OnTerminal = func() {
+		cmdexec.Detach[undoProjection](e)
+		cmdexec.Detach[sequenceParent](e)
 		if terminal != nil {
 			terminal()
 		}
@@ -78,14 +81,14 @@ func (a *App) prepareUndoProjection(e *uiCommandExecution) {
 
 // Called inside a prepared swap. Admission or a failed/canceled read cannot
 // enqueue inverse data; installation waits until that exact receipt commits.
-func stageUndo(e *uiCommandExecution, s *session, c undoCommand) bool {
-	if e == nil || e.kernel == nil || !e.kernel.Applying || undoProjectionOf(e) == nil || s == nil {
-		if e != nil && e.kernel != nil {
-			e.fail("missing_undo_contract", "缺少原撤销发布合同")
+func stageUndo(e *cmdexec.Execution, s *session, c undoCommand) bool {
+	if e == nil || e.Kernel == nil || !e.Kernel.Applying || undoProjectionOf(e) == nil || s == nil {
+		if e != nil && e.Kernel != nil {
+			e.Fail("missing_undo_contract", "缺少原撤销发布合同")
 		}
 		return false
 	}
-	undoProjectionOf(e).pending = append(undoProjectionOf(e).pending, stagedUndo{owner: s, command: c, sequence: uint64(len(e.kernel.Result.Receipts) + 1)})
+	undoProjectionOf(e).pending = append(undoProjectionOf(e).pending, stagedUndo{owner: s, command: c, sequence: uint64(len(e.Kernel.Result.Receipts) + 1)})
 	return true
 }
 func undoOriginEffect(kind string, f cmdkernel.Effect) bool {
@@ -99,9 +102,9 @@ func undoOriginEffect(kind string, f cmdkernel.Effect) bool {
 	}
 	return false
 }
-func (a *App) consumeUndoReceipt(e *uiCommandExecution, r cmdkernel.Receipt) {
+func (a *App) consumeUndoReceipt(e *cmdexec.Execution, r cmdkernel.Receipt) {
 	n := undoProjectionOf(e)
-	if n == nil || r.ExecutionID != e.result.RequestID || r.Sequence == 0 || r.Sequence <= n.through {
+	if n == nil || r.ExecutionID != e.Result.RequestID || r.Sequence == 0 || r.Sequence <= n.through {
 		return
 	}
 	n.through = r.Sequence

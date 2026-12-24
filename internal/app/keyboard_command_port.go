@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/keyboardcommand"
 	"xggit/internal/keyboardui"
@@ -33,7 +34,7 @@ func (a *App) shortcutSearchRows(p *page) string {
 	if len(p.matches) > 0 {
 		first = fmt.Sprintf("%p", &p.matches[0])
 	}
-	return cmdkernel.Key([]any{p.commandInstance, p.historyJob.seq, p.sourceRev, first, len(p.matches), p.searchReading.text, p.searchReading.regexp})
+	return cmdkernel.Key([]any{p.commandInstance, p.historyJob.Seq, p.sourceRev, first, len(p.matches), p.searchReading.text, p.searchReading.regexp})
 }
 func (a *App) projectShortcuts() shortcutFrame {
 	f := shortcutFrame{run: a.commandRun(), owner: a.current(), bindings: map[string]shortcutBinding{}}
@@ -44,7 +45,7 @@ func (a *App) projectShortcuts() shortcutFrame {
 		}
 	}
 	entries := []keyboardview.Shortcut{}
-	add := func(mods ui.Modifiers, key ui.Key, id string, args uiCommandArgs, focus, rows, definitions string) {
+	add := func(mods ui.Modifiers, key ui.Key, id string, args cmdexec.Args, focus, rows, definitions string) {
 		if f.owner != nil && f.page != nil {
 			definition, _ := findCommand(id)
 			for _, parameter := range definition.Parameters {
@@ -56,7 +57,7 @@ func (a *App) projectShortcuts() shortcutFrame {
 				}
 			}
 		}
-		data, argumentKey := controlArguments(args)
+		data, argumentKey := cmdexec.EncodeControlArgs(args)
 		bindingKey := fmt.Sprintf("%d:%d:%s:%s", mods, key, id, argumentKey)
 		entry := shortcutBinding{request: UICommandRequest{Version: UICommandSchema, ID: id, Arguments: data, Source: "shortcut"}, focus: focus, searchRows: rows, definitions: definitions}
 		if focus != "" {
@@ -69,12 +70,12 @@ func (a *App) projectShortcuts() shortcutFrame {
 		f.bindings[bindingKey] = entry
 		entries = append(entries, keyboardview.Shortcut{ID: bindingKey, Mods: mods, Key: key})
 	}
-	add(ui.Cmd, ui.KeyO, "repo.open", uiCommandArgs{}, "", "", "")
-	add(ui.Cmd, ui.KeyK, "navigation.open", uiCommandArgs{}, "", "", "")
-	add(ui.Cmd|ui.Shift, ui.KeyK, "commands.open", uiCommandArgs{}, "", "", "")
-	add(ui.Cmd, ui.KeyComma, "settings.open", uiCommandArgs{}, "", "", "")
+	add(ui.Cmd, ui.KeyO, "repo.open", cmdexec.Args{}, "", "", "")
+	add(ui.Cmd, ui.KeyK, "navigation.open", cmdexec.Args{}, "", "", "")
+	add(ui.Cmd|ui.Shift, ui.KeyK, "commands.open", cmdexec.Args{}, "", "", "")
+	add(ui.Cmd, ui.KeyComma, "settings.open", cmdexec.Args{}, "", "", "")
 	if f.owner != nil && f.page != nil {
-		add(ui.Cmd, ui.KeyR, "page.refresh", uiCommandArgs{}, "", "", "")
+		add(ui.Cmd, ui.KeyR, "page.refresh", cmdexec.Args{}, "", "", "")
 	}
 	if !a.workspaceModalOpen() && !a.commands.panel.open {
 		for _, spec := range []struct {
@@ -104,7 +105,7 @@ func (a *App) projectShortcuts() shortcutFrame {
 			if target == "history-search" && focusRegion(a.keyboardContext()) == "content" {
 				continue
 			}
-			add(spec.mods, spec.key, "ui.focus", uiCommandArgs{Target: target}, target, "", "")
+			add(spec.mods, spec.key, "ui.focus", cmdexec.Args{Target: target}, target, "", "")
 		}
 		searchCommand := "search.navigate"
 		if f.page != nil && f.page.hasCommitTable() && (f.page.hasComparisonTable() || f.page.historyFind.Enabled) {
@@ -112,10 +113,10 @@ func (a *App) projectShortcuts() shortcutFrame {
 		}
 		definition, _ := findCommand(searchCommand)
 		stepBlocked := searchCommand == "history.find" && !f.page.canStepHistoryFind()
-		if !stepBlocked && !a.exportJob.busy && focusRegion(a.keyboardContext()) != "content" && a.commandDisabled(definition) == "" {
+		if !stepBlocked && !a.exportJob.Busy && focusRegion(a.keyboardContext()) != "content" && a.commandDisabled(definition) == "" {
 			rows := a.shortcutSearchRows(f.page)
-			add(0, ui.KeyF3, searchCommand, uiCommandArgs{Direction: "next"}, "", rows, "")
-			add(ui.Shift, ui.KeyF3, searchCommand, uiCommandArgs{Direction: "previous"}, "", rows, "")
+			add(0, ui.KeyF3, searchCommand, cmdexec.Args{Direction: "next"}, "", rows, "")
+			add(ui.Shift, ui.KeyF3, searchCommand, cmdexec.Args{Direction: "previous"}, "", rows, "")
 		}
 		shortcuts := a.userShortcutState()
 		definitions := cmdkernel.Key(shortcuts)
@@ -125,7 +126,7 @@ func (a *App) projectShortcuts() shortcutFrame {
 			if a.commands.panel.id == target {
 				target = ""
 			}
-			add(ui.Cmd|ui.Alt|ui.Shift, key, "commands.open", uiCommandArgs{Target: target}, "", "", definitions)
+			add(ui.Cmd|ui.Alt|ui.Shift, key, "commands.open", cmdexec.Args{Target: target}, "", "", definitions)
 		}
 	}
 	f.model = keyboardview.NewShortcuts(entries)
@@ -149,7 +150,7 @@ func (a *App) consumeShortcut(f shortcutFrame, key string) bool {
 			return false
 		}
 	}
-	if binding.searchRows != "" && (a.workspaceModalOpen() || a.commands.panel.open || a.exportJob.busy || focusRegion(a.keyboardContext()) == "content" || binding.searchRows != a.shortcutSearchRows(f.page)) {
+	if binding.searchRows != "" && (a.workspaceModalOpen() || a.commands.panel.open || a.exportJob.Busy || focusRegion(a.keyboardContext()) == "content" || binding.searchRows != a.shortcutSearchRows(f.page)) {
 		return false
 	}
 	if binding.definitions != "" && (a.workspaceModalOpen() || a.commands.panel.open || binding.definitions != cmdkernel.Key(a.userShortcutState())) {

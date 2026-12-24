@@ -26,8 +26,8 @@ func commandReadingSource(r *Report, rel string, file *ast.File) {
 	types := map[string]map[string]string{
 		"commandText":       {"index": "*readingcontrol.Text", "lifetime": "string", "identity": "string"},
 		"definitionRuntime": {"revision": "uint64", "store": "*commanddefs.Store", "entries": "[]definitionEntry", "key": "string", "status": "string", "drafts": "map[string]*definitionDraft", "editing": "string", "texts": "map[string]*commandText"},
-		"readerMount":       {"file": "*filereading.Model", "text": "*readingcontrol.Text", "document": "*commandText", "reading": "stdreader.ReadingState", "lifetime": "string", "args": "uiCommandArgs", "owner": "*session", "page": "*page", "identity": "string"},
-		"readerIntent":      {"file": "*fileReaderIntent", "text": "*textReaderIntent", "args": "uiCommandArgs", "mountArgs": "uiCommandArgs", "owner": "*session", "page": "*page", "guard": "cmdkernel.Guard", "before": "cmdkernel.Target", "after": "cmdkernel.Target"},
+		"readerMount":       {"file": "*filereading.Model", "text": "*readingcontrol.Text", "document": "*commandText", "reading": "stdreader.ReadingState", "lifetime": "string", "args": "cmdexec.Args", "owner": "*session", "page": "*page", "identity": "string"},
+		"readerIntent":      {"file": "*fileReaderIntent", "text": "*textReaderIntent", "args": "cmdexec.Args", "mountArgs": "cmdexec.Args", "owner": "*session", "page": "*page", "guard": "cmdkernel.Guard", "before": "cmdkernel.Target", "after": "cmdkernel.Target"},
 		"textReaderIntent":  {"text": "*readingcontrol.Text", "beforeKey": "string", "after": "stdreader.ReadingState", "failure": "error"},
 		"commandFrame":      {"model": "commandview.Snapshot", "run": "string", "library": "bool", "session": "uint64", "store": "*commanddefs.Store", "draft": "*definitionDraft", "source": "*commandText", "output": "*commandText", "execute": "UICommandRequest"},
 		"uiCommandPanel":    {},
@@ -37,7 +37,7 @@ func commandReadingSource(r *Report, rel string, file *ast.File) {
 		"uint64":            {"pageTarget", "panelSession", "readingVersion", "bodyFocusSerial", "formRevision", "inputSession"},
 		"bool":              {"bodyReveal", "open", "outputLimited", "outputExpanded"},
 		"string":            {"id", "resultJSON", "resultKey"},
-		"map[string]string": {"values"}, "UICommandResult": {"result"}, "*commandText": {"output"}, "*stdreader.ReadingState": {"outputReading"}, "commandview.Reading": {"scroll"}, "time.Time": {"lastPoll"},
+		"map[string]string": {"values"}, "cmdexec.Result": {"result"}, "*commandText": {"output"}, "*stdreader.ReadingState": {"outputReading"}, "commandview.Reading": {"scroll"}, "time.Time": {"lastPoll"},
 	} {
 		for _, name := range names {
 			panel[name] = typ

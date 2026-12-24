@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 )
 
@@ -81,7 +82,7 @@ func TestRegisteredContractQueryIsDetachedAndFieldPathsAreReal(t *testing.T) {
 }
 func TestRegisteredActualEffectAndTaskContractPrecedeStateReplacement(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "history.search", uiCommandArgs{Query: uiText("First|Second"), Kind: "message", Regexp: uiBool(true)})
+	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("First|Second"), Kind: "message", Regexp: cmdexec.Bool(true)})
 	before, roots := p.commit.OID, len(a.commands.order)
 	// Deliberately misbind a real registered action in this test only. The
 	// production registry is restored before cleanup and no parallel test uses it.
@@ -98,12 +99,12 @@ func TestRegisteredActualEffectAndTaskContractPrecedeStateReplacement(t *testing
 	contract := d.contract.info().Result
 	contract.TaskPolicies = []string{}
 	e := testUICommandExecution(t, "history.search")
-	e.intent = &readLifecycleIntent{}
-	e.kernel.EffectContract = &contract
+	e.Intent = &readLifecycleIntent{}
+	e.Kernel.EffectContract = &contract
 	canceled := false
-	j := job{busy: true, seq: 47, cancel: func() { canceled = true }}
+	j := cmdexec.Slot{Busy: true, Seq: 47, Cancel: func() { canceled = true }}
 	a.runTask(e, nil, &j, "", "load-history", taskResources{}, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) { t.Fatal("undeclared work started"); return nil, nil })
-	if canceled || !j.busy || j.seq != 47 || e.kernel.Result.Error == nil || e.kernel.Pending != 0 {
+	if canceled || !j.Busy || j.Seq != 47 || e.Kernel.Result.Error == nil || e.Kernel.Pending != 0 {
 		t.Fatal("missing task contract replaced existing job")
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/buildinfo"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/updatesui"
 	"xggit/internal/updatesview"
@@ -44,7 +45,7 @@ func (a *App) aboutAppMenu() *mygo.MenuItem {
 		if a.win != nil {
 			a.win.Show()
 			a.win.Focus()
-			a.win.Update(func() { a.invokeCommand("app.about", "menu", uiCommandArgs{}) })
+			a.win.Update(func() { a.invokeCommand("app.about", "menu", cmdexec.Args{}) })
 		}
 	}}
 	return &mygo.MenuItem{Role: mygo.RoleAppMenu, Submenu: []*mygo.MenuItem{
@@ -116,11 +117,11 @@ func (a *App) consumeAboutActions(frame updatesview.Snapshot, actions []updatesu
 		switch {
 		case action.Kind == updatesview.Close && (action.Source == "button" || action.Source == "internal"):
 			request.ID = "panel.close"
-			request.Arguments = commandArguments(uiCommandArgs{Panel: "about", ProjectionToken: v.Token})
+			request.Arguments = cmdexec.EncodeArgs(cmdexec.Args{Panel: "about", ProjectionToken: v.Token})
 		case action.Source == "link" && ((action.Kind == v.Project.Kind && action.Key == v.Project.Key) ||
 			(action.Kind == v.Releases.Kind && action.Key == v.Releases.Key)):
 			request.ID = "about.link"
-			request.Arguments = commandArguments(uiCommandArgs{Target: action.Key, ProjectionToken: v.Token})
+			request.Arguments = cmdexec.EncodeArgs(cmdexec.Args{Target: action.Key, ProjectionToken: v.Token})
 		default:
 			return
 		}
@@ -138,7 +139,7 @@ type aboutLinkIntent struct {
 	url   string
 }
 
-func (a *App) resolveAboutLink(args uiCommandArgs) (*auxiliaryIntent, error) {
+func (a *App) resolveAboutLink(args cmdexec.Args) (*auxiliaryIntent, error) {
 	token := a.aboutToken()
 	if token == "" || (args.ProjectionToken != "" && args.ProjectionToken != token) {
 		return nil, fmt.Errorf("%s", a.tr("原关于面板已变化"))
@@ -157,12 +158,12 @@ func (a *App) resolveAboutLink(args uiCommandArgs) (*auxiliaryIntent, error) {
 	return &auxiliaryIntent{after: target, aboutLink: &aboutLinkIntent{token: token, url: url}}, nil
 }
 
-func (a *App) applyAboutLink(e *uiCommandExecution, v *aboutLinkIntent) error {
-	if v == nil || a.closing || v.token != a.aboutToken() || !e.kernel.CheckContext() {
+func (a *App) applyAboutLink(e *cmdexec.Execution, v *aboutLinkIntent) error {
+	if v == nil || a.closing || v.token != a.aboutToken() || !e.Kernel.CheckContext() {
 		return fmt.Errorf("%s", a.tr("原关于面板已变化"))
 	}
 	const effect = "about.link.opened"
-	if err := e.kernel.RequireEffects(effect); err != nil {
+	if err := e.Kernel.RequireEffects(effect); err != nil {
 		return err
 	}
 	if a.openExternal == nil {
@@ -171,5 +172,5 @@ func (a *App) applyAboutLink(e *uiCommandExecution, v *aboutLinkIntent) error {
 	if err := a.openExternal(v.url); err != nil {
 		return fmt.Errorf("%s: %w", a.tr("无法打开浏览器"), err)
 	}
-	return e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: effect, After: auxiliaryOf(e).after}}, a.uiStateToken)
+	return e.Kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: effect, After: auxiliaryOf(e).after}}, a.uiStateToken)
 }

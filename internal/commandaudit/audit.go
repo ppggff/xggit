@@ -101,7 +101,7 @@ func FindRoot(start string) (string, error) {
 // These implementation functions are part of the review surface too. A change
 // to dispatch/registration must not silently invalidate a reviewed route list.
 var executionAnchors = map[string]bool{
-	"*App.pageMountScene": true, "*App.commandOwnerPageByID": true, "commandArguments": true,
+	"*App.pageMountScene": true, "*App.commandOwnerPageByID": true,
 	"commandDefinitionAt": true, "builtinCommandExists": true, "localizeCommandParameters": true, "UICommands": true, "commandSuggestions": true, "validateDefinition": true, "definitionCommandSchema": true,
 	"commandObservation.count": true, "commandObservation.choice": true, "builtinCommandSpec": true, "collectNavigatorSources": true,
 	"historyProjection": true, "restoreHistoryWindow": true, "revealCommit": true,
@@ -133,7 +133,7 @@ var executionAnchors = map[string]bool{
 	"newMarkdownTOC": true, "selectPanelCommand": true, "newPage": true, "resolveSearchLocation": true, "submitFileFilter": true, "applyHistoryLocation": true, "identitySearch": true, "applyIdentitySearch": true, "prepareIdentitySearch": true, "openMatchedFile": true, "applyPageCreation": true, "captureSequenceContext": true, "finishSequenceFrame": true, "executeSequenceLeaf": true, "applyHistorySelection": true, "stepVisit": true, "selectedSearchTab": true, "selectedHistoryTab": true, "working": true, "replaySearch": true, "refreshPage": true, "filePage": true, "stashPage": true, "operationRecordSummary": true,
 	"sidebarAllCollapsed": true, "sidebarDirectoriesState": true, "resolveFileDirectoryExpansion": true, "buildSidebarRows": true, "sideRows": true, "sidebarRowsSnapshot": true, "sidebarContainerRows": true, "sidebarProjectionToken": true, "sidebarInteractionValue": true, "sidebarRowsView.closed": true, "sidebarRowsView.active": true, "resolveSidebarInteraction": true, "sidebarInteractionGuard": true, "newSidebarInteractionExecution": true, "applySidebarInteraction": true, "addUnavailable": true, "validateSidebarNavigation": true,
 	"sortedRefs": true, "referenceSortRule": true, "*sidebarRefOrder.matches": true, "*sidebarRefOrder.matchingFavorites": true, "sidebarTokenForRows": true,
-	"persistPrefs": true, "preferenceData": true, "writePreferenceData": true, "loadWorkspace": true, "checkpoint": true, "persistUndoFavorite": true, "*Store.pairedPath": true, "*Store.PreparePairedSnapshot": true, "*Store.HasPairedSnapshot": true, "*Store.ClearPairedSnapshot": true, "*Store.clearPairedSnapshot": true, "*Store.RecoverPairedSnapshot": true, "beginQuery": true, "settleQuery": true, "*job.stop": true, "historyMode": true, "undoReady": true, "stopSequence": true, "cloneUndoPayload": true, "sameUndoGroup": true, "undoState": true, "resolveUndoReplay": true, "undoReplayGuard": true, "newUndoReplayExecution": true, "undoReplayTaskGuard": true, "prepareUndoMove": true, "persistUndoPublication": true, "applyUndoReplay": true, "prepareUndoHistoryPublication": true, "installUndoHistoryState": true, "sequenceStepHasEffects": true,
+	"persistPrefs": true, "preferenceData": true, "writePreferenceData": true, "loadWorkspace": true, "checkpoint": true, "persistUndoFavorite": true, "*Store.pairedPath": true, "*Store.PreparePairedSnapshot": true, "*Store.HasPairedSnapshot": true, "*Store.ClearPairedSnapshot": true, "*Store.clearPairedSnapshot": true, "*Store.RecoverPairedSnapshot": true, "beginQuery": true, "settleQuery": true, "historyMode": true, "undoReady": true, "stopSequence": true, "cloneUndoPayload": true, "sameUndoGroup": true, "undoState": true, "resolveUndoReplay": true, "undoReplayGuard": true, "newUndoReplayExecution": true, "undoReplayTaskGuard": true, "prepareUndoMove": true, "persistUndoPublication": true, "applyUndoReplay": true, "prepareUndoHistoryPublication": true, "installUndoHistoryState": true, "sequenceStepHasEffects": true,
 	"loadFiles": true, "rememberDetail": true, "resetFileTreeComponent": true,
 	"pageSnapshot":              true,
 	"updateCancellationPending": true, "updateCancelToken": true, "prepareUpdateCancelTarget": true, "resolveUpdateCancel": true, "updateCancelValid": true, "updateCancelGuard": true, "lockUpdateCancellation": true, "applyUpdateCancelRequest": true, "releaseUpdateCancel": true,
@@ -168,7 +168,7 @@ var executionAnchors = map[string]bool{
 	"ExecuteUICommand": true, "choose": true, "executeUICommand": true, "applyUICommand": true, "commandDefinitions": true, "buildCommandDefinitions": true, "historySelectionDefinition": true, "resultSelectionDefinition": true, "contentCommandDefinitions": true, "definitionCommandDefinitions": true, "pageCreationDefinitions": true,
 	"commandDefinitionInfo": true, "recordCommandPhase": true,
 	"prepareHistoryInputs": true, "historyInputSnapshot": true, "historyInputFact": true, "applyHistoryInputs": true, "newSequenceFrame": true,
-	"typed": true, "snapshot": true, "trackUICommandTask": true, "finishLegacy": true,
+	"executionResult": true, "snapshot": true, "trackUICommandTask": true, "finishLegacy": true,
 	"auxiliaryCommand": true, "readLifecycleCommand": true,
 	"pageCreationCommand": true, "readingPresentationCommand": true,
 	"workspaceCommand": true, "repositoryPreferenceCommand": true,
@@ -225,7 +225,7 @@ var executionAnchors = map[string]bool{
 	"resolveFixedFileNavigation": true, "resolveVersionFileActivation": true, "fixedFileFence": true, "fixedFileReadGuard": true, "applyFixedFileNavigation": true, "publishFixedFileNavigation": true,
 	"coordinateVersionFilesContext": true, "retireVersionFileActivations": true, "coordinateFixedFileRestore": true,
 	"readLifecycleGuard": true, "applyReadLifecycle": true, "readIndexedHistory": true, "fixedFileRevision": true, "validateReadingPath": true, "consumeNavigationReceipt": true, "navigationRebuildOnly": true,
-	"*uiCommandTask.finish": true, "openRecentPage": true,
+	"openRecentPage":   true,
 	"primaryPageReady": true, "beginCachedFixedFileRestore": true, "retireFixedFileSource": true, "publishPageBody": true, "moveVersionFile": true, "restorePage": true,
 	"executionConfigurationCommand": true, "executionConfigurationDisabled": true, "executionConfigurationFact": true, "executionConfigurationKey": true, "resolveExecutionConfiguration": true, "executionConfigurationGuard": true, "executionConfigurationFence": true, "newExecutionConfigurationExecution": true, "applyExecutionConfiguration": true, "executionConfigurationFailure": true, "publishExecutionConfiguration": true, "commitExecutionConfiguration": true, "retireExecutionConfiguration": true, "verifyStartupGit": true, "gitUIState": true, "catalogExecutionFact": true, "SetApplicationGit": true,
 	"catalogPanelCommand": true, "catalogPanelDisabled": true, "catalogPanelKey": true, "catalogPanelToken": true, "cloneCatalogDrafts": true, "cloneProfileDrafts": true, "catalogPanelFact": true, "resolveCatalogPanel": true, "applyCatalogPanel": true, "installCatalogPanelPlan": true, "releaseCatalogPanelTask": true, "installCatalogInputRenames": true, "installCatalogPanelSnapshot": true, "catalogPanelSnapshot": true, "catalogUIState": true, "catalogEntriesFor": true, "catalogEntries": true, "catalogHomeEntries": true, "catalogCall": true, "catalogCommand": true, "profileCommand": true, "validateCatalogCommand": true, "validateProfileCommand": true, "catalogCommandDefinitions": true, "profileCommandDefinitions": true, "resolveCatalogDraft": true, "resolveProfileDraft": true,
@@ -417,7 +417,8 @@ func branchCacheResult(fn *ast.FuncDecl, result ast.Expr) bool {
 		receiver == "*BranchWindows" && fn.Name.Name == "budget" && nodePublicationText(result) == "*BranchBudget"
 }
 
-func kernelSource(rel string) bool { return strings.HasPrefix(rel, "internal/cmdkernel/") }
+func kernelSource(rel string) bool    { return strings.HasPrefix(rel, "internal/cmdkernel/") }
+func executionSource(rel string) bool { return strings.HasPrefix(rel, "internal/cmdexec/") }
 
 // application reports whether rel may hold commands, page state or tasks. Rules
 // about them follow the code when it moves from the host into its own package.
@@ -449,7 +450,7 @@ func Scan(root string) (Report, error) {
 	}
 	r.Violations = append(r.Violations, names...)
 
-	for _, valueRoot := range []string{"internal/cmdkernel", "internal/feature", "internal/stdwidgets", "internal/stdreader", "internal/managementui", "internal/collaborationview", "internal/collaborationui", "internal/detailread", "internal/viewui", "internal/viewstate", "internal/previewresource", "internal/previewexec", "internal/markdownui", "internal/markdownview", "internal/activityui", "internal/activityview", "internal/settingsui", "internal/settingsview", "internal/connectionui", "internal/connectionview", "internal/logui", "internal/logview", "internal/themeui", "internal/themeview", "internal/operationsui", "internal/operationsview", "internal/updatesui", "internal/updatesview", "internal/commandui", "internal/commandview", "internal/navigationui", "internal/navigationview", "internal/navigationcommand", "internal/historyui", "internal/historyrow", "internal/historyview", "internal/historycommand", "internal/filetreeui", "internal/filetreeview", "internal/filetreecommand", "internal/filebodyview", "internal/filebodyui", "internal/filereading", "internal/readingcontrol", "internal/blameui", "internal/blameview", "internal/blameread", "internal/searchui", "internal/searchview", "internal/searchcommand", "internal/searchread", "internal/pageui", "internal/pageview", "internal/detailui", "internal/detailview", "internal/shellui", "internal/shellview", "internal/keyboardui", "internal/keyboardview", "internal/keyboardcommand"} {
+	for _, valueRoot := range []string{"internal/cmdkernel", "internal/cmdexec", "internal/feature", "internal/stdwidgets", "internal/stdreader", "internal/managementui", "internal/collaborationview", "internal/collaborationui", "internal/detailread", "internal/viewui", "internal/viewstate", "internal/previewresource", "internal/previewexec", "internal/markdownui", "internal/markdownview", "internal/activityui", "internal/activityview", "internal/settingsui", "internal/settingsview", "internal/connectionui", "internal/connectionview", "internal/logui", "internal/logview", "internal/themeui", "internal/themeview", "internal/operationsui", "internal/operationsview", "internal/updatesui", "internal/updatesview", "internal/commandui", "internal/commandview", "internal/navigationui", "internal/navigationview", "internal/navigationcommand", "internal/historyui", "internal/historyrow", "internal/historyview", "internal/historycommand", "internal/filetreeui", "internal/filetreeview", "internal/filetreecommand", "internal/filebodyview", "internal/filebodyui", "internal/filereading", "internal/readingcontrol", "internal/blameui", "internal/blameview", "internal/blameread", "internal/searchui", "internal/searchview", "internal/searchcommand", "internal/searchread", "internal/pageui", "internal/pageview", "internal/detailui", "internal/detailview", "internal/shellui", "internal/shellview", "internal/keyboardui", "internal/keyboardview", "internal/keyboardcommand"} {
 		if err := filepath.WalkDir(filepath.Join(root, valueRoot), func(path string, entry os.DirEntry, err error) error {
 			if os.IsNotExist(err) {
 				return nil
@@ -967,7 +968,7 @@ func Scan(root string) (Report, error) {
 			for _, name := range []string{"exportFileStream", "writeExportStream", "diagnosticExport", "diagnosticBundle", "writeDiagnosticBundle", "beginDiagnostics", "prepareDiagnostics", "pulseDiagnostics", "applyDiagnosticFilter", "openDiagnosticDetail", "profileCommand", "validateProfileCommand", "configureSource", "beginProfileJob", "sourceCandidate", "replaceSourceSession", "catalogStoredDraft", "catalogApplyError", "catalogCommand", "validateCatalogCommand", "startCatalogSave", "catalogEditMetadata", "moveCatalogEntry", "activateCatalog", "reloadCatalogSessions", "closeCatalog", "saveConnection", "saveExecution", "finishProfile", "profileExecutors", "openCatalog", "startGitProbe", "applySettingsCommand", "probeSSH", "sshProbeCanceled", "applySettings", "changeThemeDraft", "themePrefs", "saveThemeDraft", "cancelThemeDraft", "selectThemeRole", "moveThemeRole", "selectThemeGroup", "filterThemeRoles", "versionFileCommand", "validateVersionFileCommand", "openVersionFiles", "loadVersionFiles", "activateVersionFile", "resetVersionFileSnapshot", "cancelVersionFiles", "closeVersionFiles", "openFixedFilePage", "makeVersionFileCandidates", "rankVersionFiles", "themeCommand", "importTheme", "editTheme", "exportFile", "writeExport"} {
 				retiredOpeners[name] = true
 			}
-			if fn.Name.Name == "openConfigured" && (len(fn.Type.Params.List) != 3 || nodePublicationText(fn.Type.Params.List[0].Type) != "*uiCommandExecution") {
+			if fn.Name.Name == "openConfigured" && (len(fn.Type.Params.List) != 3 || nodePublicationText(fn.Type.Params.List[0].Type) != "*cmdexec.Execution") {
 				r.Violations = append(r.Violations, "retired catalog open mode: "+key)
 			}
 			if retiredOpeners[fn.Name.Name] {
@@ -1008,7 +1009,7 @@ func Scan(root string) (Report, error) {
 			if strings.HasPrefix(rel, "internal/detailread/") {
 				boundary = "execution"
 			}
-			if commandDeclarationUse || kernelSource(rel) || rel == "internal/app/task_cancel_commands.go" && name == "*page.jobRefs" || rel == "internal/app/shell_progress.go" || rel == "internal/app/update_commands.go" || rel == "internal/app/update_install_commands.go" || rel == "internal/app/update_recovery_commands.go" || strings.HasPrefix(rel, "internal/updatecontrol/") {
+			if commandDeclarationUse || kernelSource(rel) || executionSource(rel) || rel == "internal/app/task_cancel_commands.go" && name == "*page.jobRefs" || rel == "internal/app/shell_progress.go" || rel == "internal/app/update_commands.go" || rel == "internal/app/update_install_commands.go" || rel == "internal/app/update_recovery_commands.go" || strings.HasPrefix(rel, "internal/updatecontrol/") {
 				boundary = "execution"
 			}
 			if slices.Contains([]string{"internal/app/command_result_observation.go", "internal/app/navigation_reference_projection.go", "internal/app/history_read_result.go", "internal/app/detail_read_result.go", "internal/historyread/window.go", "internal/app/command_routes.go", "internal/app/command_domain_route.go", "internal/app/activity_panel_commands.go", "internal/app/workspace_state.go", "internal/app/ui_state.go", "internal/app/ui_state_observation.go", "internal/app/command_availability.go", "internal/app/command_contracts.go", "internal/app/command_target_validation.go", "internal/app/repository_preferences_commands.go", "internal/app/paired_preferences.go", "internal/app/undo_commands.go", "internal/app/command_sequence_context.go"}, rel) {
@@ -1198,7 +1199,7 @@ func Scan(root string) (Report, error) {
 						r.Violations = append(r.Violations, "retired catalog open mode call: "+key)
 					}
 					catalogRenderer := slices.Contains([]string{"catalogView", "catalogList", "catalogEditor", "profileList", "profileEditor", "catalogHomeEntries", "catalogEntries", "saveCatalogDraft", "commandFormDefaults", "catalogDraftValue", "profileDraftValue", "initialCatalogDraft", "initialProfileDraft"}, fn.Name.Name)
-					if catalogRenderer && slices.Contains([]string{"a.catalogDraftFor", "a.catalogDraftKey", "a.profileDraftFor", "a.catalog.job.stop"}, called) {
+					if catalogRenderer && slices.Contains([]string{"a.catalogDraftFor", "a.catalogDraftKey", "a.profileDraftFor", "a.catalog.job.Stop"}, called) {
 						r.Violations = append(r.Violations, "catalog renderer invokes writable helper: "+key+":"+called)
 					}
 

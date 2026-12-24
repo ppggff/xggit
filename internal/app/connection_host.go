@@ -6,6 +6,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"math"
 	"strconv"
+	"xggit/internal/cmdexec"
 	"xggit/internal/connectionui"
 	"xggit/internal/connectionview"
 )
@@ -93,12 +94,12 @@ func (a *App) consumeConnectionReport(f connectionFrame, report connectionui.Rep
 		continued := false
 		switch action.Kind {
 		case connectionview.EditField, connectionview.ChooseSavedSSH:
-			fields := []commandFormField{}
+			fields := []cmdexec.FormField{}
 			if action.Kind == connectionview.EditField {
 				if !names[action.Name] {
 					return fmt.Errorf("未知连接字段")
 				}
-				fields = []commandFormField{{Name: action.Name, Value: action.Value}}
+				fields = []cmdexec.FormField{{Name: action.Name, Value: action.Value}}
 			} else {
 				var ok bool
 				fields, ok = f.savedSSH[action.Value]

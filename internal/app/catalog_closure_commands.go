@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/repocatalog"
 )
@@ -53,7 +54,7 @@ func catalogClosureTarget(c repocatalog.Catalog, ref repocatalog.Reference, id, 
 	lifecycle := lifecycleSummary{Operation: id, Phase: phase, SourceID: ref.SourceID, Repository: source.CanonicalIdentity, Location: catalogSourceLocation(c, source)}
 	return cmdkernel.Target{Facts: cmdkernel.Facts{catalogFact.Of(&fact), lifecycleFact.Of(&lifecycle)}}
 }
-func (a *App) resolveCatalogClosure(id string, args uiCommandArgs) (*auxiliaryIntent, error) {
+func (a *App) resolveCatalogClosure(id string, args cmdexec.Args) (*auxiliaryIntent, error) {
 	if !catalogClosureCommand(id) {
 		return nil, fmt.Errorf("未知目录关闭命令")
 	}
@@ -96,15 +97,15 @@ func (a *App) validateCatalogClosure(v *catalogClosureIntent) error {
 	}
 	return nil
 }
-func (a *App) applyCatalogClosure(e *uiCommandExecution, v *catalogClosureIntent) error {
-	if v == nil || e == nil || e.result.CommandID != v.id || !catalogClosureCommand(v.id) {
+func (a *App) applyCatalogClosure(e *cmdexec.Execution, v *catalogClosureIntent) error {
+	if v == nil || e == nil || e.Result.CommandID != v.id || !catalogClosureCommand(v.id) {
 		return fmt.Errorf("缺少正式目录关闭合同")
 	}
 	if err := a.validateCatalogClosure(v); err != nil {
 		return err
 	}
 	outcome := catalogClosureResult{EntryID: v.ref.EntryID, SourceID: v.ref.SourceID, Archived: v.before.Entries[v.ref.EntryID].Archived}
-	e.result.Data = outcome
+	e.Result.Data = outcome
 	// Preserve the open reading before any durable archive decision. Snapshot
 	// preparation itself has no business publication or preference-mirror write.
 	if len(v.targets) > 0 {
@@ -123,12 +124,12 @@ func (a *App) applyCatalogClosure(e *uiCommandExecution, v *catalogClosureIntent
 			kind, phase = "catalog.archived", "archived"
 		}
 		after := catalogClosureTarget(current, v.ref, v.id, phase)
-		if err := e.kernel.Commit(cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: kind, Before: before, After: after}}, func() cmdkernel.StateToken { a.navigator.dirty = true; return a.uiStateToken() }); err != nil {
+		if err := e.Kernel.Commit(cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: kind, Before: before, After: after}}, func() cmdkernel.StateToken { a.navigator.dirty = true; return a.uiStateToken() }); err != nil {
 			return err
 		}
 		outcome.CatalogSaved = true
 		outcome.Archived = current.Entries[v.ref.EntryID].Archived
-		e.result.Data = outcome
+		e.Result.Data = outcome
 	}
 	if len(v.targets) == 0 {
 		return nil
@@ -174,18 +175,18 @@ func (a *App) applyCatalogClosure(e *uiCommandExecution, v *catalogClosureIntent
 		b.Operation, z.Operation = v.id, v.id
 		effects = append(effects, cmdkernel.Effect{Kind: "repository.activated", Before: cmdkernel.Target{Facts: cmdkernel.Facts{lifecycleFact.Of(&b)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{lifecycleFact.Of(&z)}}})
 	}
-	if err = e.kernel.Commit(cmdkernel.Guard{}, effects, func() cmdkernel.StateToken { a.installCatalogClosingSnapshot(plan); return a.uiStateToken() }); err != nil {
+	if err = e.Kernel.Commit(cmdkernel.Guard{}, effects, func() cmdkernel.StateToken { a.installCatalogClosingSnapshot(plan); return a.uiStateToken() }); err != nil {
 		return err
 	}
 	releaseCatalogClosedSessions(plan)
 	outcome.Closed = len(plan.closed)
-	e.result.Data = outcome
+	e.Result.Data = outcome
 	return nil
 }
-func (a *App) catalogClosureFailure(e *uiCommandExecution, code string, err error) error {
-	if outcome, ok := e.result.Data.(catalogClosureResult); ok && outcome.CatalogSaved && outcome.Closed == 0 {
+func (a *App) catalogClosureFailure(e *cmdexec.Execution, code string, err error) error {
+	if outcome, ok := e.Result.Data.(catalogClosureResult); ok && outcome.CatalogSaved && outcome.Closed == 0 {
 		err = fmt.Errorf("%s%w", a.tr("仓库目录已保存，关闭尚未完成："), err)
 	}
-	e.fail(code, err.Error())
+	e.Fail(code, err.Error())
 	return err
 }

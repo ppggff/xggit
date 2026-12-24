@@ -6,6 +6,7 @@ import (
 	"regexp/syntax"
 	"strings"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 )
 
@@ -14,7 +15,7 @@ type searchReading struct {
 	highlights     map[string]*regexp.Regexp
 	historyKey     string
 	historyMatcher *regexp.Regexp
-	job            job
+	job            cmdexec.Slot
 	row            int
 	files          int
 	text           string
@@ -37,8 +38,8 @@ type searchContextDisplay struct {
 func (p *page) resetSearchResults(hits []gitread.Match, index map[string]map[int]gitread.Match, text string, regexp bool) {
 	// A user can select an old result while the next query is running. Cancel
 	// that context too; keep the monotonically increasing generation on reset.
-	p.fileJob.stop()
-	p.searchReading.job.stop()
+	p.fileJob.Stop()
+	p.searchReading.job.Stop()
 	p.resetSearchResultState(hits, index, text, regexp)
 }
 

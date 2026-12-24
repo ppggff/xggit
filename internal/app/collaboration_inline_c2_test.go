@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 )
 
@@ -43,10 +44,10 @@ func checkInlineC2DiffAndDraft(t *testing.T, count int, columns string) {
 			t.Fatal(err, string(out))
 		}
 	}
-	readRun(t, a, wait, "page.refresh", uiCommandArgs{})
-	readRun(t, a, wait, "history.search", uiCommandArgs{Query: uiText("C2 inline discussion"), Kind: "message"})
-	readRun(t, a, wait, "file.select", uiCommandArgs{Path: file})
-	readRun(t, a, wait, "editor.configure", uiCommandArgs{Scope: "page", Columns: columns})
+	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
+	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("C2 inline discussion"), Kind: "message"})
+	readRun(t, a, wait, "file.select", cmdexec.Args{Path: file})
+	readRun(t, a, wait, "editor.configure", cmdexec.Args{Scope: "page", Columns: columns})
 	anchor, err := collaborationLineAnchor(p, "new", 18, 18)
 	if err != nil {
 		t.Fatal(err)
@@ -145,15 +146,15 @@ func checkInlineC2DiffAndDraft(t *testing.T, count int, columns string) {
 	if got := a.collaboration.store.Snapshot().Drafts[draftID].Body; got != "before scroll and still typing" {
 		t.Fatal("offscreen draft differed", got)
 	}
-	readRun(t, a, wait, "todo.open", uiCommandArgs{})
-	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
+	readRun(t, a, wait, "todo.open", cmdexec.Args{})
+	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
 	tt.Frame()
 	checkPose("switching pages")
 	if p.collaboration.DiscussionReading[panel] != reading {
 		t.Fatal("switching pages lost the inner position")
 	}
 
-	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
+	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
 	stale := a.submitCollaboration("collaboration.view", collaboration.Request{
 		Repository: a.repositoryCommandKey(s), Page: p.id, Kind: "scroll", Source: panel, Target: panel,
 		Body: "2", Status: "0", Reading: &collaboration.DiscussionAnchor{RowKey: "old-file"},

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strconv"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/historycommand"
 	"xggit/internal/historyui"
@@ -88,15 +89,15 @@ func (b *historyCommandBridge) selectIntent(intent historyview.Selection) histor
 		result.Error = err.Error()
 		return b.finishSelection(intent, result)
 	}
-	args := uiCommandArgs{Repository: b.frame.ownerKey, Page: b.frame.page.id, ProjectionToken: intent.Projection, SelectionToken: intent.Base, Mode: intent.Mode, Target: intent.Target, Cursor: intent.Cursor}
+	args := cmdexec.Args{Repository: b.frame.ownerKey, Page: b.frame.page.id, ProjectionToken: intent.Projection, SelectionToken: intent.Base, Mode: intent.Mode, Target: intent.Target, Cursor: intent.Cursor}
 	if intent.Mode == "replace" {
 		args.Commits = []string{intent.Target}
 		args.Target = ""
 	}
 	for _, span := range intent.Ranges {
-		args.Ranges = append(args.Ranges, historySelectionRange{First: span.First, Last: span.Last, Operation: span.Operation})
+		args.Ranges = append(args.Ranges, cmdexec.SelectionRange{First: span.First, Last: span.Last, Operation: span.Operation})
 	}
-	executed := b.app.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: "history.select", Arguments: commandArguments(args), Source: intent.Source})
+	executed := b.app.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: "history.select", Arguments: cmdexec.EncodeArgs(args), Source: intent.Source})
 	result.RequestID = executed.RequestID
 	for _, receipt := range executed.Receipts {
 		for _, effect := range receipt.Effects {
@@ -188,7 +189,7 @@ func (b *historyCommandBridge) chooseMenu(choice historycommand.MenuChoice) hist
 		if err != nil {
 			return b.menuResult(historycommand.Result{Status: "rejected", Error: err.Error(), Scope: choice.Scope})
 		}
-		request = UICommandRequest{Version: UICommandSchema, ID: "history.graph.spacing", Arguments: commandArguments(uiCommandArgs{Value: strconv.Itoa(spacing)})}
+		request = UICommandRequest{Version: UICommandSchema, ID: "history.graph.spacing", Arguments: cmdexec.EncodeArgs(cmdexec.Args{Value: strconv.Itoa(spacing)})}
 		ok = true
 	} else if choice.Value != "" {
 		ok = false

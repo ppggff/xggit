@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strconv"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
@@ -69,7 +70,7 @@ func comparisonOptions(p *page) *UIComparisonOptions {
 	return v
 }
 
-func validateReadingConfiguration(id string, args uiCommandArgs, s *session, p *page) error {
+func validateReadingConfiguration(id string, args cmdexec.Args, s *session, p *page) error {
 	switch id {
 	case "comparison.swap":
 		if reason := comparisonSwapDisabled(p); reason != "" {

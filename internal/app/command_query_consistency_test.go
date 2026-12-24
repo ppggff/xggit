@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/automation"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 )
 
@@ -18,7 +19,7 @@ type queryFixture struct {
 	page  *page
 	req   automation.Request
 	queue chan func()
-	wait  func(UICommandResult) UICommandResult
+	wait  func(cmdexec.Result) cmdexec.Result
 }
 
 func newQueryFixture(t *testing.T) queryFixture {
@@ -91,7 +92,7 @@ func (f queryFixture) pageState(t *testing.T) UIPageState {
 
 // Both adapters must produce a single command root. A successful query or a
 // second UI frame cannot stand in for completion of its asynchronous effects.
-func (f queryFixture) command(t *testing.T, before int, id string) UICommandResult {
+func (f queryFixture) command(t *testing.T, before int, id string) cmdexec.Result {
 	t.Helper()
 	a := f.app
 	if len(a.commands.order) != before+1 {
@@ -124,7 +125,7 @@ func queryCheckpoint(p *page) string {
 func TestCommandQueryHistorySelection(t *testing.T) {
 	f := newQueryFixture(t)
 	a, p := f.app, f.page
-	readRun(t, a, f.wait, "history.filters.clear", uiCommandArgs{})
+	readRun(t, a, f.wait, "history.filters.clear", cmdexec.Args{})
 	first, second := p.commit.Parents[0], p.repo.Head
 	want := []string{second, first}
 	tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, a.current(), p) }, 1100, 500)
@@ -168,7 +169,7 @@ func TestCommandQueryFilterJoin(t *testing.T) {
 	a, p := f.app, f.page
 	first, second := p.commit.Parents[0], p.repo.Head
 	const both = "/message First OR /message Second"
-	readRun(t, a, f.wait, "history.search", uiCommandArgs{Mode: "expression", Query: uiText(both)})
+	readRun(t, a, f.wait, "history.search", cmdexec.Args{Mode: "expression", Query: cmdexec.Text(both)})
 	tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, a.current(), p) }, 1100, 500)
 	check := func(join string, ids []string) {
 		t.Helper()
@@ -219,14 +220,14 @@ func TestCommandQueryReferenceScope(t *testing.T) {
 			a, p := f.app, f.page
 			creationGit(t, p.repo.Path, "branch", "first-only", "HEAD^")
 			refreshHistoryLoadFixture(t, a, p)
-			readRun(t, a, f.wait, "history.filters.clear", uiCommandArgs{})
+			readRun(t, a, f.wait, "history.filters.clear", cmdexec.Args{})
 			all := []string{p.repo.Head, p.commit.Parents[0]}
 			only := all[1:]
 			git := a.prefs.GitExecutable
 			if outcome == "failed" {
 				a.prefs.GitExecutable = "/nonexistent/xggit-scope-test"
 			}
-			cmd := a.ExecuteUICommand(a.pageCommandRequest("history.scope", string(commandArguments(uiCommandArgs{Page: p.id, Mode: "only", Target: "refs/heads/first-only"}))))
+			cmd := a.ExecuteUICommand(a.pageCommandRequest("history.scope", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id, Mode: "only", Target: "refs/heads/first-only"}))))
 			if outcome == "canceled" {
 				readRun(t, a, f.wait, "task.cancel", a.cancelArguments(p.jobRefs(a.current())[pageHistorySlot]))
 			}
@@ -244,7 +245,7 @@ func TestCommandQueryReferenceScope(t *testing.T) {
 				t.Fatal("lost distinction between requested and applied refs", scope)
 			}
 			checkHistoryTable(t, a, want, want[0], want[0])
-			hit := f.find(t, automation.UIFindRequest{Action: "set", Expr: uiText("/message Second")})
+			hit := f.find(t, automation.UIFindRequest{Action: "set", Expr: cmdexec.Text("/message Second")})
 			if hit.Status != "complete" || hit.Count != len(want)-1 {
 				t.Fatal("locate left applied scope", hit)
 			}

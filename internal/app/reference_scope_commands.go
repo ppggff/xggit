@@ -8,6 +8,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 )
 
@@ -88,7 +89,7 @@ func pageReferenceScopeState(p *page) *UIReferenceScopeState {
 	if p == nil || !p.dynamicReferences() {
 		return nil
 	}
-	v := &UIReferenceScopeState{Input: pageReferenceScopeValue(p), HistoryPageID: p.id, Loading: p.historyJob.busy, Error: p.historyJob.err}
+	v := &UIReferenceScopeState{Input: pageReferenceScopeValue(p), HistoryPageID: p.id, Loading: p.historyJob.Busy, Error: p.historyJob.Err}
 	if p.appliedFilter != nil {
 		scope := p.appliedHistoryRange()
 		applied := referenceScopeValue(scope.included, scope.hidden, scope.mode)
@@ -106,7 +107,7 @@ type referenceScopeIntent struct {
 	onlyReferences   bool
 }
 
-func prepareReferenceScope(id string, args uiCommandArgs, s *session, p *page) (*referenceScopeIntent, error) {
+func prepareReferenceScope(id string, args cmdexec.Args, s *session, p *page) (*referenceScopeIntent, error) {
 	mode, target, enabled := args.Mode, args.Target, true
 	if args.Enabled != nil {
 		enabled = *args.Enabled
@@ -221,8 +222,8 @@ func (a *App) applyReferenceScope(v *readLifecycleIntent) error {
 		return nil
 	}
 	if a.foregroundPage(s, p) {
-		s.locateJob.stop()
-		s.workJob.stop()
+		s.locateJob.Stop()
+		s.workJob.Stop()
 	}
 	before, after := a.lifecycleValue(s, p, p.repo, "reading"), a.lifecycleValue(s, p, p.repo, "scope-applied")
 	b := cmdkernel.Target{Facts: cmdkernel.Facts{lifecycleFact.Of(&before), referenceScopeFact.Of(&scope.before)}, Reference: scope.target}

@@ -10,6 +10,7 @@ import (
 	"syscall"
 
 	"github.com/egoist/mygo"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/themeedit"
 )
@@ -22,7 +23,9 @@ type themeImportIntent struct {
 	palettes   map[string]themeedit.Palette
 }
 
-func themeImportOf(e *uiCommandExecution) *themeImportIntent { return valueOf[themeImportIntent](e) }
+func themeImportOf(e *cmdexec.Execution) *themeImportIntent {
+	return cmdexec.ValueOf[themeImportIntent](e)
+}
 
 func themeFileCommand(id string) bool { return id == "theme.import" || id == "theme.export" }
 
@@ -30,10 +33,10 @@ func (a *App) themeFileDisabled(id string) string {
 	if a.closing {
 		return "应用正在关闭"
 	}
-	if a.chooseJob.busy || a.exportJob.busy {
+	if a.chooseJob.Busy || a.exportJob.Busy {
 		return "请等待文件对话框结束"
 	}
-	if id == "theme.import" && a.git.mode == "settings" && a.git.job.busy {
+	if id == "theme.import" && a.git.mode == "settings" && a.git.job.Busy {
 		return "请等待设置探测完成"
 	}
 	return ""
@@ -48,7 +51,7 @@ func (a *App) themeImportIdentity() string {
 	}{a.commandRun(), cmdkernel.Key(a.prefs), a.themeEditFact()})
 }
 
-func (a *App) resolveThemeImport(args uiCommandArgs) (*themeImportIntent, error) {
+func (a *App) resolveThemeImport(args cmdexec.Args) (*themeImportIntent, error) {
 	if reason := a.themeFileDisabled("theme.import"); reason != "" {
 		return nil, fmt.Errorf("%s", reason)
 	}
@@ -61,30 +64,30 @@ func (a *App) resolveThemeImport(args uiCommandArgs) (*themeImportIntent, error)
 	if args.ProjectionToken != "" && args.ProjectionToken != a.draftFormState("theme", "").Token {
 		return nil, fmt.Errorf("主题草稿已变化，请重新查询")
 	}
-	return &themeImportIntent{path: args.Path, key: a.themeImportIdentity(), generation: a.chooseJob.seq + 1, before: a.themeEditFact(), original: themeedit.CloneState(a.themeEditor), palettes: a.themeEditEnvironment().Palettes}, nil
+	return &themeImportIntent{path: args.Path, key: a.themeImportIdentity(), generation: a.chooseJob.Seq + 1, before: a.themeEditFact(), original: themeedit.CloneState(a.themeEditor), palettes: a.themeEditEnvironment().Palettes}, nil
 }
 
 func (a *App) themeImportGuard(v *themeImportIntent) cmdkernel.Guard {
-	if v == nil || a.closing || a.chooseJob.seq != v.generation || a.themeImportJob != v.generation || a.themeImportIdentity() != v.key {
+	if v == nil || a.closing || a.chooseJob.Seq != v.generation || a.themeImportJob != v.generation || a.themeImportIdentity() != v.key {
 		return cmdkernel.Guard{}
 	}
 	return cmdkernel.Guard{Requests: []cmdkernel.RequestFence{{Lane: "theme-import", Generation: v.generation}}}
 }
 
-func (a *App) newThemeImportExecution(result UICommandResult, v *themeImportIntent) (*uiCommandExecution, error) {
+func (a *App) newThemeImportExecution(result cmdexec.Result, v *themeImportIntent) (*cmdexec.Execution, error) {
 	g := cmdkernel.Guard{Requests: []cmdkernel.RequestFence{{Lane: "theme-import", Generation: v.generation}}}
 	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: cmdkernel.Target{Facts: cmdkernel.Facts{themeFact.Of(&v.before)}, Path: v.path}, Guard: g})
 	if err != nil {
 		return nil, err
 	}
-	e := &uiCommandExecution{result: result, kernel: k, intent: v}
+	e := &cmdexec.Execution{Result: result, Kernel: k, Intent: v}
 	k.OnTerminal = func() { v.original = themeEditorState{}; v.palettes = nil; v.path = "" }
 	return e, nil
 }
 
-func (a *App) applyThemeImport(e *uiCommandExecution) error {
+func (a *App) applyThemeImport(e *cmdexec.Execution) error {
 	v := themeImportOf(e)
-	if a.closing || a.chooseJob.busy || a.chooseJob.seq+1 != v.generation || a.themeImportIdentity() != v.key {
+	if a.closing || a.chooseJob.Busy || a.chooseJob.Seq+1 != v.generation || a.themeImportIdentity() != v.key {
 		return fmt.Errorf("主题编辑会话已变化，请重新查询")
 	}
 	path, original, palettes := v.path, v.original, v.palettes
@@ -158,9 +161,9 @@ func readThemeFile(ctx context.Context, path string) ([]byte, error) {
 	return data, nil
 }
 
-func (a *App) commitThemeImport(e *uiCommandExecution, editor themeEditorState, path string, size int, key string) {
+func (a *App) commitThemeImport(e *cmdexec.Execution, editor themeEditorState, path string, size int, key string) {
 	v, task := themeImportOf(e), a.commands.activeTask
-	if task == nil || task.execution != e {
+	if task == nil || task.Execution != e {
 		return
 	}
 	after := v.before
@@ -172,7 +175,7 @@ func (a *App) commitThemeImport(e *uiCommandExecution, editor themeEditorState, 
 	}
 	after.ScrollX, after.ScrollY = 0, 0
 	after.FilePath, after.FileBytes, after.FileKey = path, size, key
-	err := task.kernel.Commit(a.themeImportGuard(v), []cmdkernel.Effect{{Kind: "theme.imported", Before: cmdkernel.Target{Facts: cmdkernel.Facts{themeFact.Of(&v.before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{themeFact.Of(&after)}, Path: path}}}, func() cmdkernel.StateToken {
+	err := task.Kernel.Commit(a.themeImportGuard(v), []cmdkernel.Effect{{Kind: "theme.imported", Before: cmdkernel.Target{Facts: cmdkernel.Facts{themeFact.Of(&v.before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{themeFact.Of(&after)}, Path: path}}}, func() cmdkernel.StateToken {
 		a.themeInputSession++
 		a.themeEditor, a.themeImportEpoch = editor, after.Revision
 		a.settings, a.settingsSession = false, after.SettingsSession
@@ -189,7 +192,7 @@ func (a *App) commitThemeImport(e *uiCommandExecution, editor themeEditorState, 
 	a.refreshTheme()
 }
 
-func (a *App) resolveThemeExport(args uiCommandArgs) (*fileExportIntent, error) {
+func (a *App) resolveThemeExport(args cmdexec.Args) (*fileExportIntent, error) {
 	if reason := a.themeFileDisabled("theme.export"); reason != "" {
 		return nil, fmt.Errorf("%s", reason)
 	}
@@ -224,5 +227,5 @@ func (a *App) resolveThemeExport(args uiCommandArgs) (*fileExportIntent, error) 
 		}
 	}
 	meta := &exportSummary{Kind: "theme", Mode: "definition", Format: "json", Count: 1, Revision: cmdkernel.Key(t)}
-	return &fileExportIntent{generation: a.exportJob.seq + 1, name: "xggit-theme.json", destination: args.Path, handoff: &exportHandoff{}, target: cmdkernel.Target{Facts: cmdkernel.Facts{exportFact.Of(meta)}}, produce: func(context.Context) ([]byte, error) { return data, nil }}, nil
+	return &fileExportIntent{generation: a.exportJob.Seq + 1, name: "xggit-theme.json", destination: args.Path, handoff: &exportHandoff{}, target: cmdkernel.Target{Facts: cmdkernel.Facts{exportFact.Of(meta)}}, produce: func(context.Context) ([]byte, error) { return data, nil }}, nil
 }

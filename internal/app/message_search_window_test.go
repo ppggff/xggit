@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 )
 
@@ -43,14 +44,14 @@ func TestMessageSearchExportsFullFrozenQueryAfterCancelingPrefix(t *testing.T) {
 	// in the first callback.
 	autoLimit := a.prefs.AutoHistoryLimit
 	a.prefs.HistoryBatch, a.prefs.AutoHistoryLimit = 25, 0
-	readRun(t, a, wait, "repo.open", uiCommandArgs{Path: dir})
+	readRun(t, a, wait, "repo.open", cmdexec.Args{Path: dir})
 	a.prefs.AutoHistoryLimit = autoLimit
 	s := a.current()
 	p := s.current()
 	t.Cleanup(s.stop)
 	queue := fileSelectionQueue(a)
-	search := func(text string) UICommandResult {
-		return a.ExecuteUICommand(a.pageExportRequest("history.search", uiCommandArgs{Page: p.id, Query: uiText(text), Kind: "message"}))
+	search := func(text string) cmdexec.Result {
+		return a.ExecuteUICommand(a.pageExportRequest("history.search", cmdexec.Args{Page: p.id, Query: cmdexec.Text(text), Kind: "message"}))
 	}
 	first := search("fix")
 	fileSelectionApply(t, queue)
@@ -58,21 +59,21 @@ func TestMessageSearchExportsFullFrozenQueryAfterCancelingPrefix(t *testing.T) {
 	if w.TotalKnown || w.Total != 0 || !w.HasMore || w.Loaded != 25 || p.query.Text != "fix" {
 		t.Fatalf("misleading prefix: %+v", w)
 	}
-	cancel := a.ExecuteUICommand(a.pageExportRequest("page.cancel", uiCommandArgs{Page: p.id}))
-	if cancel.Status != "completed" || p.historyJob.busy {
+	cancel := a.ExecuteUICommand(a.pageExportRequest("page.cancel", cmdexec.Args{Page: p.id}))
+	if cancel.Status != "completed" || p.historyJob.Busy {
 		t.Fatal("failed to cancel pending fill", cancel.Error)
 	}
 	dest := filepath.Join(t.TempDir(), "all.json")
 	entered, release := make(chan struct{}), make(chan struct{})
 	a.exportSave = func(mygo.SaveDialogOptions) (string, error) { close(entered); <-release; return dest, nil }
-	export := a.ExecuteUICommand(a.pageExportRequest("results.export", uiCommandArgs{Page: p.id, Mode: "all", Format: "json"}))
+	export := a.ExecuteUICommand(a.pageExportRequest("results.export", cmdexec.Args{Page: p.id, Mode: "all", Format: "json"}))
 	if export.Status != "accepted" || !exportFact.In(*export.Target).CountPending {
 		t.Fatal(export.Status, export.Error)
 	}
 	<-entered
 	latest := search("other")
 	close(release)
-	for p.historyJob.busy || p.detailJob.busy || a.exportJob.busy {
+	for p.historyJob.Busy || p.detailJob.Busy || a.exportJob.Busy {
 		fileSelectionApply(t, queue)
 	}
 	old, _ := a.UICommandResult(first.RequestID)

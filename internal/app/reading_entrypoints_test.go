@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"xggit/internal/automation"
+	"xggit/internal/cmdexec"
 	"xggit/internal/sourceread"
 )
 
@@ -25,13 +26,13 @@ func TestFileSidePreservedByNavigation(t *testing.T) {
 			p := showFile(t, a, req, wait)(r)
 			before, count := s.navigation.index, len(s.navigation.visits)
 			// Back leaves a forward entry. An in-place change must keep it.
-			readRun(t, a, wait, "page.activate", uiCommandArgs{Page: origin.id})
-			readRun(t, a, wait, "navigation.back", uiCommandArgs{})
-			readRun(t, a, wait, "file.side", uiCommandArgs{Side: "old"})
+			readRun(t, a, wait, "page.activate", cmdexec.Args{Page: origin.id})
+			readRun(t, a, wait, "navigation.back", cmdexec.Args{})
+			readRun(t, a, wait, "file.side", cmdexec.Args{Side: "old"})
 			if s.navigation.index != before || len(s.navigation.visits) != count+1 {
 				t.Fatal("side change moved or truncated the trail")
 			}
-			readRun(t, a, wait, "navigation.forward", uiCommandArgs{})
+			readRun(t, a, wait, "navigation.forward", cmdexec.Args{})
 			if cold {
 				trail := captureTrail(s)
 				for i, v := range trail.Visits {
@@ -39,7 +40,7 @@ func TestFileSidePreservedByNavigation(t *testing.T) {
 				}
 				restoreTrail(s, trail)
 			}
-			readRun(t, a, wait, "navigation.back", uiCommandArgs{})
+			readRun(t, a, wait, "navigation.back", cmdexec.Args{})
 			displayed := cliUIViewFor(t, a, req).Displayed
 			if s.current() != p || displayed == nil || displayed.Side != "old" || displayed.Version != r.Old || displayed.Path != r.Path {
 				t.Fatalf("Back restored the wrong reader: %+v", displayed)
@@ -57,7 +58,7 @@ func TestBackgroundFileSideUpdatesOnlyOriginalVisit(t *testing.T) {
 	q := fileSelectionQueue(a)
 	wait = waitReadQueue(a, q, t)
 	change := a.ExecuteUICommand(a.pageCommandRequest("file.side", `{"side":"old"}`))
-	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: origin.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: origin.id})
 	latest := s.navigation.visits[s.navigation.index].saved
 	if result := wait(change); result.Status != "completed" {
 		t.Fatal(result)
@@ -65,7 +66,7 @@ func TestBackgroundFileSideUpdatesOnlyOriginalVisit(t *testing.T) {
 	if s.current() != origin || s.navigation.visits[s.navigation.index].saved != latest || s.navigation.visits[i].side != 1 {
 		t.Fatal("completion replaced the active visit or lost the originating side")
 	}
-	readRun(t, a, wait, "navigation.back", uiCommandArgs{})
+	readRun(t, a, wait, "navigation.back", cmdexec.Args{})
 	if s.current() != p || p.displayedReading().side != "old" {
 		t.Fatal("Back did not restore the successful background transition")
 	}
@@ -75,14 +76,14 @@ func TestComparisonModePreservedAcrossVisitsInSameTab(t *testing.T) {
 	a, origin, wait, req, _ := cliUIFixture(t)
 	r := automation.GitRequest{Old: origin.commit.Parents[0], New: origin.repo.Head, Path: "other.txt", Side: "new"}
 	p := showFile(t, a, req, wait)(r)
-	readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "tree"})
-	readRun(t, a, wait, "comparison.swap", uiCommandArgs{})
-	readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "changes"})
-	readRun(t, a, wait, "navigation.back", uiCommandArgs{})
+	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
+	readRun(t, a, wait, "comparison.swap", cmdexec.Args{})
+	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "changes"})
+	readRun(t, a, wait, "navigation.back", cmdexec.Args{})
 	if a.current().current() != p || p.mode != 1 || p.sourceRev != r.New || !p.hasSource() || p.currentPath != r.Path {
 		t.Fatalf("Back lost comparison tree reading: %+v mode=%d", p.displayedReading(), p.mode)
 	}
-	readRun(t, a, wait, "navigation.forward", uiCommandArgs{})
+	readRun(t, a, wait, "navigation.forward", cmdexec.Args{})
 	if a.current().current() != p || p.mode != 0 || p.sourceRev != r.Old || !p.hasDiff() {
 		t.Fatalf("Forward lost change reading: %+v mode=%d", p.displayedReading(), p.mode)
 	}
@@ -118,7 +119,7 @@ func TestOpenCLIAddressForWorkingSourceLine(t *testing.T) {
 			if src.Ref == "" || src.Version != "WORKTREE" || len(src.Lines) != 1 || src.Lines[0].Text != "second" || src.Lines[0].Number != 2 {
 				t.Fatalf("missing verified source address: %+v", src)
 			}
-			open := func() UICommandResult {
+			open := func() cmdexec.Result {
 				t.Helper()
 				id := cliUIOperationID(cliUICall(t, a, req, "show", automation.UIRequest{Target: src.Ref, View: cliUIViewFor(t, a, req).View}, ""))
 				r, ok := a.UICommandResult(id)
@@ -214,7 +215,7 @@ func readGitSourceForEntryPoint(t *testing.T, a *App, req automation.Request, g 
 	return response.Source
 }
 
-func showGitSourceForEntryPoint(t *testing.T, a *App, wait func(UICommandResult) UICommandResult, req automation.Request, ref string) UICommandResult {
+func showGitSourceForEntryPoint(t *testing.T, a *App, wait func(cmdexec.Result) cmdexec.Result, req automation.Request, ref string) cmdexec.Result {
 	t.Helper()
 	id := cliUIOperationID(cliUICall(t, a, req, "show", automation.UIRequest{Target: ref, View: cliUIViewFor(t, a, req).View}, ""))
 	got, ok := a.UICommandResult(id)
@@ -342,7 +343,7 @@ func TestRestoreCLIWorktreeRenameAndStandaloneFile(t *testing.T) {
 			restored := dormantReader(t, a, origin, open)
 			queue := fileSelectionQueue(a)
 			wait = waitReadQueue(a, queue, t)
-			readRun(t, a, wait, "page.activate", uiCommandArgs{Page: restored.id})
+			readRun(t, a, wait, "page.activate", cmdexec.Args{Page: restored.id})
 			deadline := time.After(10 * time.Second)
 			for readingPending(restored) {
 				select {
@@ -353,7 +354,7 @@ func TestRestoreCLIWorktreeRenameAndStandaloneFile(t *testing.T) {
 				}
 			}
 			check(restored)
-			readRun(t, a, wait, "page.refresh", uiCommandArgs{})
+			readRun(t, a, wait, "page.refresh", cmdexec.Args{})
 			check(restored)
 		})
 	}
@@ -385,7 +386,7 @@ func TestWorkingComparisonRebuildsAgainstChangedHEAD(t *testing.T) {
 				t.Fatalf("initial comparison did not open: %+v", got.Error)
 			}
 			reader := a.current().current()
-			readRun(t, a, wait, "file.view", uiCommandArgs{Mode: "source"})
+			readRun(t, a, wait, "file.view", cmdexec.Args{Mode: "source"})
 			check := func(head, path, text string) {
 				t.Helper()
 				view := cliUIViewFor(t, a, req).Displayed
@@ -416,14 +417,14 @@ func TestWorkingComparisonRebuildsAgainstChangedHEAD(t *testing.T) {
 			wait = waitReadQueue(a, queue, t)
 			switch entry {
 			case "refresh":
-				readRun(t, a, wait, "page.refresh", uiCommandArgs{})
+				readRun(t, a, wait, "page.refresh", cmdexec.Args{})
 			case "observer":
 				a.maintainExternalReads()
 				externalDrain(t, a, reader, queue)
 				a.maintainExternalReads()
 				externalDrain(t, a, reader, queue)
 			case "restore":
-				readRun(t, a, wait, "page.activate", uiCommandArgs{Page: id})
+				readRun(t, a, wait, "page.activate", cmdexec.Args{Page: id})
 				deadline := time.After(10 * time.Second)
 				for readingPending(reader) {
 					select {
@@ -469,7 +470,7 @@ done
 				if err := os.WriteFile(filepath.Join(readGate, "resume"), nil, 0600); err != nil {
 					t.Fatal(err)
 				}
-				if got := wait(refresh); got.Status != "failed" || got.Error == nil || !strings.Contains(reader.detailJob.err, "HEAD") {
+				if got := wait(refresh); got.Status != "failed" || got.Error == nil || !strings.Contains(reader.detailJob.Err, "HEAD") {
 					t.Fatalf("stale detail read was accepted: %s, %+v", got.Status, got.Error)
 				}
 				check(headA, firstPath, "old HEAD A\n")

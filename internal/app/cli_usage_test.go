@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/automation"
+	"xggit/internal/cmdexec"
 )
 
 func TestCLIUsageDraftSaveCopyAndDisable(t *testing.T) {
@@ -17,9 +18,9 @@ func TestCLIUsageDraftSaveCopyAndDisable(t *testing.T) {
 	if a.automationState().UsageRecording || defaults().CLIUsageRecording {
 		t.Fatal("usage default")
 	}
-	auxiliaryRun(t, a, "settings.open", uiCommandArgs{})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
 	a.submitSettingsEdit("test", settingsEditRequest{Category: "connection"})
-	auxiliaryRun(t, a, "settings.edit", uiCommandArgs{Fields: []commandFormField{{"automationEnabled", "true"}, {"cliUsageRecording", "true"}}})
+	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "automationEnabled", Value: "true"}, {Name: "cliUsageRecording", Value: "true"}}})
 	if a.automationState().UsageRecording || a.automation.server != nil {
 		t.Fatal("draft started recording")
 	}
@@ -38,7 +39,7 @@ func TestCLIUsageDraftSaveCopyAndDisable(t *testing.T) {
 		t.Fatal("restoring the draft lost or applied it")
 	}
 	a.resume = nil
-	auxiliaryRun(t, a, "settings.apply", uiCommandArgs{})
+	auxiliaryRun(t, a, "settings.apply", cmdexec.Args{})
 	data, err := os.ReadFile(prefPath())
 	var pref prefs
 	if err != nil || json.Unmarshal(data, &pref) != nil || !pref.CLIUsageRecording || !a.automationState().UsageActive {
@@ -55,7 +56,7 @@ func TestCLIUsageDraftSaveCopyAndDisable(t *testing.T) {
 	for _, tc := range []struct{ locale, copy string }{{"zh-Hans", "复制使用报告"}, {"en", "Copy usage report"}} {
 		a.prefs.Language = tc.locale
 		a.refreshTheme()
-		auxiliaryRun(t, a, "settings.open", uiCommandArgs{})
+		auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
 		a.submitSettingsEdit("test", settingsEditRequest{Category: "connection"})
 		tt := ui.NewTester(func(c *ui.Context) { a.bindDiagnosticServices(c); a.managementView(c) }, 530, 590)
 		tt.SetLocale(tc.locale)
@@ -68,18 +69,18 @@ func TestCLIUsageDraftSaveCopyAndDisable(t *testing.T) {
 		if json.Unmarshal([]byte(tt.Clipboard()), &report) != nil || report.Failures != 1 || len(report.Entries) != 1 || report.Entries[0].Command != "file read" || strings.Contains(tt.Clipboard(), d.Instance) {
 			t.Fatal("wrong report", tt.Texts())
 		}
-		auxiliaryRun(t, a, "panel.close", uiCommandArgs{Panel: "settings"})
+		auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "settings"})
 	}
-	auxiliaryRun(t, a, "settings.open", uiCommandArgs{})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
 	a.editSetting("cliUsageRecording", "false", "test")
 	if !a.automationState().UsageActive {
 		t.Fatal("draft stopped recording")
 	}
-	auxiliaryRun(t, a, "settings.apply", uiCommandArgs{})
+	auxiliaryRun(t, a, "settings.apply", cmdexec.Args{})
 	if state := a.automationState(); state.UsageRecording || state.UsageActive || state.UsageCount != 0 || !state.Running {
 		t.Fatal(state)
 	}
-	if _, err := a.resolveClipboard(uiCommandArgs{Kind: "cli-usage"}); err == nil {
+	if _, err := a.resolveClipboard(cmdexec.Args{Kind: "cli-usage"}); err == nil {
 		t.Fatal("report still available")
 	}
 }

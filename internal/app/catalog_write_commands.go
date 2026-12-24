@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
@@ -14,7 +15,7 @@ import (
 // The plan never borrows a UI draft, and metadata-only writes need no executor.
 type catalogWriteIntent struct {
 	id                         string
-	args                       uiCommandArgs
+	args                       cmdexec.Args
 	store                      *repocatalog.Store
 	before, next               repocatalog.Catalog
 	ref                        repocatalog.Reference
@@ -63,7 +64,7 @@ func (a *App) catalogWritePanelKey(key string) string {
 	}{a.catalog.panel.Open, a.catalog.panel.Section, a.catalog.panel.Selected, exists, d})
 }
 
-func (a *App) resolveCatalogWrite(id string, args uiCommandArgs) (*readLifecycleIntent, error) {
+func (a *App) resolveCatalogWrite(id string, args cmdexec.Args) (*readLifecycleIntent, error) {
 	if !catalogWriteCommand(id) {
 		return nil, fmt.Errorf("未知目录保存命令")
 	}
@@ -73,7 +74,7 @@ func (a *App) resolveCatalogWrite(id string, args uiCommandArgs) (*readLifecycle
 	if args.ProjectionToken != "" && args.ProjectionToken != a.catalogPanelToken() {
 		return nil, fmt.Errorf("仓库管理状态已变化，请重新查询")
 	}
-	args.present = maps.Clone(args.present)
+	args.Present = maps.Clone(args.Present)
 	if args.Favorite != nil {
 		value := *args.Favorite
 		args.Favorite = &value
@@ -82,7 +83,7 @@ func (a *App) resolveCatalogWrite(id string, args uiCommandArgs) (*readLifecycle
 		value := *args.Open
 		args.Open = &value
 	}
-	v := &catalogWriteIntent{id: id, args: args, store: a.catalog.store, before: a.catalog.store.Snapshot(), draftKey: "new", firstGeneration: a.catalog.job.seq + 1}
+	v := &catalogWriteIntent{id: id, args: args, store: a.catalog.store, before: a.catalog.store.Snapshot(), draftKey: "new", firstGeneration: a.catalog.job.Seq + 1}
 	v.next = v.before.Clone()
 	v.foreground = a.current()
 	if v.foreground != nil {
@@ -93,14 +94,14 @@ func (a *App) resolveCatalogWrite(id string, args uiCommandArgs) (*readLifecycle
 		v.dismissKey = catalogPanelFact(a.catalog.panel.State, a.catalog.panel.Drafts, a.catalog.panel.ProfileDrafts, a.catalog.panelEpoch).Key
 		v.dismissEpoch = a.catalog.panelEpoch
 	}
-	v.verify = id == "catalog.add" || args.present["git"] || args.present["python"]
+	v.verify = id == "catalog.add" || args.Present["git"] || args.Present["python"]
 	if id == "catalog.edit" {
 		ref, _, source, err := v.before.Lookup(args.Repository)
 		if err != nil {
 			return nil, err
 		}
 		v.ref, v.draftKey = ref, ref.SourceID
-		if args.present["target"] {
+		if args.Present["target"] {
 			if v.verify || args.Direction != "" {
 				return nil, fmt.Errorf("请单独设置 CLI 别名")
 			}
@@ -112,7 +113,7 @@ func (a *App) resolveCatalogWrite(id string, args uiCommandArgs) (*readLifecycle
 		v.location = catalogSourceLocation(v.before, source)
 		v.candidate = a.initialCatalogDraft(ref.SourceID)
 		for field, value := range map[string]*string{"name": &v.candidate.Name, "group": &v.candidate.Group, "git": &v.candidate.Git, "python": &v.candidate.Python} {
-			if args.present[field] {
+			if args.Present[field] {
 				*value = catalogArgumentText(args, field)
 			}
 		}
@@ -138,7 +139,7 @@ func (a *App) resolveCatalogWrite(id string, args uiCommandArgs) (*readLifecycle
 			}
 		}
 		if args.Direction != "" {
-			if v.verify || args.present["name"] || args.present["group"] || args.Favorite != nil {
+			if v.verify || args.Present["name"] || args.Present["group"] || args.Favorite != nil {
 				return nil, fmt.Errorf("排序与属性编辑请分开提交")
 			}
 			var visible []string
@@ -152,10 +153,10 @@ func (a *App) resolveCatalogWrite(id string, args uiCommandArgs) (*readLifecycle
 			}
 		} else if !v.verify {
 			var name, group *string
-			if args.present["name"] {
+			if args.Present["name"] {
 				name = &v.candidate.Name
 			}
-			if args.present["group"] {
+			if args.Present["group"] {
 				group = &v.candidate.Group
 			}
 			if _, err := v.next.Manage(ref.SourceID, name, group, args.Favorite, "", nil); err != nil {
@@ -187,7 +188,7 @@ func (a *App) resolveCatalogWrite(id string, args uiCommandArgs) (*readLifecycle
 				v.ref, v.expectedIdentity = ref, source.CanonicalIdentity
 				// A locator re-registration without an execution choice must not
 				// silently replace an already managed source's valid program.
-				if !args.present["execution"] && !args.present["git"] && !args.present["python"] && !args.present["adapter"] {
+				if !args.Present["execution"] && !args.Present["git"] && !args.Present["python"] && !args.Present["adapter"] {
 					v.candidate.Execution = source.ExecutionID
 					location, executor, err = a.catalogCandidate(v.candidate)
 					if err != nil {
@@ -253,7 +254,7 @@ func (a *App) prepareObservedCatalogWrite(v *catalogWriteIntent, r *gitread.Repo
 	next := v.before.Clone()
 	d := v.candidate
 	existing, known := v.before.Resolve(r.Identity())
-	if v.id == "catalog.add" && known && !v.args.present["execution"] && !v.args.present["git"] && !v.args.present["python"] && !v.args.present["adapter"] {
+	if v.id == "catalog.add" && known && !v.args.Present["execution"] && !v.args.Present["git"] && !v.args.Present["python"] && !v.args.Present["adapter"] {
 		d.Execution = v.before.Entries[existing.EntryID].Sources[existing.SourceID].ExecutionID
 	}
 	execution, connection, err := a.installCandidateProfiles(&next, d, v.executor)
@@ -271,14 +272,14 @@ func (a *App) prepareObservedCatalogWrite(v *catalogWriteIntent, r *gitread.Repo
 		return repocatalog.Catalog{}, repocatalog.Reference{}, err
 	}
 	var name, group *string
-	if v.args.present["name"] || v.id == "catalog.add" && !known && v.ref.SourceID == "" {
+	if v.args.Present["name"] || v.id == "catalog.add" && !known && v.ref.SourceID == "" {
 		value := d.Name
 		if v.id == "catalog.add" && value == "" {
 			value = repoName(&session{repo: r})
 		}
 		name = &value
 	}
-	if v.args.present["group"] {
+	if v.args.Present["group"] {
 		group = &d.Group
 	}
 	var archived *bool
@@ -304,12 +305,12 @@ func catalogWriteTarget(c repocatalog.Catalog, ref repocatalog.Reference, v *cat
 
 // The storage CAS succeeds before the non-failing business swap. Only a draft
 // this submission actually owns may be cleared; unrelated/hidden raw input stays.
-func (a *App) publishCatalogWrite(e *uiCommandExecution, next repocatalog.Catalog, ref repocatalog.Reference) error {
-	if e == nil || lifecycleOf(e) == nil || lifecycleOf(e).catalogWrite == nil || e.kernel == nil || !e.kernel.Running() || e.kernel.Applying {
+func (a *App) publishCatalogWrite(e *cmdexec.Execution, next repocatalog.Catalog, ref repocatalog.Reference) error {
+	if e == nil || lifecycleOf(e) == nil || lifecycleOf(e).catalogWrite == nil || e.Kernel == nil || !e.Kernel.Running() || e.Kernel.Applying {
 		return fmt.Errorf("缺少正式目录保存合同")
 	}
 	v := lifecycleOf(e).catalogWrite
-	if !catalogWriteCommand(v.id) || e.result.CommandID != v.id || v.saved {
+	if !catalogWriteCommand(v.id) || e.Result.CommandID != v.id || v.saved {
 		return fmt.Errorf("目录保存合同已结算或不匹配")
 	}
 	if err := a.catalogWriteValid(v); err != nil {
@@ -317,8 +318,8 @@ func (a *App) publishCatalogWrite(e *uiCommandExecution, next repocatalog.Catalo
 	}
 	g := lifecycleOf(e).guard
 	task := a.commands.activeTask
-	if task != nil && task.execution == e {
-		g = a.typedTaskGuard(e, task.slot, task.generation)
+	if task != nil && task.Execution == e {
+		g = a.typedTaskGuard(e, task.Slot, task.Generation)
 	}
 	actual, _, source, err := next.Lookup(ref.SourceID)
 	if err != nil || actual != ref {
@@ -336,7 +337,7 @@ func (a *App) publishCatalogWrite(e *uiCommandExecution, next repocatalog.Catalo
 	changed := cmdkernel.Key(before) != cmdkernel.Key(next)
 	if changed {
 		if err := v.store.Update(v.before.Revision, nil, func(c *repocatalog.Catalog) error { *c = next.Clone(); return nil }); err != nil {
-			e.fail("catalog_save_failed", err.Error())
+			e.Fail("catalog_save_failed", err.Error())
 			return err
 		}
 	}
@@ -371,7 +372,7 @@ func (a *App) publishCatalogWrite(e *uiCommandExecution, next repocatalog.Catalo
 	swap := func() cmdkernel.StateToken {
 		v.saved, v.ref = true, ref
 		v.result.EntryID, v.result.SourceID, v.result.CatalogChanged = ref.EntryID, ref.SourceID, changed
-		e.result.Data = v.result
+		e.Result.Data = v.result
 		if clearDraft {
 			a.catalog.inputSession++
 			a.catalog.panel.State, a.catalog.panel.Drafts = state, drafts
@@ -390,13 +391,13 @@ func (a *App) publishCatalogWrite(e *uiCommandExecution, next repocatalog.Catalo
 		swap()
 		return nil
 	}
-	if task != nil && task.execution == e {
-		return task.kernel.Commit(g, effects, swap)
+	if task != nil && task.Execution == e {
+		return task.Kernel.Commit(g, effects, swap)
 	}
-	return e.kernel.Commit(g, effects, swap)
+	return e.Kernel.Commit(g, effects, swap)
 }
 
-func (a *App) catalogWriteTaskGuard(v *catalogWriteIntent, j *job, generation uint64) cmdkernel.Guard {
+func (a *App) catalogWriteTaskGuard(v *catalogWriteIntent, j *cmdexec.Slot, generation uint64) cmdkernel.Guard {
 	if a.catalogWriteValid(v) != nil {
 		return invalidLifecycleGuard()
 	}
@@ -409,12 +410,12 @@ func (a *App) catalogWriteTaskGuard(v *catalogWriteIntent, j *job, generation ui
 	return cmdkernel.Guard{}
 }
 
-func (a *App) applyCatalogWrite(e *uiCommandExecution) error {
+func (a *App) applyCatalogWrite(e *cmdexec.Execution) error {
 	v := lifecycleOf(e).catalogWrite
 	if err := a.catalogWriteValid(v); err != nil {
 		return err
 	}
-	e.result.Data = v.result
+	e.Result.Data = v.result
 	if !v.verify {
 		return a.publishCatalogWrite(e, v.next, v.ref)
 	}
@@ -431,7 +432,7 @@ func (a *App) applyCatalogWrite(e *uiCommandExecution) error {
 			before, after := lifecycleOf(e).state, a.lifecycleValue(nil, nil, r, "validated")
 			if !a.publishReadLifecycle(e, "repository.validated", before, after, func() {
 				v.validatedIdentity, v.result.Validated = r.Identity(), true
-				e.result.Data = v.result
+				e.Result.Data = v.result
 			}) {
 				return
 			}
@@ -452,13 +453,13 @@ func (a *App) applyCatalogWrite(e *uiCommandExecution) error {
 
 // Each read phase captures the persisted source choice. A late validation may
 // discover an alias, but it cannot redirect the validation task already run.
-func (a *App) continueCatalogWrite(e *uiCommandExecution) error {
+func (a *App) continueCatalogWrite(e *cmdexec.Execution) error {
 	v := lifecycleOf(e).catalogWrite
 	if !v.saved {
 		return fmt.Errorf("缺少已保存目录事实")
 	}
 	if v.id == "catalog.add" && v.args.Open != nil && *v.args.Open {
-		activation, binding, err := a.prepareCatalogActivation(uiCommandArgs{Repository: v.ref.SourceID}, &v.defaultExecutor)
+		activation, binding, err := a.prepareCatalogActivation(cmdexec.Args{Repository: v.ref.SourceID}, &v.defaultExecutor)
 		if err != nil {
 			return err
 		}
@@ -493,7 +494,7 @@ func (a *App) continueCatalogWrite(e *uiCommandExecution) error {
 	return a.startCatalogReload(e, &catalogReloadIntent{store: v.store, ref: v.ref, sourceKey: sourceKey, targets: v.reloads}, binding)
 }
 
-func (a *App) coordinateCatalogWrite(e *uiCommandExecution) {
+func (a *App) coordinateCatalogWrite(e *cmdexec.Execution) {
 	if lifecycleOf(e) == nil || lifecycleOf(e).catalogWrite == nil {
 		return
 	}
@@ -503,7 +504,7 @@ func (a *App) coordinateCatalogWrite(e *uiCommandExecution) {
 	}
 	if activation := lifecycleOf(e).catalogActivation; activation != nil {
 		v.result.Opened, v.result.ReadingReady = activation.installed, activation.ready
-		for _, receipt := range e.kernel.Result.Receipts {
+		for _, receipt := range e.Kernel.Result.Receipts {
 			for _, effect := range receipt.Effects {
 				if effect.Kind == "repository.activated" {
 					v.result.Activated = true
@@ -511,5 +512,5 @@ func (a *App) coordinateCatalogWrite(e *uiCommandExecution) {
 			}
 		}
 	}
-	e.result.Data = v.result
+	e.Result.Data = v.result
 }

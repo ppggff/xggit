@@ -18,14 +18,15 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
 )
 
-func exportRequest(id string, args uiCommandArgs) UICommandRequest {
-	return commandRequest(id, string(commandArguments(args)))
+func exportRequest(id string, args cmdexec.Args) UICommandRequest {
+	return commandRequest(id, string(cmdexec.EncodeArgs(args)))
 }
-func waitExport(t *testing.T, a *App, q chan func(), r UICommandResult) UICommandResult {
+func waitExport(t *testing.T, a *App, q chan func(), r cmdexec.Result) cmdexec.Result {
 	t.Helper()
 	for r.Status == "accepted" {
 		fileSelectionApply(t, q)
@@ -68,7 +69,7 @@ func TestFileExportArtifactFrozenBytesFactAndPostCommitCancel(t *testing.T) {
 	}
 	cancelCalls := 0
 	a.current().undo.cancel = func() { cancelCalls++ }
-	r := a.ExecuteUICommand(a.pageExportRequest("artifact.export", uiCommandArgs{Revision: clipboardKey(string(data))}))
+	r := a.ExecuteUICommand(a.pageExportRequest("artifact.export", cmdexec.Args{Revision: clipboardKey(string(data))}))
 	if r.Status != "accepted" || len(r.Receipts) != 0 {
 		t.Fatal(r)
 	}
@@ -113,7 +114,7 @@ func TestFileExportCancellationBeforeWorkerAndBeforeInstall(t *testing.T) {
 			os.WriteFile(path, old, 0600)
 			entered, release := make(chan struct{}), make(chan struct{})
 			a.exportSave = func(mygo.SaveDialogOptions) (string, error) { close(entered); <-release; return path, nil }
-			r := a.ExecuteUICommand(a.pageExportRequest("artifact.export", uiCommandArgs{}))
+			r := a.ExecuteUICommand(a.pageExportRequest("artifact.export", cmdexec.Args{}))
 			<-entered
 			var callback func()
 			if mode != "save-panel" {
@@ -130,7 +131,7 @@ func TestFileExportCancellationBeforeWorkerAndBeforeInstall(t *testing.T) {
 			if mode == "app-close" {
 				a.closing = true
 				a.cancelUICommands()
-				a.exportJob.stop()
+				a.exportJob.Stop()
 			} else {
 				c := a.ExecuteUICommand(a.pageCommandRequest("task.cancel", `{"job":"export"}`))
 				if c.Status != "completed" {
@@ -164,12 +165,12 @@ func TestFileExportDialogCancelProducerFailureAndRenameFailure(t *testing.T) {
 				a.exportSave = func(mygo.SaveDialogOptions) (string, error) { return path, nil }
 			}
 			if mode == "producer" {
-				v, err := a.resolveFileExport("artifact.export", uiCommandArgs{})
+				v, err := a.resolveFileExport("artifact.export", cmdexec.Args{})
 				if err != nil {
 					t.Fatal(err)
 				}
 				v.produce = func(context.Context) ([]byte, error) { return nil, errors.New("producer failed") }
-				r := UICommandResult{RequestID: "fixture", CommandID: "artifact.export"}
+				r := cmdexec.Result{RequestID: "fixture", CommandID: "artifact.export"}
 				e, err := a.newFileExportExecution(r, v)
 				if err != nil {
 					t.Fatal(err)
@@ -177,15 +178,15 @@ func TestFileExportDialogCancelProducerFailureAndRenameFailure(t *testing.T) {
 				a.commands.active = e
 				a.applyFileExport(e)
 				a.commands.active = nil
-				e.kernel.FinishBody(nil)
+				e.Kernel.FinishBody(nil)
 				fileSelectionApply(t, q)
-				if e.kernel.Result.Status != "failed" || len(e.kernel.Result.Receipts) != 0 {
-					t.Fatal(e.kernel.Result)
+				if e.Kernel.Result.Status != "failed" || len(e.Kernel.Result.Receipts) != 0 {
+					t.Fatal(e.Kernel.Result)
 				}
 				assertNoExportTemps(t, path)
 				return
 			}
-			r := a.ExecuteUICommand(a.pageExportRequest("artifact.export", uiCommandArgs{}))
+			r := a.ExecuteUICommand(a.pageExportRequest("artifact.export", cmdexec.Args{}))
 			r = waitExport(t, a, q, r)
 			status := "failed"
 			if mode == "dialog-cancel" {
@@ -203,7 +204,7 @@ func TestFileExportDialogCancelProducerFailureAndRenameFailure(t *testing.T) {
 }
 func TestResultsExportAllUsesImmutableIndexAndAppliedQuery(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "history.search", uiCommandArgs{Query: uiText(""), Kind: "message"})
+	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text(""), Kind: "message"})
 	if p.historyIndex.Len() != 2 {
 		t.Fatal("fixture history", p.historyIndex.Len())
 	}
@@ -214,7 +215,7 @@ func TestResultsExportAllUsesImmutableIndexAndAppliedQuery(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "history.json")
 	entered, release := make(chan struct{}), make(chan struct{})
 	a.exportSave = func(mygo.SaveDialogOptions) (string, error) { close(entered); <-release; return path, nil }
-	r := a.ExecuteUICommand(a.pageExportRequest("results.export", uiCommandArgs{Mode: "all", Format: "json"}))
+	r := a.ExecuteUICommand(a.pageExportRequest("results.export", cmdexec.Args{Mode: "all", Format: "json"}))
 	if r.Status != "accepted" {
 		t.Fatal(r)
 	}
@@ -254,7 +255,7 @@ func TestResultsExportSelectedFrozenSearchAndRestoreDraft(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "results.json")
 	a.exportSave = func(mygo.SaveDialogOptions) (string, error) { return path, nil }
 	projection, selection := resultProjectionToken(p), resultSelectionToken(p)
-	r := a.ExecuteUICommand(a.pageExportRequest("results.export", uiCommandArgs{Mode: "selected", Format: "json", ProjectionToken: projection, SelectionToken: selection}))
+	r := a.ExecuteUICommand(a.pageExportRequest("results.export", cmdexec.Args{Mode: "selected", Format: "json", ProjectionToken: projection, SelectionToken: selection}))
 	if r.Status != "accepted" {
 		t.Fatal(r)
 	}
@@ -282,7 +283,7 @@ func TestResultsExportSelectedFrozenSearchAndRestoreDraft(t *testing.T) {
 	if !reflect.DeepEqual(saved.Values, b.snapshotCommandPanel().Values) || len(b.commands.executions) != 0 {
 		t.Fatal("export draft replayed")
 	}
-	for _, args := range []uiCommandArgs{{Mode: "selected", Format: "csv", ProjectionToken: "old"}, {Mode: "all", Format: "bad"}} {
+	for _, args := range []cmdexec.Args{{Mode: "selected", Format: "csv", ProjectionToken: "old"}, {Mode: "all", Format: "bad"}} {
 		if v, err := a.resolveFileExport("results.export", args); err == nil || v != nil {
 			t.Fatal("invalid export accepted")
 		}

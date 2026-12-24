@@ -49,7 +49,7 @@ func TestRepositorySnapshotReadRealSSHFailureRecoveryAndCancellation(t *testing.
 	a.pendingRestores = map[string]savedSession{saved.Path: saved}
 	queue := fileSelectionQueue(a)
 	t.Cleanup(func() {
-		a.openJob.stop()
+		a.openJob.Stop()
 		for _, s := range a.sessions.All() {
 			s.stop()
 		}
@@ -60,7 +60,7 @@ func TestRepositorySnapshotReadRealSSHFailureRecoveryAndCancellation(t *testing.
 	count := len(a.commands.order)
 	f.remote(t, "printf fail > "+owned+"/mode")
 	a.readRepositorySnapshot(saved.Path)
-	for a.openJob.busy {
+	for a.openJob.Busy {
 		fileSelectionApply(t, queue)
 	}
 	if a.current() == nil || a.current().unavailable == nil || a.current().unavailable.Pages[0].PageID != p.id || len(a.commands.order) != count {
@@ -68,11 +68,11 @@ func TestRepositorySnapshotReadRealSSHFailureRecoveryAndCancellation(t *testing.
 	}
 	f.remote(t, "printf normal > "+owned+"/mode")
 	a.readRepositorySnapshot(saved.Path)
-	for a.openJob.busy || a.current().moduleJob.busy {
+	for a.openJob.Busy || a.current().moduleJob.Busy {
 		fileSelectionApply(t, queue)
 	}
 	s := a.current()
-	if s.unavailable != nil || s.repo.Identity() != r.Identity() || s.current().id != p.id || s.current().draft.Text() != p.draft.Text() || len(a.commands.order) != count || a.openJob.binding.Executor().SSH.Git != cfg.Git {
+	if s.unavailable != nil || s.repo.Identity() != r.Identity() || s.current().id != p.id || s.current().draft.Text() != p.draft.Text() || len(a.commands.order) != count || a.openJob.Binding.Executor().SSH.Git != cfg.Git {
 		t.Fatal("actual SSH restore lost target, applied binding or raw input")
 	}
 	f.remote(t, "printf slow > "+owned+"/mode")
@@ -102,7 +102,7 @@ func TestRepositorySnapshotReadRealSSHFailureRecoveryAndCancellation(t *testing.
 		t.Fatal(canceled.Status, canceled.Error)
 	}
 	receiveProfileCallback(t, queue)()
-	if a.current() != s || s.current().id != p.id || s.current().draft.Text() != p.draft.Text() || a.openJob.result != "canceled" || len(a.commands.order) != count+1 {
+	if a.current() != s || s.current().id != p.id || s.current().draft.Text() != p.draft.Text() || a.openJob.Result != "canceled" || len(a.commands.order) != count+1 {
 		t.Fatal("canceled SSH result changed saved/current owner")
 	}
 	for _, pid := range pids {

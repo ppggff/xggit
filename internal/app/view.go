@@ -8,6 +8,7 @@ import (
 	"xggit/internal/viewui"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 )
 
@@ -241,22 +242,22 @@ func comparisonIdentity(p *page) string {
 	return p.comparison.Old + " → " + p.comparison.New
 }
 
-func jobErrorFor(c *ui.Context, j *job) string {
-	if j.executor.SSH.Host != "" {
-		if strings.Contains(j.err, gitread.ErrGitNoLazyFetch.Error()) {
+func jobErrorFor(c *ui.Context, j *cmdexec.Slot) string {
+	if j.Executor.SSH.Host != "" {
+		if strings.Contains(j.Err, gitread.ErrGitNoLazyFetch.Error()) {
 			return tr(c, "远端 Git 需要支持 --no-lazy-fetch（上游 Git 2.45 或更新），请在 SSH 连接中选择兼容的 Git 程序")
 		}
-		if strings.Contains(j.err, "context deadline exceeded") {
+		if strings.Contains(j.Err, "context deadline exceeded") {
 			return tr(c, "SSH 读取超时；检查连接后重试")
 		}
-		if strings.Contains(j.err, gitread.ErrObjectUnavailable.Error()) {
+		if strings.Contains(j.Err, gitread.ErrObjectUnavailable.Error()) {
 			return tr(c, "远端对象不可用；补全远端对象后刷新重试，不会自动拉取")
 		}
-		if strings.Contains(j.err, gitread.ErrGitUnavailable.Error()) && !strings.Contains(j.err, gitread.ErrSSH.Error()) {
+		if strings.Contains(j.Err, gitread.ErrGitUnavailable.Error()) && !strings.Contains(j.Err, gitread.ErrSSH.Error()) {
 			return tr(c, "远端 Git 或 Python 不可用，或不支持必需的只读选项")
 		}
 	}
-	return jobErrorLabel(c, j.err)
+	return jobErrorLabel(c, j.Err)
 }
 func jobErrorLabel(c *ui.Context, message string) string {
 	if strings.Contains(message, gitread.ErrGitNoLazyFetch.Error()) {

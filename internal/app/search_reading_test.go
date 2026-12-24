@@ -130,11 +130,11 @@ func TestSearchResultAndContextBothRemainVisible(t *testing.T) {
 
 func TestReplacingSearchResultsRejectsOldContextCompletion(t *testing.T) {
 	p := newPage(nil, "", "")
-	stale := p.searchReading.job.seq
-	p.searchReading.job.busy = true
+	stale := p.searchReading.job.Seq
+	p.searchReading.job.Busy = true
 	p.resetSearchResults(nil, nil, "new", false)
 	(&App{}).completeTask(&p.searchReading.job, stale, func() { p.searchReading.path = "stale" }, nil, cmdkernel.DiscardCanceledRead)
-	if p.searchReading.path != "" || p.searchReading.job.busy || p.title != "搜索 · new" {
+	if p.searchReading.path != "" || p.searchReading.job.Busy || p.title != "搜索 · new" {
 		t.Fatal("stale completion", p.searchReading)
 	}
 }

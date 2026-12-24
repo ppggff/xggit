@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/selfupdate"
 	"xggit/internal/updatecontrol"
 	"xggit/internal/updateexec"
@@ -20,7 +21,7 @@ func reportInstallProgress(a *App, done, total int64) {
 	report.(func(int64, int64))(done, total)
 }
 
-func blockingManagedInstall(t *testing.T) (*App, chan func(), UICommandResult, func()) {
+func blockingManagedInstall(t *testing.T) (*App, chan func(), cmdexec.Result, func()) {
 	t.Helper()
 	a, _, q, candidate := managedUpdateCommandFixture(t)
 	entered, release := make(chan struct{}), make(chan struct{})
@@ -51,9 +52,9 @@ func blockingManagedInstall(t *testing.T) (*App, chan func(), UICommandResult, f
 func TestUpdateCancelBindsOriginalExecutionAndWaitsForSettlement(t *testing.T) {
 	a, q, original, finish := blockingManagedInstall(t)
 	before := a.updateUIState()
-	result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: "updates.cancel", Arguments: commandArguments(uiCommandArgs{TaskToken: before.CancelToken, ProjectionToken: before.Token})})
+	result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: "updates.cancel", Arguments: cmdexec.EncodeArgs(cmdexec.Args{TaskToken: before.CancelToken, ProjectionToken: before.Token})})
 	facts := presentationFacts(result, "task.cancel.requested")
-	if result.Status != "completed" || len(facts) != 1 || taskFact.In(facts[0].After).ExecutionID != original.RequestID || !taskFact.In(facts[0].After).Requested || updateFact.In(facts[0].After) == nil || updateFact.In(facts[0].After).Target != a.updates.manager.Metadata().Target || !a.updates.job.busy || !a.updateUIState().CancelRequested {
+	if result.Status != "completed" || len(facts) != 1 || taskFact.In(facts[0].After).ExecutionID != original.RequestID || !taskFact.In(facts[0].After).Requested || updateFact.In(facts[0].After) == nil || updateFact.In(facts[0].After).Target != a.updates.manager.Metadata().Target || !a.updates.job.Busy || !a.updateUIState().CancelRequested {
 		t.Fatal("cancel did not bind actual original task", result)
 	}
 	if a.updateUIState().Token == before.Token || a.updateUIState().CancelToken == before.CancelToken || a.updateCommandDisabled("updates.cancel") == "" {
@@ -72,7 +73,7 @@ func TestUpdateCancelBindsOriginalExecutionAndWaitsForSettlement(t *testing.T) {
 	awaitDiagnosticOwner(t, q)()
 	got := mustUICommandResult(t, a, original.RequestID)
 	data, ok := got.Data.(updatecontrol.InstallFact)
-	if got.Status != "canceled" || !ok || data.CancelRequestID != result.RequestID || a.updateUIState().CancelRequested || a.updates.job.busy {
+	if got.Status != "canceled" || !ok || data.CancelRequestID != result.RequestID || a.updateUIState().CancelRequested || a.updates.job.Busy {
 		t.Fatal("original settlement lost cancellation link", got.Status, got.Error, got.Data)
 	}
 }
@@ -95,11 +96,11 @@ func TestUpdateCancelCheckingDropsLateOfferAndCannotUseGenericSlot(t *testing.T)
 	case <-time.After(5 * time.Second):
 		t.Fatal("check did not enter")
 	}
-	if generic := a.ExecuteUICommand(a.pageCommandRequest("task.cancel", `{"job":"updates"}`)); generic.Status != "rejected" || !a.updates.job.busy {
+	if generic := a.ExecuteUICommand(a.pageCommandRequest("task.cancel", `{"job":"updates"}`)); generic.Status != "rejected" || !a.updates.job.Busy {
 		t.Fatal("generic cancellation reached update slot", generic)
 	}
 	result := a.ExecuteUICommand(a.pageCommandRequest("updates.cancel", `{}`))
-	if result.Status != "completed" || a.updates.job.busy || len(presentationFacts(result, "task.cancel.requested")) != 1 {
+	if result.Status != "completed" || a.updates.job.Busy || len(presentationFacts(result, "task.cancel.requested")) != 1 {
 		t.Fatal(result)
 	}
 	if got := mustUICommandResult(t, a, original.RequestID); got.Status != "canceled" {
@@ -119,7 +120,7 @@ func TestUpdateCancelOldControlAndStageCannotReachNewTask(t *testing.T) {
 	if got := a.ExecuteUICommand(a.pageCommandRequest("updates.cancel", `{"taskToken":"old"}`)); got.Status != "rejected" || a.updateUIState().CancelRequested {
 		t.Fatal("old control canceled original", got)
 	}
-	intent, err := a.resolveUpdateCancel(uiCommandArgs{TaskToken: before.CancelToken})
+	intent, err := a.resolveUpdateCancel(cmdexec.Args{TaskToken: before.CancelToken})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +128,7 @@ func TestUpdateCancelOldControlAndStageCannotReachNewTask(t *testing.T) {
 	if got := a.ExecuteUICommand(a.pageCommandRequest("updates.cancel", `{}`)); got.Status != "rejected" {
 		t.Fatal("verification stage accepted cancel", got)
 	}
-	execution, err := a.newTaskCancelExecution(UICommandResult{Version: 1, RequestID: newCommandRequestID(), CommandID: "updates.cancel"}, intent)
+	execution, err := a.newTaskCancelExecution(cmdexec.Result{Version: 1, RequestID: newCommandRequestID(), CommandID: "updates.cancel"}, intent)
 	if err == nil {
 		t.Fatal("stale prepared cancel survived critical-stage boundary", execution)
 	}
@@ -144,7 +145,7 @@ func TestUpdateCancelOldControlAndStageCannotReachNewTask(t *testing.T) {
 	if next.Status != "accepted" {
 		t.Fatal(next.Status, next.Error)
 	}
-	if got := a.ExecuteUICommand(UICommandRequest{Version: 1, ID: "updates.cancel", Arguments: commandArguments(uiCommandArgs{TaskToken: before.CancelToken, ProjectionToken: before.Token})}); got.Status != "rejected" {
+	if got := a.ExecuteUICommand(UICommandRequest{Version: 1, ID: "updates.cancel", Arguments: cmdexec.EncodeArgs(cmdexec.Args{TaskToken: before.CancelToken, ProjectionToken: before.Token})}); got.Status != "rejected" {
 		t.Fatal("old UI control canceled replacement task", got)
 	}
 	awaitDiagnosticOwner(t, q)()
@@ -171,7 +172,7 @@ func TestUpdateCancelEarlyPreparationSettlesCancellation(t *testing.T) {
 			}
 			awaitDiagnosticOwner(t, q)()
 			got := mustUICommandResult(t, a, original.RequestID)
-			if got.Status != "canceled" || a.updates.installing || a.updates.job.busy {
+			if got.Status != "canceled" || a.updates.installing || a.updates.job.Busy {
 				t.Fatal("prepare cancellation became business failure", got.Status, got.Error, got.Data)
 			}
 			actual, err := a.updates.manager.Load()
@@ -197,31 +198,31 @@ func TestUpdateCancelEarlyPreparationSettlesCancellation(t *testing.T) {
 func TestUpdateCancelMissingOriginalContractOrWrongCommandFails(t *testing.T) {
 	malformed := &App{prefs: defaults()}
 	calls := 0
-	malformed.updates.job.busy = true
-	malformed.updates.job.cancel = func() { calls++ }
+	malformed.updates.job.Busy = true
+	malformed.updates.job.Cancel = func() { calls++ }
 	if got := malformed.ExecuteUICommand(malformed.pageCommandRequest("updates.cancel", `{}`)); got.Status != "rejected" || calls != 0 {
 		t.Fatal("unowned legacy slot was canceled", got, calls)
 	}
 	a, q, _, finish := blockingManagedInstall(t)
-	intent, err := a.resolveUpdateCancel(uiCommandArgs{})
+	intent, err := a.resolveUpdateCancel(cmdexec.Args{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.newTaskCancelExecution(UICommandResult{Version: 1, RequestID: newCommandRequestID(), CommandID: "task.cancel"}, intent); err == nil {
+	if _, err := a.newTaskCancelExecution(cmdexec.Result{Version: 1, RequestID: newCommandRequestID(), CommandID: "task.cancel"}, intent); err == nil {
 		t.Fatal("update cancellation entered generic slot command")
 	}
-	if err := a.applyTaskCancel(&uiCommandExecution{result: UICommandResult{CommandID: "updates.cancel"}}); err == nil {
+	if err := a.applyTaskCancel(&cmdexec.Execution{Result: cmdexec.Result{CommandID: "updates.cancel"}}); err == nil {
 		t.Fatal("missing original cancel contract accepted")
 	}
 
-	proper, err := a.newTaskCancelExecution(UICommandResult{Version: 1, RequestID: newCommandRequestID(), CommandID: "updates.cancel"}, intent)
+	proper, err := a.newTaskCancelExecution(cmdexec.Result{Version: 1, RequestID: newCommandRequestID(), CommandID: "updates.cancel"}, intent)
 	if err != nil {
 		t.Fatal(err)
 	}
 	reportInstallProgress(a, 10, 10)
 	err = a.applyTaskCancel(proper)
-	proper.kernel.FinishBody(err)
-	if err == nil || a.updateCancellationPending() || len(executionResult(proper).Receipts) != 0 || !a.updates.job.busy {
+	proper.Kernel.FinishBody(err)
+	if err == nil || a.updateCancellationPending() || len(executionResult(proper).Receipts) != 0 || !a.updates.job.Busy {
 		t.Fatal("prepared cancel crossed actual critical boundary", executionResult(proper), err)
 	}
 	reportInstallProgress(a, 1, 10)
@@ -261,7 +262,7 @@ func TestUpdateCancelRequestCannotHideActualRacingFailure(t *testing.T) {
 	awaitDiagnosticOwner(t, q)()
 	got := mustUICommandResult(t, a, original.RequestID)
 	data, ok := got.Data.(updatecontrol.InstallFact)
-	if got.Status != "failed" || got.Error == nil || got.Error.Code != "update_install_failed" || !ok || data.CancelRequestID != requested.RequestID || !data.PreviousVerified || !data.TerminalSaved || data.Phase != "failed" || a.updates.installing || a.updates.job.busy {
+	if got.Status != "failed" || got.Error == nil || got.Error.Code != "update_install_failed" || !ok || data.CancelRequestID != requested.RequestID || !data.PreviousVerified || !data.TerminalSaved || data.Phase != "failed" || a.updates.installing || a.updates.job.Busy {
 		t.Fatal("cancel hid actual transaction failure", got.Status, got.Error, got.Data)
 	}
 }

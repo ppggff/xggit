@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 	"xggit/internal/collaborationui"
 )
@@ -20,17 +21,17 @@ func TestCollaborationMountRejectsDetachedEvents(t *testing.T) {
 			var other *page
 			if tc.transition == "repository" {
 				other = openOtherNavigationRepo(t, a, wait)
-				readRun(t, a, wait, "repo.activate", uiCommandArgs{Repository: history.repo.Identity()})
+				readRun(t, a, wait, "repo.activate", cmdexec.Args{Repository: history.repo.Identity()})
 			}
-			readRun(t, a, wait, "todo.open", uiCommandArgs{})
+			readRun(t, a, wait, "todo.open", cmdexec.Args{})
 			todo := s.current()
 			p, away, target := todo, history, "todo:new"
 			if tc.surface != "todo" {
 				p, away = history, todo
-				readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
+				readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
 				target = "thread:commit:" + p.commit.OID
 				if tc.surface == "inline" {
-					readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
+					readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
 					anchor, err := collaborationLineAnchor(p, "new", 1, 1)
 					if err != nil {
 						t.Fatal(err)
@@ -57,15 +58,15 @@ func TestCollaborationMountRejectsDetachedEvents(t *testing.T) {
 			}
 			switch tc.transition {
 			case "page":
-				readRun(t, a, wait, "page.activate", uiCommandArgs{Page: away.id})
-				readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
+				readRun(t, a, wait, "page.activate", cmdexec.Args{Page: away.id})
+				readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
 			case "repository":
-				readRun(t, a, wait, "repo.activate", uiCommandArgs{Repository: other.repo.Identity()})
-				readRun(t, a, wait, "repo.activate", uiCommandArgs{Repository: p.repo.Identity()})
+				readRun(t, a, wait, "repo.activate", cmdexec.Args{Repository: other.repo.Identity()})
+				readRun(t, a, wait, "repo.activate", cmdexec.Args{Repository: p.repo.Identity()})
 			case "undo":
 				ensureUndoStorage(t, a)
-				readRun(t, a, wait, "page.close", uiCommandArgs{Page: p.id})
-				readRun(t, a, wait, "history.undo", uiCommandArgs{})
+				readRun(t, a, wait, "page.close", cmdexec.Args{Page: p.id})
+				readRun(t, a, wait, "history.undo", cmdexec.Args{})
 				if s.current() == p || s.current().id != p.id {
 					t.Fatal("undo failed to recreate the same public page")
 				}
@@ -106,7 +107,7 @@ func TestCollaborationMountRejectsDetachedEvents(t *testing.T) {
 
 func TestCollaborationMountConcurrentDraft(t *testing.T) {
 	a, _, wait := collaborationFixture(t)
-	readRun(t, a, wait, "todo.open", uiCommandArgs{})
+	readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	p := a.current().current()
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "todo:new"})
 	tt := ui.NewTester(a.view, 1000, 800)
@@ -152,9 +153,9 @@ func TestPageDiscussionSnapshotsOwnTheirMaps(t *testing.T) {
 func TestTodoMountedStatusSharedAcrossPages(t *testing.T) {
 	a, _, wait := collaborationFixture(t)
 	s := a.current()
-	readRun(t, a, wait, "todo.open", uiCommandArgs{})
+	readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	first := s.current()
-	readRun(t, a, wait, "todo.open", uiCommandArgs{Mode: "new"})
+	readRun(t, a, wait, "todo.open", cmdexec.Args{Mode: "new"})
 	second := s.current()
 	collabRun(t, a, second, "todo.create", collaboration.Request{Title: "shared task"})
 	var item collaboration.Todo

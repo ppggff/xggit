@@ -23,7 +23,7 @@ func TestUpdateInstallSnapshotFailureReportsFailedCommand(t *testing.T) {
 	result := a.ExecuteUICommand(a.pageCommandRequest("updates.install", `{}`))
 	data, ok := result.Data.(updatecontrol.InstallFact)
 	tx, err := m.Load()
-	if result.Status != "failed" || result.Error == nil || result.Error.Code != "update_snapshot_failed" || !ok || !data.Checkpointed || data.Prepared || called || a.updates.job.busy || a.updates.installing || tx.ID != "" || err != nil {
+	if result.Status != "failed" || result.Error == nil || result.Error.Code != "update_snapshot_failed" || !ok || !data.Checkpointed || data.Prepared || called || a.updates.job.Busy || a.updates.installing || tx.ID != "" || err != nil {
 		t.Fatal(result.Status, result.Error, result.Data, tx, err)
 	}
 	if a.UIState().Updates.Error == "" || len(presentationFacts(result, "update.checkpoint.saved")) != 1 || len(presentationFacts(result, "update.snapshot.captured")) != 0 {
@@ -35,8 +35,8 @@ func TestUpdateCommandsCancelWaitsAndStateRestoreDoesNotReplay(t *testing.T) {
 	a, q, original, finish := blockingManagedInstall(t)
 	a.updates.open = true
 	canceled := 0
-	originalCancel := a.updates.job.cancel
-	a.updates.job.cancel = func() { canceled++; originalCancel() }
+	originalCancel := a.updates.job.Cancel
+	a.updates.job.Cancel = func() { canceled++; originalCancel() }
 	before := a.UIState()
 	reportInstallProgress(a, 2, 10)
 	if a.UIState().Token == before.Token {
@@ -48,7 +48,7 @@ func TestUpdateCommandsCancelWaitsAndStateRestoreDoesNotReplay(t *testing.T) {
 	}
 	reportInstallProgress(a, 2, 10)
 	result := a.ExecuteUICommand(a.pageCommandRequest("updates.cancel", `{}`))
-	if result.Status != "completed" || canceled != 1 || !a.updates.job.busy || !a.UIState().Updates.Installing || !a.UIState().Updates.CancelRequested {
+	if result.Status != "completed" || canceled != 1 || !a.updates.job.Busy || !a.UIState().Updates.Installing || !a.UIState().Updates.CancelRequested {
 		t.Fatal(result, canceled)
 	}
 	if result := a.ExecuteUICommand(a.pageCommandRequest("updates.cancel", `{}`)); result.Status != "rejected" || canceled != 1 {
@@ -67,7 +67,7 @@ func TestUpdateCommandsCancelWaitsAndStateRestoreDoesNotReplay(t *testing.T) {
 	}
 	b := &App{prefs: defaults(), resume: &workspaceRuntime{panels: &saved.Panels}}
 	b.restorePanels()
-	if !b.updates.open || b.updates.job.busy || b.updates.installing || updateCandidateVersion(b) != "" || b.updates.job.cancel != nil || b.updateUIState().CancelRequested || b.updateUIState().CancelToken != "" {
+	if !b.updates.open || b.updates.job.Busy || b.updates.installing || updateCandidateVersion(b) != "" || b.updates.job.Cancel != nil || b.updateUIState().CancelRequested || b.updateUIState().CancelToken != "" {
 		t.Fatal("restore replayed update")
 	}
 	if v := b.UIState().Updates; v.Downloaded != 0 || v.Total != 0 {
@@ -128,7 +128,7 @@ func TestDownloadCancelKeepsTaskAliveUntilWorkerAcknowledges(t *testing.T) {
 	if err := tt.Click("取消下载"); err != nil {
 		t.Fatal(err)
 	}
-	if !a.updateUIState().CancelRequested || !a.updates.job.busy || !a.updateUIState().Installing {
+	if !a.updateUIState().CancelRequested || !a.updates.job.Busy || !a.updateUIState().Installing {
 		t.Fatal("cancel hid in-flight installation")
 	}
 	if got := mustUICommandResult(t, a, original.RequestID); got.Status != "accepted" {

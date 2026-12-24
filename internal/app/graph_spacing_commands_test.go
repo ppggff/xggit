@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/historyview"
 )
 
@@ -63,7 +64,7 @@ func TestHistoryGraphCustomSpacingInput(t *testing.T) {
 	}
 	open()
 	enter("28")
-	changed := a.ExecuteUICommand(a.pageExportRequest("history.graph.spacing", uiCommandArgs{Value: "32"}))
+	changed := a.ExecuteUICommand(a.pageExportRequest("history.graph.spacing", cmdexec.Args{Value: "32"}))
 	if changed.Status != "completed" {
 		t.Fatal(changed.Status, changed.Error)
 	}
@@ -212,7 +213,7 @@ func TestHistoryOptionResizesOtherVisibleColumns(t *testing.T) {
 func TestHistoryGraphSpacingFromNativeMenu(t *testing.T) {
 	a, p, _, _, _ := historyGraphFixture(t)
 	s := a.current()
-	selected, detail, projection := p.commit.OID, p.detailJob.seq, historyProjectionToken(p)
+	selected, detail, projection := p.commit.OID, p.detailJob.Seq, historyProjectionToken(p)
 	tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, 1100, 650)
 	for _, step := range []struct {
 		menu  string
@@ -229,7 +230,7 @@ func TestHistoryGraphSpacingFromNativeMenu(t *testing.T) {
 			last.CommandID != "history.graph.spacing" || last.Status != "completed" {
 			t.Fatal("native menu did not save spacing through the command", last.Status, last.Error, a.error)
 		}
-		if p.commit.OID != selected || p.detailJob.seq != detail || historyProjectionToken(p) != projection {
+		if p.commit.OID != selected || p.detailJob.Seq != detail || historyProjectionToken(p) != projection {
 			t.Fatal("spacing menu replaced history selection, details or layout data")
 		}
 	}
@@ -241,7 +242,7 @@ func TestHistoryGraphSpacingFromNativeMenu(t *testing.T) {
 	if err := tt.RightClick("提交 · " + a.short(selected)); err != nil {
 		t.Fatal(err)
 	}
-	if result := a.ExecuteUICommand(a.pageExportRequest("history.graph.spacing", uiCommandArgs{Value: "32"})); result.Status != "completed" {
+	if result := a.ExecuteUICommand(a.pageExportRequest("history.graph.spacing", cmdexec.Args{Value: "32"})); result.Status != "completed" {
 		t.Fatal("could not change spacing while the menu was open", result.Error)
 	}
 	commands := len(a.commands.order)
@@ -255,17 +256,17 @@ func TestHistoryGraphSpacingFromNativeMenu(t *testing.T) {
 
 func TestHistoryGraphSpacingQuickApplyRebasesOnlyCleanDraft(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	auxiliaryRun(t, a, "settings.open", uiCommandArgs{})
-	auxiliaryRun(t, a, "settings.edit", uiCommandArgs{Fields: []commandFormField{{"font", "Unsubmitted font"}}})
-	set := func(value string) UICommandResult {
-		return a.ExecuteUICommand(a.pageExportRequest("history.graph.spacing", uiCommandArgs{Value: value}))
+	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "font", Value: "Unsubmitted font"}}})
+	set := func(value string) cmdexec.Result {
+		return a.ExecuteUICommand(a.pageExportRequest("history.graph.spacing", cmdexec.Args{Value: value}))
 	}
 	if result := set("40"); result.Status != "completed" || a.settingsDraft.GraphLaneSpacing != 40 ||
 		a.settingsNumbers()["graphLaneSpacing"].Text != "40" || a.settingsDraft.Font != "Unsubmitted font" {
 		t.Fatal("quick apply did not rebase only the clean spacing field", result)
 	}
 	for _, text := range []string{"-", "17"} {
-		auxiliaryRun(t, a, "settings.edit", uiCommandArgs{Fields: []commandFormField{{"graphLaneSpacing", text}}})
+		auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "graphLaneSpacing", Value: text}}})
 		draft := a.settingsNumbers()["graphLaneSpacing"]
 		spacing := a.settingsDraft.GraphLaneSpacing
 		value, want := "44", 44
@@ -284,12 +285,12 @@ func TestHistoryGraphSpacingQuickApplyRebasesOnlyCleanDraft(t *testing.T) {
 
 func TestHistoryGraphSpacingSaveFailureKeepsAppliedValue(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	auxiliaryRun(t, a, "settings.open", uiCommandArgs{})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
 	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
 	if err := os.Mkdir(prefPath(), 0700); err != nil {
 		t.Fatal(err)
 	}
-	result := a.ExecuteUICommand(a.pageExportRequest("history.graph.spacing", uiCommandArgs{Value: "40"}))
+	result := a.ExecuteUICommand(a.pageExportRequest("history.graph.spacing", cmdexec.Args{Value: "40"}))
 	if result.Status != "failed" || a.UIState().Layout.GraphLaneSpacing != 24 || a.settingsDraft.GraphLaneSpacing != 24 ||
 		len(result.Receipts) != 0 {
 		t.Fatal("failed save published a new spacing or changed its draft", result)

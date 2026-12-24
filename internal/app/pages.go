@@ -4,6 +4,7 @@ import (
 	"context"
 	"path/filepath"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 )
@@ -21,7 +22,7 @@ func (s *session) installPageMetadata(p *page, fresh historyread.Repository) {
 	p.repo = fresh.Repo
 }
 
-func (a *App) refreshPage(e *uiCommandExecution, s *session, p *page) {
+func (a *App) refreshPage(e *cmdexec.Execution, s *session, p *page) {
 	if p.kind == "todo" {
 		p.collaborationIndexEpoch++
 		p.collaborationIndex = collaborationIndex{}
@@ -29,7 +30,7 @@ func (a *App) refreshPage(e *uiCommandExecution, s *session, p *page) {
 		return
 	}
 
-	if p.historyJob.busy {
+	if p.historyJob.Busy {
 		before := a.lifecycleValue(s, p, p.repo, "reading")
 		after := before
 		after.Phase = "refresh-deferred"
@@ -111,7 +112,7 @@ func (a *App) addReadingPage(s *session, candidate *page) bool {
 		v := lifecycleOf(a.commands.active)
 		a.whenReadingReady(v, existing, func() {
 			if !sameReadingTarget(existing, candidate, nil) {
-				a.commands.active.fail("target_changed", a.tr("页面目标已变化，请重新选择"))
+				a.commands.active.Fail("target_changed", a.tr("页面目标已变化，请重新选择"))
 				return
 			}
 			a.activateLifecyclePage(s, existing)
@@ -224,32 +225,32 @@ func (s *session) releaseBranchWindows() {
 func (s *session) stop() {
 	s.releaseBranchWindows()
 	if s.external != nil {
-		s.external.job.stop()
+		s.external.job.Stop()
 	}
-	s.versionFilesJob.stop()
-	s.recentJob.stop()
-	s.locateJob.stop()
-	s.workJob.stop()
-	s.moduleJob.stop()
+	s.versionFilesJob.Stop()
+	s.recentJob.Stop()
+	s.locateJob.Stop()
+	s.workJob.Stop()
+	s.moduleJob.Stop()
 	seen := map[*page]bool{}
 	stop := func(p *page) {
 		if p == nil || seen[p] {
 			return
 		}
 		seen[p] = true
-		p.sourceJob.stop()
-		p.locationJob.stop()
-		p.metadataJob.stop()
+		p.sourceJob.Stop()
+		p.locationJob.Stop()
+		p.metadataJob.Stop()
 		p.stopHistoryWorkers()
-		p.referenceJob.stop()
+		p.referenceJob.Stop()
 		stopPreviewResources(p)
-		p.historyJob.stop()
-		p.detailJob.stop()
-		p.statsJob.stop()
-		p.fileJob.stop()
-		p.treeJob.stop()
-		p.searchReading.job.stop()
-		p.avatars.job.stop()
+		p.historyJob.Stop()
+		p.detailJob.Stop()
+		p.statsJob.Stop()
+		p.fileJob.Stop()
+		p.treeJob.Stop()
+		p.searchReading.job.Stop()
+		p.avatars.job.Stop()
 	}
 	for _, p := range s.pages.All() {
 		stop(p)
@@ -265,11 +266,11 @@ func (a *App) retireRepository(target *session) {
 	a.rememberCatalogSession(target)
 	if active == target {
 		a.openQueue = nil
-		a.openJob.stop()
-	} else if target.unavailable != nil && a.openJob.location == target.repo.Location() {
+		a.openJob.Stop()
+	} else if target.unavailable != nil && a.openJob.Location == target.repo.Location() {
 		// A retry is application-scoped, but closing its retained placeholder
 		// still owns cancellation even after the user has switched tabs.
-		a.openJob.stop()
+		a.openJob.Stop()
 	}
 	target.stop()
 }

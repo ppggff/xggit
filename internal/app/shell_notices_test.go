@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/shellui"
 )
 
@@ -87,7 +88,7 @@ func TestShellNoticeOverlayKeepsLayoutAndArchivesDismissedFailure(t *testing.T) 
 	a.reportWorkspaceSaveResult(errors.New("owned test failure"))
 	tester.Frame()
 	state := a.UIState().Notifications
-	if state.ActiveID == id || state.Count != 3 || a.ExecuteUICommand(a.pageExportRequest("panel.close", uiCommandArgs{Panel: "notification", ProjectionToken: id})).Status != "rejected" {
+	if state.ActiveID == id || state.Count != 3 || a.ExecuteUICommand(a.pageExportRequest("panel.close", cmdexec.Args{Panel: "notification", ProjectionToken: id})).Status != "rejected" {
 		t.Fatal("new failure adopted original dismissal", state)
 	}
 }
@@ -138,7 +139,7 @@ func TestUpdatesToolbarKeepsBackgroundFileBodyWithoutFalseNotice(t *testing.T) {
 	if !a.updates.open || a.fileBodyMount.page != body || a.error != "" || a.UIState().Notifications.Count != 0 {
 		t.Fatal("opening updates failed or invalidated the background reader", a.updates.open, a.error)
 	}
-	result := a.ExecuteUICommand(a.pageExportRequest("reader.control", uiCommandArgs{Scope: "page", Mode: "find.open"}))
+	result := a.ExecuteUICommand(a.pageExportRequest("reader.control", cmdexec.Args{Scope: "page", Mode: "find.open"}))
 	if result.Error == nil || !strings.Contains(result.Error.Message, "请先关闭当前面板") {
 		t.Fatal("formal reader admission no longer respects the modal", result)
 	}
@@ -205,13 +206,13 @@ func TestShellNoticeReadCopyClearAndRestore(t *testing.T) {
 	if got := a.UIState().Notifications; got.Unread != 0 || got.HasUnreadError || !got.HasCurrentError {
 		t.Fatal("reading history did not clear attention independently of the source", got)
 	}
-	result := a.invokeCommand("clipboard.copy", "test", uiCommandArgs{Kind: "notification", Target: "reading"})
+	result := a.invokeCommand("clipboard.copy", "test", cmdexec.Args{Kind: "notification", Target: "reading"})
 	if result.Error != nil || tester.Clipboard() != "无效历史组件阅读位置" {
 		t.Fatal("copy did not write the full raw notice", result.Error, tester.Clipboard())
 	}
 	stale := a.UIState().Notifications.HistoryToken
 	fresh := a.notices.record("open", "test unread awaiting review", now)
-	result = a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: "notification.history", Source: "test", Arguments: commandArguments(uiCommandArgs{Mode: "clear-read", ProjectionToken: stale})})
+	result = a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: "notification.history", Source: "test", Arguments: cmdexec.EncodeArgs(cmdexec.Args{Mode: "clear-read", ProjectionToken: stale})})
 	if result.Error == nil || len(a.notices.history) != 3 {
 		t.Fatal("stale clear changed notifications", result)
 	}

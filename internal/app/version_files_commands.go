@@ -29,7 +29,7 @@ func (a *App) versionFileCommandDisabled(id string) string {
 		return ""
 	}
 	if id == "navigation.files.cancel" {
-		if v.owner == nil || !v.owner.versionFilesJob.busy {
+		if v.owner == nil || !v.owner.versionFilesJob.Busy {
 			return "当前没有版本文件查询"
 		}
 		return ""
@@ -87,8 +87,8 @@ func (a *App) versionFilesUIState() UIVersionFiles {
 	v := &a.versionFiles
 	out := UIVersionFiles{Token: a.versionFilesToken(), Open: v.Open, Repository: v.Common, Worktree: v.Worktree, Source: v.Source, RevisionDraft: v.RevisionDraft, Revision: v.Revision, Query: v.Query, Kind: v.Kind, Selected: v.Selected, Loaded: v.Loaded, Snapshot: v.Snapshot, Count: v.CandidateCount(), Matched: v.Total, Limit: versionFileLimit, MaxBytes: versionFilePathBytes, Candidates: []UIVersionFileCandidate{}}
 	if v.owner != nil {
-		out.Loading = v.owner.versionFilesJob.busy
-		out.Error = v.owner.versionFilesJob.err
+		out.Loading = v.owner.versionFilesJob.Busy
+		out.Error = v.owner.versionFilesJob.Err
 	}
 	for _, m := range v.Matches {
 		out.Candidates = append(out.Candidates, UIVersionFileCandidate{ID: m.Item.ID, Path: m.Item.Path})

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 )
 
@@ -97,7 +98,7 @@ func checkDraftToken(token string, form UIDraftFormState) error {
 	}
 	return nil
 }
-func checkDraftFields(fields []commandFormField, allowed []string) error {
+func checkDraftFields(fields []cmdexec.FormField, allowed []string) error {
 	if len(fields) == 0 || len(fields) > len(allowed) {
 		return fmt.Errorf("请提供有效的表单草稿")
 	}
@@ -116,10 +117,10 @@ func draftIntent(panel, target, kind string, before, after any, visible bool, sw
 		before: cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&auxiliarySummary{Panel: panel, Selected: target, Visible: visible, Key: b})}},
 		after:  cmdkernel.Target{Facts: cmdkernel.Facts{auxiliaryFact.Of(&auxiliarySummary{Panel: panel, Selected: target, Visible: visible, Key: n})}}}
 }
-func (a *App) resolveDraft(id string, args uiCommandArgs) (*auxiliaryIntent, error) {
+func (a *App) resolveDraft(id string, args cmdexec.Args) (*auxiliaryIntent, error) {
 	switch id {
 	case "theme.draft":
-		if !a.themeEditor.Open || a.chooseJob.busy {
+		if !a.themeEditor.Open || a.chooseJob.Busy {
 			return nil, fmt.Errorf("请先打开可编辑的主题")
 		}
 		if err := checkDraftToken(args.ProjectionToken, a.draftFormState("theme", "")); err != nil {
@@ -133,7 +134,7 @@ func (a *App) resolveDraft(id string, args uiCommandArgs) (*auxiliaryIntent, err
 		if args.Role != "" {
 			_, roles := themeDefaults(next.Draft.Base)
 			i := slices.IndexFunc(roles, func(r themeRole) bool { return r.ID == args.Role })
-			if i < 0 || !slices.ContainsFunc(args.Fields, func(f commandFormField) bool { return f.Name == "hex" }) {
+			if i < 0 || !slices.ContainsFunc(args.Fields, func(f cmdexec.FormField) bool { return f.Name == "hex" }) {
 				return nil, fmt.Errorf("颜色角色需要对应的颜色草稿")
 			}
 			next.Role, next.Group = args.Role, roles[i].Group
@@ -189,7 +190,7 @@ func (a *App) resolveDraft(id string, args uiCommandArgs) (*auxiliaryIntent, err
 		}
 		return draftIntent(panel, "ssh", "repository.draft.applied", a.ssh, next, next.Open, func() { a.ssh = next }), nil
 	case "catalog.draft", "catalog.profile.draft":
-		if a.catalog.store == nil || a.catalog.err != "" || a.catalog.job.busy || a.openJob.busy || len(a.openQueue) > 0 {
+		if a.catalog.store == nil || a.catalog.err != "" || a.catalog.job.Busy || a.openJob.Busy || len(a.openQueue) > 0 {
 			return nil, fmt.Errorf("仓库配置当前不可编辑")
 		}
 		if id == "catalog.draft" {
@@ -209,7 +210,7 @@ func (a *App) resolveDraft(id string, args uiCommandArgs) (*auxiliaryIntent, err
 	return nil, fmt.Errorf("未知草稿")
 }
 
-func (a *App) resolveCatalogDraft(args uiCommandArgs) (*auxiliaryIntent, error) {
+func (a *App) resolveCatalogDraft(args cmdexec.Args) (*auxiliaryIntent, error) {
 	key := args.Repository
 	if key == "" {
 		key = a.catalog.panel.Selected
@@ -220,7 +221,7 @@ func (a *App) resolveCatalogDraft(args uiCommandArgs) (*auxiliaryIntent, error) 
 		return nil, err
 	}
 	next := before
-	if args.present["kind"] && args.Kind != next.Kind {
+	if args.Present["kind"] && args.Kind != next.Kind {
 		next.Kind, next.Connection, next.Execution = args.Kind, "", ""
 		next.Adapter = "local"
 		if args.Kind == "ssh-git" {
@@ -229,14 +230,14 @@ func (a *App) resolveCatalogDraft(args uiCommandArgs) (*auxiliaryIntent, error) 
 	}
 	// Detaching a shared execution starts from the effective program, keeping
 	// the currently shown values. Explicit fields in the same batch override it.
-	if args.present["execution"] && args.Execution == "" && next.Execution != "" {
+	if args.Present["execution"] && args.Execution == "" && next.Execution != "" {
 		resolved, err := a.resolveCatalogProfiles(next)
 		if err == nil {
 			next.Git, next.Python, next.Adapter = resolved.Git, resolved.Python, resolved.Adapter
 		}
 	}
 	for name, ptr := range map[string]*string{"name": &next.Name, "group": &next.Group, "path": &next.Path, "kind": &next.Kind, "host": &next.Host, "user": &next.User, "port": &next.Port, "git": &next.Git, "python": &next.Python, "adapter": &next.Adapter, "connection": &next.Connection, "execution": &next.Execution} {
-		if args.present[name] {
+		if args.Present[name] {
 			*ptr = catalogArgumentText(args, name)
 		}
 	}
@@ -265,7 +266,7 @@ func (a *App) resolveCatalogDraft(args uiCommandArgs) (*auxiliaryIntent, error) 
 	}), nil
 }
 
-func (a *App) resolveProfileDraft(args uiCommandArgs) (*auxiliaryIntent, error) {
+func (a *App) resolveProfileDraft(args cmdexec.Args) (*auxiliaryIntent, error) {
 	if args.Kind != "connection" && args.Kind != "execution" {
 		return nil, fmt.Errorf("未知配置类型")
 	}
@@ -286,7 +287,7 @@ func (a *App) resolveProfileDraft(args uiCommandArgs) (*auxiliaryIntent, error) 
 	}
 	before := a.profileDraftValue(args.Kind, target)
 	next := before
-	if args.present["mode"] {
+	if args.Present["mode"] {
 		if args.Mode != "local-git" && args.Mode != "ssh-git" {
 			return nil, fmt.Errorf("执行后端无效")
 		}
@@ -298,7 +299,7 @@ func (a *App) resolveProfileDraft(args uiCommandArgs) (*auxiliaryIntent, error) 
 		}
 	}
 	for name, ptr := range map[string]*string{"name": &next.Name, "host": &next.Host, "user": &next.User, "port": &next.Port, "mode": &next.Backend, "git": &next.Git, "python": &next.Python, "adapter": &next.Adapter, "connection": &next.Connection} {
-		if args.present[name] {
+		if args.Present[name] {
 			if name == "mode" {
 				*ptr = args.Mode
 			} else {
@@ -306,7 +307,7 @@ func (a *App) resolveProfileDraft(args uiCommandArgs) (*auxiliaryIntent, error) 
 			}
 		}
 	}
-	if args.present["adapter"] && !slices.Contains([]string{"", "local", "ssh-native", "ssh-helper"}, next.Adapter) {
+	if args.Present["adapter"] && !slices.Contains([]string{"", "local", "ssh-native", "ssh-helper"}, next.Adapter) {
 		return nil, fmt.Errorf("执行策略无效")
 	}
 	old := struct {
@@ -328,5 +329,5 @@ func (a *App) resolveProfileDraft(args uiCommandArgs) (*auxiliaryIntent, error) 
 }
 
 func (a *App) editRepositoryDraft(target, field, value string) {
-	a.invokeCommand("repo.draft", "button", uiCommandArgs{Target: target, Fields: []commandFormField{{field, value}}})
+	a.invokeCommand("repo.draft", "button", cmdexec.Args{Target: target, Fields: []cmdexec.FormField{{Name: field, Value: value}}})
 }

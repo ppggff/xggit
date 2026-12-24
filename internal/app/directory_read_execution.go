@@ -7,6 +7,7 @@ import (
 	"sort"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
@@ -31,10 +32,10 @@ func (a *App) directoryIntent(s *session, p *page) *treeDirectoryIntent {
 	return v
 }
 
-func (a *App) resolveDirectoryRead(id string, args uiCommandArgs) (*treeDirectoryIntent, error) {
+func (a *App) resolveDirectoryRead(id string, args cmdexec.Args) (*treeDirectoryIntent, error) {
 	check := args
 	if id == "tree.retry" {
-		check = uiCommandArgs{Tree: "files", Expanded: uiBool(false), Repository: args.Repository, Page: args.Page}
+		check = cmdexec.Args{Tree: "files", Expanded: cmdexec.Bool(false), Repository: args.Repository, Page: args.Page}
 	}
 	target, err := a.resolveFileDirectoryExpansion(check)
 	if err != nil {
@@ -95,7 +96,7 @@ func (a *App) resolveDirectoryRead(id string, args uiCommandArgs) (*treeDirector
 	}
 	// A path-view transaction owns its full-tree read. Do not silently attach a
 	// lazy read to it or cancel it merely by opening an individual directory.
-	if v.read && !v.all && p.treeJob.busy && p.directoryReadFull {
+	if v.read && !v.all && p.treeJob.Busy && p.directoryReadFull {
 		return nil, fmt.Errorf("请等待读取完成")
 	}
 	return v, nil
@@ -106,7 +107,7 @@ func (a *App) directoryGuard(v *treeDirectoryIntent, generation *uint64) cmdkern
 		return cmdkernel.Guard{}
 	}
 	p := v.page
-	if p.loadingSnapshot || p.detailJob.busy || p.detail.next.selected || p.detail.next.mode != nil || v.comparison != p.comparison || v.mode != p.mode || v.side != p.side || v.scope != p.scope || v.selection != p.selected.revision || v.key != "" && (p.directory == nil || p.directory.key != v.key) {
+	if p.loadingSnapshot || p.detailJob.Busy || p.detail.next.selected || p.detail.next.mode != nil || v.comparison != p.comparison || v.mode != p.mode || v.side != p.side || v.scope != p.scope || v.selection != p.selected.revision || v.key != "" && (p.directory == nil || p.directory.key != v.key) {
 		return cmdkernel.Guard{}
 	}
 	g := a.liveHistoryGuard(&historySelectionIntent{owner: v.owner, page: p})
@@ -133,7 +134,7 @@ func directoryValue(p *page, dir string) *directorySummary {
 	return v
 }
 
-func (a *App) newDirectoryExecution(result UICommandResult, v *treeDirectoryIntent) (*uiCommandExecution, error) {
+func (a *App) newDirectoryExecution(result cmdexec.Result, v *treeDirectoryIntent) (*cmdexec.Execution, error) {
 	var binding *gitread.Binding
 	var err error
 	if v.read {
@@ -150,14 +151,14 @@ func (a *App) newDirectoryExecution(result UICommandResult, v *treeDirectoryInte
 	if err != nil {
 		return nil, err
 	}
-	e := &uiCommandExecution{result: result, kernel: k, intent: v}
+	e := &cmdexec.Execution{Result: result, Kernel: k, Intent: v}
 	k.OnTerminal = func() { v.owner = nil; v.page = nil; v.paths = nil; v.changes = nil }
 	return e, nil
 }
 
-func (a *App) commitDirectory(e *uiCommandExecution, kind, dir string, after *directorySummary, swap func()) error {
+func (a *App) commitDirectory(e *cmdexec.Execution, kind, dir string, after *directorySummary, swap func()) error {
 	v, p := directoryOf(e), directoryOf(e).page
-	before := e.kernel.Result.Target.Clone()
+	before := e.Kernel.Result.Target.Clone()
 	before.Path = dir
 	directoryFact.Set(&before, directoryValue(p, dir))
 	next := before.Clone()
@@ -166,9 +167,9 @@ func (a *App) commitDirectory(e *uiCommandExecution, kind, dir string, after *di
 	apply := func() cmdkernel.StateToken { swap(); return a.uiStateToken() }
 	var err error
 	if task := a.commands.activeTask; task != nil {
-		err = task.kernel.Commit(a.directoryGuard(v, &p.treeJob.seq), facts, apply)
+		err = task.Kernel.Commit(a.directoryGuard(v, &p.treeJob.Seq), facts, apply)
 	} else {
-		err = e.kernel.Commit(a.directoryGuard(v, nil), facts, apply)
+		err = e.Kernel.Commit(a.directoryGuard(v, nil), facts, apply)
 	}
 	if err == nil {
 		rememberDetail(p)
@@ -179,14 +180,14 @@ func (a *App) commitDirectory(e *uiCommandExecution, kind, dir string, after *di
 // Starting a new metadata demand supersedes the previous queued demand. The
 // already published expansion/metadata stays applied. The new execution owns
 // every serial continuation and retains its admission-time Binding.
-func (a *App) applyDirectoryCommand(e *uiCommandExecution) error {
+func (a *App) applyDirectoryCommand(e *cmdexec.Execution) error {
 	v, p := directoryOf(e), directoryOf(e).page
 	if !v.guard.Matches(a.directoryGuard(v, nil)) {
 		return fmt.Errorf("目录目标已失效")
 	}
 	args := v.args
 	if v.read {
-		p.treeJob.stop()
+		p.treeJob.Stop()
 		p.directoryReadPaused = false
 		p.directoryLoading, p.expandAllPending = "", false
 	}
@@ -198,14 +199,14 @@ func (a *App) applyDirectoryCommand(e *uiCommandExecution) error {
 	if len(v.changes) > 0 {
 		facts := []cmdkernel.Effect{}
 		for _, change := range v.changes {
-			before := e.kernel.Result.Target.Clone()
+			before := e.Kernel.Result.Target.Clone()
 			before.Path = change.target
 			directoryFact.Set(&before, directoryValue(p, change.target))
 			after := before.Clone()
 			directoryFact.In(after).Expanded = change.expanded
 			facts = append(facts, cmdkernel.Effect{Kind: "directory.expansion.applied", Before: before, After: after})
 		}
-		if err := e.kernel.Commit(a.directoryGuard(v, nil), facts, func() cmdkernel.StateToken {
+		if err := e.Kernel.Commit(a.directoryGuard(v, nil), facts, func() cmdkernel.StateToken {
 			for _, change := range v.changes {
 				applyFileDirectoryExpansion(p, change.paths, change.expanded)
 			}
@@ -216,8 +217,8 @@ func (a *App) applyDirectoryCommand(e *uiCommandExecution) error {
 		rememberDetail(p)
 		if v.read {
 			a.continueDirectoryRead(v, e)
-		} else if p.treeJob.busy && !p.directoryReadFull && !directoryExpanded(p, p.directoryLoading) {
-			p.treeJob.stop()
+		} else if p.treeJob.Busy && !p.directoryReadFull && !directoryExpanded(p, p.directoryLoading) {
+			p.treeJob.Stop()
 			p.directoryLoading = ""
 		}
 		return nil
@@ -244,7 +245,7 @@ func (a *App) applyDirectoryCommand(e *uiCommandExecution) error {
 			p.publishDirectory(model)
 		}
 		if v.retry {
-			p.treeJob.err = ""
+			p.treeJob.Err = ""
 		} else if args.Target != "" {
 			applyFileDirectoryExpansion(p, v.paths, *args.Expanded)
 		} else if !*args.Expanded {
@@ -258,8 +259,8 @@ func (a *App) applyDirectoryCommand(e *uiCommandExecution) error {
 	}
 	if v.read {
 		a.continueDirectoryRead(v, e)
-	} else if p.treeJob.busy && !p.directoryReadFull && !directoryExpanded(p, p.directoryLoading) {
-		p.treeJob.stop()
+	} else if p.treeJob.Busy && !p.directoryReadFull && !directoryExpanded(p, p.directoryLoading) {
+		p.treeJob.Stop()
 		p.directoryLoading = ""
 	}
 	return nil
@@ -313,7 +314,7 @@ func pendingDirectory(p *page) string {
 	return ""
 }
 
-func (a *App) continueDirectoryRead(v *treeDirectoryIntent, e *uiCommandExecution) {
+func (a *App) continueDirectoryRead(v *treeDirectoryIntent, e *cmdexec.Execution) {
 	if !v.guard.Matches(a.directoryGuard(v, nil)) {
 		return
 	}
@@ -330,8 +331,8 @@ func (a *App) continueDirectoryRead(v *treeDirectoryIntent, e *uiCommandExecutio
 	}
 }
 
-func (a *App) startDirectoryRead(v *treeDirectoryIntent, e *uiCommandExecution, dir string) {
-	if e == nil || directoryOf(e) != v || e.kernel == nil {
+func (a *App) startDirectoryRead(v *treeDirectoryIntent, e *cmdexec.Execution, dir string) {
+	if e == nil || directoryOf(e) != v || e.Kernel == nil {
 		a.error = "目录读取缺少原执行合同"
 		return
 	}
@@ -363,7 +364,7 @@ func (a *App) startDirectoryRead(v *treeDirectoryIntent, e *uiCommandExecution, 
 						after := directoryValue(p, dir)
 						after.Error = err.Error()
 						if failure := a.commitDirectory(e, "directory.metadata.failed", dir, after, func() { p.publishDirectory(next) }); failure != nil {
-							e.fail("publication_failed", failure.Error())
+							e.Fail("publication_failed", failure.Error())
 							return
 						}
 					}
@@ -392,7 +393,7 @@ func (a *App) startDirectoryRead(v *treeDirectoryIntent, e *uiCommandExecution, 
 						}
 					}
 					if failure := a.commitDirectory(e, "directory.metadata.loaded", factDir, after, publish); failure != nil {
-						e.fail("publication_failed", failure.Error())
+						e.Fail("publication_failed", failure.Error())
 						return
 					}
 				}
@@ -403,9 +404,9 @@ func (a *App) startDirectoryRead(v *treeDirectoryIntent, e *uiCommandExecution, 
 		})
 	})
 
-	seq := p.treeJob.seq
-	p.treeJob.onResult = func(error) {
-		if p.treeJob.seq == seq {
+	seq := p.treeJob.Seq
+	p.treeJob.OnResult = func(error) {
+		if p.treeJob.Seq == seq {
 			p.directoryLoading, p.expandAllPending = "", false
 			p.directoryReadFull = false
 		}
@@ -419,15 +420,15 @@ type UIDirectoryRead struct {
 }
 
 func directoryReadState(p *page) *UIDirectoryRead {
-	if !p.treeJob.busy || p.directoryLoading == "" {
+	if !p.treeJob.Busy || p.directoryLoading == "" {
 		return nil
 	}
 	v := &UIDirectoryRead{Path: p.directoryLoading, Kind: "rebuild"}
-	if c := p.treeJob.command; c != nil {
-		if directoryOf(c.execution) == nil {
+	if c := p.treeJob.Command; c != nil {
+		if directoryOf(c.Execution) == nil {
 			return nil // filesView.pending describes the other full-tree owner.
 		}
-		v.RequestID, v.Kind = c.execution.result.RequestID, c.kind
+		v.RequestID, v.Kind = c.Execution.Result.RequestID, c.Kind
 	}
 	return v
 }

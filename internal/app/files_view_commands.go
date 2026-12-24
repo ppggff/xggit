@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strconv"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/filelist"
 	"xggit/internal/gitread"
@@ -103,7 +104,7 @@ type filesViewIntent struct {
 	version    uint64
 }
 
-func filesViewOf(e *uiCommandExecution) *filesViewIntent { return valueOf[filesViewIntent](e) }
+func filesViewOf(e *cmdexec.Execution) *filesViewIntent { return cmdexec.ValueOf[filesViewIntent](e) }
 
 func (v *filesViewIntent) taskGuard(a *App, generation uint64) cmdkernel.Guard {
 	return a.filesViewGuard(v, &generation)
@@ -112,21 +113,21 @@ func (v *filesViewIntent) taskGuard(a *App, generation uint64) cmdkernel.Guard {
 func fileTreeValue(p *page) filelist.Summary { return p.fileOptions.Summary(p.mode == 1) }
 
 func (v *filesViewIntent) matches(p *page) bool {
-	return p.detail.next.mode == nil && !p.detail.next.selected && !p.detailJob.busy && v.comparison == p.comparison && v.mode == p.mode && v.side == p.side && v.scope == p.scope && v.selection == p.selected.revision
+	return p.detail.next.mode == nil && !p.detail.next.selected && !p.detailJob.Busy && v.comparison == p.comparison && v.mode == p.mode && v.side == p.side && v.scope == p.scope && v.selection == p.selected.revision
 }
 
 func (a *App) prepareFilesView(target filesTarget) (*filesViewIntent, error) {
 	if a.closing {
 		return nil, fmt.Errorf("应用正在关闭")
 	}
-	s, p, err := a.commandOwnerPage(uiCommandArgs{Repository: target.Repository, Page: target.Page}, readingPage)
+	s, p, err := a.commandOwnerPage(cmdexec.Args{Repository: target.Repository, Page: target.Page}, readingPage)
 	if err != nil {
 		return nil, err
 	}
 	if s.unavailable != nil {
 		return nil, fmt.Errorf("仓库暂不可用，请重试")
 	}
-	if p.loadingSnapshot || p.restoreUnfinished() || p.detail.next.mode != nil || p.detailJob.busy || p.detail.next.selected {
+	if p.loadingSnapshot || p.restoreUnfinished() || p.detail.next.mode != nil || p.detailJob.Busy || p.detail.next.selected {
 		return nil, fmt.Errorf("请等待读取完成")
 	}
 	if target.ProjectionToken != "" && target.ProjectionToken != fileTreeToken(p) {
@@ -218,7 +219,7 @@ func (a *App) filesViewGuard(v *filesViewIntent, generation *uint64) cmdkernel.G
 	return g
 }
 
-func (a *App) newFilesViewExecution(result UICommandResult, v *filesViewIntent) (*uiCommandExecution, error) {
+func (a *App) newFilesViewExecution(result cmdexec.Result, v *filesViewIntent) (*cmdexec.Execution, error) {
 	var binding *gitread.Binding
 	var err error
 	if v.read {
@@ -233,17 +234,17 @@ func (a *App) newFilesViewExecution(result UICommandResult, v *filesViewIntent) 
 	if err != nil {
 		return nil, err
 	}
-	e := &uiCommandExecution{result: result, kernel: k, intent: v}
+	e := &cmdexec.Execution{Result: result, Kernel: k, Intent: v}
 	k.OnTerminal = func() { v.owner = nil; v.page = nil }
 	return e, nil
 }
 
 // commitFilesView replaces the page's options and then lists the files again.
-func (a *App) commitFilesView(e *uiCommandExecution, v *filesViewIntent, kind string, change filelist.Change, relist func()) error {
+func (a *App) commitFilesView(e *cmdexec.Execution, v *filesViewIntent, kind string, change filelist.Change, relist func()) error {
 	p := v.page
 	current := p.fileOptions
 	next := change.Apply(current)
-	before, after := e.kernel.Result.Target.Clone(), e.kernel.Result.Target.Clone()
+	before, after := e.Kernel.Result.Target.Clone(), e.Kernel.Result.Target.Clone()
 	from, to := current.Summary(p.mode == 1), next.Summary(p.mode == 1)
 	fileTreeFact.Set(&before, &from)
 	fileTreeFact.Set(&after, &to)
@@ -255,9 +256,9 @@ func (a *App) commitFilesView(e *uiCommandExecution, v *filesViewIntent, kind st
 	facts := []cmdkernel.Effect{{Kind: kind, Before: before, After: after}}
 	var err error
 	if task := a.commands.activeTask; task != nil {
-		err = task.kernel.Commit(a.filesViewGuard(v, &p.treeJob.seq), facts, swap)
+		err = task.Kernel.Commit(a.filesViewGuard(v, &p.treeJob.Seq), facts, swap)
 	} else {
-		err = e.kernel.Commit(a.filesViewGuard(v, nil), facts, swap)
+		err = e.Kernel.Commit(a.filesViewGuard(v, nil), facts, swap)
 	}
 	if err == nil {
 		rememberDetail(p)
@@ -273,14 +274,14 @@ func (p *page) relistFiles() {
 	}
 }
 
-func (a *App) applyFilesView(e *uiCommandExecution) error {
+func (a *App) applyFilesView(e *cmdexec.Execution) error {
 	v := filesViewOf(e)
 	p := v.page
 	if !v.guard.Matches(a.filesViewGuard(v, nil)) {
 		return fmt.Errorf("历史目标已失效")
 	}
 	a.cancelKeyboardTransfer()
-	if e.result.CommandID == "files.sort" {
+	if e.Result.CommandID == "files.sort" {
 		before := p.fileOptions
 		return a.commitFilesView(e, v, "files.view.applied", v.change, func() {
 			if p.fileOptions != before {
@@ -289,12 +290,12 @@ func (a *App) applyFilesView(e *uiCommandExecution) error {
 			}
 		})
 	}
-	if e.result.CommandID == "files.filter" {
+	if e.Result.CommandID == "files.filter" {
 		if v.change.Apply(p.fileOptions).Filter() == "" {
-			if p.treeJob.busy {
+			if p.treeJob.Busy {
 				p.directoryReadPaused = true
 			}
-			p.treeJob.stop()
+			p.treeJob.Stop()
 			p.filesViewVersion++
 			p.directoryLoading = ""
 			p.expandAllPending = false
@@ -313,7 +314,7 @@ func (a *App) applyFilesView(e *uiCommandExecution) error {
 		}
 		v.change = rest
 	}
-	p.treeJob.stop()
+	p.treeJob.Stop()
 	p.directoryReadPaused = false
 	p.filesViewVersion++
 	v.version = p.filesViewVersion
@@ -338,14 +339,14 @@ func (a *App) applyFilesView(e *uiCommandExecution) error {
 				next := p.directory.copy()
 				next.full, next.fullLoaded = files, true
 				if err := a.commitFilesView(e, v, "files.view.applied", v.change, func() { p.publishDirectory(next) }); err != nil {
-					e.fail("publication_failed", err.Error())
+					e.Fail("publication_failed", err.Error())
 				}
 			}, nil
 		})
 	})
-	seq := p.treeJob.seq
-	p.treeJob.onResult = func(error) {
-		if p.treeJob.seq == seq {
+	seq := p.treeJob.Seq
+	p.treeJob.OnResult = func(error) {
+		if p.treeJob.Seq == seq {
 			p.directoryLoading = ""
 			p.directoryReadFull = false
 		}
@@ -372,23 +373,23 @@ func (a *App) filesViewState(p *page) *UIFilesViewState {
 		return nil
 	}
 	v := fileTreeValue(p)
-	out := &UIFilesViewState{Order: v.Order, View: v.View, PartialList: p.fileListPartial, StatisticsLoading: p.statsJob.busy}
+	out := &UIFilesViewState{Order: v.Order, View: v.View, PartialList: p.fileListPartial, StatisticsLoading: p.statsJob.Busy}
 	if p.mode == 1 && p.directory != nil && p.directory.comparison == p.comparison {
 		out.StatisticsError = p.directory.statisticsError
 	} else if p.directory == nil && (p.mode == 1 || len(p.files) > 0) {
 		out.StatisticsError = p.fileStatisticsError
 	}
-	if p.treeJob.busy {
+	if p.treeJob.Busy {
 		for i := len(a.commands.order) - 1; i >= 0; i-- {
 			e := a.commands.executions[a.commands.order[i]]
-			if e == nil || !e.kernel.Running() {
+			if e == nil || !e.Kernel.Running() {
 				continue
 			}
 			if v := filesViewOf(e); v == nil || v.page != p || !v.read || !v.matches(p) {
 				continue
 			}
-			t := fileTreeFact.In(e.kernel.Result.Target)
-			out.Pending = &UIFilesViewPending{RequestID: e.result.RequestID, Scope: t.Scope, Layout: t.Layout}
+			t := fileTreeFact.In(e.Kernel.Result.Target)
+			out.Pending = &UIFilesViewPending{RequestID: e.Result.RequestID, Scope: t.Scope, Layout: t.Layout}
 			break
 		}
 	}

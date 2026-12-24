@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+	"xggit/internal/cmdexec"
 )
 
 func TestMergeStatsPublicationKeepsFileSelectionAndRejectsSupersededTarget(t *testing.T) {
@@ -39,20 +40,20 @@ func TestMergeStatsPublicationKeepsFileSelectionAndRejectsSupersededTarget(t *te
 	git("switch", "-q", "main")
 	git("commit", "--allow-empty", "-qm", "mainline")
 	git("merge", "-q", "--no-ff", "-m", "merge", "other")
-	readRun(t, a, wait, "repo.open", uiCommandArgs{Path: dir})
+	readRun(t, a, wait, "repo.open", cmdexec.Args{Path: dir})
 	s := a.current()
 	p := s.current()
 	t.Cleanup(s.stop)
 	merge := s.repo.Head
 	ordinary := p.commits[0].Parents[0]
-	selectID := func(id string) UICommandResult {
-		return a.ExecuteUICommand(a.pageExportRequest("history.select", uiCommandArgs{Page: p.id, Mode: "replace", Commits: []string{id}, Cursor: id}))
+	selectID := func(id string) cmdexec.Result {
+		return a.ExecuteUICommand(a.pageExportRequest("history.select", cmdexec.Args{Page: p.id, Mode: "replace", Commits: []string{id}, Cursor: id}))
 	}
 	wait(selectID(ordinary))
 	queue := fileSelectionQueue(a)
 	r := selectID(merge)
 	fileSelectionApply(t, queue)
-	if !p.statsJob.busy || p.detail.next.selected || !a.filesViewState(p).PartialList || len(p.files) != 1 || p.currentPath != "file0000" || !p.hasDiff() {
+	if !p.statsJob.Busy || p.detail.next.selected || !a.filesViewState(p).PartialList || len(p.files) != 1 || p.currentPath != "file0000" || !p.hasDiff() {
 		t.Fatal("first file was not independently readable", p.currentPath, len(p.files))
 	}
 	body := p.body
@@ -61,15 +62,15 @@ func TestMergeStatsPublicationKeepsFileSelectionAndRejectsSupersededTarget(t *te
 	if p.body != body || p.bodyDocumentVersion != version || p.fileListPartial {
 		t.Fatal("full list replaced the displayed document or stayed partial")
 	}
-	if !p.statsJob.busy || p.detailJob.busy || p.detail.next.selected || len(p.files) != added+1 || !a.filesViewState(p).StatisticsLoading {
-		t.Fatal("file list was not usable ahead of statistics", p.statsJob.result)
+	if !p.statsJob.Busy || p.detailJob.Busy || p.detail.next.selected || len(p.files) != added+1 || !a.filesViewState(p).StatisticsLoading {
+		t.Fatal("file list was not usable ahead of statistics", p.statsJob.Result)
 	}
 	other := p.files[len(p.files)/2].Path
-	file := a.ExecuteUICommand(a.pageExportRequest("file.select", uiCommandArgs{Page: p.id, Path: other}))
+	file := a.ExecuteUICommand(a.pageExportRequest("file.select", cmdexec.Args{Page: p.id, Path: other}))
 	if file.Status != "accepted" {
 		t.Fatal("early file selection rejected", file.Error)
 	}
-	for p.statsJob.busy || p.fileJob.busy {
+	for p.statsJob.Busy || p.fileJob.Busy {
 		fileSelectionApply(t, queue)
 	}
 	done, _ := a.UICommandResult(r.RequestID)
@@ -80,15 +81,15 @@ func TestMergeStatsPublicationKeepsFileSelectionAndRejectsSupersededTarget(t *te
 	// Invalidate the comparison, cancel after the first readable file, and drain the late list.
 	git("config", "diff.algorithm", "patience")
 	selectID(ordinary)
-	for p.detailJob.busy {
+	for p.detailJob.Busy {
 		fileSelectionApply(t, queue)
 	}
 	old := selectID(merge)
 	fileSelectionApply(t, queue)
-	if !p.statsJob.busy {
+	if !p.statsJob.Busy {
 		t.Fatal("expected fresh counts")
 	}
-	canceled := a.ExecuteUICommand(a.pageExportRequest("page.cancel", uiCommandArgs{Page: p.id}))
+	canceled := a.ExecuteUICommand(a.pageExportRequest("page.cancel", cmdexec.Args{Page: p.id}))
 	if canceled.Error != nil {
 		t.Fatal(canceled.Error)
 	}
@@ -102,7 +103,7 @@ func TestMergeStatsPublicationKeepsFileSelectionAndRejectsSupersededTarget(t *te
 	old = selectID(merge)
 	fileSelectionApply(t, queue)
 	fileSelectionApply(t, queue)
-	if !p.statsJob.busy || p.fileListPartial {
+	if !p.statsJob.Busy || p.fileListPartial {
 		t.Fatal("expected pending totals on the complete list")
 	}
 	newer := selectID(ordinary)

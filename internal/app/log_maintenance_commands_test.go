@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/diagnostic"
 )
@@ -48,7 +49,7 @@ func diagnosticMaintenanceFixture(t *testing.T) (*App, *diagnostic.Store, chan f
 	return a, s, q, dir
 }
 
-func settleDiagnosticMaintenance(t *testing.T, a *App, q chan func(), request string) UICommandResult {
+func settleDiagnosticMaintenance(t *testing.T, a *App, q chan func(), request string) cmdexec.Result {
 	t.Helper()
 	for i := 0; i < 3; i++ {
 		r, found := a.UICommandResult(request)
@@ -61,7 +62,7 @@ func settleDiagnosticMaintenance(t *testing.T, a *App, q chan func(), request st
 		awaitDiagnosticOwner(t, q)()
 	}
 	t.Fatal("maintenance did not settle")
-	return UICommandResult{}
+	return cmdexec.Result{}
 }
 
 func TestDiagnosticMaintenanceAllCommitsRealEffectsAndKeepsOtherState(t *testing.T) {
@@ -74,7 +75,7 @@ func TestDiagnosticMaintenanceAllCommitsRealEffectsAndKeepsOtherState(t *testing
 	detailEpoch := a.diagnostic.detailEpoch
 	prefs, _ := json.Marshal(a.prefs)
 	r := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.clean", `{"mode":"all"}`))
-	if r.Status != "accepted" || a.diagnostic.job.binding != nil {
+	if r.Status != "accepted" || a.diagnostic.job.Binding != nil {
 		t.Fatal(r.Status, r.Error)
 	}
 	callback := awaitDiagnosticOwner(t, q)
@@ -123,7 +124,7 @@ func TestDiagnosticMaintenanceAllCommitsRealEffectsAndKeepsOtherState(t *testing
 	}
 }
 
-func mustUICommandResult(t *testing.T, a *App, id string) UICommandResult {
+func mustUICommandResult(t *testing.T, a *App, id string) cmdexec.Result {
 	t.Helper()
 	r, ok := a.UICommandResult(id)
 	if !ok {
@@ -332,11 +333,11 @@ func TestDiagnosticMaintenanceCancellationAfterCommitKeepsFactsAndRejectsLateRea
 
 func TestDiagnosticMaintenanceMissingContractAndStaleProjectionFail(t *testing.T) {
 	a, _, _, _ := diagnosticMaintenanceFixture(t)
-	if err := a.applyAuxiliary(&uiCommandExecution{result: UICommandResult{CommandID: "diagnostics.clean"}}); err == nil {
+	if err := a.applyAuxiliary(&cmdexec.Execution{Result: cmdexec.Result{CommandID: "diagnostics.clean"}}); err == nil {
 		t.Fatal("missing formal maintenance accepted")
 	}
 
-	if got := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.clean", `{"mode":"all","projectionToken":"old-console"}`)); got.Status != "rejected" || a.diagnostic.job.busy {
+	if got := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.clean", `{"mode":"all","projectionToken":"old-console"}`)); got.Status != "rejected" || a.diagnostic.job.Busy {
 		t.Fatal("stale console admitted IO")
 	}
 }

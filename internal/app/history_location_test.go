@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 	"xggit/internal/workspacenav"
@@ -23,8 +24,8 @@ func locationFixture(t *testing.T) (*App, *page, chan func()) {
 	p.historyIndex = nil
 	return a, p, q
 }
-func runLocation(a *App, p *page, target string) UICommandResult {
-	return a.ExecuteUICommand(a.pageCommandRequest("history.locate", string(commandArguments(uiCommandArgs{Repository: p.repo.Identity(), Page: p.id, Worktree: p.repo.Path, Target: target}))))
+func runLocation(a *App, p *page, target string) cmdexec.Result {
+	return a.ExecuteUICommand(a.pageCommandRequest("history.locate", string(cmdexec.EncodeArgs(cmdexec.Args{Repository: p.repo.Identity(), Page: p.id, Worktree: p.repo.Path, Target: target}))))
 }
 
 func TestHistoryLocationLoadedReferencesPreserveWindowAndVisitKind(t *testing.T) {
@@ -88,11 +89,11 @@ func TestHistoryLocationFreezesAcceptedRefAndBindingInBackground(t *testing.T) {
 	if r.Status != "accepted" || len(r.Receipts) != 0 {
 		t.Fatal(r)
 	}
-	binding := a.commands.executions[r.RequestID].kernel.Binding.Info()
+	binding := a.commands.executions[r.RequestID].Kernel.Binding.Info()
 	git(head) // The live ref moves after acceptance; this execution keeps parent.
 	other := newPage(p.repo, "other", "compare")
 	s.pages.Append(other)
-	a.invokeCommand("page.activate", "test", uiCommandArgs{Page: s.pages.At(1).id})
+	a.invokeCommand("page.activate", "test", cmdexec.Args{Page: s.pages.At(1).id})
 	a.prefs.GitExecutable = "/missing/new-git"
 	got := finishHistorySelection(t, a, q, r)
 	if got.Status != "completed" || p.commit.OID != parent || s.current() != other {
@@ -109,12 +110,12 @@ func TestHistoryLocationPureAdmissionAndExplicitBackgroundOwner(t *testing.T) {
 	a, p, q := locationFixture(t)
 	count := len(a.commands.executions)
 	token := a.UIState().Token
-	for _, args := range []uiCommandArgs{
+	for _, args := range []cmdexec.Args{
 		{Target: "refs/heads/location", Revision: p.commits[0].OID},
 		{Target: "refs/heads/location", Worktree: p.repo.Path + "/changed"},
 		{Target: "refs/tags/blob-tag"}, {Target: "HEAD", Page: "closed"}, {Target: "\x00"},
 	} {
-		r := a.ExecuteUICommand(a.pageCommandRequest("history.locate", string(commandArguments(args))))
+		r := a.ExecuteUICommand(a.pageCommandRequest("history.locate", string(cmdexec.EncodeArgs(args))))
 		if r.Status != "rejected" || len(a.commands.executions) != count || a.UIState().Token != token {
 			t.Fatal(r)
 		}
@@ -145,9 +146,9 @@ func TestHistoryLocationSidebarAndPaletteAreSingleExecutions(t *testing.T) {
 				t.Fatal("missing sidebar fixture")
 			}
 			count := len(a.actions.Snapshot())
-			var result UICommandResult
+			var result cmdexec.Result
 			if entry == "sidebar" {
-				result = a.ExecuteUICommand(a.pageCommandRequest("sidebar.navigate", string(commandArguments(uiCommandArgs{Direction: "activate", Target: sidebarRowKey(row)}))))
+				result = a.ExecuteUICommand(a.pageCommandRequest("sidebar.navigate", string(cmdexec.EncodeArgs(cmdexec.Args{Direction: "activate", Target: sidebarRowKey(row)}))))
 				if s.current().sidebar.Cursor() != sidebarRowKey(row) || result.Receipts[0].Effects[0].Kind != "sidebar.cursor.applied" {
 					t.Fatal(result)
 				}
@@ -159,7 +160,7 @@ func TestHistoryLocationSidebarAndPaletteAreSingleExecutions(t *testing.T) {
 				}
 				record := a.actions.Snapshot()[count]
 				result, _ = a.UICommandResult(record.Command.RequestID)
-				var args uiCommandArgs
+				var args cmdexec.Args
 				json.Unmarshal(record.Command.Arguments, &args)
 				if record.Command.ID != "history.locate" || args.Repository == "" || args.Page != p.id || args.Revision != s.refs[0].OID {
 					t.Fatal("pointer-only candidate", record.Command)
@@ -198,14 +199,14 @@ func TestPageOpenLocationAfterNavigationRoundTrip(t *testing.T) {
 		t.Run(route, func(t *testing.T) {
 			a, origin, queue := locationFixture(t)
 			s := a.current()
-			wait := func(r UICommandResult) UICommandResult { return finishHistorySelection(t, a, queue, r) }
-			var away, back uiCommandArgs
+			wait := func(r cmdexec.Result) cmdexec.Result { return finishHistorySelection(t, a, queue, r) }
+			var away, back cmdexec.Args
 			if route == "page.activate" {
-				readRun(t, a, wait, "todo.open", uiCommandArgs{})
-				away, back = uiCommandArgs{Page: s.current().id}, uiCommandArgs{Page: origin.id}
+				readRun(t, a, wait, "todo.open", cmdexec.Args{})
+				away, back = cmdexec.Args{Page: s.current().id}, cmdexec.Args{Page: origin.id}
 			} else {
 				other := openOtherNavigationRepo(t, a, wait)
-				away, back = uiCommandArgs{Repository: other.repo.Identity()}, uiCommandArgs{Repository: origin.repo.Identity()}
+				away, back = cmdexec.Args{Repository: other.repo.Identity()}, cmdexec.Args{Repository: origin.repo.Identity()}
 			}
 			readRun(t, a, wait, route, back)
 			count := s.pages.Len()
@@ -274,7 +275,7 @@ func TestHistoryLocationOutsideFilterSupersessionAndRestore(t *testing.T) {
 	before := slices.Clone(b.prefs.NavigatorRecent)
 	b.readRestoredPage(owner, target)
 	deadline := time.After(10 * time.Second)
-	for target.historyJob.busy || target.detailJob.busy || target.fileJob.busy {
+	for target.historyJob.Busy || target.detailJob.Busy || target.fileJob.Busy {
 		select {
 		case fn := <-queue:
 			fn()
@@ -293,7 +294,7 @@ func TestHistoryLocationOutsideFilterSupersessionAndRestore(t *testing.T) {
 
 func TestHistoryLocationFormLeavesReferenceCASOptional(t *testing.T) {
 	a, p, q := locationFixture(t)
-	openTestPanel(t, a, "commands.open", uiCommandArgs{Target: "history.locate"})
+	openTestPanel(t, a, "commands.open", cmdexec.Args{Target: "history.locate"})
 	panel := &a.commands.panel
 	if panel.values["revision"] != "" || panel.values["worktree"] != p.repo.Path {
 		t.Fatal("wrong location defaults", panel.values)

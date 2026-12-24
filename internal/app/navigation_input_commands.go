@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"slices"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 )
 
@@ -49,18 +50,18 @@ func (a *App) navigatorToken() string {
 		IDs             []string
 	}{n.query, n.category, ids}))
 }
-func navigatorActivation(v navCandidate) (string, uiCommandArgs) {
+func navigatorActivation(v navCandidate) (string, cmdexec.Args) {
 	id, args := navigatorCommand(v)
 	if v.Kind == "command" {
 		if sequenceCommandID(id) {
-			return "commands.open", uiCommandArgs{Target: id}
+			return "commands.open", cmdexec.Args{Target: id}
 		}
 		if id == "commands.open" || id == "settings.open" {
 			return id, args
 		}
 		d, ok := findCommand(id)
 		if id == "ui.state" || ok && commandNeedsForm(d) && id != "commands.library.open" && id != "page.cancel" && id != "repo.close" && id != "page.close" && id != "page.refresh" && id != "page.query.retry" && v.Command != "search-history" && v.Command != "search-code" {
-			return "commands.open", uiCommandArgs{Target: id}
+			return "commands.open", cmdexec.Args{Target: id}
 		}
 	}
 	return id, args
@@ -72,7 +73,7 @@ func (a *App) navigatorUIState() UINavigatorState {
 	if a.palette {
 		for _, m := range n.results {
 			id, args := navigatorActivation(m.Item)
-			v.Candidates = append(v.Candidates, UINavigatorCandidate{m.Item.ID, m.Item.Kind, m.Item.Title, m.Item.Disabled, UICommandRequest{Version: UICommandSchema, ID: id, Arguments: commandArguments(args), Source: "palette"}})
+			v.Candidates = append(v.Candidates, UINavigatorCandidate{m.Item.ID, m.Item.Kind, m.Item.Title, m.Item.Disabled, UICommandRequest{Version: UICommandSchema, ID: id, Arguments: cmdexec.EncodeArgs(args), Source: "palette"}})
 		}
 	}
 	return v
@@ -89,7 +90,7 @@ func navigatorEffectiveSelection(n *navigatorState) string {
 func navAux(n *navigatorState, open bool) *auxiliarySummary {
 	return &auxiliarySummary{Panel: "navigator", Visible: open, Key: cmdkernel.Key(struct{ Query, Category string }{n.query, n.category}), Category: navigatorCategoryID(n.category), Selected: n.selectedID, Count: len(n.results), FocusRequested: n.focus}
 }
-func (a *App) resolveNavigatorInput(id string, args uiCommandArgs) (*auxiliaryIntent, error) {
+func (a *App) resolveNavigatorInput(id string, args cmdexec.Args) (*auxiliaryIntent, error) {
 	n := &a.navigator
 	if id != "navigation.open" && !a.palette {
 		return nil, fmt.Errorf("请先打开快速跳转")

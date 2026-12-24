@@ -41,7 +41,7 @@ func (f readingFence) current(a *App, s *session, p *page) bool {
 
 func (a *App) canActivateDestination(v *readLifecycleIntent) bool {
 	s := v.owner
-	return v.activate && v.fence.current(a, s, v.focus) && s.locateJob.seq == v.focusLocate && s.workJob.seq == v.focusWork && s.recentJob.seq == v.focusRecent
+	return v.activate && v.fence.current(a, s, v.focus) && s.locateJob.Seq == v.focusLocate && s.workJob.Seq == v.focusWork && s.recentJob.Seq == v.focusRecent
 }
 
 // Authorization and picker lifetime are additional constraints. Neither may

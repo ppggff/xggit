@@ -9,6 +9,7 @@ import (
 
 	"xggit/internal/appexec"
 	"xggit/internal/buildinfo"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/diagnostic"
 	"xggit/internal/operation"
@@ -66,8 +67,8 @@ type restartIntent struct {
 	plan                    appexec.Plan
 	token, beforeKey, stage string
 	generation              uint64
-	root                    *uiCommandExecution
-	task                    *uiCommandTask
+	root                    *cmdexec.Execution
+	task                    *cmdexec.Task
 	off                     func()
 	timer                   *time.Timer
 	finishTrace             func(string, int)
@@ -94,14 +95,14 @@ func (a *App) restartProjectionToken() string {
 		Workspace, Store, Authority                string
 		Generation                                 uint64
 		Pending, Blocked, Closing, Health, Install bool
-	}{fmt.Sprintf("%p", a.resume), fmt.Sprintf("%p", store), fmt.Sprintf("%p", a.restarts.authority), a.restarts.generation, a.restartPending(), blocked, a.closing, a.updateUIState().HealthChecking, a.updates.installing && a.updates.job.busy})
+	}{fmt.Sprintf("%p", a.resume), fmt.Sprintf("%p", store), fmt.Sprintf("%p", a.restarts.authority), a.restarts.generation, a.restartPending(), blocked, a.closing, a.updateUIState().HealthChecking, a.updates.installing && a.updates.job.Busy})
 }
 func (a *App) restartUIState() UIRestartState {
 	value := UIRestartState{Token: a.restartProjectionToken(), Pending: a.restartPending(), Unavailable: a.restarts.unavailable}
 	if v := a.restarts.current; v != nil {
 		value.Phase = v.stage
 		if v.root != nil {
-			value.RequestID = v.root.result.RequestID
+			value.RequestID = v.root.Result.RequestID
 		}
 	}
 	return value
@@ -119,7 +120,7 @@ func (a *App) restartDisabled() string {
 	if a.updateUIState().HealthChecking {
 		return a.tr("请等待更新健康确认结束")
 	}
-	if a.updates.installing && a.updates.job.busy {
+	if a.updates.installing && a.updates.job.Busy {
 		return a.tr("请等待安装结束，或先取消下载")
 	}
 	if a.resume == nil || a.resume.blocked || a.resume.store == nil {
@@ -136,7 +137,7 @@ func (a *App) restartDisabled() string {
 	}
 	return ""
 }
-func (a *App) resolveRestart(args uiCommandArgs) (*auxiliaryIntent, error) {
+func (a *App) resolveRestart(args cmdexec.Args) (*auxiliaryIntent, error) {
 	if reason := a.restartDisabled(); reason != "" {
 		return nil, fmt.Errorf("%s", reason)
 	}
@@ -195,7 +196,7 @@ func (a *App) restartIntentCurrent(v *restartIntent) bool {
 	if v.stage == "" {
 		return !a.closing && !a.restartPending() && a.restarts.generation+1 == v.generation && a.restartProjectionToken() == v.beforeKey
 	}
-	return a.restarts.current == v && a.restarts.generation == v.generation && v.root != nil && v.root.kernel.Running()
+	return a.restarts.current == v && a.restarts.generation == v.generation && v.root != nil && v.root.Kernel.Running()
 }
 func (a *App) restartTaskGuard(v *restartIntent) cmdkernel.Guard {
 	if !a.restartIntentCurrent(v) || v.task == nil {
@@ -208,10 +209,10 @@ func (a *App) publishRestartFact(v *restartIntent, kind string, next restartSumm
 		return fmt.Errorf("原重启执行已失效")
 	}
 	before := v.fact
-	return v.task.kernel.Commit(a.restartTaskGuard(v), []cmdkernel.Effect{{Kind: kind, Before: cmdkernel.Target{Facts: cmdkernel.Facts{restartFact.Of(&before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{restartFact.Of(&next)}}}}, func() cmdkernel.StateToken { v.fact = next; v.root.result.Data = next; return a.uiStateToken() })
+	return v.task.Kernel.Commit(a.restartTaskGuard(v), []cmdkernel.Effect{{Kind: kind, Before: cmdkernel.Target{Facts: cmdkernel.Facts{restartFact.Of(&before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{restartFact.Of(&next)}}}}, func() cmdkernel.StateToken { v.fact = next; v.root.Result.Data = next; return a.uiStateToken() })
 }
-func (a *App) applyRestart(e *uiCommandExecution, v *restartIntent) error {
-	if e == nil || e.kernel == nil || !e.kernel.CheckContext() || e.result.CommandID != "app.restart" || a.commands.active != e || !a.restartIntentCurrent(v) || v.stage != "" {
+func (a *App) applyRestart(e *cmdexec.Execution, v *restartIntent) error {
+	if e == nil || e.Kernel == nil || !e.Kernel.CheckContext() || e.Result.CommandID != "app.restart" || a.commands.active != e || !a.restartIntentCurrent(v) || v.stage != "" {
 		return fmt.Errorf("缺少有效的正式重启合同")
 	}
 	v.root = e
@@ -219,16 +220,16 @@ func (a *App) applyRestart(e *uiCommandExecution, v *restartIntent) error {
 	a.restarts.generation = v.generation
 	a.restarts.current = v
 	guard := cmdkernel.Guard{Requests: []cmdkernel.RequestFence{{Lane: "restart:" + a.commandRun(), Generation: v.generation}}}
-	task, err := e.kernel.BeginTask("restart", guard, true)
+	task, err := e.Kernel.BeginTask("restart", guard, true)
 	if err != nil {
 		return err
 	}
-	ctx, finish := diagnostic.Default.Begin(diagnostic.WithAction(e.kernel.Ctx, e.result.ActionID), "", "app", "restart")
+	ctx, finish := diagnostic.Default.Begin(diagnostic.WithAction(e.Kernel.Ctx, e.Result.ActionID), "", "app", "restart")
 	v.finishTrace = finish
 	run, trace := diagnostic.Identity(ctx)
-	index := len(e.result.Tasks)
-	e.result.Tasks = append(e.result.Tasks, UICommandTaskState{ExecutionID: e.result.RequestID, ExecutionTaskID: task.State.ID, Kind: "restart", Location: v.fact.Executable, Run: run, ID: trace, Generation: v.generation, Status: "running"})
-	v.task = &uiCommandTask{execution: e, kernel: task, index: index, kind: "restart", generation: v.generation}
+	index := len(e.Result.Tasks)
+	e.Result.Tasks = append(e.Result.Tasks, cmdexec.TaskState{ExecutionID: e.Result.RequestID, ExecutionTaskID: task.State.ID, Kind: "restart", Location: v.fact.Executable, Run: run, ID: trace, Generation: v.generation, Status: "running"})
+	v.task = &cmdexec.Task{Execution: e, Kernel: task, Index: index, Kind: "restart", Generation: v.generation}
 	a.observeCommandTask(e, task.State.ID, "restart", run, trace)
 	fail := func(err error) error { a.settleRestart(v, "restart_prepare_failed", err); return err }
 	requests := 0
@@ -337,9 +338,9 @@ func (a *App) beginRestartShutdown() {
 		}
 	}
 }
-func (a *App) restartSurvivesShutdown(e *uiCommandExecution) bool {
+func (a *App) restartSurvivesShutdown(e *cmdexec.Execution) bool {
 	v := a.restarts.current
-	return a.closing && v != nil && v.root == e && a.restartIntentCurrent(v) && (v.stage == "closing" || v.stage == "closed") && v.fact.CloseSaved && v.fact.QuitRequested && v.task != nil && !v.task.done
+	return a.closing && v != nil && v.root == e && a.restartIntentCurrent(v) && (v.stage == "closing" || v.stage == "closed") && v.fact.CloseSaved && v.fact.QuitRequested && v.task != nil && !v.task.Done
 }
 func (a *App) recordRestartWorkspaceRelease() {
 	if v := a.restarts.current; v != nil {
@@ -360,7 +361,7 @@ func (a *App) finishRestartAtQuit(v *restartIntent) {
 	if v == nil || a.restarts.current != v {
 		return
 	}
-	if v.root == nil || !v.root.kernel.CheckContext() {
+	if v.root == nil || !v.root.Kernel.CheckContext() {
 		return
 	}
 	if !a.restartSurvivesShutdown(v.root) || v.stage != "closed" || !v.fact.WorkspaceReleased {
@@ -373,7 +374,7 @@ func (a *App) finishRestartAtQuit(v *restartIntent) {
 		a.settleRestart(v, "", nil)
 		return
 	}
-	result, err := v.authority.service.Launch(v.root.kernel.Ctx, v.plan)
+	result, err := v.authority.service.Launch(v.root.Kernel.Ctx, v.plan)
 	if result.Started && result.ProcessID > 1 {
 		next := v.fact
 		next.ProcessStarted = true
@@ -398,7 +399,7 @@ func (a *App) settleRestart(v *restartIntent, code string, err error) {
 		if errors.Is(err, context.Canceled) {
 			result, statusCode = "canceled", -1
 		} else {
-			root.fail(code, err.Error())
+			root.Fail(code, err.Error())
 			result, statusCode = "error", 1
 		}
 		if !a.closing {
@@ -409,9 +410,9 @@ func (a *App) settleRestart(v *restartIntent, code string, err error) {
 		finish(result, statusCode)
 	}
 	if task != nil {
-		task.finish(result)
+		task.Finish(result)
 	} else {
-		root.kernel.FinishBody(err)
+		root.Kernel.FinishBody(err)
 	}
 }
 func (a *App) releaseRestart(v *restartIntent) {

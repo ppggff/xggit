@@ -90,7 +90,7 @@ func (a *App) maintainDesktopHeap() {
 	}
 	metrics.Read(samples[:])
 	heap := samples[1].Value.Uint64() + samples[2].Value.Uint64() + samples[3].Value.Uint64()
-	busy := !open && (a.openJob.busy || len(a.openQueue) != 0 || a.commands.active != nil || a.externalCommandPending())
+	busy := !open && (a.openJob.Busy || len(a.openQueue) != 0 || a.commands.active != nil || a.externalCommandPending())
 	percent, reclaim := h.plan(time.Now(), open, busy, samples[0].Value.Uint64(), heap)
 	if percent != 0 {
 		debug.SetGCPercent(percent)

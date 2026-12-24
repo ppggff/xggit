@@ -6,10 +6,10 @@ import (
 	"path"
 	"slices"
 	"strings"
-	"xggit/internal/searchread"
-
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
+	"xggit/internal/searchread"
 )
 
 func safeRecentPath(p string) bool {
@@ -75,14 +75,14 @@ func recentTypedRebuildReason(v navVisit) string {
 	return ""
 }
 
-func (a *App) rebuildRecentTypedPage(e *uiCommandExecution, s *session, v navVisit) {
+func (a *App) rebuildRecentTypedPage(e *cmdexec.Execution, s *session, v navVisit) {
 	// Capture immutable target metadata before scheduling, independently of prefs.
 	v.PageTarget = clonePageTarget(v.PageTarget)
 	originalID := recentPageID(v)
 	cancelResultOpen(s)
-	a.openJob.stop()
-	s.locateJob.stop()
-	s.workJob.stop()
+	a.openJob.Stop()
+	s.locateJob.Stop()
+	s.workJob.Stop()
 	origin, r := s.current(), s.repo
 	historyPolicy := a.recentHistoryPolicy()
 	a.taskRepo(&s.recentJob, r, "open-recent-"+v.PageKind, func(ctx context.Context) (func(), error) {
@@ -108,7 +108,7 @@ func (a *App) rebuildRecentTypedPage(e *uiCommandExecution, s *session, v navVis
 		}
 		return func() {
 			if _, err := a.recentPageVisit(s, originalID); err != nil || !a.readingStillCurrent(lifecycleOf(e)) {
-				s.recentJob.result = "canceled"
+				s.recentJob.Result = "canceled"
 				return
 			}
 			if p := recentPageMatch(s, v); p != nil {
@@ -122,8 +122,8 @@ func (a *App) rebuildRecentTypedPage(e *uiCommandExecution, s *session, v navVis
 			}
 			// Reject any reader/default that cannot preserve the captured semantic target.
 			if !v.readingKey().matches(p) {
-				s.recentJob.result = "failed"
-				s.recentJob.err = a.tr("页面目标已变化，请重新选择")
+				s.recentJob.Result = "failed"
+				s.recentJob.Err = a.tr("页面目标已变化，请重新选择")
 				return
 			}
 			// Prepare the initial selection on the private candidate. Rebuilding
@@ -139,8 +139,8 @@ func (a *App) rebuildRecentTypedPage(e *uiCommandExecution, s *session, v navVis
 			}
 			opening, err := a.preparePageOpen(s, origin, pageOpenPlan{destination: p, create: true, activate: true})
 			if err != nil {
-				if e.kernel.Result.Error == nil {
-					e.fail("invalid_target", err.Error())
+				if e.Kernel.Result.Error == nil {
+					e.Fail("invalid_target", err.Error())
 				}
 				return
 			}

@@ -10,16 +10,16 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"xggit/internal/previewexec"
-
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+	"xggit/internal/previewexec"
 )
 
-func gitSettingQueue(t *testing.T, a *App) (chan func(), func(string) UICommandResult) {
+func gitSettingQueue(t *testing.T, a *App) (chan func(), func(string) cmdexec.Result) {
 	t.Helper()
 	queue := make(chan func(), 100)
 	a.uiPost = func(fn func()) { queue <- fn }
-	wait := func(id string) UICommandResult {
+	wait := func(id string) cmdexec.Result {
 		deadline := time.After(10 * time.Second)
 		for {
 			result, ok := a.UICommandResult(id)
@@ -56,7 +56,7 @@ func TestGitConfigureValidatesBeforeCommitAndKeepsFailedDraft(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	_, wait := gitSettingQueue(t, a)
 	wrapper := appGitWrapper(t)
-	result := a.ExecuteUICommand(a.pageCommandRequest("git.configure", string(commandArguments(uiCommandArgs{Executable: uiText(wrapper)}))))
+	result := a.ExecuteUICommand(a.pageCommandRequest("git.configure", string(cmdexec.EncodeArgs(cmdexec.Args{Executable: cmdexec.Text(wrapper)}))))
 	if result.Status != "accepted" || a.prefs.GitExecutable != "" {
 		t.Fatal(result)
 	}
@@ -104,7 +104,7 @@ func TestGitConfigurationWriteFailureAndStaleCancellation(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	queue, wait := gitSettingQueue(t, a)
 	wrapper := appGitWrapper(t)
-	result := a.ExecuteUICommand(a.pageCommandRequest("git.configure", string(commandArguments(uiCommandArgs{Executable: uiText(wrapper)}))))
+	result := a.ExecuteUICommand(a.pageCommandRequest("git.configure", string(cmdexec.EncodeArgs(cmdexec.Args{Executable: cmdexec.Text(wrapper)}))))
 	fn := <-queue
 	// Force atomic replacement to fail after a successful probe.
 	if err := os.Mkdir(prefPath(), 0700); err != nil {
@@ -119,9 +119,9 @@ func TestGitConfigurationWriteFailureAndStaleCancellation(t *testing.T) {
 		t.Fatal("save failure lost actual probe in operation record", record.Status)
 	}
 	os.Remove(prefPath())
-	result = a.ExecuteUICommand(a.pageCommandRequest("git.configure", string(commandArguments(uiCommandArgs{Executable: uiText(wrapper)}))))
+	result = a.ExecuteUICommand(a.pageCommandRequest("git.configure", string(cmdexec.EncodeArgs(cmdexec.Args{Executable: cmdexec.Text(wrapper)}))))
 	fn = <-queue
-	a.git.job.stop()
+	a.git.job.Stop()
 	fn()
 	if done := wait(result.RequestID); done.Status != "canceled" || a.prefs.GitExecutable != "" {
 		t.Fatal(done)
@@ -143,7 +143,7 @@ func TestGitDraftRestoresWithoutApplyingOrReplayingProbe(t *testing.T) {
 	}
 	b := &App{prefs: a.prefs, resume: &workspaceRuntime{panels: &state.Panels}}
 	b.restorePanels()
-	if !b.settings || b.prefs.GitExecutable != "/active/git" || b.settingsDraft.GitExecutable != "/unsaved/git" || b.git.job.busy || b.git.active != nil {
+	if !b.settings || b.prefs.GitExecutable != "/active/git" || b.settingsDraft.GitExecutable != "/unsaved/git" || b.git.job.Busy || b.git.active != nil {
 		t.Fatal("restore applied a draft or replayed a probe")
 	}
 	if b.UIState().Drafts.Settings.GitExecutable != "/unsaved/git" || b.UIState().Git.Configured != "/active/git" {
@@ -154,7 +154,7 @@ func TestTaskGitExecutorSnapshotSurvivesConfigurationChangeAndChaining(t *testin
 	a, _, _ := operationFixture(t)
 	queue, _ := gitSettingQueue(t, a)
 	a.prefs.GitExecutable = "/old/git"
-	var parent, child, other job
+	var parent, child, other cmdexec.Slot
 	seen := make(chan string, 3)
 	a.task(&parent, func(ctx context.Context) (func(), error) {
 		seen <- gitread.ExecutorFromContext(ctx).Executable

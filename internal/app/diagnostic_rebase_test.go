@@ -83,7 +83,7 @@ func TestDiagnosticLiveRebaseRecoversEvictedSpansAndIdleDoesNotReadArchive(t *te
 	case <-time.After(5 * time.Second):
 		t.Fatal("late poll did not finish")
 	}
-	d.liveJob.stop()
+	d.liveJob.Stop()
 	d.entries = nil
 	d.archived = nil
 	d.liveCache = diagnosticLiveCache{}

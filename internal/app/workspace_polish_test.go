@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 )
 
@@ -23,14 +24,14 @@ func TestWorkspacePolishPathHints(t *testing.T) {
 func TestWorkspacePolishCountsAndActions(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	s := a.current()
-	run := func(id string, args uiCommandArgs) { t.Helper(); readRun(t, a, wait, id, args) }
-	run("workspace.open", uiCommandArgs{})
+	run := func(id string, args cmdexec.Args) { t.Helper(); readRun(t, a, wait, id, args) }
+	run("workspace.open", cmdexec.Args{})
 	tt := ui.NewTester(func(c *ui.Context) { a.detailView(c, s, s.current()) }, 820, 450)
 	settleKeyboard(tt)
 	if !tt.HasText("工作区干净") {
 		t.Fatal(tt.Texts())
 	}
-	run("page.activate", uiCommandArgs{Page: p.id})
+	run("page.activate", cmdexec.Args{Page: p.id})
 	write := func(name, body string) {
 		t.Helper()
 		if err := os.WriteFile(filepath.Join(p.repo.Path, name), []byte(body), 0600); err != nil {
@@ -41,8 +42,8 @@ func TestWorkspacePolishCountsAndActions(t *testing.T) {
 	creationGit(t, p.repo.Path, "add", "other.txt")
 	write("other.txt", "unstaged\n")
 	write("new.go", "package main\n")
-	run("workspace.open", uiCommandArgs{})
-	run("comparison.configure", uiCommandArgs{Scope: "conflicts"})
+	run("workspace.open", cmdexec.Args{})
+	run("comparison.configure", cmdexec.Args{Scope: "conflicts"})
 	working := s.current()
 	counts := a.UIState().Repositories[0].Pages[s.pages.Index()].WorkingCounts
 	for scope, want := range map[string]int{"all": 2, "staged": 1, "unstaged": 1, "untracked": 1, "conflicts": 0} {
@@ -69,7 +70,7 @@ func TestWorkspacePolishCountsAndActions(t *testing.T) {
 	if working.scope != "all" || len(working.files) != 2 {
 		t.Fatal(working.scope)
 	}
-	run("files.filter", uiCommandArgs{Query: uiText("missing-a-file")})
+	run("files.filter", cmdexec.Args{Query: cmdexec.Text("missing-a-file")})
 	tt = ui.NewTester(func(c *ui.Context) { a.fileView(c, s, working) }, 510, 350)
 	click("清除文件过滤", "files.filter")
 	if working.fileOptions.Filter() != "" {
@@ -78,7 +79,7 @@ func TestWorkspacePolishCountsAndActions(t *testing.T) {
 	// Cancel the staged change in the working tree. The combined count is
 	// the actual HEAD diff plus the new file, not the union of both lists.
 	write("other.txt", "new\n")
-	run("page.refresh", uiCommandArgs{})
+	run("page.refresh", cmdexec.Args{})
 	if working.visibleWorkingCounts()["all"] != 1 {
 		t.Fatal(working.visibleWorkingCounts())
 	}
@@ -101,16 +102,16 @@ func TestWorkspacePolishMetadata(t *testing.T) {
 	}
 	git("commit", "-qm", "metadata")
 	refreshHistoryLoadFixture(t, a, p)
-	run := func(id string, args uiCommandArgs) { t.Helper(); readRun(t, a, wait, id, args) }
-	run("history.search", uiCommandArgs{Kind: "message", Query: uiText("")})
-	run("history.select", uiCommandArgs{Mode: "replace", Commits: []string{p.repo.Head}})
+	run := func(id string, args cmdexec.Args) { t.Helper(); readRun(t, a, wait, id, args) }
+	run("history.search", cmdexec.Args{Kind: "message", Query: cmdexec.Text("")})
+	run("history.select", cmdexec.Args{Mode: "replace", Commits: []string{p.repo.Head}})
 	for name, want := range map[string]string{"empty.txt": "新增空文件 · 0 字节", "binary.bin": "二进制文件 · 无文本差异预览", "README.md": "文件模式 · 100644 → 100755", "renamed.txt": "文件重命名 · 内容未变"} {
-		run("file.select", uiCommandArgs{Path: name})
+		run("file.select", cmdexec.Args{Path: name})
 		if p.message != want {
 			t.Errorf("%s: %q", name, p.message)
 		}
 	}
-	run("layout.panel", uiCommandArgs{Panel: "commit-info", Visible: uiBool(true)})
+	run("layout.panel", cmdexec.Args{Panel: "commit-info", Visible: cmdexec.Bool(true)})
 	tt := ui.NewTester(func(c *ui.Context) { a.detailView(c, a.current(), p) }, 820, 430)
 	settleKeyboard(tt)
 	id := p.commit.Parents[0]
@@ -154,8 +155,8 @@ func TestWorkspacePolishConflictSides(t *testing.T) {
 		t.Fatal(err, string(out))
 	}
 	refreshHistoryLoadFixture(t, a, p)
-	readRun(t, a, wait, "workspace.open", uiCommandArgs{})
-	readRun(t, a, wait, "comparison.configure", uiCommandArgs{Scope: "conflicts"})
+	readRun(t, a, wait, "workspace.open", cmdexec.Args{})
+	readRun(t, a, wait, "comparison.configure", cmdexec.Args{Scope: "conflicts"})
 	s := a.current()
 	tt := ui.NewTester(func(c *ui.Context) { a.fileView(c, s, s.current()) }, 760, 350)
 	for _, item := range []struct{ name, want string }{{"我方", "from main"}, {"对方", "from branch"}, {"共同基准", "new\n"}} {

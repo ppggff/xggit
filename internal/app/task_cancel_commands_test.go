@@ -7,15 +7,16 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 )
 
 func TestTaskCancelQueryReferenceTargetsExactJobAndGeneration(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "file.view", uiCommandArgs{Mode: "source"})
+	readRun(t, a, wait, "file.view", cmdexec.Args{Mode: "source"})
 	queue := fileSelectionQueue(a)
 	r := a.ExecuteUICommand(a.pageCommandRequest("file.select", `{"path":"other.txt"}`))
-	p.historyJob = job{busy: true}
-	a.current().recentJob = job{busy: true}
+	p.historyJob = cmdexec.Slot{Busy: true}
+	a.current().recentJob = cmdexec.Slot{Busy: true}
 	fileJob := func() UIJobState {
 		t.Helper()
 		for _, j := range a.UIState().Jobs {
@@ -33,7 +34,7 @@ func TestTaskCancelQueryReferenceTargetsExactJobAndGeneration(t *testing.T) {
 	}
 	oldPath, oldCode := p.currentPath, p.body
 	result := a.ExecuteUICommand(*request)
-	if result.Status != "completed" || p.fileJob.busy || !p.historyJob.busy || !a.current().recentJob.busy || p.currentPath != oldPath || p.body != oldCode || result.Receipts[0].Effects[0].Kind != "task.cancel.requested" || taskFact.In(result.Receipts[0].Effects[0].After).ExecutionID != r.RequestID {
+	if result.Status != "completed" || p.fileJob.Busy || !p.historyJob.Busy || !a.current().recentJob.Busy || p.currentPath != oldPath || p.body != oldCode || result.Receipts[0].Effects[0].Kind != "task.cancel.requested" || taskFact.In(result.Receipts[0].Effects[0].After).ExecutionID != r.RequestID {
 		t.Fatal(result)
 	}
 	fileSelectionApply(t, queue)
@@ -41,8 +42,8 @@ func TestTaskCancelQueryReferenceTargetsExactJobAndGeneration(t *testing.T) {
 	if done.Status != "canceled" {
 		t.Fatal(done)
 	}
-	p.historyJob.stop()
-	a.current().recentJob.stop()
+	p.historyJob.Stop()
+	a.current().recentJob.Stop()
 	// A previous button's captured generation must not cancel a replacement.
 	second := a.ExecuteUICommand(a.pageCommandRequest("file.select", `{"path":"other.txt"}`))
 	before := fileJob()
@@ -78,8 +79,8 @@ func TestTaskCancelGenericViewWorktreeAndSearchContext(t *testing.T) {
 			if ref.job == nil {
 				t.Fatal("unknown job")
 			}
-			*ref.job = job{busy: true, seq: 8}
-			s.recentJob = job{busy: true}
+			*ref.job = cmdexec.Slot{Busy: true, Seq: 8}
+			s.recentJob = cmdexec.Slot{Busy: true}
 			a.activity.open = true
 			title := ""
 			for _, j := range a.activityJobs() {
@@ -105,24 +106,24 @@ func TestTaskCancelGenericViewWorktreeAndSearchContext(t *testing.T) {
 				}
 			}
 			last, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
-			if last.CommandID != "task.cancel" || last.Status != "completed" || ref.job.busy || !s.recentJob.busy {
+			if last.CommandID != "task.cancel" || last.Status != "completed" || ref.job.Busy || !s.recentJob.Busy {
 				t.Fatal("generic button bypassed owner-specific command", last)
 			}
-			s.recentJob.stop()
+			s.recentJob.Stop()
 		})
 	}
 	// The updater is stage-aware and never receives an unrestricted job cancel.
-	a.updates.job = job{busy: true}
+	a.updates.job = cmdexec.Slot{Busy: true}
 	for _, j := range a.UIState().Jobs {
 		if j.Name == "updates" && j.Cancel != nil {
 			t.Fatal("updater exposed unsafe cancellation")
 		}
 	}
 	bad := a.ExecuteUICommand(a.pageCommandRequest("task.cancel", `{"job":"updates"}`))
-	if bad.Status != "rejected" || !a.updates.job.busy {
+	if bad.Status != "rejected" || !a.updates.job.Busy {
 		t.Fatal(bad)
 	}
-	a.updates.job.stop()
+	a.updates.job.Stop()
 }
 
 func TestTaskCancelPendingUndoAndRedoPreserveOnlyMatchedReplay(t *testing.T) {
@@ -132,10 +133,10 @@ func TestTaskCancelPendingUndoAndRedoPreserveOnlyMatchedReplay(t *testing.T) {
 				a, p, wait := readingFixture(t)
 				ensureUndoStorage(t, a)
 				s := a.current()
-				readRun(t, a, wait, "history.search", uiCommandArgs{Query: uiText("Sec"), Kind: "message"})
-				readRun(t, a, wait, "history.search", uiCommandArgs{Query: uiText("Second"), Kind: "message"})
+				readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("Sec"), Kind: "message"})
+				readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("Second"), Kind: "message"})
 				if redo {
-					readRun(t, a, wait, "history.undo", uiCommandArgs{})
+					readRun(t, a, wait, "history.undo", cmdexec.Args{})
 				}
 				before := currentFilter(s, p)
 				past, future := len(s.undo.past), len(s.undo.future)
@@ -145,23 +146,23 @@ func TestTaskCancelPendingUndoAndRedoPreserveOnlyMatchedReplay(t *testing.T) {
 					id = "history.redo"
 				}
 				r := a.ExecuteUICommand(a.pageCommandRequest(id, `{}`))
-				if r.Status != "accepted" || !s.undo.busy || s.undo.current == nil || p.historyJob.command == nil || undoOf(p.historyJob.command.execution) != s.undo.current {
+				if r.Status != "accepted" || !s.undo.busy || s.undo.current == nil || p.historyJob.Command == nil || undoOf(p.historyJob.Command.Execution) != s.undo.current {
 					t.Fatal("no pending replay", r)
 				}
 				if command == "task.cancel" {
 					// An independent lane must not roll back this replay merely
 					// because it belongs to the same repository/page.
-					p.fileJob = job{busy: true}
-					unrelated := a.ExecuteUICommand(a.pageCommandRequest("task.cancel", string(commandArguments(uiCommandArgs{Job: "file", Page: p.id}))))
-					if unrelated.Status != "completed" || !s.undo.busy || !p.historyJob.busy {
+					p.fileJob = cmdexec.Slot{Busy: true}
+					unrelated := a.ExecuteUICommand(a.pageCommandRequest("task.cancel", string(cmdexec.EncodeArgs(cmdexec.Args{Job: "file", Page: p.id}))))
+					if unrelated.Status != "completed" || !s.undo.busy || !p.historyJob.Busy {
 						t.Fatal("unrelated cancel interrupted Undo", unrelated)
 					}
 				}
-				args := uiCommandArgs{}
+				args := cmdexec.Args{}
 				if command == "task.cancel" {
-					args = uiCommandArgs{Job: "history", Page: p.id, Generation: strconv.FormatUint(p.historyJob.seq, 10)}
+					args = cmdexec.Args{Job: "history", Page: p.id, Generation: strconv.FormatUint(p.historyJob.Seq, 10)}
 				}
-				result := a.ExecuteUICommand(a.pageCommandRequest(command, string(commandArguments(args))))
+				result := a.ExecuteUICommand(a.pageCommandRequest(command, string(cmdexec.EncodeArgs(args))))
 				fileSelectionApply(t, queue)
 				if result.Status != "completed" || s.undo.busy || !reflect.DeepEqual(currentFilter(s, p), before) || len(s.undo.past) != past || len(s.undo.future) != future {
 					t.Fatal("cancel stranded Undo filter", result)
@@ -176,7 +177,7 @@ func TestTaskCancelPendingUndoAndRedoPreserveOnlyMatchedReplay(t *testing.T) {
 
 func TestTaskCancelDraftAndAppliedWorkspaceRestoreNeverReplay(t *testing.T) {
 	a, p, _ := readingFixture(t)
-	openTestPanel(t, a, "commands.open", uiCommandArgs{Target: "task.cancel"})
+	openTestPanel(t, a, "commands.open", cmdexec.Args{Target: "task.cancel"})
 	if a.commands.panel.values["repository"] != "" || a.commands.panel.values["page"] != "" || a.commands.panel.values["generation"] != "" {
 		t.Fatal("cancel draft picked an implicit owner/generation")
 	}

@@ -13,6 +13,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
+	"xggit/internal/cmdexec"
 )
 
 // Actual laid-out rectangles, rather than a fixed reserve height: options wrap
@@ -172,9 +173,9 @@ func TestReadingDockGoToCloseAndRestore(t *testing.T) {
 	setBodySourceFixture(p, textCode("test.go", []byte(strings.Repeat("cat Cat\n", 100))))
 	installFileBodyFixture(p)
 	tt.SetSize(640, 480)
-	themeRun(t, a, "content.find", uiCommandArgs{Target: "source", Query: uiText("cat"), CaseSensitive: uiBool(true)})
+	themeRun(t, a, "content.find", cmdexec.Args{Target: "source", Query: cmdexec.Text("cat"), CaseSensitive: cmdexec.Bool(true)})
 	settleKeyboard(tt)
-	themeRun(t, a, "content.goto", uiCommandArgs{Target: "source", Line: "85"})
+	themeRun(t, a, "content.goto", cmdexec.Args{Target: "source", Line: "85"})
 	settleKeyboard(tt)
 	before := p.fileBodyReadingValue().Code
 	if !before.GoToOpen || before.FindOpen {
@@ -209,7 +210,7 @@ func TestReadingDockGoToCloseAndRestore(t *testing.T) {
 	if after.GoToOpen || after.GoToText != "85" || !reflect.DeepEqual(after.Selections, before.Selections) || after.Y != before.GoToOrigin.Y {
 		t.Fatal("close did not cancel via original engine", after, a.error)
 	}
-	themeRun(t, a, "content.find", uiCommandArgs{Target: "source"})
+	themeRun(t, a, "content.find", cmdexec.Args{Target: "source"})
 	settleKeyboard(tt)
 	if got := q.fileBodyReadingValue().Code; !got.FindOpen || got.Find != "cat" || !got.CaseSensitive {
 		t.Fatal("switching bars lost find settings", got)
@@ -233,7 +234,7 @@ func TestReadingDockTextHitWheelAndClose(t *testing.T) {
 			if mode != "source" {
 				target, label = "new", "New text"
 			}
-			themeRun(t, a, "reader.control", uiCommandArgs{Scope: "page", Target: target, Mode: "find", Query: uiText("cat")})
+			themeRun(t, a, "reader.control", cmdexec.Args{Scope: "page", Target: target, Mode: "find", Query: cmdexec.Text("cat")})
 			tt := ui.NewTester(func(c *ui.Context) {
 				if mode == "source" {
 					renderFileBodyTextFixture(t, c, a, a.current().current(), nil)
@@ -259,21 +260,21 @@ func TestReadingDockTextHitWheelAndClose(t *testing.T) {
 			if mode == "split" && p.fileBodyReadingValue().Diff.Sides[0].Y != bodyReaderViewForTest(t, p, target).Reading.Y {
 				t.Fatal("split scrolling lost alignment")
 			}
-			themeRun(t, a, "reader.control", uiCommandArgs{Scope: "page", Target: target, Mode: "find.close"})
+			themeRun(t, a, "reader.control", cmdexec.Args{Scope: "page", Target: target, Mode: "find.close"})
 			settleKeyboard(tt)
 			closed, _ := tt.Find(label)
 			if closed.Y != 0 || closed.H != 160 || bodyReaderViewForTest(t, p, target).Reading.Find != "cat" {
 				t.Fatal("closed bar leaves a blank reserve or loses query", closed)
 			}
 			line := "95"
-			themeRun(t, a, "reader.control", uiCommandArgs{Scope: "page", Target: target, Mode: "goto", Line: line})
+			themeRun(t, a, "reader.control", cmdexec.Args{Scope: "page", Target: target, Mode: "goto", Line: line})
 			settleKeyboard(tt)
 			input, ok := tt.Find("跳转到行")
 			viewport, _ := tt.Find(label)
 			if !ok || input.X < r.X || input.X+input.W > r.X+r.W || input.Y+input.H > viewport.Y {
 				t.Fatal("goto field outside its pane or covering text", input, viewport)
 			}
-			themeRun(t, a, "reader.control", uiCommandArgs{Scope: "page", Target: target, Mode: "goto.apply"})
+			themeRun(t, a, "reader.control", cmdexec.Args{Scope: "page", Target: target, Mode: "goto.apply"})
 			settleKeyboard(tt)
 			if bodyReaderViewForTest(t, p, target).Cursor.Line != 94 || bodyReaderViewForTest(t, p, target).Reading.GoToOpen {
 				t.Fatal("last-page target not reached", bodyReaderViewForTest(t, p, target).Cursor)

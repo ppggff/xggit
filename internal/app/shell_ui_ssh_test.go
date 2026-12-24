@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/workspacenav"
 )
 
@@ -34,8 +35,8 @@ func TestShellUIRealSSHOpeningFailureCancelAndExplicitRepositoryClose(t *testing
 			a.bindingFactory.Close()
 		}
 	})
-	args := uiCommandArgs{Host: f.Host, Path: f.Repo, Git: dir + "/git", Adapter: "ssh-native"}
-	run := func() UICommandResult {
+	args := cmdexec.Args{Host: f.Host, Path: f.Repo, Git: dir + "/git", Adapter: "ssh-native"}
+	run := func() cmdexec.Result {
 		t.Helper()
 		return waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.ssh.open", args)))
 	}

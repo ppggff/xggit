@@ -6,6 +6,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"reflect"
 	"slices"
+	"xggit/internal/cmdexec"
 	"xggit/internal/commandui"
 	"xggit/internal/commandview"
 )
@@ -35,7 +36,7 @@ func (a *App) acceptCommandSource(f commandFrame, body commandui.BodyReading) er
 	if err != nil {
 		return err
 	}
-	result := a.invokeCommand("commands.definition.draft", "button", uiCommandArgs{Target: v.Definition.ID, ProjectionToken: v.Definition.Token, Fields: []commandFormField{{Name: "source", Value: body.Text}, {Name: "reading", Value: string(reading)}}})
+	result := a.invokeCommand("commands.definition.draft", "button", cmdexec.Args{Target: v.Definition.ID, ProjectionToken: v.Definition.Token, Fields: []cmdexec.FormField{{Name: "source", Value: body.Text}, {Name: "reading", Value: string(reading)}}})
 	if !a.commandFrameValid(f) {
 		return fmt.Errorf("原定义输入现场已变化")
 	}
@@ -115,7 +116,7 @@ func (a *App) consumeCommandReport(f commandFrame, report commandui.Report) erro
 					folds = [][2]int{}
 				}
 				raw, _ := json.Marshal(folds)
-				result := a.invokeCommand("reader.control", "button", uiCommandArgs{Scope: scope, Source: body.Source, Target: "source", ProjectionToken: readerIdentity, Mode: "folds.set", Folds: string(raw)})
+				result := a.invokeCommand("reader.control", "button", cmdexec.Args{Scope: scope, Source: body.Source, Target: "source", ProjectionToken: readerIdentity, Mode: "folds.set", Folds: string(raw)})
 				if result.Error != nil {
 					return fmt.Errorf("%s", result.Error.Message)
 				}
@@ -196,7 +197,7 @@ func (a *App) consumeCommandReport(f commandFrame, report commandui.Report) erro
 				return fmt.Errorf("原命令字段已变化")
 			}
 			id = "commands.form"
-			args["mode"], args["target"], args["fields"], args["projectionToken"] = "edit", v.Panel.CommandID, []commandFormField{{Name: action.Name, Value: action.Value}}, a.commandFormState().Token
+			args["mode"], args["target"], args["fields"], args["projectionToken"] = "edit", v.Panel.CommandID, []cmdexec.FormField{{Name: action.Name, Value: action.Value}}, a.commandFormState().Token
 			continued, ownFormEdits = true, true
 		case commandview.Execute:
 			if f.library || action.Target != v.Panel.CommandID || f.execute.ID == "" {

@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/markdownui"
 	"xggit/internal/previewresource"
 )
@@ -24,7 +25,7 @@ func diagramSourceForTest(source string, index int) string {
 func TestMarkdownHostRejectsReplacedBodyAndRestoreReports(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	frame := a.markdownProjection(p)
-	readRun(t, a, wait, "page.refresh", uiCommandArgs{})
+	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
 	count := len(a.commands.order)
 	before := p.toc.filter
 	report := markdownui.Report{Actions: []markdownui.Action{{Kind: markdownui.OutlineFilter, Value: "stale"}}, HasReading: true, Y: 99}
@@ -69,7 +70,7 @@ func TestMarkdownCodeCopyUsesActualCommandAndFrozenBlock(t *testing.T) {
 	block := p.toc.blocks[0]
 	before := tt.Clipboard()
 	p.raw = []byte(strings.ReplaceAll(string(p.raw), "Println(1)", "Println(2)"))
-	r = a.ExecuteUICommand(a.pageExportRequest("clipboard.copy", uiCommandArgs{Kind: "markdown-code", Target: strconv.Itoa(block.Index), Revision: block.Key}))
+	r = a.ExecuteUICommand(a.pageExportRequest("clipboard.copy", cmdexec.Args{Kind: "markdown-code", Target: strconv.Itoa(block.Index), Revision: block.Key}))
 	if r.Status != "rejected" || tt.Clipboard() != before {
 		t.Fatal("changed body copied using old digest", r)
 	}

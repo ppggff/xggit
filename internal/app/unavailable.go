@@ -40,14 +40,14 @@ func (a *App) retireMergedSessionJobs(s *session, restoring bool) {
 	for _, old := range a.sessions.All() {
 		if old != s && old.unavailable == nil && old.repo.Identity() == s.repo.Identity() {
 			old.releaseBranchWindows()
-			old.locateJob.stop()
-			old.workJob.stop()
+			old.locateJob.Stop()
+			old.workJob.Stop()
 			for _, p := range old.pages.All() {
-				p.metadataJob.stop()
+				p.metadataJob.Stop()
 				p.stopHistoryWorkers()
-				p.referenceJob.stop()
+				p.referenceJob.Stop()
 			}
-			old.moduleJob.stop()
+			old.moduleJob.Stop()
 		}
 	}
 }

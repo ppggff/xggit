@@ -20,7 +20,7 @@ type historyFilterState struct {
 // A manual refresh discovers repository metadata before it starts the list
 // job. The same source slot can also serve unrelated file or comment reads.
 func (p *page) sourceRefreshing() bool {
-	return p.loadingSnapshot || p.sourceJob.busy && p.sourceJob.operation == "refresh-repository"
+	return p.loadingSnapshot || p.sourceJob.Busy && p.sourceJob.Operation == "refresh-repository"
 }
 
 func (p *page) historySourcePending() bool { return p.restoreUnfinished() || p.sourceRefreshing() }
@@ -30,10 +30,10 @@ func (p *page) historyFilter() historyFilterState {
 	v := historyFilterState{
 		status:   "complete",
 		inline:   p.filterRunning && !p.historyFind.Enabled && !p.hasComparisonTable(),
-		reading:  restoring || p.historyJob.busy,
-		editable: !restoring && (!p.historyJob.busy || p.filterRunning),
+		reading:  restoring || p.historyJob.Busy,
+		editable: !restoring && (!p.historyJob.Busy || p.filterRunning),
 	}
-	if p.historyJob.busy {
+	if p.historyJob.Busy {
 		v.status = "running"
 		if v.editable {
 			v.action = "cancel"

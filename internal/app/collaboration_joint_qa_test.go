@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 )
 
@@ -88,8 +89,8 @@ func TestCollaborationMigratesDuringWindowedReplyAndRestores(t *testing.T) {
 		t.Fatal("offscreen reply was not saved", got)
 	}
 
-	readRun(t, a, wait, "todo.open", uiCommandArgs{})
-	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
+	readRun(t, a, wait, "todo.open", cmdexec.Args{})
+	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
 	tt.Frame()
 	if got := a.collaborationModel(s, p, true, nil).DiscussionReading; got != reading {
 		t.Fatal("switching pages changed the comment anchor", reading, got)

@@ -11,6 +11,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/avatar"
+	"xggit/internal/cmdexec"
 )
 
 func TestAvatarSettingsKeepDraftAppliedAndRestartedValuesApart(t *testing.T) {
@@ -18,11 +19,11 @@ func TestAvatarSettingsKeepDraftAppliedAndRestartedValuesApart(t *testing.T) {
 	if state := a.UIState().Layout; state.AvatarSource != avatar.Letters || state.AvatarShape != avatarRounded {
 		t.Fatal("defaults changed", state.AvatarSource, state.AvatarShape)
 	}
-	auxiliaryRun(t, a, "settings.open", uiCommandArgs{})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
 	directory := t.TempDir()
-	auxiliaryRun(t, a, "settings.edit", uiCommandArgs{Fields: []commandFormField{{Name: "avatarSource", Value: avatar.Local}, {Name: "avatarDirectory", Value: directory}, {Name: "avatarShape", Value: avatarCircle}}})
+	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "avatarSource", Value: avatar.Local}, {Name: "avatarDirectory", Value: directory}, {Name: "avatarShape", Value: avatarCircle}}})
 	for _, field := range []string{"avatarSource", "avatarShape"} {
-		if r := a.submitSettingsEdit("test", settingsEditRequest{Fields: []commandFormField{{Name: field, Value: "unknown"}}}); r.Status != "rejected" {
+		if r := a.submitSettingsEdit("test", settingsEditRequest{Fields: []cmdexec.FormField{{Name: field, Value: "unknown"}}}); r.Status != "rejected" {
 			t.Fatal("accepted an unknown value", field, r)
 		}
 	}
@@ -32,12 +33,12 @@ func TestAvatarSettingsKeepDraftAppliedAndRestartedValuesApart(t *testing.T) {
 	if got := decodeAppReadingPrefs(encodeAppReadingPrefs(a.settingsDraft)); got.AvatarSource != avatar.Local || got.AvatarDirectory != directory || got.AvatarShape != avatarCircle {
 		t.Fatal("workspace draft lost the avatar fields", got)
 	}
-	auxiliaryRun(t, a, "settings.edit", uiCommandArgs{Fields: []commandFormField{{Name: "avatarDirectory", Value: "~/faces"}}})
-	if _, err := a.resolveExecutionConfiguration("settings.apply", uiCommandArgs{}); err == nil {
+	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "avatarDirectory", Value: "~/faces"}}})
+	if _, err := a.resolveExecutionConfiguration("settings.apply", cmdexec.Args{}); err == nil {
 		t.Fatal("applied a relative folder")
 	}
-	auxiliaryRun(t, a, "settings.edit", uiCommandArgs{Fields: []commandFormField{{Name: "avatarDirectory", Value: directory}}})
-	auxiliaryRun(t, a, "settings.apply", uiCommandArgs{})
+	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "avatarDirectory", Value: directory}}})
+	auxiliaryRun(t, a, "settings.apply", cmdexec.Args{})
 	restarted := &App{}
 	restarted.load()
 	if state := restarted.UIState().Layout; state.AvatarSource != avatar.Local || state.AvatarShape != avatarCircle || restarted.prefs.AvatarDirectory != directory {
@@ -63,7 +64,7 @@ func TestLocalAvatarsAreReadForVisibleAuthors(t *testing.T) {
 	}
 	email := commits[0].Identity().Email
 	a.requestAvatars(p)
-	if a.avatars != nil || p.avatars.job.busy {
+	if a.avatars != nil || p.avatars.job.Busy {
 		t.Fatal("letters started a read")
 	}
 	directory := t.TempDir()
@@ -90,10 +91,10 @@ func TestLocalAvatarsAreReadForVisibleAuthors(t *testing.T) {
 			t.Fatal("picture never arrived", p.avatars)
 		}
 	}
-	p.avatars.job.busy, p.avatars.job.cancel = true, func() {}
+	p.avatars.job.Busy, p.avatars.job.Cancel = true, func() {}
 	a.prefs.AvatarSource = avatar.Letters
 	a.requestAvatars(p)
-	if p.avatars.job.busy {
+	if p.avatars.job.Busy {
 		t.Fatal("a source without pictures kept reading")
 	}
 	a.prefs.AvatarSource = avatar.Local

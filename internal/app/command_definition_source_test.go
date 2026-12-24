@@ -10,11 +10,12 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
+	"xggit/internal/cmdexec"
 )
 
 func setDefinitionSource(t *testing.T, a *App, id, source string) *definitionDraft {
 	t.Helper()
-	auxiliaryRun(t, a, "commands.definition.draft", uiCommandArgs{Target: id, Fields: []commandFormField{{"source", source}}})
+	auxiliaryRun(t, a, "commands.definition.draft", cmdexec.Args{Target: id, Fields: []cmdexec.FormField{{Name: "source", Value: source}}})
 	return a.commands.definitions.drafts[id]
 }
 func TestDefinitionSourceMinimalSaveAndIdentity(t *testing.T) {
@@ -26,11 +27,11 @@ func TestDefinitionSourceMinimalSaveAndIdentity(t *testing.T) {
 	if len(issues) != 0 || value.Kind != "preset" || value.Steps[0].ID != step || value.Steps[0].Version != 1 || string(value.Steps[0].Arguments) != "{}" {
 		t.Fatal(value, issues)
 	}
-	auxiliaryRun(t, a, "commands.definition.save", uiCommandArgs{Target: id})
+	auxiliaryRun(t, a, "commands.definition.save", cmdexec.Args{Target: id})
 	before, _ := os.ReadFile(filepath.Join(dir, "definitions.json"))
 	// Formatting is an editor action, not a content revision or step execution.
-	auxiliaryRun(t, a, "commands.definition.editor", uiCommandArgs{Target: id, Mode: "format"})
-	auxiliaryRun(t, a, "commands.definition.save", uiCommandArgs{Target: id})
+	auxiliaryRun(t, a, "commands.definition.editor", cmdexec.Args{Target: id, Mode: "format"})
+	auxiliaryRun(t, a, "commands.definition.save", cmdexec.Args{Target: id})
 	after, _ := os.ReadFile(filepath.Join(dir, "definitions.json"))
 	if string(before) != string(after) || a.commands.definitions.entry(id).record.Revision != 1 {
 		t.Fatal("format changed compiled content identity")
@@ -45,7 +46,7 @@ func TestDefinitionSourceInvalidDocumentsNeverOverwrite(t *testing.T) {
 	a, _, dir := definitionFixture(t)
 	d := createDefinition(t, a, "preset")
 	id := d.ID
-	auxiliaryRun(t, a, "commands.definition.save", uiCommandArgs{Target: id})
+	auxiliaryRun(t, a, "commands.definition.save", cmdexec.Args{Target: id})
 	before, _ := os.ReadFile(filepath.Join(dir, "definitions.json"))
 	for _, source := range []string{
 		`{"name":"x","steps":[`,
@@ -63,7 +64,7 @@ func TestDefinitionSourceInvalidDocumentsNeverOverwrite(t *testing.T) {
 		if len(issues) == 0 {
 			t.Fatal("invalid source accepted", source)
 		}
-		result := a.ExecuteUICommand(a.pageCommandRequest("commands.definition.save", string(commandArguments(uiCommandArgs{Target: id}))))
+		result := a.ExecuteUICommand(a.pageCommandRequest("commands.definition.save", string(cmdexec.EncodeArgs(cmdexec.Args{Target: id}))))
 		if result.Status != "rejected" || *a.commands.definitions.drafts[id].Source != source {
 			t.Fatal("save consumed invalid draft", result)
 		}
@@ -77,17 +78,17 @@ func TestDefinitionSourceTemplateAndReadingCommandRoundTrip(t *testing.T) {
 	a, _, _ := definitionFixture(t)
 	d := createDefinition(t, a, "preset")
 	id := d.ID
-	auxiliaryRun(t, a, "commands.definition.editor", uiCommandArgs{Target: id, Mode: "insert", Source: "code.search"})
+	auxiliaryRun(t, a, "commands.definition.editor", cmdexec.Args{Target: id, Mode: "insert", Source: "code.search"})
 	d = a.commands.definitions.drafts[id]
 	value, issues := a.checkDefinitionDraft(d)
 	if len(value.Steps) != 2 || len(issues) == 0 || !strings.Contains(*d.Source, `"query": ""`) {
 		t.Fatal("required template placeholder missing or unexpectedly valid", value, issues)
 	}
-	auxiliaryRun(t, a, "commands.definition.editor", uiCommandArgs{Target: id, Mode: "fold-all"})
+	auxiliaryRun(t, a, "commands.definition.editor", cmdexec.Args{Target: id, Mode: "fold-all"})
 	if len(definitionReadingForTest(a, id).Folds) == 0 {
 		t.Fatal("fold action failed")
 	}
-	auxiliaryRun(t, a, "commands.definition.editor", uiCommandArgs{Target: id, Mode: "find", Query: uiText("code")})
+	auxiliaryRun(t, a, "commands.definition.editor", cmdexec.Args{Target: id, Mode: "find", Query: cmdexec.Text("code")})
 	ed := a.commands.definitions.texts[id]
 	reading := definitionReadingForTest(a, id)
 	reading.Selections = []editor.Selection{{Anchor: 5, Head: 12}}
@@ -158,19 +159,19 @@ func TestDefinitionSourceLargeNativeEditCopyAndOversizeRejection(t *testing.T) {
 	if got := *a.commands.definitions.drafts[id].Source; got != source+"\n" {
 		t.Fatal("large native edit was rejected or overwritten", len(got))
 	}
-	auxiliaryRun(t, a, "commands.definition.edit", uiCommandArgs{Target: id, Mode: "copy"})
+	auxiliaryRun(t, a, "commands.definition.edit", cmdexec.Args{Target: id, Mode: "copy"})
 	copyID := a.commands.definitions.editing
 	copy := a.commands.definitions.drafts[copyID]
 	value, issues := a.checkDefinitionDraft(copy)
 	if len(issues) > 0 || value.Name != copy.Name || value.Name == "large" {
 		t.Fatal("copy source kept original name", value, issues)
 	}
-	auxiliaryRun(t, a, "commands.definition.save", uiCommandArgs{Target: copyID})
+	auxiliaryRun(t, a, "commands.definition.save", cmdexec.Args{Target: copyID})
 	if a.commands.definitions.entry(copyID).record.Name != copy.Name {
 		t.Fatal("saved copy name disagrees with source")
 	}
 	before := a.commands.definitions.snapshotDrafts()
-	result := a.ExecuteUICommand(a.pageCommandRequest("commands.definition.draft", string(commandArguments(uiCommandArgs{Target: copyID, Fields: []commandFormField{{"source", strings.Repeat("x", definitionSourceBytes+1)}}}))))
+	result := a.ExecuteUICommand(a.pageCommandRequest("commands.definition.draft", string(cmdexec.EncodeArgs(cmdexec.Args{Target: copyID, Fields: []cmdexec.FormField{{Name: "source", Value: strings.Repeat("x", definitionSourceBytes+1)}}}))))
 	if result.Status != "rejected" || !reflect.DeepEqual(before, a.commands.definitions.snapshotDrafts()) {
 		t.Fatal("oversized source changed draft", result)
 	}
@@ -184,7 +185,7 @@ func TestDefinitionSourceRevealScrollsAfterCommit(t *testing.T) {
 	setDefinitionSource(t, a, id, source)
 	tt := ui.NewTester(a.commandLibraryView, 1000, 500)
 	settleKeyboard(tt)
-	auxiliaryRun(t, a, "commands.definition.editor", uiCommandArgs{Target: id, Mode: "reveal", Line: "122"})
+	auxiliaryRun(t, a, "commands.definition.editor", cmdexec.Args{Target: id, Mode: "reveal", Line: "122"})
 	settleKeyboard(tt)
 	if definitionViewForTest(a, id).Cursor.Line != 121 || definitionReadingForTest(a, id).Y <= 0 {
 		t.Fatal("offscreen diagnostic target was selected but not revealed", definitionReadingForTest(a, id))
@@ -197,13 +198,13 @@ func TestDefinitionSourceFindDoesNotSkipFirstMatchAndBadCopyKeepsText(t *testing
 	id := d.ID
 	source := `{"name":"needle","steps":[{"command":"history.search","arguments":{"query":"needle"}}]}`
 	setDefinitionSource(t, a, id, source)
-	auxiliaryRun(t, a, "commands.definition.editor", uiCommandArgs{Target: id, Mode: "find", Query: uiText("needle")})
+	auxiliaryRun(t, a, "commands.definition.editor", cmdexec.Args{Target: id, Mode: "find", Query: cmdexec.Text("needle")})
 	if definitionSelectionForTest(a, id).Start() != strings.Index(source, "needle") {
 		t.Fatal("find skipped first match", definitionSelectionForTest(a, id))
 	}
 	invalid := `{"name":"first","name":"second","steps":[{"command":"ui.state"}]}`
 	setDefinitionSource(t, a, id, invalid)
-	auxiliaryRun(t, a, "commands.definition.edit", uiCommandArgs{Target: id, Mode: "copy"})
+	auxiliaryRun(t, a, "commands.definition.edit", cmdexec.Args{Target: id, Mode: "copy"})
 	copy := a.commands.definitions.drafts[a.commands.definitions.editing]
 	if copy.Source == nil || *copy.Source != invalid {
 		t.Fatal("copy silently repaired duplicate keys", copy.Source)

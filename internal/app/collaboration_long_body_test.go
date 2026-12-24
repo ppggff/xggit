@@ -5,14 +5,15 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 )
 
 func TestCollaborationLongBodyCopiesAcrossHosts(t *testing.T) {
 	a, history, wait := collaborationFixture(t)
 	s := a.current()
-	readRun(t, a, wait, "history.search", uiCommandArgs{Kind: "message", Query: uiText("Second")})
-	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "README.md"})
+	readRun(t, a, wait, "history.search", cmdexec.Args{Kind: "message", Query: cmdexec.Text("Second")})
+	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "README.md"})
 	body := strings.Repeat("Review details 中文 Arabic العربية with emoji 🙂\n\n", 440) + "End of the review"
 	checkCopy := func(t *testing.T, render func(*ui.Context), width int) {
 		t.Helper()
@@ -51,7 +52,7 @@ func TestCollaborationLongBodyCopiesAcrossHosts(t *testing.T) {
 		checkCopy(t, func(c *ui.Context) { a.collaborationView(c, s, history, true) }, 760)
 	})
 
-	readRun(t, a, wait, "todo.open", uiCommandArgs{})
+	readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	todo := s.current()
 	for _, thread := range a.collaboration.store.Snapshot().Threads {
 		if thread.Anchor.Kind == "commit" {

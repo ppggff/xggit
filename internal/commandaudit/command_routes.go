@@ -20,13 +20,17 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 	availability := rel == "internal/app/command_availability.go"
 	issue := func(message string) { r.Violations = append(r.Violations, "registered route "+message+": "+rel) }
 	for _, imp := range file.Imports {
-		if imp.Name != nil && literal(imp.Path) == kernelPackage {
+		if imp.Name != nil && (literal(imp.Path) == kernelPackage || literal(imp.Path) == executionPackage) {
 			issue("package is reviewed by its own name")
 		}
-		// Features know the kernel. The kernel knows no feature, only the binding
-		// a Git command runs with.
-		if path := literal(imp.Path); kernelSource(rel) && path != "xggit/internal/gitread" && (strings.HasPrefix(path, "xggit/") || strings.Contains(path, ".")) {
-			issue("command kernel depends on another package")
+		// Features know the kernel and the execution. Neither knows a feature, only
+		// the binding a Git command runs with.
+		if path := literal(imp.Path); path != "xggit/internal/gitread" && (strings.HasPrefix(path, "xggit/") || strings.Contains(path, ".")) {
+			if kernelSource(rel) {
+				issue("command kernel depends on another package")
+			} else if executionSource(rel) && path != kernelPackage {
+				issue("command execution depends on another package")
+			}
 		}
 	}
 	if kernelSource(rel) {
@@ -107,9 +111,9 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 	}
 	if routes || typedBridge || availability || contracts {
 		allowed := map[string][]string{
-			"internal/app/command_routes.go":       {"fmt", "reflect", kernelPackage, "xggit/internal/collaboration"},
-			"internal/app/command_domain_route.go": {"bytes", "encoding/json", "fmt", "io", "reflect"},
-			"internal/app/command_availability.go": {"xggit/internal/gitread"},
+			"internal/app/command_routes.go":       {"fmt", "reflect", kernelPackage, executionPackage, "xggit/internal/collaboration"},
+			"internal/app/command_domain_route.go": {"bytes", "encoding/json", "fmt", "io", "reflect", executionPackage},
+			"internal/app/command_availability.go": {"xggit/internal/gitread", executionPackage},
 			"internal/app/command_contracts.go":    {"fmt", "reflect", "slices", "strings", kernelPackage},
 		}
 		for _, imp := range file.Imports {
@@ -162,7 +166,7 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 					}
 				}
 				if sel, ok := n.(*ast.SelectorExpr); ok {
-					if !slices.Contains([]string{"domainRaw", "Commands", "actions", "Error", "Code", "Message", "RequestID", "Target"}, sel.Sel.Name) && !calls[sel] {
+					if !slices.Contains([]string{"DomainRaw", "Commands", "actions", "Error", "Code", "Message", "RequestID", "Target"}, sel.Sel.Name) && !calls[sel] {
 						issue("query retains a method value or non-projection authority")
 					}
 					if nodePublicationText(sel) == "a.actions" {
@@ -216,7 +220,7 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 	}
 	if contracts {
 		ast.Inspect(file, func(n ast.Node) bool {
-			if id, ok := n.(*ast.Ident); ok && slices.Contains([]string{"App", "session", "page", "prefs", "Store", "uiCommandExecution"}, id.Name) {
+			if id, ok := n.(*ast.Ident); ok && slices.Contains([]string{"App", "session", "page", "prefs", "Store", "cmdexec"}, id.Name) {
 				issue("state/result metadata captures business authority")
 			}
 			if typ, ok := n.(*ast.TypeSpec); ok {

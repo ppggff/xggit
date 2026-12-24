@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 )
 
@@ -35,10 +36,10 @@ func TestLogConsolePublicCloseOwnsReadGenerationsWithoutNewRoot(t *testing.T) {
 		t.Run(id, func(t *testing.T) {
 			a := diagnosticCommandFixture(t)
 			stopped := 0
-			a.diagnostic.job.seq, a.diagnostic.liveJob.seq = 7, 9
-			for _, j := range []*job{&a.diagnostic.job, &a.diagnostic.liveJob} {
-				j.busy = true
-				j.cancel = func() { stopped++ }
+			a.diagnostic.job.Seq, a.diagnostic.liveJob.Seq = 7, 9
+			for _, j := range []*cmdexec.Slot{&a.diagnostic.job, &a.diagnostic.liveJob} {
+				j.Busy = true
+				j.Cancel = func() { stopped++ }
 			}
 			count := len(a.commands.executions)
 			args := `{}`
@@ -49,7 +50,7 @@ func TestLogConsolePublicCloseOwnsReadGenerationsWithoutNewRoot(t *testing.T) {
 			if r.Status != "completed" || a.diagnostic.open || a.diagnostic.detailOpen || stopped != 2 || len(a.commands.executions) != count+1 || len(presentationFacts(r, "log.console.closed")) != 1 || len(presentationFacts(r, "task.cancel.requested")) != 2 {
 				t.Fatal("close lost exact cancellation or created a user root", r.Status, r.Error, stopped)
 			}
-			if a.diagnostic.job.seq != 8 || a.diagnostic.liveJob.seq != 10 || a.diagnostic.consoleEpoch != 1 {
+			if a.diagnostic.job.Seq != 8 || a.diagnostic.liveJob.Seq != 10 || a.diagnostic.consoleEpoch != 1 {
 				t.Fatal("closed lifetime still accepts original callbacks")
 			}
 		})
@@ -59,7 +60,7 @@ func TestLogConsolePublicCloseOwnsReadGenerationsWithoutNewRoot(t *testing.T) {
 func TestLogConsolePreparedIntentRejectsChangedOwnerAndMissingContract(t *testing.T) {
 	a := diagnosticCommandFixture(t)
 	text := "prepared query"
-	v, err := a.resolveDiagnosticConsole("diagnostics.filter", uiCommandArgs{Query: &text})
+	v, err := a.resolveDiagnosticConsole("diagnostics.filter", cmdexec.Args{Query: &text})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,16 +68,16 @@ func TestLogConsolePreparedIntentRejectsChangedOwnerAndMissingContract(t *testin
 	if v.logConsole.plan.After.Query != "prepared query" {
 		t.Fatal("prepared query borrowed caller")
 	}
-	e, err := a.newAuxiliaryExecution(UICommandResult{RequestID: "owned-log-core", CommandID: "diagnostics.filter"}, v)
+	e, err := a.newAuxiliaryExecution(cmdexec.Result{RequestID: "owned-log-core", CommandID: "diagnostics.filter"}, v)
 	if err != nil {
 		t.Fatal(err)
 	}
 	a.diagnostic.consoleEpoch++
-	if err = a.applyAuxiliary(e); err == nil || a.diagnostic.query != "" || len(e.kernel.Result.Receipts) != 0 {
+	if err = a.applyAuxiliary(e); err == nil || a.diagnostic.query != "" || len(e.Kernel.Result.Receipts) != 0 {
 		t.Fatal("changed console accepted stale intent")
 	}
-	e.kernel.Cancel("fixture_done", "done")
-	if err = a.applyAuxiliary(&uiCommandExecution{result: UICommandResult{CommandID: "diagnostics.filter"}}); err == nil {
+	e.Kernel.Cancel("fixture_done", "done")
+	if err = a.applyAuxiliary(&cmdexec.Execution{Result: cmdexec.Result{CommandID: "diagnostics.filter"}}); err == nil {
 		t.Fatal("missing log contract accepted")
 	}
 
@@ -92,7 +93,7 @@ func TestLogConsoleIndependentReadingRestoreDoesNotSubmitAnIntent(t *testing.T) 
 	before := len(b.commands.executions)
 	b.restoreLogView(reading)
 	b.resolveDiagnosticDetail()
-	if b.diagnostic.query != reading.Query || !b.diagnostic.detailWrap || diagnosticKey(b.diagnostic.detail) != reading.DetailRun+"/2" || len(b.commands.executions) != before || b.diagnostic.job.busy || b.diagnostic.liveJob.busy {
+	if b.diagnostic.query != reading.Query || !b.diagnostic.detailWrap || diagnosticKey(b.diagnostic.detail) != reading.DetailRun+"/2" || len(b.commands.executions) != before || b.diagnostic.job.Busy || b.diagnostic.liveJob.Busy {
 		t.Fatal("reading restore lost state or submitted a user intent")
 	}
 	// A query of the projection must not publish a new command/effect.
@@ -111,12 +112,12 @@ func TestLogConsoleAttachedClosePublishesUnderOriginalPageExecution(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := &uiCommandExecution{kernel: k, result: UICommandResult{RequestID: "original-page-execution", CommandID: "page.refresh"}}
+	e := &cmdexec.Execution{Kernel: k, Result: cmdexec.Result{RequestID: "original-page-execution", CommandID: "page.refresh"}}
 	otherKernel, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: "unrelated", CommandID: "other"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.commands.active = &uiCommandExecution{kernel: otherKernel, result: UICommandResult{RequestID: "unrelated", CommandID: "other"}}
+	a.commands.active = &cmdexec.Execution{Kernel: otherKernel, Result: cmdexec.Result{RequestID: "unrelated", CommandID: "other"}}
 	defer func() {
 		a.commands.active = nil
 		k.Cancel("fixture_done", "done")

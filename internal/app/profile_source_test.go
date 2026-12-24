@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
 )
@@ -23,7 +24,7 @@ func secondSourceRepo(t *testing.T) string {
 	}
 	return dir
 }
-func profileRun(t *testing.T, a *App, wait func(UICommandResult) UICommandResult, id string, args map[string]any) UICommandResult {
+func profileRun(t *testing.T, a *App, wait func(cmdexec.Result) cmdexec.Result, id string, args map[string]any) cmdexec.Result {
 	t.Helper()
 	raw, _ := json.Marshal(args)
 	return wait(a.ExecuteUICommand(a.pageCommandRequest(id, string(raw))))
@@ -33,7 +34,7 @@ func TestSourceSwitchRealGitReadingIsolationFailureAndReturn(t *testing.T) {
 	catalogLoadForTest(t, a)
 	a.syncCatalog(p.repo)
 	t.Cleanup(func() {
-		a.catalog.job.stop()
+		a.catalog.job.Stop()
 		for _, s := range a.sessions.All() {
 			s.stop()
 		}
@@ -92,7 +93,7 @@ func TestSharedExecutionProfileCRUDAndSourceBinding(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	catalogLoadForTest(t, a)
 	a.syncCatalog(p.repo)
-	t.Cleanup(a.catalog.job.stop)
+	t.Cleanup(a.catalog.job.Stop)
 	r := profileRun(t, a, wait, "execution.configure", map[string]any{"name": "Shared Local", "kind": "local-git", "git": "git"})
 	if r.Status != "completed" {
 		t.Fatal(r)
@@ -170,7 +171,7 @@ func TestSourceChangeRecoveryAndProfileDraftNoReplay(t *testing.T) {
 	b.load()
 	catalogLoadForTest(t, b)
 	b.restorePanels()
-	if b.catalog.panel.Section != "connections" || b.profileDraftFor("connection", "new").Port != "22unfinished" || b.catalog.job.busy || b.catalog.check != nil {
+	if b.catalog.panel.Section != "connections" || b.profileDraftFor("connection", "new").Port != "22unfinished" || b.catalog.job.Busy || b.catalog.check != nil {
 		t.Fatal("profile restore replayed/lost")
 	}
 	state := b.UIState()
@@ -188,7 +189,7 @@ func TestSourceConfigureCancelAndConflictRetainOldPage(t *testing.T) {
 			a, p, wait := readingFixture(t)
 			catalogLoadForTest(t, a)
 			a.syncCatalog(p.repo)
-			t.Cleanup(a.catalog.job.stop)
+			t.Cleanup(a.catalog.job.Stop)
 			ref, _ := a.catalog.store.Snapshot().Resolve(p.repo.Identity())
 			a.catalog.panel.Open = true
 			original := a.current()
@@ -216,7 +217,7 @@ func TestRetainedSourceIdentityFailureDoesNotShowAnotherRepo(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	catalogLoadForTest(t, a)
 	a.syncCatalog(p.repo)
-	t.Cleanup(a.catalog.job.stop)
+	t.Cleanup(a.catalog.job.Stop)
 	base, _ := a.catalog.store.Snapshot().Resolve(p.repo.Identity())
 	originalPath := p.repo.Path
 	target := secondSourceRepo(t)
@@ -242,7 +243,7 @@ func TestSourceReturnRestoresLastLinkedWorktree(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	catalogLoadForTest(t, a)
 	a.syncCatalog(p.repo)
-	t.Cleanup(a.catalog.job.stop)
+	t.Cleanup(a.catalog.job.Stop)
 	linked := filepath.Join(t.TempDir(), "linked")
 	if out, err := exec.Command("git", "-C", p.repo.Path, "worktree", "add", "-q", "-b", "reading-linked", linked).CombinedOutput(); err != nil {
 		t.Fatal(err, string(out))
@@ -325,12 +326,12 @@ func TestRealSSHSharedProfilesAndSourceConfiguration(t *testing.T) {
 	queue := make(chan func(), 256)
 	a.uiPost = func(fn func()) { queue <- fn }
 	t.Cleanup(func() {
-		a.catalog.job.stop()
+		a.catalog.job.Stop()
 		for _, s := range a.sessions.All() {
 			s.stop()
 		}
 	})
-	wait := func(result UICommandResult) UICommandResult {
+	wait := func(result cmdexec.Result) cmdexec.Result {
 		deadline := time.After(60 * time.Second)
 		for result.Status == "accepted" {
 			select {
@@ -343,7 +344,7 @@ func TestRealSSHSharedProfilesAndSourceConfiguration(t *testing.T) {
 		}
 		return result
 	}
-	run := func(id string, args map[string]any) UICommandResult { return profileRun(t, a, wait, id, args) }
+	run := func(id string, args map[string]any) cmdexec.Result { return profileRun(t, a, wait, id, args) }
 	result := run("connection.configure", map[string]any{"name": "Shared real SSH", "host": host})
 	if result.Status != "completed" {
 		t.Fatal(result)
@@ -410,7 +411,7 @@ func TestSourceDraftOwnershipAndOfflineMetadataAfterNormalization(t *testing.T) 
 	if err := tt.Click(a.tr("保存")); err != nil {
 		t.Fatal(err)
 	}
-	if a.catalog.store.Snapshot().Entries[ref.EntryID].Name != "Offline rename" || a.catalog.job.busy {
+	if a.catalog.store.Snapshot().Entries[ref.EntryID].Name != "Offline rename" || a.catalog.job.Busy {
 		t.Fatal("metadata unexpectedly revalidated normalized path")
 	}
 }

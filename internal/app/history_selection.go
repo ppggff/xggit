@@ -6,6 +6,7 @@ import (
 	"sync/atomic"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
@@ -58,12 +59,6 @@ func (s *historySelected) replace(ids []string) {
 
 var historyCommandIdentity atomic.Uint64
 
-type historySelectionRange struct {
-	First     string `json:"first"`
-	Last      string `json:"last"`
-	Operation string `json:"operation"`
-}
-
 type historyProjectionState struct {
 	mergeSource             *gitread.Commit
 	commitCount, mergeCount int
@@ -85,8 +80,8 @@ func historyProjection(p *page) *historyProjectionState {
 		first = &p.graph.Rows[0]
 	}
 	rowsChanged := r.index == nil || r.rows != first || r.count != len(p.graph.Rows)
-	if rowsChanged || r.historyGeneration != p.historyJob.seq {
-		r.historyGeneration = p.historyJob.seq
+	if rowsChanged || r.historyGeneration != p.historyJob.Seq {
+		r.historyGeneration = p.historyJob.Seq
 		r.projection++
 	}
 	if rowsChanged {
@@ -117,16 +112,16 @@ type historySelectionIntent struct {
 	hiddenCursor string
 	before       cmdkernel.Target
 	target       cmdkernel.Target
-	reuse        *uiCommandExecution
+	reuse        *cmdexec.Execution
 	ready        bool
 	reveal       bool
 }
 
-func selectionOf(e *uiCommandExecution) *historySelectionIntent {
-	return valueOf[historySelectionIntent](e)
+func selectionOf(e *cmdexec.Execution) *historySelectionIntent {
+	return cmdexec.ValueOf[historySelectionIntent](e)
 }
 
-func (a *App) historySelectionPage(args uiCommandArgs) (*session, *page, error) {
+func (a *App) historySelectionPage(args cmdexec.Args) (*session, *page, error) {
 	return a.commandOwnerPageByID(args, func(p *page) bool { return p.historyState() != nil })
 }
 
@@ -209,7 +204,7 @@ func (a *App) historyTarget(s *session, p *page) cmdkernel.Target {
 	return target
 }
 
-func (a *App) resolveHistorySelection(args uiCommandArgs) (*historySelectionIntent, error) {
+func (a *App) resolveHistorySelection(args cmdexec.Args) (*historySelectionIntent, error) {
 	s, p, err := a.historySelectionPage(args)
 	if err != nil {
 		return nil, err
@@ -229,7 +224,7 @@ func (a *App) resolveHistorySelection(args uiCommandArgs) (*historySelectionInte
 	if !ok {
 		return nil, fmt.Errorf("请选择选择方式")
 	}
-	for key := range args.present {
+	for key := range args.Present {
 		if !fields[key] && key != "mode" && key != "page" && key != "repository" && key != "projectionToken" && key != "selectionToken" && key != "cursor" {
 			return nil, fmt.Errorf("选择方式不接受参数：%s", key)
 		}
@@ -280,7 +275,7 @@ func (a *App) resolveHistorySelection(args uiCommandArgs) (*historySelectionInte
 	case "range", "ranges":
 		ranges := args.Ranges
 		if args.Mode == "range" {
-			ranges = []historySelectionRange{{args.First, args.Last, args.Operation}}
+			ranges = []cmdexec.SelectionRange{{First: args.First, Last: args.Last, Operation: args.Operation}}
 		}
 		if len(ranges) == 0 && args.Mode == "ranges" { /* Cursor-only change is valid. */
 		}
@@ -357,11 +352,11 @@ func (a *App) resolveHistorySelection(args uiCommandArgs) (*historySelectionInte
 	}
 	intent.target.SelectionKey = fmt.Sprintf("selection:%d:%d", p.commandInstance, next)
 	if len(intent.chosen) == 1 && selectedCommitMatches(p, intent.chosen[0]) {
-		intent.ready = detailMatchesSnapshot(p) && !p.detailJob.busy && !p.fileJob.busy && p.detailJob.result != "input_blocked" && p.fileJob.result != "input_blocked"
-		for _, j := range []*job{&p.detailJob, &p.fileJob} {
-			if j.busy && j.command != nil {
-				old := j.command.execution
-				if selectionOf(old) != nil && !old.kernel.Reused && old.kernel.Running() && old.kernel.Result.Target.Equal(intent.target) && old.kernel.Guard.Matches(a.historyOwnerGuard(s, p)) {
+		intent.ready = detailMatchesSnapshot(p) && !p.detailJob.Busy && !p.fileJob.Busy && p.detailJob.Result != "input_blocked" && p.fileJob.Result != "input_blocked"
+		for _, j := range []*cmdexec.Slot{&p.detailJob, &p.fileJob} {
+			if j.Busy && j.Command != nil {
+				old := j.Command.Execution
+				if selectionOf(old) != nil && !old.Kernel.Reused && old.Kernel.Running() && old.Kernel.Result.Target.Equal(intent.target) && old.Kernel.Guard.Matches(a.historyOwnerGuard(s, p)) {
 					intent.reuse = old
 					break
 				}
@@ -391,5 +386,5 @@ func selectedCommitMatches(p *page, c gitread.Commit) bool {
 	if c.Shallow {
 		old = ""
 	}
-	return p.selected.Len() == 1 && p.selected.Has(c.OID) && p.commit.OID == c.OID && p.comparison.New == c.OID && p.comparison.Old == old && p.scope == "" && p.detailJob.err == "" && p.fileJob.err == ""
+	return p.selected.Len() == 1 && p.selected.Has(c.OID) && p.commit.OID == c.OID && p.comparison.New == c.OID && p.comparison.Old == old && p.scope == "" && p.detailJob.Err == "" && p.fileJob.Err == ""
 }

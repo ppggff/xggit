@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/commandview"
 )
@@ -182,7 +183,7 @@ func (a *App) matchCommandLibrary(specs commandObservation, withTitles bool) (UI
 func libraryAux(v savedCommandLibrary) *auxiliarySummary {
 	return &auxiliarySummary{Panel: "command-library", Visible: v.Open, Key: cmdkernel.Key(struct{ Query, Kind, Source string }{v.Query, v.Kind, v.Source}), Category: v.Kind, Selected: v.Selected}
 }
-func (a *App) resolveCommandLibrary(id string, args uiCommandArgs) (*auxiliaryIntent, error) {
+func (a *App) resolveCommandLibrary(id string, args cmdexec.Args) (*auxiliaryIntent, error) {
 	p := &a.commands.library
 	if id != "commands.library.open" && !p.open {
 		return nil, fmt.Errorf("请先打开命令库")
@@ -261,7 +262,7 @@ func (a *App) resolveCommandLibrary(id string, args uiCommandArgs) (*auxiliaryIn
 	}}, nil
 }
 
-func prepareCommandLibraryFilter(after *savedCommandLibrary, args uiCommandArgs) error {
+func prepareCommandLibraryFilter(after *savedCommandLibrary, args cmdexec.Args) error {
 	if args.Query != nil {
 		if len(*args.Query) > commandLibraryQueryLimit {
 			return fmt.Errorf("命令搜索超过上限")

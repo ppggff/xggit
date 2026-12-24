@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/repocatalog"
 )
 
@@ -20,7 +21,7 @@ func TestRepositoryBrowserSelectionRefreshAndFilter(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	run := func(id string, args uiCommandArgs) {
+	run := func(id string, args cmdexec.Args) {
 		t.Helper()
 		r := a.ExecuteUICommand(a.pageExportRequest(id, args))
 		if r.Status == "accepted" {
@@ -30,7 +31,7 @@ func TestRepositoryBrowserSelectionRefreshAndFilter(t *testing.T) {
 			t.Fatal(id, r.Status, r.Error)
 		}
 	}
-	run("repo.open", uiCommandArgs{})
+	run("repo.open", cmdexec.Args{})
 	tt := ui.NewTester(a.repositoryBrowserView, 735, 480)
 	click := func(name string) {
 		t.Helper()
@@ -40,7 +41,7 @@ func TestRepositoryBrowserSelectionRefreshAndFilter(t *testing.T) {
 		settleKeyboard(tt)
 	}
 	click("mobile-kit")
-	run("repo.browse", uiCommandArgs{Mode: "refresh"})
+	run("repo.browse", cmdexec.Args{Mode: "refresh"})
 	state := a.UIState().RepositoryBrowser
 	if !state.Ready || state.Selected != "mobile-kit" || state.Target != filepath.Join(repo, "mobile-kit") {
 		t.Fatal("refresh lost child", state)
@@ -48,7 +49,7 @@ func TestRepositoryBrowserSelectionRefreshAndFilter(t *testing.T) {
 	if err := os.Remove(filepath.Join(repo, "mobile-kit")); err != nil {
 		t.Fatal(err)
 	}
-	run("repo.browse", uiCommandArgs{Mode: "refresh"})
+	run("repo.browse", cmdexec.Args{Mode: "refresh"})
 	settleKeyboard(tt)
 	if b := a.repositoryBrowserState(); b.Ready || !b.MissingSelection || b.Target != "" {
 		t.Fatal("fell back to parent", b)
@@ -96,7 +97,7 @@ func TestRepositoryBrowserKeyboardSortAndAddress(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	r := a.ExecuteUICommand(a.pageExportRequest("repo.open", uiCommandArgs{}))
+	r := a.ExecuteUICommand(a.pageExportRequest("repo.open", cmdexec.Args{}))
 	if r.Status == "accepted" {
 		r = wait(r.RequestID)
 	}
@@ -287,8 +288,8 @@ func TestCatalogReviewDraftAndOrdering(t *testing.T) {
 
 func TestConnectionSSHZoomAndProbeWithoutPath(t *testing.T) {
 	a, _, wait := appSSHFixture(t)
-	openTestPanel(t, a, "repo.ssh.dialog", uiCommandArgs{})
-	auxiliaryRun(t, a, "repo.draft", uiCommandArgs{Target: "ssh", Fields: []commandFormField{{"host", "host-a"}, {"port", "99999"}, {"path", "relative"}, {"adapter", "ssh-helper"}}})
+	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Args{})
+	auxiliaryRun(t, a, "repo.draft", cmdexec.Args{Target: "ssh", Fields: []cmdexec.FormField{{Name: "host", Value: "host-a"}, {Name: "port", Value: "99999"}, {Name: "path", Value: "relative"}, {Name: "adapter", Value: "ssh-helper"}}})
 	tt := ui.NewTester(func(c *ui.Context) { c.SetZoom(1.5); a.sshOpenView(c) }, 900, 546)
 	settleKeyboard(tt)
 	for _, label := range []string{"取消", "打开", "测试连接"} {
@@ -300,7 +301,7 @@ func TestConnectionSSHZoomAndProbeWithoutPath(t *testing.T) {
 	if !tt.HasText("1–65535") {
 		t.Fatal(tt.Texts())
 	}
-	auxiliaryRun(t, a, "repo.draft", uiCommandArgs{Target: "ssh", Fields: []commandFormField{{"port", ""}, {"adapter", "ssh-native"}}})
+	auxiliaryRun(t, a, "repo.draft", cmdexec.Args{Target: "ssh", Fields: []cmdexec.FormField{{Name: "port", Value: ""}, {Name: "adapter", Value: "ssh-native"}}})
 	settleKeyboard(tt)
 	if !tt.HasText("远程仓库须为绝对路径") {
 		t.Fatal(tt.Texts())

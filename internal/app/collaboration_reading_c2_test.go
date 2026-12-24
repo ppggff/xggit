@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 )
 
@@ -18,14 +19,14 @@ func TestCollaborationWindowedComparisonAndWorkingSnapshot(t *testing.T) {
 			s := a.current()
 			p := history
 			if kind == "comparison" {
-				readRun(t, a, wait, "history.search", uiCommandArgs{Query: uiText(""), Kind: "message"})
+				readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text(""), Kind: "message"})
 				old, next := p.commits[1].OID, p.commits[0].OID
-				readRun(t, a, wait, "history.select", uiCommandArgs{Mode: "replace", Commits: []string{old, next}})
+				readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{old, next}})
 			} else {
 				if err := os.WriteFile(filepath.Join(history.repo.Path, "other.txt"), []byte("working snapshot one\n"), 0600); err != nil {
 					t.Fatal(err)
 				}
-				readRun(t, a, wait, "workspace.open", uiCommandArgs{})
+				readRun(t, a, wait, "workspace.open", cmdexec.Args{})
 				p = s.current()
 			}
 			wait(collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "toggle"}))
@@ -79,8 +80,8 @@ func TestCollaborationWindowedComparisonAndWorkingSnapshot(t *testing.T) {
 				t.Fatal("offscreen input lost its content or target", draft.Body, draftAnchor.Kind, err)
 			}
 
-			readRun(t, a, wait, "todo.open", uiCommandArgs{})
-			readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
+			readRun(t, a, wait, "todo.open", cmdexec.Args{})
+			readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
 			tt.Frame()
 			saved := capturePage(p)
 			restored := newPage(p.repo, p.title, p.kind)
@@ -91,9 +92,9 @@ func TestCollaborationWindowedComparisonAndWorkingSnapshot(t *testing.T) {
 			}
 
 			if kind == "comparison" {
-				readRun(t, a, wait, "history.select", uiCommandArgs{Mode: "replace", Commits: []string{anchor.New}})
+				readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{anchor.New}})
 			} else {
-				readRun(t, a, wait, "comparison.configure", uiCommandArgs{Scope: "all"})
+				readRun(t, a, wait, "comparison.configure", cmdexec.Args{Scope: "all"})
 			}
 			newModel := a.collaborationModel(s, p, true, nil)
 			if newModel.PanelKey == model.PanelKey || newModel.DiscussionReading.RowKey != "" {

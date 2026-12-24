@@ -6,6 +6,7 @@ import (
 	"maps"
 	"slices"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/sessionstate"
@@ -156,11 +157,11 @@ type sidebarInteractionIntent struct {
 	filtered      bool
 }
 
-func sidebarOf(e *uiCommandExecution) *sidebarInteractionIntent {
-	return valueOf[sidebarInteractionIntent](e)
+func sidebarOf(e *cmdexec.Execution) *sidebarInteractionIntent {
+	return cmdexec.ValueOf[sidebarInteractionIntent](e)
 }
 
-func (a *App) resolveSidebarInteraction(id string, args uiCommandArgs) (*sidebarInteractionIntent, error) {
+func (a *App) resolveSidebarInteraction(id string, args cmdexec.Args) (*sidebarInteractionIntent, error) {
 	if a.closing {
 		return nil, fmt.Errorf("应用正在关闭")
 	}
@@ -262,12 +263,12 @@ func (a *App) sidebarInteractionGuard(v *sidebarInteractionIntent) cmdkernel.Gua
 	}
 	return a.liveOpenPageGuard(v.owner, v.page)
 }
-func (a *App) newSidebarInteractionExecution(result UICommandResult, v *sidebarInteractionIntent) (*uiCommandExecution, error) {
+func (a *App) newSidebarInteractionExecution(result cmdexec.Result, v *sidebarInteractionIntent) (*cmdexec.Execution, error) {
 	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Guard: v.guard, Target: v.after})
 	if err != nil {
 		return nil, err
 	}
-	e := &uiCommandExecution{result: result, kernel: k, intent: v}
+	e := &cmdexec.Execution{Result: result, Kernel: k, Intent: v}
 	k.OnTerminal = func() {
 		v.owner, v.workspace, v.store = nil, nil, nil
 		v.page = nil
@@ -277,7 +278,7 @@ func (a *App) newSidebarInteractionExecution(result UICommandResult, v *sidebarI
 	}
 	return e, nil
 }
-func (a *App) applySidebarInteraction(e *uiCommandExecution) error {
+func (a *App) applySidebarInteraction(e *cmdexec.Execution) error {
 	v := sidebarOf(e)
 	if v == nil || a.commands.active != e || !v.guard.Matches(a.sidebarInteractionGuard(v)) {
 		return fmt.Errorf("侧栏目标已变化，请重新选择")
@@ -295,7 +296,7 @@ func (a *App) applySidebarInteraction(e *uiCommandExecution) error {
 		}
 		return nil
 	}
-	if err := e.kernel.Commit(a.sidebarInteractionGuard(v), facts, func() cmdkernel.StateToken {
+	if err := e.Kernel.Commit(a.sidebarInteractionGuard(v), facts, func() cmdkernel.StateToken {
 		if a.current() == v.owner && v.owner.current() == v.page {
 			a.cancelKeyboardTransfer()
 		}
@@ -318,7 +319,7 @@ func (a *App) applySidebarInteraction(e *uiCommandExecution) error {
 		return err
 	}
 	if err := a.checkpoint(true); err != nil {
-		e.fail("sidebar_save_failed", err.Error())
+		e.Fail("sidebar_save_failed", err.Error())
 		return err
 	}
 	return nil

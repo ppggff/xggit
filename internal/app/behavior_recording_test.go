@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/operation"
 )
 
@@ -388,7 +389,7 @@ type behaviorRun struct {
 	*behaviorRecorder
 	a        *App
 	queue    chan func()
-	result   UICommandResult
+	result   cmdexec.Result
 	requests int
 }
 
@@ -397,17 +398,17 @@ func (r *behaviorRun) frame() {
 }
 
 func (r *behaviorRun) busy() bool {
-	if r.a.historyWake != nil || r.a.comparisonHistoryRead.job.busy { // a scan starts after a delay
+	if r.a.historyWake != nil || r.a.comparisonHistoryRead.job.Busy { // a scan starts after a delay
 		return true
 	}
 	for _, s := range r.a.sessions.All() {
 		for _, p := range s.pages.All() {
-			if p.scan.task.busy || p.enrich.task.busy {
+			if p.scan.task.Busy || p.enrich.task.Busy {
 				return true
 			}
 		}
 	}
-	return slices.ContainsFunc(r.a.commandJobRefs(), func(j commandJobRef) bool { return j.job.busy })
+	return slices.ContainsFunc(r.a.commandJobRefs(), func(j commandJobRef) bool { return j.job.Busy })
 }
 
 // settle delivers results until no work is left. It draws no frame while work
@@ -467,7 +468,7 @@ func (r *behaviorRun) step(s recordedStep) {
 	if s.during != "" {
 		r.record("receipt", result)
 		for _, j := range r.a.commandJobRefs() {
-			j.job.started = j.job.started.Add(-time.Second) // progress appears after a delay
+			j.job.Started = j.job.Started.Add(-time.Second) // progress appears after a delay
 		}
 		r.observe()
 		if s.during != "observe" {
@@ -537,7 +538,7 @@ func (r *behaviorRun) stop() {
 	for _, s := range r.a.sessions.All() {
 		s.stop()
 	}
-	r.a.openJob.stop()
+	r.a.openJob.Stop()
 	r.a.collaboration.store.Close()
 	r.a.commands.definitions.store.Close()
 	r.a.catalog.store.Close()

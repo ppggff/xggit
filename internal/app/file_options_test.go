@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/filelist"
 	"xggit/internal/workspacesnapshot"
 )
@@ -92,7 +93,7 @@ func TestFilesCommandsRejectWrongTypesAsBefore(t *testing.T) {
 
 func TestRepeatedFileSortKeepsTheBuiltList(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	sort := func() UICommandResult {
+	sort := func() cmdexec.Result {
 		return wait(a.ExecuteUICommand(a.pageCommandRequest("files.sort", `{"sort":"name-desc"}`)))
 	}
 	sort()
@@ -104,19 +105,19 @@ func TestRepeatedFileSortKeepsTheBuiltList(t *testing.T) {
 
 func TestComparisonInspectionReturnsToFileOptions(t *testing.T) {
 	a, p, queue := historyReadFixture(t)
-	wait := func(r UICommandResult) UICommandResult { return finishHistorySelection(t, a, queue, r) }
+	wait := func(r cmdexec.Result) cmdexec.Result { return finishHistorySelection(t, a, queue, r) }
 	older, newer := p.commits[1].OID, p.commits[0].OID
-	if r := wait(selectHistory(t, a, p, uiCommandArgs{Mode: "replace", Commits: []string{older, newer}})); r.Status != "completed" {
+	if r := wait(selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{older, newer}})); r.Status != "completed" {
 		t.Fatal(r.Error)
 	}
-	readRun(t, a, wait, "comparison.pin", uiCommandArgs{})
+	readRun(t, a, wait, "comparison.pin", cmdexec.Args{})
 	p = a.current().current()
 	saved := workspacesnapshot.AppFilesLayout{WholeTree: true, FlatFiles: true}
 	kept := filelist.OrderChange(filelist.Order{Sort: filelist.SortName, FoldersFirst: true}).Apply(p.fileOptions)
 	p.fileOptions = kept.WithView("draft", saved)
 	inspect := func(oid string) {
 		t.Helper()
-		if r := wait(a.ExecuteUICommand(a.pageCommandRequest("comparison.inspect", string(commandArguments(uiCommandArgs{Target: oid}))))); r.Status != "completed" {
+		if r := wait(a.ExecuteUICommand(a.pageCommandRequest("comparison.inspect", string(cmdexec.EncodeArgs(cmdexec.Args{Target: oid}))))); r.Status != "completed" {
 			t.Fatal(r.Error)
 		}
 	}
@@ -136,20 +137,20 @@ func TestFilesRequestsKeepTheirArguments(t *testing.T) {
 	target := filesTarget{Repository: "r", Page: "p"}
 	for _, tt := range []struct {
 		request any
-		shared  uiCommandArgs
+		shared  cmdexec.Args
 	}{
-		{filesFilterRequest{filesTarget: target, Query: uiText("")}, uiCommandArgs{Query: uiText("")}},
-		{filesScopeRequest{filesTarget: target, Scope: "all", Query: uiText("a")}, uiCommandArgs{Scope: "all", Query: uiText("a")}},
-		{filesSortRequest{filesTarget: target, Sort: "name"}, uiCommandArgs{Sort: "name"}},
-		{filesSortRequest{filesTarget: target, FoldersFirst: uiBool(false)}, uiCommandArgs{FoldersFirst: uiBool(false)}},
-		{filesLayoutRequest{filesTarget: target, Mode: "list"}, uiCommandArgs{Mode: "list"}},
+		{filesFilterRequest{filesTarget: target, Query: cmdexec.Text("")}, cmdexec.Args{Query: cmdexec.Text("")}},
+		{filesScopeRequest{filesTarget: target, Scope: "all", Query: cmdexec.Text("a")}, cmdexec.Args{Scope: "all", Query: cmdexec.Text("a")}},
+		{filesSortRequest{filesTarget: target, Sort: "name"}, cmdexec.Args{Sort: "name"}},
+		{filesSortRequest{filesTarget: target, FoldersFirst: cmdexec.Bool(false)}, cmdexec.Args{FoldersFirst: cmdexec.Bool(false)}},
+		{filesLayoutRequest{filesTarget: target, Mode: "list"}, cmdexec.Args{Mode: "list"}},
 	} {
 		tt.shared.Repository, tt.shared.Page = target.Repository, target.Page
 		got, err := json.Marshal(tt.request)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if want := commandArguments(tt.shared); string(got) != string(want) {
+		if want := cmdexec.EncodeArgs(tt.shared); string(got) != string(want) {
 			t.Fatalf("%T encodes as %s, want %s", tt.request, got, want)
 		}
 	}

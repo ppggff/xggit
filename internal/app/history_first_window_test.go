@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/diagnostic"
 )
 
@@ -50,11 +51,11 @@ func TestProgressiveBranchHistoryRetainsLiveSelectionAndReading(t *testing.T) {
 		}
 		return total
 	}
-	readRun(t, a, wait, "repo.open", uiCommandArgs{Path: dir})
+	readRun(t, a, wait, "repo.open", cmdexec.Args{Path: dir})
 	s := a.current()
 	p := s.current()
 	if len(p.commits) != 2100 {
-		t.Fatalf("open %d %s", len(p.commits), p.historyJob.result)
+		t.Fatalf("open %d %s", len(p.commits), p.historyJob.Result)
 	}
 	queue := make(chan func(), 60)
 	a.uiPost = func(fn func()) { queue <- fn }
@@ -64,16 +65,16 @@ func TestProgressiveBranchHistoryRetainsLiveSelectionAndReading(t *testing.T) {
 		case fn := <-queue:
 			fn()
 		case <-time.After(8 * time.Second):
-			t.Fatal("timeout awaiting history", len(p.commits), p.historyJob.result)
+			t.Fatal("timeout awaiting history", len(p.commits), p.historyJob.Result)
 		}
 	}
-	scope := func(name string) UICommandResult {
-		return a.ExecuteUICommand(a.pageExportRequest("history.scope", uiCommandArgs{Page: p.id, Mode: "only", Target: "refs/heads/" + name}))
+	scope := func(name string) cmdexec.Result {
+		return a.ExecuteUICommand(a.pageExportRequest("history.scope", cmdexec.Args{Page: p.id, Mode: "only", Target: "refs/heads/" + name}))
 	}
 	// In the native startup path the first open can finish with the default
 	// executor before its independent version probe is installed.
 	a.verifyStartupGit()
-	for a.git.job.busy {
+	for a.git.job.Busy {
 		next()
 	}
 	if a.git.active == nil || p.historyIndex.Binding().Executor() == *a.git.active {
@@ -84,7 +85,7 @@ func TestProgressiveBranchHistoryRetainsLiveSelectionAndReading(t *testing.T) {
 		t.Fatal("initial summary read missing from trace")
 	}
 	initial := scope("topic-001")
-	for p.historyJob.busy || p.detailJob.busy {
+	for p.historyJob.Busy || p.detailJob.Busy {
 		next()
 	}
 	if len(p.commits) != 2090 {
@@ -96,12 +97,12 @@ func TestProgressiveBranchHistoryRetainsLiveSelectionAndReading(t *testing.T) {
 	}
 	r := scope("topic-000")
 	next()
-	if len(p.commits) != 200 || p.historyIndex.Len() != 2090 || !p.historyJob.busy {
-		t.Fatalf("first window %d %s %s", len(p.commits), p.historyJob.result, r.Status)
+	if len(p.commits) != 200 || p.historyIndex.Len() != 2090 || !p.historyJob.Busy {
+		t.Fatalf("first window %d %s %s", len(p.commits), p.historyJob.Result, r.Status)
 	}
 	cursor := p.commits[37].OID
 	anchor := p.commits[49].OID
-	choose := a.ExecuteUICommand(a.pageExportRequest("history.select", uiCommandArgs{Page: p.id, Mode: "replace", Commits: []string{cursor}, Cursor: cursor}))
+	choose := a.ExecuteUICommand(a.pageExportRequest("history.select", cmdexec.Args{Page: p.id, Mode: "replace", Commits: []string{cursor}, Cursor: cursor}))
 	if choose.Status != "accepted" && choose.Status != "completed" {
 		t.Fatal(choose.Error)
 	}
@@ -109,7 +110,7 @@ func TestProgressiveBranchHistoryRetainsLiveSelectionAndReading(t *testing.T) {
 	pos.Row = 49
 	pos.Offset = 4
 	p.restoreHistoryPosition(pos)
-	for p.historyJob.busy || p.detailJob.busy {
+	for p.historyJob.Busy || p.detailJob.Busy {
 		next()
 	}
 	if view := p.historyViewportPosition(); view.Offset != 4 || p.graph.Rows[view.Row].Commit.OID != anchor {
@@ -117,7 +118,7 @@ func TestProgressiveBranchHistoryRetainsLiveSelectionAndReading(t *testing.T) {
 	}
 	if len(p.commits) != 2090 || p.commit.OID != cursor || !p.selected.Has(cursor) {
 		status, _ := a.UICommandResult(r.RequestID)
-		t.Fatalf("filled %d history=%s selected=%t error=%v tasks=%+v", len(p.commits), p.historyJob.result, p.commit.OID == cursor, status.Error, status.Tasks)
+		t.Fatalf("filled %d history=%s selected=%t error=%v tasks=%+v", len(p.commits), p.historyJob.Result, p.commit.OID == cursor, status.Error, status.Tasks)
 	}
 	// Queue a replacement before allowing the old full read to publish.
 	first := scope("main")
@@ -126,7 +127,7 @@ func TestProgressiveBranchHistoryRetainsLiveSelectionAndReading(t *testing.T) {
 		t.Fatalf("missing provisional rows: %d", len(p.commits))
 	}
 	newest := scope("topic-002")
-	for p.historyJob.busy || p.detailJob.busy {
+	for p.historyJob.Busy || p.detailJob.Busy {
 		next()
 	}
 	result, _ := a.UICommandResult(newest.RequestID)
@@ -137,8 +138,8 @@ func TestProgressiveBranchHistoryRetainsLiveSelectionAndReading(t *testing.T) {
 
 	// A deep cursor stays in the first batch even when its absolute row changes.
 	deep := p.commits[1100].OID
-	pick := a.ExecuteUICommand(a.pageExportRequest("history.select", uiCommandArgs{Page: p.id, Mode: "replace", Commits: []string{deep}, Cursor: deep}))
-	for p.detailJob.busy || p.fileJob.busy {
+	pick := a.ExecuteUICommand(a.pageExportRequest("history.select", cmdexec.Args{Page: p.id, Mode: "replace", Commits: []string{deep}, Cursor: deep}))
+	for p.detailJob.Busy || p.fileJob.Busy {
 		next()
 	}
 	if got, _ := a.UICommandResult(pick.RequestID); got.Status != "completed" {
@@ -151,7 +152,7 @@ func TestProgressiveBranchHistoryRetainsLiveSelectionAndReading(t *testing.T) {
 	if p.historyStart == 0 || len(p.commits) != 200 || p.commit.OID != deep {
 		t.Fatal("deep cursor not installed in first window", p.historyStart, p.row)
 	}
-	for p.historyJob.busy || p.detailJob.busy {
+	for p.historyJob.Busy || p.detailJob.Busy {
 		next()
 	}
 	if done, _ := a.UICommandResult(deepScope.RequestID); done.Status != "completed" || p.historyStart != 0 || p.commit.OID != deep || len(s.undo.past) != priorUndo+1 {
@@ -160,8 +161,8 @@ func TestProgressiveBranchHistoryRetainsLiveSelectionAndReading(t *testing.T) {
 	if extra := summaryInput() - beforeDeep; extra != int64(10*(len(deep)+1)) {
 		t.Fatalf("expected only ten missing IDs on stdin, got %d bytes", extra)
 	}
-	undo := a.ExecuteUICommand(a.pageExportRequest("history.undo", uiCommandArgs{}))
-	for p.historyJob.busy || p.detailJob.busy {
+	undo := a.ExecuteUICommand(a.pageExportRequest("history.undo", cmdexec.Args{}))
+	for p.historyJob.Busy || p.detailJob.Busy {
 		next()
 	}
 	if done, _ := a.UICommandResult(undo.RequestID); done.Status != "completed" || !p.appliedFilter.Included["refs/heads/topic-002"] {

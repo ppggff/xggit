@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/operation"
 	"xggit/internal/operationsui"
@@ -59,9 +60,9 @@ func TestOperationsUICopyInspectAndReceiptsRetainActualRoots(t *testing.T) {
 	if tt.HasText("操作历史") {
 		t.Fatal("committed source close left its old projection onscreen")
 	}
-	auxiliaryRun(t, a, "panel.close", uiCommandArgs{Panel: "commands"})
-	openTestPanel(t, a, "operations.open", uiCommandArgs{})
-	auxiliaryRun(t, a, "operations.select", uiCommandArgs{Target: record.ID, Visible: uiBool(true)})
+	auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "commands"})
+	openTestPanel(t, a, "operations.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "operations.select", cmdexec.Args{Target: record.ID, Visible: cmdexec.Bool(true)})
 	tt.Frame()
 	if err := tt.Click(fmt.Sprintf("实际收据 · %d", record.Receipts.Summary().Count)); err != nil {
 		t.Fatal(err)
@@ -167,8 +168,8 @@ func TestOperationsUIOldStoreAndCloseReopenCannotAdoptPendingRow(t *testing.T) {
 				a.actions = operation.Open(dir)
 				t.Cleanup(func() { a.actions.Close(context.Background()) })
 			} else {
-				auxiliaryRun(t, a, "panel.close", uiCommandArgs{Panel: "operations"})
-				openTestPanel(t, a, "operations.open", uiCommandArgs{})
+				auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "operations"})
+				openTestPanel(t, a, "operations.open", cmdexec.Args{})
 			}
 			roots := len(a.commands.order)
 			tt.Release(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
@@ -217,7 +218,7 @@ func TestOperationsUIFailedInspectionKeepsSourceAndMalformedTargetsFail(t *testi
 	id := seedOperation(a, "unknown", "old command", "/repo")
 	a.actions.Command(id, "missing.command", "button", "old", json.RawMessage(`{}`), 0)
 	installOperationsViewFixture(a)
-	auxiliaryRun(t, a, "operations.select", uiCommandArgs{Target: id, Visible: uiBool(true)})
+	auxiliaryRun(t, a, "operations.select", cmdexec.Args{Target: id, Visible: cmdexec.Bool(true)})
 	tt := ui.NewTester(a.operationsView, 1100, 800)
 	if err := tt.Click("查看命令与状态"); err != nil {
 		t.Fatal(err)
@@ -267,7 +268,7 @@ func TestOperationsUITaskDiagnosticsUsesOriginalRunAndSameRootClose(t *testing.T
 	a, record, tt := operationsRecordFixture(t)
 	_, wait := gitSettingQueue(t, a)
 	a.actions.Task(record.ID, "load-history", "older-run", 7)
-	auxiliaryRun(t, a, "operations.select", uiCommandArgs{Target: record.ID, Visible: uiBool(true)})
+	auxiliaryRun(t, a, "operations.select", cmdexec.Args{Target: record.ID, Visible: cmdexec.Bool(true)})
 	tt.Frame()
 	label := fmt.Sprintf("#7 %s · %s", actionTaskLabel("load-history", ""), actionTaskResult("running", ""))
 	roots := len(a.commands.order)
@@ -279,7 +280,7 @@ func TestOperationsUITaskDiagnosticsUsesOriginalRunAndSameRootClose(t *testing.T
 	}
 	execution := a.commands.executions[a.commands.order[len(a.commands.order)-1]]
 	intent := auxiliaryOf(execution).logRead
-	r := wait(execution.result.RequestID)
+	r := wait(execution.Result.RequestID)
 	if intent.operationStore != nil || auxiliaryOf(execution).logRead != nil {
 		t.Fatal("terminal diagnostics retained source capability")
 	}
@@ -293,7 +294,7 @@ func TestOperationDiagnosticsPreparationCannotAdoptNewSource(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			a, record, _ := operationsRecordFixture(t)
 			fileSelectionQueue(a)
-			intent, err := a.resolveOperationControl("operations.diagnostics", uiCommandArgs{Target: record.ID})
+			intent, err := a.resolveOperationControl("operations.diagnostics", cmdexec.Args{Target: record.ID})
 			if err != nil || !a.diagnosticReadValid(intent.logRead) {
 				t.Fatal("invalid original diagnostics preparation", err)
 			}

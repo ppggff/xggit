@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 )
 
 func librarySpec(t *testing.T, a *App, id string) UICommandSpec {
@@ -43,7 +44,7 @@ func TestCommandUsabilitySavedDraftAndShortcutProjection(t *testing.T) {
 	if !reflect.DeepEqual(librarySpec(t, a, id), librarySpec(t, b, id)) || len(b.commands.order) != 0 || b.savedDefinitionShortcut(id) != "⌘⌥⇧J" {
 		t.Fatal("draft restore changed effective command")
 	}
-	auxiliaryRun(t, a, "commands.definition.discard", uiCommandArgs{Target: id})
+	auxiliaryRun(t, a, "commands.definition.discard", cmdexec.Args{Target: id})
 	if librarySpec(t, a, id).Definition.Origin != "user" {
 		t.Fatal("discard did not restore saved presentation")
 	}
@@ -82,7 +83,7 @@ func TestCommandUsabilityRemainingGroupSurvivesCurrentSnapshot(t *testing.T) {
 		t.Fatal("whole group count", whole)
 	}
 	run := a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`))
-	auxiliaryRun(t, a, "commands.sequence.cancel", uiCommandArgs{Target: run.RequestID})
+	auxiliaryRun(t, a, "commands.sequence.cancel", cmdexec.Args{Target: run.RequestID})
 	partial := undoState(s)
 	if partial.NextUndo.GroupRemaining != 1 || partial.NextRedo.GroupRemaining != 1 || partial.NextUndo.Group.Count != 2 || partial.Digest == whole.Digest {
 		t.Fatal("partial group counted original size", partial)
@@ -100,7 +101,7 @@ func TestCommandUsabilityRemainingGroupSurvivesCurrentSnapshot(t *testing.T) {
 }
 func TestCommandUsabilityResultAndFailedStepAreReadable(t *testing.T) {
 	a, _, _ := definitionFixture(t)
-	r := UICommandResult{CommandID: "history.undo", Status: "partial", RequestID: "internal-request", Data: UISequenceRun{Name: "My group"}}
+	r := cmdexec.Result{CommandID: "history.undo", Status: "partial", RequestID: "internal-request", Data: UISequenceRun{Name: "My group"}}
 	caption := a.commandResultCaption(r)
 	if !strings.Contains(caption, "My group") || !strings.Contains(caption, "部分完成") || strings.Contains(caption, "internal-request") {
 		t.Fatal(caption)
@@ -121,7 +122,7 @@ func TestCommandUsabilityFreshEditPreservesSavedMetadata(t *testing.T) {
 	// A fresh editor, as after closing/discarding all editing state. The saved
 	// definition, not an existing Source buffer, must retain all current fields.
 	a.commands.definitions.drafts = map[string]*definitionDraft{}
-	auxiliaryRun(t, a, "commands.definition.edit", uiCommandArgs{Target: id, Mode: "edit"})
+	auxiliaryRun(t, a, "commands.definition.edit", cmdexec.Args{Target: id, Mode: "edit"})
 	d := a.commands.definitions.drafts[id]
 	compiled, issues := a.checkDefinitionDraft(d)
 	if len(issues) > 0 || compiled.Shortcut != "cmd+alt+shift+j" || compiled.Undo != "group" || a.definitionDirty(d) || librarySpec(t, a, id).Definition.Origin != "user" {

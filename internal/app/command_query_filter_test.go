@@ -8,11 +8,12 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/automation"
+	"xggit/internal/cmdexec"
 )
 
 // Hold Git's completion on the owner queue after issuing the first filter.
 // Every entry point must see the same installed terms and pending request.
-func (f queryFixture) startFilterEdit(t *testing.T, expr string) (string, UICommandResult) {
+func (f queryFixture) startFilterEdit(t *testing.T, expr string) (string, cmdexec.Result) {
 	t.Helper()
 	a, p := f.app, f.page
 	v := f.locateState(t)
@@ -21,7 +22,7 @@ func (f queryFixture) startFilterEdit(t *testing.T, expr string) (string, UIComm
 		View: v.Find.ViewToken, Operation: ticket,
 		Find: &automation.UIFindRequest{Scope: "filter", Action: "set", Expr: &expr},
 	}, "")
-	if !p.filterRunning || !p.historyJob.busy || len(a.commands.order) != roots+1 {
+	if !p.filterRunning || !p.historyJob.Busy || len(a.commands.order) != roots+1 {
 		t.Fatal("filter was not left pending")
 	}
 	return ticket, mustUICommandResult(t, a, a.commands.order[roots])
@@ -33,14 +34,14 @@ func TestCommandQueryActiveFilterEdits(t *testing.T) {
 			t.Run(scope+"/"+entry, func(t *testing.T) {
 				f := newQueryFixture(t)
 				a, p := f.app, f.page
-				readRun(t, a, f.wait, "history.filters.clear", uiCommandArgs{})
-				both := uiText("/message First OR /message Second")
+				readRun(t, a, f.wait, "history.filters.clear", cmdexec.Args{})
+				both := cmdexec.Text("/message First OR /message Second")
 				id, wire := "history.find", ""
 				if scope == "locate" {
 					f.find(t, automation.UIFindRequest{Action: "set", Expr: both})
 				} else {
 					id, wire = "history.search", "filter"
-					readRun(t, a, f.wait, id, uiCommandArgs{Mode: "expression", Query: both})
+					readRun(t, a, f.wait, id, cmdexec.Args{Mode: "expression", Query: both})
 				}
 				first := p.commit.Parents[0]
 				ticket, original := f.startFilterEdit(t, "/message First")
@@ -53,15 +54,15 @@ func TestCommandQueryActiveFilterEdits(t *testing.T) {
 				}
 				// A filter must have one visible cancel control even when
 				// the search bar is displaying the independent locate input.
-				progress := a.shellProgressUIState(p.historyJob.started.Add(time.Second))
+				progress := a.shellProgressUIState(p.historyJob.Started.Add(time.Second))
 				if scope == "locate" {
-					if progress == nil || progress.Cancel.ID != "task.cancel" || progress.Generation != p.historyJob.seq {
+					if progress == nil || progress.Cancel.ID != "task.cancel" || progress.Generation != p.historyJob.Seq {
 						t.Fatal("locate mode hid the pending filter", progress)
 					}
 				} else if progress != nil {
 					t.Fatal("inline filter has a duplicate cancel control", progress)
 				}
-				seq, roots := p.historyJob.seq, len(a.commands.order)
+				seq, roots := p.historyJob.Seq, len(a.commands.order)
 				next := automation.NewCallID()
 				switch entry {
 				case "window":
@@ -69,7 +70,7 @@ func TestCommandQueryActiveFilterEdits(t *testing.T) {
 						t.Fatal(err)
 					}
 				case "command":
-					if r := a.ExecuteUICommand(a.pageExportRequest(id, uiCommandArgs{Mode: "join", Target: "1", Scope: "effective", Join: "and"})); r.Error != nil {
+					if r := a.ExecuteUICommand(a.pageExportRequest(id, cmdexec.Args{Mode: "join", Target: "1", Scope: "effective", Join: "and"})); r.Error != nil {
 						t.Fatal(r.Error)
 					}
 				case "cli":
@@ -80,8 +81,8 @@ func TestCommandQueryActiveFilterEdits(t *testing.T) {
 						t.Fatalf("wrong pending receipt: %s", data)
 					}
 				}
-				if len(a.commands.order) != roots+1 || !p.historyJob.busy || (seq == p.historyJob.seq) != (scope == "locate") {
-					t.Fatalf("wrong task after %s: %d -> %d, roots=%d", entry, seq, p.historyJob.seq, len(a.commands.order)-roots)
+				if len(a.commands.order) != roots+1 || !p.historyJob.Busy || (seq == p.historyJob.Seq) != (scope == "locate") {
+					t.Fatalf("wrong task after %s: %d -> %d, roots=%d", entry, seq, p.historyJob.Seq, len(a.commands.order)-roots)
 				}
 				cliUICall(t, a, f.req, "find.result", automation.UIRequest{Operation: ticket}, "view_changed")
 				f.rejectFindToken(t, current.Find.ViewToken)
@@ -127,36 +128,36 @@ func TestCommandQueryFilterAdmissionDuringLoad(t *testing.T) {
 			if phase == "page" {
 				a.prefs.HistoryBatch, a.prefs.AutoHistoryLimit = 1, 0
 			}
-			both := uiText("/message First OR /message Second")
-			readRun(t, a, f.wait, "history.search", uiCommandArgs{Mode: "expression", Query: both})
+			both := cmdexec.Text("/message First OR /message Second")
+			readRun(t, a, f.wait, "history.search", cmdexec.Args{Mode: "expression", Query: both})
 			f.find(t, automation.UIFindRequest{Action: "set", Expr: both})
 			v := f.locateState(t)
-			id, args := "history.order", uiCommandArgs{Sort: "topo"}
+			id, args := "history.order", cmdexec.Args{Sort: "topo"}
 			if phase == "page" {
 				if !p.more || len(p.commits) != 1 {
 					t.Fatal("missing next page")
 				}
-				id, args = "history.load", uiCommandArgs{Mode: "next"}
+				id, args = "history.load", cmdexec.Args{Mode: "next"}
 			} else if phase == "refresh-source" || phase == "refresh-list" {
-				id, args = "page.refresh", uiCommandArgs{}
+				id, args = "page.refresh", cmdexec.Args{}
 			}
-			var pending UICommandResult
+			var pending cmdexec.Result
 			if phase == "restore" {
 				saved := roundTripFindPage(t, capturePage(p))
 				p = newPage(p.repo, p.title, p.kind)
 				applyPageInputs(p, saved)
-				p.primary.begin(primaryTarget{saved: &saved, unverified: true}, p.historyJob.seq)
+				p.primary.begin(primaryTarget{saved: &saved, unverified: true}, p.historyJob.Seq)
 				s := a.current()
 				s.pages.Replace(s.pages.Index(), p)
 				f.page = p
 			} else {
 				pending = a.ExecuteUICommand(a.pageExportRequest(id, args))
 				if phase == "refresh-list" {
-					for p.sourceJob.busy {
+					for p.sourceJob.Busy {
 						fileSelectionApply(t, f.queue)
 					}
 				}
-				if pending.Status != "accepted" || phase == "refresh-source" && !p.sourceJob.busy || phase != "refresh-source" && !p.historyJob.busy {
+				if pending.Status != "accepted" || phase == "refresh-source" && !p.sourceJob.Busy || phase != "refresh-source" && !p.historyJob.Busy {
 					t.Fatal(id, pending.Status, pending.Error)
 				}
 			}
@@ -177,19 +178,19 @@ func TestCommandQueryFilterAdmissionDuringLoad(t *testing.T) {
 					t.Fatal("join remained enabled")
 				}
 			}
-			roots, seq, saved := len(a.commands.order), p.historyJob.seq, queryCheckpoint(p)
+			roots, seq, saved := len(a.commands.order), p.historyJob.Seq, queryCheckpoint(p)
 			for _, op := range []struct{ command, scope string }{{"history.find", ""}, {"history.search", "filter"}} {
 				cliUICall(t, a, f.req, "find", automation.UIRequest{View: v.Find.ViewToken, Find: &automation.UIFindRequest{Scope: op.scope, Action: "join", Target: "1", Join: "and"}}, "view_not_ready")
-				r := a.ExecuteUICommand(a.pageExportRequest(op.command, uiCommandArgs{Mode: "join", Target: "1", Join: "and", Scope: "effective"}))
+				r := a.ExecuteUICommand(a.pageExportRequest(op.command, cmdexec.Args{Mode: "join", Target: "1", Join: "and", Scope: "effective"}))
 				if r.Status != "rejected" || r.Error == nil || r.Error.Code != "view_not_ready" {
 					t.Fatal(op.command, r.Status, r.Error)
 				}
 			}
-			if len(a.commands.order) != roots || p.historyJob.seq != seq || queryCheckpoint(p) != saved {
+			if len(a.commands.order) != roots || p.historyJob.Seq != seq || queryCheckpoint(p) != saved {
 				t.Fatal("busy rejection published an effect")
 			}
 			if phase == "restore" {
-				readRun(t, a, f.wait, "page.refresh", uiCommandArgs{})
+				readRun(t, a, f.wait, "page.refresh", cmdexec.Args{})
 			} else if r := f.wait(pending); r.Status != "completed" {
 				t.Fatal(id, r.Status, r.Error)
 			}
@@ -211,7 +212,7 @@ func TestCommandQueryFilterFailureRecovery(t *testing.T) {
 		t.Run(outcome, func(t *testing.T) {
 			f := newQueryFixture(t)
 			a, p := f.app, f.page
-			readRun(t, a, f.wait, "history.filters.clear", uiCommandArgs{})
+			readRun(t, a, f.wait, "history.filters.clear", cmdexec.Args{})
 			before := slices.Clone(p.historyIndex.IDs())
 			expr := "/message First"
 			if outcome == "failed" {
@@ -231,7 +232,7 @@ func TestCommandQueryFilterFailureRecovery(t *testing.T) {
 			}
 			cliUICall(t, a, f.req, "find", automation.UIRequest{View: pending.Find.ViewToken, Find: &automation.UIFindRequest{Scope: "filter", Action: "join", Join: "or", Target: "0"}}, "invalid_arguments")
 			cliUICall(t, a, f.req, "find.result", automation.UIRequest{Operation: ticket}, "")
-			if len(a.commands.order) != roots || !p.historyJob.busy {
+			if len(a.commands.order) != roots || !p.historyJob.Busy {
 				t.Fatal("a rejected operation replaced the active filter")
 			}
 			status := outcome
@@ -243,11 +244,11 @@ func TestCommandQueryFilterFailureRecovery(t *testing.T) {
 				s := a.current()
 				p = newPage(p.repo, p.title, p.kind)
 				applyPageInputs(p, saved)
-				p.primary.begin(primaryTarget{saved: &saved, unverified: true}, p.historyJob.seq)
+				p.primary.begin(primaryTarget{saved: &saved, unverified: true}, p.historyJob.Seq)
 				s.pages.Replace(s.pages.Index(), p)
 				f.page = p
 				roots = len(a.commands.order)
-				readRun(t, a, f.wait, "page.refresh", uiCommandArgs{})
+				readRun(t, a, f.wait, "page.refresh", cmdexec.Args{})
 				if len(a.commands.order) != roots+1 {
 					t.Fatal("restore replayed an operation")
 				}
@@ -279,7 +280,7 @@ func TestCommandQueryFilterFailureRecovery(t *testing.T) {
 			f.rejectFindToken(t, pending.Find.ViewToken)
 			roots = len(a.commands.order)
 			cliUICall(t, a, f.req, "find", automation.UIRequest{View: state.Find.ViewToken, Find: &automation.UIFindRequest{Scope: "filter", Action: "retry"}}, "")
-			if len(a.commands.order) != roots+1 || !p.historyJob.busy || f.pageState(t).HistorySearch.FilterAction != "cancel" {
+			if len(a.commands.order) != roots+1 || !p.historyJob.Busy || f.pageState(t).HistorySearch.FilterAction != "cancel" {
 				t.Fatal("retry did not start one cancelable read")
 			}
 			finish := f.wait(mustUICommandResult(t, a, a.commands.order[roots]))

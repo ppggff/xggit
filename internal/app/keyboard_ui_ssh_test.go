@@ -5,6 +5,7 @@ import (
 	"maps"
 	"testing"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/workspacenav"
 )
 
@@ -32,7 +33,7 @@ func TestKeyboardUIRealSSHRefreshFocusDraftAndIndependentRestore(t *testing.T) {
 			a.bindingFactory.Close()
 		}
 	})
-	opened := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.ssh.open", uiCommandArgs{Host: f.Host, Path: f.Repo, Git: dir + "/git", Adapter: "ssh-native"})))
+	opened := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.ssh.open", cmdexec.Args{Host: f.Host, Path: f.Repo, Git: dir + "/git", Adapter: "ssh-native"})))
 	if opened.Status != "completed" {
 		t.Fatal(opened.Status, opened.Error)
 	}
@@ -66,7 +67,7 @@ func TestKeyboardUIRealSSHRefreshFocusDraftAndIndependentRestore(t *testing.T) {
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Type("unsubmitted remote draft")
 	settleKeyboard(tt)
-	if p.draft.Text() != "unsubmitted remote draft" || p.query.Text == p.draft.Text() || p.historyJob.busy {
+	if p.draft.Text() != "unsubmitted remote draft" || p.query.Text == p.draft.Text() || p.historyJob.Busy {
 		t.Fatal("focus/native edit submitted remote query", p.draft.Text(), p.query.Text, a.error)
 	}
 	if err := a.checkpoint(true); err != nil {
@@ -84,7 +85,7 @@ func TestKeyboardUIRealSSHRefreshFocusDraftAndIndependentRestore(t *testing.T) {
 	a.resume.restoreFocus = focus
 	a.resume.restoreInputs = positions
 	tt.Frame()
-	for rebuilt.historyJob.busy || rebuilt.detailJob.busy || rebuilt.fileJob.busy {
+	for rebuilt.historyJob.Busy || rebuilt.detailJob.Busy || rebuilt.fileJob.Busy {
 		fileSelectionApply(t, q)
 		tt.Frame()
 	}

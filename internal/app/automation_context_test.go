@@ -13,6 +13,7 @@ import (
 
 	"github.com/egoist/mygo/ui/editor"
 	"xggit/internal/automation"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 )
 
@@ -87,16 +88,16 @@ func TestAutomationContextPermissionIdentityAndPurity(t *testing.T) {
 		t.Fatal("query changed state")
 	}
 	a.prefs.AutomationContentRead = true
-	p.fileJob.busy = true
+	p.fileJob.Busy = true
 	if r := a.readAutomation(req); r.Error == nil || r.Error.Code != "context_not_ready" {
 		t.Fatal("pending old payload attributed to new target", r)
 	}
-	p.fileJob.busy = false
-	p.fileJob.err = "failure"
+	p.fileJob.Busy = false
+	p.fileJob.Err = "failure"
 	if a.readAutomation(req).Error == nil {
 		t.Fatal("failed payload served")
 	}
-	p.fileJob.err = ""
+	p.fileJob.Err = ""
 	setBodySourceFixture(p, textCode(p.currentPath, []byte("replacement")))
 	if r := a.readAutomation(req); r.Error == nil || r.Error.Code != "stale_context" {
 		t.Fatal("replacement buffer reused old key", r)
@@ -135,7 +136,7 @@ func TestAutomationContextWindowsAndStableQuery(t *testing.T) {
 	q.StartLine = 2
 	q.LineCount = 1
 	before := a.UIState()
-	got := a.ExecuteUICommand(a.pageCommandRequest("automation.context", string(commandArguments(uiCommandArgs{Run: q.Run, Repository: q.Repository, Page: q.Page, Mode: q.Kind, Revision: q.Revision, Line: "2", Count: "1"}))))
+	got := a.ExecuteUICommand(a.pageCommandRequest("automation.context", string(cmdexec.EncodeArgs(cmdexec.Args{Run: q.Run, Repository: q.Repository, Page: q.Page, Mode: q.Kind, Revision: q.Revision, Line: "2", Count: "1"}))))
 	if got.Status != "completed" {
 		t.Fatalf("%+v error=%+v", got, got.Error)
 	}
@@ -166,7 +167,7 @@ func TestLocalCLIMigrationRequiresNewOptIn(t *testing.T) {
 	}
 	os.Remove(filepath.Join(dir, "settings.json.tmp"))
 	for _, on := range []bool{true, false} {
-		auxiliaryRun(t, a, "automation.configure", uiCommandArgs{Enabled: uiBool(on)})
+		auxiliaryRun(t, a, "automation.configure", cmdexec.Args{Enabled: cmdexec.Bool(on)})
 		raw, err := os.ReadFile(prefPath())
 		var saved prefs
 		if err != nil || json.Unmarshal(raw, &saved) != nil || saved.AutomationContentRead != on || saved.AutomationEnabled != on {

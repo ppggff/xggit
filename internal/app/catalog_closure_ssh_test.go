@@ -89,7 +89,7 @@ func TestCatalogClosureRealSSHOwnedReadCancellationAndRestore(t *testing.T) {
 	}
 	beforeCommands := len(a.commands.executions)
 	result := a.ExecuteUICommand(a.pageCommandRequest("catalog.close", `{"repository":"`+ref.SourceID+`"}`))
-	if result.Status != "completed" || result.Data.(catalogClosureResult).Closed != 1 || a.sessions.Len() != 1 || a.current() != local || len(presentationFacts(result, "repository.closed")) != 1 || p.fileJob.busy {
+	if result.Status != "completed" || result.Data.(catalogClosureResult).Closed != 1 || a.sessions.Len() != 1 || a.current() != local || len(presentationFacts(result, "repository.closed")) != 1 || p.fileJob.Busy {
 		t.Fatal("source closure failed to release its owned read", result.Status, result.Error)
 	}
 	receiveProfileCallback(t, q)()
@@ -115,7 +115,7 @@ func TestCatalogClosureRealSSHOwnedReadCancellationAndRestore(t *testing.T) {
 	catalogLoadForTest(t, b)
 	b.restorePanels()
 	saved, ok = b.catalogReading(ref)
-	if !ok || saved.Pages[0].Inputs.Text != "remote unsent close reading" || len(b.prefs.OpenSessions) != 1 || b.prefs.OpenSessions[0].Path != local.repo.Location() || b.prefs.OpenSessions[0].Pages[0].Inputs.Text != "keep replacement reading" || len(b.commands.executions) != 0 || b.catalog.job.busy || b.openJob.busy {
+	if !ok || saved.Pages[0].Inputs.Text != "remote unsent close reading" || len(b.prefs.OpenSessions) != 1 || b.prefs.OpenSessions[0].Path != local.repo.Location() || b.prefs.OpenSessions[0].Pages[0].Inputs.Text != "keep replacement reading" || len(b.commands.executions) != 0 || b.catalog.job.Busy || b.openJob.Busy {
 		t.Fatal("remote closed reading restarted an action or lost input")
 	}
 	t.Log("actual SSH discovery and page-owned system read, formal source closure, original target/fact, remote PID release, late callback rejection, source reading and snapshot restart without command replay verified; model integration, not native UI")

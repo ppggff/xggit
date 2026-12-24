@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 )
 
@@ -30,7 +31,7 @@ func TestCommandBridgeVersionTokensAndIdentityWithoutLogging(t *testing.T) {
 	one.OriginContext.PageID = "mutated"
 	e := a.commands.executions[r.RequestID]
 	frozen := executionResult(e)
-	e.fail("late_error", "late failure")
+	e.Fail("late_error", "late failure")
 	if !reflect.DeepEqual(frozen, executionResult(e)) || *executionResult(e).CommittedToken != committed || len(a.actions.Snapshot()) != 0 {
 		t.Fatal("result alias or late error changed frozen execution")
 	}
@@ -38,13 +39,13 @@ func TestCommandBridgeVersionTokensAndIdentityWithoutLogging(t *testing.T) {
 
 func TestCommandBridgeOutputValidationIsPureAndExecutionApplies(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	a.setCommandPanelResult(UICommandResult{Data: strings.Repeat("long output ", commandPreviewBytes)})
+	a.setCommandPanelResult(cmdexec.Result{Data: strings.Repeat("long output ", commandPreviewBytes)})
 	if !a.commands.panel.outputLimited {
 		t.Fatal("fixture not limited")
 	}
 	before := a.UIState().Token
 	output := a.commands.panel.output
-	_, err := a.resolveAuxiliary("commands.output", uiCommandArgs{Expanded: uiBool(true)})
+	_, err := a.resolveAuxiliary("commands.output", cmdexec.Args{Expanded: cmdexec.Bool(true)})
 	if err != nil || a.commands.panel.outputExpanded || a.commands.panel.output != output || a.UIState().Token != before || len(a.commands.executions) != 0 {
 		t.Fatal("target validation changed model", err)
 	}
@@ -66,14 +67,14 @@ func TestRequiredSiblingCancellationClosesOriginalExecution(t *testing.T) {
 			a, _, p := operationFixture(t)
 			e := testUICommandExecution(t, "sibling-fixture")
 			a.commands.active = e
-			first, second := job{busy: true}, job{busy: true}
+			first, second := cmdexec.Slot{Busy: true}, cmdexec.Slot{Busy: true}
 			a.trackUICommandTask(a.commands.active, a.commands.activeTask, &first, "first", "", 0, 0)
 			a.trackUICommandTask(a.commands.active, a.commands.activeTask, &second, "second", "", 0, 0)
 			a.commands.active = nil
-			e.kernel.FinishBody(nil)
+			e.Kernel.FinishBody(nil)
 			before := p.draft.Text()
-			first.stop()
-			if executionResult(e).Status != "canceled" || e.kernel.Pending != 0 || !second.command.kernel.Done {
+			first.Stop()
+			if executionResult(e).Status != "canceled" || e.Kernel.Pending != 0 || !second.Command.Kernel.Done {
 				t.Fatal("required cancellation did not seal the original root", executionResult(e).Status)
 			}
 			var err error
@@ -108,16 +109,16 @@ func TestCommandBridgeWorkerIgnoringCancelCannotPublish(t *testing.T) {
 		return func() { t.Fatal("worker ignored cancellation and published") }, nil
 	})
 	a.commands.active = nil
-	e.kernel.FinishBody(nil)
+	e.Kernel.FinishBody(nil)
 	<-started
-	p.historyJob.cancel() // No seq bump: test the context boundary, not job.stop.
+	p.historyJob.Cancel() // No seq bump: test the context boundary, not job.stop.
 	select {
 	case apply := <-queue:
 		apply()
 	case <-time.After(5 * time.Second):
 		t.Fatal("worker did not acknowledge cancellation")
 	}
-	if executionResult(e).Status != "canceled" || p.historyJob.busy || p.historyJob.completed || p.historyJob.result != "canceled" {
+	if executionResult(e).Status != "canceled" || p.historyJob.Busy || p.historyJob.Completed || p.historyJob.Result != "canceled" {
 		t.Fatal(executionResult(e), p.historyJob)
 	}
 }
@@ -135,17 +136,17 @@ func TestCommandBridgeCancellationCleanupPreservesRacingFailure(t *testing.T) {
 		return func() { a.updates.installing = false }, errors.New("installation failed before cancel")
 	})
 	a.commands.active = nil
-	e.kernel.FinishBody(nil)
+	e.Kernel.FinishBody(nil)
 	// This synthetic bridge task exercises only the scheduler primitive. Public
 	// updates.cancel intentionally rejects tasks without a formal update intent.
-	a.updates.job.cancel()
+	a.updates.job.Cancel()
 	select {
 	case apply := <-queue:
 		apply()
 	case <-time.After(5 * time.Second):
 		t.Fatal("transaction did not acknowledge cancel")
 	}
-	if a.updates.installing || a.updates.job.busy || executionResult(e).Status != "failed" || !strings.Contains(a.updates.job.err, "installation failed") {
+	if a.updates.installing || a.updates.job.Busy || executionResult(e).Status != "failed" || !strings.Contains(a.updates.job.Err, "installation failed") {
 		t.Fatal("racing cancel swallowed failed transaction cleanup", executionResult(e), a.updates.job)
 	}
 }
@@ -163,13 +164,13 @@ func TestCommandBridgeTaskIdentityAndGenerationStayWithProducer(t *testing.T) {
 		}, nil
 	})
 	a.commands.active = nil
-	e.kernel.FinishBody(nil)
+	e.Kernel.FinishBody(nil)
 	before := executionResult(e)
 	jobState := a.UIState()
 	var found bool
 	for _, j := range jobState.Jobs {
 		if j.Name == "history" && j.Owner == p.id {
-			found = j.ExecutionID == e.result.RequestID && j.ExecutionTaskID == before.Tasks[0].ExecutionTaskID
+			found = j.ExecutionID == e.Result.RequestID && j.ExecutionTaskID == before.Tasks[0].ExecutionTaskID
 		}
 	}
 	if !found || before.Tasks[0].Location != p.repo.Location() || before.Tasks[0].Binding == nil {
@@ -187,7 +188,7 @@ func TestCommandBridgeTaskIdentityAndGenerationStayWithProducer(t *testing.T) {
 		t.Fatal(v, p.currentPath)
 	}
 	for _, task := range v.Tasks {
-		if task.ExecutionID != e.result.RequestID || task.ExecutionID == other.RequestID || task.ExecutionTaskID == 0 || task.Binding == nil {
+		if task.ExecutionID != e.Result.RequestID || task.ExecutionID == other.RequestID || task.ExecutionTaskID == 0 || task.Binding == nil {
 			t.Fatal("continuation was attributed to active/unrelated command", task)
 		}
 	}
@@ -201,13 +202,13 @@ func TestCommandBridgeTaskDisplayBudgetDoesNotEndExecution(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	e := testUICommandExecution(t, "many-tasks")
 	a.commands.active = e
-	jobs := make([]job, 140)
+	jobs := make([]cmdexec.Slot, 140)
 	for i := range jobs {
-		jobs[i].busy = true
+		jobs[i].Busy = true
 		a.trackUICommandTask(a.commands.active, a.commands.activeTask, &jobs[i], "read", "", 0, 0)
 	}
 	a.commands.active = nil
-	e.kernel.FinishBody(nil)
+	e.Kernel.FinishBody(nil)
 	for i := range jobs[:139] {
 		a.completeTask(&jobs[i], 0, nil, nil, cmdkernel.DiscardCanceledRead)
 	}
@@ -224,18 +225,18 @@ func TestCommandBridgeTaskDisplayBudgetDoesNotEndExecution(t *testing.T) {
 func TestCommandBridgeCloseFreezesExecutionBeforeLateCallbacks(t *testing.T) {
 	a, _, p := operationFixture(t)
 	e := testUICommandExecution(t, "closing")
-	a.commands.executions = map[string]*uiCommandExecution{e.result.RequestID: e}
+	a.commands.executions = map[string]*cmdexec.Execution{e.Result.RequestID: e}
 	a.commands.active = e
-	p.historyJob.busy, p.fileJob.busy = true, true
+	p.historyJob.Busy, p.fileJob.Busy = true, true
 	a.trackUICommandTask(a.commands.active, a.commands.activeTask, &p.historyJob, "history", "", 0, 0)
 	a.trackUICommandTask(a.commands.active, a.commands.activeTask, &p.fileJob, "file", "", 0, 0)
 	a.commands.active = nil
-	e.kernel.FinishBody(nil)
+	e.Kernel.FinishBody(nil)
 	a.closing = true
 	a.cancelUICommands()
 	frozen := executionResult(e)
-	p.historyJob.stop()
-	p.fileJob.stop()
+	p.historyJob.Stop()
+	p.fileJob.Stop()
 	a.completeTask(&p.historyJob, 0, func() { t.Fatal("closed app published") }, nil, cmdkernel.DiscardCanceledRead)
 	if frozen.Status != "canceled" || frozen.Error.Code != "app_closed" || frozen.Tasks[0].Status != "canceled" || !reflect.DeepEqual(frozen, executionResult(e)) {
 		t.Fatal("shutdown did not freeze execution", frozen, executionResult(e))
@@ -244,18 +245,18 @@ func TestCommandBridgeCloseFreezesExecutionBeforeLateCallbacks(t *testing.T) {
 
 func TestCommandBridgeRestoreDoesNotSaveOrReplayExecution(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	openTestPanel(t, a, "commands.open", uiCommandArgs{Target: "layout.panel"})
+	openTestPanel(t, a, "commands.open", cmdexec.Args{Target: "layout.panel"})
 	a.commands.panel.values["visible"] = "false"
 	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
 	e := testUICommandExecution(t, "pending-runtime-only")
-	a.commands.executions = map[string]*uiCommandExecution{e.result.RequestID: e}
+	a.commands.executions = map[string]*cmdexec.Execution{e.Result.RequestID: e}
 	a.commands.active = e
-	j := job{busy: true}
+	j := cmdexec.Slot{Busy: true}
 	a.trackUICommandTask(a.commands.active, a.commands.activeTask, &j, "pending-only", "", 0, 0)
 	a.commands.active = nil
-	e.kernel.FinishBody(nil)
+	e.Kernel.FinishBody(nil)
 	data, err := a.workspaceSnapshot()
-	if err != nil || strings.Contains(string(data), e.result.RequestID) || strings.Contains(string(data), "pending-only") {
+	if err != nil || strings.Contains(string(data), e.Result.RequestID) || strings.Contains(string(data), "pending-only") {
 		t.Fatal("execution leaked into saved workspace", err)
 	}
 	var workspace workspaceState
@@ -273,16 +274,16 @@ func TestQueryObservationAndUnpreparedExecutionCannotOwnOrReplaceTasks(t *testin
 	for _, observation := range []bool{false, true} {
 		a, _, _ := operationFixture(t)
 		e := testUICommandExecution(t, "query-fixture")
-		e.intent = nil
-		e.observation = observation
+		e.Intent = nil
+		e.Observation = observation
 		if observation && executionResult(e).Target != nil {
 			t.Fatal("query observation claimed an action target")
 		}
 		a.commands.active = e
-		j := job{seq: 7, busy: true}
+		j := cmdexec.Slot{Seq: 7, Busy: true}
 		called := false
 		a.runTask(a.commands.active, a.commands.activeTask, &j, "", "forbidden-query-task", taskResources{}, cmdkernel.DiscardCanceledRead, func(context.Context) (func(), error) { called = true; return nil, nil })
-		if called || !j.busy || j.seq != 7 || len(e.kernel.Result.Tasks) != 0 || e.kernel.Result.Error == nil || e.kernel.Result.Error.Code != "missing_task_contract" {
+		if called || !j.Busy || j.Seq != 7 || len(e.Kernel.Result.Tasks) != 0 || e.Kernel.Result.Error == nil || e.Kernel.Result.Error.Code != "missing_task_contract" {
 			t.Fatal("unprepared/query execution replaced job", observation)
 		}
 		if a.trackUICommandTask(a.commands.active, a.commands.activeTask, &j, "forbidden-query-task", "", 0, 7) {

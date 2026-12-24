@@ -5,14 +5,15 @@ import (
 	"github.com/egoist/mygo/ui"
 	"strings"
 	"testing"
+	"xggit/internal/cmdexec"
 )
 
 func TestThemeBrowserSearchCommandsAndRestore(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	themeRun(t, a, "theme.editor", uiCommandArgs{Target: "accent-dark"})
+	themeRun(t, a, "theme.editor", cmdexec.Args{Target: "accent-dark"})
 	original := a.themeEditor.Role
 	for _, query := range []string{"文件状态 新增", "status.added", "file status added", "STATUS ADDED"} {
-		themeRun(t, a, "theme.filter", uiCommandArgs{Query: &query})
+		themeRun(t, a, "theme.filter", cmdexec.Args{Query: &query})
 		roles := a.visibleThemeRoles()
 		if len(roles) != 2 || roles[0].ID != "status.added" {
 			t.Fatalf("%q: %+v", query, roles)
@@ -21,17 +22,17 @@ func TestThemeBrowserSearchCommandsAndRestore(t *testing.T) {
 			t.Fatal("search retargeted color")
 		}
 	}
-	themeRun(t, a, "theme.role.move", uiCommandArgs{Direction: "next"})
+	themeRun(t, a, "theme.role.move", cmdexec.Args{Direction: "next"})
 	if a.themeEditor.Role != "status.added" {
 		t.Fatal(a.themeEditor.Role)
 	}
-	themeRun(t, a, "theme.role.move", uiCommandArgs{Direction: "next"})
+	themeRun(t, a, "theme.role.move", cmdexec.Args{Direction: "next"})
 	if a.themeEditor.Role != "status.added.selected" {
 		t.Fatal(a.themeEditor.Role)
 	}
-	themeRun(t, a, "theme.role.move", uiCommandArgs{Direction: "previous"})
-	themeRun(t, a, "theme.edit", uiCommandArgs{Role: "status.added", Color: "#123456"})
-	themeRun(t, a, "theme.filter", uiCommandArgs{ModifiedOnly: uiBool(true)})
+	themeRun(t, a, "theme.role.move", cmdexec.Args{Direction: "previous"})
+	themeRun(t, a, "theme.edit", cmdexec.Args{Role: "status.added", Color: "#123456"})
+	themeRun(t, a, "theme.filter", cmdexec.Args{ModifiedOnly: cmdexec.Bool(true)})
 	if len(a.visibleThemeRoles()) != 1 {
 		t.Fatal("modified filter")
 	}
@@ -58,14 +59,14 @@ func TestThemeBrowserSearchCommandsAndRestore(t *testing.T) {
 	if b.visibleThemeRoles()[0].ID != "status.added" {
 		t.Fatal("state aliased")
 	}
-	themeRun(t, b, "theme.group", uiCommandArgs{Group: "icons"})
+	themeRun(t, b, "theme.group", cmdexec.Args{Group: "icons"})
 	if b.themeEditor.Query != "" || !b.themeEditor.ModifiedOnly {
 		t.Fatal("group switch browser policy")
 	}
 	query := "does not exist"
-	themeRun(t, b, "theme.filter", uiCommandArgs{Query: &query})
+	themeRun(t, b, "theme.filter", cmdexec.Args{Query: &query})
 	role := b.themeEditor.Role
-	themeRun(t, b, "theme.role.move", uiCommandArgs{Direction: "next"})
+	themeRun(t, b, "theme.role.move", cmdexec.Args{Direction: "next"})
 	if b.themeEditor.Role != role {
 		t.Fatal("empty search retargeted role")
 	}
@@ -77,7 +78,7 @@ func TestThemeBrowserSearchCommandsAndRestore(t *testing.T) {
 
 func TestThemeBrowserLabelsAndModifiedBaseline(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	themeRun(t, a, "theme.editor", uiCommandArgs{})
+	themeRun(t, a, "theme.editor", cmdexec.Args{})
 	_, roles := themeDefaults(a.themeEditor.Draft.Base)
 	for _, r := range roles {
 		for _, part := range strings.Split(r.ID, ".") {
@@ -86,13 +87,13 @@ func TestThemeBrowserLabelsAndModifiedBaseline(t *testing.T) {
 			}
 		}
 	}
-	themeRun(t, a, "theme.edit", uiCommandArgs{Name: "Edited", Role: "ui.Background", Color: "#102030"})
-	themeRun(t, a, "theme.save", uiCommandArgs{})
-	themeRun(t, a, "theme.editor", uiCommandArgs{})
+	themeRun(t, a, "theme.edit", cmdexec.Args{Name: "Edited", Role: "ui.Background", Color: "#102030"})
+	themeRun(t, a, "theme.save", cmdexec.Args{})
+	themeRun(t, a, "theme.editor", cmdexec.Args{})
 	if a.themeEditorSnapshot().Dirty || !a.themeRoleModified("ui.Background") {
 		t.Fatal("modified must compare with base, dirty with saved")
 	}
-	themeRun(t, a, "theme.reset", uiCommandArgs{Role: "ui.Background"})
+	themeRun(t, a, "theme.reset", cmdexec.Args{Role: "ui.Background"})
 	if a.themeRoleModified("ui.Background") {
 		t.Fatal("reset marker")
 	}
@@ -103,7 +104,7 @@ func TestThemeBrowserKeyboardAndSmallLayout(t *testing.T) {
 		for _, size := range [][2]int{{900, 850}, {620, 480}, {460, 400}} {
 			a, _, _ := operationFixture(t)
 			a.prefs.Language = lang
-			themeRun(t, a, "theme.editor", uiCommandArgs{})
+			themeRun(t, a, "theme.editor", cmdexec.Args{})
 			tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); ui.Box(c).Fill(); a.themeEditorView(c) }, size[0], size[1])
 			tt.SetLocale(lang)
 			tt.Frame()
@@ -133,7 +134,7 @@ func TestThemeBrowserKeyboardAndSmallLayout(t *testing.T) {
 }
 func TestThemeBrowserCompositionDoesNotNavigate(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	themeRun(t, a, "theme.editor", uiCommandArgs{})
+	themeRun(t, a, "theme.editor", cmdexec.Args{})
 	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); ui.Box(c).Fill(); a.themeEditorView(c) }, 900, 850)
 	tt.Frame()
 	tt.Key(ui.Cmd, ui.KeyF)

@@ -12,6 +12,7 @@ import (
 	"xggit/internal/titlebar"
 
 	"xggit/internal/buildinfo"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/historyview"
@@ -358,20 +359,20 @@ func mapKeys(m map[string]bool) []string {
 	sort.Strings(out)
 	return out
 }
-func loadState(j job, loaded, pending bool) string {
-	if j.busy {
+func loadState(j cmdexec.Slot, loaded, pending bool) string {
+	if j.Busy {
 		return "loading"
 	}
-	if j.err != "" {
+	if j.Err != "" {
 		return "error"
 	}
 	if pending {
 		return "unloaded"
 	}
-	if loaded || j.completed {
+	if loaded || j.Completed {
 		return "loaded"
 	}
-	if j.result == "canceled" {
+	if j.Result == "canceled" {
 		return "canceled"
 	}
 	return "unloaded"
@@ -419,7 +420,7 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 	if a.prefs.Layout == 1 {
 		columns = 1
 	}
-	v := UIStateSnapshot{Collaboration: a.collaborationUIState(), Restart: a.restartUIState(), UserShortcuts: a.userShortcutState(), CommandSequences: a.sequenceState(), CommandForm: a.commandFormState(), ExportNotice: a.exportNotice, Notifications: a.notificationUIState(), SettingsSession: a.settingsSession, CommandOutput: UICommandOutputState{ProjectionToken: a.commandOutputToken(), Bytes: len(runtime.panel.resultJSON), PreviewLimit: commandPreviewBytes, Limited: runtime.panel.outputLimited, Expanded: runtime.panel.outputExpanded}, Focus: a.keyboardSnapshot(), Themes: a.themeSummaries(a.prefs.Language), ThemePreview: a.themeEditor.Open && a.themeEditor.Preview, SSHProbe: SSHProbeState{a.sshProbeFor, a.sshProbeInfo, a.sshProbe.busy, a.sshProbe.err}, SSHConnections: a.sshConnections(), Git: a.gitUIState(), AppVersion: buildinfo.Version, Build: buildinfo.Build, Channel: buildinfo.Channel, Version: UICommandSchema, Repositories: make([]UIRepositoryState, 0, a.sessions.Len()), Jobs: []UIJobState{}, Commands: commands.users, Error: a.applicationError(),
+	v := UIStateSnapshot{Collaboration: a.collaborationUIState(), Restart: a.restartUIState(), UserShortcuts: a.userShortcutState(), CommandSequences: a.sequenceState(), CommandForm: a.commandFormState(), ExportNotice: a.exportNotice, Notifications: a.notificationUIState(), SettingsSession: a.settingsSession, CommandOutput: UICommandOutputState{ProjectionToken: a.commandOutputToken(), Bytes: len(runtime.panel.resultJSON), PreviewLimit: commandPreviewBytes, Limited: runtime.panel.outputLimited, Expanded: runtime.panel.outputExpanded}, Focus: a.keyboardSnapshot(), Themes: a.themeSummaries(a.prefs.Language), ThemePreview: a.themeEditor.Open && a.themeEditor.Preview, SSHProbe: SSHProbeState{a.sshProbeFor, a.sshProbeInfo, a.sshProbe.Busy, a.sshProbe.Err}, SSHConnections: a.sshConnections(), Git: a.gitUIState(), AppVersion: buildinfo.Version, Build: buildinfo.Build, Channel: buildinfo.Channel, Version: UICommandSchema, Repositories: make([]UIRepositoryState, 0, a.sessions.Len()), Jobs: []UIJobState{}, Commands: commands.users, Error: a.applicationError(),
 		Layout:         UILayoutState{InterfaceZoom: interfaceZoom(a.prefs.InterfaceZoom), Typefaces: cloneInterfaceFonts(a.prefs.Typefaces), TitlebarToken: a.titlebarSettingsToken(), ToolbarSlots: titlebar.SlotCount(a.prefs.ToolbarSlots), ToolbarActions: a.toolbarActionStates(), ToolbarFixedActions: toolbarStates(a.fixedToolbarActions()), ToolbarRecentActions: toolbarStates(a.recentToolbarActions()), Font: a.prefs.Font, FontSize: a.prefs.FontSize, TabSize: a.prefs.TabSize, SidebarVisible: !a.sidebarHidden(), SidebarPreferredVisible: !a.prefs.SidebarHidden, SidebarWidth: a.prefs.Sidebar, HistoryHeight: a.prefs.History, GraphLaneSpacing: historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing), FilesWidth: a.prefs.Files, Theme: a.prefs.Theme, Language: language(a.prefs.Language), ListHoverDisabled: slices.Clone(a.prefs.ListHoverDisabled), DiffMarkerPosition: normalizedDiffMarkerPosition(a.prefs.DiffMarkerPosition), AvatarSource: normalizeAvatarSource(a.prefs.AvatarSource), AvatarShape: normalizeAvatarShape(a.prefs.AvatarShape), DiffColumns: columns, Wrap: a.prefs.Wrap, DiffWrap: a.prefs.Wrap, SourceWrap: sourceWrapValue(a.prefs.Wrap, a.prefs.SourceWrap), BlameWrap: a.prefs.BlameWrap, SearchContextWrap: a.prefs.SearchContextWrap, MarkdownCodeWrap: a.prefs.MarkdownCodeWrap, CommandOutputWrap: a.prefs.CommandOutputWrap, ShowWhitespace: a.prefs.ShowWhitespace, DiffContext: defaultDiffContext(a.prefs.DiffContext)},
 		CommandLibrary: a.commandLibraryStateFrom(commands), CommandDefinitions: a.definitionState(),
 		Panels: UIPanelState{a.commands.library.open, a.catalog.panel.Open, a.themeEditor.Open, a.ssh.Open, runtime.panel.open, a.settings, a.palette, a.actionView.open, a.diagnostic.open, a.updates.open, a.messageOpen, a.about.open},
@@ -483,25 +484,25 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 	v.Jobs = make([]UIJobState, 0, len(refs))
 	addJob := func(ref commandJobRef) {
 		j := ref.job
-		state := UIJobState{SourceID: j.sourceID, Executor: j.executor, Name: ref.name, Generation: j.seq, Loading: j.busy, Error: j.err}
+		state := UIJobState{SourceID: j.SourceID, Executor: j.Executor, Name: ref.name, Generation: j.Seq, Loading: j.Busy, Error: j.Err}
 		if ref.page != nil {
 			state.Owner = ref.page.id
 		} else if ref.owner != nil {
 			state.Owner = ref.owner.repo.Identity()
 		}
-		if j != &a.updates.job && j.busy {
+		if j != &a.updates.job && j.Busy {
 			state.Cancel = a.taskCancelRequest(ref)
 		}
-		if j.command != nil {
-			state.ExecutionID = j.command.execution.result.RequestID
-			state.ExecutionTaskID = j.command.kernel.State.ID
-			if v := lifecycleOf(j.command.execution); v != nil {
+		if j.Command != nil {
+			state.ExecutionID = j.Command.Execution.Result.RequestID
+			state.ExecutionTaskID = j.Command.Kernel.State.ID
+			if v := lifecycleOf(j.Command.Execution); v != nil {
 				value := v.state
 				state.Lifecycle = &value
 			}
 		}
-		if j.binding != nil {
-			info := j.binding.Info()
+		if j.Binding != nil {
+			info := j.Binding.Info()
 			state.Binding = &info
 		}
 		v.Jobs = append(v.Jobs, state)
@@ -611,7 +612,7 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 			}
 			reading := readingValue(p)
 			page := UIPageState{Collaboration: p.collaborationValue(), RefreshPending: p.refreshPending, ExternalDirty: p.externalDirty, RelatedOrigin: p.relatedOrigin, RequestedQuery: cloneQueryFailure(p.requestedQuery), EffectiveOptions: a.effectiveReadingOptions(p), Sidebar: a.pageSidebarState(s, p, sidebarRefs), ReferenceScope: pageReferenceScopeState(p), PreviewResourceRead: p.previewResources.ID(), PreviewResourceError: p.previewResourceError, PrimaryReady: primaryPageReady(p), Graph: historyGraphState(p), HistoryColumns: a.historyColumnsState(p), FilesColumns: a.filesColumnsState(p), HistoryWindow: historyWindow(p), HistorySearch: historySearchState(s, p), InfoOpen: p.infoOpen, OnlyFile: p.onlyFile, Follow: p.follow, ImageZoom: p.zoom, ImageFit: p.imageFit, Markdown: markdownUIState(p), Reading: &reading, AvailableFileSides: availableFileSides(p), PendingDetailMode: pendingMode, AppliedCodeQuery: appliedCodeQueryState(p), FailedQuery: queryFailureState(p), Content: content, SearchColumns: a.searchColumnsState(p), BlameColumns: a.blameColumnsState(p), BlameNavigation: blameNavigationState(p), ResultNavigation: resultNavigationState(p), AvailableFileViews: availableReadingViews(p), Diff: a.diffUIState(p), ExpandedDirectories: directories, DetailFocused: p.detailFocus, DetailMode: detailMode, ContentMessage: p.message, ID: p.id, Kind: p.kind, Title: p.title, Worktree: p.repo.Path, Active: p == s.current(), Commit: p.commit.OID, Comparison: p.comparison, File: p.currentPath, FileMode: fileMode, Scope: p.scope, WorkingCounts: maps.Clone(p.visibleWorkingCounts()), Draft: captureInputs(p), HistoryState: loadState(p.historyJob, p.commits != nil || p.blame.Lines() != nil || p.matches != nil || p.kind == "search" && p.searchReading.index != nil || tagPayloadReady(p), pending), DetailState: loadState(p.detailJob, p.files != nil, pending), FileState: loadState(p.fileJob, p.hasSource() || p.hasDiff() || p.hasImage() || p.md != nil || p.raw != nil, pending), TreeState: loadState(p.treeJob, p.directory != nil || p.files != nil, pending), LoadedCommits: len(p.commits), More: p.more, LoadedFiles: len(p.files), DetailsVisible: !p.detailsHidden, DetailsAvailable: s.unavailable == nil && detailsPanelAvailable(p), FilesVisible: !p.filesHidden, TreeCollapsed: p.treeCollapsed}
-			if p.largeFile && !p.fileJob.busy && p.fileJob.err == "" {
+			if p.largeFile && !p.fileJob.Busy && p.fileJob.Err == "" {
 				page.FileState = "deferred"
 			}
 			page.FileRequest = a.fileRequestState(s, p)
@@ -639,9 +640,9 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 			}
 			if page.BlameNavigation != nil {
 				for _, e := range a.commands.executions {
-					if locateOf(e) != nil && locateOf(e).blame && locateOf(e).source == p && e.kernel.Running() {
+					if locateOf(e) != nil && locateOf(e).blame && locateOf(e).source == p && e.Kernel.Running() {
 						page.BlameNavigation.OpeningCommit = locateOf(e).oid
-						page.BlameNavigation.OpenRequestID = e.result.RequestID
+						page.BlameNavigation.OpenRequestID = e.Result.RequestID
 						break
 					}
 				}

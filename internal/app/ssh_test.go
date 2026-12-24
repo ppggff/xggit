@@ -8,11 +8,12 @@ import (
 	"strings"
 	"testing"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
 )
 
-func appSSHFixture(t *testing.T) (*App, string, func(string) UICommandResult) {
+func appSSHFixture(t *testing.T) (*App, string, func(string) cmdexec.Result) {
 	t.Helper()
 	a, _, _ := operationFixture(t)
 	a.sessions = workspacenav.Tabs[*session]{}
@@ -48,8 +49,8 @@ func appSSHFixture(t *testing.T) (*App, string, func(string) UICommandResult) {
 func TestSSHCommandsSeparateEndpointIdentityAndPreserveDrafts(t *testing.T) {
 	a, repo, wait := appSSHFixture(t)
 	for _, host := range []string{"host-a", "host-b"} {
-		args := uiCommandArgs{Host: host, Path: repo}
-		request := a.ExecuteUICommand(a.pageCommandRequest("repo.ssh.open", string(commandArguments(args))))
+		args := cmdexec.Args{Host: host, Path: repo}
+		request := a.ExecuteUICommand(a.pageCommandRequest("repo.ssh.open", string(cmdexec.EncodeArgs(args))))
 		if request.Status != "accepted" {
 			t.Fatal(request)
 		}
@@ -57,7 +58,7 @@ func TestSSHCommandsSeparateEndpointIdentityAndPreserveDrafts(t *testing.T) {
 			t.Fatal(done)
 		}
 	}
-	local := a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(commandArguments(uiCommandArgs{Path: repo}))))
+	local := a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(cmdexec.EncodeArgs(cmdexec.Args{Path: repo}))))
 	if done := wait(local.RequestID); done.Status != "completed" {
 		t.Fatal(done)
 	}
@@ -87,7 +88,7 @@ func TestSSHCommandsSeparateEndpointIdentityAndPreserveDrafts(t *testing.T) {
 	json.Unmarshal(data, &saved)
 	b := &App{prefs: a.prefs, resume: &workspaceRuntime{panels: &saved.Panels}}
 	b.restorePanels()
-	if !b.ssh.Open || b.ssh.Path != "/unsent/path" || b.openJob.busy || b.sshProbe.busy || len(b.prefs.SSHProfiles) != 2 {
+	if !b.ssh.Open || b.ssh.Path != "/unsent/path" || b.openJob.Busy || b.sshProbe.Busy || len(b.prefs.SSHProfiles) != 2 {
 		t.Fatal("SSH draft replayed or lost")
 	}
 	if b.UIState().Drafts.SSH.Host != "unsent-host" {
@@ -97,7 +98,7 @@ func TestSSHCommandsSeparateEndpointIdentityAndPreserveDrafts(t *testing.T) {
 func TestSSHDialogDismissDoesNotOpenOrSaveConnection(t *testing.T) {
 	a, repo, wait := appSSHFixture(t)
 	a.ssh.Open = true
-	result := a.ExecuteUICommand(a.pageCommandRequest("repo.ssh.open", string(commandArguments(uiCommandArgs{Host: "host-a", Path: repo}))))
+	result := a.ExecuteUICommand(a.pageCommandRequest("repo.ssh.open", string(cmdexec.EncodeArgs(cmdexec.Args{Host: "host-a", Path: repo}))))
 	a.ssh.Open = false
 	if done := wait(result.RequestID); done.Status != "canceled" || a.sessions.Len() != 0 || len(a.prefs.SSHProfiles) != 0 {
 		t.Fatal(done, a.sessions.Len())
@@ -130,8 +131,8 @@ func TestSSHUnavailableRefreshKeepsEndpoint(t *testing.T) {
 	a.addUnavailable(savedSession{Path: location}, os.ErrNotExist, true)
 	s := a.current()
 	result := a.ExecuteUICommand(a.pageCommandRequest("page.refresh", "{}"))
-	if a.openJob.executor.SSH.Host != "host-a" {
-		t.Fatal("refresh attempted local path", a.openJob.executor)
+	if a.openJob.Executor.SSH.Host != "host-a" {
+		t.Fatal("refresh attempted local path", a.openJob.Executor)
 	}
 	if done := wait(result.RequestID); done.Status != "completed" || a.current().repo.Endpoint.Host != "host-a" || a.current().unavailable != nil {
 		t.Fatal(done, s)
@@ -154,7 +155,7 @@ func TestSSHProbeDoesNotSaveEndpointAndDismissalCancels(t *testing.T) {
 
 func TestSSHRefreshFailurePreservesReadingAndRetry(t *testing.T) {
 	a, repo, wait := appSSHFixture(t)
-	opened := a.ExecuteUICommand(a.pageCommandRequest("repo.ssh.open", string(commandArguments(uiCommandArgs{Host: "host-a", Path: repo}))))
+	opened := a.ExecuteUICommand(a.pageCommandRequest("repo.ssh.open", string(cmdexec.EncodeArgs(cmdexec.Args{Host: "host-a", Path: repo}))))
 	if done := wait(opened.RequestID); done.Status != "completed" {
 		t.Fatal(done)
 	}
@@ -180,7 +181,7 @@ func TestSSHRefreshFailurePreservesReadingAndRetry(t *testing.T) {
 	if done := wait(failed.RequestID); done.Status != "failed" {
 		t.Fatal(done)
 	}
-	if p.commit.OID != selected || p.currentPath != file || p.draft.Text() != "unsubmitted draft" || len(p.commits) != 1 || p.sourceJob.err == "" {
+	if p.commit.OID != selected || p.currentPath != file || p.draft.Text() != "unsubmitted draft" || len(p.commits) != 1 || p.sourceJob.Err == "" {
 		t.Fatal("failure lost reading state")
 	}
 	if err = os.WriteFile(ssh, original, 0700); err != nil {

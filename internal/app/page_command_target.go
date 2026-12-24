@@ -1,9 +1,11 @@
 package app
 
+import "xggit/internal/cmdexec"
+
 // Page ownership is part of command admission, not an implicit choice of the
 // currently selected tab. Repository navigation deliberately retains its shared
 // trail. UI adapters capture the page before entering the formal API.
-func commandNeedsPage(d commandDefinition, args uiCommandArgs) bool {
+func commandNeedsPage(d commandDefinition, args cmdexec.Args) bool {
 	switch d.ID {
 	case "navigation.back", "navigation.forward", "history.main", "worktree.activate", "navigation.recent.open":
 		return false

@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"xggit/internal/automation"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/sourceread"
@@ -143,10 +144,10 @@ func (a *App) cliMark(req automation.Request, r automation.UIRequest, g cliScope
 }
 
 func (a *App) submitCLIMark(id string, admitted cliMarkAdmission, group cliMarkGroup) automation.Response {
-	args := uiCommandArgs{Target: strconv.FormatUint(group.Number, 10), Revision: strconv.FormatUint(group.Revision, 10)}
+	args := cmdexec.Args{Target: strconv.FormatUint(group.Number, 10), Revision: strconv.FormatUint(group.Revision, 10)}
 	a.automation.ui.markAdmission = &admitted
 	defer func() { a.automation.ui.markAdmission = nil }()
-	res := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: id, Arguments: commandArguments(args), Source: "automation"})
+	res := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: id, Arguments: cmdexec.EncodeArgs(args), Source: "automation"})
 	if res.Error != nil {
 		return cliTodoFailure(cliTodoError(res.Error.Code, res.Error.Message))
 	}
@@ -157,7 +158,7 @@ func (a *App) submitCLIMark(id string, admitted cliMarkAdmission, group cliMarkG
 	return a.cliMarkProjection(group, s, s.current())
 }
 
-func (a *App) resolveCLIMark(id string, args uiCommandArgs) (*auxiliaryIntent, error) {
+func (a *App) resolveCLIMark(id string, args cmdexec.Args) (*auxiliaryIntent, error) {
 	admitted := a.automation.ui.markAdmission
 	number, revision := cliMarkNumber(args.Target), cliMarkNumber(args.Revision)
 	before, ok := a.automation.ui.marks[number]

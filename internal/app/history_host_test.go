@@ -6,6 +6,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"testing"
 	"time"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/historycommand"
 	"xggit/internal/historyui"
@@ -15,7 +16,7 @@ import (
 
 func TestHistoryReadonlyRendererPublishesActualSelectionAndRejectsForgedAck(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "history.search", uiCommandArgs{Query: uiText(""), Kind: "message"})
+	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text(""), Kind: "message"})
 	s := a.current()
 	runtime := historyui.New()
 	var failure error
@@ -68,10 +69,10 @@ func TestHistoryNativeCheckboxPendingGestureCannotReplaceNewAppliedValue(t *test
 			p.follow = false
 			tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, 1100, 700)
 			label := "详情仅看此文件"
-			args := uiCommandArgs{OnlyFile: uiBool(true)}
+			args := cmdexec.Args{OnlyFile: cmdexec.Bool(true)}
 			if field == "follow" {
 				label = "追溯改名前的历史"
-				args = uiCommandArgs{Follow: uiBool(true)}
+				args = cmdexec.Args{Follow: cmdexec.Bool(true)}
 			}
 			rect, ok := tt.Find(label)
 			if !ok {
@@ -93,7 +94,7 @@ func TestHistoryFrozenMenuCannotCopyFromLaterSelectionOrReplacement(t *testing.T
 	for _, replace := range []bool{false, true} {
 		t.Run(map[bool]string{false: "selection", true: "page"}[replace], func(t *testing.T) {
 			a, p, wait := readingFixture(t)
-			readRun(t, a, wait, "history.search", uiCommandArgs{Query: uiText("")})
+			readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("")})
 			s := a.current()
 			tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, s, s.current()) }, 1100, 700)
 			original := p.graph.Rows[len(p.graph.Rows)-1].Commit
@@ -109,7 +110,7 @@ func TestHistoryFrozenMenuCannotCopyFromLaterSelectionOrReplacement(t *testing.T
 				next.graph = p.graph
 				s.pages.Replace(0, next)
 			} else {
-				readRun(t, a, wait, "history.select", uiCommandArgs{Mode: "replace", Commits: []string{p.graph.Rows[0].Commit.OID}})
+				readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{p.graph.Rows[0].Commit.OID}})
 			}
 			roots := len(a.commands.order)
 			if err := tt.ChooseMenuItem("复制完整 hash"); err != nil {
@@ -123,14 +124,14 @@ func TestHistoryFrozenMenuCannotCopyFromLaterSelectionOrReplacement(t *testing.T
 }
 func TestHistoryExplicitArtifactRowUsesFrozenLoadedCommit(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "history.search", uiCommandArgs{Query: uiText("")})
+	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("")})
 	s := a.current()
 	target := p.graph.Rows[len(p.graph.Rows)-1].Commit
 	if p.commit.OID == target.OID {
 		t.Fatal("fixture needs independent current comparison")
 	}
 	before := len(a.commands.order)
-	r := a.ExecuteUICommand(a.pageCommandRequest("artifact.open", string(commandArguments(uiCommandArgs{Repository: a.repositoryCommandKey(s), Page: p.id, Kind: "patch", Target: target.OID}))))
+	r := a.ExecuteUICommand(a.pageCommandRequest("artifact.open", string(cmdexec.EncodeArgs(cmdexec.Args{Repository: a.repositoryCommandKey(s), Page: p.id, Kind: "patch", Target: target.OID}))))
 	if r.Error != nil {
 		t.Fatal(r.Error)
 	}
@@ -146,7 +147,7 @@ func TestHistoryExplicitArtifactRowUsesFrozenLoadedCommit(t *testing.T) {
 		t.Fatal("actual artifact facts/payload missing", r.Status, r.Error)
 	}
 	roots := len(a.commands.order)
-	if rejected := a.ExecuteUICommand(a.pageCommandRequest("artifact.open", string(commandArguments(uiCommandArgs{Page: p.id, Kind: "diff", Target: "missing"})))); rejected.Status != "rejected" || len(a.commands.order) != roots {
+	if rejected := a.ExecuteUICommand(a.pageCommandRequest("artifact.open", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id, Kind: "diff", Target: "missing"})))); rejected.Status != "rejected" || len(a.commands.order) != roots {
 		t.Fatal("missing row acquired root")
 	}
 }
@@ -201,7 +202,7 @@ func TestHistorySnapshotCapturesFinalLayoutBeforeAnotherFrame(t *testing.T) {
 	}
 	// A pending read changes command admission, but leaves the displayed rows
 	// and their final native reading valid until actual row installation.
-	p.historyJob.seq++
+	p.historyJob.Seq++
 	frozen := capturePage(p)
 	copyPage := *p
 	copyPage.historyPosition = stdwidgets.ListPosition{Row: 3}
@@ -222,7 +223,7 @@ func TestHistoryEmptyNativeFrameCannotReplacePendingSnapshotPosition(t *testing.
 	a.refreshTheme()
 	saved := savedPage{Reading: &pageReading{History: stdwidgets.ListPosition{Row: 80, Offset: 3}, GraphX: 200}}
 	applyPageInputs(p, saved)
-	p.primary.begin(primaryTarget{saved: &saved, unverified: true}, p.historyJob.seq)
+	p.primary.begin(primaryTarget{saved: &saved, unverified: true}, p.historyJob.Seq)
 	_ = ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, 1100, 500)
 	snapshot := capturePage(p)
 	if snapshot.Reading.History.Row != 80 || snapshot.Reading.History.Offset != 3 || snapshot.Reading.GraphX != 200 || len(a.commands.order) != 0 {
@@ -233,7 +234,7 @@ func TestHistoryEmptyNativeFrameCannotReplacePendingSnapshotPosition(t *testing.
 func TestHistoryQueryResetAdvancesNativeGraphReadingVersion(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	version := p.historyGraphReadingVersion
-	readRun(t, a, wait, "history.search", uiCommandArgs{Query: uiText("")})
+	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("")})
 	if p.historyGraphReadingVersion <= version || p.graphX != 0 {
 		t.Fatal("actual query reset did not revoke old native graph position")
 	}
@@ -258,7 +259,7 @@ func TestHistoryLeavingModulePreservesFinalNativePosition(t *testing.T) {
 	if !ok || original.Reading.Position.Row < 50 {
 		t.Fatal("counterexample did not reveal native list")
 	}
-	result := a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(commandArguments(uiCommandArgs{Page: other.id}))))
+	result := a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Args{Page: other.id}))))
 	if result.Status != "completed" {
 		t.Fatal(result)
 	}
@@ -270,7 +271,7 @@ func TestHistoryLeavingModulePreservesFinalNativePosition(t *testing.T) {
 	if saved.Reading.History != original.Reading.Position {
 		t.Fatal("module leave discarded final native viewport", saved.Reading.History, original.Reading.Position)
 	}
-	result = a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(commandArguments(uiCommandArgs{Page: p.id}))))
+	result = a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id}))))
 	if result.Status != "completed" {
 		t.Fatal(result)
 	}

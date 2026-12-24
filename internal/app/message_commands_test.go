@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
 )
@@ -24,12 +25,12 @@ func TestMessageOpenExplicitSnapshotFactsAndNoSteering(t *testing.T) {
 		target := p.commits[1].OID
 		canceled := 0
 		s.undo.cancel = func() { canceled++ }
-		p.fileJob = job{busy: true, seq: 17}
-		r := a.ExecuteUICommand(a.pageCommandRequest("message.open", string(commandArguments(uiCommandArgs{Target: target, Repository: s.repo.Identity(), Page: p.id}))))
+		p.fileJob = cmdexec.Slot{Busy: true, Seq: 17}
+		r := a.ExecuteUICommand(a.pageCommandRequest("message.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: target, Repository: s.repo.Identity(), Page: p.id}))))
 		if r.Error != nil {
 			t.Fatal(*r.Error)
 		}
-		if a.messageCommit.OID != target || a.messageCommit.Message != p.commits[1].Message || p.row != 0 || p.commit.OID != p.commits[0].OID || !p.selected.Has(p.commit.OID) || canceled != 0 || !p.fileJob.busy || p.fileJob.seq != 17 || len(r.Tasks) != 0 {
+		if a.messageCommit.OID != target || a.messageCommit.Message != p.commits[1].Message || p.row != 0 || p.commit.OID != p.commits[0].OID || !p.selected.Has(p.commit.OID) || canceled != 0 || !p.fileJob.Busy || p.fileJob.Seq != 17 || len(r.Tasks) != 0 {
 			t.Fatal("message open steered reading or used cursor", r)
 		}
 		facts := presentationFacts(r, "message.opened")
@@ -45,16 +46,16 @@ func TestMessageOpenExplicitSnapshotFactsAndNoSteering(t *testing.T) {
 			t.Fatal(state)
 		}
 		// Same snapshot is idempotent. Parent arrays are detached from the page.
-		if repeat := auxiliaryRun(t, a, "message.open", uiCommandArgs{Target: target}); len(presentationFacts(repeat, "message.opened")) != 0 {
+		if repeat := auxiliaryRun(t, a, "message.open", cmdexec.Args{Target: target}); len(presentationFacts(repeat, "message.opened")) != 0 {
 			t.Fatal("same snapshot emitted a second fact")
 		}
 		p.commits[1].Parents[0] = "mutated"
 		if a.messageCommit.Parents[0] == "mutated" {
 			t.Fatal("message aliases page metadata")
 		}
-		for _, args := range []uiCommandArgs{{Target: "missing"}, {Target: strings.Repeat("f", width)}, {Target: target, Page: "closed"}} {
+		for _, args := range []cmdexec.Args{{Target: "missing"}, {Target: strings.Repeat("f", width)}, {Target: target, Page: "closed"}} {
 			before := a.commitMessageState()
-			if result := a.ExecuteUICommand(a.pageCommandRequest("message.open", string(commandArguments(args)))); result.Status != "rejected" || a.commitMessageState() != before {
+			if result := a.ExecuteUICommand(a.pageCommandRequest("message.open", string(cmdexec.EncodeArgs(args)))); result.Status != "rejected" || a.commitMessageState() != before {
 				t.Fatal("invalid target replaced message", result)
 			}
 		}
@@ -82,9 +83,9 @@ func TestMessageOpenHistoryMenuAndCurrentRowSharePublication(t *testing.T) {
 	}
 	canceled := 0
 	s.undo.cancel = func() { canceled++ }
-	auxiliaryRun(t, a, "panel.close", uiCommandArgs{Panel: "message"})
+	auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "message"})
 	p.row = 0
-	r = auxiliaryRun(t, a, "search.open", uiCommandArgs{})
+	r = auxiliaryRun(t, a, "search.open", cmdexec.Args{})
 	if r.CommandID != "search.open" || a.messageCommit.OID != p.commits[0].OID || len(presentationFacts(r, "message.opened")) != 1 || canceled != 0 {
 		t.Fatal("legacy current row no longer shares safe publication", r)
 	}
@@ -93,7 +94,7 @@ func TestMessageOpenHistoryMenuAndCurrentRowSharePublication(t *testing.T) {
 
 func TestMessageOpenRecoveryKeepsSnapshotAndUnsubmittedCommand(t *testing.T) {
 	a, _, p := selectionFixture(t, 2, 40)
-	auxiliaryRun(t, a, "message.open", uiCommandArgs{Target: p.commits[1].OID})
+	auxiliaryRun(t, a, "message.open", cmdexec.Args{Target: p.commits[1].OID})
 	a.commands.panel.open, a.commands.panel.id = true, "message.open"
 	a.commands.panel.values = map[string]string{"target": p.commits[0].OID}
 	a.messageY = 27
@@ -165,7 +166,7 @@ func TestUnavailableRetryButtonPreservesSavedSessionAcrossFailureAndSuccess(t *t
 	r, _ = a.UICommandResult(a.commands.order[len(a.commands.order)-1])
 	r = waitReadLifecycle(t, a, q, r)
 	if r.Error != nil {
-		t.Log("retry error", *r.Error, a.current().unavailableError, a.openJob.err)
+		t.Log("retry error", *r.Error, a.current().unavailableError, a.openJob.Err)
 	}
 	if r.Status != "completed" || a.sessions.Len() != 1 || a.current().unavailable != nil || a.current().current().draft.Text() != "unsubmitted retry draft" || a.current().current().id != saved.Pages[0].PageID {
 		t.Fatal("successful retry lost original page/draft", r, a.current().current().draft.Text())
@@ -191,7 +192,7 @@ func TestUnavailableRetrySSHButtonUsesFullLocation(t *testing.T) {
 		t.Fatal(err)
 	}
 	r, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
-	if r.CommandID != "repo.open" || a.openJob.executor.SSH.Host != cfg.Host {
+	if r.CommandID != "repo.open" || a.openJob.Executor.SSH.Host != cfg.Host {
 		t.Fatal("retry attempted local path", r)
 	}
 	if done := wait(r.RequestID); done.Status != "completed" || a.current().repo.Endpoint.Host != cfg.Host || a.current().unavailable != nil {
@@ -218,7 +219,7 @@ func TestUnavailableRetryBackgroundCloseRejectsLateSuccessAndFailure(t *testing.
 				t.Cleanup(func() { os.Rename(offline, p.repo.Path) })
 			}
 			q := fileSelectionQueue(a)
-			r := a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(commandArguments(uiCommandArgs{Path: saved.Path}))))
+			r := a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(cmdexec.EncodeArgs(cmdexec.Args{Path: saved.Path}))))
 			if r.Status != "accepted" {
 				t.Fatal(r)
 			}
@@ -231,11 +232,11 @@ func TestUnavailableRetryBackgroundCloseRejectsLateSuccessAndFailure(t *testing.
 			otherRepo := &gitread.Repo{Path: "/other", Common: "/other/.git"}
 			other := &session{repo: otherRepo, pages: workspacenav.Of(newPage(otherRepo, "other", "history"))}
 			a.sessions.Append(other)
-			auxiliaryRun(t, a, "repo.activate", uiCommandArgs{Repository: otherRepo.Identity()})
-			auxiliaryRun(t, a, "repo.close", uiCommandArgs{Repository: unavailable.repo.Identity()})
+			auxiliaryRun(t, a, "repo.activate", cmdexec.Args{Repository: otherRepo.Identity()})
+			auxiliaryRun(t, a, "repo.close", cmdexec.Args{Repository: unavailable.repo.Identity()})
 			late()
 			done, _ := a.UICommandResult(r.RequestID)
-			if done.Status != "canceled" || len(done.Receipts) != 0 || a.sessions.Len() != 1 || a.current() != other || a.openJob.busy {
+			if done.Status != "canceled" || len(done.Receipts) != 0 || a.sessions.Len() != 1 || a.current() != other || a.openJob.Busy {
 				t.Fatal("closed placeholder resurrected", done)
 			}
 		})
@@ -262,14 +263,14 @@ func TestUnavailableRetryMergeKeepsLaterWorktreeAndPage(t *testing.T) {
 	a.addUnavailable(saved, os.ErrNotExist, true)
 	a.sessions.Append(b)
 	q := fileSelectionQueue(a)
-	r := a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(commandArguments(uiCommandArgs{Path: saved.Path}))))
+	r := a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(cmdexec.EncodeArgs(cmdexec.Args{Path: saved.Path}))))
 	var late func()
 	select {
 	case late = <-q:
 	case <-time.After(10 * time.Second):
 		t.Fatal("retry completion missing")
 	}
-	auxiliaryRun(t, a, "repo.activate", uiCommandArgs{Repository: rb.Identity()})
+	auxiliaryRun(t, a, "repo.activate", cmdexec.Args{Repository: rb.Identity()})
 	// The placeholder shares only a path identity until discovery succeeds.
 	if a.current() != b {
 		t.Fatal("did not activate linked worktree")
@@ -302,14 +303,14 @@ func TestUnavailableRetryMergePrefersLiveMainOverSavedCache(t *testing.T) {
 	a.addUnavailable(saved, os.ErrNotExist, true)
 	a.sessions.Append(b)
 	q := fileSelectionQueue(a)
-	r := a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(commandArguments(uiCommandArgs{Path: saved.Path}))))
+	r := a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(cmdexec.EncodeArgs(cmdexec.Args{Path: saved.Path}))))
 	var late func()
 	select {
 	case late = <-q:
 	case <-time.After(10 * time.Second):
 		t.Fatal("retry completion missing")
 	}
-	auxiliaryRun(t, a, "repo.activate", uiCommandArgs{Repository: rb.Identity()})
+	auxiliaryRun(t, a, "repo.activate", cmdexec.Args{Repository: rb.Identity()})
 	late()
 	r = waitReadLifecycle(t, a, q, r)
 	if r.Status != "completed" || a.current().current() != main || a.current().pages.At(0) != main || a.current().workPages[linked] != main || main.draft.Text() != "live B draft" {
@@ -321,31 +322,31 @@ func TestUnavailableRetryMergePrefersLiveMainOverSavedCache(t *testing.T) {
 func TestHistorySearchOpenFreezesMessageAtPreparationAndReleasesIt(t *testing.T) {
 	a, _, p := selectionFixture(t, 2, 40)
 	p.row, p.commit = 0, p.commits[0]
-	v, err := a.resolveReadLifecycle("search.open", uiCommandArgs{})
+	v, err := a.resolveReadLifecycle("search.open", cmdexec.Args{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if v.message == nil || v.message.after.Revision != p.commits[0].OID {
 		t.Fatal("message target not prepared")
 	}
-	e, err := a.newReadLifecycleExecution(UICommandResult{RequestID: newCommandRequestID(), CommandID: "search.open"}, v)
+	e, err := a.newReadLifecycleExecution(cmdexec.Result{RequestID: newCommandRequestID(), CommandID: "search.open"}, v)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if e.kernel.Result.Target.Revision != p.commits[0].OID {
+	if e.Kernel.Result.Target.Revision != p.commits[0].OID {
 		t.Fatal("root target did not expose frozen message")
 	}
 	// A later native row change cannot replace the already prepared target.
 	p.row = 1
 	a.commands.active = e
-	defer func() { a.commands.active = nil; e.kernel.Cancel("fixture_done", "done") }()
+	defer func() { a.commands.active = nil; e.Kernel.Cancel("fixture_done", "done") }()
 	if err := a.applyReadLifecycle(e); err != nil {
 		t.Fatal(err)
 	}
 	if a.messageCommit.OID != p.commits[0].OID || p.row != 1 || len(presentationFacts(executionResult(e), "message.opened")) != 1 {
 		t.Fatal("message execution reread mutable row")
 	}
-	e.kernel.FinishBody(nil)
+	e.Kernel.FinishBody(nil)
 	if v.message != nil || v.owner != nil || v.origin != nil || executionResult(e).Status != "completed" {
 		t.Fatal("terminal retained message owner or callback")
 	}
@@ -354,19 +355,19 @@ func TestHistorySearchOpenFreezesMessageAtPreparationAndReleasesIt(t *testing.T)
 func TestPreparedMessageFailureDoesNotDismissCommandSource(t *testing.T) {
 	a, s, p := selectionFixture(t, 2, 40)
 	a.commands.panel.open = true
-	v, err := a.resolveMessageOpen(uiCommandArgs{Target: p.commits[0].OID})
+	v, err := a.resolveMessageOpen(cmdexec.Args{Target: p.commits[0].OID})
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, err := a.newAuxiliaryExecution(UICommandResult{RequestID: newCommandRequestID(), CommandID: "message.open"}, v)
+	e, err := a.newAuxiliaryExecution(cmdexec.Result{RequestID: newCommandRequestID(), CommandID: "message.open"}, v)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer e.kernel.Cancel("fixture_done", "done")
+	defer e.Kernel.Cancel("fixture_done", "done")
 	s.pages = workspacenav.Tabs[*page]{}
 	a.commands.active = e
 	defer func() { a.commands.active = nil }()
-	if err := a.applyAuxiliary(e); err == nil || !a.commands.panel.open || a.messageOpen || len(e.kernel.Result.Receipts) != 0 {
+	if err := a.applyAuxiliary(e); err == nil || !a.commands.panel.open || a.messageOpen || len(e.Kernel.Result.Receipts) != 0 {
 		t.Fatal("failed primary message dismissed its source", err)
 	}
 }

@@ -1,15 +1,15 @@
 package app
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
+
 	"fmt"
 	"time"
 
 	"maps"
 	"reflect"
 	"slices"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/diagnostic"
 	"xggit/internal/logconsole"
@@ -43,28 +43,6 @@ type auxiliarySummary struct {
 
 var auxiliaryFact = cmdkernel.NewFact[auxiliarySummary](210, "auxiliary")
 
-type commandFormField struct {
-	Name  string `json:"name"`
-	Value string `json:"value"`
-}
-
-func (f *commandFormField) UnmarshalJSON(raw []byte) error {
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &fields); err != nil {
-		return err
-	}
-	if len(fields) != 2 || fields["name"] == nil || fields["value"] == nil {
-		return fmt.Errorf("参数草稿需要 name 和 value")
-	}
-	for key, out := range map[string]*string{"name": &f.Name, "value": &f.Value} {
-		v := fields[key]
-		if bytes.Equal(bytes.TrimSpace(v), []byte("null")) || json.Unmarshal(v, out) != nil {
-			return fmt.Errorf("参数草稿需要文字：%s", key)
-		}
-	}
-	return nil
-}
-
 type UICommandFormState struct {
 	ID     string `json:"id"`
 	Token  string `json:"token"`
@@ -97,7 +75,7 @@ type auxiliaryIntent struct {
 	persist        func() error
 }
 
-func auxiliaryOf(e *uiCommandExecution) *auxiliaryIntent { return valueOf[auxiliaryIntent](e) }
+func auxiliaryOf(e *cmdexec.Execution) *auxiliaryIntent { return cmdexec.ValueOf[auxiliaryIntent](e) }
 
 func auxiliaryCommand(id string) bool {
 	if id == "notification.history" || id == "ui.mark.set" || id == "ui.mark.clear" || id == "about.link" || id == "repo.ssh.help" {
@@ -146,8 +124,8 @@ func (a *App) panelAux(panel string) (*auxiliarySummary, error) {
 		v.Key = a.settingsDraftKey(a.settingsDraft, a.numberDrafts)
 		v.SettingsSession = a.settingsSession
 		if a.git.mode == "settings" {
-			v.ProbeGeneration = a.git.job.seq
-			v.ProbeRunning = a.git.job.busy
+			v.ProbeGeneration = a.git.job.Seq
+			v.ProbeRunning = a.git.job.Busy
 		}
 	case "ssh":
 		v.Visible, v.Session = a.ssh.Open, a.sshDialogSession
@@ -176,7 +154,7 @@ func (a *App) panelAux(panel string) (*auxiliarySummary, error) {
 	}
 	return v, nil
 }
-func (a *App) resolveAuxiliary(id string, args uiCommandArgs) (*auxiliaryIntent, error) {
+func (a *App) resolveAuxiliary(id string, args cmdexec.Args) (*auxiliaryIntent, error) {
 	if id == "ui.mark.set" || id == "ui.mark.clear" {
 		return a.resolveCLIMark(id, args)
 	}
@@ -221,7 +199,7 @@ func (a *App) resolveAuxiliary(id string, args uiCommandArgs) (*auxiliaryIntent,
 		return a.resolveDiagnosticConsole(id, args)
 	}
 	if id == "panel.close" && args.Panel == "catalog" {
-		return a.resolveCatalogPanel("catalog.open", uiCommandArgs{Visible: uiBool(false), ProjectionToken: args.ProjectionToken})
+		return a.resolveCatalogPanel("catalog.open", cmdexec.Args{Visible: cmdexec.Bool(false), ProjectionToken: args.ProjectionToken})
 	}
 	if catalogClosureCommand(id) {
 		return a.resolveCatalogClosure(id, args)
@@ -352,8 +330,8 @@ func (a *App) resolveAuxiliary(id string, args uiCommandArgs) (*auxiliaryIntent,
 				a.ssh.Open = false
 				a.sshDialogSession = after.Session
 			case "settings":
-				if a.git.mode == "settings" && a.git.job.busy {
-					a.git.job.stop()
+				if a.git.mode == "settings" && a.git.job.Busy {
+					a.git.job.Stop()
 				}
 				a.settings = false
 				a.settingsSession = after.SettingsSession
@@ -451,17 +429,17 @@ func (a *App) resolveAuxiliary(id string, args uiCommandArgs) (*auxiliaryIntent,
 	}
 	return v, nil
 }
-func (a *App) newAuxiliaryExecution(result UICommandResult, v *auxiliaryIntent) (*uiCommandExecution, error) {
+func (a *App) newAuxiliaryExecution(result cmdexec.Result, v *auxiliaryIntent) (*cmdexec.Execution, error) {
 	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: v.after})
 	if err != nil {
 		return nil, err
 	}
-	e := &uiCommandExecution{result: result, kernel: k, intent: v}
+	e := &cmdexec.Execution{Result: result, Kernel: k, Intent: v}
 	k.OnTerminal = func() {
 		if p := v.restart; p != nil {
 			a.releaseRestart(p)
 			v.restart = nil
-			e.result.AfterToken = a.uiStateToken()
+			e.Result.AfterToken = a.uiStateToken()
 		}
 		v.swap = nil
 		v.messageRead = nil
@@ -518,44 +496,44 @@ func (a *App) newAuxiliaryExecution(result UICommandResult, v *auxiliaryIntent) 
 	}
 	return e, nil
 }
-func (a *App) applyAuxiliary(e *uiCommandExecution) error {
-	if e.result.CommandID == "app.restart" && (auxiliaryOf(e) == nil || auxiliaryOf(e).restart == nil) {
+func (a *App) applyAuxiliary(e *cmdexec.Execution) error {
+	if e.Result.CommandID == "app.restart" && (auxiliaryOf(e) == nil || auxiliaryOf(e).restart == nil) {
 		return fmt.Errorf("缺少正式重启合同")
 	}
-	if e.result.CommandID == "updates.recovery.reveal" && (auxiliaryOf(e) == nil || auxiliaryOf(e).updateRecovery == nil) {
+	if e.Result.CommandID == "updates.recovery.reveal" && (auxiliaryOf(e) == nil || auxiliaryOf(e).updateRecovery == nil) {
 		return fmt.Errorf("缺少正式恢复定位合同")
 	}
-	if e.result.CommandID == "updates.install" && (auxiliaryOf(e) == nil || auxiliaryOf(e).updateInstall == nil) {
+	if e.Result.CommandID == "updates.install" && (auxiliaryOf(e) == nil || auxiliaryOf(e).updateInstall == nil) {
 		return fmt.Errorf("缺少正式更新安装合同")
 	}
-	if updateReadCommand(e.result.CommandID) && (auxiliaryOf(e) == nil || auxiliaryOf(e).updateCheck == nil) {
+	if updateReadCommand(e.Result.CommandID) && (auxiliaryOf(e) == nil || auxiliaryOf(e).updateCheck == nil) {
 		return fmt.Errorf("缺少正式更新检查合同")
 	}
-	if titlebarSettingsCommand(e.result.CommandID) && (auxiliaryOf(e) == nil || auxiliaryOf(e).titlebar == nil) {
+	if titlebarSettingsCommand(e.Result.CommandID) && (auxiliaryOf(e) == nil || auxiliaryOf(e).titlebar == nil) {
 		return fmt.Errorf("缺少正式标题栏设置合同")
 	}
-	if e.result.CommandID == "diagnostics.clean" && (auxiliaryOf(e) == nil || auxiliaryOf(e).logMaintenance == nil) {
+	if e.Result.CommandID == "diagnostics.clean" && (auxiliaryOf(e) == nil || auxiliaryOf(e).logMaintenance == nil) {
 		return fmt.Errorf("缺少正式日志清理合同")
 	}
-	if (diagnosticReadCommand(e.result.CommandID) || e.result.CommandID == "operations.diagnostics") && (auxiliaryOf(e) == nil || auxiliaryOf(e).logRead == nil) {
+	if (diagnosticReadCommand(e.Result.CommandID) || e.Result.CommandID == "operations.diagnostics") && (auxiliaryOf(e) == nil || auxiliaryOf(e).logRead == nil) {
 		return fmt.Errorf("缺少正式日志读取合同")
 	}
-	if diagnosticConsoleCommand(e.result.CommandID) && (auxiliaryOf(e) == nil || auxiliaryOf(e).logConsole == nil) {
+	if diagnosticConsoleCommand(e.Result.CommandID) && (auxiliaryOf(e) == nil || auxiliaryOf(e).logConsole == nil) {
 		return fmt.Errorf("缺少正式日志控制台合同")
 	}
-	if catalogClosureCommand(e.result.CommandID) && (auxiliaryOf(e) == nil || auxiliaryOf(e).catalogClosure == nil) {
+	if catalogClosureCommand(e.Result.CommandID) && (auxiliaryOf(e) == nil || auxiliaryOf(e).catalogClosure == nil) {
 		return fmt.Errorf("缺少正式目录关闭合同")
 	}
-	if catalogPanelCommand(e.result.CommandID) && (auxiliaryOf(e) == nil || auxiliaryOf(e).catalogPanel == nil) {
+	if catalogPanelCommand(e.Result.CommandID) && (auxiliaryOf(e) == nil || auxiliaryOf(e).catalogPanel == nil) {
 		return fmt.Errorf("缺少正式目录面板合同")
 	}
-	if !e.kernel.Running() {
+	if !e.Kernel.Running() {
 		return fmt.Errorf("命令已结束")
 	}
-	if e.result.CommandID == "about.link" {
+	if e.Result.CommandID == "about.link" {
 		return a.applyAboutLink(e, auxiliaryOf(e).aboutLink)
 	}
-	if e.result.CommandID == "repo.ssh.help" {
+	if e.Result.CommandID == "repo.ssh.help" {
 		return a.applySSHHelp(e)
 	}
 	if v := auxiliaryOf(e).restart; v != nil {
@@ -597,7 +575,7 @@ func (a *App) applyAuxiliary(e *uiCommandExecution) error {
 	if v := auxiliaryOf(e).panelOpen; v != nil {
 		return a.applyPanelOpen(e, v)
 	}
-	if e.result.CommandID == "operations.clear" {
+	if e.Result.CommandID == "operations.clear" {
 		// The transient clear intent is included: clearing removes its own
 		// descriptive record too. Finish() never recreates a removed record.
 		_, n, _, failure := a.operationStore().Metadata()
@@ -610,13 +588,13 @@ func (a *App) applyAuxiliary(e *uiCommandExecution) error {
 	if err := a.publishAuxiliary(e, auxiliaryOf(e)); err != nil {
 		return err
 	}
-	closeCommands := e.result.CommandID == "activity.panel" && auxiliaryFact.In(auxiliaryOf(e).after).Visible || e.result.CommandID == "navigation.open" || e.result.CommandID == "message.open" || e.result.CommandID == "commands.library.open" || e.result.CommandID == "commands.definition.new" || e.result.CommandID == "commands.definition.edit"
+	closeCommands := e.Result.CommandID == "activity.panel" && auxiliaryFact.In(auxiliaryOf(e).after).Visible || e.Result.CommandID == "navigation.open" || e.Result.CommandID == "message.open" || e.Result.CommandID == "commands.library.open" || e.Result.CommandID == "commands.definition.new" || e.Result.CommandID == "commands.definition.edit"
 	if closeCommands {
 		if err := a.coordinatePanelClose(e, "commands"); err != nil {
 			return err
 		}
 	}
-	if e.result.CommandID == "navigation.open" || e.result.CommandID == "message.open" {
+	if e.Result.CommandID == "navigation.open" || e.Result.CommandID == "message.open" {
 		if err := a.coordinatePanelClose(e, "command-library"); err != nil {
 			return err
 		}
@@ -629,8 +607,8 @@ func (a *App) applyAuxiliary(e *uiCommandExecution) error {
 
 // Internal coordination contributes application effects to the existing
 // execution, without creating another intent or replacing its operation ID.
-func (a *App) publishAuxiliary(e *uiCommandExecution, v *auxiliaryIntent) error {
-	if e == nil || e.kernel == nil || v == nil || a.closing || !e.kernel.Running() || e.result.RequestID != e.kernel.Result.ExecutionID || e.result.CommandID != e.kernel.Result.CommandID {
+func (a *App) publishAuxiliary(e *cmdexec.Execution, v *auxiliaryIntent) error {
+	if e == nil || e.Kernel == nil || v == nil || a.closing || !e.Kernel.Running() || e.Result.RequestID != e.Kernel.Result.ExecutionID || e.Result.CommandID != e.Kernel.Result.CommandID {
 		return fmt.Errorf("辅助状态发布缺少有效原执行")
 	}
 	if v.logConsole != nil {
@@ -655,15 +633,15 @@ func (a *App) publishAuxiliary(e *uiCommandExecution, v *auxiliaryIntent) error 
 			return err
 		}
 	}
-	return e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: v.kind, Before: v.before, After: v.after}}, func() cmdkernel.StateToken { v.swap(); return a.uiStateToken() })
+	return e.Kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: v.kind, Before: v.before, After: v.after}}, func() cmdkernel.StateToken { v.swap(); return a.uiStateToken() })
 }
-func (a *App) coordinatePanelClose(e *uiCommandExecution, panel string) error {
-	v, err := a.resolveAuxiliary("panel.close", uiCommandArgs{Panel: panel})
+func (a *App) coordinatePanelClose(e *cmdexec.Execution, panel string) error {
+	v, err := a.resolveAuxiliary("panel.close", cmdexec.Args{Panel: panel})
 	if err == nil {
 		err = a.publishAuxiliary(e, v)
 	}
 	if err != nil && e != nil {
-		e.fail("coordination_failed", err.Error())
+		e.Fail("coordination_failed", err.Error())
 	}
 	return err
 }
@@ -672,7 +650,7 @@ func auxiliaryFormField(id, field string) bool {
 	return id != "commands.form" || field != "projectionToken"
 }
 
-func featureDismissCommand(id string, args uiCommandArgs) bool {
+func featureDismissCommand(id string, args cmdexec.Args) bool {
 	switch id {
 	case "theme.cancel", "diagnostics.close", "diagnostics.detail.close", "navigation.files.close":
 		return true

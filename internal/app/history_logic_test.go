@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 )
 
@@ -17,7 +18,7 @@ func TestHistoryLogicPrecedenceAndLegacy(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	run := func(expr string, want int) {
 		t.Helper()
-		readRun(t, a, wait, "history.search", uiCommandArgs{Mode: "expression", Query: uiText(expr)})
+		readRun(t, a, wait, "history.search", cmdexec.Args{Mode: "expression", Query: cmdexec.Text(expr)})
 		if len(p.commits) != want {
 			t.Fatalf("%q got %d want %d", expr, len(p.commits), want)
 		}
@@ -55,7 +56,7 @@ func TestHistoryLogicPrecedenceAndLegacy(t *testing.T) {
 func TestHistoryLogicGroupControls(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	expr := "/message First OR /message Second AND /author Fixture"
-	readRun(t, a, wait, "history.search", uiCommandArgs{Mode: "expression", Query: uiText(expr)})
+	readRun(t, a, wait, "history.search", cmdexec.Args{Mode: "expression", Query: cmdexec.Text(expr)})
 	tt := ui.NewTester(func(c *ui.Context) { a.bindDiagnosticServices(c); a.historyView(c, a.current(), p) }, 820, 184)
 	selectRange := func(first, last string) {
 		t.Helper()
@@ -129,22 +130,22 @@ func TestHistoryLogicGroupControls(t *testing.T) {
 		t.Fatal(r.Error, p.query.SearchLabel())
 	}
 	tt.Frame()
-	copyRun(t, a, uiCommandArgs{Kind: "condition", Target: "expression"})
+	copyRun(t, a, cmdexec.Args{Kind: "condition", Target: "expression"})
 	if tt.Clipboard() != formatExpression(p.query.Terms()) {
 		t.Fatal(tt.Clipboard())
 	}
-	readRun(t, a, wait, "history.search", uiCommandArgs{Mode: "ungroup", Target: "0:2:0"})
+	readRun(t, a, wait, "history.search", cmdexec.Args{Mode: "ungroup", Target: "0:2:0"})
 	if len(termGroups(p.query.Terms())) != 1 {
 		t.Fatal(p.query)
 	}
-	readRun(t, a, wait, "history.search", uiCommandArgs{Mode: "remove-group", Target: "0:1:0"})
+	readRun(t, a, wait, "history.search", cmdexec.Args{Mode: "remove-group", Target: "0:1:0"})
 	if len(p.query.Terms()) != 1 || p.query.Terms()[0].Or || p.query.Terms()[0].Close != 0 {
 		t.Fatal(p.query)
 	}
 }
 func TestHistoryLogicDraftAndLocate(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "history.search", uiCommandArgs{Kind: "commit", Query: uiText("")})
+	readRun(t, a, wait, "history.search", cmdexec.Args{Kind: "commit", Query: cmdexec.Text("")})
 	tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, a.current(), p) }, 960, 580)
 	if err := tt.Click("历史搜索"); err != nil {
 		t.Fatal(err)
@@ -169,8 +170,8 @@ func TestHistoryLogicDraftAndLocate(t *testing.T) {
 	tt.Type("Second ")
 	tt.Key(0, ui.KeyEnter)
 	tt.Frame()
-	if p.query.Text != "" || p.historyJob.busy {
-		t.Fatal("unfinished draft submitted", p.query, p.draft.Text(), p.historyJob.busy, a.error)
+	if p.query.Text != "" || p.historyJob.Busy {
+		t.Fatal("unfinished draft submitted", p.query, p.draft.Text(), p.historyJob.Busy, a.error)
 	}
 	tt.Type("/")
 	tt.Type(")")
@@ -183,17 +184,17 @@ func TestHistoryLogicDraftAndLocate(t *testing.T) {
 	if r.CommandID != "history.search" || r.Status != "completed" || len(p.query.Terms()) != 2 || len(p.commits) != 2 {
 		t.Fatal(r.CommandID, r.Error, p.query, p.draft.Text(), a.error)
 	}
-	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "locate", Query: uiText("First")})
-	readRun(t, a, wait, "history.find", uiCommandArgs{Query: uiText("/( ")})
+	readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "locate", Query: cmdexec.Text("First")})
+	readRun(t, a, wait, "history.find", cmdexec.Args{Query: cmdexec.Text("/( ")})
 	if got := findTerms(p.historyFind); len(got) != 1 || got[0].Text != "First" {
 		t.Fatal("lost complete match", got)
 	}
-	readRun(t, a, wait, "history.find", uiCommandArgs{Query: uiText("/( First /or Second /)")})
-	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "pin"})
+	readRun(t, a, wait, "history.find", cmdexec.Args{Query: cmdexec.Text("/( First /or Second /)")})
+	readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "pin"})
 	if got := findTerms(p.historyFind); len(got) != 2 || got[0].Open != "(" {
 		t.Fatal(got)
 	}
-	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "negate-group", Target: "0:1:0"})
+	readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "negate-group", Target: "0:1:0"})
 	if !strings.HasPrefix(formatExpression(findTerms(p.historyFind)), "NOT (") {
 		t.Fatal(p.historyFind)
 	}

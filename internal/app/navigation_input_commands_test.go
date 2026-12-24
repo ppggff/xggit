@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 )
 
@@ -25,7 +26,7 @@ func TestNavigatorOpenDefersOrdinaryCommitsAndPreservesSavedCandidates(t *testin
 	a.prefs.Stars[s.repo.Identity()] = []Bookmark{{Kind: "commit", Target: favorite.OID, Label: "old favorite label"}}
 
 	want, total := rankNavigator(a.navigatorSources(), "", "全部")
-	auxiliaryRun(t, a, "navigation.open", uiCommandArgs{})
+	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
 	n := &a.navigator
 	if n.sourceIncludesCommits || n.total != total || !reflect.DeepEqual(n.results, want) {
 		t.Fatal("deferred discovery diverged from full discovery")
@@ -36,13 +37,13 @@ func TestNavigatorOpenDefersOrdinaryCommitsAndPreservesSavedCandidates(t *testin
 		}
 	}
 
-	auxiliaryRun(t, a, "navigation.input", uiCommandArgs{Category: "commits", ProjectionToken: a.navigatorToken()})
+	auxiliaryRun(t, a, "navigation.input", cmdexec.Args{Category: "commits", ProjectionToken: a.navigatorToken()})
 	if !n.sourceIncludesCommits || n.total != 3 {
 		t.Fatal("unfiltered commit category did not include every distinct loaded commit")
 	}
-	auxiliaryRun(t, a, "panel.close", uiCommandArgs{Panel: "navigator"})
-	auxiliaryRun(t, a, "navigation.open", uiCommandArgs{})
-	auxiliaryRun(t, a, "navigation.input", uiCommandArgs{Query: uiText("Ordinary searchable"), ProjectionToken: a.navigatorToken()})
+	auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "navigator"})
+	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "navigation.input", cmdexec.Args{Query: cmdexec.Text("Ordinary searchable"), ProjectionToken: a.navigatorToken()})
 	if !n.sourceIncludesCommits || len(n.results) != 1 || n.results[0].Item.Target != ordinary.OID {
 		t.Fatal("first search after reopen missed an ordinary commit")
 	}
@@ -51,7 +52,7 @@ func TestNavigatorOpenDefersOrdinaryCommitsAndPreservesSavedCandidates(t *testin
 func TestNavigatorSlashSelectsCategoryAndKeepsLiteralRefSlash(t *testing.T) {
 	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
 	a := navFixture()
-	auxiliaryRun(t, a, "navigation.open", uiCommandArgs{})
+	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
 	tt := ui.NewTester(func(c *ui.Context) { a.paletteView(c) }, 540, 540)
 	if err := tt.Click("快速跳转输入"); err != nil {
 		t.Fatal(err)
@@ -110,8 +111,8 @@ func TestNavigatorHashOffersVersionFilesThroughStableCommand(t *testing.T) {
 			if keyboard {
 				hash = full[:10]
 			}
-			auxiliaryRun(t, a, "navigation.open", uiCommandArgs{})
-			auxiliaryRun(t, a, "navigation.input", uiCommandArgs{Query: uiText(hash)})
+			auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
+			auxiliaryRun(t, a, "navigation.input", cmdexec.Args{Query: cmdexec.Text(hash)})
 			state := a.UIState().Navigator
 			if len(state.Candidates) < 2 || state.Candidates[0].Activation.ID != "history.locate" || state.Candidates[1].Activation.ID != "navigation.files.open" || state.Selected != state.Candidates[0].ID {
 				t.Fatal("expected the existing default and one visible alternate", state)
@@ -122,7 +123,7 @@ func TestNavigatorHashOffersVersionFilesThroughStableCommand(t *testing.T) {
 				tt.Key(0, ui.KeyDown)
 				tt.Key(0, ui.KeyEnter)
 			} else {
-				rejected := a.ExecuteUICommand(commandRequest("navigation.files.open", string(commandArguments(uiCommandArgs{Revision: full, Worktree: "/different-worktree"}))))
+				rejected := a.ExecuteUICommand(commandRequest("navigation.files.open", string(cmdexec.EncodeArgs(cmdexec.Args{Revision: full, Worktree: "/different-worktree"}))))
 				if rejected.Status != "rejected" || a.versionFiles.Open {
 					t.Fatal("different worktree was admitted", rejected)
 				}
@@ -139,7 +140,7 @@ func TestNavigatorHashOffersVersionFilesThroughStableCommand(t *testing.T) {
 			if v := a.UIState().VersionFiles; !v.Open || v.RevisionDraft != hash || v.Loaded || v.Loading {
 				t.Fatal("picker restore replayed or lost the revision draft", v)
 			}
-			readRun(t, a, wait, "navigation.files.load", uiCommandArgs{})
+			readRun(t, a, wait, "navigation.files.load", cmdexec.Args{})
 			if v := a.UIState().VersionFiles; !v.Loaded || v.Revision != full {
 				t.Fatal("explicit load did not read the target revision", v)
 			}
@@ -149,7 +150,7 @@ func TestNavigatorHashOffersVersionFilesThroughStableCommand(t *testing.T) {
 
 func TestNavigationCommandsWithoutUIFrameAndPureState(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	auxiliaryRun(t, a, "navigation.open", uiCommandArgs{})
+	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
 	s := a.UIState().Navigator
 	if !s.Open || len(s.Candidates) == 0 || s.Selected == "" {
 		t.Fatal("open requires UI frame", s)
@@ -164,7 +165,7 @@ func TestNavigationCommandsWithoutUIFrameAndPureState(t *testing.T) {
 	if first == "" {
 		t.Fatal("fixture has no other enabled candidate")
 	}
-	r := auxiliaryRun(t, a, "navigation.select", uiCommandArgs{Target: first, ProjectionToken: s.Token})
+	r := auxiliaryRun(t, a, "navigation.select", cmdexec.Args{Target: first, ProjectionToken: s.Token})
 	if a.navigator.selectedID != first || len(a.operationStore().Snapshot()) != 2 {
 		t.Fatal("selection not recorded", r)
 	}
@@ -173,11 +174,11 @@ func TestNavigationCommandsWithoutUIFrameAndPureState(t *testing.T) {
 	if selected.Token == s.Token {
 		t.Fatal("selection did not invalidate old projection")
 	}
-	stale := a.ExecuteUICommand(a.pageCommandRequest("navigation.input", string(commandArguments(uiCommandArgs{Query: &query, ProjectionToken: s.Token}))))
+	stale := a.ExecuteUICommand(a.pageCommandRequest("navigation.input", string(cmdexec.EncodeArgs(cmdexec.Args{Query: &query, ProjectionToken: s.Token}))))
 	if stale.Status != "rejected" || len(stale.Receipts) != 0 || a.navigator.query != s.Query {
 		t.Fatal("old selection projection accepted", stale)
 	}
-	auxiliaryRun(t, a, "navigation.input", uiCommandArgs{Query: &query, Category: "commands", ProjectionToken: selected.Token})
+	auxiliaryRun(t, a, "navigation.input", cmdexec.Args{Query: &query, Category: "commands", ProjectionToken: selected.Token})
 	n := a.UIState().Navigator
 	if n.Query != query || n.Category != "commands" || len(n.Candidates) == 0 {
 		t.Fatal("input not ranked", n)
@@ -193,7 +194,7 @@ func TestNavigationCommandsWithoutUIFrameAndPureState(t *testing.T) {
 			t.Fatal("query executed/rebuilt")
 		}
 	}
-	bad := a.ExecuteUICommand(a.pageCommandRequest("navigation.select", string(commandArguments(uiCommandArgs{Target: first, ProjectionToken: s.Token}))))
+	bad := a.ExecuteUICommand(a.pageCommandRequest("navigation.select", string(cmdexec.EncodeArgs(cmdexec.Args{Target: first, ProjectionToken: s.Token}))))
 	if bad.Status != "rejected" || a.navigator.query != query {
 		t.Fatal("stale projection accepted", bad)
 	}
@@ -202,7 +203,7 @@ func TestNavigationCommandsWithoutUIFrameAndPureState(t *testing.T) {
 			t.Fatal("candidate has no stable activation", c)
 		}
 	}
-	auxiliaryRun(t, a, "panel.close", uiCommandArgs{Panel: "navigator"})
+	auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "navigator"})
 	bad = a.ExecuteUICommand(a.pageCommandRequest("navigation.input", `{"query":"closed"}`))
 	if bad.Status != "rejected" {
 		t.Fatal(bad)
@@ -212,14 +213,14 @@ func TestNavigationCommandsWithoutUIFrameAndPureState(t *testing.T) {
 func TestNavigationInputRecoveryPreservesNonBestChoiceAndDoesNotExecute(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
-	auxiliaryRun(t, a, "navigation.open", uiCommandArgs{})
-	auxiliaryRun(t, a, "navigation.input", uiCommandArgs{Query: uiText("settings"), Category: "commands"})
+	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "navigation.input", cmdexec.Args{Query: cmdexec.Text("settings"), Category: "commands"})
 	n := &a.navigator
 	if len(n.results) < 2 {
 		t.Fatal("need choices", len(n.results))
 	}
 	id := n.results[1].Item.ID
-	auxiliaryRun(t, a, "navigation.select", uiCommandArgs{Target: id})
+	auxiliaryRun(t, a, "navigation.select", cmdexec.Args{Target: id})
 	token := a.navigatorToken()
 	data, _ := a.workspaceSnapshot()
 	var w workspaceState
@@ -237,7 +238,7 @@ func TestCoordinatedCommandPrefillAndApplicationFactsStayWithParent(t *testing.T
 	a, _, _ := operationFixture(t)
 	a.commands.panel.open = true
 	a.selectPanelCommand("history.search")
-	r := auxiliaryRun(t, a, "settings.open", uiCommandArgs{})
+	r := auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
 	fs := presentationFacts(r, "panel.closed")
 	if len(fs) != 1 || auxiliaryFact.In(fs[0].After).Panel != "commands" || !a.settings || a.commands.panel.open {
 		t.Fatal("coordinator bypassed shared close", r)
@@ -245,7 +246,7 @@ func TestCoordinatedCommandPrefillAndApplicationFactsStayWithParent(t *testing.T
 	if len(a.operationStore().Snapshot()) != 1 {
 		t.Fatal("internal coordination created synthetic intent")
 	}
-	r = auxiliaryRun(t, a, "commands.open", uiCommandArgs{Target: "history.select", Fields: []commandFormField{{"mode", "range"}, {"ranges", `[{"first":"1","last":"2"}]`}}})
+	r = auxiliaryRun(t, a, "commands.open", cmdexec.Args{Target: "history.select", Fields: []cmdexec.FormField{{Name: "mode", Value: "range"}, {Name: "ranges", Value: `[{"first":"1","last":"2"}]`}}})
 	if !a.commands.panel.open || !a.settings || a.commands.panel.id != "history.select" || len(presentationFacts(r, "command.form.applied")) != 1 || len(presentationFacts(r, "panel.opened")) != 1 {
 		t.Fatal("prefill did not publish", r)
 	}
@@ -270,7 +271,7 @@ func TestRecordedCommandPrefillRestoresArraysWithoutRunning(t *testing.T) {
 
 func TestNavigatorActivationClosesWithinOriginalCommand(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	opened := auxiliaryRun(t, a, "navigation.open", uiCommandArgs{})
+	opened := auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
 	before := len(a.commands.order)
 	a.executeNavigator(navCandidate{Kind: "command", Command: "settings", Title: "Settings"})
 	if a.palette || a.navigator.context != nil || !a.settings || len(a.commands.order) != before+1 {
@@ -285,11 +286,11 @@ func TestNavigatorActivationClosesWithinOriginalCommand(t *testing.T) {
 
 func TestClosedNavigatorReleasesRepositoryContext(t *testing.T) {
 	a, s, _ := operationFixture(t)
-	auxiliaryRun(t, a, "navigation.open", uiCommandArgs{})
+	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
 	if a.navigator.context != s {
 		t.Fatal("missing navigator owner")
 	}
-	auxiliaryRun(t, a, "panel.close", uiCommandArgs{Panel: "navigator"})
+	auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "navigator"})
 	a.prepareNavigatorPresentation()
 	if n := &a.navigator; n.context != nil || n.source != nil || n.results != nil || n.sourceHead != nil {
 		t.Fatal("closed navigator retained its repository or candidates")
@@ -307,7 +308,7 @@ func TestNavigationOpenLeavesCommandLayerAndDoesNotCancelUndo(t *testing.T) {
 	a.selectPanelCommand("navigation.open")
 	cancelled := false
 	s.undo.cancel = func() { cancelled = true }
-	r := auxiliaryRun(t, a, "navigation.open", uiCommandArgs{})
+	r := auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
 	if a.commands.panel.open || !a.palette || cancelled || len(presentationFacts(r, "panel.closed")) != 1 || len(a.operationStore().Snapshot()) != 1 {
 		t.Fatal("navigator hidden under command layer or steered undo", r)
 	}

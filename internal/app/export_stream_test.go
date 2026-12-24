@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+	"xggit/internal/cmdexec"
 	"xggit/internal/diagnostic"
 )
 
@@ -89,7 +90,7 @@ func TestDiagnosticStreamFormatsKeepBytes(t *testing.T) {
 	a.diagnostic.detailOpen, a.diagnostic.detailLoaded = true, true
 	fileSelectionQueue(a)
 	for _, scope := range []string{"record", "section", "filtered"} {
-		v, err := a.resolveDiagnosticExport(uiCommandArgs{Scope: scope})
+		v, err := a.resolveDiagnosticExport(cmdexec.Args{Scope: scope})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -135,7 +136,7 @@ func TestDiagnosticStreamWriterPropagatesErrorsAndCancel(t *testing.T) {
 	a.diagnostic.detailOpen, a.diagnostic.detailLoaded = true, true
 	fileSelectionQueue(a)
 	for _, scope := range []string{"record", "section", "filtered"} {
-		v, err := a.resolveDiagnosticExport(uiCommandArgs{Scope: scope})
+		v, err := a.resolveDiagnosticExport(cmdexec.Args{Scope: scope})
 		if err != nil {
 			t.Fatal(err)
 		}

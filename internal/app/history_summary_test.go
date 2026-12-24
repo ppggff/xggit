@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 )
 
@@ -25,9 +26,9 @@ func TestRemoteSummaryRefreshAfterReplacement(t *testing.T) {
 		}
 		return strings.TrimSpace(string(out))
 	}
-	run := func(id string, args uiCommandArgs) {
+	run := func(id string, args cmdexec.Args) {
 		t.Helper()
-		result := a.ExecuteUICommand(a.pageCommandRequest(id, string(commandArguments(args))))
+		result := a.ExecuteUICommand(a.pageCommandRequest(id, string(cmdexec.EncodeArgs(args))))
 		if result.Status == "accepted" {
 			result = wait(result.RequestID)
 		}
@@ -39,7 +40,7 @@ func TestRemoteSummaryRefreshAfterReplacement(t *testing.T) {
 	id, parent := git("rev-parse", "HEAD"), git("rev-parse", "HEAD~1")
 	git("commit", "--allow-empty", "-m", "Tip\ncontinued\n\nbody")
 	tip := git("rev-parse", "HEAD")
-	run("repo.ssh.open", uiCommandArgs{Host: "history.test", Path: repo})
+	run("repo.ssh.open", cmdexec.Args{Host: "history.test", Path: repo})
 	p := a.current().current()
 	if p.commit.Subject() != git("show", "-s", "--format=%s", tip) || p.commits[0].Subject() != p.commit.Subject() {
 		t.Fatal("inconsistent multi-line subject", p.commit, p.commits[0])
@@ -48,7 +49,7 @@ func TestRemoteSummaryRefreshAfterReplacement(t *testing.T) {
 	tt.Frame()
 	check := func(selected bool) {
 		t.Helper()
-		run("page.refresh", uiCommandArgs{})
+		run("page.refresh", cmdexec.Args{})
 		title := git("show", "-s", "--format=%s", id)
 		message := git("show", "-s", "--format=%B", id)
 		parents := strings.Fields(git("show", "-s", "--format=%P", id))
@@ -58,12 +59,12 @@ func TestRemoteSummaryRefreshAfterReplacement(t *testing.T) {
 		if !selected && p.commit.OID != tip {
 			t.Fatal("unexpected selection change")
 		}
-		run("clipboard.copy", uiCommandArgs{Kind: "message", Target: id})
+		run("clipboard.copy", cmdexec.Args{Kind: "message", Target: id})
 		if strings.TrimSpace(tt.Clipboard()) != message {
 			t.Fatal("stale clipboard", tt.Clipboard(), message)
 		}
 		if !selected {
-			run("history.select", uiCommandArgs{Mode: "replace", Commits: []string{id}})
+			run("history.select", cmdexec.Args{Mode: "replace", Commits: []string{id}})
 		}
 		if p.commit.OID != id || p.commit.SummaryOnly || strings.TrimSpace(p.commit.Message) != message || !slices.Equal(p.commit.Parents, parents) {
 			t.Fatal("stale selection", p.commit)
@@ -76,7 +77,7 @@ func TestRemoteSummaryRefreshAfterReplacement(t *testing.T) {
 			t.Fatal("expected original empty diff", p.comparison, p.files)
 		}
 	}
-	run("clipboard.copy", uiCommandArgs{Kind: "message", Target: id})
+	run("clipboard.copy", cmdexec.Args{Kind: "message", Target: id})
 	for i, body := range []string{"first body", "second body"} {
 		replacement := git("commit-tree", id+"^{tree}", "-m", "Replacement", "-m", body)
 		git("replace", "-f", id, replacement)
@@ -87,14 +88,14 @@ func TestRemoteSummaryRefreshAfterReplacement(t *testing.T) {
 
 	// A user comparison remains pinned to its explicit endpoints even if
 	// the selected commit is replaced by a root with a different parent list.
-	run("history.select", uiCommandArgs{Mode: "replace", Commits: []string{tip, id}})
+	run("history.select", cmdexec.Args{Mode: "replace", Commits: []string{tip, id}})
 	before := p.comparison
 	if !p.explicitCommitComparison() {
 		t.Fatal("missing two-commit comparison")
 	}
 	git("branch", "keep-middle", id)
 	git("replace", tip, git("commit-tree", tip+"^{tree}", "-m", "New tip"))
-	run("page.refresh", uiCommandArgs{})
+	run("page.refresh", cmdexec.Args{})
 	if p.comparison != before || p.selected.Len() != 2 || p.commit.Subject() != "New tip" {
 		t.Fatal("refresh replaced comparison endpoints", before, p.comparison, p.commit)
 	}
@@ -105,7 +106,7 @@ func TestRemoteSummaryMetadataProgressCancelsOnlyOriginalRead(t *testing.T) {
 	if out, err := exec.Command("git", "-C", repo, "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-m", "Tip").CombinedOutput(); err != nil {
 		t.Fatal(err, string(out))
 	}
-	request := a.ExecuteUICommand(a.pageCommandRequest("repo.ssh.open", string(commandArguments(uiCommandArgs{Host: "history.test", Path: repo}))))
+	request := a.ExecuteUICommand(a.pageCommandRequest("repo.ssh.open", string(cmdexec.EncodeArgs(cmdexec.Args{Host: "history.test", Path: repo}))))
 	if r := wait(request.RequestID); r.Status != "completed" {
 		t.Fatal(r.Error)
 	}
@@ -113,16 +114,16 @@ func TestRemoteSummaryMetadataProgressCancelsOnlyOriginalRead(t *testing.T) {
 	selected := p.commit.OID
 	target := p.commits[1].OID
 	queue, _ := gitSettingQueue(t, a)
-	start := func() UICommandResult {
-		r := a.ExecuteUICommand(a.pageCommandRequest("message.open", string(commandArguments(uiCommandArgs{Target: target}))))
-		if r.Status != "accepted" || !p.metadataJob.busy {
+	start := func() cmdexec.Result {
+		r := a.ExecuteUICommand(a.pageCommandRequest("message.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: target}))))
+		if r.Status != "accepted" || !p.metadataJob.Busy {
 			t.Fatal(r)
 		}
 		return r
 	}
 	first := start()
 	deliver := receiveProfileCallback(t, queue)
-	began := p.metadataJob.started
+	began := p.metadataJob.Started
 	if v := a.shellProgressUIState(began.Add(shellProgressDelay - time.Millisecond)); v != nil {
 		t.Fatal("early progress", v)
 	}
@@ -134,15 +135,15 @@ func TestRemoteSummaryMetadataProgressCancelsOnlyOriginalRead(t *testing.T) {
 		t.Fatal("inconsistent task identities", jobs)
 	}
 	clickShellProgressCancel(t, a, "commit-info")
-	if done, _ := a.UICommandResult(first.RequestID); done.Status != "canceled" || p.metadataJob.busy {
+	if done, _ := a.UICommandResult(first.RequestID); done.Status != "canceled" || p.metadataJob.Busy {
 		t.Fatal("failed to cancel metadata read", done)
 	}
 	second := start()
 	deliver()
-	if a.messageOpen || !p.metadataJob.busy || p.commit.OID != selected {
+	if a.messageOpen || !p.metadataJob.Busy || p.commit.OID != selected {
 		t.Fatal("canceled read changed the page")
 	}
-	if stale := a.ExecuteUICommand(*progress.Cancel); stale.Status != "rejected" || !p.metadataJob.busy {
+	if stale := a.ExecuteUICommand(*progress.Cancel); stale.Status != "rejected" || !p.metadataJob.Busy {
 		t.Fatal("stale button canceled replacement")
 	}
 	receiveProfileCallback(t, queue)()
@@ -163,7 +164,7 @@ func TestSummaryRefreshFreezesCompleteDisplayedMetadata(t *testing.T) {
 	if !next.needsFiles || !p.commit.SummaryOnly || p.commit.Message != "New title" {
 		t.Fatal("refresh did not request new metadata", p.commit)
 	}
-	p.detailJob.busy = true
+	p.detailJob.Busy = true
 	shown := renderedDetailPage(p)
 	if !shown.loadingSnapshot || shown.commit.Message != "Old title\n\nOld complete message" {
 		t.Fatal("refresh presented a partial message alongside old files", shown.commit)
@@ -208,11 +209,11 @@ func TestLocalSummaryOnFirstOpen(t *testing.T) {
 			importSummaryHistory(t, repo, tc.count)
 			a.prefs.HistoryBatch = 200
 			a.prefs.AutoHistoryLimit = tc.limit
-			run := func(id string, args uiCommandArgs) UICommandResult {
+			run := func(id string, args cmdexec.Args) cmdexec.Result {
 				t.Helper()
 				return readRun(t, a, wait, id, args)
 			}
-			r := run("repo.open", uiCommandArgs{Path: repo})
+			r := run("repo.open", cmdexec.Args{Path: repo})
 			t.Cleanup(a.current().stop)
 			p := a.current().current()
 			var windows []int
@@ -234,7 +235,7 @@ func TestLocalSummaryOnFirstOpen(t *testing.T) {
 				}
 			}
 			if p.more {
-				run("history.load", uiCommandArgs{Mode: "all"})
+				run("history.load", cmdexec.Args{Mode: "all"})
 				if len(p.commits) != tc.count || p.more || !p.commits[tc.count-1].SummaryOnly {
 					t.Fatal("cannot finish fixed traversal", historyWindow(p))
 				}
@@ -242,31 +243,31 @@ func TestLocalSummaryOnFirstOpen(t *testing.T) {
 			if !tc.summary {
 				// A full first batch can be followed by summary-only pages.
 				// Such a window must never serve as a complete body index.
-				run("history.search", uiCommandArgs{Kind: "message", Query: uiText("only-in-body-0023")})
+				run("history.search", cmdexec.Args{Kind: "message", Query: cmdexec.Text("only-in-body-0023")})
 				if len(p.commits) != 1 || p.commit.Subject() != "Summary 23" {
 					t.Fatal("body search lost matches after loading all", len(p.commits), p.commit.Subject())
 				}
 				return
 			}
 			target := p.commits[tc.count-23]
-			run("message.open", uiCommandArgs{Target: target.OID})
+			run("message.open", cmdexec.Args{Target: target.OID})
 			const message = "Summary 23\n\nonly-in-body-0023"
 			if a.messageCommit.Message != message || a.messageCommit.Identity().Email != "person@example.test" || p.commit.OID == target.OID {
 				t.Fatal("incorrect detail for unselected summary", a.messageCommit)
 			}
-			run("panel.close", uiCommandArgs{Panel: "message"})
+			run("panel.close", cmdexec.Args{Panel: "message"})
 			tt := ui.NewTester(func(c *ui.Context) { a.bindDiagnosticServices(c) }, 300, 100)
 			tt.Frame()
-			run("clipboard.copy", uiCommandArgs{Kind: "message", Target: target.OID})
+			run("clipboard.copy", cmdexec.Args{Kind: "message", Target: target.OID})
 			if tt.Clipboard() != message {
 				t.Fatal("body not copied", tt.Clipboard())
 			}
-			run("history.select", uiCommandArgs{Mode: "replace", Commits: []string{target.OID}})
-			run("page.refresh", uiCommandArgs{})
+			run("history.select", cmdexec.Args{Mode: "replace", Commits: []string{target.OID}})
+			run("page.refresh", cmdexec.Args{})
 			if p.commit.OID != target.OID || p.commit.SummaryOnly || p.commit.Message != message {
 				t.Fatal("refresh lost reading", p.commit)
 			}
-			run("history.search", uiCommandArgs{Kind: "message", Query: uiText("only-in-body-0023")})
+			run("history.search", cmdexec.Args{Kind: "message", Query: cmdexec.Text("only-in-body-0023")})
 			if len(p.commits) != 1 || p.commit.OID != target.OID || p.commit.Message != message {
 				t.Fatal("body search failed", len(p.commits), p.commit)
 			}
@@ -290,8 +291,8 @@ func TestPagedHistoryDeepLocationAndRefresh(t *testing.T) {
 	target := git("rev-parse", "HEAD~1543")
 	a.prefs.HistoryBatch = 200
 	a.prefs.AutoHistoryLimit = 2000
-	run := func(id string, args uiCommandArgs) { t.Helper(); readRun(t, a, wait, id, args) }
-	run("repo.open", uiCommandArgs{Path: dir})
+	run := func(id string, args cmdexec.Args) { t.Helper(); readRun(t, a, wait, id, args) }
+	run("repo.open", cmdexec.Args{Path: dir})
 	s := a.current()
 	t.Cleanup(s.stop)
 	p := s.current()
@@ -299,11 +300,11 @@ func TestPagedHistoryDeepLocationAndRefresh(t *testing.T) {
 	if !idx.HasPackedIDs() || idx.Position(target) != 1543 || len(p.commits) != 200 || !p.more {
 		t.Fatal("expected a paged traversal", historyWindow(p))
 	}
-	run("history.load", uiCommandArgs{Mode: "next"})
+	run("history.load", cmdexec.Args{Mode: "next"})
 	if len(p.commits) != 400 || p.historyIndex != idx || !p.more || idx.Position(p.commits[399].OID) != 399 {
 		t.Fatal("lost traversal on next", historyWindow(p))
 	}
-	run("history.locate", uiCommandArgs{Repository: p.repo.Identity(), Page: p.id, Worktree: p.repo.Path, Target: target})
+	run("history.locate", cmdexec.Args{Repository: p.repo.Identity(), Page: p.id, Worktree: p.repo.Path, Target: target})
 	verify := func() {
 		t.Helper()
 		if s.current() != p || p.commit.OID != target || p.commit.SummaryOnly || !strings.Contains(p.commit.Message, "only-in-body-0557") || p.historyStart <= 0 || !p.more || len(p.commits) != 200 || p.historyIndex.Len() != 2100 {
@@ -317,7 +318,7 @@ func TestPagedHistoryDeepLocationAndRefresh(t *testing.T) {
 	}
 	verify()
 	start := p.historyStart
-	run("page.refresh", uiCommandArgs{})
+	run("page.refresh", cmdexec.Args{})
 	verify()
 	if p.historyStart != start {
 		t.Fatal("refresh moved the history window")
@@ -329,9 +330,9 @@ func TestPagedHistoryDeepLocationAndRefresh(t *testing.T) {
 func TestRemoteSummaryWindowAndFullActions(t *testing.T) {
 	a, repo, wait := appSSHFixture(t)
 	importSummaryHistory(t, repo, 2100)
-	run := func(id string, args uiCommandArgs) UICommandResult {
+	run := func(id string, args cmdexec.Args) cmdexec.Result {
 		t.Helper()
-		result := a.ExecuteUICommand(a.pageCommandRequest(id, string(commandArguments(args))))
+		result := a.ExecuteUICommand(a.pageCommandRequest(id, string(cmdexec.EncodeArgs(args))))
 		if result.Status == "accepted" {
 			result = wait(result.RequestID)
 		}
@@ -342,7 +343,7 @@ func TestRemoteSummaryWindowAndFullActions(t *testing.T) {
 	}
 	a.prefs.HistoryBatch = 200
 	a.prefs.AutoHistoryLimit = 100000
-	r := run("repo.ssh.open", uiCommandArgs{Host: "history.test", Path: repo})
+	r := run("repo.ssh.open", cmdexec.Args{Host: "history.test", Path: repo})
 	p := a.current().current()
 	if len(p.commits) != 2101 || p.more || !p.historyIndex.TotalKnown() {
 		t.Fatal(historyWindow(p))
@@ -360,43 +361,43 @@ func TestRemoteSummaryWindowAndFullActions(t *testing.T) {
 		t.Fatal("summary leaked details or initial selection was not hydrated")
 	}
 	target := p.commits[2]
-	run("message.open", uiCommandArgs{Target: target.OID})
+	run("message.open", cmdexec.Args{Target: target.OID})
 	if !strings.Contains(a.messageCommit.Message, "only-in-body") || a.messageCommit.Identity().Email != "person@example.test" || p.commit.OID == target.OID {
 		t.Fatal("unselected message did not resolve")
 	}
-	run("panel.close", uiCommandArgs{Panel: "message"})
+	run("panel.close", cmdexec.Args{Panel: "message"})
 	tt := ui.NewTester(func(c *ui.Context) { a.bindDiagnosticServices(c) }, 300, 100)
 	tt.Frame()
-	run("clipboard.copy", uiCommandArgs{Kind: "message", Target: target.OID})
+	run("clipboard.copy", cmdexec.Args{Kind: "message", Target: target.OID})
 	if !strings.Contains(tt.Clipboard(), "only-in-body") {
 		t.Fatal("only the subject was copied")
 	}
-	run("clipboard.copy", uiCommandArgs{Kind: "committer-email", Target: target.OID})
+	run("clipboard.copy", cmdexec.Args{Kind: "committer-email", Target: target.OID})
 	if tt.Clipboard() != "person@example.test" {
 		t.Fatal("unselected committer email missing")
 	}
-	run("history.select", uiCommandArgs{Mode: "replace", Commits: []string{target.OID}})
+	run("history.select", cmdexec.Args{Mode: "replace", Commits: []string{target.OID}})
 	if p.commit.SummaryOnly || p.commit.OID != target.OID || !strings.Contains(p.commit.Message, "only-in-body") || p.commit.Identity().Email != "person@example.test" {
 		t.Fatal("selected commit metadata missing")
 	}
-	run("page.refresh", uiCommandArgs{})
+	run("page.refresh", cmdexec.Args{})
 	if p.commit.OID != target.OID || p.commit.SummaryOnly || len(p.commits) != 2101 {
 		t.Fatal("refresh lost selected commit or history", historyWindow(p))
 	}
 	a.prefs.AutoHistoryLimit = 0
-	run("identity.search", uiCommandArgs{Kind: "committer", Target: p.commits[8].OID, Mode: "current"})
+	run("identity.search", cmdexec.Args{Kind: "committer", Target: p.commits[8].OID, Mode: "current"})
 	if p.query.Text != "<person@example.test>" || len(p.commits) != 200 || !p.more {
 		t.Fatal("identity search failed", p.query.Text, len(p.commits))
 	}
-	run("history.load", uiCommandArgs{Mode: "next"})
+	run("history.load", cmdexec.Args{Mode: "next"})
 	if len(p.commits) != 400 || !p.more || !p.commits[399].SummaryOnly {
 		t.Fatal("next", historyWindow(p))
 	}
-	run("history.load", uiCommandArgs{Mode: "all"})
+	run("history.load", cmdexec.Args{Mode: "all"})
 	if len(p.commits) != 2100 || p.more || !p.commits[2099].SummaryOnly {
 		t.Fatal("all", historyWindow(p))
 	}
-	run("history.search", uiCommandArgs{Kind: "message", Query: uiText("only-in-body-0023")})
+	run("history.search", cmdexec.Args{Kind: "message", Query: cmdexec.Text("only-in-body-0023")})
 	if len(p.commits) != 1 || p.commit.Subject() != "Summary 23" {
 		t.Fatal("Git body search lost matches", len(p.commits), p.commit.Subject())
 	}
@@ -404,9 +405,9 @@ func TestRemoteSummaryWindowAndFullActions(t *testing.T) {
 
 func TestCLIUIReportsSummaryProgress(t *testing.T) {
 	a, p, _, req, _ := cliUIFixture(t)
-	p.historyJob.result = "timeout"
+	p.historyJob.Result = "timeout"
 	p.more = true
-	p.metadataJob.busy, p.treeJob.busy, p.statsJob.busy = true, true, true
+	p.metadataJob.Busy, p.treeJob.Busy, p.statsJob.Busy = true, true, true
 	view := cliUIViewFor(t, a, req)
 	if !slices.Equal(view.Jobs, []string{"commit-info"}) {
 		t.Fatal("CLI job allowlist changed", view.Jobs)

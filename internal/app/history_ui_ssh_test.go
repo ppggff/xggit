@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/workspacenav"
 )
 
@@ -28,13 +29,13 @@ func TestHistoryUIRealSSHFailureRetryCancelAndFrozenRowArtifact(t *testing.T) {
 			a.bindingFactory.Close()
 		}
 	})
-	opened := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.ssh.open", uiCommandArgs{Host: f.Host, Path: f.Repo, Git: dir + "/git", Adapter: "ssh-native"})))
+	opened := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.ssh.open", cmdexec.Args{Host: f.Host, Path: f.Repo, Git: dir + "/git", Adapter: "ssh-native"})))
 	if opened.Status != "completed" {
 		t.Fatal("actual SSH open failed", opened.Status, opened.Error)
 	}
 	s, p := a.current(), a.current().current()
 	tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, 1100, 700)
-	start := func(label, id string) UICommandResult {
+	start := func(label, id string) cmdexec.Result {
 		t.Helper()
 		if err := tt.Click(label); err != nil {
 			t.Fatal(err)
@@ -48,14 +49,14 @@ func TestHistoryUIRealSSHFailureRetryCancelAndFrozenRowArtifact(t *testing.T) {
 	f.remote(t, "printf fail > "+owned+"/mode")
 	failed := waitReadLifecycle(t, a, q, start("搜索", "history.search"))
 	if failed.Status != "failed" || p.failedQuery == nil {
-		t.Fatal("failure lost submitted query", failed.Status, p.historyJob.err)
+		t.Fatal("failure lost submitted query", failed.Status, p.historyJob.Err)
 	}
 	f.remote(t, "printf normal > "+owned+"/mode")
 	tt.Frame()
 	retried := waitReadLifecycle(t, a, q, start("重试失败查询", "page.query.retry"))
 	tt.Frame()
 	if retried.Status != "completed" || p.failedQuery != nil || len(p.graph.Rows) < 2 {
-		t.Fatal("retry lost actual remote history", retried.Status, p.historyJob.err)
+		t.Fatal("retry lost actual remote history", retried.Status, p.historyJob.Err)
 	}
 	before := historyProjectionToken(p)
 	f.remote(t, "printf slow > "+owned+"/mode")
@@ -74,7 +75,7 @@ func TestHistoryUIRealSSHFailureRetryCancelAndFrozenRowArtifact(t *testing.T) {
 	}
 	clickShellProgressCancel(t, a, "history")
 	canceled := waitReadLifecycle(t, a, q, pending)
-	if canceled.Status != "canceled" || p.historyJob.busy || len(p.graph.Rows) < 2 || historyProjectionToken(p) == before {
+	if canceled.Status != "canceled" || p.historyJob.Busy || len(p.graph.Rows) < 2 || historyProjectionToken(p) == before {
 		t.Fatal("cancel installed late rows or lost retained history", canceled.Status)
 	}
 	for _, pid := range pids {

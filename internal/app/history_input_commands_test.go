@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"testing"
 	"time"
+	"xggit/internal/cmdexec"
 )
 
 func TestHistoryInputPreparationOwnsTargetAndDoesNotPublish(t *testing.T) {
@@ -16,18 +17,18 @@ func TestHistoryInputPreparationOwnsTargetAndDoesNotPublish(t *testing.T) {
 	text := "First"
 	before := a.UIState().Token
 	old := historyInputSnapshot(p)
-	v, err := a.resolveReadLifecycle("history.search", uiCommandArgs{Query: &text, Kind: "message"})
+	v, err := a.resolveReadLifecycle("history.search", cmdexec.Args{Query: &text, Kind: "message"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	text = "changed external pointer"
-	if v.inputs == nil || v.inputs.after.Text != "First" || !reflect.DeepEqual(historyInputSnapshot(p), old) || a.UIState().Token != before || p.historyJob.busy {
+	if v.inputs == nil || v.inputs.after.Text != "First" || !reflect.DeepEqual(historyInputSnapshot(p), old) || a.UIState().Token != before || p.historyJob.Busy {
 		t.Fatal("preparation wrote live inputs or retained argument pointer")
 	}
-	if _, err := a.resolveReadLifecycle("future.unhandled", uiCommandArgs{}); err == nil {
+	if _, err := a.resolveReadLifecycle("future.unhandled", cmdexec.Args{}); err == nil {
 		t.Fatal("missing reader contract admitted")
 	}
-	if err := a.applyReadLifecycle(&uiCommandExecution{intent: &readLifecycleIntent{route: "future.unhandled"}}); err == nil {
+	if err := a.applyReadLifecycle(&cmdexec.Execution{Intent: &readLifecycleIntent{route: "future.unhandled"}}); err == nil {
 		t.Fatal("missing reader handler silently succeeded")
 	}
 }
@@ -113,7 +114,7 @@ func TestHistoryInputSaveFailureKeepsOldDiskAndActualInput(t *testing.T) {
 	defer os.Chmod(workspace, 0700)
 	r := a.ExecuteUICommand(a.pageCommandRequest("history.search", `{"query":"First","kind":"message"}`))
 	after, err := os.ReadFile(path)
-	if r.Status != "failed" || r.Error == nil || r.Error.Code != "history_inputs_save_failed" || p.draft.Text() != "First" || p.query.Text != "Second" || p.historyJob.busy || err != nil || !bytes.Equal(before, after) || len(presentationFacts(r, "history.inputs.applied")) != 1 {
+	if r.Status != "failed" || r.Error == nil || r.Error.Code != "history_inputs_save_failed" || p.draft.Text() != "First" || p.query.Text != "Second" || p.historyJob.Busy || err != nil || !bytes.Equal(before, after) || len(presentationFacts(r, "history.inputs.applied")) != 1 {
 		t.Fatal("save failure lost actual input or ran read", r.Status, r.Error, err)
 	}
 	records := a.actions.Snapshot()
@@ -167,7 +168,7 @@ func TestFileDialogWorkAndContinuationHaveNoGitAuthority(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("file result missing")
 	}
-	if observed != missing || a.chooseJob.busy || !a.chooseJob.completed {
+	if observed != missing || a.chooseJob.Busy || !a.chooseJob.Completed {
 		t.Fatal("selected continuation lost actual execution settings", observed)
 	}
 }

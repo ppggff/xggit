@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"time"
+	"xggit/internal/cmdexec"
 )
 
 const noticeHistoryLimit = 50
@@ -108,7 +109,7 @@ func (a *App) noticeHistoryToken() string {
 	return fmt.Sprintf("%s:%d", a.commandRun(), a.notices.revision)
 }
 
-func (a *App) resolveNoticeHistory(args uiCommandArgs) (*auxiliaryIntent, error) {
+func (a *App) resolveNoticeHistory(args cmdexec.Args) (*auxiliaryIntent, error) {
 	token := a.noticeHistoryToken()
 	if args.ProjectionToken != token {
 		return nil, fmt.Errorf("通知记录已变化")
@@ -147,8 +148,8 @@ func (a *App) observeShellNotices(now time.Time) {
 	for _, status := range []struct{ source, message string }{
 		{"application", a.error},
 		{"workspace", n.workspaceError},
-		{"open", a.openJob.err},
-		{"export", a.exportJob.err},
+		{"open", a.openJob.Err},
+		{"export", a.exportJob.Err},
 	} {
 		if status.message == "" {
 			delete(n.failures, status.source)

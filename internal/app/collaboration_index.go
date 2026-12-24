@@ -33,7 +33,7 @@ func (a *App) collaborationIndexKeyForProjection(s *session, p *page, projection
 // Materializes a derived Git-read cache. It never changes saved view intent or
 // history ranges; restore installs the intent and lifecycle maintenance reads it.
 func (a *App) maintainCollaborationIndex(s *session, p *page) {
-	if p == nil || p.kind != "todo" || p.todo.Branch == "" || a.collaboration.store == nil || p.sourceJob.busy {
+	if p == nil || p.kind != "todo" || p.todo.Branch == "" || a.collaboration.store == nil || p.sourceJob.Busy {
 		return
 	}
 	_, projection := a.collaborationViewState(s)
@@ -258,7 +258,7 @@ func (a *App) reuseCommentPage(v *readLifecycleIntent, location collaboration.An
 	}
 	a.whenReadingReady(v, dest, func() {
 		if !matchesCommentContent(dest, location) {
-			a.commands.active.fail("source_changed", a.tr("原代码版本已变化"))
+			a.commands.active.Fail("source_changed", a.tr("原代码版本已变化"))
 			return
 		}
 		side, line := "", 0

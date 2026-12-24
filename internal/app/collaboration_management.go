@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 )
@@ -130,8 +131,8 @@ func (a *App) resolveCollaborationManagement(id string, r collaboration.Request)
 	return v, nil
 }
 
-func (a *App) applyPagelessCollaboration(e *uiCommandExecution, v *collaborationIntent) error {
-	if !e.kernel.Running() {
+func (a *App) applyPagelessCollaboration(e *cmdexec.Execution, v *collaborationIntent) error {
+	if !e.Kernel.Running() {
 		return cmdkernel.ErrClosed
 	}
 	before := cmdkernel.Target{Path: v.request.Repository, Revision: strconv.FormatUint(v.before.Revision, 10)}
@@ -143,7 +144,7 @@ func (a *App) applyPagelessCollaboration(e *uiCommandExecution, v *collaboration
 		after.Revision = strconv.FormatUint(v.before.Revision+1, 10)
 		after.ObjectIDs = []string{v.result.ID}
 	}
-	err := e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: "collaboration.applied", Before: before, After: after}}, func() cmdkernel.StateToken {
+	err := e.Kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: "collaboration.applied", Before: before, After: after}}, func() cmdkernel.StateToken {
 		switch v.id {
 		case "collaboration.management":
 			if v.managementSection == "drafts" {
@@ -178,7 +179,7 @@ func (a *App) applyPagelessCollaboration(e *uiCommandExecution, v *collaboration
 		return a.uiStateToken()
 	})
 	if err == nil {
-		e.result.Data = v.result
+		e.Result.Data = v.result
 	}
 	return err
 }

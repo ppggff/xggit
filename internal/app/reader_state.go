@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"xggit/internal/cmdexec"
 	"xggit/internal/filereading"
 )
 
@@ -65,7 +66,7 @@ func (a *App) readerStates(observed *page, content *UIContentState) []UIReaderSt
 	out := []UIReaderState{}
 	// Mount one candidate at a time. The full argument record is large
 	// and its lifetime ends with this synchronous observation.
-	observe := func(args uiCommandArgs) {
+	observe := func(args cmdexec.Args) {
 		m, err := a.readerMount(args)
 		if err != nil {
 			return
@@ -79,20 +80,20 @@ func (a *App) readerStates(observed *page, content *UIContentState) []UIReaderSt
 		key := a.repositoryCommandKey(s)
 		for _, side := range []string{"source", "old", "new"} {
 			if a.readerSideVisible(p, side) {
-				observe(uiCommandArgs{Scope: "page", Repository: key, Page: p.id, Target: side})
+				observe(cmdexec.Args{Scope: "page", Repository: key, Page: p.id, Target: side})
 			}
 		}
 	}
 	d := &a.diagnostic
 	if d.detailTexts[d.detailSection] != nil {
-		observe(uiCommandArgs{Scope: "diagnostic", Target: "source"})
+		observe(cmdexec.Args{Scope: "diagnostic", Target: "source"})
 	}
 	r := &a.commands.definitions
 	if r.texts[r.editing] != nil {
-		observe(uiCommandArgs{Scope: "definition", Source: r.editing, Target: "source"})
+		observe(cmdexec.Args{Scope: "definition", Source: r.editing, Target: "source"})
 	}
 	if a.commands.panel.output != nil {
-		observe(uiCommandArgs{Scope: "command-output", Target: "source"})
+		observe(cmdexec.Args{Scope: "command-output", Target: "source"})
 	}
 	return out
 }

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"xggit/internal/automation"
+	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 	"xggit/internal/gitread"
 )
@@ -30,7 +31,7 @@ func registerManagementRepo(t *testing.T, a *App, original *page) (*gitread.Repo
 	return r, ref.EntryID
 }
 
-func managementRun(t *testing.T, a *App, id string, req collaboration.Request) UICommandResult {
+func managementRun(t *testing.T, a *App, id string, req collaboration.Request) cmdexec.Result {
 	t.Helper()
 	result := a.submitCollaboration(id, req)
 	if result.Error != nil {
@@ -63,8 +64,8 @@ func TestManagementClientKeyScopeAndLifecycle(t *testing.T) {
 	check(other, oldKey, false, false)
 	_, future := registerManagementRepo(t, a, p)
 	check(future, oldKey, true, false)
-	auxiliaryRun(t, a, "settings.open", uiCommandArgs{Target: "settings"})
-	opened := wait(a.invokeCommand("catalog.activate", "test", uiCommandArgs{Repository: future}))
+	auxiliaryRun(t, a, "settings.open", cmdexec.Args{Target: "settings"})
+	opened := wait(a.invokeCommand("catalog.activate", "test", cmdexec.Args{Repository: future}))
 	if opened.Error != nil {
 		t.Fatal(opened.Error)
 	}
@@ -149,7 +150,7 @@ func TestManagementCrossRepoDiscardAndColdRestore(t *testing.T) {
 	if a.current() != origin || a.sessions.Len() != 1 || a.collaboration.store.Management().Drafts[keep.ID] != keep {
 		t.Fatal("discard touched neighboring draft or opened a repository")
 	}
-	auxiliaryRun(t, a, "settings.open", uiCommandArgs{Target: "drafts"})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Args{Target: "drafts"})
 	managementRun(t, a, "collaboration.management", collaboration.Request{Kind: "drafts", Target: space})
 	if a.current() != origin || a.managementRepoFilter() != space {
 		t.Fatal("catalog filtering changed foreground context")
@@ -158,7 +159,7 @@ func TestManagementCrossRepoDiscardAndColdRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	if pending := a.managementRestore; pending != nil {
-		wait(UICommandResult{RequestID: pending.request, Status: "accepted"})
+		wait(cmdexec.Result{RequestID: pending.request, Status: "accepted"})
 		a.settleManagementDraftRestore()
 	}
 	target := a.current()

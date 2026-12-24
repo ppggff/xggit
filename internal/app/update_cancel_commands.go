@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/selfupdate"
 	"xggit/internal/updatecontrol"
@@ -11,7 +12,7 @@ import (
 type updateCancelTarget struct {
 	manager   *selfupdate.Manager
 	scope     selfupdate.Scope
-	execution *uiCommandExecution
+	execution *cmdexec.Execution
 	check     *updatecontrol.Check
 	install   *updatecontrol.Install
 	fact      updatecontrol.Fact
@@ -22,18 +23,18 @@ func (a *App) updateCancellationPending() bool {
 }
 func (a *App) updateCancelToken() string {
 	u := &a.updates
-	if !u.job.busy || u.job.command == nil || u.job.command.execution == nil {
+	if !u.job.Busy || u.job.Command == nil || u.job.Command.Execution == nil {
 		return ""
 	}
-	root := u.job.command.execution
+	root := u.job.Command.Execution
 	done, total := u.checkControl.Progress()
 	return "update-task:" + a.commandRun() + ":" + cmdkernel.Key(struct {
 		Execution, Projection             string
 		Generation                        uint64
 		Installing, Completing, Requested bool
-	}{root.result.RequestID, a.updateProjectionToken(), u.job.seq, u.installing, u.installing && total > 0 && done >= total, a.updateCancellationPending()})
+	}{root.Result.RequestID, a.updateProjectionToken(), u.job.Seq, u.installing, u.installing && total > 0 && done >= total, a.updateCancellationPending()})
 }
-func (a *App) resolveUpdateCancel(args uiCommandArgs) (*taskCancelIntent, error) {
+func (a *App) resolveUpdateCancel(args cmdexec.Args) (*taskCancelIntent, error) {
 	if a.closing {
 		return nil, fmt.Errorf("应用正在关闭")
 	}
@@ -50,13 +51,13 @@ func (a *App) resolveUpdateCancel(args uiCommandArgs) (*taskCancelIntent, error)
 }
 func (a *App) prepareUpdateCancelTarget() (*taskCancelIntent, error) {
 	u := &a.updates
-	if u.job.command == nil || u.job.command.execution == nil || u.job.command.kernel == nil || u.job.command.execution.kernel == nil || u.job.command.done || u.job.command.kernel.Done {
+	if u.job.Command == nil || u.job.Command.Execution == nil || u.job.Command.Kernel == nil || u.job.Command.Execution.Kernel == nil || u.job.Command.Done || u.job.Command.Kernel.Done {
 		return nil, fmt.Errorf("缺少原更新执行及任务合同")
 	}
-	original := u.job.command.execution
+	original := u.job.Command.Execution
 	p := &updateCancelTarget{manager: u.manager, execution: original}
 	name := "update-check"
-	switch original.result.CommandID {
+	switch original.Result.CommandID {
 	case "updates.check":
 		if auxiliaryOf(original) == nil || !u.checkControl.CurrentCheck(auxiliaryOf(original).updateCheck) {
 			return nil, fmt.Errorf("缺少原正式检查合同")
@@ -74,8 +75,8 @@ func (a *App) prepareUpdateCancelTarget() (*taskCancelIntent, error) {
 		return nil, fmt.Errorf("不是可取消的正式更新任务")
 	}
 	p.fact = u.checkControl.Fact(p.scope.Metadata())
-	v := &taskCancelIntent{updateCancel: p, ref: commandJobRef{job: &u.job, name: name}, generation: u.job.seq}
-	v.guard = cmdkernel.Guard{Requests: []cmdkernel.RequestFence{{Lane: "update-cancel:" + original.result.RequestID, Generation: v.generation}, {Lane: "update-manager:" + p.fact.Target, Generation: p.scope.Metadata().Generation}}}
+	v := &taskCancelIntent{updateCancel: p, ref: commandJobRef{job: &u.job, name: name}, generation: u.job.Seq}
+	v.guard = cmdkernel.Guard{Requests: []cmdkernel.RequestFence{{Lane: "update-cancel:" + original.Result.RequestID, Generation: v.generation}, {Lane: "update-manager:" + p.fact.Target, Generation: p.scope.Metadata().Generation}}}
 	if !a.updateCancelValid(v) {
 		return nil, fmt.Errorf("原更新任务已变化，请重新查询")
 	}
@@ -86,8 +87,8 @@ func (a *App) updateCancelValid(v *taskCancelIntent) bool {
 		return false
 	}
 	u, p := &a.updates, v.updateCancel
-	command := u.job.command
-	if p.manager == nil || u.manager != p.manager || !p.scope.Current() || !u.job.busy || u.job.cancel == nil || u.job.seq != v.generation || command == nil || command.kernel == nil || command.done || command.kernel.Done || command.execution != p.execution || p.execution == nil || p.execution.kernel == nil || !p.execution.kernel.Running() || p.execution.kernel.Ctx.Err() != nil || a.updateCancellationPending() {
+	command := u.job.Command
+	if p.manager == nil || u.manager != p.manager || !p.scope.Current() || !u.job.Busy || u.job.Cancel == nil || u.job.Seq != v.generation || command == nil || command.Kernel == nil || command.Done || command.Kernel.Done || command.Execution != p.execution || p.execution == nil || p.execution.Kernel == nil || !p.execution.Kernel.Running() || p.execution.Kernel.Ctx.Err() != nil || a.updateCancellationPending() {
 		return false
 	}
 	if p.check != nil && p.install == nil {
@@ -126,11 +127,11 @@ func (a *App) applyUpdateCancelRequest(v *taskCancelIntent, requestID string) {
 	p := v.updateCancel
 	if p.install != nil {
 		a.updates.checkControl.RequestInstallCancel(p.install, requestID)
-		v.ref.job.cancel()
+		v.ref.job.Cancel()
 		return
 	}
 	a.updates.checkControl.RequestCheckCancel(p.check)
-	v.ref.job.stop()
+	v.ref.job.Stop()
 }
 func releaseUpdateCancel(v *taskCancelIntent) {
 	if p := v.updateCancel; p != nil {

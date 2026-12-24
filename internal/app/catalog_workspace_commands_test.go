@@ -58,7 +58,7 @@ func TestCatalogWorkspaceSnapshotPreparationDoesNotPublishSessionMirror(t *testi
 	if b.resume == nil || b.resume.blocked || len(b.prefs.OpenSessions) != 1 || b.prefs.OpenSessions[0].Path != s.repo.Location() || b.prefs.ActiveRepo != s.repo.Location() || b.prefs.OpenSessions[0].Pages[0].Inputs.Text != "unsubmitted current search" {
 		t.Fatal("restart did not install actual snapshot")
 	}
-	if len(b.commands.executions) != 0 || b.catalog.job.busy || b.openJob.busy {
+	if len(b.commands.executions) != 0 || b.catalog.job.Busy || b.openJob.Busy {
 		t.Fatal("snapshot installation replayed a user operation")
 	}
 }
@@ -98,7 +98,7 @@ func TestCatalogClosingSnapshotPersistsBeforePublicationAndRestart(t *testing.T)
 	b.load()
 	catalogLoadForTest(t, b)
 	b.restorePanels()
-	if len(b.prefs.OpenSessions) != 0 || len(b.commands.executions) != 0 || b.catalog.job.busy || b.openJob.busy || b.catalog.readings[catalogSessionKey(ref)].Pages[0].Inputs.Text != "closed but unsent reading" {
+	if len(b.prefs.OpenSessions) != 0 || len(b.commands.executions) != 0 || b.catalog.job.Busy || b.openJob.Busy || b.catalog.readings[catalogSessionKey(ref)].Pages[0].Inputs.Text != "closed but unsent reading" {
 		t.Fatal("closed reading restarted as a pending action or was lost")
 	}
 }

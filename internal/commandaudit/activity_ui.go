@@ -58,7 +58,7 @@ func activityUISource(r *Report, rel string, file *ast.File) {
 				case *ast.InterfaceType, *ast.ChanType:
 					r.Violations = append(r.Violations, "activity UI hides authority carrier: "+key)
 				case *ast.Ident:
-					if slices.Contains([]string{"any", "error", "App", "session", "page", "prefs", "Store", "Repo", "Binding", "Renderer", "UICommandRequest", "navCandidate", "job"}, x.Name) {
+					if slices.Contains([]string{"any", "error", "App", "session", "page", "prefs", "Store", "Repo", "Binding", "Renderer", "UICommandRequest", "navCandidate", "cmdexec"}, x.Name) {
 						r.Violations = append(r.Violations, "activity UI retains business owner: "+key)
 					}
 				case *ast.TypeSpec:

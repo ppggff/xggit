@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"xggit/internal/agentguide"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
@@ -35,11 +36,11 @@ type clipboardIntent struct {
 	text     string
 }
 
-func clipboardOf(e *uiCommandExecution) *clipboardIntent { return valueOf[clipboardIntent](e) }
+func clipboardOf(e *cmdexec.Execution) *clipboardIntent { return cmdexec.ValueOf[clipboardIntent](e) }
 
 func clipboardCommand(id string) bool { return id == "clipboard.copy" || id == "diagnostics.copy" }
 
-func (a *App) resolveClipboard(args uiCommandArgs) (*clipboardIntent, error) {
+func (a *App) resolveClipboard(args cmdexec.Args) (*clipboardIntent, error) {
 	if a.closing || !a.diagnostic.servicesReady {
 		return nil, fmt.Errorf("剪贴板窗口不可用")
 	}
@@ -235,7 +236,7 @@ func (a *App) resolveClipboard(args uiCommandArgs) (*clipboardIntent, error) {
 					return nil, fmt.Errorf("历史条件已变化")
 				}
 			case "artifact":
-				if p.kind != "artifact" || !p.hasSource() || p.fileJob.busy {
+				if p.kind != "artifact" || !p.hasSource() || p.fileJob.Busy {
 					return nil, fmt.Errorf("Diff/Patch 尚未读取")
 				}
 				text, target = string(p.raw), p.id
@@ -284,12 +285,12 @@ func (a *App) commitClipboardText(co gitread.Commit, kind string) string {
 }
 
 func clipboardKey(text string) string { return cmdkernel.Key(text) }
-func (a *App) newClipboardExecution(result UICommandResult, v *clipboardIntent) (*uiCommandExecution, error) {
+func (a *App) newClipboardExecution(result cmdexec.Result, v *clipboardIntent) (*cmdexec.Execution, error) {
 	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Guard: v.guard, Target: v.target})
 	if err != nil {
 		return nil, err
 	}
-	e := &uiCommandExecution{result: result, kernel: k, intent: v}
+	e := &cmdexec.Execution{Result: result, Kernel: k, Intent: v}
 	k.OnTerminal = func() {
 		v.text = ""
 		v.summary = gitread.Commit{}
@@ -299,14 +300,14 @@ func (a *App) newClipboardExecution(result UICommandResult, v *clipboardIntent) 
 	}
 	return e, nil
 }
-func (a *App) applyClipboard(e *uiCommandExecution) error {
+func (a *App) applyClipboard(e *cmdexec.Execution) error {
 	v := clipboardOf(e)
 	a.clipboardGeneration++
 	generation := a.clipboardGeneration
 	if v.summary.SummaryOnly {
 		return a.readHistoryMetadata(e, historyMetadataRequest{owner: v.owner, page: v.page, row: v.summary}, func(co gitread.Commit) error {
 			if generation != a.clipboardGeneration {
-				e.kernel.Cancel("superseded", "已有新的复制操作")
+				e.Kernel.Cancel("superseded", "已有新的复制操作")
 				return nil
 			}
 			kind := clipboardFact.In(v.target).Kind
@@ -325,7 +326,7 @@ func (a *App) applyClipboard(e *uiCommandExecution) error {
 	}
 	return a.writeClipboardIntent(e)
 }
-func (a *App) writeClipboardIntent(e *uiCommandExecution) error {
+func (a *App) writeClipboardIntent(e *cmdexec.Execution) error {
 	v := clipboardOf(e)
 	live := cmdkernel.Guard{}
 	if v.owner != nil {
@@ -334,7 +335,7 @@ func (a *App) writeClipboardIntent(e *uiCommandExecution) error {
 	before := cmdkernel.Target{Owner: v.guard.Owner}
 	// MyGo exposes a void, UI-thread write. The receipt means submitted to that
 	// window service, not an independent OS readback or an undoable clipboard.
-	return e.kernel.CommitGuard(v.guard, live, []cmdkernel.Effect{{Kind: "clipboard.written", Before: before, After: v.target}}, func() cmdkernel.StateToken {
+	return e.Kernel.CommitGuard(v.guard, live, []cmdkernel.Effect{{Kind: "clipboard.written", Before: before, After: v.target}}, func() cmdkernel.StateToken {
 		a.diagnostic.services.WriteClipboard(v.text)
 		a.notices.feedback = a.notices.record("copied", "", time.Now())
 		return a.uiStateToken()
@@ -396,7 +397,7 @@ func (a *App) clipboardSuggestions(field string) []string {
 		}
 		return out
 	}
-	s, p, err := a.commandOwnerPage(uiCommandArgs{Repository: values["repository"], Page: values["page"]}, func(p *page) bool { return p != nil })
+	s, p, err := a.commandOwnerPage(cmdexec.Args{Repository: values["repository"], Page: values["page"]}, func(p *page) bool { return p != nil })
 	if err != nil {
 		return nil
 	}

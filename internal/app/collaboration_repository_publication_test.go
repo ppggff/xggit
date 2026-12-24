@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/gitread"
@@ -27,11 +28,11 @@ func TestCollaborationRepositoryPublication(t *testing.T) {
 					if !ok {
 						t.Fatal("missing source")
 					}
-					args := uiCommandArgs{Repository: ref.SourceID, Git: "/usr/bin/git"}
+					args := cmdexec.Args{Repository: ref.SourceID, Git: "/usr/bin/git"}
 					command := route
 					if route == "repo.open" || route == "repo.ssh.open" || route == "catalog.activate" {
 						path := secondSourceRepo(t)
-						args = uiCommandArgs{Path: path}
+						args = cmdexec.Args{Path: path}
 						if route == "repo.ssh.open" {
 							bin := t.TempDir()
 							if err := os.WriteFile(filepath.Join(bin, "ssh"), []byte("#!/bin/sh\nfor last do :; done\nexec /bin/sh -c \"$last\"\n"), 0700); err != nil {
@@ -50,19 +51,19 @@ func TestCollaborationRepositoryPublication(t *testing.T) {
 							if !ok {
 								t.Fatal("missing target")
 							}
-							args = uiCommandArgs{Repository: next.SourceID}
+							args = cmdexec.Args{Repository: next.SourceID}
 						}
 					} else if route == "source-change" {
 						command = "repo.source.configure"
-						args = uiCommandArgs{Repository: ref.SourceID, Path: secondSourceRepo(t)}
+						args = cmdexec.Args{Repository: ref.SourceID, Path: secondSourceRepo(t)}
 					} else if route == "repo.source.select" {
-						args = uiCommandArgs{Repository: ref.EntryID, Target: ref.SourceID}
+						args = cmdexec.Args{Repository: ref.EntryID, Target: ref.SourceID}
 					}
 					beforeCatalog := cmdkernel.Key(a.catalog.store.Snapshot())
 
 					target := "thread:commit:" + p.commit.OID
 					if inline {
-						readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
+						readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
 						anchor, err := collaborationLineAnchor(p, "new", 1, 1)
 						if err != nil {
 							t.Fatal(err)
@@ -85,7 +86,7 @@ func TestCollaborationRepositoryPublication(t *testing.T) {
 					tt.Type("saved")
 					draftID := p.id + "/" + p.collaboration.Editing
 					q := fileSelectionQueue(a)
-					result := a.ExecuteUICommand(a.pageCommandRequest(command, string(commandArguments(args))))
+					result := a.ExecuteUICommand(a.pageCommandRequest(command, string(cmdexec.EncodeArgs(args))))
 					if result.Status != "accepted" {
 						t.Fatal(result.Error)
 					}
@@ -152,7 +153,7 @@ func TestCollaborationRepositoryPublication(t *testing.T) {
 						if err := tt.Click("重试保存草稿"); err != nil {
 							t.Fatal(err)
 						}
-						retry := a.ExecuteUICommand(a.pageCommandRequest(command, string(commandArguments(args))))
+						retry := a.ExecuteUICommand(a.pageCommandRequest(command, string(cmdexec.EncodeArgs(args))))
 						retry = waitReadLifecycle(t, a, q, retry)
 						if retry.Status != "completed" || a.collaboration.store.Snapshot().Drafts[draftID].Body != "saved late" {
 							t.Fatal("save retry failed", retry)
@@ -165,7 +166,7 @@ func TestCollaborationRepositoryPublication(t *testing.T) {
 							t.Fatal("replaced live editor", done.Status, done.Error)
 						}
 						tt.Type(" confirmed")
-						retry := a.ExecuteUICommand(a.pageCommandRequest(command, string(commandArguments(args))))
+						retry := a.ExecuteUICommand(a.pageCommandRequest(command, string(cmdexec.EncodeArgs(args))))
 						retry = waitReadLifecycle(t, a, q, retry)
 						if retry.Status != "completed" || a.collaboration.store.Snapshot().Drafts[draftID].Body != "saved confirmed" {
 							t.Fatal("retry lost input", retry.Status, retry.Error)
@@ -195,13 +196,13 @@ func TestCollaborationFailedOpenKeepsForeground(t *testing.T) {
 	}
 	tt.Type("saved")
 	q := fileSelectionQueue(a)
-	r := a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(commandArguments(uiCommandArgs{Path: saved.Path}))))
+	r := a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(cmdexec.EncodeArgs(cmdexec.Args{Path: saved.Path}))))
 	if r.Status != "accepted" {
 		t.Fatal(r.Status, r.Error)
 	}
 	tt.Compose("候选", 2)
 	r = waitReadLifecycle(t, a, q, r)
-	if r.Status != "failed" || a.current().current() != p || a.openJob.err == "" {
+	if r.Status != "failed" || a.current().current() != p || a.openJob.Err == "" {
 		t.Fatal("failed discovery stole focus", r.Status, r.Error)
 	}
 	if c, ok := a.captureCollaborationInput(a.current(), p); !ok || !c.Composing {
@@ -215,7 +216,7 @@ func TestCollaborationBackgroundRestoreMergeProtectsActualOwner(t *testing.T) {
 	saved := captureSessionReading(original)
 	a.addUnavailable(saved, fmt.Errorf("fixture offline"), true)
 	q := fileSelectionQueue(a)
-	r := a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(commandArguments(uiCommandArgs{Path: saved.Path}))))
+	r := a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(cmdexec.EncodeArgs(cmdexec.Args{Path: saved.Path}))))
 	if r.Status != "accepted" {
 		t.Fatal(r.Status, r.Error)
 	}
@@ -243,12 +244,12 @@ func TestCollaborationBackgroundRestoreMergeProtectsActualOwner(t *testing.T) {
 func TestCollaborationInputFailureDoesNotMaskOtherTask(t *testing.T) {
 	a, _, _ := collaborationFixture(t)
 	q := fileSelectionQueue(a)
-	r := a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(commandArguments(uiCommandArgs{Path: secondSourceRepo(t)}))))
+	r := a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(cmdexec.EncodeArgs(cmdexec.Args{Path: secondSourceRepo(t)}))))
 	if r.Status != "accepted" {
 		t.Fatal(r.Status, r.Error)
 	}
 	e := a.commands.executions[r.RequestID]
-	task := a.openJob.command
+	task := a.openJob.Command
 	prior, priorTask := a.commands.active, a.commands.activeTask
 	a.commands.active, a.commands.activeTask = e, task
 	defer func() {
@@ -256,16 +257,16 @@ func TestCollaborationInputFailureDoesNotMaskOtherTask(t *testing.T) {
 		a.cancelUICommands()
 		waitReadLifecycle(t, a, q, r)
 	}()
-	e.fail("input_blocked", "another target blocked")
-	task.slot.result = "ok"
+	e.Fail("input_blocked", "another target blocked")
+	task.Slot.Result = "ok"
 	a.commandContentFailure(fmt.Errorf("different target install failed"))
-	if task.override != "content-error" || e.kernel.Result.Error.Code != "input_blocked" {
+	if task.Override != "content-error" || e.Kernel.Result.Error.Code != "input_blocked" {
 		t.Fatal("masked other task or overwrote root")
 	}
-	task.override = ""
-	task.slot.result = "input_blocked"
+	task.Override = ""
+	task.Slot.Result = "input_blocked"
 	a.commandContentFailure(fmt.Errorf("own input handoff failed"))
-	if task.override != "" {
+	if task.Override != "" {
 		t.Fatal("overwrote own input failure")
 	}
 }
@@ -279,7 +280,7 @@ func TestCollaborationSameRepositoryOpenKeepsInput(t *testing.T) {
 	}
 	tt.Type("saved")
 	q := fileSelectionQueue(a)
-	r := a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(commandArguments(uiCommandArgs{Path: p.repo.Path}))))
+	r := a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(cmdexec.EncodeArgs(cmdexec.Args{Path: p.repo.Path}))))
 	tt.Compose("候选", 2)
 	r = waitReadLifecycle(t, a, q, r)
 	if r.Status != "completed" || a.current().current() != p {

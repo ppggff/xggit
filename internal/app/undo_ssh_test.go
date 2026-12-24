@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/workspacenav"
 )
 
@@ -26,7 +27,7 @@ func TestUndoRealSSHAllPayloadsFrozenBindingFailureAndCancellation(t *testing.T)
 			a.bindingFactory.Close()
 		}
 	})
-	run := func(id string, args uiCommandArgs) UICommandResult {
+	run := func(id string, args cmdexec.Args) cmdexec.Result {
 		t.Helper()
 		r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest(id, args)))
 		if r.Status != "completed" {
@@ -34,7 +35,7 @@ func TestUndoRealSSHAllPayloadsFrozenBindingFailureAndCancellation(t *testing.T)
 		}
 		return r
 	}
-	run("repo.ssh.open", uiCommandArgs{Host: f.Host, Path: f.Repo, Git: dir + "/git", Adapter: "ssh-native"})
+	run("repo.ssh.open", cmdexec.Args{Host: f.Host, Path: f.Repo, Git: dir + "/git", Adapter: "ssh-native"})
 	s, p := a.current(), a.current().current()
 	originalCount := len(p.commits)
 	if originalCount != 2 {
@@ -44,7 +45,7 @@ func TestUndoRealSSHAllPayloadsFrozenBindingFailureAndCancellation(t *testing.T)
 	if cfg.Git != dir+"/git" {
 		t.Fatal("owned wrapper not selected")
 	}
-	frozen := func(id string) UICommandResult {
+	frozen := func(id string) cmdexec.Result {
 		t.Helper()
 		r := a.ExecuteUICommand(a.pageCommandRequest(id, `{}`))
 		if r.Status != "accepted" || s.undo.current == nil {
@@ -69,7 +70,7 @@ func TestUndoRealSSHAllPayloadsFrozenBindingFailureAndCancellation(t *testing.T)
 		}
 		return r
 	}
-	run("history.search", uiCommandArgs{Query: uiText("xggit-owned-no-such-message"), Kind: "message"})
+	run("history.search", cmdexec.Args{Query: cmdexec.Text("xggit-owned-no-such-message"), Kind: "message"})
 	if len(p.commits) != 0 || s.undo.past[len(s.undo.past)-1].kind != "filter" {
 		t.Fatal("filter did not actually apply")
 	}
@@ -83,7 +84,7 @@ func TestUndoRealSSHAllPayloadsFrozenBindingFailureAndCancellation(t *testing.T)
 	}
 	frozen("history.undo")
 	s.undo.past, s.undo.future = nil, nil
-	run("history.scope", uiCommandArgs{Mode: "only", Target: "refs/heads/" + s.repo.Branch})
+	run("history.scope", cmdexec.Args{Mode: "only", Target: "refs/heads/" + s.repo.Branch})
 	if len(s.current().included) != 1 {
 		t.Fatal("scope not applied")
 	}
@@ -96,29 +97,29 @@ func TestUndoRealSSHAllPayloadsFrozenBindingFailureAndCancellation(t *testing.T)
 		t.Fatal("scope redo not applied")
 	}
 	s.undo.past, s.undo.future = nil, nil
-	run("favorite.set", uiCommandArgs{Kind: "commit", Target: p.commit.OID, Enabled: uiBool(true)})
-	run("history.undo", uiCommandArgs{})
+	run("favorite.set", cmdexec.Args{Kind: "commit", Target: p.commit.OID, Enabled: cmdexec.Bool(true)})
+	run("history.undo", cmdexec.Args{})
 	if len(a.prefs.Stars[s.repo.Identity()]) != 0 {
 		t.Fatal("favorite inverse missing")
 	}
-	run("history.redo", uiCommandArgs{})
+	run("history.redo", cmdexec.Args{})
 	if len(a.prefs.Stars[s.repo.Identity()]) != 1 {
 		t.Fatal("favorite redo missing")
 	}
 	s.undo.past, s.undo.future = nil, nil
-	run("file.blame", uiCommandArgs{Revision: p.commit.OID, Path: "README.md"})
+	run("file.blame", cmdexec.Args{Revision: p.commit.OID, Path: "README.md"})
 	pageID := s.current().id
-	run("page.close", uiCommandArgs{})
+	run("page.close", cmdexec.Args{})
 	frozen("history.undo")
 	if s.pages.Len() != 2 || s.current().id != pageID || len(s.current().blame.Lines()) == 0 {
 		t.Fatal("closed actual SSH page did not restore original body")
 	}
-	run("history.redo", uiCommandArgs{})
+	run("history.redo", cmdexec.Args{})
 	if s.pages.Len() != 1 {
 		t.Fatal("closed page redo failed")
 	}
 	s.undo.past, s.undo.future = nil, nil
-	run("history.search", uiCommandArgs{Query: uiText("xggit-owned-no-such-message"), Kind: "message"})
+	run("history.search", cmdexec.Args{Query: cmdexec.Text("xggit-owned-no-such-message"), Kind: "message"})
 	payload := saveUndo(s.undo.past)
 	before := currentFilter(s, p)
 	f.remote(t, "printf fail > "+owned+"/mode")

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"xggit/internal/cmdexec"
 )
 
 func TestCatalogWriteRealSSHSaveReloadFailureRetryAndCancellation(t *testing.T) {
@@ -29,7 +30,7 @@ func TestCatalogWriteRealSSHSaveReloadFailureRetryAndCancellation(t *testing.T) 
 	installCatalogPanelFixture(t, a)
 	q := fileSelectionQueue(a)
 	count := len(a.commands.executions)
-	r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("catalog.add", uiCommandArgs{Kind: "ssh-git", Host: f.Host, Path: f.Repo, Adapter: "ssh-native", Git: dir + "/git", Name: "owned native write", Open: uiBool(true)})))
+	r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("catalog.add", cmdexec.Args{Kind: "ssh-git", Host: f.Host, Path: f.Repo, Adapter: "ssh-native", Git: dir + "/git", Name: "owned native write", Open: cmdexec.Bool(true)})))
 	data := r.Data.(catalogWriteResult)
 	remote := a.current()
 	if r.Status != "completed" || !data.Validated || !data.CatalogChanged || !data.Opened || !data.ReadingReady || remote == local || a.catalog.panel.Open || len(a.commands.executions) != count+1 {
@@ -43,14 +44,14 @@ func TestCatalogWriteRealSSHSaveReloadFailureRetryAndCancellation(t *testing.T) 
 	p.draft = p.draft.WithText("raw remote input must survive reload")
 	installCatalogPanelFixture(t, a)
 	f.remote(t, "printf refs-fail > "+owned+"/mode")
-	r = waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("catalog.edit", uiCommandArgs{Repository: ref.SourceID, Git: dir + "/git-next"})))
+	r = waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("catalog.edit", cmdexec.Args{Repository: ref.SourceID, Git: dir + "/git-next"})))
 	data = r.Data.(catalogWriteResult)
 	if r.Status != "failed" || !data.Validated || !data.CatalogChanged || data.Reloaded != 0 || len(presentationFacts(r, "catalog.entry.configured")) != 1 || len(presentationFacts(r, "repository.reloaded")) != 0 || remote.current() != p || !a.catalog.panel.Open || p.draft.Text() != "raw remote input must survive reload" {
 		t.Fatal("actual SSH post-save failure lost truthful prefix/reading", r.Status, r.Error, data)
 	}
 	f.remote(t, "printf normal > "+owned+"/mode")
-	r = a.ExecuteUICommand(a.pageExportRequest("catalog.edit", uiCommandArgs{Repository: ref.SourceID, Git: dir + "/git-next"}))
-	admitted := a.catalog.job.binding.Info()
+	r = a.ExecuteUICommand(a.pageExportRequest("catalog.edit", cmdexec.Args{Repository: ref.SourceID, Git: dir + "/git-next"}))
+	admitted := a.catalog.job.Binding.Info()
 	r = waitReadLifecycle(t, a, q, r)
 	data = r.Data.(catalogWriteResult)
 	if r.Status != "completed" || !data.Validated || data.CatalogChanged || data.Reloaded != 1 || remote.current() != p || p.draft.Text() != "raw remote input must survive reload" || !a.catalog.panel.Open || len(presentationFacts(r, "catalog.entry.configured")) != 0 || len(presentationFacts(r, "repository.reloaded")) != 1 {
@@ -64,7 +65,7 @@ func TestCatalogWriteRealSSHSaveReloadFailureRetryAndCancellation(t *testing.T) 
 	// Queue a successful validation, then block only the required post-save
 	// read. Cancellation must retain the saved prefix and release remote work.
 	f.remote(t, "cp "+owned+"/git-next "+owned+"/git-final\nchmod 700 "+owned+"/git-final")
-	r = a.ExecuteUICommand(a.pageExportRequest("catalog.edit", uiCommandArgs{Repository: ref.SourceID, Git: dir + "/git-final"}))
+	r = a.ExecuteUICommand(a.pageExportRequest("catalog.edit", cmdexec.Args{Repository: ref.SourceID, Git: dir + "/git-final"}))
 	validation := receiveProfileCallback(t, q)
 	f.remote(t, "printf slow > "+owned+"/mode")
 	validation()

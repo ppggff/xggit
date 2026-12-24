@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 
 	"xggit/internal/buildinfo"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/selfupdate"
 	"xggit/internal/updatecontrol"
@@ -13,7 +14,7 @@ import (
 
 var installationFact = cmdkernel.NewFact[updatecontrol.InstallFact](60, "installation")
 
-func (a *App) resolveUpdateInstall(args uiCommandArgs) (*auxiliaryIntent, error) {
+func (a *App) resolveUpdateInstall(args cmdexec.Args) (*auxiliaryIntent, error) {
 	if a.closing {
 		return nil, fmt.Errorf("应用正在关闭")
 	}
@@ -36,14 +37,14 @@ func (a *App) resolveUpdateInstall(args uiCommandArgs) (*auxiliaryIntent, error)
 func (a *App) updateInstallValid(v *updatecontrol.Install) bool {
 	return a.updates.checkControl.ValidInstall(updateHost{a, &a.updates.job}, v)
 }
-func (a *App) updateInstallTaskGuard(v *updatecontrol.Install, j *job, generation uint64) cmdkernel.Guard {
+func (a *App) updateInstallTaskGuard(v *updatecontrol.Install, j *cmdexec.Slot, generation uint64) cmdkernel.Guard {
 	if !a.updateInstallValid(v) || j != &a.updates.job || !v.Owns(generation) {
 		return invalidLifecycleGuard()
 	}
 	return cmdkernel.Guard{Requests: []cmdkernel.RequestFence{{Lane: "update-install:" + v.Scope().Metadata().Target, Generation: generation}}}
 }
-func (a *App) applyUpdateInstall(e *uiCommandExecution, v *updatecontrol.Install) error {
-	if e == nil || e.kernel == nil || e.result.CommandID != "updates.install" {
+func (a *App) applyUpdateInstall(e *cmdexec.Execution, v *updatecontrol.Install) error {
+	if e == nil || e.Kernel == nil || e.Result.CommandID != "updates.install" {
 		return fmt.Errorf("缺少有效的正式安装合同")
 	}
 	h := updateInstallHost{updateHost{a, &a.updates.job}, e, v}
@@ -54,7 +55,7 @@ func (a *App) applyUpdateInstall(e *uiCommandExecution, v *updatecontrol.Install
 // before its task exists.
 type updateInstallAdmission struct{ updateInstallHost }
 
-func (r updateInstallAdmission) Live() bool { return r.e.kernel.CheckContext() }
+func (r updateInstallAdmission) Live() bool { return r.e.Kernel.CheckContext() }
 func (r updateInstallAdmission) Commit(kind string, before, after updatecontrol.InstallFact, apply func()) error {
 	if r.a.commands.activeTask != nil {
 		return fmt.Errorf("缺少原安装任务发布合同")
@@ -63,15 +64,15 @@ func (r updateInstallAdmission) Commit(kind string, before, after updatecontrol.
 		return fmt.Errorf("原安装目标已变化")
 	}
 	effect := cmdkernel.Effect{Kind: kind, Before: cmdkernel.Target{Facts: cmdkernel.Facts{installationFact.Of(&before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{installationFact.Of(&after)}}}
-	return r.e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{effect}, func() cmdkernel.StateToken {
+	return r.e.Kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{effect}, func() cmdkernel.StateToken {
 		apply()
 		return r.a.uiStateToken()
 	})
 }
-func (r updateInstallAdmission) Report(result updatecontrol.InstallFact) { r.e.result.Data = result }
+func (r updateInstallAdmission) Report(result updatecontrol.InstallFact) { r.e.Result.Data = result }
 func (r updateInstallAdmission) Fail(code, message string) {
-	r.slot.err = message
-	r.e.fail(code, message)
+	r.slot.Err = message
+	r.e.Fail(code, message)
 }
 
 // updateInstallHost runs one admitted installation in the update task slot. An
@@ -79,7 +80,7 @@ func (r updateInstallAdmission) Fail(code, message string) {
 // returned outcome settles the task.
 type updateInstallHost struct {
 	updateHost
-	e       *uiCommandExecution
+	e       *cmdexec.Execution
 	install *updatecontrol.Install
 }
 
@@ -96,7 +97,7 @@ func (h updateInstallHost) Start(work func(context.Context) (func(updatecontrol.
 	a.updates.installing = true
 	run := updateRun[updatecontrol.InstallFact, updatecontrol.InstallFact]{
 		updateHost: h.updateHost, e: e,
-		guard: func(j *job, generation uint64) cmdkernel.Guard {
+		guard: func(j *cmdexec.Slot, generation uint64) cmdkernel.Guard {
 			return a.updateInstallTaskGuard(h.install, j, generation)
 		},
 		target: func(fact *updatecontrol.InstallFact) cmdkernel.Target {
@@ -119,10 +120,10 @@ func (h updateInstallHost) Settled(s updatecontrol.Settlement) {
 	}
 	switch {
 	case s.Canceled():
-		j.completed, j.err, j.result = false, h.a.tr("下载已取消"), "canceled"
+		j.Completed, j.Err, j.Result = false, h.a.tr("下载已取消"), "canceled"
 	case s.Err() != nil:
-		j.completed, j.err, j.result = false, s.Err().Error(), "error"
+		j.Completed, j.Err, j.Result = false, s.Err().Error(), "error"
 	case s.Completed():
-		j.completed, j.err, j.result = true, "", "ok"
+		j.Completed, j.Err, j.Result = true, "", "ok"
 	}
 }

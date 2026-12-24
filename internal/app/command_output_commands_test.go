@@ -4,11 +4,12 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"xggit/internal/cmdexec"
 )
 
 func outputCommandFixture(t *testing.T) *App {
 	a, _, _ := operationFixture(t)
-	a.setCommandPanelResult(UICommandResult{CommandID: "fixture", Status: "completed", Data: strings.Repeat("complete payload\n", commandPreviewBytes)})
+	a.setCommandPanelResult(cmdexec.Result{CommandID: "fixture", Status: "completed", Data: strings.Repeat("complete payload\n", commandPreviewBytes)})
 	return a
 }
 
@@ -22,7 +23,7 @@ func TestCommandOutputPublishesActualPresentationAndRejectsStaleResult(t *testin
 	complete, token := p.resultJSON, a.UIState().CommandOutput.ProjectionToken
 	undoCanceled := 0
 	a.current().undo.cancel = func() { undoCanceled++ }
-	r := a.invokeCommand("commands.output", "test", uiCommandArgs{Expanded: uiBool(true), ProjectionToken: token})
+	r := a.invokeCommand("commands.output", "test", cmdexec.Args{Expanded: cmdexec.Bool(true), ProjectionToken: token})
 	facts := presentationFacts(r, "command.output.applied")
 	if r.Status != "completed" || len(facts) != 1 || r.Target == nil || auxiliaryFact.In(*r.Target).Panel != "command-output" || !auxiliaryFact.In(facts[0].After).OutputExpanded || auxiliaryFact.In(facts[0].After).OutputBytes != p.output.index.Len() || p.output.index.Len() <= commandPreviewBytes || p.resultJSON != complete || undoCanceled != 0 {
 		t.Fatal("missing actual output effect or replaced full result", r)
@@ -30,10 +31,10 @@ func TestCommandOutputPublishesActualPresentationAndRejectsStaleResult(t *testin
 	if now := commandReadingValue(p.outputReading); !now.FindOpen || now.Find != "payload" || !now.CaseSensitive {
 		t.Fatal("expansion discarded current reading draft")
 	}
-	if r := a.invokeCommand("commands.output", "test", uiCommandArgs{Expanded: uiBool(false), ProjectionToken: token}); r.Status != "rejected" || len(r.Receipts) != 0 || !p.outputExpanded {
+	if r := a.invokeCommand("commands.output", "test", cmdexec.Args{Expanded: cmdexec.Bool(false), ProjectionToken: token}); r.Status != "rejected" || len(r.Receipts) != 0 || !p.outputExpanded {
 		t.Fatal("stale output mount changed current presentation", r)
 	}
-	if r := a.invokeCommand("commands.output", "test", uiCommandArgs{Expanded: uiBool(true)}); r.Status != "completed" || len(r.Receipts) != 0 {
+	if r := a.invokeCommand("commands.output", "test", cmdexec.Args{Expanded: cmdexec.Bool(true)}); r.Status != "completed" || len(r.Receipts) != 0 {
 		t.Fatal("no-op fabricated output publication", r)
 	}
 	auxiliaryFact.In(facts[0].After).OutputBytes = 1
@@ -46,28 +47,28 @@ func TestCommandOutputPublishesActualPresentationAndRejectsStaleResult(t *testin
 func TestCommandOutputPreparedPublicationRejectsReplacementAndCancel(t *testing.T) {
 	for _, scenario := range []string{"result", "reading", "cancel", "closing"} {
 		a := outputCommandFixture(t)
-		v, err := a.resolveAuxiliary("commands.output", uiCommandArgs{Expanded: uiBool(true)})
+		v, err := a.resolveAuxiliary("commands.output", cmdexec.Args{Expanded: cmdexec.Bool(true)})
 		if err != nil {
 			t.Fatal(err)
 		}
-		e, err := a.newAuxiliaryExecution(UICommandResult{RequestID: newCommandRequestID(), CommandID: "commands.output"}, v)
+		e, err := a.newAuxiliaryExecution(cmdexec.Result{RequestID: newCommandRequestID(), CommandID: "commands.output"}, v)
 		if err != nil {
 			t.Fatal(err)
 		}
 		a.commands.active = e
 		switch scenario {
 		case "result":
-			a.setCommandPanelResult(UICommandResult{Data: strings.Repeat("replacement", commandPreviewBytes)})
+			a.setCommandPanelResult(cmdexec.Result{Data: strings.Repeat("replacement", commandPreviewBytes)})
 		case "reading":
 			r := commandReadingValue(a.commands.panel.outputReading)
 			r.FindOpen, r.Find = true, "later input"
 			a.commands.panel.outputReading = cloneCommandReading(&r)
 		case "cancel":
-			e.kernel.Cancel("canceled", "test")
+			e.Kernel.Cancel("canceled", "test")
 		case "closing":
 			a.closing = true
 		}
-		if err := a.applyAuxiliary(e); err == nil || len(e.kernel.Snapshot().Receipts) != 0 || a.commands.panel.outputExpanded {
+		if err := a.applyAuxiliary(e); err == nil || len(e.Kernel.Snapshot().Receipts) != 0 || a.commands.panel.outputExpanded {
 			t.Fatal("old output request published", scenario, err)
 		}
 	}

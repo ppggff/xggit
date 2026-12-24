@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"xggit/internal/automation"
+	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 )
 
@@ -37,26 +38,26 @@ func TestCommandQueryRegisteredObservations(t *testing.T) {
 	if q.Status != "completed" || sequenceView(t, q).HasEffects {
 		t.Fatal("could not prepare a completed query sequence", q.Error)
 	}
-	query(defs, "commands.definition.validate", uiCommandArgs{Target: sequence})
-	query(defs, "commands.sequence.result", uiCommandArgs{Target: q.RequestID})
+	query(defs, "commands.definition.validate", cmdexec.Args{Target: sequence})
+	query(defs, "commands.sequence.result", cmdexec.Args{Target: q.RequestID})
 
 	f := newQueryFixture(t)
 	a, p := f.app, f.page
 	todo := collabRun(t, a, p, "todo.create", collaboration.Request{Title: "Review", Body: "Review two files"})
 	thread := collabRun(t, a, p, "thread.create", collaboration.Request{Kind: "commit", OID: p.commit.OID, Body: "Check this commit"})
-	query(a, "ui.state", uiCommandArgs{})
-	query(a, "ui.commands", uiCommandArgs{})
-	query(a, "ui.result", uiCommandArgs{RequestID: todo.RequestID})
-	query(a, "operations.receipts", uiCommandArgs{Target: todo.ActionID})
-	query(a, "automation.status", uiCommandArgs{})
-	query(a, "automation.context", uiCommandArgs{Run: f.req.Run, Repository: p.repo.Identity(), Page: p.id, Mode: "summary"})
+	query(a, "ui.state", cmdexec.Args{})
+	query(a, "ui.commands", cmdexec.Args{})
+	query(a, "ui.result", cmdexec.Args{RequestID: todo.RequestID})
+	query(a, "operations.receipts", cmdexec.Args{Target: todo.ActionID})
+	query(a, "automation.status", cmdexec.Args{})
+	query(a, "automation.context", cmdexec.Args{Run: f.req.Run, Repository: p.repo.Identity(), Page: p.id, Mode: "summary"})
 
 	// The CLI uses addresses and public numbers. The command queries use
 	// internal IDs. Check the shared published objects, not private fields
 	// or ordering across two deliberately different pagination contracts.
 	before, roots := queryCheckpoint(p), len(a.commands.order)
 	revision, _, _, _ := a.collaboration.store.Summary()
-	for _, record := range []UICommandResult{todo, thread} {
+	for _, record := range []cmdexec.Result{todo, thread} {
 		kind, id := "todo", record.Data.(collaboration.Result).ID
 		if record.CommandID == "thread.create" {
 			kind = "thread"

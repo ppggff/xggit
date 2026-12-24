@@ -7,6 +7,7 @@ import (
 	"xggit/internal/filebodyview"
 
 	"slices"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/filereading"
 )
@@ -26,7 +27,7 @@ func diffReadingState(p *page) diffreading.State {
 }
 
 func (a *App) diffReadingIdentity(p *page) string {
-	return cmdkernel.Key([]any{a.commandRun(), p.id, p.currentPath, p.sourceRev, p.comparison, p.bodyDocumentVersion, fmt.Sprintf("%p", p.body), p.fileJob.seq, p.detailJob.seq, p.mode, p.side})
+	return cmdkernel.Key([]any{a.commandRun(), p.id, p.currentPath, p.sourceRev, p.comparison, p.bodyDocumentVersion, fmt.Sprintf("%p", p.body), p.fileJob.Seq, p.detailJob.Seq, p.mode, p.side})
 }
 
 func (a *App) diffReadingPresentation(p *page, state diffreading.State) presentationSummary {
@@ -37,8 +38,8 @@ func (a *App) diffReadingToken(p *page) string {
 	return "diff:" + cmdkernel.Key(a.diffReadingPresentation(p, diffReadingState(p)))
 }
 
-func (a *App) prepareDiffReading(id string, args uiCommandArgs, p *page) (*diffReadingIntent, error) {
-	if p == nil || !p.hasDiff() || p.preview != 0 || p.fileJob.busy || p.detailJob.busy || p.restoreUnfinished() {
+func (a *App) prepareDiffReading(id string, args cmdexec.Args, p *page) (*diffReadingIntent, error) {
+	if p == nil || !p.hasDiff() || p.preview != 0 || p.fileJob.Busy || p.detailJob.Busy || p.restoreUnfinished() {
 		return nil, fmt.Errorf("请先打开文本Diff并等待读取完成")
 	}
 	token := a.diffReadingToken(p)
@@ -71,7 +72,7 @@ func (a *App) prepareDiffReading(id string, args uiCommandArgs, p *page) (*diffR
 
 func (a *App) applyDiffReading(v *readLifecycleIntent) error {
 	plan, p := v.diff, v.origin
-	if plan == nil || a.closing || !v.guard.Matches(a.liveOpenPageGuard(v.owner, p)) || p.body != plan.model || p.fileJob.busy || p.detailJob.busy || p.preview != 0 || a.diffReadingToken(p) != plan.token {
+	if plan == nil || a.closing || !v.guard.Matches(a.liveOpenPageGuard(v.owner, p)) || p.body != plan.model || p.fileJob.Busy || p.detailJob.Busy || p.preview != 0 || a.diffReadingToken(p) != plan.token {
 		return fmt.Errorf("Diff阅读目标已变化，请重新选择")
 	}
 	if plan.before == plan.after {
@@ -95,7 +96,7 @@ func (a *App) applyDiffReading(v *readLifecycleIntent) error {
 	return nil
 }
 
-func (a *App) invokeDiffReading(p *page, id, source string, args uiCommandArgs) UICommandResult {
+func (a *App) invokeDiffReading(p *page, id, source string, args cmdexec.Args) cmdexec.Result {
 	args.ProjectionToken = a.diffReadingToken(p)
 	return a.invokeReadingPresentation(p, id, source, args)
 }

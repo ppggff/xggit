@@ -13,6 +13,7 @@ import (
 
 	"xggit/internal/appexec"
 	"xggit/internal/buildinfo"
+	"xggit/internal/cmdexec"
 	"xggit/internal/operation"
 	"xggit/internal/selfupdate"
 )
@@ -102,7 +103,7 @@ func restartCommandFixture(t *testing.T) (*App, *restartFixtureHost, *restartFix
 	a.restarts.authority = &restartAuthority{service: service, host: host}
 	t.Cleanup(func() {
 		if v := a.restarts.current; v != nil && v.root != nil {
-			v.root.kernel.Cancel("test_cleanup", "test ended")
+			v.root.Kernel.Cancel("test_cleanup", "test ended")
 		}
 	})
 	return a, host, service, q, output
@@ -121,7 +122,7 @@ func closeRestartFixture(t *testing.T, a *App) {
 func TestRestartFormalCommandRetainsOriginalRootUntilActualLaunchAndPersistsIt(t *testing.T) {
 	a, host, service, _, output := restartCommandFixture(t)
 	before := a.UIState()
-	r := a.ExecuteUICommand(UICommandRequest{Version: 1, ID: "app.restart", Arguments: commandArguments(uiCommandArgs{ProjectionToken: before.Restart.Token})})
+	r := a.ExecuteUICommand(UICommandRequest{Version: 1, ID: "app.restart", Arguments: cmdexec.EncodeArgs(cmdexec.Args{ProjectionToken: before.Restart.Token})})
 	if r.Status != "accepted" || host.requests != 1 || service.calls != 0 || host.callback == nil || !a.UIState().Restart.Pending || len(r.Tasks) != 1 || r.Tasks[0].ExecutionID != r.RequestID || r.Tasks[0].Generation == 0 || r.Target == nil || restartFact.In(*r.Target) == nil || r.Target.Owner.SourceID != "" {
 		t.Fatal("restart did not retain original app task", r.Status, r.Error, r.Tasks, a.restartDisabled())
 	}
@@ -344,7 +345,7 @@ func TestRestartCanceledOrReplacedRequestCannotLaunchFromLateQuit(t *testing.T) 
 			late := host.callback
 			switch mode {
 			case "cancel":
-				a.commands.executions[r.RequestID].kernel.Cancel("test_cancel", "original canceled")
+				a.commands.executions[r.RequestID].Kernel.Cancel("test_cancel", "original canceled")
 			case "workspace":
 				a.resume = &workspaceRuntime{store: a.resume.store}
 			case "store":
@@ -410,7 +411,7 @@ func TestRestartMissingContractsAndOldFrameFailWithoutFallback(t *testing.T) {
 		})
 	}
 	a, _, _, _, _ := restartCommandFixture(t)
-	if err := a.applyAuxiliary(&uiCommandExecution{result: UICommandResult{CommandID: "app.restart"}}); err == nil {
+	if err := a.applyAuxiliary(&cmdexec.Execution{Result: cmdexec.Result{CommandID: "app.restart"}}); err == nil {
 		t.Fatal("missing formal contract entered execution")
 	}
 
@@ -484,7 +485,7 @@ func TestRestartCanceledContextAtQuitReleasesWithoutCallingLauncher(t *testing.T
 	}
 	callback := host.callback
 	closeRestartFixture(t, a)
-	a.commands.executions[r.RequestID].kernel.CancelCtx()
+	a.commands.executions[r.RequestID].Kernel.CancelCtx()
 	callback()
 	got := mustUICommandResult(t, a, r.RequestID)
 	if got.Status != "canceled" || service.calls != 0 || a.restartPending() || len(presentationFacts(got, "app.restart.workspace.released")) != 1 {
@@ -541,7 +542,7 @@ func TestRestartCanceledAfterNativeUpdateRequestRetainsHandoffFact(t *testing.T)
 	}
 	callback := host.callback
 	closeRestartFixture(t, a)
-	a.commands.executions[r.RequestID].kernel.CancelCtx()
+	a.commands.executions[r.RequestID].Kernel.CancelCtx()
 	callback()
 	got := mustUICommandResult(t, a, r.RequestID)
 	fact := got.Data.(restartSummary)

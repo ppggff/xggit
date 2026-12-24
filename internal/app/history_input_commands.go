@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"slices"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
@@ -44,7 +45,7 @@ func (a *App) readHistoryQuery(s *session, p *page, q gitread.Query) {
 func historyInputFact(v historyread.Inputs) *historyInputsSummary {
 	return &historyInputsSummary{Key: cmdkernel.Key(v), Kind: v.Kind, Filters: len(v.Filters), Regexp: v.Regexp}
 }
-func prepareHistoryInputs(id string, args uiCommandArgs, p *page) (*historyInputIntent, error) {
+func prepareHistoryInputs(id string, args cmdexec.Args, p *page) (*historyInputIntent, error) {
 	change := historyread.InputChange{File: p.kind == "file"}
 	switch id {
 	case "history.search":
@@ -119,7 +120,7 @@ func prepareHistoryInputs(id string, args uiCommandArgs, p *page) (*historyInput
 	intent.next = historyread.RestoreDraft(after.Text, after.Kind, after.Regexp, "", after.Draft)
 	return intent, nil
 }
-func (a *App) applyHistoryInputs(e *uiCommandExecution) error {
+func (a *App) applyHistoryInputs(e *cmdexec.Execution) error {
 	if e == nil || a.commands.active != e {
 		return fmt.Errorf("缺少原正式历史输入执行")
 	}
@@ -143,7 +144,7 @@ func (a *App) applyHistoryInputs(e *uiCommandExecution) error {
 			return fmt.Errorf("历史输入发布已失效")
 		}
 		if err := a.checkpoint(true); err != nil {
-			e.fail("history_inputs_save_failed", err.Error())
+			e.Fail("history_inputs_save_failed", err.Error())
 			return err
 		}
 	}

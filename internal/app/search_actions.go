@@ -3,9 +3,9 @@ package app
 import (
 	"fmt"
 	"slices"
-	"xggit/internal/searchread"
-
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+	"xggit/internal/searchread"
 )
 
 // Availability asks only whether a loaded result exists; it must not build a
@@ -95,8 +95,8 @@ func (a *App) selectedHistoryTab(s *session, p *page) {
 	}
 	a.history(s, q, false)
 }
-func (a *App) stepHistory(e *uiCommandExecution, s *session, p *page, delta int) error {
-	if e == nil || e.kernel == nil || lifecycleOf(e) == nil || lifecycleOf(e).route != "search.navigate" || lifecycleOf(e).owner != s || lifecycleOf(e).origin != p || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask) || !lifecycleOf(e).originGuard.Matches(a.liveOpenPageGuard(s, p)) {
+func (a *App) stepHistory(e *cmdexec.Execution, s *session, p *page, delta int) error {
+	if e == nil || e.Kernel == nil || lifecycleOf(e) == nil || lifecycleOf(e).route != "search.navigate" || lifecycleOf(e).owner != s || lifecycleOf(e).origin != p || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask) || !lifecycleOf(e).originGuard.Matches(a.liveOpenPageGuard(s, p)) {
 		return fmt.Errorf("历史导航缺少原执行目标")
 	}
 	if len(p.graph.Rows) == 0 {
@@ -112,7 +112,7 @@ func (a *App) stepHistory(e *uiCommandExecution, s *session, p *page, delta int)
 		row = 0
 	}
 	row = max(0, min(len(p.graph.Rows)-1, row))
-	intent, err := a.resolveHistorySelection(uiCommandArgs{Repository: a.repositoryCommandKey(s), Page: p.id, Mode: "replace", Commits: []string{p.graph.Rows[row].Commit.OID}})
+	intent, err := a.resolveHistorySelection(cmdexec.Args{Repository: a.repositoryCommandKey(s), Page: p.id, Mode: "replace", Commits: []string{p.graph.Rows[row].Commit.OID}})
 	if err != nil {
 		return err
 	}

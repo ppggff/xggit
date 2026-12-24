@@ -13,6 +13,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/diagnostic"
 )
 
@@ -21,22 +22,22 @@ func TestDiagnosticClipboardUsesActualFrozenContentAndReleasesPayload(t *testing
 	diagnosticExecute(t, a, "select", `{"target":"`+diagnosticKey(a.diagnostic.entries[2])+`"}`)
 	tt := ui.NewTester(func(c *ui.Context) { a.bindDiagnosticServices(c) }, 500, 300)
 	a.diagnostic.detailSection = "stderr"
-	prepared, err := a.resolveDiagnosticClipboard(uiCommandArgs{Scope: "section", ProjectionToken: a.diagnosticConsoleToken()})
+	prepared, err := a.resolveDiagnosticClipboard(cmdexec.Args{Scope: "section", ProjectionToken: a.diagnosticConsoleToken()})
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := diagnosticPayload([]byte{'e', 0, 255})
 	a.diagnostic.detail.Detail.Stderr[0] = '!'
 	a.diagnostic.detailSection = "stdout"
-	e, err := a.newClipboardExecution(UICommandResult{RequestID: "frozen-log-copy", CommandID: "diagnostics.copy"}, prepared)
+	e, err := a.newClipboardExecution(cmdexec.Result{RequestID: "frozen-log-copy", CommandID: "diagnostics.copy"}, prepared)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err = a.applyClipboard(e); err != nil {
 		t.Fatal(err)
 	}
-	e.kernel.FinishBody(nil)
-	if tt.Clipboard() != want || prepared.text != "" || len(e.kernel.Result.Receipts) != 1 || e.kernel.Result.Receipts[0].Effects[0].Kind != "clipboard.written" || clipboardFact.In(e.kernel.Result.Receipts[0].Effects[0].After).Bytes != len(want) || clipboardFact.In(e.kernel.Result.Receipts[0].Effects[0].After).Key != clipboardKey(want) {
+	e.Kernel.FinishBody(nil)
+	if tt.Clipboard() != want || prepared.text != "" || len(e.Kernel.Result.Receipts) != 1 || e.Kernel.Result.Receipts[0].Effects[0].Kind != "clipboard.written" || clipboardFact.In(e.Kernel.Result.Receipts[0].Effects[0].After).Bytes != len(want) || clipboardFact.In(e.Kernel.Result.Receipts[0].Effects[0].After).Key != clipboardKey(want) {
 		t.Fatal("copy used live mutable body or retained payload")
 	}
 	before := tt.Clipboard()
@@ -55,11 +56,11 @@ func TestDiagnosticTransferMissingFormalContentCannotStartAJob(t *testing.T) {
 	a := diagnosticCommandFixture(t)
 	fileSelectionQueue(a)
 	for _, v := range []*fileExportIntent{nil, {handoff: &exportHandoff{}}, {handoff: &exportHandoff{}, produce: func(context.Context) ([]byte, error) { return nil, nil }, stream: func(context.Context, io.Writer) error { return nil }}} {
-		if err := a.applyFileExport(&uiCommandExecution{intent: v}); err == nil || a.exportJob.busy {
+		if err := a.applyFileExport(&cmdexec.Execution{Intent: v}); err == nil || a.exportJob.Busy {
 			t.Fatal("missing or ambiguous export producer started work")
 		}
 	}
-	if r := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.export", `{"scope":"filtered","projectionToken":"stale"}`)); r.Status != "rejected" || a.exportJob.busy {
+	if r := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.export", `{"scope":"filtered","projectionToken":"stale"}`)); r.Status != "rejected" || a.exportJob.Busy {
 		t.Fatal("stale export started dialog")
 	}
 }

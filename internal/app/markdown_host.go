@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/markdownui"
 	"xggit/internal/markdownview"
 )
@@ -87,13 +88,13 @@ func (a *App) consumeMarkdownReport(p *page, frame markdownview.Snapshot, report
 		}
 	}
 	for _, action := range report.Actions {
-		args := uiCommandArgs{Repository: v.Owner.Repository, Page: v.Owner.Page}
+		args := cmdexec.Args{Repository: v.Owner.Repository, Page: v.Owner.Page}
 		id := "markdown.toc"
 		switch action.Kind {
 		case markdownui.OutlineVisible:
-			args.Visible = uiBool(action.Visible)
+			args.Visible = cmdexec.Bool(action.Visible)
 		case markdownui.OutlineFilter:
-			args.Query = uiText(action.Value)
+			args.Query = cmdexec.Text(action.Value)
 		case markdownui.OutlineHeading:
 			args.Target = strconv.Itoa(action.Index)
 		case markdownui.DiagramMode:

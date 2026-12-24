@@ -86,34 +86,34 @@ func (a *App) artifactView(c *ui.Context, p *page) {
 }
 
 func cancelPageHistoryRead(p *page) {
-	p.historyJob.stop()
+	p.historyJob.Stop()
 	if p.restoring() || p.listTarget() != nil {
-		p.historyJob.err = "读取已取消，请刷新重试"
+		p.historyJob.Err = "读取已取消，请刷新重试"
 	}
 }
 
 func cancelPageRead(p *page) {
 	if p.detail.next.mode != nil {
-		p.detailJob.stop()
-		p.statsJob.stop()
+		p.detailJob.Stop()
+		p.statsJob.Stop()
 		p.dropDetailMode()
 		return
 	}
-	if p.treeJob.busy && !p.detailJob.busy && !p.fileJob.busy {
+	if p.treeJob.Busy && !p.detailJob.Busy && !p.fileJob.Busy {
 		cancelDirectoryRead(p)
 		return
 	}
 	if p.kind == "artifact" {
-		p.fileJob.stop()
-		p.fileJob.err = ""
+		p.fileJob.Stop()
+		p.fileJob.Err = ""
 		p.message = "读取已取消，请刷新重试"
 		return
 	}
-	if p.fileJob.busy && !p.detailJob.busy {
+	if p.fileJob.Busy && !p.detailJob.Busy {
 		// A file selection applies only after success. Cancel just that job;
 		// retain the last consistent file/list, including deferred large files.
-		p.fileJob.stop()
-		p.fileJob.err = ""
+		p.fileJob.Stop()
+		p.fileJob.Err = ""
 		return
 	}
 	commit, comparison := p.commit, p.comparison
@@ -131,7 +131,7 @@ func cancelDirectoryRead(p *page) {
 	dir := p.directoryLoading
 	full := p.directoryReadFull
 	p.directoryReadPaused = true
-	p.treeJob.stop()
+	p.treeJob.Stop()
 	p.directoryLoading = ""
 	p.expandAllPending = false
 	if p.directory != nil && !full && dir != "" {

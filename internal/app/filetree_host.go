@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"fmt"
+	"xggit/internal/cmdexec"
 	"xggit/internal/filetreeui"
 	"xggit/internal/filetreeview"
 )
@@ -82,9 +83,9 @@ type mountedFileTreeCommands struct {
 	source string
 }
 
-func (m mountedFileTreeCommands) submit(id string, args uiCommandArgs) error {
+func (m mountedFileTreeCommands) submit(id string, args cmdexec.Args) error {
 	args.Page, args.Repository = m.frame.guard.Owner.PageID, m.frame.guard.Owner.RepoIdentity
-	return m.execute(UICommandRequest{Version: UICommandSchema, ID: id, Arguments: commandArguments(args)})
+	return m.execute(UICommandRequest{Version: UICommandSchema, ID: id, Arguments: cmdexec.EncodeArgs(args)})
 }
 
 func (m mountedFileTreeCommands) filesTarget() filesTarget {
@@ -109,22 +110,22 @@ func (m mountedFileTreeCommands) execute(request UICommandRequest) error {
 }
 
 func (m mountedFileTreeCommands) Filter(value string) error {
-	return m.submitFiles("files.filter", filesFilterRequest{filesTarget: m.filesTarget(), Query: uiText(value)})
+	return m.submitFiles("files.filter", filesFilterRequest{filesTarget: m.filesTarget(), Query: cmdexec.Text(value)})
 }
 func (m mountedFileTreeCommands) SearchAll(value string) error {
-	return m.submitFiles("files.scope", filesScopeRequest{filesTarget: m.filesTarget(), Scope: "all", Query: uiText(value)})
+	return m.submitFiles("files.scope", filesScopeRequest{filesTarget: m.filesTarget(), Scope: "all", Query: cmdexec.Text(value)})
 }
 func (m mountedFileTreeCommands) SelectFile(path string) error {
 	node, ok := m.frame.model.Node(path)
 	if !ok || node.Folder {
 		return fmt.Errorf("原文件目标不存在")
 	}
-	return m.submit("file.select", uiCommandArgs{Path: fileRowPath(path)})
+	return m.submit("file.select", cmdexec.Args{Path: fileRowPath(path)})
 }
 func (m mountedFileTreeCommands) Expand(changes []filetreeview.Expansion) error {
-	args := uiCommandArgs{Tree: "files", ProjectionToken: fileTreeToken(m.frame.page)}
+	args := cmdexec.Args{Tree: "files", ProjectionToken: fileTreeToken(m.frame.page)}
 	for _, change := range changes {
-		args.TreeChanges = append(args.TreeChanges, directoryChange{Target: change.Target, Expanded: change.Expanded, Recursive: change.Recursive})
+		args.TreeChanges = append(args.TreeChanges, cmdexec.DirectoryChange{Target: change.Target, Expanded: change.Expanded, Recursive: change.Recursive})
 	}
 	return m.submit("tree.expand", args)
 }

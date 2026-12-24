@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"fmt"
+	"xggit/internal/cmdexec"
 )
 
 // Grouping is an association, never an inverse payload or a definition replay.
@@ -47,7 +48,7 @@ func reversibleSequencePlan(plan *sequencePlan) error {
 	}
 	return nil
 }
-func (a *App) collectSequenceUndo(e *uiCommandExecution, s *session, id string) {
+func (a *App) collectSequenceUndo(e *cmdexec.Execution, s *session, id string) {
 	r := sequenceOwnerOf(e)
 	if r == nil || r.groupOwner != s {
 		return
@@ -171,7 +172,7 @@ func (s *session) normalizeUndoGroups() {
 	}
 }
 
-func sequenceStepHasEffects(r *commandSequenceRun, result UICommandResult) bool {
+func sequenceStepHasEffects(r *commandSequenceRun, result cmdexec.Result) bool {
 	if r.plan.replay != nil {
 		for _, receipt := range result.Receipts {
 			for _, effect := range receipt.Effects {

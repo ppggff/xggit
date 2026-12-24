@@ -1,11 +1,13 @@
 package app
 
+import "xggit/internal/cmdexec"
+
 // domainOwnerOf returns the repository a command was prepared for, or the one it
 // has moved to since.
-func domainOwnerOf(e *uiCommandExecution) *session { return valueOf[session](e) }
+func domainOwnerOf(e *cmdexec.Execution) *session { return cmdexec.ValueOf[session](e) }
 
-func (a *App) prepareCommandSteering(e *uiCommandExecution, kind string, owner *session) {
-	if e == nil || e.kernel == nil || !e.kernel.Running() || a.commands.active != e {
+func (a *App) prepareCommandSteering(e *cmdexec.Execution, kind string, owner *session) {
+	if e == nil || e.Kernel == nil || !e.Kernel.Running() || a.commands.active != e {
 		return
 	}
 	// Admission owns steering. Background continuations never reenter this
@@ -25,7 +27,7 @@ func (a *App) prepareCommandSteering(e *uiCommandExecution, kind string, owner *
 		}
 	}
 	// Copy and export observe fixed data and must not steer or roll back reads.
-	if cancelOf(e) == nil && clipboardOf(e) == nil && exportOf(e) == nil && auxiliaryOf(e) == nil && !e.applicationControl {
+	if cancelOf(e) == nil && clipboardOf(e) == nil && exportOf(e) == nil && auxiliaryOf(e) == nil && !e.ApplicationControl {
 		for _, s := range a.sessions.All() {
 			if preferencesOf(e) != nil && s != preferencesOf(e).owner {
 				continue
@@ -50,16 +52,16 @@ func (a *App) prepareCommandSteering(e *uiCommandExecution, kind string, owner *
 	}
 }
 
-func (a *App) prepareCommandInvocation(e *uiCommandExecution, kind string, owner *session) {
-	e.operationKind = kind
-	e.attach(owner)
-	terminal := e.kernel.OnTerminal
-	e.kernel.OnTerminal = func() {
+func (a *App) prepareCommandInvocation(e *cmdexec.Execution, kind string, owner *session) {
+	e.OperationKind = kind
+	e.Attach(owner)
+	terminal := e.Kernel.OnTerminal
+	e.Kernel.OnTerminal = func() {
 		if terminal != nil {
 			terminal()
 		}
-		e.operationKind = ""
-		detachValue[session](e)
+		e.OperationKind = ""
+		cmdexec.Detach[session](e)
 	}
 }
 
@@ -69,6 +71,6 @@ func (a *App) bindCommandRepository(s *session) {
 	if e == nil || s == nil || s.repo == nil {
 		return
 	}
-	e.attach(s)
+	e.Attach(s)
 	a.recordCommandRepository(e, s)
 }

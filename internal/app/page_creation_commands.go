@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
@@ -41,9 +42,9 @@ func pageCreationCommand(id string) bool {
 
 // Admission is pure. Capture stable OIDs and record data before a worker starts;
 // mutable sidebar labels, editable inputs and prefs are not deferred targets.
-func (a *App) preparePageCreation(id string, args uiCommandArgs, s *session, p *page) (uiCommandArgs, *searchRecord, error) {
+func (a *App) preparePageCreation(id string, args cmdexec.Args, s *session, p *page) (cmdexec.Args, *searchRecord, error) {
 	var record *searchRecord
-	if (id == "results.open" || id == "search.open") && p.historyJob.busy {
+	if (id == "results.open" || id == "search.open") && p.historyJob.Busy {
 		return args, nil, fmt.Errorf("请等待读取完成")
 	}
 	if id != "todo.open" && id != "workspace.open" && id != "stash.open" && id != "submodule.open" && id != "search.replay" && p.restorePending() {
@@ -87,7 +88,7 @@ func (a *App) preparePageCreation(id string, args uiCommandArgs, s *session, p *
 			return args, nil, fmt.Errorf("请输入要查找的代码文本")
 		}
 		if args.Regexp == nil {
-			args.Regexp = uiBool(p.draft.Regexp())
+			args.Regexp = cmdexec.Bool(p.draft.Regexp())
 		}
 	case "search.open":
 		if p.kind == "search" {
@@ -230,7 +231,7 @@ func (a *App) applyPageCreation(v *readLifecycleIntent) error {
 				if strings.TrimSpace(name+email) == "" {
 					return fmt.Errorf("请输入搜索内容")
 				}
-				args.Name, args.Query = name, uiText(identityQuery(name, email))
+				args.Name, args.Query = name, cmdexec.Text(identityQuery(name, email))
 				a.applyIdentitySearch(s, p, args)
 				return nil
 			})
@@ -242,11 +243,11 @@ func (a *App) applyPageCreation(v *readLifecycleIntent) error {
 	return nil
 }
 
-func (a *App) pageCommandArguments(s *session, p *page) uiCommandArgs {
-	return uiCommandArgs{Repository: a.repositoryCommandKey(s), Page: p.id}
+func (a *App) pageCommandArguments(s *session, p *page) cmdexec.Args {
+	return cmdexec.Args{Repository: a.repositoryCommandKey(s), Page: p.id}
 }
 
-func (a *App) invokePageCommand(id, source string, s *session, p *page, args uiCommandArgs) {
+func (a *App) invokePageCommand(id, source string, s *session, p *page, args cmdexec.Args) {
 	args.Repository, args.Page = a.repositoryCommandKey(s), p.id
 	a.invokeCommand(id, source, args)
 }
@@ -270,7 +271,7 @@ func (a *App) searchRecordStates(s *session) ([]UISearchRecordState, int) {
 	return out, len(items)
 }
 
-func (a *App) historySearchCreatesPage(args uiCommandArgs) bool {
+func (a *App) historySearchCreatesPage(args cmdexec.Args) bool {
 	if args.Mode != "" {
 		return false
 	}
@@ -280,7 +281,7 @@ func (a *App) historySearchCreatesPage(args uiCommandArgs) bool {
 	return a.current() != nil && a.current().current() != nil && a.current().current().draft.Kind() == "版本代码"
 }
 
-func (a *App) resolveSidebarPageCreation(args uiCommandArgs) (*readLifecycleIntent, error) {
+func (a *App) resolveSidebarPageCreation(args cmdexec.Args) (*readLifecycleIntent, error) {
 	if args.Direction != "activate" {
 		return nil, nil
 	}
@@ -297,7 +298,7 @@ func (a *App) resolveSidebarPageCreation(args uiCommandArgs) (*readLifecycleInte
 		if sidebarRowKey(row) != key || row.Header || row.Folder {
 			continue
 		}
-		id, target := "", uiCommandArgs{Repository: a.repositoryCommandKey(s)}
+		id, target := "", cmdexec.Args{Repository: a.repositoryCommandKey(s)}
 		switch row.Kind {
 		case "working":
 			id = "workspace.open"
@@ -332,7 +333,7 @@ func (a *App) resolveSidebarPageCreation(args uiCommandArgs) (*readLifecycleInte
 	return nil, nil
 }
 
-func (a *App) applyPageSidebarCursor(e *uiCommandExecution) error {
+func (a *App) applyPageSidebarCursor(e *cmdexec.Execution) error {
 	v := lifecycleOf(e)
 	if !v.originGuard.Matches(a.liveOpenPageGuard(v.owner, v.origin)) {
 		return fmt.Errorf("页面目标已变化，请重新选择")
@@ -345,7 +346,7 @@ func (a *App) applyPageSidebarCursor(e *uiCommandExecution) error {
 		before := cmdkernel.Target{Owner: v.guard.Owner, Reference: v.owner.current().sidebar.Cursor()}
 		after := before
 		after.Reference = v.sideKey
-		return e.kernel.Commit(v.guard, []cmdkernel.Effect{{Kind: "sidebar.cursor.applied", Before: before, After: after}}, func() cmdkernel.StateToken {
+		return e.Kernel.Commit(v.guard, []cmdkernel.Effect{{Kind: "sidebar.cursor.applied", Before: before, After: after}}, func() cmdkernel.StateToken {
 			v.owner.current().sidebarRows = rows
 			v.owner.current().sideCursor = i
 			v.owner.current().sidebar = v.owner.current().sidebar.WithCursor(v.sideKey)

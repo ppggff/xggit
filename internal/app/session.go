@@ -193,7 +193,7 @@ func (a *App) restoreSession(s *session, snapshots ...savedSession) {
 	}
 }
 func (a *App) nextOpen() {
-	if a.closing || a.openJob.busy {
+	if a.closing || a.openJob.Busy {
 		return
 	}
 	if len(a.openQueue) > 0 {
@@ -209,7 +209,7 @@ func (a *App) nextOpen() {
 		}
 		a.restoreActive = ""
 	}
-	if len(a.openQueue) == 0 && !a.openJob.busy {
+	if len(a.openQueue) == 0 && !a.openJob.Busy {
 		a.startupNavigated = false
 	}
 	a.finishWorkspaceStartup()

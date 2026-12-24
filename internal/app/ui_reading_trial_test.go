@@ -3,6 +3,7 @@ package app
 import (
 	"github.com/egoist/mygo/ui"
 	"testing"
+	"xggit/internal/cmdexec"
 )
 
 func TestMaximizeReadingKeepsManualLayoutAndFocus(t *testing.T) {
@@ -46,9 +47,9 @@ func TestMaximizeReadingKeepsManualLayoutAndFocus(t *testing.T) {
 			t.Fatal("window resize changed a manual choice")
 		}
 	}
-	themeRun(t, a, "layout.detail", uiCommandArgs{Page: p.id, Expanded: uiBool(true)})
+	themeRun(t, a, "layout.detail", cmdexec.Args{Page: p.id, Expanded: cmdexec.Bool(true)})
 	settleKeyboard(tt)
-	themeRun(t, a, "ui.focus", uiCommandArgs{Page: p.id, Target: "sidebar"})
+	themeRun(t, a, "ui.focus", cmdexec.Args{Page: p.id, Target: "sidebar"})
 	settleKeyboard(tt)
 	if s.current() != p || p.detailFocus || a.UIState().Focus.Region != "sidebar" {
 		t.Fatal("explicit sidebar focus failed", a.UIState().Focus)
@@ -57,16 +58,16 @@ func TestMaximizeReadingKeepsManualLayoutAndFocus(t *testing.T) {
 
 func TestUITrialDetailIsLocalToPage(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "layout.detail", uiCommandArgs{Expanded: uiBool(true)})
-	readRun(t, a, wait, "code.search", uiCommandArgs{Query: uiText("e")})
+	readRun(t, a, wait, "layout.detail", cmdexec.Args{Expanded: cmdexec.Bool(true)})
+	readRun(t, a, wait, "code.search", cmdexec.Args{Query: cmdexec.Text("e")})
 	if !a.UIState().Layout.SidebarVisible || !p.detailFocus {
 		t.Fatal("new search page inherited the hidden sidebar")
 	}
-	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
 	if !p.detailFocus || a.UIState().Layout.SidebarVisible {
 		t.Fatal("maximized history was not restored")
 	}
-	readRun(t, a, wait, "layout.detail", uiCommandArgs{Expanded: uiBool(false)})
+	readRun(t, a, wait, "layout.detail", cmdexec.Args{Expanded: cmdexec.Bool(false)})
 	if !a.UIState().Layout.SidebarVisible {
 		t.Fatal("restore did not reveal the sidebar")
 	}
@@ -111,7 +112,7 @@ func TestUITrialEmptyDiscussionPreservesComposer(t *testing.T) {
 
 func TestUITrialSettingsGroupFitsDefaultDialog(t *testing.T) {
 	a, _, _ := collaborationFixture(t)
-	auxiliaryRun(t, a, "settings.open", uiCommandArgs{})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
 	a.submitSettingsEdit("test", settingsEditRequest{Category: "reading"})
 	tt := ui.NewTester(a.managementView, 1000, 700)
 	settleKeyboard(tt)
@@ -129,14 +130,14 @@ func TestUITrialSettingsGroupFitsDefaultDialog(t *testing.T) {
 
 func TestMaximizeLeavesSingleColumnAndHiddenFilesAlone(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "editor.configure", uiCommandArgs{Scope: "page", Columns: "1", WrapEditor: "diff", Wrap: uiBool(true)})
-	readRun(t, a, wait, "layout.panel", uiCommandArgs{Panel: "files", Visible: uiBool(false)})
+	readRun(t, a, wait, "editor.configure", cmdexec.Args{Scope: "page", Columns: "1", WrapEditor: "diff", Wrap: cmdexec.Bool(true)})
+	readRun(t, a, wait, "layout.panel", cmdexec.Args{Panel: "files", Visible: cmdexec.Bool(false)})
 	opts := a.effectiveReadingOptions(p)
 	if opts.Layout != 1 || !opts.Wrap || !p.filesHidden {
 		t.Fatal("missing explicit single-column layout", opts)
 	}
 	for _, expanded := range []bool{true, false} {
-		readRun(t, a, wait, "layout.detail", uiCommandArgs{Expanded: uiBool(expanded)})
+		readRun(t, a, wait, "layout.detail", cmdexec.Args{Expanded: cmdexec.Bool(expanded)})
 		for _, width := range []int{740, 1340} {
 			tt := ui.NewTester(a.view, width, 720)
 			settleKeyboard(tt)

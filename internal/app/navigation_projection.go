@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/navigationview"
 )
@@ -85,8 +86,8 @@ func (a *App) sidebarProjection(c *ui.Context, owner *session) navigationFrame {
 	v.Font, v.FontSize = a.prefs.regionFont("sidebar", "", 0)
 	v.FilterLifetime = a.textLifetime(v.FilterKey)
 	v.RevealSerial, v.RevealIndex = owner.current().sideRevealSerial, owner.current().sideRevealIndex
-	for _, j := range []*job{&owner.workJob, &owner.moduleJob, &owner.current().referenceJob} {
-		if j.err != "" {
+	for _, j := range []*cmdexec.Slot{&owner.workJob, &owner.moduleJob, &owner.current().referenceJob} {
+		if j.Err != "" {
 			v.Errors = append(v.Errors, jobErrorFor(c, j))
 		}
 	}
@@ -248,7 +249,7 @@ func (a *App) navigatorCandidateIdentity(candidate navCandidate) string {
 		}
 		pageKey := ""
 		if p := owner.current(); p != nil {
-			pageKey = fmt.Sprintf("%p:%d:%s:%d:%d:%d", p, p.commandInstance, p.currentPath, p.selected.revision, p.detailJob.seq, p.fileJob.seq)
+			pageKey = fmt.Sprintf("%p:%d:%s:%d:%d:%d", p, p.commandInstance, p.currentPath, p.selected.revision, p.detailJob.Seq, p.fileJob.Seq)
 		}
 		return fmt.Sprintf("%p:%d:%s:%s:%s", owner, owner.commandEpoch, owner.repo.Identity(), owner.repo.Path, pageKey)
 	}
@@ -268,7 +269,7 @@ func (a *App) navigatorCandidateIdentity(candidate navCandidate) string {
 	} else if id == "page.cancel" {
 		if owner := a.current(); owner != nil && owner.current() != nil {
 			p := owner.current()
-			operation = fmt.Sprintf("%d:%d:%d:%d:%d", p.historyJob.seq, p.detailJob.seq, p.fileJob.seq, p.treeJob.seq, p.searchReading.job.seq)
+			operation = fmt.Sprintf("%d:%d:%d:%d:%d", p.historyJob.Seq, p.detailJob.Seq, p.fileJob.Seq, p.treeJob.Seq, p.searchReading.job.Seq)
 		}
 	}
 	return cmdkernel.Key([]any{operation, a.commandRun(), a.navigator.query, a.navigator.category, source(a.current()), source(candidate.Owner), pageKey, refs, candidate.ID, candidate.Kind, candidate.Target, candidate.Path, candidate.Command, candidate.Disabled, a.commands.definitions.key})

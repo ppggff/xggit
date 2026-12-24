@@ -48,6 +48,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/connectionui"
 	"xggit/internal/filelist"
@@ -62,43 +63,6 @@ import (
 	"xggit/internal/themeui"
 	"xggit/internal/viewstate"
 )
-
-type job struct {
-	// onResult is consumed on the UI thread at completion or cancellation.
-	onResult  func(error)
-	sourceID  string
-	operation string
-	location  string
-	binding   *gitread.Binding
-	executor  gitread.Executor
-	command   *uiCommandTask
-	completed bool
-	result    string
-	seq       uint64
-	started   time.Time
-	cancel    context.CancelFunc
-	busy      bool
-	err       string
-}
-
-func (j *job) stop() {
-	if done := j.onResult; done != nil {
-		j.onResult = nil
-		done(context.Canceled)
-	}
-	if j.busy {
-		j.result = "canceled"
-	}
-	if j.command != nil {
-		j.command.finish("canceled")
-		j.command = nil
-	}
-	j.seq++
-	if j.cancel != nil {
-		j.cancel()
-	}
-	j.busy = false
-}
 
 type Bookmark struct{ Kind, Target, Label, Path string }
 type prefs struct {
@@ -214,7 +178,7 @@ type App struct {
 	sshDialogJob                                     uint64
 	sshDialogSession                                 uint64
 	sshProbeFromDialog                               bool
-	sshProbe                                         job
+	sshProbe                                         cmdexec.Slot
 	sshProbeInfo                                     *gitread.Capabilities
 	sshProbeFor                                      gitread.SSHConfig
 	ssh                                              sshOpenState
@@ -258,10 +222,10 @@ type App struct {
 	win                                              *mygo.Window
 	sessions                                         workspacenav.Tabs[*session]
 	readerFocus                                      readerFocusRequest
-	openJob                                          job
-	chooseJob                                        job
+	openJob                                          cmdexec.Slot
+	chooseJob                                        cmdexec.Slot
 	repoBrowser                                      repositoryBrowser
-	exportJob                                        job
+	exportJob                                        cmdexec.Slot
 	exportNotice                                     string
 	notices                                          notificationRuntime
 	renderer                                         *previewrender.Renderer
@@ -302,17 +266,17 @@ type session struct {
 	mergeChanges            *gitread.MergeChanges
 	external                *externalRepository
 	commandEpoch            uint64
-	versionFilesJob         job
+	versionFilesJob         cmdexec.Slot
 	displayName             string
 	undo                    undoHistory
 	unavailable             *savedSession
 	unavailableError        string
-	locateJob               job
-	recentJob               job
-	workJob                 job
+	locateJob               cmdexec.Slot
+	recentJob               cmdexec.Slot
+	workJob                 cmdexec.Slot
 	navigation              navigation
 	collaborationProjection *collaborationProjection
-	moduleJob               job
+	moduleJob               cmdexec.Slot
 	modules                 []gitread.File
 	repo                    *gitread.Repo
 	refs, stashes           []gitread.Ref
@@ -342,14 +306,14 @@ type page struct {
 	workingCommentLocations workingCommentLocations
 	collaborationIndex      collaborationIndex
 	pageCollaborationState
-	locationJob                          job
+	locationJob                          cmdexec.Slot
 	refreshPending                       bool
 	relatedOrigin                        string
-	sourceJob                            job
+	sourceJob                            cmdexec.Slot
 	requestedQuery                       *QueryFailure
 	readingOptions                       *pageReadingOptions
 	sidebar                              sidebar.State
-	referenceJob                         job
+	referenceJob                         cmdexec.Slot
 	referenceKey                         string
 	scopeRefs                            map[string]bool
 	sidePosition                         stdwidgets.ListPosition
@@ -409,7 +373,7 @@ type page struct {
 	directoryRead                            *directoryDerivedRead
 	directoryReadPaused                      bool // Runtime demand cancellation; never saved or replayed.
 	directoryReadFull                        bool // A real directory named "*" is not a full-tree request.
-	treeJob                                  job
+	treeJob                                  cmdexec.Slot
 	expandAllPending                         bool
 	loadingSnapshot                          bool
 	notice                                   string
@@ -434,8 +398,8 @@ type page struct {
 	imageFit                                 bool
 	repo                                     *gitread.Repo
 	title, kind                              string
-	historyJob, detailJob, statsJob, fileJob job
-	metadataJob                              job
+	historyJob, detailJob, statsJob, fileJob cmdexec.Slot
+	metadataJob                              cmdexec.Slot
 	parent                                   int
 	files                                    []gitread.File
 	roots                                    []string
@@ -618,15 +582,17 @@ func (a *App) writePreferenceData(b []byte) error {
 	return durablefile.Write(path, path+".tmp", b)
 }
 
-func (a *App) task(j *job, work func(context.Context) (func(), error)) { a.taskNamed(j, "", "", work) }
-func (a *App) taskNamed(j *job, path, operation string, work func(context.Context) (func(), error)) {
+func (a *App) task(j *cmdexec.Slot, work func(context.Context) (func(), error)) {
+	a.taskNamed(j, "", "", work)
+}
+func (a *App) taskNamed(j *cmdexec.Slot, path, operation string, work func(context.Context) (func(), error)) {
 	a.taskWithExecutor(j, path, operation, nil, work)
 }
-func (a *App) taskRepo(j *job, r *gitread.Repo, operation string, work func(context.Context) (func(), error)) {
+func (a *App) taskRepo(j *cmdexec.Slot, r *gitread.Repo, operation string, work func(context.Context) (func(), error)) {
 	e, parent := a.commands.active, a.commands.activeTask
 	a.runTask(e, parent, j, r.Location(), operation, a.repositoryTaskResources(e, j, r), cmdkernel.DiscardCanceledRead, work)
 }
-func (a *App) repositoryTaskResources(e *uiCommandExecution, j *job, r *gitread.Repo) taskResources {
+func (a *App) repositoryTaskResources(e *cmdexec.Execution, j *cmdexec.Slot, r *gitread.Repo) taskResources {
 	executor := a.executionForLocation(r.Location())
 	_, catalogConfigured := a.catalogExecutor(r.Location())
 	if !catalogConfigured && r.Endpoint.Host != "" && (a.taskExecutor == nil || a.taskExecutor.SSH.ID() != r.Endpoint.ID()) {
@@ -636,7 +602,7 @@ func (a *App) repositoryTaskResources(e *uiCommandExecution, j *job, r *gitread.
 	}
 	return a.gitTaskResources(e, j, r.Location(), &executor)
 }
-func (a *App) taskWithExecutor(j *job, path, operation string, explicit *gitread.Executor, work func(context.Context) (func(), error)) {
+func (a *App) taskWithExecutor(j *cmdexec.Slot, path, operation string, explicit *gitread.Executor, work func(context.Context) (func(), error)) {
 	a.taskWithOptions(j, path, operation, explicit, cmdkernel.DiscardCanceledRead, work)
 }
 
@@ -647,7 +613,7 @@ type taskResources struct {
 	err      error
 }
 
-func (a *App) gitTaskResources(e *uiCommandExecution, j *job, path string, explicit *gitread.Executor) taskResources {
+func (a *App) gitTaskResources(e *cmdexec.Execution, j *cmdexec.Slot, path string, explicit *gitread.Executor) taskResources {
 	r := taskResources{executor: a.executionForLocation(path)}
 	if ref, ok := a.catalogLookup(path); ok {
 		r.sourceID = ref.SourceID
@@ -659,8 +625,8 @@ func (a *App) gitTaskResources(e *uiCommandExecution, j *job, path string, expli
 	}
 	if e != nil && undoOf(e) != nil && undoOf(e).binding != nil {
 		r.binding, r.sourceID = undoOf(e).binding, undoOf(e).guard.Owner.SourceID
-	} else if e != nil && selectionOf(e) != nil && e.kernel.Binding != nil {
-		r.binding, r.sourceID = e.kernel.Binding, e.kernel.Guard.Owner.SourceID
+	} else if e != nil && selectionOf(e) != nil && e.Kernel.Binding != nil {
+		r.binding, r.sourceID = e.Kernel.Binding, e.Kernel.Guard.Owner.SourceID
 	} else if e != nil && lifecycleOf(e) != nil && lifecycleOf(e).binding != nil && j != &a.chooseJob {
 		// Catalog registration must not redirect an admitted continuation.
 		r.binding = lifecycleOf(e).binding
@@ -678,7 +644,7 @@ func (a *App) gitTaskResources(e *uiCommandExecution, j *job, path string, expli
 	return r
 }
 
-func (a *App) taskWithOptions(j *job, path, operation string, explicit *gitread.Executor, policy cmdkernel.TaskCancellationPolicy, work func(context.Context) (func(), error)) {
+func (a *App) taskWithOptions(j *cmdexec.Slot, path, operation string, explicit *gitread.Executor, policy cmdkernel.TaskCancellationPolicy, work func(context.Context) (func(), error)) {
 	execution, parent := a.commands.active, a.commands.activeTask
 	a.runTask(execution, parent, j, path, operation, a.gitTaskResources(execution, j, path, explicit), policy, work)
 }
@@ -686,14 +652,14 @@ func (a *App) taskWithOptions(j *job, path, operation string, explicit *gitread.
 // File dialogs and local theme IO require no Git executable, source, or SSH
 // binding. Scheduling, task registration, cancellation and publication still
 // use the same runTask/completeTask lifecycle as repository reads.
-func (a *App) fileTask(j *job, operation string, work func(context.Context) (func(), error)) {
+func (a *App) fileTask(j *cmdexec.Slot, operation string, work func(context.Context) (func(), error)) {
 	a.runTask(a.commands.active, a.commands.activeTask, j, "", operation, taskResources{}, cmdkernel.DiscardCanceledRead, work)
 }
 
-func (a *App) runTask(execution *uiCommandExecution, parentTask *uiCommandTask, j *job, path, operation string, resources taskResources, policy cmdkernel.TaskCancellationPolicy, work func(context.Context) (func(), error)) {
+func (a *App) runTask(execution *cmdexec.Execution, parentTask *cmdexec.Task, j *cmdexec.Slot, path, operation string, resources taskResources, policy cmdkernel.TaskCancellationPolicy, work func(context.Context) (func(), error)) {
 	if policy != cmdkernel.DiscardCanceledRead && policy != cmdkernel.SettleCanceledTransaction {
-		if execution != nil && execution.kernel != nil {
-			execution.fail("missing_task_contract", "missing task cancellation contract")
+		if execution != nil && execution.Kernel != nil {
+			execution.Fail("missing_task_contract", "missing task cancellation contract")
 		} else {
 			a.error = "missing task cancellation contract"
 		}
@@ -702,29 +668,29 @@ func (a *App) runTask(execution *uiCommandExecution, parentTask *uiCommandTask, 
 	if !a.taskOwnerAllowed(execution, parentTask) {
 		return
 	}
-	if execution != nil && execution.kernel != nil && execution.kernel.EffectContract != nil && !execution.kernel.EffectContract.AllowsTask(policy) {
-		execution.fail("missing_task_contract", "task policy is absent from registered command contract")
+	if execution != nil && execution.Kernel != nil && execution.Kernel.EffectContract != nil && !execution.Kernel.EffectContract.AllowsTask(policy) {
+		execution.Fail("missing_task_contract", "task policy is absent from registered command contract")
 		return
 	}
-	j.stop()
-	j.location, j.operation, j.err = path, operation, ""
-	j.started = time.Now()
-	j.busy, j.completed, j.result = true, false, "running"
-	id := j.seq
+	j.Stop()
+	j.Location, j.Operation, j.Err = path, operation, ""
+	j.Started = time.Now()
+	j.Busy, j.Completed, j.Result = true, false, "running"
+	id := j.Seq
 	parent := context.Background()
 	if execution != nil {
-		parent = execution.kernel.Ctx
+		parent = execution.Kernel.Ctx
 	}
 	ctx, cancel := context.WithCancel(parent)
-	j.executor, j.binding, j.sourceID = resources.executor, resources.binding, resources.sourceID
+	j.Executor, j.Binding, j.SourceID = resources.executor, resources.binding, resources.sourceID
 	bindErr := resources.err
-	if j.binding != nil {
-		ctx = gitread.WithBinding(ctx, j.binding)
+	if j.Binding != nil {
+		ctx = gitread.WithBinding(ctx, j.Binding)
 	}
-	ctx = context.WithValue(ctx, payloadSourceKey{}, j.sourceID)
-	j.cancel = cancel
-	if execution != nil && execution.result.ActionID != "" {
-		ctx = diagnostic.WithAction(ctx, execution.result.ActionID)
+	ctx = context.WithValue(ctx, payloadSourceKey{}, j.SourceID)
+	j.Cancel = cancel
+	if execution != nil && execution.Result.ActionID != "" {
+		ctx = diagnostic.WithAction(ctx, execution.Result.ActionID)
 	}
 	finish := func(string, int) {}
 	if operation != "" {
@@ -733,7 +699,7 @@ func (a *App) runTask(execution *uiCommandExecution, parentTask *uiCommandTask, 
 	run, traceID := diagnostic.Identity(ctx)
 	if !a.trackUICommandTask(execution, parentTask, j, operation, run, traceID, id) {
 		finish("canceled", -1)
-		j.stop()
+		j.Stop()
 		return
 	}
 	read := func() func() {
@@ -759,9 +725,9 @@ func (a *App) runTask(execution *uiCommandExecution, parentTask *uiCommandTask, 
 		cancel()
 		return func() { a.completeTask(j, id, apply, err, policy) }
 	}
-	if execution != nil && execution.localReadCompletions != nil {
+	if execution != nil && execution.LocalReadCompletions != nil {
 		delivery := read()
-		execution.localReadCompletions = append(execution.localReadCompletions, delivery)
+		execution.LocalReadCompletions = append(execution.LocalReadCompletions, delivery)
 		return
 	}
 	post := a.uiPost
@@ -771,21 +737,21 @@ func (a *App) runTask(execution *uiCommandExecution, parentTask *uiCommandTask, 
 	go func() { post(read()) }()
 }
 
-func (a *App) completeTask(j *job, id uint64, apply func(), err error, policy cmdkernel.TaskCancellationPolicy) {
+func (a *App) completeTask(j *cmdexec.Slot, id uint64, apply func(), err error, policy cmdkernel.TaskCancellationPolicy) {
 	if policy != cmdkernel.DiscardCanceledRead && policy != cmdkernel.SettleCanceledTransaction {
 		apply = nil
 		err = fmt.Errorf("missing task cancellation contract")
 	}
-	if a.closing || id != j.seq || !j.busy {
+	if a.closing || id != j.Seq || !j.Busy {
 		return
 	}
-	if command := j.command; command != nil {
-		if command.kernel.Done || !command.execution.kernel.CheckContext() {
-			j.stop()
+	if command := j.Command; command != nil {
+		if command.Kernel.Done || !command.Execution.Kernel.CheckContext() {
+			j.Stop()
 			return
 		}
-		if e := command.execution; !command.kernel.Guard.Matches(a.typedTaskGuard(e, j, j.seq)) {
-			j.stop()
+		if e := command.Execution; !command.Kernel.Guard.Matches(a.typedTaskGuard(e, j, j.Seq)) {
+			j.Stop()
 			return
 		}
 	}
@@ -796,49 +762,49 @@ func (a *App) completeTask(j *job, id uint64, apply func(), err error, policy cm
 	// File/native dialog work has no repository execution authority. Its
 	// continuation resolves the selected location before capturing a Binding.
 	a.taskExecutor, a.taskBinding, a.taskSourceID = nil, nil, ""
-	if j.binding != nil {
-		executor := j.executor
-		a.taskExecutor, a.taskBinding, a.taskSourceID = &executor, j.binding, j.sourceID
+	if j.Binding != nil {
+		executor := j.Executor
+		a.taskExecutor, a.taskBinding, a.taskSourceID = &executor, j.Binding, j.SourceID
 	}
 	defer func() { a.taskExecutor, a.taskBinding, a.taskSourceID = priorExecutor, priorBinding, priorSource }()
-	j.busy = false
-	j.result, _ = gitread.ClassifyDiagnosticError(err)
-	j.completed = err == nil
-	command := j.command
-	j.command = nil
+	j.Busy = false
+	j.Result, _ = gitread.ClassifyDiagnosticError(err)
+	j.Completed = err == nil
+	command := j.Command
+	j.Command = nil
 	prior, priorTask := a.commands.active, a.commands.activeTask
 	// Every accepted completion installs its own origin. An independent read
 	// has no user execution, even when delivered inside an unrelated callback.
 	a.commands.active, a.commands.activeTask = nil, nil
 	if command != nil {
-		a.commands.active, a.commands.activeTask = command.execution, command
+		a.commands.active, a.commands.activeTask = command.Execution, command
 	}
 	defer func() {
 		if command != nil {
-			command.finish(appliedTaskResult(j, id, err))
+			command.Finish(appliedTaskResult(j, id, err))
 		}
 		a.commands.active, a.commands.activeTask = prior, priorTask
 	}()
 	if j == &a.openJob {
 		defer a.nextOpen()
 	}
-	resultCallback := j.onResult
-	j.onResult = nil
+	resultCallback := j.OnResult
+	j.OnResult = nil
 	if resultCallback != nil {
 		resultCallback(err)
 	}
 	applyTaskResult(j, apply, err, policy)
-	if command != nil && lifecycleOf(command.execution) != nil && lifecycleOf(command.execution).catalogReload != nil {
-		a.settleCatalogReloads(command.execution)
+	if command != nil && lifecycleOf(command.Execution) != nil && lifecycleOf(command.Execution).catalogReload != nil {
+		a.settleCatalogReloads(command.Execution)
 	}
 	a.startPreviewResources()
 }
 
 // UI apply may fail to persist a successfully probed configuration.
 // A chained replacement of the same job must not relabel its parent task.
-func appliedTaskResult(j *job, id uint64, err error) string {
-	if j.seq == id && j.result != "" && j.result != "running" {
-		return j.result
+func appliedTaskResult(j *cmdexec.Slot, id uint64, err error) string {
+	if j.Seq == id && j.Result != "" && j.Result != "running" {
+		return j.Result
 	}
 	result, _ := gitread.ClassifyDiagnosticError(err)
 	return result
@@ -846,12 +812,12 @@ func appliedTaskResult(j *job, id uint64, err error) string {
 
 // Failure results may carry a UI cleanup, guarded by the same task generation
 // as successes. Cancellation must never apply that cleanup to a newer view.
-func applyTaskResult(j *job, apply func(), err error, policy cmdkernel.TaskCancellationPolicy) {
+func applyTaskResult(j *cmdexec.Slot, apply func(), err error, policy cmdkernel.TaskCancellationPolicy) {
 	if errors.Is(err, context.Canceled) && policy != cmdkernel.SettleCanceledTransaction {
 		return
 	}
 	if err != nil {
-		j.err = err.Error()
+		j.Err = err.Error()
 	}
 	if apply != nil {
 		apply()
@@ -927,15 +893,15 @@ func Run(paths []string) error {
 			}
 		}
 		mygo.App.SetMenu(mygo.NewMenu([]*mygo.MenuItem{a.aboutAppMenu(), {Label: a.tr("文件"), Submenu: []*mygo.MenuItem{{Label: a.tr("打开 SSH 仓库…"), Click: func(_ *mygo.MenuItem, _ *mygo.Window) {
-			a.win.Update(func() { a.invokeCommand("repo.ssh.dialog", "menu", uiCommandArgs{}) })
+			a.win.Update(func() { a.invokeCommand("repo.ssh.dialog", "menu", cmdexec.Args{}) })
 		}}, {Label: a.tr("命令与状态"), Click: func(_ *mygo.MenuItem, _ *mygo.Window) {
-			a.win.Update(func() { a.invokeCommand("commands.open", "menu", uiCommandArgs{}) })
+			a.win.Update(func() { a.invokeCommand("commands.open", "menu", cmdexec.Args{}) })
 		}}, {Label: a.tr("命令库"), Click: func(_ *mygo.MenuItem, _ *mygo.Window) {
-			a.win.Update(func() { a.invokeCommand("commands.library.open", "menu", uiCommandArgs{}) })
+			a.win.Update(func() { a.invokeCommand("commands.library.open", "menu", cmdexec.Args{}) })
 		}}, {Label: a.tr("版本与更新"), Click: func(_ *mygo.MenuItem, _ *mygo.Window) {
-			a.win.Update(func() { a.invokeCommand("app.updates", "menu", uiCommandArgs{}) })
+			a.win.Update(func() { a.invokeCommand("app.updates", "menu", cmdexec.Args{}) })
 		}}, {Label: a.tr("重启应用"), Click: func(_ *mygo.MenuItem, _ *mygo.Window) {
-			a.win.Update(func() { a.invokeCommand("app.restart", "menu", uiCommandArgs{}) })
+			a.win.Update(func() { a.invokeCommand("app.restart", "menu", cmdexec.Args{}) })
 		}}}}, {Role: mygo.RoleEditMenu}, a.interfaceViewMenu(), {Role: mygo.RoleWindowMenu}}))
 		if !a.resume.blocked {
 			mygo.App.SetWindowStateStore(workspaceWindowStore{filepath.Join(workspacePath(), "window.json")})
@@ -965,10 +931,10 @@ func Run(paths []string) error {
 				a.win.Update(func() {})
 				return
 			}
-			if a.updates.installing && a.updates.job.busy {
+			if a.updates.installing && a.updates.job.Busy {
 				e.PreventDefault()
 				a.updates.open = true
-				a.updates.job.err = a.tr("请等待安装结束，或先取消下载")
+				a.updates.job.Err = a.tr("请等待安装结束，或先取消下载")
 				a.win.Update(func() {})
 				return
 			}
@@ -992,28 +958,28 @@ func Run(paths []string) error {
 			a.reconcileAutomation()
 			a.cancelUICommands()
 			a.fileCache.close()
-			a.openJob.stop()
-			a.chooseJob.stop()
-			a.exportJob.stop()
-			a.comparisonHistoryRead.job.stop()
-			a.diagnostic.job.stop()
-			a.diagnostic.liveJob.stop()
-			a.updates.job.stop()
-			a.updates.revealJob.stop()
+			a.openJob.Stop()
+			a.chooseJob.Stop()
+			a.exportJob.Stop()
+			a.comparisonHistoryRead.job.Stop()
+			a.diagnostic.job.Stop()
+			a.diagnostic.liveJob.Stop()
+			a.updates.job.Stop()
+			a.updates.revealJob.Stop()
 			a.stopUpdateHealth()
 			a.updates.checks.Stop()
-			a.git.job.stop()
-			a.sshProbe.stop()
-			a.catalog.job.stop()
+			a.git.job.Stop()
+			a.sshProbe.Stop()
+			a.catalog.job.Stop()
 			for _, s := range a.sessions.All() {
 				s.stop()
 				for _, p := range s.pages.All() {
-					p.historyJob.stop()
-					p.detailJob.stop()
-					p.statsJob.stop()
-					p.fileJob.stop()
-					p.treeJob.stop()
-					p.searchReading.job.stop()
+					p.historyJob.Stop()
+					p.detailJob.Stop()
+					p.statsJob.Stop()
+					p.fileJob.Stop()
+					p.treeJob.Stop()
+					p.searchReading.job.Stop()
 				}
 			}
 			if a.bindingFactory != nil {
@@ -1050,15 +1016,15 @@ func (a *App) current() *session {
 func (s *session) current() *page {
 	return s.pages.Current()
 }
-func (a *App) choose(e *uiCommandExecution) {
-	if e == nil || e.kernel == nil || lifecycleOf(e) == nil || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask) {
+func (a *App) choose(e *cmdexec.Execution) {
+	if e == nil || e.Kernel == nil || lifecycleOf(e) == nil || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask) {
 		a.error = "选择仓库缺少原执行合同"
-		if e != nil && e.kernel != nil {
-			e.fail("missing_open_contract", a.error)
+		if e != nil && e.Kernel != nil {
+			e.Fail("missing_open_contract", a.error)
 		}
 		return
 	}
-	if a.repoBrowser.open || a.chooseJob.busy || a.exportJob.busy || a.closing {
+	if a.repoBrowser.open || a.chooseJob.Busy || a.exportJob.Busy || a.closing {
 		return
 	}
 	next := repositoryBrowser{open: true, session: a.repoBrowser.session + 1, source: "local"}
@@ -1067,17 +1033,17 @@ func (a *App) choose(e *uiCommandExecution) {
 		start = filepath.Dir(s.repo.Path)
 	}
 	if err := a.publishRepositoryBrowser(e, "repository.browse.opened", next); err != nil {
-		e.fail("repository_browser_publication", err.Error())
+		e.Fail("repository_browser_publication", err.Error())
 		return
 	}
 	a.loadRepositoryBrowser(e, start)
 }
 
-func (a *App) openConfigured(e *uiCommandExecution, path string, endpoint *gitread.SSHConfig) {
-	if e == nil || e.kernel == nil || lifecycleOf(e) == nil || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask) {
+func (a *App) openConfigured(e *cmdexec.Execution, path string, endpoint *gitread.SSHConfig) {
+	if e == nil || e.Kernel == nil || lifecycleOf(e) == nil || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask) {
 		a.error = "打开仓库缺少原执行合同"
-		if e != nil && e.kernel != nil {
-			e.fail("missing_open_contract", a.error)
+		if e != nil && e.Kernel != nil {
+			e.Fail("missing_open_contract", a.error)
 		}
 		return
 	}
@@ -1128,9 +1094,9 @@ func (a *App) openConfigured(e *uiCommandExecution, path string, endpoint *gitre
 		// focus from an existing editor (including a newer foreground).
 		unavailable := a.addUnavailable(*saved, err, a.current() == nil)
 		if a.current() == unavailable {
-			a.openJob.err = ""
+			a.openJob.Err = ""
 		} else {
-			a.openJob.err = err.Error()
+			a.openJob.Err = err.Error()
 		}
 	}
 	failure := func(err error) (func(), error) {
@@ -1170,7 +1136,7 @@ func (a *App) openConfigured(e *uiCommandExecution, path string, endpoint *gitre
 			if ref, ok := a.catalogLookup(path); ok {
 				entry := a.catalog.store.Snapshot().Entries[ref.EntryID]
 				if entry.Archived || expectedIdentity != "" && entry.Sources[ref.SourceID].CanonicalIdentity != expectedIdentity {
-					a.openJob.result, a.openJob.err = "canceled", "仓库来源已变化，请重新选择"
+					a.openJob.Result, a.openJob.Err = "canceled", "仓库来源已变化，请重新选择"
 					return
 				}
 			}
@@ -1199,11 +1165,11 @@ func (a *App) openConfigured(e *uiCommandExecution, path string, endpoint *gitre
 			a.syncCatalog(r, path)
 			if endpoint != nil && a.catalog.store != nil {
 				if err := a.recordCatalogSSH(r); err != nil {
-					a.openJob.err = err.Error()
-					a.openJob.completed = false
-					a.openJob.result = "error"
+					a.openJob.Err = err.Error()
+					a.openJob.Completed = false
+					a.openJob.Result = "error"
 					if task := a.commands.activeTask; task != nil {
-						task.override = "error"
+						task.Override = "error"
 					}
 					return
 				}
@@ -1228,7 +1194,7 @@ func (a *App) openConfigured(e *uiCommandExecution, path string, endpoint *gitre
 						}
 					} else {
 						if !activate && s.current() == s.pages.At(0) && (foreground == s || a.current() == s) {
-							a.openJob.result, a.openJob.completed = "canceled", false
+							a.openJob.Result, a.openJob.Completed = "canceled", false
 							return
 						}
 						if activate {
@@ -1287,10 +1253,10 @@ func (a *App) openConfigured(e *uiCommandExecution, path string, endpoint *gitre
 		}, nil
 	})
 	if completion != nil {
-		completion.generation = a.openJob.seq
+		completion.generation = a.openJob.Seq
 	}
 	if dialogOpen {
-		a.sshDialogJob = a.openJob.seq
+		a.sshDialogJob = a.openJob.Seq
 	}
 }
 func (a *App) rememberRepo(path string) {
@@ -1369,11 +1335,11 @@ func (a *App) switchWorktree(s *session, path string, activation ...bool) {
 		selection, match = focus.selected.revision, focus.matchRow
 	}
 	if path == s.repo.Path {
-		s.workJob.stop()
+		s.workJob.Stop()
 		return
 	}
-	s.locateJob.stop()
-	s.locateJob.err = ""
+	s.locateJob.Stop()
+	s.locateJob.Err = ""
 	a.taskNamed(&s.workJob, s.repo.At(path), "switch-worktree", func(ctx context.Context) (func(), error) {
 		r, e := gitread.Open(ctx, path)
 		if e != nil {
@@ -1386,7 +1352,7 @@ func (a *App) switchWorktree(s *session, path string, activation ...bool) {
 			activate = activate && lifetime == a.navigationFocus() && foreground == s && a.current() == foreground && s.current() == focus && (focus == nil || focus.selected.revision == selection && focus.matchRow == match)
 			if !activate && s.current() == s.pages.At(0) && (foreground == s || a.current() == s) {
 				// Replacing a selected first slot is itself a focus change.
-				s.workJob.result, s.workJob.completed = "canceled", false
+				s.workJob.Result, s.workJob.Completed = "canceled", false
 				return
 			}
 			p := a.worktreeMain(s, r)
@@ -1423,7 +1389,7 @@ func (a *App) addPage(s *session, p *page) bool {
 	if e := a.commands.active; e != nil && lifecycleOf(e) != nil {
 		v := lifecycleOf(e)
 		if v.owner != s || !v.originGuard.Matches(a.liveOpenPageGuard(s, v.origin)) {
-			e.fail("invalid_target", a.tr("目标仓库或页面已关闭，请重新选择"))
+			e.Fail("invalid_target", a.tr("目标仓库或页面已关闭，请重新选择"))
 			return false
 		}
 		origin = v.origin
@@ -1431,15 +1397,15 @@ func (a *App) addPage(s *session, p *page) bool {
 	}
 	plan, err := a.preparePageOpen(s, origin, pageOpenPlan{destination: p, create: true, activate: activate})
 	if err != nil {
-		if e := a.commands.active; e != nil && e.kernel != nil && e.kernel.Result.Error == nil {
-			e.fail("invalid_target", err.Error())
+		if e := a.commands.active; e != nil && e.Kernel != nil && e.Kernel.Result.Error == nil {
+			e.Fail("invalid_target", err.Error())
 		}
 		return false
 	}
 	if activate {
 		cancelResultOpen(s)
-		s.workJob.stop()
-		s.locateJob.stop()
+		s.workJob.Stop()
+		s.locateJob.Stop()
 	}
 	before := a.lifecycleValue(s, s.current(), s.repo, "open")
 	after := a.lifecycleValue(s, p, p.repo, "created")
@@ -1546,10 +1512,10 @@ func (a *App) loadFileLimit(p *page, f gitread.File, limit int) {
 // Clear the version identity together with its content; empty results must not
 // retain an old comparison or file in the toolbar or saved page descriptor.
 func (p *page) clearCommitDetails(message string) {
-	p.detailJob.stop()
-	p.statsJob.stop()
-	p.fileJob.stop()
-	p.treeJob.stop()
+	p.detailJob.Stop()
+	p.statsJob.Stop()
+	p.fileJob.Stop()
+	p.treeJob.Stop()
 	p.clearCommitDetailsState(message)
 }
 func (p *page) clearCommitDetailsState(message string) {

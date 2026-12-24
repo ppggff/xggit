@@ -10,12 +10,13 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/operation"
 	"xggit/internal/workspacenav"
 )
 
-func readingFixture(t *testing.T, objectFormat ...string) (*App, *page, func(UICommandResult) UICommandResult) {
+func readingFixture(t *testing.T, objectFormat ...string) (*App, *page, func(cmdexec.Result) cmdexec.Result) {
 	t.Helper()
 	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
 	dir := t.TempDir()
@@ -50,7 +51,7 @@ func readingFixture(t *testing.T, objectFormat ...string) (*App, *page, func(UIC
 	return openReadingFixture(t, dir)
 }
 
-func openReadingFixture(t *testing.T, dir string) (*App, *page, func(UICommandResult) UICommandResult) {
+func openReadingFixture(t *testing.T, dir string) (*App, *page, func(cmdexec.Result) cmdexec.Result) {
 	t.Helper()
 	r, err := gitread.Open(context.Background(), dir)
 	if err != nil {
@@ -70,9 +71,9 @@ func openReadingFixture(t *testing.T, dir string) (*App, *page, func(UICommandRe
 	s.current().included = map[string]bool{}
 	s.current().hidden = map[string]bool{}
 	a.sessions = workspacenav.Of(s)
-	t.Cleanup(func() { s.stop(); a.openJob.stop() })
+	t.Cleanup(func() { s.stop(); a.openJob.Stop() })
 	a.refreshTheme()
-	wait := func(result UICommandResult) UICommandResult {
+	wait := func(result cmdexec.Result) cmdexec.Result {
 		t.Helper()
 		deadline := time.After(10 * time.Second)
 		for result.Status == "accepted" {
@@ -86,13 +87,13 @@ func openReadingFixture(t *testing.T, dir string) (*App, *page, func(UICommandRe
 		}
 		return result
 	}
-	got := wait(a.ExecuteUICommand(a.pageCommandRequest("history.search", string(commandArguments(uiCommandArgs{Page: p.id, Query: uiText("Second"), Kind: "message"})))))
+	got := wait(a.ExecuteUICommand(a.pageCommandRequest("history.search", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id, Query: cmdexec.Text("Second"), Kind: "message"})))))
 	if got.Status != "completed" {
 		t.Fatal(got)
 	}
 	return a, p, wait
 }
-func readRun(t *testing.T, a *App, wait func(UICommandResult) UICommandResult, id string, args uiCommandArgs) UICommandResult {
+func readRun(t *testing.T, a *App, wait func(cmdexec.Result) cmdexec.Result, id string, args cmdexec.Args) cmdexec.Result {
 	if d, ok := findCommand(id); ok && args.Page == "" && commandNeedsPage(d, args) {
 		args.Page = a.current().current().id
 	}
@@ -100,7 +101,7 @@ func readRun(t *testing.T, a *App, wait func(UICommandResult) UICommandResult, i
 	if id == "favorite.set" || id == "favorite.move" {
 		ensureUndoStorage(t, a)
 	}
-	r := wait(a.ExecuteUICommand(a.pageCommandRequest(id, string(commandArguments(args)))))
+	r := wait(a.ExecuteUICommand(a.pageCommandRequest(id, string(cmdexec.EncodeArgs(args)))))
 	if r.Status != "completed" {
 		t.Fatalf("%s: %+v error=%+v", id, r, r.Error)
 	}
@@ -108,7 +109,7 @@ func readRun(t *testing.T, a *App, wait func(UICommandResult) UICommandResult, i
 }
 func TestReadingCommandsRealGitModesStrictPathsAndFailure(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "layout.detail", uiCommandArgs{Expanded: uiBool(true)})
+	readRun(t, a, wait, "layout.detail", cmdexec.Args{Expanded: cmdexec.Bool(true)})
 	if layout := a.UIState().Layout; layout.SidebarVisible || !layout.SidebarPreferredVisible || a.prefs.SidebarHidden {
 		t.Fatal("maximizing must only mask the global sidebar", layout)
 	}
@@ -129,8 +130,8 @@ func TestReadingCommandsRealGitModesStrictPathsAndFailure(t *testing.T) {
 	if restored.detailFocus {
 		t.Fatal("late restore replaced user zoom")
 	}
-	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
-	readRun(t, a, wait, "file.view", uiCommandArgs{Mode: "source"})
+	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
+	readRun(t, a, wait, "file.view", cmdexec.Args{Mode: "source"})
 	if !p.detailFocus || a.UIState().Layout.SidebarVisible {
 		t.Fatal("switching files lost the maximized layout")
 	}
@@ -142,12 +143,12 @@ func TestReadingCommandsRealGitModesStrictPathsAndFailure(t *testing.T) {
 	if bad.Status != "rejected" || p.preview != 1 || a.UIState().Token != before {
 		t.Fatal("invalid view mutated model", bad)
 	}
-	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "README.md"})
-	readRun(t, a, wait, "file.view", uiCommandArgs{Mode: "preview"})
+	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "README.md"})
+	readRun(t, a, wait, "file.view", cmdexec.Args{Mode: "preview"})
 	if p.preview != 2 {
 		t.Fatal("markdown preview")
 	}
-	readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "tree"})
+	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
 	if p.mode != 1 || p.currentPath != "README.md" || p.directory == nil {
 		t.Fatal("tree mode did not retain path")
 	}
@@ -156,13 +157,13 @@ func TestReadingCommandsRealGitModesStrictPathsAndFailure(t *testing.T) {
 	}
 	p.fileOptions = p.fileOptions.WithFilter("README")
 	p.buildTree()
-	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "deep/nested/你好 file.go"})
+	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "deep/nested/你好 file.go"})
 	if p.currentPath != "deep/nested/你好 file.go" || string(p.raw) != "package main\n" || p.fileOptions.Filter() != "README" {
 		t.Fatal("deep path/filter", p.currentPath)
 	}
 	for _, name := range []string{"deep/missing.go", "deep", "linked/no.go"} {
 		oldFile, oldCode, oldModel := p.currentPath, p.body, p.directory
-		r := wait(a.ExecuteUICommand(a.pageCommandRequest("file.select", string(commandArguments(uiCommandArgs{Path: name})))))
+		r := wait(a.ExecuteUICommand(a.pageCommandRequest("file.select", string(cmdexec.EncodeArgs(cmdexec.Args{Path: name})))))
 		if r.Status != "failed" || p.currentPath != oldFile || p.body != oldCode || p.directory != oldModel {
 			t.Fatalf("invalid %s replaced prior content: %+v", name, r)
 		}
@@ -175,20 +176,20 @@ func TestReadingCommandsRealGitModesStrictPathsAndFailure(t *testing.T) {
 		t.Fatal("prior content hidden")
 	}
 	for _, name := range []string{"../other.txt", "/other.txt", "deep/../other.txt", "deep//file.go", "deep/", "\x00"} {
-		old := p.fileJob.seq
-		r := a.ExecuteUICommand(a.pageCommandRequest("file.select", string(commandArguments(uiCommandArgs{Path: name}))))
-		if r.Status != "rejected" || p.fileJob.seq != old {
+		old := p.fileJob.Seq
+		r := a.ExecuteUICommand(a.pageCommandRequest("file.select", string(cmdexec.EncodeArgs(cmdexec.Args{Path: name}))))
+		if r.Status != "rejected" || p.fileJob.Seq != old {
 			t.Fatal("unsafe path started read", name, r)
 		}
 	}
-	readRun(t, a, wait, "layout.detail", uiCommandArgs{Expanded: uiBool(false)})
+	readRun(t, a, wait, "layout.detail", cmdexec.Args{Expanded: cmdexec.Bool(false)})
 	if p.detailFocus {
 		t.Fatal("return history")
 	}
 }
 func TestReadingFileViewButtonsUseCommandAndRestore(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "README.md"})
+	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "README.md"})
 	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.fileView(c, a.current(), p) }, 1000, 500)
 	tt.Frame()
 	if err := tt.Click("源码"); err != nil {
@@ -250,7 +251,7 @@ func TestReadingLatestSelectionWinsAndUnavailablePages(t *testing.T) {
 
 func TestReadingMissingBlobPreservesPreviousFileAndRejectsRestorePending(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "tree"})
+	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
 	cmd := exec.Command("git", "-C", p.repo.Path, "rev-parse", "HEAD:deep/nested/你好 file.go")
 	out, err := cmd.Output()
 	if err != nil {
@@ -276,12 +277,12 @@ func TestReadingMissingBlobPreservesPreviousFileAndRejectsRestorePending(t *test
 		}
 	}
 	p.primary.clear()
-	p.historyJob.busy = true
+	p.historyJob.Busy = true
 	d, _ := findCommand("detail.mode")
 	if a.commandDisabled(d) == "" {
 		t.Fatal("history reload can overwrite mode command")
 	}
-	p.historyJob.busy = false
+	p.historyJob.Busy = false
 }
 
 func TestFileHistoryAndBlameUseDisplayedRevision(t *testing.T) {
@@ -301,22 +302,22 @@ func TestFileHistoryAndBlameUseDisplayedRevision(t *testing.T) {
 	source.file = gitread.File{Path: name, Status: "D"}
 	source.currentPath = name
 	source.comparison = gitread.Comparison{Old: base, New: deletion}
-	readRun(t, a, wait, "file.history", uiCommandArgs{})
+	readRun(t, a, wait, "file.history", cmdexec.Args{})
 	history := s.current()
 	if len(history.query.Tips) != 1 || history.query.Tips[0] != deletion || len(history.commits) < 2 || history.commits[0].OID != deletion {
 		t.Fatal("file history skipped the deleting commit", history.query.Tips, history.commits)
 	}
 	// Updating the selected file revision must not move the history anchor.
-	readRun(t, a, wait, "history.select", uiCommandArgs{Page: history.id, Mode: "replace", Commits: []string{base}})
-	readRun(t, a, wait, "page.refresh", uiCommandArgs{})
+	readRun(t, a, wait, "history.select", cmdexec.Args{Page: history.id, Mode: "replace", Commits: []string{base}})
+	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
 	if len(history.query.Tips) != 1 || history.query.Tips[0] != deletion || len(history.commits) == 0 || history.commits[0].OID != deletion {
 		t.Fatal("selection or refresh moved file history's starting commit", history.query.Tips)
 	}
 	// Both tabs can display base, but their history starts at different commits.
 	openHistory := func(rev string) *page {
 		t.Helper()
-		readRun(t, a, wait, "page.activate", uiCommandArgs{Page: source.id})
-		readRun(t, a, wait, "file.history", uiCommandArgs{Revision: rev, Path: name})
+		readRun(t, a, wait, "page.activate", cmdexec.Args{Page: source.id})
+		readRun(t, a, wait, "file.history", cmdexec.Args{Revision: rev, Path: name})
 		return s.current()
 	}
 	earlier := openHistory(base)
@@ -326,8 +327,8 @@ func TestFileHistoryAndBlameUseDisplayedRevision(t *testing.T) {
 	if openHistory(deletion) != history || history.commit.OID != base || openHistory(base) != earlier || s.pages.Len() != 3 {
 		t.Fatal("reopening by starting commit lost the original tab or selection")
 	}
-	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: source.id})
-	readRun(t, a, wait, "file.blame", uiCommandArgs{})
+	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: source.id})
+	readRun(t, a, wait, "file.blame", cmdexec.Args{})
 	blame := s.current()
 	if blame.sourceRev != base || len(blame.blame.Lines()) == 0 {
 		t.Fatal("Blame did not use the last version containing the deleted file", blame.sourceRev, blame.blame.Lines())

@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"xggit/internal/cmdexec"
 )
 
 func favoriteSteps(oid string) string {
@@ -71,7 +72,7 @@ func TestSequenceUndoGroupMixedAsyncCancelAndResume(t *testing.T) {
 	if undo.Status != "accepted" || len(s.undo.future) != 1 {
 		t.Fatal("did not stop at async second inverse", undo)
 	}
-	auxiliaryRun(t, a, "commands.sequence.cancel", uiCommandArgs{Target: undo.RequestID})
+	auxiliaryRun(t, a, "commands.sequence.cancel", cmdexec.Args{Target: undo.RequestID})
 	canceled, _ := a.UICommandResult(undo.RequestID)
 	if canceled.Status != "partial" || !sameFilterState(before, currentFilter(s, p)) || s.undo.busy || len(s.undo.past) != 1 || len(s.undo.future) != 1 {
 		t.Fatal("cancel lost filter or progress", canceled, s.undo.busy)
@@ -235,7 +236,7 @@ func TestSequenceUndoGroupCancelBeforeFirstPublication(t *testing.T) {
 	}
 	before := currentFilter(s, p)
 	undo := a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`))
-	auxiliaryRun(t, a, "commands.sequence.cancel", uiCommandArgs{Target: undo.RequestID})
+	auxiliaryRun(t, a, "commands.sequence.cancel", cmdexec.Args{Target: undo.RequestID})
 	result, _ := a.UICommandResult(undo.RequestID)
 	if result.Status != "canceled" || sequenceView(t, result).HasEffects || len(s.undo.past) != 1 || len(s.undo.future) != 0 || !sameFilterState(before, currentFilter(s, p)) || s.undo.busy {
 		t.Fatal("clean inverse cancellation invented partial", result.Status, sequenceView(t, result))

@@ -52,7 +52,7 @@ func copyPathValues(p *page, target string) []copyValue {
 }
 
 func (a *App) copyHeaderValues(p *page) []copyValue {
-	if p == nil || !p.hasDiff() || p.fileJob.busy || p.loadingSnapshot {
+	if p == nil || !p.hasDiff() || p.fileJob.Busy || p.loadingSnapshot {
 		return nil
 	}
 	view, err := p.body.DiffView(p.fileBodyReadingValue(), a.fileBodyDiffOptions(p))

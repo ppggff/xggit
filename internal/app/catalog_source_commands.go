@@ -5,6 +5,7 @@ import (
 	"maps"
 	"slices"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
@@ -14,7 +15,7 @@ import (
 // it may retire. Resolving it never borrows a saved UI draft or executes reads.
 type catalogSourceIntent struct {
 	id                      string
-	args                    uiCommandArgs
+	args                    cmdexec.Args
 	store                   *repocatalog.Store
 	before                  repocatalog.Catalog
 	base, target            repocatalog.Reference
@@ -83,7 +84,7 @@ func catalogSourcePageKey(p *page) string {
 	}{p.kind, p.sourceRev, p.currentPath, p.comparison, p.mode, p.side, p.parent, p.selected.revision, p.query})
 }
 
-func (a *App) resolveCatalogSource(id string, args uiCommandArgs) (*catalogSourceIntent, error) {
+func (a *App) resolveCatalogSource(id string, args cmdexec.Args) (*catalogSourceIntent, error) {
 	if !catalogSourceCommand(id) {
 		return nil, fmt.Errorf("未知来源命令")
 	}
@@ -96,7 +97,7 @@ func (a *App) resolveCatalogSource(id string, args uiCommandArgs) (*catalogSourc
 	if args.ProjectionToken != "" && args.ProjectionToken != a.catalogPanelToken() {
 		return nil, fmt.Errorf("仓库管理状态已变化，请重新查询")
 	}
-	args.present = maps.Clone(args.present)
+	args.Present = maps.Clone(args.Present)
 	if args.Favorite != nil {
 		value := *args.Favorite
 		args.Favorite = &value
@@ -106,7 +107,7 @@ func (a *App) resolveCatalogSource(id string, args uiCommandArgs) (*catalogSourc
 	if err != nil {
 		return nil, err
 	}
-	v := &catalogSourceIntent{id: id, args: args, store: a.catalog.store, before: c, base: base, draftKey: base.SourceID, archived: entry.Archived, fromPanel: a.catalog.panel.Open, firstGeneration: a.catalog.job.seq + 1, foreground: a.current()}
+	v := &catalogSourceIntent{id: id, args: args, store: a.catalog.store, before: c, base: base, draftKey: base.SourceID, archived: entry.Archived, fromPanel: a.catalog.panel.Open, firstGeneration: a.catalog.job.Seq + 1, foreground: a.current()}
 	if v.foreground != nil {
 		v.origin = v.foreground.current()
 	}
@@ -125,7 +126,7 @@ func (a *App) resolveCatalogSource(id string, args uiCommandArgs) (*catalogSourc
 			d.Path = gitread.Placeholder(saved.Path).Path
 		}
 	} else {
-		if args.present["kind"] && args.Kind != d.Kind {
+		if args.Present["kind"] && args.Kind != d.Kind {
 			d.Connection, d.Execution = "", ""
 			d.Adapter = "local"
 			if args.Kind == "ssh-git" {
@@ -133,7 +134,7 @@ func (a *App) resolveCatalogSource(id string, args uiCommandArgs) (*catalogSourc
 			}
 		}
 		for field, value := range map[string]*string{"kind": &d.Kind, "path": &d.Path, "host": &d.Host, "user": &d.User, "port": &d.Port, "git": &d.Git, "python": &d.Python, "adapter": &d.Adapter, "connection": &d.Connection, "execution": &d.Execution, "name": &d.Name, "group": &d.Group} {
-			if args.present[field] {
+			if args.Present[field] {
 				*value = catalogArgumentText(args, field)
 			}
 		}
@@ -142,10 +143,10 @@ func (a *App) resolveCatalogSource(id string, args uiCommandArgs) (*catalogSourc
 		}
 		// An explicit program/endpoint edit detaches the corresponding shared
 		// choice unless that choice was itself explicitly selected in this batch.
-		if !args.present["execution"] && (args.present["git"] || args.present["python"] || args.present["adapter"]) {
+		if !args.Present["execution"] && (args.Present["git"] || args.Present["python"] || args.Present["adapter"]) {
 			d.Execution = ""
 		}
-		if !args.present["connection"] && (args.present["host"] || args.present["user"] || args.present["port"]) {
+		if !args.Present["connection"] && (args.Present["host"] || args.Present["user"] || args.Present["port"]) {
 			d.Connection = ""
 		}
 	}
@@ -258,10 +259,10 @@ func (a *App) prepareObservedCatalogSource(v *catalogSourceIntent, r *gitread.Re
 	}
 	if v.id == "repo.source.configure" {
 		var name, group *string
-		if v.args.present["name"] {
+		if v.args.Present["name"] {
 			name = &d.Name
 		}
-		if v.args.present["group"] {
+		if v.args.Present["group"] {
 			group = &d.Group
 		}
 		if _, err := next.Manage(ref.SourceID, name, group, v.args.Favorite, "", nil); err != nil {

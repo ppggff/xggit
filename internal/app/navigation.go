@@ -6,6 +6,7 @@ import (
 	"maps"
 	"reflect"
 	"slices"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 )
@@ -43,7 +44,7 @@ func currentVisit(p *page) visit {
 	}
 	v.cursor = historyGraphCursor(p)
 	v.selectionRevision = p.selected.revision
-	v.historyGeneration = p.historyJob.seq
+	v.historyGeneration = p.historyJob.Seq
 	commits := p.commits
 	if small, ok := smallHistorySelection(p, &p.selected.Selection); ok {
 		commits = small
@@ -74,7 +75,7 @@ func visitAlreadyObserved(n *navigation, p *page) bool {
 		return false
 	}
 	v := n.visits[n.index]
-	sameWindow := len(v.commits) == len(p.commits) && v.more == p.more && v.historyGeneration == p.historyJob.seq && reflect.DeepEqual(v.query, p.query)
+	sameWindow := len(v.commits) == len(p.commits) && v.more == p.more && v.historyGeneration == p.historyJob.Seq && reflect.DeepEqual(v.query, p.query)
 	if sameWindow && len(p.commits) > 0 {
 		sameWindow = &v.commits[0] == &p.commits[0]
 	}
@@ -269,7 +270,7 @@ func (s *session) isWorktreeMain(p *page) bool {
 	return s.workPages[p.repo.Path] == p || p.restoreParked() && s.workPages[gitread.Placeholder(p.restoreLocation()).Path] == p
 }
 
-func (a *App) stepVisit(e *uiCommandExecution, s *session, delta int) error {
+func (a *App) stepVisit(e *cmdexec.Execution, s *session, delta int) error {
 	n := &s.navigation
 	if !n.can(delta) {
 		return nil
@@ -307,7 +308,7 @@ func (a *App) stepVisit(e *uiCommandExecution, s *session, delta int) error {
 	return a.applyVisit(e, s, next, v, nil)
 }
 
-func (a *App) applyVisit(e *uiCommandExecution, s *session, next int, v visit, verified *gitread.Repo) error {
+func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, verified *gitread.Repo) error {
 	n := &s.navigation
 	repo := v.page.repo
 	if verified != nil {
@@ -356,17 +357,17 @@ func (a *App) applyVisit(e *uiCommandExecution, s *session, next int, v visit, v
 	if err != nil {
 		return err
 	}
-	s.locateJob.stop()
+	s.locateJob.Stop()
 	if verified == nil {
-		s.workJob.stop()
+		s.workJob.Stop()
 	}
 	cancelResultOpen(s)
-	p.historyJob.stop()
+	p.historyJob.Stop()
 	if cold || !same {
-		p.detailJob.stop()
-		p.statsJob.stop()
-		p.fileJob.stop()
-		p.treeJob.stop()
+		p.detailJob.Stop()
+		p.statsJob.Stop()
+		p.fileJob.Stop()
+		p.treeJob.Stop()
 	}
 	var window *page
 	if !cold && !same && hasHistory(p) {
@@ -463,7 +464,7 @@ func (a *App) applyVisit(e *uiCommandExecution, s *session, next int, v visit, v
 }
 
 func restoreHistoryWindow(p *page, v visit) {
-	p.historyJob.stop()
+	p.historyJob.Stop()
 	p.commits = v.commits
 	p.query = cloneUIQuery(v.query)
 	p.historyStart = v.start

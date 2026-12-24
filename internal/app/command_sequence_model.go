@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
@@ -81,7 +82,7 @@ type sequenceSource struct {
 }
 type sequenceFrame struct {
 	definition *userCommandDefinition
-	execution  *uiCommandExecution
+	execution  *cmdexec.Execution
 	anchor     *cmdkernel.Task
 	inputs     map[string]json.RawMessage
 	results    map[string]UISequenceStep
@@ -102,7 +103,7 @@ type commandSequenceRun struct {
 	pageInstance             uint64
 	pages                    map[*page]uint64
 	invocationSource         string
-	active                   *uiCommandExecution
+	active                   *cmdexec.Execution
 	waitingIndex             int
 	queued, driving, stopped bool
 }
@@ -110,13 +111,15 @@ type commandSequenceRun struct {
 // sequenceParent marks a command as a step of a running sequence.
 type sequenceParent struct{ run *commandSequenceRun }
 
-func sequenceOwnerOf(e *uiCommandExecution) *commandSequenceRun {
-	if v := valueOf[sequenceParent](e); v != nil {
+func sequenceOwnerOf(e *cmdexec.Execution) *commandSequenceRun {
+	if v := cmdexec.ValueOf[sequenceParent](e); v != nil {
 		return v.run
 	}
 	return nil
 }
-func sequenceOf(e *uiCommandExecution) *commandSequenceRun { return valueOf[commandSequenceRun](e) }
+func sequenceOf(e *cmdexec.Execution) *commandSequenceRun {
+	return cmdexec.ValueOf[commandSequenceRun](e)
+}
 
 type sequenceInvocation struct {
 	run                *commandSequenceRun

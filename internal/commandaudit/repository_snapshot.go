@@ -77,14 +77,14 @@ func repositorySnapshotSource(r *Report, rel string, file *ast.File) {
 			})
 		}
 		if fn.Name.Name == "publishReadModel" || fn.Name.Name == "publishReadLifecycle" {
-			if fn.Type.Params == nil || len(fn.Type.Params.List) == 0 || nodePublicationText(fn.Type.Params.List[0].Type) != "*uiCommandExecution" {
+			if fn.Type.Params == nil || len(fn.Type.Params.List) == 0 || nodePublicationText(fn.Type.Params.List[0].Type) != "*cmdexec.Execution" {
 				r.Violations = append(r.Violations, "read publication loses original execution: "+key)
 			}
 		}
 		if fn.Name.Name == "publishReadModel" || fn.Name.Name == "openConfigured" || fn.Name.Name == "choose" {
-			condition := "e == nil || e.kernel == nil || lifecycleOf(e) == nil || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask)"
+			condition := "e == nil || e.Kernel == nil || lifecycleOf(e) == nil || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask)"
 			if fn.Name.Name == "publishReadModel" {
-				condition = "e == nil || e.kernel == nil || lifecycleOf(e) == nil && undoOf(e) == nil || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask)"
+				condition = "e == nil || e.Kernel == nil || lifecycleOf(e) == nil && undoOf(e) == nil || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask)"
 			}
 			valid := fn.Body != nil && len(fn.Body.List) > 0
 			var guard *ast.IfStmt
@@ -96,7 +96,7 @@ func repositorySnapshotSource(r *Report, rel string, file *ast.File) {
 				continue
 			}
 			ast.Inspect(guard.Body, func(n ast.Node) bool {
-				if call, ok := n.(*ast.CallExpr); ok && nodePublicationText(call.Fun) != "e.fail" {
+				if call, ok := n.(*ast.CallExpr); ok && nodePublicationText(call.Fun) != "e.Fail" {
 					r.Violations = append(r.Violations, "read contract rejection performs business work: "+key)
 				}
 				return true
@@ -129,7 +129,7 @@ func repositorySnapshotSource(r *Report, rel string, file *ast.File) {
 			if valid {
 				guard, valid = fn.Body.List[0].(*ast.IfStmt)
 			}
-			if !valid || nodePublicationText(guard.Cond) != "v == nil || v.generation == 0 || a.closing || v.generation != a.openJob.seq || a.catalog.store != v.store || a.commands.active != nil || a.commands.activeTask != nil || a.taskBinding != v.resources.binding" {
+			if !valid || nodePublicationText(guard.Cond) != "v == nil || v.generation == 0 || a.closing || v.generation != a.openJob.Seq || a.catalog.store != v.store || a.commands.active != nil || a.commands.activeTask != nil || a.taskBinding != v.resources.binding" {
 				r.Violations = append(r.Violations, "repository result loses instance, generation or binding fence: "+key)
 			}
 		}

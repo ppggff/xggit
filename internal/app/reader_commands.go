@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/filebodyview"
 	"xggit/internal/filereading"
@@ -30,14 +31,14 @@ type fileReaderIntent struct {
 type readerIntent struct {
 	file            *fileReaderIntent
 	text            *textReaderIntent
-	args, mountArgs uiCommandArgs
+	args, mountArgs cmdexec.Args
 	owner           *session
 	page            *page
 	guard           cmdkernel.Guard
 	before, after   cmdkernel.Target
 }
 
-func readerOf(e *uiCommandExecution) *readerIntent { return valueOf[readerIntent](e) }
+func readerOf(e *cmdexec.Execution) *readerIntent { return cmdexec.ValueOf[readerIntent](e) }
 
 type readerMount struct {
 	file     *filereading.Model
@@ -45,7 +46,7 @@ type readerMount struct {
 	document *commandText
 	reading  stdreader.ReadingState
 	lifetime string
-	args     uiCommandArgs
+	args     cmdexec.Args
 	owner    *session
 	page     *page
 	identity string
@@ -64,7 +65,7 @@ func readerCommand(id string) bool {
 	return false
 }
 
-func readerArgs(id string, args uiCommandArgs) uiCommandArgs {
+func readerArgs(id string, args cmdexec.Args) cmdexec.Args {
 	if strings.HasPrefix(id, "content.") {
 		args.Scope, args.Mode = "page", strings.TrimPrefix(id, "content.")
 	} else if strings.HasPrefix(id, "diagnostics.find") {
@@ -90,7 +91,7 @@ func (a *App) readerSideVisible(p *page, side string) bool {
 	return false
 }
 
-func (a *App) readerMount(args uiCommandArgs) (*readerMount, error) {
+func (a *App) readerMount(args cmdexec.Args) (*readerMount, error) {
 	if args.Scope != "page" && args.Target != "" && args.Target != "source" {
 		return nil, fmt.Errorf("此阅读区域只支持 source 文本侧")
 	}
@@ -175,11 +176,11 @@ func (a *App) readerMount(args uiCommandArgs) (*readerMount, error) {
 	return v, nil
 }
 
-func preparedReaderRequest(args uiCommandArgs) readingcontrol.Request {
-	return readingcontrol.Request{Mode: args.Mode, Direction: args.Direction, Line: args.Line, Folds: args.Folds, HasLine: args.Line != "" || args.present["line"], HasProjection: args.ProjectionToken != "", AllowFolds: args.Scope == "definition" || args.Scope == "command-output" || args.Scope == "page" && args.Target == "source", Query: args.Query, CaseSensitive: args.CaseSensitive, WholeWord: args.WholeWord, Regexp: args.Regexp, InSelection: args.InSelection}
+func preparedReaderRequest(args cmdexec.Args) readingcontrol.Request {
+	return readingcontrol.Request{Mode: args.Mode, Direction: args.Direction, Line: args.Line, Folds: args.Folds, HasLine: args.Line != "" || args.Present["line"], HasProjection: args.ProjectionToken != "", AllowFolds: args.Scope == "definition" || args.Scope == "command-output" || args.Scope == "page" && args.Target == "source", Query: args.Query, CaseSensitive: args.CaseSensitive, WholeWord: args.WholeWord, Regexp: args.Regexp, InSelection: args.InSelection}
 }
 
-func (a *App) resolveReader(id string, args uiCommandArgs) (*readerIntent, error) {
+func (a *App) resolveReader(id string, args cmdexec.Args) (*readerIntent, error) {
 	if a.closing {
 		return nil, fmt.Errorf("应用正在关闭")
 	}
@@ -215,7 +216,7 @@ func (a *App) resolveReader(id string, args uiCommandArgs) (*readerIntent, error
 	return nil, fmt.Errorf("阅读处理器缺少必要正文合同")
 }
 
-func (a *App) newReaderExecution(result UICommandResult, v *readerIntent) (*uiCommandExecution, error) {
+func (a *App) newReaderExecution(result cmdexec.Result, v *readerIntent) (*cmdexec.Execution, error) {
 	if v == nil || v.file == nil && v.text == nil || readerFact.In(v.after) == nil {
 		return nil, fmt.Errorf("阅读执行缺少必要正文合同")
 	}
@@ -223,18 +224,18 @@ func (a *App) newReaderExecution(result UICommandResult, v *readerIntent) (*uiCo
 	if err != nil {
 		return nil, err
 	}
-	e := &uiCommandExecution{result: result, kernel: k, intent: v, applicationControl: true}
+	e := &cmdexec.Execution{Result: result, Kernel: k, Intent: v, ApplicationControl: true}
 	k.OnTerminal = func() {
 		v.file = nil
 		v.text = nil
-		v.args, v.mountArgs = uiCommandArgs{}, uiCommandArgs{}
+		v.args, v.mountArgs = cmdexec.Args{}, cmdexec.Args{}
 		v.owner = nil
 		v.page = nil
 	}
 	return e, nil
 }
 
-func (a *App) applyReader(e *uiCommandExecution) error {
+func (a *App) applyReader(e *cmdexec.Execution) error {
 	v := readerOf(e)
 	if v.file != nil {
 		return a.applyFileReader(e)
@@ -249,10 +250,10 @@ func (a *App) applyReader(e *uiCommandExecution) error {
 // captured at mount time; a late callback cannot operate on replacement text.
 type readerBinding struct {
 	app  *App
-	args uiCommandArgs
+	args cmdexec.Args
 }
 
-func (a *App) bindReader(args uiCommandArgs) readerBinding {
+func (a *App) bindReader(args cmdexec.Args) readerBinding {
 	if args.Target == "" {
 		args.Target = "source"
 	}
@@ -270,14 +271,14 @@ func (a *App) pageReader(p *page, side string) readerBinding {
 	for _, s := range a.sessions.All() {
 		for _, candidate := range s.pages.All() {
 			if candidate == p {
-				return a.bindReader(uiCommandArgs{Scope: "page", Target: side, Repository: a.repositoryCommandKey(s), Page: p.id})
+				return a.bindReader(cmdexec.Args{Scope: "page", Target: side, Repository: a.repositoryCommandKey(s), Page: p.id})
 			}
 		}
 	}
-	return readerBinding{app: a, args: uiCommandArgs{Scope: "page", Target: side, Page: p.id, ProjectionToken: "unmounted"}}
+	return readerBinding{app: a, args: cmdexec.Args{Scope: "page", Target: side, Page: p.id, ProjectionToken: "unmounted"}}
 }
 
-func (b readerBinding) send(mode, source string, edit func(*uiCommandArgs)) UICommandResult {
+func (b readerBinding) send(mode, source string, edit func(*cmdexec.Args)) cmdexec.Result {
 	args := b.args
 	args.Mode = mode
 	if edit != nil {

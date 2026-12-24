@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/connectionview"
 	"xggit/internal/repocatalog"
@@ -17,7 +18,7 @@ type connectionFrame struct {
 	run        string
 	store      *repocatalog.Store
 	session    uint64
-	savedSSH   map[string][]commandFormField
+	savedSSH   map[string][]cmdexec.FormField
 	jobs       map[string]UICommandRequest
 	rows       map[string]bool
 	references map[string]bool
@@ -35,7 +36,7 @@ func (a *App) catalogReadingValue() connectionview.Reading {
 }
 func (a *App) connectionProjection(c *ui.Context, origin string) connectionFrame {
 	t := func(key string) string { return localize(c.Locale(), key) }
-	f := connectionFrame{origin: origin, run: a.commandRun(), store: a.catalog.store, savedSSH: map[string][]commandFormField{}, jobs: map[string]UICommandRequest{}, rows: map[string]bool{}, references: map[string]bool{}}
+	f := connectionFrame{origin: origin, run: a.commandRun(), store: a.catalog.store, savedSSH: map[string][]cmdexec.FormField{}, jobs: map[string]UICommandRequest{}, rows: map[string]bool{}, references: map[string]bool{}}
 	v := connectionview.Values{NoRowHover: a.prefs.noListHover("repositories"), Style: a.connectionStyle(c), Available: a.catalog.store != nil, PanelToken: a.catalogPanelToken()}
 	var fields []connectionview.Field
 	var rows []connectionview.Row
@@ -50,8 +51,8 @@ func (a *App) connectionProjection(c *ui.Context, origin string) connectionFrame
 	button := func(kind connectionview.ActionKind, label, value string, primary, disabled bool, group uint8) {
 		buttons = append(buttons, connectionview.Button{Kind: kind, Value: value, Label: t(label), Key: fmt.Sprintf("%d:%s", kind, value), Primary: primary, Disabled: disabled, Group: group})
 	}
-	job := func(name string, j *job) connectionview.Job {
-		value := connectionview.Job{Busy: j.busy, Error: jobErrorFor(c, j), ErrorDetail: j.err}
+	job := func(name string, j *cmdexec.Slot) connectionview.Job {
+		value := connectionview.Job{Busy: j.Busy, Error: jobErrorFor(c, j), ErrorDetail: j.Err}
 		for _, task := range a.activityJobs() {
 			if task.Name == name {
 				value.Identity = task.Identity
@@ -83,7 +84,7 @@ func (a *App) connectionProjection(c *ui.Context, origin string) connectionFrame
 			}
 			id := cfg.ID()
 			menu.Choices = append(menu.Choices, connectionview.Choice{Value: id, Label: id})
-			f.savedSSH[id] = []commandFormField{{"host", cfg.Host}, {"user", cfg.User}, {"port", port}, {"git", cfg.Git}, {"python", cfg.Python}, {"adapter", cfg.EffectiveAdapter()}}
+			f.savedSSH[id] = []cmdexec.FormField{{Name: "host", Value: cfg.Host}, {Name: "user", Value: cfg.User}, {Name: "port", Value: port}, {Name: "git", Value: cfg.Git}, {Name: "python", Value: cfg.Python}, {Name: "adapter", Value: cfg.EffectiveAdapter()}}
 		}
 		if len(menu.Choices) > 0 {
 			menus = append(menus, menu)
@@ -149,13 +150,13 @@ func (a *App) connectionProjection(c *ui.Context, origin string) connectionFrame
 		args := a.sshDraftArgs()
 		_, _, err := sshArguments(args)
 
-		v.OpenDisabled = err != nil || d.Path == "" || a.openJob.busy
+		v.OpenDisabled = err != nil || d.Path == "" || a.openJob.Busy
 		if err != nil && (d.Host != "" || d.Port != "" || d.Path != "") {
 			v.Validation = t(err.Error())
 		}
 		args.Path = ""
 		candidate, _, probeErr := sshArguments(args)
-		v.ProbeDisabled = probeErr != nil || a.sshProbe.busy || a.openJob.busy
+		v.ProbeDisabled = probeErr != nil || a.sshProbe.Busy || a.openJob.Busy
 		if err != nil && err.Error() == "SSH 端口无效" {
 			v.Validation = ""
 			for i := range fields {
@@ -168,7 +169,7 @@ func (a *App) connectionProjection(c *ui.Context, origin string) connectionFrame
 		}
 		v.ProbeJob = job("ssh-probe", &a.sshProbe)
 		v.OpenJob = job("open-repository", &a.openJob)
-		if candidate != a.sshProbeFor && !a.sshProbe.busy {
+		if candidate != a.sshProbeFor && !a.sshProbe.Busy {
 			v.ProbeJob.Error = ""
 			v.ProbeJob.ErrorDetail = ""
 		}
@@ -184,7 +185,7 @@ func (a *App) connectionProjection(c *ui.Context, origin string) connectionFrame
 		v.Section, v.Query, v.Mode, v.Order = p.Section, p.Query, p.Mode, catalog.Sort
 		v.QueryLifetime = a.textLifetime("catalog/query")
 		v.RowsToken = fmt.Sprintf("%s:%d:%s", storeIdentity, catalog.Revision, p.Section)
-		v.Busy = a.catalog.job.busy
+		v.Busy = a.catalog.job.Busy
 		v.EditorDisabled = v.Busy || a.catalog.store == nil || a.catalog.err != ""
 		v.Error, v.InteractionError = a.catalog.err, a.catalogInteractionError()
 		v.Job = job("catalog-management", &a.catalog.job)

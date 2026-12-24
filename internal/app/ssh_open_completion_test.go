@@ -6,14 +6,15 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 )
 
 func TestSSHOpenCompletionSavesAndClosesOnlyAlongActualExecution(t *testing.T) {
 	a, repo, wait := appSSHFixture(t)
-	openTestPanel(t, a, "repo.ssh.dialog", uiCommandArgs{})
+	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Args{})
 	before := len(a.commands.order)
-	result := a.ExecuteUICommand(a.pageCommandRequest("repo.ssh.open", string(commandArguments(uiCommandArgs{Host: "completion-host", Path: repo, Adapter: "ssh-helper"}))))
+	result := a.ExecuteUICommand(a.pageCommandRequest("repo.ssh.open", string(cmdexec.EncodeArgs(cmdexec.Args{Host: "completion-host", Path: repo, Adapter: "ssh-helper"}))))
 	result = wait(result.RequestID)
 	if result.Status != "completed" || a.ssh.Open || len(a.prefs.SSHProfiles) != 1 || len(a.commands.order) != before+1 || len(presentationFacts(result, "ssh.connection.saved")) != 1 || len(presentationFacts(result, "panel.closed")) != 1 {
 		t.Fatal("SSH completion lacks original-root actual facts", result.Status, result.Error)
@@ -33,14 +34,14 @@ func TestSSHOpenCompletionSavesAndClosesOnlyAlongActualExecution(t *testing.T) {
 }
 func TestSSHOpenCompletionSaveFailureRetainsActualInstalledPrefix(t *testing.T) {
 	a, repo, wait := appSSHFixture(t)
-	openTestPanel(t, a, "repo.ssh.dialog", uiCommandArgs{})
+	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Args{})
 	if err := os.Remove(prefPath()); err != nil && !os.IsNotExist(err) {
 		t.Fatal(err)
 	}
 	if err := os.Mkdir(prefPath(), 0700); err != nil {
 		t.Fatal(err)
 	}
-	result := a.ExecuteUICommand(a.pageCommandRequest("repo.ssh.open", string(commandArguments(uiCommandArgs{Host: "failed-save-host", Path: repo, Adapter: "ssh-helper"}))))
+	result := a.ExecuteUICommand(a.pageCommandRequest("repo.ssh.open", string(cmdexec.EncodeArgs(cmdexec.Args{Host: "failed-save-host", Path: repo, Adapter: "ssh-helper"}))))
 	result = wait(result.RequestID)
 	if result.Status != "failed" || result.Error == nil || result.Error.Code != "settings_save_failed" || !a.ssh.Open || len(a.prefs.SSHProfiles) != 0 || len(presentationFacts(result, "repository.installed")) != 1 || len(presentationFacts(result, "ssh.connection.saved")) != 0 || len(presentationFacts(result, "panel.closed")) != 0 {
 		t.Fatal("failed save hid actual prefix or closed dialog", result.Status, result.Error)
@@ -53,22 +54,22 @@ func TestSSHOpenCompletionSaveFailureRetainsActualInstalledPrefix(t *testing.T) 
 func TestSSHDialogCloseAfterDiscoveryCancelsRequiredReadingAndLateCallbacks(t *testing.T) {
 	a, repo, _ := appSSHFixture(t)
 	queue, wait := gitSettingQueue(t, a)
-	openTestPanel(t, a, "repo.ssh.dialog", uiCommandArgs{})
-	result := a.ExecuteUICommand(a.pageCommandRequest("repo.ssh.open", string(commandArguments(uiCommandArgs{Host: "close-after-discovery", Path: repo, Adapter: "ssh-helper"}))))
+	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Args{})
+	result := a.ExecuteUICommand(a.pageCommandRequest("repo.ssh.open", string(cmdexec.EncodeArgs(cmdexec.Args{Host: "close-after-discovery", Path: repo, Adapter: "ssh-helper"}))))
 	callback := commandRecordCallback(t, queue)
 	callback()
-	if a.current() == nil || a.openJob.busy || !a.current().current().historyJob.busy || !a.ssh.Open {
+	if a.current() == nil || a.openJob.Busy || !a.current().current().historyJob.Busy || !a.ssh.Open {
 		t.Fatal("fixture did not reach discovery/primary read window")
 	}
 	old := a.current().current()
 	commits := len(old.commits)
 	late1, late2 := commandRecordCallback(t, queue), commandRecordCallback(t, queue)
-	auxiliaryRun(t, a, "panel.close", uiCommandArgs{Panel: "ssh"})
-	openTestPanel(t, a, "repo.ssh.dialog", uiCommandArgs{})
+	auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "ssh"})
+	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Args{})
 	late1()
 	late2()
 	result = wait(result.RequestID)
-	if result.Status != "canceled" || old.historyJob.busy || len(old.commits) != commits || !a.ssh.Open || len(presentationFacts(result, "panel.closed")) != 0 {
+	if result.Status != "canceled" || old.historyJob.Busy || len(old.commits) != commits || !a.ssh.Open || len(presentationFacts(result, "panel.closed")) != 0 {
 		t.Fatal("close accepted late primary result or closed replacement dialog", result.Status, result.Error)
 	}
 }
@@ -82,7 +83,7 @@ func TestSSHOpenCompletionWaitsForRequestedWorktree(t *testing.T) {
 			if out, err := exec.Command("git", "-C", repo, "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false", "worktree", "add", "-b", "completion-linked", linked).CombinedOutput(); err != nil {
 				t.Fatal(err, string(out))
 			}
-			r := a.ExecuteUICommand(a.pageCommandRequest("repo.ssh.open", string(commandArguments(uiCommandArgs{Host: "worktree-completion", Path: repo, Adapter: "ssh-helper"}))))
+			r := a.ExecuteUICommand(a.pageCommandRequest("repo.ssh.open", string(cmdexec.EncodeArgs(cmdexec.Args{Host: "worktree-completion", Path: repo, Adapter: "ssh-helper"}))))
 			r = wait(r.RequestID)
 			if r.Status != "completed" {
 				t.Fatal(r.Status, r.Error)
@@ -97,17 +98,17 @@ func TestSSHOpenCompletionWaitsForRequestedWorktree(t *testing.T) {
 			if !panelNavigationReady(old) {
 				t.Fatal("original page not ready")
 			}
-			openTestPanel(t, a, "repo.ssh.dialog", uiCommandArgs{})
-			r = a.ExecuteUICommand(a.pageCommandRequest("repo.ssh.open", string(commandArguments(uiCommandArgs{Host: "worktree-completion", Path: linked, Adapter: "ssh-helper"}))))
-			for a.openJob.busy {
+			openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Args{})
+			r = a.ExecuteUICommand(a.pageCommandRequest("repo.ssh.open", string(cmdexec.EncodeArgs(cmdexec.Args{Host: "worktree-completion", Path: linked, Adapter: "ssh-helper"}))))
+			for a.openJob.Busy {
 				commandRecordCallback(t, queue)()
 			}
-			if !a.ssh.Open || owner.repo.Path != originalPath || !owner.workJob.busy {
-				t.Fatal("old worktree ready closed requested worktree dialog", a.ssh.Open, owner.repo.Path, owner.workJob.busy)
+			if !a.ssh.Open || owner.repo.Path != originalPath || !owner.workJob.Busy {
+				t.Fatal("old worktree ready closed requested worktree dialog", a.ssh.Open, owner.repo.Path, owner.workJob.Busy)
 			}
 			late := commandRecordCallback(t, queue)
 			if fail {
-				a.completeTask(&owner.workJob, owner.workJob.seq, nil, errors.New("controlled requested worktree failure"), cmdkernel.DiscardCanceledRead)
+				a.completeTask(&owner.workJob, owner.workJob.Seq, nil, errors.New("controlled requested worktree failure"), cmdkernel.DiscardCanceledRead)
 			}
 			late()
 			r = wait(r.RequestID)

@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
 )
@@ -45,7 +46,7 @@ func TestIdentityMenuIntentPublishesActualQueryAndKeepsSource(t *testing.T) {
 		if newTab {
 			mode = "new"
 		}
-		a.invokePageCommand("identity.search", "menu", s, p, uiCommandArgs{Kind: "author", Query: uiText(identityQuery(p.commit.Author, p.commit.Identity().Email)), Name: p.commit.Author, Mode: mode})
+		a.invokePageCommand("identity.search", "menu", s, p, cmdexec.Args{Kind: "author", Query: cmdexec.Text(identityQuery(p.commit.Author, p.commit.Identity().Email)), Name: p.commit.Author, Mode: mode})
 		if len(a.commands.order) != before+1 {
 			t.Fatal("identity menu did not admit one formal intent")
 		}

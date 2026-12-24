@@ -13,20 +13,21 @@ import (
 	"unicode/utf8"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/operation"
 	"xggit/internal/workspacenav"
 )
 
-func failQueryCommand(t *testing.T, a *App, wait func(UICommandResult) UICommandResult, id string, args uiCommandArgs) {
+func failQueryCommand(t *testing.T, a *App, wait func(cmdexec.Result) cmdexec.Result, id string, args cmdexec.Args) {
 	t.Helper()
-	got := wait(a.ExecuteUICommand(a.pageCommandRequest(id, string(commandArguments(args)))))
+	got := wait(a.ExecuteUICommand(a.pageCommandRequest(id, string(cmdexec.EncodeArgs(args)))))
 	if got.Status != "failed" {
 		t.Fatalf("%s did not fail: %+v", id, got)
 	}
 }
-func restoreQueryFixture(t *testing.T, a *App, p *page, wait func(UICommandResult) UICommandResult) *page {
+func restoreQueryFixture(t *testing.T, a *App, p *page, wait func(cmdexec.Result) cmdexec.Result) *page {
 	t.Helper()
 	data, err := json.Marshal(capturePage(p))
 	if err != nil {
@@ -38,9 +39,9 @@ func restoreQueryFixture(t *testing.T, a *App, p *page, wait func(UICommandResul
 	}
 	q := newPage(p.repo, p.title, p.kind)
 	applyPageInputs(q, saved)
-	q.primary.begin(primaryTarget{saved: &saved, unverified: true}, q.historyJob.seq)
+	q.primary.begin(primaryTarget{saved: &saved, unverified: true}, q.historyJob.Seq)
 	a.current().pages.Replace(a.current().pages.Index(), q)
-	readRun(t, a, wait, "page.refresh", uiCommandArgs{})
+	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
 	return q
 }
 func TestFailedQueriesRestoreRefreshAndRetryWithoutSubmittingDraft(t *testing.T) {
@@ -48,14 +49,14 @@ func TestFailedQueriesRestoreRefreshAndRetryWithoutSubmittingDraft(t *testing.T)
 		t.Run(kind, func(t *testing.T) {
 			a, p, wait := readingFixture(t, "sha256")
 			if kind == "code" {
-				readRun(t, a, wait, "code.search", uiCommandArgs{Query: uiText("new")})
+				readRun(t, a, wait, "code.search", cmdexec.Args{Query: cmdexec.Text("new")})
 				p = a.current().current()
 			}
 			before := viewerFingerprint(t, p.repo.Path)
 			// B fails while A remains the applied query/results.
 			if kind == "code" {
 				// New failed page has no applied results; it must not execute C on refresh.
-				readRun(t, a, wait, "code.search", uiCommandArgs{Query: uiText("new")})
+				readRun(t, a, wait, "code.search", cmdexec.Args{Query: cmdexec.Text("new")})
 				p = a.current().current()
 				q := newPage(p.repo, "代码搜索测试", "search")
 				q.sourceRev = p.sourceRev
@@ -63,7 +64,7 @@ func TestFailedQueriesRestoreRefreshAndRetryWithoutSubmittingDraft(t *testing.T)
 				p = q
 				submitRecoveryCodeUI(t, a, p, "[", true)
 			} else {
-				failQueryCommand(t, a, wait, "history.search", uiCommandArgs{Query: uiText("["), Kind: "message", Regexp: uiBool(true)})
+				failQueryCommand(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("["), Kind: "message", Regexp: cmdexec.Bool(true)})
 			}
 			f := failedQuery(p)
 			if f == nil || f.Query.Text != "[" || !f.Query.Regexp || f.Error == "" {
@@ -84,20 +85,20 @@ func TestFailedQueriesRestoreRefreshAndRetryWithoutSubmittingDraft(t *testing.T)
 			} else if p.query.Text != "Second" || len(p.commits) != 1 {
 				t.Fatal("last good history not restored", p.query, len(p.commits))
 			}
-			readRun(t, a, wait, "page.refresh", uiCommandArgs{})
+			readRun(t, a, wait, "page.refresh", cmdexec.Args{})
 			if p.draft.Text() != "C draft 未提交" || failedQuery(p) == nil {
 				t.Fatal("refresh lost draft or failure")
 			}
 			// Explicit retry repeats B, not C; another failure remains editable/retryable.
-			failQueryCommand(t, a, wait, "page.query.retry", uiCommandArgs{})
+			failQueryCommand(t, a, wait, "page.query.retry", cmdexec.Args{})
 			if p.draft.Text() != "C draft 未提交" || p.draft.Regexp() || failedQuery(p).Query.Text != "[" {
 				t.Fatal("retry submitted draft", capturePage(p))
 			}
 			// A new successful query clears the saved failure.
 			if kind == "code" {
-				readRun(t, a, wait, "code.search", uiCommandArgs{Query: uiText("new")})
+				readRun(t, a, wait, "code.search", cmdexec.Args{Query: cmdexec.Text("new")})
 			} else {
-				readRun(t, a, wait, "history.search", uiCommandArgs{Query: uiText("Second"), Kind: "message", Regexp: uiBool(false)})
+				readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("Second"), Kind: "message", Regexp: cmdexec.Bool(false)})
 			}
 			if failedQuery(a.current().current()) != nil {
 				t.Fatal("success retained failure")
@@ -124,7 +125,7 @@ func submitRecoveryCodeUI(t *testing.T, a *App, p *page, text string, regex bool
 		t.Fatal(err)
 	}
 	deadline := time.After(10 * time.Second)
-	for p.historyJob.busy || p.fileJob.busy || p.searchReading.job.busy {
+	for p.historyJob.Busy || p.fileJob.Busy || p.searchReading.job.Busy {
 		select {
 		case fn := <-queue:
 			fn()
@@ -135,7 +136,7 @@ func submitRecoveryCodeUI(t *testing.T, a *App, p *page, text string, regex bool
 }
 func TestFailedCodeQueryKeepsPreviousSuccessAcrossRestore(t *testing.T) {
 	a, _, wait := readingFixture(t)
-	readRun(t, a, wait, "code.search", uiCommandArgs{Query: uiText("new")})
+	readRun(t, a, wait, "code.search", cmdexec.Args{Query: cmdexec.Text("new")})
 	p := a.current().current()
 	submitRecoveryCodeUI(t, a, p, "[", true)
 	if f := failedQuery(p); f == nil || f.Query.Text != "[" || p.searchReading.text != "new" || len(p.matches) == 0 {
@@ -150,19 +151,19 @@ func TestFailedCodeQueryKeepsPreviousSuccessAcrossRestore(t *testing.T) {
 	if p.searchReading.text != "new" || len(p.matches) == 0 || p.draft.Text() != "C draft 未提交" || failedQuery(p) == nil {
 		t.Fatal("restore did not separate success/failure/draft", capturePage(p))
 	}
-	failQueryCommand(t, a, wait, "page.query.retry", uiCommandArgs{})
+	failQueryCommand(t, a, wait, "page.query.retry", cmdexec.Args{})
 	if p.draft.Text() != "C draft 未提交" || p.searchReading.text != "new" {
 		t.Fatal("retry replaced draft or last results")
 	}
 }
 func TestHistoryEmptySuccessRefreshKeepsAppliedQuery(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "history.search", uiCommandArgs{Query: uiText("NO_SUCH_COMMIT_MESSAGE"), Kind: "message"})
+	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("NO_SUCH_COMMIT_MESSAGE"), Kind: "message"})
 	if len(p.commits) != 0 || p.commit.OID != "" {
 		t.Fatal("fixture not empty")
 	}
 	p.draft = p.draft.WithText("Second")
-	readRun(t, a, wait, "page.refresh", uiCommandArgs{})
+	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
 	if p.query.Text != "NO_SUCH_COMMIT_MESSAGE" || p.draft.Text() != "Second" || len(p.commits) != 0 {
 		t.Fatal("empty refresh submitted draft", p.query, p.draft.Text(), len(p.commits))
 	}
@@ -188,13 +189,13 @@ func TestQueryFailureDetachedStateTokenAndUI(t *testing.T) {
 		t.Fatal("draft change absent")
 	}
 	// A history-only task must be cancelable using the stable page command.
-	p.historyJob.busy = true
-	p.historyJob.result = "running"
-	generation := p.historyJob.seq
+	p.historyJob.Busy = true
+	p.historyJob.Result = "running"
+	generation := p.historyJob.Seq
 	commit := p.commit.OID
 	draft := p.draft.Text()
-	themeRun(t, a, "page.cancel", uiCommandArgs{})
-	if p.historyJob.busy || p.commit.OID != commit {
+	themeRun(t, a, "page.cancel", cmdexec.Args{})
+	if p.historyJob.Busy || p.commit.OID != commit {
 		t.Fatal("history query cancellation lost reading state")
 	}
 	a.completeTask(&p.historyJob, generation, func() { p.draft = p.draft.WithText("late result") }, errors.New("late error"), cmdkernel.DiscardCanceledRead)
@@ -208,11 +209,11 @@ func TestQueryFailureLegacyNoFailureAndCommandDraftNoReplay(t *testing.T) {
 	if failedQuery(p) != nil {
 		t.Fatal("legacy data invented a failure")
 	}
-	openTestPanel(t, a, "commands.open", uiCommandArgs{Target: "page.query.retry"})
+	openTestPanel(t, a, "commands.open", cmdexec.Args{Target: "page.query.retry"})
 	saved := a.snapshotCommandPanel()
 	b, _, q := operationFixture(t)
 	b.restoreCommandPanel(saved)
-	if q.historyJob.busy || failedQuery(q) != nil || !b.commands.panel.open || len(b.actions.Snapshot()) != 0 {
+	if q.historyJob.Busy || failedQuery(q) != nil || !b.commands.panel.open || len(b.actions.Snapshot()) != 0 {
 		t.Fatal("restoring command form replayed retry")
 	}
 	tt.Key(0, ui.KeyEscape)
@@ -236,13 +237,13 @@ func TestFailedQueryRetrySucceedsWithoutSubmittingNewDraft(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.prefs.GitExecutable = script
-	failQueryCommand(t, a, wait, "code.search", uiCommandArgs{Query: uiText("new")})
+	failQueryCommand(t, a, wait, "code.search", cmdexec.Args{Query: cmdexec.Text("new")})
 	p := a.current().current()
 	p.draft = p.draft.WithText("C unsubmitted").WithRegexp(true)
 	if err = os.Remove(marker); err != nil {
 		t.Fatal(err)
 	}
-	readRun(t, a, wait, "page.query.retry", uiCommandArgs{})
+	readRun(t, a, wait, "page.query.retry", cmdexec.Args{})
 	if p.draft.Text() != "C unsubmitted" || !p.draft.Regexp() || p.searchReading.text != "new" || p.searchReading.regexp || len(p.matches) == 0 || failedQuery(p) != nil {
 		t.Fatal("retry did not apply original request independently", capturePage(p))
 	}
@@ -252,13 +253,13 @@ func TestFailedQueryRetrySucceedsWithoutSubmittingNewDraft(t *testing.T) {
 }
 func TestQueryFailureErrorBoundAndClone(t *testing.T) {
 	p := newPage(&gitread.Repo{}, "", "search")
-	p.historyJob.seq = 4
-	p.historyJob.busy = true
-	p.historyJob.err = strings.Repeat("错误", 2000)
-	p.historyJob.result = "error"
+	p.historyJob.Seq = 4
+	p.historyJob.Busy = true
+	p.historyJob.Err = strings.Repeat("错误", 2000)
+	p.historyJob.Result = "error"
 	trackQuery(p, QueryFailure{Kind: "code", Query: gitread.Query{Text: "a", Limit: 17, Tips: []string{"tip"}}})
 	a := &App{}
-	a.completeTask(&p.historyJob, p.historyJob.seq, nil, errors.New(p.historyJob.err), cmdkernel.DiscardCanceledRead)
+	a.completeTask(&p.historyJob, p.historyJob.Seq, nil, errors.New(p.historyJob.Err), cmdkernel.DiscardCanceledRead)
 	f := failedQuery(p)
 	if len(f.Error) > 8200 || !utf8.ValidString(f.Error) || f.Query.Limit != 17 {
 		t.Fatal("bounded failure invalid", len(f.Error), f.Query.Limit)
@@ -271,15 +272,15 @@ func TestQueryFailureErrorBoundAndClone(t *testing.T) {
 
 func TestFailedQueryTerminalStateSurvivesNavigation(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	failQueryCommand(t, a, wait, "history.search", uiCommandArgs{Query: uiText("["), Kind: "message", Regexp: uiBool(true)})
+	failQueryCommand(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("["), Kind: "message", Regexp: cmdexec.Bool(true)})
 	p.draft = p.draft.WithText("later draft").WithRegexp(false)
-	readRun(t, a, wait, "history.locate", uiCommandArgs{Target: p.commit.OID})
+	readRun(t, a, wait, "history.locate", cmdexec.Args{Target: p.commit.OID})
 	if failedQuery(p) == nil {
 		t.Fatal("location discarded completed failure")
 	}
-	readRun(t, a, wait, "history.search", uiCommandArgs{Query: uiText("Second"), Kind: "message", Regexp: uiBool(false)})
-	readRun(t, a, wait, "history.locate", uiCommandArgs{Target: p.commit.OID})
-	p.historyJob.stop()
+	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("Second"), Kind: "message", Regexp: cmdexec.Bool(false)})
+	readRun(t, a, wait, "history.locate", cmdexec.Args{Target: p.commit.OID})
+	p.historyJob.Stop()
 	if failedQuery(p) != nil || capturePage(p).FailedQuery != nil {
 		t.Fatal("navigation resurrected old failure")
 	}
@@ -287,12 +288,12 @@ func TestFailedQueryTerminalStateSurvivesNavigation(t *testing.T) {
 func TestFailedSearchCloseUndoAndFreshAppRestore(t *testing.T) {
 	a, history, wait := readingFixture(t, "sha256")
 	ensureUndoStorage(t, a)
-	readRun(t, a, wait, "code.search", uiCommandArgs{Query: uiText("new")})
+	readRun(t, a, wait, "code.search", cmdexec.Args{Query: cmdexec.Text("new")})
 	p := a.current().current()
 	submitRecoveryCodeUI(t, a, p, "[", true)
 	p.draft = p.draft.WithText("C draft 未提交").WithRegexp(false)
 	closePageForTest(t, a, a.current())
-	readRun(t, a, wait, "history.undo", uiCommandArgs{})
+	readRun(t, a, wait, "history.undo", cmdexec.Args{})
 	p = a.current().current()
 	if p.kind != "search" || p.draft.Text() != "C draft 未提交" || failedQuery(p) == nil || p.searchReading.text != "new" {
 		t.Fatal("close undo lost query states", capturePage(p))
@@ -312,7 +313,7 @@ func TestFailedSearchCloseUndoAndFreshAppRestore(t *testing.T) {
 	q := s.current()
 	b.readRestoredPage(s, q)
 	deadline := time.After(10 * time.Second)
-	for q.historyJob.busy || q.fileJob.busy || q.searchReading.job.busy {
+	for q.historyJob.Busy || q.fileJob.Busy || q.searchReading.job.Busy {
 		select {
 		case fn := <-queue:
 			fn()

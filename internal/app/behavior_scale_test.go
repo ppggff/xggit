@@ -66,7 +66,7 @@ func BenchmarkLargeRepository(b *testing.B) {
 			if result.Error != nil {
 				b.Fatal(command, result.Error)
 			}
-			busy := slices.ContainsFunc(r.a.commandJobRefs(), func(j commandJobRef) bool { return j.job.busy })
+			busy := slices.ContainsFunc(r.a.commandJobRefs(), func(j commandJobRef) bool { return j.job.Busy })
 			if !busy && result.Status != "running" && result.Status != "queued" {
 				return
 			}

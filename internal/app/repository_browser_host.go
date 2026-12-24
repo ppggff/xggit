@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/connectionui"
 	"xggit/internal/connectionview"
 )
@@ -142,7 +143,7 @@ func (a *App) consumeRepositoryBrowser(frame connectionview.Snapshot, report con
 			return nil
 		}
 		id := "repo.browse"
-		args := uiCommandArgs{Mode: action.Name, ProjectionToken: action.DraftToken}
+		args := cmdexec.Args{Mode: action.Name, ProjectionToken: action.DraftToken}
 		switch action.Kind {
 		case connectionview.OpenBrowsedRepository:
 			if v.OpenDisabled || v.Selected != a.repoBrowser.selected || v.BrowserPath != a.repoBrowser.directory.Path {
@@ -166,14 +167,14 @@ func (a *App) consumeRepositoryBrowser(frame connectionview.Snapshot, report con
 			case "source":
 				args.Target = action.Value
 			case "hidden":
-				args.Enabled = uiBool(action.Value == "true")
+				args.Enabled = cmdexec.Bool(action.Value == "true")
 			default:
 				return fmt.Errorf("未知仓库浏览操作")
 			}
 		default:
 			return fmt.Errorf("未知仓库浏览操作")
 		}
-		result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: id, Arguments: commandArguments(args), Source: action.Source})
+		result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: id, Arguments: cmdexec.EncodeArgs(args), Source: action.Source})
 		if result.Error != nil {
 			return fmt.Errorf("%s", result.Error.Message)
 		}

@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/operation"
 	"xggit/internal/workspacenav"
@@ -49,7 +50,7 @@ func TestUICommandsReadRealGitThroughUIQueueWithoutMouse(t *testing.T) {
 	s.current().included = map[string]bool{}
 	s.current().hidden = map[string]bool{}
 	a.sessions = workspacenav.Of(s)
-	wait := func(id string) UICommandResult {
+	wait := func(id string) cmdexec.Result {
 		deadline := time.After(10 * time.Second)
 		for {
 			result, ok := a.UICommandResult(id)
@@ -102,7 +103,7 @@ func TestUICommandsReadRealGitThroughUIQueueWithoutMouse(t *testing.T) {
 	if canceled.Status != "accepted" {
 		t.Fatal(canceled)
 	}
-	p.sourceJob.stop()
+	p.sourceJob.Stop()
 	if got := wait(canceled.RequestID); got.Status != "canceled" {
 		t.Fatal(got)
 	}

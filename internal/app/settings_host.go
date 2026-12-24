@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"math"
+	"xggit/internal/cmdexec"
 	"xggit/internal/settingsui"
 	"xggit/internal/settingsview"
 )
@@ -50,7 +51,7 @@ func (a *App) consumeSettingsReport(frame settingsFrame, report settingsui.Repor
 				a.installSettingsNumberReading(reading.Key, v.Session, reading.Reading)
 			}
 		}
-		id, args := "", uiCommandArgs{}
+		id, args := "", cmdexec.Args{}
 		switch action.Kind {
 		case settingsui.Category, settingsui.Edit, settingsui.Search, settingsui.Reveal:
 			id = "settings.edit"
@@ -88,7 +89,7 @@ func (a *App) consumeSettingsReport(frame settingsFrame, report settingsui.Repor
 			id = "git.probe"
 			// expected advanced only through this report's accepted edit prefix.
 			// Probe that published draft, not the frame preceding native input.
-			args.Executable = uiText(a.settingsDraft.GitExecutable)
+			args.Executable = cmdexec.Text(a.settingsDraft.GitExecutable)
 		case settingsui.CancelGit:
 			if frame.gitCancel == nil || action.Value != frame.gitIdentity {
 				return fmt.Errorf("设置任务已变化")
@@ -112,7 +113,7 @@ func (a *App) consumeSettingsReport(frame settingsFrame, report settingsui.Repor
 		if source != "button" && source != "menu" && source != "internal" && !(source == "shortcut" && action.Kind == settingsui.Reveal) {
 			return fmt.Errorf("未知设置事件来源")
 		}
-		var result UICommandResult
+		var result cmdexec.Result
 		switch action.Kind {
 		case settingsui.Category:
 			result = a.submitSettingsEdit(source, settingsEditRequest{Category: action.Value, ProjectionToken: expected})
@@ -121,7 +122,7 @@ func (a *App) consumeSettingsReport(frame settingsFrame, report settingsui.Repor
 		case settingsui.Reveal:
 			result = a.submitSettingsEdit(source, settingsEditRequest{Reveal: action.Value, ProjectionToken: expected})
 		case settingsui.Edit:
-			result = a.submitSettingsEdit(source, settingsEditRequest{Fields: []commandFormField{{Name: action.Name, Value: action.Value}}, ProjectionToken: expected})
+			result = a.submitSettingsEdit(source, settingsEditRequest{Fields: []cmdexec.FormField{{Name: action.Name, Value: action.Value}}, ProjectionToken: expected})
 		default:
 			result = a.invokeCommand(id, source, args)
 		}

@@ -52,9 +52,12 @@ var executionAttachers = []string{
 	"internal/app/undo_receipts.go:prepareUndoProjection",
 }
 
-var executionLookup = regexp.MustCompile(`^\{\s*return valueOf\[\w+\]\(e\)\s*\}$`)
+var executionLookup = regexp.MustCompile(`^\{\s*return cmdexec\.ValueOf\[\w+\]\(e\)\s*\}$`)
 
-const sequenceOwnerLookup = "{\n\tif v := valueOf[sequenceParent](e); v != nil {\n\t\treturn v.run\n\t}\n\treturn nil\n}"
+// Several targets guard their own task, whatever their type.
+var executionIntent = regexp.MustCompile(`(^|\.)(e|[eE]xecution|active)\.Intent$`)
+
+const sequenceOwnerLookup = "{\n\tif v := cmdexec.ValueOf[sequenceParent](e); v != nil {\n\t\treturn v.run\n\t}\n\treturn nil\n}"
 
 // executionLookupCall reports a lookup on a plain name or field path.
 func executionLookupCall(call *ast.CallExpr) bool {
@@ -73,7 +76,7 @@ func plainPath(expr ast.Expr) bool {
 }
 
 func executionValueSource(r *Report, rel string, file *ast.File) {
-	if !application(rel) {
+	if !application(rel) || executionSource(rel) {
 		return
 	}
 	for _, decl := range file.Decls {
@@ -84,32 +87,26 @@ func executionValueSource(r *Report, rel string, file *ast.File) {
 			if owner := executionLookups[name]; owner != "" {
 				params := fn.Type.Params.List
 				body := nodePublicationText(fn.Body)
-				if rel != owner || fn.Recv != nil || len(params) != 1 || len(params[0].Names) != 1 || params[0].Names[0].Name != "e" || nodePublicationText(params[0].Type) != "*uiCommandExecution" ||
+				if rel != owner || fn.Recv != nil || len(params) != 1 || len(params[0].Names) != 1 || params[0].Names[0].Name != "e" || nodePublicationText(params[0].Type) != "*cmdexec.Execution" ||
 					!executionLookup.MatchString(body) && (name != "sequenceOwnerOf" || body != sequenceOwnerLookup) {
 					r.Violations = append(r.Violations, "execution lookup does more than read: "+rel+":"+name)
 				}
 				continue
 			}
 		}
-		if rel == "internal/app/ui_command_types.go" && fn != nil && slices.Contains([]string{"attach", "valueOf", "detachValue"}, name) {
-			continue
-		}
 		ast.Inspect(decl, func(n ast.Node) bool {
 			switch v := n.(type) {
-			case *ast.Ident:
-				if v.Name == "valueOf" {
+			case *ast.SelectorExpr:
+				text := nodePublicationText(v)
+				if text == "cmdexec.ValueOf" || executionIntent.MatchString(text) && rel+":"+name != "internal/app/history_location_execution.go:typedTaskGuard" {
 					r.Violations = append(r.Violations, "execution value read outside its lookup: "+rel+":"+name)
 				}
-				if v.Name == "detachValue" && !slices.Contains(executionAttachers, rel+":"+name) {
-					r.Violations = append(r.Violations, "execution value changed outside its owner: "+rel+":"+name)
-				}
-			case *ast.SelectorExpr:
-				if (v.Sel.Name == "attach" || v.Sel.Name == "attached") && !slices.Contains(executionAttachers, rel+":"+name) {
+				if (text == "cmdexec.Detach" || v.Sel.Name == "Attach") && !slices.Contains(executionAttachers, rel+":"+name) {
 					r.Violations = append(r.Violations, "execution value changed outside its owner: "+rel+":"+name)
 				}
 			case *ast.AssignStmt:
 				for _, left := range v.Lhs {
-					if sel, ok := left.(*ast.SelectorExpr); ok && sel.Sel.Name == "intent" {
+					if sel, ok := left.(*ast.SelectorExpr); ok && sel.Sel.Name == "Intent" {
 						r.Violations = append(r.Violations, "execution target replaced after preparation: "+rel+":"+name)
 					}
 				}

@@ -155,13 +155,14 @@ func Imports(root string) (map[string][]string, error) {
 }
 
 const (
-	kernel  = "xggit/internal/cmdkernel"
-	feature = "xggit/internal/feature"
+	kernel    = "xggit/internal/cmdkernel"
+	execution = "xggit/internal/cmdexec"
+	feature   = "xggit/internal/feature"
 )
 
 // CheckImports enforces the direction host -> features -> feature contract ->
-// command kernel -> everything else. Shared packages may use neither features
-// nor the kernel.
+// command execution -> command kernel -> everything else. Shared packages may use
+// none of these.
 func CheckImports(graph map[string][]string) []string {
 	var issues []string
 	for owner, targets := range graph {
@@ -177,8 +178,10 @@ func CheckImports(graph map[string][]string) []string {
 				allowed = featureOf(owner) != "" && featureOf(owner) == featureOf(target)
 			case target == feature:
 				allowed = featureOf(owner) != ""
-			case inKernel(target):
-				allowed = inKernel(owner) || owner == feature || featureOf(owner) != ""
+			case within(target, kernel):
+				allowed = within(owner, kernel) || within(owner, execution) || within(owner, feature)
+			case within(target, execution):
+				allowed = within(owner, execution) || within(owner, feature)
 			}
 			if !allowed {
 				issues = append(issues, owner+" must not import "+target)
@@ -189,8 +192,8 @@ func CheckImports(graph map[string][]string) []string {
 	return issues
 }
 
-func inKernel(path string) bool {
-	return path == kernel || strings.HasPrefix(path, kernel+"/")
+func within(path, owner string) bool {
+	return path == owner || strings.HasPrefix(path, owner+"/")
 }
 
 func featureOf(path string) string {

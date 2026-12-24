@@ -23,7 +23,7 @@ func requestSearchReveal(p *page, row int) {
 	p.searchDelivery = searchview.Delivery{Version: p.searchReadingVersion, Row: row}
 }
 func searchContextIdentity(p *page) string {
-	return cmdkernel.Key([]any{resultProjectionToken(p), p.sourceRev, p.searchReading.row, p.searchReading.path, p.searchReading.job.seq, p.searchReading.lines != nil})
+	return cmdkernel.Key([]any{resultProjectionToken(p), p.sourceRev, p.searchReading.row, p.searchReading.path, p.searchReading.job.Seq, p.searchReading.lines != nil})
 }
 
 func installedSearchContext(p *page) searchContextDisplay {

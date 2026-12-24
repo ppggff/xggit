@@ -5,6 +5,7 @@ import "xggit/internal/stdreader"
 import (
 	"github.com/egoist/mygo/ui/editor"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/readingcontrol"
 )
 
@@ -14,7 +15,7 @@ func TestCommandTextLifetimePreservesUndoOwnerAndRejectsABAReader(t *testing.T) 
 	text := definitionSource(d)
 	document := a.definitionText(d)
 	lifetime, identity := document.lifetime, document.identity
-	old := a.bindReader(uiCommandArgs{Scope: "definition", Source: d.ID, Target: "source"})
+	old := a.bindReader(cmdexec.Args{Scope: "definition", Source: d.ID, Target: "source"})
 	setDefinitionSource(t, a, d.ID, text+"\n")
 	setDefinitionSource(t, a, d.ID, text)
 	current := a.definitionText(a.commands.definitions.drafts[d.ID])

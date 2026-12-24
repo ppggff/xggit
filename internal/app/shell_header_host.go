@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/shellui"
 	"xggit/internal/shellview"
@@ -42,8 +43,8 @@ func (a *App) shellHeaderToken(themes []themeSummary) string {
 func (a *App) projectShellHeader(c *ui.Context, width float32) shellHeaderFrame {
 	themes := a.themeSummaries(c.Locale())
 	f := shellHeaderFrame{scene: a.shellScene(), token: a.shellHeaderToken(themes), locale: c.Locale(), owner: a.current(), requests: map[string]UICommandRequest{}}
-	control := func(label, icon, id string, args uiCommandArgs, disabled bool) shellview.Control {
-		data, argumentKey := controlArguments(args)
+	control := func(label, icon, id string, args cmdexec.Args, disabled bool) shellview.Control {
+		data, argumentKey := cmdexec.EncodeControlArgs(args)
 		key := id + ":" + argumentKey
 		if !disabled {
 			f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: id, Arguments: data, Source: "button"}
@@ -64,28 +65,28 @@ func (a *App) projectShellHeader(c *ui.Context, width float32) shellHeaderFrame 
 		if s != a.current() {
 			label = "关闭仓库"
 		}
-		closing := control(label, "close", "repo.close", uiCommandArgs{Repository: a.repositoryCommandKey(s)}, false)
-		activate := control("", "", "repo.activate", uiCommandArgs{Repository: a.repositoryCommandKey(s)}, false)
+		closing := control(label, "close", "repo.close", cmdexec.Args{Repository: a.repositoryCommandKey(s)}, false)
+		activate := control("", "", "repo.activate", cmdexec.Args{Repository: a.repositoryCommandKey(s)}, false)
 		repos = append(repos, shellview.Repository{Key: key, Title: repoLabels[s], Location: s.repo.Location(), Activate: activate.Key, Close: closing})
 		if s == a.current() {
 			v.Active = key
 		}
 	}
 	if p := a.maximizedDetail(); p != nil {
-		v.Toggle = control("还原布局", "restore-detail", "layout.detail", uiCommandArgs{Repository: a.repositoryCommandKey(f.owner), Page: p.id, Expanded: uiBool(false)}, false)
+		v.Toggle = control("还原布局", "restore-detail", "layout.detail", cmdexec.Args{Repository: a.repositoryCommandKey(f.owner), Page: p.id, Expanded: cmdexec.Bool(false)}, false)
 	} else {
 		label := "收起侧栏"
 		if a.prefs.SidebarHidden {
 			label = "显示侧栏"
 		}
-		v.Toggle = control(label, "panel", "layout.panel", uiCommandArgs{Panel: "sidebar", Visible: uiBool(a.prefs.SidebarHidden)}, false)
+		v.Toggle = control(label, "panel", "layout.panel", cmdexec.Args{Panel: "sidebar", Visible: cmdexec.Bool(a.prefs.SidebarHidden)}, false)
 	}
-	closeArgs := uiCommandArgs{}
+	closeArgs := cmdexec.Args{}
 	if f.owner != nil {
 		closeArgs.Repository = a.repositoryCommandKey(f.owner)
 	}
 	v.Close = control("关闭当前仓库", "close", "repo.close", closeArgs, f.owner == nil)
-	v.Open = control("打开", "plus", "repo.open", uiCommandArgs{}, false)
+	v.Open = control("打开", "plus", "repo.open", cmdexec.Args{}, false)
 	v.Open.Tooltip = tr(c, "打开仓库 · ⌘O")
 	newRepository := v.Open
 	newRepository.Label = tr(c, "新增…")
@@ -99,7 +100,7 @@ func (a *App) projectShellHeader(c *ui.Context, width float32) shellHeaderFrame 
 		}
 		disabled := a.sharedProfileDisabled() != ""
 		for _, entry := range entries {
-			item := control("", "", "catalog.activate", uiCommandArgs{Repository: entry.DefaultSourceID}, disabled)
+			item := control("", "", "catalog.activate", cmdexec.Args{Repository: entry.DefaultSourceID}, disabled)
 			item.Label = catalogName(entry)
 			if names[item.Label] > 1 {
 				item.Label += " · " + catalogSourceDisplay(catalog, entry.Sources[entry.DefaultSourceID])
@@ -107,14 +108,14 @@ func (a *App) projectShellHeader(c *ui.Context, width float32) shellHeaderFrame 
 			openMenu = append(openMenu, shellview.MenuItem{Control: item})
 		}
 	}
-	v.Navigate = control("快速跳转", "search", "navigation.open", uiCommandArgs{}, false)
+	v.Navigate = control("快速跳转", "search", "navigation.open", cmdexec.Args{}, false)
 	v.Navigate.Tooltip = tr(c, "快速跳转 · ⌘K")
-	detailLabel, detailArgs, detailEnabled := "收起详情", uiCommandArgs{Panel: "details"}, false
+	detailLabel, detailArgs, detailEnabled := "收起详情", cmdexec.Args{Panel: "details"}, false
 	if f.owner != nil && f.owner.current() != nil {
 		p := f.owner.current()
 		detailEnabled = f.owner.unavailable == nil && detailsPanelAvailable(p)
 		detailArgs.Repository, detailArgs.Page = a.repositoryCommandKey(f.owner), p.id
-		detailArgs.Visible = uiBool(p.detailsHidden)
+		detailArgs.Visible = cmdexec.Bool(p.detailsHidden)
 		if p.detailsHidden {
 			detailLabel = "显示详情"
 		}
@@ -132,7 +133,7 @@ func (a *App) projectShellHeader(c *ui.Context, width float32) shellHeaderFrame 
 	for _, item := range toolbarPool {
 		d, _ := findCommand(item.ID)
 		disabled := a.commandDisabled(d)
-		b := control("", item.Icon, item.ID, uiCommandArgs{}, disabled != "")
+		b := control("", item.Icon, item.ID, cmdexec.Args{}, disabled != "")
 		b.Label = tr(c, "快捷入口") + " · " + tr(c, item.Title)
 		b.Tooltip = tr(c, item.Title)
 		if disabled != "" {
@@ -143,7 +144,7 @@ func (a *App) projectShellHeader(c *ui.Context, width float32) shellHeaderFrame 
 	menu := []shellview.MenuItem{}
 	themeMenu := tr(c, "主题")
 	for _, theme := range themes {
-		item := control("", "", "theme.select", uiCommandArgs{Target: theme.ID}, false)
+		item := control("", "", "theme.select", cmdexec.Args{Target: theme.ID}, false)
 		item.Label, item.Tooltip = theme.Name, theme.Name
 		menu = append(menu, shellview.MenuItem{Control: item, Submenu: themeMenu, Checked: a.prefs.Theme == theme.ID})
 	}
@@ -156,7 +157,7 @@ func (a *App) projectShellHeader(c *ui.Context, width float32) shellHeaderFrame 
 		menu = append(menu, shellview.MenuItem{Control: shellview.Control{Label: tr(c, "最近使用"), Disabled: true}})
 		for _, item := range recent {
 			d, _ := findCommand(item.ID)
-			menu = append(menu, shellview.MenuItem{Control: control(item.Title, "", item.ID, uiCommandArgs{}, a.commandDisabled(d) != "")})
+			menu = append(menu, shellview.MenuItem{Control: control(item.Title, "", item.ID, cmdexec.Args{}, a.commandDisabled(d) != "")})
 		}
 		menu = append(menu, shellview.MenuItem{Separator: true}, shellview.MenuItem{Control: shellview.Control{Label: tr(c, "全部功能"), Disabled: true}})
 	}
@@ -165,7 +166,7 @@ func (a *App) projectShellHeader(c *ui.Context, width float32) shellHeaderFrame 
 			menu = append(menu, shellview.MenuItem{Separator: true})
 			continue
 		}
-		args := uiCommandArgs{}
+		args := cmdexec.Args{}
 		if entry.id == "todo.open" && f.owner != nil {
 			args = a.pageCommandArguments(f.owner, f.owner.current())
 		}

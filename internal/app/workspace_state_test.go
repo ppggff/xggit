@@ -143,7 +143,7 @@ func TestCheckpointDuringRestoreKeepsLatestDraftAndPendingFocus(t *testing.T) {
 	p.draft = p.draft.WithText("original draft")
 	v := capturePage(p)
 	applyPageInputs(p, v)
-	p.primary.begin(primaryTarget{saved: &v, unverified: true}, p.historyJob.seq)
+	p.primary.begin(primaryTarget{saved: &v, unverified: true}, p.historyJob.Seq)
 	p.draft = p.draft.WithText("new draft while loading")
 	a.resume.restoreFocus = "page/" + p.id + "/code"
 	a.resume.focus = ""

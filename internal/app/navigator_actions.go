@@ -1,5 +1,7 @@
 package app
 
+import "xggit/internal/cmdexec"
+
 import "fmt"
 
 type navVisit struct {
@@ -183,7 +185,7 @@ func (a *App) executeNavigator(v navCandidate) {
 		copy := v
 		candidate = &copy
 	}
-	result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: id, Arguments: commandArguments(args), Source: "palette", candidate: candidate})
+	result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: id, Arguments: cmdexec.EncodeArgs(args), Source: "palette", candidate: candidate})
 	if result.Error != nil {
 		a.navigator.err = result.Error.Message
 		a.navigator.dirty = true
@@ -223,7 +225,7 @@ func (a *App) navigatorLocated(s *session, target string) {
 	v := a.navPending
 	if v != nil && (v.Kind == "branch" || v.Kind == "remote" || v.Kind == "tag" || v.Kind == "commit") {
 		a.navigatorArrived(s, v.Kind, target)
-	} else if v == nil && a.commands.active != nil && a.commands.active.operationKind == "locate" {
+	} else if v == nil && a.commands.active != nil && a.commands.active.OperationKind == "locate" {
 		kind, title := "commit", target
 		for _, ref := range s.refs {
 			if ref.Name == target {
@@ -246,13 +248,13 @@ func (a *App) rememberLoadedReadingPage(p *page) {
 		if s.current() != p || p.restorePending() {
 			continue
 		}
-		if p.historyJob.busy || p.detailJob.busy || p.historyJob.err != "" || p.detailJob.err != "" {
+		if p.historyJob.Busy || p.detailJob.Busy || p.historyJob.Err != "" || p.detailJob.Err != "" {
 			return
 		}
 		if p.kind == "tag" && p.tag == nil {
 			return
 		}
-		if (p.kind == "file" || p.kind == "revision") && len(p.commits) == 0 && !p.historyJob.completed {
+		if (p.kind == "file" || p.kind == "revision") && len(p.commits) == 0 && !p.historyJob.Completed {
 			return
 		}
 		if p.kind == "blame" && !p.blame.Shown() {
@@ -270,7 +272,7 @@ func (a *App) rememberLoadedReadingPage(p *page) {
 }
 
 func (a *App) rememberExplicitComparison(p *page) {
-	if a.commands.active == nil || a.commands.active.operationKind != "compare-commits" || !fixedFileRevision(p.comparison.Old) || !fixedFileRevision(p.comparison.New) {
+	if a.commands.active == nil || a.commands.active.OperationKind != "compare-commits" || !fixedFileRevision(p.comparison.Old) || !fixedFileRevision(p.comparison.New) {
 		return
 	}
 	for _, s := range a.sessions.All() {
@@ -282,8 +284,8 @@ func (a *App) rememberExplicitComparison(p *page) {
 	}
 }
 
-func navigatorCommand(v navCandidate) (string, uiCommandArgs) {
-	args := uiCommandArgs{}
+func navigatorCommand(v navCandidate) (string, cmdexec.Args) {
+	args := cmdexec.Args{}
 	if v.Kind == "command" {
 		aliases := map[string]string{"open": "repo.open", "settings": "settings.open", "restart": "app.restart", "updates": "app.updates", "diagnostics": "diagnostics.open", "operations": "operations.open", "undo": "history.undo", "redo": "history.redo", "working": "workspace.open", "history": "history.main", "refresh": "page.refresh", "back": "navigation.back", "forward": "navigation.forward"}
 		if id := aliases[v.Command]; id != "" {
@@ -293,11 +295,11 @@ func navigatorCommand(v navCandidate) (string, uiCommandArgs) {
 			return v.Command, args
 		}
 		if v.Command == "search-code" {
-			args.Query = uiText(v.Target)
+			args.Query = cmdexec.Text(v.Target)
 			return "code.search", args
 		}
 		if v.Command == "search-history" {
-			args.Query = uiText(v.Target)
+			args.Query = cmdexec.Text(v.Target)
 			args.Kind = "message"
 			return "history.search", args
 		}
