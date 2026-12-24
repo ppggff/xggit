@@ -2,6 +2,9 @@ package app
 
 import (
 	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"reflect"
 	"testing"
 	"time"
@@ -54,7 +57,12 @@ func TestExternalScheduleForegroundAndActivation(t *testing.T) {
 	externalDrain(t, a, p, q)
 	other := newPage(p.repo, "other", "history")
 	s.pages.Append(other)
-	s.external, _ = s.external.Observed(time.Now().Add(-2*time.Second), s.external.Check(p.repo, false, "", false), external.Found{}, nil, s.refs)
+	check := s.external.Check(p.repo, false, "", false)
+	found, err := check.Run(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.external, _ = s.external.Observed(time.Now().Add(-2*time.Second), check, found, nil, s.refs)
 	s.external = s.external.CheckAt(time.Now().Add(time.Hour))
 	s.pages.SelectAt(1)
 	a.maintainExternalReads()
@@ -173,5 +181,107 @@ func TestExternalScheduleProbeDoesNotResetPendingRefreshBackoff(t *testing.T) {
 	externalDrain(t, a, p, q)
 	if s.external.Failures() != 2 || time.Until(s.external.Next()) < 9*time.Second {
 		t.Fatal("body failure did not back off", s.external.Failures(), s.external.Issue())
+	}
+}
+
+func TestExternalObservationMarksThePagesItConcerns(t *testing.T) {
+	type fixture struct {
+		a                               *App
+		s                               *session
+		history, shown, other, retained *page
+		read                            *externalRead
+	}
+	// The shown page has been checked once, then something changes outside.
+	prepare := func(t *testing.T, change func(path string)) (fixture, external.Found) {
+		t.Helper()
+		a, history, _ := historyReadFixture(t)
+		a.setExternalForeground(true)
+		s := a.current()
+		working := func(id string, repo *gitread.Repo) *page {
+			p := newPage(repo, id, "working")
+			p.Comparison = gitread.Comparison{New: "WORKTREE", Scope: "unstaged"}
+			return p
+		}
+		elsewhere := *history.repo
+		elsewhere.Path += "-other-worktree"
+		f := fixture{a: a, s: s, history: history, shown: working("shown", history.repo), other: working("other", &elsewhere), retained: working("retained", history.repo)}
+		f.shown.currentPath = "README.md"
+		s.pages.Append(f.shown)
+		s.pages.Append(f.other)
+		s.pages.SelectAt(1)
+		s.workPages = map[string]*page{"retained": f.retained}
+		look := func() (external.Check, external.Found) {
+			check := s.external.Check(history.repo, true, "README.md", false)
+			found, err := check.Run(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			return check, found
+		}
+		check, found := look()
+		s.external, _ = s.external.At(history.repo.Location()).Observed(time.Now(), check, found, nil, s.refs)
+		change(history.repo.Path)
+		check, found = look()
+		history.referenceKey = "old"
+		f.read = &externalRead{display: a.externalDisplay(), working: true, owner: s, ownerRepo: s.repo, page: f.shown, repo: history.repo, epoch: s.commandEpoch, path: "README.md", check: check, resources: a.snapshotReadResources(history.repo.Location()), generation: s.externalJob.Seq}
+		a.taskBinding = f.read.resources.binding // as while a finished task publishes
+		return f, found
+	}
+	edit := func(path string) {
+		if err := os.WriteFile(filepath.Join(path, "README.md"), []byte("edited outside\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	both := func(path string) {
+		edit(path)
+		if out, err := exec.Command("git", "-C", path, "branch", "made-outside").CombinedOutput(); err != nil {
+			t.Fatal(err, string(out))
+		}
+	}
+	dirty := func(f fixture) [4]bool {
+		return [4]bool{f.history.externalDirty, f.shown.externalDirty, f.other.externalDirty, f.retained.externalDirty}
+	}
+	t.Run("a file", func(t *testing.T) {
+		f, found := prepare(t, edit)
+		f.a.installExternalObservation(f.read, found, nil)
+		if dirty(f) != [4]bool{false, true, false, true} || f.history.referenceKey != "old" {
+			t.Fatal(dirty(f), f.history.referenceKey)
+		}
+	})
+	t.Run("a branch", func(t *testing.T) {
+		f, found := prepare(t, both)
+		f.a.installExternalObservation(f.read, found, nil)
+		if dirty(f) != [4]bool{true, true, true, true} || f.history.referenceKey != "" {
+			t.Fatal(dirty(f), f.history.referenceKey)
+		}
+	})
+	t.Run("nothing, but the user asked", func(t *testing.T) {
+		f, found := prepare(t, func(string) {})
+		f.read.manual, f.shown.refreshPending = true, true
+		if !f.a.repositoryFreshness(f.s).Pending {
+			t.Fatal("a refresh that waits is not reported")
+		}
+		f.a.installExternalObservation(f.read, found, nil)
+		if dirty(f) != [4]bool{false, true, false, false} || f.shown.refreshPending {
+			t.Fatal(dirty(f), f.shown.refreshPending)
+		}
+	})
+	for name, late := range map[string]func(fixture){
+		"another file":        func(f fixture) { f.shown.currentPath = "other.txt" },
+		"another command":     func(f fixture) { f.s.commandEpoch++ },
+		"another repository":  func(f fixture) { r := *f.s.repo; f.s.repo = &r },
+		"another check":       func(f fixture) { f.s.externalJob.Seq++ },
+		"another page":        func(f fixture) { f.s.pages.SelectAt(2) },
+		"another Git version": func(f fixture) { f.a.taskBinding = &gitread.Binding{} },
+	} {
+		t.Run(name, func(t *testing.T) {
+			f, found := prepare(t, both)
+			late(f)
+			before := f.s.external
+			f.a.installExternalObservation(f.read, found, nil)
+			if f.s.external != before || dirty(f) != [4]bool{} || f.history.referenceKey != "old" {
+				t.Fatal("a late result was installed", dirty(f))
+			}
+		})
 	}
 }

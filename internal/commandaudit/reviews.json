@@ -15799,7 +15799,7 @@
     "internal/app/external_pages.go:*App.installExternalObservation": {
       "kind": "execution",
       "digest": "51778410165ce6999afbe8a1c036f3c58541836b99d52df119f4b51f01d83d41",
-      "reason": "Runs on the UI thread after the same guards as before: foreground, same selection, repository, path, epoch, slot generation and binding, no command active. External.Observed says what changed; this function installs references and marks pages dirty in the same order. A failure or another repository identity leaves every page and list as it was."
+      "reason": "Runs on the UI thread after the same guards as before: foreground, same selection, repository, path, epoch, slot generation and binding, no command active. External.Observed says what changed; this function installs references and marks pages dirty in the same order. A failure or another repository identity leaves every list and the other pages as they were; a refresh the user asked for still marks its page to be read again when the check itself succeeded."
     },
     "internal/app/external_pages.go:*App.maintainExternalReads": {
       "kind": "execution",

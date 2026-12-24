@@ -79,7 +79,7 @@ func TestDueWaitsForTheIntervalOrTheFailure(t *testing.T) {
 
 func TestSoonAndAnotherPlaceKeepAFailuresDelay(t *testing.T) {
 	r := after(fakeRepo("/one"), "refs", "tree")
-	if r.Soon().Next() != now.Add(debounce) || r.At("place") != r {
+	if r.Soon().Next() != now.Add(time.Second) || r.At("place") != r {
 		t.Fatal(r.Soon().Next())
 	}
 	if first := (Repository{}).CheckAt(now).Soon(); !first.Next().IsZero() {

@@ -152,6 +152,20 @@ func TestExternalWorkingRepeatedEditAndFailedReadPreserveBody(t *testing.T) {
 	if p.externalDirty || s.external.Failures() != 0 || string(p.raw) != "third external edit\n" {
 		t.Fatal("reading the page did not settle the failures", s.external.Failures())
 	}
+	if err := os.WriteFile(path, []byte("fourth external edit\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if look(); !p.externalDirty {
+		t.Fatal("the fourth edit was not noticed")
+	}
+	if err := os.WriteFile(filepath.Join(p.repo.Path, ".git", "index"), []byte("broken"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	a.maintainExternalReads()
+	externalDrain(t, a, p, q)
+	if !p.externalDirty || s.external.Failures() != 1 || s.external.Issue() == "" || string(p.raw) != "third external edit\n" {
+		t.Fatal("a page that could not be read does not delay the next check", s.external.Failures(), s.external.Issue())
+	}
 }
 
 func TestCommentRowsWaitWhileTheRepositoryCannotBeChecked(t *testing.T) {
