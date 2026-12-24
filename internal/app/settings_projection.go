@@ -315,28 +315,30 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 	i = menu("logOutputKiB", "单次输出上限", fmt.Sprint(d.Diagnostics.OutputKiB), fmt.Sprintf("%d KiB", d.Diagnostics.OutputKiB), options, true)
 	fields[i].Tooltip = fmt.Sprintf(t("每个输入/输出流实际上限 %d KiB；也受轮转大小限制，截断会明确标记"), d.Diagnostics.OutputBytes()>>10)
 	normalized, pathError := gitread.NormalizeExecutable(d.GitExecutable)
-	matches := pathError == nil && normalized == a.git.candidate
-	probeVisible := a.git.probe != nil && !a.git.job.Busy && matches
-	v.Git.Busy, v.Git.SettingsBusy = a.git.job.Busy, a.git.job.Busy && a.git.mode == "settings"
-	v.Git.ProbeDisabled = a.git.job.Busy || pathError != nil
+	git := a.connections.Program(a.prefs.GitExecutable)
+	matches := pathError == nil && normalized == git.Candidate
+	probeVisible := git.Probe != nil && !git.Loading && matches
+	v.Git.Busy, v.Git.SettingsBusy = git.Loading, a.connections.VerifiesSettings()
+	v.Git.ProbeDisabled = git.Loading || pathError != nil
 	if pathError != nil {
 		v.Git.Error = a.tr(pathError.Error())
 	}
-	if a.git.active != nil && a.git.active.Executable == a.prefs.GitExecutable && (!probeVisible || a.git.probe.Executable != a.git.active.Executable) {
-		v.Git.Current = fmt.Sprintf(t("当前：%s"), a.git.active.Version)
-		v.Git.CurrentPath = a.git.active.Path
+	if git.Verified && (!probeVisible || git.Probe.Executable != git.Active.Executable) {
+		v.Git.Current = fmt.Sprintf(t("当前：%s"), git.Active.Version)
+		v.Git.CurrentPath = git.Active.Path
 	}
 	if probeVisible {
-		v.Git.Probe = a.git.probe.Path + " · " + a.git.probe.Version
+		v.Git.Probe = git.Probe.Path + " · " + git.Probe.Version
 	}
-	if a.git.job.Err != "" && matches {
+	if git.Error != "" && matches {
 		v.Git.Failure = t("Git 探测失败，当前配置未更改")
-		if a.git.probe != nil {
+		if git.Probe != nil {
 			v.Git.Failure = t("设置保存失败，当前配置未更改")
 		}
-		v.Git.FailureDetail = a.git.job.Err
+		v.Git.FailureDetail = git.Error
 	}
-	v.Git.JobError, v.Git.JobErrorDetail = jobErrorFor(c, &a.git.job), a.git.job.Err
+	program, _ := a.connections.Slots()
+	v.Git.JobError, v.Git.JobErrorDetail = jobErrorFor(c, program), git.Error
 	f := settingsFrame{updateCheckToken: a.updates.Token(a.commandRun())}
 	for _, task := range a.activityJobs() {
 		if task.Name == "git-configuration" {
@@ -347,7 +349,7 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 	if f.gitCancel != nil {
 		v.Git.CancelKey = f.gitIdentity
 	}
-	v.SaveDisabled = !v.AutoLimitValid || !d.avatars().DirectoryValid() || !v.NumbersValid || a.git.job.Busy || pathError != nil
+	v.SaveDisabled = !v.AutoLimitValid || !d.avatars().DirectoryValid() || !v.NumbersValid || git.Loading || pathError != nil
 	invalidCount := 0
 	for i, field := range fields {
 		if field.Name == "gitExecutable" && pathError != nil {

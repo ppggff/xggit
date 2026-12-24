@@ -9,7 +9,9 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/connectionform"
 	"xggit/internal/feature"
+	"xggit/internal/feature/connections"
 	"xggit/internal/feature/logs"
 	"xggit/internal/selfupdate"
 )
@@ -45,7 +47,7 @@ func TestPanelOpenActualDraftsEffectsAndNoUnrelatedCancellation(t *testing.T) {
 		t.Run(id, func(t *testing.T) {
 			a, s, p := operationFixture(t)
 			a.commands.panel.open, a.activity.open = true, true
-			a.ssh.Port, a.ssh.Path = "invalid draft", "/unfinished path"
+			editSSH(a, func(f *connections.Form) { f.Port, f.Path = "invalid draft", "/unfinished path" })
 			canceled := 0
 			s.undo.cancel = func() { canceled++ }
 			p.fileJob = cmdexec.Slot{Busy: true, Seq: 9}
@@ -67,8 +69,8 @@ func TestPanelOpenActualDraftsEffectsAndNoUnrelatedCancellation(t *testing.T) {
 					t.Fatal("unrelated coordination root", r)
 				}
 			}
-			if id == "repo.ssh.dialog" && (a.ssh.Port != "invalid draft" || a.ssh.Path != "/unfinished path" || a.ssh.Git != "git" || a.ssh.Python != "python3" || a.ssh.Adapter != "" || a.sshDialogSession != 1) {
-				t.Fatal("opener lost raw draft or wrong defaults", a.ssh)
+			if id == "repo.ssh.dialog" && (sshForm(a).Port != "invalid draft" || sshForm(a).Path != "/unfinished path" || sshForm(a).Git != "git" || sshForm(a).Python != "python3" || sshForm(a).Adapter != "" || a.connections.State.Session() != 1) {
+				t.Fatal("opener lost raw draft or wrong defaults", sshForm(a))
 			}
 			if id == "settings.open" && (a.settingsSession != 1 || a.settingsDraft.Font != a.prefs.Font || a.settingsDraft.AutomationEnabled == nil) {
 				t.Fatal("missing owned settings draft")
@@ -96,12 +98,15 @@ func TestPanelSettingsKeepsOpenDraftAndReopenResetsSession(t *testing.T) {
 		t.Fatal("opening settings after close did not initialize a new edit session")
 	}
 	a.commands.panel.open = true
-	a.git.mode = "settings"
-	a.git.job = cmdexec.Slot{Busy: true, Seq: 11}
+	gitSettingQueue(t, a) // holds the result of the test that the settings wait for
+	a.settingsDraft.GitExecutable = appGitWrapper(t)
+	if r := a.ExecuteUICommand(a.pageCommandRequest("settings.apply", `{}`)); r.Status != "accepted" || !a.connections.VerifiesSettings() {
+		t.Fatal("the settings do not wait for their program", r.Status, r.Error)
+	}
 	before := a.settingsFormState()
 	draft := cloneReadingPrefs(a.settingsDraft)
 	r := a.invokeCommand("settings.open", "test", cmdexec.Args{})
-	if r.Status != "rejected" || len(r.Receipts) != 0 || !reflect.DeepEqual(before, a.settingsFormState()) || !reflect.DeepEqual(draft, a.settingsDraft) || !a.commands.panel.open || !a.git.job.Busy {
+	if r.Status != "rejected" || len(r.Receipts) != 0 || !reflect.DeepEqual(before, a.settingsFormState()) || !reflect.DeepEqual(draft, a.settingsDraft) || !a.commands.panel.open || !gitTask(a).Busy {
 		t.Fatal("busy opener changed draft or dismissed origin", r)
 	}
 }
@@ -279,10 +284,12 @@ func TestPanelSnapshotInstallationPreservesDraftsWithoutOpeningCommands(t *testi
 	installSettingsViewFixture(a)
 	a.settingsDraft.Font = "restored unfinished font"
 	a.settingsDraft.autoLimitText = "invalid limit"
-	a.ssh = sshOpenState{Open: true, Host: "unfinished host", Port: "invalid port", Git: "custom git"}
+	editSSH(a, func(f *connections.Form) {
+		*f = connections.Form{Open: true, Address: connectionform.Address{Host: "unfinished host", Port: "invalid port", Git: "custom git"}}
+	})
 	a.commands.panel.open = true
 	a.selectPanelCommand("updates.install")
-	panels := savedPanels{Settings: true, SettingsDraft: cloneReadingPrefs(a.settingsDraft), AutoLimitText: a.settingsDraft.autoLimitText, SSH: a.ssh, Operations: true, ActionFilter: "kept filter", ActionRepoOnly: true, Updates: true, Commands: a.snapshotCommandPanel()}
+	panels := savedPanels{Settings: true, SettingsDraft: cloneReadingPrefs(a.settingsDraft), AutoLimitText: a.settingsDraft.autoLimitText, SavedWindow: a.connections.State.Save(), Operations: true, ActionFilter: "kept filter", ActionRepoOnly: true, Updates: true, Commands: a.snapshotCommandPanel()}
 	b, _, _ := operationFixture(t)
 	b.resume = &workspaceRuntime{panels: &panels}
 	// A transaction read here would fail. Installation must not load or execute it.
@@ -297,7 +304,7 @@ func TestPanelSnapshotInstallationPreservesDraftsWithoutOpeningCommands(t *testi
 	}
 	setUpdateManager(b, m)
 	b.restorePanels()
-	if !b.settings || b.settingsDraft.Font != a.settingsDraft.Font || b.settingsDraft.autoLimitText != "invalid limit" || b.ssh != a.ssh || !b.actionView.open || b.actionView.filter != "kept filter" || !b.actionView.repoOnly || !b.updates.State.Open() || b.updates.Task().Busy || b.openJob.Busy || b.git.job.Busy || b.sshProbe.Busy || len(b.commands.executions) != 0 || b.settingsSession != 0 || b.sshDialogSession != 0 || b.commands.panel.id != "updates.install" || b.commands.panel.result.RequestID != "" || b.keyboard.pending != "" || (b.actions != nil && len(b.actions.Snapshot()) != 0) {
+	if !b.settings || b.settingsDraft.Font != a.settingsDraft.Font || b.settingsDraft.autoLimitText != "invalid limit" || sshForm(b) != sshForm(a) || !b.actionView.open || b.actionView.filter != "kept filter" || !b.actionView.repoOnly || !b.updates.State.Open() || b.updates.Task().Busy || b.openJob.Busy || gitTask(b).Busy || sshTask(b).Busy || len(b.commands.executions) != 0 || b.settingsSession != 0 || b.connections.State.Session() != 0 || b.commands.panel.id != "updates.install" || b.commands.panel.result.RequestID != "" || b.keyboard.pending != "" || (b.actions != nil && len(b.actions.Snapshot()) != 0) {
 		t.Fatal("snapshot replayed an opener, submitted a draft, or lost owned state")
 	}
 }

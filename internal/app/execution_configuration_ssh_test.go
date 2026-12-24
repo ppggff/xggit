@@ -2,12 +2,13 @@ package app
 
 import (
 	"encoding/json"
-	"github.com/egoist/mygo/ui"
 	"os"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/egoist/mygo/ui"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -81,7 +82,7 @@ func TestExecutionConfigurationRealSSHProbeCancellation(t *testing.T) {
 	}
 	r, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
 	r = wait(r.RequestID)
-	if r.Status != "completed" || len(presentationFacts(r, "ssh.probed")) != 1 || a.sshProbeInfo == nil || a.sshProbeInfo.GitVersion == "" || a.sessions.Len() != 0 || cmdkernel.Key(a.prefs.SSHProfiles) != profiles {
+	if r.Status != "completed" || len(presentationFacts(r, "ssh.probed")) != 1 || testedServer(a) == nil || testedServer(a).GitVersion == "" || a.sessions.Len() != 0 || cmdkernel.Key(a.prefs.SSHProfiles) != profiles {
 		t.Fatal("real SSH verification did not publish isolated success", r.Status, r.Error)
 	}
 	mode("slow")
@@ -113,13 +114,13 @@ func TestExecutionConfigurationRealSSHProbeCancellation(t *testing.T) {
 		t.Fatal("real SSH UI cancellation failed", c.Status, c.CommandID, a.error)
 	}
 	r = wait(r.RequestID)
-	if r.Status != "canceled" || len(presentationFacts(r, "ssh.probed")) != 0 || a.sshProbeInfo != nil {
+	if r.Status != "canceled" || len(presentationFacts(r, "ssh.probed")) != 0 || testedServer(a) != nil {
 		t.Fatal("canceled remote probe published success", r.Status)
 	}
 	mode("normal")
 	r = run()
 	r = wait(r.RequestID)
-	if r.Status != "completed" || a.sshProbeInfo == nil || a.sessions.Len() != 0 || cmdkernel.Key(a.prefs.SSHProfiles) != profiles {
+	if r.Status != "completed" || testedServer(a) == nil || a.sessions.Len() != 0 || cmdkernel.Key(a.prefs.SSHProfiles) != profiles {
 		t.Fatal("explicit probe retry changed repositories or saved connections", r.Status)
 	}
 	for _, pid := range pids {

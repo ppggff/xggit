@@ -6,6 +6,15 @@ import (
 	"xggit/internal/repocatalog"
 )
 
+// configurationWriteError is a file that could not be saved, with the code that
+// callers see.
+type configurationWriteError struct {
+	code  string
+	cause error
+}
+
+func (e *configurationWriteError) Error() string { return e.cause.Error() }
+
 // A prepared close owns its detached durable reading snapshot and exact runtime
 // sessions. Persistence precedes model publication; task release follows it.
 type catalogClosingSnapshot struct {

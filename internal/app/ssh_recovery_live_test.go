@@ -12,12 +12,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 type appSSHRecoveryFixture struct{ Host, Root, Repo, Git string }
@@ -126,7 +127,7 @@ func TestRealAppSSHDisconnectRetryCancelAndCurrentRestore(t *testing.T) {
 	}
 	opened, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
 	opened = wait(opened)
-	if len(presentationFacts(opened, "ssh.connection.saved")) != 1 || len(presentationFacts(opened, "panel.closed")) != 1 || a.ssh.Open {
+	if len(presentationFacts(opened, "ssh.connection.saved")) != 1 || len(presentationFacts(opened, "panel.closed")) != 1 || sshForm(a).Open {
 		t.Fatal("real SSH open lacks actual saved endpoint and original-root closure", opened.Status, opened.Error)
 	}
 	if opened.Status != "completed" {

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"xggit/internal/cmdexec"
+	"xggit/internal/connectionform"
 	"xggit/internal/repocatalog"
 )
 
@@ -55,7 +56,7 @@ func (a *App) resolveCatalogBrowser(args repositoryBrowseRequest) (*auxiliaryInt
 					break
 				}
 			}
-		} else if cfg, _, err := sshArguments(cmdexec.Args{Host: d.Host, User: d.User, Port: d.Port, Adapter: d.Adapter, Git: d.Git, Python: d.Python}); err == nil {
+		} else if cfg, _, err := (connectionform.Address{Host: d.Host, User: d.User, Port: d.Port, Adapter: d.Adapter, Git: d.Git, Python: d.Python}).Resolve(); err == nil {
 			target.custom = browserSource{id: "catalog-draft", label: a.tr("自定义连接") + " · " + strings.TrimSuffix(cfg.ID(), "/"), cfg: cfg}
 			next.source, next.cfg = target.custom.id, cfg
 		}

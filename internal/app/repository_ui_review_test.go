@@ -8,9 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/repocatalog"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestRepositoryBrowserSelectionRefreshAndFilter(t *testing.T) {
@@ -314,7 +315,7 @@ func TestConnectionSSHZoomAndProbeWithoutPath(t *testing.T) {
 		t.Fatal("probe blocked by unrelated path")
 	}
 	result := wait(a.commands.order[n])
-	if result.Status != "completed" || result.CommandID != "repo.ssh.probe" || a.ssh.Path != "relative" || a.current() != nil {
-		t.Fatal(result.Status, result.Error, a.ssh.Path)
+	if result.Status != "completed" || result.CommandID != "repo.ssh.probe" || sshForm(a).Path != "relative" || a.current() != nil {
+		t.Fatal(result.Status, result.Error, sshForm(a).Path)
 	}
 }

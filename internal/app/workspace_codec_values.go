@@ -4,6 +4,7 @@ package app
 import (
 	"slices"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/connectionform"
 	"xggit/internal/pagekind"
 	"xggit/internal/stdreader"
 	"xggit/internal/stdwidgets"
@@ -16,6 +17,7 @@ import (
 	catalogstate "xggit/internal/catalogstate"
 
 	diagnostic "xggit/internal/diagnostic"
+	"xggit/internal/feature/connections"
 	"xggit/internal/feature/logs"
 
 	gitread "xggit/internal/gitread"
@@ -593,8 +595,8 @@ func decodeAppSavedVersionFiles(v workspacesnapshot.AppSavedVersionFiles) savedV
 func encodeAppCatalogPanelState(v catalogPanelState) workspacesnapshot.AppCatalogPanelState {
 	var out workspacesnapshot.AppCatalogPanelState
 	out.CatalogstateState = encodeCatalogstateState(v.State)
-	out.ProfileDrafts = snapshotMap(v.ProfileDrafts, func(v0 *profileDraft) *workspacesnapshot.AppProfileDraft {
-		return snapshotPointer(v0, func(v1 profileDraft) workspacesnapshot.AppProfileDraft { return encodeAppProfileDraft(v1) })
+	out.ProfileDrafts = snapshotMap(v.ProfileDrafts, func(v0 *connectionform.Draft) *workspacesnapshot.AppProfileDraft {
+		return snapshotPointer(v0, func(v1 connectionform.Draft) workspacesnapshot.AppProfileDraft { return encodeAppProfileDraft(v1) })
 	})
 	out.Drafts = snapshotMap(v.Drafts, func(v0 *catalogDraft) *workspacesnapshot.AppCatalogDraft {
 		return snapshotPointer(v0, func(v1 catalogDraft) workspacesnapshot.AppCatalogDraft { return encodeAppCatalogDraft(v1) })
@@ -607,8 +609,8 @@ func encodeAppCatalogPanelState(v catalogPanelState) workspacesnapshot.AppCatalo
 func decodeAppCatalogPanelState(v workspacesnapshot.AppCatalogPanelState) catalogPanelState {
 	var out catalogPanelState
 	out.State = decodeCatalogstateState(v.CatalogstateState)
-	out.ProfileDrafts = snapshotMap(v.ProfileDrafts, func(v0 *workspacesnapshot.AppProfileDraft) *profileDraft {
-		return snapshotPointer(v0, func(v1 workspacesnapshot.AppProfileDraft) profileDraft { return decodeAppProfileDraft(v1) })
+	out.ProfileDrafts = snapshotMap(v.ProfileDrafts, func(v0 *workspacesnapshot.AppProfileDraft) *connectionform.Draft {
+		return snapshotPointer(v0, func(v1 workspacesnapshot.AppProfileDraft) connectionform.Draft { return decodeAppProfileDraft(v1) })
 	})
 	out.Drafts = snapshotMap(v.Drafts, func(v0 *workspacesnapshot.AppCatalogDraft) *catalogDraft {
 		return snapshotPointer(v0, func(v1 workspacesnapshot.AppCatalogDraft) catalogDraft { return decodeAppCatalogDraft(v1) })
@@ -646,7 +648,7 @@ func decodeThemeeditState(v workspacesnapshot.ThemeeditState) themeedit.State {
 	out.Error = v.Error
 	return out
 }
-func encodeAppSshOpenState(v sshOpenState) workspacesnapshot.AppSshOpenState {
+func encodeAppSshOpenState(v connections.Form) workspacesnapshot.AppSshOpenState {
 	var out workspacesnapshot.AppSshOpenState
 	out.Open = v.Open
 	out.Host = v.Host
@@ -658,8 +660,8 @@ func encodeAppSshOpenState(v sshOpenState) workspacesnapshot.AppSshOpenState {
 	out.Adapter = v.Adapter
 	return out
 }
-func decodeAppSshOpenState(v workspacesnapshot.AppSshOpenState) sshOpenState {
-	var out sshOpenState
+func decodeAppSshOpenState(v workspacesnapshot.AppSshOpenState) connections.Form {
+	var out connections.Form
 	out.Open = v.Open
 	out.Host = v.Host
 	out.User = v.User
@@ -1273,7 +1275,7 @@ func decodeCatalogstateState(v workspacesnapshot.CatalogstateState) catalogstate
 	out.Selected = v.Selected
 	return out
 }
-func encodeAppProfileDraft(v profileDraft) workspacesnapshot.AppProfileDraft {
+func encodeAppProfileDraft(v connectionform.Draft) workspacesnapshot.AppProfileDraft {
 	var out workspacesnapshot.AppProfileDraft
 	out.Name = v.Name
 	out.Backend = v.Backend
@@ -1286,8 +1288,8 @@ func encodeAppProfileDraft(v profileDraft) workspacesnapshot.AppProfileDraft {
 	out.Connection = v.Connection
 	return out
 }
-func decodeAppProfileDraft(v workspacesnapshot.AppProfileDraft) profileDraft {
-	var out profileDraft
+func decodeAppProfileDraft(v workspacesnapshot.AppProfileDraft) connectionform.Draft {
+	var out connectionform.Draft
 	out.Name = v.Name
 	out.Backend = v.Backend
 	out.Host = v.Host

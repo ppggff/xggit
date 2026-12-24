@@ -133,7 +133,7 @@ func TestUpdateWorkSettlesAsItsCommandDeclares(t *testing.T) {
 		{updatesDir + "install.go", `work("install-update", true,`, `work("install-update", false,`, settles},
 		{updatesDir + "reveal.go", `work("reveal-recovery", true,`, `work("reveal-recovery", policy(),`, settles},
 		{"internal/app/feature_work.go", "if w.Settles {", "if !w.Settles {", "work settles differently"},
-		{"internal/app/feature_work.go", "taskResources{}, policy,", "taskResources{}, cmdkernel.DiscardCanceledRead,", "work settles differently"},
+		{"internal/app/feature_work.go", "resources, policy,", "resources, cmdkernel.DiscardCanceledRead,", "work settles differently"},
 	})
 }
 

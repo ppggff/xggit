@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"xggit/internal/cmdexec"
+	"xggit/internal/connectionform"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
 )
@@ -73,7 +74,7 @@ func (a *App) catalogCandidate(d catalogDraft) (string, gitread.Executor, error)
 	if d.Kind != "ssh-git" {
 		return "", gitread.Executor{}, fmt.Errorf("无效仓库来源类型")
 	}
-	cfg, location, err := sshArguments(cmdexec.Args{Host: d.Host, User: d.User, Port: d.Port, Path: d.Path, Git: d.Git, Python: d.Python, Adapter: d.Adapter})
+	cfg, location, err := connectionform.Address{Host: d.Host, User: d.User, Port: d.Port, Path: d.Path, Git: d.Git, Python: d.Python, Adapter: d.Adapter}.Resolve()
 	if err != nil {
 		return "", gitread.Executor{}, err
 	}

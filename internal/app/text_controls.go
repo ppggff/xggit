@@ -80,7 +80,7 @@ func (a *App) textLifetime(key string) string {
 		return fmt.Sprintf("%s:%d", run, a.settingsSession)
 	}
 	if strings.HasPrefix(key, "ssh/") {
-		return fmt.Sprintf("%s:%d", run, a.sshDialogSession)
+		return fmt.Sprintf("%s:%d", run, a.connections.State.Session())
 	}
 	return run
 }

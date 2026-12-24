@@ -52,7 +52,7 @@ var lifecycleFact = cmdkernel.NewFact[lifecycleSummary](350, "lifecycle")
 // already known source retain the stricter repository/page root owner.
 type readLifecycleIntent struct {
 	artifact                            *artifactSource
-	sshOpen                             *sshOpenCompletion
+	sshOpen                             *sshOpening
 	inputs                              *historyInputIntent
 	message                             *auxiliaryIntent
 	catalogSource                       *catalogSourceIntent
@@ -543,7 +543,7 @@ func (a *App) applyReadLifecycle(e *cmdexec.Execution) error {
 			a.openConfigured(e, v.location, nil)
 		}
 	case "repo.ssh.open":
-		cfg, location, err := sshArguments(v.args)
+		cfg, location, err := sshAddress(v.args).Resolve()
 		if err != nil {
 			return err
 		}

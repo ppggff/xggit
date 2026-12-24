@@ -12,7 +12,9 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/connections"
 	"xggit/internal/gitread"
+	"xggit/internal/repocatalog"
 )
 
 type repositoryBrowser struct {
@@ -67,14 +69,14 @@ func (a *App) repositoryBrowserSources() []browserSource {
 		sources = append(sources, pick.custom)
 	}
 	profiles := map[string]gitread.SSHConfig{}
-	saved := a.sshConnections()
+	saved := connections.Known(a.prefs.SSHProfiles)
 	for _, cfg := range saved {
 		profiles[cfg.ID()] = cfg
 	}
 	seen := map[string]bool{}
 	if a.catalog.store != nil {
 		catalog := a.catalog.store.Snapshot()
-		for _, id := range sortedProfileIDs(catalog.Connections) {
+		for _, id := range repocatalog.SortedIDs(catalog.Connections) {
 			p := catalog.Connections[id]
 			cfg := gitread.SSHConfig{Host: p.Host, User: p.User, Port: p.Port, Adapter: "ssh-native"}
 			if existing, ok := profiles[cfg.ID()]; ok {

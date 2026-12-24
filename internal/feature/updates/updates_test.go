@@ -128,6 +128,7 @@ func (a answer) Commit(effects []cmdkernel.Effect, apply func()) error {
 func (a answer) Report(data any)                  { a.e.Result.Data = data }
 func (a answer) Fail(_, message string)           { a.h.failed = message }
 func (a answer) FailContent(code, message string) { a.Fail(code, message) }
+func (a answer) FailWork(code, message string)    { a.Fail(code, message) }
 func (a answer) Cancel(code, message string)      { a.Fail(code, message) }
 
 func fixture(t *testing.T) *fakeHost {

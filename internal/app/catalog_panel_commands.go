@@ -8,6 +8,7 @@ import (
 	"xggit/internal/catalogstate"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/connectionform"
 	"xggit/internal/feature"
 	"xggit/internal/repocatalog"
 )
@@ -17,7 +18,7 @@ type catalogPanelIntent struct {
 	id, key               string
 	before, after         catalogstate.State
 	drafts                map[string]*catalogDraft
-	profiles              map[string]*profileDraft
+	profiles              map[string]*connectionform.Draft
 	renames               []catalogInputRename
 	beforeFact, afterFact feature.PanelSummary
 	storeBefore           repocatalog.Catalog
@@ -64,7 +65,7 @@ func (a *App) catalogPanelKey() string {
 		Run             string
 		State           catalogstate.State
 		Drafts          map[string]*catalogDraft
-		Profiles        map[string]*profileDraft
+		Profiles        map[string]*connectionform.Draft
 		Revision, Epoch uint64
 	}{a.commandRun(), a.catalog.panel.State, a.catalog.panel.Drafts, a.catalog.panel.ProfileDrafts, revision, a.catalog.panelEpoch})
 }
@@ -79,7 +80,7 @@ func cloneCatalogDrafts(in map[string]*catalogDraft) map[string]*catalogDraft {
 	}
 	return out
 }
-func cloneProfileDrafts(in map[string]*profileDraft) map[string]*profileDraft {
+func cloneProfileDrafts(in map[string]*connectionform.Draft) map[string]*connectionform.Draft {
 	out := maps.Clone(in)
 	for k, v := range out {
 		if v != nil {
@@ -89,11 +90,11 @@ func cloneProfileDrafts(in map[string]*profileDraft) map[string]*profileDraft {
 	}
 	return out
 }
-func catalogPanelFact(state catalogstate.State, drafts map[string]*catalogDraft, profiles map[string]*profileDraft, epoch uint64) feature.PanelSummary {
+func catalogPanelFact(state catalogstate.State, drafts map[string]*catalogDraft, profiles map[string]*connectionform.Draft, epoch uint64) feature.PanelSummary {
 	return feature.PanelSummary{Panel: "catalog", Visible: state.Open, Category: state.Section, Selected: state.Selected, ProfileSelected: state.ProfileSelected, Mode: state.Mode, Session: epoch, Count: len(drafts) + len(profiles), Key: cmdkernel.Key(struct {
 		State    catalogstate.State
 		Drafts   map[string]*catalogDraft
-		Profiles map[string]*profileDraft
+		Profiles map[string]*connectionform.Draft
 	}{state, drafts, profiles})}
 }
 func (a *App) resolveCatalogPanel(id string, args cmdexec.Args) (*auxiliaryIntent, error) {
@@ -177,10 +178,10 @@ func (a *App) resolveCatalogPanel(id string, args cmdexec.Args) (*auxiliaryInten
 			target = strings.TrimPrefix(v.after.ProfileSelected, prefix)
 		}
 		if v.profiles == nil {
-			v.profiles = map[string]*profileDraft{}
+			v.profiles = map[string]*connectionform.Draft{}
 		}
 		d := a.profileDraftValue(kind, target)
-		v.profiles[profileKey(kind, target)] = &d
+		v.profiles[connectionform.Key(kind, target)] = &d
 	}
 	v.stopJob = id == "catalog.open" && !in.Visible && a.catalog.fromPanel && a.catalog.job.Busy
 	before := catalogPanelFact(v.before, a.catalog.panel.Drafts, a.catalog.panel.ProfileDrafts, v.epoch)
@@ -192,16 +193,16 @@ func (a *App) resolveCatalogPanel(id string, args cmdexec.Args) (*auxiliaryInten
 	v.beforeFact, v.afterFact = before, after
 	out := &auxiliaryIntent{catalogPanel: v, before: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&v.beforeFact)}}, after: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&v.afterFact)}}}
 	if args.Sort != "" {
-		before := catalogExecutionFact(c)
+		before := feature.DescribeCatalog(c)
 		after := before
 		if v.persistSort {
 			planned := c.Clone()
 			planned.Sort = v.sort
 			planned.Revision++
-			after = catalogExecutionFact(planned)
+			after = feature.DescribeCatalog(planned)
 		}
-		catalogFact.Set(&out.before, &before)
-		catalogFact.Set(&out.after, &after)
+		feature.CatalogFact.Set(&out.before, &before)
+		feature.CatalogFact.Set(&out.after, &after)
 	}
 	return out, nil
 }
@@ -217,8 +218,8 @@ func (a *App) applyCatalogPanel(e *cmdexec.Execution, v *catalogPanelIntent) err
 		if err := a.catalog.store.Update(v.storeBefore.Revision, nil, func(c *repocatalog.Catalog) error { c.Sort = v.sort; return nil }); err != nil {
 			return err
 		}
-		b, z := catalogExecutionFact(v.storeBefore), catalogExecutionFact(a.catalog.store.Snapshot())
-		effects = append(effects, cmdkernel.Effect{Kind: "catalog.sorted", Before: cmdkernel.Target{Facts: cmdkernel.Facts{catalogFact.Of(&b)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{catalogFact.Of(&z)}}})
+		b, z := feature.DescribeCatalog(v.storeBefore), feature.DescribeCatalog(a.catalog.store.Snapshot())
+		effects = append(effects, cmdkernel.Effect{Kind: "catalog.sorted", Before: cmdkernel.Target{Facts: cmdkernel.Facts{feature.CatalogFact.Of(&b)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{feature.CatalogFact.Of(&z)}}})
 	}
 	focusCatalog := v.id == "catalog.open" && v.after.Open && a.managementSection != "catalog"
 	if v.beforeFact != v.afterFact || focusCatalog {

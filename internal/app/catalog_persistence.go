@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"sort"
 
+	"xggit/internal/connectionform"
 	"xggit/internal/repocatalog"
 )
 
@@ -18,7 +19,7 @@ func (a *App) catalogPanelSnapshot() catalogPanelState {
 	reading := a.catalogReadingValue()
 	p.Position = reading.Position
 	p.ScrollX, p.ScrollY = reading.X, reading.Y
-	p.ProfileDrafts = map[string]*profileDraft{}
+	p.ProfileDrafts = map[string]*connectionform.Draft{}
 	for key, d := range a.catalog.panel.ProfileDrafts {
 		if d != nil {
 			copy := *d

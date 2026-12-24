@@ -69,7 +69,7 @@ func (a *App) resolveCatalogWrite(id string, args cmdexec.Args) (*readLifecycleI
 	if !catalogWriteCommand(id) {
 		return nil, fmt.Errorf("未知目录保存命令")
 	}
-	if reason := a.sharedProfileDisabled(); reason != "" {
+	if reason := a.catalogChangeDisabled(); reason != "" {
 		return nil, fmt.Errorf("%s", reason)
 	}
 	if args.ProjectionToken != "" && args.ProjectionToken != a.catalogPanelToken() {
@@ -300,8 +300,8 @@ func catalogWriteTarget(c repocatalog.Catalog, ref repocatalog.Reference, v *cat
 			return catalogClosureTarget(c, ref, v.id, phase)
 		}
 	}
-	fact := catalogExecutionFact(c)
-	return cmdkernel.Target{Facts: cmdkernel.Facts{catalogFact.Of(&fact), lifecycleFact.Of(&lifecycleSummary{Operation: v.id, Phase: phase, SourceID: ref.SourceID, Location: v.location, Repository: v.expectedIdentity})}}
+	fact := feature.DescribeCatalog(c)
+	return cmdkernel.Target{Facts: cmdkernel.Facts{feature.CatalogFact.Of(&fact), lifecycleFact.Of(&lifecycleSummary{Operation: v.id, Phase: phase, SourceID: ref.SourceID, Location: v.location, Repository: v.expectedIdentity})}}
 }
 
 // The storage CAS succeeds before the non-failing business swap. Only a draft

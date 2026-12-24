@@ -6,6 +6,7 @@ import (
 	"strings"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/connectionform"
 	"xggit/internal/feature"
 )
 
@@ -48,11 +49,11 @@ func (a *App) catalogDraftValue(key string) (string, catalogDraft) {
 	}
 	return canonical, a.initialCatalogDraft(canonical)
 }
-func (a *App) profileDraftValue(kind, target string) profileDraft {
-	if d := a.catalog.panel.ProfileDrafts[profileKey(kind, profileTarget(target))]; d != nil {
+func (a *App) profileDraftValue(kind, target string) connectionform.Draft {
+	if d := a.catalog.panel.ProfileDrafts[connectionform.Key(kind, connectionform.Target(target))]; d != nil {
 		return *d
 	}
-	return a.initialProfileDraft(kind, profileTarget(target))
+	return a.initialProfileDraft(kind, connectionform.Target(target))
 }
 func (a *App) draftFormState(panel, target string) UIDraftFormState {
 	switch panel {
@@ -63,7 +64,7 @@ func (a *App) draftFormState(panel, target string) UIDraftFormState {
 	case "repository":
 		return a.draftForm(panel, "local", a.pathInput, repositoryDraftFields)
 	case "ssh":
-		return a.draftForm(panel, "ssh", a.ssh, sshDraftFields)
+		return a.draftForm(panel, "ssh", a.connections.State.Form(), sshDraftFields)
 	case "catalog":
 		key, d := a.catalogDraftValue(target)
 		return a.draftForm(panel, key, d, catalogDraftFields)
@@ -75,7 +76,7 @@ func (a *App) draftFormState(panel, target string) UIDraftFormState {
 }
 func (a *App) draftFormStates() map[string]UIDraftFormState {
 	kind, target := a.activeProfileDraft()
-	profile := profileKey(kind, target)
+	profile := connectionform.Key(kind, target)
 	return map[string]UIDraftFormState{
 		"theme": a.draftFormState("theme", ""), "repository": a.draftFormState("repository", ""),
 		"ssh": a.draftFormState("ssh", ""), "catalog": a.draftFormState("catalog", a.catalog.panel.Selected),
@@ -181,15 +182,12 @@ func (a *App) resolveDraft(id string, args cmdexec.Args) (*auxiliaryIntent, erro
 			value := args.Fields[0].Value
 			return draftIntent(panel, "local", "repository.draft.applied", a.pathInput, value, a.sessions.Len() == 0, func() { a.pathInput = value }), nil
 		}
-		next := a.ssh
-		for _, f := range args.Fields {
-			ptr := map[string]*string{"host": &next.Host, "path": &next.Path, "user": &next.User, "port": &next.Port, "git": &next.Git, "python": &next.Python, "adapter": &next.Adapter}[f.Name]
-			if f.Name == "adapter" && !slices.Contains([]string{"", "ssh-native", "ssh-helper"}, f.Value) {
-				return nil, fmt.Errorf("SSH 策略无效")
-			}
-			*ptr = f.Value
+		form := a.connections.State.Form()
+		next, err := form.With(args.Fields)
+		if err != nil {
+			return nil, err
 		}
-		return draftIntent(panel, "ssh", "repository.draft.applied", a.ssh, next, next.Open, func() { a.ssh = next }), nil
+		return draftIntent(panel, "ssh", "repository.draft.applied", form, next, next.Open, func() { a.connections.State = a.connections.State.WithForm(next) }), nil
 	case "catalog.draft", "catalog.profile.draft":
 		if a.catalog.store == nil || a.catalog.err != "" || a.catalog.job.Busy || a.openJob.Busy || len(a.openQueue) > 0 {
 			return nil, fmt.Errorf("仓库配置当前不可编辑")
@@ -281,8 +279,8 @@ func (a *App) resolveProfileDraft(args cmdexec.Args) (*auxiliaryIntent, error) {
 			return nil, fmt.Errorf("执行配置不存在")
 		}
 	}
-	target := profileTarget(args.Target)
-	key := profileKey(args.Kind, target)
+	target := connectionform.Target(args.Target)
+	key := connectionform.Key(args.Kind, target)
 	if err := checkDraftToken(args.ProjectionToken, a.draftFormState("profile", key)); err != nil {
 		return nil, err
 	}
@@ -313,11 +311,11 @@ func (a *App) resolveProfileDraft(args cmdexec.Args) (*auxiliaryIntent, error) {
 	}
 	old := struct {
 		Selected string
-		Draft    profileDraft
+		Draft    connectionform.Draft
 	}{a.catalog.panel.ProfileSelected, before}
 	updated := struct {
 		Selected string
-		Draft    profileDraft
+		Draft    connectionform.Draft
 	}{key, next}
 	return draftIntent("profile", key, "profile.draft.applied", old, updated, a.catalog.panel.Open, func() {
 		*a.profileDraftFor(args.Kind, target) = next

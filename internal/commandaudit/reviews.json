@@ -16,11 +16,6 @@
       "digest": "eb157efa4472d83b477aec328399b76f2807d3a032294842bfd4b642d47e1428",
       "reason": "仅向未发布的候选安装已读目标、端点、文件和初始选择，激活由原执行控制。 Mode and commit are installed in one replacement after the target and before the endpoints, as before."
     },
-    "internal/app/connection_projection.go:executionSummary": {
-      "kind": "execution",
-      "digest": "5acd2d36300f6adb019e3bc2319e04c406bd0195a76165d4f33e9fd505a7930c",
-      "reason": "从执行配置的值生成本地化后端与工具路径摘要，不解析或执行程序。"
-    },
     "internal/viewui/highlight.go:MatchedText": {
       "kind": "component",
       "digest": "44a5f2e2c9b6ac6f81284bff8538fe5aecd468b0fc0922a4e941a60a8b49aacc",
@@ -533,8 +528,8 @@
     },
     "internal/app/management_host.go:*App.managementView": {
       "kind": "mixed",
-      "digest": "53c81a2590c934c255725ec6394fe24dd3285cdfb98f469d2550d9732723dce3",
-      "reason": "仓库请求仍经连接报告和管理命令处理。只对已在内容区呈现的相同错误消除重复提示，保留其他管理错误。"
+      "digest": "83e59503527645fbf729d1b4314cd3cab2a4e541910958d72d0a292355b999dc",
+      "reason": "仓库请求仍经连接报告和管理命令处理。只对已在内容区呈现的相同错误消除重复提示，保留其他管理错误。 Takes the management window from its new function."
     },
     "internal/app/management_host.go:*App.managementDraftRows": {
       "digest": "711a3af64449da9df0520c4cd02f2778e6f2c49fb5efb7f327cfd1f7331d5092",
@@ -557,9 +552,9 @@
       "reason": "统一管理对话框：Dismisses both open sections through existing formal close commands and stops on failure."
     },
     "internal/app/app.go:Run": {
-      "digest": "f2641f42cac4b3ef8cc57e36308d2d63601b3be226fb622274b97cf9c70aa776",
+      "digest": "8447772b7367e13128333908aca7531d9d6bf89cbd597380e0e3e0b9eb8a456f",
       "kind": "lifecycle",
-      "reason": "Todo/comment phase A: Open/close isolated collaboration store with application lifetime; prevent normal close while failed-save draft candidates remain. 按导航顺序只读枚举仓库和页面，任务仍归原实例。 应用退出时取消页面所属的行数统计。 窗口启动后启动独立的自动检查定时器，关闭窗口时停止旧计时器。恢复面板仍只安装保存状态。 启动时读取正在运行的应用包发布说明，安装原生关于菜单和系统链接服务。 关闭窗口时取消当前比较历史只读任务，发布仍校验已打开页面和比较目标。 挂载带固定缩放命令的原生视图菜单，现有窗口与工作区启动顺序保持。 将原系统浏览器服务安装到应用，供关于和 SSH 说明共用。启动或恢复时不发起交接。 关闭时撤销定位定时器，已入队回调按原身份丢弃。 窗口关闭时停止头像读取，不改变退出保存的顺序。 发布说明改为启动时建立 about.State，读取位置和次数不变。 Startup and closing call the engine of the updates and the controller of the restart at the same points and in the same order: checks start after the panels are restored, a running installation keeps the window open, the restart goes on before commands are canceled, and the workspace is handed over before the manager closes. Closing stops both slots and the watch of the console through its engine."
+      "reason": "Todo/comment phase A: Open/close isolated collaboration store with application lifetime; prevent normal close while failed-save draft candidates remain. 按导航顺序只读枚举仓库和页面，任务仍归原实例。 应用退出时取消页面所属的行数统计。 窗口启动后启动独立的自动检查定时器，关闭窗口时停止旧计时器。恢复面板仍只安装保存状态。 启动时读取正在运行的应用包发布说明，安装原生关于菜单和系统链接服务。 关闭窗口时取消当前比较历史只读任务，发布仍校验已打开页面和比较目标。 挂载带固定缩放命令的原生视图菜单，现有窗口与工作区启动顺序保持。 将原系统浏览器服务安装到应用，供关于和 SSH 说明共用。启动或恢复时不发起交接。 关闭时撤销定位定时器，已入队回调按原身份丢弃。 窗口关闭时停止头像读取，不改变退出保存的顺序。 发布说明改为启动时建立 about.State，读取位置和次数不变。 Startup and closing call the engine of the updates and the controller of the restart at the same points and in the same order: checks start after the panels are restored, a running installation keeps the window open, the restart goes on before commands are canceled, and the workspace is handed over before the manager closes. Closing stops both slots and the watch of the console through its engine. Starts and stops the tests through the engine at the same points of the lifecycle."
     },
     "internal/app/auxiliary_commands.go:*App.coordinatePanelClose": {
       "digest": "04d05878b492e6096ae5e59ccceaecba309fd36764bc501f8a093724d727b11e",
@@ -567,9 +562,9 @@
       "reason": "H3a：只解析既有panel.close计划并交显式原执行发布；错误结算同一根，不从ambient active借执行。"
     },
     "internal/app/auxiliary_commands.go:auxiliaryCommand": {
-      "digest": "65aea6ecddc9801ac84d60ad336786d6fbc84e792769c71984dacfc3dc87084a",
+      "digest": "fe535c9e20d34e4e790de5d146896053428afaf4672819101f39797b74f4c0de",
       "kind": "execution",
-      "reason": "D5正式重启：将app.restart关联明确专用计划，旧helper与旧分派已删；集中注册归并仍待F，不因该入口改类宣称整体完成。 2026-11-12：仅移除settings.edit/activity.panel旧辅助分派资格，两者有独立正式typed工厂。 Admits the new notification history intent on the existing auxiliary execution route. 第 5 步：登记标记设置和清除的正式辅助执行。两端共用 clear，状态归当前运行。 登记 about.link 并转入原辅助执行，其中 app.about 由受限面板打开域登记。 将 repo.ssh.help 加入正式辅助命令分派。 登记 repo.browse 的原辅助执行路线。 通用辅助路由不再接受 repo.browse，命令由唯一的专用声明接纳。 将 automation.report 列入既有辅助路线，未添加对外执行入口。 about.link 不再属于辅助路线，由功能登记接纳。 Checking, installing, revealing and restarting left the auxiliary commands with their contracts, releases and branches. They are prepared, applied and released by their features. Closing the update window replaces its state as a whole. The log commands left for the feature."
+      "reason": "D5正式重启：将app.restart关联明确专用计划，旧helper与旧分派已删；集中注册归并仍待F，不因该入口改类宣称整体完成。 2026-11-12：仅移除settings.edit/activity.panel旧辅助分派资格，两者有独立正式typed工厂。 Admits the new notification history intent on the existing auxiliary execution route. 第 5 步：登记标记设置和清除的正式辅助执行。两端共用 clear，状态归当前运行。 登记 about.link 并转入原辅助执行，其中 app.about 由受限面板打开域登记。 将 repo.ssh.help 加入正式辅助命令分派。 登记 repo.browse 的原辅助执行路线。 通用辅助路由不再接受 repo.browse，命令由唯一的专用声明接纳。 将 automation.report 列入既有辅助路线，未添加对外执行入口。 about.link 不再属于辅助路线，由功能登记接纳。 Checking, installing, revealing and restarting left the auxiliary commands with their contracts, releases and branches. They are prepared, applied and released by their features. Closing the update window replaces its state as a whole. The log commands left for the feature. The SSH guide is no longer one of these commands."
     },
     "internal/app/command_definition_commands.go:definitionCommand": {
       "digest": "bd30217234aa2a567c4ba71198c48c8048184a362f45f77e302f7cad6bcd1da2",
@@ -787,9 +782,9 @@
       "reason": "对本帧隐藏的 Markdown 释放派生位图，原工作区读姿捕获和检查点仍在 UI 线程。 七个阅读组件经 readingMount 释放本帧未绘制的场景，正文和文件树仅在实际释放时清除附属状态。"
     },
     "internal/app/auxiliary_commands.go:*App.applyAuxiliary": {
-      "digest": "a055c1c4377a723f481caa4f4a7859cfce8fa0b0fca5a39f98a37ca950ff1396",
+      "digest": "8a98ad774ea787f6ac1bb93ca1454da74c82d0f32559d8f11ed6fad05e216f78",
       "kind": "execution",
-      "reason": "H3a：主发布成功后才沿显式原执行关闭命令来源；验证/保存失败保留来源面板，无新关闭根。专属领域处理合同保持。 关于链接仅转入专用执行准备与守卫，浏览器交接在实际收据之前完成。 SSH 说明在原运行执行内转入专用会话守卫和实际浏览器交接。消息摘要沿原辅助命令补读，成功发布后再关闭命令来源。 2026-12-24：逐项核对：辅助面板改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。 about.link 改由自己的功能路线执行，这里的分支删除；其余只改事实类型的名字。 Checking, installing, revealing and restarting left the auxiliary commands with their contracts, releases and branches. They are prepared, applied and released by their features. Closing the update window replaces its state as a whole. A step prepared by a feature runs through applyStep. operations.diagnostics is refused without one."
+      "reason": "H3a：主发布成功后才沿显式原执行关闭命令来源；验证/保存失败保留来源面板，无新关闭根。专属领域处理合同保持。 关于链接仅转入专用执行准备与守卫，浏览器交接在实际收据之前完成。 SSH 说明在原运行执行内转入专用会话守卫和实际浏览器交接。消息摘要沿原辅助命令补读，成功发布后再关闭命令来源。 2026-12-24：逐项核对：辅助面板改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。 about.link 改由自己的功能路线执行，这里的分支删除；其余只改事实类型的名字。 Checking, installing, revealing and restarting left the auxiliary commands with their contracts, releases and branches. They are prepared, applied and released by their features. Closing the update window replaces its state as a whole. A step prepared by a feature runs through applyStep. operations.diagnostics is refused without one. The SSH guide left for the connections feature; the other branches are unchanged."
     },
     "internal/app/auxiliary_commands.go:*App.publishAuxiliary": {
       "digest": "68e8e488f25b2adc5f0ffbf932d36dd719b529fb4de50e8c7f0b3f7b5b9659ec",
@@ -797,9 +792,9 @@
       "reason": "H3a：先校验原执行/内核身份和终态，再验证、保存及唯一kernel commit；删除无执行swap兜底，缺kind/swap明确失败。专属日志/目录仍显式透传原根。 2026-11-12：仅将原commitGuard中的token计算替换为轻量观察，原swap/guard/效果保持。 A step publishes through its feature, for a command that closes the console on the way."
     },
     "internal/app/auxiliary_commands.go:*App.resolveAuxiliary": {
-      "digest": "ee4f6dd10ea80c99ebb3b453ecff41bdf06bd577ee99718934684a36476a1abf",
+      "digest": "5f517cda1f929a651a5466eab6c12554efa4c6956831f80ab6b37f14804e78f9",
       "kind": "execution",
-      "reason": "通知关闭必须带原身份。沿现有面板关闭的准备及实际收据提交，只隐藏对应消息。历史、故障和任务均保留。旧导出关闭目标保持。 2026-11-12：删除设置草稿及活动面板旧分支，其余解析、目标校验和发布保持。 F1 2026-11-14: Bind command-form page incarnation only after explicit form selection or target edit; existing formal form publication remains owner. Resolves history intent as application-owned, and records an exported notice as read on its targeted dismissal. 第 5 步：AI 标记仅从已鉴权的运行时计划设置，本地清除解析原页、组和修订。沿用 auxiliary 发布，不恢复临时组。 关于关闭沿原面板发布并更新代次，有令牌时校验当前打开实例；固定外部链接转入专用准备。 SSH 说明在现有关闭检查后捕获打开中的 SSH 面板实例，不读取连接凭据。 将浏览交给专用准备器，捕获原会话和目标。 移出 repo.browse 的参数分派，原有辅助面板和命令的验证与提交保持原路径。 快速跳转只在原 panel.close 提交成功时解绑仓库。候选激活仍随原执行协调关闭，已有查询和选择保留。 automation.report 限定在当前连接设置会话，预览只记姿态，清空需已展开，原执行不保存报告正文。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。 删除 about.link 分支；关闭关于面板改为换上 WithOpen(false) 的新值，会话和清除失败提示不变；其余只改名。 Checking, installing, revealing and restarting left the auxiliary commands with their contracts, releases and branches. They are prepared, applied and released by their features. Closing the update window replaces its state as a whole. Of the log commands only panel.close remains here; it prepares the feature's own closing with the given token."
+      "reason": "通知关闭必须带原身份。沿现有面板关闭的准备及实际收据提交，只隐藏对应消息。历史、故障和任务均保留。旧导出关闭目标保持。 2026-11-12：删除设置草稿及活动面板旧分支，其余解析、目标校验和发布保持。 F1 2026-11-14: Bind command-form page incarnation only after explicit form selection or target edit; existing formal form publication remains owner. Resolves history intent as application-owned, and records an exported notice as read on its targeted dismissal. 第 5 步：AI 标记仅从已鉴权的运行时计划设置，本地清除解析原页、组和修订。沿用 auxiliary 发布，不恢复临时组。 关于关闭沿原面板发布并更新代次，有令牌时校验当前打开实例；固定外部链接转入专用准备。 SSH 说明在现有关闭检查后捕获打开中的 SSH 面板实例，不读取连接凭据。 将浏览交给专用准备器，捕获原会话和目标。 移出 repo.browse 的参数分派，原有辅助面板和命令的验证与提交保持原路径。 快速跳转只在原 panel.close 提交成功时解绑仓库。候选激活仍随原执行协调关闭，已有查询和选择保留。 automation.report 限定在当前连接设置会话，预览只记姿态，清空需已展开，原执行不保存报告正文。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。 删除 about.link 分支；关闭关于面板改为换上 WithOpen(false) 的新值，会话和清除失败提示不变；其余只改名。 Checking, installing, revealing and restarting left the auxiliary commands with their contracts, releases and branches. They are prepared, applied and released by their features. Closing the update window replaces its state as a whole. Of the log commands only panel.close remains here; it prepares the feature's own closing with the given token. Closing the SSH window installs the closed form and the session through the state, and closing the settings stops only their own test; both inside the same commit."
     },
     "internal/cmdkernel/execution.go:*Execution.CommitGuard": {
       "digest": "de371265f598177ec26fdfcd0ce8b83630c0eeee513ccebeda57b996ad0334d5",
@@ -822,9 +817,9 @@
       "reason": "B6: optional source-page close under captured owner guard and session/filter check; commits into original search root, no new operation. 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 2026-12-24：呈现设置事实改为按登记的种类读写，内容、条件和先后不变。"
     },
     "internal/app/panel_coordination.go:*App.coordinateCommittedPanels": {
-      "digest": "0d80dee54466c4d48cfbd9bd168346349068577052f8616c6987d6efbac3d79e",
+      "digest": "0f89faafc92f04df60148c25bd37320d28a9e15c5e508aa71b10874c0b5023fd",
       "kind": "execution",
-      "reason": "H7：新增原SSH完成协调入口，只有实际匹配目标安装/激活/worktree-applied与主阅读成功才保存/关闭；重入保护及原guard保持，不创建附带用户根。 2026-12-24：逐项核对：面板协调、主题导入、导出改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：辅助面板、日志面板、正文结果事实改为按登记的种类读写，内容、条件和先后不变。 Reads the console receipt from its feature."
+      "reason": "H7：新增原SSH完成协调入口，只有实际匹配目标安装/激活/worktree-applied与主阅读成功才保存/关闭；重入保护及原guard保持，不创建附带用户根。 2026-12-24：逐项核对：面板协调、主题导入、导出改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：辅助面板、日志面板、正文结果事实改为按登记的种类读写，内容、条件和先后不变。 Reads the console receipt from its feature. Ends outdated commands of the connections through the engine, after the opening has been coordinated as before."
     },
     "internal/app/panel_coordination.go:*App.preparePanelCoordination": {
       "digest": "2f63625b60e9f17e4c62bfdfe2b79f1796591bf76c1a209839d3d936a01eddd4",
@@ -1062,9 +1057,9 @@
       "reason": "H17: Content focus targets are fenced by canonical document identity and accepted view, so replaced file models cannot consume an old focus request."
     },
     "internal/app/workspace_state.go:*App.workspaceSnapshot": {
-      "digest": "a8b2d17593b53d9ed10ddea9a5c70589e01818f4136b33897c052dff674905e0",
+      "digest": "1eaefa3b30facc305da0ca79d4f046ca1793391644662b7336a40f75d4397a84",
       "kind": "lifecycle",
-      "reason": "2026-11-13 UI第三阶段：workspace面板快照添加可选SettingsCategory，草稿/数字/页面/范围原字段保持；不是应用偏好。 附带工作区内按标签类型唯一保存的布局，避免逐页复制已提交的列宽或比例。 保存副本移除未激活或关闭仓库页面中的旧列宽和分隔字段，保持阅读快照、还原输入与逆向记录原样。 直接调用原工作区 v2 编码器，避免再次复制和扫描。捕获及恢复的字段和字节保持一致，不触发用户命令。 只在当前工作区运行时记录上次成功编码的字节数，用于预分配。仍从同一 v2 数据结构独立编码，不保存缓冲区或重放操作。 Reads whether the update window is open from the state of the feature. The logs save their part."
+      "reason": "2026-11-13 UI第三阶段：workspace面板快照添加可选SettingsCategory，草稿/数字/页面/范围原字段保持；不是应用偏好。 附带工作区内按标签类型唯一保存的布局，避免逐页复制已提交的列宽或比例。 保存副本移除未激活或关闭仓库页面中的旧列宽和分隔字段，保持阅读快照、还原输入与逆向记录原样。 直接调用原工作区 v2 编码器，避免再次复制和扫描。捕获及恢复的字段和字节保持一致，不触发用户命令。 只在当前工作区运行时记录上次成功编码的字节数，用于预分配。仍从同一 v2 数据结构独立编码，不保存缓冲区或重放操作。 Reads whether the update window is open from the state of the feature. The logs save their part. Saves the SSH form through the state; the file has the same content."
     },
     "internal/app/auxiliary_commands.go:*App.newAuxiliaryExecution": {
       "digest": "feb87fb8ebde3c8c0ad91680e4e281c49550954954594e300d4463d328e29180",
@@ -1072,24 +1067,24 @@
       "reason": "H10：终态除原日志Store外同时释放operations source Store；计划/原闭包照原规则释放，运行身份不保存。 2026-11-12：仅将重启释放后的AfterToken计算替换为等价轻量观察，任务和资源释放不变。命令终态解除消息读取对仓库、页面及提交的引用。 更新检查的终态清理改由 ReleaseCheck 完成：只在仍为当前检查时清除当前引用，并清空 manager、backend 和 scope。其余释放顺序不变。 恢复定位的终态清理改由 ReleaseReveal 完成，只在仍为当前请求时清除当前引用，并清空 manager、backend 和 scope。 安装的终态清理改由 ReleaseInstall 完成。只有它是当前安装且 manager 未被替换时才清除安装标志，与原条件相同。 2026-12-24：准备好的目标改存执行的唯一目标字段，合同、守卫和收尾不变。 执行改由 cmdexec.New 建立，交入同一个辅助状态目标，之后不能替换；内核、结果和收尾不变。 Checking, installing, revealing and restarting left the auxiliary commands with their contracts, releases and branches. They are prepared, applied and released by their features. Closing the update window replaces its state as a whole. A step brings its own guard and its own release, which drops what the feature had prepared."
     },
     "internal/app/auxiliary_commands.go:*App.panelAux": {
-      "digest": "fdd06c308a1d054db170e9d12f6b71039201e2b2f4443316cf5f92296a412643",
+      "digest": "1b4e24c83c1ba0d5316e2cc4153eb0b65c153d288a2e4280af4f2159d22893d9",
       "kind": "command-entry",
-      "reason": "通知关闭目标为当前运行、未过期且实际可见的通知身份，读取不变更通知或故障。 统一管理对话框：Settings auxiliary facts carry the selected management destination, fenced by the existing form session. 关于面板的可见性和代次与其他面板分开投影。 2026-12-24：辅助面板事实的类型移回应用包，计算不变。 关于面板的打开和会话改从 about.State 读取；其余只改名。 Reads whether the update window is open, its session and transaction from the state of the feature. The logs describe their own panel."
+      "reason": "通知关闭目标为当前运行、未过期且实际可见的通知身份，读取不变更通知或故障。 统一管理对话框：Settings auxiliary facts carry the selected management destination, fenced by the existing form session. 关于面板的可见性和代次与其他面板分开投影。 2026-12-24：辅助面板事实的类型移回应用包，计算不变。 关于面板的打开和会话改从 about.State 读取；其余只改名。 Reads whether the update window is open, its session and transaction from the state of the feature. The logs describe their own panel. Reads the same summary values from the connections."
     },
     "internal/app/panel_open_commands.go:*App.applyPanelOpen": {
-      "digest": "8b9c0d4326c49b6854838209926999c783e0bb5035aa406e1697e9f1ad4ac8cc",
+      "digest": "1e7fe7cd9bd2b521454ffd964dfb3d585279050070493c82d06021919cc5a962",
       "kind": "command-entry",
-      "reason": "H14：原commands打开执行中的版本文件query焦点延迟请求推进serial，保持已加载picker返回焦点；不是恢复重放或UI自行业务写入。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 统一管理对话框：Selects management destination within formal settings publication; does not reset an open settings draft. 关于只发布自身可见性和代次及清除上次链接错误，保留原面板和草稿。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。 打开关于面板改为换上 WithOpen(true) 的新值，会话和清除失败提示不变；其余只改名。 Opening the update window reads manager, transaction and task from the engine and installs the transaction that was read together with the open window. A running installation still keeps its transaction. Reports what closing the console cancels, hides it inside the commit and stops its reading afterwards. The key of the panel has shown that the slots are still the same. The console it replaces ends only the reads that are running; an idle slot keeps its generation, as before the console moved."
+      "reason": "H14：原commands打开执行中的版本文件query焦点延迟请求推进serial，保持已加载picker返回焦点；不是恢复重放或UI自行业务写入。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 统一管理对话框：Selects management destination within formal settings publication; does not reset an open settings draft. 关于只发布自身可见性和代次及清除上次链接错误，保留原面板和草稿。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。 打开关于面板改为换上 WithOpen(true) 的新值，会话和清除失败提示不变；其余只改名。 Opening the update window reads manager, transaction and task from the engine and installs the transaction that was read together with the open window. A running installation still keeps its transaction. Reports what closing the console cancels, hides it inside the commit and stops its reading afterwards. The key of the panel has shown that the slots are still the same. The console it replaces ends only the reads that are running; an idle slot keeps its generation, as before the console moved. Installs the SSH form and its session through the state inside the same commit."
     },
     "internal/app/panel_open_commands.go:*App.panelOpenKey": {
-      "digest": "256cbfa1ee1b3f5c7a0eeb237dbcb4e031cbe5053ffb9f71d08bcbfe4ad0600f",
+      "digest": "340e799b606353d9753ad6a71a508ac4835283fc381f0b5a78c739bc23631e6c",
       "kind": "command-entry",
-      "reason": "H10：检查记录命令的计划同时核原Store实例及当前一致性，沿原panel session/key守卫防ABA。 2026-12-24：辅助面板事实的类型移回应用包，计算不变。 Opening the update window reads manager, transaction and task from the engine and installs the transaction that was read together with the open window. A running installation still keeps its transaction. Reads the two slots of the logs."
+      "reason": "H10：检查记录命令的计划同时核原Store实例及当前一致性，沿原panel session/key守卫防ABA。 2026-12-24：辅助面板事实的类型移回应用包，计算不变。 Opening the update window reads manager, transaction and task from the engine and installs the transaction that was read together with the open window. A running installation still keeps its transaction. Reads the two slots of the logs. Reads the SSH form from the connections."
     },
     "internal/app/panel_open_commands.go:*App.resolvePanelOpen": {
-      "digest": "8f35e9a96e4100b402113fc2a909c2f134ea3a49ced06161444aef445d82389b",
+      "digest": "f8f0193b2be5a20ad8d2846b4a4d94f2db016c3f5f654c6e3cdf5ed9eb7def22",
       "kind": "command-entry",
-      "reason": "设置只接受设置与草稿，客户端授权分类不再可打开。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。 Opening the update window reads manager, transaction and task from the engine and installs the transaction that was read together with the open window. A running installation still keeps its transaction. Asks the logs whether their settings and operations are offered."
+      "reason": "设置只接受设置与草稿，客户端授权分类不再可打开。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。 Opening the update window reads manager, transaction and task from the engine and installs the transaction that was read together with the open window. A running installation still keeps its transaction. Asks the logs whether their settings and operations are offered. The state supplies the form with its defaults, and the engine whether the settings wait."
     },
     "internal/app/panel_open_commands.go:panelOpenCommand": {
       "digest": "08172f86f4e39d78a0e17165eb0207f691b27e6e45b87c4f534d469f6dc3f133",
@@ -1103,8 +1098,8 @@
     },
     "internal/app/workspace_state.go:*App.restorePanels": {
       "kind": "command-entry",
-      "digest": "90cca00c83931084416219a0d9810bcdffc4e58b928567da53081ddd25dae96c",
-      "reason": "旧设置草稿缺少列表字段时采用已保存偏好，新草稿保留明确的空列表，恢复不触发编辑命令。 恢复独立的字体设置草稿，旧快照继承应用设置，显式清空保留为独立空草稿。 仅打开的快速跳转在恢复时绑定当前仓库，继续等待原工作区恢复后校验目标。关闭时只恢复保存值，不保留仓库引用或执行跳转。 Opens or closes the update window as another session, by replacing the state of the feature. No update is started. The logs restore their part, which starts nothing. An open console then reads the store without a command, last as before."
+      "digest": "b2ad1a91d2e7b2aa2432cf5fb71dc87407d2b6b9a7f6fdaa02ba5e7697d13187",
+      "reason": "旧设置草稿缺少列表字段时采用已保存偏好，新草稿保留明确的空列表，恢复不触发编辑命令。 恢复独立的字体设置草稿，旧快照继承应用设置，显式清空保留为独立空草稿。 仅打开的快速跳转在恢复时绑定当前仓库，继续等待原工作区恢复后校验目标。关闭时只恢复保存值，不保留仓库引用或执行跳转。 Opens or closes the update window as another session, by replacing the state of the feature. No update is started. The logs restore their part, which starts nothing. An open console then reads the store without a command, last as before. Restores the SSH form through the engine and starts nothing."
     },
     "internal/cmdkernel/values.go:Target.Clone": {
       "digest": "428eb4df00ceaa7bb1e4414d633c63929ac1d1282ed142bd5d4a98eba0b9ebcd",
@@ -1117,14 +1112,14 @@
       "reason": "H7：SSHConnection按存在性/endpoint/key值比较，缺事实不等于保存成功；不会从文字或UI变化推断效果。 2026-12-24：逐个事实的比较改由事实自己的比较方式完成，公共字段的比较不变。"
     },
     "internal/app/draft_commands.go:*App.draftFormState": {
-      "digest": "f4310ed1ef00c96c95873dd1d7ce68b159bc319b3461300aa52fdc1508886556",
+      "digest": "e856df61e8423b3fbab0c460ddcddb0569076056a6df49a841125c2a513e2b58",
       "kind": "execution",
-      "reason": "C1: theme key remains persisted-state content, while runtime token adds theme publication epoch; reopening identical data cannot reuse an old same-run CAS. Other draft projections unchanged."
+      "reason": "C1: theme key remains persisted-state content, while runtime token adds theme publication epoch; reopening identical data cannot reuse an old same-run CAS. Other draft projections unchanged. Reads the SSH form from the connections; the token has the same content."
     },
     "internal/app/draft_commands.go:*App.resolveDraft": {
-      "digest": "2bd8ce4e354308d54e48da87c270c6c0b76612148ac3465b2947dab881f16afc",
+      "digest": "7dce10405d7ee72f4c3545c0b52a8164bdac12853a40b9e5d74a316852ab1d08",
       "kind": "execution",
-      "reason": "D2b3: 移除已退休validateProfileCommand调用，正式profile草稿在所属解析器直接校验类型/目标，不重放或进入管理switch。 H1场景复核：主题draft显式Role变化失效原生场景，普通hex/name草稿变化只原业务revision递增，不把原生寿命绑定每次输入。 H1最终逐项复核：Role变更只推进hex专用运行identity，不重建主题搜索/name输入；普通字符编辑不变原生身份。仅查询工作区是否为空以决定草稿的原有可用性。"
+      "reason": "D2b3: 移除已退休validateProfileCommand调用，正式profile草稿在所属解析器直接校验类型/目标，不重放或进入管理switch。 H1场景复核：主题draft显式Role变化失效原生场景，普通hex/name草稿变化只原业务revision递增，不把原生寿命绑定每次输入。 H1最终逐项复核：Role变更只推进hex专用运行identity，不重建主题搜索/name输入；普通字符编辑不变原生身份。仅查询工作区是否为空以决定草稿的原有可用性。 The form fills its fields on a copy and is installed through the state inside the commit."
     },
     "internal/app/theme_browser.go:*App.visibleThemeRoles": {
       "digest": "9a6c4b637677e6c0cd5bd18645ead3ad138ce8c3a62f4bbcad4a80676fdb646c",
@@ -1162,9 +1157,9 @@
       "reason": "C1: shared availability and optional external CAS, pure detached draft/store candidate, actual before/after scalar theme facts and fixed save identity; invalid preparation rejects without publication. UI第二批逐项复核：system 编辑派生为当前具体底色；theme.select 仍经原 planner、持久化候选、CAS 和 effect 发布。 2026-12-24：主题事实改为按登记的种类读写，内容、条件和先后不变。"
     },
     "internal/app/theme_edit_commands.go:*App.themeEditDisabled": {
-      "digest": "840852ecb40d133213f7825542fe953a45e0fca24cc45b15209b0f2bc83e4e49",
+      "digest": "5b524f91a90560198b40829d1674a574c06febfee59faebbed97409302c5de85",
       "kind": "execution",
-      "reason": "C1: UI catalog and handler share editor-required/file-choice/settings-probe availability; guards protect pending setting application and owned chooser."
+      "reason": "C1: UI catalog and handler share editor-required/file-choice/settings-probe availability; guards protect pending setting application and owned chooser. Asks the engine whether the settings wait."
     },
     "internal/app/theme_edit_commands.go:*App.themeEditEnvironment": {
       "digest": "7d2d4f4872e95b92bd24c8d6f6e45fb20a7a22a3b4e4c045c0d72e8c5bd86a47",
@@ -1307,9 +1302,9 @@
       "reason": "复核现有prepare/fsync/close/取消/清理边界，共用本地主题导出；准备不是业务成功，安装与实际收据在owner线程。"
     },
     "internal/app/history_location_execution.go:*App.typedTaskGuard": {
-      "digest": "bfd351a2f71c56c372af4937c59fb370ce44f0dfb5a2e68588d6171cbce0cc0e",
+      "digest": "395fb4a758b880da480d09b88739be065afae368f071f77c5df1896810537a5d",
       "kind": "execution",
-      "reason": "Unified Todo comment index 2026-11-14: Collaboration source reads have explicit live owner and generation fences; all prior task domains retained.异步复制绑定原仓库页面和提交信息任务代次，防止跨页面交付。 2026-12-23：文件视图守卫改由 intent 提供，调用时机和请求代次相同。 2026-12-24：逐项核对：讨论、撤销、连接配置、执行配置、主题导入、辅助面板、剪贴板、导出、读取、标签、目录、文件选择、历史定位改用按类型的取值函数读取，条件、写入和先后不变。 执行目标成为私有字段，改用 cmdexec.IntentAs 按 guardedIntent 取用；取不到时仍走原来的各项判断。 Any feature that reads in the background supplies its own guard; the tag package's is the one tagReadGuard made, with the same lane and generation. No other intent has this method, so the order of the cases does not matter. The guards of update tasks are described by their own intents, which the branch for features asks. A step says itself what its background work may still change."
+      "reason": "Unified Todo comment index 2026-11-14: Collaboration source reads have explicit live owner and generation fences; all prior task domains retained.异步复制绑定原仓库页面和提交信息任务代次，防止跨页面交付。 2026-12-23：文件视图守卫改由 intent 提供，调用时机和请求代次相同。 2026-12-24：逐项核对：讨论、撤销、连接配置、执行配置、主题导入、辅助面板、剪贴板、导出、读取、标签、目录、文件选择、历史定位改用按类型的取值函数读取，条件、写入和先后不变。 执行目标成为私有字段，改用 cmdexec.IntentAs 按 guardedIntent 取用；取不到时仍走原来的各项判断。 Any feature that reads in the background supplies its own guard; the tag package's is the one tagReadGuard made, with the same lane and generation. No other intent has this method, so the order of the cases does not matter. The guards of update tasks are described by their own intents, which the branch for features asks. A step says itself what its background work may still change. The branches of profiles and configuration are gone because feature intents bring their own guard."
     },
     "internal/app/theme_file_commands.go:*App.applyThemeImport": {
       "digest": "da8dbdb7baa7cd686d26d7613ac43a82c786907792e0185221bad0b5434d97b1",
@@ -1337,9 +1332,9 @@
       "reason": "接纳前共用可用条件、窗口/绝对路径/可选草稿CAS校验；冻结应用run/prefs/编辑与设置原现场，深拷贝草稿和纯数据调色板，不预开编辑器。"
     },
     "internal/app/theme_file_commands.go:*App.themeFileDisabled": {
-      "digest": "215fc3b5cfb9c218f34ea6642cedde87c6740dd3eddb64560fa019a474fe0a4d",
+      "digest": "d6b7664c7d9f5ff3aa0a6e2eb770c368e4ae3a952f1a5a25e9d1a51598a090eb",
       "kind": "execution",
-      "reason": "目录与正式解析共用文件选择/导出busy、退出及设置探测条件；文件IO不依赖仓库可用性。"
+      "reason": "目录与正式解析共用文件选择/导出busy、退出及设置探测条件；文件IO不依赖仓库可用性。 Asks the engine whether the settings wait."
     },
     "internal/app/theme_file_commands.go:*App.themeImportGuard": {
       "digest": "70e57c54249315a4eacadec538f56b267b576e1295f157ea5e1beeaa3e5ac563",
@@ -1443,8 +1438,8 @@
     },
     "internal/app/read_lifecycle.go:*App.applyReadLifecycle": {
       "kind": "execution",
-      "digest": "cb68fbcd18396e96e9bb0a5af89398e2f34048be463d1a9f010ba9f06aa502ea",
-      "reason": "任务派发前集中捕获选择、页面实例及焦点，保留各类读取的原命令和任务所有权。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。 页面类型改用同名同值的具名常量，取值和比较不变。"
+      "digest": "3e0bf27d25cbf009e37e59c209f03c1933e9543418df661736f129b7dd4fb292",
+      "reason": "任务派发前集中捕获选择、页面实例及焦点，保留各类读取的原命令和任务所有权。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。 页面类型改用同名同值的具名常量，取值和比较不变。 Validates the SSH address with the shared function."
     },
     "internal/app/read_lifecycle.go:*App.readLifecycleGuard": {
       "digest": "37956b61522702934d6972c09bc7d9aa96aa3195210aa0cb312160c302617534",
@@ -1661,95 +1656,15 @@
       "kind": "execution",
       "reason": "释放路径表和匹配行并清除旧选择，读取与恢复锚点仍由原计划持有。"
     },
-    "internal/app/execution_configuration_commands.go:*App.applyExecutionConfiguration": {
-      "digest": "0dc6a0d30f99a922cfb509fb36549c01715db1cce9f73ad49a43628adfe9f5e0",
-      "kind": "execution",
-      "reason": "H3b2a：Git/SSH探测显式原e与父任务，不从活动根重新登记；验证/保存失败及旧已应用值、终态释放保持。 2026-12-24：逐项核对：执行配置改用按类型的取值函数读取，条件、写入和先后不变。"
-    },
-    "internal/app/execution_configuration_commands.go:*App.commitExecutionConfiguration": {
-      "digest": "1ea07c39eb4aad147d6c4a30c8922f32037274add8d78954bd978511d62e7d9c",
-      "kind": "execution",
-      "reason": "仅在原命令或原required任务commit发布已准备实际配置事实；无旧处理器/兜底调用，持久化在此前验证并完成。"
-    },
-    "internal/app/execution_configuration_commands.go:*App.executionConfigurationDisabled": {
-      "digest": "392a997d5968a251ef25d99bd84440dc21f4520a9c3c3de9427841c34926a3b4",
-      "kind": "execution",
-      "reason": "四项共用关闭/忙态/面板可见及必要窗口条件；查询可用性不执行探测或提交设置。"
-    },
-    "internal/app/execution_configuration_commands.go:*App.executionConfigurationFact": {
-      "digest": "774ab357e02b4e22c3f019127399e181703c7696da4112840348e4ac93ae952a",
-      "kind": "execution",
-      "reason": "读取已应用设置、独立候选/真实验证信息及当前面板会话的标量身份，不将运行探测值当已保存配置。 2026-12-24：执行配置事实的类型移回应用包，计算不变。"
-    },
-    "internal/app/execution_configuration_commands.go:*App.executionConfigurationFailure": {
-      "digest": "e636919034e47fe3503056acdd6953fcfe6ced2bb91e9e480f866e0a2934a3f2",
-      "kind": "execution",
-      "reason": "保留settings/catalog具体失败code，异步任务与操作记录一并失败；不丢探测和已持久配置的真实完成前缀。"
-    },
-    "internal/app/execution_configuration_commands.go:*App.executionConfigurationGuard": {
-      "digest": "1ba24b7a4abf71a7fea6cb0f0071bcbcf8410471dc680c625aea06b7c3a46256",
-      "kind": "execution",
-      "reason": "应用配置/设置或SSH会话身份与具体任务代次联合围栏，失效返回缺失围栏并取消，迟到不安装。"
-    },
-    "internal/app/execution_configuration_commands.go:*App.executionConfigurationKey": {
-      "digest": "ff878e0a5ea8575350ec5050a522bf25fa5be1c365eb31ad48bdb4a6b6b6cba2",
-      "kind": "execution",
-      "reason": "已应用阅读设置身份冻结；settings.apply另绑定完整草稿/会话，独立git.probe不因关闭设置而取消；不绑定无关导航/MRU且不含自身探测缓存。 2026-12-24：执行配置事实的类型移回应用包，计算不变。"
-    },
-    "internal/app/execution_configuration_commands.go:*App.newExecutionConfigurationExecution": {
-      "digest": "68a7016f410157fea033396d4b99c67aa06fba85ef43c7e32aa421a4b5d9d435",
-      "kind": "execution",
-      "reason": "应用级正式root冻结目标候选/Endpoint及Binding，任务归属独立于前台仓库；终态释放独立草稿/绑定/候选配置。 2026-12-24：准备好的目标改存执行的唯一目标字段，合同、守卫和收尾不变。 2026-12-24：执行配置事实改为按登记的种类读写，内容、条件和先后不变。 执行改由 cmdexec.New 建立，交入同一个执行设置目标，之后不能替换；内核、结果和收尾不变。"
-    },
-    "internal/app/execution_configuration_commands.go:*App.publishExecutionConfiguration": {
-      "digest": "1f9dfedeab6ea5724388d86352ceea99b88167b98ec019b46fe348ff43e0174b",
-      "kind": "execution",
-      "reason": "G2b2b：git/ssh探测与settings/catalog实际事实保持分步；保存前预检必要kind，避免合同拒绝导致磁盘/内存分裂，部分保存真实前缀保持。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 保存设置成功后，在同一次发布中先用旧默认值固定既有页面，再安装候选偏好。 2026-12-24：逐项核对：执行配置改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：执行配置、辅助面板、仓库目录事实改为按登记的种类读写，内容、条件和先后不变。"
-    },
-    "internal/app/execution_configuration_commands.go:*App.resolveExecutionConfiguration": {
-      "digest": "99042f6774c7e67974caacb4d2be49f1372b977bbe7d6255163166017e2283fa",
-      "kind": "execution",
-      "reason": "接纳前规范化候选、验证数字/上限原文和必要窗口，克隆设置草稿并冻结SSH Binding/会话/代次；缺显式configure值拒绝。 保存设置前拒绝非绝对路径的头像文件夹，与提交上限和数字校验同处一处。 The folder check moved to avatars.Settings.DirectoryValid with the same condition and message."
-    },
-    "internal/app/execution_configuration_commands.go:*App.retireExecutionConfiguration": {
-      "digest": "5aaa04b07918c06b7b3f877b62a85cd87481b8ba4034c9ef6d497f9355ac0235",
-      "kind": "execution",
-      "reason": "其它真实发布改变绑定身份即取消原探测root及其真实任务槽；不为取消创建额外用户根，无关全局探测保留。 2026-12-24：逐项核对：执行配置改用按类型的取值函数读取，条件、写入和先后不变。"
-    },
-    "internal/app/execution_configuration_commands.go:*App.verifyStartupGit": {
-      "digest": "4da9dde33b9343aeaa29caf8b2600c24cb3bde5151b32a4b2009fcd179a11101",
-      "kind": "execution",
-      "reason": "系统启动验证仅已保存已应用Git，原任务代次/退出失效；无用户命令根，不保存待执行动作，不提交settingsDraft。"
-    },
-    "internal/app/execution_configuration_commands.go:catalogExecutionFact": {
-      "digest": "42c83a983d6a10f850b10e5be9227f6da939811954c7aa1a7b837f6eb4bc8406",
-      "kind": "execution",
-      "reason": "实际目录事实增加已保存Sort，D1默认Git同步和D2排序共用revision/key标量目标，无共享map。 2026-12-24：仓库目录事实的类型移回应用包，计算不变。"
-    },
-    "internal/app/execution_configuration_commands.go:executionConfigurationCommand": {
-      "digest": "01a9910d5f2dc2aeb63b24b548f66fee9b93f2b1ace9f518f569ff61a91d0fff",
-      "kind": "execution",
-      "reason": "只列git.probe/git.configure/settings.apply/repo.ssh.probe四稳定ID，不泛接前缀，四项旧switch及helpers已删。"
-    },
-    "internal/app/execution_configuration_commands.go:executionConfigurationFence": {
-      "digest": "12d28a9a1dda89ae6cd9a98924b88a46fa49413aa5e84658edaa1d5600823ef4",
-      "kind": "execution",
-      "reason": "单一执行配置任务lane与实际generation标识；同步无任务路径使用当前代次，不伪造探测。"
-    },
-    "internal/app/git_settings.go:*App.gitUIState": {
-      "digest": "1a88ea0a11d43520bf8ea288adaca657f661584e181aedffbb8bc6a85ccaaeff",
-      "kind": "execution",
-      "reason": "探测对象独立值拷贝返回，查询不能改内部active/probe；UI依赖gitread类型及App整体拆分仍H债务。"
-    },
     "internal/repocatalog/profiles.go:*Catalog.SetApplicationGit": {
       "digest": "0f4d5f247ad4e43afb37a0093f0a939d32d60015fe1ee3a4f95d48a63b2a94be",
       "kind": "execution",
       "reason": "纯目录数据只修改应用默认执行profile并完整Validate，保留仓库/连接/显式执行配置；正式处理器执行CAS持久化，不承载旧用户执行。"
     },
     "internal/app/catalog_commands.go:catalogCommandDefinitions": {
-      "digest": "b09fd967c96acf5685b7e503e96e99faa5590ff60d276595e2c291f7bd6d2fce",
+      "digest": "7ca7a62a8749e23602ff811020218f70091b028f6cef78bc978f380d42c8d32c",
       "kind": "execution",
-      "reason": "catalog.edit 新增可选 CLI 别名字段，仍使用目录写入合同。"
+      "reason": "catalog.edit 新增可选 CLI 别名字段，仍使用目录写入合同。 The profile commands come from the connections feature; the order of the list is unchanged."
     },
     "internal/app/catalog_model.go:*App.catalogDraftFor": {
       "digest": "eef02959b87dba3a7391e00928c058955880bab0f5a0ecd7edf2bb037094064f",
@@ -1777,14 +1692,14 @@
       "reason": "扩大审查：从目录快照构建独立scalar默认/已保存来源值，不创建草稿或迁移输入键，不执行Git。"
     },
     "internal/app/catalog_model.go:catalogEntriesFor": {
-      "digest": "de89e7c315548fb17078345d168c64145e83acfd20d6612a04c30a0e6c12db41",
+      "digest": "6c5ba00b91b17928dbb09be26dc24e8422d38c1b478e7524bd3754f2306a5347",
       "kind": "execution",
-      "reason": "独立目录快照转换成纯排序数据，catalogstate返回IDs；不向纯域提供store/执行能力，无写入副作用。"
+      "reason": "独立目录快照转换成纯排序数据，catalogstate返回IDs；不向纯域提供store/执行能力，无写入副作用。 Uses the catalog for the text of a location; the same text."
     },
     "internal/app/catalog_panel_commands.go:*App.applyCatalogPanel": {
-      "digest": "5ad8cf0f56e47a0496e4d875c45fb5aeb8dffd4a23943c1134eb2e6c0d4b5627",
+      "digest": "719ebefde144e16c718eea6a12619d47d3f88d89cf427d3f28b975f2687c5db9",
       "kind": "execution",
-      "reason": "H3a：正式目录发布后的三个附带关闭均显式携带原e；原CAS/epoch/任务释放保持，不借当前active。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 统一管理对话框：Catalog selection publishes shared-dialog focus together with existing catalog facts; no repository mutation. 2026-12-24：仓库目录、辅助面板、任务事实改为按登记的种类读写，内容、条件和先后不变。 The summary of a task and its facts moved to the feature package under other names. Order, names and content in the receipt are the same."
+      "reason": "H3a：正式目录发布后的三个附带关闭均显式携带原e；原CAS/epoch/任务释放保持，不借当前active。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 统一管理对话框：Catalog selection publishes shared-dialog focus together with existing catalog facts; no repository mutation. 2026-12-24：仓库目录、辅助面板、任务事实改为按登记的种类读写，内容、条件和先后不变。 The summary of a task and its facts moved to the feature package under other names. Order, names and content in the receipt are the same. Uses the shared catalog summary; the effect is the same."
     },
     "internal/app/catalog_panel_commands.go:*App.catalogPanelDisabled": {
       "digest": "6824e82f39da591b718f3d7ad9bd279a7a087caea80d5a1df84846ed8b6b07ae",
@@ -1792,9 +1707,9 @@
       "reason": "五项共用应用关闭/目录可用/任务/模态条件；关闭允许释放本面板，过滤与排序忙态分别验证，查询不执行。 统一管理对话框：Only the sibling management section is compatible with catalog open; other modals still block admission."
     },
     "internal/app/catalog_panel_commands.go:*App.catalogPanelKey": {
-      "digest": "5485dd1185258238506bfe7ae66db3f55d2ca237a4712a52d5f0d16db38de1ba",
+      "digest": "bc6066c0406f19dc285c74db8c0294df7d4ef3c4de0f937543a9f0f5b10b51ad",
       "kind": "execution",
-      "reason": "原运行、scalar状态、独立草稿、目录revision与面板epoch围栏，排除组件滚动/测量，关闭重开及草稿ABA不可复用旧token。"
+      "reason": "原运行、scalar状态、独立草稿、目录revision与面板epoch围栏，排除组件滚动/测量，关闭重开及草稿ABA不可复用旧token。 Only the type of the profile drafts moved; the key has the same content."
     },
     "internal/app/catalog_panel_commands.go:*App.catalogPanelToken": {
       "digest": "6011081f18587c567ab38b6017a59718b774f368f77380095986c472eb44dca0",
@@ -1817,9 +1732,9 @@
       "reason": "只释放准备时fromPanel且具体generation匹配的目录任务，保护替换任务和应用级任务；仍同原执行。"
     },
     "internal/app/catalog_panel_commands.go:*App.resolveCatalogPanel": {
-      "digest": "21e02a04b4be8c0ff484cfa79be8297ade5213214d5efd21fae95ab898ee1019",
+      "digest": "037e020472f8876d9ce71fbac699f0ac8c0b80b52b89cf7e5bd8b5c3e7394581",
       "kind": "execution",
-      "reason": "五项正式目标与独立计划；显式选择保留原alias用于读取草稿/输入键迁移，但同Source已有canonical时保持其权威，不由选择覆盖当前草稿；Sort目标/revision明确。 统一管理对话框：Opening catalog from the shared dialog keeps original detached prepared catalog state and unrelated modal guards. 2026-12-24：辅助面板、仓库目录事实改为按登记的种类读写，内容、条件和先后不变。"
+      "reason": "五项正式目标与独立计划；显式选择保留原alias用于读取草稿/输入键迁移，但同Source已有canonical时保持其权威，不由选择覆盖当前草稿；Sort目标/revision明确。 统一管理对话框：Opening catalog from the shared dialog keeps original detached prepared catalog state and unrelated modal guards. 2026-12-24：辅助面板、仓库目录事实改为按登记的种类读写，内容、条件和先后不变。 Drafts and summary use the shared types and keys; the plan is unchanged."
     },
     "internal/app/catalog_panel_commands.go:catalogPanelCommand": {
       "digest": "d061b749799c2ec2e5157698c2f9ac84ccab56a671ad1b325992bcc38d114b12",
@@ -1827,9 +1742,9 @@
       "reason": "准确五ID清单，无前缀fallback；catalog.open/filter/select/section/profile.select旧switch对应分支均删除。"
     },
     "internal/app/catalog_panel_commands.go:catalogPanelFact": {
-      "digest": "efaab56531789067e00c61994d68d5b9c125c4bae8add7177ff246cc59b6b31c",
+      "digest": "3364b445e13b1155dbc577ecbbc440b3bda95133cf29e5e087798dbecef6cdfe",
       "kind": "execution",
-      "reason": "实际准备的面板业务状态/草稿key、Mode/区域/仓库与profile选择及epoch，不以全UI变化摘要代业务效果。 2026-12-24：辅助面板事实的类型移回应用包，计算不变。"
+      "reason": "实际准备的面板业务状态/草稿key、Mode/区域/仓库与profile选择及epoch，不以全UI变化摘要代业务效果。 2026-12-24：辅助面板事实的类型移回应用包，计算不变。 Only the type of the profile drafts moved; the summary has the same content."
     },
     "internal/app/catalog_panel_commands.go:cloneCatalogDrafts": {
       "digest": "f877255b5d2d0e09a38a94129517c10997a535c4b2c1fa6bed8d30689ca3baa6",
@@ -1837,14 +1752,14 @@
       "reason": "每个非nil仓库草稿按值复制，准备/安装不与原图或调用方共享可写指针，保留空/原文。"
     },
     "internal/app/catalog_panel_commands.go:cloneProfileDrafts": {
-      "digest": "93d90a896aa87dbbbba08e1664a3f5824aaa3d3ff6470ab29fbe8ec231448fb3",
+      "digest": "2ea32b5991d29f180a5852f69ca796c6fcf2a2c9b7ec50b28e7f17bcecf5b7af",
       "kind": "execution",
-      "reason": "共享配置草稿按值深拷贝，独立于原持有者及返回快照；不执行验证或保存。"
+      "reason": "共享配置草稿按值深拷贝，独立于原持有者及返回快照；不执行验证或保存。 Only the type of the drafts moved; it still copies every draft."
     },
     "internal/app/catalog_persistence.go:*App.catalogPanelSnapshot": {
-      "digest": "e0799ed57cf52c97aec3dd67dcd78a5eba830c005919e75d1596ce6f858ebd11",
+      "digest": "ce57a03ecaea9b35ad0da6298e9fdc152815781902e28d6a1a2bb9aefb0083f7",
       "kind": "execution",
-      "reason": "H7：删除业务面板内ListState/ScrollState，原Position/ScrollXY从受限纯阅读getter获取layout后值；原草稿/profile深复制、格式/default不变，不保存临时错误或任务。"
+      "reason": "H7：删除业务面板内ListState/ScrollState，原Position/ScrollXY从受限纯阅读getter获取layout后值；原草稿/profile深复制、格式/default不变，不保存临时错误或任务。 Only the type of the profile drafts moved."
     },
     "internal/app/catalog_persistence.go:*App.installCatalogPanelSnapshot": {
       "digest": "b151b6e614f07f3c6be8834d30b3e3522bce381cc585521c0f757a882c31d23d",
@@ -1857,9 +1772,9 @@
       "reason": "扩大审查：纯读取canonical/别名草稿或独立默认，不写草稿/输入键；渲染和表单共用，只读query不执行。"
     },
     "internal/app/draft_commands.go:*App.profileDraftValue": {
-      "digest": "deb502947312ea2a424dcbcfcf6ecaa153c284c70e75de0617e168f2380da83b",
+      "digest": "9466c6fd2eb406f34ca49726085057da021aaa5c1476b5957f60368e22ab5fc8",
       "kind": "execution",
-      "reason": "扩大审查：返回独立scalar配置草稿/默认，不借内部可写指针或创建新草稿。"
+      "reason": "扩大审查：返回独立scalar配置草稿/默认，不借内部可写指针或创建新草稿。 Reads a draft without creating it, by the shared key."
     },
     "internal/app/draft_commands.go:*App.resolveCatalogDraft": {
       "digest": "29a04c8467dcf6768e8c67f475e9a4a85da5daa7861ac5b90f81dfb57aee303b",
@@ -1867,34 +1782,19 @@
       "reason": "正式草稿发布内迁移该请求alias输入键并推进epoch；保留同Source canonical优先与全部原文，UI查询不迁移，编辑不自动验证/执行。 H1场景复核：显式原目录草稿选中owner变化才失效原生scene；当前owner连续文本编辑保持组件身份，正式草稿收据/保存语义不变。"
     },
     "internal/app/draft_commands.go:*App.resolveProfileDraft": {
-      "digest": "d0a356fd8972158305f75fda779b49697480c6ab5e1a1402a0ef1dadd381f044",
+      "digest": "68ac2c0ce56688d486d62a9ef8c314f4a85f7e03e92d0d487fc1bef52a718aa7",
       "kind": "execution",
-      "reason": "D2b3: 原草稿类型/目标存在性检查迁入唯一正式草稿准备；未知类型/目标失败，原文/default/save保持。 H1场景复核：显式共享配置owner变化使旧native场景失效，当前配置连续输入不变native身份，仍原profile.draft正式发布。"
-    },
-    "internal/app/profile_commands.go:profileCommandDefinitions": {
-      "digest": "9e8ea73219f04d9d91ecf76dff262287869301f10c9e7da2dec9d9f3a863df4b",
-      "kind": "execution",
-      "reason": "G2b2b：连接/执行/来源管理逐项显式合同，唯一Store/冻结Binding/草稿/保存失败保持；未扩权限。"
-    },
-    "internal/app/profile_model.go:*App.initialProfileDraft": {
-      "digest": "f80fabff56257511d56ce1a0e4ae8ea23146db4bfa7aee6cbc3e4d95c203126c",
-      "kind": "execution",
-      "reason": "扩大审查：从快照返回独立scalar草稿/default，不初始化拥有的草稿或执行探测。"
-    },
-    "internal/app/profile_model.go:*App.profileDraftFor": {
-      "digest": "449290cf0fd3cabd80f6ba922cd5ef7326951086be95fd8fbeb2eb298ad8dc85",
-      "kind": "execution",
-      "reason": "扩大审查：仅领域发布初始化拥有的草稿；渲染和表单不再调用，剩余旧调用不视为UI只读模板。"
+      "reason": "D2b3: 原草稿类型/目标存在性检查迁入唯一正式草稿准备；未知类型/目标失败，原文/default/save保持。 H1场景复核：显式共享配置owner变化使旧native场景失效，当前配置连续输入不变native身份，仍原profile.draft正式发布。 Only the type and the key function of the drafts moved."
     },
     "internal/app/repository_catalog.go:*App.catalogUIState": {
-      "digest": "d10de44cbf1ea28dfecafc6a3df91dd1cbf409b015108a6f107721e409e56469",
+      "digest": "77e316b4db7b04dd58d30ff467477700f6ba9d2b1480746eb6b2416443e59b3b",
       "kind": "execution",
-      "reason": "状态查询显示同一scalar交互失败投影，与原生展示一致；UIState不会反调计算自身的完整UICommandResult，查询无任务/命令/业务写入。"
+      "reason": "状态查询显示同一scalar交互失败投影，与原生展示一致；UIState不会反调计算自身的完整UICommandResult，查询无任务/命令/业务写入。 Reads the last check from the connections as a copy."
     },
     "internal/app/ui_command_panel.go:*App.commandFormDefaults": {
       "kind": "execution",
-      "digest": "f8276fc7307efda3c4fdda98ad8897eea321b94d43737db872bea5c10d7c16ae",
-      "reason": "文件历史与 Blame 的预填参数分别绑定到原页面的历史起点和实际文件版本。 文件排序命令的默认参数从当前页面读取。 按页面默认引用顺序和文件夹优先分别填充侧栏命令草稿。 2026-12-23：四条 files.* 的预填值由 filesFormDefaults 给出，内容不变。 2026-12-23：Blame 命令的默认行号取自当前选中行，没有选中行时不预填。 2026-12-23：默认行号改从 State.Selected 取，没有内容的页面不预填。 2026-12-23：表单默认值从 draft 取，只读。 2026-12-24：侧栏命令的预填值改从状态值读取，只读。 2026-12-24：当前页已是组合条件时，表单的搜索文字留空、正则关闭，与搜索栏一致，不再填入内部编码；其余初始值不变，仍只读页面。 页面类型改用同名同值的具名常量，取值和比较不变。 The logs fill in their own forms."
+      "digest": "e5164f3b227677bb8f8827d96638a86456ed5410d35e447e594fc70c640f0117",
+      "reason": "文件历史与 Blame 的预填参数分别绑定到原页面的历史起点和实际文件版本。 文件排序命令的默认参数从当前页面读取。 按页面默认引用顺序和文件夹优先分别填充侧栏命令草稿。 2026-12-23：四条 files.* 的预填值由 filesFormDefaults 给出，内容不变。 2026-12-23：Blame 命令的默认行号取自当前选中行，没有选中行时不预填。 2026-12-23：默认行号改从 State.Selected 取，没有内容的页面不预填。 2026-12-23：表单默认值从 draft 取，只读。 2026-12-24：侧栏命令的预填值改从状态值读取，只读。 2026-12-24：当前页已是组合条件时，表单的搜索文字留空、正则关闭，与搜索栏一致，不再填入内部编码；其余初始值不变，仍只读页面。 页面类型改用同名同值的具名常量，取值和比较不变。 The logs fill in their own forms. Fills the SSH fields from a copy of the form."
     },
     "internal/catalogstate/state.go:Prepare": {
       "digest": "8a528893b2816185067b82623ad9ed670ddce823c35a1ebd49d20d83af154379",
@@ -1910,91 +1810,6 @@
       "digest": "5076380e112a5dff387c206a08373c0b3ea661da7f1b6d09677991b9613e09e2",
       "kind": "execution",
       "reason": "纯字符串组件身份转换，限定完整owner prefix后一个字段，父路径不能捕获嵌套repo；无执行/存储/回调能力。"
-    },
-    "internal/app/profile_model.go:*App.connectionCandidate": {
-      "digest": "3c63a408dd1406a23c0ee634513f96cda60527d76478619524803a177720fea9",
-      "kind": "execution",
-      "reason": "扩审只读候选合并/端口及SSH校验，无保存/网络或草稿写；真正持久与探测归正式处理器，UI不得取得写接口。"
-    },
-    "internal/app/profile_model.go:*App.executionCandidate": {
-      "digest": "c650b67069aeb09e4210d9e447e612797ee7144356938d1ef74a3c44e056d7e0",
-      "kind": "execution",
-      "reason": "扩审从独立快照归一已选backend/Git/helper策略，不创建任务或提交草稿；参数与所属配置冻结后交正式执行。"
-    },
-    "internal/app/shared_profile_commands.go:*App.applySharedProfile": {
-      "digest": "472a94eafaafeb2b930063055a0983cb8d22934526f474b45908bdb07178a99a",
-      "kind": "execution",
-      "reason": "必要正式意图缺失明确失败，复核原目标，离线保存与有归属的验证分开；不调用旧saveConnection/saveExecution。 2026-12-24：逐项核对：连接配置改用按类型的取值函数读取，条件、写入和先后不变。"
-    },
-    "internal/app/shared_profile_commands.go:*App.commitSharedProfile": {
-      "digest": "5b7a91bae8439ad75aa7e2fa9cdf2e4796c323358d6243a07c58b29136db0cc3",
-      "kind": "execution",
-      "reason": "实际前缀和保存效果沿同一root/active required task提交，空或过期围栏取消；不是旧执行包装器或新的平行执行器。"
-    },
-    "internal/app/shared_profile_commands.go:*App.newSharedProfileExecution": {
-      "digest": "058246dfae3521a6cba2c943f40692ffe0394b0140fa43746edc697107da2d69",
-      "kind": "execution",
-      "reason": "应用级正式root关联候选配置/目录revision、冻结Binding及请求围栏，终态释放Store、maps、绑定步骤与候选内容。 2026-12-24：准备好的目标改存执行的唯一目标字段，合同、守卫和收尾不变。 2026-12-24：仓库目录、连接配置事实改为按登记的种类读写，内容、条件和先后不变。 执行改由 cmdexec.New 建立，交入同一个共享资料目标，之后不能替换；内核、结果和收尾不变。"
-    },
-    "internal/app/shared_profile_commands.go:*App.publishSharedProfile": {
-      "digest": "e4f184f0495ef9fca64e0136c674cbfb9f76b08c2bf6eb39038830ec0ba35d87",
-      "kind": "execution",
-      "reason": "全部必要验证成功才CAS保存准备目录；保存失败保留真实探测前缀/原草稿并明确失败。实际持久/目标草稿清理逐项effect，无变化不伪造收据。 H1场景复核：实际保存/删除自己的配置草稿时失效原生inputSession，避免旧值候选写入新基线/新配置；不新增持久字段。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 2026-12-24：逐项核对：连接配置改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：仓库目录、连接配置、辅助面板事实改为按登记的种类读写，内容、条件和先后不变。"
-    },
-    "internal/app/shared_profile_commands.go:*App.resolveSharedProfile": {
-      "digest": "cb6f233f912bdb6528a5cfdbdc50eb7f4142a86ab87135baa7106cbd13db046a",
-      "kind": "execution",
-      "reason": "D2b1五ID明确候选/原Store与revision/冻结Binding，草稿清理还必须属于当前真正可见的connections/executions区域；repositories或空默认区域不能借activeProfileDraft默认值提交/删除隐藏原文。外部与组合仍使用显式参数，不扩大UI写权限。 2026-12-24：连接配置事实的类型移回应用包，计算不变。"
-    },
-    "internal/app/shared_profile_commands.go:*App.retireSharedProfiles": {
-      "digest": "684aea8fec977eee6379ed67e9e48fb4c3b8866190fedbf01497ee9ecd3cd010",
-      "kind": "execution",
-      "reason": "仅退休失去原目录或所属草稿目标的运行执行，并停确属该root的slot；当前发布执行和独立任务不误取消。 2026-12-24：逐项核对：连接配置改用按类型的取值函数读取，条件、写入和先后不变。"
-    },
-    "internal/app/shared_profile_commands.go:*App.sharedProfileDisabled": {
-      "digest": "6927415360dbdfd1861fffad132ead16e9271c5c4dc743cc9641ab6eeecb8f5f",
-      "kind": "execution",
-      "reason": "统一关闭/目录可用/真实目录任务与打开队列条件；查询只返回原因，网络需要另由准备确认。"
-    },
-    "internal/app/shared_profile_commands.go:*App.sharedProfileGuard": {
-      "digest": "b33b7d951d17d248ffb09a3576d05ccd2477193fc1d6028eacc7b56b5d983ad0",
-      "kind": "execution",
-      "reason": "原run/目录revision/Store拥有者与必要面板草稿匹配才可发布；关闭/替换Store/目标变化明确失效。"
-    },
-    "internal/app/shared_profile_commands.go:*App.sharedProfileKey": {
-      "digest": "6bf4347a990a55bd2a400756b1a5e9c4ea5dbc7157497a5e9c280ce3b677800e",
-      "kind": "execution",
-      "reason": "只绑定原目录revision及有归属的面板/目标草稿，不因无关搜索过滤或组件滚动取消应用验证。"
-    },
-    "internal/app/shared_profile_commands.go:*App.sharedProfilePanelKey": {
-      "digest": "3806246a1f5aa831c4335a253962adbbacc07ecab07658d1e08497a4d746c131",
-      "kind": "execution",
-      "reason": "独立scalar草稿hash和Open/区域/选择确定所有者；不传UI句柄、map或写能力到执行层。"
-    },
-    "internal/app/shared_profile_commands.go:*App.sharedProfileTaskGuard": {
-      "digest": "56d53b6ed0fbfb261321d06d08715e67d2950ff44e77c0e473d83be5827634f2",
-      "kind": "execution",
-      "reason": "精确catalog-management slot/generation加原请求围栏，串行续链允许新代次同时旧任务仍按旧事实结算。"
-    },
-    "internal/app/shared_profile_commands.go:*App.startSharedProfileVerification": {
-      "digest": "231f9deaf74151f484e5744b5d803f4ca0fb5416e736544ea1f14f78db32531f",
-      "kind": "execution",
-      "reason": "H3b2a：串行required验证步骤显式原e与原父任务，sealed后续走continueTask；原固定step Binding、失败/取消前缀保持。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 2026-12-24：逐项核对：连接配置改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：连接配置事实改为按登记的种类读写，内容、条件和先后不变。"
-    },
-    "internal/app/shared_profile_commands.go:sharedProfileCommand": {
-      "digest": "8900ce4221377822aa0fd17279697ca299cb797f3bc4c1216727eb9ec5741f0d",
-      "kind": "execution",
-      "reason": "D2b3当前边界：明确五个共享配置ID，无catalog/connection前缀兜底；目录CRUD及来源已分别使用自身正式合同，不复用本处理器。"
-    },
-    "internal/app/shared_profile_commands.go:sharedProfileFact": {
-      "digest": "d964c4773f0e4143b91837e062f51fbb3a2d75b91298cbe1cedd239a1a1a1566",
-      "kind": "execution",
-      "reason": "独立配置存在性/已应用key与候选key、验证端点/步数分离，probe不冒充持久成功。 2026-12-24：连接配置事实的类型移回应用包，计算不变。"
-    },
-    "internal/app/shared_profile_commands.go:sharedProfileFence": {
-      "digest": "36bff78e6425226e2c51f73c6477c966ba99536eb94b93ac75c18b919af59004",
-      "kind": "execution",
-      "reason": "原应用请求的稳定lane身份；每项后台验证另加具体任务代次，无前台仓库或page引用。"
     },
     "internal/repocatalog/execution_targets.go:Catalog.ExecutionProbeTargets": {
       "digest": "d28759ffbe4972a96cd9efe8f2ddf13063bec1ccbc3f4ee5baf6cfc71029f28a",
@@ -2042,9 +1857,9 @@
       "reason": "先保全现场再归档持久/真实receipt；最新关闭快照成功才安装模型并释放任务，跨文件失败保留已保存前缀，重试不重复归档。后继激活同原root发布，不造新用户操作。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 按实际关闭来源发布前后工作区及后继激活，持久化先于安装、资源释放随后发生。 2026-12-24：读取过程、工作区事实改为按登记的种类读写，内容、条件和先后不变。"
     },
     "internal/app/catalog_closure_commands.go:*App.catalogClosureDisabled": {
-      "digest": "d31db61346fa7e03e339a66446bbc7028421fca380e87c7d3ed5e8b350bb34ff",
+      "digest": "02f19e59f38dca7ac4b2dfe281e513816e153c6dca2c422404ba55df5cda8a7c",
       "kind": "execution",
-      "reason": "复用应用管理可用性，保护目录验证、open队列与当前打开；页面归属读取可由关闭后精确释放，不隐藏后台失败。"
+      "reason": "复用应用管理可用性，保护目录验证、open队列与当前打开；页面归属读取可由关闭后精确释放，不隐藏后台失败。 The rule it asks has a new name."
     },
     "internal/app/catalog_closure_commands.go:*App.catalogClosureFailure": {
       "digest": "270777f9c0630776fe9ee68d0f8c3b65bc38860a7fb895627ee10780f84429ca",
@@ -2072,9 +1887,9 @@
       "reason": "精确三个稳定ID接正式辅助路径，不新设通用管理执行器；旧分支及closeCatalog生产函数删除。"
     },
     "internal/app/catalog_closure_commands.go:catalogClosureTarget": {
-      "digest": "f27fee47f16d29095bfb224b43e1e1588bdfb617e245248f347cb9d816a5b9db",
+      "digest": "ab4bc634bfb362d86526b02266fff41a7784f07a60d2afcc5090cb18e7685ad9",
       "kind": "execution",
-      "reason": "D2b2W: 实际目录收据补脱离所有者的名称/分组/收藏/执行profile标量，保存收据不以UI摘要代替实际字段。 2026-12-24：读取过程、仓库目录事实改为按登记的种类读写，内容、条件和先后不变。"
+      "reason": "D2b2W: 实际目录收据补脱离所有者的名称/分组/收藏/执行profile标量，保存收据不以UI摘要代替实际字段。 2026-12-24：读取过程、仓库目录事实改为按登记的种类读写，内容、条件和先后不变。 Uses the shared catalog summary; the receipt is the same."
     },
     "internal/app/navigation_receipts.go:*App.prepareNavigationProjection": {
       "digest": "e8faae1884d6df68154337a44222ac5171a66161e4aab412485bd9431da1536d",
@@ -2127,9 +1942,9 @@
       "reason": "原Local/SSH/slice复制改复用cloneSource，仍须真实canonical目标、跨entry冲突拒绝及独立默认来源绑定，不引入执行能力。"
     },
     "internal/app/app.go:*App.openConfigured": {
-      "digest": "c6e5380d961ae5e3b23fa2b5d9f92dec5f1c168097a9a39a48026079eab5a0b7",
+      "digest": "aab755008dc8bded6045c68ee2bc916bfdf351b715ac5e3599f5f6d6d94e712c",
       "kind": "execution",
-      "reason": "打开失败只追加占位；后台安装按原选择交接，实际切换前检查输入。 指定页刷新不可用仓库时，恢复原占位实例的内容；只有发起时至安装仍连续处于前台的重试才转移选中资格。 按发现时的来源身份和连续前台发布。重新发现同一工作树时沿用来源打开回执并记录真实目标，只有连续前台可选库或写访问站。过期的跨工作树切换不产生到达回执。 发现失败时使用实际安装或复用的占位实例做前台相等校验，仅更新本次打开任务的错误反馈。 2026-12-23：合并后的首个页面若在等待恢复就不再读历史，判断改用 restoreParked，Blame 作首页时也成立。 2026-12-23：合并后的首个页面只要还在等待身份核对就不读历史，包括恢复已停下的情形，避免覆盖存档。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。"
+      "reason": "打开失败只追加占位；后台安装按原选择交接，实际切换前检查输入。 指定页刷新不可用仓库时，恢复原占位实例的内容；只有发起时至安装仍连续处于前台的重试才转移选中资格。 按发现时的来源身份和连续前台发布。重新发现同一工作树时沿用来源打开回执并记录真实目标，只有连续前台可选库或写访问站。过期的跨工作树切换不产生到达回执。 发现失败时使用实际安装或复用的占位实例做前台相等校验，仅更新本次打开任务的错误反馈。 2026-12-23：合并后的首个页面若在等待恢复就不再读历史，判断改用 restoreParked，Blame 作首页时也成立。 2026-12-23：合并后的首个页面只要还在等待身份核对就不读历史，包括恢复已停下的情形，避免覆盖存档。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。 It reads the SSH window from the state of the connections and notes its task there; the opening itself and its order are unchanged."
     },
     "internal/app/catalog_activation_commands.go:*App.applyCatalogActivation": {
       "digest": "7244d11fff59abf82aaeb3d8c29525a1f6eefa9f21fc6d47d4aa2687a031ed42",
@@ -2162,9 +1977,9 @@
       "reason": "D2b3: 实际较晚导航同样撤销尚未安装的来源切换意图，A到B到A不能重获覆盖原现场权限。 已提交的前台导航撤销较早的目录激活资格，也终止启动队列的自动选库。后台快照继续安装。旧来源打开回执仍可记录真实目标，其投影失去前台资格后不能撤销当前用户导航。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：工作区事实改为按登记的种类读写，内容、条件和先后不变。"
     },
     "internal/app/catalog_activation_commands.go:*App.prepareCatalogActivation": {
-      "digest": "ba8d3e6c4fcd7bd867f193a934c26b86105381edcafa01ec747b26c1d48edb89",
+      "digest": "17477b4556a30ebda6cfd24c964ad25d94317a09205a380b1f81024d15bc6c2c",
       "kind": "execution",
-      "reason": "D2b2W: 独立打开保持原准入；目录保存后的附带打开使用准入捕获的应用默认执行器；当前来源配置与读取Binding只在阶段开始冻结。从有序会话中查找来源，枚举本身不改变选择。 冻结来源、读取绑定、前台代次和每仓库原页，后续只校验同一意图。 页面类型改用同名同值的具名常量，取值和比较不变。"
+      "reason": "D2b2W: 独立打开保持原准入；目录保存后的附带打开使用准入捕获的应用默认执行器；当前来源配置与读取Binding只在阶段开始冻结。从有序会话中查找来源，枚举本身不改变选择。 冻结来源、读取绑定、前台代次和每仓库原页，后续只校验同一意图。 页面类型改用同名同值的具名常量，取值和比较不变。 The rule it asks has a new name."
     },
     "internal/app/catalog_activation_commands.go:*App.resolveCatalogActivation": {
       "digest": "e4512c86f619ba18c9225720028b366980a6ce27d7b7832e6fbac18cdbec0d59",
@@ -2262,9 +2077,9 @@
       "reason": "D2b2W: 验证精确目标及实际validated事实，先目录CAS再真实字段效果与可拥有草稿交换；保存前冻结任务guard避免自增revision抹掉收据，失败保持原模型/草稿。 H1场景复核：成功保存并清理自己拥有的目录草稿时失效原生场景，旧pending文本不能写入新已保存基线。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。"
     },
     "internal/app/catalog_write_commands.go:*App.resolveCatalogWrite": {
-      "digest": "fcc7a4b52bf78d39efdd2a09bbfb659ffe01b622d55b91167ffb90a28f5c24ec",
+      "digest": "56c64fe62f223724bc749ef834b454a29bbd4606b2f1bc059d7350bea9c47d76",
       "kind": "execution",
-      "reason": "修改副本上的别名映射，拒绝保留名及冲突，沿原目录修订校验与提交。 2026-12-24：读取过程事实的类型移回应用包，计算不变。"
+      "reason": "修改副本上的别名映射，拒绝保留名及冲突，沿原目录修订校验与提交。 2026-12-24：读取过程事实的类型移回应用包，计算不变。 The rule it asks has a new name."
     },
     "internal/app/catalog_write_commands.go:catalogWriteCommand": {
       "digest": "61b8c65744979e42b885e05524d97a37388d6ac873db5e8ffaf0982e9ce86788",
@@ -2272,9 +2087,9 @@
       "reason": "D2b2W: 唯一列举catalog.add/edit两ID，不按catalog前缀承接旧处理器。"
     },
     "internal/app/catalog_write_commands.go:catalogWriteTarget": {
-      "digest": "f057ff1f04413378f3d4f5819ea00b6ecf536f6c79760fffc4fdaa9680c19998",
+      "digest": "73bd8afdf7f564c87c09f7b6cd52edd2274bce21faffc9c5df1b1d7e744385a2",
       "kind": "execution",
-      "reason": "D2b2W: 准备和实际保存目标仅含目录/来源身份及真实字段标量；新来源无旧条目时保持明确未登记态。 2026-12-24：仓库目录、读取过程事实改为按登记的种类读写，内容、条件和先后不变。"
+      "reason": "D2b2W: 准备和实际保存目标仅含目录/来源身份及真实字段标量；新来源无旧条目时保持明确未登记态。 2026-12-24：仓库目录、读取过程事实改为按登记的种类读写，内容、条件和先后不变。 Uses the shared catalog summary; the receipt is the same."
     },
     "internal/app/navigation_receipts.go:navigationRebuildOnly": {
       "digest": "89e0278d92a5eb5ba8feba6af35c426760b9925f64b2a54a3542b4b05f57d6b7",
@@ -2302,9 +2117,9 @@
       "reason": "D2b3准备阶段：业务reading目标版本只含已应用查询/选择/文件/比较及模式，忽略原文和组件几何；UI不可直接持有page或捕获该helper。 摘要仍写入相同的类型文字，来源切换的比较不变。"
     },
     "internal/app/catalog_source_commands.go:*App.resolveCatalogSource": {
-      "digest": "e524b0bcfbe4cae927762846ca692a2eb4ddcd4b2e4ec2c3deb5bcd682d65535",
+      "digest": "0a50d31d80db3aef3bff295111fcabecbf967139b7a28e466f1f3f878927e50d",
       "kind": "execution",
-      "reason": "D2b3准备阶段：参数/目录/草稿候选与原Entry完整runtime owner/页/工作区集合深拷贝及固定Binding，忙Undo拒绝不取消；Select保留canonical/最后linked reading，显式程序/端点字段只在未明确选profile时脱离共享选择。不执行/保存，两个公共ID仍待完整接线。对照可见顺序、隐藏工作树和实例，捕获的页面切片可独立保留。"
+      "reason": "D2b3准备阶段：参数/目录/草稿候选与原Entry完整runtime owner/页/工作区集合深拷贝及固定Binding，忙Undo拒绝不取消；Select保留canonical/最后linked reading，显式程序/端点字段只在未明确选profile时脱离共享选择。不执行/保存，两个公共ID仍待完整接线。对照可见顺序、隐藏工作树和实例，捕获的页面切片可独立保留。 The rule it asks has a new name."
     },
     "internal/app/catalog_source_commands.go:*App.catalogSourceOwnersValid": {
       "digest": "2235b903428b2ca84c1ad38fbeee23b5bde63b1cdcf20793656151c5d063f5ef",
@@ -2425,11 +2240,6 @@
       "digest": "8a66edd03483eb5128b0854224540f4244f645724cfdc8b3d994d4ae64f79f83",
       "kind": "execution",
       "reason": "D2b3: 来源两稳定ID正式准备转readLifecycle，持冻结执行合同与目标标量，无业务执行/草稿提交。 2026-12-24：读取过程事实的类型移回应用包，计算不变。"
-    },
-    "internal/app/profile_model.go:connectionTargetChanged": {
-      "digest": "27b3a79d34def926a29212cf7c9a2edf7864c336af6c7347c082d7255627fe60",
-      "kind": "execution",
-      "reason": "D2b3: 保留可复用的纯连接端点比较，移出已删除的旧profile执行文件；不执行/写入。"
     },
     "internal/app/read_lifecycle.go:*App.publishReadModel": {
       "digest": "ee54195f97ead680e630244bef8fd7be266c6b7c3c5f4f220b0e5c99fbd3b8f5",
@@ -2567,9 +2377,9 @@
       "reason": "D3c-cancel: 纳入既有提交适配审查，复制请求并标button后ExecuteUICommand；恢复禁止捕获此提交能力，不把它当可直接写job的接口。"
     },
     "internal/app/task_cancel_commands.go:*App.commandJobRefs": {
-      "digest": "09bcbadeebaed0f7e467dd0a7e98674e85619df44c921c379d08d3551b0b81b9",
+      "digest": "471d2a2ca6d041e6783fb417061dba26df704e3f51506c68d758dd7d5c5996f1",
       "kind": "execution",
-      "reason": "按稳定顺序枚举应用、仓库和页面的原任务，一次观测共享同一组引用。更新安装继续走专用的分阶段取消路径。 Reads the slots of the logs from their engine, in the same order."
+      "reason": "按稳定顺序枚举应用、仓库和页面的原任务，一次观测共享同一组引用。更新安装继续走专用的分阶段取消路径。 Reads the slots of the logs from their engine, in the same order. Takes both slots from the engine under their former names and places."
     },
     "internal/app/task_cancel_commands.go:*App.jobCancelRequest": {
       "digest": "87591483524c6291fae32d3432ee29bc90a0ad9536867747f68f8adde721edf4",
@@ -3557,9 +3367,9 @@
       "reason": "确认持有的存储、面板及草稿令牌仍匹配当前管理面板。"
     },
     "internal/app/repository_browser_catalog.go:*App.resolveCatalogBrowser": {
-      "digest": "08bfbc17363ca00f7bfb51da7c7fecb52be381b49aab2e618c659f9c452a4896",
+      "digest": "cfd686331b4947aea9a45883721a46a8cacd29b91653e4d24e3713fede2ff648",
       "kind": "execution",
-      "reason": "绑定管理草稿，解析原目录及来源，并发布同一浏览窗口。 使用专用请求中的仓库和投影标识检查当前管理草稿及会话。只准备临时选择面板，不保存或重放仓库操作。"
+      "reason": "绑定管理草稿，解析原目录及来源，并发布同一浏览窗口。 使用专用请求中的仓库和投影标识检查当前管理草稿及会话。只准备临时选择面板，不保存或重放仓库操作。 Validates the address of the draft with the shared function."
     },
     "internal/app/repository_browser_catalog.go:*App.resolveCatalogBrowserSelection": {
       "digest": "42f81347e08712d05ead8a41e2c15a997a0c18d46496f0b49f7a5c48f6306bb5",
@@ -3848,8 +3658,8 @@
     },
     "internal/app/ui_commands.go:buildCommandDefinitions": {
       "kind": "execution",
-      "digest": "e0516d783e480da1cf75850e6a03fd192121c910e17c80e3f67c5e6cc562929e",
-      "reason": "history.find 声明 set、clear、step，history.search 声明 set。沿用原页面准入、阅读或过滤发布和撤销合同。 注册 files.sort 及排序枚举、目录优先与原有页面和投影约束。 history.search 与 history.find 增加可选 scope=effective、join=and/or，定位补充 append、replace，命令 ID、所有权、撤销和结果合同不变。 2026-12-23：四条 files.* 的定义移到各自函数，目录顺序、参数和合同不变。 about.link 的定义改由 about 包提供，位置不变；app.about 的状态合同引用同一标识；其余只改名。 tag.open keeps its place in the list and takes its definition from the tag package. The published definition is the same. The commands of updates and restarting take their definitions from their features. The published descriptions are the same. diagnostics.open and the list of the console come from the feature, at the same places."
+      "digest": "6be5b22553067e0020d3c0b772cabb144037b06b5997549a04023afa1c090b3c",
+      "reason": "history.find 声明 set、clear、step，history.search 声明 set。沿用原页面准入、阅读或过滤发布和撤销合同。 注册 files.sort 及排序枚举、目录优先与原有页面和投影约束。 history.search 与 history.find 增加可选 scope=effective、join=and/or，定位补充 append、replace，命令 ID、所有权、撤销和结果合同不变。 2026-12-23：四条 files.* 的定义移到各自函数，目录顺序、参数和合同不变。 about.link 的定义改由 about 包提供，位置不变；app.about 的状态合同引用同一标识；其余只改名。 tag.open keeps its place in the list and takes its definition from the tag package. The published definition is the same. The commands of updates and restarting take their definitions from their features. The published descriptions are the same. diagnostics.open and the list of the console come from the feature, at the same places. Four commands come from the connections feature in the same places; settings.apply names the availability of the feature."
     },
     "internal/feature/command.go:Admission.Foreground": {
       "digest": "6a8a6cfdd407fd03d9d51ffd0ae407c0f3ca60b031e3d6d2984059fba2efa91a",
@@ -4127,9 +3937,9 @@
       "reason": "独立引用跳转才解析为位置命令，组合条件沿过滤路径执行。 2026-12-23：缺省的引用文字和类型从 draft 取，解析与错误不变。"
     },
     "internal/app/text_controls.go:*App.textLifetime": {
-      "digest": "f8e4d7b18e92ec0edfe70ece3e56284ff6e01d281aa28aa3f1b599e4227cec65",
+      "digest": "4ff3f82af28ad62c518678884978437006b1a8cdad5713dcaa63e1701b0d208b",
       "kind": "component",
-      "reason": "H12：命令库查询以run+panelSession隔离原生IME/输入，原参数表单仍有自身inputSession；不暴露业务字符串地址。取独立顺序列表并与隐藏页面合并，沿原控件实例查找。 The search field lives as long as the session of the console."
+      "reason": "H12：命令库查询以run+panelSession隔离原生IME/输入，原参数表单仍有自身inputSession；不暴露业务字符串地址。取独立顺序列表并与隐藏页面合并，沿原控件实例查找。 The search field lives as long as the session of the console. Reads the session of the SSH window from the connections."
     },
     "internal/viewui/text.go:SearchFieldGroup": {
       "digest": "d143985de7aced0de47593ff9107a33430207c67f217c0729e516dc8ed43d756",
@@ -4163,8 +3973,8 @@
     },
     "internal/app/settings_draft_commands.go:*App.resolveSettingsFields": {
       "kind": "execution",
-      "digest": "d39d09517019bba645c00be899920257724cc8a0fc0e2ea6289de5f54c0cd8aa",
-      "reason": "唯一连接开关写入草稿，拒绝旧正文开关，不在编辑时启动服务。 cliUsageRecording 仅接受布尔草稿，提交设置前不生效。 cliFeedback 只校验并设置布尔草稿，未保存不改变接收能力。 头像来源和形状只接受列出的取值，文件夹只写入草稿。应用设置前不读取图片，也不联网。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。 A source or shape is accepted when Known leaves it alone, which is the same list as before. Only the draft changes."
+      "digest": "77f448d882c8220e493b91bcaf3de1df42982b0331d2a188889ddef851dc88a3",
+      "reason": "唯一连接开关写入草稿，拒绝旧正文开关，不在编辑时启动服务。 cliUsageRecording 仅接受布尔草稿，提交设置前不生效。 cliFeedback 只校验并设置布尔草稿，未保存不改变接收能力。 头像来源和形状只接受列出的取值，文件夹只写入草稿。应用设置前不读取图片，也不联网。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。 A source or shape is accepted when Known leaves it alone, which is the same list as before. Only the draft changes. Asks the engine whether the settings wait, and lets it forget the last answer; a running test keeps it as before."
     },
     "internal/app/settings_draft_commands.go:*App.settingsDraftKey": {
       "digest": "3751cc5d9e533e3fc8e62b1fad5e8ae215b98eb40171967a575fabd2d9973efc",
@@ -4887,9 +4697,9 @@
       "reason": "H5：有限事件统一原activity.panel/diagnostics/task.cancel/真实navigator命令及更新命令；原帧和实际job Identity再次校验，未知/失效明确失败，附带关闭沿原根。 2026-11-12：活动开关经submitActivityPanel构造领域参数并提交原稳定命令，UI不写业务。 更新按钮独立于候选和事务状态，沿原活动帧校验后只提交 app.updates。"
     },
     "internal/app/settings_host.go:*App.consumeSettingsReport": {
-      "digest": "6b1f886d98d2ec7561231386a5eba820648e1b6164321e9d5ecbb9000e8f44a0",
+      "digest": "74cec1be8c29a68efb96d8a6f889f16f96e6a8892d228eae23b9c340d30068ed",
       "kind": "execution",
-      "reason": "设置草稿沿原表单代次与会话校验，两个复制意图分别提交 clipboard.copy 的 cli-ai 和 cli-connection。 复制报告也校验表单代次并提交 clipboard.copy kind=cli-usage。 预览、收起、清空经表单代次检查提交 automation.report，复制仍用 clipboard.copy。"
+      "reason": "设置草稿沿原表单代次与会话校验，两个复制意图分别提交 clipboard.copy 的 cli-ai 和 cli-connection。 复制报告也校验表单代次并提交 clipboard.copy kind=cli-usage。 预览、收起、清空经表单代次检查提交 automation.report，复制仍用 clipboard.copy。 Finds the test by the name of its slot instead of its address; the identity is compared as before."
     },
     "internal/app/settings_host.go:*App.settingsView": {
       "digest": "804a1b9be396fc01e18810ed3eca8d8acb6ba6b5be061401c59632f5fd876365",
@@ -4898,8 +4708,8 @@
     },
     "internal/app/settings_projection.go:*App.settingsProjection": {
       "kind": "execution",
-      "digest": "cef76a56c80187345b7e55d43062aea80908bbdd14d348bd660c1e9b7f94b1a9",
-      "reason": "投影连接开关、状态和本地化的本机及 SSH 提示，移除独立正文开关及安装结果。 记录字段展示草稿，状态和计数仅从生效服务读取，不读取记录明细。 仅本机当前预览展示不可信摘要和主动反馈；计数不改变设置表单令牌。 更新本地化提示，区分调用摘要窗口与不限条数的主动反馈，沿用原设置投影。 头像字段由 avatarSettings 投影，说明网络来源会收到的内容。文件夹字段仅在本地图片时显示，编辑仍走 settings.edit。 头像文件夹无效时与其他无效字段一样停用保存。 The avatar rows come from avatars.Settings.Fields in the same place and order. The host adds the text lifetime, which it owns. Updates now answer through the engine of their feature; the same values are read and nothing is changed."
+      "digest": "ab03e84693b074ffe5d1085084a853917ba7a3bda341e906080d49f05a90dc0b",
+      "reason": "投影连接开关、状态和本地化的本机及 SSH 提示，移除独立正文开关及安装结果。 记录字段展示草稿，状态和计数仅从生效服务读取，不读取记录明细。 仅本机当前预览展示不可信摘要和主动反馈；计数不改变设置表单令牌。 更新本地化提示，区分调用摘要窗口与不限条数的主动反馈，沿用原设置投影。 头像字段由 avatarSettings 投影，说明网络来源会收到的内容。文件夹字段仅在本地图片时显示，编辑仍走 settings.edit。 头像文件夹无效时与其他无效字段一样停用保存。 The avatar rows come from avatars.Settings.Fields in the same place and order. The host adds the text lifetime, which it owns. Updates now answer through the engine of their feature; the same values are read and nothing is changed. Reads one copy of what is known about the program; every text and condition is unchanged."
     },
     "internal/app/settings_projection.go:updateCheckDescription": {
       "kind": "execution",
@@ -4996,40 +4806,15 @@
       "kind": "execution",
       "reason": "H6：逐项复制所有嵌套Options，构造与getter均复用，防浅复制泄漏。"
     },
-    "internal/app/connection_host.go:*App.catalogView": {
-      "digest": "b354d328a5f05ea2b18b705c056d28bf979fad06a241dd1966593382e07e063e",
-      "kind": "execution",
-      "reason": "H7：整个目录模态/列表/编辑器/picker迁独立UI；host仅创建组件、准备脱离值、调用Catalog、登记技术scene和消费有限报告，禁止任意UI helper或业务闭包。"
-    },
     "internal/app/connection_host.go:*App.consumeConnectionReport": {
-      "digest": "87a38f8e91518cc89b63ef800df7208367a3b41705eafcfbb3291a4e20bee23d",
+      "digest": "0da1d7d9601b377f1c883cb0c0e01e1a4609c7a1f2a885fbcb9caf8fe8ba0fb5",
       "kind": "execution",
-      "reason": "定位筛选外条目只提交 catalog.filter。归档和删除只接收原面板、原草稿、可见目标的确认菜单报告，仍由正式命令复核。"
+      "reason": "定位筛选外条目只提交 catalog.filter。归档和删除只接收原面板、原草稿、可见目标的确认菜单报告，仍由正式命令复核。 Checks run, window, inputs, scene and both tokens for the three windows alike, then executes each order as a stable command. Order of the checks, the rule after a selection and when a report goes on are those of the former function; what a control means is resolved by the window itself."
     },
     "internal/app/connection_host.go:*App.sshOpenView": {
-      "digest": "6564e1a95fe685e6da27278c6230ad4ba0ad8a9f234e36a2f8a76cef2dc03f84",
+      "digest": "d342c5abc8516b84feea82954a35fa7634186a90fe9cd208211d3f855c1165e9",
       "kind": "execution",
-      "reason": "H7：SSH整窗装配仅把值快照交独立UI，正式绑定/任务/配置保持Core；UI不持sshOpenState/job/Executor或App闭包。"
-    },
-    "internal/app/connection_host.go:*App.welcome": {
-      "digest": "a07a896a72416453ceb1a0645b303efed9a84c04f1296676366bcb6fc0c6495f",
-      "kind": "execution",
-      "reason": "H7：本地输入/Enter/打开/目录与最近条目完整迁独立UI，事件进入原repo.draft/open/catalog命令；当前无owner和原Store守卫，显示不读Git/文件。"
-    },
-    "internal/app/connection_projection.go:*App.catalogReadingValue": {
-      "digest": "0d4a484b56adb41f599f2631cad278cd2c6fd76de8769cda54dab0491a29ff2b",
-      "kind": "execution",
-      "reason": "H7：nil安全按scene/restoreVersion返回独立Position/XY纯值，捕获SDK布局后reading；旧组件不覆盖直接快照安装，无查询副作用。"
-    },
-    "internal/app/connection_projection.go:*App.connectionProjection": {
-      "kind": "execution",
-      "digest": "825cbe824200c1d3fd5dd81c9fb5029ef4aa5a6295b9b3e3931465569fa82495",
-      "reason": "按已保存的来源和配置生成展示、检索、草稿差异与确认说明，只传递打开数量及可用性，不向界面传递会话。 端口错误改为随端口字段投影短说明与完整提示，整体校验说明只保留其他错误。禁用条件不变。 2026-12-24：参数和任务槽的类型移到 cmdexec，字段改为导出名，表单默认值写明字段名，取值和顺序不变。"
-    },
-    "internal/app/connection_projection.go:*App.connectionStyle": {
-      "digest": "64d00b6933f195bcdf377ede5c0cfa6c365fbf7d9b0b3956c6bf8b61e50f3a5a",
-      "kind": "execution",
-      "reason": "按本次主题计算链接文字色，脱离式样式只包含颜色与装饰布尔值。"
+      "reason": "H7：SSH整窗装配仅把值快照交独立UI，正式绑定/任务/配置保持Core；UI不持sshOpenState/job/Executor或App闭包。 Draws the open window and hands its report to the consumer; painting still cancels nothing."
     },
     "internal/connectionui/view.go:*Runtime.Catalog": {
       "digest": "c58c490210a5e040518289f0e44561c2e216f1cab2cbf90244409a92d621ebe6",
@@ -5175,46 +4960,6 @@
       "digest": "9e675f91cc8f5f7c79a322975f8a4aa7cb10a66f93dabab55d1bfe695b68132b",
       "kind": "execution",
       "reason": "H7：逐菜单复制所有嵌套Choices，构造和getter共用，不借出配置候选容器。"
-    },
-    "internal/app/ssh_open.go:*App.sshConnections": {
-      "digest": "8227ea5110a2d5d91390380880495c4e0cbbc3dc8ca5e5495f69e1af9b645fd8",
-      "kind": "execution",
-      "reason": "H7：后端纯复制排序的已保存连接查询，完整文件新增覆盖；只把字符串字段转入独立投影，执行内部字段/transport不交UI。"
-    },
-    "internal/app/ssh_open.go:*App.sshDraftArgs": {
-      "digest": "f1a02518faf8210a78dd200435896379ccc1d3189ecca5da39e64dda0fd94987",
-      "kind": "execution",
-      "reason": "H7：后端仅读当前已发布草稿形成正式参数，新增整文件覆盖；renderer无状态地址或cfg接口。"
-    },
-    "internal/app/ssh_open.go:*App.sshResultCanceled": {
-      "digest": "35d16c7d2f08fed64fc9f5059dfeae1990fe41a239fee343c36e989e1d436e37",
-      "kind": "execution",
-      "reason": "H7：原dialog session/代次取消围栏保持，新增整文件覆盖；迟到发现不安装或保存，不影响无对话框外部打开。"
-    },
-    "internal/app/ssh_open.go:*App.stopSSHDialogJobs": {
-      "digest": "2ee1b818e81c24647c4a2b75d2435b7ac9ca78f757d74ef5b874444738f2a2c4",
-      "kind": "execution",
-      "reason": "H7：原发现槽结束后，关闭仍取消该原会话open执行及其实际required子任务；成功附带关闭先标closed避免自取消，重开不借旧根或保存任务。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。"
-    },
-    "internal/app/ssh_open.go:sshArguments": {
-      "digest": "f69ae637fcdb4328031ef7d16cd0f0abc6bc693717db8e63b9dca25dcf3db08e",
-      "kind": "execution",
-      "reason": "H7：已有SSH规范化/端口/绝对路径/adapter验证作为Core领域读取，整文件新增覆盖；不在UI执行/读取Git，不改变默认或命令参数。"
-    },
-    "internal/app/ssh_open_completion.go:*App.coordinateSSHOpenCompletion": {
-      "digest": "8324ac4439f315a0915ba38f81e8a5e6a2b193866db2944a3a2c59c1ac7af9e6",
-      "kind": "execution",
-      "reason": "H7：具体端点保存/关闭沿原e，核原slot代次/location及实际规范化目标location/仓库/page guard；persist成功才安装map并发ssh.connection.saved。保存失败保留installed真实前缀和打开原窗；worktree须匹配applied目标，旧ready页不能提前关闭。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。按已打开仓库和页面查原请求归属，保留原绑定。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：读取过程、SSH 连接事实改为按登记的种类读写，内容、条件和先后不变。"
-    },
-    "internal/app/ssh_open_completion.go:*App.prepareSSHOpenCompletion": {
-      "digest": "8095378293707d1c521f2b0168783f52f0f5f77c4983f9fe16a489b4c6268b55",
-      "kind": "execution",
-      "reason": "H7：仅正式openConfigured调用，绑定原e/请求路径/配置/原dialog会话，终态释放owner/page/plan；不是可重放动作或恢复接口，不接通用回调。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。"
-    },
-    "internal/app/ssh_open_completion.go:cleanSSHConnection": {
-      "digest": "5e7ff8545003d29f3e7735c4170ef76873d63d8d515988bd196970163be1215d",
-      "kind": "execution",
-      "reason": "H7：只复制公开连接描述，丢弃运行control/transport；无历史兼容、执行器或可写引用进入持久状态。"
     },
     "internal/logui/detail.go:*Runtime.BodyReading": {
       "digest": "dc216b8d72b3940aebe1cf9788cab5fbcb878f50d9bdd544688f5dadc8c08d5f",
@@ -9568,13 +9313,13 @@
     },
     "internal/app/shell_header_host.go:*App.shellHeaderToken": {
       "kind": "execution",
-      "digest": "2480e04e055361693865ace53b37e70477b702ad343ecbb052a660ade5d38f4a",
-      "reason": "标题栏令牌覆盖活动页的最大化状态及保存偏好，拒绝跨状态释放的旧手势。"
+      "digest": "82ed108b6320cbcd699c0410259def8d4f623fbdffd85573e63ea76c57a3116b",
+      "reason": "标题栏令牌覆盖活动页的最大化状态及保存偏好，拒绝跨状态释放的旧手势。 The token contains the same reason from the renamed rule."
     },
     "internal/app/shell_header_host.go:*App.projectShellHeader": {
       "kind": "execution",
-      "digest": "625dcbd2b955625ee4029d1d977198970893b4241c9e917e904dc5450669d7e8",
-      "reason": "固定生成详情按钮，从当前页发布 layout.panel 请求，不可用时保留无请求的按钮。 标题栏向仓库标签投影可选字体、字号，原动作、预测宽度和令牌来源保持。 加号首项沿原 repo.open，每个登记项绑定已保存的默认来源并使用 catalog.activate。 保留原标题栏打开控件的可访问名称和焦点身份。 标题栏使用同一次参数编码生成控件身份和请求，保留所属仓库及原场景检查，不注册禁用项。 复用已编码的命令参数，在详情最大化时发出还原请求，否则按原侧栏开关处理。 每个仓库标签绑定各自的 repo.close 请求与仓库标识，由标签的右键菜单使用。 诊断入口的图标名改为 diagnostics，命令不变。"
+      "digest": "dd91c74ea5a2de21fb00dbe570412b0ea2bd9c2032c890305ac9e2bb8143935a",
+      "reason": "固定生成详情按钮，从当前页发布 layout.panel 请求，不可用时保留无请求的按钮。 标题栏向仓库标签投影可选字体、字号，原动作、预测宽度和令牌来源保持。 加号首项沿原 repo.open，每个登记项绑定已保存的默认来源并使用 catalog.activate。 保留原标题栏打开控件的可访问名称和焦点身份。 标题栏使用同一次参数编码生成控件身份和请求，保留所属仓库及原场景检查，不注册禁用项。 复用已编码的命令参数，在详情最大化时发出还原请求，否则按原侧栏开关处理。 每个仓库标签绑定各自的 repo.close 请求与仓库标识，由标签的右键菜单使用。 诊断入口的图标名改为 diagnostics，命令不变。 Labels come from the entry and the catalog, and the rule it asks has a new name."
     },
     "internal/app/shell_header_host.go:*App.consumeShellHeader": {
       "digest": "7d7e2666cd8a7861b560c6d0826ddcab6e1a77a9cd152aa7694eda28e76db5f2",
@@ -10278,8 +10023,8 @@
     },
     "internal/app/command_availability.go:buildCommandAvailabilityProfiles": {
       "kind": "execution",
-      "digest": "9ab0491f3b6a2a82d7649bbc75e34b497f8c39c5a29558e28a2543c1835435c9",
-      "reason": "以只读关闭范围计算判断指定标签是否有可关闭的目标，保护主历史并保持原命令准入。 SSH 帮助仅在当前 SSH 面板打开时可用，由同一规则供查询和执行检查。 浏览命令查询与执行共用面板打开条件。 登记模式复用仓库管理面板的草稿可用性观察。普通历史的筛选输入命令沿用页面编辑准入。 2026-12-23：历史筛选的不可用条件改用统一的等待恢复查询，提示文字不变。 2026-12-23：历史筛选的不可用条件合并为一个只读查询，提示不变。 关于面板的规则移到 about 包；功能提供的可用条件按命令接在原来的公共规则（关闭中、归属、窗口）之间，顺序不变，重名直接报错。 功能的规则改为按规则标识登记一次，仍放在关闭中、归属之后和窗口之前；多条命令共用一条规则时不再可能缺条件，与已有规则重名直接报错。about-link 的结果逐项对照相同。 页面类型改用同名同值的具名常量，取值和比较不变。 The rules of the updates and of restarting are declared by their features, with the same checks before and after them. The three rules of the logs moved to their feature."
+      "digest": "45a46b20816251d27a5c1b82d5f1d5a57aafe11f30c299de5f078c9aacd94359",
+      "reason": "以只读关闭范围计算判断指定标签是否有可关闭的目标，保护主历史并保持原命令准入。 SSH 帮助仅在当前 SSH 面板打开时可用，由同一规则供查询和执行检查。 浏览命令查询与执行共用面板打开条件。 登记模式复用仓库管理面板的草稿可用性观察。普通历史的筛选输入命令沿用页面编辑准入。 2026-12-23：历史筛选的不可用条件改用统一的等待恢复查询，提示文字不变。 2026-12-23：历史筛选的不可用条件合并为一个只读查询，提示不变。 关于面板的规则移到 about 包；功能提供的可用条件按命令接在原来的公共规则（关闭中、归属、窗口）之间，顺序不变，重名直接报错。 功能的规则改为按规则标识登记一次，仍放在关闭中、归属之后和窗口之前；多条命令共用一条规则时不再可能缺条件，与已有规则重名直接报错。about-link 的结果逐项对照相同。 页面类型改用同名同值的具名常量，取值和比较不变。 The rules of the updates and of restarting are declared by their features, with the same checks before and after them. The three rules of the logs moved to their feature. The three rules of the connections come from their feature. A windowless rule checks closing and the owner and leaves the window to the rule itself. The former profiles had no owner check; none of these commands needs a repository or page, so it refuses nothing."
     },
     "internal/app/command_contracts.go:UICommandContract.clone": {
       "digest": "5d978ca56d95461a53b0860c19ab7e680e68c4ab7c3885d11a40a9a6bc8f39f5",
@@ -10347,9 +10092,9 @@
       "reason": "G2b2b：仅对已注册精确ID绑定原无ID参数typed resolver；共享最终正式绑定，不转旧分派或通用apply。"
     },
     "internal/app/command_routes.go:buildFormalCommandRoutes": {
-      "digest": "a36e31737b8cef8168d7c68ff1d5329e9a28497abafb70c6af9cd6193f6d8511",
+      "digest": "470c2dc4770825a4f852daef4a9f86beb483f1f2080465a634c6fa39e2a51150",
       "kind": "execution",
-      "reason": "history.latest 与定位共用 location 处理器和选择结果。 files.sort 绑定现有文件视图解析、目标和提交路径，结果为 reading。 2026-12-23：四条 files.* 各自登记处理器和请求类型，共用执行构造、发布和 reading 结果。 2026-12-24：内核独立成包，自动化查询返回的错误写明字段名，内容不变，仍只读自动化上下文。 辅助路线不再需要判断关于链接；其余只改名。about.link 的面板控制属性由功能定义给出，值不变。 The tag route is gone because the feature's registration makes the same one: tag.open, repository result, resolved target, the action open-tag and the owner. updates.cancel and app.restart left this table for their features. The restart keeps its control over the application through its definition. Copying, exporting and canceling of the logs are routed by their feature. A step is a control of the application."
+      "reason": "history.latest 与定位共用 location 处理器和选择结果。 files.sort 绑定现有文件视图解析、目标和提交路径，结果为 reading。 2026-12-23：四条 files.* 各自登记处理器和请求类型，共用执行构造、发布和 reading 结果。 2026-12-24：内核独立成包，自动化查询返回的错误写明字段名，内容不变，仍只读自动化上下文。 辅助路线不再需要判断关于链接；其余只改名。about.link 的面板控制属性由功能定义给出，值不变。 The tag route is gone because the feature's registration makes the same one: tag.open, repository result, resolved target, the action open-tag and the owner. updates.cancel and app.restart left this table for their features. The restart keeps its control over the application through its definition. Copying, exporting and canceling of the logs are routed by their feature. A step is a control of the application. The profile and configuration routes went to the feature; settings.apply keeps its handler and result."
     },
     "internal/app/command_routes.go:candidateCommandRoute": {
       "digest": "c539adcc4867a208f3ebc26d09e84f483a9b3dba6517c2af84aab878d01d82f6",
@@ -10422,9 +10167,9 @@
       "reason": "条件命令核对实际目标页支持历史筛选，独立的跳转或代码输入不干预条件编辑。普通提交仍核对原字段和空值。 2026-12-23：缺省的文字和类型从 draft 取，校验规则不变，只读。 页面类型改用同名同值的具名常量，取值和比较不变。"
     },
     "internal/app/command_target_validation.go:*App.validateRepositoryOpen": {
-      "digest": "3495d8ec593bb9a1e04e6f644b6accb2d8bff33368f3ef2af2e74fece28e6f7a",
+      "digest": "425db50b099a0a6441b6ca869c7e2943f5f532064597edc693432a966ce4f62b",
       "kind": "execution",
-      "reason": "G2b2b：两精确打开ID校验归档/SSH绝对路径/选择器能力；未知目标失败，不保默认nil validator。 存在浏览令牌时核对完整路径和连接参数，普通显式路径沿原准入。"
+      "reason": "G2b2b：两精确打开ID校验归档/SSH绝对路径/选择器能力；未知目标失败，不保默认nil validator。 存在浏览令牌时核对完整路径和连接参数，普通显式路径沿原准入。 Validates the address with the shared function; the same messages."
     },
     "internal/app/command_sequence_state.go:*App.formDefinition": {
       "digest": "a09813783fb4923933767537afa2638cd422af04d46f95199cadc91daf216896",
@@ -12686,16 +12431,6 @@
       "kind": "component",
       "reason": "仅组织关于面板投影和独立渲染器；回传动作由宿主提交正式命令。 是否打开改从 about.State 读取，仍只挂载和转交动作。"
     },
-    "internal/app/ssh_help.go:*App.resolveSSHHelp": {
-      "digest": "28a391aa960feed55d3fa1484624080a21cc5b0ea76bbeabcd78c1d12e3e91e2",
-      "kind": "execution",
-      "reason": "只为打开中的 SSH 面板捕获原会话，不接受外部 URL，不读写连接草稿。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。"
-    },
-    "internal/app/ssh_help.go:*App.applySSHHelp": {
-      "digest": "e216e26c1681407daf9c365351d3bfd19402e85c6e522fd19e42b5723db6113b",
-      "kind": "execution",
-      "reason": "检查原执行与面板会话后只交接固定 README 章节。系统服务失败保留草稿，成功才记录外部效果。 2026-12-24：逐项核对：辅助面板改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。"
-    },
     "internal/app/about_host.go:*App.consumeAboutActions": {
       "digest": "9d11e9635ecd3efe351f03641b1f38ddd557fbe642842fd0413ae165e2bad5c2",
       "kind": "command-entry",
@@ -12943,8 +12678,8 @@
     },
     "internal/app/navigator_sources.go:*App.collectNavigatorSources": {
       "kind": "execution",
-      "reason": "收藏和最近的文件与归因使用公共匹配器，构建候选时不执行打开。 名称改从类型表读取；匹配最近访问时比较转换后的同一个类型值，结果不变。 Asks the state of the logs whether their commands are offered.",
-      "digest": "e23a58b4d54d4120324a72865c918401587b0e98a4ad8ea597911c111fc8f735"
+      "reason": "收藏和最近的文件与归因使用公共匹配器，构建候选时不执行打开。 名称改从类型表读取；匹配最近访问时比较转换后的同一个类型值，结果不变。 Asks the state of the logs whether their commands are offered. The entry gives its own label; the same text.",
+      "digest": "3098e190b311a4ff4318cdc52ba8dc53c6f37b8a8a8ced7d3c861ea985c4ed15"
     },
     "internal/app/ui_commands.go:*App.builtinCommandSpec": {
       "kind": "execution",
@@ -12973,8 +12708,8 @@
     },
     "internal/app/ui_state.go:*App.observeState": {
       "kind": "execution",
-      "digest": "fe6eaf160ab147bcb708f0f32d2d6879bb420dd521097041f438edb7663208f2",
-      "reason": "页面历史搜索观察值只包含条件副本、读取状态和计数，不启动搜索或补全。 公开已生效的头像来源与形状，不包含文件夹、邮箱或图片。 2026-12-23：待恢复标志与归因摘要从查询方法取得，公开字段不变。 2026-12-23：待生效模式改从详情等待目标读取，公开字段不变。 2026-12-23：页面是否已有内容的判断改从 State.Lines 取归因行，公开字段不变。 2026-12-24：侧栏观察字段改从状态值读取，公开字段不变。 2026-12-24：状态标记写明字段名，运行标识、序号和指纹的计算不变。 2026-12-24：逐项核对：读取、历史定位改用按类型的取值函数读取，条件、写入和先后不变。 关于面板是否打开改从 about.State 读取，只读。 正在打开提交的 Blame 执行改由 opensFromBlame 判断，条件相同，公开字段不变。 页面状态仍输出相同的类型文字。 The history state of a tag page asks the content whether it is of the page's target. The published value is the same. About and freshness have types of their packages with the same JSON keys and values. The avatar settings are read through Known as before. The answers about updates and restarting come from their features with the same fields. The task slot is the same one. The logs summarize themselves. Their following slot is still left out of the tasks."
+      "digest": "dd4788140b01beabaf046e3614541f27b7d98d85eeb8c0cdd4f17b2fbe75df2f",
+      "reason": "页面历史搜索观察值只包含条件副本、读取状态和计数，不启动搜索或补全。 公开已生效的头像来源与形状，不包含文件夹、邮箱或图片。 2026-12-23：待恢复标志与归因摘要从查询方法取得，公开字段不变。 2026-12-23：待生效模式改从详情等待目标读取，公开字段不变。 2026-12-23：页面是否已有内容的判断改从 State.Lines 取归因行，公开字段不变。 2026-12-24：侧栏观察字段改从状态值读取，公开字段不变。 2026-12-24：状态标记写明字段名，运行标识、序号和指纹的计算不变。 2026-12-24：逐项核对：读取、历史定位改用按类型的取值函数读取，条件、写入和先后不变。 关于面板是否打开改从 about.State 读取，只读。 正在打开提交的 Blame 执行改由 opensFromBlame 判断，条件相同，公开字段不变。 页面状态仍输出相同的类型文字。 The history state of a tag page asks the content whether it is of the page's target. The published value is the same. About and freshness have types of their packages with the same JSON keys and values. The avatar settings are read through Known as before. The answers about updates and restarting come from their features with the same fields. The task slot is the same one. The logs summarize themselves. Their following slot is still left out of the tasks. Program, server, check and form come from the connections as copies; the answer has the same fields."
     },
     "internal/app/history_selection.go:historyProjection": {
       "kind": "execution",
@@ -14461,11 +14196,6 @@
       "digest": "561e8aff0551698aa4069da74b7476a137ad64c0d9c28e61733b7f1d09acd2a4",
       "reason": "2026-12-24：侧栏偏好事实的类型移回应用包，计算不变。"
     },
-    "internal/app/ssh_open_completion.go:sshConnectionValue": {
-      "kind": "execution",
-      "digest": "616ec43e53e47be485b09e0e38db80139b559c14a5418d4780aea90a25689df0",
-      "reason": "2026-12-24：SSH 连接事实的类型移回应用包，计算不变。"
-    },
     "internal/cmdkernel/fact.go:*Target.UnmarshalJSON": {
       "kind": "execution",
       "digest": "30f27c371522ad8184d825da6cf4cf07c9f732c14217e3887f41367ff7b499e2",
@@ -14613,8 +14343,8 @@
     },
     "internal/app/command_domain_route.go:bindFeature": {
       "kind": "execution",
-      "digest": "5cb6b57151a02ef33553fe92334d1e36edc91b01d9e00031d94dd3463fbc8452",
-      "reason": "把功能的命令接到现有的正式路线：关闭中先拒绝，准备出目标后由 cmdexec.New 建立执行，再由功能执行；没有目标不能开始，也不建立第二套分派。 规则和准备都用命令指向的仓库、页面取得接口；关闭中仍最先拒绝，目标无效时不进入功能。执行、登记和应用级标志不变。 没有条件的规则在登记时就失败；询问时交出功能自己的参数原文，不再交出解不出功能字段的公共参数表。准备与执行不变。 The route fills the owner for a command that needs a repository, as the removed tag route did, and leaves it empty for one that needs nothing. Building the prepared command moved to prepareFeatureIntent. What a feature prepared decides the route: its own intent, a copy or an export. The target is found before preparation; its owner is passed on only when the command needs one. It tells the lookup whether the command's own definition needs a repository or a page; preparation still follows the lookup."
+      "digest": "485ca03b2f96f085225a0fbdc03755ec968473c82b0f60250776f78ebed389af",
+      "reason": "把功能的命令接到现有的正式路线：关闭中先拒绝，准备出目标后由 cmdexec.New 建立执行，再由功能执行；没有目标不能开始，也不建立第二套分派。 规则和准备都用命令指向的仓库、页面取得接口；关闭中仍最先拒绝，目标无效时不进入功能。执行、登记和应用级标志不变。 没有条件的规则在登记时就失败；询问时交出功能自己的参数原文，不再交出解不出功能字段的公共参数表。准备与执行不变。 The route fills the owner for a command that needs a repository, as the removed tag route did, and leaves it empty for one that needs nothing. Building the prepared command moved to prepareFeatureIntent. What a feature prepared decides the route: its own intent, a copy or an export. The target is found before preparation; its owner is passed on only when the command needs one. It tells the lookup whether the command's own definition needs a repository or a page; preparation still follows the lookup. Passes on whether a rule decides about the window itself."
     },
     "internal/app/command_domain_route.go:featureHandler": {
       "kind": "execution",
@@ -15943,8 +15673,8 @@
     },
     "internal/app/feature_work.go:*App.runWork": {
       "kind": "execution",
-      "digest": "46f42eeab21cb0edf404828813de7f3b64d01a3632c35230e8a60f69caf17723",
-      "reason": "The only place where work of a feature enters the task runner. The policy follows what the work declares: a canceled read is dropped, work that may have changed something settles with its outcome. The result is published by an answer bound to the same command and slot."
+      "digest": "dc44743ae45b74c29cd9c060f65d6bd50551ebbfe7427a7c9d5a2d891819412f",
+      "reason": "The only place where work of a feature enters the task runner. The policy follows what the work declares: a canceled read is dropped, work that may have changed something settles with its outcome. The result is published by an answer bound to the same command and slot. Work with a binding runs with its executor and shows its server as location, as the former tasks of the connections did; work without one is unchanged."
     },
     "internal/feature/updates/cancel.go:*cancel.Start": {
       "kind": "execution",
@@ -16633,8 +16363,8 @@
     },
     "internal/app/feature_work.go:featureHost.Background": {
       "kind": "execution",
-      "digest": "b623324096c2e6b04082d5b9f7d6e1f6c5a8576ab04043daf97f0478604bc52b",
-      "reason": "Starts work without a command in a slot of the feature, as fileTask does for the application. Used to read for a restored window and to follow the store."
+      "digest": "fe359839f669851dacf509d15e056fb4661721ff90ec59b4c20ac864932186e5",
+      "reason": "Starts work without a command in a slot of the feature, as fileTask does for the application. Used to read for a restored window and to follow the store. Background work may have a name for the logs; the logs feature passes none."
     },
     "internal/app/feature_work.go:prepareStep": {
       "kind": "execution",
@@ -17553,8 +17283,8 @@
     },
     "internal/feature/logs/watch.go:*Engine.Resume": {
       "kind": "execution",
-      "digest": "679eebc5789f2a90b5feed1bd3110b626fdaed34ee6524b058dccf091fedd99c",
-      "reason": "Reads the store for a restored console without a command, only when it is open and nothing else runs."
+      "digest": "d198dc96baf7d31e00cf580150ea8987e5badaaf8d8e57b6571c832a6253a1b9",
+      "reason": "Reads the store for a restored console without a command, only when it is open and nothing else runs. Background work now takes a name for the logs; this work has none, as before."
     },
     "internal/feature/logs/watch.go:*Engine.installPoll": {
       "kind": "execution",
@@ -17568,8 +17298,8 @@
     },
     "internal/feature/logs/watch.go:*Engine.pulse": {
       "kind": "execution",
-      "digest": "1b506f38a1063a9facbb9b19efce49092366dc187006d8bfbaf126bbc9b1ab8e",
-      "reason": "Polls at most once a second and never beside a command or another reading. Late results are dropped."
+      "digest": "bd25b3fd65790dcd4656d33e641b2820f8d043ff517a9831806bc9e64629814b",
+      "reason": "Polls at most once a second and never beside a command or another reading. Late results are dropped. Background work now takes a name for the logs; this work has none, as before."
     },
     "internal/feature/logs/watch.go:*Engine.release": {
       "kind": "execution",
@@ -17625,6 +17355,966 @@
       "kind": "execution",
       "digest": "48f583654c61ea9d7f594df9875fd4a7647580be75f8e996a50ab39f83542933",
       "reason": "Releases the store the console follows and cancels only its running slots. It writes no state and publishes nothing; applyPanelOpen calls it after the panel has been replaced."
+    },
+    "internal/app/catalog_commands.go:sharedConfigurationCommands": {
+      "kind": "execution",
+      "digest": "14de0c628159f0b156ca1cc7cec65f267ad279fc4a5008f9320526cb64c567db",
+      "reason": "Declares the drafts and sources that stay with the catalog, unchanged, and places the five commands of the feature where they were."
+    },
+    "internal/app/catalog_host.go:*App.catalogEdit": {
+      "kind": "execution",
+      "digest": "fae78da671cce697ee83b5e2837332c7ffa4026d916f292392bed656c43ad9fd",
+      "reason": "Translates an edit into the draft command of the section, for drawn fields and servers only."
+    },
+    "internal/app/catalog_host.go:*App.installCatalogReading": {
+      "kind": "execution",
+      "digest": "43a754dcd711ac3a52f77cdeebed6738ff1965aab83c08507fdc21b353d70bef",
+      "reason": "Keeps a scroll position for the version it was drawn with after checking its numbers; it runs no command."
+    },
+    "internal/app/catalog_host.go:*App.noteCatalogResult": {
+      "kind": "execution",
+      "digest": "f56ab4b38d101884eeafa949cde0beb90d519f3db477f4b5ac0427ac787a8694",
+      "reason": "Keeps the outcome of the last command for the management window, as the former consumer did after each execution."
+    },
+    "internal/app/catalog_host.go:*App.resolveCatalogOrder": {
+      "kind": "execution",
+      "digest": "d56f51b059ab198c018992cdff9ad7d5670f985105a59d036a0475fda5197ca6",
+      "reason": "Translates every control of the management window into one stable command with the arguments of the former switch; archiving needs the confirmed menu and the tokens it was drawn with."
+    },
+    "internal/app/catalog_host.go:*App.welcome": {
+      "kind": "execution",
+      "digest": "239e11964f5917bf841583eb4a0f12781b42e4d882e29721d8501e6341069871",
+      "reason": "Draws the page and hands its report to the consumer."
+    },
+    "internal/app/catalog_host.go:*App.welcomeOrder": {
+      "kind": "execution",
+      "digest": "3801744249aa2ac68087e7cfbc7aaae8b52dead71428ab28595cb2d2c76ada6e",
+      "reason": "Translates the controls of the page into stable commands; a recent path or a row has to be among those drawn."
+    },
+    "internal/app/catalog_host.go:hasConnectionRow": {
+      "kind": "execution",
+      "digest": "300a9a791b80df97a24fee8852a38a511e6aa536b507da4899fdcb91c3460c57",
+      "reason": "Looks a row up among those that were drawn."
+    },
+    "internal/app/catalog_profiles.go:*App.catalogChangeDisabled": {
+      "kind": "execution",
+      "digest": "89c2977c2f0cbcc57531aa25daa6e3f22b1160043e3def9275a7e962e33d3db0",
+      "reason": "The former sharedProfileDisabled with the same reasons in the same order."
+    },
+    "internal/app/catalog_profiles.go:*App.initialProfileDraft": {
+      "kind": "execution",
+      "digest": "74e2a7e6edc25b7838d6c467dbb287182afb1063c3fd23dd2b78d239f9991527",
+      "reason": "Reads the draft a profile starts with from the store."
+    },
+    "internal/app/catalog_profiles.go:*App.installCandidateProfiles": {
+      "kind": "execution",
+      "digest": "40180dc32978d0d29777a7bab639f54d7bb55dcc95b4255827350b5aaef04306",
+      "reason": "Adds the profiles of a custom source to the catalog clone it is given; moved unchanged."
+    },
+    "internal/app/catalog_profiles.go:*App.profileDraftFor": {
+      "kind": "execution",
+      "digest": "437f10c3b443bee7c51aabaa859a10f855638fd30c1cfa1b857d36cd6c894b37",
+      "reason": "Creates a missing draft; renderers may not call it."
+    },
+    "internal/app/catalog_profiles.go:*App.resolveCatalogProfiles": {
+      "kind": "execution",
+      "digest": "ba6ec4563ce1e384f4ee60436917d6303276b0bc9d1d73a8e132b46dbc1dd1a1",
+      "reason": "Fills a copy of the repository draft from the profiles it names; moved unchanged."
+    },
+    "internal/app/catalog_profiles.go:sharedProfiles.Editing": {
+      "kind": "execution",
+      "digest": "a4b4d221af59d73f825bd05e18d8d69f0043355ad0e293a5271af374dfabf7a0",
+      "reason": "Reads the window, its selection and one draft as the former panel key did."
+    },
+    "internal/app/catalog_profiles.go:sharedProfiles.Settle": {
+      "kind": "execution",
+      "digest": "8df33df86b9c407ccfa5f9c9625aad3b366f6517509ec94ad333d476fb596079",
+      "reason": "Plans what the window does after saving or removing: its effect and an installation that runs inside the commit. A draft that is not owned stays."
+    },
+    "internal/app/catalog_profiles.go:sharedProfiles.Slot": {
+      "kind": "execution",
+      "digest": "3da8b2517cbd1472f819bfc82065399d37c1fb69622e5bb478a377a25b616a32",
+      "reason": "Hands out the one slot in which the catalog verifies."
+    },
+    "internal/app/catalog_profiles.go:sharedProfiles.Store": {
+      "kind": "execution",
+      "digest": "86c50c26ea632996d19c6949b87a72d2cc0e24949ea97f3fc4e250d057810d1b",
+      "reason": "Hands out the store that compare-and-swap protects."
+    },
+    "internal/app/catalog_profiles.go:sharedProfiles.SyncGit": {
+      "kind": "execution",
+      "digest": "4354761cee149ff55eb9693836f126bc15c0b715c937fd8c2b10a614ec016586",
+      "reason": "Writes the program in use into the catalog and tells about a failed write; an equal program writes nothing."
+    },
+    "internal/app/catalog_profiles.go:sharedProfiles.Token": {
+      "kind": "execution",
+      "digest": "49d192f694becaf44220f2fb3845dae42887ce6dc554fe25f0bed6ad3bf63fdd",
+      "reason": "Reads the token of the management window."
+    },
+    "internal/app/catalog_profiles.go:sharedProfiles.Unavailable": {
+      "kind": "execution",
+      "digest": "d3fb22799373566eb17e75e3d9a940397504bd19807af88cb417d2e3a6719cd7",
+      "reason": "Asks the rule for every change of the catalog."
+    },
+    "internal/app/catalog_profiles.go:sharedProfiles.Verifying": {
+      "kind": "execution",
+      "digest": "8cc90a07bb813e14bd73f8885f061c4a7ae3c8e5282d91fea53d6541bccb47e2",
+      "reason": "Notes whether closing the window ends the work in the slot."
+    },
+    "internal/app/catalog_projection.go:*App.catalogFrame": {
+      "kind": "execution",
+      "digest": "6c0030b3a99bf2b1ae8dc2e2d46e7295d106ad8d75b40ecd99c2760eb4785bbb",
+      "reason": "Draws the management window; the profile sections come from the connections. It reads drafts without creating them, and its tokens are read again for each control."
+    },
+    "internal/app/catalog_projection.go:*App.catalogReadingValue": {
+      "kind": "execution",
+      "digest": "0d4a484b56adb41f599f2631cad278cd2c6fd76de8769cda54dab0491a29ff2b",
+      "reason": "Reads the scroll position of the native list if it belongs to this scene; moved unchanged."
+    },
+    "internal/app/catalog_projection.go:*App.catalogRowsToken": {
+      "kind": "execution",
+      "digest": "5bf093d3944612667d1915c57309fe2302f4ec97b8d023dd45956467acbc874e",
+      "reason": "Names the entries that a window lists by store and revision."
+    },
+    "internal/app/catalog_projection.go:*App.catalogSnapshot": {
+      "kind": "execution",
+      "digest": "cf46ebd5d58bf17915254aaeaaf933ed8a7d481538aca107e64cc55880671543",
+      "reason": "Reads the catalog or an empty one."
+    },
+    "internal/app/catalog_projection.go:*App.catalogStoreIdentity": {
+      "kind": "execution",
+      "digest": "280d1f6f5b01a97e4e2745c2479d3a40e05f95c5df2ad07ed194f6d1c2491406",
+      "reason": "Names run and store."
+    },
+    "internal/app/catalog_projection.go:*App.projectRepositoryEditor": {
+      "kind": "execution",
+      "digest": "8f3451825070ce1d4421f990811c92f4ad18b0c8241dc9f351eb21e73d85c6c8",
+      "reason": "Draws the editor of a repository entry from the saved catalog and the draft; what is offered and its reasons are unchanged."
+    },
+    "internal/app/catalog_projection.go:*App.welcomeFrame": {
+      "kind": "execution",
+      "digest": "b70db948ac1cef028220a8c9d6c2b0baf633fca02c5c22c03a0b8c3140ee93e7",
+      "reason": "Draws the page without a repository and says when it has changed. Its controls become orders; painting writes nothing."
+    },
+    "internal/app/command_routes.go:prepareSettingsApply": {
+      "kind": "execution",
+      "digest": "c87b3e7e6bc4d7e56df250e21c80a2c188df22c0c881bf0c6a2373509925ae62",
+      "reason": "Prepares settings.apply through the connections and runs it as a feature intent, with the application control it had."
+    },
+    "internal/app/connection_host.go:*App.cancelConnectionJob": {
+      "kind": "execution",
+      "digest": "6b077583cf56bda1a82c8469b9ee2f60cc7590370ca0a2db651224af1c140a28",
+      "reason": "Cancels the task that was drawn if it still runs, with its frozen request."
+    },
+    "internal/app/connection_host.go:*App.connectionComponent": {
+      "kind": "execution",
+      "digest": "9cfbeb6f39a23a502b4bc1c53acfdad027e0825bf4c95f9b6d79a6511106e4cc",
+      "reason": "Creates the component that draws the three windows once; moved unchanged."
+    },
+    "internal/app/connection_host.go:*App.connectionForm": {
+      "kind": "execution",
+      "digest": "77fca28e856dbfd47c7e54be854d0d766118c84b962be760b3476529fe8416b5",
+      "reason": "Starts a drawing with the language, input lifetimes and values that all three windows share."
+    },
+    "internal/app/connection_host.go:*App.connectionIcons": {
+      "kind": "execution",
+      "digest": "e655b597933fe144530e83e2038772a04a7fa708e1b88cfef9b974f0e3fbe07f",
+      "reason": "Reads two icons in the colors of the theme."
+    },
+    "internal/app/connection_host.go:*App.connectionJob": {
+      "kind": "execution",
+      "digest": "e997eea6ac74c2806cc63fb4845e7bb4cc35ca7f0a1d69c3cd4913288222c427",
+      "reason": "Shows a slot and keeps the frozen request that cancels exactly this task; it cancels nothing."
+    },
+    "internal/app/connection_host.go:*App.connectionStyle": {
+      "kind": "execution",
+      "digest": "64d00b6933f195bcdf377ede5c0cfa6c365fbf7d9b0b3956c6bf8b61e50f3a5a",
+      "reason": "Reads the colors of the present theme for the windows; moved unchanged."
+    },
+    "internal/app/connection_host.go:*App.sshFrame": {
+      "kind": "execution",
+      "digest": "8ee5c2d286b57631ea42994c76d89983e61abca425bcce3ba77e257c603c9321",
+      "reason": "Draws the window of the feature and says how to tell that it has changed; its controls become orders of the feature."
+    },
+    "internal/app/connections_pages.go:*App.beginSSHOpening": {
+      "kind": "execution",
+      "digest": "b3dc75ed53df05ab1dc9459c32f6e6782310f9cdafe3c3110fe0745d56e5f6d4",
+      "reason": "Attaches to the opening command what follows it: remembering the server and closing the window. Its terminal hook drops the page and the attachment."
+    },
+    "internal/app/connections_pages.go:*App.connectionsHost": {
+      "kind": "execution",
+      "digest": "4771ce1d19d116005003d9dda3f443f293a9a7422d3c91305e66517bb774964f",
+      "reason": "Wraps the application for the feature; it runs nothing."
+    },
+    "internal/app/connections_pages.go:*App.coordinateSSHOpening": {
+      "kind": "execution",
+      "digest": "e298e77dc6335c40cb027788f359d3aa664fcdb37673be468108be376a07127c",
+      "reason": "After each commit of that command, looks for the page it opened; once the page can be read it saves the server and then closes the window, both under the same command and only for the same window session."
+    },
+    "internal/app/connections_pages.go:*App.findSSHPage": {
+      "kind": "execution",
+      "digest": "72385d0b1d08a2d7412a7f495085d5e34510c3e9923a91b400b5eb53e2acfb12",
+      "reason": "Finds the page by the committed receipt, not by what is in front, and freezes its guard."
+    },
+    "internal/app/connections_pages.go:*App.gitExecutor": {
+      "kind": "execution",
+      "digest": "d1750c9a42fbcca99a72a686bcd6014064e6c12bb15cd9a987e5bf3359c64903",
+      "reason": "The configured program with what is known about it, for sources that name none."
+    },
+    "internal/app/connections_pages.go:*App.rememberSSHServer": {
+      "kind": "execution",
+      "digest": "203cee813c0768a03e52a36f78803b77ca98c4dc14147f7fb670ff50c80cc4cd",
+      "reason": "Lets the feature write the settings and commits its effect with the installation; a failed write fails the command and leaves the window open."
+    },
+    "internal/app/connections_pages.go:*App.sshWindowGone": {
+      "kind": "execution",
+      "digest": "fd9fde0d75cddce07606070948ba069803782b31b73e52484aaf9b79f7ca1ed8",
+      "reason": "Marks a late opening as canceled when its window has closed; the former sshResultCanceled with the state read from the feature."
+    },
+    "internal/app/connections_pages.go:*App.stopSSHWindow": {
+      "kind": "execution",
+      "digest": "7936b8a90c102234282387b774ef9cee343fce35af237743f70ea5d245ecb6e9",
+      "reason": "Cancels what the closing window started: its opening command with its tasks and its test. A command that closes the window because it is done goes on."
+    },
+    "internal/app/connections_pages.go:connectionsHost.Bind": {
+      "kind": "execution",
+      "digest": "eb724fa3dfba3938f66b9cbdc09beb75b4a1f463f6778bc41f201ac05e673246",
+      "reason": "Resolves the binding of a task as other tasks do."
+    },
+    "internal/app/connections_pages.go:connectionsHost.Browser": {
+      "kind": "execution",
+      "digest": "ba1639f91d0f10b125f3c6cbbeca4ea96bf4821a91c299f4bc5e707937fd244f",
+      "reason": "Hands out the opener of external pages, or nothing."
+    },
+    "internal/app/connections_pages.go:connectionsHost.Catalog": {
+      "kind": "execution",
+      "digest": "ed42614b3b69a01fa27abf5f28e3b8a610fe4653695ab0c8089194e1557ebb16",
+      "reason": "Hands out the port to the catalog."
+    },
+    "internal/app/connections_pages.go:connectionsHost.Connections": {
+      "kind": "execution",
+      "digest": "841d5a9bfc938c78f8de6f4b0eb338a07af17f5a0a798ffb9e8f3f548e99974e",
+      "reason": "The only function that hands the engine to its feature."
+    },
+    "internal/app/connections_pages.go:connectionsHost.Settings": {
+      "kind": "execution",
+      "digest": "25c36ebebb195597a8736dd7b9c66ae491362dda58ca351eaea33c269c392cdd",
+      "reason": "Hands out the port to the settings."
+    },
+    "internal/app/connections_pages.go:connectionsHost.Windowed": {
+      "kind": "execution",
+      "digest": "5442fac433bcc260904db577b9aaf134fb065ab1e907641d29d6c36880ab7c83",
+      "reason": "Reads whether results can come back to the window."
+    },
+    "internal/app/connections_pages.go:sshAddress": {
+      "kind": "execution",
+      "digest": "af5b2050d7a04cd55a4b434ed9bb8cdc7c4b72171c34de17f2045e398209ee62",
+      "reason": "Copies the address fields of command arguments."
+    },
+    "internal/app/feature_work.go:commandAnswer.FailWork": {
+      "kind": "execution",
+      "digest": "97df021189ac1a16ed06cd1923130de464b77236e0df5817701a47743bd317e9",
+      "reason": "Marks the task that found something unusable as failed, in the slot and in the activity, and then fails the command, as the former failure functions did."
+    },
+    "internal/app/settings_apply.go:*App.resolveSettingsApply": {
+      "kind": "execution",
+      "digest": "071ac4926d70494c7ae6840c6798ac562b99bdf20fcd5e53c94398b91e81e26d",
+      "reason": "Validates and freezes the settings draft and gives the connections what to save. Its installation resets reading options, installs the settings and closes the window in one commit, in the former order."
+    },
+    "internal/app/settings_apply.go:connectionSettings.Form": {
+      "kind": "execution",
+      "digest": "50becf37c5a71393bfaa1a6361a1f5749c497f4bf18bd43e1876458444c6a3fb",
+      "reason": "Reads session, draft key and typed program of the settings window."
+    },
+    "internal/app/settings_apply.go:connectionSettings.Git": {
+      "kind": "execution",
+      "digest": "1b2f19e6ebb383385a00bcd6a2a759f328ca9108f2e9a685fa4680f0b23ddec7",
+      "reason": "Reads the configured program."
+    },
+    "internal/app/settings_apply.go:connectionSettings.Key": {
+      "kind": "execution",
+      "digest": "40ed39e14020d5b53f041e976f7ff57166025e683feab0bad8a15bcb027273dd",
+      "reason": "Reads the key of the settings in use."
+    },
+    "internal/app/settings_apply.go:connectionSettings.SaveGit": {
+      "kind": "execution",
+      "digest": "995fe0aa0c9f1aeec65db47717f23b4d50c2691950ae49ae03b82d648d54a628",
+      "reason": "Writes the settings with another program and returns their installation."
+    },
+    "internal/app/settings_apply.go:connectionSettings.SaveServers": {
+      "kind": "execution",
+      "digest": "a56be1dfbc700c69316e96af8c8afc39d8d2ffa0410e3040ef8b8213aded723a",
+      "reason": "Writes the settings with other servers and returns their installation."
+    },
+    "internal/app/settings_apply.go:connectionSettings.Servers": {
+      "kind": "execution",
+      "digest": "9155b6457055c02a53d6eb69934a77b2d809ab34d07c391604622525abfe58d3",
+      "reason": "Hands out the remembered servers for reading; Remember clones them."
+    },
+    "internal/app/settings_apply.go:connectionSettings.write": {
+      "kind": "execution",
+      "digest": "2583677ebf0cc29a0d13de2aedb445aba3602824692e45526a8fe8a307333822",
+      "reason": "Writes the file first; the settings in use change only in the returned installation, inside the commit."
+    },
+    "internal/connectionform/builder.go:*Builder.Adapter": {
+      "kind": "execution",
+      "digest": "ebddec6b987d148c3c1b3686a954580c33b0424611c75633e5a92057f16480e7",
+      "reason": "The two adapters, and the field for Python only for the helper, as all three windows did."
+    },
+    "internal/connectionform/builder.go:*Builder.Add": {
+      "kind": "execution",
+      "digest": "1ec16dd8188bbff121208121581163fe80708afff79a251815b747eae818bc2a",
+      "reason": "Appends to the slice of this drawing and returns the element for the caller to complete."
+    },
+    "internal/connectionform/builder.go:*Builder.Backends": {
+      "kind": "execution",
+      "digest": "40c4d4145b9c2d852e60f9d5e7c5c37ebaa398a00eb3e2c54c9ca8cb9d1dbc76",
+      "reason": "The two backends with the captions that the repository and the profile editors both had."
+    },
+    "internal/connectionform/builder.go:*Builder.Button": {
+      "kind": "execution",
+      "digest": "3b4ffdce599727e7feef86ac44b02ff00935bf2e7b096d72b94995ee99c3391e",
+      "reason": "Appends a button that names an action kind; what the action does is decided when it is reported."
+    },
+    "internal/connectionform/builder.go:*Builder.Choose": {
+      "kind": "execution",
+      "digest": "f3d1b7ff38d36dc4a1efa215383f7d5ea92d738786e8548ed1fc0f851b75313a",
+      "reason": "Appends a field with choices to the drawing; choosing one is reported as an edit and not applied here."
+    },
+    "internal/connectionform/builder.go:*Builder.Connection": {
+      "kind": "execution",
+      "digest": "c27a8068eaf487d430a0e1f23eda1de27066da93115da5162c4d21cc359bd4e0",
+      "reason": "Lists the connection profiles of the catalog value it is given, custom first."
+    },
+    "internal/connectionform/builder.go:*Builder.Menu": {
+      "kind": "execution",
+      "digest": "21c30fa254eee921b3947d0ed4953b4ee2a02636e0fa48fcc13a6be63d089d1e",
+      "reason": "Appends a menu to the drawing."
+    },
+    "internal/connectionform/builder.go:*Builder.Servers": {
+      "kind": "execution",
+      "digest": "5ab45d8faa680b0629fec2ec7a2233f98c47849ca1a3f4cb3bc4d1bd6c6123af",
+      "reason": "Lists remembered servers and returns the field values that choosing each stands for; the choice itself goes through the draft command."
+    },
+    "internal/connectionform/builder.go:*Builder.Snapshot": {
+      "kind": "execution",
+      "digest": "8217aa516c8556c3d18fdcf279e0a7b25f408500101e1515e014f0beb6932661",
+      "reason": "Builds the immutable model of the window from what was added and the fixed labels."
+    },
+    "internal/connectionform/builder.go:*Builder.T": {
+      "kind": "execution",
+      "digest": "5f85411101ae69513f30dd03494e7fd7baeaffb6020ed45b8f59f872d42e071e",
+      "reason": "Looks up one text in the language of the window."
+    },
+    "internal/connectionform/builder.go:*Builder.Text": {
+      "kind": "execution",
+      "digest": "a6c1970bf7cde7a10ff596bca8bfec3331e1e99f8450ce95602b45916c5a1bbf",
+      "reason": "Appends a typed field to the drawing. The input key and lifetime come from the caller, so typing keeps its native input as before."
+    },
+    "internal/connectionform/builder.go:NewBuilder": {
+      "kind": "execution",
+      "digest": "93be4fac0c3a804459232a81320ea8e57b94741c506d13d0f372cb7e83e63374",
+      "reason": "Keeps the text and lifetime functions of one drawing; it has no access to the application."
+    },
+    "internal/connectionform/form.go:Address.Resolve": {
+      "kind": "execution",
+      "digest": "1832ec31c395318bd17fd5419fbe8249075cfec15be502a2e51706b94858647e",
+      "reason": "Pure validation of a typed address: trims, drops Python for the native adapter, checks port and path. The former sshArguments with the same messages."
+    },
+    "internal/connectionform/form.go:Key": {
+      "kind": "execution",
+      "digest": "460375a2289d358eab0d38bf6ec034d8344d8199529535618c892f0cabfb9fb8",
+      "reason": "The key of a profile draft in the saved panel; its form is unchanged because the workspace file contains it."
+    },
+    "internal/connectionform/form.go:NewDraft": {
+      "kind": "execution",
+      "digest": "8eff9c2873b1c63cd71959c8d62869f2c8c2edd4237f9ab3f99e7746128666bd",
+      "reason": "The draft a profile starts with, from the catalog value it is given; pure."
+    },
+    "internal/connectionform/form.go:Target": {
+      "kind": "execution",
+      "digest": "979f4c4aa4a2b07a32c11a01deec76b0d5a38845bb2e03a61eca8ee612867f13",
+      "reason": "Names a profile that has not been saved \"new\"; pure."
+    },
+    "internal/feature/catalog.go:DescribeCatalog": {
+      "kind": "execution",
+      "digest": "8c7e60c076ba33d45e11d3fd3601ba37731782b5b970ca27d9496e48b4d069db",
+      "reason": "The receipt summary of a catalog value, formerly catalogExecutionFact; the same fields and key."
+    },
+    "internal/feature/connections/engine.go:*Engine.ForgetProgram": {
+      "kind": "execution",
+      "digest": "6415f8c5f580ce246d82ad056afc34a368988f5d334562e6fc45ea3aba59ca01",
+      "reason": "Drops the last answer and failure when another program is typed; a running test keeps both, as before."
+    },
+    "internal/feature/connections/engine.go:*Engine.Restore": {
+      "kind": "execution",
+      "digest": "cbb994aff02c49ba97bd29abe2384d62e4bb42b17c0f2071c57242ae409e6813",
+      "reason": "Installs the saved form of the window and starts nothing; only restorePanels may call it."
+    },
+    "internal/feature/connections/engine.go:*Engine.Retire": {
+      "kind": "execution",
+      "digest": "c10e0de8bf8e9f34632a6d38766332eee1920db0b59cb3cfa05edb428f083e35",
+      "reason": "Cancels running commands of this package whose target has changed, except the one that commits now, and stops a slot only if that command still owns it."
+    },
+    "internal/feature/connections/engine.go:*Engine.SettingsProbe": {
+      "kind": "execution",
+      "digest": "ffa0398bea66c6ba8c44e3b5aae2bd603731b18f3a845927eaeb7728fd6e82dc",
+      "reason": "Reads the generation of the last work for the settings, or nothing if it was for another purpose, as the panel summary did."
+    },
+    "internal/feature/connections/engine.go:*Engine.Slots": {
+      "kind": "execution",
+      "digest": "302ddc038ee2cc34e02747e899d40a6cd7524e39c8b408cb89f1a5e7cd9f5ff6",
+      "reason": "Hands out the two task slots so that the application can list and cancel them; the caller gets no other state."
+    },
+    "internal/feature/connections/engine.go:*Engine.Stop": {
+      "kind": "execution",
+      "digest": "f3d4da15ef142546c94a5de8fc666596127bc168ea31080a3b562b739e301281",
+      "reason": "Cancels both tests when the application closes; only Run may call it."
+    },
+    "internal/feature/connections/engine.go:*Engine.StopSettings": {
+      "kind": "execution",
+      "digest": "39812ff2887707f6ab0814add165eb21196de4233111d43c59f59c5ce386952f",
+      "reason": "Cancels the test only if the settings wait for it; closing the settings window calls it after the close has been committed."
+    },
+    "internal/feature/connections/engine.go:*Engine.StopWindow": {
+      "kind": "execution",
+      "digest": "f5299501f0080c16be660706aaf5795ad147d3435c5bb16a48d0625ba3a6066e",
+      "reason": "Cancels the test of a server only if the window started it; a test from the command line goes on."
+    },
+    "internal/feature/connections/engine.go:*Engine.VerifiesProgram": {
+      "kind": "execution",
+      "digest": "1f9846077af9e1d47c0b738ab20ba43e227747e3d778b2f635caf3bcf8852a5f",
+      "reason": "Reads whether the slot of the program is busy."
+    },
+    "internal/feature/connections/engine.go:*Engine.VerifiesSettings": {
+      "kind": "execution",
+      "digest": "f7bbdcc975ab57355bec11a66fe3f39bfd7082b9fdc9a1de0fcdc3606ebf906a",
+      "reason": "Reads whether that work belongs to saving the settings."
+    },
+    "internal/feature/connections/engine.go:*Engine.VerifyStartup": {
+      "kind": "execution",
+      "digest": "c2d48b43d51808e804ec148ad12ae868a2890bdad90d17ebf13a9c577b51a10b",
+      "reason": "Learns about the program in use when the application starts. It belongs to no command and installs the answer only for the same program while the application is open."
+    },
+    "internal/feature/connections/engine.go:*Engine.began": {
+      "kind": "execution",
+      "digest": "173d73be82e922a5f9b87fc48a34ca794d3a53658d2b734a2499927b78c10886",
+      "reason": "Adds a command to the list that Retire walks."
+    },
+    "internal/feature/connections/engine.go:*Engine.ended": {
+      "kind": "execution",
+      "digest": "a0cbbb515d52bda801acdc4da7a70b37694581cc3ee33b9369f7e6005a1ed8d7",
+      "reason": "Takes a command off that list when it releases what it holds."
+    },
+    "internal/feature/connections/engine.go:*failure.Error": {
+      "kind": "execution",
+      "digest": "acfc742f5babf4d12124b880574e63b683cd98864fd9ff65e7ac5efa476b99a0",
+      "reason": "Returns the text of the cause; the code travels beside it."
+    },
+    "internal/feature/connections/engine.go:fail": {
+      "kind": "execution",
+      "digest": "f3496f108257cd113414fdac4249192ab5a885827c649f26223a793ede85583f",
+      "reason": "Ends a command with the code that callers know and marks its work as failed, as both former failure functions did."
+    },
+    "internal/feature/connections/feature.go:Feature": {
+      "kind": "execution",
+      "digest": "214526d1014b8241bef6d2a589cd6632f85d814f5ae99eaa98e5210311b3d853",
+      "reason": "Registers the nine commands with the parameters, admission, availability and contracts that the application declared for them. Their descriptions in docs/command-contracts.md differ only in the handler."
+    },
+    "internal/feature/connections/feature.go:required": {
+      "kind": "execution",
+      "digest": "af6dc1584734a33e22be589594792565b828618bb4cb51cee7f3fd5d861f95c2",
+      "reason": "Marks a parameter as required on a copy."
+    },
+    "internal/feature/connections/feature.go:text": {
+      "kind": "execution",
+      "digest": "eaebb62d2e73d1fa104a6ef1cf2e74abbb7188088b21b6ae73206e1b19ad7871",
+      "reason": "Declares one text parameter."
+    },
+    "internal/feature/connections/feature.go:unavailable": {
+      "kind": "execution",
+      "digest": "e8d65539172c6f9efd01e3f72be4a0f89e69254e150681d3cb84af3bcccd91a7",
+      "reason": "Why a test cannot start now, in the former order: the slot, then the settings window, then the application window. Applying settings with the same program needs no window."
+    },
+    "internal/feature/connections/git.go:*verification.Apply": {
+      "kind": "execution",
+      "digest": "242c912a5c585a325e9ba4062a49cb4c3e043c5b4059d5fdb4245d3652f9e45a",
+      "reason": "Checks target, slot and generation again, then either saves at once or starts the test through Worker. The state notes only which program is tried."
+    },
+    "internal/feature/connections/git.go:*verification.Start": {
+      "kind": "execution",
+      "digest": "a41c3b8bb414f6756ac7404954477f921742e7f1565fb0bc07143d15b8cad836",
+      "reason": "Declares target, guard and binding; its release drops the binding and the change and leaves the list of running commands."
+    },
+    "internal/feature/connections/git.go:*verification.TaskGuard": {
+      "kind": "execution",
+      "digest": "75eee89c72b71b288eb2c1d12f4fa48e3c0cbf50fcf527ed3521fda7ee2190f0",
+      "reason": "Accepts work only of its own generation while the settings are the frozen ones and the application is open."
+    },
+    "internal/feature/connections/git.go:*verification.changed": {
+      "kind": "execution",
+      "digest": "1e33f5c480dcbee3793621602a2e5a9b1977596a61096fdf7e563092fe802e86",
+      "reason": "The text of a superseded command, unchanged."
+    },
+    "internal/feature/connections/git.go:*verification.identity": {
+      "kind": "execution",
+      "digest": "c0431cb5abf1ff595a78683061105d066cea821998d53c56ab9b09ffac1cc71a",
+      "reason": "The program, the settings in use and, when the window is saved, its session and draft. Nothing else the user does ends the command."
+    },
+    "internal/feature/connections/git.go:*verification.owner": {
+      "kind": "execution",
+      "digest": "081ee062bdb670bb26275a6d6492c912eefd6676a177e5a749ce1b27826e3af6",
+      "reason": "Names the answer and the slot for Retire."
+    },
+    "internal/feature/connections/git.go:*verification.publish": {
+      "kind": "execution",
+      "digest": "7f1c5cc804a7dcbf74188d880336d128003936cbb5f4ccf1b3ac4426f6dcac07",
+      "reason": "Commits what the test found, then writes the settings before it installs them, then lets the catalog follow. Each step has its own effect, required beforehand; a later failure keeps the committed ones and has its own code."
+    },
+    "internal/feature/connections/git.go:*verification.valid": {
+      "kind": "execution",
+      "digest": "3c7fd7efec990632a9a4d88756c4b77e935c5b13f47ca87d5e127443e102092b",
+      "reason": "Compares the settings now with the frozen ones."
+    },
+    "internal/feature/connections/git.go:ApplySettings": {
+      "kind": "execution",
+      "digest": "20e20afa4657b7b2ec54ba97b34c840702c830386f2c68a2d0c40b8c400d589c",
+      "reason": "Prepares the application-owned settings.apply: the caller says how to save, this package verifies the program first if it is another one."
+    },
+    "internal/feature/connections/git.go:fence": {
+      "kind": "execution",
+      "digest": "35fb67c9383d40a98a65f03ccb6ddd6a088a1cfcb167f30bfeb2bb16ba694209",
+      "reason": "The lane and generation that receipts have carried for these commands."
+    },
+    "internal/feature/connections/git.go:prepareConfigure": {
+      "kind": "execution",
+      "digest": "6b912157332159ca7a415255fb6c9144024ff2cff4dfc3929eb326e547faa9cc",
+      "reason": "Requires a program and prepares its test with the change that saves it."
+    },
+    "internal/feature/connections/git.go:prepareProbe": {
+      "kind": "execution",
+      "digest": "7ca4c5daae73d577082cfab1616ddd652b131e964fa3b74cd4ae1c4f99db2558",
+      "reason": "Takes the typed program or the one in use and prepares a test without a change to save."
+    },
+    "internal/feature/connections/git.go:settingsWindow": {
+      "kind": "execution",
+      "digest": "c3c4236e36693b3889c4728620ae5e15b4d3bf10454c966f347effffa4b8653a",
+      "reason": "The panel summary of the settings window in the effect that closes it."
+    },
+    "internal/feature/connections/git.go:verify": {
+      "kind": "execution",
+      "digest": "fafa971b922fc0c38a9cf0d83d0cfad2ce80f37b463d7554eac4e55743aaeedc",
+      "reason": "Normalizes the program and freezes the settings, the generation and the binding that the command is for. It starts nothing."
+    },
+    "internal/feature/connections/profile.go:*profiling.Apply": {
+      "kind": "execution",
+      "digest": "4471eaa48e23604fbabb33c3e02358caa1ef766e901358521399deba0b4c239c",
+      "reason": "Checks the target again, clears the former check when it verifies, and goes on with the first step."
+    },
+    "internal/feature/connections/profile.go:*profiling.Start": {
+      "kind": "execution",
+      "digest": "1c0b57190b298f665b82bf6e53e699ef274272937ce7476a743dda9bde2d32ce",
+      "reason": "Declares target, guard and the first binding; its release drops store, steps and both catalogs."
+    },
+    "internal/feature/connections/profile.go:*profiling.TaskGuard": {
+      "kind": "execution",
+      "digest": "fcc195fb9387246853b8b1f87f4eb85d48c7f11c0c338e4cda19615565d01972",
+      "reason": "Accepts work only of the step that runs now, for the frozen catalog and draft."
+    },
+    "internal/feature/connections/profile.go:*profiling.advance": {
+      "kind": "execution",
+      "digest": "c435d722a82741651b567c19f2a86572749c5fadd4affdba3dbe67f0cbb3b870",
+      "reason": "Starts the next step or saves after the last one. Every step goes through Worker and is checked before the next begins."
+    },
+    "internal/feature/connections/profile.go:*profiling.changed": {
+      "kind": "execution",
+      "digest": "a75f45509d092d246149f127f38309b3089a46df583880006b54fcaa4862f58f",
+      "reason": "The text of a superseded command, unchanged."
+    },
+    "internal/feature/connections/profile.go:*profiling.current": {
+      "kind": "execution",
+      "digest": "245915dc588dba16e643eb9d4d9f95b2f53498a79c27f68ffa6c557cd3f5c0e6",
+      "reason": "The revision of the catalog, and window, selection and draft if the command came from the window."
+    },
+    "internal/feature/connections/profile.go:*profiling.fence": {
+      "kind": "execution",
+      "digest": "5dac26b573a8b0c018246457cf9e402ac1226bd9e8b212acebc64df2057c680b",
+      "reason": "The lane and generation that receipts have carried for profiles."
+    },
+    "internal/feature/connections/profile.go:*profiling.owner": {
+      "kind": "execution",
+      "digest": "fa41fe3a0fdfc28227039206e60a50826570e059bda7b274d30f0325af47a7a9",
+      "reason": "Names the answer and the slot of the catalog for Retire."
+    },
+    "internal/feature/connections/profile.go:*profiling.ready": {
+      "kind": "execution",
+      "digest": "a8a07a8d4e9ffb8738d4e3af321ef74d76b7de81383927075607306c15bc34d5",
+      "reason": "Freezes the identity last and refuses a command that has to verify without a window, as the former preparation did."
+    },
+    "internal/feature/connections/profile.go:*profiling.save": {
+      "kind": "execution",
+      "digest": "00e44638f383fd905920984ffe293fd5b2f503a3f9a5dadab4acac84d9cfc62b",
+      "reason": "Replaces the catalog on disk by compare-and-swap, then commits the change together with what the window does with the draft. A failed write commits nothing."
+    },
+    "internal/feature/connections/profile.go:*profiling.valid": {
+      "kind": "execution",
+      "digest": "428fbaecfe7bd161c6cf3b456b32e27280415491a223f3fc06298b0a3f2e922e",
+      "reason": "The same store, revision and draft while the application is open."
+    },
+    "internal/feature/connections/profile.go:*profiling.verified": {
+      "kind": "execution",
+      "digest": "836c9c7b21a56a7e80d0850aac18ac58e6925cccf9767d82c606b51efe3299df",
+      "reason": "Commits one answered step with its count; earlier steps stay in the receipt if a later one fails."
+    },
+    "internal/feature/connections/profile.go:ConnectionRequest.profile": {
+      "kind": "execution",
+      "digest": "134f0039fb4a1db264466768aee3658a5c580159624ed8c446afdf236d5a8474",
+      "reason": "Applies a request to the saved or a new connection profile and validates it, with the former messages; pure."
+    },
+    "internal/feature/connections/profile.go:ExecutionRequest.profile": {
+      "kind": "execution",
+      "digest": "ec9eeda07510ed8f14520152874f59a1851e0def98ca2b780994f2c3223c0ec2",
+      "reason": "Applies a request to an execution profile and completes it by its backend, with the former defaults and messages; pure."
+    },
+    "internal/feature/connections/profile.go:catalogTarget": {
+      "kind": "execution",
+      "digest": "69b2625bb0472d032423e64f26e7747ef0bc6f37d00e4152f1267bed4fa988d0",
+      "reason": "A receipt target with the summary of a catalog."
+    },
+    "internal/feature/connections/profile.go:open": {
+      "kind": "execution",
+      "digest": "4c40ab4cee89af9383274a6f642f45d7007f718e941542fcfeb4c1a26ac46c2b",
+      "reason": "Begins a change on a clone of the catalog, after availability and the token of the window; it freezes generation and draft."
+    },
+    "internal/feature/connections/profile.go:prepareConfigureConnection": {
+      "kind": "execution",
+      "digest": "181d81627237cac8df7e36978876668c2d1642e980d1c9851260914478053b9b",
+      "reason": "Puts the profile into the clone; a server is tested only if the endpoint is new."
+    },
+    "internal/feature/connections/profile.go:prepareConfigureExecution": {
+      "kind": "execution",
+      "digest": "babac79597be807b95accefc5311a6a1cb8e5886f3a24e1e403cb13f49d4f1e2",
+      "reason": "Puts the profile into the clone and prepares a test for every source that uses it, so that all have to work before it is saved."
+    },
+    "internal/feature/connections/profile.go:prepareProbeConnection": {
+      "kind": "execution",
+      "digest": "a9903d5c25cdb3e06d7fb315e06733d2709a185c83cfaca2ea6716d0a9edbd77",
+      "reason": "Prepares the test of one server and no change."
+    },
+    "internal/feature/connections/profile.go:prepareRemoveConnection": {
+      "kind": "execution",
+      "digest": "9fc043b0201dfe0f8f7a4f15362319c8fe52bfd2412b16fd9d18d8c3ed601933",
+      "reason": "Removes a connection profile from the clone; the catalog refuses one that is in use or built in."
+    },
+    "internal/feature/connections/profile.go:prepareRemoveExecution": {
+      "kind": "execution",
+      "digest": "df3c36438fc53734483a2c5d69607bf42d863e8e2554f461f10ac690ea922327",
+      "reason": "Removes an execution profile from the clone; the catalog refuses one that is in use or built in."
+    },
+    "internal/feature/connections/profile.go:probe": {
+      "kind": "execution",
+      "digest": "ff06aedc46c57878e87731f7d0367fdd025cce5f622624cbecbde69f36636194",
+      "reason": "Runs one program, here or on a server, on the task goroutine."
+    },
+    "internal/feature/connections/profile.go:profileFact": {
+      "kind": "execution",
+      "digest": "b30fbdfe3c9b3fc0b48ce155d0259a777250abd57c9565b51cdbfa787c7dbb93",
+      "reason": "Wraps the summary of a profile as a receipt fact."
+    },
+    "internal/feature/connections/profile.go:profileTarget": {
+      "kind": "execution",
+      "digest": "38d00045331b0c39f872d6bb37cda7d0279d19381747ace259528716c462d253",
+      "reason": "The same with a profile beside it."
+    },
+    "internal/feature/connections/profile.go:removal": {
+      "kind": "execution",
+      "digest": "fef48da17fdb71c0a2a4b6063d7018abde0e7bf58518032d463bf4ceb91c4de7",
+      "reason": "What both removals share. It verifies nothing."
+    },
+    "internal/feature/connections/profile.go:serverStep": {
+      "kind": "execution",
+      "digest": "ec4dcfeeda7a7b14b6b66a6d1695236cad71c10b0a2b3625e2bf8636f1291f36",
+      "reason": "The native test of one endpoint with a binding of its own."
+    },
+    "internal/feature/connections/profile.go:set": {
+      "kind": "execution",
+      "digest": "56b86c9c23d7abf6d9b5bea1e9e8d8dc454e69327c47c6575163f39a2749d282",
+      "reason": "Overwrites a field only if the request names it."
+    },
+    "internal/feature/connections/ssh.go:*connecting.Apply": {
+      "kind": "execution",
+      "digest": "56be02e0cc931b3b482959d8e68fc23a89db73de8cece6d8fdfd8fcb447328c0",
+      "reason": "Checks target, slot and generation again and starts the test through Worker. It opens no repository and saves nothing."
+    },
+    "internal/feature/connections/ssh.go:*connecting.Start": {
+      "kind": "execution",
+      "digest": "a4ce2db34628b9d6a6a1beecbc4bec944946389521809f851dcb518f4215d5a2",
+      "reason": "Declares the endpoint, guard and binding; its release drops the binding and the configuration."
+    },
+    "internal/feature/connections/ssh.go:*connecting.TaskGuard": {
+      "kind": "execution",
+      "digest": "a89f35746728d7290ca81ca7a6506fa4d9ec2f9541f2eca2b0ca37dffbb075b4",
+      "reason": "Accepts work only of its own generation while the window is the frozen one and the application is open."
+    },
+    "internal/feature/connections/ssh.go:*connecting.changed": {
+      "kind": "execution",
+      "digest": "6e0c5caad6ebfd4f412fd160618eacebb8dfc99258b2c522d7f4d06a50cfecd7",
+      "reason": "The text of a superseded command, unchanged."
+    },
+    "internal/feature/connections/ssh.go:*connecting.identity": {
+      "kind": "execution",
+      "digest": "f7f2f4b566de067affee8b3896edb831b1b0a1f5bbb5e353838de970b814579c",
+      "reason": "The session and the draft of the window, or nothing when no window was open."
+    },
+    "internal/feature/connections/ssh.go:*connecting.owner": {
+      "kind": "execution",
+      "digest": "52922d409083d502a324ad9b5604acf3dd0931d12aaf88f5cf3ad8735ff1f399",
+      "reason": "Names the answer and the slot for Retire."
+    },
+    "internal/feature/connections/ssh.go:*connecting.publish": {
+      "kind": "execution",
+      "digest": "1f0c70777ecab96b4bccc5834d8da224dc44e250a5e3e1257eb3bc63b51bb545",
+      "reason": "Commits ssh.probed with what the server answered; the state gets it only inside the commit."
+    },
+    "internal/feature/connections/ssh.go:*connecting.valid": {
+      "kind": "execution",
+      "digest": "84f4ac8db0d1e5a30630ac5cf4c0f6476c1183b33e6e58a5c4de1aa403bd9b81",
+      "reason": "Compares the window now with the frozen one."
+    },
+    "internal/feature/connections/ssh.go:Known": {
+      "kind": "execution",
+      "digest": "97759e86b56398c9352556031fd630d76db1ca073d8d9bbe10817b8a70a5b69c",
+      "reason": "Lists servers in the order of their identifiers; pure."
+    },
+    "internal/feature/connections/ssh.go:Plain": {
+      "kind": "execution",
+      "digest": "2e538479c99d572f040a998cd01a7da51fcb520ef7e6ee4c47344e8e7d419e71",
+      "reason": "Copies the fields that identify a server, without what a live connection needs; pure."
+    },
+    "internal/feature/connections/ssh.go:Remember": {
+      "kind": "execution",
+      "digest": "666ff85953c76d10185650640cb8ed5b658d27efbbb46f9345bf6e805d4bae24",
+      "reason": "Writes the settings with one more server unless nothing changes, and returns the effect with its installation. The caller commits both; the map in use is never written."
+    },
+    "internal/feature/connections/ssh.go:guide.Apply": {
+      "kind": "execution",
+      "digest": "ae4be05465535e1c64a506e0199ab62bdd48e6fc0ba0aeffb591d90cd6783958",
+      "reason": "Checks window and cancellation, requires the effect and only then hands one fixed address to the system; the effect is committed after the hand-over."
+    },
+    "internal/feature/connections/ssh.go:guide.Start": {
+      "kind": "execution",
+      "digest": "91be16d108aeace8f57b2ce638cb1be642deb48e6e58913b813974f758f5f319",
+      "reason": "Declares the target; the command starts no work."
+    },
+    "internal/feature/connections/ssh.go:guide.target": {
+      "kind": "execution",
+      "digest": "83ebde467929e016b4b2f32f8b49788826e3f8c228c9adf60bd342ba5bb27b5e",
+      "reason": "The panel summary of that window."
+    },
+    "internal/feature/connections/ssh.go:prepareConnect": {
+      "kind": "execution",
+      "digest": "a01518e3b2f2084a0e635a9f611ece6edf6b5c9738cb32ded944cf414238c101",
+      "reason": "Validates the address and binds the executor before anything starts; an open window becomes part of the target."
+    },
+    "internal/feature/connections/ssh.go:prepareGuide": {
+      "kind": "execution",
+      "digest": "3cd4d2e53542b98bd602bf364a7f3535d753c042cd723591561eb158861e2be7",
+      "reason": "Freezes the session of the window that asks."
+    },
+    "internal/feature/connections/ssh.go:windowClosed": {
+      "kind": "execution",
+      "digest": "6fdc10030e5d0833dd75c9be92e4faecf24dac4436aa9147f870c1208713bc11",
+      "reason": "The availability of the guide: the SSH window has to be open."
+    },
+    "internal/feature/connections/state.go:Form.With": {
+      "kind": "execution",
+      "digest": "539b93b98cee05b9b63e2781c0bd4e609268cdee6a68054f787137f22158288a",
+      "reason": "Fills named fields on a copy and refuses unknown names and adapters."
+    },
+    "internal/feature/connections/state.go:Restore": {
+      "kind": "execution",
+      "digest": "5af117e4914f0c8699408cc594e304a28df85125aded09d468c105452b3d03c0",
+      "reason": "A state with a saved form and nothing else; it starts nothing."
+    },
+    "internal/feature/connections/state.go:State.Check": {
+      "kind": "execution",
+      "digest": "a0392f95473bb22acca741fbe2b5a93fe8dfa9ce0cd2de17e9f4930596c86dd4",
+      "reason": "Returns a copy of the last check of a profile."
+    },
+    "internal/feature/connections/state.go:State.Executor": {
+      "kind": "execution",
+      "digest": "79f5a70c4e584b00a61d281f12000fba26efaa6eeb6ae4c35eb29cec9c1dfe09",
+      "reason": "What is known about the configured program, or the bare name while it has not been verified."
+    },
+    "internal/feature/connections/state.go:State.ForgetProgram": {
+      "kind": "execution",
+      "digest": "007b25cbb7cc27b688500f0b4bbda2f8944b04b06679c54e2d354073dfa1c272",
+      "reason": "Drops the last answer on a copy; what is known about the program in use stays."
+    },
+    "internal/feature/connections/state.go:State.Form": {
+      "kind": "execution",
+      "digest": "0fdbbd30595fa4e23fc21f51bef34d5f767db7333fa3e1b82e93ee60ca174425",
+      "reason": "Returns a copy of the form."
+    },
+    "internal/feature/connections/state.go:State.Open": {
+      "kind": "execution",
+      "digest": "93d6742e1ee7a36e043976559aaa17bcbd7918c6c3d4ab8c76cf77c8b02908c1",
+      "reason": "Reads whether the window is open."
+    },
+    "internal/feature/connections/state.go:State.Opening": {
+      "kind": "execution",
+      "digest": "d0292e81fe6a795f67f9af14415e204d4689c8fc0648593b96c51bba2ae78268",
+      "reason": "Reads the generation of the task that opens a repository for the window."
+    },
+    "internal/feature/connections/state.go:State.Prepared": {
+      "kind": "execution",
+      "digest": "d2ce66ca31f18de45fff064070953541f8cdb5fb9a648f8b049a6d63a7d2f6dc",
+      "reason": "The form with the defaults that opening the window fills in; pure."
+    },
+    "internal/feature/connections/state.go:State.Save": {
+      "kind": "execution",
+      "digest": "3d4b4d616f621a7a3053988734d03b8580536c4cca8e7b0f7cf1105fb997eef2",
+      "reason": "The form for the workspace file."
+    },
+    "internal/feature/connections/state.go:State.Session": {
+      "kind": "execution",
+      "digest": "30d78219530f6925778872bbd75f96f68d5e058b1470ba3867d2e30c1b775f97",
+      "reason": "Reads the session of the window."
+    },
+    "internal/feature/connections/state.go:State.WithForm": {
+      "kind": "execution",
+      "digest": "307302968450113845ede14f6fa881beacd2f12666ef93404e1c5d7a8664625d",
+      "reason": "Replaces the form on a copy; repo.draft installs it in its commit."
+    },
+    "internal/feature/connections/state.go:State.WithOpening": {
+      "kind": "execution",
+      "digest": "a89a286b018849caa3f2d402e6f73fd7eb4ac1b2f0031d265b5d9abe78f3265b",
+      "reason": "Notes that generation on a copy."
+    },
+    "internal/feature/connections/state.go:State.WithWindow": {
+      "kind": "execution",
+      "digest": "38a2013baeb5e1371c32ef6b9a4f6b43e500e5f4bc1d8b43f1460bbc61e6e3c6",
+      "reason": "Replaces form and session on a copy; opening and closing the panel install it in their commits."
+    },
+    "internal/feature/connections/state.go:State.checked": {
+      "kind": "execution",
+      "digest": "7dbd4bae70078a2c89331f7c66cec5335460c4702355d0457db6b1452902533b",
+      "reason": "Replaces that check on a copy."
+    },
+    "internal/feature/connections/state.go:State.connected": {
+      "kind": "execution",
+      "digest": "fa24cf99fe49072e232959679b11ab2b69248724328b87d9174e71b39e861e97",
+      "reason": "Keeps the answer of that server on a copy."
+    },
+    "internal/feature/connections/state.go:State.connecting": {
+      "kind": "execution",
+      "digest": "6fda610d5b7fb49af6a13c4154cba1aaafeb72f5d3c72216afb2a31dc645f5a4",
+      "reason": "Notes on a copy which server is tried, without a former answer."
+    },
+    "internal/feature/connections/state.go:State.restored": {
+      "kind": "execution",
+      "digest": "e3a569db17a747ff9dd714d8b3d0391f24d7bce0a172082f48f4873f025d4136",
+      "reason": "Replaces the form on a copy."
+    },
+    "internal/feature/connections/state.go:State.tried": {
+      "kind": "execution",
+      "digest": "8891dfc8e565650813c879e1082b73318e361f171440d45a7a91eaa28180b3f3",
+      "reason": "Keeps an answer on a copy, and as the program in use only if it is the configured one."
+    },
+    "internal/feature/connections/state.go:State.trying": {
+      "kind": "execution",
+      "digest": "9441c183b87bb3fc23e73e787c1ad66e8413d9ee796914507c6b1f83c8300430",
+      "reason": "Notes on a copy which program is tried, and drops the former answer."
+    },
+    "internal/feature/connections/state.go:State.verified": {
+      "kind": "execution",
+      "digest": "862be7b6100352e7fcb9c9e4cbaa1fed5d1caa53989e06a220fce72ff0d3bfbd",
+      "reason": "Compares the verified program with the configured one."
+    },
+    "internal/feature/connections/state.go:clone": {
+      "kind": "execution",
+      "digest": "40fc30a1f9fbab17a68b12e3ccdd2641a980f960c38f81800fe50d6522be4824",
+      "reason": "Copies a value behind a pointer so that callers cannot reach the state."
+    },
+    "internal/feature/connections/state.go:installed.executor": {
+      "kind": "execution",
+      "digest": "0bfb891714ac2f2f6d7c70cb81f772edf96e0be921660373fabb739391513591",
+      "reason": "The executor for a verified program; it names no server."
+    },
+    "internal/feature/connections/state.go:server.config": {
+      "kind": "execution",
+      "digest": "f20ae53fa771aed4d96b0e77d914ad3d2173ee1e97f914129c5b42ccc71eb1f6",
+      "reason": "The configuration for a remembered server, without a live connection."
+    },
+    "internal/feature/connections/state.go:serverOf": {
+      "kind": "execution",
+      "digest": "af3f8e8665e3850e6559cdc5b22ce99f21a2f4c06136e8b26be7a856d881fa7e",
+      "reason": "Keeps only the identifying fields, so that the state holds no transport."
+    },
+    "internal/feature/connections/summary.go:*Engine.Program": {
+      "kind": "execution",
+      "digest": "d28b8200b59ae4ad753b86c7e36617c00e7fdb726c8f4b157c3b9c69776f374e",
+      "reason": "Answers ui.state and the settings window with copies."
+    },
+    "internal/feature/connections/summary.go:Describe": {
+      "kind": "execution",
+      "digest": "d1b27139701bd840ca24f499757303ea7b736691663035df9af05a760109f1f7",
+      "reason": "Summarizes program, last test and settings window for receipts with the former fields."
+    },
+    "internal/feature/connections/summary.go:State.Tested": {
+      "kind": "execution",
+      "digest": "362d54287425ece2eda2e11113b75d622cd7521b36f2319749a729420e847a42",
+      "reason": "The last server and a copy of what it answered."
+    },
+    "internal/feature/connections/summary.go:describeProfile": {
+      "kind": "execution",
+      "digest": "1193e4bdeb83251eff5a3ec2b740582ea305b7af9ee4111fb01fe4115b47c3d8",
+      "reason": "Summarizes one profile of a catalog value."
+    },
+    "internal/feature/connections/summary.go:describeSaved": {
+      "kind": "execution",
+      "digest": "1236333c546749152852745d5a2ea4547200d736fbe763dc570f0999239f68a8",
+      "reason": "Summarizes one remembered server."
+    },
+    "internal/feature/connections/summary.go:describeServer": {
+      "kind": "execution",
+      "digest": "eef835781bd2abd59681ce55b2a888eff9933866d9e196e0eb16a81b12a27290",
+      "reason": "The same summary with the server instead of a program."
+    },
+    "internal/feature/connections/summary.go:programTarget": {
+      "kind": "execution",
+      "digest": "c2037501c2b16477e971ae166e431721b4c75745dda40e266ca3b36672607cce",
+      "reason": "Wraps the summary of a program as a receipt target."
+    },
+    "internal/feature/connections/view_profile.go:*Engine.Profiles": {
+      "kind": "execution",
+      "digest": "75e1a3524b570dec0ceb9a184f940471863917bbe7877911319ac040860a0080",
+      "reason": "Draws the profile editor from the values it is given; removing is offered only for a visible profile that is neither built in nor in use."
+    },
+    "internal/feature/connections/view_profile.go:ProfileOrder": {
+      "kind": "execution",
+      "digest": "4e29a253ecdb6fc00f8288b61cbbd7603bc8315599e1ee9fee438d1d6961581e",
+      "reason": "Translates a control into one stable command with the draft as it is now; removal needs the confirmed menu and the tokens it was drawn with."
+    },
+    "internal/feature/connections/view_profile.go:Summary": {
+      "kind": "execution",
+      "digest": "773da75387d649b22da194f18d00441a7e1b1d518bd19de7c0515d7908539a42",
+      "reason": "Describes a profile without what is typed; pure."
+    },
+    "internal/feature/connections/view_profile.go:profileRows": {
+      "kind": "execution",
+      "digest": "77343f52b627e559c4b0f219e9af96b0944371798f51e650f0153acab8a14b1d",
+      "reason": "Lists the profiles that match the search; pure."
+    },
+    "internal/feature/connections/view_ssh.go:*Engine.Window": {
+      "kind": "execution",
+      "digest": "3a552fc6a37a07fb34a1eb3cbcdec3eb922425efe70a838ad4ff4329ff2e4419",
+      "reason": "Draws the SSH window from the state and the values it is given. What a test found is shown only for the server that is typed."
+    },
+    "internal/feature/connections/view_ssh.go:Window.Order": {
+      "kind": "execution",
+      "digest": "6174ef7a791c5af67df931a16a153f0a0594f8aac3d9916541e462773cb5b346",
+      "reason": "Translates a control into one stable command. Only fields and servers that were drawn are accepted."
     }
   },
   "commands": {
@@ -18140,8 +18830,8 @@
     },
     "connection.configure": {
       "route": "dedicated",
-      "reason": "D2b1端点变化先真实SSH探测再CAS保存，改名可离线；真实前缀/失败/面板草稿归属明确，旧saveConnection删除。 G2b1逐项核对：connection.configure显式关联profile，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：connection.configure准入为foreground，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H7逐项复核：共享连接实际保存仍原探测/原子目录保存及真实事实，UI仅原字段和明确目标。 G2b2b逐项核对：connection.configure直接绑定profile正式路线；可用shared-profile、主要状态catalog、实际结果catalog，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "profile",
+      "reason": "D2b1端点变化先真实SSH探测再CAS保存，改名可离线；真实前缀/失败/面板草稿归属明确，旧saveConnection删除。 G2b1逐项核对：connection.configure显式关联profile，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：connection.configure准入为foreground，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H7逐项复核：共享连接实际保存仍原探测/原子目录保存及真实事实，UI仅原字段和明确目标。 G2b2b逐项核对：connection.configure直接绑定profile正式路线；可用shared-profile、主要状态catalog、实际结果catalog，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The command moved to internal/feature/connections and is registered by its package. Its admission, availability, state, result, parameters and place in the list are the same. Preparation freezes catalog, revision and draft, a new endpoint has to answer first, and the catalog is saved by compare-and-swap.",
+      "handler": "feature:connection.configure",
       "admission": "foreground",
       "undo": "none",
       "availability": "shared-profile",
@@ -18150,8 +18840,8 @@
     },
     "connection.probe": {
       "route": "dedicated",
-      "reason": "D2b1冻结真实端点与原目标，正式required SSH任务只发布connection.probed，不保存连接；取消/迟到归原root。 G2b1逐项核对：connection.probe显式关联profile，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：connection.probe准入为foreground，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H7逐项复核：profile测试与SSH临时探测保持不同稳定命令/状态归属，UI不执行或私存能力结果。 G2b2b逐项核对：connection.probe直接绑定profile正式路线；可用shared-profile、主要状态catalog、实际结果catalog，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "profile",
+      "reason": "D2b1冻结真实端点与原目标，正式required SSH任务只发布connection.probed，不保存连接；取消/迟到归原root。 G2b1逐项核对：connection.probe显式关联profile，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：connection.probe准入为foreground，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H7逐项复核：profile测试与SSH临时探测保持不同稳定命令/状态归属，UI不执行或私存能力结果。 G2b2b逐项核对：connection.probe直接绑定profile正式路线；可用shared-profile、主要状态catalog、实际结果catalog，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The command moved to internal/feature/connections and is registered by its package. Its admission, availability, state, result, parameters and place in the list are the same. Preparation freezes the endpoint and the draft; the answer is reported and noted, and no profile changes.",
+      "handler": "feature:connection.probe",
       "admission": "foreground",
       "undo": "none",
       "availability": "shared-profile",
@@ -18160,8 +18850,8 @@
     },
     "connection.remove": {
       "route": "dedicated",
-      "reason": "D2b1引用/保留配置校验后真实持久删除，归属草稿/检查结果沿同root发布，失败不改原状态。 G2b1逐项核对：connection.remove显式关联profile，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：connection.remove准入为foreground，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H7逐项复核：原refs/reserved可用由Core准备，删除仍处理器重验原目标/Store版本，不靠UI禁用代替验证。 G2b2b逐项核对：connection.remove直接绑定profile正式路线；可用shared-profile、主要状态catalog、实际结果catalog，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "profile",
+      "reason": "D2b1引用/保留配置校验后真实持久删除，归属草稿/检查结果沿同root发布，失败不改原状态。 G2b1逐项核对：connection.remove显式关联profile，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：connection.remove准入为foreground，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H7逐项复核：原refs/reserved可用由Core准备，删除仍处理器重验原目标/Store版本，不靠UI禁用代替验证。 G2b2b逐项核对：connection.remove直接绑定profile正式路线；可用shared-profile、主要状态catalog、实际结果catalog，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The command moved to internal/feature/connections and is registered by its package. Its admission, availability, state, result, parameters and place in the list are the same. The catalog refuses a profile in use or built in, before anything is written.",
+      "handler": "feature:connection.remove",
       "admission": "foreground",
       "undo": "none",
       "availability": "shared-profile",
@@ -18480,8 +19170,8 @@
     },
     "execution.configure": {
       "route": "dedicated",
-      "reason": "D2b1纯目标枚举+冻结Binding，逐个required验证保留实际前缀，全部成功才CAS保存，旧saveExecution/profileExecutors删除。 G2b1逐项核对：execution.configure显式关联profile，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：execution.configure准入为foreground，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H1最终逐项复核：真实成功探测前缀+后续失败记录partial，保留原有实际探测收据；不从任务计数推断。 H7逐项复核：本地/SSH程序与adapter/验证连接由独立控件出意图，Core取已发布草稿进入正式校验保存；真实载荷/部分失败保持。 G2b2b逐项核对：execution.configure直接绑定profile正式路线；可用shared-profile、主要状态catalog、实际结果catalog，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "profile",
+      "reason": "D2b1纯目标枚举+冻结Binding，逐个required验证保留实际前缀，全部成功才CAS保存，旧saveExecution/profileExecutors删除。 G2b1逐项核对：execution.configure显式关联profile，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：execution.configure准入为foreground，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H1最终逐项复核：真实成功探测前缀+后续失败记录partial，保留原有实际探测收据；不从任务计数推断。 H7逐项复核：本地/SSH程序与adapter/验证连接由独立控件出意图，Core取已发布草稿进入正式校验保存；真实载荷/部分失败保持。 G2b2b逐项核对：execution.configure直接绑定profile正式路线；可用shared-profile、主要状态catalog、实际结果catalog，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The command moved to internal/feature/connections and is registered by its package. Its admission, availability, state, result, parameters and place in the list are the same. Every source that uses the profile has to work before the catalog is saved; earlier answers stay in the receipt.",
+      "handler": "feature:execution.configure",
       "admission": "foreground",
       "undo": "none",
       "availability": "shared-profile",
@@ -18490,8 +19180,8 @@
     },
     "execution.remove": {
       "route": "dedicated",
-      "reason": "D2b1引用/默认保护与实际持久/草稿效果，复用原正式内核；不从日志推导成功或Undo。 G2b1逐项核对：execution.remove显式关联profile，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：execution.remove准入为foreground，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H7逐项复核：UI仅固定profile kind/ID/token的删除意图，引用与保留项仍Core重验。 G2b2b逐项核对：execution.remove直接绑定profile正式路线；可用shared-profile、主要状态catalog、实际结果catalog，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "profile",
+      "reason": "D2b1引用/默认保护与实际持久/草稿效果，复用原正式内核；不从日志推导成功或Undo。 G2b1逐项核对：execution.remove显式关联profile，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：execution.remove准入为foreground，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H7逐项复核：UI仅固定profile kind/ID/token的删除意图，引用与保留项仍Core重验。 G2b2b逐项核对：execution.remove直接绑定profile正式路线；可用shared-profile、主要状态catalog、实际结果catalog，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The command moved to internal/feature/connections and is registered by its package. Its admission, availability, state, result, parameters and place in the list are the same. The catalog refuses a profile in use or built in, before anything is written.",
+      "handler": "feature:execution.remove",
       "admission": "foreground",
       "undo": "none",
       "availability": "shared-profile",
@@ -18630,8 +19320,8 @@
     },
     "git.configure": {
       "route": "dedicated",
-      "reason": "D1冻结显式候选验证，保存后git.configured；默认目录实际差异单独事实/失败前缀及同值重试可修复。 G2b1逐项核对：git.configure显式关联execution-configuration，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：git.configure准入为foreground，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 G2b2b逐项核对：git.configure直接绑定execution-configuration正式路线；可用execution-configuration、主要状态execution-configuration、实际结果execution-configuration，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "execution-configuration",
+      "reason": "D1冻结显式候选验证，保存后git.configured；默认目录实际差异单独事实/失败前缀及同值重试可修复。 G2b1逐项核对：git.configure显式关联execution-configuration，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：git.configure准入为foreground，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 G2b2b逐项核对：git.configure直接绑定execution-configuration正式路线；可用execution-configuration、主要状态execution-configuration、实际结果execution-configuration，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The command moved to internal/feature/connections and is registered by its package. Its admission, availability, state, result, parameters and place in the list are the same. The program is verified, then the settings are saved, then the catalog follows, each with its own effect and failure code.",
+      "handler": "feature:git.configure",
       "admission": "foreground",
       "undo": "none",
       "availability": "execution-configuration",
@@ -18640,8 +19330,8 @@
     },
     "git.probe": {
       "route": "dedicated",
-      "reason": "D1正式应用候选验证；真实git.probed才成功，不保存设置/草稿或因面板关闭窃取其它任务。 G2b1逐项核对：git.probe显式关联execution-configuration，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：git.probe准入为foreground，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H6逐项复核：UI只交语义意图；同报告先成功编辑后探测当前已发布草稿，异步绑定/取消/迟到仍原正式合同，恢复不自动重探。 G2b2b逐项核对：git.probe直接绑定execution-configuration正式路线；可用execution-configuration、主要状态execution-configuration、实际结果execution-configuration，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "execution-configuration",
+      "reason": "D1正式应用候选验证；真实git.probed才成功，不保存设置/草稿或因面板关闭窃取其它任务。 G2b1逐项核对：git.probe显式关联execution-configuration，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：git.probe准入为foreground，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H6逐项复核：UI只交语义意图；同报告先成功编辑后探测当前已发布草稿，异步绑定/取消/迟到仍原正式合同，恢复不自动重探。 G2b2b逐项核对：git.probe直接绑定execution-configuration正式路线；可用execution-configuration、主要状态execution-configuration、实际结果execution-configuration，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The command moved to internal/feature/connections and is registered by its package. Its admission, availability, state, result, parameters and place in the list are the same. The answer is reported and noted; settings and catalog stay as they are.",
+      "handler": "feature:git.probe",
       "admission": "foreground",
       "undo": "none",
       "availability": "execution-configuration",
@@ -19209,14 +19899,14 @@
       "result": "auxiliary"
     },
     "repo.ssh.help": {
-      "handler": "auxiliary",
+      "handler": "feature:repo.ssh.help",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "ssh-help",
       "state": "external-output",
       "result": "external-output",
       "route": "dedicated",
-      "reason": "只接受当前 SSH 面板的明确请求。校验原面板会话后向系统交接固定 README 章节，只对已交接的请求发布收据。面板草稿照常保留，恢复不重放。"
+      "reason": "只接受当前 SSH 面板的明确请求。校验原面板会话后向系统交接固定 README 章节，只对已交接的请求发布收据。面板草稿照常保留，恢复不重放。 The command moved to internal/feature/connections and is registered by its package. Its admission, availability, state, result, parameters and place in the list are the same. It freezes the session of the window and hands one fixed address to the system."
     },
     "repo.ssh.open": {
       "route": "dedicated",
@@ -19230,8 +19920,8 @@
     },
     "repo.ssh.probe": {
       "route": "dedicated",
-      "reason": "D1正式应用SSH候选/Binding/会话任务，ssh.probed真实观察，不保存端点或打开仓库；关闭/取消/晚到受原任务围栏。 G2b1逐项核对：repo.ssh.probe显式关联execution-configuration，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：repo.ssh.probe准入为foreground，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H7逐项复核：独立UI真实按钮/同报告编辑前缀使用原SSH正式探测，不发送未声明path；任务Binding/session/代次、失败取消及无端点保存保持。 G2b2b逐项核对：repo.ssh.probe直接绑定execution-configuration正式路线；可用execution-configuration、主要状态execution-configuration、实际结果execution-configuration，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "execution-configuration",
+      "reason": "D1正式应用SSH候选/Binding/会话任务，ssh.probed真实观察，不保存端点或打开仓库；关闭/取消/晚到受原任务围栏。 G2b1逐项核对：repo.ssh.probe显式关联execution-configuration，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：repo.ssh.probe准入为foreground，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H7逐项复核：独立UI真实按钮/同报告编辑前缀使用原SSH正式探测，不发送未声明path；任务Binding/session/代次、失败取消及无端点保存保持。 G2b2b逐项核对：repo.ssh.probe直接绑定execution-configuration正式路线；可用execution-configuration、主要状态execution-configuration、实际结果execution-configuration，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The command moved to internal/feature/connections and is registered by its package. Its admission, availability, state, result, parameters and place in the list are the same. It freezes the window it came from; the answer is reported and noted, and nothing is saved or opened.",
+      "handler": "feature:repo.ssh.probe",
       "admission": "foreground",
       "undo": "none",
       "availability": "execution-configuration",

@@ -69,9 +69,8 @@ func (a *App) coordinateCommittedPanels(e *cmdexec.Execution) {
 	if v == nil || a.commands.active != e {
 		return
 	}
-	a.coordinateSSHOpenCompletion(e)
-	a.retireSharedProfiles(e)
-	a.retireExecutionConfiguration(e)
+	a.coordinateSSHOpening(e)
+	a.connections.Retire(e.Result.RequestID)
 	a.retireVersionFileActivations(e)
 	a.coordinateVersionFilesContext(e)
 	a.coordinateFixedFileRestore(e)

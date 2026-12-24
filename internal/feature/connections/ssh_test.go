@@ -1,0 +1,264 @@
+package connections
+
+import (
+	"errors"
+	"reflect"
+	"strings"
+	"testing"
+
+	"xggit/internal/cmdexec"
+	"xggit/internal/connectionform"
+	"xggit/internal/feature"
+	"xggit/internal/gitread"
+)
+
+func TestConnectingTellsAboutTheServer(t *testing.T) {
+	useFakeSSH(t)
+	h := newHost(t)
+	h.window(true, connectionform.Address{Host: "typed"})
+	e := h.run(t, "repo.ssh.probe", `{"host":"alpha","user":"me","port":"22","adapter":"ssh-native","python":"ignored"}`)
+	if _, slot := h.engine.Slots(); !slot.Busy || h.engine.State.server.found != nil || !h.engine.State.server.fromWindow {
+		t.Error("while it runs", h.engine.State.server)
+	}
+	h.finish(t)
+	expectKinds(t, e, "ssh.probed")
+	effect := effects(e)[0]
+	before, after := ProgramFact.In(effect.Before), ProgramFact.In(effect.After)
+	last := h.engine.State.server
+	if before.Version != "" || !strings.HasPrefix(after.Version, "git version ") || after.Endpoint != last.at.config().ID() || last.found.GitVersion != after.Version || last.at != (server{host: "alpha", user: "me", port: 22, adapter: "ssh-native"}) {
+		t.Error("found", before, after, last)
+	}
+	if target := ProgramFact.In(*e.Result.Target); target.Endpoint != after.Endpoint || target.Version != "" {
+		t.Error("target", target)
+	}
+	if info, ok := h.result.Data.(gitread.Capabilities); !ok || info != *last.found {
+		t.Error("reported", h.result.Data)
+	}
+	h.run(t, "repo.ssh.probe", `{"host":"down"}`)
+	h.finish(t)
+	h.failed(t, "task_failed", false)
+	if _, slot := h.engine.Slots(); slot.Err == "" || h.engine.State.server.found != nil || h.engine.State.server.at.host != "down" {
+		t.Error("a server that does not answer", h.engine.State.server)
+	}
+}
+
+func TestConnectingRefusesWhatItCannotUse(t *testing.T) {
+	h := newHost(t)
+	h.refuses(t, "repo.ssh.probe", `{"host":"a","port":"x"}`, "SSH 端口无效")
+	h.refuses(t, "repo.ssh.probe", `{"host":"-option"}`, "")
+	h.bindError = errDisk
+	h.refuses(t, "repo.ssh.probe", `{"host":"a"}`, errDisk.Error())
+	h.bindError = nil
+	_, slot := h.engine.Slots()
+	slot.Busy = true
+	h.refuses(t, "repo.ssh.probe", `{"host":"a"}`, "")
+	slot.Busy = false
+	v, err := h.prepare("repo.ssh.probe", `{"host":"a"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := h.start(t, "repo.ssh.probe", v)
+	slot.Seq++
+	if err := v.Apply(h, e); err == nil || h.engine.State.server.at.host != "" {
+		t.Error("ran after another test", err)
+	}
+	slot.Seq--
+	h.closing = true
+	if err := v.Apply(h, e); err == nil {
+		t.Error("ran while xggit closes")
+	}
+}
+
+func TestConnectingEndsWithTheWindowItWasFor(t *testing.T) {
+	useFakeSSH(t)
+	for name, c := range map[string]struct {
+		open   bool
+		change func(*fakeHost)
+		ends   bool
+	}{
+		"typing":              {true, func(h *fakeHost) { h.engine.State = h.engine.State.WithForm(Form{Open: true}) }, true},
+		"another window":      {true, func(h *fakeHost) { h.window(true, connectionform.Address{Host: "typed"}) }, true},
+		"nothing":             {true, func(h *fakeHost) {}, false},
+		"typing, from no one": {false, func(h *fakeHost) { h.window(true, connectionform.Address{Host: "other"}) }, false},
+	} {
+		h := newHost(t)
+		h.window(c.open, connectionform.Address{Host: "typed"})
+		e := h.run(t, "repo.ssh.probe", `{"host":"alpha","adapter":"ssh-native"}`)
+		c.change(h)
+		h.engine.Retire("")
+		if _, slot := h.engine.Slots(); slot.Busy == c.ends {
+			t.Error(name, "running", slot.Busy)
+		}
+		h.finish(t)
+		if c.ends {
+			h.failed(t, "superseded", true)
+			expectKinds(t, e)
+		} else {
+			h.failed(t, "", false)
+			expectKinds(t, e, "ssh.probed")
+		}
+		if len(h.engine.running) != 0 {
+			t.Error(name, "is still counted as running")
+		}
+	}
+}
+
+func TestClosingTheWindowEndsOnlyItsOwnTest(t *testing.T) {
+	useFakeSSH(t)
+	h := newHost(t)
+	for _, open := range []bool{true, false} {
+		h.window(open, connectionform.Address{})
+		h.run(t, "repo.ssh.probe", `{"host":"alpha","adapter":"ssh-native"}`)
+		h.engine.StopWindow()
+		if _, slot := h.engine.Slots(); slot.Busy == open {
+			t.Error("window", open, "running", slot.Busy)
+		}
+		h.finish(t)
+	}
+	h.run(t, "repo.ssh.probe", `{"host":"alpha","adapter":"ssh-native"}`)
+	h.engine.Stop()
+	if _, slot := h.engine.Slots(); slot.Busy {
+		t.Error("runs on after the end")
+	}
+}
+
+func TestGuideOpensForTheWindowThatAsked(t *testing.T) {
+	h := newHost(t)
+	opened := ""
+	h.browser = func(url string) error { opened = url; return nil }
+	h.refuses(t, "repo.ssh.help", `{}`, "请先打开 SSH 仓库窗口")
+	h.window(true, connectionform.Address{})
+	e := h.run(t, "repo.ssh.help", `{}`)
+	expectKinds(t, e, "ssh.help.opened")
+	if opened != guideURL {
+		t.Error(opened)
+	}
+	if panel := feature.PanelFact.In(effects(e)[0].After); panel.Panel != "ssh" || !panel.Visible || panel.Session != h.engine.State.Session() {
+		t.Error(panel)
+	}
+	v, err := h.prepare("repo.ssh.help", `{}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	try := func() error { return v.Apply(h, h.start(t, "repo.ssh.help", v)) }
+	opened, h.browser = "", nil
+	if err := try(); err == nil {
+		t.Error("opened without a browser")
+	}
+	h.browser = func(string) error { return errors.New("no browser") }
+	if err := try(); err == nil || !strings.Contains(err.Error(), "no browser") {
+		t.Error(err)
+	}
+	h.browser = func(url string) error { opened = url; return nil }
+	h.window(true, connectionform.Address{})
+	if err := try(); err == nil || opened != "" {
+		t.Error("opened for an earlier window", err)
+	}
+	v, _ = h.prepare("repo.ssh.help", `{}`)
+	h.closing = true
+	if err := try(); err == nil || opened != "" {
+		t.Error("opened while xggit closes", err)
+	}
+}
+
+func TestOpenedServerIsRememberedOnce(t *testing.T) {
+	h := newHost(t)
+	alpha := gitread.SSHConfig{Host: "alpha", Git: "git"}
+	changes, install, err := Remember(h, alpha)
+	if err != nil || len(changes) != 1 || len(h.settings.servers) != 0 {
+		t.Fatal(changes, err, h.settings.servers)
+	}
+	before, after := ServerFact.In(changes[0].Before), ServerFact.In(changes[0].After)
+	if changes[0].Kind != "ssh.connection.saved" || *before == *after {
+		t.Error("receipt", before, after)
+	}
+	install()
+	if !sameServers(h.settings.servers, map[string]gitread.SSHConfig{alpha.ID(): alpha}) {
+		t.Error(h.settings.servers)
+	}
+	if changes, install, err = Remember(h, alpha); changes != nil || install != nil || err != nil || h.settings.writes != 1 {
+		t.Error("saved what is saved", changes, err)
+	}
+	old := h.settings.servers
+	h.settings.refuses = errDisk
+	if changes, _, err = Remember(h, gitread.SSHConfig{Host: "beta"}); err == nil || changes != nil || !reflect.DeepEqual(old, h.settings.servers) || len(old) != 1 {
+		t.Error("changed the servers in use", changes, err)
+	}
+	var hosts []string
+	for _, cfg := range Known(map[string]gitread.SSHConfig{"b": {Host: "b"}, "a": {Host: "a"}, "c": {Host: "c"}}) {
+		hosts = append(hosts, cfg.Host)
+	}
+	if strings.Join(hosts, "") != "abc" {
+		t.Error("order", hosts)
+	}
+}
+
+func TestStateChangesOnlyCopies(t *testing.T) {
+	window := SavedWindow{SSH: Form{Open: true, Address: connectionform.Address{Host: "h", User: "u", Port: "1", Path: "/p", Git: "g", Python: "py", Adapter: "ssh-helper"}}}
+	s := Restore(window)
+	if s.Save() != window || !s.Open() || s.Session() != 0 {
+		t.Error("saved", s.Save())
+	}
+	before := s
+	_ = s.WithWindow(Form{}, 4)
+	_ = s.WithForm(Form{})
+	_ = s.WithOpening(5)
+	_ = s.trying("probe", "x").tried(gitread.Executor{Executable: "x"}, "x").checked(&Check{Kind: Connection}).connecting(gitread.SSHConfig{Host: "x"}, true)
+	if !reflect.DeepEqual(s, before) {
+		t.Error("changed in place")
+	}
+	if v := s.WithWindow(Form{Open: true}, 4); v.Session() != 4 || v.Form() != (Form{Open: true}) {
+		t.Error(v.Session(), v.Form())
+	}
+	if s.WithOpening(5).Opening() != 5 {
+		t.Error("opening")
+	}
+	checked := s.checked(&Check{Version: "1"})
+	checked.Check().Version = "changed by a caller"
+	if checked.Check().Version != "1" || s.Check() != nil {
+		t.Error("the check was handed out")
+	}
+	// Restoring a window leaves alone what this run has found.
+	h := newHost(t)
+	h.engine.State = h.engine.State.WithWindow(Form{}, 7).tried(gitread.Executor{Executable: "x"}, "x")
+	h.engine.Restore(window)
+	if h.engine.State.Save() != window || h.engine.State.Session() != 7 || !h.engine.Program("x").Verified || len(h.work) != 0 {
+		t.Error("restored", h.engine.State)
+	}
+}
+
+func TestFormOfTheWindow(t *testing.T) {
+	if f := (State{}).Prepared(); f != (Form{Open: true, Address: connectionform.Address{Adapter: "ssh-native", Git: "git", Python: "python3"}}) {
+		t.Error("first", f)
+	}
+	kept := Form{Address: connectionform.Address{Host: "h", Git: "/g", Python: "/p"}}
+	if f := (State{}).WithForm(kept).Prepared(); f.Adapter != "" || f.Git != "/g" || f.Python != "/p" || !f.Open {
+		t.Error("changed what was typed", f)
+	}
+	fields := []cmdexec.FormField{{Name: "host", Value: "h"}, {Name: "path", Value: "/r"}, {Name: "user", Value: "u"}, {Name: "port", Value: "2"}, {Name: "git", Value: "g"}, {Name: "python", Value: "p"}, {Name: "adapter", Value: "ssh-helper"}}
+	want := Form{Address: connectionform.Address{Host: "h", Path: "/r", User: "u", Port: "2", Git: "g", Python: "p", Adapter: "ssh-helper"}}
+	if f, err := (Form{}).With(fields); err != nil || f != want {
+		t.Error(f, err)
+	}
+	for _, field := range []cmdexec.FormField{{Name: "open", Value: "true"}, {Name: "adapter", Value: "telnet"}} {
+		if _, err := want.With([]cmdexec.FormField{field}); err == nil {
+			t.Error("accepted", field)
+		}
+	}
+}
+
+func TestTestOfAServerRunsWithItsConfiguration(t *testing.T) {
+	h := newHost(t)
+	v, err := h.prepare("repo.ssh.probe", `{"host":"alpha","git":"/g","adapter":"ssh-native"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := v.Start(h)
+	if err != nil || s.Binding.Executor().SSH != (gitread.SSHConfig{Host: "alpha", Git: "/g", Adapter: "ssh-native"}) {
+		t.Error(s.Binding.Executor(), err)
+	}
+	s.Release()
+	if c := v.(*connecting); c.binding != nil || c.config != (gitread.SSHConfig{}) {
+		t.Error("kept", c.binding, c.config)
+	}
+}

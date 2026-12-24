@@ -25,9 +25,12 @@ catalog_activation_commands.go catalog split
 catalog_closing_snapshot.go catalog split
 catalog_closure_commands.go catalog split
 catalog_commands.go catalog split
+catalog_host.go catalog split
 catalog_model.go catalog split
 catalog_panel_commands.go catalog split
 catalog_persistence.go catalog split
+catalog_profiles.go catalog split
+catalog_projection.go catalog split
 catalog_reload_commands.go catalog split
 catalog_restore.go catalog split
 catalog_source_commands.go catalog split
@@ -98,8 +101,8 @@ comparison_endpoints.go compare split
 comparison_history.go compare split
 comparison_history_projection.go compare split
 comparison_inspection.go compare split
-connection_host.go connections split
-connection_projection.go connections split
+connection_host.go connections mount
+connections_pages.go connections coordination
 content.go body split
 content_commands.go body split
 copy_targets.go page split
@@ -118,7 +121,6 @@ directory_read_execution.go files split
 directory_tree.go files split
 draft_commands.go app split
 execution_binding.go kernel split
-execution_configuration_commands.go connections split
 export.go export split
 export_commands.go export split
 export_prepared.go export split
@@ -145,7 +147,6 @@ filetree_host.go files split
 filetree_projection.go files split
 filetree_reading.go files split
 fixed_file_commands.go body split
-git_settings.go settings split
 graph_spacing_commands.go history split
 graph_viewport.go history split
 history_background.go history split
@@ -255,9 +256,6 @@ panel_coordination.go app coordination
 panel_open_commands.go app split
 path_hints.go text split
 presentation.go text split
-profile_commands.go connections split
-profile_display.go connections split
-profile_model.go connections split
 query_failure.go history split
 read_lifecycle.go page split
 reader_commands.go body split
@@ -304,11 +302,11 @@ search_read_result.go search split
 search_reading.go search split
 search_records.go search split
 session.go workspace split
+settings_apply.go settings split
 settings_draft_commands.go settings split
 settings_host.go settings split
 settings_numbers.go settings split
 settings_projection.go settings split
-shared_profile_commands.go connections split
 shell_header_host.go app mount
 shell_host.go app mount
 shell_notices.go app mount
@@ -319,9 +317,6 @@ sidebar_commands.go sidebar split
 sidebar_order.go sidebar split
 sidebar_reference_read.go sidebar split
 source_navigation.go catalog split
-ssh_help.go connections split
-ssh_open.go connections split
-ssh_open_completion.go connections split
 tab_layout.go page split
 tag_host.go tag mount
 tag_pages.go tag coordination

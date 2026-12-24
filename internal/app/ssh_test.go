@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"xggit/internal/cmdexec"
+	"xggit/internal/connectionform"
+	"xggit/internal/feature/connections"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
 )
@@ -40,11 +42,17 @@ func appSSHFixture(t *testing.T) (*App, string, func(string) cmdexec.Result) {
 	os.WriteFile(filepath.Join(repo, "notes.txt"), []byte("ssh fixture\n"), 0600)
 	run("add", ".")
 	run("commit", "-m", "SSH fixture")
-	bin := filepath.Join(root, "bin")
+	useFakeSSH(t)
+	return a, repo, wait
+}
+
+// useFakeSSH puts an ssh on PATH that runs its command on this computer.
+func useFakeSSH(t *testing.T) {
+	t.Helper()
+	bin := filepath.Join(t.TempDir(), "bin")
 	os.Mkdir(bin, 0700)
 	os.WriteFile(filepath.Join(bin, "ssh"), []byte("#!/bin/sh\nfor last do :; done\nexec /bin/sh -c \"$last\"\n"), 0700)
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	return a, repo, wait
 }
 func TestSSHCommandsSeparateEndpointIdentityAndPreserveDrafts(t *testing.T) {
 	a, repo, wait := appSSHFixture(t)
@@ -79,7 +87,9 @@ func TestSSHCommandsSeparateEndpointIdentityAndPreserveDrafts(t *testing.T) {
 		}
 	}
 	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
-	a.ssh = sshOpenState{Open: true, Host: "unsent-host", Path: "/unsent/path", Git: "/custom/git", Python: "python3"}
+	editSSH(a, func(f *connections.Form) {
+		*f = connections.Form{Open: true, Address: connectionform.Address{Host: "unsent-host", Path: "/unsent/path", Git: "/custom/git", Python: "python3"}}
+	})
 	data, err := a.workspaceSnapshot()
 	if err != nil {
 		t.Fatal(err)
@@ -88,7 +98,7 @@ func TestSSHCommandsSeparateEndpointIdentityAndPreserveDrafts(t *testing.T) {
 	json.Unmarshal(data, &saved)
 	b := &App{prefs: a.prefs, resume: &workspaceRuntime{panels: &saved.Panels}}
 	b.restorePanels()
-	if !b.ssh.Open || b.ssh.Path != "/unsent/path" || b.openJob.Busy || b.sshProbe.Busy || len(b.prefs.SSHProfiles) != 2 {
+	if !sshForm(b).Open || sshForm(b).Path != "/unsent/path" || b.openJob.Busy || sshTask(b).Busy || len(b.prefs.SSHProfiles) != 2 {
 		t.Fatal("SSH draft replayed or lost")
 	}
 	if b.UIState().Drafts.SSH.Host != "unsent-host" {
@@ -97,9 +107,9 @@ func TestSSHCommandsSeparateEndpointIdentityAndPreserveDrafts(t *testing.T) {
 }
 func TestSSHDialogDismissDoesNotOpenOrSaveConnection(t *testing.T) {
 	a, repo, wait := appSSHFixture(t)
-	a.ssh.Open = true
+	showSSH(a, true)
 	result := a.ExecuteUICommand(a.pageCommandRequest("repo.ssh.open", string(cmdexec.EncodeArgs(cmdexec.Args{Host: "host-a", Path: repo}))))
-	a.ssh.Open = false
+	showSSH(a, false)
 	if done := wait(result.RequestID); done.Status != "canceled" || a.sessions.Len() != 0 || len(a.prefs.SSHProfiles) != 0 {
 		t.Fatal(done, a.sessions.Len())
 	}
@@ -142,13 +152,13 @@ func TestSSHUnavailableRefreshKeepsEndpoint(t *testing.T) {
 func TestSSHProbeDoesNotSaveEndpointAndDismissalCancels(t *testing.T) {
 	a, _, wait := appSSHFixture(t)
 	result := a.ExecuteUICommand(a.pageCommandRequest("repo.ssh.probe", `{"host":"host-a"}`))
-	if done := wait(result.RequestID); done.Status != "completed" || a.sshProbeInfo == nil || len(a.prefs.SSHProfiles) != 0 {
+	if done := wait(result.RequestID); done.Status != "completed" || testedServer(a) == nil || len(a.prefs.SSHProfiles) != 0 {
 		t.Fatal(done)
 	}
-	a.ssh.Open = true
+	showSSH(a, true)
 	result = a.ExecuteUICommand(a.pageCommandRequest("repo.ssh.probe", `{"host":"host-a"}`))
-	a.ssh.Open = false
-	if done := wait(result.RequestID); done.Status != "canceled" || a.sshProbeInfo != nil {
+	showSSH(a, false)
+	if done := wait(result.RequestID); done.Status != "canceled" || testedServer(a) != nil {
 		t.Fatal(done)
 	}
 }

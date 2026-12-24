@@ -73,11 +73,11 @@ func TestProgressiveBranchHistoryRetainsLiveSelectionAndReading(t *testing.T) {
 	}
 	// In the native startup path the first open can finish with the default
 	// executor before its independent version probe is installed.
-	a.verifyStartupGit()
-	for a.git.job.Busy {
+	a.connections.VerifyStartup(a.connectionsHost())
+	for gitTask(a).Busy {
 		next()
 	}
-	if a.git.active == nil || p.historyIndex.Binding().Executor() == *a.git.active {
+	if !gitProgram(a).Verified || p.historyIndex.Binding().Executor() == gitProgram(a).Active {
 		t.Fatal("startup verification did not complete the executor descriptor")
 	}
 	loaded := summaryInput()

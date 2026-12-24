@@ -1,9 +1,10 @@
 package app
 
 import (
-	"github.com/egoist/mygo/ui"
 	"strings"
 	"testing"
+
+	"github.com/egoist/mygo/ui"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/workspacenav"
@@ -50,11 +51,11 @@ func TestSSHOpenCompletionRealSSHRequestedWorktreeAndOriginalClose(t *testing.T)
 	for a.openJob.Busy {
 		commandRecordCallback(t, queue)()
 	}
-	if !a.ssh.Open || owner.repo.Path != workA || !owner.workJob.Busy {
-		t.Fatal("old ready remote worktree closed target dialog", a.ssh.Open, owner.repo.Path)
+	if !sshForm(a).Open || owner.repo.Path != workA || !owner.workJob.Busy {
+		t.Fatal("old ready remote worktree closed target dialog", sshForm(a).Open, owner.repo.Path)
 	}
 	result = wait(id)
-	if result.Status != "completed" || a.ssh.Open || a.current() != owner || owner.repo.Path != workB || len(presentationFacts(result, "repository.worktree.applied")) != 1 || len(presentationFacts(result, "panel.closed")) != 1 {
+	if result.Status != "completed" || sshForm(a).Open || a.current() != owner || owner.repo.Path != workB || len(presentationFacts(result, "repository.worktree.applied")) != 1 || len(presentationFacts(result, "panel.closed")) != 1 {
 		t.Fatal("target remote worktree completion did not coordinate original closure", result.Status, result.Error)
 	}
 	t.Log("real OpenSSH/native Git, private cloned worktree A→B, actual SDK open button, delayed target application and same-root closure verified; source fixture Git is only read")

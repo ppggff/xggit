@@ -44,7 +44,7 @@ type auxiliaryIntent struct {
 func auxiliaryOf(e *cmdexec.Execution) *auxiliaryIntent { return cmdexec.ValueOf[auxiliaryIntent](e) }
 
 func auxiliaryCommand(id string) bool {
-	if id == "notification.history" || id == "ui.mark.set" || id == "ui.mark.clear" || id == "repo.ssh.help" {
+	if id == "notification.history" || id == "ui.mark.set" || id == "ui.mark.clear" {
 		return true
 	}
 	return titlebarSettingsCommand(id) || catalogClosureCommand(id) || catalogPanelCommand(id) || versionFilesStateCommand(id) || themeEditCommand(id) || panelOpenCommand(id) || id == "commands.output" || id == "automation.configure" || id == "automation.report" || id == "commands.sequence.cancel" || id == "message.open" || id == "commands.form" || id == "panel.close" || definitionCommand(id) || commandLibraryCommand(id) || navigatorInputCommand(id) || draftCommand(id) || operationControlCommand(id)
@@ -89,13 +89,10 @@ func (a *App) panelAux(panel string) (*feature.PanelSummary, error) {
 		v.Mode = a.managementSection
 		v.Key = a.settingsDraftKey(a.settingsDraft, a.numberDrafts)
 		v.SettingsSession = a.settingsSession
-		if a.git.mode == "settings" {
-			v.ProbeGeneration = a.git.job.Seq
-			v.ProbeRunning = a.git.job.Busy
-		}
+		v.ProbeGeneration, v.ProbeRunning = a.connections.SettingsProbe()
 	case "ssh":
-		v.Visible, v.Session = a.ssh.Open, a.sshDialogSession
-		v.Key = cmdkernel.Key(a.ssh)
+		s := a.connections.State
+		v.Visible, v.Session, v.Key = s.Open(), s.Session(), cmdkernel.Key(s.Form())
 	case "message":
 		v.Visible, v.Session = a.messageOpen, a.messageSession
 		v.Selected, v.Key = a.messageCommit.OID, a.commitMessageState().Key
@@ -126,9 +123,6 @@ func (a *App) resolveAuxiliary(id string, args cmdexec.Args) (*auxiliaryIntent, 
 	}
 	if a.closing {
 		return nil, fmt.Errorf("应用正在关闭")
-	}
-	if id == "repo.ssh.help" {
-		return a.resolveSSHHelp()
 	}
 	if titlebarSettingsCommand(id) {
 		return a.resolveTitlebarSettings(id, args)
@@ -251,7 +245,7 @@ func (a *App) resolveAuxiliary(id string, args cmdexec.Args) (*auxiliaryIntent, 
 		}
 		if args.Panel == "ssh" && before.Visible {
 			after.Session++
-			closed := a.ssh
+			closed := a.connections.State.Form()
 			closed.Open = false
 			after.Key = cmdkernel.Key(closed)
 		}
@@ -273,13 +267,12 @@ func (a *App) resolveAuxiliary(id string, args cmdexec.Args) (*auxiliaryIntent, 
 				a.commands.panel.panelSession = after.Session
 				a.commands.panel.open = false
 			case "ssh":
-				a.stopSSHDialogJobs()
-				a.ssh.Open = false
-				a.sshDialogSession = after.Session
+				a.stopSSHWindow()
+				form := a.connections.State.Form()
+				form.Open = false
+				a.connections.State = a.connections.State.WithWindow(form, after.Session)
 			case "settings":
-				if a.git.mode == "settings" && a.git.job.Busy {
-					a.git.job.Stop()
-				}
+				a.connections.StopSettings()
 				a.settings = false
 				a.settingsSession = after.SettingsSession
 			case "message":
@@ -431,9 +424,6 @@ func (a *App) applyAuxiliary(e *cmdexec.Execution) error {
 	}
 	if !e.Kernel.Running() {
 		return fmt.Errorf("命令已结束")
-	}
-	if e.Result.CommandID == "repo.ssh.help" {
-		return a.applySSHHelp(e)
 	}
 	if v := auxiliaryOf(e).titlebar; v != nil {
 		return a.applyTitlebarSettings(e, v)

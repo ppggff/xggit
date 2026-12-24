@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 	"xggit/internal/durablefile"
+	"xggit/internal/feature/connections"
 	"xggit/internal/feature/logs"
 	"xggit/internal/feature/tag"
 	"xggit/internal/gitread"
@@ -91,8 +92,8 @@ type savedPanels struct {
 	Catalog                    catalogPanelState
 	ThemeEditor                themeEditorState
 	ThemeEditorX, ThemeEditorY float32
-	SSH                        sshOpenState
-	Commands                   savedCommandPanel
+	connections.SavedWindow
+	Commands savedCommandPanel
 	logs.Saved
 	Updates                                                          bool
 	Numbers                                                          map[string]*viewstate.NumberInput
@@ -222,7 +223,7 @@ func (a *App) workspaceSnapshot() ([]byte, error) {
 	v.SourceReadings = a.catalog.readings
 	v.omitLegacyPageLayouts()
 	v.Notifications = a.notices.history
-	v.Panels = savedPanels{Activity: a.activity.open, VersionFiles: a.snapshotVersionFiles(), ThemeEditor: a.themeEditor, ThemeEditorX: a.themeReadingValue().X, ThemeEditorY: a.themeReadingValue().Y, SSH: a.ssh, Commands: a.snapshotCommandPanel(), ActionResult: a.actionView.result, Saved: a.logs.Save(), Updates: a.updates.State.Open(), Numbers: cloneNumberDrafts(a.numberDrafts), SettingsCategory: a.settingsCategory, SettingsX: a.settingsReadingValue().X, SettingsY: a.settingsReadingValue().Y, MessageX: a.messageReadingValue().X, MessageY: a.messageReadingValue().Y, ActionsList: a.operationsReadingValue().Position, PathInput: a.pathInput, NavigatorQuery: n.query, NavigatorCategory: n.category, NavigatorSelection: n.selectedID, Palette: a.palette, Settings: a.settings, Operations: a.actionView.open, Message: a.messageOpen, SettingsDraft: a.settingsDraft, AutoLimitText: a.settingsDraft.autoLimitText, ActionFilter: a.actionView.filter, ActionExpanded: a.actionView.expanded, ActionRepoOnly: a.actionView.repoOnly, MessageCommit: a.messageCommit}
+	v.Panels = savedPanels{Activity: a.activity.open, VersionFiles: a.snapshotVersionFiles(), ThemeEditor: a.themeEditor, ThemeEditorX: a.themeReadingValue().X, ThemeEditorY: a.themeReadingValue().Y, SavedWindow: a.connections.State.Save(), Commands: a.snapshotCommandPanel(), ActionResult: a.actionView.result, Saved: a.logs.Save(), Updates: a.updates.State.Open(), Numbers: cloneNumberDrafts(a.numberDrafts), SettingsCategory: a.settingsCategory, SettingsX: a.settingsReadingValue().X, SettingsY: a.settingsReadingValue().Y, MessageX: a.messageReadingValue().X, MessageY: a.messageReadingValue().Y, ActionsList: a.operationsReadingValue().Position, PathInput: a.pathInput, NavigatorQuery: n.query, NavigatorCategory: n.category, NavigatorSelection: n.selectedID, Palette: a.palette, Settings: a.settings, Operations: a.actionView.open, Message: a.messageOpen, SettingsDraft: a.settingsDraft, AutoLimitText: a.settingsDraft.autoLimitText, ActionFilter: a.actionView.filter, ActionExpanded: a.actionView.expanded, ActionRepoOnly: a.actionView.repoOnly, MessageCommit: a.messageCommit}
 	if a.resume.restoreFocus != "" {
 		v.Focus = a.resume.restoreFocus
 	}
@@ -365,7 +366,7 @@ func (a *App) restorePanels() {
 		session := a.navigator.inputSession
 		w.navigatorSession = &session
 	}
-	a.ssh = v.SSH
+	a.connections.Restore(v.SavedWindow)
 	a.installCatalogPanelSnapshot(v.Catalog)
 	a.themeInputSession++
 	a.themeEditor = v.ThemeEditor

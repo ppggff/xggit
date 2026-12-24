@@ -70,7 +70,6 @@ const (
 	handleHistorySearch                   commandHandler = "history-search"
 	handleHistorySelection                commandHandler = "history-selection"
 	handleLocation                        commandHandler = "location"
-	handleProfile                         commandHandler = "profile"
 	handleReadLifecycle                   commandHandler = "read-lifecycle"
 	handleReader                          commandHandler = "reader"
 	handleRepositoryPreferences           commandHandler = "repository-preferences"

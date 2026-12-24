@@ -2,7 +2,6 @@ package app
 
 import (
 	"encoding/json"
-	"github.com/egoist/mygo/ui"
 	"os"
 	"reflect"
 	"slices"
@@ -11,6 +10,8 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/settingsui"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestSettingsProjectionCoversDeclaredFieldsWithoutAliasingDraft(t *testing.T) {
@@ -117,8 +118,8 @@ func TestSettingsSameReportProbesTheAcceptedEditPrefix(t *testing.T) {
 	}
 	id := a.commands.order[len(a.commands.order)-1]
 	result := wait(id)
-	if result.Status != "completed" || a.git.candidate != wrapper || a.git.probe == nil || a.git.probe.Executable != wrapper || a.settingsDraft.GitExecutable != wrapper || a.prefs.GitExecutable != "" {
-		t.Fatal("probe lost accepted draft or applied settings", result.Status, result.Error, a.git.candidate)
+	if result.Status != "completed" || gitProgram(a).Candidate != wrapper || gitProgram(a).Probe == nil || gitProgram(a).Probe.Executable != wrapper || a.settingsDraft.GitExecutable != wrapper || a.prefs.GitExecutable != "" {
+		t.Fatal("probe lost accepted draft or applied settings", result.Status, result.Error, gitProgram(a).Candidate)
 	}
 }
 func TestSettingsNumericReadingIsInstalledAfterTheBusinessDraft(t *testing.T) {
@@ -174,7 +175,7 @@ func TestSettingsNativeSaveAndFailurePreserveDraftAndRestart(t *testing.T) {
 				}
 				b := &App{}
 				b.load()
-				if b.prefs.Font != "native saved font" || len(b.commands.order) != 0 || b.git.job.Busy {
+				if b.prefs.Font != "native saved font" || len(b.commands.order) != 0 || gitTask(b).Busy {
 					t.Fatal("restart lost value or replayed operation")
 				}
 			}
@@ -212,7 +213,7 @@ func TestSettingsNativeScrollSnapshotAndRestoreRejectOldComponent(t *testing.T) 
 		t.Fatal("old native state replaced restored coordinates")
 	}
 	_ = ui.NewTester(b.settingsView, 520, 700)
-	if b.settingsDraft.Font != "pending scroll draft" || b.prefs.Font == b.settingsDraft.Font || len(b.commands.order) != 0 || b.git.job.Busy {
+	if b.settingsDraft.Font != "pending scroll draft" || b.prefs.Font == b.settingsDraft.Font || len(b.commands.order) != 0 || gitTask(b).Busy {
 		t.Fatal("restore replayed or applied draft")
 	}
 }

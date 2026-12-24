@@ -70,7 +70,7 @@ func (h *fakeHost) Worker(e *cmdexec.Execution, slot *cmdexec.Slot) func(feature
 	}
 }
 
-func (h *fakeHost) Background(slot *cmdexec.Slot, do func(context.Context) (func(), error)) {
+func (h *fakeHost) Background(_ string, slot *cmdexec.Slot, do func(context.Context) (func(), error)) {
 	ctx, latest := h.begin(slot)
 	h.work = append(h.work, func() func() {
 		publish, _ := do(ctx)
@@ -119,6 +119,7 @@ func (a answer) Fail(code, message string) {
 	a.h.result.Error = &cmdkernel.Error{Code: code, Message: message}
 }
 func (a answer) FailContent(code, message string) { a.Fail(code, message) }
+func (a answer) FailWork(code, message string)    { a.Fail(code, message) }
 func (a answer) Cancel(code, message string)      { a.Fail(code, message) }
 
 // offer prepares a command of the feature as the application does.

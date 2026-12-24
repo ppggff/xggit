@@ -6,9 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestAuxiliaryMutatingDefinitionsHavePersistentActionKinds(t *testing.T) {
@@ -152,11 +153,11 @@ func TestAuxiliarySettingsCloseCancelsPendingApplyAndRejectsLateCallback(t *test
 		t.Fatal(r)
 	}
 	callback := <-queue
-	generation := a.git.job.Seq
+	generation := gitTask(a).Seq
 	session := a.settingsSession
 	closed := auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "settings"})
 	fs := presentationFacts(closed, "panel.closed")
-	if a.settings || a.git.job.Busy || a.git.job.Seq != generation+1 || a.settingsSession != session+1 || len(fs) != 1 || feature.PanelFact.In(fs[0].After).ProbeRunning {
+	if a.settings || gitTask(a).Busy || gitTask(a).Seq != generation+1 || a.settingsSession != session+1 || len(fs) != 1 || feature.PanelFact.In(fs[0].After).ProbeRunning {
 		t.Fatal("close didn't cancel probe", closed)
 	}
 	installSettingsViewFixture(a)
@@ -187,7 +188,7 @@ func TestAuxiliarySettingsSessionFenceAndUnrelatedProbe(t *testing.T) {
 				a.settingsDraft.FontSize = 19
 			} else {
 				auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "settings"})
-				if !a.git.job.Busy {
+				if !gitTask(a).Busy {
 					t.Fatal("unrelated probe was canceled")
 				}
 			}
@@ -197,7 +198,7 @@ func TestAuxiliarySettingsSessionFenceAndUnrelatedProbe(t *testing.T) {
 				if done.Status != "canceled" || a.prefs.FontSize != 13 || a.prefs.GitExecutable != "" || a.settingsDraft.FontSize != 19 {
 					t.Fatal("session fence failed", done)
 				}
-			} else if done.Status != "completed" || a.git.probe == nil {
+			} else if done.Status != "completed" || gitProgram(a).Probe == nil {
 				t.Fatal("unrelated probe lost", done)
 			}
 		})

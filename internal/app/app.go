@@ -27,6 +27,7 @@ import (
 	"xggit/internal/durablefile"
 	"xggit/internal/feature/about"
 	"xggit/internal/feature/avatars"
+	"xggit/internal/feature/connections"
 	"xggit/internal/feature/external"
 	"xggit/internal/feature/logs"
 	"xggit/internal/feature/restart"
@@ -181,14 +182,7 @@ type App struct {
 	catalog                                          catalogRuntime
 	keyboard                                         keyboardRuntime
 	sshTransport                                     *gitread.SSHTransport
-	sshDialogJob                                     uint64
-	sshDialogSession                                 uint64
-	sshProbeFromDialog                               bool
-	sshProbe                                         cmdexec.Slot
-	sshProbeInfo                                     *gitread.Capabilities
-	sshProbeFor                                      gitread.SSHConfig
-	ssh                                              sshOpenState
-	git                                              gitExecutionState
+	connections                                      connections.Engine
 	taskExecutor                                     *gitread.Executor
 	uiPost                                           func(func()) // Optional UI-thread queue for isolated command integration tests.
 	commands                                         uiCommandRuntime
@@ -968,8 +962,7 @@ func Run(paths []string) error {
 			a.comparisonHistoryRead.job.Stop()
 			a.logs.Stop()
 			a.updates.Stop()
-			a.git.job.Stop()
-			a.sshProbe.Stop()
+			a.connections.Stop()
 			a.catalog.job.Stop()
 			for _, s := range a.sessions.All() {
 				s.stop()
@@ -1004,7 +997,7 @@ func Run(paths []string) error {
 			mygo.App.Quit()
 		})
 
-		a.verifyStartupGit()
+		a.connections.VerifyStartup(a.connectionsHost())
 		a.nextOpen()
 
 	})
@@ -1054,8 +1047,8 @@ func (a *App) openConfigured(e *cmdexec.Execution, path string, endpoint *gitrea
 		expectedIdentity = c.Entries[ref.EntryID].Sources[ref.SourceID].CanonicalIdentity
 		archived = c.Entries[ref.EntryID].Archived
 	}
-	dialogOpen := a.ssh.Open && endpoint != nil
-	dialogSession := a.sshDialogSession
+	dialogOpen := a.connections.State.Open() && endpoint != nil
+	dialogSession := a.connections.State.Session()
 	foreground := a.current()
 	var foregroundPage *page
 	if foreground != nil {
@@ -1102,7 +1095,7 @@ func (a *App) openConfigured(e *cmdexec.Execution, path string, endpoint *gitrea
 	failure := func(err error) (func(), error) {
 		if dialogOpen {
 			return func() {
-				if a.sshResultCanceled(dialogOpen, dialogSession) {
+				if a.sshWindowGone(dialogOpen, dialogSession) {
 					return
 				}
 				if saved != nil {
@@ -1119,7 +1112,7 @@ func (a *App) openConfigured(e *cmdexec.Execution, path string, endpoint *gitrea
 	if endpoint != nil {
 		executor.SSH = *endpoint
 	}
-	completion := a.prepareSSHOpenCompletion(e, path, executor.SSH, dialogOpen, dialogSession)
+	completion := a.beginSSHOpening(e, path, executor.SSH, dialogOpen, dialogSession)
 	a.taskWithExecutor(&a.openJob, path, "open-repository", &executor, func(ctx context.Context) (func(), error) {
 		if archived {
 			return nil, fmt.Errorf("请先恢复已归档条目")
@@ -1130,7 +1123,7 @@ func (a *App) openConfigured(e *cmdexec.Execution, path string, endpoint *gitrea
 		}
 		r, refs, ws, st := prepared.Repo, prepared.Refs, prepared.Worktrees, prepared.Stashes
 		return func() {
-			if a.sshResultCanceled(dialogOpen, dialogSession) {
+			if a.sshWindowGone(dialogOpen, dialogSession) {
 				return
 			}
 			if ref, ok := a.catalogLookup(path); ok {
@@ -1159,7 +1152,7 @@ func (a *App) openConfigured(e *cmdexec.Execution, path string, endpoint *gitrea
 			if completion != nil {
 				completion.repository = r.Identity()
 				completion.location = r.Location()
-				completion.cfg = cleanSSHConnection(r.Endpoint)
+				completion.config = connections.Plain(r.Endpoint)
 			}
 
 			a.syncCatalog(r, path)
@@ -1256,7 +1249,7 @@ func (a *App) openConfigured(e *cmdexec.Execution, path string, endpoint *gitrea
 		completion.generation = a.openJob.Seq
 	}
 	if dialogOpen {
-		a.sshDialogJob = a.openJob.Seq
+		a.connections.State = a.connections.State.WithOpening(a.openJob.Seq)
 	}
 }
 func (a *App) rememberRepo(path string) {

@@ -6,6 +6,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/repocatalog"
 )
 
@@ -31,7 +32,7 @@ func catalogClosureCommand(id string) bool {
 	}
 	return false
 }
-func (a *App) catalogClosureDisabled() string { return a.sharedProfileDisabled() }
+func (a *App) catalogClosureDisabled() string { return a.catalogChangeDisabled() }
 func (a *App) catalogClosureTargets(id string, ref repocatalog.Reference) []*session {
 	if id == "catalog.restore" {
 		return nil
@@ -46,13 +47,13 @@ func (a *App) catalogClosureTargets(id string, ref repocatalog.Reference) []*ses
 	return out
 }
 func catalogClosureTarget(c repocatalog.Catalog, ref repocatalog.Reference, id, phase string) cmdkernel.Target {
-	fact := catalogExecutionFact(c)
+	fact := feature.DescribeCatalog(c)
 	entry := c.Entries[ref.EntryID]
 	source := entry.Sources[ref.SourceID]
 	fact.EntryID, fact.SourceID, fact.Archived = ref.EntryID, ref.SourceID, entry.Archived
 	fact.EntryName, fact.EntryGroup, fact.EntryFavorite, fact.ExecutionProfileID = entry.Name, entry.Group, entry.Favorite, source.ExecutionID
 	lifecycle := lifecycleSummary{Operation: id, Phase: phase, SourceID: ref.SourceID, Repository: source.CanonicalIdentity, Location: catalogSourceLocation(c, source)}
-	return cmdkernel.Target{Facts: cmdkernel.Facts{catalogFact.Of(&fact), lifecycleFact.Of(&lifecycle)}}
+	return cmdkernel.Target{Facts: cmdkernel.Facts{feature.CatalogFact.Of(&fact), lifecycleFact.Of(&lifecycle)}}
 }
 func (a *App) resolveCatalogClosure(id string, args cmdexec.Args) (*auxiliaryIntent, error) {
 	if !catalogClosureCommand(id) {

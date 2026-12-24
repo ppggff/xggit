@@ -29,11 +29,9 @@ const (
 	availableVersionFiles   feature.AvailabilityID = "version-files"
 	availableContent        feature.AvailabilityID = "content"
 	availableCatalogClosure feature.AvailabilityID = "catalog-closure"
-	availableSharedProfile  feature.AvailabilityID = "shared-profile"
 	availableCatalogPanel   feature.AvailabilityID = "catalog-panel"
 	availableCatalog        feature.AvailabilityID = "catalog-write"
 	availableCatalogEdit    feature.AvailabilityID = "catalog-edit"
-	availableExecution      feature.AvailabilityID = "execution-configuration"
 	availableThemeFile      feature.AvailabilityID = "theme-file"
 	availableThemeEdit      feature.AvailabilityID = "theme-edit"
 	availableThemeDraft     feature.AvailabilityID = "theme-draft"
@@ -48,7 +46,6 @@ const (
 	availableHistoryInput   feature.AvailabilityID = "history-input"
 	availableSettingsOpen   feature.AvailabilityID = "settings-open"
 	availableSSHOpen        feature.AvailabilityID = "ssh-open"
-	availableSSHHelp        feature.AvailabilityID = "ssh-help"
 	availableHistoryFold    feature.AvailabilityID = "history-fold"
 	availableHistoryLoad    feature.AvailabilityID = "history-load"
 	availableComparisonSwap feature.AvailabilityID = "comparison-swap"
@@ -133,13 +130,7 @@ func buildCommandAvailabilityProfiles() map[feature.AvailabilityID]availabilityP
 	profiles := map[feature.AvailabilityID]availabilityProfile{
 		availableUserSequence: terminal(func(a availabilityContext, d commandDefinition) string { return a.sequenceDisabled(d.ID) }),
 		availableBase:         base(),
-		availableSSHHelp: base(availabilityCheck(func(a availabilityContext, _ commandDefinition) string {
-			if !a.ssh.Open {
-				return "请先打开 SSH 仓库窗口"
-			}
-			return ""
-		})),
-		availableObservation: {rules: []availabilityRule{availabilityFinish(func(availabilityContext, commandDefinition) string { return "" })}},
+		availableObservation:  {rules: []availabilityRule{availabilityFinish(func(availabilityContext, commandDefinition) string { return "" })}},
 		availableOutput: {rules: []availabilityRule{availabilityCheck(func(a availabilityContext, _ commandDefinition) string {
 			if !a.commands.panel.outputLimited {
 				return "当前结果无需展开"
@@ -149,11 +140,9 @@ func buildCommandAvailabilityProfiles() map[feature.AvailabilityID]availabilityP
 		availableVersionFiles:   {rules: []availabilityRule{availabilityCheck(availableVersionFileTarget), closing, owner, window}},
 		availableContent:        {rules: []availabilityRule{closing, availabilityCheck(func(a availabilityContext, _ commandDefinition) string { return a.contentCommandDisabled() }), owner, window}},
 		availableCatalogClosure: terminal(func(a availabilityContext, _ commandDefinition) string { return a.catalogClosureDisabled() }),
-		availableSharedProfile:  terminal(func(a availabilityContext, _ commandDefinition) string { return a.sharedProfileDisabled() }),
 		availableCatalogPanel:   terminal(func(a availabilityContext, d commandDefinition) string { return a.catalogPanelDisabled(d.ID) }),
 		availableCatalog:        {rules: []availabilityRule{closing, availabilityCheck(availableCatalogWrite), owner, window}},
 		availableCatalogEdit:    {rules: []availabilityRule{closing, availabilityCheck(availableCatalogWrite), owner}},
-		availableExecution:      terminal(func(a availabilityContext, d commandDefinition) string { return a.executionConfigurationDisabled(d.ID) }),
 		availableThemeFile:      terminal(func(a availabilityContext, d commandDefinition) string { return a.themeFileDisabled(d.ID) }),
 		availableThemeEdit:      terminal(func(a availabilityContext, d commandDefinition) string { return a.themeEditDisabled(d.ID) }),
 		availableThemeDraft: base(availabilityCheck(func(a availabilityContext, _ commandDefinition) string {
@@ -227,7 +216,7 @@ func buildCommandAvailabilityProfiles() map[feature.AvailabilityID]availabilityP
 			return ""
 		})),
 		availableSettingsOpen: base(availabilityCheck(func(a availabilityContext, _ commandDefinition) string {
-			if a.git.job.Busy {
+			if a.connections.VerifiesProgram() {
 				return "请等待 Git 探测结束，或先取消"
 			}
 			return ""
@@ -318,6 +307,10 @@ func buildCommandAvailabilityProfiles() map[feature.AvailabilityID]availabilityP
 		for _, rule := range f.rules {
 			if _, exists := profiles[rule.id]; exists {
 				panic("duplicate availability rules: " + string(rule.id))
+			}
+			if rule.windowless {
+				profiles[rule.id] = availabilityProfile{rules: []availabilityRule{closing, owner, availabilityCheck(rule.unavailable)}}
+				continue
 			}
 			profiles[rule.id] = base(availabilityCheck(rule.unavailable))
 		}

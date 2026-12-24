@@ -198,7 +198,7 @@ func appHostValueMember(rel, fn, member string) bool {
 		"history_command_port.go":        {"item.Children"},
 		"sidebar_command_port.go":        {"item.Children"},
 		"shell_header_host.go":           {"v.Menu"},
-		"connection_projection.go":       {"connectionview.Menu"},
+		"catalog_projection.go":          {"connectionview.Menu", "b.Menu"},
 		"settings_projection.go":         {"settingsview.Menu"},
 		"navigation_projection.go":       {"v.Menu", "value.Menu", "row.Menu"},
 		"command_definition_drafts.go":   {"d.Shortcut", "spec.Definition.Shortcut", "e.record.Shortcut"},
@@ -209,7 +209,8 @@ func appHostValueMember(rel, fn, member string) bool {
 		"command_projection.go":          {"lib.Shortcut"},
 		"keyboard_command_port.go":       {"keyboardview.Shortcut"},
 
-		"internal/feature/avatars/settings.go": {"settingsview.Menu"},
+		"internal/feature/avatars/settings.go":         {"settingsview.Menu"},
+		"internal/feature/connections/view_profile.go": {"connectionview.Menu", "b.Menu"},
 	}
 	if slices.Contains(fields[file], member) {
 		return true

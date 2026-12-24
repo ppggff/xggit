@@ -7,6 +7,8 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
+	"xggit/internal/feature/connections"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
 )
@@ -16,29 +18,26 @@ func TestExecutionConfigurationActualFactsAndDetachedProjection(t *testing.T) {
 	_, wait := gitSettingQueue(t, a)
 	value := appGitWrapper(t)
 	r := a.ExecuteUICommand(a.pageExportRequest("git.configure", cmdexec.Args{Executable: cmdexec.Text(value)}))
-	if r.Status != "accepted" || r.Target == nil || executionConfigurationFact.In(*r.Target) == nil || r.Target.Owner != (cmdkernel.Owner{}) {
+	if r.Status != "accepted" || r.Target == nil || connections.ProgramFact.In(*r.Target) == nil || r.Target.Owner != (cmdkernel.Owner{}) {
 		t.Fatal("missing application target", r.Status)
 	}
 	r = wait(r.RequestID)
 	if r.Status != "completed" || len(presentationFacts(r, "git.probed")) != 1 || len(presentationFacts(r, "git.configured")) != 1 || a.prefs.GitExecutable != value {
 		t.Fatal("configuration lacks actual probe and saved prefix", r.Status)
 	}
-	f := executionConfigurationFact.In(presentationFacts(r, "git.configured")[0].After)
+	f := connections.ProgramFact.In(presentationFacts(r, "git.configured")[0].After)
 	if f.Configured != value || f.Path != value || f.Version == "" || f.AppliedKey == "" {
 		t.Fatal("wrong configuration fact", f)
 	}
-	projection := a.gitUIState()
+	projection := a.connections.Program(a.prefs.GitExecutable)
 	projection.Probe.Version = "external mutation"
-	if a.git.probe.Version == projection.Probe.Version {
+	if gitProgram(a).Probe.Version == projection.Probe.Version {
 		t.Fatal("probe pointer leaked into UI")
 	}
 	f.Configured = "external mutation"
 	again, _ := a.UICommandResult(r.RequestID)
-	if executionConfigurationFact.In(presentationFacts(again, "git.configured")[0].After).Configured != value {
+	if connections.ProgramFact.In(presentationFacts(again, "git.configured")[0].After).Configured != value {
 		t.Fatal("receipt target aliases caller")
-	}
-	if configurationOf(a.commands.executions[r.RequestID]).binding != nil {
-		t.Fatal("terminal retained binding")
 	}
 }
 func TestExecutionConfigurationSaveFailureRetainsRealProbePrefix(t *testing.T) {
@@ -52,7 +51,7 @@ func TestExecutionConfigurationSaveFailureRetainsRealProbePrefix(t *testing.T) {
 	}
 	fn()
 	r = wait(r.RequestID)
-	if r.Status != "failed" || r.Error.Code != "settings_save_failed" || a.prefs.GitExecutable != "" || a.git.active != nil || a.git.probe == nil || a.git.probe.Executable != value || len(presentationFacts(r, "git.probed")) != 1 || len(presentationFacts(r, "git.configured")) != 0 {
+	if r.Status != "failed" || r.Error.Code != "settings_save_failed" || a.prefs.GitExecutable != "" || gitProgram(a).Verified || gitProgram(a).Probe == nil || gitProgram(a).Probe.Executable != value || len(presentationFacts(r, "git.probed")) != 1 || len(presentationFacts(r, "git.configured")) != 0 {
 		t.Fatal("failed save confused verification with application", r.Status, r.Error)
 	}
 	record := retainedCommandRecord(t, a, r.ActionID)
@@ -73,7 +72,7 @@ func TestExecutionConfigurationSettingsSessionABACancelsOldApply(t *testing.T) {
 	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
 	fn()
 	r = wait(r.RequestID)
-	if r.Status != "canceled" || a.git.probe != nil || a.git.active != nil || len(r.Receipts) != 0 || a.settingsDraft.Font != original {
+	if r.Status != "canceled" || gitProgram(a).Probe != nil || gitProgram(a).Verified || len(r.Receipts) != 0 || a.settingsDraft.Font != original {
 		t.Fatal("ABA result installed after a newer settings intent", r.Status)
 	}
 }
@@ -83,7 +82,7 @@ func TestExecutionConfigurationUnchangedGitAppliesSettingsWithoutTask(t *testing
 	a.settingsDraft.Font = "formal saved font"
 	a.uiPost = nil
 	r := a.ExecuteUICommand(a.pageExportRequest("settings.apply", cmdexec.Args{}))
-	if r.Status != "completed" || a.settings || a.prefs.Font != "formal saved font" || a.git.job.Busy || len(r.Tasks) != 0 || len(presentationFacts(r, "settings.applied")) != 1 || len(presentationFacts(r, "settings.closed")) != 1 || len(presentationFacts(r, "git.probed")) != 0 {
+	if r.Status != "completed" || a.settings || a.prefs.Font != "formal saved font" || gitTask(a).Busy || len(r.Tasks) != 0 || len(presentationFacts(r, "settings.applied")) != 1 || len(presentationFacts(r, "settings.closed")) != 1 || len(presentationFacts(r, "git.probed")) != 0 {
 		t.Fatal("synchronous settings bypassed formal publication", r.Status, r.Error)
 	}
 	b := &App{}
@@ -106,13 +105,13 @@ func TestExecutionConfigurationMergesUnrelatedNavigationDuringProbe(t *testing.T
 	}
 }
 func TestExecutionConfigurationFactCloneAndEquality(t *testing.T) {
-	f := executionConfigurationSummary{Configured: "old", Candidate: "candidate", Version: "git version fixture", SettingsSession: 9}
-	x := cmdkernel.Target{Facts: cmdkernel.Facts{executionConfigurationFact.Of(&f)}}
+	f := connections.ProgramSummary{Configured: "old", Candidate: "candidate", Version: "git version fixture", SettingsSession: 9}
+	x := cmdkernel.Target{Facts: cmdkernel.Facts{connections.ProgramFact.Of(&f)}}
 	y := x.Clone()
-	if !x.Equal(y) || executionConfigurationFact.In(y) == executionConfigurationFact.In(x) {
+	if !x.Equal(y) || connections.ProgramFact.In(y) == connections.ProgramFact.In(x) {
 		t.Fatal("configuration clone not independent")
 	}
-	executionConfigurationFact.In(y).SettingsSession++
+	connections.ProgramFact.In(y).SettingsSession++
 	if x.Equal(y) {
 		t.Fatal("configuration session missing from equality")
 	}
@@ -120,14 +119,17 @@ func TestExecutionConfigurationFactCloneAndEquality(t *testing.T) {
 func TestExecutionConfigurationStartupIsNotRestoredUserCommand(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	queue, _ := gitSettingQueue(t, a)
-	a.verifyStartupGit()
+	a.connections.VerifyStartup(a.connectionsHost())
+	if gitTask(a).Operation != "verify-startup-git" {
+		t.Fatal("the logs cannot name the check", gitTask(a).Operation)
+	}
 	(<-queue)()
-	if a.git.active == nil || len(a.commands.executions) != 0 || len(a.actions.Snapshot()) != 0 {
+	if !gitProgram(a).Verified || len(a.commands.executions) != 0 || len(a.actions.Snapshot()) != 0 {
 		t.Fatal("startup verification replayed a user command")
 	}
-	copied := a.gitUIState()
+	copied := a.connections.Program(a.prefs.GitExecutable)
 	copied.Probe = &gitread.Executor{Version: "replacement"}
-	if a.git.probe.Version == copied.Probe.Version {
+	if gitProgram(a).Probe.Version == copied.Probe.Version {
 		t.Fatal("startup query leaked state")
 	}
 }
@@ -188,7 +190,7 @@ func TestExecutionConfigurationPublishesOnlyActualDefaultCatalogChange(t *testin
 	r = wait(r.RequestID)
 	facts := presentationFacts(r, "catalog.execution.synced")
 	after := a.catalog.store.Snapshot()
-	if r.Status != "completed" || len(facts) != 1 || catalogFact.In(facts[0].Before).Revision != before.Revision || catalogFact.In(facts[0].After).Revision != after.Revision || catalogFact.In(facts[0].After).ApplicationGit != value || after.Revision != before.Revision+1 {
+	if r.Status != "completed" || len(facts) != 1 || feature.CatalogFact.In(facts[0].Before).Revision != before.Revision || feature.CatalogFact.In(facts[0].After).Revision != after.Revision || feature.CatalogFact.In(facts[0].After).ApplicationGit != value || after.Revision != before.Revision+1 {
 		t.Fatal("actual default profile write missing", r.Status, r.Error)
 	}
 	if len(after.Entries) != len(before.Entries) || len(after.Connections) != len(before.Connections) {
@@ -201,14 +203,14 @@ func TestExecutionConfigurationSyncSettingsPreservesActualProbeCandidate(t *test
 	value := appGitWrapper(t)
 	r := a.ExecuteUICommand(a.pageExportRequest("git.probe", cmdexec.Args{Executable: cmdexec.Text(value)}))
 	r = wait(r.RequestID)
-	if r.Status != "completed" || a.git.candidate != value || a.prefs.GitExecutable != "" {
+	if r.Status != "completed" || gitProgram(a).Candidate != value || a.prefs.GitExecutable != "" {
 		t.Fatal("probe fixture failed")
 	}
 	installSettingsViewFixture(a)
 	a.settingsDraft.Font = "new font"
 	r = a.ExecuteUICommand(a.pageExportRequest("settings.apply", cmdexec.Args{}))
 	facts := presentationFacts(r, "settings.applied")
-	if r.Status != "completed" || len(facts) != 1 || *executionConfigurationFact.In(facts[0].After) != a.executionConfigurationFact() || a.git.candidate != value {
+	if r.Status != "completed" || len(facts) != 1 || *connections.ProgramFact.In(facts[0].After) != connections.Describe(a.connectionsHost()) || gitProgram(a).Candidate != value {
 		t.Fatal("synchronous fact differs from actual probe candidate", r.Status)
 	}
 }
@@ -236,7 +238,7 @@ func TestExecutionConfigurationIndependentProbeUsesCurrentPanelObservation(t *te
 	fn()
 	r = wait(r.RequestID)
 	facts := presentationFacts(r, "git.probed")
-	if r.Status != "completed" || len(facts) != 1 || *executionConfigurationFact.In(facts[0].After) != a.executionConfigurationFact() {
+	if r.Status != "completed" || len(facts) != 1 || *connections.ProgramFact.In(facts[0].After) != connections.Describe(a.connectionsHost()) {
 		t.Fatal("unbound panel state was frozen into actual probe fact", r.Status)
 	}
 }

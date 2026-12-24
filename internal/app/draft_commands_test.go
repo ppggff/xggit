@@ -7,11 +7,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/repocatalog"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestDraftThemeRawTextValidPreviewAndAtomicRejection(t *testing.T) {
@@ -109,7 +110,7 @@ func TestDraftCatalogOwnerTransitionsDetachAndRejectedCandidate(t *testing.T) {
 	if d.Connection != "" || d.Execution != "" || d.Adapter != "local" || d.Port != "2e" {
 		t.Fatal("source transition not atomic/raw fields cleared", d)
 	}
-	if cmdkernel.Key(a.catalog.store.Snapshot()) != catalogKey || cmdkernel.Key(a.prefs) != prefsKey || a.catalog.job.Busy || a.openJob.Busy || a.sshProbe.Busy {
+	if cmdkernel.Key(a.catalog.store.Snapshot()) != catalogKey || cmdkernel.Key(a.prefs) != prefsKey || a.catalog.job.Busy || a.openJob.Busy || sshTask(a).Busy {
 		t.Fatal("draft committed or probed")
 	}
 }
@@ -173,7 +174,7 @@ func TestDraftAllFormsRecoveryNoReplayOrSavedSettings(t *testing.T) {
 	b := &App{prefs: a.prefs, resume: &workspaceRuntime{panels: &w.Panels}}
 	b.catalog.store = a.catalog.store
 	b.restorePanels()
-	if !reflect.DeepEqual(b.themeEditor, a.themeEditor) || b.ssh != a.ssh || b.pathInput != a.pathInput || !reflect.DeepEqual(b.catalogPanelSnapshot(), a.catalogPanelSnapshot()) || len(b.commands.executions) != 0 || b.openJob.Busy || b.sshProbe.Busy || b.catalog.job.Busy {
+	if !reflect.DeepEqual(b.themeEditor, a.themeEditor) || sshForm(b) != sshForm(a) || b.pathInput != a.pathInput || !reflect.DeepEqual(b.catalogPanelSnapshot(), a.catalogPanelSnapshot()) || len(b.commands.executions) != 0 || b.openJob.Busy || sshTask(b).Busy || b.catalog.job.Busy {
 		t.Fatal("raw drafts not restored or commands replayed")
 	}
 	for panel, old := range state.DraftForms {
@@ -185,34 +186,34 @@ func TestDraftAllFormsRecoveryNoReplayOrSavedSettings(t *testing.T) {
 		t.Fatal("draft wrote settings", err)
 	}
 	for _, raw := range []string{`{"target":"ssh","fields":[{"name":"port","value":"first"},{"name":"bogus","value":"bad"}]}`, `{"target":"ssh","fields":[{"name":"port","value":null}]}`, `{"target":"ssh","fields":[{"name":"adapter","value":"bad"}]}`} {
-		before := b.ssh
+		before := sshForm(b)
 		r := b.ExecuteUICommand(b.pageCommandRequest("repo.draft", raw))
-		if r.Status != "rejected" || b.ssh != before {
+		if r.Status != "rejected" || sshForm(b) != before {
 			t.Fatal("bad SSH batch changed draft", r)
 		}
 	}
 }
 
 func TestDraftSSHCloseOwnsJobsAndRejectsLateSession(t *testing.T) {
-	a, _, _ := operationFixture(t)
+	a, _, _ := appSSHFixture(t)
+	holdProbe(t, a) // there is no window yet
 	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Args{})
-	session := a.sshDialogSession
+	session := a.connections.State.Session()
 	a.openJob = cmdexec.Slot{Busy: true, Seq: 5}
-	a.sshDialogJob = 4 // another open replaced the dialog's job
-	a.sshProbe = cmdexec.Slot{Busy: true, Seq: 9}
-	a.sshProbeFromDialog = false
+	a.connections.State = a.connections.State.WithOpening(4) // another open replaced the dialog's job
 	auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "ssh"})
-	if !a.openJob.Busy || !a.sshProbe.Busy || a.ssh.Open {
+	if !a.openJob.Busy || !sshTask(a).Busy || sshForm(a).Open {
 		t.Fatal("closed unrelated job")
 	}
 	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Args{})
-	if !a.sshResultCanceled(true, session) || a.sshResultCanceled(false, session) {
+	if !a.sshWindowGone(true, session) || a.sshWindowGone(false, session) {
 		t.Fatal("reopened session accepted old result")
 	}
-	a.sshDialogJob = a.openJob.Seq
-	a.sshProbeFromDialog = true
+	a.connections.State = a.connections.State.WithOpening(a.openJob.Seq)
+	sshTask(a).Stop()
+	holdProbe(t, a)
 	auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "ssh"})
-	if a.openJob.Busy || a.sshProbe.Busy {
+	if a.openJob.Busy || sshTask(a).Busy {
 		t.Fatal("owned jobs not stopped")
 	}
 }
@@ -235,7 +236,7 @@ func TestDraftSSHDismissReopenPendingOpenAndProbe(t *testing.T) {
 			if done := wait(r.RequestID); done.Status != "canceled" {
 				t.Fatal(done)
 			}
-			if a.sessions.Len() != 0 || len(a.prefs.SSHProfiles) != 0 || a.sshProbeInfo != nil {
+			if a.sessions.Len() != 0 || len(a.prefs.SSHProfiles) != 0 || testedServer(a) != nil {
 				t.Fatal("late result applied after reopen")
 			}
 		})
@@ -312,12 +313,12 @@ func TestDraftWidgetsUseCommandsAndKeepNativeInputIdentity(t *testing.T) {
 	tt = newTester(a.sshOpenView, 900, 850)
 	clickInput(tt, "ssh/port")
 	tt.Type("2e")
-	if a.ssh.Port != "2e" {
-		t.Fatal(a.ssh.Port)
+	if sshForm(a).Port != "2e" {
+		t.Fatal(sshForm(a).Port)
 	}
 	assertCommand("repo.draft")
 	tt.Key(0, ui.KeyEscape)
-	if a.ssh.Open {
+	if sshForm(a).Open {
 		t.Fatal("Escape did not close")
 	}
 	assertCommand("panel.close")

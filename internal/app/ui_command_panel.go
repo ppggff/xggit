@@ -165,14 +165,15 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 	if s := a.current(); s != nil && s.current() != nil {
 		p.values["context"] = a.pageDiffContext(s.current())
 	}
-	p.values["host"] = a.ssh.Host
-	p.values["user"] = a.ssh.User
-	p.values["port"] = a.ssh.Port
-	p.values["git"] = a.ssh.Git
-	p.values["python"] = a.ssh.Python
-	p.values["adapter"] = a.ssh.Adapter
+	server := a.connections.State.Form()
+	p.values["host"] = server.Host
+	p.values["user"] = server.User
+	p.values["port"] = server.Port
+	p.values["git"] = server.Git
+	p.values["python"] = server.Python
+	p.values["adapter"] = server.Adapter
 	if id == "repo.ssh.open" {
-		p.values["path"] = a.ssh.Path
+		p.values["path"] = server.Path
 	}
 	if strings.HasPrefix(id, "catalog.") {
 		p.values["kind"] = "local-git"

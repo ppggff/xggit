@@ -9,11 +9,12 @@ import (
 	"path/filepath"
 	"syscall"
 
-	"github.com/egoist/mygo"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/themeedit"
+
+	"github.com/egoist/mygo"
 )
 
 type themeImportIntent struct {
@@ -37,7 +38,7 @@ func (a *App) themeFileDisabled(id string) string {
 	if a.chooseJob.Busy || a.exportJob.Busy {
 		return "请等待文件对话框结束"
 	}
-	if id == "theme.import" && a.git.mode == "settings" && a.git.job.Busy {
+	if id == "theme.import" && a.connections.VerifiesSettings() {
 		return "请等待设置探测完成"
 	}
 	return ""

@@ -60,6 +60,10 @@ const (
 type Rule[H Host] struct {
 	ID          AvailabilityID
 	Unavailable func(H, Question) string // the reason, or ""
+	// Windowless commands may end with their request although they are Async.
+	// The application then does not ask for a window; the rule says when one is
+	// needed.
+	Windowless bool
 }
 
 // Question asks about one command. Arguments is the JSON object entered so far,

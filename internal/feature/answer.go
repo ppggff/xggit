@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"xggit/internal/cmdkernel"
+	"xggit/internal/gitread"
 )
 
 // Answer writes what a command has done into its receipt and result. The
@@ -22,6 +23,9 @@ type Answer interface {
 	Fail(code, message string)
 	// FailContent also marks the work itself as one whose content is missing.
 	FailContent(code, message string)
+	// FailWork also marks the work itself as failed, after it has returned: what
+	// it found could not be used.
+	FailWork(code, message string)
 	// Cancel ends the command because what it was for has gone.
 	Cancel(code, message string)
 }
@@ -32,6 +36,7 @@ type Work struct {
 	// Settles keeps the result of work that was canceled, because what it did
 	// cannot be taken back.
 	Settles bool
+	Binding *gitread.Binding // what it runs Git with, if it does
 	Do      func(context.Context) (publish func(Answer), err error)
 }
 

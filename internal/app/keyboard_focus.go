@@ -45,7 +45,7 @@ func (a *App) workspacePanelOpen() bool {
 }
 
 func (a *App) otherWorkspacePanelOpen() bool {
-	return a.commands.library.open || a.versionFiles.Open || a.themeEditor.Open || a.ssh.Open || a.actionView.open || a.logs.State.Shown() || a.updates.State.Open() || a.about.state.Open() || a.messageOpen || a.repoBrowser.open || a.chooseJob.Busy
+	return a.commands.library.open || a.versionFiles.Open || a.themeEditor.Open || a.connections.State.Open() || a.actionView.open || a.logs.State.Shown() || a.updates.State.Open() || a.about.state.Open() || a.messageOpen || a.repoBrowser.open || a.chooseJob.Busy
 }
 func pageFocusKey(p *page, name string) string { return "page/" + p.id + "/" + name }
 func (a *App) workspaceFocusKey(target string) (string, error) {

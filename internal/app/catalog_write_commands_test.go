@@ -11,13 +11,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/repocatalog"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestCatalogWritePreparationMetadataIsOfflineAndPreservesOmittedFields(t *testing.T) {
@@ -415,7 +417,7 @@ func TestCatalogWriteCoreMetadataPersistsRealFieldsAndPreservesForeignRawDraft(t
 	}
 	after := a.catalog.store.Snapshot()
 	snapshot := e.Kernel.Snapshot()
-	if snapshot.Status != "completed" || after.Revision != before.Revision+1 || after.Entries[ref.EntryID].Group != "New saved group" || after.Entries[ref.EntryID].Name != before.Entries[ref.EntryID].Name || s != a.current() || a.catalog.panel.Drafts[ref.SourceID].Name != "keep unsubmitted name" || len(snapshot.Receipts) != 1 || snapshot.Receipts[0].Effects[0].Kind != "catalog.entry.configured" || catalogFact.In(snapshot.Receipts[0].Effects[0].After).EntryGroup != "New saved group" {
+	if snapshot.Status != "completed" || after.Revision != before.Revision+1 || after.Entries[ref.EntryID].Group != "New saved group" || after.Entries[ref.EntryID].Name != before.Entries[ref.EntryID].Name || s != a.current() || a.catalog.panel.Drafts[ref.SourceID].Name != "keep unsubmitted name" || len(snapshot.Receipts) != 1 || snapshot.Receipts[0].Effects[0].Kind != "catalog.entry.configured" || feature.CatalogFact.In(snapshot.Receipts[0].Effects[0].After).EntryGroup != "New saved group" {
 		t.Fatal("metadata core invented success or discarded omitted/raw fields")
 	}
 	if v.catalogWrite != nil || plan.store != nil || len(plan.before.Entries) != 0 || plan.validationBinding != nil {

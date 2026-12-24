@@ -88,7 +88,7 @@ func (a *App) resolveCatalogSource(id string, args cmdexec.Args) (*catalogSource
 	if !catalogSourceCommand(id) {
 		return nil, fmt.Errorf("未知来源命令")
 	}
-	if reason := a.sharedProfileDisabled(); reason != "" {
+	if reason := a.catalogChangeDisabled(); reason != "" {
 		return nil, fmt.Errorf("%s", reason)
 	}
 	if a.win == nil && a.uiPost == nil {

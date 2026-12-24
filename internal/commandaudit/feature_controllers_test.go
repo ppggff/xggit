@@ -21,7 +21,15 @@ func loadControllers(t *testing.T, sources map[string]string) []*appsource.Packa
 	results := map[string]string{
 		"Engine.Manager": "*selfupdate.Manager", "Store.CaptureMaintenance": "MaintenanceScope", "Store.CaptureExport": "ExportSnapshot", "MaintenanceScope.Prepare": "*MaintenanceLease",
 	}
-	files := map[string]string{"go.mod": "module xggit\n\ngo 1.27\n", "internal/feature/logs/open.go": "package logs\nfunc OpenLinked() {}\nfunc CloseConsole() {}\n"}
+	files := map[string]string{"go.mod": "module xggit\n\ngo 1.27\n"}
+	for name := range openings {
+		dot := strings.LastIndex(name, ".")
+		file := strings.TrimPrefix(name[:dot], "xggit/") + "/open.go"
+		if files[file] == "" {
+			files[file] = "package " + filepath.Base(name[:dot]) + "\n"
+		}
+		files[file] += "func " + name[dot+1:] + "() {}\n"
+	}
 	maps.Copy(files, sources)
 	for name, rule := range controllerRules {
 		dot := strings.LastIndex(name, ".")
@@ -224,6 +232,42 @@ func prepareClean(a *App) { a.store.CaptureMaintenance() }
 	for _, name := range []string{"cleaning", "handoff", "*handoff.take", "*cleaning.commit", "prepareClean"} {
 		if strings.Contains(issues, "clean.go:"+name+"\n") {
 			t.Error("refused", name, issues)
+		}
+	}
+}
+
+func TestConnectionsKeepTheirTestsAndTheirWindow(t *testing.T) {
+	issues := judgeControllers(t, "internal/app/connections_pages.go", `package app
+import "xggit/internal/feature/connections"
+type App struct { connections connections.Engine; ssh connections.State }
+type connectionsHost struct { a *App }
+type otherHost struct { a *App }
+func (h connectionsHost) Connections() *connections.Engine { return &h.a.connections }
+func (h otherHost) Connections() *connections.Engine { return &h.a.connections }
+func (a *App) stopSSHWindow() { a.connections.StopWindow() }
+func (a *App) rememberSSHServer() { connections.Remember() }
+`, []string{
+		`a.connections.StopWindow()`,
+		`a.connections.Stop()`,
+		`a.connections.Restore()`,
+		`a.connections.Retire()`,
+		`a.connections.Window()`,
+		`a.connections.Unlisted()`,
+		`a.connections = b.connections`,
+		`f := a.connections.StopSettings; f()`,
+		`connectionsHost{a}.Connections().ForgetProgram()`,
+		`a.ssh.WithWindow()`,
+		`f := a.ssh.WithForm; f()`,
+		`a.ssh.Unlisted()`,
+		`connections.ApplySettings()`,
+		`save := connections.Remember; save()`,
+	}, []string{
+		`a.connections.Program(); a.connections.Slots()`,
+		`a.ssh.Form(); a.ssh.Open(); a.ssh.Executor()`,
+	})
+	for name, refused := range map[string]bool{"otherHost.Connections": true, "connectionsHost.Connections": false, "*App.stopSSHWindow": false, "*App.rememberSSHServer": false} {
+		if strings.Contains(issues, "connections_pages.go:"+name+"\n") != refused {
+			t.Error(name, issues)
 		}
 	}
 }

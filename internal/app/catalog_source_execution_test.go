@@ -11,6 +11,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/connections"
 	"xggit/internal/repocatalog"
 )
 
@@ -78,7 +79,9 @@ func TestCatalogSourcePublicReloadKeepsConcreteSearchContextContract(t *testing.
 func TestCatalogSourceFormKeepsAppliedSourceAndIgnoresOtherDraftDefaults(t *testing.T) {
 	a, p, ref, _ := catalogActivationFixture(t)
 	p.currentPath = "unrelated-file.txt"
-	a.ssh.Host, a.ssh.Port, a.ssh.Git = "unsubmitted SSH host", "invalid-port", "invalid draft git"
+	editSSH(a, func(f *connections.Form) {
+		f.Host, f.Port, f.Git = "unsubmitted SSH host", "invalid-port", "invalid draft git"
+	})
 	raw := a.initialCatalogDraft(ref.SourceID)
 	raw.Name = "unsubmitted catalog name"
 	a.catalog.panel.Drafts = map[string]*catalogDraft{ref.SourceID: &raw}

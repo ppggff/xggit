@@ -126,7 +126,7 @@ func (a *App) collectNavigatorSources(mode navigatorCommitScope) ([]navCandidate
 				}
 			}
 			if !isOpen {
-				add(navCandidate{Kind: "repo", Title: catalogName(e), Detail: location + " · " + e.Group, Target: location, Star: e.Favorite, Recent: e.LastOpened > 0, Rank: 90 - i})
+				add(navCandidate{Kind: "repo", Title: e.Label(), Detail: location + " · " + e.Group, Target: location, Star: e.Favorite, Recent: e.LastOpened > 0, Rank: 90 - i})
 			}
 		}
 	} else {

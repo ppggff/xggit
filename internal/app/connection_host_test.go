@@ -3,7 +3,6 @@ package app
 import (
 	"errors"
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"path/filepath"
 	"testing"
 	"xggit/internal/cmdexec"
@@ -11,6 +10,8 @@ import (
 	"xggit/internal/connectionview"
 	"xggit/internal/repocatalog"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestConnectionReferenceMenuUsesOneSemanticRoot(t *testing.T) {
@@ -26,7 +27,7 @@ func TestConnectionReferenceMenuUsesOneSemanticRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 	roots := len(a.commands.order)
-	label := catalogName(catalog.Entries[entry]) + " · " + catalogSourceDisplay(catalog, catalog.Entries[entry].Sources[source])
+	label := catalogName(catalog.Entries[entry]) + " · " + catalog.SourceDisplay(catalog.Entries[entry].Sources[source])
 	if err := tt.ChooseMenuItem(label); err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +43,7 @@ func TestConnectionSSHProbeUsesPublishedEditAndKeepsDraftUnapplied(t *testing.T)
 	a, _, wait := appSSHFixture(t)
 	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Args{})
 	var frame connectionFrame
-	_ = ui.NewTester(func(c *ui.Context) { frame = a.connectionProjection(c, "ssh") }, 700, 600)
+	_ = ui.NewTester(func(c *ui.Context) { frame = a.sshFrame(c) }, 700, 600)
 	v := frame.model.Values()
 	report := connectionui.Report{Actions: []connectionui.Action{
 		{Kind: connectionview.EditField, Source: "button", Scene: v.Scene, PanelToken: v.PanelToken, DraftToken: v.DraftToken, Name: "host", Value: "host-a"},
@@ -52,7 +53,7 @@ func TestConnectionSSHProbeUsesPublishedEditAndKeepsDraftUnapplied(t *testing.T)
 		t.Fatal(err)
 	}
 	result := wait(a.commands.order[len(a.commands.order)-1])
-	if result.Status != "completed" || a.ssh.Host != "host-a" || a.sshProbeFor.Host != "host-a" || a.sshProbeInfo == nil || a.sessions.Len() != 0 || len(a.prefs.SSHProfiles) != 0 {
+	if result.Status != "completed" || sshForm(a).Host != "host-a" || a.UIState().SSHProbe.Endpoint.Host != "host-a" || testedServer(a) == nil || a.sessions.Len() != 0 || len(a.prefs.SSHProfiles) != 0 {
 		t.Fatal("probe used old draft or saved/opened repository", result.Status, result.Error)
 	}
 }
@@ -77,7 +78,7 @@ func TestConnectionSSHActualProbeButton(t *testing.T) {
 		t.Fatal("probe button not semantic root", a.error)
 	}
 	result := wait(a.commands.order[len(a.commands.order)-1])
-	if result.Status != "completed" || a.sshProbeInfo == nil || result.CommandID != "repo.ssh.probe" {
+	if result.Status != "completed" || testedServer(a) == nil || result.CommandID != "repo.ssh.probe" {
 		t.Fatal("probe button failed", result.Status, result.Error)
 	}
 }
@@ -93,7 +94,7 @@ func TestConnectionSSHSetupGuideLink(t *testing.T) {
 	}
 	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Args{})
 	auxiliaryRun(t, a, "repo.draft", cmdexec.Args{Target: "ssh", Fields: []cmdexec.FormField{{Name: "host", Value: "host-a"}}})
-	draft := a.ssh
+	draft := sshForm(a)
 	tt := ui.NewTester(a.sshOpenView, 700, 600)
 	tt.SetLocale("en")
 	if _, ok := tt.AccessByRole(ui.RoleLink, "SSH setup guide"); !ok {
@@ -106,12 +107,12 @@ func TestConnectionSSHSetupGuideLink(t *testing.T) {
 	if result.CommandID != "repo.ssh.help" || result.Status != "completed" || len(presentationFacts(result, "ssh.help.opened")) != 1 {
 		t.Fatal("setup guide did not record a browser handoff", result.Status, result.Error)
 	}
-	if len(opened) != 1 || opened[0] != "https://github.com/ppggff/xggit/blob/main/README.md#open-a-repository-over-ssh" || a.ssh != draft {
-		t.Fatal("setup guide used the wrong target or altered the SSH draft", opened, a.ssh)
+	if len(opened) != 1 || opened[0] != "https://github.com/ppggff/xggit/blob/main/README.md#open-a-repository-over-ssh" || sshForm(a) != draft {
+		t.Fatal("setup guide used the wrong target or altered the SSH draft", opened, sshForm(a))
 	}
 	a.openExternal = func(string) error { return errors.New("desktop handoff failed") }
 	r := a.ExecuteUICommand(commandRequest("repo.ssh.help", `{}`))
-	if r.Status == "completed" || len(presentationFacts(r, "ssh.help.opened")) != 0 || a.ssh != draft {
+	if r.Status == "completed" || len(presentationFacts(r, "ssh.help.opened")) != 0 || sshForm(a) != draft {
 		t.Fatal("failed browser handoff was reported as successful or altered the draft", r.Status, r.Error)
 	}
 }
@@ -231,7 +232,7 @@ func TestConnectionCatalogReadingRestoresWithoutReplayingDraftOrJobs(t *testing.
 	}
 	tt.Frame()
 	_, draft := a.catalogDraftValue(source)
-	if draft.Host != "pending host" || draft.Port != "2e" || len(a.commands.order) != roots || a.catalog.job.Busy || a.openJob.Busy || a.sshProbe.Busy {
+	if draft.Host != "pending host" || draft.Port != "2e" || len(a.commands.order) != roots || a.catalog.job.Busy || a.openJob.Busy || sshTask(a).Busy {
 		t.Fatal("restoration submitted draft, executed probe or lost raw text", draft)
 	}
 }

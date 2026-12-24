@@ -6,17 +6,24 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestUIStateDetachedContainersAndProbe(t *testing.T) {
 	a, _, p := operationFixture(t)
 	p.query = gitread.Query{Tips: []string{"tip"}, Exact: []string{"exact"}, Filters: []gitread.HistoryFilter{{Path: "src"}}}
 	a.commands.panel.values = map[string]string{"query": "draft"}
-	a.sshProbeInfo = &gitread.Capabilities{GitVersion: "version"}
-	a.git.probe = &gitread.Executor{Path: "/git"}
+	t.Cleanup(func() { a.sshTransport.Close() })
+	useFakeSSH(t)
+	_, wait := gitSettingQueue(t, a)
+	for _, request := range []UICommandRequest{a.pageCommandRequest("repo.ssh.probe", `{"host":"host-a"}`), a.pageCommandRequest("git.probe", `{"executable":"git"}`)} {
+		if done := wait(a.ExecuteUICommand(request).RequestID); done.Status != "completed" {
+			t.Fatal(done.Status, done.Error)
+		}
+	}
 	original := a.UIState()
 	mutated := a.UIState()
 	q := &mutated.Repositories[0].Pages[0]

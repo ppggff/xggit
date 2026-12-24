@@ -83,7 +83,7 @@ func (l *Engine) pulse(h Host, w *watch, now time.Time) {
 	l.polled = now
 	store, configuration := w.store, w.store.Config()
 	c := l.content
-	h.Background(&l.follow, w.work(func(ctx context.Context) (func(), error) {
+	h.Background("", &l.follow, w.work(func(ctx context.Context) (func(), error) {
 		found := pollSource(ctx, store, c.live, c.archive, c.entries, c.read, c.dirty, c.policy, now)
 		return func() {
 			if l.watching(h, w) && store.Config() == configuration {
@@ -142,7 +142,7 @@ func (l *Engine) Resume(h Host) {
 	w := l.own(h, store)
 	configuration := store.Config()
 	l.follow.Stop()
-	h.Background(&l.task, w.work(func(ctx context.Context) (func(), error) {
+	h.Background("", &l.task, w.work(func(ctx context.Context) (func(), error) {
 		found, err := read(ctx, store)
 		return func() {
 			if l.watching(h, w) && store.Config() == configuration {

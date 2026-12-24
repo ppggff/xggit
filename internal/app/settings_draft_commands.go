@@ -168,7 +168,7 @@ func (a *App) resolveSettingsFields(args settingsEditRequest, requireOpen bool) 
 	if requireOpen && !a.settings {
 		return nil, fmt.Errorf("请先打开设置")
 	}
-	if requireOpen && a.git.job.Busy && a.git.mode == "settings" {
+	if requireOpen && a.connections.VerifiesSettings() {
 		return nil, fmt.Errorf("请等待设置探测完成")
 	}
 	if args.ProjectionToken != "" && args.ProjectionToken != a.settingsFormState().Token {
@@ -371,9 +371,8 @@ func (a *App) resolveSettingsFields(args settingsEditRequest, requireOpen bool) 
 	v.swap = func() {
 		a.settingsDraft = d
 		a.numberDrafts = numbers
-		if gitChanged && !a.git.job.Busy {
-			a.git.job.Err = ""
-			a.git.probe = nil
+		if gitChanged {
+			a.connections.ForgetProgram()
 		}
 	}
 	return v, nil

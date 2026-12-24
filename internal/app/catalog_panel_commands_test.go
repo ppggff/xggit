@@ -2,12 +2,14 @@ package app
 
 import (
 	"encoding/json"
-	"github.com/egoist/mygo/ui"
 	"reflect"
 	"testing"
 	"xggit/internal/catalogstate"
 	"xggit/internal/cmdexec"
+	"xggit/internal/connectionform"
 	"xggit/internal/feature"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // Rendering/draft fixture installation uses the production prepare/publisher,
@@ -52,7 +54,7 @@ func TestCatalogPanelFormalTargetsActualSortAndDetachedProjection(t *testing.T) 
 	}
 	r = a.ExecuteUICommand(a.pageExportRequest("catalog.filter", cmdexec.Args{Query: cmdexec.Text("unsent query"), Mode: "favorites", Sort: "name"}))
 	facts := presentationFacts(r, "catalog.sorted")
-	if r.Status != "completed" || a.catalog.panel.Query != "unsent query" || a.catalog.panel.Mode != "favorites" || a.catalog.store.Snapshot().Sort != "name" || len(facts) != 1 || catalogFact.In(facts[0].After).Sort != "name" || catalogFact.In(*r.Target) == nil || catalogFact.In(*r.Target).Sort != "name" {
+	if r.Status != "completed" || a.catalog.panel.Query != "unsent query" || a.catalog.panel.Mode != "favorites" || a.catalog.store.Snapshot().Sort != "name" || len(facts) != 1 || feature.CatalogFact.In(facts[0].After).Sort != "name" || feature.CatalogFact.In(*r.Target) == nil || feature.CatalogFact.In(*r.Target).Sort != "name" {
 		t.Fatal("sort request confused with actual save", r.Status, r.Error)
 	}
 	projection := a.catalogUIState()
@@ -155,7 +157,7 @@ func TestCatalogPanelSnapshotInstallsDetachedAliasesAndInputPositionWithoutRepla
 	a.resume.restoreInputs = map[string]inputPosition{oldKey: pos}
 	a.resume.focus = oldKey
 	a.resume.restoreFocus = oldKey
-	original := catalogPanelState{State: catalogstate.State{Open: true, Selected: entry, Query: "raw search"}, Drafts: map[string]*catalogDraft{entry: {Name: "raw draft", Port: "2e"}}, ProfileDrafts: map[string]*profileDraft{"connection/new": {Host: "raw host", Port: "unfinished"}}}
+	original := catalogPanelState{State: catalogstate.State{Open: true, Selected: entry, Query: "raw search"}, Drafts: map[string]*catalogDraft{entry: {Name: "raw draft", Port: "2e"}}, ProfileDrafts: map[string]*connectionform.Draft{"connection/new": {Host: "raw host", Port: "unfinished"}}}
 	roots := len(a.commands.order)
 	catalog := a.catalog.store.Snapshot()
 	token := a.catalogPanelToken()

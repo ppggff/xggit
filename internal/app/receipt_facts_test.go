@@ -9,6 +9,7 @@ import (
 
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/connections"
 	"xggit/internal/feature/logs"
 	"xggit/internal/feature/restart"
 	"xggit/internal/feature/tag"
@@ -22,7 +23,7 @@ import (
 // The order of keys in a receipt target is part of the published format.
 func TestReceiptFactsKeepTheirPublishedOrder(t *testing.T) {
 	facts := cmdkernel.Facts{
-		sshConnectionFact.Of(new(sshConnectionSummary)),
+		connections.ServerFact.Of(new(connections.ServerSummary)),
 		historyInputsFact.Of(new(historyInputsSummary)),
 		sidebarInteractionFact.Of(new(sidebarInteractionSummary)),
 		restart.RestartFact.Of(new(restart.Summary)),
@@ -35,9 +36,9 @@ func TestReceiptFactsKeepTheirPublishedOrder(t *testing.T) {
 		feature.TasksFact.Of(new([]feature.TaskSummary)),
 		logs.SnapshotFact.Of(new(logs.SnapshotSummary)),
 		logs.ConsoleFact.Of(new(logconsole.State)),
-		profileFact.Of(new(profileSummary)),
-		catalogFact.Of(new(catalogSummary)),
-		executionConfigurationFact.Of(new(executionConfigurationSummary)),
+		connections.ProfileFact.Of(new(connections.ProfileSummary)),
+		feature.CatalogFact.Of(new(feature.CatalogSummary)),
+		connections.ProgramFact.Of(new(connections.ProgramSummary)),
 		versionFilesFact.Of(new(versionFilesSummary)),
 		themeFact.Of(new(themeEditSummary)),
 		readerFact.Of(new(readerSummary)),

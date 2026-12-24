@@ -94,7 +94,7 @@ func (a *App) managementView(c *ui.Context) {
 		if a.connectionUI == nil {
 			a.connectionUI = connectionui.New()
 		}
-		catalog = a.connectionProjection(c, "catalog")
+		catalog = a.catalogFrame(c)
 		m.Catalog = catalog.model
 	case "drafts", "grants":
 		collaborationState = a.projectManagementCollaboration(&m)

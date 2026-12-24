@@ -10,6 +10,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/connections"
 	"xggit/internal/repocatalog"
 )
 
@@ -81,12 +82,12 @@ func TestSharedProfileRealSSHCompletedPrefixCancellationAndRetry(t *testing.T) {
 	if r.Status != "completed" || len(presentationFacts(r, "connection.probed")) != 1 || len(presentationFacts(r, "connection.configured")) != 1 {
 		t.Fatal("real connection save lacked verification/persistence", r.Status, r.Error)
 	}
-	first := profileFact.In(*r.Target).ID
+	first := connections.ProfileFact.In(*r.Target).ID
 	r = run("connection.configure", map[string]any{"host": f.Host, "name": "owned second connection"})
 	if r.Status != "completed" {
 		t.Fatal("second connection", r.Status, r.Error)
 	}
-	second := profileFact.In(*r.Target).ID
+	second := connections.ProfileFact.In(*r.Target).ID
 	revision := a.catalog.store.Snapshot().Revision
 	r = run("connection.probe", map[string]any{"target": first})
 	if r.Status != "completed" || len(presentationFacts(r, "connection.probed")) != 1 || a.catalog.store.Snapshot().Revision != revision {
@@ -96,7 +97,7 @@ func TestSharedProfileRealSSHCompletedPrefixCancellationAndRetry(t *testing.T) {
 	if r.Status != "completed" {
 		t.Fatal("initial execution verification", r.Status, r.Error)
 	}
-	execution := profileFact.In(*r.Target).ID
+	execution := connections.ProfileFact.In(*r.Target).ID
 	// Provisional catalog sources are data fixtures for reference enumeration.
 	// Both verification tasks below use real OpenSSH and the owned remote Git
 	// wrapper; this test does not claim repository-source reading acceptance.
@@ -117,7 +118,7 @@ func TestSharedProfileRealSSHCompletedPrefixCancellationAndRetry(t *testing.T) {
 	if r.Status != "failed" || len(presentationFacts(r, "execution.probed")) != 1 || len(presentationFacts(r, "execution.configured")) != 0 || cmdkernel.Key(a.catalog.store.Snapshot()) != baseline || len(r.Tasks) != 2 || r.Tasks[0].Status != "ok" || r.Tasks[1].Status != "exit" {
 		t.Fatalf("second SSH failure status=%s error=%v probes=%d saved=%d sameCatalog=%t tasks=%d", r.Status, r.Error, len(presentationFacts(r, "execution.probed")), len(presentationFacts(r, "execution.configured")), cmdkernel.Key(a.catalog.store.Snapshot()) == baseline, len(r.Tasks))
 	}
-	firstFact := profileFact.In(presentationFacts(r, "execution.probed")[0].After)
+	firstFact := connections.ProfileFact.In(presentationFacts(r, "execution.probed")[0].After)
 	if firstFact.Completed != 1 || firstFact.Total != 2 || firstFact.ConnectionID == "" || firstFact.Version == "" {
 		t.Fatal("real prefix missing target/progress")
 	}
@@ -195,7 +196,7 @@ func TestSharedProfileRealSSHCompletedPrefixCancellationAndRetry(t *testing.T) {
 	}
 	mode("normal")
 	r = run("execution.configure", args)
-	if r.Status != "completed" || len(presentationFacts(r, "execution.probed")) != 2 || len(presentationFacts(r, "execution.configured")) != 1 || profileFact.In(*r.Target).Total != 2 || a.catalog.store.Snapshot().Executions[execution].Name != args["name"] {
+	if r.Status != "completed" || len(presentationFacts(r, "execution.probed")) != 2 || len(presentationFacts(r, "execution.configured")) != 1 || connections.ProfileFact.In(*r.Target).Total != 2 || a.catalog.store.Snapshot().Executions[execution].Name != args["name"] {
 		t.Fatal("explicit multi-target retry failed", r.Status, r.Error)
 	}
 	if sessionKey() != originalSessions {

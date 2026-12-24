@@ -26,9 +26,9 @@ App.shellUI app runtime - 0
 App.themeOpen app runtime - 0
 App.uiPost app runtime - 0
 App.win app runtime - 0
-App.error app state - 85
+App.error app state - 84
 App.palette app state Panels.Palette 2
-App.prefs app state prefs 32
+App.prefs app state prefs 31
 App.sessions app state Sessions,ActiveRepo 4
 App.settings app state Panels.Settings 4
 App.startupNavigated app state - 3
@@ -42,7 +42,7 @@ App.markdownRendered body runtime - 1
 App.visibleMarkdown body runtime - 1
 App.chooseJob catalog runtime - 13
 App.openJob catalog runtime - 23
-App.catalog catalog state Panels.Catalog,SourceReadings 39
+App.catalog catalog state Panels.Catalog,SourceReadings 11
 App.automation cli runtime - 0
 App.collaboration collaboration runtime - 10
 App.collaborationInputMount collaboration runtime - 1
@@ -52,16 +52,9 @@ App.collaborationUI collaboration runtime - 2
 App.inlineCommentMounts collaboration runtime - 2
 App.todoFindSerial collaboration runtime - 0
 App.comparisonHistoryRead compare runtime - 1
-App.sshProbeInfo connections content - 0
+App.connections connections runtime Panels.SSH 4
 App.connectionUI connections runtime - 1
-App.git connections runtime - 8
-App.ssh connections state Panels.SSH 4
-App.sshDialogJob connections runtime - 1
-App.sshDialogSession connections runtime - 2
-App.sshProbe connections runtime - 3
 App.sshTransport connections runtime - 1
-App.sshProbeFor connections state - 0
-App.sshProbeFromDialog connections state - 0
 App.detailMount detail runtime - 2
 App.detailUI detail runtime - 0
 App.messageX detail runtime Panels.MessageX 1
@@ -107,7 +100,7 @@ App.searchMount search runtime - 2
 App.searchUI search runtime - 0
 App.settingsReadingScene settings runtime - 0
 App.settingsScroll settings runtime Panels.SettingsX,Panels.SettingsY 4
-App.settingsSession settings runtime - 5
+App.settingsSession settings runtime - 4
 App.settingsUI settings runtime - 0
 App.managementClientID settings state - 2
 App.managementDraftSpace settings state - 1

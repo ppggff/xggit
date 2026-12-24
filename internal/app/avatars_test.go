@@ -10,13 +10,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/avatar"
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature/avatars"
 	"xggit/internal/gitread"
 	"xggit/internal/settingsview"
 	"xggit/internal/viewui"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestAvatarSettingsKeepDraftAppliedAndRestartedValuesApart(t *testing.T) {
@@ -39,7 +40,7 @@ func TestAvatarSettingsKeepDraftAppliedAndRestartedValuesApart(t *testing.T) {
 		t.Fatal("workspace draft lost the avatar fields", got)
 	}
 	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "avatarDirectory", Value: "~/faces"}}})
-	if _, err := a.resolveExecutionConfiguration("settings.apply", cmdexec.Args{}); err == nil {
+	if _, err := prepareSettingsApply(a, UICommandRequest{}, cmdexec.Args{}); err == nil {
 		t.Fatal("applied a relative folder")
 	}
 	a.refreshTheme()

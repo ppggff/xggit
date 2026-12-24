@@ -70,6 +70,32 @@ var controllerRules = map[string]controllerRule{
 		},
 		keeper: "app/logs_pages.go:logsHost.Logs",
 	},
+	connectionsFeature + ".Engine": {
+		free: []string{"Slots", "SettingsProbe", "VerifiesProgram", "VerifiesSettings", "Program"},
+		steps: map[string][]string{
+			"Window":        {"app/connection_host.go:*App.sshFrame"},
+			"Profiles":      {"app/catalog_projection.go:*App.catalogFrame"},
+			"Restore":       {"app/workspace_state.go:*App.restorePanels"},
+			"VerifyStartup": {"app/app.go:Run"},
+			"Stop":          {"app/app.go:Run"},
+			"StopSettings":  {"app/auxiliary_commands.go:*App.resolveAuxiliary"},
+			"StopWindow":    {"app/connections_pages.go:*App.stopSSHWindow"},
+			"ForgetProgram": {"app/settings_draft_commands.go:*App.resolveSettingsFields"},
+			"Retire":        {"app/panel_coordination.go:*App.coordinateCommittedPanels"},
+		},
+		keeper: "app/connections_pages.go:connectionsHost.Connections",
+	},
+	// The application shows the SSH window and types into it with commands that
+	// all windows share.
+	connectionsFeature + ".State": {
+		free: []string{"Form", "Open", "Session", "Opening", "Prepared", "Executor", "Check", "Tested", "Save"},
+		steps: map[string][]string{
+			"WithWindow":  {"app/auxiliary_commands.go:*App.resolveAuxiliary", "app/panel_open_commands.go:*App.applyPanelOpen"},
+			"WithForm":    {"app/draft_commands.go:*App.resolveDraft"},
+			"WithOpening": {"app/app.go:*App.openConfigured"},
+		},
+		host: true,
+	},
 	// Cleaning and exporting take a cut of the store. The commands that asked
 	// for it keep it to themselves.
 	"xggit/internal/diagnostic.Store": {
@@ -109,6 +135,9 @@ var controllerRules = map[string]controllerRule{
 var openings = map[string][]string{
 	logsFeature + ".OpenLinked":   {"app/operation_commands.go:*App.resolveOperationControl"},
 	logsFeature + ".CloseConsole": {"app/auxiliary_commands.go:*App.resolveAuxiliary"},
+
+	connectionsFeature + ".ApplySettings": {"app/settings_apply.go:*App.resolveSettingsApply"},
+	connectionsFeature + ".Remember":      {"app/connections_pages.go:*App.rememberSSHServer"},
 }
 
 // checkFeatureControllers judges by type, so that another name for the

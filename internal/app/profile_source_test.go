@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"encoding/json"
-	"github.com/egoist/mygo/ui"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -12,6 +11,8 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func secondSourceRepo(t *testing.T) string {
@@ -98,7 +99,7 @@ func TestSharedExecutionProfileCRUDAndSourceBinding(t *testing.T) {
 	if r.Status != "completed" {
 		t.Fatal(r)
 	}
-	id := a.catalog.check.Target
+	id := a.connections.State.Check().Target
 	ref, _ := a.catalog.store.Snapshot().Resolve(p.repo.Identity())
 	r = profileRun(t, a, wait, "repo.source.configure", map[string]any{"repository": ref.EntryID, "execution": id})
 	if r.Status != "completed" {
@@ -123,7 +124,7 @@ func TestSharedExecutionProfileCRUDAndSourceBinding(t *testing.T) {
 	if r.Status != "completed" {
 		t.Fatal(r)
 	}
-	unused := a.catalog.check.Target
+	unused := a.connections.State.Check().Target
 	catalogRun(t, a, "execution.remove", map[string]any{"target": unused})
 	if _, exists := a.catalog.store.Snapshot().Executions[unused]; exists {
 		t.Fatal("unused profile not removed")
@@ -171,7 +172,7 @@ func TestSourceChangeRecoveryAndProfileDraftNoReplay(t *testing.T) {
 	b.load()
 	catalogLoadForTest(t, b)
 	b.restorePanels()
-	if b.catalog.panel.Section != "connections" || b.profileDraftFor("connection", "new").Port != "22unfinished" || b.catalog.job.Busy || b.catalog.check != nil {
+	if b.catalog.panel.Section != "connections" || b.profileDraftFor("connection", "new").Port != "22unfinished" || b.catalog.job.Busy || b.connections.State.Check() != nil {
 		t.Fatal("profile restore replayed/lost")
 	}
 	state := b.UIState()
@@ -349,7 +350,7 @@ func TestRealSSHSharedProfilesAndSourceConfiguration(t *testing.T) {
 	if result.Status != "completed" {
 		t.Fatal(result)
 	}
-	conn := a.catalog.check.Target
+	conn := a.connections.State.Check().Target
 	revision := a.catalog.store.Snapshot().Revision
 	result = run("connection.probe", map[string]any{"target": conn})
 	if result.Status != "completed" || a.catalog.store.Snapshot().Revision != revision {
@@ -359,7 +360,7 @@ func TestRealSSHSharedProfilesAndSourceConfiguration(t *testing.T) {
 	if result.Status != "completed" {
 		t.Fatal(result)
 	}
-	execution := a.catalog.check.Target
+	execution := a.connections.State.Check().Target
 	base, _ := a.catalog.store.Snapshot().Resolve("/repo")
 	result = run("repo.source.configure", map[string]any{"repository": base.EntryID, "kind": "ssh-git", "path": path, "connection": conn, "execution": execution})
 	if result.Status != "completed" || a.current().repo.Endpoint.Host != host || len(a.current().refs) != 4 || len(a.current().worktrees) != 2 {

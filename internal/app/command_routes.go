@@ -105,8 +105,7 @@ func buildFormalCommandRoutes() map[commandHandler]commandRoute {
 		handleUndo: typedCommandRoute(commandIDs("history.undo", "history.redo"), []feature.ResultID{feature.ResultUndo}, (*App).resolveUndoReplay, (*App).newUndoReplayExecution, (*App).applyUndoReplay, func(v *undoReplayIntent, _ cmdexec.Args) commandInvocation {
 			return commandInvocation{owner: v.owner, applicationControl: true}
 		}),
-		handleProfile:                typedCommandRoute(sharedProfileCommand, []feature.ResultID{feature.ResultCatalog}, (*App).resolveSharedProfile, (*App).newSharedProfileExecution, (*App).applySharedProfile, applicationInvocation[sharedProfileIntent]),
-		handleExecutionConfiguration: typedCommandRoute(executionConfigurationCommand, []feature.ResultID{feature.ResultExecution}, (*App).resolveExecutionConfiguration, (*App).newExecutionConfigurationExecution, (*App).applyExecutionConfiguration, applicationInvocation[executionConfigurationIntent]),
+		handleExecutionConfiguration: {accepts: commandIDs("settings.apply"), results: []feature.ResultID{feature.ResultExecution}, prepare: prepareSettingsApply},
 		handleReader: typedCommandRoute(readerCommand, []feature.ResultID{feature.ResultReader}, (*App).resolveReader, (*App).newReaderExecution, (*App).applyReader, func(v *readerIntent, _ cmdexec.Args) commandInvocation {
 			return commandInvocation{owner: v.owner, applicationControl: true}
 		}),
@@ -200,6 +199,15 @@ func buildFormalCommandRoutes() map[commandHandler]commandRoute {
 		}},
 	}
 
+}
+
+func prepareSettingsApply(a *App, _ UICommandRequest, _ cmdexec.Args) (*preparedCommand, error) {
+	h := a.connectionsHost()
+	intent, err := a.resolveSettingsApply(h)
+	if err != nil {
+		return nil, err
+	}
+	return prepareFeatureIntent(h, intent, commandInvocation{applicationControl: true}), nil
 }
 
 func prepareClipboardCommand(a *App, _ UICommandRequest, args cmdexec.Args) (*preparedCommand, error) {

@@ -8,6 +8,9 @@ type AvailabilityID string
 // AvailableBase asks for nothing beyond what the command Needs.
 const AvailableBase AvailabilityID = "base"
 
+// AvailableCatalog asks for a repository catalog that nothing else is changing.
+const AvailableCatalog AvailabilityID = "shared-profile"
+
 // These identifiers bind every declaration to a complete, reviewable state and
 // result contract. They describe ownership; they never grant UI write authority
 // or authorize replay. Values returned through ui.commands are detached.
@@ -23,6 +26,13 @@ const StateUpdate StateID = "update-restart"
 // StateLog is the contract of the log console, which some commands of the
 // application also open, leave or search.
 const StateLog StateID = "log-console"
+
+// StateCatalog is the contract of the repository catalog and of the profiles
+// that its sources share.
+const StateCatalog StateID = "catalog"
+
+// StateExecution is the contract of the programs and servers that run Git.
+const StateExecution StateID = "execution-configuration"
 
 // StateExternalOutput is the contract of copying and writing files.
 const StateExternalOutput StateID = "external-output"

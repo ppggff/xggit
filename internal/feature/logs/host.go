@@ -25,7 +25,7 @@ type Host interface {
 	// Worker starts work of a command in one of the engine's slots.
 	Worker(*cmdexec.Execution, *cmdexec.Slot) func(feature.Work)
 	// Background starts work that belongs to no command.
-	Background(*cmdexec.Slot, func(context.Context) (func(), error))
+	Background(name string, slot *cmdexec.Slot, work func(context.Context) (func(), error))
 	// Post runs a function on the goroutine that owns the application.
 	Post(func())
 }

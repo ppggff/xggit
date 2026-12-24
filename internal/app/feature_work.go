@@ -55,12 +55,22 @@ func (v commandAnswer) FailContent(code, message string) {
 	v.a.commandContentFailure(errors.New(message))
 }
 
+func (v commandAnswer) FailWork(code, message string) {
+	if v.slot != nil {
+		v.slot.Completed, v.slot.Result, v.slot.Err = false, "error", message
+		if task := v.a.commands.activeTask; task != nil && task.Execution == v.e {
+			task.Override = "error"
+		}
+	}
+	v.e.Fail(code, message)
+}
+
 func (v commandAnswer) Cancel(code, message string) { v.e.Kernel.Cancel(code, message) }
 
 // Background runs work that a feature starts for itself, such as reading what a
-// restored window shows.
-func (h featureHost) Background(slot *cmdexec.Slot, work func(context.Context) (func(), error)) {
-	h.a.fileTask(slot, "", work)
+// restored window shows. The logs show it under its name, if it has one.
+func (h featureHost) Background(name string, slot *cmdexec.Slot, work func(context.Context) (func(), error)) {
+	h.a.fileTask(slot, name, work)
 }
 
 // featureStep is what a feature does for a command of the application.
@@ -97,7 +107,14 @@ func (a *App) runWork(e *cmdexec.Execution, slot *cmdexec.Slot, w feature.Work) 
 	if w.Settles {
 		policy = cmdkernel.SettleCanceledTransaction
 	}
-	a.runTask(e, a.commands.activeTask, slot, "", w.Name, taskResources{}, policy, func(ctx context.Context) (func(), error) {
+	resources, location := taskResources{}, ""
+	if w.Binding != nil {
+		resources = taskResources{binding: w.Binding, executor: w.Binding.Executor()}
+		if server := resources.executor.SSH; server.Host != "" {
+			location = server.ID()
+		}
+	}
+	a.runTask(e, a.commands.activeTask, slot, location, w.Name, resources, policy, func(ctx context.Context) (func(), error) {
 		publish, err := w.Do(ctx)
 		if publish == nil {
 			return nil, err

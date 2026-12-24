@@ -74,9 +74,9 @@
 | comparison.inspect | read-lifecycle | foreground | none | base | file-reading | reading |
 | comparison.pin | read-lifecycle | explicit-or-foreground | none | page-creation | workspace | repository |
 | comparison.swap | read-lifecycle | explicit-or-foreground | none | comparison-swap | file-reading | reading |
-| connection.configure | profile | foreground | none | shared-profile | catalog | catalog |
-| connection.probe | profile | foreground | none | shared-profile | catalog | catalog |
-| connection.remove | profile | foreground | none | shared-profile | catalog | catalog |
+| connection.configure | feature:connection.configure | foreground | none | shared-profile | catalog | catalog |
+| connection.probe | feature:connection.probe | foreground | none | shared-profile | catalog | catalog |
+| connection.remove | feature:connection.remove | foreground | none | shared-profile | catalog | catalog |
 | content.find | reader | foreground | none | content | reader | reader |
 | content.find.close | reader | foreground | none | content | reader | reader |
 | content.find.move | reader | foreground | none | content | reader | reader |
@@ -108,8 +108,8 @@
 | diff.expand | read-lifecycle | resolved-target | none | diff-context | file-reading | reading |
 | diff.navigate | read-lifecycle | resolved-target | none | base | file-reading | reading |
 | editor.configure | read-lifecycle | resolved-target | none | base | settings | reading |
-| execution.configure | profile | foreground | none | shared-profile | catalog | catalog |
-| execution.remove | profile | foreground | none | shared-profile | catalog | catalog |
+| execution.configure | feature:execution.configure | foreground | none | shared-profile | catalog | catalog |
+| execution.remove | feature:execution.remove | foreground | none | shared-profile | catalog | catalog |
 | favorite.move | repository-preferences | resolved-target | none | base | repository-preferences | preferences |
 | favorite.set | repository-preferences | resolved-target | favorite | base | repository-preferences | preferences |
 | file.blame | read-lifecycle | explicit-or-foreground | none | base | workspace | repository |
@@ -124,8 +124,8 @@
 | files.layout | files-layout | resolved-target | none | files | file-reading | reading |
 | files.scope | files-scope | resolved-target | none | files | file-reading | reading |
 | files.sort | files-sort | resolved-target | none | files | file-reading | reading |
-| git.configure | execution-configuration | foreground | none | execution-configuration | execution-configuration | execution-configuration |
-| git.probe | execution-configuration | foreground | none | execution-configuration | execution-configuration | execution-configuration |
+| git.configure | feature:git.configure | foreground | none | execution-configuration | execution-configuration | execution-configuration |
+| git.probe | feature:git.probe | foreground | none | execution-configuration | execution-configuration | execution-configuration |
 | history.background | read-lifecycle | resolved-target | none | reading-presentation | history | reading |
 | history.columns | read-lifecycle | explicit-or-foreground | none | base | tab-layout | reading |
 | history.condition.remove | read-lifecycle | explicit-or-foreground | condition | base | history | reading |
@@ -192,9 +192,9 @@
 | repo.source.configure | read-lifecycle | explicit-or-foreground | none | shared-profile | catalog | catalog |
 | repo.source.select | read-lifecycle | explicit-or-foreground | none | shared-profile | catalog | catalog |
 | repo.ssh.dialog | auxiliary | resolved-target | none | base | settings-draft | auxiliary |
-| repo.ssh.help | auxiliary | resolved-target | none | ssh-help | external-output | external-output |
+| repo.ssh.help | feature:repo.ssh.help | resolved-target | none | ssh-help | external-output | external-output |
 | repo.ssh.open | read-lifecycle | explicit-or-foreground | none | ssh-open | workspace | repository |
-| repo.ssh.probe | execution-configuration | foreground | none | execution-configuration | execution-configuration | execution-configuration |
+| repo.ssh.probe | feature:repo.ssh.probe | foreground | none | execution-configuration | execution-configuration | execution-configuration |
 | results.export | export | resolved-target | none | base | external-output | external-output |
 | results.open | read-lifecycle | explicit-or-foreground | none | page-creation | workspace | repository |
 | search.columns | read-lifecycle | explicit-or-foreground | none | base | tab-layout | reading |

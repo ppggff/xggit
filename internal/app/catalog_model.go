@@ -1,17 +1,16 @@
 package app
 
-import "xggit/internal/stdwidgets"
-
 import (
 	"encoding/json"
 	"fmt"
 	"path"
 	"path/filepath"
 	"strings"
-
 	"xggit/internal/catalogstate"
+	"xggit/internal/connectionform"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
+	"xggit/internal/stdwidgets"
 )
 
 type catalogDraft struct {
@@ -22,7 +21,7 @@ type catalogDraft struct {
 }
 type catalogPanelState struct {
 	catalogstate.State
-	ProfileDrafts      map[string]*profileDraft
+	ProfileDrafts      map[string]*connectionform.Draft
 	Drafts             map[string]*catalogDraft
 	Position           stdwidgets.ListPosition
 	ScrollX, ScrollY   float32
@@ -136,7 +135,7 @@ func (a *App) catalogEntries() []repocatalog.Entry {
 func catalogEntriesFor(c repocatalog.Catalog, query, mode string) []repocatalog.Entry {
 	values := make([]catalogstate.Entry, 0, len(c.Entries))
 	for _, e := range c.Entries {
-		values = append(values, catalogstate.Entry{ID: e.ID, Name: e.Name, Group: e.Group, Location: catalogSourceDisplay(c, e.Sources[e.DefaultSourceID]), Favorite: e.Favorite, Archived: e.Archived, Order: e.Order, LastOpened: e.LastOpened})
+		values = append(values, catalogstate.Entry{ID: e.ID, Name: e.Name, Group: e.Group, Location: c.SourceDisplay(e.Sources[e.DefaultSourceID]), Favorite: e.Favorite, Archived: e.Archived, Order: e.Order, LastOpened: e.LastOpened})
 	}
 	ids := catalogstate.Visible(values, query, mode, c.Sort)
 	entries := make([]repocatalog.Entry, 0, len(ids))

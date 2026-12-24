@@ -55,7 +55,7 @@ func (a *App) themeEditDisabled(id string) string {
 	if a.chooseJob.Busy && id != "theme.cancel" {
 		return "请等待文件选择结束，或先取消"
 	}
-	if a.git.job.Busy && a.git.mode == "settings" && (id == "theme.editor" || id == "theme.duplicate") {
+	if a.connections.VerifiesSettings() && (id == "theme.editor" || id == "theme.duplicate") {
 		return "请等待设置探测完成"
 	}
 	return ""

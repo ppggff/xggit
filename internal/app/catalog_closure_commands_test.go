@@ -9,6 +9,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
 	"xggit/internal/workspacenav"
@@ -33,7 +34,7 @@ func TestCatalogClosureFormalArchiveRestoreAndNoopFacts(t *testing.T) {
 	p.fileJob.Busy = true
 	p.fileJob.Cancel = func() { cancel++ }
 	r := catalogRun(t, a, "catalog.remove", map[string]any{"repository": ref.EntryID})
-	if r.Status != "completed" || r.Target == nil || catalogFact.In(*r.Target) == nil || catalogFact.In(*r.Target).EntryID != ref.EntryID || lifecycleFact.In(*r.Target).SourceID != ref.SourceID || len(presentationFacts(r, "catalog.archived")) != 1 || len(presentationFacts(r, "repository.closed")) != 1 {
+	if r.Status != "completed" || r.Target == nil || feature.CatalogFact.In(*r.Target) == nil || feature.CatalogFact.In(*r.Target).EntryID != ref.EntryID || lifecycleFact.In(*r.Target).SourceID != ref.SourceID || len(presentationFacts(r, "catalog.archived")) != 1 || len(presentationFacts(r, "repository.closed")) != 1 {
 		t.Fatal("archive omitted actual target/prefix", r.Status, r.Error)
 	}
 	outcome := r.Data.(catalogClosureResult)
@@ -53,7 +54,7 @@ func TestCatalogClosureFormalArchiveRestoreAndNoopFacts(t *testing.T) {
 		t.Fatal("already closed source fabricated business success")
 	}
 	e := a.commands.executions[r.RequestID]
-	if auxiliaryOf(e).catalogClosure != nil || catalogFact.In(auxiliaryOf(e).after) != nil {
+	if auxiliaryOf(e).catalogClosure != nil || feature.CatalogFact.In(auxiliaryOf(e).after) != nil {
 		t.Fatal("terminal retained closure state")
 	}
 }

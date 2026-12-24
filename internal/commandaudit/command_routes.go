@@ -62,7 +62,7 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 		"commandResultContracts":      {"internal/app/command_contracts.go"},
 		"commandAncillaryEffects":     {"internal/app/command_contracts.go"},
 	}
-	constructors := []string{"newCollaborationExecution", "newFileSelectionExecution", "newUndoReplayExecution", "newTaskCancelExecution", "newAuxiliaryExecution", "newSharedProfileExecution", "newThemeImportExecution", "newHistorySelectionExecution", "newReaderExecution", "newSidebarInteractionExecution", "newHistoryLocationExecution", "newRepositoryPreferenceExecution", "newExecutionConfigurationExecution", "newDirectoryExecution", "newFileExportExecution", "newClipboardExecution", "newWorkspaceExecution", "newFilesViewExecution", "newReadLifecycleExecution"}
+	constructors := []string{"newCollaborationExecution", "newFileSelectionExecution", "newUndoReplayExecution", "newTaskCancelExecution", "newAuxiliaryExecution", "newThemeImportExecution", "newHistorySelectionExecution", "newReaderExecution", "newSidebarInteractionExecution", "newHistoryLocationExecution", "newRepositoryPreferenceExecution", "newDirectoryExecution", "newFileExportExecution", "newClipboardExecution", "newWorkspaceExecution", "newFilesViewExecution", "newReadLifecycleExecution"}
 	for _, decl := range file.Decls {
 		fn, _ := decl.(*ast.FuncDecl)
 		domainFactory := fn != nil && (rel == "internal/app/settings_draft_commands.go" && fn.Name.Name == "settingsDraftRoute" || rel == "internal/app/activity_panel_commands.go" && fn.Name.Name == "activityPanelRoute")
@@ -262,7 +262,7 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 				localFunctions[fn.Name.Name] = true
 			}
 		}
-		allowedCalls := []string{"registeredFeatures", "available", "panic", "string", "jobBelongsToPage", "restorePending", "restoreUnfinished", "dynamicReferences", "availabilityCheck", "availabilityFinish", "base", "terminal", "append", "len", "can", "current", "Capability", "preparePageCreation", "Error", "contentCommandDisabled", "updateCommandDisabled", "catalogClosureDisabled", "sharedProfileDisabled", "catalogPanelDisabled", "executionConfigurationDisabled", "themeFileDisabled", "themeEditDisabled", "commandJobRefs", "historyFoldDisabled", "historyLoadDisabled", "comparisonSwapDisabled", "resultPageDisabled", "readingPageDisabled", "retryQueryDisabled", "readingPresentationAvailability", "closingPageTargets", "undoReady", "restartDisabled", "versionFileCommandDisabled", "diagnosticCommandDisabled", "readingPage", "hasHistory", "hasDiff", "workspaceModalOpen", "sequenceDisabled", "tr"}
+		allowedCalls := []string{"registeredFeatures", "available", "panic", "string", "jobBelongsToPage", "restorePending", "restoreUnfinished", "dynamicReferences", "availabilityCheck", "availabilityFinish", "base", "terminal", "append", "len", "can", "current", "Capability", "preparePageCreation", "Error", "contentCommandDisabled", "updateCommandDisabled", "catalogClosureDisabled", "catalogPanelDisabled", "VerifiesProgram", "themeFileDisabled", "themeEditDisabled", "commandJobRefs", "historyFoldDisabled", "historyLoadDisabled", "comparisonSwapDisabled", "resultPageDisabled", "readingPageDisabled", "retryQueryDisabled", "readingPresentationAvailability", "closingPageTargets", "undoReady", "restartDisabled", "versionFileCommandDisabled", "diagnosticCommandDisabled", "readingPage", "hasHistory", "hasDiff", "workspaceModalOpen", "sequenceDisabled", "tr"}
 		for _, decl := range file.Decls {
 			fn, ok := decl.(*ast.FuncDecl)
 			if !ok {

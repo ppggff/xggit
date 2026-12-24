@@ -3,11 +3,12 @@ package app
 import (
 	"fmt"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/shellui"
 	"xggit/internal/shellview"
+
+	"github.com/egoist/mygo/ui"
 )
 
 type shellHeaderFrame struct {
@@ -38,7 +39,7 @@ func (a *App) shellHeaderToken(themes []themeSummary) string {
 	if a.catalog.store != nil {
 		catalogRevision = a.catalog.store.Revision()
 	}
-	return cmdkernel.Key([]any{a.shellScene(), a.shellRoster(), a.sessions.Selection(), active, detailsAvailable, detailsHidden, a.prefs.Sidebar, a.prefs.SidebarHidden, a.maximizedDetail() != nil, a.prefs.ToolbarSlots, a.prefs.ToolbarOrder, a.prefs.ToolbarUsage, a.workspacePanelOpen(), a.prefs.Theme, a.themeEditor.Open, a.prefs.Language, themes, fmt.Sprintf("%p", a.catalog.store), catalogRevision, a.sharedProfileDisabled()})
+	return cmdkernel.Key([]any{a.shellScene(), a.shellRoster(), a.sessions.Selection(), active, detailsAvailable, detailsHidden, a.prefs.Sidebar, a.prefs.SidebarHidden, a.maximizedDetail() != nil, a.prefs.ToolbarSlots, a.prefs.ToolbarOrder, a.prefs.ToolbarUsage, a.workspacePanelOpen(), a.prefs.Theme, a.themeEditor.Open, a.prefs.Language, themes, fmt.Sprintf("%p", a.catalog.store), catalogRevision, a.catalogChangeDisabled()})
 }
 func (a *App) projectShellHeader(c *ui.Context, width float32) shellHeaderFrame {
 	themes := a.themeSummaries(c.Locale())
@@ -96,14 +97,14 @@ func (a *App) projectShellHeader(c *ui.Context, width float32) shellHeaderFrame 
 		entries := catalogEntriesFor(catalog, "", "normal")
 		names := make(map[string]int, len(entries))
 		for _, entry := range entries {
-			names[catalogName(entry)]++
+			names[entry.Label()]++
 		}
-		disabled := a.sharedProfileDisabled() != ""
+		disabled := a.catalogChangeDisabled() != ""
 		for _, entry := range entries {
 			item := control("", "", "catalog.activate", cmdexec.Args{Repository: entry.DefaultSourceID}, disabled)
-			item.Label = catalogName(entry)
+			item.Label = entry.Label()
 			if names[item.Label] > 1 {
-				item.Label += " · " + catalogSourceDisplay(catalog, entry.Sources[entry.DefaultSourceID])
+				item.Label += " · " + catalog.SourceDisplay(entry.Sources[entry.DefaultSourceID])
 			}
 			openMenu = append(openMenu, shellview.MenuItem{Control: item})
 		}

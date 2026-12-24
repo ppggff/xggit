@@ -121,7 +121,7 @@ func TestGitConfigurationWriteFailureAndStaleCancellation(t *testing.T) {
 	os.Remove(prefPath())
 	result = a.ExecuteUICommand(a.pageCommandRequest("git.configure", string(cmdexec.EncodeArgs(cmdexec.Args{Executable: cmdexec.Text(wrapper)}))))
 	fn = <-queue
-	a.git.job.Stop()
+	gitTask(a).Stop()
 	fn()
 	if done := wait(result.RequestID); done.Status != "canceled" || a.prefs.GitExecutable != "" {
 		t.Fatal(done)
@@ -143,7 +143,7 @@ func TestGitDraftRestoresWithoutApplyingOrReplayingProbe(t *testing.T) {
 	}
 	b := &App{prefs: a.prefs, resume: &workspaceRuntime{panels: &state.Panels}}
 	b.restorePanels()
-	if !b.settings || b.prefs.GitExecutable != "/active/git" || b.settingsDraft.GitExecutable != "/unsaved/git" || b.git.job.Busy || b.git.active != nil {
+	if !b.settings || b.prefs.GitExecutable != "/active/git" || b.settingsDraft.GitExecutable != "/unsaved/git" || gitTask(b).Busy || gitProgram(b).Verified {
 		t.Fatal("restore applied a draft or replayed a probe")
 	}
 	if b.UIState().Drafts.Settings.GitExecutable != "/unsaved/git" || b.UIState().Git.Configured != "/active/git" {

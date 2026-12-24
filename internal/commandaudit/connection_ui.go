@@ -10,7 +10,7 @@ import (
 func connectionUISource(r *Report, rel string, file *ast.File) {
 	view := strings.HasPrefix(rel, "internal/connectionui/")
 	model := strings.HasPrefix(rel, "internal/connectionview/")
-	host := rel == "internal/app/connection_host.go" || rel == "internal/app/repository_browser_host.go"
+	host := rel == "internal/app/connection_host.go" || rel == "internal/app/catalog_host.go" || rel == "internal/app/repository_browser_host.go"
 	if !view && !model && !host {
 		return
 	}
@@ -37,7 +37,7 @@ func connectionUISource(r *Report, rel string, file *ast.File) {
 	for _, decl := range file.Decls {
 		fn, _ := decl.(*ast.FuncDecl)
 		if host {
-			if fn == nil || !slices.Contains([]string{"welcome", "sshOpenView", "catalogView", "repositoryBrowserView"}, fn.Name.Name) {
+			if fn == nil || !slices.Contains([]string{"welcome", "sshOpenView", "repositoryBrowserView"}, fn.Name.Name) {
 				continue
 			}
 			ast.Inspect(fn.Body, func(n ast.Node) bool {
@@ -45,13 +45,13 @@ func connectionUISource(r *Report, rel string, file *ast.File) {
 				case *ast.FuncLit:
 					issue("assembly captures business closure")
 				case *ast.CallExpr:
-					if !slices.Contains([]string{"connectionui.New", "a.connectionProjection", "a.connectionUI.SSH", "a.connectionUI.Catalog", "a.connectionUI.Welcome", "frame.model.Values", "a.consumeConnectionReport", "a.repositoryBrowserProjection", "a.repoBrowserUI.Browser", "a.consumeRepositoryBrowser", "err.Error"}, nodePublicationText(x.Fun)) {
+					if !slices.Contains([]string{"connectionui.New", "a.connections.State.Open", "a.sshFrame", "a.welcomeFrame", "a.connectionComponent", "a.connectionComponent().SSH", "a.connectionComponent().Welcome", "a.consumeConnectionReport", "a.repositoryBrowserProjection", "a.repoBrowserUI.Browser", "a.consumeRepositoryBrowser", "err.Error"}, nodePublicationText(x.Fun)) {
 						issue("assembly executes unbounded helper")
 					}
 				case *ast.AssignStmt:
 					if x.Tok != token.DEFINE {
 						for _, lhs := range x.Lhs {
-							if !slices.Contains([]string{"a.connectionUI", "a.repoBrowserUI", "a.catalog.readingScene", "a.error"}, nodePublicationText(lhs)) {
+							if !slices.Contains([]string{"a.repoBrowserUI", "a.error"}, nodePublicationText(lhs)) {
 								issue("assembly writes business state")
 							}
 						}

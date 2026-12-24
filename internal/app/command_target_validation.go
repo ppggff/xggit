@@ -18,7 +18,7 @@ func (a *App) validateRepositoryOpen(id string, args cmdexec.Args) error {
 		if args.Path == "" {
 			return fmt.Errorf("远程仓库须为绝对路径")
 		}
-		_, _, err := sshArguments(args)
+		_, _, err := sshAddress(args).Resolve()
 		return err
 	case "repo.open":
 		if ref, ok := a.catalogLookup(args.Path); ok && a.catalog.store.Snapshot().Entries[ref.EntryID].Archived {

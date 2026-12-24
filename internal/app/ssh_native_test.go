@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"xggit/internal/cmdexec"
+	"xggit/internal/connectionform"
+	"xggit/internal/feature/connections"
 	"xggit/internal/gitread"
 )
 
@@ -72,7 +74,7 @@ func TestSSHNativeCommandAndSourceProfile(t *testing.T) {
 		}
 	}
 	// Existing endpoint-only commands still default to helper; no silent migration.
-	cfg, _, err := sshArguments(cmdexec.Args{Host: "old-host", Path: repo})
+	cfg, _, err := connectionform.Address{Host: "old-host", Path: repo}.Resolve()
 	if err != nil || cfg.EffectiveAdapter() != "ssh-helper" {
 		t.Fatal(cfg, err)
 	}
@@ -80,24 +82,6 @@ func TestSSHNativeCommandAndSourceProfile(t *testing.T) {
 func (a *App) catalogExecutorForTest(location string) gitread.Executor {
 	e, _ := a.catalogExecutor(location)
 	return e
-}
-
-func TestSSHNativeDormantPythonDoesNotBlockSave(t *testing.T) {
-	a, _, _ := operationFixture(t)
-	a.save()
-	catalogLoadForTest(t, a)
-	args := cmdexec.Args{Kind: "ssh-git", Adapter: "ssh-native", Python: "unfinished-relative-python", Present: map[string]bool{"adapter": true, "python": true}}
-	p, err := a.executionCandidate(args)
-	if err != nil || p.Python != "" || p.Adapter != "ssh-native" {
-		t.Fatal(p, err)
-	}
-	args.Adapter = "ssh-helper"
-	if _, err := a.executionCandidate(args); err == nil {
-		t.Fatal("helper accepted invalid Python")
-	}
-	if cfg, _, err := sshArguments(cmdexec.Args{Host: "host", Adapter: "ssh-native", Python: "bad-relative"}); err != nil || cfg.Python != "" {
-		t.Fatal(cfg, err)
-	}
 }
 
 func TestSSHNativeDefaultLocalCommandFormRemainsValid(t *testing.T) {
@@ -127,7 +111,9 @@ func TestSSHNativeStrategyDraftRestoreWithoutReplay(t *testing.T) {
 	}
 	catalogRun(t, a, "catalog.profile.draft", map[string]any{"kind": "execution", "target": "new", "mode": "ssh-git", "adapter": "ssh-native", "python": "/unsent/python", "connection": "unsent"})
 	catalogRun(t, a, "catalog.draft", map[string]any{"repository": "new", "kind": "ssh-git", "adapter": "ssh-native", "host": "unsubmitted-host", "path": "/unsent"})
-	a.ssh = sshOpenState{Open: true, Host: "unsent-host", Adapter: "ssh-native", Path: "/never/probe"}
+	editSSH(a, func(f *connections.Form) {
+		*f = connections.Form{Open: true, Address: connectionform.Address{Host: "unsent-host", Adapter: "ssh-native", Path: "/never/probe"}}
+	})
 	if err := a.checkpoint(true); err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +123,7 @@ func TestSSHNativeStrategyDraftRestoreWithoutReplay(t *testing.T) {
 	b.load()
 	catalogLoadForTest(t, b)
 	b.restorePanels()
-	if b.profileDraftFor("execution", "new").Adapter != "ssh-native" || b.catalogDraftFor("new").Adapter != "ssh-native" || b.ssh.Adapter != "ssh-native" || b.catalog.job.Busy || b.sshProbe.Busy || b.openJob.Busy {
+	if b.profileDraftFor("execution", "new").Adapter != "ssh-native" || b.catalogDraftFor("new").Adapter != "ssh-native" || sshForm(b).Adapter != "ssh-native" || b.catalog.job.Busy || sshTask(b).Busy || b.openJob.Busy {
 		t.Fatal("draft lost or replayed")
 	}
 	var parts = []string{"ssh-git", "/repo", "", "host", "", "", "", "git", "python3"}

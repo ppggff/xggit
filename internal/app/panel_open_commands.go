@@ -7,6 +7,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/connections"
 	"xggit/internal/operation"
 	"xggit/internal/selfupdate"
 	"xggit/internal/viewstate"
@@ -23,7 +24,7 @@ type panelOpenIntent struct {
 	form                        *auxiliaryIntent
 	settings                    *readingPrefs
 	numbers                     map[string]*viewstate.NumberInput
-	ssh                         sshOpenState
+	ssh                         connections.Form
 	manager                     *selfupdate.Manager
 	transaction                 selfupdate.Transaction
 	loadTransaction             bool
@@ -64,7 +65,7 @@ func (a *App) panelOpenKey(v *panelOpenIntent) string {
 		key.Draft = a.settingsDraftKey(a.settingsDraft, a.numberDrafts)
 		key.Defaults = cmdkernel.Key(a.prefs)
 	case "ssh":
-		key.Draft = cmdkernel.Key(a.ssh)
+		key.Draft = cmdkernel.Key(a.connections.State.Form())
 	case "commands":
 		key.Revision = a.commands.panel.formRevision
 		key.Catalog = cmdkernel.Key(struct {
@@ -127,7 +128,7 @@ func (a *App) resolvePanelOpen(id string, args cmdexec.Args) (*auxiliaryIntent, 
 		}
 	case "settings.open", "diagnostics.settings":
 		v.panel = "settings"
-		if a.git.job.Busy && a.git.mode == "settings" {
+		if a.connections.VerifiesSettings() {
 			return nil, fmt.Errorf("请等待设置探测完成")
 		}
 		v.settingsSection = args.Target
@@ -146,17 +147,7 @@ func (a *App) resolvePanelOpen(id string, args cmdexec.Args) (*auxiliaryIntent, 
 	case "operations.open", "diagnostics.operations":
 		v.panel = "operations"
 	case "repo.ssh.dialog":
-		v.panel, v.ssh = "ssh", a.ssh
-		v.ssh.Open = true
-		if v.ssh.Adapter == "" && v.ssh.Host == "" && v.ssh.Path == "" {
-			v.ssh.Adapter = "ssh-native"
-		}
-		if v.ssh.Git == "" {
-			v.ssh.Git = "git"
-		}
-		if v.ssh.Python == "" {
-			v.ssh.Python = "python3"
-		}
+		v.panel, v.ssh = "ssh", a.connections.State.Prepared()
 	case "app.updates":
 		v.panel, v.close = "updates", []string{"commands", "activity"}
 		v.manager, v.transaction = a.updates.Manager(), a.updates.State.Transaction()
@@ -337,7 +328,7 @@ func (a *App) applyPanelOpen(e *cmdexec.Execution, v *panelOpenIntent) error {
 				}
 				a.settings, a.settingsSession, a.managementSection = true, v.after.SettingsSession, v.settingsSection
 			case "ssh":
-				a.ssh, a.sshDialogSession = v.ssh, v.after.Session
+				a.connections.State = a.connections.State.WithWindow(v.ssh, v.after.Session)
 			case "operations":
 				a.actionView.open = true
 				a.actionView.session = v.after.Session

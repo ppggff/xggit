@@ -64,10 +64,11 @@ func (p *page) jobRefs(s *session) [pageJobCount]commandJobRef {
 // Installation uses its own stage-aware cancellation and is intentionally absent.
 func (a *App) commandJobRefs() []commandJobRef {
 	reading, follow := a.logs.Slots()
+	program, server := a.connections.Slots()
 	appJobs := [...]commandJobRef{
 		{job: &a.openJob, name: "open-repository"}, {job: &a.chooseJob, name: "choose-repository"},
-		{job: &a.exportJob, name: "export"}, {job: &a.git.job, name: "git-configuration"},
-		{job: &a.sshProbe, name: "ssh-probe"}, {job: &a.catalog.job, name: "catalog-management"},
+		{job: &a.exportJob, name: "export"}, {job: program, name: "git-configuration"},
+		{job: server, name: "ssh-probe"}, {job: &a.catalog.job, name: "catalog-management"},
 		{job: reading, name: "diagnostics"}, {job: follow, name: "diagnostics-live"},
 	}
 	count := len(appJobs)

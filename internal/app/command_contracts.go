@@ -28,7 +28,7 @@ type UICommandContract struct {
 
 const (
 	stateCompanions            feature.StateID = "original-execution-companions"
-	stateExecution             feature.StateID = "execution-configuration"
+	stateExecution             feature.StateID = feature.StateExecution
 	stateObservation           feature.StateID = "observation"
 	stateCollaboration         feature.StateID = "collaboration"
 	stateCLIMarks              feature.StateID = "cli-marks"
@@ -43,7 +43,7 @@ const (
 	stateNavigator             feature.StateID = "navigator"
 	stateSettingsDraft         feature.StateID = "settings-draft"
 	stateTheme                 feature.StateID = "theme"
-	stateCatalog               feature.StateID = "catalog"
+	stateCatalog               feature.StateID = feature.StateCatalog
 	stateOperations            feature.StateID = "operation-history"
 	stateCommandPanel          feature.StateID = "command-panel"
 	stateDefinitions           feature.StateID = "command-definitions"
@@ -56,7 +56,6 @@ const (
 var commandStateContracts = map[feature.StateID]feature.StateContract{
 
 	stateCompanions:             {ID: string(stateCompanions), Owners: []string{"application-settings", "current-run"}, Fields: []string{"panels", "navigator", "layout", "catalog", "repositories", "jobs"}, Default: "默认无待消费附带意图；沿原prefs最近/工具栏统计和受限面板姿态", Save: "只消费实际原执行事实；最近/工具栏usage按原settings保存，面板/阅读按workspace v2", SaveFailure: "保主业务真实前缀及旧有效快照，原根报告附带失败；不创建新根或自动重试", Restore: "直接安装已有最近/usage/面板姿态；不增统计、不重放关闭/激活/焦点"},
-	stateExecution:              {ID: string(stateExecution), Owners: []string{"application-settings", "repository", "current-run"}, Fields: []string{"settingsForm", "git", "sshProbe", "catalog"}, Default: "defaults()/settingsDraftFor原Git/SSH默认；已应用、草稿与运行探测分离", Save: "原settings与catalog默认执行配置分步真实保存；探测/Binding不保存为动作", SaveFailure: "已保存settings前缀保留；catalog失败独立报告，旧有效目录不丢，明确重试补齐", Restore: "直接装已应用配置/草稿/目录，独立启动读取；不重放probe/configure或借旧Binding续任务"},
 	stateObservation:            {ID: string(stateObservation), Owners: []string{"current-run"}, Fields: []string{"token", "commands", "jobs"}, Default: "当前已加载只读投影；无新业务默认值", Save: "不保存查询或执行动作", SaveFailure: "查询不写存储", Restore: "观察直接安装后的状态，不启动业务执行"},
 	stateCollaboration:          {ID: "collaboration", Owners: []string{"repository", "page"}, Fields: []string{"collaboration"}, Default: "empty; AI grants disabled", Save: "atomic collaboration shard index and page view workspace", SaveFailure: "previous data and draft retained", Restore: "install saved data; never replay commands"},
 	stateCLIMarks:               {ID: string(stateCLIMarks), Owners: []string{"current-run", "page"}, Fields: []string{"automation"}, Default: "每位作者在本页初始没有标记", Save: "仅保留本次运行中的页与内容版本", SaveFailure: "保留原标记版本", Restore: "重启不安装标记，切页后旧标记失效"},

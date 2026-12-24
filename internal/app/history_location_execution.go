@@ -74,20 +74,6 @@ func (a *App) typedTaskGuard(e *cmdexec.Execution, j *cmdexec.Slot, generation u
 	if undoOf(e) != nil {
 		return a.undoReplayTaskGuard(undoOf(e), j, generation)
 	}
-	if sharedProfileOf(e) != nil {
-		return a.sharedProfileTaskGuard(sharedProfileOf(e), j, generation)
-	}
-	if configurationOf(e) != nil {
-		v := configurationOf(e)
-		expected := &a.git.job
-		if v.id == "repo.ssh.probe" {
-			expected = &a.sshProbe
-		}
-		if j != expected || generation != v.generation {
-			return cmdkernel.Guard{}
-		}
-		return a.executionConfigurationGuard(v)
-	}
 	if themeImportOf(e) != nil {
 		return a.themeImportGuard(themeImportOf(e))
 	}

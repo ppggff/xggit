@@ -134,7 +134,7 @@ func catalogActivationSourceKey(c repocatalog.Catalog, ref repocatalog.Reference
 }
 
 func (a *App) prepareCatalogActivation(args cmdexec.Args, admittedDefault *gitread.Executor) (*catalogActivationIntent, *gitread.Binding, error) {
-	if reason := a.sharedProfileDisabled(); reason != "" {
+	if reason := a.catalogChangeDisabled(); reason != "" {
 		return nil, nil, fmt.Errorf("%s", reason)
 	}
 	if args.ProjectionToken != "" && args.ProjectionToken != a.catalogPanelToken() {

@@ -143,7 +143,7 @@ func registeredRouteExpressionSeen(expr ast.Expr, coordinators map[string]*ast.F
 			typed, resolve := false, false
 			ast.Inspect(fn.Body, func(n ast.Node) bool {
 				if call, ok := n.(*ast.CallExpr); ok {
-					if id, ok := call.Fun.(*ast.Ident); ok && id.Name == "prepareTypedCommand" {
+					if id, ok := call.Fun.(*ast.Ident); ok && (id.Name == "prepareTypedCommand" || id.Name == "prepareFeatureIntent") {
 						typed = true
 					}
 					if sel, ok := call.Fun.(*ast.SelectorExpr); ok && strings.HasPrefix(sel.Sel.Name, "resolve") {

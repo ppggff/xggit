@@ -10,6 +10,7 @@ import (
 	"sort"
 
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/connections"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
 	"xggit/internal/sessionstate"
@@ -23,7 +24,6 @@ type catalogRuntime struct {
 	panel          catalogPanelState
 	job            cmdexec.Slot
 	readings       map[string]savedSession
-	check          *profileCheck
 	fromPanel      bool
 	store          *repocatalog.Store
 	err            string
@@ -262,7 +262,7 @@ func (a *App) catalogLegacySnapshot(observed *gitread.Repo, requested ...string)
 type UICatalogState struct {
 	InteractionError string               `json:"interactionError,omitempty"`
 	Token            string               `json:"token"`
-	Check            *profileCheck        `json:"check,omitempty"`
+	Check            *connections.Check   `json:"check,omitempty"`
 	Panel            catalogPanelState    `json:"panel"`
 	SavedSources     []string             `json:"savedSources"`
 	Available        bool                 `json:"available"`
@@ -271,11 +271,7 @@ type UICatalogState struct {
 }
 
 func (a *App) catalogUIState() UICatalogState {
-	v := UICatalogState{InteractionError: a.catalogInteractionError(), Token: a.catalogPanelToken(), Available: a.catalog.store != nil && a.catalog.err == "", Error: a.catalog.err, Panel: a.catalogPanelSnapshot(), SavedSources: a.savedCatalogSources()}
-	if a.catalog.check != nil {
-		check := *a.catalog.check
-		v.Check = &check
-	}
+	v := UICatalogState{InteractionError: a.catalogInteractionError(), Token: a.catalogPanelToken(), Available: a.catalog.store != nil && a.catalog.err == "", Error: a.catalog.err, Panel: a.catalogPanelSnapshot(), SavedSources: a.savedCatalogSources(), Check: a.connections.State.Check()}
 	if a.catalog.store != nil {
 		c := a.catalog.store.Snapshot()
 		v.Data = &c

@@ -70,6 +70,7 @@ type registeredFeature struct {
 type featureRule struct {
 	id          feature.AvailabilityID
 	unavailable func(availabilityContext, commandDefinition) string
+	windowless  bool
 }
 
 type featureCommand struct {
@@ -93,7 +94,7 @@ func bindFeature[H feature.Host](f feature.Feature[H], host func(availabilityCon
 		}
 		out.rules = append(out.rules, featureRule{rule.ID, func(a availabilityContext, d commandDefinition) string {
 			return rule.Unavailable(host(a), feature.Question{Command: d.ID, Arguments: a.args.DomainRaw})
-		}})
+		}, rule.Windowless})
 	}
 	for _, c := range f.Commands {
 		d := c.Definition()
