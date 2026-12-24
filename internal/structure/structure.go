@@ -241,6 +241,11 @@ func CheckFields(table []Field, files []File, host *appsource.Package) []string 
 			}
 		}
 	}
+	for _, name := range shared {
+		if host.Host.Scope().Lookup(name) == nil && host.Host.Scope().Lookup("App") != nil {
+			issues = append(issues, "no such shared struct: "+name)
+		}
+	}
 	outside := Outside(table, fileOwner, host)
 	for _, name := range shared {
 		for _, v := range structFields(host.Host, name) {
@@ -340,6 +345,17 @@ func Outside(table []Field, fileOwner map[string]string, host *appsource.Package
 	for _, file := range host.Files {
 		name := path.Base(host.File(host.FileSet.Position(file.Pos()).Filename))
 		ast.PreorderStack(file, nil, func(n ast.Node, stack []ast.Node) bool {
+			if sel, ok := n.(*ast.SelectorExpr); ok {
+				// A promoted method writes the embedded value it belongs to.
+				if s := host.Info.Selections[sel]; s != nil && s.Kind() == types.MethodVal && changes(s) {
+					for _, v := range selected(s) {
+						if field := ids[v]; field != "" && owner[field] != fileOwner[name] {
+							counts[field]++
+							break
+						}
+					}
+				}
+			}
 			id, ok := n.(*ast.Ident)
 			if !ok {
 				return true

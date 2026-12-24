@@ -211,7 +211,7 @@ page.todoFindCache collaboration derived - 0
 page.workingCommentLocations collaboration derived - 0
 page.collaborationIndexEpoch collaboration runtime - 1
 page.locationJob collaboration runtime - 11
-page.pageCollaborationState collaboration state - 0
+page.pageCollaborationState collaboration state - 19
 page.pendingComment collaboration state - 1
 page.pendingLine collaboration state - 1
 page.comparisonEndpoints compare content - 3
@@ -281,7 +281,7 @@ page.historySource history runtime - 0
 page.referenceJob history runtime - 13
 page.retryHistory history runtime - 0
 page.failedQuery history state FailedQuery 2
-page.historyPageState history state - 3
+page.historyPageState history state - 8
 page.inputsRestored history state - 1
 page.pageQueryState history state - 4
 page.recordHistoryVisit history state - 2
@@ -394,4 +394,4 @@ pageCollaborationState.collaboration collaboration state Collaboration 0
 pageCollaborationState.legacyTodo collaboration state Collaboration 0
 pageCollaborationState.todo collaboration state Collaboration 1
 detailSlot.shown detail derived - 1
-detailSlot.slotWait detail runtime - 0
+detailSlot.slotWait detail runtime - 11

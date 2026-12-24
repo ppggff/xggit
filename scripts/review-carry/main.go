@@ -244,6 +244,13 @@ func load(root string, paths []string, moves []Move) (*sources, error) {
 				return nil, fmt.Errorf("%s is declared twice", id)
 			}
 			declared[id] = true
+			for _, field := range s.fields(p.Host.Scope().Lookup(name)) {
+				id := s.id(field)
+				if declared[id] {
+					return nil, fmt.Errorf("%s is declared twice", id)
+				}
+				declared[id] = true
+			}
 		}
 		for _, file := range p.Files {
 			name := p.File(p.FileSet.Position(file.Pos()).Filename)
@@ -384,6 +391,22 @@ func (s *sources) typeName(t types.Type) string {
 	return t.String()
 }
 
+// fields lists the named fields a struct type declares itself.
+func (s *sources) fields(o types.Object) []*types.Var {
+	t, ok := o.(*types.TypeName)
+	if !ok || t.IsAlias() {
+		return nil
+	}
+	st, ok := t.Type().Underlying().(*types.Struct)
+	if !ok {
+		return nil
+	}
+	s.index(t.Pkg())
+	return slices.DeleteFunc(slices.Collect(st.Fields()), func(f *types.Var) bool {
+		return f.Embedded() || f.Name() == "_" || s.owners[f] != t.Name()
+	})
+}
+
 func (s *sources) index(pkg *types.Package) {
 	if s.indexed[pkg] {
 		return
@@ -454,8 +477,15 @@ func (c *comparison) declarations(checked map[string]bool) []string {
 		list = append(list, "declaration "+id)
 	}
 	for id, f := range c.now.byID {
-		if old := c.was.byID[id]; old != nil && !old.decl.Name.IsExported() && f.decl.Recv != nil && implicitCalls[f.decl.Name.Name] {
+		old := c.was.byID[id]
+		if old == nil || f.decl.Recv == nil || old.decl.Name.Name == f.decl.Name.Name {
+			continue
+		}
+		if implicitCalls[f.decl.Name.Name] {
 			list = append(list, "method now called through interfaces "+id)
+		}
+		if implicitCalls[old.decl.Name.Name] {
+			list = append(list, "method no longer called through interfaces "+id)
 		}
 	}
 	return list

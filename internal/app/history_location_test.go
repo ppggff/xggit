@@ -194,6 +194,35 @@ func TestHistoryLocationRefSearchKeepsAppliedQueryAndDraftContract(t *testing.T)
 	}
 }
 
+// Searching for a reference from a tag page changes its search field, not which
+// tag it shows, also after a restart and after closing is undone.
+func TestTagPageKeepsItsNameWhenItsSearchTextChanges(t *testing.T) {
+	a, _, q := locationFixture(t)
+	s := a.current()
+	const name = "refs/tags/location-tag"
+	r := a.ExecuteUICommand(a.pageCommandRequest("tag.open", `{"target":"`+name+`"}`))
+	if done := finishHistorySelection(t, a, q, r); done.Status != "completed" {
+		t.Fatal(done)
+	}
+	p := s.current()
+	if p.kind != "tag" || p.tagName != name {
+		t.Fatal(p.kind, p.tagName)
+	}
+	r = a.ExecuteUICommand(a.pageCommandRequest("history.search", `{"kind":"ref","query":"refs/heads/location","page":"`+p.id+`"}`))
+	if done := finishHistorySelection(t, a, q, r); done.Status != "completed" || p.draft.Text() != "refs/heads/location" {
+		t.Fatal(done, p.draft.Text())
+	}
+	saved := pageSnapshot(p)
+	if saved.SearchText != name || saved.Inputs.Text != name || captureInputs(p).Text != "refs/heads/location" {
+		t.Fatalf("saved %q and %q", saved.SearchText, saved.Inputs.Text)
+	}
+	restored := newPage(p.repo, saved.Title, saved.Kind)
+	applyPageInputs(restored, saved)
+	if restored.tagName != name {
+		t.Fatal("restored another tag", restored.tagName)
+	}
+}
+
 func TestPageOpenLocationAfterNavigationRoundTrip(t *testing.T) {
 	for _, route := range []string{"page.activate", "repo.activate"} {
 		t.Run(route, func(t *testing.T) {

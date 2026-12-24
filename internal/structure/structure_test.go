@@ -158,7 +158,7 @@ func TestNewFilesFieldsAndWritesAreRefused(t *testing.T) {
 		}
 	}
 	write("go.mod", "module xggit\n\ngo 1.27\n")
-	write("internal/target/target.go", "package target\ntype Target struct { Path string }\n")
+	write("internal/target/target.go", "package target\ntype Target struct { Path string }\nfunc (t *Target) Clear() { t.Path = \"\" }\nfunc (t Target) Text() string { return t.Path }\n")
 	write("internal/app/tag.go", `package app
 import "xggit/internal/target"
 type version int
@@ -182,6 +182,10 @@ func (p *page) openTag(name string) { p.tag = append(p.tag, name); p.tagVersion.
 		"package app\nfunc read(p *page) int { return len(p.tag) + int(p.tagVersion) }\n":           "",
 		"package app\nfunc f(p *page) { p.tag = nil }\n":                                            "page.tag is written 1 times outside tag, was 0",
 		"package app\nfunc f(p *page) { p.Path = \"\" }\n":                                          "page.Target is written 1 times outside tag, was 0",
+		"package app\nfunc f(p *page) { p.Clear() }\n":                                              "page.Target is written 1 times outside tag, was 0",
+		"package app\nfunc f(p *page) { p.Target.Clear() }\n":                                       "page.Target is written 1 times outside tag, was 0",
+		"package app\nfunc f(p *page) string { return p.Text() }\n":                                 "",
+		"package app\ntype App struct{}; type session struct{}; type detailSlot struct{}\n":         "no such shared struct: historyPageState; no such shared struct: pageCollaborationState; no such shared struct: pageQueryState; no such shared struct: pageState",
 		"package app\nfunc f(p *page) { p.tag[0] = \"\" }\n":                                        "page.tag is written 1 times outside tag, was 0",
 		"package app\nfunc f(p *page) *[]string { return &p.tag }\n":                                "page.tag is written 1 times outside tag, was 0",
 		"package app\nfunc f(p *page) { p.tagVersion.next() }\n":                                    "page.tagVersion is written 1 times outside tag, was 0",

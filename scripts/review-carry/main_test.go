@@ -294,7 +294,30 @@ func TestCarryAcceptsRenamesInPlace(t *testing.T) {
 	}
 }
 
+func TestCarryReportsRenamedMethodsFoundByName(t *testing.T) {
+	const file = "internal/app/page.go"
+	source := func(name string) map[string]string {
+		return map[string]string{file: "package app\ntype page struct { first int }\nfunc (p page) " + name + "() string { return \"\" }\n"}
+	}
+	for _, test := range []struct{ was, now, want string }{
+		{"Label", "String", "method now called through interfaces xggit/internal/app.page.Label"},
+		{"String", "Label", "method no longer called through interfaces xggit/internal/app.page.String"},
+		{"Label", "Text", ""},
+	} {
+		_, open, _, err := carryFrom(t, source(test.was), source(test.now), Move{"xggit/internal/app", "xggit/internal/app", map[string]string{"page." + test.now: test.was}})
+		if err != nil || test.want != "" && !slices.Contains(open, test.want) || test.want == "" && len(open) != 0 {
+			t.Errorf("%s to %s: open %q, %v", test.was, test.now, open, err)
+		}
+	}
+}
+
 func TestCarryRejectsAmbiguousRecords(t *testing.T) {
+	const file = "internal/app/page.go"
+	was := map[string]string{file: "package app\ntype page struct { old, other int }\nfunc (p *page) run() bool { n := p.old; return p.old == n }\n"}
+	now := map[string]string{file: "package app\ntype page struct { main, old, other int }\nfunc (p *page) run() bool { n := p.main; return p.old == n }\n"}
+	if _, _, _, err := carryFrom(t, was, now, Move{"xggit/internal/app", "xggit/internal/app", map[string]string{"page.main": "old"}}); err == nil {
+		t.Error("accepted a new field that takes the old name of a renamed one")
+	}
 	partial := kernelMove
 	partial.Names = map[string]string{"Execution": "execution", "New": "newExecution", "Make": "newExecution"}
 	if _, _, _, err := carry(t, map[string]string{"internal/kernel/kernel.go": movedKernel, "internal/app/caller.go": movedCaller}, partial); err == nil {

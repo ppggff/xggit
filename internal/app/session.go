@@ -235,8 +235,8 @@ func pageSnapshot(p *page) savedPage {
 		}
 		v.ReferenceMode, v.Included, v.Hidden = p.referenceMode, cloneFlags(p.included), cloneFlags(p.hidden)
 		if p.inputsRestored {
-			v.Inputs = captureInputs(p)
-			v.SearchText, v.SearchKind, v.SearchRegexp = p.draft.Text(), p.draft.Kind(), p.draft.Regexp()
+			v.Inputs = p.savedInputs()
+			v.SearchText, v.SearchKind, v.SearchRegexp = p.savedSearchText(), p.draft.Kind(), p.draft.Regexp()
 		}
 		return v
 	}

@@ -113,8 +113,22 @@ func tagPayloadReady(p *page) bool {
 	return p != nil && p.kind == pagekind.Tag && p.tag != nil && strings.EqualFold(p.tag.OID, p.sourceRev) && p.tag.Name == p.tagName
 }
 
-// nameTag sets the tag a page shows. The search field starts with the same
-// text, and that is where the workspace file keeps the name.
+// nameTag sets the tag a page shows. The search field starts with the same text.
 func (p *page) nameTag(name string) {
 	p.tagName, p.draft = name, p.draft.WithText(name)
+}
+
+// savedSearchText is the search text of a saved page. A tag page keeps its name
+// there, whatever has been typed into its search field since.
+func (p *page) savedSearchText() string {
+	if p.kind == pagekind.Tag {
+		return p.tagName
+	}
+	return p.draft.Text()
+}
+
+func (p *page) savedInputs() *pageInputs {
+	v := captureInputs(p)
+	v.Text = p.savedSearchText()
+	return v
 }

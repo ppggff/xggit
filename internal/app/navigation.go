@@ -404,7 +404,7 @@ func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, ve
 			copy := *v.saved
 			copy.PageID = p.id
 			// Navigation restores a visit, never submits or replaces live drafts.
-			copy.Inputs = captureInputs(p)
+			copy.Inputs = p.savedInputs()
 			copy.Sidebar = capturePageSidebar(p)
 			copy.ReadingOptions = encodePageReadingOptions(p.readingOptions)
 			copy.ReferenceMode = p.referenceMode

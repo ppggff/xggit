@@ -166,6 +166,26 @@ func TestTagAliasesAndFileOnlyRefreshIdentity(t *testing.T) {
 		t.Fatal("module would lose selected entry")
 	}
 }
+func TestTagContentBelongsToItsNameAndObject(t *testing.T) {
+	p := newPage(&gitread.Repo{}, "Tag · one", "tag")
+	p.sourceRev = "object"
+	p.nameTag("refs/tags/one")
+	p.tag = &gitread.TagInfo{OID: "object", Name: "refs/tags/one"}
+	document := tagDocumentIdentity(p)
+	if !tagPayloadReady(p) {
+		t.Fatal("the content of the tag is not ready")
+	}
+	p.nameTag("refs/tags/two")
+	if tagPayloadReady(p) || tagDocumentIdentity(p) == document {
+		t.Error("another tag of the same object shows this content")
+	}
+	p.nameTag("refs/tags/one")
+	p.sourceRev = "other"
+	if tagPayloadReady(p) || tagDocumentIdentity(p) == document {
+		t.Error("another object shows this content")
+	}
+}
+
 func TestOversizedPatchFallsBackToSelectedSource(t *testing.T) {
 	dir := t.TempDir()
 	git := func(args ...string) {

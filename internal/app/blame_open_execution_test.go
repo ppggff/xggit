@@ -194,6 +194,30 @@ func TestBlameOriginHoldsOnlyForTheSameLineOfTheSameResult(t *testing.T) {
 	}
 }
 
+func TestOpeningFromBlameBelongsToItsPageWhileRunning(t *testing.T) {
+	a, h, p, _ := blameOpenFixture(t)
+	r := openBlame(t, a, p, "1")
+	e := a.commands.executions[r.RequestID]
+	if e == nil || !opensFromBlame(e, p) {
+		t.Fatal("the running command is not found", r)
+	}
+	if opensFromBlame(e, h) || opensFromBlame(e, newPage(p.repo, "Blame", "blame")) {
+		t.Error("belongs to another page")
+	}
+	intent := locateOf(e)
+	line := intent.line
+	intent.line = nil
+	if opensFromBlame(e, p) {
+		t.Error("a location without a line counts as opened from Blame")
+	}
+	intent.line = line
+	a.cancelLocationExecution(e, "superseded", "test")
+	intent.source = p
+	if opensFromBlame(e, p) {
+		t.Error("still opening after it was cancelled")
+	}
+}
+
 func TestBlameExecutionCancelAndCloseSourceRejectLatePublication(t *testing.T) {
 	for _, stage := range []string{"locate", "detail"} {
 		t.Run(stage, func(t *testing.T) {

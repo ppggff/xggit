@@ -923,8 +923,8 @@
     },
     "internal/app/restore.go:capturePage": {
       "kind": "lifecycle",
-      "digest": "2b9b1ee2eb2361ab191560aa30d40f44a9ef3a964d87d55cd693adaa951aec96",
-      "reason": "临时查看持久化原目标，其他页面使用同一目标序列化规则，阅读位置独立保存。 2026-12-23：显示选项按存档分组整体取出，存档字段名和顺序不变。 2026-12-23：行号从槽位状态取出，存档字段不变。 2026-12-23：已选中标记改从详情等待目标读取，存档字段和取值不变。 2026-12-23：行号改从 State.Row 取，存档字段不变。 2026-12-23：搜索字段从 draft 写出，字段名和格式不变。 阅读目标由 saveTarget 写入，字段和取值不变。"
+      "digest": "b78dbb8c141c8573dc0ddb172b659a6e7e7aacedb7368755a64f0c6d7b7cfa88",
+      "reason": "临时查看持久化原目标，其他页面使用同一目标序列化规则，阅读位置独立保存。 2026-12-23：显示选项按存档分组整体取出，存档字段名和顺序不变。 2026-12-23：行号从槽位状态取出，存档字段不变。 2026-12-23：已选中标记改从详情等待目标读取，存档字段和取值不变。 2026-12-23：行号改从 State.Row 取，存档字段不变。 2026-12-23：搜索字段从 draft 写出，字段名和格式不变。 阅读目标由 saveTarget 写入，字段和取值不变。 A saved tag page is named by the page, not by the typed search text. Fields, format and other kinds of pages are unchanged."
     },
     "internal/app/restore.go:restoreHistoryReading": {
       "digest": "2177473e3afa1b45e0dd85552e4155897bfdda663d9389db724b773d1d516279",
@@ -3827,9 +3827,9 @@
       "reason": "按值复制已安装的阅读会话，独立复制可变正文和阅读状态，不携带任务或输入控制器。 2026-12-23：五个显示字段改为复制一个不可变选项值。 2026-12-23：捕获的快照放入详情槽位的已显示一半，复制范围不变。 2026-12-23：快照保存已生效查询的路径与引用，不含输入框内容，仍不能交互或保存。 The kept detail takes a detached copy of the whole page state instead of naming its fields; it includes the same ones, and the parent list is still cloned."
     },
     "internal/app/session.go:pageSnapshot": {
-      "digest": "fdec12fe404c87e857334de0e392b7c636b9f83fe746dde8069df92efc6089eb",
+      "digest": "5962fa5c21bb3115b601bb94fbb864b4a174d55d09659872cb98ed4ffef42129",
       "kind": "execution",
-      "reason": "H19：重复未完成Search恢复保留原saved应用值/Reading，仅叠加当前输入草稿；周期保存不把空未读结果写回。 F1 2026-11-14: Overlay live page intent/options/sidebar on pending restore snapshot without losing unread body state. Pending history saves include the effective Diff context fields alongside page reading options without capturing an unloaded body. Checkpoints also retain the installed discussion view and reconcile saved Diff expansion with the live page context. A pending read checkpoints the live collaboration owner with inert v2 fields preserved independently. 待恢复页的折行值继续用独立编码副本捕获。 2026-12-23：尚未显示过内容的 Blame 页面仍按原存档的位置和行号保存。 2026-12-23：首层等待目标合并了原来的三个字段，未读完时仍按原存档保存，已接受的输入照旧覆盖。 2026-12-23：搜索页未重建的存档已在首层槽位，不再单独取，保存内容不变。 2026-12-23：存档的输入部分取自 draft，条件取自查询，字段名和格式不变。"
+      "reason": "H19：重复未完成Search恢复保留原saved应用值/Reading，仅叠加当前输入草稿；周期保存不把空未读结果写回。 F1 2026-11-14: Overlay live page intent/options/sidebar on pending restore snapshot without losing unread body state. Pending history saves include the effective Diff context fields alongside page reading options without capturing an unloaded body. Checkpoints also retain the installed discussion view and reconcile saved Diff expansion with the live page context. A pending read checkpoints the live collaboration owner with inert v2 fields preserved independently. 待恢复页的折行值继续用独立编码副本捕获。 2026-12-23：尚未显示过内容的 Blame 页面仍按原存档的位置和行号保存。 2026-12-23：首层等待目标合并了原来的三个字段，未读完时仍按原存档保存，已接受的输入照旧覆盖。 2026-12-23：搜索页未重建的存档已在首层槽位，不再单独取，保存内容不变。 2026-12-23：存档的输入部分取自 draft，条件取自查询，字段名和格式不变。 The inputs written over a page that is still being restored name a tag by the page, not by the typed search text."
     },
     "internal/app/app.go:*App.persistPrefs": {
       "digest": "9ca6d01528339375ba8eaf36979cb102cb74373318966689842340a966f199fe",
@@ -4532,9 +4532,9 @@
       "reason": "回收页面时撤销正文补全及定位任务，原快照不保存运行中的工作。"
     },
     "internal/app/operation_snapshot.go:*App.operationState": {
-      "digest": "76b05170ba647f18cd4e3311b413461794a82fd3b1d91249a62bf3b0250569c3",
+      "digest": "0d563444c91bcb43d9ed8c9e3ff957a0a62c0120d670a9a4d9074f42975942b5",
       "kind": "execution",
-      "reason": "G2c2：有界值快照新增显式目标页，供原publication冻结及Before展示；不比较UI差异判成功、不泄漏map/slice，不存Git正文。 F1 2026-11-14: Bound operation receipt captures explicit target range, not foreground range; full durable save remains separate. 操作记录从同一导航集合读取活动下标和仓库顺序。 保存页面排序与文件夹优先，不记录点击。 2026-12-23：显示选项按存档分组整体写入，字段和值不变。 2026-12-23：操作前后状态的行号取自槽位；等待恢复时仍带出存档的阅读状态。 2026-12-23：选中行改从 State.Row 取，保存内容不变。 2026-12-23：可见目标的查询以有界的已生效查询为底，搜索部分用显示值；条件列表过长的截断标记由前面的复制给出，不再处理第二份。"
+      "reason": "G2c2：有界值快照新增显式目标页，供原publication冻结及Before展示；不比较UI差异判成功、不泄漏map/slice，不存Git正文。 F1 2026-11-14: Bound operation receipt captures explicit target range, not foreground range; full durable save remains separate. 操作记录从同一导航集合读取活动下标和仓库顺序。 保存页面排序与文件夹优先，不记录点击。 2026-12-23：显示选项按存档分组整体写入，字段和值不变。 2026-12-23：操作前后状态的行号取自槽位；等待恢复时仍带出存档的阅读状态。 2026-12-23：选中行改从 State.Row 取，保存内容不变。 2026-12-23：可见目标的查询以有界的已生效查询为底，搜索部分用显示值；条件列表过长的截断标记由前面的复制给出，不再处理第二份。 The page recorded with an operation names its tag by the page, not by the typed search text."
     },
     "internal/app/operation_snapshot.go:*App.operationStore": {
       "digest": "3f676a37f35c46a3623e2de2a74923f558481df74d9963f35ba09f6fefbd68c2",
@@ -12262,9 +12262,9 @@
       "reason": "选择请求由原页实例、来源、工作树、比较端点、正文和任务代次共同识别。相同工作树重新发现与切到后台允许继续；固定端点不随 HEAD 移动。"
     },
     "internal/app/navigation.go:*App.applyVisit": {
-      "digest": "245594ecde153ba55e5431319842f2d26848bccc9d51b063b8f282af3085f63d",
+      "digest": "8b0186ae42454b73792c934c88f8bf34c48ba4d291f4498088035369676d16c1",
       "kind": "execution",
-      "reason": "沿正式导航回执还原访问目的地和阅读目标。同一比较页的模式、文件与正文位置来自该访问快照，保留输入与设置的原有所有权。 2026-12-23：返回已关闭页面时把检查点交给 awaitRestore；跨工作树的判断改读待恢复位置。 2026-12-23：换到访问记录的目标时撤下待生效模式；比较页的文件路径写入详情等待目标。 2026-12-23：比较页访问记录的文件和位置由 reopenAt 一次写入，仍在原导航提交内。 2026-12-23：返回时一次装回列表窗口的查询，条件随查询恢复，不再单独装回条件列表；不重放筛选。 检查点的阅读目标由 saveTarget 写入，写入的字段和时机不变。 页面类型改用同名同值的具名常量，取值和比较不变。 Kind of a detached visit, mode of a comparison and the visited commit are installed by replacing the page state at the same points; the isolated page used for geometry gets only the repository, as before."
+      "reason": "沿正式导航回执还原访问目的地和阅读目标。同一比较页的模式、文件与正文位置来自该访问快照，保留输入与设置的原有所有权。 2026-12-23：返回已关闭页面时把检查点交给 awaitRestore；跨工作树的判断改读待恢复位置。 2026-12-23：换到访问记录的目标时撤下待生效模式；比较页的文件路径写入详情等待目标。 2026-12-23：比较页访问记录的文件和位置由 reopenAt 一次写入，仍在原导航提交内。 2026-12-23：返回时一次装回列表窗口的查询，条件随查询恢复，不再单独装回条件列表；不重放筛选。 检查点的阅读目标由 saveTarget 写入，写入的字段和时机不变。 页面类型改用同名同值的具名常量，取值和比较不变。 Kind of a detached visit, mode of a comparison and the visited commit are installed by replacing the page state at the same points; the isolated page used for geometry gets only the repository, as before. A visit keeps the live inputs of its page, and for a tag page the name of the tag instead of the typed text, so that restoring the visit does not rename the page."
     },
     "internal/app/navigation.go:*session.isWorktreeMain": {
       "digest": "0336288767a377b58cb6f68fa509d50b0aa98a105b97cda5d75f1ab93e28d6b8",
@@ -15970,6 +15970,66 @@
       "kind": "execution",
       "digest": "c93fa4c66ef756633d9f6765e64be7cf592c22e2e837040a0a710214a635f164",
       "reason": "由刷新按类型拆出，逐句相同。门禁限定只能经类型表从刷新命令调用。"
+    },
+    "internal/app/blame_open_execution.go:*App.selectBlameOrigin": {
+      "kind": "execution",
+      "digest": "dfe13a28dadf2ecf0e5e83bfbf0aa7aa3c880939ae067f53c20963c11c6c4875",
+      "reason": "Commits the line of a Blame result whose commit is being opened: only while the page still shows that line of that result and the location is live, with the line before and after in the receipt. It moved here from applyHistoryLocation and was not checked on its own since."
+    },
+    "internal/app/blame_open_execution.go:*blameOrigin.shownBy": {
+      "kind": "execution",
+      "digest": "2777d8dec2d7ad4d5e2a63ca6d2550548e08969c79f651ecdcdfe440b1c5e8bb",
+      "reason": "Compares version, path, read, row, commit and line with what the page shows; one difference is enough to refuse the commit of the line. It only reads."
+    },
+    "internal/app/blame_open_execution.go:opensFromBlame": {
+      "kind": "execution",
+      "digest": "cc2b12601471298c7e26211030a549acab111563deb4074701296cfe0e26d59e",
+      "reason": "Finds the running location command that was started from a line of this page. It only reads; the callers cancel it or describe it."
+    },
+    "internal/app/tags.go:*page.nameTag": {
+      "kind": "execution",
+      "digest": "a750b1811cd39b78bdb156ca60a115d82b56aa2e47d0730113f8e68491e987dc",
+      "reason": "The only place that names the tag of an open page; the search field starts with the same text."
+    },
+    "internal/app/tags.go:*page.savedInputs": {
+      "kind": "execution",
+      "digest": "642355d30750917020d0bda2e4898fcf9c9bf570f65dd3af545d0d1b28bbcbdb",
+      "reason": "The live inputs for a saved page, with the search text chosen by savedSearchText. The live draft is not changed."
+    },
+    "internal/app/tags.go:*page.savedSearchText": {
+      "kind": "execution",
+      "digest": "0860ddede4233571442b0aefc8b6978daaccfdd125a3eff865ff5f500e59e926",
+      "reason": "What the search text of a saved page holds: the tag of a tag page, otherwise the typed text. It only reads."
+    },
+    "internal/readtarget/target.go:ReadingTarget.CheckWorkingFileBase": {
+      "kind": "execution",
+      "digest": "2881ccf9c451b5c3f4a522ed11779ef52f3cd7550eb20fffb7dfd7c709fe14e1",
+      "reason": "Refuses an incremental read when HEAD moved since the comparison: the recorded base first, then the repository. It reads HEAD with the context of the caller and changes nothing."
+    },
+    "internal/readtarget/target.go:ReadingTarget.FileRequest": {
+      "kind": "execution",
+      "digest": "0ef1059453601c076e58b48da51a5dcbfd8ae9714dba91a0a067221bf1a8867b",
+      "reason": "Builds the request for one file from the target and the mode. It starts nothing."
+    },
+    "internal/readtarget/target.go:ReadingTarget.HeadScopedTarget": {
+      "kind": "execution",
+      "digest": "dab000469761ff9c061f22208d928e2e76c50dde63ab428271e27ef1f4338693",
+      "reason": "Returns a changed copy that names a scope following HEAD, without the HEAD it was read at. The receiver is a value."
+    },
+    "internal/readtarget/target.go:ReadingTarget.ListRequest": {
+      "kind": "execution",
+      "digest": "56adc05c49a47bcc2cab5cacdd2c50ae39f787905d8cf778735fcbcd32ed495e",
+      "reason": "Builds the request for the change list from the target and the mode; a single file limits it. It starts nothing."
+    },
+    "internal/readtarget/target.go:ReadingTarget.SameHeadScopedTarget": {
+      "kind": "execution",
+      "digest": "6e7edbfa9a6839ca70dc71aa06f8f777e9ce9862930a2da9a81d1496828ad7b8",
+      "reason": "Compares two targets by the scope they follow. It only reads."
+    },
+    "internal/readtarget/target.go:ReadingTarget.StandaloneWorktreeFile": {
+      "kind": "execution",
+      "digest": "721c6f1817b4b149448919b384a5f329606310ff20020d6b2ade7fa001e11531",
+      "reason": "A pure test of the target: one named file of the working tree without a change list."
     }
   },
   "commands": {
