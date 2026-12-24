@@ -281,3 +281,27 @@ func TestLogUIActualGoToInvalidDraftAndApply(t *testing.T) {
 		t.Fatal("goto did not apply line 2", diagnosticReadingForTest(a), a.error)
 	}
 }
+
+func TestLogLevelMenuFiltersAndShowsItsChoice(t *testing.T) {
+	a := diagnosticCommandFixture(t)
+	tt := ui.NewTester(a.diagnosticsView, 1100, 800)
+	for _, level := range []string{"WARN", "ERROR", "INFO"} {
+		if err := tt.Click("筛选"); err != nil {
+			t.Fatal(err)
+		}
+		if err := tt.ChooseMenuItem("显示级别 · 全部级别", level); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		if got := a.UIState().Diagnostics.Level; got != level {
+			t.Fatalf("choosing %s left %s: %s", level, got, a.error)
+		}
+		if err := tt.Click("移除筛选条件：显示级别 · " + level); err != nil {
+			t.Fatal("the condition does not name its level", err)
+		}
+		tt.Frame()
+		if got := a.UIState().Diagnostics.Level; got != "all" {
+			t.Fatal("removing the condition left", got, a.error)
+		}
+	}
+}

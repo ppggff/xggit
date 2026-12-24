@@ -100,7 +100,7 @@ func (a *App) logProjection(c *ui.Context) logFrame {
 		}
 	}
 	add("result", state.Result, label, "日志结果", 100, false, results)
-	levels := choices([]string{"all", "info", "warn", "error"}, []string{"全部级别", "INFO", "WARN", "ERROR"})
+	levels := choices([]string{"all", "INFO", "WARN", "ERROR"}, []string{"全部级别", "INFO", "WARN", "ERROR"})
 	label = levels[0].Label
 	for _, choice := range levels {
 		if choice.Value == state.Level {

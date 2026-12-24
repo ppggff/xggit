@@ -5543,8 +5543,8 @@
     },
     "internal/app/log_projection.go:*App.logProjection": {
       "kind": "execution",
-      "digest": "41f219d7759d25de67ae130a81c17d7ca8bf475c718445ed216fc182f25388fc",
-      "reason": "按当前筛选、正文及查找跳行状态投影空态和紧凑菜单文案，不改原始输出。 只增加条件名称与合并计数的本地化文字，筛选字段和命令不变。"
+      "digest": "c0fe3d49f07de7457bd0cf78eafccaf76bfd8cf0b75cefe69a8a613eca4cae56",
+      "reason": "按当前筛选、正文及查找跳行状态投影空态和紧凑菜单文案，不改原始输出。 只增加条件名称与合并计数的本地化文字，筛选字段和命令不变。 级别菜单的取值改为命令和状态使用的大写名称，菜单才能提交并显示所选级别；仍只投影，不改状态。"
     },
     "internal/logui/detail.go:*Runtime.BodyReading": {
       "digest": "dc216b8d72b3940aebe1cf9788cab5fbcb878f50d9bdd544688f5dadc8c08d5f",
