@@ -56,7 +56,7 @@ func TestDiagnosticTransferMissingFormalContentCannotStartAJob(t *testing.T) {
 	a := diagnosticCommandFixture(t)
 	fileSelectionQueue(a)
 	for _, v := range []*fileExportIntent{nil, {handoff: &exportHandoff{}}, {handoff: &exportHandoff{}, produce: func(context.Context) ([]byte, error) { return nil, nil }, stream: func(context.Context, io.Writer) error { return nil }}} {
-		if err := a.applyFileExport(&cmdexec.Execution{Intent: v}); err == nil || a.exportJob.Busy {
+		if err := a.applyFileExport(cmdexec.New(cmdexec.Result{}, nil, v)); err == nil || a.exportJob.Busy {
 			t.Fatal("missing or ambiguous export producer started work")
 		}
 	}

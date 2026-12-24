@@ -124,7 +124,7 @@ func (a *App) newTagExecution(result cmdexec.Result, v *tagOpenIntent) (*cmdexec
 	if err != nil {
 		return nil, err
 	}
-	e := &cmdexec.Execution{Result: result, Kernel: k, Intent: v}
+	e := cmdexec.New(result, k, v)
 	k.OnTerminal = func() { v.owner = nil; v.origin = nil; v.destination = nil }
 	return e, nil
 }

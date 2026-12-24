@@ -162,7 +162,7 @@ func (a *App) newFileSelectionExecution(result cmdexec.Result, v *fileSelectionI
 	if err != nil {
 		return nil, err
 	}
-	e := &cmdexec.Execution{Result: result, Kernel: k, Intent: v}
+	e := cmdexec.New(result, k, v)
 	k.OnTerminal = func() { v.repo, v.owner, v.page = nil, nil, nil }
 	return e, nil
 }

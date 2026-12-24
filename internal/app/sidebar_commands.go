@@ -268,7 +268,7 @@ func (a *App) newSidebarInteractionExecution(result cmdexec.Result, v *sidebarIn
 	if err != nil {
 		return nil, err
 	}
-	e := &cmdexec.Execution{Result: result, Kernel: k, Intent: v}
+	e := cmdexec.New(result, k, v)
 	k.OnTerminal = func() {
 		v.owner, v.workspace, v.store = nil, nil, nil
 		v.page = nil

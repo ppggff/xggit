@@ -274,7 +274,7 @@ func TestQueryObservationAndUnpreparedExecutionCannotOwnOrReplaceTasks(t *testin
 	for _, observation := range []bool{false, true} {
 		a, _, _ := operationFixture(t)
 		e := testUICommandExecution(t, "query-fixture")
-		e.Intent = nil
+		e = cmdexec.New(e.Result, e.Kernel, nil)
 		e.Observation = observation
 		if observation && executionResult(e).Target != nil {
 			t.Fatal("query observation claimed an action target")

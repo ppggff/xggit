@@ -24,7 +24,8 @@ func TestWorkspaceReadMissingExecutionPreservesExistingWork(t *testing.T) {
 	a.readRepositoryHistory(&repositorySnapshotRead{generation: 99}, a.current(), p)
 	a.readSnapshotHistoryDetail(&historyReadPlan{owner: a.current(), page: p, repo: p.repo, guard: a.historyOwnerGuard(a.current(), p), generation: p.historyJob.Seq, snapshot: true, installed: true})
 	observation := testUICommandExecution(t, "ui.state")
-	observation.Observation, observation.Intent = true, &readLifecycleIntent{}
+	observation = cmdexec.New(observation.Result, observation.Kernel, &readLifecycleIntent{})
+	observation.Observation = true
 	a.commands.active = observation
 	a.history(a.current(), p, false)
 	a.commands.active = nil

@@ -343,7 +343,7 @@ func TestCatalogActivationObservedRegistrationSaveFailureHasActualReadPrefix(t *
 
 func TestCatalogActivationMissingPlanFailsClosed(t *testing.T) {
 	a, _, _, _ := catalogActivationFixture(t)
-	e := &cmdexec.Execution{Intent: &readLifecycleIntent{id: "catalog.activate"}}
+	e := cmdexec.New(cmdexec.Result{}, nil, &readLifecycleIntent{id: "catalog.activate"})
 	if err := a.applyReadLifecycle(e); err == nil {
 		t.Fatal("missing activation plan fell through")
 	}

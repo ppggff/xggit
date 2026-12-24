@@ -25,7 +25,7 @@ func (a *App) newHistorySelectionExecution(result cmdexec.Result, intent *histor
 	if err != nil {
 		return nil, err
 	}
-	e := &cmdexec.Execution{Result: result, Kernel: kernel, Intent: intent}
+	e := cmdexec.New(result, kernel, intent)
 	kernel.OnTerminal = func() {
 		intent.owner = nil
 		intent.page = nil

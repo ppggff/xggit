@@ -232,7 +232,7 @@ func (a *App) newSharedProfileExecution(result cmdexec.Result, v *sharedProfileI
 	if err != nil {
 		return nil, err
 	}
-	e := &cmdexec.Execution{Result: result, Kernel: k, Intent: v}
+	e := cmdexec.New(result, k, v)
 	k.OnTerminal = func() {
 		v.store = nil
 		v.steps = nil

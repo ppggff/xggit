@@ -202,7 +202,7 @@ func (a *App) newFileExportExecution(result cmdexec.Result, v *fileExportIntent)
 	if err != nil {
 		return nil, err
 	}
-	e := &cmdexec.Execution{Result: result, Kernel: k, Intent: v}
+	e := cmdexec.New(result, k, v)
 	k.OnTerminal = func() { v.handoff.discard(); v.produce = nil; v.stream = nil; v.owner = nil; v.binding = nil }
 	return e, nil
 }

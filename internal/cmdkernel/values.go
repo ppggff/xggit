@@ -19,7 +19,9 @@ type Target struct {
 	// What each feature reports about the target.
 	Facts Facts `json:"-"`
 
-	Reference         string   `json:"reference,omitempty"`
+	Reference string `json:"reference,omitempty"`
+	// Only the history selection sets these three. They stay because every
+	// receipt already writes the count.
 	SelectionCount    int      `json:"selectionCount"`
 	SelectionKey      string   `json:"selectionKey,omitempty"`
 	CursorOID         string   `json:"cursor,omitempty"`
@@ -30,54 +32,6 @@ type Target struct {
 	ObjectIDs         []string `json:"commits,omitempty"`
 	Path              string   `json:"path,omitempty"`
 	Side              string   `json:"side,omitempty"`
-}
-
-// Applied content identity/counts only. Never retain code, matches or errors in
-// the result cache, nor treat a ready model as a persistence/Undo payload.
-type Body struct {
-	SourceRevision string `json:"sourceRevision,omitempty"`
-	SourcePath     string `json:"sourcePath,omitempty"`
-	Kind           string `json:"kind"`
-	Status         string `json:"status"`
-	Revision       string `json:"revision,omitempty"`
-	Path           string `json:"path,omitempty"`
-	Count          int    `json:"count,omitempty"`
-	Bytes          int    `json:"bytes,omitempty"`
-}
-
-type Workspace struct {
-	ActiveRepository string `json:"activeRepository"`
-	ActiveSourceID   string `json:"activeSourceId,omitempty"`
-	ActivePage       string `json:"activePage"`
-	RepositoryOpen   bool   `json:"repositoryOpen"`
-	PageOpen         bool   `json:"pageOpen"`
-}
-
-type Job struct {
-	Name        string `json:"name"`
-	Owner       string `json:"owner,omitempty"`
-	Generation  uint64 `json:"generation"`
-	ExecutionID string `json:"executionId,omitempty"`
-	Requested   bool   `json:"cancelRequested"`
-}
-
-// Bounded object identity, never an annotation/body or an Undo payload.
-type Object struct {
-	OID        string `json:"oid"`
-	Type       string `json:"type"`
-	Target     string `json:"target"`
-	TargetType string `json:"targetType"`
-	Annotated  bool   `json:"annotated"`
-}
-
-// Directory facts describe applied expansion/metadata, not an in-flight read.
-// Counts keep bulk results bounded; Path on the target identifies a single dir.
-type Directory struct {
-	Expanded    bool   `json:"expanded"`
-	Loaded      bool   `json:"loaded"`
-	LoadedCount int    `json:"loadedCount"`
-	FullLoaded  bool   `json:"fullLoaded"`
-	Error       string `json:"error,omitempty"`
 }
 
 func (t Target) Clone() Target {

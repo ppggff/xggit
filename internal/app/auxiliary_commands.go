@@ -434,7 +434,7 @@ func (a *App) newAuxiliaryExecution(result cmdexec.Result, v *auxiliaryIntent) (
 	if err != nil {
 		return nil, err
 	}
-	e := &cmdexec.Execution{Result: result, Kernel: k, Intent: v}
+	e := cmdexec.New(result, k, v)
 	k.OnTerminal = func() {
 		if p := v.restart; p != nil {
 			a.releaseRestart(p)

@@ -99,7 +99,7 @@ func TestRegisteredActualEffectAndTaskContractPrecedeStateReplacement(t *testing
 	contract := d.contract.info().Result
 	contract.TaskPolicies = []string{}
 	e := testUICommandExecution(t, "history.search")
-	e.Intent = &readLifecycleIntent{}
+	e = cmdexec.New(e.Result, e.Kernel, &readLifecycleIntent{})
 	e.Kernel.EffectContract = &contract
 	canceled := false
 	j := cmdexec.Slot{Busy: true, Seq: 47, Cancel: func() { canceled = true }}

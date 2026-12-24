@@ -228,7 +228,7 @@ func (a *App) newExecutionConfigurationExecution(result cmdexec.Result, v *execu
 	if err != nil {
 		return nil, err
 	}
-	e := &cmdexec.Execution{Result: result, Kernel: k, Intent: v}
+	e := cmdexec.New(result, k, v)
 	k.OnTerminal = func() { v.draft = readingPrefs{}; v.binding = nil; v.cfg = gitread.SSHConfig{} }
 	return e, nil
 }

@@ -25,7 +25,7 @@ func testUICommandExecution(t *testing.T, id string) *cmdexec.Execution {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := &cmdexec.Execution{Result: result, Kernel: k, Intent: &auxiliaryIntent{}}
+	e := cmdexec.New(result, k, &auxiliaryIntent{})
 	t.Cleanup(func() { e.Kernel.Cancel("test_cleanup", "test ended") })
 	return e
 }

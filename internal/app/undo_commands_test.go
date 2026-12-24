@@ -205,7 +205,7 @@ func TestUndoFavoritePreparationFailureAndPairedColdSnapshotInstall(t *testing.T
 		stored.Stars = map[string][]Bookmark{s.repo.Identity(): {}}
 		// Simulate a process loss exactly after the real settings write and before
 		// the owner model/normal workspace publication, without executing a command.
-		if err = a.persistUndoFavorite(&cmdexec.Execution{Intent: intent}, stored); err != nil {
+		if err = a.persistUndoFavorite(cmdexec.New(cmdexec.Result{}, nil, intent), stored); err != nil {
 			t.Fatal(err)
 		}
 		a.resume.store.Close()

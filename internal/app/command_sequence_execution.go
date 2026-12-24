@@ -139,7 +139,7 @@ func (a *App) newSequenceFrame(r *commandSequenceRun, d *userCommandDefinition, 
 	}
 	resultContract := contract(availableUserSequence, stateDefinitions, resultSequence).info().Result
 	k.EffectContract = &resultContract
-	e := &cmdexec.Execution{Result: result, Kernel: k, Intent: r}
+	e := cmdexec.New(result, k, r)
 	anchor, err := e.Kernel.BeginTask("sequence", cmdkernel.Guard{}, true)
 	if err != nil {
 		return nil, err

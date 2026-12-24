@@ -290,7 +290,7 @@ func (a *App) newClipboardExecution(result cmdexec.Result, v *clipboardIntent) (
 	if err != nil {
 		return nil, err
 	}
-	e := &cmdexec.Execution{Result: result, Kernel: k, Intent: v}
+	e := cmdexec.New(result, k, v)
 	k.OnTerminal = func() {
 		v.text = ""
 		v.summary = gitread.Commit{}

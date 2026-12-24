@@ -126,7 +126,7 @@ func (a *App) typedTaskGuard(e *cmdexec.Execution, j *cmdexec.Slot, generation u
 	if directoryOf(e) != nil {
 		return a.directoryGuard(directoryOf(e), &generation)
 	}
-	if v, ok := e.Intent.(guardedIntent); ok {
+	if v, ok := cmdexec.IntentAs[guardedIntent](e); ok {
 		return v.taskGuard(a, generation)
 	}
 	if fileOf(e) != nil {
@@ -162,7 +162,7 @@ func (a *App) newHistoryLocationExecution(result cmdexec.Result, v *historyLocat
 	if err != nil {
 		return nil, err
 	}
-	e := &cmdexec.Execution{Result: result, Kernel: k, Intent: v}
+	e := cmdexec.New(result, k, v)
 	k.OnTerminal = func() {
 		// Invalidating the source stops its in-flight destination read. Keep
 		// the applied selection, but retire the old-version waiting snapshot.

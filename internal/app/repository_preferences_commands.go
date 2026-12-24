@@ -146,7 +146,7 @@ func (a *App) newRepositoryPreferenceExecution(result cmdexec.Result, v *reposit
 	if err != nil {
 		return nil, err
 	}
-	e := &cmdexec.Execution{Result: result, Kernel: k, Intent: v}
+	e := cmdexec.New(result, k, v)
 	k.OnTerminal = func() { v.owner = nil; v.args = cmdexec.Args{}; v.target = cmdkernel.Target{} }
 	return e, nil
 }

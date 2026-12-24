@@ -248,7 +248,7 @@ func TestCatalogSourcePublicClosedChoiceDoesNotOpenAndMissingContractFails(t *te
 	if r.Status != "completed" || !data.CatalogSaved || data.Installed || data.PreviousSnapshotSaved || a.sessions.Len() != 0 || len(presentationFacts(r, "repository.reconfigured")) != 0 {
 		t.Fatal("closed source choice opened a session", r.Status, r.Error, data)
 	}
-	if err := a.applyReadLifecycle(&cmdexec.Execution{Intent: &readLifecycleIntent{id: "repo.source.configure"}}); err == nil {
+	if err := a.applyReadLifecycle(cmdexec.New(cmdexec.Result{}, nil, &readLifecycleIntent{id: "repo.source.configure"})); err == nil {
 		t.Fatal("missing source contract accepted")
 	}
 

@@ -54,9 +54,6 @@ var executionAttachers = []string{
 
 var executionLookup = regexp.MustCompile(`^\{\s*return cmdexec\.ValueOf\[\w+\]\(e\)\s*\}$`)
 
-// Several targets guard their own task, whatever their type.
-var executionIntent = regexp.MustCompile(`(^|\.)(e|[eE]xecution|active)\.Intent$`)
-
 const sequenceOwnerLookup = "{\n\tif v := cmdexec.ValueOf[sequenceParent](e); v != nil {\n\t\treturn v.run\n\t}\n\treturn nil\n}"
 
 // executionLookupCall reports a lookup on a plain name or field path.
@@ -98,17 +95,11 @@ func executionValueSource(r *Report, rel string, file *ast.File) {
 			switch v := n.(type) {
 			case *ast.SelectorExpr:
 				text := nodePublicationText(v)
-				if text == "cmdexec.ValueOf" || executionIntent.MatchString(text) && rel+":"+name != "internal/app/history_location_execution.go:typedTaskGuard" {
+				if text == "cmdexec.ValueOf" || text == "cmdexec.IntentAs" && rel+":"+name != "internal/app/history_location_execution.go:typedTaskGuard" {
 					r.Violations = append(r.Violations, "execution value read outside its lookup: "+rel+":"+name)
 				}
 				if (text == "cmdexec.Detach" || v.Sel.Name == "Attach") && !slices.Contains(executionAttachers, rel+":"+name) {
 					r.Violations = append(r.Violations, "execution value changed outside its owner: "+rel+":"+name)
-				}
-			case *ast.AssignStmt:
-				for _, left := range v.Lhs {
-					if sel, ok := left.(*ast.SelectorExpr); ok && sel.Sel.Name == "Intent" {
-						r.Violations = append(r.Violations, "execution target replaced after preparation: "+rel+":"+name)
-					}
 				}
 			}
 			return true

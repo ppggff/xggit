@@ -2582,9 +2582,8 @@ func TestExecutionValuesHaveOneLookupAndNamedWriters(t *testing.T) {
 		{"helper.go", `func helper(e *cmdexec.Execution) { _ = cmdexec.ValueOf[themeImportIntent](e) }`, "read outside its lookup"},
 		{"helper.go", `func helper(e *cmdexec.Execution) { e.Attach(&themeImportIntent{}) }`, "changed outside its owner"},
 		{"helper.go", `func helper(e *cmdexec.Execution) { keep := e.Attach; keep(nil) }`, "changed outside its owner"},
-		{"helper.go", `func helper(e *cmdexec.Execution) { _ = e.Intent.(*themeImportIntent) }`, "read outside its lookup"},
+		{"helper.go", `func helper(e *cmdexec.Execution) { _, _ = cmdexec.IntentAs[*themeImportIntent](e) }`, "read outside its lookup"},
 		{"helper.go", `func helper(e *cmdexec.Execution) { cmdexec.Detach[panelCoordination](e) }`, "changed outside its owner"},
-		{"helper.go", `func helper(e *cmdexec.Execution) { e.Intent = &themeImportIntent{} }`, "target replaced"},
 	} {
 		root := t.TempDir()
 		writeSource(t, root, item.file, "package app\n"+item.source)

@@ -224,7 +224,8 @@ func (a *App) newReaderExecution(result cmdexec.Result, v *readerIntent) (*cmdex
 	if err != nil {
 		return nil, err
 	}
-	e := &cmdexec.Execution{Result: result, Kernel: k, Intent: v, ApplicationControl: true}
+	e := cmdexec.New(result, k, v)
+	e.ApplicationControl = true
 	k.OnTerminal = func() {
 		v.file = nil
 		v.text = nil

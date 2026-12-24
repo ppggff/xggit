@@ -28,7 +28,7 @@ func TestHistoryInputPreparationOwnsTargetAndDoesNotPublish(t *testing.T) {
 	if _, err := a.resolveReadLifecycle("future.unhandled", cmdexec.Args{}); err == nil {
 		t.Fatal("missing reader contract admitted")
 	}
-	if err := a.applyReadLifecycle(&cmdexec.Execution{Intent: &readLifecycleIntent{route: "future.unhandled"}}); err == nil {
+	if err := a.applyReadLifecycle(cmdexec.New(cmdexec.Result{}, nil, &readLifecycleIntent{route: "future.unhandled"})); err == nil {
 		t.Fatal("missing reader handler silently succeeded")
 	}
 }

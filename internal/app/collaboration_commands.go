@@ -691,7 +691,7 @@ func (a *App) newCollaborationExecution(result cmdexec.Result, v *collaborationI
 			return nil, err
 		}
 		k.OnTerminal = func() { v.next = collaboration.State{}; v.before = collaboration.State{}; v.secret = "" }
-		return &cmdexec.Execution{Result: result, Kernel: k, Intent: v}, nil
+		return cmdexec.New(result, k, v), nil
 	}
 	binding, err := a.bindingForTask(a.executionForLocation(v.page.repo.Location()))
 	if err != nil {
@@ -701,7 +701,7 @@ func (a *App) newCollaborationExecution(result cmdexec.Result, v *collaborationI
 	if e != nil {
 		return nil, e
 	}
-	x := &cmdexec.Execution{Result: result, Kernel: k, Intent: v}
+	x := cmdexec.New(result, k, v)
 	k.OnTerminal = func() { v.next = collaboration.State{}; v.before = collaboration.State{}; v.secret = "" }
 	return x, nil
 }

@@ -16,9 +16,7 @@ import (
 // Execution is one invocation of a command. It names no feature: the prepared
 // target and what coordinators keep with it are looked up by type.
 type Execution struct {
-	// Intent is the prepared target of the command, a pointer to its feature's
-	// own type.
-	Intent   any   `json:"-"`
+	intent   any
 	attached []any // One value of each type, kept until detached.
 	// A non-nil queue delivers this command's reads on its calling goroutine
 	// when neither a window nor an owner-thread dispatcher is present.
@@ -32,8 +30,20 @@ type Execution struct {
 	Kernel               *cmdkernel.Execution `json:"-"`
 }
 
+// New starts an execution of a command prepared as intent, a pointer to its
+// feature's own type. The prepared target stays the same for its whole life.
+func New(result Result, kernel *cmdkernel.Execution, intent any) *Execution {
+	return &Execution{Result: result, Kernel: kernel, intent: intent}
+}
+
+// IntentAs returns the prepared target when it has the methods of T.
+func IntentAs[T any](e *Execution) (T, bool) {
+	v, ok := e.intent.(T)
+	return v, ok
+}
+
 // Typed reports whether the command was prepared with a target.
-func (e *Execution) Typed() bool { return e.Intent != nil }
+func (e *Execution) Typed() bool { return e.intent != nil }
 
 // Attach keeps v, a pointer, with the execution in place of a value of its type.
 func (e *Execution) Attach(v any) {
@@ -48,7 +58,7 @@ func (e *Execution) Attach(v any) {
 
 // ValueOf returns the T an execution was prepared with or was given, if any.
 func ValueOf[T any](e *Execution) *T {
-	if v, ok := e.Intent.(*T); ok {
+	if v, ok := e.intent.(*T); ok {
 		return v
 	}
 	for _, v := range e.attached {
@@ -64,7 +74,8 @@ func Detach[T any](e *Execution) {
 	e.attached = slices.DeleteFunc(e.attached, func(v any) bool { _, ok := v.(*T); return ok })
 }
 
-// Fail records the first failure of the execution.
+// Fail records a failure while the execution runs. A later one replaces it; after
+// the execution has ended nothing changes.
 func (e *Execution) Fail(code, message string) {
 	reason := &cmdkernel.Error{Code: code, Message: message}
 	if e.Kernel.MarkFailure(reason) {

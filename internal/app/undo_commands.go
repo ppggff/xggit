@@ -190,7 +190,7 @@ func (a *App) newUndoReplayExecution(result cmdexec.Result, v *undoReplayIntent)
 	if err != nil {
 		return nil, err
 	}
-	e := &cmdexec.Execution{Result: result, Kernel: k, Intent: v}
+	e := cmdexec.New(result, k, v)
 	k.OnTerminal = func() {
 		if s := v.owner; s != nil && s.undo.current == v {
 			s.undo.current, s.undo.cancel, s.undo.busy = nil, nil, false

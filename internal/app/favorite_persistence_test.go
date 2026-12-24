@@ -53,7 +53,7 @@ func TestFavoriteForwardPairedColdInstallKeepsPayloadOrderAndDraft(t *testing.T)
 			if err != nil {
 				t.Fatal(err)
 			}
-			e := &cmdexec.Execution{Intent: v, Result: cmdexec.Result{Version: UICommandSchema, RequestID: newCommandRequestID(), CommandID: id}}
+			e := cmdexec.New(cmdexec.Result{Version: UICommandSchema, RequestID: newCommandRequestID(), CommandID: id}, nil, v)
 			roots := len(a.commands.order)
 			// Process loss at the real external-file boundary, before model/receipt.
 			if err = a.persistForwardFavorite(e, plan); err != nil {

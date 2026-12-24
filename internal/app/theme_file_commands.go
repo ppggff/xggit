@@ -80,7 +80,7 @@ func (a *App) newThemeImportExecution(result cmdexec.Result, v *themeImportInten
 	if err != nil {
 		return nil, err
 	}
-	e := &cmdexec.Execution{Result: result, Kernel: k, Intent: v}
+	e := cmdexec.New(result, k, v)
 	k.OnTerminal = func() { v.original = themeEditorState{}; v.palettes = nil; v.path = "" }
 	return e, nil
 }
