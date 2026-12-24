@@ -100,7 +100,7 @@ func buildFormalCommandRoutes() map[commandHandler]commandRoute {
 			(*App).resolveRepositoryBrowse, (*App).newAuxiliaryExecution, (*App).applyAuxiliary,
 			func(*auxiliaryIntent, repositoryBrowseRequest) commandInvocation { return commandInvocation{} }),
 		handleAuxiliary: typedCommandRoute(auxiliaryCommand, []feature.ResultID{feature.ResultAuxiliary, feature.ResultCatalog, feature.ResultTheme, feature.ResultDefinitions, feature.ResultUpdate, feature.ResultLog, feature.ResultReading, feature.ResultExternal}, (*App).resolveAuxiliary, (*App).newAuxiliaryExecution, (*App).applyAuxiliary, func(v *auxiliaryIntent, _ cmdexec.Args) commandInvocation {
-			return commandInvocation{applicationControl: v.catalogClosure != nil || v.logConsole != nil || v.logRead != nil}
+			return commandInvocation{applicationControl: v.catalogClosure != nil || v.step != nil}
 		}),
 		handleUndo: typedCommandRoute(commandIDs("history.undo", "history.redo"), []feature.ResultID{feature.ResultUndo}, (*App).resolveUndoReplay, (*App).newUndoReplayExecution, (*App).applyUndoReplay, func(v *undoReplayIntent, _ cmdexec.Args) commandInvocation {
 			return commandInvocation{owner: v.owner, applicationControl: true}
@@ -116,7 +116,7 @@ func buildFormalCommandRoutes() map[commandHandler]commandRoute {
 		handleThemeImport: argumentCommandRoute(commandIDs("theme.import"), []feature.ResultID{feature.ResultTheme}, (*App).resolveThemeImport, (*App).newThemeImportExecution, (*App).applyThemeImport, func(*themeImportIntent, cmdexec.Args) commandInvocation {
 			return commandInvocation{applicationControl: true, dismissNavigator: true}
 		}),
-		handleClipboard: {results: []feature.ResultID{feature.ResultExternal}, accepts: clipboardCommand, prepare: prepareClipboardCommand},
+		handleClipboard: {results: []feature.ResultID{feature.ResultExternal}, accepts: commandIDs("clipboard.copy"), prepare: prepareClipboardCommand},
 		handleRepositoryPreferences: typedCommandRoute(repositoryPreferenceCommand, []feature.ResultID{feature.ResultPreferences}, (*App).resolveRepositoryPreference, (*App).newRepositoryPreferenceExecution, (*App).applyRepositoryPreference, func(v *repositoryPreferenceIntent, args cmdexec.Args) commandInvocation {
 			x := commandInvocation{owner: v.owner}
 			if v.id == "favorite.set" {
@@ -129,7 +129,7 @@ func buildFormalCommandRoutes() map[commandHandler]commandRoute {
 		}),
 		handleReadLifecycle: {results: []feature.ResultID{feature.ResultReading, feature.ResultRepository, feature.ResultCatalog, feature.ResultSelection}, accepts: readLifecycleCommand, prepare: prepareLifecycleCommand, candidate: true},
 		handleWorkspace:     candidateCommandRoute(typedCommandRoute(workspaceCommand, []feature.ResultID{feature.ResultRepository}, (*App).resolveWorkspace, (*App).newWorkspaceExecution, (*App).applyWorkspace, func(v *workspaceIntent, _ cmdexec.Args) commandInvocation { return commandInvocation{owner: v.owner} })),
-		handleCancel:        {results: []feature.ResultID{feature.ResultCancel}, accepts: commandIDs("task.cancel", "page.cancel", "diagnostics.cancel"), prepare: prepareCancelCommand},
+		handleCancel:        {results: []feature.ResultID{feature.ResultCancel}, accepts: commandIDs("task.cancel", "page.cancel"), prepare: prepareCancelCommand},
 		handleFilesFilter: requestCommandRoute(commandIDs("files.filter"), []feature.ResultID{feature.ResultReading},
 			(*App).resolveFilesFilter, (*App).newFilesViewExecution, (*App).applyFilesView,
 			func(v *filesViewIntent, _ filesFilterRequest) commandInvocation {
@@ -202,16 +202,8 @@ func buildFormalCommandRoutes() map[commandHandler]commandRoute {
 
 }
 
-func prepareClipboardCommand(a *App, req UICommandRequest, args cmdexec.Args) (*preparedCommand, error) {
-	var v *clipboardIntent
-	var err error
-	if req.ID == "diagnostics.copy" {
-		v, err = a.resolveDiagnosticClipboard(args)
-	} else if req.ID == "clipboard.copy" {
-		v, err = a.resolveClipboard(args)
-	} else {
-		return nil, fmt.Errorf("missing clipboard contract: %s", req.ID)
-	}
+func prepareClipboardCommand(a *App, _ UICommandRequest, args cmdexec.Args) (*preparedCommand, error) {
+	v, err := a.resolveClipboard(args)
 	if err != nil {
 		return nil, err
 	}
@@ -242,8 +234,6 @@ func prepareCancelCommand(a *App, req UICommandRequest, args cmdexec.Args) (*pre
 	var v *taskCancelIntent
 	var err error
 	switch req.ID {
-	case "diagnostics.cancel":
-		v, err = a.resolveDiagnosticCancel(args)
 	case "page.cancel":
 		v, err = a.resolvePageCancel(args)
 	case "task.cancel":
@@ -254,7 +244,7 @@ func prepareCancelCommand(a *App, req UICommandRequest, args cmdexec.Args) (*pre
 	if err != nil {
 		return nil, err
 	}
-	return prepareTypedCommand(a, v, (*App).newTaskCancelExecution, (*App).applyTaskCancel, commandInvocation{owner: v.ref.owner, applicationControl: v.logScope != ""})
+	return prepareTypedCommand(a, v, (*App).newTaskCancelExecution, (*App).applyTaskCancel, commandInvocation{owner: v.ref.owner})
 }
 func prepareHistorySelectionCommand(a *App, _ UICommandRequest, args cmdexec.Args) (*preparedCommand, error) {
 	v, err := a.resolveHistorySelection(args)

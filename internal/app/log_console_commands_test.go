@@ -5,29 +5,31 @@ import (
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/diagnostic"
+	"xggit/internal/feature/logs"
 )
 
 func TestLogConsolePublicSelectionOwnsExactBodyAndPublishesActualFields(t *testing.T) {
 	a := diagnosticCommandFixture(t)
-	key := diagnosticKey(a.diagnostic.entries[2])
-	token := a.diagnosticConsoleToken()
+	entries := logFixtureEntries()
+	showLogs(a, entries...)
+	key := diagnostic.Default.Run() + "/2"
+	token := a.logs.Token(a.commandRun())
 	r := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.select", `{"target":"`+key+`","projectionToken":"`+token+`"}`))
-	if r.Status != "completed" || len(r.Receipts) != 1 || r.Receipts[0].Effects[0].Kind != "log.record.selected" || logConsoleFact.In(r.Receipts[0].Effects[0].After).Detail.Key != key || !logConsoleFact.In(r.Receipts[0].Effects[0].After).Detail.HasOutput || a.diagnostic.detail.Detail == a.diagnostic.entries[2].Detail {
+	if r.Status != "completed" || len(r.Receipts) != 1 || r.Receipts[0].Effects[0].Kind != "log.record.selected" || logs.ConsoleFact.In(r.Receipts[0].Effects[0].After).Detail.Key != key || !logs.ConsoleFact.In(r.Receipts[0].Effects[0].After).Detail.HasOutput {
 		t.Fatal("selection did not own actual target/snapshot", r.Status, r.Error)
 	}
-	a.diagnostic.entries[2].Detail.Stdout[0] = '!'
-	if a.diagnostic.detail.Detail.Stdout[0] != 'A' {
-		t.Fatal("selected detail borrowed mutable output")
-	}
-	if x := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.wrap", `{"enabled":true,"projectionToken":"`+token+`"}`)); x.Status != "rejected" || a.diagnostic.detailWrap {
+	entries[2].Detail.Stdout[0] = '!'
+	if x := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.wrap", `{"enabled":true,"projectionToken":"`+token+`"}`)); x.Status != "rejected" || a.logs.Console().Detail.Wrap {
 		t.Fatal("stale console token changed new detail")
 	}
-	logConsoleFact.In(r.Receipts[0].Effects[0].After).Detail.Key = "mutate result"
-	if x, _ := a.UICommandResult(r.RequestID); logConsoleFact.In(x.Receipts[0].Effects[0].After).Detail.Key != key {
+	logs.ConsoleFact.In(r.Receipts[0].Effects[0].After).Detail.Key = "mutate result"
+	if x, _ := a.UICommandResult(r.RequestID); logs.ConsoleFact.In(x.Receipts[0].Effects[0].After).Detail.Key != key {
 		t.Fatal("result returned shared command metadata")
 	}
-	if auxiliaryOf(a.commands.executions[r.RequestID]).logConsole != nil {
-		t.Fatal("terminal kept detached body authority")
+	diagnosticExecute(t, a, "section", `{"section":"stdout"}`)
+	if logText(t, a)[0] != 'A' {
+		t.Fatal("selected detail borrowed mutable output")
 	}
 }
 
@@ -36,64 +38,38 @@ func TestLogConsolePublicCloseOwnsReadGenerationsWithoutNewRoot(t *testing.T) {
 		t.Run(id, func(t *testing.T) {
 			a := diagnosticCommandFixture(t)
 			stopped := 0
-			a.diagnostic.job.Seq, a.diagnostic.liveJob.Seq = 7, 9
-			for _, j := range []*cmdexec.Slot{&a.diagnostic.job, &a.diagnostic.liveJob} {
+			logTask(a).Seq, logFollow(a).Seq = 7, 9
+			for _, j := range []*cmdexec.Slot{logTask(a), logFollow(a)} {
 				j.Busy = true
 				j.Cancel = func() { stopped++ }
 			}
-			count := len(a.commands.executions)
+			count, session := len(a.commands.executions), a.logs.State.Session()
 			args := `{}`
 			if id == "panel.close" {
 				args = `{"panel":"diagnostics"}`
 			}
 			r := a.ExecuteUICommand(a.pageCommandRequest(id, args))
-			if r.Status != "completed" || a.diagnostic.open || a.diagnostic.detailOpen || stopped != 2 || len(a.commands.executions) != count+1 || len(presentationFacts(r, "log.console.closed")) != 1 || len(presentationFacts(r, "task.cancel.requested")) != 2 {
+			if r.Status != "completed" || a.logs.State.Open() || a.logs.State.DetailOpen() || stopped != 2 || len(a.commands.executions) != count+1 || len(presentationFacts(r, "log.console.closed")) != 1 || len(presentationFacts(r, "task.cancel.requested")) != 2 {
 				t.Fatal("close lost exact cancellation or created a user root", r.Status, r.Error, stopped)
 			}
-			if a.diagnostic.job.Seq != 8 || a.diagnostic.liveJob.Seq != 10 || a.diagnostic.consoleEpoch != 1 {
+			if logTask(a).Seq != 8 || logFollow(a).Seq != 10 || a.logs.State.Session() != session+1 {
 				t.Fatal("closed lifetime still accepts original callbacks")
 			}
 		})
 	}
 }
 
-func TestLogConsolePreparedIntentRejectsChangedOwnerAndMissingContract(t *testing.T) {
-	a := diagnosticCommandFixture(t)
-	text := "prepared query"
-	v, err := a.resolveDiagnosticConsole("diagnostics.filter", cmdexec.Args{Query: &text})
-	if err != nil {
-		t.Fatal(err)
-	}
-	text = "later raw caller mutation"
-	if v.logConsole.plan.After.Query != "prepared query" {
-		t.Fatal("prepared query borrowed caller")
-	}
-	e, err := a.newAuxiliaryExecution(cmdexec.Result{RequestID: "owned-log-core", CommandID: "diagnostics.filter"}, v)
-	if err != nil {
-		t.Fatal(err)
-	}
-	a.diagnostic.consoleEpoch++
-	if err = a.applyAuxiliary(e); err == nil || a.diagnostic.query != "" || len(e.Kernel.Result.Receipts) != 0 {
-		t.Fatal("changed console accepted stale intent")
-	}
-	e.Kernel.Cancel("fixture_done", "done")
-	if err = a.applyAuxiliary(&cmdexec.Execution{Result: cmdexec.Result{CommandID: "diagnostics.filter"}}); err == nil {
-		t.Fatal("missing log contract accepted")
-	}
-
-}
-
 func TestLogConsoleIndependentReadingRestoreDoesNotSubmitAnIntent(t *testing.T) {
 	a := diagnosticCommandFixture(t)
-	diagnosticExecute(t, a, "select", `{"target":"`+diagnosticKey(a.diagnostic.entries[2])+`"}`)
+	diagnosticExecute(t, a, "select", `{"target":"`+diagnostic.Default.Run()+"/2"+`"}`)
 	diagnosticExecute(t, a, "filter", `{"query":"unsent later read filter","source":"all"}`)
 	diagnosticExecute(t, a, "wrap", `{"enabled":true}`)
-	reading := a.snapshotLogView()
+	reading := a.logs.Save().Logs
 	b := diagnosticCommandFixture(t)
 	before := len(b.commands.executions)
-	b.restoreLogView(reading)
-	b.resolveDiagnosticDetail()
-	if b.diagnostic.query != reading.Query || !b.diagnostic.detailWrap || diagnosticKey(b.diagnostic.detail) != reading.DetailRun+"/2" || len(b.commands.executions) != before || b.diagnostic.job.Busy || b.diagnostic.liveJob.Busy {
+	restoreLogs(b, reading)
+	showLogs(b, logFixtureEntries()...)
+	if b.logs.State.Query() != reading.Query || !b.logs.Console().Detail.Wrap || b.logs.Console().Detail.Key != reading.DetailRun+"/2" || len(b.commands.executions) != before || logTask(b).Busy || logFollow(b).Busy {
 		t.Fatal("reading restore lost state or submitted a user intent")
 	}
 	// A query of the projection must not publish a new command/effect.
@@ -130,7 +106,7 @@ func TestLogConsoleAttachedClosePublishesUnderOriginalPageExecution(t *testing.T
 	if len(otherKernel.Result.Receipts) != 0 {
 		t.Fatal("attached close borrowed another active root")
 	}
-	if a.diagnostic.open || len(k.Result.Receipts) != 1 || k.Result.Receipts[0].ExecutionID != "original-page-execution" || k.Result.Receipts[0].Effects[0].Kind != "log.console.closed" || len(a.commands.executions) != count {
+	if a.logs.State.Open() || len(k.Result.Receipts) != 1 || k.Result.Receipts[0].ExecutionID != "original-page-execution" || k.Result.Receipts[0].Effects[0].Kind != "log.console.closed" || len(a.commands.executions) != count {
 		t.Fatal("attached close lost original scope or invented another root", a.error)
 	}
 }
@@ -139,7 +115,7 @@ func TestLogConsoleOptionalFenceKeepsArgumentFreeNavigatorCommandsDirect(t *test
 	for _, id := range []string{"diagnostics.close", "diagnostics.filters.clear", "diagnostics.detail.close"} {
 		t.Run(id, func(t *testing.T) {
 			a := diagnosticCommandFixture(t)
-			a.diagnostic.detailOpen, a.diagnostic.query = true, "clear this condition"
+			setLogs(a, func(v *logs.Saved) { v.Logs.DetailOpen, v.Logs.Query = true, "clear this condition" })
 			d, ok := findCommand(id)
 			if !ok || commandNeedsForm(d) {
 				t.Fatal("optional fence changed argument-free launch", id)
@@ -148,7 +124,7 @@ func TestLogConsoleOptionalFenceKeepsArgumentFreeNavigatorCommandsDirect(t *test
 			if a.commands.panel.open {
 				t.Fatal("argument-free navigation opened a form")
 			}
-			if id == "diagnostics.close" && a.diagnostic.open || id == "diagnostics.filters.clear" && a.diagnostic.query != "" || id == "diagnostics.detail.close" && a.diagnostic.detailOpen {
+			if id == "diagnostics.close" && a.logs.State.Open() || id == "diagnostics.filters.clear" && a.logs.State.Query() != "" || id == "diagnostics.detail.close" && a.logs.State.DetailOpen() {
 				t.Fatal("navigation did not execute actual log intention", id, a.error)
 			}
 			records := a.actions.Snapshot()
@@ -173,7 +149,7 @@ func TestLogConsoleApplicationIntentDoesNotConsumeRepositoryUndo(t *testing.T) {
 	s.undo.cancel = func() { canceled++ }
 	defer func() { s.undo.busy = false; s.undo.cancel = nil }()
 	r := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.filter", `{"query":"independent log filter"}`))
-	if r.Status != "completed" || a.diagnostic.query != "independent log filter" || canceled != 0 || !s.undo.busy {
+	if r.Status != "completed" || a.logs.State.Query() != "independent log filter" || canceled != 0 || !s.undo.busy {
 		t.Fatal("application log state consumed an unrelated inverse execution", r.Status, r.Error, canceled)
 	}
 }

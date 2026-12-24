@@ -88,8 +88,8 @@ func prefPathDir() string { return strings.TrimSuffix(prefPath(), "/settings.jso
 
 func TestActivityUsesRuntimeJobsAndManualUpdateOnly(t *testing.T) {
 	a, s, p := operationFixture(t)
-	a.diagnostic.job.Busy = true
-	a.diagnostic.liveJob.Busy = true
+	logTask(a).Busy = true
+	logFollow(a).Busy = true
 	if v := a.activityUIState(); v.Mode != "idle" || len(v.Jobs) != 0 {
 		t.Fatal(v)
 	}

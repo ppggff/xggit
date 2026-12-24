@@ -13,6 +13,7 @@ import (
 	"xggit/internal/buildinfo"
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
+	"xggit/internal/feature/logs"
 	"xggit/internal/operation"
 
 	"github.com/egoist/mygo/ui"
@@ -146,7 +147,7 @@ func TestOperationControlsRecoveryDoesNotExecuteAndExpiredRecordIsSafe(t *testin
 	}
 	b := &App{prefs: a.prefs, actions: a.actions, resume: &workspaceRuntime{panels: &w.Panels}}
 	b.restorePanels()
-	if b.actionView.filter != "hidden draft" || b.actionView.result != "仅异常" || !b.actionView.repoOnly || b.actionView.expanded != id || len(b.commands.executions) != 0 || b.diagnostic.open {
+	if b.actionView.filter != "hidden draft" || b.actionView.result != "仅异常" || !b.actionView.repoOnly || b.actionView.expanded != id || len(b.commands.executions) != 0 || b.logs.State.Open() {
 		t.Fatal("restored action replayed/lost")
 	}
 	if b.UIState().Operations.Token == a.UIState().Operations.Token {
@@ -167,10 +168,12 @@ func TestOperationControlsDiagnosticsUsesRecordedRunAndRejectsForeignTask(t *tes
 	a.actions.Task(id, "load-history", "older-run", 7)
 	a.actions.Task(id, "load-history", "other-run", 7)
 	a.actionView.open = true
-	a.diagnostic.query, a.diagnostic.repository, a.diagnostic.filter = "stale", "wrong", "仅异常"
+	setLogs(a, func(v *logs.Saved) {
+		v.Logs.Query, v.DiagnosticRepository, v.DiagnosticFilter = "stale", "wrong", "仅异常"
+	})
 	token := a.operationProjectionToken()
 	r := a.ExecuteUICommand(a.pageCommandRequest("operations.diagnostics", `{"target":"`+id+`","task":"foreign/7"}`))
-	if r.Status != "rejected" || !a.actionView.open || a.diagnostic.query != "stale" {
+	if r.Status != "rejected" || !a.actionView.open || a.logs.State.Query() != "stale" {
 		t.Fatal(r)
 	}
 	r = a.ExecuteUICommand(a.pageCommandRequest("operations.diagnostics", string(cmdexec.EncodeArgs(cmdexec.Args{Target: id, Task: "older-run/7", ProjectionToken: token}))))
@@ -180,7 +183,7 @@ func TestOperationControlsDiagnosticsUsesRecordedRunAndRejectsForeignTask(t *tes
 	if done := wait(r.RequestID); done.Status != "completed" {
 		t.Fatal(done)
 	}
-	if a.actionView.open || !a.diagnostic.open || !a.diagnostic.fromOperations || a.diagnostic.actionID != id || a.diagnostic.taskRun != "older-run" || a.diagnostic.taskID != 7 || a.diagnostic.query != "" || a.diagnostic.source != "全部运行" {
+	if a.actionView.open || !a.logs.State.Open() || !a.logs.Console().FromOperations || a.logs.Console().Action != id || a.logs.Console().Task != "older-run/7" || a.logs.State.Query() != "" || logState(a).Source != "all" {
 		t.Fatal("wrong association")
 	}
 	result, _ := a.UICommandResult(r.RequestID)
@@ -311,15 +314,15 @@ func TestModalDismissalsShareFeatureCommandsAndKeepSideEffects(t *testing.T) {
 					draw = a.themeEditorView
 					want = "theme.cancel"
 				case "diagnostics":
-					a.diagnostic.open = true
-					a.diagnostic.liveJob = owned
-					draw = a.diagnosticsView
+					setLogs(a, func(v *logs.Saved) { v.Diagnostics = true })
+					*logFollow(a) = owned
+					draw = a.logsView
 					want = "diagnostics.close"
 				case "diagnostic-detail":
-					a.diagnostic.open = true
-					a.diagnostic.detailOpen = true
-					a.diagnostic.liveJob = owned
-					draw = a.diagnosticDetailView
+					setLogs(a, func(v *logs.Saved) { v.Diagnostics = true })
+					setLogs(a, func(v *logs.Saved) { v.Logs.DetailOpen = true })
+					*logFollow(a) = owned
+					draw = a.logRecordView
 					want = "diagnostics.detail.close"
 				case "version-files":
 					a.versionFiles.Open = true
@@ -367,11 +370,11 @@ func TestModalDismissalsShareFeatureCommandsAndKeepSideEffects(t *testing.T) {
 						t.Fatal("theme close skipped import/settings")
 					}
 				case "diagnostics":
-					if a.diagnostic.open || a.diagnostic.liveJob.Busy {
+					if a.logs.State.Open() || logFollow(a).Busy {
 						t.Fatal("console close lost cancel")
 					}
 				case "diagnostic-detail":
-					if a.diagnostic.detailOpen || !a.diagnostic.open || !a.diagnostic.liveJob.Busy {
+					if a.logs.State.DetailOpen() || !a.logs.State.Open() || !logFollow(a).Busy {
 						t.Fatal("detail close affected console")
 					}
 				case "version-files":

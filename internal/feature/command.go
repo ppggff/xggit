@@ -20,6 +20,13 @@ const StateWorkspace StateID = "workspace"
 // StateUpdate is the contract of updates and of the restart that ends them.
 const StateUpdate StateID = "update-restart"
 
+// StateLog is the contract of the log console, which some commands of the
+// application also open, leave or search.
+const StateLog StateID = "log-console"
+
+// StateExternalOutput is the contract of copying and writing files.
+const StateExternalOutput StateID = "external-output"
+
 type StateContract struct {
 	ID          string   `json:"id"`
 	Owners      []string `json:"owners"`

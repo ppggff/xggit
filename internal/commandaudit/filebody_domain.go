@@ -39,6 +39,7 @@ func fileBodyDomainSource(r *Report, rel string, file *ast.File) {
 		"PlanCode":    {{"stdreader.ReadingState", "string", "int"}, {"stdreader.ReadingState", "error"}},
 		"NewText":     {{"string"}, {"*Text"}}, "String": {{}, {"string"}}, "Len": {{}, {"int"}},
 		"CloneReading": {{"stdreader.ReadingState"}, {"stdreader.ReadingState"}},
+		"Placed":       {{"stdreader.ReadingState", "stdreader.ReadingState"}, {"stdreader.ReadingState"}},
 		"View":         {{"stdreader.ReadingState"}, {"TextView"}},
 		"Plan":         {{"stdreader.ReadingState", "Request"}, {"stdreader.ReadingState", "error"}},
 	}

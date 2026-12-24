@@ -19,7 +19,7 @@ import (
 func TestToolbarUsageSettingsAndRestoreDoNotReplay(t *testing.T) {
 	a, s, _ := operationFixture(t)
 	_, wait := gitSettingQueue(t, a)
-	defer a.releaseDiagnosticLifetime()
+	defer a.logs.Release()
 	a.loadWorkspace()
 	defer a.resume.store.Close()
 	before := a.UIState().Token
@@ -57,7 +57,7 @@ func TestToolbarUsageSettingsAndRestoreDoNotReplay(t *testing.T) {
 	if *a.settingsDraft.ToolbarSlots != 2 {
 		t.Fatal("state query aliases live draft")
 	}
-	a.diagnostic.open = false
+	a.logs.Close()
 	saved, err := a.workspaceSnapshot()
 	if err != nil {
 		t.Fatal(err)
@@ -293,9 +293,9 @@ func TestToolbarLearnsAsyncPanelOpenBeforeReadCompletes(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	queue := make(chan func(), 10)
 	a.uiPost = func(fn func()) { queue <- fn }
-	defer a.diagnostic.liveJob.Stop()
+	defer logFollow(a).Stop()
 	r := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.open", `{}`))
-	if r.Status != "accepted" || !a.diagnostic.open || a.prefs.ToolbarUsage["diagnostics.open"].Count != 1 {
+	if r.Status != "accepted" || !a.logs.State.Open() || a.prefs.ToolbarUsage["diagnostics.open"].Count != 1 {
 		t.Fatal("async opener not learned", r, a.prefs.ToolbarUsage)
 	}
 	fn := <-queue

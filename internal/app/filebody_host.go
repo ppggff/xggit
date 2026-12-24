@@ -197,7 +197,7 @@ func (a *App) fileView(c *ui.Context, s *session, p *page) {
 	if s == nil || p == nil {
 		return
 	}
-	a.bindDiagnosticServices(c)
+	a.bindClipboard(c)
 	frame, err := a.projectFileBodySurface(c, s, p)
 	if err != nil {
 		a.error = err.Error()

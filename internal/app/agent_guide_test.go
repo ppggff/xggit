@@ -22,7 +22,7 @@ func TestAgentGuideSettingsCopyFollowsLanguage(t *testing.T) {
 			a.refreshTheme()
 			auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
 			a.submitSettingsEdit("test", settingsEditRequest{Category: "connection"})
-			tt := ui.NewTester(func(c *ui.Context) { a.bindDiagnosticServices(c); a.managementView(c) }, 530, 590)
+			tt := ui.NewTester(func(c *ui.Context) { a.bindClipboard(c); a.managementView(c) }, 530, 590)
 			tt.SetLocale(tc.locale)
 			settleKeyboard(tt)
 			if err := tt.Click(tc.button); err != nil {

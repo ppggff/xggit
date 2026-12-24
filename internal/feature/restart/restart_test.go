@@ -89,6 +89,8 @@ func (t *task) Commit(effects []cmdkernel.Effect, apply func()) error {
 }
 func (t *task) Report(data any)                    { t.done = data.(Summary) }
 func (t *task) Fail(code, message string)          { t.code, t.err = code, errors.New(message) }
+func (t *task) FailContent(code, message string)   { t.Fail(code, message) }
+func (t *task) Cancel(code, message string)        { t.Fail(code, message) }
 func (t *task) Begin(string, uint64, string) error { return nil }
 func (t *task) Running() bool                      { return !t.finished }
 func (t *task) Context() context.Context           { return context.Background() }
@@ -114,10 +116,11 @@ func fixture(t *testing.T) *fakeHost {
 
 // restart admits and applies app.restart.
 func (h *fakeHost) restart(token string) error {
-	v, err := Feature().Commands[0].Prepare(h, []byte(fmt.Sprintf(`{"projectionToken":%q}`, token)))
+	prepared, err := Feature().Commands[0].Prepare(h, []byte(fmt.Sprintf(`{"projectionToken":%q}`, token)))
 	if err != nil {
 		return err
 	}
+	v := prepared.Intent
 	s, err := v.Start(h)
 	if err != nil {
 		return err

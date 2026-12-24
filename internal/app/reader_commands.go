@@ -125,17 +125,14 @@ func (a *App) readerMount(args cmdexec.Args) (*readerMount, error) {
 		}
 		return v, nil
 	case "diagnostic":
-		d := &a.diagnostic
-		if !d.open || !d.detailOpen || !d.detailLoaded {
-			return nil, fmt.Errorf("请先打开日志正文")
+		shown, err := a.logs.Text(a.commandRun())
+		if err != nil {
+			return nil, err
 		}
-		v.text = a.diagnosticText()
-		v.reading = a.diagnosticBodyReadingValue(diagnosticSectionKey(d.detailSection))
-		v.args.Source = fmt.Sprintf("%s/%d/%s", d.detail.Run, d.detail.ID, d.detailSection)
+		v.text, v.reading, v.identity, v.args.Source = shown.Text, shown.Reading, shown.Identity, shown.Source
 		if args.Source != "" && args.Source != v.args.Source {
 			return nil, fmt.Errorf("日志正文已变化，请重新查询")
 		}
-		v.identity = cmdkernel.Key([]any{a.commandRun(), "diagnostic", v.args.Source, d.detailEpoch, fmt.Sprintf("%p", v.text)})
 		if args.ProjectionToken != "" && args.ProjectionToken != v.identity {
 			return nil, fmt.Errorf("阅读内容已变化，请重新查询")
 		}
@@ -195,7 +192,7 @@ func (a *App) resolveReader(id string, args cmdexec.Args) (*readerIntent, error)
 		}
 	}
 	if args.Scope == "diagnostic" {
-		if err := a.captureDiagnosticNativeReading(); err != nil {
+		if err := a.logs.CaptureText(); err != nil {
 			return nil, err
 		}
 	}

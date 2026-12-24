@@ -10,6 +10,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/logs"
 	"xggit/internal/selfupdate"
 )
 
@@ -207,13 +208,13 @@ func TestPanelUpdateTransactionReadFailureAndLiveOwnership(t *testing.T) {
 func TestPanelDiagnosticTransitionsKeepRootAndCancelOwnedReads(t *testing.T) {
 	for _, id := range []string{"diagnostics.settings", "diagnostics.operations"} {
 		a, _, _ := operationFixture(t)
-		a.diagnostic.open, a.diagnostic.detailOpen, a.diagnostic.fromOperations = true, true, true
+		setLogs(a, func(v *logs.Saved) { v.Diagnostics, v.Logs.DetailOpen, v.Logs.FromOperations = true, true, true })
 		canceled := 0
-		a.diagnostic.job = cmdexec.Slot{Busy: true, Seq: 3, Cancel: func() { canceled++ }}
-		a.diagnostic.liveJob = cmdexec.Slot{Busy: true, Seq: 4, Cancel: func() { canceled++ }}
+		*logTask(a) = cmdexec.Slot{Busy: true, Seq: 3, Cancel: func() { canceled++ }}
+		*logFollow(a) = cmdexec.Slot{Busy: true, Seq: 4, Cancel: func() { canceled++ }}
 		a.exportJob = cmdexec.Slot{Busy: true, Seq: 5}
 		r := openTestPanel(t, a, id, cmdexec.Args{})
-		if a.diagnostic.open || a.diagnostic.detailOpen || canceled != 2 || a.diagnostic.job.Seq != 4 || a.diagnostic.liveJob.Seq != 5 || !a.exportJob.Busy || len(presentationFacts(r, "panel.closed")) != 1 || len(presentationFacts(r, "panel.task.cancel.requested")) != 2 {
+		if a.logs.State.Open() || a.logs.State.DetailOpen() || canceled != 2 || logTask(a).Seq != 4 || logFollow(a).Seq != 5 || !a.exportJob.Busy || len(presentationFacts(r, "panel.closed")) != 1 || len(presentationFacts(r, "panel.task.cancel.requested")) != 2 {
 			t.Fatal("diagnostic transition lost original effects or canceled unrelated export", r)
 		}
 		aux := auxiliaryOf(a.commands.executions[r.RequestID])
@@ -221,8 +222,8 @@ func TestPanelDiagnosticTransitionsKeepRootAndCancelOwnedReads(t *testing.T) {
 			t.Fatal("terminal kept prepared owners and drafts")
 		}
 		late := 0
-		a.completeTask(&a.diagnostic.job, 3, func() { late++ }, nil, cmdkernel.DiscardCanceledRead)
-		a.completeTask(&a.diagnostic.liveJob, 4, func() { late++ }, nil, cmdkernel.DiscardCanceledRead)
+		a.completeTask(logTask(a), 3, func() { late++ }, nil, cmdkernel.DiscardCanceledRead)
+		a.completeTask(logFollow(a), 4, func() { late++ }, nil, cmdkernel.DiscardCanceledRead)
 		if late != 0 {
 			t.Fatal("dismissed diagnostic generation accepted late result")
 		}
@@ -231,7 +232,7 @@ func TestPanelDiagnosticTransitionsKeepRootAndCancelOwnedReads(t *testing.T) {
 	if r := a.invokeCommand("diagnostics.settings", "test", cmdexec.Args{}); r.Status != "rejected" || a.settings {
 		t.Fatal("closed origin accepted", r)
 	}
-	a.diagnostic.open = true
+	setLogs(a, func(v *logs.Saved) { v.Diagnostics = true })
 	if r := a.invokeCommand("diagnostics.operations", "test", cmdexec.Args{}); r.Status != "rejected" || a.actionView.open {
 		t.Fatal("wrong origin accepted", r)
 	}

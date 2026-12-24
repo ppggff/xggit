@@ -77,7 +77,7 @@ func (a *App) consumeMessageReport(frame messageFrame, report pageui.Report) err
 	return nil
 }
 func (a *App) commitMessageView(c *ui.Context) {
-	a.bindDiagnosticServices(c)
+	a.bindClipboard(c)
 	if a.pageUI == nil {
 		a.pageUI = pageui.New()
 	}

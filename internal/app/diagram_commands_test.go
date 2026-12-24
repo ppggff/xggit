@@ -9,6 +9,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature"
 )
 
 func TestDiagramClipboardNestedRenderIndicesAndCommandButton(t *testing.T) {
@@ -70,7 +71,7 @@ func TestDiagramClipboardNestedRenderIndicesAndCommandButton(t *testing.T) {
 				t.Fatal("button bypassed command")
 			}
 			r, _ := a.UICommandResult(records[len(records)-1].Command.RequestID)
-			if r.Target.Path != p.currentPath || r.Target.Revision != p.sourceRev || clipboardFact.In(*r.Target).Kind != "diagram" {
+			if r.Target.Path != p.currentPath || r.Target.Revision != p.sourceRev || feature.ClipboardFact.In(*r.Target).Kind != "diagram" {
 				t.Fatal("source identity", r)
 			}
 			state := markdownUIState(p)

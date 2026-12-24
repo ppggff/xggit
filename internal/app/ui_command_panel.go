@@ -345,7 +345,9 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 			p.values["foldersFirst"] = strconv.FormatBool(sidebarFoldersFirst(s.current().sidebar.Sort()))
 		}
 	}
-	a.diagnosticPanelValues(id, p)
+	if strings.HasPrefix(id, "diagnostics.") {
+		maps.Copy(p.values, a.logs.FormValues(a.logsHost(), id))
+	}
 	a.contentPanelValues(id, p)
 	if strings.HasPrefix(id, "navigation.files.") {
 		v := a.versionFiles
@@ -555,7 +557,7 @@ func (a *App) commandSuggestions(id, name string) []string {
 		return out
 	}
 	if strings.HasPrefix(id, "diagnostics.") {
-		return a.diagnosticSuggestions(id, name)
+		return a.logs.Suggestions(id, name)
 	}
 	out := commandSuggestionList{needle: a.commands.panel.values[name]}
 	switch name {

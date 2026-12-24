@@ -9,24 +9,26 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown/parser"
 
 	"xggit/internal/agentguide"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 )
 
-// Metadata only: the result cache and operation history never retain copied text.
-type clipboardSummary struct {
-	Kind   string `json:"kind"`
-	Target string `json:"target,omitempty"`
-	Bytes  int    `json:"bytes"`
-	Key    string `json:"key"`
+// clipboard is the window service that copies, once a view has been drawn.
+type clipboard struct {
+	services ui.Services
+	ready    bool
 }
 
-var clipboardFact = cmdkernel.NewFact[clipboardSummary](230, "clipboard")
+func (a *App) bindClipboard(c *ui.Context) {
+	a.clipboard = clipboard{services: c.Services(), ready: true}
+}
 
 type clipboardIntent struct {
 	summary  gitread.Commit
@@ -40,10 +42,8 @@ type clipboardIntent struct {
 
 func clipboardOf(e *cmdexec.Execution) *clipboardIntent { return cmdexec.ValueOf[clipboardIntent](e) }
 
-func clipboardCommand(id string) bool { return id == "clipboard.copy" || id == "diagnostics.copy" }
-
 func (a *App) resolveClipboard(args cmdexec.Args) (*clipboardIntent, error) {
-	if a.closing || !a.diagnostic.servicesReady {
+	if a.closing || !a.clipboard.ready {
 		return nil, fmt.Errorf("剪贴板窗口不可用")
 	}
 	v := &clipboardIntent{}
@@ -172,7 +172,7 @@ func (a *App) resolveClipboard(args cmdexec.Args) (*clipboardIntent, error) {
 				if co.SummaryOnly && kind != "hash" && kind != "short-hash" && kind != "author-name" {
 					v.summary, v.expected = co, args.Revision
 					v.target.Revision = co.OID
-					clipboardFact.Set(&v.target, &clipboardSummary{Kind: kind, Target: co.OID})
+					feature.ClipboardFact.Set(&v.target, &feature.ClipboardSummary{Kind: kind, Target: co.OID})
 					return v, nil
 				}
 				text = a.commitClipboardText(co, kind)
@@ -276,7 +276,7 @@ func (a *App) resolveClipboard(args cmdexec.Args) (*clipboardIntent, error) {
 		return nil, fmt.Errorf("复制内容已变化，请重新查询")
 	}
 	v.text = text
-	clipboardFact.Set(&v.target, &clipboardSummary{Kind: kind, Target: target, Bytes: len(text), Key: key})
+	feature.ClipboardFact.Set(&v.target, &feature.ClipboardSummary{Kind: kind, Target: target, Bytes: len(text), Key: key})
 	return v, nil
 }
 
@@ -311,7 +311,7 @@ func (a *App) applyClipboard(e *cmdexec.Execution) error {
 				e.Kernel.Cancel("superseded", "已有新的复制操作")
 				return nil
 			}
-			kind := clipboardFact.In(v.target).Kind
+			kind := feature.ClipboardFact.In(v.target).Kind
 			text := a.commitClipboardText(co, kind)
 			key := clipboardKey(text)
 			if text == "" && kind != "message" {
@@ -321,7 +321,7 @@ func (a *App) applyClipboard(e *cmdexec.Execution) error {
 				return fmt.Errorf("复制内容已变化，请重新查询")
 			}
 			v.text = text
-			clipboardFact.Set(&v.target, &clipboardSummary{Kind: kind, Target: co.OID, Bytes: len(text), Key: key})
+			feature.ClipboardFact.Set(&v.target, &feature.ClipboardSummary{Kind: kind, Target: co.OID, Bytes: len(text), Key: key})
 			return a.writeClipboardIntent(e)
 		})
 	}
@@ -337,7 +337,7 @@ func (a *App) writeClipboardIntent(e *cmdexec.Execution) error {
 	// MyGo exposes a void, UI-thread write. The receipt means submitted to that
 	// window service, not an independent OS readback or an undoable clipboard.
 	return e.Kernel.CommitGuard(v.guard, live, []cmdkernel.Effect{{Kind: "clipboard.written", Before: before, After: v.target}}, func() cmdkernel.StateToken {
-		a.diagnostic.services.WriteClipboard(v.text)
+		a.clipboard.services.WriteClipboard(v.text)
 		a.notices.feedback = a.notices.record("copied", "", time.Now())
 		return a.uiStateToken()
 	})

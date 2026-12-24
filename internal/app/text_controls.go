@@ -71,7 +71,7 @@ func (a *App) textLifetime(key string) string {
 		return fmt.Sprintf("%s:operations:%d", run, a.actionView.session)
 	}
 	if key == "diagnostic/query" {
-		return fmt.Sprintf("%s:diagnostic:%d", run, a.diagnostic.consoleEpoch)
+		return fmt.Sprintf("%s:diagnostic:%d", run, a.logs.State.Session())
 	}
 	if key == "navigator" {
 		return fmt.Sprintf("%s:navigator:%d", run, a.navigator.inputSession)

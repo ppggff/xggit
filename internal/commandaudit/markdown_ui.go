@@ -249,7 +249,7 @@ func markdownUISource(r *Report, rel string, file *ast.File) {
 				if _, ok := n.(*ast.FuncLit); ok {
 					r.Violations = append(r.Violations, "Markdown assembly captures business closure: "+key)
 				}
-				if call, ok := n.(*ast.CallExpr); ok && !(fn.Name.Name == "markdownPreview" && nodePublicationText(call.Fun) == "a.visibleMarkdown.ReleaseDiagrams") && !slices.Contains([]string{"a.markdownProjection", "a.markdownStyle", "a.consumeMarkdownReport", "a.bindDiagnosticServices", "p.md.Outline", "p.md.Document", "err.Error"}, nodePublicationText(call.Fun)) {
+				if call, ok := n.(*ast.CallExpr); ok && !(fn.Name.Name == "markdownPreview" && nodePublicationText(call.Fun) == "a.visibleMarkdown.ReleaseDiagrams") && !slices.Contains([]string{"a.markdownProjection", "a.markdownStyle", "a.consumeMarkdownReport", "a.bindClipboard", "p.md.Outline", "p.md.Document", "err.Error"}, nodePublicationText(call.Fun)) {
 					r.Violations = append(r.Violations, "Markdown assembly constructs UI or executes helper: "+key)
 				}
 				if write, ok := n.(*ast.AssignStmt); ok && write.Tok != token.DEFINE {

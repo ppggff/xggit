@@ -117,7 +117,7 @@ func fileBodyHostSource(r *Report, rel string, file *ast.File) {
 						}
 					}
 				case *ast.CallExpr:
-					if !slices.Contains([]string{"p.fileBodyComponentPose", "p.installBodyComponentPose", "p.mergeBodyPose", "p.body.Reading", "p.hasSource", "p.hasDiff", "mergeDiagnosticComponentReading", "p.body.Install"}, callName(x.Fun)) {
+					if !slices.Contains([]string{"p.fileBodyComponentPose", "p.installBodyComponentPose", "p.mergeBodyPose", "p.body.Reading", "p.hasSource", "p.hasDiff", "readingcontrol.Placed", "p.body.Install"}, callName(x.Fun)) {
 						issue("primitive capture calls unbounded helper")
 					}
 				case *ast.FuncLit, *ast.GoStmt:

@@ -173,7 +173,7 @@ func taskOwnershipSource(r *Report, rel string, file *ast.File) {
 				r.Violations = append(r.Violations, "task registration lacks owner admission: "+rel)
 			}
 		case "taskOwnerAllowed":
-			allowed = append(allowed, "featureOwned", "readsInBackground")
+			allowed = append(allowed, "featureOwned", "exportOf", "readsInBackground")
 			terms := map[string]bool{}
 			ast.Inspect(fn.Body, func(n ast.Node) bool {
 				if v, ok := n.(*ast.IfStmt); ok {

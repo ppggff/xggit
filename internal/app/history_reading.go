@@ -29,7 +29,7 @@ func (p *historyPageState) revealHistoryRow(row int, align ui.Align) {
 	p.historyRevealIndex, p.historyRevealAlign = row, align
 }
 func (a *App) historyView(c *ui.Context, s *session, p *page) {
-	a.bindDiagnosticServices(c)
+	a.bindClipboard(c)
 	if a.historyUI == nil {
 		a.historyUI = historyui.New()
 	}

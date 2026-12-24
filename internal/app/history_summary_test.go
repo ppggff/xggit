@@ -45,7 +45,7 @@ func TestRemoteSummaryRefreshAfterReplacement(t *testing.T) {
 	if p.commit.Subject() != git("show", "-s", "--format=%s", tip) || p.commits[0].Subject() != p.commit.Subject() {
 		t.Fatal("inconsistent multi-line subject", p.commit, p.commits[0])
 	}
-	tt := ui.NewTester(func(c *ui.Context) { a.bindDiagnosticServices(c) }, 300, 100)
+	tt := ui.NewTester(func(c *ui.Context) { a.bindClipboard(c) }, 300, 100)
 	tt.Frame()
 	check := func(selected bool) {
 		t.Helper()
@@ -256,7 +256,7 @@ func TestLocalSummaryOnFirstOpen(t *testing.T) {
 				t.Fatal("incorrect detail for unselected summary", a.messageCommit)
 			}
 			run("panel.close", cmdexec.Args{Panel: "message"})
-			tt := ui.NewTester(func(c *ui.Context) { a.bindDiagnosticServices(c) }, 300, 100)
+			tt := ui.NewTester(func(c *ui.Context) { a.bindClipboard(c) }, 300, 100)
 			tt.Frame()
 			run("clipboard.copy", cmdexec.Args{Kind: "message", Target: target.OID})
 			if tt.Clipboard() != message {
@@ -366,7 +366,7 @@ func TestRemoteSummaryWindowAndFullActions(t *testing.T) {
 		t.Fatal("unselected message did not resolve")
 	}
 	run("panel.close", cmdexec.Args{Panel: "message"})
-	tt := ui.NewTester(func(c *ui.Context) { a.bindDiagnosticServices(c) }, 300, 100)
+	tt := ui.NewTester(func(c *ui.Context) { a.bindClipboard(c) }, 300, 100)
 	tt.Frame()
 	run("clipboard.copy", cmdexec.Args{Kind: "message", Target: target.OID})
 	if !strings.Contains(tt.Clipboard(), "only-in-body") {

@@ -14,18 +14,18 @@ func TestLogPreparedReaderRejectsLaterReadingAndReopenedDetail(t *testing.T) {
 		t.Fatal(err)
 	}
 	diagnosticExecute(t, a, "find", `{"query":"other"}`)
-	before := diagnosticReadingForTest(a)
+	before := logReading(a)
 	e, err := a.newReaderExecution(cmdexec.Result{RequestID: "stale-log-reader", CommandID: "reader.control"}, v)
 	if err != nil {
 		t.Fatal(err)
 	}
 	applyError := a.applyReader(e)
 	e.Kernel.FinishBody(applyError)
-	if applyError == nil || !reflect.DeepEqual(before, diagnosticReadingForTest(a)) || len(e.Kernel.Snapshot().Receipts) != 0 {
+	if applyError == nil || !reflect.DeepEqual(before, logReading(a)) || len(e.Kernel.Snapshot().Receipts) != 0 {
 		t.Fatal("prepared reader overwrote a later actual reading", applyError)
 	}
 	b := a.bindReader(cmdexec.Args{Scope: "diagnostic", Target: "source"})
-	key := diagnosticKey(a.diagnostic.detail)
+	key := a.logs.Console().Detail.Key
 	diagnosticExecute(t, a, "detail.close", `{}`)
 	diagnosticExecute(t, a, "select", `{"target":"`+key+`"}`)
 	diagnosticExecute(t, a, "section", `{"section":"stdout"}`)

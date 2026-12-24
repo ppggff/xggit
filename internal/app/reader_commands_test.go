@@ -11,7 +11,8 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 	"xggit/internal/cmdexec"
-	"xggit/internal/readingcontrol"
+	"xggit/internal/diagnostic"
+	"xggit/internal/feature/logs"
 	"xggit/internal/workspacenav"
 )
 
@@ -54,11 +55,8 @@ func TestReaderMountScopesAndActualReceipts(t *testing.T) {
 				p.kind = "artifact"
 				args.Target = "source"
 			case "diagnostic":
-				a.diagnostic.open = true
-				a.diagnostic.detailOpen = true
-				a.diagnostic.detailLoaded = true
-				a.diagnostic.detailSection = "命令"
-				a.diagnostic.detailTexts = map[string]*readingcontrol.Text{"命令": readingcontrol.NewText(body)}
+				setLogs(a, func(v *logs.Saved) { v.Diagnostics = true })
+				showLogRecord(a, diagnostic.Entry{ID: 1, Run: "r", Detail: &diagnostic.Detail{Stdout: []byte(body)}}, "stdout")
 				args = cmdexec.Args{Scope: "diagnostic", Target: "source"}
 			case "definition":
 				id := "user.reader-test"

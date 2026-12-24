@@ -113,7 +113,7 @@ func (a *App) operationsProjection(c *ui.Context) operationsFrame {
 		case "succeeded":
 			r.Color = logColor(c.Theme(), "success")
 		}
-		r.Duration = diagnosticDuration(diagnostic.Entry{Duration: max(0, elapsed)}, time.Now())
+		r.Duration = diagnostic.DurationText(max(0, elapsed))
 		if r.Expanded {
 			r.HasTasks = len(record.Tasks) > 0
 			r.TaskOverflow, r.StateOmitted = record.TaskOverflow, record.StateOmitted

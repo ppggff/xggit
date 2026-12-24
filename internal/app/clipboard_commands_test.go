@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
 )
@@ -15,7 +16,7 @@ import (
 func clipboardFixture(t *testing.T) (*App, *page, *ui.Tester) {
 	t.Helper()
 	a, p, _ := readingFixture(t)
-	tt := ui.NewTester(func(c *ui.Context) { a.bindDiagnosticServices(c); ui.Text(c, "clipboard") }, 320, 160)
+	tt := ui.NewTester(func(c *ui.Context) { a.bindClipboard(c); ui.Text(c, "clipboard") }, 320, 160)
 	return a, p, tt
 }
 func copyRun(t *testing.T, a *App, args cmdexec.Args) cmdexec.Result {
@@ -38,16 +39,16 @@ func TestClipboardCommandFrozenOwnerMetadataAndNoPayloadRetention(t *testing.T) 
 			t.Fatal(kind, "clipboard differs")
 		}
 		facts := presentationFacts(r, "clipboard.written")
-		if len(facts) != 1 || clipboardFact.In(facts[0].After).Bytes != len(want) || facts[0].After.Owner.PageID != p.id || clipboardFact.In(*r.Target).Kind != kind {
+		if len(facts) != 1 || feature.ClipboardFact.In(facts[0].After).Bytes != len(want) || facts[0].After.Owner.PageID != p.id || feature.ClipboardFact.In(*r.Target).Kind != kind {
 			t.Fatal(kind, r)
 		}
 		e := a.commands.executions[r.RequestID]
 		if clipboardOf(e).text != "" || clipboardOf(e).owner != nil || clipboardOf(e).page != nil {
 			t.Fatal("terminal payload retained")
 		}
-		clipboardFact.In(facts[0].After).Kind = "mutated"
+		feature.ClipboardFact.In(facts[0].After).Kind = "mutated"
 		cached, _ := a.UICommandResult(r.RequestID)
-		if clipboardFact.In(presentationFacts(cached, "clipboard.written")[0].After).Kind != kind {
+		if feature.ClipboardFact.In(presentationFacts(cached, "clipboard.written")[0].After).Kind != kind {
 			t.Fatal("fact aliases")
 		}
 	}
@@ -99,7 +100,7 @@ func TestClipboardCommandRejectsStaleTargetsAndCopiesLargeArtifact(t *testing.T)
 	p.raw = []byte(strings.Repeat("diff 日本語\n", 20000))
 	setBodySourceFixture(p, textCode("change.body", p.raw))
 	r := copyRun(t, a, cmdexec.Args{Kind: "artifact"})
-	if tt.Clipboard() != string(p.raw) || clipboardFact.In(*r.Target).Bytes != len(p.raw) {
+	if tt.Clipboard() != string(p.raw) || feature.ClipboardFact.In(*r.Target).Bytes != len(p.raw) {
 		t.Fatal("artifact truncated")
 	}
 	rbytes, _ := json.Marshal(r)

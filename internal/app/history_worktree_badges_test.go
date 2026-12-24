@@ -49,7 +49,7 @@ func TestHistoryWorktreeBadgesUseClickedPathAcrossRefresh(t *testing.T) {
 	collabRun(t, a, p, "collaboration.draft", draft)
 
 	tt := ui.NewTester(func(c *ui.Context) {
-		a.bindDiagnosticServices(c)
+		a.bindClipboard(c)
 		a.historyView(c, s, s.current())
 	}, 1380, 680)
 	click := func(label string) {

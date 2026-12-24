@@ -63,7 +63,7 @@ func (a *App) registerNativeKeyboard(key, kind, scene, lifetime, document string
 	a.keyboardUI.Register(keyboardview.Binding{Key: key, Identity: identity, Kind: kind, Scene: scene, Lifetime: lifetime, Document: document, Version: version})
 }
 func (a *App) prepareNativeKeyboardComponents() {
-	parts := keyboardui.Components{Navigation: a.navigationUI, History: a.historyUI, Files: a.fileTreeUI, Blame: a.blameUI, Search: a.searchUI, FileBody: a.fileBodyUI, Command: a.commandUI, Log: a.logUI}
+	parts := keyboardui.Components{Navigation: a.navigationUI, History: a.historyUI, Files: a.fileTreeUI, Blame: a.blameUI, Search: a.searchUI, FileBody: a.fileBodyUI, Command: a.commandUI, Log: a.logsUI}
 	if a.workspaceModalOpen() || a.commands.panel.open {
 		parts.Navigation = nil
 		parts.History = nil
@@ -72,7 +72,7 @@ func (a *App) prepareNativeKeyboardComponents() {
 		parts.Search = nil
 		parts.FileBody = nil
 	}
-	if !a.diagnostic.detailOpen {
+	if !a.logs.State.DetailOpen() {
 		parts.Log = nil
 	}
 	if !a.commands.panel.open && !a.commands.library.open {

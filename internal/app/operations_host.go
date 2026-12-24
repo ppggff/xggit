@@ -156,7 +156,7 @@ func (a *App) operationsView(c *ui.Context) {
 	if a.operationsUI == nil {
 		a.operationsUI = operationsui.New()
 	}
-	a.bindDiagnosticServices(c)
+	a.bindClipboard(c)
 	frame := a.operationsProjection(c)
 	report := a.operationsUI.Render(c, frame.model)
 	a.actionView.readingScene = frame.model.Values().Scene

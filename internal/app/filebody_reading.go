@@ -8,6 +8,7 @@ import (
 	"xggit/internal/filebodyui"
 	"xggit/internal/filebodyview"
 	"xggit/internal/pagekind"
+	"xggit/internal/readingcontrol"
 	"xggit/internal/stdreader"
 )
 
@@ -67,11 +68,11 @@ func (p *page) fileBodyReadingValue() filebodyview.Reading {
 
 func (p *page) mergeBodyPose(value filebodyview.Reading, native filebodyui.Report) filebodyview.Reading {
 	if native.Kind == "source" && p.hasSource() {
-		value.Code = mergeDiagnosticComponentReading(value.Code, native.Reading.Code)
+		value.Code = readingcontrol.Placed(value.Code, native.Reading.Code)
 	}
 	if native.Kind == "diff" && p.hasDiff() {
 		for i := range value.Diff.Sides {
-			value.Diff.Sides[i] = mergeDiagnosticComponentReading(value.Diff.Sides[i], native.Reading.Diff.Sides[i])
+			value.Diff.Sides[i] = readingcontrol.Placed(value.Diff.Sides[i], native.Reading.Diff.Sides[i])
 		}
 		value.Diff.Y, value.Diff.OldActive = native.Reading.Diff.Y, native.Reading.Diff.OldActive
 		value.Diff.Selected, value.Diff.HasSelection = native.Reading.Diff.Selected, native.Reading.Diff.HasSelection

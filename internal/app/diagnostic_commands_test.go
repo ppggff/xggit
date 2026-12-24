@@ -8,29 +8,22 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/diagnostic"
+	"xggit/internal/feature/logs"
 )
 
 func diagnosticCommandFixture(t *testing.T) *App {
 	t.Helper()
 	a, _, _ := operationFixture(t)
-	run := diagnostic.Default.Run()
-	a.diagnostic.open = true
-	a.diagnostic.source = "全部运行"
-	a.diagnostic.filter = "全部"
-	a.diagnostic.kind = "全部类型"
-	now := time.Now()
-	a.diagnostic.entries = []diagnostic.Entry{
-		{Run: "older", ID: 1, Repository: "repo-1", Kind: "app", Operation: "load-file", Started: now.Add(-time.Hour), Result: "interrupted"},
-		{Run: run, ID: 1, Repository: "repo-1", Kind: "app", Operation: "load-history", Started: now, Result: "ok", ActionID: "action-A"},
-		{Run: run, ID: 2, Parent: 1, Repository: "repo-1", Kind: "git", Operation: "log", Started: now, Result: "ok", ActionID: "action-A", Detail: &diagnostic.Detail{Executable: "git", Args: []string{"log", "sensitive-argument"}, Stdout: []byte("Alpha alpha\nAlpha other\n"), Stderr: []byte{'e', 0, 255}}},
-		{Run: run, ID: 3, Repository: "repo-2", Kind: "git", Operation: "show", Started: now, Result: "timeout"},
-	}
+	setLogs(a, func(v *logs.Saved) { v.Diagnostics = true })
+	setLogs(a, func(v *logs.Saved) {
+		v.DiagnosticSource, v.DiagnosticFilter, v.DiagnosticKind = "全部运行", "全部", "全部类型"
+	})
+	showLogs(a, logFixtureEntries()...)
 	return a
 }
 func diagnosticExecute(t *testing.T, a *App, id, args string) cmdexec.Result {
@@ -64,7 +57,7 @@ func TestDiagnosticCommandsFiltersIdentityAndDetachedState(t *testing.T) {
 	// Invalid task plus a valid query must not partially mutate the query.
 	old := a.UIState().Token
 	r := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.filter", `{"query":"new","task":"missing/1"}`))
-	if r.Status != "rejected" || a.diagnostic.query != "log" || a.UIState().Token != old {
+	if r.Status != "rejected" || a.logs.State.Query() != "log" || a.UIState().Token != old {
 		t.Fatal(r)
 	}
 	diagnosticExecute(t, a, "filter", `{"query":"","action":"","kind":"all","task":"`+run+`/1"}`)
@@ -89,7 +82,7 @@ func TestDiagnosticCommandsFindCopyAndButtonsShareReading(t *testing.T) {
 	a := diagnosticCommandFixture(t)
 	run := diagnostic.Default.Run()
 	diagnosticExecute(t, a, "select", `{"target":"`+run+`/2"}`)
-	tt := ui.NewTester(func(c *ui.Context) { a.diagnosticDetailView(c) }, 1100, 800)
+	tt := ui.NewTester(func(c *ui.Context) { a.logRecordView(c) }, 1100, 800)
 	diagnosticExecute(t, a, "section", `{"section":"stdout"}`)
 	diagnosticExecute(t, a, "wrap", `{"enabled":true}`)
 	diagnosticExecute(t, a, "find", `{"query":"Alpha","caseSensitive":true,"wholeWord":true}`)
@@ -111,11 +104,11 @@ func TestDiagnosticCommandsFindCopyAndButtonsShareReading(t *testing.T) {
 		t.Fatal(f)
 	}
 	// Invalid regex remains an editable/restorable draft, never an execution failure.
-	saved := a.snapshotLogView()
+	saved := a.logs.Save().Logs
 	b := diagnosticCommandFixture(t)
-	b.restoreLogView(saved)
-	b.resolveDiagnosticDetail()
-	b.diagnosticText()
+	restoreLogs(b, saved)
+	showLogs(b, logFixtureEntries()...)
+	logText(t, b)
 	if v := b.UIState().Diagnostics.Detail; !v.Wrap || v.Find.Query != "[" || v.Find.Error == "" {
 		t.Fatal(v)
 	}
@@ -128,13 +121,13 @@ func TestDiagnosticCommandsFindCopyAndButtonsShareReading(t *testing.T) {
 	if err := tt.Click("stderr"); err != nil {
 		t.Fatal(err)
 	}
-	if a.diagnostic.detailSection != "stderr" {
+	if a.logs.State.Section() != "stderr" {
 		t.Fatal("section button bypassed")
 	}
 	if err := tt.Click("复制当前分区"); err != nil {
 		t.Fatal(err)
 	}
-	if tt.Clipboard() != diagnosticPayload([]byte{'e', 0, 255}) {
+	if tt.Clipboard() != logBinary([]byte{'e', 0, 255}) {
 		t.Fatal("binary display copy changed")
 	}
 	last := a.actions.Snapshot()
@@ -198,7 +191,7 @@ func TestDiagnosticCommandsRestoreFormDoesNotReplayEffects(t *testing.T) {
 			saved := a.snapshotCommandPanel()
 			b := diagnosticCommandFixture(t)
 			b.restoreCommandPanel(saved)
-			if b.commands.panel.id != id || b.commands.panel.values["scope"] != saved.Values["scope"] && id != "diagnostics.clean" || b.exportJob.Busy || len(b.actions.Snapshot()) != 0 || len(b.diagnostic.entries) != 4 {
+			if b.commands.panel.id != id || b.commands.panel.values["scope"] != saved.Values["scope"] && id != "diagnostics.clean" || b.exportJob.Busy || len(b.actions.Snapshot()) != 0 || logState(b).Retained != 4 {
 				t.Fatal("replayed saved draft")
 			}
 		})
@@ -230,20 +223,20 @@ func TestDiagnosticCommandsCleanRealOwnedStoreAndMissingRestore(t *testing.T) {
 	a := diagnosticCommandFixture(t)
 	_, wait := gitSettingQueue(t, a)
 	r := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.refresh", `{}`))
-	if got := wait(r.RequestID); got.Status != "completed" || len(a.diagnostic.entries) == 0 {
+	if got := wait(r.RequestID); got.Status != "completed" || logState(a).Retained == 0 {
 		t.Fatal(got)
 	}
-	diagnosticExecute(t, a, "select", `{"target":"`+diagnosticKey(a.diagnostic.entries[0])+`"}`)
+	diagnosticExecute(t, a, "select", `{"target":"`+logState(a).Records[0].Key+`"}`)
 	r = a.ExecuteUICommand(a.pageCommandRequest("diagnostics.clean", `{"mode":"all"}`))
-	if got := wait(r.RequestID); got.Status != "completed" || len(a.diagnostic.entries) != 0 || a.diagnostic.detailOpen || len(store.Snapshot()) != 0 {
+	if got := wait(r.RequestID); got.Status != "completed" || logState(a).Retained != 0 || a.logs.State.DetailOpen() || len(store.Snapshot()) != 0 {
 		t.Fatal(got)
 	}
-	a.restoreLogView(savedLogView{Present: true, DetailOpen: true, DetailRun: "expired", DetailID: 1, Section: "stdout"})
-	a.resolveDiagnosticDetail()
+	restoreLogs(a, logs.SavedConsole{Present: true, DetailOpen: true, DetailRun: "expired", DetailID: 1, Section: "stdout"})
+	showLogs(a)
 	if v := a.UIState().Diagnostics.Detail; v.Loaded || v.HasDetail || !v.Open {
 		t.Fatal(v)
 	}
-	tt := ui.NewTester(func(c *ui.Context) { a.diagnosticDetailView(c) }, 900, 600)
+	tt := ui.NewTester(func(c *ui.Context) { a.logRecordView(c) }, 900, 600)
 	_ = tt
 	if r := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.copy", `{"scope":"record"}`)); r.Status != "rejected" || !strings.Contains(r.Error.Message, "加载") {
 		t.Fatal(r)
@@ -273,7 +266,7 @@ func TestDiagnosticCommandsCleanupFailureIsNotSuccess(t *testing.T) {
 			_, wait := gitSettingQueue(t, a)
 			r := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.clean", `{"mode":"`+mode+`"}`))
 			got := wait(r.RequestID)
-			if got.Status != "failed" || a.diagnostic.failure == "" || store.Status().Failure == "" {
+			if got.Status != "failed" || logState(a).Error == "" || store.Status().Failure == "" {
 				t.Fatal(got, store.Status())
 			}
 			if _, err := os.Stat(filepath.Join(blocked, "owned-child")); err != nil {
@@ -284,11 +277,11 @@ func TestDiagnosticCommandsCleanupFailureIsNotSuccess(t *testing.T) {
 }
 func TestDiagnosticQueryTemporaryBindingKeepsStableFocusKey(t *testing.T) {
 	a := diagnosticCommandFixture(t)
-	a.diagnostic.query = "needle"
+	setLogs(a, func(v *logs.Saved) { v.Logs.Query = "needle" })
 	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}, restoreInputs: map[string]inputPosition{"diagnostic/query": {Anchor: 1, Caret: 4}}, restoreFocus: "diagnostic/query"}
 	tt := ui.NewTester(func(c *ui.Context) {
 		a.beginKeyboardInputs()
-		a.diagnosticsView(c)
+		a.logsView(c)
 		a.endWorkspaceFrame(c)
 	}, 1000, 700)
 	tt.Frame()
@@ -300,13 +293,12 @@ func TestDiagnosticQueryTemporaryBindingKeepsStableFocusKey(t *testing.T) {
 
 func TestDiagnosticClearSearchButtonDispatchesAfterFrame(t *testing.T) {
 	a := diagnosticCommandFixture(t)
-	a.diagnostic.query = "log"
-	a.diagnostic.level = "WARN"
-	tt := ui.NewTester(func(c *ui.Context) { a.diagnosticsView(c) }, 1000, 700)
+	setLogs(a, func(v *logs.Saved) { v.Logs.Query, v.Logs.Level = "log", "WARN" })
+	tt := ui.NewTester(func(c *ui.Context) { a.logsView(c) }, 1000, 700)
 	if err := tt.Click("清除日志搜索"); err != nil {
 		t.Fatal(err)
 	}
-	if a.diagnostic.query != "" || a.diagnostic.level != "WARN" {
+	if a.logs.State.Query() != "" || a.logs.State.Level() != "WARN" {
 		t.Fatal("deferred clear did not update actual filter")
 	}
 	if tt.HasText("清除日志搜索") {
@@ -322,10 +314,10 @@ func TestDiagnosticPanelDestinationsCloseCommandOverlay(t *testing.T) {
 	for _, id := range []string{"settings", "operations"} {
 		t.Run(id, func(t *testing.T) {
 			a := diagnosticCommandFixture(t)
-			a.diagnostic.fromOperations = true
+			setLogs(a, func(v *logs.Saved) { v.Logs.FromOperations = true })
 			a.commands.panel.open = true
 			diagnosticExecute(t, a, id, `{}`)
-			if a.commands.panel.open || a.diagnostic.open || a.diagnostic.detailOpen {
+			if a.commands.panel.open || a.logs.State.Open() || a.logs.State.DetailOpen() {
 				t.Fatal("command overlay hid destination")
 			}
 			if id == "settings" && !a.settings || id == "operations" && !a.actionView.open {

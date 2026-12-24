@@ -279,12 +279,11 @@ func TestOperationsUITaskDiagnosticsUsesOriginalRunAndSameRootClose(t *testing.T
 		t.Fatal("task diagnostics created detached roots")
 	}
 	execution := a.commands.executions[a.commands.order[len(a.commands.order)-1]]
-	intent := auxiliaryOf(execution).logRead
 	r := wait(execution.Result.RequestID)
-	if intent.operationStore != nil || auxiliaryOf(execution).logRead != nil {
+	if aux := auxiliaryOf(execution); aux.validate != nil || aux.afterApply != nil {
 		t.Fatal("terminal diagnostics retained source capability")
 	}
-	if r.Status != "completed" || a.actionView.open || !a.diagnostic.fromOperations || a.diagnostic.actionID != record.ID || a.diagnostic.taskRun != "older-run" || a.diagnostic.taskID != 7 || len(presentationFacts(r, "operations.diagnostics.opened")) != 1 {
+	if r.Status != "completed" || a.actionView.open || !a.logs.Console().FromOperations || a.logs.Console().Action != record.ID || a.logs.Console().Task != "older-run/7" || len(presentationFacts(r, "operations.diagnostics.opened")) != 1 {
 		t.Fatal("task link changed original run or close ownership", r.Status, r.Error, a.error)
 	}
 }
@@ -295,7 +294,7 @@ func TestOperationDiagnosticsPreparationCannotAdoptNewSource(t *testing.T) {
 			a, record, _ := operationsRecordFixture(t)
 			fileSelectionQueue(a)
 			intent, err := a.resolveOperationControl("operations.diagnostics", cmdexec.Args{Target: record.ID})
-			if err != nil || !a.diagnosticReadValid(intent.logRead) {
+			if err != nil || intent.step == nil || intent.validate() != nil {
 				t.Fatal("invalid original diagnostics preparation", err)
 			}
 			switch mode {
@@ -306,7 +305,7 @@ func TestOperationDiagnosticsPreparationCannotAdoptNewSource(t *testing.T) {
 			case "filter":
 				a.actionView.filter = "replacement"
 			}
-			if a.diagnosticReadValid(intent.logRead) {
+			if intent.validate() == nil {
 				t.Fatal("prepared read adopted replacement source")
 			}
 		})

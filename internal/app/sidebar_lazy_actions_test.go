@@ -33,7 +33,7 @@ func TestSidebarLazyMenusTargetWorktreePathInRealGit(t *testing.T) {
 	alpha, beta := add("alpha"), add("beta")
 	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
 	tt := ui.NewTester(func(c *ui.Context) {
-		a.bindDiagnosticServices(c)
+		a.bindClipboard(c)
 		a.sidebar(c, s)
 	}, 300, 680)
 	choose := func(row, item string) cmdexec.Result {

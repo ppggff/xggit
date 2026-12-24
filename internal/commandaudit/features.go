@@ -95,7 +95,11 @@ func featureSideFiles(root string) (map[string]bool, error) {
 	return files, nil
 }
 
-// A feature declares each command in one feature.NewCommand call, so that its
+// commandConstructors declare a command, by what it prepares: a change of its
+// own, a text to copy or a file to write. They share newCommand.
+var commandConstructors = []string{"NewCommand", "NewCopy", "NewExport"}
+
+// A feature declares each command in one call of a constructor, so that its
 // listing, availability and preparation can be reviewed together.
 func featureCommands(r *Report, rel string, file *ast.File, line func(token.Pos) int) []Command {
 	issue := func(message string) { r.Violations = append(r.Violations, "feature "+message+": "+rel) }
@@ -105,11 +109,13 @@ func featureCommands(r *Report, rel string, file *ast.File, line func(token.Pos)
 			ast.Inspect(decl, func(n ast.Node) bool {
 				switch v := n.(type) {
 				case *ast.Ident:
-					if v.Name == "NewCommand" && (fn == nil || v != fn.Name) {
+					declares := fn != nil && v == fn.Name
+					shares := fn != nil && v.Name == "newCommand" && slices.Contains(commandConstructors, fn.Name.Name)
+					if (v.Name == "newCommand" || slices.Contains(commandConstructors, v.Name)) && !declares && !shares {
 						issue("command is declared outside its feature")
 					}
 				case *ast.CompositeLit:
-					if v.Type != nil && strings.HasPrefix(nodePublicationText(v.Type), "Command[") && (fn == nil || fn.Name.Name != "NewCommand") {
+					if v.Type != nil && strings.HasPrefix(nodePublicationText(v.Type), "Command[") && (fn == nil || fn.Name.Name != "newCommand") {
 						issue("command is declared outside its feature")
 					}
 				}
@@ -132,7 +138,7 @@ func featureCommands(r *Report, rel string, file *ast.File, line func(token.Pos)
 	ast.Inspect(file, func(n ast.Node) bool {
 		switch v := n.(type) {
 		case *ast.CallExpr:
-			if nodePublicationText(v.Fun) != "feature.NewCommand" {
+			if !commandConstructor(v.Fun) {
 				return true
 			}
 			known[v.Fun] = true
@@ -174,13 +180,18 @@ func featureCommands(r *Report, rel string, file *ast.File, line func(token.Pos)
 			}
 			commands = append(commands, c)
 		case *ast.SelectorExpr:
-			if text := nodePublicationText(v); (text == "feature.NewCommand" || text == "feature.Definition") && !known[v] {
+			if text := nodePublicationText(v); (commandConstructor(v) || text == "feature.Definition") && !known[v] {
 				issue("command is not declared in one place")
 			}
 		}
 		return true
 	})
 	return commands
+}
+
+func commandConstructor(expr ast.Expr) bool {
+	name, ok := strings.CutPrefix(nodePublicationText(expr), "feature.")
+	return ok && slices.Contains(commandConstructors, name)
 }
 
 // Features join the application in one list.

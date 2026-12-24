@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 	"xggit/internal/durablefile"
+	"xggit/internal/feature/logs"
 	"xggit/internal/feature/tag"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
@@ -82,31 +83,30 @@ type inputPosition struct {
 	Focused       bool
 }
 type savedPanels struct {
-	CommandDefinitions                                                                                              savedDefinitionDrafts `json:",omitempty"`
-	CommandSequences                                                                                                []UISequenceRun       `json:",omitempty"`
-	CommandLibrary                                                                                                  savedCommandLibrary   `json:",omitempty"`
-	Activity                                                                                                        bool
-	VersionFiles                                                                                                    savedVersionFiles
-	Catalog                                                                                                         catalogPanelState
-	ThemeEditor                                                                                                     themeEditorState
-	ThemeEditorX, ThemeEditorY                                                                                      float32
-	SSH                                                                                                             sshOpenState
-	Commands                                                                                                        savedCommandPanel
-	Logs                                                                                                            savedLogView
-	Updates                                                                                                         bool
-	Numbers                                                                                                         map[string]*viewstate.NumberInput
-	SettingsCategory                                                                                                string `json:",omitempty"`
-	SettingsX, SettingsY, MessageX, MessageY, DiagnosticX, DiagnosticY                                              float32
-	ActionsList                                                                                                     stdwidgets.ListPosition
-	PathInput, NavigatorQuery, NavigatorCategory, NavigatorSelection                                                string
-	Palette, Settings, Operations, Diagnostics, Message                                                             bool
-	SettingsDraft                                                                                                   readingPrefs
-	AutoLimitText                                                                                                   string
-	ActionResult                                                                                                    string
-	ActionFilter, ActionExpanded                                                                                    string
-	ActionRepoOnly                                                                                                  bool
-	DiagnosticFilter, DiagnosticSource, DiagnosticRepository, DiagnosticKind, DiagnosticOperation, DiagnosticAction string
-	MessageCommit                                                                                                   gitread.Commit
+	CommandDefinitions         savedDefinitionDrafts `json:",omitempty"`
+	CommandSequences           []UISequenceRun       `json:",omitempty"`
+	CommandLibrary             savedCommandLibrary   `json:",omitempty"`
+	Activity                   bool
+	VersionFiles               savedVersionFiles
+	Catalog                    catalogPanelState
+	ThemeEditor                themeEditorState
+	ThemeEditorX, ThemeEditorY float32
+	SSH                        sshOpenState
+	Commands                   savedCommandPanel
+	logs.Saved
+	Updates                                                          bool
+	Numbers                                                          map[string]*viewstate.NumberInput
+	SettingsCategory                                                 string `json:",omitempty"`
+	SettingsX, SettingsY, MessageX, MessageY                         float32
+	ActionsList                                                      stdwidgets.ListPosition
+	PathInput, NavigatorQuery, NavigatorCategory, NavigatorSelection string
+	Palette, Settings, Operations, Message                           bool
+	SettingsDraft                                                    readingPrefs
+	AutoLimitText                                                    string
+	ActionResult                                                     string
+	ActionFilter, ActionExpanded                                     string
+	ActionRepoOnly                                                   bool
+	MessageCommit                                                    gitread.Commit
 }
 type workspaceState struct {
 	TabLayouts     map[pagekind.Kind]tabLayout `json:",omitzero"`
@@ -217,12 +217,12 @@ func (a *App) workspaceSnapshot() ([]byte, error) {
 	a.discardReplacedPickerRestore()
 	a.captureCommandLayout()
 	sessions, active := a.captureSessionState()
-	n, d := a.navigator, a.diagnostic
+	n := a.navigator
 	v := workspaceState{Version: workspaceVersion, Sessions: sessions, ActiveRepo: active, Inputs: a.resume.inputs, Focus: a.resume.focus, ResumeToken: a.resume.resumeToken, TabLayouts: a.tabLayouts}
 	v.SourceReadings = a.catalog.readings
 	v.omitLegacyPageLayouts()
 	v.Notifications = a.notices.history
-	v.Panels = savedPanels{Activity: a.activity.open, VersionFiles: a.snapshotVersionFiles(), ThemeEditor: a.themeEditor, ThemeEditorX: a.themeReadingValue().X, ThemeEditorY: a.themeReadingValue().Y, SSH: a.ssh, Commands: a.snapshotCommandPanel(), ActionResult: a.actionView.result, Logs: a.snapshotLogView(), Updates: a.updates.State.Open(), Numbers: cloneNumberDrafts(a.numberDrafts), SettingsCategory: a.settingsCategory, SettingsX: a.settingsReadingValue().X, SettingsY: a.settingsReadingValue().Y, MessageX: a.messageReadingValue().X, MessageY: a.messageReadingValue().Y, DiagnosticX: d.scroll.X, DiagnosticY: d.scroll.Y, ActionsList: a.operationsReadingValue().Position, PathInput: a.pathInput, NavigatorQuery: n.query, NavigatorCategory: n.category, NavigatorSelection: n.selectedID, Palette: a.palette, Settings: a.settings, Operations: a.actionView.open, Diagnostics: d.open, Message: a.messageOpen, SettingsDraft: a.settingsDraft, AutoLimitText: a.settingsDraft.autoLimitText, ActionFilter: a.actionView.filter, ActionExpanded: a.actionView.expanded, ActionRepoOnly: a.actionView.repoOnly, DiagnosticFilter: d.filter, DiagnosticSource: d.source, DiagnosticRepository: d.repository, DiagnosticKind: d.kind, DiagnosticOperation: d.operation, DiagnosticAction: d.actionID, MessageCommit: a.messageCommit}
+	v.Panels = savedPanels{Activity: a.activity.open, VersionFiles: a.snapshotVersionFiles(), ThemeEditor: a.themeEditor, ThemeEditorX: a.themeReadingValue().X, ThemeEditorY: a.themeReadingValue().Y, SSH: a.ssh, Commands: a.snapshotCommandPanel(), ActionResult: a.actionView.result, Saved: a.logs.Save(), Updates: a.updates.State.Open(), Numbers: cloneNumberDrafts(a.numberDrafts), SettingsCategory: a.settingsCategory, SettingsX: a.settingsReadingValue().X, SettingsY: a.settingsReadingValue().Y, MessageX: a.messageReadingValue().X, MessageY: a.messageReadingValue().Y, ActionsList: a.operationsReadingValue().Position, PathInput: a.pathInput, NavigatorQuery: n.query, NavigatorCategory: n.category, NavigatorSelection: n.selectedID, Palette: a.palette, Settings: a.settings, Operations: a.actionView.open, Message: a.messageOpen, SettingsDraft: a.settingsDraft, AutoLimitText: a.settingsDraft.autoLimitText, ActionFilter: a.actionView.filter, ActionExpanded: a.actionView.expanded, ActionRepoOnly: a.actionView.repoOnly, MessageCommit: a.messageCommit}
 	if a.resume.restoreFocus != "" {
 		v.Focus = a.resume.restoreFocus
 	}
@@ -341,7 +341,6 @@ func (a *App) restorePanels() {
 	a.settingsScroll.Version++
 	a.messageX, a.messageY = v.MessageX, v.MessageY
 	a.messageSession++
-	a.diagnostic.scroll.X, a.diagnostic.scroll.Y = v.DiagnosticX, v.DiagnosticY
 	a.actionView.position = v.ActionsList
 	a.actionView.readingVersion++
 	a.actionView.session++
@@ -413,19 +412,9 @@ func (a *App) restorePanels() {
 	if v.Operations {
 		a.refreshOperationEntries()
 	}
-	a.diagnostic.filter = v.DiagnosticFilter
-	a.diagnostic.source = v.DiagnosticSource
-	a.diagnostic.repository = v.DiagnosticRepository
-	a.diagnostic.kind = v.DiagnosticKind
-	a.diagnostic.operation = v.DiagnosticOperation
-	a.diagnostic.actionID = v.DiagnosticAction
-	a.releaseDiagnosticLifetime()
-	a.diagnostic.job.Stop()
-	a.diagnostic.liveJob.Stop()
-	a.restoreLogView(v.Logs)
-	a.diagnostic.open = v.Diagnostics
+	a.logs.Restore(v.Saved)
 	if v.Diagnostics {
-		a.startDiagnosticSceneRead()
+		a.logs.Resume(a.logsHost())
 	}
 	a.messageCommit = v.MessageCommit
 	a.messageOpen = v.Message

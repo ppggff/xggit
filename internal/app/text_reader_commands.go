@@ -58,11 +58,10 @@ func (a *App) applyTextReader(e *cmdexec.Execution) error {
 	failure := v.text.failure
 	err = e.Kernel.Commit(cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: "reader.changed", Before: v.before, After: v.after}}, func() cmdkernel.StateToken {
 		reveal := v.text.failure == nil && (v.args.Mode == "find.selection" || v.args.Mode == "find" || v.args.Mode == "find.edit" || v.args.Mode == "find.move" || v.args.Mode == "find.all" || v.args.Mode == "goto.apply")
+		focusText := v.text.failure == nil && (v.args.Mode == "find.close" || v.args.Mode == "find.all" || v.args.Mode == "goto.close" || v.args.Mode == "goto.apply")
 		switch v.args.Scope {
 		case "diagnostic":
-			a.installDiagnosticReading(diagnosticSectionKey(a.diagnostic.detailSection), v.text.after)
-			a.diagnostic.readerVersion++
-			a.diagnostic.readerReveal = reveal
+			a.logs.State = a.logs.State.WithReaderCommand(v.text.after, reveal, focusText)
 		case "definition":
 			draft := a.commands.definitions.drafts[mounted.args.Source]
 			draft.Reading = cloneCommandReading(&v.text.after)
@@ -77,10 +76,8 @@ func (a *App) applyTextReader(e *cmdexec.Execution) error {
 		if (v.args.Mode == "find.selection" || v.args.Mode == "find.open" || v.args.Mode == "find") && v.args.Query == nil && v.args.CaseSensitive == nil && v.args.WholeWord == nil && v.args.Regexp == nil && v.args.InSelection == nil || v.args.Mode == "goto" && v.args.Line == "" && !v.args.Present["line"] {
 			a.readerFocus = readerFocusRequest{Token: mounted.identity, Kind: strings.TrimSuffix(strings.TrimSuffix(v.args.Mode, ".selection"), ".open"), Serial: a.readerFocus.Serial + 1}
 		}
-		if v.text.failure == nil && (v.args.Mode == "find.close" || v.args.Mode == "find.all" || v.args.Mode == "goto.close" || v.args.Mode == "goto.apply") {
+		if focusText {
 			switch v.args.Scope {
-			case "diagnostic":
-				a.diagnostic.bodyFocusSerial++
 			case "definition":
 				a.commands.definitions.drafts[mounted.args.Source].bodyFocusSerial++
 			case "command-output":

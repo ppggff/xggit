@@ -251,7 +251,7 @@ func (a *App) taskOwnerAllowed(execution *cmdexec.Execution, parent *cmdexec.Tas
 		message = "execution is closed for task registration"
 	} else if parent != nil && (execution == nil || parent.Execution != execution || parent.Kernel == nil || parent.Kernel.Owner != execution.Kernel || parent.Done || parent.Kernel.Done) {
 		message = "task parent does not belong to the original execution"
-	} else if execution != nil && featureOwned(execution.Result.CommandID) && !readsInBackground(execution) {
+	} else if execution != nil && featureOwned(execution.Result.CommandID) && exportOf(execution) == nil && !readsInBackground(execution) {
 		message = "a feature's target does not say what its background work may still change"
 	}
 	if message == "" {
@@ -314,7 +314,7 @@ func kindOrBackground(kind string) string {
 }
 
 func (a *App) cancelUICommands() {
-	a.releaseDiagnosticLifetime()
+	a.logs.Release()
 	for _, run := range a.commands.sequences.live {
 		a.stopSequence(run, "interrupted", &cmdkernel.Error{Code: "app_closed", Message: "application closed"})
 	}

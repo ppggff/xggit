@@ -7,6 +7,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/logs"
 	"xggit/internal/pagekind"
 )
 
@@ -18,23 +19,14 @@ type commandJobRef struct {
 }
 
 type taskCancelIntent struct {
-	related     []taskCancelTarget
-	logScope    string
-	logEpoch    uint64
-	logLifetime *diagnosticReadLifetime
-	ref         commandJobRef
-	actor       *page
-	guard       cmdkernel.Guard
-	generation  uint64
-	cascade     bool
+	ref        commandJobRef
+	actor      *page
+	guard      cmdkernel.Guard
+	generation uint64
+	cascade    bool
 }
 
 func cancelOf(e *cmdexec.Execution) *taskCancelIntent { return cmdexec.ValueOf[taskCancelIntent](e) }
-
-type taskCancelTarget struct {
-	ref        commandJobRef
-	generation uint64
-}
 
 // The slot order is the historical ui.state order. Each consumer chooses its
 // own visible subset and priority without defining its own name/owner binding.
@@ -71,11 +63,12 @@ func (p *page) jobRefs(s *session) [pageJobCount]commandJobRef {
 
 // Installation uses its own stage-aware cancellation and is intentionally absent.
 func (a *App) commandJobRefs() []commandJobRef {
+	reading, follow := a.logs.Slots()
 	appJobs := [...]commandJobRef{
 		{job: &a.openJob, name: "open-repository"}, {job: &a.chooseJob, name: "choose-repository"},
 		{job: &a.exportJob, name: "export"}, {job: &a.git.job, name: "git-configuration"},
 		{job: &a.sshProbe, name: "ssh-probe"}, {job: &a.catalog.job, name: "catalog-management"},
-		{job: &a.diagnostic.job, name: "diagnostics"}, {job: &a.diagnostic.liveJob, name: "diagnostics-live"},
+		{job: reading, name: "diagnostics"}, {job: follow, name: "diagnostics-live"},
 	}
 	count := len(appJobs)
 	for _, s := range a.sessions.All() {
@@ -122,14 +115,14 @@ func (a *App) taskCancelRequest(ref commandJobRef) *UICommandRequest {
 	}
 	if ref.owner == nil && ref.page == nil {
 		scope := ""
-		if ref.job == &a.diagnostic.job || ref.job == &a.diagnostic.liveJob {
+		if reading, follow := a.logs.Slots(); ref.job == reading || ref.job == follow {
 			scope = "read"
 		}
-		if ref.job == &a.exportJob && a.diagnosticExportOwned() {
+		if ref.job == &a.exportJob && logs.Exporting(a.logsHost()) {
 			scope = "export"
 		}
 		if scope != "" {
-			return &UICommandRequest{Version: UICommandSchema, ID: "diagnostics.cancel", Arguments: cmdexec.EncodeArgs(cmdexec.Args{Target: scope, TaskToken: a.diagnosticCancelToken(scope)})}
+			return &UICommandRequest{Version: UICommandSchema, ID: "diagnostics.cancel", Arguments: cmdexec.EncodeArgs(cmdexec.Args{Target: scope, TaskToken: a.logs.CancelToken(a.logsHost(), scope)})}
 		}
 	}
 	return &UICommandRequest{Version: UICommandSchema, ID: "task.cancel", Arguments: cmdexec.EncodeArgs(a.cancelArguments(ref))}
@@ -298,28 +291,6 @@ func (a *App) taskCancelGuard(v *taskCancelIntent) cmdkernel.Guard {
 		g = a.liveHistoryGuard(&historySelectionIntent{owner: v.ref.owner, page: v.actor})
 	}
 	g.Requests = []cmdkernel.RequestFence{{Lane: "cancel-job", Generation: v.generation}}
-	for _, target := range v.related {
-		if target.ref.job == nil || !target.ref.job.Busy || target.ref.job.Seq != target.generation {
-			return cmdkernel.Guard{}
-		}
-		found := false
-		for _, ref := range a.commandJobRefs() {
-			if ref.job == target.ref.job && ref.name == target.ref.name && ref.owner == target.ref.owner && ref.page == target.ref.page {
-				found = true
-				break
-			}
-		}
-		if !found {
-			return cmdkernel.Guard{}
-		}
-		g.Requests = append(g.Requests, cmdkernel.RequestFence{Lane: "cancel-job:" + target.ref.name, Generation: target.generation})
-	}
-	if v.logScope == "read" {
-		if a.diagnostic.lifetime != v.logLifetime {
-			return cmdkernel.Guard{}
-		}
-		g.Requests = append(g.Requests, cmdkernel.RequestFence{Lane: "log-console", Generation: a.diagnostic.consoleEpoch})
-	}
 	return g
 }
 
@@ -337,14 +308,11 @@ func taskCancelFact(ref commandJobRef, generation uint64) feature.TaskSummary {
 }
 
 func (a *App) newTaskCancelExecution(result cmdexec.Result, v *taskCancelIntent) (*cmdexec.Execution, error) {
-	if v == nil || v.ref.job == nil || len(v.related) > 0 && v.logScope != "read" || result.CommandID == "diagnostics.cancel" && !a.diagnosticCancelValid(v) {
+	if v == nil || v.ref.job == nil {
 		return nil, fmt.Errorf("缺少正式任务取消合同")
 	}
-	facts := []feature.TaskSummary{taskCancelFact(v.ref, v.generation)}
-	for _, target := range v.related {
-		facts = append(facts, taskCancelFact(target.ref, target.generation))
-	}
-	task := facts[0]
+	task := taskCancelFact(v.ref, v.generation)
+	facts := []feature.TaskSummary{task}
 	target := cmdkernel.Target{Owner: v.guard.Owner, Facts: cmdkernel.Facts{feature.TaskFact.Of(&task), feature.TasksFact.Of(&facts)}}
 	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Guard: v.guard, Target: target})
 	if err != nil {
@@ -356,19 +324,17 @@ func (a *App) newTaskCancelExecution(result cmdexec.Result, v *taskCancelIntent)
 		v.ref.page = nil
 		v.ref.owner = nil
 		v.actor = nil
-		v.related = nil
-		v.logLifetime = nil
 	}
 	return e, nil
 }
 
 func (a *App) applyTaskCancel(e *cmdexec.Execution) error {
-	if e == nil || e.Kernel == nil || cancelOf(e) == nil || len(cancelOf(e).related) > 0 && cancelOf(e).logScope != "read" || e.Result.CommandID == "diagnostics.cancel" && !a.diagnosticCancelValid(cancelOf(e)) {
+	if e == nil || e.Kernel == nil || cancelOf(e) == nil {
 		return fmt.Errorf("缺少正式任务取消合同")
 	}
 	v := cancelOf(e)
 	jobs := feature.TasksFact.In(e.Kernel.Result.Target)
-	if jobs == nil || len(*jobs) != 1+len(v.related) {
+	if jobs == nil || len(*jobs) != 1 {
 		return fmt.Errorf("缺少取消目标合同")
 	}
 	effects := make([]cmdkernel.Effect, 0, len(*jobs))
@@ -406,14 +372,6 @@ func (a *App) applyTaskCancel(e *cmdexec.Execution) error {
 			default:
 				ref.job.Stop()
 			}
-		}
-		for _, target := range v.related {
-			if target.ref.job.Busy && target.ref.job.Seq == target.generation {
-				target.ref.job.Stop()
-			}
-		}
-		if v.logScope == "read" && a.diagnostic.lifetime == v.logLifetime {
-			a.releaseDiagnosticLifetime()
 		}
 		return a.uiStateToken()
 	})

@@ -6,6 +6,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/commandui"
 	"xggit/internal/commandview"
+	"xggit/internal/readingcontrol"
 )
 
 func (a *App) commandBodyBinding(scope string) (*readerMount, uint64, error) {
@@ -46,7 +47,7 @@ func (a *App) installCommandComponentReading(scope string, reading commandui.Bod
 	if err := validateDefinitionSourceReading(mount.reading, reading.Reading, reading.Text); err != nil {
 		return err
 	}
-	value := mergeDiagnosticComponentReading(mount.reading, reading.Reading)
+	value := readingcontrol.Placed(mount.reading, reading.Reading)
 	if scope == "definition" {
 		a.commands.definitions.drafts[mount.args.Source].Reading = cloneCommandReading(&value)
 	} else {

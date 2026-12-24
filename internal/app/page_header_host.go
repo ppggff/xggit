@@ -243,7 +243,7 @@ func (a *App) consumePageHeaderReport(frame pageHeaderFrame, report pageui.Repor
 // Rendering returns semantic reports; the workspace consumes them after its
 // body so tab activation cannot mix two pages in one frame.
 func (a *App) renderPageHeader(c *ui.Context, s *session) (pageHeaderFrame, pageui.Report) {
-	a.bindDiagnosticServices(c)
+	a.bindClipboard(c)
 	if a.pageUI == nil {
 		a.pageUI = pageui.New()
 	}

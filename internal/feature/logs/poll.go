@@ -1,4 +1,4 @@
-package app
+package logs
 
 import (
 	"context"
@@ -8,7 +8,7 @@ import (
 	"xggit/internal/diagnostic"
 )
 
-type diagnosticSnapshotSource interface {
+type source interface {
 	Snapshot() []diagnostic.Entry
 	Archive(context.Context) ([]diagnostic.Entry, error)
 	Config() diagnostic.Config
@@ -16,8 +16,8 @@ type diagnosticSnapshotSource interface {
 	Run() string
 }
 
-type diagnosticPoll struct {
-	cache          diagnosticLiveCache
+type poll struct {
+	cache          liveCache
 	archive        []diagnostic.Entry
 	policy         diagnostic.Config
 	dirty, rebased bool
@@ -27,11 +27,11 @@ type diagnosticPoll struct {
 // Dirty survives quiet polls and failed reads. The archive barrier covers the
 // first memory snapshot, not necessarily activity observed after that barrier.
 // No UI-owned data is changed until the caller's sequenced task commits this.
-func pollDiagnosticSnapshot(ctx context.Context, source diagnosticSnapshotSource, prior diagnosticLiveCache, archive, published []diagnostic.Entry, lastArchive time.Time, dirty bool, policy diagnostic.Config, now time.Time) diagnosticPoll {
+func pollSource(ctx context.Context, source source, prior liveCache, archive, published []diagnostic.Entry, lastArchive time.Time, dirty bool, policy diagnostic.Config, now time.Time) poll {
 	before := source.Snapshot()
 	currentPolicy := source.Config()
 	dirty = dirty || !reflect.DeepEqual(prior.memory, before) || policy != currentPolicy
-	p := diagnosticPoll{archive: archive, policy: currentPolicy, dirty: dirty}
+	p := poll{archive: archive, policy: currentPolicy, dirty: dirty}
 	memory := before
 	if source.Status().Saving && !lastArchive.IsZero() && now.Sub(lastArchive) >= 30*time.Second && dirty {
 		p.rebased = true
@@ -43,6 +43,6 @@ func pollDiagnosticSnapshot(ctx context.Context, source diagnosticSnapshotSource
 			p.dirty = !reflect.DeepEqual(before, memory) || currentPolicy != source.Config()
 		}
 	}
-	p.cache = mergeLiveDiagnostics(prior, p.archive, memory, published, source.Run())
+	p.cache = merge(prior, p.archive, memory, published, source.Run())
 	return p
 }

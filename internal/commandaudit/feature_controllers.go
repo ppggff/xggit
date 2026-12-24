@@ -9,79 +9,161 @@ import (
 	"xggit/internal/appsource"
 )
 
-// controllerRule says what the application may do with something a feature
-// owns. Methods named in neither list are refused.
+// controllerRule says who may do what with something a feature owns. Functions
+// are named below internal/. Methods named in neither list are refused.
 type controllerRule struct {
-	asks   []string            // methods that only answer
+	free   []string            // methods that anybody may call
 	steps  map[string][]string // methods that act, with the functions that may use them
 	keeper string              // the function that hands it to its feature; without one it may be passed on
+	host   bool                // only the application is judged; the features have rules of their own
+	owners []string            // functions and types that may name the type, if limited
 }
 
 var controllerRules = map[string]controllerRule{
 	updatesFeature + ".Engine": {
-		asks: []string{"Manager", "Task", "RevealTask", "InstallRunning", "Token", "TaskToken", "AvailableVersion", "Offers", "LatestCheck", "Confirming", "Panel", "Summary", "Unavailable"},
+		free: []string{"Manager", "Task", "RevealTask", "InstallRunning", "Token", "TaskToken", "AvailableVersion", "Offers", "LatestCheck", "Confirming", "Panel", "Summary", "Unavailable"},
 		steps: map[string][]string{
-			"Start":         {"updates_pages.go:*App.initUpdates"},
-			"Load":          {"updates_pages.go:*App.initUpdates"},
-			"StartChecking": {"app.go:Run"},
-			"Reschedule":    {"reading.go:*App.syncReadingSettings"},
-			"WatchInbox":    {"external_host.go:*App.startExternalMonitor"},
-			"Confirm":       {"updates_pages.go:*App.confirmUpdate"},
-			"Confirmed":     {"updates_pages.go:*App.confirmUpdate"},
-			"Stop":          {"app.go:Run"},
+			"Start":         {"app/updates_pages.go:*App.initUpdates"},
+			"Load":          {"app/updates_pages.go:*App.initUpdates"},
+			"StartChecking": {"app/app.go:Run"},
+			"Reschedule":    {"app/reading.go:*App.syncReadingSettings"},
+			"WatchInbox":    {"app/external_host.go:*App.startExternalMonitor"},
+			"Confirm":       {"app/updates_pages.go:*App.confirmUpdate"},
+			"Confirmed":     {"app/updates_pages.go:*App.confirmUpdate"},
+			"Stop":          {"app/app.go:Run"},
 		},
-		keeper: "updates_pages.go:updatesHost.Updates",
+		keeper: "app/updates_pages.go:updatesHost.Updates",
 	},
 	restartFeature + ".Controller": {
-		asks: []string{"Pending", "Token", "Status", "Unavailable"},
+		free: []string{"Pending", "Token", "Status", "Unavailable"},
 		steps: map[string][]string{
-			"Allow":      {"native_process_host.go:*App.initRestart"},
-			"Refuse":     {"native_process_host.go:*App.initRestart"},
-			"Closable":   {"restart_pages.go:*App.prepareApplicationClose"},
-			"Saved":      {"restart_pages.go:*App.prepareApplicationClose"},
-			"Shutdown":   {"app.go:Run"},
-			"HandedOver": {"app.go:Run"},
-			"Survives":   {"ui_command_execution.go:*App.cancelUICommands"},
+			"Allow":      {"app/native_process_host.go:*App.initRestart"},
+			"Refuse":     {"app/native_process_host.go:*App.initRestart"},
+			"Closable":   {"app/restart_pages.go:*App.prepareApplicationClose"},
+			"Saved":      {"app/restart_pages.go:*App.prepareApplicationClose"},
+			"Shutdown":   {"app/app.go:Run"},
+			"HandedOver": {"app/app.go:Run"},
+			"Survives":   {"app/ui_command_execution.go:*App.cancelUICommands"},
 		},
-		keeper: "restart_pages.go:restartHost.Restarts",
+		keeper: "app/restart_pages.go:restartHost.Restarts",
 	},
 	// The application opens and closes the manager. What it installs and
 	// restores is up to the two features.
-	"xggit/internal/selfupdate.Manager": {asks: []string{"Close", "Load", "Metadata"}},
+	"xggit/internal/selfupdate.Manager": {free: []string{"Close", "Load", "Metadata"}, host: true},
+	logsFeature + ".Engine": {
+		free: []string{"Slots", "Text", "HasText", "DrawnText", "PanelSummary", "Summary", "FormValues", "Suggestions", "Unavailable", "Token", "CancelToken", "Save", "Entries", "Differences"},
+		steps: map[string][]string{
+			"Mount":       {"app/logs_host.go:*App.mountLogs"},
+			"Panel":       {"app/logs_host.go:*App.logsPanel"},
+			"Drawn":       {"app/logs_host.go:*App.logsView"},
+			"Check":       {"app/logs_host.go:*App.consumeLogs"},
+			"Install":     {"app/logs_host.go:*App.consumeLogs"},
+			"Resolve":     {"app/logs_host.go:*App.consumeLogs"},
+			"Next":        {"app/logs_host.go:*App.consumeLogs"},
+			"CaptureText": {"app/reader_commands.go:*App.resolveReader"},
+			"Restore":     {"app/workspace_state.go:*App.restorePanels"},
+			"Resume":      {"app/workspace_state.go:*App.restorePanels"},
+			"Close":       {"app/panel_open_commands.go:*App.applyPanelOpen"},
+			"Stop":        {"app/panel_open_commands.go:*App.applyPanelOpen", "app/app.go:Run"},
+			"Release":     {"app/ui_command_execution.go:*App.cancelUICommands"},
+		},
+		keeper: "app/logs_pages.go:logsHost.Logs",
+	},
+	// Cleaning and exporting take a cut of the store. The commands that asked
+	// for it keep it to themselves.
+	"xggit/internal/diagnostic.Store": {
+		free: []string{"Config", "Configure", "StartDisk", "Status", "Archive", "Close", "Run", "Repository", "Begin", "Snapshot"},
+		steps: map[string][]string{
+			"CaptureMaintenance": {"feature/logs/clean.go:prepareClean"},
+			"CaptureExport":      {"feature/logs/transfer.go:prepareExport"},
+		},
+	},
+	"xggit/internal/diagnostic.MaintenanceScope": {
+		steps: map[string][]string{
+			"Metadata":     {"feature/logs/clean.go:prepareClean"},
+			"Current":      {"feature/logs/clean.go:*cleaning.valid"},
+			"CurrentAfter": {"feature/logs/clean.go:*cleaning.valid"},
+			"Prepare":      {"feature/logs/clean.go:*cleaning.Apply"},
+		},
+		owners: []string{"feature/logs/clean.go:cleaning", "feature/logs/clean.go:*cleaning.Start"},
+	},
+	"xggit/internal/diagnostic.MaintenanceLease": {
+		steps: map[string][]string{
+			"Discard": {"feature/logs/clean.go:*handoff.put", "feature/logs/clean.go:*handoff.discard", "feature/logs/clean.go:*cleaning.commit"},
+			"Commit":  {"feature/logs/clean.go:*cleaning.commit"},
+		},
+		owners: []string{"feature/logs/clean.go:handoff", "feature/logs/clean.go:*handoff.put", "feature/logs/clean.go:*handoff.take"},
+	},
+	"xggit/internal/diagnostic.ExportSnapshot": {
+		steps: map[string][]string{
+			"Metadata":    {"feature/logs/transfer.go:prepareExport"},
+			"WriteBundle": {"feature/logs/transfer.go:prepareExport"},
+		},
+		owners: []string{},
+	},
+}
+
+// openings are the commands of a feature that the application begins as part
+// of its own.
+var openings = map[string][]string{
+	logsFeature + ".OpenLinked":   {"app/operation_commands.go:*App.resolveOperationControl"},
+	logsFeature + ".CloseConsole": {"app/auxiliary_commands.go:*App.resolveAuxiliary"},
 }
 
 // checkFeatureControllers judges by type, so that another name for the
 // application or for a controller does not get around it.
 func checkFeatureControllers(r *Report, packages []*appsource.Package) {
 	for _, pkg := range packages {
-		if pkg.Path != "xggit/internal/app" {
-			continue
+		limited := func(t types.Type) (controllerRule, bool) {
+			name := typeName(t)
+			rule, ok := controllerRules[name]
+			declaring := strings.HasPrefix(name, pkg.Path+".")
+			return rule, ok && !declaring && !(rule.host && pkg.Path != "xggit/internal/app")
 		}
+		passed := passedTypes(pkg.Host)
 		for _, file := range pkg.Files {
 			rel := pkg.File(pkg.FileSet.PositionFor(file.Pos(), false).Filename)
 			for _, decl := range file.Decls {
-				owner := ""
-				if fn, ok := decl.(*ast.FuncDecl); ok {
-					owner = strings.TrimPrefix(rel, "internal/app/") + ":" + FunctionName(pkg.FileSet, fn)
-				}
-				issue := func(what string) {
-					r.Violations = append(r.Violations, "feature controller "+what+": "+rel+":"+owner)
-				}
 				ast.PreorderStack(decl, nil, func(n ast.Node, stack []ast.Node) bool {
 					expr, ok := n.(ast.Expr)
 					if !ok {
 						return true
 					}
+					owner := strings.TrimPrefix(rel, "internal/") + ":" + declaredOwner(pkg, append(stack, n))
+					issue := func(what string) {
+						r.Violations = append(r.Violations, "feature controller "+what+": "+owner)
+					}
 					if sel, ok := expr.(*ast.SelectorExpr); ok {
 						if s := pkg.Info.Selections[sel]; s != nil && s.Kind() != types.FieldVal {
-							rule, limited := controllerRules[typeName(s.Obj().(*types.Func).Signature().Recv().Type())]
-							if limited && !slices.Contains(rule.asks, sel.Sel.Name) && !slices.Contains(rule.steps[sel.Sel.Name], owner) {
+							receiver := s.Obj().(*types.Func).Signature().Recv().Type()
+							rule, ok := limited(receiver)
+							if ok && !slices.Contains(rule.free, sel.Sel.Name) && !slices.Contains(rule.steps[sel.Sel.Name], owner) {
 								issue("driven outside its lifecycle by " + sel.Sel.Name)
+							}
+							if shape, ok := receiver.Underlying().(*types.Interface); ok && slices.ContainsFunc(passed, func(t types.Type) bool {
+								rule, ok := limited(t)
+								return ok && !slices.Contains(rule.free, sel.Sel.Name) && types.Implements(t, shape)
+							}) {
+								issue("driven through an interface by " + sel.Sel.Name)
 							}
 						}
 					}
-					rule := controllerRules[typeName(pkg.Info.TypeOf(expr))]
-					if rule.keeper != "" && pkg.Info.Types[expr].IsValue() && rule.keeper != owner && !usedInPlace(pkg.Info, expr, stack) {
+					if id, ok := expr.(*ast.Ident); ok {
+						switch o := pkg.Info.Uses[id].(type) {
+						case *types.TypeName:
+							if rule, ok := limited(o.Type()); ok && rule.owners != nil && !slices.Contains(rule.owners, owner) {
+								issue("held by another as " + o.Name())
+							}
+						case *types.Func:
+							if o.Pkg() != nil && o.Signature().Recv() == nil {
+								if owners, ok := openings[o.Pkg().Path()+"."+o.Name()]; ok && !slices.Contains(owners, owner) {
+									issue("opened outside its command by " + o.Name())
+								}
+							}
+						}
+					}
+					rule, ok := limited(pkg.Info.TypeOf(expr))
+					if ok && rule.keeper != "" && pkg.Info.Types[expr].IsValue() && rule.keeper != owner && !usedInPlace(pkg.Info, expr, stack) {
 						issue("copied, replaced or shared")
 					}
 					return true
@@ -89,6 +171,43 @@ func checkFeatureControllers(r *Report, packages []*appsource.Package) {
 			}
 		}
 	}
+}
+
+// passedTypes are the types of the rules that may be passed on, and so could be
+// used through an interface. They are pointers, which have every method.
+func passedTypes(pkg *types.Package) []types.Type {
+	var found []types.Type
+	seen := map[*types.Package]bool{}
+	var visit func(*types.Package)
+	visit = func(p *types.Package) {
+		if seen[p] {
+			return
+		}
+		seen[p] = true
+		for name, rule := range controllerRules {
+			if typ, ok := strings.CutPrefix(name, p.Path()+"."); ok && rule.keeper == "" && p.Scope().Lookup(typ) != nil {
+				found = append(found, types.NewPointer(p.Scope().Lookup(typ).Type()))
+			}
+		}
+		for _, dep := range p.Imports() {
+			visit(dep)
+		}
+	}
+	visit(pkg)
+	return found
+}
+
+// declaredOwner names the function or type that the last node belongs to.
+func declaredOwner(pkg *appsource.Package, stack []ast.Node) string {
+	for _, n := range stack {
+		switch v := n.(type) {
+		case *ast.FuncDecl:
+			return FunctionName(pkg.FileSet, v)
+		case *ast.TypeSpec:
+			return v.Name.Name
+		}
+	}
+	return ""
 }
 
 // typeName names the type of a value or of what it points to.

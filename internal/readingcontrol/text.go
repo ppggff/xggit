@@ -35,6 +35,15 @@ func CloneReading(value stdreader.ReadingState) stdreader.ReadingState {
 	return value
 }
 
+// Placed takes selection and scroll position from a component. Searching and
+// going to a line belong to commands.
+func Placed(chosen, seen stdreader.ReadingState) stdreader.ReadingState {
+	chosen.Selections = slices.Clone(seen.Selections)
+	chosen.X, chosen.Y = seen.X, seen.Y
+	chosen.AnchorLine, chosen.AnchorOffset = seen.AnchorLine, seen.AnchorOffset
+	return chosen
+}
+
 func NewText(text string) *Text { return &Text{buffer: editor.NewBuffer(text)} }
 
 // NewCodeText adds an immutable language index for explicit code-fold actions.

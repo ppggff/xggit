@@ -11,9 +11,8 @@ import (
 	"slices"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
-	"xggit/internal/diagnostic"
 	"xggit/internal/feature"
-	"xggit/internal/logconsole"
+	"xggit/internal/feature/logs"
 	"xggit/internal/repocatalog"
 )
 
@@ -27,9 +26,7 @@ type UICommandFormState struct {
 type auxiliaryIntent struct {
 	messageRead    *historyMetadataRequest
 	titlebar       *titlebarSettingsIntent
-	logMaintenance *diagnosticMaintenanceIntent
-	logRead        *diagnosticReadIntent
-	logConsole     *diagnosticConsoleIntent
+	step           *featureStep // instead of kind and swap
 	catalogClosure *catalogClosureIntent
 	catalogPanel   *catalogPanelIntent
 	versionFiles   *versionFilesStateIntent
@@ -50,7 +47,7 @@ func auxiliaryCommand(id string) bool {
 	if id == "notification.history" || id == "ui.mark.set" || id == "ui.mark.clear" || id == "repo.ssh.help" {
 		return true
 	}
-	return titlebarSettingsCommand(id) || id == "diagnostics.clean" || diagnosticReadCommand(id) || diagnosticConsoleCommand(id) || catalogClosureCommand(id) || catalogPanelCommand(id) || versionFilesStateCommand(id) || themeEditCommand(id) || panelOpenCommand(id) || id == "commands.output" || id == "automation.configure" || id == "automation.report" || id == "commands.sequence.cancel" || id == "message.open" || id == "commands.form" || id == "panel.close" || definitionCommand(id) || commandLibraryCommand(id) || navigatorInputCommand(id) || draftCommand(id) || operationControlCommand(id)
+	return titlebarSettingsCommand(id) || catalogClosureCommand(id) || catalogPanelCommand(id) || versionFilesStateCommand(id) || themeEditCommand(id) || panelOpenCommand(id) || id == "commands.output" || id == "automation.configure" || id == "automation.report" || id == "commands.sequence.cancel" || id == "message.open" || id == "commands.form" || id == "panel.close" || definitionCommand(id) || commandLibraryCommand(id) || navigatorInputCommand(id) || draftCommand(id) || operationControlCommand(id)
 }
 func formState(id string, values map[string]string) UICommandFormState {
 	v := UICommandFormState{ID: id, Key: cmdkernel.Key(values), Fields: len(values)}
@@ -85,8 +82,8 @@ func (a *App) panelAux(panel string) (*feature.PanelSummary, error) {
 		x := catalogPanelFact(a.catalog.panel.State, a.catalog.panel.Drafts, a.catalog.panel.ProfileDrafts, a.catalog.panelEpoch)
 		v = &x
 	case "diagnostics":
-		v.Visible, v.DetailVisible = a.diagnostic.open, a.diagnostic.detailOpen
-		v.Session = a.diagnostic.consoleEpoch
+		x := a.logs.PanelSummary()
+		v = &x
 	case "settings":
 		v.Visible = a.settings
 		v.Mode = a.managementSection
@@ -136,21 +133,17 @@ func (a *App) resolveAuxiliary(id string, args cmdexec.Args) (*auxiliaryIntent, 
 	if titlebarSettingsCommand(id) {
 		return a.resolveTitlebarSettings(id, args)
 	}
-	if id == "diagnostics.clean" {
-		return a.resolveDiagnosticMaintenance(args)
-	}
-	if diagnosticReadCommand(id) {
-		v, err := a.resolveDiagnosticRead(id, args, logconsole.OpenContext{})
+	if id == "panel.close" && args.Panel == "diagnostics" {
+		h := a.logsHost()
+		closing, err := logs.CloseConsole(h, args.ProjectionToken)
 		if err != nil {
 			return nil, err
 		}
-		return diagnosticReadAuxiliary(v), nil
-	}
-	if diagnosticConsoleCommand(id) || id == "panel.close" && args.Panel == "diagnostics" {
-		if id == "panel.close" {
-			id = "diagnostics.close"
+		step, err := prepareStep(h, closing)
+		if err != nil {
+			return nil, err
 		}
-		return a.resolveDiagnosticConsole(id, args)
+		return &auxiliaryIntent{step: step, after: step.Target}, nil
 	}
 	if id == "panel.close" && args.Panel == "catalog" {
 		return a.resolveCatalogPanel("catalog.open", cmdexec.Args{Visible: cmdexec.Bool(false), ProjectionToken: args.ProjectionToken})
@@ -382,7 +375,11 @@ func (a *App) resolveAuxiliary(id string, args cmdexec.Args) (*auxiliaryIntent, 
 	return v, nil
 }
 func (a *App) newAuxiliaryExecution(result cmdexec.Result, v *auxiliaryIntent) (*cmdexec.Execution, error) {
-	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: v.after})
+	start := cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: v.after}
+	if v.step != nil {
+		start.Guard = v.step.Guard
+	}
+	k, err := cmdkernel.New(context.Background(), start)
 	if err != nil {
 		return nil, err
 	}
@@ -402,20 +399,10 @@ func (a *App) newAuxiliaryExecution(result cmdexec.Result, v *auxiliaryIntent) (
 		v.themeEdit = nil
 		v.versionFiles = nil
 		v.catalogPanel = nil
-		if m := v.logMaintenance; m != nil {
-			m.handoff.discard()
-			m.scope, m.store, m.outcome = diagnostic.MaintenanceScope{}, nil, diagnostic.MaintenanceOutcome{}
+		if v.step != nil && v.step.Release != nil {
+			v.step.Release()
 		}
-		v.logMaintenance = nil
-		if v.logConsole != nil {
-			v.logConsole.record = diagnostic.Entry{}
-		}
-		v.logConsole = nil
-		if v.logRead != nil {
-			v.logRead.store = nil
-			v.logRead.operationStore = nil
-		}
-		v.logRead = nil
+		v.step = nil
 		if p := v.catalogClosure; p != nil {
 			p.store = nil
 			p.before = repocatalog.Catalog{}
@@ -433,14 +420,8 @@ func (a *App) applyAuxiliary(e *cmdexec.Execution) error {
 	if titlebarSettingsCommand(e.Result.CommandID) && (auxiliaryOf(e) == nil || auxiliaryOf(e).titlebar == nil) {
 		return fmt.Errorf("缺少正式标题栏设置合同")
 	}
-	if e.Result.CommandID == "diagnostics.clean" && (auxiliaryOf(e) == nil || auxiliaryOf(e).logMaintenance == nil) {
-		return fmt.Errorf("缺少正式日志清理合同")
-	}
-	if (diagnosticReadCommand(e.Result.CommandID) || e.Result.CommandID == "operations.diagnostics") && (auxiliaryOf(e) == nil || auxiliaryOf(e).logRead == nil) {
+	if e.Result.CommandID == "operations.diagnostics" && (auxiliaryOf(e) == nil || auxiliaryOf(e).step == nil) {
 		return fmt.Errorf("缺少正式日志读取合同")
-	}
-	if diagnosticConsoleCommand(e.Result.CommandID) && (auxiliaryOf(e) == nil || auxiliaryOf(e).logConsole == nil) {
-		return fmt.Errorf("缺少正式日志控制台合同")
 	}
 	if catalogClosureCommand(e.Result.CommandID) && (auxiliaryOf(e) == nil || auxiliaryOf(e).catalogClosure == nil) {
 		return fmt.Errorf("缺少正式目录关闭合同")
@@ -457,14 +438,8 @@ func (a *App) applyAuxiliary(e *cmdexec.Execution) error {
 	if v := auxiliaryOf(e).titlebar; v != nil {
 		return a.applyTitlebarSettings(e, v)
 	}
-	if v := auxiliaryOf(e).logMaintenance; v != nil {
-		return a.applyDiagnosticMaintenance(e, v)
-	}
-	if v := auxiliaryOf(e).logRead; v != nil {
-		return a.applyDiagnosticRead(e, v)
-	}
-	if v := auxiliaryOf(e).logConsole; v != nil {
-		return a.applyDiagnosticConsole(e, v)
+	if v := auxiliaryOf(e); v.step != nil {
+		return applyStep(e, v)
 	}
 	if v := auxiliaryOf(e).catalogClosure; v != nil {
 		return a.applyCatalogClosure(e, v)
@@ -517,8 +492,8 @@ func (a *App) publishAuxiliary(e *cmdexec.Execution, v *auxiliaryIntent) error {
 	if e == nil || e.Kernel == nil || v == nil || a.closing || !e.Kernel.Running() || e.Result.RequestID != e.Kernel.Result.ExecutionID || e.Result.CommandID != e.Kernel.Result.CommandID {
 		return fmt.Errorf("辅助状态发布缺少有效原执行")
 	}
-	if v.logConsole != nil {
-		return a.applyDiagnosticConsole(e, v.logConsole)
+	if v.step != nil {
+		return applyStep(e, v)
 	}
 	if v.catalogPanel != nil {
 		return a.applyCatalogPanel(e, v.catalogPanel)
@@ -541,6 +516,15 @@ func (a *App) publishAuxiliary(e *cmdexec.Execution, v *auxiliaryIntent) error {
 	}
 	return e.Kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: v.kind, Before: v.before, After: v.after}}, func() cmdkernel.StateToken { v.swap(); return a.uiStateToken() })
 }
+func applyStep(e *cmdexec.Execution, v *auxiliaryIntent) error {
+	if v.validate != nil {
+		if err := v.validate(); err != nil {
+			return err
+		}
+	}
+	return v.step.apply(e)
+}
+
 func (a *App) coordinatePanelClose(e *cmdexec.Execution, panel string) error {
 	v, err := a.resolveAuxiliary("panel.close", cmdexec.Args{Panel: panel})
 	if err == nil {

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/diagnostic"
+	"xggit/internal/feature/logs"
 	"xggit/internal/workspacenav"
 )
 
@@ -26,9 +27,9 @@ func TestLogConsoleRealSSHActualCopyAndSnapshotRestore(t *testing.T) {
 	_, wait := gitSettingQueue(t, a)
 	t.Cleanup(func() {
 		a.cancelUICommands()
-		a.releaseDiagnosticLifetime()
-		a.diagnostic.job.Stop()
-		a.diagnostic.liveJob.Stop()
+		a.logs.Release()
+		logTask(a).Stop()
+		logFollow(a).Stop()
 		for _, s := range a.sessions.All() {
 			s.stop()
 		}
@@ -54,24 +55,26 @@ func TestLogConsoleRealSSHActualCopyAndSnapshotRestore(t *testing.T) {
 	if r = wait(r.RequestID); r.Status != "completed" {
 		t.Fatal("actual log snapshot", r.Status, r.Error)
 	}
-	diagnosticExecute(t, a, "select", `{"target":"`+diagnosticKey(entry)+`"}`)
+	diagnosticExecute(t, a, "select", `{"target":"`+logs.Key(entry)+`"}`)
 	diagnosticExecute(t, a, "section", `{"section":"stdout"}`)
-	tt := ui.NewTester(a.diagnosticsView, 1100, 800)
+	tt := ui.NewTester(a.logsView, 1100, 800)
 	if err := tt.Click("复制当前分区"); err != nil {
 		t.Fatal(err)
 	}
-	if tt.Clipboard() != diagnosticPayload(entry.Detail.Stdout) {
+	if tt.Clipboard() != logText(t, a) {
 		t.Fatal("actual remote output copy mismatch", a.error)
 	}
 	if err := tt.Click("搜索输出"); err != nil {
 		t.Fatal(err)
 	}
-	saved := a.snapshotLogView()
+	saved := a.logs.Save().Logs
 	roots := len(a.commands.order)
-	a.restoreLogView(saved)
-	a.resolveDiagnosticDetail()
+	entries := []diagnostic.Entry{entry}
+	restoreLogs(a, saved)
+	showLogs(a, entries...)
+	logText(t, a)
 	tt.Frame()
-	if got := a.UIState().Diagnostics.Detail; got.Key != diagnosticKey(entry) || got.Section != "stdout" || !got.Find.Open || len(a.commands.order) != roots || a.diagnostic.bodyFocusSerial != 0 {
+	if got := a.UIState().Diagnostics.Detail; got.Key != logs.Key(entry) || got.Section != "stdout" || !got.Find.Open || len(a.commands.order) != roots || logFocus(a) != 0 {
 		t.Fatal("real output restore replayed or changed identity", got, a.error)
 	}
 	t.Log("real OpenSSH/native Git captured stdout; actual isolated SDK copy/search; direct snapshot restore without new roots; source Git fingerprint preserved")

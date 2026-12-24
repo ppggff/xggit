@@ -67,7 +67,7 @@ func TestCopyFileTreeMenusTargetRowAndKeepOriginalNavigation(t *testing.T) {
 	p.files = append(p.files, gitread.File{Path: "sub/other.go", Status: "A"})
 	p.buildTree()
 	p.openDirs.Add("sub")
-	tt := ui.NewTester(func(c *ui.Context) { a.bindDiagnosticServices(c); a.filesView(c, p) }, 650, 450)
+	tt := ui.NewTester(func(c *ui.Context) { a.bindClipboard(c); a.filesView(c, p) }, 650, 450)
 	before := capturePage(p)
 	if err := tt.RightClick("other.go"); err != nil {
 		t.Fatal(err, tt.Texts())
@@ -99,7 +99,7 @@ func TestCopyHunkCommandsSelectionAndExpansionBothLayouts(t *testing.T) {
 	for _, layout := range []editor.DiffLayout{editor.DiffSplit, editor.DiffUnified} {
 		t.Run(string(rune('0'+layout)), func(t *testing.T) {
 			a, p := dynamicFixture(t, layout)
-			tt := ui.NewTester(func(c *ui.Context) { a.bindDiagnosticServices(c); a.fileView(c, a.current(), p) }, 1100, 600)
+			tt := ui.NewTester(func(c *ui.Context) { a.bindClipboard(c); a.fileView(c, a.current(), p) }, 1100, 600)
 			values := a.copyHeaderValues(p)
 			var header, section copyValue
 			for _, v := range values {
@@ -179,7 +179,7 @@ func TestCopyHunkTakesFocusFromDraftInput(t *testing.T) {
 	tt := ui.NewTester(func(c *ui.Context) {
 		ui.Column(c).Fill().Children(func() {
 			ui.TextInput(c, &draft).Label("Draft")
-			a.bindDiagnosticServices(c)
+			a.bindClipboard(c)
 			a.fileView(c, a.current(), p)
 		})
 	}, 1100, 600)

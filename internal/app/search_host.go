@@ -107,7 +107,7 @@ func (a *App) matchesView(c *ui.Context, s *session, p *page) {
 	if s == nil || p == nil {
 		return
 	}
-	a.bindDiagnosticServices(c)
+	a.bindClipboard(c)
 	f := a.projectSearch(c, s, p)
 	if a.searchUI == nil {
 		a.searchUI = searchui.New()

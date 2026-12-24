@@ -125,8 +125,10 @@ func (a answer) Commit(effects []cmdkernel.Effect, apply func()) error {
 	apply()
 	return nil
 }
-func (a answer) Report(data any)        { a.e.Result.Data = data }
-func (a answer) Fail(_, message string) { a.h.failed = message }
+func (a answer) Report(data any)                  { a.e.Result.Data = data }
+func (a answer) Fail(_, message string)           { a.h.failed = message }
+func (a answer) FailContent(code, message string) { a.Fail(code, message) }
+func (a answer) Cancel(code, message string)      { a.Fail(code, message) }
 
 func fixture(t *testing.T) *fakeHost {
 	t.Helper()
@@ -154,10 +156,11 @@ func (h *fakeHost) run(id string, arguments string) (*cmdexec.Execution, error) 
 		if c.Definition().ID != id {
 			continue
 		}
-		v, err := c.Prepare(h, []byte(arguments))
+		prepared, err := c.Prepare(h, []byte(arguments))
 		if err != nil {
 			return nil, err
 		}
+		v := prepared.Intent
 		s, err := v.Start(h)
 		if err != nil {
 			return nil, err

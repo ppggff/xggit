@@ -19,6 +19,7 @@ import (
 	"xggit/internal/buildinfo"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/logs"
 	"xggit/internal/feature/tag"
 	"xggit/internal/gitread"
 	"xggit/internal/historyview"
@@ -327,7 +328,7 @@ type UIStateSnapshot struct {
 	SettingsSession      uint64                           `json:"settingsSession,omitempty"`
 	Activity             UIActivityState                  `json:"activity"`
 	VersionFiles         UIVersionFiles                   `json:"versionFiles"`
-	Diagnostics          UIDiagnosticState                `json:"diagnostics"`
+	Diagnostics          logs.Summary                     `json:"diagnostics"`
 	Updates              updates.Summary                  `json:"updates"`
 	About                about.Summary                    `json:"about"`
 	FilePayloadCache     UIFilePayloadCache               `json:"filePayloadCache"`
@@ -429,9 +430,9 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 	v := UIStateSnapshot{Collaboration: a.collaborationUIState(), Restart: a.restarts.Status(a.restartHost()), UserShortcuts: a.userShortcutState(), CommandSequences: a.sequenceState(), CommandForm: a.commandFormState(), ExportNotice: a.exportNotice, Notifications: a.notificationUIState(), SettingsSession: a.settingsSession, CommandOutput: UICommandOutputState{ProjectionToken: a.commandOutputToken(), Bytes: len(runtime.panel.resultJSON), PreviewLimit: commandPreviewBytes, Limited: runtime.panel.outputLimited, Expanded: runtime.panel.outputExpanded}, Focus: a.keyboardSnapshot(), Themes: a.themeSummaries(a.prefs.Language), ThemePreview: a.themeEditor.Open && a.themeEditor.Preview, SSHProbe: SSHProbeState{a.sshProbeFor, a.sshProbeInfo, a.sshProbe.Busy, a.sshProbe.Err}, SSHConnections: a.sshConnections(), Git: a.gitUIState(), AppVersion: buildinfo.Version, Build: buildinfo.Build, Channel: buildinfo.Channel, Version: UICommandSchema, Repositories: make([]UIRepositoryState, 0, a.sessions.Len()), Jobs: []UIJobState{}, Commands: commands.users, Error: a.applicationError(),
 		Layout:         UILayoutState{InterfaceZoom: interfaceZoom(a.prefs.InterfaceZoom), Typefaces: cloneInterfaceFonts(a.prefs.Typefaces), TitlebarToken: a.titlebarSettingsToken(), ToolbarSlots: titlebar.SlotCount(a.prefs.ToolbarSlots), ToolbarActions: a.toolbarActionStates(), ToolbarFixedActions: toolbarStates(a.fixedToolbarActions()), ToolbarRecentActions: toolbarStates(a.recentToolbarActions()), Font: a.prefs.Font, FontSize: a.prefs.FontSize, TabSize: a.prefs.TabSize, SidebarVisible: !a.sidebarHidden(), SidebarPreferredVisible: !a.prefs.SidebarHidden, SidebarWidth: a.prefs.Sidebar, HistoryHeight: a.prefs.History, GraphLaneSpacing: historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing), FilesWidth: a.prefs.Files, Theme: a.prefs.Theme, Language: language(a.prefs.Language), ListHoverDisabled: slices.Clone(a.prefs.ListHoverDisabled), DiffMarkerPosition: normalizedDiffMarkerPosition(a.prefs.DiffMarkerPosition), AvatarSource: a.prefs.avatars().Known().Source, AvatarShape: a.prefs.avatars().Known().Shape, DiffColumns: columns, Wrap: a.prefs.Wrap, DiffWrap: a.prefs.Wrap, SourceWrap: sourceWrapValue(a.prefs.Wrap, a.prefs.SourceWrap), BlameWrap: a.prefs.BlameWrap, SearchContextWrap: a.prefs.SearchContextWrap, MarkdownCodeWrap: a.prefs.MarkdownCodeWrap, CommandOutputWrap: a.prefs.CommandOutputWrap, ShowWhitespace: a.prefs.ShowWhitespace, DiffContext: defaultDiffContext(a.prefs.DiffContext)},
 		CommandLibrary: a.commandLibraryStateFrom(commands), CommandDefinitions: a.definitionState(),
-		Panels: UIPanelState{a.commands.library.open, a.catalog.panel.Open, a.themeEditor.Open, a.ssh.Open, runtime.panel.open, a.settings, a.palette, a.actionView.open, a.diagnostic.open, a.updates.State.Open(), a.messageOpen, a.about.state.Open()},
+		Panels: UIPanelState{a.commands.library.open, a.catalog.panel.Open, a.themeEditor.Open, a.ssh.Open, runtime.panel.open, a.settings, a.palette, a.actionView.open, a.logs.State.Open(), a.updates.State.Open(), a.messageOpen, a.about.state.Open()},
 		About:  a.about.state.Summary(a.commandRun()),
-		Drafts: UIAppDrafts{RepositoryPath: a.pathInput, NavigatorQuery: a.navigator.query, OperationFilter: a.actionView.filter, DiagnosticQuery: a.diagnostic.query, DiagnosticLevel: a.diagnostic.level, CommandID: runtime.panel.id, CommandArguments: runtime.panel.values}}
+		Drafts: UIAppDrafts{RepositoryPath: a.pathInput, NavigatorQuery: a.navigator.query, OperationFilter: a.actionView.filter, DiagnosticQuery: a.logs.State.Query(), DiagnosticLevel: a.logs.State.Level(), CommandID: runtime.panel.id, CommandArguments: runtime.panel.values}}
 	v.Automation = a.automationState()
 	// Observe the current file once for this state. The reader catalog
 	// validates its own mount before using the resulting side values.
@@ -463,7 +464,7 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 	v.Activity = a.activityUIStateFor(refs)
 	v.Updates = a.updates.Summary(a.updatesHost())
 	v.Catalog = a.catalogUIState()
-	v.Diagnostics = a.diagnosticUIState()
+	v.Diagnostics = a.logs.Summary(a.logsHost())
 	v.VersionFiles = a.versionFilesUIState()
 	if a.sshProbeInfo != nil {
 		info := *a.sshProbeInfo
@@ -514,7 +515,7 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 		v.Jobs = append(v.Jobs, state)
 	}
 	for len(refs) > 0 && refs[0].owner == nil {
-		if refs[0].job != &a.diagnostic.liveJob {
+		if _, follow := a.logs.Slots(); refs[0].job != follow {
 			addJob(refs[0])
 		}
 		refs = refs[1:]

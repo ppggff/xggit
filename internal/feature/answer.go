@@ -20,6 +20,10 @@ type Answer interface {
 	Commit(effects []cmdkernel.Effect, apply func()) error
 	Report(data any)
 	Fail(code, message string)
+	// FailContent also marks the work itself as one whose content is missing.
+	FailContent(code, message string)
+	// Cancel ends the command because what it was for has gone.
+	Cancel(code, message string)
 }
 
 // Work is what a command does in the background, in a slot of its feature.

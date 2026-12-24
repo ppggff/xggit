@@ -4,6 +4,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/logs"
 )
 
 // Optional UI consequences are armed at admission. Reopening the panel or
@@ -91,7 +92,7 @@ func (a *App) coordinateCommittedPanels(e *cmdexec.Execution) {
 					a.coordinatePanelClose(e, "navigator")
 				}
 			}
-			openedUtility := feature.PanelFact.In(effect.After) != nil && feature.PanelFact.In(effect.After).Visible && (feature.PanelFact.In(effect.After).Panel == "updates" || feature.PanelFact.In(effect.After).Panel == "diagnostics") || e.Result.CommandID == "diagnostics.open" && logConsoleFact.In(effect.After) != nil && logConsoleFact.In(effect.After).Open
+			openedUtility := feature.PanelFact.In(effect.After) != nil && feature.PanelFact.In(effect.After).Visible && (feature.PanelFact.In(effect.After).Panel == "updates" || feature.PanelFact.In(effect.After).Panel == "diagnostics") || e.Result.CommandID == "diagnostics.open" && logs.ConsoleFact.In(effect.After) != nil && logs.ConsoleFact.In(effect.After).Open
 			if v.settings && openedUtility {
 				v.settings = false
 				if a.settings && a.settingsSession == v.settingsSession {

@@ -507,7 +507,7 @@ func (a *App) workspace(c *ui.Context, s *session) {
 	}
 }
 func (a *App) detailView(c *ui.Context, s *session, p *page) {
-	a.bindDiagnosticServices(c)
+	a.bindClipboard(c)
 	if a.detailUI == nil {
 		a.detailUI = detailui.New()
 	}

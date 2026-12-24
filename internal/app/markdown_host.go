@@ -137,7 +137,7 @@ func (a *App) markdownPreview(c *ui.Context, p *page) {
 	if p.md == nil {
 		return
 	}
-	a.bindDiagnosticServices(c)
+	a.bindClipboard(c)
 	frame := a.markdownProjection(p)
 	if a.visibleMarkdown != nil && a.visibleMarkdown != p.md {
 		a.visibleMarkdown.ReleaseDiagrams()

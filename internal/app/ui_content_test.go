@@ -133,7 +133,7 @@ func TestReferenceScopeIsNotACondition(t *testing.T) {
 	s := a.current()
 	p := s.pages.At(0)
 	tt := ui.NewTester(func(c *ui.Context) {
-		a.bindDiagnosticServices(c)
+		a.bindClipboard(c)
 		ui.Column(c).Fill().Children(func() { a.historyView(c, s, p) })
 	}, 500, 300)
 	if tt.HasText("当前筛选条件") || tt.HasText("条件 · 2") {

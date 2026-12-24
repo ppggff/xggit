@@ -112,7 +112,7 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 	if routes || typedBridge || availability || contracts {
 		allowed := map[string][]string{
 			"internal/app/command_routes.go":       {"fmt", "reflect", kernelPackage, executionPackage, featurePackage, pageKindPackage, "xggit/internal/collaboration"},
-			"internal/app/command_domain_route.go": {"context", "fmt", "reflect", kernelPackage, executionPackage, featurePackage},
+			"internal/app/command_domain_route.go": {"context", "fmt", "io", "reflect", kernelPackage, executionPackage, featurePackage},
 			"internal/app/command_availability.go": {"xggit/internal/gitread", executionPackage, featurePackage, pageKindPackage},
 			"internal/app/command_contracts.go":    {"fmt", "reflect", "slices", "strings", kernelPackage, featurePackage},
 		}

@@ -29,12 +29,10 @@ func TestLogBoundaryRejectsWritableBusinessAndComponentBackdoors(t *testing.T) {
 		{"internal/logview/snapshot.go", `func cloneReading(value ReadingState)ReadingState{return value}`, "clone or fixed native identity missing"},
 		{"internal/logview/snapshot.go", `func(s Snapshot)Body()Body{return s.body}`, "clone or fixed native identity missing"},
 		{"internal/logview/snapshot.go", `func(s Snapshot)Rows()[]Row{return s.rows}`, "clone or fixed native identity missing"},
-		{"internal/app/log_host.go", `func(a *App)diagnosticsView(c *Context){helper(a)}`, "assembly executes unbounded helper"},
-		{"internal/app/log_host.go", `func(a *App)diagnosticDetailView(c *Context){a.diagnostic.query="x"}`, "assembly writes business state"},
-		{"internal/app/log_host.go", `func(a *App)diagnosticsView(c *Context){ui.Button(c,"x").OnClick(func(){a.invokeCommand(id,source,args)})}`, "assembly captures business closure"},
-		{"internal/app/log_component_reading.go", `func mergeDiagnosticComponentReading(business,component ReadingState)ReadingState{business.Find=component.Find;return business}`, "component reading writes semantic state"},
-		{"internal/app/log_component_reading.go", `func mergeDiagnosticComponentReading(business,component ReadingState)ReadingState{return component}`, "component reading returns semantic payload"},
-		{"internal/app/log_component_reading.go", `func(a *App)installDiagnosticComponentReading(r Reading){a.invokeCommand(id,source,args);return nil}`, "component installer calls business helper"},
+		{"internal/app/logs_host.go", `func(a *App)logsView(c *Context){helper(a)}`, "assembly executes unbounded helper"},
+		{"internal/app/logs_host.go", `func(a *App)logRecordView(c *Context){a.logs.State=next}`, "assembly writes business state"},
+		{"internal/app/logs_host.go", `func(a *App)logsView(c *Context){ui.Button(c,"x").OnClick(func(){a.invokeCommand(id,source,args)})}`, "assembly captures business closure"},
+		{"internal/app/logs_host.go", `func(a *App)consumeLogs(p Panel,report Report){a.invokeCommand(id,source,args)}`, "report runs without its original panel"},
 		{"internal/app/old.go", `func(a *App)diagnosticsList(c *Context){}`, "retired business text binding"},
 	} {
 		root := t.TempDir()

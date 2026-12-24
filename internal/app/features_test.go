@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -290,7 +291,7 @@ func TestEveryFeatureCommandIsListedOnce(t *testing.T) {
 // Each field of a saved record has one owner, and the feature's own form keeps
 // the field's name and JSON shape.
 func TestFeaturePartsOwnFieldsOfTheWorkspaceFile(t *testing.T) {
-	records := map[string]any{"AppPageSidebar": workspacesnapshot.AppPageSidebar{}, "AppPageReading": workspacesnapshot.AppPageReading{}}
+	records := map[string]any{"AppPageSidebar": workspacesnapshot.AppPageSidebar{}, "AppPageReading": workspacesnapshot.AppPageReading{}, "AppSavedPanels": workspacesnapshot.AppSavedPanels{}}
 	owner := map[string]string{}
 	for _, f := range registeredFeatures() {
 		for _, p := range f.parts {
@@ -309,13 +310,17 @@ func TestFeaturePartsOwnFieldsOfTheWorkspaceFile(t *testing.T) {
 					t.Fatal("the workspace file has no such field", key)
 				}
 				filled := reflect.New(p.Saved()).Elem()
-				fillSample(filled.FieldByIndex(field.Index))
+				fillSample(filled.FieldByIndex(field.Index), cmp.Or(savedChoices[field.Name], "sample"))
 				raw, err := json.Marshal(filled.Interface())
 				if err != nil {
 					t.Fatal(err)
 				}
 				again, err := p.Reload(raw)
-				if err != nil || string(again) != string(raw) {
+				restored := reflect.New(p.Saved())
+				if err == nil {
+					err = json.Unmarshal(again, restored.Interface())
+				}
+				if err != nil || marshalText(t, restored.Elem().FieldByIndex(field.Index)) != marshalText(t, filled.FieldByIndex(field.Index)) {
 					t.Fatalf("%s is lost on restore: %s %s %v", key, raw, again, err)
 				}
 				whole := reflect.New(reflect.TypeOf(record))
@@ -339,10 +344,17 @@ func marshalText(t *testing.T, v reflect.Value) string {
 	return string(raw)
 }
 
-func fillSample(v reflect.Value) {
+// savedChoices are values of the fields, or keys of the maps, that keep only
+// what their feature knows.
+var savedChoices = map[string]string{
+	"Level": "WARN", "Section": "stdin", "Reading": "stdout",
+	"DiagnosticFilter": "仅异常", "DiagnosticSource": "上次运行", "DiagnosticKind": "Git 调用",
+}
+
+func fillSample(v reflect.Value, text string) {
 	switch v.Kind() {
 	case reflect.String:
-		v.SetString("sample")
+		v.SetString(text)
 	case reflect.Bool:
 		v.SetBool(true)
 	case reflect.Int, reflect.Int64:
@@ -353,19 +365,19 @@ func fillSample(v reflect.Value) {
 		v.SetFloat(7)
 	case reflect.Pointer:
 		v.Set(reflect.New(v.Type().Elem()))
-		fillSample(v.Elem())
+		fillSample(v.Elem(), "sample")
 	case reflect.Slice:
 		v.Set(reflect.MakeSlice(v.Type(), 1, 1))
-		fillSample(v.Index(0))
+		fillSample(v.Index(0), "sample")
 	case reflect.Map:
 		key, value := reflect.New(v.Type().Key()).Elem(), reflect.New(v.Type().Elem()).Elem()
-		fillSample(key)
-		fillSample(value)
+		fillSample(key, text)
+		fillSample(value, "sample")
 		v.Set(reflect.MakeMap(v.Type()))
 		v.SetMapIndex(key, value)
 	case reflect.Struct:
 		for i := range v.NumField() {
-			fillSample(v.Field(i))
+			fillSample(v.Field(i), cmp.Or(savedChoices[v.Type().Field(i).Name], "sample"))
 		}
 	}
 }

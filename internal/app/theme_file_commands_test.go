@@ -192,7 +192,7 @@ func TestThemeExportFrozenLocalFileAndActualFact(t *testing.T) {
 	if err != nil || decodeErr != nil || r.Status != "completed" || cmdkernel.Key(got) != cmdkernel.Key(original) || len(facts) != 1 || a.themeEditor.Open || len(a.prefs.CustomThemes) != 0 {
 		t.Fatal("export retargeted draft", r, err)
 	}
-	f := exportFact.In(facts[0].After)
+	f := feature.ExportFact.In(facts[0].After)
 	if f.Kind != "theme" || f.Source.PageID != "" || f.Destination != path || f.Bytes != int64(len(data)) || f.Key != fmt.Sprintf("%x", sha256.Sum256(data)) || a.exportNotice != path || r.Tasks[0].Binding != nil {
 		t.Fatal("wrong export fact", r)
 	}

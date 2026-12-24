@@ -146,14 +146,10 @@ var executionAnchors = map[string]bool{
 	"initUpdates":             true,
 	"*Schedule.RecordSuccess": true, "*Schedule.InboxChange": true,
 	"titlebarSettingsCommand": true, "titlebarConfiguration": true, "withTitlebarConfiguration": true, "titlebarSettingsToken": true, "resolveTitlebarSettings": true, "applyTitlebarSettings": true, "toolbarUseEffect": true, "coordinateToolbarUse": true, "toolbarCommandIDs": true, "rankedToolbarActions": true, "toolbarActionStates": true, "readingSettings": true,
-	"resolveDiagnosticMaintenance": true, "diagnosticMaintenanceSceneCurrent": true, "diagnosticMaintenanceValid": true, "diagnosticMaintenanceTaskGuard": true, "applyDiagnosticMaintenance": true, "failDiagnosticMaintenance": true, "commitDiagnosticMaintenance": true, "installDiagnosticMaintenance": true, "publishDiagnosticMaintenanceRead": true,
-	"diagnosticExportOwned": true, "resolveDiagnosticCancel": true, "diagnosticCancelValid": true, "diagnosticCancelToken": true, "commandJobRefs": true, "taskCancelRequest": true, "jobCancelRequest": true, "resolveTaskCancel": true, "resolvePageCancel": true, "taskCancelGuard": true, "taskCancelFact": true, "newTaskCancelExecution": true, "applyTaskCancel": true, "cancelArguments": true, "cancelTaskFromUI": true,
-	"validateDiagnosticTransfer": true, "resolveDiagnosticClipboard": true, "resolveDiagnosticExport": true, "clipboardCommand": true, "CaptureExport": true, "mergeLiveDiagnostics": true, "ExportSnapshot.current": true, "requestArchive": true, "*Store.Archive": true, "snapshotLocked": true, "*Store.Snapshot": true, "ExportSnapshot.Metadata": true, "ExportSnapshot.WriteBundle": true, "MergeEntries": true, "Lines": true, "WriteLine": true, "ExportText": true, "WriteExport": true,
+	"commandJobRefs": true, "taskCancelRequest": true, "jobCancelRequest": true, "resolveTaskCancel": true, "resolvePageCancel": true, "taskCancelGuard": true, "taskCancelFact": true, "newTaskCancelExecution": true, "applyTaskCancel": true, "cancelArguments": true, "cancelTaskFromUI": true,
+	"CaptureExport": true, "ExportSnapshot.current": true, "requestArchive": true, "*Store.Archive": true, "snapshotLocked": true, "*Store.Snapshot": true, "ExportSnapshot.Metadata": true, "ExportSnapshot.WriteBundle": true, "MergeEntries": true, "Lines": true, "WriteLine": true, "ExportText": true, "WriteExport": true,
 	"cancelUICommands": true, "resolveOperationControl": true, "operationCommandDefinitions": true,
-	"diagnosticLifetimeCurrent": true, "releaseDiagnosticLifetime": true, "ownDiagnosticLifetime": true, "scheduleDiagnosticPulse": true, "pulseDiagnosticLifetime": true, "installDiagnosticPulse": true, "startDiagnosticSceneRead": true,
-	"diagnosticReadAuxiliary": true, "diagnosticReadTaskGuard": true, "readDiagnosticSnapshot": true, "diagnosticSnapshotFact": true, "applyDiagnosticRead": true, "publishDiagnosticRead": true, "installDiagnosticReadSnapshot": true,
-	"diagnosticReadCommand": true, "resolveDiagnosticRead": true, "diagnosticReadValid": true,
-	"diagnosticConsoleCommand": true, "diagnosticConsoleState": true, "diagnosticConsoleToken": true, "resolveDiagnosticConsole": true, "applyDiagnosticConsole": true, "installDiagnosticConsole": true, "CloneEntry": true, "diagnosticCommandDefinitions": true, "diagnosticCommandDisabled": true, "validateDiagnosticCommand": true, "snapshotLogView": true, "restoreLogView": true, "resolveDiagnosticDetail": true, "diagnosticUIState": true,
+	"CloneEntry":       true,
 	"publishReadModel": true, "resolveCatalogSourceLifecycle": true, "catalogSourceTaskGuard": true, "applyCatalogSource": true, "acceptCatalogSource": true, "publishCatalogSourceBinding": true, "prepareCatalogSourcePanel": true, "installCatalogSource": true, "coordinateCatalogSource": true,
 	"catalogSourceChoiceKey": true, "catalogSourceValid": true, "prepareCatalogSourceInstallation": true, "captureSessionReading": true, "prepareCatalogSourceReading": true, "prepareObservedCatalogSource": true, "startCatalogReload": true, "beginCatalogReloadReading": true, "coordinateCatalogReload": true, "catalogSourceCommand": true, "catalogSourcePageKey": true, "resolveCatalogSource": true, "catalogSourceOwnersValid": true, "sameCatalogDraft": true, "catalogReloadTaskTarget": true, "trackCatalogReloadTask": true, "catalogWriteTaskGuard": true, "applyCatalogWrite": true, "continueCatalogWrite": true, "catalogReloadTargetValid": true, "installCatalogReload": true, "cloneCatalogPageReading": true, "coordinateCatalogWrite": true, "settleCatalogReloads": true, "loadTag": true, "catalogSourceExecutor": true, "catalogExecutor": true, "catalogWriteCommand": true, "catalogWritePanelKey": true, "resolveCatalogWrite": true, "catalogWriteValid": true, "prepareObservedCatalogWrite": true, "catalogWriteTarget": true, "publishCatalogWrite": true,
 	"catalogActivationSourceKey": true, "cloneCatalogReading": true, "prepareCatalogActivation": true, "resolveCatalogActivation": true, "catalogActivationValid": true, "applyCatalogActivation": true, "installCatalogActivation": true, "newRepositorySession": true, "coordinateCatalogActivation": true, "finishCatalogActivation": true, "openConfigured": true,
@@ -180,7 +176,7 @@ var executionAnchors = map[string]bool{
 	"executeNavigator": true, "navigatorCommand": true, "navigatorActivation": true,
 
 	"coordinatePanelClose": true,
-	"readerCommand":        true, "readerMount": true, "resolveReader": true, "diagnosticText": true, "diagnosticSectionKey": true, "themeEditorSnapshot": true, "newReaderExecution": true, "applyReader": true, "bindReader": true, "pageReader": true, "readerStates": true,
+	"readerCommand":        true, "readerMount": true, "resolveReader": true, "themeEditorSnapshot": true, "newReaderExecution": true, "applyReader": true, "bindReader": true, "pageReader": true, "readerStates": true,
 	"CommitGuard": true, "captureExecutionReceipts": true, "preparePanelCoordination": true, "coordinateCommittedPanels": true, "closeReplayedSearchRecords": true,
 	"readingPresentationPlan": true, "applyReadingPresentation": true, "resolveAuxiliary": true, "applyAuxiliary": true, "publishAuxiliary": true,
 	"resolveSSHHelp": true, "applySSHHelp": true,
@@ -205,9 +201,9 @@ var executionAnchors = map[string]bool{
 	"setCommandPanelResult": true, "UIState": true,
 	"panelOpenCommand": true, "panelOpenKey": true, "resolvePanelOpen": true,
 	"applyPanelOpen": true, "settingsDraftFor": true, "restorePanels": true,
-	"newAuxiliaryExecution": true, "diagnosticCommand": true,
-	"panelAux":         true,
-	"themeEditCommand": true, "themeEditEnvironment": true, "themePaletteData": true,
+	"newAuxiliaryExecution": true,
+	"panelAux":              true,
+	"themeEditCommand":      true, "themeEditEnvironment": true, "themePaletteData": true,
 	"themeEditFact": true, "themeEditKey": true, "resolveThemeEdit": true, "applyThemeEdit": true,
 	"parseThemeColor": true, "cloneTheme": true, "validateCustomTheme": true,
 	"visibleThemeRoles": true, "themeColorsDiffer": true,
@@ -851,18 +847,7 @@ func Scan(root string) (Report, error) {
 			})
 		}
 		uiAliases := map[string]bool{}
-		logAliases := map[string]bool{}
 		for _, imp := range file.Imports {
-			if literal(imp.Path) == "xggit/internal/diagnostic" && application(rel) {
-				alias := "diagnostic"
-				if imp.Name != nil {
-					alias = imp.Name.Name
-				}
-				if alias == "." {
-					r.Violations = append(r.Violations, "dot log import hides export authority: "+rel)
-				}
-				logAliases[alias] = true
-			}
 			if literal(imp.Path) == "github.com/egoist/mygo/ui" {
 				alias := "ui"
 				if imp.Name != nil {
@@ -874,28 +859,9 @@ func Scan(root string) (Report, error) {
 				uiAliases[alias] = true
 			}
 		}
-		// Execution keeps frozen export authority in its owned worker closure.
-		// App/UI state structures and aliases may expose metadata values only.
-		if len(logAliases) > 0 {
-			for _, decl := range file.Decls {
-				gen, ok := decl.(*ast.GenDecl)
-				if !ok || gen.Tok != token.TYPE {
-					continue
-				}
-				ast.Inspect(gen, func(n ast.Node) bool {
-					if sel, ok := n.(*ast.SelectorExpr); ok && sel.Sel.Name == "ExportSnapshot" {
-						if alias, ok := sel.X.(*ast.Ident); ok && logAliases[alias.Name] {
-							r.Violations = append(r.Violations, "app type exposes log export authority: "+rel)
-						}
-					}
-					return true
-				})
-			}
-		}
 		if application(rel) {
 			for _, decl := range file.Decls {
 				if gen, ok := decl.(*ast.GenDecl); ok && gen.Tok == token.TYPE {
-					checkMaintenanceTypes(&r, rel, gen, logAliases)
 					checkTitlebarTypes(&r, rel, gen)
 				}
 			}
@@ -929,12 +895,12 @@ func Scan(root string) (Report, error) {
 			name := FunctionName(fset, fn)
 			key := rel + ":" + name
 			checkFileTreeFrameLifetime(&r, rel, fn)
-			logMaintenanceDomain := strings.HasPrefix(rel, "internal/diagnostic/maintenance") || rel == "internal/diagnostic/retention.go" || rel == "internal/app/log_maintenance_commands.go"
+			logMaintenanceDomain := strings.HasPrefix(rel, "internal/diagnostic/maintenance") || rel == "internal/diagnostic/retention.go"
 			updateExecutionDomain := strings.HasPrefix(rel, "internal/updateexec/") || strings.HasPrefix(rel, "internal/selfupdate/") || strings.HasPrefix(rel, "internal/appexec/")
 			if strings.HasPrefix(rel, "internal/diagnostic/") && (name == "*Store.Clear" || name == "*Store.Clean" || name == "*Store.archive" || fn.Name.Name == "cleanLogs") || strings.HasPrefix(rel, "internal/gitread/") && fn.Name.Name == "ClearDiagnostics" || application(rel) && name == "*App.diagnosticCommand" {
 				r.Violations = append(r.Violations, "retired log execution declaration: "+key)
 			}
-			snapshotInstaller := rel == "internal/app/app.go" && name == "*App.load" || slices.Contains([]string{"loadWorkspace", "pageSnapshot", "capturePage", "captureReading", "restoreReadingPreview", "restoreLogView", "restoreCommandPanel", "workspaceSnapshot", "restorePanels", "restoreVersionFiles", "verifyStartupGit", "installCatalogPanelSnapshot", "restoreSession", "catalogPrepareRestore", "restoreCollaborationView", "savedCollaborationView", "applyPageInputs", "applyRestoredPageInputs", "awaitRestore", "awaitBlame", "showBlame", "restorePageReading", "restoreHistoryReading", "restoreResultSelection"}, fn.Name.Name)
+			snapshotInstaller := rel == "internal/app/app.go" && name == "*App.load" || slices.Contains([]string{"loadWorkspace", "pageSnapshot", "capturePage", "captureReading", "restoreReadingPreview", "restoreCommandPanel", "workspaceSnapshot", "restorePanels", "restoreVersionFiles", "verifyStartupGit", "installCatalogPanelSnapshot", "restoreSession", "catalogPrepareRestore", "restoreCollaborationView", "savedCollaborationView", "applyPageInputs", "applyRestoredPageInputs", "awaitRestore", "awaitBlame", "showBlame", "restorePageReading", "restoreHistoryReading", "restoreResultSelection"}, fn.Name.Name)
 			retiredOpeners := map[string]bool{"restart": true, "updateHealth": true, "revealUpdateRecovery": true, "updateRecoveryAvailable": true, "cancelUpdate": true, "checkUpdates": true, "installUpdate": true, "applyUpdateCancellation": true, "taskNamedCancellationCleanup": true, "updateStateFiles": true, "configureToolbar": true, "recordToolbarUse": true, "toolbarSlotCount": true, "normalizeToolbarUsage": true, "refreshDiagnostics": true, "cleanDiagnostics": true, "resetDiagnosticFilters": true, "ClearDiagnostics": true, "beginSettings": true, "beginUpdates": true, "openOperations": true, "openSSHDialog": true, "openCommandPanel": true, "prepareCommandPanel": true}
 			for _, name := range []string{"exportFileStream", "writeExportStream", "diagnosticExport", "diagnosticBundle", "writeDiagnosticBundle", "beginDiagnostics", "prepareDiagnostics", "pulseDiagnostics", "applyDiagnosticFilter", "openDiagnosticDetail", "profileCommand", "validateProfileCommand", "configureSource", "beginProfileJob", "sourceCandidate", "replaceSourceSession", "catalogStoredDraft", "catalogApplyError", "catalogCommand", "validateCatalogCommand", "startCatalogSave", "catalogEditMetadata", "moveCatalogEntry", "activateCatalog", "reloadCatalogSessions", "closeCatalog", "saveConnection", "saveExecution", "finishProfile", "profileExecutors", "openCatalog", "startGitProbe", "applySettingsCommand", "probeSSH", "sshProbeCanceled", "applySettings", "changeThemeDraft", "themePrefs", "saveThemeDraft", "cancelThemeDraft", "selectThemeRole", "moveThemeRole", "selectThemeGroup", "filterThemeRoles", "versionFileCommand", "validateVersionFileCommand", "openVersionFiles", "loadVersionFiles", "activateVersionFile", "resetVersionFileSnapshot", "cancelVersionFiles", "closeVersionFiles", "openFixedFilePage", "makeVersionFileCandidates", "rankVersionFiles", "themeCommand", "importTheme", "editTheme", "exportFile", "writeExport"} {
 				retiredOpeners[name] = true
@@ -986,23 +952,11 @@ func Scan(root string) (Report, error) {
 			if slices.Contains([]string{"internal/app/command_result_observation.go", "internal/app/navigation_reference_projection.go", "internal/app/history_read_result.go", "internal/app/detail_read_result.go", "internal/historyread/window.go", "internal/app/command_routes.go", "internal/app/command_domain_route.go", "internal/app/activity_panel_commands.go", "internal/app/workspace_state.go", "internal/app/ui_state.go", "internal/app/ui_state_observation.go", "internal/app/command_availability.go", "internal/app/command_contracts.go", "internal/app/command_target_validation.go", "internal/app/repository_preferences_commands.go", "internal/app/paired_preferences.go", "internal/app/undo_commands.go", "internal/app/command_sequence_context.go"}, rel) {
 				boundary = "execution"
 			}
-			if strings.HasPrefix(rel, "internal/stdwidgets/") || strings.HasPrefix(rel, "internal/stdreader/") || strings.HasPrefix(rel, "internal/managementui/") || rel == pageReadFile || rel == "internal/app/management_host.go" || strings.HasPrefix(rel, "internal/collaborationui/") || strings.HasPrefix(rel, "internal/app/collaboration") || strings.HasPrefix(rel, "internal/keyboardui/") || strings.HasPrefix(rel, "internal/keyboardview/") || strings.HasPrefix(rel, "internal/keyboardcommand/") || slices.Contains([]string{"internal/app/keyboard_host.go", "internal/app/keyboard_command_port.go"}, rel) || strings.HasPrefix(rel, "internal/shellui/") || strings.HasPrefix(rel, "internal/shellview/") || slices.Contains([]string{"internal/app/shell_header_host.go", "internal/app/shell_host.go"}, rel) || rel == "internal/app/shell_notices.go" && name == "*App.resolveNoticeHistory" || strings.HasPrefix(rel, "internal/detailui/") || strings.HasPrefix(rel, "internal/detailview/") || slices.Contains([]string{"internal/app/detail_host.go", "internal/app/detail_component_reading.go"}, rel) || strings.HasPrefix(rel, "internal/pageui/") || strings.HasPrefix(rel, "internal/pageview/") || slices.Contains([]string{"internal/app/page_header_host.go", "internal/app/message_host.go"}, rel) || rel == "internal/app/result_navigation.go" && name == "resultNavigationState" || strings.HasPrefix(rel, "internal/searchui/") || strings.HasPrefix(rel, "internal/searchview/") || strings.HasPrefix(rel, "internal/searchcommand/") || strings.HasPrefix(rel, "internal/searchread/") || slices.Contains([]string{"internal/app/search_host.go", "internal/app/search_projection.go", "internal/app/search_command_port.go", "internal/app/search_component_reading.go", "internal/app/search_read_result.go", "internal/app/search_context_result.go", "internal/app/search_columns.go"}, rel) || strings.HasPrefix(rel, "internal/blameread/") || slices.Contains([]string{"internal/app/blame_projection.go", "internal/app/blame_host.go", "internal/app/blame_reading.go", "internal/app/blame_result.go", "internal/app/blame_columns.go", "internal/app/result_projection.go"}, rel) || strings.HasPrefix(rel, "internal/blameui/") || strings.HasPrefix(rel, "internal/blameview/") || strings.HasPrefix(rel, "internal/filereading/") || strings.HasPrefix(rel, "internal/readingcontrol/") || strings.HasPrefix(rel, "internal/filebodyui/") || strings.HasPrefix(rel, "internal/filebodyview/") || rel == "internal/app/app.go" && slices.Contains([]string{"*page.buildTree", "*App.taskRepo", "*App.repositoryTaskResources", "*App.loadFileLimit"}, name) || strings.HasPrefix(rel, "internal/filetreeui/") || strings.HasPrefix(rel, "internal/filetreeview/") || strings.HasPrefix(rel, "internal/historyui/") || strings.HasPrefix(rel, "internal/historycommand/") || slices.Contains([]string{"internal/app/automation_context.go", "internal/app/navigator_recent_typed.go", "internal/app/reader_commands.go", "internal/app/content_commands.go", "internal/app/diff_options.go", "internal/app/diff_reading_commands.go", "internal/app/file_content.go", "internal/app/filebody_reader_commands.go", "internal/app/filebody_result.go", "internal/app/reader_state.go", "internal/app/filebody_projection.go", "internal/app/filebody_surface_projection.go", "internal/app/filebody_host.go", "internal/app/filebody_reading.go", "internal/app/filetree_host.go", "internal/app/filetree_projection.go", "internal/app/filetree_reading.go", "internal/app/filetree_columns.go", "internal/app/directory_derived_read.go", "internal/app/directory_read_execution.go", "internal/app/tree_directory_commands.go", "internal/app/files_view_commands.go", "internal/app/tree_controls.go", "internal/app/history_command_port.go", "internal/app/history_host.go", "internal/app/history_reading.go", "internal/app/history_projection.go", "internal/app/history_projection_details.go", "internal/app/history_columns.go", "internal/app/artifact_source.go"}, rel) || strings.HasPrefix(rel, "internal/historyview/") || slices.Contains([]string{"internal/app/file_picker_host.go", "internal/app/navigation_host.go", "internal/app/navigation_projection.go", "internal/app/navigation_menus.go", "internal/app/sidebar_reference_read.go", "internal/app/navigation_input_commands.go", "internal/app/navigator_types.go", "internal/app/navigator_actions.go", "internal/app/command_host.go", "internal/app/command_projection.go", "internal/app/command_component_reading.go", "internal/app/definition_native_edit.go", "internal/app/command_definition_commands.go", "internal/app/command_definition_editor.go", "internal/app/command_definition_drafts.go", "internal/app/command_library.go"}, rel) || strings.HasPrefix(rel, "internal/navigationui/") || strings.HasPrefix(rel, "internal/navigationview/") || strings.HasPrefix(rel, "internal/navigationcommand/") || rel == "internal/app/sidebar_command_port.go" || strings.HasPrefix(rel, "internal/commandui/") || strings.HasPrefix(rel, "internal/commandview/") || rel == "internal/app/repository_snapshot_read.go" || rel == "internal/app/page_restore_read.go" || rel == "internal/app/execution_binding.go" || strings.HasPrefix(rel, "internal/viewui/") || rel == "internal/app/text_controls.go" || rel == "internal/app/settings_numbers.go" || rel == "internal/app/settings_draft_commands.go" || rel == "internal/app/operation_snapshot.go" || rel == "internal/app/command_record.go" || rel == "internal/app/command_steering.go" || rel == "internal/operation/publication.go" || rel == "internal/operation/receipts.go" || rel == "internal/operation/store.go" && name == "*Store.changedLocked" || rel == "internal/app/command_registry.go" || pureDomain || readDomain || logMaintenanceDomain || updateExecutionDomain || rel == "internal/diagnostic/disk.go" && (name == "*Store.Close" || name == "*diskSink.writeLoop") || executionAnchors[fn.Name.Name] || executionAnchors[name] || readPublicationUse || strings.HasPrefix(rel, "internal/readtarget/") || strings.HasPrefix(rel, "internal/previewexec/") || strings.HasPrefix(rel, "internal/previewresource/") || rel == "internal/app/markdown_preview.go" || rel == "internal/app/clipboard_commands.go" || name == "markdownUIState" && rel == "internal/app/reading_presentation.go" || rel == "internal/app/ssh_open_completion.go" || rel == "internal/app/ssh_open.go" || rel == "internal/app/operation_commands.go" || strings.HasPrefix(rel, "internal/updatesui/") || strings.HasPrefix(rel, "internal/updatesview/") || rel == "internal/app/operations_host.go" || rel == "internal/app/operations_projection.go" || rel == "internal/app/operation_inspection.go" || strings.HasPrefix(rel, "internal/operationsui/") || strings.HasPrefix(rel, "internal/operationsview/") || rel == "internal/app/theme_host.go" || rel == "internal/app/theme_projection.go" || strings.HasPrefix(rel, "internal/themeui/") || strings.HasPrefix(rel, "internal/themeview/") || rel == "internal/app/log_host.go" || rel == "internal/app/log_projection.go" || rel == "internal/app/text_reader_commands.go" || rel == "internal/app/command_text.go" || rel == "internal/app/log_component_reading.go" || strings.HasPrefix(rel, "internal/logui/") || strings.HasPrefix(rel, "internal/logview/") || rel == "internal/app/connection_host.go" || rel == "internal/app/connection_projection.go" || strings.HasPrefix(rel, "internal/connectionui/") || strings.HasPrefix(rel, "internal/connectionview/") || rel == "internal/app/settings_host.go" || rel == "internal/app/settings_projection.go" || strings.HasPrefix(rel, "internal/settingsui/") || strings.HasPrefix(rel, "internal/settingsview/") || rel == "internal/app/activity_host.go" || rel == "internal/app/activity.go" || strings.HasPrefix(rel, "internal/activityui/") || strings.HasPrefix(rel, "internal/activityview/") || rel == "internal/app/markdown_host.go" || rel == "internal/app/markdown_toc.go" || strings.HasPrefix(rel, "internal/markdownui/") || strings.HasPrefix(rel, "internal/markdownview/") {
+			if strings.HasPrefix(rel, "internal/stdwidgets/") || strings.HasPrefix(rel, "internal/stdreader/") || strings.HasPrefix(rel, "internal/managementui/") || rel == pageReadFile || rel == "internal/app/management_host.go" || strings.HasPrefix(rel, "internal/collaborationui/") || strings.HasPrefix(rel, "internal/app/collaboration") || strings.HasPrefix(rel, "internal/keyboardui/") || strings.HasPrefix(rel, "internal/keyboardview/") || strings.HasPrefix(rel, "internal/keyboardcommand/") || slices.Contains([]string{"internal/app/keyboard_host.go", "internal/app/keyboard_command_port.go"}, rel) || strings.HasPrefix(rel, "internal/shellui/") || strings.HasPrefix(rel, "internal/shellview/") || slices.Contains([]string{"internal/app/shell_header_host.go", "internal/app/shell_host.go"}, rel) || rel == "internal/app/shell_notices.go" && name == "*App.resolveNoticeHistory" || strings.HasPrefix(rel, "internal/detailui/") || strings.HasPrefix(rel, "internal/detailview/") || slices.Contains([]string{"internal/app/detail_host.go", "internal/app/detail_component_reading.go"}, rel) || strings.HasPrefix(rel, "internal/pageui/") || strings.HasPrefix(rel, "internal/pageview/") || slices.Contains([]string{"internal/app/page_header_host.go", "internal/app/message_host.go"}, rel) || rel == "internal/app/result_navigation.go" && name == "resultNavigationState" || strings.HasPrefix(rel, "internal/searchui/") || strings.HasPrefix(rel, "internal/searchview/") || strings.HasPrefix(rel, "internal/searchcommand/") || strings.HasPrefix(rel, "internal/searchread/") || slices.Contains([]string{"internal/app/search_host.go", "internal/app/search_projection.go", "internal/app/search_command_port.go", "internal/app/search_component_reading.go", "internal/app/search_read_result.go", "internal/app/search_context_result.go", "internal/app/search_columns.go"}, rel) || strings.HasPrefix(rel, "internal/blameread/") || slices.Contains([]string{"internal/app/blame_projection.go", "internal/app/blame_host.go", "internal/app/blame_reading.go", "internal/app/blame_result.go", "internal/app/blame_columns.go", "internal/app/result_projection.go"}, rel) || strings.HasPrefix(rel, "internal/blameui/") || strings.HasPrefix(rel, "internal/blameview/") || strings.HasPrefix(rel, "internal/filereading/") || strings.HasPrefix(rel, "internal/readingcontrol/") || strings.HasPrefix(rel, "internal/filebodyui/") || strings.HasPrefix(rel, "internal/filebodyview/") || rel == "internal/app/app.go" && slices.Contains([]string{"*page.buildTree", "*App.taskRepo", "*App.repositoryTaskResources", "*App.loadFileLimit"}, name) || strings.HasPrefix(rel, "internal/filetreeui/") || strings.HasPrefix(rel, "internal/filetreeview/") || strings.HasPrefix(rel, "internal/historyui/") || strings.HasPrefix(rel, "internal/historycommand/") || slices.Contains([]string{"internal/app/automation_context.go", "internal/app/navigator_recent_typed.go", "internal/app/reader_commands.go", "internal/app/content_commands.go", "internal/app/diff_options.go", "internal/app/diff_reading_commands.go", "internal/app/file_content.go", "internal/app/filebody_reader_commands.go", "internal/app/filebody_result.go", "internal/app/reader_state.go", "internal/app/filebody_projection.go", "internal/app/filebody_surface_projection.go", "internal/app/filebody_host.go", "internal/app/filebody_reading.go", "internal/app/filetree_host.go", "internal/app/filetree_projection.go", "internal/app/filetree_reading.go", "internal/app/filetree_columns.go", "internal/app/directory_derived_read.go", "internal/app/directory_read_execution.go", "internal/app/tree_directory_commands.go", "internal/app/files_view_commands.go", "internal/app/tree_controls.go", "internal/app/history_command_port.go", "internal/app/history_host.go", "internal/app/history_reading.go", "internal/app/history_projection.go", "internal/app/history_projection_details.go", "internal/app/history_columns.go", "internal/app/artifact_source.go"}, rel) || strings.HasPrefix(rel, "internal/historyview/") || slices.Contains([]string{"internal/app/file_picker_host.go", "internal/app/navigation_host.go", "internal/app/navigation_projection.go", "internal/app/navigation_menus.go", "internal/app/sidebar_reference_read.go", "internal/app/navigation_input_commands.go", "internal/app/navigator_types.go", "internal/app/navigator_actions.go", "internal/app/command_host.go", "internal/app/command_projection.go", "internal/app/command_component_reading.go", "internal/app/definition_native_edit.go", "internal/app/command_definition_commands.go", "internal/app/command_definition_editor.go", "internal/app/command_definition_drafts.go", "internal/app/command_library.go"}, rel) || strings.HasPrefix(rel, "internal/navigationui/") || strings.HasPrefix(rel, "internal/navigationview/") || strings.HasPrefix(rel, "internal/navigationcommand/") || rel == "internal/app/sidebar_command_port.go" || strings.HasPrefix(rel, "internal/commandui/") || strings.HasPrefix(rel, "internal/commandview/") || rel == "internal/app/repository_snapshot_read.go" || rel == "internal/app/page_restore_read.go" || rel == "internal/app/execution_binding.go" || strings.HasPrefix(rel, "internal/viewui/") || rel == "internal/app/text_controls.go" || rel == "internal/app/settings_numbers.go" || rel == "internal/app/settings_draft_commands.go" || rel == "internal/app/operation_snapshot.go" || rel == "internal/app/command_record.go" || rel == "internal/app/command_steering.go" || rel == "internal/operation/publication.go" || rel == "internal/operation/receipts.go" || rel == "internal/operation/store.go" && name == "*Store.changedLocked" || rel == "internal/app/command_registry.go" || pureDomain || readDomain || logMaintenanceDomain || updateExecutionDomain || rel == "internal/diagnostic/disk.go" && (name == "*Store.Close" || name == "*diskSink.writeLoop") || executionAnchors[fn.Name.Name] || executionAnchors[name] || readPublicationUse || strings.HasPrefix(rel, "internal/readtarget/") || strings.HasPrefix(rel, "internal/previewexec/") || strings.HasPrefix(rel, "internal/previewresource/") || rel == "internal/app/markdown_preview.go" || rel == "internal/app/clipboard_commands.go" || name == "markdownUIState" && rel == "internal/app/reading_presentation.go" || rel == "internal/app/ssh_open_completion.go" || rel == "internal/app/ssh_open.go" || rel == "internal/app/operation_commands.go" || strings.HasPrefix(rel, "internal/updatesui/") || strings.HasPrefix(rel, "internal/updatesview/") || rel == "internal/app/operations_host.go" || rel == "internal/app/operations_projection.go" || rel == "internal/app/operation_inspection.go" || strings.HasPrefix(rel, "internal/operationsui/") || strings.HasPrefix(rel, "internal/operationsview/") || rel == "internal/app/theme_host.go" || rel == "internal/app/theme_projection.go" || strings.HasPrefix(rel, "internal/themeui/") || strings.HasPrefix(rel, "internal/themeview/") || rel == "internal/app/text_reader_commands.go" || rel == "internal/app/command_text.go" || strings.HasPrefix(rel, "internal/logui/") || strings.HasPrefix(rel, "internal/logview/") || rel == "internal/app/connection_host.go" || rel == "internal/app/connection_projection.go" || strings.HasPrefix(rel, "internal/connectionui/") || strings.HasPrefix(rel, "internal/connectionview/") || rel == "internal/app/settings_host.go" || rel == "internal/app/settings_projection.go" || strings.HasPrefix(rel, "internal/settingsui/") || strings.HasPrefix(rel, "internal/settingsview/") || rel == "internal/app/activity_host.go" || rel == "internal/app/activity.go" || strings.HasPrefix(rel, "internal/activityui/") || strings.HasPrefix(rel, "internal/activityview/") || rel == "internal/app/markdown_host.go" || rel == "internal/app/markdown_toc.go" || strings.HasPrefix(rel, "internal/markdownui/") || strings.HasPrefix(rel, "internal/markdownview/") {
 				boundary = "execution"
 			}
 			calls, writes := map[string]bool{}, map[string]bool{}
 			restrictedSnapshotUses := map[string]bool{}
-			checkSceneCapability := func(name string) {
-				if !snapshotInstaller || !slices.Contains([]string{"diagnosticLifetimeCurrent", "releaseDiagnosticLifetime", "ownDiagnosticLifetime", "scheduleDiagnosticPulse", "pulseDiagnosticLifetime", "installDiagnosticPulse", "startDiagnosticSceneRead"}, name) {
-					return
-				}
-				// Only the outer scene installer owns teardown and the explicit
-				// post-install system read. Nested snapshot decoding stays pure.
-				if fn.Name.Name == "restorePanels" && (name == "releaseDiagnosticLifetime" || name == "startDiagnosticSceneRead") {
-					return
-				}
-				r.Violations = append(r.Violations, "snapshot captures derived reading capability: "+key+":"+name)
-			}
-			maintenanceUses := map[string]bool{}
 			titlebarUses := map[string]bool{}
 			taskSettlementUses := map[string]bool{}
 			validReadTaskCalls := map[ast.Node]bool{}
@@ -1029,11 +983,6 @@ func Scan(root string) (Report, error) {
 				})
 			}
 
-			checkMaintenanceUse := func(name string) {
-				if logMaintenanceCapability(name) {
-					maintenanceUses[name] = true
-				}
-			}
 			ast.Inspect(fn, func(n ast.Node) bool {
 
 				switch v := n.(type) {
@@ -1044,12 +993,10 @@ func Scan(root string) (Report, error) {
 					if titlebarWriteCapability(v.Name) {
 						titlebarUses[v.Name] = true
 					}
-					checkMaintenanceUse(v.Name)
-					checkSceneCapability(v.Name)
-					if snapshotInstaller && slices.Contains([]string{"commandJobRefs", "resolveDiagnosticCancel", "diagnosticCancelValid", "resolveTaskCancel", "resolvePageCancel", "taskCancelGuard", "taskCancelFact", "newTaskCancelExecution", "applyTaskCancel", "cancelTaskFromUI", "cancelJobFromUI", "validateDiagnosticTransfer", "resolveDiagnosticClipboard", "resolveDiagnosticExport", "CaptureExport", "WriteBundle", "diagnosticReadAuxiliary", "diagnosticReadTaskGuard", "readDiagnosticSnapshot", "diagnosticSnapshotFact", "applyDiagnosticRead", "publishDiagnosticRead", "installDiagnosticReadSnapshot", "resolveDiagnosticRead", "diagnosticReadValid", "resolveDiagnosticConsole", "applyDiagnosticConsole", "installDiagnosticConsole", "resolveCatalogSourceLifecycle", "catalogSourceTaskGuard", "applyCatalogSource", "acceptCatalogSource", "publishCatalogSourceBinding", "prepareCatalogSourcePanel", "installCatalogSource", "coordinateCatalogSource", "prepareCatalogSourceInstallation", "prepareObservedCatalogSource", "startCatalogReload", "beginCatalogReloadReading", "installCatalogReload", "resolveCatalogSource", "applyCatalogWrite", "continueCatalogWrite", "installCatalogReload", "publishCatalogWrite", "prepareObservedCatalogWrite", "resolveCatalogWrite", "applyCatalogActivation", "prepareCatalogActivation", "resolveCatalogActivation", "installCatalogActivation"}, v.Name) {
+					if snapshotInstaller && slices.Contains([]string{"commandJobRefs", "resolveTaskCancel", "resolvePageCancel", "taskCancelGuard", "taskCancelFact", "newTaskCancelExecution", "applyTaskCancel", "cancelTaskFromUI", "cancelJobFromUI", "resolveCatalogSourceLifecycle", "catalogSourceTaskGuard", "applyCatalogSource", "acceptCatalogSource", "publishCatalogSourceBinding", "prepareCatalogSourcePanel", "installCatalogSource", "coordinateCatalogSource", "prepareCatalogSourceInstallation", "prepareObservedCatalogSource", "startCatalogReload", "beginCatalogReloadReading", "installCatalogReload", "resolveCatalogSource", "applyCatalogWrite", "continueCatalogWrite", "installCatalogReload", "publishCatalogWrite", "prepareObservedCatalogWrite", "resolveCatalogWrite", "applyCatalogActivation", "prepareCatalogActivation", "resolveCatalogActivation", "installCatalogActivation"}, v.Name) {
 						r.Violations = append(r.Violations, "snapshot captures execution capability: "+key+":"+v.Name)
 					}
-					if slices.Contains([]string{"commandJobRefs", "resolveDiagnosticCancel", "diagnosticCancelValid", "resolveTaskCancel", "resolvePageCancel", "taskCancelGuard", "taskCancelFact", "newTaskCancelExecution", "applyTaskCancel", "validateDiagnosticTransfer", "resolveDiagnosticClipboard", "resolveDiagnosticExport", "CaptureExport", "WriteBundle", "diagnosticLifetimeCurrent", "releaseDiagnosticLifetime", "ownDiagnosticLifetime", "scheduleDiagnosticPulse", "pulseDiagnosticLifetime", "installDiagnosticPulse", "startDiagnosticSceneRead", "diagnosticReadAuxiliary", "diagnosticReadTaskGuard", "readDiagnosticSnapshot", "diagnosticSnapshotFact", "applyDiagnosticRead", "publishDiagnosticRead", "installDiagnosticReadSnapshot", "resolveDiagnosticRead", "diagnosticReadValid", "resolveDiagnosticConsole", "applyDiagnosticConsole", "installDiagnosticConsole", "resolveCatalogSourceLifecycle", "catalogSourceTaskGuard", "applyCatalogSource", "acceptCatalogSource", "publishCatalogSourceBinding", "prepareCatalogSourcePanel", "installCatalogSource", "coordinateCatalogSource", "catalogSourceChoiceKey", "catalogSourceValid", "prepareCatalogSourceInstallation", "captureSessionReading", "prepareCatalogSourceReading", "prepareObservedCatalogSource", "startCatalogReload", "beginCatalogReloadReading", "coordinateCatalogReload", "resolveCatalogSource", "catalogSourceOwnersValid", "catalogSourcePageKey", "catalogReloadTaskTarget", "trackCatalogReloadTask", "loadDirectoryTree", "catalogWriteTaskGuard", "applyCatalogWrite", "continueCatalogWrite", "catalogReloadTargetValid", "installCatalogReload", "cloneCatalogPageReading", "coordinateCatalogWrite", "settleCatalogReloads", "loadTag", "catalogSourceExecutor", "catalogExecutor", "publishCatalogWrite", "prepareObservedCatalogWrite", "catalogWriteValid", "resolveCatalogWrite", "observeCatalogActivationSteering", "rememberCommandExecution", "prepareCatalogActivation", "resolveCatalogActivation", "catalogActivationValid", "applyCatalogActivation", "installCatalogActivation", "newRepositorySession", "coordinateCatalogActivation", "finishCatalogActivation", "cloneCatalogReading", "captureSessionState", "captureSessions", "prepareCatalogClosingSnapshot", "persistCatalogClosingSnapshot", "installCatalogClosingSnapshot", "releaseCatalogClosedSessions", "resolveCatalogClosure", "validateCatalogClosure", "applyCatalogClosure", "catalogClosureTargets"}, v.Name) {
+					if slices.Contains([]string{"commandJobRefs", "resolveTaskCancel", "resolvePageCancel", "taskCancelGuard", "taskCancelFact", "newTaskCancelExecution", "applyTaskCancel", "resolveCatalogSourceLifecycle", "catalogSourceTaskGuard", "applyCatalogSource", "acceptCatalogSource", "publishCatalogSourceBinding", "prepareCatalogSourcePanel", "installCatalogSource", "coordinateCatalogSource", "catalogSourceChoiceKey", "catalogSourceValid", "prepareCatalogSourceInstallation", "captureSessionReading", "prepareCatalogSourceReading", "prepareObservedCatalogSource", "startCatalogReload", "beginCatalogReloadReading", "coordinateCatalogReload", "resolveCatalogSource", "catalogSourceOwnersValid", "catalogSourcePageKey", "catalogReloadTaskTarget", "trackCatalogReloadTask", "loadDirectoryTree", "catalogWriteTaskGuard", "applyCatalogWrite", "continueCatalogWrite", "catalogReloadTargetValid", "installCatalogReload", "cloneCatalogPageReading", "coordinateCatalogWrite", "settleCatalogReloads", "loadTag", "catalogSourceExecutor", "catalogExecutor", "publishCatalogWrite", "prepareObservedCatalogWrite", "catalogWriteValid", "resolveCatalogWrite", "observeCatalogActivationSteering", "rememberCommandExecution", "prepareCatalogActivation", "resolveCatalogActivation", "catalogActivationValid", "applyCatalogActivation", "installCatalogActivation", "newRepositorySession", "coordinateCatalogActivation", "finishCatalogActivation", "cloneCatalogReading", "captureSessionState", "captureSessions", "prepareCatalogClosingSnapshot", "persistCatalogClosingSnapshot", "installCatalogClosingSnapshot", "releaseCatalogClosedSessions", "resolveCatalogClosure", "validateCatalogClosure", "applyCatalogClosure", "catalogClosureTargets"}, v.Name) {
 						restrictedSnapshotUses[v.Name] = true
 					}
 				case *ast.CaseClause:
@@ -1092,12 +1039,10 @@ func Scan(root string) (Report, error) {
 					if v.Sel.Name == "titlebar" || titlebarWriteCapability(v.Sel.Name) {
 						titlebarUses[v.Sel.Name] = true
 					}
-					checkMaintenanceUse(v.Sel.Name)
-					checkSceneCapability(v.Sel.Name)
-					if snapshotInstaller && slices.Contains([]string{"commandJobRefs", "resolveDiagnosticCancel", "diagnosticCancelValid", "resolveTaskCancel", "resolvePageCancel", "taskCancelGuard", "taskCancelFact", "newTaskCancelExecution", "applyTaskCancel", "cancelTaskFromUI", "cancelJobFromUI", "validateDiagnosticTransfer", "resolveDiagnosticClipboard", "resolveDiagnosticExport", "CaptureExport", "WriteBundle", "diagnosticReadAuxiliary", "diagnosticReadTaskGuard", "readDiagnosticSnapshot", "diagnosticSnapshotFact", "applyDiagnosticRead", "publishDiagnosticRead", "installDiagnosticReadSnapshot", "resolveDiagnosticRead", "diagnosticReadValid", "resolveDiagnosticConsole", "applyDiagnosticConsole", "installDiagnosticConsole", "resolveCatalogSourceLifecycle", "catalogSourceTaskGuard", "applyCatalogSource", "acceptCatalogSource", "publishCatalogSourceBinding", "prepareCatalogSourcePanel", "installCatalogSource", "coordinateCatalogSource", "prepareCatalogSourceInstallation", "prepareObservedCatalogSource", "startCatalogReload", "beginCatalogReloadReading", "installCatalogReload", "resolveCatalogSource", "applyCatalogWrite", "continueCatalogWrite", "installCatalogReload", "publishCatalogWrite", "prepareObservedCatalogWrite", "resolveCatalogWrite", "applyCatalogActivation", "prepareCatalogActivation", "resolveCatalogActivation", "installCatalogActivation"}, v.Sel.Name) {
+					if snapshotInstaller && slices.Contains([]string{"commandJobRefs", "resolveTaskCancel", "resolvePageCancel", "taskCancelGuard", "taskCancelFact", "newTaskCancelExecution", "applyTaskCancel", "cancelTaskFromUI", "cancelJobFromUI", "resolveCatalogSourceLifecycle", "catalogSourceTaskGuard", "applyCatalogSource", "acceptCatalogSource", "publishCatalogSourceBinding", "prepareCatalogSourcePanel", "installCatalogSource", "coordinateCatalogSource", "prepareCatalogSourceInstallation", "prepareObservedCatalogSource", "startCatalogReload", "beginCatalogReloadReading", "installCatalogReload", "resolveCatalogSource", "applyCatalogWrite", "continueCatalogWrite", "installCatalogReload", "publishCatalogWrite", "prepareObservedCatalogWrite", "resolveCatalogWrite", "applyCatalogActivation", "prepareCatalogActivation", "resolveCatalogActivation", "installCatalogActivation"}, v.Sel.Name) {
 						r.Violations = append(r.Violations, "snapshot captures execution capability: "+key+":"+v.Sel.Name)
 					}
-					if slices.Contains([]string{"commandJobRefs", "resolveDiagnosticCancel", "diagnosticCancelValid", "resolveTaskCancel", "resolvePageCancel", "taskCancelGuard", "taskCancelFact", "newTaskCancelExecution", "applyTaskCancel", "validateDiagnosticTransfer", "resolveDiagnosticClipboard", "resolveDiagnosticExport", "CaptureExport", "WriteBundle", "diagnosticLifetimeCurrent", "releaseDiagnosticLifetime", "ownDiagnosticLifetime", "scheduleDiagnosticPulse", "pulseDiagnosticLifetime", "installDiagnosticPulse", "startDiagnosticSceneRead", "diagnosticReadAuxiliary", "diagnosticReadTaskGuard", "readDiagnosticSnapshot", "diagnosticSnapshotFact", "applyDiagnosticRead", "publishDiagnosticRead", "installDiagnosticReadSnapshot", "resolveDiagnosticRead", "diagnosticReadValid", "resolveDiagnosticConsole", "applyDiagnosticConsole", "installDiagnosticConsole", "resolveCatalogSourceLifecycle", "catalogSourceTaskGuard", "applyCatalogSource", "acceptCatalogSource", "publishCatalogSourceBinding", "prepareCatalogSourcePanel", "installCatalogSource", "coordinateCatalogSource", "prepareObservedCatalogSource", "startCatalogReload", "beginCatalogReloadReading", "coordinateCatalogReload", "resolveCatalogSource", "catalogSourceOwnersValid", "catalogSourcePageKey", "catalogReloadTaskTarget", "trackCatalogReloadTask", "loadDirectoryTree", "catalogWriteTaskGuard", "applyCatalogWrite", "continueCatalogWrite", "catalogReloadTargetValid", "installCatalogReload", "cloneCatalogPageReading", "coordinateCatalogWrite", "settleCatalogReloads", "loadTag", "catalogSourceExecutor", "catalogExecutor", "publishCatalogWrite", "prepareObservedCatalogWrite", "catalogWriteValid", "resolveCatalogWrite", "observeCatalogActivationSteering", "rememberCommandExecution", "prepareCatalogActivation", "resolveCatalogActivation", "catalogActivationValid", "applyCatalogActivation", "installCatalogActivation", "newRepositorySession", "coordinateCatalogActivation", "finishCatalogActivation", "cloneCatalogReading", "captureSessionState", "captureSessions", "prepareCatalogClosingSnapshot", "persistCatalogClosingSnapshot", "installCatalogClosingSnapshot", "releaseCatalogClosedSessions", "resolveCatalogClosure", "validateCatalogClosure", "applyCatalogClosure", "catalogClosureTargets"}, v.Sel.Name) {
+					if slices.Contains([]string{"commandJobRefs", "resolveTaskCancel", "resolvePageCancel", "taskCancelGuard", "taskCancelFact", "newTaskCancelExecution", "applyTaskCancel", "resolveCatalogSourceLifecycle", "catalogSourceTaskGuard", "applyCatalogSource", "acceptCatalogSource", "publishCatalogSourceBinding", "prepareCatalogSourcePanel", "installCatalogSource", "coordinateCatalogSource", "prepareObservedCatalogSource", "startCatalogReload", "beginCatalogReloadReading", "coordinateCatalogReload", "resolveCatalogSource", "catalogSourceOwnersValid", "catalogSourcePageKey", "catalogReloadTaskTarget", "trackCatalogReloadTask", "loadDirectoryTree", "catalogWriteTaskGuard", "applyCatalogWrite", "continueCatalogWrite", "catalogReloadTargetValid", "installCatalogReload", "cloneCatalogPageReading", "coordinateCatalogWrite", "settleCatalogReloads", "loadTag", "catalogSourceExecutor", "catalogExecutor", "publishCatalogWrite", "prepareObservedCatalogWrite", "catalogWriteValid", "resolveCatalogWrite", "observeCatalogActivationSteering", "rememberCommandExecution", "prepareCatalogActivation", "resolveCatalogActivation", "catalogActivationValid", "applyCatalogActivation", "installCatalogActivation", "newRepositorySession", "coordinateCatalogActivation", "finishCatalogActivation", "cloneCatalogReading", "captureSessionState", "captureSessions", "prepareCatalogClosingSnapshot", "persistCatalogClosingSnapshot", "installCatalogClosingSnapshot", "releaseCatalogClosedSessions", "resolveCatalogClosure", "validateCatalogClosure", "applyCatalogClosure", "catalogClosureTargets"}, v.Sel.Name) {
 						restrictedSnapshotUses[v.Sel.Name] = true
 					}
 					if fn.Name.Name == "workspaceSnapshot" && rendered(fset, v) == "a.keyboard.pending" {
@@ -1189,11 +1134,6 @@ func Scan(root string) (Report, error) {
 			if boundary == "interaction" {
 				for name := range restrictedSnapshotUses {
 					r.Violations = append(r.Violations, "UI receives internal snapshot capability: "+key+":"+name)
-				}
-			}
-			if application(rel) && (snapshotInstaller || boundary == "interaction" || !maintenanceExecutionOwner(rel, fn.Name.Name)) {
-				for name := range maintenanceUses {
-					r.Violations = append(r.Violations, "outside execution captures log maintenance authority: "+key+":"+name)
 				}
 			}
 			if application(rel) && (snapshotInstaller || boundary == "interaction" || !titlebarExecutionOwner(rel, fn.Name.Name)) {
@@ -1473,65 +1413,6 @@ func checkTitlebarTypes(r *Report, rel string, gen *ast.GenDecl) {
 		ast.Inspect(t, func(n ast.Node) bool {
 			if id, ok := n.(*ast.Ident); ok && id.Name == "titlebarSettingsIntent" && !allowed[id] {
 				r.Violations = append(r.Violations, "app type exposes writable titlebar settings: "+rel+":"+t.Name.Name)
-			}
-			return true
-		})
-	}
-}
-
-func logMaintenanceCapability(name string) bool {
-	return slices.Contains([]string{"CaptureMaintenance", "MaintenanceScope", "MaintenanceLease", "diagnosticMaintenanceIntent", "diagnosticMaintenanceHandoff", "logMaintenance", "resolveDiagnosticMaintenance", "diagnosticMaintenanceSceneCurrent", "diagnosticMaintenanceValid", "diagnosticMaintenanceTaskGuard", "applyDiagnosticMaintenance", "failDiagnosticMaintenance", "commitDiagnosticMaintenance", "installDiagnosticMaintenance", "publishDiagnosticMaintenanceRead"}, name)
-}
-
-func maintenanceExecutionOwner(rel, name string) bool {
-	return rel == "internal/app/log_maintenance_commands.go" || rel == "internal/app/diagnostic_commands.go" && name == "validateDiagnosticCommand" || rel == "internal/app/auxiliary_commands.go" && slices.Contains([]string{"resolveAuxiliary", "newAuxiliaryExecution", "applyAuxiliary"}, name) || rel == "internal/app/history_location_execution.go" && name == "typedTaskGuard"
-}
-
-func checkMaintenanceTypes(r *Report, rel string, gen *ast.GenDecl, aliases map[string]bool) {
-	for _, spec := range gen.Specs {
-		t, ok := spec.(*ast.TypeSpec)
-		if !ok {
-			continue
-		}
-		allowed := map[ast.Node]bool{t.Name: true}
-		if st, ok := t.Type.(*ast.StructType); ok {
-			for _, field := range st.Fields.List {
-				if len(field.Names) != 1 {
-					continue
-				}
-				name := field.Names[0].Name
-				approved := rel == "internal/app/auxiliary_commands.go" && t.Name.Name == "auxiliaryIntent" && name == "logMaintenance" || rel == "internal/app/log_maintenance_commands.go" && (t.Name.Name == "diagnosticMaintenanceIntent" && (name == "scope" || name == "handoff") || t.Name.Name == "diagnosticMaintenanceHandoff" && name == "lease")
-				if !approved {
-					continue
-				}
-				expr := field.Type
-				if star, ok := expr.(*ast.StarExpr); ok && name != "scope" {
-					expr = star.X
-				}
-				switch x := expr.(type) {
-				case *ast.Ident:
-					if name == "logMaintenance" && x.Name == "diagnosticMaintenanceIntent" || name == "handoff" && x.Name == "diagnosticMaintenanceHandoff" {
-						allowed[x] = true
-					}
-				case *ast.SelectorExpr:
-					if name == "scope" && x.Sel.Name == "MaintenanceScope" || name == "lease" && x.Sel.Name == "MaintenanceLease" {
-						allowed[x.Sel] = true
-					}
-				}
-			}
-		}
-		ast.Inspect(t, func(n ast.Node) bool {
-			blocked := false
-			if x, ok := n.(*ast.Ident); ok && (x.Name == "diagnosticMaintenanceIntent" || x.Name == "diagnosticMaintenanceHandoff") {
-				blocked = !allowed[x]
-			}
-			if x, ok := n.(*ast.SelectorExpr); ok && (x.Sel.Name == "MaintenanceScope" || x.Sel.Name == "MaintenanceLease") {
-				if a, ok := x.X.(*ast.Ident); ok && aliases[a.Name] {
-					blocked = !allowed[x.Sel]
-				}
-			}
-			if blocked {
-				r.Violations = append(r.Violations, "app type exposes log maintenance authority: "+rel+":"+t.Name.Name)
 			}
 			return true
 		})

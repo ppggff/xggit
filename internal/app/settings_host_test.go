@@ -41,7 +41,7 @@ func TestSettingsPanelJumpClosesAlongTheOpeningExecution(t *testing.T) {
 		t.Run(surface, func(t *testing.T) {
 			a, _, _ := operationFixture(t)
 			queue := fileSelectionQueue(a)
-			t.Cleanup(func() { a.cancelUICommands(); a.diagnostic.job.Stop(); a.diagnostic.liveJob.Stop() })
+			t.Cleanup(func() { a.cancelUICommands(); logTask(a).Stop(); logFollow(a).Stop() })
 			auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
 			a.editSetting("font", "unsubmitted font", "test")
 			if surface == "诊断控制台" {
@@ -54,7 +54,7 @@ func TestSettingsPanelJumpClosesAlongTheOpeningExecution(t *testing.T) {
 			if err := tt.Click(surface); err != nil {
 				t.Fatal(err)
 			}
-			for a.diagnostic.job.Busy {
+			for logTask(a).Busy {
 				fileSelectionApply(t, queue)
 			}
 			if len(a.commands.order) != before+1 || a.settings || a.settingsDraft.Font != draft {

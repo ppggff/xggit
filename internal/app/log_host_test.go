@@ -1,29 +1,24 @@
 package app
 
-import "xggit/internal/stdreader"
-
-import "xggit/internal/stdwidgets"
-
 import (
 	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
+	"xggit/internal/diagnostic"
+	"xggit/internal/feature/logs"
+	"xggit/internal/logui"
+	"xggit/internal/logview"
+	"xggit/internal/stdreader"
+	"xggit/internal/stdwidgets"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
-	"xggit/internal/diagnostic"
-	"xggit/internal/logui"
-	"xggit/internal/logview"
-	"xggit/internal/readingcontrol"
 )
 
-func diagnosticReadingForTest(a *App) stdreader.ReadingState {
-	return readingcontrol.CloneReading(a.diagnostic.detailReading[diagnosticSectionKey(a.diagnostic.detailSection)])
-}
 func diagnosticSelectionForTest(a *App) editor.Selection {
-	reading := diagnosticReadingForTest(a)
+	reading := logReading(a)
 	if len(reading.Selections) == 0 {
 		return editor.Selection{}
 	}
@@ -35,7 +30,7 @@ func logDetailTester(t *testing.T) (*App, *ui.Tester) {
 	a := diagnosticCommandFixture(t)
 	diagnosticExecute(t, a, "select", `{"target":"`+diagnostic.Default.Run()+`/2"}`)
 	diagnosticExecute(t, a, "section", `{"section":"stdout"}`)
-	tt := ui.NewTester(a.diagnosticsView, 1100, 800)
+	tt := ui.NewTester(a.logsView, 1100, 800)
 	return a, tt
 }
 
@@ -46,7 +41,7 @@ func TestLogUIActualExportMenuWriteAndOwnedCancel(t *testing.T) {
 			_, wait := gitSettingQueue(t, a)
 			path := filepath.Join(t.TempDir(), "stdout.txt")
 			a.exportSave = func(mygo.SaveDialogOptions) (string, error) { return path, nil }
-			tt := ui.NewTester(a.diagnosticDetailView, 1100, 800)
+			tt := ui.NewTester(a.logRecordView, 1100, 800)
 			if err := tt.Click("导出"); err != nil {
 				t.Fatal(err)
 			}
@@ -54,7 +49,7 @@ func TestLogUIActualExportMenuWriteAndOwnedCancel(t *testing.T) {
 				t.Fatal(err)
 			}
 			id := a.commands.order[len(a.commands.order)-1]
-			if !a.exportJob.Busy || !a.diagnosticExportOwned() {
+			if !a.exportJob.Busy || !logs.Exporting(a.logsHost()) {
 				t.Fatal("actual menu did not own export", a.error)
 			}
 			if cancel {
@@ -95,12 +90,12 @@ func TestLogUIActualReaderShortcutsPublishBusinessAndRestore(t *testing.T) {
 		t.Fatal("selection seed did not publish", a.error)
 	}
 	result, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
-	reading := diagnosticReadingForTest(a)
+	reading := logReading(a)
 	if reading.Find != "Alpha alpha\nAlpha other\n" || reading.FindOpen || result.CommandID != "reader.control" || len(presentationFacts(result, "reader.changed")) != 1 {
 		t.Fatal("native seed bypassed business", reading, result.Status, result.Error)
 	}
 	tt.Key(ui.Cmd|ui.Alt, ui.KeyL)
-	reading = diagnosticReadingForTest(a)
+	reading = logReading(a)
 	if !reading.FindOpen || !reading.InSelection {
 		t.Fatal("selection find missing", reading, a.error)
 	}
@@ -115,16 +110,16 @@ func TestLogUIActualReaderShortcutsPublishBusinessAndRestore(t *testing.T) {
 	if got := a.UIState().Diagnostics.Detail.Find; got.Query != "[" || got.Error == "" {
 		t.Fatal("invalid draft not published", got, a.error)
 	}
-	saved := a.snapshotLogView()
+	saved := a.logs.Save().Logs
 	if saved.Reading["stdout"].Find != "[" || !saved.Reading["stdout"].Regex {
 		t.Fatal("saved old UI find", saved.Reading)
 	}
 	b := diagnosticCommandFixture(t)
-	b.restoreLogView(saved)
-	b.resolveDiagnosticDetail()
+	restoreLogs(b, saved)
+	showLogs(b, logFixtureEntries()...)
 	roots := len(b.commands.order)
-	_ = ui.NewTester(b.diagnosticsView, 1100, 800)
-	if got := b.UIState().Diagnostics.Detail.Find; got.Query != "[" || got.Error == "" || len(b.commands.order) != roots || b.diagnostic.bodyFocusSerial != 0 {
+	_ = ui.NewTester(b.logsView, 1100, 800)
+	if got := b.UIState().Diagnostics.Detail.Find; got.Query != "[" || got.Error == "" || len(b.commands.order) != roots || logFocus(b) != 0 {
 		t.Fatal("restore replayed find or lost draft", got, b.error)
 	}
 }
@@ -146,7 +141,7 @@ func TestLogUIPendingSectionCopyCannotAdoptReplacement(t *testing.T) {
 	if err := tt.Click("复制当前分区"); err != nil {
 		t.Fatal(err)
 	}
-	if tt.Clipboard() != diagnosticPayload([]byte{'e', 0, 255}) {
+	if tt.Clipboard() != logBinary([]byte{'e', 0, 255}) {
 		t.Fatal("fresh section copy lost actual content", tt.Clipboard(), a.error)
 	}
 }
@@ -154,10 +149,9 @@ func TestLogUIPendingSectionCopyCannotAdoptReplacement(t *testing.T) {
 func TestLogComponentReportCannotWriteBusinessReadingOrCrossRecord(t *testing.T) {
 	a, tt := logDetailTester(t)
 	_ = tt
-	var frame logFrame
-	_ = ui.NewTester(func(c *ui.Context) { frame = a.logProjection(c) }, 1100, 800)
-	d := frame.model.Detail()
-	before := diagnosticReadingForTest(a)
+	frame := logPanel(a)
+	d := frame.Model.Detail()
+	before := logReading(a)
 	forged := before
 	forged.Find = "smuggled"
 	forged.FindOpen = true
@@ -167,19 +161,19 @@ func TestLogComponentReportCannotWriteBusinessReadingOrCrossRecord(t *testing.T)
 	forged.Selections = []editor.Selection{{Anchor: 1, Head: 3}}
 	forged.Y = 14
 	report := logui.Report{HasBody: true, Body: logui.BodyReading{Identity: d.ReaderToken, Version: d.ReaderVersion, Reading: forged}}
-	if err := a.consumeLogReport(frame, report, true); err != nil {
+	if err := a.consumeLogs(frame, report, true); err != nil {
 		t.Fatal(err)
 	}
-	after := diagnosticReadingForTest(a)
+	after := logReading(a)
 	if after.Find != before.Find || after.FindOpen != before.FindOpen || after.GoToText != before.GoToText || after.InSelection != before.InSelection || after.Selections[0].Head != 3 || after.Y != 14 {
 		t.Fatal("component report changed semantics", after)
 	}
 	forged.Selections[0].Head = 900
-	if err := a.consumeLogReport(frame, report, true); err == nil {
+	if err := a.consumeLogs(frame, report, true); err == nil {
 		t.Fatal("out of range native selection accepted")
 	}
 	diagnosticExecute(t, a, "select", `{"target":"`+diagnostic.Default.Run()+`/3"}`)
-	if err := a.consumeLogReport(frame, report, true); err == nil {
+	if err := a.consumeLogs(frame, report, true); err == nil {
 		t.Fatal("old reading crossed record")
 	}
 }
@@ -187,23 +181,22 @@ func TestLogComponentReportCannotWriteBusinessReadingOrCrossRecord(t *testing.T)
 func TestLogUIAssociationClearOneRootAndStaleStoreRejected(t *testing.T) {
 	a := diagnosticCommandFixture(t)
 	diagnosticExecute(t, a, "filter", `{"action":"action-A","task":"`+diagnostic.Default.Run()+`/1"}`)
-	tt := ui.NewTester(a.diagnosticsView, 1100, 800)
+	tt := ui.NewTester(a.logsView, 1100, 800)
 	before := len(a.commands.order)
-	label := "移除筛选条件：#1 @" + shortRun(diagnostic.Default.Run())
+	label := "移除筛选条件：#1 @" + diagnostic.Default.Run()[:6]
 	if err := tt.Click(label); err != nil {
 		t.Fatal(err)
 	}
-	if a.diagnostic.actionID != "" || a.diagnostic.taskID != 0 || len(a.commands.order) != before+1 {
+	if a.logs.Console().Action != "" || a.logs.Console().Task != "" || len(a.commands.order) != before+1 {
 		t.Fatal("association clear did not publish one complete intent", a.error)
 	}
-	var frame logFrame
-	_ = ui.NewTester(func(c *ui.Context) { frame = a.logProjection(c) }, 1100, 800)
-	v := frame.model.Values()
+	frame := logPanel(a)
+	v := frame.Model.Values()
 	old := diagnostic.Default
 	diagnostic.Default = diagnostic.New()
 	defer func() { diagnostic.Default = old }()
-	state := a.diagnosticConsoleState()
-	if err := a.consumeLogReport(frame, logui.Report{Actions: []logui.Action{{Kind: logview.Filter, Scene: v.Scene, Token: v.Token, Source: "button", Name: "query", Value: "wrong"}}}, false); err == nil || !reflect.DeepEqual(state, a.diagnosticConsoleState()) {
+	state := a.logs.Console()
+	if err := a.consumeLogs(frame, logui.Report{Actions: []logui.Action{{Kind: logview.Filter, Scene: v.Scene, Token: v.Token, Source: "button", Name: "query", Value: "wrong"}}}, false); err == nil || !reflect.DeepEqual(state, a.logs.Console()) {
 		t.Fatal("old Store frame changed console")
 	}
 }
@@ -214,8 +207,8 @@ func TestLogNativeReadingSavedOnlyForItsSection(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Key(ui.Cmd, ui.KeyA)
-	stdout := a.snapshotLogView().Reading["stdout"]
-	if len(stdout.Selections) != 1 || stdout.Selections[0].Head != a.diagnosticText().Len() {
+	stdout := a.logs.Save().Logs.Reading["stdout"]
+	if len(stdout.Selections) != 1 || stdout.Selections[0].Head != len(logText(t, a)) {
 		t.Fatal("latest native selection not captured", stdout)
 	}
 	if err := tt.Click("stderr"); err != nil {
@@ -225,7 +218,7 @@ func TestLogNativeReadingSavedOnlyForItsSection(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Key(ui.Cmd, ui.KeyA)
-	saved := a.snapshotLogView()
+	saved := a.logs.Save().Logs
 	if !reflect.DeepEqual(saved.Reading["stdout"].Selections, stdout.Selections) || saved.Reading["stderr"].Selections[0].Head == stdout.Selections[0].Head {
 		t.Fatal("active native reading leaked across sections", saved.Reading)
 	}
@@ -233,27 +226,27 @@ func TestLogNativeReadingSavedOnlyForItsSection(t *testing.T) {
 
 func TestLogUIRestoreWaitsForRowsAndKeepsUnloadedBodyDraft(t *testing.T) {
 	a := diagnosticCommandFixture(t)
-	entries := a.diagnostic.entries
+	entries := logFixtureEntries()
 	for i := 4; i <= 100; i++ {
 		entries = append(entries, diagnostic.Entry{Run: diagnostic.Default.Run(), ID: uint64(i), Operation: "log", Result: "ok"})
 	}
 	draft := stdreader.ReadingState{Selections: []editor.Selection{{Anchor: 2, Head: 5}}, FindScope: []editor.Selection{{Anchor: 1, Head: 8}}, FindOpen: true, Find: "unsubmitted", GoToOpen: true, GoToText: "-"}
-	a.restoreLogView(savedLogView{Present: true, Position: stdwidgets.ListPosition{Row: 49, Offset: 7}, Anchor: diagnosticKey(entries[49]), DetailOpen: true, DetailRun: "missing", DetailID: 999, Section: "stdout", Reading: map[string]stdreader.ReadingState{"stdout": draft}})
-	a.diagnostic.entries = nil
-	a.diagnostic.job.Busy = true
-	tt := ui.NewTester(a.diagnosticsView, 1100, 800)
+	restoreLogs(a, logs.SavedConsole{Present: true, Position: stdwidgets.ListPosition{Row: 49, Offset: 7}, Anchor: logs.Key(entries[49]), DetailOpen: true, DetailRun: "missing", DetailID: 999, Section: "stdout", Reading: map[string]stdreader.ReadingState{"stdout": draft}})
+	showLogs(a)
+	logTask(a).Busy = true
+	tt := ui.NewTester(a.logsView, 1100, 800)
 	tt.Frame()
-	if got := a.snapshotLogView(); !reflect.DeepEqual(got.Reading["stdout"].Selections, draft.Selections) || !reflect.DeepEqual(got.Reading["stdout"].FindScope, draft.FindScope) || got.Position.Offset != 7 || got.Reading["stdout"].Find != "unsubmitted" || len(a.commands.order) != 0 || a.error != "" {
+	if got := a.logs.Save().Logs; !reflect.DeepEqual(got.Reading["stdout"].Selections, draft.Selections) || !reflect.DeepEqual(got.Reading["stdout"].FindScope, draft.FindScope) || got.Position.Offset != 7 || got.Reading["stdout"].Find != "unsubmitted" || len(a.commands.order) != 0 || a.error != "" {
 		t.Fatal("waiting layout destroyed saved reading", got.Position, a.error)
 	}
-	a.diagnostic.job.Busy = false
-	a.diagnostic.entries = entries
+	logTask(a).Busy = false
+	showLogs(a, entries...)
 	tt.Frame()
 	tt.Frame()
-	if got := a.diagnosticConsoleReadingValue(); got.Anchor != diagnosticKey(entries[49]) {
+	if got := a.logs.Save().Logs; got.Anchor != logs.Key(entries[49]) {
 		t.Fatal("lost pending row anchor", got)
 	}
-	if a.snapshotLogView().Reading["stdout"].GoToText != "-" || a.diagnostic.bodyFocusSerial != 0 {
+	if a.logs.Save().Logs.Reading["stdout"].GoToText != "-" || logFocus(a) != 0 {
 		t.Fatal("unloaded restore submitted or discarded raw draft")
 	}
 }
@@ -271,20 +264,20 @@ func TestLogUIActualGoToInvalidDraftAndApply(t *testing.T) {
 	tt.Type("-")
 	before := diagnosticSelectionForTest(a)
 	tt.Key(0, ui.KeyEnter)
-	if diagnosticSelectionForTest(a) != before || !diagnosticReadingForTest(a).GoToOpen || a.snapshotLogView().Reading["stdout"].GoToText != "-" {
+	if diagnosticSelectionForTest(a) != before || !logReading(a).GoToOpen || a.logs.Save().Logs.Reading["stdout"].GoToText != "-" {
 		t.Fatal("invalid goto executed or lost", a.error)
 	}
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Type("2")
 	tt.Key(0, ui.KeyEnter)
-	if diagnosticReadingForTest(a).GoToOpen || diagnosticSelectionForTest(a).Head != 12 {
-		t.Fatal("goto did not apply line 2", diagnosticReadingForTest(a), a.error)
+	if logReading(a).GoToOpen || diagnosticSelectionForTest(a).Head != 12 {
+		t.Fatal("goto did not apply line 2", logReading(a), a.error)
 	}
 }
 
 func TestLogLevelMenuFiltersAndShowsItsChoice(t *testing.T) {
 	a := diagnosticCommandFixture(t)
-	tt := ui.NewTester(a.diagnosticsView, 1100, 800)
+	tt := ui.NewTester(a.logsView, 1100, 800)
 	for _, level := range []string{"WARN", "ERROR", "INFO"} {
 		if err := tt.Click("筛选"); err != nil {
 			t.Fatal(err)

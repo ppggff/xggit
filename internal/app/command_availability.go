@@ -27,9 +27,6 @@ const (
 	availableObservation    feature.AvailabilityID = "observation"
 	availableOutput         feature.AvailabilityID = "command-output"
 	availableVersionFiles   feature.AvailabilityID = "version-files"
-	availableDiagnostic     feature.AvailabilityID = "diagnostic"
-	availableDiagnosticRead feature.AvailabilityID = "diagnostic-read"
-	availableDiagnosticOpen feature.AvailabilityID = "diagnostic-open"
 	availableContent        feature.AvailabilityID = "content"
 	availableCatalogClosure feature.AvailabilityID = "catalog-closure"
 	availableSharedProfile  feature.AvailabilityID = "shared-profile"
@@ -115,15 +112,6 @@ func availableCatalogWrite(a availabilityContext, _ commandDefinition) string {
 	}
 	return ""
 }
-func availableDiagnosticWindow(a availabilityContext, _ commandDefinition) string {
-	if a.win == nil && a.uiPost == nil {
-		return "此命令需要应用窗口"
-	}
-	return ""
-}
-func availableDiagnosticTarget(a availabilityContext, d commandDefinition) string {
-	return a.diagnosticCommandDisabled(d.ID)
-}
 func availableVersionFileTarget(a availabilityContext, d commandDefinition) string {
 	return a.versionFileCommandDisabled(d.ID)
 }
@@ -159,9 +147,6 @@ func buildCommandAvailabilityProfiles() map[feature.AvailabilityID]availabilityP
 			return ""
 		}), closing, owner, window}},
 		availableVersionFiles:   {rules: []availabilityRule{availabilityCheck(availableVersionFileTarget), closing, owner, window}},
-		availableDiagnostic:     {rules: []availabilityRule{closing, availabilityCheck(availableDiagnosticTarget), owner, window}},
-		availableDiagnosticRead: {rules: []availabilityRule{closing, availabilityCheck(availableDiagnosticWindow), availabilityCheck(availableDiagnosticTarget), owner, window}},
-		availableDiagnosticOpen: {rules: []availabilityRule{closing, availabilityCheck(availableDiagnosticWindow), owner, window}},
 		availableContent:        {rules: []availabilityRule{closing, availabilityCheck(func(a availabilityContext, _ commandDefinition) string { return a.contentCommandDisabled() }), owner, window}},
 		availableCatalogClosure: terminal(func(a availabilityContext, _ commandDefinition) string { return a.catalogClosureDisabled() }),
 		availableSharedProfile:  terminal(func(a availabilityContext, _ commandDefinition) string { return a.sharedProfileDisabled() }),

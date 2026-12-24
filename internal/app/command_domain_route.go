@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"io"
 	"reflect"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -105,21 +106,38 @@ func bindFeature[H feature.Host](f feature.Feature[H], host func(availabilityCon
 				return nil, err
 			}
 			h := host(target)
-			intent, err := c.Prepare(h, req.Arguments)
+			v, err := c.Prepare(h, req.Arguments)
 			if err != nil {
 				return nil, err
-			}
-			if intent == nil {
-				return nil, fmt.Errorf("missing formal target: %s", req.ID)
 			}
 			invocation := commandInvocation{applicationControl: d.ApplicationControl}
 			if d.Needs != feature.NeedsNothing {
 				invocation.owner = target.owner
 			}
-			return prepareFeatureIntent(h, intent, invocation), nil
+			switch {
+			case v.Copy != nil:
+				return prepareTypedCommand(a, featureCopy(*v.Copy), (*App).newClipboardExecution, (*App).applyClipboard, invocation)
+			case v.Export != nil:
+				invocation.dismissNavigator = true
+				return prepareTypedCommand(a, a.featureExport(*v.Export), (*App).newFileExportExecution, (*App).applyFileExport, invocation)
+			case v.Intent != nil:
+				return prepareFeatureIntent(h, v.Intent, invocation), nil
+			}
+			return nil, fmt.Errorf("missing formal target: %s", req.ID)
 		}}})
 	}
 	return out
+}
+
+func featureCopy(c feature.Copy) *clipboardIntent {
+	c.Summary.Bytes, c.Summary.Key = len(c.Text), clipboardKey(c.Text)
+	return &clipboardIntent{text: c.Text, target: cmdkernel.Target{Facts: cmdkernel.Facts{feature.ClipboardFact.Of(&c.Summary)}}}
+}
+
+func (a *App) featureExport(x feature.Export) *fileExportIntent {
+	return &fileExportIntent{generation: a.exportJob.Seq + 1, name: x.Name, handoff: &exportHandoff{}, target: cmdkernel.Target{Facts: cmdkernel.Facts{feature.ExportFact.Of(&x.Summary)}}, stream: func(ctx context.Context, out io.Writer) error {
+		return x.Write(ctx, contextExportWriter{ctx, out})
+	}}
 }
 
 func prepareFeatureIntent[H feature.Host](h H, intent feature.Intent[H], invocation commandInvocation) *preparedCommand {

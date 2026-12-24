@@ -1,4 +1,4 @@
-package app
+package logs
 
 import (
 	"encoding/json"
@@ -7,11 +7,10 @@ import (
 	"slices"
 	"testing"
 	"time"
-
 	"xggit/internal/diagnostic"
 )
 
-func TestDiagnosticLinearMergeMatchesReferenceAndKeepsPublishedImmutable(t *testing.T) {
+func TestLinearMergeMatchesReferenceAndKeepsPublishedImmutable(t *testing.T) {
 	rng := rand.New(rand.NewSource(177))
 	for n := 0; n < 400; n++ {
 		makeEntries := func(size int, current bool) []diagnostic.Entry {
@@ -31,16 +30,16 @@ func TestDiagnosticLinearMergeMatchesReferenceAndKeepsPublishedImmutable(t *test
 		}
 		archive, memory := makeEntries(rng.Intn(80), false), makeEntries(rng.Intn(35), true)
 		inputBefore, _ := json.Marshal([][]diagnostic.Entry{archive, memory})
-		first := mergeLiveDiagnostics(diagnosticLiveCache{}, archive, memory, nil, "current")
+		first := merge(liveCache{}, archive, memory, nil, "current")
 		publishedBefore, _ := json.Marshal(first.entries)
 		nextMemory := slices.Clone(memory)
 		nextMemory = append(nextMemory, diagnostic.Entry{ID: 99, Run: "current", Started: time.Unix(99, 0), Result: "ok"})
-		next := mergeLiveDiagnostics(first, archive, nextMemory, first.entries, "current")
+		next := merge(first, archive, nextMemory, first.entries, "current")
 		want := diagnostic.MergeEntries(archive, nextMemory, "current")
-		byID := func(entries []diagnostic.Entry) map[diagnosticIdentity]diagnostic.Entry {
-			out := map[diagnosticIdentity]diagnostic.Entry{}
+		byID := func(entries []diagnostic.Entry) map[identity]diagnostic.Entry {
+			out := map[identity]diagnostic.Entry{}
 			for _, e := range entries {
-				key := diagnosticIdentity{e.Run, e.ID}
+				key := identity{e.Run, e.ID}
 				if _, duplicate := out[key]; duplicate {
 					t.Fatal("duplicate published identity", key)
 				}
@@ -52,7 +51,7 @@ func TestDiagnosticLinearMergeMatchesReferenceAndKeepsPublishedImmutable(t *test
 			t.Fatal("linear merge changed overwrite/normalization semantics", n)
 		}
 		for i := 1; i < len(next.entries); i++ {
-			if diagnosticLess(next.entries[i], next.entries[i-1]) {
+			if before(next.entries[i], next.entries[i-1]) {
 				t.Fatal("merge output not chronological")
 			}
 		}
@@ -64,7 +63,7 @@ func TestDiagnosticLinearMergeMatchesReferenceAndKeepsPublishedImmutable(t *test
 	}
 }
 
-func TestDiagnosticParentCacheWarmAndTopologyFallback(t *testing.T) {
+func TestParentCacheWarmAndTopologyFallback(t *testing.T) {
 	run := diagnostic.Default.Run()
 	root := diagnostic.Entry{Run: run, ID: 1, Started: time.Unix(1, 0), Kind: "app", Operation: "load-history", Result: "running"}
 	child := diagnostic.Entry{Run: run, ID: 2, Parent: 1, Started: time.Unix(2, 0), Kind: "git", Operation: "log", Result: "ok"}
@@ -84,50 +83,98 @@ func TestDiagnosticParentCacheWarmAndTopologyFallback(t *testing.T) {
 	} {
 		for _, mode := range []string{"operation", "task"} {
 			t.Run(tc.name+"/"+mode, func(t *testing.T) {
-				a := &App{prefs: defaults()}
-				d := &a.diagnostic
-				d.source, d.archived = "全部运行", tc.archive
+				l := &Engine{}
+				l.content.run = run
+				l.State.console.Source, l.content.archive = "all", tc.archive
 				if mode == "operation" {
-					d.operation = "load-history"
+					l.State.console.Operation = "load-history"
 				} else {
-					d.taskRun, d.taskID = run, 1
+					l.State.console.Task = joinKey(run, 1)
 				}
-				d.liveCache = mergeLiveDiagnostics(diagnosticLiveCache{}, tc.archive, nil, nil, run)
-				d.entries = d.liveCache.entries
-				assertDiagnosticFullView(t, a)
-				d.liveCache = mergeLiveDiagnostics(d.liveCache, tc.archive, tc.memory, d.entries, run)
-				d.entries = d.liveCache.entries
-				_, fast := a.incrementalDiagnostics(filterCacheKey(d))
+				l.content.live = merge(liveCache{}, tc.archive, nil, nil, run)
+				l.content.entries = l.content.live.entries
+				full(t, l)
+				l.content.live = merge(l.content.live, tc.archive, tc.memory, l.content.entries, run)
+				l.content.entries = l.content.live.entries
+				_, fast := l.incremental(chosen(l))
 				if fast != tc.fast {
 					t.Fatal("unsafe topology reuse or unnecessary cold path", fast)
 				}
-				assertDiagnosticFullView(t, a)
+				full(t, l)
 				// Once the override ages out, the cached archive's original
 				// ancestry must become usable again, without retaining a mask.
-				d.liveCache = mergeLiveDiagnostics(d.liveCache, tc.archive, nil, d.entries, run)
-				d.entries = d.liveCache.entries
-				if _, fast := a.incrementalDiagnostics(filterCacheKey(d)); !fast {
+				l.content.live = merge(l.content.live, tc.archive, nil, l.content.entries, run)
+				l.content.entries = l.content.live.entries
+				if _, fast := l.incremental(chosen(l)); !fast {
 					t.Fatal("evicted overlay kept ancestry fallback active")
 				}
-				assertDiagnosticFullView(t, a)
+				full(t, l)
 			})
 		}
 	}
 }
 
-func TestDiagnosticDuplicateMemoryUsesPublishedLastWrite(t *testing.T) {
+func TestDuplicateMemoryUsesPublishedLastWrite(t *testing.T) {
 	run := diagnostic.Default.Run()
-	a := &App{prefs: defaults()}
-	d := &a.diagnostic
-	d.source, d.query = "全部运行", "log"
+	l := &Engine{}
+	l.content.run = run
+	l.State.console.Source, l.State.console.Query = "all", "log"
 	memory := []diagnostic.Entry{{ID: 1, Run: run, Operation: "log", Result: "ok"}, {ID: 1, Run: run, Operation: "show", Result: "ok"}}
-	d.liveCache = mergeLiveDiagnostics(diagnosticLiveCache{}, nil, memory, nil, run)
-	d.entries = d.liveCache.entries
-	if _, fast := a.incrementalDiagnostics(filterCacheKey(d)); fast {
+	l.content.live = merge(liveCache{}, nil, memory, nil, run)
+	l.content.entries = l.content.live.entries
+	if _, fast := l.incremental(chosen(l)); fast {
 		t.Fatal("duplicate memory snapshot reused an obsolete row's predicate")
 	}
-	assertDiagnosticFullView(t, a)
-	if len(a.filteredDiagnostics()) != 0 {
+	full(t, l)
+	if len(l.shown()) != 0 {
 		t.Fatal("old duplicate resurrected a nonmatching published row")
+	}
+}
+func TestLiveDiagnosticsReusesOnlyIdenticalPublishedSnapshots(t *testing.T) {
+	archive := []diagnostic.Entry{{ID: 1, Run: "old", Started: time.Unix(1, 0), Result: "ok"}, {ID: 1, Run: "r", Started: time.Unix(2, 0), Result: "running"}}
+	memory := []diagnostic.Entry{{ID: 1, Run: "r", Started: time.Unix(2, 0), Result: "running", Detail: &diagnostic.Detail{Stdout: []byte("body")}}}
+	published := merge(liveCache{}, archive, memory, nil, "r")
+	copyMemory := []diagnostic.Entry{{ID: 1, Run: "r", Started: time.Unix(2, 0), Result: "running", Detail: &diagnostic.Detail{Stdout: []byte("body")}}}
+	again := merge(published, archive, copyMemory, published.entries, "r")
+	if first(again.entries) != first(published.entries) {
+		t.Fatal("idle poll rebuilt entries")
+	}
+	for _, tc := range []struct {
+		name   string
+		change func() ([]diagnostic.Entry, []diagnostic.Entry, []diagnostic.Entry, string)
+	}{
+		{"completion", func() ([]diagnostic.Entry, []diagnostic.Entry, []diagnostic.Entry, string) {
+			v := append([]diagnostic.Entry(nil), memory...)
+			v[0].Result = "ok"
+			return archive, v, published.entries, "r"
+		}},
+		{"body", func() ([]diagnostic.Entry, []diagnostic.Entry, []diagnostic.Entry, string) {
+			v := append([]diagnostic.Entry(nil), memory...)
+			v[0].Detail = &diagnostic.Detail{Stdout: []byte("changed")}
+			return archive, v, published.entries, "r"
+		}},
+		{"eviction", func() ([]diagnostic.Entry, []diagnostic.Entry, []diagnostic.Entry, string) {
+			return archive, nil, published.entries, "r"
+		}},
+		{"archive replacement", func() ([]diagnostic.Entry, []diagnostic.Entry, []diagnostic.Entry, string) {
+			return append([]diagnostic.Entry(nil), archive...), memory, published.entries, "r"
+		}},
+		{"published replacement", func() ([]diagnostic.Entry, []diagnostic.Entry, []diagnostic.Entry, string) {
+			return archive, memory, append([]diagnostic.Entry(nil), published.entries...), "r"
+		}},
+		{"run change", func() ([]diagnostic.Entry, []diagnostic.Entry, []diagnostic.Entry, string) {
+			return archive, memory, published.entries, "other"
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ar, mem, pub, run := tc.change()
+			got := merge(published, ar, mem, pub, run)
+			if first(got.entries) == first(published.entries) {
+				t.Fatal("stale reuse")
+			}
+			if !reflect.DeepEqual(got.entries, diagnostic.MergeEntries(ar, mem, run)) {
+				t.Fatal("merge semantics changed")
+			}
+		})
 	}
 }

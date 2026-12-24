@@ -11,6 +11,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 )
 
@@ -67,7 +68,7 @@ func TestMessageSearchExportsFullFrozenQueryAfterCancelingPrefix(t *testing.T) {
 	entered, release := make(chan struct{}), make(chan struct{})
 	a.exportSave = func(mygo.SaveDialogOptions) (string, error) { close(entered); <-release; return dest, nil }
 	export := a.ExecuteUICommand(a.pageExportRequest("results.export", cmdexec.Args{Page: p.id, Mode: "all", Format: "json"}))
-	if export.Status != "accepted" || !exportFact.In(*export.Target).CountPending {
+	if export.Status != "accepted" || !feature.ExportFact.In(*export.Target).CountPending {
 		t.Fatal(export.Status, export.Error)
 	}
 	<-entered
@@ -82,7 +83,7 @@ func TestMessageSearchExportsFullFrozenQueryAfterCancelingPrefix(t *testing.T) {
 	if old.Status != "canceled" || current.Status != "completed" || done.Status != "completed" || p.query.Text != "other" || len(p.commits) != 160 {
 		t.Fatal(old.Status, current.Status, done.Status, done.Error)
 	}
-	effect := exportFact.In(done.Receipts[len(done.Receipts)-1].Effects[0].After)
+	effect := feature.ExportFact.In(done.Receipts[len(done.Receipts)-1].Effects[0].After)
 	if effect.Count != 160 || effect.CountPending {
 		t.Fatalf("wrong final export count %+v", effect)
 	}

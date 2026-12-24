@@ -166,7 +166,7 @@ func TestComparisonPolishCompactScopeAndRestore(t *testing.T) {
 			t.Fatal("lost side", row.Subject)
 		}
 	}
-	narrow := ui.NewTester(func(c *ui.Context) { a.bindDiagnosticServices(c); a.historyView(c, a.current(), q) }, 310, 253)
+	narrow := ui.NewTester(func(c *ui.Context) { a.bindClipboard(c); a.historyView(c, a.current(), q) }, 310, 253)
 	settleKeyboard(narrow)
 	if err := narrow.Click("范围"); err != nil {
 		t.Fatal(err)

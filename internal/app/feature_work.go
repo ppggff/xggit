@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -48,6 +49,38 @@ func (v commandAnswer) Commit(effects []cmdkernel.Effect, apply func()) error {
 
 func (v commandAnswer) Report(data any)           { v.e.Result.Data = data }
 func (v commandAnswer) Fail(code, message string) { v.e.Fail(code, message) }
+
+func (v commandAnswer) FailContent(code, message string) {
+	v.e.Fail(code, message)
+	v.a.commandContentFailure(errors.New(message))
+}
+
+func (v commandAnswer) Cancel(code, message string) { v.e.Kernel.Cancel(code, message) }
+
+// Background runs work that a feature starts for itself, such as reading what a
+// restored window shows.
+func (h featureHost) Background(slot *cmdexec.Slot, work func(context.Context) (func(), error)) {
+	h.a.fileTask(slot, "", work)
+}
+
+// featureStep is what a feature does for a command of the application.
+type featureStep struct {
+	feature.Start
+	apply func(*cmdexec.Execution) error
+	guard func(generation uint64) cmdkernel.Guard // nil when it ends at once
+}
+
+func prepareStep[H feature.Host](h H, intent feature.Intent[H]) (*featureStep, error) {
+	start, err := intent.Start(h)
+	if err != nil {
+		return nil, err
+	}
+	v := &featureStep{Start: start, apply: func(e *cmdexec.Execution) error { return intent.Apply(h, e) }}
+	if reader, ok := intent.(feature.Reader); ok {
+		v.guard = reader.TaskGuard
+	}
+	return v, nil
+}
 
 func (h featureHost) Answer(e *cmdexec.Execution) feature.Answer {
 	return commandAnswer{a: h.a, e: e}

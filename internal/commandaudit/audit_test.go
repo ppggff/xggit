@@ -801,33 +801,6 @@ func TestFileListDomainCannotGainWritableAuthority(t *testing.T) {
 
 func TestLogConsoleStateCannotRegainLegacyOrSnapshotExecution(t *testing.T) {
 	for _, body := range []string{
-		`func(a *App) helperView(c *u.Context){plan:=a.resolveDiagnosticConsole;button.OnClick(func(){plan(id,args)})}`,
-		`func(a *App) helperView(c *u.Context){publish:=a.applyDiagnosticConsole;button.OnClick(func(){publish(exec,plan)})}`,
-		`func(a *App) helperView(c *u.Context){install:=a.installDiagnosticConsole;button.OnClick(func(){install(plan)})}`,
-		`func(a *App) restoreLogView(){prepare:=a.resolveDiagnosticConsole;prepare(id,args)}`,
-		`func(a *App) restoreLogView(){install:=a.installDiagnosticConsole;install(plan)}`,
-		`func(a *App) restorePanels(){publish:=a.applyDiagnosticConsole;publish(exec,plan)}`,
-		`func(a *App) helperView(c *u.Context){prepare:=a.resolveDiagnosticRead;button.OnClick(func(){prepare(id,args,origin)})}`,
-		`func(a *App) restoreLogView(){prepare:=a.resolveDiagnosticRead;prepare(id,args,origin)}`,
-		`func(a *App) helperView(c *u.Context){capability:=a.applyDiagnosticRead;button.OnClick(func(){capability(exec,plan)})}`,
-		`func(a *App) helperView(c *u.Context){capability:=a.publishDiagnosticRead;button.OnClick(func(){capability(exec,plan)})}`,
-		`func(a *App) helperView(c *u.Context){capability:=a.installDiagnosticReadSnapshot;button.OnClick(func(){capability(exec,plan)})}`,
-		`func(a *App) helperView(c *u.Context){capability:=diagnosticReadAuxiliary;button.OnClick(func(){capability(exec,plan)})}`,
-		`func(a *App) restoreLogView(){capability:=a.applyDiagnosticRead;capability(exec,plan)}`,
-		`func(a *App) restoreLogView(){capability:=a.publishDiagnosticRead;capability(exec,plan)}`,
-		`func(a *App) restoreLogView(){capability:=readDiagnosticSnapshot;capability(exec,plan)}`,
-		`func(a *App) restoreLogView(){read:=a.startDiagnosticSceneRead;read()}`,
-		`func(a *App) restoreLogView(){own:=a.ownDiagnosticLifetime;own(store,epoch)}`,
-		`func(a *App) restoreLogView(){install:=a.installDiagnosticPulse;install(scope,poll,now)}`,
-		`func(a *App) restorePanels(){poll:=a.pulseDiagnosticLifetime;poll(scope,now)}`,
-		`func(a *App) restorePanels(){own:=a.ownDiagnosticLifetime;own(store,epoch)}`,
-		`func(a *App) helperView(c *u.Context){capture:=store.CaptureExport;button.OnClick(func(){capture(capability,now)})}`,
-		`func(a *App) helperView(c *u.Context){write:=snapshot.WriteBundle;button.OnClick(func(){write(ctx,out)})}`,
-		`func(a *App) helperView(c *u.Context){prepare:=a.resolveDiagnosticClipboard;button.OnClick(func(){prepare(args)})}`,
-		`func(a *App) helperView(c *u.Context){prepare:=a.resolveDiagnosticExport;button.OnClick(func(){prepare(args)})}`,
-		`func(a *App) restorePanels(){prepare:=a.resolveDiagnosticExport;prepare(args)}`,
-		`func(a *App) restoreLogView(){capture:=store.CaptureExport;capture(capability,now)}`,
-		`func(a *App) restoreLogView(){write:=snapshot.WriteBundle;write(ctx,out)}`,
 		`func(a *App) exportFileStream(name string){run()}`,
 		`func writeExportStream(ctx Context,path string){run()}`,
 		`func(a *App) diagnosticExport(scope string){run()}`,
@@ -836,15 +809,13 @@ func TestLogConsoleStateCannotRegainLegacyOrSnapshotExecution(t *testing.T) {
 		`func(a *App) diagnosticCommand(id string){switch id{case "diagnostics.copy":run()}}`,
 		`func(a *App) diagnosticCommand(id string){switch id{case "diagnostics.export":run()}}`,
 		`func(a *App) helperView(c *u.Context){jobs:=a.commandJobRefs;button.OnClick(func(){jobs()})}`,
-		`func(a *App) helperView(c *u.Context){prepare:=a.resolveDiagnosticCancel;button.OnClick(func(){prepare(args)})}`,
 		`func(a *App) helperView(c *u.Context){prepare:=a.resolveTaskCancel;button.OnClick(func(){prepare(args)})}`,
 		`func(a *App) helperView(c *u.Context){prepare:=a.resolvePageCancel;button.OnClick(func(){prepare(args)})}`,
 		`func(a *App) helperView(c *u.Context){execute:=a.applyTaskCancel;button.OnClick(func(){execute(exec)})}`,
 		`func(a *App) helperView(c *u.Context){start:=a.newTaskCancelExecution;button.OnClick(func(){start(result,plan)})}`,
-		`func(a *App) restorePanels(){prepare:=a.resolveDiagnosticCancel;prepare(args)}`,
 		`func(a *App) restorePanels(){execute:=a.applyTaskCancel;execute(exec)}`,
-		`func(a *App) restoreLogView(){submit:=a.cancelTaskFromUI;submit(request)}`,
-		`func(a *App) restoreLogView(){submit:=a.cancelJobFromUI;submit(job)}`,
+		`func(a *App) restorePanels(){submit:=a.cancelTaskFromUI;submit(request)}`,
+		`func(a *App) restorePanels(){submit:=a.cancelJobFromUI;submit(job)}`,
 		`func(a *App) diagnosticCommand(id string){switch id{case "diagnostics.cancel":run()}}`,
 		`func(a *App) beginDiagnostics(){run()}`,
 		`func(a *App) prepareDiagnostics(){run()}`,
@@ -852,11 +823,6 @@ func TestLogConsoleStateCannotRegainLegacyOrSnapshotExecution(t *testing.T) {
 		`func(a *App) applyUICommand(id string){switch id{case "diagnostics.open":run()}}`,
 		`func(a *App) diagnosticCommand(id string){switch id{case "diagnostics.refresh":run()}}`,
 		`func(a *App) executeNavigator(id string){switch id{case "diagnostics":run()}}`,
-		`func(a *App) helperView(c *u.Context){capability:=a.startDiagnosticSceneRead;button.OnClick(func(){capability()})}`,
-		`func(a *App) helperView(c *u.Context){capability:=a.pulseDiagnosticLifetime;button.OnClick(func(){capability(life,now)})}`,
-		`func(a *App) helperView(c *u.Context){capability:=a.ownDiagnosticLifetime;button.OnClick(func(){capability(store,epoch)})}`,
-		`func(a *App) helperView(c *u.Context){capability:=a.releaseDiagnosticLifetime;button.OnClick(func(){capability()})}`,
-		`func(a *App) helperView(c *u.Context){capability:=a.installDiagnosticPulse;button.OnClick(func(){capability(life,poll,now)})}`,
 		`func(a *App) openDiagnosticDetail(record Record){run()}`,
 		`func(a *App) applyDiagnosticFilter(args Args){run()}`,
 		`func(a *App) diagnosticCommand(id string){switch id{case "diagnostics.select":run()}}`,
@@ -874,36 +840,8 @@ func TestLogConsoleStateCannotRegainLegacyOrSnapshotExecution(t *testing.T) {
 	}
 }
 
-func TestLogExportAuthorityCannotEnterAppStateTypes(t *testing.T) {
-	for _, decl := range []string{
-		`type Projection struct { Snapshot d.ExportSnapshot }`,
-		`type Projection struct { Snapshots []d.ExportSnapshot }`,
-		`type Cut = d.ExportSnapshot`,
-		`type Projection map[string]d.ExportSnapshot`,
-		`type Projection struct { Read func()d.ExportSnapshot }`,
-	} {
-		root := t.TempDir()
-		writeSource(t, root, "projection.go", `package app
-import d "xggit/internal/diagnostic"
-`+decl)
-		r, err := Scan(root)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if issues := Check(r, reviewed(r)); len(issues) == 0 {
-			t.Fatal("export capability type was blessed", decl)
-		}
-	}
-}
-
 func TestLogMaintenanceAuthorityCannotEnterUIHelpersOrRestore(t *testing.T) {
 	for _, body := range []string{
-		`func view(c *ui.Context){f:=a.resolveDiagnosticMaintenance;_ = f}`,
-		`func helper(){f:=diagnostic.Default.CaptureMaintenance;_ = f}`,
-		`func helper(){_ = a.commands.active.auxiliary.logMaintenance}`,
-		`func view(c *ui.Context){c.Button("clear").OnClick(func(){a.commitDiagnosticMaintenance(e,v,nil)})}`,
-		`func restorePanels(){_ = a.installDiagnosticMaintenance}`,
-		`func restoreLogView(){_ = a.resolveDiagnosticMaintenance}`,
 		`func cleanDiagnostics(){run()}`,
 		`func refreshDiagnostics(){run()}`,
 		`func (a *App) diagnosticCommand(id string){switch id{case "diagnostics.clean":run()}}`,
@@ -918,39 +856,6 @@ func TestLogMaintenanceAuthorityCannotEnterUIHelpersOrRestore(t *testing.T) {
 		if issues := Check(r, reviewed(r)); len(issues) == 0 {
 			t.Fatal("maintenance authority/old chain was blessed", body)
 		}
-	}
-}
-
-func TestLogMaintenanceTypesCannotBeHiddenInProjectionOrAliases(t *testing.T) {
-	for _, decl := range []string{
-		`type Projection struct { Scope d.MaintenanceScope }`,
-		`type Projection struct { Leases []*d.MaintenanceLease }`,
-		`type Alias = d.MaintenanceScope`,
-		`type Projection map[string]*d.MaintenanceLease`,
-		`type Projection struct { Read func()d.MaintenanceScope }`,
-		`type Alias = diagnosticMaintenanceIntent`,
-		`type Projection struct { Handoff *diagnosticMaintenanceHandoff }`,
-	} {
-		for _, file := range []string{"projection.go", "log_maintenance_commands.go"} {
-			root := t.TempDir()
-			writeSource(t, root, file, `package app; import d "xggit/internal/diagnostic"; `+decl)
-			r, err := Scan(root)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if issues := Check(r, reviewed(r)); len(issues) == 0 {
-				t.Fatal("maintenance state capability was blessed", file, decl)
-			}
-		}
-	}
-	root := t.TempDir()
-	writeSource(t, root, "projection.go", `package app; type Projection struct { Intent *diagnosticMaintenanceIntent }`)
-	r, err := Scan(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(Check(r, reviewed(r))) == 0 {
-		t.Fatal("local alias without an import escaped capability gate")
 	}
 }
 

@@ -28,6 +28,7 @@ import (
 	"xggit/internal/feature/about"
 	"xggit/internal/feature/avatars"
 	"xggit/internal/feature/external"
+	"xggit/internal/feature/logs"
 	"xggit/internal/feature/restart"
 	"xggit/internal/feature/sidebar"
 	"xggit/internal/feature/tag"
@@ -163,7 +164,7 @@ type App struct {
 	updatesUI                                        *updatesui.Runtime
 	about                                            aboutState
 	openExternal                                     func(string) error
-	logUI                                            *logui.Runtime
+	logsUI                                           *logui.Runtime
 	connectionUI                                     *connectionui.Runtime
 	repoBrowserUI                                    *connectionui.Runtime
 	automation                                       automationRuntime
@@ -213,7 +214,8 @@ type App struct {
 	resume                                           *workspaceRuntime
 	actions                                          *operation.Store
 	actionView                                       operationView
-	diagnostic                                       diagnosticState
+	logs                                             logs.Engine
+	clipboard                                        clipboard
 	openQueue                                        []string
 	restore                                          []savedSession
 	pendingRestores                                  map[string]savedSession
@@ -964,8 +966,7 @@ func Run(paths []string) error {
 			a.chooseJob.Stop()
 			a.exportJob.Stop()
 			a.comparisonHistoryRead.job.Stop()
-			a.diagnostic.job.Stop()
-			a.diagnostic.liveJob.Stop()
+			a.logs.Stop()
 			a.updates.Stop()
 			a.git.job.Stop()
 			a.sshProbe.Stop()

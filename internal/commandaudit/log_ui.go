@@ -11,8 +11,8 @@ import (
 // text/reading. They cannot enter the closed public rendering API or projection.
 func logUISource(r *Report, rel string, file *ast.File) {
 	view, model := strings.HasPrefix(rel, "internal/logui/"), strings.HasPrefix(rel, "internal/logview/")
-	host, reading := rel == "internal/app/log_host.go", rel == "internal/app/log_component_reading.go"
-	if !view && !model && !host && !reading {
+	host := rel == "internal/app/logs_host.go"
+	if !view && !model && !host {
 		return
 	}
 	issue := func(reason string) { r.Violations = append(r.Violations, "log "+reason+": "+rel) }
@@ -37,23 +37,20 @@ func logUISource(r *Report, rel string, file *ast.File) {
 	}
 	for _, decl := range file.Decls {
 		fn, _ := decl.(*ast.FuncDecl)
-		if host || reading {
-			if fn == nil {
-				continue
-			}
-			if host && slices.Contains([]string{"diagnosticsView", "diagnosticDetailView"}, fn.Name.Name) {
+		if host {
+			if fn != nil && slices.Contains([]string{"logsView", "logRecordView"}, fn.Name.Name) {
 				ast.Inspect(fn.Body, func(n ast.Node) bool {
 					switch x := n.(type) {
 					case *ast.FuncLit:
 						issue("assembly captures business closure")
 					case *ast.CallExpr:
-						if !slices.Contains([]string{"logui.New", "a.bindDiagnosticServices", "a.logProjection", "a.logUI.Console", "a.logUI.Detail", "frame.model.Values", "a.consumeLogReport", "a.diagnosticDetailView", "a.diagnosticNativeBody", "frame.model.Detail", "a.registerNativeKeyboard", "err.Error"}, nodePublicationText(x.Fun)) {
+						if !slices.Contains([]string{"a.logs.State.Open", "a.logs.State.DetailOpen", "a.logs.State.Section", "a.logs.DrawnText", "a.logs.Drawn", "a.mountLogs", "a.logsPanel", "a.logsUI.Console", "a.logsUI.Detail", "a.consumeLogs", "a.logRecordView", "a.registerNativeKeyboard", "p.Model.Detail", "err.Error"}, nodePublicationText(x.Fun)) {
 							issue("assembly executes unbounded helper")
 						}
 					case *ast.AssignStmt:
 						if x.Tok != token.DEFINE {
 							for _, lhs := range x.Lhs {
-								if !slices.Contains([]string{"a.logUI", "a.diagnostic.readingScene", "a.error"}, nodePublicationText(lhs)) {
+								if nodePublicationText(lhs) != "a.error" {
 									issue("assembly writes business state")
 								}
 							}
@@ -62,46 +59,12 @@ func logUISource(r *Report, rel string, file *ast.File) {
 					return true
 				})
 			}
-			if reading && fn.Name.Name == "mergeDiagnosticComponentReading" {
-				ast.Inspect(fn.Body, func(n ast.Node) bool {
-					if x, ok := n.(*ast.AssignStmt); ok {
-						for _, lhs := range x.Lhs {
-							if !slices.Contains([]string{"business.Selections", "business.X", "business.Y", "business.AnchorLine", "business.AnchorOffset"}, nodePublicationText(lhs)) {
-								issue("component reading writes semantic state")
-							}
-						}
-					}
-					if x, ok := n.(*ast.CallExpr); ok && nodePublicationText(x.Fun) != "slices.Clone" {
-						issue("component reading calls business helper")
-					}
-					return true
-				})
-				if !strings.Contains(nodePublicationText(fn.Body), "return business") || !strings.Contains(nodePublicationText(fn.Body), "slices.Clone(component.Selections)") {
-					issue("component reading returns semantic payload")
-				}
-			}
-			if reading && fn.Name.Name == "installDiagnosticComponentReading" {
-				body := nodePublicationText(fn.Body)
-				for _, guard := range []string{"reading.Identity != d.nativeReaderKey", "reading.Version != d.readerVersion", "d.nativeReaderSection != diagnosticSectionKey(d.detailSection)", "d.nativeReaderRecord != diagnosticKey(d.detail)", "selection.Anchor > ed.Len()", "math.IsNaN", "a.installDiagnosticReading(diagnosticSectionKey(d.detailSection), mergeDiagnosticComponentReading(d.detailReading[diagnosticSectionKey(d.detailSection)], value))"} {
-					if !strings.Contains(body, guard) {
-						issue("component installer loses identity or range guard")
+			if fn != nil && fn.Name.Name == "consumeLogs" {
+				for _, guard := range []string{"a.logs.Check(h, p, record)", "未知日志输入组件", "未知日志事件来源", "a.logs.Resolve(h, p, action)", "ID: chosen.Command, Arguments: chosen.Arguments", "a.logs.Next(h, &p)"} {
+					if !strings.Contains(nodePublicationText(fn.Body), guard) {
+						issue("report runs without its original panel")
 					}
 				}
-				ast.Inspect(fn.Body, func(n ast.Node) bool {
-					switch x := n.(type) {
-					case *ast.AssignStmt:
-						for _, lhs := range x.Lhs {
-							if _, ok := lhs.(*ast.Ident); !ok {
-								issue("component installer writes business state")
-							}
-						}
-					case *ast.CallExpr:
-						if !slices.Contains([]string{"fmt.Errorf", "float64", "math.IsNaN", "math.IsInf", "diagnosticKey", "diagnosticSectionKey", "ed.Len", "a.installDiagnosticReading", "mergeDiagnosticComponentReading"}, nodePublicationText(x.Fun)) {
-							issue("component installer calls business helper")
-						}
-					}
-					return true
-				})
 			}
 			continue
 		}

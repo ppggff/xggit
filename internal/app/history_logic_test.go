@@ -57,7 +57,7 @@ func TestHistoryLogicGroupControls(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	expr := "/message First OR /message Second AND /author Fixture"
 	readRun(t, a, wait, "history.search", cmdexec.Args{Mode: "expression", Query: cmdexec.Text(expr)})
-	tt := ui.NewTester(func(c *ui.Context) { a.bindDiagnosticServices(c); a.historyView(c, a.current(), p) }, 820, 184)
+	tt := ui.NewTester(func(c *ui.Context) { a.bindClipboard(c); a.historyView(c, a.current(), p) }, 820, 184)
 	selectRange := func(first, last string) {
 		t.Helper()
 		for _, label := range []string{first, last} {

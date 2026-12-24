@@ -52,7 +52,7 @@ func TestLinkOpensOnlyTheProjectPages(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		k, err := run(t, h, intent)
+		k, err := run(t, h, intent.Intent)
 		if err != nil || len(h.opened) != 1 || h.opened[0] != url {
 			t.Fatal(target, err, h.opened)
 		}

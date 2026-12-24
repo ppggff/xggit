@@ -6,6 +6,7 @@ import (
 
 	"github.com/egoist/mygo/ui/editor"
 	"xggit/internal/feature"
+	"xggit/internal/feature/logs"
 )
 
 func contentCommandDefinitions() []commandDefinition {
@@ -58,7 +59,7 @@ type UIContentSide struct {
 	Cursor     UIContentPosition  `json:"cursor"`
 	Selections []editor.Selection `json:"selections"`
 	FindScope  []editor.Selection `json:"findScope"`
-	Find       UIDiagnosticFind   `json:"find"`
+	Find       logs.Find          `json:"find"`
 	GoTo       UIContentGoTo      `json:"goto"`
 }
 type UIContentState struct {
@@ -89,7 +90,7 @@ func (a *App) contentUIState(p *page) *UIContentState {
 			continue
 		}
 		r, pos := view.Reading, view.Cursor
-		side := UIContentSide{Target: target, Active: target == active, LineCount: view.LineCount, Cursor: UIContentPosition{pos.Line + 1, pos.Col + 1}, Selections: r.Selections, FindScope: r.FindScope, Find: UIDiagnosticFind{Open: r.FindOpen, Query: r.Find, CaseSensitive: r.CaseSensitive, WholeWord: r.WholeWord, Regexp: r.Regex, InSelection: r.InSelection, Current: -1}, GoTo: UIContentGoTo{Open: r.GoToOpen, Draft: r.GoToText}}
+		side := UIContentSide{Target: target, Active: target == active, LineCount: view.LineCount, Cursor: UIContentPosition{pos.Line + 1, pos.Col + 1}, Selections: r.Selections, FindScope: r.FindScope, Find: logs.Find{Open: r.FindOpen, Query: r.Find, CaseSensitive: r.CaseSensitive, WholeWord: r.WholeWord, Regexp: r.Regex, InSelection: r.InSelection, Current: -1}, GoTo: UIContentGoTo{Open: r.GoToOpen, Draft: r.GoToText}}
 		if r.FindOpen {
 			side.Find.Matches, side.Find.Current, side.Find.Error = view.Matches, view.Current, view.FindError
 		}

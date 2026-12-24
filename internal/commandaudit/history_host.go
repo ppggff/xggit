@@ -106,7 +106,7 @@ func historyHostSource(r *Report, rel string, file *ast.File) {
 					issue("assembly captures business closure")
 				case *ast.CallExpr:
 					call := callName(x.Fun)
-					if !slices.Contains([]string{"a.bindDiagnosticServices", "historyui.New", "a.projectHistory", "a.historyMount.show", "a.historyUI.Source", "a.bindHistoryCommands", "a.historyUI.Render", "a.consumeHistoryReport", "err.Error", "historyColumnValues", "a.historyUI.ColumnsOutcome", "a.historyFrameValid", "slices.Equal", "a.requestAvatars"}, call) {
+					if !slices.Contains([]string{"a.bindClipboard", "historyui.New", "a.projectHistory", "a.historyMount.show", "a.historyUI.Source", "a.bindHistoryCommands", "a.historyUI.Render", "a.consumeHistoryReport", "err.Error", "historyColumnValues", "a.historyUI.ColumnsOutcome", "a.historyFrameValid", "slices.Equal", "a.requestAvatars"}, call) {
 						issue("assembly calls unbounded helper")
 					}
 				case *ast.AssignStmt:

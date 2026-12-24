@@ -8,9 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
-	"xggit/internal/cmdexec"
-	"xggit/internal/diagnostic"
 )
 
 func installPreparedStreamFixture(ctx context.Context, path string, produce func(context.Context, io.Writer) error) error {
@@ -80,79 +77,5 @@ func TestStreamExportAtomicFailureCancellationAndBytes(t *testing.T) {
 				t.Fatal("temporary files leaked", leftovers)
 			}
 		})
-	}
-}
-
-func TestDiagnosticStreamFormatsKeepBytes(t *testing.T) {
-	a := diagnosticCommandFixture(t)
-	a.diagnostic.detail = a.diagnostic.entries[2]
-	a.diagnostic.detailSection = "stderr"
-	a.diagnostic.detailOpen, a.diagnostic.detailLoaded = true, true
-	fileSelectionQueue(a)
-	for _, scope := range []string{"record", "section", "filtered"} {
-		v, err := a.resolveDiagnosticExport(cmdexec.Args{Scope: scope})
-		if err != nil {
-			t.Fatal(err)
-		}
-		write := v.stream
-		var out bytes.Buffer
-		if err := write(context.Background(), &out); err != nil {
-			t.Fatal(err)
-		}
-		switch scope {
-		case "record":
-			if out.Len() == 0 || out.Bytes()[out.Len()-1] == '\n' {
-				t.Fatal("record JSON format changed")
-			}
-		case "section":
-			if !bytes.Equal(out.Bytes(), diagnosticSectionBytes(a.diagnostic.detail, "stderr")) {
-				t.Fatal("raw bytes changed")
-			}
-		case "filtered":
-			if out.String() != a.diagnosticReport() {
-				t.Fatal("filtered format changed")
-			}
-		}
-	}
-}
-
-type failExportWriter struct{ remaining int }
-
-func (w *failExportWriter) Write(p []byte) (int, error) {
-	if w.remaining <= 0 {
-		return 0, io.ErrClosedPipe
-	}
-	n := min(len(p), w.remaining)
-	w.remaining -= n
-	if n < len(p) {
-		return n, io.ErrClosedPipe
-	}
-	return n, nil
-}
-func TestDiagnosticStreamWriterPropagatesErrorsAndCancel(t *testing.T) {
-	a := diagnosticCommandFixture(t)
-	a.diagnostic.detail = a.diagnostic.entries[2]
-	a.diagnostic.detailSection = "stderr"
-	a.diagnostic.detailOpen, a.diagnostic.detailLoaded = true, true
-	fileSelectionQueue(a)
-	for _, scope := range []string{"record", "section", "filtered"} {
-		v, err := a.resolveDiagnosticExport(cmdexec.Args{Scope: scope})
-		if err != nil {
-			t.Fatal(err)
-		}
-		write := v.stream
-		if err := write(context.Background(), &failExportWriter{remaining: 1}); err == nil {
-			t.Fatal("writer error ignored", scope)
-		}
-		ctx, cancel := context.WithCancel(context.Background())
-		cancel()
-		if err := write(ctx, contextExportWriter{ctx, io.Discard}); !errors.Is(err, context.Canceled) {
-			t.Fatal("canceled export succeeded", scope, err)
-		}
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	if err := diagnostic.Default.CaptureExport(a.diagnosticCapabilities(), time.Now()).WriteBundle(ctx, io.Discard); !errors.Is(err, context.Canceled) {
-		t.Fatal(err)
 	}
 }

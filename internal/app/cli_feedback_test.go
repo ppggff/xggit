@@ -26,7 +26,7 @@ func TestCLIFeedbackSettingsAndLocalReport(t *testing.T) {
 				a.submitSettingsEdit("test", settingsEditRequest{Category: "connection"})
 			}
 			open()
-			tt := ui.NewTester(func(c *ui.Context) { a.bindDiagnosticServices(c); a.managementView(c) }, 530, 590)
+			tt := ui.NewTester(func(c *ui.Context) { a.bindClipboard(c); a.managementView(c) }, 530, 590)
 			tt.SetLocale(tc.lang)
 			settleKeyboard(tt)
 			click := func(label string) {

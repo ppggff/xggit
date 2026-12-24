@@ -11,8 +11,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"reflect"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -20,6 +20,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/buildinfo"
 	"xggit/internal/diagnostic"
+	"xggit/internal/feature/logs"
 	"xggit/internal/viewui"
 )
 
@@ -173,7 +174,8 @@ func (p *nativeLogSoak) command(a *App, id string, args map[string]any) {
 
 func (p *nativeLogSoak) setPhase(a *App, phase int, now time.Time) {
 	p.phase, p.phaseStarted = phase, now
-	if a.diagnostic.detailOpen {
+	entries := a.logs.Entries()
+	if a.logs.State.DetailOpen() {
 		p.command(a, "diagnostics.detail.close", nil)
 	}
 	p.command(a, "diagnostics.filters.clear", nil)
@@ -184,10 +186,9 @@ func (p *nativeLogSoak) setPhase(a *App, phase int, now time.Time) {
 	case 2:
 		args["operation"] = "load-history"
 	case 3:
-		for i := len(a.diagnostic.entries) - 1; i >= 0; i-- {
-			e := a.diagnostic.entries[i]
+		for _, e := range slices.Backward(entries) {
 			if e.Kind == "app" && e.Operation == "load-history" {
-				args["task"] = diagnosticKey(e)
+				args["task"] = logs.Key(e)
 				break
 			}
 		}
@@ -199,10 +200,9 @@ func (p *nativeLogSoak) setPhase(a *App, phase int, now time.Time) {
 	p.command(a, "diagnostics.filter", args)
 	p.command(a, "diagnostics.follow", map[string]any{"enabled": phase%6 != 1})
 	if phase%6 == 1 {
-		for i := len(a.diagnostic.entries) - 1; i >= 0; i-- {
-			e := a.diagnostic.entries[i]
+		for _, e := range slices.Backward(entries) {
 			if e.Detail != nil {
-				p.command(a, "diagnostics.select", map[string]any{"target": diagnosticKey(e)})
+				p.command(a, "diagnostics.select", map[string]any{"target": logs.Key(e)})
 				p.command(a, "diagnostics.section", map[string]any{"section": "stdout"})
 				break
 			}
@@ -220,16 +220,17 @@ func (a *App) observeLogSoak(c *ui.Context) {
 	if p == nil || p.done {
 		return
 	}
+	reading, following := a.logs.Slots()
 	c.After(time.Second)
 	draw := viewui.DrawProbe(c)
 	p.lastDraw, p.maxDrawGap, p.draws = draw.Last, draw.MaxGap, draw.Count
 	now := time.Now()
 	if p.started.IsZero() {
-		if !a.diagnostic.open {
+		if !a.logs.State.Open() {
 			p.command(a, "diagnostics.open", nil)
 			return
 		}
-		if a.diagnostic.job.Busy {
+		if reading.Busy {
 			return
 		}
 		p.started, p.tick, p.sample = now, now, now.Add(-time.Minute)
@@ -251,7 +252,7 @@ func (a *App) observeLogSoak(c *ui.Context) {
 	default:
 	}
 	phase := int(now.Sub(p.started).Seconds()) / p.plan.PhaseSeconds
-	if phase != p.phase && !a.diagnostic.job.Busy {
+	if phase != p.phase && !reading.Busy {
 		p.setPhase(a, phase, now)
 		c.After(0)
 	}
@@ -259,7 +260,7 @@ func (a *App) observeLogSoak(c *ui.Context) {
 	if now.Sub(p.sample) >= time.Minute || complete {
 		p.sampleDue = true
 	}
-	if p.sampleDue && (a.diagnostic.job.Busy || a.diagnostic.liveJob.Busy) {
+	if p.sampleDue && (reading.Busy || following.Busy) {
 		c.After(100 * time.Millisecond)
 		return
 	}
@@ -274,7 +275,7 @@ func (a *App) observeLogSoak(c *ui.Context) {
 			rss, _ = strconv.ParseUint(strings.TrimSpace(string(data)), 10, 64)
 			rss *= 1024
 		}
-		v := a.diagnosticUIState()
+		v := a.logs.Summary(a.logsHost())
 		policy := diagnostic.Default.Config()
 		if policy.Level != "debug" || !policy.Save || !policy.CaptureGit || policy.FileMiB != 8 || policy.Files != 8 || policy.Days != 7 || policy.OutputKiB != 1024 || !v.Storage.Saving {
 			p.issue("native workload capture/retention policy differs from plan")
@@ -292,13 +293,8 @@ func (a *App) observeLogSoak(c *ui.Context) {
 		// draw. Its allocations are part of this QA workload, not normal UI.
 		if !v.Loading && now.Sub(p.phaseStarted) > 2*time.Second {
 			p.referenceChecks++
-			merged := diagnostic.MergeEntries(a.diagnostic.archived, a.diagnostic.liveCache.memory, diagnostic.Default.Run())
-			if !reflect.DeepEqual(merged, a.diagnostic.entries) {
-				p.issue("published merge differs from full reference")
-			}
-			want := filterDiagnosticEntries(merged, currentDiagnosticFilterKey(&a.diagnostic), diagnostic.ArchiveCapacity, false)
-			if !reflect.DeepEqual(want, a.filteredDiagnostics()) {
-				p.issue("published filter differs from full reference")
+			for _, difference := range a.logs.Differences(diagnostic.Default) {
+				p.issue(difference)
 			}
 		}
 		var generated struct {
@@ -308,7 +304,7 @@ func (a *App) observeLogSoak(c *ui.Context) {
 		data, _ := os.ReadFile(filepath.Join(p.root, "progress.json"))
 		json.Unmarshal(data, &generated)
 		var observedMax, currentMax uint64
-		for _, e := range a.diagnostic.entries {
+		for _, e := range a.logs.Entries() {
 			if e.Run == diagnostic.Default.Run() {
 				observedMax = max(observedMax, e.ID)
 			}

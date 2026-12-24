@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/logs"
 	"xggit/internal/filereading"
 )
 
@@ -13,7 +14,7 @@ type UIReaderState struct {
 	Token     string            `json:"token"`
 	LineCount int               `json:"lineCount"`
 	Cursor    UIContentPosition `json:"cursor"`
-	Find      UIDiagnosticFind  `json:"find"`
+	Find      logs.Find         `json:"find"`
 	GoTo      UIContentGoTo     `json:"goto"`
 }
 
@@ -33,7 +34,7 @@ func readerState(m *readerMount) (UIReaderState, error) {
 	}
 
 	r, pos := view.Reading, view.Cursor
-	v := UIReaderState{Scope: m.args.Scope, Source: m.args.Source, Side: m.args.Target, Token: m.identity, LineCount: view.LineCount, Cursor: UIContentPosition{pos.Line + 1, pos.Col + 1}, Find: UIDiagnosticFind{Open: r.FindOpen, Query: r.Find, CaseSensitive: r.CaseSensitive, WholeWord: r.WholeWord, Regexp: r.Regex, InSelection: r.InSelection, Current: view.Current, Matches: view.Matches, Error: view.FindError}, GoTo: UIContentGoTo{Open: r.GoToOpen, Draft: r.GoToText}}
+	v := UIReaderState{Scope: m.args.Scope, Source: m.args.Source, Side: m.args.Target, Token: m.identity, LineCount: view.LineCount, Cursor: UIContentPosition{pos.Line + 1, pos.Col + 1}, Find: logs.Find{Open: r.FindOpen, Query: r.Find, CaseSensitive: r.CaseSensitive, WholeWord: r.WholeWord, Regexp: r.Regex, InSelection: r.InSelection, Current: view.Current, Matches: view.Matches, Error: view.FindError}, GoTo: UIContentGoTo{Open: r.GoToOpen, Draft: r.GoToText}}
 	if target := view.GoTo; view.HasGoTo {
 		v.GoTo.Valid = true
 		v.GoTo.Target = &UIContentPosition{target.Line + 1, target.Col + 1}
@@ -84,8 +85,7 @@ func (a *App) readerStates(observed *page, content *UIContentState) []UIReaderSt
 			}
 		}
 	}
-	d := &a.diagnostic
-	if d.detailTexts[d.detailSection] != nil {
+	if a.logs.HasText() {
 		observe(cmdexec.Args{Scope: "diagnostic", Target: "source"})
 	}
 	r := &a.commands.definitions

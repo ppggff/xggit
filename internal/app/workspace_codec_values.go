@@ -16,6 +16,7 @@ import (
 	catalogstate "xggit/internal/catalogstate"
 
 	diagnostic "xggit/internal/diagnostic"
+	"xggit/internal/feature/logs"
 
 	gitread "xggit/internal/gitread"
 
@@ -693,7 +694,7 @@ func decodeAppSavedCommandPanel(v workspacesnapshot.AppSavedCommandPanel) savedC
 	out.ScrollY = v.ScrollY
 	return out
 }
-func encodeAppSavedLogView(v savedLogView) workspacesnapshot.AppSavedLogView {
+func encodeAppSavedLogView(v logs.SavedConsole) workspacesnapshot.AppSavedLogView {
 	var out workspacesnapshot.AppSavedLogView
 	out.Present = v.Present
 	out.Query = v.Query
@@ -714,8 +715,8 @@ func encodeAppSavedLogView(v savedLogView) workspacesnapshot.AppSavedLogView {
 	})
 	return out
 }
-func decodeAppSavedLogView(v workspacesnapshot.AppSavedLogView) savedLogView {
-	var out savedLogView
+func decodeAppSavedLogView(v workspacesnapshot.AppSavedLogView) logs.SavedConsole {
+	var out logs.SavedConsole
 	out.Present = v.Present
 	out.Query = v.Query
 	out.TaskRun = v.TaskRun

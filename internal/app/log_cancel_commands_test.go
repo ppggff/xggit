@@ -6,22 +6,23 @@ import (
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
+	"xggit/internal/feature/logs"
 
 	"github.com/egoist/mygo"
 )
 
 func TestDiagnosticCancelJobRequestUsesSameOwnedGroupContract(t *testing.T) {
-	a, store, _ := diagnosticLifetimeFixture(t)
-	before := a.ownDiagnosticLifetime(store, a.diagnostic.consoleEpoch)
-	a.diagnostic.job = cmdexec.Slot{Busy: true, Seq: 4}
-	a.diagnostic.liveJob = cmdexec.Slot{Busy: true, Seq: 9}
-	request := a.jobCancelRequest(&a.diagnostic.job)
+	a, _, q := diagnosticLifetimeFixture(t)
+	watchLogs(t, a, q)
+	*logTask(a) = cmdexec.Slot{Busy: true, Seq: 4}
+	*logFollow(a) = cmdexec.Slot{Busy: true, Seq: 9}
+	request := a.jobCancelRequest(logTask(a))
 	if request == nil || request.ID != "diagnostics.cancel" {
 		t.Fatal("paired log reader lost its explicit cancellation contract")
 	}
 	a.ExecuteUICommand(*request)
 	r, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
-	if r.CommandID != "diagnostics.cancel" || r.Status != "completed" || a.diagnostic.job.Busy || a.diagnostic.liveJob.Busy || before.ctx.Err() == nil || a.diagnostic.lifetime != nil || len(presentationFacts(r, "task.cancel.requested")) != 2 {
+	if r.CommandID != "diagnostics.cancel" || r.Status != "completed" || logTask(a).Busy || logFollow(a).Busy || logState(a).Watching || len(presentationFacts(r, "task.cancel.requested")) != 2 {
 		t.Fatal("job control had different cancellation semantics", r.CommandID, r.Status, r.Error)
 	}
 }
@@ -35,9 +36,8 @@ func TestDiagnosticCancelUIReferenceOwnsReadGroupAndLateResult(t *testing.T) {
 		t.Fatal(r.Status, r.Error)
 	}
 	late := awaitDiagnosticOwner(t, q)
-	life := a.diagnostic.lifetime
 	stopped := 0
-	a.diagnostic.liveJob = cmdexec.Slot{Busy: true, Seq: 11, Cancel: func() { stopped++ }}
+	*logFollow(a) = cmdexec.Slot{Busy: true, Seq: 11, Cancel: func() { stopped++ }}
 	undoCanceled := 0
 	s := a.current()
 	s.undo.cancel = func() { undoCanceled++ }
@@ -52,61 +52,40 @@ func TestDiagnosticCancelUIReferenceOwnsReadGroupAndLateResult(t *testing.T) {
 	if request == nil || request.ID != "diagnostics.cancel" {
 		t.Fatal("UI reference did not share log group semantics")
 	}
-	before := diagnosticSliceIdentity(a.diagnostic.entries)
+	before := logState(a).Snapshot.Version
 	done := a.ExecuteUICommand(*request)
 	facts := presentationFacts(done, "task.cancel.requested")
-	if done.Status != "completed" || len(facts) != 2 || len((*feature.TasksFact.In(*done.Target))) != 2 || feature.TaskFact.In(facts[0].After).ExecutionID != r.RequestID || feature.TaskFact.In(facts[1].After).Name != "diagnostics-live" || feature.TaskFact.In(facts[1].After).Generation != 11 || a.diagnostic.job.Busy || a.diagnostic.liveJob.Busy || stopped != 1 || undoCanceled != 0 || a.diagnostic.lifetime != nil || life.ctx.Err() == nil || a.UIState().Diagnostics.Watching {
+	if done.Status != "completed" || len(facts) != 2 || len((*feature.TasksFact.In(*done.Target))) != 2 || feature.TaskFact.In(facts[0].After).ExecutionID != r.RequestID || feature.TaskFact.In(facts[1].After).Name != "diagnostics-live" || feature.TaskFact.In(facts[1].After).Generation != 11 || logTask(a).Busy || logFollow(a).Busy || stopped != 1 || undoCanceled != 0 || logState(a).Watching || a.UIState().Diagnostics.Watching {
 		t.Fatal("group cancellation lost original targets, scope or unrelated Undo", done.Status, done.Error)
 	}
 	late()
 	original, _ := a.UICommandResult(r.RequestID)
-	if original.Status != "canceled" || len(presentationFacts(original, "log.snapshot.loaded")) != 0 || diagnosticSliceIdentity(a.diagnostic.entries) != before {
+	if original.Status != "canceled" || len(presentationFacts(original, "log.snapshot.loaded")) != 0 || logState(a).Snapshot.Version != before {
 		t.Fatal("canceled read installed late results", original.Status)
 	}
 	(*feature.TasksFact.In(*done.Target))[1].Name = "mutate returned target"
 	cached, _ := a.UICommandResult(done.RequestID)
-	if (*feature.TasksFact.In(*cached.Target))[1].Name != "diagnostics-live" || cancelOf(a.commands.executions[done.RequestID]).related != nil || cancelOf(a.commands.executions[done.RequestID]).logLifetime != nil {
-		t.Fatal("result shared targets or terminal retained job authority")
+	if (*feature.TasksFact.In(*cached.Target))[1].Name != "diagnostics-live" {
+		t.Fatal("result shared targets")
 	}
 }
 
 func TestDiagnosticCancelRejectsOldPairedGenerationAndMissingContract(t *testing.T) {
-	for _, mode := range []string{"request", "prepared"} {
-		t.Run(mode, func(t *testing.T) {
-			a, store, _ := diagnosticLifetimeFixture(t)
-			a.ownDiagnosticLifetime(store, a.diagnostic.consoleEpoch)
-			a.diagnostic.job = cmdexec.Slot{Busy: true, Seq: 4}
-			a.diagnostic.liveJob = cmdexec.Slot{Busy: true, Seq: 9}
-			request := a.jobCancelRequest(&a.diagnostic.job)
-			v, err := a.resolveDiagnosticCancel(cmdexec.Args{Target: "read", TaskToken: a.diagnosticCancelToken("read")})
-			if err != nil {
-				t.Fatal(err)
-			}
-			e, err := a.newTaskCancelExecution(cmdexec.Result{RequestID: "prepared-log-cancel", CommandID: "diagnostics.cancel"}, v)
-			if err != nil {
-				t.Fatal(err)
-			}
-			a.diagnostic.liveJob.Seq++ // Same console, only the paired task changed.
-			if mode == "request" {
-				if result := a.ExecuteUICommand(*request); result.Status != "rejected" {
-					t.Fatal("old button canceled newer pair", result.Status, result.Error)
-				}
-			} else {
-				if err := a.applyTaskCancel(e); err == nil || len(e.Kernel.Result.Receipts) != 0 {
-					t.Fatal("prepared plan canceled replacement")
-				}
-			}
-			if !a.diagnostic.job.Busy || !a.diagnostic.liveJob.Busy || a.diagnostic.liveJob.Seq != 10 || a.diagnostic.lifetime == nil {
-				t.Fatal("stale cancellation touched live tasks")
-			}
-			e.Kernel.Cancel("fixture_done", "done")
-		})
+	a, _, q := diagnosticLifetimeFixture(t)
+	watchLogs(t, a, q)
+	*logTask(a) = cmdexec.Slot{Busy: true, Seq: 4}
+	*logFollow(a) = cmdexec.Slot{Busy: true, Seq: 9}
+	request := a.jobCancelRequest(logTask(a))
+	logFollow(a).Seq++ // Same console, only the paired task changed.
+	if result := a.ExecuteUICommand(*request); result.Status != "rejected" {
+		t.Fatal("old button canceled newer pair", result.Status, result.Error)
 	}
-	a := diagnosticCommandFixture(t)
+	if !logTask(a).Busy || !logFollow(a).Busy || logFollow(a).Seq != 10 || !logState(a).Watching {
+		t.Fatal("stale cancellation touched live tasks")
+	}
 	if err := a.applyTaskCancel(&cmdexec.Execution{Result: cmdexec.Result{CommandID: "diagnostics.cancel"}}); err == nil {
 		t.Fatal("missing cancel contract accepted")
 	}
-
 }
 
 func TestDiagnosticCancelExportKeepsScopeAfterConsoleCloseAndRejectsOtherExport(t *testing.T) {
@@ -125,7 +104,7 @@ func TestDiagnosticCancelExportKeepsScopeAfterConsoleCloseAndRejectsOtherExport(
 	}
 	diagnosticExecute(t, a, "close", `{}`)
 	// A live reading pulse must not invalidate an unrelated frozen export token.
-	a.diagnostic.liveJob.Seq++
+	logFollow(a).Seq++
 	result := a.ExecuteUICommand(*request)
 	if result.Status != "completed" || a.exportJob.Busy || len(presentationFacts(result, "task.cancel.requested")) != 1 || feature.TaskFact.In(*result.Target).ExecutionID != original.RequestID {
 		t.Fatal("closed source lost its application export cancellation", result.Status, result.Error)
@@ -136,7 +115,6 @@ func TestDiagnosticCancelExportKeepsScopeAfterConsoleCloseAndRejectsOtherExport(
 	}
 	stopped := 0
 	a.exportJob = cmdexec.Slot{Busy: true, Seq: 8, Cancel: func() { stopped++ }}
-	a.diagnostic.exportGeneration = 8 // A counter alone does not prove actual ownership.
 	if result := a.ExecuteUICommand(*request); result.Status != "rejected" || !a.exportJob.Busy || stopped != 0 {
 		t.Fatal("old diagnostic cancel stopped another feature export", result.Status)
 	}
@@ -146,35 +124,18 @@ func TestDiagnosticCancelExportKeepsScopeAfterConsoleCloseAndRejectsOtherExport(
 	a.exportJob.Stop()
 }
 
-func TestDiagnosticCancelDoesNotStopReplacementCreatedByOriginalCallback(t *testing.T) {
-	a, store, _ := diagnosticLifetimeFixture(t)
-	a.ownDiagnosticLifetime(store, a.diagnostic.consoleEpoch)
-	a.diagnostic.liveJob = cmdexec.Slot{Busy: true, Seq: 9}
-	newStopped := 0
-	a.diagnostic.job = cmdexec.Slot{Busy: true, Seq: 4, OnResult: func(error) {
-		a.diagnostic.liveJob.Stop()
-		a.diagnostic.liveJob = cmdexec.Slot{Busy: true, Seq: 10, Cancel: func() { newStopped++ }}
-		a.diagnostic.consoleEpoch++
-		a.ownDiagnosticLifetime(store, a.diagnostic.consoleEpoch)
-	}}
-	r := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.cancel", `{"target":"read"}`))
-	if r.Status != "completed" || len(presentationFacts(r, "task.cancel.requested")) != 2 || !a.diagnostic.liveJob.Busy || a.diagnostic.liveJob.Seq != 10 || newStopped != 0 || a.diagnostic.lifetime == nil || !a.UIState().Diagnostics.Watching {
-		t.Fatal("old cancellation consumed a replacement from terminal callback", r.Status, r.Error)
-	}
-}
-
 func TestDiagnosticCancelReadOnlyAndFollowOnlyReleaseOriginalLifetime(t *testing.T) {
 	for _, mode := range []string{"read", "follow"} {
 		t.Run(mode, func(t *testing.T) {
-			a, store, _ := diagnosticLifetimeFixture(t)
-			life := a.ownDiagnosticLifetime(store, a.diagnostic.consoleEpoch)
-			j := &a.diagnostic.job
+			a, _, q := diagnosticLifetimeFixture(t)
+			watchLogs(t, a, q)
+			j := logTask(a)
 			if mode == "follow" {
-				j = &a.diagnostic.liveJob
+				j = logFollow(a)
 			}
 			*j = cmdexec.Slot{Busy: true, Seq: 3}
 			r := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.cancel", `{"target":"read"}`))
-			if r.Status != "completed" || len((*feature.TasksFact.In(*r.Target))) != 1 || j.Busy || j.Seq != 4 || a.diagnostic.lifetime != nil || life.ctx.Err() == nil {
+			if r.Status != "completed" || len((*feature.TasksFact.In(*r.Target))) != 1 || j.Busy || j.Seq != 4 || logState(a).Watching {
 				t.Fatal("single original read was not canceled", mode, r.Status, r.Error)
 			}
 		})
@@ -182,33 +143,33 @@ func TestDiagnosticCancelReadOnlyAndFollowOnlyReleaseOriginalLifetime(t *testing
 }
 
 func TestDiagnosticCancelSnapshotRestoresReadingAndDraftWithoutReplayingCancellation(t *testing.T) {
-	a, store, _ := diagnosticLifetimeFixture(t)
-	a.diagnostic.query = "retained reading filter"
-	a.ownDiagnosticLifetime(store, a.diagnostic.consoleEpoch)
-	a.diagnostic.job = cmdexec.Slot{Busy: true, Seq: 7}
-	oldToken := a.diagnosticCancelToken("read")
+	a, _, q := diagnosticLifetimeFixture(t)
+	setLogs(a, func(v *logs.Saved) { v.Logs.Query = "retained reading filter" })
+	watchLogs(t, a, q)
+	*logTask(a) = cmdexec.Slot{Busy: true, Seq: 7}
+	oldToken := a.logs.CancelToken(a.logsHost(), "read")
 	diagnosticExecute(t, a, "cancel", `{"target":"read"}`)
-	reading := a.snapshotLogView()
+	reading := a.logs.Save().Logs
 	b := diagnosticCommandFixture(t)
-	q := fileSelectionQueue(b)
-	t.Cleanup(func() { b.diagnostic.job.Stop(); b.diagnostic.liveJob.Stop(); b.releaseDiagnosticLifetime() })
-	b.restoreLogView(reading)
+	q = fileSelectionQueue(b)
+	t.Cleanup(func() { logTask(b).Stop(); logFollow(b).Stop(); b.logs.Release() })
+	restoreLogs(b, reading)
 	b.restoreCommandPanel(savedCommandPanel{Open: true, ID: "diagnostics.cancel", Values: map[string]string{"target": "read", "taskToken": oldToken}})
-	if b.diagnostic.job.Busy || b.diagnostic.liveJob.Busy || b.diagnostic.lifetime != nil || len(b.commands.executions) != 0 || len(b.actions.Snapshot()) != 0 || b.diagnostic.query != reading.Query || b.commands.panel.values["taskToken"] != oldToken {
+	if logTask(b).Busy || logFollow(b).Busy || logState(b).Watching || len(b.commands.executions) != 0 || len(b.actions.Snapshot()) != 0 || b.logs.State.Query() != reading.Query || b.commands.panel.values["taskToken"] != oldToken {
 		t.Fatal("saved cancellation draft or paused runtime was replayed")
 	}
 	// Reopening a saved scene starts independent derived reading. It does not
 	// resume the old user root or turn a saved token into current authority.
-	b.startDiagnosticSceneRead()
-	if !b.diagnostic.job.Busy || b.diagnostic.job.Command != nil {
+	b.logs.Resume(b.logsHost())
+	if !logTask(b).Busy || logTask(b).Command != nil {
 		t.Fatal("scene reading borrowed a user command")
 	}
 	r := b.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: "diagnostics.cancel", Arguments: b.panelCommandArguments(mustDiagnosticSpec(t, "diagnostics.cancel"))})
-	if r.Status != "rejected" || !b.diagnostic.job.Busy {
+	if r.Status != "rejected" || !logTask(b).Busy {
 		t.Fatal("restored old token canceled a new scene read", r.Status, r.Error)
 	}
 	awaitDiagnosticOwner(t, q)()
-	if b.diagnostic.job.Busy || !b.UIState().Diagnostics.Watching || b.diagnostic.query != reading.Query || len(b.actions.Snapshot()) != 0 {
+	if logTask(b).Busy || !b.UIState().Diagnostics.Watching || b.logs.State.Query() != reading.Query || len(b.actions.Snapshot()) != 0 {
 		t.Fatal("independent scene read replayed or lost saved business reading")
 	}
 }

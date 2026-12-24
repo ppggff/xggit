@@ -204,7 +204,7 @@ func TestUIAcceptanceMatrix(t *testing.T) {
 		a, _, _ = operationFixture(t)
 		capture(t, "theme", a, a.themeEditorView, "保存并应用", "取消")
 		a = diagnosticCommandFixture(t)
-		capture(t, "diagnostics", a, a.diagnosticsView, "关闭")
+		capture(t, "diagnostics", a, a.logsView, "关闭")
 		a, s, _ := operationFixture(t)
 		toggleFavoriteForTest(t, a, s, Bookmark{Kind: "branch", Label: "release-next", Target: "refs/heads/release-next"})
 		installOperationsViewFixture(a)

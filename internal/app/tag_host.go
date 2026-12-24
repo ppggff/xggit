@@ -90,7 +90,7 @@ func (a *App) consumeTagReport(frame tagFrame, report pageui.Report) error {
 	return nil
 }
 func (a *App) tagView(c *ui.Context, s *session, p *page) {
-	a.bindDiagnosticServices(c)
+	a.bindClipboard(c)
 	if a.pageUI == nil {
 		a.pageUI = pageui.New()
 	}

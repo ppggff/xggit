@@ -158,7 +158,7 @@ func appUIHostSource(r *Report, rel string, file *ast.File) {
 			if id, ok := sel.X.(*ast.Ident); ok && contexts[id.Name] && !clockRead && !windowZoom && !slices.Contains([]string{"Locale", "Theme", "After", "Services", "SetTheme"}, sel.Sel.Name) {
 				issue("widens native Context contract " + sel.Sel.Name)
 			}
-			scalarDrop := rel == "internal/app/log_projection.go" && nodePublicationText(sel) == "status.Dropped" || rel == "internal/app/log_soak_native.go" && nodePublicationText(sel) == "v.Storage.Dropped"
+			scalarDrop := rel == "internal/feature/logs/view.go" && nodePublicationText(sel) == "store.Dropped" || rel == "internal/app/log_soak_native.go" && nodePublicationText(sel) == "v.Storage.Dropped"
 			systemFocus := rel == "internal/app/external_host.go" && name == "startExternalMonitor" && slices.Contains([]string{"a.win.OnFocus", "a.win.OnBlur", "a.win.OnMinimize"}, nodePublicationText(sel))
 			if !systemFocus && !scalarDrop && slices.Contains([]string{"Access", "CopyData", "DragDataFrom", "OnPaste", "OnTextKey", "HandleInput", "Draw", "DrawOver", "ContextMenu", "OnClick", "OnChange", "OnSubmit", "OnKey", "OnShortcut", "OnTextInput", "OnFocus", "OnBlur", "OnMinimize", "OnMouseDown", "OnMouseUp", "OnDrag", "OnDrop", "Clicked", "DoubleClicked", "Changed", "Chosen", "Submitted", "Pressed", "Released", "Keyed", "Dragged", "Dropped"}, sel.Sel.Name) {
 				issue("registers or consumes native event " + sel.Sel.Name)
@@ -166,7 +166,7 @@ func appUIHostSource(r *Report, rel string, file *ast.File) {
 			if slices.Contains([]string{"Children", "Menu", "Shortcut"}, sel.Sel.Name) && !appHostValueMember(rel, name, nodePublicationText(sel)) {
 				issue("captures native event or unbounded slot " + sel.Sel.Name)
 			}
-			if sel.Sel.Name == "Services" && !(rel == "internal/app/diagnostic_commands.go" && name == "bindDiagnosticServices") {
+			if sel.Sel.Name == "Services" && !(rel == "internal/app/clipboard_commands.go" && name == "bindClipboard") {
 				if id, ok := sel.X.(*ast.Ident); !ok || !aliases[id.Name] {
 					issue("captures native service outside execution binding")
 				}

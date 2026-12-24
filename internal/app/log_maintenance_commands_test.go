@@ -15,6 +15,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/diagnostic"
+	"xggit/internal/feature/logs"
 )
 
 // Test setup explicitly uses the domain lease, never a production clear/reset
@@ -45,7 +46,7 @@ func diagnosticMaintenanceFixture(t *testing.T) (*App, *diagnostic.Store, chan f
 	if _, err := s.Archive(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	a.ownDiagnosticLifetime(s, a.diagnostic.consoleEpoch)
+	watchLogs(t, a, q)
 	return a, s, q, dir
 }
 
@@ -67,19 +68,22 @@ func settleDiagnosticMaintenance(t *testing.T, a *App, q chan func(), request st
 
 func TestDiagnosticMaintenanceAllCommitsRealEffectsAndKeepsOtherState(t *testing.T) {
 	a, s, q, dir := diagnosticMaintenanceFixture(t)
-	a.diagnostic.query, a.diagnostic.source, a.diagnostic.kind = "needle", "全部运行", "Git 调用"
-	a.diagnostic.detailOpen, a.diagnostic.detailLoaded, a.diagnostic.detailWrap = true, true, true
-	a.diagnostic.detailSection, a.diagnostic.repository, a.diagnostic.actionID = "stdout", "repo-old", "old-action"
-	a.diagnostic.operation, a.diagnostic.taskRun, a.diagnostic.taskID = "log", s.Run(), 1
-	a.diagnostic.detailReading = map[string]stdreader.ReadingState{"stdout": {FindOpen: true, Find: "draft"}}
-	detailEpoch := a.diagnostic.detailEpoch
+	setLogs(a, func(v *logs.Saved) {
+		v.DiagnosticSource, v.DiagnosticKind, v.DiagnosticOperation = "全部运行", "Git 调用", "log"
+		v.DiagnosticRepository, v.DiagnosticAction = "repo-old", "old-action"
+		v.Logs.Query, v.Logs.TaskRun, v.Logs.TaskID = "needle", s.Run(), 1
+		v.Logs.DetailOpen, v.Logs.DetailRun, v.Logs.DetailID, v.Logs.Wrap, v.Logs.Section = true, s.Run(), 2, true, "stdout"
+		v.Logs.Reading = map[string]stdreader.ReadingState{"stdout": {FindOpen: true, Find: "draft"}}
+	})
+	watchLogs(t, a, q)
+	detailEpoch := a.logs.Console().Detail.Epoch
 	prefs, _ := json.Marshal(a.prefs)
 	r := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.clean", `{"mode":"all"}`))
-	if r.Status != "accepted" || a.diagnostic.job.Binding != nil {
+	if r.Status != "accepted" || logTask(a).Binding != nil {
 		t.Fatal(r.Status, r.Error)
 	}
 	callback := awaitDiagnosticOwner(t, q)
-	if len(s.Snapshot()) == 0 || !a.diagnostic.detailOpen {
+	if len(s.Snapshot()) == 0 || !a.logs.State.DetailOpen() {
 		t.Fatal("worker applied maintenance before owner admission")
 	}
 	callback()
@@ -87,7 +91,7 @@ func TestDiagnosticMaintenanceAllCommitsRealEffectsAndKeepsOtherState(t *testing
 		t.Fatal("actual commit not published before required read")
 	}
 	got := settleDiagnosticMaintenance(t, a, q, r.RequestID)
-	result, ok := got.Data.(diagnosticMaintenanceResult)
+	result, ok := got.Data.(logs.CleanResult)
 	if !ok || got.Status != "completed" || !result.MemoryCleared || !result.Complete || !result.Refreshed || !result.SnapshotComplete || result.Records != 0 || result.Files == 0 {
 		t.Fatal(got.Status, got.Error, got.Data)
 	}
@@ -96,24 +100,24 @@ func TestDiagnosticMaintenanceAllCommitsRealEffectsAndKeepsOtherState(t *testing
 		t.Fatal("missing actual file/snapshot facts")
 	}
 	for _, fact := range facts {
-		if logMaintenanceFact.In(fact.After).StoreRun != s.Run() || logMaintenanceFact.In(fact.After).BeforeBytes <= 0 || logMaintenanceFact.In(fact.After).AfterBytes != 0 {
+		if logs.CleaningFact.In(fact.After).StoreRun != s.Run() || logs.CleaningFact.In(fact.After).BeforeBytes <= 0 || logs.CleaningFact.In(fact.After).AfterBytes != 0 {
 			t.Fatal("wrong maintenance fact", fact)
 		}
-		if _, err := os.Stat(filepath.Join(dir, logMaintenanceFact.In(fact.After).File)); !os.IsNotExist(err) {
+		if _, err := os.Stat(filepath.Join(dir, logs.CleaningFact.In(fact.After).File)); !os.IsNotExist(err) {
 			t.Fatal("claimed deletion did not occur", err)
 		}
 	}
-	if a.diagnostic.query != "needle" || a.diagnostic.source != "全部运行" || a.diagnostic.kind != "Git 调用" || !a.diagnostic.detailWrap || a.diagnostic.detailSection != "stdout" || a.diagnostic.detailOpen || a.diagnostic.detailLoaded || a.diagnostic.detailReading != nil || a.diagnostic.detailEpoch != detailEpoch+1 || a.diagnostic.actionID != "" || a.diagnostic.taskID != 0 || a.diagnostic.repository != "" {
+	if a.logs.State.Query() != "needle" || logState(a).Source != "all" || logState(a).Kind != "git" || !a.logs.Console().Detail.Wrap || a.logs.State.Section() != "stdout" || a.logs.State.DetailOpen() || a.logs.Console().Detail.Loaded || len(a.logs.Save().Logs.Reading) != 0 || a.logs.Console().Detail.Epoch != detailEpoch+1 || a.logs.Console().Action != "" || a.logs.Console().Task != "" || a.logs.Console().Repository != "" {
 		t.Fatal("clear lost preferences or retained stale detail/association")
 	}
 	after, _ := json.Marshal(a.prefs)
-	if !bytes.Equal(prefs, after) || len(a.actions.Snapshot()) == 0 || auxiliaryOf(a.commands.executions[r.RequestID]).logMaintenance != nil {
-		t.Fatal("maintenance changed settings/history or retained authority")
+	if !bytes.Equal(prefs, after) || len(a.actions.Snapshot()) == 0 {
+		t.Fatal("maintenance changed settings/history")
 	}
-	logMaintenanceFact.In(*got.Target).StoreRun = "mutated"
-	logMaintenanceFact.In(facts[0].After).File = "mutated"
+	logs.CleaningFact.In(*got.Target).StoreRun = "mutated"
+	logs.CleaningFact.In(facts[0].After).File = "mutated"
 	cached := mustUICommandResult(t, a, r.RequestID)
-	if logMaintenanceFact.In(*cached.Target).StoreRun != s.Run() || logMaintenanceFact.In(presentationFacts(cached, "log.file.removed")[0].After).File == "mutated" {
+	if logs.CleaningFact.In(*cached.Target).StoreRun != s.Run() || logs.CleaningFact.In(presentationFacts(cached, "log.file.removed")[0].After).File == "mutated" {
 		t.Fatal("maintenance result aliases writable facts")
 	}
 	_, finish := s.Begin(t.Context(), "", "git", "show")
@@ -145,18 +149,18 @@ func TestDiagnosticMaintenanceExpiredUsesActualRewriteAndNoopHasNoFakeFileFact(t
 	if err := os.WriteFile(path, raw, 0600); err != nil {
 		t.Fatal(err)
 	}
-	a.diagnostic.detailOpen, a.diagnostic.detailLoaded = true, true
-	detail := a.diagnostic.detail
+	diagnosticExecute(t, a, "select", `{"target":"`+s.Run()+`/2"}`)
+	detail := a.logs.Console().Detail.Key
 	for attempt := 0; attempt < 2; attempt++ {
 		r := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.clean", `{"mode":"expired"}`))
 		got := settleDiagnosticMaintenance(t, a, q, r.RequestID)
-		result := got.Data.(diagnosticMaintenanceResult)
-		if got.Status != "completed" || !result.Complete || !result.Refreshed || result.MemoryCleared || len(presentationFacts(got, "log.memory.cleared")) != 0 || a.diagnostic.detail.ID != detail.ID || !a.diagnostic.detailOpen {
+		result := got.Data.(logs.CleanResult)
+		if got.Status != "completed" || !result.Complete || !result.Refreshed || result.MemoryCleared || len(presentationFacts(got, "log.memory.cleared")) != 0 || a.logs.Console().Detail.Key != detail || !a.logs.State.DetailOpen() {
 			t.Fatal(got.Status, got.Error, got.Data)
 		}
 		facts := presentationFacts(got, "log.file.rewritten")
 		if attempt == 0 {
-			if len(facts) != 1 || logMaintenanceFact.In(facts[0].After).File != "read-1.jsonl" || logMaintenanceFact.In(facts[0].After).BeforeBytes != int64(len(raw)) || logMaintenanceFact.In(facts[0].After).AfterBytes != int64(len(recentRaw)+1) {
+			if len(facts) != 1 || logs.CleaningFact.In(facts[0].After).File != "read-1.jsonl" || logs.CleaningFact.In(facts[0].After).BeforeBytes != int64(len(raw)) || logs.CleaningFact.In(facts[0].After).AfterBytes != int64(len(recentRaw)+1) {
 				t.Fatal("rewrite did not describe actual bytes", facts)
 			}
 		} else if result.Files != 0 || len(facts) != 0 || len(presentationFacts(got, "log.file.removed")) != 0 {
@@ -191,9 +195,9 @@ func TestDiagnosticMaintenancePartialCommitKeepsActualPrefix(t *testing.T) {
 	}
 	commit()
 	got := settleDiagnosticMaintenance(t, a, q, r.RequestID)
-	result := got.Data.(diagnosticMaintenanceResult)
+	result := got.Data.(logs.CleanResult)
 	files := presentationFacts(got, "log.file.removed")
-	if got.Status != "failed" || got.Error.Code != "log_maintenance_failed" || result.Complete || !result.MemoryCleared || result.Files != 1 || len(files) != 1 || logMaintenanceFact.In(files[0].After).File != "read-2.jsonl" || len(presentationFacts(got, "log.memory.cleared")) != 1 || !result.Refreshed || result.SnapshotComplete || a.diagnostic.failure != "clear-failed" || len(s.Snapshot()) != 0 {
+	if got.Status != "failed" || got.Error.Code != "log_maintenance_failed" || result.Complete || !result.MemoryCleared || result.Files != 1 || len(files) != 1 || logs.CleaningFact.In(files[0].After).File != "read-2.jsonl" || len(presentationFacts(got, "log.memory.cleared")) != 1 || !result.Refreshed || result.SnapshotComplete || logState(a).Error != "clear-failed" || len(s.Snapshot()) != 0 {
 		t.Fatal("partial maintenance reported false success or lost prefix", got.Status, got.Error, result)
 	}
 	if _, err := os.Stat(first); !os.IsNotExist(err) {
@@ -238,7 +242,7 @@ func TestDiagnosticMaintenancePreparedCancellationAndChangedTargetsNeverCommit(t
 			case "close":
 				diagnosticExecute(t, a, "close", `{}`)
 			case "console":
-				a.diagnostic.consoleEpoch++
+				replaceLogConsole(t, a)
 			case "policy":
 				cfg := s.Config()
 				cfg.Level = "warn"
@@ -255,8 +259,8 @@ func TestDiagnosticMaintenancePreparedCancellationAndChangedTargetsNeverCommit(t
 			}
 			late()
 			got := mustUICommandResult(t, a, r.RequestID)
-			if got.Status != "canceled" || len(presentationFacts(got, "log.memory.cleared")) != 0 || len(presentationFacts(got, "log.file.removed")) != 0 || auxiliaryOf(a.commands.executions[r.RequestID]).logMaintenance != nil {
-				t.Fatal("stale preparation committed or retained lease", got.Status, got.Error)
+			if got.Status != "canceled" || len(presentationFacts(got, "log.memory.cleared")) != 0 || len(presentationFacts(got, "log.file.removed")) != 0 {
+				t.Fatal("stale preparation committed", got.Status, got.Error)
 			}
 			after, err := os.ReadFile(retained)
 			if err != nil || !bytes.Equal(before, after) {
@@ -303,12 +307,12 @@ func TestDiagnosticMaintenanceReadReplacementKeepsCommittedPrefix(t *testing.T) 
 				}
 				s.StartDisk(t.TempDir())
 			case "console":
-				a.diagnostic.consoleEpoch++
+				replaceLogConsole(t, a)
 			}
-			before := a.diagnosticSnapshotFact("replacement")
+			before := logState(a).Snapshot
 			late()
 			got := mustUICommandResult(t, a, r.RequestID)
-			if got.Status != "canceled" || len(presentationFacts(got, "log.memory.cleared")) != 1 || len(presentationFacts(got, "log.file.removed")) == 0 || len(presentationFacts(got, "log.snapshot.loaded")) != 0 || before != a.diagnosticSnapshotFact("replacement") {
+			if got.Status != "canceled" || len(presentationFacts(got, "log.memory.cleared")) != 1 || len(presentationFacts(got, "log.file.removed")) == 0 || len(presentationFacts(got, "log.snapshot.loaded")) != 0 || before != logState(a).Snapshot {
 				t.Fatal("late read lost original effects or installed replacement", got.Status, got.Error)
 			}
 		})
@@ -320,24 +324,20 @@ func TestDiagnosticMaintenanceCancellationAfterCommitKeepsFactsAndRejectsLateRea
 	r := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.clean", `{"mode":"all"}`))
 	awaitDiagnosticOwner(t, q)()
 	late := awaitDiagnosticOwner(t, q)
-	before := a.diagnosticSnapshotFact("before-cancel")
+	before := logState(a).Snapshot
 	diagnosticExecute(t, a, "cancel", `{"target":"read"}`)
 	_, finish := s.Begin(t.Context(), "", "git", "show")
 	finish("ok", 0)
 	late()
 	got := mustUICommandResult(t, a, r.RequestID)
-	if got.Status != "canceled" || len(presentationFacts(got, "log.memory.cleared")) != 1 || len(presentationFacts(got, "log.file.removed")) == 0 || len(presentationFacts(got, "log.snapshot.loaded")) != 0 || !reflect.DeepEqual(before, a.diagnosticSnapshotFact("before-cancel")) || len(s.Snapshot()) != 1 {
+	if got.Status != "canceled" || len(presentationFacts(got, "log.memory.cleared")) != 1 || len(presentationFacts(got, "log.file.removed")) == 0 || len(presentationFacts(got, "log.snapshot.loaded")) != 0 || !reflect.DeepEqual(before, logState(a).Snapshot) || len(s.Snapshot()) != 1 {
 		t.Fatal("cancel lost completed maintenance or applied its late snapshot", got.Status, got.Error)
 	}
 }
 
-func TestDiagnosticMaintenanceMissingContractAndStaleProjectionFail(t *testing.T) {
+func TestDiagnosticMaintenanceStaleProjectionFails(t *testing.T) {
 	a, _, _, _ := diagnosticMaintenanceFixture(t)
-	if err := a.applyAuxiliary(&cmdexec.Execution{Result: cmdexec.Result{CommandID: "diagnostics.clean"}}); err == nil {
-		t.Fatal("missing formal maintenance accepted")
-	}
-
-	if got := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.clean", `{"mode":"all","projectionToken":"old-console"}`)); got.Status != "rejected" || a.diagnostic.job.Busy {
+	if got := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.clean", `{"mode":"all","projectionToken":"old-console"}`)); got.Status != "rejected" || logTask(a).Busy {
 		t.Fatal("stale console admitted IO")
 	}
 }

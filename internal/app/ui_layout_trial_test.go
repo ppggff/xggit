@@ -207,7 +207,7 @@ func TestLayoutPassImageResetAndCurrentSection(t *testing.T) {
 		t.Fatal(p.zoom, tt.Texts())
 	}
 	b, _ := logDetailTester(t)
-	log := ui.NewTester(b.diagnosticDetailView, 810, 540)
+	log := ui.NewTester(b.logRecordView, 810, 540)
 	settleKeyboard(log)
 	if err := log.Click("stderr"); err != nil {
 		t.Fatal(err)

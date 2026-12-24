@@ -12,31 +12,12 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 
 	"github.com/egoist/mygo"
 )
-
-type exportSummary struct {
-	StoreRun     string          `json:"storeRun,omitempty"`
-	CutID        uint64          `json:"cutId,omitempty"`
-	Captured     string          `json:"captured,omitempty"`
-	Kind         string          `json:"kind"`
-	Mode         string          `json:"mode"`
-	Format       string          `json:"format"`
-	Source       cmdkernel.Owner `json:"source"`
-	QueryKey     string          `json:"queryKey,omitempty"`
-	SelectionKey string          `json:"selectionKey,omitempty"`
-	Revision     string          `json:"revision,omitempty"`
-	CountPending bool            `json:"countPending,omitempty"`
-	Count        int             `json:"count"`
-	Destination  string          `json:"destination,omitempty"`
-	Bytes        int64           `json:"bytes"`
-	Key          string          `json:"key,omitempty"`
-}
-
-var exportFact = cmdkernel.NewFact[exportSummary](220, "export")
 
 type fileExportIntent struct {
 	owner          *session
@@ -54,12 +35,9 @@ type fileExportIntent struct {
 func exportOf(e *cmdexec.Execution) *fileExportIntent { return cmdexec.ValueOf[fileExportIntent](e) }
 
 func fileExportCommand(id string) bool {
-	return id == "results.export" || id == "artifact.export" || id == "theme.export" || id == "diagnostics.export"
+	return id == "results.export" || id == "artifact.export" || id == "theme.export"
 }
 func (a *App) resolveFileExport(id string, args cmdexec.Args) (*fileExportIntent, error) {
-	if id == "diagnostics.export" {
-		return a.resolveDiagnosticExport(args)
-	}
 	if id == "theme.export" {
 		return a.resolveThemeExport(args)
 	}
@@ -77,8 +55,8 @@ func (a *App) resolveFileExport(id string, args cmdexec.Args) (*fileExportIntent
 		return nil, fmt.Errorf("请等待页面恢复完成")
 	}
 	v := &fileExportIntent{owner: s, generation: a.exportJob.Seq + 1, location: p.repo.Location(), handoff: &exportHandoff{}}
-	meta := &exportSummary{Kind: string(p.kind), Mode: args.Mode, Format: args.Format, Source: a.historyOwner(s, p)}
-	exportFact.Set(&v.target, meta) // The export is application-owned; its frozen source may close.
+	meta := &feature.ExportSummary{Kind: string(p.kind), Mode: args.Mode, Format: args.Format, Source: a.historyOwner(s, p)}
+	feature.ExportFact.Set(&v.target, meta) // The export is application-owned; its frozen source may close.
 	if id == "artifact.export" {
 		if p.kind != pagekind.Artifact || p.fileJob.Busy || !p.hasSource() {
 			return nil, fmt.Errorf("Diff/Patch 尚未读取")
@@ -263,9 +241,6 @@ func (a *App) applyFileExport(e *cmdexec.Execution) error {
 	} else {
 		a.taskNamed(&a.exportJob, v.location, "export-file", work)
 	}
-	if e.Result.CommandID == "diagnostics.export" {
-		a.diagnostic.exportGeneration = a.exportJob.Seq
-	}
 	return nil
 }
 func (a *App) commitFileExport(e *cmdexec.Execution) {
@@ -289,13 +264,13 @@ func (a *App) commitFileExport(e *cmdexec.Execution) {
 	}
 	before := v.target.Clone()
 	after := before.Clone()
-	exportFact.In(after).Destination = p.destination
-	exportFact.In(after).Bytes = p.bytes
+	feature.ExportFact.In(after).Destination = p.destination
+	feature.ExportFact.In(after).Bytes = p.bytes
 	if v.resolvedCount != nil {
-		exportFact.In(after).Count = int(v.resolvedCount.Load())
-		exportFact.In(after).CountPending = false
+		feature.ExportFact.In(after).Count = int(v.resolvedCount.Load())
+		feature.ExportFact.In(after).CountPending = false
 	}
-	exportFact.In(after).Key = p.key
+	feature.ExportFact.In(after).Key = p.key
 	err := a.commands.activeTask.Kernel.Commit(live, []cmdkernel.Effect{{Kind: "file.exported", Before: before, After: after}}, func() cmdkernel.StateToken {
 		a.exportNotice = p.destination
 		a.notices.observeExport(p.destination, time.Now())

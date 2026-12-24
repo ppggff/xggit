@@ -7,21 +7,23 @@ import (
 	"testing"
 	"time"
 	"xggit/internal/diagnostic"
+	"xggit/internal/feature/logs"
 	"xggit/internal/gitread"
 	"xggit/internal/previewexec"
 )
 
 func TestDiagnosticReportAndFailureFilter(t *testing.T) {
 	a := &App{prefs: defaults()}
-	a.diagnostic.entries = []gitread.Diagnostic{{Operation: "log", Result: "ok"}, {Operation: "cat-file", Result: "object-unavailable"}, {Operation: "config", Result: "exit", ExitCode: 1}, {Operation: "log", Result: "timeout"}}
-	a.diagnostic.filter = "仅异常"
-	a.diagnostic.captured = time.Now()
-	report := a.diagnosticReport()
+	setLogs(a, func(v *logs.Saved) {
+		v.Diagnostics, v.DiagnosticFilter, v.DiagnosticSource = true, "仅异常", "全部运行"
+	})
+	showLogs(a, []gitread.Diagnostic{{ID: 1, Operation: "log", Result: "ok"}, {ID: 2, Operation: "cat-file", Result: "object-unavailable"}, {ID: 3, Operation: "config", Result: "exit", ExitCode: 1}, {ID: 4, Operation: "log", Result: "timeout"}}...)
+	report := logReport(t, a)
 	if !strings.Contains(report, "object-unavailable") || !strings.Contains(report, "timeout") || strings.Contains(report, "config ") || strings.Contains(report, " ok") {
 		t.Fatal(report)
 	}
-	a.diagnostic.filter = "全部"
-	if !strings.Contains(a.diagnosticReport(), "exit (1)") {
+	setLogs(a, func(v *logs.Saved) { v.DiagnosticFilter = "全部" })
+	if !strings.Contains(logReport(t, a), "exit (1)") {
 		t.Fatal("lost expected exit information")
 	}
 }
@@ -29,71 +31,18 @@ func TestDiagnosticsConsoleFitsAndCloses(t *testing.T) {
 	for _, locale := range []string{"zh-Hans", "en"} {
 		for _, height := range []int{360, 650} {
 			a := &App{prefs: defaults()}
-			a.diagnostic.open = true
-			tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(appTheme("")); a.diagnosticsView(c) }, 757, height)
+			setLogs(a, func(v *logs.Saved) { v.Diagnostics = true })
+			tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(appTheme("")); a.logsView(c) }, 757, height)
 			tt.SetLocale(locale)
 			label := localize(locale, "关闭")
 			r, ok := tt.Find(label)
 			if !ok || r.Y+r.H > float32(height) || r.X+r.W > 757 {
 				t.Fatal(locale, height, r, ok)
 			}
-			if err := tt.Click(label); err != nil || a.diagnostic.open {
+			if err := tt.Click(label); err != nil || a.logs.State.Open() {
 				t.Fatal(err, "did not close")
 			}
 		}
-	}
-}
-
-func TestDiagnosticRunRepositoryAndTaskFilters(t *testing.T) {
-	a := &App{prefs: defaults()}
-	now := time.Now()
-	run := diagnostic.Default.Run()
-	a.diagnostic.entries = []diagnostic.Entry{
-		{ID: 1, Run: "old", Started: now.Add(-time.Hour), Kind: "app", Operation: "load-history", Repository: "repo-1", Result: "running"},
-		{ID: 1, Run: run, Started: now, Kind: "app", Operation: "load-history", Repository: "repo-2", Result: "running"},
-		{ID: 2, Parent: 1, Run: run, Started: now, Kind: "git", Operation: "log", Repository: "repo-2", Result: "ok"},
-		{ID: 3, Run: run, Started: now, Kind: "app", Operation: "load-file", Repository: "repo-2", Result: "error"},
-	}
-	a.diagnostic.entries = diagnostic.MergeEntries(a.diagnostic.entries, nil, run)
-	a.diagnostic.source = "上次运行"
-	if got := a.filteredDiagnostics(); len(got) != 1 || got[0].Result != "interrupted" {
-		t.Fatal(got)
-	}
-	a.diagnostic.source = "本次运行"
-	a.diagnostic.operation = "load-history"
-	if got := a.filteredDiagnostics(); len(got) != 2 || got[1].Operation != "log" {
-		t.Fatal(got)
-	}
-	a.diagnostic.kind = "Git 调用"
-	a.diagnostic.repository = "repo-2 @" + shortRun(run)
-	if got := a.filteredDiagnostics(); len(got) != 1 || got[0].Parent != 1 {
-		t.Fatal(got)
-	}
-	a.diagnostic.filter = "正在运行"
-	if len(a.filteredDiagnostics()) != 0 {
-		t.Fatal("completed Git call shown as running")
-	}
-}
-
-func TestDiagnosticsFilterBeforeDisplayCap(t *testing.T) {
-	a := &App{prefs: defaults()}
-	now := time.Now()
-	run := diagnostic.Default.Run()
-	a.diagnostic.entries = []diagnostic.Entry{{ID: 1, Run: "older", Started: now.Add(-time.Hour), Kind: "app", Operation: "load-file", Repository: "repo-1", Result: "ok"}, {ID: 1, Run: run, Started: now, Kind: "app", Operation: "load-history", Repository: "repo-2", Result: "running"}}
-	for i := 2; i < diagnostic.ArchiveCapacity+10; i++ {
-		a.diagnostic.entries = append(a.diagnostic.entries, diagnostic.Entry{ID: uint64(i), Run: run, Started: now, Kind: "git", Operation: "log", Repository: "repo-2", Result: "ok", Parent: 1})
-	}
-	if merged := diagnostic.MergeEntries(a.diagnostic.entries, nil, run); len(merged) != len(a.diagnostic.entries) {
-		t.Fatal("full export source clipped to display cap")
-	}
-	a.diagnostic.source = "上次运行"
-	if got := a.filteredDiagnostics(); len(got) != 1 || got[0].Run != "older" {
-		t.Fatal("old run hidden by current traffic")
-	}
-	a.diagnostic.source = "本次运行"
-	a.diagnostic.filter = "正在运行"
-	if got := a.filteredDiagnostics(); len(got) != 1 || got[0].ID != 1 {
-		t.Fatal("active task hidden by current traffic")
 	}
 }
 
@@ -131,15 +80,15 @@ func TestDetailedSettingsAreDraftedPersistedAndKeptSeparate(t *testing.T) {
 }
 func TestCommandDetailsModalAndExportPreserveBinary(t *testing.T) {
 	a := &App{prefs: defaults()}
-	a.diagnostic.open = true
-	a.diagnostic.detailOpen = true
-	a.diagnostic.detail = diagnostic.Entry{ID: 1, Kind: "git", Operation: "show", Result: "ok", Detail: &diagnostic.Detail{Executable: "git", Args: []string{"show", "path with ' quote"}, Stdout: []byte{0, 255, 10}, OutputBytes: 3}}
-	text := diagnosticDetailText(a.diagnostic.detail)
-	if !strings.Contains(text, "[base64]") || !strings.Contains(diagnostic.ExportText([]diagnostic.Entry{a.diagnostic.detail}, time.Now()), "AP8K") {
+	setLogs(a, func(v *logs.Saved) { v.Diagnostics = true })
+	e := diagnostic.Entry{ID: 1, Run: "r", Kind: "git", Operation: "show", Result: "ok", Detail: &diagnostic.Detail{Executable: "git", Args: []string{"show", "path with ' quote"}, Stdout: []byte{0, 255, 10}, OutputBytes: 3}}
+	showLogRecord(a, e, "stdout")
+	text := logText(t, a)
+	if !strings.Contains(text, "[base64]") || !strings.Contains(diagnostic.ExportText([]diagnostic.Entry{e}, time.Now()), "AP8K") {
 		t.Fatal(text)
 	}
-	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(appTheme("")); a.diagnosticsView(c) }, 757, 480)
-	if err := tt.Click("关闭命令详情"); err != nil || a.diagnostic.detailOpen {
+	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(appTheme("")); a.logsView(c) }, 757, 480)
+	if err := tt.Click("关闭命令详情"); err != nil || a.logs.State.DetailOpen() {
 		t.Fatal(err)
 	}
 }

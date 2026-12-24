@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 	"xggit/internal/diagnostic"
+	"xggit/internal/feature/logs"
 )
 
 // Opt-in maximum-retention measurement, never the daily store. The two cases
@@ -120,6 +121,8 @@ func TestDiagnosticMaximumArchiveMeasurement(t *testing.T) {
 				t.Logf("phase=%s elapsed=%s alloc=%d peak_heap_sampled=%d heap_live=%d records=%d disk=%d", name, elapsed, after.TotalAlloc-before.TotalAlloc, max(peak.Load(), after.HeapAlloc), live.HeapAlloc, expected, diskBytes)
 			}
 			a := &App{prefs: defaults()}
+			setLogs(a, func(v *logs.Saved) { v.DiagnosticSource = "全部运行" })
+			var shown []diagnostic.Entry
 			measure("open-and-archive", func() {
 				s.StartDisk(dir)
 				ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -131,31 +134,31 @@ func TestDiagnosticMaximumArchiveMeasurement(t *testing.T) {
 				if len(entries) != expected {
 					t.Fatal(len(entries), expected)
 				}
-				a.diagnostic.archived = entries
-				a.diagnostic.entries = diagnostic.MergeEntries(entries, nil, s.Run())
+				a.logs.Adopt(logs.NewSnapshot(s.Run(), entries, nil))
+				shown = diagnostic.MergeEntries(entries, nil, s.Run())
 			})
 			var legacyRows []diagnostic.Entry
 			measure("legacy-default-filter", func() {
-				for _, e := range a.diagnostic.entries {
+				for _, e := range shown {
 					legacyRows = append(legacyRows, e)
 				}
 				if len(legacyRows) > diagnostic.ArchiveCapacity {
 					legacyRows = legacyRows[len(legacyRows)-diagnostic.ArchiveCapacity:]
 				}
-				if len(diagnosticTree(legacyRows)) != 2000 {
+				if len(legacyRows) != 2000 {
 					t.Fatal("reference display cap")
 				}
 			})
 			runtime.KeepAlive(legacyRows)
 			legacyRows = nil
 			measure("default-filter", func() {
-				if len(a.diagnosticRows()) != 2000 {
+				if logState(a).Visible != 2000 {
 					t.Fatal("display cap")
 				}
 			})
 			measure("rare-query", func() {
-				a.diagnostic.query = "no-such-fixture"
-				if len(a.diagnosticRows()) != 0 {
+				setLogs(a, func(v *logs.Saved) { v.Logs.Query = "no-such-fixture" })
+				if logState(a).Visible != 0 {
 					t.Fatal("unexpected result")
 				}
 			})

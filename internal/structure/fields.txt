@@ -68,7 +68,7 @@ App.messageX detail runtime Panels.MessageX 1
 App.messageY detail runtime Panels.MessageY 1
 App.messageCommit detail state Panels.MessageCommit 1
 App.messageOpen detail state Panels.Message 2
-App.exportJob export runtime - 7
+App.exportJob export runtime - 5
 App.exportNotice export state - 1
 App.externalWindow external runtime - 0
 App.externalWatch external runtime - 0
@@ -82,14 +82,15 @@ App.historyReportKey history runtime - 0
 App.historyUI history runtime - 0
 App.historyWake history runtime - 0
 App.bindingFactory kernel runtime - 0
-App.commands kernel runtime Panels.Commands,Panels.CommandDefinitions,Panels.CommandSequences,Panels.CommandLibrary 108
+App.commands kernel runtime Panels.Commands,Panels.CommandDefinitions,Panels.CommandSequences,Panels.CommandLibrary 107
 App.taskBinding kernel runtime - 8
 App.taskExecutor kernel runtime - 8
 App.taskSourceID kernel runtime - 8
 App.keyboardUI keyboard runtime - 0
 App.keyboard keyboard state - 6
-App.logUI logs runtime - 0
-App.diagnostic logs state Panels.Logs,Panels.Diagnostics,Panels.DiagnosticX,Panels.DiagnosticY,Panels.DiagnosticFilter,Panels.DiagnosticSource,Panels.DiagnosticRepository,Panels.DiagnosticKind,Panels.DiagnosticOperation,Panels.DiagnosticAction 31
+App.logs logs runtime Panels.Logs,Panels.Diagnostics,Panels.DiagnosticX,Panels.DiagnosticY,Panels.DiagnosticFilter,Panels.DiagnosticSource,Panels.DiagnosticRepository,Panels.DiagnosticKind,Panels.DiagnosticOperation,Panels.DiagnosticAction 1
+App.logsUI logs runtime - 0
+App.clipboard text runtime - 0
 App.navigationFilePickerScene navigator runtime - 1
 App.navigationNavigatorScene navigator runtime - 0
 App.navigationUI navigator runtime - 1

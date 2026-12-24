@@ -92,11 +92,8 @@ func (a *App) typedTaskGuard(e *cmdexec.Execution, j *cmdexec.Slot, generation u
 		return a.themeImportGuard(themeImportOf(e))
 	}
 	if auxiliaryOf(e) != nil {
-		if v := auxiliaryOf(e).logMaintenance; v != nil {
-			return a.diagnosticMaintenanceTaskGuard(v, j, generation)
-		}
-		if v := auxiliaryOf(e).logRead; v != nil {
-			return a.diagnosticReadTaskGuard(v, j, generation)
+		if step := auxiliaryOf(e).step; step != nil && step.guard != nil {
+			return step.guard(generation)
 		}
 		return cmdkernel.Guard{Requests: []cmdkernel.RequestFence{{Lane: "auxiliary-job", Generation: generation}}}
 	}

@@ -100,7 +100,7 @@ func (a *App) blameView(c *ui.Context, s *session, p *page) {
 	if s == nil || p == nil {
 		return
 	}
-	a.bindDiagnosticServices(c)
+	a.bindClipboard(c)
 	f := a.projectBlame(c, s, p)
 	if a.blameUI == nil {
 		a.blameUI = blameui.New()

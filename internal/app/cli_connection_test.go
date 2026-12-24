@@ -78,7 +78,7 @@ func TestCLIConnectionScopesAuthorsAndSharing(t *testing.T) {
 	for id := range a.collaboration.store.Snapshot().Todos {
 		collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "select", Target: id})
 	}
-	tester := ui.NewTester(func(c *ui.Context) { a.bindDiagnosticServices(c); ui.Text(c, "clipboard") }, 320, 160)
+	tester := ui.NewTester(func(c *ui.Context) { a.bindClipboard(c); ui.Text(c, "clipboard") }, 320, 160)
 	copyRun(t, a, cmdexec.Args{Kind: "cli-connection"})
 	shared := tester.Clipboard()
 	if !strings.Contains(shared, "xggitctl'") || !strings.Contains(shared, " status") || !strings.Contains(shared, "xggit://") || !strings.Contains(shared, "/collab/todo/") || !strings.Contains(shared, "instance="+instance) || !strings.Contains(shared, "space="+space) ||

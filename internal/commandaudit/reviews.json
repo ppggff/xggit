@@ -183,8 +183,8 @@
     },
     "internal/app/clipboard_commands.go:*App.writeClipboardIntent": {
       "kind": "execution",
-      "digest": "94d4eccefa1f7709244b8e0bbb453fdf804c6d86a40d384db6b34c22c155d1e0",
-      "reason": "同步和补读路径共用原页面守卫，实际写入与反馈在同一提交回调中完成。 2026-12-24：逐项核对：剪贴板改用按类型的取值函数读取，条件、写入和先后不变。"
+      "digest": "b60385ce285e9c083537379fd6c94e04fb08185995961c1d3b8580e6e92b12aa",
+      "reason": "同步和补读路径共用原页面守卫，实际写入与反馈在同一提交回调中完成。 2026-12-24：逐项核对：剪贴板改用按类型的取值函数读取，条件、写入和先后不变。 Writes through the bound clipboard inside the commit."
     },
     "internal/app/comparison_endpoints.go:readComparisonCommitPair": {
       "kind": "execution",
@@ -557,9 +557,9 @@
       "reason": "统一管理对话框：Dismisses both open sections through existing formal close commands and stops on failure."
     },
     "internal/app/app.go:Run": {
-      "digest": "8f748ef685d04952b571f702a95cad9edd7014f8631352722df7e3bbdda5faaf",
+      "digest": "f2641f42cac4b3ef8cc57e36308d2d63601b3be226fb622274b97cf9c70aa776",
       "kind": "lifecycle",
-      "reason": "Todo/comment phase A: Open/close isolated collaboration store with application lifetime; prevent normal close while failed-save draft candidates remain. 按导航顺序只读枚举仓库和页面，任务仍归原实例。 应用退出时取消页面所属的行数统计。 窗口启动后启动独立的自动检查定时器，关闭窗口时停止旧计时器。恢复面板仍只安装保存状态。 启动时读取正在运行的应用包发布说明，安装原生关于菜单和系统链接服务。 关闭窗口时取消当前比较历史只读任务，发布仍校验已打开页面和比较目标。 挂载带固定缩放命令的原生视图菜单，现有窗口与工作区启动顺序保持。 将原系统浏览器服务安装到应用，供关于和 SSH 说明共用。启动或恢复时不发起交接。 关闭时撤销定位定时器，已入队回调按原身份丢弃。 窗口关闭时停止头像读取，不改变退出保存的顺序。 发布说明改为启动时建立 about.State，读取位置和次数不变。 Startup and closing call the engine of the updates and the controller of the restart at the same points and in the same order: checks start after the panels are restored, a running installation keeps the window open, the restart goes on before commands are canceled, and the workspace is handed over before the manager closes."
+      "reason": "Todo/comment phase A: Open/close isolated collaboration store with application lifetime; prevent normal close while failed-save draft candidates remain. 按导航顺序只读枚举仓库和页面，任务仍归原实例。 应用退出时取消页面所属的行数统计。 窗口启动后启动独立的自动检查定时器，关闭窗口时停止旧计时器。恢复面板仍只安装保存状态。 启动时读取正在运行的应用包发布说明，安装原生关于菜单和系统链接服务。 关闭窗口时取消当前比较历史只读任务，发布仍校验已打开页面和比较目标。 挂载带固定缩放命令的原生视图菜单，现有窗口与工作区启动顺序保持。 将原系统浏览器服务安装到应用，供关于和 SSH 说明共用。启动或恢复时不发起交接。 关闭时撤销定位定时器，已入队回调按原身份丢弃。 窗口关闭时停止头像读取，不改变退出保存的顺序。 发布说明改为启动时建立 about.State，读取位置和次数不变。 Startup and closing call the engine of the updates and the controller of the restart at the same points and in the same order: checks start after the panels are restored, a running installation keeps the window open, the restart goes on before commands are canceled, and the workspace is handed over before the manager closes. Closing stops both slots and the watch of the console through its engine."
     },
     "internal/app/auxiliary_commands.go:*App.coordinatePanelClose": {
       "digest": "04d05878b492e6096ae5e59ccceaecba309fd36764bc501f8a093724d727b11e",
@@ -567,9 +567,9 @@
       "reason": "H3a：只解析既有panel.close计划并交显式原执行发布；错误结算同一根，不从ambient active借执行。"
     },
     "internal/app/auxiliary_commands.go:auxiliaryCommand": {
-      "digest": "67344fc980f7c657a4e33e2d5a06242d82e4594c8fc577a5d8edc2322617e798",
+      "digest": "65aea6ecddc9801ac84d60ad336786d6fbc84e792769c71984dacfc3dc87084a",
       "kind": "execution",
-      "reason": "D5正式重启：将app.restart关联明确专用计划，旧helper与旧分派已删；集中注册归并仍待F，不因该入口改类宣称整体完成。 2026-11-12：仅移除settings.edit/activity.panel旧辅助分派资格，两者有独立正式typed工厂。 Admits the new notification history intent on the existing auxiliary execution route. 第 5 步：登记标记设置和清除的正式辅助执行。两端共用 clear，状态归当前运行。 登记 about.link 并转入原辅助执行，其中 app.about 由受限面板打开域登记。 将 repo.ssh.help 加入正式辅助命令分派。 登记 repo.browse 的原辅助执行路线。 通用辅助路由不再接受 repo.browse，命令由唯一的专用声明接纳。 将 automation.report 列入既有辅助路线，未添加对外执行入口。 about.link 不再属于辅助路线，由功能登记接纳。 Checking, installing, revealing and restarting left the auxiliary commands with their contracts, releases and branches. They are prepared, applied and released by their features. Closing the update window replaces its state as a whole."
+      "reason": "D5正式重启：将app.restart关联明确专用计划，旧helper与旧分派已删；集中注册归并仍待F，不因该入口改类宣称整体完成。 2026-11-12：仅移除settings.edit/activity.panel旧辅助分派资格，两者有独立正式typed工厂。 Admits the new notification history intent on the existing auxiliary execution route. 第 5 步：登记标记设置和清除的正式辅助执行。两端共用 clear，状态归当前运行。 登记 about.link 并转入原辅助执行，其中 app.about 由受限面板打开域登记。 将 repo.ssh.help 加入正式辅助命令分派。 登记 repo.browse 的原辅助执行路线。 通用辅助路由不再接受 repo.browse，命令由唯一的专用声明接纳。 将 automation.report 列入既有辅助路线，未添加对外执行入口。 about.link 不再属于辅助路线，由功能登记接纳。 Checking, installing, revealing and restarting left the auxiliary commands with their contracts, releases and branches. They are prepared, applied and released by their features. Closing the update window replaces its state as a whole. The log commands left for the feature."
     },
     "internal/app/command_definition_commands.go:definitionCommand": {
       "digest": "bd30217234aa2a567c4ba71198c48c8048184a362f45f77e302f7cad6bcd1da2",
@@ -596,11 +596,6 @@
       "kind": "execution",
       "reason": "G2b2b：现有Kind/target/undo加完整状态/结果合同，均来自声明深脱离值；无按ID推导业务或恢复授权。"
     },
-    "internal/app/diagnostic_commands.go:*App.bindDiagnosticServices": {
-      "digest": "a6268198652aed75b75df73d18441c9a9ac3ce3d798115121e21beeb0007052e",
-      "kind": "component",
-      "reason": "Rendering/theme/geometry or component-local cache/input/list binding; parameterized callbacks are supplied by reviewed callers. This is not proof of arbitrary future helper reachability."
-    },
     "internal/app/diff_options.go:*App.configurePageDiff": {
       "digest": "eb7109d31cb269e9d6dabcf74e2280d03501a004199458ade5c646539abdb380",
       "kind": "execution",
@@ -622,9 +617,9 @@
       "reason": "H17: Assembles the same independent file-body UI as ordinary files; the artifact host no longer renders or owns an editor."
     },
     "internal/app/export_commands.go:fileExportCommand": {
-      "digest": "9495bc941b6b376d854058ed63778a35a4d18060912c81f0dcee5e4a7e118f88",
+      "digest": "b64988f575a763be99f66eb5f3abb728bc99525156644f113e8a550f423f7c81",
       "kind": "execution",
-      "reason": "D3c-transfer: 增加已替换旧链的单一diagnostics.export稳定ID；无通用包装/兜底，新旧链没有并存调用。"
+      "reason": "D3c-transfer: 增加已替换旧链的单一diagnostics.export稳定ID；无通用包装/兜底，新旧链没有并存调用。 diagnostics.export belongs to its feature."
     },
     "internal/app/file_payload_cache.go:*filePayloadCache.snapshot": {
       "digest": "8b17db33fd84c21d32891d2ae0288440504a1b50b3eb349d5ce09639a1c62b17",
@@ -636,15 +631,10 @@
       "kind": "component",
       "reason": "Rendering/theme/geometry or component-local cache/input/list binding; parameterized callbacks are supplied by reviewed callers. This is not proof of arbitrary future helper reachability."
     },
-    "internal/app/log_presentation.go:diagnosticColor": {
-      "digest": "aef7ad96348bfebdbe5f3bab9b01646381290ad4b9085d6bea4d7cd101d22fcd",
-      "kind": "component",
-      "reason": "Rendering/theme/geometry or component-local cache/input/list binding; parameterized callbacks are supplied by reviewed callers. This is not proof of arbitrary future helper reachability."
-    },
     "internal/app/log_soak_native.go:*App.observeLogSoak": {
-      "digest": "8aef77b2becb5bb2689647e679642db6c04c9fc42e55b9f69d057b10f5db7489",
+      "digest": "615706688fa08e09f58c95c99ad0185fa73891a30ba68dcc2520229f805deb90",
       "kind": "lifecycle",
-      "reason": "H26：验收构建也不创建原生widget/绘制闭包；只消费DrawSample值，测量状态只在UI，原隔离正式命令驱动保持。 2026-12-24：诊断任务槽的类型移到 cmdexec，字段改为导出名，读取的内容不变。"
+      "reason": "H26：验收构建也不创建原生widget/绘制闭包；只消费DrawSample值，测量状态只在UI，原隔离正式命令驱动保持。 2026-12-24：诊断任务槽的类型移到 cmdexec，字段改为导出名，读取的内容不变。 Test build only. Reads the console through the engine and acts through public commands."
     },
     "internal/app/log_soak_stub.go:*App.observeLogSoak": {
       "digest": "6cf83b0be3aacaec80d03f9d6e5a571d879bf0a241807701860a7fe301ddae5c",
@@ -773,8 +763,8 @@
     },
     "internal/app/view.go:*App.view": {
       "kind": "command-entry",
-      "digest": "c69b933a3a950aeb3b3f1d838260aeda3eeadb26bd5795c4f1508ccbc41e7b5c",
-      "reason": "每帧调度当前已安装页的派生读取，工具栏输入、任务控制仍由原宿主发布命令。"
+      "digest": "49d0bad521cf784a7831a79c632d48b1b64c4f8e0869e37b59b70ec669b3f1a7",
+      "reason": "每帧调度当前已安装页的派生读取，工具栏输入、任务控制仍由原宿主发布命令。 Binds the clipboard and draws the logs at the same place."
     },
     "internal/app/view.go:jobErrorFor": {
       "digest": "4bd60a26dee98225e447b6212b55ef7551f091fa3edb4377f33ece8ed3fc22a2",
@@ -797,19 +787,19 @@
       "reason": "对本帧隐藏的 Markdown 释放派生位图，原工作区读姿捕获和检查点仍在 UI 线程。 七个阅读组件经 readingMount 释放本帧未绘制的场景，正文和文件树仅在实际释放时清除附属状态。"
     },
     "internal/app/auxiliary_commands.go:*App.applyAuxiliary": {
-      "digest": "edbe818714d8cf0707c676ecd282e2b74bd65b77de5f358de2c9fb5450b66013",
+      "digest": "a055c1c4377a723f481caa4f4a7859cfce8fa0b0fca5a39f98a37ca950ff1396",
       "kind": "execution",
-      "reason": "H3a：主发布成功后才沿显式原执行关闭命令来源；验证/保存失败保留来源面板，无新关闭根。专属领域处理合同保持。 关于链接仅转入专用执行准备与守卫，浏览器交接在实际收据之前完成。 SSH 说明在原运行执行内转入专用会话守卫和实际浏览器交接。消息摘要沿原辅助命令补读，成功发布后再关闭命令来源。 2026-12-24：逐项核对：辅助面板改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。 about.link 改由自己的功能路线执行，这里的分支删除；其余只改事实类型的名字。 Checking, installing, revealing and restarting left the auxiliary commands with their contracts, releases and branches. They are prepared, applied and released by their features. Closing the update window replaces its state as a whole."
+      "reason": "H3a：主发布成功后才沿显式原执行关闭命令来源；验证/保存失败保留来源面板，无新关闭根。专属领域处理合同保持。 关于链接仅转入专用执行准备与守卫，浏览器交接在实际收据之前完成。 SSH 说明在原运行执行内转入专用会话守卫和实际浏览器交接。消息摘要沿原辅助命令补读，成功发布后再关闭命令来源。 2026-12-24：逐项核对：辅助面板改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。 about.link 改由自己的功能路线执行，这里的分支删除；其余只改事实类型的名字。 Checking, installing, revealing and restarting left the auxiliary commands with their contracts, releases and branches. They are prepared, applied and released by their features. Closing the update window replaces its state as a whole. A step prepared by a feature runs through applyStep. operations.diagnostics is refused without one."
     },
     "internal/app/auxiliary_commands.go:*App.publishAuxiliary": {
-      "digest": "ca2537de26fb32a17384162455b47187ba2dc4a9db09f04aed3f5238e00b97d9",
+      "digest": "68e8e488f25b2adc5f0ffbf932d36dd719b529fb4de50e8c7f0b3f7b5b9659ec",
       "kind": "execution",
-      "reason": "H3a：先校验原执行/内核身份和终态，再验证、保存及唯一kernel commit；删除无执行swap兜底，缺kind/swap明确失败。专属日志/目录仍显式透传原根。 2026-11-12：仅将原commitGuard中的token计算替换为轻量观察，原swap/guard/效果保持。"
+      "reason": "H3a：先校验原执行/内核身份和终态，再验证、保存及唯一kernel commit；删除无执行swap兜底，缺kind/swap明确失败。专属日志/目录仍显式透传原根。 2026-11-12：仅将原commitGuard中的token计算替换为轻量观察，原swap/guard/效果保持。 A step publishes through its feature, for a command that closes the console on the way."
     },
     "internal/app/auxiliary_commands.go:*App.resolveAuxiliary": {
-      "digest": "4e9e231451877154ad77f913f4a8ec79e8fceb59a9359c58912d136381dca049",
+      "digest": "ee4f6dd10ea80c99ebb3b453ecff41bdf06bd577ee99718934684a36476a1abf",
       "kind": "execution",
-      "reason": "通知关闭必须带原身份。沿现有面板关闭的准备及实际收据提交，只隐藏对应消息。历史、故障和任务均保留。旧导出关闭目标保持。 2026-11-12：删除设置草稿及活动面板旧分支，其余解析、目标校验和发布保持。 F1 2026-11-14: Bind command-form page incarnation only after explicit form selection or target edit; existing formal form publication remains owner. Resolves history intent as application-owned, and records an exported notice as read on its targeted dismissal. 第 5 步：AI 标记仅从已鉴权的运行时计划设置，本地清除解析原页、组和修订。沿用 auxiliary 发布，不恢复临时组。 关于关闭沿原面板发布并更新代次，有令牌时校验当前打开实例；固定外部链接转入专用准备。 SSH 说明在现有关闭检查后捕获打开中的 SSH 面板实例，不读取连接凭据。 将浏览交给专用准备器，捕获原会话和目标。 移出 repo.browse 的参数分派，原有辅助面板和命令的验证与提交保持原路径。 快速跳转只在原 panel.close 提交成功时解绑仓库。候选激活仍随原执行协调关闭，已有查询和选择保留。 automation.report 限定在当前连接设置会话，预览只记姿态，清空需已展开，原执行不保存报告正文。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。 删除 about.link 分支；关闭关于面板改为换上 WithOpen(false) 的新值，会话和清除失败提示不变；其余只改名。 Checking, installing, revealing and restarting left the auxiliary commands with their contracts, releases and branches. They are prepared, applied and released by their features. Closing the update window replaces its state as a whole."
+      "reason": "通知关闭必须带原身份。沿现有面板关闭的准备及实际收据提交，只隐藏对应消息。历史、故障和任务均保留。旧导出关闭目标保持。 2026-11-12：删除设置草稿及活动面板旧分支，其余解析、目标校验和发布保持。 F1 2026-11-14: Bind command-form page incarnation only after explicit form selection or target edit; existing formal form publication remains owner. Resolves history intent as application-owned, and records an exported notice as read on its targeted dismissal. 第 5 步：AI 标记仅从已鉴权的运行时计划设置，本地清除解析原页、组和修订。沿用 auxiliary 发布，不恢复临时组。 关于关闭沿原面板发布并更新代次，有令牌时校验当前打开实例；固定外部链接转入专用准备。 SSH 说明在现有关闭检查后捕获打开中的 SSH 面板实例，不读取连接凭据。 将浏览交给专用准备器，捕获原会话和目标。 移出 repo.browse 的参数分派，原有辅助面板和命令的验证与提交保持原路径。 快速跳转只在原 panel.close 提交成功时解绑仓库。候选激活仍随原执行协调关闭，已有查询和选择保留。 automation.report 限定在当前连接设置会话，预览只记姿态，清空需已展开，原执行不保存报告正文。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。 删除 about.link 分支；关闭关于面板改为换上 WithOpen(false) 的新值，会话和清除失败提示不变；其余只改名。 Checking, installing, revealing and restarting left the auxiliary commands with their contracts, releases and branches. They are prepared, applied and released by their features. Closing the update window replaces its state as a whole. Of the log commands only panel.close remains here; it prepares the feature's own closing with the given token."
     },
     "internal/cmdkernel/execution.go:*Execution.CommitGuard": {
       "digest": "de371265f598177ec26fdfcd0ce8b83630c0eeee513ccebeda57b996ad0334d5",
@@ -832,9 +822,9 @@
       "reason": "B6: optional source-page close under captured owner guard and session/filter check; commits into original search root, no new operation. 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 2026-12-24：呈现设置事实改为按登记的种类读写，内容、条件和先后不变。"
     },
     "internal/app/panel_coordination.go:*App.coordinateCommittedPanels": {
-      "digest": "6342860d8310e57193608bc39416ade4077fdd9999f2ac13d67ee09207fc58d1",
+      "digest": "0d80dee54466c4d48cfbd9bd168346349068577052f8616c6987d6efbac3d79e",
       "kind": "execution",
-      "reason": "H7：新增原SSH完成协调入口，只有实际匹配目标安装/激活/worktree-applied与主阅读成功才保存/关闭；重入保护及原guard保持，不创建附带用户根。 2026-12-24：逐项核对：面板协调、主题导入、导出改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：辅助面板、日志面板、正文结果事实改为按登记的种类读写，内容、条件和先后不变。"
+      "reason": "H7：新增原SSH完成协调入口，只有实际匹配目标安装/激活/worktree-applied与主阅读成功才保存/关闭；重入保护及原guard保持，不创建附带用户根。 2026-12-24：逐项核对：面板协调、主题导入、导出改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：辅助面板、日志面板、正文结果事实改为按登记的种类读写，内容、条件和先后不变。 Reads the console receipt from its feature."
     },
     "internal/app/panel_coordination.go:*App.preparePanelCoordination": {
       "digest": "2f63625b60e9f17e4c62bfdfe2b79f1796591bf76c1a209839d3d936a01eddd4",
@@ -862,14 +852,14 @@
       "reason": "B1: finds actual registered page; missing page produces unavailable token, no current-page fallback. 从可见导航项解析页面所属仓库，按原规则兼顾隐藏工作树。"
     },
     "internal/app/reader_commands.go:*App.readerMount": {
-      "digest": "966d13e40ce3cf19cda3c3d1f30a60bd40544fbdc9834164dfde5e63b2ab5987",
+      "digest": "715988d4b2d172f907e9d21948380c75231938b994e1d9982a3a36305f555dda",
       "kind": "execution",
-      "reason": "按页面归属、来源、可见文本侧和文档版本依次核对已加载阅读器。沿用原有失败分支，后台投影与正式执行前的模态拦截仍分离。"
+      "reason": "按页面归属、来源、可见文本侧和文档版本依次核对已加载阅读器。沿用原有失败分支，后台投影与正式执行前的模态拦截仍分离。 The logs give the text, its position, source and identity. The checks of source and token are unchanged."
     },
     "internal/app/reader_commands.go:*App.resolveReader": {
-      "digest": "04a6d82a82eb5c0fa88d4f51a402f3f3f58f824ceeb8fd161e787219ba1de318",
+      "digest": "1e4429c27d5665b4630ee1974634fd7348baa5896590708811044753148cad5b",
       "kind": "execution",
-      "reason": "页面阅读动作在捕获正文姿态和准备前核对模态层；原目标、正文身份与动作合同保持。"
+      "reason": "页面阅读动作在捕获正文姿态和准备前核对模态层；原目标、正文身份与动作合同保持。 The logs keep the drawn position before the text is replaced."
     },
     "internal/app/reader_commands.go:readerCommand": {
       "digest": "b079aeb4f88131d92c1907a5a142c9298ebd71df43cb836a00bf1374a1261acb",
@@ -877,9 +867,9 @@
       "reason": "G2b2b：content宽前缀改十个真实入口集合；未知新ID不能继承reader执行，具体语义仍唯一正式实现。"
     },
     "internal/app/reader_state.go:*App.readerStates": {
-      "digest": "dfc6897a900ff1280aab35b32a40c4db7b0b10a2070d5d896ba756e8bdaf9d60",
+      "digest": "cd5bdc7d19d1e807f3a6ffb94f00cbc0bf84f28b1c0b1fdeb03210a62bb1c05a",
       "kind": "execution",
-      "reason": "按原顺序枚举当前页可见文本侧及诊断、定义和结果。先跳过不可读候选，所有返回项仍逐个通过 readerMount 的完整身份校验，不提交操作。"
+      "reason": "按原顺序枚举当前页可见文本侧及诊断、定义和结果。先跳过不可读候选，所有返回项仍逐个通过 readerMount 的完整身份校验，不提交操作。 Asks the logs whether a text has been drawn."
     },
     "internal/app/reading_presentation.go:*App.applyReadingPresentation": {
       "digest": "cb6c525a729f886fe39a160a55e6b24e1b3a4945ec4f05d84b5aa1c7aee4c526",
@@ -1072,39 +1062,34 @@
       "reason": "H17: Content focus targets are fenced by canonical document identity and accepted view, so replaced file models cannot consume an old focus request."
     },
     "internal/app/workspace_state.go:*App.workspaceSnapshot": {
-      "digest": "125c1d66d84a8c02fad855f198f2cc60c6ba1d40c8d0497d0888da7ee4d5499c",
+      "digest": "a8b2d17593b53d9ed10ddea9a5c70589e01818f4136b33897c052dff674905e0",
       "kind": "lifecycle",
-      "reason": "2026-11-13 UI第三阶段：workspace面板快照添加可选SettingsCategory，草稿/数字/页面/范围原字段保持；不是应用偏好。 附带工作区内按标签类型唯一保存的布局，避免逐页复制已提交的列宽或比例。 保存副本移除未激活或关闭仓库页面中的旧列宽和分隔字段，保持阅读快照、还原输入与逆向记录原样。 直接调用原工作区 v2 编码器，避免再次复制和扫描。捕获及恢复的字段和字节保持一致，不触发用户命令。 只在当前工作区运行时记录上次成功编码的字节数，用于预分配。仍从同一 v2 数据结构独立编码，不保存缓冲区或重放操作。 Reads whether the update window is open from the state of the feature."
+      "reason": "2026-11-13 UI第三阶段：workspace面板快照添加可选SettingsCategory，草稿/数字/页面/范围原字段保持；不是应用偏好。 附带工作区内按标签类型唯一保存的布局，避免逐页复制已提交的列宽或比例。 保存副本移除未激活或关闭仓库页面中的旧列宽和分隔字段，保持阅读快照、还原输入与逆向记录原样。 直接调用原工作区 v2 编码器，避免再次复制和扫描。捕获及恢复的字段和字节保持一致，不触发用户命令。 只在当前工作区运行时记录上次成功编码的字节数，用于预分配。仍从同一 v2 数据结构独立编码，不保存缓冲区或重放操作。 Reads whether the update window is open from the state of the feature. The logs save their part."
     },
     "internal/app/auxiliary_commands.go:*App.newAuxiliaryExecution": {
-      "digest": "a41b1674ff518612d8b3b0664db2cd751a9a138f8c74066903cfd92bf160df7a",
+      "digest": "feb87fb8ebde3c8c0ad91680e4e281c49550954954594e300d4463d328e29180",
       "kind": "command-entry",
-      "reason": "H10：终态除原日志Store外同时释放operations source Store；计划/原闭包照原规则释放，运行身份不保存。 2026-11-12：仅将重启释放后的AfterToken计算替换为等价轻量观察，任务和资源释放不变。命令终态解除消息读取对仓库、页面及提交的引用。 更新检查的终态清理改由 ReleaseCheck 完成：只在仍为当前检查时清除当前引用，并清空 manager、backend 和 scope。其余释放顺序不变。 恢复定位的终态清理改由 ReleaseReveal 完成，只在仍为当前请求时清除当前引用，并清空 manager、backend 和 scope。 安装的终态清理改由 ReleaseInstall 完成。只有它是当前安装且 manager 未被替换时才清除安装标志，与原条件相同。 2026-12-24：准备好的目标改存执行的唯一目标字段，合同、守卫和收尾不变。 执行改由 cmdexec.New 建立，交入同一个辅助状态目标，之后不能替换；内核、结果和收尾不变。 Checking, installing, revealing and restarting left the auxiliary commands with their contracts, releases and branches. They are prepared, applied and released by their features. Closing the update window replaces its state as a whole."
+      "reason": "H10：终态除原日志Store外同时释放operations source Store；计划/原闭包照原规则释放，运行身份不保存。 2026-11-12：仅将重启释放后的AfterToken计算替换为等价轻量观察，任务和资源释放不变。命令终态解除消息读取对仓库、页面及提交的引用。 更新检查的终态清理改由 ReleaseCheck 完成：只在仍为当前检查时清除当前引用，并清空 manager、backend 和 scope。其余释放顺序不变。 恢复定位的终态清理改由 ReleaseReveal 完成，只在仍为当前请求时清除当前引用，并清空 manager、backend 和 scope。 安装的终态清理改由 ReleaseInstall 完成。只有它是当前安装且 manager 未被替换时才清除安装标志，与原条件相同。 2026-12-24：准备好的目标改存执行的唯一目标字段，合同、守卫和收尾不变。 执行改由 cmdexec.New 建立，交入同一个辅助状态目标，之后不能替换；内核、结果和收尾不变。 Checking, installing, revealing and restarting left the auxiliary commands with their contracts, releases and branches. They are prepared, applied and released by their features. Closing the update window replaces its state as a whole. A step brings its own guard and its own release, which drops what the feature had prepared."
     },
     "internal/app/auxiliary_commands.go:*App.panelAux": {
-      "digest": "4b440091aa56667a788838872bc44d9fb8e7a31a9659cab91850f665c7619512",
+      "digest": "fdd06c308a1d054db170e9d12f6b71039201e2b2f4443316cf5f92296a412643",
       "kind": "command-entry",
-      "reason": "通知关闭目标为当前运行、未过期且实际可见的通知身份，读取不变更通知或故障。 统一管理对话框：Settings auxiliary facts carry the selected management destination, fenced by the existing form session. 关于面板的可见性和代次与其他面板分开投影。 2026-12-24：辅助面板事实的类型移回应用包，计算不变。 关于面板的打开和会话改从 about.State 读取；其余只改名。 Reads whether the update window is open, its session and transaction from the state of the feature."
-    },
-    "internal/app/diagnostic_detail.go:diagnosticCommand": {
-      "digest": "c11984049c6436531377bd4b03d215e2d23636e4353c487143d016ee349eb36d",
-      "kind": "command-entry",
-      "reason": "B3 anchor expansion: unchanged pure display predicate deciding which diagnostic detail sections expose a command; no execution or state mutation."
+      "reason": "通知关闭目标为当前运行、未过期且实际可见的通知身份，读取不变更通知或故障。 统一管理对话框：Settings auxiliary facts carry the selected management destination, fenced by the existing form session. 关于面板的可见性和代次与其他面板分开投影。 2026-12-24：辅助面板事实的类型移回应用包，计算不变。 关于面板的打开和会话改从 about.State 读取；其余只改名。 Reads whether the update window is open, its session and transaction from the state of the feature. The logs describe their own panel."
     },
     "internal/app/panel_open_commands.go:*App.applyPanelOpen": {
-      "digest": "5d3c8b381674ee2531abb6ff43c4165dc1f990b995b819cab8783a739cd8974a",
+      "digest": "a7c17e02896d53bb77f2f28cefd52933546de52f7e1571ddccda708426cd3f83",
       "kind": "command-entry",
-      "reason": "H14：原commands打开执行中的版本文件query焦点延迟请求推进serial，保持已加载picker返回焦点；不是恢复重放或UI自行业务写入。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 统一管理对话框：Selects management destination within formal settings publication; does not reset an open settings draft. 关于只发布自身可见性和代次及清除上次链接错误，保留原面板和草稿。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。 打开关于面板改为换上 WithOpen(true) 的新值，会话和清除失败提示不变；其余只改名。 Opening the update window reads manager, transaction and task from the engine and installs the transaction that was read together with the open window. A running installation still keeps its transaction."
+      "reason": "H14：原commands打开执行中的版本文件query焦点延迟请求推进serial，保持已加载picker返回焦点；不是恢复重放或UI自行业务写入。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 统一管理对话框：Selects management destination within formal settings publication; does not reset an open settings draft. 关于只发布自身可见性和代次及清除上次链接错误，保留原面板和草稿。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。 打开关于面板改为换上 WithOpen(true) 的新值，会话和清除失败提示不变；其余只改名。 Opening the update window reads manager, transaction and task from the engine and installs the transaction that was read together with the open window. A running installation still keeps its transaction. Reports what closing the console cancels, hides it inside the commit and stops its reading afterwards. The key of the panel has shown that the slots are still the same."
     },
     "internal/app/panel_open_commands.go:*App.panelOpenKey": {
-      "digest": "d2cb9934f90f50a1dc839ea1914e6aae02741b3002cffd971a47caffdfc7aeee",
+      "digest": "256cbfa1ee1b3f5c7a0eeb237dbcb4e031cbe5053ffb9f71d08bcbfe4ad0600f",
       "kind": "command-entry",
-      "reason": "H10：检查记录命令的计划同时核原Store实例及当前一致性，沿原panel session/key守卫防ABA。 2026-12-24：辅助面板事实的类型移回应用包，计算不变。 Opening the update window reads manager, transaction and task from the engine and installs the transaction that was read together with the open window. A running installation still keeps its transaction."
+      "reason": "H10：检查记录命令的计划同时核原Store实例及当前一致性，沿原panel session/key守卫防ABA。 2026-12-24：辅助面板事实的类型移回应用包，计算不变。 Opening the update window reads manager, transaction and task from the engine and installs the transaction that was read together with the open window. A running installation still keeps its transaction. Reads the two slots of the logs."
     },
     "internal/app/panel_open_commands.go:*App.resolvePanelOpen": {
-      "digest": "bdf8405f90eafb1e4a9b0138d6b83a81b82e59c57779a6cb6e771a5a8e038a9c",
+      "digest": "8f35e9a96e4100b402113fc2a909c2f134ea3a49ced06161444aef445d82389b",
       "kind": "command-entry",
-      "reason": "设置只接受设置与草稿，客户端授权分类不再可打开。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。 Opening the update window reads manager, transaction and task from the engine and installs the transaction that was read together with the open window. A running installation still keeps its transaction."
+      "reason": "设置只接受设置与草稿，客户端授权分类不再可打开。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。 Opening the update window reads manager, transaction and task from the engine and installs the transaction that was read together with the open window. A running installation still keeps its transaction. Asks the logs whether their settings and operations are offered."
     },
     "internal/app/panel_open_commands.go:panelOpenCommand": {
       "digest": "08172f86f4e39d78a0e17165eb0207f691b27e6e45b87c4f534d469f6dc3f133",
@@ -1118,8 +1103,8 @@
     },
     "internal/app/workspace_state.go:*App.restorePanels": {
       "kind": "command-entry",
-      "digest": "11ad8ca370ffe36d6d6069dfe89484b60e7048dedc35b0b69823ccd7b00dcfe0",
-      "reason": "旧设置草稿缺少列表字段时采用已保存偏好，新草稿保留明确的空列表，恢复不触发编辑命令。 恢复独立的字体设置草稿，旧快照继承应用设置，显式清空保留为独立空草稿。 仅打开的快速跳转在恢复时绑定当前仓库，继续等待原工作区恢复后校验目标。关闭时只恢复保存值，不保留仓库引用或执行跳转。 Opens or closes the update window as another session, by replacing the state of the feature. No update is started."
+      "digest": "90cca00c83931084416219a0d9810bcdffc4e58b928567da53081ddd25dae96c",
+      "reason": "旧设置草稿缺少列表字段时采用已保存偏好，新草稿保留明确的空列表，恢复不触发编辑命令。 恢复独立的字体设置草稿，旧快照继承应用设置，显式清空保留为独立空草稿。 仅打开的快速跳转在恢复时绑定当前仓库，继续等待原工作区恢复后校验目标。关闭时只恢复保存值，不保留仓库引用或执行跳转。 Opens or closes the update window as another session, by replacing the state of the feature. No update is started. The logs restore their part, which starts nothing. An open console then reads the store without a command, last as before."
     },
     "internal/cmdkernel/values.go:Target.Clone": {
       "digest": "428eb4df00ceaa7bb1e4414d633c63929ac1d1282ed142bd5d4a98eba0b9ebcd",
@@ -1257,9 +1242,9 @@
       "reason": "C1: native-derived color defaults and keyed domain Role data only; no App/state/executor reference enters pure themeedit. Keyed literal required after moving Role ownership into the domain package; palette values unchanged."
     },
     "internal/app/ui_commands.go:commandNeedsForm": {
-      "digest": "7a32a3201ca29dd7802620750575750c6063164ca953eb365abca47566e54986",
+      "digest": "9f1a37ea87b55af6de8c65d6f0d7cae62f4f88aaf49007e976aa425f58ff0f4e",
       "kind": "execution",
-      "reason": "F：逆向可选状态围栏不把无参菜单/快捷入口转成参数表单，所有入口语义共用原命令。 版本文件打开仍直接进入专用面板，该面板持有版本编辑入口。新增可选参数供命令调用，省略时保持原打开行为。 Names updates.check directly instead of through a function of the application."
+      "reason": "F：逆向可选状态围栏不把无参菜单/快捷入口转成参数表单，所有入口语义共用原命令。 版本文件打开仍直接进入专用面板，该面板持有版本编辑入口。新增可选参数供命令调用，省略时保持原打开行为。 Names updates.check directly instead of through a function of the application. The token of any log command is filled in, never asked for."
     },
     "internal/app/app.go:*App.completeTask": {
       "digest": "6becf9bd13a315653a4da2e0a3d45f7b6f2c033651a03972b45147d5da835bd3",
@@ -1287,14 +1272,14 @@
       "reason": "H3b2a：边界一次冻结execution/parent并共用于资源准备和scheduler，避免各层分别重取根；旧环境入口仍留后续，未伪称独立恢复完成。"
     },
     "internal/app/export_commands.go:*App.applyFileExport": {
-      "digest": "65e0c4ceb87be82a6c1b3d56752e0808b56ef4e7779071dcff1a659050ee0af3",
+      "digest": "333e799a110593c5cbb38330c94ac0338bdc3ac41807ce8527db89bd18a9bc24",
       "kind": "execution",
-      "reason": "D3c-transfer: 字节/流式producer二择一必要合同校验；同prepare/handoff/owner安装、准确export代次与file.exported，诊断不借Git绑定，不在worker重命名目的文件。 2026-12-24：逐项核对：导出改用按类型的取值函数读取，条件、写入和先后不变。"
+      "reason": "D3c-transfer: 字节/流式producer二择一必要合同校验；同prepare/handoff/owner安装、准确export代次与file.exported，诊断不借Git绑定，不在worker重命名目的文件。 2026-12-24：逐项核对：导出改用按类型的取值函数读取，条件、写入和先后不变。 The logs recognize their export by the command that owns the slot, so no generation is kept."
     },
     "internal/app/export_commands.go:*App.commitFileExport": {
-      "digest": "aecb67ef6ffeeb36acc170f36818815f96d394ebc49b8279341a50a7c98bdd4d",
+      "digest": "9421f05720c5ce1fc24c870d3469cdaece0c5f09e05d870f65ea2782f19812f7",
       "kind": "execution",
-      "reason": "沿实际导出收据发布原导出路径及短时提示。观察和历史不自行触发文件执行。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 成功安装文件后才在回执写入从原搜索计算的实际记录数。 2026-12-24：逐项核对：导出改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：导出事实改为按登记的种类读写，内容、条件和先后不变。"
+      "reason": "沿实际导出收据发布原导出路径及短时提示。观察和历史不自行触发文件执行。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 成功安装文件后才在回执写入从原搜索计算的实际记录数。 2026-12-24：逐项核对：导出改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：导出事实改为按登记的种类读写，内容、条件和先后不变。 Uses the export receipt that features share."
     },
     "internal/app/export_commands.go:*App.fileExportGuard": {
       "digest": "7f746c7b7a74b5a49f99ec66959506a318fb1db6c19839218b4e05d8a8b5d7c2",
@@ -1307,9 +1292,9 @@
       "reason": "D3c-transfer: 终态同时清stream/produce及owner/binding，discard handoff销毁迟到准备文件，闭包不在缓存结果中留Store/正文能力。 2026-12-24：准备好的目标改存执行的唯一目标字段，合同、守卫和收尾不变。 执行改由 cmdexec.New 建立，交入同一个导出目标，之后不能替换；内核、结果和收尾不变。"
     },
     "internal/app/export_commands.go:*App.resolveFileExport": {
-      "digest": "3425233f3506e0c9aeee2dcba8606a348e96b62126c77770192cccd32634a01e",
+      "digest": "06c66ca66949c86ce58eb0da74fc9dcb22ab04664cd846845a451ec1592f4cc1",
       "kind": "execution",
-      "reason": "H17: Artifact readiness uses canonical source capability; frozen raw bytes, save path, actual export facts and cancellation transaction remain unchanged. 总数未知的前缀在原导出来源和绑定上解析为完整索引，继续遵守现有保存和忙态规则。已选摘要按冻结的提交集合补读完整信息，全范围沿用原索引读取。 2026-12-23：导出在页面等待恢复时仍拒绝，只改查询写法。 2026-12-23：等待恢复的判断合并为一个查询，拒绝条件不变。 2026-12-24：导出事实改为按登记的种类读写，内容、条件和先后不变。 导出摘要写入相同的类型文字。"
+      "reason": "H17: Artifact readiness uses canonical source capability; frozen raw bytes, save path, actual export facts and cancellation transaction remain unchanged. 总数未知的前缀在原导出来源和绑定上解析为完整索引，继续遵守现有保存和忙态规则。已选摘要按冻结的提交集合补读完整信息，全范围沿用原索引读取。 2026-12-23：导出在页面等待恢复时仍拒绝，只改查询写法。 2026-12-23：等待恢复的判断合并为一个查询，拒绝条件不变。 2026-12-24：导出事实改为按登记的种类读写，内容、条件和先后不变。 导出摘要写入相同的类型文字。 Prepares results, artifacts and themes. The logs prepare their own."
     },
     "internal/app/export_prepared.go:*preparedExport.install": {
       "digest": "84543fc8d1b8bf55692678730111c60ecdf6738f7417ca62e0a5d13cb9619b2d",
@@ -1322,9 +1307,9 @@
       "reason": "复核现有prepare/fsync/close/取消/清理边界，共用本地主题导出；准备不是业务成功，安装与实际收据在owner线程。"
     },
     "internal/app/history_location_execution.go:*App.typedTaskGuard": {
-      "digest": "cf9e8e082d1c665cee83eb810ea37776232fe5e39badc58694c3e0787fef30c9",
+      "digest": "bfd351a2f71c56c372af4937c59fb370ce44f0dfb5a2e68588d6171cbce0cc0e",
       "kind": "execution",
-      "reason": "Unified Todo comment index 2026-11-14: Collaboration source reads have explicit live owner and generation fences; all prior task domains retained.异步复制绑定原仓库页面和提交信息任务代次，防止跨页面交付。 2026-12-23：文件视图守卫改由 intent 提供，调用时机和请求代次相同。 2026-12-24：逐项核对：讨论、撤销、连接配置、执行配置、主题导入、辅助面板、剪贴板、导出、读取、标签、目录、文件选择、历史定位改用按类型的取值函数读取，条件、写入和先后不变。 执行目标成为私有字段，改用 cmdexec.IntentAs 按 guardedIntent 取用；取不到时仍走原来的各项判断。 Any feature that reads in the background supplies its own guard; the tag package's is the one tagReadGuard made, with the same lane and generation. No other intent has this method, so the order of the cases does not matter. The guards of update tasks are described by their own intents, which the branch for features asks."
+      "reason": "Unified Todo comment index 2026-11-14: Collaboration source reads have explicit live owner and generation fences; all prior task domains retained.异步复制绑定原仓库页面和提交信息任务代次，防止跨页面交付。 2026-12-23：文件视图守卫改由 intent 提供，调用时机和请求代次相同。 2026-12-24：逐项核对：讨论、撤销、连接配置、执行配置、主题导入、辅助面板、剪贴板、导出、读取、标签、目录、文件选择、历史定位改用按类型的取值函数读取，条件、写入和先后不变。 执行目标成为私有字段，改用 cmdexec.IntentAs 按 guardedIntent 取用；取不到时仍走原来的各项判断。 Any feature that reads in the background supplies its own guard; the tag package's is the one tagReadGuard made, with the same lane and generation. No other intent has this method, so the order of the cases does not matter. The guards of update tasks are described by their own intents, which the branch for features asks. A step says itself what its background work may still change."
     },
     "internal/app/theme_file_commands.go:*App.applyThemeImport": {
       "digest": "da8dbdb7baa7cd686d26d7613ac43a82c786907792e0185221bad0b5434d97b1",
@@ -1342,9 +1327,9 @@
       "reason": "应用级正式root无Git/page依赖，choose lane绑定预测任务代次；终态清原草稿map/调色板/路径，历史仅保留独立标量事实。 2026-12-24：准备好的目标改存执行的唯一目标字段，合同、守卫和收尾不变。 2026-12-24：主题事实改为按登记的种类读写，内容、条件和先后不变。 执行改由 cmdexec.New 建立，交入同一个主题导入目标，之后不能替换；内核、结果和收尾不变。"
     },
     "internal/app/theme_file_commands.go:*App.resolveThemeExport": {
-      "digest": "9d42c84afe2fd733528396449d62f4176dbf8d1a2dace258e70a2b87f59598eb",
+      "digest": "4e7dccb094eef6c9f9d8329a60be0b9f4042609a2d8308d617952f5c2f6cf444",
       "kind": "execution",
-      "reason": "冻结当前有效定义或指定已保存主题，校验外部CAS/版本/名称/颜色，独立字节交给正式导出；显式路径绝对且现存拒绝，最终安装仍原子无覆盖。 2026-12-24：导出事实改为按登记的种类读写，内容、条件和先后不变。"
+      "reason": "冻结当前有效定义或指定已保存主题，校验外部CAS/版本/名称/颜色，独立字节交给正式导出；显式路径绝对且现存拒绝，最终安装仍原子无覆盖。 2026-12-24：导出事实改为按登记的种类读写，内容、条件和先后不变。 Uses the export receipt that features share."
     },
     "internal/app/theme_file_commands.go:*App.resolveThemeImport": {
       "digest": "f27894983eb0c67d65d818a3ec0be937753b620bd6309477e68cccd69bf51bd9",
@@ -1908,8 +1893,8 @@
     },
     "internal/app/ui_command_panel.go:*App.commandFormDefaults": {
       "kind": "execution",
-      "digest": "0b768f43fe0ab09cdb5e76872edb2c27f4930130635de4e0d81a6d200da6ff73",
-      "reason": "文件历史与 Blame 的预填参数分别绑定到原页面的历史起点和实际文件版本。 文件排序命令的默认参数从当前页面读取。 按页面默认引用顺序和文件夹优先分别填充侧栏命令草稿。 2026-12-23：四条 files.* 的预填值由 filesFormDefaults 给出，内容不变。 2026-12-23：Blame 命令的默认行号取自当前选中行，没有选中行时不预填。 2026-12-23：默认行号改从 State.Selected 取，没有内容的页面不预填。 2026-12-23：表单默认值从 draft 取，只读。 2026-12-24：侧栏命令的预填值改从状态值读取，只读。 2026-12-24：当前页已是组合条件时，表单的搜索文字留空、正则关闭，与搜索栏一致，不再填入内部编码；其余初始值不变，仍只读页面。 页面类型改用同名同值的具名常量，取值和比较不变。"
+      "digest": "f8276fc7307efda3c4fdda98ad8897eea321b94d43737db872bea5c10d7c16ae",
+      "reason": "文件历史与 Blame 的预填参数分别绑定到原页面的历史起点和实际文件版本。 文件排序命令的默认参数从当前页面读取。 按页面默认引用顺序和文件夹优先分别填充侧栏命令草稿。 2026-12-23：四条 files.* 的预填值由 filesFormDefaults 给出，内容不变。 2026-12-23：Blame 命令的默认行号取自当前选中行，没有选中行时不预填。 2026-12-23：默认行号改从 State.Selected 取，没有内容的页面不预填。 2026-12-23：表单默认值从 draft 取，只读。 2026-12-24：侧栏命令的预填值改从状态值读取，只读。 2026-12-24：当前页已是组合条件时，表单的搜索文字留空、正则关闭，与搜索栏一致，不再填入内部编码；其余初始值不变，仍只读页面。 页面类型改用同名同值的具名常量，取值和比较不变。 The logs fill in their own forms."
     },
     "internal/catalogstate/state.go:Prepare": {
       "digest": "8a528893b2816185067b82623ad9ed670ddce823c35a1ebd49d20d83af154379",
@@ -2451,71 +2436,6 @@
       "kind": "execution",
       "reason": "H3b3b1：删除nil/缺lifecycle或undo时apply与轨迹协调兜底；显式e及原task必须有效，缺合同明确失败。只保留唯一kernel.commit业务发布。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 2026-12-24：逐项核对：读取、撤销改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：读取过程事实改为按登记的种类读写，内容、条件和先后不变。"
     },
-    "internal/app/diagnostic_commands.go:*App.diagnosticCommandDisabled": {
-      "digest": "564381d2030d7de6b627107ab951a4ddf33eda0c83dd2c096f1065f81cdca61c",
-      "kind": "execution",
-      "reason": "D3b-clean: clean与读取同样要求owner投递队列，原槽忙时不可接受维护，不让无窗口入口静默清理。"
-    },
-    "internal/app/diagnostic_commands.go:*App.validateDiagnosticCommand": {
-      "digest": "c5883fe678f519a3a03574ca6d48f440599792547c3c0822e4b13a75b94aa191",
-      "kind": "execution",
-      "reason": "H24：查找准入观察唯一detailReading与已加载不可变Text，不再通过Core native editor推断状态；旧ID准入语义保持。"
-    },
-    "internal/app/diagnostic_commands.go:diagnosticCommandDefinitions": {
-      "digest": "e739fb3ca390c291fc44351c41173afa6f75cab6392720670932b8595b8c0517",
-      "kind": "execution",
-      "reason": "G2b2b：各日志读取/控制/阅读/复制导出/取消明确状态和结果合同，panel及原根附带效果核对。"
-    },
-    "internal/app/diagnostic_detail.go:*App.resolveDiagnosticDetail": {
-      "digest": "2285b0927c4ffc30b4d43f9de430458ea2f02559c777d2727831a6dfa68c0865",
-      "kind": "execution",
-      "reason": "H24：独立已加载记录快照克隆并废弃旧Text/说明缓存，保留原分区Reading直接安装；不重放查找、焦点或采集动作。"
-    },
-    "internal/app/diagnostic_ui_state.go:*App.diagnosticUIState": {
-      "digest": "28eda414fe7acfc6f54cd8e441365c4cdc9df55c8a3fbb86a6331e16667b7bec",
-      "kind": "execution",
-      "reason": "H24：日志查询只从唯一Reading与纯Text.View派生匹配数/当前/错误，不持native查找器或写业务；正文仍不泄漏到默认UIState。 查询仅投影日志列表锚点和选中正文。"
-    },
-    "internal/app/log_console_commands.go:*App.applyDiagnosticConsole": {
-      "digest": "69a90153219e40e3b809f82c68938234b4d5ca860070655cc6a7af822a850a7d",
-      "kind": "execution",
-      "reason": "D3b-read: 正式关闭先发布原代次取消事实，再释放同一控制台派生生命周期；其它状态发布不启动额外用户根。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 2026-12-24：日志面板、任务事实改为按登记的种类读写，内容、条件和先后不变。 The summary of a task and its facts moved to the feature package under other names. Order, names and content in the receipt are the same."
-    },
-    "internal/app/log_console_commands.go:*App.diagnosticConsoleState": {
-      "digest": "79cbd74966c31481fe5853ebf836cd5cc86cf2444053c4498ff3d2115a645260",
-      "kind": "execution",
-      "reason": "H8：Follow改为Core bool，不再从UI ListState取业务值；正式候选/收据和token含义保持。"
-    },
-    "internal/app/log_console_commands.go:*App.diagnosticConsoleToken": {
-      "digest": "d4bc897d0072dae9847182d0d4f91d252b3958e43639f315587525941f4fe70e",
-      "kind": "execution",
-      "reason": "D3a: 版本绑定当前run、原控制台/详情身份及实际业务字段，查询不写入或执行。"
-    },
-    "internal/app/log_console_commands.go:*App.installDiagnosticConsole": {
-      "digest": "d1c9122f6ae70a581083907e53bcfa5f41e2e83ef6d5e60d2a01057e07e0473b",
-      "kind": "execution",
-      "reason": "H24：原正式console转换仍唯一发布开关/筛选/关联/分区，替换记录清旧Text/Reading/cache；原epoch与任务归属不变。"
-    },
-    "internal/app/log_console_commands.go:*App.resolveDiagnosticConsole": {
-      "digest": "1a86866838a0611623ed94c680c1e0733ed7a794cbe56ba538b0abafe4b680ad",
-      "kind": "execution",
-      "reason": "D3a: 精确九ID、可用条件/token/记录Run-ID/任务类型验证；参数立即转值、正文CloneEntry隔离，纯候选不执行IO或取消。 2026-12-24：日志面板事实改为按登记的种类读写，内容、条件和先后不变。"
-    },
-    "internal/app/log_console_commands.go:diagnosticConsoleCommand": {
-      "digest": "060b75af87d9277c4439e3b9d717ebb0f4388bfae36a5de0394b1744f1898439",
-      "kind": "execution",
-      "reason": "D3a: 唯一九个日志状态ID委托纯域明确枚举，不以diagnostics前缀承接旧体系。"
-    },
-    "internal/app/log_presentation.go:*App.restoreLogView": {
-      "digest": "2d7c7937f486c43acf983567e0d5c2a09fcee0bc71b35e57099de3e372f02067",
-      "kind": "execution",
-      "reason": "H24：独立快照安装仅直接克隆Reading与原字段/记录ID，废弃Text并等待原生命周期解析；无业务重放/native焦点或自动采集。 日志锚点和阅读正规化继续属于应用视图快照。"
-    },
-    "internal/app/log_presentation.go:*App.snapshotLogView": {
-      "digest": "dd60314c6cd529c71986ce872ee948d4843cf6dbe47640b25562a6c8ce58dde9",
-      "kind": "execution",
-      "reason": "H24：按分区克隆唯一Reading并有界采最后原生pose，沿原workspace v2字段；不保存Text/输出/任务/fresh焦点，不共享容器。 日志锚点和阅读正规化继续属于应用视图快照。"
-    },
     "internal/diagnostic/detail.go:CloneEntry": {
       "digest": "0109f58fa74b271f49550a257172211a45070bfb8a4f0f437186eacc70411435",
       "kind": "execution",
@@ -2536,21 +2456,6 @@
       "kind": "execution",
       "reason": "D3a: 纯域明确九ID；其它diagnostics请求不能落入默认处理。"
     },
-    "internal/app/log_read_commands.go:*App.diagnosticReadValid": {
-      "digest": "0f585c4443ac71cf1a79e635a45e99a2148523fcfc13d3a8d8a706af10a12918",
-      "kind": "execution",
-      "reason": "H10：操作关联诊断准备必须匹配原Store、面板session/open/control key；同根安装关闭来源后只守原目标console/任务代次，迟到不借重开的面板。"
-    },
-    "internal/app/log_read_commands.go:*App.resolveDiagnosticRead": {
-      "digest": "6c9f4e0211de7eb48b17a0dd5e2436d2b83af6eadf8d428c5a515b35b3d71dbd",
-      "kind": "execution",
-      "reason": "D3b-read: 固定Store配置/控制台值/两代次及操作来源；捕获原面板供关联诊断实际收据，准备纯读不IO、不任务。"
-    },
-    "internal/app/log_read_commands.go:diagnosticReadCommand": {
-      "digest": "00b1f128c4adb4ef54a241633ed23143d788e23ddbc8fb624f30a9d09f40ec54",
-      "kind": "execution",
-      "reason": "D3b准备：明确open/refresh两ID集合，不按diagnostics前缀兜底；谓词尚未进入正式分派，路由不提前销项。"
-    },
     "internal/logconsole/state.go:Open": {
       "digest": "da8f2fe65640e5240dd80dcc4cb1a8690b5333970f42a550ea800f6459a650a5",
       "kind": "execution",
@@ -2561,80 +2466,10 @@
       "kind": "execution",
       "reason": "D3b准备：共享的纯值筛选默认计算，不接收Store、UI、闭包或执行器，保留其它阅读/运行身份。"
     },
-    "internal/app/log_read_commands.go:*App.applyDiagnosticRead": {
-      "digest": "ed19f089ce738d8bc784234dd8078c9f67b2f43b719206b1fb679e7c3df007b7",
-      "kind": "execution",
-      "reason": "H3a：实际控制台打开成功后commands/activity/operations关闭显式原e；独立轮询仍归日志scene，不创建读取用户根。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 2026-12-24：日志面板、辅助面板事实改为按登记的种类读写，内容、条件和先后不变。"
-    },
-    "internal/app/log_read_commands.go:*App.diagnosticReadTaskGuard": {
-      "digest": "5cae237abb7da78bff3db70337ebe36ab1f119869519d80a8af0e3df886e58cb",
-      "kind": "execution",
-      "reason": "D3b内核准备：只允许确切日志job、Store配置、控制台生命周期和代次；关闭重建/替换Store/配置变更拒绝迟到。"
-    },
-    "internal/app/log_read_commands.go:*App.diagnosticSnapshotFact": {
-      "digest": "b5bfd8913fddec89bd2b958a60803f0e681ea6345ac0a48c9b3f9254dc7cc71f",
-      "kind": "execution",
-      "reason": "D3b内核准备：只观察实际已安装快照的来源/版本/数量/完整性，未归属旧数据保持未知来源，不借当前Store冒充旧现场。 2026-12-24：日志快照事实的类型移回应用包，计算不变。"
-    },
-    "internal/app/log_read_commands.go:*App.installDiagnosticReadSnapshot": {
-      "digest": "cff02c62d911f070c7fb743f821a68f5bc49af86495a9fbd2aafc09f8861a1c9",
-      "kind": "execution",
-      "reason": "D3b内核准备：只交换已准备值快照和派生缓存，推进当前运行版本；用户/独立生命周期各自先验围栏再调用，不执行命令或IO。"
-    },
-    "internal/app/log_read_commands.go:*App.publishDiagnosticRead": {
-      "digest": "e5887843455da727eed9cf7482cc0d3f1c00b5145c901706da6c84f92a41f630",
-      "kind": "execution",
-      "reason": "D3b内核准备：接受原Store/epoch/原任务后才发布log.snapshot.loaded或partial；档案失败仍保留真实内存前缀且根失败，终态不伪造完整性。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 2026-12-24：日志快照事实改为按登记的种类读写，内容、条件和先后不变。"
-    },
-    "internal/app/log_read_commands.go:diagnosticReadAuxiliary": {
-      "digest": "31cc3b92cbb8cc43529c8739e7688ebb818561ae97c9dc7d7450cc84d7133282",
-      "kind": "execution",
-      "reason": "D3b-read: 明确LogConsole标量目标与LogSnapshot准备元数据关联到typed logRead；Store能力留原执行内部，不进入结果，公共open/refresh及操作关联共用此准备。 2026-12-24：日志快照、日志面板事实改为按登记的种类读写，内容、条件和先后不变。"
-    },
-    "internal/app/log_read_commands.go:readDiagnosticSnapshot": {
-      "digest": "d6787addf6d1e1830066cb8ce5625f4edd6591ae5b1ec8888e2819446746ec3b",
-      "kind": "execution",
-      "reason": "D3b内核准备：worker仅从捕获Store读取Archive/Memory/配置，复用纯合并计算；不读App/当前Default/页面执行器，错误返回真实部分快照。"
-    },
-    "internal/app/log_read_lifetime.go:*App.diagnosticLifetimeCurrent": {
-      "digest": "f6144399757cc49ea6ffca0202bb8a16149280ed395182340532ec7b7677bebd",
-      "kind": "execution",
-      "reason": "D3b-read: 只接受当前指针、Store指针、consoleEpoch、open及未退出/未取消上下文；旧timer/回调不可借新面板继续读取。"
-    },
-    "internal/app/log_read_lifetime.go:*App.installDiagnosticPulse": {
-      "digest": "b0976b99c09a8285f8303fa8413e0f948cbf4d535b591397571340ec51435df5",
-      "kind": "execution",
-      "reason": "D3b-read: 接受owner已校验的派生快照；仅成功rebase消除归档失败/complete=false，idle内存更新不伪造恢复；固定详情身份保持。"
-    },
-    "internal/app/log_read_lifetime.go:*App.ownDiagnosticLifetime": {
-      "digest": "92b8c3a411d88a7d3be16890602e9117f90c324cb968ffc643b5915775403fc8",
-      "kind": "execution",
-      "reason": "D3b-read: 精确复用原Store/epoch，否则先释放旧timer/context/Store，再建立当前运行读取，不进入保存或用户根。"
-    },
-    "internal/app/log_read_lifetime.go:*App.pulseDiagnosticLifetime": {
-      "digest": "2e7fae43e2cc8d00c7fb77a20c7f2e648ddad376357b65b619b66eee1adc8fe3",
-      "kind": "execution",
-      "reason": "D3b-read: 原Store与配置及不可变缓存截面捕获，file-only无用户root任务；owner发布再验lifetime/config，工作协同取消，不在worker重查Default/App。"
-    },
-    "internal/app/log_read_lifetime.go:*App.releaseDiagnosticLifetime": {
-      "digest": "527804cc9888e6c76c4e07a1b148e08ecddce21b771bf5dc952b8793b99d2a1f",
-      "kind": "execution",
-      "reason": "D3b-read: 原owner撤销生命周期指针，取消context并停止timer、释放Store；迟到回调只检查失效合同。"
-    },
-    "internal/app/log_read_lifetime.go:*App.scheduleDiagnosticPulse": {
-      "digest": "48a08f11a4a37367c23e61ee8079ade2ae79b5461974643c35cb65fd1acaaa79",
-      "kind": "execution",
-      "reason": "D3b-read: 仅native生命周期持一秒timer，timer只捕获ctx/owner投递器；队列中再验原scope后调度，不让UI绘制或旧timer掌握执行能力。"
-    },
-    "internal/app/log_read_lifetime.go:*App.startDiagnosticSceneRead": {
-      "digest": "9db6ae8df3b9b343331070633efff0a1040de648dd5b5e6974e07eb11960b1f1",
-      "kind": "execution",
-      "reason": "D3b-read: 快照安装后的独立system读取捕获原Store/config/lifetime；不准备/执行用户命令，无diagnostic采集任务根，结果按原scope安装。"
-    },
     "internal/app/operation_commands.go:*App.resolveOperationControl": {
-      "digest": "d357f9d5ea81f54cd750404f70f7c7bf5b213c7b8ea3ec1ac0398ce19c2ac93d",
+      "digest": "b0c9f7bdadd11c1924f8180b2b457578936a05d893a7c673e1c56ff809798247",
       "kind": "execution",
-      "reason": "H10：正式filter/select/clear固定原Store/session/open/controlKey；clear仅原Store整体内存清空，异步保存失败另显示；诊断冻结原记录run/task及来源守卫。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。"
+      "reason": "H10：正式filter/select/clear固定原Store/session/open/controlKey；clear仅原Store整体内存清空，异步保存失败另显示；诊断冻结原记录run/task及来源守卫。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。 operations.diagnostics prepares the opening of the logs for the record and task of the history. The check of store, session, visibility and control still runs before it is applied."
     },
     "internal/app/operation_commands.go:operationCommandDefinitions": {
       "digest": "e32c01407d8347eb8c5d3fed89f63ffc5d969844ef54fe156d4f0dc82419c29d",
@@ -2642,34 +2477,9 @@
       "reason": "G2b2b：真实历史控制与receipts只读query分别明确合同；记录仍只消费实际效果/终态。"
     },
     "internal/app/ui_command_execution.go:*App.cancelUICommands": {
-      "digest": "bb39f3596f85d1bdbc09810a36472ef3c97667ef803467f2ea9df41e5e6be93c",
+      "digest": "095ce9165f4d7c58d5d3264449c3d838d59bc9edb4612506f4fdfeb86166c159",
       "kind": "execution",
-      "reason": "D5重启关闭：仍取消所有其它根/组合，仅原已保存并确在关闭的restart必需任务由窄身份合同保留到OnQuit，不能以通用开关保存旧执行。 Asks the controller which command survives closing. The restart that may go on is the same one."
-    },
-    "internal/app/clipboard_commands.go:clipboardCommand": {
-      "digest": "fe6067f9c63fcd976136fefd5f3227a05de4ec718ffaf20de9fcd4ee45e10776",
-      "kind": "execution",
-      "reason": "D3c-transfer: 仅clipboard.copy和已真实迁移diagnostics.copy共用正式剪贴板执行器；没有诊断前缀默认派发。"
-    },
-    "internal/app/diagnostic_merge.go:mergeLiveDiagnostics": {
-      "digest": "33845927210a25316a483d3e5e2e9dffb200ecf1ac09bbac707c0ceeb599b239",
-      "kind": "execution",
-      "reason": "D3c-transfer: 外来内存快照计算直接复用迁入diagnostic域的MergeEntries；保持immutable overlay/稳定归档计算，不调用旧执行链或Store。"
-    },
-    "internal/app/log_transfer_commands.go:*App.resolveDiagnosticClipboard": {
-      "digest": "f808a44b0641279b45546ec3f06c5ace6ccc79df3c683ffd664a7373d0a9248e",
-      "kind": "execution",
-      "reason": "D3c-transfer: 准备冻结记录/分区/筛选的实际文字和完整Run/ID范围，正文只在正式clipboard意图，收据只给kind/target/bytes/hash；终态释放，不借当前页面或Undo。 2026-12-24：剪贴板事实改为按登记的种类读写，内容、条件和先后不变。"
-    },
-    "internal/app/log_transfer_commands.go:*App.resolveDiagnosticExport": {
-      "digest": "b5091e9793ff896ff830daeb27c3bcdfda922cf1c4cd0681d58ad5973d8072c1",
-      "kind": "execution",
-      "reason": "D3c-transfer: 固定Run/分区/独立正文与filtered深拷贝；bundle捕获原Store及磁盘owner/config/内存cut，worker只持这些快照；目标只含标量，应用所属导出允许原面板关闭。 2026-12-24：导出事实改为按登记的种类读写，内容、条件和先后不变。"
-    },
-    "internal/app/log_transfer_commands.go:*App.validateDiagnosticTransfer": {
-      "digest": "39e373042b2f50d6e842eb1995c22e8a2ea225c545ddd180aa11d0051d17ed24",
-      "kind": "execution",
-      "reason": "D3c-transfer: 只接受copy/export及各自明确scope，重验窗口/忙槽、已加载详情/输出及可选token；验证不写状态/开启对话框或业务IO。"
+      "reason": "D5重启关闭：仍取消所有其它根/组合，仅原已保存并确在关闭的restart必需任务由窄身份合同保留到OnQuit，不能以通用开关保存旧执行。 Asks the controller which command survives closing. The restart that may go on is the same one. Ends the watch of the console through its engine."
     },
     "internal/diagnostic/disk.go:*Store.Archive": {
       "digest": "36218ac0cf8db1a851c58ea581c1351b20c767789758ae8cd481b4d14c244297",
@@ -2741,30 +2551,10 @@
       "kind": "execution",
       "reason": "D3c-transfer: Snapshot方法anchor扩展纳入此既有目录读取：未改源码，持锁返回value.Clone，不泄漏可写目录/连接草稿；不产生保存或命令。"
     },
-    "internal/app/log_cancel_commands.go:*App.diagnosticCancelToken": {
-      "digest": "8b623ee52cf69fcee622130bc6a0e5414a6644eee176978d26f23efa9649435f",
-      "kind": "execution",
-      "reason": "D3c-cancel: read固定console epoch/read+follow两代次与busy，export只固定自己代次/归属及原execution ID；无关poll不令导出取消失效，不返回job/context。"
-    },
-    "internal/app/log_cancel_commands.go:*App.diagnosticCancelValid": {
-      "digest": "54c3d36135733990de0e937c9f4a1ffe449104a4f48f6f09a1cfa35f70fc44a3",
-      "kind": "execution",
-      "reason": "D3c-cancel: 明确read组仅原两个app槽/各唯一名字与life/epoch，export仅原正式导出；拒绝伪合同、重复/其它owner目标，不借新面板或其它功能。"
-    },
-    "internal/app/log_cancel_commands.go:*App.diagnosticExportOwned": {
-      "digest": "343fbbc6ff4af1a5c71e45be7d3369436fff3d5abfb4305e075dcb6a729e57a4",
-      "kind": "execution",
-      "reason": "D3c-cancel: 必须busy、非零原诊断代次和确切diagnostics.export正式执行，计数器相等本身不是业务归属证据。"
-    },
-    "internal/app/log_cancel_commands.go:*App.resolveDiagnosticCancel": {
-      "digest": "701aa237f7d50bfc4a3c17231598c1990d239e8a28cc340f72057bb481927b1c",
-      "kind": "execution",
-      "reason": "D3c-cancel: 纯解析read当前活动组/原life与export原正式根，scope/token/可用条件验证；复用正式TaskCancel准备，无IO/stop，任务根和代次不落保存状态。"
-    },
     "internal/app/task_cancel_commands.go:*App.applyTaskCancel": {
-      "digest": "c17df4798b3377d9a018f8347dc3b43b72fdd5516405b8d59c72b2c213a30256",
+      "digest": "c30be2feb81cb578cdbf046596ef5f6131981d641060c5e59228492d0ba30893",
       "kind": "execution",
-      "reason": "F：删除undoDone识别及专用回滚分支；正式逆向候选未修改模型，按固定owner/job/gen直接取消即可。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 2026-12-24：逐项核对：取消任务改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：任务列表改从登记的事实读取，没有列表时按目标数不符拒绝，与原来空列表的结果相同。每个取消结果的内容和顺序不变。 页面类型改用同名同值的具名常量，取值和比较不变。 Canceling an update is a command of its feature now, so its branches, its lock and its fact left this intent. The other cancellations take the same path as before."
+      "reason": "F：删除undoDone识别及专用回滚分支；正式逆向候选未修改模型，按固定owner/job/gen直接取消即可。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 2026-12-24：逐项核对：取消任务改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：任务列表改从登记的事实读取，没有列表时按目标数不符拒绝，与原来空列表的结果相同。每个取消结果的内容和顺序不变。 页面类型改用同名同值的具名常量，取值和比较不变。 Canceling an update is a command of its feature now, so its branches, its lock and its fact left this intent. The other cancellations take the same path as before. Cancels one task. The logs cancel their two tasks and the watch themselves."
     },
     "internal/app/task_cancel_commands.go:*App.cancelArguments": {
       "digest": "6af53d317f6b355faa85caa46bf3dc8edd09e011b05cc6a570878993a01b707c",
@@ -2777,9 +2567,9 @@
       "reason": "D3c-cancel: 纳入既有提交适配审查，复制请求并标button后ExecuteUICommand；恢复禁止捕获此提交能力，不把它当可直接写job的接口。"
     },
     "internal/app/task_cancel_commands.go:*App.commandJobRefs": {
-      "digest": "88f89c6e5915823daf35008dc8a7bb829d1f8f800bb2a8659374a72f89df50f4",
+      "digest": "09bcbadeebaed0f7e467dd0a7e98674e85619df44c921c379d08d3551b0b81b9",
       "kind": "execution",
-      "reason": "按稳定顺序枚举应用、仓库和页面的原任务，一次观测共享同一组引用。更新安装继续走专用的分阶段取消路径。"
+      "reason": "按稳定顺序枚举应用、仓库和页面的原任务，一次观测共享同一组引用。更新安装继续走专用的分阶段取消路径。 Reads the slots of the logs from their engine, in the same order."
     },
     "internal/app/task_cancel_commands.go:*App.jobCancelRequest": {
       "digest": "87591483524c6291fae32d3432ee29bc90a0ad9536867747f68f8adde721edf4",
@@ -2787,9 +2577,9 @@
       "reason": "D3c-cancel: 纳入既有固定目标引用审查：按确切job指针查命名ref，再由同factory发稳定请求，不重新按当前页猜目标。"
     },
     "internal/app/task_cancel_commands.go:*App.newTaskCancelExecution": {
-      "digest": "be9e7937aeb9a0d29776d2e3d4ccdcbc4419ef93238449867a9c9d69ddd3787b",
+      "digest": "6ca0c71723217fdce685889f609dd0623bbefa132be50cc2deed302d9ae4078a",
       "kind": "execution",
-      "reason": "D5取消: 更新取消只能匹配updates.cancel及完整原正式scope合同，target包含准确Task/Update值；终态释放更新scope/执行/进度引用，不保留旧执行桥。 2026-12-24：准备好的目标改存执行的唯一目标字段，合同、守卫和收尾不变。 2026-12-24：任务、取消的任务列表、更新检查事实改为按登记的种类读写，内容、条件和先后不变。 执行改由 cmdexec.New 建立，交入同一个取消目标，之后不能替换；内核、结果和收尾不变。 Canceling an update is a command of its feature now, so its branches, its lock and its fact left this intent. The other cancellations take the same path as before."
+      "reason": "D5取消: 更新取消只能匹配updates.cancel及完整原正式scope合同，target包含准确Task/Update值；终态释放更新scope/执行/进度引用，不保留旧执行桥。 2026-12-24：准备好的目标改存执行的唯一目标字段，合同、守卫和收尾不变。 2026-12-24：任务、取消的任务列表、更新检查事实改为按登记的种类读写，内容、条件和先后不变。 执行改由 cmdexec.New 建立，交入同一个取消目标，之后不能替换；内核、结果和收尾不变。 Canceling an update is a command of its feature now, so its branches, its lock and its fact left this intent. The other cancellations take the same path as before. Names one task."
     },
     "internal/app/task_cancel_commands.go:*App.resolvePageCancel": {
       "digest": "1f1a622537d39f05b82df43ff64226d9357a81321b7858e690a44f5247f81c85",
@@ -2802,84 +2592,19 @@
       "reason": "D3c-cancel: 纳入既有单槽取消合同审查，未改源码：命名候选必须唯一/仍busy，校验显式代次和原owner/page；不是日志前缀switch兜底。 F1 2026-11-14: Require explicit PageID for page-owned job cancellation."
     },
     "internal/app/task_cancel_commands.go:*App.taskCancelGuard": {
-      "digest": "3b872861b8081a0c4bb567c22950b7517e1cda400eccadae8ee9179d6c0c0e6a",
+      "digest": "a1540f781abaa5b9c56024b82cc5d9c1b605d7a532cfcdc2647ed56a8154e2b8",
       "kind": "execution",
-      "reason": "D5取消: 更新专用围栏委托原execution/plan/scope/代次校验，普通read/log组既有owner/epoch保持；不是允许generic task.cancel访问更新槽。 Canceling an update is a command of its feature now, so its branches, its lock and its fact left this intent. The other cancellations take the same path as before."
+      "reason": "D5取消: 更新专用围栏委托原execution/plan/scope/代次校验，普通read/log组既有owner/epoch保持；不是允许generic task.cancel访问更新槽。 Canceling an update is a command of its feature now, so its branches, its lock and its fact left this intent. The other cancellations take the same path as before. Guards one task."
     },
     "internal/app/task_cancel_commands.go:*App.taskCancelRequest": {
-      "digest": "ecd3e90594b206a77a8ecea32f0eb26143a047fe80d99ef24690ff6753e4f1ce",
+      "digest": "9c88389c249531ced87c53f6c51978b7a55e88696f216e089117a1802b82a0ee",
       "kind": "execution",
-      "reason": "D3c-cancel: job/activity/ui.state取消引用对诊断read组或原诊断export发相同diagnostics.cancel+scope taskToken，其余保持task.cancel+精确seq；没有UI/外部语义分叉。"
+      "reason": "D3c-cancel: job/activity/ui.state取消引用对诊断read组或原诊断export发相同diagnostics.cancel+scope taskToken，其余保持task.cancel+精确seq；没有UI/外部语义分叉。 A task of the logs is canceled by their command with their token."
     },
     "internal/app/task_cancel_commands.go:taskCancelFact": {
       "digest": "ae76b3ffc631ccfa08302b8f2a307188aba6d21ed97fd99f943c33f4faac7005",
       "kind": "execution",
       "reason": "D3c-cancel: 只取原任务命名/代次/owner和实际原execution ID，标量进入目标/收据，既不执行也不泄漏job写能力。 2026-12-24：任务事实的类型移回应用包，计算不变。 The summary of a task and its facts moved to the feature package under other names. Order, names and content in the receipt are the same."
-    },
-    "internal/app/log_maintenance_commands.go:*App.applyDiagnosticMaintenance": {
-      "digest": "528a3a1465eeac98c6917f0da2b6f72260547474189a5969322a6570f3efbe71",
-      "kind": "execution",
-      "reason": "D3b-clean: 只向worker交原维护scope和handoff，停止旧派生读后注册app文件任务，不查询当前Git/仓库执行器。"
-    },
-    "internal/app/log_maintenance_commands.go:*App.commitDiagnosticMaintenance": {
-      "digest": "ef4eb1f02735af5e0bc13aecc5953c1a5a58cdf64c7de6e45bb9154151b6ce86",
-      "kind": "execution",
-      "reason": "D3b-clean: owner串行最终Commit后按真实内存和逐文件前缀发布；部分错误保留事实及原错误，同根continuation读取幸存日志，零IO不虚构维护收据。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 2026-12-24：日志维护事实改为按登记的种类读写，内容、条件和先后不变。"
-    },
-    "internal/app/log_maintenance_commands.go:*App.diagnosticMaintenanceSceneCurrent": {
-      "digest": "90b69b4fab2a2ca34118144a03d2bb8d71f0b44d5ebeddcfa8cc95409bf3d9de",
-      "kind": "execution",
-      "reason": "D3b-clean: UI安装须仍是原Store/console epoch且可见，替换或退出不改新现场；IO事实另按原提交记录。"
-    },
-    "internal/app/log_maintenance_commands.go:*App.diagnosticMaintenanceTaskGuard": {
-      "digest": "9e434c0f52a32a4caa444d47f65afedd46e1101b9604c2778afcd573b2558071",
-      "kind": "execution",
-      "reason": "D3b-clean: 原日志Store运行/console/槽generation固定；准备和提交后读分别验证scope，拒绝晚到和换sink结果。"
-    },
-    "internal/app/log_maintenance_commands.go:*App.diagnosticMaintenanceValid": {
-      "digest": "54eca7b896c483a6c457eda09689e8a017a17e0b1f29aaffbb9df2e476f0e0e9",
-      "kind": "execution",
-      "reason": "D3b-clean: 接受前比完整原console和两槽代次；接受后比原slot及scope，提交后检查原sink/policy/新维护版本，不重新挑当前目标。"
-    },
-    "internal/app/log_maintenance_commands.go:*App.failDiagnosticMaintenance": {
-      "digest": "e18d65d0689e678cd8999720176a18000d95e15c335e68f3154581b89d9d6825",
-      "kind": "execution",
-      "reason": "D3b-clean: 维护失败明确log_maintenance_failed与原范围故障，不抹实际前缀；后续读错误不冒充原维护成功。"
-    },
-    "internal/app/log_maintenance_commands.go:*App.installDiagnosticMaintenance": {
-      "digest": "1676002eb86dad05ba2173b24f5a14ae98f89b82edf4f27d6fd063b328c4e49e",
-      "kind": "execution",
-      "reason": "H24：真实清理结果才移除被清记录的Text/Reading，保留原实际partial/失败前缀与原代次；不把新索引当原生编辑器。"
-    },
-    "internal/app/log_maintenance_commands.go:*App.publishDiagnosticMaintenanceRead": {
-      "digest": "64f8fcd6b3a587483481c3b64fd0d5cb082a0dcafc95c50ee42f8dfe1b3eb51f",
-      "kind": "execution",
-      "reason": "D3b-clean: 原必需任务发布loaded/partial真实snapshot，同根记录读取完整度；维护原错误保留，取消/换目标结果不能安装。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 2026-12-24：日志快照事实改为按登记的种类读写，内容、条件和先后不变。"
-    },
-    "internal/app/log_maintenance_commands.go:*App.resolveDiagnosticMaintenance": {
-      "digest": "c19c56ceeb10570e640ddf204334a21a0714d505d79a1b7ab09ca09cfcc948bb",
-      "kind": "execution",
-      "reason": "D3b-clean: 纯捕获原Store/sink/policy/维护版本和console/槽代次，校验mode/token/可用条件，不执行IO，不让查询触发清理。 2026-12-24：日志维护事实改为按登记的种类读写，内容、条件和先后不变。"
-    },
-    "internal/app/log_maintenance_commands.go:*diagnosticMaintenanceHandoff.discard": {
-      "digest": "347f82433f10212e87ac143c9f7f084e46584aa6621024025d76e54837cde25a",
-      "kind": "execution",
-      "reason": "D3b-clean: 终态幂等关闭并释放原租约，writer不等丢弃回调；释放在互斥锁外，不捕获App。"
-    },
-    "internal/app/log_maintenance_commands.go:*diagnosticMaintenanceHandoff.put": {
-      "digest": "c294d37a268c843522284c88043d114976fac4b31b0ab691923bdab9de9dcc02",
-      "kind": "execution",
-      "reason": "D3b-clean: worker只能交一个原租约，终态先到或重复交付均丢弃并取消；没有迟到提交能力。"
-    },
-    "internal/app/log_maintenance_commands.go:*diagnosticMaintenanceHandoff.take": {
-      "digest": "f5c59b179b6c466b9047b242bfaca7d5a4f3886edc4b242a9667ab854c8b9aeb",
-      "kind": "execution",
-      "reason": "D3b-clean: owner独占取走租约后清引用，Commit/Discard在同一序列结算。"
-    },
-    "internal/app/log_maintenance_commands.go:*diagnosticMaintenanceIntent.fact": {
-      "digest": "087579ee06b0017eb842a7cad01cc8bbb3beb7b1b6147e15c8cb0ded033a637f",
-      "kind": "execution",
-      "reason": "D3b-clean: 只构造纯标量原维护描述，不把计划/开始读取算实际效果，不含Store/lease/正文。 2026-12-24：日志维护事实的类型移回应用包，计算不变。"
     },
     "internal/diagnostic/disk.go:*Store.Close": {
       "digest": "dfa89b1b70bf8741e05fbce1b7caabaf660edc628dffde1a49e59b0258806625",
@@ -3042,9 +2767,9 @@
       "reason": "D4: 精确两个稳定ID，无前缀/默认兼容兜底。"
     },
     "internal/app/titlebar_commands.go:toolbarUseEffect": {
-      "digest": "888a890a81a771c3f00e85d4cd0f5a766e52f88a00f185bb7f6d039dff3b1129",
+      "digest": "b5a6754aff91c5354c90295a54cd93ffbb1df2a51e65ef1cef4c4f6a1f9b8a78",
       "kind": "execution",
-      "reason": "D4: 必须命令ID与七池的原面板相符，实际opened/refreshed及Visible/Open才承认；查询、关闭、错误前置和无效果处理器调用不学习。 2026-12-24：日志面板、辅助面板事实改为按登记的种类读写，内容、条件和先后不变。"
+      "reason": "D4: 必须命令ID与七池的原面板相符，实际opened/refreshed及Visible/Open才承认；查询、关闭、错误前置和无效果处理器调用不学习。 2026-12-24：日志面板、辅助面板事实改为按登记的种类读写，内容、条件和先后不变。 Reads the console receipt from its feature."
     },
     "internal/app/titlebar_commands.go:withTitlebarConfiguration": {
       "digest": "f4e5990798f1a100205e8a472ca54ff38d628e979e5d469417ef8d09e7a5cea5",
@@ -4123,8 +3848,8 @@
     },
     "internal/app/ui_commands.go:buildCommandDefinitions": {
       "kind": "execution",
-      "digest": "95174c6ee77eae6c2a6be84606f36a765e396eafbbb7cb7272ba10d1e88d789d",
-      "reason": "history.find 声明 set、clear、step，history.search 声明 set。沿用原页面准入、阅读或过滤发布和撤销合同。 注册 files.sort 及排序枚举、目录优先与原有页面和投影约束。 history.search 与 history.find 增加可选 scope=effective、join=and/or，定位补充 append、replace，命令 ID、所有权、撤销和结果合同不变。 2026-12-23：四条 files.* 的定义移到各自函数，目录顺序、参数和合同不变。 about.link 的定义改由 about 包提供，位置不变；app.about 的状态合同引用同一标识；其余只改名。 tag.open keeps its place in the list and takes its definition from the tag package. The published definition is the same. The commands of updates and restarting take their definitions from their features. The published descriptions are the same."
+      "digest": "e0516d783e480da1cf75850e6a03fd192121c910e17c80e3f67c5e6cc562929e",
+      "reason": "history.find 声明 set、clear、step，history.search 声明 set。沿用原页面准入、阅读或过滤发布和撤销合同。 注册 files.sort 及排序枚举、目录优先与原有页面和投影约束。 history.search 与 history.find 增加可选 scope=effective、join=and/or，定位补充 append、replace，命令 ID、所有权、撤销和结果合同不变。 2026-12-23：四条 files.* 的定义移到各自函数，目录顺序、参数和合同不变。 about.link 的定义改由 about 包提供，位置不变；app.about 的状态合同引用同一标识；其余只改名。 tag.open keeps its place in the list and takes its definition from the tag package. The published definition is the same. The commands of updates and restarting take their definitions from their features. The published descriptions are the same. diagnostics.open and the list of the console come from the feature, at the same places."
     },
     "internal/feature/command.go:Admission.Foreground": {
       "digest": "6a8a6cfdd407fd03d9d51ffd0ae407c0f3ca60b031e3d6d2984059fba2efa91a",
@@ -4402,9 +4127,9 @@
       "reason": "独立引用跳转才解析为位置命令，组合条件沿过滤路径执行。 2026-12-23：缺省的引用文字和类型从 draft 取，解析与错误不变。"
     },
     "internal/app/text_controls.go:*App.textLifetime": {
-      "digest": "eb163f1c05ccd7908c7370235d09361876e1faaaa173e6fd76c8aa632928a6f9",
+      "digest": "f8e4d7b18e92ec0edfe70ece3e56284ff6e01d281aa28aa3f1b599e4227cec65",
       "kind": "component",
-      "reason": "H12：命令库查询以run+panelSession隔离原生IME/输入，原参数表单仍有自身inputSession；不暴露业务字符串地址。取独立顺序列表并与隐藏页面合并，沿原控件实例查找。"
+      "reason": "H12：命令库查询以run+panelSession隔离原生IME/输入，原参数表单仍有自身inputSession；不暴露业务字符串地址。取独立顺序列表并与隐藏页面合并，沿原控件实例查找。 The search field lives as long as the session of the console."
     },
     "internal/viewui/text.go:SearchFieldGroup": {
       "digest": "d143985de7aced0de47593ff9107a33430207c67f217c0729e516dc8ed43d756",
@@ -4532,9 +4257,9 @@
       "reason": "H3b2a：补入审查；同步跨页commit任务显式e和已捕获prior父任务，原owner guard/错误终态不变，不能借无关active根。"
     },
     "internal/app/ui_command_execution.go:*App.taskOwnerAllowed": {
-      "digest": "cb29cfe05c3375919baaa18e6854632c053fde2f39d732c859fb18c9fe18d7fa",
+      "digest": "37bfb8ea274d563f9fdd4c48bc47f388bb8646ef28d8be29ddd026bebfdf0a4a",
       "kind": "execution",
-      "reason": "H3b2a：统一校验query/untyped/缺kernel、终态或applying、sealed缺parent、foreign/closed父任务；错误归显式原根或独立App错误，不取ambient。 功能声明的命令还不能说明后台任务的守卫，登记任务时明确失败，不再走到空目标。目前没有这样的命令登记任务。 A feature may own background work once its intent says what the results still belong to. A feature without that is refused as before."
+      "reason": "H3b2a：统一校验query/untyped/缺kernel、终态或applying、sealed缺parent、foreign/closed父任务；错误归显式原根或独立App错误，不取ambient。 功能声明的命令还不能说明后台任务的守卫，登记任务时明确失败，不再走到空目标。目前没有这样的命令登记任务。 A feature may own background work once its intent says what the results still belong to. A feature without that is refused as before. An export prepared by a feature runs with the guard of the application's export."
     },
     "internal/app/execution_binding.go:*App.bindingForTask": {
       "digest": "477d4b0d9726ae597018a946ac8e564cd1fa644209fef89e6550220b00743d4b",
@@ -4862,9 +4587,9 @@
       "reason": "H4：纯读取有限正文ID/XY/恢复版本/挂载标志，包含SDK布局后夹紧的最终原生滚动；不返ScrollState/Handle指针，不读写业务或启动任务。"
     },
     "internal/app/clipboard_commands.go:*App.applyClipboard": {
-      "digest": "d36956c0ea6369a8d1b4aba9bcd1accc928534341d5f1c7490f505319dd87207",
+      "digest": "aa09a2a201f799c6eb0755b982519d315e4d2c18357da5e554b67ffd9194a802",
       "kind": "execution",
-      "reason": "原执行实际将内容提交给系统剪贴板后记录短时成功提示，提示不含复制载荷，不新建操作根。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。摘要所缺字段按固定提交补读，复核内容摘要并拒绝晚到的旧复制请求。 2026-12-24：逐项核对：剪贴板改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：剪贴板事实改为按登记的种类读写，内容、条件和先后不变。"
+      "reason": "原执行实际将内容提交给系统剪贴板后记录短时成功提示，提示不含复制载荷，不新建操作根。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。摘要所缺字段按固定提交补读，复核内容摘要并拒绝晚到的旧复制请求。 2026-12-24：逐项核对：剪贴板改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：剪贴板事实改为按登记的种类读写，内容、条件和先后不变。 Uses the clipboard receipt that features share."
     },
     "internal/app/clipboard_commands.go:*App.clipboardSuggestions": {
       "digest": "450557178e7ced1690f59f199a73f37e24035eeebc934bbd4271e1dc8f7395f0",
@@ -4878,8 +4603,8 @@
     },
     "internal/app/clipboard_commands.go:*App.resolveClipboard": {
       "kind": "execution",
-      "digest": "dfae93a8960c118a0593fba458b466f6804ee2e52575f3e3cf8c053ba0ec1386",
-      "reason": "表达式复制只格式化已解析的过滤或定位条件，继续通过原剪贴板命令校验页面、冻结内容和交付结果。 2026-12-23：从槽位的已显示内容匹配归因行，找不到时的拒绝规则不变。 2026-12-23：归因行改从 State.Lines 匹配，拒绝规则不变。 2026-12-24：剪贴板事实改为按登记的种类读写，内容、条件和先后不变。 两处类型比较换成同值常量，复制内容的选取不变。 Tag IDs now come from the tag package, which refuses unread content and an ID a lightweight tag does not have, with the messages used before. It still only reads; the copied text and its target are the same."
+      "digest": "184ac367664ffb4cc992ca93f3abf4d7b509616c18201e3bd601ea9eb1b3eb69",
+      "reason": "表达式复制只格式化已解析的过滤或定位条件，继续通过原剪贴板命令校验页面、冻结内容和交付结果。 2026-12-23：从槽位的已显示内容匹配归因行，找不到时的拒绝规则不变。 2026-12-23：归因行改从 State.Lines 匹配，拒绝规则不变。 2026-12-24：剪贴板事实改为按登记的种类读写，内容、条件和先后不变。 两处类型比较换成同值常量，复制内容的选取不变。 Tag IDs now come from the tag package, which refuses unread content and an ID a lightweight tag does not have, with the messages used before. It still only reads; the copied text and its target are the same. Needs a bound clipboard and uses the receipt that features share."
     },
     "internal/app/clipboard_commands.go:clipboardFormField": {
       "digest": "c5b2af732c31278d491ed38335f45daf798dad981895ccc14ad7c59b5d6a92ad",
@@ -4897,9 +4622,9 @@
       "reason": "H23：原Markdown scene/document与输入key验证后只立即交native registry，目录偏好/资源生命及业务命令不变。 核对前台连续挂载、原页实例与正文才登记输入、回写阅读位置或执行目录命令。 以原页面、实例、文件和场景校验报告，不重复构造正文和目录投影。 只有 diagram 或 markdown-code 的 clipboard.copy 成功后才给原块反馈，标题选择继续走 markdown.toc。"
     },
     "internal/app/markdown_host.go:*App.markdownPreview": {
-      "digest": "1434cad4fd13965036ef805343c9a1ed6a23338adafdcd7588b4816e61aac717",
+      "digest": "a92b248799bb387afe7baf639dcf0b1ee38fe73c46501700c8abcda054efbfe4",
       "kind": "execution",
-      "reason": "跟踪正在显示的 Markdown 组件，切换时释放旧组件的派生图像，仍按原页面消费有限报告。"
+      "reason": "跟踪正在显示的 Markdown 组件，切换时释放旧组件的派生图像，仍按原页面消费有限报告。 Binds the clipboard of the window."
     },
     "internal/app/markdown_host.go:*App.markdownProjection": {
       "digest": "e9d48cdc5bbfe697938cfd414373013540752b7fc5c783b56eb1d2035af551ca",
@@ -5491,61 +5216,6 @@
       "kind": "execution",
       "reason": "H7：只复制公开连接描述，丢弃运行control/transport；无历史兼容、执行器或可写引用进入持久状态。"
     },
-    "internal/app/diagnostic_detail.go:diagnosticSectionKey": {
-      "digest": "ac14b90c5557d465a8a71d0e7b1bc0241a80f451835b2b49c195ed07783a9af4",
-      "kind": "execution",
-      "reason": "H8：空section纯计算为原命令分区，不在绘制时补写业务默认；模型/UI/query共用同一key，新增关键helper纳入审查。"
-    },
-    "internal/app/log_component_reading.go:*App.captureDiagnosticNativeReading": {
-      "digest": "86cba9c5fdd2c96bc18e7594e8b68a51d2a0b9bec7b5550bb3e53cf1e619eae3",
-      "kind": "execution",
-      "reason": "H8：正式reader准备前只安装当前原文档/分区/版本的原生选择和位置，供真实Find种子与范围计算；不是UI业务字段发布。"
-    },
-    "internal/app/log_component_reading.go:*App.diagnosticBodyReadingValue": {
-      "digest": "98adfe51aee30f7bf0313439bbbf3c49c4193d2d50debfd679fe14b006ee72a1",
-      "kind": "execution",
-      "reason": "H24：按分区克隆唯一业务Reading，只匹配原native读者的有限选区/姿态可覆盖，不镜像查找/跳行/折叠语义。 运行实例、正文身份和版本校验沿用既有逻辑，阅读值与原生窗口分离。"
-    },
-    "internal/app/log_component_reading.go:*App.diagnosticConsoleReadingValue": {
-      "digest": "0bc0a4267c81a4d1f642cf919436713c4f4f8ec006d70eb2a0ed83aeec48c117",
-      "kind": "execution",
-      "reason": "H8：按scene/readingVersion读取UI布局后标量Position/Anchor，缺组件回Core原值；pending归档保留保存位置，不持ListState。"
-    },
-    "internal/app/log_component_reading.go:*App.diagnosticNativeBody": {
-      "digest": "b0474f192dbe96020b8fa56ce66a97c8868f01a7ff405310292438ba6786451e",
-      "kind": "execution",
-      "reason": "H8：原reader identity/section/record/语义version四重匹配后只返回新ReadingState副本和Focused；旧分区/替换正文不能被借用。"
-    },
-    "internal/app/log_component_reading.go:*App.installDiagnosticComponentReading": {
-      "digest": "560f3e987cf086cca23f78dace241bd07db32262b6435f351cff6ac81e50f8b5",
-      "kind": "execution",
-      "reason": "H24：原记录/分区/identity/version及有限数值/选区范围守卫保持，只merge几何选区进唯一Reading；删除Core native RestoreReading。"
-    },
-    "internal/app/log_component_reading.go:mergeDiagnosticComponentReading": {
-      "digest": "fae0fff29f47ebccb43c728fffc6171e4446dfd67fee94f70febaaa82234bb79",
-      "kind": "execution",
-      "reason": "H8：明确仅Selections深复制及XY/Anchor位置例外，返回Core business；Find/GoTo/FindScope等保持Core，AST负例拒绝字段扩大/完整替换/业务helper。 运行实例、正文身份和版本校验沿用既有逻辑，阅读值与原生窗口分离。"
-    },
-    "internal/app/log_host.go:*App.consumeLogReport": {
-      "digest": "6332d36385bd2dcbf3d5ad9a87bffcb7795f2e5ad796140f7a769384eab7797a",
-      "kind": "execution",
-      "reason": "清除筛选报告只提交 diagnostics.filters.clear，沿用原控制台、快照与阅读器版本检查。"
-    },
-    "internal/app/log_host.go:*App.diagnosticDetailView": {
-      "digest": "e82f8a2c983559cc20e7f3817979e5f3101584e508452a9bd186d58118389075",
-      "kind": "execution",
-      "reason": "H23：只已接受且仍打开详情注册原scene/reader/version的UI focus能力；直接恢复不递增Core bodyFocusSerial。"
-    },
-    "internal/app/log_host.go:*App.diagnosticsView": {
-      "digest": "5fee8ae283c71de916e3aa1f3f94ad2e2b223c657049caa92c082d8300b16000",
-      "kind": "execution",
-      "reason": "H8：整个日志控制台装配迁独立UI，Core只持正式状态和服务；技术readingScene登记与错误展示有界，不构造widget或传业务闭包。"
-    },
-    "internal/app/log_projection.go:*App.logProjection": {
-      "kind": "execution",
-      "digest": "c0fe3d49f07de7457bd0cf78eafccaf76bfd8cf0b75cefe69a8a613eca4cae56",
-      "reason": "按当前筛选、正文及查找跳行状态投影空态和紧凑菜单文案，不改原始输出。 只增加条件名称与合并计数的本地化文字，筛选字段和命令不变。 级别菜单的取值改为命令和状态使用的大写名称，菜单才能提交并显示所选级别；仍只投影，不改状态。"
-    },
     "internal/logui/detail.go:*Runtime.BodyReading": {
       "digest": "dc216b8d72b3940aebe1cf9788cab5fbcb878f50d9bdd544688f5dadc8c08d5f",
       "kind": "execution",
@@ -5852,14 +5522,14 @@
       "reason": "重置范围复用 operations.filter，清空仅接受未筛选且版本相同的确认菜单。逆向动作校验原仓库和载荷，完成后只记临时回显。"
     },
     "internal/app/operations_host.go:*App.operationsView": {
-      "digest": "a24383f8abf653e33b59680afa6852e95f8396b2311665efd09eeeb9dae0701a",
+      "digest": "6972fe46d40a2a56c3a0b1c34941fff2563de164d34695fe0ff99416b5514d69",
       "kind": "execution",
-      "reason": "H10：只装配独立operationsui/克隆投影/有限报告，不再建widgets或App业务闭包；clipboard服务留Core。"
+      "reason": "H10：只装配独立operationsui/克隆投影/有限报告，不再建widgets或App业务闭包；clipboard服务留Core。 Binds the clipboard of the window."
     },
     "internal/app/operations_projection.go:*App.operationsProjection": {
       "kind": "execution",
-      "digest": "90858a40ea36d959743837059c1c49d37437599df1f5f4395360aa03484cb707",
-      "reason": "投影仓库、收藏动作、可见数和清空范围，保留原逆向令牌和记录标识。"
+      "digest": "f56e464aa7be199289ecd121f86ccc158229fe8a47feb2444eaeaa2e27fc85a9",
+      "reason": "投影仓库、收藏动作、可见数和清空范围，保留原逆向令牌和记录标识。 Durations come from the diagnostic package."
     },
     "internal/app/operations_projection.go:*App.operationsReadingValue": {
       "digest": "6728b8f6ba242d864f40cd6a804841e32d7ee190d07c6307e39f4d2a4c9c0b3d",
@@ -6032,9 +5702,9 @@
       "reason": "H25：原lifetime/content identity/唯一ReadingVersion与实际文本匹配后只读UI native pose；删除Core Buffer Version并保留UI InputVersion职责。"
     },
     "internal/app/command_component_reading.go:*App.installCommandComponentReading": {
-      "digest": "1ac13745fda6cde56eee67f9dd35b61186ca0f5513512f1bcece417c694eecf7",
+      "digest": "ff1d8bac56d2619634e73096b1edec7db5f0bea783968c3b8af636701d764ede",
       "kind": "execution",
-      "reason": "H25：只校验原doc/文本/阅读安装版与原Find/GoTo合同，有限选区/几何clone归档进draft.Reading或outputReading；不持State/control/第二业务阅读。"
+      "reason": "H25：只校验原doc/文本/阅读安装版与原Find/GoTo合同，有限选区/几何clone归档进draft.Reading或outputReading；不持State/control/第二业务阅读。 Takes selection and position only, through readingcontrol."
     },
     "internal/app/command_component_reading.go:*App.releaseClosedCommandComponents": {
       "digest": "b7c5994f835d10ba4480bc28347d62f0fd0f5c85c5d6d53b4a9123ad317fc355",
@@ -7087,9 +6757,9 @@
       "reason": "只为标签、本地和远程引用投影图标名，保留引用键、上游关系、菜单及主题颜色。"
     },
     "internal/app/history_reading.go:*App.historyView": {
-      "digest": "5a158a44bcecdef1de463965b1f8c47a107cdaceae22a76a323e570a72449be7",
+      "digest": "a3decb31bef368c6a3d346e347040548e3f2a97b199fb9885c52147336a15302",
       "kind": "execution",
-      "reason": "H15：生产唯一有限project/render/consume装配；UI只得Snapshot及有限Client，不捕获业务闭包，列结果只确认真实应用前缀。 H15布局后快照复核：Core给原page绑定只读scene ReadingSource及self-owner标识，UI仍只接DTO/有限Client；不将page或写回调传入组件。 H15场景释放复核：替换mounted page前先捕获旧组件最终primitive pose，然后释放旧scene；新Source只按新page绑定，不释放仍待layout的当前帧。 比较释放报告与该类型实际已应用的列宽，沿用原生预览的接受与恢复流程。 场景切换交给 readingMount，先保存旧页位置再释放；来源、归属和场景一次装入 pageSource。 绘制后按阅读位置请求头像。requestAvatars 只在选择图片来源时启动可取消的读取，结果按仓库核对后安装，不改历史、选择或位置。"
+      "reason": "H15：生产唯一有限project/render/consume装配；UI只得Snapshot及有限Client，不捕获业务闭包，列结果只确认真实应用前缀。 H15布局后快照复核：Core给原page绑定只读scene ReadingSource及self-owner标识，UI仍只接DTO/有限Client；不将page或写回调传入组件。 H15场景释放复核：替换mounted page前先捕获旧组件最终primitive pose，然后释放旧scene；新Source只按新page绑定，不释放仍待layout的当前帧。 比较释放报告与该类型实际已应用的列宽，沿用原生预览的接受与恢复流程。 场景切换交给 readingMount，先保存旧页位置再释放；来源、归属和场景一次装入 pageSource。 绘制后按阅读位置请求头像。requestAvatars 只在选择图片来源时启动可取消的读取，结果按仓库核对后安装，不改历史、选择或位置。 Binds the clipboard of the window."
     },
     "internal/historycommand/client.go:Bind": {
       "digest": "1d2a22d21c3b46024bb92de8b6abdacb9d7c7b12e48c6897a0dfb551c03cc107",
@@ -7967,9 +7637,9 @@
       "reason": "H17: Projects current page source/side and existing draft options into command-panel defaults; no direct native access."
     },
     "internal/app/content_commands.go:*App.contentUIState": {
-      "digest": "2f24bcf4b4155b3b22ef86ce7ada1eb686d9704561cf2c18383a8cf89bdf942b",
+      "digest": "aad4c6dedc4eacc7aac3c1080a79bd0f035fe694b75b647dae71906dc56956aa",
       "kind": "execution",
-      "reason": "按目标页有效布局预留一至两侧，仍以规范阅读状态与组件报告构造独立的选区、查找、光标和跳行数据。仅读取已装载正文，不安装或应用操作。"
+      "reason": "按目标页有效布局预留一至两侧，仍以规范阅读状态与组件报告构造独立的选区、查找、光标和跳行数据。仅读取已装载正文，不安装或应用操作。 Same fields under the shared type."
     },
     "internal/app/content_commands.go:contentAvailable": {
       "kind": "execution",
@@ -8032,9 +7702,9 @@
       "reason": "旧挂载的被动错误与滚动先按挂载、正文及阅读版本过滤。有效报告继续沿原命令入口提交。 快照必须与当前展示对象和阅读代次一致，只允许报告可见渲染错误，随后在注册输入或执行业务前返回。 Diff 调宽携带原场景、文档及挂载，复核可用的双栏投影后进入 layout.resize；快照和旧报告不能改动布局。"
     },
     "internal/app/filebody_host.go:*App.fileView": {
-      "digest": "5960c93f265b70d3fa760011f5893b19f812708b61daa7b9e10a94f19e6d5052",
+      "digest": "8ce9b49710bb6f59d705d815e68ce0bc84c76b32da65c0d44e21361ad98bcce7",
       "kind": "command-entry",
-      "reason": "渲染后绑定实际创建的阅读器。拒绝旧回报时仅当前有效挂载可以撤销原生临时变化。 场景切换交给 readingMount，来源仍在渲染后由 bindFileBodySource 绑定。"
+      "reason": "渲染后绑定实际创建的阅读器。拒绝旧回报时仅当前有效挂载可以撤销原生临时变化。 场景切换交给 readingMount，来源仍在渲染后由 bindFileBodySource 绑定。 Binds the clipboard of the window."
     },
     "internal/app/filebody_projection.go:*App.fileBodyDocumentIdentity": {
       "digest": "55f3360ee2e2859881886011a6113c2f51c2a399718ed9d9b48c62becbdd71b9",
@@ -8242,9 +7912,9 @@
       "reason": "H17: Host-side event mapping submits reader.control with the frozen original reader identity; file UI never receives this App-bound value. 阅读控件以挂载时的参数提交 reader.control；显式清空跳转行同样走类型化参数编码。"
     },
     "internal/app/reader_state.go:readerState": {
-      "digest": "08a1329bb43c15fc5257678187c2a47566d3f5208499e24f251a8cea3394fb6d",
+      "digest": "c893ccc9a7435619dd0ffa662ad0ca933ec3811c006ba921fc4cd2e655b38f4a",
       "kind": "execution",
-      "reason": "H25：全部scope纯ReaderView计算查询，SDK原生状态不参与，未知必要正文失败；查询不提交用户意图。"
+      "reason": "H25：全部scope纯ReaderView计算查询，SDK原生状态不参与，未知必要正文失败；查询不提交用户意图。 Same fields under the shared type."
     },
     "internal/filebodyui/bars.go:*native.barButton": {
       "kind": "component",
@@ -8687,9 +8357,9 @@
       "reason": "H18: Pure validation requires original Blame page and optional layout token; delegates bounded column algorithm without new execution layer. 按原页准入并验证当前共享布局令牌，只构建已校验的 Blame 列候选。 页面类型改用同名同值的具名常量，取值和比较不变。"
     },
     "internal/app/blame_host.go:*App.blameView": {
-      "digest": "3ab7947b9e89717e0222224b4a9bc2eed8585bab3d0206d3538938d0925cd72d",
+      "digest": "fff08d2c6a472fbf9095ffaee4f867dad9fe0936df41f31fcfbbe6c64a3ccf73",
       "kind": "execution",
-      "reason": "H18: Assembly projects immutable Blame, mounts UI-owned list, archives old bounded pose and maps a finite report; no native table or business mutation callback. Binds host diagnostic clipboard service for the formal copy handler; no service capability is passed to blameui. 场景切换交给 readingMount，先保存旧页位置再释放；来源、归属、场景和文档一次装入 pageSource。"
+      "reason": "H18: Assembly projects immutable Blame, mounts UI-owned list, archives old bounded pose and maps a finite report; no native table or business mutation callback. Binds host diagnostic clipboard service for the formal copy handler; no service capability is passed to blameui. 场景切换交给 readingMount，先保存旧页位置再释放；来源、归属、场景和文档一次装入 pageSource。 Binds the clipboard of the window."
     },
     "internal/app/blame_host.go:*App.consumeBlameReport": {
       "digest": "5639963f89d3c3011adc5434a104195dcc14d33f077906619577cdb0349d00aa",
@@ -9107,9 +8777,9 @@
       "reason": "H23：原Search字段/scene/已接受读取守卫保持，原生输入姿态交UI，不触发query提交。 先验证搜索控件所在的原页、文档和挂载，再交接输入、读取位置及语义意图。 原页面及结果身份照旧校验，列宽和分隔提交沿正式命令更新共享布局。"
     },
     "internal/app/search_host.go:*App.matchesView": {
-      "digest": "d993d685e5df9485809a6de79a252f607be681303f17ab3bf64cd7d61ad47509",
+      "digest": "20b33f2702363c6b9cea61fa72af11437a8abd9ea5fd0b0049a17098ff663d7c",
       "kind": "command-entry",
-      "reason": "H23：旧search-context Core focus闭包删除；typed UI场景注册与当前页目标匹配后由global registry消费，Grep/Blob生命周期保持。 场景切换交给 readingMount，先保存旧页位置再释放；来源、归属、场景和文档一次装入 pageSource。"
+      "reason": "H23：旧search-context Core focus闭包删除；typed UI场景注册与当前页目标匹配后由global registry消费，Grep/Blob生命周期保持。 场景切换交给 readingMount，先保存旧页位置再释放；来源、归属、场景和文档一次装入 pageSource。 Binds the clipboard of the window."
     },
     "internal/app/search_projection.go:*App.searchScene": {
       "digest": "d9c7fa7b24d277c3d62d660a860d124491019fe68686fd1674f7d19804fad0c1",
@@ -9492,9 +9162,9 @@
       "reason": "H20：原Scene/Token/current metadata全匹配，已知有限键才执行原clipboard/panel.close；internal仅允许close。"
     },
     "internal/app/message_host.go:*App.commitMessageView": {
-      "digest": "bd8c90872d062221137e2fb3e3364ec4466fda889c43565899ec7bd13d78bb02",
+      "digest": "57becef75d54772904de1df29b5b1179d27428a5c60f7bd213a4d250137bd2a8",
       "kind": "execution",
-      "reason": "H20：Core只装配有限投影、独立Runtime及事件映射；旧App Modal/Scroll renderer全部删除。"
+      "reason": "H20：Core只装配有限投影、独立Runtime及事件映射；旧App Modal/Scroll renderer全部删除。 Binds the clipboard of the window."
     },
     "internal/app/page_header_host.go:*App.pageHeaderScene": {
       "digest": "1254a93eeace10168f53411d1c93645cb22af50be02d2b02f75b8598ecdef20a",
@@ -9547,9 +9217,9 @@
       "reason": "H20：原当前owner/page/guard/scene/document/Token验证后才转已知正式命令；姿态只有限归档。"
     },
     "internal/app/tag_host.go:*App.tagView": {
-      "digest": "8a6c84a359206a4ea1b3b17ee80409103c331b854b33d1b70aca8e7639a1a4f3",
+      "digest": "0320db76e84f1942f88b697b65a8c4fe5fa7bb22ca7e8fbca71d3da61fec7d7b",
       "kind": "execution",
-      "reason": "H20：整个Tag UI在独立包；旧scene先归档再释放，Source仅有限pose，无旧App renderer。 场景切换交给 readingMount，先保存旧页位置再释放；来源、归属、场景和文档一次装入 pageSource。"
+      "reason": "H20：整个Tag UI在独立包；旧scene先归档再释放，Source仅有限pose，无旧App renderer。 场景切换交给 readingMount，先保存旧页位置再释放；来源、归属、场景和文档一次装入 pageSource。 Binds the clipboard of the window."
     },
     "internal/app/tag_read_result.go:*App.prepareTagRead": {
       "digest": "54dee65537691936a44cc0280ee163337b89e1d12e56043a253e59b86a254667",
@@ -9773,8 +9443,8 @@
     },
     "internal/app/detail_host.go:*App.detailView": {
       "kind": "component",
-      "digest": "106457030bf9387c9fffc3de2423efef7ba92ed295628aeae4e32f4f0fb09c3f",
-      "reason": "详情从本帧投影直接挂载评论，不二次读取或改变草稿。原生插槽仍限当帧，文件与正文共用等待状态。 空变更只挂载详情组件的提示，文件树和正文使用同一空态判断，原有命令消费点不变。 场景切换交给 readingMount，先保存旧页位置再释放；来源、归属、场景和文档一次装入 pageSource。挂载对象仍是实际显示的详情页。 2026-12-23：归档位置使用详情槽位的已显示快照，渲染不写等待状态。"
+      "digest": "6d6137c4bf8a572b173ebed4b39e377e25cf33d888ec8c2cd98180c226b9d0ce",
+      "reason": "详情从本帧投影直接挂载评论，不二次读取或改变草稿。原生插槽仍限当帧，文件与正文共用等待状态。 空变更只挂载详情组件的提示，文件树和正文使用同一空态判断，原有命令消费点不变。 场景切换交给 readingMount，先保存旧页位置再释放；来源、归属、场景和文档一次装入 pageSource。挂载对象仍是实际显示的详情页。 2026-12-23：归档位置使用详情槽位的已显示快照，渲染不写等待状态。 Binds the clipboard of the window."
     },
     "internal/app/page_restore_read.go:*App.maintainPageRestores": {
       "digest": "ff96bc22e0a9bf23145fc8e68d5219c451a888de52ab8f6d03def1fae759db62",
@@ -10092,9 +9762,9 @@
       "reason": "H23：以当前既有语义目标身份注册具体UI kind/scene/document/lifetime；无通用函数参数或隐藏Core对象。"
     },
     "internal/app/keyboard_host.go:*App.prepareNativeKeyboardComponents": {
-      "digest": "93a1275261cdac93d4ea6a91fdb1775bad4822b808442aa05ed837afe5ae119a",
+      "digest": "9638136f7b40a558aaaa121196ca6e4f6c96792cc7cdfbbbb2ebd12b11b2bcb5",
       "kind": "execution",
-      "reason": "仅登记实际可见的侧栏和历史列表键盘目标，隐藏不改变持久化选择，主动显露沿用 ui.focus。 页面类型改用同名同值的具名常量，取值和比较不变。"
+      "reason": "仅登记实际可见的侧栏和历史列表键盘目标，隐藏不改变持久化选择，主动显露沿用 ui.focus。 页面类型改用同名同值的具名常量，取值和比较不变。 Asks the state of the logs whether a record is open."
     },
     "internal/app/keyboard_host.go:*App.keyboardCurrent": {
       "digest": "0ffb78ed4b2a10aec90b0ed7e9dd3ef555b6823f5c364a4a7e092d7b30e2a743",
@@ -10281,16 +9951,6 @@
       "kind": "execution",
       "reason": "H23：返回新克隆的值列表，UI无法改Core登记请求。"
     },
-    "internal/app/diagnostic_detail.go:*App.diagnosticText": {
-      "digest": "88f95d84555bef2845d61636e575a1cc6e39e2f00467fcdab36b26ef3a4289e2",
-      "kind": "execution",
-      "reason": "H24：只缓存固定原record/section生成的不可变Text索引，不创建或保留native State/ReadingControl，也不镜像业务Reading。"
-    },
-    "internal/app/log_component_reading.go:*App.installDiagnosticReading": {
-      "digest": "9ff94ba3a6d113a527598687e52291b2416489c215e6d204c5177c44626d4ef8",
-      "kind": "execution",
-      "reason": "H24：Core唯一Reading值安装点，按分区深克隆所有容器；无执行、焦点或草稿提交。 运行实例、正文身份和版本校验沿用既有逻辑，阅读值与原生窗口分离。"
-    },
     "internal/readingcontrol/text.go:NewText": {
       "digest": "7c581dab8b4d31f2f922ac0bf1c7b5eda013531c0788fd713ac978ede424b05e",
       "kind": "execution",
@@ -10347,9 +10007,9 @@
       "reason": "H25：明确三scope同一阅读数学，冻结原Text/完整阅读前缀及挂载参数，goto无效草稿的真实失败前缀单列；没有Scope fallback/native调用。 2026-12-24：阅读器事实改为按登记的种类读写，内容、条件和先后不变。"
     },
     "internal/app/text_reader_commands.go:*App.applyTextReader": {
-      "digest": "777ff4778ed2b1082e85feb7e45f71f62f49e58e5969f94949c5d5de8292ab5b",
+      "digest": "47abb3c14cd10cb7b181acb196de2792c1c694fcd49cef8989136684a7095b23",
       "kind": "execution",
-      "reason": "H25：原目标/实例/内容与完整前缀重验后只一次具体值发布到各唯一owner，原ReadingVersion/reveal/焦点目标保持；失败/取消不越界，终态不保native资源。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 2026-12-24：逐项核对：阅读器改用按类型的取值函数读取，条件、写入和先后不变。"
+      "reason": "H25：原目标/实例/内容与完整前缀重验后只一次具体值发布到各唯一owner，原ReadingVersion/reveal/焦点目标保持；失败/取消不越界，终态不保native资源。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 2026-12-24：逐项核对：阅读器改用按类型的取值函数读取，条件、写入和先后不变。 The state of the logs is replaced inside the commit by a copy with the new reading."
     },
     "internal/readingcontrol/text.go:NewCodeText": {
       "digest": "d54e737f0ed7ab00fa2ee05ede9bdfbbc6760b506c24ffb5a80e6cbdaf8da5c7",
@@ -10596,16 +10256,6 @@
       "kind": "execution",
       "reason": "观察应用关闭标志，阻止新操作。"
     },
-    "internal/app/command_availability.go:availableDiagnosticTarget": {
-      "digest": "37edf8bd114644eff59793c2b32962e389fc990e31ea0a59f2cc4fc6f9719784",
-      "kind": "execution",
-      "reason": "通过诊断的现有只读判定查询目标能力。"
-    },
-    "internal/app/command_availability.go:availableDiagnosticWindow": {
-      "digest": "ef8c1dab0d8b2feeba9abaaefc8dade1632517c727d31e4d1f5041201eeacafb",
-      "kind": "execution",
-      "reason": "检查诊断窗口读取能否回到 UI 调度器。"
-    },
     "internal/app/command_availability.go:availableModalTarget": {
       "digest": "ec0f2a7f49e9a615fc06142ca56e1022adca3e68339d3689fd84f7eacfe0b71b",
       "kind": "execution",
@@ -10628,8 +10278,8 @@
     },
     "internal/app/command_availability.go:buildCommandAvailabilityProfiles": {
       "kind": "execution",
-      "digest": "aaec99de7814099bb24d0f6f1463e332a3f29410e139ba7c64e94720a2a3c986",
-      "reason": "以只读关闭范围计算判断指定标签是否有可关闭的目标，保护主历史并保持原命令准入。 SSH 帮助仅在当前 SSH 面板打开时可用，由同一规则供查询和执行检查。 浏览命令查询与执行共用面板打开条件。 登记模式复用仓库管理面板的草稿可用性观察。普通历史的筛选输入命令沿用页面编辑准入。 2026-12-23：历史筛选的不可用条件改用统一的等待恢复查询，提示文字不变。 2026-12-23：历史筛选的不可用条件合并为一个只读查询，提示不变。 关于面板的规则移到 about 包；功能提供的可用条件按命令接在原来的公共规则（关闭中、归属、窗口）之间，顺序不变，重名直接报错。 功能的规则改为按规则标识登记一次，仍放在关闭中、归属之后和窗口之前；多条命令共用一条规则时不再可能缺条件，与已有规则重名直接报错。about-link 的结果逐项对照相同。 页面类型改用同名同值的具名常量，取值和比较不变。 The rules of the updates and of restarting are declared by their features, with the same checks before and after them."
+      "digest": "9ab0491f3b6a2a82d7649bbc75e34b497f8c39c5a29558e28a2543c1835435c9",
+      "reason": "以只读关闭范围计算判断指定标签是否有可关闭的目标，保护主历史并保持原命令准入。 SSH 帮助仅在当前 SSH 面板打开时可用，由同一规则供查询和执行检查。 浏览命令查询与执行共用面板打开条件。 登记模式复用仓库管理面板的草稿可用性观察。普通历史的筛选输入命令沿用页面编辑准入。 2026-12-23：历史筛选的不可用条件改用统一的等待恢复查询，提示文字不变。 2026-12-23：历史筛选的不可用条件合并为一个只读查询，提示不变。 关于面板的规则移到 about 包；功能提供的可用条件按命令接在原来的公共规则（关闭中、归属、窗口）之间，顺序不变，重名直接报错。 功能的规则改为按规则标识登记一次，仍放在关闭中、归属之后和窗口之前；多条命令共用一条规则时不再可能缺条件，与已有规则重名直接报错。about-link 的结果逐项对照相同。 页面类型改用同名同值的具名常量，取值和比较不变。 The rules of the updates and of restarting are declared by their features, with the same checks before and after them. The three rules of the logs moved to their feature."
     },
     "internal/app/command_contracts.go:UICommandContract.clone": {
       "digest": "5d978ca56d95461a53b0860c19ab7e680e68c4ab7c3885d11a40a9a6bc8f39f5",
@@ -10697,9 +10347,9 @@
       "reason": "G2b2b：仅对已注册精确ID绑定原无ID参数typed resolver；共享最终正式绑定，不转旧分派或通用apply。"
     },
     "internal/app/command_routes.go:buildFormalCommandRoutes": {
-      "digest": "a4116d7877fe360b1d446f4b2837041f5427044e6878d137dfd00e17030d396a",
+      "digest": "a36e31737b8cef8168d7c68ff1d5329e9a28497abafb70c6af9cd6193f6d8511",
       "kind": "execution",
-      "reason": "history.latest 与定位共用 location 处理器和选择结果。 files.sort 绑定现有文件视图解析、目标和提交路径，结果为 reading。 2026-12-23：四条 files.* 各自登记处理器和请求类型，共用执行构造、发布和 reading 结果。 2026-12-24：内核独立成包，自动化查询返回的错误写明字段名，内容不变，仍只读自动化上下文。 辅助路线不再需要判断关于链接；其余只改名。about.link 的面板控制属性由功能定义给出，值不变。 The tag route is gone because the feature's registration makes the same one: tag.open, repository result, resolved target, the action open-tag and the owner. updates.cancel and app.restart left this table for their features. The restart keeps its control over the application through its definition."
+      "reason": "history.latest 与定位共用 location 处理器和选择结果。 files.sort 绑定现有文件视图解析、目标和提交路径，结果为 reading。 2026-12-23：四条 files.* 各自登记处理器和请求类型，共用执行构造、发布和 reading 结果。 2026-12-24：内核独立成包，自动化查询返回的错误写明字段名，内容不变，仍只读自动化上下文。 辅助路线不再需要判断关于链接；其余只改名。about.link 的面板控制属性由功能定义给出，值不变。 The tag route is gone because the feature's registration makes the same one: tag.open, repository result, resolved target, the action open-tag and the owner. updates.cancel and app.restart left this table for their features. The restart keeps its control over the application through its definition. Copying, exporting and canceling of the logs are routed by their feature. A step is a control of the application."
     },
     "internal/app/command_routes.go:candidateCommandRoute": {
       "digest": "c539adcc4867a208f3ebc26d09e84f483a9b3dba6517c2af84aab878d01d82f6",
@@ -10717,14 +10367,14 @@
       "reason": "G2b2b：从同一已准备意图取得owner/动作/受限应用控制，保原sideKey/message/identity语义；不查询新目标或重建执行。"
     },
     "internal/app/command_routes.go:prepareCancelCommand": {
-      "digest": "86e02b7add3cee3d1304d3d000aab13d04a163b21f80fb32ec2051d3b8649c9b",
+      "digest": "f38b718dfe35b0bb3126190d04ccf830abbb8e86691507d7d154a4bcb458a147",
       "kind": "execution",
-      "reason": "G2b2b：四种取消入口显式解析原目标/代次，统一原正式取消constructor/apply；未知ID失败，无通用取消兜底。 updates.cancel and app.restart left this table for their features. The restart keeps its control over the application through its definition."
+      "reason": "G2b2b：四种取消入口显式解析原目标/代次，统一原正式取消constructor/apply；未知ID失败，无通用取消兜底。 updates.cancel and app.restart left this table for their features. The restart keeps its control over the application through its definition. Cancels tasks and pages only. The logs cancel their own reading."
     },
     "internal/app/command_routes.go:prepareClipboardCommand": {
-      "digest": "4996fb29a9c2a0a2f54e33f11e926bd4c6fd64ab9b93d6d7a660864e0bc3ee66",
+      "digest": "1931ddef7dbac6fc0f48167aefe96780007d94bc8c2937223f66142a605c08e4",
       "kind": "execution",
-      "reason": "G2b2b：两精确复制ID分别原诊断/普通载荷准备，冻结原目标；外部交接仍原正式处理器。"
+      "reason": "G2b2b：两精确复制ID分别原诊断/普通载荷准备，冻结原目标；外部交接仍原正式处理器。 Prepares clipboard.copy only."
     },
     "internal/app/command_routes.go:prepareHistorySearchCommand": {
       "digest": "12d7d46f1633864f53acfb90b0f45a07342c745a9d1f6586e5fc1513b778d609",
@@ -11217,9 +10867,9 @@
       "reason": "将脱离业务对象的显示投影和受限描述接口传给侧栏，渲染只准备派生行和原生意图。"
     },
     "internal/app/page_header_host.go:*App.renderPageHeader": {
-      "digest": "63db6ae08060dd803ee649185bf4ed082228b8ec7792178491d8546d8d6a4bd1",
+      "digest": "a93e1c8327ca9c07dac6673dc9919db9ea0bfcd2bee4a1a12557908af03f0042",
       "kind": "execution",
-      "reason": "F1 2026-11-14: Return immutable header frame/report for deferred semantic consumption."
+      "reason": "F1 2026-11-14: Return immutable header frame/report for deferred semantic consumption. Binds the clipboard of the window."
     },
     "internal/app/related_references.go:*App.openRelatedReferences": {
       "digest": "7fbbfdf8895d4c0599ad70df59ca9ef19587822a4b3d4d5d179ccb84244a2793",
@@ -11857,9 +11507,9 @@
       "reason": "仅安装经过上游核对的图像位置和文本阅读原语。"
     },
     "internal/app/filebody_reading.go:*page.mergeBodyPose": {
-      "digest": "1daa9df17a028239fc20bf81d01bd8c9aeaf6ae4a053a5ba0d52a0be1a2963a1",
+      "digest": "5d2a958a40fe360a1aea89cf88b8468960edf67cc871721c96ce883e55dc2d83",
       "kind": "execution",
-      "reason": "只合并本次显示的源码或 Diff 的选区滚动，已有查找草稿及折叠状态由命令管理。"
+      "reason": "只合并本次显示的源码或 Diff 的选区滚动，已有查找草稿及折叠状态由命令管理。 Takes selection and position only, through readingcontrol."
     },
     "internal/filebodyui/runtime.go:*Runtime.reader": {
       "digest": "253f7929b8b1be0cd76d165ed81709a754f6bedb4b4a6380832248eaaae2ec3a",
@@ -13278,8 +12928,8 @@
     },
     "internal/app/ui_command_panel.go:*App.commandSuggestions": {
       "kind": "execution",
-      "reason": "折叠候选仅从本次命令所属页面按可折叠及已折叠集合取值，完整图索引须校验当前提交成员，隐藏行或无有效索引时扫描全部提交。通用候选只读取原页面与仓库快照，在本次调用内去重、按原评分及字典序保留前 200 项。精确输入恢复未过滤列表。命令 ID 仍完整按注册顺序返回，剪贴板、导航和任务等专用来源保留各自边界。不保存表单或执行建议。 侧栏默认排序仅推荐 name 与 recent，文件夹优先使用独立布尔参数。",
-      "digest": "d931aed445814986e3697d20af2a538782dcd528e2b8b607d59e927cfbfe44d3"
+      "reason": "折叠候选仅从本次命令所属页面按可折叠及已折叠集合取值，完整图索引须校验当前提交成员，隐藏行或无有效索引时扫描全部提交。通用候选只读取原页面与仓库快照，在本次调用内去重、按原评分及字典序保留前 200 项。精确输入恢复未过滤列表。命令 ID 仍完整按注册顺序返回，剪贴板、导航和任务等专用来源保留各自边界。不保存表单或执行建议。 侧栏默认排序仅推荐 name 与 recent，文件夹优先使用独立布尔参数。 The logs suggest their own values.",
+      "digest": "63be3f47cc5f7136e08a2d4a1f268fd80710f9e72be891e6e06a0d3a0540bda6"
     },
     "internal/app/ui_commands.go:*App.UICommands": {
       "kind": "execution",
@@ -13293,8 +12943,8 @@
     },
     "internal/app/navigator_sources.go:*App.collectNavigatorSources": {
       "kind": "execution",
-      "reason": "收藏和最近的文件与归因使用公共匹配器，构建候选时不执行打开。 名称改从类型表读取；匹配最近访问时比较转换后的同一个类型值，结果不变。",
-      "digest": "1e74ae536b516c15f773ef4daf4af71d3412bc149375f5cf006302660ba8c315"
+      "reason": "收藏和最近的文件与归因使用公共匹配器，构建候选时不执行打开。 名称改从类型表读取；匹配最近访问时比较转换后的同一个类型值，结果不变。 Asks the state of the logs whether their commands are offered.",
+      "digest": "e23a58b4d54d4120324a72865c918401587b0e98a4ad8ea597911c111fc8f735"
     },
     "internal/app/ui_commands.go:*App.builtinCommandSpec": {
       "kind": "execution",
@@ -13323,8 +12973,8 @@
     },
     "internal/app/ui_state.go:*App.observeState": {
       "kind": "execution",
-      "digest": "d383465a5f7d763107d1325649f53c29a5f79e17bae66656e47654b9e8733b75",
-      "reason": "页面历史搜索观察值只包含条件副本、读取状态和计数，不启动搜索或补全。 公开已生效的头像来源与形状，不包含文件夹、邮箱或图片。 2026-12-23：待恢复标志与归因摘要从查询方法取得，公开字段不变。 2026-12-23：待生效模式改从详情等待目标读取，公开字段不变。 2026-12-23：页面是否已有内容的判断改从 State.Lines 取归因行，公开字段不变。 2026-12-24：侧栏观察字段改从状态值读取，公开字段不变。 2026-12-24：状态标记写明字段名，运行标识、序号和指纹的计算不变。 2026-12-24：逐项核对：读取、历史定位改用按类型的取值函数读取，条件、写入和先后不变。 关于面板是否打开改从 about.State 读取，只读。 正在打开提交的 Blame 执行改由 opensFromBlame 判断，条件相同，公开字段不变。 页面状态仍输出相同的类型文字。 The history state of a tag page asks the content whether it is of the page's target. The published value is the same. About and freshness have types of their packages with the same JSON keys and values. The avatar settings are read through Known as before. The answers about updates and restarting come from their features with the same fields. The task slot is the same one."
+      "digest": "fe6eaf160ab147bcb708f0f32d2d6879bb420dd521097041f438edb7663208f2",
+      "reason": "页面历史搜索观察值只包含条件副本、读取状态和计数，不启动搜索或补全。 公开已生效的头像来源与形状，不包含文件夹、邮箱或图片。 2026-12-23：待恢复标志与归因摘要从查询方法取得，公开字段不变。 2026-12-23：待生效模式改从详情等待目标读取，公开字段不变。 2026-12-23：页面是否已有内容的判断改从 State.Lines 取归因行，公开字段不变。 2026-12-24：侧栏观察字段改从状态值读取，公开字段不变。 2026-12-24：状态标记写明字段名，运行标识、序号和指纹的计算不变。 2026-12-24：逐项核对：读取、历史定位改用按类型的取值函数读取，条件、写入和先后不变。 关于面板是否打开改从 about.State 读取，只读。 正在打开提交的 Blame 执行改由 opensFromBlame 判断，条件相同，公开字段不变。 页面状态仍输出相同的类型文字。 The history state of a tag page asks the content whether it is of the page's target. The published value is the same. About and freshness have types of their packages with the same JSON keys and values. The avatar settings are read through Known as before. The answers about updates and restarting come from their features with the same fields. The task slot is the same one. The logs summarize themselves. Their following slot is still left out of the tasks."
     },
     "internal/app/history_selection.go:historyProjection": {
       "kind": "execution",
@@ -14963,8 +14613,8 @@
     },
     "internal/app/command_domain_route.go:bindFeature": {
       "kind": "execution",
-      "digest": "bfda6e92b6c896a34eb62c5e044dcce75292b5042fec9dfb23b32ff0b97c4a8c",
-      "reason": "把功能的命令接到现有的正式路线：关闭中先拒绝，准备出目标后由 cmdexec.New 建立执行，再由功能执行；没有目标不能开始，也不建立第二套分派。 规则和准备都用命令指向的仓库、页面取得接口；关闭中仍最先拒绝，目标无效时不进入功能。执行、登记和应用级标志不变。 没有条件的规则在登记时就失败；询问时交出功能自己的参数原文，不再交出解不出功能字段的公共参数表。准备与执行不变。 The route fills the owner for a command that needs a repository, as the removed tag route did, and leaves it empty for one that needs nothing. Building the prepared command moved to prepareFeatureIntent."
+      "digest": "6d61a3c070b300d1a21fcaec6e93b44790d53ab86a5808a3c79334b8cb7212da",
+      "reason": "把功能的命令接到现有的正式路线：关闭中先拒绝，准备出目标后由 cmdexec.New 建立执行，再由功能执行；没有目标不能开始，也不建立第二套分派。 规则和准备都用命令指向的仓库、页面取得接口；关闭中仍最先拒绝，目标无效时不进入功能。执行、登记和应用级标志不变。 没有条件的规则在登记时就失败；询问时交出功能自己的参数原文，不再交出解不出功能字段的公共参数表。准备与执行不变。 The route fills the owner for a command that needs a repository, as the removed tag route did, and leaves it empty for one that needs nothing. Building the prepared command moved to prepareFeatureIntent. What a feature prepared decides the route: its own intent, a copy or an export. The target is found before preparation; its owner is passed on only when the command needs one."
     },
     "internal/app/command_domain_route.go:featureHandler": {
       "kind": "execution",
@@ -15008,13 +14658,13 @@
     },
     "internal/feature/feature.go:Command[H].Prepare": {
       "kind": "execution",
-      "digest": "2ba89b440cd9ca8fa54548c4b96e704620ec09b101b811a54aa1a575384c0e26",
-      "reason": "用执行时传入的接口准备一次命令，不保存接口。"
+      "digest": "225e6bad59398c50229f96e9a21e0fd9a629d00191c2ef78df70b9515b439aa5",
+      "reason": "用执行时传入的接口准备一次命令，不保存接口。 Passes the host and the arguments to the declaration of the feature."
     },
     "internal/feature/feature.go:NewCommand": {
       "kind": "execution",
-      "digest": "b56c947002dfd4f9ac6a58d445b842efd269a5adeaccf19a189cfcbdbdea9df5",
-      "reason": "把定义、参数类型、可用条件和准备放在一起，解码失败不进入准备。 可用条件移到功能的规则表；定义、参数类型和准备仍放在一起。"
+      "digest": "911c1b28831bc1fcc692043291505113502bf9ad9dec0d201a89dc8b0fea7f7b",
+      "reason": "把定义、参数类型、可用条件和准备放在一起，解码失败不进入准备。 可用条件移到功能的规则表；定义、参数类型和准备仍放在一起。 Declares a command with an intent of its own."
     },
     "internal/feature/part.go:NewPart": {
       "kind": "execution",
@@ -16955,6 +16605,1021 @@
       "kind": "execution",
       "digest": "a1d4be7448f0dadc26061342f7417ff7c0f778e0a5795c6140979b69bf4c1b15",
       "reason": "Runs on the goroutine of the application when the time to quit has passed. If the application is not closing by then, it ends the restart with the reason, which releases the callback and leaves the window. A close that has begun may take longer and is not interrupted."
+    },
+    "internal/app/clipboard_commands.go:*App.bindClipboard": {
+      "kind": "execution",
+      "digest": "fd3a97a98a7490f152a526f1ad5f2944868df9a55c56e00eb8928d9d7d9d3d07",
+      "reason": "Keeps the window service that copies. Only a copy command writes with it."
+    },
+    "internal/app/command_domain_route.go:*App.featureExport": {
+      "kind": "execution",
+      "digest": "4b6e77aef73be8b9774f60d6b0046dd6e8e5de612e69e404286e7c07c75f9fbf",
+      "reason": "Writes a feature's file with the export of the application: one slot, a chosen path, replacement only when complete."
+    },
+    "internal/app/command_domain_route.go:featureCopy": {
+      "kind": "execution",
+      "digest": "19358110517f7136f9a0886b00e208a3cf3cb5c1981736cd9ccb99b4aaf4ec19",
+      "reason": "Copies a feature's text with the clipboard command of the application. Size and key follow from the text."
+    },
+    "internal/app/feature_work.go:commandAnswer.Cancel": {
+      "kind": "execution",
+      "digest": "68faf2a7579c5fa397cf67abca9fdb24c7e8b8a3f09b1593d59aea26a975b6ed",
+      "reason": "Ends the command as canceled through its kernel."
+    },
+    "internal/app/feature_work.go:commandAnswer.FailContent": {
+      "kind": "execution",
+      "digest": "c557eb7c5d49954cb691529bf669209569c297df9e93d05464ddebbaca7b1a18",
+      "reason": "Fails the command and shows the message where content commands show theirs."
+    },
+    "internal/app/feature_work.go:featureHost.Background": {
+      "kind": "execution",
+      "digest": "b623324096c2e6b04082d5b9f7d6e1f6c5a8576ab04043daf97f0478604bc52b",
+      "reason": "Starts work without a command in a slot of the feature, as fileTask does for the application. Used to read for a restored window and to follow the store."
+    },
+    "internal/app/feature_work.go:prepareStep": {
+      "kind": "execution",
+      "digest": "93c89e19a74b258c4d2c869f72a5cb0b8efcc629595b8318238dea09eeb29a5f",
+      "reason": "Starts the feature's intent and keeps its target, guard and release for a command of the application."
+    },
+    "internal/app/log_soak_native.go:*nativeLogSoak.command": {
+      "kind": "execution",
+      "digest": "a3dfcd03b22413665d8168904a0bc41c86e19cdb97942024beb700581a279806",
+      "reason": "Test build only. Submits a public command."
+    },
+    "internal/app/log_soak_native.go:*nativeLogSoak.finish": {
+      "kind": "execution",
+      "digest": "c72f2575e786ff070b2b8d778bb190e4bea9baa2e8e5d18bf5346429c0cb6f9e",
+      "reason": "Test build only. Waits off the frame until every sample is on disk, then writes the result; a late write failure makes it invalid."
+    },
+    "internal/app/log_soak_native.go:*nativeLogSoak.issue": {
+      "kind": "execution",
+      "digest": "7a403f9eb760d30b09625fb1adeb00fd012b4850c1c0e0fda9aac77d66d00d79",
+      "reason": "Test build only. Notes a difference once."
+    },
+    "internal/app/log_soak_native.go:*nativeLogSoak.publish": {
+      "kind": "execution",
+      "digest": "9cd7fa4ea047f310b27c964b0f40dec0e4610632ab7e134efc32a5fbb7c08212",
+      "reason": "Test build only. Queues one measurement for the writer and notes when the queue is full."
+    },
+    "internal/app/log_soak_native.go:*nativeLogSoak.setPhase": {
+      "kind": "execution",
+      "digest": "2ebf2eaca31d2b376db412b1aa0a2e7a1da4c1ea9c9139fc141ea0de32d2cfed",
+      "reason": "Test build only. Sets the conditions of the next phase through public commands."
+    },
+    "internal/app/log_soak_native.go:*nativeLogSoak.writeLoop": {
+      "kind": "execution",
+      "digest": "3890491dc9aadb3d10c90093ded8c69735449477472c00766e3dc5a27dc11b7a",
+      "reason": "Test build only. Writes measurements outside the frame."
+    },
+    "internal/app/log_soak_native.go:loadNativeLogSoak": {
+      "kind": "execution",
+      "digest": "7202981efd54ad552b1ffd53c8b14f4bc627ab1a0b50ae0a4daf4864af37ca2f",
+      "reason": "Test build only. Reads the plan beside the state directory, only for the bundle of this test, and starts the writer."
+    },
+    "internal/app/logs_host.go:*App.consumeLogs": {
+      "kind": "execution",
+      "digest": "82b1e3d006b3d942e1c70e2d69efb074c194b4f1e97f95638a0d6e798f70f0fb",
+      "reason": "Checks the panel, then each input, then lets the engine install positions. Every action becomes a public command that the engine resolves for the same panel; a further one of the frame runs only after the first completed."
+    },
+    "internal/app/logs_host.go:*App.logRecordView": {
+      "kind": "execution",
+      "digest": "92d4bf6486bd9b38b1f412b68fcac520f56dfd67336fd77d32cfa433657e745f",
+      "reason": "Draws the opened record and consumes its report. Failures are shown as the error of the application."
+    },
+    "internal/app/logs_host.go:*App.logsPanel": {
+      "kind": "execution",
+      "digest": "00017aa0df6471a76185f9765f55a48550da65b106873aa0b3332292919891b8",
+      "reason": "Gives the engine colors, icons, texts and the reader of the application. Changes nothing."
+    },
+    "internal/app/logs_host.go:*App.logsView": {
+      "kind": "execution",
+      "digest": "1869e07fcc43295890b094920b4e5aeaf686ee67c3842a0e1946a8de1041e894",
+      "reason": "Draws the console when it is open and consumes its report, then the record."
+    },
+    "internal/app/logs_host.go:*App.mountLogs": {
+      "kind": "execution",
+      "digest": "5caaf299675a04d3690fb74c624888e1440c1c7f38574155cf1869f18410a36d",
+      "reason": "Creates the component once and gives it to the engine."
+    },
+    "internal/app/logs_host.go:logColor": {
+      "kind": "execution",
+      "digest": "e30b02e1c02c5c7da88315c9705b714d3e1dd5e5ef0e3c02b8e1246599767ac9",
+      "reason": "A color of the theme."
+    },
+    "internal/app/logs_pages.go:*App.logsHost": {
+      "kind": "execution",
+      "digest": "4e3da713db024b8a85aa7a3598642f5665e7c1d0aee72334c5caabbd728860ea",
+      "reason": "What the logs may ask of the application."
+    },
+    "internal/app/logs_pages.go:*App.repositoryReport": {
+      "kind": "execution",
+      "digest": "e0781222d549265dd069caec89a84369fccaa7b87039215042abb3cd9854f680",
+      "reason": "Describes the open repository by its diagnostic token, never by its path."
+    },
+    "internal/app/logs_pages.go:logsHost.Environment": {
+      "kind": "execution",
+      "digest": "821d077398ef02e5915eb5267611014b127d58675dff9ccb146bbf88aee46023",
+      "reason": "Reads the live state. Changes nothing."
+    },
+    "internal/app/logs_pages.go:logsHost.Exports": {
+      "kind": "execution",
+      "digest": "214e83fdef66407ca51c8671940a067d89eb6fdd49aaa32ca49c21063017ac14",
+      "reason": "The one slot that writes files."
+    },
+    "internal/app/logs_pages.go:logsHost.Logs": {
+      "kind": "execution",
+      "digest": "865fbb14a4813ee926f9cee888d80b987eea64b1d4a0093c8548e24983c5d9b8",
+      "reason": "The only function that hands the engine to its feature."
+    },
+    "internal/app/logs_pages.go:logsHost.Raise": {
+      "kind": "execution",
+      "digest": "7bc55f2573b51c61c2aefcd89f5d44bcc7b3d35930c57a0edc339ae593e5f51e",
+      "reason": "Closes the panels above the console as part of the same command."
+    },
+    "internal/app/logs_pages.go:logsHost.Store": {
+      "kind": "execution",
+      "digest": "f362e5ac6fee9bef7367547c9d4a5fc9b635264dd9380433e180809156e839f0",
+      "reason": "The store of this run."
+    },
+    "internal/feature/logs/cancel.go:*Engine.CancelToken": {
+      "kind": "execution",
+      "digest": "b432ef24877a0907ab4eb4b089de412d77dcd68a504d2a9983295f39c94a31b1",
+      "reason": "Names the tasks of one scope as they are now. Changes nothing."
+    },
+    "internal/feature/logs/cancel.go:*cancel.Apply": {
+      "kind": "execution",
+      "digest": "b159d6bc5d476b583b8163880136445ec91fa9cd2ba7d14c44c16e2452b5e5d9",
+      "reason": "Under the guard of the same tasks, stops the slots and, for reading, the watch of the same session. The receipt names each task."
+    },
+    "internal/feature/logs/cancel.go:*cancel.Start": {
+      "kind": "execution",
+      "digest": "01167453f05a93a2de5f393882df49de34ed2fbf511fa42d874c33bc0a6b8aa2",
+      "reason": "Refuses when a task has ended meanwhile. Forgets the slots with the command."
+    },
+    "internal/feature/logs/cancel.go:*cancel.guard": {
+      "kind": "execution",
+      "digest": "e29d386e39ee6fdc31007a64349a781517f3a16fdf66688b9e4765b81303daf4",
+      "reason": "Fences the generation of each task and, for reading, the session."
+    },
+    "internal/feature/logs/cancel.go:*cancel.valid": {
+      "kind": "execution",
+      "digest": "85023acc0ff94ec296a4ee7345d0189b51630cddcfa7ac13dfae444093d54a37",
+      "reason": "Compares generations, the owner of the export, session and watch."
+    },
+    "internal/feature/logs/cancel.go:prepareCancel": {
+      "kind": "execution",
+      "digest": "daab183cc2fdfba8db4f577e231d65d547661b9f0404db5f7f697044f4f2b611",
+      "reason": "Finds the running tasks of the scope. Nothing to cancel, an old token or another scope is an error."
+    },
+    "internal/feature/logs/clean.go:*Engine.cleaned": {
+      "kind": "execution",
+      "digest": "3df498373dc199db36919aac215efd814b9637f83678538298d44fd633670119",
+      "reason": "Drops the reading, and after a clearing also the conditions and the record. Called inside the commit of a cleaning."
+    },
+    "internal/feature/logs/clean.go:*cleaning.Apply": {
+      "kind": "execution",
+      "digest": "8574fb7a5ff7f44d69e1b2068f4e0016ec2d600d9db0dd67aa27b70cb958b9e8",
+      "reason": "Ends following, then a worker prepares the files. Its lease goes to the handoff, which refuses it when the command has ended."
+    },
+    "internal/feature/logs/clean.go:*cleaning.Start": {
+      "kind": "execution",
+      "digest": "7a04692692c1de4e94fa58ab1b3dc2c0a54e7bfb08d2ab07b37775b063e233f5",
+      "reason": "Releases lease, scope and store when the command ends, however it ends."
+    },
+    "internal/feature/logs/clean.go:*cleaning.TaskGuard": {
+      "kind": "execution",
+      "digest": "a9b7713ac34a637190f7a013e4a2613b06181c97b479f79b1789b8361e0ed9a4",
+      "reason": "Fences store run, generation and session; while the change is committed it is what held just before."
+    },
+    "internal/feature/logs/clean.go:*cleaning.commit": {
+      "kind": "execution",
+      "digest": "1a1adc2cb5e7d4cfb30f6f0d2863c70b783043d3edad2c969aa8ddf3c0ac29c5",
+      "reason": "Takes the lease once and commits it on the goroutine of the application. What was removed is recorded even when the rest failed, and only then the store is read again."
+    },
+    "internal/feature/logs/clean.go:*cleaning.effects": {
+      "kind": "execution",
+      "digest": "35ef5a15fb30f2c43faaf353291e8e2a2f0d0d94c00bde9889a88a28d01c8683",
+      "reason": "Lists the cleared memory and each file with its real sizes."
+    },
+    "internal/feature/logs/clean.go:*cleaning.fail": {
+      "kind": "execution",
+      "digest": "45aac01936b3e2f049fb7817837a6e2e81fa3b21020ca0fcafb71fefbdc413e9",
+      "reason": "Reports the failure and marks the console only while it still shows this store."
+    },
+    "internal/feature/logs/clean.go:*cleaning.problem": {
+      "kind": "execution",
+      "digest": "e690f382583882e6dc9e60e807ca18f7e41c7965df89b868db8a28a6f3fcb44c",
+      "reason": "Names the failure by mode."
+    },
+    "internal/feature/logs/clean.go:*cleaning.publish": {
+      "kind": "execution",
+      "digest": "c2403263c86030ec6140adf4b0dbe825d4b9e646694c6289bb4bcf80146d193a",
+      "reason": "Installs the new reading for the same target. The first failure stays the result."
+    },
+    "internal/feature/logs/clean.go:*cleaning.shown": {
+      "kind": "execution",
+      "digest": "98a439c1e941f778a25f9d503578d0f4013aca6844909553c6615f3fc03cf226",
+      "reason": "Compares store, session and visibility. Changes nothing."
+    },
+    "internal/feature/logs/clean.go:*cleaning.summary": {
+      "kind": "execution",
+      "digest": "877624a4093af04a843570f7baeafc153071b0803a210ffe4714bef0526ebae9",
+      "reason": "Describes one step from the metadata of the scope."
+    },
+    "internal/feature/logs/clean.go:*cleaning.valid": {
+      "kind": "execution",
+      "digest": "6adbb84ce6a3d7ccdb35dd44f9c4ee753089913d392a93c93d9396b8d6858353",
+      "reason": "Before the start the whole console and both slots, afterwards the task; always the scope of the store."
+    },
+    "internal/feature/logs/clean.go:*handoff.discard": {
+      "kind": "execution",
+      "digest": "bab7ac3a4b44890b30233c0097250c75055b6dd775ecdfbee634b7044fb2ef3c",
+      "reason": "Closes the handoff under its lock and gives the lease back."
+    },
+    "internal/feature/logs/clean.go:*handoff.put": {
+      "kind": "execution",
+      "digest": "b0cfa8a10771bf45b5b3313931ce5d72d62eb43e234765f5040ce6cddfe14de1",
+      "reason": "Keeps one lease under the lock, or gives it back at once."
+    },
+    "internal/feature/logs/clean.go:*handoff.take": {
+      "kind": "execution",
+      "digest": "cf643a820315cfc17a304138200cedb48906f646215dafd3696d8ad765d8fdce",
+      "reason": "Hands the lease over once, under the lock."
+    },
+    "internal/feature/logs/clean.go:cleaningTarget": {
+      "kind": "execution",
+      "digest": "8445aae3ccb7d5aec57c865b0fe5041a55b4764f377e826ebc96210c2c14f12f",
+      "reason": "Makes the receipt value."
+    },
+    "internal/feature/logs/clean.go:prepareClean": {
+      "kind": "execution",
+      "digest": "0e988776b720e8392bc9f5f523f8afcfd07ea4f7ac7fbafaab7fd5e09809f391",
+      "reason": "Captures the scope of the store for the chosen mode after token and availability. The only capture."
+    },
+    "internal/feature/logs/component.go:*Engine.CaptureText": {
+      "kind": "execution",
+      "digest": "b1256fb9e851c7c17a86e45e9e01b957b1d156be183caf88f6f0a0889bec36af",
+      "reason": "Keeps the drawn position through the same check as a report."
+    },
+    "internal/feature/logs/component.go:*Engine.DrawnText": {
+      "kind": "execution",
+      "digest": "886e7fe8eb12272d523b896301c6dfcd663ade4a90c3cf969b26f0578658d1e1",
+      "reason": "Reads the report about the shown text."
+    },
+    "internal/feature/logs/component.go:*Engine.HasText": {
+      "kind": "execution",
+      "digest": "836ea929c3af13c6e4b33870fc16d0b0a87d2541245d8e699ca17dcc793d1b5e",
+      "reason": "Reads whether the section has a text."
+    },
+    "internal/feature/logs/component.go:*Engine.Text": {
+      "kind": "execution",
+      "digest": "90d01c6a92cdcc71a9a6bfd6b3a58606fbb89e4076e1214405624fdccb00fb9d",
+      "reason": "Gives the reader of the application the text with a source and an identity that follow the record."
+    },
+    "internal/feature/logs/component.go:*Engine.drawnText": {
+      "kind": "execution",
+      "digest": "e29bc55333ea8193a44b4210683208eb71a9de5a240c5443fedf6116be794180",
+      "reason": "Accepts a report only for the same identity, section, record and version."
+    },
+    "internal/feature/logs/component.go:*Engine.installTextReading": {
+      "kind": "execution",
+      "digest": "8049acf2e1a2220d3dba6a041d0ac924b73674838ba57592baa878fcdf3481df",
+      "reason": "Refuses late or impossible positions, then keeps selection and position only."
+    },
+    "internal/feature/logs/component.go:*Engine.reading": {
+      "kind": "execution",
+      "digest": "e9b3bb256686cfb567c1d90a0bc25d4d9298fdac29a48ff8f4beaaa56f0a1d0d",
+      "reason": "Uses the reported list position for the same scene and version, otherwise the state."
+    },
+    "internal/feature/logs/component.go:*Engine.text": {
+      "kind": "execution",
+      "digest": "499c4a2ead9836cf580870fc14ca9ee2f76bc45d4b963a5ee0abb6ab116c6ac1",
+      "reason": "Makes the text of the section once from the copied record."
+    },
+    "internal/feature/logs/component.go:*Engine.textReading": {
+      "kind": "execution",
+      "digest": "4b1ae4de6c16eda8f9bf803ae187655249dada0407b8e65c7914b3b50ca7db49",
+      "reason": "Joins the chosen reading with the drawn position. Changes nothing."
+    },
+    "internal/feature/logs/console.go:*decision.Apply": {
+      "kind": "execution",
+      "digest": "c274d883a1493a3a007180feee55c15a894ff9c754a8d826061ea552a85bd535",
+      "reason": "Refuses when console or slots changed. Installs inside the commit; closing stops only the tasks it names and ends the watch."
+    },
+    "internal/feature/logs/console.go:*decision.Start": {
+      "kind": "execution",
+      "digest": "889dbe05e5987cbfd2f6493bcd21e91b608d468cd2e397830cf5bba2b9bf54f1",
+      "reason": "Names the console that will be. Forgets the record with the command."
+    },
+    "internal/feature/logs/console.go:CloseConsole": {
+      "kind": "execution",
+      "digest": "d854daecb61b891af354872be2219b8e3959d5b9eed22c119b8015d218a2def2",
+      "reason": "Prepares the public closing for a command of the application."
+    },
+    "internal/feature/logs/console.go:cancelEffect": {
+      "kind": "execution",
+      "digest": "d6b2bc4ca56db640a01202095557d9cf811f07f4a821c858a837db949d91e49c",
+      "reason": "Describes a requested cancellation."
+    },
+    "internal/feature/logs/console.go:consoleTarget": {
+      "kind": "execution",
+      "digest": "a837cf2f6589022186643328e6587d69f2f58a4cdac47d790ae56130793bf595",
+      "reason": "Makes the receipt value."
+    },
+    "internal/feature/logs/console.go:prepareClear": {
+      "kind": "execution",
+      "digest": "25059f445399aa0c05501a88570ad7a09fc145bf911a2977bdbecab8dbab1a92",
+      "reason": "Decides diagnostics.filters.clear."
+    },
+    "internal/feature/logs/console.go:prepareClose": {
+      "kind": "execution",
+      "digest": "6404ce0fd5d509566a37c025c1189fc7ffcae5b505472c4acdc1a231f265c5e4",
+      "reason": "Decides diagnostics.close, which is allowed whenever the application is not closing."
+    },
+    "internal/feature/logs/console.go:prepareCloseRecord": {
+      "kind": "execution",
+      "digest": "25e61f4b29e2d4fcff49b96fa51ff2dd6b8305962f5b995eca83f42d122bf091",
+      "reason": "Decides diagnostics.detail.close."
+    },
+    "internal/feature/logs/console.go:prepareFilter": {
+      "kind": "execution",
+      "digest": "3a2fef05f4fe0334480383b88bfeafb835858e54b66bbc68d9bf455053208837",
+      "reason": "Decides diagnostics.filter from the fields that were given; an empty one clears."
+    },
+    "internal/feature/logs/console.go:prepareFollow": {
+      "kind": "execution",
+      "digest": "aea3a6f4c14bdf653fa3345fd9432988a8efc756f60656b71b5a072df9bb5306",
+      "reason": "Decides diagnostics.follow."
+    },
+    "internal/feature/logs/console.go:prepareSection": {
+      "kind": "execution",
+      "digest": "df87faf7996d589bee2d67a6ee6263deb94fe33710ec0c7dc3ec8731528d2bf9",
+      "reason": "Decides diagnostics.section."
+    },
+    "internal/feature/logs/console.go:prepareSelect": {
+      "kind": "execution",
+      "digest": "9789fb2e5d6bf044b674b5ec2b195795ec40ea0a49d7ad3b075568692ad1f063",
+      "reason": "Decides diagnostics.select for a record of the last reading."
+    },
+    "internal/feature/logs/console.go:prepareTask": {
+      "kind": "execution",
+      "digest": "b6dc94ace9f32edc6eca6f51cf20c0144dd87ad49324158281a201e0dcf692f4",
+      "reason": "Decides diagnostics.task for a record of the last reading."
+    },
+    "internal/feature/logs/console.go:prepareWrap": {
+      "kind": "execution",
+      "digest": "43a8c7710e57d10c084a568de4bd373321860904f31c7f4957ec8b425bd1dc07",
+      "reason": "Decides diagnostics.wrap."
+    },
+    "internal/feature/logs/console.go:switched": {
+      "kind": "execution",
+      "digest": "b62324570ac160de7922b53421bdad93b2fb3a4855a040e8cb658d72c556c765",
+      "reason": "Tells a missing switch from one that is off."
+    },
+    "internal/feature/logs/detail.go:*Engine.note": {
+      "kind": "execution",
+      "digest": "e999dffdab681f8357c9ff6f176baeb5c6b1e0bbfbe8186695537b161c4e0c7c",
+      "reason": "Keeps the note of a section with the record, by language."
+    },
+    "internal/feature/logs/detail.go:commandLine": {
+      "kind": "execution",
+      "digest": "b7cd5e5308b1c738c240e34458819abba039870436d10af78748a3eb558019c4",
+      "reason": "Quotes a command for display."
+    },
+    "internal/feature/logs/detail.go:payload": {
+      "kind": "execution",
+      "digest": "89ebae9643ce6ddd310dab7396c6d4e6617786013cf2a8496fa2850ac0f98ddc",
+      "reason": "Shows control characters, or base64 for other bytes."
+    },
+    "internal/feature/logs/detail.go:sectionBytes": {
+      "kind": "execution",
+      "digest": "60b181de0596aad30a1f9ab54d4c0ab316ce36f4341430a481f6114e19d1bb8e",
+      "reason": "Reads one section of a record."
+    },
+    "internal/feature/logs/detail.go:sectionNote": {
+      "kind": "execution",
+      "digest": "cde4c3d8a2fccddef27530bb2790049c6d02271c659cc9468ce2d8d093a18404",
+      "reason": "Says how much of a section was kept."
+    },
+    "internal/feature/logs/detail.go:sectionText": {
+      "kind": "execution",
+      "digest": "403d56a81b11bc670f0e8c162777fc70af247a4f94bdb7949c558c1d6cb6d4d6",
+      "reason": "Reads one section as text."
+    },
+    "internal/feature/logs/engine.go:*Engine.Adopt": {
+      "kind": "execution",
+      "digest": "a95a5c24d0f92fe33ad36c74db6fa7ee597c44c2092ed4204f8fd8a82fe90ed7",
+      "reason": "Replaces the content with one reading and loads the record that a restored window names. Commands call it inside their commit."
+    },
+    "internal/feature/logs/engine.go:*Engine.Close": {
+      "kind": "execution",
+      "digest": "615d4a71efbfa3fa9651ecd5fa35b410f5d49afd8c041636d20815007f8b91f7",
+      "reason": "Hides the console for a command of the application, inside its commit."
+    },
+    "internal/feature/logs/engine.go:*Engine.Console": {
+      "kind": "execution",
+      "digest": "b066242dd706ec76098cd85bfb612ebe175c8dcc5db8076c1fce3f8938acd96f",
+      "reason": "Reads the console with its defaults and what the record offers."
+    },
+    "internal/feature/logs/engine.go:*Engine.Mount": {
+      "kind": "execution",
+      "digest": "539435dd641e06086e59ffdcff36f53d8520c1e061e6e2d06e8eac761f7bd964",
+      "reason": "Keeps the component that reports positions."
+    },
+    "internal/feature/logs/engine.go:*Engine.PanelSummary": {
+      "kind": "execution",
+      "digest": "6ee55e159e69229b19fe2cad8be7d015648a1b2f49589d37ae0c604c6ae2044c",
+      "reason": "Describes the panel. Changes nothing."
+    },
+    "internal/feature/logs/engine.go:*Engine.Restore": {
+      "kind": "execution",
+      "digest": "002badfeaa6f34895310b3ef9fb198374b2708149bfe263e10691087d97cfb61",
+      "reason": "Ends all reading and installs the saved state. Starts nothing; a rule lists what it may call."
+    },
+    "internal/feature/logs/engine.go:*Engine.Save": {
+      "kind": "execution",
+      "digest": "74e3d2e96b13099f3dd497a68f0c89db68e40cb7aacd00a79c7d767e1e124cc4",
+      "reason": "Reads the state with the reported positions. Changes nothing."
+    },
+    "internal/feature/logs/engine.go:*Engine.Slots": {
+      "kind": "execution",
+      "digest": "9d91dd9a71ee4604b8e019c0761cf02cf6876960279e4d4d08147ad7087bf76f",
+      "reason": "The two slots, for the task list and for cancellation."
+    },
+    "internal/feature/logs/engine.go:*Engine.Stop": {
+      "kind": "execution",
+      "digest": "38d507da31b508b06ace73cc22c71aa6d5176910219be1a6add6210564c17b44",
+      "reason": "Ends the watch and both slots."
+    },
+    "internal/feature/logs/engine.go:*Engine.Token": {
+      "kind": "execution",
+      "digest": "e32a359479087f52e83a96411bdf141171aef83cf28805d1c770c5673bb0dd8d",
+      "reason": "Reads a key of the console."
+    },
+    "internal/feature/logs/engine.go:*Engine.find": {
+      "kind": "execution",
+      "digest": "689956492ad9aef36912ea688d510cf2d49670887983d16919f06034b3d2752a",
+      "reason": "Looks up a record of the last reading."
+    },
+    "internal/feature/logs/engine.go:*Engine.install": {
+      "kind": "execution",
+      "digest": "cde93fa3189950f995394445c4fce3dbf47af2f95a77e4963f60cdb8cef619ba",
+      "reason": "Installs a decision, called inside a commit. Another record is copied."
+    },
+    "internal/feature/logs/engine.go:*Engine.open": {
+      "kind": "execution",
+      "digest": "68683396e6969df1c254ecdff4bcdcce436ae0d6a02da77b9b27ddbba87ba842",
+      "reason": "Copies the named record once it has been read."
+    },
+    "internal/feature/logs/engine.go:*Engine.rows": {
+      "kind": "execution",
+      "digest": "b9492fdcd1bd6f29b2968de4cf19ee938cdaf349e9635321308984f1319b6a41",
+      "reason": "Reads the list as lines."
+    },
+    "internal/feature/logs/engine.go:*Engine.shown": {
+      "kind": "execution",
+      "digest": "183fb6eee5ff8ed4f1afd5268c9b77caea762c2a4e1544d6dacbc878f95e46a8",
+      "reason": "Keeps the filtered list with the conditions it was made for."
+    },
+    "internal/feature/logs/engine.go:NewSnapshot": {
+      "kind": "execution",
+      "digest": "465c19853a4c43833d0ad96aff0063a55413ec6e96adb5283ea6f65daedfa187",
+      "reason": "Joins archive and memory of one run."
+    },
+    "internal/feature/logs/engine.go:read": {
+      "kind": "execution",
+      "digest": "dc70ec8dad0ab3a7ab629b2ea8911e6a2d63ec2294a4b0265571aa506cc17a09",
+      "reason": "Runs on a worker and takes everything from the store it was given."
+    },
+    "internal/feature/logs/entry.go:Key": {
+      "kind": "execution",
+      "digest": "f6d748195a506e72f6b42d366d7b819892d34e1b540375d4e4aa694e74df9d4d",
+      "reason": "Names a record."
+    },
+    "internal/feature/logs/entry.go:abnormal": {
+      "kind": "execution",
+      "digest": "206a4b441c94f194f2df4c848adb9e4c9e55d1bbe12c968c8c9dadd6031010c7",
+      "reason": "Compares results."
+    },
+    "internal/feature/logs/entry.go:conditionsOf": {
+      "kind": "execution",
+      "digest": "bea90cac131836cbac566a022d667b1ea010d1ff21b6078fd9c9706f765a7db5",
+      "reason": "Reads the conditions of a list, with the list itself."
+    },
+    "internal/feature/logs/entry.go:duration": {
+      "kind": "execution",
+      "digest": "ffa7c4a4d3c0be33ab0aecc5feef8bd148b58b0590131d5da0411a8dbf03505e",
+      "reason": "Formats a duration."
+    },
+    "internal/feature/logs/entry.go:filter": {
+      "kind": "execution",
+      "digest": "3c0c0fdef1023e38587a40b16929b163074697c8287cb0eb4660798d464bfc65",
+      "reason": "Chooses records."
+    },
+    "internal/feature/logs/entry.go:filterWithLookup": {
+      "kind": "execution",
+      "digest": "bffa74cb97ff588413ea9bf81cc8fede1a31f029996027949958d98ccba602e9",
+      "reason": "Chooses records from the end up to a limit. The entries stay as they were."
+    },
+    "internal/feature/logs/entry.go:first": {
+      "kind": "execution",
+      "digest": "4686e72154fb17632e17aae8180b74a63354a5ee1b9a00e585cd22ebcfb9487b",
+      "reason": "Identifies a published list."
+    },
+    "internal/feature/logs/entry.go:identify": {
+      "kind": "execution",
+      "digest": "352dc873b069220d2c75a241f0b9a60ccbf25155eb1db8acc745e62ea3ec153b",
+      "reason": "Names a record."
+    },
+    "internal/feature/logs/entry.go:repositoryKey": {
+      "kind": "execution",
+      "digest": "97f373df9c5e140972fed1906f559dba1817b0ab1c12793e8de202fcd1e35ae9",
+      "reason": "Names the repository of a run."
+    },
+    "internal/feature/logs/entry.go:resultMatches": {
+      "kind": "execution",
+      "digest": "6eed8447850f37c4775cc933fcce14a425fa7724ef2098e733536f4e7887ebad",
+      "reason": "Compares results."
+    },
+    "internal/feature/logs/entry.go:shortRun": {
+      "kind": "execution",
+      "digest": "eeff47aa71bee948754bb0f4a6715950d0239503e0faa7f756beb7db920d8cf6",
+      "reason": "Shortens the name of a run."
+    },
+    "internal/feature/logs/entry.go:status": {
+      "kind": "execution",
+      "digest": "1dba7857901516db371966cde1e4415c2b24c3f7c52ba9c8ac093a32777a95f4",
+      "reason": "Names a result."
+    },
+    "internal/feature/logs/entry.go:tree": {
+      "kind": "execution",
+      "digest": "7a89bdfb053e02c06a8cc38e2b9b944133c2cd8b8e7759ff9b5b4b5b879742ad",
+      "reason": "Orders records below their parents, each once."
+    },
+    "internal/feature/logs/feature.go:Feature": {
+      "kind": "execution",
+      "digest": "f85ddc42659d498912a7a6500618233454ccb27f1fa2537a88818a189c26bbd1",
+      "reason": "Declares fifteen commands, their rules, the state contract and the saved part, with the values of the tables they came from."
+    },
+    "internal/feature/logs/feature.go:choice": {
+      "kind": "execution",
+      "digest": "8e857cec9f48081bf8f08a64ad594cf94455ffbbe991a53eb8e1ce093de1f15e",
+      "reason": "Declares a parameter."
+    },
+    "internal/feature/logs/feature.go:required": {
+      "kind": "execution",
+      "digest": "af6dc1584734a33e22be589594792565b828618bb4cb51cee7f3fd5d861f95c2",
+      "reason": "Declares a parameter."
+    },
+    "internal/feature/logs/feature.go:text": {
+      "kind": "execution",
+      "digest": "eaebb62d2e73d1fa104a6ef1cf2e74abbb7188088b21b6ae73206e1b19ad7871",
+      "reason": "Declares a parameter."
+    },
+    "internal/feature/logs/feature.go:unavailable": {
+      "kind": "execution",
+      "digest": "22a1c0091213a6d20e617c2b2a8f4a9ee07879779930aade355a47c85c280534",
+      "reason": "Asks the engine."
+    },
+    "internal/feature/logs/filter_cache.go:*Engine.incremental": {
+      "kind": "execution",
+      "digest": "43f3d686aef9755170b40ce500656564190b1de77c04cdd6ee7c22fc71e0ae67",
+      "reason": "Reuses the matches in the archive for the same conditions, or says that it cannot. Results equal the full filter."
+    },
+    "internal/feature/logs/filter_cache.go:textMatches": {
+      "kind": "execution",
+      "digest": "9496bec5adad6361b261e3d1731a252e5df80df4b490eef13ce6971f962c759f",
+      "reason": "Compares text with a buffer of its own."
+    },
+    "internal/feature/logs/host.go:*Engine.Unavailable": {
+      "kind": "execution",
+      "digest": "68bd6d72353f466ceace833ab01c5d5df3a70c8a30aeb75fd156ee6c1312b865",
+      "reason": "Says why a command cannot run now. Changes nothing."
+    },
+    "internal/feature/logs/host.go:*Engine.shownFor": {
+      "kind": "execution",
+      "digest": "a7382bb631160804a5bf395fcc7f4e0a90a1d0ab14d58f457ff8866424415f27",
+      "reason": "Refuses the token of another state."
+    },
+    "internal/feature/logs/host.go:Exporting": {
+      "kind": "execution",
+      "digest": "9cdf023bc825e18a373577aeddeaae87483e0ff04dd8716d17c3f37edc5fd438",
+      "reason": "Reads whether the export slot belongs to diagnostics.export."
+    },
+    "internal/feature/logs/host.go:admit": {
+      "kind": "execution",
+      "digest": "2d682f4f24133cb354f8f537dd48d9c3a62daf245e2d3038adde749d5ee73de6",
+      "reason": "Joins availability and token."
+    },
+    "internal/feature/logs/merge.go:*archiveBase.lookup": {
+      "kind": "execution",
+      "digest": "fad9c34dd7432e16973b0f0993fe13c88c2b2dac42a23af34ff8221ed7bd0fc8",
+      "reason": "Reads the index of the archive."
+    },
+    "internal/feature/logs/merge.go:before": {
+      "kind": "execution",
+      "digest": "e27aae8a71565bf61c1e78b06fd09d9855d0d41ed90318b344d22bf333abb76c",
+      "reason": "Compares two records."
+    },
+    "internal/feature/logs/merge.go:merge": {
+      "kind": "execution",
+      "digest": "de879cad4a9919c4e0e926a696cd7e662506d4104a5274e160639d9ca206182f",
+      "reason": "Makes a new list of archive and memory, or returns the last one when nothing changed."
+    },
+    "internal/feature/logs/merge.go:newArchiveBase": {
+      "kind": "execution",
+      "digest": "f61c4db69ee9e124daf48876bb53e2b771c871f05158276a62058147ce2ca14b",
+      "reason": "Indexes an archive, in a copy when it needs repair."
+    },
+    "internal/feature/logs/poll.go:pollSource": {
+      "kind": "execution",
+      "digest": "817f409180f54ebee73eef8b5683bc95b8cc3924190d5864aa6f5ab76ccccf29",
+      "reason": "Runs on a worker with the frozen content and the source it was given."
+    },
+    "internal/feature/logs/read.go:*Engine.publish": {
+      "kind": "execution",
+      "digest": "22335bf0024f0af562faa56820acb3ae1e1b174c05e6eeb698c36e90ec91aab7",
+      "reason": "Installs a reading inside the commit of its command. A partial one says so."
+    },
+    "internal/feature/logs/read.go:*Engine.snapshotSummary": {
+      "kind": "execution",
+      "digest": "377c18714cf005ddc172a969c6b87861bcba9390b60e7d885a4d4a524a753705",
+      "reason": "Describes the content."
+    },
+    "internal/feature/logs/read.go:*reading.Apply": {
+      "kind": "execution",
+      "digest": "137f9f15570e0d522a62ee18f61c2f13a9211a70c41aa4d708c5d2faf26b8a65",
+      "reason": "Opens the console inside the commit, ends following, owns the watch, closes the panels above and reads the store in the named slot."
+    },
+    "internal/feature/logs/read.go:*reading.Start": {
+      "kind": "execution",
+      "digest": "b54d2ecc16ca4e9fdcc4c00a6175465203c8ce80130c4c29a3fbc7abbc1b061e",
+      "reason": "Names console and store. Forgets the store with the command."
+    },
+    "internal/feature/logs/read.go:*reading.TaskGuard": {
+      "kind": "execution",
+      "digest": "61a29d33d902f57e533facd8b8e005520fa4d68e78c6dc0c7625ba3d527ddc9f",
+      "reason": "Fences store run, generation and session."
+    },
+    "internal/feature/logs/read.go:*reading.opened": {
+      "kind": "execution",
+      "digest": "a1eef1a627bfe7f12a388824735949d49b25b1ae1a2ebb1c3bf556cf92452460",
+      "reason": "Describes the opening, for the operation history with its panels."
+    },
+    "internal/feature/logs/read.go:*reading.publish": {
+      "kind": "execution",
+      "digest": "59d5c1e512556a545314678a98090489eacdbb72ea69dcfce0858abe7dc75986",
+      "reason": "Publishes the reading and fails the command when the archive could not be read."
+    },
+    "internal/feature/logs/read.go:*reading.valid": {
+      "kind": "execution",
+      "digest": "e9c56c12a168a495f22fd05e8c8df671bdc7739987c4eaae8be3bb1e0d6b0387",
+      "reason": "Compares store, policy, console and slots before the start, and session and task afterwards."
+    },
+    "internal/feature/logs/read.go:OpenLinked": {
+      "kind": "execution",
+      "digest": "b38936887db0b8a9be5b11fc32d51da408af744be0ffba34f7a83fc1f49b5714",
+      "reason": "Prepares the opening for one operation or task of the history, for the command that owns both."
+    },
+    "internal/feature/logs/read.go:newReading": {
+      "kind": "execution",
+      "digest": "cb53b183fc71c5f628512be1b5ea523b46fd875db89f2205a3a9597e19559f1c",
+      "reason": "Freezes store, policy, console and slots after the token was checked."
+    },
+    "internal/feature/logs/read.go:openConsole": {
+      "kind": "execution",
+      "digest": "410aecf035e408796e60a2509a3ddb6e93fb25d7cd04a7a826811472a335cfb2",
+      "reason": "Lets logconsole decide the opening. A console never opened before follows."
+    },
+    "internal/feature/logs/read.go:prepareOpen": {
+      "kind": "execution",
+      "digest": "95528ee5f99789eba412e14fd209463fc442665f8dc05371e671a09e5633a6fe",
+      "reason": "Prepares diagnostics.open."
+    },
+    "internal/feature/logs/read.go:prepareRefresh": {
+      "kind": "execution",
+      "digest": "a9d7811a1814d8a14f0e00a7a8f1731bc79d95d1cb7214b6a06ad056feac1060",
+      "reason": "Prepares diagnostics.refresh when it is offered."
+    },
+    "internal/feature/logs/soak.go:*Engine.Differences": {
+      "kind": "execution",
+      "digest": "3fd7df3c2cc322c46e71f445ecec86c339abb6c3ff7229b89b71d884e9669a2f",
+      "reason": "Test build only. Compares with a full merge and a full filter."
+    },
+    "internal/feature/logs/soak.go:*Engine.Entries": {
+      "kind": "execution",
+      "digest": "9079cc400bfd32a1d11201a00b7db58f81663cdc90a66338b0f33d408fe43f41",
+      "reason": "Test build only. Reads the records."
+    },
+    "internal/feature/logs/state.go:Restore": {
+      "kind": "execution",
+      "digest": "c82fe0f16c59b0c5ed37ff8dfb0f3e52a847b8e3003b09b7a1bb9bc4a7e785c3",
+      "reason": "Starts a session with a saved state."
+    },
+    "internal/feature/logs/state.go:State.Closed": {
+      "kind": "execution",
+      "digest": "65969174690c64f30da552fa968277dba9f49b2d94a979e7eef1952d11ffc058",
+      "reason": "Returns a hidden copy with a new session if it was shown."
+    },
+    "internal/feature/logs/state.go:State.DetailOpen": {
+      "kind": "execution",
+      "digest": "0e006eca0621f49a92257e86e6a7028514c3cb6e0e787c42d90af3a5036d9420",
+      "reason": "Reads the state."
+    },
+    "internal/feature/logs/state.go:State.Level": {
+      "kind": "execution",
+      "digest": "1829da324f513f72e2f814c6b8e517b279bcd371fb0fd28abeb6ea09625476b5",
+      "reason": "Reads the state."
+    },
+    "internal/feature/logs/state.go:State.Open": {
+      "kind": "execution",
+      "digest": "73202e5e8559d6e4936a0c76a70a35a7083fb2d697e5bece023c9c6d8e2e4ddf",
+      "reason": "Reads the state."
+    },
+    "internal/feature/logs/state.go:State.Query": {
+      "kind": "execution",
+      "digest": "212a9ae51b76c420e2120c800de2ed31e1266fe4a3f144e03decfaac933d14dd",
+      "reason": "Reads the state."
+    },
+    "internal/feature/logs/state.go:State.Save": {
+      "kind": "execution",
+      "digest": "96c513bc96e638eab01947b9869e858d1792b5ef24dc1ade0ad871d0d1731b67",
+      "reason": "Copies the state into the saved form, without any output."
+    },
+    "internal/feature/logs/state.go:State.Section": {
+      "kind": "execution",
+      "digest": "3cbfeb60fd124ba7f78544cda23231ece3ff34bc0a611136ff5db3399f4ec139",
+      "reason": "Reads the state."
+    },
+    "internal/feature/logs/state.go:State.Session": {
+      "kind": "execution",
+      "digest": "0fe522b525953bbd824a8e10fe1c5220a6bc056e0bc3215a2947d1c732213ebd",
+      "reason": "Reads the state."
+    },
+    "internal/feature/logs/state.go:State.Shown": {
+      "kind": "execution",
+      "digest": "5fa88bf1b9431c63e618fd102e33cfd70bc8ab50f3cbb64fa5412bb877642477",
+      "reason": "Reads the state."
+    },
+    "internal/feature/logs/state.go:State.WithReaderCommand": {
+      "kind": "execution",
+      "digest": "31ed64c7106be01651a5c7db5ab2fb7a722fd6d8504622bf4feeb81ac2bcee22",
+      "reason": "Returns a copy with the reading of a command and a new version."
+    },
+    "internal/feature/logs/state.go:State.opened": {
+      "kind": "execution",
+      "digest": "91fd9130e9b470c95e6cc68b7ecd9e823d455550a20f3daec89f0c235c8a1eb3",
+      "reason": "Returns a changed copy."
+    },
+    "internal/feature/logs/state.go:State.reading": {
+      "kind": "execution",
+      "digest": "27e52008f2c59fb997cde6998c317dbd38ae745504398b6477e1b589d20dbe3b",
+      "reason": "Copies the reading of a section."
+    },
+    "internal/feature/logs/state.go:State.restored": {
+      "kind": "execution",
+      "digest": "53ccf81ca273ea94b42d8b74ebdb5cf6b88676e1dcf40a79f321e9e9f41e6703",
+      "reason": "Returns a copy with the saved values; unknown names become unset. A rule lists what it may call."
+    },
+    "internal/feature/logs/state.go:State.section": {
+      "kind": "execution",
+      "digest": "3ced1557954b543a1db83b075e4cfa12275c37912c1dd99abdc1b94f58913d37",
+      "reason": "Reads the state."
+    },
+    "internal/feature/logs/state.go:State.withConsole": {
+      "kind": "execution",
+      "digest": "bb29f068a0815e4e7d54ed727b339f15908a10b21c85237cfdb24f9ce2d4a57f",
+      "reason": "Returns a changed copy without what the record says about itself."
+    },
+    "internal/feature/logs/state.go:State.withPosition": {
+      "kind": "execution",
+      "digest": "4b97b7e8fb0ed3a97e60471de7c8016b2194cf1eef06079607aa386ee44c135e",
+      "reason": "Returns a copy with the position of the list."
+    },
+    "internal/feature/logs/state.go:State.withReading": {
+      "kind": "execution",
+      "digest": "1a2d060b98125f99afffa61db05f35511dc9f7b2997ed3ef2f07ec073b661a7b",
+      "reason": "Returns a copy with its own map of readings."
+    },
+    "internal/feature/logs/state.go:State.withoutReadings": {
+      "kind": "execution",
+      "digest": "7c5a78b4a74b46c1d60c5b5269df4a403d2eb11a5999a1bdddd8f9b142ecf2d9",
+      "reason": "Returns a changed copy."
+    },
+    "internal/feature/logs/state.go:State.withoutRecords": {
+      "kind": "execution",
+      "digest": "1460f91e55e61e5e69f1e53f19bfabde1ae0fb95e891b1133188a95776bf99d2",
+      "reason": "Returns a copy without conditions and record."
+    },
+    "internal/feature/logs/state.go:joinKey": {
+      "kind": "execution",
+      "digest": "5a1e93b447ce32d48824c3f82216232e45516aa3a320e641d2f304088af52738",
+      "reason": "Joins run and number."
+    },
+    "internal/feature/logs/state.go:names.id": {
+      "kind": "execution",
+      "digest": "e1ba1f0ec860574b1c835c14e2aadb8228dbf4d80ded5d2c534a8959f373f6e8",
+      "reason": "Looks up a saved name."
+    },
+    "internal/feature/logs/state.go:splitKey": {
+      "kind": "execution",
+      "digest": "3a715e1a585d71ecd3e30a6e8927dc2c80f1ad56c7f0411a09175c11d179f2b4",
+      "reason": "Splits run and number."
+    },
+    "internal/feature/logs/summary.go:*Engine.FormValues": {
+      "kind": "execution",
+      "digest": "a91583b35c3b1d9fa4d5e6196ec2df70c875983fb491043170bdc5a28771fac7",
+      "reason": "Reads what a form starts with."
+    },
+    "internal/feature/logs/summary.go:*Engine.Suggestions": {
+      "kind": "execution",
+      "digest": "02f93185ca1ef98917743adbcf7a57733dca6b686a5b7f6f29e592b91d4ee8c5",
+      "reason": "Reads values of the shown records."
+    },
+    "internal/feature/logs/summary.go:*Engine.Summary": {
+      "kind": "execution",
+      "digest": "94d47469875a17acd94274efe4fe168a3821958c043f1c712b5da803cccb0c73",
+      "reason": "Answers ui.state without any output of a record. Changes nothing."
+    },
+    "internal/feature/logs/transfer.go:*Engine.admitContent": {
+      "kind": "execution",
+      "digest": "f806493de5ab808dfdbbe346688c2c3b4f833ddd8d02af6caa01a3f2fa927d69",
+      "reason": "Checks availability, token and that the scope has content."
+    },
+    "internal/feature/logs/transfer.go:*Engine.reportHeader": {
+      "kind": "execution",
+      "digest": "572afde1178597cbc5b32352e164bf1ff438d192e8c0a509865ca22f2496adbe",
+      "reason": "Describes the application, the store and the open repository without its path."
+    },
+    "internal/feature/logs/transfer.go:prepareCopy": {
+      "kind": "execution",
+      "digest": "4f8461d4cd19b578dda985249923c6c18b93681cda3e4f9aa31f9a4d4a4f336f",
+      "reason": "Freezes the text of the scope. The application writes it."
+    },
+    "internal/feature/logs/transfer.go:prepareExport": {
+      "kind": "execution",
+      "digest": "4e1a558e526a6a12ad555f22605d67569acbec7684b132ceaa352ec21f1811f5",
+      "reason": "Freezes the records of the scope, or a cut of the store for a bundle. The application chooses the file and writes it."
+    },
+    "internal/feature/logs/view.go:*Engine.Check": {
+      "kind": "execution",
+      "digest": "98b91b9b1bebd6ae73d1d652cf926e97a7d49e09b39b7440bf6f2451afe3dfed",
+      "reason": "Refuses a report about another store, session, token or record."
+    },
+    "internal/feature/logs/view.go:*Engine.Drawn": {
+      "kind": "execution",
+      "digest": "1de397f6ea9521cd4a1f9f410e272d9a6bd42dd51ad7d29d58083185184ee7e6",
+      "reason": "Keeps the scene that was drawn."
+    },
+    "internal/feature/logs/view.go:*Engine.Install": {
+      "kind": "execution",
+      "digest": "960aaa03099f4b8b322b127ea1114cc6f56034f898cf1d85406ec5c84b2bb9f7",
+      "reason": "Keeps the list position and the text position of the same instance only."
+    },
+    "internal/feature/logs/view.go:*Engine.Next": {
+      "kind": "execution",
+      "digest": "a4fc34f5acca4a22c13d05198d48662f6867aa88a9e7fe5725c556f18182d949",
+      "reason": "Moves the panel on after a command of the same frame."
+    },
+    "internal/feature/logs/view.go:*Engine.Panel": {
+      "kind": "execution",
+      "digest": "cdb7414fcf6ddaa4c5bf87fd3102c1e4fe8950751dddacfd830a4b8700bb0e76",
+      "reason": "Describes one frame. Changes nothing but what is derived."
+    },
+    "internal/feature/logs/view.go:*Engine.Resolve": {
+      "kind": "execution",
+      "digest": "74646c3126892c12f2236a03acde80cb053cc8db6bd0cf48d385f529d21a13ab",
+      "reason": "Turns a control into a public command with the token of the panel, after comparing scene, token and record."
+    },
+    "internal/feature/logs/view.go:*Engine.describe": {
+      "kind": "execution",
+      "digest": "70bbbc6a64557866c1a227ab7630acea10c7419e8da62a4e4aa96630899149b0",
+      "reason": "Describes list and store."
+    },
+    "internal/feature/logs/view.go:*Engine.describeRecord": {
+      "kind": "execution",
+      "digest": "91d3b73dcde418b438b9755e2520d84f9b12db560d9a1161669261e0369b4b5d",
+      "reason": "Describes the record and its chosen section."
+    },
+    "internal/feature/logs/view.go:*Engine.filters": {
+      "kind": "execution",
+      "digest": "b98891c31abc160e9963d8378d5eeb5e5b2989d9d6beeb156d7a9fcd535c2788",
+      "reason": "Describes the filter fields."
+    },
+    "internal/feature/logs/view.go:*Engine.line": {
+      "kind": "execution",
+      "digest": "ad1648e20517e7c79141c8b8ccd753e333ab28e321b4e29d43baa88ba5275b77",
+      "reason": "Describes one line."
+    },
+    "internal/feature/logs/view.go:*Engine.names": {
+      "kind": "execution",
+      "digest": "c3f42037cf9f2f89cccd36689c964870bca2fb607495986c3eb66561d0235e5e",
+      "reason": "Lists repositories and tasks."
+    },
+    "internal/feature/logs/view.go:*Engine.resolveFilter": {
+      "kind": "execution",
+      "digest": "4b7ca394428cf0617afc6f37b6e2f748e363cfca3151f491ce39e036607b9dfb",
+      "reason": "Turns one known field into diagnostics.filter; more may follow in the frame."
+    },
+    "internal/feature/logs/view.go:*Engine.sceneName": {
+      "kind": "execution",
+      "digest": "a13af5b51ddca86c97d8638eab4cb5e4faab71e42a37496c45ecca74b49e68b0",
+      "reason": "Names the console by session and store."
+    },
+    "internal/feature/logs/view.go:Colors.of": {
+      "kind": "execution",
+      "digest": "ad539334b9bc40c2fc53237b3b55648864866cb0feec90eb7303759402b8b233",
+      "reason": "Chooses a color."
+    },
+    "internal/feature/logs/view.go:raw": {
+      "kind": "execution",
+      "digest": "e107822244d6c2e3953d39c61a9397c074f7f5ea142859e03edd45d473ba791e",
+      "reason": "Encodes the arguments of a command."
+    },
+    "internal/feature/logs/view.go:resolveReader": {
+      "kind": "execution",
+      "digest": "e4453eeaabb1bf9ff4f7513993c517de3dbe719e60bd419b08674d9b462d7516",
+      "reason": "Turns a control of the text into reader.control for the text that was drawn."
+    },
+    "internal/feature/logs/watch.go:*Engine.Pulse": {
+      "kind": "execution",
+      "digest": "8f37295058f2f5ea817fd0d2fc25fcf2c7883adda623ece3f3afc907b0e4def8",
+      "reason": "Reads what is new, for tests that move the clock."
+    },
+    "internal/feature/logs/watch.go:*Engine.Release": {
+      "kind": "execution",
+      "digest": "1448c0743e0ccddd42189677db78598557e17fe0a8c8e60e53e54d7f285c2f3c",
+      "reason": "Ends the watch."
+    },
+    "internal/feature/logs/watch.go:*Engine.Resume": {
+      "kind": "execution",
+      "digest": "679eebc5789f2a90b5feed1bd3110b626fdaed34ee6524b058dccf091fedd99c",
+      "reason": "Reads the store for a restored console without a command, only when it is open and nothing else runs."
+    },
+    "internal/feature/logs/watch.go:*Engine.installPoll": {
+      "kind": "execution",
+      "digest": "6d1744092594a16409ad805f8cba55f4a4dc929b4779ea5171954d6d20a990dc",
+      "reason": "Replaces the content with what a poll found. An unchanged list keeps its version."
+    },
+    "internal/feature/logs/watch.go:*Engine.own": {
+      "kind": "execution",
+      "digest": "dc473e1c197026611f6bc6017415995dc24c394f1c9d519b5256d78003c587df",
+      "reason": "Keeps one watch for store and session."
+    },
+    "internal/feature/logs/watch.go:*Engine.pulse": {
+      "kind": "execution",
+      "digest": "1b506f38a1063a9facbb9b19efce49092366dc187006d8bfbaf126bbc9b1ab8e",
+      "reason": "Polls at most once a second and never beside a command or another reading. Late results are dropped."
+    },
+    "internal/feature/logs/watch.go:*Engine.release": {
+      "kind": "execution",
+      "digest": "537c103c7f56433850cd25a2aef9d090b55b9bffc23827d0cf0e550b350b9ac8",
+      "reason": "Cancels the watch, its timer and its reading."
+    },
+    "internal/feature/logs/watch.go:*Engine.schedule": {
+      "kind": "execution",
+      "digest": "4b53cbee7b03b8cc57ec3c015396df11753509bb46cd8e04013bdccb487847c5",
+      "reason": "Arms the next pulse for the same watch, on the goroutine of the application."
+    },
+    "internal/feature/logs/watch.go:*Engine.watching": {
+      "kind": "execution",
+      "digest": "ca32f9960ac1ea44cb33f454dd862c9581c94484b0919b58bae8203066843c47",
+      "reason": "Compares watch, session, store and visibility."
+    },
+    "internal/feature/logs/watch.go:*watch.work": {
+      "kind": "execution",
+      "digest": "9f73ba2d1b64a37f06a3e62d2eba6c082291b920b3e487d2f6c3055aa41881a2",
+      "reason": "Ends the work with the watch."
+    },
+    "internal/feature/output.go:NewCopy": {
+      "kind": "execution",
+      "digest": "9686fceb1e462905f8b402de440b6efd3145fd33556099f22fcc855f526bed63",
+      "reason": "Declares a command that can only give a text to copy."
+    },
+    "internal/feature/output.go:NewExport": {
+      "kind": "execution",
+      "digest": "898112c37fb59482f143e8f163891ededffdd57b3557a9ce2f71c2901c7a4e5d",
+      "reason": "Declares a command that can only give a file to write."
+    },
+    "internal/feature/output.go:newCommand": {
+      "kind": "execution",
+      "digest": "cbb4c317a9368862e3606ddf50a67f3137c3c351e02b80237eb38b61c1eeec3d",
+      "reason": "The one place that builds a command. Arguments are decoded strictly and a failed preparation returns nothing else."
+    },
+    "internal/readingcontrol/text.go:Placed": {
+      "kind": "execution",
+      "digest": "0eaf98205eb065b24944c7276419ab5f29d54682bc3c133b47a3add33afb73cf",
+      "reason": "Takes selection and position of what was seen. Search and target line stay as chosen; a rule holds it to that."
+    },
+    "internal/app/logs_pages.go:logCommandDefinitions": {
+      "kind": "execution",
+      "digest": "8104c4469c558533e5526cdb4425178499f74e84f7fdd68a4b511c026a0eb44e",
+      "reason": "Places the commands of the feature among those of the application, and declares the five that stay with their owners: searching the text, the settings and the way back to the operations."
+    },
+    "internal/feature/logs/console.go:*Engine.decide": {
+      "kind": "execution",
+      "digest": "238b396d39ec05785077e63487d7981824b8a54f487d82b6100172ef3eac0ec4",
+      "reason": "Checks window, availability, token and record, then lets logconsole decide. The record is only named here; installing it copies it."
     }
   },
   "commands": {
@@ -17570,8 +18235,8 @@
     },
     "diagnostics.cancel": {
       "route": "dedicated",
-      "reason": "D3c-cancel: 仅原read/live任务组与原正式诊断export（源关闭仍有效）；按scope token、代次/life/原执行校验，实际取消请求逐项发布，共用TaskCancel，旧分支删除。UI/activity/查询引用同稳定ID；恢复不重放取消，clean旧链继续待迁。 G2b1逐项核对：diagnostics.cancel显式关联cancel，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：diagnostics.cancel准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H8逐项复核：日志读取/跟随原组及应用导出仍使用Core真实任务cancel合同；实际活动UI已迁域，旧代次不能取消替换任务。 G2b2b逐项核对：diagnostics.cancel直接绑定cancel正式路线；可用diagnostic、主要状态log-console、实际结果cancel，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "cancel",
+      "reason": "D3c-cancel: 仅原read/live任务组与原正式诊断export（源关闭仍有效）；按scope token、代次/life/原执行校验，实际取消请求逐项发布，共用TaskCancel，旧分支删除。UI/activity/查询引用同稳定ID；恢复不重放取消，clean旧链继续待迁。 G2b1逐项核对：diagnostics.cancel显式关联cancel，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：diagnostics.cancel准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H8逐项复核：日志读取/跟随原组及应用导出仍使用Core真实任务cancel合同；实际活动UI已迁域，旧代次不能取消替换任务。 G2b2b逐项核对：diagnostics.cancel直接绑定cancel正式路线；可用diagnostic、主要状态log-console、实际结果cancel，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The command is declared and prepared in internal/feature/logs and registered by its package. Its admission, availability, state, result, parameters and place in the list are the same. Reading is now canceled here and no longer together with other tasks. Scopes, token and the check of the running task are the same.",
+      "handler": "feature:diagnostics.cancel",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "diagnostic",
@@ -17580,8 +18245,8 @@
     },
     "diagnostics.clean": {
       "route": "dedicated",
-      "reason": "D3b-clean: 原Store/sink/policy/console/任务代次的可丢弃准备租约，owner明确提交内存及每文件实际效果；部分失败保留真实前缀，同root读取幸存日志。旧App总switch/refresh/clean、Store.Clear/Clean及epoch重放删除；恢复只装草稿/reading，绝不继续清理。 G2b1逐项核对：diagnostics.clean显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：diagnostics.clean准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H8逐项复核：维护仍原Store lease/owner/generation与同根后续快照，失败前缀不伪成功；UI只能提交明确mode。 G2b2b逐项核对：diagnostics.clean直接绑定auxiliary正式路线；可用diagnostic、主要状态log-console、实际结果log-console，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "auxiliary",
+      "reason": "D3b-clean: 原Store/sink/policy/console/任务代次的可丢弃准备租约，owner明确提交内存及每文件实际效果；部分失败保留真实前缀，同root读取幸存日志。旧App总switch/refresh/clean、Store.Clear/Clean及epoch重放删除；恢复只装草稿/reading，绝不继续清理。 G2b1逐项核对：diagnostics.clean显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：diagnostics.clean准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H8逐项复核：维护仍原Store lease/owner/generation与同根后续快照，失败前缀不伪成功；UI只能提交明确mode。 G2b2b逐项核对：diagnostics.clean直接绑定auxiliary正式路线；可用diagnostic、主要状态log-console、实际结果log-console，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The command is declared and prepared in internal/feature/logs and registered by its package. Its admission, availability, state, result, parameters and place in the list are the same. Its preparation captures the scope of the store once, and the lease is taken and committed once.",
+      "handler": "feature:diagnostics.clean",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "diagnostic",
@@ -17590,8 +18255,8 @@
     },
     "diagnostics.close": {
       "route": "dedicated",
-      "reason": "D3a: 正式logConsole纯值准备/准确Run-ID及独立正文快照/实际字段发布，控件/表单共用；关闭按原代次取消、恢复独立快照安装，旧九分支和被替代helper已删除。其余六日志兼容仍待D3b/c；见D3状态合同。 G2b1逐项核对：diagnostics.close显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：diagnostics.close准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H8逐项复核：按钮/backdrop只交原scene/token有限事件，正式关闭释放原阅读生命周期，UI不直接stop或写Open。 G2b2b逐项核对：diagnostics.close直接绑定auxiliary正式路线；可用diagnostic、主要状态log-console、实际结果log-console，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "auxiliary",
+      "reason": "D3a: 正式logConsole纯值准备/准确Run-ID及独立正文快照/实际字段发布，控件/表单共用；关闭按原代次取消、恢复独立快照安装，旧九分支和被替代helper已删除。其余六日志兼容仍待D3b/c；见D3状态合同。 G2b1逐项核对：diagnostics.close显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：diagnostics.close准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H8逐项复核：按钮/backdrop只交原scene/token有限事件，正式关闭释放原阅读生命周期，UI不直接stop或写Open。 G2b2b逐项核对：diagnostics.close直接绑定auxiliary正式路线；可用diagnostic、主要状态log-console、实际结果log-console，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The command is declared and prepared in internal/feature/logs and registered by its package. Its admission, availability, state, result, parameters and place in the list are the same. Closing stops the reading it names and ends the watch; an export goes on.",
+      "handler": "feature:diagnostics.close",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "diagnostic",
@@ -17600,8 +18265,8 @@
     },
     "diagnostics.copy": {
       "route": "dedicated",
-      "reason": "D3c-transfer: 独立冻结原Run/记录/分区/筛选/Store/磁盘owner/内存cut后共用正式clipboard或prepare/handoff/owner导出，发布实际bytes/hash及file目标；旧两switch分支、producer、exportFileStream/userOperation与worker直接rename链删除。cancel/clean两日志仍待迁，恢复只装描述不执行传输。 G2b1逐项核对：diagnostics.copy显式关联clipboard，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：diagnostics.copy准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H8逐项复核：record/section/filtered冻结Core实际payload，nativeServices仅执行层持有；UI无clipboard能力；分区pending反例已覆盖。 G2b2b逐项核对：diagnostics.copy直接绑定clipboard正式路线；可用diagnostic、主要状态external-output、实际结果external-output，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "clipboard",
+      "reason": "D3c-transfer: 独立冻结原Run/记录/分区/筛选/Store/磁盘owner/内存cut后共用正式clipboard或prepare/handoff/owner导出，发布实际bytes/hash及file目标；旧两switch分支、producer、exportFileStream/userOperation与worker直接rename链删除。cancel/clean两日志仍待迁，恢复只装描述不执行传输。 G2b1逐项核对：diagnostics.copy显式关联clipboard，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：diagnostics.copy准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H8逐项复核：record/section/filtered冻结Core实际payload，nativeServices仅执行层持有；UI无clipboard能力；分区pending反例已覆盖。 G2b2b逐项核对：diagnostics.copy直接绑定clipboard正式路线；可用diagnostic、主要状态external-output、实际结果external-output，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The command is declared and prepared in internal/feature/logs and registered by its package. Its admission, availability, state, result, parameters and place in the list are the same. The feature freezes the text; the clipboard command of the application writes it and reports it as before.",
+      "handler": "feature:diagnostics.copy",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "diagnostic",
@@ -17610,8 +18275,8 @@
     },
     "diagnostics.detail.close": {
       "route": "dedicated",
-      "reason": "D3a: 正式logConsole纯值准备/准确Run-ID及独立正文快照/实际字段发布，控件/表单共用；关闭按原代次取消、恢复独立快照安装，旧九分支和被替代helper已删除。其余六日志兼容仍待D3b/c；见D3状态合同。 G2b1逐项核对：diagnostics.detail.close显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：diagnostics.detail.close准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H8逐项复核：详情可见只出有限意图，原Core reading缓存仍保存，重启不重新执行关闭。 H24：原关闭epoch使旧reader token失效，UI组件不留Core回调；重开同记录同分区也拒绝旧请求。 G2b2b逐项核对：diagnostics.detail.close直接绑定auxiliary正式路线；可用diagnostic、主要状态log-console、实际结果log-console，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "auxiliary",
+      "reason": "D3a: 正式logConsole纯值准备/准确Run-ID及独立正文快照/实际字段发布，控件/表单共用；关闭按原代次取消、恢复独立快照安装，旧九分支和被替代helper已删除。其余六日志兼容仍待D3b/c；见D3状态合同。 G2b1逐项核对：diagnostics.detail.close显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：diagnostics.detail.close准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H8逐项复核：详情可见只出有限意图，原Core reading缓存仍保存，重启不重新执行关闭。 H24：原关闭epoch使旧reader token失效，UI组件不留Core回调；重开同记录同分区也拒绝旧请求。 G2b2b逐项核对：diagnostics.detail.close直接绑定auxiliary正式路线；可用diagnostic、主要状态log-console、实际结果log-console，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The command is declared and prepared in internal/feature/logs and registered by its package. Its admission, availability, state, result, parameters and place in the list are the same. The decision still comes from logconsole.",
+      "handler": "feature:diagnostics.detail.close",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "diagnostic",
@@ -17620,8 +18285,8 @@
     },
     "diagnostics.export": {
       "route": "dedicated",
-      "reason": "D3c-transfer: 独立冻结原Run/记录/分区/筛选/Store/磁盘owner/内存cut后共用正式clipboard或prepare/handoff/owner导出，发布实际bytes/hash及file目标；旧两switch分支、producer、exportFileStream/userOperation与worker直接rename链删除。cancel/clean两日志仍待迁，恢复只装描述不执行传输。 G2b1逐项核对：diagnostics.export显式关联export，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：diagnostics.export准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H8逐项复核：record/section/filtered/bundle仍原固定payload/Store切面与应用export任务，cancel/savefailed/partial及真实file.exported保持；关闭console不把导出存成重启动作。 G2b2b逐项核对：diagnostics.export直接绑定export正式路线；可用diagnostic、主要状态external-output、实际结果external-output，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "export",
+      "reason": "D3c-transfer: 独立冻结原Run/记录/分区/筛选/Store/磁盘owner/内存cut后共用正式clipboard或prepare/handoff/owner导出，发布实际bytes/hash及file目标；旧两switch分支、producer、exportFileStream/userOperation与worker直接rename链删除。cancel/clean两日志仍待迁，恢复只装描述不执行传输。 G2b1逐项核对：diagnostics.export显式关联export，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：diagnostics.export准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H8逐项复核：record/section/filtered/bundle仍原固定payload/Store切面与应用export任务，cancel/savefailed/partial及真实file.exported保持；关闭console不把导出存成重启动作。 G2b2b逐项核对：diagnostics.export直接绑定export正式路线；可用diagnostic、主要状态external-output、实际结果external-output，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The command is declared and prepared in internal/feature/logs and registered by its package. Its admission, availability, state, result, parameters and place in the list are the same. The feature freezes the content; the export of the application chooses the file, writes it and replaces it only when complete.",
+      "handler": "feature:diagnostics.export",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "diagnostic",
@@ -17630,8 +18295,8 @@
     },
     "diagnostics.filter": {
       "route": "dedicated",
-      "reason": "D3a: 正式logConsole纯值准备/准确Run-ID及独立正文快照/实际字段发布，控件/表单共用；关闭按原代次取消、恢复独立快照安装，旧九分支和被替代helper已删除。其余六日志兼容仍待D3b/c；见D3状态合同。 G2b1逐项核对：diagnostics.filter显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：diagnostics.filter准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H8逐项复核：所有七类过滤与关联字段统一有限事件；关联清除一次action/task空值原子意图，不建两根；恢复原文直接安装。 G2b2b逐项核对：diagnostics.filter直接绑定auxiliary正式路线；可用diagnostic、主要状态log-console、实际结果log-console，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "auxiliary",
+      "reason": "D3a: 正式logConsole纯值准备/准确Run-ID及独立正文快照/实际字段发布，控件/表单共用；关闭按原代次取消、恢复独立快照安装，旧九分支和被替代helper已删除。其余六日志兼容仍待D3b/c；见D3状态合同。 G2b1逐项核对：diagnostics.filter显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：diagnostics.filter准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H8逐项复核：所有七类过滤与关联字段统一有限事件；关联清除一次action/task空值原子意图，不建两根；恢复原文直接安装。 G2b2b逐项核对：diagnostics.filter直接绑定auxiliary正式路线；可用diagnostic、主要状态log-console、实际结果log-console，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The command is declared and prepared in internal/feature/logs and registered by its package. Its admission, availability, state, result, parameters and place in the list are the same. Given fields are changed, an empty one clears.",
+      "handler": "feature:diagnostics.filter",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "diagnostic",
@@ -17640,8 +18305,8 @@
     },
     "diagnostics.filters.clear": {
       "route": "dedicated",
-      "reason": "D3a: 正式logConsole纯值准备/准确Run-ID及独立正文快照/实际字段发布，控件/表单共用；关闭按原代次取消、恢复独立快照安装，旧九分支和被替代helper已删除。其余六日志兼容仍待D3b/c；见D3状态合同。 G2b1逐项核对：diagnostics.filters.clear显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：diagnostics.filters.clear准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H8逐项复核：仍原正式纯候选/业务发布，独立UI不调用旧diagnosticFilterhelper；默认source保持原规则。 G2b2b逐项核对：diagnostics.filters.clear直接绑定auxiliary正式路线；可用diagnostic、主要状态log-console、实际结果log-console，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "auxiliary",
+      "reason": "D3a: 正式logConsole纯值准备/准确Run-ID及独立正文快照/实际字段发布，控件/表单共用；关闭按原代次取消、恢复独立快照安装，旧九分支和被替代helper已删除。其余六日志兼容仍待D3b/c；见D3状态合同。 G2b1逐项核对：diagnostics.filters.clear显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：diagnostics.filters.clear准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H8逐项复核：仍原正式纯候选/业务发布，独立UI不调用旧diagnosticFilterhelper；默认source保持原规则。 G2b2b逐项核对：diagnostics.filters.clear直接绑定auxiliary正式路线；可用diagnostic、主要状态log-console、实际结果log-console，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The command is declared and prepared in internal/feature/logs and registered by its package. Its admission, availability, state, result, parameters and place in the list are the same. The decision still comes from logconsole.",
+      "handler": "feature:diagnostics.filters.clear",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "diagnostic",
@@ -17680,8 +18345,8 @@
     },
     "diagnostics.follow": {
       "route": "dedicated",
-      "reason": "D3a: 正式logConsole纯值准备/准确Run-ID及独立正文快照/实际字段发布，控件/表单共用；关闭按原代次取消、恢复独立快照安装，旧九分支和被替代helper已删除。其余六日志兼容仍待D3b/c；见D3状态合同。 G2b1逐项核对：diagnostics.follow显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：diagnostics.follow准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H8逐项复核：Follow Core bool与FollowEpoch正式发布，Following纯native阅读；UI按epoch消费ScrollToEnd，不把UI暂停当偏好写入。 G2b2b逐项核对：diagnostics.follow直接绑定auxiliary正式路线；可用diagnostic、主要状态log-console、实际结果log-console，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "auxiliary",
+      "reason": "D3a: 正式logConsole纯值准备/准确Run-ID及独立正文快照/实际字段发布，控件/表单共用；关闭按原代次取消、恢复独立快照安装，旧九分支和被替代helper已删除。其余六日志兼容仍待D3b/c；见D3状态合同。 G2b1逐项核对：diagnostics.follow显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：diagnostics.follow准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H8逐项复核：Follow Core bool与FollowEpoch正式发布，Following纯native阅读；UI按epoch消费ScrollToEnd，不把UI暂停当偏好写入。 G2b2b逐项核对：diagnostics.follow直接绑定auxiliary正式路线；可用diagnostic、主要状态log-console、实际结果log-console，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The command is declared and prepared in internal/feature/logs and registered by its package. Its admission, availability, state, result, parameters and place in the list are the same. The decision still comes from logconsole.",
+      "handler": "feature:diagnostics.follow",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "diagnostic",
@@ -17690,8 +18355,8 @@
     },
     "diagnostics.open": {
       "route": "dedicated",
-      "reason": "D3b-read: 原Store/config/控制台epoch/read-slot正式计划与实际open/snapshot事实；旧打开/刷新公开分支及begin/prepare/渲染pulse链已删除。恢复/实时读取独立lifetime，无用户root，cancel/clean/copy/export四项继续待迁。见D3合同与实际测试。 G2b1逐项核对：diagnostics.open显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：diagnostics.open准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H6逐项复核：实际LogConsole打开事实沿原根关闭原设置与活动会话，异步失败不关闭，不凭调用过handler判定成功。 H8逐项复核：整个控制台/详情组件无Core写能力；原Store/config/epoch/任务读取与实际快照事实保持；绘制和查询不建读取用户根。 G2b2b逐项核对：diagnostics.open直接绑定auxiliary正式路线；可用diagnostic-open、主要状态log-console、实际结果log-console，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "auxiliary",
+      "reason": "D3b-read: 原Store/config/控制台epoch/read-slot正式计划与实际open/snapshot事实；旧打开/刷新公开分支及begin/prepare/渲染pulse链已删除。恢复/实时读取独立lifetime，无用户root，cancel/clean/copy/export四项继续待迁。见D3合同与实际测试。 G2b1逐项核对：diagnostics.open显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：diagnostics.open准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H6逐项复核：实际LogConsole打开事实沿原根关闭原设置与活动会话，异步失败不关闭，不凭调用过handler判定成功。 H8逐项复核：整个控制台/详情组件无Core写能力；原Store/config/epoch/任务读取与实际快照事实保持；绘制和查询不建读取用户根。 G2b2b逐项核对：diagnostics.open直接绑定auxiliary正式路线；可用diagnostic-open、主要状态log-console、实际结果log-console，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The command is declared and prepared in internal/feature/logs and registered by its package. Its admission, availability, state, result, parameters and place in the list are the same. Its preparation freezes store, policy and console, and the archive is read in the slot of the logs.",
+      "handler": "feature:diagnostics.open",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "diagnostic-open",
@@ -17710,8 +18375,8 @@
     },
     "diagnostics.refresh": {
       "route": "dedicated",
-      "reason": "D3b-read: 原Store/config/控制台epoch/read-slot正式计划与实际open/snapshot事实；旧打开/刷新公开分支及begin/prepare/渲染pulse链已删除。恢复/实时读取独立lifetime，无用户root，cancel/clean/copy/export四项继续待迁。见D3合同与实际测试。 G2b1逐项核对：diagnostics.refresh显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：diagnostics.refresh准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H8逐项复核：固定原console token/Store/代次，实际安装后才snapshot.loaded，失败partial和迟到/取消围栏保持。 G2b2b逐项核对：diagnostics.refresh直接绑定auxiliary正式路线；可用diagnostic-read、主要状态log-console、实际结果log-console，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "auxiliary",
+      "reason": "D3b-read: 原Store/config/控制台epoch/read-slot正式计划与实际open/snapshot事实；旧打开/刷新公开分支及begin/prepare/渲染pulse链已删除。恢复/实时读取独立lifetime，无用户root，cancel/clean/copy/export四项继续待迁。见D3合同与实际测试。 G2b1逐项核对：diagnostics.refresh显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：diagnostics.refresh准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H8逐项复核：固定原console token/Store/代次，实际安装后才snapshot.loaded，失败partial和迟到/取消围栏保持。 G2b2b逐项核对：diagnostics.refresh直接绑定auxiliary正式路线；可用diagnostic-read、主要状态log-console、实际结果log-console，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The command is declared and prepared in internal/feature/logs and registered by its package. Its admission, availability, state, result, parameters and place in the list are the same. Its preparation freezes store and console, and a failed reading keeps the last records.",
+      "handler": "feature:diagnostics.refresh",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "diagnostic-read",
@@ -17720,8 +18385,8 @@
     },
     "diagnostics.section": {
       "route": "dedicated",
-      "reason": "D3a: 正式logConsole纯值准备/准确Run-ID及独立正文快照/实际字段发布，控件/表单共用；关闭按原代次取消、恢复独立快照安装，旧九分支和被替代helper已删除。其余六日志兼容仍待D3b/c；见D3状态合同。 G2b1逐项核对：diagnostics.section显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：diagnostics.section准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H8逐项复核：Radio统一正式命令，所有分区控件/复制绑定原reader身份；旧pending点击不转向替换分区。 H24：各分区唯一Reading保留草稿/选区/滚动，Text仅不可变内容缓存，切换不重放查找/焦点或共享业务对象。 G2b2b逐项核对：diagnostics.section直接绑定auxiliary正式路线；可用diagnostic、主要状态log-console、实际结果log-console，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "auxiliary",
+      "reason": "D3a: 正式logConsole纯值准备/准确Run-ID及独立正文快照/实际字段发布，控件/表单共用；关闭按原代次取消、恢复独立快照安装，旧九分支和被替代helper已删除。其余六日志兼容仍待D3b/c；见D3状态合同。 G2b1逐项核对：diagnostics.section显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：diagnostics.section准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H8逐项复核：Radio统一正式命令，所有分区控件/复制绑定原reader身份；旧pending点击不转向替换分区。 H24：各分区唯一Reading保留草稿/选区/滚动，Text仅不可变内容缓存，切换不重放查找/焦点或共享业务对象。 G2b2b逐项核对：diagnostics.section直接绑定auxiliary正式路线；可用diagnostic、主要状态log-console、实际结果log-console，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The command is declared and prepared in internal/feature/logs and registered by its package. Its admission, availability, state, result, parameters and place in the list are the same. The decision still comes from logconsole.",
+      "handler": "feature:diagnostics.section",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "diagnostic",
@@ -17730,8 +18395,8 @@
     },
     "diagnostics.select": {
       "route": "dedicated",
-      "reason": "D3a: 正式logConsole纯值准备/准确Run-ID及独立正文快照/实际字段发布，控件/表单共用；关闭按原代次取消、恢复独立快照安装，旧九分支和被替代helper已删除。其余六日志兼容仍待D3b/c；见D3状态合同。 G2b1逐项核对：diagnostics.select显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：diagnostics.select准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H8逐项复核：固定Run/ID纯值行，原scene/token核验；详情body独立buffer，不泄漏Entry/Detail或跨记录安装选区。 H24：固定原记录快照且替换时释放旧Text/Reading/cache，原具体读取任务/终态和丢弃迟到结果保持。 G2b2b逐项核对：diagnostics.select直接绑定auxiliary正式路线；可用diagnostic、主要状态log-console、实际结果log-console，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "auxiliary",
+      "reason": "D3a: 正式logConsole纯值准备/准确Run-ID及独立正文快照/实际字段发布，控件/表单共用；关闭按原代次取消、恢复独立快照安装，旧九分支和被替代helper已删除。其余六日志兼容仍待D3b/c；见D3状态合同。 G2b1逐项核对：diagnostics.select显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：diagnostics.select准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H8逐项复核：固定Run/ID纯值行，原scene/token核验；详情body独立buffer，不泄漏Entry/Detail或跨记录安装选区。 H24：固定原记录快照且替换时释放旧Text/Reading/cache，原具体读取任务/终态和丢弃迟到结果保持。 G2b2b逐项核对：diagnostics.select直接绑定auxiliary正式路线；可用diagnostic、主要状态log-console、实际结果log-console，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The command is declared and prepared in internal/feature/logs and registered by its package. Its admission, availability, state, result, parameters and place in the list are the same. Only a record of the last reading can be chosen, and it is copied.",
+      "handler": "feature:diagnostics.select",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "diagnostic",
@@ -17750,8 +18415,8 @@
     },
     "diagnostics.task": {
       "route": "dedicated",
-      "reason": "D3a: 正式logConsole纯值准备/准确Run-ID及独立正文快照/实际字段发布，控件/表单共用；关闭按原代次取消、恢复独立快照安装，旧九分支和被替代helper已删除。其余六日志兼容仍待D3b/c；见D3状态合同。 G2b1逐项核对：diagnostics.task显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：diagnostics.task准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H8逐项复核：任务行只出固定Run/ID语义，关联后同根实际state事实；不从显示层推断执行成功。 G2b2b逐项核对：diagnostics.task直接绑定auxiliary正式路线；可用diagnostic、主要状态log-console、实际结果log-console，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "auxiliary",
+      "reason": "D3a: 正式logConsole纯值准备/准确Run-ID及独立正文快照/实际字段发布，控件/表单共用；关闭按原代次取消、恢复独立快照安装，旧九分支和被替代helper已删除。其余六日志兼容仍待D3b/c；见D3状态合同。 G2b1逐项核对：diagnostics.task显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：diagnostics.task准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H8逐项复核：任务行只出固定Run/ID语义，关联后同根实际state事实；不从显示层推断执行成功。 G2b2b逐项核对：diagnostics.task直接绑定auxiliary正式路线；可用diagnostic、主要状态log-console、实际结果log-console，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The command is declared and prepared in internal/feature/logs and registered by its package. Its admission, availability, state, result, parameters and place in the list are the same. Only a task of the last reading can be chosen.",
+      "handler": "feature:diagnostics.task",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "diagnostic",
@@ -17760,8 +18425,8 @@
     },
     "diagnostics.wrap": {
       "route": "dedicated",
-      "reason": "D3a: 正式logConsole纯值准备/准确Run-ID及独立正文快照/实际字段发布，控件/表单共用；关闭按原代次取消、恢复独立快照安装，旧九分支和被替代helper已删除。其余六日志兼容仍待D3b/c；见D3状态合同。 G2b1逐项核对：diagnostics.wrap显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：diagnostics.wrap准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H8逐项复核：UI临时checkbox只出enabled，Core原detailWrap/快照保存；nativeeditor据只读投影消费。 G2b2b逐项核对：diagnostics.wrap直接绑定auxiliary正式路线；可用diagnostic、主要状态log-console、实际结果log-console，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "auxiliary",
+      "reason": "D3a: 正式logConsole纯值准备/准确Run-ID及独立正文快照/实际字段发布，控件/表单共用；关闭按原代次取消、恢复独立快照安装，旧九分支和被替代helper已删除。其余六日志兼容仍待D3b/c；见D3状态合同。 G2b1逐项核对：diagnostics.wrap显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：diagnostics.wrap准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H8逐项复核：UI临时checkbox只出enabled，Core原detailWrap/快照保存；nativeeditor据只读投影消费。 G2b2b逐项核对：diagnostics.wrap直接绑定auxiliary正式路线；可用diagnostic、主要状态log-console、实际结果log-console，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The command is declared and prepared in internal/feature/logs and registered by its package. Its admission, availability, state, result, parameters and place in the list are the same. The decision still comes from logconsole.",
+      "handler": "feature:diagnostics.wrap",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "diagnostic",

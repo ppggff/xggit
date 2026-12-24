@@ -13,7 +13,7 @@ func adapterMembers(pkg, adapter string) string {
 	switch adapter {
 	case "xggit/internal/stdreader":
 		switch pkg {
-		case "app", "commandview", "filebodyview", "logview":
+		case "app", "commandview", "filebodyview", "logs", "logview":
 			return "ReadingState DiffReadingState ReadingOrigin DiffHunkRange DiffRegion"
 		case "filereading":
 			return "FindSummaryCache ReadingControl State DiffState ReadingState DiffHunkRange DiffRegion DiffRangeOptions"
@@ -26,7 +26,7 @@ func adapterMembers(pkg, adapter string) string {
 		}
 	case "xggit/internal/stdwidgets":
 		switch pkg {
-		case "app", "blamestate", "blameview", "connectionview", "historyview", "logview", "filetreeview", "navigationview", "operationsview", "searchview":
+		case "app", "blamestate", "blameview", "connectionview", "historyview", "logs", "logview", "filetreeview", "navigationview", "operationsview", "searchview":
 			return "ListPosition"
 		case "viewui":
 			return "Observation TextField"

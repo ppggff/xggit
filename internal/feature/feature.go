@@ -102,22 +102,27 @@ func Gone() cmdkernel.Guard {
 type Command[H Host] struct {
 	definition Definition
 	arguments  reflect.Type
-	prepare    func(H, json.RawMessage) (Intent[H], error)
+	prepare    func(H, json.RawMessage) (Prepared[H], error)
+}
+
+// Prepared is one of: work that the feature carries out, or something that the
+// application copies or writes to a file for it.
+type Prepared[H Host] struct {
+	Intent Intent[H]
+	Copy   *Copy
+	Export *Export
 }
 
 // NewCommand declares a command that takes an A.
 func NewCommand[H Host, A any](d Definition, prepare func(H, A) (Intent[H], error)) Command[H] {
-	return Command[H]{definition: d, arguments: reflect.TypeFor[A](), prepare: func(h H, raw json.RawMessage) (Intent[H], error) {
-		args, err := Decode[A](raw)
-		if err != nil {
-			return nil, err
-		}
-		return prepare(h, args)
-	}}
+	return newCommand(d, func(h H, args A) (Prepared[H], error) {
+		v, err := prepare(h, args)
+		return Prepared[H]{Intent: v}, err
+	})
 }
 
 func (c Command[H]) Arguments() reflect.Type { return c.arguments }
 
 func (c Command[H]) Definition() Definition { return c.definition }
 
-func (c Command[H]) Prepare(h H, raw json.RawMessage) (Intent[H], error) { return c.prepare(h, raw) }
+func (c Command[H]) Prepare(h H, raw json.RawMessage) (Prepared[H], error) { return c.prepare(h, raw) }

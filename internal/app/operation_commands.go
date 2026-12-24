@@ -9,7 +9,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
-	"xggit/internal/logconsole"
+	"xggit/internal/feature/logs"
 	"xggit/internal/operation"
 )
 
@@ -235,12 +235,15 @@ func (a *App) resolveOperationControl(id string, args cmdexec.Args) (*auxiliaryI
 				return nil, fmt.Errorf("任务不属于此操作记录")
 			}
 		}
-		read, err := a.resolveDiagnosticRead(id, cmdexec.Args{}, logconsole.OpenContext{FromOperations: true, Operation: r.ID, Task: task})
+		h := a.logsHost()
+		opening, err := logs.OpenLinked(h, r.ID, task)
 		if err != nil {
 			return nil, err
 		}
-		read.operationStore, read.operationBefore = store, *before
-		return diagnosticReadAuxiliary(read), nil
+		if v.step, err = prepareStep(h, opening); err != nil {
+			return nil, err
+		}
+		v.after = v.step.Target
 	}
 	prior := v.validate
 	v.validate = func() error {

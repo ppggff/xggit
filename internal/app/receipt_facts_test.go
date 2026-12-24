@@ -9,6 +9,7 @@ import (
 
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/logs"
 	"xggit/internal/feature/restart"
 	"xggit/internal/feature/tag"
 	"xggit/internal/feature/updates"
@@ -30,10 +31,10 @@ func TestReceiptFactsKeepTheirPublishedOrder(t *testing.T) {
 		updates.CheckFact.Of(new(updatecontrol.Fact)),
 		titlebarFact.Of(new(titlebar.Configuration)),
 		toolbarUseFact.Of(new(toolbarUseSummary)),
-		logMaintenanceFact.Of(new(logMaintenanceSummary)),
+		logs.CleaningFact.Of(new(logs.CleaningSummary)),
 		feature.TasksFact.Of(new([]feature.TaskSummary)),
-		logSnapshotFact.Of(new(logSnapshotSummary)),
-		logConsoleFact.Of(new(logconsole.State)),
+		logs.SnapshotFact.Of(new(logs.SnapshotSummary)),
+		logs.ConsoleFact.Of(new(logconsole.State)),
 		profileFact.Of(new(profileSummary)),
 		catalogFact.Of(new(catalogSummary)),
 		executionConfigurationFact.Of(new(executionConfigurationSummary)),
@@ -42,8 +43,8 @@ func TestReceiptFactsKeepTheirPublishedOrder(t *testing.T) {
 		readerFact.Of(new(readerSummary)),
 		undoFact.Of(new(undoSummary)),
 		feature.PanelFact.Of(new(feature.PanelSummary)),
-		exportFact.Of(new(exportSummary)),
-		clipboardFact.Of(new(clipboardSummary)),
+		feature.ExportFact.Of(new(feature.ExportSummary)),
+		feature.ClipboardFact.Of(new(feature.ClipboardSummary)),
 		favoriteFact.Of(new(favoriteSummary)),
 		searchRecordFact.Of(new(searchRecordSummary)),
 		sidebarFact.Of(new(sidebarSummary)),

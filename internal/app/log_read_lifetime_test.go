@@ -8,6 +8,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/diagnostic"
+	"xggit/internal/feature/logs"
 )
 
 func diagnosticLifetimeFixture(t *testing.T) (*App, *diagnostic.Store, chan func()) {
@@ -18,9 +19,9 @@ func diagnosticLifetimeFixture(t *testing.T) (*App, *diagnostic.Store, chan func
 	a := diagnosticCommandFixture(t)
 	q := fileSelectionQueue(a)
 	t.Cleanup(func() {
-		a.releaseDiagnosticLifetime()
-		a.diagnostic.job.Stop()
-		a.diagnostic.liveJob.Stop()
+		a.logs.Release()
+		logTask(a).Stop()
+		logFollow(a).Stop()
 		store.Close(context.Background())
 		diagnostic.Default = prior
 	})
@@ -47,20 +48,20 @@ func TestDiagnosticSceneReadInstallsSavedIdentityWithoutUserExecution(t *testing
 	if err != nil || len(entries) != 1 {
 		t.Fatal("fixture", err, len(entries))
 	}
-	a.restoreLogView(savedLogView{Present: true, DetailOpen: true, DetailRun: entries[0].Run, DetailID: entries[0].ID, Query: "unsubmitted read filter", Section: "stderr", Wrap: true})
-	before := a.diagnosticConsoleState()
+	restoreLogs(a, logs.SavedConsole{Present: true, DetailOpen: true, DetailRun: entries[0].Run, DetailID: entries[0].ID, Query: "unsubmitted read filter", Section: "stderr", Wrap: true})
+	before := a.logs.Console()
 	roots, records, memory := len(a.commands.executions), a.actions.Snapshot(), store.Snapshot()
-	a.startDiagnosticSceneRead()
-	if !a.diagnostic.job.Busy || a.diagnostic.job.Command != nil || a.diagnostic.job.Binding != nil || a.diagnostic.lifetime == nil {
+	a.logs.Resume(a.logsHost())
+	if !logTask(a).Busy || logTask(a).Command != nil || logTask(a).Binding != nil || !logState(a).Watching {
 		t.Fatal("scene read borrowed a user execution or failed to own lifecycle")
 	}
 	awaitDiagnosticOwner(t, q)()
-	if !a.diagnostic.detailLoaded || a.diagnosticConsoleState().Detail.Key != before.Detail.Key || a.diagnostic.query != before.Query || !a.diagnostic.detailWrap || a.diagnostic.detailSection != "stderr" || !a.diagnostic.snapshotComplete || len(a.commands.executions) != roots || !reflect.DeepEqual(records, a.actions.Snapshot()) || !reflect.DeepEqual(memory, store.Snapshot()) {
+	if !a.logs.Console().Detail.Loaded || a.logs.Console().Detail.Key != before.Detail.Key || a.logs.State.Query() != before.Query || !a.logs.Console().Detail.Wrap || a.logs.State.Section() != "stderr" || !logState(a).Snapshot.Complete || len(a.commands.executions) != roots || !reflect.DeepEqual(records, a.actions.Snapshot()) || !reflect.DeepEqual(memory, store.Snapshot()) {
 		t.Fatal("restoration replayed a user action or lost saved reading")
 	}
 	// A state query is never the trigger for IO or another user root.
 	a.UIState()
-	if a.diagnostic.job.Busy || a.diagnostic.liveJob.Busy || len(a.commands.executions) != roots {
+	if logTask(a).Busy || logFollow(a).Busy || len(a.commands.executions) != roots {
 		t.Fatal("query restarted reading")
 	}
 }
@@ -71,10 +72,10 @@ func TestDiagnosticDerivedPulseLateResultsCannotCrossScopeOrStore(t *testing.T) 
 			a, store, q := diagnosticLifetimeFixture(t)
 			_, finish := store.Begin(context.Background(), "", "git", "log")
 			finish("ok", 0)
-			life := a.ownDiagnosticLifetime(store, a.diagnostic.consoleEpoch)
-			before, roots := diagnosticSliceIdentity(a.diagnostic.entries), len(a.commands.executions)
-			a.pulseDiagnosticLifetime(life, time.Now())
-			if a.diagnostic.liveJob.Command != nil || a.diagnostic.liveJob.Binding != nil {
+			watchLogs(t, a, q)
+			before, roots := logState(a).Snapshot.Version, len(a.commands.executions)
+			a.logs.Pulse(a.logsHost(), time.Now().Add(time.Minute))
+			if logFollow(a).Command != nil || logFollow(a).Binding != nil {
 				t.Fatal("derived resource created a command or borrowed Git")
 			}
 			late := awaitDiagnosticOwner(t, q)
@@ -82,8 +83,7 @@ func TestDiagnosticDerivedPulseLateResultsCannotCrossScopeOrStore(t *testing.T) 
 			case "close":
 				diagnosticExecute(t, a, "close", `{}`)
 			case "new-console":
-				a.diagnostic.consoleEpoch++
-				a.ownDiagnosticLifetime(store, a.diagnostic.consoleEpoch)
+				replaceLogConsole(t, a)
 			case "store":
 				diagnostic.Default = diagnostic.New()
 			case "configuration":
@@ -92,59 +92,48 @@ func TestDiagnosticDerivedPulseLateResultsCannotCrossScopeOrStore(t *testing.T) 
 				store.Configure(config)
 			case "exit":
 				a.cancelUICommands()
-				a.diagnostic.liveJob.Stop()
+				logFollow(a).Stop()
 				a.closing = true
 			}
 			late()
-			if diagnosticSliceIdentity(a.diagnostic.entries) != before || a.diagnostic.snapshotEpoch != 0 || len(a.commands.executions) != roots+map[bool]int{true: 1}[mode == "close"] {
+			if logState(a).Snapshot.Version != before || len(a.commands.executions) != roots+map[bool]int{true: 1}[mode == "close"] {
 				t.Fatal("late pulse installed a replaced console or created another root")
 			}
 			// The same lifetime fence also rejects a queued old timer callback.
-			a.pulseDiagnosticLifetime(life, time.Now().Add(time.Minute))
-			if mode != "configuration" && a.diagnostic.liveJob.Busy {
+			a.logs.Pulse(a.logsHost(), time.Now().Add(time.Hour))
+			if mode != "configuration" && logFollow(a).Busy {
 				t.Fatal("obsolete lifetime started another read")
 			}
 			if mode == "close" || mode == "new-console" || mode == "exit" {
-				if life.ctx.Err() == nil || life.store != nil || life.timer != nil {
-					t.Fatal("retired lifecycle retained timer, context or Store")
+				if logState(a).Watching {
+					t.Fatal("retired lifecycle still follows the Store")
 				}
 			}
 		})
 	}
 }
 
-func TestDiagnosticSceneReadRejectsLateRestoreResultAndPreservesPartialTruth(t *testing.T) {
+func TestDiagnosticSceneReadRejectsLateRestoreResult(t *testing.T) {
 	for _, mode := range []string{"close", "replacement", "configuration"} {
 		t.Run(mode, func(t *testing.T) {
 			a, store, q := diagnosticLifetimeFixture(t)
-			a.startDiagnosticSceneRead()
+			a.logs.Resume(a.logsHost())
 			late := awaitDiagnosticOwner(t, q)
-			before := diagnosticSliceIdentity(a.diagnostic.entries)
+			before := logState(a).Snapshot.Version
 			if mode == "close" {
 				diagnosticExecute(t, a, "close", `{}`)
 			} else if mode == "replacement" {
-				a.diagnostic.consoleEpoch++
-				a.ownDiagnosticLifetime(store, a.diagnostic.consoleEpoch)
+				replaceLogConsole(t, a)
 			} else {
 				config := store.Config()
 				config.Files++
 				store.Configure(config)
 			}
 			late()
-			if diagnosticSliceIdentity(a.diagnostic.entries) != before || a.diagnostic.snapshotEpoch != 0 {
+			if logState(a).Snapshot.Version != before {
 				t.Fatal("late restore read replaced current snapshot")
 			}
 		})
-	}
-	a, store, q := diagnosticLifetimeFixture(t)
-	life := a.ownDiagnosticLifetime(store, a.diagnostic.consoleEpoch)
-	a.diagnostic.failure = "archive-read-failed"
-	a.diagnostic.snapshotRun = store.Run()
-	a.diagnostic.snapshotComplete = false
-	a.pulseDiagnosticLifetime(life, time.Now())
-	awaitDiagnosticOwner(t, q)()
-	if a.diagnostic.snapshotComplete || a.diagnostic.failure != "archive-read-failed" {
-		t.Fatal("idle memory poll fabricated complete archive recovery")
 	}
 }
 
@@ -152,13 +141,13 @@ func TestDiagnosticPublicReadUsesFormalContractAndOptionalFence(t *testing.T) {
 	a, store, q := diagnosticLifetimeFixture(t)
 	_, finish := store.Begin(context.Background(), "", "git", "log")
 	finish("ok", 0)
-	a.diagnostic.open = false
+	a.logs.Close()
 	definition, _ := findCommand("diagnostics.open")
 	if commandNeedsForm(definition) || !definition.async || definition.page || definition.repository {
 		t.Fatal("optional fence changed argument-free application launch")
 	}
 	a.executeNavigator(navCandidate{Kind: "command", Command: definition.ID})
-	if a.commands.panel.open || !a.diagnostic.open || !a.diagnostic.job.Busy {
+	if a.commands.panel.open || !a.logs.State.Open() || !logTask(a).Busy {
 		t.Fatal("navigator did not share formal application command")
 	}
 	awaitDiagnosticOwner(t, q)()
@@ -169,11 +158,11 @@ func TestDiagnosticPublicReadUsesFormalContractAndOptionalFence(t *testing.T) {
 		}
 	}
 	result, _ := a.UICommandResult(request)
-	if result.Status != "completed" || len(presentationFacts(result, "log.snapshot.loaded")) != 1 || auxiliaryOf(a.commands.executions[request]).logRead != nil {
-		t.Fatal("public read lacked actual snapshot fact or retained authority", result.Status, result.Error)
+	if result.Status != "completed" || len(presentationFacts(result, "log.snapshot.loaded")) != 1 {
+		t.Fatal("public read lacked actual snapshot fact", result.Status, result.Error)
 	}
-	before := a.diagnosticConsoleState()
-	if rejected := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.refresh", `{"projectionToken":"stale"}`)); rejected.Status != "rejected" || a.diagnosticConsoleState() != before || a.diagnostic.job.Busy {
+	before := a.logs.Console()
+	if rejected := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.refresh", `{"projectionToken":"stale"}`)); rejected.Status != "rejected" || a.logs.Console() != before || logTask(a).Busy {
 		t.Fatal("stale refresh started IO")
 	}
 

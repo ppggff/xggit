@@ -258,7 +258,7 @@ func (a *App) collectNavigatorSources(mode navigatorCommitScope) ([]navCandidate
 		if strings.HasPrefix(id, "navigation.files.") && id != "navigation.files.open" && !a.versionFiles.Open {
 			continue
 		}
-		if strings.HasPrefix(id, "diagnostics.") && id != "diagnostics.open" && !a.diagnostic.open && !a.diagnostic.detailOpen {
+		if strings.HasPrefix(id, "diagnostics.") && id != "diagnostics.open" && !a.logs.State.Shown() {
 			continue
 		}
 		if id == "ui.commands" || id == "ui.result" {

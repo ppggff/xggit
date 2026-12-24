@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"slices"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -14,21 +15,19 @@ import (
 // Opening a panel prepares its owned draft and its accompanying dismissals as
 // one application publication. No opener calls another command or old dispatcher.
 type panelOpenIntent struct {
-	operationStore                                     *operation.Store
-	panel, key, settingsSection                        string
-	close                                              []string
-	before                                             *feature.PanelSummary
-	after                                              feature.PanelSummary
-	form                                               *auxiliaryIntent
-	settings                                           *readingPrefs
-	numbers                                            map[string]*viewstate.NumberInput
-	ssh                                                sshOpenState
-	manager                                            *selfupdate.Manager
-	transaction                                        selfupdate.Transaction
-	loadTransaction                                    bool
-	cancelDiagnosticRead, cancelDiagnosticLive         bool
-	catalogClose                                       *catalogPanelIntent
-	diagnosticReadGeneration, diagnosticLiveGeneration uint64
+	operationStore              *operation.Store
+	panel, key, settingsSection string
+	close                       []string
+	before                      *feature.PanelSummary
+	after                       feature.PanelSummary
+	form                        *auxiliaryIntent
+	settings                    *readingPrefs
+	numbers                     map[string]*viewstate.NumberInput
+	ssh                         sshOpenState
+	manager                     *selfupdate.Manager
+	transaction                 selfupdate.Transaction
+	loadTransaction             bool
+	catalogClose                *catalogPanelIntent
 }
 
 func panelOpenCommand(id string) bool {
@@ -53,10 +52,11 @@ func (a *App) panelOpenKey(v *panelOpenIntent) string {
 	}{Panels: panels}
 	for _, name := range v.close {
 		if name == "diagnostics" {
+			task, follow := a.logs.Slots()
 			key.DiagnosticJobs = cmdkernel.Key(struct {
 				Read, Live         uint64
 				Reading, Following bool
-			}{a.diagnostic.job.Seq, a.diagnostic.liveJob.Seq, a.diagnostic.job.Busy, a.diagnostic.liveJob.Busy})
+			}{task.Seq, follow.Seq, task.Busy, follow.Busy})
 		}
 	}
 	switch v.panel {
@@ -168,7 +168,7 @@ func (a *App) resolvePanelOpen(id string, args cmdexec.Args) (*auxiliaryIntent, 
 		return nil, fmt.Errorf("未知面板命令")
 	}
 	if id == "diagnostics.settings" || id == "diagnostics.operations" {
-		if reason := a.diagnosticCommandDisabled(id); reason != "" {
+		if reason := a.logs.Unavailable(a.logsHost(), id); reason != "" {
 			return nil, fmt.Errorf("%s", reason)
 		}
 		v.close = append(v.close, "diagnostics")
@@ -197,7 +197,6 @@ func (a *App) resolvePanelOpen(id string, args cmdexec.Args) (*auxiliaryIntent, 
 		v.after.Visible = true
 	}
 	v.key = a.panelOpenKey(v)
-	v.diagnosticReadGeneration, v.diagnosticLiveGeneration = a.diagnostic.job.Seq, a.diagnostic.liveJob.Seq
 	for _, panel := range v.close {
 		if panel == "catalog" {
 			closed, err := a.resolveCatalogPanel("catalog.open", cmdexec.Args{Visible: cmdexec.Bool(false)})
@@ -248,11 +247,12 @@ func (a *App) applyPanelOpen(e *cmdexec.Execution, v *panelOpenIntent) error {
 	}
 	for _, panel := range v.close {
 		if panel == "diagnostics" {
-			if a.diagnostic.job.Busy {
-				requestCancel("diagnostic-read", &a.diagnostic.job)
+			task, follow := a.logs.Slots()
+			if task.Busy {
+				requestCancel("diagnostic-read", task)
 			}
-			if a.diagnostic.liveJob.Busy {
-				requestCancel("diagnostic-follow", &a.diagnostic.liveJob)
+			if follow.Busy {
+				requestCancel("diagnostic-follow", follow)
 			}
 		}
 	}
@@ -313,11 +313,7 @@ func (a *App) applyPanelOpen(e *cmdexec.Execution, v *panelOpenIntent) error {
 						a.activity.panelRevision++
 					}
 				case "diagnostics":
-					v.cancelDiagnosticRead, v.cancelDiagnosticLive = a.diagnostic.job.Busy, a.diagnostic.liveJob.Busy
-					if a.diagnostic.open || a.diagnostic.detailOpen {
-						a.diagnostic.consoleEpoch++
-					}
-					a.diagnostic.open, a.diagnostic.detailOpen = false, false
+					a.logs.Close()
 				}
 			}
 			switch v.panel {
@@ -357,16 +353,8 @@ func (a *App) applyPanelOpen(e *cmdexec.Execution, v *panelOpenIntent) error {
 	}
 	// Release only jobs owned by the dismissed layer, outside the atomic swap.
 	a.releaseCatalogPanelTask(v.catalogClose)
-	if v.cancelDiagnosticRead && a.diagnostic.job.Seq == v.diagnosticReadGeneration {
-		a.diagnostic.job.Stop()
-	}
-	if v.cancelDiagnosticLive && a.diagnostic.liveJob.Seq == v.diagnosticLiveGeneration {
-		a.diagnostic.liveJob.Stop()
-	}
-	for _, panel := range v.close {
-		if panel == "diagnostics" {
-			a.releaseDiagnosticLifetime()
-		}
+	if slices.Contains(v.close, "diagnostics") {
+		a.logs.Stop()
 	}
 	if v.panel == "commands" {
 		if a.commands.panel.id == "ui.state" {

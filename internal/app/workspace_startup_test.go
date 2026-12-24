@@ -95,7 +95,7 @@ func TestQueriesAndRejectedCommandsNeverInstallPendingWorkspace(t *testing.T) {
 	a.resume = &workspaceRuntime{panels: pending}
 	for _, id := range []string{"ui.state", "ui.commands", "unknown.command"} {
 		a.ExecuteUICommand(a.pageCommandRequest(id, `{}`))
-		if a.resume.panels != pending || a.settings || a.diagnostic.open || a.diagnostic.job.Busy {
+		if a.resume.panels != pending || a.settings || a.logs.State.Open() || logTask(a).Busy {
 			t.Fatal("observation or rejected request installed workspace", id)
 		}
 	}

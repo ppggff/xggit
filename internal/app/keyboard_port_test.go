@@ -31,13 +31,13 @@ func TestGlobalShortcutOriginalDocumentRejectsReplacedContent(t *testing.T) {
 
 func TestLogNativeFocusSnapshotInstallDoesNotAdvanceBusinessSerial(t *testing.T) {
 	a, _ := logDetailTester(t)
-	key := "diagnostic/detail/" + a.diagnostic.detailSection
+	key := "diagnostic/detail/" + a.logs.State.Section()
 	a.resume = &workspaceRuntime{restoreFocus: key, inputs: map[string]inputPosition{}, restoreInputs: map[string]inputPosition{}}
-	serial, roots := a.diagnostic.bodyFocusSerial, len(a.commands.order)
-	tt := ui.NewTester(func(c *ui.Context) { a.beginWorkspaceFrame(); a.diagnosticDetailView(c); a.endWorkspaceFrame(c) }, 1100, 800)
+	serial, roots := logFocus(a), len(a.commands.order)
+	tt := ui.NewTester(func(c *ui.Context) { a.beginWorkspaceFrame(); a.logRecordView(c); a.endWorkspaceFrame(c) }, 1100, 800)
 	settleKeyboard(tt)
-	reading, ok := a.diagnosticNativeBody()
-	if !ok || !reading.Focused || a.diagnostic.bodyFocusSerial != serial || len(a.commands.order) != roots || a.resume.restoreFocus != "" {
+	reading, ok := a.logs.DrawnText()
+	if !ok || !reading.Focused || logFocus(a) != serial || len(a.commands.order) != roots || a.resume.restoreFocus != "" {
 		t.Fatal("native log restore replayed semantic focus or failed installation", reading.Focused, a.keyboardSnapshot(), a.error)
 	}
 }

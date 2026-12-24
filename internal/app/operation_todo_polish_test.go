@@ -72,7 +72,7 @@ func TestReviewOperationsScopeAndTarget(t *testing.T) {
 }
 func TestReviewDiagnosticCompactAndReader(t *testing.T) {
 	a := diagnosticCommandFixture(t)
-	tt := ui.NewTester(a.diagnosticsView, 510, 400)
+	tt := ui.NewTester(a.logsView, 510, 400)
 	settleKeyboard(tt)
 	if !tt.HasText("log") || !tt.HasText("读取文件") {
 		t.Fatal(tt.Texts())
@@ -130,7 +130,8 @@ func TestReviewDiagnosticCompactAndReader(t *testing.T) {
 		t.Fatal("match count not restored", tt.Texts())
 	}
 	for _, d := range []*diagnostic.Detail{{Omitted: "unavailable"}, {InputTruncated: true}, {Incomplete: true}, {InputBytes: 12}} {
-		if strings.Contains(diagnosticSectionNote(diagnostic.Entry{Detail: d}, "stdin"), "没有标准输入") {
+		showLogRecord(a, diagnostic.Entry{ID: 9, Run: "r", Detail: d}, "stdin")
+		if strings.Contains(logPanel(a).Model.Detail().Note, "没有标准输入") {
 			t.Fatal("unknown stream reported empty")
 		}
 	}

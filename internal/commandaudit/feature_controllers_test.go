@@ -13,34 +13,44 @@ import (
 	"xggit/internal/appsource"
 )
 
-// loadApplication type-checks one application file against packages that have
-// the methods the rules name.
-func loadApplication(t *testing.T, file, source string) []*appsource.Package {
+// loadControllers type-checks source files against packages that have the types
+// and methods the rules name.
+func loadControllers(t *testing.T, sources map[string]string) []*appsource.Package {
 	t.Helper()
 	root := t.TempDir()
-	files := map[string]string{"go.mod": "module xggit\n\ngo 1.27\n", file: source}
+	results := map[string]string{
+		"Engine.Manager": "*selfupdate.Manager", "Store.CaptureMaintenance": "MaintenanceScope", "Store.CaptureExport": "ExportSnapshot", "MaintenanceScope.Prepare": "*MaintenanceLease",
+	}
+	files := map[string]string{"go.mod": "module xggit\n\ngo 1.27\n", "internal/feature/logs/open.go": "package logs\nfunc OpenLinked() {}\nfunc CloseConsole() {}\n"}
+	maps.Copy(files, sources)
 	for name, rule := range controllerRules {
 		dot := strings.LastIndex(name, ".")
 		dir, typ := strings.TrimPrefix(name[:dot], "xggit/"), name[dot+1:]
 		text := &strings.Builder{}
 		fmt.Fprintf(text, "package %s\n", filepath.Base(dir))
-		if typ != "Manager" {
+		if name == updatesFeature+".Engine" {
 			text.WriteString("import \"xggit/internal/selfupdate\"\n")
-		} else {
+		}
+		// Values that are passed on may be used without a variable.
+		receiver := "*" + typ
+		if rule.owners != nil {
+			receiver = typ
+		}
+		fmt.Fprintf(text, "type %s struct { State int; other *%s }\n", typ, typ)
+		for _, method := range slices.Concat([]string{"Unlisted"}, slices.Sorted(maps.Keys(rule.steps)), rule.free) {
+			result, body := results[typ+"."+method], ""
+			if result != "" {
+				body = "panic(0)"
+			}
+			fmt.Fprintf(text, "func (c %s) %s() %s { %s }\n", receiver, method, result, body)
+		}
+		if typ == "Manager" {
 			text.WriteString("func (m *Manager) Install() {}\nfunc (m *Manager) Capture() {}\n")
 		}
-		fmt.Fprintf(text, "type %s struct { State int; other *%s }\nfunc (c *%s) Unlisted() {}\n", typ, typ, typ)
-		for _, method := range append(slices.Sorted(maps.Keys(rule.steps)), rule.asks...) {
-			result, body := "", ""
-			if method == "Manager" {
-				result, body = "*selfupdate.Manager", "return nil"
-			}
-			fmt.Fprintf(text, "func (c *%s) %s() %s { %s }\n", typ, method, result, body)
+		if typ == "Store" {
+			text.WriteString("var Default = &Store{}\n")
 		}
-		if typ != "Manager" {
-			text.WriteString("var _ *selfupdate.Manager\n")
-		}
-		files[dir+"/stub.go"] = text.String()
+		files[dir+"/"+strings.ToLower(typ)+".go"] = text.String()
 	}
 	for name, text := range files {
 		path := filepath.Join(root, name)
@@ -56,6 +66,30 @@ func loadApplication(t *testing.T, file, source string) []*appsource.Package {
 		t.Fatal(err)
 	}
 	return packages
+}
+
+// judgeControllers puts every body into a function of its own.
+func judgeControllers(t *testing.T, file, source string, refused, allowed []string) string {
+	t.Helper()
+	text := &strings.Builder{}
+	text.WriteString(source)
+	for i, body := range slices.Concat(refused, allowed) {
+		fmt.Fprintf(text, "func case%d(a, b *App) { %s }\n", i, body)
+	}
+	var r Report
+	checkFeatureControllers(&r, loadControllers(t, map[string]string{file: text.String()}))
+	issues := strings.Join(r.Violations, "\n") + "\n"
+	for i, body := range refused {
+		if !strings.Contains(issues, fmt.Sprintf(":case%d\n", i)) {
+			t.Error("accepted", body)
+		}
+	}
+	for i, body := range allowed {
+		if strings.Contains(issues, fmt.Sprintf(":case%d\n", len(refused)+i)) {
+			t.Error("refused", body)
+		}
+	}
+	return issues
 }
 
 func TestApplicationDrivesControllersOnlyInTheirLifecycle(t *testing.T) {
@@ -80,6 +114,7 @@ func TestApplicationDrivesControllersOnlyInTheirLifecycle(t *testing.T) {
 		`m := a.updates.Manager(); m.Capture()`,
 		`f := a.updates.Manager().Install; _ = f`,
 		`hold(a.updates.Manager()).Install()`,
+		`var m interface{ Install() } = a.updates.Manager(); m.Install()`,
 	}
 	allowed := []string{
 		`a.updates.Offers()`,
@@ -89,8 +124,7 @@ func TestApplicationDrivesControllersOnlyInTheirLifecycle(t *testing.T) {
 		`m := a.updates.Manager(); m.Close(); m.Load()`,
 		`hold(a.updates.Manager())`,
 	}
-	source := &strings.Builder{}
-	source.WriteString(`package app
+	issues := judgeControllers(t, "internal/app/updates_pages.go", `package app
 import ("xggit/internal/feature/restart"; "xggit/internal/feature/updates"; "xggit/internal/selfupdate")
 type App struct { updates updates.Engine; restarts restart.Controller }
 type updatesHost struct { a *App }
@@ -102,23 +136,7 @@ func (h restartHost) Restarts() *restart.Controller { return &h.a.restarts }
 func (a *App) initUpdates() { a.updates.Start(); a.updates.Load() }
 func stop(s interface{ Stop() }) {}
 func hold(m *selfupdate.Manager) *selfupdate.Manager { return m }
-`)
-	for i, body := range append(append([]string{}, refused...), allowed...) {
-		fmt.Fprintf(source, "func case%d(a, b *App) { %s }\n", i, body)
-	}
-	var r Report
-	checkFeatureControllers(&r, loadApplication(t, "internal/app/updates_pages.go", source.String()))
-	issues := strings.Join(r.Violations, "\n") + "\n"
-	for i, body := range refused {
-		if !strings.Contains(issues, fmt.Sprintf(":case%d\n", i)) {
-			t.Error("accepted", body)
-		}
-	}
-	for i, body := range allowed {
-		if strings.Contains(issues, fmt.Sprintf(":case%d\n", len(refused)+i)) {
-			t.Error("refused", body)
-		}
-	}
+`, refused, allowed)
 	for _, name := range []string{"*App.initUpdates", "updatesHost.Updates"} {
 		if strings.Contains(issues, name) {
 			t.Error("refused", name, issues)
@@ -129,46 +147,144 @@ func hold(m *selfupdate.Manager) *selfupdate.Manager { return m }
 	}
 }
 
+func TestLogsKeepTheirConsoleAndTheCutsOfTheStore(t *testing.T) {
+	issues := judgeControllers(t, "internal/app/logs_pages.go", `package app
+import (d "xggit/internal/diagnostic"; "xggit/internal/feature/logs")
+type App struct { logs logs.Engine; store *d.Store }
+type logsHost struct { a *App }
+func (a *App) logsHost() logsHost { return logsHost{a} }
+func (h logsHost) Logs() *logs.Engine { return &h.a.logs }
+type scopeField struct { Scope d.MaintenanceScope }
+type leaseList struct { Leases []*d.MaintenanceLease }
+type leaseMap map[string]*d.MaintenanceLease
+type scopeAlias = d.MaintenanceScope
+type scopeRead struct { Read func() d.MaintenanceScope }
+type cutField struct { Snapshot d.ExportSnapshot }
+type cutList struct { Snapshots []d.ExportSnapshot }
+type cutAlias = d.ExportSnapshot
+type cutMap map[string]d.ExportSnapshot
+type cutRead struct { Read func() d.ExportSnapshot }
+type storeField struct { Store *d.Store }
+`, []string{
+		`a.logs.Restore()`,
+		`a.logs.Resume()`,
+		`a.logsHost().Logs().Close()`,
+		`c := a; c.logs.Stop()`,
+		`f := a.logs.Mount; f()`,
+		`a.logs.CaptureText()`,
+		`a.logs.Unlisted()`,
+		`a.logs = b.logs`,
+		`p := &a.logs; p.Save()`,
+		`var s interface{ Close() } = &a.logs; s.Close()`,
+		`open := logs.OpenLinked; open()`,
+		`logs.CloseConsole()`,
+		`a.store.CaptureMaintenance()`,
+		`f := d.Default.CaptureMaintenance; _ = f`,
+		`(*d.Store).CaptureExport(a.store)`,
+		`var s interface{ CaptureExport() d.ExportSnapshot } = a.store; s.CaptureExport()`,
+		`type own interface{ CaptureMaintenance() scopeAlias }; var s own = a.store; s.CaptureMaintenance()`,
+		`var s d.MaintenanceScope; _ = s`,
+		`var s scopeField; s.Scope.Prepare()`,
+		`var s leaseList; s.Leases[0].Commit()`,
+		`var s cutAlias; write := s.WriteBundle; write()`,
+	}, []string{
+		`a.logs.Save(); a.logs.Summary()`,
+		`a.logs.State = 1`,
+		`a.logsHost().Logs().Token()`,
+		`a.store.Snapshot(); d.Default.Archive(); d.Default.Close()`,
+		`var s interface{ Close() } = a.store; s.Close()`,
+	})
+	for _, name := range []string{"scopeField", "leaseList", "leaseMap", "scopeAlias", "scopeRead", "cutField", "cutList", "cutAlias", "cutMap", "cutRead"} {
+		if !strings.Contains(issues, "logs_pages.go:"+name+"\n") {
+			t.Error("accepted the type", name)
+		}
+	}
+	for _, name := range []string{"logsHost.Logs", "storeField"} {
+		if strings.Contains(issues, "logs_pages.go:"+name+"\n") {
+			t.Error("refused", name)
+		}
+	}
+	// The feature is held to the same functions.
+	issues = judgeControllers(t, "internal/feature/logs/clean.go", `package logs
+import "xggit/internal/diagnostic"
+type App struct { store *diagnostic.Store }
+type cleaning struct { scope diagnostic.MaintenanceScope; prepared *handoff }
+type handoff struct { lease *diagnostic.MaintenanceLease }
+type Summary struct { Scope diagnostic.MaintenanceScope }
+func (h *handoff) take() *diagnostic.MaintenanceLease { return h.lease }
+func (v *cleaning) commit() { v.prepared.take().Commit() }
+func (v *cleaning) again() { v.prepared.lease.Commit(); v.scope.Prepare() }
+func prepareClean(a *App) { a.store.CaptureMaintenance() }
+`, []string{`a.store.CaptureMaintenance()`, `var v cleaning; v.scope.Current()`}, []string{`a.store.Snapshot()`})
+	for _, name := range []string{"Summary", "*cleaning.again"} {
+		if !strings.Contains(issues, "clean.go:"+name+"\n") {
+			t.Error("accepted", name)
+		}
+	}
+	for _, name := range []string{"cleaning", "handoff", "*handoff.take", "*cleaning.commit", "prepareClean"} {
+		if strings.Contains(issues, "clean.go:"+name+"\n") {
+			t.Error("refused", name, issues)
+		}
+	}
+}
+
 // The rules name methods and functions of this repository, so that a renamed
 // one cannot leave a rule that watches nothing.
 func TestControllerRulesNameWhatExists(t *testing.T) {
-	declares := func(pattern, receiver, name string) bool {
+	matches := func(pattern, declaration string) bool {
 		files, err := filepath.Glob(filepath.Join("../..", pattern))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if receiver != "" {
-			receiver = `\(\w+ ` + regexp.QuoteMeta(receiver) + `\) `
-		}
-		declaration := regexp.MustCompile(`(?m)^func ` + receiver + name + `\(`)
 		return slices.ContainsFunc(files, func(file string) bool {
 			data, err := os.ReadFile(file)
 			if err != nil {
 				t.Fatal(err)
 			}
-			return declaration.Match(data)
+			return regexp.MustCompile("(?m)^" + declaration).Match(data)
 		})
 	}
-	for name, rule := range controllerRules {
-		dot := strings.LastIndex(name, ".")
-		for _, method := range append(slices.Collect(maps.Keys(rule.steps)), rule.asks...) {
-			if !declares(strings.TrimPrefix(name[:dot], "xggit/")+"/*.go", "*"+name[dot+1:], method) {
-				t.Error("no method", name, method)
-			}
+	declares := func(pattern, receiver, name string) bool {
+		if receiver != "" {
+			receiver = `\(\w+ ` + regexp.QuoteMeta(receiver) + `\) `
 		}
-		owners := slices.Concat(slices.Collect(maps.Values(rule.steps))...)
-		if rule.keeper != "" {
-			owners = append(owners, rule.keeper)
-		}
+		return matches(pattern, `func `+receiver+name+`\(`)
+	}
+	named := func(pattern, name string) bool { return matches(pattern, `type `+name+`\b`) }
+	exist := func(owners []string) {
 		for _, owner := range owners {
 			file, function, _ := strings.Cut(owner, ":")
 			receiver, method, ok := strings.Cut(function, ".")
 			if !ok {
 				receiver, method = "", function
 			}
-			if !declares("internal/app/"+file, receiver, method) {
-				t.Error("no function", owner)
+			if !declares("internal/"+file, receiver, method) && !named("internal/"+file, function) {
+				t.Error("no function or type", owner)
 			}
 		}
+	}
+	for name, rule := range controllerRules {
+		dot := strings.LastIndex(name, ".")
+		for _, method := range append(slices.Collect(maps.Keys(rule.steps)), rule.free...) {
+			files := strings.TrimPrefix(name[:dot], "xggit/") + "/*.go"
+			if !declares(files, "*"+name[dot+1:], method) && !declares(files, name[dot+1:], method) {
+				t.Error("no method", name, method)
+			}
+		}
+		if !named(strings.TrimPrefix(name[:dot], "xggit/")+"/*.go", name[dot+1:]) {
+			t.Error("no type", name)
+		}
+		owners := slices.Concat(append(slices.Collect(maps.Values(rule.steps)), rule.owners)...)
+		if rule.keeper != "" {
+			owners = append(owners, rule.keeper)
+		}
+		exist(owners)
+	}
+	for name, owners := range openings {
+		dot := strings.LastIndex(name, ".")
+		if !declares(strings.TrimPrefix(name[:dot], "xggit/")+"/*.go", "", name[dot+1:]) {
+			t.Error("no command", name)
+		}
+		exist(owners)
 	}
 }

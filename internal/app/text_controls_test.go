@@ -400,7 +400,7 @@ func TestTextInputNativePendingEditCannotCrossOperationDiagnosticScope(t *testin
 			}
 			replace = false
 		}
-		edit := renderTextValueForTest(c, a, "diagnostic/query", a.diagnostic.query)
+		edit := renderTextValueForTest(c, a, "diagnostic/query", a.logs.State.Query())
 		if edit.Element.Width(220).Label("query").Changed() {
 			diagnosticExecute(t, a, "filter", `{"query":"`+edit.Value+`"}`)
 		}
@@ -411,8 +411,8 @@ func TestTextInputNativePendingEditCannotCrossOperationDiagnosticScope(t *testin
 	before := len(a.commands.order)
 	replace = true
 	tt.Type("late")
-	if a.diagnostic.query != "" || !a.diagnostic.fromOperations || a.diagnostic.actionID != record.ActionID || len(a.commands.order) != before+1 {
-		t.Fatal("old input crossed operation log scope", a.diagnostic.query)
+	if a.logs.State.Query() != "" || !a.logs.Console().FromOperations || a.logs.Console().Action != record.ActionID || len(a.commands.order) != before+1 {
+		t.Fatal("old input crossed operation log scope", a.logs.State.Query())
 	}
 	if r := waitReadLifecycle(t, a, q, opened); r.Status != "completed" {
 		t.Fatal(r.Status, r.Error)
@@ -422,8 +422,8 @@ func TestTextInputNativePendingEditCannotCrossOperationDiagnosticScope(t *testin
 	}
 	tt.Type("first")
 	tt.Type("second")
-	if a.diagnostic.query != "firstsecond" || !tt.Focused("query") {
-		t.Fatal("normal log filter edits lost client", a.diagnostic.query)
+	if a.logs.State.Query() != "firstsecond" || !tt.Focused("query") {
+		t.Fatal("normal log filter edits lost client", a.logs.State.Query())
 	}
 }
 

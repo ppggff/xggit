@@ -15,41 +15,29 @@ import (
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/diagnostic"
+	"xggit/internal/feature"
 )
 
-func TestDiagnosticClipboardUsesActualFrozenContentAndReleasesPayload(t *testing.T) {
+func TestDiagnosticClipboardUsesActualContentAndReleasesPayload(t *testing.T) {
 	a := diagnosticCommandFixture(t)
-	diagnosticExecute(t, a, "select", `{"target":"`+diagnosticKey(a.diagnostic.entries[2])+`"}`)
-	tt := ui.NewTester(func(c *ui.Context) { a.bindDiagnosticServices(c) }, 500, 300)
-	a.diagnostic.detailSection = "stderr"
-	prepared, err := a.resolveDiagnosticClipboard(cmdexec.Args{Scope: "section", ProjectionToken: a.diagnosticConsoleToken()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := diagnosticPayload([]byte{'e', 0, 255})
-	a.diagnostic.detail.Detail.Stderr[0] = '!'
-	a.diagnostic.detailSection = "stdout"
-	e, err := a.newClipboardExecution(cmdexec.Result{RequestID: "frozen-log-copy", CommandID: "diagnostics.copy"}, prepared)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err = a.applyClipboard(e); err != nil {
-		t.Fatal(err)
-	}
-	e.Kernel.FinishBody(nil)
-	if tt.Clipboard() != want || prepared.text != "" || len(e.Kernel.Result.Receipts) != 1 || e.Kernel.Result.Receipts[0].Effects[0].Kind != "clipboard.written" || clipboardFact.In(e.Kernel.Result.Receipts[0].Effects[0].After).Bytes != len(want) || clipboardFact.In(e.Kernel.Result.Receipts[0].Effects[0].After).Key != clipboardKey(want) {
-		t.Fatal("copy used live mutable body or retained payload")
+	diagnosticExecute(t, a, "select", `{"target":"`+diagnostic.Default.Run()+"/2"+`"}`)
+	tt := ui.NewTester(func(c *ui.Context) { a.bindClipboard(c) }, 500, 300)
+	diagnosticExecute(t, a, "section", `{"section":"stderr"}`)
+	want := logBinary([]byte{'e', 0, 255})
+	for scope, expected := range map[string]string{"section": want, "filtered": ""} {
+		public := diagnosticExecute(t, a, "copy", `{"scope":"`+scope+`","projectionToken":"`+a.logs.Token(a.commandRun())+`"}`)
+		facts, copied := presentationFacts(public, "clipboard.written"), tt.Clipboard()
+		if expected != "" && copied != expected || expected == "" && !strings.Contains(copied, "timeout") {
+			t.Fatal("copy lost the actual content", scope)
+		}
+		if len(facts) != 1 || feature.ClipboardFact.In(facts[0].After).Bytes != len(copied) || feature.ClipboardFact.In(facts[0].After).Key != clipboardKey(copied) || clipboardOf(a.commands.executions[public.RequestID]).text != "" {
+			t.Fatal("public copy lacked actual content fact or retained payload")
+		}
 	}
 	before := tt.Clipboard()
 	if r := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.copy", `{"scope":"record","projectionToken":"stale"}`)); r.Status != "rejected" || tt.Clipboard() != before {
 		t.Fatal("stale copy wrote clipboard")
 	}
-	public := diagnosticExecute(t, a, "copy", `{"scope":"filtered"}`)
-	facts := presentationFacts(public, "clipboard.written")
-	if len(facts) != 1 || tt.Clipboard() != a.diagnosticReport() || clipboardFact.In(facts[0].After).Key != clipboardKey(tt.Clipboard()) || clipboardOf(a.commands.executions[public.RequestID]).text != "" {
-		t.Fatal("public copy lacked actual content fact or retained payload")
-	}
-
 }
 
 func TestDiagnosticTransferMissingFormalContentCannotStartAJob(t *testing.T) {
@@ -69,8 +57,8 @@ func TestDiagnosticExportLateCommitOwnsDestinationAndFrozenSection(t *testing.T)
 	for _, mode := range []string{"cancel", "close-console"} {
 		t.Run(mode, func(t *testing.T) {
 			a := diagnosticCommandFixture(t)
-			diagnosticExecute(t, a, "select", `{"target":"`+diagnosticKey(a.diagnostic.entries[2])+`"}`)
-			a.diagnostic.detailSection = "stderr"
+			diagnosticExecute(t, a, "select", `{"target":"`+diagnostic.Default.Run()+"/2"+`"}`)
+			diagnosticExecute(t, a, "section", `{"section":"stderr"}`)
 			q := fileSelectionQueue(a)
 			path := filepath.Join(t.TempDir(), "frozen.bin")
 			a.exportSave = func(mygo.SaveDialogOptions) (string, error) { return path, nil }
@@ -83,7 +71,6 @@ func TestDiagnosticExportLateCommitOwnsDestinationAndFrozenSection(t *testing.T)
 			if _, err := os.Stat(path); !os.IsNotExist(err) {
 				t.Fatal("worker installed before original owner commit", err)
 			}
-			a.diagnostic.detail.Detail.Stderr[0] = '!'
 			if mode == "cancel" {
 				diagnosticExecute(t, a, "cancel", `{"target":"export"}`)
 			} else {
@@ -102,7 +89,7 @@ func TestDiagnosticExportLateCommitOwnsDestinationAndFrozenSection(t *testing.T)
 				data, err := os.ReadFile(path)
 				want := []byte{'e', 0, 255}
 				facts := presentationFacts(done, "file.exported")
-				if err != nil || !bytes.Equal(data, want) || done.Status != "completed" || len(facts) != 1 || exportFact.In(facts[0].After).Destination != path || exportFact.In(facts[0].After).Bytes != int64(len(want)) || exportFact.In(facts[0].After).Key != fmt.Sprintf("%x", sha256.Sum256(want)) {
+				if err != nil || !bytes.Equal(data, want) || done.Status != "completed" || len(facts) != 1 || feature.ExportFact.In(facts[0].After).Destination != path || feature.ExportFact.In(facts[0].After).Bytes != int64(len(want)) || feature.ExportFact.In(facts[0].After).Key != fmt.Sprintf("%x", sha256.Sum256(want)) {
 					t.Fatal("closed source lost captured export or actual physical fact", done.Status, err)
 				}
 			}
@@ -145,7 +132,7 @@ func TestDiagnosticBundleSaveDelayCannotRetargetStoreOrIncludeLaterCommands(t *t
 	awaitDiagnosticOwner(t, q)()
 	done, _ := a.UICommandResult(r.RequestID)
 	data, err := os.ReadFile(path)
-	if err != nil || done.Status != "completed" || !bytes.Contains(data, []byte(store.Run())) || bytes.Contains(data, []byte(other.Run())) || strings.Contains(string(data), "status") || exportFact.In(*done.Target).CutID != 1 || exportFact.In(*done.Target).StoreRun != store.Run() || len(presentationFacts(done, "file.exported")) != 1 {
+	if err != nil || done.Status != "completed" || !bytes.Contains(data, []byte(store.Run())) || bytes.Contains(data, []byte(other.Run())) || strings.Contains(string(data), "status") || feature.ExportFact.In(*done.Target).CutID != 1 || feature.ExportFact.In(*done.Target).StoreRun != store.Run() || len(presentationFacts(done, "file.exported")) != 1 {
 		t.Fatal("bundle borrowed Default/future commands or omitted physical fact", done.Status, done.Error, err)
 	}
 }

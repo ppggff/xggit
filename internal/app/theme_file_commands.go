@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/themeedit"
 )
 
@@ -226,6 +227,6 @@ func (a *App) resolveThemeExport(args cmdexec.Args) (*fileExportIntent, error) {
 			return nil, err
 		}
 	}
-	meta := &exportSummary{Kind: "theme", Mode: "definition", Format: "json", Count: 1, Revision: cmdkernel.Key(t)}
-	return &fileExportIntent{generation: a.exportJob.Seq + 1, name: "xggit-theme.json", destination: args.Path, handoff: &exportHandoff{}, target: cmdkernel.Target{Facts: cmdkernel.Facts{exportFact.Of(meta)}}, produce: func(context.Context) ([]byte, error) { return data, nil }}, nil
+	meta := &feature.ExportSummary{Kind: "theme", Mode: "definition", Format: "json", Count: 1, Revision: cmdkernel.Key(t)}
+	return &fileExportIntent{generation: a.exportJob.Seq + 1, name: "xggit-theme.json", destination: args.Path, handoff: &exportHandoff{}, target: cmdkernel.Target{Facts: cmdkernel.Facts{feature.ExportFact.Of(meta)}}, produce: func(context.Context) ([]byte, error) { return data, nil }}, nil
 }

@@ -8,18 +8,18 @@ import (
 )
 
 func operationsUISource(r *Report, rel string, file *ast.File) {
-	if slices.Contains([]string{"internal/app/operations_host.go", "internal/app/operations_projection.go", "internal/app/operation_commands.go", "internal/app/panel_open_commands.go", "internal/app/log_read_commands.go"}, rel) {
+	if slices.Contains([]string{"internal/app/operations_host.go", "internal/app/operations_projection.go", "internal/app/operation_commands.go", "internal/app/panel_open_commands.go", "internal/app/auxiliary_commands.go"}, rel) {
 		for _, decl := range file.Decls {
 			fn, ok := decl.(*ast.FuncDecl)
 			if !ok {
 				continue
 			}
 			required := map[string][]string{
-				"diagnosticReadValid":     {"v.operationStore == nil", "a.actions != v.operationStore", "a.actionView.session != v.operationBefore.Session", "a.operationControlKey() != v.operationBefore.Key"},
+				"applyStep":               {"v.validate != nil", "v.validate()"},
 				"consumeOperationsReport": {"a.actions != f.store", "view.session != f.panelSession", "a.operationProjectionToken() != expected", "a.current() != f.owner", "f.owner.commandEpoch != f.ownerEpoch", "a.undoState(f.owner).Token != inverse.Token", "a.ExecuteUICommand(", "reading.Position.Row < 0", "math.IsNaN", "math.IsInf"},
 				"operationsReadingValue":  {"scene == a.operationsScene()", "reading.Version == v.Version"},
 				"refreshOperationEntries": {"a.actionView.entriesStore != a.actions", "a.actionView.entriesStore = a.actions"},
-				"resolveOperationControl": {"a.actions != store", "view.session != before.Session", "a.operationControlKey() != before.Key"},
+				"resolveOperationControl": {"prior := v.validate", "return prior()", "a.actions != store", "view.session != before.Session", "a.operationControlKey() != before.Key"},
 				"panelOpenKey":            {"a.actions == v.operationStore"},
 				"resolvePanelOpen":        {"a.recordedCommandForm(args.Operation)", "v.operationStore = a.actions", "args.Target != \"\" || len(args.Fields) != 0", "v.close = append(v.close, \"operations\")"},
 			}
@@ -65,7 +65,7 @@ func operationsUISource(r *Report, rel string, file *ast.File) {
 				case *ast.FuncLit:
 					issue("assembly captures business closure")
 				case *ast.CallExpr:
-					if !slices.Contains([]string{"operationsui.New", "a.operationsProjection", "a.bindDiagnosticServices", "a.operationsUI.Render", "frame.model.Values", "a.consumeOperationsReport", "err.Error"}, nodePublicationText(x.Fun)) {
+					if !slices.Contains([]string{"operationsui.New", "a.operationsProjection", "a.bindClipboard", "a.operationsUI.Render", "frame.model.Values", "a.consumeOperationsReport", "err.Error"}, nodePublicationText(x.Fun)) {
 						issue("assembly executes unbounded helper")
 					}
 				case *ast.AssignStmt:

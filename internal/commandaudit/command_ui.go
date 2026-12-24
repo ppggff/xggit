@@ -46,7 +46,7 @@ func commandUISource(r *Report, rel string, file *ast.File) {
 				"commandFrameValid":              {"a.commandRun() != f.run", "a.commands.definitions.store != f.store", "a.commands.library.panelSession == f.session", "a.commands.panel.panelSession == f.session"},
 				"consumeCommandReport":           {"a.commandFrameToken(f.library) != token", "action.Scene != scene", "action.Token != token", "a.commandFrameToken(f.library) != expected", "a.acceptCommandSource(f, native)", "a.ExecuteUICommand(UICommandRequest", "request := f.execute"},
 				"acceptCommandSource":            {"a.commands.definitions.drafts[v.Definition.ID] != f.draft", "body.Identity != original.Identity", "body.ReadingVersion != original.ReadingVersion", "a.invokeCommand(\"commands.definition.draft\"", "InputVersion: body.InputVersion", "a.commandUI.SourceOutcome(outcome)"},
-				"installCommandComponentReading": {"reading.Lifetime != lifetime", "reading.Identity != mount.identity", "reading.ReadingVersion != version", "reading.Text != mount.text.String()", "validateDefinitionSourceReading", "mergeDiagnosticComponentReading"},
+				"installCommandComponentReading": {"reading.Lifetime != lifetime", "reading.Identity != mount.identity", "reading.ReadingVersion != version", "reading.Text != mount.text.String()", "validateDefinitionSourceReading", "readingcontrol.Placed"},
 			}
 			for _, guard := range required[fn.Name.Name] {
 				if !strings.Contains(body, guard) {
@@ -64,7 +64,7 @@ func commandUISource(r *Report, rel string, file *ast.File) {
 							}
 						}
 					case *ast.CallExpr:
-						if !slices.Contains([]string{"a.commandBodyBinding", "fmt.Sprintf", "a.commandRun", "mount.text.String", "fmt.Errorf", "validateDefinitionSourceReading", "mergeDiagnosticComponentReading", "cloneCommandReading"}, nodePublicationText(x.Fun)) {
+						if !slices.Contains([]string{"a.commandBodyBinding", "fmt.Sprintf", "a.commandRun", "mount.text.String", "fmt.Errorf", "validateDefinitionSourceReading", "readingcontrol.Placed", "cloneCommandReading"}, nodePublicationText(x.Fun)) {
 							issue("component installer calls business helper")
 						}
 					}

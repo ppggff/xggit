@@ -16,7 +16,7 @@ import (
 
 func (a *App) view(c *ui.Context) {
 	c.SetZoom(float32(interfaceZoom(a.prefs.InterfaceZoom)) / 100)
-	a.bindDiagnosticServices(c)
+	a.bindClipboard(c)
 	a.beginWorkspaceFrame()
 	defer a.endWorkspaceFrame(c)
 	if a.theme != nil {
@@ -28,7 +28,7 @@ func (a *App) view(c *ui.Context) {
 	a.shellView(c)
 	a.commitMessageView(c)
 	a.operationsView(c)
-	a.diagnosticsView(c)
+	a.logsView(c)
 	a.paletteView(c)
 	a.versionFilesView(c)
 	a.updatesView(c)

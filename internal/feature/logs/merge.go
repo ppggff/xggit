@@ -1,4 +1,4 @@
-package app
+package logs
 
 import (
 	"reflect"
@@ -10,35 +10,46 @@ import (
 // This index belongs to one immutable archive/run, never to a widget or saved
 // workspace. Most archives can be used directly; only normalization, duplicate
 // identities or unsorted input require a separate base slice.
-type diagnosticArchiveBase struct {
+type archiveBase struct {
 	entries  []diagnostic.Entry
-	byID     map[diagnosticIdentity]int
-	missing  map[diagnosticIdentity]bool
+	byID     map[identity]int
+	missing  map[identity]bool
 	previous string
 }
 
-func diagnosticLess(a, b diagnostic.Entry) bool {
+// An unchanged poll must not rebuild the list or reset what was derived from
+// it. Only one memory snapshot and one merged result are kept.
+type liveCache struct {
+	base            *archiveBase
+	archive         *diagnostic.Entry
+	archiveCount    int
+	run             string
+	previous        string
+	memory, entries []diagnostic.Entry
+}
+
+func before(a, b diagnostic.Entry) bool {
 	if a.Started.Equal(b.Started) {
 		return a.ID < b.ID
 	}
 	return a.Started.Before(b.Started)
 }
 
-func newDiagnosticArchiveBase(archive []diagnostic.Entry, run string) *diagnosticArchiveBase {
-	b := &diagnosticArchiveBase{entries: archive, byID: make(map[diagnosticIdentity]int, len(archive)), missing: map[diagnosticIdentity]bool{}}
+func newArchiveBase(archive []diagnostic.Entry, run string) *archiveBase {
+	b := &archiveBase{entries: archive, byID: make(map[identity]int, len(archive)), missing: map[identity]bool{}}
 	copyNeeded, duplicate := false, false
 	for i, e := range archive {
-		key := diagnosticIdentity{e.Run, e.ID}
+		key := identity{e.Run, e.ID}
 		if _, ok := b.byID[key]; ok {
 			duplicate = true
 		}
 		b.byID[key] = i
-		copyNeeded = copyNeeded || e.Result == "running" || i > 0 && diagnosticLess(e, archive[i-1])
+		copyNeeded = copyNeeded || e.Result == "running" || i > 0 && before(e, archive[i-1])
 	}
 	if copyNeeded || duplicate {
 		b.entries = make([]diagnostic.Entry, 0, len(archive))
 		for i, e := range archive {
-			if duplicate && b.byID[diagnosticIdentity{e.Run, e.ID}] != i {
+			if duplicate && b.byID[identity{e.Run, e.ID}] != i {
 				continue
 			}
 			if e.Result == "running" {
@@ -49,10 +60,10 @@ func newDiagnosticArchiveBase(archive []diagnostic.Entry, run string) *diagnosti
 			}
 			b.entries = append(b.entries, e)
 		}
-		sort.SliceStable(b.entries, func(i, j int) bool { return diagnosticLess(b.entries[i], b.entries[j]) })
+		sort.SliceStable(b.entries, func(i, j int) bool { return before(b.entries[i], b.entries[j]) })
 		clear(b.byID)
 		for i, e := range b.entries {
-			b.byID[diagnosticIdentity{e.Run, e.ID}] = i
+			b.byID[identity{e.Run, e.ID}] = i
 		}
 	}
 	for _, e := range b.entries {
@@ -60,7 +71,7 @@ func newDiagnosticArchiveBase(archive []diagnostic.Entry, run string) *diagnosti
 			b.previous = e.Run
 		}
 		if e.Parent != 0 {
-			parent := diagnosticIdentity{e.Run, e.Parent}
+			parent := identity{e.Run, e.Parent}
 			if _, ok := b.byID[parent]; !ok {
 				b.missing[parent] = true
 			}
@@ -69,7 +80,7 @@ func newDiagnosticArchiveBase(archive []diagnostic.Entry, run string) *diagnosti
 	return b
 }
 
-func (b *diagnosticArchiveBase) lookup(key diagnosticIdentity) (diagnostic.Entry, bool) {
+func (b *archiveBase) lookup(key identity) (diagnostic.Entry, bool) {
 	i, ok := b.byID[key]
 	if !ok {
 		return diagnostic.Entry{}, false
@@ -77,16 +88,16 @@ func (b *diagnosticArchiveBase) lookup(key diagnosticIdentity) (diagnostic.Entry
 	return b.entries[i], true
 }
 
-func mergeLiveDiagnostics(prior diagnosticLiveCache, archive, memory, published []diagnostic.Entry, run string) diagnosticLiveCache {
-	sameArchive := prior.run == run && prior.archive == diagnosticSliceIdentity(archive) && prior.archiveCount == len(archive)
-	if sameArchive && diagnosticSliceIdentity(prior.entries) == diagnosticSliceIdentity(published) && len(prior.entries) == len(published) && reflect.DeepEqual(prior.memory, memory) {
+func merge(prior liveCache, archive, memory, published []diagnostic.Entry, run string) liveCache {
+	sameArchive := prior.run == run && prior.archive == first(archive) && prior.archiveCount == len(archive)
+	if sameArchive && first(prior.entries) == first(published) && len(prior.entries) == len(published) && reflect.DeepEqual(prior.memory, memory) {
 		return prior
 	}
 	base := prior.base
 	if !sameArchive || base == nil {
-		base = newDiagnosticArchiveBase(archive, run)
+		base = newArchiveBase(archive, run)
 	}
-	cache := diagnosticLiveCache{archive: diagnosticSliceIdentity(archive), archiveCount: len(archive), run: run, memory: memory, base: base, previous: base.previous}
+	cache := liveCache{archive: first(archive), archiveCount: len(archive), run: run, memory: memory, base: base, previous: base.previous}
 	// Store.Snapshot is current-run only. Preserve the reference semantics for
 	// foreign/malformed snapshots instead of relying on that bounded overlay.
 	for _, e := range memory {
@@ -104,24 +115,24 @@ func mergeLiveDiagnostics(prior diagnosticLiveCache, archive, memory, published 
 	// Only the at-most-1000-row memory snapshot is indexed and sorted on a
 	// changed poll. The archive is already unique/normalized/ordered. Publishing
 	// still copies the flat result; no published slice is ever mutated in place.
-	masked := make(map[diagnosticIdentity]int, len(memory))
+	masked := make(map[identity]int, len(memory))
 	for i, e := range memory {
-		masked[diagnosticIdentity{e.Run, e.ID}] = i
+		masked[identity{e.Run, e.ID}] = i
 	}
 	current := make([]diagnostic.Entry, 0, len(masked))
 	for i, e := range memory {
-		if masked[diagnosticIdentity{e.Run, e.ID}] == i {
+		if masked[identity{e.Run, e.ID}] == i {
 			current = append(current, e)
 		}
 	}
-	sort.SliceStable(current, func(i, j int) bool { return diagnosticLess(current[i], current[j]) })
+	sort.SliceStable(current, func(i, j int) bool { return before(current[i], current[j]) })
 	out := make([]diagnostic.Entry, 0, len(base.entries)+len(current))
 	j := 0
 	for _, e := range base.entries {
-		if _, overridden := masked[diagnosticIdentity{e.Run, e.ID}]; overridden {
+		if _, overridden := masked[identity{e.Run, e.ID}]; overridden {
 			continue
 		}
-		for j < len(current) && diagnosticLess(current[j], e) {
+		for j < len(current) && before(current[j], e) {
 			out = append(out, current[j])
 			j++
 		}

@@ -90,7 +90,7 @@ func TestCommandPreviewNoticeAndRestoreAreDerived(t *testing.T) {
 	a.selectPanelCommand("layout.panel")
 	a.commands.panel.values["visible"] = "false"
 	a.setCommandPanelResult(cmdexec.Result{Data: strings.Repeat("字", commandPreviewBytes)})
-	tt := ui.NewTester(func(c *ui.Context) { a.bindDiagnosticServices(c); a.commandPanelView(c) }, 1000, 800)
+	tt := ui.NewTester(func(c *ui.Context) { a.bindClipboard(c); a.commandPanelView(c) }, 1000, 800)
 	notice := false
 	for _, text := range tt.Texts() {
 		if strings.Contains(text, "仅预览前") {

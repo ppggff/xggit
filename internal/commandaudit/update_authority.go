@@ -11,6 +11,7 @@ import (
 const (
 	updatesFeature         = "xggit/internal/feature/updates"
 	restartFeature         = "xggit/internal/feature/restart"
+	logsFeature            = "xggit/internal/feature/logs"
 	updateExecutionPackage = "xggit/internal/updateexec"
 )
 
