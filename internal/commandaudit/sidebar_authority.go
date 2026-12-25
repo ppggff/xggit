@@ -171,7 +171,7 @@ func sidebarSource(r *Report, rel string, file *ast.File) {
 				if slices.Contains(retiredSidebar, sel.Sel.Name) {
 					r.Violations = append(r.Violations, "retired sidebar execution call: "+key)
 				}
-				if query && slices.Contains([]string{"ExecuteUICommand", "executeUICommand", "invokeCommand", "userOperation", "checkpoint", "save", "persistPrefs", "writePreferenceData", "historyOwnerGuard", "repositoryPreferenceGuard", "bindingForTask", "taskNamed", "runTask", "ReadFile", "WriteFile"}, sel.Sel.Name) {
+				if query && slices.Contains([]string{"ExecuteUICommand", "executeUICommand", "invokeCommand", "userOperation", "checkpoint", "save", "persistPrefs", "writePreferenceData", "historyOwnerGuard", "repositoryHost", "favoritesHost", "searchRecordsHost", "sidebarHost", "bindingForTask", "taskNamed", "runTask", "ReadFile", "WriteFile"}, sel.Sel.Name) {
 					r.Violations = append(r.Violations, "sidebar query performs execution: "+key)
 				}
 			}

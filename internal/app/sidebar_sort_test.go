@@ -3,6 +3,7 @@ package app
 import (
 	"reflect"
 	"testing"
+	"xggit/internal/bookmark"
 	"xggit/internal/colors"
 	"xggit/internal/feature/sidebar"
 	"xggit/internal/filelist"
@@ -55,7 +56,7 @@ func TestSidebarReferenceOrderReusesSessionCacheAndTracksInputs(t *testing.T) {
 	a := &App{prefs: defaults()}
 	s := &session{
 		repo:  &gitread.Repo{Common: "repo"},
-		pages: workspacenav.Of(&page{sidebar: sidebar.State{}.WithCollapsed(map[string]bool{}).WithOrders(map[string]sidebarOrder{})}),
+		pages: workspacenav.Of(&page{sidebar: sidebar.State{}.WithCollapsed(map[string]bool{}).WithOrders(map[string]sidebar.Order{})}),
 		refs: []gitread.Ref{
 			{Name: "refs/heads/z", Kind: "branch", OID: "old-z", Time: 2},
 			{Name: "refs/heads/a", Kind: "branch", OID: "old-a", Time: 1},
@@ -86,19 +87,19 @@ func TestSidebarReferenceOrderReusesSessionCacheAndTracksInputs(t *testing.T) {
 	if s.current().sidebarRefOrder.sorted[0].OID != "new-a" {
 		t.Fatal("updated order holds stale ref metadata")
 	}
-	s.current().sidebar = s.current().sidebar.WithOrder("BRANCHES", sidebarOrder{Order: "最近提交", StarredFirst: true})
+	s.current().sidebar = s.current().sidebar.WithOrder("BRANCHES", sidebar.Order{Order: "最近提交", StarredFirst: true})
 	check("group enables favorite priority", "refs/heads/a", false)
 	repo := s.repo.Identity()
-	favorite := Bookmark{Kind: "branch", Target: "refs/heads/z"}
-	unrelated := Bookmark{Kind: "commit", Target: "other"}
-	a.prefs.Stars[repo] = []Bookmark{favorite, unrelated}
+	favorite := bookmark.Bookmark{Kind: "branch", Target: "refs/heads/z"}
+	unrelated := bookmark.Bookmark{Kind: "commit", Target: "other"}
+	a.prefs.Stars[repo] = []bookmark.Bookmark{favorite, unrelated}
 	check("favorite moves matching ref first", "refs/heads/z", false)
 	favorite.Label = "new label"
-	a.prefs.Stars[repo] = []Bookmark{unrelated, favorite}
+	a.prefs.Stars[repo] = []bookmark.Bookmark{unrelated, favorite}
 	check("bookmark label and panel order do not change reference order", "refs/heads/z", true)
-	a.prefs.Stars[repo] = []Bookmark{unrelated}
+	a.prefs.Stars[repo] = []bookmark.Bookmark{unrelated}
 	check("removing favorite restores recent order", "refs/heads/a", false)
-	s.current().sidebar = s.current().sidebar.WithOrder("BRANCHES", sidebarOrder{Order: "名称"})
+	s.current().sidebar = s.current().sidebar.WithOrder("BRANCHES", sidebar.Order{Order: "名称"})
 	check("group overrides default order", "refs/heads/a", false)
 }
 
@@ -170,7 +171,7 @@ func TestSidebarDefaultSortMenuKeepsFolderPriority(t *testing.T) {
 		if got.CommandID != "sidebar.configure" || got.Status != "completed" {
 			t.Fatal(got)
 		}
-		after := sidebarFact.In(got.Receipts[0].Effects[0].After)
+		after := sidebar.PreferencesFact.In(got.Receipts[0].Effects[0].After)
 		if after.Order != order || after.FoldersFirst != folders || after.Sort != v.Sort {
 			t.Fatal(after)
 		}

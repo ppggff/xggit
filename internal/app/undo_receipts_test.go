@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"xggit/internal/bookmark"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/workspacenav"
@@ -236,8 +237,8 @@ func TestUndoReceiptRecordingClearAndLegacyRemainIndependent(t *testing.T) {
 	}
 	// Legacy payloads remain unknown; an explicit Undo can add a new Latest but
 	// cannot retroactively claim that the original action produced a receipt.
-	b := Bookmark{Kind: "commit", Target: p.repo.Head, Label: "Legacy"}
-	a.prefs.Stars[s.repo.Identity()] = []Bookmark{b}
+	b := bookmark.Bookmark{Kind: "commit", Target: p.repo.Head, Label: "Legacy"}
+	a.prefs.Stars[s.repo.Identity()] = []bookmark.Bookmark{b}
 	if err := a.persistPrefs(a.prefs); err != nil {
 		t.Fatal(err)
 	}
@@ -267,7 +268,7 @@ func TestUndoReceiptNoChangePersistenceFailureAndAsyncCancel(t *testing.T) {
 	t.Run("save-failed", func(t *testing.T) {
 		a, s, _, wait, _ := makeLinkedUndo(t, "favorite")
 		c := s.undo.past[0]
-		stars := append([]Bookmark(nil), a.prefs.Stars[s.repo.Identity()]...)
+		stars := append([]bookmark.Bookmark(nil), a.prefs.Stars[s.repo.Identity()]...)
 		if err := os.Mkdir(prefPath()+".tmp", 0700); err != nil {
 			t.Fatal(err)
 		}
@@ -323,7 +324,7 @@ func TestUndoReceiptMetadataBudgetCannotEvictInverseOnRoundTrip(t *testing.T) {
 	a, s, p := operationFixture(t)
 	ensureUndoStorage(t, a)
 	a.uiPost = func(fn func()) { fn() }
-	b := Bookmark{Kind: "commit", Target: p.repo.Head, Label: ""}
+	b := bookmark.Bookmark{Kind: "commit", Target: p.repo.Head, Label: ""}
 	if b.Target == "" {
 		b.Target = strings.Repeat("a", 40)
 	}
@@ -333,7 +334,7 @@ func TestUndoReceiptMetadataBudgetCannotEvictInverseOnRoundTrip(t *testing.T) {
 	if !s.pushUndo(c) {
 		t.Fatal("near-limit inverse not admitted")
 	}
-	a.prefs.Stars[s.repo.Identity()] = []Bookmark{c.bookmark}
+	a.prefs.Stars[s.repo.Identity()] = []bookmark.Bookmark{c.bookmark}
 	r := a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`))
 	if r.Status != "completed" || len(s.undo.future) != 1 {
 		t.Fatal("near-limit undo failed", r.Status, r.Error)

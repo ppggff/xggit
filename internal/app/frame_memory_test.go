@@ -10,6 +10,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/search"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
 )
@@ -66,7 +67,7 @@ func TestCatalogFrameResolvesSavedSourceThenIdentityThenLocation(t *testing.T) {
 func TestFramePreferenceKeyMatchesOriginalEncoding(t *testing.T) {
 	for _, value := range []any{
 		nil, json.RawMessage(`{"path": "<&>"}`), map[string]any{"b": []string{}, "a": []string(nil)},
-		[]any{"\xff\u2028<未提交>", []searchRecord{{Query: gitread.Query{Tips: []string{"A", "B"}}}}},
+		[]any{"\xff\u2028<未提交>", []search.Record{{Query: gitread.Query{Tips: []string{"A", "B"}}}}},
 		[]any{strings.Repeat("long", 64<<10), math.NaN()},
 	} {
 		b, _ := json.Marshal(value)
@@ -147,7 +148,7 @@ func BenchmarkFrameHistoryToken(b *testing.B) {
 	for i := range tips {
 		tips[i] = fmt.Sprintf("%040x", i)
 	}
-	a.prefs.Searches = map[string][]searchRecord{recordKey(p.repo): {
+	a.prefs.Searches = map[string][]search.Record{recordKey(p.repo): {
 		{Query: gitread.Query{Tips: tips, Text: "fix"}},
 		{Query: gitread.Query{Tips: tips, Text: "merge"}},
 	}}

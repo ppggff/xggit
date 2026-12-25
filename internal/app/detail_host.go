@@ -11,6 +11,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"xggit/internal/bookmark"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
@@ -49,7 +50,7 @@ func detailsPanelAvailable(p *page) bool {
 }
 func (a *App) detailFrameToken(s *session, p *page) string {
 	d := renderedDetailPage(p)
-	return cmdkernel.Key([]any{a.detailScene(s, p), p.selected.revision, p.commit.OID, p.Comparison, p.comparisonOnly, p.comparisonHistoryObservation(), p.Scope, p.parent, p.stashPart, requestedDetailMode(p), p.currentPath, p.infoOpen, p.comparisonMetadata, p.collaboration.Open, p.filesHidden, p.detailsHidden, p.detailFocus, p.infoReadingVersion, p.restoreParked(), p.restoring(), p.listTarget() != nil, p.detail.next.selected, p.detailJob.Seq, p.detailJob.Busy, p.fileJob.Seq, p.fileJob.Busy, p.primaryJob.Seq, p.primaryJob.Busy, infoDocumentIdentity(d), d.loadingSnapshot, a.prefs.History, a.prefs.Files, a.layoutSize("commit-info", p), a.prefs.HashLength, bookmarkIndex(a.prefs.Stars[s.repo.Identity()], Bookmark{Kind: "commit", Target: d.commit.OID})})
+	return cmdkernel.Key([]any{a.detailScene(s, p), p.selected.revision, p.commit.OID, p.Comparison, p.comparisonOnly, p.comparisonHistoryObservation(), p.Scope, p.parent, p.stashPart, requestedDetailMode(p), p.currentPath, p.infoOpen, p.comparisonMetadata, p.collaboration.Open, p.filesHidden, p.detailsHidden, p.detailFocus, p.infoReadingVersion, p.restoreParked(), p.restoring(), p.listTarget() != nil, p.detail.next.selected, p.detailJob.Seq, p.detailJob.Busy, p.fileJob.Seq, p.fileJob.Busy, p.primaryJob.Seq, p.primaryJob.Busy, infoDocumentIdentity(d), d.loadingSnapshot, a.prefs.History, a.prefs.Files, a.layoutSize("commit-info", p), a.prefs.HashLength, bookmark.Index(a.prefs.Stars[s.repo.Identity()], bookmark.Bookmark{Kind: "commit", Target: d.commit.OID})})
 }
 func (a *App) parentShort(id string, parents []string) string {
 	n := len(a.short(id))
@@ -267,8 +268,8 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 	for i, kind := range []string{"message", "short-hash", "hash"} {
 		addMenu("commit", []string{"复制完整 message", "复制默认短 hash", "复制完整 hash"}[i], "clipboard.copy", cmdexec.Args{Kind: kind, Target: d.commit.OID}, d.commit.OID == "")
 	}
-	b := Bookmark{Kind: "commit", Target: d.commit.OID, Label: a.short(d.commit.OID) + " " + d.commit.Subject()}
-	addMenu("commit", "收藏 / 取消收藏", "favorite.set", cmdexec.Args{Kind: b.Kind, Target: b.Target, Name: b.Label, Enabled: cmdexec.Bool(bookmarkIndex(a.prefs.Stars[s.repo.Identity()], b) < 0)}, d.commit.OID == "")
+	b := bookmark.Bookmark{Kind: "commit", Target: d.commit.OID, Label: a.short(d.commit.OID) + " " + d.commit.Subject()}
+	addMenu("commit", "收藏 / 取消收藏", "favorite.set", cmdexec.Args{Kind: b.Kind, Target: b.Target, Name: b.Label, Enabled: cmdexec.Bool(bookmark.Index(a.prefs.Stars[s.repo.Identity()], b) < 0)}, d.commit.OID == "")
 	addMenu("commit", "交换比较方向", "comparison.swap", cmdexec.Args{}, comparisonSwapDisabled(d) != "")
 	if readingPage(p) && !v.ListOnly {
 		label, icon := "最大化详情", "expand"

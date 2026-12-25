@@ -127,6 +127,7 @@ execution_binding.go kernel split
 export_pages.go export coordination
 external_host.go external mount
 external_pages.go external coordination
+favorites_host.go favorites mount
 feature_work.go app coordination
 features.go app registry
 file_content.go body split
@@ -246,7 +247,7 @@ page_sidebar_state.go sidebar split
 page_slots.go page split
 page_state.go page coordination
 pages.go navigator split
-paired_preferences.go settings split
+paired_preferences.go app coordination
 panel_coordination.go app coordination
 panel_open_commands.go app split
 path_hints.go text split
@@ -273,9 +274,8 @@ reference_scope_undo.go history split
 refs.go history split
 related_references.go history split
 repository_catalog.go catalog split
+repository_host.go app coordination
 repository_labels.go catalog split
-repository_preferences_commands.go settings split
-repository_preferences_state.go settings split
 repository_snapshot_read.go catalog split
 restart_pages.go restart coordination
 restore.go workspace split
@@ -293,6 +293,7 @@ search_projection.go search split
 search_read_result.go search split
 search_reading.go search split
 search_records.go search split
+search_records_host.go search mount
 session.go workspace split
 settings_apply.go settings coordination
 settings_host.go settings mount
@@ -304,6 +305,7 @@ shell_progress.go app mount
 sidebar.go sidebar split
 sidebar_command_port.go sidebar split
 sidebar_commands.go sidebar split
+sidebar_host.go sidebar mount
 sidebar_order.go sidebar split
 sidebar_reference_read.go sidebar split
 source_navigation.go catalog split

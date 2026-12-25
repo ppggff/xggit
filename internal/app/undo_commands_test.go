@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"testing"
 
+	"xggit/internal/bookmark"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/workspacenav"
@@ -112,7 +113,7 @@ func TestUndoWorkspaceFailureRetainsActualInverseAndPriorSnapshot(t *testing.T) 
 
 func TestUndoMissingStoreUnknownPayloadAndStaleProjectionFailClosed(t *testing.T) {
 	a, s, _ := operationFixture(t)
-	toggleFavoriteForTest(t, a, s, Bookmark{Kind: "branch", Target: "main"})
+	toggleFavoriteForTest(t, a, s, bookmark.Bookmark{Kind: "branch", Target: "main"})
 	workspace := a.resume
 	a.resume = nil // Explicitly remove the now-required forward storage fixture.
 	if r := a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`)); r.Status != "rejected" || len(s.undo.future) != 0 {
@@ -121,7 +122,7 @@ func TestUndoMissingStoreUnknownPayloadAndStaleProjectionFailClosed(t *testing.T
 	a.resume = workspace
 	a.UIState()
 	token := a.undoState(s).Token
-	toggleFavoriteForTest(t, a, s, Bookmark{Kind: "branch", Target: "other"})
+	toggleFavoriteForTest(t, a, s, bookmark.Bookmark{Kind: "branch", Target: "other"})
 	if r := a.ExecuteUICommand(a.pageExportRequest("history.undo", cmdexec.Args{ProjectionToken: token})); r.Status != "rejected" || len(s.undo.future) != 0 {
 		t.Fatal("stale inverse projection admitted", r.Status)
 	}
@@ -202,7 +203,7 @@ func TestUndoFavoritePreparationFailureAndPairedColdSnapshotInstall(t *testing.T
 			t.Fatal(err)
 		}
 		stored := a.prefs
-		stored.Stars = map[string][]Bookmark{s.repo.Identity(): {}}
+		stored.Stars = map[string][]bookmark.Bookmark{s.repo.Identity(): {}}
 		// Simulate a process loss exactly after the real settings write and before
 		// the owner model/normal workspace publication, without executing a command.
 		if err = a.persistUndoFavorite(cmdexec.New(cmdexec.Result{}, nil, intent), stored); err != nil {

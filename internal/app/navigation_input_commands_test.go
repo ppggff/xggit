@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"xggit/internal/bookmark"
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
 	"xggit/internal/gitread"
@@ -24,8 +25,8 @@ func TestNavigatorOpenDefersOrdinaryCommitsAndPreservesSavedCandidates(t *testin
 	p := newPage(s.repo, "second history tab", "history")
 	p.commits = []gitread.Commit{{OID: recent.OID, Message: "Duplicate subject on second tab"}}
 	s.pages.Append(p)
-	a.prefs.Recent[s.repo.Identity()] = []Bookmark{{Kind: "commit", Target: recent.OID, Label: "old recent label"}}
-	a.prefs.Stars[s.repo.Identity()] = []Bookmark{{Kind: "commit", Target: favorite.OID, Label: "old favorite label"}}
+	a.prefs.Recent[s.repo.Identity()] = []bookmark.Bookmark{{Kind: "commit", Target: recent.OID, Label: "old recent label"}}
+	a.prefs.Stars[s.repo.Identity()] = []bookmark.Bookmark{{Kind: "commit", Target: favorite.OID, Label: "old favorite label"}}
 
 	want, total := rankNavigator(a.navigatorSources(), "", "全部")
 	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})

@@ -393,6 +393,13 @@ type Query struct {
 	Regexp                         bool
 }
 
+// Whole is a copy of its own that starts at the first result and has no limit.
+func (q Query) Whole() Query {
+	q.Tips, q.Exact, q.Filters = slices.Clone(q.Tips), slices.Clone(q.Exact), slices.Clone(q.Filters)
+	q.Skip, q.Limit = 0, 0
+	return q
+}
+
 func (r *Repo) History(ctx context.Context, q Query) ([]Commit, error) {
 	ctx = r.Context(ctx)
 	if indexedSearch(q) || r.needsHistoryDateFallback(ctx, q) {

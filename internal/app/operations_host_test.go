@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"xggit/internal/bookmark"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature/operations"
@@ -24,7 +25,7 @@ func operationsRecordFixture(t *testing.T) (*App, operation.Record, *ui.Tester) 
 	t.Helper()
 	a, s, _ := operationFixture(t)
 	ensureUndoStorage(t, a)
-	toggleFavoriteForTest(t, a, s, Bookmark{Kind: "branch", Target: "refs/heads/main", Label: "main"})
+	toggleFavoriteForTest(t, a, s, bookmark.Bookmark{Kind: "branch", Target: "refs/heads/main", Label: "main"})
 	var record operation.Record
 	for _, r := range a.actions.Snapshot() {
 		if r.Command != nil && r.Command.ID == "favorite.set" {
@@ -329,7 +330,7 @@ func TestUndoNoticeComesFromTheRepositoryFirst(t *testing.T) {
 	if got := a.undoNotice(s); got != "" {
 		t.Error("nothing to undo", got)
 	}
-	add := undoCommand{kind: "favorite", bookmark: Bookmark{Kind: "branch", Target: "refs/heads/main", Label: "main"}}
+	add := undoCommand{kind: "favorite", bookmark: bookmark.Bookmark{Kind: "branch", Target: "refs/heads/main", Label: "main"}}
 	s.undo.past = []undoCommand{add}
 	if got := a.undoNotice(s); got != "收藏已变化，无法恢复此操作" {
 		t.Error("undo", got)
@@ -354,7 +355,7 @@ func TestUndoNoticeComesFromTheRepositoryFirst(t *testing.T) {
 
 func TestInverseNamesItsOperationAndOwner(t *testing.T) {
 	a, s, _ := operationFixture(t)
-	add := undoCommand{kind: "favorite", bookmark: Bookmark{Kind: "branch", Target: "refs/heads/main", Label: "main"}}
+	add := undoCommand{kind: "favorite", bookmark: bookmark.Bookmark{Kind: "branch", Target: "refs/heads/main", Label: "main"}}
 	remove := add
 	remove.wasStarred = true
 	for _, tc := range []struct {

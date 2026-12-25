@@ -1,15 +1,17 @@
 package app
 
-import "xggit/internal/cmdexec"
-
-import "testing"
+import (
+	"testing"
+	"xggit/internal/bookmark"
+	"xggit/internal/cmdexec"
+)
 
 // These fixture helpers submit the same formal requests as product controls.
 // Each caller still checks its actual state/payload/recovery behavior.
-func toggleFavoriteForTest(t *testing.T, a *App, s *session, b Bookmark) {
+func toggleFavoriteForTest(t *testing.T, a *App, s *session, b bookmark.Bookmark) {
 	t.Helper()
 	ensureUndoStorage(t, a)
-	r := a.ExecuteUICommand(a.pageExportRequest("favorite.set", cmdexec.Args{Repository: a.repositoryCommandKey(s), Kind: b.Kind, Target: b.Target, Path: b.Path, Name: b.Label, Enabled: cmdexec.Bool(bookmarkIndex(a.prefs.Stars[s.repo.Identity()], b) < 0)}))
+	r := a.ExecuteUICommand(a.pageExportRequest("favorite.set", cmdexec.Args{Repository: a.repositoryCommandKey(s), Kind: b.Kind, Target: b.Target, Path: b.Path, Name: b.Label, Enabled: cmdexec.Bool(bookmark.Index(a.prefs.Stars[s.repo.Identity()], b) < 0)}))
 	if r.Status != "completed" {
 		t.Fatal("formal favorite failed", r.Status, r.Error)
 	}

@@ -6,6 +6,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/favorites"
 	"xggit/internal/operation"
 )
 
@@ -94,7 +95,7 @@ func stageUndo(e *cmdexec.Execution, s *session, c undoCommand) bool {
 func undoOriginEffect(kind string, f cmdkernel.Effect) bool {
 	switch kind {
 	case "favorite":
-		return f.Kind == "favorite.applied" && favoriteFact.In(f.Before) != nil && favoriteFact.In(f.After) != nil
+		return f.Kind == "favorite.applied" && favorites.FavoriteFact.In(f.Before) != nil && favorites.FavoriteFact.In(f.After) != nil
 	case "filter", "scope":
 		return f.Kind == "page.body.ready" && bodyFact.In(f.After) != nil && bodyFact.In(f.After).Kind == "history"
 	case "close-page":

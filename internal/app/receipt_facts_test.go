@@ -10,9 +10,12 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/feature/connections"
+	"xggit/internal/feature/favorites"
 	"xggit/internal/feature/logs"
 	"xggit/internal/feature/restart"
+	"xggit/internal/feature/search"
 	"xggit/internal/feature/settings"
+	"xggit/internal/feature/sidebar"
 	"xggit/internal/feature/tag"
 	"xggit/internal/feature/theme"
 	"xggit/internal/feature/updates"
@@ -49,9 +52,9 @@ func TestReceiptFactsKeepTheirPublishedOrder(t *testing.T) {
 		feature.PanelFact.Of(new(feature.PanelSummary)),
 		feature.ExportFact.Of(new(feature.ExportSummary)),
 		feature.ClipboardFact.Of(new(feature.ClipboardSummary)),
-		favoriteFact.Of(new(favoriteSummary)),
-		searchRecordFact.Of(new(searchRecordSummary)),
-		sidebarFact.Of(new(sidebarSummary)),
+		favorites.FavoriteFact.Of(new(favorites.Summary)),
+		search.RecordFact.Of(new(search.Summary)),
+		sidebar.PreferencesFact.Of(new(sidebar.Summary)),
 		graphFact.Of(new(UIHistoryGraphSummary)),
 		historyWindowFact.Of(new(UIHistoryWindow)),
 		feature.PresentationFact.Of(new(feature.PresentationSummary)),

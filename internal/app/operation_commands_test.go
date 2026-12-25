@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"xggit/internal/bookmark"
 	"xggit/internal/buildinfo"
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
@@ -240,7 +241,7 @@ func TestOperationControlsClearRepairsCorruptHistoryWithRecordingDisabled(t *tes
 func TestOperationControlsWidgetsAndUndoUseStableCommands(t *testing.T) {
 	a, s, _ := operationFixture(t)
 	ensureUndoStorage(t, a)
-	toggleFavoriteForTest(t, a, s, Bookmark{Kind: "branch", Target: "refs/heads/main", Label: "main"})
+	toggleFavoriteForTest(t, a, s, bookmark.Bookmark{Kind: "branch", Target: "refs/heads/main", Label: "main"})
 	id := seedOperation(a, "favorite", "main", "/repo")
 	installOperationsViewFixture(a)
 	a.refreshTheme()

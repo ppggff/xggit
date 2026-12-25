@@ -8,10 +8,12 @@ import (
 	"testing"
 	"unicode"
 
-	"github.com/egoist/mygo/ui"
+	"xggit/internal/bookmark"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func commandRequest(id, args string) UICommandRequest {
@@ -268,7 +270,7 @@ func TestCommandStateReportsTreeExpansionAndGuardsUndoChanges(t *testing.T) {
 		t.Fatal("collapse is not represented in state", result)
 	}
 	token := a.UIState().Token
-	s.undo.past = append(s.undo.past, undoCommand{kind: "favorite", bookmark: Bookmark{Target: "a"}})
+	s.undo.past = append(s.undo.past, undoCommand{kind: "favorite", bookmark: bookmark.Bookmark{Target: "a"}})
 	if a.UIState().Token == token {
 		t.Fatal("undo stack change missing from state guard")
 	}

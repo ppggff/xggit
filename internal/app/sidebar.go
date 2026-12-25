@@ -52,9 +52,6 @@ func (dir *sideDirectory) add(s *session, group, name string, leaf *sideRow) int
 	}
 }
 
-func sidebarSortRecent(value string) bool   { return strings.HasSuffix(value, "最近提交") }
-func sidebarFoldersFirst(value string) bool { return strings.HasPrefix(value, "文件夹优先") }
-
 func sidebarRefLabel(p *page, target, name string) string {
 	if p.hidden[target] {
 		return "隐藏 · " + name
@@ -173,7 +170,7 @@ func treeSideRows(rows []sideRow, s *session) []sideRow {
 	for _, g := range groups {
 		out = append(out, rows[start:g.start]...)
 		group := rows[g.start-1].Target
-		out = g.root.appendRows(out, s, group, 1, groupOrder(s, group).FoldersFirst)
+		out = g.root.appendRows(out, s, group, 1, s.current().sidebar.Group(group).FoldersFirst)
 		start = g.end
 	}
 	return append(out, rows[start:]...)

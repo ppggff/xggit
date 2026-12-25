@@ -103,17 +103,7 @@ func buildFormalCommandRoutes() map[commandHandler]commandRoute {
 		handleReader: typedCommandRoute(readerCommand, []feature.ResultID{feature.ResultReader}, (*App).resolveReader, (*App).newReaderExecution, (*App).applyReader, func(v *readerIntent, _ cmdexec.Args) commandInvocation {
 			return commandInvocation{owner: v.owner, applicationControl: true}
 		}),
-		handleClipboard: {results: []feature.ResultID{feature.ResultExternal}, accepts: commandIDs("clipboard.copy"), prepare: prepareClipboardCommand},
-		handleRepositoryPreferences: typedCommandRoute(repositoryPreferenceCommand, []feature.ResultID{feature.ResultPreferences}, (*App).resolveRepositoryPreference, (*App).newRepositoryPreferenceExecution, (*App).applyRepositoryPreference, func(v *repositoryPreferenceIntent, args cmdexec.Args) commandInvocation {
-			x := commandInvocation{owner: v.owner}
-			if v.id == "favorite.set" {
-				x.action = "favorite-remove"
-				if args.Enabled != nil && *args.Enabled {
-					x.action = "favorite-add"
-				}
-			}
-			return x
-		}),
+		handleClipboard:     {results: []feature.ResultID{feature.ResultExternal}, accepts: commandIDs("clipboard.copy"), prepare: prepareClipboardCommand},
 		handleReadLifecycle: {results: []feature.ResultID{feature.ResultReading, feature.ResultRepository, feature.ResultCatalog, feature.ResultSelection}, accepts: readLifecycleCommand, prepare: prepareLifecycleCommand, candidate: true},
 		handleWorkspace:     candidateCommandRoute(typedCommandRoute(workspaceCommand, []feature.ResultID{feature.ResultRepository}, (*App).resolveWorkspace, (*App).newWorkspaceExecution, (*App).applyWorkspace, func(v *workspaceIntent, _ cmdexec.Args) commandInvocation { return commandInvocation{owner: v.owner} })),
 		handleCancel:        {results: []feature.ResultID{feature.ResultCancel}, accepts: commandIDs("task.cancel", "page.cancel"), prepare: prepareCancelCommand},

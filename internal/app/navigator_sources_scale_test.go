@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"xggit/internal/bookmark"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 )
@@ -85,8 +86,8 @@ func TestNavigatorPublishedPrefixesAndOverlappingWindows(t *testing.T) {
 	prefix := newPage(s.repo, "shorter", "history")
 	prefix.commits = rows[:102]
 	s.pages.Append(prefix)
-	a.prefs.Stars[s.repo.Identity()] = []Bookmark{{Kind: "commit", Target: rows[3].OID, Label: "saved"}}
-	a.prefs.Recent[s.repo.Identity()] = []Bookmark{{Kind: "commit", Target: rows[80].OID, Label: "saved"}}
+	a.prefs.Stars[s.repo.Identity()] = []bookmark.Bookmark{{Kind: "commit", Target: rows[3].OID, Label: "saved"}}
+	a.prefs.Recent[s.repo.Identity()] = []bookmark.Bookmark{{Kind: "commit", Target: rows[80].OID, Label: "saved"}}
 	if got := publishedNavigatorWindow(s); len(got) != len(rows) || &got[0] != &rows[0] {
 		t.Fatal("lost unique published order")
 	}
@@ -187,8 +188,8 @@ func TestNavigatorSourcesDeduplicateBeforeFormatting(t *testing.T) {
 		s.pages.Append(p)
 	}
 	key := s.repo.Identity()
-	a.prefs.Recent[key] = []Bookmark{{Kind: "commit", Target: rows[1].OID, Label: "saved title"}}
-	a.prefs.Stars[key] = []Bookmark{{Kind: "commit", Target: rows[1].OID, Label: "star title"}}
+	a.prefs.Recent[key] = []bookmark.Bookmark{{Kind: "commit", Target: rows[1].OID, Label: "saved title"}}
+	a.prefs.Stars[key] = []bookmark.Bookmark{{Kind: "commit", Target: rows[1].OID, Label: "star title"}}
 	for _, all := range []bool{false, true} {
 		mode := navigatorSavedOnly
 		if all {

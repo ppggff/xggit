@@ -1,15 +1,16 @@
 package app
 
-import "xggit/internal/stdreader"
-
 import (
 	"encoding/json"
-	"github.com/egoist/mygo/ui/editor"
 	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
+	"xggit/internal/bookmark"
 	"xggit/internal/gitread"
+	"xggit/internal/stdreader"
+
+	"github.com/egoist/mygo/ui/editor"
 )
 
 func TestWorkspaceAppliedQueryAndDraftAreIndependent(t *testing.T) {
@@ -60,7 +61,7 @@ func TestWorkspacePendingPanelsAndUndoSurviveRoundTrip(t *testing.T) {
 	a.loadWorkspace()
 	defer a.resume.store.Close()
 	a.restoreActive = "target"
-	toggleFavoriteForTest(t, a, s, Bookmark{Kind: "branch", Target: "main"})
+	toggleFavoriteForTest(t, a, s, bookmark.Bookmark{Kind: "branch", Target: "main"})
 	a.resume.panels = &savedPanels{Settings: true, AutoLimitText: "pending draft", NavigatorQuery: "keep me"}
 	s.navigation.push(currentVisit(p))
 	data, err := a.workspaceSnapshot()

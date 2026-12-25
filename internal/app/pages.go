@@ -4,6 +4,7 @@ import (
 	"context"
 	"path/filepath"
 
+	"xggit/internal/bookmark"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
@@ -141,7 +142,7 @@ func (a *App) filePage(s *session, source *page, rev, path string, kind pagekind
 	if !a.addReadingPage(s, p) {
 		return
 	}
-	a.recent(s, Bookmark{Kind: string(kind), Target: rev, Path: path, Label: string(kind) + " · " + path})
+	a.recent(s, bookmark.Bookmark{Kind: string(kind), Target: rev, Path: path, Label: string(kind) + " · " + path})
 	if kind == pagekind.File {
 		a.history(s, p, false)
 	} else {

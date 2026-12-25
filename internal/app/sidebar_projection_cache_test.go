@@ -7,7 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	"xggit/internal/bookmark"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/sidebar"
 	"xggit/internal/gitread"
 )
 
@@ -21,10 +23,10 @@ func TestSidebarOrderSharesOnlyMatchingSnapshots(t *testing.T) {
 		p.sidebar = p.sidebar.WithFilter("a")
 	}
 	third.sidebar = third.sidebar.WithSort("最近提交")
-	fourth.sidebar = fourth.sidebar.WithOrders(map[string]sidebarOrder{"BRANCHES": {Order: "名称", StarredFirst: true}})
+	fourth.sidebar = fourth.sidebar.WithOrders(map[string]sidebar.Order{"BRANCHES": {Order: "名称", StarredFirst: true}})
 	key := s.repo.Identity()
-	favorite := Bookmark{Kind: "branch", Target: "refs/heads/dev-0399"}
-	a.prefs.Stars[key] = []Bookmark{favorite}
+	favorite := bookmark.Bookmark{Kind: "branch", Target: "refs/heads/dev-0399"}
+	a.prefs.Stars[key] = []bookmark.Bookmark{favorite}
 	for _, p := range []*page{second, third, fourth} {
 		before := capturePageSidebar(p)
 		state := a.pageSidebarState(s, p, s.referenceLookup())
@@ -133,7 +135,7 @@ func TestSidebarSelectedModeFollowsHistoryScope(t *testing.T) {
 func TestSidebarObservationRechecksLiveReferences(t *testing.T) {
 	a, s := sidebarScaleFixture(3)
 	s.pages.At(1).sidebar = s.pages.At(1).sidebar.WithFilter("topic")
-	s.pages.At(2).sidebar = s.pages.At(2).sidebar.WithOrders(map[string]sidebarOrder{"REMOTE / saved": {Order: "名称"}})
+	s.pages.At(2).sidebar = s.pages.At(2).sidebar.WithOrders(map[string]sidebar.Order{"REMOTE / saved": {Order: "名称"}})
 	s.worktrees = []gitread.Worktree{{Path: "/tree", Head: s.repo.Head, Branch: "refs/heads/one"}}
 	prior := a.UIState()
 	assertChange := func() {
@@ -204,7 +206,7 @@ func TestSidebarClosedGroupsCountMatchesWithoutInstallingDefaults(t *testing.T) 
 	p.sidebar = p.sidebar.WithFilterCollapsed(map[string]bool{"最近": true, "TAGS": true, "REMOTE / origin": true, "BRANCHES": true})
 	p.sidebar = p.sidebar.WithFilter("Dev")
 	for i := range 16 {
-		a.prefs.Recent[s.repo.Identity()] = append(a.prefs.Recent[s.repo.Identity()], Bookmark{Label: fmt.Sprintf("DeV%d", i), Kind: "branch", Target: fmt.Sprint(i)})
+		a.prefs.Recent[s.repo.Identity()] = append(a.prefs.Recent[s.repo.Identity()], bookmark.Bookmark{Label: fmt.Sprintf("DeV%d", i), Kind: "branch", Target: fmt.Sprint(i)})
 	}
 	rows, view := a.sidebarRowsSnapshot(s)
 	var headers []string

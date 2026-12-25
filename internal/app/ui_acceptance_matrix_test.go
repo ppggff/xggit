@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"xggit/internal/bookmark"
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 
@@ -207,7 +208,7 @@ func TestUIAcceptanceMatrix(t *testing.T) {
 		a = diagnosticCommandFixture(t)
 		capture(t, "diagnostics", a, a.logsView, "关闭")
 		a, s, _ := operationFixture(t)
-		toggleFavoriteForTest(t, a, s, Bookmark{Kind: "branch", Label: "release-next", Target: "refs/heads/release-next"})
+		toggleFavoriteForTest(t, a, s, bookmark.Bookmark{Kind: "branch", Label: "release-next", Target: "refs/heads/release-next"})
 		installOperationsViewFixture(a)
 		capture(t, "operations", a, a.operationsView, "关闭操作历史")
 	})

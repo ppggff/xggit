@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"xggit/internal/bookmark"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/colors"
@@ -55,9 +56,9 @@ func TestNavigatorFuzzyQualityTokensUnicodeAndCap(t *testing.T) {
 func TestNavigatorSourcesMergeBookmarksAndIncludeHiddenRefs(t *testing.T) {
 	a := navFixture()
 	s := a.current()
-	b := Bookmark{Kind: "branch", Target: s.refs[0].Name, Label: "old label"}
-	a.prefs.Stars[s.repo.Common] = []Bookmark{b}
-	a.prefs.Recent[s.repo.Common] = []Bookmark{b}
+	b := bookmark.Bookmark{Kind: "branch", Target: s.refs[0].Name, Label: "old label"}
+	a.prefs.Stars[s.repo.Common] = []bookmark.Bookmark{b}
+	a.prefs.Recent[s.repo.Common] = []bookmark.Bookmark{b}
 	s.current().sidebar = s.current().sidebar.WithFilter("never matches")
 	s.current().sidebar = s.current().sidebar.WithMode("隐藏的")
 	rows, _ := rankNavigator(a.navigatorSources(), "hbnxt", "全部")

@@ -28,7 +28,7 @@ App.uiPost app runtime - 0
 App.win app runtime - 0
 App.error app state - 83
 App.palette app state Panels.Palette 2
-App.prefs app state prefs 30
+App.prefs app state prefs 27
 App.sessions app state Sessions,ActiveRepo 4
 App.startupNavigated app state - 3
 App.blameMount blame runtime - 2
@@ -121,7 +121,7 @@ App.resume workspace runtime Inputs,Focus,ResumeToken 10
 App.saveMu workspace runtime - 2
 App.pendingRestores workspace state - 2
 App.restore workspace state - 2
-session.pages app state Pages,Active 14
+session.pages app state Pages,Active 12
 session.workPages app state WorkPages 9
 session.modules catalog content - 3
 session.refs catalog content - 4
@@ -294,7 +294,7 @@ page.searchSubset search state SearchSubset 3
 page.sidebarRefOrder sidebar derived - 0
 page.sidebarRows sidebar derived - 4
 page.sidebarRowsProjection sidebar derived - 0
-page.sidebar sidebar state Sidebar 25
+page.sidebar sidebar state Sidebar 16
 page.sidePosition sidebar runtime Sidebar 3
 page.sideReadingVersion sidebar runtime - 1
 page.sideRevealIndex sidebar runtime - 0

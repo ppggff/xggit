@@ -3,6 +3,7 @@ package app
 import (
 	"reflect"
 	"testing"
+	"xggit/internal/bookmark"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
 )
@@ -11,34 +12,34 @@ func TestFavoriteUndoRedoIndependentOfRecording(t *testing.T) {
 	a, s, _ := operationFixture(t)
 	ensureUndoStorage(t, a)
 	a.actions.SetEnabled(false)
-	x := Bookmark{Kind: "branch", Target: "x", Label: "x"}
-	y := Bookmark{Kind: "branch", Target: "y", Label: "y"}
+	x := bookmark.Bookmark{Kind: "branch", Target: "x", Label: "x"}
+	y := bookmark.Bookmark{Kind: "branch", Target: "y", Label: "y"}
 	toggleFavoriteForTest(t, a, s, x)
 	toggleFavoriteForTest(t, a, s, y)
 	toggleFavoriteForTest(t, a, s, x)
 	if r := a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`)); r.Status != "completed" {
 		t.Fatal(r)
 	}
-	if got := a.prefs.Stars[s.repo.Common]; !reflect.DeepEqual(got, []Bookmark{x, y}) {
+	if got := a.prefs.Stars[s.repo.Common]; !reflect.DeepEqual(got, []bookmark.Bookmark{x, y}) {
 		t.Fatal(got)
 	}
 	if r := a.ExecuteUICommand(a.pageCommandRequest("history.redo", `{}`)); r.Status != "completed" {
 		t.Fatal(r)
 	}
-	if got := a.prefs.Stars[s.repo.Common]; !reflect.DeepEqual(got, []Bookmark{y}) {
+	if got := a.prefs.Stars[s.repo.Common]; !reflect.DeepEqual(got, []bookmark.Bookmark{y}) {
 		t.Fatal(got)
 	}
 	if r := a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`)); r.Status != "completed" {
 		t.Fatal(r)
 	}
-	toggleFavoriteForTest(t, a, s, Bookmark{Kind: "tag", Target: "v1"})
+	toggleFavoriteForTest(t, a, s, bookmark.Bookmark{Kind: "tag", Target: "v1"})
 	if len(s.undo.future) != 0 || len(a.actions.Snapshot()) != 0 {
 		t.Fatal("redo branch or activity enabled unexpectedly")
 	}
 }
 func TestUndoPreconditionsAndSessionIsolation(t *testing.T) {
 	a, s, _ := operationFixture(t)
-	b := Bookmark{Kind: "branch", Target: "main"}
+	b := bookmark.Bookmark{Kind: "branch", Target: "main"}
 	toggleFavoriteForTest(t, a, s, b)
 	a.prefs.Stars[s.repo.Common] = nil
 	if _, reason := a.undoReady(s, false); reason == "" {

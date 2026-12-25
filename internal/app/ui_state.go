@@ -15,10 +15,12 @@ import (
 	"xggit/internal/feature/browse"
 	"xggit/internal/feature/connections"
 	"xggit/internal/feature/external"
+	"xggit/internal/feature/favorites"
 	"xggit/internal/feature/keyboard"
 	"xggit/internal/feature/operations"
 	"xggit/internal/feature/restart"
 	"xggit/internal/feature/settings"
+	"xggit/internal/feature/sidebar"
 	"xggit/internal/feature/theme"
 	"xggit/internal/feature/updates"
 	"xggit/internal/feature/versions"
@@ -141,8 +143,8 @@ type UIPageState struct {
 type UIRepositoryState struct {
 	DisplayLabel              string                 `json:"displayLabel"`
 	Freshness                 external.Freshness     `json:"freshness"`
-	Favorites                 *UIFavoritesState      `json:"favorites"`
-	SidebarPreferences        *UISidebarPreferences  `json:"sidebarPreferences"`
+	Favorites                 *favorites.Report      `json:"favorites"`
+	SidebarPreferences        *sidebar.Report        `json:"sidebarPreferences"`
 	ReferenceScope            *UIReferenceScopeState `json:"referenceScope,omitempty"`
 	SearchRecords             []UISearchRecordState  `json:"searchRecords"`
 	SearchRecordCount         int                    `json:"searchRecordCount"`
@@ -554,21 +556,21 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 		if s.repo == nil {
 			continue
 		}
-		repo := UIRepositoryState{DisplayLabel: displayLabels[s], Freshness: a.repositoryFreshness(s), Favorites: a.favoritesState(s), Endpoint: s.repo.Endpoint, Location: s.repo.Location(), Navigation: navState(s), Undo: a.undoState(s), Head: s.repo.Head, Branch: s.repo.Branch, ID: s.repo.Identity(), Name: repoName(s), Worktree: s.repo.Path, Active: s == a.current(), Available: s.unavailable == nil, Error: s.unavailableError, LoadedRefs: len(s.refs), Pages: make([]UIPageState, 0, s.pages.Len())}
+		repo := UIRepositoryState{DisplayLabel: displayLabels[s], Freshness: a.repositoryFreshness(s), Favorites: favorites.NewReport(a.prefs.Stars[s.repo.Identity()]), Endpoint: s.repo.Endpoint, Location: s.repo.Location(), Navigation: navState(s), Undo: a.undoState(s), Head: s.repo.Head, Branch: s.repo.Branch, ID: s.repo.Identity(), Name: repoName(s), Worktree: s.repo.Path, Active: s == a.current(), Available: s.unavailable == nil, Error: s.unavailableError, LoadedRefs: len(s.refs), Pages: make([]UIPageState, 0, s.pages.Len())}
 		// All pages of this repository see the same reference and worktree
 		// snapshot during this observation. Revalidate on the next query.
-		var sidebar sidebarRowsProjection
+		var sidebarRows sidebarRowsProjection
 		var sidebarRefs *navigationReferences
 		if p := s.current(); p != nil {
 			sidebarRefs = s.referenceLookup()
-			sidebar = a.cachedSidebarRows(s, sidebarRefs)
-			repo.SidebarPreferences = sidebarPreferencesForRemotes(s, sidebarRefs.remoteGroups)
-			if index := sidebarCursorIndex(sidebar.rows, p.sidebar.Cursor()); index >= 0 {
-				repo.SidebarCursorKey = sidebarRowKey(sidebar.rows[index])
+			sidebarRows = a.cachedSidebarRows(s, sidebarRefs)
+			repo.SidebarPreferences = sidebar.NewReport(p.sidebar, sidebarRefs.remoteGroups)
+			if index := sidebarCursorIndex(sidebarRows.rows, p.sidebar.Cursor()); index >= 0 {
+				repo.SidebarCursorKey = sidebarRowKey(sidebarRows.rows[index])
 			}
 			repo.SidebarRequestedCursorKey = p.sidebar.Cursor()
 			repo.Included, repo.Hidden = mapKeys(p.included), mapKeys(p.hidden)
-			repo.SidebarFilter, repo.SidebarMode = p.sidebar.Filter(), sidebarMode(s)
+			repo.SidebarFilter, repo.SidebarMode = p.sidebar.Filter(), p.sidebar.Scope()
 		}
 		repo.LocationRequest = a.locationRequestState(s)
 		repo.SearchRecords, repo.SearchRecordCount = a.searchRecordStates(s)
@@ -682,9 +684,9 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 			}
 			repo.Pages = append(repo.Pages, page)
 		}
-		repo.SidebarDirectories = sidebar.directoryStates()
-		repo.SidebarToken = a.sidebarTokenForRows(s, sidebar.key)
-		repo.SidebarCollapsed, repo.FilteredSidebarCollapsed = mapKeys(sidebar.view.collapsed), mapKeys(sidebar.view.filterCollapsed)
+		repo.SidebarDirectories = sidebarRows.directoryStates()
+		repo.SidebarToken = a.sidebarTokenForRows(s, sidebarRows.key)
+		repo.SidebarCollapsed, repo.FilteredSidebarCollapsed = mapKeys(sidebarRows.view.collapsed), mapKeys(sidebarRows.view.filterCollapsed)
 		v.Repositories = append(v.Repositories, repo)
 	}
 	// Descriptive records change while a command is being recorded. Keep those

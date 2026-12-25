@@ -4,9 +4,11 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
+	"xggit/internal/bookmark"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func BenchmarkNavigatorOpen(b *testing.B) {
@@ -22,7 +24,7 @@ func BenchmarkNavigatorOpen(b *testing.B) {
 	}
 	for _, i := range []int{0, 77_999} {
 		c := s.current().commits[i]
-		a.prefs.Recent[s.repo.Identity()] = append(a.prefs.Recent[s.repo.Identity()], Bookmark{Kind: "commit", Target: c.OID, Label: c.Subject()})
+		a.prefs.Recent[s.repo.Identity()] = append(a.prefs.Recent[s.repo.Identity()], bookmark.Bookmark{Kind: "commit", Target: c.OID, Label: c.Subject()})
 	}
 	a.prefs.OperationsDisabled = true
 	a.refreshTheme()

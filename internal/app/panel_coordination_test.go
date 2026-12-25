@@ -8,6 +8,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
+	"xggit/internal/feature/search"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
 
@@ -114,12 +115,12 @@ func TestSearchReplayDismissesOnlyAfterActualSuccess(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			a, p, queue := historyReadFixture(t)
 			s := a.current()
-			v := searchRecord{ID: "record", Worktree: p.repo.Path, Mode: "history", Query: gitread.Query{Tips: []string{p.repo.Head}, Kind: "提交信息", Text: ""}}
+			v := search.Record{ID: "record", Worktree: p.repo.Path, Mode: "history", Query: gitread.Query{Tips: []string{p.repo.Head}, Kind: "提交信息", Text: ""}}
 			if mode == "failed" {
 				v.Query.Text = "["
 				v.Query.Regexp = true
 			}
-			a.prefs.Searches = map[string][]searchRecord{recordKey(p.repo): {v}}
+			a.prefs.Searches = map[string][]search.Record{recordKey(p.repo): {v}}
 			p.searchRecords.open = true
 			if mode == "recording-disabled" {
 				a.operationStore().SetEnabled(false)

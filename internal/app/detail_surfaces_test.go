@@ -3,13 +3,15 @@ package app
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/egoist/mygo/ui"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"xggit/internal/bookmark"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestDetailSummaryHoverTogglesCommitInfo(t *testing.T) {
@@ -314,7 +316,7 @@ func TestDetailNativeMenusPublishActualClipboardFavoriteAndParentTarget(t *testi
 	if err := tt.ChooseMenuItem("收藏 / 取消收藏"); err != nil {
 		t.Fatal(err)
 	}
-	if bookmarkIndex(a.prefs.Stars[s.repo.Identity()], Bookmark{Kind: "commit", Target: p.commit.OID}) < 0 {
+	if bookmark.Index(a.prefs.Stars[s.repo.Identity()], bookmark.Bookmark{Kind: "commit", Target: p.commit.OID}) < 0 {
 		t.Fatal("favorite menu did not persist target", a.error)
 	}
 	readRun(t, a, wait, "layout.panel", cmdexec.Args{Panel: "commit-info", Visible: cmdexec.Bool(true)})

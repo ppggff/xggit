@@ -19,6 +19,7 @@ func Feature() feature.Feature[Host] { return feature.Feature[Host]{Commands: []
 const sampleSupport = `package feature
 const AdmitResolved Admission = "resolved-target"
 const ResultAuxiliary ResultID = "auxiliary"
+const UndoFavorite Undo = "favorite"
 `
 
 const sampleList = `package app
@@ -63,6 +64,10 @@ func TestFeatureCommandsAreInventoriedWithTheirContracts(t *testing.T) {
 	if c := r.Commands[0]; c.ID != "sample.open" || c.Title != "Open" || c.Handler != "feature:sample.open" || c.Admission != "resolved-target" || c.Undo != "none" || c.Availability != "sample-open" || c.State != "sample" || c.Result != "auxiliary" {
 		t.Fatal(c)
 	}
+	back := strings.Replace(sampleFeature, "Result: feature.ResultAuxiliary", "Result: feature.ResultAuxiliary, Undo: feature.UndoFavorite", 1)
+	if r, issues := scanFeature(t, map[string]string{"internal/feature/sample/sample.go": back}); issues != "" || r.Commands[0].Undo != "favorite" {
+		t.Fatal(issues, r.Commands)
+	}
 	reviewedFeature := false
 	for _, f := range r.Functions {
 		reviewedFeature = reviewedFeature || f.Key == "internal/feature/sample/sample.go:Feature" && f.Boundary == "execution"
@@ -93,6 +98,7 @@ func TestFeatureCommandsCannotBypassTheListOrTheDeclaration(t *testing.T) {
 		{"internal/feature/sample/sample.go", declare(`ID: "sample.open"`, `ID: name`), "no literal identity"},
 		{"internal/feature/sample/sample.go", declare("Availability: rules, ", ""), "lacks availability/state"},
 		{"internal/feature/sample/sample.go", declare("Admission: feature.AdmitResolved, ", ""), "lacks target/undo"},
+		{"internal/feature/sample/sample.go", declare("State: StateID", "State: StateID, Undo: other"), "lacks target/undo"},
 		{"internal/feature/sample/more.go", "package sample\nvar make = feature.NewCommand[Host, Args]", "not declared in one place"},
 		{"internal/feature/sample/sample.go", declare("State: StateID", "State: feature.StateObservation"), "says it only observes"},
 		{"internal/feature/sample/more.go", "package sample\nvar ask = feature.NewQuery[Host, Args]", "not declared in one place"},

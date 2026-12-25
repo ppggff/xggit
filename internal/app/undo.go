@@ -4,6 +4,7 @@ import (
 	"maps"
 	"reflect"
 	"slices"
+	"xggit/internal/bookmark"
 	"xggit/internal/gitread"
 	"xggit/internal/operation"
 	"xggit/internal/pagekind"
@@ -30,7 +31,7 @@ type undoCommand struct {
 	kind             string
 	pageID, worktree string
 	before, after    filterState
-	bookmark         Bookmark
+	bookmark         bookmark.Bookmark
 	wasStarred       bool
 	starIndex        int
 	closed           *savedPage
@@ -135,9 +136,6 @@ func (s *session) pushUndo(cmd undoCommand) bool {
 	s.undo.notice = ""
 	return true
 }
-func bookmarkIndex(xs []Bookmark, b Bookmark) int {
-	return slices.IndexFunc(xs, func(v Bookmark) bool { return v.Kind == b.Kind && v.Target == b.Target && v.Path == b.Path })
-}
 func (a *App) undoReady(s *session, redo bool) (undoCommand, string) {
 	if s == nil || s.repo == nil {
 		return undoCommand{}, "没有可撤销的操作"
@@ -161,7 +159,7 @@ func (a *App) undoReady(s *session, redo bool) (undoCommand, string) {
 		if redo {
 			expected = cmd.wasStarred
 		}
-		if (bookmarkIndex(a.prefs.Stars[s.repo.Identity()], cmd.bookmark) >= 0) != expected {
+		if (bookmark.Index(a.prefs.Stars[s.repo.Identity()], cmd.bookmark) >= 0) != expected {
 			return cmd, "收藏已变化，无法恢复此操作"
 		}
 	} else if cmd.kind == "close-page" {

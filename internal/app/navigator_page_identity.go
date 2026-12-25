@@ -60,7 +60,7 @@ func pageTargetKey(t *navPageTarget) (string, []byte) {
 	return "page:v1:" + hex.EncodeToString(sum[:]), data
 }
 func canonicalPageQuery(q gitread.Query) gitread.Query {
-	q = cloneSearchQuery(q) // Pagination is reading state.
+	q = q.Whole() // Pagination is reading state.
 	if q.Kind == "" {
 		q.Kind = "提交"
 	}

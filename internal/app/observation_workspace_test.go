@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	"xggit/internal/feature/sidebar"
 	"xggit/internal/gitread"
 )
 
@@ -87,13 +88,13 @@ func TestSidebarPreferenceGroupsIncludeSavedAndLimitDisplayedOrders(t *testing.T
 	a := multiRepositoryObservationFixture()
 	s := a.current()
 	p := s.current()
-	p.sidebar = p.sidebar.WithOrders(map[string]sidebarOrder{
+	p.sidebar = p.sidebar.WithOrders(map[string]sidebar.Order{
 		"REMOTE / archived":   {Order: "最近提交"},
 		"REMOTE / upstream-1": {Order: "名称"},
 		"TAGS":                {Order: "最近更新"},
 		"ignored":             {},
 	})
-	v := sidebarPreferencesState(s)
+	v := sidebar.NewReport(s.current().sidebar, s.referenceLookup().remoteGroups)
 	if v.GroupCount != 19 || len(v.Groups) != 19 || v.GroupsOmitted != 0 {
 		t.Fatal(v.GroupCount, len(v.Groups))
 	}
@@ -110,9 +111,9 @@ func TestSidebarPreferenceGroupsIncludeSavedAndLimitDisplayedOrders(t *testing.T
 		t.Fatal(override)
 	}
 	for i := range 200 {
-		p.sidebar = p.sidebar.WithOrder(fmt.Sprintf("REMOTE / extra-%03d", i), sidebarOrder{Order: "名称"})
+		p.sidebar = p.sidebar.WithOrder(fmt.Sprintf("REMOTE / extra-%03d", i), sidebar.Order{Order: "名称"})
 	}
-	v = sidebarPreferencesState(s)
+	v = sidebar.NewReport(s.current().sidebar, s.referenceLookup().remoteGroups)
 	if v.GroupCount != 219 || len(v.Groups) != 128 || v.GroupsOmitted != 91 {
 		t.Fatal(v.GroupCount, len(v.Groups), v.GroupsOmitted)
 	}

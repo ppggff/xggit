@@ -6,9 +6,11 @@ import (
 	"maps"
 	"reflect"
 	"slices"
+	"xggit/internal/bookmark"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/search"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 	"xggit/internal/historyread"
@@ -38,7 +40,7 @@ type historyReadPlan struct {
 	requestedFilter, beforeFilter           filterState
 	draft                                   historyread.Draft
 	observedTips                            []string
-	recordValue                             searchRecord
+	recordValue                             search.Record
 	selectedID                              string
 	restoredCommit                          gitread.Commit
 	queryAttempt                            *QueryFailure
@@ -851,7 +853,7 @@ func (a *App) continueCommandHistoryResult(plan *historyReadPlan, follow history
 		return
 	}
 	if follow.chosenRecent != nil {
-		a.recent(s, Bookmark{Kind: "commit", Target: follow.chosenRecent.OID, Label: follow.chosenRecent.Subject()})
+		a.recent(s, bookmark.Bookmark{Kind: "commit", Target: follow.chosenRecent.OID, Label: follow.chosenRecent.Subject()})
 	}
 	if follow.needsFiles {
 		a.readCommandDetail(plan.execution, p)

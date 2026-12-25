@@ -47,6 +47,10 @@ const StateCatalog StateID = "catalog"
 // StateExecution is the contract of the programs and servers that run Git.
 const StateExecution StateID = "execution-configuration"
 
+// StateRepositoryPreferences is the contract of what is kept for one repository:
+// favorites, records of searches and the look of the sidebar.
+const StateRepositoryPreferences StateID = "repository-preferences"
+
 // StateExternalOutput is the contract of copying and writing files.
 const StateExternalOutput StateID = "external-output"
 

@@ -3,11 +3,15 @@ package app
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"reflect"
 	"testing"
+	"xggit/internal/bookmark"
+	"xggit/internal/cmdexec"
+	"xggit/internal/feature/sidebar"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func orderFixture() (*App, *session) {
@@ -19,17 +23,17 @@ func orderFixture() (*App, *session) {
 	}
 	s.current().sidebar = s.current().sidebar.WithSort("名称")
 	s.current().sidebar = s.current().sidebar.WithCollapsed(map[string]bool{"REMOTE / origin": false})
-	s.current().sidebar = s.current().sidebar.WithOrders(map[string]sidebarOrder{})
+	s.current().sidebar = s.current().sidebar.WithOrders(map[string]sidebar.Order{})
 	return &App{prefs: defaults(), sessions: workspacenav.Of(s)}, s
 }
 func TestIndependentRefOrdersAndFolderFavoriteComposition(t *testing.T) {
 	a, s := orderFixture()
 	s.refs = []gitread.Ref{{Name: "refs/heads/a", Kind: "branch", Time: 1}, {Name: "refs/heads/z/new", Kind: "branch", Time: 9}, {Name: "refs/heads/z/old", Kind: "branch", Time: 2}, {Name: "refs/tags/a", Kind: "tag", Time: 1}, {Name: "refs/tags/z", Kind: "tag", Time: 8}, {Name: "refs/remotes/origin/a", Kind: "remote", Time: 1}, {Name: "refs/remotes/origin/z", Kind: "remote", Time: 5}}
 	original := append([]gitread.Ref(nil), s.refs...)
-	s.current().sidebar = s.current().sidebar.WithOrder("BRANCHES", sidebarOrder{Order: "最近提交", FoldersFirst: true, StarredFirst: true})
-	s.current().sidebar = s.current().sidebar.WithOrder("TAGS", sidebarOrder{Order: "名称"})
-	s.current().sidebar = s.current().sidebar.WithOrder("REMOTE / origin", sidebarOrder{Order: "最近提交"})
-	a.prefs.Stars[s.repo.Common] = []Bookmark{{Kind: "branch", Target: "refs/heads/z/old"}}
+	s.current().sidebar = s.current().sidebar.WithOrder("BRANCHES", sidebar.Order{Order: "最近提交", FoldersFirst: true, StarredFirst: true})
+	s.current().sidebar = s.current().sidebar.WithOrder("TAGS", sidebar.Order{Order: "名称"})
+	s.current().sidebar = s.current().sidebar.WithOrder("REMOTE / origin", sidebar.Order{Order: "最近提交"})
+	a.prefs.Stars[s.repo.Common] = []bookmark.Bookmark{{Kind: "branch", Target: "refs/heads/z/old"}}
 	var branchLeaves, tags, remote []string
 	for _, r := range a.sideRows(s) {
 		switch r.Group {
@@ -50,11 +54,11 @@ func TestIndependentRefOrdersAndFolderFavoriteComposition(t *testing.T) {
 		t.Fatal("mutated Git refs")
 	}
 	s.current().sidebar = s.current().sidebar.WithSort("最近提交")
-	if groupOrder(s, "TAGS").Order != "名称" {
+	if s.current().sidebar.Group("TAGS").Order != "名称" {
 		t.Fatal("default overrode custom group")
 	}
 	s.current().sidebar = s.current().sidebar.WithoutOrder("TAGS")
-	if groupOrder(s, "TAGS").Order != "最近更新" {
+	if s.current().sidebar.Group("TAGS").Order != "最近更新" {
 		t.Fatal("tag default not inherited")
 	}
 }
@@ -63,11 +67,11 @@ func TestWorktreeModuleAndStashOrders(t *testing.T) {
 	s.repo.Path = "/z/current"
 	s.worktrees = []gitread.Worktree{{Path: "/a/zero"}, {Path: "/z/current"}, {Path: "/b/alpha"}}
 	before := append([]gitread.Worktree(nil), s.worktrees...)
-	s.current().sidebar = s.current().sidebar.WithOrder("WORKTREES", sidebarOrder{Order: "当前工作区优先"})
+	s.current().sidebar = s.current().sidebar.WithOrder("WORKTREES", sidebar.Order{Order: "当前工作区优先"})
 	if got := sortedWorktrees(s); got[0].Path != s.repo.Path || got[1].Path != "/b/alpha" {
 		t.Fatal(got)
 	}
-	s.current().sidebar = s.current().sidebar.WithOrder("WORKTREES", sidebarOrder{Order: "路径"})
+	s.current().sidebar = s.current().sidebar.WithOrder("WORKTREES", sidebar.Order{Order: "路径"})
 	if got := sortedWorktrees(s); got[0].Path != "/a/zero" {
 		t.Fatal(got)
 	}
@@ -75,7 +79,7 @@ func TestWorktreeModuleAndStashOrders(t *testing.T) {
 		t.Fatal("mutated worktrees")
 	}
 	s.modules = []gitread.File{{Path: "a/z"}, {Path: "z/a"}}
-	s.current().sidebar = s.current().sidebar.WithOrder("SUBMODULES · 工作区 HEAD", sidebarOrder{Order: "名称"})
+	s.current().sidebar = s.current().sidebar.WithOrder("SUBMODULES · 工作区 HEAD", sidebar.Order{Order: "名称"})
 	if got := sortedModules(s); got[0].Path != "z/a" {
 		t.Fatal(got)
 	}
@@ -94,31 +98,35 @@ func TestWorktreeModuleAndStashOrders(t *testing.T) {
 func TestFavoriteMoveInFilteredOrderPreservesHiddenAndOtherRepository(t *testing.T) {
 	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
 	a, s := orderFixture()
-	xs := []Bookmark{{Kind: "commit", Target: "1", Label: "keep A"}, {Kind: "commit", Target: "hidden", Label: "hidden"}, {Kind: "commit", Target: "2", Label: "keep B"}, {Kind: "commit", Target: "3", Label: "keep C"}}
-	a.prefs.Stars[s.repo.Common] = append([]Bookmark(nil), xs...)
-	a.prefs.Stars["other"] = []Bookmark{{Target: "other"}}
+	xs := []bookmark.Bookmark{{Kind: "commit", Target: "1", Label: "keep A"}, {Kind: "commit", Target: "hidden", Label: "hidden"}, {Kind: "commit", Target: "2", Label: "keep B"}, {Kind: "commit", Target: "3", Label: "keep C"}}
+	a.prefs.Stars[s.repo.Common] = append([]bookmark.Bookmark(nil), xs...)
+	a.prefs.Stars["other"] = []bookmark.Bookmark{{Target: "other"}}
 	s.current().sidebar = s.current().sidebar.WithFilter("keep")
-	a.moveStar(s, xs[3], "first")
+	move := func(b bookmark.Bookmark, direction string) {
+		t.Helper()
+		preferenceRun(t, a, "favorite.move", cmdexec.Args{Kind: b.Kind, Target: b.Target, Direction: direction})
+	}
+	move(xs[3], "first")
 	got := a.prefs.Stars[s.repo.Common]
 	if got[0].Target != "3" || got[1].Target != "hidden" || got[2].Target != "1" || got[3].Target != "2" {
 		t.Fatal(got)
 	}
-	if a.prefs.Stars["other"][0].Target != "other" || groupOrder(s, "收藏").Order != "自定义顺序" {
+	if a.prefs.Stars["other"][0].Target != "other" || s.current().sidebar.Group("收藏").Order != "自定义顺序" {
 		t.Fatal("wrong repo/order")
 	}
-	a.moveStar(s, xs[3], "up")
+	move(xs[3], "up")
 	if !reflect.DeepEqual(got, a.prefs.Stars[s.repo.Common]) {
 		t.Fatal("boundary move changed data")
 	}
-	a.moveStar(s, xs[3], "last")
+	move(xs[3], "last")
 	if !reflect.DeepEqual(a.prefs.Stars[s.repo.Common], xs) {
 		t.Fatal(a.prefs.Stars[s.repo.Common])
 	}
 	// A move from an automatic sort adopts that complete ordering, without dropping filtered-out entries.
 	s.current().sidebar = s.current().sidebar.WithFilter("")
-	s.current().sidebar = s.current().sidebar.WithOrder("收藏", sidebarOrder{Order: "名称"})
+	s.current().sidebar = s.current().sidebar.WithOrder("收藏", sidebar.Order{Order: "名称"})
 	sorted := a.sortedBookmarks(s, "收藏")
-	a.moveStar(s, sorted[len(sorted)-1], "first")
+	move(sorted[len(sorted)-1], "first")
 	if a.prefs.Stars[s.repo.Common][0] != sorted[len(sorted)-1] || len(a.prefs.Stars[s.repo.Common]) != 4 {
 		t.Fatal(a.prefs.Stars)
 	}
@@ -127,7 +135,7 @@ func TestRecentFilterFindsOlderRecordAndBookmarkPathsStayDistinct(t *testing.T) 
 	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
 	a, s := orderFixture()
 	for i := 0; i < 20; i++ {
-		a.prefs.Recent[s.repo.Common] = append(a.prefs.Recent[s.repo.Common], Bookmark{Kind: "commit", Target: fmt.Sprint(i), Label: fmt.Sprintf("entry %02d", i)})
+		a.prefs.Recent[s.repo.Common] = append(a.prefs.Recent[s.repo.Common], bookmark.Bookmark{Kind: "commit", Target: fmt.Sprint(i), Label: fmt.Sprintf("entry %02d", i)})
 	}
 	s.current().sidebar = s.current().sidebar.WithFilter("entry 19")
 	var found bool
@@ -139,8 +147,8 @@ func TestRecentFilterFindsOlderRecordAndBookmarkPathsStayDistinct(t *testing.T) 
 	if !found {
 		t.Fatal("filter only searched first eight")
 	}
-	one := Bookmark{Kind: "file", Target: "same", Path: "a", Label: "A"}
-	two := Bookmark{Kind: "file", Target: "same", Path: "b", Label: "B"}
+	one := bookmark.Bookmark{Kind: "file", Target: "same", Path: "a", Label: "A"}
+	two := bookmark.Bookmark{Kind: "file", Target: "same", Path: "b", Label: "B"}
 	toggleFavoriteForTest(t, a, s, one)
 	toggleFavoriteForTest(t, a, s, two)
 	if len(a.prefs.Stars[s.repo.Common]) != 2 {
@@ -154,8 +162,8 @@ func TestRecentFilterFindsOlderRecordAndBookmarkPathsStayDistinct(t *testing.T) 
 func TestGroupOrderPersistsWithoutMutableSnapshot(t *testing.T) {
 	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
 	a, s := orderFixture()
-	o := sidebarOrder{Order: "最近提交", FoldersFirst: true, StarredFirst: true}
-	a.saveGroupOrder(s, "BRANCHES", &o)
+	o := sidebar.Order{Order: "最近提交", FoldersFirst: true, StarredFirst: true}
+	preferenceRun(t, a, "sidebar.configure", cmdexec.Args{Group: "branches", Sort: "recent", FoldersFirst: cmdexec.Bool(true), StarredFirst: cmdexec.Bool(true)})
 	data, e := json.Marshal(a.prefs)
 	if e != nil {
 		t.Fatal(e)
@@ -164,17 +172,17 @@ func TestGroupOrderPersistsWithoutMutableSnapshot(t *testing.T) {
 	if e = json.Unmarshal(data, &loaded); e != nil {
 		t.Fatal(e)
 	}
-	s.current().sidebar = s.current().sidebar.WithOrder("BRANCHES", sidebarOrder{Order: "名称"})
+	s.current().sidebar = s.current().sidebar.WithOrder("BRANCHES", sidebar.Order{Order: "名称"})
 	if a.prefs.OpenSessions[0].Pages[0].Sidebar.GroupSort["BRANCHES"] != o {
 		t.Fatal("snapshot aliased")
 	}
 	fresh := &session{repo: s.repo, pages: workspacenav.Of(newPage(s.repo, "history", "history"))}
 	a.restore = loaded.OpenSessions
 	a.restoreSession(fresh)
-	if groupOrder(fresh, "BRANCHES") != o {
+	if fresh.current().sidebar.Group("BRANCHES") != o {
 		t.Fatal(fresh.current().sidebar.Orders())
 	}
-	fresh.current().sidebar = fresh.current().sidebar.WithOrder("BRANCHES", sidebarOrder{Order: "名称"})
+	fresh.current().sidebar = fresh.current().sidebar.WithOrder("BRANCHES", sidebar.Order{Order: "名称"})
 	if loaded.OpenSessions[0].Pages[0].Sidebar.GroupSort["BRANCHES"] != o {
 		t.Fatal("restore aliased saved descriptor")
 	}
@@ -196,7 +204,7 @@ func TestGroupMenuAndFavoriteReorderAreLocalized(t *testing.T) {
 		if e := tt.ChooseMenuItem(localize(locale, "收藏优先")); e != nil {
 			t.Fatal(e)
 		}
-		if !groupOrder(s, "BRANCHES").StarredFirst {
+		if !s.current().sidebar.Group("BRANCHES").StarredFirst {
 			t.Fatal("menu did not set order")
 		}
 	}
@@ -204,14 +212,14 @@ func TestGroupMenuAndFavoriteReorderAreLocalized(t *testing.T) {
 
 func TestFavoriteRecentVisitLeavesUnknownItemsInCustomOrder(t *testing.T) {
 	a, s := orderFixture()
-	unknownZ := Bookmark{Kind: "commit", Target: "z", Label: "Z"}
-	known := Bookmark{Kind: "branch", Target: "b", Label: "B"}
-	unknownA := Bookmark{Kind: "commit", Target: "a", Label: "A"}
-	raw := []Bookmark{unknownZ, known, unknownA}
-	a.prefs.Stars[s.repo.Common] = append([]Bookmark(nil), raw...)
-	a.prefs.Recent[s.repo.Common] = []Bookmark{known}
-	s.current().sidebar = s.current().sidebar.WithOrder("收藏", sidebarOrder{Order: "最近访问"})
-	if got := a.sortedBookmarks(s, "收藏"); !reflect.DeepEqual(got, []Bookmark{known, unknownZ, unknownA}) {
+	unknownZ := bookmark.Bookmark{Kind: "commit", Target: "z", Label: "Z"}
+	known := bookmark.Bookmark{Kind: "branch", Target: "b", Label: "B"}
+	unknownA := bookmark.Bookmark{Kind: "commit", Target: "a", Label: "A"}
+	raw := []bookmark.Bookmark{unknownZ, known, unknownA}
+	a.prefs.Stars[s.repo.Common] = append([]bookmark.Bookmark(nil), raw...)
+	a.prefs.Recent[s.repo.Common] = []bookmark.Bookmark{known}
+	s.current().sidebar = s.current().sidebar.WithOrder("收藏", sidebar.Order{Order: "最近访问"})
+	if got := a.sortedBookmarks(s, "收藏"); !reflect.DeepEqual(got, []bookmark.Bookmark{known, unknownZ, unknownA}) {
 		t.Fatal(got)
 	}
 	if !reflect.DeepEqual(a.prefs.Stars[s.repo.Common], raw) {
@@ -223,7 +231,7 @@ func TestLegacySessionKeepsDefaultSortWhenFieldIsMissing(t *testing.T) {
 	a, s := orderFixture()
 	a.restore = []savedSession{{Path: s.repo.Path, SideSort: ""}}
 	a.restoreSession(s)
-	if s.current().sidebar.Sort() != "名称" || groupOrder(s, "BRANCHES").Order != "名称" {
+	if s.current().sidebar.Sort() != "名称" || s.current().sidebar.Group("BRANCHES").Order != "名称" {
 		t.Fatal(s.current().sidebar.Sort())
 	}
 }

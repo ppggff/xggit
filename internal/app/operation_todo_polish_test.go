@@ -2,19 +2,21 @@ package app
 
 import (
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"slices"
 	"strings"
 	"testing"
+	"xggit/internal/bookmark"
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 	"xggit/internal/diagnostic"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestReviewOperationsScopeAndTarget(t *testing.T) {
 	a, s, _ := operationFixture(t)
 	for _, name := range []string{"release-next", "fix-search"} {
-		toggleFavoriteForTest(t, a, s, Bookmark{Kind: "branch", Label: name, Target: "refs/heads/" + name})
+		toggleFavoriteForTest(t, a, s, bookmark.Bookmark{Kind: "branch", Label: name, Target: "refs/heads/" + name})
 	}
 	installOperationsViewFixture(a)
 	tt := ui.NewTester(a.operationsView, 625, 450)

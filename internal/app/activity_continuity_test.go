@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"xggit/internal/bookmark"
 	"xggit/internal/buildinfo"
 	"xggit/internal/cmdexec"
 	"xggit/internal/workspacenav"
@@ -59,7 +60,7 @@ func TestActivityOrdinaryBrowsingPersistsWithoutRefreshOrRestoreReplay(t *testin
 	a, p, wait := readingFixture(t)
 	s := a.current()
 	a.prefs.NavigatorRecent = nil
-	a.prefs.Recent = map[string][]Bookmark{}
+	a.prefs.Recent = map[string][]bookmark.Bookmark{}
 	// Ordinary table selection, including reselecting the initially loaded row.
 	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Page: p.id, Commits: []string{p.commit.OID}})
 	if len(a.prefs.NavigatorRecent) != 1 || a.prefs.NavigatorRecent[0].Kind != "commit" {
@@ -87,7 +88,7 @@ func TestActivityOrdinaryBrowsingPersistsWithoutRefreshOrRestoreReplay(t *testin
 func TestActivityLegacyVisitsAndComparisonDoNotDisappear(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	s := a.current()
-	a.prefs.Recent[s.repo.Identity()] = []Bookmark{{Kind: "commit", Target: strings.Repeat("a", 40), Label: "Earlier commit"}}
+	a.prefs.Recent[s.repo.Identity()] = []bookmark.Bookmark{{Kind: "commit", Target: strings.Repeat("a", 40), Label: "Earlier commit"}}
 	if v := a.activityRecents(); len(v) != 1 || v[0].Kind != "commit" {
 		t.Fatal("legacy ordinary visits hidden", v)
 	}

@@ -67,7 +67,6 @@ const (
 	handleLocation                        commandHandler = "location"
 	handleReadLifecycle                   commandHandler = "read-lifecycle"
 	handleReader                          commandHandler = "reader"
-	handleRepositoryPreferences           commandHandler = "repository-preferences"
 	handleSidebar                         commandHandler = "sidebar"
 	handleTree                            commandHandler = "tree"
 	handleUndo                            commandHandler = "undo"

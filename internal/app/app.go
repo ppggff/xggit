@@ -16,6 +16,7 @@ import (
 	"xggit/internal/avatar"
 	"xggit/internal/blamestate"
 	"xggit/internal/blameui"
+	"xggit/internal/bookmark"
 	"xggit/internal/buildinfo"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -38,6 +39,7 @@ import (
 	"xggit/internal/feature/logs"
 	"xggit/internal/feature/operations"
 	"xggit/internal/feature/restart"
+	"xggit/internal/feature/search"
 	"xggit/internal/feature/settings"
 	"xggit/internal/feature/sidebar"
 	"xggit/internal/feature/tag"
@@ -78,11 +80,10 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-type Bookmark struct{ Kind, Target, Label, Path string }
 type prefs struct {
 	preferences.Values
 	SSHProfiles              map[string]gitread.SSHConfig
-	Searches                 map[string][]searchRecord
+	Searches                 map[string][]search.Record
 	OpenSessions             []savedSession
 	ActiveRepo               string
 	CustomThemes             map[string]themeedit.Definition
@@ -91,8 +92,8 @@ type prefs struct {
 	RecentRepos              []string
 	RepositoryBrowserHistory []browse.Visit `json:",omitempty"`
 	NavigatorRecent          []navVisit
-	Stars                    map[string][]Bookmark
-	Recent                   map[string][]Bookmark
+	Stars                    map[string][]bookmark.Bookmark
+	Recent                   map[string][]bookmark.Bookmark
 }
 type App struct {
 	historyWake                                      *historyScanWake
@@ -415,7 +416,7 @@ func newPage(r *gitread.Repo, title string, kind pagekind.Kind) *page {
 	return p
 }
 func defaults() prefs {
-	v := prefs{Values: preferences.Defaults(), Sidebar: 235, History: 290, Files: 270, Stars: map[string][]Bookmark{}, Recent: map[string][]Bookmark{}}
+	v := prefs{Values: preferences.Defaults(), Sidebar: 235, History: 290, Files: 270, Stars: map[string][]bookmark.Bookmark{}, Recent: map[string][]bookmark.Bookmark{}}
 	v.ToolbarOrder = settings.OpenerIDs()
 	return v
 }
@@ -447,10 +448,10 @@ func (a *App) load() {
 		}
 	}
 	if a.prefs.Stars == nil {
-		a.prefs.Stars = map[string][]Bookmark{}
+		a.prefs.Stars = map[string][]bookmark.Bookmark{}
 	}
 	if a.prefs.Recent == nil {
-		a.prefs.Recent = map[string][]Bookmark{}
+		a.prefs.Recent = map[string][]bookmark.Bookmark{}
 	}
 	if a.prefs.Theme == "dark" {
 		a.prefs.Theme = ""
@@ -1193,15 +1194,15 @@ func (a *App) installRecentRepo(path string) {
 	a.prefs.RecentRepos = xs
 	a.save()
 }
-func (a *App) recent(s *session, b Bookmark) {
+func (a *App) recent(s *session, b bookmark.Bookmark) {
 	if e := a.commands.active; e != nil && navigationOf(e) != nil {
 		return
 	}
 	a.installRecent(s, b)
 }
-func (a *App) installRecent(s *session, b Bookmark) {
+func (a *App) installRecent(s *session, b bookmark.Bookmark) {
 	key := s.repo.Identity()
-	xs := []Bookmark{b}
+	xs := []bookmark.Bookmark{b}
 	for _, v := range a.prefs.Recent[key] {
 		if (v.Kind != b.Kind || v.Target != b.Target || v.Path != b.Path) && len(xs) < 30 {
 			xs = append(xs, v)

@@ -70,7 +70,7 @@ func (a *App) cachedSidebarRows(s *session, refs *navigationReferences) sidebarR
 	// sidebarAllows also depends on whether this page follows the whole
 	// reference set, a selection or a fixed revision.
 	var scope any
-	switch sidebarMode(s) {
+	switch s.current().sidebar.Scope() {
 	case "仅引用":
 		scope = s.current().scopeRefs
 	case "选定引用":

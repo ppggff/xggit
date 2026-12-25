@@ -4,6 +4,7 @@ package app
 import (
 	"maps"
 	"slices"
+	"xggit/internal/bookmark"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/connectionform"
 	"xggit/internal/pagekind"
@@ -21,6 +22,7 @@ import (
 	diagnostic "xggit/internal/diagnostic"
 	"xggit/internal/feature/connections"
 	"xggit/internal/feature/logs"
+	"xggit/internal/feature/sidebar"
 	"xggit/internal/feature/versions"
 
 	gitread "xggit/internal/gitread"
@@ -101,7 +103,7 @@ func encodeAppSavedSession(v savedSession) workspacesnapshot.AppSavedSession {
 	out.Trail = encodeAppSavedTrail(v.Trail)
 	out.Undo = snapshotSlice(v.Undo, func(v0 savedUndo) workspacesnapshot.AppSavedUndo { return encodeAppSavedUndo(v0) })
 	out.Redo = snapshotSlice(v.Redo, func(v0 savedUndo) workspacesnapshot.AppSavedUndo { return encodeAppSavedUndo(v0) })
-	out.GroupSort = snapshotMap(v.GroupSort, func(v0 sidebarOrder) workspacesnapshot.AppSidebarOrder { return encodeAppSidebarOrder(v0) })
+	out.GroupSort = snapshotMap(v.GroupSort, func(v0 sidebar.Order) workspacesnapshot.AppSidebarOrder { return encodeAppSidebarOrder(v0) })
 	out.Collapsed = snapshotMap(v.Collapsed, func(v0 bool) bool { return v0 })
 	out.Pages = snapshotSlice(v.Pages, func(v0 savedPage) workspacesnapshot.AppSavedPage { return encodeAppSavedPage(v0) })
 	out.WorkPages = snapshotSlice(v.WorkPages, func(v0 savedPage) workspacesnapshot.AppSavedPage { return encodeAppSavedPage(v0) })
@@ -132,7 +134,7 @@ func decodeAppSavedSession(v workspacesnapshot.AppSavedSession) savedSession {
 	out.Trail = decodeAppSavedTrail(v.Trail)
 	out.Undo = snapshotSlice(v.Undo, func(v0 workspacesnapshot.AppSavedUndo) savedUndo { return decodeAppSavedUndo(v0) })
 	out.Redo = snapshotSlice(v.Redo, func(v0 workspacesnapshot.AppSavedUndo) savedUndo { return decodeAppSavedUndo(v0) })
-	out.GroupSort = snapshotMap(v.GroupSort, func(v0 workspacesnapshot.AppSidebarOrder) sidebarOrder { return decodeAppSidebarOrder(v0) })
+	out.GroupSort = snapshotMap(v.GroupSort, func(v0 workspacesnapshot.AppSidebarOrder) sidebar.Order { return decodeAppSidebarOrder(v0) })
 	out.Collapsed = snapshotMap(v.Collapsed, func(v0 bool) bool { return v0 })
 	out.Pages = snapshotSlice(v.Pages, func(v0 workspacesnapshot.AppSavedPage) savedPage { return decodeAppSavedPage(v0) })
 	out.WorkPages = snapshotSlice(v.WorkPages, func(v0 workspacesnapshot.AppSavedPage) savedPage { return decodeAppSavedPage(v0) })
@@ -341,15 +343,15 @@ func decodeAppSavedUndo(v workspacesnapshot.AppSavedUndo) savedUndo {
 	out.Index = v.Index
 	return out
 }
-func encodeAppSidebarOrder(v sidebarOrder) workspacesnapshot.AppSidebarOrder {
+func encodeAppSidebarOrder(v sidebar.Order) workspacesnapshot.AppSidebarOrder {
 	var out workspacesnapshot.AppSidebarOrder
 	out.Order = v.Order
 	out.FoldersFirst = v.FoldersFirst
 	out.StarredFirst = v.StarredFirst
 	return out
 }
-func decodeAppSidebarOrder(v workspacesnapshot.AppSidebarOrder) sidebarOrder {
-	var out sidebarOrder
+func decodeAppSidebarOrder(v workspacesnapshot.AppSidebarOrder) sidebar.Order {
+	var out sidebar.Order
 	out.Order = v.Order
 	out.FoldersFirst = v.FoldersFirst
 	out.StarredFirst = v.StarredFirst
@@ -928,7 +930,7 @@ func decodeAppFilterState(v workspacesnapshot.AppFilterState) filterState {
 	out.Hidden = snapshotMap(v.Hidden, func(v0 bool) bool { return v0 })
 	return out
 }
-func encodeAppBookmark(v Bookmark) workspacesnapshot.AppBookmark {
+func encodeAppBookmark(v bookmark.Bookmark) workspacesnapshot.AppBookmark {
 	var out workspacesnapshot.AppBookmark
 	out.Kind = v.Kind
 	out.Target = v.Target
@@ -936,8 +938,8 @@ func encodeAppBookmark(v Bookmark) workspacesnapshot.AppBookmark {
 	out.Path = v.Path
 	return out
 }
-func decodeAppBookmark(v workspacesnapshot.AppBookmark) Bookmark {
-	var out Bookmark
+func decodeAppBookmark(v workspacesnapshot.AppBookmark) bookmark.Bookmark {
+	var out bookmark.Bookmark
 	out.Kind = v.Kind
 	out.Target = v.Target
 	out.Label = v.Label

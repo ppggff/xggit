@@ -198,3 +198,43 @@ func TestKernelKeepsReviewedNamesAndPlainValues(t *testing.T) {
 		t.Error("the kernel no longer declares ResultContract", err)
 	}
 }
+
+func TestASavedChangeIsInstalledByItsPublication(t *testing.T) {
+	const good = `package favorites
+func (v *change) Apply(h Host, e *cmdexec.Execution) error {
+	install, err := h.Save(e, c)
+	if err != nil { return err }
+	return e.Kernel.CommitGuard(g, live, effects, func() cmdkernel.StateToken {
+		install()
+		return h.StateToken()
+	})
+}
+`
+	scan := func(source string) string {
+		root := t.TempDir()
+		writeSource(t, root, "app.go", "package app\n")
+		writeFile(t, filepath.Join(root, "internal/feature/favorites/change.go"), source)
+		r, err := Scan(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.Join(r.Violations, "\n")
+	}
+	const issue = "saved change installed outside its publication"
+	if got := scan(good); strings.Contains(got, issue) {
+		t.Fatal(got)
+	}
+	for name, change := range map[string][2]string{
+		"before":  {"	return e.Kernel", "	install()\n	return e.Kernel"},
+		"later":   {"		install()\n", "		go install()\n"},
+		"never":   {"		install()\n", ""},
+		"handed":  {"		install()\n", "		keep(install)\n"},
+		"another": {"CommitGuard", "OnReceipt"},
+		"renamed": {"install, err := h.Save(e, c)", "show, err := h.Save(e, c); install := show"},
+		"dropped": {"install, err := h.Save(e, c)", "_, err := h.Save(e, c)"},
+	} {
+		if got := scan(strings.Replace(good, change[0], change[1], 1)); !strings.Contains(got, issue) {
+			t.Error(name, "was accepted", got)
+		}
+	}
+}

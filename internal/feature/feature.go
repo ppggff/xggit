@@ -37,7 +37,9 @@ type Definition struct {
 	// FrontOnly keeps a command that needs a repository to the one in front: it
 	// checks its own repository argument, which chooses no other. It changes only
 	// a window over that repository, so history lists it under none.
-	FrontOnly          bool
+	FrontOnly bool
+	// Uncovered refuses the command while a panel lies over the workspace.
+	Uncovered          bool
 	Admission          Admission
 	Availability       AvailabilityID
 	State              StateID
@@ -47,7 +49,15 @@ type Definition struct {
 	// KeepsPalette leaves the command palette open until the command has done
 	// something, because the user can still be asked for a file. Exports always do.
 	KeepsPalette bool
+	// Undo is what a change can be taken back as. Without one it cannot.
+	Undo Undo
 }
+
+// Undo names a kind of entry in the undo history, which the application keeps.
+type Undo string
+
+// UndoFavorite puts a favorite back or takes it away again.
+const UndoFavorite Undo = "favorite"
 
 // Needs is what has to be open for a command. One that needs a page takes it as
 // its page argument, so its arguments declare page and repository.
@@ -108,6 +118,12 @@ type Reader interface {
 // keep what the user has typed.
 type Transient interface {
 	Transient() bool
+}
+
+// Described is an intent whose arguments decide what the operation history calls
+// it, instead of the Action of its command.
+type Described interface {
+	Action() string
 }
 
 // Gone is the guard of a target that is no longer there. No effect of a command

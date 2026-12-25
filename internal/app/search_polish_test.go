@@ -5,9 +5,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/search"
 	"xggit/internal/gitread"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestSearchPolishRecords(t *testing.T) {
@@ -20,10 +22,10 @@ func TestSearchPolishRecords(t *testing.T) {
 					p = a.current().current()
 				}
 				key := recordKey(p.repo)
-				a.prefs.Searches = map[string][]searchRecord{}
+				a.prefs.Searches = map[string][]search.Record{}
 				for i := 0; i < 17; i++ {
 					r := makeSearchRecord(a.current(), p, gitread.Query{Kind: "提交信息", Text: fmt.Sprintf("case-%02d", i)}, false)
-					r.ID = searchRecordID(r)
+					r.ID = r.Identified().ID
 					r.Starred = i == 0
 					a.prefs.Searches[key] = append(a.prefs.Searches[key], r)
 				}

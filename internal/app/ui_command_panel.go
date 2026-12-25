@@ -15,6 +15,9 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/commandview"
 	"xggit/internal/feature"
+	"xggit/internal/feature/favorites"
+	"xggit/internal/feature/search"
+	"xggit/internal/feature/sidebar"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 	"xggit/internal/preferences"
@@ -342,8 +345,8 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 	if id == "sidebar.configure" {
 		p.values["group"], p.values["reset"] = "", "false"
 		if s := a.current(); s != nil {
-			p.values["sort"], p.values["mode"], p.values["query"] = sidebarBaseOrder(s.current().sidebar.Sort()), sidebarModeID(s), s.current().sidebar.Filter()
-			p.values["foldersFirst"] = strconv.FormatBool(sidebarFoldersFirst(s.current().sidebar.Sort()))
+			p.values["sort"], p.values["mode"], p.values["query"] = s.current().sidebar.BaseOrder(), s.current().sidebar.ModeID(), s.current().sidebar.Filter()
+			p.values["foldersFirst"] = strconv.FormatBool(s.current().sidebar.FoldersFirst())
 		}
 	}
 	if strings.HasPrefix(id, "diagnostics.") {
@@ -448,7 +451,7 @@ func (a *App) panelCommandArguments(spec UICommandSpec) json.RawMessage {
 		if !clipboardFormField(spec.ID, param.Name, a.commands.panel.values) {
 			continue
 		}
-		if !repositoryPreferenceFormField(spec.ID, param.Name, a.commands.panel.values) {
+		if !preferenceFormField(spec.ID, param.Name, a.commands.panel.values) {
 			continue
 		}
 		if !a.readingPresentationFormField(spec.ID, param.Name) {
@@ -573,16 +576,16 @@ func (a *App) commandSuggestions(id, name string) []string {
 	case "group":
 		if id == "sidebar.configure" {
 			if s := a.preferencePanelOwner(); s != nil {
-				for _, g := range sidebarPreferencesState(s).Groups {
+				for _, g := range sidebar.NewReport(s.current().sidebar, s.referenceLookup().remoteGroups).Groups {
 					out.add(g.ID)
 				}
 			}
 		}
 	case "sort":
 		if id == "sidebar.configure" {
-			if group := sidebarGroupName(a.commands.panel.values["group"]); group != "" {
-				for _, choice := range groupOrders(group) {
-					out.add(sidebarOrderID(choice))
+			if group := sidebar.GroupName(a.commands.panel.values["group"]); group != "" {
+				for _, choice := range sidebar.Choices(group) {
+					out.add(sidebar.OrderID(choice))
 				}
 			} else {
 				out.add("name", "recent")
@@ -935,4 +938,39 @@ func (a *App) bindPanelPage() {
 		a.historyOwnerGuard(s, p)
 		a.commands.panel.pageTarget = p.commandInstance
 	}
+}
+
+// Form candidates follow its chosen owner, including a background repository.
+func (a *App) preferencePanelOwner() *session {
+	if a.commands.panel.id == "sidebar.configure" {
+		return a.panelOwnerContext()
+	}
+	key := a.commands.panel.values["repository"]
+	if key == "" {
+		return a.current()
+	}
+	var owner *session
+	for _, s := range a.sessions.All() {
+		if a.catalogSessionMatches(s, key) {
+			if owner != nil {
+				return nil
+			}
+			owner = s
+		}
+	}
+	return owner
+}
+
+// preferenceFormField hides the arguments that the others leave without a
+// meaning, so that what was typed there is not submitted.
+func preferenceFormField(id, argument string, values map[string]string) bool {
+	switch id {
+	case "favorite.set", "favorite.move":
+		return favorites.Asks(argument, values)
+	case "search.record.manage":
+		return search.Asks(argument, values)
+	case "sidebar.configure":
+		return sidebar.Asks(argument, values)
+	}
+	return true
 }

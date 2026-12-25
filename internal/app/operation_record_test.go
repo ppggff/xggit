@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"xggit/internal/bookmark"
 	"xggit/internal/cmdexec"
 	"xggit/internal/colors"
 	"xggit/internal/feature/operations"
@@ -33,7 +34,7 @@ func operationFixture(t *testing.T) (*App, *session, *page) {
 func TestRecordingDisabledDoesNotRecurseOrChangeActions(t *testing.T) {
 	a, s, _ := operationFixture(t)
 	a.actions.SetEnabled(false)
-	b := Bookmark{Kind: "branch", Target: "refs/heads/main", Label: "main"}
+	b := bookmark.Bookmark{Kind: "branch", Target: "refs/heads/main", Label: "main"}
 	toggleFavoriteForTest(t, a, s, b)
 	toggleFavoriteForTest(t, a, s, b)
 	if len(a.prefs.Stars[s.repo.Common]) != 0 || len(a.actions.Snapshot()) != 0 {
@@ -42,7 +43,7 @@ func TestRecordingDisabledDoesNotRecurseOrChangeActions(t *testing.T) {
 }
 func TestActivityHistoryModalExpandFilterAndClose(t *testing.T) {
 	a, s, _ := operationFixture(t)
-	toggleFavoriteForTest(t, a, s, Bookmark{Kind: "branch", Target: "refs/heads/main", Label: "main"})
+	toggleFavoriteForTest(t, a, s, bookmark.Bookmark{Kind: "branch", Target: "refs/heads/main", Label: "main"})
 	installOperationsViewFixture(a)
 	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(colors.Theme("")); a.operationsView(c) }, 757, 480)
 	label := operations.Kind("favorite-add", wordsIn("zh-Hans")) + " · " + operations.Status("succeeded", wordsIn("zh-Hans"))
@@ -100,7 +101,7 @@ func TestLegacyLazyPagesAcquireStableSavedPageIdentity(t *testing.T) {
 
 func TestFavoriteRecordDescribesActualChange(t *testing.T) {
 	a, s, _ := operationFixture(t)
-	b := Bookmark{Kind: "branch", Target: "refs/heads/main", Label: "main"}
+	b := bookmark.Bookmark{Kind: "branch", Target: "refs/heads/main", Label: "main"}
 	toggleFavoriteForTest(t, a, s, b)
 	r := a.actions.Snapshot()[0]
 	if r.Kind != "favorite-add" || operations.Before(r, wordsIn("zh-Hans")) != "未收藏" || operations.After(r, wordsIn("zh-Hans")) != "已收藏" {
@@ -125,8 +126,8 @@ func TestFavoriteRecordDescribesActualChange(t *testing.T) {
 
 func TestFormalFavoriteMoveDoesNotUseLegacyTargetText(t *testing.T) {
 	a, s, _ := operationFixture(t)
-	one := Bookmark{Kind: "branch", Target: "refs/heads/one", Label: "one"}
-	two := Bookmark{Kind: "branch", Target: "refs/heads/two", Label: "two"}
+	one := bookmark.Bookmark{Kind: "branch", Target: "refs/heads/one", Label: "one"}
+	two := bookmark.Bookmark{Kind: "branch", Target: "refs/heads/two", Label: "two"}
 	toggleFavoriteForTest(t, a, s, one)
 	toggleFavoriteForTest(t, a, s, two)
 	result := a.ExecuteUICommand(a.pageExportRequest("favorite.move", cmdexec.Args{Repository: a.repositoryCommandKey(s), Kind: one.Kind, Target: one.Target, Direction: "down"}))

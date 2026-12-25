@@ -7,11 +7,13 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/favorites"
 	"xggit/internal/workspacenav"
 )
 
@@ -26,6 +28,44 @@ func coldFavoriteState(t *testing.T, a *App) *App {
 	}
 	t.Cleanup(func() { b.resume.store.Close() })
 	return b
+}
+
+// favoritesThrough lets a test stand between the favorites and the application
+// until it ends.
+func favoritesThrough(t *testing.T, wrap func(favorites.Host) favorites.Host) {
+	t.Helper()
+	bound := bindFeature(favorites.Feature(), func(c availabilityContext) favorites.Host { return wrap(c.favoritesHost()) })
+	for _, c := range bound.commands {
+		i := builtinCommandRegistry.byID[c.ID]
+		old := builtinCommandRegistry.definitions[i]
+		t.Cleanup(func() { builtinCommandRegistry.definitions[i] = old })
+		builtinCommandRegistry.definitions[i].formalRoute.prepare = c.route.prepare
+	}
+}
+
+// lostFavorites ends the process after the files are written, before the
+// application shows the change.
+type lostFavorites struct {
+	favorites.Host
+	saved *favorites.Change
+}
+
+func (h lostFavorites) Save(e *cmdexec.Execution, c favorites.Change) (func(), error) {
+	*h.saved = c
+	if _, err := h.Host.Save(e, c); err != nil {
+		return nil, err
+	}
+	return nil, fmt.Errorf("simulated process loss before model publication")
+}
+
+type unsettledFavorites struct {
+	favorites.Host
+	before func()
+}
+
+func (h unsettledFavorites) Settle() error {
+	h.before()
+	return h.Host.Settle()
 }
 
 func TestFavoriteForwardPairedColdInstallKeepsPayloadOrderAndDraft(t *testing.T) {
@@ -46,47 +86,37 @@ func TestFavoriteForwardPairedColdInstallKeepsPayloadOrderAndDraft(t *testing.T)
 				id = "favorite.move"
 				args = cmdexec.Args{Kind: "branch", Target: "b", Direction: "first"}
 			}
-			v, err := a.resolveRepositoryPreference(id, args)
-			if err != nil {
-				t.Fatal(err)
+			var saved favorites.Change
+			favoritesThrough(t, func(h favorites.Host) favorites.Host { return lostFavorites{h, &saved} })
+			r := a.ExecuteUICommand(a.pageCommandRequest(id, string(cmdexec.EncodeArgs(args))))
+			if r.Status != "failed" || !strings.Contains(r.Error.Message, "simulated process loss") || len(r.Receipts) != 0 || cmdkernel.Key(a.prefs.Stars) != beforeStars || !reflect.DeepEqual(beforeUndo, saveUndo(s.undo.past)) {
+				t.Fatal("private pair published a speculative model", r.Status, r.Error)
 			}
-			plan, err := a.repositoryPreferencePlan(v)
-			if err != nil {
-				t.Fatal(err)
-			}
-			e := cmdexec.New(cmdexec.Result{Version: UICommandSchema, RequestID: newCommandRequestID(), CommandID: id}, nil, v)
-			roots := len(a.commands.order)
-			// Process loss at the real external-file boundary, before model/receipt.
-			if err = a.persistForwardFavorite(e, plan); err != nil {
-				t.Fatal(err)
-			}
-			if cmdkernel.Key(a.prefs.Stars) != beforeStars || !reflect.DeepEqual(beforeUndo, saveUndo(s.undo.past)) || len(a.commands.order) != roots {
-				t.Fatal("private pair published a speculative model/root")
-			}
+			change := saved
 			b := coldFavoriteState(t, a)
-			saved := b.prefs.OpenSessions[0]
-			if saved.Pages[0].Inputs.Text != beforePage.Inputs.Text || !reflect.DeepEqual(saved.Pages[0].Query, beforePage.Query) || saved.Pages[0].PageID != p.id || cmdkernel.Key(b.prefs.Stars) != cmdkernel.Key(plan.stored.Stars) {
+			restored := b.prefs.OpenSessions[0]
+			if restored.Pages[0].Inputs.Text != beforePage.Inputs.Text || !reflect.DeepEqual(restored.Pages[0].Query, beforePage.Query) || restored.Pages[0].PageID != p.id || cmdkernel.Key(b.prefs.Stars[s.repo.Identity()]) != cmdkernel.Key(change.List) {
 				t.Fatal("pair lost applied/draft/target state")
 			}
 			if mode == "move" {
-				if saved.GroupSort["收藏"].Order != "自定义顺序" || !reflect.DeepEqual(saved.Undo, beforeUndo) || b.prefs.Stars[s.repo.Identity()][0].Target != "b" {
+				if restored.GroupSort["收藏"].Order != "自定义顺序" || !reflect.DeepEqual(restored.Undo, beforeUndo) || b.prefs.Stars[s.repo.Identity()][0].Target != "b" {
 					t.Fatal("move settings and repository order split")
 				}
 			} else {
-				if len(saved.Undo) != len(beforeUndo)+1 || len(saved.Redo) != 0 {
+				if len(restored.Undo) != len(beforeUndo)+1 || len(restored.Redo) != 0 {
 					t.Fatal("pair lost actual inverse endpoint")
 				}
-				c := loadUndo(saved.Undo)[len(saved.Undo)-1]
-				if c.origin != nil || c.latest != nil || c.id != plan.undo.id || undoPayloadKey(c) != undoPayloadKey(*plan.undo) {
+				c := loadUndo(restored.Undo)[len(restored.Undo)-1]
+				if c.origin != nil || c.latest != nil || c.id == "" || c.bookmark != change.Undo.Bookmark || c.wasStarred != change.Undo.Present || c.starIndex != change.Undo.Index {
 					t.Fatal("recovery invented a receipt or changed real inverse payload")
 				}
 				// Install through the real snapshot interface, then explicitly invoke
 				// the inverse. Installation itself performs no Git or command work.
 				owner := &session{repo: p.repo, pages: workspacenav.Of(newPage(p.repo, "history", "history"))}
 				b.sessions = workspacenav.Of(owner)
-				b.restoreSession(owner, saved)
+				b.restoreSession(owner, restored)
 				b.refreshTheme()
-				r := b.ExecuteUICommand(b.pageCommandRequest("history.undo", `{}`))
+				r = b.ExecuteUICommand(b.pageCommandRequest("history.undo", `{}`))
 				if r.Status != "completed" || len(presentationFacts(r, "undo.applied")) != 1 || cmdkernel.Key(b.prefs.Stars) != beforeStars || owner.current().draft.Text() != p.draft.Text() {
 					t.Fatal("recovered real payload was not executable", r.Status, r.Error)
 				}
@@ -147,37 +177,18 @@ func TestFavoriteForwardPublishedPrefixSurvivesWorkspaceSaveFailure(t *testing.T
 	t.Cleanup(func() { os.Chmod(dir, 0700) })
 	s := a.current()
 	p.draft = p.draft.WithText("prefix preserved unsubmitted")
-	v, err := a.resolveRepositoryPreference("favorite.set", cmdexec.Args{Kind: "branch", Target: "actual", Enabled: cmdexec.Bool(true)})
-	if err != nil {
-		t.Fatal(err)
+	favoritesThrough(t, func(h favorites.Host) favorites.Host {
+		return unsettledFavorites{h, func() {
+			if err := os.Chmod(workspacePath(), 0500); err != nil {
+				t.Fatal(err)
+			}
+		}}
+	})
+	result := a.ExecuteUICommand(a.pageCommandRequest("favorite.set", string(cmdexec.EncodeArgs(cmdexec.Args{Kind: "branch", Target: "actual", Enabled: cmdexec.Bool(true)}))))
+	if result.Error == nil || !strings.Contains(result.Error.Message, "收藏已应用，保存配对会话失败") || result.Status != "failed" || len(result.Receipts) != 1 || len(s.undo.past) != 1 || len(a.prefs.Stars[s.repo.Identity()]) != 1 || !a.resume.store.HasPairedSnapshot() {
+		t.Fatal("save failure discarded or hid actual published prefix", result.Status, result.Error)
 	}
-	e, err := a.newRepositoryPreferenceExecution(cmdexec.Result{Version: UICommandSchema, CommandID: v.id, RequestID: newCommandRequestID()}, v)
-	if err != nil {
-		t.Fatal(err)
-	}
-	d, _ := findCommand(v.id)
-	contract := d.contract.info().Result
-	e.Kernel.EffectContract = &contract
-	a.commands.active = e
-	a.captureExecutionReceipts(e)
-	observe := e.Kernel.OnReceipt
-	e.Kernel.OnReceipt = func(r cmdkernel.Receipt) {
-		observe(r)
-		if err := os.Chmod(workspacePath(), 0500); err != nil {
-			t.Fatal(err)
-		}
-	}
-	err = a.applyRepositoryPreference(e)
-	a.commands.active = nil
-	if err != nil {
-		e.Fail("execution_failed", err.Error())
-	}
-	e.Kernel.FinishBody(nil)
-	result := executionResult(e)
-	if err == nil || result.Status != "failed" || len(result.Receipts) != 1 || len(s.undo.past) != 1 || len(a.prefs.Stars[s.repo.Identity()]) != 1 || !a.resume.store.HasPairedSnapshot() {
-		t.Fatal("save failure discarded or hid actual published prefix", err)
-	}
-	if err = os.Chmod(workspacePath(), 0700); err != nil {
+	if err := os.Chmod(workspacePath(), 0700); err != nil {
 		t.Fatal(err)
 	}
 	b := coldFavoriteState(t, a)
@@ -226,27 +237,8 @@ func TestFavoriteSequenceCheckpointContainsSynchronousOriginalStepEffect(t *test
 func TestFavoriteSequencePairRetainsInterruptedExternalPrefixWithoutReceipt(t *testing.T) {
 	a, p, _ := definitionFixture(t)
 	id := saveSequence(t, a, fmt.Sprintf(`{"name":"interrupted favorite","steps":[{"id":"saved","command":"favorite.set","arguments":{"kind":"commit","target":%q,"enabled":true}},{"command":"ui.state"}]}`, p.commit.OID))
-	i := builtinCommandRegistry.byID["favorite.set"]
-	d := builtinCommandRegistry.definitions[i]
-	defer func() { builtinCommandRegistry.definitions[i] = d }()
-	original := d.formalRoute.prepare
-	builtinCommandRegistry.definitions[i].formalRoute.prepare = func(a *App, req UICommandRequest, args cmdexec.Args) (*preparedCommand, error) {
-		prepared, err := original(a, req, args)
-		if err != nil {
-			return nil, err
-		}
-		prepared.apply = func(a *App, e *cmdexec.Execution) error {
-			plan, err := a.repositoryPreferencePlan(preferencesOf(e))
-			if err != nil {
-				return err
-			}
-			if err = a.persistForwardFavorite(e, plan); err != nil {
-				return err
-			}
-			return fmt.Errorf("simulated process loss before model publication")
-		}
-		return prepared, nil
-	}
+	var saved favorites.Change
+	favoritesThrough(t, func(h favorites.Host) favorites.Host { return lostFavorites{h, &saved} })
 	r := a.ExecuteUICommand(a.pageCommandRequest(id, `{}`))
 	if r.Status == "completed" || len(a.current().undo.past) != 0 || len(a.prefs.Stars[a.current().repo.Identity()]) != 0 {
 		t.Fatal("fixture published speculative favorite", r.Status)

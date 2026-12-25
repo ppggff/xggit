@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/search"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 	"xggit/internal/searchread"
@@ -16,7 +17,7 @@ type searchReadPlan struct {
 	saved             *savedPage
 	record, restoring bool
 	installed         bool
-	recordValue       searchRecord
+	recordValue       search.Record
 }
 type searchReadResult struct {
 	data    searchread.Result

@@ -9,6 +9,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/feature/export"
+	"xggit/internal/feature/search"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
@@ -47,8 +48,8 @@ func pageCreationCommand(id string) bool {
 
 // Admission is pure. Capture stable OIDs and record data before a worker starts;
 // mutable sidebar labels, editable inputs and prefs are not deferred targets.
-func (a *App) preparePageCreation(id string, args cmdexec.Args, s *session, p *page) (cmdexec.Args, *searchRecord, error) {
-	var record *searchRecord
+func (a *App) preparePageCreation(id string, args cmdexec.Args, s *session, p *page) (cmdexec.Args, *search.Record, error) {
+	var record *search.Record
 	if (id == "results.open" || id == "search.open") && p.primaryJob.Busy {
 		return args, nil, fmt.Errorf("请等待读取完成")
 	}
@@ -156,7 +157,7 @@ func (a *App) preparePageCreation(id string, args cmdexec.Args, s *session, p *p
 	case "search.replay":
 		for _, v := range a.prefs.Searches[recordKey(p.repo)] {
 			if v.ID == args.Target {
-				v.Query = cloneSearchQuery(v.Query)
+				v.Query = v.Query.Whole()
 				record = &v
 				break
 			}

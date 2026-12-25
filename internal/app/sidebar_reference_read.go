@@ -45,7 +45,7 @@ func (a *App) sidebarReferenceKey(owner *session) (string, gitread.Executor, err
 	return cmdkernel.Key([]any{a.commandRun(), fmt.Sprintf("%p:%d:%p:%d:%p", owner, owner.commandEpoch, p, p.commandInstance, p.repo), p.repo.Location(), query, owner.refs, executor, errorKey}), executor, err
 }
 func (a *App) sidebarReferenceReadCurrent(read *sidebarReferenceRead) bool {
-	if read == nil || read.page == nil || read.owner == nil || a.closing || !a.foregroundPage(read.owner, read.page) || read.focus != a.navigationFocus() || a.commandRun() != read.run || read.owner.commandEpoch != read.epoch || sidebarMode(read.owner) != "仅引用" || sidebarReferenceTarget(read.owner) != read.page || read.page.commandInstance != read.instance || read.page.repo != read.repository || read.page.restorePending() || read.page.referenceJob.Seq != read.generation || read.page.referenceKey != read.key {
+	if read == nil || read.page == nil || read.owner == nil || a.closing || !a.foregroundPage(read.owner, read.page) || read.focus != a.navigationFocus() || a.commandRun() != read.run || read.owner.commandEpoch != read.epoch || read.page.sidebar.Scope() != "仅引用" || sidebarReferenceTarget(read.owner) != read.page || read.page.commandInstance != read.instance || read.page.repo != read.repository || read.page.restorePending() || read.page.referenceJob.Seq != read.generation || read.page.referenceKey != read.key {
 		return false
 	}
 	key, _, _ := a.sidebarReferenceKey(read.owner)
@@ -81,7 +81,7 @@ func (a *App) maintainSidebarReferenceReads() {
 			continue
 		}
 		p := sidebarReferenceTarget(owner)
-		if a.closing || owner != a.current() || sidebarMode(owner) != "仅引用" || p == nil {
+		if a.closing || owner != a.current() || owner.current().sidebar.Scope() != "仅引用" || p == nil {
 			if owner.current().referenceJob.Busy {
 				owner.current().referenceJob.Stop()
 			}

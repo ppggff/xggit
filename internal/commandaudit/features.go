@@ -171,6 +171,8 @@ func featureCommands(r *Report, rel string, file *ast.File, line func(token.Pos)
 					c.Title = literal(kv.Value)
 				case "Admission":
 					c.Admission = declaredName(kv.Value)
+				case "Undo":
+					c.Undo = declaredName(kv.Value)
 				case "Availability":
 					c.Availability = declaredName(kv.Value)
 				case "State":

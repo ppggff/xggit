@@ -5,6 +5,8 @@ import (
 	"reflect"
 	"testing"
 
+	"xggit/internal/bookmark"
+	"xggit/internal/feature/sidebar"
 	"xggit/internal/gitread"
 	"xggit/internal/navigationview"
 
@@ -61,9 +63,9 @@ func TestSidebarFrameRowsRefreshAndRelease(t *testing.T) {
 	tt.Frame()
 	p.included = map[string]bool{s.refs[2].Name: true}
 	tt.Frame()
-	a.prefs.Stars[s.repo.Identity()] = []Bookmark{{Kind: "branch", Target: s.refs[2].Name, Label: "favorite"}}
+	a.prefs.Stars[s.repo.Identity()] = []bookmark.Bookmark{{Kind: "branch", Target: s.refs[2].Name, Label: "favorite"}}
 	tt.Frame()
-	p.sidebar = p.sidebar.WithOrders(map[string]sidebarOrder{"BRANCHES": {Order: "名称", StarredFirst: true}})
+	p.sidebar = p.sidebar.WithOrders(map[string]sidebar.Order{"BRANCHES": {Order: "名称", StarredFirst: true}})
 	tt.Frame()
 	p.sidebar = p.sidebar.WithClosed("BRANCHES", true)
 	tt.Frame()
@@ -150,8 +152,8 @@ func TestSidebarFrameDuplicateRowKeysKeepLastOutline(t *testing.T) {
 	a, s := sidebarScaleFixture(1)
 	p := s.current()
 	p.sidebar = p.sidebar.WithCollapsed(map[string]bool{})
-	b := Bookmark{Kind: "branch", Target: s.refs[0].Name, Label: "duplicate"}
-	a.prefs.Stars[s.repo.Identity()] = []Bookmark{b, b}
+	b := bookmark.Bookmark{Kind: "branch", Target: s.refs[0].Name, Label: "duplicate"}
+	a.prefs.Stars[s.repo.Identity()] = []bookmark.Bookmark{b, b}
 	var v navigationview.Sidebar
 	tt := ui.NewTester(func(c *ui.Context) { v = a.sidebarProjection(c, s).model.Values().Sidebar }, 320, 600)
 	var matches []int

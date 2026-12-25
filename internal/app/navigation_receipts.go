@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"slices"
+	"xggit/internal/bookmark"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
@@ -85,7 +86,7 @@ func (a *App) consumeNavigationReceipt(e *cmdexec.Execution, r cmdkernel.Receipt
 					v.Title = refLabel(v.Target)
 				}
 				a.projectRecent(n, v)
-				a.installRecent(s, Bookmark{Kind: "commit", Target: co.OID, Label: co.Subject()})
+				a.installRecent(s, bookmark.Bookmark{Kind: "commit", Target: co.OID, Label: co.Subject()})
 				if p.kind == pagekind.Revision {
 					a.projectRecentPage(n, s, p)
 				}
@@ -100,7 +101,7 @@ func (a *App) consumeNavigationReceipt(e *cmdexec.Execution, r cmdkernel.Receipt
 			if f.Kind == "page.rebuilt" && lifecycleOf(e) != nil && lifecycleOf(e).fixedFile != nil && len(f.After.ObjectIDs) == 1 && p.kind == pagekind.File && p.commit.OID == f.After.ObjectIDs[0] {
 				co := p.commit
 				a.projectRecent(n, navCandidate{Kind: "commit", Target: co.OID, Title: co.Subject(), Owner: s, Common: p.repo.Identity(), Worktree: p.repo.Path})
-				a.installRecent(s, Bookmark{Kind: "commit", Target: co.OID, Label: co.Subject()})
+				a.installRecent(s, bookmark.Bookmark{Kind: "commit", Target: co.OID, Label: co.Subject()})
 			}
 			if f.Kind == "page.rebuilt" || f.Kind == "page.activated" || p.tagContent.Loaded() {
 				a.projectReadingRecent(n, s, p)
@@ -142,11 +143,11 @@ func (a *App) consumeNavigationReceipt(e *cmdexec.Execution, r cmdkernel.Receipt
 						if p.kind == pagekind.File {
 							path = p.query.Path
 						}
-						a.installRecent(s, Bookmark{Kind: string(p.kind), Target: revision, Path: path, Label: string(p.kind) + " · " + path})
+						a.installRecent(s, bookmark.Bookmark{Kind: string(p.kind), Target: revision, Path: path, Label: string(p.kind) + " · " + path})
 					}
 				}
 				if body.Kind == "history" && fixedFileRevision(p.commit.OID) {
-					a.installRecent(s, Bookmark{Kind: "commit", Target: p.commit.OID, Label: p.commit.Subject()})
+					a.installRecent(s, bookmark.Bookmark{Kind: "commit", Target: p.commit.OID, Label: p.commit.Subject()})
 				}
 				if body.Kind == "detail" && (e.Result.CommandID == "comparison.configure" || e.Result.CommandID == "comparison.swap") {
 					a.projectComparison(n, s, p)

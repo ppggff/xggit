@@ -3,6 +3,7 @@ package commandaudit
 import (
 	"go/ast"
 	"go/token"
+	"path"
 	"slices"
 	"strings"
 
@@ -31,6 +32,7 @@ func undoAuthorityOwner(rel, name string) bool {
 
 func undoSource(r *Report, rel string, file *ast.File) {
 	pairedPreferenceSource(r, rel, file)
+	preparedInstallSource(r, rel, file)
 	undoStagingSource(r, rel, file)
 	if strings.HasPrefix(rel, "internal/sessionstate/") {
 		for _, imp := range file.Imports {
@@ -175,8 +177,11 @@ func undoStagingSource(r *Report, rel string, file *ast.File) {
 		if f, ok := decl.(*ast.FuncDecl); ok {
 			name = f.Name.Name
 			allowed[f.Name] = rel == "internal/app/undo_receipts.go"
+			if rel+":"+name == "internal/app/favorites_host.go:Save" {
+				allowReturnedStaging(f, allowed)
+			}
 			switch rel + ":" + name {
-			case "internal/app/history_read_result.go:publishCommandHistoryResult", "internal/app/repository_preferences_commands.go:applyRepositoryPreference", "internal/app/workspace_commands.go:applyWorkspace":
+			case "internal/app/history_read_result.go:publishCommandHistoryResult", "internal/app/workspace_commands.go:applyWorkspace":
 				ast.Inspect(f.Body, func(n ast.Node) bool {
 					call, ok := n.(*ast.CallExpr)
 					if !ok || len(call.Args) != 3 {
@@ -210,13 +215,107 @@ func undoStagingSource(r *Report, rel string, file *ast.File) {
 				r.Violations = append(r.Violations, "inverse staging escaped original publication swap: "+rel+":"+name)
 			}
 			if sel, ok := n.(*ast.SelectorExpr); ok {
-				if sel.Sel.Name == "pushUndo" && !(rel == "internal/app/undo_receipts.go" && name == "consumeUndoReceipt" || rel == "internal/app/repository_preferences_commands.go" && name == "persistForwardFavorite") {
+				if sel.Sel.Name == "pushUndo" && !(rel == "internal/app/undo_receipts.go" && name == "consumeUndoReceipt" || rel == "internal/app/favorites_host.go" && name == "saveFavorites") {
 					r.Violations = append(r.Violations, "inverse stack insert bypasses receipt consumer: "+rel+":"+name)
 				}
 			}
 			return true
 		})
 	}
+}
+
+// The host of the favorites hands the feature one closure that installs what it
+// saved. The inverse is staged there; preparedInstallSource keeps the closure
+// inside the publication.
+func allowReturnedStaging(f *ast.FuncDecl, allowed map[*ast.Ident]bool) {
+	for _, stmt := range f.Body.List {
+		ret, ok := stmt.(*ast.ReturnStmt)
+		if !ok || len(ret.Results) != 2 {
+			continue
+		}
+		install, ok := ret.Results[0].(*ast.FuncLit)
+		if !ok {
+			continue
+		}
+		ast.Inspect(install.Body, func(n ast.Node) bool {
+			switch c := n.(type) {
+			case *ast.FuncLit, *ast.GoStmt, *ast.DeferStmt:
+				return false
+			case *ast.CallExpr:
+				if stage, ok := c.Fun.(*ast.Ident); ok && stage.Name == "stageUndo" && len(c.Args) > 0 && nodePublicationText(c.Args[0]) == "e" {
+					allowed[stage] = true
+				}
+			}
+			return true
+		})
+	}
+}
+
+// What Save of these features returns shows a change that is already on disk.
+// It runs once, as a statement of the publication that reports the change.
+func preparedInstallSource(r *Report, rel string, file *ast.File) {
+	if dir := path.Dir(rel); dir != "internal/feature/favorites" && dir != "internal/feature/search" {
+		return
+	}
+	issue := func() {
+		r.Violations = append(r.Violations, "saved change installed outside its publication: "+rel)
+	}
+	for _, decl := range file.Decls {
+		allowed := map[ast.Node]bool{}
+		installs := 0
+		ast.Inspect(decl, func(n ast.Node) bool {
+			switch v := n.(type) {
+			case *ast.AssignStmt:
+				if len(v.Lhs) == 2 && len(v.Rhs) == 1 && nodePublicationText(v.Lhs[0]) == "install" && v.Tok == token.DEFINE {
+					if call, ok := v.Rhs[0].(*ast.CallExpr); ok && nodePublicationText(call.Fun) == "h.Save" {
+						allowed[v.Lhs[0]], allowed[call.Fun] = true, true
+						installs++
+					}
+				}
+			case *ast.CallExpr:
+				swap, ok := publicationSwap(v)
+				if !ok {
+					return true
+				}
+				for _, stmt := range swap.Body.List {
+					if s, ok := stmt.(*ast.ExprStmt); ok {
+						if call, ok := s.X.(*ast.CallExpr); ok && nodePublicationText(call) == "install()" {
+							allowed[call.Fun] = true
+							installs--
+						}
+					}
+				}
+			}
+			return true
+		})
+		if installs != 0 {
+			issue()
+		}
+		ast.Inspect(decl, func(n ast.Node) bool {
+			switch v := n.(type) {
+			case *ast.Ident:
+				if v.Name == "install" && !allowed[v] {
+					issue()
+				}
+			case *ast.SelectorExpr:
+				if v.Sel.Name == "Save" && !allowed[v] {
+					issue()
+				}
+			case *ast.InterfaceType:
+				return false
+			}
+			return true
+		})
+	}
+}
+
+// publicationSwap is the closure that a CommitGuard of the command runs.
+func publicationSwap(call *ast.CallExpr) (*ast.FuncLit, bool) {
+	if nodePublicationText(call.Fun) != "e.Kernel.CommitGuard" || len(call.Args) != 4 {
+		return nil, false
+	}
+	swap, ok := call.Args[3].(*ast.FuncLit)
+	return swap, ok
 }
 
 // The pair is detached recovery data held only during the two concrete favorite
@@ -227,7 +326,7 @@ func pairedPreferenceSource(r *Report, rel string, file *ast.File) {
 	}
 	const owner = "internal/app/paired_preferences.go"
 	callers := func(name string) bool {
-		return rel == "internal/app/repository_preferences_commands.go" && name == "persistForwardFavorite" || rel == "internal/app/undo_commands.go" && name == "persistUndoFavorite"
+		return rel == "internal/app/favorites_host.go" && name == "saveFavorites" || rel == "internal/app/undo_commands.go" && name == "persistUndoFavorite"
 	}
 	for _, decl := range file.Decls {
 		fn, _ := decl.(*ast.FuncDecl)
@@ -271,7 +370,7 @@ func pairedPreferenceSource(r *Report, rel string, file *ast.File) {
 				if slices.Contains([]string{"preparePairedPreferenceSnapshot", "writePairedPreferenceSnapshot"}, sel.Sel.Name) && !callers(name) {
 					r.Violations = append(r.Violations, "helper/restore captures paired preference writer: "+rel+":"+name)
 				}
-				if sel.Sel.Name == "persistForwardFavorite" && !(rel == "internal/app/repository_preferences_commands.go" && name == "applyRepositoryPreference") {
+				if sel.Sel.Name == "saveFavorites" && !(rel == "internal/app/favorites_host.go" && name == "Save") {
 					r.Violations = append(r.Violations, "helper/restore captures favorite paired publisher: "+rel+":"+name)
 				}
 			}

@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"slices"
+	"xggit/internal/bookmark"
 	"xggit/internal/gitread"
 )
 
@@ -80,7 +81,7 @@ type savedUndo struct {
 	Latest                 *UndoReceiptReference `json:",omitempty"`
 	Kind, PageID, Worktree string
 	Before, After          filterState
-	Bookmark               Bookmark
+	Bookmark               bookmark.Bookmark
 	WasStarred             bool
 	StarIndex              int
 	Closed                 *savedPage

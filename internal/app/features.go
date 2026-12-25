@@ -4,16 +4,17 @@ import (
 	"fmt"
 
 	"xggit/internal/cmdkernel"
-	"xggit/internal/feature"
 	"xggit/internal/feature/about"
 	"xggit/internal/feature/activity"
 	"xggit/internal/feature/browse"
 	"xggit/internal/feature/connections"
 	"xggit/internal/feature/export"
+	"xggit/internal/feature/favorites"
 	"xggit/internal/feature/keyboard"
 	"xggit/internal/feature/logs"
 	"xggit/internal/feature/operations"
 	"xggit/internal/feature/restart"
+	"xggit/internal/feature/search"
 	"xggit/internal/feature/settings"
 	"xggit/internal/feature/sidebar"
 	"xggit/internal/feature/tag"
@@ -40,7 +41,9 @@ func registeredFeatures() []registeredFeature {
 		bindFeature(restart.Feature(), func(t availabilityContext) restart.Host { return t.restartHost() }),
 		bindFeature(tag.Feature(), func(t availabilityContext) tag.Host { return newTagHost(t) }),
 		bindFeature(versions.Feature(), func(t availabilityContext) versions.Host { return t.versionsHost() }),
-		bindFeature(sidebar.Feature(), func(t availabilityContext) feature.Host { return featureHost{t.App} }),
+		bindFeature(sidebar.Feature(), func(t availabilityContext) sidebar.Host { return t.sidebarHost() }),
+		bindFeature(favorites.Feature(), func(t availabilityContext) favorites.Host { return t.favoritesHost() }),
+		bindFeature(search.Feature(), func(t availabilityContext) search.Host { return t.searchRecordsHost() }),
 	}
 }
 

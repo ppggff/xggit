@@ -23,7 +23,6 @@ var executionLookups = map[string]string{
 	"locateOf":         "internal/app/history_location_execution.go",
 	"navigationOf":     "internal/app/navigation_receipts.go",
 	"panelsOf":         "internal/app/panel_coordination.go",
-	"preferencesOf":    "internal/app/repository_preferences_commands.go",
 	"readerOf":         "internal/app/reader_commands.go",
 	"recordOf":         "internal/app/command_record.go",
 	"selectionOf":      "internal/app/history_selection.go",

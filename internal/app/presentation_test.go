@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"xggit/internal/bookmark"
 	"xggit/internal/gitread"
 	"xggit/internal/preferences"
 	"xggit/internal/workspacenav"
@@ -92,7 +93,7 @@ func TestRefsOnlyPreservesHistoryScope(t *testing.T) {
 	}
 	s.current().included = map[string]bool{"refs/heads/a": true}
 	s.current().referenceMode = "selected"
-	a.prefs.Stars["test"] = []Bookmark{{Kind: "commit", Target: "abc", Label: "commit"}, {Kind: "branch", Target: "refs/heads/a", Label: "a"}}
+	a.prefs.Stars["test"] = []bookmark.Bookmark{{Kind: "commit", Target: "abc", Label: "commit"}, {Kind: "branch", Target: "refs/heads/a", Label: "a"}}
 	rows := a.sideRows(s)
 	n := 0
 	for _, r := range rows {
@@ -251,7 +252,7 @@ func TestSidebarDisplayModesAndLegacyRestore(t *testing.T) {
 	s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
 	a := &App{prefs: defaults(), restore: []savedSession{{Path: "repo", RefsOnly: true}}}
 	a.restoreSession(s)
-	if sidebarMode(s) != "仅引用" {
+	if s.current().sidebar.Scope() != "仅引用" {
 		t.Fatal("legacy mode lost")
 	}
 	s.current().sidebar = s.current().sidebar.WithMode("隐藏的")
@@ -278,7 +279,7 @@ func TestSidebarSelectionAndFavoriteStayInTheirColumns(t *testing.T) {
 		p.sidebar = p.sidebar.WithCollapsed(map[string]bool{"收藏": true})
 		p.included = map[string]bool{"refs/heads/main": true}
 		p.referenceMode = "selected"
-		a.prefs.Stars[s.repo.Identity()] = []Bookmark{{Kind: "branch", Target: "refs/heads/main", Label: "main"}}
+		a.prefs.Stars[s.repo.Identity()] = []bookmark.Bookmark{{Kind: "branch", Target: "refs/heads/main", Label: "main"}}
 		a.sessions = workspacenav.Of(s)
 		tt := ui.NewTester(func(c *ui.Context) { a.sidebar(c, s) }, width, 500)
 		find := func(label string) ui.Rect {

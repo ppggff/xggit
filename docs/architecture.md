@@ -49,6 +49,7 @@ flowchart TD
 | 主题编辑 | `themeedit`、`themeview`、`themeui` | 编辑一步的规则和主题文件的格式，以及编辑窗口的显示值和绘制 |
 | 作者头像 | `avatar` | 头像的设置项和取值规则；在后台读取本地图片或下载头像并缓存，只向宿主交付解码后的图片 |
 | 应用设置 | `preferences` | 设置的内容、每项的范围和默认值，以及设置窗口里编辑的表单 `Form`。`Values.Known` 把旧版或手改过的值归到认识的范围。不依赖 `app` |
+| 书签 | `bookmark` | 收藏和最近访问共用的一条：种类、目标、路径和显示名称。显示名称不参与比较 |
 | 页面类型 | `pagekind` | 页面有哪几种，以及每种的主列表、名称、图标、标题前缀、分隔条范围等固定特征，写成一张表。类型的文字值进入存档和回执，不能改 |
 | 预览 | `previewresource`、`previewexec`、`previewrender` | 组件侧的请求协议、执行归属和离屏渲染 |
 | 本机连接 | `automation`、`address`、`agentguide` | 连接与请求校验、对象地址、离线指南 |
@@ -62,7 +63,7 @@ flowchart TD
 
 `app` 正在按功能拆成 `internal/feature/` 下的独立包。[files.txt](../internal/structure/files.txt) 列出每个文件归哪个功能、是否还要搬走，[fields.txt](../internal/structure/fields.txt) 列出 `App`、`page`、`session` 每个字段的归属、类别和对应的存档字段。
 
-已搬出的功能状态写成不可变的值：字段不导出，修改用 `With…` 方法返回新值，map 在出入时复制；作者邮箱表每帧都要交给绘制代码，所以不复制，只整张替换、只读共享。`app` 在命令提交时把新值装进页面；窗口自己的提示，例如关于窗口的失败原因，由处理界面动作的代码在命令返回后写入。目前有 `feature/sidebar`（侧栏的过滤、排序、展开与选中）、`feature/about`（关于窗口的状态、显示模型和链接命令，窗口的挂载还在 `app`）、`feature/tag`（标签页）、`feature/external`（察觉仓库在应用之外的改动）、`feature/avatars`（作者查询和配色）、`feature/updates`（检查、安装、取消、恢复工具和健康确认）、`feature/restart`（重启应用）、`feature/logs`（诊断控制台）和 `feature/connections`（本地 Git、SSH 服务器和共享配置），其余见下文各节。
+已搬出的功能状态写成不可变的值：字段不导出，修改用 `With…` 方法返回新值，map 在出入时复制；作者邮箱表每帧都要交给绘制代码，所以不复制，只整张替换、只读共享。`app` 在命令提交时把新值装进页面；窗口自己的提示，例如关于窗口的失败原因，由处理界面动作的代码在命令返回后写入。目前有 `feature/sidebar`（侧栏的过滤、范围、排序、展开与选中，以及 `sidebar.configure`）、`feature/favorites`（收藏的增减和排列）、`feature/search`（目前只有搜索记录）、`feature/about`（关于窗口的状态、显示模型和链接命令，窗口的挂载还在 `app`）、`feature/tag`（标签页）、`feature/external`（察觉仓库在应用之外的改动）、`feature/avatars`（作者查询和配色）、`feature/updates`（检查、安装、取消、恢复工具和健康确认）、`feature/restart`（重启应用）、`feature/logs`（诊断控制台）和 `feature/connections`（本地 Git、SSH 服务器和共享配置），其余见下文各节。
 
 `external` 和 `avatars` 没有命令，只有不可变的状态和它的规则。`external.Repository` 记着上次看到的内容、下次何时检查和失败次数，检查结果经 `Observed` 变成新的状态和一个 `Change`，说明引用或工作区有没有变；`app` 据此给页面做标记，并在合适的时候刷新。窗口是否在前台是另一个值 `external.Window`，每次来去都换一代，旧一代的结果不再安装。`avatars.Authors` 是页面已知的作者，查询由它的 `Next` 决定，图片的下载和缓存仍归 `avatar`。原生的焦点事件、定时器和任务槽留在 `app` 的 `external_host.go`、`external_pages.go` 和 `avatars_host.go`。
 
@@ -147,6 +148,13 @@ flowchart TD
 - **标题栏的快捷入口。** 哪些命令可以放上去、按使用次数怎样排、次数怎样累加，由 `toolbar.go` 决定。`app` 看到打开窗口的回执后调用 `Learn` 并保存。
 
 `app` 里剩下 `settings_pages.go`（接口实现）、`settings_host.go`（窗口挂载和报告）、`settings_apply.go`（交给连接功能的表单）、`toolbar_use.go`（看回执累计次数）和 `interface_zoom.go`（「视图」菜单）。打开和关闭窗口还要处理其他面板，仍在 `app` 的面板协调里。设置文件里除 `preferences.Values` 以外的部分（收藏、搜索记录、主题、服务器等）归各自的功能。
+
+收藏、搜索记录和侧栏设置各按仓库或页面保存，命令分在 `feature/favorites`、`feature/search` 和 `feature/sidebar`。三个包互不导入，做法相同：准备时在副本上算一遍，参数不合适就拒绝；执行时先核对仓库或页面还在，再按那时的内容重算，因为命令开始前可能刚停下一次撤销。没有变化就不产生回执。
+
+- **应用侧。** `repository_host.go` 说明命令指向的仓库能不能改、现在是不是原来那一个，三个 `*_host.go` 各自读写自己的内容。声明 `StateRepositoryPreferences` 的命令只停下目标仓库正在进行的撤销读取。
+- **先写文件再显示。** `Save` 写完文件，返回一个把新内容装上的函数，功能包只在提交回执的那一刻调用它，门禁检查这一点。收藏同时改设置和工作区两个文件，由 `paired_preferences.go` 写成一对，撤销也用它。
+- **收藏的顺序。** 移动以侧栏当前显示的顺序为起点，没有显示的收藏留在原位，之后侧栏改用自定义顺序。`Host.Listed` 给出显示的顺序和侧栏前后的摘要，收藏包不知道侧栏怎样排序。
+- **侧栏的分组和顺序。** 哪些分组能选哪些顺序、没有单独设置时跟随什么，都在 `feature/sidebar`，菜单、命令面板和 `ui.state` 共用。存档里仍是原来的中文名称，命令用固定的英文标识。
 
 `feature/keyboard` 负责把焦点移到某个区域（只有 `ui.focus` 一条命令），以及整个窗口都有效的快捷键。
 

@@ -51,7 +51,7 @@ func (a *App) historyDetails(f *historyFrame, c *ui.Context, v *historyview.Valu
 	records := slices.Clone(a.prefs.Searches[recordKey(p.repo)])
 	for _, starred := range []bool{true, false} {
 		for _, record := range records {
-			detail := recordScope(record, c.Locale())
+			detail := record.Where(localeText([]string{c.Locale()}))
 			if record.Starred != starred || !strings.Contains(strings.ToLower(f.tr(gitread.SearchKindLabel(record.Query.Kind))+" "+record.Query.Kind+" "+record.Query.SearchLabel()+" "+detail), strings.ToLower(p.searchRecords.filter)) {
 				continue
 			}

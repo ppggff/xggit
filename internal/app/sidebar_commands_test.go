@@ -2,16 +2,18 @@ package app
 
 import (
 	"encoding/json"
-	"github.com/egoist/mygo/ui"
 	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
 	"testing"
+	"xggit/internal/bookmark"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/operation"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func sidebarFixture(t *testing.T) *App {
@@ -185,8 +187,8 @@ func TestSidebarUnknownLeafAndMissingAuthorityNeverFallBack(t *testing.T) {
 	a := sidebarFixture(t)
 	s := a.current()
 	s.current().hidden = map[string]bool{}
-	b := Bookmark{Kind: "unregistered", Target: "missing", Label: "unknown leaf"}
-	a.prefs.Stars[s.repo.Identity()] = []Bookmark{b}
+	b := bookmark.Bookmark{Kind: "unregistered", Target: "missing", Label: "unknown leaf"}
+	a.prefs.Stars[s.repo.Identity()] = []bookmark.Bookmark{b}
 	rows, _ := a.sidebarRowsSnapshot(s)
 	key := ""
 	for _, row := range rows {

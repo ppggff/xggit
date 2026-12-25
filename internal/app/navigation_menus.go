@@ -5,8 +5,10 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"xggit/internal/bookmark"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/sidebar"
 	"xggit/internal/gitread"
 	"xggit/internal/navigationview"
 )
@@ -61,7 +63,7 @@ func (s *session) referenceLookup() *navigationReferences {
 		for i, r := range s.refs {
 			next.byName[r.Name] = i
 			if r.Kind == "remote" {
-				groups[sidebarGroupID(refGroup(r))] = true
+				groups[sidebar.GroupID(refGroup(r))] = true
 			}
 		}
 		for id := range groups {
@@ -182,8 +184,8 @@ func (a *App) navigationReferenceMenu(plan *navigationMenuPlan, row sideRow) []n
 		if isReference(row) {
 			label = refLabel(row.Target)
 		}
-		bookmark := Bookmark{Kind: row.Kind, Target: row.Target, Path: row.Path, Label: label}
-		items = append(items, plan.item(a.tr("收藏 / 取消收藏"), "favorite.set", cmdexec.Args{Repository: owner, Kind: bookmark.Kind, Target: bookmark.Target, Path: bookmark.Path, Name: bookmark.Label, Enabled: cmdexec.Bool(bookmarkIndex(a.prefs.Stars[s.repo.Identity()], bookmark) < 0)}, false, false))
+		item := bookmark.Bookmark{Kind: row.Kind, Target: row.Target, Path: row.Path, Label: label}
+		items = append(items, plan.item(a.tr("收藏 / 取消收藏"), "favorite.set", cmdexec.Args{Repository: owner, Kind: item.Kind, Target: item.Target, Path: item.Path, Name: item.Label, Enabled: cmdexec.Bool(bookmark.Index(a.prefs.Stars[s.repo.Identity()], item) < 0)}, false, false))
 	}
 	return items
 }
@@ -192,16 +194,16 @@ func (a *App) navigationFavoriteMoveMenu(plan *navigationMenuPlan, row sideRow) 
 		return nil
 	}
 	s := plan.owner
-	bookmark := sideBookmark(row)
+	item := sideBookmark(row)
 	bookmarks := a.sortedBookmarks(s, "收藏")
 	positions := visibleStarIndices(s, bookmarks)
-	at := slices.Index(positions, starPosition(bookmarks, bookmark))
+	at := slices.Index(positions, bookmark.Index(bookmarks, item))
 	var children []navigationview.MenuItem
 	for _, choice := range []struct {
 		label, direction string
 		disabled         bool
 	}{{"上移收藏", "up", at <= 0}, {"下移收藏", "down", at < 0 || at >= len(positions)-1}, {"置顶收藏", "first", at <= 0}, {"置底收藏", "last", at < 0 || at >= len(positions)-1}} {
-		children = append(children, plan.item(a.tr(choice.label), "favorite.move", cmdexec.Args{Repository: a.repositoryCommandKey(s), Kind: bookmark.Kind, Target: bookmark.Target, Path: bookmark.Path, Direction: choice.direction}, choice.disabled, false))
+		children = append(children, plan.item(a.tr(choice.label), "favorite.move", cmdexec.Args{Repository: a.repositoryCommandKey(s), Kind: item.Kind, Target: item.Target, Path: item.Path, Direction: choice.direction}, choice.disabled, false))
 	}
 	return []navigationview.MenuItem{{Label: a.tr("调整收藏顺序"), Children: children}, {Separator: true}}
 }
@@ -218,23 +220,23 @@ func (a *App) navigationGroupSortMenu(plan *navigationMenuPlan, group string) []
 	children := []navigationview.MenuItem{}
 	if group == "STASHES" {
 		children = append(children, navigationview.MenuItem{Label: a.tr("保持 Git stash 顺序"), Disabled: true})
-	} else if choices := groupOrders(group); len(choices) > 0 {
+	} else if choices := sidebar.Choices(group); len(choices) > 0 {
 		configured, custom := s.current().sidebar.Order(group)
 		custom = custom && slices.Contains(choices, configured.Order)
 		label := "恢复默认顺序"
-		if refSortGroup(group) {
+		if sidebar.HoldsReferences(group) {
 			label = "跟随顶部默认排序"
 		}
-		children = append(children, plan.item(a.tr(label), "sidebar.configure", cmdexec.Args{Repository: a.repositoryCommandKey(s), Group: sidebarGroupID(group), Reset: cmdexec.Bool(true)}, false, !custom), navigationview.MenuItem{Separator: true})
-		current := groupOrder(s, group)
+		children = append(children, plan.item(a.tr(label), "sidebar.configure", cmdexec.Args{Repository: a.repositoryCommandKey(s), Group: sidebar.GroupID(group), Reset: cmdexec.Bool(true)}, false, !custom), navigationview.MenuItem{Separator: true})
+		current := s.current().sidebar.Group(group)
 		for _, choice := range choices {
-			children = append(children, plan.item(a.tr(choice), "sidebar.configure", cmdexec.Args{Repository: a.repositoryCommandKey(s), Group: sidebarGroupID(group), Sort: sidebarOrderID(choice)}, false, current.Order == choice))
+			children = append(children, plan.item(a.tr(choice), "sidebar.configure", cmdexec.Args{Repository: a.repositoryCommandKey(s), Group: sidebar.GroupID(group), Sort: sidebar.OrderID(choice)}, false, current.Order == choice))
 		}
 		if group == "BRANCHES" || strings.HasPrefix(group, "REMOTE / ") {
-			children = append(children, navigationview.MenuItem{Separator: true}, plan.item(a.tr("文件夹优先"), "sidebar.configure", cmdexec.Args{Repository: a.repositoryCommandKey(s), Group: sidebarGroupID(group), FoldersFirst: cmdexec.Bool(!current.FoldersFirst)}, false, current.FoldersFirst))
+			children = append(children, navigationview.MenuItem{Separator: true}, plan.item(a.tr("文件夹优先"), "sidebar.configure", cmdexec.Args{Repository: a.repositoryCommandKey(s), Group: sidebar.GroupID(group), FoldersFirst: cmdexec.Bool(!current.FoldersFirst)}, false, current.FoldersFirst))
 		}
-		if refSortGroup(group) || group == "最近" {
-			children = append(children, navigationview.MenuItem{Separator: true}, plan.item(a.tr("收藏优先"), "sidebar.configure", cmdexec.Args{Repository: a.repositoryCommandKey(s), Group: sidebarGroupID(group), StarredFirst: cmdexec.Bool(!current.StarredFirst)}, false, current.StarredFirst))
+		if sidebar.HoldsReferences(group) || group == "最近" {
+			children = append(children, navigationview.MenuItem{Separator: true}, plan.item(a.tr("收藏优先"), "sidebar.configure", cmdexec.Args{Repository: a.repositoryCommandKey(s), Group: sidebar.GroupID(group), StarredFirst: cmdexec.Bool(!current.StarredFirst)}, false, current.StarredFirst))
 		}
 	}
 	return children

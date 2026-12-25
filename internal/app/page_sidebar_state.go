@@ -1,12 +1,9 @@
 package app
 
-import "xggit/internal/feature/sidebar"
-
-import "xggit/internal/stdwidgets"
-
 import (
 	"reflect"
-
+	"xggit/internal/feature/sidebar"
+	"xggit/internal/stdwidgets"
 	"xggit/internal/workspacenav"
 )
 
@@ -51,13 +48,13 @@ func detachedSidebarContext(s *session) session {
 // The query exposes each page independently, including background pages. These
 // values are observations; the durable serializer uses the full savedSidebar.
 type UIPageSidebarState struct {
-	Token             string                `json:"token"`
-	Filter            string                `json:"filter"`
-	Preferences       *UISidebarPreferences `json:"preferences"`
-	Collapsed         []string              `json:"collapsed"`
-	FilteredCollapsed []string              `json:"filteredCollapsed"`
-	RequestedCursor   string                `json:"requestedCursor"`
-	Cursor            string                `json:"cursor"`
+	Token             string          `json:"token"`
+	Filter            string          `json:"filter"`
+	Preferences       *sidebar.Report `json:"preferences"`
+	Collapsed         []string        `json:"collapsed"`
+	FilteredCollapsed []string        `json:"filteredCollapsed"`
+	RequestedCursor   string          `json:"requestedCursor"`
+	Cursor            string          `json:"cursor"`
 }
 
 func (a *App) pageSidebarState(s *session, p *page, refs *navigationReferences) *UIPageSidebarState {
@@ -65,7 +62,7 @@ func (a *App) pageSidebarState(s *session, p *page, refs *navigationReferences) 
 	projection := a.cachedSidebarRows(&view, refs)
 	return &UIPageSidebarState{
 		Token: a.sidebarPageTokenForRows(s, p, projection.key), Filter: p.sidebar.Filter(),
-		Preferences: sidebarPreferencesForRemotes(&view, refs.remoteGroups),
+		Preferences: sidebar.NewReport(p.sidebar, refs.remoteGroups),
 		Collapsed:   mapKeys(p.sidebar.Collapsed()), FilteredCollapsed: mapKeys(p.sidebar.FilterCollapsed()),
 		RequestedCursor: p.sidebar.Cursor(), Cursor: sidebarEffectiveCursor(projection.rows, p.sidebar.Cursor()),
 	}

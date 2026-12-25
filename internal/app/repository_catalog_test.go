@@ -10,6 +10,7 @@ import (
 	"reflect"
 	"testing"
 
+	"xggit/internal/bookmark"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
 	"xggit/internal/workspacenav"
@@ -35,8 +36,8 @@ func TestCatalogMigrationKeepsThreeRepositoriesAndReadingInputs(t *testing.T) {
 	p := defaults()
 	p.GitExecutable = "/opt/git/bin/git"
 	p.RecentRepos = []string{"/repos/sample-core", "/repos/sample-tools", "/repos/sample-workflows"}
-	p.Stars["/repos/sample-core/.git"] = []Bookmark{{Kind: "commit", Target: "fixed", Label: "saved"}}
-	p.Recent["/repos/sample-core/.git"] = []Bookmark{{Kind: "branch", Target: "main"}}
+	p.Stars["/repos/sample-core/.git"] = []bookmark.Bookmark{{Kind: "commit", Target: "fixed", Label: "saved"}}
+	p.Recent["/repos/sample-core/.git"] = []bookmark.Bookmark{{Kind: "branch", Target: "main"}}
 	settings, _ := json.Marshal(p)
 	if err := os.WriteFile(prefPath(), settings, 0600); err != nil {
 		t.Fatal(err)

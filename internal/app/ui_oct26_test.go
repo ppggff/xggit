@@ -3,6 +3,7 @@ package app
 import (
 	"strings"
 	"testing"
+	"xggit/internal/bookmark"
 	"xggit/internal/cmdexec"
 	"xggit/internal/colors"
 	"xggit/internal/gitread"
@@ -30,7 +31,7 @@ func TestSidebarBranchHierarchyAndFilterExpansion(t *testing.T) {
 	s.current().included = map[string]bool{"refs/heads/topic/ui/pane": true}
 	s.current().referenceMode = "selected"
 	a := &App{prefs: defaults()}
-	a.prefs.Stars["repo"] = []Bookmark{{Kind: "branch", Target: "refs/heads/topic/ui/pane", Label: "topic/ui/pane"}}
+	a.prefs.Stars["repo"] = []bookmark.Bookmark{{Kind: "branch", Target: "refs/heads/topic/ui/pane", Label: "topic/ui/pane"}}
 	rows := a.sideRows(s)
 	folders, leaves := 0, 0
 	keys := map[string]bool{}

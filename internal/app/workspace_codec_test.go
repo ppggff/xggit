@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"xggit/internal/bookmark"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/feature/export"
@@ -225,7 +226,7 @@ func TestUndoReceiptKeyKeepsPreBoundaryPayloadShape(t *testing.T) {
 	legacy := struct {
 		Kind, PageID, Worktree string
 		Before, After          filterState
-		Bookmark               Bookmark
+		Bookmark               bookmark.Bookmark
 		WasStarred             bool
 		StarIndex              int
 		Closed                 *savedPage

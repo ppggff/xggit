@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/search"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 	"xggit/internal/workspacenav"
@@ -67,10 +68,10 @@ func TestSearchRecordsDeduplicateBoundAndKeepFavoritesAcrossReload(t *testing.T)
 	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
 	a := &App{prefs: defaults()}
 	r := &gitread.Repo{Path: "/repo", Common: "/repo/.git"}
-	first := searchRecord{Worktree: r.Path, Mode: "history", Query: gitread.Query{Text: "first", Kind: "作者", Tips: []string{"tip"}}}
+	first := search.Record{Worktree: r.Path, Mode: "history", Query: gitread.Query{Text: "first", Kind: "作者", Tips: []string{"tip"}}}
 	a.rememberSearch(r, first)
 	id := a.prefs.Searches[r.Common][0].ID
-	a.changeSearchRecord(r, id, "star")
+	a.prefs.Searches[r.Common][0].Starred = true
 	for i := 0; i < 35; i++ {
 		v := first
 		v.Query.Text = fmt.Sprint(i)
@@ -92,12 +93,8 @@ func TestSearchRecordsDeduplicateBoundAndKeepFavoritesAcrossReload(t *testing.T)
 	if len(loaded.prefs.Searches[r.Common]) != 31 || !loaded.prefs.Searches[r.Common][0].Starred {
 		t.Fatal("reload lost searches")
 	}
-	loaded.changeSearchRecord(r, id, "delete")
-	if len(loaded.prefs.Searches[r.Common]) != 30 {
-		t.Fatal("delete")
-	}
 	other := &gitread.Repo{Path: "/other", Common: "/other/.git"}
-	a.rememberSearch(other, searchRecord{Worktree: "/other", Query: gitread.Query{Text: "other"}})
+	a.rememberSearch(other, search.Record{Worktree: "/other", Query: gitread.Query{Text: "other"}})
 	if len(a.prefs.Searches[r.Common]) != 31 || len(a.prefs.Searches[other.Common]) != 1 {
 		t.Fatal("repo isolation")
 	}
@@ -116,9 +113,9 @@ func TestRecordedSearchReplaysFrozenQueryAndVersion(t *testing.T) {
 		t.Fatal(q)
 	}
 	changed := v
-	changed.Query = cloneSearchQuery(v.Query)
+	changed.Query = v.Query.Whole()
 	changed.Query.Tips[0] = "different"
-	if searchRecordID(changed) == v.ID {
+	if changed.Identified().ID == v.ID {
 		t.Fatal("scope omitted from ID")
 	}
 	p.sourceRev = "WORKTREE"
@@ -135,7 +132,7 @@ func TestSearchRecordPanelFitsAndSupportsFavoriteAndFilter(t *testing.T) {
 		a := navFixture()
 		s := a.current()
 		p := s.current()
-		a.rememberSearch(p.repo, searchRecord{Mode: "history", Worktree: p.repo.Path, Scope: "main @ abcdef", Query: gitread.Query{Kind: "作者", Text: "Alice"}})
+		a.rememberSearch(p.repo, search.Record{Mode: "history", Worktree: p.repo.Path, Scope: "main @ abcdef", Query: gitread.Query{Kind: "作者", Text: "Alice"}})
 		tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, 360, 500)
 		tt.SetLocale(locale)
 		if err := tt.Click(localize(locale, "搜索记录与收藏")); err != nil {

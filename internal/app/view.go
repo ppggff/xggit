@@ -121,7 +121,7 @@ func (a *App) buildSidebarRows(s *session, refs []gitread.Ref) []sideRow {
 
 	// Sorted refs are contiguous by branch, remote name and tag group.
 	// Count a whole closed unfiltered group without allocating its leaves.
-	all := filter == "" && sidebarMode(s) == "全部"
+	all := filter == "" && s.current().sidebar.Scope() == "全部"
 	for len(refs) > 0 {
 		first := refs[0]
 		group := refGroup(first)

@@ -8,6 +8,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/feature/export"
+	"xggit/internal/feature/search"
 	"xggit/internal/feature/versions"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
@@ -48,7 +49,7 @@ type readLifecycleIntent struct {
 	id, location                        string
 	route, sideKey                      string
 	args                                cmdexec.Args
-	record                              *searchRecord
+	record                              *search.Record
 	referenceScope                      *referenceScopeIntent
 	reading                             *readingTransitionIntent
 	result                              *resultSelectionIntent

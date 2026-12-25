@@ -2,26 +2,16 @@ package app
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
+	"xggit/internal/feature/search"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 )
 
-type searchRecord struct {
-	ID, Worktree, Revision, Mode, Scope string
-	FileHistory                         bool
-	Query                               gitread.Query
-	Starred                             bool
-	Used                                int64
-}
 type searchRecordPanel struct {
 	revision     uint64
 	inputSession uint64
@@ -29,34 +19,16 @@ type searchRecordPanel struct {
 	filter       string
 }
 
-func cloneSearchQuery(q gitread.Query) gitread.Query {
-	q.Tips = slices.Clone(q.Tips)
-	q.Exact = slices.Clone(q.Exact)
-	q.Filters = slices.Clone(q.Filters)
-	q.Skip = 0
-	q.Limit = 0
-	return q
-}
-func searchRecordID(v searchRecord) string {
-	v.ID = ""
-	v.Starred = false
-	v.Used = 0
-	v.Scope = ""
-	v.Query = cloneSearchQuery(v.Query)
-	data, _ := json.Marshal(v)
-	sum := sha256.Sum256(data)
-	return hex.EncodeToString(sum[:12])
-}
 func recordKey(r *gitread.Repo) string {
 	if r.Common != "" {
 		return r.Identity()
 	}
 	return r.Location()
 }
-func makeSearchRecord(s *session, p *page, q gitread.Query, code bool) searchRecord {
-	v := searchRecord{Worktree: p.repo.Path, Query: cloneSearchQuery(q), Mode: "history", FileHistory: p.kind == pagekind.File}
+func makeSearchRecord(s *session, p *page, q gitread.Query, code bool) search.Record {
+	v := search.Record{Worktree: p.repo.Path, Query: q.Whole(), Mode: search.ModeHistory, FileHistory: p.kind == pagekind.File}
 	if code {
-		v.Mode = "code"
+		v.Mode = search.ModeCode
 		v.Revision = p.sourceRev
 		v.Query = gitread.Query{Kind: "版本代码", Text: q.Text, Regexp: q.Regexp}
 		v.Scope = gitread.Short(v.Revision)
@@ -84,73 +56,28 @@ func makeSearchRecord(s *session, p *page, q gitread.Query, code bool) searchRec
 		}
 
 	}
-	v.ID = searchRecordID(v)
-	return v
+	return v.Identified()
 }
-func (a *App) rememberSearch(r *gitread.Repo, v searchRecord) {
-	if strings.TrimSpace(v.Query.Text) == "" {
+func (a *App) rememberSearch(r *gitread.Repo, v search.Record) {
+	if !v.Worth() {
 		return
 	}
 	if a.prefs.Searches == nil {
-		a.prefs.Searches = map[string][]searchRecord{}
-	}
-	v.Query = cloneSearchQuery(v.Query)
-	key := recordKey(r)
-	v.ID = searchRecordID(v)
-	v.Used = time.Now().Unix()
-	old := a.prefs.Searches[key]
-	out := []searchRecord{v}
-	for _, item := range old {
-		if item.ID == v.ID {
-			out[0].Starred = item.Starred
-			continue
-		}
-		out = append(out, item)
-	}
-	recent := 0
-	kept := out[:0]
-	for _, item := range out {
-		if !item.Starred {
-			recent++
-			if recent > 30 {
-				continue
-			}
-		}
-		kept = append(kept, item)
-	}
-	a.prefs.Searches[key] = kept
-	a.save()
-}
-func (a *App) changeSearchRecord(r *gitread.Repo, id string, action string) {
-	if a.prefs.Searches == nil {
-		return
+		a.prefs.Searches = map[string][]search.Record{}
 	}
 	key := recordKey(r)
-	items := slices.Clone(a.prefs.Searches[key])
-	out := items[:0]
-	for _, item := range items {
-		if item.ID == id {
-			if action == "delete" {
-				continue
-			}
-			if action == "star" {
-				item.Starred = !item.Starred
-			}
-		}
-		out = append(out, item)
-	}
-	a.prefs.Searches[key] = out
+	a.prefs.Searches[key] = search.Remember(a.prefs.Searches[key], v, time.Now())
 	a.save()
 }
-func prepareRecordedSearch(r *gitread.Repo, v searchRecord) *page {
+func prepareRecordedSearch(r *gitread.Repo, v search.Record) *page {
 	kind := pagekind.Revision
-	if v.Mode == "code" {
+	if v.Code() {
 		kind = pagekind.Search
 	} else if v.FileHistory {
 		kind = pagekind.File
 	}
 	p := newPage(r, v.Query.Kind+" · "+v.Query.SearchLabel(), kind)
-	p.query = cloneSearchQuery(v.Query)
+	p.query = v.Query.Whole()
 	p.draft, p.follow = p.draft.Show(p.query), p.query.Follow
 	p.pageState = p.withRevision(v.Revision)
 	if v.FileHistory {
@@ -159,14 +86,14 @@ func prepareRecordedSearch(r *gitread.Repo, v searchRecord) *page {
 	p.recordSearch = true
 	return p
 }
-func (a *App) replaySearch(s *session, source *page, v searchRecord) {
+func (a *App) replaySearch(s *session, source *page, v search.Record) {
 
 	start := func(r *gitread.Repo) {
 		p := prepareRecordedSearch(r, v)
 		if !a.addPage(s, p) {
 			return
 		}
-		if v.Mode == "code" {
+		if v.Code() {
 			a.search(p)
 		} else {
 			a.history(s, p, false)
@@ -192,21 +119,4 @@ func (a *App) replaySearch(s *session, source *page, v searchRecord) {
 			}
 		}, nil
 	})
-}
-func recordScope(v searchRecord, locale string) string {
-	t := localeText([]string{locale})
-	scope := v.Scope
-	if len(v.Query.Exact) > 0 {
-		scope = fmt.Sprintf(t("%d 条提交选集"), len(v.Query.Exact))
-	}
-	if v.Query.Path != "" {
-		scope += " · " + v.Query.Path
-	}
-	if v.Query.Since != "" || v.Query.Until != "" {
-		scope += " · " + v.Query.Since + "…" + v.Query.Until
-	}
-	if len(v.Query.Filters) > 0 {
-		scope += fmt.Sprintf(t(" · %d 个路径/时间条件"), len(v.Query.Filters))
-	}
-	return scope
 }

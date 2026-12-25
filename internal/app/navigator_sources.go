@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"xggit/internal/bookmark"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 	"xggit/internal/preferences"
@@ -178,7 +179,7 @@ func (a *App) collectNavigatorSources(mode navigatorCommitScope) ([]navCandidate
 			}
 			add(navCandidate{Kind: "commit", Title: a.short(co.OID) + " " + co.Subject(), Detail: context + " · " + co.OID + " · " + co.Author, Target: co.OID, Owner: s})
 		}
-		bookmarks := func(xs []Bookmark, star bool) {
+		bookmarks := func(xs []bookmark.Bookmark, star bool) {
 			for i, b := range xs {
 				v := navCandidate{Kind: b.Kind, Title: b.Label, Detail: context + " · " + b.Target + " · " + b.Path, Target: b.Target, Path: b.Path, Owner: s, Star: star, Recent: !star, Rank: 400 - i}
 				if star {
@@ -294,7 +295,7 @@ func (a *App) collectNavigatorSources(mode navigatorCommitScope) ([]navCandidate
 
 func (a *App) savedNavigatorCommits(s *session) map[string]bool {
 	wanted := map[string]bool{}
-	for _, bookmarks := range [][]Bookmark{a.prefs.Stars[s.repo.Identity()], a.prefs.Recent[s.repo.Identity()]} {
+	for _, bookmarks := range [][]bookmark.Bookmark{a.prefs.Stars[s.repo.Identity()], a.prefs.Recent[s.repo.Identity()]} {
 		for _, bookmark := range bookmarks {
 			if bookmark.Kind == "commit" {
 				wanted[bookmark.Target] = true

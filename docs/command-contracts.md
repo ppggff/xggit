@@ -110,8 +110,8 @@
 | editor.configure | read-lifecycle | resolved-target | none | base | settings | reading |
 | execution.configure | feature:execution.configure | foreground | none | shared-profile | catalog | catalog |
 | execution.remove | feature:execution.remove | foreground | none | shared-profile | catalog | catalog |
-| favorite.move | repository-preferences | resolved-target | none | base | repository-preferences | preferences |
-| favorite.set | repository-preferences | resolved-target | favorite | base | repository-preferences | preferences |
+| favorite.move | feature:favorite.move | resolved-target | none | base | repository-preferences | preferences |
+| favorite.set | feature:favorite.set | resolved-target | favorite | base | repository-preferences | preferences |
 | file.blame | read-lifecycle | explicit-or-foreground | none | base | workspace | repository |
 | file.history | read-lifecycle | explicit-or-foreground | none | base | workspace | repository |
 | file.history.configure | read-lifecycle | explicit-or-foreground | none | reading-presentation | file-reading | reading |
@@ -201,13 +201,13 @@
 | search.input | read-lifecycle | resolved-target | none | reading-presentation | history | reading |
 | search.navigate | read-lifecycle | resolved-target | none | result-selection | history | selection |
 | search.open | read-lifecycle | explicit-or-foreground | none | result-selection | workspace | repository |
-| search.record.manage | repository-preferences | resolved-target | none | base | repository-preferences | preferences |
+| search.record.manage | feature:search.record.manage | resolved-target | none | base | repository-preferences | preferences |
 | search.replay | read-lifecycle | explicit-or-foreground | none | base | workspace | repository |
 | search.select | read-lifecycle | resolved-target | none | result-selection | history | selection |
 | settings.apply | execution-configuration | foreground | none | execution-configuration | execution-configuration | execution-configuration |
 | settings.edit | feature:settings.edit | resolved-target | none | base | settings-draft | auxiliary |
 | settings.open | auxiliary | resolved-target | none | settings-open | settings-draft | auxiliary |
-| sidebar.configure | repository-preferences | resolved-target | none | base | repository-preferences | preferences |
+| sidebar.configure | feature:sidebar.configure | resolved-target | none | base | repository-preferences | preferences |
 | sidebar.navigate | sidebar | foreground | none | workspace-modal | workspace | repository |
 | stash.open | read-lifecycle | explicit-or-foreground | none | base | workspace | repository |
 | submodule.open | read-lifecycle | explicit-or-foreground | none | base | workspace | repository |

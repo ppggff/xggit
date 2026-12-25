@@ -1,14 +1,16 @@
 package app
 
 import (
-	"github.com/egoist/mygo/ui"
 	"reflect"
 	"testing"
+	"xggit/internal/bookmark"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/navigationcommand"
 	"xggit/internal/navigationui"
 	"xggit/internal/navigationview"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestNavigationReportsRejectReplacedOriginalOwnersAndScenes(t *testing.T) {
@@ -102,7 +104,7 @@ func TestNavigationFrozenMenuCannotRetargetLaterReferenceOrPage(t *testing.T) {
 			case "refs":
 				s.refs[0].OID = "replacement-oid"
 			case "favorites":
-				a.prefs.Stars[s.repo.Identity()] = []Bookmark{{Kind: "branch", Target: "different"}}
+				a.prefs.Stars[s.repo.Identity()] = []bookmark.Bookmark{{Kind: "branch", Target: "different"}}
 			case "query":
 				p.query.Text = "new applied query"
 			case "executor":

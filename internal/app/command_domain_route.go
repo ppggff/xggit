@@ -85,7 +85,11 @@ type featureCommand struct {
 }
 
 func (c featureCommand) command() commandDefinition {
-	return commandDefinition{handler: featureHandler(c.ID), contract: contract(c.Availability, c.State, c.Result), admission: c.Admission, undo: undoNone, async: c.Async, UICommandSpec: UICommandSpec{ID: c.ID, Title: c.Title, Parameters: c.Parameters}, repository: c.Needs != feature.NeedsNothing, page: c.Needs == feature.NeedsPage, action: c.Action}
+	undo := undoNone
+	if c.Undo != "" {
+		undo = commandUndo(c.Undo)
+	}
+	return commandDefinition{handler: featureHandler(c.ID), contract: contract(c.Availability, c.State, c.Result), admission: c.Admission, undo: undo, async: c.Async, UICommandSpec: UICommandSpec{ID: c.ID, Title: c.Title, Parameters: c.Parameters}, repository: c.Needs != feature.NeedsNothing, page: c.Needs == feature.NeedsPage, action: c.Action}
 }
 
 func featureHandler(id string) commandHandler { return commandHandler("feature:" + id) }
@@ -118,6 +122,9 @@ func bindFeature[H feature.Host](f feature.Feature[H], host func(availabilityCon
 			if a.closing {
 				return nil, fmt.Errorf("应用正在关闭")
 			}
+			if d.Uncovered && a.workspaceModalOpen() {
+				return nil, fmt.Errorf("请先关闭当前面板")
+			}
 			target, err := a.commandTarget(d.Needs != feature.NeedsNothing && !d.FrontOnly, args)
 			if err != nil {
 				return nil, err
@@ -142,6 +149,9 @@ func bindFeature[H feature.Host](f feature.Feature[H], host func(availabilityCon
 				}
 				return prepareFeatureIntent(h, saving, invocation), nil
 			case v.Intent != nil:
+				if named, ok := v.Intent.(feature.Described); ok {
+					invocation.action = named.Action()
+				}
 				return prepareFeatureIntent(h, v.Intent, invocation), nil
 			}
 			return nil, fmt.Errorf("missing formal target: %s", req.ID)

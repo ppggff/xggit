@@ -145,7 +145,7 @@ func (a *App) projectCommandPanel(c *ui.Context, f *commandFrame, values *comman
 		v.CommandLabel = t(d.Title) + " · " + p.id
 		v.Disabled = a.commandFormDisabled(d)
 		for _, param := range d.Parameters {
-			if !auxiliaryFormField(p.id, param.Name) || !clipboardFormField(p.id, param.Name, p.values) || !repositoryPreferenceFormField(p.id, param.Name, p.values) || !a.readingPresentationFormField(p.id, param.Name) || !catalogWriteFormField(p.id, param.Name, p.values) {
+			if !auxiliaryFormField(p.id, param.Name) || !clipboardFormField(p.id, param.Name, p.values) || !preferenceFormField(p.id, param.Name, p.values) || !a.readingPresentationFormField(p.id, param.Name) || !catalogWriteFormField(p.id, param.Name, p.values) {
 				continue
 			}
 			if p.id == "history.fold" && !historyFoldFormField(p.values["mode"], param.Name) || p.id == "history.scope" && !referenceScopeFormField(p.values["mode"], param.Name) || p.id == "search.select" && !resultSelectionFormField(p.values["mode"], param.Name) || p.id == "history.select" && !historySelectionFormField(p.values["mode"], param.Name) {

@@ -12,6 +12,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
+	"xggit/internal/feature/search"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
 
@@ -201,9 +202,9 @@ func TestPageCreationPageOwnedFileAndRecordedOtherWorktree(t *testing.T) {
 		t.Fatal("workspace did not use explicit source worktree")
 	}
 	a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id}))))
-	record := searchRecord{Worktree: r.Path, Mode: "history", Query: gitread.Query{Tips: []string{r.Head}, Text: "First", Kind: "提交信息"}}
-	record.ID = searchRecordID(record)
-	a.prefs.Searches[recordKey(s.repo)] = []searchRecord{record}
+	record := search.Record{Worktree: r.Path, Mode: "history", Query: gitread.Query{Tips: []string{r.Head}, Text: "First", Kind: "提交信息"}}
+	record.ID = record.Identified().ID
+	a.prefs.Searches[recordKey(s.repo)] = []search.Record{record}
 	result := readRun(t, a, wait, "search.replay", cmdexec.Args{Target: record.ID})
 	if result.Target.Owner.RepoIdentity != "" || s.current().repo.Path != r.Path || len(s.current().commits) == 0 {
 		t.Fatal("cross-worktree replay lost destination", result)

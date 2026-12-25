@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"xggit/internal/feature/search"
 	"xggit/internal/operation"
 	"xggit/internal/pagekind"
 	"xggit/internal/searchread"
@@ -248,8 +249,8 @@ func TestRecentCompareSearchLatePublicationAndCancellation(t *testing.T) {
 					s.pages.Append(newPage(s.repo, "other", "compare"))
 					a.invokeCommand("page.activate", "test", cmdexec.Args{Page: s.pages.At(1).id})
 				case "replay-search":
-					record := searchRecord{Mode: "code", Worktree: filepath.Join(t.TempDir(), "missing-worktree"), Revision: s.repo.Head, Query: gitread.Query{Text: "later"}}
-					record.ID = searchRecordID(record)
+					record := search.Record{Mode: "code", Worktree: filepath.Join(t.TempDir(), "missing-worktree"), Revision: s.repo.Head, Query: gitread.Query{Text: "later"}}
+					record.ID = record.Identified().ID
 					a.prefs.Searches[recordKey(s.repo)] = append(a.prefs.Searches[recordKey(s.repo)], record)
 					replay := a.ExecuteUICommand(a.pageExportRequest("search.replay", cmdexec.Args{Target: record.ID}))
 					if replay.Status != "accepted" {

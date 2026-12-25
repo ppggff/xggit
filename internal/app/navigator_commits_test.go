@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"xggit/internal/bookmark"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 )
@@ -33,8 +34,8 @@ func TestNavigatorCompactCommitsMatchFullCandidates(t *testing.T) {
 	rows[10].Message = "Later duplicate"
 	s.current().commits = rows
 	key := s.repo.Identity()
-	a.prefs.Stars[key] = []Bookmark{{Kind: "commit", Target: rows[0].OID, Label: "saved"}}
-	a.prefs.Recent[key] = []Bookmark{{Kind: "commit", Target: rows[0].OID}, {Kind: "commit", Target: rows[1].OID}}
+	a.prefs.Stars[key] = []bookmark.Bookmark{{Kind: "commit", Target: rows[0].OID, Label: "saved"}}
+	a.prefs.Recent[key] = []bookmark.Bookmark{{Kind: "commit", Target: rows[0].OID}, {Kind: "commit", Target: rows[1].OID}}
 	a.prefs.NavigatorRecent = []navVisit{
 		{Common: key, Worktree: s.repo.Path, Kind: "commit", Target: rows[2].OID, Label: "visit"},
 		{Common: key, Worktree: "/another", Kind: "commit", Target: rows[3].OID},

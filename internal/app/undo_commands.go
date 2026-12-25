@@ -6,8 +6,10 @@ import (
 	"maps"
 	"slices"
 
+	"xggit/internal/bookmark"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/favorites"
 	"xggit/internal/gitread"
 	"xggit/internal/operation"
 	"xggit/internal/sessionstate"
@@ -301,7 +303,7 @@ func (a *App) applyUndoReplay(e *cmdexec.Execution) error {
 			return err
 		}
 		xs := slices.Clone(a.prefs.Stars[s.repo.Identity()])
-		i, present := bookmarkIndex(xs, c.bookmark), c.wasStarred
+		i, present := bookmark.Index(xs, c.bookmark), c.wasStarred
 		if v.redo {
 			present = !present
 		}
@@ -316,8 +318,8 @@ func (a *App) applyUndoReplay(e *cmdexec.Execution) error {
 		if err := a.persistUndoFavorite(e, stored); err != nil {
 			return err
 		}
-		favoriteFact.Set(&after, favoriteValue(xs, c.bookmark))
-		undoFact.In(after).StateKey = favoriteFact.In(after).Key
+		favorites.FavoriteFact.Set(&after, favorites.Describe(xs, c.bookmark))
+		undoFact.In(after).StateKey = favorites.FavoriteFact.In(after).Key
 		swap = func() { a.prefs.Stars = stored.Stars }
 	case "close-page":
 		next := a.workspaceTabs(s)

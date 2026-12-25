@@ -1,6 +1,9 @@
 package app
 
-import "xggit/internal/cmdkernel"
+import (
+	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/favorites"
+)
 
 // Scalar association and actual stack transition only; the inverse remains in
 // savedUndo and is never reconstructed from this public target.
@@ -30,8 +33,8 @@ func (a *App) undoBusinessTarget(s *session, c undoCommand) cmdkernel.Target {
 	v := cmdkernel.Target{Facts: cmdkernel.Facts{undoFact.Of(&undoSummary{Kind: c.kind, Repository: s.repo.Identity(), PayloadKey: undoPayloadKey(c)})}}
 	switch c.kind {
 	case "favorite":
-		favoriteFact.Set(&v, favoriteValue(a.prefs.Stars[s.repo.Identity()], c.bookmark))
-		undoFact.In(v).StateKey = favoriteFact.In(v).Key
+		favorites.FavoriteFact.Set(&v, favorites.Describe(a.prefs.Stars[s.repo.Identity()], c.bookmark))
+		undoFact.In(v).StateKey = favorites.FavoriteFact.In(v).Key
 	case "scope":
 		p := findUndoPage(s, c.pageID)
 		if p == nil {

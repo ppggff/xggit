@@ -2,6 +2,7 @@ package app
 
 import (
 	"sort"
+	"xggit/internal/feature/sidebar"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 	"xggit/internal/stdwidgets"
@@ -17,7 +18,7 @@ type savedSession struct {
 	Temporary                           string
 	Trail                               savedTrail
 	Undo, Redo                          []savedUndo
-	GroupSort                           map[string]sidebarOrder
+	GroupSort                           map[string]sidebar.Order
 	Collapsed                           map[string]bool
 	Pages                               []savedPage
 	WorkPages                           []savedPage
@@ -126,7 +127,7 @@ func (a *App) restoreSession(s *session, snapshots ...savedSession) {
 		if s.current().sidebar.Mode() == "" && saved.RefsOnly {
 			s.current().sidebar = s.current().sidebar.WithMode("仅引用")
 		}
-		s.current().sidebar = s.current().sidebar.WithMode(sidebarMode(s))
+		s.current().sidebar = s.current().sidebar.WithMode(s.current().sidebar.Scope())
 		s.current().sidebar = s.current().sidebar.WithCollapsed(saved.Collapsed)
 		if saved.Included != nil {
 			s.current().included = saved.Included
@@ -141,7 +142,7 @@ func (a *App) restoreSession(s *session, snapshots ...savedSession) {
 		p.draft = p.draft.WithText(saved.Text).WithKind(saved.Kind)
 		p.query.Text, p.query.Kind, p.query.Regexp = shownHistorySearch(p)
 		p.query.Path, p.query.Since, p.query.Until = saved.QueryPath, saved.Since, saved.Until
-		s.current().sidebar = s.current().sidebar.WithFilter(saved.SideFilter).WithSort(normalizedSidebarSort(saved.SideSort))
+		s.current().sidebar = s.current().sidebar.WithFilter(saved.SideFilter).WithSort(sidebar.KnownSort(saved.SideSort))
 		s.current().sidebar = s.current().sidebar.WithCursor(saved.SideCursorKey)
 		if len(saved.Pages) > 0 {
 			pages := make([]*page, len(saved.Pages))

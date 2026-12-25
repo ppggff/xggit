@@ -5,8 +5,10 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"xggit/internal/bookmark"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/sidebar"
 	"xggit/internal/navigationview"
 	"xggit/internal/pathlabel"
 	"xggit/internal/typeface"
@@ -83,7 +85,7 @@ func (a *App) sidebarProjection(c *ui.Context, owner *session) navigationFrame {
 	if !f.page.dynamicReferences() {
 		scopeLabel = localize(c.Locale(), "本页：") + scope
 	}
-	v := navigationview.Sidebar{NoRowHover: a.prefs.NoListHover("sidebar"), Scene: f.scene, Token: f.token, RepositoryLabel: filepath.Base(f.page.repo.Path) + " · " + refLabel(f.page.repo.Branch), RepositoryTip: f.page.repo.Path + "\n" + f.page.repo.Head, Filter: owner.current().sidebar.Filter(), FilterKey: pageFocusKey(owner.current(), "sidebar"), Sort: sidebarBaseOrder(f.page.sidebar.Sort()), FoldersFirst: sidebarFoldersFirst(f.page.sidebar.Sort()), Mode: map[string]string{"全部": "all", "仅引用": "references", "选定引用": "selected", "隐藏的": "hidden"}[sidebarMode(owner)], ScopeLabel: scopeLabel, ScopeTip: scope + "\n" + explanation, Cursor: -1, AllClosed: sidebarAllCollapsed(rows, view), Reading: navigationview.Reading{Position: owner.current().sidePosition, Version: owner.current().sideReadingVersion}}
+	v := navigationview.Sidebar{NoRowHover: a.prefs.NoListHover("sidebar"), Scene: f.scene, Token: f.token, RepositoryLabel: filepath.Base(f.page.repo.Path) + " · " + refLabel(f.page.repo.Branch), RepositoryTip: f.page.repo.Path + "\n" + f.page.repo.Head, Filter: owner.current().sidebar.Filter(), FilterKey: pageFocusKey(owner.current(), "sidebar"), Sort: f.page.sidebar.BaseOrder(), FoldersFirst: f.page.sidebar.FoldersFirst(), Mode: map[string]string{"全部": "all", "仅引用": "references", "选定引用": "selected", "隐藏的": "hidden"}[owner.current().sidebar.Scope()], ScopeLabel: scopeLabel, ScopeTip: scope + "\n" + explanation, Cursor: -1, AllClosed: sidebarAllCollapsed(rows, view), Reading: navigationview.Reading{Position: owner.current().sidePosition, Version: owner.current().sideReadingVersion}}
 	v.Font, v.FontSize = typeface.Of(a.prefs.Typefaces, "sidebar", "", 0)
 	v.FilterLifetime = a.textLifetime(v.FilterKey)
 	v.RevealSerial, v.RevealIndex = owner.current().sideRevealSerial, owner.current().sideRevealIndex
@@ -93,13 +95,13 @@ func (a *App) sidebarProjection(c *ui.Context, owner *session) navigationFrame {
 		}
 	}
 	for _, sort := range []string{"名称", "最近提交"} {
-		v.Sorts = append(v.Sorts, navigationview.Choice{ID: sidebarOrderID(sort), Label: localize(c.Locale(), sort)})
+		v.Sorts = append(v.Sorts, navigationview.Choice{ID: sidebar.OrderID(sort), Label: localize(c.Locale(), sort)})
 	}
 	for _, mode := range []struct{ id, label string }{{"all", "全部"}, {"references", "仅引用"}, {"selected", "选定引用"}, {"hidden", "隐藏的"}} {
 		v.Modes = append(v.Modes, navigationview.Choice{ID: mode.id, Label: localize(c.Locale(), mode.label)})
 	}
 	v.Empty = localize(c.Locale(), "当前条件没有匹配的条目")
-	if sidebarMode(owner) == "隐藏的" {
+	if owner.current().sidebar.Scope() == "隐藏的" {
 		v.Empty = localize(c.Locale(), "没有手动隐藏的引用")
 	}
 	// The keyboard follows the first matching key. As in the original
@@ -123,9 +125,9 @@ func (a *App) sidebarProjection(c *ui.Context, owner *session) navigationFrame {
 		return f
 	}
 	bookmarks := a.prefs.Stars[owner.repo.Identity()]
-	favorites := make(map[bookmarkKey]bool, len(bookmarks))
+	favorites := make(map[bookmark.Key]bool, len(bookmarks))
 	for _, bookmark := range bookmarks {
-		favorites[bookmarkIdentity(bookmark)] = true
+		favorites[bookmark.Key()] = true
 	}
 	v.Rows = slices.Grow(v.Rows, len(rows))
 	for i, row := range rows {
@@ -146,7 +148,7 @@ func (a *App) sidebarProjection(c *ui.Context, owner *session) navigationFrame {
 		}
 		if row.Header {
 			if order, ok := owner.current().sidebar.Order(row.Target); ok {
-				value.CustomOrder = slices.Contains(groupOrders(row.Target), order.Order)
+				value.CustomOrder = slices.Contains(sidebar.Choices(row.Target), order.Order)
 			}
 		}
 		value.ContextMarker = sidebarContextMarker(owner, row)
@@ -163,7 +165,7 @@ func (a *App) sidebarProjection(c *ui.Context, owner *session) navigationFrame {
 				value.Markers[navigationview.SidebarVisibility] = navigationview.SidebarMarker{Text: "eye-off", Label: localize(c.Locale(), "已隐藏")}
 			}
 		}
-		if favorites[bookmarkKey{row.Kind, row.Target, row.Path}] {
+		if favorites[bookmark.Key{Kind: row.Kind, Target: row.Target, Path: row.Path}] {
 			value.Markers[navigationview.SidebarFavorite] = navigationview.SidebarMarker{Text: "★", Label: localize(c.Locale(), "已收藏")}
 		}
 		v.Rows = append(v.Rows, value)

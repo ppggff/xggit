@@ -22,7 +22,7 @@ func prepareIdentitySearch(s *session, source *page, co gitread.Commit, kind str
 	if newTab {
 		p = newPage(source.repo, kind+" · "+name, pagekind.Revision)
 		scope := source.appliedHistoryRange()
-		p.query = cloneSearchQuery(scope.query)
+		p.query = scope.query.Whole()
 		p.referenceMode = scope.mode
 		p.included, p.hidden = cloneFlags(scope.included), cloneFlags(scope.hidden)
 		if !hasHistory(source) {
