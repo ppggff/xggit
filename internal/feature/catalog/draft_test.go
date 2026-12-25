@@ -380,7 +380,7 @@ func TestAnotherSourceOfAnEntryIsShown(t *testing.T) {
 		"a draft, not on screen": {"b-main", true, false, "b-main", 0, false},
 	} {
 		h := newHost(t)
-		h.engine.State.content = content{Window: open(c.selected)}
+		h.engine.State.content = content{window: open(c.selected)}
 		d := Draft{Name: "typed"}
 		if c.drafted {
 			h.engine.State.content = h.engine.State.withDraft("a-main", d)

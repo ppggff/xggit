@@ -54,7 +54,7 @@ func (c *Engine) RowsToken(run string) string {
 
 // Describe fills in what the window shows in every section.
 func (c *Engine) Describe(v *connectionview.Values, run string) {
-	w := c.State.Window
+	w := c.State.window
 	v.Scene = fmt.Sprintf("%s:%s:catalog:%d", run, c.storeKey(run), c.State.session)
 	v.Open, v.Section, v.Query, v.Mode = w.Open, w.Section, w.Query, w.Mode
 	v.Order = c.Snapshot().Sort
@@ -74,12 +74,12 @@ func (c *Engine) DraftToken(run, key string) string {
 
 // Current reports whether the window is still the one that was drawn.
 func (c *Engine) Current(session uint64, store *repocatalog.Store, reading uint64) bool {
-	return c.State.Open && c.State.session == session && c.store == store && c.State.reading.Version == reading
+	return c.State.window.Open && c.State.session == session && c.store == store && c.State.reading.Version == reading
 }
 
 // Editor adds the editor of a source and lists the repositories.
 func (c *Engine) Editor(b *connectionform.Builder, v *connectionview.Values, run string, in WindowInput) Drawing {
-	w, catalog, t := c.State.Window, c.Snapshot(), b.T
+	w, catalog, t := c.State.window, c.Snapshot(), b.T
 	key, d := c.Draft(w.Selected)
 	v.Target, v.DraftToken = key, feature.DraftToken(run, "catalog", key, d)
 	v.Selected = w.Selected

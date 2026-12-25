@@ -10,7 +10,7 @@ type Showing struct {
 	epoch uint64
 }
 
-func (c *Engine) Showing() Showing { return Showing{c.State.Open, c.State.epoch} }
+func (c *Engine) Showing() Showing { return Showing{c.State.window.Open, c.State.epoch} }
 
 // Untouched reports whether an open window has not changed since.
 func (c *Engine) Untouched(s Showing) bool { return s.open && c.Showing() == s }
@@ -26,7 +26,7 @@ type submission struct {
 // submitting watches the draft of a source while a command saves the source.
 // The command uses the draft up if it is on screen and is what the command saves.
 func (c *Engine) submitting(source string, saves *Draft) submission {
-	w := c.State.Window
+	w := c.State.window
 	s := submission{source: source, key: c.draftKey(source), fromWindow: w.Open}
 	if d, ok := c.State.drafts[source]; ok && saves != nil {
 		s.owned = w.ShowsRepositories() && c.source(w.Selected) == source && d.same(*saves)
@@ -42,7 +42,7 @@ func (c *Engine) draftKey(source string) string {
 		Section, Selected string
 		Exists            bool
 		Draft             Draft
-	}{c.State.Open, c.State.Section, c.State.Selected, exists, d})
+	}{c.State.window.Open, c.State.window.Section, c.State.window.Selected, exists, d})
 }
 
 func (s submission) unchanged(c *Engine) bool { return c.draftKey(s.source) == s.key }
@@ -77,7 +77,7 @@ func (c *Engine) afterSave(s submission, source string) Settled {
 	if s.source != NewEntry {
 		return c.settled(next)
 	}
-	next.Selected = source
+	next.window.Selected = source
 	return c.settled(next, renameDraft(NewEntry, source))
 }
 
@@ -92,12 +92,12 @@ func (c *Engine) afterMove(s submission, entry, source string) Settled {
 	switch {
 	case s.owned:
 		next = next.withoutDraft(s.source)
-		next.Selected = source
+		next.window.Selected = source
 		if _, taken := next.drafts[source]; source != s.source && !taken {
 			return c.settled(next, renameDraft(s.source, source))
 		}
-	case !drafted && (next.Selected == "" || next.Selected == s.source || next.Selected == entry):
-		next.Selected = source
+	case !drafted && (next.window.Selected == "" || next.window.Selected == s.source || next.window.Selected == entry):
+		next.window.Selected = source
 	}
 	return c.settled(next)
 }
@@ -107,7 +107,7 @@ func (v Settled) Effects() []cmdkernel.Effect { return v.effects }
 // Save puts the result into a workspace that is saved before it is installed,
 // and returns the inputs that change their names.
 func (v Settled) Save(w *SavedWindow) []Rename {
-	w.Window, w.Drafts = v.next.Window, pointers(v.next.drafts)
+	w.Window, w.Drafts = v.next.window, pointers(v.next.drafts)
 	return v.renames
 }
 

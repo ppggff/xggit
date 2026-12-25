@@ -112,7 +112,7 @@ func editing[D any](c *Engine, panel, kind, was, now string, before, after D, in
 	}
 	b, n := cmdkernel.Key(drafted{was, before}), cmdkernel.Key(drafted{now, after})
 	at := func(key string) cmdkernel.Target {
-		return target(feature.PanelSummary{Panel: panel, Selected: now, Visible: c.State.Open, Key: key})
+		return target(feature.PanelSummary{Panel: panel, Selected: now, Visible: c.State.window.Open, Key: key})
 	}
 	return &Edit{kind: kind, before: at(b), after: at(n), install: install, changes: b != n}
 }
@@ -137,7 +137,7 @@ func prepareDraft(h Host, args EditDraft) (feature.Intent[Host], error) {
 	}
 	c, key := h.Catalog(), args.Repository
 	if key == "" {
-		key = c.State.Selected
+		key = c.State.window.Selected
 	}
 	if key != "" && key != NewEntry {
 		if _, _, _, err := c.store.Snapshot().Lookup(key); err != nil {
@@ -165,9 +165,9 @@ func Fill(h Host, name, token string, fields Fields) (*Edit, error) {
 		}
 	}
 	fields.into(&next)
-	return editing(c, "catalog", "catalog.draft.applied", c.State.Selected, key, before, next, func(v content) (content, []Rename) {
+	return editing(c, "catalog", "catalog.draft.applied", c.State.window.Selected, key, before, next, func(v content) (content, []Rename) {
 		v, renames := v.adopted(name, key)
-		v.Selected = key
+		v.window.Selected = key
 		return v.withDraft(key, next), renames
 	}), nil
 }
@@ -205,8 +205,8 @@ func prepareProfileDraft(h Host, args EditProfile) (feature.Intent[Host], error)
 	if args.Adapter != nil && !slices.Contains([]string{"", "local", "ssh-native", "ssh-helper"}, next.Adapter) {
 		return nil, fmt.Errorf("执行策略无效")
 	}
-	return editing(c, "profile", "profile.draft.applied", c.State.ProfileSelected, key, before, next, func(v content) (content, []Rename) {
-		v.ProfileSelected = key
+	return editing(c, "profile", "profile.draft.applied", c.State.window.ProfileSelected, key, before, next, func(v content) (content, []Rename) {
+		v.window.ProfileSelected = key
 		return v.withProfile(key, next), nil
 	}), nil
 }

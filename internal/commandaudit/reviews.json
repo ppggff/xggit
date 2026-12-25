@@ -20753,8 +20753,8 @@
     },
     "internal/feature/catalog/edit.go:Fill": {
       "kind": "execution",
-      "digest": "7ea8d21f083e4f85ff2dd8889d0e751a5df026053d65b4612fd5e059fd3703a8",
-      "reason": "Prepares the edit for catalog.draft and for a chosen folder. It refuses an outdated token before it computes anything. Uses the two helpers that the source commands share; the result is the same."
+      "digest": "d7f131124b0f7a2dadbf0d6c102ceebf536da0b3e4fc64e4322331f9ec6bd8e7",
+      "reason": "Prepares the edit for catalog.draft and for a chosen folder. It refuses an outdated token before it computes anything. Uses the two helpers that the source commands share; the result is the same. It reaches the window through a private field now, so the application cannot write one of the window's values; what is read and changed is the same."
     },
     "internal/feature/catalog/edit.go:adapterOf": {
       "kind": "execution",
@@ -20773,8 +20773,8 @@
     },
     "internal/feature/catalog/edit.go:editing": {
       "kind": "execution",
-      "digest": "de19d4952fa1e9b9951004527ce42cf791ddaeba891d29a568fc73d4f525218c",
-      "reason": "Builds the edit and compares the selected draft before and after."
+      "digest": "88a85dba5f84e24276a5c4e2c8350e493a069b35734a32c7e7889b1fc26cc900",
+      "reason": "Builds the edit and compares the selected draft before and after. It reaches the window through a private field now, so the application cannot write one of the window's values; what is read and changed is the same."
     },
     "internal/feature/catalog/edit.go:fill": {
       "kind": "execution",
@@ -20783,13 +20783,13 @@
     },
     "internal/feature/catalog/edit.go:prepareDraft": {
       "kind": "execution",
-      "digest": "2eca4791554528d84309071342bbe540a1fa0353f181b1a9de5ba8787587c628",
-      "reason": "Checks that the entry exists and prepares the edit; it writes nothing."
+      "digest": "22b0eea6d02c793ac6a1b23cb797df5afb5af53752670c58927a147b987e7bcb",
+      "reason": "Checks that the entry exists and prepares the edit; it writes nothing. It reaches the window through a private field now, so the application cannot write one of the window's values; what is read and changed is the same."
     },
     "internal/feature/catalog/edit.go:prepareProfileDraft": {
       "kind": "execution",
-      "digest": "649fca92a1de6d79eb0132eb7329ce9df8562302620c8bb7b8c9b5aa224e87a0",
-      "reason": "Checks the profile, the backend and the adapter and prepares the edit; it writes nothing."
+      "digest": "242e833bd907af99b4e71410566e680386091e7f70d8217b28419824194895e1",
+      "reason": "Checks the profile, the backend and the adapter and prepares the edit; it writes nothing. It reaches the window through a private field now, so the application cannot write one of the window's values; what is read and changed is the same."
     },
     "internal/feature/catalog/engine.go:*Engine.Available": {
       "kind": "execution",
@@ -20813,8 +20813,8 @@
     },
     "internal/feature/catalog/engine.go:*Engine.EditingKey": {
       "kind": "execution",
-      "digest": "57ce408dcb422ac3bf11fb420729dee05920981645fa8ba5b0cdb5a788d98be0",
-      "reason": "Computes the key of what a command about a profile goes by."
+      "digest": "9e40b6d28fe170458d03b377105a5bc6e038feacad175ea5b7a662a5ae25f362",
+      "reason": "Computes the key of what a command about a profile goes by. It reaches the window through a private field now, so the application cannot write one of the window's values; what is read and changed is the same."
     },
     "internal/feature/catalog/engine.go:*Engine.Failed": {
       "kind": "execution",
@@ -20868,8 +20868,8 @@
     },
     "internal/feature/catalog/engine.go:*Engine.Restore": {
       "kind": "execution",
-      "digest": "0dd817c73bc49bb81c00a6b0f272f0e8f85b56f55035c86a5d4e43862373cd16",
-      "reason": "Installs a saved window, stops work of the window that it replaces, and gives the selected draft the name of its source. It repeats no command. Passes the renames on in any case; without any the host has nothing to do."
+      "digest": "4cc66bd75780053f4307354cdfb8524d2d2dbfdf83a6b709b1659c763d1628ea",
+      "reason": "Installs a saved window, stops work of the window that it replaces, and gives the selected draft the name of its source. It repeats no command. Passes the renames on in any case; without any the host has nothing to do. It reaches the window through a private field now, so the application cannot write one of the window's values; what is read and changed is the same."
     },
     "internal/feature/catalog/engine.go:*Engine.Saved": {
       "kind": "execution",
@@ -20878,13 +20878,13 @@
     },
     "internal/feature/catalog/engine.go:*Engine.Settle": {
       "kind": "execution",
-      "digest": "68e42e491849e12034827ca25b3386a3bab6c0b7b2a1f268a39dd1c9d07255fc",
-      "reason": "Plans what the window comes to after a profile was saved or removed. The caller installs it in its commit."
+      "digest": "d6c8126a6ab16bc6855ac8c2949b5e450d34fffb8ca7aa08713fb1bd8eb93d74",
+      "reason": "Plans what the window comes to after a profile was saved or removed. The caller installs it in its commit. It reaches the window through a private field now, so the application cannot write one of the window's values; what is read and changed is the same."
     },
     "internal/feature/catalog/engine.go:*Engine.ShowsProfile": {
       "kind": "execution",
-      "digest": "f45efb001a50f49dd66588e8a73845410e1993791a72ca055cb7a65b0f8e04f3",
-      "reason": "Reads whether the window shows a profile."
+      "digest": "f6b89f1a0b0de3e1f8fa12a8979aa0c356a275026e14b8b85b1b2042237fe6bf",
+      "reason": "Reads whether the window shows a profile. It reaches the window through a private field now, so the application cannot write one of the window's values; what is read and changed is the same."
     },
     "internal/feature/catalog/engine.go:*Engine.Slot": {
       "kind": "execution",
@@ -20933,8 +20933,8 @@
     },
     "internal/feature/catalog/engine.go:*Engine.key": {
       "kind": "execution",
-      "digest": "90d707f543df48f3fface5d9e0a57d615f82646bd93231bfaca3800d0f3a594d",
-      "reason": "Computes the key of all that a command of the window goes by."
+      "digest": "0c0fbeee2fc755f45c3dc233d603cdb71ccf2d8302236080184871306c174bec",
+      "reason": "Computes the key of all that a command of the window goes by. It reaches the window through a private field now, so the application cannot write one of the window's values; what is read and changed is the same."
     },
     "internal/feature/catalog/engine.go:*Engine.source": {
       "kind": "execution",
@@ -21008,8 +21008,8 @@
     },
     "internal/feature/catalog/state.go:State.Lifetime": {
       "kind": "execution",
-      "digest": "ef0b43e1582aa97b81f857c048f0e67ae56bbc65d40c2d42fd452049844d51d4",
-      "reason": "Computes the name of one editing of an input."
+      "digest": "40399130016be992f334e18f5f1bc1928669283ec549fd7b188f7b245c197394",
+      "reason": "Computes the name of one editing of an input. It reaches the window through a private field now, so the application cannot write one of the window's values; what is read and changed is the same."
     },
     "internal/feature/catalog/state.go:State.Path": {
       "kind": "execution",
@@ -21023,8 +21023,8 @@
     },
     "internal/feature/catalog/state.go:State.Save": {
       "kind": "execution",
-      "digest": "aa6c94a4e7385548cec8cab15bad2f01793332579522e40c621e0acfc49bbdfa",
-      "reason": "Computes the saved form, with the fields of older versions."
+      "digest": "cc5540936eabf8e8664a537dd70c3f84630d77e88dfcd4d26a58b3d5a410f7c0",
+      "reason": "Computes the saved form, with the fields of older versions. It reaches the window through a private field now, so the application cannot write one of the window's values; what is read and changed is the same."
     },
     "internal/feature/catalog/state.go:State.Session": {
       "kind": "execution",
@@ -21033,8 +21033,8 @@
     },
     "internal/feature/catalog/state.go:State.Shown": {
       "kind": "execution",
-      "digest": "4a0dd09c42c262d7153023abd8c24012ebc6852cafdfbdd35147e6e9bf47e588",
-      "reason": "Reads what the window shows."
+      "digest": "08dbacb3033d7ad7aa05444a8a04000fab2a8b1470c253f45ea3163490b49a4f",
+      "reason": "Reads what the window shows. It reaches the window through a private field now, so the application cannot write one of the window's values; what is read and changed is the same."
     },
     "internal/feature/catalog/state.go:State.Summary": {
       "kind": "execution",
@@ -21053,13 +21053,13 @@
     },
     "internal/feature/catalog/state.go:State.restored": {
       "kind": "execution",
-      "digest": "b259b8d5fcedfebc0ec43d86f5f4f35845a7e9a9f6ccab449ad4107c60b4eea5",
-      "reason": "Returns a new state from its saved form; the counts go on, so that nothing drawn before belongs to it."
+      "digest": "d874762f8239e11539dfed28d870290943acd7b272a8b44d75ed3d739fe74b76",
+      "reason": "Returns a new state from its saved form; the counts go on, so that nothing drawn before belongs to it. It reaches the window through a private field now, so the application cannot write one of the window's values; what is read and changed is the same."
     },
     "internal/feature/catalog/state.go:State.showing": {
       "kind": "execution",
-      "digest": "ccebe0264e9efc418b9e11537579383c259cb56c6b877fe341fed06186e3055b",
-      "reason": "Returns a copy with other content, and starts the inputs again when they are about something else."
+      "digest": "f4f704648db31e21125a53759c170d12fde5b841292262f6dbbebc9ce590482c",
+      "reason": "Returns a copy with other content, and starts the inputs again when they are about something else. It reaches the window through a private field now, so the application cannot write one of the window's values; what is read and changed is the same."
     },
     "internal/feature/catalog/state.go:Window.Profile": {
       "kind": "execution",
@@ -21078,8 +21078,8 @@
     },
     "internal/feature/catalog/state.go:content.summary": {
       "kind": "execution",
-      "digest": "71b0c14af7c90a18b2c39fc40fcd96f6de95c4abe7dfc4dd145d89b62db434a5",
-      "reason": "Computes the summary; drafts enter it only as a count and a key."
+      "digest": "b23a5bb8f68d390fa432e6a69c143021f58c72cb4c347204f1f8efcdd41265a4",
+      "reason": "Computes the summary; drafts enter it only as a count and a key. It reaches the window through a private field now, so the application cannot write one of the window's values; what is read and changed is the same."
     },
     "internal/feature/catalog/state.go:content.withDraft": {
       "kind": "execution",
@@ -21123,8 +21123,8 @@
     },
     "internal/feature/catalog/submission.go:*Engine.Showing": {
       "kind": "execution",
-      "digest": "180ace4e6d519da606a5414103c6aaba53a29ff6fddd2f974e9844048e7ae896",
-      "reason": "Remembers the window by its count of changes."
+      "digest": "34a1d979daee8f5ddcb3f23c3000c17b27ce65627b44594e90edac76b96f745e",
+      "reason": "Remembers the window by its count of changes. It reaches the window through a private field now, so the application cannot write one of the window's values; what is read and changed is the same."
     },
     "internal/feature/catalog/submission.go:*Engine.Untouched": {
       "kind": "execution",
@@ -21133,8 +21133,8 @@
     },
     "internal/feature/catalog/submission.go:*Engine.draftKey": {
       "kind": "execution",
-      "digest": "5b0eb000913504c265ceff3e52a71f3f57896c9407e7fe83297dd4f0acad07ad",
-      "reason": "Computes the key of the window and one draft."
+      "digest": "94a9c9a32ec0d0cdadb313ebb361807c7632a8bbe25b724a0d99c794ef5f076b",
+      "reason": "Computes the key of the window and one draft. It reaches the window through a private field now, so the application cannot write one of the window's values; what is read and changed is the same."
     },
     "internal/feature/catalog/submission.go:*Engine.settled": {
       "kind": "execution",
@@ -21153,8 +21153,8 @@
     },
     "internal/feature/catalog/submission.go:Settled.Save": {
       "kind": "execution",
-      "digest": "6c624c3a1f16fcac55f4b66b0b9262aa9d90dece8b1bcd40c0bc53c1edfd2ba2",
-      "reason": "Writes the plan into a workspace that is saved before it is installed."
+      "digest": "c77846cf4dcae364a1864b8eb61a2d447c82d4889954090b1a047ddd4e945473",
+      "reason": "Writes the plan into a workspace that is saved before it is installed. It reaches the window through a private field now, so the application cannot write one of the window's values; what is read and changed is the same."
     },
     "internal/feature/catalog/submission.go:Settled.install": {
       "kind": "execution",
@@ -21178,13 +21178,13 @@
     },
     "internal/feature/catalog/view.go:*Engine.Current": {
       "kind": "execution",
-      "digest": "909426816f1ab0633c4a0ee3bfc01237a4629f46963e62ca6e19c975b42f072a",
-      "reason": "Reads whether the window is still the one that was drawn."
+      "digest": "94cec5f837da30417c70bb7d0ce3d2d8bdd9190f623f450312a5b2a40e01dbd4",
+      "reason": "Reads whether the window is still the one that was drawn. It reaches the window through a private field now, so the application cannot write one of the window's values; what is read and changed is the same."
     },
     "internal/feature/catalog/view.go:*Engine.Describe": {
       "kind": "execution",
-      "digest": "e2d66fd54115325638db222d727e05bd7cef0fc8e9e6c35236c8164f2adf9e65",
-      "reason": "Fills in the values that every section shows; it reads only."
+      "digest": "27505a33ba4a1636ba823c31fbbb2d4fd37d7defb615ee6091297ec072636299",
+      "reason": "Fills in the values that every section shows; it reads only. It reaches the window through a private field now, so the application cannot write one of the window's values; what is read and changed is the same."
     },
     "internal/feature/catalog/view.go:*Engine.DraftToken": {
       "kind": "execution",
@@ -21193,8 +21193,8 @@
     },
     "internal/feature/catalog/view.go:*Engine.Editor": {
       "kind": "execution",
-      "digest": "7f60df9c81e7a2bca7e3b816cc55ac7f665e909eb2ed53990b95d8cc96c13e91",
-      "reason": "Draws the editor and the list; it reads only. Calls the comparison by its new name."
+      "digest": "f034b137336dce4fdb91e3130f26f703518131308ae8cdd8458411e1be929230",
+      "reason": "Draws the editor and the list; it reads only. Calls the comparison by its new name. It reaches the window through a private field now, so the application cannot write one of the window's values; what is read and changed is the same."
     },
     "internal/feature/catalog/view.go:*Engine.RowsToken": {
       "kind": "execution",
@@ -21233,8 +21233,8 @@
     },
     "internal/feature/catalog/window.go:*Change.Apply": {
       "kind": "execution",
-      "digest": "3b01bc4dd32e8a17c37f893bed69ffe59e8552fb9470078809c59774041731c8",
-      "reason": "Checks that the window is the one that was prepared for, saves the order first, and commits the change with its effects. Only then does it stop the work of the window and close other panels."
+      "digest": "56f451500cbce3a51051e270e1bacb4cfc38d223f12dc1ae54f5ad5fdc6d5794",
+      "reason": "Checks that the window is the one that was prepared for, saves the order first, and commits the change with its effects. Only then does it stop the work of the window and close other panels. It reaches the window through a private field now, so the application cannot write one of the window's values; what is read and changed is the same."
     },
     "internal/feature/catalog/window.go:*Change.Install": {
       "kind": "execution",
@@ -21278,18 +21278,18 @@
     },
     "internal/feature/catalog/window.go:*Engine.selecting": {
       "kind": "execution",
-      "digest": "7d863d0ce0314a00284d4f4ae7af635169c23f5bd84acfbb1113f7ddf1cf0e70",
-      "reason": "Computes the content that shows a source, with a draft for it."
+      "digest": "69608bce4a01f878627793c1f8f5375eee2b79977af3a656439cd06e7d3bca70",
+      "reason": "Computes the content that shows a source, with a draft for it. It reaches the window through a private field now, so the application cannot write one of the window's values; what is read and changed is the same."
     },
     "internal/feature/catalog/window.go:*Engine.showingProfile": {
       "kind": "execution",
-      "digest": "ea2d2a4360280e6064283969c3627a74d1f7dc6fb1b1a5d36bc7c30486b13834",
-      "reason": "Computes the content with a draft for the shown profile."
+      "digest": "94cd8086a290b66b73112e9f13e9205b5b55a08b5937ebd5d4b617108586063c",
+      "reason": "Computes the content with a draft for the shown profile. It reaches the window through a private field now, so the application cannot write one of the window's values; what is read and changed is the same."
     },
     "internal/feature/catalog/window.go:Close": {
       "kind": "execution",
-      "digest": "4bb7f2cc081dad3e878d06132d3589424282b0b0b732b3cbed99143bbc8784c8",
-      "reason": "Prepares closing the window for the commands that do so; the drafts stay."
+      "digest": "47d83792615ec78f2cc1f1b6281992aec6fc18fbf4ce705bc212a9f1c5d8b131",
+      "reason": "Prepares closing the window for the commands that do so; the drafts stay. It reaches the window through a private field now, so the application cannot write one of the window's values; what is read and changed is the same."
     },
     "internal/feature/catalog/window.go:admitted": {
       "kind": "execution",
@@ -21308,28 +21308,28 @@
     },
     "internal/feature/catalog/window.go:prepareFilter": {
       "kind": "execution",
-      "digest": "027825b630749e37f8efeaf0a1a79d0a86fc946c8116d6133f99a21edded293c",
-      "reason": "Checks the mode and the order and prepares the change; the order is saved when it is applied."
+      "digest": "3844598ce350c114717e079ce506269d2ac8b40ad68e564202c67afe9450350a",
+      "reason": "Checks the mode and the order and prepares the change; the order is saved when it is applied. It reaches the window through a private field now, so the application cannot write one of the window's values; what is read and changed is the same."
     },
     "internal/feature/catalog/window.go:prepareOpen": {
       "kind": "execution",
-      "digest": "dff27e84454fa82d60c99265601bf285ff347723772176434e69007946f45a47",
-      "reason": "Prepares opening or closing; it writes nothing. Leaves out a default that choosing a source sets itself."
+      "digest": "8c9413301423e906f9e52863917f54c32bbfceb0dc87f5a344472ea6b1db8dc4",
+      "reason": "Prepares opening or closing; it writes nothing. Leaves out a default that choosing a source sets itself. It reaches the window through a private field now, so the application cannot write one of the window's values; what is read and changed is the same."
     },
     "internal/feature/catalog/window.go:prepareSection": {
       "kind": "execution",
-      "digest": "7b7f1e67caa95c6efaef2e6e9d88aef931eab279bb6daae283ecaf4d3a12f076",
-      "reason": "Checks the section and prepares the change."
+      "digest": "6a63a70ffb8bfa20d9f77945144b54dedf547ee80c24431e44eef896274b47a1",
+      "reason": "Checks the section and prepares the change. It reaches the window through a private field now, so the application cannot write one of the window's values; what is read and changed is the same."
     },
     "internal/feature/catalog/window.go:prepareSelect": {
       "kind": "execution",
-      "digest": "5d7cd1b61833d3aa62f7adb0a21ac2403cb3eddee9b657b973af7879854c7732",
-      "reason": "Checks the entry and prepares the change."
+      "digest": "ac369b897d01f80dba0bf9f6e129860e4f83ea0e1a3588e52763e0da1421c27e",
+      "reason": "Checks the entry and prepares the change. It reaches the window through a private field now, so the application cannot write one of the window's values; what is read and changed is the same."
     },
     "internal/feature/catalog/window.go:prepareSelectProfile": {
       "kind": "execution",
-      "digest": "ff952547e5f14d2a55c6cfbf5b35e519ebaab039c84d1004e5e91daddfad60db",
-      "reason": "Checks the profile and prepares the change."
+      "digest": "aacbbdafb32427e4298f6e4e7e7a1918690e8152883d3fa3f419fdae3a5699db",
+      "reason": "Checks the profile and prepares the change. It reaches the window through a private field now, so the application cannot write one of the window's values; what is read and changed is the same."
     },
     "internal/feature/catalog/window.go:taskTarget": {
       "kind": "execution",
@@ -21338,8 +21338,8 @@
     },
     "internal/feature/catalog/window.go:windowUnavailable": {
       "kind": "execution",
-      "digest": "674cf0f6019421896af9ff5142ccf58e06e1380d09f11a54f263e2e7e38526f1",
-      "reason": "Computes why a command of the window cannot run, with the reasons that the application gave."
+      "digest": "e9f35de323ab245ccffacbaf3974fe7d41236463234b203b8c03627960c3e149",
+      "reason": "Computes why a command of the window cannot run, with the reasons that the application gave. It reaches the window through a private field now, so the application cannot write one of the window's values; what is read and changed is the same."
     },
     "internal/feature/draft.go:DraftToken": {
       "kind": "execution",
@@ -21628,8 +21628,8 @@
     },
     "internal/feature/catalog/saving.go:*Engine.listed": {
       "kind": "execution",
-      "digest": "f40e80029f25dd28cefe066362d5135f14a3801958dfa28d7cc8e6e728a10620",
-      "reason": "Lists the entries that the window shows, for a move among them."
+      "digest": "4237770c6e0acc6de1b5b874e4780857295583f86984d7c310cd0ff650f6566a",
+      "reason": "Lists the entries that the window shows, for a move among them. It reaches the window through a private field now, so the application cannot write one of the window's values; what is read and changed is the same."
     },
     "internal/feature/catalog/saving.go:*Saving.Command": {
       "kind": "execution",
@@ -21698,13 +21698,13 @@
     },
     "internal/feature/catalog/submission.go:*Engine.afterMove": {
       "kind": "execution",
-      "digest": "ce8719e5dd8367beb3c33da39d1e8b2457ba9c93fd4010f0a179ef2b18966860",
-      "reason": "Belongs to the package now that its own rules use it; the same function."
+      "digest": "90ffe41701f1c2fa482f29a6969dd32ac23469b21e26ad887080181abdb15587",
+      "reason": "Belongs to the package now that its own rules use it; the same function. It reaches the window through a private field now, so the application cannot write one of the window's values; what is read and changed is the same."
     },
     "internal/feature/catalog/submission.go:*Engine.afterSave": {
       "kind": "execution",
-      "digest": "48e2b25befb66bb4f84b8763a17d443d5377fc95991dbc5155fecf3d75a61a5e",
-      "reason": "Belongs to the package now that its own rules use it; the same function."
+      "digest": "3bad11445f1dc3a160c318c75fb99beb33236a687b4fc1acfb46982ea19e3e0c",
+      "reason": "Belongs to the package now that its own rules use it; the same function. It reaches the window through a private field now, so the application cannot write one of the window's values; what is read and changed is the same."
     },
     "internal/feature/catalog/submission.go:*Engine.holds": {
       "kind": "execution",
@@ -21713,8 +21713,8 @@
     },
     "internal/feature/catalog/submission.go:*Engine.submitting": {
       "kind": "execution",
-      "digest": "a933e47480425cc357ee0694bd886b70c38e239dda14f3c0ef1777671e3b8834",
-      "reason": "Belongs to the package now that its own rules use it; the same function."
+      "digest": "5fcc21f306f22f2ec6dfeffb54e8828fab3730a9433f88e192d8ae62232d0318",
+      "reason": "Belongs to the package now that its own rules use it; the same function. It reaches the window through a private field now, so the application cannot write one of the window's values; what is read and changed is the same."
     },
     "internal/feature/catalog/submission.go:submission.unchanged": {
       "kind": "execution",

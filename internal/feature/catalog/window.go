@@ -57,7 +57,7 @@ func windowUnavailable(h Host, id string) string {
 	c := h.Catalog()
 	switch id {
 	case OpenCommand:
-		if !c.State.Open && h.Covered() {
+		if !c.State.window.Open && h.Covered() {
 			return errCovered.Error()
 		}
 		return ""
@@ -112,8 +112,8 @@ func prepareOpen(h Host, args Open) (feature.Intent[Host], error) {
 	}
 	c := h.Catalog()
 	next := c.State.content
-	next.Open = true
-	next, renames := c.selecting(next, next.Selected)
+	next.window.Open = true
+	next, renames := c.selecting(next, next.window.Selected)
 	v := c.prepared(h, c.showingProfile(next), renames...)
 	v.opens = true
 	return v, nil
@@ -126,7 +126,7 @@ func Close(h Host, token string) (*Change, error) {
 		return nil, err
 	}
 	next := c.State.content
-	next.Open = false
+	next.window.Open = false
 	v := c.prepared(h, next)
 	v.stops = c.Stoppable()
 	return v, nil
@@ -147,13 +147,13 @@ func prepareFilter(h Host, args Filter) (feature.Intent[Host], error) {
 	}
 	next := c.State.content
 	if args.Query != nil {
-		next.Query = *args.Query
+		next.window.Query = *args.Query
 	}
 	if args.Mode != "" {
 		if !slices.Contains([]string{"normal", "archived", "all", "favorites"}, args.Mode) {
 			return nil, fmt.Errorf("未知仓库范围")
 		}
-		next.Mode = args.Mode
+		next.window.Mode = args.Mode
 	}
 	v := c.prepared(h, next)
 	if args.Sort == "" {
@@ -187,7 +187,7 @@ func prepareSelect(h Host, args Select) (feature.Intent[Host], error) {
 		if args.Mode != Repositories {
 			return nil, fmt.Errorf("选择仓库时管理区域无效")
 		}
-		next.Section = args.Mode
+		next.window.Section = args.Mode
 	}
 	next, renames := c.selecting(next, args.Repository)
 	return c.prepared(h, next, renames...), nil
@@ -202,7 +202,7 @@ func prepareSection(h Host, args ShowSection) (feature.Intent[Host], error) {
 	}
 	c := h.Catalog()
 	next := c.State.content
-	next.Section = args.Mode
+	next.window.Section = args.Mode
 	return c.prepared(h, c.showingProfile(next)), nil
 }
 
@@ -215,7 +215,7 @@ func prepareSelectProfile(h Host, args SelectProfile) (feature.Intent[Host], err
 		return nil, err
 	}
 	next, key := c.State.content, connectionform.Key(args.Kind, args.Target)
-	next.ProfileSelected = key
+	next.window.ProfileSelected = key
 	return c.prepared(h, next.withProfile(key, c.Profile(args.Kind, args.Target))), nil
 }
 
@@ -239,16 +239,16 @@ func knownProfile(c repocatalog.Catalog, kind, target string) error {
 func (c *Engine) selecting(next content, key string) (content, []Rename) {
 	source, d := c.Draft(key)
 	next, renames := next.adopted(key, source)
-	next.Selected = source
+	next.window.Selected = source
 	return next.withDraft(source, d.begun(c.Snapshot(), source)), renames
 }
 
 // showingProfile starts the draft of the profile that the section shows.
 func (c *Engine) showingProfile(next content) content {
-	if next.Section != Connections && next.Section != Executions {
+	if next.window.Section != Connections && next.window.Section != Executions {
 		return next
 	}
-	kind, target := next.Profile()
+	kind, target := next.window.Profile()
 	return next.withProfile(connectionform.Key(kind, target), c.Profile(kind, target))
 }
 
@@ -298,9 +298,9 @@ func (v *Change) Apply(h Host, e *cmdexec.Execution) error {
 		now.FocusRequested = front
 		kind := "catalog.panel.changed"
 		switch {
-		case v.after.Open && !v.before.Open:
+		case v.after.window.Open && !v.before.window.Open:
 			kind = "panel.opened"
-		case v.before.Open && !v.after.Open:
+		case v.before.window.Open && !v.after.window.Open:
 			kind = "panel.closed"
 		}
 		effects = append(effects, cmdkernel.Effect{Kind: kind, Before: target(v.was), After: target(now)})

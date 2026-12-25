@@ -51,18 +51,18 @@ func (w Window) Profile() (kind, target string) {
 // content is the window with its drafts. Drafts of a repository are kept by
 // source; older files may also name an entry or a location.
 type content struct {
-	Window
+	window   Window
 	drafts   map[string]Draft
 	profiles map[string]connectionform.Draft
 	epoch    uint64 // counts the changes
 }
 
 func (v content) summary() feature.PanelSummary {
-	return feature.PanelSummary{Panel: "catalog", Visible: v.Open, Category: v.Section, Selected: v.Selected, ProfileSelected: v.ProfileSelected, Mode: v.Mode, Session: v.epoch, Count: len(v.drafts) + len(v.profiles), Key: cmdkernel.Key(struct {
+	return feature.PanelSummary{Panel: "catalog", Visible: v.window.Open, Category: v.window.Section, Selected: v.window.Selected, ProfileSelected: v.window.ProfileSelected, Mode: v.window.Mode, Session: v.epoch, Count: len(v.drafts) + len(v.profiles), Key: cmdkernel.Key(struct {
 		State    Window
 		Drafts   map[string]Draft
 		Profiles map[string]connectionform.Draft
-	}{v.Window, v.drafts, v.profiles})}
+	}{v.window, v.drafts, v.profiles})}
 }
 
 // withDraft keeps a draft under its source.
@@ -152,7 +152,7 @@ type SavedWindow struct {
 var saved = feature.NewPart("AppSavedPanels", func(v SavedCatalog) State { return State{}.restored(v) })
 
 func (s State) Save() SavedCatalog {
-	return SavedCatalog{PathInput: s.path, Catalog: SavedWindow{Window: s.Window, ProfileDrafts: pointers(s.profiles), Drafts: pointers(s.drafts), Position: s.reading.Position, ScrollX: s.reading.X, ScrollY: s.reading.Y}}
+	return SavedCatalog{PathInput: s.path, Catalog: SavedWindow{Window: s.window, ProfileDrafts: pointers(s.profiles), Drafts: pointers(s.drafts), Position: s.reading.Position, ScrollX: s.reading.X, ScrollY: s.reading.Y}}
 }
 
 func pointers[T any](in map[string]T) map[string]*T {
@@ -179,14 +179,14 @@ func values[T any](in map[string]*T) map[string]T {
 // restored is a new state of the window, so nothing drawn before belongs to it.
 func (s State) restored(v SavedCatalog) State {
 	return State{
-		content: content{Window: v.Catalog.Window, drafts: values(v.Catalog.Drafts), profiles: values(v.Catalog.ProfileDrafts), epoch: s.epoch + 1},
+		content: content{window: v.Catalog.Window, drafts: values(v.Catalog.Drafts), profiles: values(v.Catalog.ProfileDrafts), epoch: s.epoch + 1},
 		reading: connectionview.Reading{Position: v.Catalog.Position, X: v.Catalog.ScrollX, Y: v.Catalog.ScrollY, Version: s.reading.Version + 1},
 		path:    v.PathInput,
 		session: s.session + 1,
 	}
 }
 
-func (s State) Shown() Window                 { return s.Window }
+func (s State) Shown() Window                 { return s.window }
 func (s State) Path() string                  { return s.path }
 func (s State) Session() uint64               { return s.session }
 func (s State) Summary() feature.PanelSummary { return s.summary() }
@@ -199,7 +199,7 @@ func (s State) WithPath(path string) State {
 // showing puts other content into the window. The inputs start again when they
 // are about something else.
 func (s State) showing(v content) State {
-	was, now := s.Window, v.Window
+	was, now := s.window, v.window
 	if was.Open != now.Open || was.Selected != now.Selected || was.ProfileSelected != now.ProfileSelected || was.Section != now.Section {
 		s.session++
 	}
@@ -209,7 +209,7 @@ func (s State) showing(v content) State {
 
 // Lifetime tells one editing of an input from the next.
 func (s State) Lifetime(run string) string {
-	return fmt.Sprintf("%s:catalog:%d:%s", run, s.session, s.Section)
+	return fmt.Sprintf("%s:catalog:%d:%s", run, s.session, s.window.Section)
 }
 
 // KeepReading keeps where the list has been scrolled to, unless it was reported

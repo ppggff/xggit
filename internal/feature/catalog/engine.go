@@ -167,7 +167,7 @@ func (c *Engine) key(run string) string {
 		Drafts          map[string]Draft
 		Profiles        map[string]connectionform.Draft
 		Revision, Epoch uint64
-	}{run, v.Window, v.drafts, v.profiles, revision, v.epoch})
+	}{run, v.window, v.drafts, v.profiles, revision, v.epoch})
 }
 
 // Token identifies what the window shows and what the catalog holds.
@@ -221,9 +221,9 @@ func (c *Engine) Restore(h Host, v SavedCatalog) {
 		c.job.Stop()
 	}
 	next, catalog := c.State.restored(v), c.Snapshot()
-	selected := c.source(next.Selected)
-	content, renames := next.adopted(next.Selected, selected)
-	content.Selected = selected
+	selected := c.source(next.window.Selected)
+	content, renames := next.adopted(next.window.Selected, selected)
+	content.window.Selected = selected
 	for key, d := range content.drafts {
 		content.drafts[key] = d.begun(catalog, key)
 	}
@@ -265,9 +265,9 @@ type Settlement struct {
 func (c *Engine) Settle(v Settlement) ([]cmdkernel.Effect, func()) {
 	key, next := connectionform.Key(v.Kind, v.Target), c.State.content
 	if v.Saved != "" {
-		next.ProfileSelected = connectionform.Key(v.Kind, v.Saved)
-	} else if next.ProfileSelected == key {
-		next.ProfileSelected = connectionform.Key(v.Kind, connectionform.NewProfile)
+		next.window.ProfileSelected = connectionform.Key(v.Kind, v.Saved)
+	} else if next.window.ProfileSelected == key {
+		next.window.ProfileSelected = connectionform.Key(v.Kind, connectionform.NewProfile)
 	}
 	next.profiles = without(next.profiles, key)
 	if !v.Owned {
@@ -285,7 +285,7 @@ func target(v feature.PanelSummary) cmdkernel.Target {
 // profile. The search, the order, the list and other drafts do not matter to a
 // command about that profile.
 func (c *Engine) EditingKey(kind, target string) string {
-	w := c.State.Window
+	w := c.State.window
 	d, exists := c.State.profiles[connectionform.Key(kind, target)]
 	return cmdkernel.Key(struct {
 		Open              bool
@@ -297,7 +297,7 @@ func (c *Engine) EditingKey(kind, target string) string {
 
 // ShowsProfile reports whether the window shows one profile.
 func (c *Engine) ShowsProfile(kind, target string) bool {
-	w := c.State.Window
+	w := c.State.window
 	shown, id := w.Profile()
 	section := map[string]string{"connection": Connections, "execution": Executions}[kind]
 	return w.Open && w.Section == section && shown == kind && id == target

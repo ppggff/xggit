@@ -116,6 +116,8 @@ func TestCatalogSourcePublicWorktreeSwitchPreservesCanonicalPageCacheAndUndo(t *
 	other := newPage(p.repo, "secondary reading", "history")
 	s.pages.Append(other)
 	past := slices.Clone(s.undo.past)
+	openCatalogWindow(t, a)
+	setCatalog(a, func(v *catalog.SavedWindow) { v.Selected, v.Drafts = "", nil })
 	linked := filepath.Join(t.TempDir(), "formal-source-linked")
 	if out, err := exec.Command("git", "-C", p.repo.Path, "-c", "core.hooksPath=/dev/null", "worktree", "add", "--detach", linked, "HEAD").CombinedOutput(); err != nil {
 		t.Fatal(err, string(out))
@@ -126,6 +128,9 @@ func TestCatalogSourcePublicWorktreeSwitchPreservesCanonicalPageCacheAndUndo(t *
 	data := r.Data.(catalogSourceResult)
 	if r.Status != "completed" || !data.ReusedSession || !data.ReadingReady || data.Retired != 0 || a.current() != s || s.current() == p || s.repo.Path != linked || s.workPages[p.repo.Path] != p || p.draft.Text() != "old worktree unsent input" || s.pages.Len() != 2 || s.pages.At(1) != other || !reflect.DeepEqual(s.undo.past, past) || len(presentationFacts(r, "repository.worktree.applied")) != 1 {
 		t.Fatal("formal source worktree transition discarded canonical reading", r.Status, r.Error, data)
+	}
+	if facts := presentationFacts(r, "catalog.panel.changed"); len(facts) != 1 || shownCatalog(a).Selected != ref.SourceID {
+		t.Error("the receipt does not tell that the window shows the source", len(facts), shownCatalog(a).Selected)
 	}
 	r = waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", cmdexec.Args{Repository: ref.SourceID, Path: p.repo.Path})))
 	if r.Status != "completed" || s.current() != p || p.draft.Text() != "old worktree unsent input" || !reflect.DeepEqual(s.undo.past, past) {

@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -214,6 +215,23 @@ func TestCatalogWritePublicSaveFailureKeepsValidatedFactAndRawDraft(t *testing.T
 	data := r.Data.(catalogWriteResult)
 	if r.Status != "failed" || r.Error.Code != "catalog_save_failed" || !data.Validated || data.CatalogChanged || len(presentationFacts(r, "repository.validated")) != 1 || len(presentationFacts(r, "catalog.entry.configured")) != 0 || cmdkernel.Key(a.catalog.Store().Snapshot()) != before || a.current().current() != p || shownCatalog(a).Drafts[ref.SourceID].Name != d.Name {
 		t.Fatal("save failure erased actual validation or applied unpersisted state", r.Status, r.Error, data)
+	}
+}
+
+func TestCatalogWriteOfAnotherRepositoryAtThePathIsNotValidated(t *testing.T) {
+	a, p, ref, _ := catalogActivationFixture(t)
+	before := cmdkernel.Key(a.catalog.Store().Snapshot())
+	other := secondSourceRepo(t)
+	if err := os.Rename(p.repo.Path, p.repo.Path+".moved"); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command("git", "-C", other, "-c", "core.hooksPath=/dev/null", "worktree", "add", "--detach", p.repo.Path, "HEAD").CombinedOutput(); err != nil {
+		t.Fatal(err, string(out))
+	}
+	q := fileSelectionQueue(a)
+	r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("catalog.edit", cmdexec.Args{Repository: ref.SourceID, Git: "/usr/bin/git"})))
+	if r.Status != "failed" || !strings.Contains(a.catalog.Slot().Err, "仓库身份已变化") || r.Data.(catalogWriteResult).Validated || len(presentationFacts(r, "repository.validated")) != 0 || cmdkernel.Key(a.catalog.Store().Snapshot()) != before {
+		t.Fatal("another repository was taken for the saved one", r.Status, r.Error, r.Receipts)
 	}
 }
 

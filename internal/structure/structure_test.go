@@ -89,7 +89,7 @@ func TestEverySharedFieldHasAnOwner(t *testing.T) {
 		lower(t, files, fields, host)
 		return
 	}
-	for _, issue := range append(CheckFields(fields, files, host), CheckValues(host)...) {
+	for _, issue := range slices.Concat(CheckFields(fields, files, host), CheckValues(host), CheckStates(host)) {
 		t.Error(issue)
 	}
 }
@@ -273,6 +273,38 @@ func (s pageState) withPath(path string) pageState { s.Target.Path, s.Names = pa
 		}
 		if got := strings.Join(CheckValues(host), "; "); got != want {
 			t.Errorf("%s got %q, want %q", source, got, want)
+		}
+	}
+}
+
+func TestFeatureStatesHaveNoWritableFields(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, source string) {
+		t.Helper()
+		path := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(source), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("go.mod", "module xggit\n\ngo 1.27\n")
+	write("internal/app/app.go", "package app\nimport \"xggit/internal/feature/box\"\nvar State struct{ Open bool }\nvar _ box.Window\n")
+	for source, want := range map[string]string{
+		"type State struct { open bool; window Window }":                               "",
+		"type Other struct { Window }":                                                 "",
+		"type State struct { Size int }":                                               "box.State.Size can be written outside the feature",
+		"type content struct { Window; n int }; type State struct { content }":         "box.State.Open can be written outside the feature; box.State.Window can be written outside the feature",
+		"type content struct { Size int }; type State struct { *content; window int }": "box.State.Size can be written outside the feature",
+	} {
+		write("internal/feature/box/box.go", "package box\ntype Window struct { Open bool }\n"+source+"\n")
+		host, err := appsource.Load(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Join(CheckStates(host), "; "); got != want {
+			t.Errorf("%s: %q", source, got)
 		}
 	}
 }

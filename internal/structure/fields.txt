@@ -42,7 +42,7 @@ App.visibleMarkdown body runtime - 1
 App.chooseJob app runtime - 6
 App.openJob app runtime - 11
 App.catalog catalog state Panels.Catalog,Panels.PathInput 1
-App.sourceReadings repositories state SourceReadings 8
+App.sourceReadings app state SourceReadings 8
 App.automation cli runtime - 0
 App.collaboration collaboration runtime - 9
 App.collaborationInputMount collaboration runtime - 1

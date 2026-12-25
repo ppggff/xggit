@@ -580,3 +580,39 @@ func writes(info *types.Info, at ast.Expr, stack []ast.Node, ownersCode bool) bo
 	}
 	return false
 }
+
+// CheckStates finds a feature's State with a field that the application could
+// write past the feature's methods, also through a struct that it embeds.
+func CheckStates(host *appsource.Package) []string {
+	var issues []string
+	for _, p := range host.Host.Imports() {
+		if !strings.HasPrefix(p.Path(), "xggit/internal/feature/") {
+			continue
+		}
+		o, ok := p.Scope().Lookup("State").(*types.TypeName)
+		if !ok {
+			continue
+		}
+		var visit func(types.Type, string)
+		visit = func(t types.Type, at string) {
+			if ptr, ok := t.Underlying().(*types.Pointer); ok {
+				t = ptr.Elem()
+			}
+			s, ok := t.Underlying().(*types.Struct)
+			if !ok {
+				return
+			}
+			for v := range s.Fields() {
+				if v.Exported() {
+					issues = append(issues, at+"."+v.Name()+" can be written outside the feature")
+				}
+				if v.Embedded() {
+					visit(v.Type(), at)
+				}
+			}
+		}
+		visit(o.Type(), p.Name()+".State")
+	}
+	slices.Sort(issues)
+	return issues
+}

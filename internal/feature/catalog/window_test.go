@@ -86,7 +86,7 @@ func TestCommandsOfTheWindowTellWhyTheyCannotRun(t *testing.T) {
 	refused("")
 	h.covered = true
 	refused("请先关闭当前面板", "catalog.open")
-	h.engine.State.Open = true
+	h.engine.State.window.Open = true
 	refused("")
 	h.opening = true
 	refused(opening, "catalog.select", "catalog.section", "catalog.profile.select")
@@ -410,14 +410,14 @@ func TestTheWindowTellsOfItsLastCommandOnly(t *testing.T) {
 }
 
 func TestInputsStartAgainWhenTheyAreAboutSomethingElse(t *testing.T) {
-	base := content{Window: Window{Open: true, Section: Connections, Selected: "a", ProfileSelected: "p"}}
+	base := content{window: Window{Open: true, Section: Connections, Selected: "a", ProfileSelected: "p"}}
 	s := State{content: base}
 	for name, c := range map[string]struct {
 		change func(*content)
 		again  bool
 	}{
-		"open": {func(v *content) { v.Open = false }, true}, "section": {func(v *content) { v.Section = "" }, true}, "selected": {func(v *content) { v.Selected = "b" }, true}, "profile": {func(v *content) { v.ProfileSelected = "q" }, true},
-		"query": {func(v *content) { v.Query = "q" }, false}, "mode": {func(v *content) { v.Mode = "all" }, false}, "draft": {func(v *content) { *v = v.withDraft("a", Draft{}) }, false},
+		"open": {func(v *content) { v.window.Open = false }, true}, "section": {func(v *content) { v.window.Section = "" }, true}, "selected": {func(v *content) { v.window.Selected = "b" }, true}, "profile": {func(v *content) { v.window.ProfileSelected = "q" }, true},
+		"query": {func(v *content) { v.window.Query = "q" }, false}, "mode": {func(v *content) { v.window.Mode = "all" }, false}, "draft": {func(v *content) { *v = v.withDraft("a", Draft{}) }, false},
 	} {
 		next := base
 		c.change(&next)

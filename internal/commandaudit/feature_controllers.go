@@ -243,7 +243,7 @@ var controllerRules = map[string]controllerRule{
 	settingsFeature + ".State": {
 		free: []string{"Open", "Session", "Form", "LimitText", "Category", "Shows", "Lifetime", "Numbers", "Key"},
 		steps: map[string][]string{
-			"Filled":     {"app/panel_open_commands.go:*App.applyPanelOpen", "app/panel_open_commands.go:*App.resolvePanelOpen", "feature/catalog/window.go:prepareOpen"},
+			"Filled":     {"app/panel_open_commands.go:*App.applyPanelOpen", "app/panel_open_commands.go:*App.resolvePanelOpen"},
 			"WithWindow": {"app/panel_open_commands.go:*App.applyPanelOpen", "app/auxiliary_commands.go:*App.resolveAuxiliary", "app/settings_apply.go:*App.resolveSettingsApply", "app/theme_pages.go:themeSettings.Show"},
 			"WithTheme":  {"app/theme_pages.go:themeSettings.Show", "app/theme_pages.go:themeSettings.FormKey"},
 			"Rebased":    {"app/graph_spacing_commands.go:*App.resolveGraphSpacing"},

@@ -102,7 +102,7 @@ func PrepareProperties(h Host, args Properties) (*Saving, error) {
 // listed are the entries that the window lists.
 func (c *Engine) listed(catalog repocatalog.Catalog) []string {
 	var ids []string
-	for _, entry := range Entries(catalog, c.State.Query, c.State.Mode) {
+	for _, entry := range Entries(catalog, c.State.window.Query, c.State.window.Mode) {
 		ids = append(ids, entry.ID)
 	}
 	return ids

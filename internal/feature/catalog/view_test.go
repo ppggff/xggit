@@ -122,7 +122,7 @@ func TestADrawingIsOfOneState(t *testing.T) {
 	for name, change := range map[string]func(){
 		"inputs":  func() { h.run(t, "catalog.section", `{"mode":"connections"}`) },
 		"reading": func() { h.engine.State.reading.Version++ },
-		"closed":  func() { h.engine.State.Open = false },
+		"closed":  func() { h.engine.State.window.Open = false },
 		"catalog": func() { h.engine.Use(nil, nil) },
 	} {
 		h.show(SavedWindow{Window: Window{Open: true}})
