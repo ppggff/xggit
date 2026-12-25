@@ -14,16 +14,8 @@ import (
 	"xggit/internal/viewui"
 )
 
-func (p prefs) avatars() avatars.Settings {
-	return avatars.Settings{Source: p.AvatarSource, Directory: p.AvatarDirectory, Shape: p.AvatarShape}
-}
-
-func (d readingPrefs) avatars() avatars.Settings {
-	return avatars.Settings{Source: d.AvatarSource, Directory: d.AvatarDirectory, Shape: d.AvatarShape}
-}
-
 func (a *App) avatarLoader() *avatar.Loader {
-	settings := a.prefs.avatars()
+	settings := a.prefs.Avatars()
 	if a.avatars == nil {
 		if !settings.Pictures() || a.closing || a.win == nil && a.uiPost == nil {
 			return nil
@@ -47,8 +39,8 @@ func (a *App) avatarLoader() *avatar.Loader {
 
 // avatarProjection only reads finished pictures.
 func (a *App) avatarProjection(c *ui.Context, p *page) viewui.Avatars {
-	settings := a.prefs.avatars().Known()
-	v := viewui.Avatars{Colors: avatars.Colors(c.Theme(), a.historyLaneColors(c)), Show: settings.Source != avatar.None, Round: settings.Shape == avatars.Circle}
+	settings := a.prefs.Avatars().Known()
+	v := viewui.Avatars{Colors: avatars.Colors(c.Theme(), a.historyLaneColors(c)), Show: settings.Source != avatar.None, Round: settings.Shape == avatar.Circle}
 	if loader := a.avatarLoader(); loader != nil {
 		v.Images, v.Emails = loader.Images(p.avatars.Host()), p.avatars.Emails()
 	}

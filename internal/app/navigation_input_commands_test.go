@@ -231,7 +231,7 @@ func TestNavigationInputRecoveryPreservesNonBestChoiceAndDoesNotExecute(t *testi
 	b.restorePanels()
 	tt := ui.NewTester(func(c *ui.Context) { b.beginWorkspaceFrame(); b.paletteView(c) }, 900, 650)
 	tt.Frame()
-	if !b.palette || b.navigator.query != "settings" || b.navigator.category != "命令" || b.navigator.selectedID != id || b.settings || len(b.commands.executions) != 0 || b.navigatorToken() == token {
+	if !b.palette || b.navigator.query != "settings" || b.navigator.category != "命令" || b.navigator.selectedID != id || b.settings.State.Open() || len(b.commands.executions) != 0 || b.navigatorToken() == token {
 		t.Fatal("restoration lost selection or executed", b.navigator.selectedID, id, b.error)
 	}
 }
@@ -242,14 +242,14 @@ func TestCoordinatedCommandPrefillAndApplicationFactsStayWithParent(t *testing.T
 	a.selectPanelCommand("history.search")
 	r := auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
 	fs := presentationFacts(r, "panel.closed")
-	if len(fs) != 1 || feature.PanelFact.In(fs[0].After).Panel != "commands" || !a.settings || a.commands.panel.open {
+	if len(fs) != 1 || feature.PanelFact.In(fs[0].After).Panel != "commands" || !a.settings.State.Open() || a.commands.panel.open {
 		t.Fatal("coordinator bypassed shared close", r)
 	}
 	if len(a.operationStore().Snapshot()) != 1 {
 		t.Fatal("internal coordination created synthetic intent")
 	}
 	r = auxiliaryRun(t, a, "commands.open", cmdexec.Args{Target: "history.select", Fields: []cmdexec.FormField{{Name: "mode", Value: "range"}, {Name: "ranges", Value: `[{"first":"1","last":"2"}]`}}})
-	if !a.commands.panel.open || !a.settings || a.commands.panel.id != "history.select" || len(presentationFacts(r, "command.form.applied")) != 1 || len(presentationFacts(r, "panel.opened")) != 1 {
+	if !a.commands.panel.open || !a.settings.State.Open() || a.commands.panel.id != "history.select" || len(presentationFacts(r, "command.form.applied")) != 1 || len(presentationFacts(r, "panel.opened")) != 1 {
 		t.Fatal("prefill did not publish", r)
 	}
 	before := a.snapshotCommandPanel()
@@ -276,7 +276,7 @@ func TestNavigatorActivationClosesWithinOriginalCommand(t *testing.T) {
 	opened := auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
 	before := len(a.commands.order)
 	a.executeNavigator(navCandidate{Kind: "command", Command: "settings", Title: "Settings"})
-	if a.palette || a.navigator.context != nil || !a.settings || len(a.commands.order) != before+1 {
+	if a.palette || a.navigator.context != nil || !a.settings.State.Open() || len(a.commands.order) != before+1 {
 		t.Fatal("activation changed original intent", a.error, a.commands.order)
 	}
 	r, _ := a.UICommandResult(a.commands.order[before])

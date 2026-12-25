@@ -2877,7 +2877,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 24e6eec5ad02,
++    "definition": 39683cecb43c,
 +    "id": "settings.edit",
 +    "title": "编辑设置草稿",
 +    "parameters": [
@@ -4000,7 +4000,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 24e6eec5ad02,
++    "definition": 39683cecb43c,
 +    "id": "repo.ssh.dialog",
 +    "title": "打开 SSH 仓库…",
 +    "undoable": false
@@ -4182,7 +4182,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 24e6eec5ad02,
++    "definition": 39683cecb43c,
 +    "id": "repo.draft",
 +    "title": "编辑打开仓库草稿",
 +    "parameters": [
@@ -6722,7 +6722,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 9d0ac4d3e0e2,
++    "definition": 8eb57a390e46,
 +    "id": "settings.open",
 +    "title": "设置",
 +    "parameters": [

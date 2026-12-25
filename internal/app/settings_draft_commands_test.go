@@ -12,6 +12,8 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/colors"
 	"xggit/internal/feature"
+	"xggit/internal/feature/settings"
+	"xggit/internal/preferences"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -20,11 +22,11 @@ func TestSettingsEditAtomicDraftsPersistenceAndFacts(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	installSettingsViewFixture(a)
 	pref := cmdkernel.Key(a.prefs)
-	oldFont, oldSize := a.settingsDraft.Font, a.settingsDraft.FontSize
-	token := a.settingsFormState().Token
+	oldFont, oldSize := settingsForm(a).Font, settingsForm(a).FontSize
+	token := a.settings.Report(a.settingsHost()).Token
 	r := auxiliaryRun(t, a, "settings.edit", cmdexec.Args{ProjectionToken: token, Fields: []cmdexec.FormField{{Name: "font", Value: "Unsubmitted font"}, {Name: "fontSize", Value: "-"}, {Name: "autoHistoryLimit", Value: "unfinished limit"}, {Name: "wrap", Value: "true"}, {Name: "theme", Value: "accent-light"}, {Name: "logFileMiB", Value: "2"}, {Name: "logOutputKiB", Value: "256"}}})
-	if a.settingsDraft.Font != "Unsubmitted font" || a.settingsDraft.FontSize != oldSize || a.settingsNumbers()["fontSize"].Valid || a.settingsDraft.autoLimitText != "unfinished limit" || !a.settingsDraft.Wrap || a.settingsDraft.Diagnostics.OutputKiB != 256 {
-		t.Fatal("drafts not applied", a.settingsDraft, a.settingsNumbers())
+	if settingsForm(a).Font != "Unsubmitted font" || settingsForm(a).FontSize != oldSize || a.settings.State.Numbers(a.tr)["fontSize"].Valid || a.settings.State.LimitText() != "unfinished limit" || !settingsForm(a).Wrap || settingsForm(a).Diagnostics.OutputKiB != 256 {
+		t.Fatal("drafts not applied", settingsForm(a), a.settings.State.Numbers(a.tr))
 	}
 	if cmdkernel.Key(a.prefs) != pref {
 		t.Fatal("editing persisted applied settings")
@@ -40,16 +42,13 @@ func TestSettingsEditAtomicDraftsPersistenceAndFacts(t *testing.T) {
 	if strings.Contains(string(raw), "Unsubmitted font") {
 		t.Fatal("full draft retained in fact")
 	}
-	if auxiliaryOf(a.commands.executions[r.RequestID]).swap != nil {
-		t.Fatal("terminal retained draft map")
-	}
 	bad := a.ExecuteUICommand(a.pageCommandRequest("settings.apply", "{}"))
 	if bad.Status != "rejected" || a.prefs.Font != oldFont {
 		t.Fatal("incomplete draft applied", bad)
 	}
-	before := a.settingsFormState()
-	numbers := a.settingsNumbers()
-	draft := cloneReadingPrefs(a.settingsDraft)
+	before := a.settings.Report(a.settingsHost())
+	numbers := a.settings.State.Numbers(a.tr)
+	draft := settingsForm(a)
 	for _, args := range []cmdexec.Args{
 		{Fields: []cmdexec.FormField{{Name: "font", Value: "half write"}, {Name: "bogus", Value: "bad"}}},
 		{Fields: []cmdexec.FormField{{Name: "wrap", Value: "true"}, {Name: "wrap", Value: "false"}}},
@@ -59,16 +58,16 @@ func TestSettingsEditAtomicDraftsPersistenceAndFacts(t *testing.T) {
 		{ProjectionToken: token, Fields: []cmdexec.FormField{{Name: "font", Value: "old CAS"}}},
 	} {
 		r := a.ExecuteUICommand(a.pageCommandRequest("settings.edit", string(cmdexec.EncodeArgs(args))))
-		if r.Status != "rejected" || !reflect.DeepEqual(before, a.settingsFormState()) || !reflect.DeepEqual(numbers, a.settingsNumbers()) || !reflect.DeepEqual(draft, a.settingsDraft) {
+		if r.Status != "rejected" || !reflect.DeepEqual(before, a.settings.Report(a.settingsHost())) || !reflect.DeepEqual(numbers, a.settings.State.Numbers(a.tr)) || !reflect.DeepEqual(draft, settingsForm(a)) {
 			t.Fatal("rejection partially changed draft", r)
 		}
 	}
 	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "fontSize", Value: "18.4"}, {Name: "autoHistoryLimit", Value: "unlimited"}, {Name: "font", Value: "New font"}, {Name: "tabWidth", Value: "8"}, {Name: "hashLength", Value: "12"}, {Name: "logFiles", Value: "4"}}})
-	if a.settingsDraft.FontSize != 18 || a.settingsDraft.AutoHistoryLimit != -1 || a.settingsDraft.TabSize != 8 {
+	if settingsForm(a).FontSize != 18 || settingsForm(a).AutoHistoryLimit != -1 || settingsForm(a).TabSize != 8 {
 		t.Fatal("valid draft or rounding differs")
 	}
 	auxiliaryRun(t, a, "settings.apply", cmdexec.Args{})
-	if a.settings || a.prefs.Font != "New font" || a.prefs.FontSize != 18 || a.prefs.TabSize != 8 || a.prefs.AutoHistoryLimit != -1 {
+	if a.settings.State.Open() || a.prefs.Font != "New font" || a.prefs.FontSize != 18 || a.prefs.TabSize != 8 || a.prefs.AutoHistoryLimit != -1 {
 		t.Fatal("save not applied", a.prefs)
 	}
 	var saved prefs
@@ -83,7 +82,7 @@ func TestSettingsDraftRecoveryAndSessionFenceWithoutReplay(t *testing.T) {
 	installSettingsViewFixture(a)
 	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
 	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "font", Value: "pending"}, {Name: "fontSize", Value: "1e"}, {Name: "autoHistoryLimit", Value: "-"}}})
-	token := a.settingsFormState().Token
+	token := a.settings.Report(a.settingsHost()).Token
 	data, err := a.workspaceSnapshot()
 	if err != nil {
 		t.Fatal(err)
@@ -94,8 +93,8 @@ func TestSettingsDraftRecoveryAndSessionFenceWithoutReplay(t *testing.T) {
 	}
 	b := &App{prefs: a.prefs, resume: &workspaceRuntime{panels: &w.Panels}}
 	b.restorePanels()
-	if !b.settings || b.settingsDraft.Font != "pending" || b.settingsDraft.autoLimitText != "-" || b.settingsNumbers()["fontSize"].Text != "1e" || b.settingsNumbers()["fontSize"].Valid || b.settingsFormState().Token == token || len(b.commands.executions) != 0 {
-		t.Fatal("draft restore executed or lost text", b.settingsDraft, b.settingsNumbers())
+	if !b.settings.State.Open() || settingsForm(b).Font != "pending" || b.settings.State.LimitText() != "-" || b.settings.State.Numbers(b.tr)["fontSize"].Text != "1e" || b.settings.State.Numbers(b.tr)["fontSize"].Valid || b.settings.Report(b.settingsHost()).Token == token || len(b.commands.executions) != 0 {
+		t.Fatal("draft restore executed or lost text", settingsForm(b), b.settings.State.Numbers(b.tr))
 	}
 	r := b.ExecuteUICommand(b.pageCommandRequest("settings.edit", string(cmdexec.EncodeArgs(cmdexec.Args{ProjectionToken: token, Fields: []cmdexec.FormField{{Name: "font", Value: "stale"}}}))))
 	if r.Status != "rejected" {
@@ -103,8 +102,8 @@ func TestSettingsDraftRecoveryAndSessionFenceWithoutReplay(t *testing.T) {
 	}
 	auxiliaryRun(t, b, "panel.close", cmdexec.Args{Panel: "settings"})
 	auxiliaryRun(t, b, "settings.open", cmdexec.Args{})
-	defaultSize, parseErr := strconv.ParseFloat(b.settingsNumbers()["fontSize"].Text, 64)
-	if b.settingsDraft.Font != "monospace" || parseErr != nil || defaultSize != float64(b.prefs.FontSize) || !b.settingsNumbers()["fontSize"].Valid {
+	defaultSize, parseErr := strconv.ParseFloat(b.settings.State.Numbers(b.tr)["fontSize"].Text, 64)
+	if settingsForm(b).Font != "monospace" || parseErr != nil || defaultSize != float64(b.prefs.FontSize) || !b.settings.State.Numbers(b.tr)["fontSize"].Valid {
 		t.Fatal("cancel/reopen retained canceled draft")
 	}
 }
@@ -112,7 +111,7 @@ func TestSettingsDraftRecoveryAndSessionFenceWithoutReplay(t *testing.T) {
 func TestSettingsDraftNativeWidgetsKeepInvalidNumberAndIME(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	installSettingsViewFixture(a)
-	a.submitSettingsEdit("test", settingsEditRequest{Category: "reading"})
+	submitSettings(a, settings.Edit{Category: "reading"})
 	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(colors.Theme("gitweb")); a.settingsView(c) }, 900, 1000)
 	rect, ok := tt.Find("代码字体")
 	if !ok {
@@ -122,8 +121,8 @@ func TestSettingsDraftNativeWidgetsKeepInvalidNumberAndIME(t *testing.T) {
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Compose("zhong", 5)
 	tt.Type("中文字体")
-	if a.settingsDraft.Font != "中文字体" || a.prefs.Font != "monospace" {
-		t.Fatal("composition altered applied prefs", a.settingsDraft.Font, a.error)
+	if settingsForm(a).Font != "中文字体" || a.prefs.Font != "monospace" {
+		t.Fatal("composition altered applied prefs", settingsForm(a).Font, a.error)
 	}
 	rect, ok = tt.Find("字号")
 	if !ok {
@@ -132,22 +131,22 @@ func TestSettingsDraftNativeWidgetsKeepInvalidNumberAndIME(t *testing.T) {
 	tt.ClickAt(rect.X+rect.W+24, rect.Y+rect.H/2)
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Type("-")
-	if a.settingsNumbers()["fontSize"].Text != "-" || a.settingsNumbers()["fontSize"].Valid {
-		t.Fatal("incomplete number lost", a.settingsNumbers(), a.error)
+	if a.settings.State.Numbers(a.tr)["fontSize"].Text != "-" || a.settings.State.Numbers(a.tr)["fontSize"].Valid {
+		t.Fatal("incomplete number lost", a.settings.State.Numbers(a.tr), a.error)
 	}
 	tt.Type("2")
-	if a.settingsNumbers()["fontSize"].Text != "-2" {
-		t.Fatal("number focus/selection lost", a.settingsNumbers())
+	if a.settings.State.Numbers(a.tr)["fontSize"].Text != "-2" {
+		t.Fatal("number focus/selection lost", a.settings.State.Numbers(a.tr))
 	}
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Type("16")
-	if a.settingsDraft.FontSize != 16 {
-		t.Fatal("valid number not applied to draft", a.settingsNumbers(), a.settingsDraft.FontSize, a.error)
+	if settingsForm(a).FontSize != 16 {
+		t.Fatal("valid number not applied to draft", a.settings.State.Numbers(a.tr), settingsForm(a).FontSize, a.error)
 	}
 	if err := tt.Click("新页 Diff 自动换行"); err != nil {
 		t.Fatal(err)
 	}
-	if !a.settingsDraft.Wrap || a.prefs.Wrap {
+	if !settingsForm(a).Wrap || a.prefs.Wrap {
 		t.Fatal("checkbox bypassed draft")
 	}
 	for _, r := range a.operationStore().Snapshot() {
@@ -173,8 +172,8 @@ func TestDiffMarkerSettingsDraftSaveAndLegacyRestore(t *testing.T) {
 	if state.Drafts.Settings.DiffMarkerPosition != "native" || state.Layout.DiffMarkerPosition != "fixed" {
 		t.Fatal("draft affected installed markers")
 	}
-	bad := a.submitSettingsEdit("test", settingsEditRequest{Fields: []cmdexec.FormField{{Name: "diffMarkerPosition", Value: "bars"}}})
-	if bad.Status != "rejected" || a.settingsDraft.DiffMarkerPosition != "native" {
+	bad := submitSettings(a, settings.Edit{Fields: []settings.Field{{Name: "diffMarkerPosition", Value: "bars"}}})
+	if bad.Status != "rejected" || settingsForm(a).DiffMarkerPosition != "native" {
 		t.Fatal("invalid placement changed draft")
 	}
 	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
@@ -195,12 +194,12 @@ func TestDiffMarkerSettingsDraftSaveAndLegacyRestore(t *testing.T) {
 		return b
 	}
 	b := restore(a.prefs, saved.Panels)
-	if b.settingsDraft.DiffMarkerPosition != "native" || b.prefs.DiffMarkerPosition != "fixed" {
+	if settingsForm(b).DiffMarkerPosition != "native" || b.prefs.DiffMarkerPosition != "fixed" {
 		t.Fatal("restored draft lost its placement")
 	}
 	auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "settings"})
 	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
-	if a.settingsDraft.DiffMarkerPosition != "fixed" {
+	if settingsForm(a).DiffMarkerPosition != "fixed" {
 		t.Fatal("canceled placement survived reopen")
 	}
 	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "diffMarkerPosition", Value: "native"}}})
@@ -215,7 +214,7 @@ func TestDiffMarkerSettingsDraftSaveAndLegacyRestore(t *testing.T) {
 	}
 	saved.Panels.SettingsDraft.DiffMarkerPosition = ""
 	legacy := restore(restarted.prefs, saved.Panels)
-	if legacy.settingsDraft.DiffMarkerPosition != "native" {
+	if settingsForm(legacy).DiffMarkerPosition != "native" {
 		t.Fatal("old saved panel overwrote the installed preference")
 	}
 }
@@ -228,18 +227,18 @@ func TestEditorWrapSettingsApplyCancelDraftRestore(t *testing.T) {
 		auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: name, Value: value}}})
 	}
 	names := []string{"diffWrap", "sourceWrap", "blameWrap", "searchContextWrap", "markdownCodeWrap", "commandOutputWrap"}
-	values := func(p prefs) []bool {
-		return []bool{p.Wrap, sourceWrapValue(p.Wrap, p.SourceWrap), p.BlameWrap, p.SearchContextWrap, p.MarkdownCodeWrap, p.CommandOutputWrap}
+	values := func(p preferences.Values) []bool {
+		return []bool{p.Wrap, preferences.SourceWraps(p.Wrap, p.SourceWrap), p.BlameWrap, p.SearchContextWrap, p.MarkdownCodeWrap, p.CommandOutputWrap}
 	}
 	for i, name := range names {
 		edit(name, "true")
-		applied := readingSettings(a.prefs, a.settingsDraft)
+		applied := a.prefs.With(settingsForm(a))
 		want := make([]bool, len(names))
 		want[i] = true
 		if !reflect.DeepEqual(values(applied), want) {
 			t.Fatal("coupled settings", name, values(applied))
 		}
-		if !reflect.DeepEqual(values(a.prefs), make([]bool, len(names))) {
+		if !reflect.DeepEqual(values(a.prefs.Values), make([]bool, len(names))) {
 			t.Fatal("draft published early", name)
 		}
 		edit(name, "false")
@@ -250,13 +249,13 @@ func TestEditorWrapSettingsApplyCancelDraftRestore(t *testing.T) {
 		edit(name, "true")
 	}
 	want := []bool{true, false, true, true, true, true}
-	draft := decodeAppReadingPrefs(encodeAppReadingPrefs(a.settingsDraft))
-	if !reflect.DeepEqual(values(readingSettings(a.prefs, draft)), want) {
+	draft := decodeAppReadingPrefs(encodeAppReadingPrefs(a.settings.State.Form()))
+	if !reflect.DeepEqual(values(a.prefs.With(draft)), want) {
 		t.Fatal("draft restore lost settings")
 	}
 	auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "settings"})
 	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
-	if !reflect.DeepEqual(values(readingSettings(a.prefs, a.settingsDraft)), make([]bool, len(names))) {
+	if !reflect.DeepEqual(values(a.prefs.With(settingsForm(a))), make([]bool, len(names))) {
 		t.Fatal("cancel leaked draft")
 	}
 	for i, name := range names {

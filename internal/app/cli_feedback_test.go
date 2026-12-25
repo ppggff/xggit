@@ -5,9 +5,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/settings"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestCLIFeedbackSettingsAndLocalReport(t *testing.T) {
@@ -23,7 +25,7 @@ func TestCLIFeedbackSettingsAndLocalReport(t *testing.T) {
 			a.refreshTheme()
 			open := func() {
 				auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
-				a.submitSettingsEdit("test", settingsEditRequest{Category: "connection"})
+				submitSettings(a, settings.Edit{Category: "connection"})
 			}
 			open()
 			tt := ui.NewTester(func(c *ui.Context) { a.bindClipboard(c); a.managementView(c) }, 530, 590)
@@ -52,7 +54,7 @@ func TestCLIFeedbackSettingsAndLocalReport(t *testing.T) {
 			}
 			b := &App{prefs: a.prefs, resume: &workspaceRuntime{panels: &saved.Panels}}
 			b.restorePanels()
-			if b.settingsDraft.CLIFeedback == nil || !*b.settingsDraft.CLIFeedback || b.prefs.CLIFeedback || b.automation.server != nil || len(b.commands.order) != 0 {
+			if settingsForm(b).CLIFeedback == nil || !*settingsForm(b).CLIFeedback || b.prefs.CLIFeedback || b.automation.server != nil || len(b.commands.order) != 0 {
 				t.Fatal("draft replayed or lost")
 			}
 			a.resume = nil
@@ -95,7 +97,7 @@ func TestCLIFeedbackSettingsAndLocalReport(t *testing.T) {
 			if !strings.Contains(tt.Clipboard(), text) {
 				t.Fatal("changed clipboard")
 			}
-			a.editSetting("cliFeedback", "false", "test")
+			editSetting(a, "cliFeedback", "false")
 			auxiliaryRun(t, a, "settings.apply", cmdexec.Args{})
 			if a.automationState().FeedbackActive {
 				t.Fatal("still enabled")

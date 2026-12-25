@@ -10,6 +10,7 @@ import (
 	"xggit/internal/filebodyview"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
+	"xggit/internal/preferences"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -118,7 +119,7 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 			v.Options = append(v.Options, f.item(text("收起展开的上下文"), "diff.expand", cmdexec.Args{Direction: "collapse", ProjectionToken: a.diffReadingToken(p)}, false, false))
 		}
 		contexts := []filebodyview.MenuItem{}
-		for _, context := range diffContextChoices {
+		for _, context := range preferences.DiffContexts {
 			contexts = append(contexts, f.item(diffContextLabel(c, context), "diff.context", cmdexec.Args{Context: context, ProjectionToken: a.diffReadingToken(p)}, false, a.pageDiffContext(p) == context))
 		}
 		v.Options = append(v.Options, filebodyview.MenuItem{Label: text("Diff 上下文"), Children: contexts})

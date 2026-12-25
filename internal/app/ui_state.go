@@ -18,10 +18,12 @@ import (
 	"xggit/internal/feature/keyboard"
 	"xggit/internal/feature/operations"
 	"xggit/internal/feature/restart"
+	"xggit/internal/feature/settings"
 	"xggit/internal/feature/theme"
 	"xggit/internal/feature/updates"
 	"xggit/internal/feature/versions"
 	"xggit/internal/pagekind"
+	"xggit/internal/preferences"
 	"xggit/internal/titlebar"
 
 	"xggit/internal/buildinfo"
@@ -240,10 +242,10 @@ type UILayoutState struct {
 	InterfaceZoom        int                                      `json:"interfaceZoom"`
 	Typefaces            map[string]workspacesnapshot.AppTypeface `json:"typefaces,omitempty"`
 	TitlebarToken        string                                   `json:"titlebarToken"`
-	ToolbarFixedActions  []toolbarActionState                     `json:"toolbarFixedActions"`
-	ToolbarRecentActions []toolbarActionState                     `json:"toolbarRecentActions"`
+	ToolbarFixedActions  []settings.Shown                         `json:"toolbarFixedActions"`
+	ToolbarRecentActions []settings.Shown                         `json:"toolbarRecentActions"`
 	ToolbarSlots         int                                      `json:"toolbarSlots"`
-	ToolbarActions       []toolbarActionState                     `json:"toolbarCandidates"`
+	ToolbarActions       []settings.Shown                         `json:"toolbarCandidates"`
 	Font                 string                                   `json:"font"`
 	FontSize             float32                                  `json:"fontSize"`
 	TabSize              int                                      `json:"tabSize"`
@@ -288,7 +290,7 @@ type UIPanelState struct {
 type UIAppDrafts struct {
 	ThemeEditor              *theme.Report     `json:"themeEditor,omitempty"`
 	SSH                      *connections.Form `json:"ssh,omitempty"`
-	Settings                 *readingPrefs     `json:"settings,omitempty"`
+	Settings                 *preferences.Form `json:"settings,omitempty"`
 	SettingsHistoryLimitText string            `json:"settingsHistoryLimitText,omitempty"`
 	RepositoryPath           string            `json:"repositoryPath"`
 	NavigatorQuery           string            `json:"navigatorQuery"`
@@ -312,56 +314,56 @@ type UICommandOutputState struct {
 	Expanded        bool   `json:"expanded"`
 }
 type UIStateSnapshot struct {
-	RepositoryBrowser    browse.Report                    `json:"repositoryBrowser"`
-	Collaboration        map[string]any                   `json:"collaboration"`
-	Restart              restart.Status                   `json:"restart"`
-	Readers              []UIReaderState                  `json:"readers"`
-	Automation           UIAutomationState                `json:"automation"`
-	UserShortcuts        []keyboard.UserShortcut          `json:"userShortcuts"`
-	CommitMessage        UICommitMessageState             `json:"commitMessage"`
-	Operations           operations.Summary               `json:"operations"`
-	DraftForms           map[string]UIDraftFormState      `json:"draftForms"`
-	ManagementRepository string                           `json:"managementRepository,omitempty"`
-	ManagementClient     string                           `json:"managementClient,omitempty"`
-	ManagementSection    string                           `json:"managementSection,omitempty"`
-	SettingsForm         UISettingsFormState              `json:"settingsForm"`
-	SettingsNumbers      map[string]UISettingsNumberState `json:"settingsNumbers,omitempty"`
-	Navigator            UINavigatorState                 `json:"navigator"`
-	CommandForm          UICommandFormState               `json:"commandForm"`
-	CommandLibrary       UICommandLibraryState            `json:"commandLibrary"`
-	CommandSequences     UISequenceState                  `json:"commandSequences"`
-	CommandDefinitions   UICommandDefinitionsState        `json:"commandDefinitions"`
-	Notifications        UINotificationState              `json:"notifications"`
-	ExportNotice         string                           `json:"exportNotice,omitempty"`
-	SettingsSession      uint64                           `json:"settingsSession,omitempty"`
-	Activity             activity.Summary                 `json:"activity"`
-	VersionFiles         versions.Report                  `json:"versionFiles"`
-	Diagnostics          logs.Summary                     `json:"diagnostics"`
-	Updates              updates.Summary                  `json:"updates"`
-	About                about.Summary                    `json:"about"`
-	FilePayloadCache     UIFilePayloadCache               `json:"filePayloadCache"`
-	Catalog              UICatalogState                   `json:"catalog"`
-	CommandOutput        UICommandOutputState             `json:"commandOutput"`
-	Focus                keyboard.Summary                 `json:"focus"`
-	Themes               []theme.Listed                   `json:"themes"`
-	ThemePreview         bool                             `json:"themePreview"`
-	SSHProbe             SSHProbeState                    `json:"sshProbe"`
-	SSHConnections       []gitread.SSHConfig              `json:"sshConnections"`
-	Git                  connections.ProgramState         `json:"git"`
-	AppVersion           string                           `json:"appVersion"`
-	Build                string                           `json:"build"`
-	Channel              string                           `json:"channel"`
-	Version              int                              `json:"version"`
-	Token                cmdkernel.StateToken             `json:"token"`
-	ActiveRepository     string                           `json:"activeRepository,omitempty"`
-	ActivePage           string                           `json:"activePage,omitempty"`
-	Repositories         []UIRepositoryState              `json:"repositories"`
-	Layout               UILayoutState                    `json:"layout"`
-	Panels               UIPanelState                     `json:"panels"`
-	Drafts               UIAppDrafts                      `json:"inputDrafts"`
-	Jobs                 []UIJobState                     `json:"jobs"`
-	Commands             []UICommandSpec                  `json:"commands"`
-	Error                string                           `json:"error,omitempty"`
+	RepositoryBrowser    browse.Report               `json:"repositoryBrowser"`
+	Collaboration        map[string]any              `json:"collaboration"`
+	Restart              restart.Status              `json:"restart"`
+	Readers              []UIReaderState             `json:"readers"`
+	Automation           UIAutomationState           `json:"automation"`
+	UserShortcuts        []keyboard.UserShortcut     `json:"userShortcuts"`
+	CommitMessage        UICommitMessageState        `json:"commitMessage"`
+	Operations           operations.Summary          `json:"operations"`
+	DraftForms           map[string]UIDraftFormState `json:"draftForms"`
+	ManagementRepository string                      `json:"managementRepository,omitempty"`
+	ManagementClient     string                      `json:"managementClient,omitempty"`
+	ManagementSection    string                      `json:"managementSection,omitempty"`
+	SettingsForm         settings.Report             `json:"settingsForm"`
+	SettingsNumbers      map[string]settings.Number  `json:"settingsNumbers,omitempty"`
+	Navigator            UINavigatorState            `json:"navigator"`
+	CommandForm          UICommandFormState          `json:"commandForm"`
+	CommandLibrary       UICommandLibraryState       `json:"commandLibrary"`
+	CommandSequences     UISequenceState             `json:"commandSequences"`
+	CommandDefinitions   UICommandDefinitionsState   `json:"commandDefinitions"`
+	Notifications        UINotificationState         `json:"notifications"`
+	ExportNotice         string                      `json:"exportNotice,omitempty"`
+	SettingsSession      uint64                      `json:"settingsSession,omitempty"`
+	Activity             activity.Summary            `json:"activity"`
+	VersionFiles         versions.Report             `json:"versionFiles"`
+	Diagnostics          logs.Summary                `json:"diagnostics"`
+	Updates              updates.Summary             `json:"updates"`
+	About                about.Summary               `json:"about"`
+	FilePayloadCache     UIFilePayloadCache          `json:"filePayloadCache"`
+	Catalog              UICatalogState              `json:"catalog"`
+	CommandOutput        UICommandOutputState        `json:"commandOutput"`
+	Focus                keyboard.Summary            `json:"focus"`
+	Themes               []theme.Listed              `json:"themes"`
+	ThemePreview         bool                        `json:"themePreview"`
+	SSHProbe             SSHProbeState               `json:"sshProbe"`
+	SSHConnections       []gitread.SSHConfig         `json:"sshConnections"`
+	Git                  connections.ProgramState    `json:"git"`
+	AppVersion           string                      `json:"appVersion"`
+	Build                string                      `json:"build"`
+	Channel              string                      `json:"channel"`
+	Version              int                         `json:"version"`
+	Token                cmdkernel.StateToken        `json:"token"`
+	ActiveRepository     string                      `json:"activeRepository,omitempty"`
+	ActivePage           string                      `json:"activePage,omitempty"`
+	Repositories         []UIRepositoryState         `json:"repositories"`
+	Layout               UILayoutState               `json:"layout"`
+	Panels               UIPanelState                `json:"panels"`
+	Drafts               UIAppDrafts                 `json:"inputDrafts"`
+	Jobs                 []UIJobState                `json:"jobs"`
+	Commands             []UICommandSpec             `json:"commands"`
+	Error                string                      `json:"error,omitempty"`
 }
 
 func mapKeys(m map[string]bool) []string {
@@ -435,10 +437,10 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 	if a.prefs.Layout == 1 {
 		columns = 1
 	}
-	v := UIStateSnapshot{Collaboration: a.collaborationUIState(), Restart: a.restarts.Status(a.restartHost()), UserShortcuts: a.userShortcutState(), CommandSequences: a.sequenceState(), CommandForm: a.commandFormState(), ExportNotice: a.exports.State.Path(), Notifications: a.notificationUIState(), SettingsSession: a.settingsSession, CommandOutput: UICommandOutputState{ProjectionToken: a.commandOutputToken(), Bytes: len(runtime.panel.resultJSON), PreviewLimit: commandPreviewBytes, Limited: runtime.panel.outputLimited, Expanded: runtime.panel.outputExpanded}, Focus: a.keyboardSnapshot(), Themes: a.themeList(a.prefs.Language), ThemePreview: a.themes.State.Previewing(), SSHConnections: connections.Known(a.prefs.SSHProfiles), Git: a.connections.Program(a.prefs.GitExecutable), AppVersion: buildinfo.Version, Build: buildinfo.Build, Channel: buildinfo.Channel, Version: UICommandSchema, Repositories: make([]UIRepositoryState, 0, a.sessions.Len()), Jobs: []UIJobState{}, Commands: commands.users, Error: a.applicationError(),
-		Layout:         UILayoutState{InterfaceZoom: interfaceZoom(a.prefs.InterfaceZoom), Typefaces: maps.Clone(a.prefs.Typefaces), TitlebarToken: a.titlebarSettingsToken(), ToolbarSlots: titlebar.SlotCount(a.prefs.ToolbarSlots), ToolbarActions: a.toolbarActionStates(), ToolbarFixedActions: toolbarStates(a.fixedToolbarActions()), ToolbarRecentActions: toolbarStates(a.recentToolbarActions()), Font: a.prefs.Font, FontSize: a.prefs.FontSize, TabSize: a.prefs.TabSize, SidebarVisible: !a.sidebarHidden(), SidebarPreferredVisible: !a.prefs.SidebarHidden, SidebarWidth: a.prefs.Sidebar, HistoryHeight: a.prefs.History, GraphLaneSpacing: historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing), FilesWidth: a.prefs.Files, Theme: a.prefs.Theme, Language: language(a.prefs.Language), ListHoverDisabled: slices.Clone(a.prefs.ListHoverDisabled), DiffMarkerPosition: normalizedDiffMarkerPosition(a.prefs.DiffMarkerPosition), AvatarSource: a.prefs.avatars().Known().Source, AvatarShape: a.prefs.avatars().Known().Shape, DiffColumns: columns, Wrap: a.prefs.Wrap, DiffWrap: a.prefs.Wrap, SourceWrap: sourceWrapValue(a.prefs.Wrap, a.prefs.SourceWrap), BlameWrap: a.prefs.BlameWrap, SearchContextWrap: a.prefs.SearchContextWrap, MarkdownCodeWrap: a.prefs.MarkdownCodeWrap, CommandOutputWrap: a.prefs.CommandOutputWrap, ShowWhitespace: a.prefs.ShowWhitespace, DiffContext: defaultDiffContext(a.prefs.DiffContext)},
+	v := UIStateSnapshot{Collaboration: a.collaborationUIState(), Restart: a.restarts.Status(a.restartHost()), UserShortcuts: a.userShortcutState(), CommandSequences: a.sequenceState(), CommandForm: a.commandFormState(), ExportNotice: a.exports.State.Path(), Notifications: a.notificationUIState(), SettingsSession: a.settings.State.Session(), CommandOutput: UICommandOutputState{ProjectionToken: a.commandOutputToken(), Bytes: len(runtime.panel.resultJSON), PreviewLimit: commandPreviewBytes, Limited: runtime.panel.outputLimited, Expanded: runtime.panel.outputExpanded}, Focus: a.keyboardSnapshot(), Themes: a.themeList(a.prefs.Language), ThemePreview: a.themes.State.Previewing(), SSHConnections: connections.Known(a.prefs.SSHProfiles), Git: a.connections.Program(a.prefs.GitExecutable), AppVersion: buildinfo.Version, Build: buildinfo.Build, Channel: buildinfo.Channel, Version: UICommandSchema, Repositories: make([]UIRepositoryState, 0, a.sessions.Len()), Jobs: []UIJobState{}, Commands: commands.users, Error: a.applicationError(),
+		Layout:         UILayoutState{InterfaceZoom: preferences.Zoom(a.prefs.InterfaceZoom), Typefaces: maps.Clone(a.prefs.Typefaces), TitlebarToken: settings.TitlebarToken(a.settingsHost()), ToolbarSlots: titlebar.SlotCount(a.prefs.ToolbarSlots), ToolbarActions: settings.Summary(settings.Ranked(a.prefs.Values)), ToolbarFixedActions: settings.Summary(settings.Fixed(a.prefs.Values)), ToolbarRecentActions: settings.Summary(settings.Latest(a.prefs.Values)), Font: a.prefs.Font, FontSize: a.prefs.FontSize, TabSize: a.prefs.TabSize, SidebarVisible: !a.sidebarHidden(), SidebarPreferredVisible: !a.prefs.SidebarHidden, SidebarWidth: a.prefs.Sidebar, HistoryHeight: a.prefs.History, GraphLaneSpacing: historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing), FilesWidth: a.prefs.Files, Theme: a.prefs.Theme, Language: preferences.Language(a.prefs.Language), ListHoverDisabled: slices.Clone(a.prefs.ListHoverDisabled), DiffMarkerPosition: preferences.Markers(a.prefs.DiffMarkerPosition), AvatarSource: a.prefs.Avatars().Known().Source, AvatarShape: a.prefs.Avatars().Known().Shape, DiffColumns: columns, Wrap: a.prefs.Wrap, DiffWrap: a.prefs.Wrap, SourceWrap: preferences.SourceWraps(a.prefs.Wrap, a.prefs.SourceWrap), BlameWrap: a.prefs.BlameWrap, SearchContextWrap: a.prefs.SearchContextWrap, MarkdownCodeWrap: a.prefs.MarkdownCodeWrap, CommandOutputWrap: a.prefs.CommandOutputWrap, ShowWhitespace: a.prefs.ShowWhitespace, DiffContext: preferences.DiffContext(a.prefs.DiffContext)},
 		CommandLibrary: a.commandLibraryStateFrom(commands), CommandDefinitions: a.definitionState(),
-		Panels: UIPanelState{a.commands.library.open, a.catalog.panel.Open, a.themes.State.Open(), a.connections.State.Open(), runtime.panel.open, a.settings, a.palette, a.operations.State.Open(), a.logs.State.Open(), a.updates.State.Open(), a.messageOpen, a.about.state.Open()},
+		Panels: UIPanelState{a.commands.library.open, a.catalog.panel.Open, a.themes.State.Open(), a.connections.State.Open(), runtime.panel.open, a.settings.State.Open(), a.palette, a.operations.State.Open(), a.logs.State.Open(), a.updates.State.Open(), a.messageOpen, a.about.state.Open()},
 		About:  a.about.state.Summary(a.commandRun()),
 		Drafts: UIAppDrafts{RepositoryPath: a.pathInput, NavigatorQuery: a.navigator.query, OperationFilter: a.operations.State.Query(), DiagnosticQuery: a.logs.State.Query(), DiagnosticLevel: a.logs.State.Level(), CommandID: runtime.panel.id, CommandArguments: runtime.panel.values}}
 	v.Automation = a.automationState()
@@ -452,7 +454,7 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 	}
 	v.Readers = a.readerStates(readerPage, readerContent)
 	v.FilePayloadCache = a.fileCache.snapshot()
-	v.SettingsForm = a.settingsFormState()
+	v.SettingsForm = a.settings.Report(a.settingsHost())
 	v.ManagementSection = a.managementDestination()
 	if v.ManagementSection == "drafts" {
 		v.ManagementRepository = a.managementRepoFilter()
@@ -464,8 +466,8 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 	v.RepositoryBrowser = a.browse.Report(a.browseHost())
 	v.Operations = a.operations.Summary(a.operationsHost())
 	v.CommitMessage = a.commitMessageState()
-	if a.settings {
-		v.SettingsNumbers = a.settingsNumbers()
+	if a.settings.State.Open() {
+		v.SettingsNumbers = a.settings.State.Numbers(a.tr)
 	}
 	v.Navigator = a.navigatorUIState()
 	refs := a.commandJobRefs()
@@ -484,10 +486,10 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 	}
 	sshDraft := a.connections.State.Form()
 	v.Drafts.SSH = &sshDraft
-	if a.settings {
-		draft := cloneReadingPrefs(a.settingsDraft)
+	if a.settings.State.Open() {
+		draft := a.settings.State.Form()
 		v.Drafts.Settings = &draft
-		v.Drafts.SettingsHistoryLimitText = draft.autoLimitText
+		v.Drafts.SettingsHistoryLimitText = a.settings.State.LimitText()
 	}
 	// The state projection and the activity list share one ordered set of
 	// owners and generations. Never retain these references across observations.

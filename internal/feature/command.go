@@ -26,6 +26,10 @@ const StateObservation StateID = "observation"
 // StateSettings is the contract of the settings and of what is kept with them.
 const StateSettings StateID = "settings"
 
+// StateSettingsDraft is the contract of what is typed into the settings window
+// and into the forms that open a repository.
+const StateSettingsDraft StateID = "settings-draft"
+
 // StateWorkspace is the contract of the open repositories and pages.
 const StateWorkspace StateID = "workspace"
 

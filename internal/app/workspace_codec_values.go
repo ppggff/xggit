@@ -7,6 +7,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/connectionform"
 	"xggit/internal/pagekind"
+	"xggit/internal/preferences"
 	"xggit/internal/stdreader"
 	"xggit/internal/stdwidgets"
 	"xggit/internal/workspacesnapshot"
@@ -752,7 +753,7 @@ func decodeViewstateNumberInput(v workspacesnapshot.ViewstateNumberInput) viewst
 	out.InputReading = decodeViewstateInputReading(v.ViewstateInputReading)
 	return out
 }
-func encodeAppReadingPrefs(v readingPrefs) workspacesnapshot.AppReadingPrefs {
+func encodeAppReadingPrefs(v preferences.Form) workspacesnapshot.AppReadingPrefs {
 	var out workspacesnapshot.AppReadingPrefs
 	out.LegacyAutomation = snapshotPointer(v.LegacyAutomation, func(v0 bool) bool { return v0 })
 	out.AutomationEnabled = snapshotPointer(v.AutomationEnabled, func(v0 bool) bool { return v0 })
@@ -794,8 +795,8 @@ func encodeAppReadingPrefs(v readingPrefs) workspacesnapshot.AppReadingPrefs {
 	out.GraphLaneSpacing = v.GraphLaneSpacing
 	return out
 }
-func decodeAppReadingPrefs(v workspacesnapshot.AppReadingPrefs) readingPrefs {
-	var out readingPrefs
+func decodeAppReadingPrefs(v workspacesnapshot.AppReadingPrefs) preferences.Form {
+	var out preferences.Form
 	out.LegacyAutomation = snapshotPointer(v.LegacyAutomation, func(v0 bool) bool { return v0 })
 	out.AutomationEnabled = snapshotPointer(v.AutomationEnabled, func(v0 bool) bool { return v0 })
 	out.CLIFeedback = snapshotPointer(v.CLIFeedback, func(v0 bool) bool { return v0 })
@@ -1687,11 +1688,11 @@ func encodePageReadingOptions(v *pageReadingOptions) *workspacesnapshot.AppPageR
 	if v == nil {
 		return nil
 	}
-	return &workspacesnapshot.AppPageReadingOptions{SourceWrap: sourceWrapOverride(v.Wrap, v.SourceWrap), Layout: v.Layout, Wrap: v.Wrap, ShowWhitespace: v.ShowWhitespace, Context: v.Context}
+	return &workspacesnapshot.AppPageReadingOptions{SourceWrap: preferences.SourceWrap(v.Wrap, v.SourceWrap), Layout: v.Layout, Wrap: v.Wrap, ShowWhitespace: v.ShowWhitespace, Context: v.Context}
 }
 func decodePageReadingOptions(v *workspacesnapshot.AppPageReadingOptions) *pageReadingOptions {
 	if v == nil {
 		return nil
 	}
-	return &pageReadingOptions{SourceWrap: sourceWrapValue(v.Wrap, v.SourceWrap), Layout: v.Layout, Wrap: v.Wrap, ShowWhitespace: v.ShowWhitespace, Context: v.Context}
+	return &pageReadingOptions{SourceWrap: preferences.SourceWraps(v.Wrap, v.SourceWrap), Layout: v.Layout, Wrap: v.Wrap, ShowWhitespace: v.ShowWhitespace, Context: v.Context}
 }

@@ -7,6 +7,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/pathlabel"
+	"xggit/internal/preferences"
 	"xggit/internal/searchview"
 
 	"github.com/egoist/mygo/ui"
@@ -107,7 +108,7 @@ func (a *App) projectSearch(c *ui.Context, s *session, p *page) searchFrame {
 	}
 	text := func(key string) string { return tr(c, key) }
 	displayed := displayedSearchContext(p)
-	v := searchview.Values{NoRowHover: a.prefs.noListHover("search"), NoRecordHover: a.prefs.noListHover("search-records"), Scene: f.scene, Token: f.token, SelectionToken: resultSelectionToken(p), SelectedRow: p.matchRow, Files: p.searchReading.files, Disabled: p.loadingSnapshot || p.restoring(), Loading: p.primaryJob.Busy, Ready: p.searchReading.index != nil, Stale: p.draft.Text() != p.searchReading.text || p.draft.Regexp() != p.searchReading.regexp, RecordsOpen: p.searchRecords.open, Delivery: p.searchDelivery, Error: jobErrorFor(c, &p.primaryJob), ContextID: displayed.id, ContextReady: searchContextReady(p), ContextError: jobErrorFor(c, &p.searchReading.job), FileError: jobErrorFor(c, &p.fileJob)}
+	v := searchview.Values{NoRowHover: a.prefs.NoListHover("search"), NoRecordHover: a.prefs.NoListHover("search-records"), Scene: f.scene, Token: f.token, SelectionToken: resultSelectionToken(p), SelectedRow: p.matchRow, Files: p.searchReading.files, Disabled: p.loadingSnapshot || p.restoring(), Loading: p.primaryJob.Busy, Ready: p.searchReading.index != nil, Stale: p.draft.Text() != p.searchReading.text || p.draft.Regexp() != p.searchReading.regexp, RecordsOpen: p.searchRecords.open, Delivery: p.searchDelivery, Error: jobErrorFor(c, &p.primaryJob), ContextID: displayed.id, ContextReady: searchContextReady(p), ContextError: jobErrorFor(c, &p.searchReading.job), FileError: jobErrorFor(c, &p.fileJob)}
 	v.DetailsHidden = p.detailsHidden
 	key := pageFocusKey(p, "query")
 	v.Query = searchview.Field{Key: key, Lifetime: a.textLifetime(key), Value: p.draft.Text(), Label: text("代码搜索输入")}
@@ -213,7 +214,7 @@ func (a *App) projectSearch(c *ui.Context, s *session, p *page) searchFrame {
 	v.ClearRecords.Scope = cmdkernel.Key(a.prefs.Searches[recordKey(p.repo)])
 	background, foreground := a.colors.Match(c.Theme().Dark)
 	paint := a.paint(c)
-	style := searchview.Style{WrapContext: a.prefs.SearchContextWrap, HashLength: hashLength(a.prefs.HashLength), ContextFont: a.prefs.Font, ContextFontSize: a.prefs.FontSize, InputDecorated: paint.Decorated("input.border"), InputBorder: paint.Widget("input.border"), MatchBackground: background, MatchText: foreground}
+	style := searchview.Style{WrapContext: a.prefs.SearchContextWrap, HashLength: preferences.HashLength(a.prefs.HashLength), ContextFont: a.prefs.Font, ContextFontSize: a.prefs.FontSize, InputDecorated: paint.Decorated("input.border"), InputBorder: paint.Widget("input.border"), MatchBackground: background, MatchText: foreground}
 	reading := searchview.Reading{Version: p.searchReadingVersion, LayoutVersion: a.tabLayouts[p.kind].revision, Position: p.searchPosition, ContextX: p.searchContextX, ContextY: p.searchContextY, Split: a.layoutSize("search-results", p)}
 	if displayed.id != "" {
 		reading.ContextX, reading.ContextY = displayed.x, displayed.y

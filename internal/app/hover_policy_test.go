@@ -1,11 +1,13 @@
 package app
 
 import (
-	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/markdown"
 	"testing"
 	"time"
+	"xggit/internal/preferences"
 	"xggit/internal/viewui"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/markdown"
 )
 
 func TestHoverPolicyGatesBuiltInAndInteractiveHints(t *testing.T) {
@@ -44,13 +46,13 @@ func TestHoverPreferencePersistsAndCancelPreserves(t *testing.T) {
 		t.Fatal("default", a.prefs.HoverModifier)
 	}
 	installSettingsViewFixture(a)
-	a.settingsDraft.HoverModifier = "alt"
+	editForm(a, func(f *preferences.Form) { f.HoverModifier = "alt" })
 	installSettingsViewFixture(a) // Cancelling and reopening does not apply the previous draft.
-	if a.settingsDraft.HoverModifier != "shift" {
+	if settingsForm(a).HoverModifier != "shift" {
 		t.Fatal("draft leaked")
 	}
-	a.settingsDraft.HoverModifier = "alt"
-	a.settingsDraft.Theme = "ocean"
+	editForm(a, func(f *preferences.Form) { f.HoverModifier = "alt" })
+	editForm(a, func(f *preferences.Form) { f.Theme = "ocean" })
 	a.applySettings()
 	a.save()
 	b := &App{}

@@ -1,13 +1,13 @@
 package app
 
-import "xggit/internal/stdreader"
-
 import (
 	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
 	"testing"
+	"xggit/internal/preferences"
+	"xggit/internal/stdreader"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
@@ -90,8 +90,8 @@ func TestDiffContextExpansionCommandsAndRestore(t *testing.T) {
 		t.Fatal("display preferences missing")
 	}
 	installSettingsViewFixture(a)
-	a.settingsDraft.DiffContext = "20"
-	a.settingsDraft.TabSize = 6
+	editForm(a, func(f *preferences.Form) { f.DiffContext = "20" })
+	editForm(a, func(f *preferences.Form) { f.TabSize = 6 })
 	a.applySettings()
 	if a.prefs.DiffContext != "20" || a.prefs.TabSize != 6 || !a.prefs.ShowWhitespace {
 		t.Fatal(a.prefs)

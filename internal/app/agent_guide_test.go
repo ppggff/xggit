@@ -6,9 +6,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/settings"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestAgentGuideSettingsCopyFollowsLanguage(t *testing.T) {
@@ -21,7 +23,7 @@ func TestAgentGuideSettingsCopyFollowsLanguage(t *testing.T) {
 			a.prefs.Language = tc.locale
 			a.refreshTheme()
 			auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
-			a.submitSettingsEdit("test", settingsEditRequest{Category: "connection"})
+			submitSettings(a, settings.Edit{Category: "connection"})
 			tt := ui.NewTester(func(c *ui.Context) { a.bindClipboard(c); a.managementView(c) }, 530, 590)
 			tt.SetLocale(tc.locale)
 			settleKeyboard(tt)

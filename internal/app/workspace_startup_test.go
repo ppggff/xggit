@@ -13,7 +13,7 @@ import (
 
 func TestStartupPanelRestoreCannotOverwriteAcceptedDraft(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	old := settingsDraftFor(a.prefs)
+	old := a.prefs.Form()
 	old.Font = "saved-old-draft"
 	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}, panels: &savedPanels{Settings: true, SettingsDraft: old}}
 	a.openJob.Busy = true
@@ -22,7 +22,7 @@ func TestStartupPanelRestoreCannotOverwriteAcceptedDraft(t *testing.T) {
 	a.restorePanels()
 	// Repository recovery can still be slow when the first edit arrives.
 	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "font", Value: "new-accepted-draft"}, {Name: "fontSize", Value: "1e"}}})
-	if a.resume.panels != nil || a.settingsDraft.Font != "new-accepted-draft" {
+	if a.resume.panels != nil || settingsForm(a).Font != "new-accepted-draft" {
 		t.Fatal("application drafts were not installed before command admission")
 	}
 	raw, err := a.workspaceSnapshot()
@@ -38,12 +38,12 @@ func TestStartupPanelRestoreCannotOverwriteAcceptedDraft(t *testing.T) {
 	}
 	a.openJob.Busy, a.openQueue = false, nil
 	a.restorePanels()
-	if a.settingsDraft.Font != "new-accepted-draft" || a.settingsNumbers()["fontSize"].Text != "1e" {
+	if settingsForm(a).Font != "new-accepted-draft" || a.settings.State.Numbers(a.tr)["fontSize"].Text != "1e" {
 		t.Fatal("delayed recovery replaced accepted draft")
 	}
 	b := &App{prefs: a.prefs, resume: &workspaceRuntime{panels: &saved.Panels}, openQueue: []string{"slow again"}}
 	b.restorePanels()
-	if b.settingsDraft.Font != "new-accepted-draft" || b.settingsNumbers()["fontSize"].Text != "1e" || len(b.commands.executions) != 0 {
+	if settingsForm(b).Font != "new-accepted-draft" || b.settings.State.Numbers(b.tr)["fontSize"].Text != "1e" || len(b.commands.executions) != 0 {
 		t.Fatal("cold recovery lost drafts or replayed an operation")
 	}
 }
@@ -97,7 +97,7 @@ func TestQueriesAndRejectedCommandsNeverInstallPendingWorkspace(t *testing.T) {
 	a.resume = &workspaceRuntime{panels: pending}
 	for _, id := range []string{"ui.state", "ui.commands", "unknown.command"} {
 		a.ExecuteUICommand(a.pageCommandRequest(id, `{}`))
-		if a.resume.panels != pending || a.settings || a.logs.State.Open() || logTask(a).Busy {
+		if a.resume.panels != pending || a.settings.State.Open() || a.logs.State.Open() || logTask(a).Busy {
 			t.Fatal("observation or rejected request installed workspace", id)
 		}
 	}

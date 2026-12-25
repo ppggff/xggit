@@ -17,6 +17,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/feature/theme"
+	"xggit/internal/preferences"
 	"xggit/internal/themeedit"
 	"xggit/internal/workspacenav"
 )
@@ -38,17 +39,17 @@ func themeFileFixture(t *testing.T) (*App, chan func(), string, []byte) {
 func TestThemeImportAtomicActualFactSettingsAndSnapshotRestore(t *testing.T) {
 	a, q, path, data := themeFileFixture(t)
 	installSettingsViewFixture(a)
-	a.settingsDraft.Font = "unsubmitted"
+	editForm(a, func(f *preferences.Form) { f.Font = "unsubmitted" })
 	before := cmdkernel.Key(a.prefs)
 	cancels := 0
 	a.current().undo.cancel = func() { cancels++ }
 	r := a.ExecuteUICommand(a.pageExportRequest("theme.import", cmdexec.Args{Path: path}))
-	if r.Status != "accepted" || len(r.Receipts) != 0 || a.themes.State.Open() || !a.settings || a.chooseJob.Binding != nil || cancels != 0 {
+	if r.Status != "accepted" || len(r.Receipts) != 0 || a.themes.State.Open() || !a.settings.State.Open() || a.chooseJob.Binding != nil || cancels != 0 {
 		t.Fatal("import changed state before read success", r, cancels)
 	}
 	r = waitExport(t, a, q, r)
 	facts := presentationFacts(r, "theme.imported")
-	if r.Status != "completed" || len(facts) != 1 || a.settings || !a.themes.State.Open() || !themeShown(a).ReturnSettings || themeShown(a).Draft.ID != "" || themeShown(a).Hex != "#102030" || a.settingsDraft.Font != "unsubmitted" || cmdkernel.Key(a.prefs) != before {
+	if r.Status != "completed" || len(facts) != 1 || a.settings.State.Open() || !a.themes.State.Open() || !themeShown(a).ReturnSettings || themeShown(a).Draft.ID != "" || themeShown(a).Hex != "#102030" || settingsForm(a).Font != "unsubmitted" || cmdkernel.Key(a.prefs) != before {
 		t.Fatal("import applied/saved or lost settings draft", r)
 	}
 	f := theme.EditorFact.In(facts[0].After)
@@ -70,7 +71,7 @@ func TestThemeImportAtomicActualFactSettingsAndSnapshotRestore(t *testing.T) {
 	}
 	b := &App{prefs: a.prefs, resume: &workspaceRuntime{panels: &w.Panels}}
 	b.restorePanels()
-	if cmdkernel.Key(themeShown(b)) != cmdkernel.Key(themeShown(a)) || b.chooseJob.Busy || b.exports.Slot().Busy || len(b.commands.executions) != 0 || b.settingsDraft.Font != "unsubmitted" {
+	if cmdkernel.Key(themeShown(b)) != cmdkernel.Key(themeShown(a)) || b.chooseJob.Busy || b.exports.Slot().Busy || len(b.commands.executions) != 0 || settingsForm(b).Font != "unsubmitted" {
 		t.Fatal("restore executed import or lost draft")
 	}
 }
@@ -145,7 +146,7 @@ func TestThemeImportLateResultsCannotReplaceNewDraftOrRun(t *testing.T) {
 			case "task-cancel":
 				a.cancelTaskFromUI(a.jobCancelRequest(&a.chooseJob))
 			case "settings":
-				a.settingsDraft.Font = "replacement"
+				editForm(a, func(f *preferences.Form) { f.Font = "replacement" })
 			case "new-run":
 				a.commands.run = "other-run"
 			case "exit":

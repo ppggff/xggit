@@ -10,6 +10,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/colors"
 	"xggit/internal/historyui"
+	"xggit/internal/preferences"
 	"xggit/internal/settingsview"
 	"xggit/internal/shellui"
 	"xggit/internal/themeedit"
@@ -57,9 +58,9 @@ func TestQuickThemeNativeMenuUsesCommandAndPreservesSettingsDraft(t *testing.T) 
 	}
 	a.refreshTheme()
 	installSettingsViewFixture(a)
-	a.settingsDraft.FontSize = 23
-	a.settingsDraft.Theme = "ocean"
-	before := a.settingsDraft
+	editForm(a, func(f *preferences.Form) { f.FontSize = 23 })
+	editForm(a, func(f *preferences.Form) { f.Theme = "ocean" })
+	before := settingsForm(a)
 	tt := ui.NewTester(func(c *ui.Context) { a.titleBarView(c, 1100) }, 1100, 100)
 	settleKeyboard(tt)
 	for _, choice := range []settingsview.Choice{
@@ -74,7 +75,7 @@ func TestQuickThemeNativeMenuUsesCommandAndPreservesSettingsDraft(t *testing.T) 
 			t.Fatal(err)
 		}
 		settleKeyboard(tt)
-		if a.prefs.Theme != choice.Value || !reflect.DeepEqual(before, a.settingsDraft) {
+		if a.prefs.Theme != choice.Value || !reflect.DeepEqual(before, settingsForm(a)) {
 			t.Fatal("native quick theme did not apply or lost settings draft", choice, a.prefs.Theme, a.error)
 		}
 		result := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
@@ -97,13 +98,13 @@ func TestQuickThemeMenuMatchesSettingsCatalog(t *testing.T) {
 		"custom:a": {Version: 1, ID: "custom:a", Name: "A custom theme"},
 	}
 	installSettingsViewFixture(a)
-	a.settingsDraft.Theme = "plum"
+	editForm(a, func(f *preferences.Form) { f.Theme = "plum" })
 
 	var header shellHeaderFrame
 	var settings settingsFrame
 	tt := ui.NewTester(func(c *ui.Context) {
 		header = a.projectShellHeader(c, 1100)
-		settings = a.settingsProjection(c)
+		settings = a.settingsFrame(c)
 	}, 1100, 400)
 	tt.SetLocale("en")
 	tt.Frame()

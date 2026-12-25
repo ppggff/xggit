@@ -30,7 +30,7 @@ type panelCoordination struct {
 func panelsOf(e *cmdexec.Execution) *panelCoordination { return cmdexec.ValueOf[panelCoordination](e) }
 
 func (a *App) preparePanelCoordination(e *cmdexec.Execution) {
-	v := &panelCoordination{navigator: e.DismissSource && a.palette, navigatorRevision: a.navigator.revision, navigatorQuery: a.navigator.query, navigatorCategory: a.navigator.category, activity: a.activity.State.Open(), activityRevision: a.activity.State.Session(), settings: a.settings, settingsSession: a.settingsSession}
+	v := &panelCoordination{navigator: e.DismissSource && a.palette, navigatorRevision: a.navigator.revision, navigatorQuery: a.navigator.query, navigatorCategory: a.navigator.category, activity: a.activity.State.Open(), activityRevision: a.activity.State.Session(), settings: a.settings.State.Open(), settingsSession: a.settings.State.Session()}
 	if e.Result.CommandID == "search.replay" && lifecycleOf(e) != nil && lifecycleOf(e).origin != nil && lifecycleOf(e).origin.searchRecords.open {
 		v.sourceOwner, v.source = lifecycleOf(e).owner, lifecycleOf(e).origin
 		v.sourceGuard = a.historyOwnerGuard(v.sourceOwner, v.source)
@@ -96,7 +96,7 @@ func (a *App) coordinateCommittedPanels(e *cmdexec.Execution) {
 			openedUtility := feature.PanelFact.In(effect.After) != nil && feature.PanelFact.In(effect.After).Visible && (feature.PanelFact.In(effect.After).Panel == "updates" || feature.PanelFact.In(effect.After).Panel == "diagnostics") || e.Result.CommandID == "diagnostics.open" && logs.ConsoleFact.In(effect.After) != nil && logs.ConsoleFact.In(effect.After).Open
 			if v.settings && openedUtility {
 				v.settings = false
-				if a.settings && a.settingsSession == v.settingsSession {
+				if a.settings.State.Open() && a.settings.State.Session() == v.settingsSession {
 					a.coordinatePanelClose(e, "settings")
 				}
 			}

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"xggit/internal/buildinfo"
+	"xggit/internal/preferences"
 	"xggit/internal/selfupdate"
 
 	"github.com/egoist/mygo/ui"
@@ -102,7 +103,7 @@ func TestUpdateHealthWaitsForStartupOwnersAndSnapshotInstallation(t *testing.T) 
 	}
 	a, m, q := startupHealthFixture(t)
 	openUpdates(a, true)
-	a.settingsDraft.GitExecutable = "unsubmitted startup input"
+	editForm(a, func(f *preferences.Form) { f.GitExecutable = "unsubmitted startup input" })
 	bytes, err := a.workspaceSnapshot()
 	if err != nil {
 		t.Fatal(err)
@@ -112,7 +113,7 @@ func TestUpdateHealthWaitsForStartupOwnersAndSnapshotInstallation(t *testing.T) 
 		t.Fatal(err)
 	}
 	openUpdates(a, false)
-	a.settingsDraft.GitExecutable = ""
+	editForm(a, func(f *preferences.Form) { f.GitExecutable = "" })
 	a.resume.panels = &saved.Panels
 	a.resume.inputs = saved.Inputs
 	original := a.updates.State.Transaction()
@@ -121,7 +122,7 @@ func TestUpdateHealthWaitsForStartupOwnersAndSnapshotInstallation(t *testing.T) 
 	a.restorePanels()
 	a.UIState()
 	actual, err := m.Load()
-	if err != nil || actual != original || a.updates.Confirming() || !a.updates.State.Open() || a.settingsDraft.GitExecutable != "unsubmitted startup input" {
+	if err != nil || actual != original || a.updates.Confirming() || !a.updates.State.Open() || settingsForm(a).GitExecutable != "unsubmitted startup input" {
 		t.Fatal("snapshot executed health or lost restored state", actual, err)
 	}
 	a.nextOpen()

@@ -14,6 +14,7 @@ import (
 	"xggit/internal/feature/logs"
 	"xggit/internal/feature/operations"
 	"xggit/internal/feature/restart"
+	"xggit/internal/feature/settings"
 	"xggit/internal/feature/sidebar"
 	"xggit/internal/feature/tag"
 	"xggit/internal/feature/theme"
@@ -34,6 +35,7 @@ func registeredFeatures() []registeredFeature {
 		bindFeature(export.Feature(), func(t availabilityContext) export.Host { return t.exportHost() }),
 		bindFeature(keyboard.Feature(), func(t availabilityContext) keyboard.Host { return t.keyboardHost() }),
 		bindFeature(operations.Feature(), func(t availabilityContext) operations.Host { return t.operationsHost() }),
+		bindFeature(settings.Feature(), func(t availabilityContext) settings.Host { return t.settingsHost() }),
 		bindFeature(theme.Feature(), func(t availabilityContext) theme.Host { return t.themeHost() }),
 		bindFeature(restart.Feature(), func(t availabilityContext) restart.Host { return t.restartHost() }),
 		bindFeature(tag.Feature(), func(t availabilityContext) tag.Host { return newTagHost(t) }),

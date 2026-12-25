@@ -1,7 +1,5 @@
 package app
 
-import "xggit/internal/stdreader"
-
 import (
 	"fmt"
 	"slices"
@@ -9,45 +7,25 @@ import (
 	"strings"
 	"xggit/internal/diffreading"
 	"xggit/internal/filereading"
+	"xggit/internal/preferences"
+	"xggit/internal/stdreader"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 )
 
-const (
-	diffMarkerFixed  = "fixed"
-	diffMarkerNative = "native"
-)
-
-func normalizedDiffMarkerPosition(value string) string {
-	if value == diffMarkerNative {
-		return diffMarkerNative
-	}
-	return diffMarkerFixed
-}
-
-var diffContextChoices = diffreading.Contexts()
-
 func validDiffContext(value string) string {
-	for _, v := range diffContextChoices {
-		if v == value {
-			return v
-		}
+	if slices.Contains(preferences.DiffContexts, value) {
+		return value
 	}
 	return ""
-}
-func defaultDiffContext(value string) string {
-	if validDiffContext(value) == "" {
-		return "3"
-	}
-	return value
 }
 func (a *App) pageDiffContext(p *page) string {
 	if p.fullContext {
 		return "full"
 	}
 	if p.diffContext != "" {
-		return defaultDiffContext(p.diffContext)
+		return preferences.DiffContext(p.diffContext)
 	}
 	return a.effectiveReadingOptions(p).Context
 }

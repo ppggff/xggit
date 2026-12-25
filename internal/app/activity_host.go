@@ -20,7 +20,7 @@ type activityFrame struct {
 
 func (a *App) activityFrame(c *ui.Context, jobs []activity.Job) activityFrame {
 	paint, t := a.paint(c), func(key string) string { return localize(c.Locale(), key) }
-	f := activity.Frame{Text: t, NoRecentHover: a.prefs.noListHover("recent"), Update: a.activityUpdate(t), Icon: func(name string) (*ui.SVG, ui.Color, ui.Color) {
+	f := activity.Frame{Text: t, NoRecentHover: a.prefs.NoListHover("recent"), Update: a.activityUpdate(t), Icon: func(name string) (*ui.SVG, ui.Color, ui.Color) {
 		image := appIcons[name]
 		if image == nil {
 			image = appIcons["file"]

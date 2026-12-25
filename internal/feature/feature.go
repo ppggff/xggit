@@ -104,6 +104,12 @@ type Reader interface {
 	TaskGuard(generation uint64) cmdkernel.Guard
 }
 
+// Transient is an intent that can stay out of the operation history, which would
+// keep what the user has typed.
+type Transient interface {
+	Transient() bool
+}
+
 // Gone is the guard of a target that is no longer there. No effect of a command
 // belongs to it.
 func Gone() cmdkernel.Guard {

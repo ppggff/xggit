@@ -1,11 +1,12 @@
 package app
 
 import (
-	"github.com/egoist/mygo/ui"
 	"strings"
 	"testing"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestHistoryLimitFieldEditingAndPresets(t *testing.T) {
@@ -33,15 +34,15 @@ func TestHistoryLimitFieldEditingAndPresets(t *testing.T) {
 		}
 		tt.Key(ui.Cmd, ui.KeyA)
 		tt.Type("123456789")
-		if a.settingsDraft.AutoHistoryLimit != 123456789 {
-			t.Fatal("custom limit lost", a.settingsDraft)
+		if settingsForm(a).AutoHistoryLimit != 123456789 {
+			t.Fatal("custom limit lost", settingsForm(a))
 		}
 		tt.Key(ui.Cmd, ui.KeyA)
 		tt.Type("invalid")
 		if err := tt.Click(localize(locale, "保存")); err != nil {
 			t.Fatal(err)
 		}
-		if !a.settings || a.prefs.AutoHistoryLimit != 100000 {
+		if !a.settings.State.Open() || a.prefs.AutoHistoryLimit != 100000 {
 			t.Fatal("invalid input saved")
 		}
 		if err := tt.Click(localize(locale, "加载上限预设")); err != nil {
@@ -54,7 +55,7 @@ func TestHistoryLimitFieldEditingAndPresets(t *testing.T) {
 			t.Fatal(err)
 		}
 		a.load()
-		if a.settings || a.prefs.AutoHistoryLimit != -1 {
+		if a.settings.State.Open() || a.prefs.AutoHistoryLimit != -1 {
 			t.Fatal("preset did not save")
 		}
 	}

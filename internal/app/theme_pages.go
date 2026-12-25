@@ -48,17 +48,16 @@ func (s themeSettings) Save(chosen string, own map[string]themeedit.Definition) 
 }
 
 func (s themeSettings) Form() theme.Form {
-	return theme.Form{Open: s.a.settings, Session: s.a.settingsSession, Theme: s.a.settingsDraft.Theme}
+	v := s.a.settings.State
+	return theme.Form{Open: v.Open(), Session: v.Session(), Theme: v.Form().Theme}
 }
 
 func (s themeSettings) FormKey(chosen string) string {
-	draft := s.a.settingsDraft
-	draft.Theme = chosen
-	return s.a.settingsDraftKey(draft, s.a.numberDrafts)
+	return s.a.settings.State.WithTheme(chosen).Key(s.a.tr)
 }
 
 func (s themeSettings) Show(form theme.Form) {
-	s.a.settings, s.a.settingsSession, s.a.settingsDraft.Theme = form.Open, form.Session, form.Theme
+	s.a.settings.State = s.a.settings.State.WithWindow(form.Open, form.Session).WithTheme(form.Theme)
 }
 
 type themeFiles struct{ a *App }

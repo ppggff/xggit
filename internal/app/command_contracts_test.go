@@ -12,6 +12,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/settings"
 	"xggit/internal/feature/versions"
 )
 
@@ -112,7 +113,7 @@ func TestRegisteredActualEffectAndTaskContractPrecedeStateReplacement(t *testing
 }
 
 func TestAllToolbarOpenersKeepRegisteredFactsAndDiskStateTogether(t *testing.T) {
-	for _, id := range toolbarCommandIDs() {
+	for _, id := range settings.OpenerIDs() {
 		t.Run(id, func(t *testing.T) {
 			a, _, q := diagnosticLifetimeFixture(t)
 			catalogLoadForTest(t, a)

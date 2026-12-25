@@ -17,6 +17,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature/restart"
 	"xggit/internal/operation"
+	"xggit/internal/preferences"
 	"xggit/internal/selfupdate"
 )
 
@@ -75,8 +76,8 @@ func restartCommandFixture(t *testing.T) (*App, *restartFixtureHost, *restartFix
 		defer cancel()
 		actions.Close(ctx)
 	})
-	a.settingsDraft = settingsDraftFor(a.prefs)
-	a.settingsDraft.GitExecutable = "unsubmitted restart draft"
+	editForm(a, func(f *preferences.Form) { *f = a.prefs.Form() })
+	editForm(a, func(f *preferences.Form) { f.GitExecutable = "unsubmitted restart draft" })
 	p.draft = p.draft.WithText("unsubmitted query")
 	a.pathInput = "unsubmitted local path"
 	if err := a.checkpoint(true); err != nil {
@@ -226,7 +227,7 @@ func TestRestartSaveFailuresRetainWindowSceneAndActualCompletedPrefix(t *testing
 			}
 			t.Cleanup(func() { os.Chmod(path, 0700) })
 			r := a.ExecuteUICommand(a.pageCommandRequest("app.restart", `{}`))
-			if r.Status != "failed" || a.closing || a.restarts.Pending() || host.requests != 0 || service.calls != 0 || a.settingsDraft.GitExecutable != "unsubmitted restart draft" || a.pathInput != "unsubmitted local path" {
+			if r.Status != "failed" || a.closing || a.restarts.Pending() || host.requests != 0 || service.calls != 0 || settingsForm(a).GitExecutable != "unsubmitted restart draft" || a.pathInput != "unsubmitted local path" {
 				t.Fatal("save failure lost live scene or requested quit", mode, r.Status, r.Error)
 			}
 			if (len(presentationFacts(r, "app.restart.checkpoint.saved")) == 1) != (mode == "settings") || len(presentationFacts(r, "app.restart.settings.saved")) != 0 || len(presentationFacts(r, "app.restart.process.created")) != 0 {
@@ -446,7 +447,7 @@ func TestRestartSnapshotInstallationDoesNotReplayOrApplyDraft(t *testing.T) {
 		b.resume.panels = &saved.Panels
 		b.restorePanels()
 		state := b.UIState()
-		if state.Restart.Pending || b.restarts.Pending() || len(b.commands.executions) != 0 || service.calls != beforeCalls || host.requests != beforeRequests || b.settingsDraft.GitExecutable != "unsubmitted restart draft" || b.prefs.GitExecutable == b.settingsDraft.GitExecutable || !b.updates.State.Open() {
+		if state.Restart.Pending || b.restarts.Pending() || len(b.commands.executions) != 0 || service.calls != beforeCalls || host.requests != beforeRequests || settingsForm(b).GitExecutable != "unsubmitted restart draft" || b.prefs.GitExecutable == settingsForm(b).GitExecutable || !b.updates.State.Open() {
 			t.Fatal("snapshot replayed restart or applied draft", i, state.Restart)
 		}
 	}
@@ -508,7 +509,7 @@ func TestNativeCloseSettingsFailureReturnsBeforeWindowDestructionWithoutUserRoot
 	if err := a.prepareApplicationClose(); err == nil {
 		t.Fatal("normal close silently discarded a settings save failure")
 	}
-	if a.closing || a.restarts.Pending() || len(a.commands.executions) != before || host.requests != 0 || service.calls != 0 || a.settingsDraft.GitExecutable != "unsubmitted restart draft" {
+	if a.closing || a.restarts.Pending() || len(a.commands.executions) != before || host.requests != 0 || service.calls != 0 || settingsForm(a).GitExecutable != "unsubmitted restart draft" {
 		t.Fatal("lifecycle flush executed an action or discarded live inputs")
 	}
 }

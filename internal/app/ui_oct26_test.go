@@ -7,6 +7,7 @@ import (
 	"xggit/internal/colors"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
+	"xggit/internal/preferences"
 	"xggit/internal/stdreader"
 	"xggit/internal/workspacenav"
 
@@ -191,15 +192,15 @@ func TestThemeDraftAndDiffIndicators(t *testing.T) {
 	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
 	a := &App{prefs: defaults()}
 	installSettingsViewFixture(a)
-	a.settingsDraft.Theme = "gitweb"
-	a.settings = false
+	editForm(a, func(f *preferences.Form) { f.Theme = "gitweb" })
+	showSettings(a, false)
 	a.save()
 	a.load()
 	if a.prefs.Theme != "" {
 		t.Fatal("canceled theme persisted")
 	}
 	installSettingsViewFixture(a)
-	a.settingsDraft.Theme = "gitweb"
+	editForm(a, func(f *preferences.Form) { f.Theme = "gitweb" })
 	a.applySettings()
 	a.save()
 	a.load()

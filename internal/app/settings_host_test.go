@@ -6,9 +6,11 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/settings"
 	"xggit/internal/settingsui"
 
 	"github.com/egoist/mygo/ui"
@@ -18,10 +20,10 @@ func TestSettingsProjectionCoversDeclaredFieldsWithoutAliasingDraft(t *testing.T
 	a, _, _ := operationFixture(t)
 	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
 	var names []string
-	before := a.settingsFormState()
+	before := a.settings.Report(a.settingsHost())
 	roots := len(a.commands.order)
 	_ = ui.NewTester(func(c *ui.Context) {
-		frame := a.settingsProjection(c)
+		frame := a.settingsFrame(c)
 		fields := frame.model.Fields()
 		names = nil
 		for _, field := range fields {
@@ -30,13 +32,22 @@ func TestSettingsProjectionCoversDeclaredFieldsWithoutAliasingDraft(t *testing.T
 		fields[0].Value = "mutated"
 		fields[0].Options[0].Value = "mutated"
 	}, 520, 700)
-	want := slices.Clone(settingsDraftFields)
+	want := slices.Clone(settings.Fields)
 	slices.Sort(want)
 	slices.Sort(names)
-	if !reflect.DeepEqual(want, names) || !reflect.DeepEqual(a.settingsFormState(), before) || len(a.commands.order) != roots {
+	if !reflect.DeepEqual(want, names) || !reflect.DeepEqual(a.settings.Report(a.settingsHost()), before) || len(a.commands.order) != roots {
 		t.Fatal("projection omits fields, aliases draft or executes", names)
 	}
 }
+func TestOpeningSettingsReportsTheFormThatIsShown(t *testing.T) {
+	a, _, _ := operationFixture(t)
+	r := auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+	shown, _ := a.panelAux("settings")
+	if after := feature.PanelFact.In(r.Receipts[0].Effects[0].After); after == nil || !after.Visible || *after != *shown {
+		t.Fatal("the receipt tells of another form", after, shown)
+	}
+}
+
 func TestSettingsPanelJumpClosesAlongTheOpeningExecution(t *testing.T) {
 	for _, surface := range []string{"版本与更新", "诊断控制台"} {
 		t.Run(surface, func(t *testing.T) {
@@ -44,11 +55,11 @@ func TestSettingsPanelJumpClosesAlongTheOpeningExecution(t *testing.T) {
 			queue := fileSelectionQueue(a)
 			t.Cleanup(func() { a.cancelUICommands(); logTask(a).Stop(); logFollow(a).Stop() })
 			auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
-			a.editSetting("font", "unsubmitted font", "test")
+			editSetting(a, "font", "unsubmitted font")
 			if surface == "诊断控制台" {
-				a.submitSettingsEdit("test", settingsEditRequest{Category: "diagnostics"})
+				submitSettings(a, settings.Edit{Category: "diagnostics"})
 			}
-			draft := a.settingsDraft.Font
+			draft := settingsForm(a).Font
 			before := len(a.commands.order)
 			tt := ui.NewTester(a.settingsView, 520, 700)
 			tt.Frame()
@@ -58,8 +69,8 @@ func TestSettingsPanelJumpClosesAlongTheOpeningExecution(t *testing.T) {
 			for logTask(a).Busy {
 				fileSelectionApply(t, queue)
 			}
-			if len(a.commands.order) != before+1 || a.settings || a.settingsDraft.Font != draft {
-				t.Fatal("jump lost draft or created extra close root", len(a.commands.order)-before, a.settings, a.error)
+			if len(a.commands.order) != before+1 || a.settings.State.Open() || settingsForm(a).Font != draft {
+				t.Fatal("jump lost draft or created extra close root", len(a.commands.order)-before, a.settings.State.Open(), a.error)
 			}
 			result, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
 			found := false
@@ -82,7 +93,7 @@ func TestSettingsNativePendingSaveCannotApplyReplacementDraft(t *testing.T) {
 	replace := false
 	tt := ui.NewTester(func(c *ui.Context) {
 		if replace {
-			a.editSetting("font", "replacement font", "test")
+			editSetting(a, "font", "replacement font")
 			replace = false
 		}
 		a.settingsView(c)
@@ -96,7 +107,7 @@ func TestSettingsNativePendingSaveCannotApplyReplacementDraft(t *testing.T) {
 	tt.Press(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
 	replace = true
 	tt.Release(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
-	if !a.settings || a.settingsDraft.Font != "replacement font" || cmdkernel.Key(a.prefs) != prefs || len(a.commands.order) != before+1 {
+	if !a.settings.State.Open() || settingsForm(a).Font != "replacement font" || cmdkernel.Key(a.prefs) != prefs || len(a.commands.order) != before+1 {
 		t.Fatal("old pending click applied a new draft")
 	}
 }
@@ -107,7 +118,7 @@ func TestSettingsSameReportProbesTheAcceptedEditPrefix(t *testing.T) {
 	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
 	wrapper := appGitWrapper(t)
 	var frame settingsFrame
-	_ = ui.NewTester(func(c *ui.Context) { frame = a.settingsProjection(c) }, 520, 700)
+	_ = ui.NewTester(func(c *ui.Context) { frame = a.settingsFrame(c) }, 520, 700)
 	values := frame.model.Values()
 	report := settingsui.Report{Actions: []settingsui.Action{
 		{Kind: settingsui.Edit, Scene: values.Scene, Token: values.FormToken, Name: "gitExecutable", Value: wrapper, Source: "button"},
@@ -118,7 +129,7 @@ func TestSettingsSameReportProbesTheAcceptedEditPrefix(t *testing.T) {
 	}
 	id := a.commands.order[len(a.commands.order)-1]
 	result := wait(id)
-	if result.Status != "completed" || gitProgram(a).Candidate != wrapper || gitProgram(a).Probe == nil || gitProgram(a).Probe.Executable != wrapper || a.settingsDraft.GitExecutable != wrapper || a.prefs.GitExecutable != "" {
+	if result.Status != "completed" || gitProgram(a).Candidate != wrapper || gitProgram(a).Probe == nil || gitProgram(a).Probe.Executable != wrapper || settingsForm(a).GitExecutable != wrapper || a.prefs.GitExecutable != "" {
 		t.Fatal("probe lost accepted draft or applied settings", result.Status, result.Error, gitProgram(a).Candidate)
 	}
 }
@@ -133,10 +144,29 @@ func TestSettingsNumericReadingIsInstalledAfterTheBusinessDraft(t *testing.T) {
 	tt.ClickAt(bounds.X+12, bounds.Y+bounds.H/2)
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Type("18")
-	key, _, _, _, _ := a.settingsNumberSpec("fontSize", a.settingsDraft)
-	number := a.numberDrafts[key]
-	if number.Draft != "18" || number.Caret != 2 || number.Anchor != 2 || a.settingsDraft.FontSize != 18 || a.prefs.FontSize == 18 {
+	number := a.settings.State.Save().Numbers["font-size"]
+	if number.Draft != "18" || number.Caret != 2 || number.Anchor != 2 || settingsForm(a).FontSize != 18 || a.prefs.FontSize == 18 {
 		t.Fatal("native reading preceded business publication", number)
+	}
+}
+
+func TestSettingsKeepTheCursorWhenTheSameReportLeavesTheField(t *testing.T) {
+	a, _, _ := operationFixture(t)
+	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+	editSetting(a, "fontSize", "18")
+	var frame settingsFrame
+	_ = ui.NewTester(func(c *ui.Context) { frame = a.settingsFrame(c) }, 520, 700)
+	values := frame.model.Values()
+	reading := settingsui.NumberReading{Key: "font-size"}
+	reading.Reading.Caret, reading.Reading.Anchor = 1, 2
+	report := settingsui.Report{Numbers: []settingsui.NumberReading{reading}, Actions: []settingsui.Action{
+		{Kind: settingsui.Category, Scene: values.Scene, Token: values.FormToken, Value: "diagnostics", Source: "button"},
+	}}
+	if err := a.consumeSettingsReport(frame, report); err != nil {
+		t.Fatal(err)
+	}
+	if n := a.settings.State.Save().Numbers["font-size"]; a.settings.State.Category() != "diagnostics" || n.Caret != 1 || n.Anchor != 2 {
+		t.Fatal("the cursor was lost", a.settings.State.Category(), n)
 	}
 }
 
@@ -145,7 +175,7 @@ func TestSettingsNativeSaveAndFailurePreserveDraftAndRestart(t *testing.T) {
 		t.Run(map[bool]string{false: "saved", true: "write-failed"}[fail], func(t *testing.T) {
 			a, _, _ := operationFixture(t)
 			auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
-			a.editSetting("font", "native saved font", "test")
+			editSetting(a, "font", "native saved font")
 			before := cmdkernel.Key(a.prefs)
 			if fail {
 				if err := os.Remove(prefPath()); err != nil && !os.IsNotExist(err) {
@@ -166,11 +196,11 @@ func TestSettingsNativeSaveAndFailurePreserveDraftAndRestart(t *testing.T) {
 			}
 			result, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
 			if fail {
-				if result.Status != "failed" || !a.settings || cmdkernel.Key(a.prefs) != before || a.settingsDraft.Font != "native saved font" {
+				if result.Status != "failed" || !a.settings.State.Open() || cmdkernel.Key(a.prefs) != before || settingsForm(a).Font != "native saved font" {
 					t.Fatal("save failure lost state", result.Status, result.Error)
 				}
 			} else {
-				if result.Status != "completed" || a.settings || a.prefs.Font != "native saved font" {
+				if result.Status != "completed" || a.settings.State.Open() || a.prefs.Font != "native saved font" {
 					t.Fatal("save not applied", result.Status, result.Error)
 				}
 				b := &App{}
@@ -185,15 +215,24 @@ func TestSettingsNativeSaveAndFailurePreserveDraftAndRestart(t *testing.T) {
 func TestSettingsNativeScrollSnapshotAndRestoreRejectOldComponent(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
-	a.editSetting("font", "pending scroll draft", "test")
+	editSetting(a, "font", "pending scroll draft")
 	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
-	a.submitSettingsEdit("test", settingsEditRequest{Category: "diagnostics"})
-	a.settingsScroll.Y = 100000
+	submitSettings(a, settings.Edit{Category: "diagnostics"})
+	a.settings.Scrolled(0, 100000)
 	tt := ui.NewTester(a.settingsView, 720, 400)
 	tt.Frame()
 	_, reading, mounted := a.settingsUI.Reading()
 	if !mounted || reading.Y <= 0 || reading.Y >= 100000 {
 		t.Fatal("native scroll was not clamped", reading)
+	}
+	tt.Frame()
+	if y := a.settings.State.Save().SettingsY; y != reading.Y {
+		t.Fatal("the state did not follow the drawing", y, reading.Y)
+	}
+	// Until the next drawing the component knows better.
+	a.settings.Scrolled(0, 5)
+	if y := a.settings.Saved(a.settingsHost()).SettingsY; y != reading.Y {
+		t.Fatal("the position is not read from the component", y)
 	}
 	raw, err := a.workspaceSnapshot()
 	if err != nil {
@@ -207,13 +246,16 @@ func TestSettingsNativeScrollSnapshotAndRestoreRejectOldComponent(t *testing.T) 
 		t.Fatal("snapshot missed post-layout reading", saved.Panels.SettingsY, reading.Y)
 	}
 	saved.Panels.SettingsY = 31
-	b := &App{prefs: a.prefs, settingsUI: a.settingsUI, settingsReadingScene: a.settingsReadingScene, resume: &workspaceRuntime{panels: &saved.Panels}}
-	b.restorePanels()
-	if b.settingsReadingValue().Y != 31 {
+	panels := saved.Panels
+	a.resume.panels = &panels
+	a.restorePanels()
+	if a.settings.Saved(a.settingsHost()).SettingsY != 31 {
 		t.Fatal("old native state replaced restored coordinates")
 	}
+	b := &App{prefs: a.prefs, resume: &workspaceRuntime{panels: &saved.Panels}}
+	b.restorePanels()
 	_ = ui.NewTester(b.settingsView, 520, 700)
-	if b.settingsDraft.Font != "pending scroll draft" || b.prefs.Font == b.settingsDraft.Font || len(b.commands.order) != 0 || gitTask(b).Busy {
+	if settingsForm(b).Font != "pending scroll draft" || b.prefs.Font == settingsForm(b).Font || len(b.commands.order) != 0 || gitTask(b).Busy {
 		t.Fatal("restore replayed or applied draft")
 	}
 }
@@ -221,7 +263,7 @@ func TestSettingsNativeScrollSnapshotAndRestoreRejectOldComponent(t *testing.T) 
 func TestCLINarrowSettingsHasOneConnectionSurface(t *testing.T) {
 	a, _, _ := collaborationFixture(t)
 	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
-	a.submitSettingsEdit("test", settingsEditRequest{Category: "connection"})
+	submitSettings(a, settings.Edit{Category: "connection"})
 	for _, width := range []int{530, 1024} {
 		tt := ui.NewTester(a.managementView, width, 590)
 		settleKeyboard(tt)
@@ -234,5 +276,58 @@ func TestCLINarrowSettingsHasOneConnectionSurface(t *testing.T) {
 				t.Fatal(width, label, rect, tt.Texts())
 			}
 		}
+	}
+}
+
+func TestSettingsFrameShowsTheTriedProgramAndTheRunningServer(t *testing.T) {
+	a, _, _ := operationFixture(t)
+	_, wait := gitSettingQueue(t, a)
+	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+	wrapper := appGitWrapper(t)
+	result := a.ExecuteUICommand(a.pageCommandRequest("git.configure", string(cmdexec.EncodeArgs(cmdexec.Args{Executable: cmdexec.Text(wrapper)}))))
+	var running, idle settingsFrame
+	draw := func(into *settingsFrame) {
+		ui.NewTester(func(c *ui.Context) { *into = a.settingsFrame(c) }, 720, 400).Frame()
+	}
+	draw(&running)
+	if git := running.model.Values().Git; running.cancel == nil || !git.Busy || git.CancelKey == "" {
+		t.Fatal("the running trial cannot be canceled", running.cancel, git)
+	}
+	identity := running.model.Values().Git.CancelKey
+	if err := a.cancelSettingsTask(running, identity+"x"); err == nil || !gitTask(a).Busy {
+		t.Fatal("a trial that was not drawn was canceled", err)
+	}
+	if err := a.cancelSettingsTask(running, identity); err != nil {
+		t.Fatal(err)
+	}
+	if got := wait(result.RequestID); got.Status != "canceled" {
+		t.Fatal(got)
+	}
+	if err := a.cancelSettingsTask(running, identity); err == nil {
+		t.Fatal("a trial that has ended was canceled")
+	}
+	result = a.ExecuteUICommand(a.pageCommandRequest("git.configure", string(cmdexec.EncodeArgs(cmdexec.Args{Executable: cmdexec.Text(wrapper)}))))
+	if err := a.cancelSettingsTask(running, identity); err == nil || !gitTask(a).Busy {
+		t.Fatal("the button of the last trial canceled the next one", err)
+	}
+	if got := wait(result.RequestID); got.Status != "completed" {
+		t.Fatal(got)
+	}
+	draw(&idle)
+	if err := a.cancelSettingsTask(idle, ""); err == nil {
+		t.Fatal("there was nothing to cancel")
+	}
+	if git := idle.model.Values().Git; idle.cancel != nil || git.Busy || git.CancelKey != "" || git.CurrentPath != wrapper {
+		t.Fatal("the finished trial is not shown", idle.cancel, git)
+	}
+	text := func(s string) string { return s }
+	off := a.settingsCLI(text).Status
+	a.automation.server = &automation.Server{}
+	on := a.settingsCLI(text).Status
+	a.automation.err = "socket in use"
+	failed := a.settingsCLI(text).Status
+	a.automation.server, a.automation.err = nil, ""
+	if off != a.tr("已停用") || on != a.tr("已启动") || failed != "socket in use" {
+		t.Fatal(off, on, failed)
 	}
 }

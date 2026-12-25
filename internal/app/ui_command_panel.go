@@ -17,6 +17,7 @@ import (
 	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
+	"xggit/internal/preferences"
 	"xggit/internal/stdreader"
 )
 
@@ -214,8 +215,8 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 		}
 	}
 	p.values["executable"] = a.prefs.GitExecutable
-	if a.settings {
-		p.values["executable"] = a.settingsDraft.GitExecutable
+	if a.settings.State.Open() {
+		p.values["executable"] = a.settings.State.Form().GitExecutable
 	}
 	if id == "ui.focus" {
 		p.values["target"] = "history-search"
@@ -262,7 +263,7 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 		}
 		p.values["wrapEditor"] = "diff"
 		p.values["wrap"] = strconv.FormatBool(a.prefs.Wrap)
-		p.values["context"] = defaultDiffContext(a.prefs.DiffContext)
+		p.values["context"] = preferences.DiffContext(a.prefs.DiffContext)
 	}
 	p.values["tabWidth"] = strconv.Itoa(a.prefs.TabSize)
 	p.values["whitespace"] = strconv.FormatBool(a.prefs.ShowWhitespace)

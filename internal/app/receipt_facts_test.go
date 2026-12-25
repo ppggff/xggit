@@ -12,6 +12,7 @@ import (
 	"xggit/internal/feature/connections"
 	"xggit/internal/feature/logs"
 	"xggit/internal/feature/restart"
+	"xggit/internal/feature/settings"
 	"xggit/internal/feature/tag"
 	"xggit/internal/feature/theme"
 	"xggit/internal/feature/updates"
@@ -32,8 +33,8 @@ func TestReceiptFactsKeepTheirPublishedOrder(t *testing.T) {
 		updates.RevealFact.Of(new(updatecontrol.RevealFact)),
 		updates.InstallFact.Of(new(updatecontrol.InstallFact)),
 		updates.CheckFact.Of(new(updatecontrol.Fact)),
-		titlebarFact.Of(new(titlebar.Configuration)),
-		toolbarUseFact.Of(new(toolbarUseSummary)),
+		settings.TitlebarFact.Of(new(titlebar.Configuration)),
+		settings.ToolbarUseFact.Of(new(settings.UseSummary)),
 		logs.CleaningFact.Of(new(logs.CleaningSummary)),
 		feature.TasksFact.Of(new([]feature.TaskSummary)),
 		logs.SnapshotFact.Of(new(logs.SnapshotSummary)),

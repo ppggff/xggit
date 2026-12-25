@@ -18,6 +18,7 @@ import (
 	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
+	"xggit/internal/preferences"
 )
 
 // clipboard is the window service that copies, once a view has been drawn.
@@ -75,9 +76,9 @@ func (a *App) resolveClipboard(args cmdexec.Args) (*clipboardIntent, error) {
 			if err != nil {
 				return nil, err
 			}
-			text = agentguide.Prompt(command, language(a.prefs.Language))
+			text = agentguide.Prompt(command, preferences.Language(a.prefs.Language))
 			if a.prefs.CLIFeedback {
-				text += agentguide.FeedbackNote(language(a.prefs.Language))
+				text += agentguide.FeedbackNote(preferences.Language(a.prefs.Language))
 			}
 		case "cli-connection":
 			var err error

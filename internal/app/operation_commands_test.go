@@ -365,7 +365,7 @@ func TestModalDismissalsShareFeatureCommandsAndKeepSideEffects(t *testing.T) {
 						t.Fatal("catalog close lost cancel")
 					}
 				case "theme":
-					if a.themes.State.Open() || a.chooseJob.Busy || !a.settings {
+					if a.themes.State.Open() || a.chooseJob.Busy || !a.settings.State.Open() {
 						t.Fatal("theme close skipped import/settings")
 					}
 				case "diagnostics":

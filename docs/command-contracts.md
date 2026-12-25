@@ -9,7 +9,7 @@
 | ID | 正式处理器 | 目标准入 | 逆向 | 可用策略 | 主要状态 | 实际结果 |
 | --- | --- | --- | --- | --- | --- | --- |
 | about.link | feature:about.link | resolved-target | none | about-link | about | external-output |
-| activity.configure | auxiliary | resolved-target | none | base | settings | auxiliary |
+| activity.configure | feature:activity.configure | resolved-target | none | base | settings | auxiliary |
 | activity.panel | feature:activity.panel | resolved-target | none | base | settings | auxiliary |
 | app.about | auxiliary | resolved-target | none | base | about | auxiliary |
 | app.restart | feature:app.restart | resolved-target | none | restart | update-restart | update-restart |
@@ -147,7 +147,7 @@
 | history.undo | undo | foreground | none | undo | undo | undo |
 | identity.search | read-lifecycle | explicit-or-foreground | filter | base | workspace | repository |
 | image.zoom | read-lifecycle | resolved-target | none | reading-presentation | file-reading | reading |
-| interface.zoom | interface-zoom | resolved-target | none | base | settings | auxiliary |
+| interface.zoom | feature:interface.zoom | resolved-target | none | base | settings | auxiliary |
 | layout.detail | read-lifecycle | resolved-target | none | reading | file-reading | reading |
 | layout.panel | read-lifecycle | resolved-target | none | base | workspace | reading |
 | layout.reset | read-lifecycle | explicit-or-foreground | none | base | tab-layout | reading |
@@ -205,7 +205,7 @@
 | search.replay | read-lifecycle | explicit-or-foreground | none | base | workspace | repository |
 | search.select | read-lifecycle | resolved-target | none | result-selection | history | selection |
 | settings.apply | execution-configuration | foreground | none | execution-configuration | execution-configuration | execution-configuration |
-| settings.edit | settings-draft | resolved-target | none | base | settings-draft | auxiliary |
+| settings.edit | feature:settings.edit | resolved-target | none | base | settings-draft | auxiliary |
 | settings.open | auxiliary | resolved-target | none | settings-open | settings-draft | auxiliary |
 | sidebar.configure | repository-preferences | resolved-target | none | base | repository-preferences | preferences |
 | sidebar.navigate | sidebar | foreground | none | workspace-modal | workspace | repository |
@@ -246,7 +246,7 @@
 | todo.restore | collaboration | resolved-target | none | base | collaboration | collaboration |
 | todo.status | collaboration | resolved-target | none | base | collaboration | collaboration |
 | todo.update | collaboration | resolved-target | none | base | collaboration | collaboration |
-| toolbar.configure | auxiliary | resolved-target | none | base | settings | auxiliary |
+| toolbar.configure | feature:toolbar.configure | resolved-target | none | base | settings | auxiliary |
 | tree.expand | tree | resolved-target | none | base | workspace | reading |
 | tree.retry | tree | resolved-target | none | files | workspace | reading |
 | ui.commands | query:ui.commands | foreground | none | observation | observation | observation |
@@ -287,7 +287,7 @@
 | repository-browser | application-settings, current-run | repositoryBrowser, catalog | 关闭；直接打开时从本地开始，管理选择沿原草稿来源；名称升序、无过滤、隐藏点目录，默认无历史 | 成功读取的目录按来源保存；确认管理选择只填写原草稿，草稿沿管理面板保存 | 读取失败保留同一来源上次目录；历史保存失败保留当前目录与原历史；过期草稿不提交 | 重启加载历史及原管理草稿，浏览面板默认关闭，不重放目录读取或选择 |
 | repository-preferences | repository, application-settings | repositories, layout | defaults()/新仓库空收藏、原排序与侧栏偏好 | 原settings按仓库身份键及workspace v2；收藏增删/排序与真实逆向以既有Version1配对快照保存，实际发布后同步checkpoint | 准备/设置失败保原模型与栈；发布后会话失败保真实前缀/配对候选并明确失败 | 按实际settings hash直接安装偏好/排序/真实栈，未发布origin/latest不虚构；不重放收藏、移动、筛选或组合 |
 | settings | application-settings, current-run | settingsForm, activity, layout, git, automation, updates.automaticChecks | defaults()的已应用设置；自动检查默认开启；参数省略保现值 | 应用settings；规范化候选保存成功后发布，探测仅当前运行 | 旧有效磁盘及已应用设置保持，保原草稿/实际前缀，原执行失败 | 直接安装settings与独立草稿；不提交、不探测、不续任务 |
-| settings-draft | application-settings, current-run | settingsForm, settingsNumbers, inputDrafts, panels, sshProbe | settingsDraftFor/defaults()；打开时从已应用值准备独立草稿；category缺省general，切分类保留整份草稿 | 原workspace inputs/面板姿态及SettingsCategory；分类仅保存会话，不写settings；仅明确apply/configure保存应用settings | 草稿保留，旧已应用设置和有效文件保持 | 直接装草稿/原生阅读，不提交/探测/焦点或连接 |
+| settings-draft | application-settings, current-run | settingsForm, settingsNumbers, inputDrafts, panels, sshProbe | 从已应用设置派生，没有时用程序默认值；打开时从已应用值准备独立草稿；category缺省general，切分类保留整份草稿 | 原workspace inputs/面板姿态及SettingsCategory；分类仅保存会话，不写settings；仅明确apply/configure保存应用settings | 草稿保留，旧已应用设置和有效文件保持 | 直接装草稿/原生阅读，不提交/探测/焦点或连接 |
 | tab-layout | application-settings | repositories.pages.historyColumns, repositories.pages.filesColumns, repositories.pages.searchColumns, repositories.pages.blameColumns, repositories.pages.diffSplitPercent, repositories.pages.commitInfoHeight, repositories.pages.searchSplitPercent, repositories.pages.collaboration | 使用各标签类型的默认列布局和分隔尺寸 | 松手或恢复默认时写入工作区顶层，同类型跨仓库共用 | 保留上一份有效快照，报告已应用的布局，可重试保存 | 直接安装共享布局，旧工作区优先继承活动标签的自定义值 |
 | task-lifetime | current-run | jobs, updates, diagnostics, commandSequences | 当前运行无旧任务；原execution/target/job代次/Binding限定寿命 | 不保存任务/取消意图为待执行动作；实际记录按原operation存储 | 保实际事实与原事务取消结算，不伪造业务成功 | 不恢复旧执行/PID/取消请求；独立读取按保存目标重新取得资源 |
 | theme | application-settings, current-run | themes, themePreview, panels, settingsForm | defaults()原主题/主题编辑初值；草稿/预览/已应用调色板分离 | 原settings、主题目录文件及workspace编辑草稿/阅读；导出仅显式目标 | 保旧有效主题/设置与未提交草稿；已完成外部前缀如实报告 | 直接安装主题/草稿，Context只拿值副本；不apply/preview/save/import/export |

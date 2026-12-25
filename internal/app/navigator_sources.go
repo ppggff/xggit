@@ -7,6 +7,7 @@ import (
 
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
+	"xggit/internal/preferences"
 )
 
 type navigatorCommitScope uint8
@@ -160,7 +161,7 @@ func (a *App) collectNavigatorSources(mode navigatorCommitScope) ([]navCandidate
 		if saved != nil {
 			history = &navigatorCommitSource{
 				owner: s, common: s.repo.Identity(), worktree: s.repo.Path, sourceID: sourceIDs[s],
-				prefix: context + " · ", short: hashLength(a.prefs.HashLength),
+				prefix: context + " · ", short: preferences.HashLength(a.prefs.HashLength),
 				rows: make([]navigatorCommit, 0, count),
 			}
 		}

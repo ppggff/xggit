@@ -6,6 +6,7 @@ import (
 	"xggit/internal/diffreading"
 	"xggit/internal/feature"
 	"xggit/internal/filebodyview"
+	"xggit/internal/preferences"
 
 	"slices"
 	"xggit/internal/cmdexec"
@@ -32,7 +33,7 @@ func (a *App) diffReadingIdentity(p *page) string {
 }
 
 func (a *App) diffReadingPresentation(p *page, state diffreading.State) feature.PresentationSummary {
-	return feature.PresentationSummary{Kind: "diff-reading", Field: a.diffReadingIdentity(p), Path: p.currentPath, Revision: p.sourceRev, Value: state.EffectiveContext(defaultDiffContext(a.prefs.DiffContext)), Visible: state.EffectiveContext(defaultDiffContext(a.prefs.DiffContext)) == "full", TextKey: cmdkernel.Key(state), Target: len(state.Revealed)}
+	return feature.PresentationSummary{Kind: "diff-reading", Field: a.diffReadingIdentity(p), Path: p.currentPath, Revision: p.sourceRev, Value: state.EffectiveContext(preferences.DiffContext(a.prefs.DiffContext)), Visible: state.EffectiveContext(preferences.DiffContext(a.prefs.DiffContext)) == "full", TextKey: cmdkernel.Key(state), Target: len(state.Revealed)}
 }
 
 func (a *App) diffReadingToken(p *page) string {
@@ -63,7 +64,7 @@ func (a *App) prepareDiffReading(id string, args cmdexec.Args, p *page) (*diffRe
 		}
 		req = diffreading.Request{Context: args.Context}
 	}
-	after, err := diffreading.Prepare(state, defaultDiffContext(a.prefs.DiffContext), regions, req)
+	after, err := diffreading.Prepare(state, preferences.DiffContext(a.prefs.DiffContext), regions, req)
 	if err != nil {
 		return nil, err
 	}

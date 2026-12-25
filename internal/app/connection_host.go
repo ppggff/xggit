@@ -37,7 +37,7 @@ func (a *App) connectionStyle(c *ui.Context) connectionview.Style {
 // connectionForm starts the drawing of such a window.
 func (a *App) connectionForm(c *ui.Context) (*connectionform.Builder, connectionview.Values) {
 	b := connectionform.NewBuilder(func(key string) string { return localize(c.Locale(), key) }, a.textLifetime)
-	return b, connectionview.Values{NoRowHover: a.prefs.noListHover("repositories"), Style: a.connectionStyle(c), Available: a.catalog.store != nil, PanelToken: a.catalogPanelToken()}
+	return b, connectionview.Values{NoRowHover: a.prefs.NoListHover("repositories"), Style: a.connectionStyle(c), Available: a.catalog.store != nil, PanelToken: a.catalogPanelToken()}
 }
 
 func (a *App) connectionIcons(c *ui.Context) []connectionview.Icon {

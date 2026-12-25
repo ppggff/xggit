@@ -10,6 +10,7 @@ import (
 	"xggit/internal/historyrow"
 	"xggit/internal/pagekind"
 	"xggit/internal/pathlabel"
+	"xggit/internal/preferences"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -149,19 +150,15 @@ func sideDisplayLabel(r sideRow, locale ...string) string {
 	}
 	return label
 }
-func hashLength(n int) int {
-	if n == 0 {
-		return 9
-	}
-	return max(7, min(64, n))
+func (a *App) short(id string) string {
+	return id[:min(len(id), preferences.HashLength(a.prefs.HashLength))]
 }
-func (a *App) short(id string) string { return id[:min(len(id), hashLength(a.prefs.HashLength))] }
 func hasHistory(p *page) bool {
 	return p.kind.Traits().List == pagekind.Commits
 }
 func historyTextFormat(locale ...string) historyrow.Format {
 	t := localeText(locale)
-	return historyrow.Format{English: len(locale) > 0 && language(locale[0]) == "en", Missing: t("未记录"), Author: t("作者："), Committer: t("\n提交者："), AuthorTime: t("作者时间："), CommitTime: t("\n提交时间："), OrderHint: t("\n历史保留父子顺序，不保证作者日期递减")}
+	return historyrow.Format{English: len(locale) > 0 && preferences.Language(locale[0]) == "en", Missing: t("未记录"), Author: t("作者："), Committer: t("\n提交者："), AuthorTime: t("作者时间："), CommitTime: t("\n提交时间："), OrderHint: t("\n历史保留父子顺序，不保证作者日期递减")}
 }
 func relativeTime(stamp int64, now time.Time, locale ...string) string {
 	return historyTextFormat(locale...).RelativeTime(stamp, now)

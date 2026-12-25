@@ -44,7 +44,7 @@ func settingsUISource(r *Report, rel string, file *ast.File) {
 				case *ast.FuncLit:
 					issue("assembly captures business closure")
 				case *ast.CallExpr:
-					if !slices.Contains([]string{"settingsui.New", "a.settingsProjection", "a.settingsUI.Render", "frame.model.Values", "a.consumeSettingsReport", "err.Error"}, nodePublicationText(x.Fun)) {
+					if !slices.Contains([]string{"settingsui.New", "a.settings.State.Open", "a.settingsFrame", "a.settingsUI.Render", "frame.model.Values", "a.consumeSettingsReport", "err.Error"}, nodePublicationText(x.Fun)) {
 						issue("assembly executes unbounded helper")
 					}
 				case *ast.AssignStmt:

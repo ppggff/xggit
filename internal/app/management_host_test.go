@@ -4,17 +4,18 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 	"xggit/internal/settingsview"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestManagementSectionsKeepIndependentDrafts(t *testing.T) {
 	a, _, _ := collaborationFixture(t)
 	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
-	a.editSetting("font", "unsaved setting", "test")
-	original := cloneReadingPrefs(a.settingsDraft)
+	editSetting(a, "font", "unsaved setting")
+	original := settingsForm(a)
 	tt := ui.NewTester(a.managementView, 1000, 700)
 	click := func(label string) {
 		t.Helper()
@@ -36,11 +37,11 @@ func TestManagementSectionsKeepIndependentDrafts(t *testing.T) {
 		}
 	}
 	click("阅读与 Diff")
-	if a.settingsCategory != "reading" {
+	if a.settings.State.Category() != "reading" {
 		t.Fatal("horizontal settings tab did not use category command")
 	}
 	click("仓库管理")
-	if a.managementDestination() != "catalog" || !a.settings || !a.catalog.panel.Open {
+	if a.managementDestination() != "catalog" || !a.settings.State.Open() || !a.catalog.panel.Open {
 		t.Fatal("catalog did not become the visible section", a.managementError)
 	}
 	auxiliaryRun(t, a, "catalog.filter", cmdexec.Args{Query: cmdexec.Text("pending catalog query")})
@@ -52,12 +53,12 @@ func TestManagementSectionsKeepIndependentDrafts(t *testing.T) {
 		t.Fatal("obsolete grant section visible")
 	}
 	click("设置")
-	if a.managementDestination() != "settings" || a.settingsCategory != "reading" ||
-		!reflect.DeepEqual(original, a.settingsDraft) || a.catalog.panel.Query != "pending catalog query" {
+	if a.managementDestination() != "settings" || a.settings.State.Category() != "reading" ||
+		!reflect.DeepEqual(original, settingsForm(a)) || a.catalog.panel.Query != "pending catalog query" {
 		t.Fatal("section changes lost an owned draft")
 	}
 	click("关闭")
-	if a.managementDestination() != "" || a.settings || a.catalog.panel.Open {
+	if a.managementDestination() != "" || a.settings.State.Open() || a.catalog.panel.Open {
 		t.Fatal("closing left a hidden panel open", a.managementError)
 	}
 }

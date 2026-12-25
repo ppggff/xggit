@@ -2,6 +2,18 @@
 
 已完成改动的实现说明、取舍和测量，新条目加在最前面。各条反映写下时的情况，可能已被后来的改动取代。当前结构见[架构](architecture.md)，日常命令和约定见[开发文档](development.md)。
 
+## 设置窗口拆成独立功能包 · 2026-12-25
+
+设置窗口、界面缩放、活动动画和标题栏快捷入口搬进 `internal/feature/settings`，设置的内容和取值规则搬进中立包 `internal/preferences`。`settings.edit`、`interface.zoom`、`activity.configure` 和 `toolbar.configure` 由功能包声明，参数、回执、`ui.state` 和存档格式不变。
+
+- **设置只有一处定义。** 默认值、范围和「不认识的值怎么办」原来分在 `app` 的几个文件里，现在都在 `preferences`。头像的设置项归 `avatar`。`app` 的 `prefs` 内嵌 `preferences.Values`，其余字段属于收藏、主题、服务器等功能。
+- **设置文件里字段的先后变了。** 内容和名称不变，新旧版本可以互相读取。
+- **草稿是不可变的值。** 原来命令直接改 `App` 上的表单、数字框和搜索框，现在在副本上算好再装上。
+- **窗口的模型由功能包生成。** `app` 只提供主题列表、更新状态、Git 程序和 CLI 连接的情况，并执行控件对应的命令。
+- **搜索不进操作历史。** 这是原有的行为，原来靠旧执行类型判断。现在由 `feature.Transient` 声明。
+- **没有搬的。** 打开和关闭窗口要同时处理其他面板，留在面板协调；保存整张表单的 `settings.apply` 由 `feature/connections` 执行，因为它可能先要探测 Git 程序。
+- **归类更正。** `management_host.go` 是仓库管理和设置共用的窗口挂载。其中与协作者、客户端筛选有关的部分移到 `management_collaboration.go`，内容没有改，随讨论功能一起搬。
+
 ## 版本文件和导出拆成独立功能包 · 2026-12-25
 
 「选择版本文件」窗口的 7 条命令搬进 `internal/feature/versions`，`results.export` 和 `artifact.export` 搬进 `internal/feature/export`。命令参数、回执、`ui.state` 和存档的内容不变，命令表里只有处理者的名字变了。

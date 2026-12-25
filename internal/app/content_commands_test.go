@@ -1,15 +1,14 @@
 package app
 
-import "xggit/internal/stdreader"
-
 import (
 	"encoding/json"
 	"reflect"
 	"testing"
+	"xggit/internal/cmdexec"
+	"xggit/internal/stdreader"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
-	"xggit/internal/cmdexec"
 )
 
 func TestContentCommandsTargetsScopeAndRestore(t *testing.T) {
@@ -161,7 +160,7 @@ func TestContentCommandsGuardAndUIPath(t *testing.T) {
 		p.preview = 1
 		p.fileJob.Busy = false
 		p.detail.clear()
-		a.settings = false
+		showSettings(a, false)
 		switch reason {
 		case "loading":
 			p.fileJob.Busy = true
@@ -170,7 +169,7 @@ func TestContentCommandsGuardAndUIPath(t *testing.T) {
 		case "restore":
 			p.reopenAt(&savedPage{})
 		case "modal":
-			a.settings = true
+			showSettings(a, true)
 		case "unified-old":
 			p.preview = 0
 			a.prefs.Layout = int(editor.DiffUnified)

@@ -20,7 +20,7 @@ func (a *App) logsPanel(c *ui.Context) logs.Panel {
 		Task: func(operation string) string {
 			return operations.Task(operation, func(key string) string { return localize(c.Locale(), key) })
 		},
-		NoRowHover: a.prefs.noListHover("diagnostics"), QueryLifetime: a.textLifetime("diagnostic/query"),
+		NoRowHover: a.prefs.NoListHover("diagnostics"), QueryLifetime: a.textLifetime("diagnostic/query"),
 		Style: logview.Style{
 			MenuDecorated: paint.Decorated("action.border"), InputDecorated: paint.Decorated("input.border"),
 			MenuBorder: paint.Widget("action.border"), InputBorder: paint.Widget("input.border"),

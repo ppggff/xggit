@@ -6,9 +6,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/gitread"
+	"xggit/internal/preferences"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestSidebarColumnsAndHoverActions(t *testing.T) {
@@ -114,13 +116,13 @@ func TestCommitCopiesUseFullMessageAndConfiguredHash(t *testing.T) {
 		t.Fatal("hash presentation altered original commit data")
 	}
 	installSettingsViewFixture(a)
-	a.settingsDraft.HashLength = 15
-	a.settings = false
+	editForm(a, func(f *preferences.Form) { f.HashLength = 15 })
+	showSettings(a, false)
 	if len(a.short(co.OID)) != 12 {
 		t.Fatal("cancel leaked draft")
 	}
 	installSettingsViewFixture(a)
-	a.settingsDraft.HashLength = 15
+	editForm(a, func(f *preferences.Form) { f.HashLength = 15 })
 	a.applySettings()
 	if len(a.short(co.OID)) != 15 {
 		t.Fatal("save failed")

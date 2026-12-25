@@ -12,6 +12,7 @@ import (
 
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
+	"xggit/internal/preferences"
 )
 
 func TestAutomationProjectionsPureAndAllowlisted(t *testing.T) {
@@ -53,7 +54,7 @@ func TestAutomationSettingsDraftRestoreDoesNotApply(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	installSettingsViewFixture(a)
 	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "automationEnabled", Value: "true"}}})
-	if a.prefs.AutomationEnabled || a.automation.server != nil || a.settingsDraft.AutomationEnabled == nil || !*a.settingsDraft.AutomationEnabled {
+	if a.prefs.AutomationEnabled || a.automation.server != nil || settingsForm(a).AutomationEnabled == nil || !*settingsForm(a).AutomationEnabled {
 		t.Fatal("draft enabled access")
 	}
 	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
@@ -68,21 +69,21 @@ func TestAutomationSettingsDraftRestoreDoesNotApply(t *testing.T) {
 	b, _, _ := operationFixture(t)
 	b.resume = &workspaceRuntime{panels: &v.Panels, inputs: v.Inputs}
 	b.restorePanels()
-	if b.prefs.AutomationEnabled || b.settingsDraft.AutomationEnabled == nil || !*b.settingsDraft.AutomationEnabled || b.automation.server != nil || len(b.commands.order) != 0 {
+	if b.prefs.AutomationEnabled || settingsForm(b).AutomationEnabled == nil || !*settingsForm(b).AutomationEnabled || b.automation.server != nil || len(b.commands.order) != 0 {
 		t.Fatal("restore executed draft")
 	}
 	snapshot := a.UIState()
 	*snapshot.Drafts.Settings.AutomationEnabled = false
-	if !*a.settingsDraft.AutomationEnabled {
+	if !*settingsForm(a).AutomationEnabled {
 		t.Fatal("UI snapshot aliases permission draft")
 	}
-	d := cloneReadingPrefs(a.settingsDraft)
+	d := settingsForm(a)
 	*d.AutomationEnabled = false
-	if !*a.settingsDraft.AutomationEnabled {
+	if !*settingsForm(a).AutomationEnabled {
 		t.Fatal("draft alias")
 	}
-	base := prefs{AutomationEnabled: true}
-	if !readingSettings(base, readingPrefs{}).AutomationEnabled {
+	base := preferences.Values{AutomationEnabled: true}
+	if !base.With(preferences.Form{}).AutomationEnabled {
 		t.Fatal("absent old draft disabled preference")
 	}
 }

@@ -72,7 +72,7 @@ func (a *App) textLifetime(key string) string {
 		return fmt.Sprintf("%s:navigator:%d", run, a.navigator.inputSession)
 	}
 	if strings.HasPrefix(key, "settings/") {
-		return fmt.Sprintf("%s:%d", run, a.settingsSession)
+		return a.settings.State.Lifetime(run)
 	}
 	if strings.HasPrefix(key, "ssh/") {
 		return fmt.Sprintf("%s:%d", run, a.connections.State.Session())

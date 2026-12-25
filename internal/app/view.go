@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 	"xggit/internal/pagekind"
+	"xggit/internal/preferences"
 	"xggit/internal/viewui"
 
 	"xggit/internal/cmdexec"
@@ -15,7 +16,7 @@ import (
 )
 
 func (a *App) view(c *ui.Context) {
-	c.SetZoom(float32(interfaceZoom(a.prefs.InterfaceZoom)) / 100)
+	c.SetZoom(float32(preferences.Zoom(a.prefs.InterfaceZoom)) / 100)
 	a.bindClipboard(c)
 	a.beginWorkspaceFrame()
 	defer a.endWorkspaceFrame(c)

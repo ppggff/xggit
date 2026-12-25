@@ -29,7 +29,7 @@ func TestKeyboardPlaceDescribesWhatIsInFront(t *testing.T) {
 		change func()
 		place  func(*keyboard.Place)
 	}{
-		"settings":    {func() { a.settings = true }, func(v *keyboard.Place) { v.Covered = true }},
+		"settings":    {func() { showSettings(a, true) }, func(v *keyboard.Place) { v.Covered = true }},
 		"message":     {func() { a.messageOpen = true }, func(v *keyboard.Place) { v.Covered = true }},
 		"choosing":    {func() { a.chooseJob.Busy = true }, func(v *keyboard.Place) { v.Covered = true }},
 		"version":     {func() { a.versions.State = versions.Restore(versions.Saved{Open: true}) }, func(v *keyboard.Place) { v.Covered = true }},
@@ -48,7 +48,7 @@ func TestKeyboardPlaceDescribesWhatIsInFront(t *testing.T) {
 		"module":      {func() { p.module = &gitread.SubmoduleInfo{} }, func(v *keyboard.Place) { v.Readable = false }},
 		"no files":    {func() { p.files = nil }, func(v *keyboard.Place) { v.Readable = false }},
 	} {
-		app, session, state := a.settings, s.unavailable, p.pageState
+		app, session, state := a.settings.State.Open(), s.unavailable, p.pageState
 		preview, commit, loading, job, large, module, files := p.preview, p.commit, p.loadingSnapshot, p.fileJob, p.largeFile, p.module, p.files
 		tc.change()
 		expected := want
@@ -56,7 +56,8 @@ func TestKeyboardPlaceDescribesWhatIsInFront(t *testing.T) {
 		if got := a.keyboardPlace(); got != expected {
 			t.Errorf("%s: %+v", name, got)
 		}
-		a.settings, s.unavailable, p.pageState = app, session, state
+		showSettings(a, app)
+		s.unavailable, p.pageState = session, state
 		p.preview, p.commit, p.loadingSnapshot, p.fileJob, p.largeFile, p.module, p.files = preview, commit, loading, job, large, module, files
 		a.messageOpen, a.chooseJob.Busy, a.commands.library.open, a.palette, a.commands.panel.open = false, false, false, false, false
 		a.versions.State = versions.State{}
@@ -125,11 +126,11 @@ func TestShortcutsStopWhereTheyNoLongerBelong(t *testing.T) {
 		t.Error("ran while closing")
 	}
 	a.closing = false
-	a.settings = true
+	showSettings(a, true)
 	if runs(f, focus) {
 		t.Error("ran behind the settings")
 	}
-	a.settings = false
+	showSettings(a, false)
 	for _, key := range []string{"-1", strconv.Itoa(len(f.entries)), "x", ""} {
 		a.error = ""
 		if runs(f, key) || a.error != "快捷键缺少已登记语义" {

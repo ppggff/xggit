@@ -12,6 +12,8 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
+	"xggit/internal/feature/settings"
+	"xggit/internal/preferences"
 	"xggit/internal/workspacesnapshot"
 )
 
@@ -174,28 +176,28 @@ func TestListHoverSettingsHaveIndependentDraftAndSavedValues(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
 	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Category: "list-hover"})
-	fields := make([]cmdexec.FormField, 0, len(listHoverOptions))
-	for _, option := range listHoverOptions {
-		fields = append(fields, cmdexec.FormField{Name: option.field, Value: "false"})
+	fields := make([]cmdexec.FormField, 0, len(preferences.ListHovers))
+	for _, option := range preferences.ListHovers {
+		fields = append(fields, cmdexec.FormField{Name: option.Field, Value: "false"})
 	}
 	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: fields})
 	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "filesRowHover", Value: "true"}}})
-	bad := a.submitSettingsEdit("test", settingsEditRequest{Fields: []cmdexec.FormField{{Name: "filesRowHover", Value: "invalid"}}})
-	if bad.Status != "rejected" || len(a.UIState().Layout.ListHoverDisabled) != 0 || len(a.settingsDraft.ListHoverDisabled) != len(fields)-1 {
+	bad := submitSettings(a, settings.Edit{Fields: []settings.Field{{Name: "filesRowHover", Value: "invalid"}}})
+	if bad.Status != "rejected" || len(a.UIState().Layout.ListHoverDisabled) != 0 || len(settingsForm(a).ListHoverDisabled) != len(fields)-1 {
 		t.Fatal("invalid edit or draft changed applied settings", bad)
 	}
-	if got := decodeAppReadingPrefs(encodeAppReadingPrefs(a.settingsDraft)); !slices.Equal(got.ListHoverDisabled, a.settingsDraft.ListHoverDisabled) {
+	if got := decodeAppReadingPrefs(encodeAppReadingPrefs(a.settings.State.Form())); !slices.Equal(got.ListHoverDisabled, settingsForm(a).ListHoverDisabled) {
 		t.Fatal("workspace draft lost per-list hover choices")
 	}
 	auxiliaryRun(t, a, "settings.apply", cmdexec.Args{})
 	restarted := &App{}
 	restarted.load()
-	if restarted.prefs.noListHover("files") || !restarted.prefs.noListHover("history") || !slices.Equal(a.UIState().Layout.ListHoverDisabled, restarted.UIState().Layout.ListHoverDisabled) {
+	if restarted.prefs.NoListHover("files") || !restarted.prefs.NoListHover("history") || !slices.Equal(a.UIState().Layout.ListHoverDisabled, restarted.UIState().Layout.ListHoverDisabled) {
 		t.Fatal("per-list settings did not survive restart")
 	}
-	draft := settingsDraftFor(restarted.prefs)
-	for _, option := range listHoverOptions {
-		draft.ListHoverDisabled = setListHover(draft.ListHoverDisabled, option.list, true)
+	draft := restarted.prefs.Form()
+	for _, option := range preferences.ListHovers {
+		draft.ListHoverDisabled = preferences.WithListHover(draft.ListHoverDisabled, option.List, true)
 	}
 	wire, err := json.Marshal(encodeAppReadingPrefs(draft))
 	if err != nil {
@@ -206,7 +208,7 @@ func TestListHoverSettingsHaveIndependentDraftAndSavedValues(t *testing.T) {
 		t.Fatal(err)
 	}
 	decoded := decodeAppReadingPrefs(saved)
-	if decoded.ListHoverDisabled == nil || len(decoded.ListHoverDisabled) != 0 || len(readingSettings(restarted.prefs, decoded).ListHoverDisabled) != 0 {
+	if decoded.ListHoverDisabled == nil || len(decoded.ListHoverDisabled) != 0 || len(restarted.prefs.With(decoded).ListHoverDisabled) != 0 {
 		t.Fatal("explicitly enabling all lists in the draft was lost after JSON round trip")
 	}
 }

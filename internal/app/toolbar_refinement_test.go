@@ -10,7 +10,9 @@ import (
 	"testing"
 
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/settings"
 	"xggit/internal/gitread"
+	"xggit/internal/preferences"
 	"xggit/internal/titlebar"
 	"xggit/internal/workspacenav"
 
@@ -36,7 +38,7 @@ func TestToolbarUsageSettingsAndRestoreDoNotReplay(t *testing.T) {
 	if a.prefs.ToolbarUsage["diagnostics.open"].Count != 2 || a.UIState().Token == before {
 		t.Fatal("usage missing", a.prefs.ToolbarUsage)
 	}
-	rank := a.rankedToolbarActions()
+	rank := settings.Ranked(a.prefs.Values)
 	if len(rank) != 3 || rank[2].ID != "diagnostics.open" || !rank[2].Recent || rank[0].ID != "settings.open" {
 		t.Fatal(rank)
 	}
@@ -52,10 +54,10 @@ func TestToolbarUsageSettingsAndRestoreDoNotReplay(t *testing.T) {
 	}
 	installSettingsViewFixture(a)
 	two := 2
-	a.settingsDraft.ToolbarSlots = &two
+	editForm(a, func(f *preferences.Form) { f.ToolbarSlots = &two })
 	snapshot := a.UIState()
 	*snapshot.Drafts.Settings.ToolbarSlots = 4
-	if *a.settingsDraft.ToolbarSlots != 2 {
+	if *settingsForm(a).ToolbarSlots != 2 {
 		t.Fatal("state query aliases live draft")
 	}
 	a.logs.Close()
@@ -74,20 +76,20 @@ func TestToolbarUsageSettingsAndRestoreDoNotReplay(t *testing.T) {
 	}
 	b.resume = &workspaceRuntime{panels: &state.Panels}
 	b.restorePanels()
-	if !b.settings || b.settingsDraft.ToolbarSlots == nil || *b.settingsDraft.ToolbarSlots != 2 || b.prefs.ToolbarSlots != 5 || len(b.commands.order) != 0 {
+	if !b.settings.State.Open() || settingsForm(b).ToolbarSlots == nil || *settingsForm(b).ToolbarSlots != 2 || b.prefs.ToolbarSlots != 5 || len(b.commands.order) != 0 {
 		t.Fatal("draft applied or command replayed")
 	}
 	if !reflect.DeepEqual(a.prefs.ToolbarUsage, b.prefs.ToolbarUsage) {
 		t.Fatal("restore changed ranking")
 	}
 	// Older settings drafts have no count: applying them preserves the saved value.
-	old := readingPrefs{}
-	if readingSettings(b.prefs, old).ToolbarSlots != 5 {
+	old := preferences.Form{}
+	if b.prefs.With(old).ToolbarSlots != 5 {
 		t.Fatal("legacy draft overwrote setting")
 	}
-	a.settings = false
+	showSettings(a, false)
 	installSettingsViewFixture(a)
-	a.settingsDraft.ToolbarSlots = &two
+	editForm(a, func(f *preferences.Form) { f.ToolbarSlots = &two })
 	if r := a.ExecuteUICommand(a.pageCommandRequest("settings.apply", `{}`)); r.Status != "completed" || a.prefs.ToolbarSlots != 2 {
 		t.Fatal(r)
 	}
@@ -107,7 +109,7 @@ func TestToolbarOnlyLearnsEligibleCommandsAndStaysFixed(t *testing.T) {
 	settleKeyboard(tt)
 	visible := func() map[string]ui.Rect {
 		out := map[string]ui.Rect{}
-		for _, item := range toolbarPool {
+		for _, item := range settings.Openers() {
 			if rect, ok := tt.Find("快捷入口 · " + item.Title); ok {
 				out[item.ID] = rect
 			}
@@ -130,8 +132,8 @@ func TestToolbarOnlyLearnsEligibleCommandsAndStaysFixed(t *testing.T) {
 		t.Fatal("fixed toolbar moved after leaving")
 	}
 	// Unknown and malformed persisted usage cannot enter the eligible pool.
-	a.prefs.ToolbarUsage = map[string]toolbarUse{"repo.close": {Count: 999}, "settings.open": {Count: ^uint32(0), Last: ^uint64(0)}}
-	a.prefs.ToolbarUsage = titlebar.Normalize(toolbarCommandIDs(), a.prefs.ToolbarUsage)
+	a.prefs.ToolbarUsage = map[string]titlebar.Use{"repo.close": {Count: 999}, "settings.open": {Count: ^uint32(0), Last: ^uint64(0)}}
+	a.prefs.ToolbarUsage = titlebar.Normalize(settings.OpenerIDs(), a.prefs.ToolbarUsage)
 	if len(a.prefs.ToolbarUsage) != 1 || a.prefs.ToolbarUsage["settings.open"].Count != 1000000 {
 		t.Fatal(a.prefs.ToolbarUsage)
 	}
@@ -281,7 +283,7 @@ func TestToolbarLegacyPrefsDefaultAndZero(t *testing.T) {
 	a.save()
 	b := &App{}
 	b.load()
-	if len(b.rankedToolbarActions()) != 0 || b.prefs.ToolbarSlots != 0 {
+	if len(settings.Ranked(b.prefs.Values)) != 0 || b.prefs.ToolbarSlots != 0 {
 		t.Fatal("zero not retained")
 	}
 	data, _ := json.Marshal(b.UIState())

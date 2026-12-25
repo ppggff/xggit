@@ -10,7 +10,7 @@ import (
 )
 
 func registryTestDefinition() commandDefinition {
-	return commandDefinition{contract: contract(availableBase, stateSettingsDraft, feature.ResultAuxiliary), handler: handleSettingsDraft, admission: feature.AdmitResolved, undo: undoNone, UICommandSpec: UICommandSpec{ID: "settings.edit", Title: "Registered", Parameters: []feature.Parameter{{Name: "fields", Title: "Fields", Type: "object[]", Fields: []feature.Parameter{{Name: "name", Title: "Name", Type: "string", Enum: []string{"one", "two"}}, {Name: "value", Title: "Value", Type: "string"}}}}}, action: "settings-draft"}
+	return commandDefinition{contract: contract(availableBase, stateSettingsDraft, feature.ResultAuxiliary), handler: handleAuxiliary, admission: feature.AdmitResolved, undo: undoNone, UICommandSpec: UICommandSpec{ID: "panel.close", Title: "Registered", Parameters: []feature.Parameter{{Name: "fields", Title: "Fields", Type: "object[]", Fields: []feature.Parameter{{Name: "name", Title: "Name", Type: "string", Enum: []string{"one", "two"}}, {Name: "value", Title: "Value", Type: "string"}}}}}, action: "settings-draft"}
 }
 func TestCommandRegistryRejectsMissingHandlerAndMalformedContracts(t *testing.T) {
 	for _, tc := range []struct {

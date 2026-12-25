@@ -880,19 +880,16 @@ func TestRetiredStoreMaintenanceCannotBeReintroduced(t *testing.T) {
 
 func TestTitlebarExecutionCannotReturnThroughUIOrRestoration(t *testing.T) {
 	for _, body := range []string{
-		`func view(c *ui.Context){f:=a.resolveTitlebarSettings;_ = f}`,
+		`func (a *App) resolveTitlebarSettings(){run()}`,
+		`func (a *App) applyTitlebarSettings(){run()}`,
+		`func withTitlebarConfiguration(){run()}`,
+		`func view(c *ui.Context){f:=a.coordinateToolbarUse;_ = f}`,
 		`func helper(){f:=a.coordinateToolbarUse;_ = f}`,
-		`func helper(){_ = a.commands.active.auxiliary.titlebar}`,
-		`func restorePanels(){_ = a.applyTitlebarSettings}`,
-		`func restoreCommandPanel(){_ = withTitlebarConfiguration}`,
+		`func restorePanels(){_ = a.coordinateToolbarUse}`,
 		`func configureToolbar(){run()}`,
 		`func recordToolbarUse(){run()}`,
 		`func (a *App) applyUICommand(id string){switch id{case "toolbar.configure":run()}}`,
 		`func (a *App) applyUICommand(id string){switch id{case "activity.configure":run()}}`,
-		`type Projection struct{ Intent *titlebarSettingsIntent }`,
-		`type Alias = titlebarSettingsIntent`,
-		`type Projection map[string]*titlebarSettingsIntent`,
-		`type Projection struct{ Prepare func()*titlebarSettingsIntent }`,
 	} {
 		root := t.TempDir()
 		writeSource(t, root, "view.go", fixture+"\n"+body)
@@ -934,7 +931,7 @@ func TestTitlebarDomainCannotBorrowWritableAuthority(t *testing.T) {
 }
 
 func TestSettingsLoadCannotReplayTitlebarOrUserCommands(t *testing.T) {
-	for _, body := range []string{`a.ExecuteUICommand(request)`, `_ = a.resolveTitlebarSettings`, `_ = a.coordinateToolbarUse`} {
+	for _, body := range []string{`a.ExecuteUICommand(request)`, `_ = a.coordinateToolbarUse`} {
 		root := t.TempDir()
 		writeSource(t, root, "app.go", fixture+"\nfunc (a *App) load(){"+body+"}")
 		r, err := Scan(root)
@@ -1903,16 +1900,24 @@ func TestNumericValueBoundaryCannotReturnNativeOrOwnerPointers(t *testing.T) {
 
 func TestNumericReadingInstallerCannotPublishBusinessState(t *testing.T) {
 	for _, body := range []string{
-		`a.settingsDraft.FontSize=18`,
+		`s.form.FontSize=18`,
 		`n.Draft="new business draft"`,
 		`*n=state`,
-		`a.settingsSession++`,
+		`s.session++`,
 		`global=state`,
-		`a.editSetting(name,value,"button")`,
-		`fn:=a.save;fn()`,
+		`c.State=c.State.WithTheme("x")`,
+		`c.State=other`,
+		`h.Store().Save(v)`,
+		`fn:=h.Git().Forget;fn()`,
 	} {
 		root := t.TempDir()
-		writeSource(t, root, "settings_numbers.go", "package app;func(a *App) installSettingsNumberReading(){"+body+"}")
+		writeSource(t, root, "view.go", fixture)
+		if err := os.MkdirAll(filepath.Join(root, "internal/feature/settings"), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, "internal/feature/settings/engine.go"), []byte("package settings;func(c *Engine) Read(){"+body+"}"), 0600); err != nil {
+			t.Fatal(err)
+		}
 		r, err := Scan(root)
 		if err != nil {
 			t.Fatal(err)

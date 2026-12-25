@@ -1,9 +1,11 @@
 package app
 
 import (
-	"github.com/egoist/mygo/ui"
 	"testing"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/settings"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestMaximizeReadingKeepsManualLayoutAndFocus(t *testing.T) {
@@ -113,7 +115,7 @@ func TestUITrialEmptyDiscussionPreservesComposer(t *testing.T) {
 func TestUITrialSettingsGroupFitsDefaultDialog(t *testing.T) {
 	a, _, _ := collaborationFixture(t)
 	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
-	a.submitSettingsEdit("test", settingsEditRequest{Category: "reading"})
+	submitSettings(a, settings.Edit{Category: "reading"})
 	tt := ui.NewTester(a.managementView, 1000, 700)
 	settleKeyboard(tt)
 	footer, ok := tt.Find("保存")

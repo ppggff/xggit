@@ -34,7 +34,7 @@ func TestDiscoverySettingsTextAndKeyboard(t *testing.T) {
 		}
 		tt.Key(0, ui.KeyEnter)
 		settleKeyboard(tt)
-		if s := a.settingsFormState(); s.RevealedField != c.field || s.SearchQuery != "" || !a.settings {
+		if s := a.settings.Report(a.settingsHost()); s.RevealedField != c.field || s.SearchQuery != "" || !a.settings.State.Open() {
 			t.Errorf("%s: reveal=%q query=%q", c.q, s.RevealedField, s.SearchQuery)
 		}
 	}
@@ -50,12 +50,12 @@ func TestDiscoverySettingsEscape(t *testing.T) {
 	settleKeyboard(tt)
 	tt.Key(0, ui.KeyEscape)
 	settleKeyboard(tt)
-	if !a.settings || a.settingsFormState().SearchQuery != "" {
+	if !a.settings.State.Open() || a.settings.Report(a.settingsHost()).SearchQuery != "" {
 		t.Fatal("first Escape should just reset search")
 	}
 	tt.Key(0, ui.KeyEscape)
 	settleKeyboard(tt)
-	if a.settings {
+	if a.settings.State.Open() {
 		t.Fatal("second Escape should close")
 	}
 }

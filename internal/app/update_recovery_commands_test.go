@@ -18,6 +18,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/feature/updates"
+	"xggit/internal/preferences"
 	"xggit/internal/selfupdate"
 	"xggit/internal/updatecontrol"
 	"xggit/internal/updateexec"
@@ -307,7 +308,7 @@ func TestUpdateRecoveryRejectsMissingContractsAndRestorationDoesNotReplay(t *tes
 		t.Fatal("incorrect declaration", d)
 	}
 	openUpdates(a, true)
-	a.settingsDraft.GitExecutable = "unsubmitted recovery draft"
+	editForm(a, func(f *preferences.Form) { f.GitExecutable = "unsubmitted recovery draft" })
 	r := a.ExecuteUICommand(a.pageCommandRequest("updates.recovery.reveal", `{}`))
 	if r.Status != "accepted" {
 		t.Fatal(r.Status, r.Error)
@@ -334,7 +335,7 @@ func TestUpdateRecoveryRejectsMissingContractsAndRestorationDoesNotReplay(t *tes
 		b.resume.panels = &saved.Panels
 		b.restorePanels()
 		b.UIState()
-		if b.updates.RevealTask().Busy || *updatePart[updatecontrol.RevealController](b, "reveals") != (updatecontrol.RevealController{}) || b.updates.Summary(b.updatesHost()).RecoveryRevealing || b.updates.Summary(b.updatesHost()).RecoveryError != "" || !b.updates.State.Open() || len(b.commands.executions) != 0 || b.settingsDraft.GitExecutable != "unsubmitted recovery draft" || called.Load() != before {
+		if b.updates.RevealTask().Busy || *updatePart[updatecontrol.RevealController](b, "reveals") != (updatecontrol.RevealController{}) || b.updates.Summary(b.updatesHost()).RecoveryRevealing || b.updates.Summary(b.updatesHost()).RecoveryError != "" || !b.updates.State.Open() || len(b.commands.executions) != 0 || settingsForm(b).GitExecutable != "unsubmitted recovery draft" || called.Load() != before {
 			t.Fatal("restoration replayed reveal or submitted input")
 		}
 	}

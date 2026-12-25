@@ -25,7 +25,6 @@ type UICommandFormState struct {
 }
 type auxiliaryIntent struct {
 	messageRead    *historyMetadataRequest
-	titlebar       *titlebarSettingsIntent
 	step           *feature.Step // instead of kind and swap
 	catalogClosure *catalogClosureIntent
 	catalogPanel   *catalogPanelIntent
@@ -45,7 +44,7 @@ func auxiliaryCommand(id string) bool {
 	if id == "notification.history" || id == "ui.mark.set" || id == "ui.mark.clear" {
 		return true
 	}
-	return titlebarSettingsCommand(id) || catalogClosureCommand(id) || catalogPanelCommand(id) || panelOpenCommand(id) || id == "commands.output" || id == "automation.configure" || id == "automation.report" || id == "commands.sequence.cancel" || id == "message.open" || id == "commands.form" || id == "panel.close" || definitionCommand(id) || commandLibraryCommand(id) || navigatorInputCommand(id) || draftCommand(id)
+	return catalogClosureCommand(id) || catalogPanelCommand(id) || panelOpenCommand(id) || id == "commands.output" || id == "automation.configure" || id == "automation.report" || id == "commands.sequence.cancel" || id == "message.open" || id == "commands.form" || id == "panel.close" || definitionCommand(id) || commandLibraryCommand(id) || navigatorInputCommand(id) || draftCommand(id)
 }
 func formState(id string, values map[string]string) UICommandFormState {
 	v := UICommandFormState{ID: id, Key: cmdkernel.Key(values), Fields: len(values)}
@@ -83,10 +82,8 @@ func (a *App) panelAux(panel string) (*feature.PanelSummary, error) {
 		x := a.logs.PanelSummary()
 		v = &x
 	case "settings":
-		v.Visible = a.settings
-		v.Mode = a.managementSection
-		v.Key = a.settingsDraftKey(a.settingsDraft, a.numberDrafts)
-		v.SettingsSession = a.settingsSession
+		s := a.settings.State
+		v.Visible, v.Mode, v.Key, v.SettingsSession = s.Open(), a.managementSection, s.Key(a.tr), s.Session()
 		v.ProbeGeneration, v.ProbeRunning = a.connections.SettingsProbe()
 	case "ssh":
 		s := a.connections.State
@@ -121,9 +118,6 @@ func (a *App) resolveAuxiliary(id string, args cmdexec.Args) (*auxiliaryIntent, 
 	}
 	if a.closing {
 		return nil, fmt.Errorf("应用正在关闭")
-	}
-	if titlebarSettingsCommand(id) {
-		return a.resolveTitlebarSettings(id, args)
 	}
 	if id == "panel.close" && args.Panel == "diagnostics" {
 		h := a.logsHost()
@@ -261,8 +255,7 @@ func (a *App) resolveAuxiliary(id string, args cmdexec.Args) (*auxiliaryIntent, 
 				a.connections.State = a.connections.State.WithWindow(form, after.Session)
 			case "settings":
 				a.connections.StopSettings()
-				a.settings = false
-				a.settingsSession = after.SettingsSession
+				a.settings.State = a.settings.State.WithWindow(false, after.SettingsSession)
 			case "message":
 				a.messageOpen = false
 				a.messageSession = after.Session
@@ -370,11 +363,6 @@ func (a *App) newAuxiliaryExecution(result cmdexec.Result, v *auxiliaryIntent) (
 		v.validate = nil
 		v.afterApply = nil
 		v.persist = nil
-		if t := v.titlebar; t != nil {
-			t.next = prefs{}
-			t.key = ""
-		}
-		v.titlebar = nil
 		v.panelOpen = nil
 		v.catalogPanel = nil
 		if v.step != nil && v.step.Release != nil {
@@ -395,9 +383,6 @@ func (a *App) newAuxiliaryExecution(result cmdexec.Result, v *auxiliaryIntent) (
 	return e, nil
 }
 func (a *App) applyAuxiliary(e *cmdexec.Execution) error {
-	if titlebarSettingsCommand(e.Result.CommandID) && (auxiliaryOf(e) == nil || auxiliaryOf(e).titlebar == nil) {
-		return fmt.Errorf("缺少正式标题栏设置合同")
-	}
 	if catalogClosureCommand(e.Result.CommandID) && (auxiliaryOf(e) == nil || auxiliaryOf(e).catalogClosure == nil) {
 		return fmt.Errorf("缺少正式目录关闭合同")
 	}
@@ -406,9 +391,6 @@ func (a *App) applyAuxiliary(e *cmdexec.Execution) error {
 	}
 	if !e.Kernel.Running() {
 		return fmt.Errorf("命令已结束")
-	}
-	if v := auxiliaryOf(e).titlebar; v != nil {
-		return a.applyTitlebarSettings(e, v)
 	}
 	if v := auxiliaryOf(e); v.step != nil {
 		return applyStep(e, v)

@@ -13,6 +13,7 @@ const (
 	restartFeature         = "xggit/internal/feature/restart"
 	logsFeature            = "xggit/internal/feature/logs"
 	browseFeature          = "xggit/internal/feature/browse"
+	settingsFeature        = "xggit/internal/feature/settings"
 	themeFeature           = "xggit/internal/feature/theme"
 	keyboardFeature        = "xggit/internal/feature/keyboard"
 	operationsFeature      = "xggit/internal/feature/operations"

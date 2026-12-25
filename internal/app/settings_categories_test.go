@@ -2,12 +2,14 @@ package app
 
 import (
 	"encoding/json"
-	"github.com/egoist/mygo/ui"
 	"reflect"
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/settings"
 	"xggit/internal/settingsview"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestSettingsCategorySwitchPreservesSharedDraftAndInvalidInput(t *testing.T) {
@@ -23,40 +25,40 @@ func TestSettingsCategorySwitchPreservesSharedDraftAndInvalidInput(t *testing.T)
 		tt.Frame()
 	}
 	click("阅读与 Diff")
-	a.editSetting("font", "待保存字体", "test")
-	a.editSetting("fontSize", "1e", "test")
-	before := cloneReadingPrefs(a.settingsDraft)
-	numbers := a.settingsNumbers()
+	editSetting(a, "font", "待保存字体")
+	editSetting(a, "fontSize", "1e")
+	before := settingsForm(a)
+	numbers := a.settings.State.Numbers(a.tr)
 	tt.Frame()
 	click("诊断")
-	if a.settingsFormState().Category != "diagnostics" || !reflect.DeepEqual(before, a.settingsDraft) || !reflect.DeepEqual(numbers, a.settingsNumbers()) {
+	if a.settings.Report(a.settingsHost()).Category != "diagnostics" || !reflect.DeepEqual(before, settingsForm(a)) || !reflect.DeepEqual(numbers, a.settings.State.Numbers(a.tr)) {
 		t.Fatal("category switch changed hidden drafts")
 	}
-	a.editSetting("logDays", "30", "test")
+	editSetting(a, "logDays", "30")
 	tt.Frame()
 	var disabled bool
-	_ = ui.NewTester(func(c *ui.Context) { disabled = a.settingsProjection(c).model.Values().SaveDisabled }, 900, 700)
+	_ = ui.NewTester(func(c *ui.Context) { disabled = a.settingsFrame(c).model.Values().SaveDisabled }, 900, 700)
 	if !disabled {
 		t.Fatal("hidden invalid number no longer blocks save")
 	}
 	click("通用与外观")
 	click("阅读与 Diff")
-	if a.settingsNumbers()["fontSize"].Text != "1e" || a.settingsDraft.Font != "待保存字体" || a.settingsDraft.Diagnostics.Days != 30 || cmdkernel.Key(a.prefs) != prefs {
+	if a.settings.State.Numbers(a.tr)["fontSize"].Text != "1e" || settingsForm(a).Font != "待保存字体" || settingsForm(a).Diagnostics.Days != 30 || cmdkernel.Key(a.prefs) != prefs {
 		t.Fatal("cross-category edits lost or applied")
 	}
-	a.editSetting("fontSize", "17", "test")
+	editSetting(a, "fontSize", "17")
 	tt.Frame()
 	click("仓库与加载")
-	a.editSetting("autoHistoryLimit", "-", "test")
+	editSetting(a, "autoHistoryLimit", "-")
 	tt.Frame()
 	click("通用与外观")
 	_ = ui.NewTester(func(c *ui.Context) {
-		v := a.settingsProjection(c).model.Values()
+		v := a.settingsFrame(c).model.Values()
 		if !v.SaveDisabled || v.ValidationMessage == "" {
 			t.Fatal("hidden validation not exposed")
 		}
 	}, 900, 700)
-	if a.settingsDraft.autoLimitText != "-" {
+	if a.settings.State.LimitText() != "-" {
 		t.Fatal("invalid raw limit normalized")
 	}
 }
@@ -64,17 +66,17 @@ func TestSettingsCategorySwitchPreservesSharedDraftAndInvalidInput(t *testing.T)
 func TestSettingsCategoryCommandRestoreAndAtomicRejection(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
-	a.editSetting("font", "restart draft", "test")
-	a.editSetting("fontSize", "-", "test")
-	token := a.settingsFormState().Token
-	r := a.submitSettingsEdit("test", settingsEditRequest{Category: "reading", ProjectionToken: token})
-	if r.Status != "completed" || a.settingsFormState().Token == token {
+	editSetting(a, "font", "restart draft")
+	editSetting(a, "fontSize", "-")
+	token := a.settings.Report(a.settingsHost()).Token
+	r := submitSettings(a, settings.Edit{Category: "reading", Token: token})
+	if r.Status != "completed" || a.settings.Report(a.settingsHost()).Token == token {
 		t.Fatal(r)
 	}
-	before := a.settingsFormState()
-	for _, req := range []settingsEditRequest{{Category: "missing"}, {Category: "general", Fields: []cmdexec.FormField{{Name: "font", Value: "bad"}}}, {Category: "general", ProjectionToken: token}} {
-		r = a.submitSettingsEdit("test", req)
-		if r.Status != "rejected" || !reflect.DeepEqual(before, a.settingsFormState()) {
+	before := a.settings.Report(a.settingsHost())
+	for _, req := range []settings.Edit{{Category: "missing"}, {Category: "general", Fields: []settings.Field{{Name: "font", Value: "bad"}}}, {Category: "general", Token: token}} {
+		r = submitSettings(a, req)
+		if r.Status != "rejected" || !reflect.DeepEqual(before, a.settings.Report(a.settingsHost())) {
 			t.Fatal("invalid switch published", r)
 		}
 	}
@@ -89,14 +91,14 @@ func TestSettingsCategoryCommandRestoreAndAtomicRejection(t *testing.T) {
 	}
 	b := &App{prefs: a.prefs, resume: &workspaceRuntime{panels: &saved.Panels}}
 	b.restorePanels()
-	if b.settingsFormState().Category != "reading" || b.settingsDraft.Font != "restart draft" || b.settingsNumbers()["fontSize"].Text != "-" || len(b.commands.order) != 0 {
+	if b.settings.Report(b.settingsHost()).Category != "reading" || settingsForm(b).Font != "restart draft" || b.settings.State.Numbers(b.tr)["fontSize"].Text != "-" || len(b.commands.order) != 0 {
 		t.Fatal("restore changed category/draft or replayed")
 	}
 	old := saved.Panels
 	old.SettingsCategory = ""
 	c := &App{prefs: a.prefs, resume: &workspaceRuntime{panels: &old}}
 	c.restorePanels()
-	if c.settingsFormState().Category != "general" {
+	if c.settings.Report(c.settingsHost()).Category != "general" {
 		t.Fatal("legacy snapshot default")
 	}
 }
@@ -109,7 +111,7 @@ func TestSettingsCategoryAllDeclaredFieldsHaveExactlyOneCategory(t *testing.T) {
 		known[c.Value] = true
 	}
 	_ = ui.NewTester(func(c *ui.Context) {
-		for _, f := range a.settingsProjection(c).model.Fields() {
+		for _, f := range a.settingsFrame(c).model.Fields() {
 			if !known[settingsview.FieldCategory(f.Name)] {
 				t.Fatal(f.Name)
 			}

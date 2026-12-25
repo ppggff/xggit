@@ -56,6 +56,12 @@ func readsInBackground(e *cmdexec.Execution) bool {
 	return ok
 }
 
+// transientCommand reports a command its feature keeps out of the history.
+func transientCommand(e *cmdexec.Execution) bool {
+	v, ok := cmdexec.IntentAs[feature.Transient](e)
+	return ok && v.Transient()
+}
+
 // registeredFeature is a feature bound to the application. Its commands run
 // through the same routes as the application's own.
 type registeredFeature struct {

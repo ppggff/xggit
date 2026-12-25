@@ -15,6 +15,7 @@ import (
 	"xggit/internal/historyview"
 	"xggit/internal/navigationview"
 	"xggit/internal/pagekind"
+	"xggit/internal/preferences"
 	"xggit/internal/typeface"
 	"xggit/internal/viewui"
 
@@ -183,7 +184,7 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 		key := pageFocusKey(p, name)
 		return historyview.Field{Key: key, Lifetime: a.textLifetime(key), Value: value, Label: f.tr(label), Placeholder: f.tr(placeholder)}
 	}
-	v := historyview.Values{NoRowHover: a.prefs.noListHover("history"), NoRecordHover: a.prefs.noListHover("search-records"), ColumnsToken: a.historyColumnsState(p).Token, Scene: f.scene, Token: f.token, TargetKey: f.scene, Projection: projection, SelectionToken: selection, Kind: commandSearchKindID(p.draft.Kind()), Regexp: p.draft.Regexp(), OnlyFile: p.onlyFile, Follow: p.follow, FileHistory: p.kind == pagekind.File, FiltersOpen: p.filtersOpen, ConditionsHidden: p.conditionsHidden, RecordsOpen: p.searchRecords.open, Shallow: p.repo.Shallow, ShowRegexp: p.draft.Kind() != "提交 ID / 引用", Count: historyCount(p, c.Locale()), CountTooltip: historyCountDetail(p, c.Locale()), Scope: historySearchScope(s, p, c.Locale()), Lanes: p.graph.Lanes, GraphLaneSpacing: historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing), HashWidth: float32(min(180, max(80, hashLength(a.prefs.HashLength)*7))), FocusField: p.conditionFocus, FocusSerial: p.historyFocusSerial, HoverAllowed: viewui.HoverAllowed(c)}
+	v := historyview.Values{NoRowHover: a.prefs.NoListHover("history"), NoRecordHover: a.prefs.NoListHover("search-records"), ColumnsToken: a.historyColumnsState(p).Token, Scene: f.scene, Token: f.token, TargetKey: f.scene, Projection: projection, SelectionToken: selection, Kind: commandSearchKindID(p.draft.Kind()), Regexp: p.draft.Regexp(), OnlyFile: p.onlyFile, Follow: p.follow, FileHistory: p.kind == pagekind.File, FiltersOpen: p.filtersOpen, ConditionsHidden: p.conditionsHidden, RecordsOpen: p.searchRecords.open, Shallow: p.repo.Shallow, ShowRegexp: p.draft.Kind() != "提交 ID / 引用", Count: historyCount(p, c.Locale()), CountTooltip: historyCountDetail(p, c.Locale()), Scope: historySearchScope(s, p, c.Locale()), Lanes: p.graph.Lanes, GraphLaneSpacing: historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing), HashWidth: float32(min(180, max(80, preferences.HashLength(a.prefs.HashLength)*7))), FocusField: p.conditionFocus, FocusSerial: p.historyFocusSerial, HoverAllowed: viewui.HoverAllowed(c)}
 	if v.FocusField == "text" {
 		v.FocusField = "query"
 	}
@@ -396,7 +397,7 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 				}
 			}
 		}
-		style := historyview.CommitStyle{Sides: sides, Projection: projection, Head: s.repo.Head, Short: hashLength(a.prefs.HashLength), Palette: palette, Text: historyTextFormat(c.Locale()), Now: now, Shared: shared}
+		style := historyview.CommitStyle{Sides: sides, Projection: projection, Head: s.repo.Head, Short: preferences.HashLength(a.prefs.HashLength), Palette: palette, Text: historyTextFormat(c.Locale()), Now: now, Shared: shared}
 		*cached = historyRowsProjection{owner: owner, key: rowKey, model: historyview.NewCommitRows(doc, style, badges), commits: &doc}
 		if !comparing {
 			cached.lineage = newHistoryLineage(p.commits, p.historyProjection.index, p.graph)

@@ -38,6 +38,7 @@ import (
 	"xggit/internal/feature/logs"
 	"xggit/internal/feature/operations"
 	"xggit/internal/feature/restart"
+	"xggit/internal/feature/settings"
 	"xggit/internal/feature/sidebar"
 	"xggit/internal/feature/tag"
 	"xggit/internal/feature/theme"
@@ -51,7 +52,6 @@ import (
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/historyui"
-	"xggit/internal/historyview"
 	"xggit/internal/keyboardui"
 	"xggit/internal/logui"
 	"xggit/internal/markdownui"
@@ -60,23 +60,19 @@ import (
 	"xggit/internal/operationsui"
 	"xggit/internal/pagekind"
 	"xggit/internal/pageui"
+	"xggit/internal/preferences"
 	"xggit/internal/previewexec"
 	"xggit/internal/previewrender"
 	"xggit/internal/searchread"
 	"xggit/internal/searchui"
 	"xggit/internal/searchview"
 	"xggit/internal/settingsui"
-	"xggit/internal/settingsview"
 	"xggit/internal/shellui"
 	"xggit/internal/stdwidgets"
 	"xggit/internal/themeedit"
 	"xggit/internal/themeui"
-	"xggit/internal/titlebar"
-	"xggit/internal/typeface"
 	"xggit/internal/updatesui"
-	"xggit/internal/viewstate"
 	"xggit/internal/workspacenav"
-	"xggit/internal/workspacesnapshot"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -84,59 +80,19 @@ import (
 
 type Bookmark struct{ Kind, Target, Label, Path string }
 type prefs struct {
-	AutomationEnabled        bool `json:"localCLIEnabled"`
-	CLIFeedback              bool `json:"cliFeedback,omitempty"`
-	CLIUsageRecording        bool `json:"cliUsageRecording,omitempty"`
-	AutomationContentRead    bool
-	ActivityMotionDisabled   bool
-	ToolbarOrder             []string `json:",omitempty"`
-	ToolbarSlots             int
-	ToolbarUsage             map[string]toolbarUse
+	preferences.Values
 	SSHProfiles              map[string]gitread.SSHConfig
-	GitExecutable            string
-	OperationsDisabled       bool
-	Diagnostics              *diagnostic.Config
 	Searches                 map[string][]searchRecord
 	OpenSessions             []savedSession
 	ActiveRepo               string
-	Font                     string
 	CustomThemes             map[string]themeedit.Definition
-	Theme                    string
 	SidebarHidden            bool
-	HoverModifier            string
-	AvatarSource             string `json:",omitempty"`
-	AvatarDirectory          string `json:",omitempty"`
-	AvatarShape              string `json:",omitempty"`
-	Language                 string
-	FontSize                 float32
-	TabSize                  int
-	ShowWhitespace           bool
-	DiffMarkerPosition       string
-	ListHoverDisabled        []string `json:",omitempty"`
-	DiffContext              string
-	HashLength               int
-	GraphLaneSpacing         int `json:",omitempty"`
-	HistoryBatch             int
-	AutoHistoryLimit         int
-	Wrap                     bool
-	SourceWrap               *bool `json:",omitempty"`
-	BlameWrap                bool  `json:",omitempty"`
-	SearchContextWrap        bool  `json:",omitempty"`
-	MarkdownCodeWrap         bool  `json:",omitempty"`
-	CommandOutputWrap        bool  `json:",omitempty"`
-	Layout                   int
 	Sidebar, History, Files  float32
 	RecentRepos              []string
 	RepositoryBrowserHistory []browse.Visit `json:",omitempty"`
 	NavigatorRecent          []navVisit
 	Stars                    map[string][]Bookmark
 	Recent                   map[string][]Bookmark
-
-	AutoUpdateChecksDisabled     bool `json:",omitempty"`
-	AutoUpdateCheckIntervalHours int  `json:",omitempty"`
-	InterfaceZoom                int  `json:",omitempty"`
-
-	Typefaces map[string]workspacesnapshot.AppTypeface `json:",omitempty"`
 }
 type App struct {
 	historyWake                                      *historyScanWake
@@ -200,9 +156,6 @@ type App struct {
 	commands                                         uiCommandRuntime
 	updates                                          updates.Engine
 	restarts                                         restart.Controller
-	settingsCategory                                 string
-	settingsScroll                                   settingsview.Reading
-	settingsNavigation                               settingsNavigation
 	managementDraftSpace, managementClientID         string
 	managementDraftSpaceSet                          bool
 	managementRestore                                *managementDraftRestore
@@ -216,7 +169,6 @@ type App struct {
 	tagMount                                         readingMount
 	detailUI                                         *detailui.Runtime
 	detailMount                                      readingMount
-	numberDrafts                                     map[string]*viewstate.NumberInput
 	resume                                           *workspaceRuntime
 	actions                                          *operation.Store
 	operations                                       operations.Engine
@@ -241,9 +193,8 @@ type App struct {
 	renderer                                         *previewrender.Renderer
 	previewResources                                 map[*previewexec.Lifetime]struct{}
 	prefs                                            prefs
-	settingsDraft                                    readingPrefs
-	settings, palette                                bool
-	settingsSession                                  uint64
+	settings                                         settings.Engine
+	palette                                          bool
 	navigator                                        navigatorState
 	navPending                                       *navCandidate
 	messageOpen                                      bool
@@ -464,8 +415,9 @@ func newPage(r *gitread.Repo, title string, kind pagekind.Kind) *page {
 	return p
 }
 func defaults() prefs {
-	cfg := diagnostic.Defaults()
-	return prefs{DiffMarkerPosition: diffMarkerFixed, ToolbarOrder: toolbarCommandIDs(), ToolbarSlots: 3, Diagnostics: &cfg, HoverModifier: "shift", AvatarSource: avatar.Letters, AvatarShape: avatars.Rounded, Font: "monospace", FontSize: 13, TabSize: 4, HashLength: 9, GraphLaneSpacing: historyview.DefaultGraphLaneSpacing, HistoryBatch: 200, AutoHistoryLimit: 100000, Sidebar: 235, History: 290, Files: 270, Stars: map[string][]Bookmark{}, Recent: map[string][]Bookmark{}}
+	v := prefs{Values: preferences.Defaults(), Sidebar: 235, History: 290, Files: 270, Stars: map[string][]Bookmark{}, Recent: map[string][]Bookmark{}}
+	v.ToolbarOrder = settings.OpenerIDs()
+	return v
 }
 func prefPath() string {
 	if d := buildinfo.FixedStateDirectory; d != "" {
@@ -494,13 +446,6 @@ func (a *App) load() {
 			a.error = "设置文件无法解析，使用默认值：" + e.Error()
 		}
 	}
-	if a.prefs.Diagnostics == nil {
-		cfg := diagnostic.Defaults()
-		a.prefs.Diagnostics = &cfg
-	} else {
-		cfg := diagnostic.Normalize(*a.prefs.Diagnostics)
-		a.prefs.Diagnostics = &cfg
-	}
 	if a.prefs.Stars == nil {
 		a.prefs.Stars = map[string][]Bookmark{}
 	}
@@ -516,20 +461,7 @@ func (a *App) load() {
 			a.error = a.tr("主题不可用，已回退到默认主题")
 		}
 	}
-	a.prefs.FontSize = max(9, min(30, a.prefs.FontSize))
-	a.prefs.Typefaces = typeface.Normalize(a.prefs.Typefaces)
-	a.prefs.TabSize = max(1, min(16, a.prefs.TabSize))
-	a.prefs.ToolbarSlots = titlebar.SlotCount(a.prefs.ToolbarSlots)
-	a.prefs.ToolbarUsage = titlebar.Normalize(toolbarCommandIDs(), a.prefs.ToolbarUsage)
-	a.prefs.ToolbarOrder = titlebar.FixedOrder(toolbarCommandIDs(), a.prefs.ToolbarOrder, a.prefs.ToolbarUsage, a.prefs.ToolbarSlots)
-	a.prefs.DiffMarkerPosition = normalizedDiffMarkerPosition(a.prefs.DiffMarkerPosition)
-	a.prefs.HoverModifier = normalizeHoverModifier(a.prefs.HoverModifier)
-	known := a.prefs.avatars().Known()
-	a.prefs.AvatarSource, a.prefs.AvatarShape = known.Source, known.Shape
-	a.prefs.HashLength = hashLength(a.prefs.HashLength)
-	a.prefs.GraphLaneSpacing = historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing)
-	a.prefs.HistoryBatch = historyBatch(a.prefs.HistoryBatch)
-	a.prefs.AutoHistoryLimit = autoHistoryLimit(a.prefs.AutoHistoryLimit)
+	a.prefs.Values = a.prefs.Known(settings.OpenerIDs())
 	if a.prefs.Sidebar < 100 {
 		a.prefs.Sidebar = 235
 	}
@@ -875,7 +807,7 @@ func Run(paths []string) error {
 	}()
 	a.refreshTheme()
 	mygo.App.SetLanguages("zh-Hans", "en")
-	mygo.App.SetLocale(language(a.prefs.Language))
+	mygo.App.SetLocale(preferences.Language(a.prefs.Language))
 	mygo.App.SetName("xggit")
 	mygo.App.SetVersion(buildinfo.Version)
 	mygo.App.WhenReady(func() {

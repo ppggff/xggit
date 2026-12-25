@@ -14,6 +14,8 @@ import (
 	"xggit/internal/feature/connections"
 	"xggit/internal/feature/logs"
 	"xggit/internal/feature/operations"
+	"xggit/internal/feature/settings"
+	"xggit/internal/preferences"
 	"xggit/internal/selfupdate"
 )
 
@@ -54,10 +56,7 @@ func wordsIn(locale string) func(string) string {
 // persistence or the dismissals of an explicit user opener. TestPanelSettings*
 // separately verifies the real opener and its session/default contract.
 func installSettingsViewFixture(a *App) {
-	a.settingsDraft = settingsDraftFor(a.prefs)
-	a.numberDrafts = a.prepareSettingsNumbers(a.settingsDraft, nil, false)
-	a.settings = true
-	a.settingsSession++
+	a.settings.State = a.settings.State.Filled(a.prefs.Values, a.tr).WithWindow(true, a.settings.State.Session()+1)
 }
 
 func TestPanelOpenActualDraftsEffectsAndNoUnrelatedCancellation(t *testing.T) {
@@ -91,7 +90,7 @@ func TestPanelOpenActualDraftsEffectsAndNoUnrelatedCancellation(t *testing.T) {
 			if id == "repo.ssh.dialog" && (sshForm(a).Port != "invalid draft" || sshForm(a).Path != "/unfinished path" || sshForm(a).Git != "git" || sshForm(a).Python != "python3" || sshForm(a).Adapter != "" || a.connections.State.Session() != 1) {
 				t.Fatal("opener lost raw draft or wrong defaults", sshForm(a))
 			}
-			if id == "settings.open" && (a.settingsSession != 1 || a.settingsDraft.Font != a.prefs.Font || a.settingsDraft.AutomationEnabled == nil) {
+			if id == "settings.open" && (a.settings.State.Session() != 1 || settingsForm(a).Font != a.prefs.Font || settingsForm(a).AutomationEnabled == nil) {
 				t.Fatal("missing owned settings draft")
 			}
 			feature.PanelFact.In(facts[0].After).Visible = false
@@ -106,26 +105,26 @@ func TestPanelOpenActualDraftsEffectsAndNoUnrelatedCancellation(t *testing.T) {
 func TestPanelSettingsKeepsOpenDraftAndReopenResetsSession(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	openTestPanel(t, a, "settings.open", cmdexec.Args{})
-	a.settingsDraft.Font = "unfinished"
+	editForm(a, func(f *preferences.Form) { f.Font = "unfinished" })
 	openTestPanel(t, a, "settings.open", cmdexec.Args{})
-	if a.settingsDraft.Font != "unfinished" || a.settingsSession != 1 {
+	if settingsForm(a).Font != "unfinished" || a.settings.State.Session() != 1 {
 		t.Fatal("reselecting the open settings lost the current edit session")
 	}
 	openTestPanel(t, a, "panel.close", cmdexec.Args{Panel: "settings"})
 	openTestPanel(t, a, "settings.open", cmdexec.Args{})
-	if a.settingsDraft.Font != a.prefs.Font || a.settingsSession != 3 {
+	if settingsForm(a).Font != a.prefs.Font || a.settings.State.Session() != 3 {
 		t.Fatal("opening settings after close did not initialize a new edit session")
 	}
 	a.commands.panel.open = true
 	gitSettingQueue(t, a) // holds the result of the test that the settings wait for
-	a.settingsDraft.GitExecutable = appGitWrapper(t)
+	editForm(a, func(f *preferences.Form) { f.GitExecutable = appGitWrapper(t) })
 	if r := a.ExecuteUICommand(a.pageCommandRequest("settings.apply", `{}`)); r.Status != "accepted" || !a.connections.VerifiesSettings() {
 		t.Fatal("the settings do not wait for their program", r.Status, r.Error)
 	}
-	before := a.settingsFormState()
-	draft := cloneReadingPrefs(a.settingsDraft)
+	before := a.settings.Report(a.settingsHost())
+	draft := settingsForm(a)
 	r := a.invokeCommand("settings.open", "test", cmdexec.Args{})
-	if r.Status != "rejected" || len(r.Receipts) != 0 || !reflect.DeepEqual(before, a.settingsFormState()) || !reflect.DeepEqual(draft, a.settingsDraft) || !a.commands.panel.open || !gitTask(a).Busy {
+	if r.Status != "rejected" || len(r.Receipts) != 0 || !reflect.DeepEqual(before, a.settings.Report(a.settingsHost())) || !reflect.DeepEqual(draft, settingsForm(a)) || !a.commands.panel.open || !gitTask(a).Busy {
 		t.Fatal("busy opener changed draft or dismissed origin", r)
 	}
 	if r := a.invokeCommand("theme.editor", "test", cmdexec.Args{}); r.Status != "rejected" || a.themes.State.Open() {
@@ -179,7 +178,7 @@ func TestPanelPreparedOpenRejectsChangedDraftSourceCancelAndShutdown(t *testing.
 		a.commands.active = e
 		switch scenario {
 		case "draft":
-			a.settingsDraft.Font = "later draft"
+			editForm(a, func(f *preferences.Form) { f.Font = "later draft" })
 		case "source":
 			s.commandEpoch++
 		case "cancel":
@@ -187,7 +186,7 @@ func TestPanelPreparedOpenRejectsChangedDraftSourceCancelAndShutdown(t *testing.
 		case "shutdown":
 			a.closing = true
 		}
-		if err := a.applyAuxiliary(e); err == nil || len(e.Kernel.Snapshot().Receipts) != 0 || a.settings {
+		if err := a.applyAuxiliary(e); err == nil || len(e.Kernel.Snapshot().Receipts) != 0 || a.settings.State.Open() {
 			t.Fatal("invalidated opener published", scenario, err)
 		}
 	}
@@ -257,7 +256,7 @@ func TestPanelDiagnosticTransitionsKeepRootAndCancelOwnedReads(t *testing.T) {
 		}
 	}
 	a, _, _ := operationFixture(t)
-	if r := a.invokeCommand("diagnostics.settings", "test", cmdexec.Args{}); r.Status != "rejected" || a.settings {
+	if r := a.invokeCommand("diagnostics.settings", "test", cmdexec.Args{}); r.Status != "rejected" || a.settings.State.Open() {
 		t.Fatal("closed origin accepted", r)
 	}
 	setLogs(a, func(v *logs.Saved) { v.Diagnostics = true })
@@ -305,14 +304,14 @@ func TestPanelCancellationDoesNotReachReplacementGeneration(t *testing.T) {
 func TestPanelSnapshotInstallationPreservesDraftsWithoutOpeningCommands(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	installSettingsViewFixture(a)
-	a.settingsDraft.Font = "restored unfinished font"
-	a.settingsDraft.autoLimitText = "invalid limit"
+	editForm(a, func(f *preferences.Form) { f.Font = "restored unfinished font" })
+	changeSettings(a, func(v *settings.SavedSettings) { v.AutoLimitText = "invalid limit" })
 	editSSH(a, func(f *connections.Form) {
 		*f = connections.Form{Open: true, Address: connectionform.Address{Host: "unfinished host", Port: "invalid port", Git: "custom git"}}
 	})
 	a.commands.panel.open = true
 	a.selectPanelCommand("updates.install")
-	panels := savedPanels{Settings: true, SettingsDraft: cloneReadingPrefs(a.settingsDraft), AutoLimitText: a.settingsDraft.autoLimitText, SavedWindow: a.connections.State.Save(), Operations: true, ActionFilter: "kept filter", ActionRepoOnly: true, Updates: true, Commands: a.snapshotCommandPanel()}
+	panels := savedPanels{SavedSettings: settings.SavedSettings{Settings: true, SettingsDraft: settingsForm(a), AutoLimitText: a.settings.State.LimitText()}, SavedWindow: a.connections.State.Save(), Operations: true, ActionFilter: "kept filter", ActionRepoOnly: true, Updates: true, Commands: a.snapshotCommandPanel()}
 	b, _, _ := operationFixture(t)
 	b.resume = &workspaceRuntime{panels: &panels}
 	// A transaction read here would fail. Installation must not load or execute it.
@@ -327,7 +326,7 @@ func TestPanelSnapshotInstallationPreservesDraftsWithoutOpeningCommands(t *testi
 	}
 	setUpdateManager(b, m)
 	b.restorePanels()
-	if !b.settings || b.settingsDraft.Font != a.settingsDraft.Font || b.settingsDraft.autoLimitText != "invalid limit" || sshForm(b) != sshForm(a) || !b.operations.State.Open() || b.operations.State.Query() != "kept filter" || b.operations.State.Scope() != "repository" || !b.updates.State.Open() || b.updates.Task().Busy || b.openJob.Busy || gitTask(b).Busy || sshTask(b).Busy || len(b.commands.executions) != 0 || b.settingsSession != 0 || b.connections.State.Session() != 0 || b.commands.panel.id != "updates.install" || b.commands.panel.result.RequestID != "" || b.keyboard.Waiting().Key != "" || (b.actions != nil && len(b.actions.Snapshot()) != 0) {
+	if !b.settings.State.Open() || settingsForm(b).Font != settingsForm(a).Font || b.settings.State.LimitText() != "invalid limit" || sshForm(b) != sshForm(a) || !b.operations.State.Open() || b.operations.State.Query() != "kept filter" || b.operations.State.Scope() != "repository" || !b.updates.State.Open() || b.updates.Task().Busy || b.openJob.Busy || gitTask(b).Busy || sshTask(b).Busy || len(b.commands.executions) != 0 || b.settings.State.Session() != 0 || b.connections.State.Session() != 0 || b.commands.panel.id != "updates.install" || b.commands.panel.result.RequestID != "" || b.keyboard.Waiting().Key != "" || (b.actions != nil && len(b.actions.Snapshot()) != 0) {
 		t.Fatal("snapshot replayed an opener, submitted a draft, or lost owned state")
 	}
 }

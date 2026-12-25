@@ -9,7 +9,7 @@ import (
 )
 
 func (a *App) cliReportVisible() bool {
-	return a.settings && a.settingsCategory == "connection" && a.automation.reportSession != 0 && a.automation.reportSession == a.settingsSession
+	return a.settings.State.Shows("connection") && a.automation.reportSession != 0 && a.automation.reportSession == a.settings.State.Session()
 }
 
 // Only local settings render the untrusted text. No report body enters a
@@ -59,7 +59,7 @@ func (a *App) resolveCLIReport(args cmdexec.Args) (*auxiliaryIntent, error) {
 	s := a.automation.server
 	usage, _ := s.UsageState()
 	feedback, _ := s.FeedbackState()
-	if !a.settings || a.settingsCategory != "connection" || !usage && !feedback {
+	if !a.settings.State.Shows("connection") || !usage && !feedback {
 		return nil, fmt.Errorf("%s", a.tr("CLI 使用记录未开启"))
 	}
 	visible := a.cliReportVisible()
@@ -68,13 +68,13 @@ func (a *App) resolveCLIReport(args cmdexec.Args) (*auxiliaryIntent, error) {
 	if !show && args.Kind != "hide" && !clear || clear && !visible {
 		return nil, fmt.Errorf("%s", a.tr("请先打开使用报告"))
 	}
-	session := a.settingsSession
+	session := a.settings.State.Session()
 	state := func(open bool) cmdkernel.Target {
 		return cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&feature.PanelSummary{Panel: "cli-report", Visible: open, SettingsSession: session})}}
 	}
 	v := &auxiliaryIntent{before: state(visible), after: state(show), kind: "automation.report." + args.Kind, changed: clear || visible != show}
 	v.validate = func() error {
-		if a.automation.server != s || a.settingsSession != session || !a.settings || a.settingsCategory != "connection" || a.cliReportVisible() != visible {
+		if a.automation.server != s || a.settings.State.Session() != session || !a.settings.State.Shows("connection") || a.cliReportVisible() != visible {
 			return fmt.Errorf("%s", a.tr("请先打开使用报告"))
 		}
 		return nil

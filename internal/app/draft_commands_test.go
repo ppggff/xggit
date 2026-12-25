@@ -51,7 +51,7 @@ func TestDraftThemeRawTextValidPreviewAndAtomicRejection(t *testing.T) {
 	}
 	auxiliaryRun(t, a, "theme.draft", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "name", Value: "New theme"}}})
 	themeRun(t, a, "theme.save", cmdexec.Args{})
-	if !a.settings || a.themes.State.Open() || a.prefs.CustomThemes[a.prefs.Theme].Name != "New theme" {
+	if !a.settings.State.Open() || a.themes.State.Open() || a.prefs.CustomThemes[a.prefs.Theme].Name != "New theme" {
 		t.Fatal("explicit save/return to settings changed")
 	}
 }

@@ -2,14 +2,16 @@ package app
 
 import (
 	"encoding/json"
-	"github.com/egoist/mygo/ui"
 	"os"
 	"reflect"
 	"testing"
 	"xggit/internal/blameread"
 	"xggit/internal/blamestate"
 	"xggit/internal/filelist"
+	"xggit/internal/preferences"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 
 	"xggit/internal/gitread"
 )
@@ -18,12 +20,12 @@ func TestSettingsDraftNotPersistedUntilApply(t *testing.T) {
 	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
 	a := &App{prefs: defaults()}
 	installSettingsViewFixture(a)
-	a.settingsDraft.Font = "changed-font"
-	a.settingsDraft.FontSize = 19
-	a.settingsDraft.TabSize = 8
-	a.settingsDraft.Wrap = true
-	a.settings = false // Esc/Cancel dismisses without applying.
-	a.save()           // Includes normal application-exit saving.
+	editForm(a, func(f *preferences.Form) { f.Font = "changed-font" })
+	editForm(a, func(f *preferences.Form) { f.FontSize = 19 })
+	editForm(a, func(f *preferences.Form) { f.TabSize = 8 })
+	editForm(a, func(f *preferences.Form) { f.Wrap = true })
+	showSettings(a, false) // Esc/Cancel dismisses without applying.
+	a.save()               // Includes normal application-exit saving.
 	data, err := os.ReadFile(prefPath())
 	if err != nil {
 		t.Fatal(err)
@@ -36,10 +38,10 @@ func TestSettingsDraftNotPersistedUntilApply(t *testing.T) {
 		t.Fatal("dismissed draft leaked into saved preferences")
 	}
 	installSettingsViewFixture(a)
-	if a.settingsDraft.Font != "monospace" {
+	if settingsForm(a).Font != "monospace" {
 		t.Fatal("reopening retained dismissed draft")
 	}
-	a.settingsDraft.FontSize = 19
+	editForm(a, func(f *preferences.Form) { f.FontSize = 19 })
 	a.prefs.Files = 333 // Applying reading settings must retain unrelated changes.
 	a.applySettings()
 	a.save()
@@ -113,30 +115,30 @@ func TestSettingsDialogCancelEscapeAndSave(t *testing.T) {
 	a := &App{prefs: defaults()}
 	installSettingsViewFixture(a)
 	tt := ui.NewTester(a.settingsView, 520, 700)
-	a.settingsDraft.FontSize = 20
+	editForm(a, func(f *preferences.Form) { f.FontSize = 20 })
 	tt.Frame()
 	tt.Key(0, ui.KeyEscape)
-	if a.settings || a.prefs.FontSize != 13 {
+	if a.settings.State.Open() || a.prefs.FontSize != 13 {
 		t.Fatal("escape applied draft or left dialog open")
 	}
 	installSettingsViewFixture(a)
 	tt.Frame()
-	a.settingsDraft.FontSize = 21
+	editForm(a, func(f *preferences.Form) { f.FontSize = 21 })
 	tt.Frame()
 	if err := tt.Click("取消"); err != nil {
 		t.Fatal(err)
 	}
-	if a.settings || a.prefs.FontSize != 13 {
+	if a.settings.State.Open() || a.prefs.FontSize != 13 {
 		t.Fatal("cancel applied draft")
 	}
 	installSettingsViewFixture(a)
 	tt.Frame()
-	a.settingsDraft.FontSize = 22
+	editForm(a, func(f *preferences.Form) { f.FontSize = 22 })
 	tt.Frame()
 	if err := tt.Click("保存"); err != nil {
 		t.Fatal(err)
 	}
-	if a.settings || a.prefs.FontSize != 22 {
+	if a.settings.State.Open() || a.prefs.FontSize != 22 {
 		t.Fatal("save failed")
 	}
 	a.load()

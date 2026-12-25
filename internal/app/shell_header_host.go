@@ -5,6 +5,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/settings"
 	"xggit/internal/feature/theme"
 	"xggit/internal/shellui"
 	"xggit/internal/shellview"
@@ -124,11 +125,11 @@ func (a *App) projectShellHeader(c *ui.Context, width float32) shellHeaderFrame 
 	v.Details = control(detailLabel, "detail", "layout.panel", detailArgs, !detailEnabled)
 	v.Menu = shellview.Control{Key: "app-menu", Label: tr(c, "应用菜单"), Tooltip: tr(c, "应用菜单"), Icon: "more", Color: paint.Control("more")}
 	order := []shellview.Order{}
-	for _, item := range a.fixedToolbarActions() {
+	for _, item := range settings.Fixed(a.prefs.Values) {
 		order = append(order, shellview.Order{ID: item.ID, Recent: item.Recent})
 	}
 	toolbar := []shellview.Toolbar{}
-	for _, item := range toolbarPool {
+	for _, item := range settings.Openers() {
 		d, _ := findCommand(item.ID)
 		disabled := a.commandDisabled(d)
 		b := control("", item.Icon, item.ID, cmdexec.Args{}, disabled != "")
@@ -151,7 +152,7 @@ func (a *App) projectShellHeader(c *ui.Context, width float32) shellHeaderFrame 
 		menu = append(menu, shellview.MenuItem{Control: control("恢复此类标签的默认布局", "", "layout.reset", args, false)})
 	}
 	menu = append(menu, shellview.MenuItem{Separator: true})
-	if recent := a.recentToolbarActions(); len(recent) > 0 {
+	if recent := settings.Latest(a.prefs.Values); len(recent) > 0 {
 		menu = append(menu, shellview.MenuItem{Control: shellview.Control{Label: tr(c, "最近使用"), Disabled: true}})
 		for _, item := range recent {
 			d, _ := findCommand(item.ID)

@@ -14,6 +14,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/colors"
 	"xggit/internal/feature/avatars"
+	"xggit/internal/feature/settings"
 	"xggit/internal/gitread"
 	"xggit/internal/settingsview"
 	"xggit/internal/viewui"
@@ -23,21 +24,21 @@ import (
 
 func TestAvatarSettingsKeepDraftAppliedAndRestartedValuesApart(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	if state := a.UIState().Layout; state.AvatarSource != avatar.Letters || state.AvatarShape != avatars.Rounded {
+	if state := a.UIState().Layout; state.AvatarSource != avatar.Letters || state.AvatarShape != avatar.Rounded {
 		t.Fatal("defaults changed", state.AvatarSource, state.AvatarShape)
 	}
 	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
 	directory := t.TempDir()
-	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "avatarSource", Value: avatar.Local}, {Name: "avatarDirectory", Value: directory}, {Name: "avatarShape", Value: avatars.Circle}}})
+	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "avatarSource", Value: avatar.Local}, {Name: "avatarDirectory", Value: directory}, {Name: "avatarShape", Value: avatar.Circle}}})
 	for _, field := range []string{"avatarSource", "avatarShape"} {
-		if r := a.submitSettingsEdit("test", settingsEditRequest{Fields: []cmdexec.FormField{{Name: field, Value: "unknown"}}}); r.Status != "rejected" {
+		if r := submitSettings(a, settings.Edit{Fields: []settings.Field{{Name: field, Value: "unknown"}}}); r.Status != "rejected" {
 			t.Fatal("accepted an unknown value", field, r)
 		}
 	}
-	if a.UIState().Layout.AvatarSource != avatar.Letters || a.settingsDraft.AvatarSource != avatar.Local {
+	if a.UIState().Layout.AvatarSource != avatar.Letters || settingsForm(a).AvatarSource != avatar.Local {
 		t.Fatal("editing the draft changed the applied source")
 	}
-	if got := decodeAppReadingPrefs(encodeAppReadingPrefs(a.settingsDraft)); got.AvatarSource != avatar.Local || got.AvatarDirectory != directory || got.AvatarShape != avatars.Circle {
+	if got := decodeAppReadingPrefs(encodeAppReadingPrefs(a.settings.State.Form())); got.AvatarSource != avatar.Local || got.AvatarDirectory != directory || got.AvatarShape != avatar.Circle {
 		t.Fatal("workspace draft lost the avatar fields", got)
 	}
 	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "avatarDirectory", Value: "~/faces"}}})
@@ -47,7 +48,7 @@ func TestAvatarSettingsKeepDraftAppliedAndRestartedValuesApart(t *testing.T) {
 	a.refreshTheme()
 	ui.NewTester(func(c *ui.Context) {
 		c.SetTheme(a.colors.Theme())
-		fields := a.settingsProjection(c).model.Fields()
+		fields := a.settingsFrame(c).model.Fields()
 		i := slices.IndexFunc(fields, func(f settingsview.Field) bool { return f.Name == "avatarDirectory" })
 		if i < 0 || !fields[i].Invalid || fields[i].Hidden || fields[i].Lifetime == "" || fields[i].Lifetime != a.textLifetime(fields[i].InputKey) {
 			t.Error("folder field", fields[i])
@@ -57,11 +58,11 @@ func TestAvatarSettingsKeepDraftAppliedAndRestartedValuesApart(t *testing.T) {
 	auxiliaryRun(t, a, "settings.apply", cmdexec.Args{})
 	restarted := &App{}
 	restarted.load()
-	if state := restarted.UIState().Layout; state.AvatarSource != avatar.Local || state.AvatarShape != avatars.Circle || restarted.prefs.AvatarDirectory != directory {
+	if state := restarted.UIState().Layout; state.AvatarSource != avatar.Local || state.AvatarShape != avatar.Circle || restarted.prefs.AvatarDirectory != directory {
 		t.Fatal("restart lost the avatar settings", state)
 	}
 	restarted.prefs.AvatarSource, restarted.prefs.AvatarShape = "later-version", "star"
-	if state := restarted.UIState().Layout; state.AvatarSource != avatar.Letters || state.AvatarShape != avatars.Rounded {
+	if state := restarted.UIState().Layout; state.AvatarSource != avatar.Letters || state.AvatarShape != avatar.Rounded {
 		t.Fatal("unknown saved values were not normalized", state)
 	}
 }

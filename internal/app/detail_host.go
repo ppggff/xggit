@@ -20,6 +20,7 @@ import (
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 	"xggit/internal/pageui"
+	"xggit/internal/preferences"
 	"xggit/internal/typeface"
 	"xggit/internal/viewui"
 )
@@ -252,7 +253,7 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 	}
 	if d.commit.OID != "" {
 		v.CopyHash = control("复制默认短 hash", "hash", "clipboard.copy", cmdexec.Args{Kind: "short-hash", Target: d.commit.OID}, disabled)
-		v.CopyHash.Tooltip = fmt.Sprintf(tr(c, "复制 hash · 默认 %d 位；完整 hash 见提交菜单"), hashLength(a.prefs.HashLength))
+		v.CopyHash.Tooltip = fmt.Sprintf(tr(c, "复制 hash · 默认 %d 位；完整 hash 见提交菜单"), preferences.HashLength(a.prefs.HashLength))
 		v.CopyMessage = control("复制完整 message", "copy", "clipboard.copy", cmdexec.Args{Kind: "message", Target: d.commit.OID}, disabled)
 		v.CopyMessage.Tooltip = tr(c, "复制完整 commit message")
 	}

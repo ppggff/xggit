@@ -10,6 +10,7 @@ import (
 	"xggit/internal/feature"
 	"xggit/internal/feature/connections"
 	"xggit/internal/gitread"
+	"xggit/internal/preferences"
 	"xggit/internal/repocatalog"
 )
 
@@ -64,25 +65,25 @@ func TestExecutionConfigurationSettingsSessionABACancelsOldApply(t *testing.T) {
 	queue, wait := gitSettingQueue(t, a)
 	installSettingsViewFixture(a)
 	value := appGitWrapper(t)
-	a.settingsDraft.GitExecutable = value
+	editForm(a, func(f *preferences.Form) { f.GitExecutable = value })
 	r := a.ExecuteUICommand(a.pageExportRequest("settings.apply", cmdexec.Args{}))
 	fn := <-queue
-	original := a.settingsDraft.Font
+	original := settingsForm(a).Font
 	auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "settings"})
 	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
 	fn()
 	r = wait(r.RequestID)
-	if r.Status != "canceled" || gitProgram(a).Probe != nil || gitProgram(a).Verified || len(r.Receipts) != 0 || a.settingsDraft.Font != original {
+	if r.Status != "canceled" || gitProgram(a).Probe != nil || gitProgram(a).Verified || len(r.Receipts) != 0 || settingsForm(a).Font != original {
 		t.Fatal("ABA result installed after a newer settings intent", r.Status)
 	}
 }
 func TestExecutionConfigurationUnchangedGitAppliesSettingsWithoutTask(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	installSettingsViewFixture(a)
-	a.settingsDraft.Font = "formal saved font"
+	editForm(a, func(f *preferences.Form) { f.Font = "formal saved font" })
 	a.uiPost = nil
 	r := a.ExecuteUICommand(a.pageExportRequest("settings.apply", cmdexec.Args{}))
-	if r.Status != "completed" || a.settings || a.prefs.Font != "formal saved font" || gitTask(a).Busy || len(r.Tasks) != 0 || len(presentationFacts(r, "settings.applied")) != 1 || len(presentationFacts(r, "settings.closed")) != 1 || len(presentationFacts(r, "git.probed")) != 0 {
+	if r.Status != "completed" || a.settings.State.Open() || a.prefs.Font != "formal saved font" || gitTask(a).Busy || len(r.Tasks) != 0 || len(presentationFacts(r, "settings.applied")) != 1 || len(presentationFacts(r, "settings.closed")) != 1 || len(presentationFacts(r, "git.probed")) != 0 {
 		t.Fatal("synchronous settings bypassed formal publication", r.Status, r.Error)
 	}
 	b := &App{}
@@ -136,7 +137,7 @@ func TestExecutionConfigurationStartupIsNotRestoredUserCommand(t *testing.T) {
 
 // Fixture-only installation for rendering tests; production settings use the formal publisher.
 func (a *App) applySettings() {
-	a.prefs = readingSettings(a.prefs, a.settingsDraft)
+	a.prefs.Values = a.prefs.With(settingsForm(a))
 	a.syncReadingSettings()
 }
 
@@ -151,7 +152,7 @@ func TestExecutionConfigurationCatalogFailureKeepsSavedPrefixAndPartialRecord(t 
 			args := cmdexec.Args{Executable: cmdexec.Text(value)}
 			if id == "settings.apply" {
 				installSettingsViewFixture(a)
-				a.settingsDraft.GitExecutable = value
+				editForm(a, func(f *preferences.Form) { f.GitExecutable = value })
 				args = cmdexec.Args{}
 			}
 			r := a.ExecuteUICommand(a.pageExportRequest(id, args))
@@ -207,7 +208,7 @@ func TestExecutionConfigurationSyncSettingsPreservesActualProbeCandidate(t *test
 		t.Fatal("probe fixture failed")
 	}
 	installSettingsViewFixture(a)
-	a.settingsDraft.Font = "new font"
+	editForm(a, func(f *preferences.Form) { f.Font = "new font" })
 	r = a.ExecuteUICommand(a.pageExportRequest("settings.apply", cmdexec.Args{}))
 	facts := presentationFacts(r, "settings.applied")
 	if r.Status != "completed" || len(facts) != 1 || *connections.ProgramFact.In(facts[0].After) != connections.Describe(a.connectionsHost()) || gitProgram(a).Candidate != value {
@@ -217,12 +218,12 @@ func TestExecutionConfigurationSyncSettingsPreservesActualProbeCandidate(t *test
 func TestExecutionConfigurationSyncSaveFailureKeepsDraftAndNoEffects(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	installSettingsViewFixture(a)
-	a.settingsDraft.Font = "must remain draft"
+	editForm(a, func(f *preferences.Form) { f.Font = "must remain draft" })
 	if err := os.Mkdir(prefPath(), 0700); err != nil {
 		t.Fatal(err)
 	}
 	r := a.ExecuteUICommand(a.pageExportRequest("settings.apply", cmdexec.Args{}))
-	if r.Status != "failed" || r.Error.Code != "settings_save_failed" || !a.settings || a.prefs.Font == a.settingsDraft.Font || len(r.Receipts) != 0 || len(r.Tasks) != 0 {
+	if r.Status != "failed" || r.Error.Code != "settings_save_failed" || !a.settings.State.Open() || a.prefs.Font == settingsForm(a).Font || len(r.Receipts) != 0 || len(r.Tasks) != 0 {
 		t.Fatal("synchronous save failure applied or closed draft", r.Status, r.Error)
 	}
 }
@@ -269,7 +270,7 @@ func TestExecutionConfigurationSameValueRetryRepairsPartialCatalogFailure(t *tes
 		t.Fatal("same-value retry did not repair catalog and release management", r.Status, r.Error)
 	}
 	installSettingsViewFixture(a)
-	a.settingsDraft.Font = "unrelated font"
+	editForm(a, func(f *preferences.Form) { f.Font = "unrelated font" })
 	r = a.ExecuteUICommand(a.pageExportRequest("settings.apply", cmdexec.Args{}))
 	if r.Status != "completed" || len(presentationFacts(r, "catalog.execution.synced")) != 0 {
 		t.Fatal("consistent default rewritten by unrelated settings")

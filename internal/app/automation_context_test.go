@@ -1,7 +1,5 @@
 package app
 
-import "xggit/internal/stdreader"
-
 import (
 	"encoding/json"
 	"os"
@@ -10,11 +8,13 @@ import (
 	"strings"
 	"testing"
 	"unicode/utf8"
-
-	"github.com/egoist/mygo/ui/editor"
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+	"xggit/internal/preferences"
+	"xggit/internal/stdreader"
+
+	"github.com/egoist/mygo/ui/editor"
 )
 
 func contextFixture(t *testing.T) (*App, *page, automation.Request) {
@@ -150,8 +150,8 @@ func TestLocalCLIMigrationRequiresNewOptIn(t *testing.T) {
 	if err := json.Unmarshal([]byte(`{"AutomationEnabled":true,"AutomationContentRead":true}`), &legacy); err != nil || legacy.AutomationEnabled {
 		t.Fatal("legacy access became unrestricted", err)
 	}
-	var draft readingPrefs
-	if err := json.Unmarshal([]byte(`{"AutomationEnabled":true,"AutomationContentRead":true}`), &draft); err != nil || readingSettings(legacy, draft).AutomationEnabled {
+	var draft preferences.Form
+	if err := json.Unmarshal([]byte(`{"AutomationEnabled":true,"AutomationContentRead":true}`), &draft); err != nil || legacy.With(draft).AutomationEnabled {
 		t.Fatal("legacy draft enabled local CLI", err)
 	}
 	a, _, _ := operationFixture(t)

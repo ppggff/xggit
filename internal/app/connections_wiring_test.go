@@ -16,6 +16,7 @@ import (
 	"xggit/internal/connectionview"
 	"xggit/internal/feature/connections"
 	"xggit/internal/gitread"
+	"xggit/internal/preferences"
 	"xggit/internal/repocatalog"
 )
 
@@ -224,8 +225,8 @@ func TestSavedSettingsReachWhatDependsOnThem(t *testing.T) {
 	p.readingOptions = nil
 	was := a.prefs.Wrap
 	installSettingsViewFixture(a)
-	a.settingsDraft.Wrap = !was
-	a.settingsDraft.GitExecutable = appGitWrapper(t)
+	editForm(a, func(f *preferences.Form) { f.Wrap = !was })
+	editForm(a, func(f *preferences.Form) { f.GitExecutable = appGitWrapper(t) })
 	a.navigator.dirty = false
 	r := a.ExecuteUICommand(a.pageExportRequest("settings.apply", cmdexec.Args{}))
 	if r = wait(r.RequestID); r.Status != "completed" || a.prefs.Wrap == was {

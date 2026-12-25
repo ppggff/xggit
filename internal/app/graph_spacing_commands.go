@@ -42,7 +42,9 @@ func (a *App) resolveGraphSpacing(args cmdexec.Args) (*auxiliaryIntent, error) {
 	}
 	v.swap = func() {
 		a.prefs.GraphLaneSpacing = spacing
-		a.rebaseGraphSpacingDraft(before, spacing)
+		if a.settings.State.Open() || a.themes.State.Returns() {
+			a.settings.State = a.settings.State.Rebased(before, spacing, a.tr)
+		}
 	}
 	return v, nil
 }
@@ -60,24 +62,6 @@ func (a *App) applyGraphSpacing(e *cmdexec.Execution) error {
 		return err
 	}
 	return a.publishAuxiliary(e, auxiliaryOf(e))
-}
-
-func (a *App) rebaseGraphSpacingDraft(before, spacing int) {
-	if !a.settings && !a.themes.State.Returns() {
-		return
-	}
-	if a.settingsDraft.GraphLaneSpacing != before {
-		return
-	}
-	key, _, lo, hi, _ := a.settingsNumberSpec("graphLaneSpacing", a.settingsDraft)
-	number := a.numberDrafts[key]
-	if number != nil && number.Initialized && (!number.Valid || number.Draft != strconv.Itoa(before)) {
-		return
-	}
-	a.settingsDraft.GraphLaneSpacing = spacing
-	if number != nil {
-		number.NumberDraft = settingsNumberDefault(float64(spacing), lo, hi).NumberDraft
-	}
 }
 
 func historyGraphSpacingMenu(f *historyFrame, current int) historyview.MenuItem {

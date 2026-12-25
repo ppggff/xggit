@@ -92,9 +92,7 @@ func buildFormalCommandRoutes() map[commandHandler]commandRoute {
 		handleQueryThreadGet: {arguments: reflect.TypeFor[collaboration.Request](), results: []feature.ResultID{feature.ResultObservation}, accepts: commandIDs("thread.get"), query: func(a *App, _ UIStateSnapshot, args cmdexec.Args) (any, *cmdkernel.Error) {
 			return a.queryCollaborationCommand("thread.get", args.DomainRaw)
 		}},
-		handleSettingsDraft: settingsDraftRoute(),
-		handleGraphSpacing:  argumentCommandRoute(commandIDs("history.graph.spacing"), []feature.ResultID{feature.ResultAuxiliary}, (*App).resolveGraphSpacing, (*App).newAuxiliaryExecution, (*App).applyGraphSpacing, applicationInvocation[auxiliaryIntent]),
-		handleInterfaceZoom: argumentCommandRoute(commandIDs("interface.zoom"), []feature.ResultID{feature.ResultAuxiliary}, (*App).resolveInterfaceZoom, (*App).newAuxiliaryExecution, (*App).applyInterfaceZoom, applicationInvocation[auxiliaryIntent]),
+		handleGraphSpacing: argumentCommandRoute(commandIDs("history.graph.spacing"), []feature.ResultID{feature.ResultAuxiliary}, (*App).resolveGraphSpacing, (*App).newAuxiliaryExecution, (*App).applyGraphSpacing, applicationInvocation[auxiliaryIntent]),
 		handleAuxiliary: typedCommandRoute(auxiliaryCommand, []feature.ResultID{feature.ResultAuxiliary, feature.ResultCatalog, feature.ResultTheme, feature.ResultDefinitions, feature.ResultUpdate, feature.ResultLog, feature.ResultReading, feature.ResultExternal}, (*App).resolveAuxiliary, (*App).newAuxiliaryExecution, (*App).applyAuxiliary, func(v *auxiliaryIntent, _ cmdexec.Args) commandInvocation {
 			return commandInvocation{applicationControl: v.catalogClosure != nil || v.step != nil}
 		}),

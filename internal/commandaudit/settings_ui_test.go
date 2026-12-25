@@ -28,7 +28,7 @@ func TestSettingsBoundaryRejectsOwnersExecutorsCallbacksAndSharedContainers(t *t
 		{"internal/settingsview/snapshot.go", `func(s Snapshot)Fields()[]Field{return s.fields}`, "returns shared container"},
 		{"internal/settingsview/snapshot.go", `func New(v Values,f []Field,l map[string]string)Snapshot{return Snapshot{v,f,l}}`, "shares constructor container"},
 		{"internal/app/settings_host.go", `func(a *App)settingsView(c *Context){helper(a)}`, "assembly executes unbounded helper"},
-		{"internal/app/settings_host.go", `func(a *App)settingsView(c *Context){a.settingsDraft.Font="bad"}`, "assembly writes business"},
+		{"internal/app/settings_host.go", `func(a *App)settingsView(c *Context){a.managementSection="bad"}`, "assembly writes business"},
 		{"internal/app/settings_host.go", `func(a *App)settingsView(c *Context){ui.Button(c,"x").OnClick(func(){a.invokeCommand(id,source,args)})}`, "assembly captures business closure"},
 		{"internal/app/old.go", `func(a *App)settingDraftNumber(){}`, "retired business text binding"},
 	} {

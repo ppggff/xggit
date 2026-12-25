@@ -47,7 +47,8 @@ flowchart TD
 | 连接的窗口 | `connectionform`、`connectionview`、`connectionui` | SSH 地址和共享配置的草稿、怎样校验、两个窗口都有的控件，以及显示值和绘制。SSH 窗口、仓库管理和起始页共用，不依赖 `app` |
 | 颜色与字体 | `colors`、`typeface` | `colors` 有内置主题、每个可改的颜色角色及其默认值，以及正在使用的调色板 `Palette`：它由一个主题算出，不可变，绘制代码按含义向它要颜色。`typeface` 是界面各区域的字体设置。不依赖 `app` |
 | 主题编辑 | `themeedit`、`themeview`、`themeui` | 编辑一步的规则和主题文件的格式，以及编辑窗口的显示值和绘制 |
-| 作者头像 | `avatar` | 在后台读取本地图片或下载头像并缓存，只向宿主交付解码后的图片 |
+| 作者头像 | `avatar` | 头像的设置项和取值规则；在后台读取本地图片或下载头像并缓存，只向宿主交付解码后的图片 |
+| 应用设置 | `preferences` | 设置的内容、每项的范围和默认值，以及设置窗口里编辑的表单 `Form`。`Values.Known` 把旧版或手改过的值归到认识的范围。不依赖 `app` |
 | 页面类型 | `pagekind` | 页面有哪几种，以及每种的主列表、名称、图标、标题前缀、分隔条范围等固定特征，写成一张表。类型的文字值进入存档和回执，不能改 |
 | 预览 | `previewresource`、`previewexec`、`previewrender` | 组件侧的请求协议、执行归属和离屏渲染 |
 | 本机连接 | `automation`、`address`、`agentguide` | 连接与请求校验、对象地址、离线指南 |
@@ -61,7 +62,7 @@ flowchart TD
 
 `app` 正在按功能拆成 `internal/feature/` 下的独立包。[files.txt](../internal/structure/files.txt) 列出每个文件归哪个功能、是否还要搬走，[fields.txt](../internal/structure/fields.txt) 列出 `App`、`page`、`session` 每个字段的归属、类别和对应的存档字段。
 
-已搬出的功能状态写成不可变的值：字段不导出，修改用 `With…` 方法返回新值，map 在出入时复制；作者邮箱表每帧都要交给绘制代码，所以不复制，只整张替换、只读共享。`app` 在命令提交时把新值装进页面；窗口自己的提示，例如关于窗口的失败原因，由处理界面动作的代码在命令返回后写入。目前有 `feature/sidebar`（侧栏的过滤、排序、展开与选中）、`feature/about`（关于窗口的状态、显示模型和链接命令，窗口的挂载还在 `app`）、`feature/tag`（标签页）、`feature/external`（察觉仓库在应用之外的改动）、`feature/avatars`（作者头像的设置项、作者查询和配色）、`feature/updates`（检查、安装、取消、恢复工具和健康确认）、`feature/restart`（重启应用）、`feature/logs`（诊断控制台）和 `feature/connections`（本地 Git、SSH 服务器和共享配置）。
+已搬出的功能状态写成不可变的值：字段不导出，修改用 `With…` 方法返回新值，map 在出入时复制；作者邮箱表每帧都要交给绘制代码，所以不复制，只整张替换、只读共享。`app` 在命令提交时把新值装进页面；窗口自己的提示，例如关于窗口的失败原因，由处理界面动作的代码在命令返回后写入。目前有 `feature/sidebar`（侧栏的过滤、排序、展开与选中）、`feature/about`（关于窗口的状态、显示模型和链接命令，窗口的挂载还在 `app`）、`feature/tag`（标签页）、`feature/external`（察觉仓库在应用之外的改动）、`feature/avatars`（作者查询和配色）、`feature/updates`（检查、安装、取消、恢复工具和健康确认）、`feature/restart`（重启应用）、`feature/logs`（诊断控制台）和 `feature/connections`（本地 Git、SSH 服务器和共享配置），其余见下文各节。
 
 `external` 和 `avatars` 没有命令，只有不可变的状态和它的规则。`external.Repository` 记着上次看到的内容、下次何时检查和失败次数，检查结果经 `Observed` 变成新的状态和一个 `Change`，说明引用或工作区有没有变；`app` 据此给页面做标记，并在合适的时候刷新。窗口是否在前台是另一个值 `external.Window`，每次来去都换一代，旧一代的结果不再安装。`avatars.Authors` 是页面已知的作者，查询由它的 `Next` 决定，图片的下载和缓存仍归 `avatar`。原生的焦点事件、定时器和任务槽留在 `app` 的 `external_host.go`、`external_pages.go` 和 `avatars_host.go`。
 
@@ -80,6 +81,8 @@ flowchart TD
 - **应用服务。** `feature.Host` 是每个功能都能用的接口：是否正在关闭、运行标识、翻译和界面状态令牌。功能需要更多时，在自己的包里写一个包含它的小接口，例如 `about.Host`。接口不出现 `App`、`page` 和 `session`，由 `app` 的适配器实现。
 - **命令。** 功能用 `feature.NewCommand` 声明命令，一处写明定义和准备函数。参数由功能自己的类型解码。命令用 `Needs` 声明需要打开的仓库或页面，由 `app` 先核对。只有这样的命令才用 `repository` 和 `page` 参数指明目标，其他命令可以拿这两个名字表示别的意思，如日志的仓库条件。可用条件是功能的 `Rule`，几条命令可以共用一条，询问时能看到命令标识和已填的参数原文。菜单和命令表单总会询问；规则可以声明 `Windowless`，表示后台命令不一定需要窗口，由规则自己判断。执行时，只有 `Admission` 按前台判断的命令才询问，已指明目标或声明为自行解析目标的命令由准备函数判断。登记时只记录定义，接口在询问或准备时传入，对应命令指明的仓库和页面，没有指明时是前台的。准备得到一个 `Intent`，命令被接受时调用一次它的 `Start`，给出回执目标、守卫、读取所用的连接和结束时要放手的东西，交给内核后沿用同一条执行路径，没有第二套分派。需要仓库的命令会取消正在进行的撤销，不需要仓库的不会。要在后台读取的命令，`Intent` 还得实现 `feature.Reader`，说明结果此时仍属于谁；没有实现的登记后台任务会明确失败。把文字写到剪贴板、把内容写成文件是各功能共用的两种结果，分别用 `feature.NewCopy` 和 `feature.NewExport` 声明：功能只交出冻结好的内容，写剪贴板、选路径、写临时文件和替换仍由 `app` 完成，回执也相同。
 - **存档。** `feature.NewPart` 写明功能的保存形式和恢复函数。保存形式的字段就是它在工作区存档某个记录里拥有的字段，一个字段只能有一个归属，由测试核对名称、JSON 形状和恢复后不丢失。`Part` 目前只用于声明和这项核对，实际的保存与恢复仍由 `app` 里拼装页面存档的代码调用功能的 `Save` 和 `Restore`。存档格式仍由 `workspacesnapshot` 定义。
+
+命令的 `Intent` 可以实现 `feature.Transient`，说明这一次不进操作历史。设置窗口里的搜索用它，输入的文字因此不会留在记录里。
 
 只回答、不改动的命令用 `feature.NewQuery` 声明，状态和结果合同是固定的，不留记录和回执。一个功能要另一个功能在同一次执行里做一步时，用 `feature.NewStep` 包住对方的 `Intent`：开始前的失败先返回，对方读取的归属仍由它自己的 `TaskGuard` 说明。
 
@@ -115,7 +118,7 @@ flowchart TD
 
 `Engine` 持有不可变的 `State`、本地和 SSH 两个任务槽，以及正在运行的命令。每次提交后 `Retire` 结束目标已经变化的命令。状态里的服务器和程序只留标识字段，不带连接对象。设置和仓库目录不归它，经 `Host` 里的 `Settings` 和 `Catalog` 两个小接口读写：接口负责写文件并返回安装函数，安装在命令的提交里进行。
 
-`app` 里剩下 `connections_pages.go` 和 `connection_host.go`。前者实现 `Host`，并在 SSH 仓库打开后依次等页面可读、保存服务器、关闭窗口，这三步属于打开仓库的命令。后者挂载 SSH 窗口、仓库管理和起始页，三者的报告经同一个函数核对，再由各自的窗口说明控件对应哪条命令。`catalog_profiles.go` 和 `settings_apply.go` 是仓库目录和设置给它的接口实现，随这两个功能一起搬。打开 SSH 仓库本身归仓库的打开流程，没有搬。
+`app` 里剩下 `connections_pages.go` 和 `connection_host.go`。前者实现 `Host`，并在 SSH 仓库打开后依次等页面可读、保存服务器、关闭窗口，这三步属于打开仓库的命令。后者挂载 SSH 窗口、仓库管理和起始页，三者的报告经同一个函数核对，再由各自的窗口说明控件对应哪条命令。`catalog_profiles.go` 和 `settings_apply.go` 是仓库目录和设置给它的接口实现。前者随仓库目录一起搬，后者连接两个功能，留在 `app`。打开 SSH 仓库本身归仓库的打开流程，没有搬。
 
 `feature/browse` 是选文件夹的窗口：从本机或一台服务器里找一个文件夹，把它作为仓库打开，或者填进仓库管理正在编辑的草稿。只有 `repo.browse` 一条命令，换来源、输地址、过滤、排序、选择和进入都是它的模式。
 
@@ -134,6 +137,16 @@ flowchart TD
 - **导入。** 选文件和读文件在后台，期间编辑器或设置变了就作废。导入的主题先成为草稿，保存后才进入设置。
 
 `app` 里剩下 `theme_pages.go`（接口实现和重算调色板）和 `theme_host.go`（窗口挂载和报告）。主题列表由 `theme.List` 给出，设置、标题栏菜单和 `ui.state` 共用。
+
+`feature/settings` 是设置窗口，加上直接改设置的三条命令：界面缩放、活动动画和标题栏快捷入口数。
+
+- **草稿是一份完整的表单。** `State` 保存 `preferences.Form`、数字框里输入的原文、所在的分类、搜索和滚动位置。`settings.edit` 在副本上改完再装上，不写设置文件。数字没输完时原文留着，表单里仍是上一个有效值。
+- **标识。** `Token` 由运行、会话、分类和表单内容得到，命令和按钮都带着它。一次绘制里先报告输入、再报告点击时，后一个动作按前一个留下的标识核对，所以刚输入的程序路径可以马上探测。
+- **窗口的内容由功能给出。** `Engine.Window` 由表单和 `app` 给的几项情况（主题列表、更新状态、Git 程序、CLI 连接）算出全部字段和选项。`Check`、`Fits` 和 `Order` 核对组件的报告，并说明每个控件对应哪条命令。
+- **保存。** 立即生效的三条命令先写文件，把安装放进命令的提交里。整张表单的 `settings.apply` 可能要先探测新的 Git 程序，由 `feature/connections` 执行，这里只用 `Ready` 核对表单能不能保存。
+- **标题栏的快捷入口。** 哪些命令可以放上去、按使用次数怎样排、次数怎样累加，由 `toolbar.go` 决定。`app` 看到打开窗口的回执后调用 `Learn` 并保存。
+
+`app` 里剩下 `settings_pages.go`（接口实现）、`settings_host.go`（窗口挂载和报告）、`settings_apply.go`（交给连接功能的表单）、`toolbar_use.go`（看回执累计次数）和 `interface_zoom.go`（「视图」菜单）。打开和关闭窗口还要处理其他面板，仍在 `app` 的面板协调里。设置文件里除 `preferences.Values` 以外的部分（收藏、搜索记录、主题、服务器等）归各自的功能。
 
 `feature/keyboard` 负责把焦点移到某个区域（只有 `ui.focus` 一条命令），以及整个窗口都有效的快捷键。
 

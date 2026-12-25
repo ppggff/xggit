@@ -65,8 +65,7 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 	constructors := []string{"newCollaborationExecution", "newFileSelectionExecution", "newUndoReplayExecution", "newTaskCancelExecution", "newAuxiliaryExecution", "newThemeImportExecution", "newHistorySelectionExecution", "newReaderExecution", "newSidebarInteractionExecution", "newHistoryLocationExecution", "newRepositoryPreferenceExecution", "newDirectoryExecution", "newClipboardExecution", "newWorkspaceExecution", "newFilesViewExecution", "newReadLifecycleExecution"}
 	for _, decl := range file.Decls {
 		fn, _ := decl.(*ast.FuncDecl)
-		domainFactory := fn != nil && rel == "internal/app/settings_draft_commands.go" && fn.Name.Name == "settingsDraftRoute"
-		routeOwner := routes || typedBridge || domainFactory
+		routeOwner := routes || typedBridge
 		ast.Inspect(decl, func(n ast.Node) bool {
 			if id, ok := n.(*ast.Ident); ok {
 				if slices.Contains(constructors, id.Name) && !routeOwner && (fn == nil || fn.Name != id) {

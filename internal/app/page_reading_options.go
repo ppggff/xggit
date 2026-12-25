@@ -1,5 +1,7 @@
 package app
 
+import "xggit/internal/preferences"
+
 // Reading options are a value snapshot, not a live link to application defaults.
 // Typography remains an application setting.
 type pageReadingOptions struct {
@@ -8,23 +10,8 @@ type pageReadingOptions struct {
 	Context                          string
 }
 
-// A missing source override is the pre-split format, where Wrap controlled both views.
-func sourceWrapValue(diff bool, source *bool) bool {
-	if source == nil {
-		return diff
-	}
-	return *source
-}
-
-func sourceWrapOverride(diff, source bool) *bool {
-	if diff == source {
-		return nil
-	}
-	return &source
-}
-
 func readingOptionsFromPrefs(v prefs) pageReadingOptions {
-	return pageReadingOptions{Layout: v.Layout, Wrap: v.Wrap, SourceWrap: sourceWrapValue(v.Wrap, v.SourceWrap), ShowWhitespace: v.ShowWhitespace, Context: defaultDiffContext(v.DiffContext)}
+	return pageReadingOptions{Layout: v.Layout, Wrap: v.Wrap, SourceWrap: preferences.SourceWraps(v.Wrap, v.SourceWrap), ShowWhitespace: v.ShowWhitespace, Context: preferences.DiffContext(v.DiffContext)}
 }
 func (a *App) effectiveReadingOptions(p *page) pageReadingOptions {
 	value := readingOptionsFromPrefs(a.prefs)
@@ -33,7 +20,7 @@ func (a *App) effectiveReadingOptions(p *page) pageReadingOptions {
 			value = *p.readingOptions
 		}
 		if p.diffContext != "" {
-			value.Context = defaultDiffContext(p.diffContext)
+			value.Context = preferences.DiffContext(p.diffContext)
 		}
 		if p.fullContext {
 			value.Context = "full"

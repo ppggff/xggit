@@ -1,29 +1,31 @@
 package app
 
 import (
-	"github.com/egoist/mygo/ui"
 	"reflect"
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/settings"
 	"xggit/internal/settingsui"
 	"xggit/internal/settingsview"
 	"xggit/internal/viewstate"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestSettingsNumberDefaultOwnershipAndPaintDoesNotPublish(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
-	before := a.settingsNumbers()
+	before := a.settings.State.Numbers(a.tr)
 	roots := len(a.commands.order)
 	prefs := cmdkernel.Key(a.prefs)
-	token := a.settingsFormState().Token
+	token := a.settings.Report(a.settingsHost()).Token
 	if len(before) != 5 {
 		t.Fatal("opener omitted default drafts", before)
 	}
 	tt := ui.NewTester(func(c *ui.Context) { renderSettingsNumberFixture(t, c, a, "fontSize") }, 520, 350)
 	tt.Frame()
-	if !reflect.DeepEqual(before, a.settingsNumbers()) || len(a.commands.order) != roots || cmdkernel.Key(a.prefs) != prefs || a.settingsFormState().Token != token {
+	if !reflect.DeepEqual(before, a.settings.State.Numbers(a.tr)) || len(a.commands.order) != roots || cmdkernel.Key(a.prefs) != prefs || a.settings.Report(a.settingsHost()).Token != token {
 		t.Fatal("paint initialized business state or published a command")
 	}
 }
@@ -31,7 +33,7 @@ func TestSettingsNumberDefaultOwnershipAndPaintDoesNotPublish(t *testing.T) {
 func TestSettingsGraphLaneSpacingDraftAndRestart(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
-	if a.UIState().Layout.GraphLaneSpacing != 24 || a.settingsNumbers()["graphLaneSpacing"].Text != "24" {
+	if a.UIState().Layout.GraphLaneSpacing != 24 || a.settings.State.Numbers(a.tr)["graphLaneSpacing"].Text != "24" {
 		t.Fatal("initial spacing differs from the previous built-in spacing")
 	}
 	tt := ui.NewTester(func(c *ui.Context) { renderSettingsNumberFixture(t, c, a, "graphLaneSpacing") }, 520, 350)
@@ -48,7 +50,7 @@ func TestSettingsGraphLaneSpacingDraftAndRestart(t *testing.T) {
 	}
 	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "graphLaneSpacing", Value: "49"}}})
 	invalid := a.ExecuteUICommand(a.pageExportRequest("settings.apply", cmdexec.Args{}))
-	if a.settingsNumbers()["graphLaneSpacing"].Valid || invalid.Status != "rejected" || a.UIState().Layout.GraphLaneSpacing != 24 {
+	if a.settings.State.Numbers(a.tr)["graphLaneSpacing"].Valid || invalid.Status != "rejected" || a.UIState().Layout.GraphLaneSpacing != 24 {
 		t.Fatal("out-of-range spacing was accepted", invalid)
 	}
 	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "graphLaneSpacing", Value: "40"}}})
@@ -64,7 +66,7 @@ func TestSettingsGraphLaneSpacingDraftAndRestart(t *testing.T) {
 	legacy := savedPanels{Settings: true}
 	restarted.resume = &workspaceRuntime{panels: &legacy}
 	restarted.restorePanels()
-	if restarted.settingsDraft.GraphLaneSpacing != 40 || restarted.settingsNumbers()["graphLaneSpacing"].Text != "40" || len(restarted.commands.order) != 0 {
+	if settingsForm(restarted).GraphLaneSpacing != 40 || restarted.settings.State.Numbers(restarted.tr)["graphLaneSpacing"].Text != "40" || len(restarted.commands.order) != 0 {
 		t.Fatal("legacy draft did not inherit saved spacing without replay")
 	}
 }
@@ -87,24 +89,24 @@ func TestSettingsNumberPendingNativeEditCannotCrossReopen(t *testing.T) {
 	}
 	tt.ClickAt(r.X+12, r.Y+r.H/2)
 	tt.Key(ui.Cmd, ui.KeyA)
-	before := a.settingsNumbers()["fontSize"]
+	before := a.settings.State.Numbers(a.tr)["fontSize"]
 	roots := len(a.commands.order)
 	reopen = true
 	tt.Type("-")
-	if a.settingsNumbers()["fontSize"] != before || len(a.commands.order) != roots+2 {
-		t.Fatal("old native input wrote replacement settings scene", a.settingsNumbers())
+	if a.settings.State.Numbers(a.tr)["fontSize"] != before || len(a.commands.order) != roots+2 {
+		t.Fatal("old native input wrote replacement settings scene", a.settings.State.Numbers(a.tr))
 	}
 	r, _ = tt.Find("size")
 	tt.ClickAt(r.X+12, r.Y+r.H/2)
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Type("-")
 	tt.Type("2")
-	if a.settingsNumbers()["fontSize"].Text != "-2" || a.settingsNumbers()["fontSize"].Valid {
-		t.Fatal("continuous invalid draft or caret lost", a.settingsNumbers())
+	if a.settings.State.Numbers(a.tr)["fontSize"].Text != "-2" || a.settings.State.Numbers(a.tr)["fontSize"].Valid {
+		t.Fatal("continuous invalid draft or caret lost", a.settings.State.Numbers(a.tr))
 	}
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Type("16")
-	if a.settingsDraft.FontSize != 16 || a.prefs.FontSize == 16 {
+	if settingsForm(a).FontSize != 16 || a.prefs.FontSize == 16 {
 		t.Fatal("numeric input did not use draft publication")
 	}
 }
@@ -112,28 +114,32 @@ func TestSettingsNumberPendingNativeEditCannotCrossReopen(t *testing.T) {
 func TestSettingsNumberSnapshotInstallationKeepsInvalidTextAndDetachedReading(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	installSettingsViewFixture(a)
-	key, _, _, _, _ := a.settingsNumberSpec("fontSize", a.settingsDraft)
+	const key = "font-size"
 	saved := map[string]*viewstate.NumberInput{key: {NumberDraft: viewstate.NumberDraft{Draft: "1e", Valid: true, Initialized: true}, InputReading: viewstate.InputReading{Anchor: 1, Caret: 2, Focused: true}}}
-	panels := savedPanels{Settings: true, SettingsDraft: a.settingsDraft, Numbers: saved}
+	panels := savedPanels{SavedSettings: settings.SavedSettings{Settings: true, SettingsDraft: settingsForm(a), Numbers: saved}}
 	b := &App{prefs: a.prefs, resume: &workspaceRuntime{panels: &panels}}
 	b.restorePanels()
-	got := b.numberDrafts[key]
-	if got == saved[key] || got.Draft != "1e" || got.Valid || got.Anchor != 1 || got.Caret != 2 || !got.Focused || !got.RestoreNext || len(b.commands.order) != 0 {
+	number := func() viewstate.NumberInput { return *b.settings.State.Save().Numbers[key] }
+	got := number()
+	if got.Draft != "1e" || got.Valid || got.Anchor != 1 || got.Caret != 2 || !got.Focused || !got.RestoreNext || len(b.commands.order) != 0 {
 		t.Fatal("numeric restore shared state, lost draft or replayed", got)
 	}
-	got.Caret = 0
 	if saved[key].Caret != 2 || !saved[key].Valid {
 		t.Fatal("snapshot shared native reading pointer")
 	}
 	// The feedback port cannot publish a draft or request a new restoration.
+	read := func(session uint64, reading viewstate.InputReading) {
+		b.settings.Read(b.settingsHost(), session, []settingsui.NumberReading{{Key: key, Reading: reading}})
+	}
 	prior := got.NumberDraft
-	b.installSettingsNumberReading(key, b.settingsSession, viewstate.InputReading{Anchor: -3, Caret: 999, RestoreNext: true})
+	read(b.settings.State.Session(), viewstate.InputReading{Anchor: -3, Caret: 999, RestoreNext: true})
+	got = number()
 	if got.NumberDraft != prior || got.Anchor != 0 || got.Caret != len(got.Draft) || got.RestoreNext || len(b.commands.order) != 0 {
 		t.Fatal("reading feedback escaped its component fields")
 	}
-	before := *got
-	b.installSettingsNumberReading(key, b.settingsSession+1, viewstate.InputReading{Caret: 1})
-	if *got != before {
+	before := got
+	read(b.settings.State.Session()+1, viewstate.InputReading{Caret: 1})
+	if number() != before {
 		t.Fatal("old reading feedback crossed scene")
 	}
 
@@ -146,7 +152,7 @@ func renderSettingsNumberFixture(t *testing.T, c *ui.Context, a *App, name strin
 	if a.settingsUI == nil {
 		a.settingsUI = settingsui.New()
 	}
-	frame := a.settingsProjection(c)
+	frame := a.settingsFrame(c)
 	fields := []settingsview.Field{}
 	for _, field := range frame.model.Fields() {
 		if field.Name == name {

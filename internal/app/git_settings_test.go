@@ -12,6 +12,7 @@ import (
 	"time"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+	"xggit/internal/preferences"
 	"xggit/internal/previewexec"
 )
 
@@ -71,27 +72,27 @@ func TestGitConfigureValidatesBeforeCommitAndKeepsFailedDraft(t *testing.T) {
 		t.Fatal(err)
 	}
 	installSettingsViewFixture(a)
-	a.settingsDraft.GitExecutable = filepath.Join(t.TempDir(), "missing")
-	a.settingsDraft.FontSize = 22
+	editForm(a, func(f *preferences.Form) { f.GitExecutable = filepath.Join(t.TempDir(), "missing") })
+	editForm(a, func(f *preferences.Form) { f.FontSize = 22 })
 	failed := a.ExecuteUICommand(a.pageCommandRequest("settings.apply", "{}"))
 	if got := wait(failed.RequestID); got.Status != "failed" {
 		t.Fatal(got)
 	}
 	after, _ := os.ReadFile(prefPath())
-	if string(saved) != string(after) || a.prefs.GitExecutable != wrapper || a.prefs.FontSize != 13 || !a.settings || a.settingsDraft.FontSize != 22 {
+	if string(saved) != string(after) || a.prefs.GitExecutable != wrapper || a.prefs.FontSize != 13 || !a.settings.State.Open() || settingsForm(a).FontSize != 22 {
 		t.Fatal("failed candidate changed preferences")
 	}
-	a.settingsDraft.GitExecutable = ""
+	editForm(a, func(f *preferences.Form) { f.GitExecutable = "" })
 	canceled := a.ExecuteUICommand(a.pageCommandRequest("settings.apply", "{}"))
-	a.settings = false // Esc or another panel must not save pending settings.
+	showSettings(a, false) // Esc or another panel must not save pending settings.
 	if got := wait(canceled.RequestID); got.Status != "canceled" || a.prefs.GitExecutable != wrapper {
 		t.Fatal(got)
 	}
 	installSettingsViewFixture(a)
-	a.settingsDraft.GitExecutable = ""
-	a.settingsDraft.FontSize = 22
+	editForm(a, func(f *preferences.Form) { f.GitExecutable = "" })
+	editForm(a, func(f *preferences.Form) { f.FontSize = 22 })
 	success := a.ExecuteUICommand(a.pageCommandRequest("settings.apply", "{}"))
-	if got := wait(success.RequestID); got.Status != "completed" || a.settings || a.prefs.GitExecutable != "" || a.prefs.FontSize != 22 {
+	if got := wait(success.RequestID); got.Status != "completed" || a.settings.State.Open() || a.prefs.GitExecutable != "" || a.prefs.FontSize != 22 {
 		t.Fatal(got)
 	}
 	b := &App{}
@@ -132,7 +133,7 @@ func TestGitDraftRestoresWithoutApplyingOrReplayingProbe(t *testing.T) {
 	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
 	a.prefs.GitExecutable = "/active/git"
 	installSettingsViewFixture(a)
-	a.settingsDraft.GitExecutable = "/unsaved/git"
+	editForm(a, func(f *preferences.Form) { f.GitExecutable = "/unsaved/git" })
 	data, err := a.workspaceSnapshot()
 	if err != nil {
 		t.Fatal(err)
@@ -143,7 +144,7 @@ func TestGitDraftRestoresWithoutApplyingOrReplayingProbe(t *testing.T) {
 	}
 	b := &App{prefs: a.prefs, resume: &workspaceRuntime{panels: &state.Panels}}
 	b.restorePanels()
-	if !b.settings || b.prefs.GitExecutable != "/active/git" || b.settingsDraft.GitExecutable != "/unsaved/git" || gitTask(b).Busy || gitProgram(b).Verified {
+	if !b.settings.State.Open() || b.prefs.GitExecutable != "/active/git" || settingsForm(b).GitExecutable != "/unsaved/git" || gitTask(b).Busy || gitProgram(b).Verified {
 		t.Fatal("restore applied a draft or replayed a probe")
 	}
 	if b.UIState().Drafts.Settings.GitExecutable != "/unsaved/git" || b.UIState().Git.Configured != "/active/git" {

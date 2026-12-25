@@ -42,7 +42,7 @@ func TestTitleBarRespectsNativeControlsAndRepoActions(t *testing.T) {
 	if err := tt.ChooseMenuItem("Settings"); err != nil {
 		t.Fatal(err)
 	}
-	if !a.settings {
+	if !a.settings.State.Open() {
 		t.Fatal("interactive control was treated as a drag")
 	}
 	tt.SetTitleBar(ui.TitleBar{})
@@ -114,7 +114,7 @@ func TestTitleBarSidebarSeamAndCompactActions(t *testing.T) {
 				if err := tt.Click(a.tr("应用菜单")); err != nil {
 					t.Fatal(err)
 				}
-				if err := tt.ChooseMenuItem(a.tr("设置")); err != nil || !a.settings {
+				if err := tt.ChooseMenuItem(a.tr("设置")); err != nil || !a.settings.State.Open() {
 					t.Fatal("secondary settings entry unreachable", err)
 				}
 			}

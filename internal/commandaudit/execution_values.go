@@ -49,8 +49,9 @@ var executionAttachers = []string{
 	"internal/app/undo_receipts.go:prepareUndoProjection",
 }
 
-// Where a feature's own guard of its background reads is found.
-var executionReaders = []string{"internal/app/history_location_execution.go:typedTaskGuard", "internal/app/command_domain_route.go:readsInBackground"}
+// Where a feature's own guard of its background reads is found, and whether it
+// keeps a command out of the history.
+var executionReaders = []string{"internal/app/history_location_execution.go:typedTaskGuard", "internal/app/command_domain_route.go:readsInBackground", "internal/app/command_domain_route.go:transientCommand"}
 
 var executionLookup = regexp.MustCompile(`^\{\s*return cmdexec\.ValueOf\[[\w.]+\]\(e\)\s*\}$`)
 

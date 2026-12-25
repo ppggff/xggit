@@ -7,6 +7,47 @@ import (
 	"strings"
 )
 
+// numberReadingSource keeps the reading of a number field, which arrives with
+// every drawing, from changing what was typed.
+func numberReadingSource(r *Report, rel string, file *ast.File) {
+	if rel != "internal/feature/settings/engine.go" {
+		return
+	}
+	issue := func(reason string) {
+		r.Violations = append(r.Violations, "numeric reading installer "+reason+": "+rel)
+	}
+	writes := func(expr ast.Expr) bool {
+		return !numericReadingField(expr) && !slices.Contains([]string{"s.numbers[field.Key]", "c.State"}, nodePublicationText(expr))
+	}
+	for _, decl := range file.Decls {
+		fn, ok := decl.(*ast.FuncDecl)
+		if !ok || fn.Name.Name != "Read" {
+			continue
+		}
+		ast.Inspect(fn.Body, func(n ast.Node) bool {
+			switch x := n.(type) {
+			case *ast.AssignStmt:
+				for i, lhs := range x.Lhs {
+					_, local := lhs.(*ast.Ident)
+					if x.Tok == token.DEFINE && local {
+						continue
+					}
+					if x.Tok != token.ASSIGN || writes(lhs) || nodePublicationText(lhs) == "c.State" && nodePublicationText(x.Rhs[i]) != "s" {
+						issue("writes business state")
+					}
+				}
+			case *ast.IncDecStmt:
+				issue("writes business state")
+			case *ast.CallExpr:
+				if !slices.Contains([]string{"min", "max", "len", "h.Closing", "c.State.numbered"}, nodePublicationText(x.Fun)) {
+					issue("calls business helper")
+				}
+			}
+			return true
+		})
+	}
+}
+
 func uiValueSource(r *Report, rel string, file *ast.File) {
 	app := application(rel)
 	view := strings.HasPrefix(rel, "internal/viewui/")
@@ -44,30 +85,6 @@ func uiValueSource(r *Report, rel string, file *ast.File) {
 	}
 	if app {
 		for _, decl := range file.Decls {
-			fn, _ := decl.(*ast.FuncDecl)
-			if rel == "internal/app/settings_numbers.go" && fn != nil && fn.Name.Name == "installSettingsNumberReading" {
-				ast.Inspect(fn.Body, func(n ast.Node) bool {
-					switch x := n.(type) {
-					case *ast.AssignStmt:
-						for _, lhs := range x.Lhs {
-							_, local := lhs.(*ast.Ident)
-							if !(x.Tok == token.DEFINE && local) && !(x.Tok == token.ASSIGN && numericReadingField(lhs)) {
-								r.Violations = append(r.Violations, "numeric reading installer writes business state: "+rel)
-							}
-						}
-					case *ast.IncDecStmt:
-						if !numericReadingField(x.X) {
-							r.Violations = append(r.Violations, "numeric reading installer writes business state: "+rel)
-						}
-					case *ast.CallExpr:
-						id, ok := x.Fun.(*ast.Ident)
-						if !ok || !slices.Contains([]string{"min", "max", "len"}, id.Name) {
-							r.Violations = append(r.Violations, "numeric reading installer calls business helper: "+rel)
-						}
-					}
-					return true
-				})
-			}
 			ast.Inspect(decl, func(n ast.Node) bool {
 				if sel, ok := n.(*ast.SelectorExpr); ok && slices.Contains([]string{"TextInput", "NumberInput"}, sel.Sel.Name) {
 					if receiver, ok := sel.X.(*ast.Ident); ok && components[receiver.Name] {

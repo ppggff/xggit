@@ -8,6 +8,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature/theme"
+	"xggit/internal/preferences"
 	"xggit/internal/themeedit"
 	"xggit/internal/themeui"
 	"xggit/internal/themeview"
@@ -133,10 +134,10 @@ func TestThemeSettingsReadAndShowTheForm(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	installSettingsViewFixture(a)
 	s := themeSettings{a}
-	if s.Form() != (theme.Form{Open: true, Session: a.settingsSession, Theme: a.settingsDraft.Theme}) {
+	if s.Form() != (theme.Form{Open: true, Session: a.settings.State.Session(), Theme: settingsForm(a).Theme}) {
 		t.Error(s.Form())
 	}
-	if s.FormKey("ocean") == s.FormKey("gitweb") || s.FormKey(a.settingsDraft.Theme) != a.settingsDraftKey(a.settingsDraft, a.numberDrafts) {
+	if s.FormKey("ocean") == s.FormKey("gitweb") || s.FormKey(settingsForm(a).Theme) != a.settings.State.Key(a.tr) {
 		t.Error("the key of the form ignores its theme")
 	}
 	a.exports.Slot().Busy = true
@@ -152,13 +153,13 @@ func TestThemeSettingsReadAndShowTheForm(t *testing.T) {
 func TestThemeEditorKeepsWhatSurroundsIt(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	installSettingsViewFixture(a)
-	a.settingsDraft.GraphLaneSpacing = 24
+	editForm(a, func(f *preferences.Form) { f.GraphLaneSpacing = 24 })
 	themeRun(t, a, "theme.editor", cmdexec.Args{})
-	if a.settings || !a.otherWorkspacePanelOpen() {
+	if a.settings.State.Open() || !a.otherWorkspacePanelOpen() {
 		t.Fatal("the editor does not cover the settings")
 	}
-	a.rebaseGraphSpacingDraft(24, 32)
-	if a.settingsDraft.GraphLaneSpacing != 32 {
+	auxiliaryRun(t, a, "history.graph.spacing", cmdexec.Args{Value: "32"})
+	if settingsForm(a).GraphLaneSpacing != 32 {
 		t.Error("the settings behind the editor missed a change")
 	}
 	themeRun(t, a, "theme.duplicate", cmdexec.Args{Target: "ocean"})
@@ -195,9 +196,9 @@ func TestUnusableThemeFallsBackWhenTheApplicationStarts(t *testing.T) {
 func TestFirstFontOfARegionCanBeEdited(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	installSettingsViewFixture(a)
-	a.settingsDraft.Typefaces = nil
+	editForm(a, func(f *preferences.Form) { f.Typefaces = nil })
 	r := a.ExecuteUICommand(a.pageCommandRequest("settings.edit", `{"fields":[{"name":"typeface.files.size","value":"15"}]}`))
-	if r.Status != "completed" || a.settingsDraft.Typefaces["files"] != (workspacesnapshot.AppTypeface{Size: 15}) {
-		t.Error(r.Error, a.settingsDraft.Typefaces)
+	if r.Status != "completed" || settingsForm(a).Typefaces["files"] != (workspacesnapshot.AppTypeface{Size: 15}) {
+		t.Error(r.Error, settingsForm(a).Typefaces)
 	}
 }

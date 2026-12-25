@@ -172,7 +172,9 @@ func (a *App) executeUICommand(req UICommandRequest) cmdexec.Result {
 	owner := invocation.owner
 	a.prepareCommandSteering(execution, d.action, owner)
 	a.prepareCommandInvocation(execution, d.action, owner)
-	a.beginCommandRecord(execution, d.action, req.ID, owner, req, 0)
+	if !transientCommand(execution) {
+		a.beginCommandRecord(execution, d.action, req.ID, owner, req, 0)
+	}
 	// Actual effects and their consumers do not depend on history recording.
 	execution.DismissSource = req.Source == "palette" && invocation.dismissNavigator
 	a.captureExecutionReceipts(execution)

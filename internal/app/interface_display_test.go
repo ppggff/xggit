@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"xggit/internal/cmdexec"
+	"xggit/internal/preferences"
 	"xggit/internal/typeface"
 	"xggit/internal/workspacesnapshot"
 
@@ -27,7 +28,7 @@ func TestInterfaceZoomRestoresPreferencesAndKeepsNativeControlClickable(t *testi
 	}
 	for _, expected := range []int{110, 125} {
 		result := a.ExecuteUICommand(commandRequest("interface.zoom", `{"direction":"in"}`))
-		if result.Status != "completed" || len(presentationFacts(result, interfaceZoomSaved)) != 1 {
+		if result.Status != "completed" || len(presentationFacts(result, "settings.interface.zoom.saved")) != 1 {
 			t.Fatal(result)
 		}
 		tt.Frame()
@@ -77,10 +78,10 @@ func TestRegionTypefacesUseSettingsDraftAndKeepIndependentFallbacks(t *testing.T
 		{Name: "typeface.sidebar.family", Value: "Georgia"},
 		{Name: "typeface.diff.size", Value: "20"},
 	}})
-	if a.settingsDraft.Typefaces["sidebar"].Size != 18 || len(a.prefs.Typefaces) != 0 {
-		t.Fatal("draft applied early", a.settingsDraft.Typefaces)
+	if settingsForm(a).Typefaces["sidebar"].Size != 18 || len(a.prefs.Typefaces) != 0 {
+		t.Fatal("draft applied early", settingsForm(a).Typefaces)
 	}
-	encoded, err := json.Marshal(encodeAppReadingPrefs(a.settingsDraft))
+	encoded, err := json.Marshal(encodeAppReadingPrefs(a.settings.State.Form()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,8 +90,7 @@ func TestRegionTypefacesUseSettingsDraftAndKeepIndependentFallbacks(t *testing.T
 		t.Fatal(err)
 	}
 	restoredDraft := decodeAppReadingPrefs(draft)
-	restoredDraft.autoLimitText = a.settingsDraft.autoLimitText
-	a.settingsDraft = restoredDraft
+	editForm(a, func(f *preferences.Form) { *f = restoredDraft })
 	auxiliaryRun(t, a, "settings.apply", cmdexec.Args{})
 	var restored App
 	restored.load()
@@ -112,7 +112,7 @@ func TestRegionTypefacesUseSettingsDraftAndKeepIndependentFallbacks(t *testing.T
 		{Name: "typeface.sidebar.size", Value: "0"},
 		{Name: "typeface.diff.size", Value: "0"},
 	}})
-	encoded, err = json.Marshal(encodeAppReadingPrefs(a.settingsDraft))
+	encoded, err = json.Marshal(encodeAppReadingPrefs(a.settings.State.Form()))
 	if err != nil {
 		t.Fatal(err)
 	}

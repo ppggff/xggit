@@ -11,6 +11,7 @@ import (
 
 	"xggit/internal/buildinfo"
 	"xggit/internal/cmdexec"
+	"xggit/internal/preferences"
 	"xggit/internal/updatecheck"
 	"xggit/internal/updatecontrol"
 	"xggit/internal/updateexec"
@@ -163,7 +164,7 @@ func TestAutomaticUpdateSettingDraftAndPersistence(t *testing.T) {
 			t.Fatal(result)
 		}
 	}
-	draft := decodeAppReadingPrefs(encodeAppReadingPrefs(a.settingsDraft))
+	draft := decodeAppReadingPrefs(encodeAppReadingPrefs(a.settings.State.Form()))
 	if state := a.UIState().Updates; draft.AutoUpdateChecks == nil || *draft.AutoUpdateChecks || draft.AutoUpdateCheckIntervalHours != 48 ||
 		!state.AutomaticChecks || state.CheckIntervalHours != 24 {
 		t.Fatal("saving and restoring a draft changed the effective preference", state)
@@ -175,8 +176,8 @@ func TestAutomaticUpdateSettingDraftAndPersistence(t *testing.T) {
 	restored.load()
 	if live, saved := a.UIState().Updates, restored.UIState().Updates; live.AutomaticChecks || saved.AutomaticChecks ||
 		live.CheckIntervalHours != 48 || saved.CheckIntervalHours != 48 ||
-		readingSettings(restored.prefs, readingPrefs{}).AutoUpdateCheckIntervalHours != 48 ||
-		!readingSettings(restored.prefs, readingPrefs{}).AutoUpdateChecksDisabled || restored.updates.Task().Busy {
+		restored.prefs.With(preferences.Form{}).AutoUpdateCheckIntervalHours != 48 ||
+		!restored.prefs.With(preferences.Form{}).AutoUpdateChecksDisabled || restored.updates.Task().Busy {
 		t.Fatal("applied preferences did not survive restart", live, saved)
 	}
 }
@@ -215,7 +216,7 @@ func TestAutomaticUpdateIntervalReschedulesOnlyAfterApply(t *testing.T) {
 	if result := a.ExecuteUICommand(commandRequest("settings.edit", `{"fields":[{"name":"autoUpdateCheckIntervalHours","value":"0"}]}`)); result.Status != "rejected" {
 		t.Fatal("unsupported interval accepted", result)
 	}
-	a.editSetting("autoUpdateCheckIntervalHours", "1", "test")
+	editSetting(a, "autoUpdateCheckIntervalHours", "1")
 	auxiliaryRun(t, a, "settings.apply", cmdexec.Args{})
 	awaitDiagnosticOwner(t, queue)()
 	if !a.updates.Task().Busy {
@@ -243,7 +244,7 @@ func TestUpdateSettingsShowMostRecentCheck(t *testing.T) {
 	if err := tt.ChooseMenuItem("6 小时"); err != nil {
 		t.Fatal(err)
 	}
-	if a.settingsDraft.AutoUpdateCheckIntervalHours != 6 || a.updates.Summary(a.updatesHost()).CheckIntervalHours != 24 {
+	if settingsForm(a).AutoUpdateCheckIntervalHours != 6 || a.updates.Summary(a.updatesHost()).CheckIntervalHours != 24 {
 		t.Fatal("interval dropdown did not edit only the draft")
 	}
 	var legacy updatecheck.Record
@@ -278,7 +279,7 @@ func TestUpdateSettingsShowMostRecentCheck(t *testing.T) {
 		}
 		awaitDiagnosticOwner(t, queue)()
 		tt.Frame()
-		if !a.settings || a.updates.State.Open() || a.settingsDraft.AutoUpdateCheckIntervalHours != 6 ||
+		if !a.settings.State.Open() || a.updates.State.Open() || settingsForm(a).AutoUpdateCheckIntervalHours != 6 ||
 			a.updates.Summary(a.updatesHost()).CheckIntervalHours != 24 || a.updates.Summary(a.updatesHost()).AutomaticChecks {
 			t.Fatal("check changed the settings draft, preferences or panel")
 		}
@@ -347,7 +348,7 @@ func TestUpdateNoticeOpensPanelFromToastAndRestoredHistory(t *testing.T) {
 			if err := tt.Click(language.setting); err != nil {
 				t.Fatal(err)
 			}
-			if a.settingsDraft.AutoUpdateChecks == nil || *a.settingsDraft.AutoUpdateChecks || !a.updates.Summary(a.updatesHost()).AutomaticChecks {
+			if settingsForm(a).AutoUpdateChecks == nil || *settingsForm(a).AutoUpdateChecks || !a.updates.Summary(a.updatesHost()).AutomaticChecks {
 				t.Fatal("translated setting did not edit the shared draft")
 			}
 		})

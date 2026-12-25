@@ -13,12 +13,13 @@ import (
 type connectionSettings struct{ a *App }
 
 func (s connectionSettings) Git() string                           { return s.a.prefs.GitExecutable }
-func (s connectionSettings) Key() string                           { return cmdkernel.Key(settingsDraftFor(s.a.prefs)) }
+func (s connectionSettings) Key() string                           { return cmdkernel.Key(s.a.prefs.Form()) }
 func (s connectionSettings) Servers() map[string]gitread.SSHConfig { return s.a.prefs.SSHProfiles }
 
 func (s connectionSettings) Form() connections.SettingsForm {
 	a := s.a
-	return connections.SettingsForm{Open: a.settings, Session: a.settingsSession, Key: a.settingsDraftKey(a.settingsDraft, a.numberDrafts), Git: a.settingsDraft.GitExecutable}
+	v := a.settings.State
+	return connections.SettingsForm{Open: v.Open(), Session: v.Session(), Key: v.Key(a.tr), Git: v.Form().GitExecutable}
 }
 
 func (s connectionSettings) SaveGit(executable string) (connections.Written, error) {
@@ -38,7 +39,7 @@ func (s connectionSettings) write(candidate prefs) (connections.Written, error) 
 	if err := s.a.persistPrefs(candidate); err != nil {
 		return connections.Written{}, err
 	}
-	return connections.Written{Key: cmdkernel.Key(settingsDraftFor(candidate)), Install: func() { s.a.prefs = candidate }}, nil
+	return connections.Written{Key: cmdkernel.Key(candidate.Form()), Install: func() { s.a.prefs = candidate }}, nil
 }
 
 // resolveSettingsApply saves what the settings window shows and closes it. The
@@ -47,20 +48,13 @@ func (a *App) resolveSettingsApply(h connections.Host) (feature.Intent[connectio
 	if a.closing {
 		return nil, fmt.Errorf("应用正在关闭")
 	}
-	if _, ok := parseAutoLimit(a.settingsDraft.autoLimitText, a.prefs.Language); !ok {
-		return nil, fmt.Errorf("提交上限格式无效")
+	form, err := a.settings.Ready(a.settingsHost())
+	if err != nil {
+		return nil, err
 	}
-	if !a.settingsDraft.avatars().DirectoryValid() {
-		return nil, fmt.Errorf("请填写头像文件夹的绝对路径")
-	}
-	for _, number := range a.numberDrafts {
-		if number != nil && number.Initialized && !number.Valid {
-			return nil, fmt.Errorf("请完成数字输入，并保持在允许范围内")
-		}
-	}
-	draft := cloneReadingPrefs(a.settingsDraft)
 	return connections.ApplySettings(h, connections.Change{Kind: "settings.applied", Closes: true, Save: func(executable string) (connections.Written, error) {
-		candidate := readingSettings(a.prefs, draft)
+		candidate := a.prefs
+		candidate.Values = candidate.With(form)
 		candidate.GitExecutable = executable
 		written, err := connectionSettings{a}.write(candidate)
 		install := written.Install
@@ -69,8 +63,7 @@ func (a *App) resolveSettingsApply(h connections.Host) (feature.Intent[connectio
 				a.initializeSessionReadingOptions(s)
 			}
 			install()
-			a.settings = false
-			a.settingsSession++
+			a.settings.State = a.settings.State.WithWindow(false, a.settings.State.Session()+1)
 		}
 		written.Settled = a.syncReadingSettings
 		return written, err

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/colors"
+	"xggit/internal/preferences"
 	"xggit/internal/themeedit"
 
 	"github.com/egoist/mygo/ui"
@@ -205,18 +206,18 @@ func TestCustomThemeSparseDraftCopyAndResetIsolation(t *testing.T) {
 func TestCustomThemeReturnsToUnsavedSettings(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	installSettingsViewFixture(a)
-	a.settingsDraft.FontSize = 22
+	editForm(a, func(f *preferences.Form) { f.FontSize = 22 })
 	themeRun(t, a, "theme.editor", cmdexec.Args{})
-	if a.settings || !themeShown(a).ReturnSettings {
+	if a.settings.State.Open() || !themeShown(a).ReturnSettings {
 		t.Fatal("settings not suspended")
 	}
 	themeRun(t, a, "theme.cancel", cmdexec.Args{})
-	if !a.settings || a.settingsDraft.FontSize != 22 || a.prefs.FontSize == 22 {
+	if !a.settings.State.Open() || settingsForm(a).FontSize != 22 || a.prefs.FontSize == 22 {
 		t.Fatal("cancel lost or applied settings draft")
 	}
 	themeRun(t, a, "theme.editor", cmdexec.Args{})
 	themeRun(t, a, "theme.save", cmdexec.Args{})
-	if !a.settings || a.settingsDraft.Theme != a.prefs.Theme || a.settingsDraft.FontSize != 22 || a.prefs.FontSize == 22 {
+	if !a.settings.State.Open() || settingsForm(a).Theme != a.prefs.Theme || settingsForm(a).FontSize != 22 || a.prefs.FontSize == 22 {
 		t.Fatal("theme save applied unrelated settings")
 	}
 }
@@ -227,15 +228,15 @@ func TestCustomThemeButtonsReturnToSettingsOnce(t *testing.T) {
 			a, _, _ := operationFixture(t)
 			a.refreshTheme()
 			installSettingsViewFixture(a)
-			a.settingsDraft.Font = "unsaved font"
+			editForm(a, func(f *preferences.Form) { f.Font = "unsaved font" })
 			themeRun(t, a, "theme.editor", cmdexec.Args{})
 			tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); ui.Box(c).Fill(); a.themeEditorView(c) }, 900, 850)
 			tt.Frame()
 			if err := tt.Click(button); err != nil {
 				t.Fatal(err)
 			}
-			if !a.settings || a.themes.State.Open() || a.settingsDraft.Font != "unsaved font" || a.prefs.Font == "unsaved font" {
-				t.Fatalf("settings=%v editorOpen=%v font=%q savedFont=%q error=%q", a.settings, a.themes.State.Open(), a.settingsDraft.Font, a.prefs.Font, a.error)
+			if !a.settings.State.Open() || a.themes.State.Open() || settingsForm(a).Font != "unsaved font" || a.prefs.Font == "unsaved font" {
+				t.Fatalf("settings=%v editorOpen=%v font=%q savedFont=%q error=%q", a.settings.State.Open(), a.themes.State.Open(), settingsForm(a).Font, a.prefs.Font, a.error)
 			}
 		})
 	}

@@ -1,7 +1,6 @@
 package avatars
 
 import (
-	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -12,46 +11,6 @@ import (
 	"xggit/internal/gitread"
 	"xggit/internal/viewui"
 )
-
-func TestSettingsKeepWhatThisVersionKnows(t *testing.T) {
-	if v := (Settings{Source: "later-version", Directory: "/faces", Shape: "star"}).Known(); v != (Settings{avatar.Letters, "/faces", Rounded}) {
-		t.Fatal(v)
-	}
-	for _, source := range avatar.Sources() {
-		v := Settings{Source: source, Shape: Circle}
-		if v.Known() != v || v.Pictures() != slices.Contains([]string{avatar.Local, avatar.Gravatar, avatar.Platform}, source) {
-			t.Fatal(source, v.Known(), v.Pictures())
-		}
-	}
-	if (Settings{Source: "later-version"}).Pictures() {
-		t.Fatal("an unknown source reads pictures")
-	}
-	relative := Settings{Source: avatar.Local, Directory: "~/faces"}
-	if relative.DirectoryValid() || !(Settings{Source: avatar.Gravatar, Directory: "~/faces"}).DirectoryValid() || !(Settings{Source: avatar.Local}).DirectoryValid() || !(Settings{Source: avatar.Local, Directory: filepath.Join(t.TempDir(), "faces")}).DirectoryValid() {
-		t.Fatal("wrong folders accepted")
-	}
-}
-
-func TestFieldsShowTheFolderForLocalPictures(t *testing.T) {
-	text := func(s string) string { return "<" + s + ">" }
-	fields := Settings{Source: avatar.Local, Directory: "faces", Shape: Circle}.Fields(text)
-	if len(fields) != 3 || fields[0].Name != "avatarSource" || fields[1].Name != "avatarShape" || fields[2].Name != "avatarDirectory" {
-		t.Fatal(fields)
-	}
-	if f := fields[0]; f.Value != avatar.Local || f.Caption != "<本地图片>" || len(f.Options) != len(avatar.Sources()) {
-		t.Fatal(f)
-	}
-	if f := fields[1]; f.AccessibleLabel != "<头像形状> · <圆形>" || f.Options[0].Disabled {
-		t.Fatal(f)
-	}
-	if f := fields[2]; f.Hidden || !f.Invalid || f.Tooltip != "<请填写头像文件夹的绝对路径>" || f.InputKey != "settings/avatar-directory" {
-		t.Fatal(f)
-	}
-	fields = Settings{Source: avatar.None, Directory: "faces"}.Fields(text)
-	if !fields[1].Options[0].Disabled || !fields[1].Options[1].Disabled || !fields[2].Hidden || fields[2].Invalid {
-		t.Fatal(fields)
-	}
-}
 
 func commit(oid, author, email string) *gitread.Commit {
 	c := gitread.Commit{OID: oid, Author: author}.WithIdentity(gitread.CommitIdentity{Email: email})

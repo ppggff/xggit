@@ -22,11 +22,6 @@ type commandRecord struct {
 func recordOf(e *cmdexec.Execution) *commandRecord { return cmdexec.ValueOf[commandRecord](e) }
 
 func (a *App) beginCommandRecord(e *cmdexec.Execution, kind, label string, owner *session, req UICommandRequest, revision uint64) {
-	// A transient settings filter neither edits preferences nor belongs in
-	// persisted operation history, where typed search text would be retained.
-	if auxiliaryOf(e) != nil && auxiliaryOf(e).kind == "settings.search.applied" {
-		return
-	}
 	store := a.operationStore()
 	repo, path := "", ""
 	if owner != nil && owner.repo != nil {

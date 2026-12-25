@@ -25,6 +25,7 @@ import (
 	"xggit/internal/diagnostic"
 	"xggit/internal/feature"
 	"xggit/internal/feature/updates"
+	"xggit/internal/preferences"
 	"xggit/internal/selfupdate"
 	"xggit/internal/sessionstate"
 	"xggit/internal/updatecontrol"
@@ -832,7 +833,7 @@ func TestUpdateInstallActualSuccessWinsLateDownloadCancellation(t *testing.T) {
 func TestUpdateInstallSnapshotRestoresPanelAndDraftWithoutRuntimeOrReplay(t *testing.T) {
 	a, m, q, _ := managedUpdateCommandFixture(t)
 	openUpdates(a, true)
-	a.settingsDraft.GitExecutable = "owned unapplied input"
+	editForm(a, func(f *preferences.Form) { f.GitExecutable = "owned unapplied input" })
 	r := a.ExecuteUICommand(a.pageCommandRequest("updates.install", `{}`))
 	if r.Status != "accepted" {
 		t.Fatal(r.Status, r.Error)
@@ -869,7 +870,7 @@ func TestUpdateInstallSnapshotRestoresPanelAndDraftWithoutRuntimeOrReplay(t *tes
 		b.resume.panels = &saved.Panels
 		b.restorePanels()
 		b.UIState()
-		if !b.updates.State.Open() || b.updates.Task().Busy || b.updates.State.Installing() || updateCandidateVersion(b) != "" || updateControl(b).CancelRequested() || b.settingsDraft.GitExecutable != "owned unapplied input" || len(b.commands.executions) != 0 || checks.Load() != 0 {
+		if !b.updates.State.Open() || b.updates.Task().Busy || b.updates.State.Installing() || updateCandidateVersion(b) != "" || updateControl(b).CancelRequested() || settingsForm(b).GitExecutable != "owned unapplied input" || len(b.commands.executions) != 0 || checks.Load() != 0 {
 			t.Fatal("snapshot replayed update or applied draft", i, b.updates.Summary(b.updatesHost()), checks.Load())
 		}
 	}

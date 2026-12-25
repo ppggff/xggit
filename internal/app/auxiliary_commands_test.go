@@ -8,6 +8,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
+	"xggit/internal/preferences"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -146,24 +147,24 @@ func TestAuxiliarySettingsCloseCancelsPendingApplyAndRejectsLateCallback(t *test
 	a, _, _ := operationFixture(t)
 	queue, wait := gitSettingQueue(t, a)
 	installSettingsViewFixture(a)
-	a.settingsDraft.GitExecutable = appGitWrapper(t)
-	a.settingsDraft.FontSize = 24
+	editForm(a, func(f *preferences.Form) { f.GitExecutable = appGitWrapper(t) })
+	editForm(a, func(f *preferences.Form) { f.FontSize = 24 })
 	r := a.ExecuteUICommand(a.pageCommandRequest("settings.apply", `{}`))
 	if r.Status != "accepted" {
 		t.Fatal(r)
 	}
 	callback := <-queue
 	generation := gitTask(a).Seq
-	session := a.settingsSession
+	session := a.settings.State.Session()
 	closed := auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "settings"})
 	fs := presentationFacts(closed, "panel.closed")
-	if a.settings || gitTask(a).Busy || gitTask(a).Seq != generation+1 || a.settingsSession != session+1 || len(fs) != 1 || feature.PanelFact.In(fs[0].After).ProbeRunning {
+	if a.settings.State.Open() || gitTask(a).Busy || gitTask(a).Seq != generation+1 || a.settings.State.Session() != session+1 || len(fs) != 1 || feature.PanelFact.In(fs[0].After).ProbeRunning {
 		t.Fatal("close didn't cancel probe", closed)
 	}
 	installSettingsViewFixture(a)
-	a.settingsDraft.FontSize = 19
+	editForm(a, func(f *preferences.Form) { f.FontSize = 19 })
 	callback()
-	if done := wait(r.RequestID); done.Status != "canceled" || a.prefs.FontSize != 13 || a.prefs.GitExecutable != "" || !a.settings || a.settingsDraft.FontSize != 19 {
+	if done := wait(r.RequestID); done.Status != "canceled" || a.prefs.FontSize != 13 || a.prefs.GitExecutable != "" || !a.settings.State.Open() || settingsForm(a).FontSize != 19 {
 		t.Fatal("late apply changed new settings", done)
 	}
 }
@@ -176,16 +177,16 @@ func TestAuxiliarySettingsSessionFenceAndUnrelatedProbe(t *testing.T) {
 			wrapper := appGitWrapper(t)
 			var r cmdexec.Result
 			if mode == "session" {
-				a.settingsDraft.GitExecutable = wrapper
-				a.settingsDraft.FontSize = 24
+				editForm(a, func(f *preferences.Form) { f.GitExecutable = wrapper })
+				editForm(a, func(f *preferences.Form) { f.FontSize = 24 })
 				r = a.ExecuteUICommand(a.pageCommandRequest("settings.apply", `{}`))
 			} else {
 				r = a.ExecuteUICommand(a.pageCommandRequest("git.probe", string(cmdexec.EncodeArgs(cmdexec.Args{Executable: cmdexec.Text(wrapper)}))))
 			}
 			callback := <-queue
 			if mode == "session" {
-				a.settingsSession++
-				a.settingsDraft.FontSize = 19
+				a.settings.State = a.settings.State.WithWindow(true, a.settings.State.Session()+1)
+				editForm(a, func(f *preferences.Form) { f.FontSize = 19 })
 			} else {
 				auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "settings"})
 				if !gitTask(a).Busy {
@@ -195,7 +196,7 @@ func TestAuxiliarySettingsSessionFenceAndUnrelatedProbe(t *testing.T) {
 			callback()
 			done := wait(r.RequestID)
 			if mode == "session" {
-				if done.Status != "canceled" || a.prefs.FontSize != 13 || a.prefs.GitExecutable != "" || a.settingsDraft.FontSize != 19 {
+				if done.Status != "canceled" || a.prefs.FontSize != 13 || a.prefs.GitExecutable != "" || settingsForm(a).FontSize != 19 {
 					t.Fatal("session fence failed", done)
 				}
 			} else if done.Status != "completed" || gitProgram(a).Probe == nil {
@@ -213,7 +214,7 @@ func TestAuxiliaryPanelCloseIdempotentPreservesDraftsAndUndo(t *testing.T) {
 	showHistory(a, true)
 	a.exports.State = a.exports.State.Saved("/owned/saved.body")
 	installSettingsViewFixture(a)
-	a.settingsDraft.Font = "unsaved font"
+	editForm(a, func(f *preferences.Form) { f.Font = "unsaved font" })
 	calls := 0
 	a.current().undo.cancel = func() { calls++ }
 	for _, panel := range []string{"commands", "settings", "message", "operations", "navigator", "export-notice"} {
@@ -227,7 +228,7 @@ func TestAuxiliaryPanelCloseIdempotentPreservesDraftsAndUndo(t *testing.T) {
 			t.Fatal("idempotent close changed state", panel, r)
 		}
 	}
-	if calls != 0 || a.commands.panel.values["query"] != "kept" || a.settingsDraft.Font != "unsaved font" || a.prefs.Font == "unsaved font" || a.exports.Slot().Busy {
+	if calls != 0 || a.commands.panel.values["query"] != "kept" || settingsForm(a).Font != "unsaved font" || a.prefs.Font == "unsaved font" || a.exports.Slot().Busy {
 		t.Fatal("close applied draft or canceled unrelated work")
 	}
 	a.current().undo.cancel = nil
@@ -262,7 +263,7 @@ func TestAuxiliaryActualFormInputAndSettingsEscapeRouteCommands(t *testing.T) {
 	installSettingsViewFixture(a)
 	settings := ui.NewTester(a.settingsView, 520, 700)
 	settings.Key(0, ui.KeyEscape)
-	if a.settings {
+	if a.settings.State.Open() {
 		t.Fatal("settings Escape not closed")
 	}
 	records = a.operationStore().Snapshot()

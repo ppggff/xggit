@@ -18,6 +18,7 @@ import (
 	"xggit/internal/collaboration"
 	"xggit/internal/colors"
 	"xggit/internal/gitread"
+	"xggit/internal/preferences"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -65,7 +66,7 @@ func TestLanguageSettingsPreserveNavigationAndPersist(t *testing.T) {
 	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
 	a := navFixture()
 	installSettingsViewFixture(a)
-	a.settingsDraft.Language = "en"
+	editForm(a, func(f *preferences.Form) { f.Language = "en" })
 	if a.prefs.Language == "en" {
 		t.Fatal("draft changed live language")
 	}

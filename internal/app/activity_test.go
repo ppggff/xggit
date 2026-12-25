@@ -16,6 +16,7 @@ import (
 	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
+	"xggit/internal/preferences"
 	"xggit/internal/selfupdate"
 	"xggit/internal/updatecontrol"
 	"xggit/internal/updateexec"
@@ -48,10 +49,10 @@ func TestActivitySettingsAndPanelRestoreWithoutReplay(t *testing.T) {
 	}
 	installSettingsViewFixture(a)
 	enabled := true
-	a.settingsDraft.ActivityMotion = &enabled
+	editForm(a, func(f *preferences.Form) { f.ActivityMotion = &enabled })
 	v := a.UIState()
 	*v.Drafts.Settings.ActivityMotion = false
-	if !*a.settingsDraft.ActivityMotion {
+	if !*settingsForm(a).ActivityMotion {
 		t.Fatal("query aliases settings draft")
 	}
 	data, err := a.workspaceSnapshot()
@@ -69,10 +70,10 @@ func TestActivitySettingsAndPanelRestoreWithoutReplay(t *testing.T) {
 	b.load()
 	b.resume = &workspaceRuntime{panels: &saved.Panels}
 	b.restorePanels()
-	if !b.activity.State.Open() || !b.prefs.ActivityMotionDisabled || !*b.settingsDraft.ActivityMotion || len(b.commands.order) != 0 || b.activityUI.Metrics().HasClock || b.updates.Task().Busy {
+	if !b.activity.State.Open() || !b.prefs.ActivityMotionDisabled || !*settingsForm(b).ActivityMotion || len(b.commands.order) != 0 || b.activityUI.Metrics().HasClock || b.updates.Task().Busy {
 		t.Fatal("restore replayed an action or applied a draft")
 	}
-	if !readingSettings(b.prefs, readingPrefs{}).ActivityMotionDisabled {
+	if !b.prefs.With(preferences.Form{}).ActivityMotionDisabled {
 		t.Fatal("old draft overwrites new preference")
 	}
 	if r := a.ExecuteUICommand(a.pageCommandRequest("settings.apply", `{}`)); r.Status != "completed" || a.prefs.ActivityMotionDisabled {

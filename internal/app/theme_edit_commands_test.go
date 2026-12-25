@@ -6,16 +6,17 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature/theme"
+	"xggit/internal/preferences"
 )
 
 func TestThemeFormalPublishesActualPaletteAndDetachedFacts(t *testing.T) {
 	a, s, _ := operationFixture(t)
 	installSettingsViewFixture(a)
-	a.settingsDraft.Font = "unsubmitted font"
+	editForm(a, func(f *preferences.Form) { f.Font = "unsubmitted font" })
 	canceled := 0
 	s.undo.cancel = func() { canceled++ }
 	r := themeRun(t, a, "theme.editor", cmdexec.Args{Target: "gitweb"})
-	if r.Target == nil || theme.EditorFact.In(*r.Target) == nil || !theme.EditorFact.In(*r.Target).Open || len(r.Receipts) != 1 || a.settings || !themeShown(a).ReturnSettings || canceled != 0 {
+	if r.Target == nil || theme.EditorFact.In(*r.Target) == nil || !theme.EditorFact.In(*r.Target).Open || len(r.Receipts) != 1 || a.settings.State.Open() || !themeShown(a).ReturnSettings || canceled != 0 {
 		t.Fatal("missing application theme target", r)
 	}
 	r = themeRun(t, a, "theme.edit", cmdexec.Args{Role: "ui.Background", Color: "#102030"})
@@ -30,7 +31,7 @@ func TestThemeFormalPublishesActualPaletteAndDetachedFacts(t *testing.T) {
 		t.Fatal("theme target aliases or equality ignores palette")
 	}
 	r = themeRun(t, a, "theme.save", cmdexec.Args{})
-	if !a.settings || a.themes.State.Open() || a.settingsDraft.Font != "unsubmitted font" || a.prefs.Font == "unsubmitted font" || a.settingsDraft.Theme != a.prefs.Theme || len(a.prefs.CustomThemes) != 1 {
+	if !a.settings.State.Open() || a.themes.State.Open() || settingsForm(a).Font != "unsubmitted font" || a.prefs.Font == "unsubmitted font" || settingsForm(a).Theme != a.prefs.Theme || len(a.prefs.CustomThemes) != 1 {
 		t.Fatal("save did not coordinate original settings draft", r)
 	}
 	if canceled != 0 {

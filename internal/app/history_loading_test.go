@@ -10,6 +10,7 @@ import (
 	"testing"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
+	"xggit/internal/preferences"
 )
 
 func TestHistoryReadAllPreservesRangeAndCancels(t *testing.T) {
@@ -90,13 +91,13 @@ func TestHistoryBatchPreferenceMigrationAndDraft(t *testing.T) {
 		t.Fatal("old profile lost default")
 	}
 	installSettingsViewFixture(a)
-	a.settingsDraft.HistoryBatch = 0
-	a.settings = false
+	editForm(a, func(f *preferences.Form) { f.HistoryBatch = 0 })
+	showSettings(a, false)
 	if a.prefs.HistoryBatch != 200 {
 		t.Fatal("cancel applied draft")
 	}
 	installSettingsViewFixture(a)
-	a.settingsDraft.HistoryBatch = 0
+	editForm(a, func(f *preferences.Form) { f.HistoryBatch = 0 })
 	a.applySettings()
 	a.save()
 	a.load()
@@ -104,9 +105,9 @@ func TestHistoryBatchPreferenceMigrationAndDraft(t *testing.T) {
 		t.Fatal("all preference not retained")
 	}
 	installSettingsViewFixture(a)
-	a.settingsDraft.HistoryBatch = 500
+	editForm(a, func(f *preferences.Form) { f.HistoryBatch = 500 })
 	a.applySettings()
-	if a.historyBatchSize() != 500 || historyBatch(2000) != 1000 || historyBatch(-1) != 200 {
+	if a.historyBatchSize() != 500 || preferences.HistoryBatch(2000) != 1000 || preferences.HistoryBatch(-1) != 200 {
 		t.Fatal("batch normalization")
 	}
 }
@@ -115,15 +116,15 @@ func TestAutoHistoryLimitDraftAndPersistence(t *testing.T) {
 	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
 	a := &App{prefs: defaults()}
 	installSettingsViewFixture(a)
-	a.settingsDraft.AutoHistoryLimit = -1
-	a.settings = false
+	editForm(a, func(f *preferences.Form) { f.AutoHistoryLimit = -1 })
+	showSettings(a, false)
 	a.save()
 	a.load()
 	if a.prefs.AutoHistoryLimit != 100000 {
 		t.Fatal("cancel leaked threshold")
 	}
 	installSettingsViewFixture(a)
-	a.settingsDraft.AutoHistoryLimit = -1
+	editForm(a, func(f *preferences.Form) { f.AutoHistoryLimit = -1 })
 	a.applySettings()
 	a.save()
 	a.load()
@@ -131,7 +132,7 @@ func TestAutoHistoryLimitDraftAndPersistence(t *testing.T) {
 		t.Fatal("unlimited not retained")
 	}
 	installSettingsViewFixture(a)
-	a.settingsDraft.AutoHistoryLimit = 123456
+	editForm(a, func(f *preferences.Form) { f.AutoHistoryLimit = 123456 })
 	a.applySettings()
 	a.save()
 	a.load()

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"xggit/internal/pagekind"
+	"xggit/internal/preferences"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -24,14 +25,8 @@ var english = func() map[string]string {
 	return catalog
 }()
 
-func language(tag string) string {
-	if strings.HasPrefix(strings.ToLower(tag), "en") {
-		return "en"
-	}
-	return "zh-Hans"
-}
 func localize(tag, key string) string {
-	if language(tag) == "en" {
+	if preferences.Language(tag) == "en" {
 		if value, ok := english[key]; ok {
 			return value
 		}

@@ -14,6 +14,7 @@ import (
 	"xggit/internal/filebodyview"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
+	"xggit/internal/preferences"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -36,7 +37,7 @@ func editorPresentation(p prefs) feature.PresentationSummary {
 	if p.Layout == 1 {
 		columns = 1
 	}
-	return feature.PresentationSummary{Kind: "editor", Value: defaultDiffContext(p.DiffContext), Wrap: p.Wrap, SourceWrap: sourceWrapValue(p.Wrap, p.SourceWrap), Whitespace: p.ShowWhitespace, Columns: columns, TabWidth: p.TabSize}
+	return feature.PresentationSummary{Kind: "editor", Value: preferences.DiffContext(p.DiffContext), Wrap: p.Wrap, SourceWrap: preferences.SourceWraps(p.Wrap, p.SourceWrap), Whitespace: p.ShowWhitespace, Columns: columns, TabWidth: p.TabSize}
 }
 func markdownPresentation(p *page) feature.PresentationSummary {
 	v := textPresentation("markdown", "filter", p.toc.filter)
@@ -72,7 +73,7 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 		if args.Scope == "page" {
 			value := a.effectiveReadingOptions(p)
 			candidate.Layout, candidate.Wrap, candidate.ShowWhitespace, candidate.DiffContext = value.Layout, value.Wrap, value.ShowWhitespace, a.pageDiffContext(p)
-			candidate.SourceWrap = sourceWrapOverride(value.Wrap, value.SourceWrap)
+			candidate.SourceWrap = preferences.SourceWrap(value.Wrap, value.SourceWrap)
 		}
 		before = editorPresentation(candidate)
 		if args.Context != "" {
@@ -85,14 +86,14 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 			candidate.ShowWhitespace = *args.Whitespace
 		}
 		if args.Wrap != nil {
-			source := sourceWrapValue(candidate.Wrap, candidate.SourceWrap)
+			source := preferences.SourceWraps(candidate.Wrap, candidate.SourceWrap)
 			if args.WrapEditor != "source" {
 				candidate.Wrap = *args.Wrap
 			}
 			if args.WrapEditor != "diff" {
 				source = *args.Wrap
 			}
-			candidate.SourceWrap = sourceWrapOverride(candidate.Wrap, source)
+			candidate.SourceWrap = preferences.SourceWrap(candidate.Wrap, source)
 		}
 		if args.Columns != "" {
 			candidate.Layout = 0

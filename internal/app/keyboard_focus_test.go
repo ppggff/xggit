@@ -1,16 +1,16 @@
 package app
 
-import "xggit/internal/stdreader"
-
 import (
 	"encoding/json"
-	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/editor"
 	"strings"
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+	"xggit/internal/stdreader"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
 )
 
 func keyboardFixture(t *testing.T) (*App, *session, *page, *ui.Tester) {
@@ -95,7 +95,7 @@ func TestKeyboardFocusRevealsPanelsAndRejectsUnavailableTargets(t *testing.T) {
 	installSettingsViewFixture(a)
 	settleKeyboard(tt)
 	r := a.ExecuteUICommand(a.pageCommandRequest("ui.focus", `{"target":"history-search"}`))
-	if r.Status != "rejected" || !a.settings {
+	if r.Status != "rejected" || !a.settings.State.Open() {
 		t.Fatal("stole modal focus", r)
 	}
 	tt.Key(ui.Cmd, ui.Key2)
@@ -103,7 +103,7 @@ func TestKeyboardFocusRevealsPanelsAndRejectsUnavailableTargets(t *testing.T) {
 	if a.keyboard.Waiting().Key != "" {
 		t.Fatal("modal shortcut escaped")
 	}
-	a.settings = false
+	showSettings(a, false)
 	p.preview = 2
 	r = a.ExecuteUICommand(a.pageCommandRequest("ui.focus", `{"target":"content"}`))
 	if r.Status != "rejected" {

@@ -6,9 +6,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/settings"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestCLIUsageDraftSaveCopyAndDisable(t *testing.T) {
@@ -19,7 +21,7 @@ func TestCLIUsageDraftSaveCopyAndDisable(t *testing.T) {
 		t.Fatal("usage default")
 	}
 	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
-	a.submitSettingsEdit("test", settingsEditRequest{Category: "connection"})
+	submitSettings(a, settings.Edit{Category: "connection"})
 	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "automationEnabled", Value: "true"}, {Name: "cliUsageRecording", Value: "true"}}})
 	if a.automationState().UsageRecording || a.automation.server != nil {
 		t.Fatal("draft started recording")
@@ -35,7 +37,7 @@ func TestCLIUsageDraftSaveCopyAndDisable(t *testing.T) {
 	}
 	b := &App{prefs: a.prefs, resume: &workspaceRuntime{panels: &saved.Panels}}
 	b.restorePanels()
-	if b.settingsDraft.CLIUsageRecording == nil || !*b.settingsDraft.CLIUsageRecording || b.prefs.CLIUsageRecording || b.automation.server != nil || len(b.commands.order) != 0 {
+	if settingsForm(b).CLIUsageRecording == nil || !*settingsForm(b).CLIUsageRecording || b.prefs.CLIUsageRecording || b.automation.server != nil || len(b.commands.order) != 0 {
 		t.Fatal("restoring the draft lost or applied it")
 	}
 	a.resume = nil
@@ -57,7 +59,7 @@ func TestCLIUsageDraftSaveCopyAndDisable(t *testing.T) {
 		a.prefs.Language = tc.locale
 		a.refreshTheme()
 		auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
-		a.submitSettingsEdit("test", settingsEditRequest{Category: "connection"})
+		submitSettings(a, settings.Edit{Category: "connection"})
 		tt := ui.NewTester(func(c *ui.Context) { a.bindClipboard(c); a.managementView(c) }, 530, 590)
 		tt.SetLocale(tc.locale)
 		settleKeyboard(tt)
@@ -72,7 +74,7 @@ func TestCLIUsageDraftSaveCopyAndDisable(t *testing.T) {
 		auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "settings"})
 	}
 	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
-	a.editSetting("cliUsageRecording", "false", "test")
+	editSetting(a, "cliUsageRecording", "false")
 	if !a.automationState().UsageActive {
 		t.Fatal("draft stopped recording")
 	}

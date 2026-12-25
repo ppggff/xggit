@@ -2,156 +2,15 @@ package app
 
 import (
 	"encoding/json"
-	"slices"
 	"sort"
 	"strings"
 	"xggit/internal/diagnostic"
 	"xggit/internal/gitread"
-	"xggit/internal/historyview"
 	"xggit/internal/pagekind"
-	"xggit/internal/titlebar"
-	"xggit/internal/typeface"
-	"xggit/internal/updatecheck"
-	"xggit/internal/workspacesnapshot"
 
 	"github.com/egoist/mygo"
 )
 
-// Only reading preferences are copied back: editing settings must never replace
-// navigation, bookmarks or pane sizes changed while the dialog is open.
-type readingPrefs struct {
-	// Retained for lossless v2 workspace round trips only. Never enables v3.
-	LegacyAutomation      *bool `json:"AutomationEnabled,omitempty"`
-	AutomationEnabled     *bool `json:"localCLIEnabled,omitempty"`
-	CLIFeedback           *bool `json:"cliFeedback,omitempty"`
-	CLIUsageRecording     *bool `json:"cliUsageRecording,omitempty"`
-	AutomationContentRead *bool
-	ActivityMotion        *bool
-	AutoUpdateChecks      *bool `json:",omitempty"`
-	ToolbarSlots          *int
-	GitExecutable         string
-	RecordOperations      bool
-	Diagnostics           diagnostic.Config
-	Font                  string
-	FontSize              float32
-	TabSize               int
-	DiffContext           string
-	DiffMarkerPosition    string   `json:",omitempty"`
-	ListHoverDisabled     []string `json:",omitempty"`
-	ShowWhitespace        bool
-	Wrap                  bool
-	SourceWrap            *bool `json:",omitempty"`
-	BlameWrap             bool  `json:",omitempty"`
-	SearchContextWrap     bool  `json:",omitempty"`
-	MarkdownCodeWrap      bool  `json:",omitempty"`
-	CommandOutputWrap     bool  `json:",omitempty"`
-	Layout                int
-	Theme                 string
-	HoverModifier         string
-	AvatarSource          string `json:",omitempty"`
-	AvatarDirectory       string `json:",omitempty"`
-	AvatarShape           string `json:",omitempty"`
-	HashLength            int
-	GraphLaneSpacing      int `json:",omitempty"`
-	Language              string
-	HistoryBatch          int
-	AutoHistoryLimit      int
-	autoLimitText         string
-
-	AutoUpdateCheckIntervalHours int                                      `json:",omitempty"`
-	Typefaces                    map[string]workspacesnapshot.AppTypeface `json:",omitzero"`
-}
-
-func settingsDraftFor(p prefs) readingPrefs {
-	cfg := diagnostic.Defaults()
-	if p.Diagnostics != nil {
-		cfg = diagnostic.Normalize(*p.Diagnostics)
-	}
-	slots := titlebar.SlotCount(p.ToolbarSlots)
-	motion := !p.ActivityMotionDisabled
-	autoUpdateChecks := !p.AutoUpdateChecksDisabled
-	automationEnabled := p.AutomationEnabled
-	contentRead := p.AutomationContentRead
-	draft := readingPrefs{AutomationEnabled: &automationEnabled, AutomationContentRead: &contentRead, ActivityMotion: &motion, ToolbarSlots: &slots, GitExecutable: p.GitExecutable, DiffContext: defaultDiffContext(p.DiffContext), DiffMarkerPosition: normalizedDiffMarkerPosition(p.DiffMarkerPosition), ShowWhitespace: p.ShowWhitespace, RecordOperations: !p.OperationsDisabled, Diagnostics: cfg, Font: p.Font, FontSize: p.FontSize, TabSize: p.TabSize, Wrap: p.Wrap, SourceWrap: p.SourceWrap, BlameWrap: p.BlameWrap, SearchContextWrap: p.SearchContextWrap, MarkdownCodeWrap: p.MarkdownCodeWrap, CommandOutputWrap: p.CommandOutputWrap, Layout: p.Layout, Theme: p.Theme, HoverModifier: p.HoverModifier, AvatarSource: p.avatars().Known().Source, AvatarDirectory: p.AvatarDirectory, AvatarShape: p.avatars().Known().Shape, HashLength: p.HashLength, GraphLaneSpacing: historyview.NormalizeGraphLaneSpacing(p.GraphLaneSpacing), Language: language(p.Language), HistoryBatch: historyBatch(p.HistoryBatch), AutoHistoryLimit: autoHistoryLimit(p.AutoHistoryLimit)}
-	draft.CLIFeedback = &p.CLIFeedback
-	draft.CLIUsageRecording = &p.CLIUsageRecording
-	draft.autoLimitText = autoLimitText(draft.AutoHistoryLimit, p.Language)
-	draft.AutoUpdateChecks = &autoUpdateChecks
-	draft.AutoUpdateCheckIntervalHours = updatecheck.Hours(p.AutoUpdateCheckIntervalHours)
-	draft.Typefaces = typeface.Normalize(p.Typefaces)
-	draft.ListHoverDisabled = append([]string{}, p.ListHoverDisabled...)
-	return draft
-}
-func readingSettings(base prefs, d readingPrefs) prefs {
-	if d.AutoUpdateChecks != nil {
-		base.AutoUpdateChecksDisabled = !*d.AutoUpdateChecks
-	}
-	if d.AutoUpdateCheckIntervalHours != 0 {
-		base.AutoUpdateCheckIntervalHours = updatecheck.Hours(d.AutoUpdateCheckIntervalHours)
-	}
-	if d.Typefaces != nil {
-		base.Typefaces = typeface.Normalize(d.Typefaces)
-	}
-	if d.AutomationEnabled != nil {
-		base.AutomationEnabled = *d.AutomationEnabled
-		base.AutomationContentRead = base.AutomationEnabled
-	}
-	if d.CLIFeedback != nil {
-		base.CLIFeedback = *d.CLIFeedback
-	}
-	if d.CLIUsageRecording != nil {
-		base.CLIUsageRecording = *d.CLIUsageRecording
-	}
-	change := titlebar.Change{}
-	if d.ActivityMotion != nil {
-		change.SetMotion, change.Motion = true, *d.ActivityMotion
-	}
-	if d.ToolbarSlots != nil {
-		change.SetSlots, change.Slots = true, titlebar.SlotCount(*d.ToolbarSlots)
-	}
-	configuration, _ := titlebar.Configure(titlebarConfiguration(base), change)
-	base = withTitlebarConfiguration(base, configuration)
-	base.OperationsDisabled = !d.RecordOperations
-	cfg := diagnostic.Normalize(d.Diagnostics)
-	base.Diagnostics = &cfg
-	base.Font = strings.TrimSpace(d.Font)
-	if base.Font == "" {
-		base.Font = "monospace"
-	}
-	base.FontSize = max(9, min(30, d.FontSize))
-	base.TabSize = max(1, min(16, d.TabSize))
-	base.DiffContext = defaultDiffContext(d.DiffContext)
-	if d.DiffMarkerPosition != "" {
-		base.DiffMarkerPosition = normalizedDiffMarkerPosition(d.DiffMarkerPosition)
-	}
-	if d.ListHoverDisabled != nil {
-		base.ListHoverDisabled = slices.Clone(d.ListHoverDisabled)
-	}
-	base.ShowWhitespace = d.ShowWhitespace
-	base.Wrap = d.Wrap
-	base.SourceWrap = d.SourceWrap
-	base.BlameWrap = d.BlameWrap
-	base.SearchContextWrap = d.SearchContextWrap
-	base.MarkdownCodeWrap = d.MarkdownCodeWrap
-	base.CommandOutputWrap = d.CommandOutputWrap
-	base.Layout = d.Layout
-	base.HashLength = hashLength(d.HashLength)
-	if d.GraphLaneSpacing != 0 {
-		base.GraphLaneSpacing = historyview.NormalizeGraphLaneSpacing(d.GraphLaneSpacing)
-	}
-	base.HistoryBatch = historyBatch(d.HistoryBatch)
-	base.AutoHistoryLimit = autoHistoryLimit(d.AutoHistoryLimit)
-	base.Theme = d.Theme
-	base.HoverModifier = normalizeHoverModifier(d.HoverModifier)
-	if d.AvatarSource != "" {
-		base.AvatarSource, base.AvatarDirectory = d.avatars().Known().Source, strings.TrimSpace(d.AvatarDirectory)
-	}
-	if d.AvatarShape != "" {
-		base.AvatarShape = d.avatars().Known().Shape
-	}
-	base.Language = language(d.Language)
-	return base
-}
 func (a *App) syncReadingSettings() {
 	a.reconcileAutomation()
 	a.updates.Reschedule(a.updatesHost())

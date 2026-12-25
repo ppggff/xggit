@@ -23,7 +23,7 @@ func (a *App) operationsPanel(c *ui.Context) operationsFrame {
 	paint, theme := a.paint(c), c.Theme()
 	t := func(key string) string { return localize(c.Locale(), key) }
 	f := operations.Frame{
-		Text: t, NoRowHover: a.prefs.noListHover("operations"), QueryLifetime: a.textLifetime("operations/filter"),
+		Text: t, NoRowHover: a.prefs.NoListHover("operations"), QueryLifetime: a.textLifetime("operations/filter"),
 		Style: operations.Style{
 			MenuDecorated: paint.Decorated("action.border"), MenuBorder: paint.Widget("action.border"),
 			InputDecorated: paint.Decorated("input.border"), InputBorder: paint.Widget("input.border"),

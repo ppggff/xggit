@@ -9,8 +9,8 @@ import (
 	"xggit/internal/feature"
 	"xggit/internal/feature/connections"
 	"xggit/internal/operation"
+	"xggit/internal/preferences"
 	"xggit/internal/selfupdate"
-	"xggit/internal/viewstate"
 )
 
 // Opening a panel prepares its owned draft and its accompanying dismissals as
@@ -22,8 +22,7 @@ type panelOpenIntent struct {
 	before                      *feature.PanelSummary
 	after                       feature.PanelSummary
 	form                        *auxiliaryIntent
-	settings                    *readingPrefs
-	numbers                     map[string]*viewstate.NumberInput
+	settings                    *preferences.Values // for a form that starts anew
 	ssh                         connections.Form
 	manager                     *selfupdate.Manager
 	transaction                 selfupdate.Transaction
@@ -62,7 +61,7 @@ func (a *App) panelOpenKey(v *panelOpenIntent) string {
 	}
 	switch v.panel {
 	case "settings":
-		key.Draft = a.settingsDraftKey(a.settingsDraft, a.numberDrafts)
+		key.Draft = a.settings.State.Key(a.tr)
 		key.Defaults = cmdkernel.Key(a.prefs)
 	case "ssh":
 		key.Draft = cmdkernel.Key(a.connections.State.Form())
@@ -139,10 +138,9 @@ func (a *App) resolvePanelOpen(id string, args cmdexec.Args) (*auxiliaryIntent, 
 		default:
 			return nil, fmt.Errorf("未知管理分类")
 		}
-		if !a.settings {
-			draft := settingsDraftFor(a.prefs)
-			v.settings = &draft
-			v.numbers = a.prepareSettingsNumbers(draft, nil, false)
+		if !a.settings.State.Open() {
+			values := a.prefs.Values
+			v.settings = &values
 		}
 	case "operations.open", "diagnostics.operations":
 		v.panel = "operations"
@@ -172,7 +170,7 @@ func (a *App) resolvePanelOpen(id string, args cmdexec.Args) (*auxiliaryIntent, 
 	}
 	if v.settings != nil {
 		v.after.SettingsSession++
-		v.after.Key = a.settingsDraftKey(*v.settings, v.numbers)
+		v.after.Key = a.settings.State.Filled(*v.settings, a.tr).Key(a.tr)
 	}
 	if (v.panel == "operations" || v.panel == "updates" || v.panel == "about" || v.panel == "commands") && !v.before.Visible {
 		v.after.Session++
@@ -320,9 +318,10 @@ func (a *App) applyPanelOpen(e *cmdexec.Execution, v *panelOpenIntent) error {
 				}
 			case "settings":
 				if v.settings != nil {
-					a.settingsDraft, a.numberDrafts = *v.settings, v.numbers
+					a.settings.State = a.settings.State.Filled(*v.settings, a.tr)
 				}
-				a.settings, a.settingsSession, a.managementSection = true, v.after.SettingsSession, v.settingsSection
+				a.settings.State = a.settings.State.WithWindow(true, v.after.SettingsSession)
+				a.managementSection = v.settingsSection
 			case "ssh":
 				a.connections.State = a.connections.State.WithWindow(v.ssh, v.after.Session)
 			case "operations":

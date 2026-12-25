@@ -4,9 +4,10 @@ import (
 	"os"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/historyview"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestHistoryGraphCustomSpacingInput(t *testing.T) {
@@ -226,7 +227,7 @@ func TestHistoryGraphSpacingFromNativeMenu(t *testing.T) {
 			t.Fatal(err)
 		}
 		last := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
-		if a.UIState().Layout.GraphLaneSpacing != step.value || a.settings || a.error != "" ||
+		if a.UIState().Layout.GraphLaneSpacing != step.value || a.settings.State.Open() || a.error != "" ||
 			last.CommandID != "history.graph.spacing" || last.Status != "completed" {
 			t.Fatal("native menu did not save spacing through the command", last.Status, last.Error, a.error)
 		}
@@ -261,20 +262,20 @@ func TestHistoryGraphSpacingQuickApplyRebasesOnlyCleanDraft(t *testing.T) {
 	set := func(value string) cmdexec.Result {
 		return a.ExecuteUICommand(a.pageExportRequest("history.graph.spacing", cmdexec.Args{Value: value}))
 	}
-	if result := set("40"); result.Status != "completed" || a.settingsDraft.GraphLaneSpacing != 40 ||
-		a.settingsNumbers()["graphLaneSpacing"].Text != "40" || a.settingsDraft.Font != "Unsubmitted font" {
+	if result := set("40"); result.Status != "completed" || settingsForm(a).GraphLaneSpacing != 40 ||
+		a.settings.State.Numbers(a.tr)["graphLaneSpacing"].Text != "40" || settingsForm(a).Font != "Unsubmitted font" {
 		t.Fatal("quick apply did not rebase only the clean spacing field", result)
 	}
 	for _, text := range []string{"-", "17"} {
 		auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "graphLaneSpacing", Value: text}}})
-		draft := a.settingsNumbers()["graphLaneSpacing"]
-		spacing := a.settingsDraft.GraphLaneSpacing
+		draft := a.settings.State.Numbers(a.tr)["graphLaneSpacing"]
+		spacing := settingsForm(a).GraphLaneSpacing
 		value, want := "44", 44
 		if text == "17" {
 			value, want = "32", 32
 		}
 		if result := set(value); result.Status != "completed" || a.UIState().Layout.GraphLaneSpacing != want ||
-			a.settingsDraft.GraphLaneSpacing != spacing || a.settingsNumbers()["graphLaneSpacing"] != draft {
+			settingsForm(a).GraphLaneSpacing != spacing || a.settings.State.Numbers(a.tr)["graphLaneSpacing"] != draft {
 			t.Fatal("quick apply replaced an in-progress spacing edit", result, draft)
 		}
 	}
@@ -291,7 +292,7 @@ func TestHistoryGraphSpacingSaveFailureKeepsAppliedValue(t *testing.T) {
 		t.Fatal(err)
 	}
 	result := a.ExecuteUICommand(a.pageExportRequest("history.graph.spacing", cmdexec.Args{Value: "40"}))
-	if result.Status != "failed" || a.UIState().Layout.GraphLaneSpacing != 24 || a.settingsDraft.GraphLaneSpacing != 24 ||
+	if result.Status != "failed" || a.UIState().Layout.GraphLaneSpacing != 24 || settingsForm(a).GraphLaneSpacing != 24 ||
 		len(result.Receipts) != 0 {
 		t.Fatal("failed save published a new spacing or changed its draft", result)
 	}

@@ -409,6 +409,57 @@ var _ = logs.OpenLinked
 `, refused, allowed)
 }
 
+func TestSettingsWindowIsDrivenByItsOwnFeature(t *testing.T) {
+	issues := judgeControllers(t, "internal/app/settings_pages.go", `package app
+import "xggit/internal/feature/settings"
+type App struct { settings settings.Engine; shown settings.State }
+type settingsHost struct { a *App }
+func (h settingsHost) Settings() *settings.Engine { return &h.a.settings }
+type settingsStore struct { a *App }
+func (s settingsStore) Save() {}
+func (s settingsStore) Values() {}
+`, []string{
+		`a.settings.Ready()`,
+		`a.settings.Read()`,
+		`a.settings.Scrolled()`,
+		`a.settings.Restore()`,
+		`a.settings.Order()`,
+		`a.settings.Unlisted()`,
+		`a.settings = b.settings`,
+		`a.settings.State = settings.Fresh()`,
+		`read := settingsHost{a}.Settings().Read; read()`,
+		`a.shown.WithWindow()`,
+		`a.shown.WithTheme()`,
+		`a.shown.Rebased()`,
+		`a.shown.Filled()`,
+		`settingsStore{a}.Save()`,
+		`save := settingsStore.Save; _ = save`,
+	}, []string{
+		`a.settings.Report(); a.settings.Token()`,
+		`a.shown.Open(); a.shown.Session(); a.shown.Form(); a.shown.LimitText(); a.shown.Category(); a.shown.Shows(); a.shown.Lifetime(); a.shown.Numbers(); a.shown.Key()`,
+		`settingsStore{a}.Values()`,
+	})
+	if strings.Contains(issues, "settings_pages.go:settingsHost.Settings\n") {
+		t.Error(issues)
+	}
+}
+
+func TestSettingsAreSavedOnlyWhenTheirFeatureAsks(t *testing.T) {
+	var r Report
+	checkFeatureControllers(&r, loadControllers(t, map[string]string{
+		"internal/feature/sample/sample.go": `package sample
+type Store interface { Save(); Key() string }
+`,
+		"internal/app/sample_pages.go": `package app
+import "xggit/internal/feature/sample"
+func direct(s sample.Store) { s.Save() }
+func reads(s sample.Store) { _ = s.Key() }
+`}))
+	if len(r.Violations) != 1 || !strings.HasSuffix(r.Violations[0], "sample_pages.go:direct") {
+		t.Error(r.Violations)
+	}
+}
+
 func TestSettingsOfAFeatureAreWrittenBeforeTheyAreInstalled(t *testing.T) {
 	for body, refused := range map[string]bool{
 		`next := s.a.prefs; if err := s.a.persistPrefs(next); err != nil { return nil, err }; return func() { s.a.prefs = next }, nil`:                                false,

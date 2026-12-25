@@ -1,12 +1,13 @@
-package app
+package preferences
 
 import "slices"
 
-type listHoverOption struct {
-	list, field, label string
+// ListHover is a list whose rows can react to the pointer.
+type ListHover struct {
+	List, Field, Label string // Field names it in the form
 }
 
-var listHoverOptions = [...]listHoverOption{
+var ListHovers = []ListHover{
 	{"history", "historyRowHover", "提交历史"},
 	{"files", "filesRowHover", "文件列表"},
 	{"sidebar", "sidebarRowHover", "仓库侧栏"},
@@ -25,30 +26,19 @@ var listHoverOptions = [...]listHoverOption{
 	{"settings-results", "settingsResultsRowHover", "设置搜索结果"},
 }
 
-func listHoverFields() []string {
-	fields := make([]string, 0, len(listHoverOptions))
-	for _, option := range listHoverOptions {
-		fields = append(fields, option.field)
-	}
-	return fields
-}
-
-func listHoverList(field string) string {
-	for _, option := range listHoverOptions {
-		if option.field == field {
-			return option.list
+// HoverList is the list that a field of the form is about, or "".
+func HoverList(field string) string {
+	for _, option := range ListHovers {
+		if option.Field == field {
+			return option.List
 		}
 	}
 	return ""
 }
 
-func (p prefs) noListHover(list string) bool {
-	return slices.Contains(p.ListHoverDisabled, list)
-}
-
-func setListHover(disabled []string, list string, enabled bool) []string {
-	out := slices.Clone(disabled)
-	out = slices.DeleteFunc(out, func(entry string) bool { return entry == list })
+// WithListHover gives the lists that do not react after changing one.
+func WithListHover(disabled []string, list string, enabled bool) []string {
+	out := slices.DeleteFunc(slices.Clone(disabled), func(entry string) bool { return entry == list })
 	if !enabled {
 		out = append(out, list)
 	}

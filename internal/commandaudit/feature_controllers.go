@@ -81,7 +81,7 @@ var controllerRules = map[string]controllerRule{
 			"Stop":          {"app/app.go:Run"},
 			"StopSettings":  {"app/auxiliary_commands.go:*App.resolveAuxiliary"},
 			"StopWindow":    {"app/connections_pages.go:*App.stopSSHWindow"},
-			"ForgetProgram": {"app/settings_draft_commands.go:*App.resolveSettingsFields"},
+			"ForgetProgram": {"app/settings_pages.go:settingsGit.Forget"},
 			"Retire":        {"app/panel_coordination.go:*App.coordinateCommittedPanels"},
 		},
 		keeper: "app/connections_pages.go:connectionsHost.Connections",
@@ -108,6 +108,33 @@ var controllerRules = map[string]controllerRule{
 		keeper: "app/browse_pages.go:browseHost.Browser",
 	},
 	browseFeature + ".State": {free: []string{"Open", "Session"}, host: true},
+	settingsFeature + ".Engine": {
+		free: []string{"Report", "Token"},
+		steps: map[string][]string{
+			"Ready":    {"app/settings_apply.go:*App.resolveSettingsApply"},
+			"Window":   {"app/settings_host.go:*App.settingsFrame"},
+			"Check":    {"app/settings_host.go:*App.consumeSettingsReport"},
+			"Scrolled": {"app/settings_host.go:*App.consumeSettingsReport"},
+			"Read":     {"app/settings_host.go:*App.consumeSettingsReport"},
+			"Fits":     {"app/settings_host.go:*App.consumeSettingsReport"},
+			"Order":    {"app/settings_host.go:*App.consumeSettingsReport"},
+			"Saved":    {"app/workspace_state.go:*App.workspaceSnapshot"},
+			"Restore":  {"app/workspace_state.go:*App.restorePanels"},
+		},
+		keeper: "app/settings_pages.go:settingsHost.Settings",
+	},
+	// Opening the window, the theme editor and the line spacing also concern
+	// other windows. What is typed changes only by the feature's own command.
+	settingsFeature + ".State": {
+		free: []string{"Open", "Session", "Form", "LimitText", "Category", "Shows", "Lifetime", "Numbers", "Key"},
+		steps: map[string][]string{
+			"Filled":     {"app/panel_open_commands.go:*App.applyPanelOpen", "app/panel_open_commands.go:*App.resolvePanelOpen"},
+			"WithWindow": {"app/panel_open_commands.go:*App.applyPanelOpen", "app/auxiliary_commands.go:*App.resolveAuxiliary", "app/settings_apply.go:*App.resolveSettingsApply", "app/theme_pages.go:themeSettings.Show"},
+			"WithTheme":  {"app/theme_pages.go:themeSettings.Show", "app/theme_pages.go:themeSettings.FormKey"},
+			"Rebased":    {"app/graph_spacing_commands.go:*App.resolveGraphSpacing"},
+		},
+		host: true,
+	},
 	themeFeature + ".Engine": {
 		free: []string{"Report", "Draft"},
 		steps: map[string][]string{
@@ -255,6 +282,7 @@ var openings = map[string][]string{
 var settingsWriters = []string{
 	"app/settings_apply.go:connectionSettings.write",
 	"app/browse_pages.go:browseSettings.SaveVisits",
+	"app/settings_pages.go:settingsStore.Save",
 	"app/theme_pages.go:themeSettings.Save",
 	"app/keyboard_pages.go:keyboardHost.Show",
 }
@@ -285,6 +313,19 @@ func checkSettingsWriter(r *Report, pkg *appsource.Package, owner string, fn *as
 	if !saved.IsValid() {
 		r.Violations = append(r.Violations, "settings installed without being written: "+owner)
 	}
+}
+
+// savesSettings reports a method that saves settings when a feature asks its
+// host to.
+func savesSettings(receiver types.Type, method string) bool {
+	name := typeName(receiver)
+	if types.IsInterface(receiver) {
+		return strings.HasPrefix(name, "xggit/internal/feature/") && strings.HasPrefix(method, "Save")
+	}
+	return slices.ContainsFunc(settingsWriters, func(writer string) bool {
+		_, writer, _ = strings.Cut(writer, ":")
+		return "xggit/internal/app."+writer == name+"."+method && strings.HasPrefix(method, "Save")
+	})
 }
 
 // holdsSettings reports the settings of the application, or a part of them.
@@ -376,6 +417,9 @@ func checkFeatureControllers(r *Report, packages []*appsource.Package) {
 							rule, ok := limited(receiver)
 							if ok && !slices.Contains(rule.free, sel.Sel.Name) && !slices.Contains(rule.steps[sel.Sel.Name], owner) {
 								issue("driven outside its lifecycle by " + sel.Sel.Name)
+							}
+							if pkg.Path == "xggit/internal/app" && savesSettings(receiver, sel.Sel.Name) {
+								issue("replaced by its application in saving settings by " + sel.Sel.Name)
 							}
 							if shape, ok := receiver.Underlying().(*types.Interface); ok && slices.ContainsFunc(passed, func(t types.Type) bool {
 								rule, ok := limited(t)

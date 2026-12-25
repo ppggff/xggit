@@ -327,12 +327,22 @@ func TestFeaturePartsOwnFieldsOfTheWorkspaceFile(t *testing.T) {
 				if err := json.Unmarshal(raw, whole.Interface()); err != nil {
 					t.Fatal(err)
 				}
-				if a, b := marshalText(t, filled.FieldByIndex(field.Index)), marshalText(t, whole.Elem().FieldByIndex(kept.Index)); a != b {
-					t.Fatal("the workspace file writes the field differently", key, a, b)
+				if a, b := filled.FieldByIndex(field.Index), whole.Elem().FieldByIndex(kept.Index); !sameJSON(t, a, b) {
+					t.Fatal("the workspace file writes the field differently", key, marshalText(t, a), marshalText(t, b))
 				}
 			}
 		}
 	}
+}
+
+// sameJSON ignores the order in which a record writes its fields.
+func sameJSON(t *testing.T, a, b reflect.Value) bool {
+	t.Helper()
+	var x, y any
+	if err := errors.Join(json.Unmarshal([]byte(marshalText(t, a)), &x), json.Unmarshal([]byte(marshalText(t, b)), &y)); err != nil {
+		t.Fatal(err)
+	}
+	return reflect.DeepEqual(x, y)
 }
 
 func marshalText(t *testing.T, v reflect.Value) string {

@@ -138,13 +138,13 @@ func TestNavigatorKeyboardCancelHoverAndIME(t *testing.T) {
 	tt.Compose("测试", 2)
 	// Composition is private native UI state; its Enter must not execute.
 	tt.Key(0, ui.KeyEnter)
-	if !a.palette || a.settings {
+	if !a.palette || a.settings.State.Open() {
 		t.Fatal("IME Enter executed navigation")
 	}
 	tt.Compose("", 0)
 	tt.Key(0, ui.KeyEnter)
-	if a.palette || !a.settings {
-		t.Fatalf("Enter did not execute selected candidate: open=%v settings=%v query=%q rows=%d row=%d composing=%v", a.palette, a.settings, a.navigator.query, len(a.navigator.results), a.navigator.row, tt.HasText("测试"))
+	if a.palette || !a.settings.State.Open() {
+		t.Fatalf("Enter did not execute selected candidate: open=%v settings=%v query=%q rows=%d row=%d composing=%v", a.palette, a.settings.State.Open(), a.navigator.query, len(a.navigator.results), a.navigator.row, tt.HasText("测试"))
 	}
 	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
 	tt.Frame()
@@ -275,7 +275,7 @@ func TestNavigatorMouseDoesNotNavigateBeforeClick(t *testing.T) {
 		t.Fatal("missing candidate")
 	}
 	tt.Move(rect.X+10, rect.Y+10)
-	if a.settings || !a.palette || a.navigator.row != 1 {
+	if a.settings.State.Open() || !a.palette || a.navigator.row != 1 {
 		t.Fatal("hover did not select without executing", a.navigator.row, a.error, a.operationStore().Snapshot())
 	}
 	tt.Key(0, ui.KeyUp)
@@ -286,7 +286,7 @@ func TestNavigatorMouseDoesNotNavigateBeforeClick(t *testing.T) {
 	if err := tt.Click("Beta · 命令"); err != nil {
 		t.Fatal(err)
 	}
-	if !a.settings || a.palette {
+	if !a.settings.State.Open() || a.palette {
 		t.Fatal("single click did not execute")
 	}
 }
@@ -303,7 +303,7 @@ func TestNavigatorTypingKeepsBestCandidateSelected(t *testing.T) {
 		t.Fatalf("filter lost selection: row %d, id %s", a.navigator.row, a.navigator.selectedID)
 	}
 	tt.Key(0, ui.KeyEnter)
-	if a.palette || !a.settings {
+	if a.palette || !a.settings.State.Open() {
 		t.Fatal("typing then Enter failed")
 	}
 }

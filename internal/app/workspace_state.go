@@ -16,20 +16,18 @@ import (
 	"xggit/internal/feature/connections"
 	"xggit/internal/feature/logs"
 	"xggit/internal/feature/operations"
+	"xggit/internal/feature/settings"
 	"xggit/internal/feature/tag"
 	"xggit/internal/feature/theme"
 	"xggit/internal/feature/versions"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
-	"xggit/internal/historyview"
 	"xggit/internal/pagekind"
 	"xggit/internal/searchread"
 	"xggit/internal/sessionstate"
 	"xggit/internal/stdreader"
 	"xggit/internal/stdwidgets"
 	"xggit/internal/themeedit"
-	"xggit/internal/typeface"
-	"xggit/internal/viewstate"
 	"xggit/internal/workspacesnapshot"
 
 	"github.com/egoist/mygo"
@@ -102,14 +100,11 @@ type savedPanels struct {
 	Commands savedCommandPanel
 	logs.Saved
 	operations.SavedHistory
+	settings.SavedSettings
 	Updates                                                          bool
-	Numbers                                                          map[string]*viewstate.NumberInput
-	SettingsCategory                                                 string `json:",omitempty"`
-	SettingsX, SettingsY, MessageX, MessageY                         float32
+	MessageX, MessageY                                               float32
 	PathInput, NavigatorQuery, NavigatorCategory, NavigatorSelection string
-	Palette, Settings, Message                                       bool
-	SettingsDraft                                                    readingPrefs
-	AutoLimitText                                                    string
+	Palette, Message                                                 bool
 	MessageCommit                                                    gitread.Commit
 }
 type workspaceState struct {
@@ -227,7 +222,7 @@ func (a *App) workspaceSnapshot() ([]byte, error) {
 	v.omitLegacyPageLayouts()
 	v.Notifications = a.notices.history
 	editor := a.themes.Saved(a.themeHost())
-	v.Panels = savedPanels{SavedPanel: a.activity.State.Save(), VersionFiles: a.versions.Save(a.versionsHost()), ThemeEditor: editor.Editor, ThemeEditorX: editor.X, ThemeEditorY: editor.Y, SavedWindow: a.connections.State.Save(), Commands: a.snapshotCommandPanel(), Saved: a.logs.Save(), SavedHistory: a.operations.Save(a.operationsHost()), Updates: a.updates.State.Open(), Numbers: cloneNumberDrafts(a.numberDrafts), SettingsCategory: a.settingsCategory, SettingsX: a.settingsReadingValue().X, SettingsY: a.settingsReadingValue().Y, MessageX: a.messageReadingValue().X, MessageY: a.messageReadingValue().Y, PathInput: a.pathInput, NavigatorQuery: n.query, NavigatorCategory: n.category, NavigatorSelection: n.selectedID, Palette: a.palette, Settings: a.settings, Message: a.messageOpen, SettingsDraft: a.settingsDraft, AutoLimitText: a.settingsDraft.autoLimitText, MessageCommit: a.messageCommit}
+	v.Panels = savedPanels{SavedPanel: a.activity.State.Save(), VersionFiles: a.versions.Save(a.versionsHost()), ThemeEditor: editor.Editor, ThemeEditorX: editor.X, ThemeEditorY: editor.Y, SavedWindow: a.connections.State.Save(), Commands: a.snapshotCommandPanel(), Saved: a.logs.Save(), SavedHistory: a.operations.Save(a.operationsHost()), Updates: a.updates.State.Open(), SavedSettings: a.settings.Saved(a.settingsHost()), MessageX: a.messageReadingValue().X, MessageY: a.messageReadingValue().Y, PathInput: a.pathInput, NavigatorQuery: n.query, NavigatorCategory: n.category, NavigatorSelection: n.selectedID, Palette: a.palette, Message: a.messageOpen, MessageCommit: a.messageCommit}
 	if a.resume.restoreFocus != "" {
 		v.Focus = a.resume.restoreFocus
 	}
@@ -337,13 +332,6 @@ func (a *App) restorePanels() {
 	}
 	a.updates.State = a.updates.State.WithOpen(v.Updates, a.updates.State.Session()+1)
 	w.panels = nil
-	a.numberDrafts = nil
-	a.settingsCategory = v.SettingsCategory
-	a.settingsScroll.X, a.settingsScroll.Y = v.SettingsX, v.SettingsY
-	if _, prior, ok := a.settingsUI.Reading(); ok {
-		a.settingsScroll.Version = max(a.settingsScroll.Version, prior.Version)
-	}
-	a.settingsScroll.Version++
 	a.messageX, a.messageY = v.MessageX, v.MessageY
 	a.messageSession++
 	a.pathInput = v.PathInput
@@ -371,32 +359,7 @@ func (a *App) restorePanels() {
 	a.installCatalogPanelSnapshot(v.Catalog)
 	a.themes.Restore(theme.Saved{Editor: v.ThemeEditor, X: v.ThemeEditorX, Y: v.ThemeEditorY})
 	a.refreshTheme()
-	a.settingsDraft = v.SettingsDraft
-	if v.Settings || v.ThemeEditor.ReturnSettings {
-		position := a.settingsDraft.DiffMarkerPosition
-		if position == "" {
-			position = a.prefs.DiffMarkerPosition
-		}
-		a.settingsDraft.DiffMarkerPosition = normalizedDiffMarkerPosition(position)
-		if a.settingsDraft.ListHoverDisabled == nil {
-			a.settingsDraft.ListHoverDisabled = append([]string{}, a.prefs.ListHoverDisabled...)
-		}
-		spacing := a.settingsDraft.GraphLaneSpacing
-		if spacing == 0 {
-			spacing = a.prefs.GraphLaneSpacing
-		}
-		a.settingsDraft.GraphLaneSpacing = historyview.NormalizeGraphLaneSpacing(spacing)
-		if a.settingsDraft.Typefaces == nil {
-			a.settingsDraft.Typefaces = typeface.Normalize(a.prefs.Typefaces)
-		} else {
-			a.settingsDraft.Typefaces = typeface.Normalize(a.settingsDraft.Typefaces)
-		}
-	}
-	a.settingsDraft.autoLimitText = v.AutoLimitText
-	if v.Settings || v.Numbers != nil {
-		a.numberDrafts = a.prepareSettingsNumbers(a.settingsDraft, v.Numbers, true)
-	}
-	a.settings = v.Settings
+	a.settings.Restore(a.settingsHost(), v.SavedSettings, v.ThemeEditor.ReturnSettings)
 	a.operations.Restore(a.operationsHost(), v.SavedHistory)
 	a.logs.Restore(v.Saved)
 	if v.Diagnostics {

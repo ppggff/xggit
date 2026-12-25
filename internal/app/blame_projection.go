@@ -7,6 +7,7 @@ import (
 	"xggit/internal/blameview"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/preferences"
 	"xggit/internal/typeface"
 
 	"github.com/egoist/mygo/ui"
@@ -36,12 +37,12 @@ func (a *App) projectBlame(c *ui.Context, s *session, p *page) blameFrame {
 	f := blameFrame{owner: s, page: p, guard: a.historyOwnerGuard(s, p), scene: a.blameScene(s, p), document: document, requests: map[string]UICommandRequest{}}
 	f.token = a.blameFrameToken(s, p)
 	lines, row := p.blame.Lines(), p.blame.Row()
-	values := blameview.Values{NoRowHover: a.prefs.noListHover("blame"), Scene: f.scene, Token: f.token, ProjectionToken: document, SelectionToken: resultSelectionToken(p), Selected: row, Disabled: p.loadingSnapshot || p.primaryJob.Busy || p.restoring(), Ready: primaryPageReady(p), PreviousDisabled: row < 0 || p.blame.GroupRow(-1) == row, NextDisabled: len(lines) == 0 || p.blame.GroupRow(1) == row, OpenDisabled: row < 0 || row >= len(lines), Delivery: p.blame.Delivery()}
+	values := blameview.Values{NoRowHover: a.prefs.NoListHover("blame"), Scene: f.scene, Token: f.token, ProjectionToken: document, SelectionToken: resultSelectionToken(p), Selected: row, Disabled: p.loadingSnapshot || p.primaryJob.Busy || p.restoring(), Ready: primaryPageReady(p), PreviousDisabled: row < 0 || p.blame.GroupRow(-1) == row, NextDisabled: len(lines) == 0 || p.blame.GroupRow(1) == row, OpenDisabled: row < 0 || row >= len(lines), Delivery: p.blame.Delivery()}
 	if !values.OpenDisabled {
 		values.OpenDisabled = !blamestate.Navigable(lines[row].OID)
 	}
 	font, size := typeface.Of(a.prefs.Typefaces, "blame", a.prefs.Font, a.prefs.FontSize)
-	options := blameview.Options{Wrap: a.prefs.BlameWrap, Font: font, FontSize: size, TabSize: a.prefs.TabSize, HashLength: hashLength(a.prefs.HashLength), ShowWhitespace: a.effectiveReadingOptions(p).ShowWhitespace, Theme: *a.colors.Code(c.Theme()), UpIcon: appIcons["up"], DownIcon: appIcons["down"]}
+	options := blameview.Options{Wrap: a.prefs.BlameWrap, Font: font, FontSize: size, TabSize: a.prefs.TabSize, HashLength: preferences.HashLength(a.prefs.HashLength), ShowWhitespace: a.effectiveReadingOptions(p).ShowWhitespace, Theme: *a.colors.Code(c.Theme()), UpIcon: appIcons["up"], DownIcon: appIcons["down"]}
 	columns := historyColumnValues(a.tabLayouts[p.kind].Primary)
 	reading := blameview.Reading{Version: p.blame.Version(), LayoutVersion: a.tabLayouts[p.kind].revision, Position: p.blame.Position(), Order: columns.Order}
 	for _, w := range columns.Widths {

@@ -9,6 +9,7 @@ import (
 	"xggit/internal/diagnostic"
 	"xggit/internal/feature/logs"
 	"xggit/internal/gitread"
+	"xggit/internal/preferences"
 	"xggit/internal/previewexec"
 
 	"github.com/egoist/mygo/ui"
@@ -65,10 +66,10 @@ func TestDetailedSettingsAreDraftedPersistedAndKeptSeparate(t *testing.T) {
 	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
 	a := &App{prefs: defaults()}
 	installSettingsViewFixture(a)
-	a.settingsDraft.Diagnostics.Level = "debug"
-	a.settingsDraft.Diagnostics.CaptureGit = true
-	a.settingsDraft.Diagnostics.Save = false
-	a.settingsDraft.Diagnostics.Files = 5
+	editForm(a, func(f *preferences.Form) { f.Diagnostics.Level = "debug" })
+	editForm(a, func(f *preferences.Form) { f.Diagnostics.CaptureGit = true })
+	editForm(a, func(f *preferences.Form) { f.Diagnostics.Save = false })
+	editForm(a, func(f *preferences.Form) { f.Diagnostics.Files = 5 })
 	if a.prefs.Diagnostics.CaptureGit {
 		t.Fatal("draft leaked")
 	}

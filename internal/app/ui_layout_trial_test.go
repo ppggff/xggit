@@ -28,8 +28,8 @@ func TestLayoutPassSettingsOverflowAndStableChrome(t *testing.T) {
 		}
 		settleKeyboard(tt)
 		b, ok := tt.Find(c.tab)
-		if !ok || b.W < 21 || b.X+b.W > float32(c.w) || a.settingsCategory != "diagnostics" {
-			t.Fatal(c, b, a.settingsCategory)
+		if !ok || b.W < 21 || b.X+b.W > float32(c.w) || a.settings.State.Category() != "diagnostics" {
+			t.Fatal(c, b, a.settings.State.Category())
 		}
 	}
 	a, _, _ := collaborationFixture(t)
@@ -54,7 +54,7 @@ func TestLayoutPassSettingsOverflowAndStableChrome(t *testing.T) {
 func TestLayoutPassFieldRevealPreservesDraft(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
-	a.editSetting("fontSize", "bad", "test")
+	editSetting(a, "fontSize", "bad")
 	before := a.prefs.FontSize
 	tt := ui.NewTester(a.managementView, 715, 480)
 	settleKeyboard(tt)
@@ -63,8 +63,8 @@ func TestLayoutPassFieldRevealPreservesDraft(t *testing.T) {
 		t.Fatal(err, tt.Texts())
 	}
 	settleKeyboard(tt)
-	s := a.settingsFormState()
-	if s.Category != "reading" || s.RevealedField != "fontSize" || a.settingsNumbers()["fontSize"].Text != "bad" || a.prefs.FontSize != before {
+	s := a.settings.Report(a.settingsHost())
+	if s.Category != "reading" || s.RevealedField != "fontSize" || a.settings.State.Numbers(a.tr)["fontSize"].Text != "bad" || a.prefs.FontSize != before {
 		t.Fatal(s.Category, s.RevealedField)
 	}
 }

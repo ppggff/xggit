@@ -40,7 +40,7 @@ const (
 	stateReader                feature.StateID = "reader"
 	statePageListReading       feature.StateID = "page-list-reading"
 	stateNavigator             feature.StateID = "navigator"
-	stateSettingsDraft         feature.StateID = "settings-draft"
+	stateSettingsDraft         feature.StateID = feature.StateSettingsDraft
 	stateCatalog               feature.StateID = feature.StateCatalog
 	stateCommandPanel          feature.StateID = "command-panel"
 	stateDefinitions           feature.StateID = "command-definitions"
@@ -63,7 +63,6 @@ var commandStateContracts = map[feature.StateID]feature.StateContract{
 	statePageListReading:        {ID: string(statePageListReading), Owners: []string{"page"}, Fields: []string{"repositories.pages.reading", "repositories.pages.collaboration"}, Default: "新页面列表默认从顶部阅读", Save: "在工作区保存现有的列表阅读位置", SaveFailure: "保留上一份有效工作区快照和本次已发布位置", Restore: "直接安装所在页的阅读位置，不重放双击或选择"},
 	stateReader:                 {ID: string(stateReader), Owners: []string{"page", "file", "current-run"}, Fields: []string{"readers", "repositories.pages.reading", "diagnostics", "commandOutput", "commandDefinitions"}, Default: "各所属文档唯一Reading默认；原生组件私有IME/光标/Undo", Save: "原页面/文件或所属面板的Reading；原生姿态仅受限回收", SaveFailure: "保旧有效快照和实际Reading前缀；失败不改变其它文档", Restore: "直接安装原文档Reading，不执行查找/跳行/折叠命令"},
 	stateNavigator:              {ID: string(stateNavigator), Owners: []string{"application-settings", "repository", "current-run"}, Fields: []string{"navigator", "repositories"}, Default: "空输入/当前选择与defaults()的最近项限制", Save: "原workspace面板输入/阅读；settings最近/搜索记录只消费实际事实", SaveFailure: "保当前实际前缀及旧有效磁盘，报告失败", Restore: "只装面板/最近记录，不激活结果或推进轨迹"},
-	stateSettingsDraft:          {ID: string(stateSettingsDraft), Owners: []string{"application-settings", "current-run"}, Fields: []string{"settingsForm", "settingsNumbers", "inputDrafts", "panels", "sshProbe"}, Default: "settingsDraftFor/defaults()；打开时从已应用值准备独立草稿；category缺省general，切分类保留整份草稿", Save: "原workspace inputs/面板姿态及SettingsCategory；分类仅保存会话，不写settings；仅明确apply/configure保存应用settings", SaveFailure: "草稿保留，旧已应用设置和有效文件保持", Restore: "直接装草稿/原生阅读，不提交/探测/焦点或连接"},
 	stateCatalog:                {ID: string(stateCatalog), Owners: []string{"application-settings", "repository", "current-run"}, Fields: []string{"catalog", "repositories", "draftForms", "sshConnections"}, Default: "原repocatalog默认/来源身份及空独立草稿；活动Binding只当前运行", Save: "原catalog存储及workspace面板草稿；验证成功后正式提交", SaveFailure: "原条目/有效文件保持，保实际前缀/草稿；原执行失败", Restore: "直接安装catalog与草稿；不探测/连接/提交来源，不借旧Binding续任务"},
 	stateCommandPanel:           {ID: string(stateCommandPanel), Owners: []string{"current-run"}, Fields: []string{"commandForm", "commandOutput", "commandLibrary", "commandSequences", "panels", "notifications"}, Default: "原表单/空结果和面板默认；通知历史为空并收起", Save: "原workspace表单/阅读及最近50条通知历史；执行、当前弹出和通知展开不保存", SaveFailure: "保未提交参数和真实执行前缀、旧有效快照", Restore: "直接安装只读历史及原表单/阅读，不重弹通知、执行选中命令或继续组合"},
 	stateDefinitions:            {ID: string(stateDefinitions), Owners: []string{"application-settings", "current-run"}, Fields: []string{"commandDefinitions", "userShortcuts", "readers", "commandLibrary"}, Default: "原定义目录/空新建草稿；Source与Reading唯一Core归属", Save: "原定义存储与workspace草稿/阅读；明确save才保存定义和绑定", SaveFailure: "保原已保存定义/绑定、未提交Source和实际前缀", Restore: "直接安装定义/草稿/阅读；不保存草稿、不执行组合/步骤"},

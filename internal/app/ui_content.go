@@ -142,25 +142,3 @@ func comparisonLabel(a *App, p *page) string {
 func renderedPreviewAvailable(p *page) bool {
 	return p.hasImage() || strings.EqualFold(filepath.Ext(p.currentPath), ".md") && p.hasSource() && p.md != nil
 }
-func autoLimitText(n int, locale ...string) string {
-	t := localeText(locale)
-	if n == -1 {
-		return t("无限")
-	}
-	if n == 0 {
-		return t("关闭")
-	}
-	return strconv.Itoa(n)
-}
-func parseAutoLimit(text string, locale ...string) (int, bool) {
-	t := localeText(locale)
-	text = strings.TrimSpace(text)
-	if text == t("无限") || text == "unlimited" || text == "-1" {
-		return -1, true
-	}
-	if text == t("关闭") || text == "off" || text == "0" {
-		return 0, true
-	}
-	n, err := strconv.Atoi(text)
-	return n, err == nil && n >= 1 && n <= 1000000000
-}

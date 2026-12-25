@@ -321,7 +321,7 @@ func TestDiagnosticPanelDestinationsCloseCommandOverlay(t *testing.T) {
 			if a.commands.panel.open || a.logs.State.Open() || a.logs.State.DetailOpen() {
 				t.Fatal("command overlay hid destination")
 			}
-			if id == "settings" && !a.settings || id == "operations" && !a.operations.State.Open() {
+			if id == "settings" && !a.settings.State.Open() || id == "operations" && !a.operations.State.Open() {
 				t.Fatal("destination not opened")
 			}
 		})

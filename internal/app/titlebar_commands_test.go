@@ -8,9 +8,10 @@ import (
 	"reflect"
 	"testing"
 
-	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/settings"
+	"xggit/internal/preferences"
 	"xggit/internal/titlebar"
 )
 
@@ -22,13 +23,13 @@ func TestTitlebarSettingsPublishSavedValuesAndKeepDraftsDetached(t *testing.T) {
 	installSettingsViewFixture(a)
 	zero := 0
 	enabled := true
-	a.settingsDraft.ToolbarSlots = &zero
-	a.settingsDraft.ActivityMotion = &enabled
-	beforeDraft := cloneReadingPrefs(a.settingsDraft)
+	editForm(a, func(f *preferences.Form) { f.ToolbarSlots = &zero })
+	editForm(a, func(f *preferences.Form) { f.ActivityMotion = &enabled })
+	beforeDraft := settingsForm(a)
 	token := a.UIState().Layout.TitlebarToken
 	r := a.ExecuteUICommand(a.pageCommandRequest("toolbar.configure", `{"count":"5","projectionToken":"`+token+`"}`))
 	facts := presentationFacts(r, "titlebar.settings.saved")
-	if r.Status != "completed" || len(facts) != 1 || titlebarFact.In(facts[0].Before).Slots != 3 || titlebarFact.In(facts[0].After).Slots != 5 || a.UIState().Layout.ToolbarSlots != 5 || !reflect.DeepEqual(beforeDraft, a.settingsDraft) {
+	if r.Status != "completed" || len(facts) != 1 || settings.TitlebarFact.In(facts[0].Before).Slots != 3 || settings.TitlebarFact.In(facts[0].After).Slots != 5 || a.UIState().Layout.ToolbarSlots != 5 || !reflect.DeepEqual(beforeDraft, settingsForm(a)) {
 		t.Fatal(r.Status, r.Error)
 	}
 	if canceled != 0 {
@@ -42,9 +43,9 @@ func TestTitlebarSettingsPublishSavedValuesAndKeepDraftsDetached(t *testing.T) {
 	if err = json.Unmarshal(stored, &p); err != nil || p.ToolbarSlots != 5 {
 		t.Fatal("settings receipt without actual save", err)
 	}
-	titlebarFact.In(*r.Target).Slots = 1
-	titlebarFact.In(facts[0].After).Motion = false
-	if cached := mustUICommandResult(t, a, r.RequestID); titlebarFact.In(*cached.Target).Slots != 5 || !titlebarFact.In(presentationFacts(cached, "titlebar.settings.saved")[0].After).Motion {
+	settings.TitlebarFact.In(*r.Target).Slots = 1
+	settings.TitlebarFact.In(facts[0].After).Motion = false
+	if cached := mustUICommandResult(t, a, r.RequestID); settings.TitlebarFact.In(*cached.Target).Slots != 5 || !settings.TitlebarFact.In(presentationFacts(cached, "titlebar.settings.saved")[0].After).Motion {
 		t.Fatal("query mutated saved facts")
 	}
 	if rejected := a.ExecuteUICommand(a.pageCommandRequest("activity.configure", `{"enabled":false,"projectionToken":"`+token+`"}`)); rejected.Status != "rejected" || a.prefs.ActivityMotionDisabled {
@@ -58,35 +59,6 @@ func TestTitlebarSettingsPublishSavedValuesAndKeepDraftsDetached(t *testing.T) {
 	if !bytes.Equal(stored, after) {
 		t.Fatal("no-op wrote settings")
 	}
-	if err = a.applyAuxiliary(&cmdexec.Execution{Result: cmdexec.Result{CommandID: "toolbar.configure"}}); err == nil {
-		t.Fatal("missing settings contract accepted")
-	}
-
-}
-
-func TestTitlebarPreparedSettingsCannotReplaceNewPreferences(t *testing.T) {
-	a, _, _ := operationFixture(t)
-	enabled := false
-	v, err := a.resolveTitlebarSettings("activity.configure", cmdexec.Args{Enabled: &enabled})
-	if err != nil {
-		t.Fatal(err)
-	}
-	enabled = true
-	if v.titlebar.after.Motion {
-		t.Fatal("preparation borrowed caller boolean")
-	}
-	e, err := a.newAuxiliaryExecution(cmdexec.Result{RequestID: "prepared-titlebar", CommandID: "activity.configure"}, v)
-	if err != nil {
-		t.Fatal(err)
-	}
-	a.prefs.FontSize++
-	if err = a.applyAuxiliary(e); err == nil || a.prefs.ActivityMotionDisabled || len(e.Kernel.Result.Receipts) != 0 {
-		t.Fatal("old prepared preferences replaced newer value")
-	}
-	e.Kernel.Cancel("fixture_done", "done")
-	if v.titlebar != nil {
-		t.Fatal("terminal retained whole writable preferences")
-	}
 }
 
 func TestTitlebarUsagePublishesActualSameExecutionFactsWithoutHistory(t *testing.T) {
@@ -99,7 +71,7 @@ func TestTitlebarUsagePublishesActualSameExecutionFactsWithoutHistory(t *testing
 			}
 			first := a.ExecuteUICommand(a.pageCommandRequest("operations.open", `{}`))
 			facts := presentationFacts(first, "titlebar.usage.saved")
-			if first.Status != "completed" || len(facts) != 1 || toolbarUseFact.In(facts[0].After).CommandID != "operations.open" || toolbarUseFact.In(facts[0].After).Count != 1 || a.prefs.ToolbarUsage["operations.open"].Count != 1 || len(a.commands.order) != 1 {
+			if first.Status != "completed" || len(facts) != 1 || settings.ToolbarUseFact.In(facts[0].After).CommandID != "operations.open" || settings.ToolbarUseFact.In(facts[0].After).Count != 1 || a.prefs.ToolbarUsage["operations.open"].Count != 1 || len(a.commands.order) != 1 {
 				t.Fatal("missing original-root use fact", first.Status, first.Error)
 			}
 			for _, receipt := range first.Receipts {
