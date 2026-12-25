@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/blame"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 	"xggit/internal/workspacenav"
@@ -23,7 +24,7 @@ func blameOpenFixture(t *testing.T) (*App, *page, *page, chan func()) {
 	p.sourceRev = h.repo.Head
 	p.currentPath = "README.md"
 	showBlameLines(p, []gitread.BlameLine{{Line: 1, OID: h.commits[1].OID, Text: "first"}, {Line: 2, OID: h.commits[0].OID, Text: "second"}})
-	p.blame.Select(1)
+	p.blame = p.blame.WithRow(1)
 	a.current().pages.Append(p)
 	a.current().pages.SelectAt(1)
 	return a, h, p, q
@@ -103,7 +104,7 @@ func TestBlameExecutionAsyncFrozenLineAndBackgroundCompletion(t *testing.T) {
 	if state.OpenRequestID != r.RequestID || state.OpeningCommit != p.blame.Lines()[0].OID {
 		t.Fatal(state)
 	}
-	p.blame.Select(1) // The accepted attribution must remain the first row.
+	p.blame = p.blame.WithRow(1) // The accepted attribution must remain the first row.
 	other := newPage(h.repo, "another", "blame")
 	a.current().pages.Append(other)
 	a.invokeCommand("page.activate", "test", cmdexec.Args{Page: a.current().pages.At(2).id})
@@ -170,26 +171,39 @@ func TestBlameExecutionRejectsStaleOIDWithoutMutation(t *testing.T) {
 
 func TestBlameOriginHoldsOnlyForTheSameLineOfTheSameResult(t *testing.T) {
 	a, _, p, _ := blameOpenFixture(t)
-	intent, err := a.resolveBlameOpen(cmdexec.Args{Page: p.id, Line: "1"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !intent.line.shownBy(p) || !a.liveLocationOrigin(intent).Matches(intent.originGuard) {
+	r := openBlame(t, a, p, "1")
+	intent := locateOf(a.commands.executions[r.RequestID])
+	if intent == nil || !a.liveLocationOrigin(intent).Matches(intent.originGuard) {
 		t.Fatal("the shown line was refused")
 	}
-	for name, change := range map[string]func(*blameOrigin){
-		"revision": func(v *blameOrigin) { v.revision = "other" },
-		"path":     func(v *blameOrigin) { v.path = "other" },
-		"commit":   func(v *blameOrigin) { v.oid = "other" },
-		"line":     func(v *blameOrigin) { v.line++ },
-		"row":      func(v *blameOrigin) { v.row = len(p.blame.Lines()) },
-		"read":     func(v *blameOrigin) { v.read++ },
+	lines, path, revision, seq := p.blame.Lines(), p.currentPath, p.sourceRev, p.primaryJob.Seq
+	show := func(lines []gitread.BlameLine) {
+		p.showBlame(blame.Target{Revision: revision, Path: path, Row: p.blame.Row()}, blame.ContentOf(path, lines))
+	}
+	for name, change := range map[string]func(){
+		"revision": func() { p.sourceRev = "other" },
+		"path":     func() { p.currentPath = "other" },
+		"commit": func() {
+			other := slices.Clone(lines)
+			other[0].OID = "other"
+			show(other)
+		},
+		"line": func() {
+			other := slices.Clone(lines)
+			other[0].Line++
+			show(other)
+		},
+		"row":  func() { show(nil) },
+		"read": func() { p.primaryJob.Seq++ },
 	} {
-		changed, next := *intent.line, *intent
-		change(&changed)
-		next.line = &changed
-		if a.liveLocationOrigin(&next).Matches(intent.originGuard) {
+		change()
+		if a.liveLocationOrigin(intent).Matches(intent.originGuard) {
 			t.Error("accepted another", name)
+		}
+		p.sourceRev, p.currentPath, p.primaryJob.Seq = revision, path, seq
+		show(lines)
+		if !a.liveLocationOrigin(intent).Matches(intent.originGuard) {
+			t.Fatal("the fixture was not put back after", name)
 		}
 	}
 }
@@ -205,12 +219,12 @@ func TestOpeningFromBlameBelongsToItsPageWhileRunning(t *testing.T) {
 		t.Error("belongs to another page")
 	}
 	intent := locateOf(e)
-	line := intent.line
-	intent.line = nil
+	from := intent.from
+	intent.from = nil
 	if opensFromBlame(e, p) {
-		t.Error("a location without a line counts as opened from Blame")
+		t.Error("a location that no feature asked for counts as opened from Blame")
 	}
-	intent.line = line
+	intent.from = from
 	a.cancelLocationExecution(e, "superseded", "test")
 	intent.source = p
 	if opensFromBlame(e, p) {

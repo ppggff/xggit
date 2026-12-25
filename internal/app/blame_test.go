@@ -37,7 +37,7 @@ func TestBlameSnapshotRestorationKeepsAppliedViewportAwayFromSelection(t *testin
 				lines[i].Line = i + 1
 			}
 			position := stdwidgets.ListPosition{Row: 261, Offset: 9.5}
-			p.blame.MoveTo(position)
+			p.blame = p.blame.MovedTo(position)
 			saved := savedPage{BlameLine: 20}
 			if hasReading {
 				saved.Reading = &pageReading{Blame: position}

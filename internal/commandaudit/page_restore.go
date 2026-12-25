@@ -10,7 +10,7 @@ func pageRestoreSource(r *Report, rel string, file *ast.File) {
 	if !application(rel) {
 		return
 	}
-	const owner, blameOwner = "internal/app/page_restore_read.go", "internal/app/blame_result.go"
+	const owner, blameOwner = "internal/app/page_restore_read.go", "internal/app/blame_read_result.go"
 	allowed := map[string][]string{
 		"maintainPageRestores":           {"internal/app/workspace_state.go:beginWorkspaceFrame"},
 		"readRestoredPage":               {"internal/app/workspace_commands.go:applyWorkspace", "internal/app/read_lifecycle.go:activateLifecyclePage", "internal/app/reading_reuse.go:whenReadingReady", owner + ":maintainPageRestores"},
@@ -27,7 +27,6 @@ func pageRestoreSource(r *Report, rel string, file *ast.File) {
 		"publishCommandPageRestore":      {owner + ":beginPageRestore"},
 		"continueRestoredPageRead":       {owner + ":beginPageRestore"},
 		"beginBlameRead":                 {blameOwner + ":loadBlame", owner + ":beginPageRestore"},
-		"readBlame":                      {blameOwner + ":beginBlameRead"},
 		"publishBlameResult":             {blameOwner + ":beginBlameRead"},
 		"showBlame":                      {blameOwner + ":publishBlameResult", "internal/app/fixed_file_commands.go:applyFixedFileNavigation"},
 		"configuredExecutionForLocation": {"internal/app/collaboration_index.go:collaborationIndexKeyForProjection", "internal/app/collaboration_index.go:maintainCollaborationIndex", "internal/app/directory_derived_read.go:directoryConfiguration", "internal/app/comparison_history.go:comparisonHistoryQuery", owner + ":snapshotReadResources", "internal/app/navigation_menus.go:navigationMenuToken", "internal/app/sidebar_reference_read.go:sidebarReferenceKey", "internal/app/versions_pages.go:Configuration"},
@@ -90,9 +89,12 @@ func pageRestoreSource(r *Report, rel string, file *ast.File) {
 			switch v := n.(type) {
 			case *ast.SelectorExpr:
 				if x, ok := v.X.(*ast.Ident); ok && aliases[x.Name] && v.Sel.Name == "Restore" {
-					if key != owner+":beginPageRestore" && key != blameOwner+":readBlame" || calls[v] == nil {
+					if key != owner+":beginPageRestore" && key != blameContentFile+":Read" || calls[v] == nil {
 						r.Violations = append(r.Violations, "page restore reader escapes owned worker: "+key)
 					}
+				}
+				if nodePublicationText(v) == "blame.Read" && (key != blameOwner+":beginBlameRead" || calls[v] == nil) {
+					r.Violations = append(r.Violations, "page restore reader escapes owned worker: "+key)
 				}
 				if owners, protected := allowed[v.Sel.Name]; protected {
 					if !slices.Contains(owners, key) || calls[v] == nil {
@@ -198,17 +200,17 @@ func pageRestoreSource(r *Report, rel string, file *ast.File) {
 			if slices.Contains([]string{"configuredExecutionForLocation", "newExecutionBinding"}, fn.Name.Name) {
 				expected = "internal/app/execution_binding.go"
 			}
-			if slices.Contains([]string{"beginBlameRead", "readBlame", "publishBlameResult"}, fn.Name.Name) {
+			if slices.Contains([]string{"beginBlameRead", "publishBlameResult"}, fn.Name.Name) {
 				expected = blameOwner
 			}
 			if fn.Name.Name == "showBlame" {
-				expected = "internal/app/blame_state.go"
+				expected = "internal/app/blame_pages.go"
 			}
 			if rel != expected {
 				r.Violations = append(r.Violations, "page restore authority declared outside owner: "+key)
 			}
 		}
-		if slices.Contains([]string{"snapshotReadResources", "readRestoredPage", "restoreCommandPage", "beginPageRestore", "beginBlameRead", "readBlame", "configuredExecutionForLocation", "newExecutionBinding"}, fn.Name.Name) {
+		if slices.Contains([]string{"snapshotReadResources", "readRestoredPage", "restoreCommandPage", "beginPageRestore", "beginBlameRead", "configuredExecutionForLocation", "newExecutionBinding"}, fn.Name.Name) {
 			ast.Inspect(fn, func(n ast.Node) bool {
 				if id, ok := n.(*ast.Ident); ok && slices.Contains([]string{"active", "activeTask", "taskExecutor", "taskBinding", "taskSourceID"}, id.Name) {
 					r.Violations = append(r.Violations, "page restore preparation borrows ambient execution: "+key)

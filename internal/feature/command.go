@@ -14,6 +14,10 @@ const AvailableObservation AvailabilityID = "observation"
 // AvailableCatalog asks for a repository catalog that nothing else is changing.
 const AvailableCatalog AvailabilityID = "shared-profile"
 
+// AvailableResult asks for a page that has read its rows. What the rows are is up
+// to the feature, so each feature states a rule for its own commands.
+const AvailableResult AvailabilityID = "result-selection"
+
 // These identifiers bind every declaration to a complete, reviewable state and
 // result contract. They describe ownership; they never grant UI write authority
 // or authorize replay. Values returned through ui.commands are detached.
@@ -32,6 +36,12 @@ const StateSettingsDraft StateID = "settings-draft"
 
 // StateWorkspace is the contract of the open repositories and pages.
 const StateWorkspace StateID = "workspace"
+
+// StateHistory is the contract of what a page has selected and how far it reads.
+const StateHistory StateID = "history"
+
+// StateTabLayout is the contract of the arrangement that pages of one kind share.
+const StateTabLayout StateID = "tab-layout"
 
 // StateUpdate is the contract of updates and of the restart that ends them.
 const StateUpdate StateID = "update-restart"

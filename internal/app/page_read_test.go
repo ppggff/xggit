@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"testing"
 
-	"xggit/internal/blamestate"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/blame"
 	"xggit/internal/feature/tag"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
@@ -71,7 +71,7 @@ func TestRefusedPageReadLeavesTheSlotToItsOwner(t *testing.T) {
 			p.currentPath = "README.md"
 			read := a.newPageRead(s, p, &p.primaryJob, closed)
 			return own(t, &read, func() {
-				a.beginBlameRead(closed, nil, s, p, blamestate.Target{Location: p.repo.Location(), Revision: p.sourceRev, Path: p.currentPath}, resources(&p.primaryJob, p))
+				a.beginBlameRead(closed, nil, s, p, blame.Target{Location: p.repo.Location(), Revision: p.sourceRev, Path: p.currentPath}, resources(&p.primaryJob, p))
 			})
 		},
 	} {
@@ -186,7 +186,7 @@ func TestEveryPageReadComparesItsTarget(t *testing.T) {
 
 	p = pageOf("blame")
 	p.currentPath = "README.md"
-	blame := &blameRead{pageRead: a.newPageRead(s, p, &p.primaryJob, nil), next: blamestate.Target{Revision: p.sourceRev, Path: p.currentPath, Unverified: true}}
+	blame := &blameRead{pageRead: a.newPageRead(s, p, &p.primaryJob, nil), next: blame.Target{Revision: p.sourceRev, Path: p.currentPath, Unverified: true}}
 	prepared(&blame.pageRead, nil)
 	wantBlame := *blame
 	check("blame", &blame.pageRead, func() bool { return a.blameReadCurrent(blame) }, func() { *blame = wantBlame; p.kind = "blame" },

@@ -41,7 +41,7 @@ func (p *searchCommandPort) selectIntent(intent searchview.Selection) searchcomm
 	for _, span := range intent.Ranges {
 		args.Ranges = append(args.Ranges, cmdexec.SelectionRange{First: strconv.Itoa(span.First), Last: strconv.Itoa(span.Last), Operation: span.Operation})
 	}
-	plan, err := prepareResultSelection("search.select", args, p.frame.owner, p.frame.page)
+	plan, err := prepareResultSelection("search.select", args, p.frame.page)
 	if err != nil {
 		return searchcommand.SelectionResult{Error: err.Error()}
 	}

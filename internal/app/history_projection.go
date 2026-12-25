@@ -101,7 +101,7 @@ func (a *App) historyIdentityMenu(f *historyFrame, co gitread.Commit, role strin
 	}
 	missing := !co.SummaryOnly && strings.TrimSpace(name+email) == ""
 	target := ""
-	query := cmdexec.Text(identityQuery(name, email))
+	query := cmdexec.Text(searchterm.Identity(name, email))
 	if co.SummaryOnly {
 		target, query = co.OID, nil
 	}

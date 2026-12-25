@@ -32,16 +32,25 @@ func (a *App) prepareHistoryColumns(p *page, args cmdexec.Args) (ui.TableLayout,
 	if p.historyState() == nil && (p == nil || p.kind != pagekind.Compare) {
 		return ui.TableLayout{}, fmt.Errorf("当前页面不支持历史列布局")
 	}
-	layout, err := feature.ArrangeColumns("历史", historyColumns, tablecolumns.Columns(a.tabLayouts[p.kind].Primary), args)
+	layout, err := feature.ArrangeColumns("历史", historyColumns, tablecolumns.Columns(a.tabLayouts[p.kind].Primary), feature.ColumnsRequestOf(args))
 	return ui.TableLayout(layout), err
 }
 
-func (a *App) saveReadingColumns(e *cmdexec.Execution, after feature.PresentationSummary) error {
+// saveColumns writes the workspace file and reports whether there is one.
+func (a *App) saveColumns(e *cmdexec.Execution) (bool, error) {
 	if err := a.checkpoint(true); err != nil {
 		e.Fail("columns_save_failed", err.Error())
+		return false, err
+	}
+	return a.resume != nil, nil
+}
+
+func (a *App) saveReadingColumns(e *cmdexec.Execution, after feature.PresentationSummary) error {
+	kept, err := a.saveColumns(e)
+	if err != nil {
 		return fmt.Errorf("列布局已应用，会话保存失败：%w", err)
 	}
-	if a.resume != nil {
+	if kept {
 		if !a.publishReadModel(e, e.Result.CommandID+".saved", cmdkernel.Target{}, cmdkernel.Target{Facts: cmdkernel.Facts{feature.PresentationFact.Of(&after)}}, func() {}) {
 			return fmt.Errorf("列布局保存结算已失效")
 		}

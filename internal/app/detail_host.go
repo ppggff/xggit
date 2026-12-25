@@ -270,7 +270,7 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 		}
 		missing := strings.TrimSpace(name+email) == ""
 		for i, mode := range []string{"current", "new"} {
-			addMenu(role, []string{"在当前页筛选此身份", "在新标签页搜索此身份"}[i], "identity.search", cmdexec.Args{Kind: role, Query: cmdexec.Text(identityQuery(name, email)), Name: name, Mode: mode}, missing || mode == "current" && !hasHistory(p))
+			addMenu(role, []string{"在当前页筛选此身份", "在新标签页搜索此身份"}[i], "identity.search", cmdexec.Args{Kind: role, Query: cmdexec.Text(searchterm.Identity(name, email)), Name: name, Mode: mode}, missing || mode == "current" && !hasHistory(p))
 		}
 		separator(role)
 		addMenu(role, "复制姓名", "clipboard.copy", cmdexec.Args{Kind: role + "-name", Target: d.commit.OID}, name == "")

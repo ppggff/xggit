@@ -50,8 +50,11 @@ func featureAlone(id string) bool {
 }
 
 // readsInBackground reports a feature's command that says what its results
-// still belong to.
+// still belong to, or whose commit the application locates under its own guards.
 func readsInBackground(e *cmdexec.Execution) bool {
+	if locateOf(e) != nil {
+		return true
+	}
 	_, ok := cmdexec.IntentAs[feature.Reader](e)
 	return ok
 }
@@ -148,6 +151,8 @@ func bindFeature[H feature.Host](f feature.Feature[H], host func(availabilityCon
 					return nil, err
 				}
 				return prepareFeatureIntent(h, saving, invocation), nil
+			case v.Locate != nil:
+				return prepareTypedCommand(a, target.locating(v.Locate), (*App).newHistoryLocationExecution, (*App).applyHistoryLocation, invocation)
 			case v.Intent != nil:
 				if named, ok := v.Intent.(feature.Described); ok {
 					invocation.action = named.Action()
@@ -163,6 +168,13 @@ func bindFeature[H feature.Host](f feature.Feature[H], host func(availabilityCon
 func featureCopy(c feature.Copy) *clipboardIntent {
 	c.Summary.Bytes, c.Summary.Key = len(c.Text), clipboardKey(c.Text)
 	return &clipboardIntent{text: c.Text, target: cmdkernel.Target{Facts: cmdkernel.Facts{feature.ClipboardFact.Of(&c.Summary)}}}
+}
+
+// locating shows a commit in the history of the page that a command names. Only
+// when that page is in front may the one that shows the commit come to the front.
+func (t availabilityContext) locating(v *feature.Locate) *historyLocationIntent {
+	guard := t.historyOwnerGuard(t.owner, t.page)
+	return &historyLocationIntent{activate: t.current() == t.owner && t.owner.current() == t.page, from: v, owner: t.owner, source: t.page, origin: t.page, history: t.page, originGuard: guard, historyGuard: guard, oid: v.Commit}
 }
 
 func prepareFeatureIntent[H feature.Host](h H, intent feature.Intent[H], invocation commandInvocation) *preparedCommand {

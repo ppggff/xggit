@@ -33,9 +33,9 @@ const (
 	stateCollaboration   feature.StateID = "collaboration"
 	stateCLIMarks        feature.StateID = "cli-marks"
 	stateWorkspace       feature.StateID = feature.StateWorkspace
-	stateHistory         feature.StateID = "history"
+	stateHistory         feature.StateID = feature.StateHistory
 	stateFileReading     feature.StateID = "file-reading"
-	stateTabLayout       feature.StateID = "tab-layout"
+	stateTabLayout       feature.StateID = feature.StateTabLayout
 	stateReader          feature.StateID = "reader"
 	statePageListReading feature.StateID = "page-list-reading"
 	stateNavigator       feature.StateID = "navigator"

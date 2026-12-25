@@ -30,7 +30,7 @@ func (a *App) prepareCommandSteering(e *cmdexec.Execution, kind string, owner *s
 		}
 	}
 	// Copy and export observe fixed data and must not steer or roll back reads.
-	alone := keepsForRepository(e.Result.CommandID)
+	alone := staysInRepository(e)
 	if cancelOf(e) == nil && clipboardOf(e) == nil && exportOf(e) == nil && auxiliaryOf(e) == nil && !e.ApplicationControl && !featureAlone(e.Result.CommandID) {
 		for _, s := range a.sessions.All() {
 			if alone && s != owner {
@@ -79,9 +79,17 @@ func (a *App) bindCommandRepository(s *session) {
 	a.recordCommandRepository(e, s)
 }
 
-// keepsForRepository reports a command that changes what is kept for one
-// repository, so it leaves the undo of the others alone.
-func keepsForRepository(id string) bool {
-	d, ok := findCommand(id)
-	return ok && d.contract.state == feature.StateRepositoryPreferences
+// staysInRepository reports a command that changes what is kept for one
+// repository, or how one of its pages is read. It leaves the undo of the others
+// alone.
+func staysInRepository(e *cmdexec.Execution) bool {
+	d, ok := findCommand(e.Result.CommandID)
+	return ok && d.contract.state == feature.StateRepositoryPreferences || staysOnPage(e)
+}
+
+// staysOnPage reports a feature's command that changes how a page is read and
+// opens no other one.
+func staysOnPage(e *cmdexec.Execution) bool {
+	d, ok := findCommand(e.Result.CommandID)
+	return ok && (d.contract.state == stateHistory || d.contract.state == stateTabLayout) && featureOwned(d.ID) && locateOf(e) == nil
 }

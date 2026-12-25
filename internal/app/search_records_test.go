@@ -9,6 +9,7 @@ import (
 	"xggit/internal/feature/search"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
+	"xggit/internal/searchterm"
 	"xggit/internal/workspacenav"
 
 	"github.com/egoist/mygo/ui"
@@ -34,7 +35,7 @@ func TestIdentitySearchKeepsAppliedScopeAndUsesLiteralEmail(t *testing.T) {
 	if q != p || q.draft.Text() != "<build@example.test>" || q.draft.Kind() != "提交者" || !q.recordSearch {
 		t.Fatal(q)
 	}
-	if identityQuery("Same", "") != "Same" {
+	if searchterm.Identity("Same", "") != "Same" {
 		t.Fatal("missing email fallback")
 	}
 }
@@ -49,7 +50,7 @@ func TestIdentityMenuIntentPublishesActualQueryAndKeepsSource(t *testing.T) {
 		if newTab {
 			mode = "new"
 		}
-		a.invokePageCommand("identity.search", "menu", s, p, cmdexec.Args{Kind: "author", Query: cmdexec.Text(identityQuery(p.commit.Author, p.commit.Identity().Email)), Name: p.commit.Author, Mode: mode})
+		a.invokePageCommand("identity.search", "menu", s, p, cmdexec.Args{Kind: "author", Query: cmdexec.Text(searchterm.Identity(p.commit.Author, p.commit.Identity().Email)), Name: p.commit.Author, Mode: mode})
 		if len(a.commands.order) != before+1 {
 			t.Fatal("identity menu did not admit one formal intent")
 		}

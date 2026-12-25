@@ -58,7 +58,7 @@ func TestReceiptFactsKeepTheirPublishedOrder(t *testing.T) {
 		graphFact.Of(new(UIHistoryGraphSummary)),
 		historyWindowFact.Of(new(UIHistoryWindow)),
 		feature.PresentationFact.Of(new(feature.PresentationSummary)),
-		resultSelectionFact.Of(new(resultSelectionSummary)),
+		feature.SelectionFact.Of(new(feature.SelectionSummary)),
 		readingFact.Of(new(readingSummary)),
 		referenceScopeFact.Of(new(referenceScopeSummary)),
 		configurationFact.Of(new(readingConfigurationSummary)),

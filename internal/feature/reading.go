@@ -59,3 +59,26 @@ type LifecycleSummary struct {
 }
 
 var LifecycleFact = cmdkernel.NewFact[LifecycleSummary](350, "lifecycle")
+
+// SelectionSummary names the row a page has selected among those it lists. A
+// list that can select several names them all by their key.
+type SelectionSummary struct {
+	Kind          string `json:"kind"`
+	Revision      string `json:"revision,omitempty"`
+	Path          string `json:"path,omitempty"`
+	Line          int    `json:"line"`
+	Commit        string `json:"commit,omitempty"`
+	Index         int    `json:"index"`
+	Count         int    `json:"count"`
+	SelectedCount int    `json:"selectedCount"`
+	SelectionKey  string `json:"selectionKey,omitempty"`
+}
+
+var SelectionFact = cmdkernel.NewFact[SelectionSummary](300, "resultSelection")
+
+// ReadingStart is what a command begins with that changes only how a page is
+// read. The facts say what it asks for.
+func ReadingStart(command, location string, guard cmdkernel.Guard, facts ...cmdkernel.FactValue) Start {
+	asked := LifecycleSummary{Operation: command, Phase: "requested", Location: location}
+	return Start{Guard: guard, Target: cmdkernel.Target{Owner: guard.Owner, Facts: append(cmdkernel.Facts{LifecycleFact.Of(&asked)}, facts...)}}
+}

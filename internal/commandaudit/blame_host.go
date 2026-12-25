@@ -2,49 +2,33 @@ package commandaudit
 
 import (
 	"go/ast"
+	"go/token"
 	"slices"
 	"strings"
 )
 
 func blameHostSource(r *Report, rel string, file *ast.File) {
 	issue := func(reason string) { r.Violations = append(r.Violations, "Blame boundary "+reason+": "+rel) }
-	if strings.HasPrefix(rel, "internal/blameread/") {
-		for _, imp := range file.Imports {
-			path := literal(imp.Path)
-			if imp.Name != nil || path != "github.com/egoist/mygo/ui/editor" && path != "xggit/internal/gitread" {
-				issue("domain imports UI or execution owner")
-			}
-		}
-		ast.Inspect(file, func(n ast.Node) bool {
-			switch x := n.(type) {
-			case *ast.SelectorExpr:
-				if x.X != nil && nodePublicationText(x.X) == "editor" && x.Sel.Name != "Token" && x.Sel.Name != "LanguageFor" {
-					issue("domain acquires native state")
-				}
-			case *ast.FuncDecl:
-				if x.Name.IsExported() && (x.Name.Name != "Tokens" || !closedRendererAPI(x, map[string]string{"editor": "github.com/egoist/mygo/ui/editor", "gitread": "xggit/internal/gitread"}, [2][]string{{"string", "[]gitread.BlameLine"}, {"[][]editor.Token"}})) {
-					issue("domain API changed")
-				}
-			}
-			return true
-		})
-		return
-	}
 	if !application(rel) {
 		return
 	}
-	changes := map[string][]string{
-		"Park":      {"blame_state.go:awaitBlame"},
-		"Show":      {"blame_state.go:showBlame"},
-		"Begin":     {"blame_result.go:beginBlameRead"},
-		"Drop":      {"blame_result.go:beginBlameRead", "blame_result.go:publishBlameResult"},
-		"Select":    {"restore.go:applyPageInputs", "result_selection.go:applyResultSelection", "blame_open_execution.go:selectBlameOrigin"},
-		"Scrolled":  {"blame_reading.go:captureBlameComponentPose"},
-		"MoveTo":    {"page_list_reading.go:blameTop", "workspace_state.go:restorePageReading"},
-		"Reveal":    {"blame_reading.go:requestBlameReveal"},
-		"Delivered": {"blame_host.go:consumeBlameReport"},
+	if rel == blameContentFile {
+		blameReaderSource(issue, file)
 	}
-	reads := []string{"Restoring", "Reading", "Phase", "Shown", "Lines", "Row", "Selected", "SelectedLine", "RowOf", "GroupRow", "Position", "Version", "Delivery", "Document"}
+	// What a page shows changes only by keeping what one of these methods made
+	// of it. checkFeatureControllers judges who may call them.
+	changes := map[string][]string{
+		"blame_pages.go:SetState":                  {"v"},
+		"blame_pages.go:showBlame":                 {"p.blame.WithContent"},
+		"blame_pages.go:awaitBlame":                {"p.blame.Awaiting"},
+		"blame_pages.go:captureBlameComponentPose": {"p.blame.WithPosition"},
+		"blame_read_result.go:beginBlameRead":      {"p.blame.WithRead", "p.blame.WithoutRead"},
+		"blame_read_result.go:publishBlameResult":  {"p.blame.WithoutRead"},
+		"blame_host.go:consumeBlameReport":         {"f.page.blame.WithDelivered"},
+		"page_list_reading.go:blameTop":            {"p.blame.MovedTo"},
+		"workspace_state.go:restorePageReading":    {"p.blame.MovedTo"},
+		"restore.go:applyPageInputs":               {"p.blame.WithSelection"},
+	}
 	slotOwners := map[string][]string{
 		"awaitBlame":   {"page_slots.go:awaitRestore"},
 		"awaitRestore": {"catalog_activation_commands.go:applyCatalogActivation", "catalog_reload_commands.go:installCatalogReload", "catalog_source_execution.go:installCatalogSource", "fixed_file_commands.go:beginCachedFixedFileRestore", "page_visits.go:applyVisit", "session.go:restoreSession", "undo_commands.go:resolveUndoReplay"},
@@ -58,15 +42,21 @@ func blameHostSource(r *Report, rel string, file *ast.File) {
 			switch x := n.(type) {
 			case *ast.SelectorExpr:
 				owners, protected := slotOwners[x.Sel.Name]
-				if strings.HasSuffix(selectorText(x.X), ".blame") && !slices.Contains(reads, x.Sel.Name) {
-					owners, protected = changes[x.Sel.Name], true
-				}
 				if protected && !slices.Contains(owners, where) {
 					issue("content slot changes outside its owner " + where)
 				}
 			case *ast.AssignStmt:
-				for _, lhs := range x.Lhs {
+				for i, lhs := range x.Lhs {
 					text := selectorText(lhs)
+					if strings.HasSuffix(text, ".blame") && len(x.Lhs) == len(x.Rhs) && x.Tok == token.ASSIGN {
+						made := ast.Unparen(x.Rhs[i])
+						if call, ok := made.(*ast.CallExpr); ok {
+							made = call.Fun
+						}
+						if slices.Contains(changes[where], selectorText(made)) {
+							continue
+						}
+					}
 					if where == "result_projection.go:resultProjection" && text == "v.blame" {
 						continue // the cached identity of the shown rows
 					}
@@ -103,11 +93,11 @@ func blameHostSource(r *Report, rel string, file *ast.File) {
 			continue
 		}
 		required := map[string][]string{
-			"blameFrameValid":    {"!a.closing", "a.current() == f.owner", "f.owner.current() == f.page", "f.guard.Matches(a.liveOpenPageGuard(f.owner, f.page))", "f.document == resultProjectionToken(f.page)", "f.token == a.blameFrameToken(f.owner, f.page)"},
-			"consumeBlameReport": {"report.Scene != f.scene", "report.DocumentID != f.document", "!a.blameFrameValid(f)", "action.Token != original", "f.requests[action.Key]", "a.ExecuteUICommand"},
+			"blameFrameValid":    {"!a.closing", "a.current() == f.owner", "f.owner.current() == f.page", "f.guard.Matches(a.liveOpenPageGuard(f.owner, f.page))", "f.drawn.Document == resultProjectionToken(f.page)", "f.token == a.blameFrameToken(f.owner, f.page)"},
+			"consumeBlameReport": {"scene := f.drawn.Values.Scene", "report.Scene != scene", "report.DocumentID != f.drawn.Document", "!a.blameFrameValid(f)", "action.Scene != scene", "action.DocumentID != f.drawn.Document", "action.Token != original", "blame.Order(f.drawn, f.model, f.actions, action)", "a.runBlameAction(f, order, action.Source)"},
+			"runBlameAction":     {"args.Repository, args.Page = f.owner.repo.Identity(), f.page.id", "a.ExecuteUICommand"},
 			"loadBlame":          {"lifecycleOf(e) == nil", "p.captureBlameComponentPose()", "a.repositoryTaskResources", "a.beginBlameRead"},
-			"beginBlameRead":     {`operation := "load-blame"`, `operation = "restore-page"`, "a.publishBlameResult(plan, result)", "plan.resources = resources", "if !plan.start(a, parent, next.Location, operation,", "p.blame.Begin(next, plan.generation)", "p.blame.Drop(plan.generation)"},
-			"readBlame":          {"if next.Unverified", "Common: plan.common", "plan.repo.Blame(ctx, next.Revision, next.Path)"},
+			"beginBlameRead":     {`operation := "load-blame"`, `operation = "restore-page"`, "a.publishBlameResult(plan, result)", "plan.resources = resources", "if !plan.start(a, parent, next.Location, operation,", "p.blame = p.blame.WithRead(next, plan.generation)", "p.blame = p.blame.WithoutRead(plan.generation)", "blame.Read(ctx, plan.repo, plan.common, plan.next)"},
 			"showBlame":          {"p.captureBlameComponentPose()"},
 			"blameComponentPose": {"p.blameSource.owner != p", "p.blameSource.native.Read()", "report.Scene != p.blameSource.scene", "report.DocumentID != resultProjectionToken(p)", "report.ReadingVersion != p.blame.Version()", "viewstate.ValidCoordinate", "delivery := p.blame.Delivery().Version; delivery != 0 && report.DeliveryConsumed != delivery"},
 		}
@@ -116,7 +106,7 @@ func blameHostSource(r *Report, rel string, file *ast.File) {
 				issue("source or lifecycle guard missing " + fn.Name.Name)
 			}
 		}
-		if fn.Name.Name == "consumeBlameReport" || fn.Name.Name == "blameView" {
+		if fn.Name.Name == "consumeBlameReport" || fn.Name.Name == "runBlameAction" || fn.Name.Name == "blameView" {
 			ast.Inspect(fn.Body, func(n ast.Node) bool {
 				if call, ok := n.(*ast.CallExpr); ok {
 					name := callName(call.Fun)
@@ -130,6 +120,35 @@ func blameHostSource(r *Report, rel string, file *ast.File) {
 			})
 		}
 	}
+}
+
+const blameContentFile = "internal/feature/blame/content.go"
+
+// blameReaderSource keeps a saved page from being read out of a repository that
+// is not the one it was saved for, and the highlighter from more than tokens.
+func blameReaderSource(issue func(string), file *ast.File) {
+	read := false
+	for _, decl := range file.Decls {
+		fn, ok := decl.(*ast.FuncDecl)
+		if !ok || fn.Recv != nil || fn.Name.Name != "Read" {
+			continue
+		}
+		read = true
+		for _, guard := range []string{"if target.Unverified", "Common: common", "Location: target.Location", "repo.Blame(ctx, target.Revision, target.Path)"} {
+			if !strings.Contains(nodePublicationText(fn.Body), guard) {
+				issue("source or lifecycle guard missing Read")
+			}
+		}
+	}
+	if !read {
+		issue("source or lifecycle guard missing Read")
+	}
+	ast.Inspect(file, func(n ast.Node) bool {
+		if sel, ok := n.(*ast.SelectorExpr); ok && nodePublicationText(sel.X) == "editor" && sel.Sel.Name != "Token" && sel.Sel.Name != "LanguageFor" {
+			issue("content acquires native state")
+		}
+		return true
+	})
 }
 
 // The first statements must settle whether the result still belongs to the page.

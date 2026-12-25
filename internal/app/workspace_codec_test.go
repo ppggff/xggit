@@ -12,8 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"xggit/internal/bookmark"
-	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/feature/export"
 	"xggit/internal/gitread"
@@ -223,16 +221,8 @@ func TestUndoReceiptKeyKeepsPreBoundaryPayloadShape(t *testing.T) {
 	}
 	u := old.Sessions[0].Undo[0]
 	command := undoCommand{kind: u.Kind, pageID: u.PageID, worktree: u.Worktree, before: u.Before, after: u.After, bookmark: u.Bookmark, wasStarred: u.WasStarred, starIndex: u.StarIndex, closed: u.Closed, index: u.Index}
-	legacy := struct {
-		Kind, PageID, Worktree string
-		Before, After          filterState
-		Bookmark               bookmark.Bookmark
-		WasStarred             bool
-		StarIndex              int
-		Closed                 *savedPage
-		Index                  int
-	}{u.Kind, u.PageID, u.Worktree, u.Before, u.After, u.Bookmark, u.WasStarred, u.StarIndex, u.Closed, u.Index}
-	if undoPayloadKey(command) != cmdkernel.Key(legacy) {
+	// The key that receipts in saved workspaces already name.
+	if undoPayloadKey(command) != "d45f93cf0d4addd99070bad6aaab72a09ce86431df020a6a40898b43cd4518fd" {
 		t.Fatal("existing receipt association was invalidated")
 	}
 }

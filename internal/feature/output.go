@@ -35,6 +35,19 @@ type Export struct {
 	Location string
 }
 
+// Locate is a commit that a command shows in the history of its page. The
+// application finds it there, or puts it on a page of its own, and opens its
+// details.
+type Locate struct {
+	Commit string
+	Target cmdkernel.Target // what the command starts from, and the commit
+	// Live reports that the page still shows what the command starts from.
+	Live func() bool
+	// Effects and Install are what the command changes on that page first.
+	Effects []cmdkernel.Effect
+	Install func()
+}
+
 type ClipboardSummary struct {
 	Kind   string `json:"kind"`
 	Target string `json:"target,omitempty"`
@@ -78,6 +91,14 @@ func NewExport[H Host, A any](d Definition, prepare func(H, A) (Export, error)) 
 	return newCommand(d, func(h H, args A) (Prepared[H], error) {
 		v, err := prepare(h, args)
 		return Prepared[H]{Export: &v}, err
+	})
+}
+
+// NewLocate declares a command that shows a commit in the history.
+func NewLocate[H Host, A any](d Definition, prepare func(H, A) (Locate, error)) Command[H] {
+	return newCommand(d, func(h H, args A) (Prepared[H], error) {
+		v, err := prepare(h, args)
+		return Prepared[H]{Locate: &v}, err
 	})
 }
 

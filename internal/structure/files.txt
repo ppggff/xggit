@@ -13,13 +13,9 @@ automation.go cli split
 automation_context.go cli split
 auxiliary_commands.go app split
 avatars_host.go avatars mount
-blame_columns.go blame split
-blame_host.go blame split
-blame_open_execution.go blame split
-blame_projection.go blame split
-blame_reading.go blame split
-blame_result.go blame split
-blame_state.go blame split
+blame_host.go blame mount
+blame_pages.go blame coordination
+blame_read_result.go blame coordination
 browse_host.go browse mount
 browse_pages.go browse coordination
 catalog_actions.go catalog coordination

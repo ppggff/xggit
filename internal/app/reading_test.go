@@ -5,8 +5,7 @@ import (
 	"os"
 	"reflect"
 	"testing"
-	"xggit/internal/blameread"
-	"xggit/internal/blamestate"
+	"xggit/internal/feature/blame"
 	"xggit/internal/filelist"
 	"xggit/internal/preferences"
 	"xggit/internal/workspacenav"
@@ -181,7 +180,7 @@ func TestBlameNarrowHeaderAndMetadata(t *testing.T) {
 	p.currentPath = "src/very-long-directory/历史文件/a.go"
 	p.sourceRev = "1234567890abcdef"
 	lines := []gitread.BlameLine{{Line: 1, OID: "1234567890abcdef", Author: "Alice", Text: "package demo"}}
-	p.showBlame(blamestate.Target{Revision: p.sourceRev, Path: p.currentPath, Row: -1}, blamestate.Content{Lines: lines, Tokens: blameread.Tokens(p.currentPath, lines)})
+	p.showBlame(blame.Target{Revision: p.sourceRev, Path: p.currentPath, Row: -1}, blame.ContentOf(p.currentPath, lines))
 	s := &session{repo: p.repo, pages: workspacenav.Of(p)}
 	a.sessions = workspacenav.Of(s)
 	tt := ui.NewTester(func(c *ui.Context) { a.blameView(c, s, p) }, 450, 500)

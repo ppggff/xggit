@@ -30,6 +30,6 @@ func (a *App) prepareFilesColumns(p *page, args cmdexec.Args) (ui.TableLayout, e
 	if !readingPage(p) {
 		return ui.TableLayout{}, fmt.Errorf("当前页面不支持文件列布局")
 	}
-	layout, err := feature.ArrangeColumns("文件", filesColumns, tablecolumns.Columns(a.tabLayouts[p.kind].Files), args)
+	layout, err := feature.ArrangeColumns("文件", filesColumns, tablecolumns.Columns(a.tabLayouts[p.kind].Files), feature.ColumnsRequestOf(args))
 	return ui.TableLayout(layout), err
 }

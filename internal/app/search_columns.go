@@ -34,6 +34,6 @@ func (a *App) prepareSearchColumns(p *page, args cmdexec.Args) (ui.TableLayout, 
 	if p.kind != pagekind.Search {
 		return ui.TableLayout{}, fmt.Errorf("当前页面不支持搜索列布局")
 	}
-	layout, err := feature.ArrangeColumns("搜索", searchColumns, tablecolumns.Columns(a.tabLayouts[p.kind].Primary), args)
+	layout, err := feature.ArrangeColumns("搜索", searchColumns, tablecolumns.Columns(a.tabLayouts[p.kind].Primary), feature.ColumnsRequestOf(args))
 	return ui.TableLayout(layout), err
 }

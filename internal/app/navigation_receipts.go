@@ -28,7 +28,7 @@ func navigationOf(e *cmdexec.Execution) *navigationProjection {
 }
 
 func (a *App) prepareNavigationProjection(e *cmdexec.Execution) {
-	if !catalogClosureCommand(e.Result.CommandID) && selectionOf(e) == nil && locateOf(e) == nil && lifecycleOf(e) == nil && workspaceOf(e) == nil && tagOf(e) == nil && fileOf(e) == nil && !focusOf(e) {
+	if !catalogClosureCommand(e.Result.CommandID) && selectionOf(e) == nil && locateOf(e) == nil && lifecycleOf(e) == nil && workspaceOf(e) == nil && tagOf(e) == nil && fileOf(e) == nil && !focusOf(e) && !staysOnPage(e) {
 		return
 	}
 	n := &navigationProjection{owner: a.current(), recent: map[string]bool{}}

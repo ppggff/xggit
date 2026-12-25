@@ -238,7 +238,7 @@ func (a *App) applyPageCreation(v *readLifecycleIntent) error {
 				if strings.TrimSpace(name+email) == "" {
 					return fmt.Errorf("请输入搜索内容")
 				}
-				args.Name, args.Query = name, cmdexec.Text(identityQuery(name, email))
+				args.Name, args.Query = name, cmdexec.Text(searchterm.Identity(name, email))
 				a.applyIdentitySearch(s, p, args)
 				return nil
 			})

@@ -27,7 +27,7 @@ import (
 type historyLocationIntent struct {
 	latest, refreshScope                bool
 	activate                            bool
-	line                                *blameOrigin // The Blame line that asked, when one did.
+	from                                *feature.Locate // What a feature asked for, when one did.
 	origin                              *page
 	focus                               navigationFocus
 	target, reference, refKind, sideKey string
@@ -53,7 +53,7 @@ func (a *App) liveLocationOrigin(v *historyLocationIntent) cmdkernel.Guard {
 	if !v.originGuard.Matches(live) || v.source.repo.Location() != v.history.repo.Location() {
 		return cmdkernel.Guard{}
 	}
-	if v.line != nil && !v.line.shownBy(v.source) {
+	if v.from != nil && !v.from.Live() {
 		return cmdkernel.Guard{}
 	}
 	return live
@@ -65,11 +65,11 @@ func (a *App) newHistoryLocationExecution(result cmdexec.Result, v *historyLocat
 		return nil, err
 	}
 	target := cmdkernel.Target{Owner: v.originGuard.Owner, Reference: v.reference}
-	if v.line != nil {
-		target.Path, target.Revision, target.Line = v.line.path, v.line.revision, v.line.line
-	}
 	if v.oid != "" {
 		target.ObjectIDs = []string{v.oid}
+	}
+	if v.from != nil {
+		target = v.from.Target
 	}
 	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: target, Guard: v.originGuard, Binding: binding})
 	if err != nil {
@@ -95,6 +95,7 @@ func (a *App) newHistoryLocationExecution(result cmdexec.Result, v *historyLocat
 		v.origin = nil
 		v.history = nil
 		v.searchInputs = nil
+		v.from = nil
 		if selectionOf(e) != nil {
 			selectionOf(e).owner = nil
 			selectionOf(e).page = nil
@@ -117,8 +118,11 @@ func (a *App) withLocationBinding(e *cmdexec.Execution, fn func()) {
 func (a *App) applyHistoryLocation(e *cmdexec.Execution) error {
 	v := locateOf(e)
 	s, p := v.owner, v.history
-	if v.line != nil {
-		if err := a.selectBlameOrigin(e, v); err != nil {
+	if v.from != nil {
+		if err := e.Kernel.Commit(a.liveLocationOrigin(v), v.from.Effects, func() cmdkernel.StateToken {
+			v.from.Install()
+			return a.uiStateToken()
+		}); err != nil {
 			return err
 		}
 	} else if v.sideKey != "" || v.searchInputs != nil {
@@ -156,7 +160,7 @@ func (a *App) applyHistoryLocation(e *cmdexec.Execution) error {
 		v.focus = a.navigationFocus()
 		a.cancelKeyboardTransfer()
 	}
-	if v.line == nil && v.activate {
+	if v.from == nil && v.activate {
 		a.navPending = nil
 	}
 	for _, old := range a.commands.executions {

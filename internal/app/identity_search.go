@@ -4,6 +4,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
+	"xggit/internal/searchterm"
 )
 
 func prepareIdentitySearch(s *session, source *page, co gitread.Commit, kind string, newTab bool) *page {
@@ -29,7 +30,7 @@ func prepareIdentitySearch(s *session, source *page, co gitread.Commit, kind str
 		}
 		p.follow = p.query.Follow
 	}
-	showIdentitySearch(p, kind, identityQuery(name, email))
+	showIdentitySearch(p, kind, searchterm.Identity(name, email))
 	return p
 }
 

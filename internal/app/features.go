@@ -6,6 +6,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature/about"
 	"xggit/internal/feature/activity"
+	"xggit/internal/feature/blame"
 	"xggit/internal/feature/browse"
 	"xggit/internal/feature/catalog"
 	"xggit/internal/feature/connections"
@@ -35,6 +36,7 @@ func registeredFeatures() []registeredFeature {
 		bindFeature(browse.Feature(), func(t availabilityContext) browse.Host { return t.browseHost() }),
 		bindFeature(catalog.Feature(), func(t availabilityContext) catalog.Host { return t.catalogHost() }),
 		bindFeature(connections.Feature(), func(t availabilityContext) connections.Host { return t.connectionsHost() }),
+		bindFeature(blame.Feature(), func(t availabilityContext) blame.Host { return t.blameHost() }),
 		bindFeature(export.Feature(), func(t availabilityContext) export.Host { return t.exportHost() }),
 		bindFeature(keyboard.Feature(), func(t availabilityContext) keyboard.Host { return t.keyboardHost() }),
 		bindFeature(operations.Feature(), func(t availabilityContext) operations.Host { return t.operationsHost() }),

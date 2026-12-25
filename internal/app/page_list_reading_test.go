@@ -29,7 +29,7 @@ func TestPageTopCommandPreservesSelectedTargetsAndStoresReadingPosition(t *testi
 			s.pages.Append(q)
 			q.currentPath = "other.txt"
 			q.restoreSearchPosition(beyond)
-			q.blame.MoveTo(beyond)
+			q.blame = q.blame.MovedTo(beyond)
 			q.restoreFilesPosition(beyond, "other.txt")
 			q.tag = q.tag.WithReading(pageview.Reading{X: 8, Y: 90})
 			if q.todo != nil {

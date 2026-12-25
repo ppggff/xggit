@@ -1,0 +1,111 @@
+// Package blame shows, on a page of its own, which commit each line of a file
+// comes from.
+package blame
+
+import (
+	"context"
+
+	"xggit/internal/blameview"
+	"xggit/internal/gitread"
+	"xggit/internal/historyread"
+
+	"github.com/egoist/mygo/ui/editor"
+)
+
+// Content is what was read of a file. It never changes. The zero value has no
+// lines.
+type Content struct {
+	lines    []gitread.BlameLine
+	document blameview.Document
+}
+
+// ContentOf prepares the lines for display, which takes long enough to belong to
+// the read.
+func ContentOf(path string, lines []gitread.BlameLine) Content {
+	colors := tokens(path, lines)
+	rows := make([]blameview.Row, len(lines))
+	for i, line := range lines {
+		rows[i] = blameview.Row{Line: line.Line, OID: line.OID, Author: line.Author, Email: line.Email, Committer: line.Committer, CommitterEmail: line.CommitterEmail, Text: line.Text, Navigable: Navigable(line.OID), AuthorMenu: personKey(line.OID, "author"), CommitterMenu: personKey(line.OID, "committer")}
+		if i < len(colors) {
+			rows[i].Tokens = colors[i]
+		}
+	}
+	return Content{lines: lines, document: blameview.NewDocument(blameview.DocumentValues{}, rows)}
+}
+
+// Read reads the target. A saved one first has to be found again: its location
+// must still belong to the repository common, and the answer is what was opened
+// there.
+func Read(ctx context.Context, repo *gitread.Repo, common string, target Target) (*gitread.Repo, Content, error) {
+	var lines []gitread.BlameLine
+	var err error
+	if target.Unverified {
+		var restored historyread.RestoreResult
+		restored, err = historyread.Restore(ctx, historyread.RestoreRequest{Location: target.Location, Common: common, Kind: "blame", Revision: target.Revision, Path: target.Path})
+		repo, lines = restored.Repo, restored.Blame
+	} else {
+		lines, err = repo.Blame(ctx, target.Revision, target.Path)
+	}
+	if err != nil {
+		return repo, Content{}, err
+	}
+	return repo, ContentOf(target.Path, lines), nil
+}
+
+// Lines returns the lines, which callers must not change.
+func (c Content) Lines() []gitread.BlameLine { return c.lines }
+
+func (c Content) rowOf(v Target) int {
+	if v.Line > 0 {
+		for i, line := range c.lines {
+			if line.Line == v.Line {
+				return i
+			}
+		}
+		return -1
+	}
+	if v.Row >= 0 && v.Row < len(c.lines) {
+		return v.Row
+	}
+	return -1
+}
+
+// tokens colors the lines in the order of the file, because a comment may go on
+// over several of them. A large file stays plain.
+func tokens(path string, lines []gitread.BlameLine) [][]editor.Token {
+	lang := editor.LanguageFor(path)
+	if lang == nil || lang.Tokenizer == nil {
+		return nil
+	}
+	total := 0
+	for _, line := range lines {
+		total += len(line.Text)
+		if total > 2<<20 || len(line.Text) > 64<<10 {
+			return nil
+		}
+	}
+	out := make([][]editor.Token, len(lines))
+	state := uint64(0)
+	for i, line := range lines {
+		out[i], state = lang.Tokenizer.Tokenize(line.Text, state, nil)
+	}
+	return out
+}
+
+// personKey names the menu of a line's author or committer.
+func personKey(oid, role string) string { return oid + ":" + role }
+
+// Navigable reports a commit that can be opened, unlike uncommitted lines.
+func Navigable(oid string) bool {
+	if len(oid) != 40 && len(oid) != 64 {
+		return false
+	}
+	nonzero := false
+	for _, r := range oid {
+		if !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f' || r >= 'A' && r <= 'F') {
+			return false
+		}
+		nonzero = nonzero || r != '0'
+	}
+	return nonzero
+}

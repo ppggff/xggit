@@ -15,7 +15,7 @@ func TestPageReadsShareOneStartCheckAndPublication(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const tag, blame, context, body, shared = "internal/app/tag_read_result.go", "internal/app/blame_result.go", "internal/app/search_context_result.go", "internal/app/filebody_result.go", pageReadFile
+	const tag, blame, context, body, shared = "internal/app/tag_read_result.go", "internal/app/blame_read_result.go", "internal/app/search_context_result.go", "internal/app/filebody_result.go", pageReadFile
 	for _, tc := range []struct{ file, old, new, want string }{
 		{shared, "", "", ""},
 		{shared, "a.taskBinding == r.resources.binding", "true", "guard missing current: a.taskBinding == r.resources.binding"},

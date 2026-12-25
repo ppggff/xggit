@@ -74,6 +74,8 @@ const (
 // Needs is there; the host it passes answers for that page. A menu or the form
 // of a command always asks. A run asks when the Admission of the command judges
 // the foreground; otherwise its preparation decides about the target it names.
+// Several features may state a rule for AvailableResult, and each then answers
+// for its own commands. Every other ID has one rule.
 type Rule[H Host] struct {
 	ID          AvailabilityID
 	Unavailable func(H, Question) string // the reason, or ""
@@ -143,11 +145,12 @@ type Command[H Host] struct {
 }
 
 // Prepared is one of: work that the feature carries out, or something that the
-// application copies or writes to a file for it.
+// application copies, writes to a file or finds in the history for it.
 type Prepared[H Host] struct {
 	Intent Intent[H]
 	Copy   *Copy
 	Export *Export
+	Locate *Locate
 }
 
 // NewCommand declares a command that takes an A.

@@ -90,7 +90,7 @@ func readLifecycleCommand(id string) bool {
 		return true
 	}
 	switch id {
-	case "repo.open", "repo.ssh.open", "catalog.activate", "page.refresh", "page.query.retry", "navigation.recent.open", "navigation.files.activate", "navigation.files.load", "worktree.activate", "history.main", "navigation.back", "navigation.forward", "history.order", "history.condition.remove", "comparison.configure", "comparison.swap", "comparison.inspect", "history.load", "history.filter.add", "history.filters.clear", "search.select", "search.navigate", "history.scope", "detail.mode", "file.side", "blame.select", "blame.move", "file.history.configure", "file.load":
+	case "repo.open", "repo.ssh.open", "catalog.activate", "page.refresh", "page.query.retry", "navigation.recent.open", "navigation.files.activate", "navigation.files.load", "worktree.activate", "history.main", "navigation.back", "navigation.forward", "history.order", "history.condition.remove", "comparison.configure", "comparison.swap", "comparison.inspect", "history.load", "history.filter.add", "history.filters.clear", "search.select", "search.navigate", "history.scope", "detail.mode", "file.side", "file.history.configure", "file.load":
 		return true
 	}
 	return false
@@ -228,7 +228,7 @@ func (a *App) resolveReadLifecycle(id string, args cmdexec.Args) (*readLifecycle
 		if err != nil {
 			return nil, err
 		}
-		v.result, err = prepareResultSelection(id, args, s, p)
+		v.result, err = prepareResultSelection(id, args, p)
 		if err != nil {
 			return nil, err
 		}
@@ -350,7 +350,7 @@ func (a *App) newReadLifecycleExecution(result cmdexec.Result, v *readLifecycleI
 	}
 	if v.result != nil {
 		value := v.result.after
-		resultSelectionFact.Set(&target, &value)
+		feature.SelectionFact.Set(&target, &value)
 	}
 	if v.referenceScope != nil {
 		target.Reference = v.referenceScope.target

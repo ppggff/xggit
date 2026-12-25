@@ -21,7 +21,7 @@ var pageReads = map[string]struct {
 }{
 	tagReadFile: {"prepareTagRead", "beginTagRead", "tagReadCurrent", "publishTagResult", "", "tagContent",
 		[]string{"readtarget.SameRepository(p.repo, plan.repo)", "p.kind == pagekind.Tag", "p.shownTag() == plan.target"}},
-	"internal/app/blame_result.go": {"beginBlameRead", "beginBlameRead", "blameReadCurrent", "publishBlameResult", "showBlame", "",
+	"internal/app/blame_read_result.go": {"beginBlameRead", "beginBlameRead", "blameReadCurrent", "publishBlameResult", "showBlame", "",
 		[]string{"(plan.execution != nil || plan.next.Unverified)", "p.kind == pagekind.Blame", "readtarget.SameRepository(p.repo, plan.repo)", "p.sourceRev == plan.next.Revision", "p.currentPath == plan.next.Path"}},
 	"internal/app/search_read_result.go": {"prepareSearchRead", "beginSearchRead", "searchReadCurrent", "publishSearchResult", "installSearchResult", "",
 		[]string{"p.primary.owns(plan.generation)", "readtarget.SameRepository(p.repo, plan.repo)", "p.kind == pagekind.Search", "p.sourceRev == plan.query.Revision"}},

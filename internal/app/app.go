@@ -14,7 +14,6 @@ import (
 	"xggit/assets"
 	"xggit/internal/activityui"
 	"xggit/internal/avatar"
-	"xggit/internal/blamestate"
 	"xggit/internal/blameui"
 	"xggit/internal/bookmark"
 	"xggit/internal/buildinfo"
@@ -31,6 +30,7 @@ import (
 	"xggit/internal/feature/about"
 	"xggit/internal/feature/activity"
 	"xggit/internal/feature/avatars"
+	"xggit/internal/feature/blame"
 	"xggit/internal/feature/browse"
 	"xggit/internal/feature/catalog"
 	"xggit/internal/feature/connections"
@@ -374,7 +374,7 @@ type page struct {
 	toc                            *markdownTOC
 	diagramModes                   map[string]string
 	message                        string
-	blame                          blamestate.State
+	blame                          blame.State
 	blameSource                    pageSource[blameui.Source]
 	resultIdentity                 resultProjectionIdentity
 	searchDocument                 searchview.Document
@@ -403,7 +403,7 @@ func newPage(r *gitread.Repo, title string, kind pagekind.Kind) *page {
 	p := &page{
 		pageState:       pageState{id: operation.Token(), repo: r, title: title, kind: kind, onlyFile: true},
 		commandInstance: historyCommandIdentity.Add(1), zoom: 1, matchRow: -1,
-		blame:          blamestate.New(),
+		blame:          blame.New(),
 		pageQueryState: pageQueryState{draft: historyread.NewDraft()}, historyPageState: historyPageState{row: -1},
 	}
 	if h := p.historyState(); h != nil {

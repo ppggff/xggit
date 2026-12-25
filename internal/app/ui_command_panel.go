@@ -228,13 +228,13 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 		p.values["target"] = "history-search"
 	}
 	p.values["direction"] = "all"
-	if id == "blame.move" || id == "search.navigate" {
+	if id == "search.navigate" {
 		p.values["direction"] = "next"
 	}
 	if s := a.current(); s != nil && s.current() != nil {
 		page := s.current()
-		if line, ok := page.blame.Selected(); ok && strings.HasPrefix(id, "blame.") {
-			p.values["line"] = strconv.Itoa(line.Line)
+		if strings.HasPrefix(id, "blame.") {
+			maps.Copy(p.values, page.blame.FormValues(id))
 		}
 		if strings.HasPrefix(id, "search.") && page.kind == pagekind.Search && page.matchRow >= 0 && page.matchRow < len(page.matches) {
 			p.values["path"] = page.matches[page.matchRow].Path

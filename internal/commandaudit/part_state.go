@@ -11,14 +11,6 @@ import (
 // everything it may use from other packages.
 var partStates = map[string]map[string][]string{
 	"internal/readwait/": {},
-	"internal/blamestate/": {
-		"math":                             {"IsInf"},
-		"github.com/egoist/mygo/ui/editor": {"Token"},
-		"xggit/internal/blameview":         {"Document", "DocumentValues", "NewDocument", "Row", "Delivery"},
-		"xggit/internal/gitread":           {"BlameLine"},
-		"xggit/internal/readwait":          {"Wait", "Phase"},
-		"xggit/internal/stdwidgets":        {"ListPosition"},
-	},
 	"internal/historyread/draft.go": {
 		"strconv":                {"Atoi"},
 		"xggit/internal/gitread": {"HistoryFilter", "HistoryTerm", "Query"},

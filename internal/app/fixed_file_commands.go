@@ -4,18 +4,16 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
-	"xggit/internal/blameread"
-	"xggit/internal/blamestate"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/blame"
 	"xggit/internal/feature/versions"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/editor"
 )
 
 type fixedFileNavigationIntent struct {
@@ -177,9 +175,9 @@ func (a *App) applyFixedFileNavigation(e *cmdexec.Execution) error {
 		if err != nil {
 			return nil, err
 		}
-		var tokens [][]editor.Token
+		var lines blame.Content
 		if request.Kind == "blame" {
-			tokens = blameread.Tokens(request.Path, prepared.Lines)
+			lines = blame.ContentOf(request.Path, prepared.Lines)
 		}
 		return func() {
 			if !a.fixedFileFence(v) {
@@ -205,7 +203,7 @@ func (a *App) applyFixedFileNavigation(e *cmdexec.Execution) error {
 			p.pageState = p.withRevision(request.Revision).withPath(request.Path)
 			p.query = prepared.Query
 			if request.Kind == "blame" {
-				p.showBlame(blamestate.Target{Location: prepared.Repo.Location(), Revision: request.Revision, Path: request.Path, Row: -1}, blamestate.Content{Lines: prepared.Lines, Tokens: tokens})
+				p.showBlame(blame.Target{Location: prepared.Repo.Location(), Revision: request.Revision, Path: request.Path, Row: -1}, lines)
 			}
 			p.commits, p.historyIndex, p.graph, p.more, p.canFold = prepared.Commits, prepared.Index, prepared.Layout, prepared.More, prepared.CanFold
 			if len(p.commits) > 0 {

@@ -16,7 +16,7 @@ func TestArrangeColumnsNeedsTheLayoutThatWasSeen(t *testing.T) {
 	if seen.Version != 1 || !reflect.DeepEqual(seen.Order, current.Order) || !reflect.DeepEqual(seen.Widths, []cmdexec.ColumnWidth{{ID: "size", Width: "40.5"}}) {
 		t.Fatalf("%+v", seen)
 	}
-	args := cmdexec.Args{ProjectionToken: seen.Token, ColumnOrder: []string{"name", "size"}}
+	args := ColumnsRequest{ProjectionToken: seen.Token, ColumnOrder: []string{"name", "size"}}
 	got, err := ArrangeColumns("文件", sampleTable, current, args)
 	if err != nil || !reflect.DeepEqual(got, tablecolumns.Columns{Order: args.ColumnOrder, Widths: current.Widths}) {
 		t.Fatal(got, err)
@@ -24,7 +24,7 @@ func TestArrangeColumnsNeedsTheLayoutThatWasSeen(t *testing.T) {
 	if _, err = ArrangeColumns("文件", sampleTable, got, args); err == nil || err.Error() != "文件列布局已变化" {
 		t.Error(err)
 	}
-	args = cmdexec.Args{ColumnWidths: []cmdexec.ColumnWidth{{ID: "name", Width: "90"}}}
+	args = ColumnsRequest{ColumnWidths: []cmdexec.ColumnWidth{{ID: "name", Width: "90"}}}
 	if got, err = ArrangeColumns("文件", sampleTable, current, args); err != nil || !reflect.DeepEqual(got, tablecolumns.Columns{Order: current.Order, Widths: map[string]float32{"name": 90}}) {
 		t.Error(got, err)
 	}
@@ -32,10 +32,10 @@ func TestArrangeColumnsNeedsTheLayoutThatWasSeen(t *testing.T) {
 	if _, err = ArrangeColumns("文件", sampleTable, current, args); err == nil {
 		t.Error("an unknown column was accepted")
 	}
-	if got, err = ArrangeColumns("文件", sampleTable, current, cmdexec.Args{Reset: cmdexec.Bool(true)}); err != nil || got.Order != nil || got.Widths != nil {
+	if got, err = ArrangeColumns("文件", sampleTable, current, ColumnsRequest{Reset: true}); err != nil || got.Order != nil || got.Widths != nil {
 		t.Error(got, err)
 	}
-	if _, err = ArrangeColumns("文件", sampleTable, current, cmdexec.Args{Reset: cmdexec.Bool(false)}); err == nil {
+	if _, err = ArrangeColumns("文件", sampleTable, current, ColumnsRequest{Reset: false}); err == nil {
 		t.Error("a command that asks for nothing was accepted")
 	}
 }
@@ -43,7 +43,7 @@ func TestArrangeColumnsNeedsTheLayoutThatWasSeen(t *testing.T) {
 func TestColumnArgumentsRoundTrip(t *testing.T) {
 	layout := tablecolumns.Layout{Order: []string{"size", "name"}, Widths: []tablecolumns.Width{{ID: "name", Width: 12.25}}}
 	args := ColumnArguments(layout)
-	got, err := ArrangeColumns("文件", sampleTable, tablecolumns.Columns{}, args)
+	got, err := ArrangeColumns("文件", sampleTable, tablecolumns.Columns{}, ColumnsRequestOf(args))
 	if args.Reset != nil || err != nil || !reflect.DeepEqual(tablecolumns.Of(got), layout) {
 		t.Error(args, got, err)
 	}
@@ -55,6 +55,10 @@ func TestColumnArgumentsRoundTrip(t *testing.T) {
 	}
 	if args = ColumnArguments(tablecolumns.Layout{}); args.Reset == nil || !*args.Reset || args.ColumnOrder != nil || args.ColumnWidths != nil {
 		t.Error("an empty layout is the default one", args)
+	}
+	args.ProjectionToken, args.Repository, args.Page = "seen", "/repo", "page"
+	if got := ColumnsRequestOf(args); !reflect.DeepEqual(got, ColumnsRequest{Reset: true, ProjectionToken: "seen", Repository: "/repo", Page: "page"}) {
+		t.Error("the request lost an argument", got)
 	}
 }
 

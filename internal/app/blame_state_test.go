@@ -6,17 +6,19 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
-	"xggit/internal/blamestate"
 	"xggit/internal/blameview"
 	"xggit/internal/cmdexec"
+	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/blame"
 	"xggit/internal/gitread"
 	"xggit/internal/readwait"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func showBlameLines(p *page, lines []gitread.BlameLine) {
-	p.showBlame(blamestate.Target{Revision: p.sourceRev, Path: p.currentPath, Row: p.blame.Row()}, blamestate.Content{Lines: lines})
+	p.showBlame(blame.Target{Revision: p.sourceRev, Path: p.currentPath, Row: p.blame.Row()}, blame.ContentOf("", lines))
 }
 
 func shownBlame(p *page) blameview.Document {
@@ -26,7 +28,7 @@ func shownBlame(p *page) blameview.Document {
 // showWaitingBlame installs lines the way a finished read does.
 func showWaitingBlame(p *page, lines []gitread.BlameLine) {
 	next, _ := p.blame.Restoring()
-	p.showBlame(next, blamestate.Content{Lines: lines})
+	p.showBlame(next, blame.ContentOf("", lines))
 }
 
 // blameReadStarts are the ways a Blame page comes to wait for a result. Each
@@ -187,10 +189,10 @@ func renameWaitingBlame(p *page, path string) {
 	next, _ := p.blame.Restoring()
 	stopped := p.blame.Phase() == readwait.Stopped
 	p.currentPath, next.Path = path, path
-	p.blame.Park(next)
+	p.blame = p.blame.Awaiting(next)
 	if stopped {
-		p.blame.Begin(next, p.primaryJob.Seq)
-		p.blame.Drop(p.primaryJob.Seq)
+		p.blame = p.blame.WithRead(next, p.primaryJob.Seq)
+		p.blame = p.blame.WithoutRead(p.primaryJob.Seq)
 	}
 }
 
@@ -264,17 +266,18 @@ func TestBlameRestoreRejectsAnotherRepository(t *testing.T) {
 	next, _ := p.blame.Restoring()
 	resources := taskResources{binding: gitread.NewBinding(gitread.Executor{})}
 	p.primaryJob.Seq++
-	p.blame.Begin(next, p.primaryJob.Seq)
+	p.blame = p.blame.WithRead(next, p.primaryJob.Seq)
 	plan := &blameRead{pageRead: a.newPageRead(a.current(), p, &p.primaryJob, nil), common: a.current().repo.Identity(), next: next}
 	plan.resources, plan.generation = resources, p.primaryJob.Seq
 	a.taskBinding = resources.binding
 	defer func() { a.taskBinding = nil }()
 	other := gitread.Placeholder(p.repo.Location() + "-other")
-	if a.publishBlameResult(plan, blameReadResult{repo: other, content: blamestate.Content{Lines: source.blame.Lines()}}) || p.blame.Shown() || p.repo == other || p.blame.Phase() != readwait.Stopped || p.primaryJob.Err == "" {
+	if a.publishBlameResult(plan, blameReadResult{repo: other, content: blame.ContentOf("", source.blame.Lines())}) || p.blame.Shown() || p.repo == other || p.blame.Phase() != readwait.Stopped || p.primaryJob.Err == "" {
 		t.Fatal("installed content of another repository", p.blame.Phase(), p.primaryJob.Err)
 	}
-	p.blame.Begin(next, p.primaryJob.Seq)
-	if !a.publishBlameResult(plan, blameReadResult{repo: source.repo, content: blamestate.Content{Lines: source.blame.Lines()}}) || !p.blame.Shown() {
+	p.blame = p.blame.WithRead(next, p.primaryJob.Seq)
+	opened := *source.repo
+	if !a.publishBlameResult(plan, blameReadResult{repo: &opened, content: blame.ContentOf("", source.blame.Lines())}) || !p.blame.Shown() || p.repo != &opened {
 		t.Fatal("matching repository rejected")
 	}
 }
@@ -370,5 +373,77 @@ func TestBlameHeaderNamesTheFileBeforeItIsShown(t *testing.T) {
 				p.primaryJob.Stop()
 			}
 		})
+	}
+}
+
+func TestBlameIsNotReadWithoutACommandToAnswerFor(t *testing.T) {
+	a, p, _ := blameFixture(t)
+	seq := p.primaryJob.Seq
+	if a.loadBlame(p); a.error == "" || p.primaryJob.Seq != seq || p.blame.Phase() == readwait.Reading {
+		t.Error("read without an execution", a.error)
+	}
+	a.error = ""
+	k, err := cmdkernel.New(t.Context(), cmdkernel.Start{ExecutionID: "one", CommandID: "ui.state"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := cmdexec.New(cmdexec.Result{RequestID: "one", CommandID: "ui.state"}, k, nil)
+	a.commands.active = e
+	defer func() { a.commands.active = nil }()
+	if a.loadBlame(p); a.error == "" || p.primaryJob.Seq != seq || e.Result.Error == nil || e.Result.Error.Code != "missing_blame_contract" {
+		t.Error("read for another command", a.error, e.Result.Error)
+	}
+}
+
+func TestBlameReadReportsWhatItInstalled(t *testing.T) {
+	a, source, _ := blameFixture(t)
+	q := fileSelectionQueue(a)
+	r := a.ExecuteUICommand(a.pageCommandRequest("page.refresh", "{}"))
+	done := waitReadLifecycle(t, a, q, r)
+	if n := len(done.Tasks); n == 0 || done.Tasks[n-1].Kind != "load-blame" {
+		t.Error("the task of a refresh", done.Tasks)
+	}
+	bodies := 0
+	for _, receipt := range done.Receipts {
+		for _, effect := range receipt.Effects {
+			if body := bodyFact.In(effect.After); body != nil && body.Kind == "blame" {
+				bodies++
+				if body.Count != len(source.blame.Lines()) || body.Count == 0 || body.Path != source.currentPath {
+					t.Error(*body)
+				}
+			}
+		}
+	}
+	if bodies != 1 {
+		t.Error("bodies reported", bodies)
+	}
+	dest := waitingBlameCopy(a, source)
+	if r = a.ExecuteUICommand(a.pageCommandRequest("page.refresh", "{}")); len(r.Tasks) == 0 || r.Tasks[0].Kind != "restore-page" {
+		t.Error("the task of a restored page", r.Tasks)
+	}
+	waitReadLifecycle(t, a, q, r)
+	if !dest.blame.Shown() {
+		t.Error("not restored")
+	}
+}
+
+func TestOnlyCommandsOfAFeatureThatReadThePageStayOnIt(t *testing.T) {
+	for id, want := range map[string][2]bool{
+		"blame.select":   {true, true},
+		"blame.move":     {true, true},
+		"blame.columns":  {true, true},
+		"blame.open":     {false, false},
+		"history.select": {false, false},
+		"file.blame":     {false, false},
+		"favorite.set":   {true, false},
+		"unknown":        {false, false},
+	} {
+		e := &cmdexec.Execution{Result: cmdexec.Result{CommandID: id}}
+		if id == "blame.open" {
+			e.Attach(&historyLocationIntent{})
+		}
+		if got := [2]bool{staysInRepository(e), staysOnPage(e)}; got != want {
+			t.Error(id, got)
+		}
 	}
 }

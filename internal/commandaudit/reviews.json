@@ -593,18 +593,18 @@
     },
     "internal/app/read_lifecycle.go:readLifecycleCommand": {
       "kind": "execution",
-      "digest": "9086c083197d78022e0e5756abab9282e78375ea0dbe8a14dac7ca21dfaace39",
-      "reason": "comparison.inspect 登记为正式阅读命令，使用既有异步查看和发布合同。"
+      "digest": "d306e95f81359332c1260fb759d544b95359330c7ac53db84a727bc7abac2380",
+      "reason": "comparison.inspect 登记为正式阅读命令，使用既有异步查看和发布合同。 blame.select and blame.move left the list because their feature prepares them."
     },
     "internal/app/reading_presentation.go:readingPresentationCommand": {
       "kind": "execution",
-      "digest": "4b7abb1599406678244a3f78a8f06648f7ccaacf35918023af27f61055f1ed67",
-      "reason": "补全控制纳入阅读呈现命令集合，复用原页准入与回执。 ui.focus is no longer one of these commands."
+      "digest": "c084b7ff9c075c7efac8c7469acd79cfe0a0cebfccc23817ee0fed0be65c963f",
+      "reason": "补全控制纳入阅读呈现命令集合，复用原页准入与回执。 ui.focus is no longer one of these commands. blame.columns left the list because its feature prepares it."
     },
     "internal/app/result_selection.go:resultSelectionCommand": {
-      "digest": "f2f7adaa9dce768afc01ac6b38a60eb6726633f34fe6a6c82d1b8223187ff3a1",
+      "digest": "66f586ab1d869b207e88571b17b3cae70204a0e67d52a048a124189989b51278",
       "kind": "execution",
-      "reason": "Reviewed command dispatcher/predicate/entry adapter; route classification and compatibility limitations are listed in command-boundary-audit-2026-11-07.md."
+      "reason": "Reviewed command dispatcher/predicate/entry adapter; route classification and compatibility limitations are listed in command-boundary-audit-2026-11-07.md. The two Blame commands left the list."
     },
     "internal/app/ui_command_execution.go:*App.executeUICommand": {
       "digest": "f9bc2bf0cacaa38cc7766256680b675db126be4a29b49eb74e9e7d2109c52d8e",
@@ -737,14 +737,14 @@
       "reason": "按原顺序枚举当前页可见文本侧及诊断、定义和结果。先跳过不可读候选，所有返回项仍逐个通过 readerMount 的完整身份校验，不提交操作。 Asks the logs whether a text has been drawn."
     },
     "internal/app/reading_presentation.go:*App.applyReadingPresentation": {
-      "digest": "35f0f173985fc21356acbc4a492953ad46fd1963838af4ac2940885fc900b322",
+      "digest": "6859dd6e9dee25833724d6e12fd1d5c6548a5b9233c9649d8d870fd6a4f3cdbf",
       "kind": "execution",
-      "reason": "H19：search.columns实际应用后saveReadingColumns；保存失败保留已应用前缀，完全同值重试仍真实保存。 沿原正式命令验证和发布，列与共享分隔比例通过工作区写入；同值重试可补做保存。 完整提交详情高度与其他共享分栏使用同一实际工作区保存路径，保留单一命令和同值重试。 按原发布点安装整类默认布局，保存工作区，同值重试可完成持久化。 2026-12-23：清空引用输入时撤销它发起的定位，类型改从 draft 判断，归属核对不变。 2026-12-24：旧执行的定位目标改用 locateOf 读取，取消条件不变。 2026-12-24：呈现设置事实改为按登记的种类读写，内容、条件和先后不变。 The branch of ui.focus moved to the keyboard package; the other branches are unchanged."
+      "reason": "H19：search.columns实际应用后saveReadingColumns；保存失败保留已应用前缀，完全同值重试仍真实保存。 沿原正式命令验证和发布，列与共享分隔比例通过工作区写入；同值重试可补做保存。 完整提交详情高度与其他共享分栏使用同一实际工作区保存路径，保留单一命令和同值重试。 按原发布点安装整类默认布局，保存工作区，同值重试可完成持久化。 2026-12-23：清空引用输入时撤销它发起的定位，类型改从 draft 判断，归属核对不变。 2026-12-24：旧执行的定位目标改用 locateOf 读取，取消条件不变。 2026-12-24：呈现设置事实改为按登记的种类读写，内容、条件和先后不变。 The branch of ui.focus moved to the keyboard package; the other branches are unchanged. blame.columns left the two lists of commands that save columns. The other tables are saved as before."
     },
     "internal/app/reading_presentation.go:*App.readingPresentationPlan": {
       "kind": "execution",
-      "digest": "2a6df25b97a345ce79c5a083139de7c7d3d944a9b23642ca9980e8e7138ea307",
-      "reason": "从正式阅读分派转到补全暂停、继续、隐藏及重试计划，页面校验和安装由原发布者完成。定位计划接收准入时的前台选择代次，迟到的跳转不得改写退出过的页面。定位与补全计划自行校验恢复阶段，沿用正式命令的读取中错误。 2026-12-23：页面级阅读设置在等待恢复时仍拒绝，只改查询写法。 2026-12-23：页面级阅读设置的等待恢复判断合并为一个查询；搜索结果仍只在存档尚未开始读取时拒绝。 2026-12-23：搜索结果面板在存档重建完成前仍拒绝，改从首层槽位读取。 2026-12-24：呈现设置事实的类型移回应用包，计算不变。 列布局回执仍写入相同的类型文字，回到顶部的取值与移动由类型表给出，条件不变。 The chosen view replaces the page state in the same publication, after the reading version moved. The choices for the context, the markers and separate wrapping come from the preferences package, with the same values and defaults. The function decides nothing else than before. The bound on a reported coordinate is the shared one in viewstate, unchanged. The file is read by filecontent, which knows no page; this function still compares repository, binding, revision and path before it installs the result. The outline that filecontent parsed is embedded in the page's own state, which keeps the filter and the pending target. The four tables share one rule for column order and widths; the owner check, the layout token and the command are the same."
+      "digest": "c0a45af0a91809da39a513b33ee355f60cdd0d0350fe410aee4a51e63b4b7df8",
+      "reason": "从正式阅读分派转到补全暂停、继续、隐藏及重试计划，页面校验和安装由原发布者完成。定位计划接收准入时的前台选择代次，迟到的跳转不得改写退出过的页面。定位与补全计划自行校验恢复阶段，沿用正式命令的读取中错误。 2026-12-23：页面级阅读设置在等待恢复时仍拒绝，只改查询写法。 2026-12-23：页面级阅读设置的等待恢复判断合并为一个查询；搜索结果仍只在存档尚未开始读取时拒绝。 2026-12-23：搜索结果面板在存档重建完成前仍拒绝，改从首层槽位读取。 2026-12-24：呈现设置事实的类型移回应用包，计算不变。 列布局回执仍写入相同的类型文字，回到顶部的取值与移动由类型表给出，条件不变。 The chosen view replaces the page state in the same publication, after the reading version moved. The choices for the context, the markers and separate wrapping come from the preferences package, with the same values and defaults. The function decides nothing else than before. The bound on a reported coordinate is the shared one in viewstate, unchanged. The file is read by filecontent, which knows no page; this function still compares repository, binding, revision and path before it installs the result. The outline that filecontent parsed is embedded in the page's own state, which keeps the filter and the pending target. The four tables share one rule for column order and widths; the owner check, the layout token and the command are the same. The branch for blame.columns is gone; feature.Arrange has its rule."
     },
     "internal/app/receipt_persistence.go:*App.captureExecutionReceipts": {
       "digest": "2019f76ca8fc198f0758f34ebba3868535856d4baa228a43c26b3b25a1de8c88",
@@ -757,14 +757,14 @@
       "reason": "HEAD 推进后仍恢复同一工作区目标支持的预览。旧源码修订或补丁摘要失效时，沿原规则清理旧坐标并保留输入。 2026-12-23：要回到的位置从详情等待目标取出，使用一次即丢弃，规则不变。 页面类型改用同名同值的具名常量，取值和比较不变。 The saved view is installed by replacing the page state under the same conditions; only the view changes. The test for the same repository, comparison or mutable revision is the one that readtarget now holds, unchanged."
     },
     "internal/app/workspace_state.go:captureReading": {
-      "digest": "1eb265db8b99d63e15c572c9d1a8e2d08ee1af5ab9032ce98a849295b2d10ea7",
+      "digest": "10e506b3801f03be206fc6827b1009a12f61502e7745b7d69d41f48cf96946be",
       "kind": "lifecycle",
-      "reason": "捕获原页和文件的阅读位置，忽略现由工作区类型布局持有的列宽与分隔。 同时保存适合窗口选择和原手动倍率，不落盘临时几何。 2026-12-23：未重建的搜索选择和未显示的文件位置改从两个槽位读取，匹配条件不变；历史列表的存档不参与搜索选择。 页面类型改用同名同值的具名常量，取值和比较不变。 The tag position is written from the state's saved form, embedded where its two fields were, so the file does not change. The chosen or opened rows are a rowset.Set, whose revision still moves once for each real change, so the tokens and the published choice are the same."
+      "reason": "捕获原页和文件的阅读位置，忽略现由工作区类型布局持有的列宽与分隔。 同时保存适合窗口选择和原手动倍率，不落盘临时几何。 2026-12-23：未重建的搜索选择和未显示的文件位置改从两个槽位读取，匹配条件不变；历史列表的存档不参与搜索选择。 页面类型改用同名同值的具名常量，取值和比较不变。 The tag position is written from the state's saved form, embedded where its two fields were, so the file does not change. The chosen or opened rows are a rowset.Set, whose revision still moves once for each real change, so the tokens and the published choice are the same. The scroll position of Blame is saved by the part of the feature, under the same name."
     },
     "internal/app/workspace_state.go:restorePageReading": {
-      "digest": "a60ec6c6da5794d40cf9f933e522a9f64143e746fa4f70eeafc36dced3a9fad2",
+      "digest": "e10dfbc4efcbd75735e56a541d1d5813b4e5caf33722a60d4659db28ce0a7152",
       "kind": "lifecycle",
-      "reason": "按页安装滚动、光标、锚点等阅读姿态；共享列布局由加载工作区时独立安装。 直接安装页面 imageFit，旧快照默认 false，不提交缩放命令。 2026-12-23：Blame 的滚动位置经 State.MoveTo 装入，坐标修正规则随之移到 State，不提交滚动命令。 Moves the tag text to the saved position and counts one move, as before."
+      "reason": "按页安装滚动、光标、锚点等阅读姿态；共享列布局由加载工作区时独立安装。 直接安装页面 imageFit，旧快照默认 false，不提交缩放命令。 2026-12-23：Blame 的滚动位置经 State.MoveTo 装入，坐标修正规则随之移到 State，不提交滚动命令。 Moves the tag text to the saved position and counts one move, as before. The scroll position of Blame is read by the part of the feature and asked from the list as before. No command runs."
     },
     "internal/app/workspace_state.go:applyInputs": {
       "kind": "lifecycle",
@@ -773,8 +773,8 @@
     },
     "internal/app/restore.go:capturePage": {
       "kind": "lifecycle",
-      "digest": "b78dbb8c141c8573dc0ddb172b659a6e7e7aacedb7368755a64f0c6d7b7cfa88",
-      "reason": "临时查看持久化原目标，其他页面使用同一目标序列化规则，阅读位置独立保存。 2026-12-23：显示选项按存档分组整体取出，存档字段名和顺序不变。 2026-12-23：行号从槽位状态取出，存档字段不变。 2026-12-23：已选中标记改从详情等待目标读取，存档字段和取值不变。 2026-12-23：行号改从 State.Row 取，存档字段不变。 2026-12-23：搜索字段从 draft 写出，字段名和格式不变。 阅读目标由 saveTarget 写入，字段和取值不变。 A saved tag page is named by the page, not by the typed search text. Fields, format and other kinds of pages are unchanged."
+      "digest": "943eea14138ba17fe10c34eec5916fac1b1a77b3d534e490728e68c49bf5af18",
+      "reason": "临时查看持久化原目标，其他页面使用同一目标序列化规则，阅读位置独立保存。 2026-12-23：显示选项按存档分组整体取出，存档字段名和顺序不变。 2026-12-23：行号从槽位状态取出，存档字段不变。 2026-12-23：已选中标记改从详情等待目标读取，存档字段和取值不变。 2026-12-23：行号改从 State.Row 取，存档字段不变。 2026-12-23：搜索字段从 draft 写出，字段名和格式不变。 阅读目标由 saveTarget 写入，字段和取值不变。 A saved tag page is named by the page, not by the typed search text. Fields, format and other kinds of pages are unchanged. The selected line is saved by the part of the feature. The two fields and their values in the file are the same."
     },
     "internal/app/restore.go:restoreHistoryReading": {
       "digest": "2177473e3afa1b45e0dd85552e4155897bfdda663d9389db724b773d1d516279",
@@ -822,14 +822,14 @@
       "reason": "H17: Reads applied page context/full and detached canonical revealed ranges; native scroll/focus is excluded from semantic expansion state."
     },
     "internal/app/read_lifecycle.go:*App.newReadLifecycleExecution": {
-      "digest": "8b6a43406ce2cac737030b0e479bafa423bc5767116a9d6f1ec545f5308149c4",
+      "digest": "77a1657b141e64c26f86f399d4cbae351bac9d84b1375c1b11ba0ece24763d41",
       "kind": "execution",
-      "reason": "Keeps the original formal execution identity and releases the captured comment target on every terminal outcome. 2026-12-24：准备好的目标改存执行的唯一目标字段，合同、守卫和收尾不变。 2026-12-24：各类读取的目标事实逐项改为登记的写法，消息和提交图两处成对赋值拆成两句，每个分支设置的事实不变。 执行改由 cmdexec.New 建立，交入同一个读取目标，之后不能替换；内核、结果和收尾不变。 It no longer releases a request for the focus, which its own package holds. Takes the summary of the window from the choice for navigation.files.activate; the release drops the choice. The changes describe their own targets before they run, with the same facts. Fewer parts are left to release."
+      "reason": "Keeps the original formal execution identity and releases the captured comment target on every terminal outcome. 2026-12-24：准备好的目标改存执行的唯一目标字段，合同、守卫和收尾不变。 2026-12-24：各类读取的目标事实逐项改为登记的写法，消息和提交图两处成对赋值拆成两句，每个分支设置的事实不变。 执行改由 cmdexec.New 建立，交入同一个读取目标，之后不能替换；内核、结果和收尾不变。 It no longer releases a request for the focus, which its own package holds. Takes the summary of the window from the choice for navigation.files.activate; the release drops the choice. The changes describe their own targets before they run, with the same facts. Fewer parts are left to release. The fact for a selected row is declared in the framework. Its order and its fields are the same."
     },
     "internal/app/read_lifecycle.go:*App.resolveReadLifecycle": {
       "kind": "execution",
-      "digest": "ed3b8c449b7d92bec3ac134dc0579d37e96a40a50eabeded07b30e1a04dce0b6",
-      "reason": "先核对前台标签和面板，再从原比较行解析提交，保留原页作用域及草稿交接。普通历史读取中拒绝重试并返回统一错误，其他查询沿用原校验。 2026-12-23：目标位置改读待恢复位置，占位仓库仍需先验证来源。 2026-12-24：读取过程事实的类型移回应用包，计算不变。 守卫目标仍写入相同的类型文字；旧格式访问的定位方式改从类型表判断，取值一致。 ui.focus left for the keyboard package; the checks and the order of the other commands are unchanged. Prepares an artifact with the export package from a description of the page. A recent file is opened without a choice."
+      "digest": "9aacba47329cb4677dee8fa29db5233c179da9fdfed9d0b44d6d33ea190799e6",
+      "reason": "先核对前台标签和面板，再从原比较行解析提交，保留原页作用域及草稿交接。普通历史读取中拒绝重试并返回统一错误，其他查询沿用原校验。 2026-12-23：目标位置改读待恢复位置，占位仓库仍需先验证来源。 2026-12-24：读取过程事实的类型移回应用包，计算不变。 守卫目标仍写入相同的类型文字；旧格式访问的定位方式改从类型表判断，取值一致。 ui.focus left for the keyboard package; the checks and the order of the other commands are unchanged. Prepares an artifact with the export package from a description of the page. A recent file is opened without a choice. prepareResultSelection does not need the session any more, because only Blame compared worktrees."
     },
     "internal/diffreading/state.go:Contexts": {
       "digest": "79883e5059bade005a8ccbb2374e80e648de177275554b67041a7038f89e8474",
@@ -1057,9 +1057,9 @@
       "reason": "Todo/comment phase A: Recognize dedicated collaboration intent as a formal typed execution. 2026-12-23：带 intent 的执行视为正式执行，取代原 files 字段。 2026-12-24：目标合成一个字段后，有目标就是已准备的执行。构造方都传入非空目标。 字段改为私有，仍只判断是否有执行目标。"
     },
     "internal/app/fixed_file_commands.go:*App.applyFixedFileNavigation": {
-      "digest": "811c48b845dd1211a41c766a0a93f5baea37a15deba81096c0a9db96e97838e5",
+      "digest": "5fbbb7eb587ba35dc1b18bf90488aea943e38f40c54bc5bfbc208a04fd521856",
       "kind": "execution",
-      "reason": "H27：原固定版本文件发布保持，文件详情统一原execution具体结果端口，无兼容loadFiles。 初始提交沿用既有安装，自动定位使用已应用的分支间距。 2026-12-23：预读的归因行经 showBlame 装入新页面，状态含实际仓库位置、修订和路径，仍在同一次提交内。 2026-12-23：预读内容改用 blamestate 的类型装入，仍在同一次提交内。 2026-12-23：路径只写页面路径，查询整体来自已核实的准备结果，删去重复字段；发布和页面守卫不变。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。 读取请求仍用文字表示类型，只在建页面处转换，固定版本文件的发布条件不变。 The new page gets the prepared version and path in one replacement before it is opened."
+      "reason": "H27：原固定版本文件发布保持，文件详情统一原execution具体结果端口，无兼容loadFiles。 初始提交沿用既有安装，自动定位使用已应用的分支间距。 2026-12-23：预读的归因行经 showBlame 装入新页面，状态含实际仓库位置、修订和路径，仍在同一次提交内。 2026-12-23：预读内容改用 blamestate 的类型装入，仍在同一次提交内。 2026-12-23：路径只写页面路径，查询整体来自已核实的准备结果，删去重复字段；发布和页面守卫不变。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。 读取请求仍用文字表示类型，只在建页面处转换，固定版本文件的发布条件不变。 The new page gets the prepared version and path in one replacement before it is opened. The worker prepares the Blame content with blame.ContentOf, which colors the lines as before. It is installed through showBlame after the same checks."
     },
     "internal/app/fixed_file_commands.go:*App.beginCachedFixedFileRestore": {
       "digest": "fd7fb1a42677a932c0027641603d429f7351f3a41e67ff19382746155f7beb96",
@@ -1168,8 +1168,8 @@
     },
     "internal/app/ui_command_panel.go:*App.commandFormDefaults": {
       "kind": "execution",
-      "digest": "0bf0336873d701d339e676796152372b944bb074ac899ce557e9b3dd5fab63a1",
-      "reason": "文件历史与 Blame 的预填参数分别绑定到原页面的历史起点和实际文件版本。 文件排序命令的默认参数从当前页面读取。 按页面默认引用顺序和文件夹优先分别填充侧栏命令草稿。 2026-12-23：四条 files.* 的预填值由 filesFormDefaults 给出，内容不变。 2026-12-23：Blame 命令的默认行号取自当前选中行，没有选中行时不预填。 2026-12-23：默认行号改从 State.Selected 取，没有内容的页面不预填。 2026-12-23：表单默认值从 draft 取，只读。 2026-12-24：侧栏命令的预填值改从状态值读取，只读。 2026-12-24：当前页已是组合条件时，表单的搜索文字留空、正则关闭，与搜索栏一致，不再填入内部编码；其余初始值不变，仍只读页面。 页面类型改用同名同值的具名常量，取值和比较不变。 The logs fill in their own forms. Fills the SSH fields from a copy of the form. What the theme editor edits is read through its state; the same fields are filled in. The defaults of the operations forms come from the state of the feature. Copies the values of the version file window from its state; the same four fields. Reads the Git program of the open form and the context for new pages from their new places. Reads defaults and candidates from the sidebar package, for the repository of the form. The lists are the same. Reads the selection and the drafts from the engine; it writes nothing. It asks historyread.FixedRevision itself; the wrapper that only called it is gone. The conditions are read and written by searchterm, which has the same functions under new names."
+      "digest": "6223800eb5401f362d7cdd1bbd8ff34ae45147b77a4100c19d46e5c728357d7a",
+      "reason": "文件历史与 Blame 的预填参数分别绑定到原页面的历史起点和实际文件版本。 文件排序命令的默认参数从当前页面读取。 按页面默认引用顺序和文件夹优先分别填充侧栏命令草稿。 2026-12-23：四条 files.* 的预填值由 filesFormDefaults 给出，内容不变。 2026-12-23：Blame 命令的默认行号取自当前选中行，没有选中行时不预填。 2026-12-23：默认行号改从 State.Selected 取，没有内容的页面不预填。 2026-12-23：表单默认值从 draft 取，只读。 2026-12-24：侧栏命令的预填值改从状态值读取，只读。 2026-12-24：当前页已是组合条件时，表单的搜索文字留空、正则关闭，与搜索栏一致，不再填入内部编码；其余初始值不变，仍只读页面。 页面类型改用同名同值的具名常量，取值和比较不变。 The logs fill in their own forms. Fills the SSH fields from a copy of the form. What the theme editor edits is read through its state; the same fields are filled in. The defaults of the operations forms come from the state of the feature. Copies the values of the version file window from its state; the same four fields. Reads the Git program of the open form and the context for new pages from their new places. Reads defaults and candidates from the sidebar package, for the repository of the form. The lists are the same. Reads the selection and the drafts from the engine; it writes nothing. It asks historyread.FixedRevision itself; the wrapper that only called it is gone. The conditions are read and written by searchterm, which has the same functions under new names. The defaults of the Blame forms come from the feature and replace the general ones. They have the same values."
     },
     "internal/repocatalog/execution_targets.go:Catalog.ExecutionProbeTargets": {
       "digest": "d28759ffbe4972a96cd9efe8f2ddf13063bec1ccbc3f4ee5baf6cfc71029f28a",
@@ -1242,9 +1242,9 @@
       "reason": "精确三个稳定ID接正式辅助路径，不新设通用管理执行器；旧分支及closeCatalog生产函数删除。 Names the commands by the constants of the feature."
     },
     "internal/app/navigation_receipts.go:*App.prepareNavigationProjection": {
-      "digest": "1b84ef53d3886d74af4b6c29afc2c4f84269d8b1b28ac04ab60d704003946dd1",
+      "digest": "8ae57e2a6a35e81187cfec6d334e81122dce76a99fa623e793ce7190c655d55b",
       "kind": "execution",
-      "reason": "命令开始时捕获仓库、页面、完整阅读目标及该操作原访问快照。后台成功仅可更新仍属同一快照的条目。 2026-12-24：判断命令类别改用各功能的取值函数，导航投影按类型附加，执行结束时取下。 ui.focus is no longer a read lifecycle and is named here, so its receipt still updates the visit that was current when it began."
+      "reason": "命令开始时捕获仓库、页面、完整阅读目标及该操作原访问快照。后台成功仅可更新仍属同一快照的条目。 2026-12-24：判断命令类别改用各功能的取值函数，导航投影按类型附加，执行结束时取下。 ui.focus is no longer a read lifecycle and is named here, so its receipt still updates the visit that was current when it began. A command of a feature that stays on its page is followed as well, so that the visit records the selected line at once, as it did for Blame before."
     },
     "internal/repocatalog/legacy.go:*Catalog.ImportLegacy": {
       "digest": "e4765fe020356497fac6c44df25546de5f954e7292ff79f3599937c0300a8611",
@@ -2818,8 +2818,8 @@
     },
     "internal/app/ui_commands.go:buildCommandDefinitions": {
       "kind": "execution",
-      "digest": "ee4ab16affef39a2d8a792639341503052eff4283609884191d22b30727b14b2",
-      "reason": "history.find 声明 set、clear、step，history.search 声明 set。沿用原页面准入、阅读或过滤发布和撤销合同。 注册 files.sort 及排序枚举、目录优先与原有页面和投影约束。 history.search 与 history.find 增加可选 scope=effective、join=and/or，定位补充 append、replace，命令 ID、所有权、撤销和结果合同不变。 2026-12-23：四条 files.* 的定义移到各自函数，目录顺序、参数和合同不变。 about.link 的定义改由 about 包提供，位置不变；app.about 的状态合同引用同一标识；其余只改名。 tag.open keeps its place in the list and takes its definition from the tag package. The published definition is the same. The commands of updates and restarting take their definitions from their features. The published descriptions are the same. diagnostics.open and the list of the console come from the feature, at the same places. Four commands come from the connections feature in the same places; settings.apply names the availability of the feature. repo.browse is listed at the same place from the declaration of its package. The 17 theme commands are declared by their package and keep their places. Their contracts were compared: only the handlers changed. ui.focus is declared by the keyboard package, in the same place of the list and with the same parameters. activity.panel and the five operations commands are declared by their features and keep their places in the list. The state contract of settings has moved to the feature package. Places the definitions of the export and versions packages where they were. navigation.files.activate stays here, because it opens a page, with the availability and state of the versions package. Four commands are now placeholders for the definitions of the settings package. The others keep their definitions; the choices for the context come from the preferences package. The four preference commands are placeholders for the definitions of their packages, at the same places in the list."
+      "digest": "35ac97567a68fc780672822d706d43646114e830c16a65382d551e77a8b9964d",
+      "reason": "history.find 声明 set、clear、step，history.search 声明 set。沿用原页面准入、阅读或过滤发布和撤销合同。 注册 files.sort 及排序枚举、目录优先与原有页面和投影约束。 history.search 与 history.find 增加可选 scope=effective、join=and/or，定位补充 append、replace，命令 ID、所有权、撤销和结果合同不变。 2026-12-23：四条 files.* 的定义移到各自函数，目录顺序、参数和合同不变。 about.link 的定义改由 about 包提供，位置不变；app.about 的状态合同引用同一标识；其余只改名。 tag.open keeps its place in the list and takes its definition from the tag package. The published definition is the same. The commands of updates and restarting take their definitions from their features. The published descriptions are the same. diagnostics.open and the list of the console come from the feature, at the same places. Four commands come from the connections feature in the same places; settings.apply names the availability of the feature. repo.browse is listed at the same place from the declaration of its package. The 17 theme commands are declared by their package and keep their places. Their contracts were compared: only the handlers changed. ui.focus is declared by the keyboard package, in the same place of the list and with the same parameters. activity.panel and the five operations commands are declared by their features and keep their places in the list. The state contract of settings has moved to the feature package. Places the definitions of the export and versions packages where they were. navigation.files.activate stays here, because it opens a page, with the availability and state of the versions package. Four commands are now placeholders for the definitions of the settings package. The others keep their definitions; the choices for the context come from the preferences package. The four preference commands are placeholders for the definitions of their packages, at the same places in the list. The four Blame commands are declared by their feature and keep their places in the list. All definitions were compared with those of the version before."
     },
     "internal/feature/command.go:Admission.Foreground": {
       "digest": "6a8a6cfdd407fd03d9d51ffd0ae407c0f3ca60b031e3d6d2984059fba2efa91a",
@@ -2937,9 +2937,9 @@
       "reason": "G2c2：正式执行持有运行kind和深拷贝筛选引用基线/域owner，终态清理；观察器无业务引用，不保存、不恢复动作。 F1 2026-11-14: Capture reference baseline from lifecycle origin, so background operations do not borrow foreground scope. 筛选引用在命令准入处按生命周期来源页捕获，之后的读取可在后台交付。 2026-12-23：不再在准入处捕获引用选择。撤销基线改取原页面已生效的范围，与前台无关，因此后台交付同样正确。 2026-12-24：所属仓库按类型附加，执行结束时取下，时机不变。"
     },
     "internal/app/command_steering.go:*App.prepareCommandSteering": {
-      "digest": "d6a3d43127ec460e28ea9b4a9870fa1f5fca60cc2d96a958dcb7499e6be9e471",
+      "digest": "48f2c68c8def1833a7627eac1c793a3ffe4946dfda2d9aae348aaf9c317892dd",
       "kind": "execution",
-      "reason": "G2c2：从旧根提取显式admission协调取消旧导航/Undo；仅正式execute入口一次调用，不在异步回调重入，不接受通用执行callback。按可见仓库枚举原任务的取消范围。 2026-12-24：逐项核对：工作区、读取、取消任务、剪贴板、导出、辅助面板、仓库偏好改用按类型的取值函数读取，条件、写入和先后不变。 功能声明的命令默认不取消正在进行的撤销；原来的分类要靠 app 里的意图类型，功能包的类型不在其中。已有命令的范围不变。 Only features without a repository are left out of cancelling a running undo. tag.open cancels it as before it moved. A command whose state is kept for one repository cancels only the undo that this repository is still loading. The repository comes from the prepared command instead of a separate intent, and the four commands are the same."
+      "reason": "G2c2：从旧根提取显式admission协调取消旧导航/Undo；仅正式execute入口一次调用，不在异步回调重入，不接受通用执行callback。按可见仓库枚举原任务的取消范围。 2026-12-24：逐项核对：工作区、读取、取消任务、剪贴板、导出、辅助面板、仓库偏好改用按类型的取值函数读取，条件、写入和先后不变。 功能声明的命令默认不取消正在进行的撤销；原来的分类要靠 app 里的意图类型，功能包的类型不在其中。已有命令的范围不变。 Only features without a repository are left out of cancelling a running undo. tag.open cancels it as before it moved. A command whose state is kept for one repository cancels only the undo that this repository is still loading. The repository comes from the prepared command instead of a separate intent, and the four commands are the same. It asks staysInRepository with the execution, so that selecting a Blame line or arranging its columns leaves other repositories alone as before."
     },
     "internal/app/history_selection_execution.go:*App.applyHistorySelection": {
       "kind": "execution",
@@ -3037,9 +3037,9 @@
       "reason": "G2c2：支持一次多个record变化统一更新bytes/revision和持久队列，子receipt与祖先已应用快照不再分开入队。 同一锁内刷新本次变动的全部原始记录编码，沿用原字节预算，逐出时一并释放索引。一次更新仍只增加一次修订并入队一个完整版本。"
     },
     "internal/app/history_location_execution.go:*App.applyHistoryLocation": {
-      "digest": "d51d8eef5188677d1ea82c3f06fe8c17152e0270e09cd164a23cc39d43b97ca6",
+      "digest": "b0e5db8490c3361da45dae4410eb866e86f90bf0bcf1343159e5af5ed3a822ba",
       "kind": "execution",
-      "reason": "首条定位与独立读取共用已生效的引用。异步前复制查询与引用名并固定原会话引用版本。独立读取不发布，范围内的定位携带生成索引的同一份元数据，筛选外新页只保留固定目标。 2026-12-23：归因来源的行、提交和任务代次从槽位核对；选中行仍在原提交内写入。 2026-12-23：来源行改从 State 查询，选中行经 State.Select 在原提交内写入。 2026-12-23：受理的引用文字、类型和正则在原提交内写入 draft，写入时机和页面核对不变，不改已生效查询。 2026-12-24：侧栏游标的前值从状态值读取，新值仍在原提交内写入同一页。 2026-12-24：自己和其他执行的定位目标改用 locateOf 读取，取消同一来源旧定位的条件不变。 从 Blame 行发起时，改为调用 selectBlameOrigin 提交选中行，条件、效果和失败返回不变，仍在定位之前；是否来自 Blame 由来源值是否存在判断。 The conditions are read and written by searchterm, which has the same functions under new names. Placing the sidebar's cursor on the row that was activated is now the sidebar's own function, called at the same point of the same commit."
+      "reason": "首条定位与独立读取共用已生效的引用。异步前复制查询与引用名并固定原会话引用版本。独立读取不发布，范围内的定位携带生成索引的同一份元数据，筛选外新页只保留固定目标。 2026-12-23：归因来源的行、提交和任务代次从槽位核对；选中行仍在原提交内写入。 2026-12-23：来源行改从 State 查询，选中行经 State.Select 在原提交内写入。 2026-12-23：受理的引用文字、类型和正则在原提交内写入 draft，写入时机和页面核对不变，不改已生效查询。 2026-12-24：侧栏游标的前值从状态值读取，新值仍在原提交内写入同一页。 2026-12-24：自己和其他执行的定位目标改用 locateOf 读取，取消同一来源旧定位的条件不变。 从 Blame 行发起时，改为调用 selectBlameOrigin 提交选中行，条件、效果和失败返回不变，仍在定位之前；是否来自 Blame 由来源值是否存在判断。 The conditions are read and written by searchterm, which has the same functions under new names. Placing the sidebar's cursor on the row that was activated is now the sidebar's own function, called at the same point of the same commit. What a feature changes on its page is committed under the live guard of the origin, with the effects the feature gives. It was selectBlameOrigin. The rest is the same."
     },
     "internal/app/identity_search.go:*App.applyIdentitySearch": {
       "digest": "c5f9f6303e7b109717338ea583b9ac5d9de468d372120e05b2264c2409aaf48f",
@@ -3047,14 +3047,14 @@
       "reason": "H3b3b1：身份搜索输入变更通过必要lifecycle发布后读真实历史；不新增根或重放快照。 命令接纳的姓名通过独立提交者值交给原搜索准备流程，当前页和新标签页的语义保持一致。 2026-12-23：读取使用 showIdentitySearch 返回的完整查询，不再受页面原有组合条件影响；新开和当前页两条路线的发布不变。 页面类型改用同名同值的具名常量，取值和比较不变。"
     },
     "internal/app/identity_search.go:prepareIdentitySearch": {
-      "digest": "0f2735bc8b18c9485cec63ed5cda8f5fe3be0926f521cf87793887427df49712",
+      "digest": "0933c30779d8ebaeae178621fc6732d4d2bbb97f6a90e184c80d90072a58c2e2",
       "kind": "execution",
-      "reason": "G2c3：新增覆盖已有正式身份搜索候选/作用范围拷贝，当前页仅在正式publication内变更；不为UI菜单暴露写能力。 F1 2026-11-14: Copy source Applied reference names into new identity query, without sharing maps. 按角色取作者或提交者姓名与邮箱，查询文本、页面归属与新标签初始化保持原规则。 新页复制生效查询和引用集合，空起点也沿同一范围求值，不继承未生效的分支输入。 2026-12-23：新页继承来源页的已生效查询和跟随设置，不再另抄条件字段；姓名写入 draft 并返回查询。 页面类型改用同名同值的具名常量，取值和比较不变。 The prepared page takes kind, path and version of the file history in one replacement; it is not installed yet. Copies a query with gitread.Query.Whole, which makes the same copy of its lists without a window. The function is otherwise the same."
+      "reason": "G2c3：新增覆盖已有正式身份搜索候选/作用范围拷贝，当前页仅在正式publication内变更；不为UI菜单暴露写能力。 F1 2026-11-14: Copy source Applied reference names into new identity query, without sharing maps. 按角色取作者或提交者姓名与邮箱，查询文本、页面归属与新标签初始化保持原规则。 新页复制生效查询和引用集合，空起点也沿同一范围求值，不继承未生效的分支输入。 2026-12-23：新页继承来源页的已生效查询和跟随设置，不再另抄条件字段；姓名写入 draft 并返回查询。 页面类型改用同名同值的具名常量，取值和比较不变。 The prepared page takes kind, path and version of the file history in one replacement; it is not installed yet. Copies a query with gitread.Query.Whole, which makes the same copy of its lists without a window. The function is otherwise the same. The text that finds a person comes from searchterm.Identity, which has the same rule."
     },
     "internal/app/page_creation_commands.go:*App.applyPageCreation": {
-      "digest": "87695ef3ccea5797aeb0af326729400ecf8e664e6d806ebec26f5e5eb8f1f9c5",
+      "digest": "60d42f65b454b24dc4e9304c00ec9e2f72118f9a67b2fcc73a7e5cebd04452cf",
       "kind": "execution",
-      "reason": "固定比较通过统一构造入口，搜索只接收读取目标与查询值，沿原命令分派。 2026-12-23：受理参数装入临时来源页的 draft 供代码搜索取用，不改原页面。 页面类型改用同名同值的具名常量，取值和比较不变。 The source of a code search gives repository, kind, target and version in a state value; it is never installed. Passes the frozen artifact on; a missing one is still an error."
+      "reason": "固定比较通过统一构造入口，搜索只接收读取目标与查询值，沿原命令分派。 2026-12-23：受理参数装入临时来源页的 draft 供代码搜索取用，不改原页面。 页面类型改用同名同值的具名常量，取值和比较不变。 The source of a code search gives repository, kind, target and version in a state value; it is never installed. Passes the frozen artifact on; a missing one is still an error. The text that finds a person comes from searchterm.Identity, which has the same rule."
     },
     "internal/app/result_navigation.go:*App.openMatchedFile": {
       "kind": "execution",
@@ -3062,9 +3062,9 @@
       "digest": "f2df9b11a49a78792104b44f395b4676ae25ea572428e9dfaa4e1e23f942de37"
     },
     "internal/app/app.go:newPage": {
-      "digest": "d145a1ea25d7ee9c6c7d002a84cc6718c33a7e964827ed588e7f9ee2be9c0abd",
+      "digest": "2b794ad37bc720f17c528fcef0504a805573dae6ae23836c18738f57a83b5bb1",
       "kind": "execution",
-      "reason": "H16：页面不再创建native Outline或treeRow，默认仅领域/阅读值。 F1 2026-11-14: Allocate fresh range maps and all-mode only for history; no shared mutable page state. Creates a per-tab Todo list only for Todo; initializes history maps for history-view kinds and keeps page query input independent. 2026-12-23：未选中的初始行号写进 Blame 槽位的状态，取代单独字段，值仍为 -1。 2026-12-23：Blame 的初值改由 blamestate.New 给出，仍是没有内容、未选中行。 2026-12-23：输入框的初值改由 historyread.NewDraft 给出，仍是空文字和综合类型，不再有单独的条件字段。 类型参数换成具名类型，初始状态不变。 The identity, repository, title, kind and file limit of a new page are given as one state value with the same values."
+      "reason": "H16：页面不再创建native Outline或treeRow，默认仅领域/阅读值。 F1 2026-11-14: Allocate fresh range maps and all-mode only for history; no shared mutable page state. Creates a per-tab Todo list only for Todo; initializes history maps for history-view kinds and keeps page query input independent. 2026-12-23：未选中的初始行号写进 Blame 槽位的状态，取代单独字段，值仍为 -1。 2026-12-23：Blame 的初值改由 blamestate.New 给出，仍是没有内容、未选中行。 2026-12-23：输入框的初值改由 historyread.NewDraft 给出，仍是空文字和综合类型，不再有单独的条件字段。 类型参数换成具名类型，初始状态不变。 The identity, repository, title, kind and file limit of a new page are given as one state value with the same values. The state of a Blame page starts from blame.New, which has no line selected. Nothing else of the page changed."
     },
     "internal/app/history_location.go:*App.resolveSearchLocation": {
       "kind": "execution",
@@ -3213,8 +3213,8 @@
     },
     "internal/app/restore.go:applyPageInputs": {
       "kind": "lifecycle",
-      "digest": "6bea37d761edc02b9d7b167f54239178cbaeeb9998944778d32ac02981590c64",
-      "reason": "由工作区目标值直接恢复范围、模式和侧别，不回放命令。 2026-12-23：显示选项一次装回，未知排序按默认处理，不提交命令。 2026-12-23：存档行号写进 Blame 槽位的状态，不提交命令。 2026-12-23：装入存档时重置详情等待目标，再写入要打开的文件；Blame 页不等待正文。 2026-12-23：存档的文件和位置由 reopenAt 一次写入，此前清空目标时已撤下版本侧请求；不启动读取。 2026-12-23：存档行号经 State.Select 写入，不提交命令。 2026-12-23：从存档装回查询和 draft。旧存档中未生效的路径和日期只放进输入框，首次读取前保存的文件页沿用输入中的路径；不提交命令。 标签页在输入恢复之后从同一份搜索文字取回标签名，存档格式不变；不提交命令。 页面类型改用同名同值的具名常量，取值和比较不变。 Mode, view, file limit, version and path are restored in one replacement. The three that used to follow are not read by the comparison values restored in between. The name of a restored tag page is still the saved search text, now set through the state's WithName. The chosen or opened rows are a rowset.Set, whose revision still moves once for each real change, so the tokens and the published choice are the same."
+      "digest": "b37674355ba4524b148e017d54050bc8a5d95afaa8a774cd66c104da2821acf3",
+      "reason": "由工作区目标值直接恢复范围、模式和侧别，不回放命令。 2026-12-23：显示选项一次装回，未知排序按默认处理，不提交命令。 2026-12-23：存档行号写进 Blame 槽位的状态，不提交命令。 2026-12-23：装入存档时重置详情等待目标，再写入要打开的文件；Blame 页不等待正文。 2026-12-23：存档的文件和位置由 reopenAt 一次写入，此前清空目标时已撤下版本侧请求；不启动读取。 2026-12-23：存档行号经 State.Select 写入，不提交命令。 2026-12-23：从存档装回查询和 draft。旧存档中未生效的路径和日期只放进输入框，首次读取前保存的文件页沿用输入中的路径；不提交命令。 标签页在输入恢复之后从同一份搜索文字取回标签名，存档格式不变；不提交命令。 页面类型改用同名同值的具名常量，取值和比较不变。 Mode, view, file limit, version and path are restored in one replacement. The three that used to follow are not read by the comparison values restored in between. The name of a restored tag page is still the saved search text, now set through the state's WithName. The chosen or opened rows are a rowset.Set, whose revision still moves once for each real change, so the tokens and the published choice are the same. The saved line is installed through the part of the feature. It starts nothing."
     },
     "internal/app/restore.go:applyRestoredPageInputs": {
       "digest": "9d122150fa34b3eea7549a56623012b2964b1de68706b2c9cdb0e151ab9a05c5",
@@ -3287,9 +3287,9 @@
       "reason": "H3b3b1：验证原openJob代次/应用closing/Store对象/来源配置/Binding及无用户根环境，相同ID/摘要替换Store仍拒绝。 Reads the catalog through the engine of its feature; the function is otherwise the same."
     },
     "internal/app/result_selection.go:*App.applyResultSelection": {
-      "digest": "8d1c3df026634bfedb80d29fb8b091864ddb5d5b0ab54666aa3d278f9d8f9459",
+      "digest": "881909cb4551f784708a29dee19a92e724e300e70722f51c2876d5d52e571e42",
       "kind": "execution",
-      "reason": "H19：Search业务选择改为Core自有集合replace；reveal有限投递，context仍沿接受选择原执行发布，native候选不入Core。 2026-12-23：选中行写进槽位的状态，仍在同一提交内。 2026-12-23：选中行经 State.Select 写入，仍在同一提交内。 2026-12-24：逐项核对：历史定位改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：结果选择事实改为按登记的种类读写，内容、条件和先后不变。 判断某条执行是否从本页 Blame 行发起，改用 opensFromBlame，条件相同；取消和写入的先后不变。 页面类型改用同名同值的具名常量，取值和比较不变。 The chosen or opened rows are a rowset.Set, whose revision still moves once for each real change, so the tokens and the published choice are the same."
+      "reason": "H19：Search业务选择改为Core自有集合replace；reveal有限投递，context仍沿接受选择原执行发布，native候选不入Core。 2026-12-23：选中行写进槽位的状态，仍在同一提交内。 2026-12-23：选中行经 State.Select 写入，仍在同一提交内。 2026-12-24：逐项核对：历史定位改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：结果选择事实改为按登记的种类读写，内容、条件和先后不变。 判断某条执行是否从本页 Blame 行发起，改用 opensFromBlame，条件相同；取消和写入的先后不变。 页面类型改用同名同值的具名常量，取值和比较不变。 The chosen or opened rows are a rowset.Set, whose revision still moves once for each real change, so the tokens and the published choice are the same. The branches for Blame are gone. Code search keeps the guard, both versions, the receipt and the order of its steps."
     },
     "internal/app/app.go:*page.clearCommitDetailsState": {
       "digest": "7a885ce68c8dc60b25011d95c7328fcf09b17539e500d213cb7eb87ce3cc45b9",
@@ -5167,9 +5167,9 @@
       "reason": "复制当前标签类型的历史列布局生成查询；不从预览读取。 固定比较使用与历史表格相同的列状态合同，配置仍归对应标签类型。 2026-12-24：列宽类型移到 cmdexec，构造时写明字段名，返回内容不变。 页面类型改用同名同值的具名常量，取值和比较不变。 The four tables share one rule for column order and widths; the owner check, the layout token and the command are the same."
     },
     "internal/app/history_columns.go:*App.prepareHistoryColumns": {
-      "digest": "2a60ee39a1b5ad9d4d1c4150b4e4d3672c3c6b5e16b793d3058ce557d8885439",
+      "digest": "31e4ccfab265d9e7d7f2cc403f7f59b9df720c09c899193470d68a2a4ed867e2",
       "kind": "execution",
-      "reason": "H16：保持原历史页面/token准入，复用闭合列值校验而不改变执行路径。 Validates capability before inspecting the history table layout and the existing stale token. 保留历史页面准入和稳定列校验，使用当前类型的共享候选及令牌。 比较页沿用统一历史栏位的校验、目标令牌和标签类型布局更新。 页面类型改用同名同值的具名常量，取值和比较不变。 The four tables share one rule for column order and widths; the owner check, the layout token and the command are the same."
+      "reason": "H16：保持原历史页面/token准入，复用闭合列值校验而不改变执行路径。 Validates capability before inspecting the history table layout and the existing stale token. 保留历史页面准入和稳定列校验，使用当前类型的共享候选及令牌。 比较页沿用统一历史栏位的校验、目标令牌和标签类型布局更新。 页面类型改用同名同值的具名常量，取值和比较不变。 The four tables share one rule for column order and widths; the owner check, the layout token and the command are the same. The arguments are narrowed to those of an arrangement before the shared rule reads them."
     },
     "internal/app/history_command_port.go:*App.historyResultProof": {
       "digest": "2b37b486ce6a943decad281dd526d46a3ddb4af3af693153a64e6feda0cfc1b3",
@@ -5267,9 +5267,9 @@
       "reason": "H15：原frame locale的纯翻译，不写应用语言。"
     },
     "internal/app/history_projection.go:*App.historyIdentityMenu": {
-      "digest": "68101a16f623c798b536d6c1d2b3e047aa5bcb7b0c93f76734b015d1acb6cd15",
+      "digest": "a334e0faf2388ff9639da86f60cd1b37c421b34ed9007f4d08c190b2e1f9d8dc",
       "kind": "execution",
-      "reason": "H15：原co作者/提交者值冻结为正式identity.search和clipboard.copy，不借之后当前行。完整身份沿用固定查询，摘要行仅提交指定角色与原行 ID，复制和搜索均走正式命令。 作者和提交者菜单按原角色读取完整身份值，保留命令参数与可用性。"
+      "reason": "H15：原co作者/提交者值冻结为正式identity.search和clipboard.copy，不借之后当前行。完整身份沿用固定查询，摘要行仅提交指定角色与原行 ID，复制和搜索均走正式命令。 作者和提交者菜单按原角色读取完整身份值，保留命令参数与可用性。 The text that finds a person comes from searchterm.Identity, which has the same rule."
     },
     "internal/app/history_projection.go:*App.historyResultMenu": {
       "digest": "157e94d7c42ac0a003e9555d484b487649ce348c03e183dcade29fa00b01d0f7",
@@ -5742,9 +5742,9 @@
       "reason": "文件名、状态、统计的列查询只复制该类标签的已生效布局。 The four tables share one rule for column order and widths; the owner check, the layout token and the command are the same."
     },
     "internal/app/filetree_columns.go:*App.prepareFilesColumns": {
-      "digest": "5677d91bf90f71f44b22efc60f82392256e5d3209a05fde130204edb89f1c48b",
+      "digest": "486afef451b8828cbfe4001600b0f8420bd666cd816fd9f06a7dfb50351210fc",
       "kind": "execution",
-      "reason": "H16：原reading页面和应用布局token校验；共用具体列值校验，不提交候选或保存。 保留文件表格的页面准入，校验共享列令牌并纯构建候选。 The four tables share one rule for column order and widths; the owner check, the layout token and the command are the same."
+      "reason": "H16：原reading页面和应用布局token校验；共用具体列值校验，不提交候选或保存。 保留文件表格的页面准入，校验共享列令牌并纯构建候选。 The four tables share one rule for column order and widths; the owner check, the layout token and the command are the same. The arguments are narrowed to those of an arrangement before the shared rule reads them."
     },
     "internal/app/filetree_host.go:*App.consumeFileTreeReport": {
       "digest": "70da556058e1abb95c2ee142d4ad19bc74f573b41c39f913b72edab16327075d",
@@ -5822,9 +5822,9 @@
       "reason": "H16：原page instance/树投影/展开revision决定实际可见行，任务seq不会虚构数据变化。 H16终审：还绑定实际roots backing/长度，手动清空模型即失效旧native行，不靠job代次或重命名伪造失效。 The chosen or opened rows are a rowset.Set, whose revision still moves once for each real change, so the tokens and the published choice are the same."
     },
     "internal/app/history_columns.go:*App.saveReadingColumns": {
-      "digest": "69a0b9d0512d4a1d0c794d19ef47bc90a289806fa241516321c6a8da9df49de2",
+      "digest": "242e864f1eb2358f2cf5516548c0694c1b8ee222c09d3a7482d917f6cf888384",
       "kind": "execution",
-      "reason": "H16：history/files同一原执行checkpoint，真实保存后才saved；失败保留applied和旧耐久，同值可显式重试。 2026-12-24：呈现设置事实改为按登记的种类读写，内容、条件和先后不变。"
+      "reason": "H16：history/files同一原执行checkpoint，真实保存后才saved；失败保留applied和旧耐久，同值可显式重试。 2026-12-24：呈现设置事实改为按登记的种类读写，内容、条件和先后不变。 It saves through saveColumns and publishes the same receipt afterwards."
     },
     "internal/app/tree_controls.go:*page.beginTreeFilter": {
       "digest": "72d05744157508e544179cb4558ef8729dc93d90b3ea3c91bf974e4ab3a94803",
@@ -6786,95 +6786,20 @@
       "kind": "execution",
       "reason": "H17: Shared explicit Find/GoTo calculation consumes submitted query/line before action, preserves actual invalid draft prefixes and returns failure rather than silently applying another intent. 显式命令仅改变临时计算用阅读值，沿原发布协调更新页面。"
     },
-    "internal/app/blame_columns.go:blameColumnsDefinition": {
-      "digest": "2226715bda0d1fcc1d7736b1d224863a5179e8fd8279f0256b7b77e5e51c9df8",
-      "kind": "execution",
-      "reason": "G2b2b：Blame列显式关联原可用策略、页面状态与reading实际发布合同，不误用纯文本reader合同。 主要状态改为共享标签布局，沿用原页面解析、列参数和读取回执。 The four tables share one rule for column order and widths; the owner check, the layout token and the command are the same."
-    },
-    "internal/app/blame_columns.go:*App.blameColumnsState": {
-      "digest": "b41a3ac5bf480966604ea90bbc71b5ebd2bdd81fdb271541d16373115642a78b",
-      "kind": "execution",
-      "reason": "Blame 的列查询从标签类型布局投影，返回独立顺序和列宽。 页面类型改用同名同值的具名常量，取值和比较不变。 The four tables share one rule for column order and widths; the owner check, the layout token and the command are the same."
-    },
-    "internal/app/blame_columns.go:*App.prepareBlameColumns": {
-      "digest": "326d10fee0cb5949348edf2b8b9a2a9269e5e75452349c7c1c8caa581e54959f",
-      "kind": "execution",
-      "reason": "H18: Pure validation requires original Blame page and optional layout token; delegates bounded column algorithm without new execution layer. 按原页准入并验证当前共享布局令牌，只构建已校验的 Blame 列候选。 页面类型改用同名同值的具名常量，取值和比较不变。 The four tables share one rule for column order and widths; the owner check, the layout token and the command are the same."
-    },
     "internal/app/blame_host.go:*App.blameView": {
-      "digest": "fff08d2c6a472fbf9095ffaee4f867dad9fe0936df41f31fcfbbe6c64a3ccf73",
+      "digest": "82d44de00b0b7dabaf31c94ec8ab03108be67179469ef7f839f77f317dc12002",
       "kind": "execution",
-      "reason": "H18: Assembly projects immutable Blame, mounts UI-owned list, archives old bounded pose and maps a finite report; no native table or business mutation callback. Binds host diagnostic clipboard service for the formal copy handler; no service capability is passed to blameui. 场景切换交给 readingMount，先保存旧页位置再释放；来源、归属、场景和文档一次装入 pageSource。 Binds the clipboard of the window."
+      "reason": "H18: Assembly projects immutable Blame, mounts UI-owned list, archives old bounded pose and maps a finite report; no native table or business mutation callback. Binds host diagnostic clipboard service for the formal copy handler; no service capability is passed to blameui. 场景切换交给 readingMount，先保存旧页位置再释放；来源、归属、场景和文档一次装入 pageSource。 Binds the clipboard of the window. It draws the snapshot, records where the component is and hands its report to consumeBlameReport. The scene and the document come from the frame. A refused report still puts the component back and shows the reason."
     },
     "internal/app/blame_host.go:*App.consumeBlameReport": {
-      "digest": "5d7e1e1ec9980c5ba6d390176105def50f02114dd0a9e75cbe64af9b09f7f111",
+      "digest": "860a1f0da4d0a33317c5d0b10f261f3bf9c8f535ba86929a821a245914e4a0c4",
       "kind": "execution",
-      "reason": "先核对原 Blame 挂载，再采纳其错误和阅读反馈。迟到的被动报告不影响新页面。 移除页内取消分派。Blame 的行选择、定位、列位置和菜单仍核对原报告并发布既有命令。 挂载和原帧守卫保持，Blame 放开把手后请求读取共享列令牌。 2026-12-23：滚动请求的核销改由 State.Delivered 按版本判断，仍要求组件回报的正是本帧投递的那次。 The four tables share one rule for column order and widths; the owner check, the layout token and the command are the same."
-    },
-    "internal/app/blame_projection.go:*App.blameFrameToken": {
-      "digest": "210dbf60286b1fb76cb6f4968afdc14681834b43ed1786408bc27c9ca5673336",
-      "kind": "execution",
-      "reason": "H18: One frame digest covers result projection/selection, accepted reading revision, task/loading and relevant preferences; not persisted or used as a second write owner. F1 2026-11-14: Include effective page whitespace option in projection invalidation. Blame 的应用级折行值参与投影令牌，旧帧的动作仍须校验来源。 加入该类标签的布局版本，旧 Blame 原生报告随共享布局变更失效。 把会改变当前 Blame 正文显示的字体覆盖加入原报表令牌。 2026-12-23：阅读版本改从 blamestate 读取，令牌的组成不变。"
-    },
-    "internal/app/blame_projection.go:*App.blameFrameValid": {
-      "digest": "4d136142f3c499dbc4b87645b965f9dc095bce33de6ab2c1ab0d36c90c674cc4",
-      "kind": "execution",
-      "reason": "H18: Requires current original session/page/live guard/document and exact frame token; stale menu or gesture cannot resolve against replacement state."
-    },
-    "internal/app/blame_projection.go:*App.blameScene": {
-      "digest": "6350cc1df8220e25e4e6dc65cdcefc6cc4557e4db2dbf21a9f2b52f632b3420a",
-      "kind": "execution",
-      "reason": "H18: Runtime-only application/session epoch/page-instance identity isolates native scenes; never restored as an action. 逐行溯源的交互场景采用页面挂载身份，切回原页后重新接收行操作。"
-    },
-    "internal/app/blame_projection.go:*App.projectBlame": {
-      "kind": "execution",
-      "digest": "085476c89446884a6d7a114bb4d221abe2f10f4d82740f1a12552fc712dc372b",
-      "reason": "只投影 Blame 悬停偏好，保留源码定位、选择与菜单请求的文档校验。 Blame 正文从本区覆盖与原代码样式得到字体标量，原读取请求与作用域不受影响。 2026-12-23：行、着色和选中行从槽位的已显示内容取出；恢复读取中或停下后仍禁用操作，渲染不写状态。 2026-12-23：文档行由 State.Document 按结果身份生成并缓存，路径和修订取自已显示的目标。投递的滚动请求原样带出，渲染仍不写状态。 It only draws. The colors come from the palette in use instead of functions of the application; the roles asked for, and their fallbacks, are the same. The font of the region is read by the typeface package from the same settings. List hover, hash length and language are read through the preferences package. The projection is otherwise the same and changes nothing. The four tables share one rule for column order and widths; the owner check, the layout token and the command are the same."
-    },
-    "internal/app/blame_projection.go:*blameFrame.item": {
-      "digest": "3edc024988135f7b14c4dc10b57e8cb387bb102560e9078d435f0f3af49a8065",
-      "kind": "execution",
-      "reason": "H18: Core-only menu registry freezes exact repository/page, role and original OID into stable command arguments; UI receives opaque string key only."
-    },
-    "internal/app/blame_reading.go:*page.blameComponentPose": {
-      "digest": "ba0686599f87b761523515d75ec8dc9dc18b2432aa0917dd0e747567e1ff62a0",
-      "kind": "execution",
-      "reason": "H18: Finite posture port verifies source owner, scene, current result identity, accepted reading revision, ready state and finite coordinates; pending reveal requires actual paint ack. 2026-12-23：阅读版本和未完成的滚动请求改从 blamestate 读取，来源、场景、结果身份和坐标的核对不变。 The bound on a reported coordinate is the shared one in viewstate, unchanged."
-    },
-    "internal/app/blame_reading.go:*page.blameViewport": {
-      "digest": "333de9e7b177aa0d9e24456f760c1268751ec2a058b1f1506c881d9536587fc6",
-      "kind": "execution",
-      "reason": "H18: Reads only validated native position or the Core archived snapshot; no candidate/columns/business selection consumed. Blame 的行锚点和阅读恢复为不带原生句柄的值。 2026-12-23：组件位置不可用时取 State 保存的位置，规则不变。"
-    },
-    "internal/app/blame_reading.go:*page.captureBlameComponentPose": {
-      "digest": "71d08bc9ceccb1457ed844b139c2061fd8d4781fde4cfd12afad67eedd844783",
-      "kind": "execution",
-      "reason": "H18: Bounded archival of native list position before replacement/hide/checkpoint; does not publish a user semantic action. 2026-12-23：组件报告的位置经 State.Scrolled 保存，不改变阅读版本，也不要求组件移动。"
-    },
-    "internal/app/blame_reading.go:requestBlameReveal": {
-      "digest": "7b0e0e07886b70d859c3f12819060a4de0fd2e699cdc6f9cb820168beaa2e235",
-      "kind": "execution",
-      "reason": "H18: Along accepted selection publication, archives current posture and creates one revision-bound row delivery; no independent root or extra serial. 2026-12-23：先记下当前位置，再由 State.Reveal 生成一次带版本的滚动请求，没有新增序号。"
-    },
-    "internal/app/blame_result.go:*App.blameReadCurrent": {
-      "digest": "8e5194b93fcd624b4a816fb369ab5e663dec299176ccfb511116b0d9baf05f5c",
-      "kind": "execution",
-      "reason": "Blame 核对原来源与工作树，另验目标修订、文件、任务代次和绑定。 2026-12-23：恢复和普通读取共用这一核对：原页面实例、仓库、修订、路径、任务代次、执行与任务成对、绑定均需一致；没有命令执行时只接受存档恢复。 页面、代次、执行、任务和绑定的核对改由 pageRead.current 统一做，这里只留自己的目标条件，全部必须成立。没有执行时仍只接受恢复读取。 页面类型改用同名同值的具名常量，取值和比较不变。 The test for the same repository, comparison or mutable revision is the one that readtarget now holds, unchanged."
-    },
-    "internal/app/blame_result.go:*App.loadBlame": {
-      "digest": "c9bf7732a325108715528f596e5b3f6f18d94cafbb2c2ee34f0747d24a2d90a4",
-      "kind": "execution",
-      "reason": "H18: Requires formal lifecycle, archives latest posture before task generation changes, freezes original semantic row/source and original execution/Binding/task; removed unused full Reading copy from request to avoid a competing pose snapshot. 2026-12-23：仍要求正式生命周期并先记下最新滚动位置；目标写成一个状态值，读取交给恢复也使用的 beginBlameRead，绑定来自原执行。 2026-12-23：目标中的行号和选中行改从 State 查询，读取参数不变。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。 页面类型改用同名同值的具名常量，取值和比较不变。"
-    },
-    "internal/app/blame_result.go:*App.publishBlameResult": {
-      "digest": "4f204c3833343a894101597246cbc53816fdea123a016f3089e88e461f3113d0",
-      "kind": "execution",
-      "reason": "H18: Concrete original-task commit publishes actual ready/failed body; on success preserves frozen semantic selection while installing the latest validated native position at acceptance. Direct saved-snapshot loading remains separate; later scrolling is not overwritten by old request-time posture. H19同结构复核：事实Owner采用原task guard权限，page guard仅限定实际目标；原实际Lifecycle/Count及Binding/任务围栏保持。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 2026-12-23：恢复和普通读取的唯一发布点：成功时还要求等待格属于本次读取，恢复另核对仓库身份；内容只由 showBlame 装入。恢复失败没有可报告的正文，不提交效果；普通失败仍提交 page.body.failed。提交使用任务自己的 guard；提交被拒时丢掉等待格，仓库身份不符时命令以 invalid_restore_result 结束。 2026-12-23：归属改问 State.Reading，仍先完成准入判断，内容仍只经 showBlame 装入。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：读取过程、正文结果事实改为按登记的种类读写，内容、条件和先后不变。 先判断恢复失败和目标是否仍有效，再经 pageRead.publish 提交；回执仍记读取时的仓库，恢复成功仍记 page.restored；槽已属于别的读取时不动等待格；提交失败仍撤下等待格。 The restored repository is installed by replacing the page state inside the same publication and behind the same checks."
+      "reason": "先核对原 Blame 挂载，再采纳其错误和阅读反馈。迟到的被动报告不影响新页面。 移除页内取消分派。Blame 的行选择、定位、列位置和菜单仍核对原报告并发布既有命令。 挂载和原帧守卫保持，Blame 放开把手后请求读取共享列令牌。 2026-12-23：滚动请求的核销改由 State.Delivered 按版本判断，仍要求组件回报的正是本帧投递的那次。 The four tables share one rule for column order and widths; the owner check, the layout token and the command are the same. It checks the scene, the document, the frame and the token before it asks the feature which command an action stands for. The columns are arranged first and the token is renewed after them. A delivered scroll request is settled by its version, and only without an action."
     },
     "internal/app/result_projection.go:resultProjection": {
-      "digest": "32152ac82f47ec2cc109e1dc63cc4c4e692f9428373581f3ac2929d29f2eda91",
+      "digest": "aebbe46598ff8980fcb58b6c8055e61a38fd7c3a7c8189d33c771a0e408952dd",
       "kind": "execution",
-      "reason": "H18: Canonical result identity tracks backing rows/source/generation and accepted selection only; native candidate fields and binding removed. 2026-12-23：结果身份由槽位的已显示行和选中行计算，读取中的新内容不改变令牌。 2026-12-23：结果身份仍由已显示行的首行地址、行数和选中行计算，改从 State 读取。 页面类型改用同名同值的具名常量，取值和比较不变。 The chosen or opened rows are a rowset.Set, whose revision still moves once for each real change, so the tokens and the published choice are the same. The number of the page comes from commandIdentity, which gives it once from the same counter."
+      "reason": "H18: Canonical result identity tracks backing rows/source/generation and accepted selection only; native candidate fields and binding removed. 2026-12-23：结果身份由槽位的已显示行和选中行计算，读取中的新内容不改变令牌。 2026-12-23：结果身份仍由已显示行的首行地址、行数和选中行计算，改从 State 读取。 页面类型改用同名同值的具名常量，取值和比较不变。 The chosen or opened rows are a rowset.Set, whose revision still moves once for each real change, so the tokens and the published choice are the same. The number of the page comes from commandIdentity, which gives it once from the same counter. It keeps the versions of the list and of its selection for Blame as well, but describes the selected rows only for code search. Blame has a description of its own."
     },
     "internal/app/result_projection.go:resultProjectionToken": {
       "digest": "ecb7da35360d02e2a46f86bf513f0c68018c7b2286b2cb07c80cd923af6e09f5",
@@ -6885,11 +6810,6 @@
       "digest": "0068348d7c113b697a3988015e6f8118d8be3acfa084e5404747de23aa070dd6",
       "kind": "execution",
       "reason": "H18: Existing accepted result selection revision fences relative UI gestures; independent of native candidate and viewport."
-    },
-    "internal/blameread/tokens.go:Tokens": {
-      "digest": "20c4c44af4f1722df6ecdec2b2a93be9eea2d43f294282f7bc82ead7dafc4dca",
-      "kind": "execution",
-      "reason": "H18: Pure bounded syntax computation retains multiline state on original reading worker; no UI State, mutable owner, executor or publication."
     },
     "internal/blameui/runtime.go:*Runtime.Focus": {
       "digest": "1596a7ee6b79cf76916d7366e2f45fbf78c46e7157d047be6e7f8547725bfa80",
@@ -7077,9 +6997,9 @@
       "reason": "从共享搜索布局复制有效列顺序和宽度；脱离原生未提交的手势。 页面类型改用同名同值的具名常量，取值和比较不变。 The four tables share one rule for column order and widths; the owner check, the layout token and the command are the same."
     },
     "internal/app/search_columns.go:*App.prepareSearchColumns": {
-      "digest": "09ec160fdf1044daa7fd723d31d72edd212d3b3a78d4b1785cc37c318bb1f459",
+      "digest": "60cfb0ce06d2804afb2c6552562eb4bc35a199c66785c683fafb7cf9a401eebf",
       "kind": "execution",
-      "reason": "H19：原page-kind/待恢复/可选原token先验，复用纯Table算法验证重复/范围/未知键。 保留搜索页准入和结果列参数，按共享搜索布局校验令牌并构建候选。 2026-12-23：存档未重建时仍拒绝改列，改从首层槽位读取。 页面类型改用同名同值的具名常量，取值和比较不变。 The four tables share one rule for column order and widths; the owner check, the layout token and the command are the same."
+      "reason": "H19：原page-kind/待恢复/可选原token先验，复用纯Table算法验证重复/范围/未知键。 保留搜索页准入和结果列参数，按共享搜索布局校验令牌并构建候选。 2026-12-23：存档未重建时仍拒绝改列，改从首层槽位读取。 页面类型改用同名同值的具名常量，取值和比较不变。 The four tables share one rule for column order and widths; the owner check, the layout token and the command are the same. The arguments are narrowed to those of an arrangement before the shared rule reads them."
     },
     "internal/app/search_command_port.go:*App.bindSearchCommands": {
       "digest": "16f55e2490299738ff727a6c3aa0ad53219aea148c4e469f97c5dcc0a6fe2480",
@@ -7092,9 +7012,9 @@
       "reason": "H19：原current owner/page、guard/document及expected frame均相同才可处理；不借新前台。"
     },
     "internal/app/search_command_port.go:*searchCommandPort.selectIntent": {
-      "digest": "45098b659bce2035b27f3a9a3f9705ed1a0e7bad4db5778edc1b5c493a6e8c22",
+      "digest": "9645df27776964bbd39d19cd955114363f4cc644d414c6e2a0d0ea8bcab2e075",
       "kind": "execution",
-      "reason": "H19：原projection/selection/source先验，纯准备后正式search.select；Accepted仅来自实际Core after值，失败前缀与异步结果分开。"
+      "reason": "H19：原projection/selection/source先验，纯准备后正式search.select；Accepted仅来自实际Core after值，失败前缀与异步结果分开。 prepareResultSelection lost the parameter for the session. The frame and its page are the same."
     },
     "internal/app/search_command_port.go:*searchCommandPort.describeMenu": {
       "digest": "86bb60e9da64fb3a7bc3b79dc66c6fc7773d68a4f12b4da11cff6c8530688d32",
@@ -7843,8 +7763,8 @@
     },
     "internal/app/detail_host.go:*App.projectDetail": {
       "kind": "execution",
-      "digest": "30753ccec471d6ff01d8536e5beb2c19c8fa7a2e98d84000880a43da98ab7991",
-      "reason": "查看比较行时保留历史与详情分栏，按实际显示的目标投影单提交信息或比较端点；旧快照继续冻结操作。 向提交详情标题和元数据投影本区域的可选显示覆盖，原比较端点、操作及正文插槽保持。 详情区仍核对页面与仓库目标，同一次编码生成控件键和独立命令参数。禁用项不注册请求。 从详情提交中按原角色选择姓名和邮箱，仍生成相同的身份动作，不读取其他页面或触发 Git。 比较详情沿用只读身份投影的合并判断。父链接冻结目标 ID，工作范围和详情最大化仍用原命令参数及帧守卫。 仅从当前读取与快照投影等待提示和空态，完整记录经原页面的 layout.panel 控制，文件树仍用 detail.mode。 将同一投影已核对的评论开关同步给工作区布局，不重建评论模型，不增加命令或修改分隔偏好。 延时提示只在任务已有起始时刻且超过阈值时出现，保留上次已显示内容和原选择守卫。 信息收起且正文有命中时为原 layout.panel 按钮加底色和提示，命令参数不变。头像值来自只读投影。评论区按内容取高只传布尔值。 头像颜色随当前主题投影。 2026-12-23：只把过滤文字的读取改为页面选项值，条件不变。 2026-12-23：恢复提示显示存档的位置和任务错误，控件禁用条件不变。 2026-12-23：禁用条件合并为一个等待恢复查询，提示不变。 页面类型改用同名同值的具名常量，取值和比较不变。 It only draws. The colors come from the palette in use instead of functions of the application; the roles asked for, and their fallbacks, are the same. The font of the region is read by the typeface package from the same settings. Only the helper that normalizes the language or the hash length moved to the preferences package. Looks a commit up among the favorites with bookmark.Index, which compares kind, target and path as before. It only reads. It asks historyread.FixedRevision itself; the wrapper that only called it is gone."
+      "digest": "58834a41088d345c1d37c270f7ae58ce11bf1f59bd65023aacabd44179c2d09d",
+      "reason": "查看比较行时保留历史与详情分栏，按实际显示的目标投影单提交信息或比较端点；旧快照继续冻结操作。 向提交详情标题和元数据投影本区域的可选显示覆盖，原比较端点、操作及正文插槽保持。 详情区仍核对页面与仓库目标，同一次编码生成控件键和独立命令参数。禁用项不注册请求。 从详情提交中按原角色选择姓名和邮箱，仍生成相同的身份动作，不读取其他页面或触发 Git。 比较详情沿用只读身份投影的合并判断。父链接冻结目标 ID，工作范围和详情最大化仍用原命令参数及帧守卫。 仅从当前读取与快照投影等待提示和空态，完整记录经原页面的 layout.panel 控制，文件树仍用 detail.mode。 将同一投影已核对的评论开关同步给工作区布局，不重建评论模型，不增加命令或修改分隔偏好。 延时提示只在任务已有起始时刻且超过阈值时出现，保留上次已显示内容和原选择守卫。 信息收起且正文有命中时为原 layout.panel 按钮加底色和提示，命令参数不变。头像值来自只读投影。评论区按内容取高只传布尔值。 头像颜色随当前主题投影。 2026-12-23：只把过滤文字的读取改为页面选项值，条件不变。 2026-12-23：恢复提示显示存档的位置和任务错误，控件禁用条件不变。 2026-12-23：禁用条件合并为一个等待恢复查询，提示不变。 页面类型改用同名同值的具名常量，取值和比较不变。 It only draws. The colors come from the palette in use instead of functions of the application; the roles asked for, and their fallbacks, are the same. The font of the region is read by the typeface package from the same settings. Only the helper that normalizes the language or the hash length moved to the preferences package. Looks a commit up among the favorites with bookmark.Index, which compares kind, target and path as before. It only reads. It asks historyread.FixedRevision itself; the wrapper that only called it is gone. The text that finds a person comes from searchterm.Identity, which has the same rule."
     },
     "internal/app/detail_host.go:*App.detailFrameValid": {
       "digest": "add1478fc7d8ddb6aaa32f7862b7ebd365e899d8b10864409b94f2cb039d1980",
@@ -8668,8 +8588,8 @@
     },
     "internal/app/command_availability.go:buildCommandAvailabilityProfiles": {
       "kind": "execution",
-      "digest": "de539a8507f7ef541e054fb1b20b4d2ef321d10e620cb86bbac1456c25a50959",
-      "reason": "以只读关闭范围计算判断指定标签是否有可关闭的目标，保护主历史并保持原命令准入。 SSH 帮助仅在当前 SSH 面板打开时可用，由同一规则供查询和执行检查。 浏览命令查询与执行共用面板打开条件。 登记模式复用仓库管理面板的草稿可用性观察。普通历史的筛选输入命令沿用页面编辑准入。 2026-12-23：历史筛选的不可用条件改用统一的等待恢复查询，提示文字不变。 2026-12-23：历史筛选的不可用条件合并为一个只读查询，提示不变。 关于面板的规则移到 about 包；功能提供的可用条件按命令接在原来的公共规则（关闭中、归属、窗口）之间，顺序不变，重名直接报错。 功能的规则改为按规则标识登记一次，仍放在关闭中、归属之后和窗口之前；多条命令共用一条规则时不再可能缺条件，与已有规则重名直接报错。about-link 的结果逐项对照相同。 页面类型改用同名同值的具名常量，取值和比较不变。 The rules of the updates and of restarting are declared by their features, with the same checks before and after them. The three rules of the logs moved to their feature. The three rules of the connections come from their feature. A windowless rule checks closing and the owner and leaves the window to the rule itself. The former profiles had no owner check; none of these commands needs a repository or page, so it refuses nothing. The rule of repo.browse moved to its package. It keeps closing, the owner check and the same reason. The three profiles of themes are declared by their package; the others are unchanged. The rule for the version file window is declared by its package. Opening a repository still waits for the dialog of a save, whose slot now comes from the export engine. A rule that a feature marks First is asked before the repository, as the rule of the version files was; closing still comes before it. Two rules are given by the feature. catalog.edit keeps its own, which asks the feature for the same reasons and does not need a free window. Closing and archiving ask the same rule by its own name."
+      "digest": "a1ef2c6a7a4da6e15f3ddea13c92506b6c3591cae66cd9d5b996e18d190471c5",
+      "reason": "以只读关闭范围计算判断指定标签是否有可关闭的目标，保护主历史并保持原命令准入。 SSH 帮助仅在当前 SSH 面板打开时可用，由同一规则供查询和执行检查。 浏览命令查询与执行共用面板打开条件。 登记模式复用仓库管理面板的草稿可用性观察。普通历史的筛选输入命令沿用页面编辑准入。 2026-12-23：历史筛选的不可用条件改用统一的等待恢复查询，提示文字不变。 2026-12-23：历史筛选的不可用条件合并为一个只读查询，提示不变。 关于面板的规则移到 about 包；功能提供的可用条件按命令接在原来的公共规则（关闭中、归属、窗口）之间，顺序不变，重名直接报错。 功能的规则改为按规则标识登记一次，仍放在关闭中、归属之后和窗口之前；多条命令共用一条规则时不再可能缺条件，与已有规则重名直接报错。about-link 的结果逐项对照相同。 页面类型改用同名同值的具名常量，取值和比较不变。 The rules of the updates and of restarting are declared by their features, with the same checks before and after them. The three rules of the logs moved to their feature. The three rules of the connections come from their feature. A windowless rule checks closing and the owner and leaves the window to the rule itself. The former profiles had no owner check; none of these commands needs a repository or page, so it refuses nothing. The rule of repo.browse moved to its package. It keeps closing, the owner check and the same reason. The three profiles of themes are declared by their package; the others are unchanged. The rule for the version file window is declared by its package. Opening a repository still waits for the dialog of a save, whose slot now comes from the export engine. A rule that a feature marks First is asked before the repository, as the rule of the version files was; closing still comes before it. Two rules are given by the feature. catalog.edit keeps its own, which asks the feature for the same reasons and does not need a free window. Closing and archiving ask the same rule by its own name. A feature may state the rule for its own commands under result-selection. Rules are found by command, two for one command stop the program at its start, and commands without one keep the rule of the application."
     },
     "internal/app/command_contracts.go:UICommandContract.clone": {
       "digest": "5d978ca56d95461a53b0860c19ab7e680e68c4ab7c3885d11a40a9a6bc8f39f5",
@@ -8737,9 +8657,9 @@
       "reason": "G2b2b：仅对已注册精确ID绑定原无ID参数typed resolver；共享最终正式绑定，不转旧分派或通用apply。"
     },
     "internal/app/command_routes.go:buildFormalCommandRoutes": {
-      "digest": "90973a60857dcc5f8c12f3a62436550ddfbd1d8e0543da24728837de10a98f8d",
+      "digest": "82c5e5e7e301087e5475e88bc1214dbda1d50d3987e94b83984ef22006ef8f84",
       "kind": "execution",
-      "reason": "history.latest 与定位共用 location 处理器和选择结果。 files.sort 绑定现有文件视图解析、目标和提交路径，结果为 reading。 2026-12-23：四条 files.* 各自登记处理器和请求类型，共用执行构造、发布和 reading 结果。 2026-12-24：内核独立成包，自动化查询返回的错误写明字段名，内容不变，仍只读自动化上下文。 辅助路线不再需要判断关于链接；其余只改名。about.link 的面板控制属性由功能定义给出，值不变。 The tag route is gone because the feature's registration makes the same one: tag.open, repository result, resolved target, the action open-tag and the owner. updates.cancel and app.restart left this table for their features. The restart keeps its control over the application through its definition. Copying, exporting and canceling of the logs are routed by their feature. A step is a control of the application. The profile and configuration routes went to the feature; settings.apply keeps its handler and result. The route of repo.browse is gone; its package registers the command. The route of theme imports is bound by its package. The routes of activity.panel and operations.receipts moved to their features. The export handler is gone; its two commands are declared by the export package. The routes of settings.edit and interface.zoom are gone; both run through the common route of features. The others are unchanged. The route of the four preference commands is gone; they run through the common route of features. The others are unchanged."
+      "reason": "history.latest 与定位共用 location 处理器和选择结果。 files.sort 绑定现有文件视图解析、目标和提交路径，结果为 reading。 2026-12-23：四条 files.* 各自登记处理器和请求类型，共用执行构造、发布和 reading 结果。 2026-12-24：内核独立成包，自动化查询返回的错误写明字段名，内容不变，仍只读自动化上下文。 辅助路线不再需要判断关于链接；其余只改名。about.link 的面板控制属性由功能定义给出，值不变。 The tag route is gone because the feature's registration makes the same one: tag.open, repository result, resolved target, the action open-tag and the owner. updates.cancel and app.restart left this table for their features. The restart keeps its control over the application through its definition. Copying, exporting and canceling of the logs are routed by their feature. A step is a control of the application. The profile and configuration routes went to the feature; settings.apply keeps its handler and result. The route of repo.browse is gone; its package registers the command. The route of theme imports is bound by its package. The routes of activity.panel and operations.receipts moved to their features. The export handler is gone; its two commands are declared by the export package. The routes of settings.edit and interface.zoom are gone; both run through the common route of features. The others are unchanged. The route of the four preference commands is gone; they run through the common route of features. The others are unchanged. blame.open left the location route because its feature prepares it. The other routes are the same."
     },
     "internal/app/command_routes.go:candidateCommandRoute": {
       "digest": "c539adcc4867a208f3ebc26d09e84f483a9b3dba6517c2af84aab878d01d82f6",
@@ -8783,8 +8703,8 @@
     },
     "internal/app/command_routes.go:prepareLocationCommand": {
       "kind": "execution",
-      "reason": "核对同工作树主历史、来源与忙状态，已安装查询的休眠页由这次定位读取并持有原快照。 2026-12-23：休眠主历史的存档改用 parkedReading 取得，只在尚未开始读取时返回，与原判断相同。 页面类型改用同名同值的具名常量，取值和比较不变。",
-      "digest": "0e0e0edc142050ade9105458debfedf9b6480e86cb398c2fce278db06805905e"
+      "reason": "核对同工作树主历史、来源与忙状态，已安装查询的休眠页由这次定位读取并持有原快照。 2026-12-23：休眠主历史的存档改用 parkedReading 取得，只在尚未开始读取时返回，与原判断相同。 页面类型改用同名同值的具名常量，取值和比较不变。 The branch for blame.open is gone; it is prepared by the feature and arrives through locating.",
+      "digest": "ae396ea7a759b2d03d7c2cd4ad6a2faa2ef00cf7cd99462af61f8de43b5726e5"
     },
     "internal/app/command_routes.go:prepareSidebarCommand": {
       "digest": "3644a214fc7d623e2d3f5dbf78b6f77fad814b12643351988cc24cb12fcc920d",
@@ -11158,8 +11078,8 @@
     },
     "internal/app/ui_state.go:*App.observeState": {
       "kind": "execution",
-      "digest": "ec2f4e4c226fea7020fada285b3dd551608284dfc9a6164403987968ace21b2e",
-      "reason": "页面历史搜索观察值只包含条件副本、读取状态和计数，不启动搜索或补全。 公开已生效的头像来源与形状，不包含文件夹、邮箱或图片。 2026-12-23：待恢复标志与归因摘要从查询方法取得，公开字段不变。 2026-12-23：待生效模式改从详情等待目标读取，公开字段不变。 2026-12-23：页面是否已有内容的判断改从 State.Lines 取归因行，公开字段不变。 2026-12-24：侧栏观察字段改从状态值读取，公开字段不变。 2026-12-24：状态标记写明字段名，运行标识、序号和指纹的计算不变。 2026-12-24：逐项核对：读取、历史定位改用按类型的取值函数读取，条件、写入和先后不变。 关于面板是否打开改从 about.State 读取，只读。 正在打开提交的 Blame 执行改由 opensFromBlame 判断，条件相同，公开字段不变。 页面状态仍输出相同的类型文字。 The history state of a tag page asks the content whether it is of the page's target. The published value is the same. About and freshness have types of their packages with the same JSON keys and values. The avatar settings are read through Known as before. The answers about updates and restarting come from their features with the same fields. The task slot is the same one. The logs summarize themselves. Their following slot is still left out of the tasks. Program, server, check and form come from the connections as copies; the answer has the same fields. Reads the state of the browser from its package; the JSON fields are the same. The editor reports itself, and the list of themes has the same fields. A copy of the state is handed out. The history and the activity panel report themselves. The records still stay out of the state token, and the clock of the animation out of the state. Reads the notice of a saved file and the version file window from their engines; the JSON fields are the same. A running command of a feature that carries a lifecycle in its target is described by a copy of it, as the reading commands of the application are. The form, its numbers and the openers come from the settings package in the same shape. Forms are copies. The reports of favorites and sidebar come from their packages and are made of the same values, for the page that is described. It only observes. The path to open is read from the state of the catalog. Reference names, kinds and badges come from refname; the session still decides which snapshot they are read from. The file is read by filecontent, which knows no page; this function still compares repository, binding, revision and path before it installs the result."
+      "digest": "8dc4821483adf52f90fb16e3c6170bf047c89b2d9cb718d97966e696ce62e408",
+      "reason": "页面历史搜索观察值只包含条件副本、读取状态和计数，不启动搜索或补全。 公开已生效的头像来源与形状，不包含文件夹、邮箱或图片。 2026-12-23：待恢复标志与归因摘要从查询方法取得，公开字段不变。 2026-12-23：待生效模式改从详情等待目标读取，公开字段不变。 2026-12-23：页面是否已有内容的判断改从 State.Lines 取归因行，公开字段不变。 2026-12-24：侧栏观察字段改从状态值读取，公开字段不变。 2026-12-24：状态标记写明字段名，运行标识、序号和指纹的计算不变。 2026-12-24：逐项核对：读取、历史定位改用按类型的取值函数读取，条件、写入和先后不变。 关于面板是否打开改从 about.State 读取，只读。 正在打开提交的 Blame 执行改由 opensFromBlame 判断，条件相同，公开字段不变。 页面状态仍输出相同的类型文字。 The history state of a tag page asks the content whether it is of the page's target. The published value is the same. About and freshness have types of their packages with the same JSON keys and values. The avatar settings are read through Known as before. The answers about updates and restarting come from their features with the same fields. The task slot is the same one. The logs summarize themselves. Their following slot is still left out of the tasks. Program, server, check and form come from the connections as copies; the answer has the same fields. Reads the state of the browser from its package; the JSON fields are the same. The editor reports itself, and the list of themes has the same fields. A copy of the state is handed out. The history and the activity panel report themselves. The records still stay out of the state token, and the clock of the animation out of the state. Reads the notice of a saved file and the version file window from their engines; the JSON fields are the same. A running command of a feature that carries a lifecycle in its target is described by a copy of it, as the reading commands of the application are. The form, its numbers and the openers come from the settings package in the same shape. Forms are copies. The reports of favorites and sidebar come from their packages and are made of the same values, for the page that is described. It only observes. The path to open is read from the state of the catalog. Reference names, kinds and badges come from refname; the session still decides which snapshot they are read from. The file is read by filecontent, which knows no page; this function still compares repository, binding, revision and path before it installs the result. The query for the selected Blame line is built in blameNavigationState, including the command that opens a commit. The fields are the same."
     },
     "internal/app/history_selection.go:historyProjection": {
       "kind": "execution",
@@ -12386,26 +12306,6 @@
       "kind": "execution",
       "reason": "2026-12-23：让状态令牌包含全部字段，只编码自身的值。"
     },
-    "internal/app/blame_result.go:*App.beginBlameRead": {
-      "digest": "12627d9401f4a38c54b4607d20b9ccf1ecfd55ae205b8a544148634845631c76",
-      "kind": "execution",
-      "reason": "2026-12-23：恢复与普通读取共用的任务入口：先冻结目标和守卫，再运行一个任务；未获准入时不动槽位，失败或取消只丢掉本次的等待格。 2026-12-23：目标类型移到 blamestate，登记和结束读取的位置与条件不变。 启动改走 pageRead.start，任务槽、资源、取消策略和操作名不变；没有被接纳时直接返回，不碰等待格和别人的槽；其余登记顺序不变。"
-    },
-    "internal/app/blame_result.go:readBlame": {
-      "digest": "6c0637351389fabe63df86fa871a57cbb4fe3e4fc17664e12fead2e8cd62eb40",
-      "kind": "execution",
-      "reason": "2026-12-23：在任务线程中运行，只用冻结的参数；未核对过身份的存档位置先验证仓库，不接触页面。 2026-12-23：目标和内容改用 blamestate 的类型，读取步骤不变，仍不接触页面。"
-    },
-    "internal/app/blame_state.go:*page.awaitBlame": {
-      "digest": "c75b19c258c8ded2cd7f2a31c228de400f6056e045cc5e9b4f04978b96b5acf9",
-      "kind": "execution",
-      "reason": "2026-12-23：把存档装成等待状态，页面级输入立即生效；不启动读取，不提交命令。 2026-12-23：存档字段到目标的对应关系留在这里，等待状态由 State.Park 建立，不启动读取。"
-    },
-    "internal/app/blame_state.go:*page.showBlame": {
-      "digest": "7e568fae8930e5c07da41189f99b70096dbd94c5f80c9d4555fa6d24633d5760",
-      "kind": "execution",
-      "reason": "2026-12-23：内容进入页面的唯一入口：成对替换状态与内容，滚动位置沿用最新值，按行号重新找到选中行。 2026-12-23：先记下组件的滚动位置，再由 State.Show 成对替换目标与内容。找回选中行和沿用滚动位置的规则移到 State。"
-    },
     "internal/app/page_slots.go:*page.awaitRestore": {
       "digest": "293e0c373e02a39bff5f3db0b8946ad00b816de0f059bacbdd7f20473aeae8dd",
       "kind": "execution",
@@ -12415,11 +12315,6 @@
       "digest": "666e970df385e813e1575aa379eb7dd66fdb177a6c8a65cae7ed467012731e27",
       "kind": "execution",
       "reason": "2026-12-23：只读判断：快照正在载入，或手动刷新仓库的来源任务正在进行。不含恢复，供命令行查询区分失败与等待。"
-    },
-    "internal/blamestate/state.go:*State.Lines": {
-      "digest": "b8cd0432119d781182ebd5085041352d545b1020044b6824a69a36448bf63f72",
-      "kind": "execution",
-      "reason": "2026-12-23：只读查询：返回已显示的归因行，不复制，调用方不得修改。"
     },
     "internal/app/search_read_result.go:*App.searchText": {
       "kind": "execution",
@@ -12733,8 +12628,8 @@
     },
     "internal/app/command_domain_route.go:bindFeature": {
       "kind": "execution",
-      "digest": "effb11e351551cb8321b6ce5321526cacc09ce4b01b26ac25ca888977d1d8539",
-      "reason": "把功能的命令接到现有的正式路线：关闭中先拒绝，准备出目标后由 cmdexec.New 建立执行，再由功能执行；没有目标不能开始，也不建立第二套分派。 规则和准备都用命令指向的仓库、页面取得接口；关闭中仍最先拒绝，目标无效时不进入功能。执行、登记和应用级标志不变。 没有条件的规则在登记时就失败；询问时交出功能自己的参数原文，不再交出解不出功能字段的公共参数表。准备与执行不变。 The route fills the owner for a command that needs a repository, as the removed tag route did, and leaves it empty for one that needs nothing. Building the prepared command moved to prepareFeatureIntent. What a feature prepared decides the route: its own intent, a copy or an export. The target is found before preparation; its owner is passed on only when the command needs one. It tells the lookup whether the command's own definition needs a repository or a page; preparation still follows the lookup. Passes on whether a rule decides about the window itself. A command that keeps the palette until it is done says so in its definition, and an export that cannot be written ends before it starts. Nothing else changed for the features that were there. A query of a feature becomes a query route: the target is resolved like that of any command, and the answer is the one the feature gives. It has no intent, no record and no receipt. A FrontOnly command is resolved for the front repository without choosing by its arguments, runs as an application control and records no repository owner, which is what the window over a repository did before. An export of any feature becomes a Saving intent of the export package and takes the ordinary feature path, so there is no second publisher. It hands on whether a rule comes before the repository. A command that a definition marks Uncovered is refused while a panel covers the window, with the text that the four preference commands already had. An intent that names its own action says so in the history. Both happen while the command is prepared; nothing is published here."
+      "digest": "47e866fba7f69506261cfd31265a3888b7b36884a524f7f35c08a9aeddc426db",
+      "reason": "把功能的命令接到现有的正式路线：关闭中先拒绝，准备出目标后由 cmdexec.New 建立执行，再由功能执行；没有目标不能开始，也不建立第二套分派。 规则和准备都用命令指向的仓库、页面取得接口；关闭中仍最先拒绝，目标无效时不进入功能。执行、登记和应用级标志不变。 没有条件的规则在登记时就失败；询问时交出功能自己的参数原文，不再交出解不出功能字段的公共参数表。准备与执行不变。 The route fills the owner for a command that needs a repository, as the removed tag route did, and leaves it empty for one that needs nothing. Building the prepared command moved to prepareFeatureIntent. What a feature prepared decides the route: its own intent, a copy or an export. The target is found before preparation; its owner is passed on only when the command needs one. It tells the lookup whether the command's own definition needs a repository or a page; preparation still follows the lookup. Passes on whether a rule decides about the window itself. A command that keeps the palette until it is done says so in its definition, and an export that cannot be written ends before it starts. Nothing else changed for the features that were there. A query of a feature becomes a query route: the target is resolved like that of any command, and the answer is the one the feature gives. It has no intent, no record and no receipt. A FrontOnly command is resolved for the front repository without choosing by its arguments, runs as an application control and records no repository owner, which is what the window over a repository did before. An export of any feature becomes a Saving intent of the export package and takes the ordinary feature path, so there is no second publisher. It hands on whether a rule comes before the repository. A command that a definition marks Uncovered is refused while a panel covers the window, with the text that the four preference commands already had. An intent that names its own action says so in the history. Both happen while the command is prepared; nothing is published here. A prepared Locate goes to the execution that history.locate uses, with its guards, tasks and cancellation. The other kinds are handled as before."
     },
     "internal/app/command_domain_route.go:featureHandler": {
       "kind": "execution",
@@ -13216,21 +13111,6 @@
       "digest": "c93fa4c66ef756633d9f6765e64be7cf592c22e2e837040a0a710214a635f164",
       "reason": "由刷新按类型拆出，逐句相同。门禁限定只能经类型表从刷新命令调用。"
     },
-    "internal/app/blame_open_execution.go:*App.selectBlameOrigin": {
-      "kind": "execution",
-      "digest": "dfe13a28dadf2ecf0e5e83bfbf0aa7aa3c880939ae067f53c20963c11c6c4875",
-      "reason": "Commits the line of a Blame result whose commit is being opened: only while the page still shows that line of that result and the location is live, with the line before and after in the receipt. It moved here from applyHistoryLocation and was not checked on its own since."
-    },
-    "internal/app/blame_open_execution.go:*blameOrigin.shownBy": {
-      "kind": "execution",
-      "digest": "2777d8dec2d7ad4d5e2a63ca6d2550548e08969c79f651ecdcdfe440b1c5e8bb",
-      "reason": "Compares version, path, read, row, commit and line with what the page shows; one difference is enough to refuse the commit of the line. It only reads."
-    },
-    "internal/app/blame_open_execution.go:opensFromBlame": {
-      "kind": "execution",
-      "digest": "cc2b12601471298c7e26211030a549acab111563deb4074701296cfe0e26d59e",
-      "reason": "Finds the running location command that was started from a line of this page. It only reads; the callers cancel it or describe it."
-    },
     "internal/readtarget/target.go:ReadingTarget.CheckWorkingFileBase": {
       "kind": "execution",
       "digest": "2881ccf9c451b5c3f4a522ed11779ef52f3cd7550eb20fffb7dfd7c709fe14e1",
@@ -13273,8 +13153,8 @@
     },
     "internal/app/command_domain_route.go:readsInBackground": {
       "kind": "execution",
-      "digest": "33e8f95ab25a6e8a4b4b82026a34ed65d91e08728c8de0fb7b70a07c0c533bab",
-      "reason": "Asks whether the intent has a guard for its reads. It only reads, and a command of the application's own is never one."
+      "digest": "7fd680ba84484953ac9069851abc1fdbb3b5b5f50689bff7cf4dcef4912008ef",
+      "reason": "Asks whether the intent has a guard for its reads. It only reads, and a command of the application's own is never one. A command that locates a commit declares its tasks through the location execution, so it does not need to be a Reader."
     },
     "internal/app/tag_host.go:*page.captureTagComponentPose": {
       "kind": "execution",
@@ -19781,11 +19661,6 @@
       "kind": "execution",
       "reason": "草稿标题与正文摘要单独投影，保留确认全文、原仓库、页面、版本及目标。 Moved out of management_host.go without another change, because it belongs to the collaboration part of the window. Reads the catalog through the engine of its feature; the function is otherwise the same."
     },
-    "internal/app/command_steering.go:keepsForRepository": {
-      "kind": "execution",
-      "digest": "292503402dc58613784d22e0971f871e268ef6c6f4fb5f4feb5893f087bae0ab",
-      "reason": "Reads the registered contract of a command. An unknown command keeps nothing."
-    },
     "internal/app/favorites_host.go:*App.saveFavorites": {
       "kind": "execution",
       "digest": "67cdf9193ce5aca1c8a6cfd2d1cc7f9af19b5b7563e3a94f00e7bae141049480",
@@ -21588,8 +21463,8 @@
     },
     "internal/feature/columns.go:ArrangeColumns": {
       "kind": "execution",
-      "digest": "ffde68c25b572bebc1f657dc580813a7d05371a7fe9d1380cb409ca4e709f972",
-      "reason": "It refuses a layout chosen from columns that changed since, then lets the table apply the edit to a copy. It stores nothing; the page that owns the layout publishes the result."
+      "digest": "57afe1056e39c3928e323198907e52e05e369c69bb82cf433d47d07fccf3620d",
+      "reason": "It refuses a layout chosen from columns that changed since, then lets the table apply the edit to a copy. It stores nothing; the page that owns the layout publishes the result. It takes the arguments of an arrangement instead of all shared ones. The rule is the same."
     },
     "internal/feature/columns.go:ColumnArguments": {
       "kind": "execution",
@@ -22241,11 +22116,6 @@
       "digest": "968b265d938f1a14c8195edcb79c2a123cd67ad7a2425e102a17a61fbd132cf0",
       "reason": "Moved unchanged; it passes its arguments to the shared calculation."
     },
-    "internal/app/page_values.go:identityQuery": {
-      "kind": "execution",
-      "digest": "e943c564c665b00f17f028693e76d87c3f005bc569e5bd510dc7fc07f6a29b6b",
-      "reason": "Moved unchanged; it only formats its arguments."
-    },
     "internal/app/page_visits.go:currentVisit": {
       "kind": "execution",
       "digest": "fe877ce93a237444b10ca7cccbfd27ce9849d29ddb56992a48b3058236e60770",
@@ -22326,6 +22196,421 @@
       "digest": "4629fc6c2fe951eaedd87f181afd532e16a5f47cd82e9f97f62ac21fa098d6fb",
       "reason": "Moved to its own file and otherwise the same: each kind of prepared target answers for its own background reads, and an unknown one falls back to the history selection."
     },
+    "internal/app/blame_host.go:*App.blameFrameToken": {
+      "kind": "execution",
+      "digest": "210dbf60286b1fb76cb6f4968afdc14681834b43ed1786408bc27c9ca5673336",
+      "reason": "It moved here from blame_projection.go. The version is asked from the value the page holds; every other part of the token is the same."
+    },
+    "internal/app/blame_host.go:*App.blameFrameValid": {
+      "kind": "execution",
+      "digest": "f0f976ec84845501defa8f57d2acb7f3117e899f3c429520ef429429decee86c",
+      "reason": "It moved here. The document is compared with the one the frame was drawn with; the session, the page, the guard and the token are checked as before."
+    },
+    "internal/app/blame_host.go:*App.blameScene": {
+      "kind": "execution",
+      "digest": "ae001f9fe4d8919bce354c2bfe7e808a4a120d84ed8a4b1f1ce44e8704f3f357",
+      "reason": "It moved here without a change. The scene names the page as it is mounted."
+    },
+    "internal/app/blame_host.go:*App.projectBlame": {
+      "kind": "execution",
+      "digest": "bfb2d65b93ac5ca82681f790a494e0cd53e58f480cfb65f6a76156ccdf946bd9",
+      "reason": "It collects what the application knows about the page, which are the paths, the preferences, the tokens and the columns, and lets the feature describe it. It writes nothing but the identity that the first query of a list creates."
+    },
+    "internal/app/blame_host.go:*App.runBlameAction": {
+      "kind": "execution",
+      "digest": "8278f6770212eba990e236e7ded4833bdcf73e6351ad13d136d1844687850dc6",
+      "reason": "It runs the command that the feature names, with the repository and the page of the frame. An event cannot name another page. A refusal is returned to the component."
+    },
+    "internal/app/blame_pages.go:*App.blameColumnsState": {
+      "kind": "execution",
+      "digest": "b41a3ac5bf480966604ea90bbc71b5ebd2bdd81fdb271541d16373115642a78b",
+      "reason": "It moved here and reads the shared arrangement of Blame pages. Other pages have none."
+    },
+    "internal/app/blame_pages.go:*App.blameNavigationState": {
+      "kind": "execution",
+      "digest": "b51d13da9ef4bf18af8f3e47a1a76873ac6043a685c52cc28b020952060f25df",
+      "reason": "The feature describes the selected line; the application adds the command that is opening a commit of the page. The search for it moved here from observeState."
+    },
+    "internal/app/blame_pages.go:*page.awaitBlame": {
+      "kind": "execution",
+      "digest": "63615313d959579c746f439519a0558cadcd31b997463fce86abaf75ddcd5e10",
+      "reason": "It installs the inputs of the saved page and leaves the page waiting for the saved target with the saved line. It starts no read and runs no command."
+    },
+    "internal/app/blame_pages.go:*page.blameComponentPose": {
+      "kind": "execution",
+      "digest": "ba0686599f87b761523515d75ec8dc9dc18b2432aa0917dd0e747567e1ff62a0",
+      "reason": "It moved here without a change. A report counts only for the same page, scene, document and version, and not while a scroll request is unpainted."
+    },
+    "internal/app/blame_pages.go:*page.blameViewport": {
+      "kind": "execution",
+      "digest": "333de9e7b177aa0d9e24456f760c1268751ec2a058b1f1506c881d9536587fc6",
+      "reason": "It moved here. It prefers what the component reports and otherwise takes the position that the state keeps."
+    },
+    "internal/app/blame_pages.go:*page.captureBlameComponentPose": {
+      "kind": "execution",
+      "digest": "162115162803d1d56c290738dd37a2aacdd816d92fe64e3be2fddfa0c5052773",
+      "reason": "It moved here. It replaces the state by one with the position of the component, which asks the list for nothing."
+    },
+    "internal/app/blame_pages.go:*page.saveWaitingBlame": {
+      "kind": "execution",
+      "digest": "faebaaad14a3054210a7bf544b3d07446d24df652a3739aec5386a607e5a5c64",
+      "reason": "It moved here. A page that waits for its saved target keeps its saved location, and has no reading when it was saved without one. The selected line is saved with the state."
+    },
+    "internal/app/blame_pages.go:*page.showBlame": {
+      "kind": "execution",
+      "digest": "6dc2b41f4379cfeed8464a845039ca958243a823cfbdc93c72d261e51cde86d6",
+      "reason": "It moved here and stays the only way content reaches the page. The position of the component is recorded first and then target and content are replaced together."
+    },
+    "internal/app/blame_pages.go:availabilityContext.blameHost": {
+      "kind": "execution",
+      "digest": "9741814ea17e3c60debbca320edf9fe2a99c52bd93fd1f3b951d696b5d9c9674",
+      "reason": "It binds the host to the session and the page that the command has resolved. It has no effect."
+    },
+    "internal/app/blame_pages.go:blameHost.Columns": {
+      "kind": "execution",
+      "digest": "e951e702cbe3306a87c9d8b660b712877e99ce4b26e0fe7efbf7298d950f968d",
+      "reason": "It reads the arrangement that all Blame pages share."
+    },
+    "internal/app/blame_pages.go:blameHost.Commit": {
+      "kind": "execution",
+      "digest": "f1307730caad9f0b87bab8396270f2c799f877fc12db7ed67c9b9a3b98193876",
+      "reason": "Every change of a Blame command is installed here, in the execution of the command and under the guard of the open page. A refusal ends the command as publication_failed, as publishReadModel does."
+    },
+    "internal/app/blame_pages.go:blameHost.Page": {
+      "kind": "execution",
+      "digest": "4ae705313b2591136a9849be2776a94b00c0ecb56f31b5369e8e85c777382890",
+      "reason": "It describes the page as it is now: what blocks it, its versions, and its state with the latest position of the list. It changes nothing."
+    },
+    "internal/app/blame_pages.go:blameHost.Place": {
+      "kind": "execution",
+      "digest": "552f50e8d1c3657968265d083cfa549d06f088e6fa1acb60725adbe7a8346102",
+      "reason": "It answers the location and the live guard. A page that still waits to be restored answers the saved location, as resolveReadLifecycle does."
+    },
+    "internal/app/blame_pages.go:blameHost.SaveColumns": {
+      "kind": "execution",
+      "digest": "f138bc2524f5a8eaec316b55601683a756fd861863bb870d7f67294403853413",
+      "reason": "It writes the workspace file through saveColumns, which the other tables use too."
+    },
+    "internal/app/blame_pages.go:blameHost.SetColumns": {
+      "kind": "execution",
+      "digest": "393aabec6ab6a48ecd18aa994931793e9b965a4402b88bf4785b0b90bb37de00",
+      "reason": "It replaces the primary arrangement of Blame pages and keeps that of the files. The feature calls it only while Commit installs."
+    },
+    "internal/app/blame_pages.go:blameHost.SetState": {
+      "kind": "execution",
+      "digest": "4e2a8d05cc43b91799b3fc97f3a4ca3f20900296ae8c58aaf6943904b9d31660",
+      "reason": "It replaces the state of the page. The feature calls it only while a commit installs."
+    },
+    "internal/app/blame_pages.go:blameHost.StopOpening": {
+      "kind": "execution",
+      "digest": "cb3ccf8ab65f3ec62f97f065b6523232fc55b0e11d644c0896c77af2fa30cf82",
+      "reason": "It cancels the commands that still open a commit of this page as superseded. The loop moved here from applyResultSelection."
+    },
+    "internal/app/blame_pages.go:opensFromBlame": {
+      "kind": "execution",
+      "digest": "717f960cfd0fac3c63c6727de342e9bc6d53f03815a0816a21fcfb9810b572d7",
+      "reason": "It moved here. It recognizes a running location command that a feature asked for on this Blame page. It only reads."
+    },
+    "internal/app/blame_read_result.go:*App.beginBlameRead": {
+      "kind": "execution",
+      "digest": "afe75c459391cd1c8c40f13d5c94f14f867c2fd1c8ab280f4dbb8e8abef42e61",
+      "reason": "The worker calls blame.Read with the frozen repository, common directory and target. The state takes the read after it was admitted and gives it up when it fails, is canceled or was never started. The slot, the resources and the operation names are the same."
+    },
+    "internal/app/blame_read_result.go:*App.blameReadCurrent": {
+      "kind": "execution",
+      "digest": "8e5194b93fcd624b4a816fb369ab5e663dec299176ccfb511116b0d9baf05f5c",
+      "reason": "It moved here without a change of its conditions."
+    },
+    "internal/app/blame_read_result.go:*App.loadBlame": {
+      "kind": "execution",
+      "digest": "ba3baf22f09fcd18cf9ef90d59996eb6808d7ab77e267b142d8368bff578f896",
+      "reason": "It records the position and freezes the selected line, the revision and the path of the page. It still needs a formal execution."
+    },
+    "internal/app/blame_read_result.go:*App.publishBlameResult": {
+      "kind": "execution",
+      "digest": "86920d6617ce3b3cebeb4bae193346575b5a09be0fff2de66a081185033f4945",
+      "reason": "The content arrives prepared for display. The page is checked before anything is installed, and a result that is refused only ends the wait. The receipts are the same."
+    },
+    "internal/app/command_domain_route.go:availabilityContext.locating": {
+      "kind": "execution",
+      "digest": "15aee7004499b61e4c52ce43847328f8ee39c98a2c2b71cb1535ccbea562b076",
+      "reason": "It builds the location intent for a commit that a feature names, on the page of the command and under its guard. The page that shows the commit may come to the front only if the named page is in front. It starts nothing."
+    },
+    "internal/app/command_steering.go:staysInRepository": {
+      "kind": "execution",
+      "digest": "6d2fc82830f7367b94345b4676ef4a4df29e2cffc0f1f3e47807aa9d3f347e1c",
+      "reason": "It covers the commands that change what is kept for one repository, and those that only change how a page is read. It only reads the definition."
+    },
+    "internal/app/command_steering.go:staysOnPage": {
+      "kind": "execution",
+      "digest": "be3545101ed46e9486d0e68276a8da64765ed2d31110b4e1defd2053782de80f",
+      "reason": "It recognizes a command of a feature with the state history or tab-layout that locates no commit. It only reads the definition."
+    },
+    "internal/app/history_columns.go:*App.saveColumns": {
+      "kind": "execution",
+      "digest": "08ae7a2ee66ffaf760c5eecb7a8966990d7abcb5fa90fd0c1ed033eeb5c4bc00",
+      "reason": "Taken out of saveReadingColumns so that Blame shares it. It writes the workspace file, ends the command as columns_save_failed when that fails, and answers whether there is a file."
+    },
+    "internal/blameview/document.go:Document.WithValues": {
+      "kind": "execution",
+      "digest": "f4b73cab2bdf1524fd1f707a03747fcfaa0f23ba6a93797ce22ffb725ed9fd07",
+      "reason": "It returns a copy under other names and shares the rows, which nobody can change."
+    },
+    "internal/feature/blame/commands.go:*selecting.Apply": {
+      "kind": "execution",
+      "digest": "dcc933347861b0df0a0324f0a38596ea4b52729f37d981bb76ff80e2c06cecc6",
+      "reason": "It refuses once the guard, the list or the selection has changed since the preparation. Selecting another line first gives up the commit that is being opened. One commit installs the line and the scroll request with the lines before and after; selecting the same line without scrolling does nothing."
+    },
+    "internal/feature/blame/commands.go:*selecting.Start": {
+      "kind": "execution",
+      "digest": "33a4731265ebc1fd43c4930d3c93cea21393cbf8e124a9237ccc95c11521b46b",
+      "reason": "It keeps the guard of the page and states the line that is asked for. It changes nothing on the page."
+    },
+    "internal/feature/blame/commands.go:State.FormValues": {
+      "kind": "execution",
+      "digest": "391d0b89932775c4bb7a07a83041ebe083278b33eb7d6444c63317595eae7b4c",
+      "reason": "It computes what a form starts with. It changes nothing."
+    },
+    "internal/feature/blame/commands.go:arrangeColumns": {
+      "kind": "execution",
+      "digest": "e6a5776c2ee1201bdba78d512a8a0aec8a9f31566da505c7f1cd9eb4540630d4",
+      "reason": "It refuses an unavailable repository and other pages, and prepares the shared arrangement. A page that reads can be arranged, as before."
+    },
+    "internal/feature/blame/commands.go:moveSelection": {
+      "kind": "execution",
+      "digest": "7ef2b44f8908fa93ccb5e7b66a4d1f12b2db5a073f9b7cf346452dc0e436a8e9",
+      "reason": "It prepares the selection of the line in a direction."
+    },
+    "internal/feature/blame/commands.go:prepareSelecting": {
+      "kind": "execution",
+      "digest": "cf320845ee58aa5bc70066c8087877e68d5b284d24d0809168422ad31e0d732b",
+      "reason": "It checks the page and both versions and describes the line before and after. It changes nothing."
+    },
+    "internal/feature/blame/content.go:Content.Lines": {
+      "kind": "execution",
+      "digest": "02adabbc153afc0a20872a31f824991808c2a7154c50a855642d8dba02949d59",
+      "reason": "It returns the lines that were read. Callers do not change them."
+    },
+    "internal/feature/blame/content.go:Content.rowOf": {
+      "kind": "execution",
+      "digest": "e65b40ad91b035c7d0c1aa774240392d8e833138b2f63ec4d15f960139290827",
+      "reason": "It finds the line of a target in new content, by its number if there is one and otherwise by its row."
+    },
+    "internal/feature/blame/content.go:ContentOf": {
+      "kind": "execution",
+      "digest": "132605de72fe1deb68864e2097c21a2c5f5d6ba990c090edf9f2249fa1cc3168",
+      "reason": "It prepares the rows, their colors and the keys of their menus once, on the worker. It changes nothing that exists."
+    },
+    "internal/feature/blame/content.go:Navigable": {
+      "kind": "execution",
+      "digest": "d1651eda0f226b7fe71569e694ca6c244edf99bc64ca862913134d3ea354c596",
+      "reason": "It recognizes the ID of a commit that can be opened. All zeros stand for lines that are not committed."
+    },
+    "internal/feature/blame/content.go:Read": {
+      "kind": "execution",
+      "digest": "09f18d694558d51ca87eee99f05acedaf43b9767dc78c00366a53a6cd5597004",
+      "reason": "It runs on the worker with frozen arguments. A saved target is found again in its repository before it is read; any other is read with the repository that is open. It reaches no page."
+    },
+    "internal/feature/blame/content.go:personKey": {
+      "kind": "execution",
+      "digest": "07c2754aa9fa28bee9da3a225b0a1ec6dca242fe7b4b9b4cb39afaf2face188e",
+      "reason": "It names a menu by its commit and its role."
+    },
+    "internal/feature/blame/content.go:tokens": {
+      "kind": "execution",
+      "digest": "8e9ad5ca05241bea8505d9c638c91ed980dbe87ec41d38afb5daa94c78e84471",
+      "reason": "It moved here from blameread. The lines are colored in their order with the state carried over, and a large file or a very long line leaves the file plain."
+    },
+    "internal/feature/blame/feature.go:Feature": {
+      "kind": "execution",
+      "digest": "15c135feacddc9d1bd18629aff9c11ea21d61c9f698d3912a70209a6a7d0057c",
+      "reason": "It declares the four commands, the rule for their availability and the two parts in the workspace file. It has no effect."
+    },
+    "internal/feature/blame/feature.go:Page.blocked": {
+      "kind": "execution",
+      "digest": "9eed35b88e97d540cf2376d208550ef7cf164784b62eb22819a7fa857e349e21",
+      "reason": "It says why no line can be selected, in the order that resultPageDisabled had."
+    },
+    "internal/feature/blame/feature.go:summary": {
+      "kind": "execution",
+      "digest": "a511fbc2056d02c8d29129ef0c5fea7389f0f38fbddfa9b40fa06d90b8f30437",
+      "reason": "It describes a row for receipts, with the revision, the path and the number of lines."
+    },
+    "internal/feature/blame/feature.go:unavailable": {
+      "kind": "execution",
+      "digest": "022bf837a8fbb17b98bba8e552dd33b281aaadfc369ba1136932a1293d919ddf",
+      "reason": "It gives the reason why a command cannot run. A panel over the workspace comes first, and only opening a commit is refused on a page of another worktree."
+    },
+    "internal/feature/blame/state.go:Restore": {
+      "kind": "execution",
+      "digest": "aafed2f7771326c52f563e15bfec3b6a404fcb88dc4d8619ddcf5179513a9f48",
+      "reason": "It turns the saved scroll position into a state that asks the list for it."
+    },
+    "internal/feature/blame/state.go:RestoreSelection": {
+      "kind": "execution",
+      "digest": "1f33427183257f7e5f337bf7ad6c81c3f980cb9b82e0c939b3a13340e0c54855",
+      "reason": "It reads the saved number and row of the selected line."
+    },
+    "internal/feature/blame/state.go:Selection.Of": {
+      "kind": "execution",
+      "digest": "3a9fcbab8c4476387df87822a650a4a6fedbbc6323aa44c25e1e9808a4e53ebd",
+      "reason": "It returns the target with the saved line selected."
+    },
+    "internal/feature/blame/state.go:Selection.Save": {
+      "kind": "execution",
+      "digest": "e2e27bf8c09059f3f21de6fba5eded8e47ff4feaa59b27b3cfe023f90a18d53b",
+      "reason": "It writes the number and the row of the selected line."
+    },
+    "internal/feature/blame/state.go:State.Delivery": {
+      "kind": "execution",
+      "digest": "2d7de9bb05d91478b1ae7d834e34c975f232a2574e107332256795277a074386",
+      "reason": "It returns the scroll request that is still open."
+    },
+    "internal/feature/blame/state.go:State.Document": {
+      "kind": "execution",
+      "digest": "23549d8e7f112b4b603be31e822048f50f0e09ee258681d4bfc05ac87ee2e2d4",
+      "reason": "It returns the lines that are shown under the names of the page."
+    },
+    "internal/feature/blame/state.go:State.Lines": {
+      "kind": "execution",
+      "digest": "b281647b26c4b4a77fcbe4346d061fba24f52391ac21bbd06533a6043fbb7c77",
+      "reason": "It returns the lines that are shown. Callers do not change them."
+    },
+    "internal/feature/blame/state.go:State.MovedTo": {
+      "kind": "execution",
+      "digest": "57f7558560b4f3daf2772a1be94552ebaf87b5e6a6d88f42cbbed0c2c59f3fc6",
+      "reason": "It returns a state that asks the list for a position, with a row and an offset that are possible. An older scroll request is dropped."
+    },
+    "internal/feature/blame/state.go:State.Phase": {
+      "kind": "execution",
+      "digest": "4dd39ee2b5c6dfdf18a081becb9f9a6da652f4bc25e703b13d1d5105e3b1543d",
+      "reason": "It returns how far the wait has come."
+    },
+    "internal/feature/blame/state.go:State.Position": {
+      "kind": "execution",
+      "digest": "8c32152414dc08a9096ddb11605e5fcd02a8547177624f0bf9066d8386b873f9",
+      "reason": "It returns the last known position of the list."
+    },
+    "internal/feature/blame/state.go:State.Reading": {
+      "kind": "execution",
+      "digest": "6a202378591207c9ef81e0ac8bd5f4c882ee76a75dda9e0ea1e6679a34c75cc4",
+      "reason": "It reports whether the state still waits for that read."
+    },
+    "internal/feature/blame/state.go:State.Restoring": {
+      "kind": "execution",
+      "digest": "22cc8b318598e75f99be55f3f497bea06cf9e03ce4fe83e9bd10079d5984d954",
+      "reason": "It returns a saved target as long as its repository is not confirmed."
+    },
+    "internal/feature/blame/state.go:State.RevealedTo": {
+      "kind": "execution",
+      "digest": "0882834ba5e6eaa79f68f7f4400d43669dff9aa746d75493e2452660c0af38b1",
+      "reason": "It returns a state with one scroll request under a new version."
+    },
+    "internal/feature/blame/state.go:State.RowOf": {
+      "kind": "execution",
+      "digest": "b7705529ddb524123ab49d0fe0b587db4a866824fddd15ba20760fb9d7b4071e",
+      "reason": "It finds a line by its number in the file."
+    },
+    "internal/feature/blame/state.go:State.Save": {
+      "kind": "execution",
+      "digest": "1745b1b2712e53c27c1b49698354129e500d9fd9448e019408257d53c7878242",
+      "reason": "It writes the scroll position."
+    },
+    "internal/feature/blame/state.go:State.SelectedLine": {
+      "kind": "execution",
+      "digest": "9f2426609016a9fd532a10e6d8e7a54185d3dfc3b23e70795c4679f965b4f781",
+      "reason": "It returns the number of the selected line, or 0."
+    },
+    "internal/feature/blame/state.go:State.Shown": {
+      "kind": "execution",
+      "digest": "ecaebbf71c8f5d27ebb14d058fdcb8353e0a42081c373bb4bc96751b3ddbc96c",
+      "reason": "It reports whether content is shown."
+    },
+    "internal/feature/blame/state.go:State.Version": {
+      "kind": "execution",
+      "digest": "becbeb68fa0273e21e5ac67ccb64856d2638a1b964a92e0541f92850dd5f5b69",
+      "reason": "It returns the number of the last request to the list."
+    },
+    "internal/feature/blame/state.go:State.WithDelivered": {
+      "kind": "execution",
+      "digest": "812d7042d0cec88e58f40612cb7f17e7dd03e5b71fe5c93be3b904654477d536",
+      "reason": "It drops the scroll request only when its own version was delivered."
+    },
+    "internal/feature/blame/state.go:State.WithPosition": {
+      "kind": "execution",
+      "digest": "ff7c1ab995f3b24205361d062ee851d8cd1fac0ad458dfa7bd427b9d9fc3d404",
+      "reason": "It records a position without asking the list for it."
+    },
+    "internal/feature/blame/state.go:State.WithRead": {
+      "kind": "execution",
+      "digest": "e8c1d64b70d263bca33530b6afc3b44b23940e6d492c6ccfc0db82633d7a078c",
+      "reason": "It follows a read. What is shown stays."
+    },
+    "internal/feature/blame/state.go:State.WithSelection": {
+      "kind": "execution",
+      "digest": "bbdc1e5fa939e17768cb6adba776eeb51981cc307d61e35174b599ebe352c610",
+      "reason": "It selects the saved row."
+    },
+    "internal/feature/blame/state.go:State.WithoutRead": {
+      "kind": "execution",
+      "digest": "781aad125f1103f7ab235bb64e36623ac4d454158fd9612aaaa2841891e5a473",
+      "reason": "It ends the wait for that read only. A page that shows nothing keeps its target, so that it can be saved and read again."
+    },
+    "internal/feature/blame/view.go:Arranged": {
+      "kind": "execution",
+      "digest": "0e7d7e8eaf5d3dd33ad6f2ad10dbbf446d199542490e549f6af7c2ac9eee84b6",
+      "reason": "It names the command for columns that were dragged, with the version of the arrangement they were dragged from."
+    },
+    "internal/feature/blame/view.go:Order": {
+      "kind": "execution",
+      "digest": "84fc728a0f60fb0ec8a773b47e43f822ded44669d3298db8680dcd3ae959f1b9",
+      "reason": "It turns one action of the component into one command. The line and its commit must be in the document that was drawn, a menu key must be one of its menus, and anything else is refused. It runs nothing."
+    },
+    "internal/feature/blame/view.go:State.menus": {
+      "kind": "execution",
+      "digest": "83841074c13881915a9f188403b7ce942076677a19cafea8f500af8996bcd6f0",
+      "reason": "It lists the menus of the authors and committers and the command behind each entry. Entries without a name or an address are disabled."
+    },
+    "internal/feature/blame/view.go:holds": {
+      "kind": "execution",
+      "digest": "c1a34c5dc8d8539a434011718797515e194f38cd924af8cd23963a7eedbaf411",
+      "reason": "It looks for the line with that number and commit in the document that was drawn."
+    },
+    "internal/feature/columns.go:*arrangement[H].Apply": {
+      "kind": "execution",
+      "digest": "61daead2839bb886c357557fee72914d6618d615b0f501cad253c8f1d3eea98c",
+      "reason": "It installs an arrangement that differs and then saves it. The same arrangement is saved again, because saving may have failed before. Each step ends with its own receipt and its own reason when it fails."
+    },
+    "internal/feature/columns.go:*arrangement[H].Start": {
+      "kind": "execution",
+      "digest": "429c711a04178ec95f4acf82f3debdf6748e86446cdc848d266969fceb7aa997",
+      "reason": "It states the arrangement that is asked for, under the guard of the page. It changes nothing."
+    },
+    "internal/feature/columns.go:Arrange": {
+      "kind": "execution",
+      "digest": "dd043d8fb02cd2c3d3f0751f75a229ad85aa6cd5e4682bde9fe9c79679f9e7de",
+      "reason": "It checks the arrangement and describes it before and after. It changes nothing."
+    },
+    "internal/feature/columns.go:ColumnsRequestOf": {
+      "kind": "execution",
+      "digest": "4a197c6361acf3c180466f5f707a9389a6c3b41a50edbacfecf63787a670f25b",
+      "reason": "It copies the arguments of an arrangement from the shared ones."
+    },
+    "internal/feature/output.go:NewLocate": {
+      "kind": "execution",
+      "digest": "564443dcfcf5976298c93049e3bfd8a1edd9b858f2f14476aca11ce2263252e3",
+      "reason": "It declares a command whose preparation names a commit that the application then locates. It runs nothing."
+    },
+    "internal/feature/reading.go:ReadingStart": {
+      "kind": "execution",
+      "digest": "d5752b1963deaaa24e94039d8ec7f0e9e5093537202ae75495c81fb493ebdbe4",
+      "reason": "It builds what a command starts with that only changes how a page is read: the guard, the request and the facts."
+    },
+    "internal/searchterm/kind.go:Identity": {
+      "kind": "execution",
+      "digest": "0e5753084f6c71902048780ad43ad39a03d53a55a36538799877b9c5897df7f8",
+      "reason": "It moved here from the application. It prefers the address of a person and otherwise takes the name."
+    },
     "internal/app/session_references.go:*session.head": {
       "kind": "execution",
       "digest": "7ca37745139c2d711e57af712f49894fa2dfbf3052a957432a9ab51e1782cc60",
@@ -22350,6 +22635,76 @@
       "kind": "execution",
       "digest": "b1ff07077fe9856475a855fe5d933ad543b6e3bf0b7f7a6ad76cbc3ab9c638b6",
       "reason": "It accepts only finite coordinates that are not negative, so that NaN and infinity from a component are refused. It was validHistoryCoordinate in history_host.go."
+    },
+    "internal/feature/blame/commands.go:State.moved": {
+      "kind": "execution",
+      "digest": "7b171d8070067b2a166efb53c57849c7b29a852b8841f1aaf687e14263ee9c27",
+      "reason": "It computes the row that a direction leads to, within the list. Without a selected line it is the first."
+    },
+    "internal/feature/blame/commands.go:State.named": {
+      "kind": "execution",
+      "digest": "3d43022bbf6a81e0ec51448934b5740345498a7de206c96ce28b7c4d2a22684e",
+      "reason": "It finds the line that a command names by its number in the file, or takes the selected one. It refuses numbers that the list does not have."
+    },
+    "internal/feature/blame/commands.go:openOrigin": {
+      "kind": "execution",
+      "digest": "0cb4ca725ca752f9eb61f815ccc819a93c3137d8c0539e7fd872827d9361e31b",
+      "reason": "It finds the line and its commit and describes how the page changes. It refuses while the page reads, for uncommitted lines, for a commit that has changed, and without a window. Live compares the revision, the path, the read, the row, the commit and the number of the line. Nothing changes before Install."
+    },
+    "internal/feature/blame/commands.go:selectLine": {
+      "kind": "execution",
+      "digest": "2170a761e77d65857e8d25012c1d1167440acddd1434e7a2d70151dc74e1d54f",
+      "reason": "It prepares the selection of a numbered line and refuses it when the line belongs to another commit than the one named."
+    },
+    "internal/feature/blame/feature.go:State.Navigation": {
+      "kind": "execution",
+      "digest": "d920d4583f440cf03c8869ea22ad5e3e0a5039d4918ee05beaf004706346eaa2",
+      "reason": "It describes the selected line and the neighbouring groups for a query. It changes nothing."
+    },
+    "internal/feature/blame/state.go:New": {
+      "kind": "execution",
+      "digest": "dc2175c17081c2a903f40b13519da268aaf465e514bf66c1818a232bbab21777",
+      "reason": "A state that shows nothing and has no line selected."
+    },
+    "internal/feature/blame/state.go:State.Awaiting": {
+      "kind": "execution",
+      "digest": "828f6f3ffea1154174f4df1a7afa672f292d42cc4c9c62c39d5f4fb61b19b899",
+      "reason": "It returns a state that has forgotten its content and waits for a target. The page that is held elsewhere does not change."
+    },
+    "internal/feature/blame/state.go:State.GroupRow": {
+      "kind": "execution",
+      "digest": "e933f9d3f09a4b47a05d8289f0ac471e201f8fbfd5d294cf73c31505d55e5537",
+      "reason": "It finds the first row of the neighbouring group from another commit, or stays on the selected one. The rule moved here without a change."
+    },
+    "internal/feature/blame/state.go:State.Row": {
+      "kind": "execution",
+      "digest": "086fefa602b8f34168888fa59389e4191468a5f29c057936e615ce089639e4f3",
+      "reason": "It returns the selected row."
+    },
+    "internal/feature/blame/state.go:State.Selected": {
+      "kind": "execution",
+      "digest": "52dbab9f158d4d6d1d5f6f358f41e7f4c5df65e81065fdb6f1bd4b6c619ac52f",
+      "reason": "It returns the selected line if the content has it."
+    },
+    "internal/feature/blame/state.go:State.Selection": {
+      "kind": "execution",
+      "digest": "b37fd12c222ff3b1fbe49da309fae5753e2d034b855c353125924983a3ed643f",
+      "reason": "It returns the selected line, or the saved one while the page still waits for it. A page that was never shown is therefore saved as it was."
+    },
+    "internal/feature/blame/state.go:State.WithContent": {
+      "kind": "execution",
+      "digest": "f976f58562c9094c44b4b2f566f8f14a9c99bf45515ace0b664a4e376e62ccf4",
+      "reason": "It replaces the target and the content together, finds the selected line again and ends the wait. The position stays unless the target asks for its line."
+    },
+    "internal/feature/blame/state.go:State.WithRow": {
+      "kind": "execution",
+      "digest": "56366a01d8c90a339877687a3acfffdd20d304ce9a417a38808475227cbeab30",
+      "reason": "It returns a state with another row selected."
+    },
+    "internal/feature/blame/view.go:View": {
+      "kind": "execution",
+      "digest": "b272efde405722552bb3b894ccb7563d0bf79edcf9835a6b9ee2b606a53c05ae",
+      "reason": "It describes the page for the component. It changes nothing."
     }
   },
   "commands": {
@@ -22455,8 +22810,8 @@
     },
     "blame.move": {
       "route": "dedicated",
-      "reason": "Dedicated intent/publication dispatch; see existing feature-state contracts. Does not imply universal Undo or composability. G2b1逐项核对：blame.move显式关联read-lifecycle，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：blame.move准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H18: Relative group toolbar/Alt arrows freeze original frame/selection and share formal result selection; one revision-bound delivery is acknowledged only by actual paint. G2b2b逐项核对：blame.move直接绑定read-lifecycle正式路线；可用result-selection、主要状态history、实际结果selection，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "read-lifecycle",
+      "reason": "Dedicated intent/publication dispatch; see existing feature-state contracts. Does not imply universal Undo or composability. G2b1逐项核对：blame.move显式关联read-lifecycle，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：blame.move准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H18: Relative group toolbar/Alt arrows freeze original frame/selection and share formal result selection; one revision-bound delivery is acknowledged only by actual paint. G2b2b逐项核对：blame.move直接绑定read-lifecycle正式路线；可用result-selection、主要状态history、实际结果selection，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The command is declared and prepared in internal/feature/blame and registered by its package. Its admission, availability, state, result, parameters and place in the list are the same.",
+      "handler": "feature:blame.move",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "result-selection",
@@ -22465,8 +22820,8 @@
     },
     "blame.open": {
       "route": "dedicated",
-      "reason": "Dedicated intent/publication dispatch; see existing feature-state contracts. Does not imply universal Undo or composability. G2b1逐项核对：blame.open显式关联location，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：blame.open准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H18: Original row OID/line is explicit for hash/Enter/toolbar; existing async location and required detail retain cancellation, partial prefix and original source. G2b2b逐项核对：blame.open直接绑定location正式路线；可用result-selection、主要状态history、实际结果selection，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "location",
+      "reason": "Dedicated intent/publication dispatch; see existing feature-state contracts. Does not imply universal Undo or composability. G2b1逐项核对：blame.open显式关联location，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：blame.open准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H18: Original row OID/line is explicit for hash/Enter/toolbar; existing async location and required detail retain cancellation, partial prefix and original source. G2b2b逐项核对：blame.open直接绑定location正式路线；可用result-selection、主要状态history、实际结果selection，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The command is declared and prepared in internal/feature/blame, which names the commit; the application locates it with the execution of history.locate. Its admission, availability, state, result, parameters and place in the list are the same.",
+      "handler": "feature:blame.open",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "result-selection",
@@ -22475,8 +22830,8 @@
     },
     "blame.select": {
       "route": "dedicated",
-      "reason": "Dedicated intent/publication dispatch; see existing feature-state contracts. Does not imply universal Undo or composability. G2b1逐项核对：blame.select显式关联read-lifecycle，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：blame.select准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H18: Native finite original line/OID submits same formal selection; actual selection and optional reveal coordinate one accepted execution, saved row is distinct from viewport. G2b2b逐项核对：blame.select直接绑定read-lifecycle正式路线；可用result-selection、主要状态history、实际结果selection，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "read-lifecycle",
+      "reason": "Dedicated intent/publication dispatch; see existing feature-state contracts. Does not imply universal Undo or composability. G2b1逐项核对：blame.select显式关联read-lifecycle，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：blame.select准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H18: Native finite original line/OID submits same formal selection; actual selection and optional reveal coordinate one accepted execution, saved row is distinct from viewport. G2b2b逐项核对：blame.select直接绑定read-lifecycle正式路线；可用result-selection、主要状态history、实际结果selection，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The command is declared and prepared in internal/feature/blame and registered by its package. Its admission, availability, state, result, parameters and place in the list are the same.",
+      "handler": "feature:blame.select",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "result-selection",
@@ -24485,10 +24840,10 @@
     },
     "blame.columns": {
       "route": "dedicated",
-      "handler": "read-lifecycle",
+      "handler": "feature:blame.columns",
       "admission": "explicit-or-foreground",
       "undo": "none",
-      "reason": "沿原页面和正式列命令完成拖动释放、版本校验及应用回执。同类型跨仓库共享布局，保存到工作区顶层；失败保留已应用前缀及旧快照，同值可重试。恢复只安装数据。",
+      "reason": "沿原页面和正式列命令完成拖动释放、版本校验及应用回执。同类型跨仓库共享布局，保存到工作区顶层；失败保留已应用前缀及旧快照，同值可重试。恢复只安装数据。 The command is declared and prepared in internal/feature/blame and registered by its package. Its admission, availability, state, result, parameters and place in the list are the same.",
       "availability": "base",
       "state": "tab-layout",
       "result": "reading"

@@ -44,7 +44,7 @@ const (
 	availableHistoryLoad    feature.AvailabilityID = "history-load"
 	availableComparisonSwap feature.AvailabilityID = "comparison-swap"
 	availableFiles          feature.AvailabilityID = "files"
-	availableResult         feature.AvailabilityID = "result-selection"
+	availableResult         feature.AvailabilityID = feature.AvailableResult
 	availableReading        feature.AvailabilityID = "reading"
 	availableQueryRetry     feature.AvailabilityID = "query-retry"
 	availableModal          feature.AvailabilityID = "workspace-modal"
@@ -105,6 +105,7 @@ func buildCommandAvailabilityProfiles() map[feature.AvailabilityID]availabilityP
 	terminal := func(check func(availabilityContext, commandDefinition) string) availabilityProfile {
 		return availabilityProfile{rules: []availabilityRule{closing, availabilityFinish(check)}}
 	}
+	rows := map[string]func(availabilityContext, commandDefinition) string{} // of features, by command
 	profiles := map[feature.AvailabilityID]availabilityProfile{
 		availableUserSequence: terminal(func(a availabilityContext, d commandDefinition) string { return a.sequenceDisabled(d.ID) }),
 		availableBase:         base(),
@@ -211,10 +212,13 @@ func buildCommandAvailabilityProfiles() map[feature.AvailabilityID]availabilityP
 			return ""
 		})),
 		availableResult: base(availabilityCheck(func(a availabilityContext, d commandDefinition) string {
+			if available := rows[d.ID]; available != nil {
+				return available(a, d)
+			}
 			if a.workspaceModalOpen() {
 				return "请先关闭当前面板"
 			}
-			return resultPageDisabled(a.owner, a.page, d.ID)
+			return resultPageDisabled(a.page, d.ID)
 		})),
 		availableReading:    base(availabilityCheck(func(a availabilityContext, d commandDefinition) string { return readingPageDisabled(a.page, d.ID) })),
 		availableQueryRetry: base(availabilityCheck(availableModalTarget), availabilityCheck(func(a availabilityContext, _ commandDefinition) string { return retryQueryDisabled(a.page) })),
@@ -263,6 +267,20 @@ func buildCommandAvailabilityProfiles() map[feature.AvailabilityID]availabilityP
 	}
 	for _, f := range registeredFeatures() {
 		for _, rule := range f.rules {
+			if rule.id == availableResult {
+				if rule.first || rule.windowless {
+					panic("rows need a page and a window: " + f.name)
+				}
+				for _, c := range f.commands {
+					if c.Availability == rule.id {
+						if rows[c.ID] != nil {
+							panic("duplicate availability rules: " + c.ID)
+						}
+						rows[c.ID] = rule.unavailable
+					}
+				}
+				continue
+			}
 			if _, exists := profiles[rule.id]; exists {
 				panic("duplicate availability rules: " + string(rule.id))
 			}

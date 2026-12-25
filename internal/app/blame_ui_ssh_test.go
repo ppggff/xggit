@@ -1,11 +1,12 @@
 package app
 
 import (
-	"github.com/egoist/mygo/ui"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/egoist/mygo/ui"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/workspacenav"

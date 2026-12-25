@@ -101,7 +101,7 @@ func TestBlameNativePendingRelativeGestureCannotAcquireNewSelection(t *testing.T
 			// Alternate groups preserve the intrinsic lines, but give both group buttons
 			// valid distinct semantic destinations without another Git read.
 			showBlameLines(p, []gitread.BlameLine{{Line: 1, OID: strings.Repeat("a", 40)}, {Line: 2, OID: strings.Repeat("b", 40)}, {Line: 3, OID: strings.Repeat("c", 40)}})
-			p.blame.Select(1)
+			p.blame = p.blame.WithRow(1)
 			tt := ui.NewTester(func(c *ui.Context) { a.blameView(c, a.current(), p) }, 800, 400)
 			rect, ok := tt.Find(label)
 			if !ok {
@@ -289,7 +289,7 @@ func TestBlameHostRejectsFrozenMenuAndRowFromReplacedFrame(t *testing.T) {
 	s := a.current()
 	other := newPage(p.repo, "other", "history")
 	s.pages.Append(other)
-	r := blameui.Report{Scene: frame.scene, DocumentID: frame.document, Error: "component error"}
+	r := blameui.Report{Scene: frame.drawn.Values.Scene, DocumentID: frame.drawn.Document, Error: "component error"}
 	if err := a.consumeBlameReport(frame, r); err == nil || err.Error() != r.Error {
 		t.Fatal("lost current error", err)
 	}
@@ -300,10 +300,10 @@ func TestBlameHostRejectsFrozenMenuAndRowFromReplacedFrame(t *testing.T) {
 	}
 	ui.NewTester(func(c *ui.Context) { frame = a.projectBlame(c, s, p) }, 850, 350)
 	row, _ := frame.model.Document().Row(0)
-	action := blameui.Action{Scene: frame.scene, DocumentID: frame.document, Token: frame.token, Kind: "select", Source: "button", Line: row.Line, OID: row.OID}
+	action := blameui.Action{Scene: frame.drawn.Values.Scene, DocumentID: frame.drawn.Document, Token: frame.token, Kind: "select", Source: "button", Line: row.Line, OID: row.OID}
 	p.sourceRev = "replacement"
 	roots := len(a.commands.order)
-	err := a.consumeBlameReport(frame, blameui.Report{Scene: frame.scene, DocumentID: frame.document, Actions: []blameui.Action{action}})
+	err := a.consumeBlameReport(frame, blameui.Report{Scene: frame.drawn.Values.Scene, DocumentID: frame.drawn.Document, Actions: []blameui.Action{action}})
 	if err == nil || len(a.commands.order) != roots {
 		t.Fatal("old row acquired replacement page")
 	}

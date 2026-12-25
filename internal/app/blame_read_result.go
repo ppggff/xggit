@@ -2,11 +2,9 @@ package app
 
 import (
 	"context"
-	"xggit/internal/blameread"
-	"xggit/internal/blamestate"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/blame"
 	"xggit/internal/gitread"
-	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
 	"xggit/internal/readtarget"
 )
@@ -17,12 +15,12 @@ import (
 type blameRead struct {
 	pageRead
 	common string
-	next   blamestate.Target
+	next   blame.Target
 	record bool
 }
 type blameReadResult struct {
 	repo    *gitread.Repo
-	content blamestate.Content
+	content blame.Content
 	failure error
 }
 
@@ -37,11 +35,11 @@ func (a *App) loadBlame(p *page) {
 		return
 	}
 	p.captureBlameComponentPose()
-	next := blamestate.Target{Location: p.repo.Location(), Revision: p.sourceRev, Path: p.currentPath, Line: p.blame.SelectedLine(), Row: p.blame.Row()}
+	next := p.blame.Selection().Of(blame.Target{Location: p.repo.Location(), Revision: p.sourceRev, Path: p.currentPath})
 	a.beginBlameRead(e, a.commands.activeTask, s, p, next, a.repositoryTaskResources(e, &p.primaryJob, p.repo))
 }
 
-func (a *App) beginBlameRead(e *cmdexec.Execution, parent *cmdexec.Task, s *session, p *page, next blamestate.Target, resources taskResources) {
+func (a *App) beginBlameRead(e *cmdexec.Execution, parent *cmdexec.Task, s *session, p *page, next blame.Target, resources taskResources) {
 	plan := &blameRead{pageRead: a.newPageRead(s, p, &p.primaryJob, e), common: s.repo.Identity(), next: next, record: p.recordReadingVisit}
 	plan.resources = resources
 	p.recordReadingVisit = false
@@ -50,36 +48,22 @@ func (a *App) beginBlameRead(e *cmdexec.Execution, parent *cmdexec.Task, s *sess
 		operation = "restore-page"
 	}
 	if !plan.start(a, parent, next.Location, operation, func(ctx context.Context) (func(), error) {
-		result := readBlame(ctx, plan)
+		var result blameReadResult
+		result.repo, result.content, result.failure = blame.Read(ctx, plan.repo, plan.common, plan.next)
 		return func() { a.publishBlameResult(plan, result) }, result.failure
 	}) {
 		return
 	}
-	p.blame.Begin(next, plan.generation)
+	p.blame = p.blame.WithRead(next, plan.generation)
 	if !p.primaryJob.Busy {
-		p.blame.Drop(plan.generation)
+		p.blame = p.blame.WithoutRead(plan.generation)
 		return
 	}
 	p.primaryJob.OnResult = func(err error) {
 		if err != nil {
-			p.blame.Drop(plan.generation)
+			p.blame = p.blame.WithoutRead(plan.generation)
 		}
 	}
-}
-
-func readBlame(ctx context.Context, plan *blameRead) blameReadResult {
-	next, result := plan.next, blameReadResult{repo: plan.repo}
-	if next.Unverified {
-		var restored historyread.RestoreResult
-		restored, result.failure = historyread.Restore(ctx, historyread.RestoreRequest{Location: next.Location, Common: plan.common, Kind: "blame", Revision: next.Revision, Path: next.Path})
-		result.repo, result.content.Lines = restored.Repo, restored.Blame
-	} else {
-		result.content.Lines, result.failure = plan.repo.Blame(ctx, next.Revision, next.Path)
-	}
-	if result.failure == nil {
-		result.content.Tokens = blameread.Tokens(next.Path, result.content.Lines)
-	}
-	return result
 }
 
 func (a *App) blameReadCurrent(plan *blameRead) bool {
@@ -102,13 +86,13 @@ func (a *App) publishBlameResult(plan *blameRead, result blameReadResult) bool {
 					plan.execution.Fail("invalid_restore_result", plan.slot.Err)
 				}
 			}
-			p.blame.Drop(plan.generation)
+			p.blame = p.blame.WithoutRead(plan.generation)
 		}
 		return false
 	}
 	v := pageReadResult{from: plan.repo, body: bodySummary{Kind: "blame", Status: pageReadStatus(result.failure), Revision: plan.next.Revision, Path: plan.next.Path}}
 	if result.failure == nil {
-		v.body.Count = len(result.content.Lines)
+		v.body.Count = len(result.content.Lines())
 		v.install = func() { p.showBlame(plan.next, result.content) }
 	}
 	if restoring {
@@ -119,7 +103,7 @@ func (a *App) publishBlameResult(plan *blameRead, result blameReadResult) bool {
 		}
 	}
 	if !plan.publish(a, v) {
-		p.blame.Drop(plan.generation)
+		p.blame = p.blame.WithoutRead(plan.generation)
 		return false
 	}
 	if result.failure == nil && plan.record && plan.execution != nil {

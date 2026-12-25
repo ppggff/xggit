@@ -96,9 +96,9 @@ func featureSideFiles(root string) (map[string]bool, error) {
 }
 
 // commandConstructors declare a command, by what it does: a change of its own,
-// a text to copy, a file to write or an answer. All but the last share
+// a text to copy, a file to write, a commit to show or an answer. All but the last share
 // newCommand.
-var commandConstructors = []string{"NewCommand", "NewCopy", "NewExport", queryConstructor}
+var commandConstructors = []string{"NewCommand", "NewCopy", "NewExport", "NewLocate", queryConstructor}
 
 // queryConstructor declares a command that only observes, whatever its
 // definition says.

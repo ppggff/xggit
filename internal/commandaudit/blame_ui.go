@@ -49,6 +49,7 @@ func blameUISource(r *Report, rel string, file *ast.File) {
 	if view {
 		contracts = map[string][2][]string{
 			"NewDocument": {{"DocumentValues", "[]Row"}, {"Document"}},
+			"WithValues":  {{"DocumentValues"}, {"Document"}},
 			"Values":      {{}, {"DocumentValues"}}, "Len": {{}, {"int"}}, "Row": {{"int"}, {"Row", "bool"}},
 			"New":     {{"Values", "Options", "Document", "Reading", "[]Label", "[]PersonMenu"}, {"Snapshot"}},
 			"Options": {{}, {"Options"}}, "Document": {{}, {"Document"}}, "Reading": {{}, {"Reading"}},

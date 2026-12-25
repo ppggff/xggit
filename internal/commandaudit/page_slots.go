@@ -14,6 +14,7 @@ func pageSlotSource(r *Report, rel string, file *ast.File) {
 		return
 	}
 	issue := func(text string) { r.Violations = append(r.Violations, "Page slot "+text+": "+rel) }
+	const blameState = "internal/feature/blame/state.go:"
 	const slots, history, detail, search = "page_slots.go:", "history_read_result.go:", "detail_read_result.go:", "search_read_result.go:"
 	owners := map[string][]string{
 		".primary.park":    {slots + "awaitRestore", slots + "awaitList"},
@@ -48,7 +49,13 @@ func pageSlotSource(r *Report, rel string, file *ast.File) {
 		".detail.next.reading":  {detail + "installDetailResult", slots + "reopenAt", slots + "settleFile", slots + "dropReading"},
 	}
 	// The wait underneath a slot changes only together with its target.
-	steps := map[string]string{"Park": "park", "Begin": "begin", "Stop": "stop", "Drop": "drop", "Clear": ""}
+	steps := map[string][]string{
+		"Park":  {slots + "park", blameState + "Awaiting"},
+		"Begin": {slots + "begin", blameState + "WithRead"},
+		"Stop":  {slots + "stop", blameState + "WithoutRead"},
+		"Drop":  {slots + "drop", blameState + "WithoutRead"},
+		"Clear": {blameState + "WithContent"},
+	}
 	// These assign fields of other types: a menu request and match details.
 	sameName := []string{"navigation_menus.go:newNavigationMenuPlan", "navigator_match.go:scoreTerms"}
 	for _, decl := range file.Decls {
@@ -61,7 +68,7 @@ func pageSlotSource(r *Report, rel string, file *ast.File) {
 			switch x := n.(type) {
 			case *ast.SelectorExpr:
 				text := strings.ReplaceAll(selectorText(x), ".slotWait", "")
-				if step, change := steps[x.Sel.Name]; change && strings.HasSuffix(selectorText(x.X), ".wait") && where != slots+step {
+				if step, change := steps[x.Sel.Name]; change && strings.HasSuffix(selectorText(x.X), ".wait") && !slices.Contains(step, where) {
 					issue("changes outside its owner " + where + " " + text)
 				}
 				for call, allowed := range owners {

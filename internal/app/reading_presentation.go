@@ -25,7 +25,7 @@ import (
 
 func readingPresentationCommand(id string) bool {
 	switch id {
-	case "search.columns", "blame.columns", "files.columns", "history.columns", "diff.context", "diff.expand", "markdown.diagram", "layout.resize", "layout.reset", "editor.configure", "layout.panel", "layout.detail", "file.view", "search.input", "history.background", "history.find", "page.top", "image.zoom", "markdown.toc", "diff.navigate":
+	case "search.columns", "files.columns", "history.columns", "diff.context", "diff.expand", "markdown.diagram", "layout.resize", "layout.reset", "editor.configure", "layout.panel", "layout.detail", "file.view", "search.input", "history.background", "history.find", "page.top", "image.zoom", "markdown.toc", "diff.navigate":
 		return true
 	}
 	return false
@@ -220,16 +220,6 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 		}
 		tab := a.tabLayouts[p.kind]
 		before, after = feature.ColumnsPresentation("search-columns", tablecolumns.Columns(tab.Primary)), feature.ColumnsPresentation("search-columns", tablecolumns.Columns(layout))
-		tab.Primary = layout
-		swap = func() { a.setTabLayout(p.kind, tab) }
-	case "blame.columns":
-		var layout ui.TableLayout
-		layout, err = a.prepareBlameColumns(p, args)
-		if err != nil {
-			return
-		}
-		tab := a.tabLayouts[p.kind]
-		before, after = feature.ColumnsPresentation("blame-columns", tablecolumns.Columns(tab.Primary)), feature.ColumnsPresentation("blame-columns", tablecolumns.Columns(layout))
 		tab.Primary = layout
 		swap = func() { a.setTabLayout(p.kind, tab) }
 	case "files.columns":
@@ -751,7 +741,7 @@ func (a *App) applyReadingPresentation(e *cmdexec.Execution, v *readLifecycleInt
 		}
 	}
 	if before == after {
-		if v.id == "search.columns" || v.id == "blame.columns" || v.id == "history.columns" || v.id == "files.columns" {
+		if v.id == "search.columns" || v.id == "history.columns" || v.id == "files.columns" {
 			return a.saveReadingColumns(e, after)
 		}
 		if v.id == "layout.reset" || v.id == "layout.resize" && sharedLayoutPanel(v.args.Panel) {
@@ -771,7 +761,7 @@ func (a *App) applyReadingPresentation(e *cmdexec.Execution, v *readLifecycleInt
 	if !a.publishReadModel(e, kind, cmdkernel.Target{Facts: cmdkernel.Facts{feature.PresentationFact.Of(&before)}}, cmdkernel.Target{Facts: cmdkernel.Facts{feature.PresentationFact.Of(&after)}}, swap) {
 		return fmt.Errorf("阅读操作已失效")
 	}
-	if v.id == "search.columns" || v.id == "blame.columns" || v.id == "history.columns" || v.id == "files.columns" {
+	if v.id == "search.columns" || v.id == "history.columns" || v.id == "files.columns" {
 		return a.saveReadingColumns(e, after)
 	}
 	if v.id == "layout.reset" || v.id == "layout.resize" && sharedLayoutPanel(v.args.Panel) {

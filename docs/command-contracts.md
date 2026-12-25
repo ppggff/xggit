@@ -20,10 +20,10 @@
 | automation.context | query:automation.context | foreground | none | observation | observation | observation |
 | automation.report | auxiliary | resolved-target | none | base | settings | auxiliary |
 | automation.status | query:automation.status | foreground | none | observation | observation | observation |
-| blame.columns | read-lifecycle | explicit-or-foreground | none | base | tab-layout | reading |
-| blame.move | read-lifecycle | resolved-target | none | result-selection | history | selection |
-| blame.open | location | resolved-target | none | result-selection | history | selection |
-| blame.select | read-lifecycle | resolved-target | none | result-selection | history | selection |
+| blame.columns | feature:blame.columns | explicit-or-foreground | none | base | tab-layout | reading |
+| blame.move | feature:blame.move | resolved-target | none | result-selection | history | selection |
+| blame.open | feature:blame.open | resolved-target | none | result-selection | history | selection |
+| blame.select | feature:blame.select | resolved-target | none | result-selection | history | selection |
 | catalog.activate | read-lifecycle | explicit-or-foreground | none | catalog-write | catalog | catalog |
 | catalog.add | read-lifecycle | explicit-or-foreground | none | catalog-write | catalog | catalog |
 | catalog.close | auxiliary | resolved-target | none | catalog-closure | catalog | catalog |

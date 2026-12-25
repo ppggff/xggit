@@ -33,6 +33,15 @@ func TestDocumentAndSnapshotDoNotShareWritableContainers(t *testing.T) {
 	}
 }
 
+func TestADocumentIsRenamedWithoutItsRows(t *testing.T) {
+	one := NewDocument(DocumentValues{ID: "one"}, []Row{{Line: 1, Text: "kept"}})
+	two := one.WithValues(DocumentValues{ID: "two", Path: "b.go"})
+	row, _ := two.Row(0)
+	if two.Values() != (DocumentValues{ID: "two", Path: "b.go"}) || one.Values().ID != "one" || two.Len() != 1 || row.Text != "kept" {
+		t.Fatal(one.Values(), two.Values(), row)
+	}
+}
+
 func TestBlameCommitRunsRequireAdjacentNavigableLines(t *testing.T) {
 	d := NewDocument(DocumentValues{}, []Row{
 		{Line: 1, OID: "A", Navigable: true}, {Line: 2, OID: "A", Navigable: true}, {Line: 3, OID: "B", Navigable: true},

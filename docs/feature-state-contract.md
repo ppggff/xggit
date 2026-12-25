@@ -147,7 +147,7 @@ HEAD 驱动的工作区比较仍按工作树、范围、模式、路径及侧别
 
 `history.latest` 和自动化的 `history.locate` 可以从其他标签直接读取尚未恢复的主历史。`history.select` 安装实际选中提交。失败、取消或用户切走时不接管前台。筛选、查询和所选提交属于历史页，重启按快照恢复，不重新执行定位。只读查询不激活标签。
 
-`file.blame` 的路径、版本、选中行和视口属于该标签。重启后直接恢复注释列表，读取成功后 `ui state` 的 `readiness` 为 `ready`，无需切换标签或打开文件正文。
+`file.blame` 的路径、版本、选中行和视口属于该标签，由 `internal/feature/blame` 保存和恢复。选中行同时存行号和位置，重新读取后按行号找回。`blame.select`、`blame.move`、`blame.open` 和 `blame.columns` 是稳定命令，结果查询 `ui state` 的 `blameNavigation` 和 `blameColumns`，恢复时不重放。重启后直接恢复注释列表，读取成功后 `ui state` 的 `readiness` 为 `ready`，无需切换标签或打开文件正文。
 
 `search.open` 和 `ui.show` 共用已验证的文件阅读页。明确行号时定位到原文件对应行，未提供行号时保留阅读位置。切换文件或标签后，阅读选项和草稿仍属原页面，重启沿用页面快照，不重放打开请求。通过 `ui state` 的 `page`、`displayedTarget`、`readiness` 和 `read xggit://ui/tabs` 的 `items[].id`、`active` 核实结果。不新增设置或持久化字段。
 

@@ -131,7 +131,7 @@ func buildFormalCommandRoutes() map[commandHandler]commandRoute {
 			return commandInvocation{owner: v.owner}
 		}),
 		handleHistorySelection: {results: []feature.ResultID{feature.ResultSelection}, accepts: commandIDs("history.select"), prepare: prepareHistorySelectionCommand},
-		handleLocation:         {results: []feature.ResultID{feature.ResultSelection}, accepts: commandIDs("history.locate", "history.latest", "blame.open"), prepare: prepareLocationCommand, candidate: true},
+		handleLocation:         {results: []feature.ResultID{feature.ResultSelection}, accepts: commandIDs("history.locate", "history.latest"), prepare: prepareLocationCommand, candidate: true},
 		handleHistorySearch:    {results: []feature.ResultID{feature.ResultSelection}, accepts: commandIDs("history.search"), prepare: prepareHistorySearchCommand},
 		handleSidebar:          {results: []feature.ResultID{feature.ResultRepository}, accepts: commandIDs("sidebar.navigate"), prepare: prepareSidebarCommand},
 		handleTree:             {results: []feature.ResultID{feature.ResultReading}, accepts: commandIDs("tree.expand", "tree.retry"), prepare: prepareTreeCommand},
@@ -243,9 +243,7 @@ func prepareHistorySelectionCommand(a *App, _ UICommandRequest, args cmdexec.Arg
 func prepareLocationCommand(a *App, req UICommandRequest, args cmdexec.Args) (*preparedCommand, error) {
 	var v *historyLocationIntent
 	var err error
-	if req.ID == "blame.open" {
-		v, err = a.resolveBlameOpen(args)
-	} else if req.ID == "history.latest" || req.ID == "history.locate" {
+	if req.ID == "history.latest" || req.ID == "history.locate" {
 		latest := req.ID == "history.latest"
 		if latest {
 			args.Target = "HEAD"

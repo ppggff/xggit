@@ -45,19 +45,19 @@ func TestBlameHostRejectsNativeOwnersAndMissingLifecycleFences(t *testing.T) {
 		{"internal/app/owner.go", `type page struct{blameList ui.ListState}`, "Core retains native Blame list"},
 		{"internal/app/owner.go", `type resultProjectionIdentity struct{candidate ui.Selection[int]}`, "result identity retains native candidate"},
 		{"internal/app/blame_host.go", `func(a *App)consumeBlameReport(f blameFrame,r blameui.Report)error{ui.Table(nil,nil,nil,0,nil);return nil}`, "host renders or writes business state"},
-		{"internal/app/helper.go", `func helper(p *page){p.blame.Show(next,content)}`, "content slot changes outside its owner"},
-		{"internal/app/helper.go", `func helper(p *page){show:=p.blame.Show;show(next,content)}`, "content slot changes outside its owner"},
-		{"internal/app/helper.go", `func helper(p *page){p.blame=blamestate.New()}`, "content slot changes outside its owner"},
-		{"internal/app/helper.go", `func helper(p *page){(p.blame).Select(1)}`, "content slot changes outside its owner"},
-		{"internal/app/helper.go", `func helper(p *page){((*p).blame).Select(1)}`, "content slot changes outside its owner"},
-		{"internal/app/helper.go", `func helper(p *page){(p.blame)=blamestate.New()}`, "content slot changes outside its owner"},
-		{"internal/app/helper.go", `func helper(p *page){p.blame.Reset()}`, "content slot changes outside its owner"},
+		{"internal/app/helper.go", `func helper(p *page){p.blame=p.blame.WithContent(next,content)}`, "content slot changes outside its owner"},
+		{"internal/app/helper.go", `func helper(p *page){p.blame=blame.New()}`, "content slot changes outside its owner"},
+		{"internal/app/helper.go", `func helper(p *page){(p.blame)=blame.New()}`, "content slot changes outside its owner"},
+		{"internal/app/helper.go", `func helper(p *page){((*p).blame)=p.blame.WithRow(1)}`, "content slot changes outside its owner"},
 		{"internal/app/helper.go", `func helper(p *page){p.awaitRestore(saved)}`, "content slot changes outside its owner"},
-		{"internal/app/helper.go", `func helper(p *page){p.blame.MoveTo(top)}`, "content slot changes outside its owner"},
-		{"internal/app/blame_result.go", `func(a *App)publishBlameResult(plan *blameRead,result blameReadResult)bool{plan.page.showBlame(plan.next,result.content);return true}`, "publication acts before its admission"},
-		{"internal/app/blame_result.go", `func(a *App)blameReadCurrent(p *blameRead)bool{return true}`, "guard missing blameReadCurrent"},
-		{"internal/blameread/helper.go", `import "xggit/internal/app";func hidden(){_=app.Run}`, "domain imports UI or execution owner"},
-		{"internal/blameread/helper.go", `import "github.com/egoist/mygo/ui/editor";func hidden(){_=editor.NewBuffer("hidden")}`, "domain acquires native state"},
+		{"internal/app/blame_pages.go", `func(p *page)showBlame(next blame.Target,content blame.Content){p.captureBlameComponentPose();p.blame=blame.New()}`, "content slot changes outside its owner"},
+		{"internal/app/blame_pages.go", `func(p *page)showBlame(next blame.Target,content blame.Content){p.captureBlameComponentPose();p.blame,q=made()}`, "content slot changes outside its owner"},
+		{"internal/app/blame_pages.go", `func(h blameHost)SetState(v blame.State){h.page.blame=v.WithRow(1)}`, "content slot changes outside its owner"},
+		{"internal/app/blame_read_result.go", `func(a *App)publishBlameResult(plan *blameRead,result blameReadResult)bool{plan.page.showBlame(plan.next,result.content);return true}`, "publication acts before its admission"},
+		{"internal/app/blame_read_result.go", `func(a *App)blameReadCurrent(p *blameRead)bool{return true}`, "guard missing blameReadCurrent"},
+		{"internal/feature/blame/content.go", `func Read(){repo.Blame(ctx,target.Revision,target.Path)}`, "source or lifecycle guard missing Read"},
+		{"internal/feature/blame/content.go", `func Lines(){}`, "source or lifecycle guard missing Read"},
+		{"internal/feature/blame/content.go", `import "github.com/egoist/mygo/ui/editor";func hidden(){_=editor.NewBuffer("hidden")}`, "content acquires native state"},
 	} {
 		t.Run(tc.want, func(t *testing.T) {
 			root := t.TempDir()
@@ -83,14 +83,14 @@ func TestTypedCommandFactoryDiscoveryDoesNotDependOnFunctionName(t *testing.T) {
 	root := t.TempDir()
 	writeSource(t, root, "base.go", fixture)
 	writeSource(t, root, "arbitrary.go", `package app
- func arbitraryFactoryName()commandDefinition{return commandDefinition{handler:handleReadLifecycle,admission:admitExplicitOwner,undo:undoNone,UICommandSpec:UICommandSpec{ID:"blame.columns",Title:"columns"}}}`)
+ func arbitraryFactoryName()commandDefinition{return commandDefinition{handler:handleReadLifecycle,admission:admitExplicitOwner,undo:undoNone,UICommandSpec:UICommandSpec{ID:"search.columns",Title:"columns"}}}`)
 	r, err := Scan(root)
 	if err != nil {
 		t.Fatal(err)
 	}
 	found := false
 	for _, command := range r.Commands {
-		if command.ID == "blame.columns" {
+		if command.ID == "search.columns" {
 			found = command.Handler == "handleReadLifecycle" && command.Admission == "admitExplicitOwner" && command.Undo == "undoNone"
 		}
 	}

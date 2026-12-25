@@ -11,30 +11,16 @@ import (
 	"xggit/internal/pagekind"
 )
 
-type resultSelectionSummary struct {
-	Kind          string `json:"kind"`
-	Revision      string `json:"revision,omitempty"`
-	Path          string `json:"path,omitempty"`
-	Line          int    `json:"line"`
-	Commit        string `json:"commit,omitempty"`
-	Index         int    `json:"index"`
-	Count         int    `json:"count"`
-	SelectedCount int    `json:"selectedCount"`
-	SelectionKey  string `json:"selectionKey,omitempty"`
-}
-
-var resultSelectionFact = cmdkernel.NewFact[resultSelectionSummary](300, "resultSelection")
-
 type resultSelectionIntent struct {
 	projection, beforeToken string
-	before, after           resultSelectionSummary
+	before, after           feature.SelectionSummary
 	rows                    []int // Released at publication, not retained in the completed cache.
 	row                     int
 	reveal                  bool
 }
 
 func resultSelectionCommand(id string) bool {
-	return id == "blame.select" || id == "blame.move" || id == "search.select" || id == "search.navigate"
+	return id == "search.select" || id == "search.navigate"
 }
 func selectedResultRows(p *page) []int {
 	out := make([]int, 0, p.matchSelected.Len())
@@ -45,38 +31,29 @@ func selectedResultRows(p *page) []int {
 	}
 	return out
 }
-func resultSelectionValue(p *page, row int, ids []int) resultSelectionSummary {
-	v := resultSelectionSummary{Kind: string(p.kind), Revision: p.sourceRev}
-	if p.kind == pagekind.Blame {
-		lines := p.blame.Lines()
-		v.Path, v.Count = p.currentPath, len(lines)
-		if row >= 0 && row < len(lines) {
-			v.Line, v.Commit, v.Index, v.SelectedCount = lines[row].Line, lines[row].OID, row+1, 1
-		}
-	} else {
-		v.Kind, v.Count, v.SelectedCount = "code", len(p.matches), len(ids)
-		if row >= 0 && row < len(p.matches) {
-			v.Path, v.Line, v.Index = p.matches[row].Path, p.matches[row].Line, row+1
-		}
-		h := sha256.New()
-		var buf [8]byte
-		for _, i := range ids {
-			m := p.matches[i]
-			binary.LittleEndian.PutUint64(buf[:], uint64(len(m.Path)))
-			h.Write(buf[:])
-			h.Write([]byte(m.Path))
-			binary.LittleEndian.PutUint64(buf[:], uint64(m.Line))
-			h.Write(buf[:])
-		}
-		v.SelectionKey = fmt.Sprintf("%x", h.Sum(nil))
+func resultSelectionValue(p *page, row int, ids []int) feature.SelectionSummary {
+	v := feature.SelectionSummary{Kind: "code", Revision: p.sourceRev, Count: len(p.matches), SelectedCount: len(ids)}
+	if row >= 0 && row < len(p.matches) {
+		v.Path, v.Line, v.Index = p.matches[row].Path, p.matches[row].Line, row+1
 	}
+	h := sha256.New()
+	var buf [8]byte
+	for _, i := range ids {
+		m := p.matches[i]
+		binary.LittleEndian.PutUint64(buf[:], uint64(len(m.Path)))
+		h.Write(buf[:])
+		h.Write([]byte(m.Path))
+		binary.LittleEndian.PutUint64(buf[:], uint64(m.Line))
+		h.Write(buf[:])
+	}
+	v.SelectionKey = fmt.Sprintf("%x", h.Sum(nil))
 	return v
 }
-func prepareResultSelection(id string, args cmdexec.Args, s *session, p *page) (*resultSelectionIntent, error) {
+func prepareResultSelection(id string, args cmdexec.Args, p *page) (*resultSelectionIntent, error) {
 	if !resultSelectionCommand(id) {
 		return nil, nil
 	}
-	if reason := resultPageDisabled(s, p, id); reason != "" {
+	if reason := resultPageDisabled(p, id); reason != "" {
 		return nil, fmt.Errorf("%s", reason)
 	}
 	if id == "search.navigate" && hasHistory(p) {
@@ -90,40 +67,6 @@ func prepareResultSelection(id string, args cmdexec.Args, s *session, p *page) (
 		return nil, fmt.Errorf("结果选择已变化，请重新查询")
 	}
 	v := &resultSelectionIntent{projection: projection, beforeToken: token, row: p.matchRow, reveal: args.Reveal == nil || *args.Reveal}
-	if p.kind == pagekind.Blame {
-		v.row = p.blame.Row()
-		if id == "blame.select" {
-			row, err := blameRowForLine(p, args.Line)
-			if err != nil {
-				return nil, err
-			}
-			v.row = row
-		} else {
-			switch args.Direction {
-			case "next":
-				v.row++
-			case "previous":
-				v.row--
-			case "first":
-				v.row = 0
-			case "last":
-				v.row = len(p.blame.Lines()) - 1
-			case "previous-commit":
-				v.row = p.blame.GroupRow(-1)
-			case "next-commit":
-				v.row = p.blame.GroupRow(1)
-			}
-			if p.blame.Row() < 0 {
-				v.row = 0
-			}
-			v.row = max(0, min(len(p.blame.Lines())-1, v.row))
-		}
-		if args.Target != "" && args.Target != p.blame.Lines()[v.row].OID {
-			return nil, fmt.Errorf("Blame 行的提交已变化，请重新查询")
-		}
-		v.before, v.after = resultSelectionValue(p, p.blame.Row(), nil), resultSelectionValue(p, v.row, nil)
-		return v, nil
-	}
 	ids := selectedResultRows(p)
 	v.before = resultSelectionValue(p, p.matchRow, ids)
 	if id == "search.navigate" {
@@ -247,10 +190,7 @@ func (v *resultSelectionIntent) matches(p *page) bool {
 	if p == nil || resultProjectionToken(p) != v.projection {
 		return false
 	}
-	if p.kind == pagekind.Search {
-		return p.matchRow == v.row
-	}
-	return p.blame.Row() == v.row
+	return p.matchRow == v.row
 }
 func (v *resultSelectionIntent) needsContext(p *page) bool {
 	return p.kind == pagekind.Search && v.row >= 0 && v.row < len(p.matches) && p.searchReading.row != v.row && !(p.sourceRev != "WORKTREE" && p.searchReading.path == p.matches[v.row].Path && p.searchReading.lines != nil)
@@ -260,44 +200,21 @@ func (a *App) applyResultSelection(l *readLifecycleIntent) error {
 	if !l.guard.Matches(a.liveOpenPageGuard(l.owner, p)) || v.projection != resultProjectionToken(p) || v.beforeToken != resultSelectionToken(p) {
 		return fmt.Errorf("结果选择已变化，请重新查询")
 	}
-	if p.kind == pagekind.Blame && v.row != p.blame.Row() {
-		for _, e := range a.commands.executions {
-			if opensFromBlame(e, p) {
-				a.cancelLocationExecution(e, "superseded", "Blame selection changed")
-			}
-		}
-	}
 	if p.kind == pagekind.Search && (v.row != p.matchRow || v.row != p.searchReading.row) {
 		p.fileJob.Stop()
 		p.fileJob.Err = ""
 	}
-	if v.before != v.after || p.kind == pagekind.Blame && v.reveal {
-		kind := "search.selection.applied"
-		if p.kind == pagekind.Blame {
-			kind = "blame.selection.applied"
-			if v.before == v.after {
-				kind = "reading.navigation.requested"
-			}
-		}
-		if !a.publishReadModel(a.commands.active, kind, cmdkernel.Target{Facts: cmdkernel.Facts{resultSelectionFact.Of(&v.before)}}, cmdkernel.Target{Facts: cmdkernel.Facts{resultSelectionFact.Of(&v.after)}}, func() {
-			if p.kind == pagekind.Blame {
-				p.blame.Select(v.row)
-				if v.reveal {
-					requestBlameReveal(p, v.row)
-				}
-			} else {
-				p.matchRow = v.row
-				p.matchSelected.Replace(v.rows)
-			}
+	if v.before != v.after {
+		if !a.publishReadModel(a.commands.active, "search.selection.applied", cmdkernel.Target{Facts: cmdkernel.Facts{feature.SelectionFact.Of(&v.before)}}, cmdkernel.Target{Facts: cmdkernel.Facts{feature.SelectionFact.Of(&v.after)}}, func() {
+			p.matchRow = v.row
+			p.matchSelected.Replace(v.rows)
 		}) {
 			return fmt.Errorf("结果选择已失效")
 		}
 	}
 	v.rows = nil
 	if v.reveal {
-		if p.kind != pagekind.Blame {
-			requestSearchReveal(p, v.row)
-		}
+		requestSearchReveal(p, v.row)
 	}
 	if p.kind == pagekind.Search {
 		a.searchContext(p)

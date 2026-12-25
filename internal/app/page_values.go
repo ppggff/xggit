@@ -40,13 +40,6 @@ func comparisonLabel(a *App, p *page) string {
 	return a.short(p.commit.OID)
 }
 
-func identityQuery(name, email string) string {
-	if email != "" {
-		return "<" + email + ">"
-	}
-	return name
-}
-
 func codeSearchRevision(s *session, source *page) string {
 	rev := source.Comparison.New
 	if rev == "" {

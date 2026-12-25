@@ -10,6 +10,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+	"xggit/internal/searchterm"
 )
 
 func recentHistoryFixture(t *testing.T, a *App, kind string) navVisit {
@@ -227,7 +228,7 @@ func TestRecentHistoryOrdinaryEntriesRecordOnlySuccess(t *testing.T) {
 					t.Fatal("formal result tab failed", result.Status, result.Error)
 				}
 			case "identity":
-				a.invokePageCommand("identity.search", "menu", s, origin, cmdexec.Args{Kind: "author", Query: cmdexec.Text(identityQuery(origin.commit.Author, origin.commit.Identity().Email)), Name: origin.commit.Author, Mode: "new"})
+				a.invokePageCommand("identity.search", "menu", s, origin, cmdexec.Args{Kind: "author", Query: cmdexec.Text(searchterm.Identity(origin.commit.Author, origin.commit.Identity().Email)), Name: origin.commit.Author, Mode: "new"})
 			case "outside-filter":
 				a.invokeCommand("history.locate", "button", cmdexec.Args{Repository: s.repo.Identity(), Page: s.pages.At(0).id, Worktree: s.repo.Path, Target: origin.commit.Parents[0]})
 			}

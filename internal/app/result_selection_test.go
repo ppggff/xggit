@@ -9,6 +9,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 	"xggit/internal/searchview"
@@ -88,16 +89,16 @@ func TestResultSelectionLargeAllRangesTokensAndDetachedFacts(t *testing.T) {
 		t.Fatal("large all", r.Status, r.Error)
 	}
 	facts := resultFacts(r, "search.selection.applied")
-	if len(facts) != 1 || resultSelectionFact.In(facts[0].After).SelectedCount != 100000 || len(resultSelectionFact.In(facts[0].After).SelectionKey) != 64 {
+	if len(facts) != 1 || feature.SelectionFact.In(facts[0].After).SelectedCount != 100000 || len(feature.SelectionFact.In(facts[0].After).SelectionKey) != 64 {
 		t.Fatal("bounded fact", facts)
 	}
 	b, _ := json.Marshal(r)
 	if len(b) > 8192 {
 		t.Fatal("selection body leaked", len(b))
 	}
-	resultSelectionFact.In(facts[0].After).Path = "external mutation"
+	feature.SelectionFact.In(facts[0].After).Path = "external mutation"
 	r2, _ := a.UICommandResult(r.RequestID)
-	if resultSelectionFact.In(resultFacts(r2, "search.selection.applied")[0].After).Path == "external mutation" {
+	if feature.SelectionFact.In(resultFacts(r2, "search.selection.applied")[0].After).Path == "external mutation" {
 		t.Fatal("fact alias")
 	}
 	stale := args
@@ -217,13 +218,13 @@ func TestBlameSelectionCandidateCommandsAndCancelPendingOpen(t *testing.T) {
 	tt := ui.NewTester(func(c *ui.Context) { frame = a.projectBlame(c, s, p) }, 800, 400)
 	_ = tt
 	row, _ := frame.model.Document().Row(2)
-	args := cmdexec.Args{Page: p.id, ProjectionToken: frame.document, SelectionToken: frame.model.Values().SelectionToken, Line: strconv.Itoa(row.Line), Target: row.OID, Reveal: cmdexec.Bool(false)}
+	args := cmdexec.Args{Page: p.id, ProjectionToken: frame.drawn.Document, SelectionToken: frame.model.Values().SelectionToken, Line: strconv.Itoa(row.Line), Target: row.OID, Reveal: cmdexec.Bool(false)}
 	if p.blame.Row() != old {
 		t.Fatal("projection mutated Blame")
 	}
 	r := readRun(t, a, wait, "blame.select", args)
 	facts := resultFacts(r, "blame.selection.applied")
-	if len(facts) != 1 || resultSelectionFact.In(facts[0].After).Line != 3 {
+	if len(facts) != 1 || feature.SelectionFact.In(facts[0].After).Line != 3 {
 		t.Fatal("Blame fact", facts)
 	}
 	q := fileSelectionQueue(a)
@@ -242,7 +243,7 @@ func TestBlameSelectionCandidateCommandsAndCancelPendingOpen(t *testing.T) {
 	if s.current() != p {
 		t.Fatal("late old open stole focus")
 	}
-	state := blameNavigationState(p)
+	state := a.blameNavigationState(p)
 	before := a.UIState().Token
 	bad := a.ExecuteUICommand(a.pageCommandRequest("blame.select", string(cmdexec.EncodeArgs(cmdexec.Args{Line: "1", ProjectionToken: state.ProjectionToken, SelectionToken: "stale"}))))
 	if bad.Status != "rejected" || a.UIState().Token != before {

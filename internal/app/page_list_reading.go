@@ -50,7 +50,7 @@ func searchTop(p *page) listTop {
 }
 func blameTop(p *page) listTop {
 	return listTop{at: feature.PresentationSummary{Field: "blame", Target: p.blameViewport().Row, Serial: p.blame.Version()},
-		move: func() { p.blame.MoveTo(stdwidgets.ListPosition{}) }}
+		move: func() { p.blame = p.blame.MovedTo(stdwidgets.ListPosition{}) }}
 }
 func filesTop(p *page) listTop {
 	position, _ := p.fileTreeViewport()

@@ -10,6 +10,7 @@ import (
 	"xggit/internal/bookmark"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+	"xggit/internal/searchterm"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -499,7 +500,7 @@ func TestDetailNativeIdentityStashAndWorkingControlsShareSemanticImplementations
 	}
 	r := wait(mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]))
 	identity := s.current()
-	if r.CommandID != "identity.search" || r.Status != "completed" || identity == p || identity.query.Kind != "作者" || identity.query.Text != identityQuery(p.commit.Author, p.commit.Identity().Email) {
+	if r.CommandID != "identity.search" || r.Status != "completed" || identity == p || identity.query.Kind != "作者" || identity.query.Text != searchterm.Identity(p.commit.Author, p.commit.Identity().Email) {
 		t.Fatal("identity menu did not apply original role/query", r.Status, r.Error, a.error)
 	}
 	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})

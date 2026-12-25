@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 )
@@ -16,7 +17,7 @@ type resultProjectionIdentity struct {
 	projection, selection uint64
 	modelRow              int
 	modelRevision         uint64
-	value                 resultSelectionSummary
+	value                 feature.SelectionSummary
 }
 
 func resultProjection(p *page) *resultProjectionIdentity {
@@ -42,7 +43,9 @@ func resultProjection(p *page) *resultProjectionIdentity {
 	if v.selection == 0 || v.modelRow != row || v.modelRevision != p.matchSelected.Revision() {
 		v.selection++
 		v.modelRow, v.modelRevision = row, p.matchSelected.Revision()
-		v.value = resultSelectionValue(p, row, selectedResultRows(p))
+		if p.kind != pagekind.Blame {
+			v.value = resultSelectionValue(p, row, selectedResultRows(p))
+		}
 	}
 	return v
 }

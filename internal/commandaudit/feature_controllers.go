@@ -291,6 +291,22 @@ var controllerRules = map[string]controllerRule{
 		},
 		host: true,
 	},
+	// The application reads the lines for the page and mounts it. What a command
+	// makes of the state it installs itself.
+	blameFeature + ".State": {
+		free: []string{"Restoring", "Reading", "Phase", "Shown", "Lines", "Row", "Selected", "SelectedLine", "Position", "Version", "Delivery", "Document", "Selection", "Save", "Navigation", "FormValues"},
+		steps: map[string][]string{
+			"Awaiting":      {"app/blame_pages.go:*page.awaitBlame"},
+			"WithRead":      {"app/blame_read_result.go:*App.beginBlameRead"},
+			"WithoutRead":   {"app/blame_read_result.go:*App.beginBlameRead", "app/blame_read_result.go:*App.publishBlameResult"},
+			"WithContent":   {"app/blame_pages.go:*page.showBlame"},
+			"WithPosition":  {"app/blame_pages.go:*page.captureBlameComponentPose", "app/blame_pages.go:blameHost.Page", "app/workspace_state.go:captureReading"},
+			"MovedTo":       {"app/page_list_reading.go:blameTop", "app/workspace_state.go:restorePageReading"},
+			"WithDelivered": {"app/blame_host.go:*App.consumeBlameReport"},
+			"WithSelection": {"app/restore.go:applyPageInputs"},
+		},
+		host: true,
+	},
 	operationsFeature + ".Engine": {
 		free: []string{"Summary", "Choices", "Token", "Listed", "Retained", "Names", "Save"},
 		steps: map[string][]string{
