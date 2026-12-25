@@ -25,11 +25,12 @@ func TestNavigationReportsRejectReplacedOriginalOwnersAndScenes(t *testing.T) {
 				p := s.current()
 				auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
 				var frame navigationFrame
+				var side sidebarFrame
 				_ = ui.NewTester(func(c *ui.Context) {
 					if kind == "navigator" {
 						frame = a.navigatorProjection(c)
 					} else {
-						frame = a.sidebarProjection(c, s)
+						side = a.sidebarProjection(c, s)
 					}
 				}, 600, 500)
 				report := navigationui.Report{Scene: frame.scene}
@@ -37,8 +38,8 @@ func TestNavigationReportsRejectReplacedOriginalOwnersAndScenes(t *testing.T) {
 					report.Reading = frame.model.Values().Navigator.Reading
 					report.Actions = []navigationui.Action{{Kind: navigationview.Select, Scene: frame.scene, Token: frame.token, Direction: "next", Source: "shortcut"}}
 				} else {
-					report.Reading = frame.model.Values().Sidebar.Reading
-					report.Actions = []navigationui.Action{{Kind: navigationview.Preference, Scene: frame.scene, Token: frame.token, Name: "query", Value: "stale write", Source: "button"}}
+					report.Scene, report.Reading = side.scene, side.model.Values().Sidebar.Reading
+					report.Actions = []navigationui.Action{{Kind: navigationview.Preference, Scene: side.scene, Token: side.token, Name: "query", Value: "stale write", Source: "button"}}
 				}
 				switch change {
 				case "page-instance":
@@ -66,7 +67,7 @@ func TestNavigationReportsRejectReplacedOriginalOwnersAndScenes(t *testing.T) {
 				if kind == "navigator" {
 					err = a.consumeNavigatorReport(frame, report)
 				} else {
-					err = a.consumeSidebarReport(frame, report)
+					err = a.consumeSidebarReport(side, report)
 				}
 				if err == nil || len(a.commands.order) != roots || a.navigator.selectedID != selected || s.current().sidebar.Filter() != filter {
 					t.Fatal("stale UI report published business state", err)
@@ -130,7 +131,7 @@ func TestSidebarGroupLayoutMenuUsesOriginalProjection(t *testing.T) {
 	for _, stale := range []bool{false, true} {
 		a := sidebarFixture(t)
 		s := a.current()
-		var frame navigationFrame
+		var frame sidebarFrame
 		_ = ui.NewTester(func(c *ui.Context) { frame = a.sidebarProjection(c, s) }, 600, 500)
 		sidebar := frame.model.Values().Sidebar
 		key, scope := "", ""
@@ -175,7 +176,8 @@ func TestNavigationMissingSelectionQueriesMatchDerivedUIWithoutInstalling(t *tes
 	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
 	a.navigator.selectedID = "missing-saved-candidate"
 	a.prepareNavigatorPresentation()
-	var nav, side navigationFrame
+	var nav navigationFrame
+	var side sidebarFrame
 	runtime := navigationui.New()
 	tt := ui.NewTester(func(c *ui.Context) {
 		nav = a.navigatorProjection(c)

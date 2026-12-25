@@ -2,14 +2,9 @@ package app
 
 import (
 	"strings"
-	"xggit/internal/detailread"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 )
-
-func fileSource(r *gitread.Repo, c gitread.Comparison, f gitread.File, scope string, side int) (string, string) {
-	return detailread.FileSource(r, c, f, scope, side)
-}
 
 // A deleted file still has history at the deleting commit. Blame reads
 // an existing blob and can fall back to the old side of the same change.
@@ -25,10 +20,6 @@ func fileNavigationSide(p *page) int {
 		return 0
 	}
 	return p.Side
-}
-
-func fileNavigationTarget(r *gitread.Repo, revision, path string) bool {
-	return historyread.FixedRevision(revision) && revision != r.EmptyTree && path != ""
 }
 
 func setLoadedFileStats(p *page, stats *gitread.LineStats) {

@@ -254,11 +254,6 @@ func (a *App) pageCommandArguments(s *session, p *page) cmdexec.Args {
 	return cmdexec.Args{Repository: a.repositoryCommandKey(s), Page: p.id}
 }
 
-func (a *App) invokePageCommand(id, source string, s *session, p *page, args cmdexec.Args) {
-	args.Repository, args.Page = a.repositoryCommandKey(s), p.id
-	a.invokeCommand(id, source, args)
-}
-
 type UISearchRecordState struct {
 	ID       string `json:"id"`
 	Worktree string `json:"worktree"`

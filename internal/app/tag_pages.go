@@ -40,7 +40,7 @@ func (h tagHost) Source() (tag.Source, error) {
 		return tag.Source{}, fmt.Errorf("仓库暂不可用，请重试")
 	}
 	return tag.Source{Location: h.origin.repo.Location(), Worktree: h.origin.repo.Path, Front: h.front, Window: h.a.win != nil || h.a.uiPost != nil,
-		Guard: h.a.liveHistoryGuard(&historySelectionIntent{owner: h.owner, page: h.origin})}, nil
+		Guard: h.a.liveHistoryGuard(h.owner, h.origin)}, nil
 }
 
 func (h tagHost) Object(name string) string {
@@ -100,7 +100,7 @@ func (h tagHost) Open(e *cmdexec.Execution, v tag.Page, effects []cmdkernel.Effe
 		old.Reference, next.Reference = h.origin.sidebar.Cursor(), h.row
 		effects = append(effects, cmdkernel.Effect{Kind: "sidebar.cursor.applied", Before: old, After: next})
 	}
-	return e.Kernel.Commit(h.a.liveHistoryGuard(&historySelectionIntent{owner: s, page: h.origin}), effects, func() cmdkernel.StateToken {
+	return e.Kernel.Commit(h.a.liveHistoryGuard(s, h.origin), effects, func() cmdkernel.StateToken {
 		opening.install()
 		h.selectRow()
 		return h.a.uiStateToken()
@@ -156,7 +156,7 @@ func (v tagPage) Guard() cmdkernel.Guard {
 	if h.owner.unavailable != nil || h.origin.repo.Location() != h.location || v.page.repo.Location() != h.location {
 		return cmdkernel.Guard{}
 	}
-	return h.a.liveHistoryGuard(&historySelectionIntent{owner: h.owner, page: v.page})
+	return h.a.liveHistoryGuard(h.owner, v.page)
 }
 
 // opensTag returns the command that is opening p, if e is one.

@@ -29,9 +29,7 @@ func (a *App) versionsView(c *ui.Context) {
 func (a *App) versionsFrame(c *ui.Context) navigationview.Snapshot {
 	t := func(key string) string { return localize(c.Locale(), key) }
 	look := versions.Look{Short: a.short, NoRowHover: a.prefs.NoListHover("version-files"), CommandsOpen: a.commands.panel.open}
-	frame := navigationFrame{}
-	a.navigationPresentation(c, &frame, navigationview.Values{FilePicker: a.versions.Window(a.versionsHost(), t, look)})
-	return frame.model
+	return a.navigationModel(c, navigationview.Values{FilePicker: a.versions.Window(a.versionsHost(), t, look)})
 }
 
 // consumeVersions runs what the controls ask for, one after the other. What was

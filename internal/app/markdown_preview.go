@@ -24,13 +24,6 @@ func (a *App) installMarkdownRead(p *page, r *gitread.Repo, rev, document string
 	p.md = markdownui.New(strconv.FormatUint(p.markdownInstance, 10), p.previewResources.Client(), &a.diagramBudget)
 }
 
-func stopPreviewResources(p *page) {
-	if p != nil && p.previewResources != nil {
-		p.previewResources.Close()
-		p.previewResources = nil
-	}
-}
-
 // Accepted task completions may install a prepared page into the workspace.
 // Start only lifetimes which actually belong to that installed workspace.
 func (a *App) startPreviewResources() {

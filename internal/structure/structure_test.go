@@ -20,7 +20,7 @@ var fieldsText string
 
 // Files that still have to move into a feature package. Lower it with every
 // file that leaves; it reaches zero when the division is complete.
-const unsplit = 259
+const unsplit = 253
 
 const root = "../.."
 
@@ -89,7 +89,7 @@ func TestEverySharedFieldHasAnOwner(t *testing.T) {
 		lower(t, files, fields, host)
 		return
 	}
-	for _, issue := range slices.Concat(CheckFields(fields, files, host), CheckValues(host), CheckStates(host)) {
+	for _, issue := range slices.Concat(CheckFields(fields, files, host), CheckCalls(files, host), CheckValues(host), CheckStates(host)) {
 		t.Error(issue)
 	}
 }
@@ -305,6 +305,47 @@ func TestFeatureStatesHaveNoWritableFields(t *testing.T) {
 		}
 		if got := strings.Join(CheckStates(host), "; "); got != want {
 			t.Errorf("%s: %q", source, got)
+		}
+	}
+}
+
+func TestPartsOfAPageUseNothingOfEachOther(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, source string) {
+		t.Helper()
+		path := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(source), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("go.mod", "module xggit\n\ngo 1.27\n")
+	write("internal/app/history.go", "package app\ntype page struct { row int }\ntype choice struct { id string }\nconst limit = 3\nfunc selected(p *page) int { return p.row }\nfunc (p *page) step() { p.row++ }\n")
+	write("internal/app/open.go", "package app\nfunc open(p *page) { p.step(); selected(p) }\n")
+	write("internal/app/values.go", "package app\nfunc short(id string) string { return id }\n")
+	files := []File{{"history.go", "history", "split"}, {"open.go", "app", "coordination"}, {"values.go", "page", "split"}, {"body.go", "body", "split"}, {"mount.go", "body", "mount"}, {"more.go", "history", "split"}}
+	for _, c := range []struct{ file, source, want string }{
+		{"body.go", `func f() { open(nil); short("") }`, ""},
+		{"body.go", `func f(v struct{ row int }) int { return v.row }`, ""},
+		{"body.go", `func f() { _ = selected }`, "body.go uses selected of history"},
+		{"body.go", `var f choice`, "body.go uses choice of history"},
+		{"body.go", `func f() int { return limit }`, "body.go uses limit of history"},
+		{"body.go", `type own struct{ page }; func f(o *own) { o.step() }`, "body.go uses page of history; body.go uses step of history"},
+		{"mount.go", `func f(p *page) { p.step() }`, ""},
+		{"more.go", `func f(p *page) { p.step() }`, ""},
+	} {
+		write("internal/app/"+c.file, "package app\n"+c.source+"\n")
+		host, err := appsource.Load(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Join(CheckCalls(files, host), "; "); got != c.want {
+			t.Errorf("%s got %q, want %q", c.source, got, c.want)
+		}
+		if err := os.Remove(filepath.Join(dir, "internal/app", c.file)); err != nil {
+			t.Fatal(err)
 		}
 	}
 }

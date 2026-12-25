@@ -130,7 +130,7 @@ func (a *App) closeReplayedSearchRecords(e *cmdexec.Execution, v *panelCoordinat
 	if !p.searchRecords.open || p.searchRecords.revision != v.sourceRevision || p.searchRecords.filter != v.sourceFilter {
 		return
 	}
-	live := a.liveHistoryGuard(&historySelectionIntent{owner: s, page: p})
+	live := a.liveHistoryGuard(s, p)
 	if !v.sourceGuard.Matches(live) {
 		return
 	}

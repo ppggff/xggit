@@ -15,18 +15,6 @@ type historyMetadataRequest struct {
 	row   gitread.Commit
 }
 
-func historyRowForMetadata(p *page, id string) gitread.Commit {
-	if id == p.commit.OID {
-		return p.commit
-	}
-	for _, co := range p.commits {
-		if co.OID == id {
-			return p.fullHistoryRow(co)
-		}
-	}
-	return gitread.Commit{}
-}
-
 // Resolve an unselected row without steering the current selection or its
 // detail job. Publication remains on the requesting command and page lifetime.
 func (a *App) readHistoryMetadata(e *cmdexec.Execution, request historyMetadataRequest, apply func(gitread.Commit) error) error {

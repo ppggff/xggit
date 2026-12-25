@@ -70,7 +70,7 @@ func BenchmarkSidebarFrame(b *testing.B) {
 				var count int
 				tt := ui.NewTester(func(c *ui.Context) {
 					c.SetTheme(a.colors.Theme())
-					var f navigationFrame
+					var f sidebarFrame
 					if render {
 						f, _ = a.renderSidebar(c, s)
 					} else {

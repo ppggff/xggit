@@ -110,7 +110,7 @@ func (a *App) directoryGuard(v *treeDirectoryIntent, generation *uint64) cmdkern
 	if p.loadingSnapshot || p.detailJob.Busy || p.detail.next.selected || p.detail.next.mode != nil || v.comparison != p.Comparison || v.mode != p.mode || v.side != p.Side || v.scope != p.Scope || v.selection != p.selected.Revision() || v.key != "" && (p.directory == nil || p.directory.key != v.key) {
 		return cmdkernel.Guard{}
 	}
-	g := a.liveHistoryGuard(&historySelectionIntent{owner: v.owner, page: p})
+	g := a.liveHistoryGuard(v.owner, p)
 	if generation != nil {
 		g.Requests = []cmdkernel.RequestFence{{Lane: "tree-job", Generation: *generation}}
 	}

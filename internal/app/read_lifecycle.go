@@ -671,19 +671,6 @@ func invalidLifecycleGuard() cmdkernel.Guard {
 	return cmdkernel.Guard{Owner: cmdkernel.Owner{PageID: "unavailable"}}
 }
 
-func (a *App) liveOpenPageGuard(s *session, p *page) cmdkernel.Guard {
-	for _, candidate := range a.sessions.All() {
-		if candidate == s {
-			for _, q := range s.pages.All() {
-				if q == p {
-					return a.historyOwnerGuard(s, p)
-				}
-			}
-		}
-	}
-	return cmdkernel.Guard{}
-}
-
 func (a *App) lifecycleValue(s *session, p *page, r *gitread.Repo, phase string) feature.LifecycleSummary {
 	v := feature.LifecycleSummary{Phase: phase}
 	if r != nil {

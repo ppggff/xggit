@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 
 	"xggit/internal/gitread"
@@ -83,23 +82,6 @@ func retryQueryDisabled(p *page) string {
 		return "失败查询类型不受支持"
 	}
 	return ""
-}
-func (a *App) retryQuery(s *session, p *page) error {
-	if reason := retryQueryDisabled(p); reason != "" {
-		return fmt.Errorf("%s", reason)
-	}
-	f := failedQuery(p)
-	if a.current() == s && s.current() == p {
-		s.locateJob.Stop()
-	}
-	if f.Kind == "code" {
-		a.searchText(p, f.Query.Text, f.Query.Regexp, true)
-	} else {
-		p.retryHistory = cloneQueryFailure(f)
-		p.recordSearch = true
-		a.historyMode(s, p, false, f.All)
-	}
-	return nil
 }
 
 type UIQueryFailure struct {

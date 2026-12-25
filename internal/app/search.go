@@ -2,13 +2,7 @@ package app
 
 import (
 	"xggit/internal/gitread"
-	"xggit/internal/searchterm"
 )
-
-func (p *page) draftIsExpression() bool {
-	d := p.draft
-	return searchterm.IsExpression(searchterm.KindID(d.Kind()), d.Text(), d.Regexp())
-}
 
 // shownHistorySearch is the search the page displays: the field's text, or the
 // applied search while the field holds something that is not a plain search.

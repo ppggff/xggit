@@ -68,10 +68,10 @@ func navigationUISource(r *Report, rel string, file *ast.File) {
 	}
 
 	view, model := strings.HasPrefix(rel, "internal/navigationui/"), strings.HasPrefix(rel, "internal/navigationview/")
-	host := rel == "internal/app/navigation_host.go" || rel == "internal/app/versions_host.go"
+	host := slices.Contains([]string{"internal/app/navigation_host.go", "internal/app/navigation_components.go", "internal/app/sidebar_list.go", "internal/app/versions_host.go"}, rel)
 	navigatorSource := rel == "internal/app/navigator_sources.go"
 	port := rel == "internal/app/sidebar_reference_read.go"
-	menu := rel == "internal/app/navigation_menus.go" || rel == "internal/app/sidebar_command_port.go"
+	menu := slices.Contains([]string{"internal/app/navigation_menus.go", "internal/app/sidebar_menus.go", "internal/app/sidebar_command_port.go"}, rel)
 	if !view && !model && !host && !navigatorSource && !port && !menu {
 		return
 	}

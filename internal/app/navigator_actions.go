@@ -277,19 +277,6 @@ func (a *App) rememberLoadedReadingPage(p *page) {
 	}
 }
 
-func (a *App) rememberExplicitComparison(p *page) {
-	if a.commands.active == nil || a.commands.active.OperationKind != "compare-commits" || !historyread.FixedRevision(p.Comparison.Old) || !historyread.FixedRevision(p.Comparison.New) {
-		return
-	}
-	for _, s := range a.sessions.All() {
-		if s.current() == p && !s.undo.busy {
-			q := a.comparisonVisitPage(p)
-			a.rememberNavigator(navCandidate{Kind: "page", Owner: s, Page: q, Common: p.repo.Identity(), Worktree: p.repo.Path, Title: q.title})
-			return
-		}
-	}
-}
-
 func navigatorCommand(v navCandidate) (string, cmdexec.Args) {
 	args := cmdexec.Args{}
 	if v.Kind == "command" {

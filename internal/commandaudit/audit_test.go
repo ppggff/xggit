@@ -142,7 +142,7 @@ func TestMountedFileTreeCannotBeResetByRefreshingReviews(t *testing.T) {
 		}
 	}
 	root := t.TempDir()
-	writeSource(t, root, "detail_state.go", `package app
+	writeSource(t, root, "detail_requests.go", `package app
 func rememberDetail(p *page) { snapshot := *p; snapshot.tree = u.OutlineState[string]{}; p.detail.shown = &snapshot }
 `)
 	r, err := Scan(root)

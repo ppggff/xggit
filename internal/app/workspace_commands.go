@@ -147,7 +147,7 @@ func (a *App) newWorkspaceExecution(result cmdexec.Result, v *workspaceIntent) (
 func (a *App) applyWorkspace(e *cmdexec.Execution) error {
 	v := workspaceOf(e)
 	s, p := v.owner, v.page
-	live := a.liveHistoryGuard(&historySelectionIntent{owner: s, page: p})
+	live := a.liveHistoryGuard(s, p)
 	if !v.guard.Matches(live) || !a.sessions.Contains(s) || !s.pages.Contains(p) || v.id == "repo.activate" && s.current() != p {
 		return fmt.Errorf("目标仓库或页面已关闭，请重新选择")
 	}

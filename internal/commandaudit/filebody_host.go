@@ -30,7 +30,7 @@ func fileBodyHostSource(r *Report, rel string, file *ast.File) {
 		})
 		ast.Inspect(decl, func(n ast.Node) bool {
 			protected := map[string][]string{
-				"installBodyComponentPose": {"internal/app/filebody_reading.go:captureBodyComponentPose", "internal/app/filebody_host.go:consumeFileBodyReport", "internal/app/detail_component_reading.go:archiveDisplayedFilePose"},
+				"installBodyComponentPose": {"internal/app/filebody_reading.go:captureBodyComponentPose", "internal/app/filebody_host.go:consumeFileBodyReport", "internal/app/detail_requests.go:archiveDisplayedFilePose"},
 				"readCommandFileBody":      {"internal/app/app.go:loadFileLimit", "internal/app/artifact_pages.go:loadArtifact"},
 				"readSnapshotFileBody":     {"internal/app/page_restore_read.go:restoreArtifactPage", "internal/app/page_restore_read.go:restoreDetailPage"},
 				"beginFileBodyRead":        {"internal/app/filebody_result.go:readCommandFileBody", "internal/app/filebody_result.go:readSnapshotFileBody"},
@@ -69,7 +69,7 @@ func fileBodyHostSource(r *Report, rel string, file *ast.File) {
 			continue
 		}
 		body := nodePublicationText(fn.Body)
-		if rel == "internal/app/detail_component_reading.go" && fn.Name.Name == "archiveDisplayedFilePose" {
+		if rel == "internal/app/detail_requests.go" && fn.Name.Name == "archiveDisplayedFilePose" {
 			for _, guard := range []string{"display != p.detail.shown", "!display.loadingSnapshot", "p.currentPath != display.currentPath", "p.bodyDocumentVersion != display.bodyDocumentVersion", "p.fileBodyComponentPose()", "display.installBodyComponentPose(report)"} {
 				if !strings.Contains(body, guard) {
 					issue("snapshot reading guard missing " + guard)

@@ -46,7 +46,7 @@ func (a *App) fileBodyFrameToken(owner *session, p *page) string {
 	return cmdkernel.Key([]any{a.fileBodyScene(owner, p), a.fileBodyDocumentIdentity(p), p.bodyReadingVersion, p.preview, p.zoom, p.imageFit, p.loadingSnapshot, p.fileJob.Seq, p.fileJob.Busy, p.detailJob.Seq, p.detailJob.Busy, p.primaryJob.Seq, p.primaryJob.Busy, a.readerFocus, a.prefs.Font, a.prefs.FontSize, a.prefs.Typefaces["diff"], a.prefs.Typefaces["source"], a.prefs.TabSize, a.effectiveReadingOptions(p), a.tabLayouts[p.kind].DiffSplit, a.prefs.DiffMarkerPosition, a.pageDiffContext(p)})
 }
 func (a *App) fileBodyFrameValid(frame fileBodyFrame) bool {
-	return !a.closing && frame.owner != nil && frame.page != nil && a.current() == frame.owner && frame.owner.current() == frame.page && frame.preview == frame.page.preview && frame.scene == a.fileBodyScene(frame.owner, frame.page) && frame.guard.Matches(a.liveHistoryGuard(&historySelectionIntent{owner: frame.owner, page: frame.page})) && frame.document == a.fileBodyDocumentIdentity(frame.page) && frame.token == a.fileBodyFrameToken(frame.owner, frame.page)
+	return !a.closing && frame.owner != nil && frame.page != nil && a.current() == frame.owner && frame.owner.current() == frame.page && frame.preview == frame.page.preview && frame.scene == a.fileBodyScene(frame.owner, frame.page) && frame.guard.Matches(a.liveHistoryGuard(frame.owner, frame.page)) && frame.document == a.fileBodyDocumentIdentity(frame.page) && frame.token == a.fileBodyFrameToken(frame.owner, frame.page)
 }
 func (a *App) projectFileBodyText(c *ui.Context, owner *session, p *page) (fileBodyFrame, error) {
 	frame := fileBodyFrame{owner: owner, page: p, readers: map[string]fileBodyReaderPlan{}}

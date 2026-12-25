@@ -11,6 +11,7 @@ import (
 	"go/token"
 	"go/types"
 	"io/fs"
+	"maps"
 	"path"
 	"path/filepath"
 	"slices"
@@ -368,6 +369,46 @@ func Outside(table []Field, fileOwner map[string]string, host *appsource.Package
 		})
 	}
 	return counts
+}
+
+// reading are the parts of a page that a person moves between. Each becomes a
+// package of its own, so their files already use nothing that another declares.
+var reading = []string{"history", "search", "navigator", "sidebar", "body", "detail"}
+
+// CheckCalls finds what a file that still has to move uses from another part of
+// the page. What two of them share is declared in a file of the page or of the
+// text, and an action that spans them in a coordination file. Fields are left
+// to CheckFields.
+func CheckCalls(files []File, host *appsource.Package) []string {
+	home := map[string]string{}
+	for _, f := range files {
+		if f.Kind == "split" && slices.Contains(reading, f.Owner) {
+			home[f.Name] = f.Owner
+		}
+	}
+	name := func(at token.Pos) string { return filepath.Base(host.FileSet.Position(at).Filename) }
+	seen := map[string]bool{}
+	for _, file := range host.Files {
+		from := name(file.Pos())
+		if home[from] == "" {
+			continue
+		}
+		ast.Inspect(file, func(n ast.Node) bool {
+			id, ok := n.(*ast.Ident)
+			if !ok {
+				return true
+			}
+			o := host.Info.Uses[id]
+			if v, ok := o.(*types.Var); o == nil || o.Pkg() != host.Host || ok && v.IsField() {
+				return true
+			}
+			if owner := home[name(o.Pos())]; owner != "" && owner != home[from] {
+				seen[from+" uses "+o.Name()+" of "+owner] = true
+			}
+			return true
+		})
+	}
+	return slices.Sorted(maps.Keys(seen))
 }
 
 // CheckValues finds code that changes a value struct in place: a write into

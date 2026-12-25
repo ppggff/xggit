@@ -83,7 +83,7 @@ func (a *App) coordinateSSHOpening(e *cmdexec.Execution) {
 			}
 		}
 	}
-	if v.owner == nil || v.page == nil || !v.guard.Matches(a.liveHistoryGuard(&historySelectionIntent{owner: v.owner, page: v.page})) {
+	if v.owner == nil || v.page == nil || !v.guard.Matches(a.liveHistoryGuard(v.owner, v.page)) {
 		return
 	}
 	if !v.saved {

@@ -97,3 +97,7 @@ func (p *page) historyBaseline(s *session) filterState {
 	}
 	return v
 }
+
+func pageReferenceScopeValue(p *page) referenceScopeSummary {
+	return referenceScopeValue(p.included, p.hidden, p.referenceMode)
+}

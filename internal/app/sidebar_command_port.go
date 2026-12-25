@@ -15,7 +15,7 @@ import (
 
 // The port provides detached descriptions. Core receives a separate report
 // for a choice and validates the owner and the opening scope before execution.
-func (a *App) bindSidebarCommands(frame navigationFrame) navigationcommand.Sidebar {
+func (a *App) bindSidebarCommands(frame sidebarFrame) navigationcommand.Sidebar {
 	return navigationcommand.BindSidebar(
 		func(target navigationcommand.Target) navigationcommand.Description {
 			menu, _ := a.describeSidebarMenu(frame, target)
@@ -36,7 +36,7 @@ func (a *App) bindSidebarCommands(frame navigationFrame) navigationcommand.Sideb
 	)
 }
 
-func sidebarFrameRow(frame navigationFrame, target navigationcommand.Target) (sideRow, bool) {
+func sidebarFrameRow(frame sidebarFrame, target navigationcommand.Target) (sideRow, bool) {
 	if target.Area != "row" || target.Index < 0 || target.Index >= len(frame.sidebarRows) {
 		return sideRow{}, false
 	}
@@ -44,7 +44,7 @@ func sidebarFrameRow(frame navigationFrame, target navigationcommand.Target) (si
 	return row, target.Row == sidebarRowKey(row)
 }
 
-func (a *App) describeSidebarMenu(frame navigationFrame, target navigationcommand.Target) (navigationcommand.Description, *navigationMenuPlan) {
+func (a *App) describeSidebarMenu(frame sidebarFrame, target navigationcommand.Target) (navigationcommand.Description, *navigationMenuPlan) {
 	if !a.sidebarFrameValid(frame) || a.sidebarProjectionToken(frame.owner) != frame.token {
 		return navigationcommand.Description{}, nil
 	}
@@ -97,7 +97,7 @@ func enabledSidebarMenuItem(items []navigationview.MenuItem, key string) bool {
 	})
 }
 
-func (a *App) resolveSidebarAction(frame navigationFrame, action navigationui.Action) (UICommandRequest, error) {
+func (a *App) resolveSidebarAction(frame sidebarFrame, action navigationui.Action) (UICommandRequest, error) {
 	if action.Kind == navigationview.SidebarMenu && action.Source == "menu" {
 		menu, plan := a.describeSidebarMenu(frame, action.SidebarTarget)
 		if action.Scope != "" && menu.Scope == action.Scope && a.navigationMenuValid(plan) && enabledSidebarMenuItem(menu.Items, action.Target) {

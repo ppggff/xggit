@@ -46,7 +46,7 @@ func (a *App) activeHistorySelection(p *page) *cmdexec.Execution {
 }
 
 func (a *App) historyReadGuard(e *cmdexec.Execution, generation uint64) cmdkernel.Guard {
-	g := a.liveHistoryGuard(selectionOf(e))
+	g := a.liveHistoryGuard(selectionOf(e).owner, selectionOf(e).page)
 	if g.Owner.PageID == "" {
 		return g
 	}
@@ -73,7 +73,7 @@ func (a *App) applyHistorySelection(e *cmdexec.Execution, intent *historySelecti
 		return fmt.Errorf("历史选择缺少原执行合同")
 	}
 	s, p := intent.owner, intent.page
-	live := a.liveHistoryGuard(intent)
+	live := a.liveHistoryGuard(intent.owner, intent.page)
 	if live.PageIncarnation == 0 || locateOf(e) == nil && !e.Kernel.Guard.Matches(live) {
 		return fmt.Errorf("历史目标已失效")
 	}
@@ -131,7 +131,7 @@ func (a *App) applyHistorySelection(e *cmdexec.Execution, intent *historySelecti
 	if task := a.commands.activeTask; task != nil {
 		err = task.Kernel.Commit(a.typedTaskGuard(e, task.Slot, task.Generation), facts, swap)
 	} else {
-		err = e.Kernel.Commit(a.liveHistoryGuard(intent), facts, swap)
+		err = e.Kernel.Commit(a.liveHistoryGuard(intent.owner, intent.page), facts, swap)
 	}
 	intent.ids = nil // The cache retains bounded semantic targets, not a 100k-key set.
 	if err != nil {
@@ -151,34 +151,4 @@ func (a *App) applyHistorySelection(e *cmdexec.Execution, intent *historySelecti
 		a.readCommandDetail(e, p)
 	}
 	return nil
-}
-
-func historyReadReplacesDetail(p *page) bool {
-	return p.primaryJob.Busy && (p.historyState() == nil || p.listTarget() != nil)
-}
-
-func displayedDetailPage(p *page) *page {
-	// A same-target read must not remount a live composer under a snapshot's
-	// identity. The old immutable body remains installed until publication.
-	if p.collaboration.Editing != "" && detailMatchesSnapshot(p) && p.currentPath == p.detail.shown.currentPath && !p.loadingSnapshot {
-		return p
-	}
-	pending := (p.detail.next.selected || p.detailJob.Busy || historyReadReplacesDetail(p) || p.fileJob.Busy && !detailMatchesSnapshot(p)) && p.detail.shown != nil
-	if pending && detailMatchesSnapshot(p) && p.currentPath == p.detail.shown.currentPath && p.detail.next.mode == nil {
-		return p.detail.shown
-	}
-	return p
-}
-
-// The selected target has no installed details yet. Commands that operate on
-// the selection must wait even when the previous snapshot is visible.
-func detailTargetPending(p *page) bool {
-	return p.detail.next.selected && !detailMatchesSnapshot(p)
-}
-
-func renderedDetailPage(p *page) *page {
-	if detailTargetPending(p) && p.detail.shown != nil {
-		return p.detail.shown
-	}
-	return displayedDetailPage(p)
 }

@@ -135,26 +135,7 @@ func (a *App) prepareDetailRead(p *page, e *cmdexec.Execution) (*detailReadPlan,
 	}
 	return plan, nil
 }
-func (a *App) readCommandDetail(e *cmdexec.Execution, p *page) {
-	if e == nil || e.Kernel == nil || lifecycleOf(e) == nil && selectionOf(e) == nil && undoOf(e) == nil || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask) {
-		a.error = "详情读取缺少正式执行合同"
-		if e != nil && e.Kernel != nil {
-			e.Fail("missing_detail_contract", a.error)
-		}
-		return
-	}
-	plan, err := a.prepareDetailRead(p, e)
-	if err != nil {
-		e.Fail("missing_detail_contract", err.Error())
-		return
-	}
-	if _, live := plan.HeadScopedTarget(); live && e.Result.CommandID == "page.refresh" {
-		saved := capturePage(p)
-		plan.reading = &saved
-	}
-	plan.resources = a.repositoryTaskResources(e, &p.detailJob, p.repo)
-	a.beginDetailRead(plan, a.commands.activeTask)
-}
+
 func (a *App) readRestoredDetail(origin *pageRestoreRead) {
 	if origin == nil || !a.pageRestoreContinuationCurrent(origin) {
 		a.error = "详情恢复缺少原快照读取合同"
@@ -169,23 +150,7 @@ func (a *App) readRestoredDetail(origin *pageRestoreRead) {
 	plan.resources = origin.resources
 	a.beginDetailRead(plan, origin.task)
 }
-func (a *App) readSnapshotHistoryDetail(origin *historyReadPlan) {
-	if origin == nil || origin.page == nil || origin.owner == nil || origin.resources.binding == nil || !origin.snapshot || !origin.installed || origin.execution != nil || origin.task != nil || a.commands.active != nil || a.commands.activeTask != nil || !origin.sourceCurrent() || origin.page.primaryJob.Seq != origin.generation || !origin.guard.Matches(a.liveOpenPageGuard(origin.owner, origin.page)) || a.taskBinding != origin.resources.binding {
-		a.error = "历史详情缺少原快照安装合同"
-		return
-	}
-	plan, err := a.prepareDetailRead(origin.page, nil)
-	if err != nil {
-		a.error = err.Error()
-		return
-	}
-	plan.snapshot = true
-	if origin.external != nil {
-		plan.external = &externalPageRead{display: origin.external.display, key: externalPageKey(plan.owner, plan.page)}
-	}
-	plan.resources = origin.resources
-	a.beginDetailRead(plan, nil)
-}
+
 func (a *App) readFileSide(e *cmdexec.Execution, p *page, v *readingTransitionIntent) {
 	if e == nil || e.Kernel == nil || lifecycleOf(e) == nil || v == nil || lifecycleOf(e).reading != v || lifecycleOf(e).origin != p || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask) || !v.matches(p) {
 		if e != nil {
@@ -212,7 +177,7 @@ func (a *App) beginDetailRead(plan *detailReadPlan, parent *cmdexec.Task) {
 		return
 	}
 	p := plan.page
-	stageMerge := plan.execution != nil && selectionOf(plan.execution) != nil && selectionOf(plan.execution).page == p
+	stageMerge := plan.execution != nil && selectedPage(plan.execution) == p
 	localMerge := plan.kind == detailChanges && p.kind == pagekind.History && len(p.commit.Parents) > 1 &&
 		p.selected.Len() == 1 && plan.mode == 0 && plan.Scope == "" && plan.files.RestorePath == "" && plan.repo.Endpoint.Host == ""
 	if plan.mergeStats == nil && localMerge {
@@ -393,7 +358,7 @@ func (a *App) detailReadCurrent(plan *detailReadPlan) bool {
 	direct := plan.kind == detailShallow && !plan.snapshot && plan.task == nil
 	poseCurrent := fileBodyPoseKey(p) == plan.sourceKey && p.detail.next.mode == plan.pendingMode && p.detail.next.side == plan.pendingSide && p.fullContext == plan.full
 	if plan.mergeStats != nil {
-		poseCurrent = plan.mode == p.mode && p.detail.next.mode == nil && plan.execution != nil && selectionOf(plan.execution) != nil && plan.job == &p.statsJob
+		poseCurrent = plan.mode == p.mode && p.detail.next.mode == nil && plan.execution != nil && selectsHistory(plan.execution) && plan.job == &p.statsJob
 	}
 	owned := plan.job != &p.detailJob || p.detail.owns(plan.generation)
 	return owned && a.externalPageReadCurrent(plan.external, plan.owner, p) && readtarget.SameComparison(p.repo, plan.repo, plan.Comparison, plan.Scope) && plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p)) && plan.job.Seq == plan.generation && poseCurrent && p.selected.Revision() == plan.selection && a.commands.active == plan.execution && a.commands.activeTask == plan.task && (direct || a.taskBinding == plan.resources.binding)
@@ -466,10 +431,9 @@ func (a *App) publishCommandDetailResult(plan *detailReadPlan, result detailRead
 			after.PendingMode, after.PendingSide = "", ""
 		}
 		fact = cmdkernel.Effect{Kind: name, Before: cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{readingFact.Of(&before)}}, After: cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{readingFact.Of(&after)}}}
-	} else if selectionOf(e) != nil && selectionOf(e).page == p {
-		before := a.historyTarget(selectionOf(e).owner, p)
+	} else if selectedPage(e) == p {
+		before, after := a.selectionTargets(e)
 		before.Path = p.currentPath
-		after := selectionOf(e).target.Clone()
 		after.Path = result.chosen.Path
 		if plan.mergeStats != nil {
 			after.Path = p.currentPath
@@ -515,7 +479,7 @@ func (a *App) publishCommandDetailResult(plan *detailReadPlan, result detailRead
 	if result.failure == nil && result.contentError != nil {
 		a.commandContentFailure(result.contentError)
 	}
-	if result.failure == nil && result.contentError == nil && selectionOf(e) == nil && plan.kind == detailChanges {
+	if result.failure == nil && result.contentError == nil && !selectsHistory(e) && plan.kind == detailChanges {
 		a.rememberExplicitComparison(p)
 	}
 	return true

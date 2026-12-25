@@ -2,11 +2,12 @@ package app
 
 import (
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"math"
 	"testing"
 	"xggit/internal/gitread"
 	"xggit/internal/navigationui"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestSidebarDragHeaderTracksPreviewWithoutSavingEveryFrame(t *testing.T) {
@@ -73,7 +74,7 @@ func TestSidebarReadingStillRejectsMalformedPositions(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			a := sidebarFixture(t)
 			s := a.current()
-			var f navigationFrame
+			var f sidebarFrame
 			_ = ui.NewTester(func(c *ui.Context) { f = a.sidebarProjection(c, s) }, 600, 500)
 			report := navigationui.Report{Scene: f.scene, Reading: f.model.Values().Sidebar.Reading}
 			switch kind {

@@ -290,7 +290,7 @@ func (a *App) taskCancelGuard(v *taskCancelIntent) cmdkernel.Guard {
 	}
 	g := cmdkernel.Guard{}
 	if v.ref.owner != nil {
-		g = a.liveHistoryGuard(&historySelectionIntent{owner: v.ref.owner, page: v.actor})
+		g = a.liveHistoryGuard(v.ref.owner, v.actor)
 	}
 	g.Requests = []cmdkernel.RequestFence{{Lane: "cancel-job", Generation: v.generation}}
 	return g

@@ -1,29 +1,21 @@
 package app
 
 import (
-	"fmt"
-	"regexp"
-
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
-	"xggit/internal/searchterm"
 )
 
 type searchReading struct {
-	highlightsKey  string
-	highlights     map[string]*regexp.Regexp
-	historyKey     string
-	historyMatcher *regexp.Regexp
-	job            cmdexec.Slot
-	row            int
-	files          int
-	text           string
-	regexp         bool
-	path           string
-	lines          []string
-	hits           map[int]gitread.Match
-	index          map[string]map[int]gitread.Match
-	previous       searchContextDisplay
+	job      cmdexec.Slot
+	row      int
+	files    int
+	text     string
+	regexp   bool
+	path     string
+	lines    []string
+	hits     map[int]gitread.Match
+	index    map[string]map[int]gitread.Match
+	previous searchContextDisplay
 }
 
 type searchContextDisplay struct {
@@ -55,25 +47,4 @@ func (p *page) resetSearchResultState(hits []gitread.Match, index map[string]map
 		}
 	}
 	p.pageState = p.withTitle(title)
-}
-
-func (p *page) historyFieldMatcher(field string) *regexp.Regexp {
-	q := p.query
-	if q.Kind != "提交" && !(q.Kind == "提交信息" && field == "subject") && !(q.Kind == "作者" && field == "author") {
-		return nil
-	}
-	key := fmt.Sprintf("%t:%s", q.Regexp, q.Text)
-	if key != p.searchReading.historyKey {
-		p.searchReading.historyKey = key
-		p.searchReading.historyMatcher = searchterm.Matcher(q.Text, q.Regexp)
-	}
-	return p.searchReading.historyMatcher
-}
-
-func (p *page) cachedHistoryHighlights(key string, terms []gitread.HistoryTerm) map[string]*regexp.Regexp {
-	if p.searchReading.highlightsKey != key {
-		p.searchReading.highlightsKey = key
-		p.searchReading.highlights = searchterm.Highlights(terms)
-	}
-	return p.searchReading.highlights
 }

@@ -47,7 +47,7 @@ func blameHostSource(r *Report, rel string, file *ast.File) {
 	reads := []string{"Restoring", "Reading", "Phase", "Shown", "Lines", "Row", "Selected", "SelectedLine", "RowOf", "GroupRow", "Position", "Version", "Delivery", "Document"}
 	slotOwners := map[string][]string{
 		"awaitBlame":   {"page_slots.go:awaitRestore"},
-		"awaitRestore": {"catalog_activation_commands.go:applyCatalogActivation", "catalog_reload_commands.go:installCatalogReload", "catalog_source_execution.go:installCatalogSource", "fixed_file_commands.go:beginCachedFixedFileRestore", "navigation.go:applyVisit", "session.go:restoreSession", "undo_commands.go:resolveUndoReplay"},
+		"awaitRestore": {"catalog_activation_commands.go:applyCatalogActivation", "catalog_reload_commands.go:installCatalogReload", "catalog_source_execution.go:installCatalogSource", "fixed_file_commands.go:beginCachedFixedFileRestore", "page_visits.go:applyVisit", "session.go:restoreSession", "undo_commands.go:resolveUndoReplay"},
 	}
 	for _, decl := range file.Decls {
 		where := strings.TrimPrefix(rel, "internal/app/") + ":"

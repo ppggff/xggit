@@ -21,9 +21,7 @@ type resultProjectionIdentity struct {
 
 func resultProjection(p *page) *resultProjectionIdentity {
 	v := &p.resultIdentity
-	if p.commandInstance == 0 {
-		p.commandInstance = historyCommandIdentity.Add(1)
-	}
+	p.commandIdentity()
 	var b *gitread.BlameLine
 	var m *gitread.Match
 	n := len(p.matches)

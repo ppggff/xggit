@@ -213,7 +213,7 @@ func (a *App) filesViewGuard(v *filesViewIntent, generation *uint64) cmdkernel.G
 	if generation != nil && v.page.filesViewVersion != v.version {
 		return cmdkernel.Guard{}
 	}
-	g := a.liveHistoryGuard(&historySelectionIntent{owner: v.owner, page: v.page})
+	g := a.liveHistoryGuard(v.owner, v.page)
 	if generation != nil {
 		g.Requests = []cmdkernel.RequestFence{{Lane: "files-view", Generation: v.page.filesViewVersion}, {Lane: "tree-job", Generation: *generation}}
 	}

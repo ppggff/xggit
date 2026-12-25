@@ -10,10 +10,6 @@ import (
 const historyRowsCachePages = 4
 const historyRowsCacheRows = 12_000
 
-// A single large history can stay parked while a non-history tab is visible.
-// Its graph edges are shared with that same live page. Bound the incremental
-// row metadata, ancestry lists and badges independently of the graph width.
-const parkedHistoryCommits = 80_000
 const parkedHistoryParents = 100_000
 const parkedHistoryRefs = 2_048
 

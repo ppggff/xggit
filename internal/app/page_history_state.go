@@ -34,6 +34,7 @@ type historyPageState struct {
 	historyFindReveal   uint64
 	historyFindRevision uint64
 	historyFindIntent   uint64
+	historyMatchers     historyMatchers
 	appliedFilter       *filterState
 	included, hidden    map[string]bool
 	referenceMode       string

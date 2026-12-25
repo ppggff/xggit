@@ -329,7 +329,7 @@ func (a *App) writeClipboardIntent(e *cmdexec.Execution) error {
 	v := clipboardOf(e)
 	live := cmdkernel.Guard{}
 	if v.owner != nil {
-		live = a.liveHistoryGuard(&historySelectionIntent{owner: v.owner, page: v.page})
+		live = a.liveHistoryGuard(v.owner, v.page)
 	}
 	before := cmdkernel.Target{Owner: v.guard.Owner}
 	// MyGo exposes a void, UI-thread write. The receipt means submitted to that

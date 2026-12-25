@@ -3,7 +3,6 @@ package app
 import (
 	"fmt"
 	"slices"
-	"sync/atomic"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -12,8 +11,6 @@ import (
 	"xggit/internal/historyread"
 	"xggit/internal/rowset"
 )
-
-var historyCommandIdentity atomic.Uint64
 
 type historyProjectionState struct {
 	mergeSource             *gitread.Commit
@@ -28,9 +25,7 @@ type historyProjectionState struct {
 
 func historyProjection(p *page) *historyProjectionState {
 	r := &p.historyProjection
-	if p.commandInstance == 0 {
-		p.commandInstance = historyCommandIdentity.Add(1)
-	}
+	p.commandIdentity()
 	var first *graph.Row
 	if len(p.graph.Rows) > 0 {
 		first = &p.graph.Rows[0]
@@ -53,9 +48,7 @@ func historyProjectionToken(p *page) string {
 }
 
 func historySelectionToken(p *page) string {
-	if p.commandInstance == 0 {
-		historyProjection(p)
-	}
+	p.commandIdentity()
 	return fmt.Sprintf("selection:%d:%d", p.commandInstance, p.selected.Revision())
 }
 
@@ -79,48 +72,6 @@ func selectionOf(e *cmdexec.Execution) *historySelectionIntent {
 
 func (a *App) historySelectionPage(args cmdexec.Args) (*session, *page, error) {
 	return a.commandOwnerPageByID(args, func(p *page) bool { return p.historyState() != nil })
-}
-
-func (a *App) historyOwner(s *session, p *page) cmdkernel.Owner {
-	owner := cmdkernel.Owner{RepoIdentity: p.repo.Identity(), Worktree: p.repo.Path, PageID: p.id}
-	if ref, ok := a.catalogLookup(p.repo.Location()); ok {
-		owner.SourceID = ref.SourceID
-	}
-	return owner
-}
-
-// commandIdentity numbers the sessions; no two have ever had the same one.
-func (s *session) commandIdentity() uint64 {
-	if s.commandEpoch == 0 {
-		s.commandEpoch = historyCommandIdentity.Add(1)
-	}
-	return s.commandEpoch
-}
-
-func (a *App) historyOwnerGuard(s *session, p *page) cmdkernel.Guard {
-	s.commandIdentity()
-	if p.commandInstance == 0 {
-		historyProjection(p)
-	}
-	return cmdkernel.Guard{Owner: a.historyOwner(s, p), SourceEpoch: s.commandEpoch, PageIncarnation: p.commandInstance}
-}
-
-func (a *App) liveHistoryGuard(intent *historySelectionIntent) cmdkernel.Guard {
-	for _, s := range a.sessions.All() {
-		if s == intent.owner {
-			for _, p := range s.pages.All() {
-				if p == intent.page {
-					return a.historyOwnerGuard(s, p)
-				}
-			}
-			for _, p := range s.workPages {
-				if p == intent.page {
-					return a.historyOwnerGuard(s, p)
-				}
-			}
-		}
-	}
-	return cmdkernel.Guard{}
 }
 
 // One or two visible commits are the common navigation case. Folded keys use
@@ -337,4 +288,30 @@ func selectedCommitMatches(p *page, c gitread.Commit) bool {
 		old = ""
 	}
 	return p.selected.Len() == 1 && p.selected.Has(c.OID) && p.commit.OID == c.OID && p.Comparison.New == c.OID && p.Comparison.Old == old && p.Scope == "" && p.detailJob.Err == "" && p.fileJob.Err == ""
+}
+
+func hasSelectedHistory(p *page) bool {
+	if p.selected.Len() == 0 {
+		return false
+	}
+	for _, co := range p.commits {
+		if p.selected.Has(co.OID) {
+			return true
+		}
+	}
+	return false
+}
+
+func selectedHistory(p *page) []gitread.Commit {
+	if small, ok := smallHistorySelection(p, &p.selected); ok {
+		return small
+	}
+	var out []gitread.Commit
+	// Use the loaded traversal, not folded rows; a folded selected commit remains selected.
+	for _, co := range p.commits {
+		if p.selected.Has(co.OID) {
+			out = append(out, co)
+		}
+	}
+	return out
 }

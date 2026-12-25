@@ -6,7 +6,6 @@ import (
 	"maps"
 	"reflect"
 	"slices"
-	"xggit/internal/bookmark"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
@@ -65,26 +64,6 @@ type historyFollowup struct {
 	chosenRecent *gitread.Commit
 }
 
-func (a *App) history(s *session, p *page, more bool) {
-	a.historyMode(s, p, more, a.prefs.HistoryBatch == 0)
-}
-func (a *App) historyMode(s *session, p *page, more, all bool, applied ...gitread.Query) {
-	execution := a.commands.active
-	if execution == nil || execution.Kernel == nil || lifecycleOf(execution) == nil && undoOf(execution) == nil || !a.taskOwnerAllowed(execution, a.commands.activeTask) {
-		a.error = "历史读取缺少正式执行合同"
-		if execution != nil && execution.Kernel != nil {
-			execution.Fail("missing_history_contract", a.error)
-		}
-		return
-	}
-	plan, err := a.prepareHistoryRead(s, p, execution, more, all, applied...)
-	if err != nil {
-		execution.Fail("missing_history_contract", err.Error())
-		return
-	}
-	plan.resources = a.repositoryTaskResources(execution, &p.primaryJob, p.repo)
-	a.beginHistoryRead(plan, a.commands.activeTask)
-}
 func (a *App) prepareHistoryRead(s *session, p *page, execution *cmdexec.Execution, more, all bool, applied ...gitread.Query) (*historyReadPlan, error) {
 	h := p.historyState()
 	if h == nil || s == nil || p.repo == nil {
@@ -836,35 +815,6 @@ func restoreHistoryReadingAnchor(p *page, next historyInstallation) {
 	}
 }
 
-func (a *App) continueCommandHistoryResult(plan *historyReadPlan, follow historyFollowup) {
-	if !plan.installed || plan.snapshot || plan.execution == nil || a.commands.active != plan.execution {
-		return
-	}
-	s, p := plan.owner, plan.page
-	if plan.record && !plan.more {
-		a.rememberSearch(plan.repo, plan.recordValue)
-	}
-	if plan.recordPage {
-		a.rememberNavigator(navCandidate{Kind: "page", Owner: s, Page: p, Common: plan.repo.Identity(), Worktree: plan.repo.Path, Title: p.title})
-	}
-	if plan.advance {
-		if err := a.stepHistory(plan.execution, s, p, 1); err != nil {
-			plan.execution.Fail("history_navigation_failed", err.Error())
-		}
-		return
-	}
-	if follow.chosenRecent != nil {
-		a.recent(s, bookmark.Bookmark{Kind: "commit", Target: follow.chosenRecent.OID, Label: follow.chosenRecent.Subject()})
-	}
-	if follow.needsFiles {
-		a.readCommandDetail(plan.execution, p)
-	}
-}
-func (a *App) continueSnapshotHistoryResult(plan *historyReadPlan, follow historyFollowup) {
-	if plan.installed && plan.snapshot && plan.execution == nil && follow.needsFiles {
-		a.readSnapshotHistoryDetail(plan)
-	}
-}
 func discardHistoryRead(plan *historyReadPlan) {
 	if plan != nil && !plan.installed && plan.page != nil && plan.page.primaryJob.Seq == plan.generation {
 		plan.page.primaryJob.Result, plan.page.primaryJob.Completed, plan.page.primaryJob.Err = "canceled", false, ""

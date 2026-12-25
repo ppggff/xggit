@@ -40,9 +40,7 @@ func TestCustomThemeExtendedColorsAndSafetyScope(t *testing.T) {
 		if search.model.Style().MatchText != ui.Hex("#ffffff") || search.model.Style().MatchBackground != ui.Hex("#7b14c2") {
 			t.Fatal("search colors were not projected")
 		}
-		frame := navigationFrame{}
-		a.navigationPresentation(c, &frame, navigationview.Values{})
-		if frame.model.Values().Style.Highlight != ui.Hex("#2fefaa") {
+		if a.navigationModel(c, navigationview.Values{}).Values().Style.Highlight != ui.Hex("#2fefaa") {
 			t.Fatal("navigation match color lost")
 		}
 		c.SetTheme(colors.Theme("macos-dark"))

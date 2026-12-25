@@ -35,7 +35,7 @@ func checkFileTreeFrameLifetime(r *Report, rel string, fn *ast.FuncDecl) {
 				continue
 			}
 			owner, _ := sel.X.(*ast.Ident)
-			if rel == "internal/app/detail_state.go" && fn.Name.Name == "rememberDetail" && owner != nil && owner.Name == "snapshot" {
+			if rel == "internal/app/detail_requests.go" && fn.Name.Name == "rememberDetail" && owner != nil && owner.Name == "snapshot" {
 				continue
 			}
 			r.Violations = append(r.Violations, "mounted file tree replaced wholesale: "+rel+":"+fn.Name.Name)

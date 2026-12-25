@@ -342,3 +342,16 @@ func (a *App) projectComparison(n *navigationProjection, s *session, p *page) {
 	q := a.comparisonVisitPage(p)
 	a.projectRecentPage(n, s, q)
 }
+
+func (a *App) rememberExplicitComparison(p *page) {
+	if a.commands.active == nil || a.commands.active.OperationKind != "compare-commits" || !historyread.FixedRevision(p.Comparison.Old) || !historyread.FixedRevision(p.Comparison.New) {
+		return
+	}
+	for _, s := range a.sessions.All() {
+		if s.current() == p && !s.undo.busy {
+			q := a.comparisonVisitPage(p)
+			a.rememberNavigator(navCandidate{Kind: "page", Owner: s, Page: q, Common: p.repo.Identity(), Worktree: p.repo.Path, Title: q.title})
+			return
+		}
+	}
+}

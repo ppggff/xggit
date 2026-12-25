@@ -6,12 +6,6 @@ import (
 	"xggit/internal/pagekind"
 )
 
-func identityQuery(name, email string) string {
-	if email != "" {
-		return "<" + email + ">"
-	}
-	return name
-}
 func prepareIdentitySearch(s *session, source *page, co gitread.Commit, kind string, newTab bool) *page {
 	id := co.Identity()
 	name, email := co.Author, id.Email

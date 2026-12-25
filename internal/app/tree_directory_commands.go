@@ -11,9 +11,7 @@ import (
 )
 
 func fileTreeToken(p *page) string {
-	if p.commandInstance == 0 {
-		historyProjection(p)
-	}
+	p.commandIdentity()
 	return fmt.Sprintf("tree:%d:%d:%d", p.commandInstance, p.treeProjection, p.openDirs.Revision())
 }
 

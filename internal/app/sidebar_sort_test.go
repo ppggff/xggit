@@ -157,7 +157,7 @@ func TestSidebarDefaultSortMenuKeepsFolderPriority(t *testing.T) {
 		if v.Order != order || v.FoldersFirst != folders || p.fileOptions != (filelist.Options{}) {
 			t.Fatal(item, v)
 		}
-		var frame navigationFrame
+		var frame sidebarFrame
 		_ = ui.NewTester(func(c *ui.Context) { frame = a.sidebarProjection(c, s) }, 320, 600)
 		menu := a.bindSidebarCommands(frame).Menu(navigationcommand.Target{Area: "options"})
 		if len(menu.Items) != 2 {

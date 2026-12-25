@@ -22,7 +22,7 @@ func undoAuthorityOwner(rel, name string) bool {
 	switch rel {
 	case "internal/app/command_routes.go":
 		return name == "buildFormalCommandRoutes"
-	case "internal/app/history_location_execution.go":
+	case "internal/app/task_guard.go":
 		return name == "typedTaskGuard"
 	case "internal/app/history_read_result.go":
 		return name == "publishCommandHistoryResult"

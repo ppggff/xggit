@@ -1,8 +1,9 @@
 package app
 
-import "xggit/internal/feature"
-
-import "xggit/internal/gitread"
+import (
+	"xggit/internal/feature"
+	"xggit/internal/gitread"
+)
 
 const historyReadingReason = "历史列表正在读取"
 
@@ -18,14 +19,6 @@ type historyFilterState struct {
 	reading, editable, inline bool
 	failure                   *QueryFailure
 }
-
-// A manual refresh discovers repository metadata before it starts the list
-// job. The same source slot can also serve unrelated file or comment reads.
-func (p *page) sourceRefreshing() bool {
-	return p.loadingSnapshot || p.sourceJob.Busy && p.sourceJob.Operation == "refresh-repository"
-}
-
-func (p *page) historySourcePending() bool { return p.restoreUnfinished() || p.sourceRefreshing() }
 
 func (p *page) historyFilter() historyFilterState {
 	restoring := p.historySourcePending()

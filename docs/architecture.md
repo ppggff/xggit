@@ -68,6 +68,12 @@ flowchart TD
 
 `app` 正在按功能拆成 `internal/feature/` 下的独立包。[files.txt](../internal/structure/files.txt) 列出每个文件归哪个功能、是否还要搬走，[fields.txt](../internal/structure/fields.txt) 列出 `App`、`page`、`session` 每个字段的归属、类别和对应的存档字段。
 
+页面里的历史、搜索、快速跳转、侧栏、正文和详情六部分还没有搬走，但待搬的文件之间已经不引用对方的函数、类型和变量，由结构检查守住：
+
+- 几部分都要用的页面读数（当前显示哪份详情、比较的名称、页面的编号等）归页面自己，在 `page_display.go`、`page_values.go`、`page_owner.go`。
+- 从一部分触发另一部分的动作是 `app` 的协调代码，单独成文件，例如 `history_requests.go`（重新读历史，读完后接着做什么）、`detail_requests.go`（为别的部分读详情）、`sidebar_location.go`（从侧栏定位到历史里的提交）、`search_records.go`（重放搜索记录）、`page_visits.go`（访问记录）。
+- 它们仍在读写 `page` 上属于别的部分的字段，数量记在 `fields.txt`，随各部分搬走而减少。
+
 已搬出的功能状态写成不可变的值：字段不导出，修改用 `With…` 方法返回新值，map 在出入时复制；作者邮箱表每帧都要交给绘制代码，所以不复制，只整张替换、只读共享。`app` 在命令提交时把新值装进页面；窗口自己的提示，例如关于窗口的失败原因，由处理界面动作的代码在命令返回后写入。目前有 `feature/sidebar`（侧栏的过滤、范围、排序、展开与选中，以及 `sidebar.configure`）、`feature/favorites`（收藏的增减和排列）、`feature/search`（目前只有搜索记录）、`feature/about`（关于窗口的状态、显示模型和链接命令，窗口的挂载还在 `app`）、`feature/tag`（标签页）、`feature/external`（察觉仓库在应用之外的改动）、`feature/avatars`（作者查询和配色）、`feature/updates`（检查、安装、取消、恢复工具和健康确认）、`feature/restart`（重启应用）、`feature/logs`（诊断控制台）、`feature/connections`（本地 Git、SSH 服务器和共享配置）和 `feature/catalog`（仓库管理窗口和目录改动的规则），其余见下文各节。
 
 `external` 和 `avatars` 没有命令，只有不可变的状态和它的规则。`external.Repository` 记着上次看到的内容、下次何时检查和失败次数，检查结果经 `Observed` 变成新的状态和一个 `Change`，说明引用或工作区有没有变；`app` 据此给页面做标记，并在合适的时候刷新。窗口是否在前台是另一个值 `external.Window`，每次来去都换一代，旧一代的结果不再安装。`avatars.Authors` 是页面已知的作者，查询由它的 `Next` 决定，图片的下载和缓存仍归 `avatar`。原生的焦点事件、定时器和任务槽留在 `app` 的 `external_host.go`、`external_pages.go` 和 `avatars_host.go`。

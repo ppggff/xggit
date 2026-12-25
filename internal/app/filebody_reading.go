@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"math"
 	"xggit/internal/cmdexec"
-	"xggit/internal/cmdkernel"
 	"xggit/internal/filebodyui"
 	"xggit/internal/filebodyview"
 	"xggit/internal/pagekind"
@@ -13,17 +12,13 @@ import (
 	viewstate "xggit/internal/viewstate"
 )
 
-func (p *page) hasSource() bool { return p != nil && p.body.HasSource() }
-func (p *page) hasDiff() bool   { return p != nil && p.body.HasPatch() }
 func (p *page) bodyDocumentValue() filebodyview.Document {
 	if p == nil || p.body == nil {
 		return filebodyview.Document{}
 	}
 	return p.body.Document()
 }
-func fileBodyPoseKey(p *page) string {
-	return cmdkernel.Key([]any{p.commandInstance, p.bodyDocumentVersion, p.currentPath, p.sourceRev, p.sourcePath, p.Comparison, p.mode, p.Side, p.Scope, fmt.Sprintf("%p", p.body)})
-}
+
 func validFileBodyPose(reading stdreader.ReadingState, length int) bool {
 	if length < 0 || reading.X < 0 || reading.Y < 0 || reading.AnchorLine < 0 || math.IsNaN(float64(reading.X)) || math.IsInf(float64(reading.X), 0) || math.IsNaN(reading.Y) || math.IsInf(reading.Y, 0) || math.IsNaN(reading.AnchorOffset) || math.IsInf(reading.AnchorOffset, 0) {
 		return false
@@ -122,5 +117,3 @@ func bodyLength(p *page, target string) int {
 	}
 	return n
 }
-
-func (p *page) hasImage() bool { return p != nil && p.bodyImageData != "" }

@@ -56,21 +56,6 @@ func (a *App) installFileContent(p *page, v *filecontent.Content) {
 	}
 }
 
-func (a *App) revealCommentLine(p *page, side string, number int) {
-	mapping := filebodyview.CommentLines(p.body.Document(), side == "old")
-	for i, line := range mapping {
-		if line == number {
-			after, err := p.body.PlanReader(side, readingcontrol.Request{Mode: "goto.apply", Line: fmt.Sprint(i + 1), HasLine: true}, p.body.Reading(), a.fileBodyDiffOptions(p))
-			if err == nil {
-				p.body.Install(after)
-				p.bodyReadingVersion++
-				p.bodyDelivery = filebodyview.Delivery{Kind: "reveal", Version: p.bodyReadingVersion}
-			}
-			break
-		}
-	}
-}
-
 func (a *App) fileReader() filecontent.Reader {
 	return filecontent.Reader{Cache: &a.fileCache, Renderer: a.renderer, BlockKey: clipboardKey}
 }

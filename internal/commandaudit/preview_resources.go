@@ -199,10 +199,10 @@ func previewResourceSource(r *Report, rel string, file *ast.File) {
 			}
 			protected := map[string][]string{
 				"installMarkdownRead":     {"internal/app/file_content.go:installFileContent"},
-				"installFileIdentity":     {"internal/app/detail_state.go:setFileIdentity", "internal/app/file_selection_execution.go:commitFileSelection", "internal/app/detail_read_result.go:installDetailResult"},
+				"installFileIdentity":     {"internal/app/detail_requests.go:setFileIdentity", "internal/app/file_selection_execution.go:commitFileSelection", "internal/app/detail_read_result.go:installDetailResult"},
 				"startPreviewResources":   {"internal/app/app.go:completeTask", "internal/app/ui_command_execution.go:executeUICommand"},
 				"stopAllPreviewResources": {"internal/app/app.go:Run"},
-				"stopPreviewResources":    {"internal/app/markdown_preview.go:installMarkdownRead", "internal/app/detail_state.go:installFileIdentity", "internal/app/app.go:clearCommitDetailsState", "internal/app/page_slots.go:retirePage", "internal/app/pages.go:stop", "internal/app/reading_target.go:openPreparedReading"},
+				"stopPreviewResources":    {"internal/app/markdown_preview.go:installMarkdownRead", "internal/app/page_display.go:installFileIdentity", "internal/app/app.go:clearCommitDetailsState", "internal/app/page_slots.go:retirePage", "internal/app/pages.go:stop", "internal/app/reading_target.go:openPreparedReading"},
 				"previewImage":            {"internal/filecontent/reader.go:Read"},
 			}
 			parents := map[ast.Node]ast.Node{}
@@ -244,7 +244,7 @@ func previewResourceSource(r *Report, rel string, file *ast.File) {
 					}
 				}
 				if field, ok := n.(*ast.SelectorExpr); ok && field.Sel.Name == "previewResources" {
-					valid := slices.Contains([]string{"internal/app/markdown_preview.go:installMarkdownRead", "internal/app/markdown_preview.go:stopPreviewResources", "internal/app/markdown_preview.go:startPreviewResources", "internal/app/markdown_preview.go:stopAllPreviewResources"}, key)
+					valid := slices.Contains([]string{"internal/app/markdown_preview.go:installMarkdownRead", "internal/app/page_display.go:stopPreviewResources", "internal/app/markdown_preview.go:startPreviewResources", "internal/app/markdown_preview.go:stopAllPreviewResources"}, key)
 					if key == "internal/app/ui_state.go:observeState" {
 						getter, ok := parents[field].(*ast.SelectorExpr)
 						if ok && getter.Sel.Name == "ID" {

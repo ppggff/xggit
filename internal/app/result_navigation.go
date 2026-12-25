@@ -257,14 +257,3 @@ func restoreResultSelection(p *page, saved *savedPage) {
 		}
 	}
 }
-
-func cancelResultOpen(s *session) {
-	if s != nil {
-		s.versionFilesJob.Stop()
-		s.recentJob.Stop()
-		s.recentJob.Err = ""
-	}
-	if s != nil && s.current() != nil && s.current().kind == pagekind.Search && s.current().fileJob.Busy {
-		s.current().fileJob.Stop()
-	}
-}

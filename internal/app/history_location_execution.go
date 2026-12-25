@@ -49,7 +49,7 @@ func (a *App) liveLocationOrigin(v *historyLocationIntent) cmdkernel.Guard {
 	if v == nil || v.owner == nil || v.source == nil {
 		return cmdkernel.Guard{}
 	}
-	live := a.liveHistoryGuard(&historySelectionIntent{owner: v.owner, page: v.source})
+	live := a.liveHistoryGuard(v.owner, v.source)
 	if !v.originGuard.Matches(live) || v.source.repo.Location() != v.history.repo.Location() {
 		return cmdkernel.Guard{}
 	}
@@ -57,68 +57,6 @@ func (a *App) liveLocationOrigin(v *historyLocationIntent) cmdkernel.Guard {
 		return cmdkernel.Guard{}
 	}
 	return live
-}
-
-// guardedIntent is a prepared target whose command reads in the background.
-type guardedIntent interface {
-	// taskGuard describes the live state a result must still match.
-	taskGuard(a *App, generation uint64) cmdkernel.Guard
-}
-
-func (a *App) typedTaskGuard(e *cmdexec.Execution, j *cmdexec.Slot, generation uint64) cmdkernel.Guard {
-	if collaborationOf(e) != nil {
-		v := collaborationOf(e)
-		if j != &v.page.sourceJob {
-			return cmdkernel.Guard{}
-		}
-		g := a.liveOpenPageGuard(v.owner, v.page)
-		g.Requests = []cmdkernel.RequestFence{{Lane: "collaboration-source", Generation: generation}}
-		return g
-	}
-	if undoOf(e) != nil {
-		return a.undoReplayTaskGuard(undoOf(e), j, generation)
-	}
-	if auxiliaryOf(e) != nil {
-		if step := auxiliaryOf(e).step; step != nil {
-			return step.TaskGuard(generation)
-		}
-		return cmdkernel.Guard{Requests: []cmdkernel.RequestFence{{Lane: "auxiliary-job", Generation: generation}}}
-	}
-	if v := clipboardOf(e); v != nil {
-		guard := a.liveOpenPageGuard(v.owner, v.page)
-		guard.Requests = []cmdkernel.RequestFence{{Lane: "commit-info", Generation: generation}}
-		return guard
-	}
-	if lifecycleOf(e) != nil {
-		return a.readLifecycleGuard(e, j, generation)
-	}
-	if v, ok := cmdexec.IntentAs[feature.Reader](e); ok {
-		return v.TaskGuard(generation)
-	}
-	if directoryOf(e) != nil {
-		return a.directoryGuard(directoryOf(e), &generation)
-	}
-	if v, ok := cmdexec.IntentAs[guardedIntent](e); ok {
-		return v.taskGuard(a, generation)
-	}
-	if fileOf(e) != nil {
-		return a.fileSelectionGuard(fileOf(e), &generation)
-	}
-	if locateOf(e) != nil {
-		v := locateOf(e)
-		if !v.originGuard.Matches(a.liveLocationOrigin(v)) {
-			return cmdkernel.Guard{}
-		}
-		if j == &v.source.locationJob {
-			g := a.liveHistoryGuard(&historySelectionIntent{owner: v.owner, page: v.history})
-			if g.Owner.PageID == "" {
-				return g
-			}
-			g.Requests = []cmdkernel.RequestFence{{Lane: "selection", Generation: v.history.selected.Revision()}, {Lane: "history", Generation: v.history.primaryJob.Seq}, {Lane: "job", Generation: generation}}
-			return g
-		}
-	}
-	return a.historyReadGuard(e, generation)
 }
 
 func (a *App) newHistoryLocationExecution(result cmdexec.Result, v *historyLocationIntent) (*cmdexec.Execution, error) {
@@ -195,15 +133,7 @@ func (a *App) applyHistoryLocation(e *cmdexec.Execution) error {
 		}
 		if err := e.Kernel.Commit(a.liveLocationOrigin(v), []cmdkernel.Effect{{Kind: kind, Before: before, After: after}}, func() cmdkernel.StateToken {
 			if v.sideKey != "" {
-				rows := a.sideRows(s)
-				s.current().sidebarRows = rows
-				for i, r := range rows {
-					if sidebarRowKey(r) == v.sideKey {
-						s.current().sideCursor = i
-						s.current().sidebar = s.current().sidebar.WithCursor(v.sideKey)
-						break
-					}
-				}
+				a.installSidebarCursor(s, v.sideKey)
 			}
 			if v.searchInputs != nil {
 				args := v.searchInputs
@@ -363,7 +293,7 @@ func (a *App) locationCommitTask(e *cmdexec.Execution, p *page, kind string, fn 
 func (a *App) publishHistoryLocation(e *cmdexec.Execution, prepared locatedHistory, outside bool) error {
 	v := locateOf(e)
 	s, p := v.owner, v.history
-	if !v.originGuard.Matches(a.liveLocationOrigin(v)) || !v.historyGuard.Matches(a.liveHistoryGuard(&historySelectionIntent{owner: s, page: p})) {
+	if !v.originGuard.Matches(a.liveLocationOrigin(v)) || !v.historyGuard.Matches(a.liveHistoryGuard(s, p)) {
 		return fmt.Errorf("历史目标已失效")
 	}
 	// Prepare reveal/fold geometry on a detached page before the model swap.
@@ -487,25 +417,6 @@ func (a *App) cancelLocationPageCommands(p *page) {
 			continue
 		}
 		a.cancelLocationExecution(e, "page_closed", "source page closed")
-	}
-}
-
-func (a *App) cancelLocationExecution(e *cmdexec.Execution, code, message string) {
-	source := locateOf(e).source
-	var destination *page
-	if selectionOf(e) != nil {
-		destination = selectionOf(e).page
-	}
-	e.Kernel.Cancel(code, message)
-	if source.locationJob.Command != nil && source.locationJob.Command.Execution == e {
-		source.locationJob.Stop()
-	}
-	if destination != nil {
-		for _, j := range []*cmdexec.Slot{&destination.detailJob, &destination.fileJob, &destination.treeJob} {
-			if j.Command != nil && j.Command.Execution == e {
-				j.Stop()
-			}
-		}
 	}
 }
 

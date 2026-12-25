@@ -11,19 +11,6 @@ import (
 	"xggit/internal/pagekind"
 )
 
-// Called inside the original refresh or location commit. The page owns its
-// repository descriptor. Reference and worktree names belong to the session.
-func (s *session) installPageMetadata(p *page, fresh historyread.Repository) {
-	if s.repo.Path == fresh.Repo.Path {
-		s.repo = fresh.Repo
-	}
-	s.refs, s.worktrees, s.stashes = fresh.Refs, fresh.Worktrees, fresh.Stashes
-	for _, page := range s.pages.All() {
-		page.referenceKey = ""
-	}
-	p.pageState = p.withRepo(fresh.Repo)
-}
-
 func (a *App) refreshPage(e *cmdexec.Execution, s *session, p *page) {
 	if p.kind == pagekind.Todo {
 		p.behavior().refresh(a, s, p)
@@ -149,23 +136,7 @@ func (a *App) filePage(s *session, source *page, rev, path string, kind pagekind
 		a.loadBlame(p)
 	}
 }
-func codeSearchRevision(s *session, source *page) string {
-	rev := source.Comparison.New
-	if rev == "" {
-		rev = source.sourceRev
-	}
-	if rev == "" {
-		if source.repo != nil {
-			rev = source.repo.Head
-		} else {
-			rev = s.repo.Head
-		}
-	}
-	if source.kind == pagekind.Working {
-		rev = "WORKTREE"
-	}
-	return rev
-}
+
 func (a *App) codeSearch(s *session, source *page) {
 	rev := codeSearchRevision(s, source)
 	p := newPage(source.repo, "搜索 · "+source.draft.Text(), pagekind.Search)
@@ -215,12 +186,6 @@ func (a *App) loadModules(s *session) {
 		}
 		return func() { s.modules = modules }, nil
 	})
-}
-func (s *session) releaseBranchWindows() {
-	if s.branchWindows != nil {
-		s.branchWindows.Close()
-		s.branchWindows = nil
-	}
 }
 
 func (s *session) stop() {

@@ -6,12 +6,14 @@ import (
 	"reflect"
 	"strconv"
 	"xggit/internal/collaboration"
+	"xggit/internal/readingcontrol"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/filebodyui"
 	"xggit/internal/filebodyview"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func (a *App) consumeFileBodyReport(f fileBodyFrame, report filebodyui.Report) error {
@@ -237,4 +239,19 @@ func (a *App) bindFileBodySource(f fileBodyFrame) {
 	p.bodySource = pageSource[filebodyui.Source]{native: a.fileBodyUI.Source(f.scene), owner: p, scene: f.scene, document: f.document}
 	p.bodySourceModel = p.body
 	p.bodyRepoLifetime, p.bodyPageLifetime = f.repoLifetime, f.pageLifetime
+}
+
+func (a *App) revealCommentLine(p *page, side string, number int) {
+	mapping := filebodyview.CommentLines(p.body.Document(), side == "old")
+	for i, line := range mapping {
+		if line == number {
+			after, err := p.body.PlanReader(side, readingcontrol.Request{Mode: "goto.apply", Line: fmt.Sprint(i + 1), HasLine: true}, p.body.Reading(), a.fileBodyDiffOptions(p))
+			if err == nil {
+				p.body.Install(after)
+				p.bodyReadingVersion++
+				p.bodyDelivery = filebodyview.Delivery{Kind: "reveal", Version: p.bodyReadingVersion}
+			}
+			break
+		}
+	}
 }

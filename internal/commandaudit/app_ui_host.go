@@ -198,7 +198,7 @@ func appHostValueMember(rel, fn, member string) bool {
 		"history_command_port.go":         {"item.Children"},
 		"sidebar_command_port.go":         {"item.Children"},
 		"shell_header_host.go":            {"v.Menu"},
-		"navigation_projection.go":        {"v.Menu", "value.Menu", "row.Menu"},
+		"navigation_projection.go":        {"row.Menu"},
 		"command_definition_drafts.go":    {"d.Shortcut", "spec.Definition.Shortcut", "e.record.Shortcut"},
 		"command_definition_commands.go":  {"doc.Shortcut"},
 		"command_definition_source.go":    {"value.Shortcut", "out.Shortcut", "doc.Shortcut"},
@@ -216,8 +216,8 @@ func appHostValueMember(rel, fn, member string) bool {
 		return true
 	}
 	slots := map[string][]string{
-		"detail_host.go:workspace":          {"slots.Header.Children", "slots.Content.Children", "body.History.Children", "body.Detail.Children"},
-		"detail_host.go:detailView":         {"slots.Files.Children", "slots.Body.Children", "slots.Comments.Children"},
+		"workspace_layout.go:workspace":     {"slots.Header.Children", "slots.Content.Children", "body.History.Children", "body.Detail.Children"},
+		"workspace_layout.go:detailView":    {"slots.Files.Children", "slots.Body.Children", "slots.Comments.Children"},
 		"shell_host.go:shellView":           {"slots.Header.Children", "slots.Status.Children", "slots.Content.Children", "body.Sidebar.Children", "body.Workspace.Children"},
 		"shell_header_host.go:titleBarView": {"slots.Activity.Children"},
 		"filebody_host.go:fileView":         {"report.ToolbarSlot.Children", "report.ContentSlot.Children"},

@@ -247,7 +247,7 @@ func (a *App) shellView(c *ui.Context) {
 	layout := a.projectShellLayout(c)
 	slots.Content.Children(func() {
 		body, report := a.shellUI.RenderLayout(c, layout.model)
-		var sidebar navigationFrame
+		var sidebar sidebarFrame
 		var sidebarReport navigationui.Report
 		body.Sidebar.Children(func() {
 			sidebar, sidebarReport = a.renderSidebar(c, layout.owner)

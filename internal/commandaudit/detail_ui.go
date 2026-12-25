@@ -129,7 +129,7 @@ func detailHostSource(r *Report, rel string, file *ast.File) {
 	}
 	issue := func(reason string) { r.Violations = append(r.Violations, "detail UI "+reason+": "+rel) }
 	for _, imp := range file.Imports {
-		if literal(imp.Path) == "xggit/internal/detailui" && (!slices.Contains([]string{"internal/app/app.go", "internal/app/detail_host.go", "internal/app/detail_state.go"}, rel) || imp.Name != nil) {
+		if literal(imp.Path) == "xggit/internal/detailui" && (!slices.Contains([]string{"internal/app/app.go", "internal/app/detail_host.go", "internal/app/workspace_layout.go"}, rel) || imp.Name != nil) {
 			issue("native component import escapes assembly owners")
 		}
 	}
@@ -162,7 +162,7 @@ func detailHostSource(r *Report, rel string, file *ast.File) {
 				issue("source or lifecycle guard missing " + fn.Name.Name)
 			}
 		}
-		if rel != "internal/app/detail_host.go" {
+		if rel != "internal/app/detail_host.go" && rel != "internal/app/workspace_layout.go" {
 			continue
 		}
 		parents := map[ast.Node]ast.Node{}
