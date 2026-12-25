@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 	"xggit/internal/cmdexec"
+	"xggit/internal/gitread"
 	"xggit/internal/navigationui"
 	"xggit/internal/navigationview"
 	"xggit/internal/stdwidgets"
@@ -282,6 +283,43 @@ func TestFilePickerLeavesThePageBehindItAlone(t *testing.T) {
 	defer a.cancelUICommands()
 	if e := a.commands.executions[r.RequestID]; e == nil || !e.ApplicationControl {
 		t.Fatal(r.Status, r.Error)
+	}
+}
+
+func TestFilePickerKnowsItsRepositoryAmongSeveral(t *testing.T) {
+	a, first, _ := operationFixture(t)
+	repo := &gitread.Repo{Path: "/other", Common: "/other/.git"}
+	second := &session{commandEpoch: historyCommandIdentity.Add(1), repo: repo, pages: workspacenav.Of(newPage(repo, "历史", "history"))}
+	a.sessions.Append(second)
+	for _, s := range []*session{first, second} {
+		if r, ok := a.versionsHost().Repository(s.commandIdentity()); !ok || r.ID() != s.commandIdentity() || r.Slot() != &s.versionFilesJob {
+			t.Fatal("found another repository", ok)
+		}
+	}
+}
+
+// These commands act on the repository in front. One that names another is
+// refused by the window, which says why.
+func TestFilePickerCommandsDoNotLookForARepository(t *testing.T) {
+	a, _, wait := readingFixture(t)
+	const closed = "请先打开版本文件选择"
+	filter, _ := findCommand("navigation.files.filter")
+	sessions := a.sessions
+	a.sessions = workspacenav.Tabs[*session]{}
+	if got := a.commandDisabled(filter); got != a.tr(closed) {
+		t.Fatal(got)
+	}
+	a.sessions = sessions
+	readRun(t, a, wait, "navigation.files.open", cmdexec.Args{})
+	readRun(t, a, wait, "navigation.files.load", cmdexec.Args{})
+	r := a.ExecuteUICommand(commandRequest("navigation.files.open", `{"repository":"gone"}`))
+	if r.Error == nil || r.Error.Message != "仓库来源或工作区已变化，请重新打开版本文件选择" {
+		t.Fatal(r.Error)
+	}
+	args := cmdexec.Args{Query: cmdexec.Text("a")}
+	prepared, err := filter.formalRoute.prepare(a, UICommandRequest{Version: UICommandSchema, ID: filter.ID, Arguments: cmdexec.EncodeArgs(args)}, args)
+	if err != nil || prepared.invocation.owner != nil || !prepared.invocation.applicationControl {
+		t.Fatal("the filter belongs to a repository", err)
 	}
 }
 

@@ -369,14 +369,19 @@ func TestArtifact(t *testing.T) {
 		target, old, new string
 		patch, reason    string
 	}{
-		"shown":            {origin(same), "", "p", "c", "mail-patch", ""},
-		"several":          {origin(func(o *Origin) { o.Single = false }), "", "p", "c", "patch", ""},
-		"other versions":   {origin(func(o *Origin) { o.Comparison.Old = "older" }), "", "older", "c", "patch", ""},
-		"other commit":     {origin(func(o *Origin) { o.Comparison.New = "newer" }), "", "p", "newer", "patch", ""},
-		"no commit":        {origin(func(o *Origin) { o.Commit = gitread.Commit{} }), "", "p", "c", "patch", ""},
-		"listed":           {origin(func(o *Origin) { o.Single, o.Reading = false, true }), "c", "p", "c", "mail-patch", ""},
-		"first":            {origin(same), "root", "empty", "root", "mail-patch", ""},
-		"merge":            {origin(same), "merge", "a", "merge", "patch", ""},
+		"shown":          {origin(same), "", "p", "c", "mail-patch", ""},
+		"several":        {origin(func(o *Origin) { o.Single = false }), "", "p", "c", "patch", ""},
+		"other versions": {origin(func(o *Origin) { o.Comparison.Old = "older" }), "", "older", "c", "patch", ""},
+		"other commit":   {origin(func(o *Origin) { o.Comparison.New = "newer" }), "", "p", "newer", "patch", ""},
+		"no commit":      {origin(func(o *Origin) { o.Commit = gitread.Commit{} }), "", "p", "c", "patch", ""},
+		"listed":         {origin(func(o *Origin) { o.Single, o.Reading = false, true }), "c", "p", "c", "mail-patch", ""},
+		"first":          {origin(same), "root", "empty", "root", "mail-patch", ""},
+		"merge":          {origin(same), "merge", "a", "merge", "patch", ""},
+		"whole merge": {origin(func(o *Origin) {
+			o.Commit = o.Commits[3]
+			o.Comparison = gitread.Comparison{Old: "empty", New: "merge"}
+		}), "", "empty", "merge", "patch", ""},
+		"cut parent":       {origin(func(o *Origin) { o.Commit.Shallow = true }), "", "p", "c", "patch", ""},
 		"shallow":          {origin(same), "cut", "", "", "", "浅克隆提交缺少父版本"},
 		"not listed":       {origin(same), "x", "", "", "", "原提交目标已不存在"},
 		"no list":          {origin(func(o *Origin) { o.Listed = false }), "c", "", "", "", "当前页面不支持提交产物目标"},

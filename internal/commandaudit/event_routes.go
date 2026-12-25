@@ -174,6 +174,13 @@ func boundArguments(t types.Type) bool {
 	if !ok {
 		return false
 	}
+	// A type that writes itself can write its fields under other names.
+	methods := types.NewMethodSet(types.NewPointer(named))
+	for i := range methods.Len() {
+		if strings.HasPrefix(methods.At(i).Obj().Name(), "Marshal") {
+			return false
+		}
+	}
 	for i := range shape.NumFields() {
 		name, _, _ := strings.Cut(reflect.StructTag(shape.Tag(i)).Get("json"), ",")
 		field := shape.Field(i).Type()

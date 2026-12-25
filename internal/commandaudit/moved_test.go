@@ -118,6 +118,8 @@ func TestEventArgumentsOfFeaturesCannotNamePages(t *testing.T) {
 		"Path string":                                                           true,
 		"More map[string]string `json:\"more\"`":                                true,
 		"More struct{Page string} `json:\"more\"`":                              true,
+		"Path string `json:\"path\"`}\nfunc (a Arguments) MarshalJSON() ([]byte, error) { return []byte(a.Path), nil }\ntype other struct {":  true,
+		"Path string `json:\"path\"`}\nfunc (a *Arguments) MarshalText() ([]byte, error) { return []byte(a.Path), nil }\ntype other struct {": true,
 	} {
 		issues := violations(t, map[string]string{
 			"internal/feature/sample/f.go": "package sample\ntype Arguments struct {" + fields + "}\n",
