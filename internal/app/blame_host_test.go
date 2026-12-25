@@ -185,6 +185,11 @@ func TestBlameNativeScrollRefreshSuccessFailureAndSnapshotKeepViewport(t *testin
 	if wanted.Row <= 20 {
 		t.Fatal("actual native scroll did not move", wanted)
 	}
+	// A line that is chosen without scrolling also records where the list is.
+	readRun(t, a, wait, "blame.select", cmdexec.Args{Line: "2", Reveal: cmdexec.Bool(false)})
+	if p.blame.Row() != 1 || p.blame.Position() != wanted {
+		t.Fatal("selection did not record the position", p.blame.Row(), p.blame.Position(), wanted)
+	}
 	selected := p.blame.Row()
 	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
 	tt.Frame()

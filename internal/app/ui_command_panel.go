@@ -15,6 +15,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/commandview"
 	"xggit/internal/feature"
+	"xggit/internal/feature/blame"
 	"xggit/internal/feature/favorites"
 	"xggit/internal/feature/search"
 	"xggit/internal/feature/sidebar"
@@ -231,15 +232,17 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 	if id == "search.navigate" {
 		p.values["direction"] = "next"
 	}
+	shown := blame.New()
 	if s := a.current(); s != nil && s.current() != nil {
 		page := s.current()
-		if strings.HasPrefix(id, "blame.") {
-			maps.Copy(p.values, page.blame.FormValues(id))
-		}
+		shown = page.blame
 		if strings.HasPrefix(id, "search.") && page.kind == pagekind.Search && page.matchRow >= 0 && page.matchRow < len(page.matches) {
 			p.values["path"] = page.matches[page.matchRow].Path
 			p.values["line"] = strconv.Itoa(page.matches[page.matchRow].Line)
 		}
+	}
+	if strings.HasPrefix(id, "blame.") {
+		maps.Copy(p.values, shown.FormValues(id))
 	}
 	if id == "sidebar.navigate" {
 		p.values["direction"] = "next"

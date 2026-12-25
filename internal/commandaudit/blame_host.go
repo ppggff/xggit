@@ -16,7 +16,8 @@ func blameHostSource(r *Report, rel string, file *ast.File) {
 		blameReaderSource(issue, file)
 	}
 	// What a page shows changes only by keeping what one of these methods made
-	// of it. checkFeatureControllers judges who may call them.
+	// of it. checkFeatureControllers judges who may call them. SetState and
+	// SetColumns serve the commands of a feature, and nothing here calls them.
 	changes := map[string][]string{
 		"blame_pages.go:SetState":                  {"v"},
 		"blame_pages.go:showBlame":                 {"p.blame.WithContent"},
@@ -41,6 +42,9 @@ func blameHostSource(r *Report, rel string, file *ast.File) {
 		ast.Inspect(decl, func(n ast.Node) bool {
 			switch x := n.(type) {
 			case *ast.SelectorExpr:
+				if strings.HasPrefix(rel, "internal/app/") && (x.Sel.Name == "SetState" || x.Sel.Name == "SetColumns") {
+					issue("commands of a feature change its page, the application does not " + where)
+				}
 				owners, protected := slotOwners[x.Sel.Name]
 				if protected && !slices.Contains(owners, where) {
 					issue("content slot changes outside its owner " + where)

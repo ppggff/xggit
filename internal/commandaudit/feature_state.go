@@ -1,7 +1,10 @@
 package commandaudit
 
 import (
+	"go/ast"
+	"go/token"
 	"go/types"
+	"iter"
 	"slices"
 	"strings"
 
@@ -17,6 +20,7 @@ var plainTypes = []string{"time.Time", "github.com/egoist/mygo/ui/editor.Selecti
 // the engine holds directly. The engine itself may have slots and
 // components, but neither a host nor a callback: those belong to one command.
 func checkFeatureState(r *Report, packages []*appsource.Package) {
+	checkFeatureVariables(r, packages)
 	for _, pkg := range packages {
 		if !strings.HasPrefix(pkg.Path, "xggit/internal/feature/") {
 			continue
@@ -67,6 +71,11 @@ func checkFeatureState(r *Report, packages []*appsource.Package) {
 		scope := pkg.Host.Scope()
 		if state := scope.Lookup("State"); state != nil {
 			plain("State", state.Type(), nil)
+			for m := range methodsOf(state.Type()) {
+				if _, inPlace := m.Signature().Recv().Type().(*types.Pointer); inPlace && m.Exported() {
+					issue("State."+m.Name(), "is changed in place")
+				}
+			}
 		}
 		for _, name := range []string{"Engine", "Controller"} {
 			engine, ok := scope.Lookup(name).(*types.TypeName)
@@ -116,4 +125,84 @@ func servesFeature(v *types.Interface) bool {
 		}
 	}
 	return false
+}
+
+func methodsOf(t types.Type) iter.Seq[*types.Func] {
+	if named, ok := types.Unalias(t).(*types.Named); ok {
+		return named.Methods()
+	}
+	return func(func(*types.Func) bool) {}
+}
+
+// checkFeatureVariables keeps the variables of the feature packages as they were
+// declared. What a feature remembers belongs in its State or Engine, where the
+// application can save it and a command can be judged by it.
+func checkFeatureVariables(r *Report, packages []*appsource.Package) {
+	owned := func(v types.Object) bool {
+		_, ok := v.(*types.Var)
+		return ok && v.Pkg() != nil && v.Parent() == v.Pkg().Scope() && (v.Pkg().Path() == "xggit/internal/feature" || strings.HasPrefix(v.Pkg().Path(), "xggit/internal/feature/"))
+	}
+	for _, pkg := range packages {
+		issue := func(v types.Object, what string) {
+			r.Violations = append(r.Violations, "feature variable "+what+": "+strings.TrimPrefix(v.Pkg().Path(), "xggit/")+":"+v.Name())
+		}
+		// changed follows an element or a field back to the variable it is in.
+		changed := func(x ast.Expr) {
+			for {
+				switch v := ast.Unparen(x).(type) {
+				case *ast.IndexExpr:
+					x = v.X
+				case *ast.SliceExpr:
+					x = v.X
+				case *ast.StarExpr:
+					x = v.X
+				case *ast.SelectorExpr:
+					if used := pkg.Info.Uses[v.Sel]; used != nil && owned(used) {
+						issue(used, "changes")
+						return
+					}
+					x = v.X
+				case *ast.Ident:
+					if used := pkg.Info.Uses[v]; used != nil && owned(used) {
+						issue(used, "changes")
+					}
+					return
+				default:
+					return
+				}
+			}
+		}
+		for _, file := range pkg.Files {
+			ast.Inspect(file, func(n ast.Node) bool {
+				switch x := n.(type) {
+				case *ast.ValueSpec:
+					for _, name := range x.Names {
+						if v := pkg.Info.Defs[name]; v != nil && name.Name != "_" && owned(v) && len(x.Values) == 0 {
+							issue(v, "has no value")
+						}
+					}
+				case *ast.AssignStmt:
+					for _, lhs := range x.Lhs {
+						changed(lhs)
+					}
+				case *ast.IncDecStmt:
+					changed(x.X)
+				case *ast.RangeStmt:
+					if x.Tok == token.ASSIGN {
+						changed(x.Key)
+						changed(x.Value)
+					}
+				case *ast.UnaryExpr:
+					if x.Op == token.AND {
+						changed(x.X)
+					}
+				case *ast.CallExpr:
+					if id, ok := x.Fun.(*ast.Ident); ok && len(x.Args) > 0 && slices.Contains([]string{"delete", "clear", "copy"}, id.Name) {
+						changed(x.Args[0])
+					}
+				}
+				return true
+			})
+		}
+	}
 }

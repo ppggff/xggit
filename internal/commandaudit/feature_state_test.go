@@ -49,6 +49,19 @@ func TestFeatureStateIsPlainData(t *testing.T) {
 	if judge("type content struct { store *store.Store }\ntype Engine struct { content content }\n") == "" {
 		t.Error("accepted content that keeps the store")
 	}
+	for _, source := range []string{
+		"func (s *State) Show() { s.open = true }", "var last int", "var last = 1\nfunc Show() { last++ }", "var last = 1\nfunc Show() { last = 2 }",
+		"var names = map[string]bool{}\nfunc Show() { names[``] = true }", "var names = map[string]bool{}\nfunc Show() { clear(names) }",
+		"var size = Size{}\nfunc Show() { size.Width = 2 }", "var size = Size{}\nfunc Show() *Size { return &size }",
+		"var rows = []int{1}\nfunc Show() { for _, rows[0] = range rows {} }", "var rows = []int{1}\nfunc Show() []int { copy(rows[:1], rows); return nil }",
+	} {
+		if judge("type State struct { open bool }\n"+source+"\n") == "" {
+			t.Error("accepted", source)
+		}
+	}
+	if issues := judge("type State struct { open bool }\nfunc (s *State) put() { s.open = true }\nfunc (s State) Shown() State { s.put(); return s }\nvar names = map[string]bool{}\nfunc Show() bool { names := map[string]bool{}; names[``] = true; return names[``] }\n"); issues != "" {
+		t.Error("refused a changed copy or a constant table", issues)
+	}
 	if judge("type State struct { open bool }\ntype Engine map[string]State\n") == "" {
 		t.Error("accepted an engine that is no structure")
 	}

@@ -57,11 +57,7 @@ func (h blameHost) Place() (string, cmdkernel.Guard) {
 	if h.owner == nil || h.page == nil {
 		return "", cmdkernel.Guard{}
 	}
-	location := h.page.repo.Location()
-	if h.page.restorePending() {
-		location = h.page.restoreLocation()
-	}
-	return location, h.a.liveOpenPageGuard(h.owner, h.page)
+	return h.page.repo.Location(), h.a.liveOpenPageGuard(h.owner, h.page)
 }
 
 func (h blameHost) Columns() tablecolumns.Columns {

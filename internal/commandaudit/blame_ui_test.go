@@ -53,6 +53,8 @@ func TestBlameHostRejectsNativeOwnersAndMissingLifecycleFences(t *testing.T) {
 		{"internal/app/blame_pages.go", `func(p *page)showBlame(next blame.Target,content blame.Content){p.captureBlameComponentPose();p.blame=blame.New()}`, "content slot changes outside its owner"},
 		{"internal/app/blame_pages.go", `func(p *page)showBlame(next blame.Target,content blame.Content){p.captureBlameComponentPose();p.blame,q=made()}`, "content slot changes outside its owner"},
 		{"internal/app/blame_pages.go", `func(h blameHost)SetState(v blame.State){h.page.blame=v.WithRow(1)}`, "content slot changes outside its owner"},
+		{"internal/app/helper.go", `func helper(a *App,p *page,v blame.State){blameHost{featureHost{a},nil,p}.SetState(v)}`, "commands of a feature change its page"},
+		{"internal/app/helper.go", `func helper(h blameHost){put:=h.SetColumns;put(tablecolumns.Columns{})}`, "commands of a feature change its page"},
 		{"internal/app/blame_read_result.go", `func(a *App)publishBlameResult(plan *blameRead,result blameReadResult)bool{plan.page.showBlame(plan.next,result.content);return true}`, "publication acts before its admission"},
 		{"internal/app/blame_read_result.go", `func(a *App)blameReadCurrent(p *blameRead)bool{return true}`, "guard missing blameReadCurrent"},
 		{"internal/feature/blame/content.go", `func Read(){repo.Blame(ctx,target.Revision,target.Path)}`, "source or lifecycle guard missing Read"},

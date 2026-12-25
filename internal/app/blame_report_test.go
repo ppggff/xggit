@@ -250,3 +250,13 @@ func TestBlameCommitWithoutEffectsFailsTheCommand(t *testing.T) {
 		t.Error(err, installed, e.Result.Error)
 	}
 }
+
+func TestBlameFormsAreFilledInWithoutAPage(t *testing.T) {
+	a := &App{prefs: defaults()}
+	if v := a.commandFormDefaults("blame.move"); v["direction"] != "next" || v["reveal"] != "true" {
+		t.Error(v["direction"], v["reveal"])
+	}
+	if v := a.commandFormDefaults("blame.select"); v["reveal"] != "true" || v["line"] != "" {
+		t.Error(v["reveal"], v["line"])
+	}
+}

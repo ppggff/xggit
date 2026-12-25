@@ -1168,8 +1168,8 @@
     },
     "internal/app/ui_command_panel.go:*App.commandFormDefaults": {
       "kind": "execution",
-      "digest": "6223800eb5401f362d7cdd1bbd8ff34ae45147b77a4100c19d46e5c728357d7a",
-      "reason": "文件历史与 Blame 的预填参数分别绑定到原页面的历史起点和实际文件版本。 文件排序命令的默认参数从当前页面读取。 按页面默认引用顺序和文件夹优先分别填充侧栏命令草稿。 2026-12-23：四条 files.* 的预填值由 filesFormDefaults 给出，内容不变。 2026-12-23：Blame 命令的默认行号取自当前选中行，没有选中行时不预填。 2026-12-23：默认行号改从 State.Selected 取，没有内容的页面不预填。 2026-12-23：表单默认值从 draft 取，只读。 2026-12-24：侧栏命令的预填值改从状态值读取，只读。 2026-12-24：当前页已是组合条件时，表单的搜索文字留空、正则关闭，与搜索栏一致，不再填入内部编码；其余初始值不变，仍只读页面。 页面类型改用同名同值的具名常量，取值和比较不变。 The logs fill in their own forms. Fills the SSH fields from a copy of the form. What the theme editor edits is read through its state; the same fields are filled in. The defaults of the operations forms come from the state of the feature. Copies the values of the version file window from its state; the same four fields. Reads the Git program of the open form and the context for new pages from their new places. Reads defaults and candidates from the sidebar package, for the repository of the form. The lists are the same. Reads the selection and the drafts from the engine; it writes nothing. It asks historyread.FixedRevision itself; the wrapper that only called it is gone. The conditions are read and written by searchterm, which has the same functions under new names. The defaults of the Blame forms come from the feature and replace the general ones. They have the same values."
+      "digest": "f98065eb3346167687932067c1add22b7115cc984b848ae82e6aa85ab305a5a5",
+      "reason": "文件历史与 Blame 的预填参数分别绑定到原页面的历史起点和实际文件版本。 文件排序命令的默认参数从当前页面读取。 按页面默认引用顺序和文件夹优先分别填充侧栏命令草稿。 2026-12-23：四条 files.* 的预填值由 filesFormDefaults 给出，内容不变。 2026-12-23：Blame 命令的默认行号取自当前选中行，没有选中行时不预填。 2026-12-23：默认行号改从 State.Selected 取，没有内容的页面不预填。 2026-12-23：表单默认值从 draft 取，只读。 2026-12-24：侧栏命令的预填值改从状态值读取，只读。 2026-12-24：当前页已是组合条件时，表单的搜索文字留空、正则关闭，与搜索栏一致，不再填入内部编码；其余初始值不变，仍只读页面。 页面类型改用同名同值的具名常量，取值和比较不变。 The logs fill in their own forms. Fills the SSH fields from a copy of the form. What the theme editor edits is read through its state; the same fields are filled in. The defaults of the operations forms come from the state of the feature. Copies the values of the version file window from its state; the same four fields. Reads the Git program of the open form and the context for new pages from their new places. Reads defaults and candidates from the sidebar package, for the repository of the form. The lists are the same. Reads the selection and the drafts from the engine; it writes nothing. It asks historyread.FixedRevision itself; the wrapper that only called it is gone. The conditions are read and written by searchterm, which has the same functions under new names. The defaults of the Blame forms come from the feature and replace the general ones. They have the same values. The direction and the scrolling of the blame commands are filled in without a page too, as they were before the feature had its own package. It only reads."
     },
     "internal/repocatalog/execution_targets.go:Catalog.ExecutionProbeTargets": {
       "digest": "d28759ffbe4972a96cd9efe8f2ddf13063bec1ccbc3f4ee5baf6cfc71029f28a",
@@ -22279,12 +22279,12 @@
     "internal/app/blame_pages.go:blameHost.Page": {
       "kind": "execution",
       "digest": "4ae705313b2591136a9849be2776a94b00c0ecb56f31b5369e8e85c777382890",
-      "reason": "It describes the page as it is now: what blocks it, its versions, and its state with the latest position of the list. It changes nothing."
+      "reason": "It describes the page as it is now: what blocks it, its versions, and its state with the latest position of the list. The versions are counted while they are asked for, as before; nothing that a user sees changes."
     },
     "internal/app/blame_pages.go:blameHost.Place": {
       "kind": "execution",
-      "digest": "552f50e8d1c3657968265d083cfa549d06f088e6fa1acb60725adbe7a8346102",
-      "reason": "It answers the location and the live guard. A page that still waits to be restored answers the saved location, as resolveReadLifecycle does."
+      "digest": "773649741504a256e6c5d0c4f87f5194a6be36ce63ffb07a8c2b34fbea53f27f",
+      "reason": "It answers the location and the live guard. A page that still waits to be restored answers the saved location, as resolveReadLifecycle does. The branch for a page that waits to be restored is gone: every command that asks for the place refuses such a page first."
     },
     "internal/app/blame_pages.go:blameHost.SaveColumns": {
       "kind": "execution",
@@ -22373,8 +22373,8 @@
     },
     "internal/feature/blame/commands.go:arrangeColumns": {
       "kind": "execution",
-      "digest": "e6a5776c2ee1201bdba78d512a8a0aec8a9f31566da505c7f1cd9eb4540630d4",
-      "reason": "It refuses an unavailable repository and other pages, and prepares the shared arrangement. A page that reads can be arranged, as before."
+      "digest": "e55fe968c4df9ed6060c7a1053f4d7900e951e6ebed013884e3e1847becc25f8",
+      "reason": "It refuses an unavailable repository and other pages, and prepares the shared arrangement. A page that reads can be arranged, as before. A page that is not restored yet is refused again, like the columns of the other lists. A page that only reads can be arranged."
     },
     "internal/feature/blame/commands.go:moveSelection": {
       "kind": "execution",

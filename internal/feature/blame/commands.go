@@ -228,6 +228,8 @@ func arrangeColumns(h Host, args feature.ColumnsRequest) (feature.Intent[Host], 
 	switch p := h.Page(); {
 	case p.Unavailable:
 		return nil, errRepository
+	case p.Unfinished:
+		return nil, fmt.Errorf("请等待页面恢复完成")
 	case !p.Open:
 		return nil, fmt.Errorf("当前页面不支持Blame列布局")
 	}

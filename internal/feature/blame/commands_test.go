@@ -310,7 +310,9 @@ func TestArrangingColumnsSavesThem(t *testing.T) {
 	commands(h).Refuses(t, "blame.columns", `{"reset":true,"projectionToken":"`+seen+`"}`, "Blame列布局已变化")
 	h.page.Unavailable = true
 	commands(h).Refuses(t, "blame.columns", `{"reset":true}`, "仓库暂不可用")
-	h.page.Unavailable, h.page.Open = false, false
+	h.page.Unavailable, h.page.Unfinished = false, true
+	commands(h).Refuses(t, "blame.columns", `{"reset":true,"projectionToken":"`+seen+`"}`, "请等待页面恢复完成")
+	h.page.Unfinished, h.page.Open = false, false
 	commands(h).Refuses(t, "blame.columns", `{"reset":true}`, "当前页面不支持Blame列布局")
 	h.page.Open, h.page.Reading = true, true
 	if _, err := commands(h).Prepare("blame.columns", `{"reset":true}`); err != nil {
