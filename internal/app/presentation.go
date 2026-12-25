@@ -9,6 +9,7 @@ import (
 	"xggit/internal/gitread"
 	"xggit/internal/historyrow"
 	"xggit/internal/pagekind"
+	"xggit/internal/pathlabel"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -183,32 +184,6 @@ func sidebarContextMarker(s *session, r sideRow) string {
 	return ""
 }
 
-// Preserve a distinguishing suffix using native flex shrink/ellipsis, so fitting
-// names remain intact and no approximate pixel measurement is required.
-func branchNameParts(label string) (string, string) {
-	if len(label) <= 18 || utf8.RuneCountInString(label) <= 18 {
-		return label, ""
-	}
-	// The previous rune split normalized malformed bytes in long labels.
-	if !utf8.ValidString(label) {
-		label = string([]rune(label))
-	}
-	cells, start := 0, len(label)
-	for start > 0 {
-		r, width := utf8.DecodeLastRuneInString(label[:start])
-		cost := 1
-		if r > 255 {
-			cost = 2
-		}
-		if cells+cost > 14 {
-			break
-		}
-		cells += cost
-		start -= width
-	}
-	return label[:start], label[start:]
-}
-
 func branchPrefixRunes(a, b string, limit int) int {
 	count := 0
 	for _, r := range a {
@@ -238,7 +213,7 @@ func branchLabelFocus(rows []sideRow, filter string) map[int]int {
 	result := map[int]int{}
 	needle := strings.ToLower(strings.TrimSpace(filter))
 	groupFor := func(row sideRow) group {
-		_, tail := branchNameParts(row.Label)
+		_, tail := pathlabel.Split(row.Label)
 		return group{row.Kind, filepath.Dir(row.Target), tail}
 	}
 	for i, row := range rows {

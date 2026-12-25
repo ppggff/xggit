@@ -46,7 +46,6 @@ const (
 	stateDefinitions           feature.StateID = "command-definitions"
 	stateUndo                  feature.StateID = "undo"
 	stateTasks                 feature.StateID = "task-lifetime"
-	stateVersionFiles          feature.StateID = "version-files"
 )
 
 var commandStateContracts = map[feature.StateID]feature.StateContract{
@@ -71,7 +70,6 @@ var commandStateContracts = map[feature.StateID]feature.StateContract{
 	feature.StateExternalOutput: {ID: string(feature.StateExternalOutput), Owners: []string{"current-run"}, Fields: []string{"exportNotice", "commandOutput", "panels"}, Default: "无待执行复制/导出；显式冻结原目标/载荷", Save: "只显式外部目标/实际收据；原面板关闭/Reading沿原workspace", SaveFailure: "真实外部完成前缀保留；失败不得伪造输出或删除用户数据", Restore: "不重放复制/导出/对话框，不保存资源任务"},
 	stateUndo:                   {ID: string(stateUndo), Owners: []string{"repository", "page", "file", "current-run"}, Fields: []string{"repositories.undo", "repositories.pages", "commandSequences"}, Default: "原真实逆向栈/端点；不从记录文字推导", Save: "原workspace/settings及paired snapshot的真实载荷和组合完成前缀", SaveFailure: "保真实已应用前缀与可恢复配对证据，明确失败，不吞入新草稿", Restore: "独立安装栈/值与只读重建，不自动执行Undo/Redo或续组合"},
 	stateTasks:                  {ID: string(stateTasks), Owners: []string{"current-run"}, Fields: []string{"jobs", "updates", "diagnostics", "commandSequences"}, Default: "当前运行无旧任务；原execution/target/job代次/Binding限定寿命", Save: "不保存任务/取消意图为待执行动作；实际记录按原operation存储", SaveFailure: "保实际事实与原事务取消结算，不伪造业务成功", Restore: "不恢复旧执行/PID/取消请求；独立读取按保存目标重新取得资源"},
-	stateVersionFiles:           {ID: string(stateVersionFiles), Owners: []string{"page", "current-run"}, Fields: []string{"versionFiles", "repositories.pages"}, Default: "原文件候选默认类型/空筛选，原版本目标与草稿分离", Save: "原workspace候选面板目标、筛选/布局及阅读；cache/任务不保存", SaveFailure: "保原应用候选/旧快照及未提交输入，原执行失败", Restore: "直接装面板/目标，必要独立只读重建，不激活文件或续旧任务"},
 }
 var commandResultContracts = map[feature.ResultID]cmdkernel.ResultContract{
 	feature.ResultExecution:     {ID: string(feature.ResultExecution), Effects: []string{"git.*", "ssh.*", "settings.*", "catalog.execution.synced"}, TaskPolicies: []string{"read"}, Tasks: "原执行配置意图/设置scene与冻结探测资源；成功后同步真实catalog默认项", Notification: "git/ssh实际探测、settings已保存和catalog同步分步事实；失败保真实前缀"},

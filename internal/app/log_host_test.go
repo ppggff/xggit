@@ -49,7 +49,7 @@ func TestLogUIActualExportMenuWriteAndOwnedCancel(t *testing.T) {
 				t.Fatal(err)
 			}
 			id := a.commands.order[len(a.commands.order)-1]
-			if !a.exportJob.Busy || !logs.Exporting(a.logsHost()) {
+			if !a.exports.Slot().Busy || !logs.Exporting(a.logsHost()) {
 				t.Fatal("actual menu did not own export", a.error)
 			}
 			if cancel {

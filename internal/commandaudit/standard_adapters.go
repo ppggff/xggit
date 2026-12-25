@@ -38,7 +38,7 @@ func adapterMembers(pkg, adapter string) string {
 			return "ListAnchor ListPosition SnapshotPosition RestorePosition PointerHeld Observation ColumnResize"
 		case "logui", "operationsui", "connectionui":
 			return "ListAnchor ListPosition SnapshotPosition RestorePosition PointerHeld Observation"
-		case "operations":
+		case "operations", "versions":
 			return "ListPosition"
 		case "blameui", "searchui", "navigationui":
 			return "ListAnchor ListPosition SnapshotPosition RestorePosition PointerHeld Observation GuardedClick"

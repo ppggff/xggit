@@ -68,7 +68,7 @@ func navigationUISource(r *Report, rel string, file *ast.File) {
 	}
 
 	view, model := strings.HasPrefix(rel, "internal/navigationui/"), strings.HasPrefix(rel, "internal/navigationview/")
-	host := rel == "internal/app/navigation_host.go" || rel == "internal/app/file_picker_host.go"
+	host := rel == "internal/app/navigation_host.go" || rel == "internal/app/versions_host.go"
 	navigatorSource := rel == "internal/app/navigator_sources.go"
 	port := rel == "internal/app/sidebar_reference_read.go"
 	menu := rel == "internal/app/navigation_menus.go" || rel == "internal/app/sidebar_command_port.go"
@@ -87,7 +87,7 @@ func navigationUISource(r *Report, rel string, file *ast.File) {
 			name = imp.Name.Name
 		}
 		aliases[name] = path
-		allowed := []string{"maps", "slices", "github.com/egoist/mygo/ui"}
+		allowed := []string{"maps", "math", "slices", "github.com/egoist/mygo/ui"}
 		if view {
 			allowed = []string{"unicode/utf8", "github.com/egoist/mygo/ui", "xggit/internal/navigationview", "xggit/internal/viewui", "xggit/internal/navigationcommand"}
 			if rel == "internal/navigationui/navigator.go" {
@@ -106,8 +106,7 @@ func navigationUISource(r *Report, rel string, file *ast.File) {
 			}
 			body := nodePublicationText(fn.Body)
 			required := map[string][]string{
-				"filePickerFrameValid":    {"a.commandRun() != frame.run", "a.filePickerScene() != frame.scene", "a.versionFiles.owner != frame.owner", "a.current() != frame.owner", "frame.owner.commandEpoch == frame.epoch", "frame.page.commandInstance == frame.instance", "a.versionFileContext(frame.owner)"},
-				"consumeFilePickerReport": {"!a.filePickerFrameValid(frame)", "a.versionFilesToken() != expected", "action.Scene != frame.scene", "action.Token != frame.token", "report.Scene != frame.scene", "validNavigationReading(report.Reading, v.readingVersion)", "report.FocusConsumed == v.focusSerial", "a.ExecuteUICommand(UICommandRequest"},
+				"consumeVersions": {"a.versions.Check(h, frame, report)", "a.versions.Order(h, frame, token, action)", "a.ExecuteUICommand(UICommandRequest", "token = a.versions.Token(h)"},
 
 				"navigatorFrameValid":           {"a.commandRun() != frame.run", "a.navigatorScene() != frame.scene", "a.navigator.context != frame.owner", "frame.owner.commandEpoch != frame.epoch", "frame.page.commandInstance != frame.pageInstance"},
 				"consumeNavigatorReport":        {"a.navigatorToken() != expected", "action.Scene != frame.scene", "action.Token != frame.token", "frame.candidates[action.Target]", "a.navigationMenuValid(plan)", "plan.requests[action.Target]"},
@@ -143,10 +142,10 @@ func navigationUISource(r *Report, rel string, file *ast.File) {
 					return true
 				})
 			}
-			derivedHost := host && slices.Contains([]string{"prepareNavigatorPresentation", "prepareSidebarPresentation", "captureSidebarComponentReading", "captureFilePickerReading"}, fn.Name.Name)
+			derivedHost := host && slices.Contains([]string{"prepareNavigatorPresentation", "prepareSidebarPresentation", "captureSidebarComponentReading"}, fn.Name.Name)
 			if derivedHost || navigatorSource && fn.Name.Name == "refreshNavigatorSource" {
-				writes := map[string][]string{"prepareNavigatorPresentation": {"n.source", "n.commits", "n.results", "n.sourceHead", "n.sourceIncludesCommits", "n.total", "n.row", "n.lastQuery", "n.lastCategory", "n.position", "n.readingVersion", "n.revealIndex", "n.revealSerial"}, "refreshNavigatorSource": {"n.source", "n.commits", "n.results", "n.sourceIncludesCommits", "n.dirty"}, "prepareSidebarPresentation": {"owner.current().sidebarRows", "owner.current().sideCursor"}, "captureSidebarComponentReading": {"owner.current().sidePosition"}, "captureFilePickerReading": {"v.position"}}
-				calls := map[string][]string{"prepareNavigatorPresentation": {"a.refreshNavigatorSource", "next.refresh"}, "refreshNavigatorSource": {"strings.TrimSpace", "strings.HasPrefix", "a.collectNavigatorSources"}, "prepareSidebarPresentation": {"sidebarCursorIndex", "owner.current", "owner.current().sidebar.Cursor"}, "captureSidebarComponentReading": {"owner.current", "a.navigationUI.SidebarReading", "a.sidebarScene", "validNavigationReading"}, "captureFilePickerReading": {"a.navigationUI.FilePickerReading", "a.filePickerScene", "validNavigationReading"}}
+				writes := map[string][]string{"prepareNavigatorPresentation": {"n.source", "n.commits", "n.results", "n.sourceHead", "n.sourceIncludesCommits", "n.total", "n.row", "n.lastQuery", "n.lastCategory", "n.position", "n.readingVersion", "n.revealIndex", "n.revealSerial"}, "refreshNavigatorSource": {"n.source", "n.commits", "n.results", "n.sourceIncludesCommits", "n.dirty"}, "prepareSidebarPresentation": {"owner.current().sidebarRows", "owner.current().sideCursor"}, "captureSidebarComponentReading": {"owner.current().sidePosition"}}
+				calls := map[string][]string{"prepareNavigatorPresentation": {"a.refreshNavigatorSource", "next.refresh"}, "refreshNavigatorSource": {"strings.TrimSpace", "strings.HasPrefix", "a.collectNavigatorSources"}, "prepareSidebarPresentation": {"sidebarCursorIndex", "owner.current", "owner.current().sidebar.Cursor"}, "captureSidebarComponentReading": {"owner.current", "a.navigationUI.SidebarReading", "a.sidebarScene", "reading.Reading.Valid"}}
 				ast.Inspect(fn.Body, func(n ast.Node) bool {
 					switch x := n.(type) {
 					case *ast.FuncLit, *ast.IncDecStmt:
@@ -166,7 +165,7 @@ func navigationUISource(r *Report, rel string, file *ast.File) {
 					return true
 				})
 			}
-			if host && slices.Contains([]string{"sidebar", "renderSidebar", "paletteView", "versionFilesView"}, fn.Name.Name) {
+			if host && slices.Contains([]string{"sidebar", "renderSidebar", "paletteView", "versionsView"}, fn.Name.Name) {
 				releaseCalls, closedRelease := 0, 0
 				for _, stmt := range fn.Body.List {
 					if cond, ok := stmt.(*ast.IfStmt); ok && nodePublicationText(cond.Cond) == "!a.palette" {
@@ -187,7 +186,7 @@ func navigationUISource(r *Report, rel string, file *ast.File) {
 						if name == "a.navigationUI.Release" {
 							releaseCalls++
 						}
-						if !slices.Contains([]string{"navigationui.New", "a.renderSidebar", "a.prepareNavigatorPresentation", "a.prepareSidebarPresentation", "a.navigatorScene", "a.navigationUI.Release", "a.navigatorProjection", "a.sidebarProjection", "a.navigationUI.Navigator", "a.navigationUI.Sidebar", "a.bindSidebarCommands", "a.filePickerProjection", "a.navigationUI.FilePicker", "a.consumeFilePickerReport", "a.consumeNavigatorReport", "a.consumeSidebarReport", "err.Error"}, name) {
+						if !slices.Contains([]string{"navigationui.New", "a.renderSidebar", "a.prepareNavigatorPresentation", "a.prepareSidebarPresentation", "a.navigatorScene", "a.navigationUI.Release", "a.navigatorProjection", "a.sidebarProjection", "a.navigationUI.Navigator", "a.navigationUI.Sidebar", "a.bindSidebarCommands", "a.versions.State.Open", "a.versionsFrame", "frame.Values", "a.navigationUI.FilePicker", "a.consumeVersions", "a.consumeNavigatorReport", "a.consumeSidebarReport", "err.Error"}, name) {
 							issue("assembly executes unbounded helper")
 						}
 					case *ast.AssignStmt:
@@ -211,12 +210,13 @@ func navigationUISource(r *Report, rel string, file *ast.File) {
 			issue("UI retains global authority")
 		}
 		if fn != nil && fn.Name.IsExported() {
-			contracts := map[string][2][]string{"New": {{"Values", "[]Icon", "map[string]string"}, {"Snapshot"}}, "Values": {{}, {"Values"}}, "Icon": {{"string"}, {"Icon"}}, "Text": {{"string"}, {"string"}}, "SidebarInfo": {{}, {"Sidebar", "int"}}, "SidebarRow": {{"int"}, {"SidebarRow"}}, "Style": {{}, {"Style"}}, "SidebarRows": {{}, {"SidebarRows"}}, "WithSidebarRows": {{"SidebarRows"}, {"Snapshot"}}}
+			contracts := map[string][2][]string{"New": {{"Values", "[]Icon", "map[string]string"}, {"Snapshot"}}, "Values": {{}, {"Values"}}, "Icon": {{"string"}, {"Icon"}}, "Text": {{"string"}, {"string"}}, "SidebarInfo": {{}, {"Sidebar", "int"}}, "SidebarRow": {{"int"}, {"SidebarRow"}}, "Style": {{}, {"Style"}}, "SidebarRows": {{}, {"SidebarRows"}}, "WithSidebarRows": {{"SidebarRows"}, {"Snapshot"}}, "Valid": {{"uint64"}, {"bool"}}}
 			if view {
 				contracts = map[string][2][]string{"New": {{}, {"*Runtime"}}, "Sidebar": {{"*ui.Context", "navigationview.Snapshot", "navigationcommand.Sidebar"}, {"Report"}}, "FilePicker": {{"*ui.Context", "navigationview.Snapshot"}, {"Report"}}, "FilePickerReading": {{"string"}, {"Report", "bool"}}, "Navigator": {{"*ui.Context", "navigationview.Snapshot"}, {"Report"}}, "Release": {{"string"}, {}}, "SidebarFocus": {{"*ui.Context", "string"}, {"bool"}}, "SidebarReading": {{"string"}, {"Report", "bool"}}, "Menu": {{"*ui.Menu", "[]navigationview.MenuItem", "Action"}, {"[]Action"}}}
 			}
 			contract, ok := contracts[fn.Name.Name]
-			if !ok || !closedRendererAPI(fn, aliases, contract) || (model && !navigationSnapshotRead(fn)) {
+			readingCheck := fn.Name.Name == "Valid" && fn.Recv != nil && nodePublicationText(fn.Recv.List[0].Type) == "Reading"
+			if !ok || !closedRendererAPI(fn, aliases, contract) || (model && !readingCheck && !navigationSnapshotRead(fn)) {
 				issue("API permits hidden authority")
 			}
 		}

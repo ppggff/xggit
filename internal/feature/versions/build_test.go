@@ -1,15 +1,17 @@
-package versionfiles
+package versions
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
+	"xggit/internal/gitread"
 )
 
 func BenchmarkBuildVersionCandidates(b *testing.B) {
-	identity := Identity{Common: "/home/example/sources/app.git", Worktree: "/home/example/worktrees/v2", Source: "main"}
+	from := Source{Common: "/home/example/sources/app.git", Worktree: "/home/example/worktrees/v2", Catalog: "main"}
 	rev := strings.Repeat("9", 40)
 	for _, tc := range []struct {
 		label, prefix string
@@ -20,15 +22,15 @@ func BenchmarkBuildVersionCandidates(b *testing.B) {
 		{"mixed", "docs/目录/<release>/safe & sound\"/", 8000},
 		{"nested", strings.Repeat("component/src/", 7), 20000},
 	} {
-		entries := make([]Entry, tc.n)
+		entries := make([]gitread.File, tc.n)
 		for i := range entries {
-			entries[i] = Entry{Path: fmt.Sprintf("%sfile-%06d.txt", tc.prefix, i), Mode: "100644"}
+			entries[i] = gitread.File{Path: fmt.Sprintf("%sfile-%06d.txt", tc.prefix, i), Mode: "100644"}
 		}
 		b.Run(tc.label, func(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
-				result, err := Build(entries, identity, rev)
-				if err != nil || len(result.Candidates) != len(entries) {
+				result, err := list(context.Background(), entries, from, rev)
+				if err != nil || len(result.candidates) != len(entries) {
 					b.Fatal(err)
 				}
 			}
@@ -37,15 +39,15 @@ func BenchmarkBuildVersionCandidates(b *testing.B) {
 }
 
 func TestBuildMatchesCanonicalIDsAndRawPathDigest(t *testing.T) {
-	identity := Identity{Common: "/main/目录\t<&>", Worktree: "/new \"tree\"", Source: "a\nb\xff"}
+	from := Source{Common: "/main/目录\t<&>", Worktree: "/new \"tree\"", Catalog: "a\nb\xff"}
 	revision := strings.Repeat("1", 64)
-	entries := []Entry{
+	entries := []gitread.File{
 		{Path: "submodule", Mode: "160000"}, {Path: "folder", Mode: "040000"},
 		{Path: "x/\u2028\u2029.你好"}, {Path: "z/" + strings.Repeat("long", 2048)},
 		{Path: "other/\\\"escaped\\\"&<file>"}, {Path: "y/\xff\xfe"},
 	}
 	for i := 1; i < 256; i++ {
-		entries = append(entries, Entry{Path: fmt.Sprintf("input-%03d-", i) + string([]byte{byte(i)}) + "tail"})
+		entries = append(entries, gitread.File{Path: fmt.Sprintf("input-%03d-", i) + string([]byte{byte(i)}) + "tail"})
 	}
 	// Key order follows the tree walk even though the output is sorted.
 	digest := sha256.New()
@@ -55,22 +57,22 @@ func TestBuildMatchesCanonicalIDsAndRawPathDigest(t *testing.T) {
 		digest.Write([]byte(entry.Path))
 		digest.Write([]byte{0})
 	}
-	snap, err := Build(entries, identity, revision)
+	snap, err := list(context.Background(), entries, from, revision)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(snap.Candidates) != len(paths) || snap.Key != fmt.Sprintf("%x", digest.Sum(nil)) {
-		t.Fatal(len(snap.Candidates), snap.Key)
+	if len(snap.candidates) != len(paths) || snap.key != fmt.Sprintf("%x", digest.Sum(nil)) {
+		t.Fatal(len(snap.candidates), snap.key)
 	}
-	for i, c := range snap.Candidates {
-		if !paths[c.Path] || c.Title != c.Path || c.Target != revision || i > 0 && snap.Candidates[i-1].Path >= c.Path {
-			t.Fatalf("path changed: %q", c.Path)
+	for i, c := range snap.candidates {
+		if !paths[c.path] || c.title != c.path || c.revision != revision || i > 0 && snap.candidates[i-1].path >= c.path {
+			t.Fatalf("path changed: %q", c.path)
 		}
-		id, err := json.Marshal([]string{"version-file", identity.Common, identity.Source, identity.Worktree, revision, c.Path})
-		if err != nil || string(id) != c.ID {
-			t.Fatalf("noncanonical ID for %q", c.Path)
+		id, err := json.Marshal([]string{"version-file", from.Common, from.Catalog, from.Worktree, revision, c.path})
+		if err != nil || string(id) != c.id {
+			t.Fatalf("noncanonical ID for %q", c.path)
 		}
-		delete(paths, c.Path)
+		delete(paths, c.path)
 	}
 	if len(paths) != 0 {
 		t.Fatal("lost raw paths", len(paths))

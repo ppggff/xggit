@@ -108,16 +108,16 @@ func TestShellSidebarNativeSaveFailureKeepsPreferenceAndFinalWindowFit(t *testin
 
 func TestShellExportNoticeCloseUsesActualFactAndRejectsOldPress(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	a.exportNotice = "/accepted-first.patch"
+	a.exports.State = a.exports.State.Saved("/accepted-first.patch")
 	tt := ui.NewTester(func(c *ui.Context) { a.shellView(c) }, 1000, 600)
 	if err := tt.Click("关闭导出提示"); err != nil {
 		t.Fatal(err)
 	}
 	r := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
-	if r.CommandID != "panel.close" || r.Status != "completed" || a.exportNotice != "" || len(r.Receipts) == 0 {
+	if r.CommandID != "panel.close" || r.Status != "completed" || a.exports.State.Path() != "" || len(r.Receipts) == 0 {
 		t.Fatal("notice close lacked actual effect", r.Status, r.Error)
 	}
-	a.exportNotice = "/accepted-second.patch"
+	a.exports.State = a.exports.State.Saved("/accepted-second.patch")
 	tt.Frame()
 	button, ok := tt.Find("关闭导出提示")
 	if !ok {
@@ -125,11 +125,11 @@ func TestShellExportNoticeCloseUsesActualFactAndRejectsOldPress(t *testing.T) {
 	}
 	x, y := button.X+button.W/2, button.Y+button.H/2
 	tt.Press(x, y)
-	a.exportNotice = "/accepted-replacement.patch"
+	a.exports.State = a.exports.State.Saved("/accepted-replacement.patch")
 	tt.Frame()
 	roots := len(a.commands.order)
 	tt.Release(x, y)
-	if a.exportNotice != "/accepted-replacement.patch" || len(a.commands.order) != roots {
+	if a.exports.State.Path() != "/accepted-replacement.patch" || len(a.commands.order) != roots {
 		t.Fatal("old press closed replacement result", a.error)
 	}
 }

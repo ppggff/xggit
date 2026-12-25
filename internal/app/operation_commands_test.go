@@ -15,6 +15,7 @@ import (
 	"xggit/internal/feature"
 	"xggit/internal/feature/logs"
 	"xggit/internal/feature/operations"
+	"xggit/internal/feature/versions"
 	"xggit/internal/operation"
 
 	"github.com/egoist/mygo/ui"
@@ -327,13 +328,9 @@ func TestModalDismissalsShareFeatureCommandsAndKeepSideEffects(t *testing.T) {
 					draw = a.logRecordView
 					want = "diagnostics.detail.close"
 				case "version-files":
-					a.versionFiles.Open = true
-					a.versionFiles.owner = s
-					a.versionFiles.Common = s.repo.Common
-					a.versionFiles.Worktree = s.repo.Path
-					a.versionFiles.Source = a.versionFileSource(s)
+					a.restoreVersions(versions.Saved{Present: true, Open: true, Common: s.repo.Identity(), Worktree: s.repo.Path, Source: versionsRepository{a, s}.Source().Catalog})
 					s.versionFilesJob = owned
-					draw = a.versionFilesView
+					draw = a.versionsView
 					want = "navigation.files.close"
 				case "updates":
 					openUpdates(a, true)
@@ -380,7 +377,7 @@ func TestModalDismissalsShareFeatureCommandsAndKeepSideEffects(t *testing.T) {
 						t.Fatal("detail close affected console")
 					}
 				case "version-files":
-					if a.versionFiles.Open || s.versionFilesJob.Busy {
+					if versionWindow(a).Open || s.versionFilesJob.Busy {
 						t.Fatal("files close lost cancel")
 					}
 				case "updates":

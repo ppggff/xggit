@@ -12,6 +12,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/versions"
 )
 
 func TestRegisteredContractsRejectMissingLifecycleAndUnknownFamilyIDs(t *testing.T) {
@@ -160,7 +161,7 @@ func TestVersionFileDeclarationsNameTheirActualSavedState(t *testing.T) {
 		if strings.HasPrefix(d.ID, "navigation.files.") {
 			count++
 			info := commandDefinitionInfo(d).Contract
-			if info.State.ID != string(stateVersionFiles) || !slices.Contains(info.State.Fields, "versionFiles") {
+			if info.State.ID != string(versions.StateID) || !slices.Contains(info.State.Fields, "versionFiles") {
 				t.Fatal("version-file contract describes unrelated navigator", d.ID, info.State)
 			}
 		}

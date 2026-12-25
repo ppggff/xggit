@@ -151,7 +151,7 @@ type keyboardWindow struct{ a *App }
 
 func (w keyboardWindow) Place() keyboard.Place { return w.a.keyboardPlace() }
 func (w keyboardWindow) Region() string        { return keyboard.Region(w.a.keyboardContext()) }
-func (w keyboardWindow) Exporting() bool       { return w.a.exportJob.Busy }
+func (w keyboardWindow) Exporting() bool       { return w.a.exports.Slot().Busy }
 func (w keyboardWindow) LastForm() string      { return w.a.commands.panel.id }
 func (w keyboardWindow) Own() []keyboard.UserShortcut {
 	return w.a.userShortcutState()
@@ -206,5 +206,5 @@ func (a *App) workspacePanelOpen() bool {
 }
 
 func (a *App) otherWorkspacePanelOpen() bool {
-	return a.commands.library.open || a.versionFiles.Open || a.themes.State.Open() || a.connections.State.Open() || a.operations.State.Open() || a.logs.State.Shown() || a.updates.State.Open() || a.about.state.Open() || a.messageOpen || a.browse.State.Open() || a.chooseJob.Busy
+	return a.commands.library.open || a.versions.State.Open() || a.themes.State.Open() || a.connections.State.Open() || a.operations.State.Open() || a.logs.State.Shown() || a.updates.State.Open() || a.about.state.Open() || a.messageOpen || a.browse.State.Open() || a.chooseJob.Busy
 }

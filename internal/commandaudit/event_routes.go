@@ -5,6 +5,7 @@ import (
 	"go/constant"
 	"go/token"
 	"go/types"
+	"reflect"
 	"strings"
 
 	"xggit/internal/appsource"
@@ -120,6 +121,9 @@ func boundRoute(info *types.Info, expr ast.Expr, field string, defs localTargetV
 			if marshal == nil || marshal.Pkg().Path() != "encoding/json" || marshal.Name() != "Marshal" {
 				return false
 			}
+			if boundArguments(info.TypeOf(n.Args[0])) {
+				return true
+			}
 			lit, ok := ast.Unparen(n.Args[0]).(*ast.CompositeLit)
 			if !ok {
 				return false
@@ -157,6 +161,30 @@ func boundRoute(info *types.Info, expr ast.Expr, field string, defs localTargetV
 		return true
 	}
 	return false
+}
+
+// boundArguments reports a type of a feature that can hold neither a page nor a
+// repository, whatever an event has put into it.
+func boundArguments(t types.Type) bool {
+	named, ok := types.Unalias(t).(*types.Named)
+	if !ok || named.Obj().Pkg() == nil || !strings.HasPrefix(named.Obj().Pkg().Path(), "xggit/internal/feature/") {
+		return false
+	}
+	shape, ok := named.Underlying().(*types.Struct)
+	if !ok {
+		return false
+	}
+	for i := range shape.NumFields() {
+		name, _, _ := strings.Cut(reflect.StructTag(shape.Tag(i)).Get("json"), ",")
+		field := shape.Field(i).Type()
+		if p, ok := field.(*types.Pointer); ok {
+			field = p.Elem()
+		}
+		if _, plain := field.(*types.Basic); !plain || name == "" || routeField(name) || routeField(shape.Field(i).Name()) {
+			return false
+		}
+	}
+	return true
 }
 
 func commandRouteType(t types.Type) bool {

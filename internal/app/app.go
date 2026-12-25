@@ -32,6 +32,7 @@ import (
 	"xggit/internal/feature/avatars"
 	"xggit/internal/feature/browse"
 	"xggit/internal/feature/connections"
+	"xggit/internal/feature/export"
 	"xggit/internal/feature/external"
 	"xggit/internal/feature/keyboard"
 	"xggit/internal/feature/logs"
@@ -41,6 +42,7 @@ import (
 	"xggit/internal/feature/tag"
 	"xggit/internal/feature/theme"
 	"xggit/internal/feature/updates"
+	"xggit/internal/feature/versions"
 	"xggit/internal/filebodyui"
 	"xggit/internal/filebodyview"
 	"xggit/internal/filelist"
@@ -182,7 +184,7 @@ type App struct {
 	activityUI                                       *activityui.Runtime
 	shellUI                                          *shellui.Runtime
 	keyboardUI                                       *keyboardui.Runtime
-	versionFiles                                     versionFileState
+	versions                                         versions.Engine
 	exportSave                                       func(mygo.SaveDialogOptions) (string, error)   // Optional isolated save-panel seam.
 	themeOpen                                        func(mygo.OpenDialogOptions) ([]string, error) // Optional isolated open-panel seam.
 	fileCache                                        filePayloadCache
@@ -234,8 +236,7 @@ type App struct {
 	openJob                                          cmdexec.Slot
 	chooseJob                                        cmdexec.Slot
 	browse                                           browse.Engine
-	exportJob                                        cmdexec.Slot
-	exportNotice                                     string
+	exports                                          export.Engine
 	notices                                          notificationRuntime
 	renderer                                         *previewrender.Renderer
 	previewResources                                 map[*previewexec.Lifetime]struct{}
@@ -626,8 +627,6 @@ func (a *App) gitTaskResources(e *cmdexec.Execution, j *cmdexec.Slot, path strin
 	} else if e != nil && lifecycleOf(e) != nil && lifecycleOf(e).binding != nil && j != &a.chooseJob {
 		// Catalog registration must not redirect an admitted continuation.
 		r.binding = lifecycleOf(e).binding
-	} else if e != nil && exportOf(e) != nil && exportOf(e).binding != nil {
-		r.binding = exportOf(e).binding
 	} else {
 		r.binding, r.err = a.bindingForTask(r.executor)
 	}
@@ -956,7 +955,7 @@ func Run(paths []string) error {
 			a.fileCache.close()
 			a.openJob.Stop()
 			a.chooseJob.Stop()
-			a.exportJob.Stop()
+			a.exports.Slot().Stop()
 			a.comparisonHistoryRead.job.Stop()
 			a.logs.Stop()
 			a.updates.Stop()
@@ -1015,7 +1014,7 @@ func (a *App) choose(e *cmdexec.Execution) {
 		}
 		return
 	}
-	if a.browse.State.Open() || a.chooseJob.Busy || a.exportJob.Busy || a.closing {
+	if a.browse.State.Open() || a.chooseJob.Busy || a.exports.Slot().Busy || a.closing {
 		return
 	}
 	start := ""

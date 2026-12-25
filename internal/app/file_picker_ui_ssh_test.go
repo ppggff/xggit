@@ -1,11 +1,12 @@
 package app
 
 import (
-	"github.com/egoist/mygo/ui"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/egoist/mygo/ui"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/workspacenav"
@@ -34,7 +35,7 @@ func TestFilePickerUIRealSSHFailureCancelAndFixedBlameActivation(t *testing.T) {
 		t.Fatal("real SSH open failed", opened.Status, opened.Error)
 	}
 	auxiliaryRun(t, a, "navigation.files.open", cmdexec.Args{})
-	tt := ui.NewTester(a.versionFilesView, 900, 650)
+	tt := ui.NewTester(a.versionsView, 900, 650)
 	clickLoad := func() cmdexec.Result {
 		t.Helper()
 		if err := tt.Click("加载版本文件候选"); err != nil {
@@ -48,7 +49,7 @@ func TestFilePickerUIRealSSHFailureCancelAndFixedBlameActivation(t *testing.T) {
 	}
 	f.remote(t, "printf fail > "+owned+"/mode")
 	failed := waitReadLifecycle(t, a, q, clickLoad())
-	if failed.Status != "failed" || a.versionFiles.Loaded || a.current().versionFilesJob.Err == "" {
+	if failed.Status != "failed" || versionWindow(a).Loaded || a.current().versionFilesJob.Err == "" {
 		t.Fatal("remote failure published a false tree", failed.Status)
 	}
 	tt.Frame()
@@ -70,7 +71,7 @@ func TestFilePickerUIRealSSHFailureCancelAndFixedBlameActivation(t *testing.T) {
 		t.Fatal(err)
 	}
 	canceled := waitReadLifecycle(t, a, q, pending)
-	if canceled.Status != "canceled" || a.versionFiles.Loaded || a.current().versionFilesJob.Busy {
+	if canceled.Status != "canceled" || versionWindow(a).Loaded || a.current().versionFilesJob.Busy {
 		t.Fatal("cancel accepted late tree", canceled.Status)
 	}
 	for _, pid := range pids {
@@ -90,7 +91,7 @@ func TestFilePickerUIRealSSHFailureCancelAndFixedBlameActivation(t *testing.T) {
 	tt.Type("HEAD~1")
 	loaded := waitReadLifecycle(t, a, q, clickLoad())
 	tt.Frame()
-	if loaded.Status != "completed" || !a.versionFiles.Loaded || a.versionFiles.RevisionDraft != "HEAD~1" || a.versionFiles.Revision == a.current().repo.Head {
+	if loaded.Status != "completed" || !versionWindow(a).Loaded || versionWindow(a).RevisionDraft != "HEAD~1" || versionWindow(a).Revision == a.current().repo.Head {
 		t.Fatal("UI load lost fixed revision", loaded.Status)
 	}
 	bound := false
@@ -109,14 +110,14 @@ func TestFilePickerUIRealSSHFailureCancelAndFixedBlameActivation(t *testing.T) {
 	if err := tt.Click("README.md"); err != nil {
 		t.Fatal(err)
 	}
-	revision := a.versionFiles.Revision
+	revision := versionWindow(a).Revision
 	if err := tt.Click("打开"); err != nil {
 		t.Fatal(err)
 	}
 	result := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
 	result = waitReadLifecycle(t, a, q, result)
 	p := a.current().current()
-	if result.CommandID != "navigation.files.activate" || result.Status != "completed" || p.kind != "blame" || p.query.Path != "README.md" || p.sourceRev != revision || len(p.blame.Lines()) == 0 || a.versionFiles.Open {
+	if result.CommandID != "navigation.files.activate" || result.Status != "completed" || p.kind != "blame" || p.query.Path != "README.md" || p.sourceRev != revision || len(p.blame.Lines()) == 0 || versionWindow(a).Open {
 		t.Fatal("actual UI fixed blame target or same-root close lost", result.Status, result.Error, p.kind, p.sourceRev)
 	}
 	t.Log("headless SDK picker + real owned SSH: failure/retry, original cancel/late rejection/PID release, revision draft, bound fixed tree, kind/path selection and actual fixed blame activation/close; original remote Git fingerprint unchanged")

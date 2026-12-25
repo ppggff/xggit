@@ -59,7 +59,6 @@ const (
 	handleCancel                          commandHandler = "cancel"
 	handleClipboard                       commandHandler = "clipboard"
 	handleExecutionConfiguration          commandHandler = "execution-configuration"
-	handleExport                          commandHandler = "export"
 	handleFileSelection                   commandHandler = "file-selection"
 	handleFilesFilter                     commandHandler = "files-filter"
 	handleFilesScope                      commandHandler = "files-scope"

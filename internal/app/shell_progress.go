@@ -27,7 +27,7 @@ func (a *App) shellProgressCurrent(ref commandJobRef, identity string) bool {
 func (a *App) shellProgress(now time.Time) (shellProgressTask, time.Duration) {
 	tasks := []shellProgressTask{
 		{commandJobRef{job: &a.openJob, name: "open-repository"}, "正在读取仓库…"},
-		{commandJobRef{job: &a.exportJob, name: "export"}, "正在导出…"},
+		{commandJobRef{job: a.exports.Slot(), name: "export"}, "正在导出…"},
 	}
 	if s := a.current(); s != nil && s.repo != nil {
 		if p := s.current(); p != nil {

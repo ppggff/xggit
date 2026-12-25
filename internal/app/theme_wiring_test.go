@@ -1,7 +1,6 @@
 package app
 
 import (
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -140,7 +139,7 @@ func TestThemeSettingsReadAndShowTheForm(t *testing.T) {
 	if s.FormKey("ocean") == s.FormKey("gitweb") || s.FormKey(a.settingsDraft.Theme) != a.settingsDraftKey(a.settingsDraft, a.numberDrafts) {
 		t.Error("the key of the form ignores its theme")
 	}
-	a.exportJob.Busy = true
+	a.exports.Slot().Busy = true
 	if !(themeFiles{a}).Exporting() {
 		t.Error("an open dialog is not reported")
 	}
@@ -200,14 +199,5 @@ func TestFirstFontOfARegionCanBeEdited(t *testing.T) {
 	r := a.ExecuteUICommand(a.pageCommandRequest("settings.edit", `{"fields":[{"name":"typeface.files.size","value":"15"}]}`))
 	if r.Status != "completed" || a.settingsDraft.Typefaces["files"] != (workspacesnapshot.AppTypeface{Size: 15}) {
 		t.Error(r.Error, a.settingsDraft.Typefaces)
-	}
-}
-
-func TestExportNeedsAnAbsolutePath(t *testing.T) {
-	if err := unusedPath("theme.json"); err == nil {
-		t.Error("a relative path was accepted")
-	}
-	if err := unusedPath(filepath.Join(t.TempDir(), "theme.json")); err != nil {
-		t.Error(err)
 	}
 }

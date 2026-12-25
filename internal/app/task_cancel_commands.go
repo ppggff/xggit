@@ -68,7 +68,7 @@ func (a *App) commandJobRefs() []commandJobRef {
 	program, server := a.connections.Slots()
 	appJobs := [...]commandJobRef{
 		{job: &a.openJob, name: "open-repository"}, {job: &a.chooseJob, name: "choose-repository"},
-		{job: &a.exportJob, name: "export"}, {job: program, name: "git-configuration"},
+		{job: a.exports.Slot(), name: "export"}, {job: program, name: "git-configuration"},
 		{job: server, name: "ssh-probe"}, {job: &a.catalog.job, name: "catalog-management"},
 		{job: reading, name: "diagnostics"}, {job: follow, name: "diagnostics-live"},
 	}
@@ -120,7 +120,7 @@ func (a *App) taskCancelRequest(ref commandJobRef) *UICommandRequest {
 		if reading, follow := a.logs.Slots(); ref.job == reading || ref.job == follow {
 			scope = "read"
 		}
-		if ref.job == &a.exportJob && logs.Exporting(a.logsHost()) {
+		if ref.job == a.exports.Slot() && logs.Exporting(a.logsHost()) {
 			scope = "export"
 		}
 		if scope != "" {
@@ -423,4 +423,59 @@ func (a *App) namedTask(name string) (identity string, cancel *UICommandRequest)
 
 func (a *App) taskRuns(identity string) bool {
 	return slices.ContainsFunc(a.commandJobRefs(), func(ref commandJobRef) bool { return ref.job.Busy && a.jobIdentity(ref) == identity })
+}
+
+func cancelPageHistoryRead(p *page) {
+	p.primaryJob.Stop()
+	if p.restoring() || p.listTarget() != nil {
+		p.primaryJob.Err = "读取已取消，请刷新重试"
+	}
+}
+
+func cancelPageRead(p *page) {
+	if p.detail.next.mode != nil {
+		p.detailJob.Stop()
+		p.statsJob.Stop()
+		p.dropDetailMode()
+		return
+	}
+	if p.treeJob.Busy && !p.detailJob.Busy && !p.fileJob.Busy {
+		cancelDirectoryRead(p)
+		return
+	}
+	if p.kind == pagekind.Artifact {
+		p.fileJob.Stop()
+		p.fileJob.Err = ""
+		p.message = "读取已取消，请刷新重试"
+		return
+	}
+	if p.fileJob.Busy && !p.detailJob.Busy {
+		// A file selection applies only after success. Cancel just that job;
+		// retain the last consistent file/list, including deferred large files.
+		p.fileJob.Stop()
+		p.fileJob.Err = ""
+		return
+	}
+	commit, comparison := p.commit, p.Comparison
+	p.clearCommitDetails("读取已取消，请重新选择")
+	if p.kind == pagekind.Working || p.kind == pagekind.Compare || p.kind == pagekind.Stash {
+		p.pageState = p.withCommit(commit).withComparison(comparison)
+		p.message = "读取已取消，请刷新重试"
+	}
+	p.selected.Clear()
+	p.row = -1
+}
+
+func cancelDirectoryRead(p *page) {
+	dir := p.directoryLoading
+	full := p.directoryReadFull
+	p.directoryReadPaused = true
+	p.treeJob.Stop()
+	p.directoryLoading = ""
+	p.expandAllPending = false
+	if p.directory != nil && !full && dir != "" {
+		next := p.directory.copy()
+		next.failed[dir] = "读取已取消"
+		p.publishDirectory(next)
+	}
 }

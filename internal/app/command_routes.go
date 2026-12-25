@@ -105,9 +105,6 @@ func buildFormalCommandRoutes() map[commandHandler]commandRoute {
 		handleReader: typedCommandRoute(readerCommand, []feature.ResultID{feature.ResultReader}, (*App).resolveReader, (*App).newReaderExecution, (*App).applyReader, func(v *readerIntent, _ cmdexec.Args) commandInvocation {
 			return commandInvocation{owner: v.owner, applicationControl: true}
 		}),
-		handleExport: typedCommandRoute(fileExportCommand, []feature.ResultID{feature.ResultExternal}, (*App).resolveFileExport, (*App).newFileExportExecution, (*App).applyFileExport, func(v *fileExportIntent, _ cmdexec.Args) commandInvocation {
-			return commandInvocation{owner: v.owner, dismissNavigator: true}
-		}),
 		handleClipboard: {results: []feature.ResultID{feature.ResultExternal}, accepts: commandIDs("clipboard.copy"), prepare: prepareClipboardCommand},
 		handleRepositoryPreferences: typedCommandRoute(repositoryPreferenceCommand, []feature.ResultID{feature.ResultPreferences}, (*App).resolveRepositoryPreference, (*App).newRepositoryPreferenceExecution, (*App).applyRepositoryPreference, func(v *repositoryPreferenceIntent, args cmdexec.Args) commandInvocation {
 			x := commandInvocation{owner: v.owner}
@@ -204,7 +201,7 @@ func prepareClipboardCommand(a *App, _ UICommandRequest, args cmdexec.Args) (*pr
 }
 
 func lifecycleInvocation(v *readLifecycleIntent, args cmdexec.Args) commandInvocation {
-	x := commandInvocation{owner: v.owner, applicationControl: v.catalogSource != nil || v.catalogWrite != nil || v.catalogActivation != nil || v.versionFilesLoad != nil || v.fixedFile != nil || v.message != nil || featureDismissCommand(v.id, args)}
+	x := commandInvocation{owner: v.owner, applicationControl: v.catalogSource != nil || v.catalogWrite != nil || v.catalogActivation != nil || v.fixedFile != nil || v.message != nil || featureDismissCommand(v.id, args)}
 	if v.route == "identity.search" && v.args.Mode != "current" {
 		x.action = "new-revision-tab"
 	}

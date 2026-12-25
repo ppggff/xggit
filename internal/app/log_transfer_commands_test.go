@@ -5,17 +5,17 @@ import (
 	"context"
 	"crypto/sha256"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
-	"xggit/internal/cmdexec"
 	"xggit/internal/diagnostic"
 	"xggit/internal/feature"
+	"xggit/internal/feature/export"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 )
 
 func TestDiagnosticClipboardUsesActualContentAndReleasesPayload(t *testing.T) {
@@ -43,12 +43,10 @@ func TestDiagnosticClipboardUsesActualContentAndReleasesPayload(t *testing.T) {
 func TestDiagnosticTransferMissingFormalContentCannotStartAJob(t *testing.T) {
 	a := diagnosticCommandFixture(t)
 	fileSelectionQueue(a)
-	for _, v := range []*fileExportIntent{nil, {handoff: &exportHandoff{}}, {handoff: &exportHandoff{}, produce: func(context.Context) ([]byte, error) { return nil, nil }, stream: func(context.Context, io.Writer) error { return nil }}} {
-		if err := a.applyFileExport(cmdexec.New(cmdexec.Result{}, nil, v)); err == nil || a.exportJob.Busy {
-			t.Fatal("missing or ambiguous export producer started work")
-		}
+	if v, err := export.Save(availabilityContext{App: a}.exportHost(), feature.Export{}); err == nil || v != nil || a.exports.Slot().Busy {
+		t.Fatal("an export without content was accepted")
 	}
-	if r := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.export", `{"scope":"filtered","projectionToken":"stale"}`)); r.Status != "rejected" || a.exportJob.Busy {
+	if r := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.export", `{"scope":"filtered","projectionToken":"stale"}`)); r.Status != "rejected" || a.exports.Slot().Busy {
 		t.Fatal("stale export started dialog")
 	}
 }
@@ -66,7 +64,6 @@ func TestDiagnosticExportLateCommitOwnsDestinationAndFrozenSection(t *testing.T)
 			if r.Status != "accepted" {
 				t.Fatal(r.Status, r.Error)
 			}
-			e := a.commands.executions[r.RequestID]
 			late := awaitDiagnosticOwner(t, q)
 			if _, err := os.Stat(path); !os.IsNotExist(err) {
 				t.Fatal("worker installed before original owner commit", err)
@@ -92,9 +89,6 @@ func TestDiagnosticExportLateCommitOwnsDestinationAndFrozenSection(t *testing.T)
 				if err != nil || !bytes.Equal(data, want) || done.Status != "completed" || len(facts) != 1 || feature.ExportFact.In(facts[0].After).Destination != path || feature.ExportFact.In(facts[0].After).Bytes != int64(len(want)) || feature.ExportFact.In(facts[0].After).Key != fmt.Sprintf("%x", sha256.Sum256(want)) {
 					t.Fatal("closed source lost captured export or actual physical fact", done.Status, err)
 				}
-			}
-			if exportOf(e).stream != nil || exportOf(e).produce != nil || exportOf(e).binding != nil {
-				t.Fatal("terminal retained source authority")
 			}
 			if leftovers, _ := filepath.Glob(filepath.Join(filepath.Dir(path), ".xggit-export-*")); len(leftovers) > 0 {
 				t.Fatal("prepared file leaked", leftovers)

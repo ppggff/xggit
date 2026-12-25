@@ -111,7 +111,7 @@ func TestThemeUIReadingAndInvalidDraftRestoreWithoutReplay(t *testing.T) {
 	b.restorePanels()
 	roots := len(b.commands.order)
 	_ = ui.NewTester(b.themeEditorView, 900, 600)
-	if themeShown(b).Hex != "#12" || themeShown(b).Draft.Colors[themeShown(b).Role] == "#12" || len(b.commands.order) != roots || b.chooseJob.Busy || b.exportJob.Busy {
+	if themeShown(b).Hex != "#12" || themeShown(b).Draft.Colors[themeShown(b).Role] == "#12" || len(b.commands.order) != roots || b.chooseJob.Busy || b.exports.Slot().Busy {
 		t.Fatal("restoration submitted raw color or replayed operation", b.error)
 	}
 	var frame themeFrame

@@ -57,8 +57,7 @@ func TestCommandFormLayoutSnapshots(t *testing.T) {
 		a.prefs.Theme = "accent-light"
 		a.refreshTheme()
 		auxiliaryRun(t, a, "navigation.files.open", cmdexec.Args{})
-		a.versionFiles.RevisionDraft = strings.Repeat("a", 64)
-		a.versionFiles.Kind = "blame"
+		auxiliaryRun(t, a, "navigation.files.configure", cmdexec.Args{Revision: strings.Repeat("a", 64), Kind: "blame"})
 		a.selectPanelCommand("navigation.files.configure")
 		a.commands.panel.open = true
 		tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.commandPanelView(c) }, width, 650)

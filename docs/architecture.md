@@ -37,10 +37,10 @@ flowchart TD
 | 读取准备 | `historyread`、`detailread`、`searchread`、`blameread`、`sourceread`、`workingcommentread` | 把 Git 数据整理成页面、CLI 或评论需要的结果，不依赖 `app` |
 | 命令内核 | `cmdkernel` | 命令的执行、任务、守卫、提交和回执，只在 UI 线程上修改 |
 | 命令执行 | `cmdexec` | 一次命令执行携带的内容：参数、准备好的目标、任务槽、任务和结果。只依赖 `cmdkernel` 和 `gitread` |
-| 显示值 | `*view`、`historyrow` | 与宿主状态分离的显示数据 |
+| 显示值 | `*view`、`historyrow`、`pathlabel` | 与宿主状态分离的显示数据。`pathlabel` 把同名文件区分开，并把过长的名称截成可缩短的头和保留的尾 |
 | 原生组件 | `*ui`、`stdwidgets`、`stdreader`、`viewui` | 绘制、布局和临时手势，向宿主报告用户意图 |
 | 语义动作 | `historycommand`、`filetreecommand`、`navigationcommand`、`searchcommand`、`keyboardcommand` | 组件可以提出的有限动作，由宿主解析成稳定命令 |
-| 阅读计算 | `filereading`、`diffreading`、`readingcontrol`、`patchread`、`graph`、`fuzzymatch`、`versionfiles` | 查找、折叠、补丁解析、提交图和候选排序 |
+| 阅读计算 | `filereading`、`diffreading`、`readingcontrol`、`patchread`、`graph`、`fuzzymatch` | 查找、折叠、补丁解析、提交图和候选排序 |
 | 阅读目标 | `readtarget` | 一次改动阅读看的是哪个比较、哪个范围、哪个文件和哪一侧。是可以直接比较的值，页面、访问记录、读取计划和文件选择共用，并由它生成文件列表与正文的读取请求 |
 | 页面显示选项 | `filelist` | 文件列表的过滤、范围、形态和排序，是不可变的值，负责修改规则、存档分组和公开描述，不依赖 `app` |
 | 页面部件状态 | `blamestate`、`readwait`、`historyread.Draft` | 页面某一部分的状态和内容。字段私有，只能经方法修改。只存值，不读仓库，不启动任务。`readwait` 判断哪次读取可以换上内容，`Draft` 是历史和代码搜索的输入框内容 |
@@ -52,7 +52,7 @@ flowchart TD
 | 预览 | `previewresource`、`previewexec`、`previewrender` | 组件侧的请求协议、执行归属和离屏渲染 |
 | 本机连接 | `automation`、`address`、`agentguide` | 连接与请求校验、对象地址、离线指南 |
 | 存储 | `sessionstate`、`collaboration`、`repocatalog`、`commanddefs`、`operation`、`diagnostic` | 各自管理一类持久数据，见[存储位置](#存储位置) |
-| 文件原语 | `durablefile`、`filelock` | 可靠写入和文件锁 |
+| 文件原语 | `durablefile`、`filelock`、`exportfile` | 可靠写入和文件锁。`exportfile` 先在目标旁边写完整个文件再放到位，中途失败或取消不留文件 |
 | 更新与进程 | `updatecheck`、`updatecontrol`、`selfupdate`、`updateexec`、`appexec`、`buildinfo` | 检查计划、更新的检查、安装过程与恢复工具定位、更新事务与恢复、更新执行能力、应用进程、构建信息 |
 | 测试宿主 | `featuretest` | 功能包的直接测试用它执行命令，不创建 `App`。结构检查禁止产品代码导入 |
 | 源码检查 | `commandaudit`、`appsource`、`structure` | 静态检查命令入口、写入权限、包边界和共享字段的归属，不参与应用运行 |
@@ -153,6 +153,22 @@ flowchart TD
 `app` 里剩下 `operations_pages.go`（接口实现）、`operations_host.go`（挂载，以及撤销和重做两个按钮），还有 `operation_snapshot.go`（把仓库和页面的状态写进记录）和 `operation_inspection.go`（把记录里的命令作为表单打开）。
 
 `feature/activity` 是标题栏的活动按钮和面板：正在运行的任务、最近浏览的地方和更新进度。它自己只保存面板开没开。任务由 `app` 每次现查，功能给出标题、图标和取舍；最近浏览的候选核对归快速跳转，仍在 `app`（`activity_recents.go`）；更新的一行文字由 `feature/updates` 的 `Engine.Line` 给出。按钮按下时先核对面板、仓库和任务还是绘制时的那个，再提交一条命令。
+
+`feature/export` 把页面上的内容存成文件：搜索结果、提交列表、Diff 和 Patch。别的功能要存文件时（主题、诊断日志）只交出 `feature.Export`，说明文件名、内容怎样写和用哪个读取绑定，由这里问位置、写入并放到位。
+
+- **准备时就定下来。** `app` 用 `Source` 描述命令指定的那一页，行和正文都是副本，之后页面怎么变都不影响文件。历史没有读完时，由后台按原来的查询读完整个列表。
+- **放到位和回执在同一处。** 后台写好的文件经 `exportfile.Handoff` 交回 UI 线程，在那里放到位并发布 `file.exported`。取消也在 UI 线程上，所以已经换掉文件的命令不会以「已取消」结束。
+- **Diff 和 Patch 的页面。** `Artifact` 是定下来的两个版本，能不能带上提交说明由它判断。页面本身仍在 `app` 的 `artifact_pages.go`，正文走共用的读取。
+
+`feature/versions` 是「选择版本文件」窗口：输入一个版本，列出其中的文件，筛选后打开某个文件的历史或 Blame。
+
+- **窗口只有一个，属于打开它的仓库。** `State` 记着仓库的编号和来源。仓库不在前台、来源换了或已经关闭，命令就不能执行；让它离开的那条命令在自己的回执里关闭窗口（`Engine.Follow`）。
+- **改动先算好再装上。** 每条命令由 `prepare` 在副本上算出下一个状态，以及随之要做的事（停止读取、列表回到开头、显示选中行、聚焦），发布时一起生效。这期间的滚动不会被还原。
+- **读取期间可以继续筛选。** 读取只对应版本、仓库和页面。文件到达时用当时的筛选和选择，换了版本或关了窗口就作废。
+- **打开文件由 `app` 做。** 打开会建页面，所以 `navigation.files.activate` 留在 `app`（`fixed_file_commands.go`）。功能包给出选中的文件（`Choice`）、核对它是否还有效，并给出关闭窗口的改动，与打开页面在同一次发布里生效。
+- **只对前台仓库的命令。** 命令定义里的 `FrontOnly` 表示它不按参数另选仓库，只核对参数是不是前台那个，历史记录里也不写归属。
+
+`app` 里剩下 `versions_pages.go`（接口实现）和 `versions_host.go`（挂载、逐个执行控件的请求，以及保存和恢复）。
 
 ## 命令路径
 

@@ -70,7 +70,7 @@ func TestThemeImportAtomicActualFactSettingsAndSnapshotRestore(t *testing.T) {
 	}
 	b := &App{prefs: a.prefs, resume: &workspaceRuntime{panels: &w.Panels}}
 	b.restorePanels()
-	if cmdkernel.Key(themeShown(b)) != cmdkernel.Key(themeShown(a)) || b.chooseJob.Busy || b.exportJob.Busy || len(b.commands.executions) != 0 || b.settingsDraft.Font != "unsubmitted" {
+	if cmdkernel.Key(themeShown(b)) != cmdkernel.Key(themeShown(a)) || b.chooseJob.Busy || b.exports.Slot().Busy || len(b.commands.executions) != 0 || b.settingsDraft.Font != "unsubmitted" {
 		t.Fatal("restore executed import or lost draft")
 	}
 }
@@ -172,7 +172,7 @@ func TestThemeExportFrozenLocalFileAndActualFact(t *testing.T) {
 	entered, release := make(chan struct{}), make(chan struct{})
 	a.exportSave = func(mygo.SaveDialogOptions) (string, error) { close(entered); <-release; return path, nil }
 	r := a.ExecuteUICommand(a.pageExportRequest("theme.export", cmdexec.Args{}))
-	if r.Status != "accepted" || len(r.Receipts) != 0 || a.exportJob.Binding != nil {
+	if r.Status != "accepted" || len(r.Receipts) != 0 || a.exports.Slot().Binding != nil {
 		t.Fatal(r)
 	}
 	<-entered
@@ -189,7 +189,7 @@ func TestThemeExportFrozenLocalFileAndActualFact(t *testing.T) {
 		t.Fatal("export retargeted draft", r, err)
 	}
 	f := feature.ExportFact.In(facts[0].After)
-	if f.Kind != "theme" || f.Source.PageID != "" || f.Destination != path || f.Bytes != int64(len(data)) || f.Key != fmt.Sprintf("%x", sha256.Sum256(data)) || a.exportNotice != path || r.Tasks[0].Binding != nil {
+	if f.Kind != "theme" || f.Source.PageID != "" || f.Destination != path || f.Bytes != int64(len(data)) || f.Key != fmt.Sprintf("%x", sha256.Sum256(data)) || a.exports.State.Path() != path || r.Tasks[0].Binding != nil {
 		t.Fatal("wrong export fact", r)
 	}
 	assertNoExportTemps(t, path)
@@ -272,7 +272,7 @@ func TestThemeExportExplicitPathNoClobberFailureAndCancel(t *testing.T) {
 				os.WriteFile(path, []byte("new destination"), 0600)
 			}
 			if scenario == "cancel" {
-				a.cancelTaskFromUI(a.jobCancelRequest(&a.exportJob))
+				a.cancelTaskFromUI(a.jobCancelRequest(a.exports.Slot()))
 			}
 			callback()
 			r, _ = a.UICommandResult(r.RequestID)
@@ -280,7 +280,7 @@ func TestThemeExportExplicitPathNoClobberFailureAndCancel(t *testing.T) {
 			if scenario == "cancel" {
 				want = "canceled"
 			}
-			if r.Status != want || len(r.Receipts) != 0 || a.exportNotice != "" || cmdkernel.Key(themeShown(a)) != before {
+			if r.Status != want || len(r.Receipts) != 0 || a.exports.State.Path() != "" || cmdkernel.Key(themeShown(a)) != before {
 				t.Fatal(r)
 			}
 			if scenario == "raced" {

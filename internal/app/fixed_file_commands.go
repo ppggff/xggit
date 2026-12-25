@@ -9,10 +9,10 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/versions"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
-	"xggit/internal/versionfiles"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
@@ -25,7 +25,7 @@ type fixedFileNavigationIntent struct {
 	target                 navVisit
 	request                historyread.FixedFileRequest
 	recentID               string
-	picker                 *versionFilesSummary
+	chosen                 *versions.Choice // in the window of a version
 	published              bool
 	cached                 *page
 	steering               uint64
@@ -77,7 +77,7 @@ func (a *App) beginCachedFixedFileRestore(e *cmdexec.Execution, cached *page) er
 	return nil
 }
 
-func (a *App) resolveFixedFileNavigation(id string, args cmdexec.Args, target navVisit, s *session) (*readLifecycleIntent, error) {
+func (a *App) resolveFixedFileNavigation(id string, args cmdexec.Args, target navVisit, s *session, chosen *versions.Choice) (*readLifecycleIntent, error) {
 	if a.closing {
 		return nil, fmt.Errorf("应用正在关闭")
 	}
@@ -103,53 +103,37 @@ func (a *App) resolveFixedFileNavigation(id string, args cmdexec.Args, target na
 		}
 	}
 	guard := a.historyOwnerGuard(s, p)
-	f := &fixedFileNavigationIntent{fence: a.readingFence(s, p), steering: s.recentJob.Seq, owner: s, origin: p, target: target, request: historyread.FixedFileRequest{Location: s.repo.Location(), Common: target.Common, Revision: target.Target, Path: target.Path, Kind: string(target.PageKind), Batch: a.historyBatchSize(), AutoLimit: a.prefs.AutoHistoryLimit, All: a.prefs.HistoryBatch == 0}}
-	if id == "navigation.files.activate" {
-		v := a.versionFilesFact()
-		f.picker = &v
-	} else {
+	f := &fixedFileNavigationIntent{fence: a.readingFence(s, p), steering: s.recentJob.Seq, owner: s, origin: p, target: target, chosen: chosen, request: historyread.FixedFileRequest{Location: s.repo.Location(), Common: target.Common, Revision: target.Target, Path: target.Path, Kind: string(target.PageKind), Batch: a.historyBatchSize(), AutoLimit: a.prefs.AutoHistoryLimit, All: a.prefs.HistoryBatch == 0}}
+	if chosen == nil {
 		f.recentID = args.Target
 	}
 	return &readLifecycleIntent{id: id, route: id, args: args, location: s.repo.Location(), owner: s, origin: p, guard: guard, originGuard: guard, binding: binding, fixedFile: f, state: feature.LifecycleSummary{Operation: id, Phase: "requested", Location: s.repo.Location(), Revision: target.Target, Path: target.Path}}, nil
 }
 
 func (a *App) resolveVersionFileActivation(args cmdexec.Args) (*readLifecycleIntent, error) {
-	if reason := a.versionFileCommandDisabled("navigation.files.activate"); reason != "" {
-		return nil, fmt.Errorf("%s", reason)
+	request := versions.OpenRequest{Kind: args.Kind, Token: args.ProjectionToken}
+	if args.Present["path"] {
+		request.Path = &args.Path
 	}
-	if args.ProjectionToken != "" && args.ProjectionToken != a.versionFilesToken() {
-		return nil, fmt.Errorf("版本文件选择已变化，请重新查询")
-	}
-	v := &a.versionFiles
-	name := args.Path
-	if !args.Present["path"] {
-		name = v.Selected
-	}
-	c, err := a.versionFileCandidate(name)
+	chosen, err := a.versions.Choose(a.versionsHost(), request)
 	if err != nil {
 		return nil, err
 	}
-	kind := v.Kind
-	if args.Kind != "" {
-		kind = args.Kind
+	kind := pagekind.File
+	if chosen.Blame {
+		kind = pagekind.Blame
 	}
-	if kind != "history" && kind != "blame" {
-		return nil, fmt.Errorf("文件跳转方式无效")
-	}
-	pageKind := pagekind.File
-	if kind == "blame" {
-		pageKind = pagekind.Blame
-	}
-	target := navVisit{Common: v.Common, Worktree: v.Worktree, SourceID: v.Source, Kind: "page", PageKind: pageKind, Target: v.Revision, Path: c.Path}
-	return a.resolveFixedFileNavigation("navigation.files.activate", args, target, v.owner)
+	source := chosen.Source
+	target := navVisit{Common: source.Common, Worktree: source.Worktree, SourceID: source.Catalog, Kind: "page", PageKind: kind, Target: chosen.Revision, Path: chosen.Path}
+	return a.resolveFixedFileNavigation(versions.ActivateCommand, args, target, a.current(), chosen)
 }
 
 func (a *App) fixedFileFence(v *fixedFileNavigationIntent) bool {
 	if v == nil || !v.fence.current(a, v.owner, v.origin) || v.owner.recentJob.Seq != v.steering {
 		return false
 	}
-	if v.picker != nil {
-		return a.versionFileContext(v.owner) && a.versionFiles.Open && a.versionFiles.Loaded && a.versionFiles.epoch == v.picker.Epoch && a.versionFiles.Snapshot == v.picker.Snapshot && a.versionFiles.Revision == v.target.Target
+	if v.chosen != nil {
+		return a.versions.Holds(a.versionsHost(), v.chosen)
 	}
 	target, err := a.recentPageVisit(v.owner, v.recentID)
 	return err == nil && recentPageID(target) == recentPageID(v.target)
@@ -161,8 +145,8 @@ func (a *App) fixedFileReadGuard(v *fixedFileNavigationIntent, generation uint64
 	}
 	g := a.liveOpenPageGuard(v.owner, v.origin)
 	g.Requests = []cmdkernel.RequestFence{{Lane: "fixed-file-read", Generation: generation}}
-	if v.picker != nil {
-		g.Requests = append(g.Requests, cmdkernel.RequestFence{Lane: "version-files-choice", Generation: a.versionFiles.epoch})
+	if v.chosen != nil {
+		g.Requests = append(g.Requests, cmdkernel.RequestFence{Lane: "version-files-choice", Generation: a.versions.State.Epoch()})
 	}
 	return g
 }
@@ -280,21 +264,11 @@ func (a *App) publishFixedFileNavigation(e *cmdexec.Execution, p *page, created 
 	if p != origin || created {
 		effects = append(effects, base)
 	}
-	var pickerPlan *versionfiles.Plan
-	var pickerAfter versionFilesSummary
-	if v.picker != nil {
-		plan, err := versionfiles.Prepare(a.versionFiles.State, versionfiles.Environment{}, versionfiles.Request{ID: "navigation.files.close"})
-		if err != nil {
-			return err
-		}
-		plan.State.Kind = "history"
-		if p.kind == pagekind.Blame {
-			plan.State.Kind = "blame"
-		}
-		pickerPlan = &plan
-		b := a.versionFilesFact()
-		pickerAfter = versionFilesDataFact(versionFileState{State: plan.State, restoreList: a.versionFiles.restoreList, epoch: a.versionFiles.epoch + 1, readEpoch: a.versionFiles.readEpoch + 1})
-		effects = append(effects, cmdkernel.Effect{Kind: "version-files.activated", Before: cmdkernel.Target{Owner: live.Owner, Facts: cmdkernel.Facts{versionFilesFact.Of(&b)}, Path: v.target.Path, Revision: v.target.Target}, After: cmdkernel.Target{Owner: live.Owner, Facts: cmdkernel.Facts{versionFilesFact.Of(&pickerAfter)}, Path: v.target.Path, Revision: v.target.Target}})
+	leave := func() {}
+	if v.chosen != nil {
+		var left cmdkernel.Effect
+		left, leave = a.versions.Leave(a.versionsHost(), v.chosen, live.Owner, p.kind == pagekind.Blame)
+		effects = append(effects, left)
 	}
 	if len(effects) == 0 {
 		return nil
@@ -306,12 +280,7 @@ func (a *App) publishFixedFileNavigation(e *cmdexec.Execution, p *page, created 
 	swap := func() cmdkernel.StateToken {
 		opening.install()
 		v.published = true
-		if pickerPlan != nil {
-			a.captureFilePickerReading()
-			a.versionFiles.State = pickerPlan.State
-			a.versionFiles.epoch, a.versionFiles.readEpoch = pickerAfter.Epoch, pickerAfter.ReadEpoch
-			a.versionFiles.focusQuery, a.versionFiles.focusRevision = false, false
-		}
+		leave()
 		lifecycleOf(e).state = after
 		return a.uiStateToken()
 	}
@@ -324,4 +293,77 @@ func (a *App) publishFixedFileNavigation(e *cmdexec.Execution, p *page, created 
 		a.coordinatePanelClose(e, "commands")
 	}
 	return err
+}
+
+// retireFileChoices ends the commands that open a file which is no longer there
+// to choose.
+func (a *App) retireFileChoices(current *cmdexec.Execution) {
+	for _, e := range a.commands.executions {
+		if e == current || lifecycleOf(e) == nil || lifecycleOf(e).fixedFile == nil || !e.Kernel.Running() {
+			continue
+		}
+		v := lifecycleOf(e).fixedFile
+		if v.published || a.fixedFileFence(v) {
+			continue
+		}
+		e.Kernel.Cancel("superseded", "版本文件选择已变化")
+		for _, ref := range a.commandJobRefs() {
+			if ref.job.Command != nil && ref.job.Command.Execution == e {
+				ref.job.Stop()
+			}
+		}
+	}
+}
+
+func (a *App) retireFixedFileSource(owner *session, current *cmdexec.Execution) {
+	if owner == nil {
+		return
+	}
+	for _, e := range a.commands.executions {
+		if e == current || !e.Kernel.Running() || lifecycleOf(e) == nil || lifecycleOf(e).fixedFile == nil {
+			continue
+		}
+		v := lifecycleOf(e).fixedFile
+		if v.owner != owner || v.published {
+			continue
+		}
+		e.Kernel.Cancel("superseded", "后续导航已替换固定文件打开请求")
+		for _, ref := range a.commandJobRefs() {
+			if ref.job.Command != nil && ref.job.Command.Execution == e {
+				ref.job.Stop()
+			}
+		}
+	}
+}
+
+// A reused lazy page is not navigation success until its snapshot-owned read
+// has restored actual content. The explicit activation owns that continuation;
+// no public command is replayed and no additional user root is created.
+func (a *App) coordinateFixedFileRestore(e *cmdexec.Execution) {
+	if lifecycleOf(e) == nil || lifecycleOf(e).fixedFile == nil || e.Kernel.Result.Error != nil {
+		return
+	}
+	v := lifecycleOf(e).fixedFile
+	p := v.cached
+	if p == nil || v.published || !a.fixedFileFence(v) {
+		return
+	}
+	if !v.cachedPrimaryPublished && len(e.Kernel.Result.Receipts) > 0 {
+		last := e.Kernel.Result.Receipts[len(e.Kernel.Result.Receipts)-1]
+		for _, effect := range last.Effects {
+			if feature.LifecycleFact.In(effect.After) == nil || feature.LifecycleFact.In(effect.After).PageID != p.id || bodyFact.In(effect.After) == nil {
+				continue
+			}
+			body := bodyFact.In(effect.After)
+			if body.Status == "ready" && (body.Kind == "history" || body.Kind == "blame") {
+				v.cachedPrimaryPublished = true
+			}
+		}
+	}
+	if !v.cachedPrimaryPublished || !primaryPageReady(p) {
+		return
+	}
+	if err := a.publishFixedFileNavigation(e, p, false); err != nil {
+		a.commandContentFailure(err)
+	}
 }

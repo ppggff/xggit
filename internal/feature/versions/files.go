@@ -1,8 +1,7 @@
-// Package versionfiles prepares detached, bounded repository path candidates.
-// Git IO, task ownership, command publication and UI belong to its callers.
-package versionfiles
+package versions
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
@@ -10,45 +9,57 @@ import (
 	"strings"
 
 	"xggit/internal/fuzzymatch"
+	"xggit/internal/gitread"
 	"xggit/internal/repopath"
 )
 
-const PathLimit = 50000
-const PathBytes = 8 << 20
+// A version with more files than this is not shown at all.
+const (
+	pathLimit = 50000
+	pathBytes = 8 << 20
+)
 
-type Entry struct{ Path, Mode string }
-type Identity struct{ Common, Worktree, Source string }
-type Candidate struct{ ID, Title, Path, Target string }
-type Match struct {
-	Item      Candidate
-	Score     int
-	Highlight []int
-}
-type Snapshot struct {
-	Revision, Key string
-	Candidates    []Candidate
+// Source is a repository that files are read from, by one of its worktrees.
+type Source struct{ Common, Worktree, Catalog string }
+
+type candidate struct{ id, title, path, revision string }
+
+type match struct {
+	item      candidate
+	score     int
+	highlight []int // runes of the title
 }
 
-// Build never publishes a prefix as a complete snapshot. The caller checks its
-// execution context before/after this bounded calculation and owns all IO.
-func Build(files []Entry, identity Identity, revision string) (Snapshot, error) {
-	candidates := make([]Candidate, 0, min(len(files), PathLimit))
+// listing is every file of one version.
+type listing struct {
+	revision, key string
+	candidates    []candidate // by path; never changed
+}
+
+// list never gives a part of the files as if it were all of them.
+func list(ctx context.Context, files []gitread.File, from Source, revision string) (listing, error) {
+	candidates := make([]candidate, 0, min(len(files), pathLimit))
 	bytes := 0
 	hash := sha256.New()
 	var data []byte
 	// Keep the standard JSON encoding of the first five array elements.
-	shared, _ := json.Marshal([]string{"version-file", identity.Common, identity.Source, identity.Worktree, revision})
+	shared, _ := json.Marshal([]string{"version-file", from.Common, from.Catalog, from.Worktree, revision})
 	prefix := string(shared[:len(shared)-1]) + ","
-	for _, f := range files {
+	for i, f := range files {
+		if i%512 == 0 {
+			if err := ctx.Err(); err != nil {
+				return listing{}, err
+			}
+		}
 		if f.Mode == "160000" || f.Mode == "040000" {
 			continue
 		}
 		if err := repopath.Validate(f.Path); err != nil {
-			return Snapshot{}, err
+			return listing{}, err
 		}
 		bytes += len(f.Path)
-		if len(candidates) >= PathLimit || bytes > PathBytes {
-			return Snapshot{}, fmt.Errorf("版本文件候选超过上限（%d 条 / %d MiB）", PathLimit, PathBytes>>20)
+		if len(candidates) >= pathLimit || bytes > pathBytes {
+			return listing{}, fmt.Errorf("版本文件候选超过上限（%d 条 / %d MiB）", pathLimit, pathBytes>>20)
 		}
 		id := versionFileID(prefix, f.Path)
 		// Borrow only the exact original bytes. Escaped or replaced bytes
@@ -57,19 +68,22 @@ func Build(files []Entry, identity Identity, revision string) (Snapshot, error) 
 		if name != f.Path {
 			name = strings.Clone(f.Path)
 		}
-		candidates = append(candidates, Candidate{ID: id, Title: name, Path: name, Target: revision})
+		candidates = append(candidates, candidate{id, name, name, revision})
 		data = slices.Grow(data[:0], len(name)+1)
 		data = append(data, name...)
 		data = append(data, 0)
 		hash.Write(data)
 	}
-	slices.SortFunc(candidates, func(a, b Candidate) int { return strings.Compare(a.Path, b.Path) })
+	slices.SortFunc(candidates, func(a, b candidate) int { return strings.Compare(a.path, b.path) })
 	for i := 1; i < len(candidates); i++ {
-		if candidates[i-1].Path == candidates[i].Path {
-			return Snapshot{}, fmt.Errorf("版本文件候选包含重复路径")
+		if candidates[i-1].path == candidates[i].path {
+			return listing{}, fmt.Errorf("版本文件候选包含重复路径")
 		}
 	}
-	return Snapshot{Revision: revision, Key: fmt.Sprintf("%x", hash.Sum(nil)), Candidates: candidates}, nil
+	if err := ctx.Err(); err != nil {
+		return listing{}, err
+	}
+	return listing{revision, fmt.Sprintf("%x", hash.Sum(nil)), candidates}, nil
 }
 
 // A plain ASCII path can be inserted verbatim between JSON quotes.
@@ -85,9 +99,9 @@ func versionFileID(prefix, path string) string {
 	return prefix + "\"" + path + "\"]"
 }
 
-// Rank keeps the existing fuzzy ordering and rune highlights. A leading '>'
-// is a literal path character, with no global command-palette grammar.
-func Rank(source []Candidate, query string) ([]Match, int) {
+// rank gives the best matches of a query, and how many there are. A leading '>'
+// is part of a path here; it does not ask for commands.
+func rank(source []candidate, query string) ([]match, int) {
 	const visibleLimit = 50
 	words := strings.Fields(query)
 	terms := make([]fuzzymatch.Text, len(words))
@@ -110,7 +124,7 @@ func Rank(source []Candidate, query string) ([]Match, int) {
 		if a.score < b.score {
 			return 1
 		}
-		return strings.Compare(source[a.index].ID, source[b.index].ID)
+		return strings.Compare(source[a.index].id, source[b.index].id)
 	}
 	total := 0
 candidates:
@@ -120,10 +134,10 @@ candidates:
 		if len(terms) > 0 {
 			// Reject sparse misses before converting long paths. Once the
 			// window is full, score directly to avoid scanning dense hits twice.
-			if len(best) < visibleLimit && len(longest.RemainingAfter(c.Title)) != 0 {
+			if len(best) < visibleLimit && len(longest.RemainingAfter(c.title)) != 0 {
 				continue
 			}
-			title = title[:0].AppendLower(c.Title)
+			title = title[:0].AppendLower(c.title)
 			for _, term := range terms {
 				value, ok := title.Score(term)
 				if !ok {
@@ -144,13 +158,13 @@ candidates:
 		i, _ := slices.BinarySearchFunc(best, row, compare)
 		best = slices.Insert(best, i, row)
 	}
-	rows := make([]Match, len(best))
+	rows := make([]match, len(best))
 	for i, win := range best {
-		rows[i] = Match{Item: source[win.index], Score: win.score}
+		rows[i] = match{item: source[win.index], score: win.score}
 		if len(terms) == 0 {
 			continue
 		}
-		title = title[:0].AppendLower(rows[i].Item.Title)
+		title = title[:0].AppendLower(rows[i].item.title)
 		var positions []int
 		for _, term := range terms {
 			_, hits, _ := title.Field(term)
@@ -161,16 +175,7 @@ candidates:
 			}
 		}
 		slices.Sort(positions)
-		rows[i].Highlight = slices.Compact(positions)
+		rows[i].highlight = slices.Compact(positions)
 	}
 	return rows, total
-}
-
-func CloneSnapshot(s Snapshot) Snapshot { s.Candidates = slices.Clone(s.Candidates); return s }
-func CloneMatches(rows []Match) []Match {
-	rows = slices.Clone(rows)
-	for i := range rows {
-		rows[i].Highlight = slices.Clone(rows[i].Highlight)
-	}
-	return rows
 }

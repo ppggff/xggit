@@ -111,7 +111,7 @@ func TestAuxiliaryFormRejectedBatchIsAtomicAndCASIsCurrentForm(t *testing.T) {
 	}
 	// Select/preset is also useful while closed, and never opens or executes it.
 	auxiliaryRun(t, a, "commands.form", cmdexec.Args{Mode: "select", Target: "results.export", Fields: []cmdexec.FormField{{Name: "mode", Value: "selected"}, {Name: "format", Value: "json"}}})
-	if a.commands.panel.open || a.exportJob.Busy || a.commands.panel.values["format"] != "json" {
+	if a.commands.panel.open || a.exports.Slot().Busy || a.commands.panel.values["format"] != "json" {
 		t.Fatal("preset executed")
 	}
 }
@@ -211,7 +211,7 @@ func TestAuxiliaryPanelCloseIdempotentPreservesDraftsAndUndo(t *testing.T) {
 	a.commands.panel.values["query"] = "kept"
 	a.messageOpen, a.palette = true, true
 	showHistory(a, true)
-	a.exportNotice = "/owned/saved.body"
+	a.exports.State = a.exports.State.Saved("/owned/saved.body")
 	installSettingsViewFixture(a)
 	a.settingsDraft.Font = "unsaved font"
 	calls := 0
@@ -227,7 +227,7 @@ func TestAuxiliaryPanelCloseIdempotentPreservesDraftsAndUndo(t *testing.T) {
 			t.Fatal("idempotent close changed state", panel, r)
 		}
 	}
-	if calls != 0 || a.commands.panel.values["query"] != "kept" || a.settingsDraft.Font != "unsaved font" || a.prefs.Font == "unsaved font" || a.exportJob.Busy {
+	if calls != 0 || a.commands.panel.values["query"] != "kept" || a.settingsDraft.Font != "unsaved font" || a.prefs.Font == "unsaved font" || a.exports.Slot().Busy {
 		t.Fatal("close applied draft or canceled unrelated work")
 	}
 	a.current().undo.cancel = nil

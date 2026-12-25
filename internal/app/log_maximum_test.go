@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 	"xggit/internal/diagnostic"
+	"xggit/internal/exportfile"
 	"xggit/internal/feature/logs"
 )
 
@@ -182,7 +183,7 @@ func TestDiagnosticMaximumArchiveMeasurement(t *testing.T) {
 					}
 				}
 				data := []byte(fmt.Sprintf("reference legacy report\n%s", out.String()))
-				if err := installPreparedExportFixture(filepath.Join(dir, "legacy-export.txt"), data); err != nil {
+				if err := exportMeasured(filepath.Join(dir, "legacy-export.txt"), func(_ context.Context, out io.Writer) error { _, err := out.Write(data); return err }); err != nil {
 					t.Fatal(err)
 				}
 				t.Logf("legacy_export_bytes=%d", len(data))
@@ -194,14 +195,14 @@ func TestDiagnosticMaximumArchiveMeasurement(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if err := installPreparedExportFixture(filepath.Join(dir, "export.txt"), data); err != nil {
+				if err := exportMeasured(filepath.Join(dir, "export.txt"), func(_ context.Context, out io.Writer) error { _, err := out.Write(data); return err }); err != nil {
 					t.Fatal(err)
 				}
 				t.Logf("export_bytes=%d", len(data))
 			})
 			measure("stream-bundle-export", func() {
 				path := filepath.Join(dir, "stream-export.txt")
-				if err := installPreparedStreamFixture(context.Background(), path, func(ctx context.Context, out io.Writer) error {
+				if err := exportMeasured(path, func(ctx context.Context, out io.Writer) error {
 					return diagnostic.Default.CaptureExport("maximum synthetic fixture", time.Now()).WriteBundle(ctx, out)
 				}); err != nil {
 					t.Fatal(err)
@@ -215,4 +216,13 @@ func TestDiagnosticMaximumArchiveMeasurement(t *testing.T) {
 			runtime.KeepAlive(a)
 		})
 	}
+}
+
+func exportMeasured(path string, write func(context.Context, io.Writer) error) error {
+	p, err := exportfile.Prepare(context.Background(), path, write)
+	if err != nil {
+		return err
+	}
+	defer p.Discard()
+	return p.Install(false)
 }

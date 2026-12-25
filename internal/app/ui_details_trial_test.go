@@ -42,7 +42,7 @@ func TestUIDetailsTodoEmptySelectionClearsFilterWithoutReselect(t *testing.T) {
 func TestUIDetailsFilePickerReturnHintFollowsInput(t *testing.T) {
 	a, _, wait := readingFixture(t)
 	readRun(t, a, wait, "navigation.files.open", cmdexec.Args{})
-	tt := ui.NewTester(a.versionFilesView, 760, 460)
+	tt := ui.NewTester(a.versionsView, 760, 460)
 	settleKeyboard(tt)
 	if !tt.HasText("↵ 加载文件 · Esc 关闭") {
 		t.Fatal(tt.Texts())

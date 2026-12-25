@@ -9,6 +9,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature/keyboard"
+	"xggit/internal/feature/versions"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 	"xggit/internal/searchread"
@@ -31,7 +32,7 @@ func TestKeyboardPlaceDescribesWhatIsInFront(t *testing.T) {
 		"settings":    {func() { a.settings = true }, func(v *keyboard.Place) { v.Covered = true }},
 		"message":     {func() { a.messageOpen = true }, func(v *keyboard.Place) { v.Covered = true }},
 		"choosing":    {func() { a.chooseJob.Busy = true }, func(v *keyboard.Place) { v.Covered = true }},
-		"version":     {func() { a.versionFiles.Open = true }, func(v *keyboard.Place) { v.Covered = true }},
+		"version":     {func() { a.versions.State = versions.Restore(versions.Saved{Open: true}) }, func(v *keyboard.Place) { v.Covered = true }},
 		"library":     {func() { a.commands.library.open = true }, func(v *keyboard.Place) { v.Covered = true }},
 		"action":      {func() { showHistory(a, true) }, func(v *keyboard.Place) { v.Covered = true }},
 		"navigation":  {func() { a.palette = true }, func(v *keyboard.Place) { v.Covered = true }},
@@ -57,7 +58,8 @@ func TestKeyboardPlaceDescribesWhatIsInFront(t *testing.T) {
 		}
 		a.settings, s.unavailable, p.pageState = app, session, state
 		p.preview, p.commit, p.loadingSnapshot, p.fileJob, p.largeFile, p.module, p.files = preview, commit, loading, job, large, module, files
-		a.messageOpen, a.chooseJob.Busy, a.versionFiles.Open, a.commands.library.open, a.palette, a.commands.panel.open = false, false, false, false, false, false
+		a.messageOpen, a.chooseJob.Busy, a.commands.library.open, a.palette, a.commands.panel.open = false, false, false, false, false
+		a.versions.State = versions.State{}
 		showHistory(a, false)
 	}
 	reading := searchReading{lines: []string{"hit"}}

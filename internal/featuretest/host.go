@@ -34,7 +34,7 @@ func (h *Host) StateToken() cmdkernel.StateToken { return cmdkernel.StateToken{}
 func (h *Host) Post(do func())                   { do() }
 
 func (h *Host) Answer(e *cmdexec.Execution) feature.Answer {
-	return answer{h, e, e.Kernel.CheckContext}
+	return answer{h: h, e: e, live: e.Kernel.CheckContext}
 }
 
 func begin(slot *cmdexec.Slot) (context.Context, func() bool) {
@@ -53,20 +53,23 @@ func (h *Host) Worker(e *cmdexec.Execution, slot *cmdexec.Slot) func(feature.Wor
 		if h.current != nil {
 			start = h.current.Kernel.ContinueTask
 		}
-		task, err := start(w.Name, cmdkernel.Guard{}, true)
+		seq := slot.Seq
+		guard := func() cmdkernel.Guard {
+			if target, ok := cmdexec.IntentAs[feature.Reader](e); ok {
+				return target.TaskGuard(seq)
+			}
+			return cmdkernel.Guard{}
+		}
+		live := func() bool { return latest() && !reflect.DeepEqual(guard(), feature.Gone()) }
+		if !live() {
+			panic(w.Name + " starts without its target")
+		}
+		task, err := start(w.Name, guard(), true)
 		if err != nil {
 			panic(err)
 		}
 		command := &cmdexec.Task{Execution: e, Kernel: task, Index: -1, Kind: w.Name, Slot: slot, Generation: slot.Seq}
 		slot.Command = command
-		seq := slot.Seq
-		live := func() bool {
-			target, ok := cmdexec.IntentAs[feature.Reader](e)
-			return latest() && (!ok || !reflect.DeepEqual(target.TaskGuard(seq), feature.Gone()))
-		}
-		if !live() {
-			panic(w.Name + " starts without its target")
-		}
 		h.work = append(h.work, func() func() {
 			publish, err := w.Do(ctx)
 			return func() {
@@ -78,12 +81,14 @@ func (h *Host) Worker(e *cmdexec.Execution, slot *cmdexec.Slot) func(feature.Wor
 				slot.Busy = false
 				if err != nil {
 					slot.Err = err.Error()
-					answer{h, e, nil}.Fail("task_failed", err.Error())
+					answer{h: h, e: e}.Fail("task_failed", err.Error())
 					return
 				}
 				h.current = command
 				defer func() { h.current = nil }()
-				publish(answer{h, e, func() bool { return h.Result.Error == nil }})
+				publish(answer{h, e, func() bool { return h.Result.Error == nil }, func(effects []cmdkernel.Effect, apply func() cmdkernel.StateToken) error {
+					return task.Commit(guard(), effects, apply)
+				}})
 			}
 		})
 	}
@@ -135,15 +140,21 @@ type answer struct {
 	h    *Host
 	e    *cmdexec.Execution
 	live func() bool
+
+	commit func([]cmdkernel.Effect, func() cmdkernel.StateToken) error // for work
 }
 
 func (a answer) Request() string { return a.e.Result.RequestID }
 func (a answer) Live() bool      { return a.live() }
 func (a answer) Commit(effects []cmdkernel.Effect, apply func()) error {
-	return a.e.Kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, effects, func() cmdkernel.StateToken {
+	install := func() cmdkernel.StateToken {
 		apply()
 		return cmdkernel.StateToken{}
-	})
+	}
+	if a.commit != nil {
+		return a.commit(effects, install)
+	}
+	return a.e.Kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, effects, install)
 }
 func (a answer) Report(data any) { a.h.Result.Data = data }
 

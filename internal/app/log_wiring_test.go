@@ -1,9 +1,6 @@
 package app
 
 import (
-	"bytes"
-	"context"
-	"io"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -11,7 +8,6 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/diagnostic"
-	"xggit/internal/feature"
 	"xggit/internal/feature/logs"
 	"xggit/internal/feature/operations"
 	"xggit/internal/operation"
@@ -94,21 +90,6 @@ func TestLogExportFromThePaletteClosesItAndEndsWithItsContext(t *testing.T) {
 	}
 	if r = waitReadLifecycle(t, a, q, r); r.Status != "completed" || a.palette {
 		t.Fatal("the palette stays over the finished export", r.Status, r.Error)
-	}
-
-	ctx, cancel := context.WithCancel(context.Background())
-	out := &bytes.Buffer{}
-	v, err := a.featureExport(feature.Export{Write: func(_ context.Context, w io.Writer) error {
-		_, _ = io.WriteString(w, "before")
-		cancel()
-		_, err := io.WriteString(w, "after")
-		return err
-	}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := v.stream(ctx, out); err == nil || out.String() != "before" {
-		t.Fatal("wrote for a canceled command", out, err)
 	}
 }
 

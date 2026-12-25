@@ -2,10 +2,12 @@ package app
 
 import (
 	"encoding/json"
-	"github.com/egoist/mygo/ui"
 	"testing"
 
+	"github.com/egoist/mygo/ui"
+
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/versions"
 	"xggit/internal/workspacenav"
 )
 
@@ -49,7 +51,7 @@ func TestStartupPanelRestoreCannotOverwriteAcceptedDraft(t *testing.T) {
 func TestStartupPickerRestoreUsesOriginalEpoch(t *testing.T) {
 	for _, changed := range []bool{false, true} {
 		a, s, _ := operationFixture(t)
-		old := savedVersionFiles{Present: true, Open: true, Common: s.repo.Identity(), Worktree: s.repo.Path, Source: a.versionFileSource(s), Query: "saved query"}
+		old := versions.Saved{Present: true, Open: true, Common: s.repo.Identity(), Worktree: s.repo.Path, Source: versionsRepository{a, s}.Source().Catalog, Query: "saved query"}
 		a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}, panels: &savedPanels{VersionFiles: old}}
 		a.resume.restoreInputs = map[string]inputPosition{"version-files/query": {Anchor: 3, Caret: 8}}
 		a.resume.inputs["version-files/query"] = inputPosition{Anchor: 3, Caret: 8}
@@ -80,10 +82,10 @@ func TestStartupPickerRestoreUsesOriginalEpoch(t *testing.T) {
 		}
 		a.openJob.Busy = false
 		a.restorePanels()
-		if changed && a.versionFiles.Query == "saved query" {
+		if changed && versionWindow(a).Query == "saved query" {
 			t.Fatal("late picker replaced new interaction")
 		}
-		if !changed && (!a.versionFiles.Open || a.versionFiles.Query != "saved query") {
+		if !changed && (!versionWindow(a).Open || versionWindow(a).Query != "saved query") {
 			t.Fatal("picker did not restore original owner")
 		}
 	}
@@ -142,7 +144,7 @@ func TestStartupNavigatorBindsContextWithoutReplacingDrafts(t *testing.T) {
 func TestStartupPickerSameFrameInputCannotConsumeOldPose(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	const key = "version-files/query"
-	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}, restoreInputs: map[string]inputPosition{key: {Anchor: 3, Caret: 8}}, restoreFocus: key, versionFiles: &pendingVersionFilesRestore{epoch: a.versionFiles.epoch}}
+	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}, restoreInputs: map[string]inputPosition{key: {Anchor: 3, Caret: 8}}, restoreFocus: key, versionFiles: &pendingVersionFilesRestore{epoch: versionWindow(a).Epoch}}
 	a.openJob.Busy = true
 	mounted := false
 	_ = ui.NewTester(func(c *ui.Context) {

@@ -7,10 +7,11 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/export"
+	"xggit/internal/feature/versions"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 	"xggit/internal/repocatalog"
-	"xggit/internal/versionfiles"
 )
 
 // Applied content identity/counts only. Never retain code, matches or errors in
@@ -31,7 +32,7 @@ var bodyFact = cmdkernel.NewFact[bodySummary](340, "body")
 // Repository discovery owns the application's open collection. Reads in an
 // already known source retain the stricter repository/page root owner.
 type readLifecycleIntent struct {
-	artifact                            *artifactSource
+	artifact                            *export.Artifact
 	sshOpen                             *sshOpening
 	inputs                              *historyInputIntent
 	message                             *auxiliaryIntent
@@ -39,7 +40,6 @@ type readLifecycleIntent struct {
 	catalogReload                       *catalogReloadIntent
 	catalogWrite                        *catalogWriteIntent
 	catalogActivation                   *catalogActivationIntent
-	versionFilesLoad                    *versionFilesLoadIntent
 	fixedFile                           *fixedFileNavigationIntent
 	recentPage                          *navVisit
 	startFocus                          navigationFocus
@@ -119,9 +119,6 @@ func (a *App) resolveReadLifecycle(id string, args cmdexec.Args) (*readLifecycle
 	if id == "todo.item.open" {
 		return a.resolveTodoItemOpen(args)
 	}
-	if id == "navigation.files.load" {
-		return a.resolveVersionFilesLoad(args)
-	}
 	if id == "navigation.files.activate" {
 		return a.resolveVersionFileActivation(args)
 	}
@@ -136,7 +133,7 @@ func (a *App) resolveReadLifecycle(id string, args cmdexec.Args) (*readLifecycle
 			return nil, err
 		}
 		if target.TargetVersion == 0 && target.PageKind.Traits().ByPath {
-			return a.resolveFixedFileNavigation(id, args, target, s)
+			return a.resolveFixedFileNavigation(id, args, target, s, nil)
 		}
 		recent = &target
 	}
@@ -247,7 +244,7 @@ func (a *App) resolveReadLifecycle(id string, args cmdexec.Args) (*readLifecycle
 			}
 		}
 		if id == "artifact.open" {
-			v.artifact, err = prepareArtifactSource(p, v.args.Target)
+			v.artifact, err = export.NewArtifact(artifactOrigin(p), v.args.Target)
 			if err != nil {
 				return nil, err
 			}
@@ -313,7 +310,7 @@ func (a *App) resolveReadLifecycle(id string, args cmdexec.Args) (*readLifecycle
 func (a *App) newReadLifecycleExecution(result cmdexec.Result, v *readLifecycleIntent) (*cmdexec.Execution, error) {
 	target := cmdkernel.Target{Owner: v.guard.Owner, Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&v.state), feature.PresentationFact.Of(v.presentation)}}
 	if v.artifact != nil {
-		target.Revision = v.artifact.comparison.New
+		target.Revision = v.artifact.Comparison.New
 	}
 	if v.message != nil {
 		feature.PanelFact.Set(&target, feature.PanelFact.In(v.message.after))
@@ -327,12 +324,11 @@ func (a *App) newReadLifecycleExecution(result cmdexec.Result, v *readLifecycleI
 		target = catalogWriteTarget(w.before, w.ref, w, "prepared")
 		feature.LifecycleFact.Set(&target, &v.state)
 	}
-	if v.versionFilesLoad != nil {
-		versionFilesFact.Set(&target, &v.versionFilesLoad.before)
-	}
 	if v.fixedFile != nil {
 		target.Revision, target.Path = v.fixedFile.target.Target, v.fixedFile.target.Path
-		versionFilesFact.Set(&target, v.fixedFile.picker)
+		if chosen := v.fixedFile.chosen; chosen != nil {
+			versions.WindowFact.Set(&target, &chosen.Window)
+		}
 	}
 	if v.fold != nil {
 		value := historyGraphSummary(v.origin)
@@ -412,16 +408,10 @@ func (a *App) newReadLifecycleExecution(result cmdexec.Result, v *readLifecycleI
 		v.commentLocation = nil
 		v.owner, v.origin, v.focus, v.binding, v.record, v.referenceScope = nil, nil, nil, nil, nil, nil
 		v.load, v.swap, v.fold, v.diff, v.inputs = nil, nil, nil, nil, nil
-		if p := v.versionFilesLoad; p != nil {
-			p.owner = nil
-			p.origin = nil
-			p.initial = versionfiles.State{}
-			v.versionFilesLoad = nil
-		}
 		if f := v.fixedFile; f != nil {
 			f.owner = nil
 			f.origin = nil
-			f.picker = nil
+			f.chosen = nil
 			f.cached = nil
 			v.fixedFile = nil
 		}
@@ -452,9 +442,6 @@ func (a *App) applyReadLifecycle(e *cmdexec.Execution) error {
 	}
 	if v.id == "catalog.activate" {
 		return fmt.Errorf("缺少正式仓库激活合同")
-	}
-	if v.versionFilesLoad != nil {
-		return a.applyVersionFilesLoad(e)
 	}
 	if v.fixedFile != nil {
 		return a.applyFixedFileNavigation(e)
@@ -591,9 +578,6 @@ func (a *App) readLifecycleGuard(e *cmdexec.Execution, j *cmdexec.Slot, generati
 	}
 	if v != nil && v.catalogActivation != nil && !a.catalogActivationValid(v.catalogActivation) {
 		return invalidLifecycleGuard()
-	}
-	if v != nil && v.versionFilesLoad != nil {
-		return a.versionFilesLoadGuard(v.versionFilesLoad, generation)
 	}
 	if v != nil && v.fixedFile != nil && !v.fixedFile.published {
 		if !a.fixedFileFence(v.fixedFile) {

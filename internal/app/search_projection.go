@@ -6,6 +6,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
+	"xggit/internal/pathlabel"
 	"xggit/internal/searchview"
 
 	"github.com/egoist/mygo/ui"
@@ -25,7 +26,7 @@ func (a *App) searchScene(s *session, p *page) string {
 	return a.pageMountScene("search", s, p)
 }
 func (a *App) searchFrameToken(s *session, p *page) string {
-	return cmdkernel.Key([]any{a.searchScene(s, p), resultProjectionToken(p), resultSelectionToken(p), p.searchReadingVersion, a.tabLayouts[p.kind].revision, p.draft.Text(), p.draft.Regexp(), p.primaryJob.Seq, p.primaryJob.Busy, p.primaryJob.Err, p.failedQuery, p.searchRecords, a.exportJob.Seq, a.exportJob.Busy, p.fileJob.Seq, p.fileJob.Busy, p.fileJob.Err, a.prefs.Searches[recordKey(p.repo)], p.loadingSnapshot, a.prefs.SearchContextWrap})
+	return cmdkernel.Key([]any{a.searchScene(s, p), resultProjectionToken(p), resultSelectionToken(p), p.searchReadingVersion, a.tabLayouts[p.kind].revision, p.draft.Text(), p.draft.Regexp(), p.primaryJob.Seq, p.primaryJob.Busy, p.primaryJob.Err, p.failedQuery, p.searchRecords, a.exports.Slot().Seq, a.exports.Slot().Busy, p.fileJob.Seq, p.fileJob.Busy, p.fileJob.Err, a.prefs.Searches[recordKey(p.repo)], p.loadingSnapshot, a.prefs.SearchContextWrap})
 }
 func (a *App) searchFrameValid(f searchFrame) bool {
 	return !a.closing && f.owner != nil && f.page != nil && a.current() == f.owner && f.owner.current() == f.page && f.guard.Matches(a.liveOpenPageGuard(f.owner, f.page)) && f.document == resultProjectionToken(f.page)
@@ -80,7 +81,7 @@ func (a *App) searchResultMenu(f *searchFrame, text func(string) string) []searc
 			if mode == "selected" {
 				caption = scoped(caption)
 			}
-			items = append(items, f.item(caption, "results.export", cmdexec.Args{Mode: mode, Format: format}, disabled || p.primaryJob.Busy || a.exportJob.Busy))
+			items = append(items, f.item(caption, "results.export", cmdexec.Args{Mode: mode, Format: format}, disabled || p.primaryJob.Busy || a.exports.Slot().Busy))
 		}
 	}
 	return items
@@ -94,7 +95,7 @@ func (a *App) projectSearch(c *ui.Context, s *session, p *page) searchFrame {
 		for path := range p.searchReading.index {
 			paths = append(paths, path)
 		}
-		hints := distinguishingSuffixes(paths)
+		hints := pathlabel.Hints(paths)
 		rows := make([]searchview.Row, len(p.matches))
 		for i, hit := range p.matches {
 			rows[i] = searchview.Row{Hint: hints[hit.Path], Path: hit.Path, Line: hit.Line, Text: hit.Text}

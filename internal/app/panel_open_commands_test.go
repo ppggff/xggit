@@ -240,9 +240,9 @@ func TestPanelDiagnosticTransitionsKeepRootAndCancelOwnedReads(t *testing.T) {
 		canceled := 0
 		*logTask(a) = cmdexec.Slot{Busy: true, Seq: 3, Cancel: func() { canceled++ }}
 		*logFollow(a) = cmdexec.Slot{Busy: true, Seq: 4, Cancel: func() { canceled++ }}
-		a.exportJob = cmdexec.Slot{Busy: true, Seq: 5}
+		*a.exports.Slot() = cmdexec.Slot{Busy: true, Seq: 5}
 		r := openTestPanel(t, a, id, cmdexec.Args{})
-		if a.logs.State.Open() || a.logs.State.DetailOpen() || canceled != 2 || logTask(a).Seq != 4 || logFollow(a).Seq != 5 || !a.exportJob.Busy || len(presentationFacts(r, "panel.closed")) != 1 || len(presentationFacts(r, "panel.task.cancel.requested")) != 2 {
+		if a.logs.State.Open() || a.logs.State.DetailOpen() || canceled != 2 || logTask(a).Seq != 4 || logFollow(a).Seq != 5 || !a.exports.Slot().Busy || len(presentationFacts(r, "panel.closed")) != 1 || len(presentationFacts(r, "panel.task.cancel.requested")) != 2 {
 			t.Fatal("diagnostic transition lost original effects or canceled unrelated export", r)
 		}
 		aux := auxiliaryOf(a.commands.executions[r.RequestID])

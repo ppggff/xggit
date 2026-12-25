@@ -29,7 +29,6 @@ type auxiliaryIntent struct {
 	step           *feature.Step // instead of kind and swap
 	catalogClosure *catalogClosureIntent
 	catalogPanel   *catalogPanelIntent
-	versionFiles   *versionFilesStateIntent
 	panelOpen      *panelOpenIntent
 	before, after  cmdkernel.Target
 	kind           string
@@ -46,7 +45,7 @@ func auxiliaryCommand(id string) bool {
 	if id == "notification.history" || id == "ui.mark.set" || id == "ui.mark.clear" {
 		return true
 	}
-	return titlebarSettingsCommand(id) || catalogClosureCommand(id) || catalogPanelCommand(id) || versionFilesStateCommand(id) || panelOpenCommand(id) || id == "commands.output" || id == "automation.configure" || id == "automation.report" || id == "commands.sequence.cancel" || id == "message.open" || id == "commands.form" || id == "panel.close" || definitionCommand(id) || commandLibraryCommand(id) || navigatorInputCommand(id) || draftCommand(id)
+	return titlebarSettingsCommand(id) || catalogClosureCommand(id) || catalogPanelCommand(id) || panelOpenCommand(id) || id == "commands.output" || id == "automation.configure" || id == "automation.report" || id == "commands.sequence.cancel" || id == "message.open" || id == "commands.form" || id == "panel.close" || definitionCommand(id) || commandLibraryCommand(id) || navigatorInputCommand(id) || draftCommand(id)
 }
 func formState(id string, values map[string]string) UICommandFormState {
 	v := UICommandFormState{ID: id, Key: cmdkernel.Key(values), Fields: len(values)}
@@ -108,9 +107,9 @@ func (a *App) panelAux(panel string) (*feature.PanelSummary, error) {
 		active := a.notices.active(time.Now())
 		v.Key, v.Visible = active.ID, active.ID != ""
 	case "export-notice":
-		v.Visible = a.exportNotice != ""
-		v.Key = cmdkernel.Key(a.exportNotice)
-		v.Bytes = len(a.exportNotice)
+		v.Visible = a.exports.State.Path() != ""
+		v.Key = cmdkernel.Key(a.exports.State.Path())
+		v.Bytes = len(a.exports.State.Path())
 	default:
 		return nil, fmt.Errorf("辅助面板无效")
 	}
@@ -146,9 +145,6 @@ func (a *App) resolveAuxiliary(id string, args cmdexec.Args) (*auxiliaryIntent, 
 	}
 	if catalogPanelCommand(id) {
 		return a.resolveCatalogPanel(id, args)
-	}
-	if versionFilesStateCommand(id) {
-		return a.resolveVersionFilesState(id, args)
 	}
 	if panelOpenCommand(id) {
 		return a.resolvePanelOpen(id, args)
@@ -286,7 +282,7 @@ func (a *App) resolveAuxiliary(id string, args cmdexec.Args) (*auxiliaryIntent, 
 				if args.ProjectionToken != "" {
 					a.notices.read(args.ProjectionToken)
 				}
-				a.exportNotice = ""
+				a.exports.State = a.exports.State.Seen()
 				a.notices.observeExport("", time.Now())
 			}
 		}
@@ -380,7 +376,6 @@ func (a *App) newAuxiliaryExecution(result cmdexec.Result, v *auxiliaryIntent) (
 		}
 		v.titlebar = nil
 		v.panelOpen = nil
-		v.versionFiles = nil
 		v.catalogPanel = nil
 		if v.step != nil && v.step.Release != nil {
 			v.step.Release()
@@ -423,9 +418,6 @@ func (a *App) applyAuxiliary(e *cmdexec.Execution) error {
 	}
 	if v := auxiliaryOf(e).catalogPanel; v != nil {
 		return a.applyCatalogPanel(e, v)
-	}
-	if v := auxiliaryOf(e).versionFiles; v != nil {
-		return a.applyVersionFilesState(e, v)
 	}
 	if v := auxiliaryOf(e).panelOpen; v != nil {
 		return a.applyPanelOpen(e, v)
@@ -509,7 +501,7 @@ func auxiliaryFormField(id, field string) bool {
 
 func featureDismissCommand(id string, args cmdexec.Args) bool {
 	switch id {
-	case "theme.cancel", "diagnostics.close", "diagnostics.detail.close", "navigation.files.close":
+	case "theme.cancel", "diagnostics.close", "diagnostics.detail.close":
 		return true
 	case "catalog.open":
 		return args.Visible != nil && !*args.Visible

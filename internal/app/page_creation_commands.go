@@ -8,6 +8,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/export"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
@@ -127,7 +128,7 @@ func (a *App) preparePageCreation(id string, args cmdexec.Args, s *session, p *p
 			return args, nil, fmt.Errorf("请选择恰好两个提交进行比较")
 		}
 	case "artifact.open":
-		if _, err := prepareArtifactSource(p, args.Target); err != nil {
+		if _, err := export.NewArtifact(artifactOrigin(p), args.Target); err != nil {
 			return args, nil, err
 		}
 	case "results.open":
@@ -216,7 +217,7 @@ func (a *App) applyPageCreation(v *readLifecycleIntent) error {
 		if v.artifact == nil {
 			return fmt.Errorf("缺少产物准备合同")
 		}
-		a.artifactPage(s, *v.artifact, args.Kind)
+		a.artifactPage(s, v.artifact, args.Kind)
 	case "results.open":
 		if p.kind == pagekind.Search {
 			a.selectedSearchTab(s, p)

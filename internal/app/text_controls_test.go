@@ -184,7 +184,7 @@ func TestTextInputNativePendingEditCannotCrossPanelReopen(t *testing.T) {
 					run(open, cmdexec.Args{})
 					reopen = false
 				}
-				value := a.versionFiles.Query
+				value := versionWindow(a).Query
 				if scene == "catalog" {
 					value = a.catalog.panel.Query
 				}
@@ -199,15 +199,15 @@ func TestTextInputNativePendingEditCannotCrossPanelReopen(t *testing.T) {
 			before := len(a.commands.order)
 			reopen = true
 			tt.Type("late")
-			if a.versionFiles.Query != "" || a.catalog.panel.Query != "" || len(a.commands.order) != before+2 {
-				t.Fatal("old native edit crossed panel reopen", a.versionFiles.Query, a.catalog.panel.Query)
+			if versionWindow(a).Query != "" || a.catalog.panel.Query != "" || len(a.commands.order) != before+2 {
+				t.Fatal("old native edit crossed panel reopen", versionWindow(a).Query, a.catalog.panel.Query)
 			}
 			if err := tt.Click("query"); err != nil {
 				t.Fatal(err)
 			}
 			tt.Type("first")
 			tt.Type("second")
-			value := a.versionFiles.Query
+			value := versionWindow(a).Query
 			if scene == "catalog" {
 				value = a.catalog.panel.Query
 			}

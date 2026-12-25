@@ -391,7 +391,7 @@ func TestRetiredThemeMutationCannotBeApproved(t *testing.T) {
 }
 
 func TestCandidateDomainsCannotReceiveExecutionAuthority(t *testing.T) {
-	for _, domain := range []string{"versionfiles", "fuzzymatch", "repopath", "catalogstate"} {
+	for _, domain := range []string{"fuzzymatch", "repopath", "pathlabel", "catalogstate"} {
 		for _, body := range []string{
 			`import "os"; func helper(){os.Remove("workspace")}`,
 			`import "xggit/internal/gitread"; func helper(r *gitread.Repo){r.Tree(nil,"HEAD")}`,
@@ -474,15 +474,13 @@ func TestPreviousWindowAcceptsOnlyConcreteCommitPositions(t *testing.T) {
 	}
 }
 
-func TestRetiredVersionFileExecutionAndPaintWritesCannotBeApproved(t *testing.T) {
+func TestRetiredVersionFileExecutionCannotBeApproved(t *testing.T) {
 	for _, body := range []string{
 		`func (a *App) versionFileCommand(id string){run()}`,
 		`func (a *App) openFixedFilePage(){run()}`,
 		`func (a *App) helper(){a.loadVersionFiles()}`,
 		`func (a *App) helper(){a.closeVersionFiles()}`,
-		`func (a *App) restoreVersionFiles(){a.ExecuteUICommand(req)}`,
-		`func (a *App) versionFilesView(c *ui.Context){v:=&a.versionFiles;v.Selected="file"}`,
-		`func (a *App) versionFilesView(c *ui.Context){v:=&a.versionFiles;v.State.Query="changed"}`,
+		`func (a *App) restoreVersions(){a.ExecuteUICommand(req)}`,
 	} {
 		root := t.TempDir()
 		writeSource(t, root, "view.go", fixture+"\n"+body)
@@ -491,7 +489,7 @@ func TestRetiredVersionFileExecutionAndPaintWritesCannotBeApproved(t *testing.T)
 			t.Fatal(err)
 		}
 		if issues := Check(r, reviewed(r)); len(issues) == 0 {
-			t.Fatal("retired picker execution/paint write blessed", body)
+			t.Fatal("retired picker execution blessed", body)
 		}
 	}
 }

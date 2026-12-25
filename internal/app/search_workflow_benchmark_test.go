@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+	"xggit/internal/feature/export"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
 )
@@ -67,7 +68,7 @@ func TestRealRepositorySearchWorkflow(t *testing.T) {
 		if e != nil {
 			t.Fatal(e)
 		}
-		data, e := historyExport(path, q, all, "json")
+		data, e := export.HistoryFile(path, q, all, "json")
 		if e != nil {
 			t.Fatal(e)
 		}

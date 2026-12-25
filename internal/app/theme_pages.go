@@ -64,7 +64,7 @@ func (s themeSettings) Show(form theme.Form) {
 type themeFiles struct{ a *App }
 
 func (f themeFiles) Slot() *cmdexec.Slot { return &f.a.chooseJob }
-func (f themeFiles) Exporting() bool     { return f.a.exportJob.Busy }
+func (f themeFiles) Exporting() bool     { return f.a.exports.Slot().Busy }
 func (f themeFiles) Windowed() bool      { return f.a.win != nil || f.a.uiPost != nil }
 
 func (f themeFiles) Choose() func() (string, error) {

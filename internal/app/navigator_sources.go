@@ -255,7 +255,7 @@ func (a *App) collectNavigatorSources(mode navigatorCommitScope) ([]navCandidate
 	choices := a.commandObservationSpecs()
 	for i := range choices.count() {
 		id, title, disabled := choices.choice(i)
-		if strings.HasPrefix(id, "navigation.files.") && id != "navigation.files.open" && !a.versionFiles.Open {
+		if strings.HasPrefix(id, "navigation.files.") && id != "navigation.files.open" && !a.versions.State.Open() {
 			continue
 		}
 		if strings.HasPrefix(id, "diagnostics.") && id != "diagnostics.open" && !a.logs.State.Shown() {

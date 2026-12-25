@@ -34,7 +34,7 @@ func pageSlotSource(r *Report, rel string, file *ast.File) {
 		".detail.clear":   {slots + "settleFile", detail + "installDetailResult", "restore.go:applyPageInputs"},
 		".retargetDetail": {"app.go:clearCommitDetailsState", detail + "installDetailResult", history + "installHistoryReading", history + "stopHistoryDetailReads", "history_selection_execution.go:applyHistorySelection", "history_selection_execution.go:applySelectedCommitState", "navigation.go:applyVisit"},
 		".settleFile":     {"filebody_result.go:installFileBodyResult"},
-		".dropDetailMode": {"export.go:cancelPageRead", "reading_transition.go:clearPending"},
+		".dropDetailMode": {"task_cancel_commands.go:cancelPageRead", "reading_transition.go:clearPending"},
 		".reopenAt":       {history + "installHistoryReading", history + "installHistoryResult", "navigation.go:applyVisit", "restore.go:applyPageInputs"},
 		".dropReading":    {detail + "installDetailResult", detail + "installSnapshotDetailResult", history + "installHistoryResult", "file_reading_options.go:applyFileReadingOptions", "file_selection_execution.go:applyFileSelection", "history_location_execution.go:publishHistoryLocation", "restore.go:restoreReadingPreview"},
 		".reopenFile":     {slots + "reopenAt", "external_pages.go:readExternalPage", "file_reading_options.go:applyFileReadingOptions", "history_location_execution.go:publishHistoryLocation", "locate.go:clearRestoreForLocatedCommit", "pages.go:refreshDetailPage", "working_comment_locations.go:openWorkingCommentLocation"},

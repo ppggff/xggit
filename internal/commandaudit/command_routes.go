@@ -62,7 +62,7 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 		"commandResultContracts":      {"internal/app/command_contracts.go"},
 		"commandAncillaryEffects":     {"internal/app/command_contracts.go"},
 	}
-	constructors := []string{"newCollaborationExecution", "newFileSelectionExecution", "newUndoReplayExecution", "newTaskCancelExecution", "newAuxiliaryExecution", "newThemeImportExecution", "newHistorySelectionExecution", "newReaderExecution", "newSidebarInteractionExecution", "newHistoryLocationExecution", "newRepositoryPreferenceExecution", "newDirectoryExecution", "newFileExportExecution", "newClipboardExecution", "newWorkspaceExecution", "newFilesViewExecution", "newReadLifecycleExecution"}
+	constructors := []string{"newCollaborationExecution", "newFileSelectionExecution", "newUndoReplayExecution", "newTaskCancelExecution", "newAuxiliaryExecution", "newThemeImportExecution", "newHistorySelectionExecution", "newReaderExecution", "newSidebarInteractionExecution", "newHistoryLocationExecution", "newRepositoryPreferenceExecution", "newDirectoryExecution", "newClipboardExecution", "newWorkspaceExecution", "newFilesViewExecution", "newReadLifecycleExecution"}
 	for _, decl := range file.Decls {
 		fn, _ := decl.(*ast.FuncDecl)
 		domainFactory := fn != nil && rel == "internal/app/settings_draft_commands.go" && fn.Name.Name == "settingsDraftRoute"
@@ -112,7 +112,7 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 	if routes || typedBridge || availability || contracts {
 		allowed := map[string][]string{
 			"internal/app/command_routes.go":       {"fmt", "reflect", kernelPackage, executionPackage, featurePackage, pageKindPackage, "xggit/internal/collaboration"},
-			"internal/app/command_domain_route.go": {"context", "fmt", "io", "reflect", kernelPackage, executionPackage, featurePackage},
+			"internal/app/command_domain_route.go": {"context", "fmt", "reflect", kernelPackage, executionPackage, featurePackage},
 			"internal/app/command_availability.go": {"xggit/internal/gitread", executionPackage, featurePackage, pageKindPackage},
 			"internal/app/command_contracts.go":    {"fmt", "reflect", "slices", "strings", kernelPackage, featurePackage},
 		}
@@ -268,7 +268,8 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 					}
 					ownerPageList := fn.Name.Name == "buildCommandAvailabilityProfiles" && slices.Contains([]string{"a.owner.pages.Len", "a.owner.pages.At"}, nodePublicationText(call.Fun))
 					filterState := fn.Name.Name == "buildCommandAvailabilityProfiles" && nodePublicationText(call.Fun) == "p.historyFilter" && len(call.Args) == 0
-					if !ownerPageList && !filterState && !localFunctions[name] && !slices.Contains(allowedCalls, name) && name != "check" {
+					exportRunning := fn.Name.Name == "buildCommandAvailabilityProfiles" && nodePublicationText(call.Fun) == "a.exports.Slot"
+					if !exportRunning && !ownerPageList && !filterState && !localFunctions[name] && !slices.Contains(allowedCalls, name) && name != "check" {
 						issue("availability invokes non-observation helper")
 					}
 				}

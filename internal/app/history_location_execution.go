@@ -85,9 +85,6 @@ func (a *App) typedTaskGuard(e *cmdexec.Execution, j *cmdexec.Slot, generation u
 		guard.Requests = []cmdkernel.RequestFence{{Lane: "commit-info", Generation: generation}}
 		return guard
 	}
-	if exportOf(e) != nil {
-		return a.fileExportGuard(exportOf(e))
-	}
 	if lifecycleOf(e) != nil {
 		return a.readLifecycleGuard(e, j, generation)
 	}

@@ -115,7 +115,7 @@ func TestFrequentUIKeyboardFlowMatrix(t *testing.T) {
 					}
 					tt.Type("README")
 					settleKeyboard(tt)
-					if a.versionFiles.Selected != "README.md" {
+					if versionWindow(a).Selected != "README.md" {
 						t.Fatal("picker fuzzy did not select matching path")
 					}
 					tt.Key(ui.Cmd|ui.Shift, ui.KeyK)
@@ -125,7 +125,7 @@ func TestFrequentUIKeyboardFlowMatrix(t *testing.T) {
 					}
 					tt.Key(0, ui.KeyEscape)
 					settleKeyboard(tt)
-					if a.commands.panel.open || !a.versionFiles.Open {
+					if a.commands.panel.open || !versionWindow(a).Open {
 						t.Fatal("Esc closed both layers or left command panel open")
 					}
 					if !tt.Focused(a.tr("路径 fuzzy 查询")) {
@@ -133,7 +133,7 @@ func TestFrequentUIKeyboardFlowMatrix(t *testing.T) {
 					}
 					tt.Key(0, ui.KeyEscape)
 					settleKeyboard(tt)
-					if a.versionFiles.Open || a.current().current() != search {
+					if versionWindow(a).Open || a.current().current() != search {
 						t.Fatal("picker close changed reading page")
 					}
 					focus("search-input", ui.Cmd, ui.KeyF)

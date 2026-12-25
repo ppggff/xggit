@@ -9,6 +9,7 @@ import (
 	"xggit/internal/feature/activity"
 	"xggit/internal/feature/browse"
 	"xggit/internal/feature/connections"
+	"xggit/internal/feature/export"
 	"xggit/internal/feature/keyboard"
 	"xggit/internal/feature/logs"
 	"xggit/internal/feature/operations"
@@ -17,6 +18,7 @@ import (
 	"xggit/internal/feature/tag"
 	"xggit/internal/feature/theme"
 	"xggit/internal/feature/updates"
+	"xggit/internal/feature/versions"
 )
 
 // registeredFeatures is the only place where a feature package joins the
@@ -29,11 +31,13 @@ func registeredFeatures() []registeredFeature {
 		bindFeature(logs.Feature(), func(t availabilityContext) logs.Host { return t.logsHost() }),
 		bindFeature(browse.Feature(), func(t availabilityContext) browse.Host { return t.browseHost() }),
 		bindFeature(connections.Feature(), func(t availabilityContext) connections.Host { return t.connectionsHost() }),
+		bindFeature(export.Feature(), func(t availabilityContext) export.Host { return t.exportHost() }),
 		bindFeature(keyboard.Feature(), func(t availabilityContext) keyboard.Host { return t.keyboardHost() }),
 		bindFeature(operations.Feature(), func(t availabilityContext) operations.Host { return t.operationsHost() }),
 		bindFeature(theme.Feature(), func(t availabilityContext) theme.Host { return t.themeHost() }),
 		bindFeature(restart.Feature(), func(t availabilityContext) restart.Host { return t.restartHost() }),
 		bindFeature(tag.Feature(), func(t availabilityContext) tag.Host { return newTagHost(t) }),
+		bindFeature(versions.Feature(), func(t availabilityContext) versions.Host { return t.versionsHost() }),
 		bindFeature(sidebar.Feature(), func(t availabilityContext) feature.Host { return featureHost{t.App} }),
 	}
 }

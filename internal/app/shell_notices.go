@@ -150,7 +150,7 @@ func (a *App) observeShellNotices(now time.Time) {
 		{"application", a.error},
 		{"workspace", n.workspaceError},
 		{"open", a.openJob.Err},
-		{"export", a.exportJob.Err},
+		{"export", a.exports.Slot().Err},
 	} {
 		if status.message == "" {
 			delete(n.failures, status.source)
@@ -161,8 +161,8 @@ func (a *App) observeShellNotices(now time.Time) {
 			n.failures[status.source] = notificationFailure{record: n.record(status.source, status.message, now)}
 		}
 	}
-	if n.exportPath != a.exportNotice {
-		n.observeExport(a.exportNotice, now)
+	if n.exportPath != a.exports.State.Path() {
+		n.observeExport(a.exports.State.Path(), now)
 	}
 }
 

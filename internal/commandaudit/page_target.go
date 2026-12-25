@@ -204,7 +204,7 @@ func deliveryBoundary(owner, target string) bool {
 	switch target {
 	case "collaborationDraft", // arguments are verified on the event side
 		"App.ExecuteUICommand", "App.invokeRawCommand", "App.submitCollaboration", // stable command admission
-		"App.sidebarProjectionToken", "App.navigatorToken", "App.versionFilesToken", "App.sidebarScene", "App.pageHeaderScene", "sidebarMode", "App.uiStateToken", "App.UIState", "App.navigationMenuToken", "App.foregroundPage", "App.navigationFocus", // read-only observation
+		"App.sidebarProjectionToken", "App.navigatorToken", "App.sidebarScene", "App.pageHeaderScene", "sidebarMode", "App.uiStateToken", "App.UIState", "App.navigationMenuToken", "App.foregroundPage", "App.navigationFocus", // read-only observation
 		"App.runTask", "App.taskRepo", "App.taskNamed", "App.taskWithExecutor", // workers are independent roots
 		"App.addPage", "App.activateLifecyclePage", "App.preparePageOpen", // workspace navigation admission
 		"App.typedTaskGuard", "App.undoBusinessTarget",

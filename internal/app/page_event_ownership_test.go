@@ -1,16 +1,16 @@
 package app
 
-import "xggit/internal/stdwidgets"
-
 import (
 	"testing"
-
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/versions"
 	"xggit/internal/filetreeui"
 	"xggit/internal/filetreeview"
 	"xggit/internal/markdownui"
+	"xggit/internal/stdwidgets"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestPageEventOwnershipAcrossNavigation(t *testing.T) {
@@ -36,8 +36,9 @@ func TestPageEventOwnershipAcrossNavigation(t *testing.T) {
 				"body":      func() string { return a.fileBodyScene(s, p) },
 				"header":    func() string { return a.pageHeaderScene(s) },
 				"sidebar":   func() string { return a.sidebarScene(s) },
-				"navigator": a.navigatorScene, "picker": a.filePickerScene,
+				"navigator": a.navigatorScene, "picker": func() string { return a.versions.Scene(a.versionsHost()) },
 			}
+			a.versions.State = versions.Restore(versions.Saved{Open: true})
 			original := map[string]string{}
 			for name, scene := range scenes {
 				original[name] = scene()

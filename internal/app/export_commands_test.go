@@ -11,17 +11,17 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"strings"
-	"sync"
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
+	"xggit/internal/feature/export"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 )
 
 func exportRequest(id string, args cmdexec.Args) UICommandRequest {
@@ -82,16 +82,12 @@ func TestFileExportArtifactFrozenBytesFactAndPostCommitCancel(t *testing.T) {
 	r = waitExport(t, a, q, r)
 	got, err := os.ReadFile(path)
 	facts := presentationFacts(r, "file.exported")
-	if err != nil || r.Status != "completed" || !bytes.Equal(got, data) || len(facts) != 1 || a.exportNotice != path || cancelCalls != 0 {
+	if err != nil || r.Status != "completed" || !bytes.Equal(got, data) || len(facts) != 1 || a.exports.State.Path() != path || cancelCalls != 0 {
 		t.Fatal("export failed or retargeted", r, err)
 	}
 	f := feature.ExportFact.In(facts[0].After)
 	if f.Destination != path || f.Bytes != int64(len(data)) || f.Key != fmt.Sprintf("%x", sha256.Sum256(data)) || f.Source.PageID != p.id || facts[0].After.Owner.PageID != "" {
 		t.Fatal("wrong effect", f)
-	}
-	e := a.commands.executions[r.RequestID]
-	if exportOf(e).produce != nil || exportOf(e).owner != nil || !exportOf(e).handoff.closed {
-		t.Fatal("terminal retained producer/owner")
 	}
 	feature.ExportFact.In(facts[0].After).Destination = "changed"
 	again, _ := a.UICommandResult(r.RequestID)
@@ -132,7 +128,7 @@ func TestFileExportCancellationBeforeWorkerAndBeforeInstall(t *testing.T) {
 			if mode == "app-close" {
 				a.closing = true
 				a.cancelUICommands()
-				a.exportJob.Stop()
+				a.exports.Slot().Stop()
 			} else {
 				c := a.ExecuteUICommand(a.pageCommandRequest("task.cancel", `{"job":"export"}`))
 				if c.Status != "completed" {
@@ -166,18 +162,20 @@ func TestFileExportDialogCancelProducerFailureAndRenameFailure(t *testing.T) {
 				a.exportSave = func(mygo.SaveDialogOptions) (string, error) { return path, nil }
 			}
 			if mode == "producer" {
-				v, err := a.resolveFileExport("artifact.export", cmdexec.Args{})
+				target := availabilityContext{App: a, owner: a.current(), page: a.current().current()}
+				h := target.exportHost()
+				v, err := export.Save(h, feature.Export{Name: "change.diff", Write: func(context.Context, io.Writer) error { return errors.New("producer failed") }})
 				if err != nil {
 					t.Fatal(err)
 				}
-				v.produce = func(context.Context) ([]byte, error) { return nil, errors.New("producer failed") }
-				r := cmdexec.Result{RequestID: "fixture", CommandID: "artifact.export"}
-				e, err := a.newFileExportExecution(r, v)
+				e, err := prepareFeatureIntent(h, v, commandInvocation{}).start(cmdexec.Result{RequestID: "fixture", CommandID: "artifact.export"})
 				if err != nil {
 					t.Fatal(err)
 				}
 				a.commands.active = e
-				a.applyFileExport(e)
+				if err := v.Apply(h, e); err != nil {
+					t.Fatal(err)
+				}
 				a.commands.active = nil
 				e.Kernel.FinishBody(nil)
 				fileSelectionApply(t, q)
@@ -222,7 +220,7 @@ func TestResultsExportAllUsesImmutableIndexAndAppliedQuery(t *testing.T) {
 	}
 	<-entered
 	e := a.commands.executions[r.RequestID]
-	if exportOf(e).binding != p.historyIndex.Binding() {
+	if e.Kernel.Binding != p.historyIndex.Binding() {
 		t.Fatal("index binding lost")
 	}
 	p.query.Text = "later query"
@@ -285,32 +283,11 @@ func TestResultsExportSelectedFrozenSearchAndRestoreDraft(t *testing.T) {
 		t.Fatal("export draft replayed")
 	}
 	for _, args := range []cmdexec.Args{{Mode: "selected", Format: "csv", ProjectionToken: "old"}, {Mode: "all", Format: "bad"}} {
-		if v, err := a.resolveFileExport("results.export", args); err == nil || v != nil {
+		if r := a.ExecuteUICommand(a.pageExportRequest("results.export", args)); r.Status != "rejected" {
 			t.Fatal("invalid export accepted")
 		}
 	}
 }
-func TestExportHandoffCancellationRaceAndPreparedBytes(t *testing.T) {
-	for i := 0; i < 30; i++ {
-		dir := t.TempDir()
-		p, err := prepareExport(context.Background(), filepath.Join(dir, "out"), func(_ context.Context, w io.Writer) error {
-			_, err := io.WriteString(w, strings.Repeat("binary\x00\xff", 100))
-			return err
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		h := &exportHandoff{}
-		var wg sync.WaitGroup
-		wg.Add(2)
-		go func() { defer wg.Done(); _ = h.put(p) }()
-		go func() { defer wg.Done(); h.discard() }()
-		wg.Wait()
-		h.discard()
-		assertNoExportTemps(t, filepath.Join(dir, "out"))
-	}
-}
-
 func TestExportButtonsAndMenusShareStableCommands(t *testing.T) {
 	a, p, q, path := artifactExportFixture(t)
 	tt := ui.NewTester(func(c *ui.Context) { a.artifactView(c, p) }, 800, 600)
@@ -349,5 +326,36 @@ func TestExportButtonsAndMenusShareStableCommands(t *testing.T) {
 	data, err := os.ReadFile(path)
 	if r.Status != "completed" || err != nil || !json.Valid(data) {
 		t.Fatal("menu output", r, err)
+	}
+}
+
+func TestExportSourceDescribesThePage(t *testing.T) {
+	a, p, _, _ := artifactExportFixture(t)
+	source := func() export.Source { return exportHost{featureHost{a}, a.current(), p}.Source() }
+	v := source()
+	if v.Restoring || v.Reading || !v.Window || v.Document == nil || v.Location != p.repo.Location() || v.Repository != p.repo.Path {
+		t.Fatalf("%+v", v)
+	}
+	p.fileJob.Busy = true
+	if source().Document != nil {
+		t.Fatal("offers a document that is being read")
+	}
+	p.fileJob.Busy = false
+	p.kind = "history"
+	if source().Document != nil {
+		t.Fatal("offers the text of another page as a document")
+	}
+	p.primaryJob.Busy = true
+	if !source().Reading {
+		t.Fatal("hides that the list is being read")
+	}
+	p.primaryJob.Busy = false
+	p.primary.begin(primaryTarget{saved: &savedPage{}, unverified: true}, p.primaryJob.Seq)
+	if !p.restoreUnfinished() || !source().Restoring {
+		t.Fatal("hides that the page is being restored")
+	}
+	a.uiPost = nil
+	if source().Window {
+		t.Fatal("claims a window")
 	}
 }

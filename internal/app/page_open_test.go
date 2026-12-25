@@ -219,11 +219,11 @@ func TestPageOpenCachedFileHandoffKeepsPickerAndJobs(t *testing.T) {
 	if input, ok := a.captureCollaborationInput(s, origin); !ok || !input.Composing {
 		t.Fatal("missing live source composition")
 	}
-	before := a.versionFilesFact()
+	before := versionWindow(a)
 	steered := false
 	s.workJob = cmdexec.Slot{Busy: true, Cancel: func() { steered = true }}
 	r := a.ExecuteUICommand(a.pageExportRequest("navigation.files.activate", cmdexec.Args{Path: "other.txt"}))
-	if r.Status != "rejected" || r.Error == nil || r.Error.Code != "input_in_progress" || len(r.Receipts) != 0 || steered || !s.workJob.Busy || s.current() != origin || s.pages.At(1) != cached || a.versionFilesFact() != before {
+	if r.Status != "rejected" || r.Error == nil || r.Error.Code != "input_in_progress" || len(r.Receipts) != 0 || steered || !s.workJob.Busy || s.current() != origin || s.pages.At(1) != cached || versionWindow(a) != before {
 		t.Fatal("blocked cached open altered the picker, roster or existing task", r.Status, r.Error, steered)
 	}
 }

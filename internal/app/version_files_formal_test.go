@@ -5,9 +5,11 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
+	"xggit/internal/feature/versions"
 	"xggit/internal/gitread"
 )
 
@@ -15,40 +17,33 @@ func TestVersionFilesFormalFactsTargetsAndDetachedData(t *testing.T) {
 	a, origin, wait := readingFixture(t)
 	r := readRun(t, a, wait, "navigation.files.open", cmdexec.Args{})
 	facts := presentationFacts(r, "version-files.changed")
-	if len(facts) != 1 || versionFilesFact.In(facts[0].After).Common != origin.repo.Identity() || !versionFilesFact.In(facts[0].After).Open {
+	if len(facts) != 1 || versions.WindowFact.In(facts[0].After).Common != origin.repo.Identity() || !versions.WindowFact.In(facts[0].After).Open {
 		t.Fatal(r)
-	}
-	aux := auxiliaryOf(a.commands.executions[r.RequestID])
-	if aux.versionFiles != nil || versionFilesFact.In(aux.before) != nil || versionFilesFact.In(aux.after) != nil {
-		t.Fatal("terminal retained picker plan")
 	}
 	r = readRun(t, a, wait, "navigation.files.load", cmdexec.Args{})
 	ready := presentationFacts(r, "version-files.loaded")
-	if len(ready) != 1 || !versionFilesFact.In(ready[0].After).Loaded || versionFilesFact.In(ready[0].After).Revision != origin.repo.Head || versionFilesFact.In(ready[0].After).Count != 4 || len(r.Tasks) != 1 || r.Tasks[0].Binding == nil || r.Target == nil || versionFilesFact.In(*r.Target) == nil {
+	if len(ready) != 1 || !versions.WindowFact.In(ready[0].After).Loaded || versions.WindowFact.In(ready[0].After).Revision != origin.repo.Head || versions.WindowFact.In(ready[0].After).Count != 4 || len(r.Tasks) != 1 || r.Tasks[0].Binding == nil || r.Target == nil || versions.WindowFact.In(*r.Target) == nil {
 		t.Fatal("missing actual fixed tree", r)
 	}
-	if lifecycleOf(a.commands.executions[r.RequestID]).versionFilesLoad != nil {
-		t.Fatal("terminal retained tree intent")
-	}
 	copy := ready[0].After.Clone()
-	versionFilesFact.In(copy).Selected = "mutated"
+	versions.WindowFact.In(copy).Selected = "mutated"
 	if copy.Equal(ready[0].After) {
 		t.Fatal("picker equality ignores actual selected path")
 	}
 	queried, _ := a.UICommandResult(r.RequestID)
-	if versionFilesFact.In(presentationFacts(queried, "version-files.loaded")[0].After).Selected == "mutated" {
+	if versions.WindowFact.In(presentationFacts(queried, "version-files.loaded")[0].After).Selected == "mutated" {
 		t.Fatal("picker receipt aliases")
 	}
 	state := a.UIState().VersionFiles
 	state.Candidates[0].Path = "mutated"
-	if a.versionFiles.Matches[0].Item.Path == "mutated" {
+	if a.versions.State.Paths()[0] == "mutated" {
 		t.Fatal("query leaks writable candidates")
 	}
 	r = readRun(t, a, wait, "navigation.files.activate", cmdexec.Args{Path: "other.txt"})
 	p := a.current().current()
 	opened := presentationFacts(r, "page.rebuilt")
 	closed := presentationFacts(r, "version-files.activated")
-	if p == origin || p.sourceRev != origin.repo.Head || p.query.Path != "other.txt" || a.versionFiles.Open || len(opened) != 1 || len(closed) != 1 || versionFilesFact.In(closed[0].After).Open || feature.LifecycleFact.In(opened[0].After).PageID != p.id || len(opened[0].After.ObjectIDs) != 1 || opened[0].After.ObjectIDs[0] != p.commit.OID {
+	if p == origin || p.sourceRev != origin.repo.Head || p.query.Path != "other.txt" || versionWindow(a).Open || len(opened) != 1 || len(closed) != 1 || versions.WindowFact.In(closed[0].After).Open || feature.LifecycleFact.In(opened[0].After).PageID != p.id || len(opened[0].After.ObjectIDs) != 1 || opened[0].After.ObjectIDs[0] != p.commit.OID {
 		t.Fatal("fixed navigation fact wrong", r)
 	}
 	if len(a.prefs.Recent[p.repo.Identity()]) == 0 || a.prefs.Recent[p.repo.Identity()][0].Target != p.commit.OID {
@@ -87,7 +82,7 @@ func TestVersionFilesFormalEmptyBlameAndRetainedSuccessfulRefreshCache(t *testin
 	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: origin.id})
 	readRun(t, a, wait, "navigation.files.open", cmdexec.Args{})
 	r := a.ExecuteUICommand(a.pageExportRequest("navigation.files.activate", cmdexec.Args{Path: "empty.txt", Kind: "blame"}))
-	if r.Status != "completed" || s.current() != p || len(r.Tasks) != 0 || a.versionFiles.Open || len(presentationFacts(r, "page.activated")) != 1 {
+	if r.Status != "completed" || s.current() != p || len(r.Tasks) != 0 || versionWindow(a).Open || len(presentationFacts(r, "page.activated")) != 1 {
 		t.Fatal("last successful empty snapshot not distinguished from first failure", r.Status)
 	}
 }
@@ -100,7 +95,7 @@ func TestVersionFilesFormalEffectsContinueWhenRecordingDisabled(t *testing.T) {
 	readRun(t, a, wait, "navigation.files.open", cmdexec.Args{})
 	readRun(t, a, wait, "navigation.files.load", cmdexec.Args{})
 	r := readRun(t, a, wait, "navigation.files.activate", cmdexec.Args{Path: "other.txt"})
-	if a.current().current() == origin || a.versionFiles.Open || len(presentationFacts(r, "page.rebuilt")) != 1 || len(presentationFacts(r, "version-files.activated")) != 1 || len(a.actions.Snapshot()) != 0 {
+	if a.current().current() == origin || versionWindow(a).Open || len(presentationFacts(r, "page.rebuilt")) != 1 || len(presentationFacts(r, "version-files.activated")) != 1 || len(a.actions.Snapshot()) != 0 {
 		t.Fatal("recording controlled actual fixed navigation", r.Status)
 	}
 }
@@ -129,14 +124,14 @@ func TestVersionFilesFormalFailedOrLoadingEmptyCacheRequiresPrimaryRead(t *testi
 			}
 			generation := cached.primaryJob.Seq
 			r := a.ExecuteUICommand(a.pageExportRequest("navigation.files.activate", cmdexec.Args{Path: "other.txt"}))
-			if r.Status != "accepted" || s.current() != origin || !a.versionFiles.Open {
+			if r.Status != "accepted" || s.current() != origin || !versionWindow(a).Open {
 				t.Fatal("empty cache counted as primary success", r.Status)
 			}
 			if mode == "loading" && cached.primaryJob.Seq != generation {
 				t.Fatal("joining the existing load restarted it")
 			}
 			r = wait(r)
-			if r.Status != "completed" || s.current() != cached || !primaryPageReady(cached) || len(cached.commits) == 0 || a.versionFiles.Open || s.pages.Len() != 2 {
+			if r.Status != "completed" || s.current() != cached || !primaryPageReady(cached) || len(cached.commits) == 0 || versionWindow(a).Open || s.pages.Len() != 2 {
 				t.Fatal("empty cache not read before reuse", r.Status)
 			}
 		})
@@ -197,28 +192,33 @@ func TestVersionFilesFormalReadUsesLatestFilterWithoutRetargetingFixedTree(t *te
 	if r.Status != "accepted" {
 		t.Fatal(r)
 	}
-	readEpoch := a.versionFiles.readEpoch
-	token := a.UIState().VersionFiles.Token
+	readEpoch := versionWindow(a).ReadEpoch
+	observed := a.UIState()
+	token := observed.VersionFiles.Token
+	at := slices.IndexFunc(observed.Jobs, func(j UIJobState) bool { return j.Name == "version-files" && j.Loading })
+	if at < 0 || observed.Jobs[at].Lifecycle == nil || observed.Jobs[at].Lifecycle.Operation != "navigation.files.load" || observed.Jobs[at].Lifecycle.Phase != "requested" {
+		t.Fatal("the running read does not say what it is", observed.Jobs)
+	}
 	themeRun(t, a, "navigation.files.filter", cmdexec.Args{Query: cmdexec.Text("other"), ProjectionToken: token})
-	themeRun(t, a, "navigation.files.configure", cmdexec.Args{Kind: "blame", ProjectionToken: a.versionFilesToken()})
-	if a.versionFiles.readEpoch != readEpoch {
+	themeRun(t, a, "navigation.files.configure", cmdexec.Args{Kind: "blame", ProjectionToken: a.versions.Token(a.versionsHost())})
+	if versionWindow(a).ReadEpoch != readEpoch {
 		t.Fatal("reading preference replaced immutable Git request")
 	}
 	fileSelectionApply(t, q)
 	r, _ = a.UICommandResult(r.RequestID)
-	if r.Status != "completed" || !a.versionFiles.Loaded || a.versionFiles.Selected != "other.txt" || a.versionFiles.Kind != "blame" || a.versionFiles.Query != "other" || len(presentationFacts(r, "version-files.loaded")) != 1 {
+	if r.Status != "completed" || !versionWindow(a).Loaded || versionWindow(a).Selected != "other.txt" || versionWindow(a).Kind != "blame" || versionWindow(a).Query != "other" || len(presentationFacts(r, "version-files.loaded")) != 1 {
 		t.Fatal(r, a.UIState().VersionFiles)
 	}
-	before := a.versionFilesFact()
+	before := versionWindow(a)
 	stale := a.ExecuteUICommand(a.pageExportRequest("navigation.files.select", cmdexec.Args{Path: "other.txt", ProjectionToken: token}))
-	if stale.Status != "rejected" || len(stale.Receipts) != 0 || a.versionFilesFact() != before {
+	if stale.Status != "rejected" || len(stale.Receipts) != 0 || versionWindow(a) != before {
 		t.Fatal("stale chooser request accepted", stale)
 	}
-	token = a.versionFilesToken()
+	token = a.versions.Token(a.versionsHost())
 	themeRun(t, a, "navigation.files.close", cmdexec.Args{})
 	themeRun(t, a, "navigation.files.open", cmdexec.Args{})
 	stale = a.ExecuteUICommand(a.pageExportRequest("navigation.files.filter", cmdexec.Args{Query: cmdexec.Text(""), ProjectionToken: token}))
-	if stale.Status != "rejected" || a.versionFiles.Query != "other" {
+	if stale.Status != "rejected" || versionWindow(a).Query != "other" {
 		t.Fatal("chooser reopen ABA accepted", stale)
 	}
 }
@@ -228,15 +228,15 @@ func TestVersionFilesFormalRepositoryCloseOwnsInvalidationAndPaintIsReadOnly(t *
 	readRun(t, a, wait, "navigation.files.open", cmdexec.Args{})
 	readRun(t, a, wait, "navigation.files.load", cmdexec.Args{})
 	r := a.ExecuteUICommand(a.pageCommandRequest("repo.close", "{}"))
-	if r.Status != "completed" || a.versionFiles.Open || a.versionFiles.owner != nil || a.versionFiles.CandidateCount() != 0 {
+	if r.Status != "completed" || versionWindow(a).Open || versionWindow(a).Loaded || versionWindow(a).Count != 0 {
 		t.Fatal("repository close left picker ownership", r)
 	}
 	if len(presentationFacts(r, "version-files.context.invalidated")) != 1 {
 		t.Fatal("invalidation not on repository execution", r)
 	}
-	before := a.versionFilesFact()
+	before := versionWindow(a)
 	state := a.UIState()
-	if after := a.UIState(); !reflect.DeepEqual(state.VersionFiles, after.VersionFiles) || a.versionFilesFact() != before {
+	if after := a.UIState(); !reflect.DeepEqual(state.VersionFiles, after.VersionFiles) || versionWindow(a) != before {
 		t.Fatal("query changed picker business state")
 	}
 }
@@ -255,7 +255,7 @@ func TestVersionFilesFormalLateFixedReadKeepsPickerKindAndOrigin(t *testing.T) {
 	themeRun(t, a, "navigation.files.filter", cmdexec.Args{Query: cmdexec.Text("README")})
 	fileSelectionApply(t, q)
 	r, _ = a.UICommandResult(r.RequestID)
-	if r.Status != "canceled" || a.current().current() != origin || !a.versionFiles.Open || a.versionFiles.Kind != "history" || len(presentationFacts(r, "page.rebuilt")) != 0 || len(presentationFacts(r, "version-files.activated")) != 0 {
+	if r.Status != "canceled" || a.current().current() != origin || !versionWindow(a).Open || versionWindow(a).Kind != "history" || len(presentationFacts(r, "page.rebuilt")) != 0 || len(presentationFacts(r, "version-files.activated")) != 0 {
 		t.Fatal("late navigation replaced new picker intent", r)
 	}
 }
@@ -283,17 +283,17 @@ func TestVersionFilesFormalCachedSnapshotRestoresBeforeActivation(t *testing.T) 
 			readRun(t, a, wait, "navigation.files.open", cmdexec.Args{})
 			q := fileSelectionQueue(a)
 			r := a.ExecuteUICommand(a.pageExportRequest("navigation.files.activate", cmdexec.Args{Path: "other.txt"}))
-			if r.Status != "accepted" || s.current() != origin || !a.versionFiles.Open {
+			if r.Status != "accepted" || s.current() != origin || !versionWindow(a).Open {
 				t.Fatal("placeholder counted as navigation success", r.Status)
 			}
 			if kind == "history" {
 				fileSelectionApply(t, q)
-				if s.current() != origin || !a.versionFiles.Open || len(placeholder.commits) != 0 {
+				if s.current() != origin || !versionWindow(a).Open || len(placeholder.commits) != 0 {
 					t.Fatal("identity-only restore was mistaken for primary content")
 				}
 			}
 			r = waitExport(t, a, q, r)
-			if r.Status != "completed" || s.current() != placeholder || a.versionFiles.Open || s.pages.Len() != 2 || placeholder.parkedReading() != nil || placeholder.restoring() || placeholder.listTarget() != nil || placeholder.draft.Text() != "unsubmitted snapshot input" {
+			if r.Status != "completed" || s.current() != placeholder || versionWindow(a).Open || s.pages.Len() != 2 || placeholder.parkedReading() != nil || placeholder.restoring() || placeholder.listTarget() != nil || placeholder.draft.Text() != "unsubmitted snapshot input" {
 				t.Fatal("cached snapshot not restored before activation", r.Status, s.current() == placeholder, s.pages.Len(), placeholder.parkedReading() != nil, placeholder.restoring(), placeholder.listTarget() != nil, placeholder.draft.Text())
 			}
 			if kind == "history" && len(placeholder.commits) == 0 || kind == "blame" && len(placeholder.blame.Lines()) == 0 {

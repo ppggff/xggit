@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"fmt"
-	"io"
 	"reflect"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -71,6 +70,7 @@ type featureRule struct {
 	id          feature.AvailabilityID
 	unavailable func(availabilityContext, commandDefinition) string
 	windowless  bool
+	first       bool
 }
 
 type featureCommand struct {
@@ -94,7 +94,7 @@ func bindFeature[H feature.Host](f feature.Feature[H], host func(availabilityCon
 		}
 		out.rules = append(out.rules, featureRule{rule.ID, func(a availabilityContext, d commandDefinition) string {
 			return rule.Unavailable(host(a), feature.Question{Command: d.ID, Arguments: a.args.DomainRaw})
-		}, rule.Windowless})
+		}, rule.Windowless, rule.First})
 	}
 	for _, c := range f.Commands {
 		d := c.Definition()
@@ -112,7 +112,7 @@ func bindFeature[H feature.Host](f feature.Feature[H], host func(availabilityCon
 			if a.closing {
 				return nil, fmt.Errorf("应用正在关闭")
 			}
-			target, err := a.commandTarget(d.Needs != feature.NeedsNothing, args)
+			target, err := a.commandTarget(d.Needs != feature.NeedsNothing && !d.FrontOnly, args)
 			if err != nil {
 				return nil, err
 			}
@@ -121,8 +121,8 @@ func bindFeature[H feature.Host](f feature.Feature[H], host func(availabilityCon
 			if err != nil {
 				return nil, err
 			}
-			invocation := commandInvocation{applicationControl: d.ApplicationControl, dismissNavigator: d.KeepsPalette}
-			if d.Needs != feature.NeedsNothing {
+			invocation := commandInvocation{applicationControl: d.ApplicationControl || d.FrontOnly, dismissNavigator: d.KeepsPalette}
+			if d.Needs != feature.NeedsNothing && !d.FrontOnly {
 				invocation.owner = target.owner
 			}
 			switch {
@@ -130,11 +130,11 @@ func bindFeature[H feature.Host](f feature.Feature[H], host func(availabilityCon
 				return prepareTypedCommand(a, featureCopy(*v.Copy), (*App).newClipboardExecution, (*App).applyClipboard, invocation)
 			case v.Export != nil:
 				invocation.dismissNavigator = true
-				export, err := a.featureExport(*v.Export)
+				h, saving, err := target.saving(*v.Export)
 				if err != nil {
 					return nil, err
 				}
-				return prepareTypedCommand(a, export, (*App).newFileExportExecution, (*App).applyFileExport, invocation)
+				return prepareFeatureIntent(h, saving, invocation), nil
 			case v.Intent != nil:
 				return prepareFeatureIntent(h, v.Intent, invocation), nil
 			}
@@ -147,15 +147,6 @@ func bindFeature[H feature.Host](f feature.Feature[H], host func(availabilityCon
 func featureCopy(c feature.Copy) *clipboardIntent {
 	c.Summary.Bytes, c.Summary.Key = len(c.Text), clipboardKey(c.Text)
 	return &clipboardIntent{text: c.Text, target: cmdkernel.Target{Facts: cmdkernel.Facts{feature.ClipboardFact.Of(&c.Summary)}}}
-}
-
-func (a *App) featureExport(x feature.Export) (*fileExportIntent, error) {
-	if err := unusedPath(x.Destination); err != nil {
-		return nil, err
-	}
-	return &fileExportIntent{generation: a.exportJob.Seq + 1, name: x.Name, destination: x.Destination, handoff: &exportHandoff{}, target: cmdkernel.Target{Facts: cmdkernel.Facts{feature.ExportFact.Of(&x.Summary)}}, stream: func(ctx context.Context, out io.Writer) error {
-		return x.Write(ctx, contextExportWriter{ctx, out})
-	}}, nil
 }
 
 func prepareFeatureIntent[H feature.Host](h H, intent feature.Intent[H], invocation commandInvocation) *preparedCommand {

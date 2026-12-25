@@ -1,12 +1,13 @@
 // Package navigationview describes detached sidebar and quick-navigation UI.
 package navigationview
 
-import "xggit/internal/stdwidgets"
-
 import (
-	"github.com/egoist/mygo/ui"
 	"maps"
+	"math"
 	"slices"
+	"xggit/internal/stdwidgets"
+
+	"github.com/egoist/mygo/ui"
 )
 
 type ActionKind uint8
@@ -71,6 +72,13 @@ type Reading struct {
 	Position stdwidgets.ListPosition
 	Version  uint64
 }
+
+// Valid reports whether r is a place in the list of that version.
+func (r Reading) Valid(version uint64) bool {
+	p := r.Position
+	return r.Version == version && p.Row >= 0 && p.Offset >= 0 && !math.IsNaN(p.Offset) && !math.IsInf(p.Offset, 0)
+}
+
 type Sidebar struct {
 	FoldersFirst                                                                    bool
 	Font                                                                            string

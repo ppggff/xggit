@@ -70,7 +70,7 @@ func TestVersionFilesRealSSH(t *testing.T) {
 		readRun(t, a, wait, "navigation.files.open", cmdexec.Args{})
 		readRun(t, a, wait, "navigation.files.load", cmdexec.Args{})
 		readRun(t, a, wait, "navigation.files.filter", cmdexec.Args{Query: cmdexec.Text("README")})
-		if a.versionFiles.Revision != r.Head || a.versionFiles.CandidateCount() == 0 {
+		if versionWindow(a).Revision != r.Head || versionWindow(a).Count == 0 {
 			t.Fatal("wrong SSH snapshot")
 		}
 		readRun(t, a, wait, "navigation.files.activate", cmdexec.Args{Path: "README.md", Kind: kind})
@@ -78,7 +78,7 @@ func TestVersionFilesRealSSH(t *testing.T) {
 		if navPageLocator(page) != r.Head || page.query.Path != "README.md" || kind == "history" && len(page.commits) == 0 || kind == "blame" && len(page.blame.Lines()) == 0 {
 			t.Fatal("wrong SSH open")
 		}
-		t.Log(kind, r.Head, a.versionFiles.CandidateCount())
+		t.Log(kind, r.Head, versionWindow(a).Count)
 		closePageForTest(t, a, s)
 	}
 	latest, err := gitread.Open(ctx, r.Location())
@@ -174,23 +174,23 @@ func TestVersionFilesRealSSHCancelAndLateActivation(t *testing.T) {
 	loadPIDs := ready()
 	readRun(t, a, wait, "navigation.files.cancel", cmdexec.Args{})
 	canceled := wait(pending)
-	if canceled.Status != "canceled" || a.versionFiles.Loaded || len(presentationFacts(canceled, "version-files.loaded")) != 0 || s.current() != p {
+	if canceled.Status != "canceled" || versionWindow(a).Loaded || len(presentationFacts(canceled, "version-files.loaded")) != 0 || s.current() != p {
 		t.Fatal("canceled SSH tree published a snapshot", canceled.Status)
 	}
 	mode("normal")
 	readRun(t, a, wait, "navigation.files.load", cmdexec.Args{})
-	oid, snapshot := a.versionFiles.Revision, a.versionFiles.Snapshot
+	oid, snapshot := versionWindow(a).Revision, versionWindow(a).Snapshot
 	mode("slow")
 	pending = a.ExecuteUICommand(a.pageExportRequest("navigation.files.activate", cmdexec.Args{Path: "README.md"}))
 	activationPIDs := ready()
 	readRun(t, a, wait, "navigation.files.filter", cmdexec.Args{Query: cmdexec.Text("README")})
 	canceled = wait(pending)
-	if canceled.Status != "canceled" || !a.versionFiles.Open || !a.versionFiles.Loaded || a.versionFiles.Snapshot != snapshot || s.current() != p || p.commit.OID != commit || p.currentPath != path || len(presentationFacts(canceled, "page.rebuilt")) != 0 || len(presentationFacts(canceled, "version-files.activated")) != 0 {
+	if canceled.Status != "canceled" || !versionWindow(a).Open || !versionWindow(a).Loaded || versionWindow(a).Snapshot != snapshot || s.current() != p || p.commit.OID != commit || p.currentPath != path || len(presentationFacts(canceled, "page.rebuilt")) != 0 || len(presentationFacts(canceled, "version-files.activated")) != 0 {
 		t.Fatal("late SSH activation changed the current reading", canceled.Status)
 	}
 	mode("normal")
 	r := readRun(t, a, wait, "navigation.files.activate", cmdexec.Args{Path: "README.md"})
-	if s.current() == p || s.current().sourceRev != oid || s.current().query.Path != "README.md" || len(s.current().commits) == 0 || a.versionFiles.Open || len(presentationFacts(r, "page.rebuilt")) != 1 || len(presentationFacts(r, "version-files.activated")) != 1 {
+	if s.current() == p || s.current().sourceRev != oid || s.current().query.Path != "README.md" || len(s.current().commits) == 0 || versionWindow(a).Open || len(presentationFacts(r, "page.rebuilt")) != 1 || len(presentationFacts(r, "version-files.activated")) != 1 {
 		t.Fatal("explicit SSH retry lacks actual fixed-page success")
 	}
 	for _, pid := range append(loadPIDs, activationPIDs...) {

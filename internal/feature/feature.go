@@ -31,9 +31,13 @@ type Feature[H Host] struct {
 
 // Definition is how a command is listed, admitted and described.
 type Definition struct {
-	ID, Title, Action  string
-	Parameters         []Parameter
-	Needs              Needs
+	ID, Title, Action string
+	Parameters        []Parameter
+	Needs             Needs
+	// FrontOnly keeps a command that needs a repository to the one in front: it
+	// checks its own repository argument, which chooses no other. It changes only
+	// a window over that repository, so history lists it under none.
+	FrontOnly          bool
 	Admission          Admission
 	Availability       AvailabilityID
 	State              StateID
@@ -67,6 +71,9 @@ type Rule[H Host] struct {
 	// The application then does not ask for a window; the rule says when one is
 	// needed.
 	Windowless bool
+	// First is for commands of a panel: that it is not open says more than that
+	// no repository is. The host may then have no repository.
+	First bool
 }
 
 // Question asks about one command. Arguments is the JSON object entered so far,

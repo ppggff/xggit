@@ -58,7 +58,7 @@ func (a *App) historyFrameTokenForMenu(s *session, p *page, menuToken string) st
 	if p.historyFind.Enabled && !p.hasComparisonTable() {
 		locate = p.historyLocate()
 	}
-	return cmdkernel.Key([]any{a.historyScene(s, p), menuToken, historyProjectionToken(p), historySelectionToken(p), captureInputs(p), p.failedQuery, p.primaryJob.Seq, p.historyFilter().editable, p.draft.Term(), p.termSelection.token(), locate.status, locate.failure, p.historyFindRevision, locate.generation, p.primaryJob.Busy, p.primaryJob.Err, a.exportJob.Seq, a.exportJob.Busy, a.prefs.HashLength, a.prefs.GraphLaneSpacing, a.prefs.Searches[recordKey(p.repo)], p.searchRecords, p.onlyFile, p.follow, p.historyReadingVersion, p.historyGraphReadingVersion, p.historyConditionReadingVersion, a.tabLayouts[p.kind].revision, p.Comparison, p.comparisonOnly, p.comparisonHistoryObservation()})
+	return cmdkernel.Key([]any{a.historyScene(s, p), menuToken, historyProjectionToken(p), historySelectionToken(p), captureInputs(p), p.failedQuery, p.primaryJob.Seq, p.historyFilter().editable, p.draft.Term(), p.termSelection.token(), locate.status, locate.failure, p.historyFindRevision, locate.generation, p.primaryJob.Busy, p.primaryJob.Err, a.exports.Slot().Seq, a.exports.Slot().Busy, a.prefs.HashLength, a.prefs.GraphLaneSpacing, a.prefs.Searches[recordKey(p.repo)], p.searchRecords, p.onlyFile, p.follow, p.historyReadingVersion, p.historyGraphReadingVersion, p.historyConditionReadingVersion, a.tabLayouts[p.kind].revision, p.Comparison, p.comparisonOnly, p.comparisonHistoryObservation()})
 }
 func historyMenuValues(items []navigationview.MenuItem) []historyview.MenuItem {
 	out := make([]historyview.MenuItem, len(items))
@@ -125,7 +125,7 @@ func (a *App) historyResultMenu(f *historyFrame) []historyview.MenuItem {
 			if mode == "selected" {
 				disabled = selected
 			}
-			items = append(items, f.item(f.tr(label), "results.export", cmdexec.Args{Mode: mode, Format: format}, disabled || busy || a.exportJob.Busy, false))
+			items = append(items, f.item(f.tr(label), "results.export", cmdexec.Args{Mode: mode, Format: format}, disabled || busy || a.exports.Slot().Busy, false))
 		}
 	}
 	return items

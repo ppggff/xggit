@@ -1,32 +1,33 @@
 package app
 
-import "xggit/internal/stdwidgets"
-
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/egoist/mygo/ui"
 	"os"
 	"path/filepath"
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/navigationui"
 	"xggit/internal/navigationview"
+	"xggit/internal/stdwidgets"
+	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
-func projectedFilePicker(a *App) filePickerFrame {
-	var frame filePickerFrame
-	_ = ui.NewTester(func(c *ui.Context) { frame = a.filePickerProjection(c) }, 900, 650)
+func projectedFilePicker(a *App) navigationview.Snapshot {
+	var frame navigationview.Snapshot
+	_ = ui.NewTester(func(c *ui.Context) { frame = a.versionsFrame(c) }, 900, 650)
 	return frame
 }
 func TestFilePickerRejectsOldReportsAndNativeOpenAcrossTargetReplacement(t *testing.T) {
-	for _, change := range []string{"same-id-page", "epoch", "config", "snapshot", "reopen"} {
+	for _, change := range []string{"same-id-page", "epoch", "config", "reload", "reopen"} {
 		t.Run(change, func(t *testing.T) {
 			a, p, wait := readingFixture(t)
 			readRun(t, a, wait, "navigation.files.open", cmdexec.Args{})
 			readRun(t, a, wait, "navigation.files.load", cmdexec.Args{})
 			frame := projectedFilePicker(a)
-			tt := ui.NewTester(a.versionFilesView, 900, 650)
+			tt := ui.NewTester(a.versionsView, 900, 650)
 			bounds, ok := tt.Find("打开")
 			if !ok {
 				t.Fatal("open missing")
@@ -41,19 +42,18 @@ func TestFilePickerRejectsOldReportsAndNativeOpenAcrossTargetReplacement(t *test
 				a.current().commandEpoch++
 			case "config":
 				a.prefs.GitExecutable = "/new-config-must-not-run"
-			case "snapshot":
-				a.versionFiles.Snapshot += "-replacement"
-				a.versionFiles.epoch++
+			case "reload":
+				readRun(t, a, wait, "navigation.files.load", cmdexec.Args{})
 			case "reopen":
 				auxiliaryRun(t, a, "navigation.files.close", cmdexec.Args{})
 				auxiliaryRun(t, a, "navigation.files.open", cmdexec.Args{})
 			}
-			roots, pages, selected := len(a.commands.order), a.current().pages.Len(), a.versionFiles.Selected
+			roots, pages, selected := len(a.commands.order), a.current().pages.Len(), versionWindow(a).Selected
 			tt.Release(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
 			settleKeyboard(tt)
-			report := navigationui.Report{Scene: frame.scene, Reading: frame.model.Values().FilePicker.Reading, Actions: []navigationui.Action{{Kind: navigationview.Activate, Scene: frame.scene, Token: frame.token, Source: "button"}}}
-			err := a.consumeFilePickerReport(frame, report)
-			if err == nil || len(a.commands.order) != roots || a.current().pages.Len() != pages || a.versionFiles.Selected != selected {
+			report := navigationui.Report{Scene: frame.Values().FilePicker.Scene, Reading: frame.Values().FilePicker.Reading, Actions: []navigationui.Action{{Kind: navigationview.Activate, Scene: frame.Values().FilePicker.Scene, Token: frame.Values().FilePicker.Token, Source: "button"}}}
+			err := a.consumeVersions(frame, report)
+			if err == nil || len(a.commands.order) != roots || a.current().pages.Len() != pages || versionWindow(a).Selected != selected {
 				t.Fatal("old picker event adopted replacement target", err)
 			}
 		})
@@ -63,18 +63,18 @@ func TestFilePickerUnloadedRestoreRetainsPendingViewportWithoutReplay(t *testing
 	a, _, wait := readingFixture(t)
 	readRun(t, a, wait, "navigation.files.open", cmdexec.Args{})
 	readRun(t, a, wait, "navigation.files.load", cmdexec.Args{})
-	saved := a.snapshotVersionFiles()
+	saved := a.versions.Save(a.versionsHost())
 	saved.Position = stdwidgets.ListPosition{Row: 49, Offset: 12}
-	a.restoreVersionFiles(saved)
+	a.restoreVersions(saved)
 	roots, generation := len(a.commands.order), a.current().versionFilesJob.Seq
-	tt := ui.NewTester(a.versionFilesView, 900, 650)
+	tt := ui.NewTester(a.versionsView, 900, 650)
 	tt.Frame()
 	tt.Frame()
-	if got := a.snapshotVersionFiles(); got.Position != saved.Position || got.Selected != saved.Selected || a.versionFiles.focusQuery || a.versionFiles.focusRevision || a.current().versionFilesJob.Seq != generation || len(a.commands.order) != roots {
+	if got := a.versions.Save(a.versionsHost()); got.Position != saved.Position || got.Selected != saved.Selected || a.versions.State.SeeksQuery() || projectedFilePicker(a).Values().FilePicker.FocusRevision || a.current().versionFilesJob.Seq != generation || len(a.commands.order) != roots {
 		t.Fatal("empty restored list overwrote pending position or replayed input", got.Position)
 	}
 	readRun(t, a, wait, "navigation.files.load", cmdexec.Args{})
-	if a.versionFiles.position != saved.Position || a.versionFiles.restoreList {
+	if a.versions.State.Save().Position != saved.Position || versionWindow(a).Restoring {
 		t.Fatal("exact restored tree/path did not install saved position")
 	}
 }
@@ -82,22 +82,22 @@ func TestFilePickerSameReportDraftPrefixLoadsActualRevisionAndEmptyDraft(t *test
 	a, _, wait := readingFixture(t)
 	readRun(t, a, wait, "navigation.files.open", cmdexec.Args{})
 	frame := projectedFilePicker(a)
-	report := navigationui.Report{Scene: frame.scene, Reading: frame.model.Values().FilePicker.Reading, Actions: []navigationui.Action{
-		{Kind: navigationview.Input, Name: "revision", Value: "HEAD~1", Scene: frame.scene, Token: frame.token, Source: "button"},
-		{Kind: navigationview.Load, Scene: frame.scene, Token: frame.token, Source: "button"},
+	report := navigationui.Report{Scene: frame.Values().FilePicker.Scene, Reading: frame.Values().FilePicker.Reading, Actions: []navigationui.Action{
+		{Kind: navigationview.Input, Name: "revision", Value: "HEAD~1", Scene: frame.Values().FilePicker.Scene, Token: frame.Values().FilePicker.Token, Source: "button"},
+		{Kind: navigationview.Load, Scene: frame.Values().FilePicker.Scene, Token: frame.Values().FilePicker.Token, Source: "button"},
 	}}
 	roots := len(a.commands.order)
-	if err := a.consumeFilePickerReport(frame, report); err != nil {
+	if err := a.consumeVersions(frame, report); err != nil {
 		t.Fatal(err)
 	}
 	pending := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
 	done := wait(pending)
-	if done.Status != "completed" || len(a.commands.order) != roots+2 || a.versionFiles.RevisionDraft != "HEAD~1" || !a.versionFiles.Loaded {
+	if done.Status != "completed" || len(a.commands.order) != roots+2 || versionWindow(a).RevisionDraft != "HEAD~1" || !versionWindow(a).Loaded {
 		t.Fatal("draft prefix failed actual fixed tree load", done.Status)
 	}
 	frame = projectedFilePicker(a)
-	report = navigationui.Report{Scene: frame.scene, Reading: frame.model.Values().FilePicker.Reading, Actions: []navigationui.Action{{Kind: navigationview.Input, Name: "revision", Value: "", Scene: frame.scene, Token: frame.token, Source: "button"}}}
-	if err := a.consumeFilePickerReport(frame, report); err != nil || a.versionFiles.RevisionDraft != "" {
+	report = navigationui.Report{Scene: frame.Values().FilePicker.Scene, Reading: frame.Values().FilePicker.Reading, Actions: []navigationui.Action{{Kind: navigationview.Input, Name: "revision", Value: "", Scene: frame.Values().FilePicker.Scene, Token: frame.Values().FilePicker.Token, Source: "button"}}}
+	if err := a.consumeVersions(frame, report); err != nil || versionWindow(a).RevisionDraft != "" {
 		t.Fatal("empty draft omitted from command arguments", err)
 	}
 }
@@ -108,15 +108,15 @@ func TestFilePickerSameReportEmptyMatchQueryPrefixCanActivateNewMatch(t *testing
 	readRun(t, a, wait, "navigation.files.load", cmdexec.Args{})
 	auxiliaryRun(t, a, "navigation.files.filter", cmdexec.Args{Query: cmdexec.Text("no-such-path")})
 	frame := projectedFilePicker(a)
-	if frame.model.Values().FilePicker.Selected >= 0 {
+	if frame.Values().FilePicker.Selected >= 0 {
 		t.Fatal("fixture not empty")
 	}
-	report := navigationui.Report{Scene: frame.scene, Reading: frame.model.Values().FilePicker.Reading, Actions: []navigationui.Action{{Kind: navigationview.Input, Name: "query", Value: "other", Scene: frame.scene, Token: frame.token, Source: "button"}, {Kind: navigationview.Activate, Scene: frame.scene, Token: frame.token, Source: "shortcut"}}}
-	if err := a.consumeFilePickerReport(frame, report); err != nil {
+	report := navigationui.Report{Scene: frame.Values().FilePicker.Scene, Reading: frame.Values().FilePicker.Reading, Actions: []navigationui.Action{{Kind: navigationview.Input, Name: "query", Value: "other", Scene: frame.Values().FilePicker.Scene, Token: frame.Values().FilePicker.Token, Source: "button"}, {Kind: navigationview.Activate, Scene: frame.Values().FilePicker.Scene, Token: frame.Values().FilePicker.Token, Source: "shortcut"}}}
+	if err := a.consumeVersions(frame, report); err != nil {
 		t.Fatal(err)
 	}
 	done := wait(mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]))
-	if done.CommandID != "navigation.files.activate" || done.Status != "completed" || a.current().current().query.Path != "other.txt" || a.versionFiles.Open {
+	if done.CommandID != "navigation.files.activate" || done.Status != "completed" || a.current().current().query.Path != "other.txt" || versionWindow(a).Open {
 		t.Fatal("query prefix lost actual new match activation", done.Status)
 	}
 }
@@ -134,9 +134,9 @@ func TestFilePickerSaveFailureRetainsAcceptedUIAndOldDurableSnapshot(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	tt := ui.NewTester(a.versionFilesView, 900, 650)
+	tt := ui.NewTester(a.versionsView, 900, 650)
 	tt.Type("other")
-	if a.versionFiles.Query != "other" || a.versionFiles.Selected != "other.txt" {
+	if versionWindow(a).Query != "other" || versionWindow(a).Selected != "other.txt" {
 		t.Fatal("actual UI draft not accepted")
 	}
 	if err = os.Chmod(workspacePath(), 0500); err != nil {
@@ -147,7 +147,7 @@ func TestFilePickerSaveFailureRetainsAcceptedUIAndOldDurableSnapshot(t *testing.
 		t.Fatal("real workspace save unexpectedly succeeded")
 	}
 	after, err := os.ReadFile(path)
-	if err != nil || !bytes.Equal(before, after) || a.versionFiles.Query != "other" {
+	if err != nil || !bytes.Equal(before, after) || versionWindow(a).Query != "other" {
 		t.Fatal("save failure lost accepted state or prior snapshot", err)
 	}
 	if err = os.Chmod(workspacePath(), 0700); err != nil {
@@ -165,8 +165,132 @@ func TestFilePickerSaveFailureRetainsAcceptedUIAndOldDurableSnapshot(t *testing.
 		t.Fatal(err)
 	}
 	roots := len(a.commands.order)
-	a.restoreVersionFiles(saved.Panels.VersionFiles)
-	if a.versionFiles.Query != "other" || a.versionFiles.Selected != "other.txt" || a.versionFiles.Loaded || a.current().versionFilesJob.Busy || len(a.commands.order) != roots {
+	a.restoreVersions(saved.Panels.VersionFiles)
+	if versionWindow(a).Query != "other" || versionWindow(a).Selected != "other.txt" || versionWindow(a).Loaded || a.current().versionFilesJob.Busy || len(a.commands.order) != roots {
 		t.Fatal("durable retry/restart snapshot replayed execution or lost accepted state")
+	}
+}
+
+func TestFilePickerKeepsWhereItsReaderIs(t *testing.T) {
+	a, _, wait := readingFixture(t)
+	readRun(t, a, wait, "navigation.files.open", cmdexec.Args{})
+	readRun(t, a, wait, "navigation.files.load", cmdexec.Args{})
+	frame := projectedFilePicker(a)
+	picker := frame.Values().FilePicker
+	reading := picker.Reading
+	reading.Position = stdwidgets.ListPosition{Row: 1, Offset: 3}
+	if err := a.consumeVersions(frame, navigationui.Report{Scene: picker.Scene, Reading: reading}); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.versions.State.Save().Position; got != reading.Position {
+		t.Fatal("lost the position of the report", got)
+	}
+}
+
+func TestFilePickerStopsAtWhatIsNotThere(t *testing.T) {
+	a, _, wait := readingFixture(t)
+	readRun(t, a, wait, "navigation.files.open", cmdexec.Args{})
+	frame := projectedFilePicker(a)
+	picker := frame.Values().FilePicker
+	next := navigationui.Action{Kind: navigationview.Close, Scene: picker.Scene, Token: picker.Token, Source: "button"}
+	open, load := next, next
+	open.Kind, load.Kind = navigationview.Activate, navigationview.Load
+	roots := len(a.commands.order)
+	// Nothing is selected, so there is nothing to open, and what follows is not
+	// taken either.
+	report := navigationui.Report{Scene: picker.Scene, Reading: picker.Reading, Actions: []navigationui.Action{open, next}}
+	if err := a.consumeVersions(frame, report); err != nil || len(a.commands.order) != roots || !a.versions.State.Open() {
+		t.Fatal(err, len(a.commands.order)-roots)
+	}
+	// Loading takes the window to itself.
+	report.Actions = []navigationui.Action{load, next}
+	if err := a.consumeVersions(frame, report); err != nil || len(a.commands.order) != roots+1 || !a.versions.State.Open() {
+		t.Fatal(err, len(a.commands.order)-roots)
+	}
+	wait(mustUICommandResult(t, a, a.commands.order[roots]))
+}
+
+func TestFilePickerIsReleasedWhenItIsNoLongerDrawn(t *testing.T) {
+	a, _, wait := readingFixture(t)
+	readRun(t, a, wait, "navigation.files.open", cmdexec.Args{})
+	readRun(t, a, wait, "navigation.files.load", cmdexec.Args{})
+	tt := ui.NewTester(a.versionsView, 900, 650)
+	tt.Frame()
+	scene := a.versions.Scene(a.versionsHost())
+	if _, ok := a.navigationUI.FilePickerReading(scene); !ok || a.navigationFilePickerScene != scene {
+		t.Fatal("the drawn window is not known")
+	}
+	a.releaseVersions()
+	if _, ok := a.navigationUI.FilePickerReading(scene); !ok || a.navigationFilePickerScene != scene {
+		t.Fatal("released a window that is drawn")
+	}
+	auxiliaryRun(t, a, "navigation.files.close", cmdexec.Args{})
+	a.releaseVersions()
+	if _, ok := a.navigationUI.FilePickerReading(scene); ok || a.navigationFilePickerScene != "" {
+		t.Fatal("keeps a window that is gone")
+	}
+}
+
+func TestFilePickerTakesThePlaceOfTheOtherPanels(t *testing.T) {
+	a, _, wait := readingFixture(t)
+	for _, panel := range []UICommandRequest{commandRequest("navigation.open", `{}`), commandRequest("commands.open", `{"target":"layout.panel"}`)} {
+		if r := a.ExecuteUICommand(panel); r.Error != nil {
+			t.Fatal(panel.ID, r.Error)
+		}
+		if !a.palette && !a.commands.panel.open {
+			t.Fatal(panel.ID, "opened nothing")
+		}
+		readRun(t, a, wait, "navigation.files.open", cmdexec.Args{})
+		if a.palette || a.commands.panel.open {
+			t.Fatal(panel.ID, "stays over the files")
+		}
+	}
+}
+
+func TestVersionFilesRepositoryIsInFrontOnlyWithAPage(t *testing.T) {
+	a, _, _ := readingFixture(t)
+	h := a.versionsHost()
+	if _, ok := h.Front(); !ok || !h.HasWindow() {
+		t.Fatal("the repository in front is not known")
+	}
+	s := a.current()
+	s.pages = workspacenav.Tabs[*page]{}
+	if _, ok := h.Front(); ok {
+		t.Fatal("a repository without a page is in front")
+	}
+	s.repo = nil
+	if _, ok := h.Front(); ok {
+		t.Fatal("a repository that is not open is in front")
+	}
+	if _, ok := h.Repository(s.commandIdentity()); ok {
+		t.Fatal("found a repository that is not open")
+	}
+	a.uiPost = nil
+	if h.HasWindow() {
+		t.Fatal("claims a window")
+	}
+}
+
+// The window belongs to the application: using it neither ends a reading of the
+// page behind it nor counts as an operation of that page.
+func TestFilePickerLeavesThePageBehindItAlone(t *testing.T) {
+	a, _, wait := readingFixture(t)
+	readRun(t, a, wait, "navigation.files.open", cmdexec.Args{})
+	q := make(chan func(), 100)
+	a.uiPost = func(fn func()) { q <- fn }
+	r := a.ExecuteUICommand(a.pageCommandRequest("navigation.files.load", `{}`))
+	defer a.cancelUICommands()
+	if e := a.commands.executions[r.RequestID]; e == nil || !e.ApplicationControl {
+		t.Fatal(r.Status, r.Error)
+	}
+}
+
+func TestFilePickerStartsAtTheVersionThatIsShown(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	shown := p.commit.Parents[0]
+	p.commit.OID = shown
+	readRun(t, a, wait, "navigation.files.open", cmdexec.Args{})
+	if got := versionWindow(a).RevisionDraft; got != shown || got == p.repo.Head {
+		t.Fatal(got, shown)
 	}
 }

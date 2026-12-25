@@ -5,11 +5,12 @@ import (
 	"slices"
 	"sync/atomic"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // Only the candidate is bound to MyGo. All model mutation (including legacy
@@ -133,10 +134,16 @@ func (a *App) historyOwner(s *session, p *page) cmdkernel.Owner {
 	return owner
 }
 
-func (a *App) historyOwnerGuard(s *session, p *page) cmdkernel.Guard {
+// commandIdentity numbers the sessions; no two have ever had the same one.
+func (s *session) commandIdentity() uint64 {
 	if s.commandEpoch == 0 {
 		s.commandEpoch = historyCommandIdentity.Add(1)
 	}
+	return s.commandEpoch
+}
+
+func (a *App) historyOwnerGuard(s *session, p *page) cmdkernel.Guard {
+	s.commandIdentity()
 	if p.commandInstance == 0 {
 		historyProjection(p)
 	}

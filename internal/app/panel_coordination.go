@@ -71,8 +71,10 @@ func (a *App) coordinateCommittedPanels(e *cmdexec.Execution) {
 	}
 	a.coordinateSSHOpening(e)
 	a.connections.Retire(e.Result.RequestID)
-	a.retireVersionFileActivations(e)
-	a.coordinateVersionFilesContext(e)
+	a.retireFileChoices(e)
+	if err := a.versions.Follow(a.versionsHost(), e); err != nil {
+		e.Fail("coordination_failed", err.Error())
+	}
 	a.coordinateFixedFileRestore(e)
 	a.coordinateCatalogActivation(e)
 	a.coordinateCatalogReload(e)
@@ -85,7 +87,7 @@ func (a *App) coordinateCommittedPanels(e *cmdexec.Execution) {
 		r := e.Kernel.Result.Receipts[v.through]
 		v.through++
 		for _, effect := range r.Effects {
-			if v.navigator && (effect.Kind == "theme.imported" || exportOf(e) != nil && effect.Kind == "file.exported") {
+			if v.navigator && (effect.Kind == "theme.imported" || effect.Kind == "file.exported") {
 				v.navigator = false
 				if a.palette && a.navigator.revision == v.navigatorRevision && a.navigator.query == v.navigatorQuery && a.navigator.category == v.navigatorCategory {
 					a.coordinatePanelClose(e, "navigator")

@@ -17,6 +17,8 @@ const (
 	keyboardFeature        = "xggit/internal/feature/keyboard"
 	operationsFeature      = "xggit/internal/feature/operations"
 	activityFeature        = "xggit/internal/feature/activity"
+	exportFeature          = "xggit/internal/feature/export"
+	versionsFeature        = "xggit/internal/feature/versions"
 	connectionsFeature     = "xggit/internal/feature/connections"
 	updateExecutionPackage = "xggit/internal/updateexec"
 )

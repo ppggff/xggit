@@ -126,7 +126,7 @@ func TestNavigatorHashOffersVersionFilesThroughStableCommand(t *testing.T) {
 				tt.Key(0, ui.KeyEnter)
 			} else {
 				rejected := a.ExecuteUICommand(commandRequest("navigation.files.open", string(cmdexec.EncodeArgs(cmdexec.Args{Revision: full, Worktree: "/different-worktree"}))))
-				if rejected.Status != "rejected" || a.versionFiles.Open {
+				if rejected.Status != "rejected" || versionWindow(a).Open {
 					t.Fatal("different worktree was admitted", rejected)
 				}
 				if r := a.ExecuteUICommand(action); r.Status != "completed" {
@@ -137,8 +137,8 @@ func TestNavigatorHashOffersVersionFilesThroughStableCommand(t *testing.T) {
 			if a.palette || !v.Open || v.Loaded || v.Loading || v.RevisionDraft != hash {
 				t.Fatal("picker did not receive an unloaded revision draft", v)
 			}
-			saved := a.snapshotVersionFiles()
-			a.restoreVersionFiles(saved)
+			saved := a.versions.Save(a.versionsHost())
+			a.restoreVersions(saved)
 			if v := a.UIState().VersionFiles; !v.Open || v.RevisionDraft != hash || v.Loaded || v.Loading {
 				t.Fatal("picker restore replayed or lost the revision draft", v)
 			}

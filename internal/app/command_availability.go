@@ -26,7 +26,6 @@ const (
 	availableBase           feature.AvailabilityID = feature.AvailableBase
 	availableObservation    feature.AvailabilityID = feature.AvailableObservation
 	availableOutput         feature.AvailabilityID = "command-output"
-	availableVersionFiles   feature.AvailabilityID = "version-files"
 	availableContent        feature.AvailabilityID = "content"
 	availableCatalogClosure feature.AvailabilityID = "catalog-closure"
 	availableCatalogPanel   feature.AvailabilityID = "catalog-panel"
@@ -105,9 +104,6 @@ func availableCatalogWrite(a availabilityContext, _ commandDefinition) string {
 	}
 	return ""
 }
-func availableVersionFileTarget(a availabilityContext, d commandDefinition) string {
-	return a.versionFileCommandDisabled(d.ID)
-}
 func availableModalTarget(a availabilityContext, _ commandDefinition) string {
 	if a.workspaceModalOpen() {
 		return "请先关闭当前面板"
@@ -133,7 +129,6 @@ func buildCommandAvailabilityProfiles() map[feature.AvailabilityID]availabilityP
 			}
 			return ""
 		}), closing, owner, window}},
-		availableVersionFiles:   {rules: []availabilityRule{availabilityCheck(availableVersionFileTarget), closing, owner, window}},
 		availableContent:        {rules: []availabilityRule{closing, availabilityCheck(func(a availabilityContext, _ commandDefinition) string { return a.contentCommandDisabled() }), owner, window}},
 		availableCatalogClosure: terminal(func(a availabilityContext, _ commandDefinition) string { return a.catalogClosureDisabled() }),
 		availableCatalogPanel:   terminal(func(a availabilityContext, d commandDefinition) string { return a.catalogPanelDisabled(d.ID) }),
@@ -271,7 +266,7 @@ func buildCommandAvailabilityProfiles() map[feature.AvailabilityID]availabilityP
 			return reason
 		})}},
 		availableRepositoryOpen: base(availabilityCheck(func(a availabilityContext, _ commandDefinition) string {
-			if a.chooseJob.Busy || a.exportJob.Busy {
+			if a.chooseJob.Busy || a.exports.Slot().Busy {
 				return "请等待文件对话框结束"
 			}
 			return ""
@@ -289,6 +284,10 @@ func buildCommandAvailabilityProfiles() map[feature.AvailabilityID]availabilityP
 			}
 			if rule.windowless {
 				profiles[rule.id] = availabilityProfile{rules: []availabilityRule{closing, owner, availabilityCheck(rule.unavailable)}}
+				continue
+			}
+			if rule.first {
+				profiles[rule.id] = availabilityProfile{rules: []availabilityRule{closing, availabilityCheck(rule.unavailable), owner, window}}
 				continue
 			}
 			profiles[rule.id] = base(availabilityCheck(rule.unavailable))

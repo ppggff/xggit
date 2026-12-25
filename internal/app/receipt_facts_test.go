@@ -15,6 +15,7 @@ import (
 	"xggit/internal/feature/tag"
 	"xggit/internal/feature/theme"
 	"xggit/internal/feature/updates"
+	"xggit/internal/feature/versions"
 	"xggit/internal/filelist"
 	"xggit/internal/logconsole"
 	"xggit/internal/titlebar"
@@ -40,7 +41,7 @@ func TestReceiptFactsKeepTheirPublishedOrder(t *testing.T) {
 		connections.ProfileFact.Of(new(connections.ProfileSummary)),
 		feature.CatalogFact.Of(new(feature.CatalogSummary)),
 		connections.ProgramFact.Of(new(connections.ProgramSummary)),
-		versionFilesFact.Of(new(versionFilesSummary)),
+		versions.WindowFact.Of(new(versions.Summary)),
 		theme.EditorFact.Of(new(theme.Summary)),
 		readerFact.Of(new(readerSummary)),
 		undoFact.Of(new(undoSummary)),

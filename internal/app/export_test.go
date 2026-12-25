@@ -1,15 +1,10 @@
 package app
 
 import (
-	"context"
-	"encoding/csv"
-	"encoding/json"
-	"io"
-	"os"
-	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+	"xggit/internal/feature/export"
 	"xggit/internal/pagekind"
 	"xggit/internal/searchread"
 	"xggit/internal/workspacenav"
@@ -21,71 +16,6 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-func TestSearchExportsPreserveSpecialTextAndAppliedQuery(t *testing.T) {
-	hits := []gitread.Match{{Path: "a,\"\tfile.go", Line: 7, Text: "中文,\"quoted\"\t"}}
-	data, err := searchExport("/repo", "version", "applied", true, hits, "csv")
-	if err != nil {
-		t.Fatal(err)
-	}
-	rows, err := csv.NewReader(strings.NewReader(string(data))).ReadAll()
-	if err != nil || len(rows) != 2 || rows[1][2] != "applied" || rows[1][4] != hits[0].Path || rows[1][6] != hits[0].Text {
-		t.Fatal(rows, err)
-	}
-	data, err = searchExport("/repo", "version", "applied", true, hits, "json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var payload struct {
-		Text    string
-		Regexp  bool
-		Matches []gitread.Match
-	}
-	if err = json.Unmarshal(data, &payload); err != nil || payload.Text != "applied" || !payload.Regexp || !reflect.DeepEqual(payload.Matches, hits) {
-		t.Fatal(payload, err)
-	}
-	co := gitread.Commit{OID: "hash", Message: "subject\n\nbody,\"quote\"\n", Author: "中文"}
-	data, err = historyExport("/repo", gitread.Query{}, []gitread.Commit{co}, "csv")
-	if err != nil {
-		t.Fatal(err)
-	}
-	rows, err = csv.NewReader(strings.NewReader(string(data))).ReadAll()
-	if err != nil || rows[1][8] != co.Message {
-		t.Fatal(rows, err)
-	}
-}
-
-// Test-only setup uses the production prepare/install boundary, with explicit
-// confirmed overwrite. No former exporter execution chain is retained.
-func installPreparedExportFixture(path string, data []byte) error {
-	p, err := prepareExport(context.Background(), path, func(_ context.Context, w io.Writer) error { _, err := w.Write(data); return err })
-	if err != nil {
-		return err
-	}
-	defer p.discard()
-	return p.install(false)
-}
-
-func TestPreparedExportReplacesWholeFileAndCleansTemporaryFile(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "result.patch")
-	if err := os.WriteFile(path, []byte("long previous contents"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if err := installPreparedExportFixture(path, []byte("short")); err != nil {
-		t.Fatal(err)
-	}
-	data, err := os.ReadFile(path)
-	if err != nil || string(data) != "short" {
-		t.Fatal(string(data), err)
-	}
-	if err = installPreparedExportFixture(dir, []byte("cannot replace directory")); err == nil {
-		t.Fatal("invalid destination accepted")
-	}
-	files, err := os.ReadDir(dir)
-	if err != nil || len(files) != 1 {
-		t.Fatal(files, err)
-	}
-}
 func TestSelectedSearchResultsAndRestoreUseOnlyChosenRows(t *testing.T) {
 	p := newPage(&gitread.Repo{Path: "/repo"}, "", "search")
 	p.draft = p.draft.WithText("needle")
@@ -282,6 +212,40 @@ func TestCancelComparisonThenRefreshReadsSameEndpoints(t *testing.T) {
 }
 
 func artifactMailAvailableForTest(p *page) bool {
-	source, err := prepareArtifactSource(p, "")
-	return err == nil && source.mail
+	v, err := export.NewArtifact(artifactOrigin(p), "")
+	return err == nil && v.Kind("patch") == "mail-patch"
+}
+
+func TestArtifactIsNotMadeFromAPageBeingRead(t *testing.T) {
+	co := gitread.Commit{OID: strings.Repeat("b", 40), Parents: []string{strings.Repeat("a", 40)}}
+	for name, read := range map[string]func(p *page){
+		"snapshot": func(p *page) { p.loadingSnapshot = true },
+		"file":     func(p *page) { p.fileJob.Busy = true },
+		"detail":   func(p *page) { p.detailJob.Busy = true },
+	} {
+		p := newPage(&gitread.Repo{Path: "/repo", EmptyTree: strings.Repeat("e", 40)}, "", "file")
+		p.commit, p.Comparison = co, gitread.Comparison{Old: co.Parents[0], New: co.OID}
+		if artifactOrigin(p).Reading {
+			t.Fatal("an idle page is being read")
+		}
+		read(p)
+		if !artifactOrigin(p).Reading {
+			t.Error(name, "is taken for finished")
+		}
+	}
+}
+
+func TestArtifactPageHasItsNameAndForgetsAnOldMessage(t *testing.T) {
+	a, _, wait := readingFixture(t)
+	readRun(t, a, wait, "artifact.open", cmdexec.Args{Kind: "diff"})
+	p := a.current().current()
+	if p.artifactName != export.ArtifactName("diff", a.short(p.Comparison.Old), a.short(p.Comparison.New)) || p.title != artifactTitle(a, p) || p.title == "" {
+		t.Fatal(p.artifactName, p.title)
+	}
+	p.message = "old"
+	a.loadArtifact(p)
+	if p.message != "" {
+		t.Fatal("keeps", p.message)
+	}
+	a.cancelUICommands()
 }

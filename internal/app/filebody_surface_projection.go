@@ -285,7 +285,7 @@ func (a *App) projectArtifactSurface(c *ui.Context, f fileBodyFrame) fileBodyFra
 		}
 	}
 	v.Previous = f.control(tr(c, "复制全部"), tr(c, "复制全部"), "copy", "clipboard.copy", cmdexec.Args{Kind: "artifact"}, p.fileJob.Busy || !p.hasSource(), false)
-	v.Next = f.control(tr(c, "导出文件"), tr(c, "导出文件"), "export", "artifact.export", cmdexec.Args{Revision: clipboardKey(string(p.raw))}, a.exportJob.Busy || p.fileJob.Busy || !p.hasSource() && p.raw == nil, false)
+	v.Next = f.control(tr(c, "导出文件"), tr(c, "导出文件"), "export", "artifact.export", cmdexec.Args{Revision: clipboardKey(string(p.raw))}, a.exports.Slot().Busy || p.fileJob.Busy || !p.hasSource() && p.raw == nil, false)
 	if p.fileJob.Err != "" {
 		v.Error, v.ErrorTip = jobErrorFor(c, &p.fileJob), p.fileJob.Err
 	}

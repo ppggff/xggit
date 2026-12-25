@@ -54,8 +54,7 @@ func (a *App) textLifetime(key string) string {
 		return fmt.Sprintf("%s:catalog:%d:%s", run, a.catalog.inputSession, a.catalog.panel.Section)
 	}
 	if strings.HasPrefix(key, "version-files/") {
-		v := a.versionFiles
-		return fmt.Sprintf("%s:version-files:%d:%s:%s:%s", run, v.inputSession, v.Common, v.Worktree, v.Source)
+		return a.versions.State.Lifetime(run)
 	}
 	if strings.HasPrefix(key, "commands/argument/") {
 		return fmt.Sprintf("%s:form:%d:%s", run, a.commands.panel.inputSession, a.commands.panel.id)

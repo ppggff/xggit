@@ -30,7 +30,7 @@ func (a *App) view(c *ui.Context) {
 	a.operationsView(c)
 	a.logsView(c)
 	a.paletteView(c)
-	a.versionFilesView(c)
+	a.versionsView(c)
 	a.updatesView(c)
 	a.commandPanelView(c)
 	a.commandLibraryView(c)

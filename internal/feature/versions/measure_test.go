@@ -1,4 +1,4 @@
-package app
+package versions
 
 import (
 	"context"
@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 	"xggit/internal/gitread"
-	"xggit/internal/versionfiles"
 )
 
 func TestVersionFilesRepositoryMeasurement(t *testing.T) {
@@ -27,18 +26,18 @@ func TestVersionFilesRepositoryMeasurement(t *testing.T) {
 		t.Fatal(err)
 	}
 	start = time.Now()
-	candidates, snapshot, err := prepareVersionFilesSnapshot(context.Background(), files, r.Identity(), r.Path, "", r.Head)
+	found, err := list(context.Background(), files, Source{r.Identity(), r.Path, ""}, r.Head)
 	build := time.Since(start)
 	if err != nil {
 		t.Fatal(err)
 	}
-	result := map[string]any{"paths": len(candidates), "revision": r.Head, "snapshot": snapshot, "enumerationMs": float64(enumeration.Microseconds()) / 1000, "buildMs": float64(build.Microseconds()) / 1000}
+	result := map[string]any{"paths": len(found.candidates), "revision": r.Head, "snapshot": found.key, "enumerationMs": float64(enumeration.Microseconds()) / 1000, "buildMs": float64(build.Microseconds()) / 1000}
 	times := map[string]float64{}
 	for _, q := range []string{"", "example", "ex pl", "不存在", "readme"} {
 		durations := []int64{}
 		for i := 0; i < 7; i++ {
 			start = time.Now()
-			versionfiles.Rank(candidates, q)
+			rank(found.candidates, q)
 			durations = append(durations, time.Since(start).Microseconds())
 		}
 		slices.Sort(durations)

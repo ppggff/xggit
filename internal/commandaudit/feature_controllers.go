@@ -165,6 +165,30 @@ var controllerRules = map[string]controllerRule{
 		free:  []string{"Snapshot", "Revision", "Metadata", "Status", "Enabled", "ReceiptSnapshot", "Begin", "Command", "LinkCommand", "Repository", "Capture", "AppendReceipt", "ObservePublication", "Task", "TaskResult", "Finish", "SetEnabled", "Close"},
 		steps: map[string][]string{"Clear": {"feature/operations/commands.go:*clearing.Apply"}},
 	},
+	versionsFeature + ".Engine": {
+		free: []string{"Token", "Report", "Scene", "Unavailable", "Save", "Choose", "Holds"},
+		steps: map[string][]string{
+			"Window":  {"app/versions_host.go:*App.versionsFrame"},
+			"Check":   {"app/versions_host.go:*App.consumeVersions"},
+			"Install": {"app/versions_host.go:*App.consumeVersions"},
+			"Order":   {"app/versions_host.go:*App.consumeVersions"},
+			"Capture": {"app/versions_host.go:*App.releaseVersions"},
+			"Restore": {"app/versions_host.go:*App.restoreVersions"},
+			"Follow":  {"app/panel_coordination.go:*App.coordinateCommittedPanels"},
+			"Leave":   {"app/fixed_file_commands.go:*App.publishFixedFileNavigation"},
+		},
+		keeper: "app/versions_pages.go:versionsHost.Versions",
+	},
+	versionsFeature + ".State": {
+		free:  []string{"Open", "Loaded", "Epoch", "SeeksQuery", "Lifetime", "FormValues", "Paths"},
+		steps: map[string][]string{"WithQueryFocus": {"app/panel_open_commands.go:*App.applyPanelOpen"}},
+		host:  true,
+	},
+	exportFeature + ".Engine": {
+		free:   []string{"Slot"},
+		keeper: "app/export_pages.go:exportHost.Exports",
+	},
+	exportFeature + ".State": {free: []string{"Path"}, steps: map[string][]string{"Seen": {"app/auxiliary_commands.go:*App.resolveAuxiliary"}}, host: true},
 	activityFeature + ".Engine": {
 		free: []string{"Summary"},
 		steps: map[string][]string{

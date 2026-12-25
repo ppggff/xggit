@@ -3,11 +3,12 @@ package app
 import (
 	"errors"
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"math"
 	"xggit/internal/cmdexec"
 	"xggit/internal/navigationui"
 	"xggit/internal/navigationview"
+
+	"github.com/egoist/mygo/ui"
 )
 
 var errStaleNavigatorEvent = errors.New("跳转事件已失效")
@@ -50,9 +51,6 @@ func (a *App) navigatorFrameValid(frame navigationFrame) bool {
 	}
 	return true
 }
-func validNavigationReading(value navigationview.Reading, version uint64) bool {
-	return value.Version == version && value.Position.Row >= 0 && value.Position.Offset >= 0 && !math.IsNaN(value.Position.Offset) && !math.IsInf(value.Position.Offset, 0)
-}
 func (a *App) consumeNavigatorReport(frame navigationFrame, report navigationui.Report) error {
 	v := frame.model.Values().Navigator
 	n := &a.navigator
@@ -65,7 +63,7 @@ func (a *App) consumeNavigatorReport(frame navigationFrame, report navigationui.
 		}
 		a.registerNativeInput(input.Key, input.Element)
 	}
-	if !validNavigationReading(report.Reading, n.readingVersion) {
+	if !report.Reading.Valid(n.readingVersion) {
 		return fmt.Errorf("无效跳转阅读位置")
 	}
 	n.position = report.Reading.Position
@@ -178,7 +176,7 @@ func (a *App) captureSidebarComponentReading(owner *session) {
 		return
 	}
 	reading, ok := a.navigationUI.SidebarReading(a.sidebarScene(owner))
-	if ok && validNavigationReading(reading.Reading, owner.current().sideReadingVersion) {
+	if ok && reading.Reading.Valid(owner.current().sideReadingVersion) {
 		owner.current().sidePosition = reading.Reading.Position
 	}
 }
@@ -300,11 +298,7 @@ func (a *App) releaseAbsentNavigationComponents() {
 		a.navigationSidebarScene = ""
 		a.navigationSidebarRows = sidebarFrameRows{}
 	}
-	if !a.versionFiles.Open || a.filePickerScene() != a.navigationFilePickerScene {
-		a.captureFilePickerReading()
-		a.navigationUI.Release(a.navigationFilePickerScene)
-		a.navigationFilePickerScene = ""
-	}
+	a.releaseVersions()
 	if !a.palette {
 		a.navigationUI.Release(a.navigationNavigatorScene)
 		a.navigationNavigatorScene = ""

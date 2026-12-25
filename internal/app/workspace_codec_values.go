@@ -20,6 +20,7 @@ import (
 	diagnostic "xggit/internal/diagnostic"
 	"xggit/internal/feature/connections"
 	"xggit/internal/feature/logs"
+	"xggit/internal/feature/versions"
 
 	gitread "xggit/internal/gitread"
 
@@ -563,7 +564,7 @@ func decodeAppSavedCommandLibrary(v workspacesnapshot.AppSavedCommandLibrary) sa
 	out.DetailsY = v.DetailsY
 	return out
 }
-func encodeAppSavedVersionFiles(v savedVersionFiles) workspacesnapshot.AppSavedVersionFiles {
+func encodeAppSavedVersionFiles(v versions.Saved) workspacesnapshot.AppSavedVersionFiles {
 	var out workspacesnapshot.AppSavedVersionFiles
 	out.Present = v.Present
 	out.Open = v.Open
@@ -578,8 +579,8 @@ func encodeAppSavedVersionFiles(v savedVersionFiles) workspacesnapshot.AppSavedV
 	out.Revision = v.Revision
 	return out
 }
-func decodeAppSavedVersionFiles(v workspacesnapshot.AppSavedVersionFiles) savedVersionFiles {
-	var out savedVersionFiles
+func decodeAppSavedVersionFiles(v workspacesnapshot.AppSavedVersionFiles) versions.Saved {
+	var out versions.Saved
 	out.Present = v.Present
 	out.Open = v.Open
 	out.Position = decodeUiListPosition(v.Position)

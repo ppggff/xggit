@@ -11,6 +11,7 @@ import (
 	"xggit/internal/feature/about"
 	"xggit/internal/feature/connections"
 	"xggit/internal/feature/operations"
+	"xggit/internal/feature/versions"
 )
 
 type commandDefinition struct {
@@ -63,8 +64,8 @@ func buildCommandDefinitions() []commandDefinition {
 		def("panel.close", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateCommandPanel, feature.ResultAuxiliary), "关闭辅助面板", "close-panel", false, false, false, choice("panel", "面板", "activity", "commands", "command-library", "catalog", "settings", "message", "operations", "navigator", "export-notice", "notification", "ssh", "updates", "diagnostics", "about"), str("projectionToken", "原面板或通知身份", false)),
 		def("notification.history", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateCommandPanel, feature.ResultAuxiliary), "管理通知记录", "notification", false, false, false, choice("mode", "通知操作", "read", "clear-read"), str("projectionToken", "通知记录版本", true)),
 		def("message.open", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateCommandPanel, feature.ResultAuxiliary), "完整提交信息", "open-message", false, false, false, str("target", "已读取的完整提交 ID", true), str("repository", "仓库身份", false), str("page", "页面 ID", false)),
-		def("results.export", handleExport, feature.AdmitResolved, undoNone, contract(availableBase, feature.StateExternalOutput, feature.ResultExternal), "保存历史或搜索结果", "export", true, true, true, choice("mode", "导出范围", "all", "selected"), choice("format", "导出格式", "csv", "json"), str("repository", "仓库身份", false), str("page", "页面 ID", false), str("projectionToken", "结果版本", false), str("selectionToken", "选集版本", false)),
-		def("artifact.export", handleExport, feature.AdmitResolved, undoNone, contract(availableBase, feature.StateExternalOutput, feature.ResultExternal), "保存 Diff 或 Patch", "export", true, true, true, str("repository", "仓库身份", false), str("page", "页面 ID", false), str("revision", "预期内容摘要", false)),
+		featureDefinition("results.export"),
+		featureDefinition("artifact.export"),
 		def("clipboard.copy", handleClipboard, feature.AdmitResolved, undoNone, contract(availableBase, feature.StateExternalOutput, feature.ResultExternal), "复制查看内容", "copy", false, false, false, feature.Parameter{Name: "scope", Title: "复制来源", Type: "string", Enum: []string{"page", "message-panel"}}, choice("kind", "复制内容", "hash", "short-hash", "message", "author-name", "author-email", "committer-name", "committer-email", "path", "file-name", "file-path", "file-absolute", "file-old-path", "ref-name", "ref-full", "worktree-path", "hunk-header", "hunk-section", "condition", "artifact", "tag-object", "tag-target", "submodule-recorded", "submodule-head", "command-result", "operation", "notification", "diagram", "markdown-code", "todo-number", "thread-number", "comment-number", "cli-connection", "cli-ai", "cli-usage"), str("target", "提交/条件/结果/记录身份", false), str("revision", "预期内容摘要", false), str("repository", "仓库身份", false), str("page", "页面 ID", false)),
 		def("favorite.set", handleRepositoryPreferences, feature.AdmitResolved, undoFavorite, contract(availableBase, stateRepositoryPreferences, feature.ResultPreferences), "设置对象收藏", "favorite", true, false, false, choice("kind", "收藏对象类型", "branch", "remote", "tag", "commit", "file", "blame", "stash"), str("target", "收藏对象目标", true), str("path", "文件路径", false), str("name", "显示名称", false), boolean("enabled", "收藏"), str("repository", "仓库身份", false)),
 		def("favorite.move", handleRepositoryPreferences, feature.AdmitResolved, undoNone, contract(availableBase, stateRepositoryPreferences, feature.ResultPreferences), "调整收藏顺序", "favorite-move", true, false, false, choice("kind", "收藏对象类型", "branch", "remote", "tag", "commit", "file", "blame", "stash"), str("target", "收藏对象目标", true), str("path", "文件路径", false), choice("direction", "移动方向", "up", "down", "first", "last"), str("repository", "仓库身份", false)),
@@ -183,7 +184,16 @@ func buildCommandDefinitions() []commandDefinition {
 	out = append(out, catalogCommandDefinitions()...)
 	out = append(out, logCommandDefinitions()...)
 	out = append(out, contentCommandDefinitions()...)
-	out = append(out, versionFileCommandDefinitions()...)
+	out = append(out,
+		featureDefinition("navigation.files.open"),
+		featureDefinition("navigation.files.configure"),
+		featureDefinition("navigation.files.load"),
+		featureDefinition("navigation.files.filter"),
+		featureDefinition("navigation.files.select"),
+		def("navigation.files.activate", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(versions.Available, versions.StateID, feature.ResultReading), "打开选中的版本文件", "version-files", true, false, true, str("path", "版本内完整文件路径", false), feature.Parameter{Name: "kind", Title: "文件跳转方式", Type: "string", Enum: []string{"history", "blame"}}, str("projectionToken", "版本文件选择版本", false)),
+		featureDefinition("navigation.files.cancel"),
+		featureDefinition("navigation.files.close"),
+	)
 	out = append(out, pageCreationDefinitions()...)
 	out = append(out, featureDefinition("operations.receipts"), featureDefinition("operations.filter"), featureDefinition("operations.select"), featureDefinition("operations.clear"), featureDefinition("operations.diagnostics"))
 	out = append(out, definitionCommandDefinitions()...)
@@ -381,7 +391,7 @@ func commandNeedsForm(d commandDefinition) bool {
 		if d.ID == "updates.cancel" && (param.Name == "taskToken" || param.Name == "projectionToken") {
 			continue
 		}
-		if (undoReplayCommand(d.ID) || d.ID == "app.restart" || d.ID == "updates.recovery.reveal" || d.ID == "updates.install" || d.ID == "updates.check" || strings.HasPrefix(d.ID, "diagnostics.") || strings.HasPrefix(d.ID, "theme.") || versionFilesStateCommand(d.ID) || d.ID == "navigation.files.load" || d.ID == "navigation.files.activate") && param.Name == "projectionToken" {
+		if (undoReplayCommand(d.ID) || d.ID == "app.restart" || d.ID == "updates.recovery.reveal" || d.ID == "updates.install" || d.ID == "updates.check" || strings.HasPrefix(d.ID, "diagnostics.") || strings.HasPrefix(d.ID, "theme.") || strings.HasPrefix(d.ID, "navigation.files.")) && param.Name == "projectionToken" {
 			continue
 		}
 		return true

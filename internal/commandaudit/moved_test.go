@@ -108,6 +108,32 @@ func (a *App) dispatch(r exampleui.Report) { a.invokeRawCommand("file.select", `
 	}
 }
 
+// A feature may type the arguments of its controls, as long as none of them can
+// name a page or a repository.
+func TestEventArgumentsOfFeaturesCannotNamePages(t *testing.T) {
+	for fields, want := range map[string]bool{
+		"Path *string `json:\"path,omitempty\"`; Token string `json:\"token\"`": false,
+		"Path string `json:\"page\"`":                                           true,
+		"Repository string `json:\"where\"`":                                    true,
+		"Path string":                                                           true,
+		"More map[string]string `json:\"more\"`":                                true,
+		"More struct{Page string} `json:\"more\"`":                              true,
+	} {
+		issues := violations(t, map[string]string{
+			"internal/feature/sample/f.go": "package sample\ntype Arguments struct {" + fields + "}\n",
+			"internal/app/f.go": `package app
+import "encoding/json"
+import "xggit/internal/exampleui"
+import "xggit/internal/feature/sample"
+func order(r exampleui.Report) sample.Arguments { return sample.Arguments{} }
+func (a *App) invokeRawCommand(id string, args []byte) {}
+func (a *App) dispatch(r exampleui.Report) { v := order(r); data, _ := json.Marshal(v); a.invokeRawCommand("file.select", data) }`})
+		if got := strings.Contains(issues, "event supplies command Arguments"); got != want {
+			t.Errorf("%s reported %v: %s", fields, got, issues)
+		}
+	}
+}
+
 func TestRulesCoverEveryOwnedDirectory(t *testing.T) {
 	for _, dir := range []string{"internal/cmdkernel", "internal/cmdkernel/sub", "internal/cmdexec", "internal/feature", "internal/feature/f", "internal/feature/f/sub"} {
 		if issues := violations(t, map[string]string{dir + "/x.go": "package x\ntype App struct{}\nfunc (a *App) loadFiles(int) {}\nfunc helper(a *App) { a.loadFiles(1) }\n"}); !strings.Contains(issues, "workspace result") {

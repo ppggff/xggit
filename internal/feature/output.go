@@ -7,6 +7,7 @@ import (
 	"reflect"
 
 	"xggit/internal/cmdkernel"
+	"xggit/internal/gitread"
 )
 
 // Copy is what a command puts on the clipboard. The application writes it and
@@ -25,6 +26,13 @@ type Export struct {
 	Destination string
 	Summary     ExportSummary
 	Write       func(context.Context, io.Writer) error // runs in the background
+	// Count is how many entries there were, asked once everything has been
+	// written. It is there when the Summary leaves that open.
+	Count func() int
+	// Binding is what Write runs Git with, if it does, and Location is what it
+	// reads, in the logs.
+	Binding  *gitread.Binding
+	Location string
 }
 
 type ClipboardSummary struct {

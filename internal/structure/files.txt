@@ -8,7 +8,7 @@ activity_pages.go activity coordination
 activity_recents.go activity coordination
 app.go app coordination
 app_icon.go app mount
-artifact_source.go export split
+artifact_pages.go export coordination
 automation.go cli split
 automation_context.go cli split
 auxiliary_commands.go app split
@@ -124,9 +124,7 @@ directory_read_execution.go files split
 directory_tree.go files split
 draft_commands.go app split
 execution_binding.go kernel split
-export.go export split
-export_commands.go export split
-export_prepared.go export split
+export_pages.go export coordination
 external_host.go external mount
 external_pages.go external coordination
 feature_work.go app coordination
@@ -134,7 +132,6 @@ features.go app registry
 file_content.go body split
 file_list.go files split
 file_payload_cache.go body split
-file_picker_host.go versions split
 file_reading_options.go body split
 file_selection_execution.go body split
 file_sort.go files split
@@ -344,11 +341,8 @@ undo_receipts.go undo split
 undo_replay_effects.go undo split
 updates_host.go updates mount
 updates_pages.go updates coordination
-version_files.go versions split
-version_files_commands.go versions split
-version_files_coordination.go versions split
-version_files_load_commands.go versions split
-version_files_state_commands.go versions split
+versions_host.go versions mount
+versions_pages.go versions coordination
 view.go app mount
 working_comment_locations.go collaboration split
 workspace_codec.go workspace split

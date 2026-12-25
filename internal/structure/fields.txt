@@ -62,8 +62,7 @@ App.messageX detail runtime Panels.MessageX 1
 App.messageY detail runtime Panels.MessageY 1
 App.messageCommit detail state Panels.MessageCommit 1
 App.messageOpen detail state Panels.Message 2
-App.exportJob export runtime - 5
-App.exportNotice export state - 1
+App.exports export runtime - 1
 App.externalWindow external runtime - 0
 App.externalWatch external runtime - 0
 App.fileTreeRows files derived - 1
@@ -85,7 +84,7 @@ App.keyboard keyboard state - 0
 App.logs logs runtime Panels.Logs,Panels.Diagnostics,Panels.DiagnosticX,Panels.DiagnosticY,Panels.DiagnosticFilter,Panels.DiagnosticSource,Panels.DiagnosticRepository,Panels.DiagnosticKind,Panels.DiagnosticOperation,Panels.DiagnosticAction 1
 App.logsUI logs runtime - 0
 App.clipboard text runtime - 0
-App.navigationFilePickerScene navigator runtime - 1
+App.navigationFilePickerScene versions runtime - 0
 App.navigationNavigatorScene navigator runtime - 0
 App.navigationUI navigator runtime - 1
 App.navPending navigator state - 1
@@ -122,7 +121,7 @@ App.themeReadingScene theme runtime - 0
 App.themeUI theme runtime - 0
 App.updates updates runtime Panels.Updates 4
 App.updatesUI updates runtime - 0
-App.versionFiles versions state Panels.VersionFiles 9
+App.versions versions state Panels.VersionFiles 1
 App.restoreActive workspace runtime - 1
 App.resume workspace runtime Inputs,Focus,ResumeToken 10
 App.saveMu workspace runtime - 2
@@ -145,7 +144,7 @@ session.externalJob external runtime - 1
 session.branchWindows history runtime - 1
 session.enrichmentPaused history runtime - 0
 session.locateJob history runtime - 15
-session.commandEpoch kernel runtime - 4
+session.commandEpoch kernel runtime - 3
 session.navigationReferences navigator derived - 0
 session.recentJob navigator runtime - 11
 session.workJob navigator runtime - 19
@@ -180,7 +179,7 @@ page.markdownInstance body runtime - 1
 page.md body content Reading.MarkdownX,Reading.MarkdownY 3
 page.previewResourceError body runtime - 2
 page.previewResources body runtime - 0
-page.artifactKind body state ArtifactKind 4
+page.artifactKind body state ArtifactKind 3
 page.artifactName body state - 2
 page.diagramModes body state Reading.DiagramModes 6
 page.diffContext body state DiffContext 4
@@ -274,14 +273,14 @@ page.recordHistoryVisit history state - 2
 page.relatedOrigin history state RelatedOrigin 1
 page.requestedQuery history state RequestedQuery 1
 page.commandInstance page runtime - 4
-page.primaryJob page runtime - 45
+page.primaryJob page runtime - 43
 page.loadingSnapshot page runtime - 1
 page.observation page runtime - 3
 page.primary page runtime - 9
 page.primaryReady page runtime - 4
 page.refreshPending page runtime - 3
 page.sourceJob page runtime - 14
-page.pageState page state - 75
+page.pageState page state - 74
 page.matches search content - 2
 page.resultIdentity search derived - 0
 page.searchDocument search derived - 0

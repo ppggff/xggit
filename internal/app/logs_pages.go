@@ -17,13 +17,13 @@ func (a *App) logsHost() logs.Host { return logsHost{featureHost{a}} }
 
 func (h logsHost) Logs() *logs.Engine       { return &h.a.logs }
 func (h logsHost) Store() *diagnostic.Store { return diagnostic.Default }
-func (h logsHost) Exports() *cmdexec.Slot   { return &h.a.exportJob }
+func (h logsHost) Exports() *cmdexec.Slot   { return h.a.exports.Slot() }
 
 func (h logsHost) Environment() logs.Environment {
 	a := h.a
 	return logs.Environment{
 		Window: a.win != nil || a.uiPost != nil, Clock: a.win != nil, Clipboard: a.clipboard.ready,
-		Saving: a.exportJob.Busy || a.chooseJob.Busy, Busy: a.commands.active != nil, Repository: a.repositoryReport,
+		Saving: a.exports.Slot().Busy || a.chooseJob.Busy, Busy: a.commands.active != nil, Repository: a.repositoryReport,
 	}
 }
 

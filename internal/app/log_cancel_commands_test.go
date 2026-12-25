@@ -98,7 +98,7 @@ func TestDiagnosticCancelExportKeepsScopeAfterConsoleCloseAndRejectsOtherExport(
 		t.Fatal(original.Status, original.Error)
 	}
 	late := awaitDiagnosticOwner(t, q)
-	request := a.jobCancelRequest(&a.exportJob)
+	request := a.jobCancelRequest(a.exports.Slot())
 	if request == nil || request.ID != "diagnostics.cancel" {
 		t.Fatal("original export has no canonical cancellation")
 	}
@@ -106,7 +106,7 @@ func TestDiagnosticCancelExportKeepsScopeAfterConsoleCloseAndRejectsOtherExport(
 	// A live reading pulse must not invalidate an unrelated frozen export token.
 	logFollow(a).Seq++
 	result := a.ExecuteUICommand(*request)
-	if result.Status != "completed" || a.exportJob.Busy || len(presentationFacts(result, "task.cancel.requested")) != 1 || feature.TaskFact.In(*result.Target).ExecutionID != original.RequestID {
+	if result.Status != "completed" || a.exports.Slot().Busy || len(presentationFacts(result, "task.cancel.requested")) != 1 || feature.TaskFact.In(*result.Target).ExecutionID != original.RequestID {
 		t.Fatal("closed source lost its application export cancellation", result.Status, result.Error)
 	}
 	late()
@@ -114,14 +114,14 @@ func TestDiagnosticCancelExportKeepsScopeAfterConsoleCloseAndRejectsOtherExport(
 		t.Fatal("canceled closed-source export installed destination", err)
 	}
 	stopped := 0
-	a.exportJob = cmdexec.Slot{Busy: true, Seq: 8, Cancel: func() { stopped++ }}
-	if result := a.ExecuteUICommand(*request); result.Status != "rejected" || !a.exportJob.Busy || stopped != 0 {
+	*a.exports.Slot() = cmdexec.Slot{Busy: true, Seq: 8, Cancel: func() { stopped++ }}
+	if result := a.ExecuteUICommand(*request); result.Status != "rejected" || !a.exports.Slot().Busy || stopped != 0 {
 		t.Fatal("old diagnostic cancel stopped another feature export", result.Status)
 	}
-	if next := a.jobCancelRequest(&a.exportJob); next == nil || next.ID != "task.cancel" {
+	if next := a.jobCancelRequest(a.exports.Slot()); next == nil || next.ID != "task.cancel" {
 		t.Fatal("unowned export was labeled diagnostic")
 	}
-	a.exportJob.Stop()
+	a.exports.Slot().Stop()
 }
 
 func TestDiagnosticCancelReadOnlyAndFollowOnlyReleaseOriginalLifetime(t *testing.T) {

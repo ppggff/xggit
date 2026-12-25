@@ -9,10 +9,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo"
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
 	"xggit/internal/gitread"
+
+	"github.com/egoist/mygo"
 )
 
 func TestMessageSearchExportsFullFrozenQueryAfterCancelingPrefix(t *testing.T) {
@@ -74,7 +75,7 @@ func TestMessageSearchExportsFullFrozenQueryAfterCancelingPrefix(t *testing.T) {
 	<-entered
 	latest := search("other")
 	close(release)
-	for p.primaryJob.Busy || p.detailJob.Busy || a.exportJob.Busy {
+	for p.primaryJob.Busy || p.detailJob.Busy || a.exports.Slot().Busy {
 		fileSelectionApply(t, queue)
 	}
 	old, _ := a.UICommandResult(first.RequestID)

@@ -82,9 +82,7 @@ func repositoryPreferenceCommand(id string) bool {
 	return id == "favorite.set" || id == "favorite.move" || id == "search.record.manage" || id == "sidebar.configure"
 }
 func (a *App) repositoryPreferenceGuard(s *session) cmdkernel.Guard {
-	if s.commandEpoch == 0 {
-		s.commandEpoch = historyCommandIdentity.Add(1)
-	}
+	s.commandIdentity()
 	owner := cmdkernel.Owner{RepoIdentity: s.repo.Identity(), Worktree: s.repo.Path}
 	if ref, ok := a.catalogRefForSession(s); ok {
 		owner.SourceID = ref.SourceID

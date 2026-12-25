@@ -166,13 +166,13 @@ func TestDiagnosticCommandsExportFrozenTargetCancelAndFailures(t *testing.T) {
 		t.Fatal(got)
 	}
 	// Do not allow this console to cancel another feature's export generation.
-	a.exportJob.Busy = true
-	a.exportJob.Seq++
+	a.exports.Slot().Busy = true
+	a.exports.Slot().Seq++
 	rejected := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.cancel", `{"target":"export"}`))
-	if rejected.Status != "rejected" || !a.exportJob.Busy {
+	if rejected.Status != "rejected" || !a.exports.Slot().Busy {
 		t.Fatal(rejected)
 	}
-	a.exportJob.Busy = false
+	a.exports.Slot().Busy = false
 	a.exportSave = func(mygo.SaveDialogOptions) (string, error) {
 		return filepath.Join(t.TempDir(), "missing", "no.txt"), nil
 	}
@@ -192,7 +192,7 @@ func TestDiagnosticCommandsRestoreFormDoesNotReplayEffects(t *testing.T) {
 			saved := a.snapshotCommandPanel()
 			b := diagnosticCommandFixture(t)
 			b.restoreCommandPanel(saved)
-			if b.commands.panel.id != id || b.commands.panel.values["scope"] != saved.Values["scope"] && id != "diagnostics.clean" || b.exportJob.Busy || len(b.actions.Snapshot()) != 0 || logState(b).Retained != 4 {
+			if b.commands.panel.id != id || b.commands.panel.values["scope"] != saved.Values["scope"] && id != "diagnostics.clean" || b.exports.Slot().Busy || len(b.actions.Snapshot()) != 0 || logState(b).Retained != 4 {
 				t.Fatal("replayed saved draft")
 			}
 		})

@@ -14,7 +14,7 @@ func (a *App) browseHost() browse.Host { return browseHost{featureHost{a}} }
 
 func (h browseHost) Browser() *browse.Engine   { return &h.a.browse }
 func (h browseHost) Slot() *cmdexec.Slot       { return &h.a.chooseJob }
-func (h browseHost) Exporting() bool           { return h.a.exportJob.Busy }
+func (h browseHost) Exporting() bool           { return h.a.exports.Slot().Busy }
 func (h browseHost) Settings() browse.Settings { return browseSettings{h.a} }
 func (h browseHost) Catalog() browse.Catalog   { return catalogFolders{h.a} }
 func (h browseHost) Bind(executor gitread.Executor) (*gitread.Binding, error) {

@@ -71,7 +71,7 @@ func (a *App) panelOpenKey(v *panelOpenIntent) string {
 		key.Catalog = cmdkernel.Key(struct {
 			FromPanel, Busy, Focus, Open, Loaded bool
 			Seq                                  uint64
-		}{a.catalog.fromPanel, a.catalog.job.Busy, a.versionFiles.focusQuery, a.versionFiles.Open, a.versionFiles.Loaded, a.catalog.job.Seq})
+		}{a.catalog.fromPanel, a.catalog.job.Busy, a.versions.State.SeeksQuery(), a.versions.State.Open(), a.versions.State.Loaded(), a.catalog.job.Seq})
 		if s := a.current(); s != nil && s.repo != nil {
 			key.Source = fmt.Sprintf("%p:%d:%s", s, s.commandEpoch, cmdkernel.Key(a.liveOpenPageGuard(s, s.current())))
 		}
@@ -247,7 +247,7 @@ func (a *App) applyPanelOpen(e *cmdexec.Execution, v *panelOpenIntent) error {
 			}
 		}
 	}
-	if v.panel == "commands" && a.versionFiles.Open && a.versionFiles.Loaded && !a.versionFiles.focusQuery {
+	if v.panel == "commands" && a.versions.State.Open() && a.versions.State.Loaded() && !a.versions.State.SeeksQuery() {
 		effects = append(effects, cmdkernel.Effect{Kind: "panel.focus.deferred", Before: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&feature.PanelSummary{Panel: "version-files", Visible: true})}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&feature.PanelSummary{Panel: "version-files", Visible: true, FocusRequested: true})}}})
 	}
 	if v.form != nil && v.form.changed {
@@ -315,10 +315,8 @@ func (a *App) applyPanelOpen(e *cmdexec.Execution, v *panelOpenIntent) error {
 				}
 				a.commands.panel.open = true
 				a.commands.panel.panelSession = v.after.Session
-				if a.versionFiles.Open && a.versionFiles.Loaded {
-					a.versionFiles.focusQuery = true
-					a.versionFiles.focusRevision = false
-					a.versionFiles.focusSerial++
+				if a.versions.State.Open() && a.versions.State.Loaded() {
+					a.versions.State = a.versions.State.WithQueryFocus()
 				}
 			case "settings":
 				if v.settings != nil {

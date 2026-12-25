@@ -350,11 +350,7 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 	}
 	a.contentPanelValues(id, p)
 	if strings.HasPrefix(id, "navigation.files.") {
-		v := a.versionFiles
-		p.values["revision"] = v.RevisionDraft
-		p.values["query"] = v.Query
-		p.values["kind"] = v.Kind
-		p.values["path"] = v.Selected
+		maps.Copy(p.values, a.versions.State.FormValues())
 	}
 	switch id {
 	case "operations.filter":
@@ -520,7 +516,7 @@ func (a *App) commandSuggestions(id, name string) []string {
 		}
 		return out
 	}
-	if fileExportCommand(id) && (name == "revision" || name == "projectionToken" || name == "selectionToken") {
+	if (id == "results.export" || id == "artifact.export") && (name == "revision" || name == "projectionToken" || name == "selectionToken") {
 		return nil
 	}
 	if id == "clipboard.copy" && (name == "target" || name == "revision") {
@@ -550,11 +546,7 @@ func (a *App) commandSuggestions(id, name string) []string {
 		return out
 	}
 	if strings.HasPrefix(id, "navigation.files.") && name == "path" {
-		out := []string{}
-		for _, m := range a.versionFiles.Matches {
-			out = append(out, m.Item.Path)
-		}
-		return out
+		return a.versions.State.Paths()
 	}
 	if strings.HasPrefix(id, "diagnostics.") {
 		return a.logs.Suggestions(id, name)

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"xggit/internal/pathlabel"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -27,7 +28,7 @@ func TestBranchNameRuneBoundariesAndSiblingFocus(t *testing.T) {
 			}
 			wantHead, wantTail = string(runes[:at]), string(runes[at:])
 		}
-		head, tail := branchNameParts(label)
+		head, tail := pathlabel.Split(label)
 		if head != wantHead || tail != wantTail {
 			t.Fatalf("bad label split for %q: %q + %q", label, head, tail)
 		}
@@ -95,7 +96,7 @@ func BenchmarkBranchFit(b *testing.B) {
 		b.Run(fmt.Sprint(len(name)), func(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
-				branchNameParts(name)
+				pathlabel.Split(name)
 			}
 		})
 	}

@@ -8,6 +8,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/navigationview"
+	"xggit/internal/pathlabel"
 	"xggit/internal/typeface"
 
 	"github.com/egoist/mygo/ui"
@@ -140,7 +141,7 @@ func (a *App) sidebarProjection(c *ui.Context, owner *session) navigationFrame {
 		closed := view.closed(row.Target)
 		value := navigationview.SidebarRow{Key: key, NativeKey: f.scene + ":" + key, Label: label, Tooltip: tip, Icon: sidebarIcon(row), Depth: row.Depth, Header: row.Header, Folder: row.Folder, Reference: isReference(row), Closed: closed}
 		if value.Reference {
-			value.LabelHead, value.LabelTail = branchNameParts(label)
+			value.LabelHead, value.LabelTail = pathlabel.Split(label)
 			value.LabelFocus = snapshot.labelFocus[i]
 		}
 		if row.Header {

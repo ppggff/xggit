@@ -291,7 +291,7 @@ func TestEveryFeatureCommandIsListedOnce(t *testing.T) {
 // Each field of a saved record has one owner, and the feature's own form keeps
 // the field's name and JSON shape.
 func TestFeaturePartsOwnFieldsOfTheWorkspaceFile(t *testing.T) {
-	records := map[string]any{"AppPageSidebar": workspacesnapshot.AppPageSidebar{}, "AppPageReading": workspacesnapshot.AppPageReading{}, "AppSavedPanels": workspacesnapshot.AppSavedPanels{}}
+	records := map[string]any{"AppPageSidebar": workspacesnapshot.AppPageSidebar{}, "AppPageReading": workspacesnapshot.AppPageReading{}, "AppSavedPanels": workspacesnapshot.AppSavedPanels{}, "AppSavedVersionFiles": workspacesnapshot.AppSavedVersionFiles{}}
 	owner := map[string]string{}
 	for _, f := range registeredFeatures() {
 		for _, p := range f.parts {
@@ -349,7 +349,7 @@ func marshalText(t *testing.T, v reflect.Value) string {
 var savedChoices = map[string]string{
 	"Level": "WARN", "Section": "stdin", "Reading": "stdout",
 	"DiagnosticFilter": "仅异常", "DiagnosticSource": "上次运行", "DiagnosticKind": "Git 调用",
-	"ActionResult": "仅异常",
+	"ActionResult": "仅异常", "Kind": "blame",
 }
 
 func fillSample(v reflect.Value, text string) {

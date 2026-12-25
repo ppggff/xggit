@@ -18,6 +18,7 @@ import (
 	"xggit/internal/feature/operations"
 	"xggit/internal/feature/tag"
 	"xggit/internal/feature/theme"
+	"xggit/internal/feature/versions"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/historyview"
@@ -93,7 +94,7 @@ type savedPanels struct {
 	CommandSequences   []UISequenceRun       `json:",omitempty"`
 	CommandLibrary     savedCommandLibrary   `json:",omitempty"`
 	activity.SavedPanel
-	VersionFiles               savedVersionFiles
+	VersionFiles               versions.Saved
 	Catalog                    catalogPanelState
 	ThemeEditor                themeedit.State
 	ThemeEditorX, ThemeEditorY float32
@@ -124,7 +125,7 @@ type workspaceState struct {
 	ResumeToken    string
 }
 type pendingVersionFilesRestore struct {
-	saved savedVersionFiles
+	saved versions.Saved
 	epoch uint64
 }
 
@@ -226,7 +227,7 @@ func (a *App) workspaceSnapshot() ([]byte, error) {
 	v.omitLegacyPageLayouts()
 	v.Notifications = a.notices.history
 	editor := a.themes.Saved(a.themeHost())
-	v.Panels = savedPanels{SavedPanel: a.activity.State.Save(), VersionFiles: a.snapshotVersionFiles(), ThemeEditor: editor.Editor, ThemeEditorX: editor.X, ThemeEditorY: editor.Y, SavedWindow: a.connections.State.Save(), Commands: a.snapshotCommandPanel(), Saved: a.logs.Save(), SavedHistory: a.operations.Save(a.operationsHost()), Updates: a.updates.State.Open(), Numbers: cloneNumberDrafts(a.numberDrafts), SettingsCategory: a.settingsCategory, SettingsX: a.settingsReadingValue().X, SettingsY: a.settingsReadingValue().Y, MessageX: a.messageReadingValue().X, MessageY: a.messageReadingValue().Y, PathInput: a.pathInput, NavigatorQuery: n.query, NavigatorCategory: n.category, NavigatorSelection: n.selectedID, Palette: a.palette, Settings: a.settings, Message: a.messageOpen, SettingsDraft: a.settingsDraft, AutoLimitText: a.settingsDraft.autoLimitText, MessageCommit: a.messageCommit}
+	v.Panels = savedPanels{SavedPanel: a.activity.State.Save(), VersionFiles: a.versions.Save(a.versionsHost()), ThemeEditor: editor.Editor, ThemeEditorX: editor.X, ThemeEditorY: editor.Y, SavedWindow: a.connections.State.Save(), Commands: a.snapshotCommandPanel(), Saved: a.logs.Save(), SavedHistory: a.operations.Save(a.operationsHost()), Updates: a.updates.State.Open(), Numbers: cloneNumberDrafts(a.numberDrafts), SettingsCategory: a.settingsCategory, SettingsX: a.settingsReadingValue().X, SettingsY: a.settingsReadingValue().Y, MessageX: a.messageReadingValue().X, MessageY: a.messageReadingValue().Y, PathInput: a.pathInput, NavigatorQuery: n.query, NavigatorCategory: n.category, NavigatorSelection: n.selectedID, Palette: a.palette, Settings: a.settings, Message: a.messageOpen, SettingsDraft: a.settingsDraft, AutoLimitText: a.settingsDraft.autoLimitText, MessageCommit: a.messageCommit}
 	if a.resume.restoreFocus != "" {
 		v.Focus = a.resume.restoreFocus
 	}
@@ -236,7 +237,7 @@ func (a *App) workspaceSnapshot() ([]byte, error) {
 	if a.resume.panels != nil {
 		v.Panels = *a.resume.panels
 	}
-	if pending := a.resume.versionFiles; pending != nil && pending.epoch == a.versionFiles.epoch {
+	if pending := a.resume.versionFiles; pending != nil && pending.epoch == a.versions.State.Epoch() {
 		v.Panels.VersionFiles = pending.saved
 	}
 	if a.resume.panels == nil {
@@ -403,7 +404,7 @@ func (a *App) restorePanels() {
 	}
 	a.messageCommit = v.MessageCommit
 	a.messageOpen = v.Message
-	w.versionFiles = &pendingVersionFilesRestore{saved: v.VersionFiles, epoch: a.versionFiles.epoch}
+	w.versionFiles = &pendingVersionFilesRestore{saved: v.VersionFiles, epoch: a.versions.State.Epoch()}
 	a.restoreCommandPanel(v.Commands)
 }
 
@@ -421,7 +422,7 @@ func (a *App) restorePendingVersionFiles() {
 		return
 	}
 	w.versionFiles = nil
-	a.restoreVersionFiles(pending.saved)
+	a.restoreVersions(pending.saved)
 }
 
 func (a *App) restoreNavigatorContext() {
@@ -446,7 +447,7 @@ func (a *App) restoreNavigatorContext() {
 
 func (a *App) discardReplacedPickerRestore() {
 	w := a.resume
-	if w == nil || w.versionFiles == nil || w.versionFiles.epoch == a.versionFiles.epoch {
+	if w == nil || w.versionFiles == nil || w.versionFiles.epoch == a.versions.State.Epoch() {
 		return
 	}
 	w.versionFiles = nil

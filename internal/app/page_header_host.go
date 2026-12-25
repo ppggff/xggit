@@ -10,6 +10,7 @@ import (
 	"xggit/internal/pagekind"
 	"xggit/internal/pageui"
 	"xggit/internal/pageview"
+	"xggit/internal/pathlabel"
 	"xggit/internal/typeface"
 
 	"github.com/egoist/mygo/ui"
@@ -103,7 +104,7 @@ func (a *App) projectPageHeader(c *ui.Context, s *session) pageHeaderFrame {
 	}
 	hints := map[pagekind.Kind]map[string]string{}
 	for kind, names := range paths {
-		hints[kind] = distinguishingSuffixes(names)
+		hints[kind] = pathlabel.Hints(names)
 	}
 	occurrence := map[string]int{}
 	for _, tab := range s.pages.All() {

@@ -10,6 +10,7 @@ import (
 	"xggit/internal/navigationcommand"
 	"xggit/internal/navigationui"
 	"xggit/internal/navigationview"
+	"xggit/internal/pathlabel"
 	"xggit/internal/workspacenav"
 
 	"github.com/egoist/mygo/ui"
@@ -67,7 +68,7 @@ func TestBranchSuffixStaysVisibleWithoutCoveringActions(t *testing.T) {
 		{"功能分支修复历史列表显示与颜色的独立版本_12", "_12"},
 	} {
 		label := tc.label
-		head, tail := branchNameParts(label)
+		head, tail := pathlabel.Split(label)
 		if head+tail != label || tail == "" || !utf8.ValidString(head) || !utf8.ValidString(tail) {
 			t.Fatal("invalid name split", head, tail)
 		}
