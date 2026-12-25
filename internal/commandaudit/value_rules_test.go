@@ -13,20 +13,27 @@ func TestValueRulesKeepToValues(t *testing.T) {
 		{"internal/avatar/settings.go", "package avatar\nimport \"path/filepath\"\nfunc Look() { filepath.Glob(\"*\") }\n", "value rules read the disk: internal/avatar/settings.go:Glob"},
 		{"internal/avatar/settings.go", "package avatar\nimport \"path/filepath\"\nfunc Look(p string) bool { return filepath.IsAbs(p) }\n", ""},
 		{"internal/sourceaccess/extra.go", "package sourceaccess\nimport \"xggit/internal/exampleui\"\nvar _ exampleui.Action\n", "value rules import authority: internal/sourceaccess/extra.go:xggit/internal/exampleui"},
-		{"internal/sourceaccess/extra.go", "package sourceaccess\nimport \"xggit/internal/gitread\"\nvar _ = gitread.NewBindingFactory\n", "source access reaches past its values: internal/sourceaccess/extra.go:NewBindingFactory"},
+		{"internal/sourceaccess/extra.go", "package sourceaccess\nimport \"xggit/internal/gitread\"\nvar _ = gitread.NewBindingFactory\n", "shared package reaches past its values: internal/sourceaccess/extra.go:NewBindingFactory"},
 		{"internal/sourceaccess/extra.go", "package sourceaccess\nimport git \"xggit/internal/gitread\"\nvar _ git.Executor\n", "value rules import authority: internal/sourceaccess/extra.go:xggit/internal/gitread"},
 		{"internal/sourceaccess/extra.go", "package sourceaccess\nimport \"xggit/internal/gitread\"\nvar _ gitread.Executor\n", ""},
+		{"internal/rowset/extra.go", "package rowset\nimport \"xggit/internal/gitread\"\nvar _ gitread.Executor\n", "value rules import authority: internal/rowset/extra.go:xggit/internal/gitread"},
+		{"internal/tablecolumns/extra.go", "package tablecolumns\nimport \"fmt\"\nfunc Show() { fmt.Println(1) }\n", "shared package reaches past its values: internal/tablecolumns/extra.go:Println"},
+		{"internal/refname/extra.go", "package refname\nimport \"xggit/internal/gitread\"\nfunc Open() { gitread.NewBindingFactory() }\n", "shared package reaches past its values: internal/refname/extra.go:NewBindingFactory"},
+		{"internal/searchterm/extra.go", "package searchterm\nvar last string\n", "shared package declares a mutable global: internal/searchterm/extra.go"},
+		{"internal/filecontent/extra.go", "package filecontent\nfunc Later(f func()) { go f() }\n", "shared package starts work of its own: internal/filecontent/extra.go"},
+		{"internal/filecontent/extra.go", "package filecontent\nimport \"os\"\nfunc Read() { os.ReadFile(\"x\") }\n", "value rules import authority: internal/filecontent/extra.go:os"},
+		{"internal/searchterm/extra.go", "package searchterm\nimport \"strings\"\nfunc Low(s string) string { return strings.ToLower(s) }\n", ""},
 		// Reading pictures is the other half of the package.
 		{"internal/avatar/avatar.go", "package avatar\nimport \"os\"\nfunc Read() { os.ReadFile(\"x\") }\n", ""},
 	} {
-		if got := violations(t, map[string]string{c.file: c.source, "internal/gitread/git.go": "package gitread\ntype Executor struct{}\nfunc NewBindingFactory() {}\n"}); c.want == "" && (strings.Contains(got, "value rules") || strings.Contains(got, "source access")) || !strings.Contains(got, c.want) {
+		if got := violations(t, map[string]string{c.file: c.source, "internal/gitread/git.go": "package gitread\ntype Executor struct{}\nfunc NewBindingFactory() {}\n"}); c.want == "" && (strings.Contains(got, "value rules") || strings.Contains(got, "shared package")) || !strings.Contains(got, c.want) {
 			t.Errorf("%s\n%s", c.source, got)
 		}
 	}
 }
 
 func TestValueRulesAreReviewed(t *testing.T) {
-	for file, want := range map[string]bool{"internal/preferences/values.go": true, "internal/bookmark/bookmark.go": true, "internal/avatar/settings.go": true, "internal/avatar/avatar.go": false, "internal/sourceaccess/source.go": true} {
+	for file, want := range map[string]bool{"internal/preferences/values.go": true, "internal/bookmark/bookmark.go": true, "internal/avatar/settings.go": true, "internal/avatar/avatar.go": false, "internal/sourceaccess/source.go": true, "internal/rowset/x.go": true, "internal/tablecolumns/x.go": true, "internal/refname/x.go": true, "internal/searchterm/x.go": true, "internal/filecontent/x.go": true} {
 		r := scanned(t, map[string]string{file: "package x\nfunc Rule() int { return 1 }\n"})
 		found := false
 		for _, f := range r.Functions {

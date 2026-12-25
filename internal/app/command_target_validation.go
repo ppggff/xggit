@@ -5,6 +5,7 @@ import (
 	"strings"
 	"xggit/internal/cmdexec"
 	"xggit/internal/pagekind"
+	"xggit/internal/searchterm"
 )
 
 func (a *App) validateRepositoryOpen(id string, args cmdexec.Args) error {
@@ -45,7 +46,7 @@ func (a *App) validateHistorySearchTarget(args cmdexec.Args) error {
 		}
 		return nil
 	}
-	kind, text := commandSearchKind(args.Kind), p.draft.Text()
+	kind, text := searchterm.Kind(args.Kind), p.draft.Text()
 	if kind == "" {
 		kind = p.draft.Kind()
 	}

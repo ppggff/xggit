@@ -4,7 +4,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -50,12 +49,12 @@ var readingEdges = map[string][]string{
 	"reading_presentation.go:readingPresentationFormField": {"fieldsForTermEdit"},
 	"history_terms.go:validateHistoryTermEdit":             {"fieldsForTermEdit"},
 	"history_input_commands.go:prepareHistoryInputs":       {"historyFilter", "checkEdit", "filterTermChange"},
-	"list_find.go:historyFindPlan":                         {"historyFilter", "checkEdit", "historyLocateAction", "dropLocateMove", "validateHistoryTermEdit", "editEffectiveTerms", "changeTerms", "remapFindEdit"},
-	"history_terms.go:filterTermChange":                    {"editEffectiveTerms", "changeTerms", "resolveFindTerms", "appendHistoryTerms"},
+	"list_find.go:historyFindPlan":                         {"historyFilter", "checkEdit", "historyLocateAction", "dropLocateMove", "validateHistoryTermEdit", "editEffectiveTerms", "Change", "MoveEditing"},
+	"history_terms.go:filterTermChange":                    {"editEffectiveTerms", "Change", "Resolve", "Append"},
 	"history_terms.go:editEffectiveTerms":                  {"applyTermEdit"},
-	"history_terms.go:applyTermEdit":                       {"parseHistoryExpression", "appendHistoryTerms", "changeTerms"},
-	"history_terms.go:changeTerms":                         {"termIndex", "replacementTerm", "changeGroup", "deleteTerms", "ValidateTerms"},
-	"history_terms.go:historyFindDraftTerms":               {"replacementTerm", "appendHistoryTerms"},
+	"history_terms.go:applyTermEdit":                       {"Parse", "Append", "Change"},
+	"searchterm/edit.go:Change":                            {"Index", "Append", "replacementTerm", "changeGroup", "deleteTerms", "ValidateTerms"},
+	"searchterm/find.go:draftTerms":                        {"replacementTerm", "Append"},
 
 	"list_find.go:findInHistoryList":                     {"completeLocate"},
 	"cli_local.go:prepareLocalRequest":                   {"cliAccess", "cliFindGuard", "cliViewToken"},
@@ -85,10 +84,10 @@ var readingEdges = map[string][]string{
 	"navigator_page_identity.go:recentPageIndex":         {"readingKey", "preferReader"},
 	"reading_reuse.go:sameReadingTarget":                 {"readingKey", "matches"},
 	"reading_reuse.go:whenReadingReady":                  {"readingStillCurrent"},
-	"reading_load.go:prepare":                            {"ListRequest", "readSelection", "FileRequest", "readWorkingBase", "CheckReadHead"},
+	"reading_load.go:prepare":                            {"ListRequest", "Select", "FileRequest", "readWorkingBase", "CheckReadHead"},
 	"reading_load.go:install":                            {"installTarget", "installComparisonEndpoints", "installReadingList"},
 	"detail_read_result.go:prepareDetailRead":            {"ListRequest"},
-	"detail_read_result.go:beginDetailRead":              {"FileRequest", "readSelection", "readWorkingBase", "CheckReadHead", "CheckWorkingFileBase"},
+	"detail_read_result.go:beginDetailRead":              {"FileRequest", "Select", "readWorkingBase", "CheckReadHead", "CheckWorkingFileBase"},
 	"detail_read_result.go:installDetailResult":          {"installComparisonEndpoints", "installReadingList", "installTarget"},
 	"restore.go:capturePage":                             {"persistentTarget", "saveTarget"},
 	"restore.go:applyPageInputs":                         {"target", "installTarget"},
@@ -103,7 +102,7 @@ var readingEdges = map[string][]string{
 	"workspace_navigation.go:captureTrail":               {"saveTarget"},
 	"file_selection_execution.go:resolveFileSelection":   {"captureReadingSelection"},
 	"file_selection_execution.go:matches":                {"matchesSelection"},
-	"file_selection_execution.go:applyFileSelection":     {"FileRequest", "readSelection", "CheckWorkingFileBase"},
+	"file_selection_execution.go:applyFileSelection":     {"FileRequest", "Select", "CheckWorkingFileBase"},
 	"reading_fence.go:readingFence":                      {"captureReadingSelection"},
 	"reading_fence.go:current":                           {"matchesSelection"},
 	"reading_configuration.go:applyReadingConfiguration": {"configureReading"},
@@ -122,7 +121,7 @@ var readingEdges = map[string][]string{
 	"object_git.go:planObjectGit":                          {"appliedHistoryRange", "detached"},
 	"object_git.go:read":                                   {"refreshed"},
 	"history_location_execution.go:applyHistoryLocation":   {"appliedHistoryRange", "refreshed", "detached"},
-	"history_location_execution.go:publishHistoryLocation": {"historyRefsVersion", "sameReadRepository", "installPageMetadata", "installHistoryRange"},
+	"history_location_execution.go:publishHistoryLocation": {"historyRefsVersion", "SameRepository", "installPageMetadata", "installHistoryRange"},
 	"history_read_result.go:installHistoryResult":          {"installHistoryRange"},
 	"restore.go:restoreHistoryQuery":                       {"savedHistoryRange", "resolve"},
 }
@@ -206,15 +205,21 @@ func auditReadingFunc(name string, fn *ast.FuncDecl) []string {
 			}
 			switch key {
 			case "cli_history_search.go:cliHistoryCommand":
+				if strings.HasPrefix(call, "searchterm.") {
+					bad = append(bad, "edits or serializes terms before command admission")
+				}
 				switch method {
 				case "historyLocate", "checkAction":
 					bad = append(bad, "duplicates history.find admission in the CLI adapter")
-				case "Terms", "resolveFindTerms", "termIndex", "changeTerms", "editEffectiveTerms", "formatExpression", "parseHistoryExpression":
+				case "Terms", "editEffectiveTerms":
 					bad = append(bad, "edits or serializes terms before command admission")
 				}
 			case "cli_ui_show.go:readCLIShow", "navigator_recent_typed.go:reopenComparison", "result_navigation.go:openMatchedFile":
+				if call == "reader.Read" {
+					bad = append(bad, "reads a file outside the reading model")
+				}
 				switch method {
-				case "Changes", "ChangedPaths", "FileEntry", "readFilePolicy", "readSelection", "readFixedEndpoints", "buildTree", "setFileIdentity":
+				case "Changes", "ChangedPaths", "FileEntry", "Select", "readFixedEndpoints", "buildTree", "setFileIdentity":
 					bad = append(bad, "duplicates comparison loading: "+method)
 				}
 			}
@@ -248,18 +253,24 @@ func TestReadingArchitecture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := filepath.Join(root, "internal", "app")
-	entries, err := os.ReadDir(dir)
+	seen := map[string]bool{}
+	files, err := filepath.Glob(filepath.Join(root, "internal", "app", "*.go"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	seen := map[string]bool{}
-	for _, entry := range entries {
-		name := entry.Name()
-		if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+	terms, err := filepath.Glob(filepath.Join(root, "internal", "searchterm", "*.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range append(files, terms...) {
+		name := filepath.Base(path)
+		if strings.HasSuffix(name, "_test.go") {
 			continue
 		}
-		f, err := parser.ParseFile(token.NewFileSet(), filepath.Join(dir, name), nil, 0)
+		if filepath.Base(filepath.Dir(path)) == "searchterm" {
+			name = "searchterm/" + name
+		}
+		f, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -298,18 +309,19 @@ func TestReadingArchitectureRejectsBypasses(t *testing.T) {
 		{"cli_local.go", `func prepareLocalRequest(){a.cliAccess();a.cliViewToken(s,p);a.cliUIFindView()}`},
 		{"history_search_bar.go", `func historySearchBar(){p.historyFilter(); _ = f.page.scan.stopped}`},
 		{"cli_history_search.go", `func cliHistoryCommand(){p.historyFilter(); if p.historyLocate().action != "retry" { return }}`},
-		{"cli_history_search.go", `func cliHistoryCommand(){p.historyFilter(); args.Query = cmdexec.Text(formatExpression(p.query.Terms()))}`},
+		{"cli_history_search.go", `func cliHistoryCommand(){p.historyFilter(); args.Query = cmdexec.Text(searchterm.Format(p.query.Terms()))}`},
 		{"cli_history_search.go", `func editTerms(){ts[i].Or = true}`},
-		{"history_terms.go", `func applyTermEdit(){parseHistoryExpression(); appendHistoryTerms(); terms[i].Or = true}`},
+		{"history_terms.go", `func applyTermEdit(){searchterm.Parse(); searchterm.Append(); terms[i].Or = true}`},
 		{"history_scan.go", `func advanceHistoryScan(){MatchTerms();locateMembership();ownsLocateScan();checkAction();listFindStep();applyLocateMove()}`},
 		{"another.go", `func other(){newPage(r,title,pagekind.Compare)}`},
 		{"another.go", `func other(){p.SinglePath,p.Side=name,1}`},
 		{"another.go", `func other(){p.ReadingTarget=next}`},
 		{"cli_ui_show.go", `func readCLIShow(){v.prepare();repo.ChangedPaths(ctx,c)}`},
+		{"cli_ui_show.go", `func readCLIShow(){d.binding.Read();v.prepare();p.RequiresDiffLine();diffReadingRow();v.ValidateReading();reader.Read(ctx,repo,request)}`},
 		{"reading_reuse.go", `func whenReadingReady(){ready()}`},
 		{"navigation.go", `func sameVisit(){ _ = a.Comparison == b.Comparison }`},
 		{"navigation_receipts.go", `func consumeNavigationReceipt(){ switch fact.Kind { case "reading.failed": a.updateNavigationReading(n,s,p) } }`},
-		{"file_selection_execution.go", `func applyFileSelection(){v.FileRequest();reader.readSelection();_ = detailread.FileRequest{}}`},
+		{"file_selection_execution.go", `func applyFileSelection(){v.FileRequest();reader.Select();_ = detailread.FileRequest{}}`},
 	} {
 		f, err := parser.ParseFile(token.NewFileSet(), c.file, "package app\n"+c.source, 0)
 		if err != nil {

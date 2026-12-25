@@ -9,6 +9,7 @@ import (
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
+	"xggit/internal/readtarget"
 )
 
 // This is a runtime read of a saved page, not a saved command or a generic
@@ -174,7 +175,7 @@ func (a *App) pageRestoreContinuationCurrent(plan *pageRestoreRead) bool {
 		return false
 	}
 	p, saved := plan.page, plan.snapshot
-	return !p.restorePending() && sameReadComparison(p.repo, plan.installedRepo, saved.Comparison, saved.Scope) && p.kind == saved.Kind && p.Comparison == saved.Comparison && p.currentPath == saved.CurrentPath && p.sourceRev == saved.SourceRev && p.mode == saved.Mode && p.Side == saved.Side && p.Scope == saved.Scope && p.artifactKind == saved.ArtifactKind
+	return !p.restorePending() && readtarget.SameComparison(p.repo, plan.installedRepo, saved.Comparison, saved.Scope) && p.kind == saved.Kind && p.Comparison == saved.Comparison && p.currentPath == saved.CurrentPath && p.sourceRev == saved.SourceRev && p.mode == saved.Mode && p.Side == saved.Side && p.Scope == saved.Scope && p.artifactKind == saved.ArtifactKind
 }
 
 func pageRestoreResultMatches(plan *pageRestoreRead, result historyread.RestoreResult) bool {

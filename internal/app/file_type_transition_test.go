@@ -69,17 +69,17 @@ func TestFileTypeTransitionSelection(t *testing.T) {
 				t.Fatal(p.currentPath)
 			}
 			for _, side := range []int{0, 1} {
-				content, err := readFilePolicy(t.Context(), p.repo, p.Comparison, 0, side, "", false, f, gitread.MaxBlob, true, a)
+				content, err := readFilePolicy(t.Context(), p.repo, p.Comparison, 0, side, "", f, gitread.MaxBlob, true, a)
 				if err != nil {
 					t.Fatal(err)
 				}
-				if content.stats == nil || *content.stats != *f.Stats {
-					t.Fatalf("stats %+v want %+v", content.stats, f.Stats)
+				if content.Stats == nil || *content.Stats != *f.Stats {
+					t.Fatalf("stats %+v want %+v", content.Stats, f.Stats)
 				}
-				doc := content.model.Document()
+				doc := content.Model.Document()
 				patch, ok := doc.Patch()
 				if f.Stats.Binary {
-					if ok || content.model.HasPatch() {
+					if ok || content.Model.HasPatch() {
 						t.Fatal("partial binary diff presented as text")
 					}
 					continue
@@ -103,21 +103,6 @@ func TestFileTypeTransitionSelection(t *testing.T) {
 	}
 }
 
-func TestTypeChangeCacheRejectsChangedPatch(t *testing.T) {
-	var p filePayload
-	p.File = gitread.File{Path: "x", Status: "T"}
-	p.Patch = []byte("diff --git a/x b/x\ndeleted file mode 120000\n--- a/x\n+++ /dev/null\n@@ -1 +0,0 @@\n-before\n" +
-		"diff --git a/x b/x\nnew file mode 100644\n--- /dev/null\n+++ b/x\n@@ -0,0 +1 @@\n+after\n")
-	p.HeaderPatch = slices.Clone(p.Patch)
-	if !cacheableFilePayload(p) {
-		t.Fatal("valid pair rejected")
-	}
-	p.HeaderPatch[len(p.HeaderPatch)-2] = 'X'
-	if _, _, err := p.parsedPatches(); err == nil || cacheableFilePayload(p) {
-		t.Fatal("changed content accepted")
-	}
-}
-
 func TestWorkingTypeChangeAnchors(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	dir := p.repo.Path
@@ -137,8 +122,8 @@ func TestWorkingTypeChangeAnchors(t *testing.T) {
 		if err != nil || len(files) != 1 || files[0].Status != "T" {
 			t.Fatal(files, err)
 		}
-		content, err := readFilePolicy(t.Context(), p.repo, comp, 0, 0, scope, false, files[0], gitread.MaxBlob, true, a)
-		if err != nil || string(content.raw) != "README.md" || !content.model.HasPatch() {
+		content, err := readFilePolicy(t.Context(), p.repo, comp, 0, 0, scope, files[0], gitread.MaxBlob, true, a)
+		if err != nil || string(content.Raw) != "README.md" || !content.Model.HasPatch() {
 			t.Fatalf("%s: %v %v", scope, content, err)
 		}
 		anchors := map[string]collaboration.Anchor{}

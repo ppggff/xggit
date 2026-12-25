@@ -27,6 +27,9 @@ func blameUISource(r *Report, rel string, file *ast.File) {
 		if rel == "internal/blameui/runtime.go" {
 			allowed = append(allowed, "xggit/internal/viewui")
 		}
+		if columnLayoutUse(rel, imp) {
+			continue
+		}
 		if imp.Name != nil || !slices.Contains(allowed, path) {
 			issue("imports business or execution authority")
 		}
@@ -93,6 +96,9 @@ func blameUISource(r *Report, rel string, file *ast.File) {
 					issue("retains writable owner")
 				}
 			case *ast.TypeSpec:
+				if columnLayoutAlias(x, aliases) {
+					break
+				}
 				if x.Assign.IsValid() {
 					issue("aliases authority")
 				}

@@ -36,7 +36,7 @@ func searchHostSource(r *Report, rel string, file *ast.File) {
 			"bindSearchCommands":        {"searchcommand.Bind(p.selectIntent, p.describeMenu, p.chooseMenu)"},
 			"searchFrameValid":          {"!a.closing", "a.current() == f.owner", "f.owner.current() == f.page", "f.guard.Matches(a.liveOpenPageGuard(f.owner, f.page))", "f.document == resultProjectionToken(f.page)"},
 			"consumeSearchReport":       {"report.Scene != f.scene", "report.DocumentID != f.document", "port.check()", "action.Token != original", "!port.valid()", "f.requests[action.Key]", "a.ExecuteUICommand"},
-			"searchComponentPose":       {"p.searchSource.owner != p", "p.searchSource.native.Read()", "report.DocumentID != resultProjectionToken(p)", "report.Version != p.searchReadingVersion", "validHistoryCoordinate"},
+			"searchComponentPose":       {"p.searchSource.owner != p", "p.searchSource.native.Read()", "report.DocumentID != resultProjectionToken(p)", "report.Version != p.searchReadingVersion", "viewstate.ValidCoordinate"},
 			"readRestoredSearch":        {"!a.pageRestoreContinuationCurrent(origin)", "origin.resources", "origin.snapshot", "a.beginSearchRead"},
 			"readSnapshotSearchContext": {"!origin.installed", "origin.execution != nil", "!origin.restoring", "origin.resources.binding == nil", "a.commands.active != nil", "a.commands.activeTask != nil", "a.taskBinding != origin.resources.binding", "origin.guard.Matches"},
 		}

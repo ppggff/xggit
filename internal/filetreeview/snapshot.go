@@ -1,12 +1,13 @@
 // Package filetreeview contains detached values for the file tree surface.
 package filetreeview
 
-import "xggit/internal/stdwidgets"
-
 import (
-	"github.com/egoist/mygo/ui"
 	"maps"
 	"slices"
+	"xggit/internal/stdwidgets"
+	"xggit/internal/tablecolumns"
+
+	"github.com/egoist/mygo/ui"
 )
 
 type IntentKind uint8
@@ -42,10 +43,7 @@ type Node struct {
 	StatusColor, SelectedStatusColor, AddedColor, SelectedAddedColor, DeletedColor, SelectedDeletedColor ui.Color
 	Stats                                                                                                Stats
 }
-type ColumnWidth struct {
-	ID    string
-	Width float32
-}
+type ColumnWidth = tablecolumns.Width
 type Reading struct {
 	Installed                             bool
 	Version, ColumnsVersion, RevealSerial uint64

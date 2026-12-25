@@ -1,8 +1,6 @@
 package app
 
 import (
-	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/markdown/parser"
 	"math"
 	"strconv"
 	"strings"
@@ -11,6 +9,9 @@ import (
 	"xggit/internal/feature"
 	"xggit/internal/markdownui"
 	"xggit/internal/previewresource"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/markdown/parser"
 )
 
 func installMarkdownViewFixture(p *page) {
@@ -50,7 +51,7 @@ func TestMarkdownCodeCopyUsesActualCommandAndFrozenBlock(t *testing.T) {
 	a, _, p := operationFixture(t)
 	p.currentPath, p.sourceRev = "README.md", p.commit.OID
 	p.raw = []byte("# Code\n\n```go\nfmt.Println(1)\n```\n")
-	p.toc = newMarkdownTOC(string(p.raw))
+	p.toc = parsedMarkdownTOC(string(p.raw))
 	p.preview = 2
 	installMarkdownViewFixture(p)
 	tt := ui.NewTester(func(c *ui.Context) { a.markdownPreview(c, p) }, 600, 400)
@@ -68,7 +69,7 @@ func TestMarkdownCodeCopyUsesActualCommandAndFrozenBlock(t *testing.T) {
 	if !tt.HasText("已复制") {
 		t.Fatal("actual success not acknowledged to component")
 	}
-	block := p.toc.blocks[0]
+	block := p.toc.Blocks[0]
 	before := tt.Clipboard()
 	p.raw = []byte(strings.ReplaceAll(string(p.raw), "Println(1)", "Println(2)"))
 	r = a.ExecuteUICommand(a.pageExportRequest("clipboard.copy", cmdexec.Args{Kind: "markdown-code", Target: strconv.Itoa(block.Index), Revision: block.Key}))
@@ -81,15 +82,15 @@ func TestMarkdownReadingRestoreInstallsWithoutSemanticEvents(t *testing.T) {
 	p.currentPath, p.sourceRev = "README.md", p.commit.OID
 	p.raw = []byte("# Header\n\n" + strings.Repeat("paragraph\n\n", 150) + "```mermaid\ngraph LR\n A --> B\n```\n")
 	setBodySourceFixture(p, textCode(p.currentPath, p.raw))
-	p.toc = newMarkdownTOC(string(p.raw))
+	p.toc = parsedMarkdownTOC(string(p.raw))
 	p.preview = 2
 	installMarkdownViewFixture(p)
-	d := p.toc.diagrams[0]
+	d := p.toc.Diagrams[0]
 	p.diagramModes = map[string]string{diagramModeKey(d.Index, d.Key): "source"}
 	p.toc.open, p.toc.filter, p.toc.scroll.Y = true, "saved filter", 450
 	saved := capturePage(p)
 	count := len(a.commands.order)
-	p.toc = newMarkdownTOC(string(p.raw))
+	p.toc = parsedMarkdownTOC(string(p.raw))
 	p.diagramModes = nil
 	installMarkdownViewFixture(p)
 	copy := saved
@@ -128,7 +129,7 @@ func TestEmptyClosedMarkdownCodeCopyPreservesNativeClipboardBehavior(t *testing.
 	a, _, p := operationFixture(t)
 	p.currentPath, p.sourceRev = "README.md", p.commit.OID
 	p.raw = []byte("```go\n```\n")
-	p.toc = newMarkdownTOC(string(p.raw))
+	p.toc = parsedMarkdownTOC(string(p.raw))
 	p.preview = 2
 	installMarkdownViewFixture(p)
 	tt := ui.NewTester(func(c *ui.Context) { a.markdownPreview(c, p) }, 600, 400)

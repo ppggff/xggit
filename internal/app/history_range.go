@@ -60,7 +60,7 @@ func (r historyRange) dynamic() bool {
 // A location may publish fresh metadata only over the original observation.
 // The shared navigation token covers references and worktrees.
 func (p *page) historyRefsVersion(s *session) string {
-	return cmdkernel.Key([]any{s.navigationReferencesToken(), p.repo.Head, p.repo.Branch, s.stashes})
+	return cmdkernel.Key([]any{s.referencesToken(), p.repo.Head, p.repo.Branch, s.stashes})
 }
 
 func (r historyRange) resolve(s *session, repo *gitread.Repo) gitread.Query {

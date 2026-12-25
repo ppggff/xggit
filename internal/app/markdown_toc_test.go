@@ -4,21 +4,22 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestMarkdownTOCUsesParsedHeadingsAndUniqueOffsets(t *testing.T) {
 	source := "# **标题**\n\n```text\n# 代码不是标题\n```\n\n> # 引用标题\n\n第二节\n---\n\n## 重复\n\n## 重复\n"
-	toc := newMarkdownTOC(source)
-	if len(toc.headings) != 4 || toc.headings[0].title != "标题" || toc.headings[1].title != "第二节" || toc.headings[1].level != 2 || toc.headings[2].start == toc.headings[3].start {
-		t.Fatal(toc.headings)
+	toc := parsedMarkdownTOC(source)
+	if len(toc.Headings) != 4 || toc.Headings[0].Title != "标题" || toc.Headings[1].Title != "第二节" || toc.Headings[1].Level != 2 || toc.Headings[2].Start == toc.Headings[3].Start {
+		t.Fatal(toc.Headings)
 	}
 }
 func TestMarkdownTOCPopoverFiltersAndJumpsWithoutLosingHeadingFormat(t *testing.T) {
 	source := "# 开头\n\n" + strings.Repeat("一段正文。\n\n", 90) + "## **末尾**\n\n最后一段。\n"
-	toc := newMarkdownTOC(source)
+	toc := parsedMarkdownTOC(source)
 	a := &App{prefs: defaults()}
 	p := newPage(&gitread.Repo{Path: "/repo"}, "Markdown", "compare")
 	p.toc, p.preview, p.currentPath = toc, 2, "README.md"

@@ -18,7 +18,7 @@ func TestWorkspaceResultPortsCannotReturnGenericOrAmbientPublication(t *testing.
 		{"escape.go", `func helper(){s.installPageMetadata(p,metadata)}`},
 		{"pages.go", `func (s *session) installPageMetadata(){p.repo = fresh.Repo}`},
 		{"history_range.go", `func(r historyRange) resolve(){s.referenceTips(repo,r.mode,r.included,nil)}`},
-		{"history_read_result.go", `func(plan *historyReadPlan) sourceCurrent() bool {return sameReadRepository(plan.page.repo,plan.repo)}`},
+		{"history_read_result.go", `func(plan *historyReadPlan) sourceCurrent() bool {return readtarget.SameRepository(plan.page.repo,plan.repo)}`},
 		{"escape.go", `func helper(){apply:=a.publishCommandDetailResult;_ = apply}`},
 		{"escape.go", `type View struct{Plan *detailReadPlan}`},
 		{"escape.go", `func helper(origin *historyReadPlan){}`},

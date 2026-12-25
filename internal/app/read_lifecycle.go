@@ -658,11 +658,11 @@ func (a *App) readLifecycleGuard(e *cmdexec.Execution, j *cmdexec.Slot, generati
 	}
 	if v.catalogActivation != nil && v.catalogActivation.page != nil && ref.page != nil {
 		p := v.catalogActivation.page
-		g.Requests = append(g.Requests, cmdkernel.RequestFence{Lane: "catalog-reading-choice", Generation: p.selected.revision}, cmdkernel.RequestFence{Lane: "catalog-reading-query:" + cmdkernel.Key(p.query)})
+		g.Requests = append(g.Requests, cmdkernel.RequestFence{Lane: "catalog-reading-choice", Generation: p.selected.Revision()}, cmdkernel.RequestFence{Lane: "catalog-reading-query:" + cmdkernel.Key(p.query)})
 	}
 	if v.catalogReload != nil && ref.page != nil {
 		p := ref.page
-		g.Requests = append(g.Requests, cmdkernel.RequestFence{Lane: "catalog-reload-choice", Generation: p.selected.revision}, cmdkernel.RequestFence{Lane: "catalog-reload-query:" + cmdkernel.Key(p.query)})
+		g.Requests = append(g.Requests, cmdkernel.RequestFence{Lane: "catalog-reload-choice", Generation: p.selected.Revision()}, cmdkernel.RequestFence{Lane: "catalog-reload-query:" + cmdkernel.Key(p.query)})
 	}
 	return g
 }

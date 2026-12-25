@@ -9,6 +9,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/filebodyview"
+	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
 )
 
@@ -240,7 +241,7 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 			}
 		} else if !detailTargetPending(p) && !p.fileJob.Busy {
 			target := p.displayedReading()
-			if fixedFileRevision(target.commit) {
+			if historyread.FixedRevision(target.commit) {
 				links["commit"] = gitAddress(repo, "commit/"+target.commit).String()
 			}
 			if loc, ok := target.fixedAddress(repo, p.repo.EmptyTree); ok {

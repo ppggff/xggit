@@ -8,6 +8,7 @@ import (
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
+	"xggit/internal/searchterm"
 )
 
 // A bounded fact identifies the exact accepted inputs, never a successful read.
@@ -69,7 +70,7 @@ func prepareHistoryInputs(id string, args cmdexec.Args, p *page) (*historyInputI
 			change.Regexp, change.RegexpSet = *args.Regexp, true
 		}
 		if args.Kind != "" {
-			kind := commandSearchKind(args.Kind)
+			kind := searchterm.Kind(args.Kind)
 			change.Kind, change.KindSet = kind, true
 		}
 	case "history.filter.add":

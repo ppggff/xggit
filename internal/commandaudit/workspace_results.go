@@ -127,9 +127,9 @@ func workspaceResultSource(r *Report, rel string, file *ast.File) {
 						case "Files", "Tree":
 							issue("detail listing escapes selection service")
 						case "Select", "ReadFile":
-							owner := "internal/app/file_content.go:readSelection"
+							owner := "internal/filecontent/reader.go:Select"
 							if name == "ReadFile" {
-								owner = "internal/app/file_payload_cache.go:load"
+								owner = "internal/filecontent/cache.go:load"
 							}
 							if key != owner || !calls[x] {
 								issue("detail reader escapes original worker")
@@ -167,7 +167,7 @@ func workspaceResultSource(r *Report, rel string, file *ast.File) {
 				issue("file publisher declared outside owner")
 			}
 			body := nodePublicationText(fn.Body)
-			for _, term := range []string{"e == nil || fileOf(e) == nil || a.commands.active != e", "!v.guard.Matches(a.fileSelectionGuard(v, nil))", "task.Execution != e", "task.Slot != &p.fileJob", "task.Generation != p.fileJob.Seq", "a.taskBinding != e.Kernel.Binding", "chosen.Path != v.path", "content.repo != v.repo", "content.binding != e.Kernel.Binding", "content.revision != rev", "content.path != path", "task.Kernel.Commit", "e.Kernel.Commit"} {
+			for _, term := range []string{"e == nil || fileOf(e) == nil || a.commands.active != e", "!v.guard.Matches(a.fileSelectionGuard(v, nil))", "task.Execution != e", "task.Slot != &p.fileJob", "task.Generation != p.fileJob.Seq", "a.taskBinding != e.Kernel.Binding", "chosen.Path != v.path", "content.Repo != v.repo", "content.Binding != e.Kernel.Binding", "content.Revision != rev", "content.Path != path", "task.Kernel.Commit", "e.Kernel.Commit"} {
 				if !strings.Contains(body, term) {
 					issue("file publication loses original target: " + term)
 				}
@@ -234,7 +234,7 @@ func workspaceResultSource(r *Report, rel string, file *ast.File) {
 		guards := map[string][]string{
 			"historyMode":                   {"execution == nil", "lifecycleOf(execution) == nil && undoOf(execution) == nil", "missing_history_contract"},
 			"beginHistoryRead":              {"(plan.execution == nil) != plan.snapshot", "plan.snapshot && parent != nil", "plan.resources", "cmdkernel.DiscardCanceledRead", "next != nil && published && plan.installed && err == nil", "a.beginHistoryRead(&fill, plan.task)"},
-			"sourceCurrent":                 {"sameReadRepository(plan.page.repo, plan.repo)", "plan.page.historyRangeFor(plan.read.Query, &plan.requestedFilter)", "scope.resolve(plan.owner, plan.page.repo)", "plan.read.Query.Tips", "plan.page.historyIndex != plan.read.Index", "slices.Equal(plan.page.query.Tips, tips)", "plan.observedTips"},
+			"sourceCurrent":                 {"readtarget.SameRepository(plan.page.repo, plan.repo)", "plan.page.historyRangeFor(plan.read.Query, &plan.requestedFilter)", "scope.resolve(plan.owner, plan.page.repo)", "plan.read.Query.Tips", "plan.page.historyIndex != plan.read.Index", "slices.Equal(plan.page.query.Tips, tips)", "plan.observedTips"},
 			"historyRangeFor":               {"scope.ReferenceMode", "scope.Included", "scope.Hidden"},
 			"resolve":                       {"s.referenceTips(repo, r.mode, r.included, r.hidden)"},
 			"installHistoryRange":           {"installedFilterState(q, scope)", "p.query, p.historyIndex, p.appliedFilter = q, index, &applied"},
@@ -248,7 +248,7 @@ func workspaceResultSource(r *Report, rel string, file *ast.File) {
 			"continueSnapshotHistoryResult": {"plan.snapshot", "plan.execution == nil", "a.readSnapshotHistoryDetail"},
 			"readCommandDetail":             {"e == nil", "lifecycleOf(e) == nil && selectionOf(e) == nil && undoOf(e) == nil", "a.commands.active != e", "missing_detail_contract"},
 			"beginDetailRead":               {"(plan.execution == nil) != plan.snapshot", "plan.snapshot && parent != nil", "cmdkernel.DiscardCanceledRead", "published && pending != nil && result.failure == nil && result.contentError == nil", "fill.job = &p.statsJob", "a.beginDetailRead(&fill, plan.task)", "mergeSelection = plan.execution.Kernel.Ctx", "plan.mergeStats.Expand(ctx, repo, file.Comparison)", "plan.mergeCache.Complete(ctx, repo, file.Comparison, plan.mergeStats)"},
-			"detailReadCurrent":             {"plan.installed", "a.closing", "sameReadComparison(p.repo, plan.repo, plan.Comparison, plan.Scope)", "plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p))", "plan.job.Seq == plan.generation", "fileBodyPoseKey(p) == plan.sourceKey", "p.selected.revision == plan.selection", "p.detail.next.mode == plan.pendingMode", "plan.job != &p.detailJob || p.detail.owns(plan.generation)", "return owned && ", "p.detail.next.side == plan.pendingSide", "a.commands.active == plan.execution", "a.commands.activeTask == plan.task", "direct || a.taskBinding == plan.resources.binding"},
+			"detailReadCurrent":             {"plan.installed", "a.closing", "readtarget.SameComparison(p.repo, plan.repo, plan.Comparison, plan.Scope)", "plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p))", "plan.job.Seq == plan.generation", "fileBodyPoseKey(p) == plan.sourceKey", "p.selected.Revision() == plan.selection", "p.detail.next.mode == plan.pendingMode", "plan.job != &p.detailJob || p.detail.owns(plan.generation)", "return owned && ", "p.detail.next.side == plan.pendingSide", "a.commands.active == plan.execution", "a.commands.activeTask == plan.task", "direct || a.taskBinding == plan.resources.binding"},
 			"readRestoredDetail":            {"!a.pageRestoreContinuationCurrent(origin)", "plan.resources = origin.resources"},
 			"readSnapshotHistoryDetail":     {"!origin.sourceCurrent()", "!origin.snapshot", "!origin.installed", "origin.execution != nil", "origin.task != nil", "origin.page.primaryJob.Seq != origin.generation", "origin.guard.Matches(a.liveOpenPageGuard(origin.owner, origin.page))"},
 			"publishCommandDetailResult":    {"!a.detailReadCurrent(plan)", "plan.snapshot", "!a.detailResultMatches(plan, result)", "plan.task.Kernel.Commit", "e.Kernel.Commit(guard"},

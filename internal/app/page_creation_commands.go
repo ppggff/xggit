@@ -14,6 +14,7 @@ import (
 	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
 	"xggit/internal/readtarget"
+	"xggit/internal/searchterm"
 )
 
 func pageCreationDefinitions() []commandDefinition {
@@ -68,7 +69,7 @@ func (a *App) preparePageCreation(id string, args cmdexec.Args, s *session, p *p
 			}
 		}
 	case "history.related.open":
-		if !fixedFileRevision(args.Target) {
+		if !historyread.FixedRevision(args.Target) {
 			return args, nil, fmt.Errorf("请选择真实提交的完整 ID")
 		}
 	case "file.history", "file.blame":
@@ -111,7 +112,7 @@ func (a *App) preparePageCreation(id string, args cmdexec.Args, s *session, p *p
 				break
 			}
 		}
-		if !fixedFileRevision(args.Target) {
+		if !historyread.FixedRevision(args.Target) {
 			return args, nil, fmt.Errorf("请选择已提交的文件版本")
 		}
 	case "submodule.open":
@@ -121,7 +122,7 @@ func (a *App) preparePageCreation(id string, args cmdexec.Args, s *session, p *p
 		if args.Revision == "" {
 			args.Revision = codeSearchRevision(s, p)
 		}
-		if !fixedFileRevision(args.Revision) {
+		if !historyread.FixedRevision(args.Revision) {
 			return args, nil, fmt.Errorf("请选择已提交的文件版本")
 		}
 	case "comparison.pin":
@@ -142,7 +143,7 @@ func (a *App) preparePageCreation(id string, args cmdexec.Args, s *session, p *p
 		}
 	case "identity.search":
 		if args.Target != "" {
-			if args.Query != nil || !fixedFileRevision(args.Target) || historyRowForMetadata(p, args.Target).OID == "" {
+			if args.Query != nil || !historyread.FixedRevision(args.Target) || historyRowForMetadata(p, args.Target).OID == "" {
 				return args, nil, fmt.Errorf("提交尚未读取或已不在该页面")
 			}
 		} else if args.Query == nil || strings.TrimSpace(*args.Query) == "" {
@@ -282,7 +283,7 @@ func (a *App) historySearchCreatesPage(args cmdexec.Args) bool {
 		return false
 	}
 	if args.Kind != "" {
-		return commandSearchKind(args.Kind) == "版本代码"
+		return searchterm.Kind(args.Kind) == "版本代码"
 	}
 	return a.current() != nil && a.current().current() != nil && a.current().current().draft.Kind() == "版本代码"
 }

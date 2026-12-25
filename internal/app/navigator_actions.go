@@ -3,7 +3,9 @@ package app
 import (
 	"fmt"
 	"xggit/internal/cmdexec"
+	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
+	"xggit/internal/refname"
 )
 
 type navVisit struct {
@@ -216,7 +218,7 @@ func navAction(v navCandidate, locale ...string) string {
 	case "file", "blame":
 		return t("Enter 打开") + t(navKinds[v.Kind])
 	case "tag":
-		if v.Owner != nil && !referenceHasHistory(v.Owner, v.Target) {
+		if v.Owner != nil && !refname.HasHistory(v.Owner.refs, v.Target) {
 			return t("Enter 查看标签详情")
 		}
 		return t("Enter 定位提交 · 保留历史条件")
@@ -233,7 +235,7 @@ func (a *App) navigatorLocated(s *session, target string) {
 		kind, title := "commit", target
 		for _, ref := range s.refs {
 			if ref.Name == target {
-				kind, title = ref.Kind, refLabel(ref.Name)
+				kind, title = ref.Kind, refname.Label(ref.Name)
 				break
 			}
 		}
@@ -265,7 +267,7 @@ func (a *App) rememberLoadedReadingPage(p *page) {
 			return
 		}
 		if p.kind == pagekind.History {
-			if fixedFileRevision(p.commit.OID) {
+			if historyread.FixedRevision(p.commit.OID) {
 				a.rememberNavigator(navCandidate{Kind: "commit", Target: p.commit.OID, Title: p.commit.Subject(), Owner: s, Common: p.repo.Identity(), Worktree: p.repo.Path})
 			}
 			return
@@ -276,7 +278,7 @@ func (a *App) rememberLoadedReadingPage(p *page) {
 }
 
 func (a *App) rememberExplicitComparison(p *page) {
-	if a.commands.active == nil || a.commands.active.OperationKind != "compare-commits" || !fixedFileRevision(p.Comparison.Old) || !fixedFileRevision(p.Comparison.New) {
+	if a.commands.active == nil || a.commands.active.OperationKind != "compare-commits" || !historyread.FixedRevision(p.Comparison.Old) || !historyread.FixedRevision(p.Comparison.New) {
 		return
 	}
 	for _, s := range a.sessions.All() {
@@ -337,7 +339,7 @@ func navigatorCommand(v navCandidate) (string, cmdexec.Args) {
 		if v.Owner != nil && v.Owner.current() != nil {
 			args.Page = v.Owner.current().id
 		}
-		if v.Kind == "tag" && v.Owner != nil && !referenceHasHistory(v.Owner, v.Target) {
+		if v.Kind == "tag" && v.Owner != nil && !refname.HasHistory(v.Owner.refs, v.Target) {
 			args.Repository, args.Worktree = v.Owner.repo.Identity(), v.Worktree
 			for _, r := range v.Owner.refs {
 				if r.Name == v.Target {

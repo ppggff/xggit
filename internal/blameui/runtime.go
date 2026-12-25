@@ -2,15 +2,15 @@
 // It accepts detached projections and emits finite semantic intentions.
 package blameui
 
-import "xggit/internal/stdwidgets"
-
 import (
 	"fmt"
 	"slices"
+	"xggit/internal/blameview"
+	"xggit/internal/stdwidgets"
+	"xggit/internal/tablecolumns"
+	"xggit/internal/viewui"
 
 	"github.com/egoist/mygo/ui"
-	"xggit/internal/blameview"
-	"xggit/internal/viewui"
 )
 
 type Action struct {
@@ -144,22 +144,6 @@ func (p *native) send(action Action) {
 		return
 	}
 	p.actions = append(p.actions, action)
-}
-func (p *native) columns() ([]string, []blameview.ColumnWidth) {
-	widths := []blameview.ColumnWidth{}
-	for id, width := range p.list.Columns.Widths {
-		widths = append(widths, blameview.ColumnWidth{ID: id, Width: width})
-	}
-	slices.SortFunc(widths, func(a, b blameview.ColumnWidth) int {
-		if a.ID < b.ID {
-			return -1
-		}
-		if a.ID > b.ID {
-			return 1
-		}
-		return 0
-	})
-	return slices.Clone(p.list.Columns.Order), widths
 }
 func renderMenu(m *ui.Menu, items []blameview.MenuItem) string {
 	chosen := ""
@@ -391,11 +375,11 @@ func (r *Runtime) Render(c *ui.Context, frame blameview.Snapshot) Report {
 	report, _ := r.Reading(values.Scene)
 	report.Actions = p.actions
 	p.actions = nil
-	order, widths := p.columns()
+	columns := tablecolumns.Of(tablecolumns.Columns(p.list.Columns))
 	reading := frame.Reading()
-	if !stdwidgets.PointerHeld(c) && (!slices.Equal(order, reading.Order) || !slices.Equal(widths, reading.Widths)) {
+	if !stdwidgets.PointerHeld(c) && (!slices.Equal(columns.Order, reading.Order) || !slices.Equal(columns.Widths, reading.Widths)) {
 		report.HasColumns = true
-		report.Order, report.Widths = order, widths
+		report.Order, report.Widths = columns.Order, columns.Widths
 	}
 	return report
 }

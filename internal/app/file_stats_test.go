@@ -8,53 +8,18 @@ import (
 	"xggit/internal/workspacenav"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/editor"
 )
 
-func TestFileStatsIgnoreHeadersAndNoNewlineMarker(t *testing.T) {
-	patch := "diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -1,3 +1,4 @@\n keep\n-old\n+new\n+extra\n tail\n@@ -20,1 +21,1 @@\n-last\n\\ No newline at end of file\n+replacement\n\\ No newline at end of file\n"
-	files, err := editor.ParsePatch(patch)
-	if err != nil || len(files) != 1 {
-		t.Fatal(files, err)
-	}
-	got := statsForPatch(files[0])
-	if got.Added != 3 || got.Deleted != 2 || got.Binary {
-		t.Fatal(got)
-	}
-	// Extra unchanged context must not change totals.
-	files[0].Hunks[0].Lines = append([]string{" before", " more"}, files[0].Hunks[0].Lines...)
-	full := statsForPatch(files[0])
-	if *full != *got {
-		t.Fatal("context changed totals")
-	}
-	if !statsForPatch(editor.FilePatch{Binary: true}).Binary {
-		t.Fatal("binary counted as text")
-	}
-}
-func TestUntrackedLineStats(t *testing.T) {
-	for _, tc := range []struct {
-		text string
-		n    int
-	}{{"", 0}, {"one", 1}, {"one\n", 1}, {"one\r\ntwo\r\n", 2}, {"\n\n", 2}} {
-		got := statsForUntracked([]byte(tc.text))
-		if got.Added != tc.n || got.Deleted != 0 || got.Binary {
-			t.Fatal(tc, got)
-		}
-	}
-	if !statsForUntracked([]byte{0, 1, 2}).Binary {
-		t.Fatal("binary reported as added lines")
-	}
-}
 func TestFileStatsFollowLoadedIdentityAndSnapshot(t *testing.T) {
 	p := newPage(&gitread.Repo{}, "history", "history")
 	setFileIdentity(p, gitread.File{Path: "a"})
-	p.file.Stats = &fileChangeStats{Added: 12, Deleted: 5}
+	p.file.Stats = &gitread.LineStats{Added: 12, Deleted: 5}
 	rememberDetail(p)
 	setFileIdentity(p, gitread.File{Path: "b"})
 	if p.file.Stats != nil || p.detail.shown.file.Stats.Added != 12 {
 		t.Fatal("stale stats or snapshot lost")
 	}
-	p.file.Stats = &fileChangeStats{Added: 1}
+	p.file.Stats = &gitread.LineStats{Added: 1}
 	p.clearCommitDetails("")
 	if p.file.Stats != nil {
 		t.Fatal("empty details retained totals")

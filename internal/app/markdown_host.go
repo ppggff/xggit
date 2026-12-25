@@ -18,7 +18,7 @@ func (a *App) markdownProjection(p *page) markdownview.Snapshot {
 	owner := a.markdownOwner(p)
 	v := markdownview.Values{WrapCode: a.prefs.MarkdownCodeWrap, Target: -1, ReadOnly: p.loadingSnapshot, Owner: owner}
 	if p.toc != nil {
-		v.Source = p.toc.source
+		v.Source = p.toc.Source
 	} else {
 		v.Source = string(p.raw)
 	}
@@ -30,10 +30,10 @@ func (a *App) markdownProjection(p *page) markdownview.Snapshot {
 	if toc := p.toc; toc != nil {
 		v.Open, v.Filter, v.Target = toc.open, toc.filter, toc.target
 		v.Reading = markdownview.Reading{X: toc.scroll.X, Y: toc.scroll.Y, Version: toc.restoreVersion}
-		for _, h := range toc.headings {
-			headings = append(headings, markdownview.Heading{Title: h.title, Level: h.level, Position: h.start})
+		for _, h := range toc.Headings {
+			headings = append(headings, markdownview.Heading{Title: h.Title, Level: h.Level, Position: h.Start})
 		}
-		for _, d := range toc.blocks {
+		for _, d := range toc.Blocks {
 			blocks = append(blocks, markdownview.CodeBlock{Index: d.Index, Key: d.Key, Mode: diagramMode(p, d.Index, d.Key), Language: d.Language, Open: d.Open})
 		}
 	}

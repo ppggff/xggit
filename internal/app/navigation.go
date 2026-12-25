@@ -45,10 +45,10 @@ func currentVisit(p *page) visit {
 		return v
 	}
 	v.cursor = historyGraphCursor(p)
-	v.selectionRevision = p.selected.revision
+	v.selectionRevision = p.selected.Revision()
 	v.historyGeneration = p.primaryJob.Seq
 	commits := p.commits
-	if small, ok := smallHistorySelection(p, &p.selected.Selection); ok {
+	if small, ok := smallHistorySelection(p, &p.selected); ok {
 		commits = small
 	}
 	for _, commit := range commits {
@@ -85,7 +85,7 @@ func visitAlreadyObserved(n *navigation, p *page) bool {
 	if view := p.comparisonInspection; view != nil {
 		current.commit = view.commit
 	}
-	return sameWindow && sameVisitTarget(v, current) && v.start == p.historyStart && v.selectionRevision == p.selected.revision && v.cursor == historyGraphCursor(p)
+	return sameWindow && sameVisitTarget(v, current) && v.start == p.historyStart && v.selectionRevision == p.selected.Revision() && v.cursor == historyGraphCursor(p)
 }
 
 // Freeze the reading at the visit. Later changes to a hidden page must not

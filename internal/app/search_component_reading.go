@@ -1,16 +1,16 @@
 package app
 
-import "xggit/internal/stdwidgets"
-
 import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/searchui"
 	"xggit/internal/searchview"
+	"xggit/internal/stdwidgets"
+	viewstate "xggit/internal/viewstate"
 )
 
 func (p *page) restoreSearchPosition(position stdwidgets.ListPosition) {
 	position.Row = max(0, position.Row)
-	if !validHistoryCoordinate(position.Offset) {
+	if !viewstate.ValidCoordinate(position.Offset) {
 		position.Offset = 0
 	}
 	p.searchPosition = position
@@ -45,7 +45,7 @@ func (p *page) searchComponentPose() (searchui.Report, bool) {
 		return searchui.Report{}, false
 	}
 	report, ok := p.searchSource.native.Read()
-	if !ok || !report.Ready || report.Scene != p.searchSource.scene || report.DocumentID != p.searchSource.document || report.DocumentID != resultProjectionToken(p) || report.Version != p.searchReadingVersion || report.Position.Row < 0 || !validHistoryCoordinate(report.Position.Offset) {
+	if !ok || !report.Ready || report.Scene != p.searchSource.scene || report.DocumentID != p.searchSource.document || report.DocumentID != resultProjectionToken(p) || report.Version != p.searchReadingVersion || report.Position.Row < 0 || !viewstate.ValidCoordinate(report.Position.Offset) {
 		return searchui.Report{}, false
 	}
 	if p.searchDelivery.Version != 0 && report.DeliveryConsumed != p.searchDelivery.Version {
@@ -65,7 +65,7 @@ func (p *page) captureSearchComponentPose() {
 	}
 	if report, ok := p.searchComponentPose(); ok {
 		p.searchPosition = report.Position
-		if report.ContextID == searchContextIdentity(p) && report.ContextReady && validHistoryCoordinate(float64(report.ContextX)) && validHistoryCoordinate(float64(report.ContextY)) {
+		if report.ContextID == searchContextIdentity(p) && report.ContextReady && viewstate.ValidCoordinate(float64(report.ContextX)) && viewstate.ValidCoordinate(float64(report.ContextY)) {
 			p.searchContextX, p.searchContextY = report.ContextX, report.ContextY
 		}
 	}

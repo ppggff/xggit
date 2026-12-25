@@ -19,8 +19,11 @@ import (
 	"xggit/internal/feature/search"
 	"xggit/internal/feature/sidebar"
 	"xggit/internal/gitread"
+	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
 	"xggit/internal/preferences"
+	"xggit/internal/refname"
+	"xggit/internal/searchterm"
 	"xggit/internal/stdreader"
 )
 
@@ -74,7 +77,7 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 		if page := s.current(); page != nil {
 			p.values["page"] = page.id
 			p.values["query"] = page.draft.Text()
-			p.values["kind"] = commandSearchKindID(page.draft.Kind())
+			p.values["kind"] = searchterm.KindID(page.draft.Kind())
 			p.values["regexp"] = strconv.FormatBool(page.draft.Regexp())
 			if page.draft.Kind() == gitread.ExpressionKind { // as in the search bar: a new condition starts empty
 				p.values["query"], p.values["regexp"] = "", "false"
@@ -314,7 +317,7 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 		if s := a.current(); s != nil && s.current() != nil {
 			page := s.current()
 			p.values["projectionToken"], p.values["selectionToken"] = historyProjectionToken(page), historySelectionToken(page)
-			if fixedFileRevision(page.commit.OID) {
+			if historyread.FixedRevision(page.commit.OID) {
 				data, _ := json.Marshal([]string{page.commit.OID})
 				p.values["commits"] = string(data)
 			}
@@ -631,7 +634,7 @@ func (a *App) commandSuggestions(id, name string) []string {
 		if id == "history.scope" {
 			if s, p, err := a.commandOwnerPage(cmdexec.Args{Repository: a.commands.panel.values["repository"], Page: a.commands.panel.values["page"]}, func(p *page) bool { return p != nil }); err == nil {
 				for _, ref := range s.refs {
-					if ref.IsCommit() && isReference(sideRow{Kind: ref.Kind}) {
+					if ref.IsCommit() && refname.IsReference(ref.Kind) {
 						out.add(ref.Name)
 					}
 				}
@@ -760,7 +763,7 @@ func (a *App) commandSuggestionLabel(id, value string) string {
 }
 func commandEnumLabel(value, locale string) string {
 	labels := map[string]string{"sidebar": "侧栏", "details": "详情", "files": "文件栏", "replace": "替换选集", "toggle": "切换选中", "range": "区间选择", "ranges": "区间组合", "add": "加入选集", "remove": "移出选集"}
-	if kind := commandSearchKind(value); kind != "" {
+	if kind := searchterm.Kind(value); kind != "" {
 		return localize(locale, kind)
 	}
 	if label := labels[value]; label != "" {
@@ -788,7 +791,7 @@ func commandValuesFor(a *App, id string, values map[string]string) map[string]st
 		if value, ok := values[p.Name]; ok {
 			if p.Name == "kind" && !sequenceCommandID(id) {
 				for _, id := range []string{"commit", "message", "author", "committer", "pickaxe", "ref", "code"} {
-					if value == commandSearchKind(id) {
+					if value == searchterm.Kind(id) {
 						value = id
 						break
 					}

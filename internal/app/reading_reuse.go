@@ -5,7 +5,9 @@ import (
 	"context"
 
 	"xggit/internal/cmdexec"
+	"xggit/internal/filecontent"
 	"xggit/internal/gitread"
+	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
 )
 
@@ -40,16 +42,16 @@ func chooseReadingPage(s *session, repo *gitread.Repo, matches func(*page) bool)
 	return best
 }
 
-func (a *App) matchingReadingPage(s *session, candidate *page, content *fileContent) *page {
+func (a *App) matchingReadingPage(s *session, candidate *page, content *filecontent.Content) *page {
 	return a.findReadingPage(s, candidate.repo, func(tab *page) bool {
 		if !sameReadingTarget(tab, candidate, content) {
 			return false
 		}
-		return content == nil || fixedFileRevision(content.revision) || !readingPending(tab) && matchesReadingContent(tab, candidate, content)
+		return content == nil || historyread.FixedRevision(content.Revision) || !readingPending(tab) && matchesReadingContent(tab, candidate, content)
 	})
 }
 
-func sameReadingTarget(tab, candidate *page, content *fileContent) bool {
+func sameReadingTarget(tab, candidate *page, content *filecontent.Content) bool {
 	// An explicit open additionally requires the live reader to satisfy
 	// the requested presentation. Recents may activate an inspected tab.
 	if !candidate.readingKey().matches(tab) || tab.comparisonInspection != nil {
@@ -70,7 +72,7 @@ func sameReadingTarget(tab, candidate *page, content *fileContent) bool {
 			return false
 		}
 		if candidate.mode == 1 {
-			return tab.Comparison.New == content.revision
+			return tab.Comparison.New == content.Revision
 		}
 		return candidate.Comparison.Fixed()
 	}
@@ -80,18 +82,18 @@ func sameReadingTarget(tab, candidate *page, content *fileContent) bool {
 	return (tab.file.Mode == "160000") == (len(candidate.files) == 1 && candidate.files[0].Mode == "160000")
 }
 
-func matchesReadingContent(tab, candidate *page, content *fileContent) bool {
-	if tab.sourceRev != content.revision || tab.sourcePath != content.path || tab.largeFile || tab.body == nil {
+func matchesReadingContent(tab, candidate *page, content *filecontent.Content) bool {
+	if tab.sourceRev != content.Revision || tab.sourcePath != content.Path || tab.largeFile || tab.body == nil {
 		return false
 	}
-	if content.model.HasPatch() && content.mode == 0 {
+	if content.Model.HasPatch() && content.Mode == 0 {
 		if !tab.hasDiff() || tab.file.OldPath != candidate.file.OldPath {
 			return false
 		}
 	} else if !tab.hasSource() {
 		return false
 	}
-	return bytes.Equal(tab.raw, content.raw)
+	return bytes.Equal(tab.raw, content.Raw)
 }
 
 func readingJob(p *page) *cmdexec.Slot {

@@ -1,9 +1,9 @@
 package blameview
 
-import "xggit/internal/stdwidgets"
-
 import (
 	"slices"
+	"xggit/internal/stdwidgets"
+	"xggit/internal/tablecolumns"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
@@ -37,10 +37,7 @@ type Reading struct {
 	Order         []string
 	Widths        []ColumnWidth
 }
-type ColumnWidth struct {
-	ID    string
-	Width float32
-}
+type ColumnWidth = tablecolumns.Width
 type Label struct{ Key, Text string }
 type MenuItem struct {
 	Key, Label          string

@@ -6,6 +6,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+	"xggit/internal/historyread"
 )
 
 type historyMetadataRequest struct {
@@ -31,7 +32,7 @@ func historyRowForMetadata(p *page, id string) gitread.Commit {
 func (a *App) readHistoryMetadata(e *cmdexec.Execution, request historyMetadataRequest, apply func(gitread.Commit) error) error {
 	s, p := request.owner, request.page
 	guard := a.liveOpenPageGuard(s, p)
-	if guard.PageIncarnation == 0 || !fixedFileRevision(request.row.OID) {
+	if guard.PageIncarnation == 0 || !historyread.FixedRevision(request.row.OID) {
 		return fmt.Errorf("提交尚未读取或已不在该页面")
 	}
 	repo := p.repo

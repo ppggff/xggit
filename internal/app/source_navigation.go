@@ -4,6 +4,7 @@ import (
 	"slices"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
+	"xggit/internal/readtarget"
 )
 
 // A worktree owns exactly one first-slot page. The remaining visible pages
@@ -36,11 +37,11 @@ func (a *App) worktreeMain(s *session, r *gitread.Repo) *page {
 // Metadata discovery is scoped to the worktree. An ordinary tab may be
 // selected while viewing a different worktree in the first slot.
 func (s *session) updateWorktreeRepository(r *gitread.Repo) {
-	if sameReadRepository(s.repo, r) {
+	if readtarget.SameRepository(s.repo, r) {
 		s.repo = r
 	}
 	update := func(p *page) {
-		if p != nil && sameReadRepository(p.repo, r) {
+		if p != nil && readtarget.SameRepository(p.repo, r) {
 			p.pageState = p.withRepo(r)
 		}
 	}

@@ -1,14 +1,15 @@
 // Package historyui owns history widgets and native gesture candidates only.
 package historyui
 
-import "xggit/internal/stdwidgets"
-
 import (
-	"github.com/egoist/mygo/ui"
 	"slices"
 	"time"
 	"xggit/internal/historycommand"
 	"xggit/internal/historyview"
+	"xggit/internal/stdwidgets"
+	"xggit/internal/tablecolumns"
+
+	"github.com/egoist/mygo/ui"
 )
 
 type Action struct {
@@ -173,21 +174,9 @@ func (p *pane) mount(frame historyview.Snapshot) {
 func (p *pane) reading() historyview.Reading {
 	v := p.values.Reading
 	v.Position = p.anchor.Position()
-	v.Columns = historyview.ColumnLayout{Order: slices.Clone(p.list.Columns.Order)}
-	for id, width := range p.list.Columns.Widths {
-		v.Columns.Widths = append(v.Columns.Widths, historyview.ColumnWidth{ID: id, Width: width})
-	}
+	v.Columns = tablecolumns.Of(tablecolumns.Columns(p.list.Columns))
 	v.GraphX = p.graphScroll.X
 	v.ConditionX, v.ConditionY = p.conditionScroll.X, p.conditionScroll.Y
-	slices.SortFunc(v.Columns.Widths, func(a, b historyview.ColumnWidth) int {
-		if a.ID < b.ID {
-			return -1
-		}
-		if a.ID > b.ID {
-			return 1
-		}
-		return 0
-	})
 	return v
 }
 func (r *Runtime) Reading(scene string) (Report, bool) {

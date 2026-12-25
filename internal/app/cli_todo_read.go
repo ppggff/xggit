@@ -10,6 +10,7 @@ import (
 
 	"xggit/internal/automation"
 	"xggit/internal/collaboration"
+	"xggit/internal/historyread"
 )
 
 type cliTodoItem struct {
@@ -57,11 +58,11 @@ func fixedCLISource(anchor collaboration.Anchor) bool {
 	}
 	switch anchor.Kind {
 	case "commit":
-		return fixedFileRevision(anchor.OID)
+		return historyread.FixedRevision(anchor.OID)
 	case "comparison":
-		return fixedFileRevision(anchor.Old) && fixedFileRevision(anchor.New)
+		return historyread.FixedRevision(anchor.Old) && historyread.FixedRevision(anchor.New)
 	case "line":
-		return fixedFileRevision(anchor.OID) && fixedFileRevision(anchor.Old) && fixedFileRevision(anchor.New) &&
+		return historyread.FixedRevision(anchor.OID) && historyread.FixedRevision(anchor.Old) && historyread.FixedRevision(anchor.New) &&
 			anchor.Context != "" && anchor.Path != "" && anchor.Line > 0 && anchor.EndLine >= anchor.Line &&
 			(anchor.Side == "new" || anchor.Side == "old")
 	}

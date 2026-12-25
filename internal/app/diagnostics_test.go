@@ -1,7 +1,6 @@
 package app
 
 import (
-	"context"
 	"strings"
 	"testing"
 	"time"
@@ -10,7 +9,6 @@ import (
 	"xggit/internal/feature/logs"
 	"xggit/internal/gitread"
 	"xggit/internal/preferences"
-	"xggit/internal/previewexec"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -46,19 +44,6 @@ func TestDiagnosticsConsoleFitsAndCloses(t *testing.T) {
 				t.Fatal(err, "did not close")
 			}
 		}
-	}
-}
-
-func TestTextImageSniffingDoesNotCreateFalseDiagnosticFailure(t *testing.T) {
-	before := diagnostic.Default.Snapshot()
-	a := &App{}
-	_, _ = a.fileReader().previewImage(context.Background(), "notes.md", []byte("ordinary text"))
-	after := diagnostic.Default.Snapshot()
-	if len(after) != len(before) {
-		t.Fatal("unsupported ordinary text was logged as a rendering error")
-	}
-	if !previewexec.ImageExtension("diagram.SVG") || !previewexec.ImageExtension("photo.png") || previewexec.ImageExtension("file.go") {
-		t.Fatal("preview trace classification changed")
 	}
 }
 

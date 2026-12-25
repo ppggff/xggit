@@ -9,8 +9,8 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature/sidebar"
-	"xggit/internal/gitread"
 	"xggit/internal/navigationview"
+	"xggit/internal/refname"
 )
 
 // Requests and original owners stay in Core. UI menu keys carry no executable
@@ -41,41 +41,6 @@ func (a *App) newNavigationMenuPlan(owner *session) *navigationMenuPlan {
 	return p
 }
 
-// Reference identity is shared by navigation and history. The detached
-// copies detect replacements and in-place updates without encoding every ref
-// on pointer-driven frames.
-type navigationReferences struct {
-	// One recent reference order for pages using the same snapshot.
-	sidebarRefOrder *sidebarRefOrder
-	byName          map[string]int
-	tracking        []trackingRole
-	remoteGroups    []string
-	refs            []gitread.Ref
-	worktrees       []gitread.Worktree
-	token           string
-}
-
-func (s *session) referenceLookup() *navigationReferences {
-	cached := &s.navigationReferences
-	if cached.token == "" || !slices.Equal(cached.refs, s.refs) || !slices.Equal(cached.worktrees, s.worktrees) {
-		next := navigationReferences{refs: slices.Clone(s.refs), worktrees: slices.Clone(s.worktrees), token: cmdkernel.Key([]any{s.refs, s.worktrees}), byName: make(map[string]int, len(s.refs))}
-		groups := map[string]bool{}
-		for i, r := range s.refs {
-			next.byName[r.Name] = i
-			if r.Kind == "remote" {
-				groups[sidebar.GroupID(refGroup(r))] = true
-			}
-		}
-		for id := range groups {
-			next.remoteGroups = append(next.remoteGroups, id)
-		}
-		next.tracking = next.trackingUpstreams()
-		*cached = next
-	}
-	return cached
-}
-func (s *session) navigationReferencesToken() string { return s.referenceLookup().token }
-
 func (a *App) navigationMenuToken(owner *session) string {
 	if owner == nil {
 		return ""
@@ -98,7 +63,7 @@ func (a *App) navigationMenuToken(owner *session) string {
 	}
 	// Recent observations and keyboard cursor do not alter these menu intents.
 	// Applied scope, original target/ref, source and relevant preferences do.
-	return cmdkernel.Key([]any{a.commandRun(), fmt.Sprintf("%p:%d", owner, owner.commandEpoch), owner.repo.Location(), current, primary, query, owner.navigationReferencesToken(), owner.current().sidebar.Filter(), owner.current().sidebar.Sort(), owner.current().sidebar.Mode(), owner.current().sidebar.Orders(), owner.current().sidebar.Collapsed(), owner.current().sidebar.FilterCollapsed(), owner.current().included, owner.current().hidden, owner.current().scopeRefs, a.prefs.Stars[owner.repo.Identity()], executor, errorKey})
+	return cmdkernel.Key([]any{a.commandRun(), fmt.Sprintf("%p:%d", owner, owner.commandEpoch), owner.repo.Location(), current, primary, query, owner.referencesToken(), owner.current().sidebar.Filter(), owner.current().sidebar.Sort(), owner.current().sidebar.Mode(), owner.current().sidebar.Orders(), owner.current().sidebar.Collapsed(), owner.current().sidebar.FilterCollapsed(), owner.current().included, owner.current().hidden, owner.current().scopeRefs, a.prefs.Stars[owner.repo.Identity()], executor, errorKey})
 }
 func (a *App) navigationMenuValid(plan *navigationMenuPlan) bool {
 	if plan == nil || a.closing || plan.owner == nil || plan.run != a.commandRun() || a.current() != plan.owner || plan.owner.commandEpoch != plan.epoch || plan.owner.current() != plan.page || plan.page != nil && plan.page.commandInstance != plan.pageInstance || plan.owner.pages.Len() == 0 || plan.owner.pages.At(0) != plan.primary || plan.primary.commandInstance != plan.primaryInstance {
@@ -169,9 +134,9 @@ func (a *App) navigationReferenceMenu(plan *navigationMenuPlan, row sideRow) []n
 		}
 		items = append(items, plan.item(a.tr("查看标签详情"), "tag.open", args, plan.page == nil, false))
 	}
-	hasHistory := referenceHasHistory(s, row.Target)
+	hasHistory := refname.HasHistory(s.refs, row.Target)
 	items = append(items, plan.item(a.tr("定位到提交"), "history.locate", locate, !hasHistory || plan.primary == nil, false))
-	if s.current().dynamicReferences() && isReference(row) && hasHistory {
+	if s.current().dynamicReferences() && refname.IsReference(row.Kind) && hasHistory {
 		items = append(items, plan.item(a.tr("只显示此引用的历史"), "history.scope", cmdexec.Args{Repository: owner, Mode: "only", Target: row.Target}, false, false), plan.item(a.tr("加入选定引用范围"), "history.scope", cmdexec.Args{Repository: owner, Mode: "include", Target: row.Target, Enabled: cmdexec.Bool(true)}, false, s.current().included[row.Target]))
 		mode, label, enabled := "hide", "隐藏此引用", cmdexec.Bool(true)
 		if s.current().hidden[row.Target] {
@@ -179,10 +144,10 @@ func (a *App) navigationReferenceMenu(plan *navigationMenuPlan, row sideRow) []n
 		}
 		items = append(items, plan.item(a.tr(label), "history.scope", cmdexec.Args{Repository: owner, Mode: mode, Target: row.Target, Enabled: enabled}, false, false))
 	}
-	if row.Group == "收藏" || isReference(row) || row.Kind == "commit" {
+	if row.Group == "收藏" || refname.IsReference(row.Kind) || row.Kind == "commit" {
 		label := strings.TrimPrefix(row.Label, "★ ")
-		if isReference(row) {
-			label = refLabel(row.Target)
+		if refname.IsReference(row.Kind) {
+			label = refname.Label(row.Target)
 		}
 		item := bookmark.Bookmark{Kind: row.Kind, Target: row.Target, Path: row.Path, Label: label}
 		items = append(items, plan.item(a.tr("收藏 / 取消收藏"), "favorite.set", cmdexec.Args{Repository: owner, Kind: item.Kind, Target: item.Target, Path: item.Path, Name: item.Label, Enabled: cmdexec.Bool(bookmark.Index(a.prefs.Stars[s.repo.Identity()], item) < 0)}, false, false))
@@ -271,7 +236,7 @@ func (a *App) navigationScopeMenu(plan *navigationMenuPlan) []navigationview.Men
 		}
 		sort.Strings(names)
 		for _, name := range names {
-			items = append(items, plan.item(a.tr(group.prefix)+referenceKind(name, a.prefs.Language)+" · "+refLabel(name), "history.scope", cmdexec.Args{Repository: owner, Mode: group.mode, Target: name, Enabled: cmdexec.Bool(false)}, false, false))
+			items = append(items, plan.item(a.tr(group.prefix)+a.tr(refname.KindLabel(name))+" · "+refname.Label(name), "history.scope", cmdexec.Args{Repository: owner, Mode: group.mode, Target: name, Enabled: cmdexec.Bool(false)}, false, false))
 		}
 	}
 	return append(items, navigationview.MenuItem{Separator: true}, plan.item(a.tr("恢复全部引用"), "history.scope", cmdexec.Args{Repository: owner, Mode: "all"}, s.current().referenceMode == "all" && len(s.current().hidden) == 0, false))

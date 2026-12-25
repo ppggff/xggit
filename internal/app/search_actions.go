@@ -45,7 +45,7 @@ func selectedMatches(p *page) []gitread.Match {
 	return out
 }
 func selectedHistory(p *page) []gitread.Commit {
-	if small, ok := smallHistorySelection(p, &p.selected.Selection); ok {
+	if small, ok := smallHistorySelection(p, &p.selected); ok {
 		return small
 	}
 	var out []gitread.Commit

@@ -69,12 +69,12 @@ func TestRealConflictSourcesAbsentStagesAndRestore(t *testing.T) {
 			p := newPage(r, "conflict", "working")
 			p.Scope = "conflicts"
 			p.Side = side
-			apply, err := readFile(context.Background(), r, gitread.Comparison{}, 0, side, "conflicts", false, f)
+			apply, err := readFile(context.Background(), r, gitread.Comparison{}, 0, side, "conflicts", f)
 			if err != nil {
 				t.Fatal(f.Path, side, err)
 			}
 			setFileIdentity(p, f)
-			apply.install(&App{}, p)
+			(&App{}).installFileContent(p, apply)
 			absent := f.Path == "added.txt" && side == 1 || f.Path == "deleted.txt" && side == 2
 			if absent {
 				if p.hasSource() || p.raw != nil || !strings.Contains(p.message, "不存在所选版本") {

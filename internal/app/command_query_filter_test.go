@@ -6,9 +6,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
+	"xggit/internal/searchterm"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // Hold Git's completion on the owner queue after issuing the first filter.
@@ -199,7 +201,7 @@ func TestCommandQueryFilterAdmissionDuringLoad(t *testing.T) {
 			}
 			ready := f.locateState(t)
 			if !f.pageState(t).HistorySearch.CanEdit || ready.Actions["ui.filter"] != "available" || ready.Find.Availability != "available" ||
-				ready.Find.ViewToken == v.Find.ViewToken || ready.Find.Count != 2 || !p.query.Terms()[1].Or || !findTerms(p.historyFind)[1].Or {
+				ready.Find.ViewToken == v.Find.ViewToken || ready.Find.Count != 2 || !p.query.Terms()[1].Or || !searchterm.Of(p.historyFind)[1].Or {
 				t.Fatal("settled list did not retain the original conditions", ready.Find)
 			}
 			f.rejectFindToken(t, v.Find.ViewToken)

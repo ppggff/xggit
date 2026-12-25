@@ -11,6 +11,9 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/gitread"
+	"xggit/internal/historyread"
+	"xggit/internal/refname"
+	"xggit/internal/searchterm"
 	"xggit/internal/sourceread"
 )
 
@@ -80,14 +83,14 @@ func (p *objectGitPlan) read(ctx context.Context) (objectData, error) {
 		if strings.HasPrefix(rev, "-") || strings.ContainsAny(rev, ":{} \n\t") || strings.Contains(rev, "..") {
 			return "", fmt.Errorf("invalid revision")
 		}
-		if rev != "HEAD" && !strings.HasPrefix(rev, "refs/") && !fixedFileRevision(rev) {
+		if rev != "HEAD" && !strings.HasPrefix(rev, "refs/") && !historyread.FixedRevision(rev) {
 			refs, e := repo.Refs(ctx)
 			if e != nil {
 				return "", e
 			}
 			matches := 0
 			for _, ref := range refs {
-				if refLabel(ref.Name) == rev {
+				if refname.Label(ref.Name) == rev {
 					matches++
 				}
 			}
@@ -171,7 +174,7 @@ func (p *objectGitPlan) read(ctx context.Context) (objectData, error) {
 			q.Kind, q.Regexp = "提交信息", false
 		}
 		if v := t.Get("expr"); v != "" {
-			ts, err := parseHistoryExpression(v, nil)
+			ts, err := searchterm.Parse(v, nil)
 			if err != nil {
 				return nil, err
 			}

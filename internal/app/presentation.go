@@ -11,6 +11,7 @@ import (
 	"xggit/internal/pagekind"
 	"xggit/internal/pathlabel"
 	"xggit/internal/preferences"
+	"xggit/internal/refname"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -214,7 +215,7 @@ func branchLabelFocus(rows []sideRow, filter string) map[int]int {
 		return group{row.Kind, filepath.Dir(row.Target), tail}
 	}
 	for i, row := range rows {
-		if !isReference(row) || row.Folder || row.Header {
+		if !refname.IsReference(row.Kind) || row.Folder || row.Header {
 			continue
 		}
 		if needle != "" {
@@ -243,7 +244,7 @@ func branchLabelFocus(rows []sideRow, filter string) map[int]int {
 	}
 	if len(groups) != 0 {
 		for i, row := range rows {
-			if !isReference(row) || row.Folder || row.Header || result[i] > 0 || len(row.Label) <= 18 {
+			if !refname.IsReference(row.Kind) || row.Folder || row.Header || result[i] > 0 || len(row.Label) <= 18 {
 				continue
 			}
 			p := groups[groupFor(row)]

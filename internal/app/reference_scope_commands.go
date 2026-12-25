@@ -12,6 +12,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/pagekind"
+	"xggit/internal/refname"
 )
 
 type referenceScopeSummary struct {
@@ -153,7 +154,7 @@ func prepareReferenceScope(id string, args cmdexec.Args, s *session, p *page) (*
 		if enabled || mode == "only" || mode == "restore" {
 			found := false
 			for _, ref := range s.refs {
-				found = found || ref.Name == target && ref.IsCommit() && isReference(sideRow{Kind: ref.Kind})
+				found = found || ref.Name == target && ref.IsCommit() && refname.IsReference(ref.Kind)
 			}
 			if !found {
 				return nil, fmt.Errorf("引用已不存在或不指向提交，请刷新后重试")

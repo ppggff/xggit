@@ -41,9 +41,9 @@ func resultProjection(p *page) *resultProjectionIdentity {
 		v.projection++
 		v.selection = 0
 	}
-	if v.selection == 0 || v.modelRow != row || v.modelRevision != p.matchSelected.revision {
+	if v.selection == 0 || v.modelRow != row || v.modelRevision != p.matchSelected.Revision() {
 		v.selection++
-		v.modelRow, v.modelRevision = row, p.matchSelected.revision
+		v.modelRow, v.modelRevision = row, p.matchSelected.Revision()
 		v.value = resultSelectionValue(p, row, selectedResultRows(p))
 	}
 	return v

@@ -5,10 +5,12 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/historyrow"
 	"xggit/internal/stdwidgets"
+	"xggit/internal/tablecolumns"
 	"xggit/internal/viewui"
+
+	"github.com/egoist/mygo/ui"
 )
 
 const DefaultGraphLaneSpacing = 24
@@ -146,14 +148,8 @@ type Record struct {
 	Disabled                    bool
 	Replay, Star, Delete        Control
 }
-type ColumnWidth struct {
-	ID    string
-	Width float32
-}
-type ColumnLayout struct {
-	Order  []string
-	Widths []ColumnWidth
-}
+type ColumnWidth = tablecolumns.Width
+type ColumnLayout = tablecolumns.Layout
 type Reading struct {
 	Rows                                                    string
 	Version, GraphVersion, ConditionVersion, ColumnsVersion uint64

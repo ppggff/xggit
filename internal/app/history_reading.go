@@ -1,14 +1,16 @@
 package app
 
-import "xggit/internal/stdwidgets"
-
 import (
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"math"
 	"slices"
 	"xggit/internal/graph"
 	"xggit/internal/historyui"
+	"xggit/internal/stdwidgets"
+	"xggit/internal/tablecolumns"
+	viewstate "xggit/internal/viewstate"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // Native history lists belong to historyui. Pages retain only durable scalar
@@ -43,7 +45,7 @@ func (a *App) historyView(c *ui.Context, s *session, p *page) {
 		a.error = err.Error()
 	}
 	if report.HasColumns {
-		current := historyColumnValues(a.tabLayouts[p.kind].Primary)
+		current := tablecolumns.Of(tablecolumns.Columns(a.tabLayouts[p.kind].Primary))
 		a.historyUI.ColumnsOutcome(frame.scene, a.historyFrameValid(frame) && slices.Equal(current.Order, report.Reading.Columns.Order) && slices.Equal(current.Widths, report.Reading.Columns.Widths))
 	}
 }
@@ -58,7 +60,7 @@ func (p *page) historyComponentPose() (historyui.Report, bool) {
 	if !ok || report.Scene != p.historySource.scene || report.Rows != historyReadingRowsToken(p) || len(p.graph.Rows) == 0 && p.restoreUnfinished() {
 		return historyui.Report{}, false
 	}
-	if report.Reading.Position.Row < 0 || !validHistoryCoordinate(report.Reading.Position.Offset) || !validHistoryCoordinate(float64(report.Reading.GraphX)) || !validHistoryCoordinate(float64(report.Reading.ConditionX)) || !validHistoryCoordinate(float64(report.Reading.ConditionY)) {
+	if report.Reading.Position.Row < 0 || !viewstate.ValidCoordinate(report.Reading.Position.Offset) || !viewstate.ValidCoordinate(float64(report.Reading.GraphX)) || !viewstate.ValidCoordinate(float64(report.Reading.ConditionX)) || !viewstate.ValidCoordinate(float64(report.Reading.ConditionY)) {
 		return historyui.Report{}, false
 	}
 	return report, true

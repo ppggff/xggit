@@ -8,6 +8,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature/versions"
 	"xggit/internal/gitread"
+	"xggit/internal/historyread"
 	"xggit/internal/navigationview"
 )
 
@@ -73,10 +74,10 @@ func (r versionsRepository) Source() versions.Source {
 
 func (r versionsRepository) Shown() string {
 	if p := r.s.current(); p != nil {
-		if fixedFileRevision(p.commit.OID) {
+		if historyread.FixedRevision(p.commit.OID) {
 			return p.commit.OID
 		}
-		if rev := codeSearchRevision(r.s, p); fixedFileRevision(rev) {
+		if rev := codeSearchRevision(r.s, p); historyread.FixedRevision(rev) {
 			return rev
 		}
 	}

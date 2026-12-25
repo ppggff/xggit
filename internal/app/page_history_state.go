@@ -1,13 +1,14 @@
 package app
 
-import "xggit/internal/stdwidgets"
-
 import (
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 	"xggit/internal/historyread"
+	"xggit/internal/rowset"
+	"xggit/internal/stdwidgets"
 	"xggit/internal/workspacesnapshot"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // Search text also serves code search and tag lookup. The applied query and
@@ -48,7 +49,7 @@ type historyPageState struct {
 	graph             graph.Layout
 	folds, canFold    map[string]bool
 	historyProjection historyProjectionState
-	selected          historySelected
+	selected          rowset.Set[string]
 	row               int
 	hiddenGraphCursor string
 

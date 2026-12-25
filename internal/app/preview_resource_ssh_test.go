@@ -34,7 +34,7 @@ func TestPreviewResourcesRealSSHFailureAndRepositoryCancellation(t *testing.T) {
 	p.raw = []byte("# remote document")
 	setBodySourceFixture(p, textCode(p.currentPath, p.raw))
 	a.sessions = workspacenav.Of(s)
-	a.installMarkdownRead(p, r, p.sourceRev, p.currentPath, binding, newMarkdownTOC(string(p.raw)))
+	a.installMarkdownRead(p, r, p.sourceRev, p.currentPath, binding)
 	a.startPreviewResources()
 	lifetime := p.previewResources
 	t.Cleanup(func() {

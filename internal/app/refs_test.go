@@ -19,19 +19,19 @@ func badgeFixture() *session {
 func TestCommitBadgesFoldOnlyConfiguredUpstreamAtSameOID(t *testing.T) {
 	s := badgeFixture()
 	bs := commitRowBadges(s, "a")
-	if len(bs) != 4 || bs[0].label != "topic/long-local-name" || bs[0].upstream != s.refs[1].Name {
+	if len(bs) != 4 || bs[0].Label != "topic/long-local-name" || bs[0].Upstream != s.refs[1].Name {
 		t.Fatal(bs)
 	}
 	for _, b := range bs {
-		if b.target == s.refs[1].Name {
+		if b.Target == s.refs[1].Name {
 			t.Fatal("upstream duplicated", bs)
 		}
 	}
-	if badgeLabel(bs[0]) != "⇄ topic/long-local-name" || !strings.Contains(badgeDescription(bs[0], "en"), "Upstream branch · refs/remotes/origin/different-remote-name") {
+	if bs[0].Text() != "⇄ topic/long-local-name" || !strings.Contains(badgeDescription(bs[0], "en"), "Upstream branch · refs/remotes/origin/different-remote-name") {
 		t.Fatal(bs[0])
 	}
 	s.refs[1].OID = "b"
-	if b := commitRowBadges(s, "a")[0]; b.upstream != "" {
+	if b := commitRowBadges(s, "a")[0]; b.Upstream != "" {
 		t.Fatal("diverged upstream folded", b)
 	}
 	s.refs[1].OID = "a"
@@ -40,11 +40,11 @@ func TestCommitBadgesFoldOnlyConfiguredUpstreamAtSameOID(t *testing.T) {
 		t.Fatal("folded without tracking config")
 	}
 	s.refs[0].Upstream = "refs/heads/plain"
-	if commitRowBadges(s, "a")[0].upstream != "" {
+	if commitRowBadges(s, "a")[0].Upstream != "" {
 		t.Fatal("folded a local upstream")
 	}
 	s.refs[0].Upstream = "refs/remotes/missing"
-	if commitRowBadges(s, "a")[0].upstream != "" {
+	if commitRowBadges(s, "a")[0].Upstream != "" {
 		t.Fatal("folded missing upstream")
 	}
 }
@@ -57,7 +57,7 @@ func TestSharedUpstreamDoesNotHideLocalBranches(t *testing.T) {
 	}
 	paired := 0
 	for _, b := range bs {
-		if b.upstream != "" {
+		if b.Upstream != "" {
 			paired++
 		}
 	}
@@ -94,8 +94,11 @@ func TestCurrentHeadBadgeOmitsBranchOnlyWhenAlsoOnSameCommit(t *testing.T) {
 			if tt.branchTip == s.repo.Head {
 				wantCount++
 			}
-			if len(badges) != wantCount || badgeLabel(badges[0]) != tt.wantLabel || badges[0].historyKey() != "worktree:/worktree" {
+			if len(badges) != wantCount || badges[0].Text() != tt.wantLabel || badges[0].Key() != "worktree:/worktree" {
 				t.Fatal(badges)
+			}
+			if !strings.Contains(badgeDescription(badges[0]), "\n"+s.repo.Path) {
+				t.Error("the worktree is not named", badgeDescription(badges[0]))
 			}
 			if gotBranch := strings.Contains(badgeDescription(badges[0]), "HEAD → "+branch); gotBranch == tt.detached {
 				t.Fatal(badgeDescription(badges[0]))

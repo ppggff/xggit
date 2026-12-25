@@ -109,7 +109,7 @@ func blameHostSource(r *Report, rel string, file *ast.File) {
 			"beginBlameRead":     {`operation := "load-blame"`, `operation = "restore-page"`, "a.publishBlameResult(plan, result)", "plan.resources = resources", "if !plan.start(a, parent, next.Location, operation,", "p.blame.Begin(next, plan.generation)", "p.blame.Drop(plan.generation)"},
 			"readBlame":          {"if next.Unverified", "Common: plan.common", "plan.repo.Blame(ctx, next.Revision, next.Path)"},
 			"showBlame":          {"p.captureBlameComponentPose()"},
-			"blameComponentPose": {"p.blameSource.owner != p", "p.blameSource.native.Read()", "report.Scene != p.blameSource.scene", "report.DocumentID != resultProjectionToken(p)", "report.ReadingVersion != p.blame.Version()", "validHistoryCoordinate", "delivery := p.blame.Delivery().Version; delivery != 0 && report.DeliveryConsumed != delivery"},
+			"blameComponentPose": {"p.blameSource.owner != p", "p.blameSource.native.Read()", "report.Scene != p.blameSource.scene", "report.DocumentID != resultProjectionToken(p)", "report.ReadingVersion != p.blame.Version()", "viewstate.ValidCoordinate", "delivery := p.blame.Delivery().Version; delivery != 0 && report.DeliveryConsumed != delivery"},
 		}
 		for _, guard := range required[fn.Name.Name] {
 			if !strings.Contains(nodePublicationText(fn.Body), guard) {

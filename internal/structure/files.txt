@@ -115,7 +115,6 @@ detail_host.go detail split
 detail_read_result.go detail split
 detail_state.go detail split
 diagram_modes.go body split
-diff_dynamic.go body split
 diff_options.go body split
 diff_reading_commands.go body split
 directory_derived_read.go files split
@@ -131,7 +130,6 @@ feature_work.go app coordination
 features.go app registry
 file_content.go body split
 file_list.go files split
-file_payload_cache.go body split
 file_reading_options.go body split
 file_selection_execution.go body split
 file_sort.go files split
@@ -178,7 +176,6 @@ history_selection.go history split
 history_selection_execution.go history split
 history_selection_schema.go history split
 history_selection_state.go history split
-history_syntax.go history split
 history_table.go history split
 history_terms.go history split
 identity_search.go navigator split
@@ -270,7 +267,6 @@ receipt_persistence.go kernel split
 reference_scope.go history split
 reference_scope_commands.go history split
 reference_scope_undo.go history split
-refs.go history split
 related_references.go history split
 repository_catalog.go catalog coordination
 repository_host.go app coordination
@@ -294,6 +290,7 @@ search_reading.go search split
 search_records.go search split
 search_records_host.go search mount
 session.go workspace split
+session_references.go app coordination
 settings_apply.go settings coordination
 settings_host.go settings mount
 settings_pages.go settings coordination

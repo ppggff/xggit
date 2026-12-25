@@ -4,8 +4,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature"
 	"xggit/internal/filetreeui"
 	"xggit/internal/filetreeview"
+	"xggit/internal/tablecolumns"
+	viewstate "xggit/internal/viewstate"
 )
 
 func (a *App) consumeFileTreeReport(f fileTreeFrame, report filetreeui.Report) error {
@@ -29,7 +32,7 @@ func (a *App) consumeFileTreeReport(f fileTreeFrame, report filetreeui.Report) e
 		a.registerNativeInput(input.Key, input.Element)
 	}
 	// Native scrolling is a primitive; columns and file selection are commands.
-	if report.Rows == fileTreeRowsToken(f.page) && report.Reading.Version == f.page.filesReadingVersion && report.Reading.Position.Row >= 0 && validHistoryCoordinate(report.Reading.Position.Offset) && !(len(f.page.roots) == 0 && meta.PendingRestore) {
+	if report.Rows == fileTreeRowsToken(f.page) && report.Reading.Version == f.page.filesReadingVersion && report.Reading.Position.Row >= 0 && viewstate.ValidCoordinate(report.Reading.Position.Offset) && !(len(f.page.roots) == 0 && meta.PendingRestore) {
 		f.page.filesPosition, f.page.filesAnchor = report.Reading.Position, report.Reading.Anchor
 		if len(f.page.roots) > 0 {
 			f.page.filesPositionKnown = true
@@ -39,7 +42,7 @@ func (a *App) consumeFileTreeReport(f fileTreeFrame, report filetreeui.Report) e
 		if !a.fileTreeFrameValid(f) {
 			return fmt.Errorf("文件树来源已变化")
 		}
-		args := filesColumnArguments(report.Reading)
+		args := feature.ColumnArguments(tablecolumns.Layout{Order: report.Reading.ColumnOrder, Widths: report.Reading.ColumnWidths})
 		args.ProjectionToken = a.filesColumnsState(f.page).Token
 		port := mountedFileTreeCommands{app: a, frame: f, source: "button"}
 		if err := port.submit("files.columns", args); err != nil {

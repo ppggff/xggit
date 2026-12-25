@@ -155,7 +155,7 @@ func TestRemoteSummaryMetadataProgressCancelsOnlyOriginalRead(t *testing.T) {
 
 func TestSummaryRefreshFreezesCompleteDisplayedMetadata(t *testing.T) {
 	a, p, _ := historyReadFixture(t)
-	p.selected.replace([]string{p.commit.OID})
+	p.selected.Replace([]string{p.commit.OID})
 	p.commit.Message = "Old title\n\nOld complete message"
 	rememberDetail(p)
 	summary := p.commit

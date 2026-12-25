@@ -123,7 +123,7 @@ func snapshotDetailCandidateForTest(t *testing.T, a *App, p *page) (*detailReadP
 	}
 	result := detailReadResult{files: data.Files, chosen: data.Chosen}
 	if result.chosen.Path != "" {
-		result.content, result.contentError = readFilePolicy(ctx, plan.repo, plan.Comparison, plan.mode, plan.Side, plan.Scope, plan.full, result.chosen, gitread.MaxBlob, false, a)
+		result.content, result.contentError = readFilePolicy(ctx, plan.repo, plan.Comparison, plan.mode, plan.Side, plan.Scope, result.chosen, gitread.MaxBlob, false, a)
 		if result.contentError != nil {
 			t.Fatal(result.contentError)
 		}
@@ -153,7 +153,8 @@ func TestDetailSnapshotResultRejectsLateTargetsAndConsumesOnlyOnce(t *testing.T)
 				}
 				p.repo = &replacement
 			case "selection":
-				p.selected.revision++
+				p.selected.Add("another")
+				p.selected.Remove("another")
 			case "pending":
 				mode := 1
 				p.detail.next.mode = &mode
@@ -166,10 +167,10 @@ func TestDetailSnapshotResultRejectsLateTargetsAndConsumesOnlyOnce(t *testing.T)
 			case "closing":
 				a.closing = true
 			case "payload":
-				result.content.binding = nil
+				result.content.Binding = nil
 			case "payload-repository":
 				otherRequestRepo := *plan.repo
-				result.content.repo = &otherRequestRepo
+				result.content.Repo = &otherRequestRepo
 			}
 			installed := a.installSnapshotDetailResult(plan, result)
 			if change == "once" || change == "rediscovery" {

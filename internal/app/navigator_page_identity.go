@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"slices"
 	"strings"
+	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
 	"xggit/internal/searchread"
 
@@ -154,7 +155,7 @@ func tagTarget(p *page, t *navPageTarget) bool {
 	if oid := p.tagContent.Info().OID; oid != "" {
 		t.Revision = oid
 	}
-	return t.Name != "" && fixedFileRevision(t.Revision)
+	return t.Name != "" && historyread.FixedRevision(t.Revision)
 }
 func searchTarget(p *page, t *navPageTarget) bool {
 	t.Revision = p.sourceRev

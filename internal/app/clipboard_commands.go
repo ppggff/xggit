@@ -19,6 +19,7 @@ import (
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 	"xggit/internal/preferences"
+	"xggit/internal/searchterm"
 )
 
 // clipboard is the window service that copies, once a view has been drawn.
@@ -214,12 +215,12 @@ func (a *App) resolveClipboard(args cmdexec.Args) (*clipboardIntent, error) {
 				if target == "expression" || target == "locate-expression" {
 					terms := p.query.Terms()
 					if target == "locate-expression" {
-						terms = findTerms(p.historyFind)
+						terms = searchterm.Of(p.historyFind)
 					}
 					if len(terms) == 0 {
 						return nil, fmt.Errorf("没有可复制的条件")
 					}
-					text = formatExpression(terms)
+					text = searchterm.Format(terms)
 					break
 				}
 				for _, c := range historyConditions(s, p, a.prefs.Language) {
@@ -427,7 +428,7 @@ func (a *App) clipboardSuggestions(field string) []string {
 	}
 	if values["kind"] == "markdown-code" {
 		if p.toc != nil {
-			for _, block := range p.toc.blocks {
+			for _, block := range p.toc.Blocks {
 				if !block.Open {
 					add(strconv.Itoa(block.Index))
 				}
@@ -437,7 +438,7 @@ func (a *App) clipboardSuggestions(field string) []string {
 	}
 	if values["kind"] == "diagram" {
 		if p.toc != nil {
-			for _, block := range p.toc.diagrams {
+			for _, block := range p.toc.Diagrams {
 				add(strconv.Itoa(block.Index))
 			}
 		}

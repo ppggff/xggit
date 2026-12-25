@@ -7,11 +7,13 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
+	"xggit/internal/historyread"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // Detached counts and identity, never the fold map, graph or an Undo payload.
@@ -155,7 +157,7 @@ func prepareHistoryFold(p *page, args cmdexec.Args) (*historyFoldIntent, error) 
 	case "collapse", "expand":
 		merge := false
 		for _, co := range p.commits {
-			if co.OID == args.Target && fixedFileRevision(co.OID) && len(co.Parents) == 2 {
+			if co.OID == args.Target && historyread.FixedRevision(co.OID) && len(co.Parents) == 2 {
 				merge = true
 				break
 			}

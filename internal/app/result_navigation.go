@@ -160,10 +160,10 @@ func (a *App) openMatchedFile(v *readLifecycleIntent, hit gitread.Match) error {
 		return func() {
 			q := newReadingPage(r, "文件 · "+filepath.Base(hit.Path), load)
 			var err error
-			if content.large {
+			if content.Large {
 				err = fmt.Errorf("搜索结果文件超过当前读取上限")
 			} else {
-				_, err = searchread.ContextLines(content.raw, hit)
+				_, err = searchread.ContextLines(content.Raw, hit)
 			}
 			if err != nil {
 				p.fileJob.Err = err.Error()

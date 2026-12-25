@@ -8,6 +8,10 @@ import (
 	"strings"
 	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
+	"xggit/internal/readtarget"
+	"xggit/internal/refname"
+	"xggit/internal/rowset"
+	"xggit/internal/searchterm"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -110,7 +114,7 @@ func (a *App) typedTaskGuard(e *cmdexec.Execution, j *cmdexec.Slot, generation u
 			if g.Owner.PageID == "" {
 				return g
 			}
-			g.Requests = []cmdkernel.RequestFence{{Lane: "selection", Generation: v.history.selected.revision}, {Lane: "history", Generation: v.history.primaryJob.Seq}, {Lane: "job", Generation: generation}}
+			g.Requests = []cmdkernel.RequestFence{{Lane: "selection", Generation: v.history.selected.Revision()}, {Lane: "history", Generation: v.history.primaryJob.Seq}, {Lane: "job", Generation: generation}}
 			return g
 		}
 	}
@@ -207,7 +211,7 @@ func (a *App) applyHistoryLocation(e *cmdexec.Execution) error {
 					v.source.draft = v.source.draft.WithText(*args.Query)
 				}
 				if args.Kind != "" {
-					v.source.draft = v.source.draft.WithKind(commandSearchKind(args.Kind))
+					v.source.draft = v.source.draft.WithKind(searchterm.Kind(args.Kind))
 				}
 				if args.Regexp != nil {
 					v.source.draft = v.source.draft.WithRegexp(*args.Regexp)
@@ -367,13 +371,13 @@ func (a *App) publishHistoryLocation(e *cmdexec.Execution, prepared locatedHisto
 	if outside {
 		label := a.short(prepared.commit.OID)
 		if strings.HasPrefix(v.reference, "refs/") {
-			label = refLabel(v.reference)
+			label = refname.Label(v.reference)
 		}
 		destination = newPage(p.repo, "筛选外 · "+label, pagekind.Revision)
 	}
 	detached := *destination
 	detached.folds = maps.Clone(destination.folds)
-	detached.selected = historySelected{}
+	detached.selected = rowset.Set[string]{}
 	detached.commits, detached.graph = prepared.commits, prepared.layout
 	if !revealCommit(&detached, prepared.commit.OID) {
 		return fmt.Errorf("定位结果中缺少目标提交")
@@ -390,7 +394,7 @@ func (a *App) publishHistoryLocation(e *cmdexec.Execution, prepared locatedHisto
 	}
 	metadata := prepared.metadata
 	if metadata != nil {
-		if !v.refreshScope || outside || prepared.keepWindow || !sameReadRepository(p.repo, metadata.Repo) {
+		if !v.refreshScope || outside || prepared.keepWindow || !readtarget.SameRepository(p.repo, metadata.Repo) {
 			return fmt.Errorf("view_changed")
 		}
 		if p.repo.Head == metadata.Repo.Head && p.repo.Branch == metadata.Repo.Branch &&

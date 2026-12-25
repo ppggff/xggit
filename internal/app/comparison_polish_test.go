@@ -5,14 +5,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+	"xggit/internal/refname"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestComparisonPolishWorktreeSuffixes(t *testing.T) {
 	trees := []gitread.Worktree{{Path: "/client-a/src/project"}, {Path: "/client-b/src/project"}, {Path: "/client-c/project"}, {Path: "/client-a/docs"}}
-	names := worktreeDisplayNames(trees)
+	names := refname.WorktreeNames(trees)
 	for i, want := range []string{"client-a/src/project", "client-b/src/project", "client-c/project", "docs"} {
 		if names[trees[i].Path] != want {
 			t.Fatal(names)
@@ -39,7 +41,7 @@ func TestComparisonPolishWorktreeSuffixes(t *testing.T) {
 		t.Fatal("missing worktree badges", badges)
 	}
 	for _, b := range badges {
-		if b.label != "WT: "+names[b.path] {
+		if b.Label != "WT: "+names[b.Path] {
 			t.Fatal(b)
 		}
 	}

@@ -579,7 +579,7 @@ func captureReading(p *page) *pageReading {
 	if p.kind == pagekind.Search && p.searchReading.index != nil {
 		v.MatchSelectedTargets = []searchread.Target{}
 	}
-	for i := range p.matchSelected.All() {
+	for _, i := range p.matchSelected.Sorted() {
 		v.MatchSelected = append(v.MatchSelected, i)
 		if i >= 0 && i < len(p.matches) {
 			v.MatchSelectedTargets = append(v.MatchSelectedTargets, searchread.Target{Path: p.matches[i].Path, Line: p.matches[i].Line})

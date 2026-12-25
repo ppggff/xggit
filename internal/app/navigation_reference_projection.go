@@ -1,11 +1,14 @@
 package app
 
-import "xggit/internal/navigationview"
+import (
+	"xggit/internal/navigationview"
+	"xggit/internal/refname"
+)
 
-func (a *App) badgeNavigationItems(plan *navigationMenuPlan, badge refBadge) []navigationview.MenuItem {
-	local := a.navigationReferenceMenu(plan, sideRow{Kind: badge.kind, Target: badge.target, Path: badge.path, Label: badge.label})
-	if badge.upstream == "" {
+func (a *App) badgeNavigationItems(plan *navigationMenuPlan, badge refname.Badge) []navigationview.MenuItem {
+	local := a.navigationReferenceMenu(plan, sideRow{Kind: badge.Kind, Target: badge.Target, Path: badge.Path, Label: badge.Label})
+	if badge.Upstream == "" {
 		return local
 	}
-	return []navigationview.MenuItem{{Label: badge.label, Children: local}, {Label: refLabel(badge.upstream), Children: a.navigationReferenceMenu(plan, sideRow{Kind: "remote", Target: badge.upstream, Label: refLabel(badge.upstream)})}}
+	return []navigationview.MenuItem{{Label: badge.Label, Children: local}, {Label: refname.Label(badge.Upstream), Children: a.navigationReferenceMenu(plan, sideRow{Kind: "remote", Target: badge.Upstream, Label: refname.Label(badge.Upstream)})}}
 }

@@ -4,6 +4,7 @@ import (
 	"maps"
 	"slices"
 	"xggit/internal/pagekind"
+	"xggit/internal/tablecolumns"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -123,7 +124,7 @@ func normalizeTabLayout(kind pagekind.Kind, saved tabLayout, primaryVersion, fil
 	var layout tabLayout
 	t := kind.Traits()
 	if t.Reading {
-		layout.Files = installSavedFilesColumns(saved.Files, filesVersion)
+		layout.Files = ui.TableLayout(filesColumns.Restore(tablecolumns.Columns(saved.Files), filesVersion))
 		if saved.CommitInfoHeight >= 100 && saved.CommitInfoHeight <= 10000 {
 			layout.CommitInfoHeight = saved.CommitInfoHeight
 		}
@@ -136,11 +137,11 @@ func normalizeTabLayout(kind pagekind.Kind, saved tabLayout, primaryVersion, fil
 	}
 	switch t.List {
 	case pagekind.Commits:
-		layout.Primary = installSavedHistoryColumns(saved.Primary, primaryVersion)
+		layout.Primary = ui.TableLayout(historyColumns.Restore(tablecolumns.Columns(saved.Primary), primaryVersion))
 	case pagekind.Matches:
-		layout.Primary = installSavedSearchColumns(saved.Primary, primaryVersion)
+		layout.Primary = ui.TableLayout(searchColumns.Restore(tablecolumns.Columns(saved.Primary), primaryVersion))
 	case pagekind.Lines:
-		layout.Primary = installSavedBlameColumns(saved.Primary, primaryVersion)
+		layout.Primary = ui.TableLayout(blameColumns.Restore(tablecolumns.Columns(saved.Primary), primaryVersion))
 	}
 	if tabColumnsEmpty(layout.Primary) {
 		layout.Primary = ui.TableLayout{}

@@ -9,6 +9,7 @@ import (
 	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
+	"xggit/internal/readtarget"
 	"xggit/internal/searchread"
 )
 
@@ -137,7 +138,7 @@ func (a *App) beginSearchContextRead(plan *searchContextRead, parent *cmdexec.Ta
 }
 func (a *App) searchContextReadCurrent(plan *searchContextRead) bool {
 	p := plan.page
-	if !plan.current(a) || !sameReadRepository(p.repo, plan.repo) || p.sourceRev != plan.revision || resultProjectionToken(p) != plan.projection || p.matchRow != plan.row || p.searchReading.row != plan.row || plan.row < 0 || plan.row >= len(p.matches) {
+	if !plan.current(a) || !readtarget.SameRepository(p.repo, plan.repo) || p.sourceRev != plan.revision || resultProjectionToken(p) != plan.projection || p.matchRow != plan.row || p.searchReading.row != plan.row || plan.row < 0 || plan.row >= len(p.matches) {
 		return false
 	}
 	hit := p.matches[plan.row]

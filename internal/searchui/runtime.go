@@ -1,15 +1,16 @@
 // Package searchui owns Search native components and provisional gestures.
 package searchui
 
-import "xggit/internal/stdwidgets"
-
 import (
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"slices"
 	"xggit/internal/searchcommand"
 	"xggit/internal/searchview"
+	"xggit/internal/stdwidgets"
+	"xggit/internal/tablecolumns"
 	"xggit/internal/viewui"
+
+	"github.com/egoist/mygo/ui"
 )
 
 type Action struct {
@@ -498,23 +499,10 @@ func (r *Runtime) Render(c *ui.Context, frame searchview.Snapshot, commands sear
 	pose.Inputs, pose.Actions, pose.Error = p.report.Inputs, p.report.Actions, p.report.Error
 	pose.HasSplit, pose.Split = p.report.HasSplit, p.report.Split
 	reading := frame.Reading()
-	order := slices.Clone(p.list.Columns.Order)
-	widths := []searchview.ColumnWidth{}
-	for id, w := range p.list.Columns.Widths {
-		widths = append(widths, searchview.ColumnWidth{ID: id, Width: w})
-	}
-	slices.SortFunc(widths, func(a, b searchview.ColumnWidth) int {
-		if a.ID < b.ID {
-			return -1
-		}
-		if a.ID > b.ID {
-			return 1
-		}
-		return 0
-	})
-	if !stdwidgets.PointerHeld(c) && (!slices.Equal(order, reading.Order) || !slices.Equal(widths, reading.Widths)) {
+	columns := tablecolumns.Of(tablecolumns.Columns(p.list.Columns))
+	if !stdwidgets.PointerHeld(c) && (!slices.Equal(columns.Order, reading.Order) || !slices.Equal(columns.Widths, reading.Widths)) {
 		pose.HasColumns = true
-		pose.Order, pose.Widths = order, widths
+		pose.Order, pose.Widths = columns.Order, columns.Widths
 	}
 	return pose
 }

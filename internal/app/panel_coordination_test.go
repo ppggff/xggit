@@ -21,7 +21,7 @@ func TestDiagramModesCommandAndFileScopedRestore(t *testing.T) {
 	p.currentPath = "README.md"
 	p.sourceRev = strings.Repeat("a", 40)
 	p.raw = []byte(source)
-	p.toc = newMarkdownTOC(source)
+	p.toc = parsedMarkdownTOC(source)
 	installMarkdownViewFixture(p)
 	p.preview = 2
 	d := markdownUIState(p).Diagrams[0]
@@ -37,7 +37,7 @@ func TestDiagramModesCommandAndFileScopedRestore(t *testing.T) {
 	q := newPage(p.repo, "history", "history")
 	q.currentPath = p.currentPath
 	q.sourceRev = p.sourceRev
-	q.toc = newMarkdownTOC(source)
+	q.toc = parsedMarkdownTOC(source)
 	installMarkdownViewFixture(q)
 	q.detail.next.reading = &saved
 	before := len(a.commands.order)
@@ -46,7 +46,7 @@ func TestDiagramModesCommandAndFileScopedRestore(t *testing.T) {
 		t.Fatal("diagram restore lost mode or replayed command")
 	}
 	changed := strings.ReplaceAll(source, "A --> B", "A --> X")
-	q.toc = newMarkdownTOC(changed)
+	q.toc = parsedMarkdownTOC(changed)
 	q.detail.next.reading = &saved
 	restoreReadingPreview(q)
 	if markdownUIState(q).Diagrams[0].Mode != "graph" {

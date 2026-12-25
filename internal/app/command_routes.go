@@ -229,7 +229,7 @@ func prepareHistorySelectionCommand(a *App, _ UICommandRequest, args cmdexec.Arg
 	if err != nil {
 		return nil, err
 	}
-	if !sameHistoryIDs(&v.page.selected, v.ids) || !v.ready && v.reuse == nil {
+	if !v.page.selected.Is(v.ids) || !v.ready && v.reuse == nil {
 		if err := a.handoffCollaborationInput(v.owner, v.page); err != nil {
 			return nil, err
 		}

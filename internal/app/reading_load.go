@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"xggit/internal/detailread"
+	"xggit/internal/filecontent"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 	"xggit/internal/readtarget"
@@ -20,7 +21,7 @@ type readingLoad struct {
 	endpoints [2]gitread.Commit
 	files     []gitread.File
 	chosen    gitread.File
-	content   *fileContent
+	content   *filecontent.Content
 }
 
 type readingPolicy struct {
@@ -52,7 +53,7 @@ func readWorkingBase(ctx context.Context, repo *gitread.Repo, target readtarget.
 	return &workingReadingBase{target: resolved, commit: commit}, nil
 }
 
-func (l *readingLoad) prepare(ctx context.Context, reader fileContentReader, repo *gitread.Repo, policy readingPolicy) error {
+func (l *readingLoad) prepare(ctx context.Context, reader filecontent.Reader, repo *gitread.Repo, policy readingPolicy) error {
 	base, err := readWorkingBase(ctx, repo, l.ReadingTarget, l.commit)
 	if err != nil {
 		return err
@@ -79,14 +80,14 @@ func (l *readingLoad) prepare(ctx context.Context, reader fileContentReader, rep
 		req.WithoutStatistics, req.ListOnly = policy.listOnly, policy.listOnly
 		selection.Changes = &req
 	}
-	read := reader.readSelection(ctx, repo, selection, l.FileRequest(l.mode, true))
-	if read.failure != nil {
-		return read.failure
+	read := reader.Select(ctx, repo, selection, l.FileRequest(l.mode, true))
+	if read.Failure != nil {
+		return read.Failure
 	}
-	if read.contentError != nil {
-		return read.contentError
+	if read.ContentError != nil {
+		return read.ContentError
 	}
-	l.files, l.chosen, l.content = read.selection.Files, read.selection.File, read.content
+	l.files, l.chosen, l.content = read.Selection.Files, read.Selection.File, read.Content
 	if policy.file.Path != "" {
 		l.files = []gitread.File{l.chosen}
 	}

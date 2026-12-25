@@ -11,6 +11,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/detailread"
 	"xggit/internal/feature"
+	"xggit/internal/filecontent"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 	"xggit/internal/readtarget"
@@ -64,7 +65,7 @@ type detailReadResult struct {
 	files                 []gitread.File
 	directory             *directoryTree
 	chosen                gitread.File
-	content               *fileContent
+	content               *filecontent.Content
 	failure, contentError error
 	endpoints             [2]gitread.Commit
 }
@@ -88,7 +89,7 @@ func (a *App) prepareDetailRead(p *page, e *cmdexec.Execution) (*detailReadPlan,
 	p.expandAllPending = false
 	p.directoryLoading = ""
 	modeChange := p.detail.next.mode != nil
-	plan := &detailReadPlan{owner: s, page: p, repo: p.repo, guard: guard, execution: e, job: &p.detailJob, kind: detailChanges, sourceKey: fileBodyPoseKey(p), selection: p.selected.revision, pendingMode: p.detail.next.mode, pendingSide: p.detail.next.side, ReadingTarget: p.ReadingTarget, mode: requestedDetailMode(p), preview: p.preview, full: p.fullContext, preserveOnFileError: modeChange}
+	plan := &detailReadPlan{owner: s, page: p, repo: p.repo, guard: guard, execution: e, job: &p.detailJob, kind: detailChanges, sourceKey: fileBodyPoseKey(p), selection: p.selected.Revision(), pendingMode: p.detail.next.mode, pendingSide: p.detail.next.side, ReadingTarget: p.ReadingTarget, mode: requestedDetailMode(p), preview: p.preview, full: p.fullContext, preserveOnFileError: modeChange}
 	plan.pair = p.explicitCommitComparison()
 	if plan.pair {
 		plan.endpoints = p.comparisonCommitPair()
@@ -289,7 +290,7 @@ func (a *App) beginDetailRead(plan *detailReadPlan, parent *cmdexec.Task) {
 			}
 		}
 		var full gitread.Commit
-		var read selectedFileResult
+		var read filecontent.Selected
 		if selected.SummaryOnly && !plan.pair && base == nil {
 			var err error
 			full, err = repo.CompleteCommit(ctx, selected)
@@ -300,29 +301,29 @@ func (a *App) beginDetailRead(plan *detailReadPlan, parent *cmdexec.Task) {
 				full = gitread.Commit{}
 			}
 			if err != nil {
-				read.failure = err
+				read.Failure = err
 			}
 		}
 		var pending *gitread.PendingMerge
 		switch {
-		case read.failure != nil || plan.kind == detailShallow:
+		case read.Failure != nil || plan.kind == detailShallow:
 		case plan.mergeStats.NeedsPaths():
-			read.selection.Files, pending, read.failure = plan.mergeStats.Expand(ctx, repo, file.Comparison)
+			read.Selection.Files, pending, read.Failure = plan.mergeStats.Expand(ctx, repo, file.Comparison)
 		case plan.mergeStats != nil:
-			read.selection.Files, read.failure = plan.mergeCache.Complete(ctx, repo, file.Comparison, plan.mergeStats)
+			read.Selection.Files, read.Failure = plan.mergeCache.Complete(ctx, repo, file.Comparison, plan.mergeStats)
 		case plan.mergeCache != nil:
-			read, pending = reader.readMergeSelection(ctx, repo, plan.mergeCache, selection, file, mergeSelection)
+			read, pending = reader.SelectMerge(ctx, repo, plan.mergeCache, selection, file, mergeSelection)
 		default:
-			read = reader.readSelection(ctx, repo, selection, file)
+			read = reader.Select(ctx, repo, selection, file)
 		}
-		data := read.selection
-		result := detailReadResult{workingBase: base, complete: full, firstOnly: pending.NeedsPaths(), failure: read.failure, contentError: read.contentError, content: read.content, files: data.Files, chosen: data.File, statisticsError: data.StatisticsError}
-		if plan.kind == detailChanges && readTarget.Comparison.Scope != "" && readTarget.Scope != "" && read.failure == nil {
+		data := read.Selection
+		result := detailReadResult{workingBase: base, complete: full, firstOnly: pending.NeedsPaths(), failure: read.Failure, contentError: read.ContentError, content: read.Content, files: data.Files, chosen: data.File, statisticsError: data.StatisticsError}
+		if plan.kind == detailChanges && readTarget.Comparison.Scope != "" && readTarget.Scope != "" && read.Failure == nil {
 			countsFor := readTarget.Comparison
 			countsFor.Scope = readTarget.Scope
 			result.workingCounts = detailread.WorkingCounts(ctx, repo, countsFor, data.Files)
 		}
-		if plan.pair && read.failure == nil {
+		if plan.pair && read.Failure == nil {
 			result.endpoints = readComparisonCommitPair(ctx, repo, plan.Comparison, plan.endpoints)
 		}
 		if tree := data.Tree; tree != nil {
@@ -375,7 +376,7 @@ func (a *App) beginDetailRead(plan *detailReadPlan, parent *cmdexec.Task) {
 	}
 	if plan.mergeStats != nil && plan.job.Busy {
 		plan.job.OnResult = func(err error) {
-			if err != nil && plan.job.Seq == plan.generation && p.Comparison == plan.Comparison && p.selected.revision == plan.selection {
+			if err != nil && plan.job.Seq == plan.generation && p.Comparison == plan.Comparison && p.selected.Revision() == plan.selection {
 				p.fileStatisticsError = err.Error()
 			}
 		}
@@ -395,7 +396,7 @@ func (a *App) detailReadCurrent(plan *detailReadPlan) bool {
 		poseCurrent = plan.mode == p.mode && p.detail.next.mode == nil && plan.execution != nil && selectionOf(plan.execution) != nil && plan.job == &p.statsJob
 	}
 	owned := plan.job != &p.detailJob || p.detail.owns(plan.generation)
-	return owned && a.externalPageReadCurrent(plan.external, plan.owner, p) && sameReadComparison(p.repo, plan.repo, plan.Comparison, plan.Scope) && plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p)) && plan.job.Seq == plan.generation && poseCurrent && p.selected.revision == plan.selection && a.commands.active == plan.execution && a.commands.activeTask == plan.task && (direct || a.taskBinding == plan.resources.binding)
+	return owned && a.externalPageReadCurrent(plan.external, plan.owner, p) && readtarget.SameComparison(p.repo, plan.repo, plan.Comparison, plan.Scope) && plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p)) && plan.job.Seq == plan.generation && poseCurrent && p.selected.Revision() == plan.selection && a.commands.active == plan.execution && a.commands.activeTask == plan.task && (direct || a.taskBinding == plan.resources.binding)
 }
 func (a *App) detailResultMatches(plan *detailReadPlan, result detailReadResult) bool {
 	if result.failure != nil {
@@ -416,7 +417,7 @@ func (a *App) detailResultMatches(plan *detailReadPlan, result detailReadResult)
 	}
 	if result.content != nil {
 		revision, path := fileSource(plan.repo, target.Comparison, result.chosen, target.Scope, plan.Side)
-		if result.content.repo != plan.repo || result.content.binding != plan.resources.binding || result.content.revision != revision || result.content.path != path {
+		if result.content.Repo != plan.repo || result.content.Binding != plan.resources.binding || result.content.Revision != revision || result.content.Path != path {
 			return false
 		}
 	}
@@ -675,7 +676,7 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 		p.fileJob.Err = ""
 		installIdentity(p, result.chosen)
 		if result.content != nil {
-			result.content.install(a, p)
+			a.installFileContent(p, result.content)
 		}
 		if result.contentError != nil {
 			p.fileJob.Err = result.contentError.Error()
@@ -699,7 +700,7 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 		}
 		p.fileJob.Err = ""
 		if result.content != nil {
-			result.content.install(a, p)
+			a.installFileContent(p, result.content)
 		}
 		if result.contentError != nil {
 			p.fileJob.Err = result.contentError.Error()
@@ -707,7 +708,7 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 	case detailSide:
 		p.pageState, p.detail.next.side = p.withSide(plan.Side), nil
 		setFileIdentity(p, result.chosen)
-		result.content.install(a, p)
+		a.installFileContent(p, result.content)
 		if plan.preview == 1 && p.hasSource() {
 			p.pageState = p.withPreview(1)
 		}

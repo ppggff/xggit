@@ -19,10 +19,13 @@ import (
 	"xggit/internal/detailui"
 	"xggit/internal/detailview"
 	"xggit/internal/gitread"
+	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
 	"xggit/internal/pageui"
 	"xggit/internal/preferences"
+	"xggit/internal/searchterm"
 	"xggit/internal/typeface"
+	viewstate "xggit/internal/viewstate"
 	"xggit/internal/viewui"
 )
 
@@ -50,7 +53,7 @@ func detailsPanelAvailable(p *page) bool {
 }
 func (a *App) detailFrameToken(s *session, p *page) string {
 	d := renderedDetailPage(p)
-	return cmdkernel.Key([]any{a.detailScene(s, p), p.selected.revision, p.commit.OID, p.Comparison, p.comparisonOnly, p.comparisonHistoryObservation(), p.Scope, p.parent, p.stashPart, requestedDetailMode(p), p.currentPath, p.infoOpen, p.comparisonMetadata, p.collaboration.Open, p.filesHidden, p.detailsHidden, p.detailFocus, p.infoReadingVersion, p.restoreParked(), p.restoring(), p.listTarget() != nil, p.detail.next.selected, p.detailJob.Seq, p.detailJob.Busy, p.fileJob.Seq, p.fileJob.Busy, p.primaryJob.Seq, p.primaryJob.Busy, infoDocumentIdentity(d), d.loadingSnapshot, a.prefs.History, a.prefs.Files, a.layoutSize("commit-info", p), a.prefs.HashLength, bookmark.Index(a.prefs.Stars[s.repo.Identity()], bookmark.Bookmark{Kind: "commit", Target: d.commit.OID})})
+	return cmdkernel.Key([]any{a.detailScene(s, p), p.selected.Revision(), p.commit.OID, p.Comparison, p.comparisonOnly, p.comparisonHistoryObservation(), p.Scope, p.parent, p.stashPart, requestedDetailMode(p), p.currentPath, p.infoOpen, p.comparisonMetadata, p.collaboration.Open, p.filesHidden, p.detailsHidden, p.detailFocus, p.infoReadingVersion, p.restoreParked(), p.restoring(), p.listTarget() != nil, p.detail.next.selected, p.detailJob.Seq, p.detailJob.Busy, p.fileJob.Seq, p.fileJob.Busy, p.primaryJob.Seq, p.primaryJob.Busy, infoDocumentIdentity(d), d.loadingSnapshot, a.prefs.History, a.prefs.Files, a.layoutSize("commit-info", p), a.prefs.HashLength, bookmark.Index(a.prefs.Stars[s.repo.Identity()], bookmark.Bookmark{Kind: "commit", Target: d.commit.OID})})
 }
 func (a *App) parentShort(id string, parents []string) string {
 	n := len(a.short(id))
@@ -231,7 +234,7 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 	if bodyMatch {
 		v.Info.Marker, v.Info.IconColor = a.colors.Match(c.Theme().Dark)
 	}
-	if (!disabled || v.Frozen) && (v.Working || fixedFileRevision(d.commit.OID) || fixedFileRevision(d.Comparison.New)) {
+	if (!disabled || v.Frozen) && (v.Working || historyread.FixedRevision(d.commit.OID) || historyread.FixedRevision(d.Comparison.New)) {
 		raw, _ := json.Marshal(collaboration.Request{Repository: a.repositoryCommandKey(s), Page: p.id, Kind: "toggle"})
 		if !disabled {
 			f.requests["collaboration-toggle"] = UICommandRequest{Version: UICommandSchema, ID: "collaboration.view", Arguments: raw, Source: "button"}
@@ -325,15 +328,15 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 func (p *page) commitTextMatchers() (query gitread.Query, locate, filter *regexp.Regexp) {
 	query = p.query
 	if find := p.activeHistoryFind(); find.Enabled {
-		locate = displaySearchMatcher(strings.TrimSpace(find.Query), false)
+		locate = searchterm.Matcher(strings.TrimSpace(find.Query), false)
 	}
-	filter = displaySearchMatcher(query.Text, query.Regexp)
+	filter = searchterm.Matcher(query.Text, query.Regexp)
 	if query.Kind == gitread.ExpressionKind {
-		filter = historyHighlights(query.Terms())["subject"]
+		filter = searchterm.Highlights(query.Terms())["subject"]
 		query.Kind = "提交信息"
 	}
 	if find := p.activeHistoryFind(); find.Enabled && (find.Pinned != "" || find.Kind != "" || find.Regexp) {
-		locate = historyHighlights(findTerms(*find))["subject"]
+		locate = searchterm.Highlights(searchterm.Of(*find))["subject"]
 	}
 	return query, locate, filter
 }
@@ -447,7 +450,7 @@ func (a *App) consumeDetailReport(f detailFrame, report detailui.Report) error {
 		}
 		var request UICommandRequest
 		if action.Key == "resize" {
-			if action.Source != "button" || action.Panel != "history" && action.Panel != "files" && action.Panel != "commit-info" || !validHistoryCoordinate(float64(action.Size)) || action.Size < 100 || action.Size > 10000 {
+			if action.Source != "button" || action.Panel != "history" && action.Panel != "files" && action.Panel != "commit-info" || !viewstate.ValidCoordinate(float64(action.Size)) || action.Size < 100 || action.Size > 10000 {
 				return fmt.Errorf("无效详情布局候选")
 			}
 			args := cmdexec.Args{Panel: action.Panel, Value: strconv.FormatFloat(float64(action.Size), 'f', -1, 32)}

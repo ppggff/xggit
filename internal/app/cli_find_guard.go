@@ -50,7 +50,7 @@ func (a *App) cliFindGuard(s *session, p *page, g cliScope, registered bool) cli
 	// A user changing the selected commit invalidates a pending edit. The
 	// later delivery of details for that same selection cannot invalidate it.
 	table := cliCommitFindVersion{
-		Owner: owner, Rows: v.rows.key, Selection: p.selected.revision, Commit: p.commit.OID,
+		Owner: owner, Rows: v.rows.key, Selection: p.selected.Revision(), Commit: p.commit.OID,
 		Cursor: historyGraphCursor(p), Find: v.input, Revision: p.historyFindRevision, Reveal: p.historyRevealSerial,
 	}
 	if v.rows.mode != "" {

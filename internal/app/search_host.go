@@ -2,11 +2,14 @@ package app
 
 import (
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"strconv"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature"
 	"xggit/internal/searchui"
 	"xggit/internal/searchview"
+	"xggit/internal/tablecolumns"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func (a *App) consumeSearchReport(port *searchCommandPort, report searchui.Report) error {
@@ -29,7 +32,7 @@ func (a *App) consumeSearchReport(port *searchCommandPort, report searchui.Repor
 	f.page.captureSearchComponentPose()
 	original := f.token
 	if report.HasColumns {
-		args := searchColumnArguments(report.Order, report.Widths)
+		args := feature.ColumnArguments(tablecolumns.Layout{Order: report.Order, Widths: report.Widths})
 		args.Repository, args.Page, args.ProjectionToken = f.owner.repo.Identity(), f.page.id, a.searchColumnsState(f.page).Token
 		result := a.invokeCommand("search.columns", "button", args)
 		if result.Error != nil {

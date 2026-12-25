@@ -1,13 +1,14 @@
 package app
 
 import (
-	"github.com/egoist/mygo/ui"
 	"slices"
 	"strings"
 	"testing"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // Exercise the same passive subject anchor and native table selection used by
@@ -35,7 +36,7 @@ func TestHistoryRowMenuUsesClickedCommitAndAllRefs(t *testing.T) {
 		t.Fatal(e)
 	}
 	for _, b := range bs {
-		if !slices.Contains(tt.Menu(), badgeLabel(b)) {
+		if !slices.Contains(tt.Menu(), b.Text()) {
 			t.Fatal("ref missing", b, tt.Menu())
 		}
 	}

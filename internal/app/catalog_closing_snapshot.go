@@ -129,7 +129,7 @@ func (a *App) installCatalogClosingSnapshot(p *catalogClosingSnapshot) {
 	a.sourceReadings = p.state.SourceReadings
 	a.prefs.OpenSessions = p.state.Sessions
 	a.prefs.ActiveRepo = p.state.ActiveRepo
-	a.fileCache.clear()
+	a.fileCache.Clear()
 }
 func releaseCatalogClosedSessions(p *catalogClosingSnapshot) {
 	for _, s := range p.closed {

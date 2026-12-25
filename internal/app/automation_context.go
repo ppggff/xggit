@@ -5,11 +5,13 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/egoist/mygo/ui/editor"
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/detailread"
+	"xggit/internal/historyread"
+
+	"github.com/egoist/mygo/ui/editor"
 )
 
 const automationContextBytes = 32 << 10
@@ -202,7 +204,7 @@ func automationDiffSource(p *page, old bool) (string, string) {
 		f.Path = p.currentPath
 	}
 	revision, path := detailread.DiffSource(p.Comparison, f, p.Scope, old)
-	if revision == "HEAD" && fixedFileRevision(p.Comparison.Old) {
+	if revision == "HEAD" && historyread.FixedRevision(p.Comparison.Old) {
 		revision = p.Comparison.Old
 	}
 	return revision, path

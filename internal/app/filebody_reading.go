@@ -10,6 +10,7 @@ import (
 	"xggit/internal/pagekind"
 	"xggit/internal/readingcontrol"
 	"xggit/internal/stdreader"
+	viewstate "xggit/internal/viewstate"
 )
 
 func (p *page) hasSource() bool { return p != nil && p.body.HasSource() }
@@ -49,10 +50,10 @@ func (p *page) acceptsBodyPose(report filebodyui.Report) bool {
 	if p.hasSource() && !validFileBodyPose(report.Reading.Code, bodyLength(p, "source")) {
 		return false
 	}
-	if p.hasDiff() && (!validFileBodyPose(report.Reading.Diff.Sides[0], bodyLength(p, "old")) || !validFileBodyPose(report.Reading.Diff.Sides[1], bodyLength(p, "new")) || !validHistoryCoordinate(report.Reading.Diff.Y)) {
+	if p.hasDiff() && (!validFileBodyPose(report.Reading.Diff.Sides[0], bodyLength(p, "old")) || !validFileBodyPose(report.Reading.Diff.Sides[1], bodyLength(p, "new")) || !viewstate.ValidCoordinate(report.Reading.Diff.Y)) {
 		return false
 	}
-	return validHistoryCoordinate(float64(report.ImageX)) && validHistoryCoordinate(float64(report.ImageY))
+	return viewstate.ValidCoordinate(float64(report.ImageX)) && viewstate.ValidCoordinate(float64(report.ImageY))
 }
 
 func (p *page) fileBodyReadingValue() filebodyview.Reading {

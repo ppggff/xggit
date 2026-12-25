@@ -9,22 +9,11 @@ import (
 
 	"xggit/internal/bookmark"
 	"xggit/internal/gitread"
+	"xggit/internal/refname"
 )
 
 func sideBookmark(r sideRow) bookmark.Bookmark {
 	return bookmark.Bookmark{Kind: r.Kind, Target: r.Target, Path: r.Path}
-}
-func refGroup(r gitread.Ref) string {
-	switch r.Kind {
-	case "branch":
-		return "BRANCHES"
-	case "tag":
-		return "TAGS"
-	case "remote":
-		name, _, _ := strings.Cut(strings.TrimPrefix(r.Name, "refs/remotes/"), "/")
-		return "REMOTE / " + name
-	}
-	return ""
 }
 
 type sidebarRefRule struct{ recent, starredFirst bool }
@@ -95,11 +84,11 @@ func (a *App) sortedRefs(s *session) []gitread.Ref {
 		}
 	}
 	o := &sidebarRefOrder{
-		source: refs.refs, sorted: refs.refs,
+		source: refs.Refs(), sorted: refs.Refs(),
 		rules: map[string]sidebarRefRule{},
 	}
 	for _, r := range o.source {
-		group := refGroup(r)
+		group := refname.Group(r)
 		rule, ok := o.rules[group]
 		if !ok {
 			rule = referenceSortRule(s, group)
@@ -118,7 +107,7 @@ func (a *App) sortedRefs(s *session) []gitread.Ref {
 	}
 	less := func(i, j int) bool {
 		x, y := o.sorted[i], o.sorted[j]
-		gx, gy := refGroup(x), refGroup(y)
+		gx, gy := refname.Group(x), refname.Group(y)
 		if gx != gy {
 			return gx < gy
 		}

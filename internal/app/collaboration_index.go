@@ -6,7 +6,9 @@ import (
 	"strings"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
+	"xggit/internal/filecontent"
 	"xggit/internal/gitread"
+	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
 )
 
@@ -59,7 +61,7 @@ func (a *App) maintainCollaborationIndex(s *session, p *page) {
 		// Keep original task ownership, but never publish a captured old executor
 		// under the independently computed current configuration key.
 		binding := gitread.BindingFromContext(ctx)
-		if binding == nil || cmdkernel.Key(binding.Executor()) != cmdkernel.Key(expected) || ctx.Value(payloadSourceKey{}) != ref.SourceID {
+		if binding == nil || cmdkernel.Key(binding.Executor()) != cmdkernel.Key(expected) || filecontent.SourceOf(ctx) != ref.SourceID {
 			return nil, nil
 		}
 		matches := map[string]bool{}
@@ -151,7 +153,7 @@ func (a *App) openCollaborationLocation(v *readLifecycleIntent) error {
 		a.openWorkingCommentLocation(v)
 		return nil
 	}
-	if (anchor.Kind == "comparison" || anchor.Kind == "line") && fixedFileRevision(anchor.New) {
+	if (anchor.Kind == "comparison" || anchor.Kind == "line") && historyread.FixedRevision(anchor.New) {
 		anchor.OID = anchor.New
 	}
 	if anchor.OID == "" {
@@ -278,7 +280,7 @@ func matchesCommentContent(q *page, location collaboration.Anchor) bool {
 	if location.Kind != "line" {
 		return sameCollaborationAnchor(collaborationAnchor(q), location)
 	}
-	if location.Worktree == "" && location.Old == location.New && fixedFileRevision(location.New) {
+	if location.Worktree == "" && location.Old == location.New && historyread.FixedRevision(location.New) {
 		return q.preview == 1 && q.hasSource() && q.sourceRev == location.New && q.sourcePath == location.Path && location.Context != "" &&
 			cliSourceLineHash(q.bodyDocumentValue().Values().Source, location.Line, location.EndLine) == location.Context
 	}

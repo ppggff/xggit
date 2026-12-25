@@ -34,6 +34,9 @@ func searchSource(r *Report, rel string, file *ast.File) {
 		case domain:
 			allowed = []string{"context", "fmt", "slices", "strings", "xggit/internal/gitread"}
 		}
+		if columnLayoutUse(rel, imp) {
+			continue
+		}
 		if imp.Name != nil || !slices.Contains(allowed, path) {
 			issue("imports writable owner or executor")
 		}
@@ -86,6 +89,9 @@ func searchSource(r *Report, rel string, file *ast.File) {
 					issue("retains writable owner")
 				}
 			case *ast.TypeSpec:
+				if columnLayoutAlias(x, imports) {
+					break
+				}
 				if x.Assign.IsValid() {
 					issue("aliases authority")
 				}

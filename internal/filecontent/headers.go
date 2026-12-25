@@ -1,17 +1,19 @@
-package app
+package filecontent
 
-import "xggit/internal/stdreader"
+import (
+	"xggit/internal/stdreader"
 
-import "github.com/egoist/mygo/ui/editor"
+	"github.com/egoist/mygo/ui/editor"
+)
 
-// Preserve a Git function section only for the exact original hunk range.
+// DiffHeaders preserve a Git function section only for the exact original hunk range.
 // Locally expanded, merged or otherwise resized ranges have numeric headers.
-type diffHeaderMetadata struct {
+type DiffHeaders struct {
 	sections map[[4]int]string
 }
 
-func newDiffHeaderMetadata(compact editor.FilePatch) *diffHeaderMetadata {
-	metadata := &diffHeaderMetadata{sections: make(map[[4]int]string, len(compact.Hunks))}
+func NewDiffHeaders(compact editor.FilePatch) *DiffHeaders {
+	metadata := &DiffHeaders{sections: make(map[[4]int]string, len(compact.Hunks))}
 	for _, h := range compact.Hunks {
 		oldStart, newStart := h.OldStart, h.NewStart
 		if h.OldLines > 0 {
@@ -24,7 +26,9 @@ func newDiffHeaderMetadata(compact editor.FilePatch) *diffHeaderMetadata {
 	}
 	return metadata
 }
-func (m *diffHeaderMetadata) header(h stdreader.DiffHunkRange) string {
+
+// Header is ready to show, with the section of an original range.
+func (m *DiffHeaders) Header(h stdreader.DiffHunkRange) string {
 	section := ""
 	if m != nil {
 		section = m.sections[[4]int{h.OldStart, h.OldEnd, h.NewStart, h.NewEnd}]

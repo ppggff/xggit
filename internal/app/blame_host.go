@@ -2,10 +2,13 @@ package app
 
 import (
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"strconv"
 	"xggit/internal/blameui"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature"
+	"xggit/internal/tablecolumns"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func (a *App) consumeBlameReport(f blameFrame, report blameui.Report) error {
@@ -27,7 +30,7 @@ func (a *App) consumeBlameReport(f blameFrame, report blameui.Report) error {
 	f.page.captureBlameComponentPose()
 	original := f.token
 	if report.HasColumns {
-		args := blameColumnArguments(report.Order, report.Widths)
+		args := feature.ColumnArguments(tablecolumns.Layout{Order: report.Order, Widths: report.Widths})
 		args.Repository, args.Page, args.ProjectionToken = f.owner.repo.Identity(), f.page.id, a.blameColumnsState(f.page).Token
 		result := a.invokeCommand("blame.columns", "button", args)
 		if result.Error != nil {

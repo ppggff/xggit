@@ -11,6 +11,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature/sidebar"
 	"xggit/internal/gitread"
+	"xggit/internal/refname"
 )
 
 func TestSidebarOrderSharesOnlyMatchingSnapshots(t *testing.T) {
@@ -63,7 +64,7 @@ func TestSidebarSelectedModeInvalidatesOnScopeChange(t *testing.T) {
 	count := func() int {
 		n := 0
 		for _, r := range a.sideRows(s) {
-			if isReference(r) {
+			if refname.IsReference(r.Kind) {
 				n++
 			}
 		}
@@ -107,7 +108,7 @@ func TestSidebarSelectedModeFollowsHistoryScope(t *testing.T) {
 	preferenceRun(t, a, "sidebar.configure", cmdexec.Args{Mode: "selected"})
 	sidebarRun(t, a, "tree.expand", cmdexec.Args{Tree: "sidebar", Expanded: cmdexec.Bool(true)})
 	visible := func(ref string) bool {
-		return slices.ContainsFunc(a.sideRows(s), func(row sideRow) bool { return row.Target == ref && isReference(row) })
+		return slices.ContainsFunc(a.sideRows(s), func(row sideRow) bool { return row.Target == ref && refname.IsReference(row.Kind) })
 	}
 	token := a.UIState().Repositories[0].Pages[0].Sidebar.Token
 	if !visible(main) || !visible(topic) {

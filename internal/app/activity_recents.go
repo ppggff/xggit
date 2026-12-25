@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"xggit/internal/feature/activity"
+	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
 )
 
@@ -105,7 +106,7 @@ func (a *App) activityRecentSummary(v navVisit) string {
 			return parts + " · " + a.short(c.Old) + " → " + a.short(c.New)
 		}
 	}
-	if fixedFileRevision(rev) {
+	if historyread.FixedRevision(rev) {
 		parts += " · " + a.short(rev)
 	}
 	if dir := filepath.Dir(v.Path); v.Path != "" && dir != "." {

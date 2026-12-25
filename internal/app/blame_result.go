@@ -8,6 +8,7 @@ import (
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
+	"xggit/internal/readtarget"
 )
 
 // blameRead is one read of a Blame page, whether it opens, refreshes or
@@ -83,7 +84,7 @@ func readBlame(ctx context.Context, plan *blameRead) blameReadResult {
 
 func (a *App) blameReadCurrent(plan *blameRead) bool {
 	p := plan.page
-	return plan.current(a) && (plan.execution != nil || plan.next.Unverified) && p.kind == pagekind.Blame && sameReadRepository(p.repo, plan.repo) && p.sourceRev == plan.next.Revision && p.currentPath == plan.next.Path
+	return plan.current(a) && (plan.execution != nil || plan.next.Unverified) && p.kind == pagekind.Blame && readtarget.SameRepository(p.repo, plan.repo) && p.sourceRev == plan.next.Revision && p.currentPath == plan.next.Path
 }
 
 func (a *App) publishBlameResult(plan *blameRead, result blameReadResult) bool {

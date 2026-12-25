@@ -9,8 +9,10 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature/tag"
 	"xggit/internal/gitread"
+	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
 	"xggit/internal/readtarget"
+	"xggit/internal/refname"
 	"xggit/internal/searchread"
 )
 
@@ -46,7 +48,7 @@ func reviveRevision(t *navPageTarget) (*navPageTarget, string) {
 	return buildPageTarget(&page{pageQueryState: pageQueryState{query: *t.Query}, pageState: pageState{kind: pagekind.Revision}}), ""
 }
 func reviveTag(t *navPageTarget) (*navPageTarget, string) {
-	if !fixedFileRevision(t.Revision) || t.Name == "" || strings.ContainsRune(t.Name, 0) {
+	if !historyread.FixedRevision(t.Revision) || t.Name == "" || strings.ContainsRune(t.Name, 0) {
 		return nil, "最近页面的版本或路径无效"
 	}
 	p := &page{pageState: pageState{kind: pagekind.Tag}}
@@ -61,7 +63,7 @@ func reviveComparison(t *navPageTarget) (*navPageTarget, string) {
 	if c.Scope != "" || t.Scope != "" || c.New == "WORKTREE" || c.New == "INDEX" {
 		return nil, "工作区目标暂不支持从最近记录重建"
 	}
-	if !fixedFileRevision(c.New) || c.Old != "" && !fixedFileRevision(c.Old) || c.Old == "" && !safeRecentPath(t.Path) {
+	if !historyread.FixedRevision(c.New) || c.Old != "" && !historyread.FixedRevision(c.Old) || c.Old == "" && !safeRecentPath(t.Path) {
 		return nil, "最近页面的版本或路径无效"
 	}
 	if t.Path != "" && !safeRecentPath(t.Path) || t.Side < 0 || t.Side > 1 || t.Side != 0 && t.Path == "" {
@@ -73,7 +75,7 @@ func reviveSearch(t *navPageTarget) (*navPageTarget, string) {
 	if t.Revision == "WORKTREE" || t.Revision == "INDEX" {
 		return nil, "工作区目标暂不支持从最近记录重建"
 	}
-	if !fixedFileRevision(t.Revision) {
+	if !historyread.FixedRevision(t.Revision) {
 		return nil, "最近页面的版本或路径无效"
 	}
 	for _, k := range t.Subset {
@@ -188,7 +190,7 @@ func (*App) reopenTag(ctx context.Context, r *gitread.Repo, t *navPageTarget, _ 
 		return nil, err
 	}
 	return func(p *page) {
-		p.pageState = p.withTitle("Tag · " + refLabel(t.Name))
+		p.pageState = p.withTitle("Tag · " + refname.Label(t.Name))
 		p.showTag(target)
 		p.tagContent = content
 	}, nil
@@ -236,7 +238,7 @@ func (a *App) reopenComparison(ctx context.Context, r *gitread.Repo, t *navPageT
 		p.pageState = p.withTitle(title)
 		load.install(p)
 		if load.content != nil {
-			load.content.install(a, p)
+			a.installFileContent(p, load.content)
 		} else if len(load.files) == 0 {
 			p.message = "此范围没有文件改动"
 		}

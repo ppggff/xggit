@@ -8,8 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
+	"xggit/internal/refname"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestSidebarLazyMenusTargetWorktreePathInRealGit(t *testing.T) {
@@ -138,7 +140,7 @@ func TestSidebarScopePublishesHistoryWithoutFlashingInstalledDetail(t *testing.T
 		return a.commands.order[order]
 	}
 	for _, label := range []string{"加入/移出历史范围", "隐藏此引用"} {
-		id := click(refLabel(topic), label)
+		id := click(refname.Label(topic), label)
 		assertOldDiff()
 		for p.primaryJob.Busy {
 			next()
@@ -158,7 +160,7 @@ func TestSidebarScopePublishesHistoryWithoutFlashingInstalledDetail(t *testing.T
 	if got := mustUICommandResult(t, a, start.RequestID); got.Status != "completed" {
 		t.Fatal(got)
 	}
-	id := click(refLabel(main), "隐藏此引用")
+	id := click(refname.Label(main), "隐藏此引用")
 	for p.primaryJob.Busy {
 		assertOldDiff()
 		next()
@@ -188,7 +190,7 @@ func TestSidebarLazyMenuRejectsOldNativeChoiceAfterContextChanges(t *testing.T) 
 			p.sidebar = p.sidebar.WithCollapsed(map[string]bool{})
 			s.refs = s.refs[:1]
 			s.refs[0].Name = "refs/heads/menu-target"
-			label := refLabel(s.refs[0].Name)
+			label := refname.Label(s.refs[0].Name)
 			tt := ui.NewTester(func(c *ui.Context) {
 				a.sidebar(c, a.current())
 			}, 300, 650)

@@ -9,6 +9,7 @@ import (
 	"xggit/internal/navigationui"
 	"xggit/internal/shellui"
 	"xggit/internal/shellview"
+	viewstate "xggit/internal/viewstate"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -206,7 +207,7 @@ func (a *App) consumeShellLayout(f shellLayoutFrame, report shellui.Report) erro
 		}
 		var request UICommandRequest
 		if action.Key == "resize" {
-			if !validHistoryCoordinate(float64(action.Size)) || action.Size < 100 || action.Size > 10000 || f.owner == nil || f.model.Unavailable || f.model.SidebarHidden {
+			if !viewstate.ValidCoordinate(float64(action.Size)) || action.Size < 100 || action.Size > 10000 || f.owner == nil || f.model.Unavailable || f.model.SidebarHidden {
 				return fmt.Errorf("无效侧栏布局候选")
 			}
 			request = UICommandRequest{Version: UICommandSchema, ID: "layout.resize", Arguments: cmdexec.EncodeArgs(cmdexec.Args{Panel: "sidebar", Value: strconv.FormatFloat(float64(action.Size), 'f', -1, 32)}), Source: "button"}

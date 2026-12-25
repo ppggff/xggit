@@ -6,6 +6,7 @@ import (
 	"strings"
 	"xggit/internal/collaboration"
 	"xggit/internal/collaborationui"
+	"xggit/internal/historyread"
 )
 
 // The pre-cache projection is a differential oracle for the supported UI.
@@ -79,8 +80,8 @@ func (a *App) legacyCollaborationModel(s *session, p *page, compact bool, overri
 	}
 	m.VirtualDiscussion = !compact && p.kind == "todo" || compact &&
 		(override != nil && anchor.Kind == "line" || override == nil &&
-			(anchor.Kind == "commit" || anchor.Kind == "comparison" && fixedFileRevision(anchor.Old) && fixedFileRevision(anchor.New) ||
-				anchor.Kind == "working" && anchor.Snapshot != "" && fixedFileRevision(anchor.OID)))
+			(anchor.Kind == "commit" || anchor.Kind == "comparison" && historyread.FixedRevision(anchor.Old) && historyread.FixedRevision(anchor.New) ||
+				anchor.Kind == "working" && anchor.Snapshot != "" && historyread.FixedRevision(anchor.OID)))
 	if m.VirtualDiscussion {
 		_, projection := a.collaborationViewState(s)
 		m.DiscussionGeneration = projection.generation

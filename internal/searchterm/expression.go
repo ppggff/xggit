@@ -1,27 +1,13 @@
-package app
+package searchterm
 
 import (
 	"fmt"
 	"strconv"
 	"strings"
 	"unicode"
-
 	"xggit/internal/gitread"
 )
 
-// Only explicit expression syntax opts into tokenization. A normal message,
-// regular expression or file path keeps its original spaces and punctuation.
-func historyAlias(kind string) string {
-	switch kind {
-	case "提交":
-		return "all"
-	case "代码变更":
-		return "change"
-	case "分支或标签":
-		return "ref"
-	}
-	return commandSearchKindID(kind)
-}
 func expressionField(alias string) string {
 	switch alias {
 	case "all":
@@ -31,10 +17,11 @@ func expressionField(alias string) string {
 	case "change":
 		return "代码变更"
 	case "message", "author", "committer", "hash", "path", "date":
-		return commandSearchKind(alias)
+		return Kind(alias)
 	}
 	return ""
 }
+
 func expressionWord(s string) string {
 	if s == "" {
 		return ""
@@ -52,6 +39,7 @@ func expressionWord(s string) string {
 	}
 	return s
 }
+
 func expressionOp(word string) string {
 	switch word {
 	case "AND", "OR", "NOT", "(", ")":
@@ -74,7 +62,11 @@ func expressionOp(word string) string {
 	}
 	return ""
 }
-func expressionDraft(kind, text string, re bool) bool {
+
+// IsExpression reports whether an input is read as an expression. Only explicit
+// syntax opts into that: a normal message, regular expression or file path
+// keeps its original spaces and punctuation.
+func IsExpression(kind, text string, re bool) bool {
 	if re || kind != "" && kind != "commit" {
 		return false
 	}
@@ -84,7 +76,9 @@ func expressionDraft(kind, text string, re bool) bool {
 	}
 	return strings.HasPrefix(s, "NOT ") || strings.HasPrefix(s, "(") && strings.Contains(s, "/") || strings.Contains(s, " AND ") || strings.Contains(s, " OR ")
 }
-func formatExpression(ts []gitread.HistoryTerm) string {
+
+// Format writes an expression that Parse reads back.
+func Format(ts []gitread.HistoryTerm) string {
 	var b strings.Builder
 	for i, t := range ts {
 		if i > 0 {
@@ -106,11 +100,12 @@ func formatExpression(ts []gitread.HistoryTerm) string {
 		if t.Regexp {
 			b.WriteString("/regex ")
 		}
-		b.WriteString("/" + historyAlias(t.Kind) + " " + strconv.Quote(t.Text))
+		b.WriteString("/" + Alias(t.Kind) + " " + strconv.Quote(t.Text))
 		b.WriteString(strings.Repeat(")", t.Close))
 	}
 	return b.String()
 }
+
 func expressionQuote(s string) (string, string, error) {
 	for i := 1; i < len(s); i++ {
 		if s[i] == '\\' {
@@ -124,7 +119,9 @@ func expressionQuote(s string) (string, string, error) {
 	}
 	return "", "", fmt.Errorf("请补全引号")
 }
-func parseHistoryExpression(text string, base []gitread.HistoryTerm) ([]gitread.HistoryTerm, error) {
+
+// Parse adds the conditions of an expression to base.
+func Parse(text string, base []gitread.HistoryTerm) ([]gitread.HistoryTerm, error) {
 	if strings.EqualFold(expressionWord(strings.TrimSpace(text)), "/expr") {
 		base = nil
 	}
@@ -216,22 +213,22 @@ func parseHistoryExpression(text string, base []gitread.HistoryTerm) ([]gitread.
 		return nil, fmt.Errorf("请继续输入条件")
 	}
 	extra := ts[len(base):]
-	return appendHistoryTerms(ts[:len(base)], extra, extra[0].Or)
+	return Append(ts[:len(base)], extra, extra[0].Or)
 }
 
-// Slash choices edit only the draft. Execution and history stay with their
-// normal commands, including when the user closes the last parenthesis.
-func syntaxInsertion(vKind, text string, re bool, action string) string {
+// Insert puts a slash choice into the draft. It never runs the search, not even
+// when the choice closes the last parenthesis.
+func Insert(vKind, text string, re bool, action string) string {
 	if action == "expr" {
 		return "/expr " + text
 	}
-	expr := expressionDraft(vKind, text, re)
+	expr := IsExpression(vKind, text, re)
 	if !expr && strings.TrimSpace(text) != "" {
-		kind := commandSearchKind(vKind)
+		kind := Kind(vKind)
 		if kind == "" {
 			kind = "提交"
 		}
-		text = formatExpression([]gitread.HistoryTerm{{Kind: kind, Text: text, Regexp: re}})
+		text = Format([]gitread.HistoryTerm{{Kind: kind, Text: text, Regexp: re}})
 	}
 	text = strings.TrimRightFunc(text, unicode.IsSpace)
 	if text != "" {

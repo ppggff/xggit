@@ -43,7 +43,7 @@ func historyHostSource(r *Report, rel string, file *ast.File) {
 		body := nodePublicationText(fn.Body)
 		required := map[string][]string{
 			"bindHistoryCommands":            {"historycommand.Bind(bridge.selectIntent, bridge.describeMenu, bridge.chooseMenu)"},
-			"installHistoryComponentReading": {"!a.historyFrameValid(frame)", "report.Scene != frame.scene", "reading.Rows != historyReadingRowsToken(p)", "reading.Version == p.historyReadingVersion", "validHistoryCoordinate(position.Offset)", "reading.GraphVersion == p.historyGraphReadingVersion", "reading.ConditionVersion == p.historyConditionReadingVersion"},
+			"installHistoryComponentReading": {"!a.historyFrameValid(frame)", "report.Scene != frame.scene", "reading.Rows != historyReadingRowsToken(p)", "reading.Version == p.historyReadingVersion", "viewstate.ValidCoordinate(position.Offset)", "reading.GraphVersion == p.historyGraphReadingVersion", "reading.ConditionVersion == p.historyConditionReadingVersion"},
 			"historyFrameValid":              {"a.current() == frame.owner", "frame.owner.commandEpoch == frame.epoch", "frame.owner.current() == frame.page", "frame.page.commandInstance == frame.instance", "a.commandRun() == frame.run"},
 			"selectIntent":                   {"!b.valid()", "intent.Projection != historyProjectionToken(b.frame.page)", "intent.Base != historySelectionToken(b.frame.page)", `ID: "history.select"`, `effect.Kind == "history.selection.applied"`, `effect.After.SelectionKey == historySelectionToken(b.frame.page)`},
 			"chooseMenu":                     {"scope.keys[choice.Key]", "!permitted", "!b.valid()", "scope.token != b.expected", "scope.selection != historySelectionToken(b.frame.page)", "b.app.navigationMenuValid(b.frame.plan)", "b.frame.plan.requests[choice.Key]", "input && choice.Key == historyview.GraphSpacingInputKey", "b.app.graphSpacingValue(choice.Value)", "b.app.ExecuteUICommand(request)"},
@@ -51,7 +51,7 @@ func historyHostSource(r *Report, rel string, file *ast.File) {
 			"selectionAcknowledged":          {"result.Sequence != intent.Sequence", "result.Proposal != cmdkernel.Key(intent)", "hmac.Equal"},
 		}
 		if rel == "internal/app/history_reading.go" && fn.Name.Name == "historyComponentPose" {
-			for _, guard := range []string{"p.historySource.owner != p", "p.historySource.native.Read()", "report.Scene != p.historySource.scene", "report.Rows != historyReadingRowsToken(p)", "len(p.graph.Rows) == 0", "validHistoryCoordinate"} {
+			for _, guard := range []string{"p.historySource.owner != p", "p.historySource.native.Read()", "report.Scene != p.historySource.scene", "report.Rows != historyReadingRowsToken(p)", "len(p.graph.Rows) == 0", "viewstate.ValidCoordinate"} {
 				if !strings.Contains(body, guard) {
 					issue("snapshot primitive source guard missing")
 				}
@@ -106,7 +106,7 @@ func historyHostSource(r *Report, rel string, file *ast.File) {
 					issue("assembly captures business closure")
 				case *ast.CallExpr:
 					call := callName(x.Fun)
-					if !slices.Contains([]string{"a.bindClipboard", "historyui.New", "a.projectHistory", "a.historyMount.show", "a.historyUI.Source", "a.bindHistoryCommands", "a.historyUI.Render", "a.consumeHistoryReport", "err.Error", "historyColumnValues", "a.historyUI.ColumnsOutcome", "a.historyFrameValid", "slices.Equal", "a.requestAvatars"}, call) {
+					if !slices.Contains([]string{"a.bindClipboard", "historyui.New", "a.projectHistory", "a.historyMount.show", "a.historyUI.Source", "a.bindHistoryCommands", "a.historyUI.Render", "a.consumeHistoryReport", "err.Error", "tablecolumns.Of", "tablecolumns.Columns", "a.historyUI.ColumnsOutcome", "a.historyFrameValid", "slices.Equal", "a.requestAvatars"}, call) {
 						issue("assembly calls unbounded helper")
 					}
 				case *ast.AssignStmt:

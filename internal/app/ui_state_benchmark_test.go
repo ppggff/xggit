@@ -8,12 +8,14 @@ import (
 	"strings"
 	"testing"
 	"xggit/internal/filebodyview"
+	"xggit/internal/filecontent"
 	"xggit/internal/historyread"
 	"xggit/internal/workspacenav"
 
-	"github.com/egoist/mygo/ui/editor"
 	"xggit/internal/gitread"
 	"xggit/internal/stdreader"
+
+	"github.com/egoist/mygo/ui/editor"
 )
 
 func stateScaleFixture(kind string, n int) *App {
@@ -50,7 +52,7 @@ func stateScaleFixture(kind string, n int) *App {
 		}
 		setBodyDiffFixture(p, &stdreader.DiffState{DiffState: editor.DiffState{}})
 		setBodyFullPatchFixture(p, editor.FilePatch{Hunks: []editor.PatchHunk{{OldStart: 1, NewStart: 1, OldLines: n * 41, NewLines: n * 41, Lines: lines}}})
-		p.diffHeaders = &diffHeaderMetadata{sections: map[[4]int]string{}}
+		p.diffHeaders = filecontent.NewDiffHeaders(editor.FilePatch{})
 		a.configurePageDiff(p)
 	}
 	return a

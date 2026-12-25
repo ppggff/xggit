@@ -9,6 +9,7 @@ import (
 	"xggit/internal/feature/favorites"
 	"xggit/internal/feature/sidebar"
 	"xggit/internal/operation"
+	"xggit/internal/refname"
 )
 
 type favoritesHost struct{ repositoryHost }
@@ -20,7 +21,7 @@ func (t availabilityContext) favoritesHost() favorites.Host {
 func (h favoritesHost) Favorites() []bookmark.Bookmark {
 	return h.a.prefs.Stars[h.owner.repo.Identity()]
 }
-func (h favoritesHost) Label(target string) string { return refLabel(target) }
+func (h favoritesHost) Label(target string) string { return refname.Label(target) }
 func (h favoritesHost) Settle() error              { return h.a.checkpoint(true) }
 
 func (h favoritesHost) Listed() favorites.Listing {

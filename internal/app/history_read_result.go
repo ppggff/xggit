@@ -15,6 +15,7 @@ import (
 	"xggit/internal/graph"
 	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
+	"xggit/internal/readtarget"
 	"xggit/internal/stdwidgets"
 
 	"github.com/egoist/mygo/ui"
@@ -374,7 +375,7 @@ func (a *App) beginHistoryRead(plan *historyReadPlan, parent *cmdexec.Task) {
 				}
 				fill.saved = nil
 				fill.queryAttempt, fill.expansion = nil, next
-				fill.selectedID, fill.expansionSelection = p.commit.OID, p.selected.revision
+				fill.selectedID, fill.expansionSelection = p.commit.OID, p.selected.Revision()
 				a.beginHistoryRead(&fill, plan.task)
 			}
 			if plan.queryAttempt != nil && !plan.installed {
@@ -406,7 +407,7 @@ func (a *App) beginHistoryRead(plan *historyReadPlan, parent *cmdexec.Task) {
 // The query already owns its fixed OIDs. Dynamic scopes additionally depend on
 // the resolved set of tips, including refs outside the current branch.
 func (plan *historyReadPlan) sourceCurrent() bool {
-	if !sameReadRepository(plan.page.repo, plan.repo) {
+	if !readtarget.SameRepository(plan.page.repo, plan.repo) {
 		return false
 	}
 	tips := plan.read.Query.Tips
@@ -667,7 +668,7 @@ func (a *App) installHistoryResult(plan *historyReadPlan, next historyInstallati
 			}
 		}
 		if plan.expansion != nil {
-			follow.needsFiles = p.commit.OID != "" && p.commit.OID == plan.selectedID && p.selected.revision == plan.expansionSelection && !p.detailJob.Busy && !p.fileJob.Busy && !detailMatchesSnapshot(p)
+			follow.needsFiles = p.commit.OID != "" && p.commit.OID == plan.selectedID && p.selected.Revision() == plan.expansionSelection && !p.detailJob.Busy && !p.fileJob.Busy && !detailMatchesSnapshot(p)
 			return
 		}
 	}
@@ -706,7 +707,7 @@ func (a *App) installHistoryResult(plan *historyReadPlan, next historyInstallati
 		// Restore the detail and selection cleared above. Keep the query and
 		// filter installed with the index: dynamic tips may have advanced
 		// since the checkpoint, while fixed revisions already kept theirs.
-		p.historyPageState.selected.replace(saved.Selected)
+		p.historyPageState.selected.Replace(saved.Selected)
 		p.pageState = p.withComparison(saved.Comparison).withPath(saved.CurrentPath)
 		p.reopenAt(saved)
 		if saved.CurrentPath == "" {
@@ -808,7 +809,7 @@ func (a *App) installHistoryReading(p *page, next historyInstallation, refresh b
 		rememberDetail(p)
 	}
 	stopHistoryDetailReads(p)
-	p.selected.replace([]string{chosen.OID})
+	p.selected.Replace([]string{chosen.OID})
 	p.comparisonOnly = false
 	p.comparisonInspection = nil
 	remapHistoryGraphCursor(p, chosen.OID)

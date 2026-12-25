@@ -5,12 +5,13 @@ import (
 	"slices"
 
 	"xggit/internal/filebodyview"
+	"xggit/internal/filecontent"
 	"xggit/internal/readingcontrol"
 )
 
 // Search results and explicit source requests arrive with validated content.
 // Match before installing it so a hit keeps the live reader and its resources.
-func (a *App) openPreparedReading(v *readLifecycleIntent, candidate *page, content *fileContent, side string, line int) {
+func (a *App) openPreparedReading(v *readLifecycleIntent, candidate *page, content *filecontent.Content, side string, line int) {
 	if dest := a.matchingReadingPage(v.owner, candidate, content); dest != nil {
 		a.whenReadingReady(v, dest, func() {
 			if !sameReadingTarget(dest, candidate, content) || content != nil && !matchesReadingContent(dest, candidate, content) {
@@ -24,7 +25,7 @@ func (a *App) openPreparedReading(v *readLifecycleIntent, candidate *page, conte
 		return
 	}
 	if content != nil {
-		content.install(a, candidate)
+		a.installFileContent(candidate, content)
 		if side == "source" {
 			candidate.pageState = candidate.withPreview(1)
 		}

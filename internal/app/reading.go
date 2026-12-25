@@ -7,6 +7,7 @@ import (
 	"xggit/internal/diagnostic"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
+	"xggit/internal/refname"
 
 	"github.com/egoist/mygo"
 )
@@ -94,7 +95,7 @@ func historyConditions(s *session, p *page, locale ...string) []historyCondition
 		}
 		sort.Strings(refs)
 		for _, name := range refs {
-			out = append(out, historyCondition{"include:" + name, t("显示：") + refLabel(name)})
+			out = append(out, historyCondition{"include:" + name, t("显示：") + refname.Label(name)})
 		}
 		refs = nil
 		for name := range p.hidden {
@@ -102,7 +103,7 @@ func historyConditions(s *session, p *page, locale ...string) []historyCondition
 		}
 		sort.Strings(refs)
 		for _, name := range refs {
-			out = append(out, historyCondition{"hide:" + name, t("隐藏：") + refLabel(name)})
+			out = append(out, historyCondition{"hide:" + name, t("隐藏：") + refname.Label(name)})
 		}
 	}
 	if p.query.Text != "" {
@@ -173,9 +174,9 @@ func historyConditionsSummary(conditions []historyCondition, locale ...string) s
 	for _, condition := range conditions {
 		switch {
 		case strings.HasPrefix(condition.key, "include:"):
-			included = append(included, refLabel(strings.TrimPrefix(condition.key, "include:")))
+			included = append(included, refname.Label(strings.TrimPrefix(condition.key, "include:")))
 		case strings.HasPrefix(condition.key, "hide:"):
-			hidden = append(hidden, refLabel(strings.TrimPrefix(condition.key, "hide:")))
+			hidden = append(hidden, refname.Label(strings.TrimPrefix(condition.key, "hide:")))
 		default:
 			other = append(other, condition.label)
 		}

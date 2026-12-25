@@ -101,7 +101,7 @@ func TestPreviewResourcesMergeRetiresOnlyTrulyDiscardedPages(t *testing.T) {
 			q.currentPath, q.sourceRev = p.currentPath, p.sourceRev
 			q.raw = append([]byte(nil), p.raw...)
 			setBodySourceFixture(q, textCode(q.currentPath, q.raw))
-			a.installMarkdownRead(q, p.repo, q.sourceRev, q.currentPath, gitread.NewBinding(a.gitExecutor()), newMarkdownTOC(string(q.raw)))
+			a.installMarkdownRead(q, p.repo, q.sourceRev, q.currentPath, gitread.NewBinding(a.gitExecutor()))
 			prepared := q.previewResources
 			defer prepared.Close()
 			if prepared.Client().Active() {

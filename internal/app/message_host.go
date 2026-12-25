@@ -6,6 +6,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/pageui"
 	"xggit/internal/pageview"
+	viewstate "xggit/internal/viewstate"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -23,7 +24,7 @@ func (a *App) messageToken() string { return cmdkernel.Key(a.commitMessageState(
 func (a *App) messageReadingValue() pageview.Reading {
 	if a.pageUI != nil && a.messageOpen {
 		pose, ok := a.pageUI.MessageReading()
-		if ok && pose.Ready && pose.Scene == a.messageScene() && pose.DocumentID == a.messageToken() && validHistoryCoordinate(float64(pose.X)) && validHistoryCoordinate(float64(pose.Y)) {
+		if ok && pose.Ready && pose.Scene == a.messageScene() && pose.DocumentID == a.messageToken() && viewstate.ValidCoordinate(float64(pose.X)) && viewstate.ValidCoordinate(float64(pose.Y)) {
 			return pageview.Reading{X: pose.X, Y: pose.Y}
 		}
 	}

@@ -14,7 +14,7 @@ func validDiagramModes(p *page, saved map[string]string) map[string]string {
 	if p.toc == nil {
 		return out
 	}
-	for _, d := range p.toc.diagrams {
+	for _, d := range p.toc.Diagrams {
 		key := diagramModeKey(d.Index, d.Key)
 		if saved[key] == "source" && len(out) < 128 {
 			out[key] = "source"

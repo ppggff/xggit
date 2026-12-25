@@ -137,13 +137,13 @@ func (b *historyCommandBridge) describeMenu(request historycommand.MenuRequest) 
 	if request.Column == "reference" {
 		items = nil
 		for _, badge := range badges {
-			if request.Reference == "" || request.Reference == badge.historyKey() {
+			if request.Reference == "" || request.Reference == badge.Key() {
 				children := historyMenuValues(b.app.badgeNavigationItems(b.frame.plan, badge))
 				if request.Reference != "" {
 					items = children
 					break
 				}
-				items = append(items, historyview.MenuItem{Label: badgeLabel(badge), Children: children})
+				items = append(items, historyview.MenuItem{Label: badge.Text(), Children: children})
 			}
 		}
 		if len(items) == 0 {

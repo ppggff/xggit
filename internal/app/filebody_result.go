@@ -5,12 +5,15 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/egoist/mygo/ui/editor"
 	"xggit/internal/cmdexec"
 	"xggit/internal/detailread"
 	"xggit/internal/filebodyview"
+	"xggit/internal/filecontent"
 	"xggit/internal/filereading"
 	"xggit/internal/gitread"
+	"xggit/internal/readtarget"
+
+	"github.com/egoist/mygo/ui/editor"
 )
 
 // fileBodyRead freezes the original execution or an explicit installed-snapshot
@@ -27,7 +30,7 @@ type fileBodyRead struct {
 }
 type fileBodyResult struct {
 	body     bodySummary
-	content  *fileContent
+	content  *filecontent.Content
 	artifact []byte
 	model    *filereading.Model
 	failure  error
@@ -106,9 +109,9 @@ func (a *App) beginFileBodyRead(plan *fileBodyRead, parent *cmdexec.Task) {
 	plan.start(a, parent, plan.repo.Location(), operation, func(ctx context.Context) (func(), error) {
 		result := fileBodyResult{body: bodySummary{Kind: kind, Revision: req.Comparison.New, Path: req.File.Path, Status: "ready"}}
 		if kind == "file" {
-			result.content, result.failure = reader.read(ctx, repo, req)
+			result.content, result.failure = reader.Read(ctx, repo, req)
 			if result.content != nil {
-				result.body.SourceRevision, result.body.SourcePath = result.content.revision, result.content.path
+				result.body.SourceRevision, result.body.SourcePath = result.content.Revision, result.content.Path
 			}
 		} else {
 			if artifactKind == "comment-snapshot" {
@@ -133,14 +136,14 @@ func (a *App) beginFileBodyRead(plan *fileBodyRead, parent *cmdexec.Task) {
 }
 func (a *App) fileBodyReadCurrent(plan *fileBodyRead) bool {
 	p := plan.page
-	return plan.current(a) && sameReadComparison(p.repo, plan.repo, plan.comparison, plan.scope) && fileBodyPoseKey(p) == plan.sourceKey
+	return plan.current(a) && readtarget.SameComparison(p.repo, plan.repo, plan.comparison, plan.scope) && fileBodyPoseKey(p) == plan.sourceKey
 }
 func (a *App) installFileBodyResult(plan *fileBodyRead, result fileBodyResult) {
 	p := plan.page
 	p.captureBodyComponentPose()
 	if plan.kind == "file" {
 		setFileIdentity(p, plan.file)
-		result.content.install(a, p)
+		a.installFileContent(p, result.content)
 		rememberDetail(p)
 		p.settleFile()
 	} else {
@@ -184,7 +187,7 @@ func fileBodyResultMatches(plan *fileBodyRead, result fileBodyResult) bool {
 			return false
 		}
 		revision, path := fileSource(plan.repo, plan.comparison, plan.file, plan.scope, plan.side)
-		return v.revision == revision && v.path == path && (v.repo == plan.repo && v.binding == plan.resources.binding) && result.body.SourceRevision == revision && result.body.SourcePath == path
+		return v.Revision == revision && v.Path == path && (v.Repo == plan.repo && v.Binding == plan.resources.binding) && result.body.SourceRevision == revision && result.body.SourcePath == path
 	}
 	return plan.kind == "artifact" && result.model != nil && result.model.HasSource() && result.model.Document().Values().SourcePath == "change.diff" && result.body.Bytes == len(result.artifact)
 }

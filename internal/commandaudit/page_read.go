@@ -20,15 +20,15 @@ var pageReads = map[string]struct {
 	target                                           []string
 }{
 	tagReadFile: {"prepareTagRead", "beginTagRead", "tagReadCurrent", "publishTagResult", "", "tagContent",
-		[]string{"sameReadRepository(p.repo, plan.repo)", "p.kind == pagekind.Tag", "p.shownTag() == plan.target"}},
+		[]string{"readtarget.SameRepository(p.repo, plan.repo)", "p.kind == pagekind.Tag", "p.shownTag() == plan.target"}},
 	"internal/app/blame_result.go": {"beginBlameRead", "beginBlameRead", "blameReadCurrent", "publishBlameResult", "showBlame", "",
-		[]string{"(plan.execution != nil || plan.next.Unverified)", "p.kind == pagekind.Blame", "sameReadRepository(p.repo, plan.repo)", "p.sourceRev == plan.next.Revision", "p.currentPath == plan.next.Path"}},
+		[]string{"(plan.execution != nil || plan.next.Unverified)", "p.kind == pagekind.Blame", "readtarget.SameRepository(p.repo, plan.repo)", "p.sourceRev == plan.next.Revision", "p.currentPath == plan.next.Path"}},
 	"internal/app/search_read_result.go": {"prepareSearchRead", "beginSearchRead", "searchReadCurrent", "publishSearchResult", "installSearchResult", "",
-		[]string{"p.primary.owns(plan.generation)", "sameReadRepository(p.repo, plan.repo)", "p.kind == pagekind.Search", "p.sourceRev == plan.query.Revision"}},
+		[]string{"p.primary.owns(plan.generation)", "readtarget.SameRepository(p.repo, plan.repo)", "p.kind == pagekind.Search", "p.sourceRev == plan.query.Revision"}},
 	"internal/app/search_context_result.go": {"prepareSearchContext", "beginSearchContextRead", "searchContextReadCurrent", "publishSearchContext", "installSearchContextResult", "",
-		[]string{"sameReadRepository(p.repo, plan.repo)", "p.sourceRev == plan.revision", "resultProjectionToken(p) == plan.projection", "p.matchRow == plan.row", "p.searchReading.row == plan.row", "hit.Path == plan.hit.Path", "hit.Line == plan.hit.Line", "hit.Text == plan.hit.Text"}},
+		[]string{"readtarget.SameRepository(p.repo, plan.repo)", "p.sourceRev == plan.revision", "resultProjectionToken(p) == plan.projection", "p.matchRow == plan.row", "p.searchReading.row == plan.row", "hit.Path == plan.hit.Path", "hit.Line == plan.hit.Line", "hit.Text == plan.hit.Text"}},
 	"internal/app/filebody_result.go": {"prepareFileBodyRead", "beginFileBodyRead", "fileBodyReadCurrent", "publishFileBody", "installFileBodyResult", "",
-		[]string{"sameReadComparison(p.repo, plan.repo, plan.comparison, plan.scope)", "fileBodyPoseKey(p) == plan.sourceKey"}},
+		[]string{"readtarget.SameComparison(p.repo, plan.repo, plan.comparison, plan.scope)", "fileBodyPoseKey(p) == plan.sourceKey"}},
 }
 
 // A read reports its own body, under the guard it started with. Only the read of

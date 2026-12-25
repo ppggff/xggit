@@ -7,6 +7,7 @@ import (
 	"xggit/internal/feature/search"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
+	"xggit/internal/readtarget"
 	"xggit/internal/searchread"
 	"xggit/internal/searchview"
 )
@@ -115,7 +116,7 @@ func (a *App) beginSearchRead(plan *searchReadPlan, parent *cmdexec.Task) {
 }
 func (a *App) searchReadCurrent(plan *searchReadPlan) bool {
 	p := plan.page
-	return plan.current(a) && p.primary.owns(plan.generation) && sameReadRepository(p.repo, plan.repo) && p.kind == pagekind.Search && p.sourceRev == plan.query.Revision
+	return plan.current(a) && p.primary.owns(plan.generation) && readtarget.SameRepository(p.repo, plan.repo) && p.kind == pagekind.Search && p.sourceRev == plan.query.Revision
 }
 func installSearchResult(plan *searchReadPlan, result searchReadResult) {
 	p := plan.page

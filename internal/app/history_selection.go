@@ -9,54 +9,9 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
-
-	"github.com/egoist/mygo/ui"
+	"xggit/internal/historyread"
+	"xggit/internal/rowset"
 )
-
-// Only the candidate is bound to MyGo. All model mutation (including legacy
-// loaders/restoration) advances a runtime revision through these methods.
-type historySelected struct {
-	ui.Selection[string]
-	revision uint64
-}
-
-func (s *historySelected) Add(id string) {
-	if !s.Has(id) {
-		s.Selection.Add(id)
-		s.revision++
-	}
-}
-func (s *historySelected) Remove(id string) {
-	if s.Has(id) {
-		s.Selection.Remove(id)
-		s.revision++
-	}
-}
-func (s *historySelected) Clear() {
-	if s.Len() > 0 {
-		s.Selection.Clear()
-		s.revision++
-	}
-}
-func (s *historySelected) replace(ids []string) {
-	if s.Len() == len(ids) {
-		same := true
-		for _, id := range ids {
-			if !s.Has(id) {
-				same = false
-				break
-			}
-		}
-		if same {
-			return
-		}
-	}
-	s.Selection.Clear()
-	for _, id := range ids {
-		s.Selection.Add(id)
-	}
-	s.revision++
-}
 
 var historyCommandIdentity atomic.Uint64
 
@@ -101,7 +56,7 @@ func historySelectionToken(p *page) string {
 	if p.commandInstance == 0 {
 		historyProjection(p)
 	}
-	return fmt.Sprintf("selection:%d:%d", p.commandInstance, p.selected.revision)
+	return fmt.Sprintf("selection:%d:%d", p.commandInstance, p.selected.Revision())
 }
 
 type historySelectionIntent struct {
@@ -170,7 +125,7 @@ func (a *App) liveHistoryGuard(intent *historySelectionIntent) cmdkernel.Guard {
 
 // One or two visible commits are the common navigation case. Folded keys use
 // the loaded traversal so a hidden selection keeps its original ordering.
-func smallHistorySelection(p *page, selected *ui.Selection[string]) ([]gitread.Commit, bool) {
+func smallHistorySelection(p *page, selected *rowset.Set[string]) ([]gitread.Commit, bool) {
 	if selected.Len() == 0 {
 		return nil, true
 	}
@@ -244,12 +199,12 @@ func (a *App) resolveHistorySelection(args cmdexec.Args) (*historySelectionInten
 	}
 	check := func(id string) (int, error) {
 		row, ok := projection.index.Lookup(id)
-		if !ok || !fixedFileRevision(id) {
+		if !ok || !historyread.FixedRevision(id) {
 			return 0, fmt.Errorf("提交不在当前可选择历史中：%s", id)
 		}
 		return row, nil
 	}
-	var selected ui.Selection[string]
+	var selected rowset.Set[string]
 	if args.Mode == "toggle" || args.Mode == "ranges" || args.Mode == "range" && args.Operation != "replace" {
 		for id := range p.selected.All() {
 			selected.Add(id)
@@ -353,8 +308,8 @@ func (a *App) resolveHistorySelection(args cmdexec.Args) (*historySelectionInten
 		intent.target.ObjectIDs = slices.Clone(intent.ids)
 	}
 	// Same-set reselect keeps the revision so an in-flight typed read remains valid.
-	next := p.selected.revision
-	if !sameHistoryIDs(&p.selected, intent.ids) {
+	next := p.selected.Revision()
+	if !p.selected.Is(intent.ids) {
 		next++
 	}
 	intent.target.SelectionKey = fmt.Sprintf("selection:%d:%d", p.commandInstance, next)
@@ -371,18 +326,6 @@ func (a *App) resolveHistorySelection(args cmdexec.Args) (*historySelectionInten
 		}
 	}
 	return intent, nil
-}
-
-func sameHistoryIDs(s *historySelected, ids []string) bool {
-	if s.Len() != len(ids) {
-		return false
-	}
-	for _, id := range ids {
-		if !s.Has(id) {
-			return false
-		}
-	}
-	return true
 }
 
 func selectedCommitMatches(p *page, c gitread.Commit) bool {

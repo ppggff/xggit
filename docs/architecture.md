@@ -41,7 +41,11 @@ flowchart TD
 | 原生组件 | `*ui`、`stdwidgets`、`stdreader`、`viewui` | 绘制、布局和临时手势，向宿主报告用户意图 |
 | 语义动作 | `historycommand`、`filetreecommand`、`navigationcommand`、`searchcommand`、`keyboardcommand` | 组件可以提出的有限动作，由宿主解析成稳定命令 |
 | 阅读计算 | `filereading`、`diffreading`、`readingcontrol`、`patchread`、`graph`、`fuzzymatch` | 查找、折叠、补丁解析、提交图和候选排序 |
-| 阅读目标 | `readtarget` | 一次改动阅读看的是哪个比较、哪个范围、哪个文件和哪一侧。是可以直接比较的值，页面、访问记录、读取计划和文件选择共用，并由它生成文件列表与正文的读取请求 |
+| 阅读目标 | `readtarget` | 一次改动阅读看的是哪个比较、哪个范围、哪个文件和哪一侧。是可以直接比较的值，页面、访问记录、读取计划和文件选择共用，并由它生成文件列表与正文的读取请求。两次读取是不是同一个目标、目标会不会随工作区变化，也在这里判断 |
+| 列表的部件 | `rowset`、`tablecolumns` | `rowset.Set` 是一组选中的键和它的版本号，历史、搜索、文件树共用。`tablecolumns` 是表格的列：哪些列显示、什么顺序、多宽，以及存档内容怎样归到认识的范围 |
+| 引用名称 | `refname` | 引用的种类、显示名称和分组，以及每个提交旁边的引用标签。`Index` 从一次读到的引用和工作区算出，历史、侧栏和快速跳转共用 |
+| 查询条件 | `searchterm` | 历史条件的文字：种类的名称和标识、解析、增删改、分组和高亮。只计算，不读仓库 |
+| 文件内容 | `filecontent` | 读一个文件的差异、源码或图片，整理成正文要显示的内容，附带读取缓存。启动任务和装上页面由宿主完成 |
 | 页面显示选项 | `filelist` | 文件列表的过滤、范围、形态和排序，是不可变的值，负责修改规则、存档分组和公开描述，不依赖 `app` |
 | 页面部件状态 | `blamestate`、`readwait`、`historyread.Draft` | 页面某一部分的状态和内容。字段私有，只能经方法修改。只存值，不读仓库，不启动任务。`readwait` 判断哪次读取可以换上内容，`Draft` 是历史和代码搜索的输入框内容 |
 | 连接的窗口 | `connectionform`、`connectionview`、`connectionui` | SSH 地址和共享配置的草稿、怎样校验、两个窗口都有的控件，以及显示值和绘制。SSH 窗口、仓库管理和起始页共用，不依赖 `app` |

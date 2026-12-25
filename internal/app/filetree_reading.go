@@ -1,16 +1,17 @@
 package app
 
-import "xggit/internal/stdwidgets"
-
 import (
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"slices"
 	"xggit/internal/filetreecommand"
 	"xggit/internal/filetreeui"
 	"xggit/internal/filetreeview"
 	"xggit/internal/gitread"
+	"xggit/internal/stdwidgets"
+	viewstate "xggit/internal/viewstate"
 	"xggit/internal/workspacesnapshot"
+
+	"github.com/egoist/mygo/ui"
 )
 
 type otherFilesModeReading struct {
@@ -63,10 +64,10 @@ func fileTreeRowsToken(p *page) string {
 	if len(p.roots) > 0 {
 		roots = &p.roots[0]
 	}
-	return fmt.Sprintf("files:%d:%d:%d:%p:%d", p.commandInstance, p.treeProjection, p.openDirs.revision, roots, len(p.roots))
+	return fmt.Sprintf("files:%d:%d:%d:%p:%d", p.commandInstance, p.treeProjection, p.openDirs.Revision(), roots, len(p.roots))
 }
 func (p *page) restoreFilesPosition(position stdwidgets.ListPosition, anchor string) {
-	if !validHistoryCoordinate(position.Offset) {
+	if !viewstate.ValidCoordinate(position.Offset) {
 		position.Offset = 0
 	}
 	position.Row = max(0, position.Row)
@@ -84,7 +85,7 @@ func (p *page) filesComponentPose() (filetreeui.Report, bool) {
 		return filetreeui.Report{}, false
 	}
 	report, ok := p.filesSource.native.Read()
-	if !ok || report.Scene != p.filesSource.scene || report.Rows != fileTreeRowsToken(p) || len(p.roots) == 0 && (p.restoreUnfinished() || p.placePending()) || report.Reading.Version != p.filesReadingVersion || report.Reading.Position.Row < 0 || !validHistoryCoordinate(report.Reading.Position.Offset) {
+	if !ok || report.Scene != p.filesSource.scene || report.Rows != fileTreeRowsToken(p) || len(p.roots) == 0 && (p.restoreUnfinished() || p.placePending()) || report.Reading.Version != p.filesReadingVersion || report.Reading.Position.Row < 0 || !viewstate.ValidCoordinate(report.Reading.Position.Offset) {
 		return filetreeui.Report{}, false
 	}
 	return report, true

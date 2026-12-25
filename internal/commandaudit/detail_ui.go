@@ -148,7 +148,7 @@ func detailHostSource(r *Report, rel string, file *ast.File) {
 	guards := map[string][]string{
 		"detailFrameValid":         {"a.current() == f.owner", "f.owner.current() == f.page", "f.display == renderedDetailPage(f.page)", "f.guard.Matches(a.liveOpenPageGuard", "f.token == a.detailFrameToken"},
 		"consumeDetailReport":      {"!a.detailFrameValid(f)", "action.Token != f.token", "f.requests[action.Key]", "a.ExecuteUICommand", "action.Size > 10000", `if action.Panel == "commit-info"`, `!values.InfoOpen || values.Disabled || values.OID == "" || f.display != f.page`, "args.Repository, args.Page = a.repositoryCommandKey(f.owner), f.page.id"},
-		"infoReadingValue":         {"p.infoSource.owner == p", "pose.Version == p.infoReadingVersion", "pose.DocumentID == infoDocumentIdentity(p)", "validHistoryCoordinate"},
+		"infoReadingValue":         {"p.infoSource.owner == p", "pose.Version == p.infoReadingVersion", "pose.DocumentID == infoDocumentIdentity(p)", "viewstate.ValidCoordinate"},
 		"archiveDisplayedInfoPose": {"p.infoSource.owner != p", "p.infoReadingVersion != display.infoReadingVersion", "pose.DocumentID == infoDocumentIdentity(display)", "display.infoX, display.infoY = pose.X, pose.Y"},
 		"detailView":               {"p.archiveDisplayedInfoPose(p.detail.shown)", "a.projectDetail", "a.detailUI.RenderDetail", "slots.Files.Children", "slots.Body.Children"},
 	}

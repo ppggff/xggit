@@ -9,6 +9,7 @@ import (
 	"xggit/internal/bookmark"
 	"xggit/internal/gitread"
 	"xggit/internal/preferences"
+	"xggit/internal/refname"
 	"xggit/internal/workspacenav"
 
 	"github.com/egoist/mygo/ui"
@@ -99,7 +100,7 @@ func TestRefsOnlyPreservesHistoryScope(t *testing.T) {
 	for _, r := range rows {
 		if !r.Header && !r.Folder {
 			n++
-			if !isReference(r) {
+			if !refname.IsReference(r.Kind) {
 				t.Fatal(r)
 			}
 		}

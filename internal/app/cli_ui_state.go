@@ -9,6 +9,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/filebodyview"
+	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
 	"xggit/internal/sourceread"
 
@@ -69,7 +70,7 @@ func (a *App) cliViewToken(s *session, p *page) string {
 	// The active diff side belongs to the reader, independent of file.side.
 	// A newly loaded directory can change file.next without changing the
 	// selected file, sort or filter. Scrolling and folding keep this order.
-	return cmdkernel.Key([]any{a.fileBodyScene(s, p), a.fileBodyDocumentIdentity(p), p.preview, p.displayedReading().side, p.commit.OID, p.selected.revision, rows, p.row,
+	return cmdkernel.Key([]any{a.fileBodyScene(s, p), a.fileBodyDocumentIdentity(p), p.preview, p.displayedReading().side, p.commit.OID, p.selected.Revision(), rows, p.row,
 		p.fileJob.Seq, p.fileJob.Busy, p.detailJob.Seq, p.detailJob.Busy, p.primaryJob.Seq, p.primaryJob.Busy, p.detail.next.selected,
 		p.treeProjection, p.fileOptions, p.todoListValue().Selected, a.automation.ui.steering, p.detailsHidden, p.filesHidden, a.workspaceModalOpen()})
 }
@@ -389,7 +390,7 @@ func cliSelectionReference(p *page, span cliSelectionSpan) (sourceread.Reference
 		target.SourceDigest, _ = p.bodyDocumentValue().ReadingDigests()
 		return sourceread.Reference{Target: target}, view, target.SourceDigest != ""
 	default:
-		if !fixedFileRevision(p.sourceRev) {
+		if !historyread.FixedRevision(p.sourceRev) {
 			return sourceread.Reference{}, view, false
 		}
 		text := p.bodyDocumentValue().Values().Source

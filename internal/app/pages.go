@@ -37,7 +37,7 @@ func (a *App) refreshPage(e *cmdexec.Execution, s *session, p *page) {
 		a.publishReadLifecycle(e, "page.refresh.deferred", before, after, func() { p.refreshPending = true })
 		return
 	}
-	a.fileCache.clear()
+	a.fileCache.Clear()
 	s.mergeChanges = nil
 	if a.current() == s && s.current() == p {
 		cancelResultOpen(s)
@@ -261,7 +261,7 @@ func (s *session) stop() {
 
 func (a *App) retireRepository(target *session) {
 	active := a.current()
-	a.fileCache.clear()
+	a.fileCache.Clear()
 	a.rememberCatalogSession(target)
 	if active == target {
 		a.openQueue = nil

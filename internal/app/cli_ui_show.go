@@ -13,7 +13,9 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/feature"
+	"xggit/internal/filecontent"
 	"xggit/internal/gitread"
+	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
 	"xggit/internal/readtarget"
 	"xggit/internal/sourceread"
@@ -341,7 +343,7 @@ type cliShowSnapshot struct {
 	revealSide string
 }
 
-func readCLIShow(ctx context.Context, reader fileContentReader, binding *gitread.Binding, d cliShowAdmission) (cliShowSnapshot, error) {
+func readCLIShow(ctx context.Context, reader filecontent.Reader, binding *gitread.Binding, d cliShowAdmission) (cliShowSnapshot, error) {
 	var v cliShowSnapshot
 	source := sourceread.Read(ctx, binding, d.binding.location, d.binding.identity, d.target, 0)
 	if source.Status != "current" {
@@ -369,7 +371,7 @@ func readCLIShow(ctx context.Context, reader fileContentReader, binding *gitread
 		}
 		v.Comparison = gitread.Comparison{Old: source.Version, New: source.Version}
 	}
-	if head == "" && fixedFileRevision(v.Comparison.New) {
+	if head == "" && historyread.FixedRevision(v.Comparison.New) {
 		head = v.Comparison.New
 	}
 	if head != "" {
@@ -407,12 +409,12 @@ func readCLIShow(ctx context.Context, reader fileContentReader, binding *gitread
 	if strictDiff && v.mode != 0 {
 		return v, cliTodoError("source_changed", "source_changed")
 	}
-	if v.content == nil || v.content.large || v.content.noticeOnly {
+	if v.content == nil || v.content.Large || v.content.NoticeOnly {
 		return v, cliTodoError("target_unavailable", "target_unavailable")
 	}
 	if v.mode == 1 {
 		v.revealSide = "source"
-	} else if v.line > 0 && diffReadingRow(v.content.model.Document(), v.revealSide, v.line) == 0 {
+	} else if v.line > 0 && diffReadingRow(v.content.Model.Document(), v.revealSide, v.line) == 0 {
 		if strictDiff {
 			return v, cliTodoError("target_changed", "target_changed")
 		}
@@ -420,11 +422,11 @@ func readCLIShow(ctx context.Context, reader fileContentReader, binding *gitread
 		// without text hunks. Keep the comparison and the selected version.
 		v.revealSide = "source"
 	}
-	if !v.content.model.HasSource() && (v.revealSide == "source" || !v.content.model.HasPatch()) {
+	if !v.content.Model.HasSource() && (v.revealSide == "source" || !v.content.Model.HasPatch()) {
 		return v, cliTodoError("target_unavailable", "target_unavailable")
 	}
-	if source.Version != "" && (v.content.revision != source.Version || v.content.path != source.Path) ||
-		source.ContentDigest != "" && collaboration.Hash(string(v.content.raw)) != source.ContentDigest {
+	if source.Version != "" && (v.content.Revision != source.Version || v.content.Path != source.Path) ||
+		source.ContentDigest != "" && collaboration.Hash(string(v.content.Raw)) != source.ContentDigest {
 		return v, cliTodoError("source_changed", "source_changed")
 	}
 	if err = source.ValidateReading(ctx, repo); err != nil {

@@ -54,7 +54,7 @@ func TestMarkdownImagesStayBoundToRevisionAndIndex(t *testing.T) {
 	options := func(revision string) previewresource.Client {
 		p := newPage(r, "Markdown", "history")
 		setBodySourceFixture(p, textCode("docs/readme.md", nil))
-		a.installMarkdownRead(p, r, revision, "docs/readme.md", gitread.NewBinding(gitread.Executor{}), newMarkdownTOC(""))
+		a.installMarkdownRead(p, r, revision, "docs/readme.md", gitread.NewBinding(gitread.Executor{}))
 		p.previewResources.Start()
 		t.Cleanup(func() { stopPreviewResources(p) })
 		return p.previewResources.Client()
@@ -95,7 +95,7 @@ func TestMermaidPreviewSourceCopyAndErrorFallback(t *testing.T) {
 	a, _, p := operationFixture(t)
 	p.currentPath = "README.md"
 	p.raw = []byte("```mermaid\n" + code + "```")
-	p.toc = newMarkdownTOC(string(p.raw))
+	p.toc = parsedMarkdownTOC(string(p.raw))
 	p.preview = 2
 	installMarkdownViewFixture(p)
 	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(colors.Theme("gitweb")); a.markdownPreview(c, p) }, 600, 400)

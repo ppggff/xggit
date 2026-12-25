@@ -9,6 +9,7 @@ import (
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 	"xggit/internal/preferences"
+	"xggit/internal/refname"
 	"xggit/internal/sourceaccess"
 )
 
@@ -158,7 +159,7 @@ func (a *App) collectNavigatorSources(mode navigatorCommitScope) ([]navCandidate
 			} else if len(s.current().included) > 0 && !s.current().included[r.Name] {
 				state = a.tr(" · 范围外")
 			}
-			add(navCandidate{Kind: r.Kind, Title: refLabel(r.Name), Detail: context + " · " + r.Name + " @ " + a.short(r.OID) + state, Target: r.Name, Owner: s})
+			add(navCandidate{Kind: r.Kind, Title: refname.Label(r.Name), Detail: context + " · " + r.Name + " @ " + a.short(r.OID) + state, Target: r.Name, Owner: s})
 		}
 		if saved != nil {
 			history = &navigatorCommitSource{
@@ -209,7 +210,7 @@ func (a *App) collectNavigatorSources(mode navigatorCommitScope) ([]navCandidate
 					}
 				}
 				if b.Kind == "branch" || b.Kind == "remote" || b.Kind == "tag" {
-					v.Title = refLabel(b.Target)
+					v.Title = refname.Label(b.Target)
 					exists := false
 					for _, r := range s.refs {
 						if r.Name == b.Target {

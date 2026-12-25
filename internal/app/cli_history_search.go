@@ -8,6 +8,7 @@ import (
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+	"xggit/internal/searchterm"
 )
 
 // Public indices refer to the effective terms, including a valid live locate
@@ -15,7 +16,7 @@ import (
 func cliTerms(ts []gitread.HistoryTerm) objectData {
 	terms, groups := []objectData{}, []objectData{}
 	for i, t := range ts {
-		v := objectData{"index": i, "field": historyAlias(t.Kind), "text": t.Text, "regexp": t.Regexp, "exclude": t.Exclude}
+		v := objectData{"index": i, "field": searchterm.Alias(t.Kind), "text": t.Text, "regexp": t.Regexp, "exclude": t.Exclude}
 		if i != 0 {
 			v["join"] = "and"
 			if t.Or {
@@ -24,10 +25,10 @@ func cliTerms(ts []gitread.HistoryTerm) objectData {
 		}
 		terms = append(terms, v)
 	}
-	for _, g := range termGroups(ts) {
-		groups = append(groups, objectData{"target": g.target(), "first": g.first, "last": g.last, "depth": g.depth, "exclude": g.negative})
+	for _, g := range searchterm.Groups(ts) {
+		groups = append(groups, objectData{"target": g.Target(), "first": g.First, "last": g.Last, "depth": g.Depth, "exclude": g.Negative})
 	}
-	return objectData{"expression": formatExpression(ts), "terms": terms, "groups": groups}
+	return objectData{"expression": searchterm.Format(ts), "terms": terms, "groups": groups}
 }
 func cliFilterDescription(q gitread.Query) objectData {
 	out := cliTerms(q.Terms())

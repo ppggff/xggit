@@ -10,6 +10,7 @@ import (
 	"xggit/internal/automation"
 	"xggit/internal/collaboration"
 	"xggit/internal/feature"
+	"xggit/internal/historyread"
 	"xggit/internal/sourceread"
 )
 
@@ -197,7 +198,7 @@ func (a *App) compositeMarkItem(s *session, p *page, group cliMarkGroup, mark cl
 			return item, e
 		}
 		source := collaboration.TodoSource{Identity: binding.identity, Path: p.sourcePath}
-		if fixedFileRevision(p.sourceRev) {
+		if historyread.FixedRevision(p.sourceRev) {
 			source.Version, source.FixedVersion = "head", p.sourceRev
 		} else if p.sourceRev == "INDEX" || p.sourceRev == "WORKTREE" {
 			source.Version, source.Worktree = strings.ToLower(p.sourceRev), p.repo.Location()
@@ -209,7 +210,7 @@ func (a *App) compositeMarkItem(s *session, p *page, group cliMarkGroup, mark cl
 			return item, cliTodoError("target_unavailable", "当前文件版本不可保存")
 		}
 		item = collaboration.TodoItem{Kind: "git", Source: source}
-	case mark.Target.Kind == "file-body" && fixedFileRevision(p.Comparison.Old) && fixedFileRevision(p.Comparison.New):
+	case mark.Target.Kind == "file-body" && historyread.FixedRevision(p.Comparison.Old) && historyread.FixedRevision(p.Comparison.New):
 		binding, e := a.cliSourceBinding(group.Repository)
 		if e != nil {
 			return item, e

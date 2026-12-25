@@ -4,6 +4,9 @@ import (
 	"fmt"
 	"strings"
 	"xggit/internal/cmdexec"
+	"xggit/internal/historyread"
+	"xggit/internal/refname"
+	"xggit/internal/searchterm"
 )
 
 // Page identifies the originating open page. The repository's main history is
@@ -31,7 +34,7 @@ func (a *App) resolveHistoryLocation(args cmdexec.Args) (*historyLocationIntent,
 		return nil, fmt.Errorf("请输入提交 ID、分支或 tag")
 	}
 	v := &historyLocationIntent{activate: a.current() == owner && owner.current() == source, owner: owner, source: source, origin: owner.current(), history: p, target: target, reference: target, originGuard: a.historyOwnerGuard(owner, source), historyGuard: a.historyOwnerGuard(owner, p)}
-	if fixedFileRevision(target) {
+	if historyread.FixedRevision(target) {
 		v.oid = target
 	}
 	if target == "HEAD" {
@@ -46,7 +49,7 @@ func (a *App) resolveHistoryLocation(args cmdexec.Args) (*historyLocationIntent,
 			break
 		}
 	}
-	if args.Revision != "" && (!fixedFileRevision(args.Revision) || v.oid == "" || args.Revision != v.oid) {
+	if args.Revision != "" && (!historyread.FixedRevision(args.Revision) || v.oid == "" || args.Revision != v.oid) {
 		return nil, fmt.Errorf("引用目标已变化，请重新查询")
 	}
 	if a.win == nil && a.uiPost == nil {
@@ -78,7 +81,7 @@ func (a *App) resolveSidebarLocation(args cmdexec.Args) (*historyLocationIntent,
 		if sidebarRowKey(r) != key {
 			continue
 		}
-		if !sidebarLocationRow(r) || r.Kind == "tag" && !referenceHasHistory(s, r.Target) {
+		if !sidebarLocationRow(r) || r.Kind == "tag" && !refname.HasHistory(s.refs, r.Target) {
 			return nil, nil
 		}
 		v, err := a.resolveHistoryLocation(cmdexec.Args{Repository: s.repo.Identity(), Page: s.current().id, Target: r.Target})
@@ -98,7 +101,7 @@ func (a *App) resolveSearchLocation(args cmdexec.Args) (*historyLocationIntent, 
 	if err != nil {
 		return nil, err
 	}
-	kind := commandSearchKind(args.Kind)
+	kind := searchterm.Kind(args.Kind)
 	if kind == "" {
 		kind = p.draft.Kind()
 	}

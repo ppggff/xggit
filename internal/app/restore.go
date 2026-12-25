@@ -7,6 +7,7 @@ import (
 	"xggit/internal/filelist"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
+	"xggit/internal/readtarget"
 	"xggit/internal/searchread"
 	"xggit/internal/stdreader"
 	"xggit/internal/stdwidgets"
@@ -142,7 +143,7 @@ func applyPageInputs(p *page, v savedPage) {
 		if v.Folds != nil {
 			h.folds = maps.Clone(v.Folds)
 		}
-		h.selected.replace(v.Selected)
+		h.selected.Replace(v.Selected)
 	}
 	p.detail.clear()
 	p.inputsRestored = true
@@ -202,17 +203,6 @@ func applyPageInputs(p *page, v savedPage) {
 
 // File loading installs defaults first; restore only when the successfully
 // loaded payload still has the saved file/version identity and capability.
-func mutableReadingRevision(rev string) bool {
-	switch rev {
-	case "WORKTREE", "INDEX", "STAGE1", "STAGE2", "STAGE3":
-		return true
-	}
-	return false
-}
-func mutableReadingComparison(comp gitread.Comparison, scope string) bool {
-	return scope != "" || comp.Scope != "" || mutableReadingRevision(comp.Old) || mutableReadingRevision(comp.New)
-}
-
 // Preserve editable reader controls while dropping coordinates that referred to
 // a different text, including the saved search range and the goto return point.
 func withoutTextPosition(r stdreader.ReadingState, liveViewport bool) stdreader.ReadingState {
@@ -238,7 +228,7 @@ func restoreReadingPreview(p *page) {
 		p.bodyReadingVersion++
 		p.bodyDelivery = filebodyview.Delivery{}
 		sourceDigest, diffDigest := p.bodyDocumentValue().ReadingDigests()
-		sourceMatches := sameRevision && (!mutableReadingRevision(p.sourceRev) || sourceDigest != "" && sourceDigest == v.SourceDigest)
+		sourceMatches := sameRevision && (!readtarget.Mutable(p.sourceRev) || sourceDigest != "" && sourceDigest == v.SourceDigest)
 		if p.body != nil {
 			reading := p.body.Reading()
 			if p.hasSource() && v.Code != nil {
@@ -249,7 +239,7 @@ func restoreReadingPreview(p *page) {
 			}
 			if p.hasDiff() && v.Diff != nil {
 				reading.Diff = *v.Diff
-				if mutableReadingComparison(p.Comparison, p.Scope) && (diffDigest == "" || diffDigest != v.DiffDigest) {
+				if readtarget.MutableComparison(p.Comparison, p.Scope) && (diffDigest == "" || diffDigest != v.DiffDigest) {
 					reading.Diff = stdreader.DiffReadingState{OldActive: v.Diff.OldActive, ExpandUnchanged: v.Diff.ExpandUnchanged}
 					if saved.liveViewport {
 						reading.Diff.Y = v.Diff.Y

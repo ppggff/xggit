@@ -1,8 +1,10 @@
 package app
 
-import "xggit/internal/cmdkernel"
-
-import "xggit/internal/detailview"
+import (
+	"xggit/internal/cmdkernel"
+	"xggit/internal/detailview"
+	viewstate "xggit/internal/viewstate"
+)
 
 func detailMountPage(display *page) *page {
 	if live := display.detailDisplayOwner; display.loadingSnapshot && live != nil && live.detail.shown == display {
@@ -20,7 +22,7 @@ func infoDocumentIdentity(p *page) string {
 func (p *page) infoReadingValue() detailview.Reading {
 	if p != nil && p.infoSource.owner == p {
 		pose, ok := p.infoSource.native.Read()
-		if ok && pose.Ready && pose.Version == p.infoReadingVersion && pose.Scene == p.infoSource.scene && pose.DocumentID == p.infoSource.document && pose.DocumentID == infoDocumentIdentity(p) && validHistoryCoordinate(float64(pose.X)) && validHistoryCoordinate(float64(pose.Y)) {
+		if ok && pose.Ready && pose.Version == p.infoReadingVersion && pose.Scene == p.infoSource.scene && pose.DocumentID == p.infoSource.document && pose.DocumentID == infoDocumentIdentity(p) && viewstate.ValidCoordinate(float64(pose.X)) && viewstate.ValidCoordinate(float64(pose.Y)) {
 			return detailview.Reading{X: pose.X, Y: pose.Y}
 		}
 	}
@@ -44,7 +46,7 @@ func (p *page) archiveDisplayedInfoPose(display *page) {
 		return
 	}
 	pose, ok := p.infoSource.native.Read()
-	if ok && pose.Ready && pose.Version == display.infoReadingVersion && pose.Scene == p.infoSource.scene && pose.DocumentID == p.infoSource.document && pose.DocumentID == infoDocumentIdentity(display) && validHistoryCoordinate(float64(pose.X)) && validHistoryCoordinate(float64(pose.Y)) {
+	if ok && pose.Ready && pose.Version == display.infoReadingVersion && pose.Scene == p.infoSource.scene && pose.DocumentID == p.infoSource.document && pose.DocumentID == infoDocumentIdentity(display) && viewstate.ValidCoordinate(float64(pose.X)) && viewstate.ValidCoordinate(float64(pose.Y)) {
 		display.infoX, display.infoY = pose.X, pose.Y
 	}
 }

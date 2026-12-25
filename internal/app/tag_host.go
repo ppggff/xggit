@@ -7,6 +7,7 @@ import (
 	"xggit/internal/pagekind"
 	"xggit/internal/pageui"
 	"xggit/internal/pageview"
+	viewstate "xggit/internal/viewstate"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -35,7 +36,7 @@ func (a *App) tagFrameToken(s *session, p *page) string {
 func (p *page) tagReadingValue() pageview.Reading {
 	if p != nil && p.kind == pagekind.Tag && p.tagSource.owner == p {
 		pose, ok := p.tagSource.native.Read()
-		if ok && pose.Ready && pose.Version == p.tag.Moved() && pose.Scene == p.tagSource.scene && pose.DocumentID == p.tagSource.document && pose.DocumentID == tagDocumentIdentity(p) && validHistoryCoordinate(float64(pose.X)) && validHistoryCoordinate(float64(pose.Y)) {
+		if ok && pose.Ready && pose.Version == p.tag.Moved() && pose.Scene == p.tagSource.scene && pose.DocumentID == p.tagSource.document && pose.DocumentID == tagDocumentIdentity(p) && viewstate.ValidCoordinate(float64(pose.X)) && viewstate.ValidCoordinate(float64(pose.Y)) {
 			return pageview.Reading{X: pose.X, Y: pose.Y}
 		}
 	}

@@ -139,7 +139,7 @@ session.branchWindows history runtime - 1
 session.enrichmentPaused history runtime - 0
 session.locateJob history runtime - 15
 session.commandEpoch kernel runtime - 3
-session.navigationReferences navigator derived - 0
+session.references app derived - 0
 session.recentJob navigator runtime - 11
 session.workJob navigator runtime - 19
 session.navigation navigator state Trail 11
@@ -251,7 +251,7 @@ page.filesAnchor files state Reading.FilesAnchor 2
 page.filesHidden files state FilesHidden 4
 page.filterTreeActive files state - 1
 page.filterTreeOpen files state OpenDirs 1
-page.openDirs files state OpenDirs 10
+page.openDirs files state OpenDirs 6
 page.otherFilesMode files state OtherFilesMode 4
 page.treeCollapsed files state TreeCollapsed 4
 page.avatars avatars content - 0
@@ -285,7 +285,7 @@ page.searchPosition search runtime Reading.Matches,Reading.MatchesAnchor 0
 page.searchReadingVersion search runtime - 0
 page.searchSource search runtime - 0
 page.matchRow search state Reading.MatchRow,Reading.MatchTarget 3
-page.matchSelected search state Reading.MatchSelected,Reading.MatchSelectedTargets 3
+page.matchSelected search state Reading.MatchSelected,Reading.MatchSelectedTargets 2
 page.recordSearch search state - 4
 page.searchAdvance search state - 1
 page.searchReading search state SearchApplied,AppliedSearch,AppliedSearchRegexp 9
@@ -362,7 +362,7 @@ historyPageState.included history state Included 7
 historyPageState.locateConditions history state - 1
 historyPageState.referenceMode history state ReferenceMode 7
 historyPageState.row history state Reading.HistoryCursor 5
-historyPageState.selected history state Selected 38
+historyPageState.selected history state Selected 11
 historyPageState.termSelection history state - 2
 pageCollaborationState.mountVersion collaboration runtime - 0
 pageCollaborationState.todoFindRevision collaboration runtime - 0

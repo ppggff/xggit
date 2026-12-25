@@ -9,6 +9,7 @@ import (
 	"xggit/internal/colors"
 	"xggit/internal/filelist"
 	"xggit/internal/filetreeview"
+	"xggit/internal/tablecolumns"
 	"xggit/internal/typeface"
 
 	"github.com/egoist/mygo/ui"
@@ -139,19 +140,8 @@ func (a *App) projectFileTree(c *ui.Context, s *session, p *page) fileTreeFrame 
 			v.Retry = f.control(text("重试目录"), text("重试目录"), "", "tree.retry", cmdexec.Args{}, false, false)
 		}
 	}
-	v.Reading = filetreeview.Reading{Rows: fileTreeRowsToken(p), Installed: p.filesPositionKnown, Version: p.filesReadingVersion, ColumnsVersion: a.tabLayouts[p.kind].revision, RevealSerial: p.filesRevealSerial, Position: p.filesPosition, Anchor: p.filesAnchor, ColumnOrder: slices.Clone(a.tabLayouts[p.kind].Files.Order)}
-	for id, width := range a.tabLayouts[p.kind].Files.Widths {
-		v.Reading.ColumnWidths = append(v.Reading.ColumnWidths, filetreeview.ColumnWidth{ID: id, Width: width})
-	}
-	slices.SortFunc(v.Reading.ColumnWidths, func(a, b filetreeview.ColumnWidth) int {
-		if a.ID < b.ID {
-			return -1
-		}
-		if a.ID > b.ID {
-			return 1
-		}
-		return 0
-	})
+	columns := tablecolumns.Of(tablecolumns.Columns(a.tabLayouts[p.kind].Files))
+	v.Reading = filetreeview.Reading{Rows: fileTreeRowsToken(p), Installed: p.filesPositionKnown, Version: p.filesReadingVersion, ColumnsVersion: a.tabLayouts[p.kind].revision, RevealSerial: p.filesRevealSerial, Position: p.filesPosition, Anchor: p.filesAnchor, ColumnOrder: columns.Order, ColumnWidths: columns.Widths}
 	// A comparison can change before its new tree arrives. Invalidate
 	// decorations immediately, even when the loaded paths did not change.
 	rowsKey := fileTreeRowsKey{

@@ -3,14 +3,16 @@ package app
 import (
 	"context"
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"os"
 	"testing"
 	"time"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 	"xggit/internal/historyread"
+	"xggit/internal/searchterm"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // Opt-in read-only diagnostic; never opens a repository in ordinary test runs.
@@ -214,7 +216,7 @@ func BenchmarkHistoryFindLocal(b *testing.B) {
 	}
 	b.Run("complete", func(b *testing.B) {
 		p.historyFind.Query = "storage"
-		p.scan = historyScan{key: gitread.EncodeTerms(findTerms(p.historyFind)), result: &historyLocateResult{}}
+		p.scan = historyScan{key: gitread.EncodeTerms(searchterm.Of(p.historyFind)), result: &historyLocateResult{}}
 		b.ReportAllocs()
 		for b.Loop() {
 			p.findInHistoryList(list, p.historyFind)

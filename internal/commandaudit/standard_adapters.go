@@ -15,6 +15,8 @@ func adapterMembers(pkg, adapter string) string {
 		switch pkg {
 		case "app", "commandview", "filebodyview", "logs", "logview":
 			return "ReadingState DiffReadingState ReadingOrigin DiffHunkRange DiffRegion"
+		case "filecontent":
+			return "DiffHunkRange"
 		case "filereading":
 			return "FindSummaryCache ReadingControl State DiffState ReadingState DiffHunkRange DiffRegion DiffRangeOptions"
 		case "readingcontrol":

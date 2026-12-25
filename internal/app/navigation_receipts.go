@@ -7,7 +7,9 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
+	"xggit/internal/refname"
 )
 
 // Runtime consumer cursor. Saved MRU/trails are snapshots, never rebuilt by
@@ -83,7 +85,7 @@ func (a *App) consumeNavigationReceipt(e *cmdexec.Execution, r cmdkernel.Receipt
 				if locateOf(e) != nil && locateOf(e).refKind != "" {
 					v.Kind = locateOf(e).refKind
 					v.Target = locateOf(e).reference
-					v.Title = refLabel(v.Target)
+					v.Title = refname.Label(v.Target)
 				}
 				a.projectRecent(n, v)
 				a.installRecent(s, bookmark.Bookmark{Kind: "commit", Target: co.OID, Label: co.Subject()})
@@ -146,7 +148,7 @@ func (a *App) consumeNavigationReceipt(e *cmdexec.Execution, r cmdkernel.Receipt
 						a.installRecent(s, bookmark.Bookmark{Kind: string(p.kind), Target: revision, Path: path, Label: string(p.kind) + " · " + path})
 					}
 				}
-				if body.Kind == "history" && fixedFileRevision(p.commit.OID) {
+				if body.Kind == "history" && historyread.FixedRevision(p.commit.OID) {
 					a.installRecent(s, bookmark.Bookmark{Kind: "commit", Target: p.commit.OID, Label: p.commit.Subject()})
 				}
 				if body.Kind == "detail" && (e.Result.CommandID == "comparison.configure" || e.Result.CommandID == "comparison.swap") {
@@ -322,7 +324,7 @@ func (a *App) projectRecentPage(n *navigationProjection, s *session, p *page) {
 }
 func (a *App) projectReadingRecent(n *navigationProjection, s *session, p *page) {
 	if p.kind == pagekind.History {
-		if fixedFileRevision(p.commit.OID) {
+		if historyread.FixedRevision(p.commit.OID) {
 			a.projectRecent(n, navCandidate{Kind: "commit", Target: p.commit.OID, Title: p.commit.Subject(), Owner: s, Common: p.repo.Identity(), Worktree: p.repo.Path})
 		}
 	} else {
@@ -334,7 +336,7 @@ func (a *App) projectComparison(n *navigationProjection, s *session, p *page) {
 		a.projectRecentPage(n, s, p)
 		return
 	}
-	if !fixedFileRevision(p.Comparison.Old) || !fixedFileRevision(p.Comparison.New) {
+	if !historyread.FixedRevision(p.Comparison.Old) || !historyread.FixedRevision(p.Comparison.New) {
 		return
 	}
 	q := a.comparisonVisitPage(p)

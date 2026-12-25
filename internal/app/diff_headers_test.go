@@ -10,12 +10,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/editor"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/stdreader"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
 )
 
 func compactDiffFixture(t *testing.T) editor.FilePatch {
@@ -79,30 +80,6 @@ func TestDiffHeadersCoexistWithFolding(t *testing.T) {
 					t.Fatal("stale headers on replaced document")
 				}
 			})
-		}
-	}
-}
-
-func TestSamePatchChangesRejectsWorktreeDrift(t *testing.T) {
-	a, b := fullDiffFixture(t), compactDiffFixture(t)
-	if !samePatchChanges(a, b) {
-		t.Fatal("same changes rejected")
-	}
-	b.Hunks[1].OldStart++
-	if samePatchChanges(a, b) {
-		t.Fatal("shifted patch accepted")
-	}
-	b = compactDiffFixture(t)
-	b.Hunks[0].Lines = append([]string(nil), b.Hunks[0].Lines...)
-	b.Hunks[0].Lines[4] = "+different"
-	if samePatchChanges(a, b) {
-		t.Fatal("different content accepted")
-	}
-	// Pure insertion/deletion headers use the preceding line on the empty side.
-	for _, p := range []string{"@@ -0,0 +1,2 @@\n+one\n+two\n", "@@ -1,2 +0,0 @@\n-one\n-two\n"} {
-		files, err := editor.ParsePatch("--- a/a.txt\n+++ b/a.txt\n" + p)
-		if err != nil || !samePatchChanges(files[0], files[0]) {
-			t.Fatal(err)
 		}
 	}
 }
@@ -175,13 +152,13 @@ func TestReadFilePreservesGitFunctionHeaders(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := gitread.WithExecutor(context.Background(), gitread.Executor{Executable: wrapper})
-	apply, err := readFile(ctx, r, comp, 0, 0, "", false, f)
+	apply, err := readFile(ctx, r, comp, 0, 0, "", f)
 	if err != nil {
 		t.Fatal(err)
 	}
 	p := newPage(r, "history", "history")
 	a, s, _ := operationFixture(t)
-	apply.install(a, p)
+	a.installFileContent(p, apply)
 	if !p.hasDiff() || !slices.Equal(bodyDiffViewForTest(t, a, p).Headers, want) {
 		t.Fatal("original Git headers lost")
 	}
@@ -224,11 +201,11 @@ func TestReadFilePreservesGitFunctionHeaders(t *testing.T) {
 	if err := os.WriteFile(path, []byte(strings.ReplaceAll(next, "changed_first()", "working_first()")), 0600); err != nil {
 		t.Fatal(err)
 	}
-	apply, err = readFile(context.Background(), r, gitread.Comparison{Scope: "unstaged"}, 0, 0, "unstaged", false, f)
+	apply, err = readFile(context.Background(), r, gitread.Comparison{Scope: "unstaged"}, 0, 0, "unstaged", f)
 	if err != nil {
 		t.Fatal(err)
 	}
-	apply.install(&App{}, p)
+	(&App{}).installFileContent(p, apply)
 	if !strings.Contains(strings.Join(bodyDiffViewForTest(t, a, p).Headers, "\n"), "function_0") {
 		t.Fatal(bodyDiffViewForTest(t, a, p).Headers)
 	}

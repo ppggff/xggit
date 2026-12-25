@@ -12,9 +12,13 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/filebodyview"
+	"xggit/internal/filecontent"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 	"xggit/internal/preferences"
+	"xggit/internal/searchterm"
+	"xggit/internal/tablecolumns"
+	viewstate "xggit/internal/viewstate"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -42,7 +46,7 @@ func editorPresentation(p prefs) feature.PresentationSummary {
 func markdownPresentation(p *page) feature.PresentationSummary {
 	v := textPresentation("markdown", "filter", p.toc.filter)
 	v.Path, v.Revision = p.currentPath, p.sourceRev
-	v.Visible, v.HeadingCount, v.Target = p.toc.open, len(p.toc.headings), p.toc.target
+	v.Visible, v.HeadingCount, v.Target = p.toc.open, len(p.toc.Headings), p.toc.target
 	return v
 }
 
@@ -215,7 +219,7 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 			return
 		}
 		tab := a.tabLayouts[p.kind]
-		before, after = searchColumnsPresentation(tab.Primary), searchColumnsPresentation(layout)
+		before, after = feature.ColumnsPresentation("search-columns", tablecolumns.Columns(tab.Primary)), feature.ColumnsPresentation("search-columns", tablecolumns.Columns(layout))
 		tab.Primary = layout
 		swap = func() { a.setTabLayout(p.kind, tab) }
 	case "blame.columns":
@@ -225,7 +229,7 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 			return
 		}
 		tab := a.tabLayouts[p.kind]
-		before, after = blameColumnsPresentation(tab.Primary), blameColumnsPresentation(layout)
+		before, after = feature.ColumnsPresentation("blame-columns", tablecolumns.Columns(tab.Primary)), feature.ColumnsPresentation("blame-columns", tablecolumns.Columns(layout))
 		tab.Primary = layout
 		swap = func() { a.setTabLayout(p.kind, tab) }
 	case "files.columns":
@@ -235,7 +239,7 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 			return
 		}
 		tab := a.tabLayouts[p.kind]
-		before, after = filesColumnsPresentation(tab.Files), filesColumnsPresentation(layout)
+		before, after = feature.ColumnsPresentation("files-columns", tablecolumns.Columns(tab.Files)), feature.ColumnsPresentation("files-columns", tablecolumns.Columns(layout))
 		tab.Files = layout
 		swap = func() { a.setTabLayout(p.kind, tab) }
 	case "history.columns":
@@ -245,15 +249,15 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 			return
 		}
 		tab := a.tabLayouts[p.kind]
-		before, after = historyColumnsPresentation(tab.Primary), historyColumnsPresentation(layout)
+		before, after = feature.ColumnsPresentation("history-columns", tablecolumns.Columns(tab.Primary)), feature.ColumnsPresentation("history-columns", tablecolumns.Columns(layout))
 		tab.Primary = layout
 		swap = func() { a.setTabLayout(p.kind, tab) }
 	case "markdown.diagram":
 		if p.toc == nil || p.md == nil || p.preview != 2 {
 			return fail("请先打开 Markdown 预览")
 		}
-		var diagram *UIMarkdownDiagram
-		for _, item := range p.toc.diagrams {
+		var diagram *filecontent.CodeBlock
+		for _, item := range p.toc.Diagrams {
 			if strconv.Itoa(item.Index) == args.Target {
 				copy := item
 				diagram = &copy
@@ -451,7 +455,7 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 		// than the last manual zoom, which may be much larger or smaller.
 		scale := p.zoom
 		if p.imageFit && (args.Direction == "in" || args.Direction == "out") {
-			if pose, ok := p.fileBodyComponentPose(); ok && pose.FittedZoom > 0 && validHistoryCoordinate(float64(pose.FittedZoom)) {
+			if pose, ok := p.fileBodyComponentPose(); ok && pose.FittedZoom > 0 && viewstate.ValidCoordinate(float64(pose.FittedZoom)) {
 				scale = pose.FittedZoom
 			}
 		}
@@ -505,8 +509,8 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 		if args.Target != "" {
 			n, e := strconv.Atoi(args.Target)
 			found := false
-			for _, h := range p.toc.headings {
-				found = found || h.start == n
+			for _, h := range p.toc.Headings {
+				found = found || h.Start == n
 			}
 			if e != nil || !found {
 				return fail("标题已变化，请重新查询")
@@ -569,7 +573,7 @@ func (a *App) searchInputPlan(p *page, args cmdexec.Args) (before, after feature
 	if strings.HasPrefix(field, "term:") && hasHistory(p) {
 		terms := p.query.Terms()
 		target := strings.TrimPrefix(field, "term:")
-		i, e := termIndex(target, len(terms))
+		i, e := searchterm.Index(target, len(terms))
 		if e != nil {
 			err = e
 			return
@@ -602,7 +606,7 @@ func (a *App) searchInputPlan(p *page, args cmdexec.Args) (before, after feature
 	}
 	if field == "text" && args.Query != nil || args.Kind != "" || args.Regexp != nil {
 		before = textPresentation("search-input", "text", p.draft.Text())
-		before.Value = commandSearchKindID(p.draft.Kind())
+		before.Value = searchterm.KindID(p.draft.Kind())
 		before.Regexp = p.draft.Regexp()
 		after = before
 		text := p.draft.Text()
@@ -619,7 +623,7 @@ func (a *App) searchInputPlan(p *page, args cmdexec.Args) (before, after feature
 			after.Bytes, after.TextKey = v.Bytes, v.TextKey
 		}
 		if args.Kind != "" {
-			kind = commandSearchKind(args.Kind)
+			kind = searchterm.Kind(args.Kind)
 			if args.Kind == "date" || args.Kind == "path" {
 				regexp = false
 				after.Regexp = false
@@ -825,25 +829,24 @@ func markdownUIState(p *page) *UIMarkdownState {
 	if p.toc == nil {
 		return nil
 	}
-	v := &UIMarkdownState{Open: p.toc.open, Filter: p.toc.filter, Count: len(p.toc.headings), PendingTarget: p.toc.target, Headings: []UIMarkdownHeading{}}
-	for _, h := range p.toc.headings[:min(128, len(p.toc.headings))] {
-		r := []rune(h.title)
+	v := &UIMarkdownState{Open: p.toc.open, Filter: p.toc.filter, Count: len(p.toc.Headings), PendingTarget: p.toc.target, Headings: []UIMarkdownHeading{}}
+	for _, h := range p.toc.Headings[:min(128, len(p.toc.Headings))] {
+		r := []rune(h.Title)
 		if len(r) > 256 {
 			r = r[:256]
 		}
-		v.Headings = append(v.Headings, UIMarkdownHeading{h.start, h.level, string(r)})
+		v.Headings = append(v.Headings, UIMarkdownHeading{h.Start, h.Level, string(r)})
 	}
-	v.CodeBlockCount = len(p.toc.blocks)
+	v.CodeBlockCount = len(p.toc.Blocks)
 	v.CodeBlocks = []UIMarkdownCodeBlock{}
-	for _, b := range p.toc.blocks[:min(128, len(p.toc.blocks))] {
+	for _, b := range p.toc.Blocks[:min(128, len(p.toc.Blocks))] {
 		v.CodeBlocks = append(v.CodeBlocks, UIMarkdownCodeBlock{b.Index, b.Bytes, b.Key, b.Language, b.Open})
 	}
 	v.CodeBlocksOmitted = v.CodeBlockCount - len(v.CodeBlocks)
-	v.DiagramCount = len(p.toc.diagrams)
-	v.Diagrams = append([]UIMarkdownDiagram{}, p.toc.diagrams[:min(128, len(p.toc.diagrams))]...)
-	for i := range v.Diagrams {
-		d := &v.Diagrams[i]
-		d.Mode = diagramMode(p, d.Index, d.Key)
+	v.DiagramCount = len(p.toc.Diagrams)
+	v.Diagrams = []UIMarkdownDiagram{}
+	for _, d := range p.toc.Diagrams[:min(128, len(p.toc.Diagrams))] {
+		v.Diagrams = append(v.Diagrams, UIMarkdownDiagram{Mode: diagramMode(p, d.Index, d.Key), Index: d.Index, Bytes: d.Bytes, Key: d.Key})
 	}
 	v.DiagramsOmitted = v.DiagramCount - len(v.Diagrams)
 	v.Omitted = v.Count - len(v.Headings)

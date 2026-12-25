@@ -163,7 +163,7 @@ func taskOwnershipSource(r *Report, rel string, file *ast.File) {
 		allowed := []string{"execution.Fail", "execution.Kernel.Running", "execution.Typed"}
 		switch fn.Name.Name {
 		case "runTask":
-			allowed = []string{"append", "read", "post", "a.completeTask", "a.taskOwnerAllowed", "a.trackUICommandTask", "a.uiPost", "a.win.Update", "cancel", "context.Background", "context.WithCancel", "context.WithValue", "ctx.Err", "diagnostic.Default.Begin", "diagnostic.Identity", "diagnostic.WithAction", "execution.Fail", "execution.Kernel.EffectContract.AllowsTask", "finish", "gitread.ClassifyDiagnosticError", "gitread.WithBinding", "j.Stop", "time.Now", "work"}
+			allowed = []string{"append", "read", "post", "a.completeTask", "a.taskOwnerAllowed", "a.trackUICommandTask", "a.uiPost", "a.win.Update", "cancel", "context.Background", "context.WithCancel", "context.WithValue", "ctx.Err", "diagnostic.Default.Begin", "diagnostic.Identity", "diagnostic.WithAction", "execution.Fail", "execution.Kernel.EffectContract.AllowsTask", "filecontent.WithSource", "finish", "gitread.ClassifyDiagnosticError", "gitread.WithBinding", "j.Stop", "time.Now", "work"}
 			if !taskOwnerCheck(fn.Body, 1, "!a.taskOwnerAllowed(execution, parentTask)", "") {
 				r.Violations = append(r.Violations, "task scheduler lacks owner admission before replacing job: "+rel)
 			}

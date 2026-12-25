@@ -9,14 +9,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 	"xggit/internal/collaborationui"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
+	"xggit/internal/searchterm"
 	"xggit/internal/viewui"
 	"xggit/internal/workspacesnapshot"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestHistoryListFindRevealsCompleteMatchesAndRestoresWithoutMoving(t *testing.T) {
@@ -252,7 +254,7 @@ func TestHistoryFindConditionsFollowDraftAndKeepSnapshots(t *testing.T) {
 	snapshot := *p
 	check := func() {
 		t.Helper()
-		want := findTerms(f)
+		want := searchterm.Of(f)
 		got := p.resolveLocate(f)
 		if !slices.Equal(got.terms, want) || got.key != gitread.EncodeTerms(want) {
 			t.Fatalf("stale resolution for %+v: got %v, want %v", f, got.terms, want)

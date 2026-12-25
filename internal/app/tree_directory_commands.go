@@ -5,50 +5,16 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
 
-// Published state is separate from the native widget's mutable candidate.
-// Every model writer (including restoration) advances the local revision.
-type directoryExpansion struct {
-	ui.Selection[string]
-	revision uint64
-}
-
-func (s *directoryExpansion) Add(k string) {
-	if !s.Has(k) {
-		s.Selection.Add(k)
-		s.revision++
-	}
-}
-func (s *directoryExpansion) Remove(k string) {
-	if s.Has(k) {
-		s.Selection.Remove(k)
-		s.revision++
-	}
-}
-func (s *directoryExpansion) Clear() {
-	if s.Len() > 0 {
-		s.Selection.Clear()
-		s.revision++
-	}
-}
-func (s *directoryExpansion) clone() directoryExpansion {
-	var out directoryExpansion
-	for k := range s.All() {
-		out.Add(k)
-	}
-	return out
-}
-
 func fileTreeToken(p *page) string {
 	if p.commandInstance == 0 {
 		historyProjection(p)
 	}
-	return fmt.Sprintf("tree:%d:%d:%d", p.commandInstance, p.treeProjection, p.openDirs.revision)
+	return fmt.Sprintf("tree:%d:%d:%d", p.commandInstance, p.treeProjection, p.openDirs.Revision())
 }
 
 func fileDirectoryPaths(p *page, root string, recursive bool) []string {

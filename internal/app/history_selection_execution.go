@@ -50,7 +50,7 @@ func (a *App) historyReadGuard(e *cmdexec.Execution, generation uint64) cmdkerne
 	if g.Owner.PageID == "" {
 		return g
 	}
-	g.Requests = []cmdkernel.RequestFence{{Lane: "selection", Generation: selectionOf(e).page.selected.revision}, {Lane: "job", Generation: generation}}
+	g.Requests = []cmdkernel.RequestFence{{Lane: "selection", Generation: selectionOf(e).page.selected.Revision()}, {Lane: "job", Generation: generation}}
 	return g
 }
 
@@ -97,7 +97,7 @@ func (a *App) applyHistorySelection(e *cmdexec.Execution, intent *historySelecti
 	facts := []cmdkernel.Effect{{Kind: "history.selection.applied", Before: before, After: after}}
 	swap := func() cmdkernel.StateToken {
 		p.comparisonInspection = nil
-		p.selected.replace(intent.ids)
+		p.selected.Replace(intent.ids)
 		p.row = intent.row
 		p.hiddenGraphCursor = intent.hiddenCursor
 		if intent.reveal && intent.row >= 0 {

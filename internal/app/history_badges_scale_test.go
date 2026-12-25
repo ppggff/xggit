@@ -7,6 +7,7 @@ import (
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 	"xggit/internal/historyrow"
+	"xggit/internal/refname"
 )
 
 func referenceBadgeDocument(n int) historyrow.Document {
@@ -34,16 +35,16 @@ func BenchmarkHistoryReferenceBadges(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
 				if tc.cold {
-					s.navigationReferences = navigationReferences{}
+					s.references = sessionReferences{}
 					s.referenceLookup()
 				}
-				var row []refBadge
+				var row []refname.Badge
 				if tc.rows == 1 {
 					row = commitRowBadges(s, oid)
 				} else {
 					row = visibleCommitBadges(s, doc)[oid]
 				}
-				if len(row) != 3 || row[0].label != "HEAD" || row[1].upstream == "" {
+				if len(row) != 3 || row[0].Label != "HEAD" || row[1].Upstream == "" {
 					b.Fatal("incorrect tracking and HEAD", row)
 				}
 			}

@@ -33,7 +33,7 @@ func validRecentHistoryQuery(q *gitread.Query) bool {
 	}
 	for _, ids := range [][]string{q.Tips, q.Exact} {
 		for _, id := range ids {
-			if !fixedFileRevision(id) {
+			if !historyread.FixedRevision(id) {
 				return false
 			}
 		}

@@ -8,6 +8,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/historyview"
+	"xggit/internal/searchterm"
 )
 
 func (f *historyFrame) termChips(v *historyview.Values, terms []gitread.HistoryTerm, locate bool) {
@@ -20,7 +21,7 @@ func (f *historyFrame) termChips(v *historyview.Values, terms []gitread.HistoryT
 		scope, copyTarget = "locate", "locate-expression"
 	}
 	selected := f.page.selectionForTerms(scope, terms)
-	groups := termGroups(terms)
+	groups := searchterm.Groups(terms)
 	copyAction := f.item(f.tr("复制搜索表达式"), "clipboard.copy", cmdexec.Args{Kind: "condition", Target: copyTarget}, false, false)
 	for i, t := range terms {
 		target := strconv.Itoa(i)
@@ -54,28 +55,28 @@ func (f *historyFrame) termChips(v *historyview.Values, terms []gitread.HistoryT
 		menu = append(menu, mark, copyAction)
 		chip := historyview.Condition{Key: click.Key, Disabled: click.Disabled, Label: label, Accessible: label, Tooltip: label + " · " + f.tr("Shift 点击选择范围"), Icon: "search", Remove: control(f.tr("移除筛选条件：")+label, "remove", "close"), Menu: menu, Mark: mark.Key, Highlighted: marked}
 		for _, g := range groups {
-			if g.first != i && g.last != i {
+			if g.First != i && g.Last != i {
 				continue
 			}
-			target := g.target()
+			target := g.Target()
 			groupMenu := []historyview.MenuItem{
 				f.item(f.tr("取消分组"), id, cmdexec.Args{Mode: "ungroup", Target: target}, false, false),
-				f.item(f.tr("排除整组"), id, cmdexec.Args{Mode: "negate-group", Target: target}, false, g.negative),
+				f.item(f.tr("排除整组"), id, cmdexec.Args{Mode: "negate-group", Target: target}, false, g.Negative),
 				f.item(f.tr("删除整组"), id, cmdexec.Args{Mode: "remove-group", Target: target}, false, false),
 				copyAction,
 			}
 			marker := func(label string) historyview.GroupMark {
 				item := f.item(label, "search.input", cmdexec.Args{Target: "pair:" + scope + ":" + target}, false, selected.pair == target)
-				return historyview.GroupMark{Key: item.Key, Label: label, Active: item.Checked, Depth: g.depth, Menu: groupMenu}
+				return historyview.GroupMark{Key: item.Key, Label: label, Active: item.Checked, Depth: g.Depth, Menu: groupMenu}
 			}
-			if g.first == i {
+			if g.First == i {
 				open := "("
-				if g.negative {
+				if g.Negative {
 					open = "NOT ("
 				}
 				chip.OpenGroups = append(chip.OpenGroups, marker(open))
 			}
-			if g.last == i {
+			if g.Last == i {
 				chip.CloseGroups = append([]historyview.GroupMark{marker(")")}, chip.CloseGroups...)
 			}
 		}
@@ -146,7 +147,7 @@ func (a *App) historySearchBar(f *historyFrame, v *historyview.Values, locate hi
 			mode := "append"
 			// Legacy queries still show the applied text inside the editable field.
 			// Replacing that text must not silently add the previous value as a term.
-			if p.query.Text != "" && p.query.Kind != gitread.ExpressionKind && !expressionDraft(v.Kind, v.Query.Value, v.Regexp) {
+			if p.query.Text != "" && p.query.Kind != gitread.ExpressionKind && !searchterm.IsExpression(v.Kind, v.Query.Value, v.Regexp) {
 				mode = ""
 			}
 			if p.draft.Term() != "" {
@@ -170,12 +171,12 @@ func (a *App) historySearchBar(f *historyFrame, v *historyview.Values, locate hi
 		}
 	}
 	v.ShowRegexp = v.Kind != "ref" && v.Kind != "path" && v.Kind != "date"
-	v.Expression = expressionDraft(v.Kind, v.Query.Value, v.Regexp) && ((v.LocateMode && p.historyFind.Editing == "") || (!v.LocateMode && p.draft.Term() == ""))
+	v.Expression = searchterm.IsExpression(v.Kind, v.Query.Value, v.Regexp) && ((v.LocateMode && p.historyFind.Editing == "") || (!v.LocateMode && p.draft.Term() == ""))
 	var syntax error
 	if v.LocateMode {
 		syntax = locate.draftErr
 	} else if v.Expression {
-		_, syntax = parseHistoryExpression(v.Query.Value, p.query.Terms())
+		_, syntax = searchterm.Parse(v.Query.Value, p.query.Terms())
 	}
 	if syntax != nil {
 		v.Search.Disabled = true
@@ -261,8 +262,8 @@ func historySearchState(s *session, p *page) *UIHistorySearch {
 			v.SyntaxHint = l.draftErr.Error()
 		}
 	} else {
-		if expressionDraft(commandSearchKindID(p.draft.Kind()), p.draft.Text(), p.draft.Regexp()) {
-			if _, err := parseHistoryExpression(p.draft.Text(), v.Terms); err != nil {
+		if searchterm.IsExpression(searchterm.KindID(p.draft.Kind()), p.draft.Text(), p.draft.Regexp()) {
+			if _, err := searchterm.Parse(p.draft.Text(), v.Terms); err != nil {
 				v.SyntaxHint = err.Error()
 			}
 		}

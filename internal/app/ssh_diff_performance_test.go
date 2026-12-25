@@ -10,9 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/diagnostic"
+	"xggit/internal/filecontent"
 	"xggit/internal/gitread"
+
+	"github.com/egoist/mygo/ui"
 )
 
 type sshDiffCall struct {
@@ -31,10 +33,10 @@ type sshDiffSample struct {
 	BlobSHA256 string  `json:"blobSHA256"`
 	// Independent compact Git reference, fetched after timing/snapshotting.
 	// This is not a hash of the loaded full-patch/editor payload.
-	DiffSHA256 string             `json:"diffSHA256"`
-	Hunks      int                `json:"visibleHunks"`
-	Cache      UIFilePayloadCache `json:"cache"`
-	Calls      []sshDiffCall      `json:"calls"`
+	DiffSHA256 string            `json:"diffSHA256"`
+	Hunks      int               `json:"visibleHunks"`
+	Cache      filecontent.Usage `json:"cache"`
+	Calls      []sshDiffCall     `json:"calls"`
 }
 
 // Explicit opt-in, read-only real SSH measurement. It calls the same file-read
@@ -139,12 +141,12 @@ func TestRealSSHFileDiffPerformance(t *testing.T) {
 	coldEach := os.Getenv("XGGIT_SSH_DIFF_COLD_EACH") == "1"
 	measure := func(readCtx context.Context, phase string, f gitread.File) {
 		if coldEach {
-			a.fileCache.clear()
+			a.fileCache.Clear()
 		}
 		t.Helper()
 		clearDiagnosticStoreFixture(t)
 		start := time.Now()
-		apply, e := readFileLimit(readCtx, r, comp, 0, 0, "", false, f, gitread.MaxBlob, a)
+		apply, e := readFileLimit(readCtx, r, comp, 0, 0, "", f, gitread.MaxBlob, a)
 		read := time.Since(start)
 		if e != nil {
 			t.Fatal(f.Path, e)
@@ -152,14 +154,14 @@ func TestRealSSHFileDiffPerformance(t *testing.T) {
 		calls := diagnostic.Default.Snapshot()
 		start = time.Now()
 		setFileIdentity(p, f)
-		apply.install(a, p)
+		a.installFileContent(p, apply)
 		applyTime := time.Since(start)
 		if !p.hasDiff() {
 			t.Fatal("not text diff", f.Path, p.message)
 		}
 		sample := sshDiffSample{Phase: phase, Path: f.Path, ReadMS: float64(read.Microseconds()) / 1000, ApplyMS: float64(applyTime.Microseconds()) / 1000, Bytes: len(p.raw), Hunks: len(bodyDiffViewForTest(t, a, p).Visible)}
 		sample.BlobSHA256 = fmt.Sprintf("%x", sha256.Sum256(p.raw))
-		sample.Cache = a.fileCache.snapshot()
+		sample.Cache = a.fileCache.Usage()
 		patch, e := r.Patch(readCtx, comp, f)
 		if e != nil {
 			t.Fatal(e)
@@ -206,7 +208,7 @@ func TestRealSSHFileDiffPerformance(t *testing.T) {
 	// the private binding captured at Open. Do not falsely time a warm channel.
 	coldCtx := gitread.WithBinding(ctx, gitread.NewBinding(gitread.Executor{SSH: coldCfg}))
 	// New transport latency must include a real load, not this App's cache.
-	a.fileCache.clear()
+	a.fileCache.Clear()
 	measure(coldCtx, "new-private-connection", chosen[0])
 	report := struct {
 		Host, Repository, Commit string

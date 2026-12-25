@@ -11,6 +11,7 @@ import (
 	"xggit/internal/feature/sidebar"
 	"xggit/internal/navigationview"
 	"xggit/internal/pathlabel"
+	"xggit/internal/refname"
 	"xggit/internal/typeface"
 
 	"github.com/egoist/mygo/ui"
@@ -85,7 +86,7 @@ func (a *App) sidebarProjection(c *ui.Context, owner *session) navigationFrame {
 	if !f.page.dynamicReferences() {
 		scopeLabel = localize(c.Locale(), "本页：") + scope
 	}
-	v := navigationview.Sidebar{NoRowHover: a.prefs.NoListHover("sidebar"), Scene: f.scene, Token: f.token, RepositoryLabel: filepath.Base(f.page.repo.Path) + " · " + refLabel(f.page.repo.Branch), RepositoryTip: f.page.repo.Path + "\n" + f.page.repo.Head, Filter: owner.current().sidebar.Filter(), FilterKey: pageFocusKey(owner.current(), "sidebar"), Sort: f.page.sidebar.BaseOrder(), FoldersFirst: f.page.sidebar.FoldersFirst(), Mode: map[string]string{"全部": "all", "仅引用": "references", "选定引用": "selected", "隐藏的": "hidden"}[owner.current().sidebar.Scope()], ScopeLabel: scopeLabel, ScopeTip: scope + "\n" + explanation, Cursor: -1, AllClosed: sidebarAllCollapsed(rows, view), Reading: navigationview.Reading{Position: owner.current().sidePosition, Version: owner.current().sideReadingVersion}}
+	v := navigationview.Sidebar{NoRowHover: a.prefs.NoListHover("sidebar"), Scene: f.scene, Token: f.token, RepositoryLabel: filepath.Base(f.page.repo.Path) + " · " + refname.Label(f.page.repo.Branch), RepositoryTip: f.page.repo.Path + "\n" + f.page.repo.Head, Filter: owner.current().sidebar.Filter(), FilterKey: pageFocusKey(owner.current(), "sidebar"), Sort: f.page.sidebar.BaseOrder(), FoldersFirst: f.page.sidebar.FoldersFirst(), Mode: map[string]string{"全部": "all", "仅引用": "references", "选定引用": "selected", "隐藏的": "hidden"}[owner.current().sidebar.Scope()], ScopeLabel: scopeLabel, ScopeTip: scope + "\n" + explanation, Cursor: -1, AllClosed: sidebarAllCollapsed(rows, view), Reading: navigationview.Reading{Position: owner.current().sidePosition, Version: owner.current().sideReadingVersion}}
 	v.Font, v.FontSize = typeface.Of(a.prefs.Typefaces, "sidebar", "", 0)
 	v.FilterLifetime = a.textLifetime(v.FilterKey)
 	v.RevealSerial, v.RevealIndex = owner.current().sideRevealSerial, owner.current().sideRevealIndex
@@ -141,7 +142,7 @@ func (a *App) sidebarProjection(c *ui.Context, owner *session) navigationFrame {
 			tip = localize(c.Locale(), "展开/收起分组 · ") + row.Path
 		}
 		closed := view.closed(row.Target)
-		value := navigationview.SidebarRow{Key: key, NativeKey: f.scene + ":" + key, Label: label, Tooltip: tip, Icon: sidebarIcon(row), Depth: row.Depth, Header: row.Header, Folder: row.Folder, Reference: isReference(row), Closed: closed}
+		value := navigationview.SidebarRow{Key: key, NativeKey: f.scene + ":" + key, Label: label, Tooltip: tip, Icon: sidebarIcon(row), Depth: row.Depth, Header: row.Header, Folder: row.Folder, Reference: refname.IsReference(row.Kind), Closed: closed}
 		if value.Reference {
 			value.LabelHead, value.LabelTail = pathlabel.Split(label)
 			value.LabelFocus = snapshot.labelFocus[i]
@@ -157,7 +158,7 @@ func (a *App) sidebarProjection(c *ui.Context, owner *session) navigationFrame {
 			value.Markers[navigationview.SidebarSelection] = navigationview.SidebarMarker{
 				Text: "✓", Label: localize(c.Locale(), "当前工作区"), Tooltip: localize(c.Locale(), "当前打开的工作区；与历史范围勾选无关"),
 			}
-		} else if isReference(row) {
+		} else if refname.IsReference(row.Kind) {
 			if owner.current().included[row.Target] {
 				value.Markers[navigationview.SidebarSelection] = navigationview.SidebarMarker{Text: "✓", Label: localize(c.Locale(), "历史范围标记")}
 			}
@@ -252,7 +253,7 @@ func (a *App) navigatorCandidateIdentity(candidate navCandidate) string {
 		}
 		pageKey := ""
 		if p := owner.current(); p != nil {
-			pageKey = fmt.Sprintf("%p:%d:%s:%d:%d:%d", p, p.commandInstance, p.currentPath, p.selected.revision, p.detailJob.Seq, p.fileJob.Seq)
+			pageKey = fmt.Sprintf("%p:%d:%s:%d:%d:%d", p, p.commandInstance, p.currentPath, p.selected.Revision(), p.detailJob.Seq, p.fileJob.Seq)
 		}
 		return fmt.Sprintf("%p:%d:%s:%s:%s", owner, owner.commandEpoch, owner.repo.Identity(), owner.repo.Path, pageKey)
 	}
@@ -262,7 +263,7 @@ func (a *App) navigatorCandidateIdentity(candidate navCandidate) string {
 	}
 	refs := ""
 	if candidate.Owner != nil {
-		refs = candidate.Owner.navigationReferencesToken()
+		refs = candidate.Owner.referencesToken()
 	}
 	operation := ""
 	if id, _ := navigatorActivation(candidate); id == "history.undo" || id == "history.redo" {

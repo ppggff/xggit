@@ -7,6 +7,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/detailread"
+	"xggit/internal/filecontent"
 	"xggit/internal/gitread"
 	"xggit/internal/readtarget"
 )
@@ -120,7 +121,7 @@ func (a *App) resolveFileSelection(args cmdexec.Args) (*fileSelectionIntent, err
 	return &fileSelectionIntent{
 		ReadingTarget: p.ReadingTarget, readingSelectionFence: a.captureReadingSelection(s, p),
 		repo: p.repo, documentVersion: p.bodyDocumentVersion, owner: s, page: p,
-		mode: p.mode, full: p.fullContext, expansion: p.openDirs.revision, path: args.Path,
+		mode: p.mode, full: p.fullContext, expansion: p.openDirs.Revision(), path: args.Path,
 		ready: args.Path == p.currentPath && !p.fileJob.Busy && p.fileJob.Err == "" && p.fileJob.Result != "input_blocked",
 	}, nil
 }
@@ -131,22 +132,8 @@ func (v *fileSelectionIntent) matches(p *page) bool {
 
 // Source identity belongs to the captured endpoint and worktree. A fresh
 // metadata descriptor for that source can still receive an earlier result.
-func sameReadRepository(current, original *gitread.Repo) bool {
-	return current != nil && original != nil && current.Identity() == original.Identity() && current.Location() == original.Location()
-}
-
-// Working comparisons may resolve a side through HEAD. A comparison of
-// captured object IDs remains valid when an unrelated branch advances.
-func sameReadComparison(current, original *gitread.Repo, comparison gitread.Comparison, scope string) bool {
-	if !sameReadRepository(current, original) {
-		return false
-	}
-	return current.Head == original.Head || scope == "" && comparison.Scope == "" &&
-		fixedFileRevision(comparison.New) && (comparison.Old == "" || fixedFileRevision(comparison.Old))
-}
-
 func (a *App) fileSelectionGuard(v *fileSelectionIntent, generation *uint64) cmdkernel.Guard {
-	if v.page == nil || !sameReadComparison(v.page.repo, v.repo, v.Comparison, v.Scope) || v.page.bodyDocumentVersion != v.documentVersion || !v.matches(v.page) {
+	if v.page == nil || !readtarget.SameComparison(v.page.repo, v.repo, v.Comparison, v.Scope) || v.page.bodyDocumentVersion != v.documentVersion || !v.matches(v.page) {
 		return cmdkernel.Guard{}
 	}
 	g := a.liveOpenPageGuard(v.owner, v.page)
@@ -201,12 +188,12 @@ func (a *App) applyFileSelection(e *cmdexec.Execution) error {
 	binding := e.Kernel.Binding
 	resources := taskResources{binding: binding, executor: binding.Executor(), sourceID: v.guard.Owner.SourceID}
 	a.runTask(e, a.commands.activeTask, &p.fileJob, repo.Location(), "select-file", resources, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
-		result := reader.readSelection(ctx, repo, selection, req)
-		if result.failure != nil {
-			return nil, result.failure
+		result := reader.Select(ctx, repo, selection, req)
+		if result.Failure != nil {
+			return nil, result.Failure
 		}
-		if result.contentError != nil {
-			return nil, result.contentError
+		if result.ContentError != nil {
+			return nil, result.ContentError
 		}
 		if err := v.ReadingTarget.CheckWorkingFileBase(ctx, repo); err != nil {
 			return nil, err
@@ -222,7 +209,7 @@ func (a *App) applyFileSelection(e *cmdexec.Execution) error {
 
 // Only this execution can publish its selected file. Failure and cancellation
 // leave the previously installed directory, document, and reading pose intact.
-func (a *App) commitFileSelection(e *cmdexec.Execution, result *selectedFileResult) error {
+func (a *App) commitFileSelection(e *cmdexec.Execution, result *filecontent.Selected) error {
 	if e == nil || fileOf(e) == nil || a.commands.active != e {
 		return fmt.Errorf("文件选择缺少原执行")
 	}
@@ -236,12 +223,12 @@ func (a *App) commitFileSelection(e *cmdexec.Execution, result *selectedFileResu
 		if task == nil || task.Execution != e || task.Slot != &p.fileJob || task.Generation != p.fileJob.Seq || a.taskBinding != e.Kernel.Binding {
 			return fmt.Errorf("文件选择读取已失效")
 		}
-		chosen, content := result.selection.File, result.content
+		chosen, content := result.Selection.File, result.Content
 		rev, path := fileSource(v.repo, v.Comparison, chosen, v.Scope, v.Side)
-		if result.selection.Dirs != nil && (p.directory == nil || p.directory.key != treeKey(p)) {
+		if result.Selection.Dirs != nil && (p.directory == nil || p.directory.key != treeKey(p)) {
 			return fmt.Errorf("原文件树已变化")
 		}
-		if chosen.Path != v.path || content == nil || content.repo != v.repo || content.binding != e.Kernel.Binding || content.revision != rev || content.path != path {
+		if chosen.Path != v.path || content == nil || content.Repo != v.repo || content.Binding != e.Kernel.Binding || content.Revision != rev || content.Path != path {
 			return fmt.Errorf("文件内容与原请求不匹配")
 		}
 		if !a.allowCommentPublication(v.owner, p) {
@@ -256,7 +243,7 @@ func (a *App) commitFileSelection(e *cmdexec.Execution, result *selectedFileResu
 	swap := func() cmdkernel.StateToken {
 		if result != nil {
 			var merged *directoryTree
-			for dir, entries := range result.selection.Dirs {
+			for dir, entries := range result.Selection.Dirs {
 				_, loaded := p.directory.dirs[dir]
 				if loaded && p.directory.failed[dir] == "" {
 					continue
@@ -272,13 +259,13 @@ func (a *App) commitFileSelection(e *cmdexec.Execution, result *selectedFileResu
 			if merged != nil {
 				p.publishDirectory(merged)
 			}
-			if v.expansion == p.openDirs.revision {
-				setFileIdentity(p, result.selection.File)
+			if v.expansion == p.openDirs.Revision() {
+				setFileIdentity(p, result.Selection.File)
 			} else {
 				p.captureFilesComponentPose()
-				installFileIdentity(p, result.selection.File)
+				installFileIdentity(p, result.Selection.File)
 			}
-			result.content.install(a, p)
+			a.installFileContent(p, result.Content)
 			rememberDetail(p)
 		}
 		p.detailsHidden = false

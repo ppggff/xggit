@@ -8,6 +8,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
 	"xggit/internal/gitread"
+	"xggit/internal/refname"
 )
 
 const firstOnlyRef = "refs/heads/first-only"
@@ -103,7 +104,7 @@ func TestAppliedHistoryRangeFreshTipsAndPaging(t *testing.T) {
 		t.Fatal("independent read used stale tips or changed the live page")
 	}
 	hasBadge := func(oid string) bool {
-		return slices.ContainsFunc(commitRowBadges(a.current(), oid), func(b refBadge) bool { return b.target == firstOnlyRef })
+		return slices.ContainsFunc(commitRowBadges(a.current(), oid), func(b refname.Badge) bool { return b.Target == firstOnlyRef })
 	}
 	if !hasBadge(first) || hasBadge(second) {
 		t.Fatal("the read-only query moved the branch badge")

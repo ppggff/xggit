@@ -22,7 +22,7 @@ type readingSelectionFence struct {
 }
 
 func (a *App) captureReadingSelection(s *session, p *page) readingSelectionFence {
-	f := readingSelectionFence{guard: a.historyOwnerGuard(s, p), selection: p.selected.revision}
+	f := readingSelectionFence{guard: a.historyOwnerGuard(s, p), selection: p.selected.Revision()}
 	if p.kind == pagekind.Search || p.kind == pagekind.Blame {
 		f.result = resultSelectionToken(p)
 	}
@@ -30,7 +30,7 @@ func (a *App) captureReadingSelection(s *session, p *page) readingSelectionFence
 }
 
 func (f readingSelectionFence) matchesSelection(p *page) bool {
-	return p.selected.revision == f.selection && (f.result == "" || f.result == resultSelectionToken(p))
+	return p.selected.Revision() == f.selection && (f.result == "" || f.result == resultSelectionToken(p))
 }
 
 func (a *App) readingFence(s *session, p *page) readingFence {

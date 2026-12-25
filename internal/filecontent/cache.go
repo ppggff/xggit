@@ -1,4 +1,4 @@
-package app
+package filecontent
 
 import (
 	"bytes"
@@ -12,51 +12,64 @@ import (
 	"xggit/internal/historyread"
 )
 
-const fileCacheBytes = 64 << 20
-const fileCacheEntries = 64
-const fileCacheFlights = 8
+const defaultBytes = 64 << 20
+const defaultEntries = 64
+const maxFlights = 8
 
-type payloadSourceKey struct{}
+type sourceKey struct{}
 
-type filePayload struct {
+// WithSource names the repository entry that a read belongs to, so entries of
+// one repository opened from two sources never share contents.
+func WithSource(ctx context.Context, id string) context.Context {
+	return context.WithValue(ctx, sourceKey{}, id)
+}
+
+// SourceOf is the name WithSource gave, or empty.
+func SourceOf(ctx context.Context) string {
+	id, _ := ctx.Value(sourceKey{}).(string)
+	return id
+}
+
+type payload struct {
 	detailread.Payload
 	uncacheable bool
 }
 
-type filePayloadKey struct {
+type payloadKey struct {
 	Source, Repository, Worktree, Configuration string
 	Comparison                                  gitread.Comparison
 	Path, OldPath, Status, OID, Mode            string
 	View, Side, Limit                           int
 }
 
-type fileCacheFlightKey struct {
-	Key   filePayloadKey
+type flightKey struct {
+	Key   payloadKey
 	Epoch uint64
 }
 
-type fileCacheEntry struct {
-	key   filePayloadKey
-	data  filePayload
+type entry struct {
+	key   payloadKey
+	data  payload
 	bytes int
 }
 
-type fileCacheFlight struct {
+type flight struct {
 	done     chan struct{}
 	cancel   context.CancelFunc
 	readers  map[uint64]context.Context
 	finished bool
-	data     filePayload
+	data     payload
 	err      error
 }
 
-// App-owned, bounded raw data only. Readers receive independent byte slices;
-// editors/bitmaps and Markdown resource bindings are always built per page.
-type filePayloadCache struct {
+// Cache holds raw data only, within a bound. Its zero value is ready. Readers
+// receive independent byte slices; editors, bitmaps and Markdown resource
+// bindings are always built per page.
+type Cache struct {
 	mu                        sync.Mutex
-	items                     map[filePayloadKey]*list.Element
+	items                     map[payloadKey]*list.Element
 	lru                       list.List
-	flights                   map[fileCacheFlightKey]*fileCacheFlight
+	flights                   map[flightKey]*flight
 	bytes, maxBytes, maxItems int
 	epoch, readerID           uint64
 	closed                    bool
@@ -65,7 +78,8 @@ type filePayloadCache struct {
 	invalidations             uint64
 }
 
-type UIFilePayloadCache struct {
+// Usage is what the state query shows of a cache.
+type Usage struct {
 	MaxBytes      int    `json:"maxBytes"`
 	MaxEntries    int    `json:"maxEntries"`
 	Entries       int    `json:"entries"`
@@ -81,17 +95,17 @@ type UIFilePayloadCache struct {
 	Closed        bool   `json:"closed"`
 }
 
-func (c *filePayloadCache) limits() (int, int) {
+func (c *Cache) limits() (int, int) {
 	b, n := c.maxBytes, c.maxItems
 	if b <= 0 {
-		b = fileCacheBytes
+		b = defaultBytes
 	}
 	if n <= 0 {
-		n = fileCacheEntries
+		n = defaultEntries
 	}
 	return b, n
 }
-func (c *filePayloadCache) snapshot() UIFilePayloadCache {
+func (c *Cache) Usage() Usage {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	b, n := c.limits()
@@ -99,12 +113,12 @@ func (c *filePayloadCache) snapshot() UIFilePayloadCache {
 	for _, f := range c.flights {
 		subscribers += len(f.readers)
 	}
-	return UIFilePayloadCache{b, n, len(c.items), c.bytes, len(c.flights), subscribers, c.hits, c.misses, c.joins, c.evictions, c.bypasses, c.invalidations, c.closed}
+	return Usage{b, n, len(c.items), c.bytes, len(c.flights), subscribers, c.hits, c.misses, c.joins, c.evictions, c.bypasses, c.invalidations, c.closed}
 }
 
-// Refresh/close invalidate globally. Existing readers can finish their captured
+// Clear invalidates globally, for a refresh or a close. Existing readers can finish their captured
 // task, but cannot repopulate this epoch or be joined by a later request.
-func (c *filePayloadCache) clear() {
+func (c *Cache) Clear() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.epoch++
@@ -113,7 +127,7 @@ func (c *filePayloadCache) clear() {
 	c.lru.Init()
 	c.bytes = 0
 }
-func (c *filePayloadCache) close() {
+func (c *Cache) Close() {
 	c.mu.Lock()
 	c.closed = true
 	c.epoch++
@@ -125,13 +139,13 @@ func (c *filePayloadCache) close() {
 	}
 	c.mu.Unlock()
 }
-func (c *filePayloadCache) bypass() {
+func (c *Cache) bypass() {
 	c.mu.Lock()
 	c.bypasses++
 	c.mu.Unlock()
 }
 
-func cloneFilePayload(p filePayload) filePayload {
+func clonePayload(p payload) payload {
 	clone := func(b []byte) []byte { out := make([]byte, len(b)); copy(out, b); return out }
 	p.Raw, p.Patch, p.HeaderPatch = clone(p.Raw), clone(p.Patch), clone(p.HeaderPatch)
 	if p.File.Stats != nil {
@@ -144,10 +158,10 @@ func cloneFilePayload(p filePayload) filePayload {
 	}
 	return p
 }
-func payloadBytes(p filePayload) int {
+func payloadBytes(p payload) int {
 	return len(p.Raw) + len(p.Patch) + len(p.HeaderPatch) + len(p.File.Path) + len(p.File.OldPath) + len(p.Revision) + len(p.Path) + 512
 }
-func cacheableFilePayload(p filePayload) bool {
+func cacheable(p payload) bool {
 	if p.uncacheable || p.BlobError != nil || p.Module != nil || p.Large || p.MissingConflict || p.PatchLimited {
 		return false
 	}
@@ -161,48 +175,48 @@ func cacheableFilePayload(p filePayload) bool {
 // load reports whether it validated/reused the candidate. The worker carries
 // the origin's diagnostic/binding values, but not its cancellation/deadline.
 // Each reader owns only its subscription; the last reader cancels the worker.
-func (c *filePayloadCache) read(ctx context.Context, key filePayloadKey, load func(context.Context, *filePayload) (filePayload, error, bool)) (filePayload, error) {
+func (c *Cache) read(ctx context.Context, key payloadKey, load func(context.Context, *payload) (payload, error, bool)) (payload, error) {
 	if err := ctx.Err(); err != nil {
-		return filePayload{}, err
+		return payload{}, err
 	}
 	c.mu.Lock()
 	if c.closed {
 		c.mu.Unlock()
-		return filePayload{}, context.Canceled
+		return payload{}, context.Canceled
 	}
 	if c.items == nil {
-		c.items = make(map[filePayloadKey]*list.Element)
+		c.items = make(map[payloadKey]*list.Element)
 	}
 	if c.flights == nil {
-		c.flights = make(map[fileCacheFlightKey]*fileCacheFlight)
+		c.flights = make(map[flightKey]*flight)
 	}
-	fk := fileCacheFlightKey{key, c.epoch}
+	fk := flightKey{key, c.epoch}
 	f := c.flights[fk]
 	if f == nil {
-		if len(c.flights) >= fileCacheFlights {
+		if len(c.flights) >= maxFlights {
 			c.bypasses++
 			c.mu.Unlock()
 			p, err, _ := load(ctx, nil)
 			return p, err
 		}
-		var candidate *filePayload
-		entry := c.items[key]
-		if entry != nil {
-			p := entry.Value.(*fileCacheEntry).data
+		var candidate *payload
+		found := c.items[key]
+		if found != nil {
+			p := found.Value.(*entry).data
 			candidate = &p
 		}
 		worker, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Minute)
 		maxBytes, _ := c.limits()
-		f = &fileCacheFlight{done: make(chan struct{}), cancel: cancel, readers: make(map[uint64]context.Context)}
+		f = &flight{done: make(chan struct{}), cancel: cancel, readers: make(map[uint64]context.Context)}
 		c.flights[fk] = f
 		go func() {
 			defer cancel()
 			p, err, hit := load(worker, candidate)
-			valid := err == nil && worker.Err() == nil && cacheableFilePayload(p)
+			valid := err == nil && worker.Err() == nil && cacheable(p)
 			stored := p
 			if valid && !hit && payloadBytes(p) <= maxBytes {
 				// Potentially large copies never hold the snapshot/UI mutex.
-				stored = cloneFilePayload(p)
+				stored = clonePayload(p)
 			}
 			c.mu.Lock()
 			defer c.mu.Unlock()
@@ -255,21 +269,21 @@ func (c *filePayloadCache) read(ctx context.Context, key filePayloadKey, load fu
 	}()
 	select {
 	case <-ctx.Done():
-		return filePayload{}, ctx.Err()
+		return payload{}, ctx.Err()
 	case <-f.done:
 		if err := ctx.Err(); err != nil {
-			return filePayload{}, err
+			return payload{}, err
 		}
-		return cloneFilePayload(f.data), f.err
+		return clonePayload(f.data), f.err
 	}
 }
-func (c *filePayloadCache) remove(e *list.Element) {
-	entry := e.Value.(*fileCacheEntry)
-	delete(c.items, entry.key)
-	c.bytes -= entry.bytes
+func (c *Cache) remove(e *list.Element) {
+	old := e.Value.(*entry)
+	delete(c.items, old.key)
+	c.bytes -= old.bytes
 	c.lru.Remove(e)
 }
-func (c *filePayloadCache) store(key filePayloadKey, p filePayload) {
+func (c *Cache) store(key payloadKey, p payload) {
 	b, n := c.limits()
 	size := payloadBytes(p)
 	if size > b {
@@ -279,21 +293,18 @@ func (c *filePayloadCache) store(key filePayloadKey, p filePayload) {
 		c.remove(c.lru.Back())
 		c.evictions++
 	}
-	c.items[key] = c.lru.PushFront(&fileCacheEntry{key, p, size})
+	c.items[key] = c.lru.PushFront(&entry{key, p, size})
 	c.bytes += size
 }
-func fixedFileRevision(rev string) bool { return historyread.FixedRevision(rev) }
-
-func payloadKey(ctx context.Context, r *gitread.Repo, comp gitread.Comparison, mode, side int, scope string, f gitread.File, limit int, strict bool) (filePayloadKey, bool) {
-	if scope != "" || comp.Scope != "" || !fixedFileRevision(comp.New) || mode == 0 && !fixedFileRevision(comp.Old) || f.Mode == "160000" || f.Status == "submodule" {
-		return filePayloadKey{}, false
+func keyFor(ctx context.Context, r *gitread.Repo, comp gitread.Comparison, mode, side int, scope string, f gitread.File, limit int, strict bool) (payloadKey, bool) {
+	if scope != "" || comp.Scope != "" || !historyread.FixedRevision(comp.New) || mode == 0 && !historyread.FixedRevision(comp.Old) || f.Mode == "160000" || f.Status == "submodule" {
+		return payloadKey{}, false
 	}
-	rev, _ := fileSource(r, comp, f, scope, side)
-	if !fixedFileRevision(rev) {
-		return filePayloadKey{}, false
+	rev, _ := detailread.FileSource(r, comp, f, scope, side)
+	if !historyread.FixedRevision(rev) {
+		return payloadKey{}, false
 	}
-	source, _ := ctx.Value(payloadSourceKey{}).(string)
-	return filePayloadKey{source, r.Identity(), r.Location(), gitread.BindingFromContext(ctx).Info().ConfigurationID, comp, f.Path, f.OldPath, f.Status, f.OID, f.Mode, mode, side, limit}, true
+	return payloadKey{SourceOf(ctx), r.Identity(), r.Location(), gitread.BindingFromContext(ctx).Info().ConfigurationID, comp, f.Path, f.OldPath, f.Status, f.OID, f.Mode, mode, side, limit}, true
 }
 
 // A warm Diff needs both the current compact patch and the absence of
@@ -329,20 +340,20 @@ func validateDiffPayload(ctx context.Context, r *gitread.Repo, comp gitread.Comp
 	return false, header, patchErr
 }
 
-func (c *filePayloadCache) load(ctx context.Context, r *gitread.Repo, request detailread.FileRequest) (filePayload, error) {
+func (c *Cache) load(ctx context.Context, r *gitread.Repo, request detailread.FileRequest) (payload, error) {
 	comp, mode, side, scope, f, limit, strict := request.Comparison, request.Mode, request.Side, request.Scope, request.File, request.Limit, request.Strict
-	read := func(ctx context.Context, strict bool) (filePayload, error) {
+	read := func(ctx context.Context, strict bool) (payload, error) {
 		req := request
 		req.Strict = strict
 		data, err := detailread.ReadFile(ctx, r, req)
-		return filePayload{Payload: data}, err
+		return payload{Payload: data}, err
 	}
-	key, eligible := payloadKey(ctx, r, comp, mode, side, scope, f, limit, strict)
+	key, eligible := keyFor(ctx, r, comp, mode, side, scope, f, limit, strict)
 	if !eligible {
 		c.bypass()
 		return read(ctx, strict)
 	}
-	p, err := c.read(ctx, key, func(work context.Context, candidate *filePayload) (filePayload, error, bool) {
+	p, err := c.read(ctx, key, func(work context.Context, candidate *payload) (payload, error, bool) {
 		var replaced bool
 		var header []byte
 		var err error
@@ -370,7 +381,7 @@ func (c *filePayloadCache) load(ctx context.Context, r *gitread.Repo, request de
 			replaced, err = r.HasReplacements(work)
 		}
 		if err != nil {
-			return filePayload{}, err, false
+			return payload{}, err, false
 		}
 		if replaced {
 			c.bypass()

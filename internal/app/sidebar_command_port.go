@@ -10,6 +10,7 @@ import (
 	"xggit/internal/navigationcommand"
 	"xggit/internal/navigationui"
 	"xggit/internal/navigationview"
+	"xggit/internal/refname"
 )
 
 // The port provides detached descriptions. Core receives a separate report
@@ -135,7 +136,7 @@ func (a *App) sidebarQuickActions(s *session, row sideRow) []sidebarQuickAction 
 		key := id + ":" + args.Mode + ":" + text
 		actions = append(actions, sidebarQuickAction{navigationview.QuickAction{Key: key, Text: text, Label: a.tr(label), Slot: slot}, id, args})
 	}
-	if s.current().dynamicReferences() && isReference(row) && referenceHasHistory(s, row.Target) {
+	if s.current().dynamicReferences() && refname.IsReference(row.Kind) && refname.HasHistory(s.refs, row.Target) {
 		mark := "＋"
 		if s.current().included[row.Target] {
 			mark = "✓"
@@ -165,8 +166,8 @@ func (a *App) sidebarQuickActions(s *session, row sideRow) []sidebarQuickAction 
 			mark = "★"
 		}
 		label := strings.TrimPrefix(row.Label, "★ ")
-		if isReference(row) {
-			label = refLabel(row.Target)
+		if refname.IsReference(row.Kind) {
+			label = refname.Label(row.Target)
 		}
 		add(navigationview.SidebarFavorite, mark, "收藏 / 取消收藏", "favorite.set", cmdexec.Args{Repository: owner, Kind: row.Kind, Target: row.Target, Path: row.Path, Name: label, Enabled: cmdexec.Bool(!starred)})
 	}

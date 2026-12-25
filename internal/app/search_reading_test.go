@@ -8,11 +8,13 @@ import (
 	"strings"
 	"testing"
 	"xggit/internal/searchread"
+	"xggit/internal/searchterm"
 	"xggit/internal/workspacenav"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestSearchContextRejectsChangedFile(t *testing.T) {
@@ -47,7 +49,7 @@ func TestHistoryDisplayHighlightUsesAppliedQuery(t *testing.T) {
 	if len(ranges("a.b", "subject")) != 0 {
 		t.Fatal("pickaxe decorated unrelated subject")
 	}
-	if displaySearchMatcher("[", true) != nil {
+	if searchterm.Matcher("[", true) != nil {
 		t.Fatal("invalid expression")
 	}
 }
@@ -79,12 +81,12 @@ func TestSavedRenderedPreviewRestoredAfterRealFileLoad(t *testing.T) {
 			p.detail.next.reading.CurrentPath = "other.md"
 		}
 		f := gitread.File{Path: "README.md"}
-		apply, err := readFile(context.Background(), r, p.Comparison, p.mode, p.Side, p.Scope, false, f)
+		apply, err := readFile(context.Background(), r, p.Comparison, p.mode, p.Side, p.Scope, f)
 		if err != nil {
 			t.Fatal(err)
 		}
 		setFileIdentity(p, f)
-		apply.install(&App{}, p)
+		(&App{}).installFileContent(p, apply)
 		want := 2
 		if wrong {
 			want = 1

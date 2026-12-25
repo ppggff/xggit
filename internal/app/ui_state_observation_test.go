@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/rowset"
 )
 
 func TestUIStateFingerprintMatchesBufferedJSON(t *testing.T) {
@@ -84,7 +85,7 @@ func TestObservationQueryPreservesNilAndCopiedOwner(t *testing.T) {
 	p.selected.Add("old")
 	a.uiStateToken()
 	copy := *p
-	copy.selected = historySelected{}
+	copy.selected = rowset.Set[string]{}
 	copy.selected.Add("new") // same revision/count in a different owner
 	_, oldKey := p.observation.fingerprints(p)
 	_, newKey := copy.observation.fingerprints(&copy)

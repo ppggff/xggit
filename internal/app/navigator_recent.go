@@ -5,6 +5,7 @@ import (
 	"path"
 	"strings"
 	"xggit/internal/cmdexec"
+	"xggit/internal/historyread"
 )
 
 type UIRecentPageState struct {
@@ -53,7 +54,7 @@ func (a *App) recentPageVisit(s *session, id string) (navVisit, error) {
 			}
 			return v, nil
 		}
-		if !fixedFileRevision(v.Target) || v.Path == "" || v.Path == "." || path.IsAbs(v.Path) || path.Clean(v.Path) != v.Path || v.Path == ".." || strings.HasPrefix(v.Path, "../") || strings.ContainsRune(v.Path, 0) {
+		if !historyread.FixedRevision(v.Target) || v.Path == "" || v.Path == "." || path.IsAbs(v.Path) || path.Clean(v.Path) != v.Path || v.Path == ".." || strings.HasPrefix(v.Path, "../") || strings.ContainsRune(v.Path, 0) {
 			return v, fmt.Errorf("最近页面的版本或路径无效")
 		}
 		return v, nil

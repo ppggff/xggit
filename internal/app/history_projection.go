@@ -2,7 +2,6 @@ package app
 
 import (
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -11,11 +10,15 @@ import (
 	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
+	"xggit/internal/historyread"
 	"xggit/internal/historyrow"
 	"xggit/internal/historyview"
 	"xggit/internal/navigationview"
 	"xggit/internal/pagekind"
 	"xggit/internal/preferences"
+	"xggit/internal/refname"
+	"xggit/internal/searchterm"
+	"xggit/internal/tablecolumns"
 	"xggit/internal/typeface"
 	"xggit/internal/viewui"
 
@@ -131,12 +134,12 @@ func (a *App) historyResultMenu(f *historyFrame) []historyview.MenuItem {
 	}
 	return items
 }
-func (a *App) historyRowMenus(f *historyFrame, co gitread.Commit, refs []refBadge) ([]historyview.MenuItem, []historyview.MenuItem) {
+func (a *App) historyRowMenus(f *historyFrame, co gitread.Commit, refs []refname.Badge) ([]historyview.MenuItem, []historyview.MenuItem) {
 	items := []historyview.MenuItem{}
 	for _, entry := range []struct{ label, kind string }{{"复制完整 message", "message"}, {"复制默认短 hash", "short-hash"}, {"复制完整 hash", "hash"}} {
 		items = append(items, f.item(f.tr(entry.label), "clipboard.copy", cmdexec.Args{Kind: entry.kind, Target: co.OID}, false, false))
 	}
-	items = append(items, f.item(f.tr("在新标签页查看相关分支 / tag"), "history.related.open", cmdexec.Args{Target: co.OID}, !fixedFileRevision(co.OID), false))
+	items = append(items, f.item(f.tr("在新标签页查看相关分支 / tag"), "history.related.open", cmdexec.Args{Target: co.OID}, !historyread.FixedRevision(co.OID), false))
 	items = append(items, f.item(f.tr("完整提交信息"), "message.open", cmdexec.Args{Target: co.OID}, false, false))
 	identity := []historyview.MenuItem{{Label: f.tr("搜索作者"), Children: a.historyIdentityMenu(f, co, "author")}, {Label: f.tr("搜索提交者"), Children: a.historyIdentityMenu(f, co, "committer")}}
 	normal := append(slices.Clone(items), identity...)
@@ -144,7 +147,7 @@ func (a *App) historyRowMenus(f *historyFrame, co gitread.Commit, refs []refBadg
 	author = append(author, items...)
 	referenceItems := []historyview.MenuItem{}
 	for _, badge := range refs {
-		referenceItems = append(referenceItems, historyview.MenuItem{Label: badgeLabel(badge), Children: historyMenuValues(a.badgeNavigationItems(f.plan, badge))})
+		referenceItems = append(referenceItems, historyview.MenuItem{Label: badge.Text(), Children: historyMenuValues(a.badgeNavigationItems(f.plan, badge))})
 	}
 	finish := func(base []historyview.MenuItem) []historyview.MenuItem {
 		if len(referenceItems) > 0 {
@@ -166,15 +169,6 @@ func (a *App) historyRowMenus(f *historyFrame, co gitread.Commit, refs []refBadg
 	}
 	return finish(normal), finish(author)
 }
-func historyColumnValues(layout ui.TableLayout) historyview.ColumnLayout {
-	out := historyview.ColumnLayout{Order: slices.Clone(layout.Order)}
-	keys := slices.Collect(maps.Keys(layout.Widths))
-	slices.Sort(keys)
-	for _, key := range keys {
-		out.Widths = append(out.Widths, historyview.ColumnWidth{ID: key, Width: layout.Widths[key]})
-	}
-	return out
-}
 func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 	a.historyOwnerGuard(s, p)
 	projection, selection := historyProjectionToken(p), historySelectionToken(p)
@@ -184,7 +178,7 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 		key := pageFocusKey(p, name)
 		return historyview.Field{Key: key, Lifetime: a.textLifetime(key), Value: value, Label: f.tr(label), Placeholder: f.tr(placeholder)}
 	}
-	v := historyview.Values{NoRowHover: a.prefs.NoListHover("history"), NoRecordHover: a.prefs.NoListHover("search-records"), ColumnsToken: a.historyColumnsState(p).Token, Scene: f.scene, Token: f.token, TargetKey: f.scene, Projection: projection, SelectionToken: selection, Kind: commandSearchKindID(p.draft.Kind()), Regexp: p.draft.Regexp(), OnlyFile: p.onlyFile, Follow: p.follow, FileHistory: p.kind == pagekind.File, FiltersOpen: p.filtersOpen, ConditionsHidden: p.conditionsHidden, RecordsOpen: p.searchRecords.open, Shallow: p.repo.Shallow, ShowRegexp: p.draft.Kind() != "提交 ID / 引用", Count: historyCount(p, c.Locale()), CountTooltip: historyCountDetail(p, c.Locale()), Scope: historySearchScope(s, p, c.Locale()), Lanes: p.graph.Lanes, GraphLaneSpacing: historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing), HashWidth: float32(min(180, max(80, preferences.HashLength(a.prefs.HashLength)*7))), FocusField: p.conditionFocus, FocusSerial: p.historyFocusSerial, HoverAllowed: viewui.HoverAllowed(c)}
+	v := historyview.Values{NoRowHover: a.prefs.NoListHover("history"), NoRecordHover: a.prefs.NoListHover("search-records"), ColumnsToken: a.historyColumnsState(p).Token, Scene: f.scene, Token: f.token, TargetKey: f.scene, Projection: projection, SelectionToken: selection, Kind: searchterm.KindID(p.draft.Kind()), Regexp: p.draft.Regexp(), OnlyFile: p.onlyFile, Follow: p.follow, FileHistory: p.kind == pagekind.File, FiltersOpen: p.filtersOpen, ConditionsHidden: p.conditionsHidden, RecordsOpen: p.searchRecords.open, Shallow: p.repo.Shallow, ShowRegexp: p.draft.Kind() != "提交 ID / 引用", Count: historyCount(p, c.Locale()), CountTooltip: historyCountDetail(p, c.Locale()), Scope: historySearchScope(s, p, c.Locale()), Lanes: p.graph.Lanes, GraphLaneSpacing: historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing), HashWidth: float32(min(180, max(80, preferences.HashLength(a.prefs.HashLength)*7))), FocusField: p.conditionFocus, FocusSerial: p.historyFocusSerial, HoverAllowed: viewui.HoverAllowed(c)}
 	if v.FocusField == "text" {
 		v.FocusField = "query"
 	}
@@ -220,11 +214,11 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 		} else if kind == "提交 ID / 引用" {
 			label = "跳转"
 		}
-		v.Kinds = append(v.Kinds, historyview.Choice{ID: commandSearchKindID(kind), Label: f.tr(label)})
+		v.Kinds = append(v.Kinds, historyview.Choice{ID: searchterm.KindID(kind), Label: f.tr(label)})
 	}
 	v.Selected, v.Cursor = display.selected, display.cursor
 	// No native widget or mutable business reference leaves Core.
-	v.Reading = historyview.Reading{Rows: historyReadingRowsToken(p), Version: p.historyReadingVersion, ColumnsVersion: a.tabLayouts[p.kind].revision, GraphVersion: p.historyGraphReadingVersion, ConditionVersion: p.historyConditionReadingVersion, Position: p.historyPosition, Columns: historyColumnValues(a.tabLayouts[p.kind].Primary), GraphX: p.graphX, ConditionX: p.historyConditionX, ConditionY: p.historyConditionY, RevealSerial: p.historyRevealSerial, RevealIndex: p.historyRevealIndex, RevealAlign: uint8(p.historyRevealAlign)}
+	v.Reading = historyview.Reading{Rows: historyReadingRowsToken(p), Version: p.historyReadingVersion, ColumnsVersion: a.tabLayouts[p.kind].revision, GraphVersion: p.historyGraphReadingVersion, ConditionVersion: p.historyConditionReadingVersion, Position: p.historyPosition, Columns: tablecolumns.Of(tablecolumns.Columns(a.tabLayouts[p.kind].Primary)), GraphX: p.graphX, ConditionX: p.historyConditionX, ConditionY: p.historyConditionY, RevealSerial: p.historyRevealSerial, RevealIndex: p.historyRevealIndex, RevealAlign: uint8(p.historyRevealAlign)}
 	v.Search = f.control(f.tr("搜索"), "search", "history.search", cmdexec.Args{}, false, false)
 	clearID := "history.search"
 	if p.draft.Kind() == "提交 ID / 引用" || p.draft.Kind() == "版本代码" {
@@ -367,7 +361,7 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 		}
 	}
 	now := time.Now()
-	rowKey := cmdkernel.Key([]any{v.Reading.Rows, s.repo.Location(), p.repo.Location(), s.repo.Head, p.query.Kind, p.query.Text, p.query.Regexp, s.navigationReferencesToken(), s.repo.Branch, a.prefs.HashLength, a.colors.Key(), c.Theme().Dark, c.Locale(), now.Format("2006-01-02 15:04")})
+	rowKey := cmdkernel.Key([]any{v.Reading.Rows, s.repo.Location(), p.repo.Location(), s.repo.Head, p.query.Kind, p.query.Text, p.query.Regexp, s.referencesToken(), s.repo.Branch, a.prefs.HashLength, a.colors.Key(), c.Theme().Dark, c.Locale(), now.Format("2006-01-02 15:04")})
 	owner := historyRowsOwner{epoch: f.epoch, instance: f.instance, comparison: comparing}
 	cached := a.historyRows.slot(owner)
 	rebuildRows := cached.key != rowKey || !p.primaryJob.Busy && cached.generation != p.primaryJob.Seq

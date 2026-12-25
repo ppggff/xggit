@@ -10,11 +10,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/editor"
 	"xggit/internal/cmdexec"
 	"xggit/internal/filebodyview"
+	"xggit/internal/filecontent"
 	"xggit/internal/stdreader"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
 )
 
 func dynamicFixture(t *testing.T, layout editor.DiffLayout) (*App, *page) {
@@ -23,7 +25,7 @@ func dynamicFixture(t *testing.T, layout editor.DiffLayout) (*App, *page) {
 	setBodyDiffFixture(p, &stdreader.DiffState{DiffState: editor.DiffState{Layout: layout}})
 	setBodyFullPatchFixture(p, full)
 	setBodyHeadersFixture(p, compact.Hunks)
-	p.diffHeaders = newDiffHeaderMetadata(compact)
+	p.diffHeaders = filecontent.NewDiffHeaders(compact)
 	a.prefs.Layout = int(layout)
 	a.configurePageDiff(p)
 	installFileBodyFixture(p, full)
@@ -93,9 +95,9 @@ func TestDynamicDiffRangesButtonsMergeRestore(t *testing.T) {
 }
 
 func TestDynamicDiffHeadersOnlyUseExactGitRanges(t *testing.T) {
-	metadata := newDiffHeaderMetadata(compactDiffFixture(t))
+	metadata := filecontent.NewDiffHeaders(compactDiffFixture(t))
 	original := stdreader.DiffHunkRange{OldStart: 77, OldEnd: 84, NewStart: 77, NewEnd: 84}
-	if got := metadata.header(original); got != "@@ -78,7 +78,7 @@ func first()" {
+	if got := metadata.Header(original); got != "@@ -78,7 +78,7 @@ func first()" {
 		t.Fatal(got)
 	}
 	for _, changed := range []stdreader.DiffHunkRange{
@@ -104,7 +106,7 @@ func TestDynamicDiffHeadersOnlyUseExactGitRanges(t *testing.T) {
 		{OldStart: 77, OldEnd: 164, NewStart: 77, NewEnd: 164},
 		{OldStart: 77, OldEnd: 84, NewStart: 78, NewEnd: 85},
 	} {
-		if got := metadata.header(changed); got != changed.Header("") {
+		if got := metadata.Header(changed); got != changed.Header("") {
 			t.Fatal("resized range retained a function", got)
 		}
 	}
@@ -113,9 +115,9 @@ func TestDynamicDiffHeadersOnlyUseExactGitRanges(t *testing.T) {
 		{OldStart: 0, OldLines: 0, NewStart: 1, NewLines: 2, Section: "addition"},
 		{OldStart: 1, OldLines: 2, NewStart: 0, NewLines: 0, Section: "deletion"},
 	} {
-		m := newDiffHeaderMetadata(editor.FilePatch{Hunks: []editor.PatchHunk{h}})
+		m := filecontent.NewDiffHeaders(editor.FilePatch{Hunks: []editor.PatchHunk{h}})
 		span := stdreader.DiffHunkRange{OldStart: 0, OldEnd: h.OldLines, NewStart: 0, NewEnd: h.NewLines}
-		if got := m.header(span); got != span.Header(h.Section) {
+		if got := m.Header(span); got != span.Header(h.Section) {
 			t.Fatal(got)
 		}
 	}
@@ -172,7 +174,7 @@ func TestDynamicDiffOneLineGapRestores(t *testing.T) {
 	full := editor.FilePatch{Hunks: []editor.PatchHunk{{OldStart: 1, OldLines: 5, NewStart: 1, NewLines: 5, Lines: lines}}}
 	setBodyDiffFixture(p, &stdreader.DiffState{DiffState: editor.DiffState{}})
 	setBodyFullPatchFixture(p, full)
-	p.diffHeaders = &diffHeaderMetadata{}
+	p.diffHeaders = &filecontent.DiffHeaders{}
 	if r := a.invokeDiffReading(p, "diff.context", "test", cmdexec.Args{Context: "0"}); r.Status != "completed" {
 		t.Fatal(r)
 	}

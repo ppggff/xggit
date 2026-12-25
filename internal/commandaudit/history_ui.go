@@ -33,6 +33,9 @@ func historyUISource(r *Report, rel string, file *ast.File) {
 		pureFindImport := findModel && slices.Contains([]string{"regexp", "strings", "unicode", "unicode/utf8", "xggit/internal/viewui"}, path)
 		rowImport := rowModel && slices.Contains([]string{"strings", "time"}, path) || (rowModel || rel == "internal/historyview/snapshot.go") && path == "xggit/internal/historyrow"
 		avatarImport := rel == "internal/historyview/snapshot.go" && path == "xggit/internal/viewui"
+		if columnLayoutUse(rel, imp) {
+			continue
+		}
 		if !slices.Contains(allowed, path) && !pureFindImport && !rowImport && !avatarImport || name == "." || name == "_" {
 			issue("UI imports authority")
 		}
@@ -125,6 +128,9 @@ func historyUISource(r *Report, rel string, file *ast.File) {
 				})
 
 			case *ast.TypeSpec:
+				if columnLayoutAlias(x, aliases) {
+					break
+				}
 
 				if structure, ok := x.Type.(*ast.StructType); ok {
 					for _, field := range structure.Fields.List {

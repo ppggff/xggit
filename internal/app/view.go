@@ -7,6 +7,7 @@ import (
 	"strings"
 	"xggit/internal/pagekind"
 	"xggit/internal/preferences"
+	"xggit/internal/refname"
 	"xggit/internal/viewui"
 
 	"xggit/internal/cmdexec"
@@ -41,12 +42,6 @@ func (a *App) view(c *ui.Context) {
 	a.browseView(c)
 	a.aboutView(c)
 	a.observeLogSoak(c)
-}
-func refLabel(s string) string {
-	for _, prefix := range []string{"refs/heads/", "refs/remotes/", "refs/tags/"} {
-		s = strings.TrimPrefix(s, prefix)
-	}
-	return s
 }
 func (a *App) buildSidebarRows(s *session, refs []gitread.Ref) []sideRow {
 	p := s.current()
@@ -106,14 +101,14 @@ func (a *App) buildSidebarRows(s *session, refs []gitread.Ref) []sideRow {
 		}
 	}
 	header("WORKTREES")
-	names := worktreeDisplayNames(s.worktrees)
+	names := refname.WorktreeNames(s.worktrees)
 	for _, w := range sortedWorktrees(s) {
 		prefix := ""
 		if w.Path == s.repo.Path {
 			prefix = "HEAD · "
 		}
 		label := names[w.Path]
-		if branch := refLabel(w.Branch); branch != "" {
+		if branch := refname.Label(w.Branch); branch != "" {
 			label += " · " + branch
 		}
 		add(prefix+label, "worktree", w.Head, w.Path)
@@ -124,7 +119,7 @@ func (a *App) buildSidebarRows(s *session, refs []gitread.Ref) []sideRow {
 	all := filter == "" && s.current().sidebar.Scope() == "全部"
 	for len(refs) > 0 {
 		first := refs[0]
-		group := refGroup(first)
+		group := refname.Group(first)
 		if group == "" {
 			refs = refs[1:]
 			continue
@@ -160,7 +155,7 @@ func (a *App) buildSidebarRows(s *session, refs []gitread.Ref) []sideRow {
 				add("", r.Kind, r.Name, "")
 				continue
 			}
-			label := strings.TrimPrefix(refLabel(r.Name), remotePrefix)
+			label := strings.TrimPrefix(refname.Label(r.Name), remotePrefix)
 			add(sidebarRefLabel(p, r.Name, label), r.Kind, r.Name, "")
 		}
 	}
@@ -204,7 +199,7 @@ func historyScope(s *session, locale ...string) (string, string) {
 		label = fmt.Sprintf(t("选定 %d 个引用"), len(s.current().included))
 		if len(s.current().included) == 1 {
 			for name := range s.current().included {
-				label = refLabel(name)
+				label = refname.Label(name)
 			}
 		}
 	}
@@ -213,10 +208,10 @@ func historyScope(s *session, locale ...string) (string, string) {
 	}
 	var names []string
 	for name := range s.current().included {
-		names = append(names, t("显示：")+refLabel(name))
+		names = append(names, t("显示：")+refname.Label(name))
 	}
 	for name := range s.current().hidden {
-		names = append(names, t("隐藏：")+refLabel(name))
+		names = append(names, t("隐藏：")+refname.Label(name))
 	}
 	sort.Strings(names)
 	names = append(names, t("隐藏仅移除该引用入口，共享历史和工作区 HEAD 仍可能显示。"))

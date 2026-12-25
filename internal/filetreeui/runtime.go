@@ -1,13 +1,14 @@
 // Package filetreeui owns native file tree widgets and their temporary state.
 package filetreeui
 
-import "xggit/internal/stdwidgets"
-
 import (
-	"github.com/egoist/mygo/ui"
 	"slices"
 	"xggit/internal/filetreecommand"
 	"xggit/internal/filetreeview"
+	"xggit/internal/stdwidgets"
+	"xggit/internal/tablecolumns"
+
+	"github.com/egoist/mygo/ui"
 )
 
 type Action = filetreecommand.Action
@@ -139,20 +140,8 @@ func (p *pane) reading() filetreeview.Reading {
 	if v.Position.Row >= 0 && v.Position.Row < p.tree.Rows() {
 		v.Anchor = p.tree.Item(v.Position.Row)
 	}
-	v.ColumnOrder = slices.Clone(p.tree.List.Columns.Order)
-	v.ColumnWidths = nil
-	for id, width := range p.tree.List.Columns.Widths {
-		v.ColumnWidths = append(v.ColumnWidths, filetreeview.ColumnWidth{ID: id, Width: width})
-	}
-	slices.SortFunc(v.ColumnWidths, func(a, b filetreeview.ColumnWidth) int {
-		if a.ID < b.ID {
-			return -1
-		}
-		if a.ID > b.ID {
-			return 1
-		}
-		return 0
-	})
+	columns := tablecolumns.Of(tablecolumns.Columns(p.tree.List.Columns))
+	v.ColumnOrder, v.ColumnWidths = columns.Order, columns.Widths
 	return v
 }
 func (r *Runtime) Reading(scene string) (Report, bool) {

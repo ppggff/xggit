@@ -57,7 +57,7 @@ type UIPageSidebarState struct {
 	Cursor            string          `json:"cursor"`
 }
 
-func (a *App) pageSidebarState(s *session, p *page, refs *navigationReferences) *UIPageSidebarState {
+func (a *App) pageSidebarState(s *session, p *page, refs *sessionReferences) *UIPageSidebarState {
 	view := sidebarContext(s, p)
 	projection := a.cachedSidebarRows(&view, refs)
 	return &UIPageSidebarState{

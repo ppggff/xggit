@@ -1,4 +1,4 @@
-package app
+package filecontent
 
 import (
 	"context"
@@ -57,14 +57,14 @@ func TestRealSSHFileCacheSubscriptions(t *testing.T) {
 	if f.Path == "" {
 		t.Fatal("fixture needs changed README.md")
 	}
-	a := &App{prefs: defaults()}
-	defer a.fileCache.close()
+	var c Cache
+	defer c.Close()
 	first, cancelFirst := context.WithCancel(ctx)
 	defer cancelFirst()
 	read := func(ctx context.Context) <-chan payloadResult {
 		ch := make(chan payloadResult, 1)
 		go func() {
-			p, e := a.fileCache.load(ctx, r, detailread.FileRequest{Comparison: comp, Mode: 0, Side: 0, Scope: "", File: f, Limit: gitread.MaxBlob, Strict: true})
+			p, e := c.load(ctx, r, detailread.FileRequest{Comparison: comp, Mode: 0, Side: 0, Scope: "", File: f, Limit: gitread.MaxBlob, Strict: true})
 			ch <- payloadResult{p, e}
 		}()
 		return ch
@@ -80,9 +80,9 @@ func TestRealSSHFileCacheSubscriptions(t *testing.T) {
 		}
 	}
 	left := read(first)
-	cacheWait(t, func() bool { return a.fileCache.snapshot().Subscribers == 1 })
+	cacheWait(t, func() bool { return c.Usage().Subscribers == 1 })
 	right := read(ctx)
-	cacheWait(t, func() bool { return a.fileCache.snapshot().Subscribers == 2 })
+	cacheWait(t, func() bool { return c.Usage().Subscribers == 2 })
 	cancelFirst()
 	if got := result(left); !errors.Is(got.err, context.Canceled) {
 		t.Fatal(got.err)
@@ -91,24 +91,24 @@ func TestRealSSHFileCacheSubscriptions(t *testing.T) {
 	if peer.err != nil || len(peer.p.Raw) == 0 {
 		t.Fatal(peer.err)
 	}
-	if s := a.fileCache.snapshot(); s.Coalesced != 1 || s.Entries != 1 {
+	if s := c.Usage(); s.Coalesced != 1 || s.Entries != 1 {
 		t.Fatal(s)
 	}
-	cached, e := a.fileCache.load(ctx, r, detailread.FileRequest{Comparison: comp, Mode: 0, Side: 0, Scope: "", File: f, Limit: gitread.MaxBlob, Strict: true})
-	if e != nil || string(cached.Raw) != string(peer.p.Raw) || a.fileCache.snapshot().Hits != 1 {
-		t.Fatal(e, a.fileCache.snapshot())
+	cached, e := c.load(ctx, r, detailread.FileRequest{Comparison: comp, Mode: 0, Side: 0, Scope: "", File: f, Limit: gitread.MaxBlob, Strict: true})
+	if e != nil || string(cached.Raw) != string(peer.p.Raw) || c.Usage().Hits != 1 {
+		t.Fatal(e, c.Usage())
 	}
 	// A new, uncached worker still belongs to its transport owner after the
 	// original reader's cancellation has been removed from the shared context.
-	a.fileCache.clear()
+	c.Clear()
 	owner := read(ctx)
-	cacheWait(t, func() bool { return a.fileCache.snapshot().Subscribers == 1 })
+	cacheWait(t, func() bool { return c.Usage().Subscribers == 1 })
 	transport.Close()
 	if got := result(owner); got.err == nil {
 		t.Fatal("closed SSH owner returned successful payload")
 	}
-	if a.fileCache.snapshot().Entries != 0 {
+	if c.Usage().Entries != 0 {
 		t.Fatal("owner cancellation cached")
 	}
-	t.Logf("real shared read: first canceled, peer completed, validated hit, owner close rejected; summary=%+v", a.fileCache.snapshot())
+	t.Logf("real shared read: first canceled, peer completed, validated hit, owner close rejected; summary=%+v", c.Usage())
 }

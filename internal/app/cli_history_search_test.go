@@ -9,9 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
+	"xggit/internal/searchterm"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestCLIHistorySearchRoundTrip(t *testing.T) {
@@ -93,16 +95,16 @@ func testCLIHistorySearchRoundTrip(t *testing.T, frames bool) {
 	pending := &automation.UIFindRequest{Action: "set", Query: cmdexec.Text("/message literal")}
 	ticket := automation.NewCallID()
 	early := call("cli.ui.find", automation.UIRequest{Find: pending, Operation: ticket}, 1, "")
-	if early.Ready || findTerms(p.historyFind)[0].Kind != "提交" {
+	if early.Ready || searchterm.Of(p.historyFind)[0].Kind != "提交" {
 		t.Fatal("literal or deadline", string(early.Data))
 	}
 	snapshot := call("cli.ui.find.result", automation.UIRequest{Operation: ticket}, 5000, "")
-	if !snapshot.Ready || findTerms(p.historyFind)[0].Kind != "提交" {
+	if !snapshot.Ready || searchterm.Of(p.historyFind)[0].Kind != "提交" {
 		t.Fatal(string(snapshot.Data))
 	}
 	first := run("", "set", expr, "", "")
 	call("cli.ui.find.result", automation.UIRequest{Operation: ticket}, 0, "view_changed")
-	if first.Count != 2 || first.Status != "complete" || len(findTerms(p.historyFind)) != 2 {
+	if first.Count != 2 || first.Status != "complete" || len(searchterm.Of(p.historyFind)) != 2 {
 		t.Fatal(first, p.historyFind)
 	}
 	// Discarding a filter must also restart locate on the still applied list.
@@ -153,7 +155,7 @@ func testCLIHistorySearchRoundTrip(t *testing.T, frames bool) {
 	}
 	call("cli.ui.find", automation.UIRequest{Find: &automation.UIFindRequest{Action: "next"}, View: first.ViewToken}, 0, "view_changed")
 	v := call("cli.ui.find", automation.UIRequest{Find: &automation.UIFindRequest{Action: "set", Query: cmdexec.Text("Second")}}, 0, "")
-	if v.Ready || !strings.Contains(string(v.Data), `"incomplete":true`) || len(findTerms(p.historyFind)) != 1 || p.historyFind.Pinned != "" {
+	if v.Ready || !strings.Contains(string(v.Data), `"incomplete":true`) || len(searchterm.Of(p.historyFind)) != 1 || p.historyFind.Pinned != "" {
 		t.Fatal(string(v.Data), p.historyFind)
 	}
 	checkCanceled := func(literal bool) {
@@ -186,7 +188,7 @@ func testCLIHistorySearchRoundTrip(t *testing.T, frames bool) {
 	checkCanceled(true)
 	call("cli.ui.find", automation.UIRequest{Find: &automation.UIFindRequest{Action: "set", Expr: cmdexec.Text("/message Second")}}, 0, "")
 	checkCanceled(false)
-	if run("", "add", "/message First", "", "or").Count != 2 || len(findTerms(p.historyFind)) != 2 {
+	if run("", "add", "/message First", "", "or").Count != 2 || len(searchterm.Of(p.historyFind)) != 2 {
 		t.Fatal("replayed append")
 	}
 	if run("", "add", "/message First", "", "and").Count != 1 {
@@ -206,7 +208,7 @@ func testCLIHistorySearchRoundTrip(t *testing.T, frames bool) {
 		t.Fatal("replace")
 	}
 	run("", "clear", "", "", "")
-	if len(findTerms(p.historyFind)) != 0 {
+	if len(searchterm.Of(p.historyFind)) != 0 {
 		t.Fatal("clear")
 	}
 	bad := call("cli.ui.find", automation.UIRequest{Find: &automation.UIFindRequest{Action: "set", Expr: cmdexec.Text("/regex /hash [")}}, 5000, "")

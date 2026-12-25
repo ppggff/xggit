@@ -8,6 +8,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/preferences"
+	"xggit/internal/tablecolumns"
 	"xggit/internal/typeface"
 
 	"github.com/egoist/mygo/ui"
@@ -43,11 +44,8 @@ func (a *App) projectBlame(c *ui.Context, s *session, p *page) blameFrame {
 	}
 	font, size := typeface.Of(a.prefs.Typefaces, "blame", a.prefs.Font, a.prefs.FontSize)
 	options := blameview.Options{Wrap: a.prefs.BlameWrap, Font: font, FontSize: size, TabSize: a.prefs.TabSize, HashLength: preferences.HashLength(a.prefs.HashLength), ShowWhitespace: a.effectiveReadingOptions(p).ShowWhitespace, Theme: *a.colors.Code(c.Theme()), UpIcon: appIcons["up"], DownIcon: appIcons["down"]}
-	columns := historyColumnValues(a.tabLayouts[p.kind].Primary)
-	reading := blameview.Reading{Version: p.blame.Version(), LayoutVersion: a.tabLayouts[p.kind].revision, Position: p.blame.Position(), Order: columns.Order}
-	for _, w := range columns.Widths {
-		reading.Widths = append(reading.Widths, blameview.ColumnWidth{ID: w.ID, Width: w.Width})
-	}
+	columns := tablecolumns.Of(tablecolumns.Columns(a.tabLayouts[p.kind].Primary))
+	reading := blameview.Reading{Version: p.blame.Version(), LayoutVersion: a.tabLayouts[p.kind].revision, Position: p.blame.Position(), Order: columns.Order, Widths: columns.Widths}
 	labels := []blameview.Label{{Key: "basename", Text: filepath.Base(p.currentPath)}, {Key: "error", Text: jobErrorFor(c, &p.primaryJob)}}
 	for _, label := range []struct{ key, text string }{{"previous", "上一归因段"}, {"previous-tip", "上一归因段 · ⌥↑"}, {"next", "下一归因段"}, {"next-tip", "下一归因段 · ⌥↓"}, {"open", "定位归因"}, {"open-tip", "打开选中行的归因提交；也可双击或按回车"}, {"commit", "提交"}, {"author", "作者"}, {"line", "行"}, {"text", "内容"}, {"list", "Blame 列表"}, {"uncommitted", "未提交"}, {"open-commit", "定位到提交 · "}, {"search-author", "搜索作者"}, {"search-committer", "搜索提交者"}, {"author-prefix", "作者："}, {"committer-prefix", "\n提交者："}, {"missing", "未记录"}} {
 		labels = append(labels, blameview.Label{Key: label.key, Text: tr(c, label.text)})

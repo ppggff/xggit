@@ -4,8 +4,6 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"fmt"
-	"iter"
-	"slices"
 	"strconv"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -26,66 +24,6 @@ type resultSelectionSummary struct {
 }
 
 var resultSelectionFact = cmdkernel.NewFact[resultSelectionSummary](300, "resultSelection")
-
-// Model selection is never bound to a native table; only its candidate is.
-type resultSelected struct {
-	members  map[int]struct{}
-	revision uint64
-}
-
-func (s *resultSelected) Has(i int) bool { _, ok := s.members[i]; return ok }
-func (s *resultSelected) Len() int       { return len(s.members) }
-func (s *resultSelected) All() iter.Seq[int] {
-	keys := make([]int, 0, len(s.members))
-	for i := range s.members {
-		keys = append(keys, i)
-	}
-	slices.Sort(keys)
-	return func(yield func(int) bool) {
-		for _, i := range keys {
-			if !yield(i) {
-				return
-			}
-		}
-	}
-}
-func (s *resultSelected) Add(i int) {
-	if !s.Has(i) {
-		if s.members == nil {
-			s.members = map[int]struct{}{}
-		}
-		s.members[i] = struct{}{}
-		s.revision++
-	}
-}
-func (s *resultSelected) Remove(i int) {
-	if s.Has(i) {
-		delete(s.members, i)
-		s.revision++
-	}
-}
-func (s *resultSelected) Clear() {
-	if len(s.members) > 0 {
-		clear(s.members)
-		s.revision++
-	}
-}
-func (s *resultSelected) replace(ids []int) {
-	if len(ids) == s.Len() {
-		same := true
-		for _, i := range ids {
-			same = same && s.Has(i)
-		}
-		if same {
-			return
-		}
-	}
-	s.members = make(map[int]struct{}, len(ids))
-	for _, i := range ids {
-		s.members[i] = struct{}{}
-	}
-	s.revision++
-}
 
 type resultSelectionIntent struct {
 	projection, beforeToken string
@@ -349,7 +287,7 @@ func (a *App) applyResultSelection(l *readLifecycleIntent) error {
 				}
 			} else {
 				p.matchRow = v.row
-				p.matchSelected.replace(v.rows)
+				p.matchSelected.Replace(v.rows)
 			}
 		}) {
 			return fmt.Errorf("结果选择已失效")

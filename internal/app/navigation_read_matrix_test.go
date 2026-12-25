@@ -10,6 +10,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+	"xggit/internal/readtarget"
 )
 
 // All three targets expose the same name with different Git contents. Exercise
@@ -63,7 +64,7 @@ func TestNavigationReadMatrix(t *testing.T) {
 					}
 					readRun(t, a, wait, "page.activate", cmdexec.Args{Page: front.id})
 					readRun(t, a, wait, "file.select", cmdexec.Args{Page: p.id, Path: "README.md"})
-					a.fileCache.clear()
+					a.fileCache.Clear()
 					if scene == "headless" {
 						post := a.uiPost
 						a.uiPost = nil
@@ -207,7 +208,7 @@ func TestNavigationSamePathOverSSH(t *testing.T) {
 	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: local.id})
 	readRun(t, a, wait, "file.select", cmdexec.Args{Page: local.id, Path: "README.md"})
 	before, visits := capturePage(local), workspaceVisits(t, a)
-	a.fileCache.clear()
+	a.fileCache.Clear()
 	result := readRun(t, a, wait, "file.select", cmdexec.Args{Repository: remote.repo.Identity(), Page: remote.id, Path: "README.md"})
 	if want == string(local.raw) || string(remote.raw) != want || len(result.Tasks) != 1 || result.Tasks[0].Binding == nil || result.Tasks[0].Binding.Backend != "ssh-native" || len(result.Receipts) != 1 || len(result.Receipts[0].Effects) != 1 || result.Receipts[0].Effects[0].After.Owner.PageID != remote.id {
 		t.Fatal("same-path remote read lost original content, task or receipt", result.Status)
@@ -276,7 +277,7 @@ func TestReadComparisonRequiresOriginalWorktreeAndVersion(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			current := original
 			tc.update(&current)
-			if got := sameReadComparison(&current, &original, comparison, tc.scope); got != tc.want {
+			if got := readtarget.SameComparison(&current, &original, comparison, tc.scope); got != tc.want {
 				t.Fatalf("matches=%v, want %v", got, tc.want)
 			}
 		})

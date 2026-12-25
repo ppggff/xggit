@@ -2,16 +2,15 @@ package app
 
 import (
 	"fmt"
-	"math"
 	"strings"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature"
 	"xggit/internal/historyui"
 	"xggit/internal/historyview"
+	"xggit/internal/searchterm"
+	viewstate "xggit/internal/viewstate"
 )
 
-func validHistoryCoordinate(value float64) bool {
-	return value >= 0 && !math.IsNaN(value) && !math.IsInf(value, 0)
-}
 func (a *App) installHistoryComponentReading(frame historyFrame, report historyui.Report) error {
 	if !a.historyFrameValid(frame) || report.Scene != frame.scene {
 		return fmt.Errorf("历史组件场景已变化")
@@ -31,7 +30,7 @@ func (a *App) installHistoryComponentReading(frame historyFrame, report historyu
 	// Primitive reading never gates an otherwise valid semantic intent.
 	position := reading.Position
 	if model.ComparisonView == "" && reading.Version == model.Reading.Version && reading.Version == p.historyReadingVersion &&
-		position.Row >= 0 && position.Row < max(1, frame.model.Count()) && validHistoryCoordinate(position.Offset) {
+		position.Row >= 0 && position.Row < max(1, frame.model.Count()) && viewstate.ValidCoordinate(position.Offset) {
 		p.historyPosition = position
 	}
 	if p.historyFindReveal != 0 && reading.RevealSerial == p.historyFindReveal &&
@@ -43,15 +42,15 @@ func (a *App) installHistoryComponentReading(frame historyFrame, report historyu
 		return nil
 	}
 	if reading.GraphVersion == model.Reading.GraphVersion && reading.GraphVersion == p.historyGraphReadingVersion {
-		if validHistoryCoordinate(float64(reading.GraphX)) {
+		if viewstate.ValidCoordinate(float64(reading.GraphX)) {
 			p.graphX = reading.GraphX
 		}
-		if validHistoryCoordinate(float64(report.GraphViewport)) {
+		if viewstate.ValidCoordinate(float64(report.GraphViewport)) {
 			p.graphViewport = report.GraphViewport
 		}
 	}
 	if reading.ConditionVersion == model.Reading.ConditionVersion && reading.ConditionVersion == p.historyConditionReadingVersion &&
-		validHistoryCoordinate(float64(reading.ConditionX)) && validHistoryCoordinate(float64(reading.ConditionY)) {
+		viewstate.ValidCoordinate(float64(reading.ConditionX)) && viewstate.ValidCoordinate(float64(reading.ConditionY)) {
 		p.historyConditionX, p.historyConditionY = reading.ConditionX, reading.ConditionY
 	}
 	return nil
@@ -106,13 +105,8 @@ func (a *App) consumeHistoryReport(frame historyFrame, bridge *historyCommandBri
 		}
 	}
 	if report.HasColumns {
-		args := historyColumnArguments(report.Reading.Columns)
+		args := feature.ColumnArguments(report.Reading.Columns)
 		args.Repository, args.Page, args.ProjectionToken = frame.ownerKey, frame.page.id, meta.ColumnsToken
-		if len(args.ColumnOrder) == 0 && len(args.ColumnWidths) == 0 {
-			args.Reset = cmdexec.Bool(true)
-			args.ColumnOrder = nil
-			args.ColumnWidths = nil
-		}
 		result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: "history.columns", Arguments: cmdexec.EncodeArgs(args), Source: "button"})
 		if result.Error != nil {
 			return fmt.Errorf("%s", result.Error.Message)
@@ -147,9 +141,9 @@ func (a *App) consumeHistoryReport(frame historyFrame, bridge *historyCommandBri
 				if strings.HasPrefix(action.Value, "syntax:") || meta.Expression && action.Value != "ref" && action.Value != "code" && action.Value != "commit" {
 					op := strings.TrimPrefix(action.Value, "syntax:")
 					if op == action.Value {
-						op = historyAlias(commandSearchKind(op))
+						op = searchterm.Alias(searchterm.Kind(op))
 					}
-					args.Query = cmdexec.Text(syntaxInsertion(meta.Kind, meta.Query.Value, meta.Regexp, op))
+					args.Query = cmdexec.Text(searchterm.Insert(meta.Kind, meta.Query.Value, meta.Regexp, op))
 					args.Kind = "commit"
 					args.Regexp = cmdexec.Bool(false)
 				} else {

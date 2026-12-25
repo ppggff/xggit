@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"xggit/internal/collaboration"
+	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
 	"xggit/internal/workingcommentread"
 )
@@ -53,9 +54,9 @@ func windowedWholeDiscussion(anchor collaboration.Anchor) bool {
 	case "commit":
 		return true
 	case "comparison":
-		return fixedFileRevision(anchor.Old) && fixedFileRevision(anchor.New)
+		return historyread.FixedRevision(anchor.Old) && historyread.FixedRevision(anchor.New)
 	case "working":
-		return anchor.Worktree != "" || anchor.Snapshot != "" && fixedFileRevision(anchor.OID)
+		return anchor.Worktree != "" || anchor.Snapshot != "" && historyread.FixedRevision(anchor.OID)
 	default:
 		return false
 	}
@@ -136,7 +137,7 @@ func collaborationLineAnchor(p *page, side string, start, end int) (collaboratio
 	v.Kind, v.Path, v.Side, v.Line, v.EndLine = "line", d.currentPath, side, start, end
 	if v.Worktree == "" && side == "old" {
 		v.OID = d.Comparison.Old
-	} else if v.Worktree == "" && fixedFileRevision(d.Comparison.New) {
+	} else if v.Worktree == "" && historyread.FixedRevision(d.Comparison.New) {
 		v.OID = d.Comparison.New
 	}
 	v.Context = collaboration.Hash(text)

@@ -82,12 +82,12 @@ func (a *App) applyComparisonInspection(e *cmdexec.Execution) error {
 		p.otherFilesMode = nil
 		if chosen.OID != "" {
 			a.applySelectedCommitState(p, chosen)
-			p.selected.replace([]string{chosen.OID})
+			p.selected.Replace([]string{chosen.OID})
 			p.inspectComparison(view)
 		} else {
 			saved := &view.saved
 			p.comparisonInspection = nil
-			p.selected.replace(saved.Selected)
+			p.selected.Replace(saved.Selected)
 			p.installTarget(saved.target())
 			p.pageState = p.withCommit(view.commit).withMode(saved.Mode)
 			p.comparisonEndpoints, p.parent = view.endpoints, saved.Parent

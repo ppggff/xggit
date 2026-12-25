@@ -169,9 +169,9 @@ func TestReadingPresentationImageAndMarkdownRestoreActualState(t *testing.T) {
 	if fresh.preview != 2 || fresh.toc == nil || !fresh.toc.open || fresh.toc.filter != "Last" || fresh.draft.Text() != p.draft.Text() {
 		t.Fatal("Markdown restore")
 	}
-	target := strconv.Itoa(p.toc.headings[1].start)
+	target := strconv.Itoa(p.toc.Headings[1].Start)
 	r = readRun(t, a, wait, "markdown.toc", cmdexec.Args{Target: target})
-	if len(presentationFacts(r, "reading.navigation.requested")) != 1 || p.toc.open || p.toc.target != p.toc.headings[1].start {
+	if len(presentationFacts(r, "reading.navigation.requested")) != 1 || p.toc.open || p.toc.target != p.toc.Headings[1].Start {
 		t.Fatal("heading request")
 	}
 	fresh = restorePresentationPage(t, p)
@@ -183,7 +183,7 @@ func TestReadingPresentationImageAndMarkdownRestoreActualState(t *testing.T) {
 	}
 	state := markdownUIState(p)
 	state.Headings[0].Title = "external"
-	if p.toc.headings[0].title == "external" {
+	if p.toc.Headings[0].Title == "external" {
 		t.Fatal("heading query alias")
 	}
 }
@@ -244,7 +244,7 @@ func TestReadingPresentationFileLoadCommandUsesOriginalSizeLimit(t *testing.T) {
 }
 func TestReadingPresentationFormsAndMarkdownBudget(t *testing.T) {
 	a, p, _ := readingFixture(t)
-	p.toc = newMarkdownTOC(strings.Repeat("# heading\n\n", 180))
+	p.toc = parsedMarkdownTOC(strings.Repeat("# heading\n\n", 180))
 	state := markdownUIState(p)
 	if state.Count != 180 || len(state.Headings) != 128 || state.Omitted != 52 {
 		t.Fatal("heading budget", state)

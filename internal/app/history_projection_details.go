@@ -7,13 +7,14 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/historyview"
+	"xggit/internal/refname"
 
 	"github.com/egoist/mygo/ui"
 )
 
 func (a *App) historyDetails(f *historyFrame, c *ui.Context, v *historyview.Values, palette historyLanePalette) {
 	s, p := f.owner, f.page
-	var refs *navigationReferences
+	var refs *sessionReferences
 	for _, condition := range historyConditions(s, p, c.Locale()) {
 		if condition.key == "text" && p.query.Kind == "组合" {
 			f.termChips(v, p.query.Terms(), false)
@@ -27,11 +28,11 @@ func (a *App) historyDetails(f *historyFrame, c *ui.Context, v *historyview.Valu
 				refs = s.referenceLookup()
 			}
 			kind := "commit"
-			if i, ok := refs.byName[target]; ok {
-				kind = refs.refs[i].Kind
+			if ref, ok := refs.Lookup(target); ok {
+				kind = ref.Kind
 			}
 			items := []historyview.MenuItem{f.item(f.tr("定位"), "history.locate", cmdexec.Args{Target: target}, false, false)}
-			items = append(items, historyMenuValues(a.navigationReferenceMenu(f.plan, sideRow{Kind: kind, Target: target, Label: refLabel(target)}))...)
+			items = append(items, historyMenuValues(a.navigationReferenceMenu(f.plan, sideRow{Kind: kind, Target: target, Label: refname.Label(target)}))...)
 			items = append(append(items, historyview.MenuItem{Separator: true}), menus...)
 			v.ScopeMenu = append(v.ScopeMenu, historyview.MenuItem{Label: condition.label, Children: items})
 			continue
@@ -70,15 +71,15 @@ func (a *App) historyDetails(f *historyFrame, c *ui.Context, v *historyview.Valu
 	}
 	v.RecordsClear = f.control(fmt.Sprintf("%s (%d)", f.tr("清除未收藏记录"), count), "", "search.record.manage", cmdexec.Args{Mode: "clear-recent"}, count == 0, false)
 }
-func (a *App) historyBadgeValues(c *ui.Context, values []refBadge) []historyview.Badge {
+func (a *App) historyBadgeValues(c *ui.Context, values []refname.Badge) []historyview.Badge {
 	out := make([]historyview.Badge, 0, len(values))
 	for _, badge := range values {
-		kind := badge.kind
-		if badge.upstream != "" {
+		kind := badge.Kind
+		if badge.Upstream != "" {
 			kind = "tracking"
 		}
 		background, color := a.colors.Badge(kind, c.Theme().Dark)
-		out = append(out, historyview.Badge{Key: badge.historyKey(), Label: badgeLabel(badge), Icon: map[string]string{"tag": "tag", "branch": "branch", "remote": "remote"}[kind], Tooltip: badgeDescription(badge, c.Locale()), Background: background, Color: color})
+		out = append(out, historyview.Badge{Key: badge.Key(), Label: badge.Text(), Icon: map[string]string{"tag": "tag", "branch": "branch", "remote": "remote"}[kind], Tooltip: badgeDescription(badge, c.Locale()), Background: background, Color: color})
 	}
 	return out
 }

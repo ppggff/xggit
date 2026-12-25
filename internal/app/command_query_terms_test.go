@@ -6,10 +6,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+	"xggit/internal/searchterm"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestCommandQueryTermEditingTarget(t *testing.T) {
@@ -39,11 +41,11 @@ func TestCommandQueryTermEditingTarget(t *testing.T) {
 	run(cmdexec.Args{Mode: "group", Target: "0:0"})
 	run(cmdexec.Args{Mode: "negate-group", Target: "0:0:0"})
 	saved := roundTripFindPage(t, capturePage(p))
-	if v := saved.Inputs.Find; v != p.historyFind || len(findTerms(v)) != 1 || findTerms(v)[0].Open != "!" {
+	if v := saved.Inputs.Find; v != p.historyFind || len(searchterm.Of(v)) != 1 || searchterm.Of(v)[0].Open != "!" {
 		t.Fatal("edited term or its group lost on restore", v)
 	}
 	run(cmdexec.Args{Mode: "remove-group", Target: "0:0:0"})
-	if v := p.historyFind; v.Editing != "" || v.Query != "" || len(findTerms(v)) != 0 {
+	if v := p.historyFind; v.Editing != "" || v.Query != "" || len(searchterm.Of(v)) != 0 {
 		t.Fatal("deleting the edited group revived its draft", v)
 	}
 }
@@ -144,11 +146,11 @@ func TestCommandQueryTermParity(t *testing.T) {
 					if v.Find.Count != len(ids) {
 						t.Fatal("find and Git hit count differ", v.Find.Count, ids)
 					}
-					restored = findTerms(saved.Inputs.Find)
+					restored = searchterm.Of(saved.Inputs.Find)
 				}
 				count := len(ids)
 				if view["status"] != "complete" || count != want || view["matchCount"] != float64(want) ||
-					!slices.Equal(terms, restored) || view["expression"] != formatExpression(terms) {
+					!slices.Equal(terms, restored) || view["expression"] != searchterm.Format(terms) {
 					t.Fatalf("want %d, got %d, %v, terms %v, saved %v", want, count, view, terms, restored)
 				}
 				return observed{terms, string(mustJSON([]any{view["terms"], view["groups"]})), slices.Clone(ids)}
@@ -216,7 +218,7 @@ func TestCommandQueryTermParity(t *testing.T) {
 					restored := restorePresentationPage(t, p)
 					terms := restored.query.Terms()
 					if scope == "locate" {
-						terms = findTerms(restored.historyFind)
+						terms = searchterm.Of(restored.historyFind)
 					}
 					if !slices.Equal(terms, got.terms) {
 						t.Fatal("workspace lost nested conditions", terms, got.terms)
@@ -293,7 +295,7 @@ func TestCommandQueryTermSmallEditLargeExpression(t *testing.T) {
 		fileSelectionApply(t, f.queue)
 	}
 	before := f.pageState(t).HistorySearch.Locate
-	if len(formatExpression(before)) <= 16<<10 {
+	if len(searchterm.Format(before)) <= 16<<10 {
 		t.Fatal("short fixture")
 	}
 	f.find(t, automation.UIFindRequest{Action: "join", Target: "5", Join: "or"})
@@ -325,7 +327,7 @@ func TestCommandQueryTermPanel(t *testing.T) {
 			readRun(t, a, f.wait, id, args)
 			terms := p.query.Terms()
 			if id == "history.find" {
-				terms = findTerms(p.historyFind)
+				terms = searchterm.Of(p.historyFind)
 			}
 			if mode == "join" && (len(terms) != 2 || terms[1].Or) || mode == "remove" && len(terms) != 1 {
 				t.Fatal("wrong form result", terms)

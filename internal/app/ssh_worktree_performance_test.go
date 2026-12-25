@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"xggit/internal/diagnostic"
+	"xggit/internal/filecontent"
 	"xggit/internal/gitread"
 )
 
@@ -74,7 +75,7 @@ func TestRealSSHWorktreeFilePerformance(t *testing.T) {
 		metadata[name] = fmt.Sprintf("%x", sha256.Sum256(b))
 	}
 	a := &App{prefs: defaults()}
-	defer a.fileCache.close()
+	defer a.fileCache.Close()
 	var samples []worktreeTiming
 	measure := func(phase, name, scope, status string, mode, limit int) {
 		t.Helper()
@@ -82,7 +83,7 @@ func TestRealSSHWorktreeFilePerformance(t *testing.T) {
 		p := newPage(r, "workspace timing", "working")
 		f := gitread.File{Path: name, Status: status}
 		start := time.Now()
-		apply, err := readFileLimit(ctx, r, gitread.Comparison{Scope: scope}, mode, 0, scope, false, f, limit, a)
+		apply, err := readFileLimit(ctx, r, gitread.Comparison{Scope: scope}, mode, 0, scope, f, limit, a)
 		sample := worktreeTiming{Phase: phase, Path: name, ReadMS: float64(time.Since(start).Microseconds()) / 1000}
 		for _, v := range diagnostic.Default.Snapshot() {
 			sample.Calls = append(sample.Calls, sshDiffCall{v.Operation, float64(v.Duration.Microseconds()) / 1000, v.Result})
@@ -92,7 +93,7 @@ func TestRealSSHWorktreeFilePerformance(t *testing.T) {
 			t.Errorf("%s: %v", phase, err)
 		} else {
 			setFileIdentity(p, f)
-			apply.install(a, p)
+			a.installFileContent(p, apply)
 			sample.Bytes = len(p.raw)
 			sample.Size = p.fileSize
 			sample.Deferred = p.largeFile
@@ -130,15 +131,15 @@ func TestRealSSHWorktreeFilePerformance(t *testing.T) {
 			t.Errorf("metadata changed: %s %v", name, e)
 		}
 	}
-	if a.fileCache.snapshot().Entries != 0 {
+	if a.fileCache.Usage().Entries != 0 {
 		t.Error("working payload cached")
 	}
 	report := struct {
 		Host, Repository  string
 		Samples           []worktreeTiming
 		MetadataUnchanged bool
-		Cache             UIFilePayloadCache
-	}{fixture.Host, fixture.Repo, samples, unchanged, a.fileCache.snapshot()}
+		Cache             filecontent.Usage
+	}{fixture.Host, fixture.Repo, samples, unchanged, a.fileCache.Usage()}
 	if path := os.Getenv("XGGIT_SSH_WORKTREE_REPORT"); path != "" {
 		b, e := json.MarshalIndent(report, "", "  ")
 		if e != nil {

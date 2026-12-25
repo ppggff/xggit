@@ -112,11 +112,12 @@ func TestCatalogSourcePreparationFencesRuntimeReplacementAndKeepsBusyUndo(t *tes
 	if !a.catalogSourceOwnersValid(v) {
 		t.Fatal("raw input was mistaken for target replacement")
 	}
-	p.selected.revision++
+	kept := p.selected
+	p.selected.Replace([]string{"another"})
 	if a.catalogSourceOwnersValid(v) {
 		t.Fatal("replaced business selection retained the source lease")
 	}
-	p.selected.revision--
+	p.selected = kept
 	replacement := newPage(p.repo, "replacement with same public ID", "history")
 	replacement.id = p.id
 	s.pages.Replace(0, replacement)

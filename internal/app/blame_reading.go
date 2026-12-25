@@ -3,6 +3,7 @@ package app
 import (
 	"xggit/internal/blameui"
 	"xggit/internal/stdwidgets"
+	viewstate "xggit/internal/viewstate"
 )
 
 func requestBlameReveal(p *page, row int) {
@@ -14,7 +15,7 @@ func (p *page) blameComponentPose() (blameui.Report, bool) {
 		return blameui.Report{}, false
 	}
 	report, ok := p.blameSource.native.Read()
-	if !ok || !report.Ready || report.Scene != p.blameSource.scene || report.DocumentID != p.blameSource.document || report.DocumentID != resultProjectionToken(p) || report.ReadingVersion != p.blame.Version() || report.Position.Row < 0 || !validHistoryCoordinate(report.Position.Offset) {
+	if !ok || !report.Ready || report.Scene != p.blameSource.scene || report.DocumentID != p.blameSource.document || report.DocumentID != resultProjectionToken(p) || report.ReadingVersion != p.blame.Version() || report.Position.Row < 0 || !viewstate.ValidCoordinate(report.Position.Offset) {
 		return blameui.Report{}, false
 	}
 	// An unpainted reveal must not overwrite the last durable viewport.

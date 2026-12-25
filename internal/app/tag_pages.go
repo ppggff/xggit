@@ -9,6 +9,7 @@ import (
 	"xggit/internal/feature/tag"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
+	"xggit/internal/refname"
 )
 
 func tagOf(e *cmdexec.Execution) *tag.Open { return cmdexec.ValueOf[tag.Open](e) }
@@ -70,7 +71,7 @@ func (h tagHost) Create(target tag.Target) (tag.Page, *gitread.Binding, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	p := newPage(h.origin.repo, "Tag · "+refLabel(target.Name), pagekind.Tag)
+	p := newPage(h.origin.repo, "Tag · "+refname.Label(target.Name), pagekind.Tag)
 	p.showTag(target)
 	return h.hold(p), binding, nil
 }
@@ -184,7 +185,7 @@ func (a *App) resolveSidebarTag(args cmdexec.Args) (tag.Host, feature.Intent[tag
 	}
 	rows, _ := a.sidebarRowsSnapshot(s)
 	for _, row := range rows {
-		if sidebarRowKey(row) != key || row.Kind != "tag" || row.Header || row.Folder || referenceHasHistory(s, row.Target) {
+		if sidebarRowKey(row) != key || row.Kind != "tag" || row.Header || row.Folder || refname.HasHistory(s.refs, row.Target) {
 			continue
 		}
 		if a.closing {

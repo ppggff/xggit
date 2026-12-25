@@ -318,7 +318,7 @@ func TestFileTreeRowCacheAndLazyMenuKeepOriginalComparison(t *testing.T) {
 		t.Fatal("ordinary frames changed the file model")
 	}
 	p.currentPath = "README.md"
-	setLoadedFileStats(p, &fileChangeStats{Added: 17, Deleted: 2})
+	setLoadedFileStats(p, &gitread.LineStats{Added: 17, Deleted: 2})
 	tester.Frame()
 	if node, _ := frame.model.Node("README.md"); !node.Stats.Known || node.Stats.Added != 17 {
 		t.Fatal("in-place file stats did not invalidate the detached model", node.Stats)

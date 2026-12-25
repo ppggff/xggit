@@ -2,6 +2,7 @@ package app
 
 import (
 	"strings"
+	"xggit/internal/refname"
 )
 
 // Only directories need a lookup table. A leaf borrows the input row
@@ -105,7 +106,7 @@ func (dir *sideDirectory) appendRows(out []sideRow, s *session, group string, de
 func directBranchRows(rows []sideRow, prefix string) bool {
 	var previous string
 	for i, row := range rows {
-		name := strings.TrimPrefix(refLabel(row.Target), prefix)
+		name := strings.TrimPrefix(refname.Label(row.Target), prefix)
 		if strings.Contains(name, "/") || (i > 0 && previous >= name) {
 			return false
 		}
@@ -155,7 +156,7 @@ func treeSideRows(rows []sideRow, s *session) []sideRow {
 			g := branchGroup{start: i, end: end}
 			size -= end - i
 			for j := i; j < end; j++ {
-				name := strings.TrimPrefix(refLabel(rows[j].Target), prefix)
+				name := strings.TrimPrefix(refname.Label(rows[j].Target), prefix)
 				size += g.root.add(s, r.Target, name, &rows[j])
 			}
 			groups = append(groups, g)
@@ -176,7 +177,6 @@ func treeSideRows(rows []sideRow, s *session) []sideRow {
 	return append(out, rows[start:]...)
 }
 
-func isReference(r sideRow) bool { return r.Kind == "branch" || r.Kind == "remote" || r.Kind == "tag" }
 func (a *App) isStarred(s *session, r sideRow) bool {
 	for _, b := range a.prefs.Stars[s.repo.Identity()] {
 		if b.Kind == r.Kind && b.Target == r.Target && b.Path == r.Path {
@@ -184,15 +184,4 @@ func (a *App) isStarred(s *session, r sideRow) bool {
 		}
 	}
 	return false
-}
-func referenceKind(name string, locale ...string) string {
-	t := localeText(locale)
-
-	if strings.HasPrefix(name, "refs/tags/") {
-		return t("标签")
-	}
-	if strings.HasPrefix(name, "refs/remotes/") {
-		return t("远程分支")
-	}
-	return t("分支")
 }

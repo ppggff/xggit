@@ -1,30 +1,15 @@
 package app
 
 import (
-	"context"
 	"strconv"
-	"xggit/internal/diagnostic"
 	"xggit/internal/gitread"
 	"xggit/internal/markdownui"
 	"xggit/internal/previewexec"
 )
 
-func (reader fileContentReader) previewImage(ctx context.Context, name string, data []byte, density ...int) (encoded string, result error) {
-	if previewexec.ImageExtension(name) {
-		var done func(string, int)
-		ctx, done = diagnostic.Default.Begin(ctx, "", "app", "preview-image")
-		defer func() { r, c := gitread.ClassifyDiagnosticError(result); done(r, c) }()
-	}
-	ratio := 1
-	if len(density) > 0 {
-		ratio = density[0]
-	}
-	return previewexec.RenderImageData(ctx, reader.renderer, name, data, ratio)
-}
-
 // Called only by an accepted file-content installation. The SDK loader receives
 // a channel-only client, never App, Repo, Binding or the rendering executor.
-func (a *App) installMarkdownRead(p *page, r *gitread.Repo, rev, document string, binding *gitread.Binding, toc *markdownTOC) {
+func (a *App) installMarkdownRead(p *page, r *gitread.Repo, rev, document string, binding *gitread.Binding) {
 	stopPreviewResources(p)
 	p.previewResourceError = ""
 	p.md = nil

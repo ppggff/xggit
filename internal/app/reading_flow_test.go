@@ -13,6 +13,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature/tag"
 	"xggit/internal/gitread"
+	"xggit/internal/refname"
 	"xggit/internal/workspacenav"
 )
 
@@ -73,21 +74,21 @@ func TestLargeFileOptInAndOldIdentityCleanup(t *testing.T) {
 	p.mode = 1
 	p.Comparison.New = r.Head
 	f := gitread.File{Path: "large.txt"}
-	apply, err := readFile(context.Background(), r, p.Comparison, 1, 0, "", false, f)
+	apply, err := readFile(context.Background(), r, p.Comparison, 1, 0, "", f)
 	if err != nil {
 		t.Fatal(err)
 	}
 	setFileIdentity(p, f)
-	apply.install(&App{}, p)
+	(&App{}).installFileContent(p, apply)
 	if !p.largeFile || p.fileSize != size || len(p.raw) != 0 || p.hasSource() {
 		t.Fatal("automatic payload loaded")
 	}
-	apply, err = readFileLimit(context.Background(), r, p.Comparison, 1, 0, "", false, f, gitread.MaxOutput)
+	apply, err = readFileLimit(context.Background(), r, p.Comparison, 1, 0, "", f, gitread.MaxOutput)
 	if err != nil {
 		t.Fatal(err)
 	}
 	setFileIdentity(p, f)
-	apply.install(&App{}, p)
+	(&App{}).installFileContent(p, apply)
 	if p.largeFile || len(p.raw) != len(text) || !p.hasSource() {
 		t.Fatal("opt-in payload missing")
 	}
@@ -103,12 +104,12 @@ func TestLargeFileOptInAndOldIdentityCleanup(t *testing.T) {
 		t.Fatal(err)
 	}
 	comp := gitread.Comparison{Old: oldHead, New: fresh.Head}
-	apply, err = readFile(context.Background(), fresh, comp, 0, 0, "", false, f)
+	apply, err = readFile(context.Background(), fresh, comp, 0, 0, "", f)
 	if err != nil {
 		t.Fatal(err)
 	}
 	setFileIdentity(p, f)
-	apply.install(&App{}, p)
+	(&App{}).installFileContent(p, apply)
 	if !p.largeFile || p.diffSize != size || p.fileSize != 6 || p.hasDiff() {
 		t.Fatal("large old side bypassed opt-in")
 	}
@@ -127,7 +128,7 @@ func TestNonCommitTagCannotBecomeHistoryRoot(t *testing.T) {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
 	}
 	s.current().included = map[string]bool{}
-	if strings.Contains(strings.Join(s.tips(s.current()), ","), "blob") || referenceHasHistory(s, "refs/tags/blob") {
+	if strings.Contains(strings.Join(s.tips(s.current()), ","), "blob") || refname.HasHistory(s.refs, "refs/tags/blob") {
 		t.Fatal("blob became history tip")
 	}
 	p := newPage(s.repo, "Tag · blob", "tag")
@@ -216,13 +217,13 @@ func TestOversizedPatchFallsBackToSelectedSource(t *testing.T) {
 	f := gitread.File{Path: "large.txt", Status: "M"}
 	patch, patchErr := r.PatchContext(context.Background(), comp, f, false)
 	t.Logf("patch bytes %d err %v prefix %.90s", len(patch), patchErr, patch)
-	apply, err := readFileLimit(context.Background(), r, comp, 0, 0, "unstaged", false, f, gitread.MaxOutput)
+	apply, err := readFileLimit(context.Background(), r, comp, 0, 0, "unstaged", f, gitread.MaxOutput)
 	if err != nil {
 		t.Fatal("patch cap prevented source loading", err)
 	}
 	p := newPage(r, "working", "working")
 	setFileIdentity(p, f)
-	apply.install(&App{}, p)
+	(&App{}).installFileContent(p, apply)
 	if p.hasDiff() || !p.hasSource() || len(p.raw) != n || p.preview != 1 || !strings.Contains(p.message, "Diff 超过") {
 		t.Fatal("missing source fallback", p.preview, p.message, len(p.raw))
 	}
@@ -277,21 +278,21 @@ func TestLargeOtherSideDoesNotBlockSmallSelectedSource(t *testing.T) {
 	comp := gitread.Comparison{Scope: "unstaged"}
 	f := gitread.File{Path: "large.bin", Status: "M"}
 	p := newPage(r, "working", "working")
-	apply, err := readFile(context.Background(), r, comp, 0, 0, "unstaged", false, f)
+	apply, err := readFile(context.Background(), r, comp, 0, 0, "unstaged", f)
 	if err != nil {
 		t.Fatal(err)
 	}
 	setFileIdentity(p, f)
-	apply.install(&App{}, p)
+	(&App{}).installFileContent(p, apply)
 	if !p.largeFile || p.fileSize != 5 || p.diffSize != 40<<20 {
 		t.Fatal("sizes mixed", p.fileSize, p.diffSize)
 	}
-	apply, err = readFileLimit(context.Background(), r, comp, 0, 0, "unstaged", false, f, gitread.MaxOutput)
+	apply, err = readFileLimit(context.Background(), r, comp, 0, 0, "unstaged", f, gitread.MaxOutput)
 	if err != nil {
 		t.Fatal(err)
 	}
 	setFileIdentity(p, f)
-	apply.install(&App{}, p)
+	(&App{}).installFileContent(p, apply)
 	if p.largeFile || !p.hasSource() || string(p.raw) != "tiny\n" || p.hasDiff() {
 		t.Fatal("large other side blocked small source")
 	}

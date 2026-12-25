@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/refname"
 )
 
 // UICopyTarget describes a finite, already loaded value, never copied text.
@@ -64,7 +65,7 @@ func (a *App) copyHeaderValues(p *page) []copyValue {
 	if len(view.Visible) > 0 {
 		headers = nil
 		for _, h := range view.Visible {
-			headers = append(headers, p.diffHeaders.header(h))
+			headers = append(headers, p.diffHeaders.Header(h))
 		}
 	}
 	for _, header := range headers {
@@ -90,7 +91,7 @@ func (a *App) copyMetadata(s *session, p *page, kind, target string) (string, er
 				if kind == "ref-full" {
 					return ref.Name, nil
 				}
-				return refLabel(ref.Name), nil
+				return refname.Label(ref.Name), nil
 			}
 		}
 	case "worktree-path":

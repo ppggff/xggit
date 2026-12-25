@@ -29,7 +29,7 @@ func rememberDetail(p *page) {
 
 		files:       p.files,
 		filesHidden: p.filesHidden, detailsHidden: p.detailsHidden, fileOptions: p.fileOptions,
-		treeCollapsed: p.treeCollapsed, openDirs: p.openDirs.clone(),
+		treeCollapsed: p.treeCollapsed, openDirs: p.openDirs.Clone(),
 		directory: p.directory, fileListPartial: p.fileListPartial,
 		roots: p.roots, children: p.children, fileMap: p.fileMap, treeLabels: p.treeLabels, pathHints: p.pathHints,
 		treeProjection: p.treeProjection, fileStatsProjection: p.fileStatsProjection, fileStatisticsError: p.fileStatisticsError,

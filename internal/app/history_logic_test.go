@@ -9,9 +9,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+	"xggit/internal/searchterm"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestHistoryLogicPrecedenceAndLegacy(t *testing.T) {
@@ -23,9 +25,9 @@ func TestHistoryLogicPrecedenceAndLegacy(t *testing.T) {
 			t.Fatalf("%q got %d want %d", expr, len(p.commits), want)
 		}
 		ts := p.query.Terms()
-		copy := formatExpression(ts)
-		back, err := parseHistoryExpression(copy, nil)
-		if err != nil || !expressionDraft("commit", copy, false) || !reflect.DeepEqual(ts, back) {
+		copy := searchterm.Format(ts)
+		back, err := searchterm.Parse(copy, nil)
+		if err != nil || !searchterm.IsExpression("commit", copy, false) || !reflect.DeepEqual(ts, back) {
 			t.Fatal(copy, err, ts, back)
 		}
 	}
@@ -48,7 +50,7 @@ func TestHistoryLogicPrecedenceAndLegacy(t *testing.T) {
 		t.Fatal("legacy OR priority changed", index, err)
 	}
 	for _, invalid := range []string{"()", "OR a", "a AND", "a AND OR b", "(a", "a)", "(a OR )", "a NOT", "/author", "/message \"x"} {
-		if _, err := parseHistoryExpression(invalid, nil); err == nil {
+		if _, err := searchterm.Parse(invalid, nil); err == nil {
 			t.Errorf("accepted %q", invalid)
 		}
 	}
@@ -81,10 +83,10 @@ func TestHistoryLogicGroupControls(t *testing.T) {
 	selectRange("提交信息：First", "提交信息：Second")
 	selectRange("提交信息：First", "作者：Fixture")
 	terms := p.query.Terms()
-	if len(termGroups(terms)) != 2 || terms[0].Open != "((" {
+	if len(searchterm.Groups(terms)) != 2 || terms[0].Open != "((" {
 		t.Fatal(terms)
 	}
-	if _, err := changeGroup(terms, "group", "1:2"); err == nil {
+	if _, err := searchterm.Change(terms, "group", "1:2", "", gitread.HistoryTerm{}); err == nil {
 		t.Fatal("crossing group accepted")
 	}
 	for _, dark := range []bool{false, true} {
@@ -131,11 +133,11 @@ func TestHistoryLogicGroupControls(t *testing.T) {
 	}
 	tt.Frame()
 	copyRun(t, a, cmdexec.Args{Kind: "condition", Target: "expression"})
-	if tt.Clipboard() != formatExpression(p.query.Terms()) {
+	if tt.Clipboard() != searchterm.Format(p.query.Terms()) {
 		t.Fatal(tt.Clipboard())
 	}
 	readRun(t, a, wait, "history.search", cmdexec.Args{Mode: "ungroup", Target: "0:2:0"})
-	if len(termGroups(p.query.Terms())) != 1 {
+	if len(searchterm.Groups(p.query.Terms())) != 1 {
 		t.Fatal(p.query)
 	}
 	readRun(t, a, wait, "history.search", cmdexec.Args{Mode: "remove-group", Target: "0:1:0"})
@@ -186,16 +188,16 @@ func TestHistoryLogicDraftAndLocate(t *testing.T) {
 	}
 	readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "locate", Query: cmdexec.Text("First")})
 	readRun(t, a, wait, "history.find", cmdexec.Args{Query: cmdexec.Text("/( ")})
-	if got := findTerms(p.historyFind); len(got) != 1 || got[0].Text != "First" {
+	if got := searchterm.Of(p.historyFind); len(got) != 1 || got[0].Text != "First" {
 		t.Fatal("lost complete match", got)
 	}
 	readRun(t, a, wait, "history.find", cmdexec.Args{Query: cmdexec.Text("/( First /or Second /)")})
 	readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "pin"})
-	if got := findTerms(p.historyFind); len(got) != 2 || got[0].Open != "(" {
+	if got := searchterm.Of(p.historyFind); len(got) != 2 || got[0].Open != "(" {
 		t.Fatal(got)
 	}
 	readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "negate-group", Target: "0:1:0"})
-	if !strings.HasPrefix(formatExpression(findTerms(p.historyFind)), "NOT (") {
+	if !strings.HasPrefix(searchterm.Format(searchterm.Of(p.historyFind)), "NOT (") {
 		t.Fatal(p.historyFind)
 	}
 }

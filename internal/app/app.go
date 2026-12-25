@@ -49,6 +49,7 @@ import (
 	"xggit/internal/feature/versions"
 	"xggit/internal/filebodyui"
 	"xggit/internal/filebodyview"
+	"xggit/internal/filecontent"
 	"xggit/internal/filelist"
 	"xggit/internal/filereading"
 	"xggit/internal/filetreeui"
@@ -66,6 +67,7 @@ import (
 	"xggit/internal/preferences"
 	"xggit/internal/previewexec"
 	"xggit/internal/previewrender"
+	"xggit/internal/rowset"
 	"xggit/internal/searchread"
 	"xggit/internal/searchui"
 	"xggit/internal/searchview"
@@ -145,7 +147,7 @@ type App struct {
 	versions                                         versions.Engine
 	exportSave                                       func(mygo.SaveDialogOptions) (string, error)   // Optional isolated save-panel seam.
 	themeOpen                                        func(mygo.OpenDialogOptions) ([]string, error) // Optional isolated open-panel seam.
-	fileCache                                        filePayloadCache
+	fileCache                                        filecontent.Cache
 	bindingFactory                                   *gitread.BindingFactory
 	taskBinding                                      *gitread.Binding
 	taskSourceID                                     string
@@ -234,7 +236,7 @@ type session struct {
 	refs, stashes           []gitread.Ref
 	worktrees               []gitread.Worktree
 	pages                   workspacenav.Tabs[*page]
-	navigationReferences    navigationReferences
+	references              sessionReferences
 	workPages               map[string]*page
 	temporary               string
 }
@@ -308,13 +310,13 @@ type page struct {
 	historySource                            pageSource[historyui.ReadingSource]
 	primaryReady                             bool // Actual primary history data, including a valid empty result; runtime only.
 	filesViewVersion                         uint64
-	openDirs                                 directoryExpansion
+	openDirs                                 rowset.Set[string]
 	treeProjection                           uint64
 	fileStatsProjection                      uint64
 	commandInstance                          uint64
 	recordReadingVisit                       bool // explicit file/history/blame entry, runtime only
 	failedQuery, retryHistory                *QueryFailure
-	diffHeaders                              *diffHeaderMetadata
+	diffHeaders                              *filecontent.DiffHeaders
 	imageX, imageY                           float32
 	infoX, infoY                             float32
 	infoReadingVersion                       uint64
@@ -384,7 +386,7 @@ type page struct {
 	searchReading                  searchReading
 	matches                        []gitread.Match
 	matchRow                       int
-	matchSelected                  resultSelected
+	matchSelected                  rowset.Set[int]
 	searchSubset                   []searchread.Target
 	searchAdvance                  bool
 	recordSearch                   bool
@@ -616,7 +618,7 @@ func (a *App) runTask(execution *cmdexec.Execution, parentTask *cmdexec.Task, j 
 	if j.Binding != nil {
 		ctx = gitread.WithBinding(ctx, j.Binding)
 	}
-	ctx = context.WithValue(ctx, payloadSourceKey{}, j.SourceID)
+	ctx = filecontent.WithSource(ctx, j.SourceID)
 	j.Cancel = cancel
 	if execution != nil && execution.Result.ActionID != "" {
 		ctx = diagnostic.WithAction(ctx, execution.Result.ActionID)
@@ -886,7 +888,7 @@ func Run(paths []string) error {
 			a.restarts.Shutdown()
 			a.reconcileAutomation()
 			a.cancelUICommands()
-			a.fileCache.close()
+			a.fileCache.Close()
 			a.openJob.Stop()
 			a.chooseJob.Stop()
 			a.exports.Slot().Stop()
@@ -1251,7 +1253,7 @@ func (a *App) switchWorktree(s *session, path string, activation ...bool) {
 	var selection uint64
 	match := 0
 	if focus != nil {
-		selection, match = focus.selected.revision, focus.matchRow
+		selection, match = focus.selected.Revision(), focus.matchRow
 	}
 	if path == s.repo.Path {
 		s.workJob.Stop()
@@ -1268,7 +1270,7 @@ func (a *App) switchWorktree(s *session, path string, activation ...bool) {
 			return nil, fmt.Errorf("工作树已不属于原仓库")
 		}
 		return func() {
-			activate = activate && lifetime == a.navigationFocus() && foreground == s && a.current() == foreground && s.current() == focus && (focus == nil || focus.selected.revision == selection && focus.matchRow == match)
+			activate = activate && lifetime == a.navigationFocus() && foreground == s && a.current() == foreground && s.current() == focus && (focus == nil || focus.selected.Revision() == selection && focus.matchRow == match)
 			if !activate && s.current() == s.pages.At(0) && (foreground == s || a.current() == s) {
 				// Replacing a selected first slot is itself a focus change.
 				s.workJob.Result, s.workJob.Completed = "canceled", false

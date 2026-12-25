@@ -8,6 +8,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/gitread"
+	"xggit/internal/historyread"
 )
 
 // The message is an application snapshot, independent of the active page.
@@ -34,7 +35,7 @@ func (a *App) resolveMessageOpen(args cmdexec.Args) (*auxiliaryIntent, error) {
 	if !s.pages.Contains(p) {
 		return nil, fmt.Errorf("页面目标已变化，请重新选择")
 	}
-	if s.unavailable != nil || p.restorePending() || !fixedFileRevision(args.Target) {
+	if s.unavailable != nil || p.restorePending() || !historyread.FixedRevision(args.Target) {
 		return nil, fmt.Errorf("提交尚未读取或已不在该页面")
 	}
 	co := historyRowForMetadata(p, args.Target)

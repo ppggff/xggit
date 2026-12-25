@@ -25,12 +25,12 @@ func TestDiagramClipboardNestedRenderIndicesAndCommandButton(t *testing.T) {
 			p.currentPath = "README.md"
 			p.raw = []byte(source)
 			p.sourceRev = p.commit.OID
-			p.toc = newMarkdownTOC(source)
+			p.toc = parsedMarkdownTOC(source)
 			p.preview = 2
-			if len(p.toc.diagrams) != 1 {
-				t.Fatal("nested Mermaid absent", p.toc.diagrams)
+			if len(p.toc.Diagrams) != 1 {
+				t.Fatal("nested Mermaid absent", p.toc.Diagrams)
 			}
-			block := p.toc.diagrams[0]
+			block := p.toc.Diagrams[0]
 			want := "graph LR\n A --> B\n"
 			// Nested blocks may retain parser-specific indentation. The domain
 			// clipboard read determines the actual finite block, not a UI label.
@@ -106,7 +106,7 @@ func TestDiagramClipboardNestedRenderIndicesAndCommandButton(t *testing.T) {
 }
 func TestDiagramSummaryBoundAndTransientOwnerNotSaved(t *testing.T) {
 	source := strings.Repeat("```mermaid\ngraph LR\n A --> B\n```\n\n", 140)
-	toc := newMarkdownTOC(source)
+	toc := parsedMarkdownTOC(source)
 	p := &page{toc: toc}
 	state := markdownUIState(p)
 	if state.DiagramCount != 140 || state.DiagramsOmitted != 12 || len(state.Diagrams) != 128 {

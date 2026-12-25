@@ -13,6 +13,7 @@ import (
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 	"xggit/internal/historyview"
+	"xggit/internal/searchterm"
 	"xggit/internal/workspacesnapshot"
 
 	"github.com/egoist/mygo/ui"
@@ -91,7 +92,7 @@ func (p *page) findInHistoryList(list historyListProjection, find workspacesnaps
 			// any previous valid expression behind an unfinished draft.
 			return historyFindCache{key: list.key, query: key, matches: matches}
 		}
-		if expressionDraft(find.Kind, find.Query, find.Regexp) || find.Pinned != "" || find.Regexp || find.Kind != "" && find.Kind != "commit" {
+		if searchterm.IsExpression(find.Kind, find.Query, find.Regexp) || find.Pinned != "" || find.Regexp || find.Kind != "" && find.Kind != "commit" {
 			return historyFindCache{query: key}
 		}
 	}
@@ -234,7 +235,7 @@ func (p *page) historyFindPlan(args cmdexec.Args, focus navigationFocus) (before
 	}
 	switch {
 	case !local && args.Scope == "effective":
-		terms, e := resolveFindTerms(old)
+		terms, e := searchterm.Resolve(old)
 		if e != nil {
 			err = &feature.Rejection{Code: "invalid_arguments", Message: "请先补全定位表达式"}
 			return
@@ -249,7 +250,7 @@ func (p *page) historyFindPlan(args cmdexec.Args, focus navigationFocus) (before
 		if args.Query != nil {
 			next.Query = *args.Query
 			// A literal supplied by automation can look like an expression to the editor.
-			if expressionDraft("", next.Query, false) {
+			if searchterm.IsExpression("", next.Query, false) {
 				next.Pinned = gitread.EncodeTerms([]gitread.HistoryTerm{{Kind: "提交", Text: next.Query}})
 				next.Query = ""
 			}
@@ -263,20 +264,20 @@ func (p *page) historyFindPlan(args cmdexec.Args, focus navigationFocus) (before
 			return
 		}
 		if args.Mode == "edit" {
-			i, e := termIndex(args.Target, len(terms))
+			i, e := searchterm.Index(args.Target, len(terms))
 			if e != nil {
 				err = e
 				return
 			}
 			term := terms[i]
-			next.Query, next.Kind, next.Regexp, next.Editing = term.Text, commandSearchKindID(term.Kind), term.Regexp, args.Target
+			next.Query, next.Kind, next.Regexp, next.Editing = term.Text, searchterm.KindID(term.Kind), term.Regexp, args.Target
 		} else {
 			originalCount := len(terms)
 			mode, target := args.Mode, args.Target
 			if mode == "pin" && old.Editing != "" {
 				mode, target = "replace", old.Editing
 			}
-			kind := commandSearchKind(old.Kind)
+			kind := searchterm.Kind(old.Kind)
 			if kind == "" {
 				kind = "提交"
 			}
@@ -286,11 +287,11 @@ func (p *page) historyFindPlan(args cmdexec.Args, focus navigationFocus) (before
 					text = *args.Query
 				}
 				next.Enabled = true
-				terms, err = parseHistoryExpression(text, nil)
-			} else if mode == "pin" && expressionDraft(old.Kind, old.Query, old.Regexp) {
-				terms, err = parseHistoryExpression(old.Query, terms)
+				terms, err = searchterm.Parse(text, nil)
+			} else if mode == "pin" && searchterm.IsExpression(old.Kind, old.Query, old.Regexp) {
+				terms, err = searchterm.Parse(old.Query, terms)
 			} else {
-				terms, err = changeTerms(terms, mode, target, args.Join, gitread.HistoryTerm{Kind: kind, Text: old.Query, Regexp: old.Regexp})
+				terms, err = searchterm.Change(terms, mode, target, args.Join, gitread.HistoryTerm{Kind: kind, Text: old.Query, Regexp: old.Regexp})
 			}
 			if err != nil {
 				return
@@ -299,7 +300,7 @@ func (p *page) historyFindPlan(args cmdexec.Args, focus navigationFocus) (before
 			if args.Mode == "pin" || args.Mode == "expression" {
 				next.Query, next.Kind, next.Regexp, next.Editing = "", "", false, ""
 			} else if len(terms) < originalCount {
-				remapFindEdit(&next, target, originalCount-len(terms))
+				searchterm.MoveEditing(&next, target, originalCount-len(terms))
 			}
 		}
 		next.Current = ""

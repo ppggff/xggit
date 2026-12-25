@@ -217,7 +217,8 @@ func TestCatalogSourcePublicLateValidationCannotReplaceOrCancelNewTargets(t *tes
 					t.Fatal(x.Status, x.Error)
 				}
 			case "selection":
-				p.selected.revision++
+				p.selected.Add("another")
+				p.selected.Remove("another")
 			case "page-replacement":
 				replacement := newPage(p.repo, "same ID replacement", "history")
 				replacement.id = p.id
@@ -363,7 +364,8 @@ func TestCatalogSourcePublicInstalledReadingFailureAndCancellationKeepInstalledP
 					t.Fatal(x.Status, x.Error)
 				}
 			case "late-selection":
-				p.selected.revision++
+				p.selected.Add("another")
+				p.selected.Remove("another")
 			}
 			r, _ = a.UICommandResult(r.RequestID)
 			r = waitReadLifecycle(t, a, q, r)

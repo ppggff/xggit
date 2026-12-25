@@ -4,11 +4,12 @@ import (
 	"context"
 
 	"xggit/internal/gitread"
+	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
 )
 
 func fixedCommitPair(repo *gitread.Repo, c gitread.Comparison) bool {
-	return repo != nil && c.Scope == "" && fixedFileRevision(c.Old) && fixedFileRevision(c.New) && c.Old != repo.EmptyTree && c.New != repo.EmptyTree
+	return repo != nil && c.Scope == "" && historyread.FixedRevision(c.Old) && historyread.FixedRevision(c.New) && c.Old != repo.EmptyTree && c.New != repo.EmptyTree
 }
 
 // Direct opens and recent reconstruction skip the ordinary detail loader.

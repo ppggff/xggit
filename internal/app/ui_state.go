@@ -24,6 +24,7 @@ import (
 	"xggit/internal/feature/theme"
 	"xggit/internal/feature/updates"
 	"xggit/internal/feature/versions"
+	"xggit/internal/filecontent"
 	"xggit/internal/pagekind"
 	"xggit/internal/preferences"
 	"xggit/internal/titlebar"
@@ -67,8 +68,8 @@ type UIPageState struct {
 	FileHistoryStart       string                   `json:"fileHistoryStart,omitempty"`
 	BlameRevision          string                   `json:"blameRevision,omitempty"`
 	CopyTargets            []UICopyTarget           `json:"copyTargets"`
-	FilesColumns           *UIHistoryColumns        `json:"filesColumns,omitempty"`
-	HistoryColumns         *UIHistoryColumns        `json:"historyColumns,omitempty"`
+	FilesColumns           *feature.ColumnsState    `json:"filesColumns,omitempty"`
+	HistoryColumns         *feature.ColumnsState    `json:"historyColumns,omitempty"`
 	PreviewResourceRead    string                   `json:"previewResourceRead,omitempty"`
 	PreviewResourceError   string                   `json:"previewResourceError,omitempty"`
 	PrimaryReady           bool                     `json:"primaryReady"`
@@ -101,8 +102,8 @@ type UIPageState struct {
 	AppliedCodeQuery       *UIAppliedCodeQuery      `json:"appliedCodeQuery,omitempty"`
 	FailedQuery            *UIQueryFailure          `json:"failedQuery,omitempty"`
 	Content                *UIContentState          `json:"content,omitempty"`
-	SearchColumns          *UIHistoryColumns        `json:"searchColumns,omitempty"`
-	BlameColumns           *UIHistoryColumns        `json:"blameColumns,omitempty"`
+	SearchColumns          *feature.ColumnsState    `json:"searchColumns,omitempty"`
+	BlameColumns           *feature.ColumnsState    `json:"blameColumns,omitempty"`
 	BlameNavigation        *UIBlameNavigation       `json:"blameNavigation,omitempty"`
 	ResultNavigation       *UIResultNavigation      `json:"resultNavigation,omitempty"`
 	AvailableFileViews     []string                 `json:"availableFileViews"`
@@ -343,7 +344,7 @@ type UIStateSnapshot struct {
 	Diagnostics          logs.Summary                `json:"diagnostics"`
 	Updates              updates.Summary             `json:"updates"`
 	About                about.Summary               `json:"about"`
-	FilePayloadCache     UIFilePayloadCache          `json:"filePayloadCache"`
+	FilePayloadCache     filecontent.Usage           `json:"filePayloadCache"`
 	Catalog              UICatalogState              `json:"catalog"`
 	CommandOutput        UICommandOutputState        `json:"commandOutput"`
 	Focus                keyboard.Summary            `json:"focus"`
@@ -455,7 +456,7 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 		readerContent = a.contentUIState(readerPage)
 	}
 	v.Readers = a.readerStates(readerPage, readerContent)
-	v.FilePayloadCache = a.fileCache.snapshot()
+	v.FilePayloadCache = a.fileCache.Usage()
 	v.SettingsForm = a.settings.Report(a.settingsHost())
 	v.ManagementSection = a.managementDestination()
 	if v.ManagementSection == "drafts" {
@@ -560,7 +561,7 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 		// All pages of this repository see the same reference and worktree
 		// snapshot during this observation. Revalidate on the next query.
 		var sidebarRows sidebarRowsProjection
-		var sidebarRefs *navigationReferences
+		var sidebarRefs *sessionReferences
 		if p := s.current(); p != nil {
 			sidebarRefs = s.referenceLookup()
 			sidebarRows = a.cachedSidebarRows(s, sidebarRefs)

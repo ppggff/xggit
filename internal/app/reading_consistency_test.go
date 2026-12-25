@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -9,11 +10,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/address"
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
+	"xggit/internal/rowset"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestConsistencyLocateRestoresInstalledHistoryRange(t *testing.T) {
@@ -615,9 +618,14 @@ func TestConsistencyHistorySelectionSnapshot(t *testing.T) {
 		t.Fatal("selection changed an earlier snapshot")
 	}
 	copy := *p
-	copy.selected = historySelected{}
-	copy.selected.Add(old)
-	copy.selected.revision = p.selected.revision
+	copy.selected = rowset.Set[string]{}
+	for i := range p.selected.Revision() - 1 {
+		copy.selected.Replace([]string{fmt.Sprint(i)})
+	}
+	copy.selected.Replace([]string{old})
+	if copy.selected.Revision() != p.selected.Revision() {
+		t.Fatal("the copy needs the same revision")
+	}
 	if got := copy.displayedHistory(); !got.isSelected(old) || got.isSelected(next) {
 		t.Fatal("copied page reused a different owner's snapshot")
 	}

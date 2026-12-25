@@ -10,6 +10,7 @@ import (
 	"xggit/internal/feature/search"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
+	"xggit/internal/refname"
 )
 
 type searchRecordPanel struct {
@@ -41,7 +42,7 @@ func makeSearchRecord(s *session, p *page, q gitread.Query, code bool) search.Re
 			name := gitread.Short(id)
 			for _, ref := range s.refs {
 				if ref.OID == id {
-					name = refLabel(ref.Name) + " @ " + gitread.Short(id)
+					name = refname.Label(ref.Name) + " @ " + gitread.Short(id)
 					break
 				}
 			}

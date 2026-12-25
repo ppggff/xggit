@@ -113,14 +113,14 @@ var executionAnchors = map[string]bool{
 	"*App.cliHistoryCommand": true, "cliHistorySearch": true, "*App.cliSearchResponse": true, "historySearchState": true, "*App.historySearchBar": true,
 	"validateHistoryTermEdit": true, "filterTermChange": true, "editEffectiveTerms": true, "applyTermEdit": true,
 	"fieldsForTermEdit": true, "*App.readingPresentationFormField": true, "replacementTerm": true,
-	"changeTerms": true, "changeGroup": true, "appendHistoryTerms": true, "historyFindDraftTerms": true, "remapFindEdit": true,
+	"changeGroup":         true,
 	"*page.historyLocate": true, "*page.completeLocate": true, "historyLocateState.checkAction": true, "historyLocateState.canStep": true, "*page.canStepHistoryFind": true,
 	"*page.historyLocateAction": true, "*page.planLocateMove": true, "*page.applyLocateMove": true, "*page.clearFindReveal": true, "*page.revealFindHit": true,
 	"*page.ownsLocateScan": true, "*page.invalidateLocateIndex": true, "*page.ensureLocateScan": true, "*page.dropLocateMove": true, "*App.readFindPreview": true, "*App.readFindTarget": true,
-	"resolveFindTerms": true, "*page.findInHistoryList": true, "historyFindCache.position": true, "*historyLocateResult.position": true, "listFindOffset": true,
+	"*page.findInHistoryList": true, "historyFindCache.position": true, "*historyLocateResult.position": true, "listFindOffset": true,
 	"startExternalMonitor": true, "maintainExternalReads": true, "installExternalObservation": true, "externalCommandPending": true, "readExternalPage": true, "externalPageKey": true, "externalWorkingPage": true, "externalHistoryBoundary": true, "repositoryFreshness": true, "repositoryLabels": true,
 	"stageUndo": true, "installedFilterState": true, "prepareClosedPageUndo": true,
-	"trackingUpstreams": true, "visibleCommitBadges": true, "commitRowBadges": true, "visitCommitBadges": true, "sortCommitBadges": true,
+	"trackingUpstreams": true, "visibleCommitBadges": true, "commitRowBadges": true,
 	"beginWorkspaceFrame": true, "formDefinition": true, "commandFormDisabled": true, "commandValuesFor": true, "revealGraphLane": true, "sidebarEffectiveCursor": true, "pageSidebarState": true, "sidebarRowKey": true, "sidebarCursorIndex": true, "sidebarKeyMatches": true,
 	"applyWorkspace": true, "applyPageInputs": true, "applyRestoredPageInputs": true, "awaitRestore": true, "awaitBlame": true, "showBlame": true, "restoreResultSelection": true,
 	"startSequencePlan": true, "resolveMessageOpen": true,
@@ -203,7 +203,7 @@ var executionAnchors = map[string]bool{
 	"versionsView": true, "versionsFrame": true, "consumeVersions": true, "releaseVersions": true, "restoreVersions": true, "versionsHost": true,
 	"resolveFixedFileNavigation": true, "resolveVersionFileActivation": true, "fixedFileFence": true, "fixedFileReadGuard": true, "applyFixedFileNavigation": true, "publishFixedFileNavigation": true,
 	"retireFileChoices": true, "coordinateFixedFileRestore": true,
-	"readLifecycleGuard": true, "applyReadLifecycle": true, "fixedFileRevision": true, "validateReadingPath": true, "consumeNavigationReceipt": true, "navigationRebuildOnly": true,
+	"readLifecycleGuard": true, "applyReadLifecycle": true, "validateReadingPath": true, "consumeNavigationReceipt": true, "navigationRebuildOnly": true,
 	"openRecentPage": true,
 	"behaviorOf":     true, "historyBehavior": true, "historyReady": true, "historySettled": true, "detailSettled": true, "searchReady": true, "primaryCompleted": true, "blameShown": true, "tagShown": true, "hasTag": true, "todoSettled": true, "refreshHistoryPage": true, "refreshTagPage": true, "refreshBlamePage": true, "refreshArtifactPage": true, "refreshSearchPage": true, "refreshDetailPage": true, "refreshTodoPage": true,
 	"primaryPageReady": true, "beginCachedFixedFileRestore": true, "retireFixedFileSource": true,
@@ -461,7 +461,7 @@ func Scan(root string) (Report, error) {
 		return r, err
 	}
 	paths = append(paths, themePaths...)
-	for _, domain := range []string{"operation", "sidebarstate", "titlebar", "connectionform", "fuzzymatch", "repopath", "pathlabel", "historyread", "repocatalog", "sourceaccess", "logconsole", "filelist", "readwait", "blamestate", "readtarget", "preferences", "bookmark", "avatar"} {
+	for _, domain := range []string{"operation", "sidebarstate", "titlebar", "connectionform", "fuzzymatch", "repopath", "pathlabel", "historyread", "repocatalog", "sourceaccess", "logconsole", "filelist", "readwait", "blamestate", "readtarget", "preferences", "bookmark", "avatar", "rowset", "tablecolumns", "refname", "searchterm", "filecontent"} {
 		more, err := filepath.Glob(filepath.Join(root, "internal", domain, "*.go"))
 		if err != nil {
 			return r, err

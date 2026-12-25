@@ -9,6 +9,7 @@ import (
 	"xggit/internal/pathlabel"
 	"xggit/internal/preferences"
 	"xggit/internal/searchview"
+	"xggit/internal/tablecolumns"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -219,11 +220,8 @@ func (a *App) projectSearch(c *ui.Context, s *session, p *page) searchFrame {
 	if displayed.id != "" {
 		reading.ContextX, reading.ContextY = displayed.x, displayed.y
 	}
-	columns := historyColumnValues(a.tabLayouts[p.kind].Primary)
-	reading.Order = columns.Order
-	for _, w := range columns.Widths {
-		reading.Widths = append(reading.Widths, searchview.ColumnWidth{ID: w.ID, Width: w.Width})
-	}
+	columns := tablecolumns.Of(tablecolumns.Columns(a.tabLayouts[p.kind].Primary))
+	reading.Order, reading.Widths = columns.Order, columns.Widths
 	labels := []searchview.Label{}
 	for _, label := range []struct{ key, text string }{{"↑↓ 选择 · ↵ 执行搜索", "↑↓ 选择 · ↵ 执行搜索"}, {"确认清除本仓库全部未收藏记录", "确认清除本仓库全部未收藏记录"}, {"没有匹配的记录", "没有匹配的记录"}, {"edit-search", "修改搜索词"}, {"open-records", "搜索记录"}, {"empty-help", "检查拼写或正则选项，也可以换个版本。"}, {"revision", "代码内容 @ "}, {"context", "搜索上下文"}, {"file", "文件"}, {"line", "行"}, {"text", "内容"}, {"results", "代码搜索结果"}, {"counts", "%d 个文件 · %d 行匹配"}, {"records", "搜索记录与收藏"}, {"no-records", "没有搜索记录"}, {"clear-record-filter", "清除搜索记录过滤"}, {"actions", "结果操作"}} {
 		labels = append(labels, searchview.Label{Key: label.key, Text: text(label.text)})

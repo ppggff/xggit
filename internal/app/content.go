@@ -1,13 +1,10 @@
 package app
 
 import (
-	"bytes"
 	"strings"
-	"unicode/utf8"
 	"xggit/internal/detailread"
 	"xggit/internal/gitread"
-
-	"github.com/egoist/mygo/ui/editor"
+	"xggit/internal/historyread"
 )
 
 func fileSource(r *gitread.Repo, c gitread.Comparison, f gitread.File, scope string, side int) (string, string) {
@@ -17,7 +14,7 @@ func fileSource(r *gitread.Repo, c gitread.Comparison, f gitread.File, scope str
 // A deleted file still has history at the deleting commit. Blame reads
 // an existing blob and can fall back to the old side of the same change.
 func historyFileSource(r *gitread.Repo, c gitread.Comparison, f gitread.File, scope string, side int) (string, string) {
-	if side == 0 && scope == "" && fixedFileRevision(c.New) && strings.HasPrefix(f.Status, "D") {
+	if side == 0 && scope == "" && historyread.FixedRevision(c.New) && strings.HasPrefix(f.Status, "D") {
 		return c.New, f.Path
 	}
 	return fileSource(r, c, f, scope, side)
@@ -31,45 +28,10 @@ func fileNavigationSide(p *page) int {
 }
 
 func fileNavigationTarget(r *gitread.Repo, revision, path string) bool {
-	return fixedFileRevision(revision) && revision != r.EmptyTree && path != ""
+	return historyread.FixedRevision(revision) && revision != r.EmptyTree && path != ""
 }
 
-func readableText(b []byte) bool { return utf8.Valid(b) && !bytes.ContainsRune(b, 0) }
-
-// Counts belong to the loaded file/comparison, never to the whole repository.
-type fileChangeStats = gitread.LineStats
-
-func statsForPatch(p editor.FilePatch) *fileChangeStats {
-	stats := &fileChangeStats{Binary: p.Binary}
-	if p.Binary {
-		return stats
-	}
-	for _, h := range p.Hunks {
-		for _, line := range h.Lines {
-			if len(line) > 0 {
-				switch line[0] {
-				case '+':
-					stats.Added++
-				case '-':
-					stats.Deleted++
-				}
-			}
-		}
-	}
-	return stats
-}
-func statsForUntracked(raw []byte) *fileChangeStats {
-	if !readableText(raw) {
-		return &fileChangeStats{Binary: true}
-	}
-	n := bytes.Count(raw, []byte{'\n'})
-	if len(raw) > 0 && raw[len(raw)-1] != '\n' {
-		n++
-	}
-	return &fileChangeStats{Added: n}
-}
-
-func setLoadedFileStats(p *page, stats *fileChangeStats) {
+func setLoadedFileStats(p *page, stats *gitread.LineStats) {
 	if stats == nil {
 		return
 	}

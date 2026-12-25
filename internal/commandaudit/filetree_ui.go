@@ -48,6 +48,9 @@ func fileTreeUISource(r *Report, rel string, file *ast.File) {
 		if view {
 			allowed = []string{"fmt", "slices", "strings", "github.com/egoist/mygo/ui", "xggit/internal/filetreeview", "xggit/internal/filetreecommand", "xggit/internal/viewui"}
 		}
+		if columnLayoutUse(rel, imp) {
+			continue
+		}
 		if imp.Name != nil || !slices.Contains(allowed, path) {
 			issue("UI imports authority")
 		}
@@ -87,6 +90,9 @@ func fileTreeUISource(r *Report, rel string, file *ast.File) {
 					return true
 				})
 			case *ast.TypeSpec:
+				if columnLayoutAlias(x, aliases) {
+					break
+				}
 				if x.Assign.IsValid() && !(view && x.Name.Name == "Action" && settingsType(x.Type, aliases) == "filetreecommand.Action") {
 					issue("UI aliases authority")
 				}

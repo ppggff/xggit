@@ -145,7 +145,7 @@ func TestTabBoundaryExplicitFile(t *testing.T) {
 				activateB()
 			}
 			bDocument, bReading := other.bodyDocumentVersion, captureReading(other)
-			a.fileCache.clear()
+			a.fileCache.Clear()
 			cut := tabTraceCut()
 			wantAdmission := "accepted"
 			if scene == "headless" {

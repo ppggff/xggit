@@ -14,6 +14,7 @@ import (
 	"xggit/internal/collaboration"
 	"xggit/internal/feature"
 	"xggit/internal/pagekind"
+	viewstate "xggit/internal/viewstate"
 	"xggit/internal/workingcommentread"
 	"xggit/internal/workspacesnapshot"
 )
@@ -266,7 +267,7 @@ func (a *App) resolveCollaboration(id string, r collaboration.Request) (*collabo
 			view.HistoryConfirm, view.HistoryConfirmRevision = "", 0
 		case "split":
 			n, err := strconv.ParseFloat(r.Body, 32)
-			if err != nil || !validHistoryCoordinate(n) || n < 80 || n > 4000 {
+			if err != nil || !viewstate.ValidCoordinate(n) || n < 80 || n > 4000 {
 				return nil, fmt.Errorf("无效分隔位置")
 			}
 			view.Split = float32(n)
@@ -306,11 +307,11 @@ func (a *App) resolveCollaboration(id string, r collaboration.Request) (*collabo
 				view.FindReveal = 0
 			}
 			y, err := strconv.ParseFloat(r.Body, 64)
-			if err != nil || !validHistoryCoordinate(y) || y < 0 || y > 1e8 {
+			if err != nil || !viewstate.ValidCoordinate(y) || y < 0 || y > 1e8 {
 				return nil, fmt.Errorf("无效滚动位置")
 			}
 			x, err := strconv.ParseFloat(r.Status, 32)
-			if err != nil || !validHistoryCoordinate(x) || x < 0 || x > 1e8 {
+			if err != nil || !viewstate.ValidCoordinate(x) || x < 0 || x > 1e8 {
 				return nil, fmt.Errorf("无效列表位置")
 			}
 			if reading := r.Reading; reading != nil {

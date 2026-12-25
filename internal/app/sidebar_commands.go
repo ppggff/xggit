@@ -60,7 +60,7 @@ type sidebarRowsProjection struct {
 
 // A workspace observation supplies the repository snapshot once for all its
 // pages. Independent callers pass nil and check the live refs on every query.
-func (a *App) cachedSidebarRows(s *session, refs *navigationReferences) sidebarRowsProjection {
+func (a *App) cachedSidebarRows(s *session, refs *sessionReferences) sidebarRowsProjection {
 	if s == nil || s.current() == nil {
 		return sidebarRowsProjection{}
 	}

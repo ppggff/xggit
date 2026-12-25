@@ -63,7 +63,7 @@ func (p *page) navigationQueryToken() string {
 // historyview.Reframe copy it before exposing any mutable data.
 func (c *pageObservationCache) selectedIDs(p *page) []string {
 	c.bindPage(p)
-	if c.selectionRevision != p.selected.revision || c.selectionCount != p.selected.Len() {
+	if c.selectionRevision != p.selected.Revision() || c.selectionCount != p.selected.Len() {
 		c.selected = nil
 		if p.selected.Len() != 0 {
 			c.selected = make([]string, 0, p.selected.Len())
@@ -72,7 +72,7 @@ func (c *pageObservationCache) selectedIDs(p *page) []string {
 			}
 			sort.Strings(c.selected)
 		}
-		c.selectionRevision, c.selectionCount = p.selected.revision, p.selected.Len()
+		c.selectionRevision, c.selectionCount = p.selected.Revision(), p.selected.Len()
 		c.selectionKey = ""
 	}
 	return c.selected

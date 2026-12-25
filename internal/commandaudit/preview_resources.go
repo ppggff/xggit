@@ -198,12 +198,12 @@ func previewResourceSource(r *Report, rel string, file *ast.File) {
 				}
 			}
 			protected := map[string][]string{
-				"installMarkdownRead":     {"internal/app/file_content.go:install"},
+				"installMarkdownRead":     {"internal/app/file_content.go:installFileContent"},
 				"installFileIdentity":     {"internal/app/detail_state.go:setFileIdentity", "internal/app/file_selection_execution.go:commitFileSelection", "internal/app/detail_read_result.go:installDetailResult"},
 				"startPreviewResources":   {"internal/app/app.go:completeTask", "internal/app/ui_command_execution.go:executeUICommand"},
 				"stopAllPreviewResources": {"internal/app/app.go:Run"},
 				"stopPreviewResources":    {"internal/app/markdown_preview.go:installMarkdownRead", "internal/app/detail_state.go:installFileIdentity", "internal/app/app.go:clearCommitDetailsState", "internal/app/page_slots.go:retirePage", "internal/app/pages.go:stop", "internal/app/reading_target.go:openPreparedReading"},
-				"previewImage":            {"internal/app/file_content.go:read"},
+				"previewImage":            {"internal/filecontent/reader.go:Read"},
 			}
 			parents := map[ast.Node]ast.Node{}
 			var stack []ast.Node

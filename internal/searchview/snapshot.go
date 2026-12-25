@@ -1,11 +1,12 @@
 // Package searchview contains detached immutable Search result projections.
 package searchview
 
-import "xggit/internal/stdwidgets"
-
 import (
-	"github.com/egoist/mygo/ui"
 	"slices"
+	"xggit/internal/stdwidgets"
+	"xggit/internal/tablecolumns"
+
+	"github.com/egoist/mygo/ui"
 )
 
 type TextRange struct{ Start, End int }
@@ -91,10 +92,7 @@ type Style struct {
 	InputBorder                ui.Color
 	InputDecorated             bool
 }
-type ColumnWidth struct {
-	ID    string
-	Width float32
-}
+type ColumnWidth = tablecolumns.Width
 type Reading struct {
 	Version                   uint64
 	LayoutVersion             uint64

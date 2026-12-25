@@ -15,6 +15,7 @@ import (
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+	"xggit/internal/searchterm"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -57,7 +58,7 @@ func TestHistoryExpressionCommands(t *testing.T) {
 	}
 	run("history.find", cmdexec.Args{Mode: "locate", Kind: "message", Query: cmdexec.Text("First")})
 	run("history.find", cmdexec.Args{Mode: "pin"})
-	if p.historyFind.Query != "" || len(findTerms(p.historyFind)) != 1 {
+	if p.historyFind.Query != "" || len(searchterm.Of(p.historyFind)) != 1 {
 		t.Fatal(p.historyFind)
 	}
 	restored := roundTripFindPage(t, capturePage(p))
@@ -362,9 +363,9 @@ func TestHistoryAppendKeepsDisjunctionAcrossNativeAndCLI(t *testing.T) {
 
 	readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "expression", Query: cmdexec.Text(expression)})
 	readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "locate", Kind: "message", Query: cmdexec.Text("Second")})
-	live := formatExpression(findTerms(p.historyFind))
+	live := searchterm.Format(searchterm.Of(p.historyFind))
 	readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "pin"})
-	if fixed := formatExpression(findTerms(p.historyFind)); fixed != live ||
+	if fixed := searchterm.Format(searchterm.Of(p.historyFind)); fixed != live ||
 		fixed != `(/message "First" OR /message "Second") AND /message "Second"` {
 		t.Fatalf("the live and pinned queries must agree: %q vs %q", live, fixed)
 	}

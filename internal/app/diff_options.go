@@ -7,11 +7,11 @@ import (
 	"strings"
 	"xggit/internal/diffreading"
 	"xggit/internal/filereading"
+	"xggit/internal/historyread"
 	"xggit/internal/preferences"
 	"xggit/internal/stdreader"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/editor"
 )
 
 func validDiffContext(value string) string {
@@ -69,7 +69,7 @@ type UIDiffSource struct {
 }
 
 func (p *page) diffSources() []UIDiffSource {
-	if p.repo == nil || p.Scope != "" || !fixedFileRevision(p.Comparison.Old) || !fixedFileRevision(p.Comparison.New) || p.currentPath == "" {
+	if p.repo == nil || p.Scope != "" || !historyread.FixedRevision(p.Comparison.Old) || !historyread.FixedRevision(p.Comparison.New) || p.currentPath == "" {
 		return nil
 	}
 	_, old := automationDiffSource(p, true)
@@ -122,43 +122,8 @@ func (a *App) diffUIState(p *page) *UIDiffState {
 	}
 	if p.diffHeaders != nil {
 		for _, h := range derived.Visible {
-			state.VisibleHunks = append(state.VisibleHunks, UIDiffHunk{h, p.diffHeaders.header(h), true})
+			state.VisibleHunks = append(state.VisibleHunks, UIDiffHunk{h, p.diffHeaders.Header(h), true})
 		}
 	}
 	return state
-}
-
-// Validate the independently read compact metadata against the full patch.
-// In particular, a worktree edit between Git calls must not mislabel content.
-func samePatchChanges(a, b editor.FilePatch) bool {
-	changes := func(p editor.FilePatch) []string {
-		var out []string
-		for _, h := range p.Hunks {
-			old, next := h.OldStart, h.NewStart
-			if h.OldLines == 0 {
-				old++
-			}
-			if h.NewLines == 0 {
-				next++
-			}
-			for _, line := range h.Lines {
-				if len(line) == 0 || line[0] == '\\' {
-					continue
-				}
-				switch line[0] {
-				case '-':
-					out = append(out, fmt.Sprintf("%d:%d:%s", old, next, line))
-					old++
-				case '+':
-					out = append(out, fmt.Sprintf("%d:%d:%s", old, next, line))
-					next++
-				default:
-					old++
-					next++
-				}
-			}
-		}
-		return out
-	}
-	return a.OldName == b.OldName && a.NewName == b.NewName && a.Binary == b.Binary && slices.Equal(changes(a), changes(b))
 }
