@@ -3,7 +3,6 @@ package favorites
 import (
 	"errors"
 	"fmt"
-	"reflect"
 	"slices"
 
 	"xggit/internal/bookmark"
@@ -118,15 +117,17 @@ func set(h Host, args Set) (plan, error) {
 	}
 	old := h.Favorites()
 	next, at := slices.Clone(old), bookmark.Index(old, b)
-	p := plan{kind: changed}
+	p := plan{}
 	switch {
 	case *args.Enabled && at < 0:
+		p.kind = changed
 		if b.Label == "" {
 			b.Label = h.Label(b.Target)
 		}
 		next = append(next, b)
 		p.change.Undo = &Undo{Bookmark: b, Index: len(old)}
 	case !*args.Enabled && at >= 0:
+		p.kind = changed
 		next = slices.Delete(next, at, at+1)
 		p.change.Undo = &Undo{Bookmark: old[at], Present: true, Index: at}
 	}
@@ -163,6 +164,7 @@ func move(h Host, args Move) (plan, error) {
 	for n, i := range shown.Visible {
 		next[i] = visible[n]
 	}
+	// Even an order that was kept already may not have been the one shown.
 	p.kind, p.change.Arranged = changed, true
 	p.describe(h, old, next, b, shown)
 	return p, nil
@@ -174,9 +176,6 @@ func (p *plan) describe(h Host, old, next []bookmark.Bookmark, b bookmark.Bookma
 	p.before = cmdkernel.Target{Owner: owner, Facts: cmdkernel.Facts{FavoriteFact.Of(Describe(old, b)), shown.Before}}
 	p.after = cmdkernel.Target{Owner: owner, Facts: cmdkernel.Facts{FavoriteFact.Of(Describe(next, b)), shown.After}}
 	p.change.List = next
-	if reflect.DeepEqual(old, next) {
-		p.kind = ""
-	}
 }
 
 func (v *change) Start(Host) (feature.Start, error) {

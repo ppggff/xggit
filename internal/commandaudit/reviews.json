@@ -20458,8 +20458,8 @@
     },
     "internal/feature/favorites/change.go:*plan.describe": {
       "kind": "execution",
-      "digest": "5a20ba7d76a8aab458b0f1a48247f359350eb7b1f676b9bb91bbb4ada5830961",
-      "reason": "Describes the change by the lists before and after it; equal lists make no change. It touches nothing of the host."
+      "digest": "0890b1cd2a077fd0cacb65b7ccbeaec563a02d6e49c451a455abb87301edb119",
+      "reason": "Describes the favorite and the sidebar before and after the change. It touches nothing of the host."
     },
     "internal/feature/favorites/change.go:Feature": {
       "kind": "execution",
@@ -20478,8 +20478,8 @@
     },
     "internal/feature/favorites/change.go:move": {
       "kind": "execution",
-      "digest": "9875d81dfe5193a095bc9498902c8b6e6f0e7b11e7b90d5133bb48f82ac54b45",
-      "reason": "Plans the move on copies, from the order that the sidebar shows. Favorites that are not shown keep their places, and a move at the end changes nothing."
+      "digest": "1b5eb4e5a364b513cb3d412c24aad7d2afac2d73cb3b6010f605166556d7b3e0",
+      "reason": "Plans the move on copies, from the order that the sidebar shows. Favorites that are not shown keep their places, and a move past either end changes nothing. Any other move is a change even when the kept order stays the same, because the sidebar then shows that order."
     },
     "internal/feature/favorites/change.go:prepareMove": {
       "kind": "execution",
@@ -20493,8 +20493,8 @@
     },
     "internal/feature/favorites/change.go:set": {
       "kind": "execution",
-      "digest": "f4486cb60f8f008a258c002192672e3756f6f3f5c29069ee93410d61de0af86e",
-      "reason": "Plans adding or removing one favorite on a copy, with the inverse that undo needs. Asking for what is already so changes nothing."
+      "digest": "0af476c7445d9b9cae9f4062e3b8fd0da98fcf7d1aa15447f5f5f0b14c6a31cf",
+      "reason": "Plans adding or removing one favorite on a copy, with the inverse that undo needs. Asking for what is already so changes nothing. It names a change itself, only when it adds or removes one."
     },
     "internal/feature/favorites/favorites.go:Asks": {
       "kind": "execution",

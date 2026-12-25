@@ -190,8 +190,9 @@ func TestMovingStartsFromTheOrderThatIsShown(t *testing.T) {
 		t.Fatal(targets(h.list))
 	}
 	h = &fakeHost{list: named("a", "b"), sorted: named("b", "a")}
-	if e := commands(h).Run(t, "favorite.move", `{"kind":"commit","target":"a","direction":"first"}`); len(h.saved) != 0 {
-		t.Fatal("published an order that was there already", featuretest.Effects(e))
+	featuretest.ExpectKinds(t, commands(h).Run(t, "favorite.move", `{"kind":"commit","target":"a","direction":"first"}`), "favorite.applied")
+	if targets(h.list) != "a b" || !h.saved[0].Arranged {
+		t.Fatal("kept showing another order", h.saved)
 	}
 }
 

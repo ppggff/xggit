@@ -398,6 +398,19 @@ func TestMovingAFavoriteEndsAnotherOrder(t *testing.T) {
 	}
 }
 
+// The sidebar shows the names in order, and the favorites were already kept in
+// the order that the move asks for.
+func TestMovingAFavoriteToItsKeptPlaceShowsThatOrder(t *testing.T) {
+	a, _, _ := readingFixture(t)
+	s := a.current()
+	a.prefs.Stars[s.repo.Identity()] = []bookmark.Bookmark{{Kind: "commit", Target: "1", Label: "b"}, {Kind: "commit", Target: "2", Label: "a"}}
+	preferenceRun(t, a, "sidebar.configure", cmdexec.Args{Group: "favorites", Sort: "name"})
+	preferenceRun(t, a, "favorite.move", cmdexec.Args{Kind: "commit", Target: "1", Direction: "first"})
+	if got := s.current().sidebar.Group(sidebar.Favorites).Order; got != sidebar.Custom {
+		t.Fatal(got)
+	}
+}
+
 func TestSidebarSettingsAreSavedAtOnce(t *testing.T) {
 	a, _, _ := readingFixture(t)
 	preferenceRun(t, a, "sidebar.configure", cmdexec.Args{Group: "tags", Sort: "recent"})
