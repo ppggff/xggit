@@ -232,10 +232,10 @@ func (a *App) navigationGroupSortMenu(plan *navigationMenuPlan, group string) []
 		for _, choice := range choices {
 			children = append(children, plan.item(a.tr(choice), "sidebar.configure", cmdexec.Args{Repository: a.repositoryCommandKey(s), Group: sidebar.GroupID(group), Sort: sidebar.OrderID(choice)}, false, current.Order == choice))
 		}
-		if group == "BRANCHES" || strings.HasPrefix(group, "REMOTE / ") {
+		if sidebar.HoldsFolders(group) {
 			children = append(children, navigationview.MenuItem{Separator: true}, plan.item(a.tr("文件夹优先"), "sidebar.configure", cmdexec.Args{Repository: a.repositoryCommandKey(s), Group: sidebar.GroupID(group), FoldersFirst: cmdexec.Bool(!current.FoldersFirst)}, false, current.FoldersFirst))
 		}
-		if sidebar.HoldsReferences(group) || group == "最近" {
+		if sidebar.RanksFavorites(group) {
 			children = append(children, navigationview.MenuItem{Separator: true}, plan.item(a.tr("收藏优先"), "sidebar.configure", cmdexec.Args{Repository: a.repositoryCommandKey(s), Group: sidebar.GroupID(group), StarredFirst: cmdexec.Bool(!current.StarredFirst)}, false, current.StarredFirst))
 		}
 	}

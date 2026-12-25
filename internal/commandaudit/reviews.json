@@ -5077,9 +5077,9 @@
       "reason": "复用本帧已经冻结的布局菜单。组内排序仍独立创建原sidebar.configure请求，布局操作沿同一原tree.expand请求。"
     },
     "internal/app/navigation_menus.go:*App.navigationGroupSortMenu": {
-      "digest": "18a873becb6cf51d8ab7dfbd363573d0342cc192aa78339bf74fd5319223ecc7",
+      "digest": "ef028e25d61c1f4f65080cdbb0680cbf59d8dada920b147f67b7f2c10628bee2",
       "kind": "execution",
-      "reason": "H13：原group候选和applied排序生成菜单，默认继承/收藏优先冻结，选择不回读后续状态。 F1 2026-11-14: Read per-page group sort checks; menu requests keep original captured frame target. 2026-12-24：分组排序的勾选改从状态值查询，菜单请求不变。 Asks the sidebar and bookmark packages for the orders, group IDs and positions. The menus still only carry the registered commands with fixed arguments."
+      "reason": "H13：原group候选和applied排序生成菜单，默认继承/收藏优先冻结，选择不回读后续状态。 F1 2026-11-14: Read per-page group sort checks; menu requests keep original captured frame target. 2026-12-24：分组排序的勾选改从状态值查询，菜单请求不变。 Asks the sidebar and bookmark packages for the orders, group IDs and positions. The menus still only carry the registered commands with fixed arguments. The two groupings are now asked of the sidebar feature, with the same answer; the menu still only lists commands."
     },
     "internal/app/navigation_menus.go:*App.navigationLayoutMenu": {
       "digest": "180acc1e7845d73dd03971d819cbcae5a9c379262d2bede79097238382b1bc78",
@@ -20468,8 +20468,8 @@
     },
     "internal/feature/favorites/change.go:admit": {
       "kind": "execution",
-      "digest": "5a4019600b945386bfe428d41b42575e0741b112891a798c47e1073dd7eaad79",
-      "reason": "Refuses a repository that is not ready or arguments that name nothing, before the command starts."
+      "digest": "7e4f6f6685d5eadac3f0867d49a57cbf9b973c1b58fdf9ed3f59ddc11aea6b5e",
+      "reason": "Refuses a repository that is not ready or arguments that name nothing, before the command starts. Takes the guard after the host has said that the repository is open, so a closed one is refused with its reason."
     },
     "internal/feature/favorites/change.go:known": {
       "kind": "execution",
@@ -20483,13 +20483,13 @@
     },
     "internal/feature/favorites/change.go:prepareMove": {
       "kind": "execution",
-      "digest": "c6570882f399f4ef4b797886b22e5c8b6d125bb531d547831d13cfd5d6bbedbb",
-      "reason": "Fixes the guard, the arguments and the name in the history. Nothing is changed until the command runs."
+      "digest": "9a46c29a1c15c9461f531fdb3131aa79b646a64ceb6b3e4ec0ea5f1ac876076a",
+      "reason": "Fixes the guard, the arguments and the name in the history. Nothing is changed until the command runs. Plans only; the guard is now taken where the change is admitted."
     },
     "internal/feature/favorites/change.go:prepareSet": {
       "kind": "execution",
-      "digest": "b459a6b2e2f476997a84133fac46b05801916d29e572aeea89d2c228d68e41bd",
-      "reason": "Fixes the guard, the arguments and the name in the history. Nothing is changed until the command runs."
+      "digest": "9f3849466df2f2640829f09216d4119bc35837a12ef0caa0ac2318cbdc8847aa",
+      "reason": "Fixes the guard, the arguments and the name in the history. Nothing is changed until the command runs. Plans only; the guard is now taken where the change is admitted."
     },
     "internal/feature/favorites/change.go:set": {
       "kind": "execution",
@@ -20664,12 +20664,12 @@
     "internal/feature/sidebar/preferences.go:NewReport": {
       "kind": "execution",
       "digest": "d1b92a21b9b6604f7e6ec27127f04e53c6b19466174727b9dd38481e1ee7b0c1",
-      "reason": "Describes a sidebar for receipts or ui.state without keeping it. Describes a sidebar for receipts or ui.state without keeping it."
+      "reason": "Describes a sidebar for receipts or ui.state without keeping it."
     },
     "internal/feature/sidebar/preferences.go:OrderID": {
       "kind": "execution",
       "digest": "b9ee7da6bb4eee50b3807c515d5b4777220cc89216c06029563345a79b32a4cb",
-      "reason": "Maps between what is saved, what the window shows and the IDs of commands. The saved texts are the same. Maps between what is saved, what the window shows and the IDs of commands. The saved texts are the same."
+      "reason": "Maps between what is saved, what the window shows and the IDs of commands. The saved texts are the same."
     },
     "internal/feature/sidebar/preferences.go:RanksFavorites": {
       "kind": "execution",
@@ -20694,7 +20694,7 @@
     "internal/feature/sidebar/preferences.go:State.ModeID": {
       "kind": "execution",
       "digest": "baf9eb361e545e8bb03f3f4875e340c00b7a0b00de1923e426c919a424ba2ff8",
-      "reason": "Reads the state; a group without an order of its own follows the page as before. Reads the state; a group without an order of its own follows the page as before."
+      "reason": "Reads the state; a group without an order of its own follows the page as before."
     },
     "internal/feature/sidebar/preferences.go:State.Scope": {
       "kind": "execution",

@@ -175,6 +175,11 @@ func sidebarSource(r *Report, rel string, file *ast.File) {
 					r.Violations = append(r.Violations, "sidebar query performs execution: "+key)
 				}
 			}
+			if made, ok := n.(*ast.CompositeLit); ok && query {
+				if id, ok := made.Type.(*ast.Ident); ok && slices.Contains([]string{"repositoryHost", "favoritesHost", "searchRecordsHost", "sidebarHost"}, id.Name) {
+					r.Violations = append(r.Violations, "sidebar query performs execution: "+key)
+				}
+			}
 			if call, ok := n.(*ast.CallExpr); ok {
 				if sel, ok := call.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "buildSidebarRows" {
 					owner := rel == "internal/app/sidebar_commands.go" && (name == "cachedSidebarRows" || name == "sidebarContainerRows")

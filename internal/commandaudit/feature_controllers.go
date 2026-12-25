@@ -297,6 +297,8 @@ var settingsWriters = []string{
 	"app/settings_pages.go:settingsStore.Save",
 	"app/theme_pages.go:themeSettings.Save",
 	"app/keyboard_pages.go:keyboardHost.Show",
+	"app/favorites_host.go:favoritesHost.Save",
+	"app/search_records_host.go:searchRecordsHost.Save",
 }
 
 // checkSettingsWriter refuses a writer that installs before the file is written
@@ -310,7 +312,7 @@ func checkSettingsWriter(r *Report, pkg *appsource.Package, owner string, fn *as
 		inside := slices.ContainsFunc(stack, func(n ast.Node) bool { _, ok := n.(*ast.FuncLit); return ok })
 		switch v := n.(type) {
 		case *ast.CallExpr:
-			if sel, ok := v.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "persistPrefs" && !inside {
+			if sel, ok := v.Fun.(*ast.SelectorExpr); ok && (sel.Sel.Name == "persistPrefs" || sel.Sel.Name == "saveFavorites") && !inside {
 				saved = v.Pos()
 			}
 		case *ast.AssignStmt:

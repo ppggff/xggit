@@ -480,6 +480,42 @@ func reads(s sample.Store) { _ = s.Key() }
 	}
 }
 
+func TestTheSettingsOfARepositoryAreSavedOnlyForTheirFeature(t *testing.T) {
+	for _, host := range []struct{ file, name, write string }{
+		{"favorites_host.go", "favoritesHost", "saveFavorites"},
+		{"search_records_host.go", "searchRecordsHost", "persistPrefs"},
+	} {
+		for body, refused := range map[string]bool{
+			`if err := h.a.` + host.write + `(); err != nil { return nil, err }; return func() { h.a.prefs.Stars = 1 }, nil`: false,
+			`h.a.prefs.Stars = 1; if err := h.a.` + host.write + `(); err != nil { return nil, err }; return func() {}, nil`: true,
+			`return func() { h.a.prefs.Stars = 1 }, nil`: true,
+		} {
+			var r Report
+			checkFeatureControllers(&r, loadControllers(t, map[string]string{"internal/app/" + host.file: `package app
+type prefs struct { Stars int }
+type App struct { prefs prefs }
+func (a *App) ` + host.write + `() error { return nil }
+type ` + host.name + ` struct { a *App }
+func (h ` + host.name + `) Save() (func(), error) { ` + body + ` }
+`}))
+			if (len(r.Violations) != 0) != refused {
+				t.Error(host.name, body, r.Violations)
+			}
+		}
+		var r Report
+		checkFeatureControllers(&r, loadControllers(t, map[string]string{"internal/app/" + host.file: `package app
+type App struct {}
+type ` + host.name + ` struct { a *App }
+func (h ` + host.name + `) Save() (func(), error) { return nil, nil }
+`, "internal/app/undo_replay_effects.go": `package app
+func (a *App) quiet() { if install, err := (` + host.name + `{a}).Save(); err == nil { install() } }
+`}))
+		if !slices.ContainsFunc(r.Violations, func(v string) bool { return strings.HasSuffix(v, "undo_replay_effects.go:*App.quiet") }) {
+			t.Error(host.name, "saved past its feature", r.Violations)
+		}
+	}
+}
+
 func TestSettingsOfAFeatureAreWrittenBeforeTheyAreInstalled(t *testing.T) {
 	for body, refused := range map[string]bool{
 		`next := s.a.prefs; if err := s.a.persistPrefs(next); err != nil { return nil, err }; return func() { s.a.prefs = next }, nil`:                                false,

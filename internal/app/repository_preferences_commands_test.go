@@ -476,3 +476,46 @@ func TestAPreferenceLeavesTheUndoOfOtherRepositoriesAlone(t *testing.T) {
 		}
 	}
 }
+
+func TestRepositoryPreferencesWaitForAnOpenPanel(t *testing.T) {
+	a, p, _ := readingFixture(t)
+	a.palette = true
+	for id, args := range map[string]cmdexec.Args{
+		"favorite.set":         {Kind: "commit", Target: p.commit.OID, Enabled: cmdexec.Bool(true)},
+		"favorite.move":        {Kind: "commit", Target: p.commit.OID, Direction: "up"},
+		"search.record.manage": {Target: "record", Mode: "delete"},
+		"sidebar.configure":    {Page: p.id, Sort: "name"},
+	} {
+		r := a.ExecuteUICommand(commandRequest(id, string(cmdexec.EncodeArgs(args))))
+		if r.Status != "rejected" || r.Error.Message != "请先关闭当前面板" {
+			t.Error(id, r.Status, r.Error)
+		}
+	}
+}
+
+// The form judges the repository that it names, with what has been entered.
+func TestPreferenceFormsJudgeTheirOwnTarget(t *testing.T) {
+	a, p, _ := readingFixture(t)
+	target := p.commit.OID
+	for _, tc := range []struct {
+		id     string
+		values map[string]string
+		want   string
+	}{
+		{"favorite.set", map[string]string{"kind": "commit", "target": target, "enabled": "true"}, ""},
+		{"favorite.set", map[string]string{"kind": "commit", "target": "", "enabled": "true"}, "参数不能为空：target"},
+		{"favorite.move", map[string]string{"kind": "commit", "target": target, "direction": "sideways"}, "参数值无效：direction"},
+		{"favorite.set", map[string]string{"kind": "commit", "target": target, "enabled": "true", "repository": "gone"}, "目标仓库或页面已关闭，请重新选择"},
+		{"sidebar.configure", map[string]string{"sort": "name"}, "缺少参数：page"},
+	} {
+		d, _ := findCommand(tc.id)
+		values := map[string]string{"repository": a.repositoryCommandKey(a.current())}
+		for name, value := range tc.values {
+			values[name] = value
+		}
+		a.commands.panel.id, a.commands.panel.values = tc.id, values
+		if got := a.commandFormDisabled(d.UICommandSpec); got != tc.want {
+			t.Error(tc.id, tc.values, got)
+		}
+	}
+}

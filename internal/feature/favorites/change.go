@@ -84,7 +84,7 @@ type change struct {
 }
 
 func prepareSet(h Host, args Set) (feature.Intent[Host], error) {
-	v := &change{guard: h.Guard(), action: "favorite-remove", plan: func(h Host) (plan, error) { return set(h, args) }}
+	v := &change{action: "favorite-remove", plan: func(h Host) (plan, error) { return set(h, args) }}
 	if args.Enabled != nil && *args.Enabled {
 		v.action = "favorite-add"
 	}
@@ -92,7 +92,7 @@ func prepareSet(h Host, args Set) (feature.Intent[Host], error) {
 }
 
 func prepareMove(h Host, args Move) (feature.Intent[Host], error) {
-	return admit(h, &change{guard: h.Guard(), plan: func(h Host) (plan, error) { return move(h, args) }})
+	return admit(h, &change{plan: func(h Host) (plan, error) { return move(h, args) }})
 }
 
 func admit(h Host, v *change) (feature.Intent[Host], error) {
@@ -103,7 +103,7 @@ func admit(h Host, v *change) (feature.Intent[Host], error) {
 	if err != nil {
 		return nil, err
 	}
-	v.target = p.after
+	v.guard, v.target = h.Guard(), p.after
 	return v, nil
 }
 

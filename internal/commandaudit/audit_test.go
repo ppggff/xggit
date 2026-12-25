@@ -1370,6 +1370,7 @@ func TestSidebarPageAndCursorQueriesCannotPublishState(t *testing.T) {
 		{"sidebar_commands.go", `func sidebarCursorIndex(rows []sideRow,key string){rows[0]=replacement}`},
 		{"sidebar_commands.go", `func sidebarRowKey(r sideRow){a.save()}`},
 		{"sidebar_commands.go", `func sidebarKeyMatches(r sideRow,key string){s.sideCursor++}`},
+		{"page_sidebar_state.go", `func (a *App) pageSidebarState(s *session,p *page){sidebarHost{a,s,p}.Settle()}`},
 	} {
 		root := t.TempDir()
 		writeSource(t, root, tt.file, fixture+"\n"+tt.body)
