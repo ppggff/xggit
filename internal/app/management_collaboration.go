@@ -13,6 +13,7 @@ import (
 	"xggit/internal/managementui"
 	"xggit/internal/pagekind"
 	"xggit/internal/repocatalog"
+	"xggit/internal/sourceaccess"
 )
 
 type managementDraftRestore struct {
@@ -44,11 +45,11 @@ func (a *App) visibleManagementClient(state collaboration.State) string {
 }
 
 func (a *App) projectManagementCollaboration(m *managementui.Model) collaboration.State {
-	if a.collaboration.store == nil || a.catalog.store == nil {
+	if a.collaboration.store == nil || a.catalog.Store() == nil {
 		m.Message = a.tr("协作存储不可用")
 		return collaboration.State{}
 	}
-	catalog := a.catalog.store.Snapshot()
+	catalog := a.catalog.Store().Snapshot()
 	m.OwnerKey = strconv.FormatUint(a.settings.State.Session(), 10)
 	state := a.collaboration.store.Management()
 	for _, entry := range catalog.Entries {
@@ -56,7 +57,7 @@ func (a *App) projectManagementCollaboration(m *managementui.Model) collaboratio
 		if !ok {
 			continue
 		}
-		location := catalogSourceLocation(catalog, source)
+		location := sourceaccess.Location(catalog, source)
 		m.Repositories = append(m.Repositories, managementui.RepositoryRow{ID: entry.ID, Name: entry.Name, Location: location})
 	}
 	slices.SortFunc(m.Repositories, func(a, b managementui.RepositoryRow) int {
@@ -143,7 +144,7 @@ func (a *App) managementDraftRows(drafts map[string]collaboration.Draft, catalog
 			repo, location = d.Space, d.Space
 		}
 		if source, ok := entry.Sources[entry.DefaultSourceID]; ok {
-			location += " · " + catalogSourceLocation(catalog, source)
+			location += " · " + sourceaccess.Location(catalog, source)
 		}
 		target := d.Anchor.Path
 		if d.Anchor.Line > 0 && target != "" {

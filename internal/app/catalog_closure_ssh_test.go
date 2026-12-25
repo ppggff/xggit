@@ -49,11 +49,11 @@ func TestCatalogClosureRealSSHOwnedReadCancellationAndRestore(t *testing.T) {
 	a.sessions = workspacenav.Of(local, s)
 	a.sessions.SelectAt(1)
 	a.syncCatalog(repo)
-	ref, ok := a.catalog.store.Snapshot().Resolve(repo.Identity())
+	ref, ok := a.catalog.Store().Snapshot().Resolve(repo.Identity())
 	if !ok {
 		t.Fatal("actual observed source missing")
 	}
-	if err = a.catalog.store.Update(a.catalog.store.Snapshot().Revision, nil, func(c *repocatalog.Catalog) error {
+	if err = a.catalog.Store().Update(a.catalog.Store().Snapshot().Revision, nil, func(c *repocatalog.Catalog) error {
 		id := c.InternExecution(repocatalog.ExecutionProfile{Name: "owned observed native read", Backend: repocatalog.SSHGit, Adapter: "ssh-native", Git: cfg.Git})
 		_, err := c.Manage(ref.SourceID, nil, nil, nil, id, nil)
 		return err
@@ -108,14 +108,14 @@ func TestCatalogClosureRealSSHOwnedReadCancellationAndRestore(t *testing.T) {
 			t.Fatal("closed source left owned remote process")
 		}
 	}
-	a.catalog.store.Close()
+	a.catalog.Store().Close()
 	a.resume.store.Close()
 	b := &App{}
 	b.load()
 	catalogLoadForTest(t, b)
 	b.restorePanels()
 	saved, ok = b.catalogReading(ref)
-	if !ok || saved.Pages[0].Inputs.Text != "remote unsent close reading" || len(b.prefs.OpenSessions) != 1 || b.prefs.OpenSessions[0].Path != local.repo.Location() || b.prefs.OpenSessions[0].Pages[0].Inputs.Text != "keep replacement reading" || len(b.commands.executions) != 0 || b.catalog.job.Busy || b.openJob.Busy {
+	if !ok || saved.Pages[0].Inputs.Text != "remote unsent close reading" || len(b.prefs.OpenSessions) != 1 || b.prefs.OpenSessions[0].Path != local.repo.Location() || b.prefs.OpenSessions[0].Pages[0].Inputs.Text != "keep replacement reading" || len(b.commands.executions) != 0 || b.catalog.Slot().Busy || b.openJob.Busy {
 		t.Fatal("remote closed reading restarted an action or lost input")
 	}
 	t.Log("actual SSH discovery and page-owned system read, formal source closure, original target/fact, remote PID release, late callback rejection, source reading and snapshot restart without command replay verified; model integration, not native UI")

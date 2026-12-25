@@ -97,9 +97,9 @@ func TestWindowOrders(t *testing.T) {
 	server := gitread.SSHConfig{Host: "beta", Port: 22}
 	w := h.draw(WindowInput{Servers: []gitread.SSHConfig{server}})
 	form := h.engine.State.Form()
-	tokens := Tokens{Draft: "draft"}
+	tokens := connectionform.Tokens{Draft: "draft"}
 	draft := func(fields ...cmdexec.FormField) string {
-		return fmt.Sprint(Order{"repo.draft", map[string]any{"target": "ssh", "fields": fields, "projectionToken": "draft"}, true})
+		return fmt.Sprint(connectionform.Order{Command: "repo.draft", Arguments: map[string]any{"target": "ssh", "fields": fields, "projectionToken": "draft"}, Continues: true})
 	}
 	args := map[string]any{"host": "alpha", "user": "u", "port": "2", "git": "g", "python": "p", "adapter": "ssh-helper"}
 	opening := map[string]any{"path": "/repo"}
@@ -114,11 +114,11 @@ func TestWindowOrders(t *testing.T) {
 		{connectionui.Action{Kind: connectionview.EditField, Name: "secret"}, ""},
 		{connectionui.Action{Kind: connectionview.ChooseSavedSSH, Value: server.ID()}, draft(cmdexec.FormField{Name: "host", Value: "beta"}, cmdexec.FormField{Name: "user"}, cmdexec.FormField{Name: "port", Value: "22"}, cmdexec.FormField{Name: "git"}, cmdexec.FormField{Name: "python"}, cmdexec.FormField{Name: "adapter", Value: server.EffectiveAdapter()})},
 		{connectionui.Action{Kind: connectionview.ChooseSavedSSH, Value: "gone"}, ""},
-		{connectionui.Action{Kind: connectionview.CloseSSH}, fmt.Sprint(Order{Command: "panel.close", Arguments: map[string]any{"panel": "ssh"}})},
-		{connectionui.Action{Kind: connectionview.OpenSSHHelp, Source: "button"}, fmt.Sprint(Order{Command: "repo.ssh.help", Arguments: map[string]any{}})},
+		{connectionui.Action{Kind: connectionview.CloseSSH}, fmt.Sprint(connectionform.Order{Command: "panel.close", Arguments: map[string]any{"panel": "ssh"}})},
+		{connectionui.Action{Kind: connectionview.OpenSSHHelp, Source: "button"}, fmt.Sprint(connectionform.Order{Command: "repo.ssh.help", Arguments: map[string]any{}})},
 		{connectionui.Action{Kind: connectionview.OpenSSHHelp, Source: "menu"}, ""},
-		{connectionui.Action{Kind: connectionview.ProbeSSH}, fmt.Sprint(Order{Command: "repo.ssh.probe", Arguments: args})},
-		{connectionui.Action{Kind: connectionview.OpenSSH}, fmt.Sprint(Order{Command: "repo.ssh.open", Arguments: opening})},
+		{connectionui.Action{Kind: connectionview.ProbeSSH}, fmt.Sprint(connectionform.Order{Command: "repo.ssh.probe", Arguments: args})},
+		{connectionui.Action{Kind: connectionview.OpenSSH}, fmt.Sprint(connectionform.Order{Command: "repo.ssh.open", Arguments: opening})},
 		{connectionui.Action{Kind: connectionview.SaveRepository}, ""},
 	} {
 		got, err := w.Order(form, tokens, c.action)
@@ -206,7 +206,7 @@ func TestProfileOrders(t *testing.T) {
 	d := connectionform.Draft{Name: "n", Host: "h", User: "u", Port: "1", Backend: "ssh-git", Git: "g", Python: "p", Adapter: "ssh-native", Connection: "c"}
 	local := d
 	local.Backend = "local-git"
-	tokens := Tokens{Panel: "panel", Draft: "draft"}
+	tokens := connectionform.Tokens{Panel: "panel", Draft: "draft"}
 	shown := func(kind, target string) connectionview.Values {
 		return connectionview.Values{ProfileKind: kind, Target: target, PanelToken: "panel", DraftToken: "draft"}
 	}
@@ -223,17 +223,17 @@ func TestProfileOrders(t *testing.T) {
 		values connectionview.Values
 		draft  connectionform.Draft
 		action connectionui.Action
-		want   Order
+		want   connectionform.Order
 	}{
-		{shown(Connection, "a"), d, remove, Order{Command: "connection.remove", Arguments: map[string]any{"projectionToken": "panel", "target": "a"}}},
-		{shown(Execution, "a"), d, remove, Order{Command: "execution.remove", Arguments: map[string]any{"projectionToken": "panel", "target": "a"}}},
-		{shown(Connection, "a"), d, connectionui.Action{Kind: connectionview.RemoveProfile, Source: "button"}, Order{}},
-		{outside, d, remove, Order{}}, {otherPanel, d, remove, Order{}}, {otherDraft, d, remove, Order{}},
-		{shown(Connection, "new"), d, probe, Order{Command: "connection.probe", Arguments: connection}},
-		{shown(Connection, "a"), d, save, Order{Command: "connection.configure", Arguments: named}},
-		{shown(Execution, "new"), d, save, Order{Command: "execution.configure", Arguments: execution("ssh-git", "ssh-native")}},
-		{shown(Execution, "new"), local, save, Order{Command: "execution.configure", Arguments: execution("local-git", "local")}},
-		{shown(Execution, "a"), d, probe, Order{}}, {shown("other", "a"), d, save, Order{}},
+		{shown(Connection, "a"), d, remove, connectionform.Order{Command: "connection.remove", Arguments: map[string]any{"projectionToken": "panel", "target": "a"}}},
+		{shown(Execution, "a"), d, remove, connectionform.Order{Command: "execution.remove", Arguments: map[string]any{"projectionToken": "panel", "target": "a"}}},
+		{shown(Connection, "a"), d, connectionui.Action{Kind: connectionview.RemoveProfile, Source: "button"}, connectionform.Order{}},
+		{outside, d, remove, connectionform.Order{}}, {otherPanel, d, remove, connectionform.Order{}}, {otherDraft, d, remove, connectionform.Order{}},
+		{shown(Connection, "new"), d, probe, connectionform.Order{Command: "connection.probe", Arguments: connection}},
+		{shown(Connection, "a"), d, save, connectionform.Order{Command: "connection.configure", Arguments: named}},
+		{shown(Execution, "new"), d, save, connectionform.Order{Command: "execution.configure", Arguments: execution("ssh-git", "ssh-native")}},
+		{shown(Execution, "new"), local, save, connectionform.Order{Command: "execution.configure", Arguments: execution("local-git", "local")}},
+		{shown(Execution, "a"), d, probe, connectionform.Order{}}, {shown("other", "a"), d, save, connectionform.Order{}},
 	} {
 		got, err := ProfileOrder(c.values, c.draft, tokens, c.action)
 		if (err != nil) != (c.want.Command == "") || err == nil && fmt.Sprint(got) != fmt.Sprint(c.want) {

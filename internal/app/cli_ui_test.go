@@ -1,7 +1,5 @@
 package app
 
-import "xggit/internal/stdreader"
-
 import (
 	"encoding/json"
 	"fmt"
@@ -18,6 +16,7 @@ import (
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 	"xggit/internal/sourceread"
+	"xggit/internal/stdreader"
 )
 
 func cliUIFixture(t *testing.T) (*App, *page, func(cmdexec.Result) cmdexec.Result, automation.Request, automation.Request) {

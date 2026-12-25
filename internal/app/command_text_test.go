@@ -1,12 +1,11 @@
 package app
 
-import "xggit/internal/stdreader"
-
 import (
 	"github.com/egoist/mygo/ui/editor"
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/readingcontrol"
+	"xggit/internal/stdreader"
 )
 
 func TestCommandTextLifetimePreservesUndoOwnerAndRejectsABAReader(t *testing.T) {

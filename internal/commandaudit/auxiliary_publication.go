@@ -51,7 +51,7 @@ func auxiliaryPublicationSource(r *Report, rel string, file *ast.File) {
 		}
 		allowed := []string{"a.resolveAuxiliary", "a.publishAuxiliary", "e.Fail", "err.Error"}
 		if fn.Name.Name == "publishAuxiliary" {
-			allowed = []string{"fmt.Errorf", "e.Kernel.Running", "applyStep", "a.applyCatalogPanel", "v.validate", "v.persist", "e.Kernel.CommitGuard", "v.swap", "a.uiStateToken"}
+			allowed = []string{"fmt.Errorf", "e.Kernel.Running", "applyStep", "v.validate", "v.persist", "e.Kernel.CommitGuard", "v.swap", "a.uiStateToken"}
 		}
 		guardedSwap := map[*ast.CallExpr]bool{}
 		ast.Inspect(fn.Body, func(n ast.Node) bool {

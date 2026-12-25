@@ -9,6 +9,7 @@ import (
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 	"xggit/internal/preferences"
+	"xggit/internal/sourceaccess"
 )
 
 type navigatorCommitScope uint8
@@ -115,11 +116,11 @@ func (a *App) collectNavigatorSources(mode navigatorCommitScope) ([]navCandidate
 			add(navCandidate{Kind: "page", Title: a.pageTitle(p), Detail: detail, Owner: s, Page: p, Default: true, Current: s == a.current() && p == s.current(), Rank: 150})
 		}
 	}
-	if a.catalog.store != nil {
-		catalog := a.catalog.store.Snapshot()
-		for i, e := range a.catalogHomeEntries() {
+	if a.catalog.Store() != nil {
+		catalog := a.catalog.Store().Snapshot()
+		for i, e := range a.catalog.Home() {
 			s := e.Sources[e.DefaultSourceID]
-			location := catalogSourceLocation(catalog, s)
+			location := sourceaccess.Location(catalog, s)
 			isOpen := false
 			for _, session := range a.sessions.All() {
 				if a.catalogSessionMatches(session, e.ID) {

@@ -27,34 +27,34 @@ func TestCatalogWriteRealSSHSaveReloadFailureRetryAndCancellation(t *testing.T) 
 			a.bindingFactory.Close()
 		}
 	})
-	installCatalogPanelFixture(t, a)
+	openCatalogWindow(t, a)
 	q := fileSelectionQueue(a)
 	count := len(a.commands.executions)
 	r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("catalog.add", cmdexec.Args{Kind: "ssh-git", Host: f.Host, Path: f.Repo, Adapter: "ssh-native", Git: dir + "/git", Name: "owned native write", Open: cmdexec.Bool(true)})))
 	data := r.Data.(catalogWriteResult)
 	remote := a.current()
-	if r.Status != "completed" || !data.Validated || !data.CatalogChanged || !data.Opened || !data.ReadingReady || remote == local || a.catalog.panel.Open || len(a.commands.executions) != count+1 {
+	if r.Status != "completed" || !data.Validated || !data.CatalogChanged || !data.Opened || !data.ReadingReady || remote == local || shownCatalog(a).Open || len(a.commands.executions) != count+1 {
 		t.Fatal("actual SSH registration/open incomplete", r.Status, r.Error, data)
 	}
-	ref, ok := a.catalog.store.Snapshot().Resolve(remote.repo.Identity())
+	ref, ok := a.catalog.Store().Snapshot().Resolve(remote.repo.Identity())
 	if !ok {
 		t.Fatal("actual remote identity missing")
 	}
 	p := remote.current()
 	p.draft = p.draft.WithText("raw remote input must survive reload")
-	installCatalogPanelFixture(t, a)
+	openCatalogWindow(t, a)
 	f.remote(t, "printf refs-fail > "+owned+"/mode")
 	r = waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("catalog.edit", cmdexec.Args{Repository: ref.SourceID, Git: dir + "/git-next"})))
 	data = r.Data.(catalogWriteResult)
-	if r.Status != "failed" || !data.Validated || !data.CatalogChanged || data.Reloaded != 0 || len(presentationFacts(r, "catalog.entry.configured")) != 1 || len(presentationFacts(r, "repository.reloaded")) != 0 || remote.current() != p || !a.catalog.panel.Open || p.draft.Text() != "raw remote input must survive reload" {
+	if r.Status != "failed" || !data.Validated || !data.CatalogChanged || data.Reloaded != 0 || len(presentationFacts(r, "catalog.entry.configured")) != 1 || len(presentationFacts(r, "repository.reloaded")) != 0 || remote.current() != p || !shownCatalog(a).Open || p.draft.Text() != "raw remote input must survive reload" {
 		t.Fatal("actual SSH post-save failure lost truthful prefix/reading", r.Status, r.Error, data)
 	}
 	f.remote(t, "printf normal > "+owned+"/mode")
 	r = a.ExecuteUICommand(a.pageExportRequest("catalog.edit", cmdexec.Args{Repository: ref.SourceID, Git: dir + "/git-next"}))
-	admitted := a.catalog.job.Binding.Info()
+	admitted := a.catalog.Slot().Binding.Info()
 	r = waitReadLifecycle(t, a, q, r)
 	data = r.Data.(catalogWriteResult)
-	if r.Status != "completed" || !data.Validated || data.CatalogChanged || data.Reloaded != 1 || remote.current() != p || p.draft.Text() != "raw remote input must survive reload" || !a.catalog.panel.Open || len(presentationFacts(r, "catalog.entry.configured")) != 0 || len(presentationFacts(r, "repository.reloaded")) != 1 {
+	if r.Status != "completed" || !data.Validated || data.CatalogChanged || data.Reloaded != 1 || remote.current() != p || p.draft.Text() != "raw remote input must survive reload" || !shownCatalog(a).Open || len(presentationFacts(r, "catalog.entry.configured")) != 0 || len(presentationFacts(r, "repository.reloaded")) != 1 {
 		t.Fatal("actual SSH retry failed or invented a second save", r.Status, r.Error, data)
 	}
 	for _, task := range r.Tasks {

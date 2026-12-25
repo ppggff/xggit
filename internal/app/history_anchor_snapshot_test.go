@@ -1,7 +1,5 @@
 package app
 
-import "xggit/internal/stdwidgets"
-
 import (
 	"encoding/json"
 	"strings"
@@ -9,6 +7,7 @@ import (
 
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
+	"xggit/internal/stdwidgets"
 )
 
 func TestBackgroundHistoryAnchorSurvivesRepeatedUndrawnRestores(t *testing.T) {

@@ -26,7 +26,7 @@ func TestShellOpenMenuUsesCurrentRegisteredRepositories(t *testing.T) {
 		}
 		return tt.Menu()
 	}
-	name := catalogName(a.catalog.store.Snapshot().Entries[ref.EntryID])
+	name := a.catalog.Store().Snapshot().Entries[ref.EntryID].Label()
 	if menu := openMenu(); !slices.Equal(menu, []string{"新增…", name}) {
 		t.Fatal(menu)
 	}

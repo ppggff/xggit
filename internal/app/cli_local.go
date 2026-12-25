@@ -19,10 +19,10 @@ func (a *App) cliAccess(req automation.Request) (cliScope, *collaboration.CLIAut
 		g, author, err := a.collaboration.store.AuthenticateCLI(req.Grant, req.Author)
 		return cliScope{g.ID, g.Revision, g.CLIAccess == collaboration.CLICollaborate, g.Allows}, author, err
 	}
-	if !a.prefs.AutomationEnabled || a.catalog.store == nil {
+	if !a.prefs.AutomationEnabled || a.catalog.Store() == nil {
 		return cliScope{}, nil, collaboration.ErrCLIClient
 	}
-	catalog := a.catalog.store.Snapshot()
+	catalog := a.catalog.Store().Snapshot()
 	scope := cliScope{ID: collaboration.LocalCLI, write: true, Allows: func(id string) bool { e, ok := catalog.Entries[id]; return ok && !e.Archived }}
 	create := req.Method == "cli.todo.create" || req.Method == "cli.todo.reply" || req.Method == "cli.todo.update"
 	author, err := a.collaboration.store.LocalAuthor(create)
@@ -30,10 +30,10 @@ func (a *App) cliAccess(req automation.Request) (cliScope, *collaboration.CLIAut
 }
 func (a *App) cliActorLive(actor collaboration.Actor, repo string, revision uint64, navigationRequired bool) bool {
 	if actor.ClientID == collaboration.LocalCLI {
-		if a.catalog.store == nil || !a.prefs.AutomationEnabled || actor.ID != collaboration.LocalCLI {
+		if a.catalog.Store() == nil || !a.prefs.AutomationEnabled || actor.ID != collaboration.LocalCLI {
 			return false
 		}
-		e, ok := a.catalog.store.Snapshot().Entries[repo]
+		e, ok := a.catalog.Store().Snapshot().Entries[repo]
 		return ok && !e.Archived
 	}
 	if navigationRequired {

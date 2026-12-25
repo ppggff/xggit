@@ -171,7 +171,7 @@ func TestUIAcceptanceMatrix(t *testing.T) {
 	})
 	t.Run("connection", func(t *testing.T) {
 		a, entry, _ := draftCatalogFixture(t)
-		installCatalogPanelFixture(t, a)
+		openCatalogWindow(t, a)
 		catalogRun(t, a, "catalog.select", map[string]any{"repository": entry})
 		capture(t, "catalog", a, a.managementView, "关闭", "保存")
 		a, repo, wait := appSSHFixture(t)

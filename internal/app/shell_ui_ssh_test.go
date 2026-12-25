@@ -19,11 +19,11 @@ func TestShellUIRealSSHOpeningFailureCancelAndExplicitRepositoryClose(t *testing
 	a.sessions = workspacenav.Tabs[*session]{}
 	ensureUndoStorage(t, a)
 	a.loadCatalog()
-	if a.catalog.err != "" {
-		t.Fatal(a.catalog.err)
+	if a.catalog.Broken() != "" {
+		t.Fatal(a.catalog.Broken())
 	}
-	if a.catalog.store != nil {
-		t.Cleanup(a.catalog.store.Close)
+	if a.catalog.Store() != nil {
+		t.Cleanup(a.catalog.Store().Close)
 	}
 	q := fileSelectionQueue(a)
 	t.Cleanup(func() {

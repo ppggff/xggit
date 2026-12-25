@@ -15,7 +15,7 @@ func TestCatalogSourceRealSSHInstallFailureRetryAndCancellation(t *testing.T) {
 	a.save()
 	catalogLoadForTest(t, a)
 	a.syncCatalog(local.repo)
-	base, _ := a.catalog.store.Snapshot().Resolve(local.repo.Identity())
+	base, _ := a.catalog.Store().Snapshot().Resolve(local.repo.Identity())
 	t.Cleanup(func() {
 		a.cancelUICommands()
 		for _, s := range a.sessions.All() {
@@ -32,7 +32,7 @@ func TestCatalogSourceRealSSHInstallFailureRetryAndCancellation(t *testing.T) {
 	if r.Status != "completed" || !data.Validated || !data.CatalogSaved || !data.SnapshotSaved || !data.Installed || !data.ReadingReady || data.Retired != 1 || remote == local || remote.repo.Endpoint.Host == "" || len(presentationFacts(r, "repository.reconfigured")) != 1 || len(presentationFacts(r, "repository.closed")) != 1 {
 		t.Fatal("formal local-to-SSH source transition incomplete", r.Status, r.Error, data)
 	}
-	ref, _ := a.catalog.store.Snapshot().Resolve(remote.repo.Identity())
+	ref, _ := a.catalog.Store().Snapshot().Resolve(remote.repo.Identity())
 	p := remote.current()
 	p.draft = p.draft.WithText("remote source raw input")
 	f.remote(t, "cp "+owned+"/git "+owned+"/git-next\nchmod 700 "+owned+"/git-next")
@@ -48,7 +48,7 @@ func TestCatalogSourceRealSSHInstallFailureRetryAndCancellation(t *testing.T) {
 	}
 	f.remote(t, "printf normal > "+owned+"/mode")
 	r = a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", cmdexec.Args{Repository: ref.SourceID, Git: dir + "/git-next"}))
-	admitted := a.catalog.job.Binding.Info()
+	admitted := a.catalog.Slot().Binding.Info()
 	r = waitReadLifecycle(t, a, q, r)
 	data = r.Data.(catalogSourceResult)
 	if r.Status != "completed" || data.CatalogSaved || !data.ReadingReady || remote.current() != p || p.draft.Text() != "remote source raw input" {
@@ -73,7 +73,7 @@ func TestCatalogSourceRealSSHInstallFailureRetryAndCancellation(t *testing.T) {
 	if len(pids) == 0 {
 		t.Fatal("owned source validation never started")
 	}
-	x := a.ExecuteUICommand(a.pageExportRequest("task.cancel", a.cancelArguments(commandJobRef{job: &a.catalog.job, name: "catalog-management"})))
+	x := a.ExecuteUICommand(a.pageExportRequest("task.cancel", a.cancelArguments(commandJobRef{job: a.catalog.Slot(), name: "catalog-management"})))
 	if x.Status != "completed" {
 		t.Fatal(x.Status, x.Error)
 	}

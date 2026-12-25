@@ -99,10 +99,10 @@ func (a *App) cliUIPage(g cliScope, id string) (*session, *page, string) {
 }
 
 func (a *App) cliUIRepository(g cliScope, repo string) bool {
-	if a.catalog.store == nil || !g.Allows(repo) {
+	if a.catalog.Store() == nil || !g.Allows(repo) {
 		return false
 	}
-	entry, ok := a.catalog.store.Snapshot().Entries[repo]
+	entry, ok := a.catalog.Store().Snapshot().Entries[repo]
 	return ok && !entry.Archived
 }
 

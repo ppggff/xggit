@@ -21,12 +21,12 @@ type connectionFrame struct {
 	model   connectionview.Snapshot
 	run     string
 	jobs    map[string]UICommandRequest
-	inputs  []string                                                                 // besides those of the fields
-	current func() error                                                             // why what it shows has gone
-	tokens  func() connections.Tokens                                                // as they are now
-	order   func(connections.Tokens, connectionui.Action) (connections.Order, error) // what a control asks for
-	reading func(connectionview.Reading) error                                       // nil when the window keeps none
-	ran     func(id string, result cmdexec.Result)                                   // nil, or told about each command
+	inputs  []string                                                                       // besides those of the fields
+	current func() error                                                                   // why what it shows has gone
+	tokens  func() connectionform.Tokens                                                   // as they are now
+	order   func(connectionform.Tokens, connectionui.Action) (connectionform.Order, error) // what a control asks for
+	reading func(connectionview.Reading) error                                             // nil when the window keeps none
+	ran     func(id string, result cmdexec.Result)                                         // nil, or told about each command
 }
 
 func (a *App) connectionStyle(c *ui.Context) connectionview.Style {
@@ -37,7 +37,7 @@ func (a *App) connectionStyle(c *ui.Context) connectionview.Style {
 // connectionForm starts the drawing of such a window.
 func (a *App) connectionForm(c *ui.Context) (*connectionform.Builder, connectionview.Values) {
 	b := connectionform.NewBuilder(func(key string) string { return localize(c.Locale(), key) }, a.textLifetime)
-	return b, connectionview.Values{NoRowHover: a.prefs.NoListHover("repositories"), Style: a.connectionStyle(c), Available: a.catalog.store != nil, PanelToken: a.catalogPanelToken()}
+	return b, connectionview.Values{NoRowHover: a.prefs.NoListHover("repositories"), Style: a.connectionStyle(c), Available: a.catalog.Store() != nil, PanelToken: a.catalogToken()}
 }
 
 func (a *App) connectionIcons(c *ui.Context) []connectionview.Icon {
@@ -72,7 +72,7 @@ func (a *App) sshFrame(c *ui.Context) connectionFrame {
 	session := a.connections.State.Session()
 	b, v := a.connectionForm(c)
 	v.Scene = fmt.Sprintf("%s:ssh:%d", f.run, session)
-	v.RowsToken = a.catalogRowsToken()
+	v.RowsToken = a.catalog.RowsToken(f.run)
 	_, testing := a.connections.Slots()
 	window := a.connections.Window(b, v, connections.WindowInput{
 		Servers: connections.Known(a.prefs.SSHProfiles), Token: a.draftFormState("ssh", "").Token, Opening: a.openJob.Busy,
@@ -85,10 +85,10 @@ func (a *App) sshFrame(c *ui.Context) connectionFrame {
 		}
 		return nil
 	}
-	f.tokens = func() connections.Tokens {
-		return connections.Tokens{Draft: a.draftFormState("ssh", "").Token}
+	f.tokens = func() connectionform.Tokens {
+		return connectionform.Tokens{Draft: a.draftFormState("ssh", "").Token}
 	}
-	f.order = func(tokens connections.Tokens, action connectionui.Action) (connections.Order, error) {
+	f.order = func(tokens connectionform.Tokens, action connectionui.Action) (connectionform.Order, error) {
 		return window.Order(a.connections.State.Form(), tokens, action)
 	}
 	return f
@@ -135,7 +135,7 @@ func (a *App) consumeConnectionReport(f connectionFrame, report connectionui.Rep
 			return err
 		}
 	}
-	expected := connections.Tokens{Panel: v.PanelToken, Draft: v.DraftToken}
+	expected := connectionform.Tokens{Panel: v.PanelToken, Draft: v.DraftToken}
 	selected := "" // once a row is, the editor drawn with it belongs to another entry
 	for _, action := range report.Actions {
 		if action.Scene != v.Scene || action.PanelToken != v.PanelToken || action.DraftToken != v.DraftToken {

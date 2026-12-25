@@ -149,7 +149,7 @@ func TestRepositoryBrowserKeyboardSortAndAddress(t *testing.T) {
 
 func TestCatalogReviewOutsideArchiveAndStatus(t *testing.T) {
 	a, entry, source := draftCatalogFixture(t)
-	installCatalogPanelFixture(t, a)
+	openCatalogWindow(t, a)
 	catalogRun(t, a, "catalog.select", map[string]any{"repository": entry})
 	tt := ui.NewTester(a.managementView, 1080, 700)
 	click := func(name string) {
@@ -173,7 +173,7 @@ func TestCatalogReviewOutsideArchiveAndStatus(t *testing.T) {
 		t.Fatal("outside target can be archived")
 	}
 	click("显示此项")
-	if a.catalog.panel.Query != "" || a.catalog.panel.Selected != source || len(a.catalogEntries()) == 0 {
+	if shownCatalog(a).Query != "" || shownCatalog(a).Selected != source || len(catalogEntries(a)) == 0 {
 		t.Fatal("reveal changed source", a.error)
 	}
 	click("归档条目")
@@ -183,7 +183,7 @@ func TestCatalogReviewOutsideArchiveAndStatus(t *testing.T) {
 	}
 	tt.CloseMenu()
 	settleKeyboard(tt)
-	if a.catalog.store.Snapshot().Entries[entry].Archived || a.current() == nil {
+	if a.catalog.Store().Snapshot().Entries[entry].Archived || a.current() == nil {
 		t.Fatal("cancel closed active repository")
 	}
 	click("归档条目")
@@ -191,14 +191,14 @@ func TestCatalogReviewOutsideArchiveAndStatus(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleKeyboard(tt)
-	if !a.catalog.store.Snapshot().Entries[entry].Archived || a.current() != nil || !tt.HasText("恢复条目") {
+	if !a.catalog.Store().Snapshot().Entries[entry].Archived || a.current() != nil || !tt.HasText("恢复条目") {
 		t.Fatal("archive did not complete", a.error, tt.Texts())
 	}
 	if _, ok := tt.Find("关闭仓库"); ok {
 		t.Fatal("closed source still has close action")
 	}
 	click("恢复条目")
-	if a.current() != nil || a.catalog.store.Snapshot().Entries[entry].Archived {
+	if a.current() != nil || a.catalog.Store().Snapshot().Entries[entry].Archived {
 		t.Fatal("restore reopened repo")
 	}
 }
@@ -211,7 +211,7 @@ func TestCatalogReviewProfileSearchAndConfirmation(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	installCatalogPanelFixture(t, a)
+	openCatalogWindow(t, a)
 	pick := func(id string) {
 		catalogRun(t, a, "catalog.profile.select", map[string]any{"kind": "execution", "target": id})
 	}
@@ -239,7 +239,7 @@ func TestCatalogReviewProfileSearchAndConfirmation(t *testing.T) {
 	settleKeyboard(tt)
 	_ = tt.ChooseMenuItem("确认删除此配置")
 	settleKeyboard(tt)
-	check := func(id string) bool { _, ok := a.catalog.store.Snapshot().Executions[id]; return ok }
+	check := func(id string) bool { _, ok := a.catalog.Store().Snapshot().Executions[id]; return ok }
 	if !check("other") || !check("test-execution") {
 		t.Fatal("stale confirmation deleted a profile")
 	}
@@ -267,7 +267,7 @@ func TestCatalogReviewProfileSearchAndConfirmation(t *testing.T) {
 
 func TestCatalogReviewDraftAndOrdering(t *testing.T) {
 	a, entry, _ := draftCatalogFixture(t)
-	installCatalogPanelFixture(t, a)
+	openCatalogWindow(t, a)
 	catalogRun(t, a, "catalog.draft", map[string]any{"repository": entry, "path": "/new-project", "name": "New name"})
 	catalogRun(t, a, "catalog.filter", map[string]any{"sort": "custom"})
 	tt := ui.NewTester(a.managementView, 1030, 670)
@@ -282,7 +282,7 @@ func TestCatalogReviewDraftAndOrdering(t *testing.T) {
 		}
 		settleKeyboard(tt)
 	}
-	if len(a.commands.order) != before || a.managementError != "" || a.catalogInteractionError() != "" {
+	if len(a.commands.order) != before || a.managementError != "" || a.catalogProblem() != "" {
 		t.Fatal("disabled controls fired", a.error)
 	}
 }

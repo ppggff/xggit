@@ -1,7 +1,5 @@
 package app
 
-import "xggit/internal/stdreader"
-
 import (
 	"encoding/json"
 	"reflect"
@@ -13,6 +11,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/diagnostic"
 	"xggit/internal/feature/logs"
+	"xggit/internal/stdreader"
 	"xggit/internal/workspacenav"
 )
 

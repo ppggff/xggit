@@ -541,7 +541,7 @@ func (r *behaviorRun) stop() {
 	r.a.openJob.Stop()
 	r.a.collaboration.store.Close()
 	r.a.commands.definitions.store.Close()
-	r.a.catalog.store.Close()
+	r.a.catalog.Store().Close()
 	r.a.resume.store.Close()
 }
 

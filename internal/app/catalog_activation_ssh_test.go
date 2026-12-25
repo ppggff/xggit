@@ -32,12 +32,12 @@ func TestCatalogActivationRealSSHFailureRetryAndOwnedCancellation(t *testing.T) 
 		t.Fatal("actual remote discovery failed", err)
 	}
 	a.syncCatalog(repo)
-	ref, ok := a.catalog.store.Snapshot().Resolve(repo.Identity())
+	ref, ok := a.catalog.Store().Snapshot().Resolve(repo.Identity())
 	if !ok {
 		t.Fatal("observed remote source missing")
 	}
-	c := a.catalog.store.Snapshot()
-	if err = a.catalog.store.Update(c.Revision, nil, func(c *repocatalog.Catalog) error {
+	c := a.catalog.Store().Snapshot()
+	if err = a.catalog.Store().Update(c.Revision, nil, func(c *repocatalog.Catalog) error {
 		id := c.InternExecution(repocatalog.ExecutionProfile{Name: "owned native catalog read", Backend: repocatalog.SSHGit, Adapter: "ssh-native", Git: cfg.Git})
 		_, err := c.Manage(ref.SourceID, nil, nil, nil, id, nil)
 		return err
@@ -53,7 +53,7 @@ func TestCatalogActivationRealSSHFailureRetryAndOwnedCancellation(t *testing.T) 
 			a.bindingFactory.Close()
 		}
 	})
-	installCatalogPanelFixture(t, a)
+	openCatalogWindow(t, a)
 	q := fileSelectionQueue(a)
 	catalogRun(t, a, "catalog.select", map[string]any{"repository": ref.SourceID})
 	f.remote(t, "printf fail > "+owned+"/mode")
@@ -67,7 +67,7 @@ func TestCatalogActivationRealSSHFailureRetryAndOwnedCancellation(t *testing.T) 
 	}
 	r, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
 	r = waitReadLifecycle(t, a, q, r)
-	if r.Status != "failed" || a.current() != local || a.sessions.Len() != 1 || !a.catalog.panel.Open || localPage.draft.Text() != "keep local raw reading" || len(r.Receipts) != 0 {
+	if r.Status != "failed" || a.current() != local || a.sessions.Len() != 1 || !shownCatalog(a).Open || localPage.draft.Text() != "keep local raw reading" || len(r.Receipts) != 0 {
 		t.Fatal("failed actual SSH discovery altered workspace", r.Status, r.Error)
 	}
 	f.remote(t, "printf normal > "+owned+"/mode")
@@ -80,7 +80,7 @@ func TestCatalogActivationRealSSHFailureRetryAndOwnedCancellation(t *testing.T) 
 	admitted := a.openJob.Binding.Info()
 	r = waitReadLifecycle(t, a, q, r)
 	remote := a.current()
-	if r.Status != "completed" || remote == local || remote.repo.Identity() != repo.Identity() || !primaryPageReady(remote.current()) || a.catalog.panel.Open || len(presentationFacts(r, "repository.discovered")) != 1 || len(presentationFacts(r, "repository.installed")) != 1 || len(presentationFacts(r, "panel.closed")) != 1 || len(a.commands.executions) != before+1 {
+	if r.Status != "completed" || remote == local || remote.repo.Identity() != repo.Identity() || !primaryPageReady(remote.current()) || shownCatalog(a).Open || len(presentationFacts(r, "repository.discovered")) != 1 || len(presentationFacts(r, "repository.installed")) != 1 || len(presentationFacts(r, "panel.closed")) != 1 || len(a.commands.executions) != before+1 {
 		t.Fatal("formal SSH reading or same-root close incomplete", r.Status, r.Error)
 	}
 	for _, task := range r.Tasks {
@@ -92,7 +92,7 @@ func TestCatalogActivationRealSSHFailureRetryAndOwnedCancellation(t *testing.T) 
 		}
 	}
 	catalogRun(t, a, "catalog.close", map[string]any{"repository": ref.SourceID})
-	installCatalogPanelFixture(t, a)
+	openCatalogWindow(t, a)
 	f.remote(t, "printf slow > "+owned+"/mode")
 	r = a.ExecuteUICommand(a.pageCommandRequest("catalog.activate", `{"repository":"`+ref.SourceID+`"}`))
 	deadline := time.Now().Add(12 * time.Second)
@@ -113,7 +113,7 @@ func TestCatalogActivationRealSSHFailureRetryAndOwnedCancellation(t *testing.T) 
 	}
 	receiveProfileCallback(t, q)()
 	r, _ = a.UICommandResult(r.RequestID)
-	if r.Status != "canceled" || a.current() != local || a.sessions.Len() != 1 || !a.catalog.panel.Open || localPage.draft.Text() != "keep local raw reading" || len(r.Receipts) != 0 {
+	if r.Status != "canceled" || a.current() != local || a.sessions.Len() != 1 || !shownCatalog(a).Open || localPage.draft.Text() != "keep local raw reading" || len(r.Receipts) != 0 {
 		t.Fatal("canceled SSH activation applied late", r.Status, r.Error)
 	}
 	for _, pid := range pids {

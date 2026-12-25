@@ -32,6 +32,7 @@ import (
 	"xggit/internal/feature/activity"
 	"xggit/internal/feature/avatars"
 	"xggit/internal/feature/browse"
+	"xggit/internal/feature/catalog"
 	"xggit/internal/feature/connections"
 	"xggit/internal/feature/export"
 	"xggit/internal/feature/external"
@@ -148,7 +149,8 @@ type App struct {
 	bindingFactory                                   *gitread.BindingFactory
 	taskBinding                                      *gitread.Binding
 	taskSourceID                                     string
-	catalog                                          catalogRuntime
+	catalog                                          catalog.Engine
+	sourceReadings                                   map[string]savedSession
 	keyboard                                         keyboard.State
 	sshTransport                                     *gitread.SSHTransport
 	connections                                      connections.Engine
@@ -200,7 +202,6 @@ type App struct {
 	navPending                                       *navCandidate
 	messageOpen                                      bool
 	messageCommit                                    gitread.Commit
-	pathInput                                        string
 	error                                            string
 	saveMu                                           sync.Mutex
 	themes                                           theme.Engine
@@ -767,8 +768,8 @@ func Run(paths []string) error {
 	if a.commands.definitions.store != nil {
 		defer a.commands.definitions.store.Close()
 	}
-	if a.catalog.store != nil {
-		defer a.catalog.store.Close()
+	if a.catalog.Store() != nil {
+		defer a.catalog.Store().Close()
 	}
 	a.initUpdates()
 	a.initRestart()
@@ -893,7 +894,7 @@ func Run(paths []string) error {
 			a.logs.Stop()
 			a.updates.Stop()
 			a.connections.Stop()
-			a.catalog.job.Stop()
+			a.catalog.Slot().Stop()
 			for _, s := range a.sessions.All() {
 				s.stop()
 				for _, p := range s.pages.All() {
@@ -910,8 +911,8 @@ func Run(paths []string) error {
 			} else {
 				a.sshTransport.Close()
 			}
-			if a.catalog.store != nil {
-				a.catalog.store.Close()
+			if a.catalog.Store() != nil {
+				a.catalog.Store().Close()
 			}
 			if a.commands.definitions.store != nil {
 				a.commands.definitions.store.Close()
@@ -968,7 +969,7 @@ func (a *App) openConfigured(e *cmdexec.Execution, path string, endpoint *gitrea
 	expectedIdentity := ""
 	archived := false
 	if ref, ok := a.catalogLookup(path); ok {
-		c := a.catalog.store.Snapshot()
+		c := a.catalog.Store().Snapshot()
 		expectedIdentity = c.Entries[ref.EntryID].Sources[ref.SourceID].CanonicalIdentity
 		archived = c.Entries[ref.EntryID].Archived
 	}
@@ -1052,7 +1053,7 @@ func (a *App) openConfigured(e *cmdexec.Execution, path string, endpoint *gitrea
 				return
 			}
 			if ref, ok := a.catalogLookup(path); ok {
-				entry := a.catalog.store.Snapshot().Entries[ref.EntryID]
+				entry := a.catalog.Store().Snapshot().Entries[ref.EntryID]
 				if entry.Archived || expectedIdentity != "" && entry.Sources[ref.SourceID].CanonicalIdentity != expectedIdentity {
 					a.openJob.Result, a.openJob.Err = "canceled", "仓库来源已变化，请重新选择"
 					return
@@ -1081,7 +1082,7 @@ func (a *App) openConfigured(e *cmdexec.Execution, path string, endpoint *gitrea
 			}
 
 			a.syncCatalog(r, path)
-			if endpoint != nil && a.catalog.store != nil {
+			if endpoint != nil && a.catalog.Store() != nil {
 				if err := a.recordCatalogSSH(r); err != nil {
 					a.openJob.Err = err.Error()
 					a.openJob.Completed = false

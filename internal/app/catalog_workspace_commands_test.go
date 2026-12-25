@@ -58,7 +58,7 @@ func TestCatalogWorkspaceSnapshotPreparationDoesNotPublishSessionMirror(t *testi
 	if b.resume == nil || b.resume.blocked || len(b.prefs.OpenSessions) != 1 || b.prefs.OpenSessions[0].Path != s.repo.Location() || b.prefs.ActiveRepo != s.repo.Location() || b.prefs.OpenSessions[0].Pages[0].Inputs.Text != "unsubmitted current search" {
 		t.Fatal("restart did not install actual snapshot")
 	}
-	if len(b.commands.executions) != 0 || b.catalog.job.Busy || b.openJob.Busy {
+	if len(b.commands.executions) != 0 || b.catalog.Slot().Busy || b.openJob.Busy {
 		t.Fatal("snapshot installation replayed a user operation")
 	}
 }
@@ -69,13 +69,13 @@ func TestCatalogClosingSnapshotPersistsBeforePublicationAndRestart(t *testing.T)
 	catalogLoadForTest(t, a)
 	a.syncCatalog(s.repo)
 	p.draft = p.draft.WithText("closed but unsent reading")
-	ref, _ := a.catalog.store.Snapshot().Resolve(s.repo.Identity())
+	ref, _ := a.catalog.Store().Snapshot().Resolve(s.repo.Identity())
 	before := cmdkernel.Key(a.prefs)
 	plan, err := a.prepareCatalogClosingSnapshot([]*session{s})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if a.sessions.Len() != 1 || cmdkernel.Key(a.prefs) != before || len(a.catalog.readings) != 0 {
+	if a.sessions.Len() != 1 || cmdkernel.Key(a.prefs) != before || len(a.sourceReadings) != 0 {
 		t.Fatal("close preparation published state")
 	}
 	if len(plan.state.Sessions) != 0 || plan.state.ActiveRepo != "" || plan.state.SourceReadings[catalogSessionKey(ref)].Pages[0].Inputs.Text != p.draft.Text() {
@@ -89,16 +89,16 @@ func TestCatalogClosingSnapshotPersistsBeforePublicationAndRestart(t *testing.T)
 	}
 	a.installCatalogClosingSnapshot(plan)
 	releaseCatalogClosedSessions(plan)
-	if a.sessions.Len() != 0 || a.prefs.ActiveRepo != "" || a.catalog.readings[catalogSessionKey(ref)].Pages[0].Inputs.Text != p.draft.Text() {
+	if a.sessions.Len() != 0 || a.prefs.ActiveRepo != "" || a.sourceReadings[catalogSessionKey(ref)].Pages[0].Inputs.Text != p.draft.Text() {
 		t.Fatal("close model did not consume prepared snapshot")
 	}
-	a.catalog.store.Close()
+	a.catalog.Store().Close()
 	a.resume.store.Close()
 	b := &App{}
 	b.load()
 	catalogLoadForTest(t, b)
 	b.restorePanels()
-	if len(b.prefs.OpenSessions) != 0 || len(b.commands.executions) != 0 || b.catalog.job.Busy || b.openJob.Busy || b.catalog.readings[catalogSessionKey(ref)].Pages[0].Inputs.Text != "closed but unsent reading" {
+	if len(b.prefs.OpenSessions) != 0 || len(b.commands.executions) != 0 || b.catalog.Slot().Busy || b.openJob.Busy || b.sourceReadings[catalogSessionKey(ref)].Pages[0].Inputs.Text != "closed but unsent reading" {
 		t.Fatal("closed reading restarted as a pending action or was lost")
 	}
 }
@@ -138,7 +138,7 @@ func TestCatalogClosingSnapshotSaveFailuresKeepOpenScene(t *testing.T) {
 			before := cmdkernel.Key(a.prefs)
 			err = a.persistCatalogClosingSnapshot(plan)
 			failure, ok := err.(*configurationWriteError)
-			if !ok || failure.code != expected || a.sessions.Len() != 1 || a.current() != s || cmdkernel.Key(a.prefs) != before || len(a.catalog.readings) != 0 {
+			if !ok || failure.code != expected || a.sessions.Len() != 1 || a.current() != s || cmdkernel.Key(a.prefs) != before || len(a.sourceReadings) != 0 {
 				t.Fatal("failed close changed the live scene", err)
 			}
 			// Restore the last-good file and prove it still describes the open scene.

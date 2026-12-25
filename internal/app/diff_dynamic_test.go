@@ -1,7 +1,5 @@
 package app
 
-import "xggit/internal/stdreader"
-
 import (
 	"encoding/json"
 	"fmt"
@@ -16,6 +14,7 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 	"xggit/internal/cmdexec"
 	"xggit/internal/filebodyview"
+	"xggit/internal/stdreader"
 )
 
 func dynamicFixture(t *testing.T, layout editor.DiffLayout) (*App, *page) {

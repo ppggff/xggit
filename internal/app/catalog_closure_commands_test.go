@@ -21,7 +21,7 @@ func catalogClosureFixture(t *testing.T) (*App, *session, *page, repocatalog.Ref
 	a.save()
 	catalogLoadForTest(t, a)
 	a.syncCatalog(s.repo)
-	ref, ok := a.catalog.store.Snapshot().Resolve(s.repo.Identity())
+	ref, ok := a.catalog.Store().Snapshot().Resolve(s.repo.Identity())
 	if !ok {
 		t.Fatal("missing registered source")
 	}
@@ -38,14 +38,18 @@ func TestCatalogClosureFormalArchiveRestoreAndNoopFacts(t *testing.T) {
 		t.Fatal("archive omitted actual target/prefix", r.Status, r.Error)
 	}
 	outcome := r.Data.(catalogClosureResult)
-	if !outcome.CatalogSaved || !outcome.Archived || outcome.Closed != 1 || a.sessions.Len() != 0 || cancel != 1 || !a.catalog.store.Snapshot().Entries[ref.EntryID].Archived {
+	if !outcome.CatalogSaved || !outcome.Archived || outcome.Closed != 1 || a.sessions.Len() != 0 || cancel != 1 || !a.catalog.Store().Snapshot().Entries[ref.EntryID].Archived {
 		t.Fatal("archive did not apply actual effects", outcome)
 	}
 	saved, ok := a.catalogReading(ref)
 	if !ok || saved.Pages[0].Inputs.Text != p.draft.Text() {
 		t.Fatal("archive lost unsubmitted reading")
 	}
+	a.navigator.dirty = false
 	r = catalogRun(t, a, "catalog.restore", map[string]any{"repository": ref.EntryID})
+	if !a.navigator.dirty {
+		t.Error("the navigator does not list it again")
+	}
 	if a.sessions.Len() != 0 || !r.Data.(catalogClosureResult).CatalogSaved || r.Data.(catalogClosureResult).Archived || len(presentationFacts(r, "catalog.restored")) != 1 || len(presentationFacts(r, "repository.closed")) != 0 {
 		t.Fatal("restore reopened a source or invented closure")
 	}
@@ -63,7 +67,7 @@ func TestCatalogClosureFailedCatalogSaveDoesNotCloseOrCancel(t *testing.T) {
 	cancel := 0
 	p.fileJob.Busy = true
 	p.fileJob.Cancel = func() { cancel++ }
-	before := cmdkernel.Key(a.catalog.store.Snapshot())
+	before := cmdkernel.Key(a.catalog.Store().Snapshot())
 	path := filepath.Join(filepath.Dir(prefPath()), "catalog.json")
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -77,7 +81,7 @@ func TestCatalogClosureFailedCatalogSaveDoesNotCloseOrCancel(t *testing.T) {
 	}
 	t.Cleanup(func() { os.Remove(path); os.WriteFile(path, raw, 0600) })
 	r := a.ExecuteUICommand(a.pageCommandRequest("catalog.remove", `{"repository":"`+ref.EntryID+`"}`))
-	if r.Status != "failed" || r.Error.Code != "catalog_save_failed" || len(r.Receipts) != 0 || r.Data.(catalogClosureResult).CatalogSaved || a.sessions.Len() != 1 || cmdkernel.Key(a.catalog.store.Snapshot()) != before || cancel != 0 {
+	if r.Status != "failed" || r.Error.Code != "catalog_save_failed" || len(r.Receipts) != 0 || r.Data.(catalogClosureResult).CatalogSaved || a.sessions.Len() != 1 || cmdkernel.Key(a.catalog.Store().Snapshot()) != before || cancel != 0 {
 		t.Fatal("failed archive saved/closed/canceled", r.Status, r.Error)
 	}
 }
@@ -100,7 +104,7 @@ func TestCatalogClosureSavedArchivePrefixSurvivesSettingsFailureAndRetry(t *test
 	}
 	t.Cleanup(func() { os.Remove(path); os.WriteFile(path, raw, 0600) })
 	r := a.ExecuteUICommand(a.pageCommandRequest("catalog.remove", `{"repository":"`+ref.EntryID+`"}`))
-	if r.Status != "failed" || r.Error.Code != "settings_save_failed" || len(presentationFacts(r, "catalog.archived")) != 1 || len(presentationFacts(r, "repository.closed")) != 0 || a.sessions.Len() != 1 || cancel != 0 || !a.catalog.store.Snapshot().Entries[ref.EntryID].Archived {
+	if r.Status != "failed" || r.Error.Code != "settings_save_failed" || len(presentationFacts(r, "catalog.archived")) != 1 || len(presentationFacts(r, "repository.closed")) != 0 || a.sessions.Len() != 1 || cancel != 0 || !a.catalog.Store().Snapshot().Entries[ref.EntryID].Archived {
 		t.Fatal("partial archive prefix lost or source closed early", r.Status, r.Error)
 	}
 
@@ -139,9 +143,9 @@ func TestCatalogClosureCheckpointFailurePreventsArchiveDecision(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.Remove(path) })
-	before := cmdkernel.Key(a.catalog.store.Snapshot())
+	before := cmdkernel.Key(a.catalog.Store().Snapshot())
 	r := a.ExecuteUICommand(a.pageCommandRequest("catalog.remove", `{"repository":"`+ref.EntryID+`"}`))
-	if r.Status != "failed" || r.Error.Code != "workspace_save_failed" || len(r.Receipts) != 0 || cmdkernel.Key(a.catalog.store.Snapshot()) != before || a.sessions.Len() != 1 {
+	if r.Status != "failed" || r.Error.Code != "workspace_save_failed" || len(r.Receipts) != 0 || cmdkernel.Key(a.catalog.Store().Snapshot()) != before || a.sessions.Len() != 1 {
 		t.Fatal("archive persisted before its reading checkpoint", r.Status, r.Error)
 	}
 }
@@ -174,7 +178,7 @@ func TestCatalogClosureTargetsResolvedSourceAndArchiveOwnsWholeEntry(t *testing.
 			otherPage.draft = otherPage.draft.WithText("other unsent")
 			other := &session{repo: otherRepo, pages: workspacenav.Of(otherPage), workPages: map[string]*page{otherRepo.Path: otherPage}}
 			var second repocatalog.Reference
-			if err := a.catalog.store.Update(a.catalog.store.Snapshot().Revision, nil, func(c *repocatalog.Catalog) error {
+			if err := a.catalog.Store().Update(a.catalog.Store().Snapshot().Revision, nil, func(c *repocatalog.Catalog) error {
 				var err error
 				second, err = c.BindSource(ref.EntryID, repocatalog.Source{Kind: repocatalog.LocalGit, Local: &repocatalog.LocalLocation{Path: otherRepo.Path}, ExecutionID: repocatalog.LocalDefaultExecution, TargetObserved: true, CanonicalIdentity: otherRepo.Identity()}, []string{otherRepo.Location(), otherRepo.Identity()})
 				return err
@@ -224,6 +228,13 @@ func TestCatalogClosurePublishesActualSuccessorActivation(t *testing.T) {
 	facts := presentationFacts(r, "repository.activated")
 	if a.current() != other || len(facts) != 1 || feature.LifecycleFact.In(facts[0].After).Location != otherRepo.Location() || feature.LifecycleFact.In(facts[0].After).PageID != otherPage.id {
 		t.Fatal("closure silently changed the foreground without an actual activation fact")
+	}
+	for _, kind := range []string{"repository.closed", "repository.activated"} {
+		for _, effect := range presentationFacts(r, kind) {
+			if before, after := feature.LifecycleFact.In(effect.Before), feature.LifecycleFact.In(effect.After); before.Operation != "catalog.close" || after.Operation != "catalog.close" {
+				t.Error("names another command", kind, before.Operation, after.Operation)
+			}
+		}
 	}
 	if len(a.prefs.NavigatorRecent) == 0 || a.prefs.NavigatorRecent[0].Target != otherRepo.Identity() && a.prefs.NavigatorRecent[0].Target != otherRepo.Location() {
 		t.Fatal("successor activation bypassed actual navigation consumption", a.prefs.NavigatorRecent)

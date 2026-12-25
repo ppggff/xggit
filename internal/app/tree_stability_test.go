@@ -1,7 +1,5 @@
 package app
 
-import "xggit/internal/stdwidgets"
-
 import (
 	"context"
 	"errors"
@@ -12,6 +10,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/filelist"
 	"xggit/internal/gitread"
+	"xggit/internal/stdwidgets"
 	"xggit/internal/workspacenav"
 )
 

@@ -82,8 +82,8 @@ func (a *App) prepareCatalogClosingSnapshot(targets []*session) (*catalogClosing
 			kept = append(kept, saved)
 			continue
 		}
-		if !sourceClosed && a.catalog.store != nil {
-			if candidate, ok := a.catalog.store.Snapshot().Resolve(saved.Path); ok {
+		if !sourceClosed && a.catalog.Store() != nil {
+			if candidate, ok := a.catalog.Store().Snapshot().Resolve(saved.Path); ok {
 				ref = candidate
 			}
 		}
@@ -126,7 +126,7 @@ func (a *App) persistCatalogClosingSnapshot(p *catalogClosingSnapshot) error {
 }
 func (a *App) installCatalogClosingSnapshot(p *catalogClosingSnapshot) {
 	p.tabs.install(a)
-	a.catalog.readings = p.state.SourceReadings
+	a.sourceReadings = p.state.SourceReadings
 	a.prefs.OpenSessions = p.state.Sessions
 	a.prefs.ActiveRepo = p.state.ActiveRepo
 	a.fileCache.clear()

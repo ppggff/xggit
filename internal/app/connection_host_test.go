@@ -8,6 +8,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/connectionui"
 	"xggit/internal/connectionview"
+	"xggit/internal/feature/catalog"
 	"xggit/internal/repocatalog"
 	"xggit/internal/workspacenav"
 
@@ -16,8 +17,8 @@ import (
 
 func TestConnectionReferenceMenuUsesOneSemanticRoot(t *testing.T) {
 	a, entry, source := draftCatalogFixture(t)
-	installCatalogPanelFixture(t, a)
-	catalog := a.catalog.store.Snapshot()
+	openCatalogWindow(t, a)
+	catalog := a.catalog.Store().Snapshot()
 	execution := catalog.Entries[entry].Sources[source].ExecutionID
 	catalogRun(t, a, "catalog.section", map[string]any{"mode": "executions"})
 	catalogRun(t, a, "catalog.profile.select", map[string]any{"kind": "execution", "target": execution})
@@ -27,11 +28,11 @@ func TestConnectionReferenceMenuUsesOneSemanticRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 	roots := len(a.commands.order)
-	label := catalogName(catalog.Entries[entry]) + " · " + catalog.SourceDisplay(catalog.Entries[entry].Sources[source])
+	label := catalog.Entries[entry].Label() + " · " + catalog.SourceDisplay(catalog.Entries[entry].Sources[source])
 	if err := tt.ChooseMenuItem(label); err != nil {
 		t.Fatal(err)
 	}
-	if a.catalog.panel.Section != "repositories" || a.catalog.panel.Selected != source || len(a.commands.order) != roots+1 {
+	if shownCatalog(a).Section != "repositories" || shownCatalog(a).Selected != source || len(a.commands.order) != roots+1 {
 		t.Fatal("reference menu did not switch section and target in one root", a.error)
 	}
 	result, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
@@ -129,7 +130,7 @@ func TestConnectionWelcomeInputSubmitOpensItsPublishedPath(t *testing.T) {
 	roots := len(a.commands.order)
 	tt.Key(0, ui.KeyEnter)
 	if len(a.commands.order) != roots+1 {
-		t.Fatal("enter did not submit exactly once", a.pathInput, a.error)
+		t.Fatal("enter did not submit exactly once", a.catalog.State.Path(), a.error)
 	}
 	result, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
 	result = waitReadLifecycle(t, a, queue, result)
@@ -140,9 +141,9 @@ func TestConnectionWelcomeInputSubmitOpensItsPublishedPath(t *testing.T) {
 
 func TestConnectionCatalogPendingSaveCannotAdoptEquivalentStore(t *testing.T) {
 	a, _, source := draftCatalogFixture(t)
-	installCatalogPanelFixture(t, a)
+	openCatalogWindow(t, a)
 	catalogRun(t, a, "catalog.select", map[string]any{"repository": source})
-	a.catalog.store.Close()
+	a.catalog.Store().Close()
 	replacement, err := repocatalog.Open(filepath.Dir(prefPath()))
 	if err != nil {
 		t.Fatal(err)
@@ -151,7 +152,7 @@ func TestConnectionCatalogPendingSaveCannotAdoptEquivalentStore(t *testing.T) {
 	replace := false
 	tt := ui.NewTester(func(c *ui.Context) {
 		if replace {
-			a.catalog.store = replacement
+			useCatalog(a, replacement)
 			replace = false
 		}
 		a.catalogView(c)
@@ -171,8 +172,8 @@ func TestConnectionCatalogPendingSaveCannotAdoptEquivalentStore(t *testing.T) {
 func TestConnectionWelcomePendingClickCannotOpenNewDefaultSource(t *testing.T) {
 	a, entry, source := draftCatalogFixture(t)
 	a.sessions = workspacenav.Tabs[*session]{}
-	catalog := a.catalog.store.Snapshot()
-	name := catalogName(catalog.Entries[entry])
+	catalog := a.catalog.Store().Snapshot()
+	name := catalog.Entries[entry].Label()
 	replace := false
 	tt := ui.NewTester(func(c *ui.Context) {
 		if replace {
@@ -209,36 +210,36 @@ func TestConnectionWelcomePendingClickCannotOpenNewDefaultSource(t *testing.T) {
 
 func TestConnectionCatalogReadingRestoresWithoutReplayingDraftOrJobs(t *testing.T) {
 	a, _, source := draftCatalogFixture(t)
-	installCatalogPanelFixture(t, a)
+	openCatalogWindow(t, a)
 	catalogRun(t, a, "catalog.select", map[string]any{"repository": source})
 	catalogRun(t, a, "catalog.draft", map[string]any{"repository": source, "kind": "ssh-git", "host": "pending host", "port": "2e"})
-	a.catalog.panel.ScrollY = 100000
+	setCatalog(a, func(v *catalog.SavedWindow) { v.ScrollY = 100000 })
 	tt := ui.NewTester(a.catalogView, 620, 380)
 	tt.Frame()
 	_, reading, mounted := a.connectionUI.CatalogReading()
 	if !mounted || reading.Y <= 0 || reading.Y >= 100000 {
 		t.Fatal("native editor scroll not clamped", reading)
 	}
-	saved := a.catalogPanelSnapshot()
+	saved := a.catalog.Saved(a.catalogHost()).Catalog
 	if saved.ScrollY != reading.Y {
 		t.Fatal("snapshot missed final native reading", saved.ScrollY, reading.Y)
 	}
 	saved.ScrollY = 17
 	roots := len(a.commands.order)
-	version := a.catalog.readingVersion
-	a.installCatalogPanelSnapshot(saved)
-	if a.catalog.readingVersion <= version || a.catalogReadingValue().Y != 17 {
+	version := a.catalog.Reading(a.catalogHost()).Version
+	restoreCatalog(a, saved)
+	if a.catalog.Reading(a.catalogHost()).Version <= version || a.catalog.Reading(a.catalogHost()).Y != 17 {
 		t.Fatal("old component replaced installed reading")
 	}
 	tt.Frame()
-	_, draft := a.catalogDraftValue(source)
-	if draft.Host != "pending host" || draft.Port != "2e" || len(a.commands.order) != roots || a.catalog.job.Busy || a.openJob.Busy || sshTask(a).Busy {
+	_, draft := a.catalog.Draft(source)
+	if draft.Host != "pending host" || draft.Port != "2e" || len(a.commands.order) != roots || a.catalog.Slot().Busy || a.openJob.Busy || sshTask(a).Busy {
 		t.Fatal("restoration submitted draft, executed probe or lost raw text", draft)
 	}
 }
 func TestConnectionExecutionEditorActualSavePersistsEditedDraft(t *testing.T) {
 	a, _, wait := sharedProfileFixture(t)
-	installCatalogPanelFixture(t, a)
+	openCatalogWindow(t, a)
 	catalogRun(t, a, "catalog.section", map[string]any{"mode": "executions"})
 	catalogRun(t, a, "catalog.profile.select", map[string]any{"kind": "execution", "target": "new"})
 	wrapper := appGitWrapper(t)
@@ -251,7 +252,7 @@ func TestConnectionExecutionEditorActualSavePersistsEditedDraft(t *testing.T) {
 	tt.ClickAt(label.X+175, label.Y+label.H/2)
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Type("UI local execution")
-	if a.profileDraftValue("execution", "new").Name != "UI local execution" {
+	if a.catalog.Profile("execution", "new").Name != "UI local execution" {
 		t.Fatal("text did not use draft command", a.error)
 	}
 	roots := len(a.commands.order)
@@ -266,7 +267,7 @@ func TestConnectionExecutionEditorActualSavePersistsEditedDraft(t *testing.T) {
 		t.Fatal("profile not actually configured", result.Status, result.Error)
 	}
 	found := false
-	for _, profile := range a.catalog.store.Snapshot().Executions {
+	for _, profile := range a.catalog.Store().Snapshot().Executions {
 		if profile.Name == "UI local execution" && profile.Git == wrapper {
 			found = true
 		}

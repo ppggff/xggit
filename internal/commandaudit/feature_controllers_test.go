@@ -291,6 +291,58 @@ func (a *App) rememberSSHServer() { connections.Remember() }
 	}
 }
 
+func TestCatalogWindowIsDrivenByItsOwnFeature(t *testing.T) {
+	issues := judgeControllers(t, "internal/app/catalog_pages.go", `package app
+import "xggit/internal/feature/catalog"
+type App struct { catalog catalog.Engine; shown catalog.State; settled catalog.Settled; change *catalog.Change; edit *catalog.Edit; saving *catalog.Saving; moving *catalog.Rebinding; archiving *catalog.Archiving; opening *catalog.Opening; written catalog.Written; route catalog.Route }
+type catalogHost struct { a *App }
+func (h catalogHost) Catalog() *catalog.Engine { return &h.a.catalog }
+type otherHost struct { a *App }
+func (h otherHost) Catalog() *catalog.Engine { return &h.a.catalog }
+func (a *App) catalogFailure(err error) { a.catalog.Failed() }
+func (a *App) catalogRecovered() { a.catalog.Recovered() }
+`, []string{
+		`a.catalog.Use()`,
+		`a.catalog.MarkBroken()`,
+		`a.catalog.Recovered()`,
+		`a.catalog.Slot()`,
+		`a.catalog.Verifying()`,
+		`a.catalog.Restore()`,
+		`a.catalog.Unlisted()`,
+		`a.catalog = b.catalog`,
+		`a.catalog.State = b.catalog.State`,
+		`a.catalog.State = catalog.Fresh()`,
+		`a.shown.WithPath()`,
+		`f := catalogHost{a}.Catalog().Slot; f()`,
+		`a.shown.Unlisted()`,
+		`a.settled.Install()`,
+		`a.change.Install()`,
+		`a.edit.Install()`,
+		`a.saving.Reach()`,
+		`a.saving.Observed()`,
+		`a.saving.Save()`,
+		`save := a.saving.Save; save()`,
+		`a.moving.Reopen()`,
+		`a.moving.Save()`,
+		`a.moving.Settled()`,
+		`a.archiving.Save()`,
+		`a.opening.Observed()`,
+		`a.opening.Unlisted()`,
+		`a.written.Install()`,
+		`catalog.Close()`,
+		`catalog.Fill()`,
+	}, []string{
+		`a.catalog.Store(); a.catalog.Draft(); a.catalog.Saved(); a.catalog.RouteTo()`,
+		`a.saving.Reference(); a.moving.Base(); a.archiving.Targets(); a.route.Holds(); a.opening.Expected()`,
+		`a.shown.Shown(); a.shown.Path(); a.shown.Summary()`,
+	})
+	for name, refused := range map[string]bool{"otherHost.Catalog": true, "catalogHost.Catalog": false, "*App.catalogFailure": false, "*App.catalogRecovered": false} {
+		if strings.Contains(issues, "catalog_pages.go:"+name+"\n") != refused {
+			t.Error(name, issues)
+		}
+	}
+}
+
 func TestBrowserIsOpenedAndLeftByTheCommandsThatOpenARepository(t *testing.T) {
 	issues := judgeControllers(t, "internal/app/browse_pages.go", `package app
 import "xggit/internal/feature/browse"

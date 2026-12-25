@@ -303,9 +303,9 @@ func TestModalDismissalsShareFeatureCommandsAndKeepSideEffects(t *testing.T) {
 				owned := cmdexec.Slot{Busy: true, Seq: 8, Cancel: func() {}}
 				switch mode {
 				case "catalog":
-					a.catalog.panel.Open = true
-					a.catalog.job = owned
-					a.catalog.fromPanel = true // The fixture slot belongs to this modal.
+					setCatalogOpen(a, true)
+					*a.catalog.Slot() = owned
+					a.catalog.Verifying(true) // The fixture slot belongs to this modal.
 					draw = a.catalogView
 					want = "catalog.open"
 				case "theme":
@@ -362,7 +362,7 @@ func TestModalDismissalsShareFeatureCommandsAndKeepSideEffects(t *testing.T) {
 				s.undo.cancel = nil
 				switch mode {
 				case "catalog":
-					if a.catalog.panel.Open || a.catalog.job.Busy {
+					if shownCatalog(a).Open || a.catalog.Slot().Busy {
 						t.Fatal("catalog close lost cancel")
 					}
 				case "theme":

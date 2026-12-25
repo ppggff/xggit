@@ -1,7 +1,5 @@
 package app
 
-import "xggit/internal/stdreader"
-
 import (
 	"context"
 	"encoding/json"
@@ -15,6 +13,7 @@ import (
 
 	"github.com/egoist/mygo/ui/editor"
 	"xggit/internal/gitread"
+	"xggit/internal/stdreader"
 )
 
 func stateScaleFixture(kind string, n int) *App {

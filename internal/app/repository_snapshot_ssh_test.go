@@ -31,12 +31,12 @@ func TestRepositorySnapshotReadRealSSHFailureRecoveryAndCancellation(t *testing.
 		t.Fatal(err)
 	}
 	a.syncCatalog(r)
-	ref, ok := a.catalog.store.Snapshot().Resolve(r.Identity())
+	ref, ok := a.catalog.Store().Snapshot().Resolve(r.Identity())
 	if !ok {
 		t.Fatal("remote source missing")
 	}
-	c := a.catalog.store.Snapshot()
-	if err = a.catalog.store.Update(c.Revision, nil, func(c *repocatalog.Catalog) error {
+	c := a.catalog.Store().Snapshot()
+	if err = a.catalog.Store().Update(c.Revision, nil, func(c *repocatalog.Catalog) error {
 		id := c.InternExecution(repocatalog.ExecutionProfile{Name: "owned snapshot read", Backend: repocatalog.SSHGit, Adapter: "ssh-native", Git: cfg.Git})
 		_, err := c.Manage(ref.SourceID, nil, nil, nil, id, nil)
 		return err

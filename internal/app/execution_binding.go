@@ -1,12 +1,15 @@
 package app
 
-import "xggit/internal/gitread"
+import (
+	"xggit/internal/gitread"
+	"xggit/internal/sourceaccess"
+)
 
 // Independent reading resolves current applied configuration, without borrowing
 // the execution, source or binding of an unrelated owner-thread callback.
 func (a *App) configuredExecutionForLocation(location string) (gitread.Executor, error) {
 	if ref, ok := a.catalogLookup(location); ok {
-		return catalogSourceExecutor(a.catalog.store.Snapshot(), ref, a.gitExecutor())
+		return sourceaccess.Executor(a.catalog.Snapshot(), ref, a.gitExecutor())
 	}
 	executor := a.gitExecutor()
 	executor.SSH = gitread.SSHConfig{}

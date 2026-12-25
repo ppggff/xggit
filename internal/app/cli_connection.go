@@ -103,8 +103,8 @@ func (a *App) cliStatus(instance string, grant collaboration.Grant, author *coll
 		opened[a.collaborationSpace(s)] = true
 	}
 	repos := []cliRepository{}
-	if a.catalog.store != nil {
-		for id, entry := range a.catalog.store.Snapshot().Entries {
+	if a.catalog.Store() != nil {
+		for id, entry := range a.catalog.Store().Snapshot().Entries {
 			if !entry.Archived && grant.Allows(id) {
 				repos = append(repos, cliRepository{ID: id, Name: entry.Name, Opened: opened[id]})
 			}
@@ -135,8 +135,8 @@ func (a *App) cliConnectionText() (string, error) {
 		}
 		if number := a.collaboration.store.PublicNumber(space, kind, id); number != 0 {
 			alias := ""
-			if a.catalog.store != nil {
-				alias = a.catalog.store.Snapshot().CLINames()[space]
+			if a.catalog.Store() != nil {
+				alias = a.catalog.Store().Snapshot().CLINames()[space]
 			}
 			text += "\n# " + discussionAddress(cliObject{kind: kind, space: space, number: number}, instance, alias)
 		}

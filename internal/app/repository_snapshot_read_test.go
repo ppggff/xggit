@@ -214,14 +214,14 @@ func TestRepositorySnapshotReadRejectsReplacementCatalogStore(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("read timeout")
 	}
-	old := a.catalog.store
+	old := a.catalog.Store()
 	old.Close()
 	store, err := repocatalog.Open(filepath.Dir(prefPath()))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	a.catalog.store = store
+	useCatalog(a, store)
 	late()
 	if a.sessions.Len() != 0 || a.openJob.Result != "canceled" || a.openJob.Completed {
 		t.Fatal("old result installed into replacement store")

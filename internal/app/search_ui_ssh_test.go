@@ -27,11 +27,11 @@ func TestSearchUIRealSSHFailureCancelContextAndSnapshotRetry(t *testing.T) {
 	ensureUndoStorage(t, a)
 	// Assemble the same catalog-before-open lifecycle as production.
 	a.loadCatalog()
-	if a.catalog.err != "" {
-		t.Fatal(a.catalog.err)
+	if a.catalog.Broken() != "" {
+		t.Fatal(a.catalog.Broken())
 	}
-	if a.catalog.store != nil {
-		t.Cleanup(a.catalog.store.Close)
+	if a.catalog.Store() != nil {
+		t.Cleanup(a.catalog.Store().Close)
 	}
 	q := fileSelectionQueue(a)
 	t.Cleanup(func() {
@@ -164,17 +164,17 @@ func TestSearchUIRealSSHFailureCancelContextAndSnapshotRetry(t *testing.T) {
 	}
 	// Reconfiguration is a source-scoped root, not a page-scoped one. Its
 	// required Grep and Blob still identify the actual restored Search page.
-	if a.catalog.store == nil {
+	if a.catalog.Store() == nil {
 		a.loadCatalog()
-		if a.catalog.err != "" {
-			t.Fatal(a.catalog.err)
+		if a.catalog.Broken() != "" {
+			t.Fatal(a.catalog.Broken())
 		}
-		if a.catalog.store != nil {
-			t.Cleanup(a.catalog.store.Close)
+		if a.catalog.Store() != nil {
+			t.Cleanup(a.catalog.Store().Close)
 		}
 	}
 	a.syncCatalog(p.repo)
-	ref, ok := a.catalog.store.Snapshot().Resolve(p.repo.Identity())
+	ref, ok := a.catalog.Store().Snapshot().Resolve(p.repo.Identity())
 	if !ok {
 		t.Fatal("missing actual SSH source")
 	}

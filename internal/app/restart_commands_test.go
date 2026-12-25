@@ -79,7 +79,7 @@ func restartCommandFixture(t *testing.T) (*App, *restartFixtureHost, *restartFix
 	editForm(a, func(f *preferences.Form) { *f = a.prefs.Form() })
 	editForm(a, func(f *preferences.Form) { f.GitExecutable = "unsubmitted restart draft" })
 	p.draft = p.draft.WithText("unsubmitted query")
-	a.pathInput = "unsubmitted local path"
+	setPathInput(a, "unsubmitted local path")
 	if err := a.checkpoint(true); err != nil {
 		t.Fatal(err)
 	}
@@ -227,7 +227,7 @@ func TestRestartSaveFailuresRetainWindowSceneAndActualCompletedPrefix(t *testing
 			}
 			t.Cleanup(func() { os.Chmod(path, 0700) })
 			r := a.ExecuteUICommand(a.pageCommandRequest("app.restart", `{}`))
-			if r.Status != "failed" || a.closing || a.restarts.Pending() || host.requests != 0 || service.calls != 0 || settingsForm(a).GitExecutable != "unsubmitted restart draft" || a.pathInput != "unsubmitted local path" {
+			if r.Status != "failed" || a.closing || a.restarts.Pending() || host.requests != 0 || service.calls != 0 || settingsForm(a).GitExecutable != "unsubmitted restart draft" || a.catalog.State.Path() != "unsubmitted local path" {
 				t.Fatal("save failure lost live scene or requested quit", mode, r.Status, r.Error)
 			}
 			if (len(presentationFacts(r, "app.restart.checkpoint.saved")) == 1) != (mode == "settings") || len(presentationFacts(r, "app.restart.settings.saved")) != 0 || len(presentationFacts(r, "app.restart.process.created")) != 0 {

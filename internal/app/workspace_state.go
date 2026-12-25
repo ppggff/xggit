@@ -13,6 +13,7 @@ import (
 	"time"
 	"xggit/internal/durablefile"
 	"xggit/internal/feature/activity"
+	"xggit/internal/feature/catalog"
 	"xggit/internal/feature/connections"
 	"xggit/internal/feature/logs"
 	"xggit/internal/feature/operations"
@@ -92,8 +93,8 @@ type savedPanels struct {
 	CommandSequences   []UISequenceRun       `json:",omitempty"`
 	CommandLibrary     savedCommandLibrary   `json:",omitempty"`
 	activity.SavedPanel
-	VersionFiles               versions.Saved
-	Catalog                    catalogPanelState
+	VersionFiles versions.Saved
+	catalog.SavedCatalog
 	ThemeEditor                themeedit.State
 	ThemeEditorX, ThemeEditorY float32
 	connections.SavedWindow
@@ -101,11 +102,11 @@ type savedPanels struct {
 	logs.Saved
 	operations.SavedHistory
 	settings.SavedSettings
-	Updates                                                          bool
-	MessageX, MessageY                                               float32
-	PathInput, NavigatorQuery, NavigatorCategory, NavigatorSelection string
-	Palette, Message                                                 bool
-	MessageCommit                                                    gitread.Commit
+	Updates                                               bool
+	MessageX, MessageY                                    float32
+	NavigatorQuery, NavigatorCategory, NavigatorSelection string
+	Palette, Message                                      bool
+	MessageCommit                                         gitread.Commit
 }
 type workspaceState struct {
 	TabLayouts     map[pagekind.Kind]tabLayout `json:",omitzero"`
@@ -193,7 +194,7 @@ func (a *App) loadWorkspace() {
 		// streamed save after restart. Do not retain the original buffer.
 		a.resume.snapshotBytes = len(data)
 	}
-	a.catalog.readings = v.SourceReadings
+	a.sourceReadings = v.SourceReadings
 	a.notices.installHistory(v.Notifications)
 	a.prefs.OpenSessions = v.Sessions
 	a.prefs.ActiveRepo = v.ActiveRepo
@@ -218,11 +219,11 @@ func (a *App) workspaceSnapshot() ([]byte, error) {
 	sessions, active := a.captureSessionState()
 	n := a.navigator
 	v := workspaceState{Version: workspaceVersion, Sessions: sessions, ActiveRepo: active, Inputs: a.resume.inputs, Focus: a.resume.focus, ResumeToken: a.resume.resumeToken, TabLayouts: a.tabLayouts}
-	v.SourceReadings = a.catalog.readings
+	v.SourceReadings = a.sourceReadings
 	v.omitLegacyPageLayouts()
 	v.Notifications = a.notices.history
 	editor := a.themes.Saved(a.themeHost())
-	v.Panels = savedPanels{SavedPanel: a.activity.State.Save(), VersionFiles: a.versions.Save(a.versionsHost()), ThemeEditor: editor.Editor, ThemeEditorX: editor.X, ThemeEditorY: editor.Y, SavedWindow: a.connections.State.Save(), Commands: a.snapshotCommandPanel(), Saved: a.logs.Save(), SavedHistory: a.operations.Save(a.operationsHost()), Updates: a.updates.State.Open(), SavedSettings: a.settings.Saved(a.settingsHost()), MessageX: a.messageReadingValue().X, MessageY: a.messageReadingValue().Y, PathInput: a.pathInput, NavigatorQuery: n.query, NavigatorCategory: n.category, NavigatorSelection: n.selectedID, Palette: a.palette, Message: a.messageOpen, MessageCommit: a.messageCommit}
+	v.Panels = savedPanels{SavedPanel: a.activity.State.Save(), VersionFiles: a.versions.Save(a.versionsHost()), ThemeEditor: editor.Editor, ThemeEditorX: editor.X, ThemeEditorY: editor.Y, SavedWindow: a.connections.State.Save(), Commands: a.snapshotCommandPanel(), Saved: a.logs.Save(), SavedHistory: a.operations.Save(a.operationsHost()), Updates: a.updates.State.Open(), SavedSettings: a.settings.Saved(a.settingsHost()), MessageX: a.messageReadingValue().X, MessageY: a.messageReadingValue().Y, SavedCatalog: a.catalog.Saved(a.catalogHost()), NavigatorQuery: n.query, NavigatorCategory: n.category, NavigatorSelection: n.selectedID, Palette: a.palette, Message: a.messageOpen, MessageCommit: a.messageCommit}
 	if a.resume.restoreFocus != "" {
 		v.Focus = a.resume.restoreFocus
 	}
@@ -234,9 +235,6 @@ func (a *App) workspaceSnapshot() ([]byte, error) {
 	}
 	if pending := a.resume.versionFiles; pending != nil && pending.epoch == a.versions.State.Epoch() {
 		v.Panels.VersionFiles = pending.saved
-	}
-	if a.resume.panels == nil {
-		v.Panels.Catalog = a.catalogPanelSnapshot()
 	}
 	if a.restoreActive != "" {
 		v.ActiveRepo = a.restoreActive
@@ -334,7 +332,6 @@ func (a *App) restorePanels() {
 	w.panels = nil
 	a.messageX, a.messageY = v.MessageX, v.MessageY
 	a.messageSession++
-	a.pathInput = v.PathInput
 	a.navigator.inputSession++
 	a.navigator.focusSerial++
 	a.navigator.readingVersion++
@@ -356,7 +353,7 @@ func (a *App) restorePanels() {
 		w.navigatorSession = &session
 	}
 	a.connections.Restore(v.SavedWindow)
-	a.installCatalogPanelSnapshot(v.Catalog)
+	a.catalog.Restore(a.catalogHost(), v.SavedCatalog)
 	a.themes.Restore(theme.Saved{Editor: v.ThemeEditor, X: v.ThemeEditorX, Y: v.ThemeEditorY})
 	a.refreshTheme()
 	a.settings.Restore(a.settingsHost(), v.SavedSettings, v.ThemeEditor.ReturnSettings)

@@ -42,7 +42,7 @@ func contextData(t *testing.T, r automation.Response) map[string]any {
 }
 func TestAutomationContextPermissionIdentityAndPurity(t *testing.T) {
 	a, p, req := contextFixture(t)
-	a.pathInput = "PRIVATE DRAFT"
+	setPathInput(a, "PRIVATE DRAFT")
 	p.draft = p.draft.WithText("PRIVATE DRAFT")
 	a.prefs.GitExecutable = "PRIVATE EXECUTOR"
 	original := a.UIState()

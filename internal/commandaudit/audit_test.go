@@ -391,7 +391,7 @@ func TestRetiredThemeMutationCannotBeApproved(t *testing.T) {
 }
 
 func TestCandidateDomainsCannotReceiveExecutionAuthority(t *testing.T) {
-	for _, domain := range []string{"fuzzymatch", "repopath", "pathlabel", "catalogstate"} {
+	for _, domain := range []string{"fuzzymatch", "repopath", "pathlabel"} {
 		for _, body := range []string{
 			`import "os"; func helper(){os.Remove("workspace")}`,
 			`import "xggit/internal/gitread"; func helper(r *gitread.Repo){r.Tree(nil,"HEAD")}`,
@@ -544,13 +544,8 @@ func TestRetiredCatalogPanelExecutionAndPaintWritesCannotBeApproved(t *testing.T
 		`func (a *App) helper(){a.openCatalog()}`,
 		`func (a *App) catalogCommand(id string){switch id{case "catalog.open":run()}}`,
 		`func (a *App) profileCommand(id string){switch id{case "catalog.section":run()}}`,
-		`func (a *App) projectRepositoryEditor(c *u.Context){p:=&a.catalog.panel;p.Selected="changed"}`,
-		`func (a *App) projectRepositoryEditor(c *u.Context){d:=a.catalogDraftFor("new");draw(d)}`,
-		`func (a *App) catalogFrame(c *u.Context){d:=a.profileDraftFor("execution","new");draw(d)}`,
-		`func (a *App) catalogFrame(c *u.Context){a.catalog.job.Stop()}`,
-		`func (a *App) catalogHomeEntries(){a.catalog.panel.Query=""}`,
+		`func (a *App) catalogFrame(c *u.Context){a.catalog.Slot().Stop()}`,
 		`func (a *App) catalogCall(){a.catalog.job.err="bad"}`,
-		`func (a *App) installCatalogPanelSnapshot(){a.ExecuteUICommand(req)}`,
 	} {
 		root := t.TempDir()
 		writeSource(t, root, "view.go", fixture+"\n"+body)
@@ -670,8 +665,6 @@ func TestCatalogActivationCannotRegainFallbackOrUICapability(t *testing.T) {
 		`func (a *App) restorePanels(){prepare:=a.resolveCatalogWrite;prepare(id,args)}`,
 		`func (a *App) helperView(c *u.Context){save:=a.publishCatalogWrite;button.OnClick(func(){save(exec,next,ref)})}`,
 		`func (a *App) restorePanels(){a.publishCatalogWrite(exec,next,ref)}`,
-		`func (a *App) helperView(c *u.Context){draw(a.prepareObservedCatalogWrite(plan,repo))}`,
-		`func (a *App) helperView(c *u.Context){resolve:=catalogSourceExecutor;draw(resolve(snapshot,ref,defaults))}`,
 		`func (a *App) helperView(c *u.Context){executor:=a.catalogExecutor;draw(executor(location))}`,
 		`func (a *App) helperView(c *u.Context){read:=a.loadTag;button.OnClick(func(){read(page)})}`,
 		`func (a *App) startCatalogSave(id string,args Args){run()}`,
@@ -695,8 +688,6 @@ func TestCatalogActivationCannotRegainFallbackOrUICapability(t *testing.T) {
 		`func (a *App) helperView(c *u.Context){reload:=a.startCatalogReload;button.OnClick(func(){reload(exec,plan,binding)})}`,
 		`func (a *App) helperView(c *u.Context){read:=a.beginCatalogReloadReading;button.OnClick(func(){read(exec,plan,target)})}`,
 		`func (a *App) restoreSession(){read:=a.beginCatalogReloadReading;read(exec,plan,target)}`,
-		`func (a *App) helperView(c *u.Context){plan:=a.prepareObservedCatalogSource;button.OnClick(func(){plan(intent,repo)})}`,
-		`func (a *App) restorePanels(){plan:=a.prepareObservedCatalogSource;plan(intent,repo)}`,
 		`func (a *App) helperView(c *u.Context){capture:=captureSessionReading;draw(capture(session))}`,
 		`func (a *App) helperView(c *u.Context){prepare:=prepareCatalogSourceReading;draw(prepare(snapshot,repo))}`,
 		`func (a *App) helperView(c *u.Context){prepare:=a.prepareCatalogSourceInstallation;draw(prepare(plan,read,catalog,ref))}`,

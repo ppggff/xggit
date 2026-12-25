@@ -10,6 +10,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/connectionform"
+	"xggit/internal/feature/catalog"
 	"xggit/internal/feature/connections"
 	"xggit/internal/gitread"
 )
@@ -54,7 +55,7 @@ func TestSSHNativeCommandAndSourceProfile(t *testing.T) {
 	if e := a.catalogExecutorForTest(r.Location()); e.SSH.Adapter != "ssh-native" {
 		t.Fatal("strategy lost during catalog import", e)
 	}
-	ref, _ := a.catalog.store.Snapshot().Resolve(r.Identity())
+	ref, _ := a.catalog.Store().Snapshot().Resolve(r.Identity())
 	a.current().current().draft = a.current().current().draft.WithText("unsubmitted native search")
 	for _, adapter := range []string{"ssh-helper", "ssh-native"} {
 		raw, _ := json.Marshal(map[string]any{"repository": ref.EntryID, "adapter": adapter, "python": "python3"})
@@ -68,7 +69,7 @@ func TestSSHNativeCommandAndSourceProfile(t *testing.T) {
 		if got := a.current(); got.repo.Endpoint.EffectiveAdapter() != adapter || got.current().draft.Text() != "unsubmitted native search" {
 			t.Fatal("source switch lost strategy/reading", got.repo.Endpoint, got.current().draft.Text())
 		}
-		current, _ := a.catalog.store.Snapshot().Resolve(a.current().repo.Identity())
+		current, _ := a.catalog.Store().Snapshot().Resolve(a.current().repo.Identity())
 		if current != ref {
 			t.Fatal("strategy change created another source", current, ref)
 		}
@@ -106,7 +107,7 @@ func TestSSHNativeStrategyDraftRestoreWithoutReplay(t *testing.T) {
 	a.save()
 	catalogLoadForTest(t, a)
 	a.syncCatalog(s.repo)
-	if d := a.catalogDraftFor("new"); d.Adapter != "ssh-native" {
+	if d := draftOf(a, "new"); d.Adapter != "ssh-native" {
 		t.Fatal(d)
 	}
 	catalogRun(t, a, "catalog.profile.draft", map[string]any{"kind": "execution", "target": "new", "mode": "ssh-git", "adapter": "ssh-native", "python": "/unsent/python", "connection": "unsent"})
@@ -117,18 +118,18 @@ func TestSSHNativeStrategyDraftRestoreWithoutReplay(t *testing.T) {
 	if err := a.checkpoint(true); err != nil {
 		t.Fatal(err)
 	}
-	a.catalog.store.Close()
+	a.catalog.Store().Close()
 	a.resume.store.Close()
 	b := &App{}
 	b.load()
 	catalogLoadForTest(t, b)
 	b.restorePanels()
-	if b.profileDraftFor("execution", "new").Adapter != "ssh-native" || b.catalogDraftFor("new").Adapter != "ssh-native" || sshForm(b).Adapter != "ssh-native" || b.catalog.job.Busy || sshTask(b).Busy || b.openJob.Busy {
+	if b.catalog.Profile("execution", "new").Adapter != "ssh-native" || draftOf(b, "new").Adapter != "ssh-native" || sshForm(b).Adapter != "ssh-native" || b.catalog.Slot().Busy || sshTask(b).Busy || b.openJob.Busy {
 		t.Fatal("draft lost or replayed")
 	}
 	var parts = []string{"ssh-git", "/repo", "", "host", "", "", "", "git", "python3"}
 	raw, _ := json.Marshal(parts)
-	if got := normalizeCatalogBaseline(string(raw)); got != catalogTargetKey(catalogDraft{Kind: "ssh-git", Path: "/repo", Host: "host", Git: "git", Python: "python3"}) {
+	if got := restoredBaseline(b, string(raw)); got != (catalog.Draft{Kind: "ssh-git", Path: "/repo", Host: "host", Git: "git", Python: "python3"}).Source() {
 		t.Fatal("old baseline no longer compatible", got)
 	}
 }

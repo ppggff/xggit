@@ -17,7 +17,7 @@ import (
 
 func TestAutomationProjectionsPureAndAllowlisted(t *testing.T) {
 	a, _, p := operationFixture(t)
-	a.pathInput = "PRIVATE-DRAFT"
+	setPathInput(a, "PRIVATE-DRAFT")
 	p.draft = p.draft.WithText("PRIVATE-DRAFT")
 	a.prefs.GitExecutable = "PRIVATE-PROGRAM"
 	r := auxiliaryRun(t, a, "layout.panel", cmdexec.Args{Panel: "sidebar", Visible: cmdexec.Bool(false)})

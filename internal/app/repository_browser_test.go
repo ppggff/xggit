@@ -189,10 +189,10 @@ func TestRepositoryBrowserFillsOnlyTheOriginalCatalogDraft(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	installCatalogPanelFixture(t, a)
+	openCatalogWindow(t, a)
 	catalogRun(t, a, "catalog.select", map[string]any{"repository": "new"})
 	catalogRun(t, a, "catalog.draft", map[string]any{"repository": "new", "name": "Unsubmitted name"})
-	storeBefore := cmdkernel.Key(a.catalog.store.Snapshot())
+	storeBefore := cmdkernel.Key(a.catalog.Store().Snapshot())
 	run := func(mode string, args cmdexec.Args) cmdexec.Result {
 		t.Helper()
 		args.Mode = mode
@@ -219,7 +219,7 @@ func TestRepositoryBrowserFillsOnlyTheOriginalCatalogDraft(t *testing.T) {
 	}
 	run("select", cmdexec.Args{Target: "repository"})
 	local := run("choose", cmdexec.Args{})
-	_, draft := a.catalogDraftValue("new")
+	_, draft := a.catalog.Draft("new")
 	if len(presentationFacts(local, "catalog.draft.applied")) != 1 || a.browse.State.Open() || draft.Path != repo || draft.Name != "Unsubmitted name" || draft.Kind != "local-git" {
 		t.Fatal("local folder was not returned to its original draft", draft)
 	}
@@ -227,11 +227,11 @@ func TestRepositoryBrowserFillsOnlyTheOriginalCatalogDraft(t *testing.T) {
 	run("source", cmdexec.Args{Target: "saved:remote"})
 	run("select", cmdexec.Args{Target: "repository"})
 	run("choose", cmdexec.Args{})
-	_, draft = a.catalogDraftValue("new")
+	_, draft = a.catalog.Draft("new")
 	if draft.Kind != "ssh-git" || draft.Connection != "remote" || draft.Host != "host-a" || filepath.Base(draft.Path) != "repository" || draft.Name != "Unsubmitted name" {
 		t.Fatal("selected SSH source was not returned with its path", draft)
 	}
-	if cmdkernel.Key(a.catalog.store.Snapshot()) != storeBefore || a.sessions.Len() != 0 {
+	if cmdkernel.Key(a.catalog.Store().Snapshot()) != storeBefore || a.sessions.Len() != 0 {
 		t.Fatal("the chooser saved or opened a repository")
 	}
 	run("catalog", cmdexec.Args{Repository: "new"})
@@ -244,7 +244,7 @@ func TestRepositoryBrowserFillsOnlyTheOriginalCatalogDraft(t *testing.T) {
 		t.Fatal("stale picker altered a newer draft", rejected)
 	}
 	run("close", cmdexec.Args{})
-	_, draft = a.catalogDraftValue("new")
+	_, draft = a.catalog.Draft("new")
 	if draft.Name != "Edited while browsing" || a.browse.State.Open() {
 		t.Fatal("closing a stale picker altered the current draft", draft)
 	}

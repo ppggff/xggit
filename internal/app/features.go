@@ -7,6 +7,7 @@ import (
 	"xggit/internal/feature/about"
 	"xggit/internal/feature/activity"
 	"xggit/internal/feature/browse"
+	"xggit/internal/feature/catalog"
 	"xggit/internal/feature/connections"
 	"xggit/internal/feature/export"
 	"xggit/internal/feature/favorites"
@@ -32,6 +33,7 @@ func registeredFeatures() []registeredFeature {
 		bindFeature(updates.Feature(), func(t availabilityContext) updates.Host { return t.updatesHost() }),
 		bindFeature(logs.Feature(), func(t availabilityContext) logs.Host { return t.logsHost() }),
 		bindFeature(browse.Feature(), func(t availabilityContext) browse.Host { return t.browseHost() }),
+		bindFeature(catalog.Feature(), func(t availabilityContext) catalog.Host { return t.catalogHost() }),
 		bindFeature(connections.Feature(), func(t availabilityContext) connections.Host { return t.connectionsHost() }),
 		bindFeature(export.Feature(), func(t availabilityContext) export.Host { return t.exportHost() }),
 		bindFeature(keyboard.Feature(), func(t availabilityContext) keyboard.Host { return t.keyboardHost() }),

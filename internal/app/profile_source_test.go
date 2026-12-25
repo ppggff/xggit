@@ -10,6 +10,7 @@ import (
 	"time"
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
+	"xggit/internal/feature/catalog"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
 
@@ -36,12 +37,12 @@ func TestSourceSwitchRealGitReadingIsolationFailureAndReturn(t *testing.T) {
 	catalogLoadForTest(t, a)
 	a.syncCatalog(p.repo)
 	t.Cleanup(func() {
-		a.catalog.job.Stop()
+		a.catalog.Slot().Stop()
 		for _, s := range a.sessions.All() {
 			s.stop()
 		}
 	})
-	c := a.catalog.store.Snapshot()
+	c := a.catalog.Store().Snapshot()
 	base, _ := c.Resolve(p.repo.Identity())
 	p.draft = p.draft.WithText("original draft")
 	original := a.current()
@@ -65,7 +66,7 @@ func TestSourceSwitchRealGitReadingIsolationFailureAndReturn(t *testing.T) {
 	if len(bookmarks) == 0 || bookmarks[0].Target != a.current().current().commit.OID || bookmarks[0].Label != "Different source" {
 		t.Fatal("source primary body bypassed navigation receipt", bookmarks)
 	}
-	c = a.catalog.store.Snapshot()
+	c = a.catalog.Store().Snapshot()
 	newRef, _ := c.Resolve(target)
 	if newRef.EntryID != base.EntryID || newRef.SourceID == base.SourceID || a.sessions.Len() != 1 || a.current() == original || a.current().current().draft.Text() != "" {
 		t.Fatal("source state leaked", newRef)
@@ -74,20 +75,20 @@ func TestSourceSwitchRealGitReadingIsolationFailureAndReturn(t *testing.T) {
 	if !ok || saved.Pages[0].Inputs.Text != "original draft" {
 		t.Fatal("old reading lost")
 	}
-	if draft := a.catalogDraftFor(a.catalog.panel.Selected); draft.Path != target && draft.Path != a.current().repo.Path {
+	if draft := draftOf(a, shownCatalog(a).Selected); draft.Path != target && draft.Path != a.current().repo.Path {
 		t.Fatal("editor stayed on previous source", draft.Path)
 	}
 	current := a.current()
 	revision := c.Revision
 	r = profileRun(t, a, wait, "repo.source.configure", map[string]any{"repository": base.EntryID, "path": "/missing/source"})
-	if r.Status != "failed" || a.current() != current || a.catalog.store.Snapshot().Revision != revision {
+	if r.Status != "failed" || a.current() != current || a.catalog.Store().Snapshot().Revision != revision {
 		t.Fatal("invalid source replaced page", r)
 	}
 	r = profileRun(t, a, wait, "repo.source.select", map[string]any{"repository": base.EntryID, "target": base.SourceID})
 	if r.Status != "completed" || a.current().current().draft.Text() != "original draft" {
 		t.Fatal("return did not restore", r)
 	}
-	if len(a.catalog.store.Snapshot().Entries[base.EntryID].Sources) != 2 {
+	if len(a.catalog.Store().Snapshot().Entries[base.EntryID].Sources) != 2 {
 		t.Fatal("old source discarded")
 	}
 }
@@ -95,13 +96,13 @@ func TestSharedExecutionProfileCRUDAndSourceBinding(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	catalogLoadForTest(t, a)
 	a.syncCatalog(p.repo)
-	t.Cleanup(a.catalog.job.Stop)
+	t.Cleanup(a.catalog.Slot().Stop)
 	r := profileRun(t, a, wait, "execution.configure", map[string]any{"name": "Shared Local", "kind": "local-git", "git": "git"})
 	if r.Status != "completed" {
 		t.Fatal(r)
 	}
 	id := a.connections.State.Check().Target
-	ref, _ := a.catalog.store.Snapshot().Resolve(p.repo.Identity())
+	ref, _ := a.catalog.Store().Snapshot().Resolve(p.repo.Identity())
 	r = profileRun(t, a, wait, "repo.source.configure", map[string]any{"repository": ref.EntryID, "execution": id})
 	if r.Status != "completed" {
 		t.Fatal(r)
@@ -127,7 +128,7 @@ func TestSharedExecutionProfileCRUDAndSourceBinding(t *testing.T) {
 	}
 	unused := a.connections.State.Check().Target
 	catalogRun(t, a, "execution.remove", map[string]any{"target": unused})
-	if _, exists := a.catalog.store.Snapshot().Executions[unused]; exists {
+	if _, exists := a.catalog.Store().Snapshot().Executions[unused]; exists {
 		t.Fatal("unused profile not removed")
 	}
 	raw, _ = json.Marshal(map[string]any{"repository": ref.EntryID, "execution": "sh -c bad"})
@@ -143,7 +144,7 @@ func TestSourceChangeRecoveryAndProfileDraftNoReplay(t *testing.T) {
 	p.draft = p.draft.WithText("old source draft")
 	a.captureSessions()
 	saved := a.prefs.OpenSessions[0]
-	base, _ := a.catalog.store.Snapshot().Resolve(s.repo.Identity())
+	base, _ := a.catalog.Store().Snapshot().Resolve(s.repo.Identity())
 	var selected repocatalog.Reference
 	if err := a.catalogUpdate(func(c *repocatalog.Catalog) error {
 		var err error
@@ -163,22 +164,22 @@ func TestSourceChangeRecoveryAndProfileDraftNoReplay(t *testing.T) {
 	}
 	catalogRun(t, a, "catalog.section", map[string]any{"mode": "connections"})
 	catalogRun(t, a, "catalog.profile.draft", map[string]any{"kind": "connection", "target": "new", "host": "incomplete-", "port": "22unfinished", "name": "Unsubmitted"})
-	a.catalog.panel.Open = true
+	setCatalogOpen(a, true)
 	if err := a.checkpoint(true); err != nil {
 		t.Fatal(err)
 	}
-	a.catalog.store.Close()
+	a.catalog.Store().Close()
 	a.resume.store.Close()
 	b := &App{}
 	b.load()
 	catalogLoadForTest(t, b)
 	b.restorePanels()
-	if b.catalog.panel.Section != "connections" || b.profileDraftFor("connection", "new").Port != "22unfinished" || b.catalog.job.Busy || b.connections.State.Check() != nil {
+	if shownCatalog(b).Section != "connections" || b.catalog.Profile("connection", "new").Port != "22unfinished" || b.catalog.Slot().Busy || b.connections.State.Check() != nil {
 		t.Fatal("profile restore replayed/lost")
 	}
 	state := b.UIState()
 	state.Catalog.Panel.ProfileDrafts["connection/new"].Host = "mutated"
-	if b.profileDraftFor("connection", "new").Host == "mutated" {
+	if b.catalog.Profile("connection", "new").Host == "mutated" {
 		t.Fatal("profile query not detached")
 	}
 	b.refreshTheme()
@@ -191,9 +192,9 @@ func TestSourceConfigureCancelAndConflictRetainOldPage(t *testing.T) {
 			a, p, wait := readingFixture(t)
 			catalogLoadForTest(t, a)
 			a.syncCatalog(p.repo)
-			t.Cleanup(a.catalog.job.Stop)
-			ref, _ := a.catalog.store.Snapshot().Resolve(p.repo.Identity())
-			a.catalog.panel.Open = true
+			t.Cleanup(a.catalog.Slot().Stop)
+			ref, _ := a.catalog.Store().Snapshot().Resolve(p.repo.Identity())
+			setCatalogOpen(a, true)
 			original := a.current()
 			target := secondSourceRepo(t)
 			raw, _ := json.Marshal(map[string]any{"repository": ref.EntryID, "path": target})
@@ -209,7 +210,7 @@ func TestSourceConfigureCancelAndConflictRetainOldPage(t *testing.T) {
 				}
 			}
 			r := wait(pending)
-			if r.Status == "completed" || a.current() != original || len(a.catalog.store.Snapshot().Entries[ref.EntryID].Sources) != 1 {
+			if r.Status == "completed" || a.current() != original || len(a.catalog.Store().Snapshot().Entries[ref.EntryID].Sources) != 1 {
 				t.Fatal("late source switch applied", r)
 			}
 		})
@@ -219,8 +220,8 @@ func TestRetainedSourceIdentityFailureDoesNotShowAnotherRepo(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	catalogLoadForTest(t, a)
 	a.syncCatalog(p.repo)
-	t.Cleanup(a.catalog.job.Stop)
-	base, _ := a.catalog.store.Snapshot().Resolve(p.repo.Identity())
+	t.Cleanup(a.catalog.Slot().Stop)
+	base, _ := a.catalog.Store().Snapshot().Resolve(p.repo.Identity())
 	originalPath := p.repo.Path
 	target := secondSourceRepo(t)
 	if r := profileRun(t, a, wait, "repo.source.configure", map[string]any{"repository": base.EntryID, "path": target}); r.Status != "completed" {
@@ -245,7 +246,7 @@ func TestSourceReturnRestoresLastLinkedWorktree(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	catalogLoadForTest(t, a)
 	a.syncCatalog(p.repo)
-	t.Cleanup(a.catalog.job.Stop)
+	t.Cleanup(a.catalog.Slot().Stop)
 	linked := filepath.Join(t.TempDir(), "linked")
 	if out, err := exec.Command("git", "-C", p.repo.Path, "worktree", "add", "-q", "-b", "reading-linked", linked).CombinedOutput(); err != nil {
 		t.Fatal(err, string(out))
@@ -258,7 +259,7 @@ func TestSourceReturnRestoresLastLinkedWorktree(t *testing.T) {
 	p.repo = r
 	p.draft = p.draft.WithText("linked draft")
 	a.syncCatalog(r)
-	base, _ := a.catalog.store.Snapshot().Resolve(r.Identity())
+	base, _ := a.catalog.Store().Snapshot().Resolve(r.Identity())
 	target := secondSourceRepo(t)
 	result := profileRun(t, a, wait, "repo.source.configure", map[string]any{"repository": base.EntryID, "path": target})
 	if result.Status != "completed" {
@@ -275,11 +276,11 @@ func TestStartupPrefersExistingDefaultReadingAndLegacySSHUsesActualSource(t *tes
 	a.save()
 	catalogLoadForTest(t, a)
 	a.syncCatalog(s.repo)
-	base, _ := a.catalog.store.Snapshot().Resolve(s.repo.Identity())
+	base, _ := a.catalog.Store().Snapshot().Resolve(s.repo.Identity())
 	ep := gitread.SSHConfig{Host: "retained-host", Git: "/source/a/git", Python: "python3"}
 	var remote repocatalog.Reference
 	if err := a.catalogUpdate(func(c *repocatalog.Catalog) error {
-		execution, connection, err := a.installCandidateProfiles(c, catalogDraft{Kind: "ssh-git"}, gitread.Executor{SSH: ep})
+		execution, connection, err := (catalog.Draft{Kind: "ssh-git"}).Profiles(c, gitread.Executor{SSH: ep})
 		if err != nil {
 			return err
 		}
@@ -305,11 +306,11 @@ func TestStartupPrefersExistingDefaultReadingAndLegacySSHUsesActualSource(t *tes
 		t.Fatal(err)
 	}
 	r := &gitread.Repo{Path: "/remote", Common: "/remote/.git", Endpoint: ep}
-	before := a.catalog.store.Snapshot().Entries[base.EntryID].Sources[base.SourceID].ExecutionID
+	before := a.catalog.Store().Snapshot().Entries[base.EntryID].Sources[base.SourceID].ExecutionID
 	if err := a.recordCatalogSSH(r); err != nil {
 		t.Fatal(err)
 	}
-	c := a.catalog.store.Snapshot()
+	c := a.catalog.Store().Snapshot()
 	if c.Entries[base.EntryID].Sources[base.SourceID].ExecutionID != before || c.Executions[c.Entries[remote.EntryID].Sources[remote.SourceID].ExecutionID].Git != ep.Git {
 		t.Fatal("legacy SSH wrote onto default source")
 	}
@@ -328,7 +329,7 @@ func TestRealSSHSharedProfilesAndSourceConfiguration(t *testing.T) {
 	queue := make(chan func(), 256)
 	a.uiPost = func(fn func()) { queue <- fn }
 	t.Cleanup(func() {
-		a.catalog.job.Stop()
+		a.catalog.Slot().Stop()
 		for _, s := range a.sessions.All() {
 			s.stop()
 		}
@@ -352,9 +353,9 @@ func TestRealSSHSharedProfilesAndSourceConfiguration(t *testing.T) {
 		t.Fatal(result)
 	}
 	conn := a.connections.State.Check().Target
-	revision := a.catalog.store.Snapshot().Revision
+	revision := a.catalog.Store().Snapshot().Revision
 	result = run("connection.probe", map[string]any{"target": conn})
-	if result.Status != "completed" || a.catalog.store.Snapshot().Revision != revision {
+	if result.Status != "completed" || a.catalog.Store().Snapshot().Revision != revision {
 		t.Fatal("probe saved config", result)
 	}
 	result = run("execution.configure", map[string]any{"name": "Remote Git", "kind": "ssh-git", "connection": conn, "python": "python3"})
@@ -362,18 +363,18 @@ func TestRealSSHSharedProfilesAndSourceConfiguration(t *testing.T) {
 		t.Fatal(result)
 	}
 	execution := a.connections.State.Check().Target
-	base, _ := a.catalog.store.Snapshot().Resolve("/repo")
+	base, _ := a.catalog.Store().Snapshot().Resolve("/repo")
 	result = run("repo.source.configure", map[string]any{"repository": base.EntryID, "kind": "ssh-git", "path": path, "connection": conn, "execution": execution})
 	if result.Status != "completed" || a.current().repo.Endpoint.Host != host || len(a.current().refs) != 4 || len(a.current().worktrees) != 2 {
 		t.Fatal("real source bind", result)
 	}
-	c := a.catalog.store.Snapshot()
+	c := a.catalog.Store().Snapshot()
 	chosen := c.Entries[base.EntryID].Sources[c.Entries[base.EntryID].DefaultSourceID]
 	if chosen.SSH.ConnectionID != conn || chosen.ExecutionID != execution {
 		t.Fatal("shared references not saved")
 	}
 	result = run("execution.configure", map[string]any{"target": execution, "git": "/missing/xggit-qa-git"})
-	if result.Status != "failed" || a.catalog.store.Snapshot().Revision != c.Revision {
+	if result.Status != "failed" || a.catalog.Store().Snapshot().Revision != c.Revision {
 		t.Fatal("failed program changed shared config", result)
 	}
 	raw, _ := json.Marshal(map[string]any{"target": conn, "host": "must-not-contact"})
@@ -391,10 +392,9 @@ func TestSourceDraftOwnershipAndOfflineMetadataAfterNormalization(t *testing.T) 
 	a.save()
 	catalogLoadForTest(t, a)
 	a.syncCatalog(s.repo)
-	ref, _ := a.catalog.store.Snapshot().Resolve(s.repo.Identity())
+	ref, _ := a.catalog.Store().Snapshot().Resolve(s.repo.Identity())
 	catalogRun(t, a, "catalog.select", map[string]any{"repository": ref.EntryID})
-	d := a.catalogDraftFor(a.catalog.panel.Selected)
-	if a.catalog.panel.Selected != ref.SourceID {
+	if shownCatalog(a).Selected != ref.SourceID {
 		t.Fatal("entry selection did not resolve source")
 	}
 	if err := a.catalogUpdate(func(c *repocatalog.Catalog) error {
@@ -407,13 +407,17 @@ func TestSourceDraftOwnershipAndOfflineMetadataAfterNormalization(t *testing.T) 
 	}); err != nil {
 		t.Fatal(err)
 	}
-	d.Name = "Offline rename"
-	installCatalogPanelFixture(t, a)
+	setCatalog(a, func(v *catalog.SavedWindow) {
+		d := draftOf(a, v.Selected)
+		d.Name = "Offline rename"
+		v.Drafts[v.Selected] = &d
+	})
+	openCatalogWindow(t, a)
 	tt := ui.NewTester(a.catalogView, 1100, 800)
 	if err := tt.Click(a.tr("保存")); err != nil {
 		t.Fatal(err)
 	}
-	if a.catalog.store.Snapshot().Entries[ref.EntryID].Name != "Offline rename" || a.catalog.job.Busy {
+	if a.catalog.Store().Snapshot().Entries[ref.EntryID].Name != "Offline rename" || a.catalog.Slot().Busy {
 		t.Fatal("metadata unexpectedly revalidated normalized path")
 	}
 }

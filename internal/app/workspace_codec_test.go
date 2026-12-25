@@ -263,10 +263,10 @@ func TestTabBoundaryFrozenV2Restart(t *testing.T) {
 		}
 		t.Cleanup(a.resume.store.Close)
 		a.loadCatalog()
-		if a.catalog.store == nil || a.catalog.err != "" {
-			t.Fatal(a.catalog.err)
+		if a.catalog.Store() == nil || a.catalog.Broken() != "" {
+			t.Fatal(a.catalog.Broken())
 		}
-		t.Cleanup(a.catalog.store.Close)
+		t.Cleanup(a.catalog.Store().Close)
 		a.loadCollaboration()
 		if a.collaboration.store == nil {
 			t.Fatal(a.collaboration.err)
@@ -294,7 +294,7 @@ func TestTabBoundaryFrozenV2Restart(t *testing.T) {
 	for _, saved := range want.Sessions {
 		p := saved.Pages[saved.Active]
 		id := p.PageID + "/" + p.Collaboration.Editing
-		ref, ok := a.catalog.store.Snapshot().Resolve(saved.Path)
+		ref, ok := a.catalog.Store().Snapshot().Resolve(saved.Path)
 		if !ok {
 			t.Fatal("missing source for draft", saved.Path)
 		}
@@ -317,11 +317,11 @@ func TestTabBoundaryFrozenV2Restart(t *testing.T) {
 	}
 	a.resume.store.Close()
 	a.collaboration.store.Close()
-	a.catalog.store.Close()
+	a.catalog.Store().Close()
 	b := start()
 	got := b.prefs.OpenSessions
 	if b.restoreActive != want.ActiveRepo || len(got) != 2 || got[0].Path != want.Sessions[0].Path ||
-		!reflect.DeepEqual(got[1], a.restore[1]) || !reflect.DeepEqual(b.catalog.readings, want.SourceReadings) ||
+		!reflect.DeepEqual(got[1], a.restore[1]) || !reflect.DeepEqual(b.sourceReadings, want.SourceReadings) ||
 		b.resume.panels.PathInput != want.Panels.PathInput {
 		t.Fatal("mid-restore checkpoint lost the selected repository, pending B, source reading or panel draft")
 	}

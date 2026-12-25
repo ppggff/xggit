@@ -28,7 +28,7 @@ func TestCatalogManagementOfflineMetadataProfilesAndDetachedDraft(t *testing.T) 
 	a.save()
 	catalogLoadForTest(t, a)
 	a.syncCatalog(s.repo)
-	ref, _ := a.catalog.store.Snapshot().Resolve("/repo")
+	ref, _ := a.catalog.Store().Snapshot().Resolve("/repo")
 	a.openQueue = []string{"/pending-restore"}
 	if result := a.ExecuteUICommand(a.pageCommandRequest("catalog.close", `{"repository":"/repo"}`)); result.Error == nil || a.sessions.Len() != 1 || len(a.openQueue) != 1 {
 		t.Fatal("close discarded pending restoration", result)
@@ -39,17 +39,17 @@ func TestCatalogManagementOfflineMetadataProfilesAndDetachedDraft(t *testing.T) 
 		t.Fatal("tab name not synchronized")
 	}
 	catalogRun(t, a, "catalog.filter", map[string]any{"query": "My", "mode": "favorites", "sort": "name"})
-	if entries := a.catalogEntries(); len(entries) != 1 || entries[0].ID != ref.EntryID {
+	if entries := catalogEntries(a); len(entries) != 1 || entries[0].ID != ref.EntryID {
 		t.Fatal(entries)
 	}
 	catalogRun(t, a, "catalog.draft", map[string]any{"repository": ref.EntryID, "name": "Unsubmitted", "group": ""})
 	state := a.UIState()
 	state.Catalog.Panel.Drafts[ref.SourceID].Name = "mutated"
-	if a.catalog.panel.Drafts[ref.SourceID].Name != "Unsubmitted" {
+	if shownCatalog(a).Drafts[ref.SourceID].Name != "Unsubmitted" {
 		t.Fatal("query aliased draft")
 	}
 	catalogRun(t, a, "catalog.edit", map[string]any{"repository": ref.EntryID, "group": ""})
-	_, e, source, _ := a.catalog.store.Snapshot().Lookup(ref.EntryID)
+	_, e, source, _ := a.catalog.Store().Snapshot().Lookup(ref.EntryID)
 	if e.Group != "" || e.Name != "My Repo" {
 		t.Fatal(e)
 	}
@@ -80,7 +80,7 @@ func TestCatalogCloseArchiveRecoveryAndDraftsDoNotReplay(t *testing.T) {
 	a.save()
 	catalogLoadForTest(t, a)
 	a.syncCatalog(s.repo)
-	ref, _ := a.catalog.store.Snapshot().Resolve("/repo")
+	ref, _ := a.catalog.Store().Snapshot().Resolve("/repo")
 	p.draft = p.draft.WithText("unsubmitted search")
 	p.currentPath = "remember.go"
 	catalogRun(t, a, "catalog.draft", map[string]any{"repository": "new", "path": "/never/probe", "git": "/bad/candidate", "name": "unfinished"})
@@ -100,17 +100,17 @@ func TestCatalogCloseArchiveRecoveryAndDraftsDoNotReplay(t *testing.T) {
 	if a.sessions.Len() != 0 {
 		t.Fatal("restore replayed open")
 	}
-	a.catalog.panel.Open = true
+	setCatalogOpen(a, true)
 	if err := a.checkpoint(true); err != nil {
 		t.Fatal(err)
 	}
-	a.catalog.store.Close()
+	a.catalog.Store().Close()
 	a.resume.store.Close()
 	b := &App{}
 	b.load()
 	catalogLoadForTest(t, b)
 	b.restorePanels()
-	if !b.catalog.panel.Open || b.catalog.panel.Query != "keep input" || b.catalog.panel.Drafts["new"].Git != "/bad/candidate" || b.catalog.job.Busy || b.openJob.Busy {
+	if !shownCatalog(b).Open || shownCatalog(b).Query != "keep input" || shownCatalog(b).Drafts["new"].Git != "/bad/candidate" || b.catalog.Slot().Busy || b.openJob.Busy {
 		t.Fatal("draft restore replayed/lost")
 	}
 	if _, ok := b.catalogReading(ref); !ok {
@@ -135,7 +135,7 @@ func TestCatalogRealGitRegistrationConfigFailureAndReopen(t *testing.T) {
 	catalogLoadForTest(t, a)
 	a.syncCatalog(p.repo)
 	t.Cleanup(func() {
-		a.catalog.job.Stop()
+		a.catalog.Slot().Stop()
 		for _, s := range a.sessions.All() {
 			s.stop()
 		}
@@ -149,21 +149,21 @@ func TestCatalogRealGitRegistrationConfigFailureAndReopen(t *testing.T) {
 	if result.Status != "completed" {
 		t.Fatal(result)
 	}
-	c := a.catalog.store.Snapshot()
+	c := a.catalog.Store().Snapshot()
 	ref, _ := c.Resolve(p.repo.Path)
 	_, e, source, _ := c.Lookup(ref.EntryID)
 	if !e.Favorite || source.ExecutionID == repocatalog.LocalDefaultExecution || repoName(a.current()) != "Fixture" {
 		t.Fatal(e, source)
 	}
-	before := a.catalog.store.Snapshot()
+	before := a.catalog.Store().Snapshot()
 	result = run("catalog.edit", map[string]any{"repository": ref.EntryID, "git": "/does/not/exist"})
-	if result.Status != "failed" || a.catalog.store.Snapshot().Revision != before.Revision || a.current().current() != p {
+	if result.Status != "failed" || a.catalog.Store().Snapshot().Revision != before.Revision || a.current().current() != p {
 		t.Fatal("failed config modified state", result)
 	}
 	p.draft = p.draft.WithText("keep reopening")
 	catalogRun(t, a, "catalog.close", map[string]any{"repository": ref.EntryID})
 	result = run("catalog.activate", map[string]any{"repository": ref.EntryID})
-	if result.Status != "completed" || a.current().current().draft.Text() != "keep reopening" || len(a.catalog.readings) != 0 {
+	if result.Status != "completed" || a.current().current().draft.Text() != "keep reopening" || len(a.sourceReadings) != 0 {
 		t.Fatal("reading reopen failed", result)
 	}
 	catalogRun(t, a, "catalog.close", map[string]any{"repository": ref.EntryID})
@@ -181,7 +181,7 @@ func TestCatalogWorkspaceV1BackupAndNativeView(t *testing.T) {
 	}
 	catalogLoadForTest(t, a)
 	a.restorePanels()
-	installCatalogPanelFixture(t, a)
+	openCatalogWindow(t, a)
 	a.refreshTheme()
 	tt := ui.NewTester(a.view, 1100, 800)
 	tt.Frame()
@@ -205,14 +205,14 @@ func TestCatalogAsyncSaveConflictAndCancelKeepCatalog(t *testing.T) {
 			a, p, wait := readingFixture(t)
 			catalogLoadForTest(t, a)
 			a.syncCatalog(p.repo)
-			t.Cleanup(a.catalog.job.Stop)
-			a.catalog.panel.Open = true
+			t.Cleanup(a.catalog.Slot().Stop)
+			setCatalogOpen(a, true)
 			raw, _ := json.Marshal(map[string]any{"kind": "local-git", "path": p.repo.Path, "name": "should not commit"})
 			pending := a.ExecuteUICommand(a.pageCommandRequest("catalog.add", string(raw)))
 			if pending.Status != "accepted" {
 				t.Fatal(pending)
 			}
-			before := a.catalog.store.Snapshot()
+			before := a.catalog.Store().Snapshot()
 			if scenario == "conflict" {
 				if err := a.catalogUpdate(func(c *repocatalog.Catalog) error { c.Sort = "name"; return nil }); err != nil {
 					t.Fatal(err)
@@ -225,7 +225,7 @@ func TestCatalogAsyncSaveConflictAndCancelKeepCatalog(t *testing.T) {
 				t.Fatal("stale/canceled save committed", result)
 			}
 			ref, _ := before.Resolve(p.repo.Path)
-			_, entry, _, _ := a.catalog.store.Snapshot().Lookup(ref.EntryID)
+			_, entry, _, _ := a.catalog.Store().Snapshot().Lookup(ref.EntryID)
 			if entry.Name == "should not commit" {
 				t.Fatal("stale name applied")
 			}
@@ -266,7 +266,7 @@ func TestCatalogLayoutStartsAtTopAndAdaptsToNarrowWindow(t *testing.T) {
 	catalogLoadForTest(t, a)
 	a.syncCatalog(s.repo)
 	a.refreshTheme()
-	installCatalogPanelFixture(t, a)
+	openCatalogWindow(t, a)
 	for _, width := range []float32{1100, 600} {
 		tt := ui.NewTester(func(c *ui.Context) { a.beginKeyboardInputs(); a.catalogView(c) }, int(width), 800)
 		tt.Frame()

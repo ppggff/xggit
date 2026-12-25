@@ -157,7 +157,7 @@ func TestExecutionConfigurationCatalogFailureKeepsSavedPrefixAndPartialRecord(t 
 			}
 			r := a.ExecuteUICommand(a.pageExportRequest(id, args))
 			fn := <-queue
-			a.catalog.store.Close()
+			a.catalog.Store().Close()
 			fn()
 			r = wait(r.RequestID)
 			kind := "git.configured"
@@ -186,11 +186,11 @@ func TestExecutionConfigurationPublishesOnlyActualDefaultCatalogChange(t *testin
 	catalogLoadForTest(t, a)
 	_, wait := gitSettingQueue(t, a)
 	value := appGitWrapper(t)
-	before := a.catalog.store.Snapshot()
+	before := a.catalog.Store().Snapshot()
 	r := a.ExecuteUICommand(a.pageExportRequest("git.configure", cmdexec.Args{Executable: cmdexec.Text(value)}))
 	r = wait(r.RequestID)
 	facts := presentationFacts(r, "catalog.execution.synced")
-	after := a.catalog.store.Snapshot()
+	after := a.catalog.Store().Snapshot()
 	if r.Status != "completed" || len(facts) != 1 || feature.CatalogFact.In(facts[0].Before).Revision != before.Revision || feature.CatalogFact.In(facts[0].After).Revision != after.Revision || feature.CatalogFact.In(facts[0].After).ApplicationGit != value || after.Revision != before.Revision+1 {
 		t.Fatal("actual default profile write missing", r.Status, r.Error)
 	}
@@ -252,21 +252,21 @@ func TestExecutionConfigurationSameValueRetryRepairsPartialCatalogFailure(t *tes
 	value := appGitWrapper(t)
 	r := a.ExecuteUICommand(a.pageExportRequest("git.configure", cmdexec.Args{Executable: cmdexec.Text(value)}))
 	fn := <-queue
-	a.catalog.store.Close()
+	a.catalog.Store().Close()
 	fn()
 	r = wait(r.RequestID)
-	if r.Status != "failed" || r.Error.Code != "catalog_save_failed" || a.catalog.err == "" {
+	if r.Status != "failed" || r.Error.Code != "catalog_save_failed" || a.catalog.Broken() == "" {
 		t.Fatal("missing initial partial failure")
 	}
 	reopened, err := repocatalog.Open(filepath.Dir(prefPath()))
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.catalog.store = reopened
+	useCatalog(a, reopened)
 	t.Cleanup(reopened.Close)
 	r = a.ExecuteUICommand(a.pageExportRequest("git.configure", cmdexec.Args{Executable: cmdexec.Text(value)}))
 	r = wait(r.RequestID)
-	if r.Status != "completed" || a.catalog.err != "" || a.catalog.message != "" || a.error != "" || len(presentationFacts(r, "catalog.execution.synced")) != 1 || a.catalog.store.Snapshot().Executions[repocatalog.LocalDefaultExecution].Git != value {
+	if r.Status != "completed" || a.catalog.Broken() != "" || a.catalog.Recovered() != "" || a.error != "" || len(presentationFacts(r, "catalog.execution.synced")) != 1 || a.catalog.Store().Snapshot().Executions[repocatalog.LocalDefaultExecution].Git != value {
 		t.Fatal("same-value retry did not repair catalog and release management", r.Status, r.Error)
 	}
 	installSettingsViewFixture(a)
@@ -285,23 +285,23 @@ func TestExecutionConfigurationDifferentValueRecoveryRetainsUnrelatedError(t *te
 	first := appGitWrapper(t)
 	r := a.ExecuteUICommand(a.pageExportRequest("git.configure", cmdexec.Args{Executable: cmdexec.Text(first)}))
 	fn := <-queue
-	a.catalog.store.Close()
+	a.catalog.Store().Close()
 	fn()
 	r = wait(r.RequestID)
-	if r.Status != "failed" || a.catalog.err == "" {
+	if r.Status != "failed" || a.catalog.Broken() == "" {
 		t.Fatal("missing initial failure")
 	}
 	reopened, err := repocatalog.Open(filepath.Dir(prefPath()))
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.catalog.store = reopened
+	useCatalog(a, reopened)
 	t.Cleanup(reopened.Close)
 	a.error = "another operation failed"
 	second := appGitWrapper(t)
 	r = a.ExecuteUICommand(a.pageExportRequest("git.configure", cmdexec.Args{Executable: cmdexec.Text(second)}))
 	r = wait(r.RequestID)
-	if r.Status != "completed" || a.catalog.err != "" || a.catalog.message != "" || a.error != "another operation failed" || a.prefs.GitExecutable != second || a.catalog.store.Snapshot().Executions[repocatalog.LocalDefaultExecution].Git != second || len(presentationFacts(r, "catalog.execution.synced")) != 1 {
+	if r.Status != "completed" || a.catalog.Broken() != "" || a.catalog.Recovered() != "" || a.error != "another operation failed" || a.prefs.GitExecutable != second || a.catalog.Store().Snapshot().Executions[repocatalog.LocalDefaultExecution].Git != second || len(presentationFacts(r, "catalog.execution.synced")) != 1 {
 		t.Fatal("recovery left stale catalog or erased unrelated error", r.Status, r.Error)
 	}
 }

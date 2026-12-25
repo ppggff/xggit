@@ -3,10 +3,9 @@ package app
 import (
 	"strconv"
 
-	"xggit/internal/cmdexec"
-	"xggit/internal/cmdkernel"
 	"xggit/internal/connectionform"
 	"xggit/internal/feature/browse"
+	"xggit/internal/feature/catalog"
 	"xggit/internal/repocatalog"
 )
 
@@ -15,53 +14,45 @@ import (
 type catalogFolders struct{ a *App }
 
 func (v catalogFolders) Connections() map[string]repocatalog.ConnectionProfile {
-	if v.a.catalog.store == nil {
-		return nil
-	}
-	return v.a.catalog.store.Snapshot().Connections
+	return v.a.catalog.Snapshot().Connections
 }
 
 func (v catalogFolders) Draft() (browse.Draft, bool) {
-	a, panel := v.a, v.a.catalog.panel
-	if !panel.Open || panel.Section != "" && panel.Section != "repositories" || a.catalogPanelDisabled("catalog.select") != "" {
+	a, shown := v.a, v.a.catalog.State.Shown()
+	if !shown.ShowsRepositories() || catalog.Unavailable(a.catalogHost()) != "" {
 		return browse.Draft{}, false
 	}
-	key, _ := a.catalogDraftValue(panel.Selected)
-	return browse.Draft{Key: key, Window: a.catalogPanelToken(), Token: a.draftFormState("catalog", key).Token}, true
+	key, _ := a.catalog.Draft(shown.Selected)
+	return browse.Draft{Key: key, Window: a.catalogToken(), Token: a.catalog.DraftToken(a.commandRun(), key)}, true
 }
 
 func (v catalogFolders) Resolve(repository string) string {
-	key, _ := v.a.catalogDraftValue(repository)
+	key, _ := v.a.catalog.Draft(repository)
 	return key
 }
 
 func (v catalogFolders) Location(draft browse.Draft) browse.Location {
-	_, d := v.a.catalogDraftValue(draft.Key)
+	_, d := v.a.catalog.Draft(draft.Key)
 	return browse.Location{Remote: d.Kind == "ssh-git", Connection: d.Connection,
 		Address: connectionform.Address{Host: d.Host, User: d.User, Port: d.Port, Path: d.Path, Git: d.Git, Python: d.Python, Adapter: d.Adapter}}
 }
 
 func (v catalogFolders) Fill(draft browse.Draft, choice browse.Choice) (browse.Filling, error) {
-	args := cmdexec.Args{Repository: draft.Key, ProjectionToken: draft.Token, Path: choice.Path, Kind: "local-git",
-		Present: map[string]bool{"kind": true, "path": true, "host": true, "user": true, "port": true, "connection": true}}
-	server := choice.Server
+	kind, connection, server, port := "local-git", "", choice.Server, ""
 	if server.Host != "" {
-		args.Kind, args.Host, args.User, args.Connection = "ssh-git", server.Host, server.User, choice.Connection
+		kind, connection = "ssh-git", choice.Connection
 		if server.Port != 0 {
-			args.Port = strconv.Itoa(server.Port)
+			port = strconv.Itoa(server.Port)
 		}
 	}
-	if _, before := v.a.catalogDraftValue(draft.Key); args.Kind != before.Kind {
-		args.Present["git"], args.Present["python"] = true, true
-		args.Git, args.Python = server.Git, server.Python
+	fields := catalog.Fields{Kind: &kind, Path: &choice.Path, Host: &server.Host, User: &server.User, Port: &port, Connection: &connection}
+	if _, before := v.a.catalog.Draft(draft.Key); kind != before.Kind {
+		fields.Git, fields.Python = &server.Git, &server.Python
 	}
-	edit, err := v.a.resolveCatalogDraft(args)
+	h := v.a.catalogHost()
+	edit, err := catalog.Fill(h, draft.Key, draft.Token, fields)
 	if err != nil {
 		return browse.Filling{}, err
 	}
-	filling := browse.Filling{Target: edit.after, Install: edit.swap}
-	if edit.changed {
-		filling.Effects = []cmdkernel.Effect{{Kind: edit.kind, Before: edit.before, After: edit.after}}
-	}
-	return filling, nil
+	return browse.Filling{Target: edit.Target(), Effects: edit.Effects(), Install: func() { edit.Install(h) }}, nil
 }

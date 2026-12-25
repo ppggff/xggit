@@ -11,6 +11,7 @@ import (
 	"xggit/internal/connectionui"
 	"xggit/internal/connectionview"
 	"xggit/internal/feature/browse"
+	"xggit/internal/feature/catalog"
 	"xggit/internal/gitread"
 )
 
@@ -104,15 +105,17 @@ func TestVisitsAreKeptOnlyAfterTheyAreSaved(t *testing.T) {
 
 func TestOnlyAnEditableDraftIsFilled(t *testing.T) {
 	a, _, _ := draftCatalogFixture(t)
-	installCatalogPanelFixture(t, a)
+	openCatalogWindow(t, a)
 	folders := catalogFolders{a}
 	if _, ok := folders.Draft(); !ok {
 		t.Fatal("the window edits a repository")
 	}
 	for name, change := range map[string]func(bool){
-		"closed":          func(on bool) { a.catalog.panel.Open = !on },
-		"another section": func(on bool) { a.catalog.panel.Section = map[bool]string{true: "connections"}[on] },
-		"verifying":       func(on bool) { a.catalog.job.Busy = on },
+		"closed": func(on bool) { setCatalogOpen(a, !on) },
+		"another section": func(on bool) {
+			setCatalog(a, func(v *catalog.SavedWindow) { v.Section = map[bool]string{true: "connections"}[on] })
+		},
+		"verifying": func(on bool) { a.catalog.Slot().Busy = on },
 	} {
 		change(true)
 		if _, ok := folders.Draft(); ok {
@@ -124,11 +127,11 @@ func TestOnlyAnEditableDraftIsFilled(t *testing.T) {
 
 func TestFilledDraftKeepsProgramsOfTheSameKindOfSource(t *testing.T) {
 	a, _, _ := draftCatalogFixture(t)
-	installCatalogPanelFixture(t, a)
+	openCatalogWindow(t, a)
 	catalogRun(t, a, "catalog.select", map[string]any{"repository": "new"})
 	catalogRun(t, a, "catalog.draft", map[string]any{"repository": "new", "kind": "local-git", "path": "/old", "git": "/my/git"})
 	folders := catalogFolders{a}
-	fill := func(choice browse.Choice) (catalogDraft, int) {
+	fill := func(choice browse.Choice) (catalog.Draft, int) {
 		t.Helper()
 		draft, ok := folders.Draft()
 		if !ok {
@@ -139,7 +142,7 @@ func TestFilledDraftKeepsProgramsOfTheSameKindOfSource(t *testing.T) {
 			t.Fatal(err)
 		}
 		filling.Install()
-		_, d := a.catalogDraftValue("new")
+		_, d := a.catalog.Draft("new")
 		return d, len(filling.Effects)
 	}
 	if d, effects := fill(browse.Choice{Path: "/chosen"}); d.Path != "/chosen" || d.Git != "/my/git" || effects != 1 {

@@ -7,12 +7,12 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/catalog"
 	"xggit/internal/feature/export"
 	"xggit/internal/feature/search"
 	"xggit/internal/feature/versions"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
-	"xggit/internal/repocatalog"
 )
 
 // Applied content identity/counts only. Never retain code, matches or errors in
@@ -318,11 +318,11 @@ func (a *App) newReadLifecycleExecution(result cmdexec.Result, v *readLifecycleI
 		target.Revision = v.message.after.Revision
 	}
 	if source := v.catalogSource; source != nil {
-		target = catalogClosureTarget(source.before, source.base, source.id, "prepared")
+		target = source.change.Target()
 		feature.LifecycleFact.Set(&target, &v.state)
 	}
 	if w := v.catalogWrite; w != nil {
-		target = catalogWriteTarget(w.before, w.ref, w, "prepared")
+		target = w.saving.Target()
 		feature.LifecycleFact.Set(&target, &v.state)
 	}
 	if v.fixedFile != nil {
@@ -362,30 +362,25 @@ func (a *App) newReadLifecycleExecution(result cmdexec.Result, v *readLifecycleI
 	e := cmdexec.New(result, k, v)
 	k.OnTerminal = func() {
 		if source := v.catalogSource; source != nil {
-			source.store, source.binding = nil, nil
-			source.before = repocatalog.Catalog{}
-			source.args = cmdexec.Args{}
+			source.change, source.binding = nil, nil
 			for _, owner := range source.owners {
 				owner.owner, owner.active, owner.unavailable = nil, nil, nil
 				owner.pages, owner.workPages, owner.fences = nil, nil, nil
 			}
 			source.owners = nil
-			source.foreground, source.origin, source.owner, source.page = nil, nil, nil, nil
-			source.installation = nil
+			source.foreground, source.owner, source.page = nil, nil, nil
 			v.catalogSource = nil
 		}
 		if reading := v.catalogReload; reading != nil {
 			for _, target := range reading.targets {
 				target.owner, target.page, target.tasks = nil, nil, nil
 			}
-			reading.store, reading.targets = nil, nil
+			reading.route, reading.targets = catalog.Route{}, nil
 			v.catalogReload = nil
 		}
 		if w := v.catalogWrite; w != nil {
-			w.store, w.validationBinding = nil, nil
+			w.saving, w.validationBinding = nil, nil
 			w.foreground, w.origin = nil, nil
-			w.before, w.next = repocatalog.Catalog{}, repocatalog.Catalog{}
-			w.args = cmdexec.Args{}
 			for _, target := range w.reloads {
 				target.owner, target.page = nil, nil
 				target.tasks = nil
@@ -394,7 +389,7 @@ func (a *App) newReadLifecycleExecution(result cmdexec.Result, v *readLifecycleI
 			v.catalogWrite = nil
 		}
 		if c := v.catalogActivation; c != nil {
-			c.store, c.owner, c.foreground, c.page, c.origin, c.saved = nil, nil, nil, nil, nil, nil
+			c.source, c.owner, c.foreground, c.page, c.origin, c.saved = nil, nil, nil, nil, nil, nil
 			c.placeholder, c.placeholderSnapshot = nil, nil
 			v.catalogActivation = nil
 		}
@@ -563,7 +558,7 @@ func (a *App) readLifecycleGuard(e *cmdexec.Execution, j *cmdexec.Slot, generati
 	}
 	if v != nil && v.catalogWrite != nil {
 		w := v.catalogWrite
-		if !w.saved {
+		if !w.saving.Saved() {
 			return a.catalogWriteTaskGuard(w, j, generation)
 		}
 		if a.catalogWriteValid(w) != nil {

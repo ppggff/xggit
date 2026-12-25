@@ -39,10 +39,10 @@ func (a *App) shellHeaderToken(themes []theme.Listed) string {
 		}
 	}
 	var catalogRevision uint64
-	if a.catalog.store != nil {
-		catalogRevision = a.catalog.store.Revision()
+	if a.catalog.Store() != nil {
+		catalogRevision = a.catalog.Store().Revision()
 	}
-	return cmdkernel.Key([]any{a.shellScene(), a.shellRoster(), a.sessions.Selection(), active, detailsAvailable, detailsHidden, a.prefs.Sidebar, a.prefs.SidebarHidden, a.maximizedDetail() != nil, a.prefs.ToolbarSlots, a.prefs.ToolbarOrder, a.prefs.ToolbarUsage, a.workspacePanelOpen(), a.prefs.Theme, a.themes.State.Open(), a.prefs.Language, themes, fmt.Sprintf("%p", a.catalog.store), catalogRevision, a.catalogChangeDisabled()})
+	return cmdkernel.Key([]any{a.shellScene(), a.shellRoster(), a.sessions.Selection(), active, detailsAvailable, detailsHidden, a.prefs.Sidebar, a.prefs.SidebarHidden, a.maximizedDetail() != nil, a.prefs.ToolbarSlots, a.prefs.ToolbarOrder, a.prefs.ToolbarUsage, a.workspacePanelOpen(), a.prefs.Theme, a.themes.State.Open(), a.prefs.Language, themes, fmt.Sprintf("%p", a.catalog.Store()), catalogRevision, a.catalogChangeDisabled()})
 }
 func (a *App) projectShellHeader(c *ui.Context, width float32) shellHeaderFrame {
 	themes := a.themeList(c.Locale())
@@ -93,9 +93,9 @@ func (a *App) projectShellHeader(c *ui.Context, width float32) shellHeaderFrame 
 	newRepository := v.Open
 	newRepository.Label = tr(c, "新增…")
 	openMenu := []shellview.MenuItem{{Control: newRepository}}
-	if a.catalog.store != nil {
-		catalog := a.catalog.store.Snapshot()
-		entries := catalogEntriesFor(catalog, "", "normal")
+	if a.catalog.Store() != nil {
+		catalog := a.catalog.Store().Snapshot()
+		entries := a.catalog.Home()
 		names := make(map[string]int, len(entries))
 		for _, entry := range entries {
 			names[entry.Label()]++

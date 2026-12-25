@@ -69,7 +69,7 @@ func (a *App) commandJobRefs() []commandJobRef {
 	appJobs := [...]commandJobRef{
 		{job: &a.openJob, name: "open-repository"}, {job: &a.chooseJob, name: "choose-repository"},
 		{job: a.exports.Slot(), name: "export"}, {job: program, name: "git-configuration"},
-		{job: server, name: "ssh-probe"}, {job: &a.catalog.job, name: "catalog-management"},
+		{job: server, name: "ssh-probe"}, {job: a.catalog.Slot(), name: "catalog-management"},
 		{job: reading, name: "diagnostics"}, {job: follow, name: "diagnostics-live"},
 	}
 	count := len(appJobs)

@@ -12,8 +12,8 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/catalog"
 	"xggit/internal/feature/logs"
-	"xggit/internal/repocatalog"
 )
 
 type UICommandFormState struct {
@@ -27,7 +27,6 @@ type auxiliaryIntent struct {
 	messageRead    *historyMetadataRequest
 	step           *feature.Step // instead of kind and swap
 	catalogClosure *catalogClosureIntent
-	catalogPanel   *catalogPanelIntent
 	panelOpen      *panelOpenIntent
 	before, after  cmdkernel.Target
 	kind           string
@@ -44,7 +43,7 @@ func auxiliaryCommand(id string) bool {
 	if id == "notification.history" || id == "ui.mark.set" || id == "ui.mark.clear" {
 		return true
 	}
-	return catalogClosureCommand(id) || catalogPanelCommand(id) || panelOpenCommand(id) || id == "commands.output" || id == "automation.configure" || id == "automation.report" || id == "commands.sequence.cancel" || id == "message.open" || id == "commands.form" || id == "panel.close" || definitionCommand(id) || commandLibraryCommand(id) || navigatorInputCommand(id) || draftCommand(id)
+	return catalogClosureCommand(id) || panelOpenCommand(id) || id == "commands.output" || id == "automation.configure" || id == "automation.report" || id == "commands.sequence.cancel" || id == "message.open" || id == "commands.form" || id == "panel.close" || definitionCommand(id) || commandLibraryCommand(id) || navigatorInputCommand(id) || draftCommand(id)
 }
 func formState(id string, values map[string]string) UICommandFormState {
 	v := UICommandFormState{ID: id, Key: cmdkernel.Key(values), Fields: len(values)}
@@ -76,7 +75,7 @@ func (a *App) panelAux(panel string) (*feature.PanelSummary, error) {
 		v = formAux(a.commands.panel.id, a.commands.panel.values, a.commands.panel.open)
 		v.Session = a.commands.panel.panelSession
 	case "catalog":
-		x := catalogPanelFact(a.catalog.panel.State, a.catalog.panel.Drafts, a.catalog.panel.ProfileDrafts, a.catalog.panelEpoch)
+		x := a.catalog.State.Summary()
 		v = &x
 	case "diagnostics":
 		x := a.logs.PanelSummary()
@@ -132,13 +131,19 @@ func (a *App) resolveAuxiliary(id string, args cmdexec.Args) (*auxiliaryIntent, 
 		return &auxiliaryIntent{step: step, after: step.Target}, nil
 	}
 	if id == "panel.close" && args.Panel == "catalog" {
-		return a.resolveCatalogPanel("catalog.open", cmdexec.Args{Visible: cmdexec.Bool(false), ProjectionToken: args.ProjectionToken})
+		h := a.catalogHost()
+		closing, err := catalog.Close(h, args.ProjectionToken)
+		if err != nil {
+			return nil, err
+		}
+		step, err := feature.NewStep(h, closing)
+		if err != nil {
+			return nil, err
+		}
+		return &auxiliaryIntent{step: step, after: step.Target}, nil
 	}
 	if catalogClosureCommand(id) {
 		return a.resolveCatalogClosure(id, args)
-	}
-	if catalogPanelCommand(id) {
-		return a.resolveCatalogPanel(id, args)
 	}
 	if panelOpenCommand(id) {
 		return a.resolvePanelOpen(id, args)
@@ -364,15 +369,12 @@ func (a *App) newAuxiliaryExecution(result cmdexec.Result, v *auxiliaryIntent) (
 		v.afterApply = nil
 		v.persist = nil
 		v.panelOpen = nil
-		v.catalogPanel = nil
 		if v.step != nil && v.step.Release != nil {
 			v.step.Release()
 		}
 		v.step = nil
 		if p := v.catalogClosure; p != nil {
-			p.store = nil
-			p.before = repocatalog.Catalog{}
-			p.next = repocatalog.Catalog{}
+			p.change = nil
 			p.targets = nil
 		}
 		v.catalogClosure = nil
@@ -386,9 +388,6 @@ func (a *App) applyAuxiliary(e *cmdexec.Execution) error {
 	if catalogClosureCommand(e.Result.CommandID) && (auxiliaryOf(e) == nil || auxiliaryOf(e).catalogClosure == nil) {
 		return fmt.Errorf("缺少正式目录关闭合同")
 	}
-	if catalogPanelCommand(e.Result.CommandID) && (auxiliaryOf(e) == nil || auxiliaryOf(e).catalogPanel == nil) {
-		return fmt.Errorf("缺少正式目录面板合同")
-	}
 	if !e.Kernel.Running() {
 		return fmt.Errorf("命令已结束")
 	}
@@ -397,9 +396,6 @@ func (a *App) applyAuxiliary(e *cmdexec.Execution) error {
 	}
 	if v := auxiliaryOf(e).catalogClosure; v != nil {
 		return a.applyCatalogClosure(e, v)
-	}
-	if v := auxiliaryOf(e).catalogPanel; v != nil {
-		return a.applyCatalogPanel(e, v)
 	}
 	if v := auxiliaryOf(e).panelOpen; v != nil {
 		return a.applyPanelOpen(e, v)
@@ -435,9 +431,6 @@ func (a *App) publishAuxiliary(e *cmdexec.Execution, v *auxiliaryIntent) error {
 	}
 	if v.step != nil {
 		return applyStep(e, v)
-	}
-	if v.catalogPanel != nil {
-		return a.applyCatalogPanel(e, v.catalogPanel)
 	}
 	if v.kind == "" || v.swap == nil {
 		return fmt.Errorf("辅助状态发布缺少准备合同")

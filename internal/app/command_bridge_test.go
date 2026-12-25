@@ -22,7 +22,7 @@ func TestCommandBridgeVersionTokensAndIdentityWithoutLogging(t *testing.T) {
 		t.Fatal("missing independent identity/context or phase token", r)
 	}
 	committed := *r.CommittedToken
-	a.pathInput = "unrelated later draft"
+	setPathInput(a, "unrelated later draft")
 	one, ok := a.UICommandResult(r.RequestID)
 	if !ok || one.AfterToken == committed || *one.CommittedToken != committed || one.Status != "completed" {
 		t.Fatal("query token replaced commit-time token", one)

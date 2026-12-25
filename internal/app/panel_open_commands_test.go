@@ -137,17 +137,17 @@ func TestPanelSettingsKeepsOpenDraftAndReopenResetsSession(t *testing.T) {
 
 func TestPanelOpenCommandFormAtomicPreparationAndOwnedTaskRelease(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	a.catalog.panel.Open = true
+	setCatalogOpen(a, true)
 	a.commands.library.open = true
-	a.catalog.fromPanel = true
+	a.catalog.Verifying(true)
 	canceled := 0
-	a.catalog.job = cmdexec.Slot{Busy: true, Seq: 7, Cancel: func() { canceled++ }}
+	*a.catalog.Slot() = cmdexec.Slot{Busy: true, Seq: 7, Cancel: func() { canceled++ }}
 	r := a.invokeCommand("commands.open", "test", cmdexec.Args{Target: "history.search", Fields: []cmdexec.FormField{{Name: "missing", Value: "no"}}})
-	if r.Status != "rejected" || !a.catalog.panel.Open || !a.commands.library.open || canceled != 0 {
+	if r.Status != "rejected" || !shownCatalog(a).Open || !a.commands.library.open || canceled != 0 {
 		t.Fatal("invalid prefill dismissed panels or task", r)
 	}
 	r = openTestPanel(t, a, "commands.open", cmdexec.Args{Target: "history.search", Fields: []cmdexec.FormField{{Name: "query", Value: "unsubmitted"}}})
-	if a.catalog.panel.Open || a.commands.library.open || canceled != 1 || a.commands.panel.values["query"] != "unsubmitted" || len(presentationFacts(r, "command.form.applied")) != 1 || len(presentationFacts(r, "panel.closed")) != 2 {
+	if shownCatalog(a).Open || a.commands.library.open || canceled != 1 || a.commands.panel.values["query"] != "unsubmitted" || len(presentationFacts(r, "command.form.applied")) != 1 || len(presentationFacts(r, "panel.closed")) != 2 {
 		t.Fatal("prepared form or original task ownership lost", r)
 	}
 	openTestPanel(t, a, "commands.open", cmdexec.Args{})
@@ -270,9 +270,10 @@ func TestPanelDiagnosticTransitionsKeepRootAndCancelOwnedReads(t *testing.T) {
 
 func TestPanelCancellationDoesNotReachReplacementGeneration(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	a.catalog.panel.Open, a.catalog.fromPanel = true, true
+	setCatalogOpen(a, true)
+	a.catalog.Verifying(true)
 	oldCanceled, newCanceled := 0, 0
-	a.catalog.job = cmdexec.Slot{Busy: true, Seq: 7, Cancel: func() { oldCanceled++ }}
+	*a.catalog.Slot() = cmdexec.Slot{Busy: true, Seq: 7, Cancel: func() { oldCanceled++ }}
 	v, err := a.resolveAuxiliary("commands.open", cmdexec.Args{})
 	if err != nil {
 		t.Fatal(err)
@@ -284,11 +285,11 @@ func TestPanelCancellationDoesNotReachReplacementGeneration(t *testing.T) {
 	a.commands.active = e
 	// Publication observers may mount another generation before cancellation is
 	// consumed. The old request must not cancel that replacement job.
-	e.Kernel.AfterCommit = func() { a.catalog.job = cmdexec.Slot{Busy: true, Seq: 8, Cancel: func() { newCanceled++ }} }
+	e.Kernel.AfterCommit = func() { *a.catalog.Slot() = cmdexec.Slot{Busy: true, Seq: 8, Cancel: func() { newCanceled++ }} }
 	if err := a.applyAuxiliary(e); err != nil {
 		t.Fatal(err)
 	}
-	if oldCanceled != 0 || newCanceled != 0 || a.catalog.job.Seq != 8 || !a.catalog.job.Busy {
+	if oldCanceled != 0 || newCanceled != 0 || a.catalog.Slot().Seq != 8 || !a.catalog.Slot().Busy {
 		t.Fatal("cancellation reached replacement task")
 	}
 	facts := e.Kernel.Snapshot().Receipts[0].Effects

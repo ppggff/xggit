@@ -34,12 +34,12 @@ func testedServer(a *App) *gitread.Capabilities {
 
 // catalogView draws the management of the catalog without the window around it.
 func (a *App) catalogView(c *ui.Context) {
-	if !a.catalog.panel.Open {
+	if !shownCatalog(a).Open {
 		return
 	}
 	frame := a.catalogFrame(c)
 	report := a.connectionComponent().Catalog(c, frame.model)
-	a.catalog.readingScene = frame.model.Values().Scene
+	a.catalog.Drawn(frame.model.Values().Scene)
 	if err := a.consumeConnectionReport(frame, report); err != nil {
 		a.error = err.Error()
 	}

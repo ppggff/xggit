@@ -9,6 +9,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/connectionform"
+	"xggit/internal/feature/catalog"
 	"xggit/internal/feature/connections"
 	"xggit/internal/repocatalog"
 )
@@ -19,7 +20,7 @@ func sharedProfileFixture(t *testing.T) (*App, chan func(), func(string) cmdexec
 	a.save()
 	catalogLoadForTest(t, a)
 	queue, wait := gitSettingQueue(t, a)
-	t.Cleanup(a.catalog.job.Stop)
+	t.Cleanup(a.catalog.Slot().Stop)
 	return a, queue, wait
 }
 func receiveProfileCallback(t *testing.T, q chan func()) func() {
@@ -34,26 +35,26 @@ func receiveProfileCallback(t *testing.T, q chan func()) func() {
 }
 func TestSharedProfileActualVerificationSaveAndRemoval(t *testing.T) {
 	a, _, wait := sharedProfileFixture(t)
-	before := a.catalog.store.Snapshot()
+	before := a.catalog.Store().Snapshot()
 	r := a.ExecuteUICommand(a.pageCommandRequest("execution.configure", `{"name":"formal local","kind":"local-git","git":"git"}`))
 	if r.Status != "accepted" || r.Target == nil || connections.ProfileFact.In(*r.Target) == nil || connections.ProfileFact.In(*r.Target).Exists || connections.ProfileFact.In(*r.Target).AppliedKey != "" || r.Target.Owner != (cmdkernel.Owner{}) {
 		t.Fatal("missing detached application candidate", r)
 	}
 	id := connections.ProfileFact.In(*r.Target).ID
-	if _, ok := a.catalog.store.Snapshot().Executions[id]; ok {
+	if _, ok := a.catalog.Store().Snapshot().Executions[id]; ok {
 		t.Fatal("candidate saved before verification")
 	}
 	r = wait(r.RequestID)
 	if r.Status != "completed" || len(presentationFacts(r, "execution.probed")) != 1 || len(presentationFacts(r, "execution.configured")) != 1 {
 		t.Fatal("missing actual effects", r.Status, r.Error)
 	}
-	p := a.catalog.store.Snapshot().Executions[id]
+	p := a.catalog.Store().Snapshot().Executions[id]
 	f := connections.ProfileFact.In(presentationFacts(r, "execution.probed")[0].After)
 	if p.Name != "formal local" || f.Version == "" || f.Completed != 1 || f.Total != 1 || f.AppliedKey != "" || f.Exists {
 		t.Fatal("probe claimed persistence", f, p)
 	}
 	installed := connections.ProfileFact.In(presentationFacts(r, "execution.configured")[0].After)
-	if !installed.Exists || installed.AppliedKey != installed.Key || a.catalog.store.Snapshot().Revision <= before.Revision {
+	if !installed.Exists || installed.AppliedKey != installed.Key || a.catalog.Store().Snapshot().Revision <= before.Revision {
 		t.Fatal("save fact missing", installed)
 	}
 	installed.Key = "mutated"
@@ -66,7 +67,7 @@ func TestSharedProfileActualVerificationSaveAndRemoval(t *testing.T) {
 	if removed.Status != "completed" || len(presentationFacts(removed, "execution.removed")) != 1 {
 		t.Fatal(removed)
 	}
-	if _, ok := a.catalog.store.Snapshot().Executions[id]; ok {
+	if _, ok := a.catalog.Store().Snapshot().Executions[id]; ok {
 		t.Fatal("removed profile still persisted")
 	}
 
@@ -76,8 +77,8 @@ func TestSharedProfileSaveFailureRetainsProbeAndDraft(t *testing.T) {
 	catalogRun(t, a, "catalog.open", map[string]any{})
 	catalogRun(t, a, "catalog.section", map[string]any{"mode": "executions"})
 	catalogRun(t, a, "catalog.profile.draft", map[string]any{"kind": "execution", "target": "new", "name": "unsent", "git": "git"})
-	before := cmdkernel.Key(a.catalog.store.Snapshot())
-	draft := a.profileDraftValue("execution", "new")
+	before := cmdkernel.Key(a.catalog.Store().Snapshot())
+	draft := a.catalog.Profile("execution", "new")
 	r := a.ExecuteUICommand(a.pageCommandRequest("execution.configure", `{"name":"candidate","kind":"local-git","git":"git"}`))
 	fn := receiveProfileCallback(t, q)
 	path := filepath.Join(filepath.Dir(prefPath()), "catalog.json")
@@ -97,11 +98,11 @@ func TestSharedProfileSaveFailureRetainsProbeAndDraft(t *testing.T) {
 	if r.Status != "failed" || r.Error == nil || r.Error.Code != "catalog_save_failed" || len(presentationFacts(r, "execution.probed")) != 1 || len(presentationFacts(r, "execution.configured")) != 0 {
 		t.Fatal("failed save lost real verification prefix", r.Status, r.Error)
 	}
-	if cmdkernel.Key(a.catalog.store.Snapshot()) != before || a.profileDraftValue("execution", "new") != draft || a.connections.State.Check() == nil {
+	if cmdkernel.Key(a.catalog.Store().Snapshot()) != before || a.catalog.Profile("execution", "new") != draft || a.connections.State.Check() == nil {
 		t.Fatal("save failure replaced state")
 	}
-	if len(r.Tasks) != 1 || r.Tasks[0].Status != "error" || a.catalog.job.Completed || a.catalog.job.Err != r.Error.Message {
-		t.Fatal("the task that verified and could not save counts as done", r.Tasks, a.catalog.job.Err)
+	if len(r.Tasks) != 1 || r.Tasks[0].Status != "error" || a.catalog.Slot().Completed || a.catalog.Slot().Err != r.Error.Message {
+		t.Fatal("the task that verified and could not save counts as done", r.Tasks, a.catalog.Slot().Err)
 	}
 	record := retainedCommandRecord(t, a, r.ActionID)
 	if record.Status != "partial" || !record.AfterApplied || record.Receipts == nil || len(record.Receipts.Items) != 1 || record.Receipts.Items[0].Effects[0].Kind != "execution.probed" {
@@ -114,12 +115,12 @@ func TestSharedProfilePanelCloseABAAndLateCallback(t *testing.T) {
 	catalogRun(t, a, "catalog.section", map[string]any{"mode": "executions"})
 	r := a.ExecuteUICommand(a.pageCommandRequest("execution.configure", `{"name":"old","kind":"local-git"}`))
 	fn := receiveProfileCallback(t, q)
-	before := cmdkernel.Key(a.catalog.store.Snapshot())
+	before := cmdkernel.Key(a.catalog.Store().Snapshot())
 	catalogRun(t, a, "catalog.open", map[string]any{"visible": false})
 	catalogRun(t, a, "catalog.open", map[string]any{})
 	fn()
 	r = wait(r.RequestID)
-	if r.Status != "canceled" || len(r.Receipts) != 0 || cmdkernel.Key(a.catalog.store.Snapshot()) != before || a.connections.State.Check() != nil {
+	if r.Status != "canceled" || len(r.Receipts) != 0 || cmdkernel.Key(a.catalog.Store().Snapshot()) != before || a.connections.State.Check() != nil {
 		t.Fatal("old result entered reopened panel", r.Status)
 	}
 }
@@ -156,16 +157,18 @@ func TestSharedProfileCatalogRevisionAndDraftChangeRejectOldResult(t *testing.T)
 			r := a.ExecuteUICommand(a.pageCommandRequest("execution.configure", `{"name":"stale","kind":"local-git"}`))
 			fn := receiveProfileCallback(t, q)
 			if draft {
-				a.catalog.panel.ProfileDrafts[connectionform.Key("execution", "new")] = &connectionform.Draft{Name: "newer raw"}
+				setCatalog(a, func(v *catalog.SavedWindow) {
+					v.ProfileDrafts[connectionform.Key("execution", "new")] = &connectionform.Draft{Name: "newer raw"}
+				})
 			} else {
-				if err := a.catalog.store.Update(a.catalog.store.Snapshot().Revision, nil, func(c *repocatalog.Catalog) error { c.Sort = "name"; return nil }); err != nil {
+				if err := a.catalog.Store().Update(a.catalog.Store().Snapshot().Revision, nil, func(c *repocatalog.Catalog) error { c.Sort = "name"; return nil }); err != nil {
 					t.Fatal(err)
 				}
 			}
-			before := cmdkernel.Key(a.catalog.store.Snapshot())
+			before := cmdkernel.Key(a.catalog.Store().Snapshot())
 			fn()
 			r = wait(r.RequestID)
-			if r.Status != "canceled" || len(r.Receipts) != 0 || cmdkernel.Key(a.catalog.store.Snapshot()) != before {
+			if r.Status != "canceled" || len(r.Receipts) != 0 || cmdkernel.Key(a.catalog.Store().Snapshot()) != before {
 				t.Fatal("superseded callback wrote business state", r.Status)
 			}
 		})
@@ -173,19 +176,19 @@ func TestSharedProfileCatalogRevisionAndDraftChangeRejectOldResult(t *testing.T)
 }
 func TestSharedProfileOfflineConnectionSaveAndNoopHaveNoFakeProbe(t *testing.T) {
 	a, _, _ := sharedProfileFixture(t)
-	if err := a.catalog.store.Update(a.catalog.store.Snapshot().Revision, nil, func(c *repocatalog.Catalog) error {
+	if err := a.catalog.Store().Update(a.catalog.Store().Snapshot().Revision, nil, func(c *repocatalog.Catalog) error {
 		return c.PutConnection(repocatalog.ConnectionProfile{ID: "offline", Host: "must-not-connect", Name: "before"})
 	}); err != nil {
 		t.Fatal(err)
 	}
 	a.uiPost = nil
 	r := a.ExecuteUICommand(a.pageCommandRequest("connection.configure", `{"target":"offline","name":"renamed"}`))
-	if r.Status != "completed" || len(r.Tasks) != 0 || len(presentationFacts(r, "connection.probed")) != 0 || len(presentationFacts(r, "connection.configured")) != 1 || a.catalog.store.Snapshot().Connections["offline"].Name != "renamed" {
+	if r.Status != "completed" || len(r.Tasks) != 0 || len(presentationFacts(r, "connection.probed")) != 0 || len(presentationFacts(r, "connection.configured")) != 1 || a.catalog.Store().Snapshot().Connections["offline"].Name != "renamed" {
 		t.Fatal("metadata save required network or lacks real effect", r.Status, r.Error)
 	}
-	before := a.catalog.store.Snapshot().Revision
+	before := a.catalog.Store().Snapshot().Revision
 	r = a.ExecuteUICommand(a.pageCommandRequest("connection.configure", `{"target":"offline","name":"renamed"}`))
-	if r.Status != "completed" || len(r.Receipts) != 0 || len(r.Tasks) != 0 || a.catalog.store.Snapshot().Revision != before {
+	if r.Status != "completed" || len(r.Receipts) != 0 || len(r.Tasks) != 0 || a.catalog.Store().Snapshot().Revision != before {
 		t.Fatal("no-op fabricated execution", r.Status, r.Error)
 	}
 }
@@ -211,14 +214,14 @@ func TestSharedProfileExternalSavePreservesHiddenExecutionDraft(t *testing.T) {
 			if section != "" {
 				catalogRun(t, a, "catalog.section", map[string]any{"mode": section})
 			}
-			draft := a.profileDraftValue("execution", "new")
-			selected := a.catalog.panel.ProfileSelected
+			draft := a.catalog.Profile("execution", "new")
+			selected := shownCatalog(a).ProfileSelected
 			r := a.ExecuteUICommand(a.pageCommandRequest("execution.configure", `{"name":"separate explicit candidate","kind":"local-git"}`))
 			r = wait(r.RequestID)
 			if r.Status != "completed" || len(presentationFacts(r, "execution.configured")) != 1 {
 				t.Fatal("explicit save failed", r.Status, r.Error)
 			}
-			if a.profileDraftValue("execution", "new") != draft || a.catalog.panel.ProfileDrafts["execution/new"] == nil || a.catalog.panel.ProfileSelected != selected || len(presentationFacts(r, "catalog.panel.changed")) != 0 {
+			if a.catalog.Profile("execution", "new") != draft || shownCatalog(a).ProfileDrafts["execution/new"] == nil || shownCatalog(a).ProfileSelected != selected || len(presentationFacts(r, "catalog.panel.changed")) != 0 {
 				t.Fatal("external save discarded a hidden management draft")
 			}
 		})

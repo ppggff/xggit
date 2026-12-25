@@ -69,7 +69,7 @@ func TestCatalogSourceInstallationProposalKeepsLiveIdentityOrSeparateSourceReadi
 			a.resume = nil
 			catalogLoadForTest(t, a)
 			a.syncCatalog(p.repo)
-			base, _ := a.catalog.store.Snapshot().Resolve(p.repo.Identity())
+			base, _ := a.catalog.Store().Snapshot().Resolve(p.repo.Identity())
 			p.draft = p.draft.WithText("source proposal raw must survive")
 			oldRepo := s.repo
 			args := cmdexec.Args{Repository: base.SourceID, Git: "/usr/bin/git", Present: map[string]bool{"repository": true, "git": true}}
@@ -88,21 +88,20 @@ func TestCatalogSourceInstallationProposalKeepsLiveIdentityOrSeparateSourceReadi
 			if err != nil {
 				t.Fatal(err)
 			}
-			prepared, err := historyread.Discover(gitread.WithBinding(context.Background(), v.binding), v.location, v.expected)
+			prepared, err := historyread.Discover(gitread.WithBinding(context.Background(), v.binding), v.change.Location(), v.change.Expected())
 			if err != nil {
 				t.Fatal(err)
 			}
-			v.result.Validated, v.validatedIdentity = true, prepared.Repo.Identity()
-			next, ref, err := a.prepareObservedCatalogSource(v, prepared.Repo)
+			ref, err := v.change.Observed(catalogFound(prepared.Repo))
 			if err != nil {
 				t.Fatal(err)
 			}
-			before := cmdkernel.Key(a.catalog.store.Snapshot())
-			plan, err := a.prepareCatalogSourceInstallation(v, prepared, next, ref)
+			before := cmdkernel.Key(a.catalog.Store().Snapshot())
+			plan, err := a.prepareCatalogSourceInstallation(v, prepared, ref)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if a.current() != s || s.current() != p || s.repo != oldRepo || p.draft.Text() != "source proposal raw must survive" || cmdkernel.Key(a.catalog.store.Snapshot()) != before || plan.state.Sessions[0].SourceID != ref.SourceID {
+			if a.current() != s || s.current() != p || s.repo != oldRepo || p.draft.Text() != "source proposal raw must survive" || cmdkernel.Key(a.catalog.Store().Snapshot()) != before || plan.state.Sessions[0].SourceID != ref.SourceID {
 				t.Fatal("proposal published or mixed source identity")
 			}
 			if kind == "different-source" {

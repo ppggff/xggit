@@ -186,7 +186,7 @@ func TestTextInputNativePendingEditCannotCrossPanelReopen(t *testing.T) {
 				}
 				value := versionWindow(a).Query
 				if scene == "catalog" {
-					value = a.catalog.panel.Query
+					value = shownCatalog(a).Query
 				}
 				edit := renderTextValueForTest(c, a, key, value)
 				if edit.Element.Width(220).Label("query").Changed() {
@@ -199,8 +199,8 @@ func TestTextInputNativePendingEditCannotCrossPanelReopen(t *testing.T) {
 			before := len(a.commands.order)
 			reopen = true
 			tt.Type("late")
-			if versionWindow(a).Query != "" || a.catalog.panel.Query != "" || len(a.commands.order) != before+2 {
-				t.Fatal("old native edit crossed panel reopen", versionWindow(a).Query, a.catalog.panel.Query)
+			if versionWindow(a).Query != "" || shownCatalog(a).Query != "" || len(a.commands.order) != before+2 {
+				t.Fatal("old native edit crossed panel reopen", versionWindow(a).Query, shownCatalog(a).Query)
 			}
 			if err := tt.Click("query"); err != nil {
 				t.Fatal(err)
@@ -209,7 +209,7 @@ func TestTextInputNativePendingEditCannotCrossPanelReopen(t *testing.T) {
 			tt.Type("second")
 			value := versionWindow(a).Query
 			if scene == "catalog" {
-				value = a.catalog.panel.Query
+				value = shownCatalog(a).Query
 			}
 			if value != "firstsecond" || !tt.Focused("query") {
 				t.Fatal("ordinary edits replaced native client", value)

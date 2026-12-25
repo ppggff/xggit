@@ -1,7 +1,5 @@
 package app
 
-import "xggit/internal/stdreader"
-
 import (
 	"context"
 	"fmt"
@@ -16,6 +14,7 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+	"xggit/internal/stdreader"
 	"xggit/internal/workspacenav"
 )
 

@@ -499,7 +499,7 @@ func TestCatalogReloadConcreteBodiesKeepTaskAuthorityAndActualPageTarget(t *test
 			p := a.current().current()
 			catalogLoadForTest(t, a)
 			a.syncCatalog(p.repo)
-			ref, ok := a.catalog.store.Snapshot().Resolve(p.repo.Identity())
+			ref, ok := a.catalog.Store().Snapshot().Resolve(p.repo.Identity())
 			if !ok {
 				t.Fatal("missing source")
 			}

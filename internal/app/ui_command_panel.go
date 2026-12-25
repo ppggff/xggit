@@ -182,8 +182,8 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 	if strings.HasPrefix(id, "catalog.") {
 		p.values["kind"] = "local-git"
 		p.values["path"], p.values["git"] = "", ""
-		if a.catalog.panel.Selected != "" {
-			p.values["repository"] = a.catalog.panel.Selected
+		if a.catalog.State.Shown().Selected != "" {
+			p.values["repository"] = a.catalog.State.Shown().Selected
 		}
 	}
 	if strings.HasPrefix(id, "execution.") || strings.HasPrefix(id, "connection.") || strings.HasPrefix(id, "catalog.profile.") {
@@ -192,10 +192,10 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 			kind = "connection"
 		}
 		target := "new"
-		if parts := strings.SplitN(a.catalog.panel.ProfileSelected, "/", 2); len(parts) == 2 && parts[0] == kind {
+		if parts := strings.SplitN(a.catalog.State.Shown().ProfileSelected, "/", 2); len(parts) == 2 && parts[0] == kind {
 			target = parts[1]
 		}
-		draft := a.profileDraftValue(kind, target)
+		draft := a.catalog.Profile(kind, target)
 		p.values["target"] = target
 		p.values["kind"], p.values["name"], p.values["git"], p.values["python"], p.values["host"], p.values["user"], p.values["port"], p.values["connection"] = draft.Backend, draft.Name, draft.Git, draft.Python, draft.Host, draft.User, draft.Port, draft.Connection
 		p.values["adapter"] = draft.Adapter
@@ -379,7 +379,7 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 	if id == "catalog.edit" {
 		// The form submits the metadata it displays. A blank program means no
 		// program edit; generic navigation direction/SSH defaults do not apply.
-		draft := a.initialCatalogDraft(p.values["repository"])
+		draft := a.catalog.Fresh(p.values["repository"])
 		p.values["name"], p.values["group"], p.values["favorite"] = draft.Name, draft.Group, strconv.FormatBool(draft.Favorite)
 		p.values["direction"], p.values["git"], p.values["python"] = "", "", ""
 		p.values["projectionToken"] = ""
@@ -388,12 +388,12 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 		// Omitted source fields keep their applied values in the resolver.
 		// Current file/search and unrelated SSH drafts are not source inputs.
 		key := p.values["repository"]
-		if a.catalog.store != nil {
-			if ref, ok := a.catalog.store.Snapshot().Resolve(key); ok {
+		if a.catalog.Store() != nil {
+			if ref, ok := a.catalog.Store().Snapshot().Resolve(key); ok {
 				key = ref.SourceID
 			}
 		}
-		draft := a.initialCatalogDraft(key)
+		draft := a.catalog.Fresh(key)
 		for _, field := range []string{"kind", "path", "host", "user", "port", "git", "python", "adapter", "connection", "execution", "projectionToken"} {
 			p.values[field] = ""
 		}

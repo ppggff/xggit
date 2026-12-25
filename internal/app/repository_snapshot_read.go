@@ -8,6 +8,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/historyread"
 	"xggit/internal/repocatalog"
+	"xggit/internal/sourceaccess"
 )
 
 // Startup content discovery is independent of user commands. The saved values
@@ -28,13 +29,13 @@ func (a *App) readRepositorySnapshot(location string) {
 	if a.closing {
 		return
 	}
-	v := &repositorySnapshotRead{location: location, focus: a.navigationFocus(), foreground: a.current(), store: a.catalog.store}
+	v := &repositorySnapshotRead{location: location, focus: a.navigationFocus(), foreground: a.current(), store: a.catalog.Store()}
 	if v.foreground != nil {
 		v.page = v.foreground.current()
 	}
 	if ref, ok := a.catalogLookup(location); ok {
-		c := a.catalog.store.Snapshot()
-		v.ref, v.sourceKey = ref, catalogActivationSourceKey(c, ref)
+		c := a.catalog.Store().Snapshot()
+		v.ref, v.sourceKey = ref, sourceaccess.Key(c, ref)
 		v.expected = c.Entries[ref.EntryID].Sources[ref.SourceID].CanonicalIdentity
 	}
 	for _, saved := range a.restore {
@@ -80,10 +81,10 @@ func (a *App) readRepositorySnapshot(location string) {
 }
 
 func (a *App) repositorySnapshotReadCurrent(v *repositorySnapshotRead) bool {
-	if v == nil || v.generation == 0 || a.closing || v.generation != a.openJob.Seq || a.catalog.store != v.store || a.commands.active != nil || a.commands.activeTask != nil || a.taskBinding != v.resources.binding {
+	if v == nil || v.generation == 0 || a.closing || v.generation != a.openJob.Seq || a.catalog.Store() != v.store || a.commands.active != nil || a.commands.activeTask != nil || a.taskBinding != v.resources.binding {
 		return false
 	}
-	if v.ref.SourceID != "" && (a.catalog.store == nil || catalogActivationSourceKey(a.catalog.store.Snapshot(), v.ref) != v.sourceKey) {
+	if v.ref.SourceID != "" && (a.catalog.Store() == nil || sourceaccess.Key(a.catalog.Store().Snapshot(), v.ref) != v.sourceKey) {
 		return false
 	}
 	return true

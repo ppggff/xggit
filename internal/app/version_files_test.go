@@ -326,7 +326,7 @@ func registerCurrent(t *testing.T, a *App) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	a.catalog.store = store
+	useCatalog(a, store)
 	if (versionsRepository{a, a.current()}).Source() == before {
 		t.Fatal("the source is the same")
 	}

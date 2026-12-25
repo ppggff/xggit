@@ -41,7 +41,7 @@ func TestManagementSectionsKeepIndependentDrafts(t *testing.T) {
 		t.Fatal("horizontal settings tab did not use category command")
 	}
 	click("仓库管理")
-	if a.managementDestination() != "catalog" || !a.settings.State.Open() || !a.catalog.panel.Open {
+	if a.managementDestination() != "catalog" || !a.settings.State.Open() || !shownCatalog(a).Open {
 		t.Fatal("catalog did not become the visible section", a.managementError)
 	}
 	auxiliaryRun(t, a, "catalog.filter", cmdexec.Args{Query: cmdexec.Text("pending catalog query")})
@@ -54,11 +54,11 @@ func TestManagementSectionsKeepIndependentDrafts(t *testing.T) {
 	}
 	click("设置")
 	if a.managementDestination() != "settings" || a.settings.State.Category() != "reading" ||
-		!reflect.DeepEqual(original, settingsForm(a)) || a.catalog.panel.Query != "pending catalog query" {
+		!reflect.DeepEqual(original, settingsForm(a)) || shownCatalog(a).Query != "pending catalog query" {
 		t.Fatal("section changes lost an owned draft")
 	}
 	click("关闭")
-	if a.managementDestination() != "" || a.settings.State.Open() || a.catalog.panel.Open {
+	if a.managementDestination() != "" || a.settings.State.Open() || shownCatalog(a).Open {
 		t.Fatal("closing left a hidden panel open", a.managementError)
 	}
 }

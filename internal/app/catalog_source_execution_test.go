@@ -11,6 +11,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/catalog"
 	"xggit/internal/feature/connections"
 	"xggit/internal/repocatalog"
 )
@@ -82,9 +83,9 @@ func TestCatalogSourceFormKeepsAppliedSourceAndIgnoresOtherDraftDefaults(t *test
 	editSSH(a, func(f *connections.Form) {
 		f.Host, f.Port, f.Git = "unsubmitted SSH host", "invalid-port", "invalid draft git"
 	})
-	raw := a.initialCatalogDraft(ref.SourceID)
+	raw := a.catalog.Fresh(ref.SourceID)
 	raw.Name = "unsubmitted catalog name"
-	a.catalog.panel.Drafts = map[string]*catalogDraft{ref.SourceID: &raw}
+	setCatalog(a, func(v *catalog.SavedWindow) { v.Drafts = map[string]*catalog.Draft{ref.SourceID: &raw} })
 	values := a.commandFormDefaults("repo.source.configure")
 	if values["repository"] != ref.SourceID || values["name"] == raw.Name {
 		t.Fatal("source form borrowed raw target/name")
@@ -102,7 +103,7 @@ func TestCatalogSourceFormKeepsAppliedSourceAndIgnoresOtherDraftDefaults(t *test
 		t.Fatal(err)
 	}
 	v, err := a.resolveCatalogSource(d.ID, args)
-	if err != nil || v.target != ref || v.executor.Executable != "/usr/bin/git" || v.candidate.Name == raw.Name || v.location != p.repo.Location() {
+	if err != nil || v.change.Reference() != ref || v.change.Executor().Executable != "/usr/bin/git" || v.change.Location() != p.repo.Location() {
 		t.Fatal("source form did not use formal semantic preparation", err)
 	}
 }
@@ -136,7 +137,7 @@ func TestCatalogSourcePublicPersistenceFailuresKeepExactCompletedPrefix(t *testi
 	for _, stage := range []string{"checkpoint", "settings", "catalog", "installation"} {
 		t.Run(stage, func(t *testing.T) {
 			a, p, ref, _ := catalogActivationFixture(t)
-			s, before := a.current(), cmdkernel.Key(a.catalog.store.Snapshot())
+			s, before := a.current(), cmdkernel.Key(a.catalog.Store().Snapshot())
 			p.draft = p.draft.WithText("retain unsaved source text")
 			q := fileSelectionQueue(a)
 			path := filepath.Join(workspacePath(), "session.json")
@@ -182,7 +183,7 @@ func TestCatalogSourcePublicPersistenceFailuresKeepExactCompletedPrefix(t *testi
 				t.Fatal("source save failure hid real prefix or retired original", r.Status, r.Error, data)
 			}
 			saved := stage == "installation"
-			if data.CatalogSaved != saved || (cmdkernel.Key(a.catalog.store.Snapshot()) != before) != saved || (len(presentationFacts(r, "catalog.source.bound")) == 1) != saved || data.PreviousSnapshotSaved != (stage != "checkpoint") {
+			if data.CatalogSaved != saved || (cmdkernel.Key(a.catalog.Store().Snapshot()) != before) != saved || (len(presentationFacts(r, "catalog.source.bound")) == 1) != saved || data.PreviousSnapshotSaved != (stage != "checkpoint") {
 				t.Fatal("durable prefix does not match the actual saved state", data)
 			}
 		})
@@ -193,7 +194,7 @@ func TestCatalogSourcePublicLateValidationCannotReplaceOrCancelNewTargets(t *tes
 	for _, change := range []string{"cancel", "close", "selection", "page-replacement", "catalog", "navigation-aba"} {
 		t.Run(change, func(t *testing.T) {
 			a, p, ref, _ := catalogActivationFixture(t)
-			before := cmdkernel.Key(a.catalog.store.Snapshot())
+			before := cmdkernel.Key(a.catalog.Store().Snapshot())
 			q := fileSelectionQueue(a)
 			r := a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", cmdexec.Args{Repository: ref.SourceID, Path: secondSourceRepo(t)}))
 			var late func()
@@ -205,7 +206,7 @@ func TestCatalogSourcePublicLateValidationCannotReplaceOrCancelNewTargets(t *tes
 			s := a.current()
 			switch change {
 			case "cancel":
-				a.catalog.job.Stop()
+				a.catalog.Slot().Stop()
 			case "close":
 				if x := a.ExecuteUICommand(a.pageCommandRequest("repo.close", `{}`)); x.Status != "completed" {
 					t.Fatal(x.Status, x.Error)
@@ -217,11 +218,11 @@ func TestCatalogSourcePublicLateValidationCannotReplaceOrCancelNewTargets(t *tes
 				replacement.id = p.id
 				s.pages.Replace(0, replacement)
 			case "catalog":
-				c := a.catalog.store.Snapshot()
-				if err := a.catalog.store.Update(c.Revision, nil, func(c *repocatalog.Catalog) error { c.Sort = "name"; return nil }); err != nil {
+				c := a.catalog.Store().Snapshot()
+				if err := a.catalog.Store().Update(c.Revision, nil, func(c *repocatalog.Catalog) error { c.Sort = "name"; return nil }); err != nil {
 					t.Fatal(err)
 				}
-				before = cmdkernel.Key(a.catalog.store.Snapshot())
+				before = cmdkernel.Key(a.catalog.Store().Snapshot())
 			case "navigation-aba":
 				other := newPage(p.repo, "later navigation", "history")
 				s.pages.Append(other)
@@ -235,7 +236,7 @@ func TestCatalogSourcePublicLateValidationCannotReplaceOrCancelNewTargets(t *tes
 			late()
 			r, _ = a.UICommandResult(r.RequestID)
 			r = waitReadLifecycle(t, a, q, r)
-			if r.Status == "completed" || len(r.Receipts) != 0 || cmdkernel.Key(a.catalog.store.Snapshot()) != before || (change != "close" && a.current() != s) {
+			if r.Status == "completed" || len(r.Receipts) != 0 || cmdkernel.Key(a.catalog.Store().Snapshot()) != before || (change != "close" && a.current() != s) {
 				t.Fatal("late validation published into a replaced source scope", r.Status, r.Error)
 			}
 		})
@@ -297,21 +298,21 @@ func TestCatalogSourcePublicSavedChoiceFailureRestoresDescriptorsWithoutReplayAn
 	}
 	// The crash scene is exactly the last good old workspace plus the already
 	// applied catalog choice. Loading installs descriptors, never the source job.
-	a.catalog.store.Close()
+	a.catalog.Store().Close()
 	a.resume.store.Close()
 	b := &App{}
 	b.load()
 	catalogLoadForTest(t, b)
 	b.catalogPrepareRestore()
 	b.restorePanels()
-	if len(b.commands.executions) != 0 || b.catalog.job.Busy || b.openJob.Busy || len(b.prefs.OpenSessions) != 1 || b.prefs.OpenSessions[0].Path != target {
-		t.Fatal("restart replayed source work or ignored applied default", len(b.commands.executions), b.catalog.job.Busy, b.openJob.Busy, len(b.prefs.OpenSessions), b.prefs.ActiveRepo, target)
+	if len(b.commands.executions) != 0 || b.catalog.Slot().Busy || b.openJob.Busy || len(b.prefs.OpenSessions) != 1 || b.prefs.OpenSessions[0].Path != target {
+		t.Fatal("restart replayed source work or ignored applied default", len(b.commands.executions), b.catalog.Slot().Busy, b.openJob.Busy, len(b.prefs.OpenSessions), b.prefs.ActiveRepo, target)
 	}
 	old, ok := b.catalogReading(ref)
 	if !ok || old.Pages[0].Inputs.Text != "saved original source raw input" {
 		t.Fatal("restart lost previous source reading")
 	}
-	b.catalog.store.Close()
+	b.catalog.Store().Close()
 	b.resume.store.Close()
 	// Reopen the stores for the original in-memory scene, retaining its exact
 	// live owners. An explicit retry installs the applied choice without a fake

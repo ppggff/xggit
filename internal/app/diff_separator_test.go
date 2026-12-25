@@ -1,7 +1,5 @@
 package app
 
-import "xggit/internal/stdreader"
-
 import (
 	"fmt"
 	"testing"
@@ -9,6 +7,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
+	"xggit/internal/stdreader"
 )
 
 func TestDiffSeparatorWheelAndSymmetricInsets(t *testing.T) {

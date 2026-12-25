@@ -161,8 +161,8 @@ func (a *App) resolveCollaboration(id string, r collaboration.Request) (*collabo
 	}
 	// A content-only Todo update can be addressed by its catalog space and
 	// object revision. An explicit page or draft still requires that live owner.
-	if id == "todo.update" && a.collaboration.actor == nil && r.Repository != "" && r.Page == "" && r.DraftID == "" && a.catalog.store != nil {
-		ref, ok := a.catalog.store.Snapshot().Resolve(r.Repository)
+	if id == "todo.update" && a.collaboration.actor == nil && r.Repository != "" && r.Page == "" && r.DraftID == "" && a.catalog.Store() != nil {
+		ref, ok := a.catalog.Store().Snapshot().Resolve(r.Repository)
 		if !ok {
 			return nil, fmt.Errorf("仓库尚未登记")
 		}

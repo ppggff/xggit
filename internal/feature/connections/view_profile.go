@@ -147,23 +147,23 @@ func Summary(p repocatalog.ExecutionProfile, t func(string) string) string {
 
 // ProfileOrder says what a control of the editor asks for. The draft is taken
 // as it is now.
-func ProfileOrder(v connectionview.Values, draft connectionform.Draft, tokens Tokens, action connectionui.Action) (Order, error) {
+func ProfileOrder(v connectionview.Values, draft connectionform.Draft, tokens connectionform.Tokens, action connectionui.Action) (connectionform.Order, error) {
 	kind, target := v.ProfileKind, v.Target
 	if kind != Connection && kind != Execution {
-		return Order{}, fmt.Errorf("共享配置目标无效")
+		return connectionform.Order{}, fmt.Errorf("共享配置目标无效")
 	}
 	args := map[string]any{"projectionToken": tokens.Panel}
 	if action.Kind == connectionview.RemoveProfile {
 		if v.Outside || action.Source != "menu" || tokens.Panel != v.PanelToken || tokens.Draft != v.DraftToken {
-			return Order{}, fmt.Errorf("请重新确认删除目标")
+			return connectionform.Order{}, fmt.Errorf("请重新确认删除目标")
 		}
 		args["target"] = target
-		return Order{Command: kind + ".remove", Arguments: args}, nil
+		return connectionform.Order{Command: kind + ".remove", Arguments: args}, nil
 	}
 	id := kind + ".configure"
 	if action.Kind == connectionview.ProbeProfile {
 		if kind != Connection {
-			return Order{}, fmt.Errorf("连接探测目标无效")
+			return connectionform.Order{}, fmt.Errorf("连接探测目标无效")
 		}
 		id = "connection.probe"
 	}
@@ -179,5 +179,5 @@ func ProfileOrder(v connectionview.Values, draft connectionform.Draft, tokens To
 			args["adapter"] = "local"
 		}
 	}
-	return Order{Command: id, Arguments: args}, nil
+	return connectionform.Order{Command: id, Arguments: args}, nil
 }

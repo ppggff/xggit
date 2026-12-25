@@ -60,7 +60,7 @@ func TestPolishNavigatorSummaryAndKeyboardDoNotOverlap(t *testing.T) {
 
 func TestPolishManagementFooterAndCompactTabs(t *testing.T) {
 	a, _, _ := draftCatalogFixture(t)
-	installCatalogPanelFixture(t, a)
+	openCatalogWindow(t, a)
 	tt := ui.NewTester(a.managementView, 992, 690)
 	settleKeyboard(tt)
 	add, ok := tt.Find("添加")
@@ -95,7 +95,7 @@ func TestPolishManagementFooterAndCompactTabs(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleKeyboard(tt)
-	if a.catalog.panel.Section != "executions" {
+	if shownCatalog(a).Section != "executions" {
 		t.Fatal("section not changed", a.error)
 	}
 }

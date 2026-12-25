@@ -1,7 +1,5 @@
 package app
 
-import "xggit/internal/stdreader"
-
 import (
 	"strings"
 	"testing"
@@ -12,6 +10,7 @@ import (
 	"xggit/internal/filebodyview"
 	"xggit/internal/filereading"
 	"xggit/internal/gitread"
+	"xggit/internal/stdreader"
 )
 
 // Synthetic SDK readers are fixture input values only. The page receives one

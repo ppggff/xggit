@@ -15,6 +15,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 	"xggit/internal/repocatalog"
+	"xggit/internal/sourceaccess"
 )
 
 type objectData map[string]any
@@ -34,10 +35,10 @@ type objectRepo struct {
 
 func (a *App) objectRepos() []objectRepo {
 	out := []objectRepo{}
-	if a.catalog.store == nil {
+	if a.catalog.Store() == nil {
 		return out
 	}
-	c := a.catalog.store.Snapshot()
+	c := a.catalog.Store().Snapshot()
 	names := c.CLINames()
 	sessions := map[string]*session{}
 	for _, s := range a.sessions.All() {
@@ -51,12 +52,12 @@ func (a *App) objectRepos() []objectRepo {
 		}
 		for sid, src := range e.Sources {
 			s := sessions[sid]
-			location := catalogSourceLocation(c, src)
+			location := sourceaccess.Location(c, src)
 			if s != nil && s.repo != nil {
 				location = s.repo.Location()
 			}
 			locations := slices.Clone(src.WorktreeLocations)
-			for _, loc := range []string{location, catalogSourceLocation(c, src)} {
+			for _, loc := range []string{location, sourceaccess.Location(c, src)} {
 				if !slices.Contains(locations, loc) {
 					locations = append(locations, loc)
 				}

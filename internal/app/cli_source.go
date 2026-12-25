@@ -11,6 +11,7 @@ import (
 	"xggit/internal/collaboration"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
+	"xggit/internal/sourceaccess"
 	"xggit/internal/sourceread"
 )
 
@@ -41,20 +42,20 @@ func (a *App) cliSourceBinding(repository string) (cliSourceBinding, error) {
 	return a.cliBindingForSource(repository, repository)
 }
 func (a *App) cliBindingForSource(repository, keyID string) (cliSourceBinding, error) {
-	if a.catalog.store == nil {
+	if a.catalog.Store() == nil {
 		return cliSourceBinding{}, cliTodoError("repository_unavailable", "repository_unavailable")
 	}
-	c := a.catalog.store.Snapshot()
+	c := a.catalog.Store().Snapshot()
 	ref, entry, source, err := c.Lookup(keyID)
 	if err != nil || entry.ID != repository || entry.Archived {
 		return cliSourceBinding{}, cliTodoError("repository_unavailable", "repository_unavailable")
 	}
-	executor, err := catalogSourceExecutor(c, ref, a.gitExecutor())
-	key := catalogActivationSourceKey(c, ref)
+	executor, err := sourceaccess.Executor(c, ref, a.gitExecutor())
+	key := sourceaccess.Key(c, ref)
 	if err != nil || key == "" || source.CanonicalIdentity == "" {
 		return cliSourceBinding{}, cliTodoError("capability_unavailable", "capability_unavailable")
 	}
-	return cliSourceBinding{ref: ref, key: key, location: catalogSourceLocation(c, source), identity: source.CanonicalIdentity, executor: executor}, nil
+	return cliSourceBinding{ref: ref, key: key, location: sourceaccess.Location(c, source), identity: source.CanonicalIdentity, executor: executor}, nil
 }
 
 func (a *App) cliBindingAt(repo, source, location string) (cliSourceBinding, error) {
@@ -62,7 +63,7 @@ func (a *App) cliBindingAt(repo, source, location string) (cliSourceBinding, err
 	if err != nil || location == current.location {
 		return current, err
 	}
-	c := a.catalog.store.Snapshot()
+	c := a.catalog.Store().Snapshot()
 	if !slices.Contains(c.Entries[repo].Sources[source].WorktreeLocations, location) {
 		return cliSourceBinding{}, cliTodoError("worktree_unavailable", "unregistered worktree")
 	}

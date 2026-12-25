@@ -1,13 +1,12 @@
 package app
 
-import "xggit/internal/stdwidgets"
-
 import (
 	"github.com/egoist/mygo/ui"
 
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+	"xggit/internal/stdwidgets"
 )
 
 func TestExplicitBlameLocationSupersedesSavedHistorySelection(t *testing.T) {

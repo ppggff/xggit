@@ -76,7 +76,7 @@ var controllerRules = map[string]controllerRule{
 		free: []string{"Slots", "SettingsProbe", "VerifiesProgram", "VerifiesSettings", "Program"},
 		steps: map[string][]string{
 			"Window":        {"app/connection_host.go:*App.sshFrame"},
-			"Profiles":      {"app/catalog_projection.go:*App.catalogFrame"},
+			"Profiles":      {"app/catalog_host.go:*App.catalogFrame"},
 			"Restore":       {"app/workspace_state.go:*App.restorePanels"},
 			"VerifyStartup": {"app/app.go:Run"},
 			"Stop":          {"app/app.go:Run"},
@@ -95,6 +95,120 @@ var controllerRules = map[string]controllerRule{
 			"WithWindow":  {"app/auxiliary_commands.go:*App.resolveAuxiliary", "app/panel_open_commands.go:*App.applyPanelOpen"},
 			"WithForm":    {"app/draft_commands.go:*App.resolveDraft"},
 			"WithOpening": {"app/app.go:*App.openConfigured"},
+		},
+		host: true,
+	},
+	// The catalog knows how a source is saved. The application reads the
+	// repository for it and changes the open pages, so it uses the slot.
+	catalogFeature + ".Engine": {
+		free: []string{"Store", "Broken", "Available", "Snapshot", "Home", "Draft", "Fresh", "Profile", "FreshProfile", "Token", "RowsToken", "DraftToken", "Current", "Reading", "Saved", "EditingKey", "ShowsProfile", "Stoppable", "Showing", "Untouched", "RouteTo"},
+		steps: map[string][]string{
+			"Use":        {"app/repository_catalog.go:*App.loadCatalog"},
+			"MarkBroken": {"app/repository_catalog.go:*App.loadCatalog"},
+			"Legacy":     {"app/repository_catalog.go:*App.syncCatalogWithBackup"},
+			"Migrated":   {"app/repository_catalog.go:*App.syncCatalogWithBackup"},
+			"Failed":     {"app/catalog_pages.go:*App.catalogFailure"},
+			"Recovered":  {"app/catalog_pages.go:*App.catalogRecovered"},
+			"SyncGit":    {"app/catalog_profiles.go:sharedProfiles.SyncGit"},
+			"Slot": {
+				"app/app.go:Run", "app/catalog_host.go:*App.catalogFrame", "app/catalog_profiles.go:sharedProfiles.Slot", "app/catalog_source_commands.go:*App.resolveCatalogSource",
+				"app/catalog_source_execution.go:*App.catalogSourceTaskGuard", "app/catalog_source_execution.go:*App.applyCatalogSource", "app/catalog_source_execution.go:*App.publishCatalogSourceBinding", "app/catalog_source_execution.go:*App.installCatalogSource",
+				"app/catalog_write_commands.go:*App.resolveCatalogWrite", "app/catalog_write_commands.go:*App.catalogWriteTaskGuard", "app/catalog_write_commands.go:*App.applyCatalogWrite",
+				"app/panel_open_commands.go:*App.applyPanelOpen", "app/task_cancel_commands.go:*App.commandJobRefs",
+			},
+			"Verifying":   {"app/catalog_profiles.go:sharedProfiles.Verifying", "app/catalog_source_execution.go:*App.applyCatalogSource", "app/catalog_write_commands.go:*App.applyCatalogWrite"},
+			"Settle":      {"app/catalog_profiles.go:sharedProfiles.Settle"},
+			"Describe":    {"app/catalog_host.go:*App.catalogFrame"},
+			"Editor":      {"app/catalog_host.go:*App.catalogFrame"},
+			"Order":       {"app/catalog_host.go:*App.catalogFrame"},
+			"Welcome":     {"app/catalog_host.go:*App.welcomeFrame"},
+			"KeepReading": {"app/catalog_host.go:*App.catalogFrame"},
+			"Drawn":       {"app/management_host.go:*App.managementView"},
+			"Restore":     {"app/workspace_state.go:*App.restorePanels"},
+		},
+		keeper: "app/catalog_pages.go:catalogHost.Catalog",
+	},
+	catalogFeature + ".State": {
+		free: []string{"Shown", "Path", "Session", "Summary", "Lifetime", "Problem"},
+		steps: map[string][]string{
+			"WithPath":   {"app/draft_commands.go:*App.resolveDraft"},
+			"WithResult": {"app/catalog_host.go:*App.noteCatalogResult"},
+		},
+		host: true,
+	},
+	// What a command of the application does to the window is part of its commit.
+	catalogFeature + ".Settled": {
+		steps: map[string][]string{
+			"Effects": {"app/catalog_source_execution.go:*App.installCatalogSource"},
+			"Install": {"app/catalog_source_execution.go:*App.installCatalogSource"},
+			"Save":    {"app/catalog_source_execution.go:*App.prepareCatalogSourcePanel"},
+		},
+		host: true,
+	},
+	catalogFeature + ".proposal": {
+		free: []string{"Before", "Location", "Expected", "Executor", "FromWindow", "Saved"},
+		host: true,
+	},
+	catalogFeature + ".Route": {free: []string{"Reference", "Holds"}, host: true},
+	catalogFeature + ".Saving": {
+		free: []string{"Reference", "Verifies", "Valid", "Guard", "Target"},
+		steps: map[string][]string{
+			"Reach":    {"app/catalog_write_commands.go:*App.resolveCatalogWrite"},
+			"Observed": {"app/catalog_write_commands.go:*App.applyCatalogWrite"},
+			"Save":     {"app/catalog_write_commands.go:*App.publishCatalogWrite"},
+		},
+		host: true,
+	},
+	catalogFeature + ".Rebinding": {
+		free: []string{"Reference", "Base", "Archived", "Valid", "Guard", "Target"},
+		steps: map[string][]string{
+			"Reopen":   {"app/catalog_source_commands.go:*App.resolveCatalogSource"},
+			"Reach":    {"app/catalog_source_commands.go:*App.resolveCatalogSource"},
+			"Observed": {"app/catalog_source_execution.go:*App.acceptCatalogSource"},
+			"Save":     {"app/catalog_source_execution.go:*App.publishCatalogSourceBinding"},
+			"Settled":  {"app/catalog_source_execution.go:*App.prepareCatalogSourcePanel"},
+		},
+		host: true,
+	},
+	catalogFeature + ".Archiving": {
+		free: []string{"Command", "Reference", "Archived", "Closes", "Targets", "Valid"},
+		steps: map[string][]string{
+			"Save": {"app/catalog_closure_commands.go:*App.applyCatalogClosure"},
+		},
+		host: true,
+	},
+	catalogFeature + ".Opening": {
+		free: []string{"Location", "Expected"},
+		steps: map[string][]string{
+			"Reopen":   {"app/catalog_activation_commands.go:*App.prepareCatalogActivation"},
+			"Observed": {"app/catalog_activation_commands.go:*App.installCatalogActivation"},
+		},
+		host: true,
+	},
+	catalogFeature + ".Written": {
+		steps: map[string][]string{
+			"Install": {
+				"app/catalog_write_commands.go:*App.publishCatalogWrite", "app/catalog_source_execution.go:*App.publishCatalogSourceBinding",
+				"app/catalog_closure_commands.go:*App.applyCatalogClosure", "app/catalog_activation_commands.go:*App.installCatalogActivation",
+			},
+		},
+		host: true,
+	},
+	catalogFeature + ".Change": {
+		steps: map[string][]string{
+			"Valid":   {"app/panel_open_commands.go:*App.applyPanelOpen"},
+			"Stops":   {"app/panel_open_commands.go:*App.applyPanelOpen"},
+			"Result":  {"app/panel_open_commands.go:*App.applyPanelOpen"},
+			"Install": {"app/panel_open_commands.go:*App.applyPanelOpen"},
+			"Settle":  {"app/panel_open_commands.go:*App.applyPanelOpen"},
+		},
+		host: true,
+	},
+	catalogFeature + ".Edit": {
+		steps: map[string][]string{
+			"Effects": {"app/catalog_folders.go:catalogFolders.Fill"},
+			"Target":  {"app/catalog_folders.go:catalogFolders.Fill"},
+			"Install": {"app/catalog_folders.go:catalogFolders.Fill"},
 		},
 		host: true,
 	},
@@ -129,7 +243,7 @@ var controllerRules = map[string]controllerRule{
 	settingsFeature + ".State": {
 		free: []string{"Open", "Session", "Form", "LimitText", "Category", "Shows", "Lifetime", "Numbers", "Key"},
 		steps: map[string][]string{
-			"Filled":     {"app/panel_open_commands.go:*App.applyPanelOpen", "app/panel_open_commands.go:*App.resolvePanelOpen"},
+			"Filled":     {"app/panel_open_commands.go:*App.applyPanelOpen", "app/panel_open_commands.go:*App.resolvePanelOpen", "feature/catalog/window.go:prepareOpen"},
 			"WithWindow": {"app/panel_open_commands.go:*App.applyPanelOpen", "app/auxiliary_commands.go:*App.resolveAuxiliary", "app/settings_apply.go:*App.resolveSettingsApply", "app/theme_pages.go:themeSettings.Show"},
 			"WithTheme":  {"app/theme_pages.go:themeSettings.Show", "app/theme_pages.go:themeSettings.FormKey"},
 			"Rebased":    {"app/graph_spacing_commands.go:*App.resolveGraphSpacing"},
@@ -284,6 +398,9 @@ var controllerRules = map[string]controllerRule{
 var openings = map[string][]string{
 	logsFeature + ".OpenLinked":   {"app/operations_pages.go:operationsHost.Diagnostics"},
 	logsFeature + ".CloseConsole": {"app/auxiliary_commands.go:*App.resolveAuxiliary"},
+
+	catalogFeature + ".Close": {"app/auxiliary_commands.go:*App.resolveAuxiliary", "app/panel_open_commands.go:*App.resolvePanelOpen", "feature/catalog/window.go:prepareOpen"},
+	catalogFeature + ".Fill":  {"app/catalog_folders.go:catalogFolders.Fill", "feature/catalog/edit.go:prepareDraft"},
 
 	connectionsFeature + ".ApplySettings": {"app/settings_apply.go:*App.resolveSettingsApply"},
 	connectionsFeature + ".Remember":      {"app/connections_pages.go:*App.rememberSSHServer"},

@@ -7,6 +7,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/catalog"
 	"xggit/internal/feature/connections"
 	"xggit/internal/operation"
 	"xggit/internal/preferences"
@@ -27,7 +28,7 @@ type panelOpenIntent struct {
 	manager                     *selfupdate.Manager
 	transaction                 selfupdate.Transaction
 	loadTransaction             bool
-	catalogClose                *catalogPanelIntent
+	catalogClose                *catalog.Change
 }
 
 func panelOpenCommand(id string) bool {
@@ -68,9 +69,8 @@ func (a *App) panelOpenKey(v *panelOpenIntent) string {
 	case "commands":
 		key.Revision = a.commands.panel.formRevision
 		key.Catalog = cmdkernel.Key(struct {
-			FromPanel, Busy, Focus, Open, Loaded bool
-			Seq                                  uint64
-		}{a.catalog.fromPanel, a.catalog.job.Busy, a.versions.State.SeeksQuery(), a.versions.State.Open(), a.versions.State.Loaded(), a.catalog.job.Seq})
+			FromPanel, Focus, Open, Loaded bool
+		}{a.catalog.Stoppable(), a.versions.State.SeeksQuery(), a.versions.State.Open(), a.versions.State.Loaded()})
 		if s := a.current(); s != nil && s.repo != nil {
 			key.Source = fmt.Sprintf("%p:%d:%s", s, s.commandEpoch, cmdkernel.Key(a.liveOpenPageGuard(s, s.current())))
 		}
@@ -188,11 +188,11 @@ func (a *App) resolvePanelOpen(id string, args cmdexec.Args) (*auxiliaryIntent, 
 	v.key = a.panelOpenKey(v)
 	for _, panel := range v.close {
 		if panel == "catalog" {
-			closed, err := a.resolveCatalogPanel("catalog.open", cmdexec.Args{Visible: cmdexec.Bool(false)})
+			closing, err := catalog.Close(a.catalogHost(), "")
 			if err != nil {
 				return nil, err
 			}
-			v.catalogClose = closed.catalogPanel
+			v.catalogClose = closing
 		}
 	}
 	return &auxiliaryIntent{before: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(v.before)}}, after: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&v.after)}}, panelOpen: v}, nil
@@ -208,7 +208,7 @@ func (a *App) applyPanelOpen(e *cmdexec.Execution, v *panelOpenIntent) error {
 			if v.catalogClose == nil {
 				return fmt.Errorf("缺少目录关闭合同")
 			}
-			if v.catalogClose.key != a.catalogPanelKey() || v.catalogClose.jobGeneration != a.catalog.job.Seq {
+			if !v.catalogClose.Valid(a.catalogHost()) {
 				return fmt.Errorf("目录关闭目标已变化，请重新选择")
 			}
 		}
@@ -231,8 +231,8 @@ func (a *App) applyPanelOpen(e *cmdexec.Execution, v *panelOpenIntent) error {
 		z.TaskCancellationRequested = true
 		effects = append(effects, cmdkernel.Effect{Kind: "panel.task.cancel.requested", Before: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&b)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&z)}}})
 	}
-	if v.catalogClose != nil && v.catalogClose.stopJob {
-		requestCancel("catalog", &a.catalog.job)
+	if v.catalogClose != nil && v.catalogClose.Stops() {
+		requestCancel("catalog", a.catalog.Slot())
 	}
 	for _, panel := range v.close {
 		if panel == "diagnostics" {
@@ -267,7 +267,7 @@ func (a *App) applyPanelOpen(e *cmdexec.Execution, v *panelOpenIntent) error {
 		z := *b
 		z.Visible, z.DetailVisible = false, false
 		if panel == "catalog" && v.catalogClose != nil {
-			z = v.catalogClose.afterFact
+			z = v.catalogClose.Result()
 		}
 		if (panel == "activity" || panel == "operations" || panel == "commands" || panel == "command-library") && b.Visible || panel == "diagnostics" && (b.Visible || b.DetailVisible) {
 			z.Session++
@@ -294,7 +294,7 @@ func (a *App) applyPanelOpen(e *cmdexec.Execution, v *panelOpenIntent) error {
 						a.commands.library.revision++
 					}
 				case "catalog":
-					a.installCatalogPanelPlan(v.catalogClose)
+					v.catalogClose.Install(a.catalogHost())
 				case "activity":
 					if s := a.activity.State; s.Open() {
 						a.activity.State = a.activity.State.WithOpen(false, s.Session()+1)
@@ -337,7 +337,9 @@ func (a *App) applyPanelOpen(e *cmdexec.Execution, v *panelOpenIntent) error {
 		}
 	}
 	// Release only jobs owned by the dismissed layer, outside the atomic swap.
-	a.releaseCatalogPanelTask(v.catalogClose)
+	if v.catalogClose != nil {
+		v.catalogClose.Settle(a.catalogHost())
+	}
 	if slices.Contains(v.close, "diagnostics") {
 		a.logs.StopReading()
 	}

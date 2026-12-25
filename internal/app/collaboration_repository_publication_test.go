@@ -24,7 +24,7 @@ func TestCollaborationRepositoryPublication(t *testing.T) {
 						t.Cleanup(a.resume.store.Close)
 					}
 					s := a.current()
-					ref, ok := a.catalog.store.Snapshot().Resolve(p.repo.Identity())
+					ref, ok := a.catalog.Store().Snapshot().Resolve(p.repo.Identity())
 					if !ok {
 						t.Fatal("missing source")
 					}
@@ -47,7 +47,7 @@ func TestCollaborationRepositoryPublication(t *testing.T) {
 								t.Fatal(err)
 							}
 							a.syncCatalog(repo)
-							next, ok := a.catalog.store.Snapshot().Resolve(repo.Identity())
+							next, ok := a.catalog.Store().Snapshot().Resolve(repo.Identity())
 							if !ok {
 								t.Fatal("missing target")
 							}
@@ -59,7 +59,7 @@ func TestCollaborationRepositoryPublication(t *testing.T) {
 					} else if route == "repo.source.select" {
 						args = cmdexec.Args{Repository: ref.EntryID, Target: ref.SourceID}
 					}
-					beforeCatalog := cmdkernel.Key(a.catalog.store.Snapshot())
+					beforeCatalog := cmdkernel.Key(a.catalog.Store().Snapshot())
 
 					target := "thread:commit:" + p.commit.OID
 					if inline {
@@ -128,7 +128,7 @@ func TestCollaborationRepositoryPublication(t *testing.T) {
 							t.Fatal("refusal left partially installed source", data)
 						}
 					}
-					if mode != "confirmed" && route != "catalog.edit" && route != "catalog.activate" && beforeCatalog != cmdkernel.Key(a.catalog.store.Snapshot()) {
+					if mode != "confirmed" && route != "catalog.edit" && route != "catalog.activate" && beforeCatalog != cmdkernel.Key(a.catalog.Store().Snapshot()) {
 						t.Fatal("input refusal persisted source change")
 					}
 					if mode != "confirmed" {

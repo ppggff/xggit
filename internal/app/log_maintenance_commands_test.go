@@ -1,7 +1,5 @@
 package app
 
-import "xggit/internal/stdreader"
-
 import (
 	"bytes"
 	"context"
@@ -16,6 +14,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/diagnostic"
 	"xggit/internal/feature/logs"
+	"xggit/internal/stdreader"
 )
 
 // Test setup explicitly uses the domain lease, never a production clear/reset

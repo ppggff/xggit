@@ -28,8 +28,6 @@ const (
 	availableOutput         feature.AvailabilityID = "command-output"
 	availableContent        feature.AvailabilityID = "content"
 	availableCatalogClosure feature.AvailabilityID = "catalog-closure"
-	availableCatalogPanel   feature.AvailabilityID = "catalog-panel"
-	availableCatalog        feature.AvailabilityID = "catalog-write"
 	availableCatalogEdit    feature.AvailabilityID = "catalog-edit"
 	availableAnyTask        feature.AvailabilityID = "any-task"
 	availablePageCreation   feature.AvailabilityID = "page-creation"
@@ -92,18 +90,6 @@ func availableWindow(a availabilityContext, d commandDefinition) string {
 	}
 	return ""
 }
-func availableCatalogWrite(a availabilityContext, _ commandDefinition) string {
-	if a.catalog.store == nil || a.catalog.err != "" {
-		return "仓库目录不可用"
-	}
-	if a.catalog.job.Busy {
-		return "请等待仓库验证结束，或关闭管理窗口取消"
-	}
-	if a.openJob.Busy || len(a.openQueue) > 0 {
-		return "请等待仓库读取结束"
-	}
-	return ""
-}
 func availableModalTarget(a availabilityContext, _ commandDefinition) string {
 	if a.workspaceModalOpen() {
 		return "请先关闭当前面板"
@@ -130,10 +116,8 @@ func buildCommandAvailabilityProfiles() map[feature.AvailabilityID]availabilityP
 			return ""
 		}), closing, owner, window}},
 		availableContent:        {rules: []availabilityRule{closing, availabilityCheck(func(a availabilityContext, _ commandDefinition) string { return a.contentCommandDisabled() }), owner, window}},
-		availableCatalogClosure: terminal(func(a availabilityContext, _ commandDefinition) string { return a.catalogClosureDisabled() }),
-		availableCatalogPanel:   terminal(func(a availabilityContext, d commandDefinition) string { return a.catalogPanelDisabled(d.ID) }),
-		availableCatalog:        {rules: []availabilityRule{closing, availabilityCheck(availableCatalogWrite), owner, window}},
-		availableCatalogEdit:    {rules: []availabilityRule{closing, availabilityCheck(availableCatalogWrite), owner}},
+		availableCatalogClosure: terminal(func(a availabilityContext, _ commandDefinition) string { return a.catalogChangeDisabled() }),
+		availableCatalogEdit:    {rules: []availabilityRule{closing, availabilityCheck(func(a availabilityContext, _ commandDefinition) string { return a.catalogChangeDisabled() }), owner}},
 		availableAnyTask: terminal(func(a availabilityContext, _ commandDefinition) string {
 			for _, ref := range a.commandJobRefs() {
 				if ref.job.Busy {

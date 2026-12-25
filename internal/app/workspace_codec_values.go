@@ -17,8 +17,6 @@ import (
 
 	editor "github.com/egoist/mygo/ui/editor"
 
-	catalogstate "xggit/internal/catalogstate"
-
 	diagnostic "xggit/internal/diagnostic"
 	"xggit/internal/feature/connections"
 	"xggit/internal/feature/logs"
@@ -31,6 +29,7 @@ import (
 
 	themeedit "xggit/internal/themeedit"
 
+	"xggit/internal/feature/catalog"
 	viewstate "xggit/internal/viewstate"
 )
 
@@ -597,28 +596,28 @@ func decodeAppSavedVersionFiles(v workspacesnapshot.AppSavedVersionFiles) versio
 	out.Revision = v.Revision
 	return out
 }
-func encodeAppCatalogPanelState(v catalogPanelState) workspacesnapshot.AppCatalogPanelState {
+func encodeAppCatalogPanelState(v catalog.SavedWindow) workspacesnapshot.AppCatalogPanelState {
 	var out workspacesnapshot.AppCatalogPanelState
-	out.CatalogstateState = encodeCatalogstateState(v.State)
+	out.CatalogstateState = encodeCatalogstateState(v.Window)
 	out.ProfileDrafts = snapshotMap(v.ProfileDrafts, func(v0 *connectionform.Draft) *workspacesnapshot.AppProfileDraft {
 		return snapshotPointer(v0, func(v1 connectionform.Draft) workspacesnapshot.AppProfileDraft { return encodeAppProfileDraft(v1) })
 	})
-	out.Drafts = snapshotMap(v.Drafts, func(v0 *catalogDraft) *workspacesnapshot.AppCatalogDraft {
-		return snapshotPointer(v0, func(v1 catalogDraft) workspacesnapshot.AppCatalogDraft { return encodeAppCatalogDraft(v1) })
+	out.Drafts = snapshotMap(v.Drafts, func(v0 *catalog.Draft) *workspacesnapshot.AppCatalogDraft {
+		return snapshotPointer(v0, func(v1 catalog.Draft) workspacesnapshot.AppCatalogDraft { return encodeAppCatalogDraft(v1) })
 	})
 	out.Position = encodeUiListPosition(v.Position)
 	out.ScrollX = v.ScrollX
 	out.ScrollY = v.ScrollY
 	return out
 }
-func decodeAppCatalogPanelState(v workspacesnapshot.AppCatalogPanelState) catalogPanelState {
-	var out catalogPanelState
-	out.State = decodeCatalogstateState(v.CatalogstateState)
+func decodeAppCatalogPanelState(v workspacesnapshot.AppCatalogPanelState) catalog.SavedWindow {
+	var out catalog.SavedWindow
+	out.Window = decodeCatalogstateState(v.CatalogstateState)
 	out.ProfileDrafts = snapshotMap(v.ProfileDrafts, func(v0 *workspacesnapshot.AppProfileDraft) *connectionform.Draft {
 		return snapshotPointer(v0, func(v1 workspacesnapshot.AppProfileDraft) connectionform.Draft { return decodeAppProfileDraft(v1) })
 	})
-	out.Drafts = snapshotMap(v.Drafts, func(v0 *workspacesnapshot.AppCatalogDraft) *catalogDraft {
-		return snapshotPointer(v0, func(v1 workspacesnapshot.AppCatalogDraft) catalogDraft { return decodeAppCatalogDraft(v1) })
+	out.Drafts = snapshotMap(v.Drafts, func(v0 *workspacesnapshot.AppCatalogDraft) *catalog.Draft {
+		return snapshotPointer(v0, func(v1 workspacesnapshot.AppCatalogDraft) catalog.Draft { return decodeAppCatalogDraft(v1) })
 	})
 	out.Position = decodeUiListPosition(v.Position)
 	out.ScrollX = v.ScrollX
@@ -1260,7 +1259,7 @@ func decodeAppUISequenceStep(v workspacesnapshot.AppUISequenceStep) UISequenceSt
 	out.Outputs = snapshotMap(v.Outputs, func(v0 string) string { return v0 })
 	return out
 }
-func encodeCatalogstateState(v catalogstate.State) workspacesnapshot.CatalogstateState {
+func encodeCatalogstateState(v catalog.Window) workspacesnapshot.CatalogstateState {
 	var out workspacesnapshot.CatalogstateState
 	out.Section = v.Section
 	out.ProfileSelected = v.ProfileSelected
@@ -1270,8 +1269,8 @@ func encodeCatalogstateState(v catalogstate.State) workspacesnapshot.Catalogstat
 	out.Selected = v.Selected
 	return out
 }
-func decodeCatalogstateState(v workspacesnapshot.CatalogstateState) catalogstate.State {
-	var out catalogstate.State
+func decodeCatalogstateState(v workspacesnapshot.CatalogstateState) catalog.Window {
+	var out catalog.Window
 	out.Section = v.Section
 	out.ProfileSelected = v.ProfileSelected
 	out.Open = v.Open
@@ -1306,7 +1305,7 @@ func decodeAppProfileDraft(v workspacesnapshot.AppProfileDraft) connectionform.D
 	out.Connection = v.Connection
 	return out
 }
-func encodeAppCatalogDraft(v catalogDraft) workspacesnapshot.AppCatalogDraft {
+func encodeAppCatalogDraft(v catalog.Draft) workspacesnapshot.AppCatalogDraft {
 	var out workspacesnapshot.AppCatalogDraft
 	out.Baseline = v.Baseline
 	out.Connection = v.Connection
@@ -1324,8 +1323,8 @@ func encodeAppCatalogDraft(v catalogDraft) workspacesnapshot.AppCatalogDraft {
 	out.Favorite = v.Favorite
 	return out
 }
-func decodeAppCatalogDraft(v workspacesnapshot.AppCatalogDraft) catalogDraft {
-	var out catalogDraft
+func decodeAppCatalogDraft(v workspacesnapshot.AppCatalogDraft) catalog.Draft {
+	var out catalog.Draft
 	out.Baseline = v.Baseline
 	out.Connection = v.Connection
 	out.Execution = v.Execution

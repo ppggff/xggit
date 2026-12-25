@@ -77,7 +77,7 @@ func TestSourceNavigationRestartAndColdMainRevisit(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.resume.store.Close()
-	a.catalog.store.Close()
+	a.catalog.Store().Close()
 	b := &App{}
 	b.load()
 	catalogLoadForTest(t, b)

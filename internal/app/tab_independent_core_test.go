@@ -229,7 +229,7 @@ func TestTabBoundaryExplicitTodo(t *testing.T) {
 					t.Fatal(err)
 				}
 			} else if scene == "headless" {
-				host := &App{prefs: defaults(), catalog: catalogRuntime{store: a.catalog.store}, collaboration: collaborationRuntime{store: store}}
+				host := &App{prefs: defaults(), catalog: catalogOf(a.catalog.Store()), collaboration: collaborationRuntime{store: store}}
 				content := request
 				content.Page = ""
 				result := host.submitCollaboration("todo.update", content)
@@ -302,7 +302,7 @@ func TestTabBoundaryExplicitTodo(t *testing.T) {
 	}
 	// A request that explicitly names a closed page must not silently become
 	// a page-independent write.
-	host := &App{prefs: defaults(), catalog: catalogRuntime{store: a.catalog.store}, collaboration: collaborationRuntime{store: original}}
+	host := &App{prefs: defaults(), catalog: catalogOf(a.catalog.Store()), collaboration: collaborationRuntime{store: original}}
 	before := original.Snapshot()
 	r := host.submitCollaboration("todo.update", request)
 	if r.Status != "rejected" || r.Error == nil || r.Error.Message != "请提供已打开的仓库身份" || !reflect.DeepEqual(original.Snapshot(), before) {

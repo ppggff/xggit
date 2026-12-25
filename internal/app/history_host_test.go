@@ -1,7 +1,5 @@
 package app
 
-import "xggit/internal/stdwidgets"
-
 import (
 	"github.com/egoist/mygo/ui"
 	"testing"
@@ -11,6 +9,7 @@ import (
 	"xggit/internal/historycommand"
 	"xggit/internal/historyui"
 	"xggit/internal/historyview"
+	"xggit/internal/stdwidgets"
 	"xggit/internal/viewui"
 )
 

@@ -15,17 +15,17 @@ func (a *App) upsertCatalogRestore(saved savedSession) {
 	a.restore = append(a.restore, saved)
 }
 func (a *App) forgetClosedCatalogReading(location string) {
-	if a.catalog.store == nil {
+	if a.catalog.Store() == nil {
 		return
 	}
-	c := a.catalog.store.Snapshot()
+	c := a.catalog.Store().Snapshot()
 	ref, ok := c.Resolve(location)
 	if !ok {
 		return
 	}
-	for key, saved := range a.catalog.readings {
+	for key, saved := range a.sourceReadings {
 		if other, ok := c.Resolve(saved.SourceID); ok && other == ref {
-			delete(a.catalog.readings, key)
+			delete(a.sourceReadings, key)
 		}
 	}
 }
@@ -52,10 +52,10 @@ func (a *App) catalogSessionMatches(s *session, key string) bool {
 	if s.repo.Identity() == key {
 		return true
 	}
-	if a.catalog.store == nil {
+	if a.catalog.Store() == nil {
 		return false
 	}
-	c := a.catalog.store.Snapshot()
+	c := a.catalog.Store().Snapshot()
 	r, ok := c.Resolve(key)
 	current, found := a.catalogRefForSession(s)
 	return ok && found && r == current
@@ -65,10 +65,10 @@ func (a *App) catalogReadingMatches(saved savedSession, s *session) bool {
 	if saved.Path != s.repo.Location() {
 		return false
 	}
-	if saved.SourceID == "" || a.catalog.store == nil {
+	if saved.SourceID == "" || a.catalog.Store() == nil {
 		return true
 	}
-	c := a.catalog.store.Snapshot()
+	c := a.catalog.Store().Snapshot()
 	wanted, ok := c.Resolve(saved.SourceID)
 	actual, found := c.Resolve(s.repo.Identity())
 	return ok && found && wanted == actual

@@ -14,6 +14,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/catalog"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/repocatalog"
@@ -25,35 +26,32 @@ import (
 func TestCatalogWritePreparationMetadataIsOfflineAndPreservesOmittedFields(t *testing.T) {
 	a, s, _, ref := catalogClosureFixture(t)
 	name, group, favorite := "Applied name", "Applied group", true
-	c := a.catalog.store.Snapshot()
-	if err := a.catalog.store.Update(c.Revision, nil, func(c *repocatalog.Catalog) error {
+	c := a.catalog.Store().Snapshot()
+	if err := a.catalog.Store().Update(c.Revision, nil, func(c *repocatalog.Catalog) error {
 		_, err := c.Manage(ref.SourceID, &name, &group, &favorite, "", nil)
 		return err
 	}); err != nil {
 		t.Fatal(err)
 	}
 	a.prefs.GitExecutable = "/missing/offline-metadata-program"
-	before := cmdkernel.Key(a.catalog.store.Snapshot())
+	before := cmdkernel.Key(a.catalog.Store().Snapshot())
 	commands := len(a.commands.executions)
 	v, err := a.resolveCatalogWrite("catalog.edit", cmdexec.Args{Repository: ref.SourceID, Group: "", Present: map[string]bool{"repository": true, "group": true}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	plan := v.catalogWrite
-	entry := plan.next.Entries[ref.EntryID]
-	if entry.Name != name || entry.Group != "" || !entry.Favorite || v.binding != nil || plan.verify || len(plan.reloads) != 0 || v.state.SourceID != ref.SourceID || v.location != s.repo.Location() {
+	if v.binding != nil || plan.saving.Verifies() || len(plan.reloads) != 0 || v.state.SourceID != ref.SourceID || v.location != s.repo.Location() {
 		t.Fatal("offline metadata lost an omitted field or prepared execution authority")
 	}
-	if cmdkernel.Key(a.catalog.store.Snapshot()) != before || a.catalog.job.Busy || a.openJob.Busy || len(a.commands.executions) != commands {
+	if cmdkernel.Key(a.catalog.Store().Snapshot()) != before || a.catalog.Slot().Busy || a.openJob.Busy || len(a.commands.executions) != commands {
 		t.Fatal("preparation published or executed")
 	}
-	// Mutating a prepared candidate cannot mutate the durable owner's source.
-	source := entry.Sources[ref.SourceID]
-	source.Local.Path = "/changed/candidate-only"
-	entry.Sources[ref.SourceID] = source
-	plan.next.Entries[ref.EntryID] = entry
-	if cmdkernel.Key(a.catalog.store.Snapshot()) != before {
-		t.Fatal("candidate borrowed source pointer")
+	if _, err := plan.saving.Save(a.catalogHost()); err != nil {
+		t.Fatal(err)
+	}
+	if entry := a.catalog.Snapshot().Entries[ref.EntryID]; entry.Name != name || entry.Group != "" || !entry.Favorite {
+		t.Fatal("offline metadata lost an omitted field", entry)
 	}
 }
 
@@ -96,7 +94,7 @@ func TestCatalogWritePublicAppliedSearchReloadKeepsSelectionContextAndDraft(t *t
 	a, p, wait := resultSearchFixture(t)
 	catalogLoadForTest(t, a)
 	a.syncCatalog(p.repo)
-	ref, ok := a.catalog.store.Snapshot().Resolve(p.repo.Identity())
+	ref, ok := a.catalog.Store().Snapshot().Resolve(p.repo.Identity())
 	if !ok {
 		t.Fatal("missing observed source")
 	}
@@ -132,7 +130,7 @@ func TestCatalogWritePublicSavedPrefixSurvivesReloadFailure(t *testing.T) {
 	q := fileSelectionQueue(a)
 	r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("catalog.edit", cmdexec.Args{Repository: ref.SourceID, Git: program})))
 	data := r.Data.(catalogWriteResult)
-	c := a.catalog.store.Snapshot()
+	c := a.catalog.Store().Snapshot()
 	_, _, source, _ := c.Lookup(ref.SourceID)
 	if r.Status != "failed" || !data.Validated || !data.CatalogChanged || data.Reloaded != 0 || c.Executions[source.ExecutionID].Git != program || len(presentationFacts(r, "repository.validated")) != 1 || len(presentationFacts(r, "catalog.entry.configured")) != 1 || len(presentationFacts(r, "repository.reloaded")) != 0 || a.current() != s || s.current() != p {
 		t.Fatal("post-save failure lost or invented a completed prefix", r.Status, r.Error, data)
@@ -182,12 +180,12 @@ func TestCatalogWritePublicAddOpenCoordinatesOriginalRootAndPanel(t *testing.T) 
 	a, p, ref, _ := catalogActivationFixture(t)
 	p.draft = p.draft.WithText("keep saved raw on write-open")
 	catalogRun(t, a, "catalog.close", map[string]any{"repository": ref.SourceID})
-	installCatalogPanelFixture(t, a)
+	openCatalogWindow(t, a)
 	q := fileSelectionQueue(a)
 	count := len(a.commands.executions)
 	r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("catalog.add", cmdexec.Args{Kind: "local-git", Path: p.repo.Path, Name: "Saved and opened", Open: cmdexec.Bool(true)})))
 	data := r.Data.(catalogWriteResult)
-	if r.Status != "completed" || !data.Validated || !data.CatalogChanged || !data.Opened || !data.ReadingReady || a.catalog.panel.Open || len(presentationFacts(r, "repository.installed")) != 1 || len(presentationFacts(r, "panel.closed")) != 1 || len(a.commands.executions) != count+1 || a.current().current().draft.Text() != "keep saved raw on write-open" {
+	if r.Status != "completed" || !data.Validated || !data.CatalogChanged || !data.Opened || !data.ReadingReady || shownCatalog(a).Open || len(presentationFacts(r, "repository.installed")) != 1 || len(presentationFacts(r, "panel.closed")) != 1 || len(a.commands.executions) != count+1 || a.current().current().draft.Text() != "keep saved raw on write-open" {
 		t.Fatal("save/open/close did not coordinate actual original root", r.Status, r.Error, data)
 	}
 	for _, receipt := range r.Receipts {
@@ -199,11 +197,11 @@ func TestCatalogWritePublicAddOpenCoordinatesOriginalRootAndPanel(t *testing.T) 
 
 func TestCatalogWritePublicSaveFailureKeepsValidatedFactAndRawDraft(t *testing.T) {
 	a, p, ref, _ := catalogActivationFixture(t)
-	installCatalogPanelFixture(t, a)
-	d := a.initialCatalogDraft(ref.SourceID)
+	openCatalogWindow(t, a)
+	d := a.catalog.Fresh(ref.SourceID)
 	d.Git, d.Name = "/usr/bin/git", "raw must survive failed save"
-	a.catalog.panel.Selected, a.catalog.panel.Drafts[ref.SourceID] = ref.SourceID, &d
-	before := cmdkernel.Key(a.catalog.store.Snapshot())
+	setCatalog(a, func(v *catalog.SavedWindow) { v.Selected, v.Drafts[ref.SourceID] = ref.SourceID, &d })
+	before := cmdkernel.Key(a.catalog.Store().Snapshot())
 	target := filepath.Join(filepath.Dir(prefPath()), "catalog.json")
 	if err := os.Rename(target, target+".owned-test-backup"); err != nil {
 		t.Fatal(err)
@@ -214,7 +212,7 @@ func TestCatalogWritePublicSaveFailureKeepsValidatedFactAndRawDraft(t *testing.T
 	q := fileSelectionQueue(a)
 	r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("catalog.edit", cmdexec.Args{Repository: ref.SourceID, Git: d.Git, Name: d.Name})))
 	data := r.Data.(catalogWriteResult)
-	if r.Status != "failed" || r.Error.Code != "catalog_save_failed" || !data.Validated || data.CatalogChanged || len(presentationFacts(r, "repository.validated")) != 1 || len(presentationFacts(r, "catalog.entry.configured")) != 0 || cmdkernel.Key(a.catalog.store.Snapshot()) != before || a.current().current() != p || a.catalog.panel.Drafts[ref.SourceID].Name != d.Name {
+	if r.Status != "failed" || r.Error.Code != "catalog_save_failed" || !data.Validated || data.CatalogChanged || len(presentationFacts(r, "repository.validated")) != 1 || len(presentationFacts(r, "catalog.entry.configured")) != 0 || cmdkernel.Key(a.catalog.Store().Snapshot()) != before || a.current().current() != p || shownCatalog(a).Drafts[ref.SourceID].Name != d.Name {
 		t.Fatal("save failure erased actual validation or applied unpersisted state", r.Status, r.Error, data)
 	}
 }
@@ -222,7 +220,7 @@ func TestCatalogWritePublicSaveFailureKeepsValidatedFactAndRawDraft(t *testing.T
 func TestCatalogWritePublicAddOpenFailureRetainsSavedPrefixAndPanel(t *testing.T) {
 	a, p, ref, _ := catalogActivationFixture(t)
 	catalogRun(t, a, "catalog.close", map[string]any{"repository": ref.SourceID})
-	installCatalogPanelFixture(t, a)
+	openCatalogWindow(t, a)
 	program := filepath.Join(t.TempDir(), "validation-succeeds-open-fails")
 	script := "#!/bin/sh\nfor arg in \"$@\";do if [ \"$arg\" = for-each-ref ];then printf 'owned open failure after save\\n' >&2;exit 7;fi;done\nexec /usr/bin/git \"$@\"\n"
 	if err := os.WriteFile(program, []byte(script), 0700); err != nil {
@@ -231,7 +229,7 @@ func TestCatalogWritePublicAddOpenFailureRetainsSavedPrefixAndPanel(t *testing.T
 	q := fileSelectionQueue(a)
 	r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("catalog.add", cmdexec.Args{Kind: "local-git", Path: p.repo.Path, Git: program, Name: "actually saved before open", Open: cmdexec.Bool(true)})))
 	data := r.Data.(catalogWriteResult)
-	if r.Status != "failed" || !data.Validated || !data.CatalogChanged || data.Opened || data.ReadingReady || !a.catalog.panel.Open || a.sessions.Len() != 0 || len(presentationFacts(r, "catalog.entry.registered")) != 1 || len(presentationFacts(r, "repository.installed")) != 0 || a.catalog.store.Snapshot().Entries[ref.EntryID].Name != "actually saved before open" {
+	if r.Status != "failed" || !data.Validated || !data.CatalogChanged || data.Opened || data.ReadingReady || !shownCatalog(a).Open || a.sessions.Len() != 0 || len(presentationFacts(r, "catalog.entry.registered")) != 1 || len(presentationFacts(r, "repository.installed")) != 0 || a.catalog.Store().Snapshot().Entries[ref.EntryID].Name != "actually saved before open" {
 		t.Fatal("failed attached open lost durable prefix or dismissed panel", r.Status, r.Error, data)
 	}
 }
@@ -249,7 +247,7 @@ func TestCatalogWritePublicWriteOpenAdmissionKeepsLaterNavigationFocus(t *testin
 			a.sessions = workspacenav.Of(foreground)
 			alternate := newPage(foreground.repo, "alternate foreground page", "history")
 			foreground.pages.Append(alternate)
-			installCatalogPanelFixture(t, a)
+			openCatalogWindow(t, a)
 			q := fileSelectionQueue(a)
 			r := a.ExecuteUICommand(a.pageExportRequest("catalog.add", cmdexec.Args{Kind: "local-git", Path: location, Name: "late saved open", Open: cmdexec.Bool(true)}))
 			// Navigate before validation has even completed. Steering must be
@@ -267,7 +265,7 @@ func TestCatalogWritePublicWriteOpenAdmissionKeepsLaterNavigationFocus(t *testin
 				chosen = foreground.pages.At(0)
 			}
 			r = waitReadLifecycle(t, a, q, r)
-			if r.Status != "completed" || !r.Data.(catalogWriteResult).Opened || a.current() != foreground || foreground.current() != chosen || !a.catalog.panel.Open || len(presentationFacts(r, "repository.activated")) != 0 || len(presentationFacts(r, "panel.closed")) != 0 {
+			if r.Status != "completed" || !r.Data.(catalogWriteResult).Opened || a.current() != foreground || foreground.current() != chosen || !shownCatalog(a).Open || len(presentationFacts(r, "repository.activated")) != 0 || len(presentationFacts(r, "panel.closed")) != 0 {
 				t.Fatal("late write-open stole later navigation", r.Status, r.Error)
 			}
 		})
@@ -300,8 +298,8 @@ func TestCatalogWritePublicMultipleSourceSessionsKeepIndependentPages(t *testing
 func TestCatalogWriteFormMetadataDirectionAndGitUseSameFormalIntent(t *testing.T) {
 	a, p, ref, _ := catalogActivationFixture(t)
 	name, group, favorite := "Applied form name", "Applied form group", true
-	c := a.catalog.store.Snapshot()
-	if err := a.catalog.store.Update(c.Revision, nil, func(c *repocatalog.Catalog) error {
+	c := a.catalog.Store().Snapshot()
+	if err := a.catalog.Store().Update(c.Revision, nil, func(c *repocatalog.Catalog) error {
 		_, err := c.Manage(ref.SourceID, &name, &group, &favorite, "", nil)
 		return err
 	}); err != nil {
@@ -320,7 +318,7 @@ func TestCatalogWriteFormMetadataDirectionAndGitUseSameFormalIntent(t *testing.T
 		t.Fatal("form did not submit displayed metadata", err, string(raw))
 	}
 	r := a.ExecuteUICommand(a.pageCommandRequest("catalog.edit", string(raw)))
-	entry := a.catalog.store.Snapshot().Entries[ref.EntryID]
+	entry := a.catalog.Store().Snapshot().Entries[ref.EntryID]
 	if r.Status != "completed" || len(r.Tasks) != 0 || entry.Group != "" || entry.Name != name || !entry.Favorite || a.current().current() != p {
 		t.Fatal("form metadata did not use offline formal save", r.Status, r.Error)
 	}
@@ -360,10 +358,10 @@ func TestCatalogWritePublicReloadIgnoresHistoricalUnownedSlotFailures(t *testing
 func TestCatalogWriteNativeSubmitOwnsNormalizedLocalDraft(t *testing.T) {
 	a, p, ref, _ := catalogActivationFixture(t)
 	catalogRun(t, a, "catalog.close", map[string]any{"repository": ref.SourceID})
-	installCatalogPanelFixture(t, a)
+	openCatalogWindow(t, a)
 	catalogRun(t, a, "catalog.select", map[string]any{"repository": "new"})
 	catalogRun(t, a, "catalog.draft", map[string]any{"repository": "new", "path": p.repo.Path})
-	if a.catalog.panel.Drafts["new"].Adapter != "ssh-native" {
+	if shownCatalog(a).Drafts["new"].Adapter != "ssh-native" {
 		t.Fatal("fixture missed inactive local draft adapter")
 	}
 	q := fileSelectionQueue(a)
@@ -371,20 +369,20 @@ func TestCatalogWriteNativeSubmitOwnsNormalizedLocalDraft(t *testing.T) {
 	if err := tt.Click(a.tr("添加并打开")); err != nil {
 		t.Fatal(err)
 	}
-	id := a.catalog.panel.interactionRequest
+	id := waitingRequest(a)
 	r, ok := a.UICommandResult(id)
 	if !ok {
 		t.Fatal("control did not admit actual formal command")
 	}
 	r = waitReadLifecycle(t, a, q, r)
-	if r.Status != "completed" || a.catalog.panel.Drafts["new"] != nil || a.catalog.panel.Selected != ref.SourceID || a.catalog.panel.Open || len(presentationFacts(r, "catalog.panel.changed")) != 1 || len(presentationFacts(r, "panel.closed")) != 1 || a.current().repo.Identity() != p.repo.Identity() {
+	if r.Status != "completed" || shownCatalog(a).Drafts["new"] != nil || shownCatalog(a).Selected != ref.SourceID || shownCatalog(a).Open || len(presentationFacts(r, "catalog.panel.changed")) != 1 || len(presentationFacts(r, "panel.closed")) != 1 || a.current().repo.Identity() != p.repo.Identity() {
 		t.Fatal("native submit did not own normalized local draft/attached close", r.Status, r.Error)
 	}
 }
 
 // Core publication evidence only; public validation/open/reload behavior is
 // verified separately through ExecuteUICommand.
-func publishCatalogWriteCore(t *testing.T, a *App, v *readLifecycleIntent, next repocatalog.Catalog, ref repocatalog.Reference) (*cmdexec.Execution, error) {
+func publishCatalogWriteCore(t *testing.T, a *App, v *readLifecycleIntent) (*cmdexec.Execution, error) {
 	t.Helper()
 	e, err := a.newReadLifecycleExecution(cmdexec.Result{Version: UICommandSchema, RequestID: newCommandRequestID(), CommandID: v.id}, v)
 	if err != nil {
@@ -393,47 +391,45 @@ func publishCatalogWriteCore(t *testing.T, a *App, v *readLifecycleIntent, next 
 	prior := a.commands.active
 	a.commands.active = e
 	defer func() { a.commands.active = prior }()
-	err = a.publishCatalogWrite(e, next, ref)
+	err = a.publishCatalogWrite(e)
 	e.Kernel.FinishBody(err)
 	return e, err
 }
 
 func TestCatalogWriteCoreMetadataPersistsRealFieldsAndPreservesForeignRawDraft(t *testing.T) {
 	a, s, _, ref := catalogClosureFixture(t)
-	installCatalogPanelFixture(t, a)
-	a.catalog.panel.Selected = ref.SourceID
-	d := a.initialCatalogDraft(ref.SourceID)
+	openCatalogWindow(t, a)
+	d := a.catalog.Fresh(ref.SourceID)
 	d.Name = "keep unsubmitted name"
-	a.catalog.panel.Drafts[ref.SourceID] = &d
-	before := a.catalog.store.Snapshot()
+	setCatalog(a, func(v *catalog.SavedWindow) { v.Selected, v.Drafts[ref.SourceID] = ref.SourceID, &d })
+	before := a.catalog.Store().Snapshot()
 	v, err := a.resolveCatalogWrite("catalog.edit", cmdexec.Args{Repository: ref.SourceID, Group: "New saved group", Present: map[string]bool{"repository": true, "group": true}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	plan := v.catalogWrite
-	e, err := publishCatalogWriteCore(t, a, v, plan.next, ref)
+	e, err := publishCatalogWriteCore(t, a, v)
 	if err != nil {
 		t.Fatal(err)
 	}
-	after := a.catalog.store.Snapshot()
+	after := a.catalog.Store().Snapshot()
 	snapshot := e.Kernel.Snapshot()
-	if snapshot.Status != "completed" || after.Revision != before.Revision+1 || after.Entries[ref.EntryID].Group != "New saved group" || after.Entries[ref.EntryID].Name != before.Entries[ref.EntryID].Name || s != a.current() || a.catalog.panel.Drafts[ref.SourceID].Name != "keep unsubmitted name" || len(snapshot.Receipts) != 1 || snapshot.Receipts[0].Effects[0].Kind != "catalog.entry.configured" || feature.CatalogFact.In(snapshot.Receipts[0].Effects[0].After).EntryGroup != "New saved group" {
+	if snapshot.Status != "completed" || after.Revision != before.Revision+1 || after.Entries[ref.EntryID].Group != "New saved group" || after.Entries[ref.EntryID].Name != before.Entries[ref.EntryID].Name || s != a.current() || shownCatalog(a).Drafts[ref.SourceID].Name != "keep unsubmitted name" || len(snapshot.Receipts) != 1 || snapshot.Receipts[0].Effects[0].Kind != "catalog.entry.configured" || feature.CatalogFact.In(snapshot.Receipts[0].Effects[0].After).EntryGroup != "New saved group" {
 		t.Fatal("metadata core invented success or discarded omitted/raw fields")
 	}
-	if v.catalogWrite != nil || plan.store != nil || len(plan.before.Entries) != 0 || plan.validationBinding != nil {
+	if v.catalogWrite != nil || plan.saving != nil || plan.validationBinding != nil {
 		t.Fatal("terminal core retained writable source authority")
 	}
 }
 
 func TestCatalogWriteCoreCatalogSaveFailureKeepsAllBusinessState(t *testing.T) {
 	a, s, p, ref := catalogClosureFixture(t)
-	before := cmdkernel.Key(a.catalog.store.Snapshot())
+	before := cmdkernel.Key(a.catalog.Store().Snapshot())
 	name := repoName(s)
 	v, err := a.resolveCatalogWrite("catalog.edit", cmdexec.Args{Repository: ref.SourceID, Name: "Must not publish", Present: map[string]bool{"repository": true, "name": true}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	plan := v.catalogWrite
 	path := filepath.Join(filepath.Dir(prefPath()), "catalog.json")
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -446,18 +442,18 @@ func TestCatalogWriteCoreCatalogSaveFailureKeepsAllBusinessState(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.Remove(path); os.WriteFile(path, raw, 0600) })
-	e, err := publishCatalogWriteCore(t, a, v, plan.next, ref)
-	if err == nil || e.Kernel.Result.Status != "failed" || e.Kernel.Result.Error.Code != "catalog_save_failed" || len(e.Kernel.Result.Receipts) != 0 || cmdkernel.Key(a.catalog.store.Snapshot()) != before || a.current() != s || s.current() != p || repoName(s) != name {
+	e, err := publishCatalogWriteCore(t, a, v)
+	if err == nil || e.Kernel.Result.Status != "failed" || e.Kernel.Result.Error.Code != "catalog_save_failed" || len(e.Kernel.Result.Receipts) != 0 || cmdkernel.Key(a.catalog.Store().Snapshot()) != before || a.current() != s || s.current() != p || repoName(s) != name {
 		t.Fatal("failed metadata save changed the owner or fabricated a fact")
 	}
 }
 
 func TestCatalogWriteObservedAliasPlanPreservesManagedChoicesAndOmittedMetadata(t *testing.T) {
 	a, p, ref, _ := catalogActivationFixture(t)
-	before := a.catalog.store.Snapshot()
+	before := a.catalog.Store().Snapshot()
 	name, group, favorite := "Managed name", "Managed group", true
 	chosen := ""
-	if err := a.catalog.store.Update(before.Revision, nil, func(c *repocatalog.Catalog) error {
+	if err := a.catalog.Store().Update(before.Revision, nil, func(c *repocatalog.Catalog) error {
 		chosen = c.InternExecution(repocatalog.ExecutionProfile{Backend: repocatalog.LocalGit, Adapter: "local", Git: "/usr/bin/git"})
 		_, err := c.Manage(ref.SourceID, &name, &group, &favorite, chosen, nil)
 		return err
@@ -468,7 +464,7 @@ func TestCatalogWriteObservedAliasPlanPreservesManagedChoicesAndOmittedMetadata(
 	if err := os.Symlink(p.repo.Path, alias); err != nil {
 		t.Fatal(err)
 	}
-	before = a.catalog.store.Snapshot()
+	before = a.catalog.Store().Snapshot()
 	v, err := a.resolveCatalogWrite("catalog.add", cmdexec.Args{Kind: "local-git", Path: alias, Present: map[string]bool{"kind": true, "path": true}})
 	if err != nil {
 		t.Fatal(err)
@@ -477,65 +473,48 @@ func TestCatalogWriteObservedAliasPlanPreservesManagedChoicesAndOmittedMetadata(
 	if err != nil {
 		t.Fatal(err)
 	}
-	next, actual, err := a.prepareObservedCatalogWrite(v.catalogWrite, r)
+	saving := v.catalogWrite.saving
+	if err := saving.Observed(catalogFound(r)); err != nil || cmdkernel.Key(a.catalog.Snapshot()) != cmdkernel.Key(before) {
+		t.Fatal("the plan wrote the catalog", err)
+	}
+	saved, err := saving.Save(a.catalogHost())
 	if err != nil {
 		t.Fatal(err)
 	}
+	saved.Install(a.catalogHost())
+	next, actual := a.catalog.Snapshot(), saving.Reference()
 	entry := next.Entries[actual.EntryID]
-	if actual != ref || entry.Name != name || entry.Group != group || !entry.Favorite || entry.Sources[ref.SourceID].ExecutionID != chosen || next.Executions[repocatalog.LocalDefaultExecution] != before.Executions[repocatalog.LocalDefaultExecution] || cmdkernel.Key(a.catalog.store.Snapshot()) != cmdkernel.Key(before) {
+	if actual != ref || entry.Name != name || entry.Group != group || !entry.Favorite || entry.Sources[ref.SourceID].ExecutionID != chosen || next.Executions[repocatalog.LocalDefaultExecution] != before.Executions[repocatalog.LocalDefaultExecution] {
 		t.Fatal("observed alias plan overwrote valid managed/default state")
 	}
 }
 
 func TestCatalogWriteCoreRejectsUnverifiedOrWrongTarget(t *testing.T) {
 	t.Run("unverified", func(t *testing.T) {
-		a, p, ref, _ := catalogActivationFixture(t)
-		before := cmdkernel.Key(a.catalog.store.Snapshot())
+		a, p, _, _ := catalogActivationFixture(t)
+		before := cmdkernel.Key(a.catalog.Store().Snapshot())
 		v, err := a.resolveCatalogWrite("catalog.add", cmdexec.Args{Kind: "local-git", Path: p.repo.Path, Present: map[string]bool{"kind": true, "path": true}})
 		if err != nil {
 			t.Fatal(err)
 		}
-		e, err := publishCatalogWriteCore(t, a, v, a.catalog.store.Snapshot(), ref)
-		if err == nil || len(e.Kernel.Result.Receipts) != 0 || cmdkernel.Key(a.catalog.store.Snapshot()) != before {
+		e, err := publishCatalogWriteCore(t, a, v)
+		if err == nil || len(e.Kernel.Result.Receipts) != 0 || cmdkernel.Key(a.catalog.Store().Snapshot()) != before {
 			t.Fatal("existing UI/source observation substituted for this execution's validation")
-		}
-	})
-	t.Run("wrong source", func(t *testing.T) {
-		a, _, _, ref := catalogClosureFixture(t)
-		c := a.catalog.store.Snapshot()
-		if err := a.catalog.store.Update(c.Revision, nil, func(c *repocatalog.Catalog) error {
-			return c.ImportLegacy(repocatalog.LegacySnapshot{GitExecutable: "git", Repositories: []repocatalog.LegacyRepository{{Path: "/other-catalog-source", Location: "/other-catalog-source"}}})
-		}); err != nil {
-			t.Fatal(err)
-		}
-		other, ok := a.catalog.store.Snapshot().Resolve("/other-catalog-source")
-		if !ok {
-			t.Fatal("other source missing")
-		}
-		before := cmdkernel.Key(a.catalog.store.Snapshot())
-		v, err := a.resolveCatalogWrite("catalog.edit", cmdexec.Args{Repository: ref.SourceID, Name: "original target", Present: map[string]bool{"repository": true, "name": true}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		e, err := publishCatalogWriteCore(t, a, v, v.catalogWrite.next, other)
-		if err == nil || len(e.Kernel.Result.Receipts) != 0 || cmdkernel.Key(a.catalog.store.Snapshot()) != before {
-			t.Fatal("wrong source accepted as actual save target")
 		}
 	})
 }
 
 func TestCatalogWritePreparationCannotAdoptUnsubmittedMetadataDraft(t *testing.T) {
 	a, _, _, ref := catalogClosureFixture(t)
-	installCatalogPanelFixture(t, a)
-	a.catalog.panel.Selected = ref.SourceID
-	d := a.initialCatalogDraft(ref.SourceID)
+	openCatalogWindow(t, a)
+	d := a.catalog.Fresh(ref.SourceID)
 	d.Name = "unsubmitted different name"
-	a.catalog.panel.Drafts[ref.SourceID] = &d
+	setCatalog(a, func(v *catalog.SavedWindow) { v.Selected, v.Drafts[ref.SourceID] = ref.SourceID, &d })
 	v, err := a.resolveCatalogWrite("catalog.edit", cmdexec.Args{Repository: ref.SourceID, Group: "", Present: map[string]bool{"repository": true, "group": true}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v.catalogWrite.ownsDraft || !v.catalogWrite.fromPanel || a.catalog.panel.Drafts[ref.SourceID].Name != "unsubmitted different name" {
+	if !v.catalogWrite.saving.FromWindow() || shownCatalog(a).Drafts[ref.SourceID].Name != "unsubmitted different name" {
 		t.Fatal("external metadata save adopted hidden/unsubmitted draft")
 	}
 }
@@ -560,7 +539,7 @@ func TestCatalogWritePreparationFreezesParametersAndRetainsRunningUndo(t *testin
 	}
 	delete(args.Present, "git")
 	favorite = false
-	if !v.catalogWrite.args.Present["git"] || !*v.catalogWrite.args.Favorite || v.catalogWrite.validationBinding == nil || v.binding != nil || len(v.catalogWrite.reloads) != 1 || v.catalogWrite.reloads[0].owner != s || v.catalogWrite.reloads[0].page != p || a.catalog.job.Busy || s.workJob.Busy || p.primaryJob.Busy {
+	if v.catalogWrite.saving.Executor().Executable != "" || v.catalogWrite.validationBinding == nil || v.binding != nil || len(v.catalogWrite.reloads) != 1 || v.catalogWrite.reloads[0].owner != s || v.catalogWrite.reloads[0].page != p || a.catalog.Slot().Busy || s.workJob.Busy || p.primaryJob.Busy {
 		t.Fatal("preparation borrowed parameters or executed a reload")
 	}
 	open := true
@@ -569,7 +548,7 @@ func TestCatalogWritePreparationFreezesParametersAndRetainsRunningUndo(t *testin
 		t.Fatal(err)
 	}
 	open = false
-	if !*adding.catalogWrite.args.Open {
+	if !adding.catalogWrite.opens {
 		t.Fatal("add preparation borrowed open intent")
 	}
 }

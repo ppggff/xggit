@@ -21,7 +21,7 @@ func (a *App) validateRepositoryOpen(id string, args cmdexec.Args) error {
 		_, _, err := sshAddress(args).Resolve()
 		return err
 	case "repo.open":
-		if ref, ok := a.catalogLookup(args.Path); ok && a.catalog.store.Snapshot().Entries[ref.EntryID].Archived {
+		if ref, ok := a.catalogLookup(args.Path); ok && a.catalog.Store().Snapshot().Entries[ref.EntryID].Archived {
 			return fmt.Errorf("请先恢复已归档条目")
 		}
 		if args.Path == "" && a.win == nil && a.uiPost == nil {

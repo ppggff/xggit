@@ -17,7 +17,7 @@ import (
 func (a *App) managementDestination() string {
 	switch a.managementSection {
 	case "catalog":
-		if a.catalog.panel.Open {
+		if a.catalog.State.Shown().Open {
 			return "catalog"
 		}
 	case "settings", "drafts", "grants":
@@ -25,7 +25,7 @@ func (a *App) managementDestination() string {
 			return a.managementSection
 		}
 	default:
-		if a.catalog.panel.Open {
+		if a.catalog.State.Shown().Open {
 			return "catalog"
 		}
 		if a.settings.State.Open() {
@@ -36,7 +36,7 @@ func (a *App) managementDestination() string {
 }
 
 func (a *App) closeManagement(source string) error {
-	if a.catalog.panel.Open {
+	if a.catalog.State.Shown().Open {
 		if result := a.invokeCommand("catalog.open", source, cmdexec.Args{Visible: cmdexec.Bool(false)}); result.Error != nil {
 			return fmt.Errorf("%s", result.Error.Message)
 		}
@@ -93,13 +93,13 @@ func (a *App) managementView(c *ui.Context) {
 		a.settingsReadingScene = settings.model.Values().Scene
 		err = a.consumeSettingsReport(settings, report.Settings)
 	case "catalog":
-		a.catalog.readingScene = catalog.model.Values().Scene
+		a.catalog.Drawn(catalog.model.Values().Scene)
 		err = a.consumeConnectionReport(catalog, report.Catalog)
 	}
 	if err == nil {
 		err = a.consumeManagementReport(section, collaborationState, report)
 	}
-	if section == "catalog" && len(report.Catalog.Actions) > 0 && (err == nil || err.Error() == a.catalogInteractionError()) {
+	if section == "catalog" && len(report.Catalog.Actions) > 0 && (err == nil || err.Error() == a.catalogProblem()) {
 		// Catalog failures already have one target-bound message above the list.
 		a.managementError = ""
 	} else if err != nil {

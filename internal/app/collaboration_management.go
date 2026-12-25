@@ -18,10 +18,10 @@ func (a *App) resolveCollaborationManagement(id string, r collaboration.Request)
 	store := a.collaboration.store
 	summary := store.Management()
 	v := &collaborationIntent{store: store, id: id, request: r, local: true, before: collaboration.State{Revision: summary.Revision}}
-	if a.catalog.store == nil {
+	if a.catalog.Store() == nil {
 		return nil, fmt.Errorf("仓库目录不可用")
 	}
-	catalog := a.catalog.store.Snapshot()
+	catalog := a.catalog.Store().Snapshot()
 	switch id {
 	case "collaboration.management":
 		if a.managementDestination() != r.Kind {

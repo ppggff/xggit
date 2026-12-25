@@ -9,26 +9,23 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/catalog"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
-	"xggit/internal/repocatalog"
+	"xggit/internal/sourceaccess"
 	"xggit/internal/workspacenav"
 )
 
 type catalogActivationIntent struct {
-	store                      *repocatalog.Store
-	ref                        repocatalog.Reference
-	sourceKey                  string
-	location, expectedIdentity string
+	source                     *catalog.Opening
 	focus                      navigationFocus
 	foreground, owner          *session
 	placeholder                *session
 	placeholderSnapshot        *savedSession
 	origin, page               *page
 	saved                      *savedSession
-	panelKey                   string
-	panelEpoch                 uint64
+	window                     catalog.Showing
 	installed, ready, settled  bool
 	emptySearch, focusCanceled bool
 	replacedForeground         bool
@@ -104,62 +101,17 @@ func cloneCatalogReading(reading savedSession) (savedSession, error) {
 	return out, nil
 }
 
-// A source's execution and identity are relevant to an admitted read. Names,
-// ordering, LastOpened and unrelated profile edits cannot redirect that read.
-func catalogActivationSourceKey(c repocatalog.Catalog, ref repocatalog.Reference) string {
-	entry, ok := c.Entries[ref.EntryID]
-	if !ok || entry.Archived {
-		return ""
-	}
-	source, ok := entry.Sources[ref.SourceID]
-	if !ok {
-		return ""
-	}
-	execution, ok := c.Executions[source.ExecutionID]
-	if !ok {
-		return ""
-	}
-	var connection repocatalog.ConnectionProfile
-	if source.SSH != nil {
-		connection, ok = c.Connections[source.SSH.ConnectionID]
-		if !ok {
-			return ""
-		}
-	}
-	return cmdkernel.Key(struct {
-		Source     repocatalog.Source
-		Execution  repocatalog.ExecutionProfile
-		Connection repocatalog.ConnectionProfile
-		Default    string
-	}{source, execution, connection, entry.DefaultSourceID})
-}
-
 func (a *App) prepareCatalogActivation(args cmdexec.Args, admittedDefault *gitread.Executor) (*catalogActivationIntent, *gitread.Binding, error) {
-	if reason := a.catalogChangeDisabled(); reason != "" {
-		return nil, nil, fmt.Errorf("%s", reason)
-	}
-	if args.ProjectionToken != "" && args.ProjectionToken != a.catalogPanelToken() {
-		return nil, nil, fmt.Errorf("仓库管理状态已变化，请重新查询")
-	}
-	c := a.catalog.store.Snapshot()
-	ref, entry, source, err := c.Lookup(args.Repository)
+	source, err := catalog.PrepareOpening(a.catalogHost(), args.Repository, args.ProjectionToken)
 	if err != nil {
 		return nil, nil, err
 	}
-	if entry.Archived {
-		return nil, nil, fmt.Errorf("请先恢复已归档条目")
-	}
-	v := &catalogActivationIntent{store: a.catalog.store, ref: ref, sourceKey: catalogActivationSourceKey(c, ref), expectedIdentity: source.CanonicalIdentity, location: catalogSourceLocation(c, source), foreground: a.current(), focus: a.navigationFocus()}
-	if v.sourceKey == "" {
-		return nil, nil, fmt.Errorf("仓库来源合同不完整")
-	}
+	ref, registered := source.Reference(), source.Location()
+	v := &catalogActivationIntent{source: source, foreground: a.current(), focus: a.navigationFocus()}
 	if v.foreground != nil {
 		v.origin = v.foreground.current()
 	}
-	if a.catalog.panel.Open {
-		v.panelKey = catalogPanelFact(a.catalog.panel.State, a.catalog.panel.Drafts, a.catalog.panel.ProfileDrafts, a.catalog.panelEpoch).Key
-		v.panelEpoch = a.catalog.panelEpoch
-	}
+	v.window = a.catalog.Showing()
 	for _, s := range a.sessions.All() {
 		if current, ok := a.catalogRefForSession(s); ok && current == ref {
 			if s.unavailable == nil {
@@ -172,7 +124,8 @@ func (a *App) prepareCatalogActivation(args cmdexec.Args, admittedDefault *gitre
 				if err != nil {
 					return nil, nil, err
 				}
-				v.saved, v.location = &saved, saved.Path
+				v.saved = &saved
+				source.Reopen(saved.Path)
 			}
 			break
 		}
@@ -183,7 +136,8 @@ func (a *App) prepareCatalogActivation(args cmdexec.Args, admittedDefault *gitre
 			if err != nil {
 				return nil, nil, err
 			}
-			v.saved, v.location = &saved, saved.Path
+			v.saved = &saved
+			source.Reopen(saved.Path)
 		}
 	}
 	if !v.ready && a.win == nil && a.uiPost == nil {
@@ -191,9 +145,9 @@ func (a *App) prepareCatalogActivation(args cmdexec.Args, admittedDefault *gitre
 	}
 	var binding *gitread.Binding
 	if !v.ready {
-		executor, ok := a.catalogExecutor(catalogSourceLocation(c, source))
+		executor, ok := a.catalogExecutor(registered)
 		if admittedDefault != nil {
-			executor, err = catalogSourceExecutor(c, ref, *admittedDefault)
+			executor, err = sourceaccess.Executor(a.catalog.Snapshot(), ref, *admittedDefault)
 			ok = err == nil
 		}
 		if !ok {
@@ -212,16 +166,16 @@ func (a *App) resolveCatalogActivation(args cmdexec.Args) (*readLifecycleIntent,
 	if err != nil {
 		return nil, err
 	}
-	state := feature.LifecycleSummary{Phase: "requested", SourceID: v.ref.SourceID, Location: v.location, Repository: v.expectedIdentity}
+	state := feature.LifecycleSummary{Phase: "requested", SourceID: v.source.Reference().SourceID, Location: v.source.Location(), Repository: v.source.Expected()}
 	if v.owner != nil {
 		state = a.lifecycleValue(v.owner, v.page, v.page.repo, "requested")
 	}
-	state.Operation = "catalog.activate"
-	return &readLifecycleIntent{id: "catalog.activate", route: "catalog.activate", args: args, application: true, location: v.location, binding: binding, catalogActivation: v, state: state}, nil
+	state.Operation = catalog.ActivateCommand
+	return &readLifecycleIntent{id: catalog.ActivateCommand, route: catalog.ActivateCommand, args: args, application: true, location: v.source.Location(), binding: binding, catalogActivation: v, state: state}, nil
 }
 
 func (a *App) catalogActivationValid(v *catalogActivationIntent) bool {
-	if v == nil || a.closing || v.store == nil || a.catalog.store != v.store || v.sourceKey == "" || catalogActivationSourceKey(v.store.Snapshot(), v.ref) != v.sourceKey {
+	if v == nil || !v.source.Holds(a.catalogHost()) {
 		return false
 	}
 	if v.placeholder != nil && !v.installed && (!a.sessions.Contains(v.placeholder) || v.placeholder.unavailable != v.placeholderSnapshot) {
@@ -254,8 +208,9 @@ func (a *App) applyCatalogActivation(e *cmdexec.Execution) error {
 		a.restoreCommandPage(e, a.commands.activeTask, v.owner, p)
 		return nil
 	}
-	a.taskNamed(&a.openJob, v.location, "open-repository", func(ctx context.Context) (func(), error) {
-		prepared, err := historyread.Discover(ctx, v.location, v.expectedIdentity)
+	location, expected := v.source.Location(), v.source.Expected()
+	a.taskNamed(&a.openJob, location, "open-repository", func(ctx context.Context) (func(), error) {
+		prepared, err := historyread.Discover(ctx, location, expected)
 		if err != nil {
 			return nil, err
 		}
@@ -275,41 +230,23 @@ func (a *App) installCatalogActivation(e *cmdexec.Execution, prepared historyrea
 	}
 	beforeRead := lifecycleOf(e).state
 	afterRead := a.lifecycleValue(nil, nil, prepared.Repo, "discovered")
-	afterRead.SourceID = v.ref.SourceID
+	afterRead.SourceID = v.source.Reference().SourceID
 	afterRead.References, afterRead.Worktrees, afterRead.Stashes = len(prepared.Refs), len(prepared.Worktrees), len(prepared.Stashes)
 	if !a.publishReadLifecycle(e, "repository.discovered", beforeRead, afterRead, func() {}) {
 		return cmdkernel.ErrClosed
 	}
-	c := v.store.Snapshot()
-	source := c.Entries[v.ref.EntryID].Sources[v.ref.SourceID]
-	source.CanonicalIdentity, source.TargetObserved = prepared.Repo.Identity(), true
-	if source.Local != nil {
-		source.Local = &repocatalog.LocalLocation{Path: prepared.Repo.Path}
-	} else {
-		ssh := *source.SSH
-		ssh.Path = prepared.Repo.Path
-		source.SSH = &ssh
-	}
-	next := c.Clone()
-	ref, err := next.RegisterObserved(source, []string{v.location, prepared.Repo.Location(), catalogSourceLocation(c, c.Entries[v.ref.EntryID].Sources[v.ref.SourceID])})
+	found, err := v.source.Observed(e.Result.CommandID, catalogFound(prepared.Repo))
 	if err != nil {
-		return err
+		return failCatalogWrite(e, err)
 	}
-	if cmdkernel.Key(c) != cmdkernel.Key(next) {
-		if err := v.store.Update(c.Revision, nil, func(c *repocatalog.Catalog) error { *c = next.Clone(); return nil }); err != nil {
-			e.Fail("catalog_save_failed", err.Error())
-			return err
-		}
-		before := catalogClosureTarget(c, v.ref, e.Result.CommandID, "registered")
-		after := catalogClosureTarget(v.store.Snapshot(), ref, e.Result.CommandID, "observed")
-		if !a.publishReadModel(e, "catalog.source.observed", before, after, func() { a.navigator.dirty = true }) {
+	for _, effect := range found.Effects {
+		if !a.publishReadModel(e, effect.Kind, effect.Before, effect.After, func() { a.navigator.dirty = true }) {
 			return cmdkernel.ErrClosed
 		}
 	}
-	v.ref = ref
-	v.sourceKey = catalogActivationSourceKey(v.store.Snapshot(), ref)
+	found.Install(a.catalogHost())
 	s := newRepositorySession(prepared)
-	if entry := v.store.Snapshot().Entries[ref.EntryID]; entry.Managed {
+	if entry := a.catalog.Snapshot().Entries[v.source.Reference().EntryID]; entry.Managed {
 		s.displayName = entry.Name
 	}
 	if v.saved != nil {
@@ -322,14 +259,14 @@ func (a *App) installCatalogActivation(e *cmdexec.Execution, prepared historyrea
 	if !a.publishReadLifecycle(e, "repository.installed", before, after, func() {
 		previous := a.current()
 		continuous := v.focus == a.navigationFocus()
-		a.installSessionState(s, v.location, false, false)
+		a.installSessionState(s, v.source.Location(), false, false)
 		v.installed = true
 		if continuous && a.current() == s {
 			v.focus = a.navigationFocus()
 		}
 		v.replacedForeground = previous == v.foreground && previous != nil && previous.unavailable != nil && !a.sessions.Contains(previous) && a.current() == s
 		a.navigator.dirty = true
-		a.forgetClosedCatalogReading(v.location)
+		a.forgetClosedCatalogReading(v.source.Location())
 	}) {
 		return cmdkernel.ErrClosed
 	}
@@ -408,7 +345,7 @@ func (a *App) finishCatalogActivation(e *cmdexec.Execution) error {
 		}
 		a.bindCommandRepository(v.owner)
 	}
-	if v.panelKey != "" && a.catalog.panel.Open && a.catalog.panelEpoch == v.panelEpoch && catalogPanelFact(a.catalog.panel.State, a.catalog.panel.Drafts, a.catalog.panel.ProfileDrafts, a.catalog.panelEpoch).Key == v.panelKey {
+	if a.catalog.Untouched(v.window) {
 		a.coordinatePanelClose(e, "catalog")
 	}
 	return nil

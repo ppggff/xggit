@@ -75,8 +75,8 @@ func (a *App) captureSessionState() ([]savedSession, string) {
 		sessions = append(sessions, captureSessionReading(s))
 	}
 	seen := map[string]bool{}
-	if a.catalog.store != nil {
-		catalog := a.catalog.store.Snapshot()
+	if a.catalog.Store() != nil {
+		catalog := a.catalog.Store().Snapshot()
 		for i := range sessions {
 			saved := &sessions[i]
 			lookup := a.sessions.At(i).repo.Identity()

@@ -24,7 +24,7 @@ func registerManagementRepo(t *testing.T, a *App, original *page) (*gitread.Repo
 		t.Fatal(err)
 	}
 	a.syncCatalog(r)
-	ref, ok := a.catalog.store.Snapshot().Resolve(r.Identity())
+	ref, ok := a.catalog.Store().Snapshot().Resolve(r.Identity())
 	if !ok {
 		t.Fatal("repository was not registered")
 	}

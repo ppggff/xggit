@@ -132,11 +132,11 @@ func TestLayoutPassOutsideFilterNeverEditsAnotherTarget(t *testing.T) {
 		t.Fatal(a.error, themeShown(a).Role, themeShown(a).Query)
 	}
 	b, _, _ := draftCatalogFixture(t)
-	installCatalogPanelFixture(t, b)
+	openCatalogWindow(t, b)
 	catalogRun(t, b, "catalog.section", map[string]any{"mode": "connections"})
 	catalogRun(t, b, "catalog.profile.select", map[string]any{"kind": "connection", "target": "test-connection"})
 	auxiliaryRun(t, b, "catalog.filter", cmdexec.Args{Query: cmdexec.Text("staging")})
-	prev := b.catalog.panel.ProfileSelected
+	prev := shownCatalog(b).ProfileSelected
 	u := ui.NewTester(b.managementView, 650, 505)
 	settleKeyboard(u)
 	if !u.HasText("筛选外") || !u.HasText("没有匹配的配置") {
@@ -146,7 +146,7 @@ func TestLayoutPassOutsideFilterNeverEditsAnotherTarget(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleKeyboard(u)
-	if b.catalog.panel.Query != "" || b.catalog.panel.ProfileSelected != prev || u.HasText("筛选外") {
+	if shownCatalog(b).Query != "" || shownCatalog(b).ProfileSelected != prev || u.HasText("筛选外") {
 		t.Fatal(b.error)
 	}
 }

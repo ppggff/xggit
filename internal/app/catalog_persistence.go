@@ -8,38 +8,15 @@ import (
 	"path/filepath"
 	"sort"
 
-	"xggit/internal/connectionform"
 	"xggit/internal/repocatalog"
+	"xggit/internal/sourceaccess"
 )
 
-func (a *App) catalogPanelSnapshot() catalogPanelState {
-	p := a.catalog.panel
-	p.interactionError = ""
-	p.interactionRequest = ""
-	reading := a.catalogReadingValue()
-	p.Position = reading.Position
-	p.ScrollX, p.ScrollY = reading.X, reading.Y
-	p.ProfileDrafts = map[string]*connectionform.Draft{}
-	for key, d := range a.catalog.panel.ProfileDrafts {
-		if d != nil {
-			copy := *d
-			p.ProfileDrafts[key] = &copy
-		}
-	}
-	p.Drafts = map[string]*catalogDraft{}
-	for key, d := range a.catalog.panel.Drafts {
-		if d != nil {
-			copy := *d
-			p.Drafts[key] = &copy
-		}
-	}
-	return p
-}
 func (a *App) catalogPrepareRestore() {
-	if a.catalog.store == nil {
+	if a.catalog.Store() == nil {
 		return
 	}
-	c := a.catalog.store.Snapshot()
+	c := a.catalog.Store().Snapshot()
 	resolve := func(saved savedSession) (repocatalog.Reference, bool) {
 		ref, ok := c.Resolve(saved.SourceID)
 		if !ok {
@@ -58,11 +35,11 @@ func (a *App) catalogPrepareRestore() {
 	var sessions []savedSession
 	seen := map[string]bool{}
 	remember := func(ref repocatalog.Reference, saved savedSession) {
-		if a.catalog.readings == nil {
-			a.catalog.readings = map[string]savedSession{}
+		if a.sourceReadings == nil {
+			a.sourceReadings = map[string]savedSession{}
 		}
 		saved.EntryID, saved.SourceID = ref.EntryID, ref.SourceID
-		a.catalog.readings[catalogSessionKey(ref)] = saved
+		a.sourceReadings[catalogSessionKey(ref)] = saved
 	}
 	for _, saved := range a.prefs.OpenSessions {
 		ref, ok := resolve(saved)
@@ -80,7 +57,7 @@ func (a *App) catalogPrepareRestore() {
 					replacement, found = a.catalogReading(selected)
 				}
 				if !found {
-					replacement = savedSession{Path: catalogSourceLocation(c, entry.Sources[entry.DefaultSourceID]), EntryID: selected.EntryID, SourceID: selected.SourceID}
+					replacement = savedSession{Path: sourceaccess.Location(c, entry.Sources[entry.DefaultSourceID]), EntryID: selected.EntryID, SourceID: selected.SourceID}
 				}
 				if a.prefs.ActiveRepo == saved.Path {
 					a.prefs.ActiveRepo = replacement.Path
@@ -97,8 +74,8 @@ func (a *App) catalogPrepareRestore() {
 	a.prefs.OpenSessions = sessions
 }
 func (a *App) savedCatalogSources() []string {
-	keys := make([]string, 0, len(a.catalog.readings))
-	for key := range a.catalog.readings {
+	keys := make([]string, 0, len(a.sourceReadings))
+	for key := range a.sourceReadings {
 		keys = append(keys, key)
 	}
 	sort.Strings(keys)
@@ -148,7 +125,7 @@ func (a *App) backupWorkspaceSchema() error {
 }
 
 func (a *App) catalogRefForSession(s *session) (repocatalog.Reference, bool) {
-	if a.catalog.store == nil {
+	if a.catalog.Store() == nil {
 		return repocatalog.Reference{}, false
 	}
 	keys := make([]string, 0, 3)
@@ -158,34 +135,5 @@ func (a *App) catalogRefForSession(s *session) (repocatalog.Reference, bool) {
 	if s.repo != nil {
 		keys = append(keys, s.repo.Identity(), s.repo.Location())
 	}
-	return a.catalog.store.ResolveFirst(keys...)
-}
-
-// Install saved panel data independently of user intent. Alias/input-key
-// normalization happens once here, never as a side effect of painting/querying.
-func (a *App) installCatalogPanelSnapshot(saved catalogPanelState) {
-	if a.catalog.fromPanel && a.catalog.job.Busy {
-		a.catalog.job.Stop()
-	}
-	saved.Drafts = cloneCatalogDrafts(saved.Drafts)
-	saved.ProfileDrafts = cloneProfileDrafts(saved.ProfileDrafts)
-	saved.interactionError = ""
-	saved.interactionRequest = ""
-	a.catalog.readingVersion++
-	a.catalog.panel = saved
-	// Only the selected alias owns the currently visible draft/input identity.
-	// Unselected aliases retain their raw data until explicitly selected; merging
-	// them first could replace the selected draft with an arbitrary map entry.
-	a.catalog.panel.Selected = a.catalogDraftKey(saved.Selected)
-	for key, d := range a.catalog.panel.Drafts {
-		if d != nil {
-			d.Baseline = normalizeCatalogBaseline(d.Baseline)
-			if d.Baseline == "" && key != "new" {
-				d.Baseline = catalogTargetKey(a.initialCatalogDraft(key))
-			}
-		}
-	}
-
-	a.catalog.inputSession++
-	a.catalog.panelEpoch++
+	return a.catalog.Store().ResolveFirst(keys...)
 }

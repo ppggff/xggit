@@ -6,19 +6,17 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/catalog"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
-	"xggit/internal/repocatalog"
 )
 
 // A catalog change's required reading owns exact targets and actual task
 // leases. Both writers and source transitions compose this concrete lifecycle;
 // no old dispatcher, mutable UI draft, or callback is accepted here.
 type catalogReloadIntent struct {
-	store     *repocatalog.Store
-	ref       repocatalog.Reference
-	sourceKey string
+	route     catalog.Route
 	targets   []*catalogReloadTarget
 	completed int
 }
@@ -37,7 +35,7 @@ type catalogReloadTarget struct {
 }
 
 func (a *App) startCatalogReload(e *cmdexec.Execution, v *catalogReloadIntent, binding *gitread.Binding) error {
-	if e == nil || e.Kernel == nil || !e.Kernel.Running() || e.Kernel.Applying || lifecycleOf(e) == nil || lifecycleOf(e).catalogReload != nil || v == nil || v.store == nil || v.sourceKey == "" || len(v.targets) == 0 || binding == nil {
+	if e == nil || e.Kernel == nil || !e.Kernel.Running() || e.Kernel.Applying || lifecycleOf(e) == nil || lifecycleOf(e).catalogReload != nil || v == nil || len(v.targets) == 0 || binding == nil {
 		return fmt.Errorf("缺少正式目录重载合同")
 	}
 	lifecycleOf(e).catalogReload, lifecycleOf(e).binding = v, binding
@@ -48,7 +46,7 @@ func (a *App) startCatalogReload(e *cmdexec.Execution, v *catalogReloadIntent, b
 		}
 		target.generation = target.owner.workJob.Seq + 1
 		location, identity := target.owner.repo.Location(), target.owner.repo.Identity()
-		a.runTask(e, a.commands.activeTask, &target.owner.workJob, location, "catalog-reload", taskResources{executor: binding.Executor(), binding: binding, sourceID: v.ref.SourceID}, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
+		a.runTask(e, a.commands.activeTask, &target.owner.workJob, location, "catalog-reload", taskResources{executor: binding.Executor(), binding: binding, sourceID: v.route.Reference().SourceID}, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
 			prepared, err := historyread.Discover(ctx, location, identity)
 			if err != nil {
 				return nil, err
@@ -73,7 +71,7 @@ func (a *App) beginCatalogReloadReading(e *cmdexec.Execution, v *catalogReloadIn
 }
 
 func (a *App) catalogReloadTargetValid(v *catalogReloadIntent, target *catalogReloadTarget) bool {
-	if v == nil || target == nil || target.owner == nil || target.page == nil || a.closing || v.store == nil || a.catalog.store != v.store || v.sourceKey == "" || catalogActivationSourceKey(v.store.Snapshot(), v.ref) != v.sourceKey {
+	if v == nil || target == nil || target.owner == nil || target.page == nil || !v.route.Holds(a.catalogHost()) {
 		return false
 	}
 	s, p := target.owner, target.page

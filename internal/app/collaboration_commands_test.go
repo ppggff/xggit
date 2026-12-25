@@ -17,14 +17,14 @@ import (
 
 func collaborationFixture(t *testing.T) (*App, *page, func(cmdexec.Result) cmdexec.Result) {
 	a, p, wait := readingFixture(t)
-	var err error
-	a.catalog.store, err = repocatalog.Open(t.TempDir())
+	store, err := repocatalog.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
+	useCatalog(a, store)
 	a.syncCatalog(p.repo)
 	a.loadCollaboration()
-	t.Cleanup(func() { a.collaboration.store.Close(); a.catalog.store.Close() })
+	t.Cleanup(func() { a.collaboration.store.Close(); a.catalog.Store().Close() })
 	if a.collaborationSpace(a.current()) == "" {
 		t.Fatal("no space")
 	}

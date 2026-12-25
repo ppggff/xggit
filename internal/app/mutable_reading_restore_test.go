@@ -1,7 +1,5 @@
 package app
 
-import "xggit/internal/stdreader"
-
 import (
 	"encoding/json"
 	"os"
@@ -14,6 +12,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/operation"
+	"xggit/internal/stdreader"
 	"xggit/internal/workspacenav"
 	"xggit/internal/workspacesnapshot"
 )

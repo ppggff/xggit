@@ -14,6 +14,7 @@ import (
 	"xggit/internal/connectionform"
 	"xggit/internal/connectionui"
 	"xggit/internal/connectionview"
+	"xggit/internal/feature/catalog"
 	"xggit/internal/feature/connections"
 	"xggit/internal/gitread"
 	"xggit/internal/preferences"
@@ -72,8 +73,8 @@ func TestClosingTheCatalogEndsItsVerification(t *testing.T) {
 	r := a.ExecuteUICommand(a.pageCommandRequest("execution.configure", `{"name":"old","kind":"local-git"}`))
 	late := receiveProfileCallback(t, q)
 	catalogRun(t, a, "catalog.open", map[string]any{"visible": false})
-	if now, _ := a.UICommandResult(r.RequestID); now.Status != "canceled" || a.catalog.job.Busy {
-		t.Fatal("the verification goes on", now.Status, a.catalog.job.Busy)
+	if now, _ := a.UICommandResult(r.RequestID); now.Status != "canceled" || a.catalog.Slot().Busy {
+		t.Fatal("the verification goes on", now.Status, a.catalog.Slot().Busy)
 	}
 	late()
 	wait(r.RequestID)
@@ -113,22 +114,24 @@ func TestUsedUpProfileDraftLeavesTheWindow(t *testing.T) {
 		"another removed": {other, "", other},
 	} {
 		a, _, _ := draftCatalogFixture(t)
-		installCatalogPanelFixture(t, a)
-		a.catalog.panel.ProfileSelected = c.selected
-		a.catalog.panel.ProfileDrafts = map[string]*connectionform.Draft{key: {Name: "typed"}, other: {Name: "kept"}}
-		epoch, input := a.catalog.panelEpoch, a.catalog.inputSession
+		openCatalogWindow(t, a)
+		setCatalog(a, func(v *catalog.SavedWindow) {
+			v.ProfileSelected = c.selected
+			v.ProfileDrafts = map[string]*connectionform.Draft{key: {Name: "typed"}, other: {Name: "kept"}}
+		})
+		epoch, input := a.catalog.State.Summary().Session, a.catalog.State.Session()
 		a.navigator.dirty = false
 		effects, install := sharedProfiles{a}.Settle(connections.Settlement{Kind: kind, Target: target, Saved: c.saved, Owned: true})
 		install()
-		if p := a.catalog.panel; len(effects) != 1 || p.ProfileSelected != c.now || p.ProfileDrafts[key] != nil || p.ProfileDrafts[other] == nil {
+		if p := shownCatalog(a); len(effects) != 1 || p.ProfileSelected != c.now || p.ProfileDrafts[key] != nil || p.ProfileDrafts[other] == nil {
 			t.Error(name, len(effects), p.ProfileSelected)
 		}
-		if a.catalog.panelEpoch != epoch+1 || a.catalog.inputSession != input+1 || !a.navigator.dirty {
+		if a.catalog.State.Summary().Session != epoch+1 || a.catalog.State.Session() != input+1 || !a.navigator.dirty {
 			t.Error(name, "leaves inputs, tokens or the palette as they were")
 		}
 	}
 	a, _, _ := draftCatalogFixture(t)
-	installCatalogPanelFixture(t, a)
+	openCatalogWindow(t, a)
 	a.navigator.dirty = false
 	if effects, install := (sharedProfiles{a}).Settle(connections.Settlement{Kind: kind, Target: target}); len(effects) != 0 {
 		t.Error("a draft of someone else was used up")
@@ -139,25 +142,30 @@ func TestUsedUpProfileDraftLeavesTheWindow(t *testing.T) {
 
 func TestCatalogWindowTellsOfItsLastCommandOnly(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	p := &a.catalog.panel
+	problem, waiting := "", ""
+	note := func(result cmdexec.Result) {
+		a.noteCatalogResult(result)
+		waiting = ""
+		problem = a.catalog.State.Problem(func(request string) string { waiting = request; return "" })
+	}
 	refused := &cmdkernel.Error{Message: "refused"}
-	a.noteCatalogResult(cmdexec.Result{Status: "failed", Error: refused})
-	if p.interactionError != "refused" {
-		t.Fatal(p.interactionError)
+	note(cmdexec.Result{Status: "failed", Error: refused})
+	if problem != "refused" || waiting != "" {
+		t.Fatal(problem, waiting)
 	}
-	a.noteCatalogResult(cmdexec.Result{Status: "accepted", RequestID: "running"})
-	if p.interactionError != "" || p.interactionRequest != "running" {
-		t.Fatal(p.interactionError, p.interactionRequest)
+	note(cmdexec.Result{Status: "accepted", RequestID: "running"})
+	if problem != "" || waiting != "running" {
+		t.Fatal(problem, waiting)
 	}
-	a.noteCatalogResult(cmdexec.Result{Status: "canceled", Error: refused})
-	if p.interactionError != "" || p.interactionRequest != "" {
-		t.Fatal("a canceled command is no failure", p.interactionError, p.interactionRequest)
+	note(cmdexec.Result{Status: "canceled", Error: refused})
+	if problem != "" || waiting != "" {
+		t.Fatal("a canceled command is no failure", problem, waiting)
 	}
 }
 
 func TestCatalogRefusesWhatItDoesNotShow(t *testing.T) {
 	a, entry, source := draftCatalogFixture(t)
-	installCatalogPanelFixture(t, a)
+	openCatalogWindow(t, a)
 	for _, c := range []struct {
 		kind          connectionview.ActionKind
 		source, value string
@@ -179,43 +187,27 @@ func TestCatalogRefusesWhatItDoesNotShow(t *testing.T) {
 	report.Actions = append(report.Actions, report.Actions[0])
 	report.Actions[1].Kind = connectionview.ActivateRow
 	// Without a window the second command is refused, after it has been asked for.
-	if err := a.consumeConnectionReport(f, report); err == nil || err.Error() != "此命令需要应用窗口" || a.catalog.panel.Selected != source {
-		t.Error("a double click does not select and open", a.catalog.panel.Selected, err)
+	if err := a.consumeConnectionReport(f, report); err == nil || err.Error() != "此命令需要应用窗口" || shownCatalog(a).Selected != source {
+		t.Error("a double click does not select and open", shownCatalog(a).Selected, err)
 	}
 }
 
 func TestReportOfAnEarlierCatalogWindowIsLeftOut(t *testing.T) {
 	a, _, _ := draftCatalogFixture(t)
-	installCatalogPanelFixture(t, a)
+	openCatalogWindow(t, a)
 	for name, change := range map[string]func(){
-		"inputs":  func() { a.catalog.inputSession++ },
-		"reading": func() { a.catalog.readingVersion++ },
-		"closed":  func() { a.catalog.panel.Open = false },
+		"inputs":  func() { catalogRun(t, a, "catalog.section", map[string]any{"mode": "connections"}) },
+		"reading": func() { setCatalog(a, func(*catalog.SavedWindow) {}) },
+		"closed":  func() { setCatalogOpen(a, false) },
 	} {
 		f, report := catalogReport(a, connectionview.FilterQuery, "internal", "typed")
 		change()
-		if err := a.consumeConnectionReport(f, report); err == nil || a.catalog.panel.Query != "" {
+		if err := a.consumeConnectionReport(f, report); err == nil || shownCatalog(a).Query != "" {
 			t.Error("accepted after a change of", name)
 		}
 	}
-	if a.installCatalogReading(1, connectionview.Reading{Version: 2}) == nil {
+	if err := a.catalog.KeepReading(1, connectionview.Reading{Version: 2}); err == nil {
 		t.Error("a position of an earlier list")
-	}
-}
-
-func TestWelcomeOpensOnlyWhatItLists(t *testing.T) {
-	a, _, _ := operationFixture(t)
-	rows := []connectionview.Row{{ID: "/recent"}}
-	recent := connectionui.Action{Kind: connectionview.OpenRecentLocal, Value: "/recent"}
-	if order, err := a.welcomeOrder(connectionview.Values{}, rows)(connections.Tokens{}, recent); err != nil || order.Command != "repo.open" {
-		t.Error(order, err)
-	}
-	if _, err := a.welcomeOrder(connectionview.Values{Available: true}, rows)(connections.Tokens{}, recent); err == nil {
-		t.Error("the catalog lists the repositories")
-	}
-	recent.Value = "/gone"
-	if _, err := a.welcomeOrder(connectionview.Values{}, rows)(connections.Tokens{}, recent); err == nil {
-		t.Error("a path that is not listed")
 	}
 }
 
@@ -296,7 +288,7 @@ func TestProfileThatFailsOnItsSecondServerIsRecordedAsPartial(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	before := a.catalog.store.Snapshot().Revision
+	before := a.catalog.Store().Snapshot().Revision
 	r := wait(a.ExecuteUICommand(a.pageCommandRequest("execution.configure", `{"target":"remote","name":"Other","connection":"zeta"}`)).RequestID)
 	if r.Status != "failed" || len(presentationFacts(r, "execution.probed")) != 1 || len(presentationFacts(r, "execution.configured")) != 0 || len(r.Tasks) != 2 || r.Tasks[0].Status != "ok" || r.Tasks[1].Status != "ssh-error" {
 		t.Fatal("lost what the first server answered", r.Status, r.Error, r.Tasks)
@@ -305,7 +297,7 @@ func TestProfileThatFailsOnItsSecondServerIsRecordedAsPartial(t *testing.T) {
 	if record.Status != "partial" || !record.AfterApplied || record.Receipts == nil || len(record.Receipts.Items) != 1 || record.Receipts.Items[0].Effects[0].Kind != "execution.probed" {
 		t.Fatal("recorded something else", record.Status, record.Receipts)
 	}
-	if a.catalog.store.Snapshot().Revision != before {
+	if a.catalog.Store().Snapshot().Revision != before {
 		t.Fatal("saved a profile that does not work everywhere")
 	}
 }

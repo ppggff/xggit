@@ -24,7 +24,7 @@ func frameCatalogFixture(t testing.TB, count int) (*App, *session) {
 		t.Fatal(err)
 	}
 	t.Cleanup(store.Close)
-	a.catalog.store = store
+	useCatalog(a, store)
 	legacy := repocatalog.LegacySnapshot{Repositories: []repocatalog.LegacyRepository{
 		{Location: s.repo.Path, Path: s.repo.Path},
 	}}
@@ -42,7 +42,7 @@ func frameCatalogFixture(t testing.TB, count int) (*App, *session) {
 
 func TestCatalogFrameResolvesSavedSourceThenIdentityThenLocation(t *testing.T) {
 	a, s := frameCatalogFixture(t, 3)
-	c := a.catalog.store.Snapshot()
+	c := a.catalog.Store().Snapshot()
 	check := func(key string) {
 		t.Helper()
 		want, found := c.Resolve(key)
@@ -100,7 +100,7 @@ func TestFrameControlArgumentsKeepCommandAndKeyEncodings(t *testing.T) {
 
 func TestCatalogFrameUsesCurrentMappingForLinkedPage(t *testing.T) {
 	a, s := frameCatalogFixture(t, 2)
-	store := a.catalog.store
+	store := a.catalog.Store()
 	const path = "/linked-tree"
 	s.pages.Append(newPage(&gitread.Repo{Path: path}, "linked", "history"))
 	s.repo.Common = "/scale"

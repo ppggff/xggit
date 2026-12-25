@@ -5,8 +5,7 @@ import (
 	"maps"
 	"slices"
 
-	"xggit/internal/catalogstate"
-	"xggit/internal/feature"
+	"xggit/internal/feature/catalog"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
@@ -63,33 +62,27 @@ func prepareCatalogSourceReading(saved savedSession, r *gitread.Repo) (savedSess
 }
 
 type catalogSourceInstallation struct {
-	state                   workspaceState
-	data                    []byte
-	kept, retired           []*session
-	selected                int
-	target                  *session
-	page                    *page
-	reading                 savedPage
-	runtime                 *session // Detached proposal; only declared fields are installed.
-	reused                  bool
-	panelBefore, panelAfter feature.PanelSummary
-	panelState              catalogstate.State
-	drafts                  map[string]*catalogDraft
-	renames                 []catalogInputRename
+	state         workspaceState
+	data          []byte
+	kept, retired []*session
+	selected      int
+	target        *session
+	page          *page
+	reading       savedPage
+	runtime       *session // Detached proposal; only declared fields are installed.
+	reused        bool
+	window        catalog.Settled
 }
 
 // Prepare a complete replacement scene before either durable source write or
 // model retirement. A same-source proposal keeps every existing page identity
 // and live inverse payload; a different source installs its own saved reading.
-func (a *App) prepareCatalogSourceInstallation(v *catalogSourceIntent, prepared historyread.Repository, next repocatalog.Catalog, ref repocatalog.Reference) (*catalogSourceInstallation, error) {
+func (a *App) prepareCatalogSourceInstallation(v *catalogSourceIntent, prepared historyread.Repository, ref repocatalog.Reference) (*catalogSourceInstallation, error) {
 	if err := a.catalogSourceValid(v); err != nil {
 		return nil, err
 	}
-	if !v.result.Validated || prepared.Repo == nil || prepared.Repo.Identity() != v.validatedIdentity || ref.EntryID != v.base.EntryID || catalogSourceChoiceKey(next, ref) == "" {
-		return nil, fmt.Errorf("缺少实际来源验证及选择合同")
-	}
 	p := &catalogSourceInstallation{}
-	if v.archived || len(v.owners) == 0 {
+	if v.change.Archived() || len(v.owners) == 0 {
 		return p, nil // Saving a catalog choice does not implicitly open a source.
 	}
 	if a.resume == nil || a.resume.blocked || a.resume.store == nil {
@@ -201,13 +194,14 @@ func (a *App) prepareCatalogSourceInstallation(v *catalogSourceIntent, prepared 
 	if p.state.SourceReadings == nil {
 		p.state.SourceReadings = map[string]savedSession{}
 	}
+	before, base := v.change.Before(), v.change.Base()
 	var kept []savedSession
 	for _, reading := range p.state.Sessions {
-		current, found := v.before.Resolve(reading.SourceID)
+		current, found := before.Resolve(reading.SourceID)
 		if !found {
-			current, found = v.before.Resolve(reading.Path)
+			current, found = before.Resolve(reading.Path)
 		}
-		if !found || current.EntryID != v.base.EntryID {
+		if !found || current.EntryID != base.EntryID {
 			kept = append(kept, reading)
 			continue
 		}

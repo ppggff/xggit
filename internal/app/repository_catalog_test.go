@@ -23,11 +23,11 @@ func catalogLoadForTest(t *testing.T, a *App) {
 		t.Cleanup(a.resume.store.Close)
 	}
 	a.loadCatalog()
-	if a.catalog.store != nil {
-		t.Cleanup(a.catalog.store.Close)
+	if a.catalog.Store() != nil {
+		t.Cleanup(a.catalog.Store().Close)
 	}
-	if a.catalog.err != "" {
-		t.Fatal(a.catalog.err)
+	if a.catalog.Broken() != "" {
+		t.Fatal(a.catalog.Broken())
 	}
 }
 
@@ -60,13 +60,13 @@ func TestCatalogMigrationKeepsThreeRepositoriesAndReadingInputs(t *testing.T) {
 	a.load()
 	catalogLoadForTest(t, a)
 	legacyBefore, _ := json.Marshal(a.prefs)
-	before := a.catalog.store.Snapshot()
+	before := a.catalog.Store().Snapshot()
 	r := &gitread.Repo{Path: saved.Path, Common: saved.Path + "/.git"}
 	a.syncCatalog(r)
-	if a.catalog.err != "" {
-		t.Fatal(a.catalog.err)
+	if a.catalog.Broken() != "" {
+		t.Fatal(a.catalog.Broken())
 	}
-	c := a.catalog.store.Snapshot()
+	c := a.catalog.Store().Snapshot()
 	if len(c.Entries) != 3 || len(before.Entries) != 4 {
 		t.Fatal("discovery must merge common-key provisional entry", len(c.Entries), len(before.Entries))
 	}
@@ -97,12 +97,12 @@ func TestCatalogMigrationKeepsThreeRepositoriesAndReadingInputs(t *testing.T) {
 	if s.pages.Len() != 4 || s.pages.Index() != 2 || s.pages.At(0).draft.Text() != "未提交搜索" || s.pages.At(3).restoreSnapshot().BlameLine != 9 || a.resume.panels.AutoLimitText != "unfinished" {
 		t.Fatal("reading/input restoration changed")
 	}
-	a.catalog.store.Close()
+	a.catalog.Store().Close()
 	a.resume.store.Close()
 	b := &App{}
 	b.load()
 	catalogLoadForTest(t, b)
-	if after := b.catalog.store.Snapshot(); !reflect.DeepEqual(c, after) {
+	if after := b.catalog.Store().Snapshot(); !reflect.DeepEqual(c, after) {
 		t.Fatal("restart migration changed stable IDs or revision")
 	}
 }
@@ -171,7 +171,7 @@ func TestCatalogMigrationGuardsInvalidFilesAndBusyWorkspace(t *testing.T) {
 				}
 			}
 			a.loadCatalog()
-			if a.catalog.store != nil || a.catalog.err == "" || a.UIState().Catalog.Available {
+			if a.catalog.Store() != nil || a.catalog.Broken() == "" || a.UIState().Catalog.Available {
 				t.Fatal("unsafe migration allowed")
 			}
 			got, err := os.ReadFile(name)
@@ -204,7 +204,7 @@ func TestCatalogRealGitLinkedWorktreeObservation(t *testing.T) {
 	a.prefs.RecentRepos = []string{repo, linked}
 	a.save()
 	catalogLoadForTest(t, a)
-	if len(a.catalog.store.Snapshot().Entries) != 2 {
+	if len(a.catalog.Store().Snapshot().Entries) != 2 {
 		t.Fatal("unproven paths merged")
 	}
 	for _, location := range []string{repo, linked} {
@@ -213,11 +213,11 @@ func TestCatalogRealGitLinkedWorktreeObservation(t *testing.T) {
 			t.Fatal(err)
 		}
 		a.syncCatalog(r, location)
-		if a.catalog.err != "" {
-			t.Fatal(a.catalog.err)
+		if a.catalog.Broken() != "" {
+			t.Fatal(a.catalog.Broken())
 		}
 	}
-	c := a.catalog.store.Snapshot()
+	c := a.catalog.Store().Snapshot()
 	base, _ := c.Resolve(repo)
 	worktree, _ := c.Resolve(linked)
 	if base != worktree || len(c.Entries) != 1 {
@@ -251,7 +251,7 @@ func TestCatalogCurrentStateCopyMigration(t *testing.T) {
 	catalogLoadForTest(t, a)
 	prefsBefore, _ := json.Marshal(a.prefs)
 	panelsBefore, _ := json.Marshal(a.resume.panels)
-	c := a.catalog.store.Snapshot()
+	c := a.catalog.Store().Snapshot()
 	for _, saved := range a.prefs.OpenSessions {
 		if _, ok := c.Resolve(saved.Path); !ok {
 			t.Fatal("current session missing from imported catalog")
@@ -261,10 +261,10 @@ func TestCatalogCurrentStateCopyMigration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := a.catalog.store.Update(c.Revision, nil, func(c *repocatalog.Catalog) error { return c.ImportLegacy(input) }); err != nil {
+	if err := a.catalog.Store().Update(c.Revision, nil, func(c *repocatalog.Catalog) error { return c.ImportLegacy(input) }); err != nil {
 		t.Fatal(err)
 	}
-	if got := a.catalog.store.Snapshot(); !reflect.DeepEqual(got, c) {
+	if got := a.catalog.Store().Snapshot(); !reflect.DeepEqual(got, c) {
 		t.Fatal("current-state import not idempotent")
 	}
 	verified := 0
@@ -282,8 +282,8 @@ func TestCatalogCurrentStateCopyMigration(t *testing.T) {
 				t.Fatal(err)
 			}
 			a.syncCatalog(r, saved.Path)
-			if a.catalog.err != "" {
-				t.Fatal(a.catalog.err)
+			if a.catalog.Broken() != "" {
+				t.Fatal(a.catalog.Broken())
 			}
 			verified++
 		}
@@ -293,7 +293,7 @@ func TestCatalogCurrentStateCopyMigration(t *testing.T) {
 	if !bytes.Equal(prefsBefore, prefsAfter) || !bytes.Equal(panelsBefore, panelsAfter) {
 		t.Fatal("migration changed current reading/drafts")
 	}
-	c = a.catalog.store.Snapshot()
+	c = a.catalog.Store().Snapshot()
 	t.Logf("copied state: %d open repositories, %d catalog entries, %d aliases, %d real local Git observations; reading/drafts unchanged", len(a.prefs.OpenSessions), len(c.Entries), len(c.Aliases), verified)
 }
 
@@ -308,20 +308,20 @@ func TestCatalogMigrationRetryKeepsOriginalBackupAndUpgradeBytes(t *testing.T) {
 	a.loadWorkspace()
 	defer a.resume.store.Close()
 	a.loadCatalog()
-	if a.catalog.store == nil || a.catalog.err == "" {
+	if a.catalog.Store() == nil || a.catalog.Broken() == "" {
 		t.Fatal("invalid input accepted")
 	}
-	defer a.catalog.store.Close()
+	defer a.catalog.Store().Close()
 	a.prefs.GitExecutable = ""
 	a.save()
 	a.syncCatalog(nil)
-	if a.catalog.err != "" || a.error != "" {
-		t.Fatal(a.catalog.err)
+	if a.catalog.Broken() != "" || a.error != "" {
+		t.Fatal(a.catalog.Broken())
 	}
 	a.catalogFailure(os.ErrPermission)
 	a.error = "a newer unrelated error"
 	a.syncCatalog(nil)
-	if a.catalog.err != "" || a.error != "a newer unrelated error" {
+	if a.catalog.Broken() != "" || a.error != "a newer unrelated error" {
 		t.Fatal("recovery cleared another module's error")
 	}
 	got, err := os.ReadFile(filepath.Join(filepath.Dir(prefPath()), "catalog-legacy-backup", "settings.json"))

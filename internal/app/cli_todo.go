@@ -111,11 +111,11 @@ func (a *App) cliTodoAccess(instance string, req automation.Request, r automatio
 	if write && !canPublish || r.MentionsMe && author == nil {
 		return cliTodoScope{}, grant, automationError("permission_denied")
 	}
-	if a.catalog.store == nil {
+	if a.catalog.Store() == nil {
 		return cliTodoScope{}, grant, automationError("repository_unavailable")
 	}
 	spaces := map[string]bool{}
-	for id, entry := range a.catalog.store.Snapshot().Entries {
+	for id, entry := range a.catalog.Store().Snapshot().Entries {
 		if !entry.Archived && grant.Allows(id) && (r.Repository == "" || r.Repository == id) {
 			spaces[id] = true
 		}
@@ -144,7 +144,7 @@ func (a *App) cliTodoAccess(instance string, req automation.Request, r automatio
 	}
 	scope := cliTodoScope{local: req.Local, instance: instance, state: store.Published(spaces), spaces: spaces, author: author, canPublish: canPublish, contentRead: a.prefs.AutomationContentRead}
 	if req.Local {
-		scope.aliases = a.catalog.store.Snapshot().CLINames()
+		scope.aliases = a.catalog.Store().Snapshot().CLINames()
 	}
 	return scope, grant, automation.Response{}
 }

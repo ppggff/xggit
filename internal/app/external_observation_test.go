@@ -1,9 +1,5 @@
 package app
 
-import "xggit/internal/stdreader"
-
-import "xggit/internal/stdwidgets"
-
 import (
 	"errors"
 	"os"
@@ -15,6 +11,8 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature/external"
 	"xggit/internal/gitread"
+	"xggit/internal/stdreader"
+	"xggit/internal/stdwidgets"
 	"xggit/internal/workingcommentread"
 )
 

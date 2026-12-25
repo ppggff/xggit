@@ -129,7 +129,7 @@ func repositorySnapshotSource(r *Report, rel string, file *ast.File) {
 			if valid {
 				guard, valid = fn.Body.List[0].(*ast.IfStmt)
 			}
-			if !valid || nodePublicationText(guard.Cond) != "v == nil || v.generation == 0 || a.closing || v.generation != a.openJob.Seq || a.catalog.store != v.store || a.commands.active != nil || a.commands.activeTask != nil || a.taskBinding != v.resources.binding" {
+			if !valid || nodePublicationText(guard.Cond) != "v == nil || v.generation == 0 || a.closing || v.generation != a.openJob.Seq || a.catalog.Store() != v.store || a.commands.active != nil || a.commands.activeTask != nil || a.taskBinding != v.resources.binding" {
 				r.Violations = append(r.Violations, "repository result loses instance, generation or binding fence: "+key)
 			}
 		}

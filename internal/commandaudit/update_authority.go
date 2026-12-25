@@ -21,6 +21,7 @@ const (
 	exportFeature          = "xggit/internal/feature/export"
 	versionsFeature        = "xggit/internal/feature/versions"
 	connectionsFeature     = "xggit/internal/feature/connections"
+	catalogFeature         = "xggit/internal/feature/catalog"
 	updateExecutionPackage = "xggit/internal/updateexec"
 )
 

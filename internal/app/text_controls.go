@@ -51,7 +51,7 @@ func (a *App) textLifetime(key string) string {
 		return a.themes.State.Field(run, key)
 	}
 	if strings.HasPrefix(key, "catalog/") || strings.HasPrefix(key, "profile/") {
-		return fmt.Sprintf("%s:catalog:%d:%s", run, a.catalog.inputSession, a.catalog.panel.Section)
+		return a.catalog.State.Lifetime(run)
 	}
 	if strings.HasPrefix(key, "version-files/") {
 		return a.versions.State.Lifetime(run)

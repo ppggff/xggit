@@ -9,32 +9,17 @@ import (
 	"path/filepath"
 	"sort"
 
-	"xggit/internal/cmdexec"
+	"xggit/internal/feature/catalog"
 	"xggit/internal/feature/connections"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
 	"xggit/internal/sessionstate"
 )
 
-type catalogRuntime struct {
-	readingVersion uint64
-	readingScene   string
-	panelEpoch     uint64
-	inputSession   uint64
-	panel          catalogPanelState
-	job            cmdexec.Slot
-	readings       map[string]savedSession
-	fromPanel      bool
-	store          *repocatalog.Store
-	err            string
-	backup         map[string][]byte
-	message        string
-}
-
 func (a *App) loadCatalog() {
 	// Do not migrate a second process's workspace or a schema we could not load.
 	if a.resume == nil || a.resume.blocked || prefPath() == "" {
-		a.catalog.err = "会话状态不可用，仓库目录迁移未执行"
+		a.catalog.MarkBroken("会话状态不可用，仓库目录迁移未执行")
 		return
 	}
 	backups, err := catalogLegacyFiles()
@@ -47,10 +32,9 @@ func (a *App) loadCatalog() {
 		a.catalogFailure(err)
 		return
 	}
-	a.catalog.store = store
-	a.catalog.backup = backups
+	a.catalog.Use(store, backups)
 	a.syncCatalogWithBackup(nil, backups)
-	if a.catalog.err == "" {
+	if a.catalog.Broken() == "" {
 		a.catalogPrepareRestore()
 	}
 }
@@ -80,28 +64,19 @@ func catalogLegacyFiles() (map[string][]byte, error) {
 	return files, nil
 }
 
-func (a *App) catalogFailure(err error) {
-	a.catalog.err = err.Error()
-	message := "仓库目录未更新，原有浏览状态已保留：" + err.Error()
-	if a.error == "" || a.error == a.catalog.message {
-		a.error = message
-	}
-	a.catalog.message = message
-}
-
 func (a *App) syncCatalog(observed *gitread.Repo, requested ...string) {
-	if a.catalog.store != nil {
+	if a.catalog.Store() != nil {
 		a.syncCatalogWithBackup(observed, nil, requested...)
 	}
 }
 func (a *App) syncCatalogWithBackup(observed *gitread.Repo, backups map[string][]byte, requested ...string) {
 	if backups == nil {
-		backups = a.catalog.backup
+		backups = a.catalog.Legacy()
 	}
 	input, err := a.catalogLegacySnapshot(observed, requested...)
 	if err == nil {
-		c := a.catalog.store.Snapshot()
-		err = a.catalog.store.Update(c.Revision, backups, func(next *repocatalog.Catalog) error {
+		c := a.catalog.Store().Snapshot()
+		err = a.catalog.Store().Update(c.Revision, backups, func(next *repocatalog.Catalog) error {
 			if err := next.ImportLegacy(input); err != nil {
 				return err
 			}
@@ -123,12 +98,8 @@ func (a *App) syncCatalogWithBackup(observed *gitread.Repo, backups map[string][
 	if err != nil {
 		a.catalogFailure(err)
 	} else {
-		if a.error == a.catalog.message {
-			a.error = ""
-		}
-		a.catalog.message = ""
-		a.catalog.err = ""
-		a.catalog.backup = nil
+		a.catalogRecovered()
+		a.catalog.Migrated()
 		a.syncCatalogNames()
 	}
 }
@@ -263,7 +234,7 @@ type UICatalogState struct {
 	InteractionError string               `json:"interactionError,omitempty"`
 	Token            string               `json:"token"`
 	Check            *connections.Check   `json:"check,omitempty"`
-	Panel            catalogPanelState    `json:"panel"`
+	Panel            catalog.SavedWindow  `json:"panel"`
 	SavedSources     []string             `json:"savedSources"`
 	Available        bool                 `json:"available"`
 	Data             *repocatalog.Catalog `json:"data,omitempty"`
@@ -271,9 +242,9 @@ type UICatalogState struct {
 }
 
 func (a *App) catalogUIState() UICatalogState {
-	v := UICatalogState{InteractionError: a.catalogInteractionError(), Token: a.catalogPanelToken(), Available: a.catalog.store != nil && a.catalog.err == "", Error: a.catalog.err, Panel: a.catalogPanelSnapshot(), SavedSources: a.savedCatalogSources(), Check: a.connections.State.Check()}
-	if a.catalog.store != nil {
-		c := a.catalog.store.Snapshot()
+	v := UICatalogState{InteractionError: a.catalogProblem(), Token: a.catalogToken(), Available: a.catalog.Available(), Error: a.catalog.Broken(), Panel: a.catalog.Saved(a.catalogHost()).Catalog, SavedSources: a.savedCatalogSources(), Check: a.connections.State.Check()}
+	if a.catalog.Store() != nil {
+		c := a.catalog.Store().Snapshot()
 		v.Data = &c
 	}
 	return v
