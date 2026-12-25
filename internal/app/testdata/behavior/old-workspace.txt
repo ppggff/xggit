@@ -7159,7 +7159,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": ab171710207d,
++    "definition": b675baa3befe,
 +    "id": "repo.ssh.probe",
 +    "title": "测试 SSH 连接",
 +    "parameters": [
@@ -9467,7 +9467,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": ab171710207d,
++    "definition": b675baa3befe,
 +    "id": "git.probe",
 +    "title": "探测本地 Git",
 +    "parameters": [
@@ -9480,7 +9480,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": ab171710207d,
++    "definition": b675baa3befe,
 +    "id": "git.configure",
 +    "title": "配置本地 Git",
 +    "parameters": [
@@ -9860,7 +9860,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": ab171710207d,
++    "definition": b675baa3befe,
 +    "id": "settings.apply",
 +    "title": "保存设置",
 +    "disabledReason": "请先打开设置",
