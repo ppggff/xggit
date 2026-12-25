@@ -16638,8 +16638,8 @@
     },
     "internal/feature/connections/feature.go:Feature": {
       "kind": "execution",
-      "digest": "214526d1014b8241bef6d2a589cd6632f85d814f5ae99eaa98e5210311b3d853",
-      "reason": "Registers the nine commands with the parameters, admission, availability and contracts that the application declared for them. Their descriptions in docs/command-contracts.md differ only in the handler."
+      "digest": "d6c327d12ad493986ccf273098fcdb1c248b18253c43b18e645424af90a00620",
+      "reason": "Registers the nine commands with the parameters, admission, availability and contracts that the application declared for them. Their descriptions in docs/command-contracts.md differ only in the handler. The contract text now names where the defaults come from; the function it named is gone."
     },
     "internal/feature/connections/feature.go:required": {
       "kind": "execution",
@@ -20715,6 +20715,146 @@
       "kind": "execution",
       "digest": "b65a986ce6265f2a09b58495e32c922ac766c5edc0ba556c307986219eb9d381",
       "reason": "Compares its arguments only."
+    },
+    "internal/avatar/settings.go:Settings.DirectoryValid": {
+      "kind": "execution",
+      "digest": "0a53317dbe00a9b2677cf46cb297b7fe00f470cf252d6d61022bd6460931811e",
+      "reason": "Compares the source and the form of the path. It does not look for the folder."
+    },
+    "internal/avatar/settings.go:Settings.Known": {
+      "kind": "execution",
+      "digest": "eb95d8aa0049eadc02d212c83e6fd7db1cb3f7f14d547c1e9db8600229272ce7",
+      "reason": "Works on its own copy and replaces a source or shape that this version does not have."
+    },
+    "internal/avatar/settings.go:Settings.Pictures": {
+      "kind": "execution",
+      "digest": "e4cb297774e36b3281554242b7feac67bf44a4cbb4cfb47197097abca168eb09",
+      "reason": "Answers from the source alone. It neither reads a picture nor asks a server."
+    },
+    "internal/bookmark/bookmark.go:Bookmark.Key": {
+      "kind": "execution",
+      "digest": "e67f1947e78ac6426283c84463dc79d8362d49c1edba30c67e5e4e6fa3b7d804",
+      "reason": "Leaves out the label, so that renaming an object does not make it another one."
+    },
+    "internal/bookmark/bookmark.go:Index": {
+      "kind": "execution",
+      "digest": "9b80a095f237911fecca8fec54ee95a788b67dc12d4056590b6a6361f01ee6b9",
+      "reason": "Compares keys and changes nothing in the list."
+    },
+    "internal/preferences/form.go:Form.Avatars": {
+      "kind": "execution",
+      "digest": "5ffe9eb3dba025b9c7fa8a0bfc40f60ce18dbdeb5fa9532dfde1dfd814fe996c",
+      "reason": "Copies three texts out of the form."
+    },
+    "internal/preferences/form.go:Form.Clone": {
+      "kind": "execution",
+      "digest": "deb7e2368786e4817d76b430ddfa9036e4aa5c3dd19812fde935ac0e7236dc91",
+      "reason": "Copies the map, the list and every choice behind a pointer. A choice for source text that equals the one for diffs is dropped, because it then follows them."
+    },
+    "internal/preferences/form.go:Form.Completed": {
+      "kind": "execution",
+      "digest": "89ba7b1d518bca33f3738d3a89313cc82372da6f3c37cdd3c3c4a2b13f421885",
+      "reason": "Fills in only what an older version did not save, from the settings that are in use, on its own copy."
+    },
+    "internal/preferences/form.go:Values.Form": {
+      "kind": "execution",
+      "digest": "b5ef6d3894f835fd538bc38921dcdb1653b2d36ff0e9b37c09dd0465f507f18c",
+      "reason": "Shows the settings in the form. The choices point into its own copy of the values, the list is copied, and unknown values appear as what is used instead of them."
+    },
+    "internal/preferences/form.go:Values.With": {
+      "kind": "execution",
+      "digest": "d2030bd121ad3a6a595571d6b3b2855983c8fd6400a878f92bd5fc7fd1808594",
+      "reason": "Gives new values and leaves the old ones alone. Choices that the form leaves out stay as they were, numbers are kept within their limits, and reading content follows the switch of the connection. It saves nothing."
+    },
+    "internal/preferences/hover.go:HoverList": {
+      "kind": "execution",
+      "digest": "8608eeb4f271d271e9fad4aa1023ef15c68bf13339380793c47eb25c9a992a29",
+      "reason": "Looks a field up in a fixed table."
+    },
+    "internal/preferences/hover.go:WithListHover": {
+      "kind": "execution",
+      "digest": "6ff6d7b5c12a8383beb4b7ad321dadfe8b5bc6d1cc7ff86f907b27d4c9dfdd6a",
+      "reason": "Changes a copy of the list and sorts it, so that the file does not depend on the order of the clicks."
+    },
+    "internal/preferences/values.go:Defaults": {
+      "kind": "execution",
+      "digest": "21f9065dd3573fd4151e9f189e3b1fbc5925755001798dcb32f9b635571e2aa0",
+      "reason": "Builds the settings of a new installation; every call has log settings of its own."
+    },
+    "internal/preferences/values.go:DiffContext": {
+      "kind": "execution",
+      "digest": "96dc25fe605d2008bb3c7d89235a0b420447fca732ebe0629e18bedebd895c64",
+      "reason": "Compares with a fixed list and answers 3 for anything else."
+    },
+    "internal/preferences/values.go:HashLength": {
+      "kind": "execution",
+      "digest": "9d8c60d8881da616af1fd3e0dd66f9607a6914473d388c6afeebb132e94a612c",
+      "reason": "Keeps the number between 7 and 64; 0 is the default of 9."
+    },
+    "internal/preferences/values.go:HistoryBatch": {
+      "kind": "execution",
+      "digest": "54dc8c2e0720126d4f697136cbbbc77ed09e1754e73aa558ec4961c5ca7d7c54",
+      "reason": "Keeps 0, which reads all, and otherwise at most 1000."
+    },
+    "internal/preferences/values.go:HistoryLimit": {
+      "kind": "execution",
+      "digest": "7d70df533e7b051184fea5b65adba6cf9d178d32384bb4fa17fa6773a7056080",
+      "reason": "Keeps -1 and 0 with their meanings and replaces what is below them."
+    },
+    "internal/preferences/values.go:Language": {
+      "kind": "execution",
+      "digest": "4ba6747778e25e8ddbdb7c2ce803616cecbf26de24dbd53e4733c43717903691",
+      "reason": "Chooses between the two languages by the beginning of the tag."
+    },
+    "internal/preferences/values.go:Markers": {
+      "kind": "execution",
+      "digest": "24bb97240f72571a1bf9ae4b31138a8f71e6f91ebdea995125d96770eaedcabb",
+      "reason": "Chooses between two places for the marks."
+    },
+    "internal/preferences/values.go:Modifier": {
+      "kind": "execution",
+      "digest": "33424bb6cd22ead805ff131ac338cd20d955328401e66846dce53075b9ebf46f",
+      "reason": "Chooses among the keys that are offered."
+    },
+    "internal/preferences/values.go:SourceWrap": {
+      "kind": "execution",
+      "digest": "832ecacdfef8f51d2fd5453b09e57c9ebe186d8afa9e718c6d48d19c8910aa8d",
+      "reason": "Answers with a pointer to its own copy, or none when the choice is that of the diffs."
+    },
+    "internal/preferences/values.go:SourceWraps": {
+      "kind": "execution",
+      "digest": "68635fa82ed0aebdcfb2f9c95384139a6dc45aa16c8480658e414c395162e65b",
+      "reason": "Reads the choice, or that of the diffs without one."
+    },
+    "internal/preferences/values.go:Values.Avatars": {
+      "kind": "execution",
+      "digest": "c25e4dc8f0252d03a053d60e8c6924b1e5a0e81b72e3367734e901f83bafe9db",
+      "reason": "Copies three texts out of the settings."
+    },
+    "internal/preferences/values.go:Values.Known": {
+      "kind": "execution",
+      "digest": "8d311586588d19a446e4f83bde1bdd9ceb800d87ecf99e9f7c376a6401ccf961",
+      "reason": "Corrects its own copy after the file was read: limits, unknown names, and the order of the toolbar. It does not write the file."
+    },
+    "internal/preferences/values.go:Values.NoListHover": {
+      "kind": "execution",
+      "digest": "0f17d2d85946723432195699e8953a87989d5fb59b26e7945592dcbf36f50e4f",
+      "reason": "Looks for a name in a list."
+    },
+    "internal/preferences/values.go:Values.Titlebar": {
+      "kind": "execution",
+      "digest": "ba34af7e5805115710a49f68f3e75a42b89f5c8bcba78aa6a27109360b2b4027",
+      "reason": "Reads two settings as what the title bar shows."
+    },
+    "internal/preferences/values.go:Values.WithTitlebar": {
+      "kind": "execution",
+      "digest": "1bb275c79f1d435d0c34ae4cfa0967d974eb0e08741f3c6d22c127d7ed5793bd",
+      "reason": "Changes its own copy only. The gate lets only toolbar.configure, activity.configure and the form use it."
+    },
+    "internal/preferences/values.go:Zoom": {
+      "kind": "execution",
+      "digest": "5fa23ec80760f689f8fc70142d8f9ba87397e7c670d321d54597eef4af2d9f3c",
+      "reason": "Compares with the sizes that are offered and answers 100 for others."
     }
   },
   "commands": {

@@ -35,6 +35,12 @@ func TestRulesFollowMovedCode(t *testing.T) {
 
 func violations(t *testing.T, files map[string]string) string {
 	t.Helper()
+	r := scanned(t, files)
+	return strings.Join(Check(r, reviewed(r)), "\n")
+}
+
+func scanned(t *testing.T, files map[string]string) Report {
+	t.Helper()
 	root := t.TempDir()
 	tabs, err := os.ReadFile("../workspacenav/tabs.go")
 	if err != nil {
@@ -57,7 +63,7 @@ func (a *App) current() *session { return a.sessions.Current() }
 	if err != nil {
 		t.Fatal(err)
 	}
-	return strings.Join(Check(r, reviewed(r)), "\n")
+	return r
 }
 
 // An event handler stays responsible for what it reaches in another package.

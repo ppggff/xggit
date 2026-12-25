@@ -1917,7 +1917,7 @@ func TestNumericReadingInstallerCannotPublishBusinessState(t *testing.T) {
 		if err := os.MkdirAll(filepath.Join(root, "internal/feature/settings"), 0700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(root, "internal/feature/settings/engine.go"), []byte("package settings;func(c *Engine) Read(){"+body+"}"), 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(root, "internal/feature/settings/cursor.go"), []byte("package settings;func(c *Engine) Read(){"+body+"}"), 0600); err != nil {
 			t.Fatal(err)
 		}
 		r, err := Scan(root)

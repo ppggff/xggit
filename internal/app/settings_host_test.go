@@ -11,7 +11,9 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/feature/settings"
+	"xggit/internal/preferences"
 	"xggit/internal/settingsui"
+	"xggit/internal/themeedit"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -329,5 +331,35 @@ func TestSettingsFrameShowsTheTriedProgramAndTheRunningServer(t *testing.T) {
 	a.automation.server, a.automation.err = nil, ""
 	if off != a.tr("已停用") || on != a.tr("已启动") || failed != "socket in use" {
 		t.Fatal(off, on, failed)
+	}
+}
+
+func TestSettingsUnderTheThemeEditorAreRestoredWhole(t *testing.T) {
+	for _, returns := range []bool{true, false} {
+		b := &App{prefs: defaults()}
+		b.prefs.DiffMarkerPosition = preferences.MarkersNative
+		b.resume = &workspaceRuntime{panels: &savedPanels{ThemeEditor: themeedit.State{Open: true, ReturnSettings: returns}, SavedSettings: settings.SavedSettings{SettingsDraft: preferences.Form{Font: "typed"}}}}
+		b.restorePanels()
+		if got := settingsForm(b); got.Font != "typed" || (got.DiffMarkerPosition == preferences.MarkersNative) != returns {
+			t.Error(returns, got.Font, got.DiffMarkerPosition)
+		}
+	}
+}
+
+func TestSettingsWindowOffersItsTextsToTheKeyboard(t *testing.T) {
+	a, _, _ := operationFixture(t)
+	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+	submitSettings(a, settings.Edit{Category: "repository"})
+	var want string
+	_ = ui.NewTester(func(c *ui.Context) {
+		a.settingsView(c)
+		for _, f := range a.settingsFrame(c).model.Fields() {
+			if f.Name == "gitExecutable" {
+				want = f.InputKey
+			}
+		}
+	}, 800, 700)
+	if a.keyboardUI == nil || want == "" || !slices.Contains(a.keyboardUI.InputKeys(), want) {
+		t.Fatal("the program cannot take the focus", want)
 	}
 }

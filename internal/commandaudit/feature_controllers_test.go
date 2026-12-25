@@ -32,6 +32,9 @@ func loadControllers(t *testing.T, sources map[string]string) []*appsource.Packa
 	}
 	maps.Copy(files, sources)
 	for name, rule := range controllerRules {
+		if rule.port {
+			continue // the sample declares it
+		}
 		dot := strings.LastIndex(name, ".")
 		dir, typ := strings.TrimPrefix(name[:dot], "xggit/"), name[dot+1:]
 		text := &strings.Builder{}
@@ -411,8 +414,15 @@ var _ = logs.OpenLinked
 
 func TestSettingsWindowIsDrivenByItsOwnFeature(t *testing.T) {
 	issues := judgeControllers(t, "internal/app/settings_pages.go", `package app
-import "xggit/internal/feature/settings"
-type App struct { settings settings.Engine; shown settings.State }
+import (
+	"xggit/internal/feature/settings"
+	"xggit/internal/preferences"
+)
+type prefs struct { preferences.Values }
+type App struct { settings settings.Engine; shown settings.State; git settings.Git; prefs prefs }
+type settingsGit struct { a *App }
+func (g settingsGit) Verifying() bool { return false }
+func (g settingsGit) Forget() {}
 type settingsHost struct { a *App }
 func (h settingsHost) Settings() *settings.Engine { return &h.a.settings }
 type settingsStore struct { a *App }
@@ -434,7 +444,17 @@ func (s settingsStore) Values() {}
 		`a.shown.Filled()`,
 		`settingsStore{a}.Save()`,
 		`save := settingsStore.Save; _ = save`,
+		`a.git.Forget()`,
+		`forget := a.git.Forget; forget()`,
+		`settingsGit{a}.Forget()`,
+		`var git interface{ Forget() } = settingsGit{a}; git.Forget()`,
+		`a.prefs.WithTitlebar()`,
+		`a.prefs.Values.WithTitlebar()`,
+		`a.prefs.With()`,
+		`(*preferences.Values).WithTitlebar(&a.prefs.Values)`,
 	}, []string{
+		`a.git.Verifying(); settingsGit{a}.Verifying()`,
+		`a.prefs.Known(); a.prefs.Form(); a.prefs.Avatars(); a.prefs.NoListHover(); a.prefs.Titlebar()`,
 		`a.settings.Report(); a.settings.Token()`,
 		`a.shown.Open(); a.shown.Session(); a.shown.Form(); a.shown.LimitText(); a.shown.Category(); a.shown.Shows(); a.shown.Lifetime(); a.shown.Numbers(); a.shown.Key()`,
 		`settingsStore{a}.Values()`,
@@ -524,7 +544,7 @@ func TestControllerRulesNameWhatExists(t *testing.T) {
 		dot := strings.LastIndex(name, ".")
 		for _, method := range append(slices.Collect(maps.Keys(rule.steps)), rule.free...) {
 			files := strings.TrimPrefix(name[:dot], "xggit/") + "/*.go"
-			if !declares(files, "*"+name[dot+1:], method) && !declares(files, name[dot+1:], method) {
+			if !declares(files, "*"+name[dot+1:], method) && !declares(files, name[dot+1:], method) && !matches(files, `(type `+name[dot+1:]+` interface \{|\t)`+method+`\(`) {
 				t.Error("no method", name, method)
 			}
 		}

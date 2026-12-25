@@ -10,7 +10,9 @@ import (
 
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/logs"
 	"xggit/internal/feature/settings"
+	"xggit/internal/logconsole"
 	"xggit/internal/preferences"
 	"xggit/internal/titlebar"
 )
@@ -169,5 +171,51 @@ func TestTitlebarAsyncOpenSaveFailureSettlesReadWithoutRetryingUsage(t *testing.
 	next = mustUICommandResult(t, a, next.RequestID)
 	if next.Status != "completed" || len(presentationFacts(next, "titlebar.usage.saved")) != 1 || a.prefs.ToolbarUsage["diagnostics.open"].Count != 1 {
 		t.Fatal("explicit next intent did not save exactly one use", next.Status, next.Error)
+	}
+}
+
+func TestTitlebarUsageIsCountedOncePerCommand(t *testing.T) {
+	a, _, q := diagnosticLifetimeFixture(t)
+	r := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.open", `{}`))
+	e := a.commands.executions[r.RequestID]
+	shown := cmdkernel.Effect{Kind: "log.console.refreshed", After: cmdkernel.Target{Facts: cmdkernel.Facts{logs.ConsoleFact.Of(&logconsole.State{Open: true})}}}
+	a.coordinateToolbarUse(e, shown)
+	if r.Status != "accepted" || a.prefs.ToolbarUsage["diagnostics.open"].Count != 1 {
+		t.Fatal(r.Status, a.prefs.ToolbarUsage)
+	}
+	awaitDiagnosticOwner(t, q)()
+	a.coordinateToolbarUse(e, shown)
+	if a.prefs.ToolbarUsage["diagnostics.open"].Count != 1 {
+		t.Fatal("a command that has ended was counted")
+	}
+}
+
+func TestTitlebarUsageNeedsTheWindowThatTheCommandOpens(t *testing.T) {
+	panel := func(name string, visible bool) cmdkernel.Facts {
+		return cmdkernel.Facts{feature.PanelFact.Of(&feature.PanelSummary{Panel: name, Visible: visible})}
+	}
+	console := func(open bool) cmdkernel.Facts {
+		return cmdkernel.Facts{logs.ConsoleFact.Of(&logconsole.State{Open: open})}
+	}
+	for _, c := range []struct {
+		command, kind string
+		after         cmdkernel.Facts
+		used          bool
+	}{
+		{"operations.open", "panel.opened", panel("operations", true), true},
+		{"operations.open", "panel.refreshed", panel("operations", true), true},
+		{"operations.open", "panel.closed", panel("operations", true), false},
+		{"operations.open", "panel.opened", panel("operations", false), false},
+		{"operations.open", "panel.opened", panel("settings", true), false},
+		{"operations.open", "panel.opened", nil, false},
+		{"panel.close", "panel.opened", panel("operations", true), false},
+		{"diagnostics.open", "log.console.opened", console(true), true},
+		{"diagnostics.open", "log.console.opened", console(false), false},
+		{"diagnostics.open", "log.console.opened", nil, false},
+		{"diagnostics.open", "panel.opened", console(true), false},
+	} {
+		if got := toolbarUseEffect(c.command, cmdkernel.Effect{Kind: c.kind, After: cmdkernel.Target{Facts: c.after}}); got != c.used {
+			t.Error(c.command, c.kind, got)
+		}
 	}
 }

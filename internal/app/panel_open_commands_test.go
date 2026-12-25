@@ -127,6 +127,9 @@ func TestPanelSettingsKeepsOpenDraftAndReopenResetsSession(t *testing.T) {
 	if r.Status != "rejected" || len(r.Receipts) != 0 || !reflect.DeepEqual(before, a.settings.Report(a.settingsHost())) || !reflect.DeepEqual(draft, settingsForm(a)) || !a.commands.panel.open || !gitTask(a).Busy {
 		t.Fatal("busy opener changed draft or dismissed origin", r)
 	}
+	if r := editSetting(a, "font", "typed too late"); r.Status != "rejected" || !reflect.DeepEqual(draft, settingsForm(a)) {
+		t.Fatal("the form changed while its program was tested", r)
+	}
 	if r := a.invokeCommand("theme.editor", "test", cmdexec.Args{}); r.Status != "rejected" || a.themes.State.Open() {
 		t.Fatal("the editor covered settings that wait for their program", r)
 	}

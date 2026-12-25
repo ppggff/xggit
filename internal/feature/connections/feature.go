@@ -62,7 +62,7 @@ func Feature() feature.Feature[Host] {
 		States: []feature.StateContract{{
 			ID: string(feature.StateExecution), Owners: []string{"application-settings", "repository", "current-run"},
 			Fields:      []string{"settingsForm", "git", "sshProbe", "catalog"},
-			Default:     "defaults()/settingsDraftFor原Git/SSH默认；已应用、草稿与运行探测分离",
+			Default:     "preferences.Defaults()原Git/SSH默认；已应用、草稿与运行探测分离",
 			Save:        "原settings与catalog默认执行配置分步真实保存；探测/Binding不保存为动作",
 			SaveFailure: "已保存settings前缀保留；catalog失败独立报告，旧有效目录不丢，明确重试补齐",
 			Restore:     "直接装已应用配置/草稿/目录，独立启动读取；不重放probe/configure或借旧Binding续任务",

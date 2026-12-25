@@ -18,6 +18,7 @@ type controllerRule struct {
 	keeper string              // the function that hands it to its feature; without one it may be passed on
 	host   bool                // only the application is judged; the features have rules of their own
 	owners []string            // functions and types that may name the type, if limited
+	port   bool                // the application declares it for a feature, and does not use it itself
 }
 
 var controllerRules = map[string]controllerRule{
@@ -134,6 +135,17 @@ var controllerRules = map[string]controllerRule{
 			"Rebased":    {"app/graph_spacing_commands.go:*App.resolveGraphSpacing"},
 		},
 		host: true,
+	},
+	// The two entries are what the feature sees of the Git program, and what the
+	// application hands it.
+	settingsFeature + ".Git":         {free: []string{"Verifying"}, steps: map[string][]string{"Forget": {}}, host: true},
+	"xggit/internal/app.settingsGit": {free: []string{"Verifying"}, steps: map[string][]string{"Forget": {}}, host: true, port: true},
+	"xggit/internal/preferences.Values": {
+		free: []string{"Known", "Form", "Avatars", "NoListHover", "Titlebar"},
+		steps: map[string][]string{
+			"With":         {"app/settings_apply.go:*App.resolveSettingsApply"},
+			"WithTitlebar": {"feature/settings/titlebar.go:*bar.Apply"},
+		},
 	},
 	themeFeature + ".Engine": {
 		free: []string{"Report", "Draft"},
@@ -368,7 +380,7 @@ func checkFeatureControllers(r *Report, packages []*appsource.Package) {
 			name := typeName(t)
 			rule, ok := controllerRules[name]
 			declaring := strings.HasPrefix(name, pkg.Path+".")
-			return rule, ok && !declaring && !(rule.host && pkg.Path != "xggit/internal/app")
+			return rule, ok && (!declaring || rule.port) && !(rule.host && pkg.Path != "xggit/internal/app")
 		}
 		passed := passedTypes(pkg.Host)
 		for _, file := range pkg.Files {

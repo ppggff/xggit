@@ -462,7 +462,7 @@ func Scan(root string) (Report, error) {
 		return r, err
 	}
 	paths = append(paths, themePaths...)
-	for _, domain := range []string{"operation", "sidebarstate", "titlebar", "connectionform", "fuzzymatch", "repopath", "pathlabel", "historyread", "repocatalog", "catalogstate", "logconsole", "filelist", "readwait", "blamestate", "readtarget"} {
+	for _, domain := range []string{"operation", "sidebarstate", "titlebar", "connectionform", "fuzzymatch", "repopath", "pathlabel", "historyread", "repocatalog", "catalogstate", "logconsole", "filelist", "readwait", "blamestate", "readtarget", "preferences", "bookmark", "avatar"} {
 		more, err := filepath.Glob(filepath.Join(root, "internal", domain, "*.go"))
 		if err != nil {
 			return r, err
@@ -537,6 +537,7 @@ func Scan(root string) (Report, error) {
 		standardAdapterSource(&r, rel, file)
 		uiValueSource(&r, rel, file)
 		numberReadingSource(&r, rel, file)
+		valueRulesSource(&r, rel, file)
 		appUIHostSource(&r, rel, file)
 		workspaceResultSource(&r, rel, file)
 		if application(rel) && !hasNavigationImport {
@@ -919,7 +920,7 @@ func Scan(root string) (Report, error) {
 			if strings.HasPrefix(rel, "internal/detailread/") {
 				boundary = "execution"
 			}
-			if commandDeclarationUse || featureSides[rel] || featureExecution(rel) || kernelSource(rel) || executionSource(rel) || rel == "internal/app/task_cancel_commands.go" && name == "*page.jobRefs" || rel == "internal/app/shell_progress.go" || rel == "internal/app/feature_work.go" || strings.HasPrefix(rel, "internal/updatecontrol/") {
+			if commandDeclarationUse || featureSides[rel] || featureExecution(rel) || valueRules(rel) || kernelSource(rel) || executionSource(rel) || rel == "internal/app/task_cancel_commands.go" && name == "*page.jobRefs" || rel == "internal/app/shell_progress.go" || rel == "internal/app/feature_work.go" || strings.HasPrefix(rel, "internal/updatecontrol/") {
 				boundary = "execution"
 			}
 			if slices.Contains([]string{"internal/app/command_result_observation.go", "internal/app/navigation_reference_projection.go", "internal/app/history_read_result.go", "internal/app/detail_read_result.go", "internal/historyread/window.go", "internal/app/command_routes.go", "internal/app/command_domain_route.go", "internal/app/workspace_state.go", "internal/app/ui_state.go", "internal/app/ui_state_observation.go", "internal/app/command_availability.go", "internal/app/command_contracts.go", "internal/app/command_target_validation.go", "internal/app/repository_host.go", "internal/app/paired_preferences.go", "internal/app/undo_commands.go", "internal/app/command_sequence_context.go"}, rel) {

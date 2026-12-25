@@ -199,6 +199,11 @@ func TestUpdatesUIInstallAndSnapshotRestoreKeepActualTransactions(t *testing.T) 
 	if len(a.commands.order) != roots+1 || !a.updates.State.Installing() {
 		t.Fatal("UI install bypassed original root", a.error)
 	}
+	_ = ui.NewTester(func(c *ui.Context) {
+		if v := a.settingsFrame(c).model.Values(); v.UpdateCheckLabel != "立即检查" {
+			t.Error("the settings call an installation a check", v.UpdateCheckLabel)
+		}
+	}, 800, 800)
 	awaitDiagnosticOwner(t, q)()
 	tt.Frame()
 	result := mustUICommandResult(t, a, id)

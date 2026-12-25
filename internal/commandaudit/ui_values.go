@@ -10,7 +10,7 @@ import (
 // numberReadingSource keeps the reading of a number field, which arrives with
 // every drawing, from changing what was typed.
 func numberReadingSource(r *Report, rel string, file *ast.File) {
-	if rel != "internal/feature/settings/engine.go" {
+	if featureName(rel) != "settings" {
 		return
 	}
 	issue := func(reason string) {
@@ -21,7 +21,7 @@ func numberReadingSource(r *Report, rel string, file *ast.File) {
 	}
 	for _, decl := range file.Decls {
 		fn, ok := decl.(*ast.FuncDecl)
-		if !ok || fn.Name.Name != "Read" {
+		if !ok || fn.Name.Name != "Read" || fn.Recv == nil || nodePublicationText(fn.Recv.List[0].Type) != "*Engine" {
 			continue
 		}
 		ast.Inspect(fn.Body, func(n ast.Node) bool {
