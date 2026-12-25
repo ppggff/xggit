@@ -9287,9 +9287,9 @@
       "reason": " F1b逐项复核：原完整偏好计算不执行；候选Stars/Searches/map脱离，favoriteOrder只本次plan的值，实际逆向载荷/无变化与可见排序原语义保持。 F1 2026-11-14: Plan sidebar settings against explicit page context, clone candidate maps, publish only target page values. 偏好预演用独立的单页导航值，不获取现场选择的写权限。 6a：收藏排序和侧栏配置在新建的单页临时会话上计算候选，变更前后均由原命令提交，投影无需获得活动会话的页面写权限。 sidebar.configure 可在页面默认级单改文件夹优先或排序。保持原分组覆盖、旧组合参数和命令发布边界。 2026-12-24：候选直接取当前页的状态值再改，原值不可变，因此无需逐字段复制。收藏排序提交时只换分组排序；配置提交时保留提交那一刻的游标和展开状态。提前返回的失败不留下候选。 2026-12-24：收藏、搜索记录和侧栏偏好的前后事实各自设置，取值函数改名为 favoriteValue、searchRecordValue、sidebarValue，计算不变。 页面类型改用同名同值的具名常量，取值和比较不变。"
     },
     "internal/app/repository_preferences_commands.go:*App.resolveRepositoryPreference": {
-      "digest": "7ff7828a629f5c38a7f51c71bb04c6ba8eccc3f88db25413f92969e5f92ba443",
+      "digest": "947e89d001ec7c9063186067aaca0665b46af5056f872e8222c45c5c0f492a72",
       "kind": "execution",
-      "reason": " F1b逐项复核：原退出/模态/显式背景owner及不可用拒绝，纯准备验证后冻结guard/实际目标，无UI业务写能力。 F1 2026-11-14: Resolve sidebar PageID/source and capture live-page guard before planning. 基于可见仓库成员或下标验证归属，保留原持久化目标。"
+      "reason": " F1b逐项复核：原退出/模态/显式背景owner及不可用拒绝，纯准备验证后冻结guard/实际目标，无UI业务写能力。 F1 2026-11-14: Resolve sidebar PageID/source and capture live-page guard before planning. 基于可见仓库成员或下标验证归属，保留原持久化目标。 sidebar.configure now takes its repository from the page it names, so an unavailable repository in front no longer refuses a page of another one; the page guard is still captured before planning."
     },
     "internal/cmdkernel/facts.go:Key": {
       "digest": "6bea9be3de58de3705e4090e3d546d5eaea0429ffb0bcdbe82ce902bf7b3302c",

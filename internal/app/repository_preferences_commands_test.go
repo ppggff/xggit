@@ -363,3 +363,19 @@ func TestRepositoryPreferenceSidebarDefaultFolderCompatibility(t *testing.T) {
 		t.Fatal(v)
 	}
 }
+
+func TestSidebarOfABackgroundPageDoesNotDependOnTheRepositoryInFront(t *testing.T) {
+	a, p, _ := readingFixture(t)
+	r := &gitread.Repo{Path: "/other-repository", Common: "/other-repository/.git"}
+	front := &session{repo: r, pages: workspacenav.Of(newPage(r, "front", "history")), unavailable: &savedSession{}}
+	a.sessions.Append(front)
+	a.sessions.SelectAt(1)
+	preferenceRun(t, a, "sidebar.configure", cmdexec.Args{Page: p.id, Query: cmdexec.Text("background")})
+	if p.sidebar.Filter() != "background" || front.current().sidebar.Filter() != "" || a.current() != front {
+		t.Fatal(p.sidebar.Filter(), front.current().sidebar.Filter())
+	}
+	refused := a.ExecuteUICommand(a.pageCommandRequest("sidebar.configure", string(cmdexec.EncodeArgs(cmdexec.Args{Page: front.current().id, Query: cmdexec.Text("x")}))))
+	if refused.Status != "rejected" || refused.Error.Message != "仓库暂不可用，请重试" {
+		t.Fatal(refused.Status, refused.Error)
+	}
+}

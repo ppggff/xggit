@@ -102,8 +102,13 @@ func (a *App) resolveRepositoryPreference(id string, args cmdexec.Args) (*reposi
 	if a.workspaceModalOpen() {
 		return nil, fmt.Errorf("请先关闭当前面板")
 	}
-	s := a.current()
-	if args.Repository != "" {
+	s, target := a.current(), (*page)(nil)
+	if id == "sidebar.configure" {
+		var err error
+		if s, target, err = a.commandOwnerPageByID(args, func(*page) bool { return true }); err != nil {
+			return nil, err
+		}
+	} else if args.Repository != "" {
 		s = nil
 		for _, candidate := range a.sessions.All() {
 			if a.catalogSessionMatches(candidate, args.Repository) {
@@ -120,18 +125,9 @@ func (a *App) resolveRepositoryPreference(id string, args cmdexec.Args) (*reposi
 	if s.unavailable != nil {
 		return nil, fmt.Errorf("仓库暂不可用，请重试")
 	}
-	v := &repositoryPreferenceIntent{id: id, args: args, owner: s, guard: a.repositoryPreferenceGuard(s)}
-	if id == "sidebar.configure" {
-		var err error
-		s, v.page, err = a.commandOwnerPage(args, func(p *page) bool { return p != nil })
-		if err != nil {
-			return nil, err
-		}
-		v.owner = s
-		v.guard = a.liveOpenPageGuard(s, v.page)
-		if v.guard.PageIncarnation == 0 {
-			return nil, fmt.Errorf("目标页面已关闭")
-		}
+	v := &repositoryPreferenceIntent{id: id, args: args, owner: s, page: target, guard: a.repositoryPreferenceGuard(s)}
+	if target != nil {
+		v.guard = a.liveOpenPageGuard(s, target)
 	}
 	plan, err := a.repositoryPreferencePlan(v)
 	if err != nil {
