@@ -3,27 +3,18 @@ package app
 import (
 	"xggit/internal/blameui"
 	"xggit/internal/cmdexec"
-	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/feature/blame"
 	"xggit/internal/pagekind"
 	"xggit/internal/stdwidgets"
 	"xggit/internal/tablecolumns"
 	viewstate "xggit/internal/viewstate"
-
-	"github.com/egoist/mygo/ui"
 )
 
 // blameHost serves the commands of the page they name.
-type blameHost struct {
-	featureHost
-	owner *session
-	page  *page
-}
+type blameHost struct{ pageHost }
 
-func (t availabilityContext) blameHost() blameHost {
-	return blameHost{featureHost: featureHost{t.App}, owner: t.owner, page: t.page}
-}
+func (t availabilityContext) blameHost() blameHost { return blameHost{t.pageHost()} }
 
 func (h blameHost) Page() blame.Page {
 	a, s, p := h.a, h.owner, h.page
@@ -33,7 +24,7 @@ func (h blameHost) Page() blame.Page {
 	}
 	v.Unavailable = s.unavailable != nil
 	v.Reading = p.restorePending() || p.primaryJob.Busy
-	v.Unfinished = p.restoreUnfinished() || p.listTarget() != nil
+	v.Unfinished = p.restoreUnfinished()
 	v.Elsewhere = s.pages.Len() > 0 && p.repo.Location() != s.pages.At(0).repo.Location()
 	if p.kind == pagekind.Blame {
 		v.Open, v.Revision, v.Path, v.Read = true, p.sourceRev, p.currentPath, p.primaryJob.Seq
@@ -51,37 +42,6 @@ func (h blameHost) StopOpening() {
 			h.a.cancelLocationExecution(e, "superseded", "Blame selection changed")
 		}
 	}
-}
-
-func (h blameHost) Place() (string, cmdkernel.Guard) {
-	if h.owner == nil || h.page == nil {
-		return "", cmdkernel.Guard{}
-	}
-	return h.page.repo.Location(), h.a.liveOpenPageGuard(h.owner, h.page)
-}
-
-func (h blameHost) Columns() tablecolumns.Columns {
-	return tablecolumns.Columns(h.a.tabLayouts[h.page.kind].Primary)
-}
-
-func (h blameHost) SetColumns(v tablecolumns.Columns) {
-	layout := h.a.tabLayouts[h.page.kind]
-	layout.Primary = ui.TableLayout(v)
-	h.a.setTabLayout(h.page.kind, layout)
-}
-
-func (h blameHost) SaveColumns(e *cmdexec.Execution) (bool, error) { return h.a.saveColumns(e) }
-
-func (h blameHost) Commit(e *cmdexec.Execution, effects []cmdkernel.Effect, apply func()) error {
-	_, guard := h.Place()
-	err := e.Kernel.Commit(guard, effects, func() cmdkernel.StateToken {
-		apply()
-		return h.a.uiStateToken()
-	})
-	if err != nil {
-		e.Fail("publication_failed", err.Error())
-	}
-	return err
 }
 
 // opensFromBlame reports a command that is still opening the commit of a line

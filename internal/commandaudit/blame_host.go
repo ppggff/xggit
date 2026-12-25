@@ -2,7 +2,6 @@ package commandaudit
 
 import (
 	"go/ast"
-	"go/token"
 	"slices"
 	"strings"
 )
@@ -14,21 +13,6 @@ func blameHostSource(r *Report, rel string, file *ast.File) {
 	}
 	if rel == blameContentFile {
 		blameReaderSource(issue, file)
-	}
-	// What a page shows changes only by keeping what one of these methods made
-	// of it. checkFeatureControllers judges who may call them. SetState and
-	// SetColumns serve the commands of a feature, and nothing here calls them.
-	changes := map[string][]string{
-		"blame_pages.go:SetState":                  {"v"},
-		"blame_pages.go:showBlame":                 {"p.blame.WithContent"},
-		"blame_pages.go:awaitBlame":                {"p.blame.Awaiting"},
-		"blame_pages.go:captureBlameComponentPose": {"p.blame.WithPosition"},
-		"blame_read_result.go:beginBlameRead":      {"p.blame.WithRead", "p.blame.WithoutRead"},
-		"blame_read_result.go:publishBlameResult":  {"p.blame.WithoutRead"},
-		"blame_host.go:consumeBlameReport":         {"f.page.blame.WithDelivered"},
-		"page_list_reading.go:blameTop":            {"p.blame.MovedTo"},
-		"workspace_state.go:restorePageReading":    {"p.blame.MovedTo"},
-		"restore.go:applyPageInputs":               {"p.blame.WithSelection"},
 	}
 	slotOwners := map[string][]string{
 		"awaitBlame":   {"page_slots.go:awaitRestore"},
@@ -42,31 +26,9 @@ func blameHostSource(r *Report, rel string, file *ast.File) {
 		ast.Inspect(decl, func(n ast.Node) bool {
 			switch x := n.(type) {
 			case *ast.SelectorExpr:
-				if strings.HasPrefix(rel, "internal/app/") && (x.Sel.Name == "SetState" || x.Sel.Name == "SetColumns") {
-					issue("commands of a feature change its page, the application does not " + where)
-				}
 				owners, protected := slotOwners[x.Sel.Name]
 				if protected && !slices.Contains(owners, where) {
 					issue("content slot changes outside its owner " + where)
-				}
-			case *ast.AssignStmt:
-				for i, lhs := range x.Lhs {
-					text := selectorText(lhs)
-					if strings.HasSuffix(text, ".blame") && len(x.Lhs) == len(x.Rhs) && x.Tok == token.ASSIGN {
-						made := ast.Unparen(x.Rhs[i])
-						if call, ok := made.(*ast.CallExpr); ok {
-							made = call.Fun
-						}
-						if slices.Contains(changes[where], selectorText(made)) {
-							continue
-						}
-					}
-					if where == "result_projection.go:resultProjection" && text == "v.blame" {
-						continue // the cached identity of the shown rows
-					}
-					if strings.HasSuffix(text, ".blame") || strings.Contains(text, ".blame.") {
-						issue("content slot changes outside its owner " + where)
-					}
 				}
 			}
 			return true

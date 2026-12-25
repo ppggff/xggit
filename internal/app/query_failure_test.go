@@ -12,12 +12,13 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/operation"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func failQueryCommand(t *testing.T, a *App, wait func(cmdexec.Result) cmdexec.Result, id string, args cmdexec.Args) {
@@ -79,7 +80,7 @@ func TestFailedQueriesRestoreRefreshAndRetryWithoutSubmittingDraft(t *testing.T)
 				if appliedCodeQueryState(p) != nil {
 					t.Fatal("unapplied failed query exposed as applied")
 				}
-				if p.searchReading.index != nil || len(p.matches) != 0 {
+				if p.search.Shown() || len(p.search.Matches()) != 0 {
 					t.Fatal("first failed code request was replayed")
 				}
 			} else if p.query.Text != "Second" || len(p.commits) != 1 {
@@ -125,7 +126,7 @@ func submitRecoveryCodeUI(t *testing.T, a *App, p *page, text string, regex bool
 		t.Fatal(err)
 	}
 	deadline := time.After(10 * time.Second)
-	for p.primaryJob.Busy || p.fileJob.Busy || p.searchReading.job.Busy {
+	for p.primaryJob.Busy || p.fileJob.Busy || p.searchJob.Busy {
 		select {
 		case fn := <-queue:
 			fn()
@@ -139,8 +140,8 @@ func TestFailedCodeQueryKeepsPreviousSuccessAcrossRestore(t *testing.T) {
 	readRun(t, a, wait, "code.search", cmdexec.Args{Query: cmdexec.Text("new")})
 	p := a.current().current()
 	submitRecoveryCodeUI(t, a, p, "[", true)
-	if f := failedQuery(p); f == nil || f.Query.Text != "[" || p.searchReading.text != "new" || len(p.matches) == 0 {
-		t.Fatal("failure lost last results", f, p.searchReading)
+	if f := failedQuery(p); f == nil || f.Query.Text != "[" || p.search.Query().Text != "new" || len(p.search.Matches()) == 0 {
+		t.Fatal("failure lost last results", f, p.search.Query())
 	}
 	p.draft = p.draft.WithText("C draft 未提交").WithRegexp(false)
 	p = restoreQueryFixture(t, a, p, wait)
@@ -148,11 +149,11 @@ func TestFailedCodeQueryKeepsPreviousSuccessAcrossRestore(t *testing.T) {
 	if applied == nil || applied.Text != "new" || applied.Regexp || applied.Revision != p.sourceRev {
 		t.Fatal("applied code query not exposed independently", applied)
 	}
-	if p.searchReading.text != "new" || len(p.matches) == 0 || p.draft.Text() != "C draft 未提交" || failedQuery(p) == nil {
+	if p.search.Query().Text != "new" || len(p.search.Matches()) == 0 || p.draft.Text() != "C draft 未提交" || failedQuery(p) == nil {
 		t.Fatal("restore did not separate success/failure/draft", capturePage(p))
 	}
 	failQueryCommand(t, a, wait, "page.query.retry", cmdexec.Args{})
-	if p.draft.Text() != "C draft 未提交" || p.searchReading.text != "new" {
+	if p.draft.Text() != "C draft 未提交" || p.search.Query().Text != "new" {
 		t.Fatal("retry replaced draft or last results")
 	}
 }
@@ -244,7 +245,7 @@ func TestFailedQueryRetrySucceedsWithoutSubmittingNewDraft(t *testing.T) {
 		t.Fatal(err)
 	}
 	readRun(t, a, wait, "page.query.retry", cmdexec.Args{})
-	if p.draft.Text() != "C unsubmitted" || !p.draft.Regexp() || p.searchReading.text != "new" || p.searchReading.regexp || len(p.matches) == 0 || failedQuery(p) != nil {
+	if p.draft.Text() != "C unsubmitted" || !p.draft.Regexp() || p.search.Query().Text != "new" || p.search.Query().Regexp || len(p.search.Matches()) == 0 || failedQuery(p) != nil {
 		t.Fatal("retry did not apply original request independently", capturePage(p))
 	}
 	if got := a.ExecuteUICommand(a.pageCommandRequest("page.query.retry", "{}")); got.Status != "rejected" {
@@ -295,7 +296,7 @@ func TestFailedSearchCloseUndoAndFreshAppRestore(t *testing.T) {
 	closePageForTest(t, a, a.current())
 	readRun(t, a, wait, "history.undo", cmdexec.Args{})
 	p = a.current().current()
-	if p.kind != "search" || p.draft.Text() != "C draft 未提交" || failedQuery(p) == nil || p.searchReading.text != "new" {
+	if p.kind != "search" || p.draft.Text() != "C draft 未提交" || failedQuery(p) == nil || p.search.Query().Text != "new" {
 		t.Fatal("close undo lost query states", capturePage(p))
 	}
 	a.captureSessions()
@@ -313,7 +314,7 @@ func TestFailedSearchCloseUndoAndFreshAppRestore(t *testing.T) {
 	q := s.current()
 	b.readRestoredPage(s, q)
 	deadline := time.After(10 * time.Second)
-	for q.primaryJob.Busy || q.fileJob.Busy || q.searchReading.job.Busy {
+	for q.primaryJob.Busy || q.fileJob.Busy || q.searchJob.Busy {
 		select {
 		case fn := <-queue:
 			fn()
@@ -321,7 +322,7 @@ func TestFailedSearchCloseUndoAndFreshAppRestore(t *testing.T) {
 			t.Fatal("fresh app restore did not finish")
 		}
 	}
-	if q.draft.Text() != "C draft 未提交" || q.draft.Regexp() || q.searchReading.text != "new" || len(q.matches) == 0 || failedQuery(q) == nil || failedQuery(q).Query.Text != "[" || len(b.commands.order) != 0 || len(b.actions.Snapshot()) != 0 {
+	if q.draft.Text() != "C draft 未提交" || q.draft.Regexp() || q.search.Query().Text != "new" || len(q.search.Matches()) == 0 || failedQuery(q) == nil || failedQuery(q).Query.Text != "[" || len(b.commands.order) != 0 || len(b.actions.Snapshot()) != 0 {
 		t.Fatal("fresh restore replayed failure or lost A/B/C", capturePage(q))
 	}
 }

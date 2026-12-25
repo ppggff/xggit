@@ -53,8 +53,8 @@ func TestSearchUIRealSSHFailureCancelContextAndSnapshotRetry(t *testing.T) {
 	}
 	initial := run("code.search", cmdexec.Args{Query: cmdexec.Text("needle")})
 	p, s := a.current().current(), a.current()
-	if initial.Status != "completed" || len(p.matches) != 360 {
-		t.Fatal("actual remote search", initial.Status, initial.Error, len(p.matches))
+	if initial.Status != "completed" || len(p.search.Matches()) != 360 {
+		t.Fatal("actual remote search", initial.Status, initial.Error, len(p.search.Matches()))
 	}
 	for _, task := range initial.Tasks {
 		if task.Binding == nil || task.Binding.Backend != "ssh-native" || task.ExecutionID != initial.RequestID {
@@ -75,7 +75,7 @@ func TestSearchUIRealSSHFailureCancelContextAndSnapshotRetry(t *testing.T) {
 	f.remote(t, "printf grep-fail > "+owned+"/mode")
 	failed := run("page.refresh", cmdexec.Args{})
 	tt.Frame()
-	if failed.Status != "failed" || len(presentationFacts(failed, "page.body.failed")) != 1 || len(presentationFacts(failed, "page.body.ready")) != 0 || len(p.matches) != 360 || p.searchViewport() != wanted {
+	if failed.Status != "failed" || len(presentationFacts(failed, "page.body.failed")) != 1 || len(presentationFacts(failed, "page.body.ready")) != 0 || len(p.search.Matches()) != 360 || p.searchViewport() != wanted {
 		t.Fatal("remote failure lost accepted results", failed.Status, failed.Error, p.searchViewport())
 	}
 	f.remote(t, "printf normal > "+owned+"/mode")
@@ -122,23 +122,23 @@ func TestSearchUIRealSSHFailureCancelContextAndSnapshotRetry(t *testing.T) {
 	cancel("grep-slow", "history", func() cmdexec.Result {
 		return a.ExecuteUICommand(a.pageExportRequest("page.refresh", cmdexec.Args{}))
 	}, &p.primaryJob)
-	if p.searchViewport() != wanted || len(p.matches) != 360 {
+	if p.searchViewport() != wanted || len(p.search.Matches()) != 360 {
 		t.Fatal("cancel lost rows/pose")
 	}
 	f.remote(t, "printf context-fail > "+owned+"/mode")
-	target := p.matches[180]
+	target := p.search.Matches()[180]
 	contextFailure := run("search.select", cmdexec.Args{Path: target.Path, Line: strconv.Itoa(target.Line), Reveal: cmdexec.Bool(false)})
-	if contextFailure.Status != "failed" || len(presentationFacts(contextFailure, "search.selection.applied")) != 1 || len(presentationFacts(contextFailure, "page.body.failed")) != 1 || p.matchRow != 180 || p.searchReading.lines != nil {
+	if contextFailure.Status != "failed" || len(presentationFacts(contextFailure, "search.selection.applied")) != 1 || len(presentationFacts(contextFailure, "page.body.failed")) != 1 || p.search.Row() != 180 || p.search.Ready() {
 		t.Fatal("context failure lost actual selection prefix", contextFailure.Status, contextFailure.Error)
 	}
 	f.remote(t, "printf normal > "+owned+"/mode")
-	selected := run("search.select", cmdexec.Args{Path: p.matches[0].Path, Line: strconv.Itoa(p.matches[0].Line), Reveal: cmdexec.Bool(false)})
+	selected := run("search.select", cmdexec.Args{Path: p.search.Matches()[0].Path, Line: strconv.Itoa(p.search.Matches()[0].Line), Reveal: cmdexec.Bool(false)})
 	if selected.Status != "completed" {
 		t.Fatal(selected.Status, selected.Error)
 	}
 	cancel("context-slow", "search-context", func() cmdexec.Result {
 		return a.ExecuteUICommand(a.pageExportRequest("search.select", cmdexec.Args{Path: target.Path, Line: strconv.Itoa(target.Line), Reveal: cmdexec.Bool(false)}))
-	}, &p.searchReading.job)
+	}, &p.searchJob)
 	// A real Grep failure during independent reconstruction retains the saved
 	// applied query, then a user refresh retries it along that one formal root.
 	saved := capturePage(p)
@@ -159,8 +159,8 @@ func TestSearchUIRealSSHFailureCancelContextAndSnapshotRetry(t *testing.T) {
 	}
 	f.remote(t, "printf normal > "+owned+"/mode")
 	restored := run("page.refresh", cmdexec.Args{Repository: p.repo.Identity(), Page: dest.id})
-	if restored.Status != "completed" || len(dest.matches) != 360 || dest.searchReading.text != "needle" || dest.draft.Text() != "unsubmitted [ draft" || dest.searchViewport() != wanted || dest.listTarget() != nil || len(a.commands.order) != roots+1 || dest.searchDelivery.Version != 0 {
-		t.Fatalf("snapshot retry status=%s error=%v hits=%d applied=%q draft=%q pose=%v wanted=%v pending=%v roots=%d wantedroots=%d delivery=%v app=%s", restored.Status, restored.Error, len(dest.matches), dest.searchReading.text, dest.draft.Text(), dest.searchViewport(), wanted, dest.listTarget() != nil, len(a.commands.order), roots+1, dest.searchDelivery, a.error)
+	if restored.Status != "completed" || len(dest.search.Matches()) != 360 || dest.search.Query().Text != "needle" || dest.draft.Text() != "unsubmitted [ draft" || dest.searchViewport() != wanted || dest.searchWaiting() || len(a.commands.order) != roots+1 || dest.search.Delivery().Version != 0 {
+		t.Fatalf("snapshot retry status=%s error=%v hits=%d applied=%q draft=%q pose=%v wanted=%v pending=%v roots=%d wantedroots=%d delivery=%v app=%s", restored.Status, restored.Error, len(dest.search.Matches()), dest.search.Query().Text, dest.draft.Text(), dest.searchViewport(), wanted, dest.searchWaiting(), len(a.commands.order), roots+1, dest.search.Delivery(), a.error)
 	}
 	// Reconfiguration is a source-scoped root, not a page-scoped one. Its
 	// required Grep and Blob still identify the actual restored Search page.
@@ -181,7 +181,7 @@ func TestSearchUIRealSSHFailureCancelContextAndSnapshotRetry(t *testing.T) {
 	f.remote(t, "cp "+owned+"/git "+owned+"/git-next\nchmod 700 "+owned+"/git-next")
 	roots = len(a.commands.order)
 	reloaded := run("catalog.edit", cmdexec.Args{Repository: ref.SourceID, Git: dir + "/git-next"})
-	if reloaded.Status != "completed" || s.current() != p || len(p.matches) != 360 || p.searchReading.lines == nil || p.searchViewport() != wanted || len(a.commands.order) != roots+1 {
+	if reloaded.Status != "completed" || s.current() != p || len(p.search.Matches()) != 360 || !p.search.Ready() || p.searchViewport() != wanted || len(a.commands.order) != roots+1 {
 		t.Fatal("source-scoped SSH reload lost concrete Search body", reloaded.Status, reloaded.Error, a.error)
 	}
 	contextFact := false

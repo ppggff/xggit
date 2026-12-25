@@ -62,7 +62,7 @@ func (a *App) historyFrameTokenForMenu(s *session, p *page, menuToken string) st
 	if p.historyFind.Enabled && !p.hasComparisonTable() {
 		locate = p.historyLocate()
 	}
-	return cmdkernel.Key([]any{a.historyScene(s, p), menuToken, historyProjectionToken(p), historySelectionToken(p), captureInputs(p), p.failedQuery, p.primaryJob.Seq, p.historyFilter().editable, p.draft.Term(), p.termSelection.token(), locate.status, locate.failure, p.historyFindRevision, locate.generation, p.primaryJob.Busy, p.primaryJob.Err, a.exports.Slot().Seq, a.exports.Slot().Busy, a.prefs.HashLength, a.prefs.GraphLaneSpacing, a.prefs.Searches[recordKey(p.repo)], p.searchRecords, p.onlyFile, p.follow, p.historyReadingVersion, p.historyGraphReadingVersion, p.historyConditionReadingVersion, a.tabLayouts[p.kind].revision, p.Comparison, p.comparisonOnly, p.comparisonHistoryObservation()})
+	return cmdkernel.Key([]any{a.historyScene(s, p), menuToken, historyProjectionToken(p), historySelectionToken(p), captureInputs(p), p.failedQuery, p.primaryJob.Seq, p.historyFilter().editable, p.draft.Term(), p.termSelection.token(), locate.status, locate.failure, p.historyFindRevision, locate.generation, p.primaryJob.Busy, p.primaryJob.Err, a.exports.Slot().Seq, a.exports.Slot().Busy, a.prefs.HashLength, a.prefs.GraphLaneSpacing, a.prefs.Searches[recordKey(p.repo)], p.searchPanel, p.onlyFile, p.follow, p.historyReadingVersion, p.historyGraphReadingVersion, p.historyConditionReadingVersion, a.tabLayouts[p.kind].revision, p.Comparison, p.comparisonOnly, p.comparisonHistoryObservation()})
 }
 func historyMenuValues(items []navigationview.MenuItem) []historyview.MenuItem {
 	out := make([]historyview.MenuItem, len(items))
@@ -178,7 +178,7 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 		key := pageFocusKey(p, name)
 		return historyview.Field{Key: key, Lifetime: a.textLifetime(key), Value: value, Label: f.tr(label), Placeholder: f.tr(placeholder)}
 	}
-	v := historyview.Values{NoRowHover: a.prefs.NoListHover("history"), NoRecordHover: a.prefs.NoListHover("search-records"), ColumnsToken: a.historyColumnsState(p).Token, Scene: f.scene, Token: f.token, TargetKey: f.scene, Projection: projection, SelectionToken: selection, Kind: searchterm.KindID(p.draft.Kind()), Regexp: p.draft.Regexp(), OnlyFile: p.onlyFile, Follow: p.follow, FileHistory: p.kind == pagekind.File, FiltersOpen: p.filtersOpen, ConditionsHidden: p.conditionsHidden, RecordsOpen: p.searchRecords.open, Shallow: p.repo.Shallow, ShowRegexp: p.draft.Kind() != "提交 ID / 引用", Count: historyCount(p, c.Locale()), CountTooltip: historyCountDetail(p, c.Locale()), Scope: historySearchScope(s, p, c.Locale()), Lanes: p.graph.Lanes, GraphLaneSpacing: historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing), HashWidth: float32(min(180, max(80, preferences.HashLength(a.prefs.HashLength)*7))), FocusField: p.conditionFocus, FocusSerial: p.historyFocusSerial, HoverAllowed: viewui.HoverAllowed(c)}
+	v := historyview.Values{NoRowHover: a.prefs.NoListHover("history"), NoRecordHover: a.prefs.NoListHover("search-records"), ColumnsToken: a.historyColumnsState(p).Token, Scene: f.scene, Token: f.token, TargetKey: f.scene, Projection: projection, SelectionToken: selection, Kind: searchterm.KindID(p.draft.Kind()), Regexp: p.draft.Regexp(), OnlyFile: p.onlyFile, Follow: p.follow, FileHistory: p.kind == pagekind.File, FiltersOpen: p.filtersOpen, ConditionsHidden: p.conditionsHidden, RecordsOpen: p.searchPanel.Open(), Shallow: p.repo.Shallow, ShowRegexp: p.draft.Kind() != "提交 ID / 引用", Count: historyCount(p, c.Locale()), CountTooltip: historyCountDetail(p, c.Locale()), Scope: historySearchScope(s, p, c.Locale()), Lanes: p.graph.Lanes, GraphLaneSpacing: historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing), HashWidth: float32(min(180, max(80, preferences.HashLength(a.prefs.HashLength)*7))), FocusField: p.conditionFocus, FocusSerial: p.historyFocusSerial, HoverAllowed: viewui.HoverAllowed(c)}
 	if v.FocusField == "text" {
 		v.FocusField = "query"
 	}
@@ -203,7 +203,7 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 	v.Path = field("path", p.draft.Filter().Path, "文件路径", "文件路径（可留空）")
 	v.Since = field("since", p.draft.Filter().Since, "起始日期", "起始日期")
 	v.Until = field("until", p.draft.Filter().Until, "结束日期", "结束日期")
-	v.RecordFilter = field("search-records", p.searchRecords.filter, "筛选搜索记录", "筛选搜索记录…")
+	v.RecordFilter = field("search-records", p.searchPanel.Filter(), "筛选搜索记录", "筛选搜索记录…")
 	for _, kind := range []string{"提交", "提交信息", "作者", "提交者", "提交 ID", "分支或标签", "文件路径", "日期范围", "代码变更", "提交 ID / 引用", "版本代码"} {
 		if v.LocateMode && (kind == "提交 ID / 引用" || kind == "版本代码") {
 			continue
@@ -226,7 +226,7 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 	}
 	v.ClearQuery = f.control(f.tr("清除历史搜索"), "close", clearID, cmdexec.Args{Query: cmdexec.Text("")}, false, false)
 	v.RegexpControl = f.control(f.tr("正则表达式"), "regex", "search.input", cmdexec.Args{Regexp: cmdexec.Bool(!p.draft.Regexp())}, false, p.draft.Regexp())
-	v.Records = f.control(f.tr("搜索记录与收藏"), "clock", "layout.panel", cmdexec.Args{Panel: "search-records", Visible: cmdexec.Bool(!p.searchRecords.open)}, false, false)
+	v.Records = f.control(f.tr("搜索记录与收藏"), "clock", "layout.panel", cmdexec.Args{Panel: "search-records", Visible: cmdexec.Bool(!p.searchPanel.Open())}, false, false)
 	v.AddFilter = f.control(f.tr("添加筛选"), "", "history.filter.add", cmdexec.Args{Path: p.draft.Filter().Path, Since: p.draft.Filter().Since, Until: p.draft.Filter().Until}, p.draft.Filter() == (gitread.HistoryFilter{}), false)
 	v.CloseFilters = f.control(f.tr("关闭筛选条"), "close", "layout.panel", cmdexec.Args{Panel: "filters", Visible: cmdexec.Bool(false)}, false, false)
 	v.OnlyFileControl = f.control(f.tr("详情仅看此文件"), "", "file.history.configure", cmdexec.Args{OnlyFile: cmdexec.Bool(!p.onlyFile)}, false, p.onlyFile)

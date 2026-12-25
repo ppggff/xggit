@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -10,6 +11,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/search"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 	"xggit/internal/searchview"
@@ -42,32 +44,32 @@ func TestResultSelectionCandidatesDoNotMutateModelAndUseCompactCommands(t *testi
 		var frame searchFrame
 		ui.NewTester(func(c *ui.Context) { frame = a.projectSearch(c, s, p) }, 900, 450)
 		_, client := a.bindSearchCommands(frame)
-		intent.Projection, intent.Base, intent.Source = frame.document, frame.model.Values().SelectionToken, "button"
+		intent.Projection, intent.Base, intent.Source = frame.drawn.Document, frame.model.Values().SelectionToken, "button"
 		got := client.Select(intent)
 		if !got.Accepted || got.Error != "" {
 			t.Fatal("finite native selection rejected", got)
 		}
 		wait(mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]))
 	}
-	row, selected := p.matchRow, selectedResultRows(p)
+	row, selected := p.search.Row(), p.search.Marked().Sorted()
 	intent := searchview.Selection{Mode: "ranges", Cursor: 3, Ranges: []searchview.Range{{First: 1, Last: 1, Operation: "remove"}, {First: 2, Last: 2, Operation: "add"}, {First: 4, Last: 4, Operation: "add"}}}
-	if p.matchRow != row || !reflect.DeepEqual(selected, selectedResultRows(p)) {
+	if p.search.Row() != row || !reflect.DeepEqual(selected, p.search.Marked().Sorted()) {
 		t.Fatal("candidate mutated canonical model")
 	}
 	selectIntent(intent)
-	if p.matchRow != 2 || !reflect.DeepEqual(selectedResultRows(p), []int{1, 3}) {
-		t.Fatal("cursor and set conflated", p.matchRow, selectedResultRows(p))
+	if p.search.Row() != 2 || !reflect.DeepEqual(p.search.Marked().Sorted(), []int{1, 3}) {
+		t.Fatal("cursor and set conflated", p.search.Row(), p.search.Marked().Sorted())
 	}
 	state := a.UIState().Repositories[0].Pages[s.pages.Index()].ResultNavigation
 	if state.SelectedCount != 2 || state.Index != 3 || state.ProjectionToken == "" || state.SelectionToken == "" || state.SelectionKey == "" {
 		t.Fatal(state)
 	}
 	selectIntent(searchview.Selection{Mode: "ranges", Cursor: 2, Ranges: []searchview.Range{{First: 1, Last: 1, Operation: "remove"}}})
-	if p.matchRow != 1 || p.matchSelected.Len() != 2 {
+	if p.search.Row() != 1 || p.search.Marked().Len() != 2 {
 		t.Fatal("cursor-only gesture replaced selection")
 	}
 	selectIntent(searchview.Selection{Mode: "clear", Cursor: 4})
-	if p.matchSelected.Len() != 0 || p.matchRow != 3 {
+	if p.search.Marked().Len() != 0 || p.search.Row() != 3 {
 		t.Fatal("empty selection lost cursor")
 	}
 }
@@ -75,17 +77,15 @@ func TestResultSelectionLargeAllRangesTokensAndDetachedFacts(t *testing.T) {
 	a, _, p, _ := keyboardFixture(t)
 	p.kind = "search"
 	p.sourceRev = strings.Repeat("a", 64)
-	p.matches = make([]gitread.Match, 100000)
-	for i := range p.matches {
-		p.matches[i] = gitread.Match{Path: "file.txt", Line: i + 1}
+	hits := make([]gitread.Match, 100000)
+	for i := range hits {
+		hits[i] = gitread.Match{Path: "file.txt", Line: i + 1}
 	}
-	p.matchRow = 0
-	p.searchReading.row = 0
-	p.searchReading.path = "file.txt"
-	p.searchReading.lines = []string{"cached"}
+	showMatches(p, search.Query{Text: "x"}, hits...)
+	showNearby(p, "cached")
 	args := cmdexec.Args{Mode: "all", ProjectionToken: resultProjectionToken(p), SelectionToken: resultSelectionToken(p)}
 	r := a.ExecuteUICommand(a.pageCommandRequest("search.select", string(cmdexec.EncodeArgs(args))))
-	if r.Status != "completed" || p.matchSelected.Len() != len(p.matches) || len(cmdexec.EncodeArgs(args)) > 1024 {
+	if r.Status != "completed" || p.search.Marked().Len() != len(p.search.Matches()) || len(cmdexec.EncodeArgs(args)) > 1024 {
 		t.Fatal("large all", r.Status, r.Error)
 	}
 	facts := resultFacts(r, "search.selection.applied")
@@ -104,7 +104,7 @@ func TestResultSelectionLargeAllRangesTokensAndDetachedFacts(t *testing.T) {
 	stale := args
 	stale.Mode = "clear"
 	r = a.ExecuteUICommand(a.pageCommandRequest("search.select", string(cmdexec.EncodeArgs(stale))))
-	if r.Status != "rejected" || p.matchSelected.Len() != 100000 {
+	if r.Status != "rejected" || p.search.Marked().Len() != 100000 {
 		t.Fatal("stale selection accepted")
 	}
 	for _, raw := range []string{`{"mode":"all"}`, `{"mode":"range","first":"0","last":"2"}`, `{"mode":"clear","path":"x"}`} {
@@ -115,11 +115,11 @@ func TestResultSelectionLargeAllRangesTokensAndDetachedFacts(t *testing.T) {
 	}
 	args = cmdexec.Args{Mode: "ranges", ProjectionToken: resultProjectionToken(p), Ranges: []cmdexec.SelectionRange{{First: "2", Last: "99999", Operation: "remove"}}}
 	r = a.ExecuteUICommand(a.pageCommandRequest("search.select", string(cmdexec.EncodeArgs(args))))
-	if r.Status != "completed" || !reflect.DeepEqual(selectedResultRows(p), []int{0, 99999}) {
+	if r.Status != "completed" || !reflect.DeepEqual(p.search.Marked().Sorted(), []int{0, 99999}) {
 		t.Fatal("range removal", r.Error)
 	}
 	old := resultProjectionToken(p)
-	p.matches = append([]gitread.Match(nil), p.matches...)
+	showMatches(p, p.search.Query(), slices.Clone(p.search.Matches())...)
 	args.ProjectionToken = old
 	r = a.ExecuteUICommand(a.pageCommandRequest("search.select", string(cmdexec.EncodeArgs(args))))
 	if r.Status != "rejected" {
@@ -141,15 +141,15 @@ func TestResultSelectionTableKeyboardAndNativeEditAll(t *testing.T) {
 	settleKeyboard(tt)
 	tt.Command("selectAll")
 	settleKeyboard(tt)
-	if p.matchSelected.Len() != len(p.matches) {
-		t.Fatal("native Edit All bypassed", p.matchSelected.Len(), len(p.matches))
+	if p.search.Marked().Len() != len(p.search.Matches()) {
+		t.Fatal("native Edit All bypassed", p.search.Marked().Len(), len(p.search.Matches()))
 	}
 	tt.Key(0, ui.KeyDown)
 	settleKeyboard(tt)
-	if p.matchSelected.Len() != 1 {
+	if p.search.Marked().Len() != 1 {
 		t.Fatal("keyboard selection")
 	}
-	p.searchReading.job.Stop()
+	p.searchJob.Stop()
 }
 func TestResultSelectionContextFailureCancellationStaleAndBackground(t *testing.T) {
 	for _, change := range []string{"cancel", "selection", "projection", "source", "epoch", "closed", "background", "failure"} {
@@ -171,9 +171,9 @@ func TestResultSelectionContextFailureCancellationStaleAndBackground(t *testing.
 					t.Fatal(rr.Error)
 				}
 			case "selection":
-				p.matchRow = 0
+				selectRows(p, 0, 0)
 			case "projection":
-				p.matches = append([]gitread.Match(nil), p.matches...)
+				p.search = p.search.WithResults(p.search.Again(), foundMatches(p.search.Query(), slices.Clone(p.search.Matches())...))
 			case "source":
 				p.sourceRev = strings.Repeat("b", 40)
 			case "epoch":
@@ -199,7 +199,7 @@ func TestResultSelectionContextFailureCancellationStaleAndBackground(t *testing.
 					t.Fatal("background publication", done.Status)
 				}
 			} else if change == "failure" {
-				if done.Status != "failed" || p.searchReading.job.Err == "" || ready != 0 {
+				if done.Status != "failed" || p.searchJob.Err == "" || ready != 0 {
 					t.Fatal("failed context", done.Status)
 				}
 			} else if done.Status != "canceled" || ready != 0 {
@@ -277,14 +277,14 @@ func TestResultSelectionRestorationAndExplicitOwner(t *testing.T) {
 			rq := fileSelectionQueue(b)
 			dest.awaitRestore(&saved)
 			b.readRestoredPage(owner, dest)
-			for dest.primaryJob.Busy || dest.detailJob.Busy || dest.fileJob.Busy || dest.searchReading.job.Busy {
+			for dest.primaryJob.Busy || dest.detailJob.Busy || dest.fileJob.Busy || dest.searchJob.Busy {
 				fileSelectionApply(t, rq)
 			}
 			if len(b.commands.executions) != 0 || dest.draft.Text() != p.draft.Text() {
 				t.Fatal("restore replayed/lost draft")
 			}
 			if kind == "search" {
-				if !reflect.DeepEqual(selectedMatches(p), selectedMatches(dest)) || p.matches[p.matchRow].Path != dest.matches[dest.matchRow].Path || p.matches[p.matchRow].Line != dest.matches[dest.matchRow].Line {
+				if !reflect.DeepEqual(p.search.MarkedMatches(), dest.search.MarkedMatches()) || p.search.Matches()[p.search.Row()].Path != dest.search.Matches()[dest.search.Row()].Path || p.search.Matches()[p.search.Row()].Line != dest.search.Matches()[dest.search.Row()].Line {
 					t.Fatal("selection identity restoration")
 				}
 			} else if dest.blame.SelectedLine() != 3 {
@@ -326,7 +326,7 @@ func TestResultSelectionFormDoesNotSendHiddenArguments(t *testing.T) {
 	if args.Path != "" || args.Line != "" || len(args.Ranges) != 0 || args.First != "" {
 		t.Fatal(args)
 	}
-	if !resultSelectionFormField("replace", "line") || resultSelectionFormField("all", "line") {
+	if !search.AsksToSelect("line", "replace") || search.AsksToSelect("line", "all") {
 		t.Fatal("form visibility")
 	}
 }
@@ -341,15 +341,15 @@ func TestResultSelectionSetChangeKeepsPendingCursorContext(t *testing.T) {
 				t.Fatal(first.Status, first.Error)
 			}
 			second := a.ExecuteUICommand(a.pageCommandRequest("search.select", string(cmdexec.EncodeArgs(cmdexec.Args{Mode: mode, ProjectionToken: resultProjectionToken(p)}))))
-			if second.Status != "completed" || p.searchReading.lines != nil {
+			if second.Status != "completed" || p.search.Ready() {
 				t.Fatal("fixture", second.Status)
 			}
 			fileSelectionApply(t, q)
 			done, _ := a.UICommandResult(first.RequestID)
-			if done.Status != "completed" || p.searchReading.lines == nil || p.searchReading.path != "other.txt" {
+			if path, _ := p.search.File(); done.Status != "completed" || !p.search.Ready() || path != "other.txt" {
 				t.Fatal("set change stranded cursor context", done.Status)
 			}
-			if mode == "all" && p.matchSelected.Len() != len(p.matches) || mode == "clear" && p.matchSelected.Len() != 0 {
+			if mode == "all" && p.search.Marked().Len() != len(p.search.Matches()) || mode == "clear" && p.search.Marked().Len() != 0 {
 				t.Fatal("body reverted selected set")
 			}
 		})
@@ -358,10 +358,12 @@ func TestResultSelectionSetChangeKeepsPendingCursorContext(t *testing.T) {
 
 func TestResultSelectionDigestUsesResultIdentity(t *testing.T) {
 	p := newPage(&gitread.Repo{}, "search", "search")
-	p.matches = []gitread.Match{{Path: "a", Line: 1}, {Path: "b", Line: 2}}
-	a := resultSelectionValue(p, 0, []int{0, 1}).SelectionKey
-	p.matches = []gitread.Match{{Path: "c", Line: 1}, {Path: "d", Line: 2}}
-	b := resultSelectionValue(p, 0, []int{0, 1}).SelectionKey
+	digest := func(first, second string) string {
+		showMatches(p, search.Query{}, gitread.Match{Path: first, Line: 1}, gitread.Match{Path: second, Line: 2})
+		selectRows(p, 0, 0, 1)
+		return resultProjection(p).value.SelectionKey
+	}
+	a, b := digest("a", "b"), digest("c", "d")
 	if a == b {
 		t.Fatal("different result identities share a selected-set digest")
 	}

@@ -213,7 +213,7 @@ func (s *session) stop() {
 		p.statsJob.Stop()
 		p.fileJob.Stop()
 		p.treeJob.Stop()
-		p.searchReading.job.Stop()
+		p.searchJob.Stop()
 		p.avatarJob.Stop()
 	}
 	for _, p := range s.pages.All() {

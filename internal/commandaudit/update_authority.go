@@ -18,6 +18,7 @@ const (
 	keyboardFeature        = "xggit/internal/feature/keyboard"
 	operationsFeature      = "xggit/internal/feature/operations"
 	blameFeature           = "xggit/internal/feature/blame"
+	searchFeature          = "xggit/internal/feature/search"
 	activityFeature        = "xggit/internal/feature/activity"
 	exportFeature          = "xggit/internal/feature/export"
 	versionsFeature        = "xggit/internal/feature/versions"

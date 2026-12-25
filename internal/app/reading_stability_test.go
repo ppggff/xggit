@@ -6,8 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // Pause real Git completions before publication so each observable state can
@@ -136,7 +137,7 @@ func TestSearchContextKeepsDisplayedTitleAndTextWhileReading(t *testing.T) {
 	current, found := view.Find("alpha.txt:2")
 	state := resultNavigationState(p)
 	if !found || current != before || !view.HasText("alpha context only") || view.HasText("beta.txt:2") ||
-		state.Path != "beta.txt" || state.DisplayedContextPath != "alpha.txt" || searchContextReady(p) {
+		state.Path != "beta.txt" || state.DisplayedContextPath != "alpha.txt" || p.search.Ready() {
 		t.Fatal("context displayed the requested title before its text", state)
 	}
 	for result.Status == "accepted" {
@@ -145,7 +146,7 @@ func TestSearchContextKeepsDisplayedTitleAndTextWhileReading(t *testing.T) {
 	}
 	view.Frame()
 	if result.Status != "completed" || !view.HasText("beta.txt:2") || !view.HasText("beta context only") ||
-		view.HasText("alpha.txt:2") || !searchContextReady(p) || resultNavigationState(p).DisplayedContextPath != "beta.txt" {
+		view.HasText("alpha.txt:2") || !p.search.Ready() || resultNavigationState(p).DisplayedContextPath != "beta.txt" {
 		t.Fatal("context title and text did not publish together", result.Status)
 	}
 	replay := a.ExecuteUICommand(a.pageExportRequest("history.search", cmdexec.Args{Page: p.id, Kind: "code", Query: cmdexec.Text("needle")}))
@@ -160,7 +161,7 @@ func TestSearchContextKeepsDisplayedTitleAndTextWhileReading(t *testing.T) {
 		step()
 		replay = mustUICommandResult(t, a, replay.RequestID)
 	}
-	if replay.Status != "completed" || resultNavigationState(p).Path != "beta.txt" || !searchContextReady(p) {
+	if replay.Status != "completed" || resultNavigationState(p).Path != "beta.txt" || !p.search.Ready() {
 		t.Fatal("same-query reread lost the selected result", replay.Status)
 	}
 	changed := a.ExecuteUICommand(a.pageExportRequest("history.search", cmdexec.Args{Page: p.id, Kind: "code", Query: cmdexec.Text("alpha context only")}))

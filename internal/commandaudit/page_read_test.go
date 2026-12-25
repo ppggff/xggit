@@ -15,7 +15,7 @@ func TestPageReadsShareOneStartCheckAndPublication(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const tag, blame, context, body, shared = "internal/app/tag_read_result.go", "internal/app/blame_read_result.go", "internal/app/search_context_result.go", "internal/app/filebody_result.go", pageReadFile
+	const tag, blame, results, context, body, shared = "internal/app/tag_read_result.go", "internal/app/blame_read_result.go", "internal/app/search_read_result.go", "internal/app/search_context_result.go", "internal/app/filebody_result.go", pageReadFile
 	for _, tc := range []struct{ file, old, new, want string }{
 		{shared, "", "", ""},
 		{shared, "a.taskBinding == r.resources.binding", "true", "guard missing current: a.taskBinding == r.resources.binding"},
@@ -44,8 +44,13 @@ func TestPageReadsShareOneStartCheckAndPublication(t *testing.T) {
 		{blame, "	if !plan.start(a,", "	if plan.start(a,", "source or lifecycle guard missing beginBlameRead"},
 		{blame, "p, restoring := plan.page, plan.next.Unverified", "p, restoring := plan.page, false", "publication acts before its admission"},
 		{context, "", "", ""},
-		{context, "|| p.matchRow != plan.row ", "", "guard missing searchContextReadCurrent: p.matchRow == plan.row"},
-		{context, "	if plan.hit.Line > 0 && !plan.cached {\n		a.beginSearchContextRead(plan, nil)", "	installSearchContextResult(plan, searchContextResult{})\n	if plan.hit.Line > 0 && !plan.cached {\n		a.beginSearchContextRead(plan, nil)", "installs outside its publication"},
+		{context, " && p.search.Asks(plan.wanted)", "", "guard missing nearbyCurrent: p.search.Asks(plan.wanted)"},
+		{context, "	if !wanted.Known() {\n", "	p.search = p.search.WithNearby(wanted, nil)\n	if !wanted.Known() {\n", "installs outside its publication in readNearby"},
+		{results, "", "", ""},
+		{results, "p.search.Owns(plan.generation) && ", "", "guard missing searchReadCurrent: p.search.Owns(plan.generation)"},
+		{results, "(plan.execution != nil || plan.next.Saved) && ", "", "guard missing searchReadCurrent: (plan.execution != nil || plan.next.Saved)"},
+		{results, "		plan.discard()\n", "		plan.discard()\n		p := plan.page\n		p.search = search.New()\n", "publication acts before its admission in publishSearchResult"},
+		{results, "	if record {\n		v := makeSearchRecord", "	p.showResults(next, search.Results{})\n	if record {\n		v := makeSearchRecord", "installs outside its publication in searchText"},
 		{body, "", "", ""},
 		{body, "&& !fileBodyResultMatches(plan, result)", "&& false", "source or result guard missing"},
 		{"internal/app/other.go", "", "package app\nfunc helper(){a.newPageRead(s, p, slot, nil)}", "is prepared outside a listed read"},

@@ -28,7 +28,7 @@ func TestPageTopCommandPreservesSelectedTargetsAndStoresReadingPosition(t *testi
 			q := newPage(p.repo, kind+"-top", pagekind.Kind(kind))
 			s.pages.Append(q)
 			q.currentPath = "other.txt"
-			q.restoreSearchPosition(beyond)
+			q.search = q.search.MovedTo(beyond)
 			q.blame = q.blame.MovedTo(beyond)
 			q.restoreFilesPosition(beyond, "other.txt")
 			q.tag = q.tag.WithReading(pageview.Reading{X: 8, Y: 90})

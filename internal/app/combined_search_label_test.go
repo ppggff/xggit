@@ -52,7 +52,7 @@ func TestCombinedConditionsAreShownAsText(t *testing.T) {
 		t.Error("recent page cut short", got)
 	}
 
-	p.searchRecords.open = true
+	p.searchPanel = p.searchPanel.Showing(true)
 	for name, view := range map[string]func(*ui.Context){
 		"code search": func(c *ui.Context) { a.matchesView(c, a.current(), p) },
 		"history":     func(c *ui.Context) { a.historyView(c, a.current(), historyPageWithRecords(a)) },
@@ -70,7 +70,7 @@ func TestCombinedConditionsAreShownAsText(t *testing.T) {
 func historyPageWithRecords(a *App) *page {
 	for _, p := range a.current().pages.All() {
 		if p.kind == "history" {
-			p.searchRecords.open = true
+			p.searchPanel = p.searchPanel.Showing(true)
 			return p
 		}
 	}

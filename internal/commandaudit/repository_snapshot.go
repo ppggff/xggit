@@ -81,10 +81,13 @@ func repositorySnapshotSource(r *Report, rel string, file *ast.File) {
 				r.Violations = append(r.Violations, "read publication loses original execution: "+key)
 			}
 		}
+		if fn.Name.Name == "readsPages" && nodePublicationText(fn.Body) != "{\n\treturn lifecycleOf(e) != nil || undoOf(e) != nil || selectsMatches(e)\n}" {
+			r.Violations = append(r.Violations, "read command lacks mandatory original contract: "+key)
+		}
 		if fn.Name.Name == "publishReadModel" || fn.Name.Name == "openConfigured" || fn.Name.Name == "choose" {
 			condition := "e == nil || e.Kernel == nil || lifecycleOf(e) == nil || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask)"
 			if fn.Name.Name == "publishReadModel" {
-				condition = "e == nil || e.Kernel == nil || lifecycleOf(e) == nil && undoOf(e) == nil || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask)"
+				condition = "e == nil || e.Kernel == nil || !readsPages(e) || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask)"
 			}
 			valid := fn.Body != nil && len(fn.Body.List) > 0
 			var guard *ast.IfStmt

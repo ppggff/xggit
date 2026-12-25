@@ -9,6 +9,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature/keyboard"
+	"xggit/internal/feature/search"
 	"xggit/internal/feature/versions"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
@@ -63,18 +64,21 @@ func TestKeyboardPlaceDescribesWhatIsInFront(t *testing.T) {
 		a.versions.State = versions.State{}
 		showHistory(a, false)
 	}
-	reading := searchReading{lines: []string{"hit"}}
+	read := func() {
+		showMatches(p, search.Query{Text: "hit"}, gitread.Match{Path: "a", Line: 1, Text: "hit"})
+		showNearby(p, "hit")
+	}
 	for name, tc := range map[string]struct {
 		change func()
 		place  func(*keyboard.Place)
 	}{
 		"results":            {func() {}, func(*keyboard.Place) {}},
-		"context":            {func() { p.searchReading = reading }, func(v *keyboard.Place) { v.Context = true }},
-		"context being read": {func() { p.searchReading = reading; p.searchReading.job.Busy = true }, func(*keyboard.Place) {}},
-		"unreadable context": {func() { p.searchReading = reading; p.searchReading.job.Err = "x" }, func(*keyboard.Place) {}},
-		"chosen results":     {func() { p.searchSubset = []searchread.Target{{}} }, func(v *keyboard.Place) { v.Subset = true }},
+		"context":            {read, func(v *keyboard.Place) { v.Context = true }},
+		"context being read": {func() { read(); p.searchJob.Busy = true }, func(*keyboard.Place) {}},
+		"unreadable context": {func() { read(); p.searchJob.Err = "x" }, func(*keyboard.Place) {}},
+		"chosen results":     {func() { p.search = p.search.Within([]searchread.Target{{}}) }, func(v *keyboard.Place) { v.Subset = true }},
 	} {
-		p.kind, p.searchReading, p.searchSubset = pagekind.Search, searchReading{}, nil
+		p.kind, p.search, p.searchJob = pagekind.Search, search.New(), cmdexec.Slot{}
 		tc.change()
 		expected := keyboard.Place{}
 		tc.place(&expected)
@@ -178,16 +182,17 @@ func TestStepsFollowTheListInFront(t *testing.T) {
 	}
 	p.historyFind.Enabled = false
 	p.kind = pagekind.Search
-	p.matches = []gitread.Match{{}}
+	query := search.Query{Text: "x"}
+	showMatches(p, query, gitread.Match{})
 	rows = w.Rows()
 	for name, change := range map[string]func(){
 		"read again": func() { p.primaryJob.Seq++ },
 		"instance":   func() { p.commandInstance++ },
 		"revision":   func() { p.sourceRev += "x" },
-		"rows":       func() { p.matches = append([]gitread.Match{{}}, p.matches...) },
-		"other rows": func() { p.matches = slices.Clone(p.matches) },
-		"text":       func() { p.searchReading.text += "x" },
-		"regexp":     func() { p.searchReading.regexp = !p.searchReading.regexp },
+		"rows":       func() { showMatches(p, query, append([]gitread.Match{{}}, p.search.Matches()...)...) },
+		"other rows": func() { showMatches(p, query, slices.Clone(p.search.Matches())...) },
+		"text":       func() { query.Text += "x"; showMatches(p, query, p.search.Matches()...) },
+		"regexp":     func() { query.Regexp = true; showMatches(p, query, p.search.Matches()...) },
 	} {
 		change()
 		if next := w.Rows(); next == rows || next == "" {

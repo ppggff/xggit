@@ -273,14 +273,9 @@ func (a *App) restoreArtifactPage(plan *pageRestoreRead) {
 	}
 }
 func (a *App) restoreSearchPage(plan *pageRestoreRead) {
-	p := plan.page
-	if !restoreCodeSearch(*plan.snapshot) {
-		p.matches = nil
-		p.matchRow = -1
-		p.matchSelected.Clear()
-		return
+	if restoreCodeSearch(*plan.snapshot) {
+		a.readRestoredSearch(plan)
 	}
-	a.readRestoredSearch(plan)
 }
 func (a *App) restoreDetailPage(plan *pageRestoreRead) {
 	p, v := plan.page, plan.snapshot

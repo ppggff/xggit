@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"xggit/internal/feature/search"
 	"xggit/internal/filebodyview"
 	"xggit/internal/filecontent"
 	"xggit/internal/historyread"
@@ -37,11 +38,12 @@ func stateScaleFixture(kind string, n int) *App {
 		}
 	case "search":
 		p.kind = "search"
-		p.matches = make([]gitread.Match, n)
-		for i := range p.matches {
-			p.matches[i] = gitread.Match{Path: fmt.Sprintf("src/file%d.go", i), Line: i + 1, Text: strings.Repeat("match body ", 20)}
+		hits := make([]gitread.Match, n)
+		for i := range hits {
+			hits[i] = gitread.Match{Path: fmt.Sprintf("src/file%d.go", i), Line: i + 1, Text: strings.Repeat("match body ", 20)}
 		}
-		p.matchRow = n / 2
+		showMatches(p, search.Query{Text: "match"}, hits...)
+		selectRows(p, n/2)
 	case "diff":
 		lines := make([]string, 0, n*42)
 		for range n {

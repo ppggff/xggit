@@ -12036,7 +12036,7 @@ receipt
 +    "run": "ID47",
 +    "id": T14,
 +    "kind": "load-search-result",
-+    "generation": 3,
++    "generation": 2,
 +    "status": "ok"
 +   }
 +  ]
@@ -12402,7 +12402,7 @@ state
 +    },
 +    "name": "file",
 +    "owner": "ID129",
-+    "generation": 1,
++    "generation": 0,
 +    "loading": false
 +   },
 +   {
@@ -12436,7 +12436,7 @@ state
 +    },
 +    "name": "search-context",
 +    "owner": "ID129",
-+    "generation": 3,
++    "generation": 2,
 +    "loading": false
 +   },
 +   {
@@ -13035,12 +13035,12 @@ receipt
 @ .tasks[0]
 -    "id": T14,
 -    "kind": "load-search-result",
--    "generation": 3,
+-    "generation": 2,
 -    "status": "ok"
 @ .tasks[0]
 +    "id": T15,
 +    "kind": "open-search-result",
-+    "generation": 2,
++    "generation": 1,
 +    "status": "running"
 state
 @ .operations
@@ -13065,14 +13065,14 @@ state
 +     "name": "file",
 +     "owner": "ID129",
 +     "title": "读取文件",
-+     "generation": 2,
++     "generation": 1,
 +     "context": "repo · 结果选集 · line",
 +     "cancel": {
 +      "version": 1,
 +      "id": "task.cancel",
 +      "arguments": {
 +       "job": "file",
-+       "generation": "2",
++       "generation": "1",
 +       "repository": "source-ID28",
 +       "page": "ID129"
 +      }
@@ -13085,13 +13085,13 @@ state
 +    "name": "file",
 +    "owner": "ID129",
 +    "title": "读取文件",
-+    "generation": 2,
++    "generation": 1,
 +    "cancel": {
 +     "version": 1,
 +     "id": "task.cancel",
 +     "arguments": {
 +      "job": "file",
-+      "generation": "2",
++      "generation": "1",
 +      "repository": "source-ID28",
 +      "page": "ID129"
 +     }
@@ -13123,7 +13123,7 @@ state
 +     "id": "task.cancel",
 +     "arguments": {
 +      "job": "file",
-+      "generation": "2",
++      "generation": "1",
 +      "repository": "source-ID28",
 +      "page": "ID129"
 +     }
@@ -13141,10 +13141,10 @@ state
 +     }
 +    },
 @ .jobs[59]
--    "generation": 1,
+-    "generation": 0,
 -    "loading": false
 @ .jobs[59]
-+    "generation": 2,
++    "generation": 1,
 +    "loading": true
 @ .commands[61]
 -    "disabledReason": "当前没有可取消的读取",
@@ -13284,14 +13284,14 @@ state
 -     "name": "file",
 -     "owner": "ID129",
 -     "title": "读取文件",
--     "generation": 2,
+-     "generation": 1,
 -     "context": "repo · 结果选集 · line",
 -     "cancel": {
 -      "version": 1,
 -      "id": "task.cancel",
 -      "arguments": {
 -       "job": "file",
--       "generation": "2",
+-       "generation": "1",
 -       "repository": "source-ID28",
 -       "page": "ID129"
 -      }
@@ -13304,13 +13304,13 @@ state
 -    "name": "file",
 -    "owner": "ID129",
 -    "title": "读取文件",
--    "generation": 2,
+-    "generation": 1,
 -    "cancel": {
 -     "version": 1,
 -     "id": "task.cancel",
 -     "arguments": {
 -      "job": "file",
--      "generation": "2",
+-      "generation": "1",
 -      "repository": "source-ID28",
 -      "page": "ID129"
 -     }
@@ -13770,7 +13770,7 @@ state
 -     "id": "task.cancel",
 -     "arguments": {
 -      "job": "file",
--      "generation": "2",
+-      "generation": "1",
 -      "repository": "source-ID28",
 -      "page": "ID129"
 -     }
@@ -14636,10 +14636,11 @@ receipt
 @ .tasks[0]
 -    "id": T15,
 -    "kind": "open-search-result",
+-    "generation": 1,
 @ .tasks[0]
 +    "id": T16,
 +    "kind": "restore-page",
-@ .tasks[0]
++    "generation": 2,
 +    "status": "ok"
 +   },
 +   {
@@ -14679,7 +14680,7 @@ receipt
 +    "run": "ID47",
 +    "id": T18,
 +    "kind": "load-search-result",
-+    "generation": 6,
++    "generation": 5,
 state
 -  "readers": [
 -   {
@@ -14784,8 +14785,8 @@ state
 -       "projectionToken": "result:12:1",
 -       "selectionToken": "result-selection:12:1:1",
 @ .repositories[0].pages[4].resultNavigation
-+       "projectionToken": "result:12:5",
-+       "selectionToken": "result-selection:12:5:1",
++       "projectionToken": "result:12:4",
++       "selectionToken": "result-selection:12:4:1",
 @ .repositories[0].pages[4]
 -      "active": false,
 @ .repositories[0].pages[4]
@@ -14830,9 +14831,9 @@ state
 @ .jobs[57]
 +    "generation": 1,
 @ .jobs[59]
--    "generation": 2,
+-    "generation": 1,
 @ .jobs[59]
-+    "generation": 4,
++    "generation": 3,
 @ .jobs[60]
 -    "generation": 0,
 @ .jobs[60]
@@ -14842,9 +14843,9 @@ state
 @ .jobs[61].executionBinding
 +     "generation": 14,
 @ .jobs[61]
--    "generation": 3,
+-    "generation": 2,
 @ .jobs[61]
-+    "generation": 6,
++    "generation": 5,
 @ .commands[65]
 -    "disabledReason": "当前页面不支持历史筛选",
 @ .commands[66]
@@ -15272,7 +15273,7 @@ receipt
 @ .tasks[2]
 -    "id": T18,
 -    "kind": "load-search-result",
--    "generation": 6,
+-    "generation": 5,
 -    "status": "ok"
 @ .tasks[0]
 +    "id": T19,
@@ -29023,8 +29024,8 @@ state
 -       "widths": []
 -      },
 -      "resultNavigation": {
--       "projectionToken": "result:12:5",
--       "selectionToken": "result-selection:12:5:1",
+-       "projectionToken": "result:12:4",
+-       "selectionToken": "result-selection:12:4:1",
 -       "selectionKey": "ID123",
 -       "selectedCount": 1,
 -       "kind": "code",
@@ -30834,7 +30835,7 @@ state
 -    },
 -    "name": "file",
 -    "owner": "ID129",
--    "generation": 4,
+-    "generation": 3,
 -    "loading": false
 -   },
 -   {
@@ -30868,7 +30869,7 @@ state
 -    },
 -    "name": "search-context",
 -    "owner": "ID129",
--    "generation": 6,
+-    "generation": 5,
 -    "loading": false
 -   },
 -   {

@@ -28,7 +28,8 @@ type Host interface {
 	Save([]Record) (install func(), err error)
 }
 
-// Feature is what searching has moved out of the application so far.
+// Feature registers the commands on the record of earlier searches. Those of a
+// page of results are in Pages.
 func Feature() feature.Feature[Host] {
 	return feature.Feature[Host]{
 		Name: "search",

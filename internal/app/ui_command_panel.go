@@ -236,9 +236,8 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 	if s := a.current(); s != nil && s.current() != nil {
 		page := s.current()
 		shown = page.blame
-		if strings.HasPrefix(id, "search.") && page.kind == pagekind.Search && page.matchRow >= 0 && page.matchRow < len(page.matches) {
-			p.values["path"] = page.matches[page.matchRow].Path
-			p.values["line"] = strconv.Itoa(page.matches[page.matchRow].Line)
+		if strings.HasPrefix(id, "search.") {
+			maps.Copy(p.values, page.search.FormValues())
 		}
 	}
 	if strings.HasPrefix(id, "blame.") {
@@ -285,7 +284,7 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 	if id == "detail.mode" {
 		p.values["mode"] = "tree"
 	}
-	if resultSelectionCommand(id) {
+	if id == "search.select" || id == "search.navigate" {
 		p.values["reveal"] = "true"
 	}
 	if id == "search.select" {
@@ -293,10 +292,6 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 		if a.current() != nil && a.current().current() != nil && a.current().current().kind == pagekind.Search {
 			page := a.current().current()
 			p.values["projectionToken"], p.values["selectionToken"] = resultProjectionToken(page), resultSelectionToken(page)
-			if page.matchRow >= 0 && page.matchRow < len(page.matches) {
-				hit := page.matches[page.matchRow]
-				p.values["path"], p.values["line"] = hit.Path, strconv.Itoa(hit.Line)
-			}
 		}
 	}
 	if id == "file.side" {
@@ -469,7 +464,7 @@ func (a *App) panelCommandArguments(spec UICommandSpec) json.RawMessage {
 		if spec.ID == "history.scope" && !referenceScopeFormField(a.commands.panel.values["mode"], param.Name) {
 			continue
 		}
-		if spec.ID == "search.select" && !resultSelectionFormField(a.commands.panel.values["mode"], param.Name) {
+		if spec.ID == "search.select" && !search.AsksToSelect(param.Name, a.commands.panel.values["mode"]) {
 			continue
 		}
 		if spec.ID == "history.select" && !historySelectionFormField(a.commands.panel.values["mode"], param.Name) {

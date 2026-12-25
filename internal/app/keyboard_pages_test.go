@@ -92,9 +92,9 @@ func TestFocusIdentityFollowsWhatTheRegionShows(t *testing.T) {
 	}{
 		{"content", func() { p.detailJob.Seq++ }},
 		{"content", func() { p.fileJob.Seq++ }},
-		{"search-context", func() { p.matchRow++ }},
+		{"search-context", func() { selectRows(p, 1) }},
 		{"search-context", func() { p.currentPath += "x" }},
-		{"search-context", func() { p.searchReading.job.Seq++ }},
+		{"search-context", func() { p.searchJob.Seq++ }},
 	} {
 		before := a.workspaceFocusIdentity(tc.target, "key")
 		tc.change()

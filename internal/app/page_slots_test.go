@@ -115,7 +115,7 @@ func reachRestoreStage(t *testing.T, a *App, q chan func(), p *page, stage strin
 		switch {
 		case p.detailJob.Busy:
 			at = "detail"
-		case p.listTarget() != nil && p.primaryJob.Busy:
+		case (p.listTarget() != nil || p.searchWaiting()) && p.primaryJob.Busy && !p.restorePending():
 			at = "list"
 		case p.restoring() && p.primaryJob.Busy:
 			at = "identity"
@@ -510,20 +510,20 @@ func TestStoppedSearchRestoreIsKeptUntilASearchSucceeds(t *testing.T) {
 				stop(a, p)
 				finishRead(t, q, &p.primaryJob)
 				a.maintainPageRestores()
-				if p.primaryJob.Busy || p.primary.phase() != readwait.Stopped || p.listTarget() == nil || pageSnapshot(p).AppliedSearch != "e" {
-					t.Fatal("stopped search lost its target or restarted", p.primary.phase(), p.primaryJob.Busy)
+				if p.primaryJob.Busy || !p.searchWaiting() || pageSnapshot(p).AppliedSearch != "e" {
+					t.Fatal("stopped search lost its target or restarted", p.primaryJob.Busy)
 				}
 				if next == "refresh" {
-					if r := runOnPage(t, a, q, p, "page.refresh", `{}`); r.Status != "completed" || len(p.matches) != len(source.matches) || p.listTarget() != nil {
-						t.Fatal("refresh did not restore the results", r.Status, r.Error, len(p.matches))
+					if r := runOnPage(t, a, q, p, "page.refresh", `{}`); r.Status != "completed" || len(p.search.Matches()) != len(source.search.Matches()) || p.searchWaiting() {
+						t.Fatal("refresh did not restore the results", r.Status, r.Error, len(p.search.Matches()))
 					}
 					return
 				}
-				if r := runOnPage(t, a, q, p, "history.search", `{"kind":"code","query":"((","regexp":true}`); r.Status != "failed" || p.listTarget() == nil || len(p.matches) != 0 {
+				if r := runOnPage(t, a, q, p, "history.search", `{"kind":"code","query":"((","regexp":true}`); r.Status != "failed" || !p.searchWaiting() || len(p.search.Matches()) != 0 {
 					t.Fatal("failed search replaced the saved one", r.Status, r.Error)
 				}
-				if r := runOnPage(t, a, q, p, "history.search", `{"kind":"code","query":"e","regexp":false}`); r.Status != "completed" || len(p.matches) == 0 || p.primary.phase() != readwait.Idle {
-					t.Fatal("new search did not replace the saved one", r.Status, r.Error, p.primary.phase())
+				if r := runOnPage(t, a, q, p, "history.search", `{"kind":"code","query":"e","regexp":false}`); r.Status != "completed" || len(p.search.Matches()) == 0 || p.searchWaiting() {
+					t.Fatal("new search did not replace the saved one", r.Status, r.Error)
 				}
 			})
 		}
@@ -535,20 +535,18 @@ func TestSearchReadEndsWithItsTarget(t *testing.T) {
 	q := fileSelectionQueue(a)
 	p := waitingCopy(t, a, capturePage(source))
 	reachRestoreStage(t, a, q, p, "list")
-	read := p.primary
-	plan, err := a.prepareSearchRead(p, &cmdexec.Execution{})
-	if err != nil {
-		t.Fatal(err)
-	}
+	read := p.primaryJob.Seq
+	next, _ := p.search.Waiting()
+	plan := a.newSearchRead(a.current(), p, &cmdexec.Execution{}, next)
 	plan.resources = a.snapshotReadResources(p.repo.Location())
 	a.beginSearchRead(plan, nil)
-	if plan.generation != 0 || p.primary != read {
-		t.Fatal("refused search took over", plan.generation, p.primary.phase())
+	if plan.generation != 0 || !p.search.Owns(read) {
+		t.Fatal("refused search took over", plan.generation)
 	}
-	p.primary.park(p.primary.next)
+	p.search = p.search.Awaiting(next)
 	finishRead(t, q, &p.primaryJob)
-	if len(p.matches) != 0 || p.primary.phase() != readwait.Parked {
-		t.Fatal("search published for a target it no longer owns", len(p.matches), p.primary.phase())
+	if len(p.search.Matches()) != 0 || !p.searchWaiting() {
+		t.Fatal("search published for a target it no longer owns", len(p.search.Matches()))
 	}
 }
 

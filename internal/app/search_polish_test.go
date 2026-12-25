@@ -99,7 +99,7 @@ func TestSearchPolishSelectedAndEmpty(t *testing.T) {
 	readRun(t, a, wait, "search.select", cmdexec.Args{Mode: "all", Cursor: "1", ProjectionToken: resultProjectionToken(p)})
 	tt := ui.NewTester(a.view, 1100, 580)
 	settleKeyboard(tt)
-	if !tt.HasText(fmt.Sprintf("已选 %d 行 · %d 个文件", len(p.matches), p.searchReading.files)) {
+	if !tt.HasText(fmt.Sprintf("已选 %d 行 · %d 个文件", len(p.search.Matches()), p.search.Files())) {
 		t.Fatal("missing selected count")
 	}
 	readRun(t, a, wait, "code.search", cmdexec.Args{Query: cmdexec.Text("nonexistent-search-nine")})
@@ -118,7 +118,7 @@ func TestSearchPolishSelectedAndEmpty(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleKeyboard(tt)
-	if !a.current().current().searchRecords.open {
+	if !a.current().current().searchPanel.Open() {
 		t.Fatal("missing records from empty view", a.error)
 	}
 	tt.Key(0, ui.KeyEscape)
@@ -131,7 +131,7 @@ func TestSearchPolishSelectedAndEmpty(t *testing.T) {
 }
 func TestSearchPolishRetryAndDraft(t *testing.T) {
 	a, p, wait := resultSearchFixture(t)
-	submitted := p.searchReading.text
+	submitted := p.search.Query().Text
 	r := wait(a.ExecuteUICommand(a.pageCommandRequest("history.search", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id, Kind: "code", Regexp: cmdexec.Bool(true), Query: cmdexec.Text("[bad")})))))
 	if r.Status != "failed" {
 		t.Fatal(r.Status)

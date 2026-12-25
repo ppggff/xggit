@@ -215,10 +215,10 @@ func TestReadLifecycleRecentRebuildAndReuseFacts(t *testing.T) {
 				t.Fatal("reuse manufactured another read", r)
 			}
 			if kind == "search" {
-				applied := p.searchReading.text
+				applied := p.search.Query().Text
 				p.draft = p.draft.WithText("unsubmitted different search")
 				r = readRun(t, a, wait, "page.refresh", cmdexec.Args{})
-				if p.draft.Text() != "unsubmitted different search" || p.searchReading.text != applied {
+				if p.draft.Text() != "unsubmitted different search" || p.search.Query().Text != applied {
 					t.Fatal("refresh submitted a draft", r)
 				}
 			}

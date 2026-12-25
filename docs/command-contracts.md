@@ -197,13 +197,13 @@
 | repo.ssh.probe | feature:repo.ssh.probe | foreground | none | execution-configuration | execution-configuration | execution-configuration |
 | results.export | feature:results.export | resolved-target | none | base | external-output | external-output |
 | results.open | read-lifecycle | explicit-or-foreground | none | page-creation | workspace | repository |
-| search.columns | read-lifecycle | explicit-or-foreground | none | base | tab-layout | reading |
+| search.columns | feature:search.columns | explicit-or-foreground | none | base | tab-layout | reading |
 | search.input | read-lifecycle | resolved-target | none | reading-presentation | history | reading |
-| search.navigate | read-lifecycle | resolved-target | none | result-selection | history | selection |
+| search.navigate | search-step | resolved-target | none | result-selection | history | selection |
 | search.open | read-lifecycle | explicit-or-foreground | none | result-selection | workspace | repository |
 | search.record.manage | feature:search.record.manage | resolved-target | none | base | repository-preferences | preferences |
 | search.replay | read-lifecycle | explicit-or-foreground | none | base | workspace | repository |
-| search.select | read-lifecycle | resolved-target | none | result-selection | history | selection |
+| search.select | feature:search.select | resolved-target | none | result-selection | history | selection |
 | settings.apply | execution-configuration | foreground | none | execution-configuration | execution-configuration | execution-configuration |
 | settings.edit | feature:settings.edit | resolved-target | none | base | settings-draft | auxiliary |
 | settings.open | auxiliary | resolved-target | none | settings-open | settings-draft | auxiliary |

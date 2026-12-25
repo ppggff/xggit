@@ -72,10 +72,10 @@ func retryQueryDisabled(p *page) string {
 		return "没有可重试的失败查询"
 	}
 	f := p.failedQuery
-	if p.primaryJob.Busy || p.detailJob.Busy || p.fileJob.Busy || p.listTarget() != nil || p.historySourcePending() {
+	if p.primaryJob.Busy || p.detailJob.Busy || p.fileJob.Busy || p.listTarget() != nil || p.searchWaiting() || p.historySourcePending() {
 		return "请等待读取或恢复完成"
 	}
-	if f.Kind == "code" && (p.kind != pagekind.Search || f.Revision != p.sourceRev || len(p.searchSubset) > 0) || f.Kind == "history" && !hasHistory(p) {
+	if f.Kind == "code" && (p.kind != pagekind.Search || f.Revision != p.sourceRev || len(p.search.Subset()) > 0) || f.Kind == "history" && !hasHistory(p) {
 		return "失败查询与当前页面不匹配"
 	}
 	if f.Kind != "code" && f.Kind != "history" {
@@ -107,10 +107,10 @@ type UIAppliedCodeQuery struct {
 }
 
 func appliedCodeQueryState(p *page) *UIAppliedCodeQuery {
-	if p == nil || p.kind != pagekind.Search || p.searchReading.index == nil {
+	if p == nil || p.kind != pagekind.Search || !p.search.Shown() {
 		return nil
 	}
-	return &UIAppliedCodeQuery{Text: p.searchReading.text, Regexp: p.searchReading.regexp, Revision: p.sourceRev}
+	return &UIAppliedCodeQuery{Text: p.search.Query().Text, Regexp: p.search.Query().Regexp, Revision: p.sourceRev}
 }
 
 // A saved running request cannot resume its old task after process exit.

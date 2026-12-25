@@ -17,6 +17,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
 	"xggit/internal/feature/export"
+	"xggit/internal/feature/search"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
 
@@ -245,11 +246,9 @@ func TestResultsExportSelectedFrozenSearchAndRestoreDraft(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	p.kind = "search"
 	p.sourceRev = p.commit.OID
-	p.searchReading.text = "applied"
 	p.draft = p.draft.WithText("unsubmitted")
-	p.searchReading.regexp = true
-	p.matches = []gitread.Match{{Path: "a.go", Line: 1, Text: "first"}, {Path: "b.go", Line: 2, Text: "selected\t你好"}}
-	p.matchSelected.Add(1)
+	showMatches(p, search.Query{Text: "applied", Regexp: true}, gitread.Match{Path: "a.go", Line: 1, Text: "first"}, gitread.Match{Path: "b.go", Line: 2, Text: "selected\t你好"})
+	selectRows(p, -1, 1)
 	q := fileSelectionQueue(a)
 	path := filepath.Join(t.TempDir(), "results.json")
 	a.exportSave = func(mygo.SaveDialogOptions) (string, error) { return path, nil }
@@ -258,8 +257,7 @@ func TestResultsExportSelectedFrozenSearchAndRestoreDraft(t *testing.T) {
 	if r.Status != "accepted" {
 		t.Fatal(r)
 	}
-	p.matchSelected.Clear()
-	p.matches = nil
+	p.search = search.New()
 	p.draft = p.draft.WithText("later draft")
 	r = waitExport(t, a, q, r)
 	data, err := os.ReadFile(path)

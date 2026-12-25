@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 	"path"
-	"slices"
 	"strings"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/search"
 	"xggit/internal/feature/tag"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
@@ -83,8 +83,9 @@ func reviveSearch(t *navPageTarget) (*navPageTarget, string) {
 			return nil, "最近页面目标无效"
 		}
 	}
-	return buildPageTarget(&page{pageState: pageState{kind: pagekind.Search, sourceRev: t.Revision}, searchSubset: t.Subset,
-		searchReading: searchReading{index: map[string]map[int]gitread.Match{}, text: t.Text, regexp: t.Regexp}}), ""
+	p := &page{pageState: pageState{kind: pagekind.Search, sourceRev: t.Revision}}
+	p.fillResults(t.Subset, search.ResultsOf(search.Query{Text: t.Text, Regexp: t.Regexp}, searchread.Result{}))
+	return buildPageTarget(p), ""
 }
 
 func (a *App) rebuildRecentTypedPage(e *cmdexec.Execution, s *session, v navVisit) {
@@ -170,7 +171,7 @@ func (a *App) rebuildRecentTypedPage(e *cmdexec.Execution, s *session, v navVisi
 					a.readCommandDetail(e, p)
 				}
 			}
-			if p.kind == pagekind.Search && len(p.matches) > 0 {
+			if p.kind == pagekind.Search && len(p.search.Matches()) > 0 {
 				a.searchContext(p)
 			}
 		}, nil
@@ -201,18 +202,13 @@ func (*App) reopenSearch(ctx context.Context, r *gitread.Repo, t *navPageTarget,
 	if _, err := r.Resolve(ctx, t.Revision); err != nil {
 		return nil, err
 	}
-	result, err := searchread.Read(ctx, r, searchread.Query{Revision: t.Revision, Text: t.Text, Regexp: t.Regexp, Subset: t.Subset})
+	results, err := search.Read(ctx, r, t.Revision, search.Query{Text: t.Text, Regexp: t.Regexp}, t.Subset)
 	if err != nil {
 		return nil, err
 	}
 	return func(p *page) {
 		p.pageState, p.draft = p.withRevision(t.Revision), p.draft.WithText(t.Text).WithRegexp(t.Regexp)
-		p.searchSubset = slices.Clone(t.Subset)
-		p.resetSearchResults(result.Hits, result.Index, t.Text, t.Regexp)
-		if len(result.Hits) > 0 {
-			p.matchRow = 0
-			p.matchSelected.Add(0)
-		}
+		p.fillResults(t.Subset, results)
 	}, nil
 }
 

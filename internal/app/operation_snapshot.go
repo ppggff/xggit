@@ -93,7 +93,7 @@ func (a *App) operationState(s *session, target ...*page) []byte {
 			v.TreeCollapsed = p.treeCollapsed
 			v.StashPart = p.stashPart
 			v.BlameRow = p.blame.Row()
-			v.SearchSubset = p.searchSubset
+			v.SearchSubset = p.search.Subset()
 			v.Folds = p.folds
 			if p.selected.Len() <= 256 {
 				for id := range p.selected.All() {

@@ -159,8 +159,10 @@ func tagTarget(p *page, t *navPageTarget) bool {
 }
 func searchTarget(p *page, t *navPageTarget) bool {
 	t.Revision = p.sourceRev
-	if p.searchReading.index != nil {
-		t.Text, t.Regexp = p.searchReading.text, p.searchReading.regexp
+	if query, shown := p.search.Query(), p.search.Shown(); shown {
+		t.Text, t.Regexp = query.Text, query.Regexp
+	} else if next, waiting := p.search.Waiting(); waiting {
+		t.Text, t.Regexp = next.Query.Text, next.Query.Regexp
 	} else if v := pendingPageTarget(p); v != nil && restoreCodeSearch(*v) {
 		copy := *v
 		normalizeLegacySearch(&copy)
@@ -173,7 +175,7 @@ func searchTarget(p *page, t *navPageTarget) bool {
 	if t.Revision == "" {
 		return false
 	}
-	t.Subset = slices.Clone(p.searchSubset)
+	t.Subset = slices.Clone(p.search.Subset())
 	slices.SortFunc(t.Subset, func(a, b searchread.Target) int {
 		if n := strings.Compare(a.Path, b.Path); n != 0 {
 			return n

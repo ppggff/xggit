@@ -8,6 +8,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/feature/blame"
+	"xggit/internal/feature/search"
 	"xggit/internal/feature/tag"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
@@ -40,23 +41,18 @@ func TestRefusedPageReadLeavesTheSlotToItsOwner(t *testing.T) {
 			return own(t, &plan.pageRead, func() { a.beginTagRead(plan, nil) })
 		},
 		"search": func() *pageRead {
-			plan, err := a.prepareSearchRead(pageOf("search"), closed)
-			if err != nil {
-				t.Fatal(err)
-			}
+			p := pageOf("search")
+			plan := a.newSearchRead(s, p, closed, search.Target{Query: search.Query{Text: "text"}})
 			plan.resources = resources(plan.slot, plan.page)
 			return own(t, &plan.pageRead, func() { a.beginSearchRead(plan, nil) })
 		},
 		"search context": func() *pageRead {
 			p := pageOf("search")
-			p.matches, p.matchRow = []gitread.Match{{Path: "README.md", Line: 1}}, 0
-			p.searchReading.row = -1
-			plan, err := a.prepareSearchContext(p, closed)
-			if err != nil || plan == nil {
-				t.Fatal(err, plan)
-			}
+			showMatches(p, search.Query{Text: "text"}, gitread.Match{Path: "README.md", Line: 1})
+			wanted, _ := p.search.Unread(p.sourceRev)
+			plan := &nearbyRead{pageRead: a.newPageRead(s, p, &p.searchJob, closed), wanted: wanted}
 			plan.resources = resources(plan.slot, p)
-			return own(t, &plan.pageRead, func() { a.beginSearchContextRead(plan, nil) })
+			return own(t, &plan.pageRead, func() { a.beginNearbyRead(plan, a.commands.activeTask) })
 		},
 		"file": func() *pageRead {
 			plan, err := a.prepareFileBodyRead(pageOf("commit"), "file", gitread.File{Path: "README.md"}, 1)
@@ -194,24 +190,30 @@ func TestEveryPageReadComparesItsTarget(t *testing.T) {
 		change{"owner", func() { blame.next.Unverified = false }})
 
 	p = pageOf("search")
-	search, err := a.prepareSearchRead(p, nil)
-	prepared(&search.pageRead, err)
-	wantSearch := *search
-	p.primary.begin(primaryTarget{}, 3)
-	check("search", &search.pageRead, func() bool { return a.searchReadCurrent(search) }, func() { *search = wantSearch; p.kind = "search"; p.primary.begin(primaryTarget{}, 3) },
-		change{"revision", func() { search.query.Revision = "other" }}, change{"kind of page", func() { p.kind = "commit" }}, change{"list to wait for", func() { p.primary.begin(primaryTarget{}, 2) }})
+	found := a.newSearchRead(s, p, nil, search.Target{Query: search.Query{Text: "text"}, Saved: true})
+	prepared(&found.pageRead, nil)
+	wantFound := *found
+	p.search = p.search.WithRead(3)
+	check("search", &found.pageRead, func() bool { return a.searchReadCurrent(found) }, func() { *found = wantFound; p.kind = "search"; p.search = p.search.WithRead(3) },
+		change{"revision", func() { found.revision = "other" }}, change{"kind of page", func() { p.kind = "commit" }}, change{"list to wait for", func() { p.search = p.search.WithRead(2) }},
+		change{"owner", func() { found.next.Saved = false }})
 
 	p = pageOf("search")
-	p.matches, p.matchRow = []gitread.Match{{Path: "README.md", Line: 1, Text: "text"}, {Path: "README.md", Line: 2}}, 0
-	p.searchReading.row = -1
-	hit, err := a.prepareSearchContext(p, nil)
-	prepared(&hit.pageRead, err)
-	p.searchReading.row = 0
-	wantHit := *hit
-	check("search context", &hit.pageRead, func() bool { return a.searchContextReadCurrent(hit) }, func() { *hit = wantHit; p.matchRow, p.searchReading.row = 0, 0 },
+	showMatches(p, search.Query{Text: "text"}, gitread.Match{Path: "README.md", Line: 1, Text: "text"}, gitread.Match{Path: "README.md", Line: 2})
+	wanted, _ := p.search.Unread(p.sourceRev)
+	hit := &nearbyRead{pageRead: a.newPageRead(s, p, &p.searchJob, nil), projection: resultProjectionToken(p), revision: p.sourceRev, wanted: wanted}
+	prepared(&hit.pageRead, nil)
+	p.search = p.search.Asking(wanted)
+	wantHit, asked := *hit, p.search
+	check("search context", &hit.pageRead, func() bool { return a.nearbyCurrent(hit) }, func() { *hit, p.search = wantHit, asked },
 		change{"revision", func() { hit.revision = "other" }}, change{"set of results", func() { hit.projection = "other" }},
-		change{"selected row", func() { p.matchRow = 1 }}, change{"requested row", func() { p.searchReading.row = 1 }},
-		change{"path", func() { hit.hit.Path = "other" }}, change{"line", func() { hit.hit.Line = 9 }}, change{"text", func() { hit.hit.Text = "other" }})
+		change{"selected row", func() { selectRows(p, 1) }}, change{"requested row", func() {
+			selectRows(p, 1)
+			next, _ := p.search.Unread(p.sourceRev)
+			p.search = p.search.Asking(next)
+			selectRows(p, 0)
+		}},
+		change{"path", func() { hit.wanted.Hit.Path = "other" }}, change{"line", func() { hit.wanted.Hit.Line = 9 }}, change{"text", func() { hit.wanted.Hit.Text = "other" }})
 
 	p = pageOf("commit")
 	body, err := a.prepareFileBodyRead(p, "file", gitread.File{Path: "README.md"}, 1)

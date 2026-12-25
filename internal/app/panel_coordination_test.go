@@ -81,7 +81,7 @@ func TestControlledPopoverDismissalsUseCommands(t *testing.T) {
 				if panel == "activity" {
 					return a.activity.State.Open()
 				}
-				return p.searchRecords.open
+				return p.searchPanel.Open()
 			}
 			for _, escape := range []bool{false, true} {
 				if err := tt.Click(label); err != nil {
@@ -121,12 +121,12 @@ func TestSearchReplayDismissesOnlyAfterActualSuccess(t *testing.T) {
 				v.Query.Regexp = true
 			}
 			a.prefs.Searches = map[string][]search.Record{recordKey(p.repo): {v}}
-			p.searchRecords.open = true
+			p.searchPanel = p.searchPanel.Showing(true)
 			if mode == "recording-disabled" {
 				a.operationStore().SetEnabled(false)
 			}
 			r := a.invokePageCommandResult("search.replay", s, p, cmdexec.Args{Target: v.ID})
-			if r.Status != "accepted" || !p.searchRecords.open {
+			if r.Status != "accepted" || !p.searchPanel.Open() {
 				t.Fatal("admission closed source", r, a.error)
 			}
 			destination := s.current()
@@ -150,7 +150,7 @@ func TestSearchReplayDismissesOnlyAfterActualSuccess(t *testing.T) {
 			}
 			done := finishHistorySelection(t, a, queue, r)
 			wantClosed := mode == "success" || mode == "recording-disabled"
-			if p.searchRecords.open == wantClosed {
+			if p.searchPanel.Open() == wantClosed {
 				t.Fatal("wrong source panel state", mode, done.Status, a.error)
 			}
 			if wantClosed && done.Status != "completed" {

@@ -492,7 +492,7 @@ Diff 行级现场标记的细线覆盖正文与行号槽，颜色随窗口主题
 
 历史重载的阅读状态属于原页。更新历史窗口期间，`selectedTarget` 和 `displayedTarget` 描述已打开的提交和文件。新窗口中的有效选择复用已有文件与阅读位置。选中提交变更后，`selectedTarget` 描述新目标，`displayedTarget` 继续描述原画面，直到原命令完成新详情交付。`history.search`、`history.order`、`history.filter.add`、`history.filters.clear`、`history.scope`、`page.refresh` 和历史撤销、重做沿用各自的命令。提交搜索时重置分支图的横向偏移。排序、刷新和仅调整引用范围时沿用已生效的搜索条件，保留搜索框草稿。重启和切标签按已保存的页面阅读状态恢复，无新增设置。
 
-代码搜索上下文属于当前搜索标签。`search.select` 和 `search.navigate` 提交选中位置。`resultNavigation.path` 与 `line` 返回当前结果，`displayedContextPath` 与 `displayedContextLine` 返回实际显示的上下文，尚未交付任何上下文时省略。`contextState` 描述当前请求。上下文等待时沿用上一份可读内容，失败时在阅读区显示错误。切换标签保留各自已完成的上下文，重启仅按工作区保存的查询、结果位置及阅读位置恢复。等待中的旧画面和手势属于运行时，无新增偏好。
+代码搜索的结果、选中的行和上下文属于当前搜索标签，由 `internal/feature/search` 保存和恢复，恢复时重新执行存档的搜索，不重放命令。`search.select` 和 `search.navigate` 提交选中位置。`resultNavigation.path` 与 `line` 返回当前结果，`displayedContextPath` 与 `displayedContextLine` 返回实际显示的上下文，尚未交付任何上下文时省略。`contextState` 描述当前请求。上下文等待时沿用上一份可读内容，失败时在阅读区显示错误。切换标签保留各自已完成的上下文，重启仅按工作区保存的查询、结果位置及阅读位置恢复。等待中的旧画面和手势属于运行时，无新增偏好。
 
 文件统计沿用文件阅读的原任务和 `filesView.statisticsLoading`。提示随任务显示，文件列表视口与锚点归当前标签。固定工具栏的焦点和按下状态属于当前原生控件；换页或重启重新安装控件，历史手势不保存和重放。
 

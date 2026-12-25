@@ -52,7 +52,6 @@ type readLifecycleIntent struct {
 	record                              *search.Record
 	referenceScope                      *referenceScopeIntent
 	reading                             *readingTransitionIntent
-	result                              *resultSelectionIntent
 	presentation                        *feature.PresentationSummary
 	diff                                *diffReadingIntent
 	load                                *historyLoadIntent
@@ -90,7 +89,7 @@ func readLifecycleCommand(id string) bool {
 		return true
 	}
 	switch id {
-	case "repo.open", "repo.ssh.open", "catalog.activate", "page.refresh", "page.query.retry", "navigation.recent.open", "navigation.files.activate", "navigation.files.load", "worktree.activate", "history.main", "navigation.back", "navigation.forward", "history.order", "history.condition.remove", "comparison.configure", "comparison.swap", "comparison.inspect", "history.load", "history.filter.add", "history.filters.clear", "search.select", "search.navigate", "history.scope", "detail.mode", "file.side", "file.history.configure", "file.load":
+	case "repo.open", "repo.ssh.open", "catalog.activate", "page.refresh", "page.query.retry", "navigation.recent.open", "navigation.files.activate", "navigation.files.load", "worktree.activate", "history.main", "navigation.back", "navigation.forward", "history.order", "history.condition.remove", "comparison.configure", "comparison.swap", "comparison.inspect", "history.load", "history.filter.add", "history.filters.clear", "search.navigate", "history.scope", "detail.mode", "file.side", "file.history.configure", "file.load":
 		return true
 	}
 	return false
@@ -143,7 +142,7 @@ func (a *App) resolveReadLifecycle(id string, args cmdexec.Args) (*readLifecycle
 	}
 	v := &readLifecycleIntent{id: id, location: args.Path, route: id, args: args, recentPage: recent, startFocus: a.navigationFocus()}
 	v.application = id == "repo.open" || id == "repo.ssh.open" || id == "catalog.activate" || globalReadingPresentation(id, args)
-	if (resultSelectionCommand(id) || readingPresentationCommand(id) || id == "file.history.configure" || id == "file.load" || id == "history.fold") && a.workspaceModalOpen() {
+	if (id == "search.navigate" || readingPresentationCommand(id) || id == "file.history.configure" || id == "file.load" || id == "history.fold") && a.workspaceModalOpen() {
 		return nil, fmt.Errorf("请先关闭当前面板")
 	}
 	if a.closing {
@@ -228,9 +227,10 @@ func (a *App) resolveReadLifecycle(id string, args cmdexec.Args) (*readLifecycle
 		if err != nil {
 			return nil, err
 		}
-		v.result, err = prepareResultSelection(id, args, p)
-		if err != nil {
-			return nil, err
+		if id == "search.navigate" {
+			if reason := historyResultsDisabled(p, id); reason != "" {
+				return nil, fmt.Errorf("%s", reason)
+			}
 		}
 		if err := validateFileReadingOptions(id, args, p); err != nil {
 			return nil, err
@@ -296,7 +296,7 @@ func (a *App) resolveReadLifecycle(id string, args cmdexec.Args) (*readLifecycle
 		}
 		v.presentation = &after
 	}
-	if a.win == nil && a.uiPost == nil && id != "history.main" && v.presentation == nil && v.fold == nil && (v.result == nil || v.result.needsContext(v.origin)) {
+	if a.win == nil && a.uiPost == nil && id != "history.main" && v.presentation == nil && v.fold == nil {
 		return nil, fmt.Errorf("此命令需要应用窗口")
 	}
 	if source := lifecycleCommentHandoffPage(v); source != nil {
@@ -348,10 +348,6 @@ func (a *App) newReadLifecycleExecution(result cmdexec.Result, v *readLifecycleI
 		value := v.reading.target()
 		readingFact.Set(&target, &value)
 	}
-	if v.result != nil {
-		value := v.result.after
-		feature.SelectionFact.Set(&target, &value)
-	}
 	if v.referenceScope != nil {
 		target.Reference = v.referenceScope.target
 	}
@@ -395,9 +391,6 @@ func (a *App) newReadLifecycleExecution(result cmdexec.Result, v *readLifecycleI
 		}
 		if v.reading != nil {
 			v.reading.clearPending(v.origin)
-		}
-		if v.result != nil {
-			v.result.rows = nil
 		}
 		v.artifact = nil
 		v.message = nil
@@ -483,9 +476,6 @@ func (a *App) applyReadLifecycle(e *cmdexec.Execution) error {
 	}
 	if v.reading != nil {
 		return a.applyReadingTransition(v)
-	}
-	if v.result != nil {
-		return a.applyResultSelection(v)
 	}
 	switch v.route {
 	case "repo.open":
@@ -583,7 +573,7 @@ func (a *App) readLifecycleGuard(e *cmdexec.Execution, j *cmdexec.Slot, generati
 			return a.fixedFileReadGuard(v.fixedFile, generation)
 		}
 	}
-	if v == nil || a.closing || v.reading != nil && !v.reading.matches(v.origin) || v.result != nil && !v.result.matches(v.origin) {
+	if v == nil || a.closing || v.reading != nil && !v.reading.matches(v.origin) {
 		return invalidLifecycleGuard()
 	}
 	var ref commandJobRef
@@ -714,8 +704,13 @@ func (a *App) publishReadLifecycle(e *cmdexec.Execution, kind string, before, af
 	return a.publishReadModel(e, kind, b, z, apply)
 }
 
+// readsPages reports a command that may replace what a page has read.
+func readsPages(e *cmdexec.Execution) bool {
+	return lifecycleOf(e) != nil || undoOf(e) != nil || selectsMatches(e)
+}
+
 func (a *App) publishReadModel(e *cmdexec.Execution, kind string, b, z cmdkernel.Target, apply func()) bool {
-	if e == nil || e.Kernel == nil || lifecycleOf(e) == nil && undoOf(e) == nil || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask) {
+	if e == nil || e.Kernel == nil || !readsPages(e) || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask) {
 		a.error = "阅读发布缺少原执行合同"
 		if e != nil && e.Kernel != nil {
 			e.Fail("missing_read_contract", a.error)

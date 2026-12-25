@@ -58,14 +58,14 @@ func TestCatalogSourcePublicReloadKeepsConcreteSearchContextContract(t *testing.
 			a, _, ref, wait := catalogActivationFixture(t)
 			readRun(t, a, wait, "code.search", cmdexec.Args{Query: cmdexec.Text("hello")})
 			p := a.current().current()
-			if len(p.matches) == 0 || p.searchReading.lines == nil {
+			if len(p.search.Matches()) == 0 || !p.search.Ready() {
 				t.Fatal("fixture has no actual search/context")
 			}
 			p.draft = p.draft.WithText("unsubmitted source reload draft")
 			q := fileSelectionQueue(a)
 			roots := len(a.commands.order)
 			r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest(id, cmdexec.Args{Repository: ref.SourceID, Git: "/usr/bin/git"})))
-			if r.Status != "completed" || a.current().current() != p || p.searchReading.lines == nil || p.draft.Text() != "unsubmitted source reload draft" || len(a.commands.order) != roots+1 || len(presentationFacts(r, "search.context.target.applied")) != 1 {
+			if r.Status != "completed" || a.current().current() != p || !p.search.Ready() || p.draft.Text() != "unsubmitted source reload draft" || len(a.commands.order) != roots+1 || len(presentationFacts(r, "search.context.target.applied")) != 1 {
 				t.Fatal("source reload lost original concrete context contract", r.Status, r.Error)
 			}
 			for _, task := range r.Tasks {

@@ -4,21 +4,23 @@ import (
 	"maps"
 	"slices"
 	"xggit/internal/feature/blame"
+	"xggit/internal/feature/search"
 	"xggit/internal/filebodyview"
 	"xggit/internal/filelist"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 	"xggit/internal/readtarget"
-	"xggit/internal/searchread"
 	"xggit/internal/stdreader"
 	"xggit/internal/stdwidgets"
 	"xggit/internal/workspacesnapshot"
 )
 
 type savedBlameLine = blame.SavedSelection
+type savedSearch = search.SavedQuery
 
 type savedPage struct {
 	savedBlameLine
+	savedSearch
 	// The live observer may retain scroll while replacing a visible body. Never serialized.
 	liveViewport     bool
 	Collaboration    collaborationView                        `json:",omitzero"`
@@ -32,15 +34,11 @@ type savedPage struct {
 
 	FailedQuery                               *QueryFailure `json:",omitempty"`
 	DetailFocus                               bool
-	SearchApplied                             bool
 	LoadedCount                               int
-	AppliedSearch                             string
-	AppliedSearchRegexp                       bool
 	Inputs                                    *pageInputs  `json:",omitempty"`
 	Reading                                   *pageReading `json:",omitempty"`
 	PageID                                    string       `json:",omitempty"`
 	ArtifactKind                              string
-	SearchSubset                              []searchread.Target
 	SearchRegexp                              bool
 	DiffContext                               string
 	Notice                                    string
@@ -103,7 +101,7 @@ func capturePage(p *page) savedPage {
 	if p.filterTreeActive {
 		openDirs = append([]string(nil), p.filterTreeOpen...)
 	}
-	v := savedPage{Collaboration: p.savedCollaborationView(), RelatedOrigin: p.relatedOrigin, RequestedQuery: savedRequestedQuery(p), AppliedFilter: cloneFilterState(p.appliedFilter), ReadingOptions: encodePageReadingOptions(p.readingOptions), Sidebar: capturePageSidebar(p), ReferenceMode: p.referenceMode, Included: cloneFlags(p.included), Hidden: cloneFlags(p.hidden), FailedQuery: failedQuery(p), savedBlameLine: p.blame.Selection().Save(), DetailFocus: p.detailFocus, DiffContext: p.diffContext, SearchApplied: p.searchReading.index != nil, LoadedCount: len(p.commits), AppliedSearch: p.searchReading.text, AppliedSearchRegexp: p.searchReading.regexp, Inputs: p.savedInputs(), Reading: reading, PageID: p.id, ArtifactKind: p.artifactKind, SearchSubset: slices.Clone(p.searchSubset), SearchRegexp: p.draft.Regexp(), FilesHidden: p.filesHidden, DetailsHidden: p.detailsHidden, TreeCollapsed: p.treeCollapsed, Notice: p.notice, SearchKind: p.draft.Kind(), SearchText: p.savedSearchText(), Selected: slices.Collect(p.selected.All()), OpenDirs: openDirs, TopCommit: top, Path: p.repo.Location(), Title: p.title, Kind: p.kind, Query: q, Commit: p.commit.OID, CurrentPath: p.currentPath, SourceRev: p.sourceRev, Mode: p.mode, Preview: p.preview, Parent: p.parent, StashPart: p.stashPart, OnlyFile: p.onlyFile, FullContext: p.fullContext, InfoOpen: p.infoOpen, Folds: maps.Clone(p.folds)}
+	v := savedPage{Collaboration: p.savedCollaborationView(), RelatedOrigin: p.relatedOrigin, RequestedQuery: savedRequestedQuery(p), AppliedFilter: cloneFilterState(p.appliedFilter), ReadingOptions: encodePageReadingOptions(p.readingOptions), Sidebar: capturePageSidebar(p), ReferenceMode: p.referenceMode, Included: cloneFlags(p.included), Hidden: cloneFlags(p.hidden), FailedQuery: failedQuery(p), savedBlameLine: p.blame.Selection().Save(), savedSearch: p.search.Applied().Save(), DetailFocus: p.detailFocus, DiffContext: p.diffContext, LoadedCount: len(p.commits), Inputs: p.savedInputs(), Reading: reading, PageID: p.id, ArtifactKind: p.artifactKind, SearchRegexp: p.draft.Regexp(), FilesHidden: p.filesHidden, DetailsHidden: p.detailsHidden, TreeCollapsed: p.treeCollapsed, Notice: p.notice, SearchKind: p.draft.Kind(), SearchText: p.savedSearchText(), Selected: slices.Collect(p.selected.All()), OpenDirs: openDirs, TopCommit: top, Path: p.repo.Location(), Title: p.title, Kind: p.kind, Query: q, Commit: p.commit.OID, CurrentPath: p.currentPath, SourceRev: p.sourceRev, Mode: p.mode, Preview: p.preview, Parent: p.parent, StashPart: p.stashPart, OnlyFile: p.onlyFile, FullContext: p.fullContext, InfoOpen: p.infoOpen, Folds: maps.Clone(p.folds)}
 	saveTarget(&v, p.persistentTarget())
 	v.FileFilter, v.AppFilesLayout, v.AppFilesOrder = p.fileOptions.Saved()
 	v.OtherFilesMode = p.savedOtherFilesMode(1 - p.mode)
@@ -163,7 +161,7 @@ func applyPageInputs(p *page, v savedPage) {
 	p.notice = v.Notice
 	p.diffContext = validDiffContext(v.DiffContext)
 	p.artifactKind = v.ArtifactKind
-	p.searchSubset = slices.Clone(v.SearchSubset)
+	p.search = p.search.Within(v.SearchSubset)
 	p.filesHidden, p.detailsHidden, p.treeCollapsed = v.FilesHidden, v.DetailsHidden, v.TreeCollapsed
 	p.installTarget(v.target())
 	p.fileOptions = filelist.Restore(v.FileFilter, v.AppFilesLayout, v.AppFilesOrder)

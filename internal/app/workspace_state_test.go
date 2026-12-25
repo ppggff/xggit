@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"testing"
 	"xggit/internal/bookmark"
+	"xggit/internal/feature/search"
 	"xggit/internal/gitread"
 	"xggit/internal/stdreader"
 
@@ -183,10 +184,9 @@ func TestClearedCodeSearchDoesNotExecuteUnsubmittedDraftOnRestore(t *testing.T) 
 	if restoreCodeSearch(v) {
 		t.Fatal("empty/cleared result would execute draft")
 	}
-	p.searchReading.index = map[string]map[int]gitread.Match{}
-	p.searchReading.text = "applied with zero matches"
+	showMatches(p, search.Query{Text: "applied with zero matches"})
 	v = capturePage(p)
-	if !restoreCodeSearch(v) || v.AppliedSearch != p.searchReading.text {
+	if !restoreCodeSearch(v) || v.AppliedSearch != p.search.Query().Text {
 		t.Fatal("applied empty results lost")
 	}
 }

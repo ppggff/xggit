@@ -105,6 +105,7 @@ func buildFormalCommandRoutes() map[commandHandler]commandRoute {
 		}),
 		handleClipboard:     {results: []feature.ResultID{feature.ResultExternal}, accepts: commandIDs("clipboard.copy"), prepare: prepareClipboardCommand},
 		handleReadLifecycle: {results: []feature.ResultID{feature.ResultReading, feature.ResultRepository, feature.ResultCatalog, feature.ResultSelection}, accepts: readLifecycleCommand, prepare: prepareLifecycleCommand, candidate: true},
+		handleSearchStep:    {results: []feature.ResultID{feature.ResultSelection}, accepts: commandIDs("search.navigate"), prepare: prepareSearchStep, candidate: true},
 		handleWorkspace:     candidateCommandRoute(typedCommandRoute(workspaceCommand, []feature.ResultID{feature.ResultRepository}, (*App).resolveWorkspace, (*App).newWorkspaceExecution, (*App).applyWorkspace, func(v *workspaceIntent, _ cmdexec.Args) commandInvocation { return commandInvocation{owner: v.owner} })),
 		handleCancel:        {results: []feature.ResultID{feature.ResultCancel}, accepts: commandIDs("task.cancel", "page.cancel"), prepare: prepareCancelCommand},
 		handleFilesFilter: requestCommandRoute(commandIDs("files.filter"), []feature.ResultID{feature.ResultReading},
@@ -207,6 +208,19 @@ func prepareLifecycleCommand(a *App, req UICommandRequest, args cmdexec.Args) (*
 		return nil, err
 	}
 	return prepareTypedCommand(a, v, (*App).newReadLifecycleExecution, (*App).applyReadLifecycle, lifecycleInvocation(v, args))
+}
+
+// prepareSearchStep leaves a search of the history to the reading of the page,
+// which opens the commit it goes to.
+func prepareSearchStep(a *App, req UICommandRequest, args cmdexec.Args) (*preparedCommand, error) {
+	owner, h, intent, err := a.resolveSearchStep(args)
+	if err != nil {
+		return nil, err
+	}
+	if intent == nil {
+		return prepareLifecycleCommand(a, req, args)
+	}
+	return prepareFeatureIntent(h, intent, commandInvocation{owner: owner}), nil
 }
 func prepareCancelCommand(a *App, req UICommandRequest, args cmdexec.Args) (*preparedCommand, error) {
 	var v *taskCancelIntent

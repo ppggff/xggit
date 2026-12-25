@@ -49,7 +49,7 @@ func typedRecentFixture(t *testing.T, a *App, kind string) navVisit {
 			text = ""
 		case "search-subset":
 			text = "e"
-			p.searchSubset = []searchread.Target{{Path: "other.txt", Line: 1}}
+			p.search = p.search.Within([]searchread.Target{{Path: "other.txt", Line: 1}})
 		case "search-regexp":
 			text, re = "^n.w$", true
 		}
@@ -57,8 +57,8 @@ func typedRecentFixture(t *testing.T, a *App, kind string) navVisit {
 		if err != nil {
 			t.Fatal(err)
 		}
-		hits = searchread.Filter(hits, p.searchSubset)
-		p.resetSearchResults(hits, searchread.Index(hits), text, re)
+		hits = searchread.Filter(hits, p.search.Subset())
+		showMatches(p, search.Query{Text: text, Regexp: re}, hits...)
 		p.draft = p.draft.WithText("unsubmitted closed draft")
 	}
 	s.pages.Append(p)
@@ -103,15 +103,15 @@ func TestRecentCompareSearchRebuildRealGit(t *testing.T) {
 					t.Fatal("wrong reconstruction")
 				}
 				if p.kind == "search" {
-					if p.draft.Text() != v.PageTarget.Text || p.draft.Regexp() != v.PageTarget.Regexp || p.searchReading.index == nil {
+					if p.draft.Text() != v.PageTarget.Text || p.draft.Regexp() != v.PageTarget.Regexp || !p.search.Shown() {
 						t.Fatal("submitted closed draft or no applied query")
 					}
 					if kind == "search-none" || kind == "search-blank" {
-						if len(p.matches) != 0 || p.matchRow != -1 {
+						if len(p.search.Matches()) != 0 || p.search.Row() != -1 {
 							t.Fatal("empty search failed")
 						}
-					} else if len(p.matches) != 1 || p.matchRow != 0 {
-						t.Fatal("missing matches", p.matches)
+					} else if len(p.search.Matches()) != 1 || p.search.Row() != 0 {
+						t.Fatal("missing matches", p.search.Matches())
 					}
 				} else if kind == "compare-empty" {
 					if len(p.files) != 0 || p.message == "" {
@@ -334,7 +334,7 @@ func TestRecentCompareSearchWorkspaceRestoreDoesNotReplay(t *testing.T) {
 			}
 			b.readRestoredPage(s, q)
 			deadline := time.After(10 * time.Second)
-			for q.primaryJob.Busy || q.detailJob.Busy || q.fileJob.Busy || q.searchReading.job.Busy {
+			for q.primaryJob.Busy || q.detailJob.Busy || q.fileJob.Busy || q.searchJob.Busy {
 				select {
 				case fn := <-queue:
 					fn()
@@ -345,7 +345,7 @@ func TestRecentCompareSearchWorkspaceRestoreDoesNotReplay(t *testing.T) {
 			if q.id != p.id || q.draft.Text() != p.draft.Text() || q.fileOptions.Filter() != p.fileOptions.Filter() || navPageLocator(q) != v.Target || len(b.commands.order) != 0 || len(b.actions.Snapshot()) != 0 {
 				t.Fatal("workspace lost reading/draft or replayed command", capturePage(q))
 			}
-			if kind == "search-subset" && (!reflect.DeepEqual(p.searchSubset, q.searchSubset) || q.searchReading.text != v.PageTarget.Text || len(q.matches) != 1) {
+			if kind == "search-subset" && (!reflect.DeepEqual(p.search.Subset(), q.search.Subset()) || q.search.Query().Text != v.PageTarget.Text || len(q.search.Matches()) != 1) {
 				t.Fatal("subset restore changed target")
 			}
 			if kind == "source" && (q.currentPath != "other.txt" || !q.hasSource() || q.mode != 1) {

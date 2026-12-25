@@ -19,6 +19,9 @@ func (a *App) prepareCommandSteering(e *cmdexec.Execution, kind string, owner *s
 	if lifecycleOf(e) != nil && lifecycleOf(e).owner != nil && !lifecycleOf(e).activate {
 		steering = false
 	}
+	if staysOnPage(e) && !a.inFront(owner, e.Kernel.Guard.Owner.PageID) {
+		steering = false
+	}
 	if steering {
 		switch kind {
 		case "retry-query", "select-commit", "compare-commits", "select-file", "filter", "scope", "search", "replay-search", "search-navigation", "undo", "redo", "locate", "refresh", "switch-page", "close-page", "switch-repository", "switch-worktree", "navigate-history", "open-file", "open-working", "open-stash", "new-search-tab", "new-revision-tab":
@@ -91,5 +94,9 @@ func staysInRepository(e *cmdexec.Execution) bool {
 // opens no other one.
 func staysOnPage(e *cmdexec.Execution) bool {
 	d, ok := findCommand(e.Result.CommandID)
-	return ok && (d.contract.state == stateHistory || d.contract.state == stateTabLayout) && featureOwned(d.ID) && locateOf(e) == nil
+	return ok && (d.contract.state == stateHistory || d.contract.state == stateTabLayout) && (featureOwned(d.ID) || selectsMatches(e)) && locateOf(e) == nil
+}
+
+func (a *App) inFront(s *session, page string) bool {
+	return s != nil && a.current() == s && s.current() != nil && s.current().id == page
 }

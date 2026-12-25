@@ -139,7 +139,7 @@ func TestRepositoryPreferenceSearchRecordsManageWithoutReplay(t *testing.T) {
 	preferenceRun(t, a, "layout.panel", cmdexec.Args{Panel: "search-records", Visible: cmdexec.Bool(true)})
 	preferenceRun(t, a, "search.input", cmdexec.Args{Target: "search-records", Query: cmdexec.Text("unsubmitted record filter")})
 	fresh := restorePresentationPage(t, p)
-	if !fresh.searchRecords.open || fresh.searchRecords.filter != "unsubmitted record filter" {
+	if !fresh.searchPanel.Open() || fresh.searchPanel.Filter() != "unsubmitted record filter" {
 		t.Fatal("record panel not restored")
 	}
 	preferenceRun(t, a, "search.record.manage", cmdexec.Args{Mode: "unstar", Target: id})

@@ -224,7 +224,7 @@ func registrySource(r *Report, rel string, file *ast.File) {
 		}
 		if fn.Name.Name == "executeUICommand" {
 			ast.Inspect(fn.Body, func(n ast.Node) bool {
-				if id, ok := n.(*ast.Ident); ok && slices.Contains([]string{"readLifecycleCommand", "resultSelectionCommand", "readingPresentationCommand", "workspaceCommand", "clipboardCommand", "auxiliaryCommand", "undoReplayCommand"}, id.Name) {
+				if id, ok := n.(*ast.Ident); ok && slices.Contains([]string{"readLifecycleCommand", "readingPresentationCommand", "workspaceCommand", "clipboardCommand", "auxiliaryCommand", "undoReplayCommand"}, id.Name) {
 					r.Violations = append(r.Violations, "registered admission reintroduces independent command classification: "+id.Name)
 				}
 				return true

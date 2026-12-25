@@ -7,11 +7,11 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"xggit/internal/feature/search"
 	"xggit/internal/searchread"
 	"xggit/internal/searchterm"
 	"xggit/internal/workspacenav"
 
-	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 
 	"github.com/egoist/mygo/ui"
@@ -114,13 +114,10 @@ func TestSearchResultAndContextBothRemainVisible(t *testing.T) {
 	p := newPage(&gitread.Repo{}, "search", "search")
 	p.sourceRev = strings.Repeat("a", 40)
 	p.draft = p.draft.WithText("target")
-	p.matches = []gitread.Match{{Path: "a.go", Line: 2, Text: "target", Ranges: []gitread.MatchRange{{Start: 0, End: 6}}}}
-	p.matchRow = 0
-	p.searchReading = searchReading{row: 0, files: 1, text: "target", path: "a.go", lines: []string{"before", "target", "after"}, hits: map[int]gitread.Match{2: p.matches[0]}}
+	showMatches(p, search.Query{Text: "target"}, gitread.Match{Path: "a.go", Line: 2, Text: "target", Ranges: []gitread.MatchRange{{Start: 0, End: 6}}})
+	showNearby(p, "before", "target", "after")
 	s := &session{repo: p.repo, pages: workspacenav.Of(p)}
 	a.sessions = workspacenav.Of(s)
-	p.searchReading.index = searchread.Index(p.matches)
-	p.matchSelected.Add(0)
 	tt := ui.NewTester(func(c *ui.Context) { a.matchesView(c, s, p) }, 1000, 600)
 	row, ok := tt.Find("target")
 	context, found := tt.Find("a.go:2")
@@ -132,11 +129,15 @@ func TestSearchResultAndContextBothRemainVisible(t *testing.T) {
 
 func TestReplacingSearchResultsRejectsOldContextCompletion(t *testing.T) {
 	p := newPage(nil, "", "")
-	stale := p.searchReading.job.Seq
-	p.searchReading.job.Busy = true
-	p.resetSearchResults(nil, nil, "new", false)
-	(&App{}).completeTask(&p.searchReading.job, stale, func() { p.searchReading.path = "stale" }, nil, cmdkernel.DiscardCanceledRead)
-	if p.searchReading.path != "" || p.searchReading.job.Busy || p.title != "搜索 · new" {
-		t.Fatal("stale completion", p.searchReading)
+	hit := gitread.Match{Path: "a.go", Line: 1, Text: "hit"}
+	showMatches(p, search.Query{Text: "old"}, hit)
+	wanted, _ := p.search.Unread("rev")
+	p.search = p.search.Asking(wanted)
+	if !p.search.Asks(wanted) {
+		t.Fatal("the file was not asked for")
+	}
+	p.fillResults(nil, foundMatches(search.Query{Text: "new"}, hit))
+	if p.search.Asks(wanted) || p.search.Ready() || p.title != "搜索 · new" {
+		t.Fatal("stale completion", p.title)
 	}
 }

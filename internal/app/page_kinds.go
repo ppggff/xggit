@@ -92,9 +92,9 @@ func detailSettled(p *page) bool {
 func comparisonHasDetails(p *page) bool {
 	return p.comparisonInspection != nil || p.explicitCommitComparison()
 }
-func searchReady(p *page) bool      { return p.listTarget() == nil && p.searchReading.index != nil }
+func searchReady(p *page) bool      { return !p.searchWaiting() && p.search.Shown() }
 func primaryCompleted(p *page) bool { return p.primaryJob.Completed }
-func hasMatches(p *page) bool       { return len(p.matches) > 0 }
+func hasMatches(p *page) bool       { return len(p.search.Matches()) > 0 }
 func blameShown(p *page) bool       { return p.blame.Shown() }
 func tagShown(p *page) bool         { return p.tagContent.Shows(p.shownTag()) }
 func hasTag(p *page) bool           { return p.tagContent.Loaded() }

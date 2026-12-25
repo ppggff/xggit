@@ -418,7 +418,7 @@ func TestCatalogActivationSearchIdentityIsNotAppliedSearchSuccess(t *testing.T) 
 					break
 				}
 			}
-			if mode != "unapplied" && (!shownCatalog(a).Open || len(presentationFacts(r, "panel.closed")) != 0 || a.current().current().searchReading.index != nil) {
+			if mode != "unapplied" && (!shownCatalog(a).Open || len(presentationFacts(r, "panel.closed")) != 0 || a.current().current().search.Shown()) {
 				t.Fatal("identity callback counted as applied search", r.Status, r.Error)
 			}
 			r = waitReadLifecycle(t, a, q, r)
@@ -430,7 +430,7 @@ func TestCatalogActivationSearchIdentityIsNotAppliedSearchSuccess(t *testing.T) 
 				if r.Status != "failed" || !shownCatalog(a).Open || len(presentationFacts(r, "panel.closed")) != 0 {
 					t.Fatal("failed actual search closed original panel", r.Status, r.Error)
 				}
-			} else if r.Status != "completed" || shownCatalog(a).Open || len(presentationFacts(r, "panel.closed")) != 1 || (mode == "success" && current.searchReading.index == nil) || (mode == "unapplied" && current.searchReading.index != nil) {
+			} else if r.Status != "completed" || shownCatalog(a).Open || len(presentationFacts(r, "panel.closed")) != 1 || (mode == "success" && !current.search.Shown()) || (mode == "unapplied" && current.search.Shown()) {
 				t.Fatal("search primary or unapplied snapshot contract failed", r.Status, r.Error)
 			}
 		})

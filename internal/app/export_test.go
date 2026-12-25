@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 	"xggit/internal/feature/export"
+	"xggit/internal/feature/search"
 	"xggit/internal/pagekind"
 	"xggit/internal/searchread"
 	"xggit/internal/workspacenav"
@@ -20,23 +21,21 @@ func TestSelectedSearchResultsAndRestoreUseOnlyChosenRows(t *testing.T) {
 	p := newPage(&gitread.Repo{Path: "/repo"}, "", "search")
 	p.draft = p.draft.WithText("needle")
 	p.sourceRev = strings.Repeat("a", 40)
-	p.matches = []gitread.Match{{Path: "a", Line: 1, Text: "needle"}, {Path: "a", Line: 3, Text: "needle again"}, {Path: "b", Line: 1, Text: "needle"}}
-	p.matchRow = 1
-	p.matchSelected.Add(0)
-	p.matchSelected.Add(2)
-	chosen := selectedMatches(p)
+	showMatches(p, search.Query{Text: "needle"}, gitread.Match{Path: "a", Line: 1, Text: "needle"}, gitread.Match{Path: "a", Line: 3, Text: "needle again"}, gitread.Match{Path: "b", Line: 1, Text: "needle"})
+	selectRows(p, 1, 0, 2)
+	chosen := p.search.MarkedMatches()
 	if len(chosen) != 2 || chosen[1].Path != "b" {
 		t.Fatal(chosen)
 	}
-	p.searchSubset = []searchread.Target{{Path: "a", Line: 3}, {Path: "b", Line: 1}}
+	p.search = p.search.Within([]searchread.Target{{Path: "a", Line: 3}, {Path: "b", Line: 1}})
 	restored := newPage(p.repo, "", "search")
 	applyPageInputs(restored, capturePage(p))
-	hits := searchread.Filter(p.matches, restored.searchSubset)
+	hits := searchread.Filter(p.search.Matches(), restored.search.Subset())
 	if len(hits) != 2 || hits[0].Line != 3 || hits[1].Path != "b" {
 		t.Fatal(hits)
 	}
-	p.matchSelected.Clear()
-	if len(selectedMatches(p)) != 0 {
+	selectRows(p, 1)
+	if len(p.search.MarkedMatches()) != 0 {
 		t.Fatal("deselection ignored")
 	}
 }
@@ -45,23 +44,21 @@ func TestSearchNextPreviousButtonsAndMultiSelection(t *testing.T) {
 	p := newPage(&gitread.Repo{}, "", "search")
 	p.sourceRev = strings.Repeat("a", 40)
 	p.draft = p.draft.WithText("hit")
-	p.matchRow = 0
-	p.matchSelected.Add(0)
-	p.matches = []gitread.Match{{Path: "a.go", Line: 1, Text: "hit"}, {Path: "a.go", Line: 2, Text: "hit"}}
-	p.searchReading = searchReading{row: 0, text: "hit", path: "a.go", lines: []string{"hit", "hit"}, files: 1}
+	showMatches(p, search.Query{Text: "hit"}, gitread.Match{Path: "a.go", Line: 1, Text: "hit"}, gitread.Match{Path: "a.go", Line: 2, Text: "hit"})
+	showNearby(p, "hit", "hit")
 	a.sessions = workspacenav.Of(&session{repo: p.repo, pages: workspacenav.Of(p)})
 	a.uiPost = func(func()) { t.Fatal("cached navigation unexpectedly read Git") }
 	tt := ui.NewTester(func(c *ui.Context) { a.matchesView(c, a.sessions.At(0), p) }, 900, 600)
 	if err := tt.Click("下一个搜索结果"); err != nil {
 		t.Fatal(err)
 	}
-	if p.matchRow != 1 || p.matchSelected.Len() != 1 || !p.matchSelected.Has(1) {
-		t.Fatal("next lost selection", p.matchRow)
+	if p.search.Row() != 1 || p.search.Marked().Len() != 1 || !p.search.Marked().Has(1) {
+		t.Fatal("next lost selection", p.search.Row())
 	}
 	if err := tt.Click("上一个搜索结果"); err != nil {
 		t.Fatal(err)
 	}
-	if p.matchRow != 0 || !p.matchSelected.Has(0) {
+	if p.search.Row() != 0 || !p.search.Marked().Has(0) {
 		t.Fatal("previous lost selection")
 	}
 }

@@ -29,7 +29,13 @@ func NewDocument(values DocumentValues, rows []Row) Document {
 	return Document{values: values, rows: cloneRows(rows)}
 }
 func (d Document) Values() DocumentValues { return d.values }
-func (d Document) Len() int               { return len(d.rows) }
+
+// WithValues names the same rows differently.
+func (d Document) WithValues(values DocumentValues) Document {
+	d.values = values
+	return d
+}
+func (d Document) Len() int { return len(d.rows) }
 func (d Document) Row(index int) (Row, bool) {
 	if index < 0 || index >= len(d.rows) {
 		return Row{}, false

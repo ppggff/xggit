@@ -319,7 +319,7 @@ func TestTextInputNativePendingEditCannotCrossSearchRecordPanelReset(t *testing.
 			a.invokePageCommand("layout.panel", "test", s, p, cmdexec.Args{Panel: "search-records", Visible: cmdexec.Bool(true)})
 			reopen = false
 		}
-		edit := renderTextValueForTest(c, a, pageFocusKey(p, "search-records"), p.searchRecords.filter)
+		edit := renderTextValueForTest(c, a, pageFocusKey(p, "search-records"), p.searchPanel.Filter())
 		if edit.Element.Width(220).Label("filter").Changed() {
 			a.invokePageCommand("search.input", "test", s, p, cmdexec.Args{Target: "search-records", Query: cmdexec.Text(edit.Value)})
 		}
@@ -330,16 +330,16 @@ func TestTextInputNativePendingEditCannotCrossSearchRecordPanelReset(t *testing.
 	before := len(a.commands.order)
 	reopen = true
 	tt.Type("late")
-	if !p.searchRecords.open || p.searchRecords.filter != "" || len(a.commands.order) != before+2 {
-		t.Fatal("old native input crossed search record reset", p.searchRecords.filter)
+	if !p.searchPanel.Open() || p.searchPanel.Filter() != "" || len(a.commands.order) != before+2 {
+		t.Fatal("old native input crossed search record reset", p.searchPanel.Filter())
 	}
 	if err := tt.Click("filter"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Type("first")
 	tt.Type("second")
-	if p.searchRecords.filter != "firstsecond" || !tt.Focused("filter") {
-		t.Fatal("normal filter edits lost client", p.searchRecords.filter)
+	if p.searchPanel.Filter() != "firstsecond" || !tt.Focused("filter") {
+		t.Fatal("normal filter edits lost client", p.searchPanel.Filter())
 	}
 }
 

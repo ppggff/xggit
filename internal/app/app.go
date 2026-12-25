@@ -68,9 +68,7 @@ import (
 	"xggit/internal/previewexec"
 	"xggit/internal/previewrender"
 	"xggit/internal/rowset"
-	"xggit/internal/searchread"
 	"xggit/internal/searchui"
-	"xggit/internal/searchview"
 	"xggit/internal/settingsui"
 	"xggit/internal/shellui"
 	"xggit/internal/stdwidgets"
@@ -359,51 +357,43 @@ type page struct {
 	children                                 map[string][]string
 	fileMap                                  map[string]gitread.File
 
-	raw                            []byte
-	module                         *gitread.SubmoduleInfo
-	tag                            tag.State
-	tagContent                     tag.Content
-	tagSource                      pageSource[pageui.Source]
-	largeFile                      bool
-	fileSize                       int64
-	diffSize                       int64
-	markdownInstance               uint64
-	md                             *markdownui.Runtime
-	previewResources               *previewexec.Lifetime
-	previewResourceError           string
-	toc                            *markdownTOC
-	diagramModes                   map[string]string
-	message                        string
-	blame                          blame.State
-	blameSource                    pageSource[blameui.Source]
-	resultIdentity                 resultProjectionIdentity
-	searchDocument                 searchview.Document
-	searchPosition                 stdwidgets.ListPosition
-	searchContextX, searchContextY float32
-	searchReadingVersion           uint64
-	searchDelivery                 searchview.Delivery
-	searchSource                   pageSource[searchui.Source]
-	searchReading                  searchReading
-	matches                        []gitread.Match
-	matchRow                       int
-	matchSelected                  rowset.Set[int]
-	searchSubset                   []searchread.Target
-	searchAdvance                  bool
-	recordSearch                   bool
-	recordHistoryVisit             bool // explicit new revision-page read; never persisted
-	searchRecords                  searchRecordPanel
-	artifactKind                   string
-	artifactName                   string
-	compareA, compareB             string
-	pendingComment                 *collaboration.Anchor
-	pendingLine                    int
+	raw                  []byte
+	module               *gitread.SubmoduleInfo
+	tag                  tag.State
+	tagContent           tag.Content
+	tagSource            pageSource[pageui.Source]
+	largeFile            bool
+	fileSize             int64
+	diffSize             int64
+	markdownInstance     uint64
+	md                   *markdownui.Runtime
+	previewResources     *previewexec.Lifetime
+	previewResourceError string
+	toc                  *markdownTOC
+	diagramModes         map[string]string
+	message              string
+	blame                blame.State
+	blameSource          pageSource[blameui.Source]
+	resultIdentity       resultProjectionIdentity
+	search               search.State
+	searchPanel          search.Panel
+	searchJob            cmdexec.Slot // reads the file around a match
+	searchSource         pageSource[searchui.Source]
+	searchAdvance        bool
+	recordSearch         bool
+	recordHistoryVisit   bool // explicit new revision-page read; never persisted
+	artifactKind         string
+	artifactName         string
+	compareA, compareB   string
+	pendingComment       *collaboration.Anchor
+	pendingLine          int
 }
 
 func newPage(r *gitread.Repo, title string, kind pagekind.Kind) *page {
 	p := &page{
 		pageState:       pageState{id: operation.Token(), repo: r, title: title, kind: kind, onlyFile: true},
-		commandInstance: historyCommandIdentity.Add(1), zoom: 1, matchRow: -1,
-		blame:          blame.New(),
+		commandInstance: historyCommandIdentity.Add(1), zoom: 1,
+		blame: blame.New(), search: search.New(),
 		pageQueryState: pageQueryState{draft: historyread.NewDraft()}, historyPageState: historyPageState{row: -1},
 	}
 	if h := p.historyState(); h != nil {
@@ -905,7 +895,7 @@ func Run(paths []string) error {
 					p.statsJob.Stop()
 					p.fileJob.Stop()
 					p.treeJob.Stop()
-					p.searchReading.job.Stop()
+					p.searchJob.Stop()
 				}
 			}
 			if a.bindingFactory != nil {
@@ -1253,7 +1243,7 @@ func (a *App) switchWorktree(s *session, path string, activation ...bool) {
 	var selection uint64
 	match := 0
 	if focus != nil {
-		selection, match = focus.selected.Revision(), focus.matchRow
+		selection, match = focus.selected.Revision(), focus.search.Row()
 	}
 	if path == s.repo.Path {
 		s.workJob.Stop()
@@ -1270,7 +1260,7 @@ func (a *App) switchWorktree(s *session, path string, activation ...bool) {
 			return nil, fmt.Errorf("工作树已不属于原仓库")
 		}
 		return func() {
-			activate = activate && lifetime == a.navigationFocus() && foreground == s && a.current() == foreground && s.current() == focus && (focus == nil || focus.selected.Revision() == selection && focus.matchRow == match)
+			activate = activate && lifetime == a.navigationFocus() && foreground == s && a.current() == foreground && s.current() == focus && (focus == nil || focus.selected.Revision() == selection && focus.search.Row() == match)
 			if !activate && s.current() == s.pages.At(0) && (foreground == s || a.current() == s) {
 				// Replacing a selected first slot is itself a focus change.
 				s.workJob.Result, s.workJob.Completed = "canceled", false

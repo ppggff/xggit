@@ -99,7 +99,7 @@ func (a *App) preparePageCreation(id string, args cmdexec.Args, s *session, p *p
 		}
 	case "search.open":
 		if p.kind == pagekind.Search {
-			if _, err := searchRowForTarget(p, args); err != nil {
+			if _, err := p.search.Named(args.Path, args.Line); err != nil {
 				return args, nil, err
 			}
 		} else if !hasHistory(p) || p.row < 0 || p.row >= len(p.graph.Rows) {
@@ -135,7 +135,7 @@ func (a *App) preparePageCreation(id string, args cmdexec.Args, s *session, p *p
 		}
 	case "results.open":
 		if p.kind == pagekind.Search {
-			if !hasSelectedMatch(p) {
+			if p.search.Marked().Len() == 0 {
 				return args, nil, fmt.Errorf("请先选择搜索结果")
 			}
 		} else if !hasHistory(p) || !hasSelectedHistory(p) {
@@ -202,8 +202,11 @@ func (a *App) applyPageCreation(v *readLifecycleIntent) error {
 		a.codeSearch(s, &page{pageQueryState: pageQueryState{draft: historyread.NewDraft().WithText(*args.Query).WithRegexp(*args.Regexp)}, pageState: pageState{repo: p.repo, kind: p.kind, ReadingTarget: p.ReadingTarget, sourceRev: p.sourceRev}})
 	case "search.open":
 		if p.kind == pagekind.Search {
-			row, _ := searchRowForTarget(p, args)
-			return a.openMatchedFile(v, p.matches[row])
+			row, err := p.search.Named(args.Path, args.Line)
+			if err != nil {
+				return err
+			}
+			return a.openMatchedFile(v, p.search.Matches()[row])
 		}
 		return fmt.Errorf("缺少历史结果消息准备合同")
 	case "stash.open":

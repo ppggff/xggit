@@ -592,11 +592,9 @@ Reading.MatchesColumns.Widths
 Reading.SearchSplit
   history,tag,file,blame,search,compare,working,stash,todo: -
 Reading.SearchX
-  search: -
-  history,tag,file,blame,compare,working,stash,todo: Reading.SearchX=1.5
+  history,tag,file,blame,search,compare,working,stash,todo: -
 Reading.SearchY
-  search: -
-  history,tag,file,blame,compare,working,stash,todo: Reading.SearchY=1.5
+  history,tag,file,blame,search,compare,working,stash,todo: -
 Reading.SourceDigest
   tag,blame,search,todo: -
   history,file,compare,working,stash: Reading.SourceDigest="changed"

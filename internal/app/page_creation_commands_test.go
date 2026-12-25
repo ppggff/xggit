@@ -106,7 +106,7 @@ func TestPageCreationCommandsPublishAndKeepRepositoryReadonly(t *testing.T) {
 					t.Fatal(task)
 				}
 			}
-			if id == "code.search" && (!p.draft.Regexp() || len(p.matches) == 0) {
+			if id == "code.search" && (!p.draft.Regexp() || len(p.search.Matches()) == 0) {
 				t.Fatal("lost regexp or matches")
 			}
 			if id == "artifact.open" && len(p.raw) == 0 || id == "file.blame" && len(p.blame.Lines()) == 0 {
@@ -389,7 +389,7 @@ func TestPageCreationSearchIconAndRunUseStableCommands(t *testing.T) {
 	a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id}))))
 	pages := s.pages.Len()
 	r = readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text(""), Kind: "code"})
-	if len(p.matches) != 0 || s.pages.Len() != pages || !reflect.DeepEqual(lifecycleFacts(r), []string{"history.inputs.applied"}) {
+	if len(p.search.Matches()) != 0 || s.pages.Len() != pages || !reflect.DeepEqual(lifecycleFacts(r), []string{"history.inputs.applied"}) {
 		t.Fatal("in-page search created a page or failed clear", r)
 	}
 }

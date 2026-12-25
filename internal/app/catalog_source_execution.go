@@ -193,7 +193,7 @@ func (a *App) installCatalogSource(e *cmdexec.Execution, p *catalogSourceInstall
 			effects = append(effects, cmdkernel.Effect{Kind: "repository.closed", Before: cmdkernel.Target{Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&after)}}})
 		}
 		if p.reused {
-			for _, j := range []*cmdexec.Slot{&p.page.primaryJob, &p.page.detailJob, &p.page.fileJob, &p.page.treeJob, &p.page.searchReading.job} {
+			for _, j := range []*cmdexec.Slot{&p.page.primaryJob, &p.page.detailJob, &p.page.fileJob, &p.page.treeJob, &p.page.searchJob} {
 				j.Stop()
 			}
 		}

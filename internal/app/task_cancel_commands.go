@@ -56,7 +56,7 @@ func (p *page) jobRefs(s *session) [pageJobCount]commandJobRef {
 		pageMetadataSlot:   {&p.metadataJob, s, p, "commit-info"},
 		pageFileSlot:       {&p.fileJob, s, p, "file"},
 		pageTreeSlot:       {&p.treeJob, s, p, "tree"},
-		pageSearchSlot:     {&p.searchReading.job, s, p, "search-context"},
+		pageSearchSlot:     {&p.searchJob, s, p, "search-context"},
 		pageStatisticsSlot: {&p.statsJob, s, p, "file-statistics"},
 		pageAvatarsSlot:    {&p.avatarJob, s, p, "avatars"},
 	}
@@ -356,7 +356,7 @@ func (a *App) applyTaskCancel(e *cmdexec.Execution) error {
 				cancelPageHistoryRead(p)
 				if v.cascade {
 					p.fileJob.Stop()
-					p.searchReading.job.Stop()
+					p.searchJob.Stop()
 				}
 			case "tree":
 				cancelDirectoryRead(p)
@@ -427,7 +427,7 @@ func (a *App) taskRuns(identity string) bool {
 
 func cancelPageHistoryRead(p *page) {
 	p.primaryJob.Stop()
-	if p.restoring() || p.listTarget() != nil {
+	if p.restoring() || p.listTarget() != nil || p.searchWaiting() {
 		p.primaryJob.Err = "读取已取消，请刷新重试"
 	}
 }

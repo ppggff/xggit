@@ -28,7 +28,7 @@ func adapterMembers(pkg, adapter string) string {
 		}
 	case "xggit/internal/stdwidgets":
 		switch pkg {
-		case "app", "blame", "blameview", "connectionview", "historyview", "logs", "logview", "filetreeview", "navigationview", "operationsview", "searchview":
+		case "app", "blame", "blameview", "connectionview", "historyview", "logs", "logview", "filetreeview", "navigationview", "operationsview", "search", "searchview":
 			return "ListPosition"
 		case "viewui":
 			return "Observation TextField"

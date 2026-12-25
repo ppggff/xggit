@@ -13,13 +13,6 @@ import (
 	"xggit/internal/refname"
 )
 
-type searchRecordPanel struct {
-	revision     uint64
-	inputSession uint64
-	open         bool
-	filter       string
-}
-
 func recordKey(r *gitread.Repo) string {
 	if r.Common != "" {
 		return r.Identity()

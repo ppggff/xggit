@@ -104,7 +104,7 @@ func TestFrequentUIKeyboardFlowMatrix(t *testing.T) {
 					settleKeyboard(tt)
 					readRun(t, a, wait, "navigation.back", cmdexec.Args{})
 					settleKeyboard(tt)
-					if a.current().current() != search || search.draft.Text() != "search draft 未提交" || search.searchReading.text != "new" {
+					if a.current().current() != search || search.draft.Text() != "search draft 未提交" || search.search.Query().Text != "new" {
 						t.Fatal("search return mixed draft with applied results")
 					}
 					readRun(t, a, wait, "navigation.files.open", cmdexec.Args{})

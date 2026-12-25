@@ -23,11 +23,18 @@ func TestSearchPackagesRejectWritableOwnersExecutorsAndSharedProjections(t *test
 		{"internal/searchcommand/helper.go", `type Client struct{Owner *App}`, "projection or report leaks authority"},
 		{"internal/searchread/helper.go", `import "github.com/egoist/mygo/ui";func hidden(){_=ui.NewWindow}`, "imports writable owner or executor"},
 		{"internal/app/helper.go", `type page struct{matchList ui.ListState}`, "Core retains native search state"},
-		{"internal/app/helper.go", `type resultSelected struct{ui.Selection[int]}`, "business state retains native SDK object"},
+		{"internal/app/helper.go", `type searchFrame struct{chosen ui.Selection[int]}`, "business state retains native SDK object"},
 		{"internal/app/helper.go", `import "xggit/internal/searchcommand";func helper(){_=searchcommand.Bind}`, "command callbacks escape Core assembly"},
 		{"internal/app/blame_read_result.go", `func(a *App)publishBlameResult(plan *blameRead,result blameReadResult)bool{_ = cmdkernel.Target{Owner:plan.guard.Owner};return true}`, "publishes without the shared publication"},
-		{"internal/app/search_context_result.go", `func(a *App)searchContextReadCurrent(plan *searchContextRead)bool{return true}`, "guard missing searchContextReadCurrent"},
-		{"internal/app/search_read_result.go", `func(a *App)publishSearchResult(plan *searchReadPlan,result searchReadResult)bool{installSearchResult(plan,result);return true}`, "publication acts before its admission"},
+		{"internal/app/search_context_result.go", `func(a *App)nearbyCurrent(plan *nearbyRead)bool{return true}`, "guard missing nearbyCurrent"},
+		{"internal/app/search_read_result.go", `func(a *App)publishSearchResult(plan *searchRead,result searchReadResult)bool{plan.page.showResults(plan.next,result.results);return true}`, "publication acts before its admission"},
+		{"internal/app/helper.go", `func helper(p *page){p.search=search.New()}`, "changes outside its owner"},
+		{"internal/app/helper.go", `func helper(p *page){p.search=p.search.WithResults(next,results)}`, "changes outside its owner"},
+		{"internal/app/helper.go", `func helper(p *page){(*p).searchPanel=search.Panel{}}`, "changes outside its owner"},
+		{"internal/app/helper.go", `func helper(h searchHost){h.SetState(search.New())}`, "changes for a command of its feature only"},
+		{"internal/app/search_pages.go", `func(h searchHost)SetState(v search.State){h.page.search=v.WithSelection(1,nil)}`, "changes outside its owner"},
+		{"internal/app/search_host.go", `func(a *App)consumeSearchReport(port *searchCommandPort,report searchui.Report)error{a.searchContext(port.frame.page);return nil}`, "host renders or owns business publication"},
+		{"internal/app/search_pages.go", `func(a *App)resolveSearchStep(args cmdexec.Args)(*session,search.PageHost,feature.Intent[search.PageHost],error){return nil,nil,nil,nil}`, "source or lifecycle guard missing resolveSearchStep"},
 	} {
 		t.Run(tc.want, func(t *testing.T) {
 			root := t.TempDir()

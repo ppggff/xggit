@@ -218,7 +218,10 @@ func buildCommandAvailabilityProfiles() map[feature.AvailabilityID]availabilityP
 			if a.workspaceModalOpen() {
 				return "请先关闭当前面板"
 			}
-			return resultPageDisabled(a.page, d.ID)
+			if a.page.kind == pagekind.Search {
+				return a.searchHost().Page().Blocked()
+			}
+			return historyResultsDisabled(a.page, d.ID)
 		})),
 		availableReading:    base(availabilityCheck(func(a availabilityContext, d commandDefinition) string { return readingPageDisabled(a.page, d.ID) })),
 		availableQueryRetry: base(availabilityCheck(availableModalTarget), availabilityCheck(func(a availabilityContext, _ commandDefinition) string { return retryQueryDisabled(a.page) })),

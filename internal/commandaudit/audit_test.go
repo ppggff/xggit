@@ -2025,7 +2025,7 @@ func TestPageRestoreCannotReintroduceAmbientBridgeOrLeakReaderAuthority(t *testi
 }
 
 func TestPageSnapshotValueInstallersCannotReplayCommands(t *testing.T) {
-	for _, name := range []string{"applyPageInputs", "applyRestoredPageInputs", "awaitRestore", "awaitBlame", "showBlame", "restorePageReading", "restoreHistoryReading", "restoreResultSelection"} {
+	for _, name := range []string{"applyPageInputs", "applyRestoredPageInputs", "awaitRestore", "awaitBlame", "showBlame", "restorePageReading", "restoreHistoryReading", "savedSearchTarget"} {
 		root := t.TempDir()
 		writeSource(t, root, "restore.go", "package app\nfunc "+name+"(){a.invokeCommand(\"history.search\",\"restore\",args)}")
 		r, err := Scan(root)
@@ -2051,7 +2051,8 @@ func TestRepositorySnapshotAndReadPublicationCannotRegainFallbackAuthority(t *te
 		{"repository_snapshot_read.go", `func(a *App) repositorySnapshotReadCurrent(v *repositorySnapshotRead)bool{return true}`, "loses instance"},
 		{"read_lifecycle.go", `func(a *App) publishReadModel(kind string,apply func())bool{apply();return true}`, "original execution"},
 		{"read_lifecycle.go", `func(a *App) publishReadModel(e *cmdexec.Execution,apply func())bool{if e==nil{apply();return true};return true}`, "mandatory original contract"},
-		{"read_lifecycle.go", `func(a *App) publishReadModel(e *cmdexec.Execution,apply func())bool{if e==nil||e.Kernel==nil||lifecycleOf(e)==nil&&undoOf(e)==nil||a.commands.active!=e||!a.taskOwnerAllowed(e,a.commands.activeTask){apply();return false};return true}`, "rejection performs business work"},
+		{"read_lifecycle.go", `func(a *App) publishReadModel(e *cmdexec.Execution,apply func())bool{if e==nil||e.Kernel==nil||!readsPages(e)||a.commands.active!=e||!a.taskOwnerAllowed(e,a.commands.activeTask){apply();return false};return true}`, "rejection performs business work"},
+		{"read_lifecycle.go", `func readsPages(e *cmdexec.Execution) bool{return true}`, "mandatory original contract"},
 		{"app.go", `func(a *App) open(path string){a.openConfigured(nil,path,nil)}`, "retired repository open bridge"},
 		{"app.go", `func(a *App) openConfigured(e *cmdexec.Execution,path string,ep *Endpoint){run()}`, "mandatory original contract"},
 		{"session.go", `func(a *App) nextOpen(){a.commands.active,a.commands.activeTask=nil,nil}`, "startup queue manipulates"},

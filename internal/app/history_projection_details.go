@@ -44,7 +44,7 @@ func (a *App) historyDetails(f *historyFrame, c *ui.Context, v *historyview.Valu
 		v.ClearConditions = f.control(f.tr("全部清除"), "", "history.filters.clear", cmdexec.Args{}, false, false)
 		v.ClearConditions.Tooltip = f.tr("清除全部过滤条件，保留历史范围")
 	}
-	for _, field := range []struct{ name, value, label string }{{"path", p.draft.Filter().Path, "清除路径过滤"}, {"since", p.draft.Filter().Since, "清除起始日期"}, {"until", p.draft.Filter().Until, "清除结束日期"}, {"search-records", p.searchRecords.filter, "清除搜索记录过滤"}} {
+	for _, field := range []struct{ name, value, label string }{{"path", p.draft.Filter().Path, "清除路径过滤"}, {"since", p.draft.Filter().Since, "清除起始日期"}, {"until", p.draft.Filter().Until, "清除结束日期"}, {"search-records", p.searchPanel.Filter(), "清除搜索记录过滤"}} {
 		if field.value != "" {
 			v.ClearFields = append(v.ClearFields, historyview.NamedControl{Name: field.name, Control: f.control(f.tr(field.label), "close", "search.input", cmdexec.Args{Target: field.name, Query: cmdexec.Text("")}, false, false)})
 		}
@@ -53,7 +53,7 @@ func (a *App) historyDetails(f *historyFrame, c *ui.Context, v *historyview.Valu
 	for _, starred := range []bool{true, false} {
 		for _, record := range records {
 			detail := record.Where(localeText([]string{c.Locale()}))
-			if record.Starred != starred || !strings.Contains(strings.ToLower(f.tr(gitread.SearchKindLabel(record.Query.Kind))+" "+record.Query.Kind+" "+record.Query.SearchLabel()+" "+detail), strings.ToLower(p.searchRecords.filter)) {
+			if record.Starred != starred || !strings.Contains(strings.ToLower(f.tr(gitread.SearchKindLabel(record.Query.Kind))+" "+record.Query.Kind+" "+record.Query.SearchLabel()+" "+detail), strings.ToLower(p.searchPanel.Filter())) {
 				continue
 			}
 			mode, label := "star", "收藏搜索"

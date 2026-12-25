@@ -24,7 +24,7 @@ func (a *App) keyboardPlace() keyboard.Place {
 	}
 	v.Page, v.Kind, v.Restoring = p.id, p.kind, p.restorePending()
 	v.Commits, v.Unchosen, v.Loading = p.hasCommitTable(), hasHistory(p) && p.commit.OID == "", p.loadingSnapshot
-	v.Subset, v.Context = len(p.searchSubset) > 0, p.searchReading.lines != nil && !p.searchReading.job.Busy && p.searchReading.job.Err == ""
+	v.Subset, v.Context = len(p.search.Subset()) > 0, p.search.Ready() && !p.searchJob.Busy && p.searchJob.Err == ""
 	v.Readable = !p.fileJob.Busy && !p.largeFile && p.module == nil && len(p.files) > 0 && p.fileJob.Err == ""
 	switch {
 	case p.preview == 0 && p.hasDiff():
@@ -64,7 +64,7 @@ func (a *App) workspaceFocusIdentity(target, key string) string {
 			value.Document = cmdkernel.Key(struct {
 				Row, File string
 				Seq       uint64
-			}{fmt.Sprint(p.matchRow), p.currentPath, p.searchReading.job.Seq})
+			}{fmt.Sprint(p.search.Row()), p.currentPath, p.searchJob.Seq})
 		}
 	}
 	return cmdkernel.Key(value)
@@ -190,10 +190,11 @@ func (w keyboardWindow) Rows() string {
 		return ""
 	}
 	first := ""
-	if len(p.matches) > 0 {
-		first = fmt.Sprintf("%p", &p.matches[0])
+	matches := p.search.Matches()
+	if len(matches) > 0 {
+		first = fmt.Sprintf("%p", &matches[0])
 	}
-	return cmdkernel.Key([]any{p.commandInstance, p.primaryJob.Seq, p.sourceRev, first, len(p.matches), p.searchReading.text, p.searchReading.regexp})
+	return cmdkernel.Key([]any{p.commandInstance, p.primaryJob.Seq, p.sourceRev, first, len(matches), p.search.Query().Text, p.search.Query().Regexp})
 }
 
 func (a *App) workspaceModalOpen() bool {

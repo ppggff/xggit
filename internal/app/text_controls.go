@@ -26,7 +26,7 @@ func (a *App) textLifetime(key string) string {
 				if p != nil && p.id == id {
 					scene := uint64(0)
 					if strings.HasSuffix(key, "/search-records") {
-						scene = p.searchRecords.inputSession
+						scene = p.searchPanel.Input()
 					}
 					if strings.HasSuffix(key, "/toc") && p.toc != nil {
 						scene = p.toc.inputInstance

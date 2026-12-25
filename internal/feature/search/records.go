@@ -1,4 +1,5 @@
-// Package search is what the application keeps of earlier searches.
+// Package search is a page of search results, what it saves and restores, and
+// the record of earlier searches.
 package search
 
 import (

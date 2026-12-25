@@ -48,6 +48,7 @@ func registeredFeatures() []registeredFeature {
 		bindFeature(sidebar.Feature(), func(t availabilityContext) sidebar.Host { return t.sidebarHost() }),
 		bindFeature(favorites.Feature(), func(t availabilityContext) favorites.Host { return t.favoritesHost() }),
 		bindFeature(search.Feature(), func(t availabilityContext) search.Host { return t.searchRecordsHost() }),
+		bindFeature(search.Pages(), func(t availabilityContext) search.PageHost { return t.searchHost() }),
 	}
 }
 

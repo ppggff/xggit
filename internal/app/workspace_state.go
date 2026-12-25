@@ -18,6 +18,7 @@ import (
 	"xggit/internal/feature/connections"
 	"xggit/internal/feature/logs"
 	"xggit/internal/feature/operations"
+	"xggit/internal/feature/search"
 	"xggit/internal/feature/settings"
 	"xggit/internal/feature/tag"
 	"xggit/internal/feature/theme"
@@ -25,7 +26,6 @@ import (
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
-	"xggit/internal/searchread"
 	"xggit/internal/sessionstate"
 	"xggit/internal/stdreader"
 	"xggit/internal/stdwidgets"
@@ -49,25 +49,26 @@ type pageInputs struct {
 	FiltersOpen                                bool
 	ConditionsHidden                           bool `json:",omitempty"`
 	CompareA, CompareB                         string
-	SearchRecordsOpen                          bool
-	SearchRecordsFilter                        string
+	savedSearchPanel
 }
 type savedTag = tag.Saved
 type savedBlame = blame.Saved
+type savedMatches = search.Saved
+type savedSearchPanel = search.SavedPanel
 type pageReading struct {
 	SourceDigest     string  `json:",omitempty"`
 	DiffDigest       string  `json:",omitempty"`
 	DiffSplitPercent float32 `json:",omitempty"`
 	savedTag
 	savedBlame
-	MatchesAnchor                                        *searchread.Target `json:",omitempty"`
-	MatchesColumnVersion                                 int                `json:",omitempty"`
-	BlameColumnVersion                                   int                `json:",omitempty"`
-	FilesColumnVersion                                   int                `json:",omitempty"`
-	FilesAnchor                                          string             `json:",omitempty"`
-	HistoryColumnVersion                                 int                `json:",omitempty"`
+	savedMatches
+	MatchesColumnVersion                                 int    `json:",omitempty"`
+	BlameColumnVersion                                   int    `json:",omitempty"`
+	FilesColumnVersion                                   int    `json:",omitempty"`
+	FilesAnchor                                          string `json:",omitempty"`
+	HistoryColumnVersion                                 int    `json:",omitempty"`
 	ImageX, ImageY, InfoX, InfoY, ConditionX, ConditionY float32
-	History, Files, Matches                              stdwidgets.ListPosition
+	History, Files                                       stdwidgets.ListPosition
 	Columns                                              ui.TableLayout `json:",omitzero"`
 	FilesColumns, BlameColumns, MatchesColumns           ui.TableLayout `json:",omitzero"`
 	GraphX                                               float32
@@ -78,12 +79,7 @@ type pageReading struct {
 	TOCOpen                                              bool
 	TOCFilter                                            string
 	DiagramModes                                         map[string]string `json:",omitempty"`
-	SearchX, SearchY                                     float32
-	SearchSplit                                          float32 `json:",omitempty"`
-	MatchSelected                                        []int
-	MatchRow                                             int
-	MatchTarget                                          *searchread.Target
-	MatchSelectedTargets                                 []searchread.Target
+	SearchSplit                                          float32           `json:",omitempty"`
 	Zoom                                                 float32
 	ImageFit                                             bool `json:",omitempty"`
 }
@@ -542,7 +538,7 @@ func captureInputs(p *page) *pageInputs {
 	if p.kind == pagekind.Blame {
 		path = p.currentPath
 	}
-	return &pageInputs{EditingTerm: d.Term(), Find: p.historyFind, ComparisonFind: p.comparisonFind, FileFilter: p.fileOptions.Filter(), Text: d.Text(), Kind: d.Kind(), Path: path, Since: p.query.Since, Until: p.query.Until, Regexp: d.Regexp(), Follow: p.follow, Filters: slices.Clone(p.query.Filters), FilterDraft: d.Filter(), FiltersOpen: p.filtersOpen, ConditionsHidden: p.conditionsHidden, CompareA: p.compareA, CompareB: p.compareB, SearchRecordsOpen: p.searchRecords.open, SearchRecordsFilter: p.searchRecords.filter}
+	return &pageInputs{EditingTerm: d.Term(), Find: p.historyFind, ComparisonFind: p.comparisonFind, FileFilter: p.fileOptions.Filter(), Text: d.Text(), Kind: d.Kind(), Path: path, Since: p.query.Since, Until: p.query.Until, Regexp: d.Regexp(), Follow: p.follow, Filters: slices.Clone(p.query.Filters), FilterDraft: d.Filter(), FiltersOpen: p.filtersOpen, ConditionsHidden: p.conditionsHidden, CompareA: p.compareA, CompareB: p.compareB, savedSearchPanel: p.searchPanel.Save()}
 }
 func applyInputs(p *page, v *pageInputs) {
 	if v == nil {
@@ -555,57 +551,18 @@ func applyInputs(p *page, v *pageInputs) {
 	p.filtersOpen = v.FiltersOpen
 	p.conditionsHidden = v.ConditionsHidden
 	p.compareA, p.compareB = v.CompareA, v.CompareB
-	revision, inputSession := p.searchRecords.revision, p.searchRecords.inputSession
-	if p.searchRecords.open != v.SearchRecordsOpen || p.searchRecords.filter != v.SearchRecordsFilter {
-		revision++
-		inputSession++
-	}
-	p.searchRecords = searchRecordPanel{open: v.SearchRecordsOpen, filter: v.SearchRecordsFilter, revision: revision, inputSession: inputSession}
+	p.searchPanel = p.searchPanel.Restored(v.savedSearchPanel)
 }
 func captureReading(p *page) *pageReading {
 	p.captureTagComponentPose()
 	p.captureInfoComponentPose()
 	p.captureSearchComponentPose()
-	v := &pageReading{savedTag: p.tag.Save(), savedBlame: p.blame.WithPosition(p.blameViewport()).Save(), ImageX: p.imageX, ImageY: p.imageY, InfoX: p.infoX, InfoY: p.infoY, ConditionX: p.historyConditionX, ConditionY: p.historyConditionY, History: p.historyPosition, Files: p.filesPosition, FilesAnchor: p.filesAnchor, Matches: p.searchViewport(), GraphX: p.graphX, SearchX: p.searchContextX, SearchY: p.searchContextY, MatchRow: p.matchRow, Zoom: p.zoom, ImageFit: p.imageFit}
-	if p.kind == pagekind.Search && v.Matches.Row >= 0 && v.Matches.Row < len(p.matches) {
-		hit := p.matches[v.Matches.Row]
-		v.MatchesAnchor = &searchread.Target{Path: hit.Path, Line: hit.Line}
-	}
-	if p.kind == pagekind.Search && p.searchReading.row != p.matchRow {
-		v.SearchX, v.SearchY = 0, 0
-	}
+	v := &pageReading{savedTag: p.tag.Save(), savedBlame: p.blame.WithPosition(p.blameViewport()).Save(), ImageX: p.imageX, ImageY: p.imageY, InfoX: p.infoX, InfoY: p.infoY, ConditionX: p.historyConditionX, ConditionY: p.historyConditionY, History: p.historyPosition, Files: p.filesPosition, FilesAnchor: p.filesAnchor, savedMatches: p.search.Save(), GraphX: p.graphX, Zoom: p.zoom, ImageFit: p.imageFit}
 	v.Files, v.FilesAnchor = p.fileTreeViewport()
 	v.ImageX, v.ImageY = p.fileBodyImagePosition()
 	if hasHistory(p) {
 		v.HistoryCursor = historyGraphCursor(p)
 	}
-	if p.kind == pagekind.Search && p.searchReading.index != nil {
-		v.MatchSelectedTargets = []searchread.Target{}
-	}
-	for _, i := range p.matchSelected.Sorted() {
-		v.MatchSelected = append(v.MatchSelected, i)
-		if i >= 0 && i < len(p.matches) {
-			v.MatchSelectedTargets = append(v.MatchSelectedTargets, searchread.Target{Path: p.matches[i].Path, Line: p.matches[i].Line})
-		}
-	}
-	if p.matchRow >= 0 && p.matchRow < len(p.matches) {
-		v.MatchTarget = &searchread.Target{Path: p.matches[p.matchRow].Path, Line: p.matches[p.matchRow].Line}
-	}
-	if target := p.listTarget(); p.kind == pagekind.Search && target != nil && target.Reading != nil && v.MatchTarget == nil {
-		saved := target.Reading
-		v.MatchRow = saved.MatchRow
-		v.MatchSelected = slices.Clone(saved.MatchSelected)
-		v.MatchSelectedTargets = slices.Clone(saved.MatchSelectedTargets)
-		if saved.MatchesAnchor != nil {
-			anchor := *saved.MatchesAnchor
-			v.MatchesAnchor = &anchor
-		}
-		if saved.MatchTarget != nil {
-			target := *saved.MatchTarget
-			v.MatchTarget = &target
-		}
-	}
-
 	if pending := p.detail.next.reading; pending != nil && pending.Reading != nil && pending.Comparison == p.Comparison && pending.CurrentPath == p.currentPath && pending.Mode == p.mode && pending.Side == p.Side && pending.Scope == p.Scope && (p.sourceRev == "" || pending.SourceRev == "" || pending.SourceRev == p.sourceRev) {
 		// The file payload has not installed its readers yet. Preserve reading
 		// from the same installed snapshot; this is data, never a pending action.
@@ -674,8 +631,7 @@ func restorePageReading(p *page, v *pageReading) {
 	}
 	p.restoreFilesPosition(v.Files, v.FilesAnchor)
 	p.blame = p.blame.MovedTo(blame.Restore(v.savedBlame).Position())
-	p.restoreSearchPosition(v.Matches)
-	p.searchContextX, p.searchContextY = v.SearchX, v.SearchY
+	p.search = p.search.ScrolledTo(v.savedMatches)
 	p.zoom, p.imageFit = v.Zoom, v.ImageFit
 }
 

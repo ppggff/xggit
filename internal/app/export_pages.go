@@ -68,11 +68,11 @@ func (h exportHost) Source() export.Source {
 		v.Document = &export.Document{Kind: p.artifactKind, Name: p.artifactName, Revision: p.Comparison.New, Text: slices.Clone(p.raw)}
 	}
 	if p.kind == pagekind.Search {
-		v.Matches = &export.Matches{Token: resultProjectionToken(p), SelectionToken: resultSelectionToken(p), Revision: p.sourceRev, Text: p.searchReading.text, Regexp: p.searchReading.regexp, Rows: func(selected bool) []gitread.Match {
+		v.Matches = &export.Matches{Token: resultProjectionToken(p), SelectionToken: resultSelectionToken(p), Revision: p.sourceRev, Text: p.search.Query().Text, Regexp: p.search.Query().Regexp, Rows: func(selected bool) []gitread.Match {
 			if selected {
-				return selectedMatches(p)
+				return p.search.MarkedMatches()
 			}
-			return slices.Clone(p.matches)
+			return slices.Clone(p.search.Matches())
 		}}
 	}
 	if hasHistory(p) {

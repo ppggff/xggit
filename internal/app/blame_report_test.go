@@ -139,7 +139,7 @@ func TestBlameIsDisabledWhileItCannotBeUsed(t *testing.T) {
 func TestBlameHostDescribesItsPage(t *testing.T) {
 	a, p := threeBlameLines(t)
 	s := a.current()
-	host := func() blameHost { return blameHost{featureHost: featureHost{a}, owner: s, page: p} }
+	host := func() blameHost { return blameHost{pageHost{featureHost: featureHost{a}, owner: s, page: p}} }
 	v := host().Page()
 	if !v.Open || v.Reading || v.Unfinished || v.Elsewhere || v.Covered || v.Unavailable || v.Revision != p.sourceRev || v.Path != p.currentPath || v.Read != p.primaryJob.Seq || v.Lines != resultProjectionToken(p) || v.Selection != resultSelectionToken(p) || v.State.Row() != 1 {
 		t.Fatalf("%+v", v)
@@ -171,13 +171,13 @@ func TestBlameHostDescribesItsPage(t *testing.T) {
 	if !host().Page().Elsewhere {
 		t.Error("another worktree")
 	}
-	if v = (blameHost{featureHost: featureHost{a}, owner: s, page: first}).Page(); v.Open || v.Lines != "" {
+	if v = (blameHost{pageHost{featureHost: featureHost{a}, owner: s, page: first}}).Page(); v.Open || v.Lines != "" {
 		t.Error("a page of another kind", v)
 	}
-	if v = (blameHost{featureHost: featureHost{a}}).Page(); v.Open || v.Unavailable {
+	if v = (blameHost{pageHost{featureHost: featureHost{a}}}).Page(); v.Open || v.Unavailable {
 		t.Error("no page", v)
 	}
-	if location, guard := (blameHost{featureHost: featureHost{a}}).Place(); location != "" || guard.Owner.PageID != "" {
+	if location, guard := (blameHost{pageHost{featureHost: featureHost{a}}}).Place(); location != "" || guard.Owner.PageID != "" {
 		t.Error("no page has a place", location, guard)
 	}
 }
@@ -191,7 +191,7 @@ func TestBlameWaitingForItsSavedTargetKeepsWhatWasSaved(t *testing.T) {
 	}
 	next := newPage(p.repo, "restored", "blame")
 	next.awaitRestore(&saved)
-	location, _ := blameHost{featureHost: featureHost{a}, owner: a.current(), page: next}.Place()
+	location, _ := blameHost{pageHost{featureHost: featureHost{a}, owner: a.current(), page: next}}.Place()
 	again := pageSnapshot(next)
 	if location != saved.Path || again.Path != saved.Path || again.BlameLine != 2 || again.BlameRow != 1 || again.Reading == nil || again.Reading.Blame.Row != 2 {
 		t.Error(location, again.Path, again.BlameLine, again.BlameRow, again.Reading)
@@ -238,7 +238,7 @@ func TestBlamePoseCountsOnlyForWhatIsDrawnNow(t *testing.T) {
 
 func TestBlameCommitWithoutEffectsFailsTheCommand(t *testing.T) {
 	a, p := threeBlameLines(t)
-	h := blameHost{featureHost: featureHost{a}, owner: a.current(), page: p}
+	h := blameHost{pageHost{featureHost: featureHost{a}, owner: a.current(), page: p}}
 	_, guard := h.Place()
 	k, err := cmdkernel.New(t.Context(), cmdkernel.Start{ExecutionID: "one", CommandID: "blame.select", Target: cmdkernel.Target{Owner: guard.Owner}, Guard: guard})
 	if err != nil {

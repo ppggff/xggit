@@ -51,7 +51,7 @@ func pageRestoreSource(r *Report, rel string, file *ast.File) {
 		"restoreHistoryPage":             {"a.readRestoredHistory"},
 		"restoreTagPage":                 {"a.readRestoredTag"},
 		"restoreArtifactPage":            {"a.prepareArtifactName", "a.readSnapshotFileBody", "a.loadArtifact"},
-		"restoreSearchPage":              {"restoreCodeSearch", "p.matchSelected.Clear", "a.readRestoredSearch"},
+		"restoreSearchPage":              {"restoreCodeSearch", "a.readRestoredSearch"},
 		"restoreDetailPage":              {"p.ReadingTarget.StandaloneWorktreeFile", "a.readRestoredDetail", "p.buildTree", "a.readSnapshotFileBody", "a.loadFile"},
 		"restoreTodoPage":                {},
 	}

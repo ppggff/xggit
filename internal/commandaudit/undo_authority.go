@@ -254,13 +254,21 @@ func allowReturnedStaging(f *ast.FuncDecl, allowed map[*ast.Ident]bool) {
 // What Save of these features returns shows a change that is already on disk.
 // It runs once, as a statement of the publication that reports the change.
 func preparedInstallSource(r *Report, rel string, file *ast.File) {
-	if dir := path.Dir(rel); dir != "internal/feature/favorites" && dir != "internal/feature/search" {
+	dir := path.Dir(rel)
+	if dir != "internal/feature/favorites" && dir != "internal/feature/search" {
 		return
 	}
 	issue := func() {
 		r.Violations = append(r.Violations, "saved change installed outside its publication: "+rel)
 	}
 	for _, decl := range file.Decls {
+		// What a page of results keeps in the workspace file changes nothing.
+		savesPlace := dir == "internal/feature/search" && slices.Contains([]string{"saved.go", "state.go"}, path.Base(rel))
+		receiver := ""
+		if fn, ok := decl.(*ast.FuncDecl); ok && fn.Recv != nil && len(fn.Recv.List[0].Names) == 1 {
+			receiver = fn.Recv.List[0].Names[0].Name
+		}
+		savesPlace = savesPlace && receiver != "" && slices.Contains([]string{"State", "Panel"}, strings.TrimPrefix(nodePublicationText(decl.(*ast.FuncDecl).Recv.List[0].Type), "*"))
 		allowed := map[ast.Node]bool{}
 		installs := 0
 		ast.Inspect(decl, func(n ast.Node) bool {
@@ -298,7 +306,7 @@ func preparedInstallSource(r *Report, rel string, file *ast.File) {
 					issue()
 				}
 			case *ast.SelectorExpr:
-				if v.Sel.Name == "Save" && !allowed[v] {
+				if v.Sel.Name == "Save" && !allowed[v] && !(savesPlace && nodePublicationText(v.X) == receiver) {
 					issue()
 				}
 			case *ast.InterfaceType:

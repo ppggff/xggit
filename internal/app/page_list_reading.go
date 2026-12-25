@@ -8,7 +8,7 @@ import (
 )
 
 func (p *page) pageListTopDisabled() string {
-	if p == nil || p.restoreUnfinished() || p.listTarget() != nil {
+	if p == nil || p.restoreUnfinished() || p.searchWaiting() {
 		return "请等待页面恢复完成"
 	}
 	if p.behavior().top == nil {
@@ -45,8 +45,8 @@ func historyTop(p *page) listTop {
 		move: func() { p.restoreHistoryPosition(stdwidgets.ListPosition{}) }}
 }
 func searchTop(p *page) listTop {
-	return listTop{at: feature.PresentationSummary{Field: "search", Target: p.searchViewport().Row, Serial: p.searchReadingVersion},
-		move: func() { p.restoreSearchPosition(stdwidgets.ListPosition{}) }}
+	return listTop{at: feature.PresentationSummary{Field: "search", Target: p.searchViewport().Row, Serial: p.search.Version()},
+		move: func() { p.search = p.search.MovedTo(stdwidgets.ListPosition{}) }}
 }
 func blameTop(p *page) listTop {
 	return listTop{at: feature.PresentationSummary{Field: "blame", Target: p.blameViewport().Row, Serial: p.blame.Version()},

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"unicode/utf8"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/search"
 	"xggit/internal/gitread"
 	"xggit/internal/searchread"
 )
@@ -133,16 +134,16 @@ func TestSearchTargetAppliedFailedDraftAndPendingRestore(t *testing.T) {
 	if first == "" || navPageLocator(p) != first {
 		t.Fatal("first failed request followed draft")
 	}
-	p.resetSearchResults(nil, map[string]map[int]gitread.Match{}, "applied", false)
+	showMatches(p, search.Query{Text: "applied"})
 	first = navPageLocator(p)
 	p.draft = p.draft.WithText("changed draft").WithRegexp(true)
 	p.failedQuery.Query.Text = "new failed"
 	if navPageLocator(p) != first {
 		t.Fatal("draft/failure replaced applied target")
 	}
-	p.searchSubset = []searchread.Target{{Path: "z.go", Line: 2}, {Path: "a.go", Line: 3}, {Path: "a.go", Line: 3}}
+	p.search = p.search.Within([]searchread.Target{{Path: "z.go", Line: 2}, {Path: "a.go", Line: 3}, {Path: "a.go", Line: 3}})
 	subset := navPageLocator(p)
-	p.searchSubset = []searchread.Target{{Path: "a.go", Line: 3}, {Path: "z.go", Line: 2}}
+	p.search = p.search.Within([]searchread.Target{{Path: "a.go", Line: 3}, {Path: "z.go", Line: 2}})
 	if navPageLocator(p) != subset || subset == first {
 		t.Fatal("subset identity/order wrong")
 	}
@@ -159,7 +160,7 @@ func TestSearchTargetAppliedFailedDraftAndPendingRestore(t *testing.T) {
 		t.Fatal("identity restore changed target")
 	}
 	q.primary.clear()
-	q.awaitList(&saved)
+	q.search = q.search.Awaiting(savedSearchTarget(&saved))
 	if navPageLocator(q) != subset {
 		t.Fatal("search restore changed target")
 	}
@@ -169,7 +170,7 @@ func TestSearchTargetAppliedFailedDraftAndPendingRestore(t *testing.T) {
 	legacy.AppliedSearch = ""
 	legacy.SearchText = "applied"
 	legacy.SearchRegexp = false
-	q.awaitList(&legacy)
+	q.search = q.search.Awaiting(savedSearchTarget(&legacy))
 	if navPageLocator(q) != subset {
 		t.Fatal("legacy applied query changed target")
 	}
@@ -312,11 +313,13 @@ func TestLargeTargetMetadataIsBoundedAndLivePageIdsAreStable(t *testing.T) {
 	s := a.current()
 	p := newPage(s.repo, strings.Repeat("图", 1000), "search")
 	p.sourceRev = strings.Repeat("a", 64)
-	p.resetSearchResults(nil, map[string]map[int]gitread.Match{}, "applied", false)
+	showMatches(p, search.Query{Text: "applied"})
 	p.title = strings.Repeat("图", 1000)
+	var subset []searchread.Target
 	for i := 1; i <= 3000; i++ {
-		p.searchSubset = append(p.searchSubset, searchread.Target{Path: strings.Repeat("long", 20) + "/file.go", Line: i})
+		subset = append(subset, searchread.Target{Path: strings.Repeat("long", 20) + "/file.go", Line: i})
 	}
+	p.search = p.search.Within(subset)
 	s.pages.Append(p)
 	v := rememberRecentPage(t, a, p)
 	if v.TargetVersion != 1 || v.PageTarget != nil || !utf8.ValidString(v.Label) || len(v.Label) > 515 {

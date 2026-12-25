@@ -67,6 +67,7 @@ const (
 	handleLocation                        commandHandler = "location"
 	handleReadLifecycle                   commandHandler = "read-lifecycle"
 	handleReader                          commandHandler = "reader"
+	handleSearchStep                      commandHandler = "search-step"
 	handleSidebar                         commandHandler = "sidebar"
 	handleTree                            commandHandler = "tree"
 	handleUndo                            commandHandler = "undo"

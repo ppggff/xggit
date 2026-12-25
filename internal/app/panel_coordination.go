@@ -31,10 +31,10 @@ func panelsOf(e *cmdexec.Execution) *panelCoordination { return cmdexec.ValueOf[
 
 func (a *App) preparePanelCoordination(e *cmdexec.Execution) {
 	v := &panelCoordination{navigator: e.DismissSource && a.palette, navigatorRevision: a.navigator.revision, navigatorQuery: a.navigator.query, navigatorCategory: a.navigator.category, activity: a.activity.State.Open(), activityRevision: a.activity.State.Session(), settings: a.settings.State.Open(), settingsSession: a.settings.State.Session()}
-	if e.Result.CommandID == "search.replay" && lifecycleOf(e) != nil && lifecycleOf(e).origin != nil && lifecycleOf(e).origin.searchRecords.open {
+	if e.Result.CommandID == "search.replay" && lifecycleOf(e) != nil && lifecycleOf(e).origin != nil && lifecycleOf(e).origin.searchPanel.Open() {
 		v.sourceOwner, v.source = lifecycleOf(e).owner, lifecycleOf(e).origin
 		v.sourceGuard = a.historyOwnerGuard(v.sourceOwner, v.source)
-		v.sourceRevision, v.sourceFilter = v.source.searchRecords.revision, v.source.searchRecords.filter
+		v.sourceRevision, v.sourceFilter = v.source.searchPanel.Changes(), v.source.searchPanel.Filter()
 	}
 	e.Attach(v)
 	e.Kernel.AfterCommit = func() { a.coordinateCommittedPanels(e) }
@@ -127,7 +127,7 @@ func (a *App) coordinateCommittedPanels(e *cmdexec.Execution) {
 func (a *App) closeReplayedSearchRecords(e *cmdexec.Execution, v *panelCoordination) {
 	p, s := v.source, v.sourceOwner
 	v.source = nil
-	if !p.searchRecords.open || p.searchRecords.revision != v.sourceRevision || p.searchRecords.filter != v.sourceFilter {
+	if !p.searchPanel.Open() || p.searchPanel.Changes() != v.sourceRevision || p.searchPanel.Filter() != v.sourceFilter {
 		return
 	}
 	live := a.liveHistoryGuard(s, p)
@@ -138,8 +138,7 @@ func (a *App) closeReplayedSearchRecords(e *cmdexec.Execution, v *panelCoordinat
 	after := before.Clone()
 	feature.PresentationFact.In(after).Visible = false
 	if err := e.Kernel.CommitGuard(v.sourceGuard, live, []cmdkernel.Effect{{Kind: "panel.closed", Before: before, After: after}}, func() cmdkernel.StateToken {
-		p.searchRecords.open = false
-		p.searchRecords.revision++
+		p.searchPanel = p.searchPanel.Closed()
 		return a.uiStateToken()
 	}); err != nil {
 		e.Fail("coordination_failed", err.Error())

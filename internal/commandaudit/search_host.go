@@ -5,9 +5,12 @@ import (
 	"strings"
 )
 
+const searchHostFile = "internal/app/search_host.go"
+
 func searchCommandBind(rel string, fn *ast.FuncDecl, selector *ast.SelectorExpr) bool {
-	return fn != nil && rel == "internal/app/search_command_port.go" && fn.Name.Name == "bindSearchCommands" && nodePublicationText(selector) == "searchcommand.Bind"
+	return fn != nil && rel == searchHostFile && fn.Name.Name == "bindSearchCommands" && nodePublicationText(selector) == "searchcommand.Bind"
 }
+
 func searchHostSource(r *Report, rel string, file *ast.File) {
 	if !application(rel) {
 		return
@@ -22,7 +25,7 @@ func searchHostSource(r *Report, rel string, file *ast.File) {
 			if selector, ok := n.(*ast.SelectorExpr); ok && nodePublicationText(selector) == "searchcommand.Bind" && !searchCommandBind(rel, fn, selector) {
 				issue("command callbacks escape Core assembly")
 			}
-			if ts, ok := n.(*ast.TypeSpec); ok && (ts.Name.Name == "searchReading" || ts.Name.Name == "resultSelected") {
+			if ts, ok := n.(*ast.TypeSpec); ok && (ts.Name.Name == "searchFrame" || ts.Name.Name == "searchCommandPort" || ts.Name.Name == "searchRead" || ts.Name.Name == "nearbyRead") {
 				if strings.Contains(nodePublicationText(ts.Type), "ui.") {
 					issue("business state retains native SDK object")
 				}
@@ -33,22 +36,24 @@ func searchHostSource(r *Report, rel string, file *ast.File) {
 			continue
 		}
 		guards := map[string][]string{
-			"bindSearchCommands":        {"searchcommand.Bind(p.selectIntent, p.describeMenu, p.chooseMenu)"},
-			"searchFrameValid":          {"!a.closing", "a.current() == f.owner", "f.owner.current() == f.page", "f.guard.Matches(a.liveOpenPageGuard(f.owner, f.page))", "f.document == resultProjectionToken(f.page)"},
-			"consumeSearchReport":       {"report.Scene != f.scene", "report.DocumentID != f.document", "port.check()", "action.Token != original", "!port.valid()", "f.requests[action.Key]", "a.ExecuteUICommand"},
-			"searchComponentPose":       {"p.searchSource.owner != p", "p.searchSource.native.Read()", "report.DocumentID != resultProjectionToken(p)", "report.Version != p.searchReadingVersion", "viewstate.ValidCoordinate"},
-			"readRestoredSearch":        {"!a.pageRestoreContinuationCurrent(origin)", "origin.resources", "origin.snapshot", "a.beginSearchRead"},
-			"readSnapshotSearchContext": {"!origin.installed", "origin.execution != nil", "!origin.restoring", "origin.resources.binding == nil", "a.commands.active != nil", "a.commands.activeTask != nil", "a.taskBinding != origin.resources.binding", "origin.guard.Matches"},
+			"bindSearchCommands":  {"searchcommand.Bind(p.selectIntent, p.describeMenu, p.chooseMenu)"},
+			"searchFrameValid":    {"!a.closing", "a.current() == f.owner", "f.owner.current() == f.page", "f.guard.Matches(a.liveOpenPageGuard(f.owner, f.page))", "f.drawn.Document == resultProjectionToken(f.page)"},
+			"runSearchAction":     {"addressed(v.Command, v.Arguments, f.owner, f.page)", "a.ExecuteUICommand"},
+			"addressed":           {"args.Repository = s.repo.Identity()", "args.Page = p.id"},
+			"consumeSearchReport": {"scene, document := f.drawn.Values.Scene, f.drawn.Document", "report.Scene != scene", "report.DocumentID != document", "reported.Scene != scene", "reported.DocumentID != document", "reported.Token != f.token", "!port.valid()", "search.Order(f.model, f.actions, reported)", "port.run(action, reported.Source)"},
+			"searchComponentPose": {"p.searchSource.owner != p", "p.searchSource.native.Read()", "report.Scene != p.searchSource.scene", "report.DocumentID != resultProjectionToken(p)", "report.Version != p.search.Version()", "viewstate.ValidCoordinate", "delivery := p.search.Delivery().Version; delivery != 0 && report.DeliveryConsumed != delivery"},
+			"readRestoredSearch":  {"!a.pageRestoreContinuationCurrent(origin)", "origin.resources", "origin.snapshot", "a.beginSearchRead"},
+			"resolveSearchStep":   {"a.commandTarget(true, args)", "a.workspaceModalOpen()", "a.closing", "search.Step(h, "},
 		}
-		if rel == "internal/app/search_command_port.go" {
+		if rel == searchHostFile {
 			if fn.Name.Name == "valid" {
 				guards["valid"] = []string{"p.app.searchFrameValid(p.frame)", "p.expected == p.app.searchFrameToken(p.frame.owner, p.frame.page)"}
 			}
 			if fn.Name.Name == "selectIntent" {
-				guards["selectIntent"] = []string{"!p.valid()", "intent.Projection != p.frame.document", "intent.Base != resultSelectionToken(p.frame.page)", "prepareResultSelection", "resultProjection(p.frame.page).value == plan.after"}
+				guards["selectIntent"] = []string{"!p.valid()", "search.Selected(", "p.app.runSearchAction(p.frame, action, intent.Source)", "resultProjection(shown).value == after"}
 			}
 			if fn.Name.Name == "chooseMenu" {
-				guards["chooseMenu"] = []string{"p.consumed", "choice.Scope != p.scope", "choice.Scope != p.expected", "!p.valid()", "p.menu.requests[choice.Key]", "p.consumed = true", "p.app.ExecuteUICommand"}
+				guards["chooseMenu"] = []string{"p.consumed", "choice.Scope != p.scope", "choice.Scope != p.expected", "!p.valid()", "p.menu[choice.Key]", "p.consumed = true", "p.app.runSearchAction"}
 			}
 		}
 		for _, guard := range guards[fn.Name.Name] {
@@ -56,11 +61,11 @@ func searchHostSource(r *Report, rel string, file *ast.File) {
 				issue("source or lifecycle guard missing " + fn.Name.Name)
 			}
 		}
-		if rel == "internal/app/search_host.go" {
+		if rel == searchHostFile {
 			ast.Inspect(fn.Body, func(n ast.Node) bool {
 				if call, ok := n.(*ast.CallExpr); ok {
 					switch callName(call.Fun) {
-					case "ui.Table", "ui.Button", "ui.TextInput", "ui.Popover", "a.search", "a.searchContext", "a.publishReadModel":
+					case "ui.Table", "ui.Button", "ui.TextInput", "ui.Popover", "a.search", "a.searchText", "a.searchContext", "a.readNearby", "a.beginSearchRead", "a.publishReadModel":
 						issue("host renders or owns business publication")
 					}
 				}

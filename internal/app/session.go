@@ -243,6 +243,7 @@ func pageSnapshot(p *page) savedPage {
 	}
 	v := capturePage(p)
 	p.saveWaitingBlame(&v)
+	p.saveWaitingSearch(&v)
 	return v
 }
 

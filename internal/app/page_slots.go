@@ -57,8 +57,8 @@ func (w *slotWait[S]) drop(read uint64) {
 
 func (w *slotWait[S]) clear() { *w = slotWait[S]{} }
 
-// primaryTarget is what a page rebuilds from a saved reading: a history list or
-// search results. An ordinary read has none. Unverified marks a saved
+// primaryTarget is what a page rebuilds from a saved reading, such as a history
+// list. An ordinary read has none. Unverified marks a saved
 // location whose repository has not been opened yet.
 type primaryTarget struct {
 	saved      *savedPage
@@ -86,6 +86,7 @@ type detailSlot struct {
 // be read. Nothing starts until the page is in front or a command asks.
 func (p *page) awaitRestore(saved *savedPage) {
 	p.primary.clear()
+	p.search = p.search.NotWaiting()
 	p.detail.park(p.detail.next)
 	if p.kind == pagekind.Blame {
 		p.awaitBlame(*saved)
@@ -94,8 +95,8 @@ func (p *page) awaitRestore(saved *savedPage) {
 	p.primary.park(primaryTarget{saved: saved, unverified: true})
 }
 
-// awaitList makes the next history or search read rebuild a reading of a
-// repository that is already open.
+// awaitList makes the next history read rebuild a reading of a repository that
+// is already open.
 func (p *page) awaitList(saved *savedPage) { p.primary.park(primaryTarget{saved: saved}) }
 
 // beginPrimary follows the read that primaryJob has just started. A saved
@@ -133,7 +134,7 @@ func (p *page) parkedReading() *savedPage {
 	return nil
 }
 
-// listTarget returns the saved reading a list has yet to rebuild.
+// listTarget returns the saved reading a history list has yet to rebuild.
 func (p *page) listTarget() *savedPage {
 	if p.primary.next.unverified {
 		return nil
@@ -159,7 +160,13 @@ func (p *page) restorePending() bool {
 // restoreUnfinished also covers the history list that is read after that. A
 // search page stays usable then: a new search can replace the saved one.
 func (p *page) restoreUnfinished() bool {
-	return p.restorePending() || p.kind != pagekind.Search && p.listTarget() != nil
+	return p.restorePending() || p.listTarget() != nil
+}
+
+// searchWaiting reports a saved search that has yet to be run again.
+func (p *page) searchWaiting() bool {
+	_, waiting := p.search.Waiting()
+	return waiting
 }
 
 func (p *page) restoreLocation() string {
@@ -245,7 +252,7 @@ func (a *App) retirePage(s *session, p *page) {
 	p.stopHistoryWorkers()
 	p.referenceJob.Stop()
 	p.primaryJob.Stop()
-	p.searchReading.job.Stop()
+	p.searchJob.Stop()
 	p.detailJob.Stop()
 	p.statsJob.Stop()
 	p.fileJob.Stop()

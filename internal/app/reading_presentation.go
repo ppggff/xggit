@@ -25,7 +25,7 @@ import (
 
 func readingPresentationCommand(id string) bool {
 	switch id {
-	case "search.columns", "files.columns", "history.columns", "diff.context", "diff.expand", "markdown.diagram", "layout.resize", "layout.reset", "editor.configure", "layout.panel", "layout.detail", "file.view", "search.input", "history.background", "history.find", "page.top", "image.zoom", "markdown.toc", "diff.navigate":
+	case "files.columns", "history.columns", "diff.context", "diff.expand", "markdown.diagram", "layout.resize", "layout.reset", "editor.configure", "layout.panel", "layout.detail", "file.view", "search.input", "history.background", "history.find", "page.top", "image.zoom", "markdown.toc", "diff.navigate":
 		return true
 	}
 	return false
@@ -159,7 +159,7 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 		after.Size = value
 		switch args.Panel {
 		case "search-results":
-			if p.listTarget() != nil {
+			if p.searchWaiting() {
 				return fail("请等待搜索恢复完成")
 			}
 			layout := a.tabLayouts[p.kind]
@@ -212,16 +212,6 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 		return fail("请等待页面恢复完成")
 	}
 	switch id {
-	case "search.columns":
-		var layout ui.TableLayout
-		layout, err = a.prepareSearchColumns(p, args)
-		if err != nil {
-			return
-		}
-		tab := a.tabLayouts[p.kind]
-		before, after = feature.ColumnsPresentation("search-columns", tablecolumns.Columns(tab.Primary)), feature.ColumnsPresentation("search-columns", tablecolumns.Columns(layout))
-		tab.Primary = layout
-		swap = func() { a.setTabLayout(p.kind, tab) }
 	case "files.columns":
 		var layout ui.TableLayout
 		layout, err = a.prepareFilesColumns(p, args)
@@ -301,7 +291,7 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 			if !hasHistory(p) && p.kind != pagekind.Search {
 				return fail("当前页面没有搜索输入")
 			}
-			before.Visible = p.searchRecords.open
+			before.Visible = p.searchPanel.Open()
 		case "commit-info":
 			if !readingPage(p) || p.commit.OID == "" && !p.explicitCommitComparison() {
 				return fail("请先选择提交")
@@ -370,16 +360,7 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 					p.conditionFocus = ""
 				}
 			case "search-records":
-				if *args.Visible || p.searchRecords.open != *args.Visible {
-					p.searchRecords.inputSession++
-				}
-				if p.searchRecords.open != *args.Visible {
-					p.searchRecords.revision++
-				}
-				p.searchRecords.open = *args.Visible
-				if *args.Visible {
-					p.searchRecords.filter = ""
-				}
+				p.searchPanel = p.searchPanel.Showing(*args.Visible)
 			case "commit-info":
 				p.infoOpen = *args.Visible
 			case "comparison-metadata":
@@ -633,13 +614,10 @@ func (a *App) searchInputPlan(p *page, args cmdexec.Args) (before, after feature
 		return
 	}
 	if field == "search-records" && args.Query != nil {
-		before = textPresentation("search-record-filter", field, p.searchRecords.filter)
+		before = textPresentation("search-record-filter", field, p.searchPanel.Filter())
 		after = textPresentation("search-record-filter", field, *args.Query)
 		swap = func() {
-			if p.searchRecords.filter != *args.Query {
-				p.searchRecords.revision++
-			}
-			p.searchRecords.filter = *args.Query
+			p.searchPanel = p.searchPanel.Filtered(*args.Query)
 		}
 		return
 	}
@@ -741,7 +719,7 @@ func (a *App) applyReadingPresentation(e *cmdexec.Execution, v *readLifecycleInt
 		}
 	}
 	if before == after {
-		if v.id == "search.columns" || v.id == "history.columns" || v.id == "files.columns" {
+		if v.id == "history.columns" || v.id == "files.columns" {
 			return a.saveReadingColumns(e, after)
 		}
 		if v.id == "layout.reset" || v.id == "layout.resize" && sharedLayoutPanel(v.args.Panel) {
@@ -761,7 +739,7 @@ func (a *App) applyReadingPresentation(e *cmdexec.Execution, v *readLifecycleInt
 	if !a.publishReadModel(e, kind, cmdkernel.Target{Facts: cmdkernel.Facts{feature.PresentationFact.Of(&before)}}, cmdkernel.Target{Facts: cmdkernel.Facts{feature.PresentationFact.Of(&after)}}, swap) {
 		return fmt.Errorf("阅读操作已失效")
 	}
-	if v.id == "search.columns" || v.id == "history.columns" || v.id == "files.columns" {
+	if v.id == "history.columns" || v.id == "files.columns" {
 		return a.saveReadingColumns(e, after)
 	}
 	if v.id == "layout.reset" || v.id == "layout.resize" && sharedLayoutPanel(v.args.Panel) {

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/search"
 	"xggit/internal/gitread"
 
 	"github.com/egoist/mygo/ui"
@@ -83,24 +84,21 @@ func TestBlameCommandsGroupsIdentityAndFocus(t *testing.T) {
 }
 func TestResultIdentityRestoresCursorAndExactSelection(t *testing.T) {
 	p := newPage(&gitread.Repo{}, "search", "search")
-	p.matches = []gitread.Match{{Path: "a", Line: 2}, {Path: "b", Line: 4}}
-	p.searchReading.index = map[string]map[int]gitread.Match{}
-	p.matchRow = 0
-	p.matchSelected.Add(1)
+	showMatches(p, search.Query{}, gitread.Match{Path: "a", Line: 2}, gitread.Match{Path: "b", Line: 4})
+	selectRows(p, 0, 1)
 	saved := capturePage(p)
-	p.matches = []gitread.Match{{Path: "b", Line: 4}, {Path: "new", Line: 1}, {Path: "a", Line: 2}}
-	restoreResultSelection(p, &saved)
-	if p.matchRow != 2 || p.matchSelected.Len() != 1 || !p.matchSelected.Has(0) {
-		t.Fatal("cursor and selection were conflated", p.matchRow, selectedMatches(p))
+	found := foundMatches(search.Query{}, gitread.Match{Path: "b", Line: 4}, gitread.Match{Path: "new", Line: 1}, gitread.Match{Path: "a", Line: 2})
+	p.search = p.search.WithResults(savedSearchTarget(&saved), found)
+	if p.search.Row() != 2 || p.search.Marked().Len() != 1 || !p.search.Marked().Has(0) {
+		t.Fatal("cursor and selection were conflated", p.search.Row(), p.search.MarkedMatches())
 	}
-	p.matchSelected.Clear()
+	selectRows(p, 2)
 	empty := capturePage(p)
-	restoreResultSelection(p, &empty)
-	if p.matchSelected.Len() != 0 || p.matchRow != 2 {
+	p.search = p.search.WithResults(savedSearchTarget(&empty), found)
+	if p.search.Marked().Len() != 0 || p.search.Row() != 2 {
 		t.Fatal("explicit empty selection was not preserved")
 	}
-	p.awaitList(&saved)
-	p.matches = nil
+	p.search = search.New().Awaiting(savedSearchTarget(&saved))
 	pending := captureReading(p)
 	if pending.MatchTarget == nil || *pending.MatchTarget != *saved.Reading.MatchTarget {
 		t.Fatal("checkpoint during restore lost result identity")
@@ -124,7 +122,7 @@ func TestResultCommandsRealGitOpenAtFrozenRevisionAndBack(t *testing.T) {
 		t.Fatal("opened wrong revision or line", q.currentPath, q.sourceRev)
 	}
 	readRun(t, a, wait, "navigation.back", cmdexec.Args{})
-	if s.current() != p || p.matches[p.matchRow].Line != 3 || p.draft.Text() != "unsubmitted different query" {
+	if s.current() != p || p.search.Matches()[p.search.Row()].Line != 3 || p.draft.Text() != "unsubmitted different query" {
 		t.Fatal("back did not retain source result/draft")
 	}
 	readRun(t, a, wait, "search.select", cmdexec.Args{Path: "README.md", Line: "1"})
@@ -134,13 +132,13 @@ func TestResultCommandsRealGitOpenAtFrozenRevisionAndBack(t *testing.T) {
 	}
 	readRun(t, a, wait, "navigation.back", cmdexec.Args{})
 	readRun(t, a, wait, "search.navigate", cmdexec.Args{Direction: "next"})
-	if p.matchRow < 1 {
+	if p.search.Row() < 1 {
 		t.Fatal("next did not move")
 	}
 	readRun(t, a, wait, "search.navigate", cmdexec.Args{Direction: "previous"})
 	// Refresh reuses the applied query, leaving the unsubmitted input untouched.
 	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
-	if p.searchReading.text != "e" || p.draft.Text() != "unsubmitted different query" {
+	if p.search.Query().Text != "e" || p.draft.Text() != "unsubmitted different query" {
 		t.Fatal("refresh submitted input draft")
 	}
 }
@@ -178,7 +176,7 @@ func TestResultTableMoveAndLocateCancelPendingOpen(t *testing.T) {
 		t.Fatal(err)
 	}
 	if p.fileJob.Seq == old {
-		t.Fatalf("table selection failed to cancel open: cursor=%d context=%d paths=%+v selected=%+v old=%d now=%d", p.matchRow, p.searchReading.row, p.matches, selectedMatches(p), old, p.fileJob.Seq)
+		t.Fatalf("table selection failed to cancel open: cursor=%d paths=%+v selected=%+v old=%d now=%d", p.search.Row(), p.search.Matches(), p.search.MarkedMatches(), old, p.fileJob.Seq)
 	}
 	got, _ := a.UICommandResult(first.RequestID)
 	if got.Status != "canceled" {
@@ -220,10 +218,10 @@ func TestResultAdaptiveFocusAndF3KeepsEditorFindPriority(t *testing.T) {
 			t.Fatal("adaptive focus", spec.region, a.UIState().Focus)
 		}
 	}
-	before := p.matchRow
+	before := p.search.Row()
 	tt.Key(0, ui.KeyF3)
 	settleKeyboard(tt)
-	if p.matchRow != min(before+1, len(p.matches)-1) {
+	if p.search.Row() != min(before+1, len(p.search.Matches())-1) {
 		t.Fatal("F3 did not step results")
 	}
 	// Cover active search context focus in the session's stable focus key.

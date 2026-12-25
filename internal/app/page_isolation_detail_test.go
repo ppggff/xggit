@@ -3,9 +3,11 @@ package app
 import (
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/search"
 	"xggit/internal/gitread"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestDetailSnapshotRetainsOnlyDisplayState(t *testing.T) {
@@ -15,15 +17,15 @@ func TestDetailSnapshotRetainsOnlyDisplayState(t *testing.T) {
 	p.openDirs.Add("dir")
 	p.readingOptions = &pageReadingOptions{Wrap: true}
 	p.diagramModes = map[string]string{"diagram": "source"}
-	p.matches = []gitread.Match{{Text: "background"}}
-	p.searchReading.job.Busy, p.metadataJob.Busy = true, true
+	showMatches(p, search.Query{}, gitread.Match{Text: "background"})
+	p.searchJob.Busy, p.metadataJob.Busy = true, true
 	p.awaitList(&savedPage{})
 	rememberDetail(p)
 	d := p.detail.shown
 	if d.detailDisplayOwner != p || !d.loadingSnapshot || d.currentPath != p.currentPath || d.body == p.body || d.commit.OID != p.commit.OID {
 		t.Fatal("lost displayed document")
 	}
-	if len(d.commits) != 0 || len(d.graph.Rows) != 0 || d.historyIndex != nil || d.query.Exact != nil || d.listTarget() != nil || d.matches != nil || d.bodySource.owner != nil || d.detail.shown != nil {
+	if len(d.commits) != 0 || len(d.graph.Rows) != 0 || d.historyIndex != nil || d.query.Exact != nil || d.listTarget() != nil || d.search.Matches() != nil || d.bodySource.owner != nil || d.detail.shown != nil {
 		t.Fatal("snapshot captured unrelated page or mount data")
 	}
 	for _, ref := range d.jobRefs(nil) {

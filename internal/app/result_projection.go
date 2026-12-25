@@ -25,26 +25,26 @@ func resultProjection(p *page) *resultProjectionIdentity {
 	p.commandIdentity()
 	var b *gitread.BlameLine
 	var m *gitread.Match
-	n := len(p.matches)
-	row := p.matchRow
+	matches, chosen := p.search.Matches(), p.search.Marked()
+	n, row := len(matches), p.search.Row()
 	if p.kind == pagekind.Blame {
 		n, row = len(p.blame.Lines()), p.blame.Row()
 		if n > 0 {
 			b = &p.blame.Lines()[0]
 		}
 	} else if n > 0 {
-		m = &p.matches[0]
+		m = &matches[0]
 	}
 	if v.projection == 0 || v.blame != b || v.match != m || v.kind != p.kind || v.revision != p.sourceRev || v.path != p.currentPath || v.count != n || v.generation != p.primaryJob.Seq {
 		v.blame, v.match, v.kind, v.revision, v.path, v.count, v.generation = b, m, p.kind, p.sourceRev, p.currentPath, n, p.primaryJob.Seq
 		v.projection++
 		v.selection = 0
 	}
-	if v.selection == 0 || v.modelRow != row || v.modelRevision != p.matchSelected.Revision() {
+	if v.selection == 0 || v.modelRow != row || v.modelRevision != chosen.Revision() {
 		v.selection++
-		v.modelRow, v.modelRevision = row, p.matchSelected.Revision()
+		v.modelRow, v.modelRevision = row, chosen.Revision()
 		if p.kind != pagekind.Blame {
-			v.value = resultSelectionValue(p, row, selectedResultRows(p))
+			v.value = p.search.Summary(p.sourceRev)
 		}
 	}
 	return v

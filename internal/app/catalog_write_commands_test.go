@@ -100,13 +100,13 @@ func TestCatalogWritePublicAppliedSearchReloadKeepsSelectionContextAndDraft(t *t
 		t.Fatal("missing observed source")
 	}
 	readRun(t, a, wait, "search.select", cmdexec.Args{Mode: "all", Cursor: "2", ProjectionToken: resultProjectionToken(p)})
-	selected, row := selectedResultRows(p), p.matchRow
+	selected, row := p.search.Marked().Sorted(), p.search.Row()
 	p.draft = p.draft.WithText("unsubmitted search must stay raw")
 	s := a.current()
 	q := fileSelectionQueue(a)
 	r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("catalog.edit", cmdexec.Args{Repository: ref.SourceID, Git: "/usr/bin/git"})))
 	data := r.Data.(catalogWriteResult)
-	if r.Status != "completed" || data.Reloaded != 1 || a.current() != s || s.current() != p || p.searchReading.text != "e" || p.draft.Text() != "unsubmitted search must stay raw" || p.matchRow != row || !reflect.DeepEqual(selectedResultRows(p), selected) || len(p.searchReading.lines) == 0 || p.searchReading.job.Err != "" {
+	if r.Status != "completed" || data.Reloaded != 1 || a.current() != s || s.current() != p || p.search.Query().Text != "e" || p.draft.Text() != "unsubmitted search must stay raw" || p.search.Row() != row || !reflect.DeepEqual(p.search.Marked().Sorted(), selected) || !p.search.Ready() || p.searchJob.Err != "" {
 		t.Fatal("applied search/context/selection did not restore", r.Status, r.Error, data)
 	}
 	found := false
@@ -365,7 +365,7 @@ func TestCatalogWriteFormMetadataDirectionAndGitUseSameFormalIntent(t *testing.T
 func TestCatalogWritePublicReloadIgnoresHistoricalUnownedSlotFailures(t *testing.T) {
 	a, p, ref, _ := catalogActivationFixture(t)
 	p.treeJob.Err = "historical tree failure"
-	p.searchReading.job.Err = "historical unused search context failure"
+	p.searchJob.Err = "historical unused search context failure"
 	q := fileSelectionQueue(a)
 	r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("catalog.edit", cmdexec.Args{Repository: ref.SourceID, Git: "/usr/bin/git"})))
 	if r.Status != "completed" || r.Data.(catalogWriteResult).Reloaded != 1 || len(presentationFacts(r, "repository.reloaded")) != 1 {

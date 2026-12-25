@@ -92,6 +92,7 @@ func TestFeatureCommandsCannotBypassTheListOrTheDeclaration(t *testing.T) {
 	for _, tc := range []struct{ file, source, want string }{
 		{"internal/app/features.go", "package app\nfunc registeredFeatures() []registeredFeature { return nil }", "lacks an implemented handler"},
 		{"internal/app/other.go", "package app\nfunc helper() { _ = bindFeature(sample.Feature(), nil) }", "outside the list"},
+		{"internal/app/features.go", strings.Replace(sampleList, "sample.Feature()", "sample.Other()", 1), "outside the list"},
 		{"internal/app/other.go", "package app\nfunc helper() { list := registeredFeatures; _ = list }", "outside the list"},
 		{"internal/app/other.go", "package app\nimport f \"xggit/internal/feature/sample\"\nvar _ = f.Feature", "reviewed by its own name"},
 		{"internal/feature/sample/sample.go", declare("prepare)}", "func() {})}"), "not declared in one place"},

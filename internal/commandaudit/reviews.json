@@ -198,8 +198,8 @@
     },
     "internal/app/page_creation_commands.go:*App.preparePageCreation": {
       "kind": "execution",
-      "digest": "4628979f38eb62db0b8c286dc417abfcc1cdc53f9a617a28cb250b095ce86fc7",
-      "reason": "校验身份搜索的显式查询或已载入目标，两者互斥，保留原页面和模式约束。 2026-12-23：依赖当前页面内容的打开命令在等待恢复时仍拒绝，只改查询写法。 2026-12-23：缺省正则从 draft 取，只补全参数。 页面类型改用同名同值的具名常量，取值和比较不变。 Checks that an artifact can be made with the export package before the command is admitted. Copies a query with gitread.Query.Whole, which makes the same copy of its lists without a window. The function is otherwise the same. It asks historyread.FixedRevision itself; the wrapper that only called it is gone."
+      "digest": "cf8e9e829e2099596c45e83442492bca31594241799be45d3cff5e02e14434cc",
+      "reason": "校验身份搜索的显式查询或已载入目标，两者互斥，保留原页面和模式约束。 2026-12-23：依赖当前页面内容的打开命令在等待恢复时仍拒绝，只改查询写法。 2026-12-23：缺省正则从 draft 取，只补全参数。 页面类型改用同名同值的具名常量，取值和比较不变。 Checks that an artifact can be made with the export package before the command is admitted. Copies a query with gitread.Query.Whole, which makes the same copy of its lists without a window. The function is otherwise the same. It asks historyread.FixedRevision itself; the wrapper that only called it is gone. Finds the match that the command names in the search state and refuses with the same texts."
     },
     "internal/historyread/summary.go:*PendingWindow.Advance": {
       "kind": "execution",
@@ -492,9 +492,9 @@
       "reason": "统一管理对话框：Dismisses both open sections through existing formal close commands and stops on failure. Reads from the state of the settings window whether it is open; the commands and the rendering are the same. Reads the catalog through the engine of its feature; the function is otherwise the same."
     },
     "internal/app/app.go:Run": {
-      "digest": "be0685bbd85fd590eed39fdfeda2b4ace9802c0c94754fad57a74f0f482c7501",
+      "digest": "7f31d8dca04123cd5e6d7f1d4b7e4cdc4fcf12152e93a38f423030b40a8e33bc",
       "kind": "lifecycle",
-      "reason": "Todo/comment phase A: Open/close isolated collaboration store with application lifetime; prevent normal close while failed-save draft candidates remain. 按导航顺序只读枚举仓库和页面，任务仍归原实例。 应用退出时取消页面所属的行数统计。 窗口启动后启动独立的自动检查定时器，关闭窗口时停止旧计时器。恢复面板仍只安装保存状态。 启动时读取正在运行的应用包发布说明，安装原生关于菜单和系统链接服务。 关闭窗口时取消当前比较历史只读任务，发布仍校验已打开页面和比较目标。 挂载带固定缩放命令的原生视图菜单，现有窗口与工作区启动顺序保持。 将原系统浏览器服务安装到应用，供关于和 SSH 说明共用。启动或恢复时不发起交接。 关闭时撤销定位定时器，已入队回调按原身份丢弃。 窗口关闭时停止头像读取，不改变退出保存的顺序。 发布说明改为启动时建立 about.State，读取位置和次数不变。 Startup and closing call the engine of the updates and the controller of the restart at the same points and in the same order: checks start after the panels are restored, a running installation keeps the window open, the restart goes on before commands are canceled, and the workspace is handed over before the manager closes. Closing stops both slots and the watch of the console through its engine. Starts and stops the tests through the engine at the same points of the lifecycle. The first background of the window is that of the palette in use, from one function that a change of theme uses too. Stops the save on exit through the export engine; the order of stopping is unchanged. Language and the avatar settings come from the preferences package. The same values reach the same calls. Reads the catalog through the engine of its feature; the function is otherwise the same. The file is read by filecontent, which knows no page; this function still compares repository, binding, revision and path before it installs the result."
+      "reason": "Todo/comment phase A: Open/close isolated collaboration store with application lifetime; prevent normal close while failed-save draft candidates remain. 按导航顺序只读枚举仓库和页面，任务仍归原实例。 应用退出时取消页面所属的行数统计。 窗口启动后启动独立的自动检查定时器，关闭窗口时停止旧计时器。恢复面板仍只安装保存状态。 启动时读取正在运行的应用包发布说明，安装原生关于菜单和系统链接服务。 关闭窗口时取消当前比较历史只读任务，发布仍校验已打开页面和比较目标。 挂载带固定缩放命令的原生视图菜单，现有窗口与工作区启动顺序保持。 将原系统浏览器服务安装到应用，供关于和 SSH 说明共用。启动或恢复时不发起交接。 关闭时撤销定位定时器，已入队回调按原身份丢弃。 窗口关闭时停止头像读取，不改变退出保存的顺序。 发布说明改为启动时建立 about.State，读取位置和次数不变。 Startup and closing call the engine of the updates and the controller of the restart at the same points and in the same order: checks start after the panels are restored, a running installation keeps the window open, the restart goes on before commands are canceled, and the workspace is handed over before the manager closes. Closing stops both slots and the watch of the console through its engine. Starts and stops the tests through the engine at the same points of the lifecycle. The first background of the window is that of the palette in use, from one function that a change of theme uses too. Stops the save on exit through the export engine; the order of stopping is unchanged. Language and the avatar settings come from the preferences package. The same values reach the same calls. Reads the catalog through the engine of its feature; the function is otherwise the same. The file is read by filecontent, which knows no page; this function still compares repository, binding, revision and path before it installs the result. Stops the same slot under its new name."
     },
     "internal/app/auxiliary_commands.go:*App.coordinatePanelClose": {
       "digest": "04d05878b492e6096ae5e59ccceaecba309fd36764bc501f8a093724d727b11e",
@@ -593,18 +593,13 @@
     },
     "internal/app/read_lifecycle.go:readLifecycleCommand": {
       "kind": "execution",
-      "digest": "d306e95f81359332c1260fb759d544b95359330c7ac53db84a727bc7abac2380",
-      "reason": "comparison.inspect 登记为正式阅读命令，使用既有异步查看和发布合同。 blame.select and blame.move left the list because their feature prepares them."
+      "digest": "4552334ac5aadbeda9658622b855fd69c5a36ff25bcd42a6f4909ffbc960376a",
+      "reason": "comparison.inspect 登记为正式阅读命令，使用既有异步查看和发布合同。 blame.select and blame.move left the list because their feature prepares them. No longer selects matches; the search feature has its own route and guards."
     },
     "internal/app/reading_presentation.go:readingPresentationCommand": {
       "kind": "execution",
-      "digest": "c084b7ff9c075c7efac8c7469acd79cfe0a0cebfccc23817ee0fed0be65c963f",
-      "reason": "补全控制纳入阅读呈现命令集合，复用原页准入与回执。 ui.focus is no longer one of these commands. blame.columns left the list because its feature prepares it."
-    },
-    "internal/app/result_selection.go:resultSelectionCommand": {
-      "digest": "66f586ab1d869b207e88571b17b3cae70204a0e67d52a048a124189989b51278",
-      "kind": "execution",
-      "reason": "Reviewed command dispatcher/predicate/entry adapter; route classification and compatibility limitations are listed in command-boundary-audit-2026-11-07.md. The two Blame commands left the list."
+      "digest": "1d3cc424ed46f2ea44b3546804ab1852c69be82a0775f4bdfc7ecdabcfc6341d",
+      "reason": "补全控制纳入阅读呈现命令集合，复用原页准入与回执。 ui.focus is no longer one of these commands. blame.columns left the list because its feature prepares it. The columns of the matches are arranged by their feature. The other tables are as before."
     },
     "internal/app/ui_command_execution.go:*App.executeUICommand": {
       "digest": "f9bc2bf0cacaa38cc7766256680b675db126be4a29b49eb74e9e7d2109c52d8e",
@@ -682,9 +677,9 @@
       "reason": "B4: restore filters source mode by actual block index/content key, capped128; unknown/stale modes discarded without commands. The outline that filecontent parsed is embedded in the page's own state, which keeps the filter and the pending target."
     },
     "internal/app/panel_coordination.go:*App.closeReplayedSearchRecords": {
-      "digest": "c3d09640c34c1c0450bac717243641f36e8cc522fa5b386150e123f0f1d16819",
+      "digest": "1878b133b4b2ac41b180900c58c20728a18f9f62f4a50a9b29f8ac5f56751e29",
       "kind": "execution",
-      "reason": "B6: optional source-page close under captured owner guard and session/filter check; commits into original search root, no new operation. 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 2026-12-24：呈现设置事实改为按登记的种类读写，内容、条件和先后不变。 It asks for the live guard with the two values it already holds, instead of wrapping them in a history intent only for the call; the panel closes only for the page that replayed the record."
+      "reason": "B6: optional source-page close under captured owner guard and session/filter check; commits into original search root, no new operation. 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 2026-12-24：呈现设置事实改为按登记的种类读写，内容、条件和先后不变。 It asks for the live guard with the two values it already holds, instead of wrapping them in a history intent only for the call; the panel closes only for the page that replayed the record. Closes the panel of the original page under the same guard, revision and filter."
     },
     "internal/app/panel_coordination.go:*App.coordinateCommittedPanels": {
       "digest": "1ffc847840f973715c7273070b77667c86f8ecb2247ec12f2c10b5dc18932748",
@@ -692,9 +687,9 @@
       "reason": "H7：新增原SSH完成协调入口，只有实际匹配目标安装/激活/worktree-applied与主阅读成功才保存/关闭；重入保护及原guard保持，不创建附带用户根。 2026-12-24：逐项核对：面板协调、主题导入、导出改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：辅助面板、日志面板、正文结果事实改为按登记的种类读写，内容、条件和先后不变。 Reads the console receipt from its feature. Ends outdated commands of the connections through the engine, after the opening has been coordinated as before. The effect of an imported theme is written by one command only, so it alone identifies that command. The palette still closes only once the theme is there. The activity panel closes only in the session it was noted in, now read from the state of the feature. The versions engine closes its window as part of the receipt of the command that took its repository away; a failure to publish fails that command as before. Any file.exported of a command that dismisses the navigator closes it; only exports have that effect and flag. Whether the settings window is open and which session it has are read from its state. When it closes along with a command has not changed."
     },
     "internal/app/panel_coordination.go:*App.preparePanelCoordination": {
-      "digest": "93a5114d9b564efcda13577add10780804db35ad6070aaaf8d27551a14fff1de",
+      "digest": "65b41515d45215164812b432a6254466014fe92372558e7d2c4edbf1d3e1b54c",
       "kind": "execution",
-      "reason": "H6：准入冻结设置会话可见与session代次；只在真实utility打开事实后协调关闭，重开撤销旧关闭意图。 2026-12-24：面板协调按类型附加，执行结束时取下。关闭来源面板的标志改名为 dismissSource，条件不变。 Notes whether the activity panel is open and its session from the state of the feature. Whether the settings window is open and which session it has are read from its state. When it closes along with a command has not changed."
+      "reason": "H6：准入冻结设置会话可见与session代次；只在真实utility打开事实后协调关闭，重开撤销旧关闭意图。 2026-12-24：面板协调按类型附加，执行结束时取下。关闭来源面板的标志改名为 dismissSource，条件不变。 Notes whether the activity panel is open and its session from the state of the feature. Whether the settings window is open and which session it has are read from its state. When it closes along with a command has not changed. Closes the panel of the original page under the same guard, revision and filter."
     },
     "internal/app/reader_commands.go:*App.applyReader": {
       "digest": "68e9c6c5be0b6665eaa7ab76eb1a9e0cccd3b5ee9f491eb230b51b1834276626",
@@ -737,14 +732,14 @@
       "reason": "按原顺序枚举当前页可见文本侧及诊断、定义和结果。先跳过不可读候选，所有返回项仍逐个通过 readerMount 的完整身份校验，不提交操作。 Asks the logs whether a text has been drawn."
     },
     "internal/app/reading_presentation.go:*App.applyReadingPresentation": {
-      "digest": "6859dd6e9dee25833724d6e12fd1d5c6548a5b9233c9649d8d870fd6a4f3cdbf",
+      "digest": "ae67f4d338295b7fffec157335441cce4d9992b4123f5a062c7a667121d5fbf4",
       "kind": "execution",
-      "reason": "H19：search.columns实际应用后saveReadingColumns；保存失败保留已应用前缀，完全同值重试仍真实保存。 沿原正式命令验证和发布，列与共享分隔比例通过工作区写入；同值重试可补做保存。 完整提交详情高度与其他共享分栏使用同一实际工作区保存路径，保留单一命令和同值重试。 按原发布点安装整类默认布局，保存工作区，同值重试可完成持久化。 2026-12-23：清空引用输入时撤销它发起的定位，类型改从 draft 判断，归属核对不变。 2026-12-24：旧执行的定位目标改用 locateOf 读取，取消条件不变。 2026-12-24：呈现设置事实改为按登记的种类读写，内容、条件和先后不变。 The branch of ui.focus moved to the keyboard package; the other branches are unchanged. blame.columns left the two lists of commands that save columns. The other tables are saved as before."
+      "reason": "H19：search.columns实际应用后saveReadingColumns；保存失败保留已应用前缀，完全同值重试仍真实保存。 沿原正式命令验证和发布，列与共享分隔比例通过工作区写入；同值重试可补做保存。 完整提交详情高度与其他共享分栏使用同一实际工作区保存路径，保留单一命令和同值重试。 按原发布点安装整类默认布局，保存工作区，同值重试可完成持久化。 2026-12-23：清空引用输入时撤销它发起的定位，类型改从 draft 判断，归属核对不变。 2026-12-24：旧执行的定位目标改用 locateOf 读取，取消条件不变。 2026-12-24：呈现设置事实改为按登记的种类读写，内容、条件和先后不变。 The branch of ui.focus moved to the keyboard package; the other branches are unchanged. blame.columns left the two lists of commands that save columns. The other tables are saved as before. The columns of the matches are arranged by their feature. The other tables are as before."
     },
     "internal/app/reading_presentation.go:*App.readingPresentationPlan": {
       "kind": "execution",
-      "digest": "c0a45af0a91809da39a513b33ee355f60cdd0d0350fe410aee4a51e63b4b7df8",
-      "reason": "从正式阅读分派转到补全暂停、继续、隐藏及重试计划，页面校验和安装由原发布者完成。定位计划接收准入时的前台选择代次，迟到的跳转不得改写退出过的页面。定位与补全计划自行校验恢复阶段，沿用正式命令的读取中错误。 2026-12-23：页面级阅读设置在等待恢复时仍拒绝，只改查询写法。 2026-12-23：页面级阅读设置的等待恢复判断合并为一个查询；搜索结果仍只在存档尚未开始读取时拒绝。 2026-12-23：搜索结果面板在存档重建完成前仍拒绝，改从首层槽位读取。 2026-12-24：呈现设置事实的类型移回应用包，计算不变。 列布局回执仍写入相同的类型文字，回到顶部的取值与移动由类型表给出，条件不变。 The chosen view replaces the page state in the same publication, after the reading version moved. The choices for the context, the markers and separate wrapping come from the preferences package, with the same values and defaults. The function decides nothing else than before. The bound on a reported coordinate is the shared one in viewstate, unchanged. The file is read by filecontent, which knows no page; this function still compares repository, binding, revision and path before it installs the result. The outline that filecontent parsed is embedded in the page's own state, which keeps the filter and the pending target. The four tables share one rule for column order and widths; the owner check, the layout token and the command are the same. The branch for blame.columns is gone; feature.Arrange has its rule."
+      "digest": "459e26bbfda5b9d0532ab9975c8b540c62cab681ca2735f29239770ae3a62513",
+      "reason": "从正式阅读分派转到补全暂停、继续、隐藏及重试计划，页面校验和安装由原发布者完成。定位计划接收准入时的前台选择代次，迟到的跳转不得改写退出过的页面。定位与补全计划自行校验恢复阶段，沿用正式命令的读取中错误。 2026-12-23：页面级阅读设置在等待恢复时仍拒绝，只改查询写法。 2026-12-23：页面级阅读设置的等待恢复判断合并为一个查询；搜索结果仍只在存档尚未开始读取时拒绝。 2026-12-23：搜索结果面板在存档重建完成前仍拒绝，改从首层槽位读取。 2026-12-24：呈现设置事实的类型移回应用包，计算不变。 列布局回执仍写入相同的类型文字，回到顶部的取值与移动由类型表给出，条件不变。 The chosen view replaces the page state in the same publication, after the reading version moved. The choices for the context, the markers and separate wrapping come from the preferences package, with the same values and defaults. The function decides nothing else than before. The bound on a reported coordinate is the shared one in viewstate, unchanged. The file is read by filecontent, which knows no page; this function still compares repository, binding, revision and path before it installs the result. The outline that filecontent parsed is embedded in the page's own state, which keeps the filter and the pending target. The four tables share one rule for column order and widths; the owner check, the layout token and the command are the same. The branch for blame.columns is gone; feature.Arrange has its rule. Opens and closes the panel of earlier searches through its value, which counts the changes. Sharing the height is still refused while a saved search waits."
     },
     "internal/app/receipt_persistence.go:*App.captureExecutionReceipts": {
       "digest": "2019f76ca8fc198f0758f34ebba3868535856d4baa228a43c26b3b25a1de8c88",
@@ -757,24 +752,24 @@
       "reason": "HEAD 推进后仍恢复同一工作区目标支持的预览。旧源码修订或补丁摘要失效时，沿原规则清理旧坐标并保留输入。 2026-12-23：要回到的位置从详情等待目标取出，使用一次即丢弃，规则不变。 页面类型改用同名同值的具名常量，取值和比较不变。 The saved view is installed by replacing the page state under the same conditions; only the view changes. The test for the same repository, comparison or mutable revision is the one that readtarget now holds, unchanged."
     },
     "internal/app/workspace_state.go:captureReading": {
-      "digest": "10e506b3801f03be206fc6827b1009a12f61502e7745b7d69d41f48cf96946be",
+      "digest": "9333707d5169bd1f82c542b44294026b55b9731970bafe8deec8498117c01349",
       "kind": "lifecycle",
-      "reason": "捕获原页和文件的阅读位置，忽略现由工作区类型布局持有的列宽与分隔。 同时保存适合窗口选择和原手动倍率，不落盘临时几何。 2026-12-23：未重建的搜索选择和未显示的文件位置改从两个槽位读取，匹配条件不变；历史列表的存档不参与搜索选择。 页面类型改用同名同值的具名常量，取值和比较不变。 The tag position is written from the state's saved form, embedded where its two fields were, so the file does not change. The chosen or opened rows are a rowset.Set, whose revision still moves once for each real change, so the tokens and the published choice are the same. The scroll position of Blame is saved by the part of the feature, under the same name."
+      "reason": "捕获原页和文件的阅读位置，忽略现由工作区类型布局持有的列宽与分隔。 同时保存适合窗口选择和原手动倍率，不落盘临时几何。 2026-12-23：未重建的搜索选择和未显示的文件位置改从两个槽位读取，匹配条件不变；历史列表的存档不参与搜索选择。 页面类型改用同名同值的具名常量，取值和比较不变。 The tag position is written from the state's saved form, embedded where its two fields were, so the file does not change. The chosen or opened rows are a rowset.Set, whose revision still moves once for each real change, so the tokens and the published choice are the same. The scroll position of Blame is saved by the part of the feature, under the same name. Saves and restores what the search feature describes. The fields of the file are the same; a page that is not a search page no longer gets a scroll position nothing had set."
     },
     "internal/app/workspace_state.go:restorePageReading": {
-      "digest": "e10dfbc4efcbd75735e56a541d1d5813b4e5caf33722a60d4659db28ce0a7152",
+      "digest": "e16c330dbad244ef0fe817f20adf121bb962b9bbaa13275005f4b7eb99b6ccfa",
       "kind": "lifecycle",
-      "reason": "按页安装滚动、光标、锚点等阅读姿态；共享列布局由加载工作区时独立安装。 直接安装页面 imageFit，旧快照默认 false，不提交缩放命令。 2026-12-23：Blame 的滚动位置经 State.MoveTo 装入，坐标修正规则随之移到 State，不提交滚动命令。 Moves the tag text to the saved position and counts one move, as before. The scroll position of Blame is read by the part of the feature and asked from the list as before. No command runs."
+      "reason": "按页安装滚动、光标、锚点等阅读姿态；共享列布局由加载工作区时独立安装。 直接安装页面 imageFit，旧快照默认 false，不提交缩放命令。 2026-12-23：Blame 的滚动位置经 State.MoveTo 装入，坐标修正规则随之移到 State，不提交滚动命令。 Moves the tag text to the saved position and counts one move, as before. The scroll position of Blame is read by the part of the feature and asked from the list as before. No command runs. Saves and restores what the search feature describes. The fields of the file are the same; a page that is not a search page no longer gets a scroll position nothing had set."
     },
     "internal/app/workspace_state.go:applyInputs": {
       "kind": "lifecycle",
-      "digest": "5d1bed0c6103375f53982fb7ebb718cd1f7249975f28b6501e71706609b0957c",
-      "reason": "编辑项索引随页面草稿安装，不重放点击、定位或提交。 2026-12-23：过滤文字装入选项值，其他选项不受影响。 2026-12-23：只把存档的文字、类型、正则、序号和筛选输入装回 draft，不再改查询条件。"
+      "digest": "385f1f8bc4733e863a2c86d36e0c88d3cffff9d4c5b82ad3933f3a519b1cb5e1",
+      "reason": "编辑项索引随页面草稿安装，不重放点击、定位或提交。 2026-12-23：过滤文字装入选项值，其他选项不受影响。 2026-12-23：只把存档的文字、类型、正则、序号和筛选输入装回 draft，不再改查询条件。 Saves and restores what the search feature describes. The fields of the file are the same; a page that is not a search page no longer gets a scroll position nothing had set."
     },
     "internal/app/restore.go:capturePage": {
       "kind": "lifecycle",
-      "digest": "943eea14138ba17fe10c34eec5916fac1b1a77b3d534e490728e68c49bf5af18",
-      "reason": "临时查看持久化原目标，其他页面使用同一目标序列化规则，阅读位置独立保存。 2026-12-23：显示选项按存档分组整体取出，存档字段名和顺序不变。 2026-12-23：行号从槽位状态取出，存档字段不变。 2026-12-23：已选中标记改从详情等待目标读取，存档字段和取值不变。 2026-12-23：行号改从 State.Row 取，存档字段不变。 2026-12-23：搜索字段从 draft 写出，字段名和格式不变。 阅读目标由 saveTarget 写入，字段和取值不变。 A saved tag page is named by the page, not by the typed search text. Fields, format and other kinds of pages are unchanged. The selected line is saved by the part of the feature. The two fields and their values in the file are the same."
+      "digest": "9b67a054dca973f2ac4fb349aff4492d543113287c24382ab4e762f2dfd003cc",
+      "reason": "临时查看持久化原目标，其他页面使用同一目标序列化规则，阅读位置独立保存。 2026-12-23：显示选项按存档分组整体取出，存档字段名和顺序不变。 2026-12-23：行号从槽位状态取出，存档字段不变。 2026-12-23：已选中标记改从详情等待目标读取，存档字段和取值不变。 2026-12-23：行号改从 State.Row 取，存档字段不变。 2026-12-23：搜索字段从 draft 写出，字段名和格式不变。 阅读目标由 saveTarget 写入，字段和取值不变。 A saved tag page is named by the page, not by the typed search text. Fields, format and other kinds of pages are unchanged. The selected line is saved by the part of the feature. The two fields and their values in the file are the same. Saves and restores what the search feature describes. The fields of the file are the same; a page that is not a search page no longer gets a scroll position nothing had set."
     },
     "internal/app/restore.go:restoreHistoryReading": {
       "digest": "2177473e3afa1b45e0dd85552e4155897bfdda663d9389db724b773d1d516279",
@@ -822,14 +817,14 @@
       "reason": "H17: Reads applied page context/full and detached canonical revealed ranges; native scroll/focus is excluded from semantic expansion state."
     },
     "internal/app/read_lifecycle.go:*App.newReadLifecycleExecution": {
-      "digest": "77a1657b141e64c26f86f399d4cbae351bac9d84b1375c1b11ba0ece24763d41",
+      "digest": "3a077ce6b93a73f27b5e24e4ce3906903a94437d96e82953c3cbbc8f784d1132",
       "kind": "execution",
-      "reason": "Keeps the original formal execution identity and releases the captured comment target on every terminal outcome. 2026-12-24：准备好的目标改存执行的唯一目标字段，合同、守卫和收尾不变。 2026-12-24：各类读取的目标事实逐项改为登记的写法，消息和提交图两处成对赋值拆成两句，每个分支设置的事实不变。 执行改由 cmdexec.New 建立，交入同一个读取目标，之后不能替换；内核、结果和收尾不变。 It no longer releases a request for the focus, which its own package holds. Takes the summary of the window from the choice for navigation.files.activate; the release drops the choice. The changes describe their own targets before they run, with the same facts. Fewer parts are left to release. The fact for a selected row is declared in the framework. Its order and its fields are the same."
+      "reason": "Keeps the original formal execution identity and releases the captured comment target on every terminal outcome. 2026-12-24：准备好的目标改存执行的唯一目标字段，合同、守卫和收尾不变。 2026-12-24：各类读取的目标事实逐项改为登记的写法，消息和提交图两处成对赋值拆成两句，每个分支设置的事实不变。 执行改由 cmdexec.New 建立，交入同一个读取目标，之后不能替换；内核、结果和收尾不变。 It no longer releases a request for the focus, which its own package holds. Takes the summary of the window from the choice for navigation.files.activate; the release drops the choice. The changes describe their own targets before they run, with the same facts. Fewer parts are left to release. The fact for a selected row is declared in the framework. Its order and its fields are the same. No longer selects matches; the search feature has its own route and guards."
     },
     "internal/app/read_lifecycle.go:*App.resolveReadLifecycle": {
       "kind": "execution",
-      "digest": "9aacba47329cb4677dee8fa29db5233c179da9fdfed9d0b44d6d33ea190799e6",
-      "reason": "先核对前台标签和面板，再从原比较行解析提交，保留原页作用域及草稿交接。普通历史读取中拒绝重试并返回统一错误，其他查询沿用原校验。 2026-12-23：目标位置改读待恢复位置，占位仓库仍需先验证来源。 2026-12-24：读取过程事实的类型移回应用包，计算不变。 守卫目标仍写入相同的类型文字；旧格式访问的定位方式改从类型表判断，取值一致。 ui.focus left for the keyboard package; the checks and the order of the other commands are unchanged. Prepares an artifact with the export package from a description of the page. A recent file is opened without a choice. prepareResultSelection does not need the session any more, because only Blame compared worktrees."
+      "digest": "3990545b6c3558ec12ef76f61e464209d6997cf3e83f7a7fef0d9ccfffb9ae5e",
+      "reason": "先核对前台标签和面板，再从原比较行解析提交，保留原页作用域及草稿交接。普通历史读取中拒绝重试并返回统一错误，其他查询沿用原校验。 2026-12-23：目标位置改读待恢复位置，占位仓库仍需先验证来源。 2026-12-24：读取过程事实的类型移回应用包，计算不变。 守卫目标仍写入相同的类型文字；旧格式访问的定位方式改从类型表判断，取值一致。 ui.focus left for the keyboard package; the checks and the order of the other commands are unchanged. Prepares an artifact with the export package from a description of the page. A recent file is opened without a choice. prepareResultSelection does not need the session any more, because only Blame compared worktrees. Goes only through a search of the history here, and refuses for the same reasons. Pages of results have a route of their own."
     },
     "internal/diffreading/state.go:Contexts": {
       "digest": "79883e5059bade005a8ccbb2374e80e648de177275554b67041a7038f89e8474",
@@ -892,9 +887,9 @@
       "reason": "通知查询只读返回历史数和当前身份，公开错误继续可查。查询不打开、关闭或重发提示。 2026-11-12：公开查询仍返回完整脱离快照，统一委托observeUIState(true)。"
     },
     "internal/app/keyboard_pages.go:*App.workspaceFocusIdentity": {
-      "digest": "968e20d5cbee27f68e5bdfc568f50064a6b9e5b8cd7842d0837c58c71bca486f",
+      "digest": "fd9ade1083f90ac099c3951cb263e71d453300263a6478222900539dbfab75b6",
       "kind": "execution",
-      "reason": "H17: Content focus targets are fenced by canonical document identity and accepted view, so replaced file models cannot consume an old focus request."
+      "reason": "H17: Content focus targets are fenced by canonical document identity and accepted view, so replaced file models cannot consume an old focus request. Reads the same facts from the search state and the slot of the file around a match."
     },
     "internal/app/workspace_state.go:*App.workspaceSnapshot": {
       "digest": "bb84824ad165f98d0c1d1bd9ec018538a6c5d9b14ee46de776071acdd0b538f4",
@@ -1108,13 +1103,13 @@
     },
     "internal/app/read_lifecycle.go:*App.applyReadLifecycle": {
       "kind": "execution",
-      "digest": "bed68e03f5b553baef5f19d35fd3738dfd46a0f6d2c74c160e8e1f34f9d5f7ae",
-      "reason": "任务派发前集中捕获选择、页面实例及焦点，保留各类读取的原命令和任务所有权。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。 页面类型改用同名同值的具名常量，取值和比较不变。 Validates the SSH address with the shared function. Closes the browser through the package; the order of the steps is the same. Loading version files has left; its package publishes its own reads."
+      "digest": "4ca955242649d5d3c833107960512a7081cdde14109979d8fc18caf391bc65fd",
+      "reason": "任务派发前集中捕获选择、页面实例及焦点，保留各类读取的原命令和任务所有权。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。 页面类型改用同名同值的具名常量，取值和比较不变。 Validates the SSH address with the shared function. Closes the browser through the package; the order of the steps is the same. Loading version files has left; its package publishes its own reads. No longer selects matches; the search feature has its own route and guards."
     },
     "internal/app/read_lifecycle.go:*App.readLifecycleGuard": {
-      "digest": "f98f2faa37fb30668cdd4d4b5369896a8b0256a6277962e586a63499d7e38836",
+      "digest": "b8e95a0a9af23ca83a7f19aa54996c1fed036f8dd05b2096e182c02de7ac5088",
       "kind": "execution",
-      "reason": "D2b3: 安装前固定原来源验证槽及原集合围栏，安装后只允许已安装目标明确阅读槽/页/选择/查询/代次；晚结果不落替换后现场。 5b：最近重建的主读取交付需持续处于原前台，覆盖成功与失败。已导航后的页面读取按原页实例校验。 5b 显示：最近访问使用同一准入前台代次，保持对过期读取的取消。 仅历史页族的 load-history 按页面类型和查询路径守卫，显示文件的版本变化不撤销列表补读。保留代次、来源、页面实例、执行绑定、查询与索引复核。其他读取仍校验正文版本。 2026-12-23：历史目标的围栏路径改取已生效查询，仍能发现文件历史换路径。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。 守卫目标仍写入相同的类型文字；旧格式访问的定位方式改从类型表判断，取值一致。 The guard for loading version files is in the versions package. Asks the change whether it has been saved. The chosen or opened rows are a rowset.Set, whose revision still moves once for each real change, so the tokens and the published choice are the same."
+      "reason": "D2b3: 安装前固定原来源验证槽及原集合围栏，安装后只允许已安装目标明确阅读槽/页/选择/查询/代次；晚结果不落替换后现场。 5b：最近重建的主读取交付需持续处于原前台，覆盖成功与失败。已导航后的页面读取按原页实例校验。 5b 显示：最近访问使用同一准入前台代次，保持对过期读取的取消。 仅历史页族的 load-history 按页面类型和查询路径守卫，显示文件的版本变化不撤销列表补读。保留代次、来源、页面实例、执行绑定、查询与索引复核。其他读取仍校验正文版本。 2026-12-23：历史目标的围栏路径改取已生效查询，仍能发现文件历史换路径。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。 守卫目标仍写入相同的类型文字；旧格式访问的定位方式改从类型表判断，取值一致。 The guard for loading version files is in the versions package. Asks the change whether it has been saved. The chosen or opened rows are a rowset.Set, whose revision still moves once for each real change, so the tokens and the published choice are the same. No longer selects matches; the search feature has its own route and guards."
     },
     "internal/app/reading_commands.go:validateReadingPath": {
       "digest": "46b88010bf11cdc89c9c9921d61d15371085464fabf39dc635703103aadbf85c",
@@ -1168,8 +1163,8 @@
     },
     "internal/app/ui_command_panel.go:*App.commandFormDefaults": {
       "kind": "execution",
-      "digest": "f98065eb3346167687932067c1add22b7115cc984b848ae82e6aa85ab305a5a5",
-      "reason": "文件历史与 Blame 的预填参数分别绑定到原页面的历史起点和实际文件版本。 文件排序命令的默认参数从当前页面读取。 按页面默认引用顺序和文件夹优先分别填充侧栏命令草稿。 2026-12-23：四条 files.* 的预填值由 filesFormDefaults 给出，内容不变。 2026-12-23：Blame 命令的默认行号取自当前选中行，没有选中行时不预填。 2026-12-23：默认行号改从 State.Selected 取，没有内容的页面不预填。 2026-12-23：表单默认值从 draft 取，只读。 2026-12-24：侧栏命令的预填值改从状态值读取，只读。 2026-12-24：当前页已是组合条件时，表单的搜索文字留空、正则关闭，与搜索栏一致，不再填入内部编码；其余初始值不变，仍只读页面。 页面类型改用同名同值的具名常量，取值和比较不变。 The logs fill in their own forms. Fills the SSH fields from a copy of the form. What the theme editor edits is read through its state; the same fields are filled in. The defaults of the operations forms come from the state of the feature. Copies the values of the version file window from its state; the same four fields. Reads the Git program of the open form and the context for new pages from their new places. Reads defaults and candidates from the sidebar package, for the repository of the form. The lists are the same. Reads the selection and the drafts from the engine; it writes nothing. It asks historyread.FixedRevision itself; the wrapper that only called it is gone. The conditions are read and written by searchterm, which has the same functions under new names. The defaults of the Blame forms come from the feature and replace the general ones. They have the same values. The direction and the scrolling of the blame commands are filled in without a page too, as they were before the feature had its own package. It only reads."
+      "digest": "95e6f3534cefe844cc0925ab22cc2e3924143b7c9154de9aa007a5c6e0cd7988",
+      "reason": "文件历史与 Blame 的预填参数分别绑定到原页面的历史起点和实际文件版本。 文件排序命令的默认参数从当前页面读取。 按页面默认引用顺序和文件夹优先分别填充侧栏命令草稿。 2026-12-23：四条 files.* 的预填值由 filesFormDefaults 给出，内容不变。 2026-12-23：Blame 命令的默认行号取自当前选中行，没有选中行时不预填。 2026-12-23：默认行号改从 State.Selected 取，没有内容的页面不预填。 2026-12-23：表单默认值从 draft 取，只读。 2026-12-24：侧栏命令的预填值改从状态值读取，只读。 2026-12-24：当前页已是组合条件时，表单的搜索文字留空、正则关闭，与搜索栏一致，不再填入内部编码；其余初始值不变，仍只读页面。 页面类型改用同名同值的具名常量，取值和比较不变。 The logs fill in their own forms. Fills the SSH fields from a copy of the form. What the theme editor edits is read through its state; the same fields are filled in. The defaults of the operations forms come from the state of the feature. Copies the values of the version file window from its state; the same four fields. Reads the Git program of the open form and the context for new pages from their new places. Reads defaults and candidates from the sidebar package, for the repository of the form. The lists are the same. Reads the selection and the drafts from the engine; it writes nothing. It asks historyread.FixedRevision itself; the wrapper that only called it is gone. The conditions are read and written by searchterm, which has the same functions under new names. The defaults of the Blame forms come from the feature and replace the general ones. They have the same values. The direction and the scrolling of the blame commands are filled in without a page too, as they were before the feature had its own package. It only reads. The path and line of the match under the cursor come from the search state, for the commands of a page of results as before."
     },
     "internal/repocatalog/execution_targets.go:Catalog.ExecutionProbeTargets": {
       "digest": "d28759ffbe4972a96cd9efe8f2ddf13063bec1ccbc3f4ee5baf6cfc71029f28a",
@@ -1412,9 +1407,9 @@
       "reason": "页面正文的补读和重建回执只补齐原访问点。文件侧别和详情模式沿成功阅读回执更新当前访问点。"
     },
     "internal/app/ui_command_panel.go:*App.panelCommandArguments": {
-      "digest": "4e82aa2f66ec0a68dbc8d0cde032ffd38ce4130c08b09f50eec7222520bf140d",
+      "digest": "61ef1f6d16efbb4683b7c10011b15f4116d89357b97e0d498af11eccc0c9d572",
       "kind": "execution",
-      "reason": "Unified Todo comment index 2026-11-14: Nested object command values validated recursively with declared fields; no runtime dispatch bypass. Which arguments of a preference command have a meaning is asked of its package. The hidden arguments and their order are the same."
+      "reason": "Unified Todo comment index 2026-11-14: Nested object command values validated recursively with declared fields; no runtime dispatch bypass. Which arguments of a preference command have a meaning is asked of its package. The hidden arguments and their order are the same. The form of search.select asks the feature which fields a mode needs. The answers are the same."
     },
     "internal/app/ui_command_panel.go:catalogWriteFormField": {
       "digest": "012d6216364819eac885d61216c0ff7c6e46c547c389c3760464e964d02d507e",
@@ -1457,9 +1452,9 @@
       "reason": "D2b3重载抽取：只从本根实际body-ready/明确未应用空搜索恢复收据标记各目标主阅读，不凭处理器调用或metadata判完成。 Todo 完成 Git 身份恢复即可结算其页面数据，仍须匹配原来源、原任务与页面。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：读取过程、正文结果事实改为按登记的种类读写，内容、条件和先后不变。 页面类型改用同名同值的具名常量，取值和比较不变。"
     },
     "internal/app/catalog_reload_commands.go:*App.installCatalogReload": {
-      "digest": "3bab6426104efc825d56bdddbfe6c24ce553f86862306d1eb5ecc71c061295f7",
+      "digest": "34f6b633ce628c850e7f40a7a62a1b1a4440baac306289aec5c89934efeed7a1",
       "kind": "execution",
-      "reason": "目录重载在原命令回执内按工作树更新已打开页的元数据，并沿原页面恢复读取。 2026-12-23：新读到的仓库装好后，用 awaitRestore 一次写入存档，仍不启动任务。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。 页面类型改用同名同值的具名常量，取值和比较不变。"
+      "reason": "目录重载在原命令回执内按工作树更新已打开页的元数据，并沿原页面恢复读取。 2026-12-23：新读到的仓库装好后，用 awaitRestore 一次写入存档，仍不启动任务。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。 页面类型改用同名同值的具名常量，取值和比较不变。 Stops the same slot under its new name."
     },
     "internal/app/catalog_reload_commands.go:*App.settleCatalogReloads": {
       "digest": "88f0de525bfc47aeb96924cb46c6c2cee79bffb4f618cc3d90696717d46503ee",
@@ -1477,9 +1472,9 @@
       "reason": "D2b3重载抽取：实际kernel登记成功的task/slot/generation记录在明确读取意图，两个写领域可组合，但未迁source路径尚不使用。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。"
     },
     "internal/app/catalog_reload_commands.go:catalogReloadTaskTarget": {
-      "digest": "bb35fc955bde25d5c88e96c4d06dbc367e556484c47cfb9fa6ab3776298a2399",
+      "digest": "cbceb5ae3fb9035aa228caf106277bb2495ad9cbf0a81b1b73807d2b555334cb",
       "kind": "execution",
-      "reason": "D2b3重载抽取：唯一原session/page槽名单随读取意图迁移，guard和租约共用同一精确解析，不接受UI owner回调。"
+      "reason": "D2b3重载抽取：唯一原session/page槽名单随读取意图迁移，guard和租约共用同一精确解析，不接受UI owner回调。 Stops the same slot under its new name."
     },
     "internal/app/catalog_reload_commands.go:cloneCatalogPageReading": {
       "digest": "372b396fa6516d60a7ebe975929962c160ccfe5787aab6bb9ba47ae55fa76d84",
@@ -1527,9 +1522,9 @@
       "reason": "D2b3: 结果只镜像本root实际必需阅读完成数，不以处理器调用或安装当正文成功；无新命令根。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。"
     },
     "internal/app/catalog_source_execution.go:*App.installCatalogSource": {
-      "digest": "19d7def714bce866fe2ef54d0a2483ce59a18d495e4cf5c881c8d54ed3bf5648",
+      "digest": "e4da669df1ce43da501f5a2945a6c116b1b677abdd17e99629fca991882373a5",
       "kind": "execution",
-      "reason": "安装准备好的来源集合与选择，保留同一前台实例的输入。 来源持久化及原执行校验通过后一次安装已准备的页面和仓库顺序，同工作树只更新相应页的 Git 描述。 2026-12-23：来源切换后的阅读用 awaitRestore 写入，读取仍由后续重载任务启动。 2026-12-23：写入存档后仍清掉已选中未读完的标记，字段移到详情等待目标，不启动读取。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：读取过程、辅助面板事实改为按登记的种类读写，内容、条件和先后不变。 页面类型改用同名同值的具名常量，取值和比较不变。 The page takes the runtime repository by replacing its state, under the same location condition and in the same publication. The change of the window comes from the feature with its effect, and is installed in the same commit as the page and the readings. Takes the route of the saved source before anything is installed, so an incomplete source installs nothing. The chosen or opened rows are a rowset.Set, whose revision still moves once for each real change, so the tokens and the published choice are the same. The file is read by filecontent, which knows no page; this function still compares repository, binding, revision and path before it installs the result."
+      "reason": "安装准备好的来源集合与选择，保留同一前台实例的输入。 来源持久化及原执行校验通过后一次安装已准备的页面和仓库顺序，同工作树只更新相应页的 Git 描述。 2026-12-23：来源切换后的阅读用 awaitRestore 写入，读取仍由后续重载任务启动。 2026-12-23：写入存档后仍清掉已选中未读完的标记，字段移到详情等待目标，不启动读取。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：读取过程、辅助面板事实改为按登记的种类读写，内容、条件和先后不变。 页面类型改用同名同值的具名常量，取值和比较不变。 The page takes the runtime repository by replacing its state, under the same location condition and in the same publication. The change of the window comes from the feature with its effect, and is installed in the same commit as the page and the readings. Takes the route of the saved source before anything is installed, so an incomplete source installs nothing. The chosen or opened rows are a rowset.Set, whose revision still moves once for each real change, so the tokens and the published choice are the same. The file is read by filecontent, which knows no page; this function still compares repository, binding, revision and path before it installs the result. Stops the same slot under its new name."
     },
     "internal/app/catalog_source_execution.go:*App.prepareCatalogSourcePanel": {
       "digest": "53664cc6acf7f17a878ef8b1c2e672e37f155615a58d274951b6d895d95c3adb",
@@ -1547,9 +1542,9 @@
       "reason": "D2b3: 来源两稳定ID正式准备转readLifecycle，持冻结执行合同与目标标量，无业务执行/草稿提交。 2026-12-24：读取过程事实的类型移回应用包，计算不变。 Describes the same target, asked of the change."
     },
     "internal/app/read_lifecycle.go:*App.publishReadModel": {
-      "digest": "2acd2c12ab9374efea0657854675f21db9b798b2b47b53d5af1d79751c4deca0",
+      "digest": "d5ca5e2c0f9e17ee73097c0cfd569d2d4565e80d6027b711cdc71e75d09eb8ae",
       "kind": "execution",
-      "reason": "H3b3b1：删除nil/缺lifecycle或undo时apply与轨迹协调兜底；显式e及原task必须有效，缺合同明确失败。只保留唯一kernel.commit业务发布。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 2026-12-24：逐项核对：读取、撤销改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：读取过程事实改为按登记的种类读写，内容、条件和先后不变。"
+      "reason": "H3b3b1：删除nil/缺lifecycle或undo时apply与轨迹协调兜底；显式e及原task必须有效，缺合同明确失败。只保留唯一kernel.commit业务发布。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 2026-12-24：逐项核对：读取、撤销改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：读取过程事实改为按登记的种类读写，内容、条件和先后不变。 Accepts a command that moves among matches besides a reading and an undo. The gate fixes which commands readsPages names."
     },
     "internal/diagnostic/detail.go:CloneEntry": {
       "digest": "0109f58fa74b271f49550a257172211a45070bfb8a4f0f437186eacc70411435",
@@ -1657,9 +1652,9 @@
       "reason": "D3c-transfer: Snapshot方法anchor扩展纳入此既有目录读取：未改源码，持锁返回value.Clone，不泄漏可写目录/连接草稿；不产生保存或命令。"
     },
     "internal/app/task_cancel_commands.go:*App.applyTaskCancel": {
-      "digest": "c30be2feb81cb578cdbf046596ef5f6131981d641060c5e59228492d0ba30893",
+      "digest": "09e586ee8ba43fae5264b5d79aaf381994452c56652ec8e1b333633d53e1ade4",
       "kind": "execution",
-      "reason": "F：删除undoDone识别及专用回滚分支；正式逆向候选未修改模型，按固定owner/job/gen直接取消即可。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 2026-12-24：逐项核对：取消任务改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：任务列表改从登记的事实读取，没有列表时按目标数不符拒绝，与原来空列表的结果相同。每个取消结果的内容和顺序不变。 页面类型改用同名同值的具名常量，取值和比较不变。 Canceling an update is a command of its feature now, so its branches, its lock and its fact left this intent. The other cancellations take the same path as before. Cancels one task. The logs cancel their two tasks and the watch themselves."
+      "reason": "F：删除undoDone识别及专用回滚分支；正式逆向候选未修改模型，按固定owner/job/gen直接取消即可。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 2026-12-24：逐项核对：取消任务改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：任务列表改从登记的事实读取，没有列表时按目标数不符拒绝，与原来空列表的结果相同。每个取消结果的内容和顺序不变。 页面类型改用同名同值的具名常量，取值和比较不变。 Canceling an update is a command of its feature now, so its branches, its lock and its fact left this intent. The other cancellations take the same path as before. Cancels one task. The logs cancel their two tasks and the watch themselves. Stops the same slot under its new name. A saved search that is canceled leaves the same message."
     },
     "internal/app/task_cancel_commands.go:*App.cancelArguments": {
       "digest": "6af53d317f6b355faa85caa46bf3dc8edd09e011b05cc6a570878993a01b707c",
@@ -2327,9 +2322,9 @@
       "reason": "按值复制已安装的阅读会话，独立复制可变正文和阅读状态，不携带任务或输入控制器。 2026-12-23：五个显示字段改为复制一个不可变选项值。 2026-12-23：捕获的快照放入详情槽位的已显示一半，复制范围不变。 2026-12-23：快照保存已生效查询的路径与引用，不含输入框内容，仍不能交互或保存。 The kept detail takes a detached copy of the whole page state instead of naming its fields; it includes the same ones, and the parent list is still cloned. The chosen or opened rows are a rowset.Set, whose revision still moves once for each real change, so the tokens and the published choice are the same."
     },
     "internal/app/session.go:pageSnapshot": {
-      "digest": "5962fa5c21bb3115b601bb94fbb864b4a174d55d09659872cb98ed4ffef42129",
+      "digest": "8fbee216011ae26605fbb8adbe94b5162bae593bdb293d60ea2f6eb905ca83e1",
       "kind": "execution",
-      "reason": "H19：重复未完成Search恢复保留原saved应用值/Reading，仅叠加当前输入草稿；周期保存不把空未读结果写回。 F1 2026-11-14: Overlay live page intent/options/sidebar on pending restore snapshot without losing unread body state. Pending history saves include the effective Diff context fields alongside page reading options without capturing an unloaded body. Checkpoints also retain the installed discussion view and reconcile saved Diff expansion with the live page context. A pending read checkpoints the live collaboration owner with inert v2 fields preserved independently. 待恢复页的折行值继续用独立编码副本捕获。 2026-12-23：尚未显示过内容的 Blame 页面仍按原存档的位置和行号保存。 2026-12-23：首层等待目标合并了原来的三个字段，未读完时仍按原存档保存，已接受的输入照旧覆盖。 2026-12-23：搜索页未重建的存档已在首层槽位，不再单独取，保存内容不变。 2026-12-23：存档的输入部分取自 draft，条件取自查询，字段名和格式不变。 The inputs written over a page that is still being restored name a tag by the page, not by the typed search text."
+      "reason": "H19：重复未完成Search恢复保留原saved应用值/Reading，仅叠加当前输入草稿；周期保存不把空未读结果写回。 F1 2026-11-14: Overlay live page intent/options/sidebar on pending restore snapshot without losing unread body state. Pending history saves include the effective Diff context fields alongside page reading options without capturing an unloaded body. Checkpoints also retain the installed discussion view and reconcile saved Diff expansion with the live page context. A pending read checkpoints the live collaboration owner with inert v2 fields preserved independently. 待恢复页的折行值继续用独立编码副本捕获。 2026-12-23：尚未显示过内容的 Blame 页面仍按原存档的位置和行号保存。 2026-12-23：首层等待目标合并了原来的三个字段，未读完时仍按原存档保存，已接受的输入照旧覆盖。 2026-12-23：搜索页未重建的存档已在首层槽位，不再单独取，保存内容不变。 2026-12-23：存档的输入部分取自 draft，条件取自查询，字段名和格式不变。 The inputs written over a page that is still being restored name a tag by the page, not by the typed search text. Reads the same facts from the search state and the slot of the file around a match."
     },
     "internal/app/app.go:*App.persistPrefs": {
       "digest": "9ca6d01528339375ba8eaf36979cb102cb74373318966689842340a966f199fe",
@@ -2811,15 +2806,10 @@
       "kind": "execution",
       "reason": "Unified Todo comment index 2026-11-14: comment.locate joins explicit page-creation declaration and lifecycle routing; no direct UI mutations.身份搜索可提交原行 ID，由正式执行校验并解析，与直接提交查询共用路由。"
     },
-    "internal/app/result_selection.go:resultSelectionDefinition": {
-      "digest": "39dbfe79e18deee669b76d3aad961fbfb1beef1d64578779c9cbd91fb428fd71",
-      "kind": "execution",
-      "reason": "G2b2b：search.select显式可用/历史状态/实际selection结果；原选择与跟读目标合同保持。"
-    },
     "internal/app/ui_commands.go:buildCommandDefinitions": {
       "kind": "execution",
-      "digest": "35ac97567a68fc780672822d706d43646114e830c16a65382d551e77a8b9964d",
-      "reason": "history.find 声明 set、clear、step，history.search 声明 set。沿用原页面准入、阅读或过滤发布和撤销合同。 注册 files.sort 及排序枚举、目录优先与原有页面和投影约束。 history.search 与 history.find 增加可选 scope=effective、join=and/or，定位补充 append、replace，命令 ID、所有权、撤销和结果合同不变。 2026-12-23：四条 files.* 的定义移到各自函数，目录顺序、参数和合同不变。 about.link 的定义改由 about 包提供，位置不变；app.about 的状态合同引用同一标识；其余只改名。 tag.open keeps its place in the list and takes its definition from the tag package. The published definition is the same. The commands of updates and restarting take their definitions from their features. The published descriptions are the same. diagnostics.open and the list of the console come from the feature, at the same places. Four commands come from the connections feature in the same places; settings.apply names the availability of the feature. repo.browse is listed at the same place from the declaration of its package. The 17 theme commands are declared by their package and keep their places. Their contracts were compared: only the handlers changed. ui.focus is declared by the keyboard package, in the same place of the list and with the same parameters. activity.panel and the five operations commands are declared by their features and keep their places in the list. The state contract of settings has moved to the feature package. Places the definitions of the export and versions packages where they were. navigation.files.activate stays here, because it opens a page, with the availability and state of the versions package. Four commands are now placeholders for the definitions of the settings package. The others keep their definitions; the choices for the context come from the preferences package. The four preference commands are placeholders for the definitions of their packages, at the same places in the list. The four Blame commands are declared by their feature and keep their places in the list. All definitions were compared with those of the version before."
+      "digest": "afc3c5f1a909704ccc16a7509c724fb57bf084d087a683256d1d0a3cfd54aea2",
+      "reason": "history.find 声明 set、clear、step，history.search 声明 set。沿用原页面准入、阅读或过滤发布和撤销合同。 注册 files.sort 及排序枚举、目录优先与原有页面和投影约束。 history.search 与 history.find 增加可选 scope=effective、join=and/or，定位补充 append、replace，命令 ID、所有权、撤销和结果合同不变。 2026-12-23：四条 files.* 的定义移到各自函数，目录顺序、参数和合同不变。 about.link 的定义改由 about 包提供，位置不变；app.about 的状态合同引用同一标识；其余只改名。 tag.open keeps its place in the list and takes its definition from the tag package. The published definition is the same. The commands of updates and restarting take their definitions from their features. The published descriptions are the same. diagnostics.open and the list of the console come from the feature, at the same places. Four commands come from the connections feature in the same places; settings.apply names the availability of the feature. repo.browse is listed at the same place from the declaration of its package. The 17 theme commands are declared by their package and keep their places. Their contracts were compared: only the handlers changed. ui.focus is declared by the keyboard package, in the same place of the list and with the same parameters. activity.panel and the five operations commands are declared by their features and keep their places in the list. The state contract of settings has moved to the feature package. Places the definitions of the export and versions packages where they were. navigation.files.activate stays here, because it opens a page, with the availability and state of the versions package. Four commands are now placeholders for the definitions of the settings package. The others keep their definitions; the choices for the context come from the preferences package. The four preference commands are placeholders for the definitions of their packages, at the same places in the list. The four Blame commands are declared by their feature and keep their places in the list. All definitions were compared with those of the version before. Three search commands are declared by their feature or have a route of their own. The parameters, contracts and order are the same."
     },
     "internal/feature/command.go:Admission.Foreground": {
       "digest": "6a8a6cfdd407fd03d9d51ffd0ae407c0f3ca60b031e3d6d2984059fba2efa91a",
@@ -2870,11 +2860,6 @@
       "digest": "5b109b22ff4aea05df4f6348444041ff75753f84112d64c2be0b61cd8d82048d",
       "kind": "execution",
       "reason": "G2c1：删除所选历史新页helper自行建根，由正式results.open负责目标/可用与原执行；保留选集/Query深拷贝及正文成功记录。 页面类型改用同名同值的具名常量，取值和比较不变。"
-    },
-    "internal/app/search_actions.go:*App.selectedSearchTab": {
-      "digest": "47e9935fad783ec0a80354a252434167419982e1b353fe7643ac8359be955b4f",
-      "kind": "execution",
-      "reason": "从原页已选命中创建结果页，独立复制高亮，按路径和行建立同一索引。页面打开和正文读取沿原协调执行。 2026-12-23：新页的 draft 与结果使用同一份已生效搜索，不带入原页未提交的文字。 页面类型改用同名同值的具名常量，取值和比较不变。 The new results page takes the version by replacing its state before it is opened."
     },
     "internal/app/search_records.go:*App.replaySearch": {
       "digest": "00f60e9b1f6496d22fdf50a9af01bf00273147d9687397a5c6a624952f4f4d40",
@@ -2937,9 +2922,9 @@
       "reason": "G2c2：正式执行持有运行kind和深拷贝筛选引用基线/域owner，终态清理；观察器无业务引用，不保存、不恢复动作。 F1 2026-11-14: Capture reference baseline from lifecycle origin, so background operations do not borrow foreground scope. 筛选引用在命令准入处按生命周期来源页捕获，之后的读取可在后台交付。 2026-12-23：不再在准入处捕获引用选择。撤销基线改取原页面已生效的范围，与前台无关，因此后台交付同样正确。 2026-12-24：所属仓库按类型附加，执行结束时取下，时机不变。"
     },
     "internal/app/command_steering.go:*App.prepareCommandSteering": {
-      "digest": "48f2c68c8def1833a7627eac1c793a3ffe4946dfda2d9aae348aaf9c317892dd",
+      "digest": "c77913e5097a820ea92af780fef6533f9aa44ba747dbff3fd188ee039feaadb0",
       "kind": "execution",
-      "reason": "G2c2：从旧根提取显式admission协调取消旧导航/Undo；仅正式execute入口一次调用，不在异步回调重入，不接受通用执行callback。按可见仓库枚举原任务的取消范围。 2026-12-24：逐项核对：工作区、读取、取消任务、剪贴板、导出、辅助面板、仓库偏好改用按类型的取值函数读取，条件、写入和先后不变。 功能声明的命令默认不取消正在进行的撤销；原来的分类要靠 app 里的意图类型，功能包的类型不在其中。已有命令的范围不变。 Only features without a repository are left out of cancelling a running undo. tag.open cancels it as before it moved. A command whose state is kept for one repository cancels only the undo that this repository is still loading. The repository comes from the prepared command instead of a separate intent, and the four commands are the same. It asks staysInRepository with the execution, so that selecting a Blame line or arranging its columns leaves other repositories alone as before."
+      "reason": "G2c2：从旧根提取显式admission协调取消旧导航/Undo；仅正式execute入口一次调用，不在异步回调重入，不接受通用执行callback。按可见仓库枚举原任务的取消范围。 2026-12-24：逐项核对：工作区、读取、取消任务、剪贴板、导出、辅助面板、仓库偏好改用按类型的取值函数读取，条件、写入和先后不变。 功能声明的命令默认不取消正在进行的撤销；原来的分类要靠 app 里的意图类型，功能包的类型不在其中。已有命令的范围不变。 Only features without a repository are left out of cancelling a running undo. tag.open cancels it as before it moved. A command whose state is kept for one repository cancels only the undo that this repository is still loading. The repository comes from the prepared command instead of a separate intent, and the four commands are the same. It asks staysInRepository with the execution, so that selecting a Blame line or arranging its columns leaves other repositories alone as before. A command that stays on its page steers the window only when that page is in front, which is how selecting a match behaved in the reading route."
     },
     "internal/app/history_selection_execution.go:*App.applyHistorySelection": {
       "kind": "execution",
@@ -2947,9 +2932,9 @@
       "reason": "显式普通历史选择结束临时查看，继续沿原选择执行和详情回执安装所选行。 2026-12-23：新选择换上新的详情目标，旧读取失效；复用同一选择的读取时只补标记，不打断它。 2026-12-24：逐项核对：历史定位改用按类型的取值函数读取，条件、写入和先后不变。 Two selected commits set commit, mode, scope and comparison in one replacement; nothing between the old writes read them. The chosen or opened rows are a rowset.Set, whose revision still moves once for each real change, so the tokens and the published choice are the same. It asks for the live guard with the two values it already holds, instead of wrapping them in a history intent only for the call; it is asked again at the commit, as before."
     },
     "internal/app/operation_snapshot.go:*App.operationState": {
-      "digest": "7e7c1c099156a6af9afb31583c6e1a88fa31451a58ac43f638a9dad99e2be16a",
+      "digest": "2c97c0afec17e0425bae1579f36530ce01cbdd9d556f2706b87cf34223d16971",
       "kind": "execution",
-      "reason": "G2c2：有界值快照新增显式目标页，供原publication冻结及Before展示；不比较UI差异判成功、不泄漏map/slice，不存Git正文。 F1 2026-11-14: Bound operation receipt captures explicit target range, not foreground range; full durable save remains separate. 操作记录从同一导航集合读取活动下标和仓库顺序。 保存页面排序与文件夹优先，不记录点击。 2026-12-23：显示选项按存档分组整体写入，字段和值不变。 2026-12-23：操作前后状态的行号取自槽位；等待恢复时仍带出存档的阅读状态。 2026-12-23：选中行改从 State.Row 取，保存内容不变。 2026-12-23：可见目标的查询以有界的已生效查询为底，搜索部分用显示值；条件列表过长的截断标记由前面的复制给出，不再处理第二份。 The page recorded with an operation names its tag by the page, not by the typed search text. Only the names of the snapshot and favorite types changed. Bounds and content are the same."
+      "reason": "G2c2：有界值快照新增显式目标页，供原publication冻结及Before展示；不比较UI差异判成功、不泄漏map/slice，不存Git正文。 F1 2026-11-14: Bound operation receipt captures explicit target range, not foreground range; full durable save remains separate. 操作记录从同一导航集合读取活动下标和仓库顺序。 保存页面排序与文件夹优先，不记录点击。 2026-12-23：显示选项按存档分组整体写入，字段和值不变。 2026-12-23：操作前后状态的行号取自槽位；等待恢复时仍带出存档的阅读状态。 2026-12-23：选中行改从 State.Row 取，保存内容不变。 2026-12-23：可见目标的查询以有界的已生效查询为底，搜索部分用显示值；条件列表过长的截断标记由前面的复制给出，不再处理第二份。 The page recorded with an operation names its tag by the page, not by the typed search text. Only the names of the snapshot and favorite types changed. Bounds and content are the same. Reads the same facts from the search state and the slot of the file around a match."
     },
     "internal/app/operation_snapshot.go:*App.operationStore": {
       "digest": "3f676a37f35c46a3623e2de2a74923f558481df74d9963f35ba09f6fefbd68c2",
@@ -3052,9 +3037,9 @@
       "reason": "G2c3：新增覆盖已有正式身份搜索候选/作用范围拷贝，当前页仅在正式publication内变更；不为UI菜单暴露写能力。 F1 2026-11-14: Copy source Applied reference names into new identity query, without sharing maps. 按角色取作者或提交者姓名与邮箱，查询文本、页面归属与新标签初始化保持原规则。 新页复制生效查询和引用集合，空起点也沿同一范围求值，不继承未生效的分支输入。 2026-12-23：新页继承来源页的已生效查询和跟随设置，不再另抄条件字段；姓名写入 draft 并返回查询。 页面类型改用同名同值的具名常量，取值和比较不变。 The prepared page takes kind, path and version of the file history in one replacement; it is not installed yet. Copies a query with gitread.Query.Whole, which makes the same copy of its lists without a window. The function is otherwise the same. The text that finds a person comes from searchterm.Identity, which has the same rule."
     },
     "internal/app/page_creation_commands.go:*App.applyPageCreation": {
-      "digest": "60d42f65b454b24dc4e9304c00ec9e2f72118f9a67b2fcc73a7e5cebd04452cf",
+      "digest": "df7f40cdef15b67f7f2c7d454ade2bb969e15b223a9324b6a40248a615134fa2",
       "kind": "execution",
-      "reason": "固定比较通过统一构造入口，搜索只接收读取目标与查询值，沿原命令分派。 2026-12-23：受理参数装入临时来源页的 draft 供代码搜索取用，不改原页面。 页面类型改用同名同值的具名常量，取值和比较不变。 The source of a code search gives repository, kind, target and version in a state value; it is never installed. Passes the frozen artifact on; a missing one is still an error. The text that finds a person comes from searchterm.Identity, which has the same rule."
+      "reason": "固定比较通过统一构造入口，搜索只接收读取目标与查询值，沿原命令分派。 2026-12-23：受理参数装入临时来源页的 draft 供代码搜索取用，不改原页面。 页面类型改用同名同值的具名常量，取值和比较不变。 The source of a code search gives repository, kind, target and version in a state value; it is never installed. Passes the frozen artifact on; a missing one is still an error. The text that finds a person comes from searchterm.Identity, which has the same rule. Finds the match that the command names in the search state. Applying checks it again and refuses instead of opening the first match."
     },
     "internal/app/result_navigation.go:*App.openMatchedFile": {
       "kind": "execution",
@@ -3062,9 +3047,9 @@
       "digest": "f2df9b11a49a78792104b44f395b4676ae25ea572428e9dfaa4e1e23f942de37"
     },
     "internal/app/app.go:newPage": {
-      "digest": "2b794ad37bc720f17c528fcef0504a805573dae6ae23836c18738f57a83b5bb1",
+      "digest": "bf6e5b43736b33e84aa3b19dfa7a7c90aab5c15137ad444cdf557627ffef6c1a",
       "kind": "execution",
-      "reason": "H16：页面不再创建native Outline或treeRow，默认仅领域/阅读值。 F1 2026-11-14: Allocate fresh range maps and all-mode only for history; no shared mutable page state. Creates a per-tab Todo list only for Todo; initializes history maps for history-view kinds and keeps page query input independent. 2026-12-23：未选中的初始行号写进 Blame 槽位的状态，取代单独字段，值仍为 -1。 2026-12-23：Blame 的初值改由 blamestate.New 给出，仍是没有内容、未选中行。 2026-12-23：输入框的初值改由 historyread.NewDraft 给出，仍是空文字和综合类型，不再有单独的条件字段。 类型参数换成具名类型，初始状态不变。 The identity, repository, title, kind and file limit of a new page are given as one state value with the same values. The state of a Blame page starts from blame.New, which has no line selected. Nothing else of the page changed."
+      "reason": "H16：页面不再创建native Outline或treeRow，默认仅领域/阅读值。 F1 2026-11-14: Allocate fresh range maps and all-mode only for history; no shared mutable page state. Creates a per-tab Todo list only for Todo; initializes history maps for history-view kinds and keeps page query input independent. 2026-12-23：未选中的初始行号写进 Blame 槽位的状态，取代单独字段，值仍为 -1。 2026-12-23：Blame 的初值改由 blamestate.New 给出，仍是没有内容、未选中行。 2026-12-23：输入框的初值改由 historyread.NewDraft 给出，仍是空文字和综合类型，不再有单独的条件字段。 类型参数换成具名类型，初始状态不变。 The identity, repository, title, kind and file limit of a new page are given as one state value with the same values. The state of a Blame page starts from blame.New, which has no line selected. Nothing else of the page changed. Starts with an empty search state, whose row is before the first match as it was."
     },
     "internal/app/history_location.go:*App.resolveSearchLocation": {
       "kind": "execution",
@@ -3072,9 +3057,9 @@
       "reason": "独立引用跳转才解析为位置命令，组合条件沿过滤路径执行。 2026-12-23：缺省的引用文字和类型从 draft 取，解析与错误不变。 The conditions are read and written by searchterm, which has the same functions under new names."
     },
     "internal/app/text_controls.go:*App.textLifetime": {
-      "digest": "21d247d28c88664bbb04bcd4fa0f5511850b9f8022a1d57495dd5cd0c3d7e91e",
+      "digest": "8ace0dfd2b6388590f78c45648baa8cbacc96488e00733dd9550c5ce408f181b",
       "kind": "component",
-      "reason": "H12：命令库查询以run+panelSession隔离原生IME/输入，原参数表单仍有自身inputSession；不暴露业务字符串地址。取独立顺序列表并与隐藏页面合并，沿原控件实例查找。 The search field lives as long as the session of the console. Reads the session of the SSH window from the connections. The theme editor identifies its own fields, with the same parts. The session of the history comes from the state of the feature. The versions state gives the lifetime of its fields, in the same form. The lifetime of texts in the settings window is made by its state with the same text. The state gives the lifetime of its inputs, with the same text."
+      "reason": "H12：命令库查询以run+panelSession隔离原生IME/输入，原参数表单仍有自身inputSession；不暴露业务字符串地址。取独立顺序列表并与隐藏页面合并，沿原控件实例查找。 The search field lives as long as the session of the console. Reads the session of the SSH window from the connections. The theme editor identifies its own fields, with the same parts. The session of the history comes from the state of the feature. The versions state gives the lifetime of its fields, in the same form. The lifetime of texts in the settings window is made by its state with the same text. The state gives the lifetime of its inputs, with the same text. Reads the same facts from the search state and the slot of the file around a match."
     },
     "internal/viewui/text.go:SearchFieldGroup": {
       "digest": "d143985de7aced0de47593ff9107a33430207c67f217c0729e516dc8ed43d756",
@@ -3117,9 +3102,9 @@
       "reason": "建页与复用共用原执行的前台焦点检查，仍只在 page.created 回执中安装新页。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。"
     },
     "internal/app/navigator_recent_typed.go:*App.rebuildRecentTypedPage": {
-      "digest": "ebde7300df94ad104494ac4e134dd9e098a1dd240fceb20a37368f5f00c5f6b5",
+      "digest": "e0ca8b787edee9d5a273823e270a2bed67020ba26f08b280a29d75fc95765b00",
       "kind": "execution",
-      "reason": "在原记录、来源选择和目标仍有效时复用或发布，重建页必须符合统一身份。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。 读取函数由类型表按访问记录的类型给出，任务名、重新校验和发布条件不变；能走到这里的类型已由重建条件限定。 The label of a recent version page replaces the title in the same initialisation, before the target is compared with the captured one. 2026-12-24：读取前先核对这一类型有重建函数，没有就以原来的说明结束，不再依赖较早的重建条件。读取、重新校验、发布条件和写入不变。"
+      "reason": "在原记录、来源选择和目标仍有效时复用或发布，重建页必须符合统一身份。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。 读取函数由类型表按访问记录的类型给出，任务名、重新校验和发布条件不变；能走到这里的类型已由重建条件限定。 The label of a recent version page replaces the title in the same initialisation, before the target is compared with the captured one. 2026-12-24：读取前先核对这一类型有重建函数，没有就以原来的说明结束，不再依赖较早的重建条件。读取、重新校验、发布条件和写入不变。 Fills the page from the read of the search feature. The first match is still selected and the page still has no waiting search."
     },
     "internal/app/read_lifecycle.go:*App.activateLifecyclePage": {
       "digest": "1c0fee47ea9fa3c97cfe9a1857ab28f0e607fba95ed3d72e72ce219cd2110a98",
@@ -3213,18 +3198,13 @@
     },
     "internal/app/restore.go:applyPageInputs": {
       "kind": "lifecycle",
-      "digest": "b37674355ba4524b148e017d54050bc8a5d95afaa8a774cd66c104da2821acf3",
-      "reason": "由工作区目标值直接恢复范围、模式和侧别，不回放命令。 2026-12-23：显示选项一次装回，未知排序按默认处理，不提交命令。 2026-12-23：存档行号写进 Blame 槽位的状态，不提交命令。 2026-12-23：装入存档时重置详情等待目标，再写入要打开的文件；Blame 页不等待正文。 2026-12-23：存档的文件和位置由 reopenAt 一次写入，此前清空目标时已撤下版本侧请求；不启动读取。 2026-12-23：存档行号经 State.Select 写入，不提交命令。 2026-12-23：从存档装回查询和 draft。旧存档中未生效的路径和日期只放进输入框，首次读取前保存的文件页沿用输入中的路径；不提交命令。 标签页在输入恢复之后从同一份搜索文字取回标签名，存档格式不变；不提交命令。 页面类型改用同名同值的具名常量，取值和比较不变。 Mode, view, file limit, version and path are restored in one replacement. The three that used to follow are not read by the comparison values restored in between. The name of a restored tag page is still the saved search text, now set through the state's WithName. The chosen or opened rows are a rowset.Set, whose revision still moves once for each real change, so the tokens and the published choice are the same. The saved line is installed through the part of the feature. It starts nothing."
+      "digest": "4be1f950339224884449a1c4ed83ccad7f266bcaf3ad13d0a078bc84829f1b94",
+      "reason": "由工作区目标值直接恢复范围、模式和侧别，不回放命令。 2026-12-23：显示选项一次装回，未知排序按默认处理，不提交命令。 2026-12-23：存档行号写进 Blame 槽位的状态，不提交命令。 2026-12-23：装入存档时重置详情等待目标，再写入要打开的文件；Blame 页不等待正文。 2026-12-23：存档的文件和位置由 reopenAt 一次写入，此前清空目标时已撤下版本侧请求；不启动读取。 2026-12-23：存档行号经 State.Select 写入，不提交命令。 2026-12-23：从存档装回查询和 draft。旧存档中未生效的路径和日期只放进输入框，首次读取前保存的文件页沿用输入中的路径；不提交命令。 标签页在输入恢复之后从同一份搜索文字取回标签名，存档格式不变；不提交命令。 页面类型改用同名同值的具名常量，取值和比较不变。 Mode, view, file limit, version and path are restored in one replacement. The three that used to follow are not read by the comparison values restored in between. The name of a restored tag page is still the saved search text, now set through the state's WithName. The chosen or opened rows are a rowset.Set, whose revision still moves once for each real change, so the tokens and the published choice are the same. The saved line is installed through the part of the feature. It starts nothing. Saves and restores what the search feature describes. The fields of the file are the same; a page that is not a search page no longer gets a scroll position nothing had set."
     },
     "internal/app/restore.go:applyRestoredPageInputs": {
       "digest": "9d122150fa34b3eea7549a56623012b2964b1de68706b2c9cdb0e151ab9a05c5",
       "kind": "execution",
       "reason": "H3b3a：补纳值安装审查；metadata成功后安装原快照，保留读取期间live输入与detailFocus，不执行搜索草稿或重发焦点请求。 身份读取完成时保留已安装页面的实时讨论视图。 Retains the current editor and discussion while passing through any isolated v2 compatibility fields."
-    },
-    "internal/app/result_navigation.go:restoreResultSelection": {
-      "digest": "8917cb2ffffd7e396d0bca04983d04e914f8e41deb3e59a5fddf7d693c440a59",
-      "kind": "execution",
-      "reason": "H3b3a：补纳结果选择恢复审查；按保存match身份/行恢复，组件滚动职责保持，不以用户search.select重放。"
     },
     "internal/app/workspace_commands.go:*App.applyWorkspace": {
       "kind": "execution",
@@ -3237,9 +3217,9 @@
       "reason": "Todo/comment phase A: Admit Todo snapshot kind while retaining repository identity verification; no commit/detail read for empty Todo target."
     },
     "internal/app/app.go:*App.switchWorktree": {
-      "digest": "526e8a5d9baef9a23befb9fac956a19a10830c2c9cbcad0bde6b4181c4ac16ff",
+      "digest": "e1261383072dbd746dbfefbcfe0b086b0a15737d92d4a2997ad26abc103af1fd",
       "kind": "execution",
-      "reason": "Async input handoff 2026-11-15: Before publishing opened worktree, protect current editor when activation or replacement of the displayed primary slot would detach it; preserve source/page guards and original task settlement. 原输入交接通过后替换本仓库主槽，沿原条件选中主历史。 Git 打开结果必须匹配原 common 身份与请求路径。前台选页过期后不能替换用户选中的首槽，显式后台目标保留可用的本仓库切换；冷主页读取沿原执行。 2026-12-23：切换工作树时，是否要先恢复目标主页改问“有存档尚未开始读取”；历史页答案不变，仍经原命令恢复。 2026-12-23：目标主页还在等待恢复时，前台切换一律由原命令重读存档，包括上次取消或失败的；后台切换不读取，不再改读普通历史。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。 The chosen or opened rows are a rowset.Set, whose revision still moves once for each real change, so the tokens and the published choice are the same."
+      "reason": "Async input handoff 2026-11-15: Before publishing opened worktree, protect current editor when activation or replacement of the displayed primary slot would detach it; preserve source/page guards and original task settlement. 原输入交接通过后替换本仓库主槽，沿原条件选中主历史。 Git 打开结果必须匹配原 common 身份与请求路径。前台选页过期后不能替换用户选中的首槽，显式后台目标保留可用的本仓库切换；冷主页读取沿原执行。 2026-12-23：切换工作树时，是否要先恢复目标主页改问“有存档尚未开始读取”；历史页答案不变，仍经原命令恢复。 2026-12-23：目标主页还在等待恢复时，前台切换一律由原命令重读存档，包括上次取消或失败的；后台切换不读取，不再改读普通历史。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。 The chosen or opened rows are a rowset.Set, whose revision still moves once for each real change, so the tokens and the published choice are the same. Compares the same row under the cursor, which the search state now answers."
     },
     "internal/app/file_reading_options.go:*App.applyFileReadingOptions": {
       "digest": "fc7073f46d5c72f700e81bd855c0b7d9c298c16c077f3cd36e82debb78880652",
@@ -3286,11 +3266,6 @@
       "kind": "execution",
       "reason": "H3b3b1：验证原openJob代次/应用closing/Store对象/来源配置/Binding及无用户根环境，相同ID/摘要替换Store仍拒绝。 Reads the catalog through the engine of its feature; the function is otherwise the same."
     },
-    "internal/app/result_selection.go:*App.applyResultSelection": {
-      "digest": "881909cb4551f784708a29dee19a92e724e300e70722f51c2876d5d52e571e42",
-      "kind": "execution",
-      "reason": "H19：Search业务选择改为Core自有集合replace；reveal有限投递，context仍沿接受选择原执行发布，native候选不入Core。 2026-12-23：选中行写进槽位的状态，仍在同一提交内。 2026-12-23：选中行经 State.Select 写入，仍在同一提交内。 2026-12-24：逐项核对：历史定位改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：结果选择事实改为按登记的种类读写，内容、条件和先后不变。 判断某条执行是否从本页 Blame 行发起，改用 opensFromBlame，条件相同；取消和写入的先后不变。 页面类型改用同名同值的具名常量，取值和比较不变。 The chosen or opened rows are a rowset.Set, whose revision still moves once for each real change, so the tokens and the published choice are the same. The branches for Blame are gone. Code search keeps the guard, both versions, the receipt and the order of its steps."
-    },
     "internal/app/app.go:*page.clearCommitDetailsState": {
       "digest": "7a885ce68c8dc60b25011d95c7328fcf09b17539e500d213cb7eb87ce3cc45b9",
       "kind": "execution",
@@ -3318,8 +3293,8 @@
     },
     "internal/app/pages.go:*session.stop": {
       "kind": "execution",
-      "digest": "bb8df9f46147712b94c9310e987a0468705789fa0810733d05cf952be71d8480",
-      "reason": "关闭仓库逐页停止补全及定位工作，代次隔离迟到回调。 关闭仓库时一并停止各页的头像作者读取。 The external slot belongs to the session itself now, so it is stopped without asking whether a check ever ran. Stopping an idle slot only advances its generation."
+      "digest": "25b7dfe264a6540ddb3614fa7ff596cc11f524b1479533e3949daf197fda4c4e",
+      "reason": "关闭仓库逐页停止补全及定位工作，代次隔离迟到回调。 关闭仓库时一并停止各页的头像作者读取。 The external slot belongs to the session itself now, so it is stopped without asking whether a check ever ran. Stopping an idle slot only advances its generation. Stops the same slot under its new name."
     },
     "internal/previewexec/image.go:DecodeImage": {
       "digest": "f9974d248253bd39dbeb3b654bfeab5efa982e438333a47c126615bdedcc958a",
@@ -4602,9 +4577,9 @@
       "reason": "仅在已存在插入目标时投影原草稿名称，实际插入仍需定义令牌与已选内置命令。 在同一次匹配中读取展示标题。当前选中的内置项单独按 ID 取得隔离的完整说明，保留草稿、快捷键、归档、禁用及原命令报告路径。 Whether rows of the list react to the pointer is now read through preferences.Values.NoListHover; the value and what the host does are the same."
     },
     "internal/app/command_projection.go:*App.projectCommandPanel": {
-      "digest": "48bc73cfeca6ddc79262567827b84cf050f5e8d9db4ac48bae7266e102cf5a11",
+      "digest": "dc003107a62103d31b23b601b8d33e57e06826f53dd9c0fe049aabe7a84e1a29",
       "kind": "execution",
-      "reason": "G2b2b：表单投影读取纯schema值，参数和执行请求仍有限DTO；真实执行经唯一注册路线，不把缺合同假definition送UI。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 表单选择器只用注册顺序下的 ID、本地化名称和当前禁用原因，完整字段、执行请求及按下时的上下文仍来自原表单目标。 命令选项与按下时的上下文来自同一次观测，仍只用 ID、标题和禁用原因组成列表。原表单字段和执行请求继续由既有目标构造。 Which arguments of a preference command have a meaning is asked of its package. The hidden arguments and their order are the same."
+      "reason": "G2b2b：表单投影读取纯schema值，参数和执行请求仍有限DTO；真实执行经唯一注册路线，不把缺合同假definition送UI。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 表单选择器只用注册顺序下的 ID、本地化名称和当前禁用原因，完整字段、执行请求及按下时的上下文仍来自原表单目标。 命令选项与按下时的上下文来自同一次观测，仍只用 ID、标题和禁用原因组成列表。原表单字段和执行请求继续由既有目标构造。 Which arguments of a preference command have a meaning is asked of its package. The hidden arguments and their order are the same. The form of search.select asks the feature which fields a mode needs. The answers are the same."
     },
     "internal/app/command_projection.go:commandParameterInformation": {
       "digest": "dfec588ac14cb28b2a59690f4e00a4ff5162c7bf753c340bb36975a819ce94f3",
@@ -4897,9 +4872,9 @@
       "reason": "H13：不可执行opaque key关联唯一原稳定请求及实际args，返回纯label/checked/disabled项，不接运行闭包。 F1 2026-11-14: Resolve required page at menu construction, never later from ambient foreground."
     },
     "internal/app/navigation_projection.go:*App.navigatorCandidateIdentity": {
-      "digest": "1a4e68f0c54b0c91b5928badfaec9864f333ad8e64fe580aa9f3263c584a6d8d",
+      "digest": "73266d06ab656828a2346d6587f153c5c5854b24f26b88d69382696ea37f20bc",
       "kind": "execution",
-      "reason": "导航候选复用原仓库引用值标识；仍绑定运行、页面、来源和候选，不把悬停游标加入目标。 The chosen or opened rows are a rowset.Set, whose revision still moves once for each real change, so the tokens and the published choice are the same. Reference names, kinds and badges come from refname; the session still decides which snapshot they are read from."
+      "reason": "导航候选复用原仓库引用值标识；仍绑定运行、页面、来源和候选，不把悬停游标加入目标。 The chosen or opened rows are a rowset.Set, whose revision still moves once for each real change, so the tokens and the published choice are the same. Reference names, kinds and badges come from refname; the session still decides which snapshot they are read from. Reads the same facts from the search state and the slot of the file around a match."
     },
     "internal/app/navigation_projection.go:*App.navigatorProjection": {
       "kind": "execution",
@@ -5283,13 +5258,13 @@
     },
     "internal/app/history_projection.go:*App.projectHistory": {
       "kind": "execution",
-      "digest": "5283e02e1d2290c81827c81cfb2b01245dcab86868c4b84720b1768c8b50799f",
-      "reason": "表格和 CLI 共用行序、位置与定位模型。高亮来自同一完整结果及正文，日期与组合在扫描前不预标。按钮共用移动准入，滚动按现有行索引查找，投影不启动任务。普通历史按筛选模型设置输入禁用与失败重试，定位模式下仍保留原筛选的独立重试入口。 侧栏隐藏时投影当前范围名称与说明。头像取已读取的图片快照，绘制前不发起读取。去掉只切换条件行的旧按钮。 头像颜色随当前主题投影。 过滤与定位图标的悬停说明只作本地化文字投影，命令不变。 2026-12-23：搜索、路径和日期输入框显示 draft，条件显示已生效查询；只生成显示值和稳定命令参数。 页面类型改用同名同值的具名常量，取值和比较不变。 It only draws; the key of the rows changes with the palette as before. The colors come from the palette in use instead of functions of the application; the roles asked for, and their fallbacks, are the same. The font of the region is read by the typeface package from the same settings. List hover, hash length and language are read through the preferences package. The projection is otherwise the same and changes nothing. The conditions are read and written by searchterm, which has the same functions under new names. Reference names, kinds and badges come from refname; the session still decides which snapshot they are read from. The four tables share one rule for column order and widths; the owner check, the layout token and the command are the same."
+      "digest": "8871049fabf13c1d6940829548d0c4841ef9b5cc78acb1c0957f776a194f86e5",
+      "reason": "表格和 CLI 共用行序、位置与定位模型。高亮来自同一完整结果及正文，日期与组合在扫描前不预标。按钮共用移动准入，滚动按现有行索引查找，投影不启动任务。普通历史按筛选模型设置输入禁用与失败重试，定位模式下仍保留原筛选的独立重试入口。 侧栏隐藏时投影当前范围名称与说明。头像取已读取的图片快照，绘制前不发起读取。去掉只切换条件行的旧按钮。 头像颜色随当前主题投影。 过滤与定位图标的悬停说明只作本地化文字投影，命令不变。 2026-12-23：搜索、路径和日期输入框显示 draft，条件显示已生效查询；只生成显示值和稳定命令参数。 页面类型改用同名同值的具名常量，取值和比较不变。 It only draws; the key of the rows changes with the palette as before. The colors come from the palette in use instead of functions of the application; the roles asked for, and their fallbacks, are the same. The font of the region is read by the typeface package from the same settings. List hover, hash length and language are read through the preferences package. The projection is otherwise the same and changes nothing. The conditions are read and written by searchterm, which has the same functions under new names. Reference names, kinds and badges come from refname; the session still decides which snapshot they are read from. The four tables share one rule for column order and widths; the owner check, the layout token and the command are the same. Reads the panel of earlier searches through its value. The token still changes with every field of it."
     },
     "internal/app/history_projection_details.go:*App.historyDetails": {
       "kind": "execution",
-      "digest": "a2af9e614b029fa52831450d3fd5efb984de8cc8edb10bb3c5aace823881e4f3",
-      "reason": "组合查询逐项投影编辑与移除命令，历史记录展示可读条件组，保留引用与日期原菜单。移除菜单复用本次条件投影及其禁用状态，不重新解析条件。 引用范围不再作为条件显示，改为范围菜单，定位、复制和移除仍用原命令与目标。全部清除提交 history.filters.clear。 2026-12-23：正在替换的条件和清除按钮从 draft 判断，提交的命令不变。 2026-12-24：搜索记录的标题和过滤文字把组合类别显示为「组合条件」，重放、收藏和删除仍提交记录 ID。 Only the function that names a kind of search moved to gitread. What a record searched is described by search.Record.Where in the language of the window. The text is the same and the projection changes nothing. Reference names, kinds and badges come from refname; the session still decides which snapshot they are read from."
+      "digest": "cf19b4e5cd057f418fb413dce64463d79c4749969c587896adc95a8d43d5e9a5",
+      "reason": "组合查询逐项投影编辑与移除命令，历史记录展示可读条件组，保留引用与日期原菜单。移除菜单复用本次条件投影及其禁用状态，不重新解析条件。 引用范围不再作为条件显示，改为范围菜单，定位、复制和移除仍用原命令与目标。全部清除提交 history.filters.clear。 2026-12-23：正在替换的条件和清除按钮从 draft 判断，提交的命令不变。 2026-12-24：搜索记录的标题和过滤文字把组合类别显示为「组合条件」，重放、收藏和删除仍提交记录 ID。 Only the function that names a kind of search moved to gitread. What a record searched is described by search.Record.Where in the language of the window. The text is the same and the projection changes nothing. Reference names, kinds and badges come from refname; the session still decides which snapshot they are read from. Reads the panel of earlier searches through its value. The token still changes with every field of it."
     },
     "internal/app/history_projection_details.go:*App.historyBadgeValues": {
       "digest": "11c66298676ecd832117444a5062449b6f728d33e602e53bacb30f1e55a59b67",
@@ -6797,9 +6772,9 @@
       "reason": "先核对原 Blame 挂载，再采纳其错误和阅读反馈。迟到的被动报告不影响新页面。 移除页内取消分派。Blame 的行选择、定位、列位置和菜单仍核对原报告并发布既有命令。 挂载和原帧守卫保持，Blame 放开把手后请求读取共享列令牌。 2026-12-23：滚动请求的核销改由 State.Delivered 按版本判断，仍要求组件回报的正是本帧投递的那次。 The four tables share one rule for column order and widths; the owner check, the layout token and the command are the same. It checks the scene, the document, the frame and the token before it asks the feature which command an action stands for. The columns are arranged first and the token is renewed after them. A delivered scroll request is settled by its version, and only without an action."
     },
     "internal/app/result_projection.go:resultProjection": {
-      "digest": "aebbe46598ff8980fcb58b6c8055e61a38fd7c3a7c8189d33c771a0e408952dd",
+      "digest": "42a9290b835c9f31833c9954040988064d99c714211b0ddade8ab8f657ce579e",
       "kind": "execution",
-      "reason": "H18: Canonical result identity tracks backing rows/source/generation and accepted selection only; native candidate fields and binding removed. 2026-12-23：结果身份由槽位的已显示行和选中行计算，读取中的新内容不改变令牌。 2026-12-23：结果身份仍由已显示行的首行地址、行数和选中行计算，改从 State 读取。 页面类型改用同名同值的具名常量，取值和比较不变。 The chosen or opened rows are a rowset.Set, whose revision still moves once for each real change, so the tokens and the published choice are the same. The number of the page comes from commandIdentity, which gives it once from the same counter. It keeps the versions of the list and of its selection for Blame as well, but describes the selected rows only for code search. Blame has a description of its own."
+      "reason": "H18: Canonical result identity tracks backing rows/source/generation and accepted selection only; native candidate fields and binding removed. 2026-12-23：结果身份由槽位的已显示行和选中行计算，读取中的新内容不改变令牌。 2026-12-23：结果身份仍由已显示行的首行地址、行数和选中行计算，改从 State 读取。 页面类型改用同名同值的具名常量，取值和比较不变。 The chosen or opened rows are a rowset.Set, whose revision still moves once for each real change, so the tokens and the published choice are the same. The number of the page comes from commandIdentity, which gives it once from the same counter. It keeps the versions of the list and of its selection for Blame as well, but describes the selected rows only for code search. Blame has a description of its own. Numbers the list and its selection by the same values, read from the search state."
     },
     "internal/app/result_projection.go:resultProjectionToken": {
       "digest": "ecb7da35360d02e2a46f86bf513f0c68018c7b2286b2cb07c80cd923af6e09f5",
@@ -6983,218 +6958,43 @@
     },
     "internal/app/result_navigation.go:resultNavigationState": {
       "kind": "execution",
-      "digest": "4c99732827a1c5e16ff761218bf2c18515fc8a2c4ad97a52a95192fd005b136a",
-      "reason": "H19：contextState只承认同一接受游标/路径的成功正文，避免旧上下文在新选择事实中声称ready。 只读报告当前命令选中的搜索结果及实际显示的上下文路径和行，旧画面数据不会被授予执行资格。 页面类型改用同名同值的具名常量，取值和比较不变。"
-    },
-    "internal/app/search_columns.go:searchColumnsDefinition": {
-      "digest": "6aaf84d37fe1cdfde40e1c75502007fad5d176e668b141987bb6f96df14f3358",
-      "kind": "execution",
-      "reason": "G2b2b：搜索列声明对应页面状态和reading实际发布，纠正与文本reader语义错配；原列值/保存保持。 主要状态改为共享布局，搜索页定址、原参数和真实读取结果保持。 The four tables share one rule for column order and widths; the owner check, the layout token and the command are the same."
-    },
-    "internal/app/search_columns.go:*App.searchColumnsState": {
-      "digest": "0a6119acd55d3f5987b7b32200e6a7882a447064d8467e6e158732129c314dff",
-      "kind": "execution",
-      "reason": "从共享搜索布局复制有效列顺序和宽度；脱离原生未提交的手势。 页面类型改用同名同值的具名常量，取值和比较不变。 The four tables share one rule for column order and widths; the owner check, the layout token and the command are the same."
-    },
-    "internal/app/search_columns.go:*App.prepareSearchColumns": {
-      "digest": "60cfb0ce06d2804afb2c6552562eb4bc35a199c66785c683fafb7cf9a401eebf",
-      "kind": "execution",
-      "reason": "H19：原page-kind/待恢复/可选原token先验，复用纯Table算法验证重复/范围/未知键。 保留搜索页准入和结果列参数，按共享搜索布局校验令牌并构建候选。 2026-12-23：存档未重建时仍拒绝改列，改从首层槽位读取。 页面类型改用同名同值的具名常量，取值和比较不变。 The four tables share one rule for column order and widths; the owner check, the layout token and the command are the same. The arguments are narrowed to those of an arrangement before the shared rule reads them."
-    },
-    "internal/app/search_command_port.go:*App.bindSearchCommands": {
-      "digest": "16f55e2490299738ff727a6c3aa0ad53219aea148c4e469f97c5dcc0a6fe2480",
-      "kind": "execution",
-      "reason": "H19：唯一Core装配Select/Menu/Choose有限Client；不向UI暴露Execute或App。"
-    },
-    "internal/app/search_command_port.go:*searchCommandPort.valid": {
-      "digest": "5744eaaac7e8611005e67e20e8e5883b1fb35338e338a3c98b2bce693b3b0985",
-      "kind": "execution",
-      "reason": "H19：原current owner/page、guard/document及expected frame均相同才可处理；不借新前台。"
-    },
-    "internal/app/search_command_port.go:*searchCommandPort.selectIntent": {
-      "digest": "9645df27776964bbd39d19cd955114363f4cc644d414c6e2a0d0ea8bcab2e075",
-      "kind": "execution",
-      "reason": "H19：原projection/selection/source先验，纯准备后正式search.select；Accepted仅来自实际Core after值，失败前缀与异步结果分开。 prepareResultSelection lost the parameter for the session. The frame and its page are the same."
-    },
-    "internal/app/search_command_port.go:*searchCommandPort.describeMenu": {
-      "digest": "86bb60e9da64fb3a7bc3b79dc66c6fc7773d68a4f12b4da11cff6c8530688d32",
-      "kind": "execution",
-      "reason": "H19：只读原frame生成enabled已知request集合与opening scope，无用户根/任务。"
-    },
-    "internal/app/search_command_port.go:*searchCommandPort.chooseMenu": {
-      "digest": "2430ba738dd27c351451f21b0e7e953ea1d8195f3719d677cd92ba392fdddf8d",
-      "kind": "execution",
-      "reason": "H19：仅一次消费首次opening scope/known key/current frame；SDK Chosen重建不能借新授权，执行沿原正式命令。"
-    },
-    "internal/app/search_command_port.go:*searchCommandPort.check": {
-      "digest": "92d4e796797dd720b4d521b4003edb07e382e963cdfbdc2c7af0cf28d161e2bf",
-      "kind": "execution",
-      "reason": "H19：有限host报告复用原frame检查，错误不发布业务。"
-    },
-    "internal/app/search_component_reading.go:*page.restoreSearchPosition": {
-      "digest": "e95cc4fe946a2183ce44eee6f028f57dbc02044c509418c909d31f752dab2e94",
-      "kind": "execution",
-      "reason": "H19：快照直接装有限position并推进唯一ReadingVersion/清Delivery，不ScrollTo、不重放。 搜索页面保存脱离原生列表的锚点值。 The bound on a reported coordinate is the shared one in viewstate, unchanged."
-    },
-    "internal/app/search_component_reading.go:requestSearchReveal": {
-      "digest": "38c19f8a0eebad0110d46fe1603c5f31d5f89a6670edace729f6f56963ba924a",
-      "kind": "execution",
-      "reason": "H19：原执行显式请求row投递，先归档原生姿态，Delivery共用ReadingVersion，无额外ack代次。"
-    },
-    "internal/app/search_component_reading.go:displayedSearchContext": {
-      "kind": "execution",
-      "digest": "59590305a74a2a4f7cbfed78839fd7b398354d3103deab8505d8cb6c21f6dae2",
-      "reason": "返回当前读取或同页保留画面的值，由核心投影截取小段正文。"
-    },
-    "internal/app/search_component_reading.go:installedSearchContext": {
-      "kind": "execution",
-      "digest": "f4851df3df249d3385361fee7f4ce8401fc3c52e531d5b6d90a608eb1c8dda75",
-      "reason": "按同页结果行与已安装路径读取正文快照，供投影和下一次请求保留使用。"
-    },
-    "internal/app/search_component_reading.go:searchContextIdentity": {
-      "digest": "45cc24a3bdb37aa2211e13a01feeca9bfc6e5bbbedc900910db0218a09a12aee",
-      "kind": "execution",
-      "reason": "H19：派生已有result/rev/row/path/job/ready身份，仅用于上下文native姿态失效，不另建同步计数。"
-    },
-    "internal/app/search_component_reading.go:*page.searchComponentPose": {
-      "digest": "3f0a70f3082637d7335534d2bf787984ba033d236f241f192574b18bd735167c",
-      "kind": "execution",
-      "reason": "H19：原page Source/scene/document/ReadingVersion及有限坐标校验；未消费reveal拒归档旧姿态。 The bound on a reported coordinate is the shared one in viewstate, unchanged."
-    },
-    "internal/app/search_component_reading.go:*page.searchViewport": {
-      "digest": "d9668737f8dd16e0ad03bebf1742cdb072cb665893c43841ee71faed8e87bcfa",
-      "kind": "execution",
-      "reason": "H19：仅合格原生最终viewport或Core接受归档值；不读取候选/列预览。 搜索页面保存脱离原生列表的锚点值。"
-    },
-    "internal/app/search_component_reading.go:*page.captureSearchComponentPose": {
-      "digest": "c1da2274a73770ec5ce95f05a756b5da77c5b0a64f8b78fcf357e744eac5d0bc",
-      "kind": "execution",
-      "reason": "H19：只归档有限position，context另核原ContextID/ready/finite；绝不写选择/查询/偏好。 The bound on a reported coordinate is the shared one in viewstate, unchanged."
-    },
-    "internal/app/search_component_reading.go:searchContextReady": {
-      "digest": "649dae4fc126efa3f5ce3147fb2c0fd9c6a47bf53dbbc2c1618d980f9711e80b",
-      "kind": "execution",
-      "reason": "H19：正文必须属于当前接受row/path才ready；旧cursor正文不伪装新目标。"
-    },
-    "internal/app/search_context_result.go:*App.prepareSearchContext": {
-      "digest": "ed3637a5f2e4d8a9ea746c8e50f3482bf1eaa677acb2f436505765131d48aad2",
-      "kind": "execution",
-      "reason": "H19：冻结原owner/page/repo/guard/结果投影/rev/row/hit/ranges，immutable版本同路径内容验证后才可复用。 归属、槽和守卫由 newPageRead 取得，不启动任务。 页面类型改用同名同值的具名常量，取值和比较不变。"
-    },
-    "internal/app/search_context_result.go:installSearchContextTarget": {
-      "kind": "execution",
-      "digest": "9ff271ae0e72f166f5657780908f273e72e4c4fe1a0923e08538e7e6fed33b94",
-      "reason": "H19：唯一Core目标发布停旧job并清其错误/位置，非缓存清旧正文；ContextID负责native失效，不另增Reading计数。 原命令应用选中目标时移交旧显示和坐标，清空选择时释放。新目标继续由原路径和读取代次控制。"
+      "digest": "54dd95906c67b7ef632a8c6ad7666ef6c043490d3a5c6237b687e817e151ead5",
+      "reason": "H19：contextState只承认同一接受游标/路径的成功正文，避免旧上下文在新选择事实中声称ready。 只读报告当前命令选中的搜索结果及实际显示的上下文路径和行，旧画面数据不会被授予执行资格。 页面类型改用同名同值的具名常量，取值和比较不变。 Adds the versions and the state of the slot to what the search state tells. It changes nothing."
     },
     "internal/app/search_context_result.go:*App.searchContext": {
-      "digest": "89c039c9cd7113bf297046391c72c0c5285fb98857f0cbc6668ea04cf47db98a",
+      "digest": "d06d5700e40d9b17c899e084fcd22f7cb5154a82a20194936b700f4471888fac",
       "kind": "execution",
-      "reason": "H19：必须原正式lifecycle/Undo执行；target.applied附实际目标Lifecycle，后续Blob注册原父task，缺合同明确失败。 2026-12-24：逐项核对：读取、撤销改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：正文结果、读取过程事实改为按登记的种类读写，内容、条件和先后不变。"
-    },
-    "internal/app/search_context_result.go:*App.readSnapshotSearchContext": {
-      "digest": "ecc9bb4dd7917cfa745afe50fe7a8dac24d40bc5ece51e7ae0b3e1752d47124a",
-      "kind": "execution",
-      "reason": "H19：只消费原Search快照刚安装lease与同Binding/gen/guard，nil用户根/niltask直接补读；lease不保存。"
-    },
-    "internal/app/search_context_result.go:*App.beginSearchContextRead": {
-      "digest": "b340d8c4984540c381abf76e3003d43334cb6791b131354e9caa21c4b9f620e4",
-      "kind": "execution",
-      "reason": "H19：显式原执行/父task/原slot/Binding与取消合同；准备错误仍注册标准失败task，worker只Blob和纯内容验证。 启动改走 pageRead.start，任务槽、资源、取消策略和操作名不变；完成后统一由 publishSearchContext 处理。"
-    },
-    "internal/app/search_context_result.go:*App.searchContextReadCurrent": {
-      "digest": "b0e0d75fab9dfab2ffa03e90e6ca85593bf71fb8d6064688fc3fddc85e7938ff",
-      "kind": "execution",
-      "reason": "搜索上下文按原来源与工作树验收，保留结果行、投影、修订、任务与绑定检查。 页面、代次、执行、任务和绑定的核对改由 pageRead.current 统一做，这里只留自己的目标条件，全部必须成立。行号范围和命中内容的比较不变。 The test for the same repository, comparison or mutable revision is the one that readtarget now holds, unchanged."
-    },
-    "internal/app/search_context_result.go:installSearchContextResult": {
-      "kind": "execution",
-      "digest": "c9869de209c90f74aeca48f768475b2566eac6c61abc245442a89e838508e9a8",
-      "reason": "H19：只安装成功的原目标具体lines/hits载荷，不接受任意apply。 成功后以新正文替换原内容并释放旧显示，原任务校验与失败状态保持。 失败判断移到 pageRead.publish；安装内容不变。"
+      "reason": "H19：必须原正式lifecycle/Undo执行；target.applied附实际目标Lifecycle，后续Blob注册原父task，缺合同明确失败。 2026-12-24：逐项核对：读取、撤销改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：正文结果、读取过程事实改为按登记的种类读写，内容、条件和先后不变。 Requires an execution that may replace a page's reading, and does nothing when the file is there."
     },
     "internal/app/search_host.go:*App.consumeSearchReport": {
-      "digest": "a3c869ae621669e2c6c428ddcaa7e2d622a11d92ead602d5d5a705a4057fd72c",
+      "digest": "d6aac915b896c52779912cb83d1373a0f5a22a9778d0e5f753a20956d71949ba",
       "kind": "execution",
-      "reason": "H23：原Search字段/scene/已接受读取守卫保持，原生输入姿态交UI，不触发query提交。 先验证搜索控件所在的原页、文档和挂载，再交接输入、读取位置及语义意图。 原页面及结果身份照旧校验，列宽和分隔提交沿正式命令更新共享布局。 The four tables share one rule for column order and widths; the owner check, the layout token and the command are the same."
+      "reason": "H23：原Search字段/scene/已接受读取守卫保持，原生输入姿态交UI，不触发query提交。 先验证搜索控件所在的原页、文档和挂载，再交接输入、读取位置及语义意图。 原页面及结果身份照旧校验，列宽和分隔提交沿正式命令更新共享布局。 The four tables share one rule for column order and widths; the owner check, the layout token and the command are the same. Checks the scene, the list and the token of what the component reports before anything is done, and runs each action as a command of the page that was drawn."
     },
     "internal/app/search_host.go:*App.matchesView": {
-      "digest": "20b33f2702363c6b9cea61fa72af11437a8abd9ea5fd0b0049a17098ff663d7c",
+      "digest": "6eb371cac5b394f6d01300cfc351a2e79978cc20cf2da96f67befb574c8e4af1",
       "kind": "command-entry",
-      "reason": "H23：旧search-context Core focus闭包删除；typed UI场景注册与当前页目标匹配后由global registry消费，Grep/Blob生命周期保持。 场景切换交给 readingMount，先保存旧页位置再释放；来源、归属、场景和文档一次装入 pageSource。 Binds the clipboard of the window."
-    },
-    "internal/app/search_projection.go:*App.searchScene": {
-      "digest": "d9c7fa7b24d277c3d62d660a860d124491019fe68686fd1674f7d19804fad0c1",
-      "kind": "execution",
-      "reason": "H19：运行根+session epoch/page instance形成scene，重建与切源失效原生手势，不保存。 搜索页手势与当前连续显示的页面实例绑定。"
-    },
-    "internal/app/search_projection.go:*App.searchFrameToken": {
-      "digest": "b98deb308d8ba6ae8ebc55e64b31bc6ad2d63541e3c7efffd783d234720adff7",
-      "kind": "execution",
-      "reason": "H19：冻结实际结果/选择/接受Reading/输入/可用任务及记录；context纯完成不撤销未变选集菜单。 上下文折行值纳入搜索组件投影令牌。 共享布局变化使旧搜索帧失效，搜索内容版本独立。 2026-12-23：令牌的文字和正则从 draft 取，输入变化仍使旧帧失效。 Reads the slot of a save from the export engine instead of a field of the application; its sequence and state are part of the token as before."
-    },
-    "internal/app/search_projection.go:*App.searchFrameValid": {
-      "digest": "83a595c608e7e3081a10dd56703b150397a94d6fc7f393361d347489c1fa6dc3",
-      "kind": "execution",
-      "reason": "H19：原前台owner/page guard与document必须全匹配，关闭和替换拒绝。"
-    },
-    "internal/app/search_projection.go:*searchFrame.control": {
-      "digest": "b32df74ee5b237bd2258bf46814308961d191ba2bef07527e69996cb0bd2945f",
-      "kind": "execution",
-      "reason": "H19：只在Core创建已知稳定ID/参数并补声明owner；向UI仅值control key。"
-    },
-    "internal/app/search_projection.go:*searchFrame.item": {
-      "digest": "4eb38d5d6b606e2ed62665eaf3f476baf495e8e52a93b22bc1fe36655b038e8b",
-      "kind": "execution",
-      "reason": "H19：禁用菜单键从可执行集合移除，UI不持request或闭包。"
-    },
-    "internal/app/search_projection.go:*App.searchResultMenu": {
-      "digest": "f1382a9e2753357be76a25cf9af4becb3fe8f4ad6d3940d94659bf10deeb5a89",
-      "kind": "execution",
-      "reason": "H19：只读实际loaded/selected/busy构建原结果打开/导出意图，查询不执行。 选集数量只影响菜单文案，打开与导出仍用原选择快照和范围参数。 Reads the slot of a save from the export engine instead of a field of the application; the export items are disabled meanwhile."
-    },
-    "internal/app/search_projection.go:*App.projectSearch": {
-      "kind": "execution",
-      "digest": "8c6b26dc8c52760fab35c8a2cafaf9676fa9955c68f110df3332602ecc69e9b4",
-      "reason": "预览行号取实际显示的命中，清除数量取仓库记录。列宽、选择和查询仍由已有命令维护。 在结果文档发布时按路径区分同名文件；分别投影草稿、失败请求及已用查询。空态聚焦和搜索记录沿 ui.focus 与原面板命令，不发起查询。 2026-12-23：禁用条件仍为身份读取中或已停下，只改查询写法。 2026-12-23：输入框、正则和重试文案从 draft 取，结果与命中仍来自已生效搜索。 2026-12-24：搜索记录显示可读条件，不再显示内部编码；过滤匹配同一文字，重放、收藏和删除仍提交记录 ID。 It only draws. The colors come from the palette in use instead of functions of the application; the roles asked for, and their fallbacks, are the same. Only the function that names a kind of search moved to gitread. Takes the hints of files with equal names from pathlabel, the same algorithm. List hover, hash length and language are read through the preferences package. The projection is otherwise the same and changes nothing. What a record searched is described by search.Record.Where in the language of the window. The text is the same and the projection changes nothing. The four tables share one rule for column order and widths; the owner check, the layout token and the command are the same."
+      "reason": "H23：旧search-context Core focus闭包删除；typed UI场景注册与当前页目标匹配后由global registry消费，Grep/Blob生命周期保持。 场景切换交给 readingMount，先保存旧页位置再释放；来源、归属、场景和文档一次装入 pageSource。 Binds the clipboard of the window. Draws the page and hands its report over. The mount saves the scroll position of the page it replaces."
     },
     "internal/app/search_read_result.go:*App.search": {
       "kind": "execution",
       "digest": "c5f7ad6f00aa3b2f707c7f07c72388156840054a656f6d3806af787d76dfc0ca",
       "reason": "H19：正式读取必须原执行，冻结已应用值/独立草稿；失败恢复显式refresh消费原保存查询，不能静默noop。 重复执行已应用查询时留下结果身份和位置，依然按本次正式命令读取 Git。 2026-12-23：显式刷新仍使用未重建的存档条件，改从首层槽位读取；普通搜索用已应用值。 2026-12-23：只把提交时的输入框内容交给 searchText。"
     },
-    "internal/app/search_read_result.go:*App.prepareSearchRead": {
-      "digest": "6c4ffb8dc1ab5ccbbcccb8ba5ce400dde09ad4f3ec92e707c76e457ad113088c",
-      "kind": "execution",
-      "reason": "H19：原page/repo/kind先验并归档最终pose；冻结原guard/rev/query/子集，不复制可写UI状态。 2026-12-23：计划只带版本与子集，搜索文字由调用方明确给出，不再默认读输入框。 归属、槽和守卫由 newPageRead 取得，不启动任务。 页面类型改用同名同值的具名常量，取值和比较不变。"
-    },
     "internal/app/search_read_result.go:*App.readRestoredSearch": {
-      "digest": "c8685645d11c6472ffca9b49965ca76a6fdd21499fc47f78c72f213b31be4d6a",
+      "digest": "21be62caf3cf4f9ede0eaf14a1ab978bcb1d89dccac1095b59de00ab09885b3c",
       "kind": "execution",
-      "reason": "H19：只消费已接受pageRestoreRead，保存查询与输入草稿独立、传原Binding/parent，不重放用户命令。 2026-12-23：存档改用 awaitList 放进首层槽位，与历史列表相同；仍沿用原 Binding 和 parent。"
+      "reason": "H19：只消费已接受pageRestoreRead，保存查询与输入草稿独立、传原Binding/parent，不重放用户命令。 2026-12-23：存档改用 awaitList 放进首层槽位，与历史列表相同；仍沿用原 Binding 和 parent。 Puts the saved search into the state and reads it with the binding, the resources and the task of the restore. It replays no command."
     },
     "internal/app/search_read_result.go:*App.beginSearchRead": {
-      "digest": "f7b2c9923147a95439d5d1638b2d314109f54a244d08e04b6a3dc9c670d0af97",
+      "digest": "306e54c1f0e77a0117ae75b593413ab4bb203aea72b4159d4cb84b28e0a8e89f",
       "kind": "execution",
-      "reason": "H19：原e/parent/historyJob/资源/取消合同唯一调度；Binding准备err进入标准task失败，缺所有合同fail。 2026-12-23：任务启动后登记到首层槽位，未获准入时不动正在进行的读取；失败、取消或结果被拒都结束读取并保留存档。 启动改走 pageRead.start，任务槽、资源、取消策略和操作名不变；被接纳后才登记等待格，结束时仍撤下等待格。"
+      "reason": "H19：原e/parent/historyJob/资源/取消合同唯一调度；Binding准备err进入标准task失败，缺所有合同fail。 2026-12-23：任务启动后登记到首层槽位，未获准入时不动正在进行的读取；失败、取消或结果被拒都结束读取并保留存档。 启动改走 pageRead.start，任务槽、资源、取消策略和操作名不变；被接纳后才登记等待格，结束时仍撤下等待格。 The one start of the read. It stops the two reads that depended on the old results and records whose results may be shown only once the read has been admitted."
     },
     "internal/app/search_read_result.go:*App.searchReadCurrent": {
-      "digest": "20ad30c391071960d393ba1e65843de65a2f15f7c1fed919dae451d24dbfa3d6",
+      "digest": "c308c1bcdefbd0e129e9263a3c24bcaab30eab9829f9db774cfdc2cd3b7368fb",
       "kind": "execution",
-      "reason": "搜索仅向原来源、工作树和页面交付；另验修订、任务、绑定及恢复快照。 2026-12-23：存档指针的比较换成首层槽位的归属核对，普通搜索同样适用；其余来源、修订、任务和绑定核对不变。 页面、代次、执行、任务和绑定的核对改由 pageRead.current 统一做，这里只留自己的目标条件，全部必须成立。 页面类型改用同名同值的具名常量，取值和比较不变。 The test for the same repository, comparison or mutable revision is the one that readtarget now holds, unchanged."
-    },
-    "internal/app/search_read_result.go:installSearchResult": {
-      "kind": "execution",
-      "digest": "d39897f0a644898cdf3aca954da70811946082dbc889d77f72bcc8faa1858448",
-      "reason": "H19：接受时捕获最新native pose，实际hits/index/选择安装并清不可变cache；快照top Path/Line重映射，视口与选中行独立。刷新或重复查询后按文件及行复核已有选择。已打开的搜索页在新结果有选中项时保留原显示上下文，原令牌限制新标题和正文的交付。 2026-12-23：接受结果时清空首层槽位，恢复目标随之结束，失败的搜索不会到这里。"
-    },
-    "internal/app/search_read_result.go:*App.continueSearchResult": {
-      "digest": "d397fc84a85472bc560728dd5197fd5d351e5d19289a77eeeaf6af575d49c09b",
-      "kind": "execution",
-      "reason": "H19：仅实际Grep成功记查询并在原执行或短快照lease内续Blob；旧context坐标只在保存MatchTarget仍精确命中时保留。"
-    },
-    "internal/app/search_read_result.go:savedSearchQuery": {
-      "digest": "bef38a71065a27c7c18cf6f4738bfb0df210973ccb0edcbc8510b53fdbb8ac6c",
-      "kind": "execution",
-      "reason": "H19：纯提取已应用查询与当前现场字段，不提交未输入草稿，无历史动作回放。"
+      "reason": "搜索仅向原来源、工作树和页面交付；另验修订、任务、绑定及恢复快照。 2026-12-23：存档指针的比较换成首层槽位的归属核对，普通搜索同样适用；其余来源、修订、任务和绑定核对不变。 页面、代次、执行、任务和绑定的核对改由 pageRead.current 统一做，这里只留自己的目标条件，全部必须成立。 页面类型改用同名同值的具名常量，取值和比较不变。 The test for the same repository, comparison or mutable revision is the one that readtarget now holds, unchanged. The page read's own checks, and the read number, the kind of page, the repository and the version. Without an execution only a saved search passes."
     },
     "internal/searchcommand/client.go:Bind": {
       "digest": "242a0a1ccda683ffd4cdfffc44900bb80c1e43a2a0914e1898b959fe1e8bed6c",
@@ -8588,8 +8388,8 @@
     },
     "internal/app/command_availability.go:buildCommandAvailabilityProfiles": {
       "kind": "execution",
-      "digest": "a1ef2c6a7a4da6e15f3ddea13c92506b6c3591cae66cd9d5b996e18d190471c5",
-      "reason": "以只读关闭范围计算判断指定标签是否有可关闭的目标，保护主历史并保持原命令准入。 SSH 帮助仅在当前 SSH 面板打开时可用，由同一规则供查询和执行检查。 浏览命令查询与执行共用面板打开条件。 登记模式复用仓库管理面板的草稿可用性观察。普通历史的筛选输入命令沿用页面编辑准入。 2026-12-23：历史筛选的不可用条件改用统一的等待恢复查询，提示文字不变。 2026-12-23：历史筛选的不可用条件合并为一个只读查询，提示不变。 关于面板的规则移到 about 包；功能提供的可用条件按命令接在原来的公共规则（关闭中、归属、窗口）之间，顺序不变，重名直接报错。 功能的规则改为按规则标识登记一次，仍放在关闭中、归属之后和窗口之前；多条命令共用一条规则时不再可能缺条件，与已有规则重名直接报错。about-link 的结果逐项对照相同。 页面类型改用同名同值的具名常量，取值和比较不变。 The rules of the updates and of restarting are declared by their features, with the same checks before and after them. The three rules of the logs moved to their feature. The three rules of the connections come from their feature. A windowless rule checks closing and the owner and leaves the window to the rule itself. The former profiles had no owner check; none of these commands needs a repository or page, so it refuses nothing. The rule of repo.browse moved to its package. It keeps closing, the owner check and the same reason. The three profiles of themes are declared by their package; the others are unchanged. The rule for the version file window is declared by its package. Opening a repository still waits for the dialog of a save, whose slot now comes from the export engine. A rule that a feature marks First is asked before the repository, as the rule of the version files was; closing still comes before it. Two rules are given by the feature. catalog.edit keeps its own, which asks the feature for the same reasons and does not need a free window. Closing and archiving ask the same rule by its own name. A feature may state the rule for its own commands under result-selection. Rules are found by command, two for one command stop the program at its start, and commands without one keep the rule of the application."
+      "digest": "9787c4d7ec118aebffbb806022b16c9a15429304a62ff5b9c248f6dc3997f8f9",
+      "reason": "以只读关闭范围计算判断指定标签是否有可关闭的目标，保护主历史并保持原命令准入。 SSH 帮助仅在当前 SSH 面板打开时可用，由同一规则供查询和执行检查。 浏览命令查询与执行共用面板打开条件。 登记模式复用仓库管理面板的草稿可用性观察。普通历史的筛选输入命令沿用页面编辑准入。 2026-12-23：历史筛选的不可用条件改用统一的等待恢复查询，提示文字不变。 2026-12-23：历史筛选的不可用条件合并为一个只读查询，提示不变。 关于面板的规则移到 about 包；功能提供的可用条件按命令接在原来的公共规则（关闭中、归属、窗口）之间，顺序不变，重名直接报错。 功能的规则改为按规则标识登记一次，仍放在关闭中、归属之后和窗口之前；多条命令共用一条规则时不再可能缺条件，与已有规则重名直接报错。about-link 的结果逐项对照相同。 页面类型改用同名同值的具名常量，取值和比较不变。 The rules of the updates and of restarting are declared by their features, with the same checks before and after them. The three rules of the logs moved to their feature. The three rules of the connections come from their feature. A windowless rule checks closing and the owner and leaves the window to the rule itself. The former profiles had no owner check; none of these commands needs a repository or page, so it refuses nothing. The rule of repo.browse moved to its package. It keeps closing, the owner check and the same reason. The three profiles of themes are declared by their package; the others are unchanged. The rule for the version file window is declared by its package. Opening a repository still waits for the dialog of a save, whose slot now comes from the export engine. A rule that a feature marks First is asked before the repository, as the rule of the version files was; closing still comes before it. Two rules are given by the feature. catalog.edit keeps its own, which asks the feature for the same reasons and does not need a free window. Closing and archiving ask the same rule by its own name. A feature may state the rule for its own commands under result-selection. Rules are found by command, two for one command stop the program at its start, and commands without one keep the rule of the application. A page of results asks its own feature why nothing can be selected; a page of history keeps the rule it had. The panel is still refused first."
     },
     "internal/app/command_contracts.go:UICommandContract.clone": {
       "digest": "5d978ca56d95461a53b0860c19ab7e680e68c4ab7c3885d11a40a9a6bc8f39f5",
@@ -8657,9 +8457,9 @@
       "reason": "G2b2b：仅对已注册精确ID绑定原无ID参数typed resolver；共享最终正式绑定，不转旧分派或通用apply。"
     },
     "internal/app/command_routes.go:buildFormalCommandRoutes": {
-      "digest": "82c5e5e7e301087e5475e88bc1214dbda1d50d3987e94b83984ef22006ef8f84",
+      "digest": "41895d547dd7f675639ae8cdb2201f23490417e7c16b1391f46000881a795710",
       "kind": "execution",
-      "reason": "history.latest 与定位共用 location 处理器和选择结果。 files.sort 绑定现有文件视图解析、目标和提交路径，结果为 reading。 2026-12-23：四条 files.* 各自登记处理器和请求类型，共用执行构造、发布和 reading 结果。 2026-12-24：内核独立成包，自动化查询返回的错误写明字段名，内容不变，仍只读自动化上下文。 辅助路线不再需要判断关于链接；其余只改名。about.link 的面板控制属性由功能定义给出，值不变。 The tag route is gone because the feature's registration makes the same one: tag.open, repository result, resolved target, the action open-tag and the owner. updates.cancel and app.restart left this table for their features. The restart keeps its control over the application through its definition. Copying, exporting and canceling of the logs are routed by their feature. A step is a control of the application. The profile and configuration routes went to the feature; settings.apply keeps its handler and result. The route of repo.browse is gone; its package registers the command. The route of theme imports is bound by its package. The routes of activity.panel and operations.receipts moved to their features. The export handler is gone; its two commands are declared by the export package. The routes of settings.edit and interface.zoom are gone; both run through the common route of features. The others are unchanged. The route of the four preference commands is gone; they run through the common route of features. The others are unchanged. blame.open left the location route because its feature prepares it. The other routes are the same."
+      "reason": "history.latest 与定位共用 location 处理器和选择结果。 files.sort 绑定现有文件视图解析、目标和提交路径，结果为 reading。 2026-12-23：四条 files.* 各自登记处理器和请求类型，共用执行构造、发布和 reading 结果。 2026-12-24：内核独立成包，自动化查询返回的错误写明字段名，内容不变，仍只读自动化上下文。 辅助路线不再需要判断关于链接；其余只改名。about.link 的面板控制属性由功能定义给出，值不变。 The tag route is gone because the feature's registration makes the same one: tag.open, repository result, resolved target, the action open-tag and the owner. updates.cancel and app.restart left this table for their features. The restart keeps its control over the application through its definition. Copying, exporting and canceling of the logs are routed by their feature. A step is a control of the application. The profile and configuration routes went to the feature; settings.apply keeps its handler and result. The route of repo.browse is gone; its package registers the command. The route of theme imports is bound by its package. The routes of activity.panel and operations.receipts moved to their features. The export handler is gone; its two commands are declared by the export package. The routes of settings.edit and interface.zoom are gone; both run through the common route of features. The others are unchanged. The route of the four preference commands is gone; they run through the common route of features. The others are unchanged. blame.open left the location route because its feature prepares it. The other routes are the same. Registers one route for search.navigate, which goes through a page of results or of commits."
     },
     "internal/app/command_routes.go:candidateCommandRoute": {
       "digest": "c539adcc4867a208f3ebc26d09e84f483a9b3dba6517c2af84aab878d01d82f6",
@@ -8813,8 +8613,8 @@
     },
     "internal/app/history_projection.go:*App.historyFrameTokenForMenu": {
       "kind": "execution",
-      "digest": "e663ee8e7629af5737ce342c7feaef9906d2e7f0b5da40071bf45e57f7f57635",
-      "reason": "原页面、选择和输入保护纳入统一定位阶段、失败、修订及任务代次，防止旧按钮或条件菜单作用于新范围。可编辑性切换时旧帧菜单失效。 2026-12-23：令牌中的条件序号改从 draft 取，其余输入仍由 captureInputs 覆盖。 Reads the slot of a save from the export engine instead of a field of the application; its sequence and state are part of the token as before."
+      "digest": "559643eb12f8e5ad57244522e3fbf68992270ea72d13ab0603f88ebfb3ddc7ca",
+      "reason": "原页面、选择和输入保护纳入统一定位阶段、失败、修订及任务代次，防止旧按钮或条件菜单作用于新范围。可编辑性切换时旧帧菜单失效。 2026-12-23：令牌中的条件序号改从 draft 取，其余输入仍由 captureInputs 覆盖。 Reads the slot of a save from the export engine instead of a field of the application; its sequence and state are part of the token as before. Reads the panel of earlier searches through its value. The token still changes with every field of it."
     },
     "internal/filetreeview/snapshot.go:Snapshot.Reframe": {
       "digest": "8295b59be3895f058899d702216f390bc8d9133e00002cf83d9267d8094bf4cb",
@@ -8840,11 +8640,6 @@
       "kind": "execution",
       "digest": "690fc4a7ed56b17599ed32aaf5b38feee21a99919a2503dcf2e1db24ce4c554b",
       "reason": "2026-11-12：可用性仅查已加载历史是否存在选中项，不分配完整结果；空选择直接返回。"
-    },
-    "internal/app/search_actions.go:hasSelectedMatch": {
-      "kind": "execution",
-      "digest": "7992a5c8fa202064fde2c924c973ae5cd95fd8e967594215f0480d74e26b9758",
-      "reason": "2026-11-12：可用性仅查已加载搜索是否存在选中项，不分配完整结果；空选择直接返回。"
     },
     "internal/app/ui_command_execution.go:*App.UICommandResult": {
       "kind": "execution",
@@ -8953,8 +8748,8 @@
     },
     "internal/app/workspace_state.go:captureInputs": {
       "kind": "execution",
-      "digest": "0467f42981722956177933a1d196274b2e048e48bd97d682eae9fdc00b0cb8e9",
-      "reason": "编辑中的过滤条件索引归属页面输入，暂停与进度保持会话内。 2026-12-23：过滤文字从选项值取出。 2026-12-23：原有字段名照旧写出，条件取自已生效查询，输入取自 draft，列表复制后返回。 页面类型改用同名同值的具名常量，取值和比较不变。"
+      "digest": "f9dcd2037c797b6a63eca740ea90255777befe033fc89fbe4773594df410f986",
+      "reason": "编辑中的过滤条件索引归属页面输入，暂停与进度保持会话内。 2026-12-23：过滤文字从选项值取出。 2026-12-23：原有字段名照旧写出，条件取自已生效查询，输入取自 draft，列表复制后返回。 页面类型改用同名同值的具名常量，取值和比较不变。 Saves and restores what the search feature describes. The fields of the file are the same; a page that is not a search page no longer gets a scroll position nothing had set."
     },
     "internal/app/workspace_state.go:workspacePath": {
       "kind": "execution",
@@ -10908,8 +10703,8 @@
     },
     "internal/app/task_cancel_commands.go:*page.jobRefs": {
       "kind": "execution",
-      "digest": "391b8b8c45844309569d2157f62a421261bfd5ed376c042812290050ce7a9b95",
-      "reason": "固定映射十种页级读取到实际任务、仓库和页面。仅在当前调用中使用，CLI 和进度分别选择可见项。 登记头像作者读取，使其可查询、可取消，仍绑定原页面和仓库。 The slot of the author lookup is a field of the page now. Its name, owner and page are the same."
+      "digest": "2c87cf429a90fd6b8fe7251299a591020f1cbb350bd60d708ad3cda6da064a12",
+      "reason": "固定映射十种页级读取到实际任务、仓库和页面。仅在当前调用中使用，CLI 和进度分别选择可见项。 登记头像作者读取，使其可查询、可取消，仍绑定原页面和仓库。 The slot of the author lookup is a field of the page now. Its name, owner and page are the same. Stops the same slot under its new name."
     },
     "internal/cmdkernel/facts.go:StateFingerprint": {
       "kind": "execution",
@@ -11078,8 +10873,8 @@
     },
     "internal/app/ui_state.go:*App.observeState": {
       "kind": "execution",
-      "digest": "8dc4821483adf52f90fb16e3c6170bf047c89b2d9cb718d97966e696ce62e408",
-      "reason": "页面历史搜索观察值只包含条件副本、读取状态和计数，不启动搜索或补全。 公开已生效的头像来源与形状，不包含文件夹、邮箱或图片。 2026-12-23：待恢复标志与归因摘要从查询方法取得，公开字段不变。 2026-12-23：待生效模式改从详情等待目标读取，公开字段不变。 2026-12-23：页面是否已有内容的判断改从 State.Lines 取归因行，公开字段不变。 2026-12-24：侧栏观察字段改从状态值读取，公开字段不变。 2026-12-24：状态标记写明字段名，运行标识、序号和指纹的计算不变。 2026-12-24：逐项核对：读取、历史定位改用按类型的取值函数读取，条件、写入和先后不变。 关于面板是否打开改从 about.State 读取，只读。 正在打开提交的 Blame 执行改由 opensFromBlame 判断，条件相同，公开字段不变。 页面状态仍输出相同的类型文字。 The history state of a tag page asks the content whether it is of the page's target. The published value is the same. About and freshness have types of their packages with the same JSON keys and values. The avatar settings are read through Known as before. The answers about updates and restarting come from their features with the same fields. The task slot is the same one. The logs summarize themselves. Their following slot is still left out of the tasks. Program, server, check and form come from the connections as copies; the answer has the same fields. Reads the state of the browser from its package; the JSON fields are the same. The editor reports itself, and the list of themes has the same fields. A copy of the state is handed out. The history and the activity panel report themselves. The records still stay out of the state token, and the clock of the animation out of the state. Reads the notice of a saved file and the version file window from their engines; the JSON fields are the same. A running command of a feature that carries a lifecycle in its target is described by a copy of it, as the reading commands of the application are. The form, its numbers and the openers come from the settings package in the same shape. Forms are copies. The reports of favorites and sidebar come from their packages and are made of the same values, for the page that is described. It only observes. The path to open is read from the state of the catalog. Reference names, kinds and badges come from refname; the session still decides which snapshot they are read from. The file is read by filecontent, which knows no page; this function still compares repository, binding, revision and path before it installs the result. The query for the selected Blame line is built in blameNavigationState, including the command that opens a commit. The fields are the same."
+      "digest": "c9062295d85c4b4af4e92ed0fd0b1b577f8248a973843886b54c6a14c62cda67",
+      "reason": "页面历史搜索观察值只包含条件副本、读取状态和计数，不启动搜索或补全。 公开已生效的头像来源与形状，不包含文件夹、邮箱或图片。 2026-12-23：待恢复标志与归因摘要从查询方法取得，公开字段不变。 2026-12-23：待生效模式改从详情等待目标读取，公开字段不变。 2026-12-23：页面是否已有内容的判断改从 State.Lines 取归因行，公开字段不变。 2026-12-24：侧栏观察字段改从状态值读取，公开字段不变。 2026-12-24：状态标记写明字段名，运行标识、序号和指纹的计算不变。 2026-12-24：逐项核对：读取、历史定位改用按类型的取值函数读取，条件、写入和先后不变。 关于面板是否打开改从 about.State 读取，只读。 正在打开提交的 Blame 执行改由 opensFromBlame 判断，条件相同，公开字段不变。 页面状态仍输出相同的类型文字。 The history state of a tag page asks the content whether it is of the page's target. The published value is the same. About and freshness have types of their packages with the same JSON keys and values. The avatar settings are read through Known as before. The answers about updates and restarting come from their features with the same fields. The task slot is the same one. The logs summarize themselves. Their following slot is still left out of the tasks. Program, server, check and form come from the connections as copies; the answer has the same fields. Reads the state of the browser from its package; the JSON fields are the same. The editor reports itself, and the list of themes has the same fields. A copy of the state is handed out. The history and the activity panel report themselves. The records still stay out of the state token, and the clock of the animation out of the state. Reads the notice of a saved file and the version file window from their engines; the JSON fields are the same. A running command of a feature that carries a lifecycle in its target is described by a copy of it, as the reading commands of the application are. The form, its numbers and the openers come from the settings package in the same shape. Forms are copies. The reports of favorites and sidebar come from their packages and are made of the same values, for the page that is described. It only observes. The path to open is read from the state of the catalog. Reference names, kinds and badges come from refname; the session still decides which snapshot they are read from. The file is read by filecontent, which knows no page; this function still compares repository, binding, revision and path before it installs the result. The query for the selected Blame line is built in blameNavigationState, including the command that opens a commit. The fields are the same. Reads the same facts from the search state and the slot of the file around a match."
     },
     "internal/app/history_selection.go:historyProjection": {
       "kind": "execution",
@@ -11683,8 +11478,8 @@
     },
     "internal/app/query_failure.go:retryQueryDisabled": {
       "kind": "execution",
-      "digest": "fb0164be13e8c6196b7fac9b83289c28ecdf935c74f48f641ab59e1ad5b41138",
-      "reason": "只读检查原失败请求、任务、恢复和页面匹配，不复制条件或发起重试。 2026-12-23：搜索存档未重建时仍拒绝重试，改从首层槽位读取。 页面类型改用同名同值的具名常量，取值和比较不变。"
+      "digest": "7f2d57a088d38c578bba58e96383fdcefef4e4e3cc650f3114cecdd765330757",
+      "reason": "只读检查原失败请求、任务、恢复和页面匹配，不复制条件或发起重试。 2026-12-23：搜索存档未重建时仍拒绝重试，改从首层槽位读取。 页面类型改用同名同值的具名常量，取值和比较不变。 A page that waits for its saved search refuses to retry, as it did when the slot of the list held that search."
     },
     "internal/updatecontrol/check.go:*Check.Scope": {
       "digest": "e79917bcf00d76d77847aaa4c2add151c4cf90dda66851f409e508c2eac7fe3f",
@@ -12307,9 +12102,9 @@
       "reason": "2026-12-23：让状态令牌包含全部字段，只编码自身的值。"
     },
     "internal/app/page_slots.go:*page.awaitRestore": {
-      "digest": "293e0c373e02a39bff5f3db0b8946ad00b816de0f059bacbdd7f20473aeae8dd",
+      "digest": "8961ea67250768bd56969cfe970cc87ba43034fc0e52a23eefb655d38d2e42c1",
       "kind": "execution",
-      "reason": "2026-12-23：由 restore.go 移来。写入待恢复存档的共用入口：清掉首层等待目标，让详情的旧读取失效；Blame 仍交给自己的槽位。不启动读取，不提交命令。 页面类型改用同名同值的具名常量，取值和比较不变。"
+      "reason": "2026-12-23：由 restore.go 移来。写入待恢复存档的共用入口：清掉首层等待目标，让详情的旧读取失效；Blame 仍交给自己的槽位。不启动读取，不提交命令。 页面类型改用同名同值的具名常量，取值和比较不变。 Also gives up a saved search, which the search state holds instead of the slot of the list."
     },
     "internal/app/page_values.go:*page.sourceRefreshing": {
       "digest": "666e970df385e813e1575aa379eb7dd66fdb177a6c8a65cae7ed467012731e27",
@@ -12318,8 +12113,8 @@
     },
     "internal/app/search_read_result.go:*App.searchText": {
       "kind": "execution",
-      "digest": "6c164907ba3648b6e4dcae7f41a31ec151f64aff39fd6128dbca20f8f20fc79d",
-      "reason": "由 search 拆出，按给定文字读取，重试因此不必临时改写输入框；缺少正式执行时仍拒绝，任务、守卫和记录规则不变。 2026-12-24：逐项核对：读取、撤销改用按类型的取值函数读取，条件、写入和先后不变。"
+      "digest": "3bcac24290bf705414393ba9dcdcf1ea9067369f3e8e2b5905c7dcb6b0efefde",
+      "reason": "由 search 拆出，按给定文字读取，重试因此不必临时改写输入框；缺少正式执行时仍拒绝，任务、守卫和记录规则不变。 2026-12-24：逐项核对：读取、撤销改用按类型的取值函数读取，条件、写入和先后不变。 Requires an execution that may replace a page's reading. The same search or a refresh keeps the place, another one starts anew, and only a new search is recorded."
     },
     "internal/historyread/draft.go:Draft.EditTerm": {
       "kind": "execution",
@@ -12891,15 +12686,10 @@
       "digest": "fda5d875483f92370aa8d3c950ab1ca7eee67cf56243a86ce6f4496a01481bae",
       "reason": "合并命令和恢复两个发布入口：先核对，再比对结果与请求；恢复读取失败仍直接返回，不匹配时各自的错误文字不变；安装只在 pageRead.publish 内发生。"
     },
-    "internal/app/search_context_result.go:*App.publishSearchContext": {
-      "kind": "execution",
-      "digest": "1ff3c21cdec74fb6265cea7c4ac8639fa11be352abcee5d7947c1d401a8d9c15",
-      "reason": "合并命令和恢复两个发布入口，先核对再提交；正文读取已经报告页面，所以恢复时不再更新导航，与原来相同。"
-    },
     "internal/app/search_read_result.go:*App.publishSearchResult": {
       "kind": "execution",
-      "digest": "e98ffb243be468d386b3464e48eda9c4f48fe99496f662bfaa7eaf178f1b5710",
-      "reason": "合并命令和恢复两个发布入口，先核对再提交；失败时命中数记 0，成功后继续读取上下文，与原来相同。"
+      "digest": "6bd70ca3c87dcc00d7e374a90a2c99221dabb92937dbc3ad9a6a9721b6b8fad0",
+      "reason": "合并命令和恢复两个发布入口，先核对再提交；失败时命中数记 0，成功后继续读取上下文，与原来相同。 Shows the results under the page read's checks, remembers a new search that succeeded and reads the file around the first match. A failure keeps what was shown."
     },
     "internal/app/tag_read_result.go:*App.publishTagResult": {
       "kind": "execution",
@@ -12958,8 +12748,8 @@
     },
     "internal/app/navigator_recent_typed.go:*App.reopenSearch": {
       "kind": "execution",
-      "digest": "7f7e45e23eaddcd6b6bed317f5380751342d7e3df6940e754bb8fa946aaa7361",
-      "reason": "由原来的重建读取按类型拆出，读取和初始化逐句相同，只填写尚未发布的候选页面。 The verified version is installed by replacing the state of the new page."
+      "digest": "99f0132069ba2416e8e4e0c9a8342b8be3d1b1ccfc229d6ee4cd63fc5cdae904",
+      "reason": "由原来的重建读取按类型拆出，读取和初始化逐句相同，只填写尚未发布的候选页面。 The verified version is installed by replacing the state of the new page. Fills the page from the read of the search feature. The first match is still selected and the page still has no waiting search."
     },
     "internal/app/navigator_recent_typed.go:*App.reopenTag": {
       "kind": "execution",
@@ -12978,8 +12768,8 @@
     },
     "internal/app/navigator_recent_typed.go:reviveSearch": {
       "kind": "execution",
-      "digest": "f67b199209e40739ff97210e6049d86f782050b8f70f24148c11bc440e8d9328",
-      "reason": "由重建条件按类型拆出，校验和拒绝文字逐句相同，只构造用来比较的目标。 The page used only to build a target gives its kind and version in a state value. It asks historyread.FixedRevision itself; the wrapper that only called it is gone."
+      "digest": "c570de7590ba72b331a90417240a43e64fec9ca7b1ecb81f7735417907f76ffd",
+      "reason": "由重建条件按类型拆出，校验和拒绝文字逐句相同，只构造用来比较的目标。 The page used only to build a target gives its kind and version in a state value. It asks historyread.FixedRevision itself; the wrapper that only called it is gone. Fills the page from the read of the search feature. The first match is still selected and the page still has no waiting search."
     },
     "internal/app/navigator_recent_typed.go:reviveTag": {
       "kind": "execution",
@@ -13013,8 +12803,8 @@
     },
     "internal/app/page_restore_read.go:*App.restoreSearchPage": {
       "kind": "execution",
-      "digest": "80e1e3e42c86701a5d6972b7bff36c0febf73741df67920d3c4a95cd2e4e7f24",
-      "reason": "由恢复后的读取按类型拆出，逐句相同。门禁限定只能经类型表从恢复流程调用。"
+      "digest": "4b83fa26fa35d4ed6ee3a38a11ca797e1e4e53fe4d800e5c63468b4f8c90fc4a",
+      "reason": "由恢复后的读取按类型拆出，逐句相同。门禁限定只能经类型表从恢复流程调用。 Only a page that has a saved search runs it again. The page is new, so there were no matches to clear."
     },
     "internal/app/page_restore_read.go:*App.restoreTagPage": {
       "kind": "execution",
@@ -13068,8 +12858,8 @@
     },
     "internal/app/page_kinds.go:searchReady": {
       "kind": "execution",
-      "digest": "be7630f039c6bbc93b8b21c35a00c6adc1f38558f17d8b4d58987e0b59e8d816",
-      "reason": "由「主内容可用」或「打开已完成」的判断按类型拆出，只读页面已有内容，条件与原分支相同。"
+      "digest": "1df1f19d81529ca639e65d54f9c21bb20ca7cc1a931ef11f0adef62d2253ce58",
+      "reason": "由「主内容可用」或「打开已完成」的判断按类型拆出，只读页面已有内容，条件与原分支相同。 Reads the same facts from the search state and the slot of the file around a match."
     },
     "internal/app/page_kinds.go:todoSettled": {
       "kind": "execution",
@@ -17413,8 +17203,8 @@
     },
     "internal/app/keyboard_pages.go:*App.keyboardPlace": {
       "kind": "execution",
-      "digest": "a1093b5678fcb7839270e40ccfb6fcb1f3904e685ec7eacdd03064b8ffb5ddf4",
-      "reason": "It describes what is in front: whether a panel or the palette covers it, and which lists, text and context the page has. It only reads."
+      "digest": "0cf256fa25df2b15a23e8b2bb7b99830dccbc9ad076fb73202fd5157c0320822",
+      "reason": "It describes what is in front: whether a panel or the palette covers it, and which lists, text and context the page has. It only reads. Reads the same facts from the search state and the slot of the file around a match."
     },
     "internal/app/keyboard_pages.go:*App.keyboardSnapshot": {
       "kind": "execution",
@@ -17508,8 +17298,8 @@
     },
     "internal/app/keyboard_pages.go:keyboardWindow.Rows": {
       "kind": "execution",
-      "digest": "c8bd33d051fd81d025164c8b934c97fdfaf1fc775c800535426a0bd66d44e11d",
-      "reason": "It identifies the rows that a step goes through: the list of commits with its find, or the found lines with their reading. It only reads."
+      "digest": "6956520c73a48dfbafc769b6288ca6348efd69e711d8b757a37043486adc4581",
+      "reason": "It identifies the rows that a step goes through: the list of commits with its find, or the found lines with their reading. It only reads. Reads the same facts from the search state and the slot of the file around a match."
     },
     "internal/app/keyboard_pages.go:keyboardWindow.Step": {
       "kind": "execution",
@@ -17698,8 +17488,8 @@
     },
     "internal/app/page_slots.go:*App.retirePage": {
       "kind": "execution",
-      "digest": "da71b3ce9b18466ca563f4b1f095a8321bf34d3bdcb0c1e89409f33440361d04",
-      "reason": "Moved from operation_snapshot.go without a change: stops every worker of a page that is closed."
+      "digest": "18af74a9ea9afcad09bc28f5287d561ebeaa89f505126cfe988db683f1bd92a0",
+      "reason": "Moved from operation_snapshot.go without a change: stops every worker of a page that is closed. Stops the same slot under its new name."
     },
     "internal/feature/activity/engine.go:*Engine.Mount": {
       "kind": "execution",
@@ -18388,8 +18178,8 @@
     },
     "internal/app/export_pages.go:exportHost.Source": {
       "kind": "execution",
-      "digest": "36b720ce8ddee3250dc1a0d4708e10047341a0da62da4bfc73fc484e483051a3",
-      "reason": "Describes the named page at the moment of preparation. The content of an artifact and the rows are copies, so a later change of the page cannot reach the file."
+      "digest": "c3e53231e590a2ead66bf7b439408a77733adb0e203fc1e14fd39ad0233f2646",
+      "reason": "Describes the named page at the moment of preparation. The content of an artifact and the rows are copies, so a later change of the page cannot reach the file. Exports the query, the matches and the selected ones that the state shows; the list is still copied before the write."
     },
     "internal/app/export_pages.go:exportHost.Tell": {
       "kind": "execution",
@@ -22263,38 +22053,13 @@
     },
     "internal/app/blame_pages.go:availabilityContext.blameHost": {
       "kind": "execution",
-      "digest": "9741814ea17e3c60debbca320edf9fe2a99c52bd93fd1f3b951d696b5d9c9674",
-      "reason": "It binds the host to the session and the page that the command has resolved. It has no effect."
-    },
-    "internal/app/blame_pages.go:blameHost.Columns": {
-      "kind": "execution",
-      "digest": "e951e702cbe3306a87c9d8b660b712877e99ce4b26e0fe7efbf7298d950f968d",
-      "reason": "It reads the arrangement that all Blame pages share."
-    },
-    "internal/app/blame_pages.go:blameHost.Commit": {
-      "kind": "execution",
-      "digest": "f1307730caad9f0b87bab8396270f2c799f877fc12db7ed67c9b9a3b98193876",
-      "reason": "Every change of a Blame command is installed here, in the execution of the command and under the guard of the open page. A refusal ends the command as publication_failed, as publishReadModel does."
+      "digest": "a0c929314f069ff0a862193b99c8fbf0e42af0e74e3d4c5ad885735ea8037d10",
+      "reason": "It binds the host to the session and the page that the command has resolved. It has no effect. Embeds the page host that Blame and search share; the page and the owner are those of the command."
     },
     "internal/app/blame_pages.go:blameHost.Page": {
       "kind": "execution",
-      "digest": "4ae705313b2591136a9849be2776a94b00c0ecb56f31b5369e8e85c777382890",
-      "reason": "It describes the page as it is now: what blocks it, its versions, and its state with the latest position of the list. The versions are counted while they are asked for, as before; nothing that a user sees changes."
-    },
-    "internal/app/blame_pages.go:blameHost.Place": {
-      "kind": "execution",
-      "digest": "773649741504a256e6c5d0c4f87f5194a6be36ce63ffb07a8c2b34fbea53f27f",
-      "reason": "It answers the location and the live guard. A page that still waits to be restored answers the saved location, as resolveReadLifecycle does. The branch for a page that waits to be restored is gone: every command that asks for the place refuses such a page first."
-    },
-    "internal/app/blame_pages.go:blameHost.SaveColumns": {
-      "kind": "execution",
-      "digest": "f138bc2524f5a8eaec316b55601683a756fd861863bb870d7f67294403853413",
-      "reason": "It writes the workspace file through saveColumns, which the other tables use too."
-    },
-    "internal/app/blame_pages.go:blameHost.SetColumns": {
-      "kind": "execution",
-      "digest": "393aabec6ab6a48ecd18aa994931793e9b965a4402b88bf4785b0b90bb37de00",
-      "reason": "It replaces the primary arrangement of Blame pages and keeps that of the files. The feature calls it only while Commit installs."
+      "digest": "1d28254914d69ffee18c73e9f636f57bfeb40f1f508cfc7589b9ed0cb4a2c9e2",
+      "reason": "It describes the page as it is now: what blocks it, its versions, and its state with the latest position of the list. The versions are counted while they are asked for, as before; nothing that a user sees changes. Embeds the page host that Blame and search share; the page and the owner are those of the command."
     },
     "internal/app/blame_pages.go:blameHost.SetState": {
       "kind": "execution",
@@ -22343,8 +22108,8 @@
     },
     "internal/app/command_steering.go:staysOnPage": {
       "kind": "execution",
-      "digest": "be3545101ed46e9486d0e68276a8da64765ed2d31110b4e1defd2053782de80f",
-      "reason": "It recognizes a command of a feature with the state history or tab-layout that locates no commit. It only reads the definition."
+      "digest": "2515b84701cbe13f2823910026898af830ccc61cb659a4e824fde3ed4dfa9ccc",
+      "reason": "It recognizes a command of a feature with the state history or tab-layout that locates no commit. It only reads the definition. Also names the two commands that move among matches. They read or open nothing outside their page."
     },
     "internal/app/history_columns.go:*App.saveColumns": {
       "kind": "execution",
@@ -22705,6 +22470,741 @@
       "kind": "execution",
       "digest": "b272efde405722552bb3b894ccb7563d0bf79edcf9835a6b9ee2b606a53c05ae",
       "reason": "It describes the page for the component. It changes nothing."
+    },
+    "internal/app/command_routes.go:prepareSearchStep": {
+      "kind": "execution",
+      "digest": "0087fd880fab717bf0292dd0ea8e2870dcb88064e24cb67ec9d956f76cefcd97",
+      "reason": "Prepares the intent of the search feature, or leaves a page of commits to the reading route as before. A page that is gone also goes there, so the refusal is the same one."
+    },
+    "internal/app/command_steering.go:*App.inFront": {
+      "kind": "execution",
+      "digest": "23143939e46d3d86709ab5f35f0ff6dec157a7e4f8876b2fcc5f1885d8ff72f0",
+      "reason": "Only compares the page in front with one a command named."
+    },
+    "internal/app/page_host.go:availabilityContext.pageHost": {
+      "kind": "execution",
+      "digest": "dfbac85021e63249c3101c0068288c4aba97d05ab9049a3d75ec625ea2086c1f",
+      "reason": "Binds a host to the page that a command names."
+    },
+    "internal/app/page_host.go:pageHost.Columns": {
+      "kind": "execution",
+      "digest": "53bf849941bfe38828bc3b8ecf0d09550b2b0eb33608a940715c644c20258475",
+      "reason": "Moved from the Blame host unchanged, for the features that arrange the table of a page. The gate lets only their commands set columns."
+    },
+    "internal/app/page_host.go:pageHost.Commit": {
+      "kind": "execution",
+      "digest": "fb3969a046d8cbffa1a91bfc2b8f04c3fdbab674e23067f57f779afb6ea383cb",
+      "reason": "Moved from the Blame host unchanged, for the features that arrange the table of a page. The gate lets only their commands set columns."
+    },
+    "internal/app/page_host.go:pageHost.Place": {
+      "kind": "execution",
+      "digest": "a8e21228ab317480dc9c4c5a5cac283d9798ece635a158253a1d06b59365fe48",
+      "reason": "Moved from the Blame host unchanged, for the features that arrange the table of a page. The gate lets only their commands set columns."
+    },
+    "internal/app/page_host.go:pageHost.SaveColumns": {
+      "kind": "execution",
+      "digest": "c71bb1a6826ceadd66c63e08d5defa1f1c27fd7f88f1f4f854227ae03dd4fb8e",
+      "reason": "Moved from the Blame host unchanged, for the features that arrange the table of a page. The gate lets only their commands set columns."
+    },
+    "internal/app/page_host.go:pageHost.SetColumns": {
+      "kind": "execution",
+      "digest": "fbea554f8990918bd85baff951f1a13087c542a1a50a54ff00274df69dc61e59",
+      "reason": "Moved from the Blame host unchanged, for the features that arrange the table of a page. The gate lets only their commands set columns."
+    },
+    "internal/app/result_navigation.go:historyResultsDisabled": {
+      "kind": "execution",
+      "digest": "8df40e2cbb141c9165cd488f84366c8ce90e4f1f8eb180b3b0cf3b1798f0d379",
+      "reason": "The rule for a page of commits, taken out of the one for both kinds of page. The order of the reasons is the same."
+    },
+    "internal/app/search_context_result.go:*App.beginNearbyRead": {
+      "kind": "execution",
+      "digest": "cf7e8ac2f534b22b8917918ad3b699ad07bf2ca29df9df4a5ebd5a67d888017d",
+      "reason": "Starts the read of one file in its own slot; the worker only reads."
+    },
+    "internal/app/search_context_result.go:*App.nearbyCurrent": {
+      "kind": "execution",
+      "digest": "ee89ac81cb58d6ddb09615e204edb4d457fb2f379f3021de80c50dd08adde058",
+      "reason": "Accepts the file only for the match that is still asked for in the same list, version and repository."
+    },
+    "internal/app/search_context_result.go:*App.publishNearby": {
+      "kind": "execution",
+      "digest": "59c29adfe1b74325d988618581ae363a1e0938bfe0c461222790b86398803b89",
+      "reason": "Shows the file of the match under those checks; a failure leaves the other one in place."
+    },
+    "internal/app/search_context_result.go:*App.publishNearbyTarget": {
+      "kind": "execution",
+      "digest": "892c8ce490be192157a24b4e9286821a22be6c0a5762a0d5cf387891550d9397",
+      "reason": "Publishes which file the command wants, before and after, together with the change of the page."
+    },
+    "internal/app/search_context_result.go:*App.readNearby": {
+      "kind": "execution",
+      "digest": "5682586f2dcb6906bae6f1fe70239c2b91a79b34ca802d25846c50badeb59aa1",
+      "reason": "Freezes the match, the list and the version. With an execution the wanted file is published first; a file the page already has is not read again."
+    },
+    "internal/app/search_host.go:*App.bindSearchCommands": {
+      "kind": "execution",
+      "digest": "16f55e2490299738ff727a6c3aa0ad53219aea148c4e469f97c5dcc0a6fe2480",
+      "reason": "Gives the component the three calls it may make, bound to one drawn frame."
+    },
+    "internal/app/search_host.go:*App.projectSearch": {
+      "kind": "execution",
+      "digest": "9be31f10f987e2d4f96889cad55b317a5fe87562615776bfc80afc6e8ccf3a41",
+      "reason": "Collects what the application adds to the view: tokens, field keys, errors, colors and saved searches. The feature describes the rest."
+    },
+    "internal/app/search_host.go:*App.runSearchAction": {
+      "kind": "execution",
+      "digest": "3293405d21ed61f96119c2745cc283df5cc7929fc47eda12dc37451b07a37429",
+      "reason": "Runs the command of a drawn control on the page it was drawn for. There is no other way from the component to a command."
+    },
+    "internal/app/search_host.go:*App.searchFrameToken": {
+      "kind": "execution",
+      "digest": "ef19730dfef8221808cc90571402e8ce43c34ee43b0d87cf77162ab0ec6ceac9",
+      "reason": "The same values as before, read from the search state, make a drawn frame out of date."
+    },
+    "internal/app/search_host.go:*App.searchFrameValid": {
+      "kind": "execution",
+      "digest": "9dd54c7a4c26004bca7378e0993357ef3fc3838952359753df2f3af7407bcb7f",
+      "reason": "The same values as before, read from the search state, make a drawn frame out of date."
+    },
+    "internal/app/search_host.go:*App.searchScene": {
+      "kind": "execution",
+      "digest": "67c7f120e61a2074ff1d417d9a3411dfe1d4398b8a09edc9c3c04f0930632374",
+      "reason": "The same values as before, read from the search state, make a drawn frame out of date."
+    },
+    "internal/app/search_host.go:*searchCommandPort.accept": {
+      "kind": "execution",
+      "digest": "6d604c2b6b6e15198906531db1de6a51b23f1a0f19456fc6ebe7be2cb03065cb",
+      "reason": "Follows a change that an action of the same frame has made, so that the next action of the report is not refused."
+    },
+    "internal/app/search_host.go:*searchCommandPort.chooseMenu": {
+      "kind": "execution",
+      "digest": "0b3a657bc5044249ab092c9e78cd5be8fd925d2bd8cd03431c8493fa8cda3a61",
+      "reason": "A menu opens one scope and is used once; only the keys it was opened with name a command."
+    },
+    "internal/app/search_host.go:*searchCommandPort.describeMenu": {
+      "kind": "execution",
+      "digest": "e3ae6e314491ed11058f132de26a695de9e7ce93a6cc6b08149b4dd9da62f2c6",
+      "reason": "A menu opens one scope and is used once; only the keys it was opened with name a command."
+    },
+    "internal/app/search_host.go:*searchCommandPort.run": {
+      "kind": "execution",
+      "digest": "d60518722d973107377ab66e20150ba288418376afe5fea8f05c430203473b09",
+      "reason": "Follows a change that an action of the same frame has made, so that the next action of the report is not refused."
+    },
+    "internal/app/search_host.go:*searchCommandPort.selectIntent": {
+      "kind": "execution",
+      "digest": "ada42344211600c48fb85c24f90d43182a64aaa92a34499b8da9cf836c1ab4ec",
+      "reason": "The feature names the command and what it will select. It counts as accepted only when the page then has that selection."
+    },
+    "internal/app/search_host.go:*searchCommandPort.valid": {
+      "kind": "execution",
+      "digest": "5744eaaac7e8611005e67e20e8e5883b1fb35338e338a3c98b2bce693b3b0985",
+      "reason": "The frame is in front and nothing it was drawn from has changed."
+    },
+    "internal/app/search_host.go:addressed": {
+      "kind": "execution",
+      "digest": "07f94fbc1518f34c854b1ebfd32ae0fc21f14b6561810eb82493ff8645b44fd0",
+      "reason": "Runs the command of a drawn control on the page it was drawn for. There is no other way from the component to a command."
+    },
+    "internal/app/search_pages.go:*App.resolveSearchStep": {
+      "kind": "execution",
+      "digest": "f68c74390da7d4d3fb9e88cc8bfc099b3fea67d6224c7173107eaf66d94872ce",
+      "reason": "Refuses in the order of the reading route: a panel, closing, then the reasons of the feature. It answers nothing for a page of commits or one that is gone."
+    },
+    "internal/app/search_pages.go:*App.searchColumnsState": {
+      "kind": "execution",
+      "digest": "0a6119acd55d3f5987b7b32200e6a7882a447064d8467e6e158732129c314dff",
+      "reason": "Reads the shared arrangement of the table."
+    },
+    "internal/app/search_pages.go:*App.selectedSearchTab": {
+      "kind": "execution",
+      "digest": "93b19b141310813ad1dc7408f29b159916582e57d555686ad3dc5cb8230d80e8",
+      "reason": "Copies the selected matches into a new page and opens it. The original page is left as it is."
+    },
+    "internal/app/search_pages.go:*page.captureSearchComponentPose": {
+      "kind": "execution",
+      "digest": "340d6051c53dd2261d54b174af1d09a057094508388f936efb3438fd6eb2aeac",
+      "reason": "Reads the last scroll position the component has reported for this page, list and version. Only capturing it changes the page."
+    },
+    "internal/app/search_pages.go:*page.fillResults": {
+      "kind": "execution",
+      "digest": "231a0ada89925be44ab2c78e54085d66e2954a23c353a828bf3aed8c8ef237b6",
+      "reason": "Shows results that were read for the page, or fills a page that is not in the strip yet, and names it. The gate lists who may call it."
+    },
+    "internal/app/search_pages.go:*page.saveWaitingSearch": {
+      "kind": "execution",
+      "digest": "b7cb2f22243191ff2befdf00158a05e8dec669a614ef1221854bcca44d623ea2",
+      "reason": "Keeps that a page was saved without a place, so that it still starts at the first match."
+    },
+    "internal/app/search_pages.go:*page.searchComponentPose": {
+      "kind": "execution",
+      "digest": "cbe597e0fbd13aa38d5530112d8870bebeb8ef02f9443fe99ef48056cad4c32a",
+      "reason": "Reads the last scroll position the component has reported for this page, list and version. Only capturing it changes the page."
+    },
+    "internal/app/search_pages.go:*page.searchViewport": {
+      "kind": "execution",
+      "digest": "87f244efaf69aff92435f42fda893ea3a8e84721c6315e7cd5f72335f693b2d3",
+      "reason": "Reads the last scroll position the component has reported for this page, list and version. Only capturing it changes the page."
+    },
+    "internal/app/search_pages.go:*page.showResults": {
+      "kind": "execution",
+      "digest": "ce3f721d95c9465c21aee76c8ee1b7a4b2bc4c8348c7ce404642b5731035f0c4",
+      "reason": "Shows results that were read for the page, or fills a page that is not in the strip yet, and names it. The gate lists who may call it."
+    },
+    "internal/app/search_pages.go:*page.shownSearch": {
+      "kind": "execution",
+      "digest": "e80b558bb936b8f88fc5e0f8a283f732f412a3944740b6c2700415f831f55b9f",
+      "reason": "Reads the last scroll position the component has reported for this page, list and version. Only capturing it changes the page."
+    },
+    "internal/app/search_pages.go:availabilityContext.searchHost": {
+      "kind": "execution",
+      "digest": "a26757086dc9e5cb81118961d7cf8122141cba5872eb864a4d8458fb73cbdcfb",
+      "reason": "Binds a host to the page that a command names."
+    },
+    "internal/app/search_pages.go:savedSearchTarget": {
+      "kind": "execution",
+      "digest": "76f483b8397841f623bd93e9b602a6def4380420bc9b0ab4128837a2088b2341",
+      "reason": "Reads the query and the place of a saved page, also of files from before the applied search was kept."
+    },
+    "internal/app/search_pages.go:searchHost.Page": {
+      "kind": "execution",
+      "digest": "faec2a55184bf0fdb11f6dd31d238e2ee0f653c4dc0db2e3a7647b075cf2a74f",
+      "reason": "Tells the feature about the page a command names. It changes nothing."
+    },
+    "internal/app/search_pages.go:searchHost.ReadNearby": {
+      "kind": "execution",
+      "digest": "73009c4420b6f211cea2da24df591eaba56775eb25499df4999889040fc7a065",
+      "reason": "Reads the file around the match for the command that is being carried out."
+    },
+    "internal/app/search_pages.go:searchHost.SetState": {
+      "kind": "execution",
+      "digest": "24a9c02211bff888c096a10944293665da3118f9d52d6a5b9b3fc539c0fdb029",
+      "reason": "Only the commands of the feature call it, inside their publication or to scroll; the gate checks that."
+    },
+    "internal/app/search_pages.go:searchHost.StopOpening": {
+      "kind": "execution",
+      "digest": "552c9bf07242851c5b8a579cd120ab69094e0a51491a4d41a726da2ecaa742e5",
+      "reason": "Gives up the file that was being opened from another match."
+    },
+    "internal/app/search_pages.go:selectsMatches": {
+      "kind": "execution",
+      "digest": "ba489d80651481249ad36101f22f2e97df02ba4eea23c38f5f64fb8d17775880",
+      "reason": "Names the two commands of the feature that may read a file. The one that goes through commits stays a reading."
+    },
+    "internal/app/search_read_result.go:*App.newSearchRead": {
+      "kind": "execution",
+      "digest": "4b01a453520552792454fef65d9f233c616543b56e1358676f5fdd40cd4dc0ee",
+      "reason": "Freezes the query, the version, the subset and, for the same search or a restored one, the place to return to. It starts nothing."
+    },
+    "internal/feature/search/nearby.go:Nearby.Known": {
+      "kind": "execution",
+      "digest": "d325102a2e45fef8d0fc02d20bd429a5e16cc7db0e1e7817d4f3ddd0e7bdb2f9",
+      "reason": "Reads the state and changes nothing."
+    },
+    "internal/feature/search/nearby.go:Nearby.Read": {
+      "kind": "execution",
+      "digest": "c279dbd52045fafa1922a41f1a0f7c1a026c61165ee5410378be056c16474ec9",
+      "reason": "Reads one file and checks that the line is still there. It belongs to the worker and touches no page."
+    },
+    "internal/feature/search/nearby.go:State.Asking": {
+      "kind": "execution",
+      "digest": "079fd9e3431eada4b10206851025ab1d1266dc6b032816dabc491da3a8e104a6",
+      "reason": "Returns a changed copy. The file that was shown stays until the other one has arrived."
+    },
+    "internal/feature/search/nearby.go:State.Asks": {
+      "kind": "execution",
+      "digest": "899ae0c066d50db84226c1a9aeb7fdd67d9bc56125f48ebe5eb6c388f9eff97f",
+      "reason": "Reads the state and changes nothing."
+    },
+    "internal/feature/search/nearby.go:State.Displayed": {
+      "kind": "execution",
+      "digest": "fae8cef53333d8e249bca1cf4c583d6e9c96cd16441a2be5a9df2d633ef655e5",
+      "reason": "Reads the state and changes nothing."
+    },
+    "internal/feature/search/nearby.go:State.File": {
+      "kind": "execution",
+      "digest": "7359c2647553476d270b4f9e508295859fb31fc542a62819015ae37912d9d968",
+      "reason": "Reads the state and changes nothing."
+    },
+    "internal/feature/search/nearby.go:State.Ready": {
+      "kind": "execution",
+      "digest": "2ce2a446fe927e623348c4276eb99f7c4a1c659985ddf662c89c9002feaed86e",
+      "reason": "Reads the state and changes nothing."
+    },
+    "internal/feature/search/nearby.go:State.Unread": {
+      "kind": "execution",
+      "digest": "60973eee9b5ed610fe50ad893e9a4c6814b228097b464faa269c829b45ef1e38",
+      "reason": "Finds the file that is wanted, and reuses the one at hand only for a fixed version and a line that is still in it."
+    },
+    "internal/feature/search/nearby.go:State.WithNearby": {
+      "kind": "execution",
+      "digest": "d8e305ff0f1cbc6a72839db737675c8d994affa64e4738dbfa8b63e518106187",
+      "reason": "Returns a changed copy. The file that was shown stays until the other one has arrived."
+    },
+    "internal/feature/search/nearby.go:State.WithScroll": {
+      "kind": "execution",
+      "digest": "d8513c4a523c1b02171d877e68f7e3f56df0d0d615185e2bbbd9249c68d87042",
+      "reason": "Returns a changed copy, only for the file with that name and for numbers that can be kept."
+    },
+    "internal/feature/search/nearby.go:State.displayed": {
+      "kind": "execution",
+      "digest": "acd4ae605c3c6fbc9b4c9c337fc4653030ad1483c0bda9abe158b4af0df7faf4",
+      "reason": "Reads the state and changes nothing."
+    },
+    "internal/feature/search/nearby.go:State.showing": {
+      "kind": "execution",
+      "digest": "59fa763f5e74c0c6cbfb3f74291c3ef8cf8f85b0d7b7fdde2c1a57a0a0e623b9",
+      "reason": "Returns a changed copy. The file that was shown stays until the other one has arrived."
+    },
+    "internal/feature/search/nearby.go:State.unreadAt": {
+      "kind": "execution",
+      "digest": "367b6d91a25e0db4ba7327ff9b0b9e6a862358cb0e311aa4b9b52ec9ae115ecb",
+      "reason": "Finds the file that is wanted, and reuses the one at hand only for a fixed version and a line that is still in it."
+    },
+    "internal/feature/search/nearby.go:excerpt.name": {
+      "kind": "execution",
+      "digest": "eec0a8a500b8bb8e5446911e2d1ccb87dd624c8820dadad310d20b951fb642f6",
+      "reason": "Reads the state and changes nothing."
+    },
+    "internal/feature/search/pages.go:Page.Blocked": {
+      "kind": "execution",
+      "digest": "7b4606341cba15a8889118c0420a12b9ab0d1f9266f85f2bd744ea535ab60df9",
+      "reason": "Gives the reason why nothing can be selected, in the order the application had."
+    },
+    "internal/feature/search/pages.go:Pages": {
+      "kind": "execution",
+      "digest": "47643c62c44b146f5d76d80e1daca5057b52affd09dec7b44c6fdae94be3e062",
+      "reason": "Lists the commands, rules and saved parts of a page of results. The definitions are those the application had."
+    },
+    "internal/feature/search/pages.go:State.Navigation": {
+      "kind": "execution",
+      "digest": "b9d52a7f29c868ed9de642695d19d57806c2f152e1ee0db24dea797b2c4c95bf",
+      "reason": "Describes the cursor and the selection. The key of a selection is computed as before."
+    },
+    "internal/feature/search/pages.go:State.Summary": {
+      "kind": "execution",
+      "digest": "ce7415736cfc311a902b50564c32746d069fceb8a40496ab8beb6f1c336bd05d",
+      "reason": "Describes the cursor and the selection. The key of a selection is computed as before."
+    },
+    "internal/feature/search/pages.go:State.summary": {
+      "kind": "execution",
+      "digest": "0d76137c15d6a78a74f59466c480910989ab10ae3a848896c3e396898cd00c44",
+      "reason": "Describes the cursor and the selection. The key of a selection is computed as before."
+    },
+    "internal/feature/search/pages.go:unavailable": {
+      "kind": "execution",
+      "digest": "e2b28b9e40c9268b0f51326f2ace745429eb7bd70cd1b0a6093c969baae13886",
+      "reason": "Gives the reason why nothing can be selected, in the order the application had."
+    },
+    "internal/feature/search/results.go:Read": {
+      "kind": "execution",
+      "digest": "1548a6bfd704e7a3fdafa204e76e6db722fbb978f874e654009254fb37961442",
+      "reason": "Runs the search and prepares the rows. It belongs to the worker and touches no page."
+    },
+    "internal/feature/search/results.go:Results.Matches": {
+      "kind": "execution",
+      "digest": "ee5cf8cc31a2ca244edcac9563a5fa4498953311007c4d82c8f469c1b7ccc2b0",
+      "reason": "Reads the state and changes nothing."
+    },
+    "internal/feature/search/results.go:Results.Query": {
+      "kind": "execution",
+      "digest": "35d301959f19b9220eae940a44dc963e7424646078915f53361b045eabb60eed",
+      "reason": "Reads the state and changes nothing."
+    },
+    "internal/feature/search/results.go:Results.rowsOf": {
+      "kind": "execution",
+      "digest": "a521d4184c36b80630028689dd939b2491130cf33a826f064118fc1679af578a",
+      "reason": "Finds lines again by path and number and leaves out those that are gone."
+    },
+    "internal/feature/search/results.go:ResultsOf": {
+      "kind": "execution",
+      "digest": "78e5fbc2318741683ad8dc29c01995a8d28d7b1716e88565da08cdedc47681ff",
+      "reason": "Runs the search and prepares the rows. It belongs to the worker and touches no page."
+    },
+    "internal/feature/search/results.go:marks": {
+      "kind": "execution",
+      "digest": "87cc82f1b723024bf58cbcf21754599356aea98d3a159836b69a85cd1ecbddf4",
+      "reason": "Reads the state and changes nothing."
+    },
+    "internal/feature/search/results.go:targetOf": {
+      "kind": "execution",
+      "digest": "d76f0c3e936ec668280e8f482c8717f9dbf80ff095801407065992ea255b2369",
+      "reason": "Reads the state and changes nothing."
+    },
+    "internal/feature/search/saved.go:Applied.Save": {
+      "kind": "execution",
+      "digest": "66eec695faaee9531d000ee2b4f43ae3f4de819547972d1159f8b00cb972f333",
+      "reason": "Converts between the state and the fields of the workspace file, and copies the lists. A page that waits for its search saves what was saved."
+    },
+    "internal/feature/search/saved.go:Panel.Changes": {
+      "kind": "execution",
+      "digest": "e49f325691ae29d87c9f50eab6f5eefd62e2b9aaa2433b520c417e27388da680",
+      "reason": "Reads the state and changes nothing."
+    },
+    "internal/feature/search/saved.go:Panel.Closed": {
+      "kind": "execution",
+      "digest": "8416c9e57ff8e53563d33530b7abc07dab0ab5ba8a673ae88d2fcaae4914d361",
+      "reason": "Returns a changed panel and counts the change, so that a command from an earlier panel is refused."
+    },
+    "internal/feature/search/saved.go:Panel.Filter": {
+      "kind": "execution",
+      "digest": "0a43c0b284b34feca626ba462ec5c181dcd7b3c832b656556d0a2c981f73e949",
+      "reason": "Reads the state and changes nothing."
+    },
+    "internal/feature/search/saved.go:Panel.Filtered": {
+      "kind": "execution",
+      "digest": "c2b8a489122c094386af7bbac0992fba2161a7b5bb51fb36ef429cfa69a1862b",
+      "reason": "Returns a changed panel and counts the change, so that a command from an earlier panel is refused."
+    },
+    "internal/feature/search/saved.go:Panel.Input": {
+      "kind": "execution",
+      "digest": "579ae7d99ff82161b0cc94834747bf08fee7a351334e7ee9c9dcfdbed794e5a0",
+      "reason": "Reads the state and changes nothing."
+    },
+    "internal/feature/search/saved.go:Panel.Open": {
+      "kind": "execution",
+      "digest": "5581b1310282aa9c8010650d012596de3fc59d775335f29be98f475e66782ea4",
+      "reason": "Reads the state and changes nothing."
+    },
+    "internal/feature/search/saved.go:Panel.Restored": {
+      "kind": "execution",
+      "digest": "1f8c68cae662adacc093ee106719112252bbbd274a0229c4282ebdde13c7f10f",
+      "reason": "Returns a changed panel and counts the change, so that a command from an earlier panel is refused."
+    },
+    "internal/feature/search/saved.go:Panel.Save": {
+      "kind": "execution",
+      "digest": "d34943634780afa48a069b84d06301d649b761b2328299a714201be00b48efb0",
+      "reason": "Converts between the state and the fields of the workspace file, and copies the lists. A page that waits for its search saves what was saved."
+    },
+    "internal/feature/search/saved.go:Panel.Showing": {
+      "kind": "execution",
+      "digest": "b3539b2886b353fae386e2e0a70dd59a13d53923eb1449b316698f220e47591d",
+      "reason": "Returns a changed panel and counts the change, so that a command from an earlier panel is refused."
+    },
+    "internal/feature/search/saved.go:Restore": {
+      "kind": "execution",
+      "digest": "08171dcccc959986c011a0c74e247914e3f9372945b7ce2a59b283e8db866742",
+      "reason": "Converts between the state and the fields of the workspace file, and copies the lists. A page that waits for its search saves what was saved."
+    },
+    "internal/feature/search/saved.go:RestorePanel": {
+      "kind": "execution",
+      "digest": "a9122a0c9484e26db03fe1ad4469fb58cb37235a7f52609d368653e24fae4f9e",
+      "reason": "Converts between the state and the fields of the workspace file, and copies the lists. A page that waits for its search saves what was saved."
+    },
+    "internal/feature/search/saved.go:RestoreQuery": {
+      "kind": "execution",
+      "digest": "8efeed5723461cadde5645af614a8b30a266315c8c3af13070d4bfaa3172cc59",
+      "reason": "Converts between the state and the fields of the workspace file, and copies the lists. A page that waits for its search saves what was saved."
+    },
+    "internal/feature/search/saved.go:Saved.clone": {
+      "kind": "execution",
+      "digest": "f8f44e5ebfa49083f6c24174e244c4c323bd365f8f97f2e15ba6e2f14dc6a457",
+      "reason": "Converts between the state and the fields of the workspace file, and copies the lists. A page that waits for its search saves what was saved."
+    },
+    "internal/feature/search/saved.go:State.Applied": {
+      "kind": "execution",
+      "digest": "0681cf77aa90cc213c609b62e8ec7db8534f8e8a1babad9c71e3dd6101f51322",
+      "reason": "Converts between the state and the fields of the workspace file, and copies the lists. A page that waits for its search saves what was saved."
+    },
+    "internal/feature/search/saved.go:State.Save": {
+      "kind": "execution",
+      "digest": "050d5aeff41edff7747c38c4588c500b2b69c0ac6490f20bb9ef6efac45b685b",
+      "reason": "Converts between the state and the fields of the workspace file, and copies the lists. A page that waits for its search saves what was saved."
+    },
+    "internal/feature/search/saved.go:State.ScrolledTo": {
+      "kind": "execution",
+      "digest": "82dd41632959da2c342deacddb2018ea9c282641d7f482af2e2811c3447351c6",
+      "reason": "Returns a changed copy that asks the list for a position. A coordinate that cannot be kept becomes the start."
+    },
+    "internal/feature/search/select.go:*selecting.Apply": {
+      "kind": "execution",
+      "digest": "b73ce786fe1a9915e1922000a24589f67c2857fdd220381ed6bfe156303ad5f2",
+      "reason": "Checks the page, the list and the selection once more, publishes the selection under the guard and then scrolls and reads the file around the match."
+    },
+    "internal/feature/search/select.go:*selecting.Start": {
+      "kind": "execution",
+      "digest": "b23de2aae69a3e4281349bf3abac3a22dcb11b5829156b6dd9f311e71e24342d",
+      "reason": "Freezes the page and the selection that the command will report."
+    },
+    "internal/feature/search/select.go:*selecting.TaskGuard": {
+      "kind": "execution",
+      "digest": "5e47592723c8560a9f34c049093b13e8e5fcbb249b6a6ef1c820a276f5532c71",
+      "reason": "Lets a file arrive only while the same list is shown and the cursor is still on the match."
+    },
+    "internal/feature/search/select.go:AsksToSelect": {
+      "kind": "execution",
+      "digest": "58cc0c31ad3f61e28afcc2186f9c3d56f71a5026647c86a6939e8225107bfb9d",
+      "reason": "Tells which fields a mode needs; the table is the application's old one."
+    },
+    "internal/feature/search/select.go:Page.asked": {
+      "kind": "execution",
+      "digest": "74503071bcd1ecdcf17a7880979ca1e427973e05b0efb212a3faeccb6ec042c8",
+      "reason": "Refuses a request made of another list or selection."
+    },
+    "internal/feature/search/select.go:State.Named": {
+      "kind": "execution",
+      "digest": "4132131394c70313ea72332d20a38649817a5f933479f3e2e593feefa312f8a6",
+      "reason": "Finds the match a command names, with the refusals the application had."
+    },
+    "internal/feature/search/select.go:State.chosenBy": {
+      "kind": "execution",
+      "digest": "50fd39f5f792ca10f5e53adf8439e68769c79fcbdf2a0ff413402be655457c6c",
+      "reason": "Works out the rows on a copy and refuses mixed or incomplete arguments as before."
+    },
+    "internal/feature/search/select.go:State.stepped": {
+      "kind": "execution",
+      "digest": "1d6121694fbb73667c9c39e8306cca138d1fed3e2aa161a9258b00904f51344d",
+      "reason": "Works out the rows on a copy and refuses mixed or incomplete arguments as before."
+    },
+    "internal/feature/search/select.go:Step": {
+      "kind": "execution",
+      "digest": "c707b0426ef3580cb45e25e3ef8ad9132043b1fe063e92f34a3d8d56ea91fd03",
+      "reason": "Prepares a command: an unavailable repository, a page that cannot select, an old list, then the arguments. A file that has to be read needs a window."
+    },
+    "internal/feature/search/select.go:arrangeColumns": {
+      "kind": "execution",
+      "digest": "46eafaad69bb7964c22c282aedd1cee14f645e65dab30908f7c91df39bce34dd",
+      "reason": "Refuses while a page or its search is being restored, then uses the arrangement that all tables share."
+    },
+    "internal/feature/search/select.go:mark": {
+      "kind": "execution",
+      "digest": "c565eae7bec4702daa4524ecd285c0c269baa4626c7956913e91beda29f3af16",
+      "reason": "Works out the rows on a copy and refuses mixed or incomplete arguments as before."
+    },
+    "internal/feature/search/select.go:numbered": {
+      "kind": "execution",
+      "digest": "03a850ac03cc949723de5b6047d4e8462f63f78800e7f56053ff7e1453e62e4a",
+      "reason": "Works out the rows on a copy and refuses mixed or incomplete arguments as before."
+    },
+    "internal/feature/search/select.go:prepareSelecting": {
+      "kind": "execution",
+      "digest": "39b8f3f7b8d60a5b82404529e39ebb6fbd869eeaa2284f77d847bcfef5cdf87f",
+      "reason": "Prepares a command: an unavailable repository, a page that cannot select, an old list, then the arguments. A file that has to be read needs a window."
+    },
+    "internal/feature/search/select.go:selectMatches": {
+      "kind": "execution",
+      "digest": "d882a7d9c613da5768d567d0a29253f2924afd2fb381104b32a0e83724267eb9",
+      "reason": "Prepares a command: an unavailable repository, a page that cannot select, an old list, then the arguments. A file that has to be read needs a window."
+    },
+    "internal/feature/search/state.go:*State.place": {
+      "kind": "execution",
+      "digest": "004231a2dfe19f0b9d0a2542b5374be802c2cd80fa764fe03b091ff40802571f",
+      "reason": "Returns a changed copy; the copy it came from keeps its selection because the set is replaced as a whole."
+    },
+    "internal/feature/search/state.go:New": {
+      "kind": "execution",
+      "digest": "4c6105fd6781e9e3812689137119b5eae98d0b5be060d4026ed3c064131dca37",
+      "reason": "Returns a changed copy or an empty state."
+    },
+    "internal/feature/search/state.go:State.Again": {
+      "kind": "execution",
+      "digest": "0b8011cb5473c0cb9ca0297dae5db2f9e5aa18f32988a8d99f309251e0a44f59",
+      "reason": "Describes the search that is shown and its place, to be read once more."
+    },
+    "internal/feature/search/state.go:State.Awaiting": {
+      "kind": "execution",
+      "digest": "bfc590ab6cc3a4470c5c1b2e88754e842c8757eadaf487a508db53e2fb41b273",
+      "reason": "Returns a changed copy that waits for a saved search or no longer does. The read number is given up with it."
+    },
+    "internal/feature/search/state.go:State.Delivery": {
+      "kind": "execution",
+      "digest": "adeda838169edf4dc3cd54562bd1db2a0cb125ea6653f34f69b55fbbad4629e9",
+      "reason": "Reads the state and changes nothing."
+    },
+    "internal/feature/search/state.go:State.Document": {
+      "kind": "execution",
+      "digest": "b9c12270b65b5d3abd5ea19acf1be53f9e5a3a55790e4564a5a7330cafc03fa9",
+      "reason": "Reads the state and changes nothing."
+    },
+    "internal/feature/search/state.go:State.Files": {
+      "kind": "execution",
+      "digest": "a820f47b0cdf74704c1b04714cd13b50a20475b33a5304beb27447c01724da8c",
+      "reason": "Reads the state and changes nothing."
+    },
+    "internal/feature/search/state.go:State.Marked": {
+      "kind": "execution",
+      "digest": "4fedb2b643e45321dc44c21a21a8fd2c88add09eb5b9a52a7cb3075839827af7",
+      "reason": "Reads the state and changes nothing."
+    },
+    "internal/feature/search/state.go:State.MarkedMatches": {
+      "kind": "execution",
+      "digest": "1aeefe645f43bc934db9ab270ebe448e5a1dde816736c989297574875058b82f",
+      "reason": "Reads the state and changes nothing."
+    },
+    "internal/feature/search/state.go:State.Matches": {
+      "kind": "execution",
+      "digest": "8b88df4955c4a101f7b80d0cf6351365f8b05b8fad299cc8586b90b95ec183b9",
+      "reason": "Reads the state and changes nothing."
+    },
+    "internal/feature/search/state.go:State.MovedTo": {
+      "kind": "execution",
+      "digest": "eb8e5bfe20647922a0dba95897e783e5646c7e2a6129c1992859e6a5330eee8a",
+      "reason": "Returns a changed copy that asks the list for a position. A coordinate that cannot be kept becomes the start."
+    },
+    "internal/feature/search/state.go:State.NotWaiting": {
+      "kind": "execution",
+      "digest": "d64de0baec01987ef1ad123bb058489abdbb0dc5742a2e2ea8ac60f166ab2203",
+      "reason": "Returns a changed copy that waits for a saved search or no longer does. The read number is given up with it."
+    },
+    "internal/feature/search/state.go:State.Owns": {
+      "kind": "execution",
+      "digest": "7c3de157476738b12ab312545f51b603e9de93c2848fa2c6aa51a4fc2f702baa",
+      "reason": "Reads the state and changes nothing."
+    },
+    "internal/feature/search/state.go:State.Position": {
+      "kind": "execution",
+      "digest": "8c32152414dc08a9096ddb11605e5fcd02a8547177624f0bf9066d8386b873f9",
+      "reason": "Reads the state and changes nothing."
+    },
+    "internal/feature/search/state.go:State.Query": {
+      "kind": "execution",
+      "digest": "1b819aad80090afaf1e207630eb129a344778d2c9790d7a8b62e54b3a0f2ab26",
+      "reason": "Reads the state and changes nothing."
+    },
+    "internal/feature/search/state.go:State.RevealedTo": {
+      "kind": "execution",
+      "digest": "7672869df127397192c67a4898b0efabc9badf58090778bb8d30ef6d315a08ff",
+      "reason": "Returns a changed copy that asks the list for a position. A coordinate that cannot be kept becomes the start."
+    },
+    "internal/feature/search/state.go:State.Row": {
+      "kind": "execution",
+      "digest": "086fefa602b8f34168888fa59389e4191468a5f29c057936e615ce089639e4f3",
+      "reason": "Reads the state and changes nothing."
+    },
+    "internal/feature/search/state.go:State.Selected": {
+      "kind": "execution",
+      "digest": "2a7c0770e66c3c804e2d84577d56cc521c11ba23f92da34e9adfaacf273f74bb",
+      "reason": "Reads the state and changes nothing."
+    },
+    "internal/feature/search/state.go:State.Shown": {
+      "kind": "execution",
+      "digest": "ecaebbf71c8f5d27ebb14d058fdcb8353e0a42081c373bb4bc96751b3ddbc96c",
+      "reason": "Reads the state and changes nothing."
+    },
+    "internal/feature/search/state.go:State.Subset": {
+      "kind": "execution",
+      "digest": "282a931693025ab5742a58e87d0e14ef354b6e2be002cb29602894731cfa8ae7",
+      "reason": "Reads the state and changes nothing."
+    },
+    "internal/feature/search/state.go:State.Title": {
+      "kind": "execution",
+      "digest": "cc14aac0970fdea24cbbf0be6c6bf2e4b535d6ee58c11381aeca8949d1f1daa7",
+      "reason": "Reads the state and changes nothing."
+    },
+    "internal/feature/search/state.go:State.Version": {
+      "kind": "execution",
+      "digest": "becbeb68fa0273e21e5ac67ccb64856d2638a1b964a92e0541f92850dd5f5b69",
+      "reason": "Reads the state and changes nothing."
+    },
+    "internal/feature/search/state.go:State.Waiting": {
+      "kind": "execution",
+      "digest": "de43dcd3dd93e37a427de5cb6b82305b8ff2da8e55f8edb618a27a47464e6173",
+      "reason": "Reads the state and changes nothing."
+    },
+    "internal/feature/search/state.go:State.WithDelivered": {
+      "kind": "execution",
+      "digest": "4c5841828262c7f49416d520af7c283ea4e08439c6defb33bda9d1c395b2cc28",
+      "reason": "Returns a changed copy or an empty state."
+    },
+    "internal/feature/search/state.go:State.WithPosition": {
+      "kind": "execution",
+      "digest": "ff7c1ab995f3b24205361d062ee851d8cd1fac0ad458dfa7bd427b9d9fc3d404",
+      "reason": "Returns a changed copy or an empty state."
+    },
+    "internal/feature/search/state.go:State.WithRead": {
+      "kind": "execution",
+      "digest": "303e6e8d868d5f38eaeebbebf6df8a41270347efee542f4450ec597a49e00feb",
+      "reason": "Returns a changed copy that follows one read. What is shown and a saved search stay."
+    },
+    "internal/feature/search/state.go:State.WithResults": {
+      "kind": "execution",
+      "digest": "5037a9402a15953ed6e8e0f06188d617b8a9c3a9e93013bc5cbb9db5b9135912",
+      "reason": "Shows new results: finds the cursor, the selection and the first line in view again by path and line, and keeps the old file until another has been read."
+    },
+    "internal/feature/search/state.go:State.WithSelection": {
+      "kind": "execution",
+      "digest": "6d583ec36edf82d7725adb168ef1530595d9302653286856a52c8a59ebc33c18",
+      "reason": "Returns a changed copy; the copy it came from keeps its selection because the set is replaced as a whole."
+    },
+    "internal/feature/search/state.go:State.Within": {
+      "kind": "execution",
+      "digest": "86d09ecf460f01b80ff237fa1ff93747a66594a3923b350793e7b164be765a66",
+      "reason": "Returns a changed copy or an empty state."
+    },
+    "internal/feature/search/state.go:State.at": {
+      "kind": "execution",
+      "digest": "fb142420ae5f8326f147737376a946983e449a39825275aa24f995b3d33adcd2",
+      "reason": "Reads the state and changes nothing."
+    },
+    "internal/feature/search/view.go:Arranged": {
+      "kind": "execution",
+      "digest": "7fed6bb4b83042b0f5dd16b7a2dcb3f4a57e6a649c0be6e691e03d5767690c6a",
+      "reason": "Builds a command for something the component reports; the application runs it on the page that was drawn."
+    },
+    "internal/feature/search/view.go:Divided": {
+      "kind": "execution",
+      "digest": "bdbc2be3957f7d7e980bfb3e34a42ec0eb4d91059e129f730d02e6f11a97f79a",
+      "reason": "Builds a command for something the component reports; the application runs it on the page that was drawn."
+    },
+    "internal/feature/search/view.go:Order": {
+      "kind": "execution",
+      "digest": "8783ee7c131917292e2198e099c803519f100611dcd0d524abb0802d57bc63b3",
+      "reason": "Builds a command for something the component reports; the application runs it on the page that was drawn."
+    },
+    "internal/feature/search/view.go:RowMenu": {
+      "kind": "execution",
+      "digest": "247ef2000e26a238cdaf7befdaf26f097c6081d6cd57daf760246f778af45ac8",
+      "reason": "Describes the page. The keys of its controls name commands that the application looks up; a disabled menu item has none."
+    },
+    "internal/feature/search/view.go:Selected": {
+      "kind": "execution",
+      "digest": "bc5e26b45a07e014b7c7ddc8ff213471e34e870a72ea4b5dfe715ea0b6dedfb3",
+      "reason": "Builds a command for something the component reports; the application runs it on the page that was drawn."
+    },
+    "internal/feature/search/view.go:State.FormValues": {
+      "kind": "execution",
+      "digest": "50b486643e82cf4fc69b7492d2b848fa566805fbf090b066bafd29cd013ae8a3",
+      "reason": "Reads the match under the cursor for the forms of the commands."
+    },
+    "internal/feature/search/view.go:State.describeControls": {
+      "kind": "execution",
+      "digest": "6027e5107174f6514e994a2ebc92664f3c5b1b2b90c33e9f8dee0539eab5d78c",
+      "reason": "Describes the page. The keys of its controls name commands that the application looks up; a disabled menu item has none."
+    },
+    "internal/feature/search/view.go:State.describeFile": {
+      "kind": "execution",
+      "digest": "23f40c822d9a478efa7c37ca2d41ae9d1a46f990b2344dd34859a9956e1f60eb",
+      "reason": "Describes the page. The keys of its controls name commands that the application looks up; a disabled menu item has none."
+    },
+    "internal/feature/search/view.go:State.describeSearch": {
+      "kind": "execution",
+      "digest": "1ab612ad257b34a48e1833d8b017005305a41a6487f7bc3c6283b958917ace20",
+      "reason": "Describes the page. The keys of its controls name commands that the application looks up; a disabled menu item has none."
+    },
+    "internal/feature/search/view.go:State.describeSelection": {
+      "kind": "execution",
+      "digest": "4ad1380e3782e359dea4cf83ca5d799f7fc6e3fc5c49c0a525af8bc3933dfaa9",
+      "reason": "Describes the page. The keys of its controls name commands that the application looks up; a disabled menu item has none."
+    },
+    "internal/feature/search/view.go:View": {
+      "kind": "execution",
+      "digest": "f00f40cbf3c4566c22b23fcb0f9d46cbdb485e5414b0e18002bc789ba0d66b01",
+      "reason": "Describes the page. The keys of its controls name commands that the application looks up; a disabled menu item has none."
+    },
+    "internal/feature/search/view.go:actions.control": {
+      "kind": "execution",
+      "digest": "6ed279d8adbbd4cdae6a111c5f778922803402bd6857a5798be20f0a1d8235a1",
+      "reason": "Describes the page. The keys of its controls name commands that the application looks up; a disabled menu item has none."
+    },
+    "internal/feature/search/view.go:describeRecords": {
+      "kind": "execution",
+      "digest": "ae47af1434b32551d4c3976242613f6a541e7ee395ea2209a1b8f88b1175b3a9",
+      "reason": "Describes the page. The keys of its controls name commands that the application looks up; a disabled menu item has none."
+    },
+    "internal/searchview/snapshot.go:Document.WithValues": {
+      "kind": "execution",
+      "digest": "f4b73cab2bdf1524fd1f707a03747fcfaa0f23ba6a93797ce22ffb725ed9fd07",
+      "reason": "Returns the same rows under other values; neither can be changed through it."
     }
   },
   "commands": {
@@ -24350,8 +24850,8 @@
     },
     "search.navigate": {
       "route": "dedicated",
-      "reason": "Dedicated intent/publication dispatch; see existing feature-state contracts. Does not imply universal Undo or composability. G2b1逐项核对：search.navigate显式关联read-lifecycle，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：search.navigate准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 G2c1逐项核对：selectionChanged续链不再自行创建userOperation根；正式处理/参数/状态保存保持，外层记录桥G2c2和UI结构H仍待完成。 H19：有限相对按钮绑定原SelectionToken，旧press不能借新选择；正式选择与reveal/上下文续链共用。 H23：F3保持相对当前cursor语义但冻结原resultset身份，结果集替换拒绝旧key；query/projection不执行；上下文任务仍原执行。 H27：历史结果与history.select共用正式选择和实际selection事实；补窗后沿原执行/父task继续，详情失败保实际选择前缀。 G2b2b逐项核对：search.navigate直接绑定read-lifecycle正式路线；可用result-selection、主要状态history、实际结果selection，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "read-lifecycle",
+      "reason": "Dedicated intent/publication dispatch; see existing feature-state contracts. Does not imply universal Undo or composability. G2b1逐项核对：search.navigate显式关联read-lifecycle，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：search.navigate准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 G2c1逐项核对：selectionChanged续链不再自行创建userOperation根；正式处理/参数/状态保存保持，外层记录桥G2c2和UI结构H仍待完成。 H19：有限相对按钮绑定原SelectionToken，旧press不能借新选择；正式选择与reveal/上下文续链共用。 H23：F3保持相对当前cursor语义但冻结原resultset身份，结果集替换拒绝旧key；query/projection不执行；上下文任务仍原执行。 H27：历史结果与history.select共用正式选择和实际selection事实；补窗后沿原执行/父task继续，详情失败保实际选择前缀。 G2b2b逐项核对：search.navigate直接绑定read-lifecycle正式路线；可用result-selection、主要状态history、实际结果selection，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 A page of results prepares the command in internal/feature/search; a page of commits still goes through the reading route. One route decides between them by the kind of the page. The declaration is the same.",
+      "handler": "search-step",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "result-selection",
@@ -24390,8 +24890,8 @@
     },
     "search.select": {
       "route": "dedicated",
-      "reason": "Dedicated intent/publication dispatch; see existing feature-state contracts. Does not imply universal Undo or composability. G2b1逐项核对：search.select显式关联read-lifecycle，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：search.select准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H19：原生候选只在searchui，正式handler仍唯一业务选择入口；context target/Blob结果沿原执行，准备失败也结算真实task失败。 G2b2b逐项核对：search.select直接绑定read-lifecycle正式路线；可用result-selection、主要状态history、实际结果selection，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "read-lifecycle",
+      "reason": "Dedicated intent/publication dispatch; see existing feature-state contracts. Does not imply universal Undo or composability. G2b1逐项核对：search.select显式关联read-lifecycle，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：search.select准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H19：原生候选只在searchui，正式handler仍唯一业务选择入口；context target/Blob结果沿原执行，准备失败也结算真实task失败。 G2b2b逐项核对：search.select直接绑定read-lifecycle正式路线；可用result-selection、主要状态history、实际结果selection，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The command is declared and prepared in internal/feature/search and registered by its package. Its admission, availability, state, result, parameters and place in the list are the same.",
+      "handler": "feature:search.select",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "result-selection",
@@ -24850,10 +25350,10 @@
     },
     "search.columns": {
       "route": "dedicated",
-      "handler": "read-lifecycle",
+      "handler": "feature:search.columns",
       "admission": "explicit-or-foreground",
       "undo": "none",
-      "reason": "沿原页面和正式列命令完成拖动释放、版本校验及应用回执。同类型跨仓库共享布局，保存到工作区顶层；失败保留已应用前缀及旧快照，同值可重试。恢复只安装数据。",
+      "reason": "沿原页面和正式列命令完成拖动释放、版本校验及应用回执。同类型跨仓库共享布局，保存到工作区顶层；失败保留已应用前缀及旧快照，同值可重试。恢复只安装数据。 The command is declared and prepared in internal/feature/search and registered by its package. Its admission, availability, state, result, parameters and place in the list are the same.",
       "availability": "base",
       "state": "tab-layout",
       "result": "reading"

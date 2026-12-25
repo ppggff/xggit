@@ -216,19 +216,32 @@ func (v *change) Apply(h Host, e *cmdexec.Execution) error {
 	})
 }
 `
-	scan := func(source string) string {
+	scanAs := func(file, source string) string {
 		root := t.TempDir()
 		writeSource(t, root, "app.go", "package app\n")
-		writeFile(t, filepath.Join(root, "internal/feature/favorites/change.go"), source)
+		writeFile(t, filepath.Join(root, file), source)
 		r, err := Scan(root)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return strings.Join(r.Violations, "\n")
 	}
+	scan := func(source string) string { return scanAs("internal/feature/favorites/change.go", source) }
 	const issue = "saved change installed outside its publication"
 	if got := scan(good); strings.Contains(got, issue) {
 		t.Fatal(got)
+	}
+	const place = "package search\ntype State struct{}\nfunc (s State) Save() int { return 1 }\nfunc (s State) move() int { return s.Save() }\n"
+	if got := scanAs("internal/feature/search/state.go", place); strings.Contains(got, issue) {
+		t.Fatal(got)
+	}
+	for _, source := range []string{strings.Replace(place, "s.Save()", "h.Save()", 1), strings.Replace(place, "(s State) move", "(s Host) move", 1)} {
+		if got := scanAs("internal/feature/search/state.go", source); !strings.Contains(got, issue) {
+			t.Error("saving elsewhere was accepted", source)
+		}
+	}
+	if got := scanAs("internal/feature/search/manage.go", place); !strings.Contains(got, issue) {
+		t.Error("saving a place among the records was accepted")
 	}
 	for name, change := range map[string][2]string{
 		"before":  {"	return e.Kernel", "	install()\n	return e.Kernel"},

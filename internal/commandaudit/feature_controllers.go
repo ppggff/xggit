@@ -307,6 +307,36 @@ var controllerRules = map[string]controllerRule{
 		},
 		host: true,
 	},
+	// The same holds for a page of results, and for the file around a match.
+	searchFeature + ".State": {
+		free: []string{"Subset", "Owns", "Waiting", "Again", "Shown", "Query", "Matches", "Files", "Row", "Selected", "Marked", "MarkedMatches", "Position", "Version", "Delivery", "Document", "Title", "Unread", "Asks", "File", "Ready", "Displayed", "Save", "Applied", "Named", "Navigation", "Summary", "FormValues"},
+		steps: map[string][]string{
+			"Within":        {"app/restore.go:applyPageInputs", "app/search_pages.go:*page.fillResults"},
+			"Awaiting":      {"app/search_read_result.go:*App.readRestoredSearch"},
+			"NotWaiting":    {"app/page_slots.go:*page.awaitRestore"},
+			"WithRead":      {"app/search_read_result.go:*App.beginSearchRead"},
+			"WithResults":   {"app/search_pages.go:*page.showResults"},
+			"Asking":        {"app/search_context_result.go:*App.readNearby"},
+			"WithNearby":    {"app/search_context_result.go:*App.publishNearby"},
+			"WithPosition":  {"app/search_pages.go:*page.shownSearch"},
+			"WithScroll":    {"app/search_pages.go:*page.shownSearch"},
+			"MovedTo":       {"app/page_list_reading.go:searchTop"},
+			"ScrolledTo":    {"app/workspace_state.go:restorePageReading"},
+			"WithDelivered": {"app/search_host.go:*App.consumeSearchReport"},
+			"WithSelection": {},
+			"RevealedTo":    {},
+		},
+		host: true,
+	},
+	searchFeature + ".Panel": {
+		free: []string{"Open", "Filter", "Changes", "Input", "Save"},
+		steps: map[string][]string{
+			"Showing":  {"app/reading_presentation.go:*App.readingPresentationPlan"},
+			"Filtered": {"app/reading_presentation.go:*App.searchInputPlan"},
+			"Closed":   {"app/panel_coordination.go:*App.closeReplayedSearchRecords"},
+			"Restored": {"app/workspace_state.go:applyInputs"},
+		},
+	},
 	operationsFeature + ".Engine": {
 		free: []string{"Summary", "Choices", "Token", "Listed", "Retained", "Names", "Save"},
 		steps: map[string][]string{

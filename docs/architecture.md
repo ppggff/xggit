@@ -68,13 +68,13 @@ flowchart TD
 
 `app` 正在按功能拆成 `internal/feature/` 下的独立包。[files.txt](../internal/structure/files.txt) 列出每个文件归哪个功能、是否还要搬走，[fields.txt](../internal/structure/fields.txt) 列出 `App`、`page`、`session` 每个字段的归属、类别和对应的存档字段。
 
-页面里的历史、搜索、快速跳转、侧栏、正文和详情六部分还没有搬走，但待搬的文件之间已经不引用对方的函数、类型和变量，由结构检查守住：
+页面里的历史、快速跳转、侧栏、正文和详情还没有搬走，但待搬的文件之间已经不引用对方的函数、类型和变量，由结构检查守住：
 
 - 几部分都要用的页面读数（当前显示哪份详情、比较的名称、页面的编号等）归页面自己，在 `page_display.go`、`page_values.go`、`page_owner.go`，换上文件标识、停止预览资源和释放分支窗口这几个共用的改动也在那里。检查只看待搬的文件，经过页面或协调代码的间接调用要在审查时判断。
 - 从一部分触发另一部分的动作是 `app` 的协调代码，单独成文件，例如 `history_requests.go`（重新读历史，读完后接着做什么）、`detail_requests.go`（为别的部分读详情）、`sidebar_location.go`（从侧栏定位到历史里的提交）、`search_records.go`（重放搜索记录）、`page_visits.go`（访问记录）。
 - 它们仍在读写 `page` 上属于别的部分的字段，数量记在 `fields.txt`，随各部分搬走而减少。
 
-已搬出的功能状态写成不可变的值：字段不导出，修改用 `With…` 方法返回新值，map 在出入时复制；作者邮箱表每帧都要交给绘制代码，所以不复制，只整张替换、只读共享。`app` 在命令提交时把新值装进页面；窗口自己的提示，例如关于窗口的失败原因，由处理界面动作的代码在命令返回后写入。目前有 `feature/sidebar`（侧栏的过滤、范围、排序、展开与选中，以及 `sidebar.configure`）、`feature/favorites`（收藏的增减和排列）、`feature/search`（目前只有搜索记录）、`feature/about`（关于窗口的状态、显示模型和链接命令，窗口的挂载还在 `app`）、`feature/tag`（标签页）、`feature/external`（察觉仓库在应用之外的改动）、`feature/avatars`（作者查询和配色）、`feature/updates`（检查、安装、取消、恢复工具和健康确认）、`feature/restart`（重启应用）、`feature/logs`（诊断控制台）、`feature/connections`（本地 Git、SSH 服务器和共享配置）和 `feature/catalog`（仓库管理窗口和目录改动的规则），其余见下文各节。
+已搬出的功能状态写成不可变的值：字段不导出，修改用 `With…` 方法返回新值，map 在出入时复制；作者邮箱表每帧都要交给绘制代码，所以不复制，只整张替换、只读共享。`app` 在命令提交时把新值装进页面；窗口自己的提示，例如关于窗口的失败原因，由处理界面动作的代码在命令返回后写入。目前有 `feature/sidebar`（侧栏的过滤、范围、排序、展开与选中，以及 `sidebar.configure`）、`feature/favorites`（收藏的增减和排列）、`feature/search`（代码搜索的结果页和搜索记录）、`feature/about`（关于窗口的状态、显示模型和链接命令，窗口的挂载还在 `app`）、`feature/tag`（标签页）、`feature/external`（察觉仓库在应用之外的改动）、`feature/avatars`（作者查询和配色）、`feature/updates`（检查、安装、取消、恢复工具和健康确认）、`feature/restart`（重启应用）、`feature/logs`（诊断控制台）、`feature/connections`（本地 Git、SSH 服务器和共享配置）和 `feature/catalog`（仓库管理窗口和目录改动的规则），其余见下文各节。
 
 `external` 和 `avatars` 没有命令，只有不可变的状态和它的规则。`external.Repository` 记着上次看到的内容、下次何时检查和失败次数，检查结果经 `Observed` 变成新的状态和一个 `Change`，说明引用或工作区有没有变；`app` 据此给页面做标记，并在合适的时候刷新。窗口是否在前台是另一个值 `external.Window`，每次来去都换一代，旧一代的结果不再安装。`avatars.Authors` 是页面已知的作者，查询由它的 `Next` 决定，图片的下载和缓存仍归 `avatar`。原生的焦点事件、定时器和任务槽留在 `app` 的 `external_host.go`、`external_pages.go` 和 `avatars_host.go`。
 
@@ -215,6 +215,19 @@ flowchart TD
 
 「列表里有没有可操作的行」由多个功能各自回答，所以它们可以用同一个可用条件 `feature.AvailableResult`，每个功能只管自己的命令。`app` 里剩下 `blame_pages.go`（接口实现、存档和查询）、`blame_host.go`（挂载和报告）和 `blame_read_result.go`。
 
+`feature/search` 除了搜索记录，还有代码搜索的结果页：匹配的行、选中的行，以及光标所在那一行前后的文件内容。它有两条自己的命令 `search.select` 和 `search.columns`。发起搜索、打开结果和「所选结果在新标签页打开」是打开页面，仍在 `app` 的页面创建里。
+
+- **状态是不可变的值。** `page.search` 保存已显示的结果、光标与选中的行、滚动位置，以及还没有重新执行的存档搜索。`page.searchPanel` 是搜索记录弹层，历史页也用它。
+- **结果。** `Read` 在后台搜索，同时整理好显示用的行。`WithResults` 换上新结果，按路径和行号找回原来的光标、选中的行和首个可见行，找不到时按行序号。
+- **一次读取能不能换上结果。** 这里没有用 `readwait`，只记下最近一次读取的编号，因为界面不区分等待的阶段。失败或取消时保留原来的结果，存档的搜索也留着，供重试和再次保存。
+- **光标所在的文件。** `Unread` 说明还缺哪个文件。同一版本、同一文件里换行时直接用手上的内容，工作区的文件总是重读。读到之前继续显示上一份。
+- **`search.navigate` 有两种页面。** 结果页由功能准备，历史页移动的是提交，仍走原来的阅读路线。`app` 的 `prepareSearchStep` 按页面类型选一条。
+- **画面。** 与 Blame 相同：`View` 给出快照和每个控件对应的命令，`Order`、`Selected`、`Arranged` 和 `Divided` 把组件报告的操作变成命令。
+
+`app` 里剩下 `search_pages.go`（接口实现、存档和选集页）、`search_host.go`（挂载和报告）、`search_read_result.go` 和 `search_context_result.go`（两种读取的任务和回执），以及 `result_navigation.go`（打开匹配的文件和 `ui.state`）。Blame 和搜索共用的那部分接口在 `page_host.go`。
+
+`page.blame`、`page.search` 和 `page.searchPanel` 只能在命令审查列出的函数里、用列出的方法改动。
+
 `feature/versions` 是「选择版本文件」窗口：输入一个版本，列出其中的文件，筛选后打开某个文件的历史或 Blame。
 
 - **窗口只有一个，属于打开它的仓库。** `State` 记着仓库的编号和来源。仓库不在前台、来源换了或已经关闭，命令就不能执行；让它离开的那条命令在自己的回执里关闭窗口（`Engine.Follow`）。
@@ -301,14 +314,14 @@ tag、Blame、代码搜索、搜索上下文和单独读文件这五种读取共
 
 | 槽位 | 任务 | 等待中的目标 | 已显示 |
 | --- | --- | --- | --- |
-| `page.primary` | `primaryJob` | 待恢复的存档，以及仓库身份是否已核对。存档重建的是历史列表或代码搜索结果。普通读取没有存档，条件记在 `requestedQuery` 或搜索输入 | 列表或匹配结果，以及 `primaryReady` |
+| `page.primary` | `primaryJob` | 待恢复的存档，以及仓库身份是否已核对。存档重建的是历史列表。普通读取没有存档，条件记在 `requestedQuery` | 列表，以及 `primaryReady` |
 | `page.detail` | `detailJob`，单独读文件和切换版本侧用 `fileJob` | 是否已选中新提交、请求的模式和版本侧、要打开的文件，以及在其中要回到的位置 | `detail.shown` 快照、详情字段与正文 |
 
 详情依赖首层内容。首层换了选中目标时，用 `retargetDetail` 等方法放入新的详情目标，旧的详情读取随即不能再发布。目标没变时，正在进行的详情读取继续有效。读取由任务代次认领，任务启动后才登记，成功、失败、取消或结果被拒都会结束它。有存档目标时失败会保留目标，供保存和刷新重试，不自动重读。
 
 三条规则例外：
 
-- 搜索页在存档结果重建期间仍可用，新的搜索成功后取代存档，失败则保留存档。所以 `restoreUnfinished` 对搜索页不计这一阶段。
+- 代码搜索页核对完仓库身份后就离开这个槽位，等待重新执行的存档搜索记在 `page.search` 里，用 `searchWaiting` 查询。这期间页面仍可用，新的搜索成功后取代存档，失败则保留存档。
 - 版本侧由 `fileJob` 读取，不占用 `detailJob` 的代次，靠目标中的指针判断结果是否仍属于当前请求。换了详情目标，请求随之撤下。
 - 文件已读到但只显示提示时（例如过大未加载），要回到的位置留在槽位里供加载后使用。`placePending` 此时为假，页面不算在等待。
 

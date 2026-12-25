@@ -241,7 +241,7 @@ func featureBindings(r *Report, rel string, file *ast.File) []string {
 				if !ok || len(call.Args) != 0 {
 					return true
 				}
-				if sel, ok := call.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "Feature" {
+				if sel, ok := call.Fun.(*ast.SelectorExpr); ok && slices.Contains([]string{"Feature", "Pages"}, sel.Sel.Name) {
 					known[id] = true
 					bound = append(bound, "feature:"+nodePublicationText(sel.X))
 				}

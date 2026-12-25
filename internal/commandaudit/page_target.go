@@ -194,7 +194,6 @@ var deliveryPorts = map[string][]string{
 	"App.badgeNavigationItems":        {"App.navigationReferenceMenu"},
 	"App.sidebarReferenceReadCurrent": {"sidebarReferenceTarget"},
 	"App.markdownProjection":          {"App.textLifetime"},
-	"prepareResultSelection":          {"resultPageDisabled"},
 }
 
 func deliveryBoundary(owner, target string) bool {
