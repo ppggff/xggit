@@ -21,6 +21,7 @@ func TestValueRulesKeepToValues(t *testing.T) {
 		{"internal/refname/extra.go", "package refname\nimport \"xggit/internal/gitread\"\nfunc Open() { gitread.NewBindingFactory() }\n", "shared package reaches past its values: internal/refname/extra.go:NewBindingFactory"},
 		{"internal/searchterm/extra.go", "package searchterm\nvar last string\n", "shared package declares a mutable global: internal/searchterm/extra.go"},
 		{"internal/filecontent/extra.go", "package filecontent\nfunc Later(f func()) { go f() }\n", "shared package starts work of its own: internal/filecontent/extra.go"},
+		{"internal/filecontent/extra.go", "package filecontent\nimport \"context\"\nfunc Later(ctx context.Context, f func()) { context.AfterFunc(ctx, f) }\n", "shared package reaches past its values: internal/filecontent/extra.go:AfterFunc"},
 		{"internal/filecontent/extra.go", "package filecontent\nimport \"os\"\nfunc Read() { os.ReadFile(\"x\") }\n", "value rules import authority: internal/filecontent/extra.go:os"},
 		{"internal/searchterm/extra.go", "package searchterm\nimport \"strings\"\nfunc Low(s string) string { return strings.ToLower(s) }\n", ""},
 		// Reading pictures is the other half of the package.

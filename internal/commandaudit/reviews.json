@@ -22325,6 +22325,31 @@
       "kind": "execution",
       "digest": "4629fc6c2fe951eaedd87f181afd532e16a5f47cd82e9f97f62ac21fa098d6fb",
       "reason": "Moved to its own file and otherwise the same: each kind of prepared target answers for its own background reads, and an unknown one falls back to the history selection."
+    },
+    "internal/app/session_references.go:*session.head": {
+      "kind": "execution",
+      "digest": "7ca37745139c2d711e57af712f49894fa2dfbf3052a957432a9ab51e1782cc60",
+      "reason": "It returns the path, the branch and the commit of the repository the session has open. It only reads."
+    },
+    "internal/app/session_references.go:*session.referenceLookup": {
+      "kind": "execution",
+      "digest": "54c7284ba85f450b68153609c34d9cf9a432cd31381e9804d53ff8769e47fc1e",
+      "reason": "It keeps one index of names, tracking and remote groups for a reading of references and worktrees, and builds it again when either differs by value. It writes only this cache; the references and worktrees of the session stay as they are. The file had left the checked list when the function moved here from navigation_menus.go; the review from there applies."
+    },
+    "internal/app/session_references.go:*session.referencesToken": {
+      "kind": "execution",
+      "digest": "7ad628ecaea461c607f6522fa150f24be5a431aecf644b50a0afe5b5e2d57e9d",
+      "reason": "The identity of the same reading. It publishes nothing and starts no read. It was navigationReferencesToken in navigation_menus.go."
+    },
+    "internal/app/session_references.go:badgeDescription": {
+      "kind": "execution",
+      "digest": "f0d4ac0e4a18cf5d156b06498adf9ee1dcc1041ce31135bcdbfa0d65408e7dac",
+      "reason": "It puts the text of a reference label together from the label. It only reads."
+    },
+    "internal/viewstate/coordinate.go:ValidCoordinate": {
+      "kind": "execution",
+      "digest": "b1ff07077fe9856475a855fe5d933ad543b6e3bf0b7f7a6ad76cbc3ab9c638b6",
+      "reason": "It accepts only finite coordinates that are not negative, so that NaN and infinity from a component are refused. It was validHistoryCoordinate in history_host.go."
     }
   },
   "commands": {

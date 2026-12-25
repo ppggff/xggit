@@ -215,7 +215,7 @@ func auditReadingFunc(name string, fn *ast.FuncDecl) []string {
 					bad = append(bad, "edits or serializes terms before command admission")
 				}
 			case "cli_ui_show.go:readCLIShow", "navigator_recent_typed.go:reopenComparison", "result_navigation.go:openMatchedFile":
-				if call == "reader.Read" {
+				if method == "SelectMerge" || method == "Read" && call != "sourceread.Read" && call != "d.binding.Read" {
 					bad = append(bad, "reads a file outside the reading model")
 				}
 				switch method {
@@ -318,6 +318,9 @@ func TestReadingArchitectureRejectsBypasses(t *testing.T) {
 		{"another.go", `func other(){p.ReadingTarget=next}`},
 		{"cli_ui_show.go", `func readCLIShow(){v.prepare();repo.ChangedPaths(ctx,c)}`},
 		{"cli_ui_show.go", `func readCLIShow(){d.binding.Read();v.prepare();p.RequiresDiffLine();diffReadingRow();v.ValidateReading();reader.Read(ctx,repo,request)}`},
+		{"cli_ui_show.go", `func readCLIShow(){d.binding.Read();v.prepare();p.RequiresDiffLine();diffReadingRow();v.ValidateReading();other.Read(ctx,repo,request)}`},
+		{"navigator_recent_typed.go", `func reopenComparison(){load.prepare();a.fileReader().Read(ctx,repo,request)}`},
+		{"navigator_recent_typed.go", `func reopenComparison(){load.prepare();reader.SelectMerge(ctx)}`},
 		{"reading_reuse.go", `func whenReadingReady(){ready()}`},
 		{"navigation.go", `func sameVisit(){ _ = a.Comparison == b.Comparison }`},
 		{"navigation_receipts.go", `func consumeNavigationReceipt(){ switch fact.Kind { case "reading.failed": a.updateNavigationReading(n,s,p) } }`},

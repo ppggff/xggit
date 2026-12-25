@@ -70,7 +70,7 @@ flowchart TD
 
 页面里的历史、搜索、快速跳转、侧栏、正文和详情六部分还没有搬走，但待搬的文件之间已经不引用对方的函数、类型和变量，由结构检查守住：
 
-- 几部分都要用的页面读数（当前显示哪份详情、比较的名称、页面的编号等）归页面自己，在 `page_display.go`、`page_values.go`、`page_owner.go`。
+- 几部分都要用的页面读数（当前显示哪份详情、比较的名称、页面的编号等）归页面自己，在 `page_display.go`、`page_values.go`、`page_owner.go`，换上文件标识、停止预览资源和释放分支窗口这几个共用的改动也在那里。检查只看待搬的文件，经过页面或协调代码的间接调用要在审查时判断。
 - 从一部分触发另一部分的动作是 `app` 的协调代码，单独成文件，例如 `history_requests.go`（重新读历史，读完后接着做什么）、`detail_requests.go`（为别的部分读详情）、`sidebar_location.go`（从侧栏定位到历史里的提交）、`search_records.go`（重放搜索记录）、`page_visits.go`（访问记录）。
 - 它们仍在读写 `page` 上属于别的部分的字段，数量记在 `fields.txt`，随各部分搬走而减少。
 

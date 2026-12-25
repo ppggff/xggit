@@ -34,7 +34,7 @@ python3 scripts/test-release-profile.py
 
 搬走的字段改名后，JSON 里的键必须不变：原来不导出的字段导出时带 `json:"-"`，原来导出的字段改名时写明旧键。一个声明在新旧两处都存在时直接报错。
 
-拆分 `app` 期间由 `internal/structure` 的测试守住四件事：包的依赖方向，每个文件有归属且待搬文件数与记录相等，共享字段在归属功能之外的写入次数与记录相等，历史、搜索、快速跳转、侧栏、正文和详情待搬的文件不引用对方的声明。数字只能变小。减少后更新记录。搬走一个文件，还要删掉 `files.txt` 里它那一行，并把 `structure_test.go` 的 `unsplit` 改小：
+拆分 `app` 期间由 `internal/structure` 的测试守住四件事：包的依赖方向，每个文件有归属且待搬文件数与记录相等，共享字段在归属功能之外的写入次数与记录相等，历史、搜索、快速跳转、侧栏、正文和详情待搬的文件不引用对方的声明。数字只能变小，减少后更新记录。例外是代码换了归属的那一步：原来算功能自己写的，可能变成在功能之外写，这时要在开发记录里写明哪些变大。搬走一个文件，还要删掉 `files.txt` 里它那一行，并把 `structure_test.go` 的 `unsplit` 改小：
 
 ```sh
 XGGIT_STRUCTURE_LOWER=1 ./scripts/go.sh test ./internal/structure -run SharedField

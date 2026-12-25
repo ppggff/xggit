@@ -3,6 +3,7 @@ package filecontent
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"image"
 	"image/png"
 	"os"
@@ -181,6 +182,48 @@ func TestSelectMergeOpensTheFirstFileOfTheMerge(t *testing.T) {
 	cancel()
 	if got, pending = r.SelectMerge(canceled, repo, &gitread.MergeChanges{}, plain, file, t.Context()); got.Failure == nil || got.Content != nil || pending != nil {
 		t.Fatalf("%+v", got)
+	}
+}
+
+// Git cannot count the lines of the first file, but the others can be opened.
+func TestAMergeKeepsItsOtherFilesWhenTheFirstCannotBeRead(t *testing.T) {
+	dir := before(t, map[string]string{"moved": "one\ntwo\nthree\nfour\n"})
+	for i := range 1024 {
+		write(t, dir, fmt.Sprintf("f%04d", i), []byte("1\n"))
+	}
+	write(t, dir, "a", []byte("1\n"))
+	gitIn(t, dir, "add", ".")
+	gitIn(t, dir, "commit", "-qm", "Files")
+	for i := range 1024 {
+		write(t, dir, fmt.Sprintf("f%04d", i), []byte("2\n"))
+	}
+	write(t, dir, "a", []byte("unreadable\n"))
+	gitIn(t, dir, "mv", "moved", "renamed")
+	gitIn(t, dir, "add", ".")
+	gitIn(t, dir, "commit", "-qm", "All")
+	blob := revision(t, dir, "HEAD:a")
+	repo, r := open(t, dir), reader(t)
+	if err := os.Remove(filepath.Join(dir, ".git/objects", blob[:2], blob[2:])); err != nil {
+		t.Fatal(err)
+	}
+	var changes gitread.MergeChanges
+	comparison := gitread.Comparison{Old: revision(t, dir, "HEAD^1"), New: repo.Head}
+	got, _ := r.SelectMerge(t.Context(), repo, &changes, detailread.Selection{}, detailread.FileRequest{Comparison: comparison, Limit: gitread.MaxBlob, Strict: true}, t.Context())
+	if got.Failure != nil || got.ContentError == nil || got.Selection.File.Path != "a" || len(got.Selection.Files) != 1026 {
+		t.Fatalf("%d files of %q: %v %v", len(got.Selection.Files), got.Selection.File.Path, got.Failure, got.ContentError)
+	}
+}
+
+// A type change deletes one file and adds another, so there is no context that
+// could differ. Any other difference means the file changed between the reads.
+func TestATypeChangeMustReadTheSameTwice(t *testing.T) {
+	whole := "diff --git a/f b/f\ndeleted file mode 100644\nindex 1111111..0000000\n--- a/f\n+++ /dev/null\n@@ -1 +0,0 @@\n-old\n" +
+		"diff --git a/f b/f\nnew file mode 120000\nindex 0000000..2222222\n--- /dev/null\n+++ b/f\n@@ -0,0 +1 @@\n+new\n"
+	for second, want := range map[string]bool{whole: true, whole + "\\ No newline at end of file\n": false} {
+		p := payload{Payload: detailread.Payload{File: gitread.File{Path: "f", Status: "T"}, Patch: []byte(whole), HeaderPatch: []byte(second)}}
+		if _, _, err := p.parsedPatches(); (err == nil) != want {
+			t.Error(want, err)
+		}
 	}
 }
 

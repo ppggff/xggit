@@ -24,7 +24,8 @@ func (s Set[K]) All() iter.Seq[K] { return maps.Keys(s.keys) }
 
 func (s Set[K]) Sorted() []K { return slices.Sorted(s.All()) }
 
-// Is reports whether the set holds exactly these keys, each given once.
+// Is reports whether the set holds exactly these keys. Callers give each
+// key once.
 func (s Set[K]) Is(keys []K) bool {
 	return len(keys) == s.Len() && !slices.ContainsFunc(keys, func(k K) bool { return !s.Has(k) })
 }

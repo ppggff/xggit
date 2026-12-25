@@ -13,12 +13,13 @@ var sharedUses = map[string]map[string][]string{
 	// It may say what would run Git for a source, but not run it.
 	"sourceaccess": {"crypto/sha256": {"Sum256"}, "encoding/json": {"Marshal"}, "fmt": {"Errorf", "Sprintf"}, "xggit/internal/gitread": {"SSHConfig", "Executor"}, "xggit/internal/repocatalog": nil},
 	"rowset":       {"cmp": nil, "iter": nil, "maps": nil, "slices": nil},
+	"viewstate":    {"math": nil},
 	"tablecolumns": {"fmt": {"Errorf"}, "maps": nil, "slices": nil, "strconv": nil},
 	"refname":      {"cmp": nil, "path/filepath": {"Base"}, "slices": nil, "strings": nil, "xggit/internal/gitread": {"Ref", "Worktree"}},
 	"searchterm": {"fmt": {"Errorf", "Sprintf"}, "regexp": nil, "regexp/syntax": nil, "strconv": nil, "strings": nil, "unicode": nil,
 		"xggit/internal/gitread": {"DecodeTerms", "HistoryTerm", "ValidateTerms"}, "xggit/internal/workspacesnapshot": {"AppListFind"}},
 	// It reads one file for a page through the reader it is given, and keeps what it read.
-	"filecontent": {"bytes": nil, "container/list": nil, "context": nil, "errors": {"Is"}, "fmt": {"Errorf", "Sprintf"}, "path/filepath": {"Ext"}, "slices": nil, "strings": nil, "sync": {"Mutex"}, "time": {"Minute"}, "unicode/utf8": nil,
+	"filecontent": {"bytes": nil, "container/list": nil, "context": {"CancelFunc", "Canceled", "Context", "WithCancel", "WithTimeout", "WithValue", "WithoutCancel"}, "errors": {"Is"}, "fmt": {"Errorf", "Sprintf"}, "path/filepath": {"Ext"}, "slices": nil, "strings": nil, "sync": {"Mutex"}, "time": {"Minute"}, "unicode/utf8": nil,
 		"github.com/egoist/mygo/ui/editor": {"FilePatch", "NewBuffer", "PatchHunk"}, "github.com/egoist/mygo/ui/markdown/parser": nil,
 		"xggit/internal/detailread":    {"FileRequest", "FileSource", "Payload", "ReadFile", "Select", "Selection", "SelectionResult"},
 		"xggit/internal/diagnostic":    {"Default"},

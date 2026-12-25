@@ -142,6 +142,14 @@ func TestHeadBadgeNamesTheBranchThatPointsElsewhere(t *testing.T) {
 			t.Error(name, got)
 		}
 	}
+	// The list of worktrees may be older than the repository's own HEAD.
+	stale := NewIndex(branch, []gitread.Worktree{{Path: "/w", Head: "a"}})
+	got := stale.VisibleBadges(Head{"/w", "topic", "c"}, 2, func(oid string) bool { return oid == "a" || oid == "c" })
+	for _, oid := range []string{"a", "c"} {
+		if len(got[oid]) != 1 || got[oid][0].Kind != "worktree" || got[oid][0].OID != oid {
+			t.Error("HEAD has no badge at", oid, got)
+		}
+	}
 	if got := NewIndex(nil, nil).Badges(Head{Path: "/w"}, ""); got != nil {
 		t.Fatal("an unborn HEAD has a badge", got)
 	}
