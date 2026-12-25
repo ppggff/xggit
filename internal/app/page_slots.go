@@ -169,6 +169,10 @@ func (p *page) searchWaiting() bool {
 	return waiting
 }
 
+// listWaiting reports a saved list, of commits or of matches, that has yet to
+// be read again.
+func (p *page) listWaiting() bool { return p.listTarget() != nil || p.searchWaiting() }
+
 func (p *page) restoreLocation() string {
 	if v := p.primary.next; v.unverified {
 		return v.saved.Path

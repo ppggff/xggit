@@ -106,7 +106,7 @@ func readingJob(p *page) *cmdexec.Slot {
 }
 
 func readingPending(p *page) bool {
-	return pendingPageTarget(p) != nil || p.placePending() || readingJob(p) != nil || p.detail.next.selected || p.loadingSnapshot
+	return p.restorePending() || p.listWaiting() || p.placePending() || readingJob(p) != nil || p.detail.next.selected || p.loadingSnapshot
 }
 
 // A snapshot read can serve multiple consumers. Only the original command

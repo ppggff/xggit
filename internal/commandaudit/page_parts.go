@@ -13,6 +13,7 @@ import (
 // change it through SetState and SetColumns, which nothing here calls.
 var pageParts = map[string]map[string][]string{
 	".blame": {
+		"app.go:newPage":                           {"blame.New"},
 		"blame_pages.go:SetState":                  {"v"},
 		"blame_pages.go:showBlame":                 {"p.blame.WithContent"},
 		"blame_pages.go:awaitBlame":                {"p.blame.Awaiting"},
@@ -25,6 +26,7 @@ var pageParts = map[string]map[string][]string{
 		"restore.go:applyPageInputs":               {"p.blame.WithSelection"},
 	},
 	".search": {
+		"app.go:newPage":                             {"search.New"},
 		"search_pages.go:SetState":                   {"v"},
 		"search_pages.go:fillResults":                {"p.search.Within"},
 		"search_pages.go:showResults":                {"p.search.WithResults"},
@@ -46,6 +48,10 @@ var pageParts = map[string]map[string][]string{
 		"workspace_state.go:applyInputs":                   {"p.searchPanel.Restored"},
 	},
 }
+
+// nearbyReaders have an execution, or have just installed the search of a page
+// that is being restored.
+var nearbyReaders = []string{"search_context_result.go:searchContext", "search_read_result.go:publishSearchResult"}
 
 // Fields of other types that have the same names.
 var pagePartNames = []string{
@@ -72,6 +78,39 @@ func pagePartSource(r *Report, rel string, file *ast.File) {
 				if x.Sel.Name == "SetState" || x.Sel.Name == "SetColumns" {
 					issue("changes for a command of its feature only, not in " + where)
 				}
+			case *ast.UnaryExpr:
+				if x.Op == token.AND {
+					for field := range pageParts {
+						if text := selectorText(x.X); strings.HasSuffix(text, field) {
+							issue("escapes its owner " + where + " " + text)
+						}
+					}
+				}
+			case *ast.CompositeLit:
+				if selectorText(x.Type) != "page" {
+					break
+				}
+				for _, elt := range x.Elts {
+					part, ok := elt.(*ast.KeyValueExpr)
+					if !ok {
+						continue
+					}
+					if changes := pageParts["."+selectorText(part.Key)]; changes != nil && !slices.Contains(changes[where], madeBy(part.Value)) {
+						issue("changes outside its owner " + where)
+					}
+				}
+			case *ast.RangeStmt:
+				for _, lhs := range []ast.Expr{x.Key, x.Value} {
+					for field := range pageParts {
+						if lhs != nil && strings.HasSuffix(selectorText(lhs), field) {
+							issue("changes outside its owner " + where)
+						}
+					}
+				}
+			case *ast.CallExpr:
+				if strings.HasSuffix(selectorText(x.Fun), ".readNearby") && !slices.Contains(nearbyReaders, where) {
+					issue("is read outside a search in " + where)
+				}
 			case *ast.AssignStmt:
 				for i, lhs := range x.Lhs {
 					text := selectorText(lhs)
@@ -85,14 +124,8 @@ func pagePartSource(r *Report, rel string, file *ast.File) {
 						if !strings.HasSuffix(text, field) {
 							continue
 						}
-						if len(x.Lhs) == len(x.Rhs) && x.Tok == token.ASSIGN {
-							made := ast.Unparen(x.Rhs[i])
-							if call, ok := made.(*ast.CallExpr); ok {
-								made = call.Fun
-							}
-							if slices.Contains(changes[where], selectorText(made)) {
-								continue
-							}
+						if len(x.Lhs) == len(x.Rhs) && x.Tok == token.ASSIGN && slices.Contains(changes[where], madeBy(x.Rhs[i])) {
+							continue
 						}
 						issue("changes outside its owner " + where)
 					}
@@ -101,4 +134,13 @@ func pagePartSource(r *Report, rel string, file *ast.File) {
 			return true
 		})
 	}
+}
+
+// madeBy names the call that makes a value, or the value itself.
+func madeBy(x ast.Expr) string {
+	x = ast.Unparen(x)
+	if call, ok := x.(*ast.CallExpr); ok {
+		x = call.Fun
+	}
+	return selectorText(x)
 }

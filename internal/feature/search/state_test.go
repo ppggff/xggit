@@ -335,6 +335,13 @@ func TestSearchingAgainKeepsTheFileInPlace(t *testing.T) {
 	if again = again.Asking(next).WithNearby(next, slices.Repeat([]string{"hit nine"}, 9)); again.Save().SearchY != 0 {
 		t.Error("the position is used for a second file", again.Save())
 	}
+	// So does a position that is scrolled to while the search is running.
+	target := s.Again()
+	moved := s.WithScroll(s.file.name(), 7, 8).WithResults(target, found(hits...))
+	next, _ = moved.Unread("rev")
+	if saved := moved.Asking(next).WithNearby(next, fileA).Save(); saved.SearchX != 7 || saved.SearchY != 8 {
+		t.Error("the file goes back to where the search began", saved)
+	}
 	// Another match under the cursor does not take the position over.
 	other := s.WithResults(s.Again(), found(hits[2], hits[3]))
 	next, _ = other.Unread("rev")

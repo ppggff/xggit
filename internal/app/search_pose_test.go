@@ -231,3 +231,37 @@ func TestWhichCodeSearchesAreRecorded(t *testing.T) {
 	p.search = p.search.Within([]searchread.Target{{Path: chosen.Path, Line: chosen.Line}})
 	ran("history.search", code("e", false), "completed", "ready", 1, 0)
 }
+
+// A saved search that was not run again leaves a page without results. It is
+// not opened in place of a page that has them, and keeps what is still to be
+// read from the repository.
+func TestWaitingSearchPageIsNotTakenForAReadOne(t *testing.T) {
+	a, p, _ := resultSearchFixture(t)
+	s := a.current()
+	p.searchJob.Stop()
+	waiting := newPage(p.repo, p.title, p.kind)
+	waiting.search = waiting.search.Awaiting(search.Target{Query: p.search.Query()})
+	if readingPending(p) || !readingPending(waiting) {
+		t.Fatal("which page is still to be read", readingPending(p), readingPending(waiting))
+	}
+	other := newPage(p.repo, "other", p.kind)
+	s.pages.Append(other)
+	s.pages.Select(other)
+	if !preferReader(s, waiting, p) || preferReader(s, p, waiting) {
+		t.Error("the page without results is preferred")
+	}
+
+	s.pages.Append(waiting)
+	s.pages.Select(waiting)
+	waiting.externalDirty = true
+	a.maintainExternalReads()
+	if !waiting.externalDirty {
+		t.Error("the change of the repository is forgotten although nothing was read")
+	}
+	s.externalJob.Stop()
+	waiting.search = p.search
+	a.maintainExternalReads()
+	if waiting.externalDirty {
+		t.Error("the change of the repository is kept although this page has nothing to read again")
+	}
+}

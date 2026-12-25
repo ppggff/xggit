@@ -77,7 +77,7 @@ func pageSlotSource(r *Report, rel string, file *ast.File) {
 					}
 				}
 			case *ast.UnaryExpr:
-				if text := selectorText(x.X); x.Op == token.AND && (strings.HasSuffix(text, ".primary") || strings.HasSuffix(text, ".detail") || strings.HasSuffix(text, ".slotWait") || strings.HasSuffix(text, ".wait") || strings.HasSuffix(text, ".blame") || strings.HasSuffix(text, ".search")) {
+				if text := selectorText(x.X); x.Op == token.AND && (strings.HasSuffix(text, ".primary") || strings.HasSuffix(text, ".detail") || strings.HasSuffix(text, ".slotWait") || strings.HasSuffix(text, ".wait")) {
 					issue("escapes its owner " + where + " " + text)
 				}
 			case *ast.AssignStmt:

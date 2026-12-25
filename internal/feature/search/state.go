@@ -102,7 +102,7 @@ func (s State) Again() Target {
 
 // WithResults shows what a search has found.
 func (s State) WithResults(target Target, results Results) State {
-	last := s.displayed()
+	last, x, y := s.displayed(), s.file.x, s.file.y
 	s.next, s.read = nil, 0
 	s.results, s.shown = results, true
 	s.asked, s.file, s.previous, s.held = -1, excerpt{}, excerpt{}, false
@@ -117,8 +117,9 @@ func (s State) WithResults(target Target, results Results) State {
 		if hit, ok := s.Selected(); ok && place.MatchTarget != nil {
 			s.held = targetOf(hit) == *place.MatchTarget
 		}
-		s.file.x, s.file.y = place.SearchX, place.SearchY
+		s.file.x, s.file.y = x, y // may have been scrolled since the search began
 		if target.Saved {
+			s.file.x, s.file.y = place.SearchX, place.SearchY
 			position = place.Matches
 			if place.MatchesAnchor != nil {
 				if at := results.rowsOf([]searchread.Target{*place.MatchesAnchor}); len(at) > 0 {

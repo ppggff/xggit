@@ -427,7 +427,7 @@ func (a *App) taskRuns(identity string) bool {
 
 func cancelPageHistoryRead(p *page) {
 	p.primaryJob.Stop()
-	if p.restoring() || p.listTarget() != nil || p.searchWaiting() {
+	if p.restoring() || p.listWaiting() {
 		p.primaryJob.Err = "读取已取消，请刷新重试"
 	}
 }

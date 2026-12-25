@@ -11113,8 +11113,8 @@
     },
     "internal/app/reading_reuse.go:readingPending": {
       "kind": "execution",
-      "digest": "199d4c24927d83da86a6fbe0687a2d03a5a9277b254704f5693c8f5b409e0d94",
-      "reason": "查询页面快照、选中项和读取进度，不改变加载状态。 2026-12-23：已选中标记改从详情等待目标读取，条件不变。 2026-12-23：待恢复的文件位置改问 placePending，只显示提示的文件不再算在等待，可以被复用。"
+      "digest": "614cbf785ce5a7184f662097f2f8cb0c8b8b9a5219823d07e3d0c1b836d9f0d3",
+      "reason": "查询页面快照、选中项和读取进度，不改变加载状态。 2026-12-23：已选中标记改从详情等待目标读取，条件不变。 2026-12-23：待恢复的文件位置改问 placePending，只显示提示的文件不再算在等待，可以被复用。 查询页面快照、选中项和读取进度，不改变加载状态。 2026-12-23：已选中标记改从详情等待目标读取，条件不变。 2026-12-23：待恢复的文件位置改问 placePending，只显示提示的文件不再算在等待，可以被复用。 A page whose saved search has not been run again counts as still to be read, so an open page that has the results is chosen instead of it."
     },
     "internal/app/reading_reuse.go:sameReadingTarget": {
       "kind": "execution",
@@ -11478,8 +11478,8 @@
     },
     "internal/app/query_failure.go:retryQueryDisabled": {
       "kind": "execution",
-      "digest": "7f2d57a088d38c578bba58e96383fdcefef4e4e3cc650f3114cecdd765330757",
-      "reason": "只读检查原失败请求、任务、恢复和页面匹配，不复制条件或发起重试。 2026-12-23：搜索存档未重建时仍拒绝重试，改从首层槽位读取。 页面类型改用同名同值的具名常量，取值和比较不变。 A page that waits for its saved search refuses to retry, as it did when the slot of the list held that search."
+      "digest": "c4b02def69a1129235bcb24eebac5244ef2c9d1823198390e7d469663669b08f",
+      "reason": "只读检查原失败请求、任务、恢复和页面匹配，不复制条件或发起重试。 2026-12-23：搜索存档未重建时仍拒绝重试，改从首层槽位读取。 页面类型改用同名同值的具名常量，取值和比较不变。 A page that waits for its saved search refuses to retry, as it did when the slot of the list held that search. 只读检查原失败请求、任务、恢复和页面匹配，不复制条件或发起重试。 2026-12-23：搜索存档未重建时仍拒绝重试，改从首层槽位读取。 页面类型改用同名同值的具名常量，取值和比较不变。 A page that waits for its saved search refuses to retry, as it did when the slot of the list held that search. The two questions about a waiting list are asked as one, listWaiting."
     },
     "internal/updatecontrol/check.go:*Check.Scope": {
       "digest": "e79917bcf00d76d77847aaa4c2add151c4cf90dda66851f409e508c2eac7fe3f",
@@ -13238,8 +13238,8 @@
     },
     "internal/app/external_pages.go:*App.maintainExternalReads": {
       "kind": "execution",
-      "digest": "882b11253000740d1d459752e81ffeeecd12e6f86dc98b430f5b30f96b4419bc",
-      "reason": "Lifecycle work, never a view. It checks only the current repository in the foreground and starts one read at a time in the session slot with frozen resources. When to check is decided by external.Repository; a dirty page is read before the next check, and unsent collaboration input still holds that back."
+      "digest": "2b5526f21b6db47bded2cfef9f27fc0e7d888d596c68634f6acf5d3ee0dbb417",
+      "reason": "Lifecycle work, never a view. It checks only the current repository in the foreground and starts one read at a time in the session slot with frozen resources. When to check is decided by external.Repository; a dirty page is read before the next check, and unsent collaboration input still holds that back. Lifecycle work, never a view. It checks only the current repository in the foreground and starts one read at a time in the session slot with frozen resources. When to check is decided by external.Repository; a dirty page is read before the next check, and unsent collaboration input still holds that back. A page that waits for its saved search keeps its mark, like one that waits for its history: nothing has been read yet."
     },
     "internal/app/external_pages.go:*App.readExternalPage": {
       "kind": "execution",
@@ -23118,8 +23118,8 @@
     },
     "internal/feature/search/state.go:State.WithResults": {
       "kind": "execution",
-      "digest": "5037a9402a15953ed6e8e0f06188d617b8a9c3a9e93013bc5cbb9db5b9135912",
-      "reason": "Shows new results: finds the cursor, the selection and the first line in view again by path and line, and keeps the old file until another has been read."
+      "digest": "3527f28ccbf279d2c892a086a153d15767138ab9203404ca6b4bfb248166f648",
+      "reason": "Shows new results: finds the cursor, the selection and the first line in view again by path and line, and keeps the old file until another has been read. Shows new results: finds the cursor, the selection and the first line in view again by path and line, and keeps the old file until another has been read. Only a saved search takes its scroll position from the saved page; reading the same search again keeps where the file is scrolled to by then."
     },
     "internal/feature/search/state.go:State.WithSelection": {
       "kind": "execution",

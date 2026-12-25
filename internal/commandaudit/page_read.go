@@ -197,6 +197,7 @@ func checkPageReads(r *Report, packages []*appsource.Package) {
 		if read == nil {
 			continue
 		}
+		page := pkg.Host.Scope().Lookup("page")
 		identity := map[types.Object]bool{}
 		for f := range read.Type().Underlying().(*types.Struct).Fields() {
 			identity[f] = slices.Contains(pageReadIdentity, f.Name())
@@ -227,6 +228,8 @@ func checkPageReads(r *Report, packages []*appsource.Package) {
 					for _, lhs := range x.Lhs {
 						if star, ok := ast.Unparen(lhs).(*ast.StarExpr); ok && holdsPageRead(pkg.Info.TypeOf(star), read.Type()) {
 							issue("changes its identity")
+						} else if ok && page != nil && pkg.Info.TypeOf(star) == page.Type() {
+							issue("replaces a whole page")
 						}
 					}
 				}

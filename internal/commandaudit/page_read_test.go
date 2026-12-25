@@ -125,6 +125,7 @@ func TestPageReadsCannotGoAroundTheSharedStartAndIdentity(t *testing.T) {
 		{"*plan = tagRead{}", identity},
 		{"for plan.generation = range 3 {}", identity},
 		{"plan.page, plan.name = nil, \"\"", identity},
+		{"*plan.page = page{}", "replaces a whole page"},
 	}
 	allowed := []string{
 		"plan.start(nil)",
@@ -134,6 +135,7 @@ func TestPageReadsCannotGoAroundTheSharedStartAndIdentity(t *testing.T) {
 		"plan.resources = 1",
 		"copied := plan.guard; copied.owner = 1",
 		"_ = &plan.name",
+		"next := *plan.page; plan.page.count = next.count",
 	}
 	source := &strings.Builder{}
 	source.WriteString("package app\ntype tagRead struct { pageRead; name string }\n")

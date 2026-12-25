@@ -111,7 +111,7 @@ func (a *App) maintainExternalReads() {
 		s.external = s.external.At(location)
 	}
 	// A saved list that could not be read keeps its target for a refresh.
-	if p.externalDirty && p.listTarget() == nil && !p.refreshPending && !s.externalJob.Busy && s.external.Issue() == "" {
+	if p.externalDirty && !p.listWaiting() && !p.refreshPending && !s.externalJob.Busy && s.external.Issue() == "" {
 		// A blocked body remains dirty, but must not start another Git read on
 		// every frame while the same native input still prevents publication.
 		if input, ok := a.captureCollaborationInput(s, p); ok {
