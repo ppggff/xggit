@@ -10,7 +10,7 @@ func objectHistory(p *page, table historyTable) objectData {
 	} else {
 		mode, _, _ := strings.Cut(table.mode, ":")
 		out = objectData{"view": mode}
-		if !p.comparisonFind.Enabled {
+		if !p.compare.Find().Enabled {
 			out["filter"] = table.find.query
 		}
 	}

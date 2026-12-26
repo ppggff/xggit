@@ -214,7 +214,7 @@ func (a *App) applyPageCreation(v *readLifecycleIntent) error {
 	case "submodule.open":
 		a.openSubmodulePage(s, p, args.Revision, args.Path)
 	case "comparison.pin":
-		q := newReadingPage(p.repo, "比较", readingLoad{ReadingTarget: readtarget.ReadingTarget{Comparison: p.Comparison}, commit: p.commit, endpoints: p.comparisonCommitPair()})
+		q := newReadingPage(p.repo, "比较", readingLoad{ReadingTarget: readtarget.ReadingTarget{Comparison: p.Comparison}, commit: p.commit, endpoints: p.comparison().Commits()})
 		if a.addReadingPage(s, q) {
 			a.readCommandDetail(a.commands.active, q)
 		}

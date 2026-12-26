@@ -34,9 +34,9 @@ func taskOwnershipSource(r *Report, rel string, file *ast.File) {
 				return true
 			})
 		}
-		if fn, ok := decl.(*ast.FuncDecl); ok && rel == "internal/app/comparison_history.go" && fn.Name.Name == "maintainComparisonHistoryRead" {
+		if fn, ok := decl.(*ast.FuncDecl); ok && rel == "internal/app/comparison_pages.go" && fn.Name.Name == "maintainComparisonHistoryRead" {
 			body := nodePublicationText(fn.Body)
-			for _, required := range []string{"a.navigationFocus() == focus", "a.foregroundPage(owner, p)", "p.repo == repo", "comparisonHistoryVisible(p)", "a.comparisonHistoryQuery(p) == query"} {
+			for _, required := range []string{"if a.closing || a.navigationFocus() != focus || !a.foregroundPage(owner, p) || p.repo != repo {", "if now, wanted := a.wantedComparisonHistory(p); wanted && now == query {"} {
 				if !strings.Contains(body, required) {
 					r.Violations = append(r.Violations, "comparison history publisher loses page or query guard: "+required)
 				}

@@ -147,6 +147,8 @@ session.undo undo state Undo,Redo 3
 session.versionFilesJob versions runtime - 3
 session.unavailable workspace state - 0
 session.unavailableError workspace state - 0
+page.compare compare state ComparisonCommon,ComparisonCompact,ComparisonFileHistory,ComparisonHistoryOpen,ComparisonMetadata,ComparisonOnly,Inputs.ComparisonFind,Inputs.CompareA,Inputs.CompareB 13
+page.compared compare content - 5
 page.notice app state Notice 3
 page.blameSource blame runtime - 0
 page.blame blame state BlameLine,BlameRow,Reading.Blame 4
@@ -192,17 +194,6 @@ page.locationJob collaboration runtime - 11
 page.pageCollaborationState collaboration state - 19
 page.pendingComment collaboration state - 1
 page.pendingLine collaboration state - 1
-page.comparisonEndpoints compare content - 3
-page.comparisonInspection compare state - 6
-page.comparisonHistory compare content - 1
-page.compareA compare state Inputs.CompareA 1
-page.compareB compare state Inputs.CompareB 1
-page.comparisonCommon compare state ComparisonCommon 2
-page.comparisonCompact compare state ComparisonCompact 2
-page.comparisonFileHistory compare state ComparisonFileHistory 2
-page.comparisonHistoryOpen compare state ComparisonHistoryOpen 2
-page.comparisonMetadata compare state ComparisonMetadata 2
-page.comparisonOnly compare state ComparisonOnly 5
 page.message detail content - 10
 page.roots detail content - 9
 page.stashParts detail content - 2
@@ -312,7 +303,6 @@ pageState.title page state Title 2
 pageQueryState.draft history state SearchKind,SearchText,SearchRegexp,Inputs.Text,Inputs.Kind,Inputs.Regexp,Inputs.EditingTerm,Inputs.FilterDraft 19
 pageQueryState.follow history state Inputs.Follow 7
 pageQueryState.query history state Query,Inputs.Path,Inputs.Since,Inputs.Until,Inputs.Filters 21
-historyPageState.comparisonFind compare state Inputs.ComparisonFind 2
 historyPageState.commits history content LoadedCount 10
 historyPageState.filterProgress history content - 0
 historyPageState.historyIndex history content - 2

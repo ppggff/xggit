@@ -58,8 +58,8 @@ func rememberDetail(p *page) {
 	snapshot := &page{
 		pageState: p.detached(), commandInstance: p.commandInstance,
 		loadingSnapshot: true, detailDisplayOwner: p,
-		pageQueryState:       pageQueryState{follow: p.follow, query: gitread.Query{Path: p.query.Path, Tips: slices.Clone(p.query.Tips)}},
-		comparisonInspection: p.comparisonInspection, comparisonEndpoints: p.comparisonEndpoints, parent: p.parent,
+		pageQueryState: pageQueryState{follow: p.follow, query: gitread.Query{Path: p.query.Path, Tips: slices.Clone(p.query.Tips)}},
+		compare:        p.compare.OfDetails(), compared: p.compared, parent: p.parent,
 		stashParts: p.stashParts, stashPart: p.stashPart,
 		infoX: p.infoX, infoY: p.infoY, infoReadingVersion: p.infoReadingVersion, infoOpen: p.infoOpen,
 

@@ -74,7 +74,7 @@ flowchart TD
 - 从一部分触发另一部分的动作是 `app` 的协调代码，单独成文件，例如 `history_requests.go`（重新读历史，读完后接着做什么）、`detail_requests.go`（为别的部分读详情）、`sidebar_location.go`（从侧栏定位到历史里的提交）、`search_records.go`（重放搜索记录）、`page_visits.go`（访问记录）。
 - 它们仍在读写 `page` 上属于别的部分的字段，数量记在 `fields.txt`，随各部分搬走而减少。
 
-已搬出的功能状态写成不可变的值：字段不导出，修改用 `With…` 方法返回新值，map 在出入时复制；作者邮箱表每帧都要交给绘制代码，所以不复制，只整张替换、只读共享。`app` 在命令提交时把新值装进页面；窗口自己的提示，例如关于窗口的失败原因，由处理界面动作的代码在命令返回后写入。目前有 `feature/sidebar`（侧栏的过滤、范围、排序、展开与选中，以及 `sidebar.configure`）、`feature/favorites`（收藏的增减和排列）、`feature/search`（代码搜索的结果页和搜索记录）、`feature/about`（关于窗口的状态、显示模型和链接命令，窗口的挂载还在 `app`）、`feature/tag`（标签页）、`feature/external`（察觉仓库在应用之外的改动）、`feature/avatars`（作者查询和配色）、`feature/updates`（检查、安装、取消、恢复工具和健康确认）、`feature/restart`（重启应用）、`feature/logs`（诊断控制台）、`feature/connections`（本地 Git、SSH 服务器和共享配置）和 `feature/catalog`（仓库管理窗口和目录改动的规则），其余见下文各节。
+已搬出的功能状态写成不可变的值：字段不导出，修改用 `With…` 方法返回新值，map 在出入时复制；作者邮箱表每帧都要交给绘制代码，所以不复制，只整张替换、只读共享。`app` 在命令提交时把新值装进页面；窗口自己的提示，例如关于窗口的失败原因，由处理界面动作的代码在命令返回后写入。目前有 `feature/sidebar`（侧栏的过滤、范围、排序、展开与选中，以及 `sidebar.configure`）、`feature/favorites`（收藏的增减和排列）、`feature/search`（代码搜索的结果页和搜索记录）、`feature/compare`（两个提交的比较）、`feature/about`（关于窗口的状态、显示模型和链接命令，窗口的挂载还在 `app`）、`feature/tag`（标签页）、`feature/external`（察觉仓库在应用之外的改动）、`feature/avatars`（作者查询和配色）、`feature/updates`（检查、安装、取消、恢复工具和健康确认）、`feature/restart`（重启应用）、`feature/logs`（诊断控制台）、`feature/connections`（本地 Git、SSH 服务器和共享配置）和 `feature/catalog`（仓库管理窗口和目录改动的规则），其余见下文各节。
 
 `external` 和 `avatars` 没有命令，只有不可变的状态和它的规则。`external.Repository` 记着上次看到的内容、下次何时检查和失败次数，检查结果经 `Observed` 变成新的状态和一个 `Change`，说明引用或工作区有没有变；`app` 据此给页面做标记，并在合适的时候刷新。窗口是否在前台是另一个值 `external.Window`，每次来去都换一代，旧一代的结果不再安装。`avatars.Authors` 是页面已知的作者，查询由它的 `Next` 决定，图片的下载和缓存仍归 `avatar`。原生的焦点事件、定时器和任务槽留在 `app` 的 `external_host.go`、`external_pages.go` 和 `avatars_host.go`。
 
@@ -226,7 +226,19 @@ flowchart TD
 
 `app` 里剩下 `search_pages.go`（接口实现、存档和选集页）、`search_host.go`（挂载和报告）、`search_read_result.go` 和 `search_context_result.go`（两种读取的任务和回执），以及 `result_navigation.go`（打开匹配的文件和 `ui.state`）。Blame 和搜索共用的那部分接口在 `page_host.go`。
 
-`page.blame`、`page.search` 和 `page.searchPanel` 只能在命令审查列出的函数里、用列出的方法改动。
+`feature/compare` 是对两个提交的比较：两端是哪两个提交，历史表格要不要换成两端或者两端之间的提交，以及正在单独看其中的哪一个。它有三条命令：查看比较里的一个提交、交换方向、改变比较什么。
+
+- **状态是不可变的值。** `page.compare` 保存显示选项、列表内的查找、两端的提交、两端之间的提交列表，以及 `Visit`。`Visit` 是看单个提交时留在下面的那个比较。比较的目标本身属于页面，正文、详情和访问记录都用它。
+- **`Page` 描述当前页面。** 要由页面和状态一起回答的问题，例如这是不是两个提交的比较、列表里有哪些行、现在能不能交换方向，都由 `Page` 的方法回答。`app` 只负责填好它：`comparison()` 供绘制用，`comparisonReading()` 另外带上读取的进度。
+- **列表。** `Rows` 给出代替历史的那几行和它们的标识。两端之间的提交由 `Wanted` 说明现在该读哪些，`Read` 在后台读，`Observe` 说明读到哪一步。这个读取不由命令发起，跟着前台页面显示的内容走。
+- **回到比较。** 命令只决定看哪个提交。清空文件列表的视图、回来时恢复正文位置和目录展开，会同时改到详情、文件和历史，仍由 `app` 的 `comparison_pages.go` 完成。
+- **显示选项。** `layout.panel` 里属于比较的六个选项由 `Page.Showing` 判断能不能改，并给出新的状态。
+
+`app` 里剩下 `comparison_pages.go`（接口实现、后台读取）和 `comparison_controls.go`（历史表格上方的按钮和提示）。打开比较页、`comparison.pin` 和历史里选中两个提交仍属于页面创建和历史。
+
+一条功能命令执行后，如果要由 `app` 把页面重新读一遍，它的意图就实现 `feature.PageReader`。`bindFeature` 见到它，会给执行带上与 `app` 自己的阅读命令相同的记录，读取的归属、守卫和收尾因此走同一条路。
+
+`page.blame`、`page.search`、`page.searchPanel` 和 `page.compare` 只能在命令审查列出的函数里、用列出的方法改动。
 
 `feature/versions` 是「选择版本文件」窗口：输入一个版本，列出其中的文件，筛选后打开某个文件的历史或 Blame。
 

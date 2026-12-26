@@ -96,7 +96,7 @@ func (a *App) applyHistorySelection(e *cmdexec.Execution, intent *historySelecti
 	}
 	facts := []cmdkernel.Effect{{Kind: "history.selection.applied", Before: before, After: after}}
 	swap := func() cmdkernel.StateToken {
-		p.comparisonInspection = nil
+		p.compare, p.compared = p.compare.WithoutVisit(), nil
 		p.selected.Replace(intent.ids)
 		p.row = intent.row
 		p.hiddenGraphCursor = intent.hiddenCursor
@@ -112,12 +112,12 @@ func (a *App) applyHistorySelection(e *cmdexec.Execution, intent *historySelecti
 			}
 		case 2:
 			p.pageState = p.withCommit(intent.chosen[0]).withMode(0).withScope("").withComparison(gitread.Comparison{Old: intent.chosen[1].OID, New: intent.chosen[0].OID})
-			p.comparisonEndpoints = [2]gitread.Commit{intent.chosen[1], intent.chosen[0]}
+			p.compare = p.compare.WithEnds([2]gitread.Commit{intent.chosen[1], intent.chosen[0]})
 		default:
 			p.clearCommitDetailsState("请选择一个或两个提交")
 		}
 		if len(intent.chosen) != 2 {
-			p.comparisonOnly = false
+			p.compare = p.compare.WithOnly(false)
 		}
 		if intent.reuse != nil {
 			// The running read already waits for this very selection.

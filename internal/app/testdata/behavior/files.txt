@@ -594,6 +594,8 @@ state
 +       "Regexp": false
 +      },
 +      "inputDrafts": {
++       "CompareA": "",
++       "CompareB": "",
 +       "Text": "",
 +       "Kind": "提交",
 +       "Path": "src/lib/long.txt",
@@ -609,8 +611,6 @@ state
 +        "Until": ""
 +       },
 +       "FiltersOpen": false,
-+       "CompareA": "",
-+       "CompareB": "",
 +       "SearchRecordsOpen": false,
 +       "SearchRecordsFilter": ""
 +      },
@@ -4431,6 +4431,8 @@ state
 +       "Regexp": false
 +      },
 +      "inputDrafts": {
++       "CompareA": "",
++       "CompareB": "",
 +       "Text": "",
 +       "Kind": "提交",
 +       "Path": "src/lib/long.txt",
@@ -4446,8 +4448,6 @@ state
 +        "Until": ""
 +       },
 +       "FiltersOpen": false,
-+       "CompareA": "",
-+       "CompareB": "",
 +       "SearchRecordsOpen": false,
 +       "SearchRecordsFilter": ""
 +      },
@@ -7452,6 +7452,8 @@ state
 +       "Regexp": false
 +      },
 +      "inputDrafts": {
++       "CompareA": "",
++       "CompareB": "",
 +       "Text": "",
 +       "Kind": "提交",
 +       "Path": "",
@@ -7467,8 +7469,6 @@ state
 +        "Until": ""
 +       },
 +       "FiltersOpen": false,
-+       "CompareA": "",
-+       "CompareB": "",
 +       "SearchRecordsOpen": false,
 +       "SearchRecordsFilter": ""
 +      },
@@ -9044,6 +9044,8 @@ state
 -       "Regexp": false
 -      },
 -      "inputDrafts": {
+-       "CompareA": "",
+-       "CompareB": "",
 -       "Text": "",
 -       "Kind": "提交",
 -       "Path": "",
@@ -9059,8 +9061,6 @@ state
 -        "Until": ""
 -       },
 -       "FiltersOpen": false,
--       "CompareA": "",
--       "CompareB": "",
 -       "SearchRecordsOpen": false,
 -       "SearchRecordsFilter": ""
 -      },
@@ -10112,6 +10112,8 @@ state
 +       "Regexp": false
 +      },
 +      "inputDrafts": {
++       "CompareA": "",
++       "CompareB": "",
 +       "Text": "line",
 +       "Kind": "提交",
 +       "Path": "",
@@ -10127,8 +10129,6 @@ state
 +        "Until": ""
 +       },
 +       "FiltersOpen": false,
-+       "CompareA": "",
-+       "CompareB": "",
 +       "SearchRecordsOpen": false,
 +       "SearchRecordsFilter": ""
 +      },
@@ -12101,6 +12101,8 @@ state
 +       "Regexp": false
 +      },
 +      "inputDrafts": {
++       "CompareA": "",
++       "CompareB": "",
 +       "Text": "line",
 +       "Kind": "提交",
 +       "Path": "",
@@ -12116,8 +12118,6 @@ state
 +        "Until": ""
 +       },
 +       "FiltersOpen": false,
-+       "CompareA": "",
-+       "CompareB": "",
 +       "SearchRecordsOpen": false,
 +       "SearchRecordsFilter": ""
 +      },
@@ -13713,6 +13713,8 @@ state
 +       "Regexp": false
 +      },
 +      "inputDrafts": {
++       "CompareA": "",
++       "CompareB": "",
 +       "Text": "",
 +       "Kind": "提交",
 +       "Path": "",
@@ -13728,8 +13730,6 @@ state
 +        "Until": ""
 +       },
 +       "FiltersOpen": false,
-+       "CompareA": "",
-+       "CompareB": "",
 +       "SearchRecordsOpen": false,
 +       "SearchRecordsFilter": ""
 +      },
@@ -15579,6 +15579,8 @@ state
 +       "Regexp": false
 +      },
 +      "inputDrafts": {
++       "CompareA": "",
++       "CompareB": "",
 +       "Text": "nothing matches this",
 +       "Kind": "提交",
 +       "Path": "",
@@ -15594,8 +15596,6 @@ state
 +        "Until": ""
 +       },
 +       "FiltersOpen": false,
-+       "CompareA": "",
-+       "CompareB": "",
 +       "SearchRecordsOpen": false,
 +       "SearchRecordsFilter": ""
 +      },
@@ -17286,6 +17286,8 @@ state
 -       "Regexp": false
 -      },
 -      "inputDrafts": {
+-       "CompareA": "",
+-       "CompareB": "",
 -       "Text": "nothing matches this",
 -       "Kind": "提交",
 -       "Path": "",
@@ -17301,8 +17303,6 @@ state
 -        "Until": ""
 -       },
 -       "FiltersOpen": false,
--       "CompareA": "",
--       "CompareB": "",
 -       "SearchRecordsOpen": false,
 -       "SearchRecordsFilter": ""
 -      },
@@ -20321,6 +20321,8 @@ state
 +       "Regexp": false
 +      },
 +      "inputDrafts": {
++       "CompareA": "",
++       "CompareB": "",
 +       "Text": "",
 +       "Kind": "提交",
 +       "Path": "",
@@ -20336,8 +20338,6 @@ state
 +        "Until": ""
 +       },
 +       "FiltersOpen": false,
-+       "CompareA": "",
-+       "CompareB": "",
 +       "SearchRecordsOpen": false,
 +       "SearchRecordsFilter": ""
 +      },
@@ -21651,6 +21651,8 @@ state
 -       "Regexp": false
 -      },
 -      "inputDrafts": {
+-       "CompareA": "",
+-       "CompareB": "",
 -       "Text": "",
 -       "Kind": "提交",
 -       "Path": "",
@@ -21666,8 +21668,6 @@ state
 -        "Until": ""
 -       },
 -       "FiltersOpen": false,
--       "CompareA": "",
--       "CompareB": "",
 -       "SearchRecordsOpen": false,
 -       "SearchRecordsFilter": ""
 -      },
@@ -24046,6 +24046,8 @@ state
 +       "Regexp": false
 +      },
 +      "inputDrafts": {
++       "CompareA": "",
++       "CompareB": "",
 +       "Text": "",
 +       "Kind": "提交",
 +       "Path": "",
@@ -24061,8 +24063,6 @@ state
 +        "Until": ""
 +       },
 +       "FiltersOpen": false,
-+       "CompareA": "",
-+       "CompareB": "",
 +       "SearchRecordsOpen": false,
 +       "SearchRecordsFilter": ""
 +      },
@@ -25706,6 +25706,8 @@ state
 +       "Regexp": false
 +      },
 +      "inputDrafts": {
++       "CompareA": "",
++       "CompareB": "",
 +       "Text": "First",
 +       "Kind": "作者",
 +       "Path": "",
@@ -25721,8 +25723,6 @@ state
 +        "Until": ""
 +       },
 +       "FiltersOpen": false,
-+       "CompareA": "",
-+       "CompareB": "",
 +       "SearchRecordsOpen": false,
 +       "SearchRecordsFilter": ""
 +      },
@@ -28376,6 +28376,8 @@ state
 -       "Regexp": false
 -      },
 -      "inputDrafts": {
+-       "CompareA": "",
+-       "CompareB": "",
 -       "Text": "",
 -       "Kind": "提交",
 -       "Path": "src/lib/long.txt",
@@ -28391,8 +28393,6 @@ state
 -        "Until": ""
 -       },
 -       "FiltersOpen": false,
--       "CompareA": "",
--       "CompareB": "",
 -       "SearchRecordsOpen": false,
 -       "SearchRecordsFilter": ""
 -      },
@@ -28608,6 +28608,8 @@ state
 -       "Regexp": false
 -      },
 -      "inputDrafts": {
+-       "CompareA": "",
+-       "CompareB": "",
 -       "Text": "",
 -       "Kind": "提交",
 -       "Path": "src/lib/long.txt",
@@ -28623,8 +28625,6 @@ state
 -        "Until": ""
 -       },
 -       "FiltersOpen": false,
--       "CompareA": "",
--       "CompareB": "",
 -       "SearchRecordsOpen": false,
 -       "SearchRecordsFilter": ""
 -      },
@@ -28854,6 +28854,8 @@ state
 -       "Regexp": false
 -      },
 -      "inputDrafts": {
+-       "CompareA": "",
+-       "CompareB": "",
 -       "Text": "line",
 -       "Kind": "提交",
 -       "Path": "",
@@ -28869,8 +28871,6 @@ state
 -        "Until": ""
 -       },
 -       "FiltersOpen": false,
--       "CompareA": "",
--       "CompareB": "",
 -       "SearchRecordsOpen": false,
 -       "SearchRecordsFilter": ""
 -      },
@@ -29078,6 +29078,8 @@ state
 -       "Regexp": false
 -      },
 -      "inputDrafts": {
+-       "CompareA": "",
+-       "CompareB": "",
 -       "Text": "line",
 -       "Kind": "提交",
 -       "Path": "",
@@ -29093,8 +29095,6 @@ state
 -        "Until": ""
 -       },
 -       "FiltersOpen": false,
--       "CompareA": "",
--       "CompareB": "",
 -       "SearchRecordsOpen": false,
 -       "SearchRecordsFilter": ""
 -      },
@@ -29394,6 +29394,8 @@ state
 -       "Regexp": false
 -      },
 -      "inputDrafts": {
+-       "CompareA": "",
+-       "CompareB": "",
 -       "Text": "",
 -       "Kind": "提交",
 -       "Path": "",
@@ -29409,8 +29411,6 @@ state
 -        "Until": ""
 -       },
 -       "FiltersOpen": false,
--       "CompareA": "",
--       "CompareB": "",
 -       "SearchRecordsOpen": false,
 -       "SearchRecordsFilter": ""
 -      },
@@ -29760,6 +29760,8 @@ state
 -       "Regexp": false
 -      },
 -      "inputDrafts": {
+-       "CompareA": "",
+-       "CompareB": "",
 -       "Text": "",
 -       "Kind": "提交",
 -       "Path": "",
@@ -29775,8 +29777,6 @@ state
 -        "Until": ""
 -       },
 -       "FiltersOpen": false,
--       "CompareA": "",
--       "CompareB": "",
 -       "SearchRecordsOpen": false,
 -       "SearchRecordsFilter": ""
 -      },
@@ -30259,6 +30259,8 @@ state
 -       "Regexp": false
 -      },
 -      "inputDrafts": {
+-       "CompareA": "",
+-       "CompareB": "",
 -       "Text": "First",
 -       "Kind": "作者",
 -       "Path": "",
@@ -30274,8 +30276,6 @@ state
 -        "Until": ""
 -       },
 -       "FiltersOpen": false,
--       "CompareA": "",
--       "CompareB": "",
 -       "SearchRecordsOpen": false,
 -       "SearchRecordsFilter": ""
 -      },
@@ -36941,6 +36941,8 @@ state
 +       "Regexp": false
 +      },
 +      "inputDrafts": {
++       "CompareA": "",
++       "CompareB": "",
 +       "Text": "First",
 +       "Kind": "作者",
 +       "Path": "",
@@ -36956,8 +36958,6 @@ state
 +        "Until": ""
 +       },
 +       "FiltersOpen": false,
-+       "CompareA": "",
-+       "CompareB": "",
 +       "SearchRecordsOpen": false,
 +       "SearchRecordsFilter": ""
 +      },
@@ -39569,6 +39569,8 @@ state
 +       "Regexp": false
 +      },
 +      "inputDrafts": {
++       "CompareA": "",
++       "CompareB": "",
 +       "Text": "",
 +       "Kind": "提交",
 +       "Path": "src/main.go",
@@ -39584,8 +39586,6 @@ state
 +        "Until": ""
 +       },
 +       "FiltersOpen": false,
-+       "CompareA": "",
-+       "CompareB": "",
 +       "SearchRecordsOpen": false,
 +       "SearchRecordsFilter": ""
 +      },

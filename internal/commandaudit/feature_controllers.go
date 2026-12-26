@@ -328,6 +328,22 @@ var controllerRules = map[string]controllerRule{
 		},
 		host: true,
 	},
+	// The application reads the commits that are compared and the list between
+	// them, and the history of a page clears what no longer applies.
+	compareFeature + ".State": {
+		free: []string{"Only", "Compact", "Metadata", "Listed", "Shows", "Visit", "Visiting", "Ends", "Find", "Timeline", "OfDetails", "Inputs", "Save", "Describe"},
+		steps: map[string][]string{
+			"WithVisit":    {"app/comparison_pages.go:comparisonHost.ShowCommit"},
+			"WithoutVisit": {"app/comparison_pages.go:comparisonHost.ShowCompared", "app/history_read_result.go:*App.installHistoryReading", "app/history_selection_execution.go:*App.applyHistorySelection", "app/page_visits.go:*App.applyVisit", "app/restore.go:applyPageInputs"},
+			"WithOnly":     {"app/history_location_execution.go:*App.publishHistoryLocation", "app/history_read_result.go:*App.installHistoryReading", "app/history_selection_execution.go:*App.applyHistorySelection"},
+			"WithEnds":     {"app/comparison_pages.go:*page.installComparisonEnds", "app/comparison_pages.go:comparisonHost.ShowCompared", "app/history_read_result.go:*App.installHistoryReading", "app/history_selection_execution.go:*App.applyHistorySelection"},
+			"WithFind":     {"app/list_find.go:*page.historyFindPlan"},
+			"WithTimeline": {"app/comparison_pages.go:*App.maintainComparisonHistoryRead"},
+			"WithInputs":   {"app/workspace_state.go:applyInputs"},
+			"Restored":     {},
+		},
+		host: true,
+	},
 	searchFeature + ".Panel": {
 		free: []string{"Open", "Filter", "Changes", "Input", "Save"},
 		steps: map[string][]string{

@@ -52,7 +52,7 @@ func featureAlone(id string) bool {
 // readsInBackground reports a feature's command that says what its results
 // still belong to, or whose commit the application locates under its own guards.
 func readsInBackground(e *cmdexec.Execution) bool {
-	if locateOf(e) != nil {
+	if locateOf(e) != nil || lifecycleOf(e) != nil {
 		return true
 	}
 	_, ok := cmdexec.IntentAs[feature.Reader](e)
@@ -157,12 +157,45 @@ func bindFeature[H feature.Host](f feature.Feature[H], host func(availabilityCon
 				if named, ok := v.Intent.(feature.Described); ok {
 					invocation.action = named.Action()
 				}
+				if _, ok := v.Intent.(feature.PageReader); ok {
+					invocation.owner = target.owner
+					return target.readingPage(req.ID, prepareFeatureIntent(h, v.Intent, invocation)), nil
+				}
 				return prepareFeatureIntent(h, v.Intent, invocation), nil
 			}
 			return nil, fmt.Errorf("missing formal target: %s", req.ID)
 		}}})
 	}
 	return out
+}
+
+// readingPage lets a feature's command read its page anew. The reads are guarded,
+// recorded and ended as those of the application's own commands.
+func (t availabilityContext) readingPage(id string, prepared *preparedCommand) *preparedCommand {
+	begin, s, p := prepared.start, t.owner, t.page
+	v := &readLifecycleIntent{
+		id: id, route: id, args: t.args, location: p.repo.Location(), owner: s, origin: p, startFocus: t.navigationFocus(),
+		activate: t.current() == s && (t.args.Page == "" || s.current() == p),
+	}
+	prepared.start = func(result cmdexec.Result) (*cmdexec.Execution, error) {
+		e, err := begin(result)
+		if err != nil {
+			return nil, err
+		}
+		v.guard = e.Kernel.Guard
+		v.originGuard = v.guard
+		v.state = feature.LifecycleSummary{Operation: id, Phase: "requested", Location: v.location}
+		e.Attach(v)
+		released := e.Kernel.OnTerminal
+		e.Kernel.OnTerminal = func() {
+			v.owner, v.origin, v.binding = nil, nil, nil
+			if released != nil {
+				released()
+			}
+		}
+		return e, nil
+	}
+	return prepared
 }
 
 func featureCopy(c feature.Copy) *clipboardIntent {

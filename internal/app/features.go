@@ -9,6 +9,7 @@ import (
 	"xggit/internal/feature/blame"
 	"xggit/internal/feature/browse"
 	"xggit/internal/feature/catalog"
+	"xggit/internal/feature/compare"
 	"xggit/internal/feature/connections"
 	"xggit/internal/feature/export"
 	"xggit/internal/feature/favorites"
@@ -35,6 +36,7 @@ func registeredFeatures() []registeredFeature {
 		bindFeature(logs.Feature(), func(t availabilityContext) logs.Host { return t.logsHost() }),
 		bindFeature(browse.Feature(), func(t availabilityContext) browse.Host { return t.browseHost() }),
 		bindFeature(catalog.Feature(), func(t availabilityContext) catalog.Host { return t.catalogHost() }),
+		bindFeature(compare.Feature(), func(t availabilityContext) compare.Host { return t.comparisonHost() }),
 		bindFeature(connections.Feature(), func(t availabilityContext) connections.Host { return t.connectionsHost() }),
 		bindFeature(blame.Feature(), func(t availabilityContext) blame.Host { return t.blameHost() }),
 		bindFeature(export.Feature(), func(t availabilityContext) export.Host { return t.exportHost() }),

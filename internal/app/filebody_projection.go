@@ -86,7 +86,7 @@ func (a *App) projectFileBodyText(c *ui.Context, owner *session, p *page) (fileB
 	options := filebodyview.Options{FontFamily: family, FontSize: size, TabSize: a.prefs.TabSize, Layout: pageOptions.Layout, Wrap: pageOptions.Wrap, SourceWrap: pageOptions.SourceWrap, ShowWhitespace: pageOptions.ShowWhitespace, NativeDiffMarkers: a.prefs.DiffMarkerPosition == preferences.MarkersNative, Theme: *a.colors.Code(c.Theme()), DynamicHunks: p.diffHeaders != nil, ExpansionLines: 20, ContextLines: 3, UpIcon: appIcons["up"], DownIcon: appIcons["down"], CloseIcon: appIcons["close"]}
 	options.DiffSplitPercent = a.layoutSize("diff-sides", p)
 	if values.Kind == "diff" && p.hasDiff() {
-		commits := p.comparisonCommitPair()
+		commits := p.comparison().Commits()
 		for i, source := range p.diffSources() {
 			role := tr(c, [2]string{"旧侧", "新侧"}[i])
 			version, path := a.short(source.Revision), source.Path

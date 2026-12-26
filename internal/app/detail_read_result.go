@@ -11,6 +11,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/detailread"
 	"xggit/internal/feature"
+	"xggit/internal/feature/compare"
 	"xggit/internal/filecontent"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
@@ -90,9 +91,9 @@ func (a *App) prepareDetailRead(p *page, e *cmdexec.Execution) (*detailReadPlan,
 	p.directoryLoading = ""
 	modeChange := p.detail.next.mode != nil
 	plan := &detailReadPlan{owner: s, page: p, repo: p.repo, guard: guard, execution: e, job: &p.detailJob, kind: detailChanges, sourceKey: fileBodyPoseKey(p), selection: p.selected.Revision(), pendingMode: p.detail.next.mode, pendingSide: p.detail.next.side, ReadingTarget: p.ReadingTarget, mode: requestedDetailMode(p), preview: p.preview, full: p.fullContext, preserveOnFileError: modeChange}
-	plan.pair = p.explicitCommitComparison()
+	plan.pair = p.comparison().Explicit()
 	if plan.pair {
-		plan.endpoints = p.comparisonCommitPair()
+		plan.endpoints = p.comparison().Commits()
 	}
 	path := p.detail.next.path
 	if modeChange && path == "" {
@@ -289,7 +290,7 @@ func (a *App) beginDetailRead(plan *detailReadPlan, parent *cmdexec.Task) {
 			result.workingCounts = detailread.WorkingCounts(ctx, repo, countsFor, data.Files)
 		}
 		if plan.pair && read.Failure == nil {
-			result.endpoints = readComparisonCommitPair(ctx, repo, plan.Comparison, plan.endpoints)
+			result.endpoints = compare.ReadEnds(ctx, repo, plan.Comparison, plan.endpoints)
 		}
 		if tree := data.Tree; tree != nil {
 			result.directory = &directoryTree{key: key, comparison: file.Comparison, changes: tree.Changes, statisticsError: tree.StatisticsError, dirs: tree.Dirs, failed: map[string]string{}, full: tree.Full, fullLoaded: tree.FullLoaded}
@@ -606,7 +607,7 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 		p.detail.next.reading = plan.reading
 		defer p.dropReading()
 	}
-	p.installComparisonEndpoints(result.endpoints)
+	p.installComparisonEnds(result.endpoints)
 	installIdentity := setFileIdentity
 	if plan.pendingMode != nil {
 		if saved := p.changeFilesMode(plan.mode); saved != nil {

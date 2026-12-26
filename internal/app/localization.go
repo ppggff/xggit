@@ -52,7 +52,7 @@ func (a *App) pageTitle(p *page) string {
 		return a.tr("历史")
 	}
 	if p.kind == pagekind.Compare {
-		if pair, _, paired := p.comparisonListPair(); paired && (p.title == "比较" || strings.HasPrefix(p.title, "比较 · ")) {
+		if pair, _, paired := p.comparison().Compared(); paired && (p.title == "比较" || strings.HasPrefix(p.title, "比较 · ")) {
 			return a.tr("比较") + " · " + a.short(pair.Old) + " → " + a.short(pair.New)
 		}
 		if p.title == "比较" {

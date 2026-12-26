@@ -39,6 +39,7 @@ var executionLookups = map[string]string{
 var executionAttachers = []string{
 	"internal/app/command_record.go:beginCommandRecord",
 	"internal/app/command_record.go:finishCommandRecord",
+	"internal/app/command_domain_route.go:readingPage",
 	"internal/app/command_steering.go:prepareCommandInvocation",
 	"internal/app/command_steering.go:bindCommandRepository",
 	"internal/app/history_location_execution.go:publishHistoryLocation",

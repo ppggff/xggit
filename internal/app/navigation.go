@@ -57,7 +57,7 @@ func (n *navigation) freeze(v visit) visit {
 		v.saved = &snapshot
 	}
 	// A comparison can borrow a snapshot from another reading.
-	if len(v.saved.Query.Tips) < largeVisitTips || v.page.comparisonInspection != nil {
+	if len(v.saved.Query.Tips) < largeVisitTips || v.page.compare.Visiting() {
 		return v
 	}
 	var previous []string
@@ -100,7 +100,7 @@ const largeVisitCommits = 2_000
 // applyVisit. Keep its anchors and explicit selection, not the old traversal.
 // Leave same-context visits warm and never require a new SSH read to go back.
 func (n *navigation) releaseSupersededWindows(p *page) {
-	if p.repo == nil || p.repo.Endpoint.Host != "" || !hasHistory(p) || p.restorePending() || p.comparisonInspection != nil {
+	if p.repo == nil || p.repo.Endpoint.Host != "" || !hasHistory(p) || p.restorePending() || p.compare.Visiting() {
 		return
 	}
 	for i := range n.visits {

@@ -101,7 +101,7 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 		v.Ignore = f.control(text("忽略空白"), "", "", "comparison.configure", cmdexec.Args{IgnoreSpace: cmdexec.Bool(false)}, false, false)
 	}
 	if p.preview == 0 && p.hasDiff() {
-		if p.kind == pagekind.Compare && p.explicitCommitComparison() {
+		if p.kind == pagekind.Compare && p.comparison().Explicit() {
 			v.FileMenu = append(v.FileMenu, f.item(text("查看修改此文件的提交"), "layout.panel", cmdexec.Args{Panel: "comparison-file-history", Visible: cmdexec.Bool(true)}, false, false))
 		}
 		label, tip, icon, columns := text("双栏 Diff"), text("当前双栏 · 点击切换为单栏"), "diff-double", "1"

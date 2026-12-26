@@ -235,7 +235,7 @@ func TestCommandQueryFindTokenComparison(t *testing.T) {
 	for a.comparisonHistoryRead.job.Busy {
 		fileSelectionApply(t, f.queue)
 	}
-	if f.page.comparisonHistoryObservation().Status != "ready" {
+	if f.page.comparison().Observe().Status != "ready" {
 		t.Fatal("expected an installed comparison history")
 	}
 	f.rejectFindToken(t, pending)
@@ -248,7 +248,7 @@ func TestCommandQueryFindTokenComparison(t *testing.T) {
 	f.rejectFindToken(t, gap)
 	path := f.objectFindToken(t)
 	readRun(t, a, f.wait, "file.select", cmdexec.Args{Path: "other.txt"})
-	if v := f.page.comparisonHistoryObservation(); v.Path != "other.txt" || !v.FilterFile {
+	if v := f.page.comparison().Observe(); v.Path != "other.txt" || !v.FilterFile {
 		t.Fatal("expected a comparison scoped to the new file", v)
 	}
 	f.rejectFindToken(t, path)

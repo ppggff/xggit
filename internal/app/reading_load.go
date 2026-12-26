@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"xggit/internal/detailread"
+	"xggit/internal/feature/compare"
 	"xggit/internal/filecontent"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
@@ -98,7 +99,7 @@ func (l *readingLoad) prepare(ctx context.Context, reader filecontent.Reader, re
 		l.SinglePath = l.chosen.Path
 	}
 	if policy.sourceVersion == "" {
-		l.endpoints = readFixedEndpoints(ctx, repo, l.Comparison, l.commit)
+		l.endpoints = compare.ReadFixedEnds(ctx, repo, l.Comparison, l.commit)
 	}
 	if base != nil {
 		return repo.CheckReadHead(ctx)
@@ -115,7 +116,7 @@ func newReadingPage(repo *gitread.Repo, title string, l readingLoad) *page {
 func (l readingLoad) install(p *page) {
 	p.installTarget(l.ReadingTarget)
 	p.pageState = p.withMode(l.mode).withCommit(l.commit)
-	p.installComparisonEndpoints(l.endpoints)
+	p.installComparisonEnds(l.endpoints)
 	if l.files != nil {
 		p.installReadingList(l.files)
 		if l.chosen.Path != "" {
@@ -128,7 +129,7 @@ func (l readingLoad) install(p *page) {
 // A temporary inspection never changes the stored comparison's file scope.
 func (p *page) installReadingList(files []gitread.File) {
 	p.files = files
-	if p.kind == pagekind.Compare && p.comparisonInspection == nil && p.SinglePath != "" && len(files) == 1 && files[0].OldPath == p.SinglePath && files[0].Path != "" {
+	if p.kind == pagekind.Compare && !p.compare.Visiting() && p.SinglePath != "" && len(files) == 1 && files[0].OldPath == p.SinglePath && files[0].Path != "" {
 		target := p.ReadingTarget
 		target.SinglePath = files[0].Path
 		p.installTarget(target)

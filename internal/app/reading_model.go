@@ -4,6 +4,7 @@ import (
 	"path"
 	"strings"
 
+	"xggit/internal/feature"
 	"xggit/internal/pagekind"
 	"xggit/internal/readtarget"
 )
@@ -18,8 +19,8 @@ func saveTarget(s *savedPage, v readtarget.ReadingTarget) {
 // While a commit of a comparison is inspected, the page state follows the
 // clicked row and the original target stays in the checkpoint.
 func (p *page) persistentTarget() readtarget.ReadingTarget {
-	if view := p.comparisonInspection; view != nil {
-		return view.saved.target()
+	if under, ok := p.compare.Visit(); ok {
+		return under.Target
 	}
 	return p.ReadingTarget
 }
@@ -140,7 +141,7 @@ func (a *App) comparisonVisitPage(p *page) *page {
 
 // Move the scope with the ordered pair before any asynchronous read starts.
 // The eventual change record remains authoritative for legacy checkpoints.
-func (p *page) configureReading(next readingConfigurationSummary, swap bool) {
+func (p *page) configureReading(next feature.ConfigurationSummary, swap bool) {
 	t := p.ReadingTarget
 	t.Comparison, t.Scope = next.Comparison, next.Scope
 	if swap && t.SinglePath != "" && p.file.Path == t.SinglePath && p.file.OldPath != "" && strings.HasPrefix(p.file.Status, "R") {
@@ -160,10 +161,9 @@ func (v *visit) restoreTarget(saved *savedPage) {
 	v.commit.OID, v.ReadingTarget, v.parent = saved.Commit, saved.target(), saved.Parent
 }
 
-func (p *page) inspectComparison(view *comparisonInspection) {
-	// The previous scope is already in view.saved. A commit row owns its
-	// own change list, not the file restriction of the comparison underneath.
-	p.comparisonInspection = view
+// A commit of a comparison has its own list of files, not the one file that
+// the comparison may be limited to.
+func (p *page) unlimitTarget() {
 	target := p.ReadingTarget
 	target.SinglePath = ""
 	p.pageState = p.withTarget(target)

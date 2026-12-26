@@ -228,7 +228,7 @@ func (a *App) openCollaborationLocation(v *readLifecycleIntent) error {
 func (a *App) reuseCommentPage(v *readLifecycleIntent, location collaboration.Anchor) bool {
 	s, loc := v.owner, v.commentLocation
 	dest := a.findReadingPage(s, loc.repo, func(q *page) bool {
-		if q.detailsHidden || q.todo != nil || q.comparisonInspection != nil {
+		if q.detailsHidden || q.todo != nil || q.compare.Visiting() {
 			return false
 		}
 		if !readingPending(q) {

@@ -61,7 +61,7 @@ func TestReceiptFactsKeepTheirPublishedOrder(t *testing.T) {
 		feature.SelectionFact.Of(new(feature.SelectionSummary)),
 		readingFact.Of(new(readingSummary)),
 		referenceScopeFact.Of(new(referenceScopeSummary)),
-		configurationFact.Of(new(readingConfigurationSummary)),
+		feature.ConfigurationFact.Of(new(feature.ConfigurationSummary)),
 		bodyFact.Of(new(bodySummary)),
 		feature.LifecycleFact.Of(new(feature.LifecycleSummary)),
 		workspaceFact.Of(new(workspaceSummary)),

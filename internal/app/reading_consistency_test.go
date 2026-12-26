@@ -439,7 +439,7 @@ func TestConsistencyComparisonList(t *testing.T) {
 	cold := dormantReader(t, a, p, cmp)
 	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: cold.id})
 	checkHistoryTable(t, a, order, "", old, next)
-	if cold.comparisonInspection != nil || cold.persistentTarget() != pair {
+	if cold.compare.Visiting() || cold.persistentTarget() != pair {
 		t.Fatal("inspection replayed during restore")
 	}
 }
@@ -488,7 +488,7 @@ func TestConsistencyComparisonGap(t *testing.T) {
 		fileSelectionApply(t, q)
 	}
 	a.uiPost = original
-	if status := cmp.comparisonHistoryObservation(); status.Status != "ready" {
+	if status := cmp.comparison().Observe(); status.Status != "ready" {
 		t.Fatal(status)
 	}
 	consistencyObject(t, a, automation.ObjectRequest{Action: "open", URI: "xggit://ui/history/next", View: pending.View}, "view_changed")

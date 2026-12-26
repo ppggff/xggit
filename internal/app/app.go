@@ -33,6 +33,7 @@ import (
 	"xggit/internal/feature/blame"
 	"xggit/internal/feature/browse"
 	"xggit/internal/feature/catalog"
+	"xggit/internal/feature/compare"
 	"xggit/internal/feature/connections"
 	"xggit/internal/feature/export"
 	"xggit/internal/feature/external"
@@ -100,7 +101,7 @@ type App struct {
 	historyWake                                      *historyScanWake
 	avatars                                          *avatar.Loader
 	branchBudget                                     *historyread.BranchBudget
-	comparisonHistoryRead                            comparisonHistoryRun
+	comparisonHistoryRead                            comparisonRead
 	tabLayouts                                       map[pagekind.Kind]tabLayout
 	visibleMarkdown                                  *markdownui.Runtime
 	diagramBudget                                    markdownui.DiagramBudget
@@ -247,8 +248,8 @@ type sideRow struct {
 }
 type page struct {
 	pageState
-	comparisonInspection *comparisonInspection
-	comparisonEndpoints  [2]gitread.Commit
+	compare  compare.State
+	compared *savedPage // what the page showed before a commit of its comparison
 	pageQueryState
 	historyPageState
 	avatars   avatars.Authors
@@ -297,13 +298,6 @@ type page struct {
 	filesPositionKnown                       bool
 	otherFilesMode                           *otherFilesModeReading
 	detailDisplayOwner                       *page
-	comparisonOnly                           bool
-	comparisonCompact                        bool
-	comparisonMetadata                       bool
-	comparisonHistoryOpen                    bool
-	comparisonCommon                         bool
-	comparisonFileHistory                    bool
-	comparisonHistory                        *comparisonHistoryResult
 	filesReadingVersion, filesRevealSerial   uint64
 	historySource                            pageSource[historyui.ReadingSource]
 	primaryReady                             bool // Actual primary history data, including a valid empty result; runtime only.
@@ -384,7 +378,6 @@ type page struct {
 	recordHistoryVisit   bool // explicit new revision-page read; never persisted
 	artifactKind         string
 	artifactName         string
-	compareA, compareB   string
 	pendingComment       *collaboration.Anchor
 	pendingLine          int
 }

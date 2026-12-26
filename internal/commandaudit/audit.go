@@ -124,7 +124,7 @@ var executionAnchors = map[string]bool{
 	"beginWorkspaceFrame": true, "formDefinition": true, "commandFormDisabled": true, "commandValuesFor": true, "revealGraphLane": true, "sidebarEffectiveCursor": true, "pageSidebarState": true, "sidebarRowKey": true, "sidebarCursorIndex": true, "sidebarKeyMatches": true,
 	"applyWorkspace": true, "applyPageInputs": true, "applyRestoredPageInputs": true, "awaitRestore": true, "awaitBlame": true, "showBlame": true,
 	"startSequencePlan": true, "resolveMessageOpen": true,
-	"messageIntent": true, "loadMessageIntent": true, "readHistoryMetadata": true, "historyRowForMetadata": true, "preparePageCreation": true, "readComparisonCommitPair": true,
+	"messageIntent": true, "loadMessageIntent": true, "readHistoryMetadata": true, "historyRowForMetadata": true, "preparePageCreation": true, "installComparisonEnds": true, "showDetails": true, "availabilityContext.readingPage": true,
 	"fileSelectionGuard": true, "restoreSession": true, "isWorktreeMain": true, "installWorktreeMain": true, "installSourcePages": true, "worktreeMain": true, "updateWorktreeRepository": true, "installRepositoryOrder": true, "installSessionState": true, "preserveMergedReading": true, "selectRepository": true, "applyVisit": true, "navigationReadVisible": true, "panelNavigationReady": true,
 	"opensFromBlame": true, "*page.savedSearchText": true, "*page.savedInputs": true,
 	"preparePageOpen": true, "pageOpenPlan.install": true, "tagHost.Source": true, "tagHost.Object": true, "tagHost.Find": true, "tagHost.Create": true, "tagHost.Leave": true, "tagHost.Open": true, "tagHost.Read": true, "tagPage.Target": true, "tagPage.Guard": true, "newTagHost": true, "resolveSidebarTag": true, "opensTag": true, "*page.shownTag": true, "*page.showTag": true, "tagUIState": true, "publishHistoryLocation": true,
@@ -1322,7 +1322,7 @@ func taskReadScheduler(rel, name string) bool {
 		rel == "internal/app/repository_snapshot_read.go" && name == "readRepositorySnapshot" ||
 		rel == "internal/app/sidebar_reference_read.go" && name == "maintainSidebarReferenceReads" ||
 		rel == "internal/app/directory_derived_read.go" && name == "maintainDirectoryReads" ||
-		rel == "internal/app/comparison_history.go" && name == "maintainComparisonHistoryRead" ||
+		rel == "internal/app/comparison_pages.go" && name == "maintainComparisonHistoryRead" ||
 		rel == "internal/app/catalog_reload_commands.go" && name == "startCatalogReload" ||
 		rel == "internal/app/catalog_source_execution.go" && name == "applyCatalogSource" ||
 		rel == "internal/app/catalog_write_commands.go" && name == "applyCatalogWrite"

@@ -14,10 +14,10 @@ import (
 
 func currentVisit(p *page) visit {
 	v := visit{commits: p.commits, query: cloneUIQuery(p.query), start: p.historyStart, more: p.more, page: p, commit: p.commit, ReadingTarget: p.persistentTarget(), parent: p.parent}
-	if view := p.comparisonInspection; view != nil {
-		v.commit, v.parent = view.commit, view.saved.Parent
-		v.selected = slices.Clone(view.saved.Selected)
-		v.cursor = view.saved.Commit
+	if under, ok := p.compare.Visit(); ok {
+		v.commit, v.parent = under.Commit, p.compared.Parent
+		v.selected = slices.Clone(p.compared.Selected)
+		v.cursor = under.Commit.OID
 		return v
 	}
 	v.cursor = historyGraphCursor(p)
@@ -45,8 +45,8 @@ func visitAlreadyObserved(n *navigation, p *page) bool {
 		sameWindow = &v.commits[0] == &p.commits[0]
 	}
 	current := visit{page: p, commit: p.commit, ReadingTarget: p.persistentTarget()}
-	if view := p.comparisonInspection; view != nil {
-		current.commit = view.commit
+	if under, ok := p.compare.Visit(); ok {
+		current.commit = under.Commit
 	}
 	return sameWindow && sameVisitTarget(v, current) && v.start == p.historyStart && v.selectionRevision == p.selected.Revision() && v.cursor == historyGraphCursor(p)
 }
@@ -171,7 +171,7 @@ func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, ve
 			p.reopenAt(comparisonReading)
 		}
 		p.pageState, p.parent = p.withCommit(v.commit), v.parent
-		p.comparisonInspection = nil
+		p.compare, p.compared = p.compare.WithoutVisit(), nil
 		p.selected.Clear()
 		p.row = -1
 		p.hiddenGraphCursor = ""

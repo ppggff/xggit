@@ -91,7 +91,7 @@ func TestRemoteSummaryRefreshAfterReplacement(t *testing.T) {
 	// the selected commit is replaced by a root with a different parent list.
 	run("history.select", cmdexec.Args{Mode: "replace", Commits: []string{tip, id}})
 	before := p.Comparison
-	if !p.explicitCommitComparison() {
+	if !p.comparison().Explicit() {
 		t.Fatal("missing two-commit comparison")
 	}
 	git("branch", "keep-middle", id)

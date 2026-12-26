@@ -18,6 +18,7 @@ import (
 	"xggit/internal/collaborationview"
 	"xggit/internal/detailui"
 	"xggit/internal/detailview"
+	"xggit/internal/feature/compare"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
@@ -52,7 +53,7 @@ func detailsPanelAvailable(p *page) bool {
 }
 func (a *App) detailFrameToken(s *session, p *page) string {
 	d := renderedDetailPage(p)
-	return cmdkernel.Key([]any{a.detailScene(s, p), p.selected.Revision(), p.commit.OID, p.Comparison, p.comparisonOnly, p.comparisonHistoryObservation(), p.Scope, p.parent, p.stashPart, requestedDetailMode(p), p.currentPath, p.infoOpen, p.comparisonMetadata, p.collaboration.Open, p.filesHidden, p.detailsHidden, p.detailFocus, p.infoReadingVersion, p.restoreParked(), p.restoring(), p.listTarget() != nil, p.detail.next.selected, p.detailJob.Seq, p.detailJob.Busy, p.fileJob.Seq, p.fileJob.Busy, p.primaryJob.Seq, p.primaryJob.Busy, infoDocumentIdentity(d), d.loadingSnapshot, a.prefs.History, a.prefs.Files, a.layoutSize("commit-info", p), a.prefs.HashLength, bookmark.Index(a.prefs.Stars[s.repo.Identity()], bookmark.Bookmark{Kind: "commit", Target: d.commit.OID})})
+	return cmdkernel.Key([]any{a.detailScene(s, p), p.selected.Revision(), p.commit.OID, p.Comparison, p.compare.Only(), p.comparison().Observe(), p.Scope, p.parent, p.stashPart, requestedDetailMode(p), p.currentPath, p.infoOpen, p.compare.Metadata(), p.collaboration.Open, p.filesHidden, p.detailsHidden, p.detailFocus, p.infoReadingVersion, p.restoreParked(), p.restoring(), p.listTarget() != nil, p.detail.next.selected, p.detailJob.Seq, p.detailJob.Busy, p.fileJob.Seq, p.fileJob.Busy, p.primaryJob.Seq, p.primaryJob.Busy, infoDocumentIdentity(d), d.loadingSnapshot, a.prefs.History, a.prefs.Files, a.layoutSize("commit-info", p), a.prefs.HashLength, bookmark.Index(a.prefs.Stars[s.repo.Identity()], bookmark.Bookmark{Kind: "commit", Target: d.commit.OID})})
 }
 
 func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInfo bool) detailFrame {
@@ -77,8 +78,8 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 		color := paint.Control(icon)
 		return detailview.Control{Key: key, Label: tr(c, label), Tooltip: tr(c, label), Icon: icon, IconColor: color, Disabled: disabled}
 	}
-	w := detailview.Workspace{Scene: f.scene, Token: f.token, HasHistory: hasHistory(p) || p.kind == pagekind.Compare && (p.comparisonInspection != nil || p.explicitCommitComparison()), DetailsHidden: p.detailsHidden, DetailFocus: p.detailFocus, History: a.prefs.History}
-	w.CompactHistory = p.kind == pagekind.Compare && p.comparisonCompact && !p.comparisonHistoryOpen && p.hasComparisonTable()
+	w := detailview.Workspace{Scene: f.scene, Token: f.token, HasHistory: hasHistory(p) || p.kind == pagekind.Compare && (p.compare.Visiting() || p.comparison().Explicit()), DetailsHidden: p.detailsHidden, DetailFocus: p.detailFocus, History: a.prefs.History}
+	w.CompactHistory = p.kind == pagekind.Compare && p.compare.Compact() && !p.compare.Listed() && p.hasComparisonTable()
 	if p.kind == pagekind.Todo {
 		w.MarkLayers = a.cliTodoMarkLayers(s, p)
 	}
@@ -101,7 +102,7 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 			c.After(delay)
 		} else {
 			target := p.commit.Subject()
-			if p.explicitCommitComparison() {
+			if p.comparison().Explicit() {
 				target = a.short(p.Comparison.Old) + " → " + a.short(p.Comparison.New)
 			}
 			if target == "" {
@@ -122,12 +123,12 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 	if v.ListOnly {
 		v.InfoOpen = false
 	}
-	if d.selected.Len() == 2 || d.kind == pagekind.Compare && d.comparisonInspection == nil {
+	if d.selected.Len() == 2 || d.kind == pagekind.Compare && !d.compare.Visiting() {
 		v.Subject = tr(c, "版本比较")
 	}
-	if d.explicitCommitComparison() {
+	if d.comparison().Explicit() {
 		v.OID = d.Comparison.New
-		commits := d.comparisonCommitPair()
+		commits := d.comparison().Commits()
 		for i, id := range [2]string{d.Comparison.Old, d.Comparison.New} {
 			commit := commits[i]
 			side := tr(c, [2]string{"旧侧", "新侧"}[i])
@@ -148,15 +149,15 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 				v.ComparedInfo[i] = detailview.ComparisonInfo{Author: commit.Author, Date: time.Unix(commit.Time, 0).Format("2006-01-02"), Title: side + " · " + row.Subject, Parents: commit.Parents, Info: info}
 			}
 		}
-		v.Swap = control("交换比较方向", "", "comparison.swap", cmdexec.Args{}, disabled || comparisonSwapDisabled(p) != "")
+		v.Swap = control("交换比较方向", "", "comparison.swap", cmdexec.Args{}, disabled || p.comparisonReading().SwapBlocked() != "")
 		v.Swap.Label = "↔"
 		if includeCommitInfo && v.InfoOpen {
 			label := "展开完整记录"
-			if p.comparisonMetadata {
+			if p.compare.Metadata() {
 				label = "收起完整记录"
 			}
-			v.Metadata = control(label, "", "layout.panel", cmdexec.Args{Panel: "comparison-metadata", Visible: cmdexec.Bool(!p.comparisonMetadata)}, disabled)
-			v.Metadata.Selected = p.comparisonMetadata
+			v.Metadata = control(label, "", "layout.panel", cmdexec.Args{Panel: compare.Metadata, Visible: cmdexec.Bool(!p.compare.Metadata())}, disabled)
+			v.Metadata.Selected = p.compare.Metadata()
 		}
 
 	} else if includeCommitInfo && v.InfoOpen && v.OID != "" {
@@ -181,7 +182,7 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 			addChoice("mode", []string{"变更", "文件树"}[i], "detail.mode", cmdexec.Args{Mode: mode}, requestedDetailMode(d) == i)
 		}
 		for i := range min(len(d.stashParts), 4) {
-			addChoice("stash", []string{"整体", "已暂存", "未暂存", "未跟踪"}[i], "comparison.configure", cmdexec.Args{Part: stashPartNames[i]}, d.stashPart == i)
+			addChoice("stash", []string{"整体", "已暂存", "未暂存", "未跟踪"}[i], "comparison.configure", cmdexec.Args{Part: compare.Parts[i]}, d.stashPart == i)
 		}
 	}
 	menus := []detailview.MenuItem{}
@@ -198,7 +199,7 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 			menus = append(menus, detailview.MenuItem{Menu: "working-overflow", Separator: true})
 		}
 	}
-	if !v.Working && len(d.stashParts) == 0 && len(d.commit.Parents) > 1 && d.selected.Len() != 2 && (d.kind != pagekind.Compare || d.comparisonInspection != nil) {
+	if !v.Working && len(d.stashParts) == 0 && len(d.commit.Parents) > 1 && d.selected.Len() != 2 && (d.kind != pagekind.Compare || d.compare.Visiting()) {
 		v.ParentMenu = detailview.Control{Key: "parents", Label: fmt.Sprintf(tr(c, "父版本 %d"), d.parent+1)}
 		for i, id := range d.commit.Parents {
 			addMenu("parent", fmt.Sprintf(tr(c, "父 %d · %s"), i+1, a.parentShort(id, d.commit.Parents)), "comparison.configure", cmdexec.Args{Parent: strconv.Itoa(i + 1)}, false)
@@ -253,7 +254,7 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 	}
 	b := bookmark.Bookmark{Kind: "commit", Target: d.commit.OID, Label: a.short(d.commit.OID) + " " + d.commit.Subject()}
 	addMenu("commit", "收藏 / 取消收藏", "favorite.set", cmdexec.Args{Kind: b.Kind, Target: b.Target, Name: b.Label, Enabled: cmdexec.Bool(bookmark.Index(a.prefs.Stars[s.repo.Identity()], b) < 0)}, d.commit.OID == "")
-	addMenu("commit", "交换比较方向", "comparison.swap", cmdexec.Args{}, comparisonSwapDisabled(d) != "")
+	addMenu("commit", "交换比较方向", "comparison.swap", cmdexec.Args{}, d.comparisonReading().SwapBlocked() != "")
 	if readingPage(p) && !v.ListOnly {
 		label, icon := "最大化详情", "expand"
 		if p.detailFocus {
@@ -316,7 +317,7 @@ func (p *page) commitTextMatchers() (query gitread.Query, locate, filter *regexp
 		query.Kind = "提交信息"
 	}
 	if find := p.activeHistoryFind(); find.Enabled && (find.Pinned != "" || find.Kind != "" || find.Regexp) {
-		locate = searchterm.Highlights(searchterm.Of(*find))["subject"]
+		locate = searchterm.Highlights(searchterm.Of(find))["subject"]
 	}
 	return query, locate, filter
 }

@@ -13,7 +13,7 @@ import (
 
 // plainTypes are data although their own fields do not show it: values of other
 // modules, and a text that never changes once it is made.
-var plainTypes = []string{"time.Time", "github.com/egoist/mygo/ui/editor.Selection", "github.com/egoist/mygo/ui/editor.Token", "xggit/internal/readingcontrol.Text"}
+var plainTypes = []string{"time.Time", "hash/maphash.Seed", "github.com/egoist/mygo/ui/editor.Selection", "github.com/egoist/mygo/ui/editor.Token", "xggit/internal/readingcontrol.Text"}
 
 // checkFeatureState keeps the state and the content of a feature plain data that
 // only their package can change. State is one, and so is every structure that

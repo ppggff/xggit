@@ -63,7 +63,7 @@ func (a *App) cliViewToken(s *session, p *page) string {
 	// changed (a fold, comparison filter, gap read or inspection).
 	rows := ""
 	if p.hasComparisonTable() {
-		rows = cmdkernel.Key([]any{p.historyListProjection().key, p.comparisonFind, p.comparisonInspection != nil})
+		rows = cmdkernel.Key([]any{p.historyListProjection().key, p.compare.Find(), p.compare.Visiting()})
 	} else if hasHistory(p) {
 		rows = historyReadingRowsToken(p)
 	}

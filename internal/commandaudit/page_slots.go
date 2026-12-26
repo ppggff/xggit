@@ -27,7 +27,7 @@ func pageSlotSource(r *Report, rel string, file *ast.File) {
 		".beginPrimary":    {history + "beginHistoryRead", "page_restore_read.go:beginPageRestore"},
 		".endPrimary":      {slots + "beginPrimary", history + "beginHistoryRead", "page_restore_read.go:beginPageRestore"},
 
-		".detail.park":    {slots + "awaitRestore", slots + "reopenFile", slots + "retargetDetail", slots + "dropDetailMode", "comparison_inspection.go:applyComparisonInspection", "reading_configuration.go:applyReadingConfiguration", "reading_transition.go:applyReadingTransition"},
+		".detail.park":    {slots + "awaitRestore", slots + "reopenFile", slots + "retargetDetail", slots + "dropDetailMode", "comparison_pages.go:showDetails", "comparison_pages.go:Configure", "reading_transition.go:applyReadingTransition"},
 		".detail.replace": {slots + "retargetDetail"},
 		".detail.begin":   {detail + "beginDetailRead"},
 		".detail.stop":    {detail + "beginDetailRead"},
@@ -42,7 +42,7 @@ func pageSlotSource(r *Report, rel string, file *ast.File) {
 	}
 	writers := map[string][]string{
 		".detail.shown":         {"app.go:clearCommitDetailsState", detail + "installDetailResult", "detail_requests.go:rememberDetail"},
-		".detail.next.selected": {detail + "installDetailResult", "detail_requests.go:rememberDetail", "history_selection_execution.go:applyHistorySelection", "catalog_source_execution.go:installCatalogSource", "reading_configuration.go:applyReadingConfiguration"},
+		".detail.next.selected": {detail + "installDetailResult", "detail_requests.go:rememberDetail", "history_selection_execution.go:applyHistorySelection", "catalog_source_execution.go:installCatalogSource", "comparison_pages.go:Configure"},
 		".detail.next.mode":     {"history_selection_execution.go:applyHistorySelection"},
 		".detail.next.path":     {detail + "installDetailResult"},
 		".detail.next.side":     {detail + "installDetailResult", "reading_transition.go:clearPending"},

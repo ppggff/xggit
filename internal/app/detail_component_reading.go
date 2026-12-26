@@ -7,8 +7,8 @@ import (
 )
 
 func infoDocumentIdentity(p *page) string {
-	if p.explicitCommitComparison() {
-		return cmdkernel.Key(p.comparisonCommitPair()) + comparisonIdentity(p)
+	if p.comparison().Explicit() {
+		return cmdkernel.Key(p.comparison().Commits()) + comparisonIdentity(p)
 	}
 	return cmdkernel.Key(p.commit)
 }

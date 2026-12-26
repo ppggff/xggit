@@ -21,7 +21,7 @@ var receiptFacts = map[string]string{
 	"bodyFact":               "internal/app/read_lifecycle.go",
 	"CatalogFact":            "internal/feature/catalog.go",
 	"ClipboardFact":          "internal/feature/output.go",
-	"configurationFact":      "internal/app/reading_configuration.go",
+	"ConfigurationFact":      "internal/feature/reading.go",
 	"directoryFact":          "internal/app/directory_read_execution.go",
 	"ProgramFact":            "internal/feature/connections/summary.go",
 	"ExportFact":             "internal/feature/output.go",

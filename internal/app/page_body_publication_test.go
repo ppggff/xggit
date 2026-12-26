@@ -158,7 +158,7 @@ func TestReadingConfigurationWorkingAndStashScopes(t *testing.T) {
 	stash := a.current().current()
 	readRun(t, a, wait, "comparison.configure", cmdexec.Args{IgnoreSpace: cmdexec.Bool(true)})
 	r := readRun(t, a, wait, "comparison.configure", cmdexec.Args{Part: "staged"})
-	if stash.stashPart != 1 || !stash.Comparison.IgnoreSpace || configurationFact.In(r.Receipts[0].Effects[0].After).Part != 1 {
+	if stash.stashPart != 1 || !stash.Comparison.IgnoreSpace || feature.ConfigurationFact.In(r.Receipts[0].Effects[0].After).Part != 1 {
 		t.Fatal("stash configuration/receipt incorrect")
 	}
 	saved := capturePage(stash)

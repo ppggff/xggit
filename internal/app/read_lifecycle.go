@@ -56,8 +56,6 @@ type readLifecycleIntent struct {
 	diff                                *diffReadingIntent
 	load                                *historyLoadIntent
 	fold                                *historyFoldIntent
-	swap                                *readingConfigurationSummary
-	inspected                           gitread.Commit
 	activate                            bool
 	fence                               readingFence
 	focusLocate, focusWork, focusRecent uint64
@@ -89,7 +87,7 @@ func readLifecycleCommand(id string) bool {
 		return true
 	}
 	switch id {
-	case "repo.open", "repo.ssh.open", "catalog.activate", "page.refresh", "page.query.retry", "navigation.recent.open", "navigation.files.activate", "navigation.files.load", "worktree.activate", "history.main", "navigation.back", "navigation.forward", "history.order", "history.condition.remove", "comparison.configure", "comparison.swap", "comparison.inspect", "history.load", "history.filter.add", "history.filters.clear", "search.navigate", "history.scope", "detail.mode", "file.side", "file.history.configure", "file.load":
+	case "repo.open", "repo.ssh.open", "catalog.activate", "page.refresh", "page.query.retry", "navigation.recent.open", "navigation.files.activate", "navigation.files.load", "worktree.activate", "history.main", "navigation.back", "navigation.forward", "history.order", "history.condition.remove", "history.load", "history.filter.add", "history.filters.clear", "search.navigate", "history.scope", "detail.mode", "file.side", "file.history.configure", "file.load":
 		return true
 	}
 	return false
@@ -174,15 +172,6 @@ func (a *App) resolveReadLifecycle(id string, args cmdexec.Args) (*readLifecycle
 			}
 		}
 		v.owner, v.origin, v.location = s, p, p.repo.Location()
-		if id == "comparison.inspect" {
-			if !a.foregroundPage(s, p) || a.workspaceModalOpen() {
-				return nil, fmt.Errorf("比较需要在当前页面查看")
-			}
-			v.inspected, err = prepareComparisonInspection(p, args.Target)
-			if err != nil {
-				return nil, err
-			}
-		}
 		if id == "worktree.activate" {
 			if err := validateWorktreeActivation(s, p, args); err != nil {
 				return nil, err
@@ -200,12 +189,8 @@ func (a *App) resolveReadLifecycle(id string, args cmdexec.Args) (*readLifecycle
 				return nil, err
 			}
 		}
-		if err := validateReadingConfiguration(id, args, s, p); err != nil {
+		if err := validateHistoryConfiguration(id, args, s, p); err != nil {
 			return nil, err
-		}
-		if id == "comparison.swap" {
-			value := readingConfiguration(p)
-			v.swap = &value
 		}
 		v.inputs, err = prepareHistoryInputs(id, args, p)
 		if err != nil {
@@ -340,10 +325,6 @@ func (a *App) newReadLifecycleExecution(result cmdexec.Result, v *readLifecycleI
 		value := v.load.window
 		historyWindowFact.Set(&target, &value)
 	}
-	if v.swap != nil {
-		value := *v.swap
-		configurationFact.Set(&target, &value)
-	}
 	if v.reading != nil {
 		value := v.reading.target()
 		readingFact.Set(&target, &value)
@@ -396,7 +377,7 @@ func (a *App) newReadLifecycleExecution(result cmdexec.Result, v *readLifecycleI
 		v.message = nil
 		v.commentLocation = nil
 		v.owner, v.origin, v.focus, v.binding, v.record, v.referenceScope = nil, nil, nil, nil, nil, nil
-		v.load, v.swap, v.fold, v.diff, v.inputs = nil, nil, nil, nil, nil
+		v.load, v.fold, v.diff, v.inputs = nil, nil, nil, nil
 		if f := v.fixedFile; f != nil {
 			f.owner = nil
 			f.origin = nil
@@ -496,10 +477,8 @@ func (a *App) applyReadLifecycle(e *cmdexec.Execution) error {
 			return err
 		}
 		a.openConfigured(e, location, &cfg)
-	case "comparison.inspect":
-		return a.applyComparisonInspection(e)
-	case "history.order", "history.condition.remove", "comparison.configure", "comparison.swap":
-		return a.applyReadingConfiguration(v)
+	case "history.order", "history.condition.remove":
+		a.applyHistoryConfiguration(v)
 	case "history.load":
 		return a.applyHistoryLoad(v)
 	case "search.navigate":
@@ -694,13 +673,9 @@ func (a *App) lifecycleValue(s *session, p *page, r *gitread.Repo, phase string)
 
 // Only the model swap belongs in apply. Callers prepare values and keep disk
 // writes, cancellation and required follow-on registration outside the commit.
-func (a *App) publishReadLifecycle(e *cmdexec.Execution, kind string, before, after feature.LifecycleSummary, apply func(), config ...readingConfigurationSummary) bool {
+func (a *App) publishReadLifecycle(e *cmdexec.Execution, kind string, before, after feature.LifecycleSummary, apply func()) bool {
 	b := cmdkernel.Target{Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&before)}}
 	z := cmdkernel.Target{Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&after)}}
-	if len(config) == 2 {
-		configurationFact.Set(&b, &config[0])
-		configurationFact.Set(&z, &config[1])
-	}
 	return a.publishReadModel(e, kind, b, z, apply)
 }
 

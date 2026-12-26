@@ -19,6 +19,7 @@ const (
 	operationsFeature      = "xggit/internal/feature/operations"
 	blameFeature           = "xggit/internal/feature/blame"
 	searchFeature          = "xggit/internal/feature/search"
+	compareFeature         = "xggit/internal/feature/compare"
 	activityFeature        = "xggit/internal/feature/activity"
 	exportFeature          = "xggit/internal/feature/export"
 	versionsFeature        = "xggit/internal/feature/versions"

@@ -384,7 +384,7 @@ func (a *App) publishHistoryLocation(e *cmdexec.Execution, prepared locatedHisto
 			if v.latest || v.dormant != nil && !outside {
 				destination.detailFocus = false
 				destination.detailsHidden = false
-				destination.comparisonOnly = false
+				destination.compare = destination.compare.WithOnly(false)
 			}
 			destination.primaryReady = true
 			if v.dormant != nil && !outside {

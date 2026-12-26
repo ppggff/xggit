@@ -90,7 +90,7 @@ func detailSettled(p *page) bool {
 	return p.hasSource() || p.hasDiff() || p.detailJob.Completed
 }
 func comparisonHasDetails(p *page) bool {
-	return p.comparisonInspection != nil || p.explicitCommitComparison()
+	return p.compare.Visiting() || p.comparison().Explicit()
 }
 func searchReady(p *page) bool      { return !p.searchWaiting() && p.search.Shown() }
 func primaryCompleted(p *page) bool { return p.primaryJob.Completed }

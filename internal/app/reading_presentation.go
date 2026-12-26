@@ -11,6 +11,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/compare"
 	"xggit/internal/filebodyview"
 	"xggit/internal/filecontent"
 	"xggit/internal/gitread"
@@ -269,6 +270,8 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 		}
 	case "layout.panel":
 		before = feature.PresentationSummary{Kind: "panel", Field: args.Panel, DetailsVisible: !p.detailsHidden, FilesVisible: !p.filesHidden, Focused: p.detailFocus}
+		var shown compare.State
+		listed := args.Panel == compare.Between || args.Panel == compare.Shared || args.Panel == compare.OfFile
 		switch args.Panel {
 		case "details":
 			if !detailsPanelAvailable(p) {
@@ -293,36 +296,20 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 			}
 			before.Visible = p.searchPanel.Open()
 		case "commit-info":
-			if !readingPage(p) || p.commit.OID == "" && !p.explicitCommitComparison() {
+			if !readingPage(p) || p.commit.OID == "" && !p.comparison().Explicit() {
 				return fail("请先选择提交")
 			}
 			before.Visible = p.infoOpen
-		case "comparison-metadata":
-			if !p.explicitCommitComparison() || !p.infoOpen || detailTargetPending(p) {
-				return fail("请先展开比较信息")
+		case compare.Metadata, compare.Compact, compare.Items, compare.Between, compare.Shared, compare.OfFile:
+			next, err := p.comparisonReading().Showing(args.Panel, *args.Visible)
+			if err != nil {
+				return fail(err.Error())
 			}
-			before.Visible = p.comparisonMetadata
-		case "comparison-compact":
-			if _, _, ok := p.comparisonListPair(); p.kind != pagekind.Compare || !ok {
-				return fail("当前页面没有可读取的比较历史")
+			shown = next
+			before.Visible = p.compare.Shows(args.Panel)
+			if listed {
+				before = p.compare.Describe(before)
 			}
-			before.Visible = p.comparisonCompact
-		case "comparison-items":
-			if p.comparisonInspection != nil {
-				return fail("请先返回比较")
-			}
-			if !hasHistory(p) || *args.Visible && !p.explicitCommitComparison() {
-				return fail("请选择恰好两个提交进行比较")
-			}
-			before.Visible = p.comparisonOnly
-		case "comparison-history", "comparison-common", "comparison-file-history":
-			_, _, paired := p.comparisonListPair()
-			path, _ := p.comparisonListFile()
-			if p.kind != pagekind.Compare || !paired || args.Panel == "comparison-file-history" && *args.Visible && path == "" {
-				return fail("当前页面没有可读取的比较历史")
-			}
-			before.ComparisonHistory, before.ComparisonCommon, before.ComparisonFile = p.comparisonHistoryOpen, p.comparisonCommon, p.comparisonFileHistory
-			before.Visible = map[string]bool{"comparison-history": p.comparisonHistoryOpen, "comparison-common": p.comparisonCommon, "comparison-file-history": p.comparisonFileHistory}[args.Panel]
 		default:
 			return fail("当前页面不支持此面板")
 		}
@@ -335,14 +322,8 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 		if args.Panel == "files" {
 			after.FilesVisible = *args.Visible
 		}
-		switch args.Panel {
-		case "comparison-history":
-			after.ComparisonHistory = *args.Visible
-		case "comparison-common":
-			after.ComparisonCommon = *args.Visible
-		case "comparison-file-history":
-			after.ComparisonFile = *args.Visible
-			after.ComparisonHistory = true
+		if listed {
+			after = shown.Describe(after)
 		}
 		swap = func() {
 			switch args.Panel {
@@ -363,17 +344,8 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 				p.searchPanel = p.searchPanel.Showing(*args.Visible)
 			case "commit-info":
 				p.infoOpen = *args.Visible
-			case "comparison-metadata":
-				p.comparisonMetadata = *args.Visible
-			case "comparison-compact":
-				p.comparisonCompact = *args.Visible
-			case "comparison-items":
-				p.comparisonOnly = *args.Visible
-			case "comparison-history", "comparison-common", "comparison-file-history":
-				p.comparisonHistoryOpen, p.comparisonCommon, p.comparisonFileHistory = after.ComparisonHistory, after.ComparisonCommon, after.ComparisonFile
-				if p.comparisonHistory != nil && p.comparisonHistory.err != "" {
-					p.comparisonHistory = nil
-				}
+			case compare.Metadata, compare.Compact, compare.Items, compare.Between, compare.Shared, compare.OfFile:
+				p.compare = shown
 			}
 		}
 	case "layout.detail", "file.view":

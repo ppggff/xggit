@@ -31,8 +31,8 @@ func TestDetailUIPackagesRejectAuthoritySharedValuesAndSlotEscapes(t *testing.T)
 		{"internal/detailui/helper.go", `func helper(c *ui.Context){ui.Text(c,"parent").OnClick(func(){})}`, "executes outside semantic report"},
 		{"internal/app/detail_host.go", `func(a *App)consumeDetailReport(f detailFrame,r detailui.Report)error{return nil}`, "source or lifecycle guard missing"},
 		{"internal/app/detail_component_reading.go", `func(p *page)archiveDisplayedInfoPose(d *page){d.infoY=p.infoY}`, "source or lifecycle guard missing"},
-		{"internal/app/comparison_history.go", `func(a *App)maintainComparisonHistoryRead(){a.runTask(a.commands.active,nil,&active.job,repo.Location(),"comparison-history",resources,cmdkernel.DiscardCanceledRead,work)}`, "task scheduler omits explicit owner"},
-		{"internal/app/comparison_history.go", `func(a *App)maintainComparisonHistoryRead(){a.runTask(nil,nil,&active.job,repo.Location(),"comparison-history",resources,cmdkernel.DiscardCanceledRead,work)}`, "comparison history publisher loses page or query guard"},
+		{"internal/app/comparison_pages.go", `func(a *App)maintainComparisonHistoryRead(){a.runTask(a.commands.active,nil,&active.job,repo.Location(),"comparison-history",resources,cmdkernel.DiscardCanceledRead,work)}`, "task scheduler omits explicit owner"},
+		{"internal/app/comparison_pages.go", `func(a *App)maintainComparisonHistoryRead(){a.runTask(nil,nil,&active.job,repo.Location(),"comparison-history",resources,cmdkernel.DiscardCanceledRead,work)}`, "comparison history publisher loses page or query guard"},
 	} {
 		root := t.TempDir()
 		writeSource(t, root, "base.go", fixture)

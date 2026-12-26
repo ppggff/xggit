@@ -62,7 +62,7 @@ func (a *App) historyFrameTokenForMenu(s *session, p *page, menuToken string) st
 	if p.historyFind.Enabled && !p.hasComparisonTable() {
 		locate = p.historyLocate()
 	}
-	return cmdkernel.Key([]any{a.historyScene(s, p), menuToken, historyProjectionToken(p), historySelectionToken(p), captureInputs(p), p.failedQuery, p.primaryJob.Seq, p.historyFilter().editable, p.draft.Term(), p.termSelection.token(), locate.status, locate.failure, p.historyFindRevision, locate.generation, p.primaryJob.Busy, p.primaryJob.Err, a.exports.Slot().Seq, a.exports.Slot().Busy, a.prefs.HashLength, a.prefs.GraphLaneSpacing, a.prefs.Searches[recordKey(p.repo)], p.searchPanel, p.onlyFile, p.follow, p.historyReadingVersion, p.historyGraphReadingVersion, p.historyConditionReadingVersion, a.tabLayouts[p.kind].revision, p.Comparison, p.comparisonOnly, p.comparisonHistoryObservation()})
+	return cmdkernel.Key([]any{a.historyScene(s, p), menuToken, historyProjectionToken(p), historySelectionToken(p), captureInputs(p), p.failedQuery, p.primaryJob.Seq, p.historyFilter().editable, p.draft.Term(), p.termSelection.token(), locate.status, locate.failure, p.historyFindRevision, locate.generation, p.primaryJob.Busy, p.primaryJob.Err, a.exports.Slot().Seq, a.exports.Slot().Busy, a.prefs.HashLength, a.prefs.GraphLaneSpacing, a.prefs.Searches[recordKey(p.repo)], p.searchPanel, p.onlyFile, p.follow, p.historyReadingVersion, p.historyGraphReadingVersion, p.historyConditionReadingVersion, a.tabLayouts[p.kind].revision, p.Comparison, p.compare.Only(), p.comparison().Observe()})
 }
 func historyMenuValues(items []navigationview.MenuItem) []historyview.MenuItem {
 	out := make([]historyview.MenuItem, len(items))
@@ -184,7 +184,7 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 	}
 	v.Query = field("query", p.draft.Text(), "历史搜索", "输入搜索内容，按 / 选择类型…")
 	display := p.displayedHistory()
-	findState := *p.activeHistoryFind()
+	findState := p.activeHistoryFind()
 	v.LocateMode, v.LocalSearch = findState.Enabled, display.mode != ""
 	filter := p.historyFilter()
 	f.editBlocked = !v.LocalSearch && !filter.editable
@@ -309,7 +309,7 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 	}
 	if p.selected.Len() == 2 {
 		v.Compare = f.control(f.tr("固定比较"), "", "comparison.pin", cmdexec.Args{}, false, false)
-		if p.explicitCommitComparison() {
+		if p.comparison().Explicit() {
 			v.LoadControls = append(v.LoadControls, f.control(f.tr("仅显示比较项"), "", "layout.panel", cmdexec.Args{Panel: "comparison-items", Visible: cmdexec.Bool(true)}, false, false))
 		}
 	} else if p.selected.Len() > 2 {
@@ -382,12 +382,12 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 			badges[id] = a.historyBadgeValues(c, refs)
 		}
 		var sides []string
-		if display.fixed && v.ComparisonOpen && p.comparisonHistoryObservation().Status == "ready" {
+		if display.fixed && v.ComparisonOpen && p.comparison().Observe().Status == "ready" {
 			sides = make([]string, doc.Count())
 			labels := map[string]string{"old": f.tr("旧侧"), "new": f.tr("新侧"), "common": f.tr("共同")}
-			for _, r := range p.comparisonHistory.history.Rows {
-				if i, ok := doc.Index(r.Commit.OID); ok {
-					sides[i] = labels[r.Side]
+			for oid, side := range p.compare.Timeline().Sides() {
+				if i, ok := doc.Index(oid); ok {
+					sides[i] = labels[side]
 				}
 			}
 		}

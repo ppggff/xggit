@@ -1,6 +1,9 @@
 package feature
 
-import "xggit/internal/cmdkernel"
+import (
+	"xggit/internal/cmdkernel"
+	"xggit/internal/gitread"
+)
 
 // PresentationSummary is how a page and its panels are laid out and read,
 // without the text they show. A focus or a heading in it is one that was asked
@@ -82,3 +85,19 @@ func ReadingStart(command, location string, guard cmdkernel.Guard, facts ...cmdk
 	asked := LifecycleSummary{Operation: command, Phase: "requested", Location: location}
 	return Start{Guard: guard, Target: cmdkernel.Target{Owner: guard.Owner, Facts: append(cmdkernel.Facts{LifecycleFact.Of(&asked)}, facts...)}}
 }
+
+// ConfigurationSummary is what a page compares and in which order it lists
+// commits. Parent counts from one.
+type ConfigurationSummary struct {
+	Comparison gitread.Comparison `json:"comparison"`
+	Scope      string             `json:"scope,omitempty"`
+	Part       int                `json:"stashPart"`
+	Parent     int                `json:"parent"`
+	Order      string             `json:"order,omitempty"`
+}
+
+var ConfigurationFact = cmdkernel.NewFact[ConfigurationSummary](330, "configuration")
+
+// PageReader is an intent after which the application reads its page anew. What
+// the results still belong to depends on each read, so the application says it.
+type PageReader interface{ ReadsPage() }

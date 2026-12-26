@@ -5,6 +5,7 @@ import (
 
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
+	"xggit/internal/gitread"
 )
 
 func TestRenamedComparisonTreeKeepsOldSource(t *testing.T) {
@@ -35,7 +36,7 @@ func TestComparisonRowsRefreshAfterEndpointLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	q.comparisonEndpoints[0] = old
+	q.compare = q.compare.WithEnds([2]gitread.Commit{old, {}})
 	after := q.historyListProjection()
 	if before.mode != "endpoints" || before.key == after.key || after.layout.Rows[1].Commit.Author != old.Author {
 		t.Fatal("cached placeholder survived endpoint load")
@@ -60,7 +61,7 @@ func TestExplicitComparisonAfterInspect(t *testing.T) {
 	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
 	reopen := showFile(t, a, req, wait)(automation.GitRequest{Old: pair.Old, New: pair.New})
 	checkComparisonEndpoints(t, reopen)
-	if reopen == q || q.comparisonInspection == nil || reopen.Comparison != pair {
+	if reopen == q || !q.compare.Visiting() || reopen.Comparison != pair {
 		t.Fatal("whole comparison must preserve the inspection and show the requested pair")
 	}
 }
@@ -122,7 +123,7 @@ func TestSearchSelectionDuringReadingRestore(t *testing.T) {
 
 func checkComparisonEndpoints(t *testing.T, p *page) {
 	t.Helper()
-	for i, c := range p.comparisonCommitPair() {
+	for i, c := range p.comparison().Commits() {
 		id := [2]string{p.Comparison.Old, p.Comparison.New}[i]
 		want, err := p.repo.Commit(t.Context(), id)
 		if err != nil {

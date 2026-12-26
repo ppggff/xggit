@@ -417,8 +417,8 @@ func TestComparisonListSearchSharesToolbarAndKeepsOriginalRange(t *testing.T) {
 				t.Fatal(err)
 			}
 			tt.Type("First")
-			if !tt.HasText("First") || tt.HasText("Second") || p.comparisonFind.Query != "First" || p.historyFind.Query != "" {
-				t.Fatal("comparison search did not filter actual rows independently", p.comparisonFind, a.error)
+			if !tt.HasText("First") || tt.HasText("Second") || p.compare.Find().Query != "First" || p.historyFind.Query != "" {
+				t.Fatal("comparison search did not filter actual rows independently", p.compare.Find(), a.error)
 			}
 			readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "locate"})
 			tt.Frame()
@@ -426,8 +426,8 @@ func TestComparisonListSearchSharesToolbarAndKeepsOriginalRange(t *testing.T) {
 				t.Fatal("locate should retain the comparison rows")
 			}
 			readRun(t, a, wait, "history.find", cmdexec.Args{Direction: "next"})
-			if p.comparisonFind.Current != old || p.Comparison != before || p.primaryJob.Seq != job {
-				t.Fatal("search moved the comparison while locating the matching row", p.comparisonFind)
+			if p.compare.Find().Current != old || p.Comparison != before || p.primaryJob.Seq != job {
+				t.Fatal("search moved the comparison while locating the matching row", p.compare.Find())
 			}
 			tt.Frame()
 			if p.historyFindReveal != 0 || p.historyRevealIndex != -1 {
@@ -436,7 +436,7 @@ func TestComparisonListSearchSharesToolbarAndKeepsOriginalRange(t *testing.T) {
 			saved := roundTripFindPage(t, capturePage(p))
 			restored := newPage(p.repo, p.title, p.kind)
 			applyPageInputs(restored, saved)
-			if restored.comparisonFind != p.comparisonFind || restored.historyFind != p.historyFind {
+			if restored.compare.Find() != p.compare.Find() || restored.historyFind != p.historyFind {
 				t.Fatal("workspace did not retain independent list searches")
 			}
 		})

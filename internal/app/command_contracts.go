@@ -34,7 +34,7 @@ const (
 	stateCLIMarks        feature.StateID = "cli-marks"
 	stateWorkspace       feature.StateID = feature.StateWorkspace
 	stateHistory         feature.StateID = feature.StateHistory
-	stateFileReading     feature.StateID = "file-reading"
+	stateFileReading     feature.StateID = feature.StateFileReading
 	stateTabLayout       feature.StateID = feature.StateTabLayout
 	stateReader          feature.StateID = "reader"
 	statePageListReading feature.StateID = "page-list-reading"

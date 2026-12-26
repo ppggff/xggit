@@ -42,7 +42,6 @@ const (
 	availableSSHOpen        feature.AvailabilityID = "ssh-open"
 	availableHistoryFold    feature.AvailabilityID = "history-fold"
 	availableHistoryLoad    feature.AvailabilityID = "history-load"
-	availableComparisonSwap feature.AvailabilityID = "comparison-swap"
 	availableFiles          feature.AvailabilityID = "files"
 	availableResult         feature.AvailabilityID = feature.AvailableResult
 	availableReading        feature.AvailabilityID = "reading"
@@ -200,7 +199,6 @@ func buildCommandAvailabilityProfiles() map[feature.AvailabilityID]availabilityP
 			}
 			return historyLoadDisabled(a.page, mode)
 		})}},
-		availableComparisonSwap: {rules: []availabilityRule{closing, owner, availabilityFinish(func(a availabilityContext, _ commandDefinition) string { return comparisonSwapDisabled(a.page) })}},
 		availableFiles: base(availabilityCheck(func(a availabilityContext, d commandDefinition) string {
 			p := a.page
 			if !readingPage(p) {

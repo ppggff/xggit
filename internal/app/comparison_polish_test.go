@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/compare"
 	"xggit/internal/gitread"
 	"xggit/internal/refname"
 
@@ -133,7 +134,7 @@ func TestComparisonPolishCompactScopeAndRestore(t *testing.T) {
 	readRun(t, a, wait, "layout.panel", cmdexec.Args{Panel: "commit-info", Visible: cmdexec.Bool(true)})
 	settleKeyboard(tt)
 	click("展开完整记录")
-	if !comparisonOptions(q).Metadata || !comparisonOptions(q).History.Compact || height != a.prefs.History || p.comparisonCompact {
+	if !comparisonOptions(q).Metadata || !comparisonOptions(q).History.Compact || height != a.prefs.History || p.compare.Compact() {
 		t.Fatal("unscoped presentation", a.error)
 	}
 	decoded := decodeAppSavedPage(encodeAppSavedPage(capturePage(q)))
@@ -141,7 +142,7 @@ func TestComparisonPolishCompactScopeAndRestore(t *testing.T) {
 		t.Fatal("wire snapshot lost panel choices")
 	}
 	restored := restorePresentationPage(t, q)
-	if !restored.comparisonCompact || !restored.comparisonMetadata || !restored.infoOpen {
+	if !restored.compare.Compact() || !restored.compare.Metadata() || !restored.infoOpen {
 		t.Fatal("restored panel choices lost")
 	}
 	click("收起完整记录")
@@ -156,7 +157,7 @@ func TestComparisonPolishCompactScopeAndRestore(t *testing.T) {
 		history = a.projectHistory(c, a.current(), q)
 		detail = a.projectDetail(c, a.current(), q, true)
 	}, 800, 545)
-	if detail.workspace.CompactHistory || !q.comparisonCompact || !q.comparisonHistoryOpen || height != a.prefs.History {
+	if detail.workspace.CompactHistory || !q.compare.Compact() || !q.compare.Listed() || height != a.prefs.History {
 		t.Fatal("gap must use the original height")
 	}
 	if history.model.Count() == 0 {
@@ -177,12 +178,12 @@ func TestComparisonPolishCompactScopeAndRestore(t *testing.T) {
 		t.Fatal(err, narrow.Menu())
 	}
 	settleKeyboard(narrow)
-	if !q.comparisonCommon || !q.comparisonCompact || !q.comparisonHistoryOpen {
+	if !q.compare.Shows(compare.Shared) || !q.compare.Compact() || !q.compare.Listed() {
 		t.Fatal("narrow menu did not use the active comparison", a.error)
 	}
 	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
 	readRun(t, a, wait, "comparison.pin", cmdexec.Args{})
-	if a.current().current() != q || a.current().pages.Len() != 2 || !q.comparisonCommon || !q.comparisonHistoryOpen {
+	if a.current().current() != q || a.current().pages.Len() != 2 || !q.compare.Shows(compare.Shared) || !q.compare.Listed() {
 		t.Fatal("repeated pin did not retain the existing comparison and scope")
 	}
 	readRun(t, a, wait, "comparison.swap", cmdexec.Args{})

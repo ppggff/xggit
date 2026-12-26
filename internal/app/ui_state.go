@@ -14,6 +14,7 @@ import (
 	"xggit/internal/feature/activity"
 	"xggit/internal/feature/blame"
 	"xggit/internal/feature/browse"
+	"xggit/internal/feature/compare"
 	"xggit/internal/feature/connections"
 	"xggit/internal/feature/external"
 	"xggit/internal/feature/favorites"
@@ -86,7 +87,7 @@ type UIPageState struct {
 	ImageFit               bool                     `json:"imageFit,omitempty"`
 	ImageZoom              float32                  `json:"imageZoom"`
 	Markdown               *UIMarkdownState         `json:"markdown,omitempty"`
-	ComparisonOptions      *UIComparisonOptions     `json:"comparisonOptions,omitempty"`
+	ComparisonOptions      *compare.Options         `json:"comparisonOptions,omitempty"`
 	Tag                    *tag.Summary             `json:"tag,omitempty"`
 	DirectoryRead          *UIDirectoryRead         `json:"directoryRead,omitempty"`
 	DirectoryReadPaused    bool                     `json:"directoryReadPaused"`

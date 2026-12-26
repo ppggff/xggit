@@ -70,10 +70,10 @@
 | comment.reply | collaboration | resolved-target | none | base | collaboration | collaboration |
 | comment.restore | collaboration | resolved-target | none | base | collaboration | collaboration |
 | comment.retract | collaboration | resolved-target | none | base | collaboration | collaboration |
-| comparison.configure | read-lifecycle | explicit-or-foreground | none | base | file-reading | reading |
-| comparison.inspect | read-lifecycle | foreground | none | base | file-reading | reading |
+| comparison.configure | feature:comparison.configure | explicit-or-foreground | none | base | file-reading | reading |
+| comparison.inspect | feature:comparison.inspect | foreground | none | base | file-reading | reading |
 | comparison.pin | read-lifecycle | explicit-or-foreground | none | page-creation | workspace | repository |
-| comparison.swap | read-lifecycle | explicit-or-foreground | none | comparison-swap | file-reading | reading |
+| comparison.swap | feature:comparison.swap | explicit-or-foreground | none | comparison-swap | file-reading | reading |
 | connection.configure | feature:connection.configure | foreground | none | shared-profile | catalog | catalog |
 | connection.probe | feature:connection.probe | foreground | none | shared-profile | catalog | catalog |
 | connection.remove | feature:connection.remove | foreground | none | shared-profile | catalog | catalog |

@@ -21,14 +21,14 @@ func (p *page) displayedHistory() historyTable {
 		t.selected = p.observation.selectedIDs(p)
 		return t
 	}
-	f := p.comparisonFind
+	f := p.compare.Find()
 	t.find = p.findInHistoryList(list, f)
 	t.historyListProjection = p.filteredHistoryList(list, f, t.find)
-	pair, _, _ := p.comparisonListPair()
+	pair, _, _ := p.comparison().Compared()
 	if list.fixed {
 		t.cursor = ""
 	}
-	if p.comparisonInspection != nil {
+	if p.compare.Visiting() {
 		t.cursor = p.commit.OID
 	}
 	// A comparison may hide one or both endpoints. Only visible rows
@@ -40,7 +40,7 @@ func (p *page) displayedHistory() historyTable {
 			t.cursorRow = i
 		}
 		selected := id == pair.Old || id == pair.New
-		if p.comparisonInspection != nil {
+		if p.compare.Visiting() {
 			selected = id == t.cursor
 		}
 		if selected {

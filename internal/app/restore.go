@@ -4,6 +4,7 @@ import (
 	"maps"
 	"slices"
 	"xggit/internal/feature/blame"
+	"xggit/internal/feature/compare"
 	"xggit/internal/feature/search"
 	"xggit/internal/filebodyview"
 	"xggit/internal/filelist"
@@ -17,10 +18,12 @@ import (
 
 type savedBlameLine = blame.SavedSelection
 type savedSearch = search.SavedQuery
+type savedComparison = compare.Saved
 
 type savedPage struct {
 	savedBlameLine
 	savedSearch
+	savedComparison
 	// The live observer may retain scroll while replacing a visible body. Never serialized.
 	liveViewport     bool
 	Collaboration    collaborationView                        `json:",omitzero"`
@@ -59,26 +62,18 @@ type savedPage struct {
 	FilesHidden, DetailsHidden, TreeCollapsed bool
 	Folds                                     map[string]bool
 
-	OtherFilesMode        *workspacesnapshot.AppFilesModeReading `json:",omitempty"`
-	ComparisonOnly        bool                                   `json:",omitempty"`
-	ComparisonCompact     bool                                   `json:",omitempty"`
-	ComparisonMetadata    bool                                   `json:",omitempty"`
-	ComparisonHistoryOpen bool                                   `json:",omitempty"`
-	ComparisonCommon      bool                                   `json:",omitempty"`
-	ComparisonFileHistory bool                                   `json:",omitempty"`
+	OtherFilesMode *workspacesnapshot.AppFilesModeReading `json:",omitempty"`
 }
 
 func capturePage(p *page) savedPage {
-	if inspection := p.comparisonInspection; inspection != nil {
-		v := inspection.saved
+	if p.compare.Visiting() {
+		v := *p.compared
 		if v.Inputs != nil {
 			inputs := *v.Inputs
-			inputs.ComparisonFind = p.comparisonFind
+			inputs.savedComparisonInputs = p.compare.Inputs().Save()
 			v.Inputs = &inputs
 		}
-		v.ComparisonCompact = p.comparisonCompact
-		v.ComparisonMetadata = p.comparisonMetadata
-		v.ComparisonHistoryOpen, v.ComparisonCommon, v.ComparisonFileHistory = p.comparisonHistoryOpen, p.comparisonCommon, p.comparisonFileHistory
+		v.savedComparison = p.comparison().Save()
 		return v
 	}
 	q := p.query
@@ -105,10 +100,7 @@ func capturePage(p *page) savedPage {
 	saveTarget(&v, p.persistentTarget())
 	v.FileFilter, v.AppFilesLayout, v.AppFilesOrder = p.fileOptions.Saved()
 	v.OtherFilesMode = p.savedOtherFilesMode(1 - p.mode)
-	v.ComparisonOnly = hasHistory(p) && p.comparisonOnly && p.explicitCommitComparison()
-	v.ComparisonCompact = p.comparisonCompact
-	v.ComparisonMetadata = p.comparisonMetadata
-	v.ComparisonHistoryOpen, v.ComparisonCommon, v.ComparisonFileHistory = p.comparisonHistoryOpen, p.comparisonCommon, p.comparisonFileHistory
+	v.savedComparison = p.comparison().Save()
 	if p.detail.next.selected || !detailFileBelongsToSelection(p) {
 		v.CurrentPath, v.SourceRev, v.Preview = "", "", 0
 		if v.Reading != nil {
@@ -126,7 +118,7 @@ func capturePage(p *page) savedPage {
 	return v
 }
 func applyPageInputs(p *page, v savedPage) {
-	p.comparisonInspection = nil
+	p.compare, p.compared = p.compare.WithoutVisit(), nil
 	p.restoreCollaborationView(v.Collaboration)
 	p.readingOptions = decodePageReadingOptions(v.ReadingOptions)
 	restorePageSidebar(p, v.Sidebar)
@@ -173,10 +165,7 @@ func applyPageInputs(p *page, v savedPage) {
 	}
 	p.pageState = p.withMode(v.Mode).withPreview(v.Preview).withOnlyFile(v.OnlyFile).withRevision(v.SourceRev).withPath(v.CurrentPath)
 	p.parent = v.Parent
-	p.comparisonOnly = hasHistory(p) && v.ComparisonOnly && p.explicitCommitComparison()
-	p.comparisonCompact = p.kind == pagekind.Compare && v.ComparisonCompact
-	p.comparisonMetadata = v.ComparisonMetadata
-	p.comparisonHistoryOpen, p.comparisonCommon, p.comparisonFileHistory = v.ComparisonHistoryOpen, v.ComparisonCommon, v.ComparisonFileHistory
+	p.compare = p.comparison().Restored(v.savedComparison)
 	p.otherFilesMode = nil
 	if other := v.OtherFilesMode; other != nil && (other.Mode == 0 || other.Mode == 1) && other.Mode != p.mode {
 		p.otherFilesMode = &otherFilesModeReading{comparison: p.Comparison, value: *cloneFilesModeReading(other)}

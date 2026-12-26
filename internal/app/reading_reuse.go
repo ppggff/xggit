@@ -54,7 +54,7 @@ func (a *App) matchingReadingPage(s *session, candidate *page, content *filecont
 func sameReadingTarget(tab, candidate *page, content *filecontent.Content) bool {
 	// An explicit open additionally requires the live reader to satisfy
 	// the requested presentation. Recents may activate an inspected tab.
-	if !candidate.readingKey().matches(tab) || tab.comparisonInspection != nil {
+	if !candidate.readingKey().matches(tab) || tab.compare.Visiting() {
 		return false
 	}
 	if tab.kind == pagekind.File {
@@ -77,7 +77,7 @@ func sameReadingTarget(tab, candidate *page, content *filecontent.Content) bool 
 		return candidate.Comparison.Fixed()
 	}
 	if candidate.Comparison.Old != "" {
-		return tab.explicitCommitComparison()
+		return tab.comparison().Explicit()
 	}
 	return (tab.file.Mode == "160000") == (len(candidate.files) == 1 && candidate.files[0].Mode == "160000")
 }

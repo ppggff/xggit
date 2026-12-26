@@ -218,7 +218,8 @@ func (a *App) applyReferenceScope(v *readLifecycleIntent) error {
 	if scope == nil {
 		// Canceling an Undo can remove the last reference condition. An all
 		// action still clears any remaining text/path conditions normally.
-		return a.applyReadingConfiguration(v)
+		a.applyHistoryConfiguration(v)
+		return nil
 	}
 	changed := scope.before.Key != scope.after.Key || len(scope.conditions) > 0
 	if !changed {

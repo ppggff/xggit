@@ -125,7 +125,7 @@ func (a *App) projectPageHeader(c *ui.Context, s *session) pageHeaderFrame {
 				item.Title += " @ " + a.short(revision)
 			}
 		} else if tab.kind == pagekind.Compare {
-			if pair, _, paired := tab.comparisonListPair(); paired {
+			if pair, _, paired := tab.comparison().Compared(); paired {
 				item.Tooltip = pair.Old + " → " + pair.New
 			}
 		}

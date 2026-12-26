@@ -28,7 +28,6 @@ type historyPageState struct {
 	enrich              historyEnrichment
 	scan                historyScan
 	historyFind         workspacesnapshot.AppListFind
-	comparisonFind      workspacesnapshot.AppListFind
 	locateConditions    *historyLocateConditions
 	historyFindCache    historyFindCache
 	historyFindReveal   uint64

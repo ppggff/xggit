@@ -479,8 +479,8 @@ func (a *App) publishCommandHistoryResult(plan *historyReadPlan, result historyR
 		configured := before
 		configured.Phase = "configured"
 		effects = append(effects, cmdkernel.Effect{Kind: "reading.configuration.applied",
-			Before: cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&before), configurationFact.Of(&old)}},
-			After:  cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&configured), configurationFact.Of(&ordered)}}})
+			Before: cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&before), feature.ConfigurationFact.Of(&old)}},
+			After:  cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&configured), feature.ConfigurationFact.Of(&ordered)}}})
 	}
 	var forward *undoCommand
 	if result.failure == nil && plan.recordUndo {
@@ -756,7 +756,7 @@ func (a *App) installHistoryReading(p *page, next historyInstallation, refresh b
 	sameTarget := chosen.OID == p.commit.OID && chosen.Shallow == p.commit.Shallow && slices.Equal(chosen.Parents, p.commit.Parents)
 	ready := detailMatchesSnapshot(p) && !p.detail.next.selected && !p.fileListPartial &&
 		(p.kind != pagekind.File || !p.follow || slices.Equal(p.query.Tips, p.detail.shown.query.Tips))
-	pair := refresh && chosen.OID == p.commit.OID && p.selected.Len() == 2 && p.explicitCommitComparison()
+	pair := refresh && chosen.OID == p.commit.OID && p.selected.Len() == 2 && p.comparison().Explicit()
 	if (sameTarget || pair) && p.selected.Has(chosen.OID) && p.selected.Len() <= 2 && selectedInWindow == p.selected.Len() {
 		remapHistoryGraphCursor(p, next.cursor)
 		if historyGraphCursor(p) == "" {
@@ -778,7 +778,7 @@ func (a *App) installHistoryReading(p *page, next historyInstallation, refresh b
 			return historyFollowup{}
 		}
 		if pair {
-			p.comparisonEndpoints = [2]gitread.Commit{}
+			p.compare = p.compare.WithEnds([2]gitread.Commit{})
 		}
 		return historyFollowup{needsFiles: true}
 	}
@@ -789,8 +789,7 @@ func (a *App) installHistoryReading(p *page, next historyInstallation, refresh b
 	}
 	stopHistoryDetailReads(p)
 	p.selected.Replace([]string{chosen.OID})
-	p.comparisonOnly = false
-	p.comparisonInspection = nil
+	p.compare, p.compared = p.compare.WithOnly(false).WithoutVisit(), nil
 	remapHistoryGraphCursor(p, chosen.OID)
 	if p.row >= 0 {
 		p.revealHistoryRow(p.row, ui.Center)

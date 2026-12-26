@@ -3,9 +3,11 @@ package app
 import (
 	"bytes"
 	"image"
+	"maps"
 	"testing"
 
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/compare"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -136,7 +138,7 @@ func TestFixedComparisonDetailsSwapAndHistoryDisplay(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleKeyboard(tt)
-	if !p.comparisonOnly || !tt.HasText("显示全部历史") || !tt.HasText("历史列表") {
+	if !p.compare.Only() || !tt.HasText("显示全部历史") || !tt.HasText("历史列表") {
 		t.Fatal("history presentation did not switch to the endpoints", a.error)
 	}
 	pair := p.Comparison
@@ -158,18 +160,18 @@ func TestFixedComparisonDetailsSwapAndHistoryDisplay(t *testing.T) {
 		t.Fatal(err)
 	}
 	r, _ = a.UICommandResult(a.commands.order[len(a.commands.order)-1])
-	if done := wait(r); done.CommandID != "comparison.inspect" || done.Status != "completed" || p.Comparison != pair || p.comparisonInspection != nil {
+	if done := wait(r); done.CommandID != "comparison.inspect" || done.Status != "completed" || p.Comparison != pair || p.compare.Visiting() {
 		t.Fatal("return did not restore the original pair", done, a.error)
 	}
 	settleKeyboard(tt)
-	if restored := restorePresentationPage(t, p); !restored.comparisonOnly {
+	if restored := restorePresentationPage(t, p); !restored.compare.Only() {
 		t.Fatal("history comparison-only view did not restore")
 	}
 	if err := tt.Click("显示全部历史"); err != nil {
 		t.Fatal(err)
 	}
 	settleKeyboard(tt)
-	if p.comparisonOnly || p.selected.Len() != 2 {
+	if p.compare.Only() || p.selected.Len() != 2 {
 		t.Fatal("full history did not resume with both selections")
 	}
 	readRun(t, a, wait, "comparison.pin", cmdexec.Args{})
@@ -214,14 +216,14 @@ func TestFixedComparisonDetailsSwapAndHistoryDisplay(t *testing.T) {
 	}
 	settleKeyboard(tt)
 	state := comparisonOptions(q).History
-	if state.Status != "ready" || state.OldCount != 1 || state.NewCount != 0 || !tt.HasText("旧侧独有 1 · 新侧独有 0") || len(q.comparisonHistory.common.Rows) != 2 {
+	if state.Status != "ready" || state.OldCount != 1 || state.NewCount != 0 || !tt.HasText("旧侧独有 1 · 新侧独有 0") || len(maps.Collect(q.compare.Timeline().Sides())) != 2 {
 		t.Fatal("comparison timeline lost range or boundary", state, a.error)
 	}
 	if err := tt.Click("显示共同提交"); err != nil {
 		t.Fatal(err)
 	}
 	settleKeyboard(tt)
-	if !q.comparisonCommon || !tt.HasText("历史列表") {
+	if !q.compare.Shows(compare.Shared) || !tt.HasText("历史列表") {
 		t.Fatal("shared commits replaced the history table")
 	}
 	if err := tt.Click("只看当前文件"); err != nil {
@@ -241,7 +243,7 @@ func TestFixedComparisonDetailsSwapAndHistoryDisplay(t *testing.T) {
 		t.Fatal(err)
 	}
 	r, _ = a.UICommandResult(a.commands.order[len(a.commands.order)-1])
-	if done := wait(r); done.CommandID != "comparison.inspect" || done.Status != "completed" || a.current().current() != q || q.commit.OID != next.OID || q.explicitCommitComparison() {
+	if done := wait(r); done.CommandID != "comparison.inspect" || done.Status != "completed" || a.current().current() != q || q.commit.OID != next.OID || q.comparison().Explicit() {
 		t.Fatal("comparison history row did not open the commit in place", done, a.error)
 	}
 	settleKeyboard(tt)
@@ -252,7 +254,7 @@ func TestFixedComparisonDetailsSwapAndHistoryDisplay(t *testing.T) {
 		t.Fatal(err)
 	}
 	r, _ = a.UICommandResult(a.commands.order[len(a.commands.order)-1])
-	if done := wait(r); done.CommandID != "comparison.inspect" || done.Status != "completed" || q.Comparison != base || q.currentPath != path || a.current().pages.Len() != tabCount || q.comparisonInspection != nil {
+	if done := wait(r); done.CommandID != "comparison.inspect" || done.Status != "completed" || q.Comparison != base || q.currentPath != path || a.current().pages.Len() != tabCount || q.compare.Visiting() {
 		t.Fatal("return lost the pinned comparison, file or tab", done, a.error)
 	}
 }
@@ -268,11 +270,11 @@ func TestComparisonInspectionSupersedesPendingReads(t *testing.T) {
 	inspect := func(oid string) cmdexec.Result {
 		return a.ExecuteUICommand(a.pageCommandRequest("comparison.inspect", string(cmdexec.EncodeArgs(cmdexec.Args{Target: oid}))))
 	}
-	if rejected := inspect("not-a-comparison-row"); rejected.Error == nil || p.comparisonInspection != nil {
+	if rejected := inspect("not-a-comparison-row"); rejected.Error == nil || p.compare.Visiting() {
 		t.Fatal("comparison inspection accepted a foreign row", rejected)
 	}
 	first := inspect(old)
-	if first.Status != "accepted" || !p.detail.next.selected || !renderedDetailPage(p).explicitCommitComparison() {
+	if first.Status != "accepted" || !p.detail.next.selected || !renderedDetailPage(p).comparison().Explicit() {
 		t.Fatal("first read did not retain the comparison while loading", first)
 	}
 	second := inspect(next)
@@ -280,7 +282,7 @@ func TestComparisonInspectionSupersedesPendingReads(t *testing.T) {
 		t.Fatal("a new row did not supersede the previous selection", second)
 	}
 	back := inspect("")
-	if done := wait(back); done.Status != "completed" || p.comparisonInspection != nil || p.Comparison != initial || p.currentPath != path || !p.explicitCommitComparison() {
+	if done := wait(back); done.Status != "completed" || p.compare.Visiting() || p.Comparison != initial || p.currentPath != path || !p.comparison().Explicit() {
 		t.Fatal("pending inspection replaced the restored comparison", done, p.Comparison, p.currentPath)
 	}
 	for _, request := range []cmdexec.Result{first, second} {

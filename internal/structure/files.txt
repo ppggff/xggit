@@ -95,10 +95,8 @@ command_steering.go kernel split
 command_suggestions.go palette split
 command_target_validation.go kernel split
 command_text.go palette split
-comparison_endpoints.go compare split
-comparison_history.go compare split
-comparison_history_projection.go compare split
-comparison_inspection.go compare split
+comparison_controls.go compare coordination
+comparison_pages.go compare coordination
 connection_host.go connections mount
 connections_pages.go connections coordination
 content.go body split
@@ -147,6 +145,7 @@ graph_viewport.go history split
 history_background.go history split
 history_columns.go history split
 history_command_port.go history split
+history_configuration.go history split
 history_filter.go history split
 history_filters.go history split
 history_graph_commands.go history split
@@ -154,6 +153,7 @@ history_graph_focus.go history split
 history_groups.go history split
 history_host.go history split
 history_input_commands.go history split
+history_list.go history split
 history_load_commands.go history split
 history_loading.go history split
 history_locate.go history split
@@ -258,7 +258,6 @@ reader_commands.go body split
 reader_state.go body split
 reading.go page split
 reading_commands.go page split
-reading_configuration.go compare split
 reading_fence.go page split
 reading_load.go page split
 reading_model.go page split

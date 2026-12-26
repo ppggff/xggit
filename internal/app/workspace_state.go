@@ -15,6 +15,7 @@ import (
 	"xggit/internal/feature/activity"
 	"xggit/internal/feature/blame"
 	"xggit/internal/feature/catalog"
+	"xggit/internal/feature/compare"
 	"xggit/internal/feature/connections"
 	"xggit/internal/feature/logs"
 	"xggit/internal/feature/operations"
@@ -39,22 +40,22 @@ import (
 const workspaceVersion = 2
 
 type pageInputs struct {
-	EditingTerm                                string                        `json:",omitempty"`
-	Find                                       workspacesnapshot.AppListFind `json:",omitzero"`
-	ComparisonFind                             workspacesnapshot.AppListFind `json:",omitzero"`
+	EditingTerm string                        `json:",omitempty"`
+	Find        workspacesnapshot.AppListFind `json:",omitzero"`
+	savedComparisonInputs
 	Text, Kind, Path, Since, Until, FileFilter string
 	Regexp, Follow                             bool
 	Filters                                    []gitread.HistoryFilter
 	FilterDraft                                gitread.HistoryFilter
 	FiltersOpen                                bool
 	ConditionsHidden                           bool `json:",omitempty"`
-	CompareA, CompareB                         string
 	savedSearchPanel
 }
 type savedTag = tag.Saved
 type savedBlame = blame.Saved
 type savedMatches = search.Saved
 type savedSearchPanel = search.SavedPanel
+type savedComparisonInputs = compare.SavedInputs
 type pageReading struct {
 	SourceDigest     string  `json:",omitempty"`
 	DiffDigest       string  `json:",omitempty"`
@@ -538,7 +539,7 @@ func captureInputs(p *page) *pageInputs {
 	if p.kind == pagekind.Blame {
 		path = p.currentPath
 	}
-	return &pageInputs{EditingTerm: d.Term(), Find: p.historyFind, ComparisonFind: p.comparisonFind, FileFilter: p.fileOptions.Filter(), Text: d.Text(), Kind: d.Kind(), Path: path, Since: p.query.Since, Until: p.query.Until, Regexp: d.Regexp(), Follow: p.follow, Filters: slices.Clone(p.query.Filters), FilterDraft: d.Filter(), FiltersOpen: p.filtersOpen, ConditionsHidden: p.conditionsHidden, CompareA: p.compareA, CompareB: p.compareB, savedSearchPanel: p.searchPanel.Save()}
+	return &pageInputs{EditingTerm: d.Term(), Find: p.historyFind, FileFilter: p.fileOptions.Filter(), Text: d.Text(), Kind: d.Kind(), Path: path, Since: p.query.Since, Until: p.query.Until, Regexp: d.Regexp(), Follow: p.follow, Filters: slices.Clone(p.query.Filters), FilterDraft: d.Filter(), FiltersOpen: p.filtersOpen, ConditionsHidden: p.conditionsHidden, savedComparisonInputs: p.compare.Inputs().Save(), savedSearchPanel: p.searchPanel.Save()}
 }
 func applyInputs(p *page, v *pageInputs) {
 	if v == nil {
@@ -546,11 +547,11 @@ func applyInputs(p *page, v *pageInputs) {
 	}
 	p.draft = historyread.RestoreDraft(v.Text, v.Kind, v.Regexp, v.EditingTerm, v.FilterDraft)
 	p.fileOptions = p.fileOptions.WithFilter(v.FileFilter)
-	p.historyFind, p.comparisonFind = v.Find, v.ComparisonFind
+	p.historyFind = v.Find
 	p.follow = v.Follow
 	p.filtersOpen = v.FiltersOpen
 	p.conditionsHidden = v.ConditionsHidden
-	p.compareA, p.compareB = v.CompareA, v.CompareB
+	p.compare = p.compare.WithInputs(compare.RestoreInputs(v.savedComparisonInputs))
 	p.searchPanel = p.searchPanel.Restored(v.savedSearchPanel)
 }
 func captureReading(p *page) *pageReading {

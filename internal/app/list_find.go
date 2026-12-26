@@ -73,15 +73,15 @@ func (v historyFindCache) position(current string) (index, count int) {
 	return listFindCount(v.hits, current)
 }
 
-func (p *page) activeHistoryFind() *workspacesnapshot.AppListFind {
+func (p *page) activeHistoryFind() workspacesnapshot.AppListFind {
 	if p.hasComparisonTable() {
-		return &p.comparisonFind
+		return p.compare.Find()
 	}
-	return &p.historyFind
+	return p.historyFind
 }
 
 func (p *page) historyFindResults() historyFindCache {
-	return p.findInHistoryList(p.historyListProjection(), *p.activeHistoryFind())
+	return p.findInHistoryList(p.historyListProjection(), p.activeHistoryFind())
 }
 
 func (p *page) findInHistoryList(list historyListProjection, find workspacesnapshot.AppListFind) historyFindCache {
@@ -222,8 +222,8 @@ func (p *page) historyFindPlan(args cmdexec.Args, focus navigationFocus) (before
 	if err = p.historyFilter().checkEdit(); err != nil {
 		return
 	}
-	state := p.activeHistoryFind()
-	old, next := *state, *state
+	old := p.activeHistoryFind()
+	next := old
 	before = textPresentation("history-find", "query", old.Query)
 	before.Visible, before.Revision, before.Serial = old.Enabled, old.Current, p.historyRevealSerial
 	after = before
@@ -366,7 +366,11 @@ func (p *page) historyFindPlan(args cmdexec.Args, focus navigationFocus) (before
 		if local && (next.Enabled != old.Enabled || !next.Enabled && next.Query != old.Query) {
 			p.historyReadingVersion++
 		}
-		*state = next
+		if local {
+			p.compare = p.compare.WithFind(next)
+		} else {
+			p.historyFind = next
+		}
 		if old.Pinned != next.Pinned || old.Enabled != next.Enabled {
 			p.termSelection = termSelection{}
 		}

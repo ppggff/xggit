@@ -40,6 +40,10 @@ const StateWorkspace StateID = "workspace"
 // StateHistory is the contract of what a page has selected and how far it reads.
 const StateHistory StateID = "history"
 
+// StateFileReading is the contract of what a page compares and of the file it
+// shows of that.
+const StateFileReading StateID = "file-reading"
+
 // StateTabLayout is the contract of the arrangement that pages of one kind share.
 const StateTabLayout StateID = "tab-layout"
 

@@ -46,7 +46,7 @@ func (a *App) cliFindGuard(s *session, p *page, g cliScope, registered bool) cli
 		return v
 	}
 
-	v.rows, v.input = p.historyListProjection(), *p.activeHistoryFind()
+	v.rows, v.input = p.historyListProjection(), p.activeHistoryFind()
 	// A user changing the selected commit invalidates a pending edit. The
 	// later delivery of details for that same selection cannot invalidate it.
 	table := cliCommitFindVersion{
@@ -55,7 +55,7 @@ func (a *App) cliFindGuard(s *session, p *page, g cliScope, registered bool) cli
 	}
 	if v.rows.mode != "" {
 		// Comparison rows already identify their endpoints, gap and path.
-		v.token = cmdkernel.Key([]any{table, p.comparisonInspection != nil})
+		v.token = cmdkernel.Key([]any{table, p.compare.Visiting()})
 		return v
 	}
 	if v.input.Enabled {
