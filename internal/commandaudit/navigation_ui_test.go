@@ -66,7 +66,7 @@ func TestNavigationBoundaryRejectsOwnersCallbacksAndStalePorts(t *testing.T) {
 		{"internal/app/sidebar_reference_read.go", `func(a *App)maintainSidebarReferenceReads(){a.runTask(a.commands.active,nil,&owner.referenceJob,location,"load-ref-scope",resources,cmdkernel.DiscardCanceledRead,work)}`, "task scheduler omits explicit owner"},
 		{"internal/app/view.go", `func(a *App)historyView(){referenceFocus:=scope;_=referenceFocus.Bind(ctx)}`, "update or restart scope bound by the application"},
 		{"internal/app/helper.go", `func(a *App)UIState(){a.maintainSidebarReferenceReads()}`, "derived read escapes concrete lifecycle"},
-		{"internal/app/workspace_state.go", `func(a *App)beginWorkspaceFrame(){callback:=a.maintainSidebarReferenceReads}`, "derived read escapes concrete lifecycle"},
+		{"internal/app/workspace_frame.go", `func(a *App)beginWorkspaceFrame(){callback:=a.maintainSidebarReferenceReads}`, "derived read escapes concrete lifecycle"},
 		{"internal/app/old.go", `func(a *App)ensureReferenceScope(){}`, "retired business text binding"},
 	} {
 		t.Run(tc.want+"/"+tc.source, func(t *testing.T) {

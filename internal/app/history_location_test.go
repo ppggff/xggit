@@ -129,7 +129,7 @@ func TestHistoryLocationPureAdmissionAndExplicitBackgroundOwner(t *testing.T) {
 			t.Fatal(r)
 		}
 	}
-	unavailable := &session{repo: p.repo, pages: workspacenav.Of(newPage(p.repo, "unavailable", "history")), unavailable: &savedSession{}}
+	unavailable := &session{repo: p.repo, pages: workspacenav.Of(newPage(p.repo, "unavailable", "history")), unavailable: savedPlaceholder(savedSession{})}
 	a.sessions.Append(unavailable)
 	a.sessions.SelectAt(1)
 	r := runLocation(a, p, "refs/heads/location")

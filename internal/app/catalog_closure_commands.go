@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"slices"
+	"xggit/internal/feature/workspace"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -123,8 +124,8 @@ func (a *App) applyCatalogClosure(e *cmdexec.Execution, v *catalogClosureIntent)
 		z := b
 		z.Phase = "closed"
 		z.PageID, z.PageKind = "", ""
-		before := cmdkernel.Target{Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&b), workspaceFact.Of(a.workspaceTabs(nil).value(a, s, s.current()))}}
-		after := cmdkernel.Target{Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&z), workspaceFact.Of(plan.tabs.value(a, s, s.current()))}}
+		before := cmdkernel.Target{Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&b), workspace.WorkspaceFact.Of(a.workspaceTabs(nil).value(a, s, s.current()))}}
+		after := cmdkernel.Target{Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&z), workspace.WorkspaceFact.Of(plan.tabs.value(a, s, s.current()))}}
 		effects = append(effects, cmdkernel.Effect{Kind: "repository.closed", Before: before, After: after})
 	}
 

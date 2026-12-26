@@ -31,8 +31,6 @@ const (
 	availableCatalogEdit    feature.AvailabilityID = "catalog-edit"
 	availableAnyTask        feature.AvailabilityID = "any-task"
 	availablePageCreation   feature.AvailabilityID = "page-creation"
-	availablePageClose      feature.AvailabilityID = "page-close"
-	availableRepoClose      feature.AvailabilityID = "repository-close"
 	availablePageRefresh    feature.AvailabilityID = "page-refresh"
 	availablePageCancel     feature.AvailabilityID = "page-cancel"
 	availableWorktree       feature.AvailabilityID = "working-tree"
@@ -68,7 +66,7 @@ func availableOwner(a availabilityContext, d commandDefinition) string {
 	if d.repository && (s == nil || s.repo == nil) {
 		return "请先打开仓库"
 	}
-	if d.repository && s.unavailable != nil && !commandAvailabilityProfiles[d.contract.availability].allowUnavailable {
+	if d.repository && s.unavailable.Present() && !commandAvailabilityProfiles[d.contract.availability].allowUnavailable {
 		return "仓库暂不可用，请重试"
 	}
 	if d.page && a.page == nil {
@@ -126,16 +124,7 @@ func buildCommandAvailabilityProfiles() map[feature.AvailabilityID]availabilityP
 			}
 			return ""
 		})),
-		availablePageClose: base(availabilityCheck(func(a availabilityContext, _ commandDefinition) string {
-			if len(closingPageTargets(a.owner, a.page, a.args.Mode)) == 0 {
-				if a.args.Mode == "" {
-					return "主历史页面不能关闭"
-				}
-				return "没有可关闭的页面"
-			}
-			return ""
-		})),
-		availableRepoClose: base(), availablePageRefresh: base(),
+		availablePageRefresh: base(),
 		availablePageCancel: base(availabilityCheck(func(a availabilityContext, _ commandDefinition) string {
 			s := a.owner
 			p := a.page
@@ -187,11 +176,9 @@ func buildCommandAvailabilityProfiles() map[feature.AvailabilityID]availabilityP
 			return ""
 		})),
 	}
-	for _, id := range []feature.AvailabilityID{availableRepoClose, availablePageClose, availablePageRefresh} {
-		p := profiles[id]
-		p.allowUnavailable = true
-		profiles[id] = p
-	}
+	refresh := profiles[availablePageRefresh]
+	refresh.allowUnavailable = true
+	profiles[availablePageRefresh] = refresh
 	for _, f := range registeredFeatures() {
 		for _, rule := range f.rules {
 			if rule.id == availableResult {
@@ -219,7 +206,9 @@ func buildCommandAvailabilityProfiles() map[feature.AvailabilityID]availabilityP
 				profiles[rule.id] = availabilityProfile{rules: []availabilityRule{closing, availabilityCheck(rule.unavailable), owner, window}}
 				continue
 			}
-			profiles[rule.id] = base(availabilityCheck(rule.unavailable))
+			profile := base(availabilityCheck(rule.unavailable))
+			profile.allowUnavailable = rule.allowUnavailable
+			profiles[rule.id] = profile
 		}
 	}
 	return profiles

@@ -1,3 +1,4 @@
+// Cross-feature coordination. Bind visits to live worktrees and native selection lifetimes.
 package app
 
 import (

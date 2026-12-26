@@ -177,7 +177,7 @@ func TestGroupOrderPersistsWithoutMutableSnapshot(t *testing.T) {
 		t.Fatal("snapshot aliased")
 	}
 	fresh := &session{repo: s.repo, pages: workspacenav.Of(newPage(s.repo, "history", "history"))}
-	a.restore = loaded.OpenSessions
+	a.startup = a.startup.WithSessions(loaded.OpenSessions)
 	a.restoreSession(fresh)
 	if fresh.current().sidebar.Group("BRANCHES") != o {
 		t.Fatal(fresh.current().sidebar.Orders())
@@ -229,7 +229,7 @@ func TestFavoriteRecentVisitLeavesUnknownItemsInCustomOrder(t *testing.T) {
 
 func TestLegacySessionKeepsDefaultSortWhenFieldIsMissing(t *testing.T) {
 	a, s := orderFixture()
-	a.restore = []savedSession{{Path: s.repo.Path, SideSort: ""}}
+	a.startup = a.startup.WithSessions([]savedSession{{Path: s.repo.Path, SideSort: ""}})
 	a.restoreSession(s)
 	if s.current().sidebar.Sort() != "名称" || s.current().sidebar.Group("BRANCHES").Order != "名称" {
 		t.Fatal(s.current().sidebar.Sort())

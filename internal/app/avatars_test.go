@@ -9,6 +9,7 @@ import (
 	"slices"
 	"testing"
 	"time"
+	"xggit/internal/workspacecodec"
 
 	"xggit/internal/avatar"
 	"xggit/internal/cmdexec"
@@ -38,7 +39,7 @@ func TestAvatarSettingsKeepDraftAppliedAndRestartedValuesApart(t *testing.T) {
 	if a.UIState().Layout.AvatarSource != avatar.Letters || settingsForm(a).AvatarSource != avatar.Local {
 		t.Fatal("editing the draft changed the applied source")
 	}
-	if got := decodeAppReadingPrefs(encodeAppReadingPrefs(a.settings.State.Form())); got.AvatarSource != avatar.Local || got.AvatarDirectory != directory || got.AvatarShape != avatar.Circle {
+	if got := workspacecodec.DecodeReadingPreferences(workspacecodec.EncodeReadingPreferences(a.settings.State.Form())); got.AvatarSource != avatar.Local || got.AvatarDirectory != directory || got.AvatarShape != avatar.Circle {
 		t.Fatal("workspace draft lost the avatar fields", got)
 	}
 	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "avatarDirectory", Value: "~/faces"}}})

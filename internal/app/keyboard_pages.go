@@ -17,7 +17,7 @@ func (a *App) keyboardPlace() keyboard.Place {
 	if s == nil || s.repo == nil {
 		return v
 	}
-	v.Open, v.Repository, v.Unavailable = true, s.repo.Identity(), s.unavailable != nil
+	v.Open, v.Repository, v.Unavailable = true, s.repo.Identity(), s.unavailable.Present()
 	p := s.current()
 	if p == nil {
 		return v
@@ -81,7 +81,7 @@ func (a *App) keyboardSnapshot() keyboard.Summary {
 func (a *App) cancelKeyboardTransfer() {
 	a.keyboard = a.keyboard.GivenUp()
 	if a.resume != nil {
-		a.resume.restoreFocus = ""
+		a.resume.acceptFocus(true, "")
 	}
 }
 
@@ -109,7 +109,7 @@ func (h keyboardHost) Page() keyboard.Page {
 	if s == nil || p == nil {
 		return keyboard.Page{}
 	}
-	v := keyboard.Page{Front: h.a.foregroundPage(s, p), Unavailable: s.unavailable != nil, Location: p.repo.Location(), Guard: h.a.liveOpenPageGuard(s, p)}
+	v := keyboard.Page{Front: h.a.foregroundPage(s, p), Unavailable: s.unavailable.Present(), Location: p.repo.Location(), Guard: h.a.liveOpenPageGuard(s, p)}
 	if p.restorePending() {
 		v.Reopening, v.Location = p.restoreLocation() != v.Location, p.restoreLocation()
 	}

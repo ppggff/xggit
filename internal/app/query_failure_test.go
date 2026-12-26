@@ -306,7 +306,7 @@ func TestFailedSearchCloseUndoAndFreshAppRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	queue := make(chan func(), 100)
-	b := &App{prefs: defaults(), actions: operation.New(), restore: saved, uiPost: func(fn func()) { queue <- fn }}
+	b := &App{prefs: defaults(), actions: operation.New(), startup: startupState{}.WithSessions(saved), uiPost: func(fn func()) { queue <- fn }}
 	s := &session{repo: history.repo, pages: workspacenav.Of(newPage(history.repo, "history", "history"))}
 	b.sessions = workspacenav.Of(s)
 	t.Cleanup(s.stop)

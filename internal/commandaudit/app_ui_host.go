@@ -174,7 +174,7 @@ func appUIHostSource(r *Report, rel string, file *ast.File) {
 			if sel.Sel.Name == "SetTheme" {
 				issue("shares Core palette with native Context")
 			}
-			if sel.Sel.Name == "maintainCommandPanelResult" && !(rel == "internal/app/workspace_state.go" && name == "beginWorkspaceFrame") {
+			if sel.Sel.Name == "maintainCommandPanelResult" && !(rel == "internal/app/workspace_frame.go" && name == "beginWorkspaceFrame") {
 				issue("observes execution outside Core lifecycle")
 			}
 			if sel.Sel.Name == "publishCommandPanelObservation" && !(rel == "internal/app/command_result_observation.go" && name == "maintainCommandPanelResult") {

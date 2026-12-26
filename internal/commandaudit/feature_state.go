@@ -82,7 +82,15 @@ func checkFeatureState(r *Report, packages []*appsource.Package) {
 			}
 		}
 		scope := pkg.Host.Scope()
-		if state := scope.Lookup("State"); state != nil {
+		names := []string{"State"}
+		if pkg.Path == "xggit/internal/feature/workspace" {
+			names = append(names, "Offline", "Deferred")
+		}
+		for _, root := range names {
+			state := scope.Lookup(root)
+			if state == nil {
+				continue
+			}
 			// A type parameter by itself does not reveal which data a
 			// stack keeps. Inspect the concrete type of each use,
 			// including inferred types and local aliases.
@@ -106,18 +114,18 @@ func checkFeatureState(r *Report, packages []*appsource.Package) {
 							}
 						}
 						checked[t] = true
-						plain("State", t, nil)
+						plain(root, t, nil)
 					}
 				}
 				if len(checked) == 0 {
-					issue("State", "has no checked concrete use")
+					issue(root, "has no checked concrete use")
 				}
 			} else {
-				plain("State", state.Type(), nil)
+				plain(root, state.Type(), nil)
 			}
 			for m := range methodsOf(state.Type()) {
 				if _, inPlace := m.Signature().Recv().Type().(*types.Pointer); inPlace && m.Exported() {
-					issue("State."+m.Name(), "is changed in place")
+					issue(root+"."+m.Name(), "is changed in place")
 				}
 			}
 		}
@@ -255,11 +263,19 @@ func checkFeatureVariables(r *Report, packages []*appsource.Package) {
 // diff range. Check every nested field of these two external value types,
 // so a future callback or component inside either one fails the same gate.
 func plainReadingLayout(pkg, path, name string) bool {
-	if pkg != "xggit/internal/feature/undo" {
-		return false
+	var prefixes []string
+	switch pkg {
+	case "xggit/internal/feature/undo":
+		prefixes = []string{"State.past.closed.Reading.", "State.future.closed.Reading."}
+	case "xggit/internal/feature/workspace":
+		for _, root := range []string{"State.records.", "Offline.record."} {
+			for _, entry := range []string{"Pages", "WorkPages", "Trail.Visits", "Undo.Closed", "Redo.Closed"} {
+				prefixes = append(prefixes, root+entry+".Reading.")
+			}
+		}
 	}
-	for _, side := range []string{"past", "future"} {
-		field, ok := strings.CutPrefix(path, "State."+side+".closed.Reading.")
+	for _, prefix := range prefixes {
+		field, ok := strings.CutPrefix(path, prefix)
 		if !ok {
 			continue
 		}

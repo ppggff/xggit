@@ -23,10 +23,10 @@ var rosterWrites = map[string][]string{
 	"App.installRepositoryOrder":      {"App.sessions.Install"},
 	"App.installSessionState":         {"session.pages.Append"},
 	"preserveMergedReading":           {"session.pages.Select"},
-	"workspaceTabs.after":             {"workspaceTabs.repositories.Select", "workspaceTabs.pages.Select"},
-	"workspaceTabs.closeRepositories": {"workspaceTabs.repositories.CloseAt"},
-	"workspaceTabs.closePage":         {"workspaceTabs.pages.CloseAt"},
-	"workspaceTabs.reopenPage":        {"workspaceTabs.pages.Reopen"},
+	"workspaceTabs.after":             {"workspaceTabs.repositories.assign", "workspaceTabs.pages.assign"},
+	"workspaceTabs.closeRepositories": {"workspaceTabs.repositories.assign"},
+	"workspaceTabs.closePage":         {"workspaceTabs.pages.assign"},
+	"workspaceTabs.reopenPage":        {"workspaceTabs.pages.assign"},
 	"App.workspaceTabs":               {"workspaceTabs.pages.assign"},
 	"workspaceTabs.install":           {"App.sessions.assign", "session.pages.assign"},
 }
@@ -136,6 +136,44 @@ func rosterAssignment(info *types.Info, shapes rosterShapes, owner string, lhs a
 	return ""
 }
 
+// A workspace transition can edit only its own value parameters, never a
+// borrowed owner, a selector, a stored method value or a later continuation.
+func workspacePlanWrite(pkg *appsource.Package, decl ast.Decl, sel *ast.SelectorExpr, stack []ast.Node, method string) bool {
+	if pkg.Path != "xggit/internal/feature/workspace" || pkg.File(pkg.FileSet.PositionFor(sel.Pos(), false).Filename) != "internal/feature/workspace/tabs.go" {
+		return false
+	}
+	fn, ok := decl.(*ast.FuncDecl)
+	if !ok || fn.Recv != nil {
+		return false
+	}
+	parameter := localRosterVar(pkg.Info, sel.X)
+	if parameter == nil || rosterTypeName(parameter.Type()) != "workspacenav.Tabs" {
+		return false
+	}
+	for _, node := range stack {
+		switch node.(type) {
+		case *ast.FuncLit, *ast.GoStmt, *ast.DeferStmt:
+			return false
+		}
+	}
+	for _, field := range fn.Type.Params.List {
+		for _, id := range field.Names {
+			if pkg.Info.Defs[id] != parameter {
+				continue
+			}
+			switch fn.Name.Name {
+			case "Next":
+				return (id.Name == "repositories" || id.Name == "pages") && method == "Select"
+			case "Remove", "Closed":
+				return id.Name == "tabs" && method == "CloseAt"
+			case "Reopened":
+				return id.Name == "tabs" && method == "Reopen"
+			}
+		}
+	}
+	return false
+}
+
 func checkRosterDecl(r *Report, pkg *appsource.Package, shapes rosterShapes, decl ast.Decl) {
 	info := pkg.Info
 	owner := "<package>"
@@ -186,6 +224,9 @@ func checkRosterDecl(r *Report, pkg *appsource.Package, shapes rosterShapes, dec
 			fn := sel.Obj().(*types.Func)
 			checkInstaller(n, fn, stack)
 			if receiverName(fn.Signature().Recv().Type()) == "workspacenav.Tabs" && !readRosterMethod(fn.Name()) {
+				if calls[n] && workspacePlanWrite(pkg, decl, n, stack, fn.Name()) {
+					break
+				}
 				operation := rosterField(info, n.X) + "." + fn.Name()
 				if !calls[n] || !slices.Contains(rosterWrites[owner], operation) || !rosterContinuation(info, stack, owner, published) {
 					report(n, "Tabs."+fn.Name())
@@ -220,6 +261,7 @@ func checkAppRosters(r *Report, root string) error {
 	covered := map[string]bool{}
 	start := len(r.Violations)
 	inspect := func(pkg *appsource.Package) {
+		checkWorkspaceAuthority(r, pkg)
 		shapes := workspaceRosterShapes(pkg)
 		for _, file := range pkg.Files {
 			name := pkg.File(pkg.FileSet.PositionFor(file.Pos(), false).Filename)

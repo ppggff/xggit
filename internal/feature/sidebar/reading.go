@@ -28,21 +28,43 @@ func (r Reading) Restored(p stdwidgets.ListPosition) Reading { r.position = p; r
 func (r Reading) Showing(i int) Reading                      { r.cursor = i; return r }
 func (r Reading) Revealing(i int) Reading                    { r.index = i; r.serial++; return r }
 
+// Checkpoint is the complete, flat AppPageSidebar record. Only Position
+// belongs to reading geometry, so it stays out of the command intent.
 type Checkpoint struct {
-	Saved
-	Position stdwidgets.ListPosition
+	Filter, Sort, Mode, Cursor string
+	Collapsed, FilterCollapsed map[string]bool
+	GroupSort                  map[string]Order
+	Position                   stdwidgets.ListPosition
 }
 
-func (s State) Checkpoint(r Reading) *Checkpoint { return &Checkpoint{s.Save(), r.Position()} }
+func (s State) Checkpoint(r Reading) *Checkpoint {
+	c := s.Save()
+	return &Checkpoint{c.Filter, c.Sort, c.Mode, c.Cursor, c.Collapsed, c.FilterCollapsed, c.GroupSort, r.Position()}
+}
+
+func (c Checkpoint) controls() Saved {
+	return Saved{c.Filter, c.Sort, c.Mode, c.Cursor, c.Collapsed, c.FilterCollapsed, c.GroupSort}
+}
 func (c Checkpoint) Install(r Reading) (State, Reading) {
-	return Restore(c.Saved), r.Restored(c.Position)
+	return Restore(c.controls()), r.Restored(c.Position)
 }
 func SameIntent(a, b *Checkpoint) bool {
 	if a == nil || b == nil {
 		return a == nil && b == nil
 	}
-	return reflect.DeepEqual(a.Saved, b.Saved)
+	return reflect.DeepEqual(a.controls(), b.controls())
 }
+
+type restoredSidebar struct {
+	state   State
+	reading Reading
+}
+
+func restoreCheckpoint(v Checkpoint) restoredSidebar {
+	state, reading := v.Install(Reading{})
+	return restoredSidebar{state, reading}
+}
+func (s restoredSidebar) Save() Checkpoint { return *s.state.Checkpoint(s.reading) }
 
 // Membership is a derived reading of the applied history scope. A missing
 // map and a successful read with no visible references have different meaning.

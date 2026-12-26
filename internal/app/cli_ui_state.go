@@ -136,7 +136,7 @@ func (a *App) cliUIState(req automation.Request, r automation.UIRequest, g cliSc
 		v.Displayed = v.Selected
 	}
 	switch {
-	case s.unavailable != nil:
+	case s.unavailable.Present():
 		v.Readiness, v.Reason = "unavailable", "repository_unavailable"
 	case p.primaryJob.Busy || p.detailJob.Busy || p.fileJob.Busy || p.detail.next.selected || p.sourceRefreshing():
 		v.Readiness, v.Reason = "loading", "reading_pending"

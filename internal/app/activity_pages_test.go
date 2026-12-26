@@ -86,7 +86,7 @@ func TestActivityListsDetailsOfTheShownHistory(t *testing.T) {
 		"other index": func() {
 			p.enrich.state = history.Enrich(&gitread.HistoryIndex{}, p.enrich.state.Progress(), p.enrich.state.Blocks())
 		},
-		"unavailable": func() { s.unavailable = &savedSession{} },
+		"unavailable": func() { s.unavailable = savedPlaceholder(savedSession{}) },
 		"closed":      func() { s.repo = nil },
 	} {
 		enrich, repo := p.enrich, s.repo
@@ -94,7 +94,7 @@ func TestActivityListsDetailsOfTheShownHistory(t *testing.T) {
 		if jobs := a.activityJobs(); len(jobs) != 0 {
 			t.Error(name, jobs)
 		}
-		p.enrich, s.repo, s.unavailable = enrich, repo, nil
+		p.enrich, s.repo, s.unavailable = enrich, repo, unavailableSession{}
 	}
 	p.primaryJob = cmdexec.Slot{Busy: true}
 	if j := onlyJob(t, a); j.Name != "history" {

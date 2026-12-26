@@ -2,6 +2,7 @@ package theme
 
 import (
 	"fmt"
+	"maps"
 	"strings"
 
 	"xggit/internal/colors"
@@ -108,4 +109,23 @@ func (s State) with(e themeedit.State, fresh bool) State {
 func (s State) scrolledUp() State {
 	s.reading = Reading{Version: s.reading.Version + 1}
 	return s
+}
+
+// SavedPanel uses the original panel field names. The editable theme owns
+// a map of colors, so neither side borrows the other one's draft.
+type SavedPanel struct {
+	ThemeEditor                themeedit.State
+	ThemeEditorX, ThemeEditorY float32
+}
+
+func (v Saved) Save() SavedPanel { return SavedPanel{checkpointEditor(v.Editor), v.X, v.Y} }
+func RestorePanel(v SavedPanel) Saved {
+	return Saved{checkpointEditor(v.ThemeEditor), v.ThemeEditorX, v.ThemeEditorY}
+}
+
+// Unlike a freshly opened editor, a checkpoint distinguishes an absent
+// palette from an empty editable one.
+func checkpointEditor(v themeedit.State) themeedit.State {
+	v.Draft.Colors = maps.Clone(v.Draft.Colors)
+	return v
 }

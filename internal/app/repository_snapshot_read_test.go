@@ -25,8 +25,8 @@ func TestRepositorySnapshotReadDoesNotBorrowCommandAndDetachesSavedState(t *test
 		t.Fatal(err)
 	}
 	want := saved.Pages[0].Inputs.Text
-	a.restore = []savedSession{saved}
-	a.pendingRestores = map[string]savedSession{saved.Path: saved}
+	a.startup = a.startup.WithSessions([]savedSession{saved})
+	a.startup = a.startup.WithPending(saved.Path)
 	s.stop()
 	a.sessions = workspacenav.Tabs[*session]{}
 	queue := fileSelectionQueue(a)
@@ -49,7 +49,9 @@ func TestRepositorySnapshotReadDoesNotBorrowCommandAndDetachesSavedState(t *test
 	if a.openJob.Command != nil || a.openJob.Binding == foreign || a.openJob.Executor.Executable == executor.Executable || a.commands.active != e || a.taskBinding != foreign {
 		t.Fatal("startup first read borrowed command authority")
 	}
-	a.restore[0].Pages[0].Inputs.Text = "external mutation"
+	updated := a.startup.Sessions()
+	updated[0].Pages[0].Inputs.Text = "external mutation"
+	a.startup = a.startup.WithSessions(updated)
 	e.Kernel.Cancel("test_cancel", "unrelated root canceled")
 	for a.openJob.Busy || a.current() != nil && a.current().moduleJob.Busy {
 		fileSelectionApply(t, queue)
@@ -94,7 +96,7 @@ func TestRepositorySnapshotReadFailureRetainsSavedReadingWithoutStealingFocus(t 
 	v := &repositorySnapshotRead{location: saved.Path, saved: &saved, generation: 1}
 	a.openJob.Seq = 1
 	count := len(a.commands.order)
-	if a.publishRepositorySnapshotRead(v, historyread.Repository{}, errors.New("read failed")) || a.current() != s || a.sessions.Len() != 2 || a.sessions.At(1).unavailable == nil || a.sessions.At(1).unavailable.Pages[0].PageID != p.id || len(a.commands.order) != count {
+	if a.publishRepositorySnapshotRead(v, historyread.Repository{}, errors.New("read failed")) || a.current() != s || a.sessions.Len() != 2 || !a.sessions.At(1).unavailable.Present() || a.sessions.At(1).unavailable.Snapshot().Pages[0].PageID != p.id || len(a.commands.order) != count {
 		t.Fatal("failed snapshot lost reading or stole later focus")
 	}
 	a.openJob.Seq++
@@ -163,8 +165,8 @@ func TestRepositorySnapshotReadInitialPathRestoresClosedCatalogReading(t *testin
 	if !ok || len(want.Pages) != 2 {
 		t.Fatal("closed fixture missing")
 	}
-	a.restore = nil
-	a.pendingRestores = nil
+	a.startup = a.startup.WithSessions(nil)
+	a.startup = a.startup.WithPending()
 	count := len(a.commands.order)
 	queue := fileSelectionQueue(a)
 	a.openQueue = []string{p.repo.Location()}
@@ -236,8 +238,8 @@ func TestRepositorySnapshotReadConfigurationFailureKeepsOriginalSavedState(t *te
 	saved := captureSessionReading(a.current())
 	a.current().stop()
 	a.sessions = workspacenav.Tabs[*session]{}
-	a.restore = []savedSession{saved}
-	a.pendingRestores = map[string]savedSession{saved.Path: saved}
+	a.startup = a.startup.WithSessions([]savedSession{saved})
+	a.startup = a.startup.WithPending(saved.Path)
 	a.prefs.GitExecutable = "/missing/startup-snapshot-git"
 	queue := fileSelectionQueue(a)
 	count := len(a.commands.order)
@@ -245,7 +247,7 @@ func TestRepositorySnapshotReadConfigurationFailureKeepsOriginalSavedState(t *te
 	for a.openJob.Busy {
 		fileSelectionApply(t, queue)
 	}
-	if a.current() == nil || a.current().unavailable == nil || a.current().unavailable.Pages[0].PageID != p.id || a.current().unavailable.Pages[0].Inputs.Text != saved.Pages[0].Inputs.Text || len(a.commands.order) != count {
+	if a.current() == nil || !a.current().unavailable.Present() || a.current().unavailable.Snapshot().Pages[0].PageID != p.id || a.current().unavailable.Snapshot().Pages[0].Inputs.Text != saved.Pages[0].Inputs.Text || len(a.commands.order) != count {
 		t.Fatal("failed configured read discarded original snapshot")
 	}
 }

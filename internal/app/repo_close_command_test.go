@@ -13,7 +13,7 @@ func TestRepoCloseMenuCommandAndSavedSession(t *testing.T) {
 		t.Run(source, func(t *testing.T) {
 			a, s, _ := operationFixture(t)
 			if source == "unavailable" {
-				s.unavailable = &savedSession{}
+				s.unavailable = savedPlaceholder(savedSession{})
 			}
 			a.loadWorkspace()
 			t.Cleanup(func() { a.resume.store.Close() })

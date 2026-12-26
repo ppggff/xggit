@@ -457,7 +457,7 @@ func TestCatalogActivationUnavailablePlaceholderOwnershipAndRetry(t *testing.T) 
 				if r.Status != "canceled" || a.sessions.Len() != 0 || !shownCatalog(a).Open || len(r.Receipts) != 0 {
 					t.Fatal("closed placeholder was revived", r.Status, r.Error)
 				}
-			} else if r.Status != "completed" || a.sessions.Len() != 1 || a.current() == placeholder || a.current().unavailable != nil || !primaryPageReady(a.current().current()) || a.current().current().timeline.Draft().Text() != "unavailable raw reading" || shownCatalog(a).Open || len(presentationFacts(r, "panel.closed")) != 1 {
+			} else if r.Status != "completed" || a.sessions.Len() != 1 || a.current() == placeholder || a.current().unavailable.Present() || !primaryPageReady(a.current().current()) || a.current().current().timeline.Draft().Text() != "unavailable raw reading" || shownCatalog(a).Open || len(presentationFacts(r, "panel.closed")) != 1 {
 				t.Fatal("placeholder retry failed to own restored reading", r.Status, r.Error)
 			}
 		})

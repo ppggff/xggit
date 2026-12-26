@@ -143,7 +143,7 @@ func (a *App) resolveReadLifecycle(id string, args cmdexec.Args) (*readLifecycle
 		if !visible {
 			return nil, fmt.Errorf("目标仓库或页面已关闭，请重新选择")
 		}
-		if s.unavailable != nil && id != "page.refresh" {
+		if s.unavailable.Present() && id != "page.refresh" {
 			return nil, fmt.Errorf("仓库暂不可用，请重试")
 		}
 		if id == "page.query.retry" {
@@ -224,7 +224,7 @@ func (a *App) resolveReadLifecycle(id string, args cmdexec.Args) (*readLifecycle
 		if restore {
 			v.location = p.restoreLocation()
 		}
-		if s.unavailable != nil || restore && p.restoreLocation() != p.repo.Location() {
+		if s.unavailable.Present() || restore && p.restoreLocation() != p.repo.Location() {
 			// A saved cross-worktree page still has its placeholder repo until
 			// discovery succeeds. Coordinate that requested source explicitly.
 			v.application = true
@@ -305,7 +305,7 @@ func (a *App) beginReadLifecycle(v *readLifecycleIntent) (feature.Start, error) 
 		if source := v.catalogSource; source != nil {
 			source.change, source.binding = nil, nil
 			for _, owner := range source.owners {
-				owner.owner, owner.active, owner.unavailable = nil, nil, nil
+				owner.owner, owner.active, owner.unavailable = nil, nil, unavailableSession{}
 				owner.pages, owner.workPages, owner.fences = nil, nil, nil
 			}
 			source.owners = nil
@@ -331,7 +331,7 @@ func (a *App) beginReadLifecycle(v *readLifecycleIntent) (feature.Start, error) 
 		}
 		if c := v.catalogActivation; c != nil {
 			c.source, c.owner, c.foreground, c.page, c.origin, c.saved = nil, nil, nil, nil, nil, nil
-			c.placeholder, c.placeholderSnapshot = nil, nil
+			c.placeholder, c.placeholderSnapshot = nil, unavailableSession{}
 			v.catalogActivation = nil
 		}
 

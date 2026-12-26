@@ -1,6 +1,7 @@
 package workspace
 
 import (
+	"encoding/json"
 	"maps"
 	"reflect"
 	"xggit/internal/cmdkernel"
@@ -37,4 +38,18 @@ func SamePage(a, b workspacesnapshot.AppSavedPage, sameSidebar, sameQuery bool) 
 		a.FilesHidden == b.FilesHidden && a.DetailsHidden == b.DetailsHidden && reflect.DeepEqual(a.Inputs, b.Inputs) &&
 		a.PageID == b.PageID && a.Path == b.Path && a.Kind == b.Kind && a.Commit == b.Commit &&
 		a.SourceRev == b.SourceRev && a.CurrentPath == b.CurrentPath && a.Comparison == b.Comparison && sameQuery
+}
+
+// ClosedSnapshot preserves the legacy JSON payload and its size limit.
+// A page can still close if its reading cannot be kept for undo.
+func ClosedSnapshot[T any](v T) *T {
+	data, err := json.Marshal(v)
+	if err != nil || len(data) > 256<<10 {
+		return nil
+	}
+	var copy T
+	if json.Unmarshal(data, &copy) != nil {
+		return nil
+	}
+	return &copy
 }

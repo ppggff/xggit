@@ -36,7 +36,7 @@ func (h tagHost) Source() (tag.Source, error) {
 	if h.owner == nil || h.origin == nil {
 		return tag.Source{}, fmt.Errorf("当前页面不支持此阅读操作")
 	}
-	if h.owner.unavailable != nil {
+	if h.owner.unavailable.Present() {
 		return tag.Source{}, fmt.Errorf("仓库暂不可用，请重试")
 	}
 	return tag.Source{Location: h.origin.repo.Location(), Worktree: h.origin.repo.Path, Front: h.front, Window: h.a.win != nil || h.a.uiPost != nil,
@@ -153,7 +153,7 @@ func (v tagPage) Target() tag.Target {
 
 func (v tagPage) Guard() cmdkernel.Guard {
 	h := v.host
-	if h.owner.unavailable != nil || h.origin.repo.Location() != h.location || v.page.repo.Location() != h.location {
+	if h.owner.unavailable.Present() || h.origin.repo.Location() != h.location || v.page.repo.Location() != h.location {
 		return cmdkernel.Guard{}
 	}
 	return h.a.liveHistoryGuard(h.owner, v.page)

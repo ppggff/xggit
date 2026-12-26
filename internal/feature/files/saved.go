@@ -115,3 +115,12 @@ func (s kept) Save() Saved {
 }
 
 func restoreKept(v Saved) kept { return kept{State{}.Restored(v, gitread.Comparison{})} }
+
+// SavedInput is the editable copy stored in the page's input record.
+type SavedInput struct{ FileFilter string }
+type Input struct{ filter string }
+
+func RestoreInput(v SavedInput) Input   { return Input{v.FileFilter} }
+func (i Input) Save() SavedInput        { return SavedInput{i.filter} }
+func (s State) Input() Input            { return Input{s.Options().Filter()} }
+func (s State) WithInput(i Input) State { return s.WithOptions(s.Options().WithFilter(i.filter)) }

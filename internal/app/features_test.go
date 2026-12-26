@@ -242,7 +242,7 @@ func TestFeatureRuleNeedsACondition(t *testing.T) {
 func TestRulesReadingArgumentsBelongToCommandsThatNameTheirPage(t *testing.T) {
 	for _, d := range commandDefinitions() {
 		switch d.contract.availability {
-		case availablePageCreation, availablePageClose, "history-load":
+		case availablePageCreation, "page-close", "history-load":
 			if d.admission == feature.AdmitForeground || d.admission == feature.AdmitExplicitOwner && !commandNeedsPage(d, cmdexec.Args{}) {
 				t.Error("asked about the foreground with arguments:", d.ID)
 			}

@@ -291,8 +291,8 @@ func TestBlameAsFirstSavedPageIsNotReadAsHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	saved.Pages, saved.Active = saved.Pages[1:], 0
-	a.restore = []savedSession{saved}
-	a.pendingRestores = map[string]savedSession{saved.Path: saved}
+	a.startup = a.startup.WithSessions([]savedSession{saved})
+	a.startup = a.startup.WithPending(saved.Path)
 	s.stop()
 	a.sessions = workspacenav.Tabs[*session]{}
 	q := fileSelectionQueue(a)

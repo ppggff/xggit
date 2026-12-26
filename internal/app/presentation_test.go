@@ -263,7 +263,7 @@ func TestSidebarDisplayModesAndLegacyRestore(t *testing.T) {
 		}
 	}
 	s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
-	a := &App{prefs: defaults(), restore: []savedSession{{Path: "repo", RefsOnly: true}}}
+	a := &App{prefs: defaults(), startup: startupState{}.WithSessions([]savedSession{{Path: "repo", RefsOnly: true}})}
 	a.restoreSession(s)
 	if s.current().sidebar.Scope() != "仅引用" {
 		t.Fatal("legacy mode lost")

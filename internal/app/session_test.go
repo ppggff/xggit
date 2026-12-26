@@ -43,7 +43,7 @@ func TestSessionQueryRoundTrip(t *testing.T) {
 		t.Fatal(e)
 	}
 	fresh := &session{repo: r, pages: workspacenav.Of(newPage(r, "history", "history"))}
-	a.restore = loaded.OpenSessions
+	a.startup = a.startup.WithSessions(loaded.OpenSessions)
 	a.restoreSession(fresh)
 	if fresh.pages.At(0).timeline.Draft().Text() != "needle" || fresh.pages.At(0).timeline.Query().Path != "src" || !fresh.pages.At(0).timeline.Folds()["merge"] || !fresh.current().timeline.Included()["refs/heads/main"] {
 		t.Fatal("query state lost")
@@ -63,7 +63,7 @@ func TestSavedPagesRetainVersionsAndWorktree(t *testing.T) {
 	a := &App{sessions: workspacenav.Of(s), prefs: defaults()}
 	a.captureSessions()
 	fresh := &session{repo: r, pages: workspacenav.Of(newPage(r, "history", "history"))}
-	a.restore = a.prefs.OpenSessions
+	a.startup = a.startup.WithSessions(a.prefs.OpenSessions)
 	a.restoreSession(fresh)
 	if fresh.pages.Index() != 1 || fresh.pages.Len() != 2 {
 		t.Fatal("tab order lost")
@@ -107,7 +107,7 @@ func TestInactiveWorktreeHistorySurvivesRestart(t *testing.T) {
 	a := &App{prefs: defaults(), sessions: workspacenav.Of(&session{repo: r, pages: workspacenav.Of(main), workPages: map[string]*page{r.Path: main, "/secondary": secondary}})}
 	a.captureSessions()
 	s := &session{repo: r, pages: workspacenav.Of(newPage(r, "history", "history"))}
-	a.restore = a.prefs.OpenSessions
+	a.startup = a.startup.WithSessions(a.prefs.OpenSessions)
 	a.restoreSession(s)
 	if s.workPages["/secondary"] == nil || s.workPages["/secondary"].parkedReading().Path != "/secondary" || s.workPages["/secondary"].timeline.Draft().Text() != "retained query" {
 		t.Fatal("inactive worktree state lost")

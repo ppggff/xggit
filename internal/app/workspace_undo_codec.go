@@ -3,6 +3,7 @@ package app
 import (
 	"xggit/internal/bookmark"
 	"xggit/internal/feature/undo"
+	"xggit/internal/workspacecodec"
 	"xggit/internal/workspacesnapshot"
 )
 
@@ -33,7 +34,7 @@ func cmdState(cmd undoCommand) any {
 		StarIndex              int
 		Closed                 *workspacesnapshot.AppSavedPage
 		Index                  int
-	}{cmd.kind, cmd.pageID, cmd.worktree, encodeAppFilterState(cmd.before), encodeAppFilterState(cmd.after), encodeAppBookmark(cmd.bookmark), cmd.wasStarred, cmd.starIndex, snapshotPointer(cmd.closed, encodeAppSavedPage), cmd.index}
+	}{cmd.kind, cmd.pageID, cmd.worktree, encodeAppFilterState(cmd.before), encodeAppFilterState(cmd.after), workspacecodec.EncodeBookmark(cmd.bookmark), cmd.wasStarred, cmd.starIndex, workspacecodec.Optional(cmd.closed, checkpoints.page.Encode), cmd.index}
 }
 
 func (c undoCommand) Metadata() undo.Metadata {

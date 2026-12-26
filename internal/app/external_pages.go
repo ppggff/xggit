@@ -66,7 +66,7 @@ func (a *App) repositoryFreshness(s *session) external.Freshness {
 	for _, p := range s.pages.All() {
 		pending = pending || p.externalDirty || p.refreshPending
 	}
-	return s.external.Freshness(s.unavailable == nil, !a.externalWindow.Foreground() || a.current() != s, s.externalJob.Busy, pending)
+	return s.external.Freshness(!s.unavailable.Present(), !a.externalWindow.Foreground() || a.current() != s, s.externalJob.Busy, pending)
 }
 
 func externalWorkingPage(p *page) bool {
@@ -83,7 +83,7 @@ func (a *App) maintainExternalReads() {
 		return
 	}
 	s := a.current()
-	if s == nil || s.unavailable != nil {
+	if s == nil || s.unavailable.Present() {
 		return
 	}
 	p := s.current()

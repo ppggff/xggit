@@ -87,7 +87,7 @@ func (a *App) validateNav(v navCandidate) error {
 	if v.Kind == "repo" {
 		return nil
 	}
-	if v.Owner.unavailable != nil && v.Kind != "page" {
+	if v.Owner.unavailable.Present() && v.Kind != "page" {
 		return fmt.Errorf("%s", a.tr("仓库暂不可用，请重试"))
 	}
 	if v.Kind == "page" {

@@ -29,7 +29,7 @@ func (h *detailHost) MessageSource(r detail.MessageRequest) (detail.Source, erro
 		return detail.Source{}, fmt.Errorf("页面目标已变化，请重新选择")
 	}
 	h.owner, h.page = s, p
-	if s.unavailable != nil || p.restorePending() || !historyread.FixedRevision(r.Target) {
+	if s.unavailable.Present() || p.restorePending() || !historyread.FixedRevision(r.Target) {
 		return detail.Source{Unavailable: true}, nil
 	}
 	co := historyRowForMetadata(p, r.Target)

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"xggit/internal/workspacecodec"
 
 	"github.com/egoist/mygo/ui"
 
@@ -186,7 +187,7 @@ func TestListHoverSettingsHaveIndependentDraftAndSavedValues(t *testing.T) {
 	if bad.Status != "rejected" || len(a.UIState().Layout.ListHoverDisabled) != 0 || len(settingsForm(a).ListHoverDisabled) != len(fields)-1 {
 		t.Fatal("invalid edit or draft changed applied settings", bad)
 	}
-	if got := decodeAppReadingPrefs(encodeAppReadingPrefs(a.settings.State.Form())); !slices.Equal(got.ListHoverDisabled, settingsForm(a).ListHoverDisabled) {
+	if got := workspacecodec.DecodeReadingPreferences(workspacecodec.EncodeReadingPreferences(a.settings.State.Form())); !slices.Equal(got.ListHoverDisabled, settingsForm(a).ListHoverDisabled) {
 		t.Fatal("workspace draft lost per-list hover choices")
 	}
 	auxiliaryRun(t, a, "settings.apply", cmdexec.Args{})
@@ -199,7 +200,7 @@ func TestListHoverSettingsHaveIndependentDraftAndSavedValues(t *testing.T) {
 	for _, option := range preferences.ListHovers {
 		draft.ListHoverDisabled = preferences.WithListHover(draft.ListHoverDisabled, option.List, true)
 	}
-	wire, err := json.Marshal(encodeAppReadingPrefs(draft))
+	wire, err := json.Marshal(workspacecodec.EncodeReadingPreferences(draft))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,7 +208,7 @@ func TestListHoverSettingsHaveIndependentDraftAndSavedValues(t *testing.T) {
 	if err := json.Unmarshal(wire, &saved); err != nil {
 		t.Fatal(err)
 	}
-	decoded := decodeAppReadingPrefs(saved)
+	decoded := workspacecodec.DecodeReadingPreferences(saved)
 	if decoded.ListHoverDisabled == nil || len(decoded.ListHoverDisabled) != 0 || len(restarted.prefs.With(decoded).ListHoverDisabled) != 0 {
 		t.Fatal("explicitly enabling all lists in the draft was lost after JSON round trip")
 	}

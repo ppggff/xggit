@@ -75,16 +75,15 @@ func (a *App) installRepositoryOrder(order []*session, active *session) {
 func (a *App) installSessionState(s *session, path string, restoring, activate bool) {
 	previous := a.current()
 	a.initializeSessionReadingOptions(s)
-	delete(a.pendingRestores, path)
-	delete(a.pendingRestores, s.repo.Location())
+	a.finishStartupPaths(path, s.repo.Location())
 	var order []*session
 	replaced := false
 	for _, old := range a.sessions.All() {
 		switch {
-		case !replaced && old.unavailable != nil && (old.repo.Location() == path || old.repo.Location() == s.repo.Location()):
+		case !replaced && old.unavailable.Present() && (old.repo.Location() == path || old.repo.Location() == s.repo.Location()):
 			order = append(order, s)
 			replaced = true
-		case restoring && old.unavailable == nil && old.repo.Identity() == s.repo.Identity():
+		case restoring && !old.unavailable.Present() && old.repo.Identity() == s.repo.Identity():
 			if s.workPages == nil {
 				s.workPages = map[string]*page{s.repo.Path: s.pages.At(0)}
 			}

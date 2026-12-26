@@ -125,7 +125,7 @@ func (a *App) beginManagementDraftRestore(d collaboration.Draft) error {
 	if a.noteManager.Opening() != nil {
 		return fmt.Errorf("正在恢复草稿")
 	}
-	if current := a.current(); current != nil && d.Space == a.collaborationSpace(current) && current.unavailable == nil {
+	if current := a.current(); current != nil && d.Space == a.collaborationSpace(current) && !current.unavailable.Present() {
 		return a.restoreManagementDraft(current, d)
 	}
 	result := a.invokeCommand("catalog.activate", "button", cmdexec.Args{Repository: d.Space})
@@ -160,7 +160,7 @@ func (a *App) settleManagementDraftRestore() {
 		return
 	}
 	current := a.current()
-	if current == nil || current.unavailable != nil || a.collaborationSpace(current) != pending.Draft.Space {
+	if current == nil || current.unavailable.Present() || a.collaborationSpace(current) != pending.Draft.Space {
 		a.managementError = "当前仓库已变化，未恢复草稿"
 		return
 	}

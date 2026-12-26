@@ -126,7 +126,7 @@ func TestSSHUnavailableRecoveryDoesNotReplaceAnotherEndpoint(t *testing.T) {
 		repo.Common = "/repo/.git"
 		session := &session{repo: repo, pages: workspacenav.Of(newPage(repo, "history", "history"))}
 		a.installSession(session, location, true)
-		if a.sessions.At(0).repo.Endpoint.Host != "host-a" || a.sessions.At(0).unavailable == nil || a.sessions.At(0).unavailable.Pages[0].Title != "preserved host A draft" {
+		if a.sessions.At(0).repo.Endpoint.Host != "host-a" || !a.sessions.At(0).unavailable.Present() || a.sessions.At(0).unavailable.Snapshot().Pages[0].Title != "preserved host A draft" {
 			t.Fatal("replaced another endpoint")
 		}
 		if location == "/repo" && a.sessions.Len() != 3 {
@@ -144,7 +144,7 @@ func TestSSHUnavailableRefreshKeepsEndpoint(t *testing.T) {
 	if a.openJob.Executor.SSH.Host != "host-a" {
 		t.Fatal("refresh attempted local path", a.openJob.Executor)
 	}
-	if done := wait(result.RequestID); done.Status != "completed" || a.current().repo.Endpoint.Host != "host-a" || a.current().unavailable != nil {
+	if done := wait(result.RequestID); done.Status != "completed" || a.current().repo.Endpoint.Host != "host-a" || a.current().unavailable.Present() {
 		t.Fatal(done, s)
 	}
 }

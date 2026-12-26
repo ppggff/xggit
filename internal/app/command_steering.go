@@ -45,7 +45,7 @@ func (a *App) prepareCommandSteering(e *cmdexec.Execution, kind string, owner *s
 			if workspaceOf(e) != nil {
 				v := workspaceOf(e)
 				affected := s == v.owner
-				if v.id == "repo.activate" || v.id == "page.activate" {
+				if v.change.Activates() {
 					affected = affected || s == a.current()
 				}
 				if !affected {

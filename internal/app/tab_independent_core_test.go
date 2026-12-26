@@ -8,6 +8,7 @@ import (
 	"slices"
 	"testing"
 	"time"
+	"xggit/internal/feature/workspace"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
@@ -99,7 +100,7 @@ func TestTabBoundaryWarmNavigation(t *testing.T) {
 			t.Fatalf("%s tasks/receipts: %+v", step.cmd, result)
 		}
 		effect := result.Receipts[0].Effects[0]
-		from, to := workspaceFact.In(effect.Before), workspaceFact.In(effect.After)
+		from, to := workspace.WorkspaceFact.In(effect.Before), workspace.WorkspaceFact.In(effect.After)
 		if effect.Kind != step.kind || from == nil || to == nil || from.ActivePage != step.from.id || to.ActivePage != step.to.id ||
 			from.ActiveRepository != step.from.repo.Identity() || to.ActiveRepository != step.to.repo.Identity() || a.current().current() != step.to {
 			t.Fatalf("%s navigation: %+v", step.cmd, effect)

@@ -91,7 +91,7 @@ func TestCatalogMigrationKeepsThreeRepositoriesAndReadingInputs(t *testing.T) {
 			t.Fatal("migration rewrote source", name)
 		}
 	}
-	a.restore = a.prefs.OpenSessions
+	a.startup = a.startup.WithSessions(a.prefs.OpenSessions)
 	s := &session{repo: r, pages: workspacenav.Of(newPage(r, "历史", "history"))}
 	a.restoreSession(s)
 	if s.pages.Len() != 4 || s.pages.Index() != 2 || s.pages.At(0).timeline.Draft().Text() != "未提交搜索" || s.pages.At(3).restoreSnapshot().BlameLine != 9 || a.resume.panels.AutoLimitText != "unfinished" {

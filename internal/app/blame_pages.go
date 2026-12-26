@@ -22,7 +22,7 @@ func (h blameHost) Page() blame.Page {
 	if s == nil || p == nil {
 		return v
 	}
-	v.Unavailable = s.unavailable != nil
+	v.Unavailable = s.unavailable.Present()
 	v.Reading = p.restorePending() || p.primaryJob.Busy
 	v.Unfinished = p.restoreUnfinished()
 	v.Elsewhere = s.pages.Len() > 0 && p.repo.Location() != s.pages.At(0).repo.Location()

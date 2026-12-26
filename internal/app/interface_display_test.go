@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"xggit/internal/workspacecodec"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/preferences"
@@ -81,7 +82,7 @@ func TestRegionTypefacesUseSettingsDraftAndKeepIndependentFallbacks(t *testing.T
 	if settingsForm(a).Typefaces["sidebar"].Size != 18 || len(a.prefs.Typefaces) != 0 {
 		t.Fatal("draft applied early", settingsForm(a).Typefaces)
 	}
-	encoded, err := json.Marshal(encodeAppReadingPrefs(a.settings.State.Form()))
+	encoded, err := json.Marshal(workspacecodec.EncodeReadingPreferences(a.settings.State.Form()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +90,7 @@ func TestRegionTypefacesUseSettingsDraftAndKeepIndependentFallbacks(t *testing.T
 	if err := json.Unmarshal(encoded, &draft); err != nil {
 		t.Fatal(err)
 	}
-	restoredDraft := decodeAppReadingPrefs(draft)
+	restoredDraft := workspacecodec.DecodeReadingPreferences(draft)
 	editForm(a, func(f *preferences.Form) { *f = restoredDraft })
 	auxiliaryRun(t, a, "settings.apply", cmdexec.Args{})
 	var restored App
@@ -112,7 +113,7 @@ func TestRegionTypefacesUseSettingsDraftAndKeepIndependentFallbacks(t *testing.T
 		{Name: "typeface.sidebar.size", Value: "0"},
 		{Name: "typeface.diff.size", Value: "0"},
 	}})
-	encoded, err = json.Marshal(encodeAppReadingPrefs(a.settings.State.Form()))
+	encoded, err = json.Marshal(workspacecodec.EncodeReadingPreferences(a.settings.State.Form()))
 	if err != nil {
 		t.Fatal(err)
 	}

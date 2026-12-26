@@ -148,7 +148,7 @@ func TestUnavailableRetryButtonPreservesSavedSessionAcrossFailureAndSuccess(t *t
 	saved := a.prefs.OpenSessions[0]
 	s.stop()
 	a.sessions = workspacenav.Tabs[*session]{}
-	a.restore = nil
+	a.startup = a.startup.WithSessions(nil)
 	a.addUnavailable(saved, os.ErrNotExist, true)
 	q := fileSelectionQueue(a)
 	offline := filepath.Join(filepath.Dir(p.repo.Path), "offline-repository")
@@ -162,7 +162,7 @@ func TestUnavailableRetryButtonPreservesSavedSessionAcrossFailureAndSuccess(t *t
 	r, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
 	r = waitReadLifecycle(t, a, q, r)
 	a.captureSessions()
-	if r.CommandID != "repo.open" || r.Status != "failed" || a.current().unavailable == nil || !reflect.DeepEqual(saved, a.prefs.OpenSessions[0]) {
+	if r.CommandID != "repo.open" || r.Status != "failed" || !a.current().unavailable.Present() || !reflect.DeepEqual(saved, a.prefs.OpenSessions[0]) {
 		t.Fatal("failed retry erased original session", r)
 	}
 	if err := os.Rename(offline, p.repo.Path); err != nil {
@@ -180,9 +180,9 @@ func TestUnavailableRetryButtonPreservesSavedSessionAcrossFailureAndSuccess(t *t
 	r, _ = a.UICommandResult(a.commands.order[len(a.commands.order)-1])
 	r = waitReadLifecycle(t, a, q, r)
 	if r.Error != nil {
-		t.Log("retry error", *r.Error, a.current().unavailableError, a.openJob.Err)
+		t.Log("retry error", *r.Error, a.current().unavailable.Reason(), a.openJob.Err)
 	}
-	if r.Status != "completed" || a.sessions.Len() != 1 || a.current().unavailable != nil || a.current().current().timeline.Draft().Text() != "unsubmitted retry draft" || a.current().current().id != saved.Pages[0].PageID {
+	if r.Status != "completed" || a.sessions.Len() != 1 || a.current().unavailable.Present() || a.current().current().timeline.Draft().Text() != "unsubmitted retry draft" || a.current().current().id != saved.Pages[0].PageID {
 		t.Fatal("successful retry lost original page/draft", r, a.current().current().timeline.Draft().Text())
 	}
 	for _, task := range r.Tasks {
@@ -209,7 +209,7 @@ func TestUnavailableRetrySSHButtonUsesFullLocation(t *testing.T) {
 	if r.CommandID != "repo.open" || a.openJob.Executor.SSH.Host != cfg.Host {
 		t.Fatal("retry attempted local path", r)
 	}
-	if done := wait(r.RequestID); done.Status != "completed" || a.current().repo.Endpoint.Host != cfg.Host || a.current().unavailable != nil {
+	if done := wait(r.RequestID); done.Status != "completed" || a.current().repo.Endpoint.Host != cfg.Host || a.current().unavailable.Present() {
 		t.Fatal(done)
 	}
 	a.current().stop()

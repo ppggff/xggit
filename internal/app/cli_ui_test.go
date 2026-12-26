@@ -249,12 +249,12 @@ func TestCLIUIActionsRespectAuthorAndModal(t *testing.T) {
 	if v.Actions["ui.show"] != "available" || v.Actions["ui.mark.set"] != "available" {
 		t.Fatal(v.Actions)
 	}
-	a.current().unavailable = &savedSession{}
+	a.current().unavailable = savedPlaceholder(savedSession{})
 	v = actions(req)
 	if v.Actions["ui.mark.set"] != "view_not_ready" || v.Readiness != "unavailable" {
 		t.Fatal(v.Actions, v.Readiness)
 	}
-	a.current().unavailable = nil
+	a.current().unavailable = unavailableSession{}
 	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
 	v = actions(req)
 	if v.Actions["ui.show"] != "view_not_ready" || v.Actions["ui.mark.set"] != "view_not_ready" {

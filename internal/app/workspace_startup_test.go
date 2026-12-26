@@ -58,7 +58,7 @@ func TestStartupPickerRestoreUsesOriginalEpoch(t *testing.T) {
 		a.resume.restoreFocus, a.resume.focus = "version-files/query", "version-files/query"
 		a.openJob.Busy = true
 		a.restorePanels()
-		if a.resume.versionFiles == nil {
+		if _, ok := a.resume.versionFiles.Current(a.versions.State.Epoch()); !ok {
 			t.Fatal("picker not deferred")
 		}
 		if changed {
@@ -144,7 +144,8 @@ func TestStartupNavigatorBindsContextWithoutReplacingDrafts(t *testing.T) {
 func TestStartupPickerSameFrameInputCannotConsumeOldPose(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	const key = "version-files/query"
-	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}, restoreInputs: map[string]inputPosition{key: {Anchor: 3, Caret: 8}}, restoreFocus: key, versionFiles: &pendingVersionFilesRestore{epoch: versionWindow(a).Epoch}}
+	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}, restoreInputs: map[string]inputPosition{key: {Anchor: 3, Caret: 8}}, restoreFocus: key}
+	a.resume.awaitPicker(versions.Saved{}, versionWindow(a).Epoch)
 	a.openJob.Busy = true
 	mounted := false
 	_ = ui.NewTester(func(c *ui.Context) {

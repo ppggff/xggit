@@ -35,7 +35,7 @@ func Feature() feature.Feature[Host] {
 	}
 	token := text("projectionToken", "主题草稿版本")
 	return feature.Feature[Host]{
-		Name: "theme",
+		Name: "theme", Parts: []feature.Part{feature.NewPart("AppSavedPanels", RestorePanel)},
 		States: []feature.StateContract{{
 			ID: string(stateContract), Owners: []string{"application-settings", "current-run"},
 			Fields:      []string{"themes", "themePreview", "panels", "settingsForm"},

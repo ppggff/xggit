@@ -111,8 +111,8 @@ var readingEdges = map[string][]string{
 	"detail/read.go:Load":                                   {"FileRequest", "Select", "ResolveWorkingBase", "CheckWorkingFileBase"},
 	"detail/read.go:Verified":                               {"CheckReadHead"},
 	"detail_read_result.go:installDetailResult":             {"installComparisonEnds", "installReadingList", "installTarget"},
-	"restore.go:capturePage":                                {"persistentTarget", "saveTarget"},
-	"restore.go:applyPageInputs":                            {"target", "installTarget"},
+	"page_checkpoint.go:captureReadingDestination":          {"persistentTarget", "saveTarget"},
+	"page_checkpoint.go:installReadingDestination":          {"target", "installTarget"},
 	"page_visits.go:currentVisit":                           {"persistentTarget"},
 	"page_visits.go:applyVisit":                             {"installTarget"},
 	"navigation.go:sameVisit":                               {"Stop", "Same"},
@@ -159,7 +159,7 @@ var readingEdges = map[string][]string{
 	"history_location_execution.go:applyHistoryLocation":   {"appliedHistoryRange", "Starting", "Read"},
 	"history_location_execution.go:publishHistoryLocation": {"historyRefsVersion", "SameRepository", "installPageMetadata", "installHistoryRange"},
 	"history_read_result.go:installHistoryResult":          {"installHistoryRange"},
-	"restore.go:restoreHistoryQuery":                       {"savedHistoryRange", "resolve"},
+	"history_checkpoint.go:restoreHistoryQuery":            {"savedHistoryRange", "resolve"},
 }
 
 func auditReadingFunc(name string, fn *ast.FuncDecl) []string {
@@ -224,7 +224,8 @@ func auditReadingFunc(name string, fn *ast.FuncDecl) []string {
 					}
 				case "ReadingTarget", "SinglePath":
 					// The codec fills snapshot values, which spell the field the same way.
-					if !slices.Contains([]string{"reading_model.go", "reading_load.go", "page_state.go", "workspace_codec_values.go"}, name) {
+					codec := key == "page_checkpoint.go:encodeReadingDestination" || key == "page_checkpoint.go:decodeReadingDestination"
+					if !codec && !slices.Contains([]string{"reading_model.go", "reading_load.go", "page_state.go"}, name) {
 						bad = append(bad, "writes reading scope outside model")
 					}
 				}

@@ -1,3 +1,4 @@
+// Cross-feature coordination. Validate the repository and dispatch its original page reader.
 package app
 
 import (
@@ -49,7 +50,7 @@ func (a *App) snapshotReadResources(location string) taskResources {
 // Renderers and projections cannot start restore reads.
 func (a *App) maintainPageRestores() {
 	s := a.current()
-	if s != nil && s.unavailable == nil && s.current() != nil && s.current().restoreParked() {
+	if s != nil && !s.unavailable.Present() && s.current() != nil && s.current().restoreParked() {
 		a.readRestoredPage(s, s.current())
 	}
 }

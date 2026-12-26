@@ -53,7 +53,7 @@ func navigationUISource(r *Report, rel string, file *ast.File) {
 					allowed := true
 					switch s.Sel.Name {
 					case "maintainSidebarReferenceReads":
-						allowed = rel == "internal/app/workspace_state.go" && fn.Name.Name == "beginWorkspaceFrame"
+						allowed = rel == "internal/app/workspace_frame.go" && fn.Name.Name == "beginWorkspaceFrame"
 					case "installSidebarReferenceRead":
 						allowed = rel == "internal/app/sidebar_reference_read.go" && fn.Name.Name == "maintainSidebarReferenceReads"
 					default:

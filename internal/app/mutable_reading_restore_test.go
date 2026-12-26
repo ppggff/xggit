@@ -94,7 +94,7 @@ func TestMutableReadingThroughWorkspaceRestore(t *testing.T) {
 					t.Fatal(err)
 				}
 				queue := make(chan func(), 100)
-				b := &App{prefs: defaults(), actions: operation.New(), restore: []savedSession{saved}, uiPost: func(fn func()) { queue <- fn }}
+				b := &App{prefs: defaults(), actions: operation.New(), startup: startupState{}.WithSessions([]savedSession{saved}), uiPost: func(fn func()) { queue <- fn }}
 				s := &session{repo: repo, pages: workspacenav.Of(newPage(repo, "history", "history"))}
 				b.sessions = workspacenav.Of(s)
 				b.refreshTheme()

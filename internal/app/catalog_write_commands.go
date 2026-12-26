@@ -113,7 +113,7 @@ func catalogFields(args cmdexec.Args) catalog.Fields {
 func (a *App) catalogReloads(ref repocatalog.Reference) ([]*catalogReloadTarget, error) {
 	var out []*catalogReloadTarget
 	for _, s := range a.sessions.All() {
-		if actual, ok := a.catalogRefForSession(s); !ok || actual != ref || s.unavailable != nil {
+		if actual, ok := a.catalogRefForSession(s); !ok || actual != ref || s.unavailable.Present() {
 			continue
 		}
 		if s.undoRun.busy {

@@ -38,7 +38,7 @@ func (a *App) cliUIFindAvailability(s *session, p *page, g cliScope, registered 
 		return "unsupported_page"
 	case p.hasCommitTable() && !a.prefs.AutomationContentRead:
 		return "content_read_disabled"
-	case s.unavailable != nil || !p.historyFilter().editable || a.workspaceModalOpen() || a.commands.panel.open:
+	case s.unavailable.Present() || !p.historyFilter().editable || a.workspaceModalOpen() || a.commands.panel.open:
 		return "view_not_ready"
 	}
 	if p.notes.HasList() && p.notes.List().Branch != "" {

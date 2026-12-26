@@ -6,6 +6,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/workspace"
 )
 
 func (a *App) sequenceLeafOwner(r *commandSequenceRun, def commandDefinition, values map[string]json.RawMessage) (*session, *page, error) {
@@ -54,7 +55,7 @@ func (a *App) sequenceLeafOwner(r *commandSequenceRun, def commandDefinition, va
 		return nil, nil, fmt.Errorf("组合的仓库或页面上下文不可用")
 	}
 	source := r.sources[owner]
-	if source == nil || !a.sessions.Contains(owner) || source.epoch != owner.commandEpoch || owner.unavailable != nil {
+	if source == nil || !a.sessions.Contains(owner) || source.epoch != owner.commandEpoch || owner.unavailable.Present() {
 		return nil, nil, fmt.Errorf("组合的仓库或页面上下文已变化")
 	}
 	found := false
@@ -107,8 +108,8 @@ func sequenceOutputs(result cmdexec.Result) map[string]string {
 				out["repository"] = feature.LifecycleFact.In(t).Repository
 			}
 		}
-		if workspaceFact.In(t) != nil {
-			out["repository"], out["page"] = workspaceFact.In(t).ActiveRepository, workspaceFact.In(t).ActivePage
+		if workspace.WorkspaceFact.In(t) != nil {
+			out["repository"], out["page"] = workspace.WorkspaceFact.In(t).ActiveRepository, workspace.WorkspaceFact.In(t).ActivePage
 		}
 		if t.CursorOID != "" {
 			out["commit"] = t.CursorOID
@@ -146,9 +147,9 @@ func (a *App) captureSequenceContext(r *commandSequenceRun, receipt cmdkernel.Re
 				repository = feature.LifecycleFact.In(t).Repository
 			}
 		}
-		explicitWorkspace := workspaceFact.In(t) != nil && workspaceFact.In(t).ActivePage != "" && workspaceFact.In(t).RepositoryOpen
+		explicitWorkspace := workspace.WorkspaceFact.In(t) != nil && workspace.WorkspaceFact.In(t).ActivePage != "" && workspace.WorkspaceFact.In(t).RepositoryOpen
 		if explicitWorkspace {
-			repository, pageID = workspaceFact.In(t).ActiveRepository, workspaceFact.In(t).ActivePage
+			repository, pageID = workspace.WorkspaceFact.In(t).ActiveRepository, workspace.WorkspaceFact.In(t).ActivePage
 		}
 		if pageID == "" {
 			continue

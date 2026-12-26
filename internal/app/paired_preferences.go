@@ -71,7 +71,7 @@ func (a *App) writePairedPreferenceSnapshot(v *pairedPreferenceSnapshot) error {
 		if errors.As(err, &syncErr) {
 			// The new settings may survive. Keep the recovery evidence and
 			// prevent a live checkpoint from superseding it with old state.
-			a.resume.blocked = true
+			a.resume.blockWorkspaceSave()
 			return fmt.Errorf("设置已替换但无法确认落盘，请重启恢复配对快照：%w", err)
 		}
 		return errors.Join(err, v.store.ClearPairedSnapshot())

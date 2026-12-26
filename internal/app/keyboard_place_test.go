@@ -38,7 +38,7 @@ func TestKeyboardPlaceDescribesWhatIsInFront(t *testing.T) {
 		"action":      {func() { showHistory(a, true) }, func(v *keyboard.Place) { v.Covered = true }},
 		"navigation":  {func() { a.navigator = a.navigator.WithOpen(true) }, func(v *keyboard.Place) { v.Covered = true }},
 		"form":        {func() { a.commands.panel.open = true }, func(v *keyboard.Place) { v.Palette = true }},
-		"unavailable": {func() { s.unavailable = &savedSession{} }, func(v *keyboard.Place) { v.Unavailable = true }},
+		"unavailable": {func() { s.unavailable = savedPlaceholder(savedSession{}) }, func(v *keyboard.Place) { v.Unavailable = true }},
 		"source":      {func() { p.preview = 1 }, func(v *keyboard.Place) { v.Text = keyboard.Source }},
 		"rendered":    {func() { p.preview = 2 }, func(v *keyboard.Place) { v.Text = "" }},
 		"unchosen":    {func() { p.commit = gitread.Commit{} }, func(v *keyboard.Place) { v.Unchosen = true }},
@@ -159,7 +159,7 @@ func TestShortcutsStopWhereTheyNoLongerBelong(t *testing.T) {
 	if command.Source != "shortcut" || !strings.Contains(string(command.Arguments), `"repository":"`+a.repositoryCommandKey(s)+`"`) {
 		t.Fatalf("%s %s", command.Source, command.Arguments)
 	}
-	s.unavailable = &savedSession{}
+	s.unavailable = savedPlaceholder(savedSession{})
 	a.error = ""
 	if !a.shortcutRefused(t, f, number("page.refresh")) {
 		t.Fatal("no reason for a refused command")

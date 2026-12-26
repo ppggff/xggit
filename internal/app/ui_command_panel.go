@@ -839,8 +839,8 @@ func (a *App) commandFormDisabled(d UICommandSpec) string {
 	if !ok {
 		return a.tr("所选命令已不可用")
 	}
-	owned := featureOwned(d.ID)
-	named := a.commands.panel.values["page"] != "" || owned && a.commands.panel.values["repository"] != ""
+	useDraft := featureOwned(d.ID) && !definition.pageForm
+	named := a.commands.panel.values["page"] != "" || useDraft && a.commands.panel.values["repository"] != ""
 	if definition.admission != feature.AdmitForeground && named && !a.restarts.Pending() {
 		args, err := parseCommandArguments(definition, a.panelCommandArguments(d))
 		if err != nil {
@@ -856,7 +856,7 @@ func (a *App) commandFormDisabled(d UICommandSpec) string {
 			}
 			return (availabilityContext{App: a, owner: owner, page: p, args: args}).reason(definition)
 		}
-		if owned {
+		if useDraft {
 			target, err := a.commandTarget(definition.repository, args)
 			if err != nil {
 				return a.tr(err.Error())
@@ -864,7 +864,7 @@ func (a *App) commandFormDisabled(d UICommandSpec) string {
 			return target.reason(definition)
 		}
 	}
-	if owned {
+	if useDraft {
 		return a.commandDisabledWith(definition, cmdexec.Args{DomainRaw: a.panelCommandArguments(d)})
 	}
 	return a.commandDisabled(definition)

@@ -121,7 +121,7 @@ func TestComparisonCommandsAskTheirPage(t *testing.T) {
 		{"another is named", h, other.id, nil, nil, "比较需要在当前页面查看"},
 		{"an unknown one is named", h, "gone", nil, nil, "目标页面已关闭或不支持此阅读操作"},
 		{"behind another", h, "", func() { s.pages.Select(other) }, func() { s.pages.Select(p) }, "比较需要在当前页面查看"},
-		{"without a repository", h, "", func() { s.unavailable = &savedSession{} }, func() { s.unavailable = nil }, "仓库暂不可用，请重试"},
+		{"without a repository", h, "", func() { s.unavailable = savedPlaceholder(savedSession{}) }, func() { s.unavailable = unavailableSession{} }, "仓库暂不可用，请重试"},
 		{"no page", comparisonHost{pageHost{featureHost{a}, s, nil}}, "", nil, nil, "当前页面不支持此阅读操作"},
 		{"no session", comparisonHost{pageHost{featureHost{a}, nil, p}}, "", nil, nil, "当前页面不支持此阅读操作"},
 	} {
@@ -144,11 +144,11 @@ func TestComparisonCommandsAskTheirPage(t *testing.T) {
 			tc.restored()
 		}
 	}
-	s.unavailable = &savedSession{}
+	s.unavailable = savedPlaceholder(savedSession{})
 	if !h.Page().Closed {
 		t.Error("the repository is not available")
 	}
-	s.unavailable = nil
+	s.unavailable = unavailableSession{}
 	p.detailJob.Err = "failed"
 	if !h.Page().Failed {
 		t.Error("the details were not read")

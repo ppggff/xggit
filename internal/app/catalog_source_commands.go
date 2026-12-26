@@ -46,7 +46,7 @@ type catalogSourceOwner struct {
 	active      *page
 	pages       []*page
 	workPages   map[string]*page
-	unavailable *savedSession
+	unavailable unavailableSession
 	fences      map[*page]catalogSourcePageFence
 }
 
@@ -145,7 +145,7 @@ func (a *App) catalogSourceOwnersValid(v *catalogSourceIntent) bool {
 				break
 			}
 		}
-		if original == nil || original.ref != ref || s.current() != original.active || s.unavailable != original.unavailable || s.undoRun.busy || !slices.Equal(s.pages.Snapshot(), original.pages) || !maps.Equal(s.workPages, original.workPages) {
+		if original == nil || original.ref != ref || s.current() != original.active || !s.unavailable.SameRecord(original.unavailable) || s.undoRun.busy || !slices.Equal(s.pages.Snapshot(), original.pages) || !maps.Equal(s.workPages, original.workPages) {
 			return false
 		}
 		for p, fence := range original.fences {
@@ -174,7 +174,7 @@ func (a *App) catalogSourceValid(v *catalogSourceIntent) error {
 		}
 		return nil
 	}
-	if v.owner == nil || v.page == nil || v.owner.unavailable != nil || a.liveOpenPageGuard(v.owner, v.page).SourceEpoch == 0 {
+	if v.owner == nil || v.page == nil || v.owner.unavailable.Present() || a.liveOpenPageGuard(v.owner, v.page).SourceEpoch == 0 {
 		return fmt.Errorf("已安装的来源页面已关闭或替换")
 	}
 	return nil

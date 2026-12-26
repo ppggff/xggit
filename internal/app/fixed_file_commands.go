@@ -80,7 +80,7 @@ func (a *App) resolveFixedFileNavigation(id string, args cmdexec.Args, target na
 	if a.closing {
 		return nil, fmt.Errorf("应用正在关闭")
 	}
-	if s == nil || s != a.current() || s.current() == nil || s.unavailable != nil {
+	if s == nil || s != a.current() || s.current() == nil || s.unavailable.Present() {
 		return nil, fmt.Errorf("当前仓库已变化，请重新选择")
 	}
 	if a.win == nil && a.uiPost == nil {

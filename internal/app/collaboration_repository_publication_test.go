@@ -188,7 +188,7 @@ func TestCollaborationFailedOpenKeepsForeground(t *testing.T) {
 	a, p, _ := collaborationFixture(t)
 	saved := captureSessionReading(a.current())
 	saved.Path = filepath.Join(t.TempDir(), "missing-repository")
-	a.restore = append(a.restore, saved)
+	a.startup = a.startup.WithSessions(append(a.startup.Sessions(), saved))
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "thread:commit:" + p.commit.OID})
 	tt := ui.NewTester(a.view, 1200, 900)
 	if err := tt.Click("讨论草稿"); err != nil {

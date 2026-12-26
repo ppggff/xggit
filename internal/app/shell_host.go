@@ -161,7 +161,7 @@ type shellLayoutFrame struct {
 
 // Maximizing a detail is a page-local override, never a sidebar preference.
 func (a *App) maximizedDetail() *page {
-	if s := a.current(); s != nil && s.unavailable == nil {
+	if s := a.current(); s != nil && !s.unavailable.Present() {
 		if p := s.current(); p != nil && p.info.Focused() && !p.info.Hidden() && readingPage(p) {
 			return p
 		}
@@ -176,19 +176,19 @@ func (a *App) sidebarHidden() bool {
 func (a *App) shellLayoutToken() string {
 	owner := ""
 	if s := a.current(); s != nil {
-		owner = fmt.Sprintf("%p:%d:%t:%s", s, s.commandEpoch, s.unavailable != nil, s.unavailableError)
+		owner = fmt.Sprintf("%p:%d:%t:%s", s, s.commandEpoch, s.unavailable.Present(), s.unavailable.Reason())
 	}
 	return cmdkernel.Key([]any{a.shellScene(), owner, a.prefs.Sidebar, a.sidebarHidden(), a.openJob.Seq, a.openJob.Busy})
 }
 func (a *App) projectShellLayout(c *ui.Context) shellLayoutFrame {
 	f := shellLayoutFrame{owner: a.current(), scene: a.shellScene(), token: a.shellLayoutToken(), requests: map[string]UICommandRequest{}}
 	v := shellview.Layout{Scene: f.scene, Token: f.token, HasRepository: f.owner != nil, Sidebar: a.prefs.Sidebar, SidebarHidden: a.sidebarHidden()}
-	if s := f.owner; s != nil && s.unavailable != nil {
+	if s := f.owner; s != nil && s.unavailable.Present() {
 		v.Unavailable = true
 		v.UnavailableTitle = tr(c, "仓库暂不可用")
 		v.Hint = tr(c, "检查仓库是否仍在原位置，以及当前连接是否可用。")
 		v.Path = s.repo.Path
-		v.Error = s.unavailableError
+		v.Error = s.unavailable.Reason()
 		v.Retry = shellview.Control{Key: "retry", Label: tr(c, "重试"), Disabled: a.openJob.Busy}
 		if !v.Retry.Disabled {
 			f.requests["retry"] = UICommandRequest{Version: UICommandSchema, ID: "repo.open", Arguments: cmdexec.EncodeArgs(cmdexec.Args{Path: s.repo.Location()}), Source: "button"}

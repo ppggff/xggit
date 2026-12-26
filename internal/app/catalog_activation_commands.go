@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"xggit/internal/feature/workspace"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -22,7 +23,7 @@ type catalogActivationIntent struct {
 	focus                      navigationFocus
 	foreground, owner          *session
 	placeholder                *session
-	placeholderSnapshot        *savedSession
+	placeholderSnapshot        unavailableSession
 	origin, page               *page
 	saved                      *savedSession
 	window                     catalog.Showing
@@ -114,13 +115,13 @@ func (a *App) prepareCatalogActivation(args cmdexec.Args, admittedDefault *gitre
 	v.window = a.catalog.Showing()
 	for _, s := range a.sessions.All() {
 		if current, ok := a.catalogRefForSession(s); ok && current == ref {
-			if s.unavailable == nil {
+			if !s.unavailable.Present() {
 				v.owner, v.page = s, s.current()
 				v.ready = panelNavigationReady(v.page)
 				v.emptySearch = v.page.kind == pagekind.Search && !restoreCodeSearch(pageSnapshot(v.page))
 			} else {
 				v.placeholder, v.placeholderSnapshot = s, s.unavailable
-				saved, err := cloneCatalogReading(*s.unavailable)
+				saved, err := cloneCatalogReading(s.unavailable.Snapshot())
 				if err != nil {
 					return nil, nil, err
 				}
@@ -178,10 +179,10 @@ func (a *App) catalogActivationValid(v *catalogActivationIntent) bool {
 	if v == nil || !v.source.Holds(a.catalogHost()) {
 		return false
 	}
-	if v.placeholder != nil && !v.installed && (!a.sessions.Contains(v.placeholder) || v.placeholder.unavailable != v.placeholderSnapshot) {
+	if v.placeholder != nil && !v.installed && (!a.sessions.Contains(v.placeholder) || !v.placeholder.unavailable.SameRecord(v.placeholderSnapshot)) {
 		return false
 	}
-	return v.owner == nil || a.sessions.Contains(v.owner) && v.owner.pages.Contains(v.page) && v.owner.unavailable == nil
+	return v.owner == nil || a.sessions.Contains(v.owner) && v.owner.pages.Contains(v.page) && !v.owner.unavailable.Present()
 }
 
 func (a *App) applyCatalogActivation(e *cmdexec.Execution) error {
@@ -264,7 +265,7 @@ func (a *App) installCatalogActivation(e *cmdexec.Execution, prepared historyrea
 		if continuous && a.current() == s {
 			v.focus = a.navigationFocus()
 		}
-		v.replacedForeground = previous == v.foreground && previous != nil && previous.unavailable != nil && !a.sessions.Contains(previous) && a.current() == s
+		v.replacedForeground = previous == v.foreground && previous != nil && previous.unavailable.Present() && !a.sessions.Contains(previous) && a.current() == s
 		a.navigator = a.navigator.WithDirty(true)
 		a.forgetClosedCatalogReading(v.source.Location())
 	}) {
@@ -358,7 +359,7 @@ func (a *App) finishCatalogActivation(e *cmdexec.Execution) error {
 func (a *App) observeCatalogActivationSteering(current *cmdexec.Execution, receipt cmdkernel.Receipt) {
 	steered := false
 	for _, effect := range receipt.Effects {
-		if b, z := workspaceFact.In(effect.Before), workspaceFact.In(effect.After); b != nil && z != nil {
+		if b, z := workspace.WorkspaceFact.In(effect.Before), workspace.WorkspaceFact.In(effect.After); b != nil && z != nil {
 			steered = steered || b.ActiveRepository != z.ActiveRepository || b.ActiveSourceID != z.ActiveSourceID || b.ActivePage != z.ActivePage
 			continue
 		}
@@ -371,13 +372,10 @@ func (a *App) observeCatalogActivationSteering(current *cmdexec.Execution, recei
 			steered = true
 		}
 	}
-	if steered && len(a.pendingRestores) > 0 && a.restoreActive != "" {
-		a.startupNavigated = true
-		a.restoreActive = ""
-	}
 	if !steered {
 		return
 	}
+	a.steerStartup()
 	for _, e := range a.commands.executions {
 		if e == current || e.Admission >= current.Admission || lifecycleOf(e) == nil || !e.Kernel.Running() {
 			continue

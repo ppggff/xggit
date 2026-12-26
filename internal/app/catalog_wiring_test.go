@@ -252,7 +252,7 @@ func TestASourceOpensWhereItWasReadLast(t *testing.T) {
 		return v.source.Location(), v.saved != nil
 	}
 	saved.Path = linked
-	s.unavailable = &saved
+	s.unavailable = savedPlaceholder(saved)
 	if at, reading := opens(); at != linked || !reading {
 		t.Error("leaves the worktree of a source that could not be read", at, reading)
 	}

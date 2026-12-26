@@ -16,7 +16,6 @@ type commandHandler string
 type commandUndo string
 
 const undoNone commandUndo = "none"
-const undoClosePage commandUndo = "close-page"
 
 func (p commandUndo) valid() bool {
 	return p == undoNone || inverseRegistry.HasPolicy(feature.Undo(p))
@@ -41,7 +40,6 @@ const (
 
 	handleReadLifecycle commandHandler = "read-lifecycle"
 
-	handleWorkspace                       commandHandler = "workspace"
 	handleQueryAutomationContext          commandHandler = "query:automation.context"
 	handleQueryAutomationStatus           commandHandler = "query:automation.status"
 	handleQueryCommandsDefinitionValidate commandHandler = "query:commands.definition.validate"
@@ -73,6 +71,7 @@ func init() {
 	commandAvailabilityProfiles = buildCommandAvailabilityProfiles()
 	features := registeredFeatures()
 	inverseRegistry = registerInverses(features)
+	checkpoints = registerWorkspace(checkpointParts(features))
 	for _, f := range features {
 		addStateContracts(f.states)
 		for _, c := range f.commands {

@@ -46,6 +46,8 @@ flowchart TD
 | 引用名称 | `refname` | 引用的种类、显示名称和分组，以及每个提交旁边的引用标签。`Index` 从一次读到的引用和工作区算出，历史、侧栏和快速跳转共用 |
 | 查询条件 | `searchterm` | 历史条件的文字：种类的名称和标识、解析、增删改、分组和高亮。只计算，不读仓库 |
 | 侧栏 | `feature/sidebar` | 过滤与折叠、分组排序、引用范围内的可见行、光标和目录操作。当前页的历史条件决定引用读取范围 |
+| 工作区 | `feature/workspace`、`workspacenav` | 仓库和页面切换、关闭范围、候选顺序、启动恢复及保存与安装的固定顺序 |
+| 工作区格式 | `workspacecodec`、`workspacesnapshot` | 通用阅读、查询、配置等值的转换和固定的存档字段。磁盘内容只由后者的结构决定 |
 | 快速跳转与访问记录 | `feature/navigator` | 候选、匹配和选择，按仓库记住的访问轨迹，以及保存在设置里的最近目标 |
 | 讨论和 Todo | `feature/discussion` | 页面面板和 Todo 列表、草稿与输入交接、工作区锚点、分支筛选、查询与管理。原始记录和事务仍由 `collaboration` 保存 |
 | 提交历史 | `feature/history` | 查询与草稿、引用范围、历史窗口、图与折叠、选集和焦点、查找与定位、读取计划、消息补全及存档。扫描跟踪、命中步进和预览条件由此包维护 |
@@ -88,7 +90,7 @@ flowchart TD
 `feature/tag` 是第一个完整搬出的功能，其余功能照它的分法：
 
 - 功能包里有状态、读到的内容、命令和显示模型，各占一个文件，另有不创建 `App` 的直接测试。它需要应用做的事写成 `Host`：找页面、建页面、在一份回执里打开页面、启动读取、记入最近。
-- `app` 里剩三个文件。`tag_pages.go` 实现 `Host`，并接上侧栏：从侧栏打开标签时，侧栏光标的改动由它追加到同一份回执，标签包不知道侧栏。`tag_read_result.go` 把标签的读取接到共用的 `pageRead`。`tag_host.go` 把显示模型交给原生组件，核对组件的报告。
+- `app` 里的 `tag_checkpoint.go` 连接标签位置与工作区。`tag_pages.go` 实现 `Host`，并接上侧栏：从侧栏打开标签时，侧栏光标的改动由它追加到同一份回执，标签包不知道侧栏。`tag_read_result.go` 把标签的读取接到共用的 `pageRead`。`tag_host.go` 把显示模型交给原生组件，核对组件的报告。
 - 页面仍持有 `tag.State` 和 `tag.Content` 两个值。对象标识是各种页面共用的 `sourceRev`，所以标签的目标由两者合成（`shownTag`）。标签页从创建起只对应一个目标，不会等待另一个，因此不需要 `readwait`。
 
 其余小包的职责见各自的包注释。`app` 仍是最大的包。
@@ -99,7 +101,7 @@ flowchart TD
 
 - **应用服务。** `feature.Host` 是每个功能都能用的接口：是否正在关闭、运行标识、翻译和界面状态令牌。功能需要更多时，在自己的包里写一个包含它的小接口，例如 `about.Host`。接口不出现 `App`、`page` 和 `session`，由 `app` 的适配器实现。
 - **命令。** 功能用 `feature.NewCommand` 声明命令，一处写明定义和准备函数。参数由功能自己的类型解码。命令用 `Needs` 声明需要打开的仓库或页面，由 `app` 先核对。只有这样的命令才用 `repository` 和 `page` 参数指明目标，其他命令可以拿这两个名字表示别的意思，如日志的仓库条件。可用条件是功能的 `Rule`，几条命令可以共用一条，多个功能只能共用 `feature.AvailableResult`，各自回答自己的命令，询问时能看到命令标识和已填的参数原文。菜单和命令表单总会询问；规则可以声明 `Windowless`，表示后台命令不一定需要窗口，由规则自己判断。执行时，只有 `Admission` 按前台判断的命令才询问，已指明目标或声明为自行解析目标的命令由准备函数判断。登记时只记录定义，接口在询问或准备时传入，对应命令指明的仓库和页面，没有指明时是前台的。准备得到一个 `Intent`，命令被接受时调用一次它的 `Start`，给出回执目标、守卫、读取所用的连接和结束时要放手的东西，交给内核后沿用同一条执行路径，没有第二套分派。需要仓库的命令会取消正在进行的撤销，不需要仓库的不会。要在后台读取的命令，`Intent` 还得实现 `feature.Reader`，说明结果此时仍属于谁；没有实现的登记后台任务会明确失败。把文字写到剪贴板、把内容写成文件是各功能共用的两种结果，分别用 `feature.NewCopy` 和 `feature.NewExport` 声明：功能只交出冻结好的内容，写剪贴板、选路径、写临时文件和替换仍由 `app` 完成，回执也相同。在历史里找到一次提交并打开详情用 `feature.NewLocate` 声明，功能只说明是哪次提交、从哪里出发。
-- **存档。** `feature.NewPart` 写明功能的保存形式和恢复函数。保存形式的字段就是它在工作区存档某个记录里拥有的字段，一个字段只能有一个归属，由测试核对名称、JSON 形状和恢复后不丢失。`Part` 目前只用于声明和这项核对，实际的保存与恢复仍由 `app` 里拼装页面存档的代码调用功能的 `Save` 和 `Restore`。存档格式仍由 `workspacesnapshot` 定义。
+- **存档。** `feature.NewPart` 描述某个工作区记录里归功能所有的字段和恢复规则。`workspace_registry.go` 从同一份功能清单取出这些声明，登记采集、安装与双向转换函数。登记时拒绝空声明、重复归属、缺少适配器和顺序冲突。检查覆盖实际编解码字段、存档形状和每个恢复入口的调用范围。
 
 命令的 `Intent` 可以实现 `feature.Transient`，说明这一次不进操作历史。设置窗口里的搜索用它，输入的文字因此不会留在记录里。
 
@@ -115,9 +117,9 @@ flowchart TD
 
 `feature/restart` 的 `Controller` 持有唯一的重启，并就地记录它进行到哪一步，因为同一次执行要贯穿整个关闭过程，没有可供替换的状态值。重启跨过应用关闭：命令先保存工作区和设置，再请求退出，关闭过程依次调用 `Closable`、`Saved`、`Shutdown` 和 `HandedOver`，事件循环结束后才创建新进程，每一步都写进同一份回执。能退出和启动进程的 `Authority` 只在启动时由 `native_process_host.go` 交给它。
 
-更新窗口是否打开仍由 `app` 的工作区存档统一保存和恢复，与其他窗口一起处理，更新功能没有自己的存档部分。
+更新功能为窗口开关登记独立的保存值。检查计划、下载与安装过程仍由各自的运行期控制器管理。
 
-`app` 里剩下的是 `updates_pages.go`、`updates_host.go`、`restart_pages.go`、`native_process_host.go` 和共用的 `feature_work.go`。
+宿主入口包括 `updates_pages.go`、`updates_host.go`、`restart_pages.go`、`native_process_host.go` 和共用的 `feature_work.go`。
 
 `feature/logs` 的 `Engine` 是诊断控制台的全部内容，分三部分：
 
@@ -127,7 +129,7 @@ flowchart TD
 
 清理分三步：后台准备要删的文件，期间日志写入等待；在应用的主流程里提交；再读一遍剩下的记录。准备好的改动经一次性的交接传回，命令先结束时立即归还，日志写入继续。控制台收到的界面事件先核对画面、记录和正文是否还是原来那份，再变成稳定命令。日志存储、筛选条件的规则和绘制仍在 `diagnostic`、`logconsole`、`logview` 和 `logui`。
 
-`app` 里剩下 `logs_pages.go`（接口实现、命令在表里的位置）、`logs_host.go`（挂载和报告的处理），以及长时间运行测试用的 `log_soak_native.go` 和 `log_soak_stub.go`。日志里的三条查找命令由正文阅读器登记，日志设置和返回操作历史分别使用设置和操作历史功能。
+宿主入口包括 `logs_pages.go`（接口实现、命令在表里的位置）、`logs_host.go`（挂载和报告的处理），以及长时间运行测试用的 `log_soak_native.go` 和 `log_soak_stub.go`。日志里的三条查找命令由正文阅读器登记，日志设置和返回操作历史分别使用设置和操作历史功能。
 
 `feature/connections` 决定怎样运行 Git，分三部分：
 
@@ -137,7 +139,7 @@ flowchart TD
 
 `Engine` 持有不可变的 `State`、本地和 SSH 两个任务槽，以及正在运行的命令。每次提交后 `Retire` 结束目标已经变化的命令。状态里的服务器和程序只留标识字段，不带连接对象。设置和仓库目录不归它，经 `Host` 里的 `Settings` 和 `Catalog` 两个小接口读写：接口负责写文件并返回安装函数，安装在命令的提交里进行。
 
-`app` 里剩下 `connections_pages.go` 和 `connection_host.go`。前者实现 `Host`，并在 SSH 仓库打开后依次等页面可读、保存服务器、关闭窗口，这三步属于打开仓库的命令。后者挂载 SSH 窗口、仓库管理和起始页，三者的报告经同一个函数核对，再由各自的窗口说明控件对应哪条命令。`catalog_profiles.go` 和 `settings_apply.go` 是仓库目录和设置给它的接口实现。前者随仓库目录一起搬，后者连接两个功能，留在 `app`。打开 SSH 仓库本身归仓库的打开流程，没有搬。
+宿主入口包括 `connections_pages.go` 和 `connection_host.go`。前者实现 `Host`，并在 SSH 仓库打开后依次等页面可读、保存服务器、关闭窗口，这三步属于打开仓库的命令。后者挂载 SSH 窗口、仓库管理和起始页，三者的报告经同一个函数核对，再由各自的窗口说明控件对应哪条命令。`catalog_profiles.go` 和 `settings_apply.go` 是仓库目录和设置给它的接口实现。前者随仓库目录一起搬，后者连接两个功能，留在 `app`。打开 SSH 仓库本身归仓库的打开流程，没有搬。
 
 `feature/browse` 是选文件夹的窗口：从本机或一台服务器里找一个文件夹，把它作为仓库打开，或者填进仓库管理正在编辑的草稿。只有 `repo.browse` 一条命令，换来源、输地址、过滤、排序、选择和进入都是它的模式。
 
@@ -146,7 +148,7 @@ flowchart TD
 - **填草稿。** 窗口记住打开时草稿的标识和版本，草稿变了就不能再填。填写和手工编辑走同一个函数，和关闭窗口在同一条命令里提交。
 - **路径历史属于应用设置。** 列表显示之后才写设置文件，写成功后再在提交里换上；写失败时保留已显示的文件夹和原来的历史。
 
-它与主题导入共用 `App` 的选择任务槽，两者不会同时进行。`app` 里剩下 `browse_pages.go`（接口实现、打开与关闭的协调）和 `browse_host.go`（窗口挂载和报告）。
+它与主题导入共用 `App` 的选择任务槽，两者不会同时进行。宿主入口包括 `browse_pages.go`（接口实现、打开与关闭的协调）和 `browse_host.go`（窗口挂载和报告）。
 
 `feature/theme` 是主题编辑器，也管选用、保存、删除、导入和导出主题，共 17 条命令。
 
@@ -155,7 +157,7 @@ flowchart TD
 - **设置窗口。** 编辑器盖住设置窗口，关闭后回到它。设置里还没应用的主题选择归设置，编辑器经 `Settings` 接口读写。
 - **导入。** 选文件和读文件在后台，期间编辑器或设置变了就作废。导入的主题先成为草稿，保存后才进入设置。
 
-`app` 里剩下 `theme_pages.go`（接口实现和重算调色板）和 `theme_host.go`（窗口挂载和报告）。主题列表由 `theme.List` 给出，设置、标题栏菜单和 `ui.state` 共用。
+宿主入口包括 `theme_pages.go`（接口实现和重算调色板）和 `theme_host.go`（窗口挂载和报告）。主题列表由 `theme.List` 给出，设置、标题栏菜单和 `ui.state` 共用。
 
 `feature/settings` 是设置窗口，加上直接改设置的三条命令：界面缩放、活动动画和标题栏快捷入口数。
 
@@ -165,7 +167,7 @@ flowchart TD
 - **保存。** 立即生效的三条命令先写文件，把安装放进命令的提交里。整张表单的 `settings.apply` 可能要先探测新的 Git 程序，由 `feature/connections` 执行，这里只用 `Ready` 核对表单能不能保存。
 - **标题栏的快捷入口。** 哪些命令可以放上去、按使用次数怎样排、次数怎样累加，由 `toolbar.go` 决定。`app` 看到打开窗口的回执后调用 `Learn` 并保存。
 
-`app` 里剩下 `settings_pages.go`（接口实现）、`settings_host.go`（窗口挂载和报告）、`settings_apply.go`（交给连接功能的表单）、`toolbar_use.go`（看回执累计次数）和 `interface_zoom.go`（「视图」菜单）。打开和关闭窗口还要处理其他面板，仍在 `app` 的面板协调里。设置文件里除 `preferences.Values` 以外的部分（收藏、搜索记录、主题、服务器等）归各自的功能。
+宿主入口包括 `settings_pages.go`（接口实现）、`settings_host.go`（窗口挂载和报告）、`settings_apply.go`（交给连接功能的表单）、`toolbar_use.go`（看回执累计次数）和 `interface_zoom.go`（「视图」菜单）。打开和关闭窗口还要处理其他面板，仍在 `app` 的面板协调里。设置文件里除 `preferences.Values` 以外的部分（收藏、搜索记录、主题、服务器等）归各自的功能。
 
 收藏、搜索记录和侧栏设置各按仓库或页面保存，命令分在 `feature/favorites`、`feature/search` 和 `feature/sidebar`。三个包互不导入，做法相同：准备时在副本上算一遍，参数不合适就拒绝；执行时先核对仓库或页面还在，再按那时的内容重算，因为命令开始前可能刚停下一次撤销。没有变化就不产生回执。
 
@@ -184,7 +186,7 @@ flowchart TD
 - **一条到来源的路。** `Route` 记着一个来源当时怎样访问。来源、共享配置或条目的选择变了，它就失效，正在用它读取的命令不再安装结果。
 - **共享配置由连接功能管。** 它们的字段和按钮由 `feature/connections` 画出，草稿和选择仍在这里，两边由 `app` 接上。
 
-`app` 里剩下 `catalog_pages.go`（接口实现）、`catalog_host.go`（窗口挂载和报告）、`catalog_folders.go`（选文件夹时填草稿）、`catalog_profiles.go`（给连接功能的接口实现），以及打开、关闭、添加仓库和切换来源的命令。这些命令读仓库、开关会话、写回执，算作 `app` 的协调代码。「某个来源在哪里、用哪个 Git 程序去读」由中立包 `sourceaccess` 判断，`app` 和功能包共用。
+宿主入口包括 `catalog_pages.go`（接口实现）、`catalog_host.go`（窗口挂载和报告）、`catalog_folders.go`（选文件夹时填草稿）、`catalog_profiles.go`（给连接功能的接口实现），以及打开、关闭、添加仓库和切换来源的命令。这些命令读仓库、开关会话、写回执，算作 `app` 的协调代码。「某个来源在哪里、用哪个 Git 程序去读」由中立包 `sourceaccess` 判断，`app` 和功能包共用。
 
 `feature/keyboard` 负责把焦点移到某个区域（只有 `ui.focus` 一条命令），以及整个窗口都有效的快捷键。
 
@@ -192,7 +194,7 @@ flowchart TD
 - **请求与执行分开。** 命令只发布一个请求和让目标可见的布局，焦点在下一次绘制时由窗口移动。`State` 是最近一次请求。目标换了内容、被盖住或已经不在，请求就作废；窗口按请求的序号和身份报告结果，对不上的报告不起作用。重启后恢复焦点直接交给窗口，不算请求。
 - **快捷键。** `Shortcuts` 列出此刻有用的组合键、对应的命令和参数，以及它们依赖什么。按下时先由 `Shortcut.Current` 核对依赖的东西没变，再提交那条命令。用户给自己的命令设的组合键由 `ParseChord` 检查，命令本身仍归组合命令。
 
-`app` 里剩下 `keyboard_pages.go`（描述眼前的情形、保存和发布布局）和 `keyboard_host.go`（登记组件和快捷键、把窗口的报告交给状态）。
+宿主入口包括 `keyboard_pages.go`（描述眼前的情形、保存和发布布局）和 `keyboard_host.go`（登记组件和快捷键、把窗口的报告交给状态）。
 
 `feature/operations` 是操作历史窗口：列出做过的操作和它们的任务，按文字、仓库和结果筛选，展开一条看前后状态、实际收据和关联日志。
 
@@ -201,7 +203,7 @@ flowchart TD
 - **查询和命令分开。** `operations.receipts` 用 `feature.NewQuery` 声明，只回答不留记录，门禁限定它只能调用列出的几个读取方法。
 - **请别的功能做一步。** 看关联日志由日志功能准备（`feature.Step`），在同一次执行里打开诊断控制台并读取。操作历史不导入日志包，由 `app` 接上。
 
-`app` 里剩下 `operations_pages.go`（接口实现）、`operations_host.go`（挂载，以及撤销和重做两个按钮），还有 `operation_snapshot.go`（把仓库和页面的状态写进记录）和 `operation_inspection.go`（把记录里的命令作为表单打开）。
+宿主入口包括 `operations_pages.go`（接口实现）、`operations_host.go`（挂载，以及撤销和重做两个按钮），还有 `operation_snapshot.go`（把仓库和页面的状态写进记录）和 `operation_inspection.go`（把记录里的命令作为表单打开）。
 
 `feature/undo` 管理每个仓库的撤销栈与重做栈。每次操作返回新的栈值。读取端点、保存和准备组合时都分离嵌套的数据。组合剩余步数、摘要和查询令牌按当前状态计算。执行中的任务、代次、提示与取消回调留在会话的 `undoRun`，不会写入栈。
 
@@ -226,7 +228,7 @@ flowchart TD
 - **列布局。** 参数、核对、回执和保存的步骤在框架的 `feature.Arrange` 里，搜索、文件列表和历史搬出时也用它。功能只给出表格的名称和列。
 - **画面。** `View` 由状态和 `app` 给的几项情况（字体、标识、列布局）算出组件的快照，同时列出菜单里每一项对应的命令。`Order` 把组件报告的一次操作变成一条命令，仓库和页面由 `app` 从原来那一帧填上。
 
-「列表里有没有可操作的行」由多个功能各自回答，所以它们可以用同一个可用条件 `feature.AvailableResult`，每个功能只管自己的命令。`app` 里剩下 `blame_pages.go`（接口实现、存档和查询）、`blame_host.go`（挂载和报告）和 `blame_read_result.go`。
+「列表里有没有可操作的行」由多个功能各自回答，所以它们可以用同一个可用条件 `feature.AvailableResult`，每个功能只管自己的命令。宿主入口包括 `blame_pages.go`（接口实现、存档和查询）、`blame_host.go`（挂载和报告）和 `blame_read_result.go`。
 
 `feature/search` 除了搜索记录，还有代码搜索的结果页：匹配的行、选中的行，以及光标所在那一行前后的文件内容。它有两条自己的命令 `search.select` 和 `search.columns`。发起搜索、打开结果和「所选结果在新标签页打开」是打开页面，仍在 `app` 的页面创建里。
 
@@ -237,7 +239,7 @@ flowchart TD
 - **`search.navigate` 有两种页面。** 结果页由功能准备，历史页移动的是提交，仍走原来的阅读路线。`app` 的 `prepareSearchStep` 按页面类型选一条。
 - **画面。** 与 Blame 相同：`View` 给出快照和每个控件对应的命令，`Order`、`Selected`、`Arranged` 和 `Divided` 把组件报告的操作变成命令。
 
-`app` 里剩下 `search_pages.go`（接口实现、存档和选集页）、`search_host.go`（挂载和报告）、`search_read_result.go` 和 `search_context_result.go`（两种读取的任务和回执），以及 `result_navigation.go`（打开匹配的文件和 `ui.state`）。Blame 和搜索共用的那部分接口在 `page_host.go`。
+宿主入口包括 `search_pages.go`（接口实现、存档和选集页）、`search_host.go`（挂载和报告）、`search_read_result.go` 和 `search_context_result.go`（两种读取的任务和回执），以及 `result_navigation.go`（打开匹配的文件和 `ui.state`）。Blame 和搜索共用的那部分接口在 `page_host.go`。
 
 `feature/compare` 是对两个提交的比较：两端是哪两个提交，历史表格要不要换成两端或者两端之间的提交，以及正在单独看其中的哪一个。它有三条命令：查看比较里的一个提交、交换方向、改变比较什么。
 
@@ -247,7 +249,7 @@ flowchart TD
 - **回到比较。** 命令只决定看哪个提交。清空文件列表的视图、回来时恢复正文位置和目录展开，会同时改到详情、文件和历史，仍由 `app` 的 `comparison_pages.go` 完成。进入临时查看时由宿主保留返回快照 `page.compared`。离开时 `endVisit` 同时清除临时目标和快照。
 - **显示选项。** `layout.panel` 里属于比较的六个选项由 `Page.Showing` 判断能不能改，并给出新的状态。
 
-`app` 里剩下 `comparison_pages.go`（接口实现、后台读取）和 `comparison_controls.go`（历史表格上方的按钮和提示）。打开比较页、`comparison.pin` 和历史里选中两个提交仍属于页面创建和历史。
+宿主入口包括 `comparison_pages.go`（接口实现、后台读取）和 `comparison_controls.go`（历史表格上方的按钮和提示）。打开比较页、`comparison.pin` 和历史里选中两个提交仍属于页面创建和历史。
 
 一条功能命令执行后，如果要由 `app` 把页面重新读一遍，它的意图就实现 `feature.PageReader`。`bindFeature` 见到它，会给执行带上与 `app` 自己的阅读命令相同的记录，读取的归属、守卫和收尾因此走同一条路。准入时用这份记录判断是否需要取消对应仓库正在读取的撤销，不能只看命令是否需要仓库参数。执行结束后释放意图持有的提交和页面数据。
 
@@ -261,7 +263,7 @@ flowchart TD
 - **打开文件由 `app` 做。** 打开会建页面，所以 `navigation.files.activate` 留在 `app`（`fixed_file_commands.go`）。功能包给出选中的文件（`Choice`）、核对它是否还有效，并给出关闭窗口的改动，与打开页面在同一次发布里生效。
 - **只对前台仓库的命令。** 命令定义里的 `FrontOnly` 表示它不按参数另选仓库，只核对参数是不是前台那个，历史记录里也不写归属。
 
-`app` 里剩下 `versions_pages.go`（接口实现）和 `versions_host.go`（挂载、逐个执行控件的请求，以及保存和恢复）。
+宿主入口包括 `versions_pages.go`（接口实现）和 `versions_host.go`（挂载和接收控件请求），保存和延迟恢复由 `versions_checkpoint.go` 接入工作区。
 
 讨论页按数据的生命周期分开管理。每个页面有自己的 `discussion.State`，只有 Todo 页拥有列表。原生编辑器保留输入法状态，离页时宿主读取已绑定的输入，功能核对初值与最新草稿后生成保存请求。若交接改变了存储修订，命令会按原始参数重新准备。需要核验工作区时，后台任务只带走目标和绑定，返回后按原存储实例、页面、任务代次和命令守卫发布。
 
@@ -379,6 +381,15 @@ tag、Blame、代码搜索、搜索上下文和单独读文件这五种读取共
 
 `internal/app/ui_state.go` 从这些状态生成公开的 `ui.state` 和状态令牌。
 
+### 工作区、启动和快照
+
+`feature/workspace` 登记 `repo.activate`、`repo.close`、`page.activate` 和 `page.close`。功能在 `workspacenav.Tabs` 的值副本上计算选择和关闭后的顺序。`workspace_commands.go` 解析目录身份，核对仓库、页面实例和关闭范围，执行输入交接。在原命令的提交里安装标签顺序并收回被关闭页面的任务。工作区回执记录实际前后状态。激活未读取的页面只启动所需的只读恢复。
+
+- 启动时 `workspace.State` 保留有序会话副本、尚待打开的位置和活动目标。读取期间已经接受的导航优先。失败标签用 `workspace.Offline` 保留同一次打开的记录，更新错误提示时身份不变。提早退出时再补齐未完成的仓库。
+- `workspace.Table` 的采集与安装按各自顺序执行。顶层、会话、页面、草稿、阅读和面板分别登记。应用在各功能的 `*_checkpoint.go` 中衔接实时对象与固定字段。捕获时先取列表位置再找顶部提交，安装时先恢复范围和对象再恢复位置。等待中的页面沿用已有快照，按输入是否已接入决定可覆盖的字段。
+- 面板先安装不依赖仓库的值。`workspace.Deferred` 按原会话或代次保留导航上下文和版本选择器，仓库就绪后至多安装一次。过期记录只能清除仍未消费的输入姿态。读取的归属与发布继续经过原任务槽、`readwait` 与 `behaviorOf`。
+- `workspacecodec` 转换通用数据，`workspacesnapshot` 固定 v2 字段顺序。普通编码得到独立记录，大快照可在同步编码期间借用冻结的长访问列表。交给后台的只有完整字节。打开失败保留原文件，旧格式备份和设置配对写入仍由原存储入口完成。
+
 ### 侧栏、快速跳转与访问记录
 
 - `sidebar.State` 持有页面的偏好、请求光标和两套折叠状态。`sidebar.Reading` 持有列表位置与本轮显示请求，保存时只取可恢复的位置。`Source.Rows` 根据引用、收藏、工作区和页面条件生成显示行，`RefOrder` 与快速跳转的 `CommitSource` 都只按值提供身份和按行读取，可复用原有存储，包外没有指向可覆盖内容的指针。过滤后可见的键盘起点不改写已保存的行键。
@@ -398,7 +409,7 @@ tag、Blame、代码搜索、搜索上下文和单独读文件这五种读取共
 | --- | --- | --- |
 | `settings.json` | 应用设置 | `app` |
 | `avatars/` | 从网络取得的作者头像，文件名为哈希，可随时删除 | `avatar` |
-| `workspace/session.json` | 工作区快照。平时由后台队列写入，关闭前和部分命令同步保存 | `sessionstate`，内容由 `app` 编码 |
+| `workspace/session.json` | 工作区快照。平时由后台队列写入，关闭前和部分命令同步保存 | `sessionstate`，内容按工作区登记表转换成 `workspacesnapshot.State` |
 | `workspace/window.json` | 窗口位置 | `app` |
 | `catalog.json` | 仓库目录和访问配置 | `repocatalog` |
 | `collaboration.json`、`collaboration/` | Todo、讨论和草稿 | `collaboration` |

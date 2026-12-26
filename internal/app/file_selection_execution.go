@@ -27,7 +27,7 @@ func (h bodyHost) FilePage(path string) body.FilePage {
 	if path != "" {
 		_, v.Known = p.files.Known(path)
 	}
-	if s.unavailable != nil {
+	if s.unavailable.Present() {
 		v.Blocked = "仓库暂不可用，请重试"
 	} else {
 		v.Blocked = readingPageDisabled(p, "file.select")

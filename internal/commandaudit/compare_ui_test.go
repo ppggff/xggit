@@ -28,7 +28,8 @@ func TestTheComparisonOfAPageHasOneOwner(t *testing.T) {
 		{host, `func(h comparisonHost)ShowCompared(){h.page.compared=nil}`, "changes outside its owner"},
 		{host, `func(h comparisonHost)ShowCompared(){saved:=p.compared;use(saved)}`, ""},
 		{host, `func(p *page)endVisit(){p.compare,p.compared=p.compare.WithoutVisit(),nil}`, ""},
-		{"internal/app/restore.go", `func capturePage(p *page)savedPage{v:=*p.compared;return v}`, ""},
+		{"internal/app/restore.go", `func capturePage(p *page)savedPage{v:=*p.compared;return v}`, "is held outside its owner"},
+		{"internal/app/compare_checkpoint.go", `func coveredPage(p *page)(savedPage,bool){v:=*p.compared;return v,true}`, ""},
 	} {
 		root := t.TempDir()
 		writeSource(t, root, "base.go", "package fixture\n")

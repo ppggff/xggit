@@ -58,11 +58,11 @@ func TestSearchHostDescribesItsPage(t *testing.T) {
 		t.Error("covered by a panel")
 	}
 	a.messagePanel = a.messagePanel.WithOpen(false)
-	s.unavailable = &savedSession{}
+	s.unavailable = savedPlaceholder(savedSession{})
 	if !host().Page().Unavailable {
 		t.Error("unavailable")
 	}
-	s.unavailable = nil
+	s.unavailable = unavailableSession{}
 	history := newPage(p.repo, "history", pagekind.History)
 	if v := searchHostOf(a, s, history).Page(); v.Open || !v.History || v.List != "" {
 		t.Error("a page of commits", v)

@@ -26,7 +26,7 @@ func (h searchHost) Page() search.Page {
 	if s == nil || p == nil {
 		return v
 	}
-	v.Unavailable = s.unavailable != nil
+	v.Unavailable = s.unavailable.Present()
 	v.Reading, v.Restoring = p.primaryJob.Busy, p.restoreUnfinished()
 	v.History = hasHistory(p)
 	if p.kind == pagekind.Search {

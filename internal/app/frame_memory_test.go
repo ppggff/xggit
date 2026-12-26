@@ -54,9 +54,11 @@ func TestCatalogFrameResolvesSavedSourceThenIdentityThenLocation(t *testing.T) {
 	s.repo.Common = "/project/1"
 	check(s.repo.Common)
 	other, _ := c.Resolve("/project/2")
-	s.unavailable = &savedSession{SourceID: other.SourceID}
+	s.unavailable = savedPlaceholder(savedSession{SourceID: other.SourceID})
 	check("/project/2")
-	s.unavailable.SourceID = "gone"
+	nextUnavailable := s.unavailable.Snapshot()
+	nextUnavailable.SourceID = "gone"
+	s.unavailable = savedPlaceholder(nextUnavailable)
 	check(s.repo.Common)
 	s.repo.Common, s.repo.Path = "/unknown/common", "/unknown"
 	if _, ok := a.catalogRefForSession(s); ok {

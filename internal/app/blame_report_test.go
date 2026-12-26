@@ -159,11 +159,11 @@ func TestBlameHostDescribesItsPage(t *testing.T) {
 		t.Error("covered by a panel")
 	}
 	a.messagePanel = a.messagePanel.WithOpen(false)
-	s.unavailable = &savedSession{}
+	s.unavailable = savedPlaceholder(savedSession{})
 	if !host().Page().Unavailable {
 		t.Error("unavailable")
 	}
-	s.unavailable = nil
+	s.unavailable = unavailableSession{}
 	other := *p.repo
 	other.Path += "-other"
 	first := newPage(&other, "first", "history")

@@ -69,7 +69,7 @@ func Feature() feature.Feature[Host] {
 			}
 			return ""
 		}}},
-		Parts: []feature.Part{feature.NewPart("AppSavedPage", restoreKept)},
+		Parts: []feature.Part{feature.NewPart("AppSavedPage", restoreKept), feature.NewPart("AppPageInputs", RestoreInput)},
 		Commands: []feature.Command[Host]{
 			feature.NewCommand(feature.Definition{
 				ID: "files.filter", Title: "过滤文件路径", Action: "filter-files",

@@ -2,6 +2,7 @@ package workspace
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/workspacesnapshot"
@@ -56,5 +57,21 @@ func TestSameClosedPageProtectsIntentAndIgnoresGeometry(t *testing.T) {
 		if SamePage(a, changed, true, true) {
 			t.Fatal("accepted changed field", i)
 		}
+	}
+}
+
+type invalidClosed string
+
+func (invalidClosed) MarshalJSON() ([]byte, error) { return []byte("123"), nil }
+func TestClosedSnapshotHasAnIndependentBoundedPayload(t *testing.T) {
+	p := []string{"retained"}
+	saved := ClosedSnapshot(p)
+	p[0] = "changed"
+	if saved == nil || (*saved)[0] != "retained" || ClosedSnapshot(make(chan int)) != nil || ClosedSnapshot(invalidClosed("string")) != nil {
+		t.Fatal("accepted unsupported payload or borrowed the reader")
+	}
+	atLimit := strings.Repeat("a", (256<<10)-2)
+	if value := ClosedSnapshot(atLimit); value == nil || *value != atLimit || ClosedSnapshot(atLimit+"b") != nil {
+		t.Fatal("historical 256 KiB boundary changed")
 	}
 }

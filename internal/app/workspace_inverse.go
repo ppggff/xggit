@@ -25,8 +25,8 @@ func (r closedPageInverse) ready(_ *App, s *session, c undoCommand, redo bool) s
 	return r.Blocked(redo, p != nil, active, active && sameClosedPage(pageSnapshot(p), *c.closed))
 }
 func (closedPageInverse) target(a *App, s *session, c undoCommand, t *cmdkernel.Target) {
-	workspaceFact.Set(t, a.workspaceTabs(s).value(a, s, findUndoPage(s, c.pageID)))
-	undo.UndoFact.In(*t).StateKey = cmdkernel.Key(workspaceFact.In(*t).PageOpen)
+	workspace.WorkspaceFact.Set(t, a.workspaceTabs(s).value(a, s, findUndoPage(s, c.pageID)))
+	undo.UndoFact.In(*t).StateKey = cmdkernel.Key(workspace.WorkspaceFact.In(*t).PageOpen)
 }
 func (r closedPageInverse) prepareInverse(_ *App, v *undoReplayIntent) (inversePlan, error) {
 	v.watchFocus = true
@@ -55,8 +55,8 @@ func (closedPageInverse) applyInverse(a *App, e *cmdexec.Execution, v *undoRepla
 	} else {
 		next = next.reopenPage(p, v.command.index)
 	}
-	workspaceFact.Set(&after, next.value(a, s, p))
-	undo.UndoFact.In(after).StateKey = cmdkernel.Key(workspaceFact.In(after).PageOpen)
+	workspace.WorkspaceFact.Set(&after, next.value(a, s, p))
+	undo.UndoFact.In(after).StateKey = cmdkernel.Key(workspace.WorkspaceFact.In(after).PageOpen)
 	return a.commitInverse(e, v, after, func() {
 		if v.redo {
 			a.retirePage(s, p)

@@ -48,6 +48,9 @@ type Definition struct {
 	// checks its own repository argument, which chooses no other. It changes only
 	// a window over that repository, so history lists it under none.
 	FrontOnly bool
+	// PageForm checks form availability against an explicitly named page
+	// or the foreground. Other draft fields alone do not select a target.
+	PageForm bool
 	// Uncovered refuses the command while a panel lies over the workspace.
 	Uncovered          bool
 	Admission          Admission
@@ -107,6 +110,8 @@ type Rule[H Host] struct {
 	// The application then does not ask for a window; the rule says when one is
 	// needed.
 	Windowless bool
+	// AllowUnavailable admits commands which can close an offline target.
+	AllowUnavailable bool
 	// First is for commands of a panel: that it is not open says more than that
 	// no repository is. The host may then have no repository.
 	First bool

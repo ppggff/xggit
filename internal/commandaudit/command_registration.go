@@ -55,9 +55,6 @@ func registeredRouteExpressionSeen(expr ast.Expr, coordinators map[string]*ast.F
 		if !ok {
 			return false
 		}
-		if name.Name == "candidateCommandRoute" && len(call.Args) == 1 {
-			return registeredRouteExpressionSeen(call.Args[0], coordinators, seen)
-		}
 		if len(call.Args) == 0 && !seen[name.Name] {
 			if factory := coordinators[name.Name]; factory != nil && factory.Body != nil && len(factory.Body.List) == 1 {
 				if ret, ok := factory.Body.List[0].(*ast.ReturnStmt); ok && len(ret.Results) == 1 {
@@ -242,7 +239,7 @@ func registrySource(r *Report, rel string, file *ast.File) {
 		return
 	}
 	allowedFunctions := []string{"init", "valid", "query", "foreground", "info", "mustRegisterCommands", "registerCommands", "stableBuiltinCommandID", "validateRegisteredParameters", "cloneRegisteredParameters", "cloneCommandDefinition", "commandDefinitionAt", "builtinCommandExists", "commandDefinitions", "commandObservationCount", "commandObservationDefinition", "domainArguments", "findCommand"}
-	allowedCalls := append(slices.Clone(allowedFunctions), "buildCommandDefinitions", "buildFormalCommandRoutes", "buildCommandAvailabilityProfiles", "commandDefinitionInfo", "registeredFeatures", "registerInverses", "featureHandler", "addStateContracts", "make", "len", "append", "panic", "string")
+	allowedCalls := append(slices.Clone(allowedFunctions), "buildCommandDefinitions", "buildFormalCommandRoutes", "buildCommandAvailabilityProfiles", "commandDefinitionInfo", "registeredFeatures", "registerInverses", "registerWorkspace", "checkpointParts", "featureHandler", "addStateContracts", "make", "len", "append", "panic", "string")
 	for _, imp := range file.Imports {
 		if imp.Name != nil || !slices.Contains([]string{"fmt", "reflect", "slices", "strings", executionPackage, featurePackage}, literal(imp.Path)) {
 			r.Violations = append(r.Violations, "registered catalog imports execution authority: "+rel)

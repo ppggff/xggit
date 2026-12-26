@@ -57,7 +57,7 @@ func historyHostSource(r *Report, rel string, file *ast.File) {
 				}
 			}
 		}
-		if rel == "internal/app/workspace_state.go" && fn.Name.Name == "captureReading" {
+		if rel == "internal/app/history_checkpoint.go" && fn.Name.Name == "captureHistoryPosition" {
 			for _, guard := range []string{"p.historyComponentPose()", "native.Reading.Version == p.historyReadingVersion", "native.Reading.GraphVersion == p.historyGraphReadingVersion", "native.Reading.ConditionVersion == p.historyConditionReadingVersion"} {
 				if !strings.Contains(body, guard) {
 					issue("snapshot primitive version guard missing")

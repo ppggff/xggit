@@ -82,7 +82,7 @@ func (a *App) prepareNativeKeyboardComponents() {
 	if s == nil || s.repo == nil || a.workspaceModalOpen() || a.commands.panel.open {
 		return
 	}
-	if !a.sidebarHidden() && s.unavailable == nil {
+	if !a.sidebarHidden() && !s.unavailable.Present() {
 		a.registerNativeKeyboard(keyboard.ListKey(s.repo.Identity()), "sidebar", a.sidebarScene(s), "", "", 0)
 	}
 	p := s.current()
@@ -129,12 +129,7 @@ func (a *App) updateKeyboardFocus(c *ui.Context) {
 	request := a.keyboard.Waiting()
 	report := a.keyboardUI.FinishFocus(c, keyboardview.Request{Key: request.Key, Identity: request.Identity, Serial: a.keyboard.Serial()}, restore)
 	if a.resume != nil {
-		if report.Restored {
-			a.resume.restoreFocus = ""
-		}
-		if report.Current != "" {
-			a.resume.focus = report.Current
-		}
+		a.resume.acceptFocus(report.Restored, report.Current)
 	}
 	failure := ""
 	if report.Failed {

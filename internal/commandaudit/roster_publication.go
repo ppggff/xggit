@@ -14,7 +14,7 @@ import (
 var rosterInstallCallers = map[string][]string{
 	"pageOpenPlan.install":        {"App.addPage", "App.activateLifecyclePage", "App.applyVisit", "App.rebuildRecentTypedPage", "App.publishHistoryLocation", "App.publishFixedFileNavigation", "tagHost.Open", "App.openTodoPageDestination", "App.activateReadingTarget"},
 	"workspaceTabs.install":       {"App.applyWorkspace", "closedPageInverse.applyInverse", "App.installCatalogClosingSnapshot"},
-	"session.installSourcePages":  {"App.prepareCatalogSourceInstallation", "App.restoreSession", "App.installCatalogSource"},
+	"session.installSourcePages":  {"App.prepareCatalogSourceInstallation", "installSessionPages", "App.installCatalogSource"},
 	"session.installWorktreeMain": {"pageOpenPlan.install", "preserveMergedReading", "App.switchWorktree", "App.publishRepositorySnapshotRead"},
 	"App.installRepositoryOrder":  {"App.installSessionState", "App.installCatalogSource"},
 	"App.selectRepository":        {"App.finishCatalogActivation", "App.addUnavailable", "App.openConfigured", "App.nextOpen", "App.publishRepositorySnapshotRead"},

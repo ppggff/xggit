@@ -177,25 +177,23 @@ type App struct {
 	logs                                             logs.Engine
 	clipboard                                        clipboard
 	openQueue                                        []string
-	restore                                          []savedSession
-	pendingRestores                                  map[string]savedSession
-	restoreActive                                    string
-	startupNavigated                                 bool
-	heap                                             desktopHeap
-	externalWindow                                   external.Window
-	externalWatch                                    externalWatch
-	win                                              *mygo.Window
-	sessions                                         workspacenav.Tabs[*session]
-	readerFocus                                      readerFocusRequest
-	openJob                                          cmdexec.Slot
-	chooseJob                                        cmdexec.Slot
-	browse                                           browse.Engine
-	exports                                          export.Engine
-	notices                                          notificationRuntime
-	renderer                                         *previewrender.Renderer
-	previewResources                                 map[*previewexec.Lifetime]struct{}
-	prefs                                            prefs
-	settings                                         settings.Engine
+	startup                                          startupState
+
+	heap             desktopHeap
+	externalWindow   external.Window
+	externalWatch    externalWatch
+	win              *mygo.Window
+	sessions         workspacenav.Tabs[*session]
+	readerFocus      readerFocusRequest
+	openJob          cmdexec.Slot
+	chooseJob        cmdexec.Slot
+	browse           browse.Engine
+	exports          export.Engine
+	notices          notificationRuntime
+	renderer         *previewrender.Renderer
+	previewResources map[*previewexec.Lifetime]struct{}
+	prefs            prefs
+	settings         settings.Engine
 
 	navigator         navigatorState
 	navPending        navPending
@@ -209,18 +207,18 @@ type App struct {
 	closing           bool
 }
 type session struct {
-	suspension              history.Suspension
-	branchWindows           *historyread.BranchWindows
-	mergeChanges            *gitread.MergeChanges
-	external                external.Repository
-	externalJob             cmdexec.Slot
-	commandEpoch            uint64
-	versionFilesJob         cmdexec.Slot
-	displayName             string
-	undo                    undoHistory
-	undoRun                 undoRuntime
-	unavailable             *savedSession
-	unavailableError        string
+	suspension      history.Suspension
+	branchWindows   *historyread.BranchWindows
+	mergeChanges    *gitread.MergeChanges
+	external        external.Repository
+	externalJob     cmdexec.Slot
+	commandEpoch    uint64
+	versionFilesJob cmdexec.Slot
+	displayName     string
+	undo            undoHistory
+	undoRun         undoRuntime
+	unavailable     unavailableSession
+
 	locateJob               cmdexec.Slot
 	recentJob               cmdexec.Slot
 	workJob                 cmdexec.Slot
@@ -907,7 +905,7 @@ func (a *App) openConfigured(e *cmdexec.Execution, path string, endpoint *gitrea
 	if foreground != nil {
 		foregroundPage = foreground.current()
 	}
-	_, restoring := a.pendingRestores[path]
+	restoring := a.startup.Pending(path)
 	// Startup recovery reconstructs the saved workspace, not a new visit. Keep
 	// its recent-repository order and catalog timestamps unchanged; an explicit
 	// reopen (including retrying an unavailable repository) still records a visit.
@@ -920,16 +918,12 @@ func (a *App) openConfigured(e *cmdexec.Execution, path string, endpoint *gitrea
 		}
 	}
 	var saved *savedSession
-	for _, snapshot := range a.restore {
-		if snapshot.Path == path {
-			copy := snapshot
-			saved = &copy
-			break
-		}
+	if snapshot, ok := a.startup.First(path); ok {
+		saved = &snapshot
 	}
 	for _, s := range a.sessions.All() {
-		if s.unavailable != nil && s.repo.Location() == path {
-			copy := *s.unavailable
+		if s.unavailable.Present() && s.repo.Location() == path {
+			copy := s.unavailable.Snapshot()
 			saved = &copy
 			restoring = true
 			break
@@ -994,12 +988,12 @@ func (a *App) openConfigured(e *cmdexec.Execution, path string, endpoint *gitrea
 			}
 			// Discovery may finish after more native input. A same-repository
 			// metadata refresh keeps the editor; actual activation/replacement does not.
-			keepsForeground := !restoring && foreground != nil && foreground.unavailable == nil && foreground.repo.Identity() == r.Identity() && foreground.repo.Path == r.Path
+			keepsForeground := !restoring && foreground != nil && !foreground.unavailable.Present() && foreground.repo.Identity() == r.Identity() && foreground.repo.Path == r.Path
 			if activate && !keepsForeground && !a.allowCommentPublication(foreground, foregroundPage) {
 				return
 			}
 			previous := a.current()
-			if restoring && !activate && previous != nil && previous.unavailable == nil && previous.repo.Identity() == r.Identity() && !a.allowCommentPublication(previous, previous.current()) {
+			if restoring && !activate && previous != nil && !previous.unavailable.Present() && previous.repo.Identity() == r.Identity() && !a.allowCommentPublication(previous, previous.current()) {
 				return
 			}
 			if completion != nil {
@@ -1021,7 +1015,7 @@ func (a *App) openConfigured(e *cmdexec.Execution, path string, endpoint *gitrea
 				}
 			}
 			for _, s := range a.sessions.All() {
-				if !restoring && s.unavailable == nil && s.repo.Identity() == r.Identity() {
+				if !restoring && !s.unavailable.Present() && s.repo.Identity() == r.Identity() {
 					before := a.lifecycleValue(s, s.current(), s.repo, "open")
 					after := a.lifecycleValue(s, s.current(), r, "activated")
 					after.References, after.Worktrees, after.Stashes = len(refs), len(ws), len(st)
@@ -1070,7 +1064,7 @@ func (a *App) openConfigured(e *cmdexec.Execution, path string, endpoint *gitrea
 			before := a.lifecycleValue(nil, nil, nil, "closed")
 			after := a.lifecycleValue(s, s.current(), r, "installed")
 			var mergedFocus *session
-			if restoring && !activate && previous != nil && previous.unavailable == nil && previous.repo.Identity() == r.Identity() {
+			if restoring && !activate && previous != nil && !previous.unavailable.Present() && previous.repo.Identity() == r.Identity() {
 				mergedFocus = previous
 				after = a.lifecycleValue(s, previous.current(), previous.repo, "installed")
 			}

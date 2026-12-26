@@ -173,3 +173,17 @@ var (
 	savedQuery = feature.NewPart("AppSavedPage", RestoreQuery)
 	savedPanel = feature.NewPart("AppPageInputs", RestorePanel)
 )
+
+// Older lazy searches had no input descriptor. The saved text was the
+// submitted query. A new draft must never take its place on restart.
+func (v SavedQuery) FromLegacy(text, query string) SavedQuery {
+	v.AppliedSearch = text
+	if v.AppliedSearch == "" {
+		v.AppliedSearch = query
+	}
+	v.SearchApplied = v.AppliedSearch != ""
+	return v
+}
+func (v SavedQuery) ShouldRestore(hasInputs bool) bool {
+	return !hasInputs || v.SearchApplied || v.AppliedSearch != ""
+}

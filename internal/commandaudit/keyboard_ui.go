@@ -158,7 +158,7 @@ func keyboardHostSource(r *Report, rel string, file *ast.File) {
 	}
 	ast.Inspect(file, func(n ast.Node) bool {
 		if typ, ok := n.(*ast.TypeSpec); ok && typ.Name.Name == "workspaceRuntime" {
-			allowed := map[string]string{"navigatorSession": "*uint64", "versionFiles": "*pendingVersionFilesRestore", "legacySchema": "[]byte", "persisted": "bool", "store": "*sessionstate.Store", "checkpointTimer": "*time.Timer", "snapshotBytes": "int", "inputs": "map[string]inputPosition", "restoreInputs": "map[string]inputPosition", "focus": "string", "restoreFocus": "string", "panels": "*savedPanels", "resumeToken": "string", "blocked": "bool"}
+			allowed := map[string]string{"navigatorSession": "workspace.Deferred[bool]", "versionFiles": "workspace.Deferred[versions.Saved]", "legacySchema": "[]byte", "persisted": "bool", "store": "*sessionstate.Store", "checkpointTimer": "*time.Timer", "snapshotBytes": "int", "inputs": "map[string]inputPosition", "restoreInputs": "map[string]inputPosition", "focus": "string", "restoreFocus": "string", "panels": "*savedPanels", "resumeToken": "string", "blocked": "bool"}
 			ast.Inspect(typ.Type, func(n ast.Node) bool {
 				if field, ok := n.(*ast.Field); ok {
 					value := nodePublicationText(field.Type)

@@ -5,15 +5,6 @@ import (
 	"xggit/internal/repocatalog"
 )
 
-func (a *App) upsertCatalogRestore(saved savedSession) {
-	for i, old := range a.restore {
-		if saved.SourceID != "" && old.SourceID == saved.SourceID || saved.SourceID == "" && old.Path == saved.Path {
-			a.restore[i] = saved
-			return
-		}
-	}
-	a.restore = append(a.restore, saved)
-}
 func (a *App) forgetClosedCatalogReading(location string) {
 	if a.catalog.Store() == nil {
 		return

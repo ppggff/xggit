@@ -59,7 +59,7 @@ func (h comparisonHost) Page() compare.Page {
 	}
 	v := h.page.comparisonReading()
 	v.Covered, v.Window = h.a.workspaceModalOpen(), h.a.win != nil || h.a.uiPost != nil
-	v.Closed = h.owner.unavailable != nil
+	v.Closed = h.owner.unavailable.Present()
 	return v
 }
 
@@ -74,7 +74,7 @@ func (h comparisonHost) Front(repository, id string) error {
 	switch {
 	case s == nil || p == nil:
 		return fmt.Errorf("当前页面不支持此阅读操作")
-	case s.unavailable != nil:
+	case s.unavailable.Present():
 		return fmt.Errorf("仓库暂不可用，请重试")
 	case p != h.page || !h.a.foregroundPage(s, p):
 		return fmt.Errorf("比较需要在当前页面查看")

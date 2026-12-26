@@ -171,7 +171,7 @@ func TestRepositoryPreferenceSidebarOwnerSessionAndFormRestore(t *testing.T) {
 	}
 	a.captureSessions()
 	saved := a.prefs.OpenSessions[0]
-	b := &App{prefs: defaults(), restore: []savedSession{saved}}
+	b := &App{prefs: defaults(), startup: startupState{}.WithSessions([]savedSession{saved})}
 	other := &session{repo: p.repo, pages: workspacenav.Of(newPage(p.repo, "history", "history"))}
 	b.sessions = workspacenav.Of(other)
 	b.restoreSession(other)
@@ -374,7 +374,7 @@ func TestRepositoryPreferenceSidebarDefaultFolderCompatibility(t *testing.T) {
 func TestSidebarOfABackgroundPageDoesNotDependOnTheRepositoryInFront(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	r := &gitread.Repo{Path: "/other-repository", Common: "/other-repository/.git"}
-	front := &session{repo: r, pages: workspacenav.Of(newPage(r, "front", "history")), unavailable: &savedSession{}}
+	front := &session{repo: r, pages: workspacenav.Of(newPage(r, "front", "history")), unavailable: savedPlaceholder(savedSession{})}
 	a.sessions.Append(front)
 	a.sessions.SelectAt(1)
 	preferenceRun(t, a, "sidebar.configure", cmdexec.Args{Page: p.id, Query: cmdexec.Text("background")})

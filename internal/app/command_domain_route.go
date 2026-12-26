@@ -19,7 +19,7 @@ func featureOwned(id string) bool {
 func featureAlone(e *cmdexec.Execution) bool {
 	id := e.Result.CommandID
 	d, ok := findCommand(id)
-	return ok && !d.repository && featureOwned(id) && lifecycleOf(e) == nil && selectionOf(e) == nil
+	return ok && !d.repository && featureOwned(id) && workspaceOf(e) == nil && lifecycleOf(e) == nil && selectionOf(e) == nil
 }
 
 // readsInBackground reports a feature's command that says what its results
@@ -57,10 +57,11 @@ type registeredFeature struct {
 }
 
 type featureRule struct {
-	id          feature.AvailabilityID
-	unavailable func(availabilityContext, commandDefinition) string
-	windowless  bool
-	first       bool
+	id               feature.AvailabilityID
+	unavailable      func(availabilityContext, commandDefinition) string
+	windowless       bool
+	allowUnavailable bool
+	first            bool
 }
 
 type featureCommand struct {
@@ -73,7 +74,7 @@ func (c featureCommand) command() commandDefinition {
 	if c.Undo != "" {
 		undo = commandUndo(c.Undo)
 	}
-	return commandDefinition{handler: featureHandler(c.ID), argumentLimit: c.ArgumentLimit, contract: contract(c.Availability, c.State, c.Result), admission: c.Admission, undo: undo, async: c.Async, UICommandSpec: UICommandSpec{ID: c.ID, Title: c.Title, Parameters: c.Parameters}, repository: c.Needs != feature.NeedsNothing, page: c.Needs == feature.NeedsPage, action: c.Action}
+	return commandDefinition{handler: featureHandler(c.ID), pageForm: c.PageForm, argumentLimit: c.ArgumentLimit, contract: contract(c.Availability, c.State, c.Result), admission: c.Admission, undo: undo, async: c.Async, UICommandSpec: UICommandSpec{ID: c.ID, Title: c.Title, Parameters: c.Parameters}, repository: c.Needs != feature.NeedsNothing, page: c.Needs == feature.NeedsPage, action: c.Action}
 }
 
 func featureHandler(id string) commandHandler { return commandHandler("feature:" + id) }
@@ -88,7 +89,7 @@ func bindFeature[H feature.Host](f feature.Feature[H], host func(availabilityCon
 		}
 		out.rules = append(out.rules, featureRule{rule.ID, func(a availabilityContext, d commandDefinition) string {
 			return rule.Unavailable(host(a), feature.Question{Command: d.ID, Arguments: a.args.DomainRaw})
-		}, rule.Windowless, rule.First})
+		}, rule.Windowless, rule.AllowUnavailable, rule.First})
 	}
 	for _, c := range f.Commands {
 		d := c.Definition()
@@ -361,4 +362,16 @@ func registerInverses(features []registeredFeature) inverseCatalog {
 		}
 	}
 	return makeInverseCatalog(actions, policies)
+}
+
+func coordinateWorkspace[H feature.Host](a *App, v *workspaceIntent) feature.Intent[H] {
+	return &linkedCommand[H, workspaceIntent]{value: v, invocation: commandInvocation{owner: v.owner}, start: a.beginWorkspace, apply: a.applyWorkspace}
+}
+
+func checkpointParts(features []registeredFeature) []feature.Part {
+	var out []feature.Part
+	for _, f := range features {
+		out = append(out, f.parts...)
+	}
+	return out
 }

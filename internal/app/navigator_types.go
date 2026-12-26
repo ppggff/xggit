@@ -20,13 +20,13 @@ func navigatorContext(s *session) navigator.Context[*session] {
 	if s == nil {
 		return navigator.Context[*session]{}
 	}
-	return navigator.Context[*session]{Owner: s, Common: s.repo.Identity(), Worktree: s.repo.Path, Unavailable: s.unavailable != nil}
+	return navigator.Context[*session]{Owner: s, Common: s.repo.Identity(), Worktree: s.repo.Path, Unavailable: s.unavailable.Present()}
 }
 func repoName(s *session) string {
 	if s.displayName != "" {
 		return s.displayName
 	}
-	if s.unavailable != nil {
+	if s.unavailable.Present() {
 		name := filepath.Base(s.repo.Path)
 		if s.repo.Endpoint.Host != "" {
 			name += " · " + s.repo.Endpoint.Host

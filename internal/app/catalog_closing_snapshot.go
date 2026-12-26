@@ -121,7 +121,7 @@ func (a *App) persistCatalogClosingSnapshot(p *catalogClosingSnapshot) error {
 	if err := a.resume.store.Save(p.data); err != nil {
 		return &configurationWriteError{code: "workspace_save_failed", cause: err}
 	}
-	a.resume.persisted = true
+	a.resume.confirmWorkspaceSave()
 	return nil
 }
 func (a *App) installCatalogClosingSnapshot(p *catalogClosingSnapshot) {

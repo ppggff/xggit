@@ -15,7 +15,7 @@ const (
 func Feature() feature.Feature[Host] {
 	token := feature.Parameter{Name: "projectionToken", Title: "更新状态版本", Type: "string"}
 	return feature.Feature[Host]{
-		Name: "updates",
+		Name: "updates", Parts: []feature.Part{feature.NewPart("AppSavedPanels", RestorePanel)},
 		States: []feature.StateContract{{
 			ID: string(feature.StateUpdate), Owners: []string{"application-settings", "current-run"},
 			Fields:      []string{"updates", "restart", "panels", "activity.updateAvailable", "notifications"},

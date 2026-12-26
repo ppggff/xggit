@@ -914,7 +914,7 @@ func Scan(root string) (Report, error) {
 					return true
 				})
 			}
-			if strings.HasPrefix(rel, "internal/detailread/") {
+			if strings.HasPrefix(rel, "internal/detailread/") || workspaceBoundary(rel, fn.Name.Name) {
 				boundary = "execution"
 			}
 			if commandDeclarationUse || featureSides[rel] || featureExecution(rel) || valueRules(rel) || kernelSource(rel) || executionSource(rel) || rel == "internal/app/task_cancel_commands.go" && name == "*page.jobRefs" || rel == "internal/app/shell_progress.go" || rel == "internal/app/feature_work.go" || strings.HasPrefix(rel, "internal/updatecontrol/") {

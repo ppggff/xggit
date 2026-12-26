@@ -39,7 +39,7 @@ func (h *detailHost) DetailPage() detail.Page {
 		return detail.Page{Unavailable: "目标仓库或页面已关闭，请重新选择"}
 	}
 	v := describedDetail(p)
-	if h.owner.unavailable != nil {
+	if h.owner.unavailable.Present() {
 		v.Unavailable = "仓库暂不可用，请重试"
 	}
 	v.Window = h.a.win != nil || h.a.uiPost != nil

@@ -19,7 +19,7 @@ type activityRecent struct {
 func (a *App) activityRecents() []activityRecent {
 	out := []activityRecent{}
 	s := a.current()
-	if s == nil || s.repo == nil || s.unavailable != nil {
+	if s == nil || s.repo == nil || s.unavailable.Present() {
 		return out
 	}
 	index := recentPageIndex(s, a.prefs.NavigatorRecent)

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"reflect"
 	"testing"
+	"xggit/internal/feature/workspace"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/workspacenav"
@@ -23,7 +24,7 @@ func TestWorkspaceStableActivationCloseAndBackgroundTargets(t *testing.T) {
 	other := &session{repo: &r2, pages: workspacenav.Of(p2), workPages: map[string]*page{r2.Path: p2}}
 	a.sessions.Append(other)
 	r := a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Args{Page: q.id}))))
-	if r.Status != "completed" || s.current() != q || workspaceFact.In(*r.Target).ActivePage != q.id || workspaceFact.In(r.Receipts[0].Effects[0].After).ActivePage != q.id {
+	if r.Status != "completed" || s.current() != q || workspace.WorkspaceFact.In(*r.Target).ActivePage != q.id || workspace.WorkspaceFact.In(r.Receipts[0].Effects[0].After).ActivePage != q.id {
 		t.Fatal(r)
 	}
 	r = readRun(t, a, wait, "repo.activate", cmdexec.Args{Repository: r2.Identity()})
@@ -39,20 +40,20 @@ func TestWorkspaceStableActivationCloseAndBackgroundTargets(t *testing.T) {
 	other.undoRun.cancel = func() { unrelatedUndoCanceled = true }
 	r = readRun(t, a, wait, "page.close", cmdexec.Args{Page: q.id})
 
-	if a.current() != other || other.current() != p2 || !other.locateJob.Busy || !other.workJob.Busy || unrelatedUndoCanceled || s.pages.Len() != 1 || s.undo.Len(false) != 1 || s.undo.At(false, 0).closed.SourceRev != q.sourceRev || workspaceFact.In(*r.Target).PageOpen {
+	if a.current() != other || other.current() != p2 || !other.locateJob.Busy || !other.workJob.Busy || unrelatedUndoCanceled || s.pages.Len() != 1 || s.undo.Len(false) != 1 || s.undo.At(false, 0).closed.SourceRev != q.sourceRev || workspace.WorkspaceFact.In(*r.Target).PageOpen {
 		t.Fatal(r)
 	}
-	got := workspaceFact.In(r.Receipts[0].Effects[0].After)
+	got := workspace.WorkspaceFact.In(r.Receipts[0].Effects[0].After)
 	got.ActivePage = "external"
 	copy, _ := a.UICommandResult(r.RequestID)
-	if workspaceFact.In(copy.Receipts[0].Effects[0].After).ActivePage != p2.id {
+	if workspace.WorkspaceFact.In(copy.Receipts[0].Effects[0].After).ActivePage != p2.id {
 		t.Fatal("workspace receipt aliases result")
 	}
 	// Closing a background repository must not cancel an unrelated app open.
 	a.openJob = cmdexec.Slot{Busy: true}
 	r = readRun(t, a, wait, "repo.close", cmdexec.Args{Repository: s.repo.Identity()})
 
-	if a.sessions.Len() != 1 || a.current() != other || !a.openJob.Busy || unrelatedUndoCanceled || workspaceFact.In(*r.Target).RepositoryOpen || workspaceFact.In(r.Receipts[0].Effects[0].After).ActivePage != p2.id {
+	if a.sessions.Len() != 1 || a.current() != other || !a.openJob.Busy || unrelatedUndoCanceled || workspace.WorkspaceFact.In(*r.Target).RepositoryOpen || workspace.WorkspaceFact.In(r.Receipts[0].Effects[0].After).ActivePage != p2.id {
 		t.Fatal(r)
 	}
 	a.openJob.Stop()
@@ -143,9 +144,9 @@ func TestWorkspaceUnavailableRepositoryCanClose(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	s := a.current()
 	saved := savedSession{Path: p.repo.Path}
-	s.unavailable = &saved
+	s.unavailable = savedPlaceholder(saved)
 	r := a.ExecuteUICommand(a.pageCommandRequest("repo.close", `{}`))
-	if r.Status != "completed" || a.sessions.Len() != 0 || workspaceFact.In(r.Receipts[0].Effects[0].After).RepositoryOpen {
+	if r.Status != "completed" || a.sessions.Len() != 0 || workspace.WorkspaceFact.In(r.Receipts[0].Effects[0].After).RepositoryOpen {
 		t.Fatal(r)
 	}
 }
@@ -157,8 +158,8 @@ func TestWorkspaceAutomaticOpenPreservesRecentOrder(t *testing.T) {
 	saved := a.prefs.OpenSessions[0]
 	a.current().stop()
 	a.sessions = workspacenav.Tabs[*session]{}
-	a.restore = []savedSession{saved}
-	a.pendingRestores = map[string]savedSession{location: saved}
+	a.startup = a.startup.WithSessions([]savedSession{saved})
+	a.startup = a.startup.WithPending(location)
 	want := []string{"/other-recent-repository", location}
 	a.prefs.RecentRepos = append([]string(nil), want...)
 	queue := fileSelectionQueue(a)
@@ -247,11 +248,17 @@ func TestWorkspaceRepositoryActivationRejectsChangedRememberedPage(t *testing.T)
 	first, second := newPage(&repo, "历史", "history"), newPage(&repo, "Todo", "todo")
 	other := &session{repo: &repo, commandEpoch: historyCommandIdentity.Add(1), pages: workspacenav.Of(first, second)}
 	a.sessions.Append(other)
-	intent, err := a.resolveWorkspace("repo.activate", cmdexec.Args{Repository: repo.Identity()})
+	req := commandRequest("repo.activate", string(cmdexec.EncodeArgs(cmdexec.Args{Repository: repo.Identity()})))
+	d, _ := findCommand(req.ID)
+	args, err := parseCommandArguments(d, req.Arguments)
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, err := a.newWorkspaceExecution(cmdexec.Result{RequestID: "stale-repo-activation", CommandID: "repo.activate"}, intent)
+	prepared, err := d.formalRoute.prepare(a, req, args)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, err := prepared.start(cmdexec.Result{RequestID: "stale-repo-activation", CommandID: req.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -259,5 +266,39 @@ func TestWorkspaceRepositoryActivationRejectsChangedRememberedPage(t *testing.T)
 	other.pages.Select(second)
 	if a.applyWorkspace(e) == nil || a.current().current() != original || other.current() != second || len(e.Kernel.Result.Receipts) != 0 {
 		t.Fatal("a superseded repository activation changed selection or published a receipt")
+	}
+}
+
+// A tab command with no explicit page uses the foreground for its form.
+// Repository and range checks still run in the command itself. A named
+// page, including its range, must be previewed before submission.
+func TestWorkspaceFormRetainsPageSelectionAndLateRepositoryChecks(t *testing.T) {
+	a, p, _ := readingFixture(t)
+	s := a.current()
+	q := newPage(p.repo, "Second", "tag")
+	s.pages.Append(q)
+	check := func(id string, values map[string]string, want string) {
+		t.Helper()
+		a.commands.panel.values = values
+		d, ok := findCommand(id)
+		if !ok {
+			t.Fatal(id)
+		}
+		if got := a.commandFormDisabled(d.UICommandSpec); got != a.tr(want) {
+			t.Errorf("%s %v: got %q want %q", id, values, got, want)
+		}
+	}
+	s.pages.Select(p)
+	check("page.close", map[string]string{"mode": "right"}, "主历史页面不能关闭")
+	check("page.close", map[string]string{"repository": s.repo.Identity()}, "主历史页面不能关闭")
+	check("page.close", map[string]string{"page": p.id, "mode": "right"}, "")
+	check("page.close", map[string]string{"page": q.id, "mode": "right"}, "没有可关闭的页面")
+	check("repo.close", map[string]string{"repository": "gone"}, "")
+	check("page.activate", map[string]string{"repository": "gone"}, "")
+	s.pages.Select(q)
+	check("page.close", map[string]string{"mode": "others"}, "")
+	check("page.close", map[string]string{"repository": "gone"}, "")
+	if r := a.ExecuteUICommand(commandRequest("repo.close", `{"repository":"gone"}`)); r.Error == nil || a.current() != s || s.current() != q {
+		t.Fatal("the form's late check must not permit a stale target", r)
 	}
 }

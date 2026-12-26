@@ -182,7 +182,7 @@ func (a *App) catalogLegacySnapshot(observed *gitread.Repo, requested ...string)
 		}
 	}
 	for _, s := range a.sessions.All() {
-		if s.repo != nil && s.unavailable == nil {
+		if s.repo != nil && !s.unavailable.Present() {
 			if err := add(s.repo.Location(), s.repo.Identity(), s.repo.Common != ""); err != nil {
 				return input, err
 			}

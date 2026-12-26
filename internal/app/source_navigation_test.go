@@ -160,8 +160,8 @@ func TestSourceNavigationStartupKeepsNewerSelection(t *testing.T) {
 	// The saved foreground is A, which is already installed. A final new
 	// repository is still being discovered when the user explicitly selects B.
 	later := secondSourceRepo(t)
-	a.pendingRestores = map[string]savedSession{later: {Path: later}}
-	a.restoreActive = home.repo.Location()
+	a.startup = a.startup.WithPending(later)
+	a.startup = a.startup.WithActive(home.repo.Location())
 	q := fileSelectionQueue(a)
 	a.readRepositorySnapshot(later)
 	late := receiveProfileCallback(t, q)
@@ -169,7 +169,7 @@ func TestSourceNavigationStartupKeepsNewerSelection(t *testing.T) {
 	oldTrail := slices.Clone(trailPageIDs(first))
 	peerTrail := slices.Clone(trailPageIDs(a.current()))
 	late()
-	if a.current() == first || a.current().current() != peer || a.sessions.Len() != 3 || a.restoreActive != "" {
+	if a.current() == first || a.current().current() != peer || a.sessions.Len() != 3 || a.startup.Active() != "" {
 		t.Fatal("startup final selection displaced a later navigation")
 	}
 	if first.current() != home || a.sessions.At(2).navigation.Len() != 0 || !slices.Equal(trailPageIDs(first), oldTrail) || !slices.Equal(trailPageIDs(a.current()), peerTrail) {

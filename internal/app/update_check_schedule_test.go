@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"testing"
 	"time"
+	"xggit/internal/workspacecodec"
 
 	"xggit/internal/buildinfo"
 	"xggit/internal/cmdexec"
@@ -164,7 +165,7 @@ func TestAutomaticUpdateSettingDraftAndPersistence(t *testing.T) {
 			t.Fatal(result)
 		}
 	}
-	draft := decodeAppReadingPrefs(encodeAppReadingPrefs(a.settings.State.Form()))
+	draft := workspacecodec.DecodeReadingPreferences(workspacecodec.EncodeReadingPreferences(a.settings.State.Form()))
 	if state := a.UIState().Updates; draft.AutoUpdateChecks == nil || *draft.AutoUpdateChecks || draft.AutoUpdateCheckIntervalHours != 48 ||
 		!state.AutomaticChecks || state.CheckIntervalHours != 24 {
 		t.Fatal("saving and restoring a draft changed the effective preference", state)

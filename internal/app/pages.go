@@ -29,7 +29,7 @@ func (a *App) refreshPage(e *cmdexec.Execution, s *session, p *page) {
 	if a.current() == s && s.current() == p {
 		cancelResultOpen(s)
 	}
-	if s.unavailable != nil {
+	if s.unavailable.Present() {
 		a.openConfigured(e, s.repo.Location(), nil)
 		return
 	}
@@ -239,7 +239,7 @@ func (a *App) retireRepository(target *session) {
 	if active == target {
 		a.openQueue = nil
 		a.openJob.Stop()
-	} else if target.unavailable != nil && a.openJob.Location == target.repo.Location() {
+	} else if target.unavailable.Present() && a.openJob.Location == target.repo.Location() {
 		// A retry is application-scoped, but closing its retained placeholder
 		// still owns cancellation even after the user has switched tabs.
 		a.openJob.Stop()

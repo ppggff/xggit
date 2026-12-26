@@ -168,7 +168,7 @@ func TestFileColumnsRejectBlockedPageBeforeCheckingLayout(t *testing.T) {
 		{false, "仓库暂不可用，请重试"},
 		{true, "请先关闭当前面板"},
 	} {
-		s.unavailable = &savedSession{}
+		s.unavailable = savedPlaceholder(savedSession{})
 		a.messagePanel = a.messagePanel.WithOpen(tc.covered)
 		for _, raw := range []string{`{}`, `{"columnOrder":["stats","name","status"]}`} {
 			r := a.ExecuteUICommand(a.pageCommandRequest("files.columns", raw))
@@ -177,6 +177,6 @@ func TestFileColumnsRejectBlockedPageBeforeCheckingLayout(t *testing.T) {
 			}
 		}
 		a.messagePanel = a.messagePanel.WithOpen(false)
-		s.unavailable = nil
+		s.unavailable = unavailableSession{}
 	}
 }

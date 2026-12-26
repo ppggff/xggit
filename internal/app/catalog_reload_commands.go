@@ -75,7 +75,7 @@ func (a *App) catalogReloadTargetValid(v *catalogReloadIntent, target *catalogRe
 		return false
 	}
 	s, p := target.owner, target.page
-	if !a.sessions.Contains(s) || !s.pages.Contains(p) || s.current() != p || s.unavailable != nil || s.undoRun.busy {
+	if !a.sessions.Contains(s) || !s.pages.Contains(p) || s.current() != p || s.unavailable.Present() || s.undoRun.busy {
 		return false
 	}
 	if !target.prepared {

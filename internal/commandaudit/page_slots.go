@@ -17,7 +17,7 @@ func pageSlotSource(r *Report, rel string, file *ast.File) {
 	const blameState = "internal/feature/blame/state.go:"
 	const slots, history, detail = "page_slots.go:", "history_read_result.go:", "detail_read_result.go:"
 	owners := map[string][]string{
-		".installPreview":  {"body_pages.go:PublishBody", detail + "installDetailResult", "file_content.go:installFileContent", "reading_target.go:openPreparedReading", "reading_target.go:activateReadingTarget", "restore.go:restoreReadingPreview"},
+		".installPreview":  {"body_pages.go:PublishBody", detail + "installDetailResult", "file_content.go:installFileContent", "reading_target.go:openPreparedReading", "reading_target.go:activateReadingTarget", "body_checkpoint.go:restoreReadingPreview"},
 		".primary.park":    {slots + "awaitRestore", slots + "awaitList"},
 		".primary.replace": nil,
 		".primary.begin":   {slots + "beginPrimary"},
@@ -33,12 +33,12 @@ func pageSlotSource(r *Report, rel string, file *ast.File) {
 		".detail.begin":   {detail + "beginDetailRead"},
 		".detail.stop":    {detail + "beginDetailRead"},
 		".detail.drop":    nil,
-		".detail.clear":   {slots + "settleFile", detail + "installDetailResult", "restore.go:applyPageInputs"},
+		".detail.clear":   {slots + "settleFile", detail + "installDetailResult", "detail_checkpoint.go:installResetDetail"},
 		".retargetDetail": {"app.go:clearCommitDetailsState", detail + "installDetailResult", history + "installHistoryReading", history + "stopHistoryDetailReads", "history_selection_execution.go:applyHistorySelection", "history_selection_execution.go:applySelectedCommitState", "page_visits.go:applyVisit"},
 		".settleFile":     {"filebody_result.go:installFileBodyResult"},
 		".dropDetailMode": {"task_cancel_commands.go:cancelPageRead", "reading_transition.go:clearPending"},
-		".reopenAt":       {history + "installHistoryReading", history + "installHistoryResult", "page_visits.go:applyVisit", "restore.go:applyPageInputs"},
-		".dropReading":    {detail + "installDetailResult", detail + "installSnapshotDetailResult", history + "installHistoryResult", "file_reading_options.go:applyFileReadingOptions", "file_selection_execution.go:BeginFile", "history_location_execution.go:publishHistoryLocation", "restore.go:restoreReadingPreview"},
+		".reopenAt":       {history + "installHistoryReading", history + "installHistoryResult", "page_visits.go:applyVisit", "body_checkpoint.go:installFileReopen"},
+		".dropReading":    {detail + "installDetailResult", detail + "installSnapshotDetailResult", history + "installHistoryResult", "file_reading_options.go:applyFileReadingOptions", "file_selection_execution.go:BeginFile", "history_location_execution.go:publishHistoryLocation", "body_checkpoint.go:restoreReadingPreview"},
 		".reopenFile":     {slots + "reopenAt", "external_pages.go:readExternalPage", "file_reading_options.go:applyFileReadingOptions", "history_location_execution.go:publishHistoryLocation", "locate.go:clearRestoreForLocatedCommit", "pages.go:refreshDetailPage", "working_comment_locations.go:openWorkingCommentLocation"},
 	}
 	writers := map[string][]string{

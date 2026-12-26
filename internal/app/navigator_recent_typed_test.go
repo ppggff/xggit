@@ -320,7 +320,7 @@ func TestRecentCompareSearchWorkspaceRestoreDoesNotReplay(t *testing.T) {
 			}
 			prefsBytes, _ := json.Marshal(a.prefs.NavigatorRecent)
 			queue := make(chan func(), 100)
-			b := &App{prefs: defaults(), actions: operation.New(), restore: saved, uiPost: func(fn func()) { queue <- fn }}
+			b := &App{prefs: defaults(), actions: operation.New(), startup: startupState{}.WithSessions(saved), uiPost: func(fn func()) { queue <- fn }}
 			if err = json.Unmarshal(prefsBytes, &b.prefs.NavigatorRecent); err != nil {
 				t.Fatal(err)
 			}

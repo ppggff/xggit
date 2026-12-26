@@ -154,7 +154,7 @@ func recentPageIndex(s *session, visits navRecents) map[readingKey]*page {
 	return out
 }
 func (a *App) recentPageOwnerReason(s *session, v navVisit) string {
-	if s == nil || s.repo == nil || s != a.current() || s.current() == nil || s.unavailable != nil || v.Common != s.repo.Identity() || v.Worktree != s.repo.Path {
+	if s == nil || s.repo == nil || s != a.current() || s.current() == nil || s.unavailable.Present() || v.Common != s.repo.Identity() || v.Worktree != s.repo.Path {
 		return "当前仓库已变化，请重新选择"
 	}
 	if v.SourceID != "" {

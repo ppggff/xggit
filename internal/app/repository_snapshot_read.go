@@ -38,16 +38,13 @@ func (a *App) readRepositorySnapshot(location string) {
 		v.ref, v.sourceKey = ref, sourceaccess.Key(c, ref)
 		v.expected = c.Entries[ref.EntryID].Sources[ref.SourceID].CanonicalIdentity
 	}
-	for _, saved := range a.restore {
-		if saved.Path == location {
-			copy, err := cloneCatalogReading(saved)
-			if err != nil {
-				a.error = err.Error()
-				return
-			}
-			v.saved = &copy
-			break
+	if saved, ok := a.startup.First(location); ok {
+		copy, err := cloneCatalogReading(saved)
+		if err != nil {
+			a.error = err.Error()
+			return
 		}
+		v.saved = &copy
 	}
 	if v.saved == nil && v.ref.SourceID != "" {
 		if saved, ok := a.catalogReading(v.ref); ok && saved.Path == location {
@@ -103,7 +100,7 @@ func (a *App) publishRepositorySnapshotRead(v *repositorySnapshotRead, result hi
 		}
 		if v.saved != nil {
 			previous := a.current()
-			activate := !a.startupNavigated && a.navigationFocus() == v.focus && previous == v.foreground && (previous == nil || previous.current() == v.page)
+			activate := !a.startup.Navigated() && a.navigationFocus() == v.focus && previous == v.foreground && (previous == nil || previous.current() == v.page)
 			a.addUnavailable(*v.saved, readErr, activate)
 			a.openJob.Err = ""
 		}
@@ -116,11 +113,11 @@ func (a *App) publishRepositorySnapshotRead(v *repositorySnapshotRead, result hi
 	}
 	r := result.Repo
 	previous := a.current()
-	activate := !a.startupNavigated && a.navigationFocus() == v.focus && previous == v.foreground && (previous == nil || previous.current() == v.page)
+	activate := !a.startup.Navigated() && a.navigationFocus() == v.focus && previous == v.foreground && (previous == nil || previous.current() == v.page)
 	a.syncCatalog(r, v.location)
 	if v.saved == nil {
 		for _, old := range a.sessions.All() {
-			if old.unavailable != nil || old.repo.Identity() != r.Identity() {
+			if old.unavailable.Present() || old.repo.Identity() != r.Identity() {
 				continue
 			}
 			p := old.current()
@@ -151,7 +148,7 @@ func (a *App) publishRepositorySnapshotRead(v *repositorySnapshotRead, result hi
 	}
 	a.retireMergedSessionJobs(s, v.saved != nil)
 	var mergedFocus *session
-	if v.saved != nil && !activate && previous != nil && previous.unavailable == nil && previous.repo.Identity() == r.Identity() {
+	if v.saved != nil && !activate && previous != nil && !previous.unavailable.Present() && previous.repo.Identity() == r.Identity() {
 		mergedFocus = previous
 	}
 	a.installSessionState(s, v.location, v.saved != nil, activate)

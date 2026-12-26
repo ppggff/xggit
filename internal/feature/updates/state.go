@@ -81,3 +81,11 @@ func (s State) WithConfirmation(problem string) State {
 	s.confirmed, s.healthError = true, problem
 	return s
 }
+
+// SavedPanel only remembers visibility. The transaction comes from its
+// journal, and the next window session is allocated by the current process.
+type SavedPanel struct{ Updates bool }
+
+func (s State) Save() SavedPanel            { return SavedPanel{s.open} }
+func RestorePanel(v SavedPanel) State       { return State{}.Restored(v) }
+func (s State) Restored(v SavedPanel) State { return s.WithOpen(v.Updates, s.session+1) }

@@ -104,7 +104,7 @@ func (a *App) acceptCatalogSource(e *cmdexec.Execution, prepared historyread.Rep
 			e.Fail("workspace_save_failed", "来源选择已保存，页面现场保存失败："+err.Error())
 			return err
 		}
-		a.resume.persisted = true
+		a.resume.confirmWorkspaceSave()
 		v.result.SnapshotSaved = true
 		e.Result.Data = v.result
 	}

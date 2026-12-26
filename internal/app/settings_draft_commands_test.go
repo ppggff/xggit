@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"xggit/internal/workspacecodec"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -249,7 +250,7 @@ func TestEditorWrapSettingsApplyCancelDraftRestore(t *testing.T) {
 		edit(name, "true")
 	}
 	want := []bool{true, false, true, true, true, true}
-	draft := decodeAppReadingPrefs(encodeAppReadingPrefs(a.settings.State.Form()))
+	draft := workspacecodec.DecodeReadingPreferences(workspacecodec.EncodeReadingPreferences(a.settings.State.Form()))
 	if !reflect.DeepEqual(values(a.prefs.With(draft)), want) {
 		t.Fatal("draft restore lost settings")
 	}

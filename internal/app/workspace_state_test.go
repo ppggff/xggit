@@ -61,7 +61,7 @@ func TestWorkspacePendingPanelsAndUndoSurviveRoundTrip(t *testing.T) {
 	a, s, p := operationFixture(t)
 	a.loadWorkspace()
 	defer a.resume.store.Close()
-	a.restoreActive = "target"
+	a.startup = a.startup.WithActive("target")
 	toggleFavoriteForTest(t, a, s, bookmark.Bookmark{Kind: "branch", Target: "main"})
 	a.resume.panels = &savedPanels{Settings: true, AutoLimitText: "pending draft", savedNavigator: savedNavigator{NavigatorQuery: "keep me"}}
 	s.navigation = pushVisit(s.navigation, currentVisit(p))

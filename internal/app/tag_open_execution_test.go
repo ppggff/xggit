@@ -175,7 +175,7 @@ func TestTagCancellationInvalidationAndIndependentOrigin(t *testing.T) {
 				next.Path += "-other-worktree"
 				moved.repo = &next
 			case "unavailable":
-				s.unavailable = &savedSession{}
+				s.unavailable = savedPlaceholder(savedSession{})
 			case "epoch":
 				s.commandEpoch++
 			case "origin-closed":

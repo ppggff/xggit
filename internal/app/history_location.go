@@ -23,7 +23,7 @@ func (a *App) resolveHistoryLocation(args cmdexec.Args) (*historyLocationIntent,
 	if err != nil {
 		return nil, err
 	}
-	if owner.unavailable != nil {
+	if owner.unavailable.Present() {
 		return nil, fmt.Errorf("仓库暂不可用，请重试")
 	}
 	target, err := (history.LocateRequest{Target: args.Target, Worktree: args.Worktree, Revision: args.Revision}).Resolve(source.repo.Path, source.repo.Head, owner.refs)

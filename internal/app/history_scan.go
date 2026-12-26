@@ -102,7 +102,7 @@ func (a *App) reconcileHistoryScan() (*session, *page) {
 		return nil, nil
 	}
 	s := a.current()
-	if a.closing || a.win == nil && a.uiPost == nil || s == nil || s.repo == nil || s.unavailable != nil {
+	if a.closing || a.win == nil && a.uiPost == nil || s == nil || s.repo == nil || s.unavailable.Present() {
 		a.stopHistoryWake()
 		return nil, nil
 	}

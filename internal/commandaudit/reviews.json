@@ -153,8 +153,8 @@
     },
     "internal/app/shell_host.go:*App.maximizedDetail": {
       "kind": "execution",
-      "digest": "6d2721fa709333c6d3dcaf3bec2a5b382b490a90ef69d60c35217f88de018f12",
-      "reason": "仅查询当前页已应用的详情放大值。"
+      "digest": "146d1dfc88cfc4fe4b10a03a4f2b81ea43195d0d15058dc8523170eccd8ae364",
+      "reason": "最大化详情判断继续排除不可用仓库，按当前页面与已有焦点计算。"
     },
     "internal/app/collaboration_host.go:*App.renderCollaborationModel": {
       "kind": "command-entry",
@@ -617,14 +617,9 @@
       "reason": "Rendering/theme/geometry or component-local cache/input/list binding; parameterized callbacks are supplied by reviewed callers. This is not proof of arbitrary future helper reachability. 本机 Git 缺少禁止懒取对象的能力时显示可执行文件选择提示，保留其他错误分流。"
     },
     "internal/app/workspace_commands.go:workspaceCommand": {
-      "digest": "f38fd88f997da77691593e8c8ac2806e3f7d1eddc7cd4229f7c319d2a72593b3",
+      "digest": "75d53ee3bb939734c23f92e7dd64d48f1a4142f6e10ae1f6416c6a488d5ad83b",
       "kind": "execution",
-      "reason": "Reviewed command dispatcher/predicate/entry adapter; route classification and compatibility limitations are listed in command-boundary-audit-2026-11-07.md."
-    },
-    "internal/app/workspace_state.go:*App.endWorkspaceFrame": {
-      "digest": "eb03087d34ed646a2677c4c6ad1dfb9b6c2111031786c79f8cdaf4c131c8fd74",
-      "kind": "lifecycle",
-      "reason": "对本帧隐藏的 Markdown 释放派生位图，原工作区读姿捕获和检查点仍在 UI 线程。 七个阅读组件经 readingMount 释放本帧未绘制的场景，正文和文件树仅在实际释放时清除附属状态。"
+      "reason": "内建表单识别四个稳定工作区标识，统一由功能定义判别。"
     },
     "internal/app/auxiliary_commands.go:*App.applyAuxiliary": {
       "digest": "3c3f16bc174c5766c0f8f20518753e66d226d7423aa3b118ce508d463f2d1792",
@@ -701,35 +696,25 @@
       "kind": "execution",
       "reason": "G2c2：唯一原receipt时串行冻结记录、消费真实Undo和导航事实，再同步组合上下文；删除旧scope关联和晚挂回调。 F1b逐项复核：原receipt观察链给组合传原执行已绑定身份值；仍先实际undo/latest再组合前缀，无新同步代次/确认。 2026-12-24：逐项核对：所属组合命令改用按类型的取值函数读取，条件、写入和先后不变。"
     },
-    "internal/app/restore.go:restoreReadingPreview": {
-      "digest": "a9ae630414c2f343b48e00775903f61852855989e4a0ec750c223bd5be92abec",
-      "kind": "lifecycle",
-      "reason": "恢复阅读位置与 Markdown 选择前核对文档身份，失效图表或标题不重放。"
-    },
     "internal/app/workspace_state.go:captureReading": {
-      "digest": "62fcee1dea43bade4c4f7af45b16b41866bea1e0b379d1eaf4ba177fb43a7c7e",
+      "digest": "2c03b406edff87a7e0ffe324dc6735dd3bdd01f8e8374943947d9068f4bf81b3",
       "kind": "lifecycle",
-      "reason": "保存阅读按当前组件姿态与页级历史位置合成，避免陈旧回调覆盖新滚动。"
+      "reason": "页面阅读由有序登记表捕获，组件姿态先于引用这些位置的页面字段。"
     },
     "internal/app/workspace_state.go:restorePageReading": {
-      "digest": "aa87aa12fd32b3b1ee72890702bfa9300c555626c2b35e9c77c64d9914808fbd",
+      "digest": "7ed996d56e60002880190691c2ecc9325e3430e0404857a47cc9b5ff6217ec0e",
       "kind": "lifecycle",
-      "reason": "恢复阅读安装滚动、条件位置和光标，按新图重映射而不重放选择。"
+      "reason": "阅读记录不存在时不覆盖初始位置，存在时由各功能顺序安装。"
     },
     "internal/app/workspace_state.go:applyInputs": {
       "kind": "lifecycle",
-      "digest": "c503593ea899981ca7869c9d516ff1db347ec3d6195a20d42e9b6d11ef25e986",
-      "reason": "输入恢复分发给历史值和其他页面功能，保留未提交字段且不触发命令。"
+      "digest": "306ae133ce975eb95f215d0f6e4b3fa41855fb6f91a3ba68ab5ef05042e100be",
+      "reason": "有输入记录才调用输入安装表，不主动提交表单、搜索或筛选。"
     },
     "internal/app/restore.go:capturePage": {
       "kind": "lifecycle",
-      "digest": "7db94bbd0f4e6c487b6a96fb31d9ee03b5b7feba1436e7c3a50513f769465a20",
-      "reason": "页面保存调用历史检查点并合入原有扁平记录，顶端身份取实际阅读行。"
-    },
-    "internal/app/restore.go:restoreHistoryReading": {
-      "digest": "17e2112687e93781ce4b2a1835fe7621229240ebc5b64a7f8b235e901ef4e5d1",
-      "kind": "lifecycle",
-      "reason": "历史位置恢复按可见提交查找锚点，图横移从已保存阅读值取得。"
+      "digest": "219d9a126cb2f2246c422a930fcea437e33bc3bc9bbe01a236086e3134e31a3e",
+      "reason": "比较临时访问先取被覆盖页面，普通页面交给登记表捕获，未触发查询。"
     },
     "internal/app/diff_reading_commands.go:*App.diffReadingIdentity": {
       "digest": "280eb8d86836a8d3e78f7a4a3f252c077fe5973a1a7150cf918d8c07b1f7f0c6",
@@ -763,8 +748,8 @@
     },
     "internal/app/read_lifecycle.go:*App.resolveReadLifecycle": {
       "kind": "execution",
-      "digest": "4753539849042ecc111467f0aa7e7b278109acfec074a2e4957de8ccdc43a3e3",
-      "reason": "版本文件的目标准备交给版本包，已有最近项和工作区读取保留原有目标核对顺序。"
+      "digest": "cd7d2c948bafe6abe9ab8beb6012ad0e1bca4957eb5653f78b74d0db009001e4",
+      "reason": "页面读取协调只读仓库是否处于错误占位，刷新例外和输入交接仍走原执行合同。"
     },
     "internal/diffreading/state.go:Contexts": {
       "digest": "79883e5059bade005a8ccbb2374e80e648de177275554b67041a7038f89e8474",
@@ -832,9 +817,9 @@
       "reason": "H17: Content focus targets are fenced by canonical document identity and accepted view, so replaced file models cannot consume an old focus request. Reads the same facts from the search state and the slot of the file around a match."
     },
     "internal/app/workspace_state.go:*App.workspaceSnapshot": {
-      "digest": "50963807caa0cff2785902dfb978180f20645f9d8be238864da5b13ff3213dcd",
+      "digest": "b22e7639cc1738cc489fe0f599d0023aedadffe60789637cc069043b3045c4ca",
       "kind": "lifecycle",
-      "reason": "在原工作区面板字段位置保存导航片段，未加入候选、等待与原生对象。"
+      "reason": "顶层快照同步捕获登记值，只有成功编码后才更新下次流式大小提示。"
     },
     "internal/app/auxiliary_commands.go:*App.newAuxiliaryExecution": {
       "digest": "df239d324086a914c99228aa0b56b806a75c15b038948334850f2d45393ad977",
@@ -868,8 +853,8 @@
     },
     "internal/app/workspace_state.go:*App.restorePanels": {
       "kind": "command-entry",
-      "digest": "8fbff6ad6840143f5b62e9fb24f6da570db5680ac1af9a5eac559a7024cc7970",
-      "reason": "面板恢复按导航包的保存片段安装，无焦点请求，重开仓库后按会话补上上下文。"
+      "digest": "9f91a9d706264755f6aa67c94a5a321c77236af3d5e49e869835278139677b47",
+      "reason": "面板输入按固定顺序安装，收尾继续处理导航和版本选择器的延迟上下文，未安装记录按原条件保留。"
     },
     "internal/cmdkernel/values.go:Target.Clone": {
       "digest": "428eb4df00ceaa7bb1e4414d633c63929ac1d1282ed142bd5d4a98eba0b9ebcd",
@@ -1012,9 +997,9 @@
       "reason": "固定文件导航在已准备的目标中增加原顺序的正文事实，内容就绪后由原命令发布。"
     },
     "internal/app/fixed_file_commands.go:*App.resolveFixedFileNavigation": {
-      "digest": "5edd497a5851c169d57280853d1af6190cca9801fb97ef2998a877e9433cc308",
+      "digest": "e8811290e6714df9c6464f07ecbc794eeeaccc04ce38dc2d6c1620b0e534f0fe",
       "kind": "execution",
-      "reason": "解析已授权的固定文件请求时捕获公共来源快照，保留绑定与版本限制。 2026-12-24：读取过程事实的类型移回应用包，计算不变。 读取请求仍用文字表示类型，只在建页面处转换，固定版本文件的发布条件不变。 Receives the choice from its caller instead of reading the window; without one it is a recent page."
+      "reason": "固定文件跳转使用原宿主读取占位身份，保留绑定获取、前台输入交接和来源守卫。"
     },
     "internal/app/fixed_file_commands.go:primaryPageReady": {
       "digest": "d8c6d275a3a1b3ff3ff0479715d448f713043ca5c62ff7eaab5080496ea23300",
@@ -1107,9 +1092,9 @@
       "reason": "D2b2过渡期既有拥有者调用只显式安装会话镜像，取纯读取返回值；UI不可借此获得业务写接口，现有调用清理/完整包边界仍待后续，未作为目录命令迁完。"
     },
     "internal/app/session.go:*App.captureSessionState": {
-      "digest": "8137e9a03ec8818eedb3e53c0530270ffa8286e66068807cf3f5c4bc3d26b0b7",
+      "digest": "8d564d950fe03778e666042c87c5607ef9b8e8b68170463ed80a5882e4dbf7ee",
       "kind": "execution",
-      "reason": "H13：Core捕获布局后匹配scene的侧栏位置再序列化；原生ListState不进session或保存文件。按导航顺序及同批活动索引写入既有 v2 快照。 Reads the catalog through the engine of its feature; the function is otherwise the same."
+      "reason": "会话采集保持标签次序、目录稳定身份与活动位置，最后仅补充尚未打开且未重复的待恢复仓库。"
     },
     "internal/repocatalog/order_plan.go:PlanVisibleMove": {
       "digest": "67b93e1b5a896f8747e5e87a396e2ff1650699862177f134fae92df6d07da9fd",
@@ -1122,9 +1107,9 @@
       "reason": "核实来源与会话关闭集合完整，在独立解码的工作区内保留各来源草稿及撤销记录。从同一标签导航提案取得后继仓库，按原快照长度预估编码空间，准备期间不发布或保存。 Reads the catalog through the engine of its feature; the function is otherwise the same."
     },
     "internal/app/catalog_closing_snapshot.go:*App.persistCatalogClosingSnapshot": {
-      "digest": "498f13d1f7a1475094e9308e4f41898b08e4430a631d5895532d82369ad08f2a",
+      "digest": "044962db4e437cf9013de2d857441272bc0b0c9c0d56b87108f91b9ff820d53d",
       "kind": "lifecycle",
-      "reason": "先保全当前完整workspace，再保存无旧会话镜像的设置，最后存准确关闭候选；任一失败明确workspace/settings_save_failed，保留当前窗口/last-good现场；不在此发布模型或取消用户任务。"
+      "reason": "关闭来源时沿用原设置与会话保存顺序，工作区写盘成功以后才确认已持久化。"
     },
     "internal/app/catalog_closing_snapshot.go:*App.installCatalogClosingSnapshot": {
       "digest": "79f2573acaaaeacd6eee3695f236a4658d7b4449f6da39538289318a00740af9",
@@ -1137,9 +1122,9 @@
       "reason": "已发布关闭后释放该计划准确session的任务；不重新按当前前台查找目标，不创建新用户根或删除Git/用户配置。"
     },
     "internal/app/catalog_closure_commands.go:*App.applyCatalogClosure": {
-      "digest": "fa359f05753fb0880023e2306e5ed39a4922294674fa3df8cce7b579b3805b67",
+      "digest": "2ce52f5efe95c76ee89f7c7c95e8534c069de3179934810114c12c2856c0573a",
       "kind": "execution",
-      "reason": "关闭目录时只让导航投影失效，保留用户输入和请求选择。"
+      "reason": "关闭目录目标仍按原对象和标签清单校验并提交，工作区前后事实由新的类型槽承载。"
     },
     "internal/app/catalog_closure_commands.go:*App.catalogClosureFailure": {
       "digest": "270777f9c0630776fe9ee68d0f8c3b65bc38860a7fb895627ee10780f84429ca",
@@ -1217,9 +1202,9 @@
       "reason": "原Local/SSH/slice复制改复用cloneSource，仍须真实canonical目标、跨entry冲突拒绝及独立默认来源绑定，不引入执行能力。"
     },
     "internal/app/app.go:*App.openConfigured": {
-      "digest": "86f4ca722eb0e3e75178f73bf17fef9022735a70556c8ce66a26ef4416e47ec5",
+      "digest": "3d4c1b972e608cbce0a03ff96937cd67d6c8b07333ea1a2353ea37caddffd567",
       "kind": "execution",
-      "reason": "打开失败只追加占位；后台安装按原选择交接，实际切换前检查输入。 指定页刷新不可用仓库时，恢复原占位实例的内容；只有发起时至安装仍连续处于前台的重试才转移选中资格。 按发现时的来源身份和连续前台发布。重新发现同一工作树时沿用来源打开回执并记录真实目标，只有连续前台可选库或写访问站。过期的跨工作树切换不产生到达回执。 发现失败时使用实际安装或复用的占位实例做前台相等校验，仅更新本次打开任务的错误反馈。 2026-12-23：合并后的首个页面若在等待恢复就不再读历史，判断改用 restoreParked，Blame 作首页时也成立。 2026-12-23：合并后的首个页面只要还在等待身份核对就不读历史，包括恢复已停下的情形，避免覆盖存档。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。 It reads the SSH window from the state of the connections and notes its task there; the opening itself and its order are unchanged. Reads the catalog through the engine of its feature; the function is otherwise the same."
+      "reason": "打开仓库先区分启动恢复和显式请求，再按路径取独立记录。重试优先用同一占位快照，保留失败展示、安装守卫和最近访问时序。"
     },
     "internal/app/catalog_activation_commands.go:*App.applyCatalogActivation": {
       "digest": "88db2060cd4a9480eb69ac0917d4cb0300383d71504a2915874c36840b30872f",
@@ -1227,9 +1212,9 @@
       "reason": "H3b3a：已有来源的保存页读取显式携带原e/父任务，不回旧restorePage，也不脱离required屏障。 2026-11-16：当前页冷恢复在设置restore/停止读取前交接；后台加载不拦截无关前台。 替换原目录条目时一同终止对应页的统计任务。 2026-12-23：把当前阅读存成待恢复状态的两个分支合并到 awaitRestore；已在等待的存档不被覆盖。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。 Takes the place and the expected identity from the opening of the catalog, before the work starts."
     },
     "internal/app/catalog_activation_commands.go:*App.catalogActivationValid": {
-      "digest": "74ce3006afd716e2798799826b8369deef6d2b9346ff3cf0cfb2a3d29c240054",
+      "digest": "b43ae9e9dcd080e01471a581c4c603e75f7f851565ac848f41a148113a281a43",
       "kind": "execution",
-      "reason": "再核查 unavailable目标的原session及原快照指针；安装前关闭/替换placeholder使迟到失效，实际安装之后新owner/page仍严格复核Source/Store，不复活已关闭来源。以导航成员身份复核原仓库、占位和目标页。 Reads the catalog through the engine of its feature; the function is otherwise the same. The route of the catalog tells whether the source is still reached the same way: same store, same source, profiles and choice, and an open application."
+      "reason": "来源激活验证改用原占位记录的身份。重试错误文本变化不使同一记录失效，替换记录仍拒绝。"
     },
     "internal/app/catalog_activation_commands.go:*App.coordinateCatalogActivation": {
       "digest": "b8f729d9c4cf4a9d803010864d9cb3dae1afa4cafe253e96f05eb05b36c70940",
@@ -1242,19 +1227,19 @@
       "reason": "H3b3b1：缓存来源激活明确原e发布repository.activated，保留原来源/前台围栏和同根附带关闭，不借无根apply。 2026-11-16：原激活资格验证后、实际切换session前交接；原panel和任务结算保持。在原仓库激活发布回调中选择已验证的运行实例。 目录激活复核原来源、记住的页及连续选择，再提交选库和可选面板关闭。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。 The window closes only if it has not changed since the command found it, which the engine now decides by the count of changes. Every change of the content raises that count, so comparing the content as well told nothing more."
     },
     "internal/app/catalog_activation_commands.go:*App.installCatalogActivation": {
-      "digest": "2e4c8486836e164ab13b9caeadde9a5642d16a465e3328720afce42ed83dca75",
+      "digest": "e1e2726b634a1782bd268ea502baf433568237cde848b36f491fabf8bcbab82b",
       "kind": "execution",
-      "reason": "仓库目录激活后在原读取发布中标记导航来源过期，下一次显示才重建候选。"
+      "reason": "激活发布保留前台和来源校验，识别被替换的不可用标签后沿原次序合并会话并安装读取。"
     },
     "internal/app/catalog_activation_commands.go:*App.observeCatalogActivationSteering": {
-      "digest": "41a0e6aa1d4d8800ae84a18288bc7e21250e6faec5c291d88854e2061e6e5f8e",
+      "digest": "b94d65041df13b3b84194ea46b04acff937f02a11f4d754ce6850352002b46e0",
       "kind": "execution",
-      "reason": "D2b3: 实际较晚导航同样撤销尚未安装的来源切换意图，A到B到A不能重获覆盖原现场权限。 已提交的前台导航撤销较早的目录激活资格，也终止启动队列的自动选库。后台快照继续安装。旧来源打开回执仍可记录真实目标，其投影失去前台资格后不能撤销当前用户导航。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：工作区事实改为按登记的种类读写，内容、条件和先后不变。"
+      "reason": "只有已提交且可见的导航效果才通知工作区放弃原启动焦点，原有对旧执行的处理不变。"
     },
     "internal/app/catalog_activation_commands.go:*App.prepareCatalogActivation": {
-      "digest": "92e23ecbf9096300c50fcea976256ab9b0786f5b90f3cc0c97ad51ddce8ded98",
+      "digest": "d0043f0e7ec4c2526da0e6675ad3ca5a593de5a8e94ccd01083224797b9bf77e",
       "kind": "execution",
-      "reason": "D2b2W: 独立打开保持原准入；目录保存后的附带打开使用准入捕获的应用默认执行器；当前来源配置与读取Binding只在阶段开始冻结。从有序会话中查找来源，枚举本身不改变选择。 冻结来源、读取绑定、前台代次和每仓库原页，后续只校验同一意图。 页面类型改用同名同值的具名常量，取值和比较不变。 The rule it asks has a new name. Remembers the window through the engine; a closed window is remembered as closed, so nothing closes later. The catalog checks the rule, the token, the entry and the route in the same order. A saved reading still replaces the place to read, and the program is still that of the registered place."
+      "reason": "准备激活时记录占位身份，复制其独立阅读再构建来源和任务绑定。未保留可修改的历史页面。"
     },
     "internal/app/catalog_activation_commands.go:*App.resolveCatalogActivation": {
       "digest": "947e3a153a74b0ae84b42f33d1f3be791a4f8beaa9fb22af2ae20b0ad9d568fb",
@@ -1362,9 +1347,9 @@
       "reason": "来源准备阶段从每个受影响仓库读取逆向忙碌状态，只拒绝冲突，不提前取消任务。"
     },
     "internal/app/catalog_source_commands.go:*App.catalogSourceOwnersValid": {
-      "digest": "91e7df8342f57f7c18b4a0813fd879cd98f584660448f8981c9e1f5e8230bb60",
+      "digest": "b3cb4c04b9f6d1a3ffdd77a58e1609bb31adf681ddd6b11e408d083db08a6366",
       "kind": "execution",
-      "reason": "修改目录来源前复核原仓库、活动页、可用状态、标签和逆向任务，不能覆盖刚启动的读取。"
+      "reason": "来源所有者校验按同一不可用记录身份判断，并继续比对页面列表和工作树映射、守卫与撤销状态。"
     },
     "internal/app/catalog_reload_commands.go:*App.beginCatalogReloadReading": {
       "digest": "16999b47c5ea71524367b30793854f08ed85a27f15d688ed3ba07b1aa362f4fe",
@@ -1372,9 +1357,9 @@
       "reason": "H3b3a：多owner已安装快照的必要正文沿原e/父任务重建，原target校验/empty-search协调保持。 2026-12-23：目标页面必须仍有未开始的存档才开始读取，围栏其余条件不变。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。"
     },
     "internal/app/catalog_reload_commands.go:*App.catalogReloadTargetValid": {
-      "digest": "6de60c6f45935fdf6c138e17e8d8f33fffba56fc50d51e70a013bcf2b620f369",
+      "digest": "d088a5c657dc421f89ded0f04a511e9be1f6d1fe95cfcb586b2e21c0f6de2144",
       "kind": "execution",
-      "reason": "目录重载核对会话、当前页和来源，逆向读取期间仍拒绝重载，忙碌标志来自该仓库的运行状态。"
+      "reason": "校验重载对象时拒绝不可用标签，保留工作树、当前页、代次和撤销活动检查。"
     },
     "internal/app/catalog_reload_commands.go:*App.coordinateCatalogReload": {
       "digest": "cd4d81da5b0110e1b32b7cba37a097264c6939bdccc8011fadf8f0918e05914a",
@@ -1412,9 +1397,9 @@
       "reason": "D2b3重载抽取：脱离共享引用的单页快照编码迁入读取生命周期，实际Undo载荷仍保留在原session，不改为日志/保存重建。"
     },
     "internal/app/session.go:captureSessionReading": {
-      "digest": "4a2adbadfa3d39ad1e074cd7614805c50a4c5cc40914a0e51d3794a96ae1aca4",
+      "digest": "4350e159b9a91777546e4a9fcd2e70ccddaa2e499a16352dad0920e30b592f61",
       "kind": "execution",
-      "reason": "保存会话读取独立栈副本，分别编码两侧的真实载荷，与当前活动页和访问轨迹一同保存。"
+      "reason": "不可用仓库返回保留记录的独立副本，其余会话经登记表采集页面、访问和撤销记录。"
     },
     "internal/app/catalog_source_snapshot.go:prepareCatalogSourceReading": {
       "digest": "f648965733b65d216a33345ba1ed22e6c53419162bee6988bca03f19b6d5c76c",
@@ -1422,19 +1407,19 @@
       "reason": "D2b3纯快照准备：深复制、切worktree保留旧主页和其它页/真实Undo，缓存目标主页优先；主查询header跟随新主页原文与folds，不残留旧主页header。不执行命令或读取Git。 页面类型改用同名同值的具名常量，取值和比较不变。"
     },
     "internal/app/catalog_source_commands.go:*App.catalogSourceValid": {
-      "digest": "bdf7c328a151ed91c9030cc3c5969bb414bba7199e26c84721f0f0c9b1f49868",
+      "digest": "ee60b0d7d55965b300643ff172ab3554ee66816c7f5443ffba5f0dca515ac21b",
       "kind": "execution",
-      "reason": "D2b3准备阶段：保存前Store/revision/原面板及完整owner业务版本，较晚导航A→B→A撤销原源切换；保存后校验已保存选择，安装后校验原运行目标。正式发布和公共两ID尚未接线。 The engine compares the window with what submitted the source; a command from elsewhere does not depend on it, as before. The catalog judges the store, the revision, the draft and, once saved, the choice, with the same messages. The sessions and the navigation are judged here as before."
+      "reason": "来源切换提交前仍要求同一活动页可用且来源校验通过，不从占位发布真实仓库数据。"
     },
     "internal/app/catalog_source_snapshot.go:*App.prepareCatalogSourceInstallation": {
-      "digest": "01379b87b77f61f13e9ae5f5bf0c5b7098b1432da6d3ba7d07b3045a75d9c619",
+      "digest": "7cd008d7c9fd056627aa8cae233cd0ce221771bb3fa5a91aaa613d4e65a525b8",
       "kind": "execution",
-      "reason": "核对来源选择和已验证身份，读取匹配的侧栏位置，在独立工作区内按稳定页面身份复用原实例。保留各来源的活动页、隐藏主页与撤销内容，在发布前完成原有快照编码预检。 Asks the change for the entry and for the catalog before it. The catalog has already refused a result without a validated choice."
+      "reason": "准备新来源时只从仍可用的旧仓库捕获现场，复用已有阅读时按原计划重建页面。"
     },
     "internal/app/catalog_source_execution.go:*App.acceptCatalogSource": {
-      "digest": "0b1792c011bb88fc39d930dc9a30550eb4c45ab6b422d676f3db3318176ca971",
+      "digest": "2f6313ffbc69702e99ecaf2d6dced2c29f8068b167fdec34be76a3de03180906",
       "kind": "execution",
-      "reason": "H3b3b1：已验证来源结果沿原e发布validated，不改变原配置保存/安装顺序，缺原合同拒绝。 2026-11-16：验证后、构造快照及来源/设置持久化前交接实际受影响owner，拒绝不提交来源选择；保存仍同步原草稿命令。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。 What was found goes to the catalog, which refuses another identity and checks the result. The order stays: validated, prepared, reading saved, catalog saved, installed."
+      "reason": "来源配置与页面快照保存分别保留失败前缀，只有存储确认成功后才标记工作区已保存并安装。"
     },
     "internal/app/catalog_source_execution.go:*App.applyCatalogSource": {
       "digest": "c0ab815377823a346c60787b22554049bd01d32ba05d0dd493774ba28a233220",
@@ -2157,9 +2142,9 @@
       "reason": "D5原生定位执行：仅原本进程目标及未取消ctx可启动/usr/bin/open -R；等待实际helper结果并记录PID/Started/Accepted。接收请求不等于Finder可见，更不等于脚本执行；真实原生验收另行进行。"
     },
     "internal/app/session.go:*App.nextOpen": {
-      "digest": "c772eb47a9c9e0ede7360f28b4733dd4d706eea04defda3f5eddb063e960e918",
+      "digest": "dbad33afb3133a26506324998eeaace5b55f4ff9490bfdc8f21948894b4d3a83",
       "kind": "execution",
-      "reason": "H3b3b1：启动队列仅调用具体快照读取，不再走open旧别名或清活动环境；原队列顺序/restoreActive与面板安装保持。启动恢复按来源定位应显示的仓库，直接安装已保存下标。 启动队列依次读取；只有仍有效的已存选库意图才可选择最后目标。队列结束清理运行期标记。"
+      "reason": "启动依次打开队列，耗尽后尝试恢复仍有效的原活动仓库，完成时清理本轮导航标记。"
     },
     "internal/selfupdate/transaction_lifetime.go:*Manager.beginTransaction": {
       "kind": "execution",
@@ -2252,9 +2237,9 @@
       "reason": "记住详情时构造脱离原页的新历史值，保留文件路径、起点和单选目标。"
     },
     "internal/app/session.go:pageSnapshot": {
-      "digest": "f673d0a13d5cb6dad762890b8eac15c1d0a6c1db4a764fdbc9893f29540cf934",
+      "digest": "8947921c5a7cc022fcdd08e1590bdbe5fe2b1d50070233626fefe289011c63f2",
       "kind": "execution",
-      "reason": "页面快照使用历史序列和草稿的独立值，保留已保存页面的读取锚点。"
+      "reason": "历史尚未重建时只在旧快照上更新已登记的实时输入与阅读，正常页面再补充等待中的功能目标。"
     },
     "internal/app/app.go:*App.persistPrefs": {
       "digest": "9ca6d01528339375ba8eaf36979cb102cb74373318966689842340a966f199fe",
@@ -2337,9 +2322,9 @@
       "reason": "检查点异步发布仍验证原workspace及关闭状态。只在失败或有待清除的故障时返回主线程，成功清除展示但保留历史。 异步保存只移交此次新编码的独立字节，之后不复用。同步保存返回前完成写入。保留备份、配对恢复、故障通知与关闭检查。"
     },
     "internal/app/workspace_state.go:*App.loadWorkspace": {
-      "digest": "40d7064d67c95ba7bd2ed76a36b31f7398491c42c7abe7c723dc7c87455096b5",
+      "digest": "9dfad74048687ebc50e6a62849969abf43edf8e89861cd459c32fa62ea161966",
       "kind": "lifecycle",
-      "reason": "启动时先核对配对记录，直接由工作区解码器校验完整输入，再按版本安装或保护原文件。保留旧版备份及共享布局恢复，仅对已安装的当前版本记录输入长度。恢复不重放命令。 The readings of other sources are a field of the application."
+      "reason": "保留成对文件恢复、版本检查、失败保护和旧格式备份。校验成功后一次安装顶层表，不在加载时重演命令。"
     },
     "internal/sessionstate/paired_snapshot.go:*Store.ClearPairedSnapshot": {
       "digest": "cc115f9415073dc8181c2b2d052e768e01b9260ac557f3c9f5d5a6bd5bb25866",
@@ -2372,9 +2357,9 @@
       "reason": "F2：纯准备稳定行cursor及单/bulk开合，未知/歧义/叶项activate拒绝；空游标从首项开始，隐藏key先按identity重映射，返回独立map而不执行导航。"
     },
     "internal/app/sidebar_commands.go:*App.validateSidebarNavigation": {
-      "digest": "e960d75bfda32a1e734e42496291df029585eaa32c057bbc623a5827423151ba",
+      "digest": "51168bba02b20718f86f077ca1b50b7134dbd46e5bfe339e7596680fa7e32222",
       "kind": "execution",
-      "reason": "前台导航校验遮挡、仓库、页面、候选令牌和可见目标，叶项激活另要求窗口。"
+      "reason": "侧栏导航验证按原目录身份、选中页与行投影继续执行，只读新的占位标识。"
     },
     "internal/app/sidebar_commands.go:*App.applySidebarInteraction": {
       "digest": "93d11457018c676d8c7684db2914cd5b9b46e4f446a24ad7e5d8f1756d9b7a6d",
@@ -2382,9 +2367,9 @@
       "reason": "当前执行、原页面和投影再次匹配后才在同一提交里更新展开、行与光标，保存失败保留实际效果。"
     },
     "internal/app/sidebar_commands.go:*App.resolveSidebarInteraction": {
-      "digest": "33bc2f5472df0823265422bee59c6821bb8152363ed6fc5620e198327294f5a1",
+      "digest": "0c869a28ad830960a42da34fb3ee8c1efee739afed560559cc2c9b0337c93a98",
       "kind": "execution",
-      "reason": "核对仓库可用性、投影与存储后，基于指定页面副本准备交互，回执目标来自计划摘要。"
+      "reason": "侧栏交互准备仍核对原前台、页面令牌和仓库可用性，未开放失效占位操作。"
     },
     "internal/app/sidebar_commands.go:*App.sideRows": {
       "digest": "8197fa5ccc30b990bd2d8d405cc679551b5d424a12e619e19105bc594e5ab6bb",
@@ -2397,9 +2382,9 @@
       "reason": "批量展开使用独立页面副本枚举隐藏容器，绝不展开活动页面来观察行。"
     },
     "internal/app/sidebar_commands.go:*App.sidebarInteractionGuard": {
-      "digest": "5307a85bb420d5c0fa41be18d33dfdab66d066416a6d95af6eca5f1cf54ebb87",
+      "digest": "9ce2ddd117dbe44549d8d51cd6847050a51a37bc81e5a2a5e74f129c951a9d2a",
       "kind": "execution",
-      "reason": "F2：固定原session对象/epoch、workspace及Store和完整投影摘要，关闭/切换/替换/后来筛选与可见行变化均拒绝；没有当前页再解析或新执行器。 F1 2026-11-14: Validate live target incarnation and page projection; only foreground navigation requires active page. 验证侧栏目标仓库仍是已打开成员。"
+      "reason": "交互提交守卫以原标签、页面与当前投影为准，仓库失效仍使旧操作失效。"
     },
     "internal/app/sidebar_commands.go:*App.sidebarTokenForRows": {
       "digest": "674460399d7f00f018426696768cb54b92463d24bc6c7becbf746811c9efed54",
@@ -2427,9 +2412,9 @@
       "reason": "F2：纯读取脱离视图的已应用/默认展开语义；过滤模式使用独立集合。"
     },
     "internal/app/unavailable.go:*App.addUnavailable": {
-      "digest": "7a87708b063c878f1976a32b897c105daa01b025ba7e9741bde6a987834afb34",
+      "digest": "8d5c2432ef5ae8fca5b80cfbd47d0412c1b9541ee61c9b7f68e74f712edc44dd",
       "kind": "execution",
-      "reason": "后台来源错误仅创建或更新占位，只有请求激活时选中。 启动失败保留原来源快照，复用占位或经统一入口安装，较晚的前台优先。 返回本次创建或复用的来源占位，供打开任务按实例确认前台显示。 页面类型改用同名同值的具名常量，取值和比较不变。"
+      "reason": "启动失败先结束该路径等待。已有占位只更新错误文本，同路径首次失败才保存独立记录并安装标签。"
     },
     "internal/connectionui/browser.go:*Runtime.browserColumns": {
       "digest": "a8619d921c400c1f9b25eab6f04d936af37a7e264658132ca3915d1a34b6dc63",
@@ -2648,8 +2633,8 @@
     },
     "internal/app/ui_commands.go:buildCommandDefinitions": {
       "kind": "execution",
-      "digest": "7db5ebd95cea3ff8572aeea630f302fa01ce4719925101b896a0d7e59addba93",
-      "reason": "命令目录在原位置引用功能登记的撤销与重做声明，外部顺序、可选版本参数和动作名保持一致。"
+      "digest": "95cbec45f7327b046e04831ad574fdb34bf66cfd3099dc01041d94018b3fbb70",
+      "reason": "内建清单原位置引用四个工作区功能定义，保留名称、参数、顺序与稳定标识。"
     },
     "internal/feature/command.go:Admission.Foreground": {
       "digest": "6a8a6cfdd407fd03d9d51ffd0ae407c0f3ca60b031e3d6d2984059fba2efa91a",
@@ -2687,9 +2672,9 @@
       "reason": "文件历史页在创建时安装路径、起点和跟随选项，不重放输入操作。"
     },
     "internal/app/pages.go:*App.refreshPage": {
-      "digest": "c58eba95b24b328b45948456ee43edd1485a1bd912545e499bc55a9aa0a7f945",
+      "digest": "bc1d489cf85c2ee9f6fb343f70b8fe0f42ac87f0281f6212eac87e6013c73e40",
       "kind": "execution",
-      "reason": "刷新沿用 Todo 代次、评论输入交接和合并统计失效规则。Discover 校验原仓库身份，原任务通过发布检查后才与定位共用元数据安装。仅更新同一工作树的仓库描述，清除本会话的引用缓存。历史刷新保留阅读快照，按已生效的引用重建，失败保留原页面。 2026-12-23：刷新仍先完成待恢复的读取，只改查询写法。 2026-12-23：停下的恢复直接用保留的目标重读，不再把存档挪回待开始字段；重读的文件路径写入详情等待目标。 2026-12-23：恢复被取消而还没有当前文件时，保留等待中的文件路径，刷新回到原文件；独立文件页用页面的路径重读。仍由原刷新命令启动，不自动重来。 待办页仍在进入仓库读取前处理，其余类型仍在仓库信息安装后查表执行原来的读取。 The chosen or opened rows are a rowset.Set, whose revision still moves once for each real change, so the tokens and the published choice are the same. The file is read by filecontent, which knows no page; this function still compares repository, binding, revision and path before it installs the result."
+      "reason": "刷新保留失效仓库的显式重试路径，原命令合同、工作树和页面任务发布条件仍有效。"
     },
     "internal/app/pages.go:*App.stashPage": {
       "digest": "5c2f28e39dad6f1096029683c7fed49a3436fc5bcfcc1c2a782b4718f67656d8",
@@ -2737,9 +2722,9 @@
       "reason": "G2c2：原receipt时冻结叶与活动祖先快照；单锁ObservePublication只落一份raw子收据并原子更新祖先实际前缀，关闭子记录时沿最近已记录祖先观察而不新建root。 2026-12-24：逐项核对：所属组合命令、操作记录改用按类型的取值函数读取，条件、写入和先后不变。"
     },
     "internal/app/command_sequence_context.go:*App.captureSequenceContext": {
-      "digest": "711876069c29f500b79ef60bb9d3f41d0f8bce28a01d95fdb78e1f724ebd9597",
+      "digest": "e308b84aea561277430a3e44550fb8d500d10da1c1c29804a8e2f44677a31525",
       "kind": "execution",
-      "reason": "G2c2：在实际receipt同步更新完成前缀/原owner与page守卫及CommittedToken；取代晚挂回调和事后收据循环，无UI摘要推成功。 F1b逐项复核：实际收据到达即用原leaf根/父/步骤身份标记，删除依赖r.active晚登记的步骤标记；frame/context仍实际receipt，checkpoint前完成。 F1b失败反例复核：首个真实逆向读取失败不移栈，明确复用sequenceStepHasEffects资格，仅undo/redo.applied可标逆向前缀/父committed token；失败子事实保留，动态原失败partial/true及修正回归均保留。 F1 2026-11-14: Advance sequence context only from actual page-created or destination receipts, never ambient current page. 枚举并核对原来源的页面，组合命令保留准入时的身份。 2026-12-24：读取过程、工作区事实改为按登记的种类读写，内容、条件和先后不变。"
+      "reason": "组合步骤从类型化工作区事实中读取实际激活的仓库和页，不用事后前台覆盖已提交的显式目标。"
     },
     "internal/app/command_sequence_execution.go:*App.executeSequenceLeaf": {
       "digest": "d3ae6532fad595195cb6ae2212fa5171ad54c8c62eb11a54584be5d7e907445e",
@@ -2762,9 +2747,9 @@
       "reason": "G2c2：正式执行持有运行kind和深拷贝筛选引用基线/域owner，终态清理；观察器无业务引用，不保存、不恢复动作。 F1 2026-11-14: Capture reference baseline from lifecycle origin, so background operations do not borrow foreground scope. 筛选引用在命令准入处按生命周期来源页捕获，之后的读取可在后台交付。 2026-12-23：不再在准入处捕获引用选择。撤销基线改取原页面已生效的范围，与前台无关，因此后台交付同样正确。 2026-12-24：所属仓库按类型附加，执行结束时取下，时机不变。"
     },
     "internal/app/command_steering.go:*App.prepareCommandSteering": {
-      "digest": "496a89ac9bf03b5fa6e60353f0f9ab70858e9f4cd42268113086baee89035346",
+      "digest": "ae56179ce852690c5a0e94129dffbdebeddffeb692171b93ba8b84ca597deab3",
       "kind": "execution",
-      "reason": "转向时仍按原仓库范围与应用控制约定取消冲突读取，回调只取自活跃的逆向运行状态。"
+      "reason": "导航取消范围由已解析的工作区动作判断，激活同时涉及原前台和目标，关闭不影响无关仓库。"
     },
     "internal/app/history_selection_execution.go:*App.applyHistorySelection": {
       "kind": "execution",
@@ -3033,18 +3018,13 @@
     },
     "internal/app/restore.go:applyPageInputs": {
       "kind": "lifecycle",
-      "digest": "5684e141de311a59c6affa1d109631e2ad5f284678bcc70eade2297bf2c4e2a8",
-      "reason": "恢复页面输入时安装查询、草稿和引用快照，保留旧提交页的范围和标签名。"
-    },
-    "internal/app/restore.go:applyRestoredPageInputs": {
-      "digest": "422a6a7cc3d5ab2308acb01db3b5b8d53cf88938008333ff10abd2a94386677d",
-      "kind": "execution",
-      "reason": "恢复页面输入时保留恢复前的有效放大选择，不触发焦点操作。"
+      "digest": "35f57476c95d47cd6837aef14a8709f2b9c3cc3eca4ea6ccfc4a091f050bdb62",
+      "reason": "页面输入只调用一次登记表安装，按准备好的步骤还原页面及子记录。"
     },
     "internal/app/workspace_commands.go:*App.applyWorkspace": {
       "kind": "execution",
-      "digest": "d92a0482dce7b2f8d9a6da7e15ee4335419f85df6b2b4e54b897cdf9e5d37cef",
-      "reason": "关页仍在原命令完成交换时登记可恢复的页面，已有逆向运行时不产生新的逆向项。"
+      "digest": "be047a50f9bfdcd397583b0bbfdd786b297a58bbb10c219566980386c57a4c87",
+      "reason": "重新核对来源、页面、关闭范围和激活目标后生成逐页效果。在原内核提交内清理任务、发布撤销记录与页签，独立只读恢复在成功激活后启动。"
     },
     "internal/historyread/restore.go:Restore": {
       "digest": "eb45146fb1caf19245dfd0fdf63e320732562ca9bd56f53fe95316775eeebaf8",
@@ -3077,14 +3057,14 @@
       "reason": "引用变更在撤销转向后重新准备，发布前后范围事实再启动历史读取。"
     },
     "internal/app/repository_snapshot_read.go:*App.publishRepositorySnapshotRead": {
-      "digest": "518d04b096e9b4aad7a9219771b3f906ce76422ac6a66e537b8552abb2b01f07",
+      "digest": "3dad3b820ae7974fdb854630a317bd39c49728b65a0c433dae03822b11c3b42e",
       "kind": "execution",
-      "reason": "仓库快照发布核对对应历史窗口和页面后才安装，避免旧仓库结果串页。"
+      "reason": "独立仓库读取发布核对执行代次和启动导航状态。失败保留原占位，成功只在前台仍匹配时激活。"
     },
     "internal/app/repository_snapshot_read.go:*App.readRepositorySnapshot": {
-      "digest": "fb35660af69e3d0c5de30b6a0c0890e6af1b636366545a17954012a79a3c15ae",
+      "digest": "e0e0e8f9dd47099159cd0c57a7a383981af76c00ce9b8dae59e9c35dd0346de2",
       "kind": "execution",
-      "reason": "H3b3b1：启动队列独立读取，深克隆启动或同路径catalog现场，捕获原Store实例/来源key/配置；显式nil根和父任务，错误也经具体发布端，不回正式打开或清上下文fn。 独立启动读取捕获选页代次和来源绑定，用于成功和失败的交付校验。 Reads the catalog through the engine of its feature; the function is otherwise the same."
+      "reason": "按路径取出启动列表首个独立记录并保留原目录克隆校验和来源回退，后台只得到读取参数。"
     },
     "internal/app/repository_snapshot_read.go:*App.repositorySnapshotReadCurrent": {
       "digest": "d83d824d06bef68649829cfc9f9c239cf82c0d69076b280e0c6ff01336bca874",
@@ -4617,9 +4597,9 @@
       "reason": "根据页面保存的稳定键计算可见行和临时光标，展示不改变请求选择或折叠状态。"
     },
     "internal/app/navigation_components.go:*App.releaseAbsentNavigationComponents": {
-      "digest": "e3c50f13bc99bdbdca75a844e08e678ea9046d67ae29e081ccfdf51470b44932",
+      "digest": "0f5bc3810a57b4835fa19b5587d979f8a7ba29035bf3d30f8b157e9f0323d99e",
       "kind": "execution",
-      "reason": "清除已经关闭的导航组件时按面板打开值决定，保留当前挂载的原生输入实例。"
+      "reason": "离开导航组件时先保留仍有效的侧栏姿态，原生控件按原可见性和仓库状态释放。"
     },
     "internal/app/navigation_input_commands.go:*App.navigatorToken": {
       "digest": "42948fd5b237d6037ec21718e290b738e340fe4fe9cee716b27d6e3fa9077045",
@@ -4737,9 +4717,9 @@
       "reason": "H13：命令候选和已有正式navigation事实跳过，其他成功调用转换访问；不作为UI执行器或兼容分派。 2026-12-24：逐项核对：导航投影改用按类型的取值函数读取，条件、写入和先后不变。"
     },
     "internal/app/navigator_actions.go:*App.validateNav": {
-      "digest": "12262ec9d98f0d7ef091943e0fa872dbbf694a66a8403ce6ac523462b27a5dff",
+      "digest": "01b10be7d4c2c353d91beaf11054c17bef1070f09b35e11094569ebae80d0f5b",
       "kind": "execution",
-      "reason": "H13：纯校原owner/page存活/worktree/source/ref存在/禁用值，UI事件另由强frame身份围栏约束。通过有序成员重新核对原帧或候选的仓库与页面实例。"
+      "reason": "验证导航项时继续检查原页面和来源是否可用，找不到目标时沿用原提示。"
     },
     "internal/app/navigator_actions.go:navAction": {
       "digest": "3e4410d5b447dd844547013385962a4de4e84954b17e63ecf7844ed7d92ea725",
@@ -4762,9 +4742,9 @@
       "reason": "将身份各段交给导航包按原 JSON 字符串数组编码，分隔符不会造成碰撞。"
     },
     "internal/app/navigator_types.go:repoName": {
-      "digest": "d32b2fed90e08a7d7a6041d72cd9f484c8a228f9cf2d86ed416be47f8ad6ed42",
+      "digest": "32cdabb3511a1701d8e83606ec44dd0040406b2387b9c9a804c1776219cab8ca",
       "kind": "execution",
-      "reason": "H13：纯已加载repo/unavailable展示标签，不执行Git或文件读取。"
+      "reason": "仓库名称按原不可用分支使用位置推导，保持名称选择规则。"
     },
     "internal/app/sidebar_reference_read.go:*App.installSidebarReferenceRead": {
       "digest": "2b1f89cd026773d6f64114fd513d498329076e51db2efd4500dd15f5b890af12",
@@ -4905,11 +4885,6 @@
       "digest": "cabe092e1d871381fae83048a33659a37e84ea5ec2e1f5f1be2008a61f830d48",
       "kind": "component",
       "reason": "侧栏投影只克隆可显示的纯值，不携带逐行菜单与动作。快速跳转菜单仍深拷贝。"
-    },
-    "internal/app/workspace_state.go:*App.beginWorkspaceFrame": {
-      "digest": "09ec1b41c16a11617f8660a95afe8da1b857de41700063d4578a22dd7cc3be62",
-      "kind": "lifecycle",
-      "reason": "清除当前帧的组件展示标记，保留上个文档供帧末释放。 工作区帧在页面装配前协调前台固定比较的派生读取；原操作由正式 layout.panel 安装。"
     },
     "internal/navigationui/file_picker.go:*Runtime.FilePicker": {
       "kind": "component",
@@ -7132,9 +7107,9 @@
       "reason": "详情从本帧投影直接挂载评论，不二次读取或改变草稿。原生插槽仍限当帧，文件与正文共用等待状态。 空变更只挂载详情组件的提示，文件树和正文使用同一空态判断，原有命令消费点不变。 场景切换交给 readingMount，先保存旧页位置再释放；来源、归属、场景和文档一次装入 pageSource。挂载对象仍是实际显示的详情页。 2026-12-23：归档位置使用详情槽位的已显示快照，渲染不写等待状态。 Binds the clipboard of the window."
     },
     "internal/app/page_restore_read.go:*App.maintainPageRestores": {
-      "digest": "ff96bc22e0a9bf23145fc8e68d5219c451a888de52ab8f6d03def1fae759db62",
+      "digest": "7335cc34f50c471a4b7dd51f8cc82fefdf13156d9d34a47491869deba78615dc",
       "kind": "execution",
-      "reason": "H21：只为前台已安装snapshot启动原独立只读重建，复用readRestoredPage具体合同；renderer与projection失去恢复执行入口。 2026-12-23：只为当前页面启动尚未开始的恢复；停下的恢复不会自动重来。"
+      "reason": "帧维护仅为可用仓库的活动停泊页面开始独立恢复读取，渲染路径不重放原命令。"
     },
     "internal/detailui/runtime.go:New": {
       "digest": "83bdd5eb73191a13bbdfffb79cf7140cc4e75b58e8c15eb0649e6f869c7d05c0",
@@ -7253,13 +7228,13 @@
     },
     "internal/app/shell_header_host.go:*App.shellHeaderToken": {
       "kind": "execution",
-      "digest": "6f6eab8da48a1fb595850525e59af85476294690d34e55a10443f2e4728d64ff",
-      "reason": "将放大与面板状态纳入当前壳层身份，防止旧控件操作新场景。"
+      "digest": "68f0e7742c47265677bec5a3e78283ea7cbc093295ff8138b85a8a94be3460de",
+      "reason": "头部失效标记保留仓库选择、可用状态和目录修订判断，不向界面传递占位记录。"
     },
     "internal/app/shell_header_host.go:*App.projectShellHeader": {
       "kind": "execution",
-      "digest": "06335c9a6a3de613f8f7c916e32a9126161f3c70185e138d8ae0cfd737ebfa5b",
-      "reason": "标题栏按真实详情可见性和放大状态呈现入口，不直接控制页面。"
+      "digest": "9fd197edcbf3e08394c158b4f329f5465b430860585633b043b82fc9bc7d9b66",
+      "reason": "窗口标题模型按仓库是否可用推导原操作状态，继续由稳定命令提供按钮能力。"
     },
     "internal/app/shell_header_host.go:*App.consumeShellHeader": {
       "digest": "414bd29c4100991c5e81bfbf82ac2e92de873fa24d50b2518344c123bfa00477",
@@ -7287,14 +7262,14 @@
       "reason": "H22：原run/token及已知动作核验后正式取消/关闭；不直接stop任务或清业务notice。 通知继续核对原投影令牌。进度额外检查原任务、代次和前台归属后发布已冻结的取消请求，过期进度事件静默丢弃。"
     },
     "internal/app/shell_host.go:*App.shellLayoutToken": {
-      "digest": "aac4fdfeeb0e0c7a920e06094d199e1f859334a5ffca58104937f512aa7e0ec9",
+      "digest": "f9ec3d109f3629b2cba39660ea3b0a7e1ca5c6478df289f89fa200f8ab7f6d94",
       "kind": "execution",
-      "reason": "分隔条身份绑定实际侧栏可见性，最大化时失效先前可见分隔条的拖动。"
+      "reason": "布局标识包含占位存在性和当前错误提示，重试错误变化仍可刷新显示。"
     },
     "internal/app/shell_host.go:*App.projectShellLayout": {
-      "digest": "2ca6a765b6d270be383e5bae93c06cfc63ff6846a0c004536b55a2a4cacfe2b4",
+      "digest": "596c43a67d033bc8b5b9a41ecb07afc31202b445d3d21f95a5eb06588dadb76c",
       "kind": "execution",
-      "reason": "只提供仓库不可用的排查提示，重试仍引用原仓库及会话。"
+      "reason": "布局投影使用不可用原因与原标签状态，重试仍通过既有命令入口。"
     },
     "internal/app/shell_host.go:*App.consumeShellLayout": {
       "digest": "76448a8060db635eff25c0b4849849fd4dd4210f98c7e1776897c8240a2dd5b3",
@@ -7447,9 +7422,9 @@
       "reason": "H23：以当前既有语义目标身份注册具体UI kind/scene/document/lifetime；无通用函数参数或隐藏Core对象。 The keyboard package finds the region of a key, which a loop here did before; the region and its identity are the same."
     },
     "internal/app/keyboard_host.go:*App.prepareNativeKeyboardComponents": {
-      "digest": "0d0ea6fdde79ceb78b4b01c1f020e348fa9fe7c38ef18dd4f967a8243b0daf6d",
+      "digest": "fa966830005986cbfa0bf798aa73e6734a51f92b74f0b52b154aace82dc453f5",
       "kind": "execution",
-      "reason": "键盘原生组件按实际面板可见性挂载，不因命令准备制造文本读取。"
+      "reason": "键盘准备按前台仓库和页面是否可用组装原生组件，未为失败占位申请阅读焦点。"
     },
     "internal/app/keyboard_host.go:*App.keyboardCurrent": {
       "digest": "0ffb78ed4b2a10aec90b0ed7e9dd3ef555b6823f5c364a4a7e092d7b30e2a743",
@@ -7462,9 +7437,9 @@
       "reason": "H23：只读UI原生overlay所属region，用于快捷键冲突规则；不把编辑器Find抢成历史搜索。"
     },
     "internal/app/keyboard_host.go:*App.updateKeyboardFocus": {
-      "digest": "8c8db8617d8c75fbe072182dc2f0a3adb144859d015fd393843457e816ccf446",
+      "digest": "dd29da12cd0c990aea5cc5cd67d466cdea64396332890ac0a8701c1e3afacd54",
       "kind": "execution",
-      "reason": "H23：Core只验证语义pending目标/实例/document与原serial，UI执行纯焦点安装/重试；仅匹配serial+identity结果结算，恢复不推进用户serial。 It first gives up a request whose region is gone, covered or shows something else, lets the window move the focus, and ends the request by its number and identity. A focus that is restored after a restart goes only to the window and never counts as a request."
+      "reason": "键盘按请求身份完成焦点交接，工作区仅在已恢复时清除待恢复键、在当前键非空时更新焦点。"
     },
     "internal/app/command_component_reading.go:*App.registerCommandNativeFocus": {
       "digest": "a01a0f6cb18916673146b02f09bb1e08182a993457367433cad77cec985ab9ff",
@@ -7907,9 +7882,9 @@
       "reason": "观察工作区面板是否占用交互。"
     },
     "internal/app/command_availability.go:availableOwner": {
-      "digest": "8ba03eb6722ba32d2e441b78d659f5c314b7c1065cd07e809f5369f7b92a42d7",
+      "digest": "1398fb7784bacfe19c64c2ce52cd26db398a7a681dbe7ab1304aa86f16074567",
       "kind": "execution",
-      "reason": "依次核对上下文内的仓库、暂不可用例外和页面存在性。"
+      "reason": "可用条件只读取占位是否存在，缺少仓库和不可用例外仍在窗口条件前判定。"
     },
     "internal/app/command_availability.go:availableWindow": {
       "digest": "e9d99376100b639a75badd3a5c63e96a43a0138283037e5d35d471d78057c99c",
@@ -7918,8 +7893,8 @@
     },
     "internal/app/command_availability.go:buildCommandAvailabilityProfiles": {
       "kind": "execution",
-      "digest": "8b382f17c50d02b5e95bb88e61ddd2c110e13642a663b4651482488ccb89508d",
-      "reason": "两个栈命令各由所属功能登记不要求窗口的可用规则，仍先检查应用关闭与仓库可用性，具体需要读取时在准备阶段核对窗口。"
+      "digest": "f5c8276b35726f6280fbc4f353e61b0cd261e2613481c69e8d47ecbf92f57c68",
+      "reason": "汇总登记的规则时保留刷新与关闭操作原先的不可用仓库例外，禁止重复登记；页面关闭范围交给工作区判断。"
     },
     "internal/app/command_contracts.go:UICommandContract.clone": {
       "digest": "5d978ca56d95461a53b0860c19ab7e680e68c4ab7c3885d11a40a9a6bc8f39f5",
@@ -7972,9 +7947,9 @@
       "reason": "G2b2b：纯预检实际kind能力；保存前可验证，不建根/发布/结算，内核交换处再核对。"
     },
     "internal/app/command_registry.go:init": {
-      "digest": "d3a33e949dab42a7a7e899b742639cd27d8d261e5826e19adf83a4c6276a4b19",
+      "digest": "600a43e8ae628a217387204ee40eb6171b9c450ff1c5e5ffb15b86dca6e9622e",
       "kind": "execution",
-      "reason": "启动时先建策略表再验证正式命令，路由、状态合同和逆向规则均来自同一批功能。"
+      "reason": "启动阶段只从一份功能清单建立逆向规则和工作区登记表，之后才公布命令路由。"
     },
     "internal/app/command_routes.go:applicationInvocation": {
       "digest": "1e3ecf8376585f0eacb1f2fca32d8fb0e39ec450650af8266f1e90de5327877a",
@@ -7987,14 +7962,9 @@
       "reason": "G2b2b：仅对已注册精确ID绑定原无ID参数typed resolver；共享最终正式绑定，不转旧分派或通用apply。"
     },
     "internal/app/command_routes.go:buildFormalCommandRoutes": {
-      "digest": "d03bcdec36299b69f56a7d9e713ccf697c30e735b1d54890067f21fa1ab1e356",
+      "digest": "252996bbcba1a4406a36fe2333fe10700f5953daa03b131ebe2bc799d6a82434",
       "kind": "execution",
-      "reason": "删除独立的撤销执行路由，两条命令使用功能声明的参数、目标和结果合同。"
-    },
-    "internal/app/command_routes.go:candidateCommandRoute": {
-      "digest": "c539adcc4867a208f3ebc26d09e84f483a9b3dba6517c2af84aab878d01d82f6",
-      "kind": "execution",
-      "reason": "G2b2b：声明式要求验证原navigator候选，保原route target语义；只静态元数据，无可切回旧执行的运行开关。"
+      "reason": "删除四个工作区命令的旧工厂，由统一功能登记补齐；其余内建查询及操作路径不变。"
     },
     "internal/app/command_routes.go:commandIDs": {
       "digest": "3a4d902b7643ccbe186a7eb5398d42425489c9a620c2870dbbb14b5899a7a1c4",
@@ -8042,9 +8012,9 @@
       "reason": "G2b2b：内置和用户表单只返回脱离UICommandSpec/参数与合同值，移除缺handler的伪commandDefinition；可执行route留内核。"
     },
     "internal/app/ui_command_panel.go:*App.commandFormDisabled": {
-      "digest": "79320737f4a52d57faec328d3ba92cffe261c40911453c2954fe763f9c717f35",
+      "digest": "ae8b08250799c4bf968d145072d7983fe690a833753409e6a80c08eb6a165d43",
       "kind": "execution",
-      "reason": "表单以原仓库、页面实例和已解析参数求可用原因。失效实例拒绝执行，不改变前台。 功能命令的表单按填写的页面或仓库询问规则，并带上已填参数；其他命令走原来的分支。只读，不改状态。 Asks the controller whether a restart is going on. The form asks the same lookup as the run does, with the need of the command it shows, so both accept the same arguments."
+      "reason": "依命令定义的页面表单规则区分具名页面与前台预览。单独填写仓库或范围仍按原时机检查，提交时另核对真实目标。"
     },
     "internal/app/ui_command_panel.go:commandValuesFor": {
       "digest": "1864f965c2062a0ebee1b2065b0cdaaaffb99098b5f35de938a97c30a4500665",
@@ -8052,9 +8022,9 @@
       "reason": "G2b2b：参数值规范化只持UICommandSpec；内置/用户共原字段逻辑，不把正式函数能力借给展示helper。 旧侧栏默认排序草稿在恢复时拆出文件夹优先，不执行命令或改动分组。 The conditions are read and written by searchterm, which has the same functions under new names."
     },
     "internal/app/command_sequence_context.go:*App.sequenceLeafOwner": {
-      "digest": "3050c3ec6e2a5f3ae7c47194eff4df4c11802dee71ade08ac4c895bc2625375e",
+      "digest": "0c67b97812a740b4f23ab16c32ae90f443f2a32b0e7d356f03cade377802eb19",
       "kind": "execution",
-      "reason": " F1b逐项复核：扩大整域覆盖：原来源epoch/页面实例与显式repository/page解析保持，未指定目标不借后来前景，写入仅本次脱离参数。 F1 2026-11-14: Resolve conditional page commands through common classifier and frozen sequence source/page instances; fill only declared context fields. 枚举并核对原来源的页面，组合命令保留准入时的身份。"
+      "reason": "组合步骤解析原来源时仍检查代次、页面存续和仓库的占位状态，目标变化后拒绝继续。"
     },
     "internal/app/command_sequence_context.go:markSequenceStepEffect": {
       "digest": "563a629003d8bd2199a24bbc0164b4f78133370bd4064bd49a87483b25e45ed3",
@@ -8067,9 +8037,9 @@
       "reason": " F1b逐项复核：扩大覆盖：只展平已给结果的实际receipt.effects供观察，不读日志或执行。"
     },
     "internal/app/command_sequence_context.go:sequenceOutputs": {
-      "digest": "97ec688d219a8bf4b01d60e8ba98d7d9a1f39ebdeb54bdf34680eb1f386f5c05",
+      "digest": "cb11e53b520919acbb58ecab6c3ed8e8f1144d9b0caa40e01feae04f976d7938",
       "kind": "execution",
-      "reason": " F1b逐项复核：扩大覆盖：结果输出仅实际收据目标与原request身份，query无业务事实不补输出；不推导逆向。 2026-12-24：读取过程、工作区事实改为按登记的种类读写，内容、条件和先后不变。"
+      "reason": "仅读取效果中的新工作区事实来填入仓库与页面输出，保留提交和文件字段的原有来源。"
     },
     "internal/app/paired_preferences.go:*App.preparePairedPreferenceSnapshot": {
       "digest": "03e6fd1985ea2f000d0457fb48b604dae662b35e4d0e2b5553f6ffd5db482f85",
@@ -8077,9 +8047,9 @@
       "reason": "收藏变更和撤销先处理旧配对、备份旧格式并持久化原工作区。直接从完整输入解码独立候选，再取实际设置和待写字节。缺少存储时仍失败，不保存动作或回调。"
     },
     "internal/app/paired_preferences.go:*App.writePairedPreferenceSnapshot": {
-      "digest": "300c2488700c2f88171c4a36fae53f12cbe1bdc5cfd89269bbb33b888ed7e298",
+      "digest": "4fe7aa4e5746f4c20d98d715223a14bcd98c58b44cc226d87c542534b508550e",
       "kind": "execution",
-      "reason": "按原工作区长度编码独立候选，先写耐久恢复记录再保存设置。替换前失败清理准备，替换后同步失败保留原记录并阻止覆盖，交给启动恢复。"
+      "reason": "配对设置写入失败后由工作区标记后续保存受阻，保留恢复快照、回滚和原错误前缀。"
     },
     "internal/app/paired_preferences.go:markPairedSequenceEffect": {
       "digest": "292f422a09a0f3f2f153f0c8966ef8c2ad38e0d46dddf9a29d79d9117fbf8089",
@@ -8092,9 +8062,9 @@
       "reason": " F1b逐项复核：已知值JSON的确定性摘要仅比较/载荷身份；不从文字生成业务成功/逆向。 流式计算原有 V1 JSON 字节的 SHA-256 十六进制摘要，错误仍取空输入摘要。无状态缓存，保留原校验与失效规则。"
     },
     "internal/app/workspace_commands.go:prepareClosedPageUndo": {
-      "digest": "cc77b82468a13a7e42cc5c8a5363fee83d8875e1578e3bf946a41564a1fe85cb",
+      "digest": "7a5ce01911f5bdf302d25651a1b5f0a7e05946be213f4ca71004e4ff9ad681aa",
       "kind": "execution",
-      "reason": " F1c逐项最终复审：原页实例及位置的脱离值候选，只保有界描述，不写栈、保存、启动读或关闭页面；实际收据到达才接受。用原页在可见列表中的下标捕获撤销快照。"
+      "reason": "只为非主页准备可独立保留的原格式关闭记录，超过容量或无法复制时不添加撤销项。"
     },
     "internal/app/filetree_projection.go:*App.fileTreeRowMenu": {
       "kind": "execution",
@@ -8186,30 +8156,10 @@
       "digest": "56be293820f8e04e94c1c8af7909c6c4fb45f6650f3c2c172281ee548fb3cf1b",
       "reason": "查询和选择沿原内容生成校验摘要，选择按共用只读副本计算。只在需要时编码，不提交命令或向外返回缓存。"
     },
-    "internal/app/workspace_state.go:*App.discardReplacedPickerRestore": {
-      "kind": "execution",
-      "digest": "adde99de5070d02d5134ee349b0893c0dca82da73befbfae29d9b7bdc02901ed",
-      "reason": "2026-11-12：仅清理过期picker未消费的两输入姿态/焦点；已接受的新姿态不删。 Compares the epoch of the versions state; a pending restore is dropped once the user has changed the window."
-    },
-    "internal/app/workspace_state.go:*App.queueWorkspaceStartup": {
-      "kind": "execution",
-      "digest": "a88df6d7da21e541063084f84434df980a2d7868383cf6ca3bbefa5d11a6e15c",
-      "reason": "2026-11-12：原启动队列与pendingRestores建立逻辑前移，不执行命令。 新启动队列清除运行期的导航覆盖标记，以 v2 保存的位置与活动仓库作为初始意图。"
-    },
     "internal/app/workspace_state.go:*App.reportWorkspaceSaveResult": {
       "kind": "execution",
       "digest": "812818ad3ee60f6025fe7cf1be17676b633823bed7be7dd7d59e3fc96317bdd8",
       "reason": "2026-11-12：扩门禁覆盖既有checkpoint错误通知，成功只清除保存错误标记。"
-    },
-    "internal/app/workspace_state.go:*App.restoreNavigatorContext": {
-      "kind": "execution",
-      "digest": "67f177f6994b19530043cfb2fe78f78feb8edaceaf4bffc07f182464a41cadb0",
-      "reason": "仓库恢复队列清空后只为原输入会话重新绑定来源，保留用户已经键入的内容。"
-    },
-    "internal/app/workspace_state.go:*App.restorePendingVersionFiles": {
-      "kind": "execution",
-      "digest": "30d50439d80369f4ab099c47bf526a51226a2509d60221ca193f09d4ee410c8e",
-      "reason": "2026-11-12：原epoch未被交互替换且仓库恢复结束才安装旧picker，无命令重放。 Installs the pending window through restoreVersions, once and without a command."
     },
     "internal/app/workspace_state.go:*App.scheduleWorkspaceCheckpoint": {
       "kind": "execution",
@@ -8223,23 +8173,13 @@
     },
     "internal/app/workspace_state.go:captureInputs": {
       "kind": "execution",
-      "digest": "36415d87eb760260bcb6fc8413cdeaa5ef19891e7f41360aa1e74ef74e9997c7",
-      "reason": "捕获输入从历史独立快照取得，保留旧存档的字段含义和省略规则。"
+      "digest": "2563d0345bfc34e9f2c896bac4a4a1bbe829dcc8974c37f60f27f553a82b9515",
+      "reason": "从活动页依次采集历史、文件、比较和搜索输入，保留兼容草稿字段。"
     },
     "internal/app/workspace_state.go:workspacePath": {
       "kind": "execution",
       "digest": "37157db987dab06b06418956de47ad98f0c5a119009857cd9bcbbc25618102f9",
       "reason": "2026-11-12：扩门禁覆盖既有状态路径解析，不执行业务。"
-    },
-    "internal/app/workspace_state.go:workspaceWindowStore.LoadWindowStates": {
-      "kind": "execution",
-      "digest": "fe0ff43ea89aa6bab1b53124db520a186d7cbf9ffeb1419938fd07c3203bb316",
-      "reason": "2026-11-12：扩门禁覆盖既有窗口几何加载适配，不重放用户动作。"
-    },
-    "internal/app/workspace_state.go:workspaceWindowStore.SaveWindowStates": {
-      "kind": "execution",
-      "digest": "ab0f45c6f56a68fc07b655480399fe931fbff15c4bae817912ec63dca5c9cdcc",
-      "reason": "2026-11-12：扩门禁覆盖既有窗口几何写入适配，不调用命令。"
     },
     "internal/viewui/middle_text.go:MiddleText": {
       "digest": "eeeb2587ee9ed94e1db99d676c99948cd761ff9797250207d146e40363c708de",
@@ -8862,9 +8802,9 @@
       "reason": "Todo 在身份就绪后直接读取本地协作数据，可作为仓库原活动页完成导航。 2026-12-23：Blame 以槽位的已显示标志判断能否导航，读取停下但已有内容时仍可用。 2026-12-23：等待恢复的判断合并为一个查询，条件不变。 2026-12-23：Blame 是否读到改问 State.Shown，条件不变。 各类型的判断移到类型表，未列出的类型仍按详情或正文是否就绪判断。"
     },
     "internal/app/session.go:*App.restoreSession": {
-      "digest": "1712108e0273b9d8cfdbb24713f439c5f0f5a5f2daee1538ae87570d27fa7283",
+      "digest": "5d962c527ca24165d36af2d78b37c9ff38a9e990cd43c1848b1cc14abfb5e992",
       "kind": "execution",
-      "reason": "仓库恢复一次装入两侧栈并跨栈校验组合完整性，不重放操作，不恢复上次运行的取消能力。"
+      "reason": "按仓库位置与来源核对首个匹配会话，登记表安装完成后仍统一初始化页面阅读选项。"
     },
     "internal/app/source_navigation.go:*App.installRepositoryOrder": {
       "digest": "8d9b9264a70471239460389a590dec82b3ca6314d01c35fdfd57d4246a3e9d68",
@@ -8872,9 +8812,9 @@
       "reason": "一次安装有序来源会话与经解析的活动实例；相同选中实例保留前台代次。 重新安装仓库顺序后，只有旧监测对象已不在列表时才清空其引用、显示代次和路径。保留相同实例的监测状态和退避时间。"
     },
     "internal/app/source_navigation.go:*App.installSessionState": {
-      "digest": "ec0307a044cef1c1df4e0b6c2d11cd1459da621127d2c6be5eb117db4c28ebd9",
+      "digest": "b2abbef393f1bc7ba4c13464052fbc61dce1f56ff0aa3b40f659022854ae9c10",
       "kind": "execution",
-      "reason": "按来源位置替换占位、按实际仓库身份合并工作树主页缓存和普通页，保留应继续显示的仓库实例。"
+      "reason": "安装会话时由工作区同时完成请求路径和真实位置的启动标记，保留原工作树合并与选择顺序。"
     },
     "internal/app/source_navigation.go:*App.selectRepository": {
       "digest": "d8c5a496557e0bdb20420f27af372b3d6217a6aa1b943372b385defd6e2845fa",
@@ -9083,8 +9023,8 @@
     },
     "internal/app/cli_ui_find.go:*App.cliUIFindAvailability": {
       "kind": "execution",
-      "digest": "11ddcaa7385d287577dca290b5a849a2798efdf32b75d015182906aa1882dba3",
-      "reason": "可用性检查列表是否存在及分支索引键是否就绪，不直接重建或修改列表条件。"
+      "digest": "71f7ccfa023aa1cd123fec55f39df3bd06573a767d29c10a2648b1f90216a8ad",
+      "reason": "CLI 查找只读不可用标记，历史过滤编辑能力和当前工作区遮挡仍按原顺序检查。"
     },
     "internal/app/cli_ui_find.go:*App.cliUIFindView": {
       "kind": "execution",
@@ -9092,9 +9032,9 @@
       "reason": "CLI 只取命中总数和当前行，按原仓库构造公开引用，不持有命中切片。"
     },
     "internal/app/cli_ui_state.go:*App.cliUIState": {
-      "digest": "82963ede1a7793ef8d6d5abf316b2928db230957e5915a3439a825f7e84838b7",
+      "digest": "99caa1081aa4e753eee72848378c72e2986cb94916218cd7a583b67d5c16a6e3",
       "kind": "execution",
-      "reason": "状态应答使用页面只读讨论开关，其他面板和授权检查保留。"
+      "reason": "命令行界面状态继续呈现不可用原因及原标记、聚焦和查找能力，不触发重试。"
     },
     "internal/app/list_find.go:*page.historyFindPlan": {
       "kind": "execution",
@@ -9688,8 +9628,8 @@
     },
     "internal/app/cli_marks.go:*App.cliMarkSetAvailability": {
       "kind": "execution",
-      "digest": "a17a5bf545089b456675d98e703e0d7f855f821bcfb66afbc4b14867c9fa4015",
-      "reason": "检查作者、原仓库可用性、正文就绪及模态占用，供投影和提交共同读取。"
+      "digest": "35f69576566582616ff0e2a1b068472dd395593eb78744691d9d07cd04009379",
+      "reason": "CLI 标记命令继续拒绝被遮挡、未就绪或不可用的仓库，未改变错误码与优先级。"
     },
     "internal/app/cli_marks.go:*App.cliMark": {
       "kind": "execution",
@@ -10163,8 +10103,8 @@
     },
     "internal/app/ui_state.go:*App.observeState": {
       "kind": "execution",
-      "digest": "d2a39f5144dfd26aafdb25c5ac6c4612bfbbc70e9af13b6078a46954e721039f",
-      "reason": "应用快照按状态值读取跳转面板和草稿，不转移候选集合的修改权限。"
+      "digest": "71b2e7f1e1bc5c01bce787f9a888fe3e2e47499b9f8fbd0dca3a9b036f3096c3",
+      "reason": "状态查询从占位读取错误原因和可用性，未取出可改写的会话、发起打开或消费待恢复信息。"
     },
     "internal/app/history_selection.go:historyProjection": {
       "kind": "execution",
@@ -10553,8 +10493,8 @@
     },
     "internal/app/history_scan.go:*App.reconcileHistoryScan": {
       "kind": "lifecycle",
-      "digest": "fde4c18c8b0a9ffefd2336c137edf56ca080e79bba3b81c4155db41e283d6c0f",
-      "reason": "仅为当前可读页面协调定位。原命令未退出、历史加载或恢复未结束时不启动 Git 读取。撤销失效唤醒，只有绘制入口消费返回值继续补全。切换页面时撤销旧唤醒，同页变更由调度前的代次核对处理。 2026-12-23：等待恢复的任一阶段都不启动定位补全，合并为一个查询。"
+      "digest": "56609071b900f05024a824eff153335e2a7719ba9bb13fc430ae457f157951bd",
+      "reason": "历史扫描调度按当前页可用性判断是否推进或撤销唤醒，不向不可用仓库提交新读取。"
     },
     "internal/app/history_scan.go:*App.scheduleHistoryWake": {
       "kind": "lifecycle",
@@ -11573,8 +11513,8 @@
     },
     "internal/app/command_domain_route.go:bindFeature": {
       "kind": "execution",
-      "digest": "ff095496ea12834789106b970ba8ac95646db0893a909f6a57d22eda0cb6eaa9",
-      "reason": "绑定功能时一并收集其逆向描述和策略，不从命令标识推测种类。准备、执行与查询入口仍分离。"
+      "digest": "41b6fd6d9f8cd498b0a6b73d0e640b3047f148f7f8360df055a7445f4cd2c723",
+      "reason": "将登记命令连接其宿主、解码和执行，携带工作区关闭规则的可用性例外，保持前台及指定页面准入区别。"
     },
     "internal/app/command_domain_route.go:featureHandler": {
       "kind": "execution",
@@ -11878,8 +11818,8 @@
     },
     "internal/app/command_domain_route.go:featureCommand.command": {
       "kind": "execution",
-      "digest": "a28be4d05d48dc12ca3b07004bd0eeab38911e405e23dd87c0e0ac9febb2fd41",
-      "reason": "功能定义传递原有参数大小上限、命令范围及状态合同，其他命令保留默认长度。"
+      "digest": "355e088646e4ed3f0d9081cf23d89343a4c5772fac78e3001a2be1f9353accc8",
+      "reason": "从功能定义保留准入、结果、参数和撤销描述，并透传只对指定页面预览的表单规则。"
     },
     "internal/app/ui_commands.go:*App.commandDisabledWith": {
       "kind": "execution",
@@ -12083,8 +12023,8 @@
     },
     "internal/app/command_domain_route.go:featureAlone": {
       "kind": "execution",
-      "digest": "6861e3a54a8fb6fcbf0538eaa9f9d9ea24abdaf939b0eed6f3084729dd16d8f0",
-      "reason": "独立功能的判定排除带读取或历史选择意图的命令，防止漏掉页面协调。"
+      "digest": "b5739b67707b4214237aa44623d59fa9067deee791e9d7270ff6dee739663dfd",
+      "reason": "无仓库要求的激活仍会改变当前页，不能视为与页面无关而漏掉其他仓库的撤销取消。"
     },
     "internal/app/command_domain_route.go:prepareFeatureIntent": {
       "kind": "execution",
@@ -12178,13 +12118,13 @@
     },
     "internal/app/tag_pages.go:tagHost.Source": {
       "kind": "execution",
-      "digest": "1af2413f2bb4f7e2267d6f141d0a8f6bd93c1c653161e46ea734256025ddd9ed",
-      "reason": "Refuses a missing page and an unavailable repository, then describes the page with its live guard. It only reads. It asks for the live guard with the two values it already holds, instead of wrapping them in a history intent only for the call; the feature gets the same guard value."
+      "digest": "b66e804dfab2d367e337ee9d309d7b7dfd8c61320bb801726df048c4bb820c6e",
+      "reason": "标签来源仍要求实际可用仓库和原历史守卫，错误占位不能产生读取任务。"
     },
     "internal/app/tag_pages.go:tagPage.Guard": {
       "kind": "execution",
-      "digest": "80614acbd5afca4fc25879e06b694ee2afeec948f9d6e794846cf7342b37716f",
-      "reason": "Empty when the repository is unavailable or either page has changed location, otherwise the live guard of the page. The target is compared by the tag package. Together these are the conditions of tagReadGuard. It asks for the live guard with the two values it already holds, instead of wrapping them in a history intent only for the call; a closed page still has an empty guard."
+      "digest": "42ada39c96e8c373b24ad4e6a9b8652262fbe0ffd234b1770775d92e13fd17af",
+      "reason": "标签读回时按当前仓库可用性、位置及原历史条件验证守卫。"
     },
     "internal/app/tag_pages.go:tagPage.Target": {
       "kind": "execution",
@@ -12388,8 +12328,8 @@
     },
     "internal/app/external_pages.go:*App.maintainExternalReads": {
       "kind": "execution",
-      "digest": "3e585ac21db1eabb7f1d86783087005c12cfe7f3cf0030dacd22ef0f5d15a4f7",
-      "reason": "外部刷新先检查挂载输入对应的未保存草稿，禁止覆盖尚未保存的输入。"
+      "digest": "29e832589b8a7b9f8233afb138e9f04d13b9562eaa4942a4465cd2ea063a81b5",
+      "reason": "外部读取维护遇到不可用仓库仍直接退回，保留输入捕获、前台和在途操作判断。"
     },
     "internal/app/external_pages.go:*App.readExternalPage": {
       "kind": "execution",
@@ -12398,8 +12338,8 @@
     },
     "internal/app/external_pages.go:*App.repositoryFreshness": {
       "kind": "execution",
-      "digest": "eab9014a0b3d5dab851e962342d6117896dc14fd578536725155b9cfdf7b1680",
-      "reason": "Reads the window, the slot and the dirty marks and lets the external package fill the public value. It starts nothing."
+      "digest": "ee509983f000468fea4c850c7fa29b70225fe71531041e5819e7900480ab0e64",
+      "reason": "仓库新鲜度按现有阅读及是否不可用派生，不触发刷新或更改状态。"
     },
     "internal/feature/about/view.go:State.Summary": {
       "kind": "execution",
@@ -12758,8 +12698,8 @@
     },
     "internal/feature/updates/feature.go:Feature": {
       "kind": "execution",
-      "digest": "11eed0b6865371fc3ab2f5fa7b2021f20723dc83c89a0cbc4be18df4d2cf2da9",
-      "reason": "Declares the four commands, their rule and the state contract, unchanged from the tables they came from."
+      "digest": "cf6aec1b81369a06c22831785aefe5dcd15e54353521cf163abcc5fa76f44aa1",
+      "reason": "更新功能随原有命令登记面板开关的保存与恢复，排除下载和安装能力。"
     },
     "internal/app/restart_pages.go:*restartTask.endTrace": {
       "kind": "execution",
@@ -13453,8 +13393,8 @@
     },
     "internal/app/restart_pages.go:restartHost.Checkpoint": {
       "kind": "execution",
-      "digest": "7613d613a2c4bc08a6c7317807e4f62fc852fe55f10efabbb25bcb86e25fae92",
-      "reason": "Saves the workspace for the process that brings the token, and puts the previous token back if the save fails."
+      "digest": "39bdd1396c3a5934adbe96a483c63741a554d6ac0b97da9eb8d896bd5c2f0a64",
+      "reason": "重启前同步保存时临时切换恢复标记，失败仍回退此前标记。"
     },
     "internal/feature/updates/engine.go:*Engine.AvailableVersion": {
       "kind": "execution",
@@ -16133,8 +16073,8 @@
     },
     "internal/feature/theme/feature.go:Feature": {
       "kind": "execution",
-      "digest": "c885c294cdb8e5f94316151e88d803f685fba755211701f446802799d860fe9a",
-      "reason": "Declares the 17 commands with literal IDs, their three conditions and the state contract. Every command goes through the common execution. Importing and exporting are offered without a window, as they were before the move; the command says when it needs one."
+      "digest": "2613b19965bd79d18892210f78b55851bbcbea9a3ca151390e88b0831c046f89",
+      "reason": "主题功能在原命令清单中声明面板草稿与窗口位置，未开放新的执行入口。"
     },
     "internal/feature/theme/feature.go:unavailable": {
       "kind": "execution",
@@ -16348,13 +16288,13 @@
     },
     "internal/app/keyboard_pages.go:*App.cancelKeyboardTransfer": {
       "kind": "execution",
-      "digest": "0fd16ce4a325e1d791adbdaafb5cd5fd1ec28c6d2c0f2d51c4a5dc638cacec92",
-      "reason": "It gives up the waiting request and the focus to be restored together, for the callers that leave the page. The count of requests and the last failure stay. Nothing runs."
+      "digest": "10d5cdc3aaeeaa4cfbe58aa40875d311fe120c84460e3f11e53b1756269510a2",
+      "reason": "取消键盘移交先终止等待，再由工作区清除待恢复焦点，保留当前已接受焦点。"
     },
     "internal/app/keyboard_pages.go:*App.keyboardPlace": {
       "kind": "execution",
-      "digest": "1772fc5b170d567c7a82e66731f93aa3ae73ee1b9b06c7dcc4025c98f217894e",
-      "reason": "按已装正文、文件任务和列表给键盘功能描述当前场景，不直接执行快捷键。"
+      "digest": "a0dc8639fafa3d1d7f8fa3945c16ce0708e26e609303e8029917ecda75abe4af",
+      "reason": "键盘位置只读占位状态、活动页与组件能力，继续按原优先级确定目标。"
     },
     "internal/app/keyboard_pages.go:*App.keyboardSnapshot": {
       "kind": "execution",
@@ -16398,8 +16338,8 @@
     },
     "internal/app/keyboard_pages.go:keyboardHost.Page": {
       "kind": "execution",
-      "digest": "54dddb79f7351bcce828a725a27119bd7d0eb7ddb52cad3d3c24ebe0084f0259",
-      "reason": "It reads whether the named page is still in front and reachable, where its repository is and who owns it, or where it will be when it waits for another working tree."
+      "digest": "a29567a44f3380fe40bd3a51ebc54321551c2bee67c90b3bafcbeb2a267a38d8",
+      "reason": "键盘命令的页面描述核对前台和待恢复位置，未借占位快照执行跳转。"
     },
     "internal/app/keyboard_pages.go:keyboardHost.Place": {
       "kind": "execution",
@@ -17203,8 +17143,8 @@
     },
     "internal/app/activity_pages.go:activityHost.Tasks": {
       "kind": "execution",
-      "digest": "68362caea0419474de23206eafb003aa0a1176c17781dfe8f9a7e4c9107af2ef",
-      "reason": "任务面板从当前补全值取得代次和失败信息，仅为仍匹配本页索引的任务提供控制。"
+      "digest": "6025e3b2a33cfedffea8f6053f8c4b2af81ad5d260dc47df636e1c06a4b98d4e",
+      "reason": "活动任务清单读取不可用占位标记并跳过无效仓库，保留各任务原有取消请求和代次。"
     },
     "internal/app/activity_pages.go:activityHost.Updating": {
       "kind": "execution",
@@ -17223,8 +17163,8 @@
     },
     "internal/app/activity_recents.go:*App.activityRecents": {
       "kind": "execution",
-      "digest": "11800995cea2143b883e3b101f72de39a418bb2da5f4ca49c2f862f85df12026",
-      "reason": "活动面板按当前来源拼装最近项，先复制记录再加入当前展示项，激活命令随目标身份交回面板。"
+      "digest": "bb771c70430f033c65399b42661916fa644dd41198cd3b8d117222ee79c048e0",
+      "reason": "最近页面在不可用仓库返回空，原可用原因和阅读摘要只由现有记录投影。"
     },
     "internal/app/activity_recents.go:activityRecentIcon": {
       "kind": "execution",
@@ -17423,8 +17363,8 @@
     },
     "internal/app/versions_pages.go:versionsRepository.Available": {
       "kind": "execution",
-      "digest": "5567f27dfabfe9628f0c53b17dc6d0e071a05590f8b20bf829797874ccb5bd72",
-      "reason": "Reports whether the repository could be opened."
+      "digest": "cbb710d5ea5f97ffb9e306c27e6bc96976e4552eebbb20f75958a61a063b6218",
+      "reason": "版本仓库以只读占位存在性判断可用，原位置和来源核验不变。"
     },
     "internal/app/versions_pages.go:versionsRepository.Configuration": {
       "kind": "execution",
@@ -18572,9 +18512,9 @@
       "reason": "当前客户端不可见时只在未撤销的记录中选择固定顺序的第一项。"
     },
     "internal/app/management_collaboration.go:*App.settleManagementDraftRestore": {
-      "digest": "eb2a751e0686ebd4f58d8078372afca53cce912411038cf95f98ce897498f4f7",
+      "digest": "4e577f0b86e9a44548937768867678d1d7f9a6b3df62bc7a4f914a6ed5b20753",
       "kind": "mixed",
-      "reason": "目录打开完成后核对请求、目标空间和最新草稿，切页或内容变化时拒绝覆盖。"
+      "reason": "草稿恢复结算继续核对原请求结果、讨论空间与活动仓库，仓库不可用时不覆盖当前输入。"
     },
     "internal/app/management_collaboration.go:*App.managementRepoFilter": {
       "digest": "ba40aab45835c85bb8692b3a6b358f680924c6cc9f652b291960eabf5ac1c70e",
@@ -18582,9 +18522,9 @@
       "reason": "显式选择全部仓库与尚未选择保持区别，后者才回落到当前仓库。"
     },
     "internal/app/management_collaboration.go:*App.beginManagementDraftRestore": {
-      "digest": "9a363ea1d0ae226fe48020dcf383f13fcbd8b3085af4259613cca47f8923a25a",
+      "digest": "6e7de4de6871b01c1c810497a2b7e5a1e4cf17119d89e02137f3ee817e8be9d8",
       "kind": "mixed",
-      "reason": "无可用仓库时经目录激活命令开始恢复，暂存请求与原草稿快照，拒绝并发重复恢复。"
+      "reason": "管理页恢复讨论草稿时先核验当前仓库可用性，跨仓库仍经既有命令及等待路径。"
     },
     "internal/app/management_collaboration.go:*App.restoreManagementDraft": {
       "digest": "adcb1563f34d1c90c65cb4f191f1084eca421f913586c790cda81e9fd811d887",
@@ -18653,8 +18593,8 @@
     },
     "internal/app/repository_host.go:repositoryHost.Ready": {
       "kind": "execution",
-      "digest": "d7b7a10eaead064dbf2fc50a8b9b4bdfc8205b95f61793cfb07623ae5e9e0cf6",
-      "reason": "The two refusals that the preference commands had: a repository or page that is gone, and a repository that is not available."
+      "digest": "249513e95ba51192df7160e7b87b43b2a6db5256520880e9c650df074c179e17",
+      "reason": "仓库宿主的就绪判断只把真实可用会话视为可执行对象。"
     },
     "internal/app/search_records_host.go:availabilityContext.searchRecordsHost": {
       "kind": "execution",
@@ -18868,8 +18808,8 @@
     },
     "internal/feature/sidebar/configure.go:Feature": {
       "kind": "execution",
-      "digest": "771334539d45811a62a4a4a124d1c7acf79121ae4cdff11d46505fe074719a8a",
-      "reason": "侧栏配置、移动和共享目录命令由一个入口登记，模态条件沿用原禁用原因。"
+      "digest": "b2078d7ebbddb17378917abfd8470045f9f7236904fc57c9786fc23c19be6dab",
+      "reason": "侧栏功能登记完整页面保存值，使控制项和滚动位置都纳入同一所有权检查。"
     },
     "internal/feature/sidebar/configure.go:orderOf": {
       "kind": "execution",
@@ -20308,8 +20248,8 @@
     },
     "internal/app/catalog_persistence.go:*App.catalogRefForSession": {
       "kind": "execution",
-      "digest": "06ff09c28e8cd964134b58ad14bbf3633dfeff065fadd3a579cf05e0b2b8795c",
-      "reason": "Finds the source of an open or unavailable session; changes nothing."
+      "digest": "423958b360cc63c02215fa91b9fc151f56d4564a5e0d00b4144736b2b3369906",
+      "reason": "查找来源只从不可用占位读取稳定来源标识，保留 Git 身份及位置的查找顺序。"
     },
     "internal/app/catalog_persistence.go:*App.savedCatalogSources": {
       "kind": "execution",
@@ -20336,15 +20276,10 @@
       "digest": "122f0ca37f5c56bcbc03e739e604b4ad4460e90a8b6b1f88ce07fcb9ac1cd449",
       "reason": "Records the program of a repository that was opened on a server; a name that the user gave stays."
     },
-    "internal/app/catalog_restore.go:*App.upsertCatalogRestore": {
-      "kind": "execution",
-      "digest": "70ce0e2b102b5edeb37e446037e133c103a6dae63f867fdaa116947632ee2544",
-      "reason": "Replaces or adds one session among those that still have to be restored."
-    },
     "internal/app/catalog_write_commands.go:*App.catalogReloads": {
       "kind": "execution",
-      "digest": "d42f2a5fceb7ac765741a327bb135c916cae9f60587a9c613f38abcb9bde4275",
-      "reason": "目录写入列出需重读的仓库时保留逆向执行阻塞条件，不通过重载绕过历史的守卫。"
+      "digest": "5e84b62a4861756f1fb9e87fab39c4098a275225585e3ee2e5259f774b803b9d",
+      "reason": "重载清单忽略不可用仓库，保留当前来源、查询和选中项构成的原目标核验。"
     },
     "internal/app/catalog_write_commands.go:catalogFields": {
       "kind": "execution",
@@ -20363,8 +20298,8 @@
     },
     "internal/app/repository_catalog.go:*App.catalogLegacySnapshot": {
       "kind": "execution",
-      "digest": "0044586e334a9ad54e0bd76bc514c81478ac576e34a3debb176715d94eebc750",
-      "reason": "从不可变最近记录中读取旧仓库元数据用于目录迁移，不打开目标。"
+      "digest": "c8b6f5b4c76398edcd450d7c0b348b78a6260799812e765c983bfd57e28a9738",
+      "reason": "旧目录迁移从不可用标签读取原来源标识，保留稳定身份合并与路径检查。"
     },
     "internal/app/repository_catalog.go:*App.loadCatalog": {
       "kind": "execution",
@@ -21203,8 +21138,8 @@
     },
     "internal/app/blame_pages.go:blameHost.Page": {
       "kind": "execution",
-      "digest": "1d28254914d69ffee18c73e9f636f57bfeb40f1f508cfc7589b9ed0cb4a2c9e2",
-      "reason": "It describes the page as it is now: what blocks it, its versions, and its state with the latest position of the list. The versions are counted while they are asked for, as before; nothing that a user sees changes. Embeds the page host that Blame and search share; the page and the owner are those of the command."
+      "digest": "fb7e0859d8d2a4086842d8a80aaddd88fbf4e7fdb988839fedf99f8280c7a9ff",
+      "reason": "提供 Blame 命令的页面描述时只读占位是否存在，页面等待、视口和模态条件仍由原入口判断。"
     },
     "internal/app/blame_pages.go:blameHost.SetState": {
       "kind": "execution",
@@ -21808,8 +21743,8 @@
     },
     "internal/app/search_pages.go:searchHost.Page": {
       "kind": "execution",
-      "digest": "faec2a55184bf0fdb11f6dd31d238e2ee0f653c4dc0db2e3a7647b075cf2a74f",
-      "reason": "Tells the feature about the page a command names. It changes nothing."
+      "digest": "ef900cb271b7116ce26d454380e2798b8ff2bb007149a7bfc386fa0e7c764d57",
+      "reason": "搜索宿主保留未完成恢复、窗口遮挡和仓库不可用判断，不放开未就绪页面操作。"
     },
     "internal/app/search_pages.go:searchHost.ReadNearby": {
       "kind": "execution",
@@ -22408,8 +22343,8 @@
     },
     "internal/app/comparison_pages.go:comparisonHost.Front": {
       "kind": "execution",
-      "digest": "22fe392a69b353908668d924899cb5073e8e03d776cfa981752b607dfd8638f6",
-      "reason": "Refuses a page that is not the one in front, is gone or belongs to an unavailable repository, with the reasons as they were."
+      "digest": "16cbf785edfdf178517fd8f8f5b3d6498112aeaf26a2405ae8f3209387fc77ae",
+      "reason": "比较前台核对原所有者和页签时读不可用标记，仍拒绝失效或后台目标。"
     },
     "internal/app/comparison_pages.go:comparisonHost.Lifecycle": {
       "kind": "execution",
@@ -22423,8 +22358,8 @@
     },
     "internal/app/comparison_pages.go:comparisonHost.Page": {
       "kind": "execution",
-      "digest": "6bd20c65b5d52bac3825a5b7f2a807ca1f0010fd20cfdd6a78fcadd8a579b652",
-      "reason": "Fills in what the page compares. It copies values and changes nothing."
+      "digest": "4fa0717a10e0af888de5771fad6b9f9abe28705f2f7c7f1a558742b30dfc19be",
+      "reason": "比较页面描述按占位、模态窗口和已加载阅读值推导能力，不尝试恢复仓库。"
     },
     "internal/app/comparison_pages.go:comparisonHost.Publish": {
       "kind": "execution",
@@ -22823,8 +22758,8 @@
     },
     "internal/app/files_host.go:filesHost.Page": {
       "kind": "execution",
-      "digest": "b121276f3e3ad42f1bacd1778e3f61eb6a0c79318080b2f4126d6391802eec1d",
-      "reason": "汇入经核对的文件视口，将仓库不可用与普通读取忙碌分别报告，列布局只受前者和恢复阶段约束。"
+      "digest": "47c97cae089f36360c87fc3d86e9db61b03c5ab1bf411c7e0d692e78451b97e7",
+      "reason": "文件宿主提供当前已列文件及只读占位信息，原拒绝原因不变。"
     },
     "internal/app/files_host.go:filesHost.Place": {
       "kind": "execution",
@@ -22858,8 +22793,8 @@
     },
     "internal/app/files_host.go:filesHost.refused": {
       "kind": "execution",
-      "digest": "6ad95661632c5be06d9f56326f1520fb043ee0938454d7c9b1f33cc2c66c34f1",
-      "reason": "区分显式目标和前台页的拒绝原因，等待恢复、切换详情和仓库不可用时拒绝。"
+      "digest": "9fd3a36897fb1d52a417943b2fd8cd969daff9d8eaf80d358c33ef50d1987a79",
+      "reason": "文件操作仍在仓库不可用或页面恢复未结束时拒绝，防止提前发布选项。"
     },
     "internal/app/filetree_reading.go:*App.filesColumnsState": {
       "kind": "execution",
@@ -22968,8 +22903,8 @@
     },
     "internal/feature/files/commands.go:Feature": {
       "kind": "execution",
-      "digest": "d2de12ff1f824f52146ac071f279663aa37a796b9dd23d6090afc73cc05f055e",
-      "reason": "六条命令及工作区部分集中登记。列布局沿用原面板遮挡检查，在校验具体列参数之前拒绝被覆盖页面。"
+      "digest": "0e77200bcbfa0534409722c6c41e9f7f2ea5a6ece764287eb97bc30edbf4cc16",
+      "reason": "文件功能清单加入输入存档的保存声明，命令、参数与原文件页规则未变。"
     },
     "internal/feature/files/commands.go:arrangeColumns": {
       "kind": "execution",
@@ -23838,13 +23773,13 @@
     },
     "internal/app/body_pages.go:bodyHost.BodyPage": {
       "kind": "execution",
-      "digest": "3a9807f565262386ca7777b39aed6c6503baa6dbf13d0d0fb11a852de413a671",
-      "reason": "从已绑定的页面读取展示条件，适配缩放仅采信通过身份核对的原生报告。"
+      "digest": "24a4ef0912223cb0bdfd1786c022956cd962ab4840f74208942cba25ffca10fa",
+      "reason": "正文命令的宿主只读取占位状态及当前组件姿态，保留已打开页面和图像适配条件。"
     },
     "internal/app/body_pages.go:bodyHost.CaptureBody": {
       "kind": "execution",
-      "digest": "4f6b3b7b71e8b7ad6ba77d72ea40927dd4fbe71a7c69cacc484f69e39fafda58",
-      "reason": "核实目标页仍在原仓库且可用，才截取正文组件报告，不提交阅读命令。"
+      "digest": "6dfabfab1114d34ab927d3d68be74e67db5d983508942718fd9d4806b1d5235a",
+      "reason": "抓取正文组件姿态前仍检查归属和仓库可用性，跳过失效的占位仓库。"
     },
     "internal/app/body_pages.go:bodyHost.LoadMore": {
       "kind": "execution",
@@ -23898,8 +23833,8 @@
     },
     "internal/app/file_selection_execution.go:bodyHost.FilePage": {
       "kind": "execution",
-      "digest": "df7a1845611a7fdeb2138f3002df98df3860015799aeb780c1212479546da8a3",
-      "reason": "汇总文件树、选中项、来源和任务状态，区分不可用、忙碌和未交接的输入。"
+      "digest": "533ed284f4a9b90f36d5f6f6a434ca994236484c1b4343217ad7e5c1e787d73a",
+      "reason": "文件选择宿主确认来源和读取状态，只读占位标志并保持已有文件选择守卫。"
     },
     "internal/app/file_selection_execution.go:bodyHost.HandoffFileInput": {
       "kind": "execution",
@@ -24603,8 +24538,8 @@
     },
     "internal/app/message_commands.go:*detailHost.MessageSource": {
       "kind": "execution",
-      "digest": "a03499ebbc0707884f7855282b4a61df5f7ec045e5c7dea292fc7bf69af40ebd",
-      "reason": "用请求中的仓库和页面定位原行，拒绝失效或未装对象，不靠当前光标猜测。"
+      "digest": "de3a85d8bfeccf55f0eb840696d9039e5fdeeb110cd10dda1e80a32ca9ad3123",
+      "reason": "提交消息读取核对原仓库和页面，仅读取不可用状态，不从错误占位捕获组件。"
     },
     "internal/app/message_commands.go:*detailHost.OpenMessage": {
       "kind": "execution",
@@ -24648,8 +24583,8 @@
     },
     "internal/app/reading_transition.go:*detailHost.DetailPage": {
       "kind": "execution",
-      "digest": "358e00e8f6e25619608f4e09e167e2626d8942ca92d7145dc87273312c3bc23d",
-      "reason": "取已绑定页面的读数与运行条件，拒绝不可用仓库和已关闭页面。"
+      "digest": "125b8ef7a0848ecce5f47aac2f8a5dd1225ec6bbc644d96b66a3613fe30d2e7c",
+      "reason": "详情页描述在原条件上读取不可用占位标记，保留归属与能力检查。"
     },
     "internal/app/reading_transition.go:*detailHost.SetLayout": {
       "kind": "execution",
@@ -25368,8 +25303,8 @@
     },
     "internal/app/history_location.go:*App.resolveHistoryLocation": {
       "kind": "execution",
-      "digest": "7638dc9c7f9e2796d7e7a6446bcac8294e26569b868b83b85a5ec46b6ca11eac",
-      "reason": "解析定位先核对仓库和发起页，引用身份与修订匹配由历史逻辑检查。"
+      "digest": "648145f3134656ebcbfaf6f5720e3f8e53b8f15e03376f41f0c501d57d9a7b5b",
+      "reason": "历史定位继续在原页面和仓库守卫下准备，读取占位状态不改变导航范围和操作归属。"
     },
     "internal/app/history_location_execution.go:*App.beginHistoryLocation": {
       "kind": "execution",
@@ -28853,8 +28788,8 @@
     },
     "internal/app/navigation_receipts.go:*App.navigationEffectPage": {
       "kind": "execution",
-      "digest": "468ecb4aab8b7b699367abd710d16b07e067f03a705041b05a4a20fb35dac5ef",
-      "reason": "消费真实效果前按生命期、仓库来源、工作区和页面标识寻找归属，不推断未发布的目标。"
+      "digest": "a50c52d4118feed2c69a80162e6555929461186da76672afa35c6e4f9c6d0bcc",
+      "reason": "通过已提交的工作区和导航事实查找来源、页面与存活标签，跳过不能作为真实读取目标的占位。"
     },
     "internal/app/navigation_receipts.go:*App.projectComparison": {
       "kind": "execution",
@@ -28908,8 +28843,8 @@
     },
     "internal/app/navigator_page_identity.go:*App.recentPageOwnerReason": {
       "kind": "execution",
-      "digest": "4bae193cb6bc86377a7e558c4c50375e2a57d812d91ef2277ab04c7a980bda40",
-      "reason": "观察最近目标先核对前台仓库、来源和工作区，不替无效记录选择当前来源。"
+      "digest": "771d06288d66ea3a2eb7b4b2607e57c211ae5636beec106d2f29274329b02523",
+      "reason": "最近页面命令依据来源位置和占位可用性返回原拒绝原因，不执行打开。"
     },
     "internal/app/navigator_page_identity.go:*App.recentPageStatus": {
       "kind": "execution",
@@ -28993,8 +28928,8 @@
     },
     "internal/app/navigator_recent.go:*App.recentPageVisit": {
       "kind": "execution",
-      "digest": "5a64b025b048f0d464e9ae89e2964a44e46d4e07c389d9ac618d269106cccf69",
-      "reason": "重新打开必须先核对当前仓库来源、工作区和版本化目标，旧文件路径也要通过安全检查。"
+      "digest": "4fb2b0429b1d471b34277e20b3634d1f107063ddc62e1121e6ad13f843ac5b2b",
+      "reason": "重建最近页面前仍核对原来源、引用目标和文件条件，保留已关闭仓库的恢复路径。"
     },
     "internal/app/navigator_recent.go:recentPageMatch": {
       "kind": "execution",
@@ -29038,8 +28973,8 @@
     },
     "internal/app/navigator_types.go:navigatorContext": {
       "kind": "execution",
-      "digest": "5322d7953dfa76f5a10154fb2a5f1de830c00dfa6e7492cf84d44841d91dca9e",
-      "reason": "为当前导航范围取仓库身份、路径和可用性，功能逻辑不持有可执行的仓库服务。"
+      "digest": "f02df7538ad5963467e22c679c3d96f7fdf48336d21d251f0975ce9e83bfb75e",
+      "reason": "导航上下文记录当前仓库、工作树和只读可用性，不暴露可改写的占位快照。"
     },
     "internal/app/navigator_view.go:*App.navigatorSubtitle": {
       "kind": "execution",
@@ -29908,8 +29843,8 @@
     },
     "internal/feature/sidebar/reading.go:Checkpoint.Install": {
       "kind": "execution",
-      "digest": "d4811d2ce37d3a82a0ea54cbb657ff2111c383cdf0204e98b6c1ede230e237f9",
-      "reason": "存档恢复复制设置并提升列表阅读代次，保留运行时光标与定位请求的独立性。"
+      "digest": "9f97504f795facebcacc8ff264ccbb61309fe6444365d0a9383a28f97f05bccd",
+      "reason": "由保存的主控制值和位置还原侧栏，沿用已有阅读代次并保持滚动与定位操作分离。"
     },
     "internal/feature/sidebar/reading.go:FullScope": {
       "kind": "execution",
@@ -30008,8 +29943,8 @@
     },
     "internal/feature/sidebar/reading.go:SameIntent": {
       "kind": "execution",
-      "digest": "6f7b51b3e86e2836735f9ee495d3e0957bc0f453f6d94906d30c6aaef38d0021",
-      "reason": "比较用户保存的侧栏选择和折叠，不因原生滚动判为不同意图。"
+      "digest": "9253dcaf5097e12f063082f433f662f31500554127c83bf89bf9cab31332a1b3",
+      "reason": "比较控制值时保留空记录语义，单纯视口移动仍不会使原用户意图发生变化。"
     },
     "internal/feature/sidebar/reading.go:StartMembership": {
       "kind": "execution",
@@ -30018,8 +29953,8 @@
     },
     "internal/feature/sidebar/reading.go:State.Checkpoint": {
       "kind": "execution",
-      "digest": "722b0cad58bb7f8a866aef80705f6398691032d8b60a9638f8e64d616686bb3e",
-      "reason": "只把侧栏保存值和当前列表姿态写入快照，不持有任务、引用或候选缓存。"
+      "digest": "e7dd95282d9f781c3fe6066885611f07fd6460e9375d885e825f80468e55bf4d",
+      "reason": "从状态的独立控制副本和阅读位置组成完整侧栏记录，字段名和 JSON 顺序与原扁平结构一致。"
     },
     "internal/feature/sidebar/rows.go:*sideDirectory.add": {
       "kind": "execution",
@@ -30398,8 +30333,8 @@
     },
     "internal/app/workspace_inverse.go:closedPageInverse.applyInverse": {
       "kind": "execution",
-      "digest": "0b956617f5465f04a7a322e4eaa29d1e2369bb4ab2f2d3cbc387bf25a49af457",
-      "reason": "关页重做先准备标签次序，退役实例与安装标签仅发生在原逆向提交闭包。重新打开保留原位置。"
+      "digest": "905afc694875f5c8ad2410651e9c0dd9559198e5dcd2baf867aeea5535402b8f",
+      "reason": "关闭页逆向先计算新顺序、页面存在性和撤销目标键，再由原逆向提交同时安装名单并按需回收。"
     },
     "internal/app/workspace_inverse.go:closedPageInverse.prepareInverse": {
       "kind": "execution",
@@ -30413,8 +30348,8 @@
     },
     "internal/app/workspace_inverse.go:closedPageInverse.target": {
       "kind": "execution",
-      "digest": "53af32065c81a67869199ed74fbb664fa4fd66c9f1d7d9047bba5da5832367e2",
-      "reason": "只从当前标签快照与目标页构造工作区事实，页面是否打开按原键再次核对。"
+      "digest": "f79d37f3f1be162a086ffb3fd85bf8828eeeed7d99302a28ed418de44d23ba98",
+      "reason": "逆向目标仅从当前标签值取工作区事实，以页面是否仍打开生成旧式状态键。"
     },
     "internal/app/workspace_inverse.go:closedPageInverse.valid": {
       "kind": "execution",
@@ -30428,8 +30363,8 @@
     },
     "internal/app/workspace_undo_codec.go:cmdState": {
       "kind": "execution",
-      "digest": "4d94d9cfe42909ab05797bf89462b92797adbdc7f87bed9a2cbdbe557574a106",
-      "reason": "内容键继续使用原工作区版本的字段顺序和编码，新增运行字段不会改变旧回执的载荷键。"
+      "digest": "f694037c79e211534d8e5ca2b80d9f0d5cec20ddcf40cc173126fdbb5d66ab29",
+      "reason": "撤销载荷键保持原结构、书签和筛选字段顺序，关闭页面经独立编码，与历史工作区回执兼容。"
     },
     "internal/app/workspace_undo_codec.go:loadUndo": {
       "kind": "execution",
@@ -30823,8 +30758,2098 @@
     },
     "internal/feature/workspace/workspace.go:Feature": {
       "kind": "execution",
-      "digest": "f6475d571fa95ae02e8cc407f8e96f77786ed0d7f166878ca8fba9fded513f30",
-      "reason": "工作区从唯一功能入口声明关闭页面的逆向规则和适用条件，不在撤销包内枚举页面操作。"
+      "digest": "d10bc87ecf8c73830775db582c20435dc3cfe619ef75eedf8554a9483b839f6a",
+      "reason": "统一登记工作区状态、四个原命令、关闭规则和关闭页逆向。保留准入、表单预览、结果、撤销与候选重检合同。"
+    },
+    "internal/app/activity_checkpoint.go:captureActivityWindow": {
+      "kind": "execution",
+      "digest": "8e693f19ae1cedac42e971465db41820688888ba5dc75ad9e498416999e13db1",
+      "reason": "保存活动面板的开关，仅向待保存的面板记录赋值。"
+    },
+    "internal/app/activity_checkpoint.go:decodeActivityWindow": {
+      "kind": "execution",
+      "digest": "fffa679425eec0e6210119a6bad3bad183eb7d38f5a62096b9ce2c55f1306c49",
+      "reason": "从旧面板记录复制 Activity 字段，不创建活动任务。"
+    },
+    "internal/app/activity_checkpoint.go:encodeActivityWindow": {
+      "kind": "execution",
+      "digest": "705133828698ad6691b60505635d9e9c4aff4d84857d5e4c20f1ae44c27dd4b9",
+      "reason": "按 v2 的 Activity 字段输出开关，任务和进度不进入存档。"
+    },
+    "internal/app/activity_checkpoint.go:installActivityWindow": {
+      "kind": "execution",
+      "digest": "e9f8d8f6b49563e5d07f6337c0114f2d3e5e79d68a015f8f861fc577753c1dde",
+      "reason": "恢复面板开关经过活动状态的 Restored，保留控制器与当前任务。"
+    },
+    "internal/app/blame_checkpoint.go:captureBlameReading": {
+      "kind": "execution",
+      "digest": "474b9646f9f958defd5b28e0c4690202becaa12a6dbafb4d29c8a09098719c62",
+      "reason": "用当前归属行视口生成新的阅读值交给 Blame 保存，不改页面当前选择。"
+    },
+    "internal/app/blame_checkpoint.go:captureBlameSelection": {
+      "kind": "execution",
+      "digest": "bde13895dd5730c6c49497b2a0429858596f0b2f1b56382fd9655442ae9063ff",
+      "reason": "从已选归属行生成行号和行索引，未开始文件读取。"
+    },
+    "internal/app/blame_checkpoint.go:captureWaitingBlame": {
+      "kind": "execution",
+      "digest": "01ef9c6b5949dcdb1fbce8454b3fdd9056497441f73c215e8b67d75bcf5db136",
+      "reason": "仅对正常页面补入尚待读取的归属目标，不改写等待中的历史快照。"
+    },
+    "internal/app/blame_checkpoint.go:decodeBlameReading": {
+      "kind": "execution",
+      "digest": "71bbd63c050f86ca91124dcf1aab9a0130544383ab23a35754b4f31bf8498794",
+      "reason": "将存档 Blame 列表位置还原为控件无关的行、偏移和跟随值。"
+    },
+    "internal/app/blame_checkpoint.go:decodeBlameSelection": {
+      "kind": "execution",
+      "digest": "167817f03fc8118d74ff773b44fb84282145732d250c5be401cf0b47a2f5dd73",
+      "reason": "从页面记录读取 BlameLine 和 BlameRow，保留零值语义。"
+    },
+    "internal/app/blame_checkpoint.go:encodeBlameReading": {
+      "kind": "execution",
+      "digest": "3e82f69f8a14b8fbbcdfc6c061782d9842798937f549bb90261895a9020c3860",
+      "reason": "输出归属列表位置的原字段，不带本轮的视口代次。"
+    },
+    "internal/app/blame_checkpoint.go:encodeBlameSelection": {
+      "kind": "execution",
+      "digest": "2cf0b0a1faca014aa726fa5d141062d20ae1a3138ebab3ffef894730fffe304a",
+      "reason": "将行标识与行索引按 v2 原字段输出，不折算可见行。"
+    },
+    "internal/app/blame_checkpoint.go:installBlameReading": {
+      "kind": "execution",
+      "digest": "925fb9f010cd1bd227cff169850b703c52f6af36b5dc09ac19f3027e99bbe1ff",
+      "reason": "仅在阅读安装阶段以恢复的位置替换归属视口，未重放移动命令。"
+    },
+    "internal/app/blame_checkpoint.go:installBlameSelection": {
+      "kind": "execution",
+      "digest": "3984e9b74347ce61c18aa4f3215624367da985c25adbc1a44b73b56b67b56399",
+      "reason": "列表状态就位后安装归属行选择，保留原等待槽和组件版本。"
+    },
+    "internal/app/body_checkpoint.go:*savedPage.readingWithPageContext": {
+      "kind": "execution",
+      "digest": "6a6a762f7ae96eef65b9898f5df26b2ceb6d34a86116ec4cb861559aa9c27ce9",
+      "reason": "读取期间若页级差异上下文已变化，只在副本更新展开标志，保留折叠、选择与定位。"
+    },
+    "internal/app/body_checkpoint.go:captureBodyPage": {
+      "kind": "execution",
+      "digest": "53a6246e6a81c13960daab77ccc44dc1223d638f2a72602457c62eee4c3727d2",
+      "reason": "正文页从功能保存值摘取产物类型与差异上下文，正文内容不入档。"
+    },
+    "internal/app/body_checkpoint.go:captureBodyReading": {
+      "kind": "execution",
+      "digest": "32236f22e315d421edc5797f91f048071b38ddcc1d20b4f9a3a5964d6fc55c34",
+      "reason": "先保留同目标未安装的阅读副本，再由可用源码与差异文档更新摘要和坐标。原生 Markdown 报告仍要求实例和版本吻合。"
+    },
+    "internal/app/body_checkpoint.go:captureWaitingReading": {
+      "kind": "execution",
+      "digest": "04ff80300a37909c6719d5e3f2ff3c7de47ab9fdb17771991d0a70a200cf4913",
+      "reason": "等待中仅在输入已恢复或列表已有目标时合并当前差异上下文，不丢未读文档的位置。"
+    },
+    "internal/app/body_checkpoint.go:decodeBodyPage": {
+      "kind": "execution",
+      "digest": "c38c267ddf042a17c326fd7ab756e56756dc50ff6b84f64d60c306dc851a624c",
+      "reason": "按原字面字段读取产物种类、差异范围和全文标志，不在解码时改变默认值。"
+    },
+    "internal/app/body_checkpoint.go:decodeBodyReading": {
+      "kind": "execution",
+      "digest": "3dfe903d2df0a3f8b36318b7bb5bf441d011b5ac825e47c66e441c122348fefe",
+      "reason": "读取图像、Markdown 和目录筛选姿态，独立复制图表模式表并保留空值区别。"
+    },
+    "internal/app/body_checkpoint.go:decodeVerifiedDocuments": {
+      "kind": "execution",
+      "digest": "71c3e1afadf748e3bf474efab1c6c0d7bb3d513554a508b5c27c26bef5615913",
+      "reason": "将两个内容摘要和可选阅读记录解入独立对象，坐标是否生效由正文读取成功后决定。"
+    },
+    "internal/app/body_checkpoint.go:encodeBodyPage": {
+      "kind": "execution",
+      "digest": "94b315b17b303419c76c33380f3bdd275e36735aafd9cda677381388ffbd7e99",
+      "reason": "将正文参数写回原平面字段，未加入运行中的模型与请求。"
+    },
+    "internal/app/body_checkpoint.go:encodeBodyReading": {
+      "kind": "execution",
+      "digest": "c823b1a74d5b75cd2a6348391f915b5a8b019a00c55b85379f8d8e38f1bd8491",
+      "reason": "输出图像比例、滚动、目录与图表开关，图表模式采用独立映射。"
+    },
+    "internal/app/body_checkpoint.go:encodeVerifiedDocuments": {
+      "kind": "execution",
+      "digest": "5c1c5b6a724af2909db61cc270c49a3fbf711ede3521d4d6f52c6f9a78fc808c",
+      "reason": "转出源码与差异的可选编辑器记录及其摘要，保留未出现的指针。"
+    },
+    "internal/app/body_checkpoint.go:installBodyPage": {
+      "kind": "execution",
+      "digest": "58d7895427cbb8932ee587ea109289282d711aab2106cd892bb38c5714785c73",
+      "reason": "正文状态自己恢复产物与差异上下文，保留当前文档装载过程。"
+    },
+    "internal/app/body_checkpoint.go:installBodyReading": {
+      "kind": "execution",
+      "digest": "181c34d609b6c70b4c9f6ba5e3768f81286ac1a6a754c20cd75737149fd9854b",
+      "reason": "在阅读阶段先恢复图像位置，比例在其他列表位置就绪后单独安装。"
+    },
+    "internal/app/body_checkpoint.go:installFileReopen": {
+      "kind": "execution",
+      "digest": "e9acc09e8d335e3b165a584409dc5d11827e929a53962b165c14023aae00186a",
+      "reason": "仅对有文件路径或产物且非 Blame 的页面挂起重开记录，归属页继续使用原独立内容槽。"
+    },
+    "internal/app/body_checkpoint.go:installImageScale": {
+      "kind": "execution",
+      "digest": "2edd03aca2f22b2b78c20d4a4e9363376caf8901f0591044aed1cbe91eb78eca",
+      "reason": "末尾使用正文状态的 WithZoom 恢复比例和适配，不重新触发预览命令。"
+    },
+    "internal/app/body_checkpoint.go:restoreReadingPreview": {
+      "kind": "execution",
+      "digest": "38225bf7acd07e7efc73af9b09832e02ec485c2791d0a2f4f88af05baf03a219",
+      "reason": "先消费同页待恢复记录，再比对目标、版本与内容摘要。由正文分别丢弃失效坐标，最后按能力安装预览和树位置。"
+    },
+    "internal/app/catalog_checkpoint.go:captureCatalogWindow": {
+      "kind": "execution",
+      "digest": "351fa8490a2a3ae146db17c803c7302018cc6c79c93440fbae37f712a48fd119",
+      "reason": "通过目录功能自己的宿主保存窗口和录入草稿，不在保存中执行目录操作。"
+    },
+    "internal/app/catalog_checkpoint.go:captureSourceReadings": {
+      "kind": "execution",
+      "digest": "17b4312fe8eea506f33eb2aeb78a5c26c5fe59a7d10fa3f4fdbd566e86aa3e19",
+      "reason": "同步取关闭来源的阅读集合交给当前快照，持久化前由专用转换器隔离各会话。"
+    },
+    "internal/app/catalog_checkpoint.go:decodeAppCatalogDraft": {
+      "kind": "execution",
+      "digest": "21b69f0d5f67e8077a52978c550ebb2a5c403af24f72ddc1a53f63f3d1fe5db0",
+      "reason": "还原仓库目录单个草稿的身份、地址、偏好和执行配置，保留原基线。"
+    },
+    "internal/app/catalog_checkpoint.go:decodeAppCatalogPanelState": {
+      "kind": "execution",
+      "digest": "dfcf30cd193b73caa929a7d33f32569c8d3c6ae98337c2d98d9a46f11c833047",
+      "reason": "恢复目录窗口表单、档案草稿和滚动位置，逐项复制可选草稿。"
+    },
+    "internal/app/catalog_checkpoint.go:decodeCatalogWindow": {
+      "kind": "execution",
+      "digest": "e659e2b5b91d8c74de620d290eb22ab8c8a5802d97affff6615f12af2243bed7",
+      "reason": "从面板读取 Catalog 和 PathInput，安装之前不访问真实目录存储。"
+    },
+    "internal/app/catalog_checkpoint.go:decodeCatalogstateState": {
+      "kind": "execution",
+      "digest": "2897cf80f8ee0b49b041a9f466a09db6a6c859b59b38d92b07649f4e4be48673",
+      "reason": "保留目录选择、分区、模式和查询文本，按原存档值解出窗口。"
+    },
+    "internal/app/catalog_checkpoint.go:decodeSourceReadings": {
+      "kind": "execution",
+      "digest": "65959ddefb005983c16394b268018d2550cf2321773ec39eaf56acfa9dfc1481",
+      "reason": "按实际来源键逐个解码私有的会话记录，空映射与未存储仍可区分。"
+    },
+    "internal/app/catalog_checkpoint.go:encodeAppCatalogDraft": {
+      "kind": "execution",
+      "digest": "8247e2fcc4f19e3bd0645d1a3131086b4a173a2a3fa39f6c48117c4edd832b6c",
+      "reason": "将目录草稿的路径、分组、连接字段和原始基线写入旧格式，不请求保存。"
+    },
+    "internal/app/catalog_checkpoint.go:encodeAppCatalogPanelState": {
+      "kind": "execution",
+      "digest": "e8587b8c02c77d9671b4d0ab6b86049b5d1a08b02926a1a3b3fa231a0b974ab5",
+      "reason": "逐项编码档案和目录草稿，保留空指针、滚动与选择窗口状态。"
+    },
+    "internal/app/catalog_checkpoint.go:encodeCatalogWindow": {
+      "kind": "execution",
+      "digest": "00d622b5f0e33fc572d3c30078ac4a7a7ed745ac023948c7317534b36df05b96",
+      "reason": "写回目录面板与路径输入原字段，不含目录服务或读取结果。"
+    },
+    "internal/app/catalog_checkpoint.go:encodeCatalogstateState": {
+      "kind": "execution",
+      "digest": "97eeb9c512904c683133cfa72612cba77d8c8196b6e11b201ab96a927747d4d6",
+      "reason": "编码目录的模式、区段、查询和当前项，沿用 v2 状态布局。"
+    },
+    "internal/app/catalog_checkpoint.go:encodeSourceReadings": {
+      "kind": "execution",
+      "digest": "c07cd442e4dd7f2d96a8715f507ea0e7f4cd08dda51cfa1ff7cb23de76eb82d1",
+      "reason": "每个来源记录经当前同步编码模式转换，只有直接流式写入才借用已冻结的长引用列表。"
+    },
+    "internal/app/catalog_checkpoint.go:installCatalogWindow": {
+      "kind": "execution",
+      "digest": "1473f206615212a568e046b3dbf17e163fbc6b6262c2aa936acbe89e76e315e9",
+      "reason": "目录面板在连接草稿后由目录宿主安装保存值，不启动新增、切换或修改。"
+    },
+    "internal/app/catalog_checkpoint.go:installSourceReadings": {
+      "kind": "execution",
+      "digest": "85872e381d4d9b6ed3647678ef4bdf9c0ccf7937f392417e5fc41c49cbeb6f5f",
+      "reason": "先安装来源阅读索引，供后续仓库和标签布局恢复匹配。"
+    },
+    "internal/app/command_domain_route.go:checkpointParts": {
+      "kind": "execution",
+      "digest": "ad608061f20bf1dc193e3e9c597380167ec076f83170acfcbe991907c2dd84d4",
+      "reason": "顺序汇集同一功能清单声明的保存部分，供启动时核对适配器完整性，不访问活动页面。"
+    },
+    "internal/app/command_domain_route.go:coordinateWorkspace": {
+      "kind": "execution",
+      "digest": "379a8b20bbf68bdea51dab0f610dc0736928bf3dd1b863b030b0d2b1d9139003",
+      "reason": "将已核对的仓库与页签意图接到原执行开始和发布方法，使用目标仓库作为操作归属。"
+    },
+    "internal/app/compare_checkpoint.go:captureComparisonInputs": {
+      "kind": "execution",
+      "digest": "133b9e5900bf4dde068ef272c98b72a9ed4fd3758d2a6ffbe9bbb92e0ce037a9",
+      "reason": "保存比较两端输入和查找草稿，用比较状态提供的输入副本保留未提交内容。"
+    },
+    "internal/app/compare_checkpoint.go:capturePageComparison": {
+      "kind": "execution",
+      "digest": "8c720973e72ca926089c45fd4a8647f6fb536656896fdf423dcc7db30424f9e7",
+      "reason": "从当前比较上下文保存选项，不把暂时浏览的历史列表作为新页面来源。"
+    },
+    "internal/app/compare_checkpoint.go:coveredPage": {
+      "kind": "execution",
+      "digest": "19e1b91e9444fa28a7341a76ab2880848f79e6b25c278db687850d983722039c",
+      "reason": "比较访问只在底页快照副本更新两端输入和比较选项，并保留底页原有的仅比较标志。"
+    },
+    "internal/app/compare_checkpoint.go:decodeComparisonInputs": {
+      "kind": "execution",
+      "digest": "e35c0872e95f78d68df4d077ef485e8b7b082395192b7fcd6c148caaf19820a0",
+      "reason": "还原 CompareA、CompareB 与比较查找字段，不自动执行比较。"
+    },
+    "internal/app/compare_checkpoint.go:decodePageComparison": {
+      "kind": "execution",
+      "digest": "d2be88e1966d4e922c78b40725787476e02f1df9b14be8f9a171e980430e5856",
+      "reason": "从页面读取比较模式、紧凑显示、元数据和文件历史范围，保持原布尔值。"
+    },
+    "internal/app/compare_checkpoint.go:encodeComparisonInputs": {
+      "kind": "execution",
+      "digest": "25ef8628523a1bb6202d4ed324cf3be23e284975ba50f6fc87ec3bb4ccf83fb9",
+      "reason": "将两端文本和查找输入写入原输入记录，不解析修订。"
+    },
+    "internal/app/compare_checkpoint.go:encodePageComparison": {
+      "kind": "execution",
+      "digest": "bce24c42a119f2a0c4d38435bd9518a3ec544bf7e92cd0dda69cf3ac9f3b7c8c",
+      "reason": "按原顺序编码比较与历史开关及共同起点，不持久化运行中访问对象。"
+    },
+    "internal/app/compare_checkpoint.go:installComparisonInputs": {
+      "kind": "execution",
+      "digest": "6a891c3ddb7caf60f92e994aada5058e129dd8b499985aaf7dd6d2facce986d6",
+      "reason": "页面草稿阶段通过比较功能的 RestoreInputs 还原输入，不提交跳转。"
+    },
+    "internal/app/compare_checkpoint.go:installEndComparisonVisit": {
+      "kind": "execution",
+      "digest": "ef2436c6a32b75190fe8b2716a243d3b48787c087dce3892b2a8b99372c6befc",
+      "reason": "安装页面前先结束暂时的比较访问，避免把被覆盖页当作新目标。"
+    },
+    "internal/app/compare_checkpoint.go:installPageComparison": {
+      "kind": "execution",
+      "digest": "9e97f84e5f1bfcf209307d3461e5afd6d48e9f25f6f72dc5cefa0c9544f25733",
+      "reason": "以完整的比较保存值替换页内比较选项，后续文件列表以已安装的比较范围为准。"
+    },
+    "internal/app/connections_checkpoint.go:captureConnectionWindow": {
+      "kind": "execution",
+      "digest": "dd951f700d0542a5f356ba07708b3c3745618213ae6a428e4418dd67edeec510",
+      "reason": "连接控制器提供保存的 SSH 表单，排除连接执行器和验证任务。"
+    },
+    "internal/app/connections_checkpoint.go:decodeAppSshOpenState": {
+      "kind": "execution",
+      "digest": "f17bad497afe4d4882c1603926d94e03db2f3536e65a292c9901cb692e46df76",
+      "reason": "逐字段读取 SSH 地址、端口、命令和适配选项，不打开连接。"
+    },
+    "internal/app/connections_checkpoint.go:decodeConnectionWindow": {
+      "kind": "execution",
+      "digest": "ae59eeb167ba5ff2e1e2d714678d505fb63f34404e5080101c3b139d9d33b273",
+      "reason": "连接窗口解码仅覆盖已登记的 SSH 字段，保留其他功能的面板记录。"
+    },
+    "internal/app/connections_checkpoint.go:encodeAppSshOpenState": {
+      "kind": "execution",
+      "digest": "c613a7616120cdae245446a6eea0d6dc4e6c6e8ded2b94b1a1323fe2926383cb",
+      "reason": "显式转换 SSH 表单的打开状态、目标与执行选项，不附加运行时服务。"
+    },
+    "internal/app/connections_checkpoint.go:encodeConnectionWindow": {
+      "kind": "execution",
+      "digest": "2451e8fb6f0e796b3711ed0e57c01db8f1ca5f7f6dc205afe1af2cab4f018eba",
+      "reason": "SSH 窗口按 v2 的嵌套表单格式写出，未触发目录状态保存。"
+    },
+    "internal/app/connections_checkpoint.go:installConnectionWindow": {
+      "kind": "execution",
+      "digest": "385a6c0e29021210ab066a7647fe4b8767d8164ee9485e3997a899dfa41da5fc",
+      "reason": "在目录草稿恢复前由连接控制器安装表单值，不执行连接或验证。"
+    },
+    "internal/app/detail_checkpoint.go:captureDetailPage": {
+      "kind": "execution",
+      "digest": "3744a56a5cec0fae600a2e384b23d50dbd174bacf397741b5f4cf1ddb5877455",
+      "reason": "读取详情状态里的父项、暂存部分、焦点和显示开关，不带已解析文件。"
+    },
+    "internal/app/detail_checkpoint.go:captureInfoReading": {
+      "kind": "execution",
+      "digest": "440721148576ac8fb40b2da7b4a8427a9167c1ae82bb378da026b09d0d20fe2c",
+      "reason": "先接收详情组件当前有效姿态，再用其滚动值保存信息区坐标。"
+    },
+    "internal/app/detail_checkpoint.go:captureMessageWindow": {
+      "kind": "execution",
+      "digest": "192337fd00e771b928c1f7e4cdc6f185d41373b047022ea8e33ce92f5cfd3924",
+      "reason": "消息窗口采用当前阅读位置生成面板保存值，保留原提交资料和开关。"
+    },
+    "internal/app/detail_checkpoint.go:captureUnpublishedFile": {
+      "kind": "execution",
+      "digest": "d84c885797c42363b86853fb697fddb1b34798b80dab64b5be322fdc8d801109",
+      "reason": "选择尚未发布或文件不再属于选择时，仅从存档副本清除失效路径、摘要、文件选择和阅读坐标。"
+    },
+    "internal/app/detail_checkpoint.go:decodeDetailPage": {
+      "kind": "execution",
+      "digest": "baf57bdd564eff9288ea4e3027c15e8ff0955e95a06d90f647c2425215e2c196",
+      "reason": "读取详情焦点、父项、暂存部分和折叠标志，留给详情功能处理默认值。"
+    },
+    "internal/app/detail_checkpoint.go:decodeInfoReading": {
+      "kind": "execution",
+      "digest": "d3417425c9ed15c0ccbbae5635d6efc2608591ce8900d052a84c2098939ff033",
+      "reason": "按原精度还原信息区横纵坐标，不更新当前组件版本。"
+    },
+    "internal/app/detail_checkpoint.go:decodeMessageWindow": {
+      "kind": "execution",
+      "digest": "1ca860fa14e12896703a198641f1e07c40ca2cea125f35fa67f76955cafcff6f",
+      "reason": "将提交信息窗口及其滚动位置和提交身份解为应用记录，保留提交来源。"
+    },
+    "internal/app/detail_checkpoint.go:encodeDetailPage": {
+      "kind": "execution",
+      "digest": "4fcd9663e71d2a21ab0d5256f6e5b34cfca92108afd363a06fc316af5be2cdd2",
+      "reason": "映射详情选择与显隐字段到既有页面存档，不保存任务状态。"
+    },
+    "internal/app/detail_checkpoint.go:encodeInfoReading": {
+      "kind": "execution",
+      "digest": "1d279556be982b3ed4390150387ab242ffc518f042ddcaebd1010b557d2b8fc2",
+      "reason": "仅向阅读记录写 InfoX 和 InfoY，避免跨入历史列表或文件位置。"
+    },
+    "internal/app/detail_checkpoint.go:encodeMessageWindow": {
+      "kind": "execution",
+      "digest": "5810c5f868d62781753e68f9f931f003af8e929f8ef2e66f31ec0020d9a3f176",
+      "reason": "消息内容经稳定提交格式编码，打开和阅读位置仍在原面板字段。"
+    },
+    "internal/app/detail_checkpoint.go:installDetailPage": {
+      "kind": "execution",
+      "digest": "1a6c64bc736eb61033df4de2e9c1a9cc5adb11b36a34c0a850682de72d06cc78",
+      "reason": "恢复详情控制值交给所属状态处理，和文件内容重建分开。"
+    },
+    "internal/app/detail_checkpoint.go:installInfoReading": {
+      "kind": "execution",
+      "digest": "6247d8f23eb69433a4714879d879fcdfcd2bc882a2af3ce30ac262f091ae072b",
+      "reason": "还原信息区位置后推进该组件的阅读版本，旧姿态报告无法覆盖新值。"
+    },
+    "internal/app/detail_checkpoint.go:installMessageWindow": {
+      "kind": "execution",
+      "digest": "805e621221b257f1d43e751b0da9419f9620ce1cd7168f98860e64b98c04131d",
+      "reason": "消息窗口安装已保存的提交和滚动位置，不重放打开消息操作。"
+    },
+    "internal/app/detail_checkpoint.go:installResetDetail": {
+      "kind": "execution",
+      "digest": "fdd35f7d96ea60e4281be35b85ae54e77c47c6dd50a75ea20e110529d4cfc7fa",
+      "reason": "重新安装页面输入前清除旧详情槽，防止旧读取混入恢复中的页面。"
+    },
+    "internal/app/discussion_checkpoint.go:capturePageDiscussion": {
+      "kind": "execution",
+      "digest": "b05d244a209836e916cbf9fb467533b374020ac0f096e83e0f71d51f4ba3cc8e",
+      "reason": "从讨论功能取可保存视图，编辑正文继续留在原讨论存储。"
+    },
+    "internal/app/discussion_checkpoint.go:captureWaitingDiscussion": {
+      "kind": "execution",
+      "digest": "7edd1dc273bb8da08b2e868a3d156e9f8a1e40fb013a8247163e465044740e27",
+      "reason": "等待期间只有页面输入已恢复或存在列表目标才用当前讨论视图覆盖旧记录。"
+    },
+    "internal/app/discussion_checkpoint.go:installPageDiscussion": {
+      "kind": "execution",
+      "digest": "18fee21c7d3472dfd77576aa710bc9bdc45ce59e157669826d7322a1096546da",
+      "reason": "通过现有讨论视图安装函数恢复显示与选择，不发布编辑、回复或删除。"
+    },
+    "internal/app/files_checkpoint.go:*savedPage.savedFiles": {
+      "kind": "execution",
+      "digest": "560577a03b80c9e89aface7a9aa449e9014a02b69385891de5a29ffb4bb75bfc",
+      "reason": "将页面平面字段投影为文件功能保存值，保留布局、排序、筛选和另一模式位置。"
+    },
+    "internal/app/files_checkpoint.go:*savedPage.setSavedFiles": {
+      "kind": "execution",
+      "digest": "c25eed7de741a404a0192e36e58dcea9953923e93b908441cb7a717182af668f",
+      "reason": "只把文件保存值拥有的字段写回当前存档，保留阅读目标穿插的字段顺序。"
+    },
+    "internal/app/files_checkpoint.go:captureFileInputs": {
+      "kind": "execution",
+      "digest": "fbe7a4703d48160ade21404abaa1f249258c60c88da3acf7229052ee06dcc25d",
+      "reason": "文件输入单独保存当前过滤草稿，未应用的文字不替换列表的已保存配置。"
+    },
+    "internal/app/files_checkpoint.go:captureFileTreeReading": {
+      "kind": "execution",
+      "digest": "217cf664b8e2f103278155c9b13594b33b5ed78e1365c19a538c6a2cd97db1fc",
+      "reason": "文件树保存当前有效列表位置和锚点，避免错取另一个文件树的姿态。"
+    },
+    "internal/app/files_checkpoint.go:captureFilesVisibility": {
+      "kind": "execution",
+      "digest": "35869df3475c535ccb8ec7453d8825635392a3ac390a0a4088973dc2b949300c",
+      "reason": "保存页面的文件区显隐选择，保留旧字段语义。"
+    },
+    "internal/app/files_checkpoint.go:capturePageFiles": {
+      "kind": "execution",
+      "digest": "39561a6bc20fb21e75225118a2b7e94883f01fa90ed621fcc0746621f11356d5",
+      "reason": "文件列表从自身状态获取选项，并按相反模式与当前比较保存离开的位置。"
+    },
+    "internal/app/files_checkpoint.go:decodeFileInputs": {
+      "kind": "execution",
+      "digest": "59ec5fd558b8f7695341a3ecf0021f679fda5c83078991896e13a2d71960d720",
+      "reason": "精确读入输入层 FileFilter，不提前应用到文件列表。"
+    },
+    "internal/app/files_checkpoint.go:decodeFileTreeReading": {
+      "kind": "execution",
+      "digest": "34f3aec6f20d38e9dd464e71b28dc70e2c85716118e00ebb4a755f9dee4638a2",
+      "reason": "从列表坐标和锚点还原文件树阅读，未改变滚动或打开文件。"
+    },
+    "internal/app/files_checkpoint.go:decodeFilesVisibility": {
+      "kind": "execution",
+      "digest": "8907ec6b426e342aef155385db777aaf7666c8cd376cd9b0993d839fbdc5a1b8",
+      "reason": "将 FilesHidden 从页面存档读入运行记录，不折算成布局比例。"
+    },
+    "internal/app/files_checkpoint.go:decodePageFiles": {
+      "kind": "execution",
+      "digest": "2b1babda18e3c659e5093063dd9d37dca7f59bbd7e647a4d39fadc0100857bd6",
+      "reason": "解码文件夹展开、筛选、布局、排序和另一模式记录，独立复制可变列表。"
+    },
+    "internal/app/files_checkpoint.go:encodeFileInputs": {
+      "kind": "execution",
+      "digest": "c3520e73e5fdc372fb030173d7e9b0d031c3fa844519fbbb0e3bd1db2a360ff5",
+      "reason": "按原输入层字段编码文件筛选文本，保留空字符串。"
+    },
+    "internal/app/files_checkpoint.go:encodeFileTreeReading": {
+      "kind": "execution",
+      "digest": "f83c810e27c20037f77f4fd1e8ccb8ccdb4f970684a3f89be1e296047788db97",
+      "reason": "输出树视口与锚点，未包含目录读取或组件生命周期标识。"
+    },
+    "internal/app/files_checkpoint.go:encodeFilesVisibility": {
+      "kind": "execution",
+      "digest": "04762a78a5e9f609d050bca056797906d57f40fdb0ceade7208ea2262c6e4aee",
+      "reason": "写出文件区显隐开关，和树折叠、详情隐藏分别保存。"
+    },
+    "internal/app/files_checkpoint.go:encodePageFiles": {
+      "kind": "execution",
+      "digest": "977cec22274a029ce8070c04752b959aac4bf4bc40767954405abf7c811489ac",
+      "reason": "编码页面文件选项时复制展开路径和另一模式记录，不保留指向控件的引用。"
+    },
+    "internal/app/files_checkpoint.go:installFileInputs": {
+      "kind": "execution",
+      "digest": "8a5756d25b53fe2f6f0693d33d665757ec575313ba8eff48adc2df9ee7f3bd59",
+      "reason": "文件功能通过 RestoreInput 和 WithInput 安装草稿，不替换其他过滤与排序选项。"
+    },
+    "internal/app/files_checkpoint.go:installFileTreeReading": {
+      "kind": "execution",
+      "digest": "76af747f42b95b49cd7bb94a0bf4a8be09fe66a2d6dd8f21d9e7c0c3e54116d3",
+      "reason": "文件列表按恢复位置和锚点移动，不派发选择或定位命令。"
+    },
+    "internal/app/files_checkpoint.go:installFilesVisibility": {
+      "kind": "execution",
+      "digest": "61ecf56140dfc0a795fd56875210f94e1177287f0b11d26545d813058239dd0a",
+      "reason": "页面安装只恢复文件区显隐，文件目标和阅读由各自步骤安装。"
+    },
+    "internal/app/files_checkpoint.go:installPageFiles": {
+      "kind": "execution",
+      "digest": "3bffbfa819e4ccdcb096c0be0d410d5237cd8d1ee643305efa000e010a216330",
+      "reason": "排除与当前模式相同的备用记录，再按已恢复的比较范围安装文件状态。"
+    },
+    "internal/app/history_checkpoint.go:captureAppliedHistory": {
+      "kind": "execution",
+      "digest": "8a3a6d85ac796f23f18e732b1f9d31cd114e4f4bd82f1c3e4df4901bbd334d2a",
+      "reason": "历史保存依据已采集的视口行确定顶部提交，复制范围、选中项、查询和折叠值。"
+    },
+    "internal/app/history_checkpoint.go:captureHistoryInputs": {
+      "kind": "execution",
+      "digest": "f090568eefce1a0af90adfc1e2ee3b253e9b3f3816974a1663299a2859ceded0",
+      "reason": "保存历史编辑框、条件和筛选草稿。Blame 的路径继续来自当前文件，未混入待执行操作。"
+    },
+    "internal/app/history_checkpoint.go:captureHistoryPosition": {
+      "kind": "execution",
+      "digest": "c63822c4f56fdd639b15dbb110c08352af6a890a2a5ad58cfc36ee70442a2038",
+      "reason": "保留历史列表、图形和筛选位置独立的版本核对，只采纳有效原生报告，不接收列预览。"
+    },
+    "internal/app/history_checkpoint.go:captureMainTraversal": {
+      "kind": "execution",
+      "digest": "df066cc7a5ce64cb3148a635483c171f503259279f380278de404f118b79cdcd",
+      "reason": "兼容旧仓库级遍历信息，优先使用第一页已经采集的输入并保留主列表折叠。"
+    },
+    "internal/app/history_checkpoint.go:captureRequestedHistory": {
+      "kind": "execution",
+      "digest": "65278d2a3ef2a8b65e1ee4be18c2cb1229ae18523dd78953d87be914f39e1da6",
+      "reason": "保存请求与失败信息及关联来源，保留尚未发布查询的真实状态。"
+    },
+    "internal/app/history_checkpoint.go:captureWaitingReferences": {
+      "kind": "execution",
+      "digest": "4cac7013671bbbea4ba2b3f5ce2fd0bf5bac7914684c89cfc7949be9fce2fbb9",
+      "reason": "待恢复快照沿用最新的引用模式并复制包含和隐藏集合，不启动历史查询。"
+    },
+    "internal/app/history_checkpoint.go:captureWaitingText": {
+      "kind": "execution",
+      "digest": "949204e58d40412728a0047a8d5ba2563418a745a6b8a2e3e0a70556c79e587d",
+      "reason": "只有输入已安装时才以当前文字、种类和正则覆盖待恢复快照的搜索草稿。"
+    },
+    "internal/app/history_checkpoint.go:decodeAppFilterState": {
+      "kind": "execution",
+      "digest": "6a4426b135a6680e5c6e221d4b46158112efc4afdeeadc67a6ac84837ecc9b4b",
+      "reason": "还原过滤范围、上下文和引用集合，解码查询时复制切片。"
+    },
+    "internal/app/history_checkpoint.go:decodeAppQueryFailure": {
+      "kind": "execution",
+      "digest": "05b229113dc470d6b173fbd308724ad99a511f8170cbfbf080579ee5fb117ee8",
+      "reason": "读取失败查询的状态、原范围、修订和错误，保持空范围指针。"
+    },
+    "internal/app/history_checkpoint.go:decodeAppliedHistory": {
+      "kind": "execution",
+      "digest": "cf3a0c789c3aabe0ee79a89ded13eda09df76991267270cdce67598eddc7fb9f",
+      "reason": "逐项还原实际历史范围、引用选择、加载计数、查询和折叠，不执行读取。"
+    },
+    "internal/app/history_checkpoint.go:decodeHistoryInputs": {
+      "kind": "execution",
+      "digest": "aa8d912c8b98d20a973776dcb3f528b6ed0a7aa4a351771e53b0e8395f70a02d",
+      "reason": "解码搜索和筛选输入，保留条件面板状态、筛选列表与独立草稿。"
+    },
+    "internal/app/history_checkpoint.go:decodeHistoryPosition": {
+      "kind": "execution",
+      "digest": "15d20ee782a56d174f515bf5846b91dffc699c705a1e96b2fbd6ce73b5e0715f",
+      "reason": "还原图形横向位置、历史焦点及筛选滚动位置，不影响当前组件版本。"
+    },
+    "internal/app/history_checkpoint.go:decodeMainTraversal": {
+      "kind": "execution",
+      "digest": "bcf7cba9793badb4bb8214d7c8cfe34302abbbc1edd7ea7150741472c542c610",
+      "reason": "读取旧仓库级查询和日期边界，复制折叠与引用集合。"
+    },
+    "internal/app/history_checkpoint.go:decodeRequestedHistory": {
+      "kind": "execution",
+      "digest": "83635634a8ab7331a8d84a9cd6006e31a89491bde30c7a058f195a2da67dfca2",
+      "reason": "保留关联起点与请求、失败记录各自的可选状态，未重试查询。"
+    },
+    "internal/app/history_checkpoint.go:encodeAppFilterState": {
+      "kind": "execution",
+      "digest": "edfa0f455417288fd25bd73ea3040d7120a91fcc30c8c207c7555f55861baf61",
+      "reason": "编码过滤状态经过独立的查询转换，引用包含与隐藏集合均复制。"
+    },
+    "internal/app/history_checkpoint.go:encodeAppQueryFailure": {
+      "kind": "execution",
+      "digest": "9306e960acaeeb0dbb8626d410c23cff5e41f78beb858be6ca3355bfe20395c4",
+      "reason": "输出失败或中断查询的原提交范围与原因，不将其编码为执行请求。"
+    },
+    "internal/app/history_checkpoint.go:encodeAppliedHistory": {
+      "kind": "execution",
+      "digest": "05a9657ca279fa3154fb0b20e85d4d02573df9ebbc83bd2f18a327d70f17fcda",
+      "reason": "保存已应用历史范围与页面选择时分离可变集合，保持已加载计数和顶部标识。"
+    },
+    "internal/app/history_checkpoint.go:encodeHistoryInputs": {
+      "kind": "execution",
+      "digest": "fde385dd33219cda6cd427f691c4c02707ec4f6aa2b72cb5eefd27bf217e77cf",
+      "reason": "将历史输入、路径、日期和筛选草稿按旧格式输出，不重演过滤。"
+    },
+    "internal/app/history_checkpoint.go:encodeHistoryPosition": {
+      "kind": "execution",
+      "digest": "62c2a0621fb3cf2e73c39a931e38dfd33308d38716e8c2b8b87f2fcde3404669",
+      "reason": "写出历史表、图形和条件区阅读值，不把控件代次带入恢复数据。"
+    },
+    "internal/app/history_checkpoint.go:encodeMainTraversal": {
+      "kind": "execution",
+      "digest": "16d4f697299b0dfae1b7bc9cd5450aeefb16016cb901befdead52d1c87b192cd",
+      "reason": "写入旧版本所需的仓库级日期、查询和折叠字段，未改变主历史页记录。"
+    },
+    "internal/app/history_checkpoint.go:encodeRequestedHistory": {
+      "kind": "execution",
+      "digest": "e22ea799da724e7edb330d5f68d58b8be49140490ea97c08f29882309b9408a7",
+      "reason": "编码请求与失败的独立指针，保留空缺与关联来源。"
+    },
+    "internal/app/history_checkpoint.go:installAppliedHistory": {
+      "kind": "execution",
+      "digest": "9f4615f7c9bf738fbbe1fe47018df1d593f0e166cd79f77a1dff8cca44015004",
+      "reason": "先按旧文件页兼容规则补足已应用路径，再由历史状态恢复引用和提交范围。"
+    },
+    "internal/app/history_checkpoint.go:installHistoryInputs": {
+      "kind": "execution",
+      "digest": "a0f038f0a2c1e3b39fffb535cd75d56dde1120b2533ab3616f77a25a3dd70824",
+      "reason": "恢复输入使用历史功能的输入值，草稿与实际查询保持分离。"
+    },
+    "internal/app/history_checkpoint.go:installHistoryPosition": {
+      "kind": "execution",
+      "digest": "728a126e321a026fb5c9348fa6aa6d9d831d0c79d134470b57934fa4fdaaf6aa",
+      "reason": "在存在历史的页面恢复位置，分别推进条件、列表和图形的阅读版本。"
+    },
+    "internal/app/history_checkpoint.go:installLegacyFilterDraft": {
+      "kind": "execution",
+      "digest": "f62579879fe378df5dd8f375bc1b6773211aba99af46c25b626486a6e2a13a5c",
+      "reason": "只把旧版本未提交的路径与日期带回编辑草稿，未将其作为新查询提交。"
+    },
+    "internal/app/history_checkpoint.go:installMainTraversal": {
+      "kind": "execution",
+      "digest": "ad215a03e725ebbaeb781380c82eb66f46348db3182306a751c40f73b3c52479",
+      "reason": "先安装旧主列表的引用、折叠和条件，再从已显示的搜索更新范围，供无页面记录的旧工作区使用。"
+    },
+    "internal/app/history_checkpoint.go:installRequestedHistory": {
+      "kind": "execution",
+      "digest": "adc7829fe3325887b419b8acf4c02a52ffe3dc8f7f9c25cf2355c3551847058e",
+      "reason": "复制待请求和失败状态，保留原中断或失败请求作为重试依据，并记录输入已安装。"
+    },
+    "internal/app/history_checkpoint.go:restoreHistoryQuery": {
+      "kind": "execution",
+      "digest": "69b3445943f21f979eb41defdaa3221b7440fc2b0d61b35296521b324763f0c4",
+      "reason": "仓库确认后从当前仓库和保存范围重建历史查询，批次限制仍由调用者给出。"
+    },
+    "internal/app/history_checkpoint.go:restoreHistoryReading": {
+      "kind": "execution",
+      "digest": "17e2112687e93781ce4b2a1835fe7621229240ebc5b64a7f8b235e901ef4e5d1",
+      "reason": "历史读取成功后先映射图形光标，再按顶部提交在可见行中定位，找不到时保留旧行号。"
+    },
+    "internal/app/history_checkpoint.go:savedFilterDraft": {
+      "kind": "execution",
+      "digest": "33c57841ebd8da1f8bba7e3e6b2c760dfd5ee9770525f46c93953968b0df98a6",
+      "reason": "仅对有历史和保存输入的页面迁移旧筛选草稿，否则沿用当前草稿。"
+    },
+    "internal/app/history_checkpoint.go:savedHistoryPath": {
+      "kind": "execution",
+      "digest": "250ac93044938a3bd680f1b2e4be9e653398f751c020a873a6db611d002e0b44",
+      "reason": "旧文件页缺少已应用路径时使用输入路径，其他页面始终使用保存的查询路径。"
+    },
+    "internal/app/input_checkpoint.go:captureFocusedInputs": {
+      "kind": "execution",
+      "digest": "3babc851134e24262894b7a43fa103b0a302eaf2e282ee02a135a40072182d93",
+      "reason": "采集当前输入姿态、焦点和恢复标记，稍后按未消费焦点覆盖顺序确定最终值。"
+    },
+    "internal/app/input_checkpoint.go:captureUnconsumedFocus": {
+      "kind": "execution",
+      "digest": "7c51da0a89402e04c6a9a46d9149579cf74c589c4149dc507b9bbfb216354039",
+      "reason": "尚未安装的原焦点优先于刚启动时的瞬时空焦点，未重新申请焦点。"
+    },
+    "internal/app/input_checkpoint.go:decodeAppInputPosition": {
+      "kind": "execution",
+      "digest": "fde9429d38cd5b61198b6aa56e8fb916d23f704c4eae55614ce6667ec021a5eb",
+      "reason": "解码输入锚点、光标和聚焦状态，原样保留零位置。"
+    },
+    "internal/app/input_checkpoint.go:decodeFocusedInputs": {
+      "kind": "execution",
+      "digest": "bf579a7b258e41dd8ab51be35bc4abf187e565803c2ad5f2197b87a2a570d214",
+      "reason": "按稳定控件键还原输入姿态表、焦点与重启标识，不触发内容变更。"
+    },
+    "internal/app/input_checkpoint.go:encodeAppInputPosition": {
+      "kind": "execution",
+      "digest": "9903e64d00a40da0fe59d55afe7ad4d1beeb0fe0ab5c58629e80f2a80ff7d6f3",
+      "reason": "仅将输入锚点、插入位置和焦点标志写入旧记录。"
+    },
+    "internal/app/input_checkpoint.go:encodeFocusedInputs": {
+      "kind": "execution",
+      "digest": "67c516c5f99d549dbc0683a703a577480e756201ca3117dae7308dbf231f1cbc",
+      "reason": "独立转换输入位置表并保留焦点与恢复标记，未加入输入组件对象。"
+    },
+    "internal/app/input_checkpoint.go:installFocusedInputs": {
+      "kind": "execution",
+      "digest": "7e4c1cbfa47fe1b0b7f60b82f2d468372d7362256d4a729418e7dd1d10e0fee0",
+      "reason": "将输入记录交回工作区生成当前和待恢复两份姿态，未消费的位置留到组件挂载。"
+    },
+    "internal/app/layout_checkpoint.go:captureLegacyPageLayouts": {
+      "kind": "execution",
+      "digest": "501c6f2164fa30736e58a5f2c9b76902f5951351d15fdf29adea238c198fa9d3",
+      "reason": "顶层采集会话和来源后再去掉已由标签布局接管的旧列信息，保留原迁移顺序。"
+    },
+    "internal/app/layout_checkpoint.go:captureTabLayouts": {
+      "kind": "execution",
+      "digest": "3ede8ad2312182b8b283778e13ede2efcfccd14f9decc68b40f662b9a8f37ba7",
+      "reason": "捕获已提交的标签布局表，编码时独立转换各页种的列与分隔值。"
+    },
+    "internal/app/layout_checkpoint.go:installTabLayouts": {
+      "kind": "execution",
+      "digest": "c789e9413c94b5c5cf29449ebb35d0d2098cd28bd79c31e5884f9e3542d5f2d3",
+      "reason": "按快照、活动位置、会话和来源阅读恢复标签布局，先于界面挂载完成。"
+    },
+    "internal/app/logs_checkpoint.go:captureLogWindow": {
+      "kind": "execution",
+      "digest": "49e292d2e1b6c9a24159ec6e9828a0f6f846f4f1bbf5400b328a474b0b18cf8f",
+      "reason": "日志功能只保存窗口、筛选和各视图阅读值，不拷贝正在运行的诊断任务。"
+    },
+    "internal/app/logs_checkpoint.go:decodeAppSavedLogView": {
+      "kind": "execution",
+      "digest": "5b9634efdddbde0aeae745aa27b86d7b4a314a0d5e84d3f8317be40857e4d04a",
+      "reason": "解码单个日志视图的详情、过滤、跟随和锚点，阅读状态与原记录分离。"
+    },
+    "internal/app/logs_checkpoint.go:decodeLogWindow": {
+      "kind": "execution",
+      "digest": "0a9fa2d1e88d0f8c01c4f48c442fcdcf58cae3e36295c46b935c5b0814d469f3",
+      "reason": "还原面板级诊断选项和各日志视图，明确保留旧版单视图字段。"
+    },
+    "internal/app/logs_checkpoint.go:encodeAppSavedLogView": {
+      "kind": "execution",
+      "digest": "83621f077a54f39d4a273f33c5ad16b1101482d3aa7e7e32772718e79b7c3106",
+      "reason": "按原控制台字段编码当前详情与任务身份、来源、滚动及过滤输入，不序列化日志缓冲。"
+    },
+    "internal/app/logs_checkpoint.go:encodeLogWindow": {
+      "kind": "execution",
+      "digest": "ab910e9ac57fad193956c73b5075c60d93f90c482535cb3c9ded78bedcdf131c",
+      "reason": "逐项保存诊断窗口与控制台状态，区分未设置的阅读和已清空的筛选。"
+    },
+    "internal/app/logs_checkpoint.go:installLogWindow": {
+      "kind": "execution",
+      "digest": "838fe40940d20cfb31ac54ff8112d308ee3978cbcd58f544613a5a643a530575",
+      "reason": "先安装日志控制器保存值，只有原诊断窗口已打开时才按原宿主恢复显示。"
+    },
+    "internal/app/navigator_checkpoint.go:*App.restoreNavigatorContext": {
+      "kind": "execution",
+      "digest": "04432eda59f7a74096bdae456e0f2f6c9f084d317a29b117ade61467f306a943",
+      "reason": "启动仓库就绪后只为仍打开且输入会话相同的导航面板重新绑定当前仓库，不覆盖新草稿。"
+    },
+    "internal/app/navigator_checkpoint.go:captureNavigatorWindow": {
+      "kind": "execution",
+      "digest": "fe12f2bc3bf0d2eaa3bb9ea75bf765bed357616f2bfa29af4610ee9f5aa46c25",
+      "reason": "采集导航窗口开关、分类、输入和选择，临时候选项不保存。"
+    },
+    "internal/app/navigator_checkpoint.go:captureSessionVisits": {
+      "kind": "execution",
+      "digest": "3d053bb957dde1f045d4803e3fdf28fe5651b17047f3333dcfd92a0e751a8aa7",
+      "reason": "会话按原访问次序与当前下标捕获历史访问，页面内容由访问所属页面提供。"
+    },
+    "internal/app/navigator_checkpoint.go:decodeNavigatorWindow": {
+      "kind": "execution",
+      "digest": "17e2412475d50d961e3e51d2d86de1035a1921d9acb457a214aca36968249fc8",
+      "reason": "读取原导航查询、分类、选中行与面板开启标志，不重新提交搜索。"
+    },
+    "internal/app/navigator_checkpoint.go:decodeSessionVisits": {
+      "kind": "execution",
+      "digest": "7a27f3fd893adc67c281c069e460c945df5ec17db36332b987806909a6a7f438",
+      "reason": "解出会话轨迹及访问页副本，长引用序列只在新解码的数据内部共享。"
+    },
+    "internal/app/navigator_checkpoint.go:encodeNavigatorWindow": {
+      "kind": "execution",
+      "digest": "283be0bd450f5ad073ed2b1e767df9c5822eea629983d577ca152e3b5b7d0e9c",
+      "reason": "写回旧 Palette 与导航字段，不加入运行时输入会话编号。"
+    },
+    "internal/app/navigator_checkpoint.go:encodeSessionVisits": {
+      "kind": "execution",
+      "digest": "32f445b11c6f0ecdd70ddabc78ec4a099b513b46f375c511cd4dde3266f5244a",
+      "reason": "通过轨迹转换器保存访问列表和下标，不持有活动视图的指针。"
+    },
+    "internal/app/navigator_checkpoint.go:installNavigatorContext": {
+      "kind": "execution",
+      "digest": "bae2837961372bf788e6331f4564bbc546f0eca537723e5af70d4ac491376bc2",
+      "reason": "作为面板收尾的首个步骤续接导航上下文，未保存面板时也检查先前延迟的恢复。"
+    },
+    "internal/app/navigator_checkpoint.go:installNavigatorWindow": {
+      "kind": "execution",
+      "digest": "39e1eda3e6a1ca6a7c2f9ea1c29771a12c0597167db7df27f72bc03ee7a40b58",
+      "reason": "导航面板从已保存值与当前仓库重建，只有原面板打开时才记下待绑定输入会话。"
+    },
+    "internal/app/navigator_checkpoint.go:installSessionVisits": {
+      "kind": "execution",
+      "digest": "9bfb7898dd300cb1c8c2c102b199345e316b9f9cd0ce46ec26719c9577258121",
+      "reason": "仓库页面安装后恢复可匹配的访问记录，不新增访问动作。"
+    },
+    "internal/app/notification_checkpoint.go:captureNotificationHistory": {
+      "kind": "execution",
+      "digest": "13ce2a6916892169577d297cbfdb42b28397e2206b426d6724fc4e59e46961cf",
+      "reason": "采集通知历史交给同步编码器，运行时弹窗不纳入保存。"
+    },
+    "internal/app/notification_checkpoint.go:installNotificationHistory": {
+      "kind": "execution",
+      "digest": "11966ae6a8d098ddce8ceaf9ccefd17f2cea1789005cc38ecb5dc4e639c04310",
+      "reason": "工作区加载时由通知所有者安装历史记录，不重新弹出旧通知。"
+    },
+    "internal/app/operations_checkpoint.go:captureOperationsWindow": {
+      "kind": "execution",
+      "digest": "03bb0634065e98b89445680e7edad13b76ce317859749396f251bd9d0c7a2264",
+      "reason": "操作历史功能保存列表选择、过滤、展开和阅读位置，不带执行通道。"
+    },
+    "internal/app/operations_checkpoint.go:decodeOperationsWindow": {
+      "kind": "execution",
+      "digest": "3c37fbd0f3b88d325e875cbf648fb42f67e8e3163b1e5a032a2e8032b45c46b2",
+      "reason": "还原操作历史的窗口、结果与仓库筛选及展开项，不恢复执行能力。"
+    },
+    "internal/app/operations_checkpoint.go:encodeOperationsWindow": {
+      "kind": "execution",
+      "digest": "a3697b8d95e5328e17b6724701e3cb52aa5afc6011da149df2eba264e747a080",
+      "reason": "操作面板只写入既有历史显示字段，保持标识与列表位置独立。"
+    },
+    "internal/app/operations_checkpoint.go:installOperationsWindow": {
+      "kind": "execution",
+      "digest": "c5ae57ae2eb1caee6ceb6fa9dfc4eeaa51f10f1d5ec9a0bb232e4b73803e315a",
+      "reason": "操作历史安装沿用原宿主与保存值，未重复执行历史命令。"
+    },
+    "internal/app/page_checkpoint.go:applyRestoredPageInputs": {
+      "kind": "execution",
+      "digest": "422a6a7cc3d5ab2308acb01db3b5b8d53cf88938008333ff10abd2a94386677d",
+      "reason": "读取完成后先保留实时输入与详情焦点，已安装输入的讨论视图也取最新值，再安装快照并覆盖回实时草稿。"
+    },
+    "internal/app/page_checkpoint.go:capturePageDrafts": {
+      "kind": "execution",
+      "digest": "417bceb873592df0f41796525605eee12a5ab3d5aa8c08a5372f13c22a81cc6c",
+      "reason": "页面草稿通过当前页的输入采集器生成，标签名沿用专门映射。"
+    },
+    "internal/app/page_checkpoint.go:capturePageIdentity": {
+      "kind": "execution",
+      "digest": "03dba1bdaf804dffb6cd2d314579fcc8bbf229caba4f635d342e6cd721dcee19",
+      "reason": "采集稳定页号、仓库位置、标题、页面种类和提示，不保留仓库对象。"
+    },
+    "internal/app/page_checkpoint.go:capturePagePositions": {
+      "kind": "execution",
+      "digest": "b77c920511c29ffe2d06dec82a5180286dc1d21a86767f4d6bd025bfe8c1c9c3",
+      "reason": "从阅读登记表捕获页面所有者的位置，供历史顶部锚点等后续步骤使用。"
+    },
+    "internal/app/page_checkpoint.go:captureReaderMode": {
+      "kind": "execution",
+      "digest": "291a6371e70f3d72c580efffcf6fd7b18712367c95312a0d62b8252ceed753bd",
+      "reason": "保存当前文件模式、预览选择、独立文件标志、路径与来源修订。"
+    },
+    "internal/app/page_checkpoint.go:captureReadingDestination": {
+      "kind": "execution",
+      "digest": "4444e1a62dd762bfb7d917f36eed61e9b7e38fe8cac866b6d284da2ea1d3f3b1",
+      "reason": "使用可持久化阅读目标保留提交、比较范围与单文件路径，避免保存短期读取身份。"
+    },
+    "internal/app/page_checkpoint.go:captureSessionIdentity": {
+      "kind": "execution",
+      "digest": "f95fb1c1945652ba25bb40d089a404adddcd53ea52063c606692b14a007704c7",
+      "reason": "保存会话对应的位置与临时工作树信息，来源身份留给目录核对。"
+    },
+    "internal/app/page_checkpoint.go:captureWaitingDrafts": {
+      "kind": "execution",
+      "digest": "ddcf4b23f5aaacf7b11760a1f2b760bf5048072897aa62bd66a95ba8dfcfe95e",
+      "reason": "等待中只有输入已经安装时才采用当前草稿，防止用空控件覆盖未恢复输入。"
+    },
+    "internal/app/page_checkpoint.go:captureWaitingPageIdentity": {
+      "kind": "execution",
+      "digest": "36cfd5451f0512f057cde98131090e9a020b2b738bab1aa8f77fc4e37b09d118",
+      "reason": "在未读页面记录上更新存活页号，保留尚未发布的提交和阅读值。"
+    },
+    "internal/app/page_checkpoint.go:installPageDrafts": {
+      "kind": "execution",
+      "digest": "e9b311f8bbcf6b2691a16c2d1aef560e2fecf5ee1a6c51310a5e369102b2f794",
+      "reason": "草稿存在时经输入登记表安装各所属功能的值，缺失时保留默认输入。"
+    },
+    "internal/app/page_checkpoint.go:installPageIdentity": {
+      "kind": "execution",
+      "digest": "eba0d8ce3e0bc2353cc2453dd74231a034c288cb18034e6f26547591b2454e39",
+      "reason": "只在存在稳定页号时替换原标识，并还原页面提示，不生成新页面或访问。"
+    },
+    "internal/app/page_checkpoint.go:installPagePositions": {
+      "kind": "execution",
+      "digest": "49b9cce459f722de756e2c4d9bcf91b8de4944cc3c19c6a0daf2b2902517bde6",
+      "reason": "阅读子记录通过统一顺序交给各阅读所有者，缺省时不安装。"
+    },
+    "internal/app/page_checkpoint.go:installReaderMode": {
+      "kind": "execution",
+      "digest": "65e589f191d3fd9f1ff6ffaabb1b8047639b2f0b5162ce8f2694aa3f7905db13",
+      "reason": "用页状态的替换方法恢复模式、预览、独立文件、修订和路径，保持可见目标一致。"
+    },
+    "internal/app/page_checkpoint.go:installReadingDestination": {
+      "kind": "execution",
+      "digest": "28de98d5167d3f96b4ff291f543df2c693c7e9729e5e526635ea0387ea7fdf4d",
+      "reason": "按原阅读模型安装保存的比较和路径，未绕开目标归属检查。"
+    },
+    "internal/app/page_checkpoint.go:installSessionIdentity": {
+      "kind": "execution",
+      "digest": "f65dc4d04e6d3396c99e2ab22c7fb448354a5badabf68c52265c223be25f9c40",
+      "reason": "会话身份阶段只恢复临时标识，真实 Git 身份仍取自发现结果。"
+    },
+    "internal/app/palette_checkpoint.go:captureActiveCommandLayout": {
+      "kind": "execution",
+      "digest": "9ffe2a4713d3168fc4f4ab6801813a03a1fee535007a667ec003d20561ba1fe9",
+      "reason": "采集工作区前先读取当前命令面板的布局，仍在应用线程完成。"
+    },
+    "internal/app/palette_checkpoint.go:captureCommandWindow": {
+      "kind": "execution",
+      "digest": "f3523585fab0a7476f069eda58ac34f0629a74cf6b3a46474c333e34860e8c0d",
+      "reason": "命令面板捕获通过原面板快照接口取得当前输入与结果展示值。"
+    },
+    "internal/app/palette_checkpoint.go:captureDefinitionDrafts": {
+      "kind": "execution",
+      "digest": "e85fae872868e64039b756f1f3df2a4301c3a839a9543a907e9a9366ccfe241e",
+      "reason": "采集命令定义编辑草稿与阅读位置，不编译或提交草稿。"
+    },
+    "internal/app/palette_checkpoint.go:captureLibraryWindow": {
+      "kind": "execution",
+      "digest": "bf4f3bebb849ae05cd022642cc7059254cd617cf00044a70e468ec5490445f45",
+      "reason": "保存命令库当前展示和选择，未重新装载定义。"
+    },
+    "internal/app/palette_checkpoint.go:installCommandWindow": {
+      "kind": "execution",
+      "digest": "99b45c805a020c046f6bd059e79655eb7ed33b8d8c996aef76a5415ac98004d0",
+      "reason": "在其他面板恢复结束后安装命令面板快照，不执行其选中命令。"
+    },
+    "internal/app/palette_checkpoint.go:installDefinitionDrafts": {
+      "kind": "execution",
+      "digest": "dd63f2661103265746cb66b850c52b7ef901680149ce05e813d466014eac27dc",
+      "reason": "定义草稿在命令库恢复后安装，供旧焦点键迁移使用。"
+    },
+    "internal/app/palette_checkpoint.go:installLegacyDefinitionFocus": {
+      "kind": "execution",
+      "digest": "bcef7cf7e30be33b4b37ac970b4764278d018a733234257311aac2f8f0fb1b4a",
+      "reason": "仅在旧定义键有效且草稿仍存在时转换编辑器焦点，光标范围使用新编辑器自身保存值。"
+    },
+    "internal/app/palette_checkpoint.go:installLibraryWindow": {
+      "kind": "execution",
+      "digest": "e09333325025521afc6536f411445fdb3d72844733d92ab766873afe0b292bf1",
+      "reason": "恢复命令库的现有保存值，先于定义草稿和序列处理。"
+    },
+    "internal/app/reading_checkpoint.go:captureReadingOptionsRecord": {
+      "kind": "execution",
+      "digest": "eac878f4526ef1ddb8d929fafd317ad9ff08f4ddfd9ddd0e0915f8646f61760f",
+      "reason": "将页级阅读选项编码为可选记录，保留来源折行的显式配置。"
+    },
+    "internal/app/reading_checkpoint.go:installReadingOptionsRecord": {
+      "kind": "execution",
+      "digest": "e08bd58dbc3eac6067b109c99a510849d279d790cb7969c44bf0fb99894e479f",
+      "reason": "从旧阅读记录解析继承和覆盖选项，未改变应用全局偏好。"
+    },
+    "internal/app/search_checkpoint.go:captureEarlierSearch": {
+      "kind": "execution",
+      "digest": "2ba6d1ca321200bdd17f09ffa12449f0967c537e2d5227f81055ba2031d3f4b3",
+      "reason": "在补入新输入前处理没有输入描述的旧搜索记录，保留旧查询的已提交含义。"
+    },
+    "internal/app/search_checkpoint.go:captureMatchReading": {
+      "kind": "execution",
+      "digest": "695612cccf35b2a56bb7a0c8257b2f29cef9817acefdc9789a4ecf9a42dfca0c",
+      "reason": "先接收有效的搜索组件姿态，再从搜索状态保存结果行、目标与选区。"
+    },
+    "internal/app/search_checkpoint.go:capturePageSearch": {
+      "kind": "execution",
+      "digest": "aa8a66166ad382e84de68219f45596c4b1e4553c434a52b28e445b1e0a25acb2",
+      "reason": "仅保存已应用搜索与待重建范围，未提交文字留给输入阶段。"
+    },
+    "internal/app/search_checkpoint.go:captureSearchRecordInputs": {
+      "kind": "execution",
+      "digest": "e365272c89c402a89360a7a3a0d7815b648b20ffbed632f039d187532464322e",
+      "reason": "搜索记录面板只保存开关和筛选文字。"
+    },
+    "internal/app/search_checkpoint.go:captureWaitingSearch": {
+      "kind": "execution",
+      "digest": "dce4ce488fb3aad29fe9c09b35225e6b30e9d76bebacd3c79b3dce140f750fde",
+      "reason": "正常页面捕获后补入等待中的搜索目标，不将旧结果误作新目标。"
+    },
+    "internal/app/search_checkpoint.go:decodeMatchReading": {
+      "kind": "execution",
+      "digest": "002474c08642937c5d75a5c85f7d29b2ed6c4305d8a2cde2dc3eb1194f4cf14d",
+      "reason": "还原匹配列表位置、锚点、选择行和目标，相关数组与指针独立复制。"
+    },
+    "internal/app/search_checkpoint.go:decodePageSearch": {
+      "kind": "execution",
+      "digest": "e81a20d780b17a483c7b12a4a35bb811f6922dc57587a8c17f539c44efaca2f5",
+      "reason": "还原搜索提交标志、已提交文字、正则设置和子集，不执行搜索。"
+    },
+    "internal/app/search_checkpoint.go:decodeSearchRecordInputs": {
+      "kind": "execution",
+      "digest": "0539fb6d1af8d868147855114595449b731cd52e466e4d0632d910ff54572438",
+      "reason": "输入记录读取搜索历史面板的原开关和筛选。"
+    },
+    "internal/app/search_checkpoint.go:encodeMatchReading": {
+      "kind": "execution",
+      "digest": "ec7cba4febba44c6cf843447250ed820a2b749b9e9560acc6308c8478dca84e4",
+      "reason": "编码匹配项、选区目标和列表位置，保留空目标与未出现的锚点。"
+    },
+    "internal/app/search_checkpoint.go:encodePageSearch": {
+      "kind": "execution",
+      "digest": "ff62a9a92575c3b5a97f7503730533679fc1321574b1192b507dff8c81c3cf3f",
+      "reason": "保留搜索的已应用描述与子集顺序，不把草稿当作已提交搜索。"
+    },
+    "internal/app/search_checkpoint.go:encodeSearchRecordInputs": {
+      "kind": "execution",
+      "digest": "fe7ce725452447c5c6b7c327dfced0c5183bd383a6fececa02e8c77660ebad40",
+      "reason": "将搜索历史输入按原控件字段写入页面输入记录。"
+    },
+    "internal/app/search_checkpoint.go:installMatchReading": {
+      "kind": "execution",
+      "digest": "d9ea9317d80d8012e49eb8d7f679b6e758ff0ee0425cfff9b8e7fdade83e56d7",
+      "reason": "只先恢复结果区滚动位置，匹配行身份待结果返回再核对。"
+    },
+    "internal/app/search_checkpoint.go:installPageSearch": {
+      "kind": "execution",
+      "digest": "368913053460a42f42ba3756e1bee69d9781448d6e5af2cff01b632336d75908",
+      "reason": "页面安装搜索子集时由搜索状态复制范围，未在输入安装阶段发起查询。"
+    },
+    "internal/app/search_checkpoint.go:installSearchRecordInputs": {
+      "kind": "execution",
+      "digest": "4e2800180bc8ac260e5649b4b54bcbaccb90d9d5be04c54cff857a6227aece2b",
+      "reason": "搜索记录面板根据保存的输入值还原，保持当前内容和任务独立。"
+    },
+    "internal/app/search_checkpoint.go:normalizeLegacySearch": {
+      "kind": "execution",
+      "digest": "24523e9f21c18d2c89c08a7b2e22d45e3cf708375daf7b5454b24d36bed6cc29",
+      "reason": "只迁移无输入记录的旧搜索页，使用功能自己的旧查询转换规则。"
+    },
+    "internal/app/search_checkpoint.go:restoreCodeSearch": {
+      "kind": "execution",
+      "digest": "a4a64ef0db5eeff5b10782735f747eb0f0ead094214fa9de4137e35d59aa3dfa",
+      "reason": "按有无现代草稿及已提交查询判断是否需要搜索内容重建。"
+    },
+    "internal/app/sequence_checkpoint.go:captureSequenceProgress": {
+      "kind": "execution",
+      "digest": "7a013f0d4b8d0a6bc1ee8db8477f243f027f3ac92245f77fb99965c9ec9ed6c4",
+      "reason": "采集组合命令进度用于展示，不把原执行器和任务引用留到重启。"
+    },
+    "internal/app/sequence_checkpoint.go:installSequenceProgress": {
+      "kind": "execution",
+      "digest": "69f375120f07affd99c5b719a94c84402837b2cca596f6ccf7c58d26b467b624",
+      "reason": "安装序列历史和已保存进度，不再次提交序列步骤。"
+    },
+    "internal/app/session.go:*App.sessionForPage": {
+      "kind": "execution",
+      "digest": "d6e2e657a5c64dc7058e82df928ad41ba097162f4c53a9438a5bf2eaac95a4e9",
+      "reason": "按原标签遍历定位页面对象的实际所属会话，未改变页面或索引。"
+    },
+    "internal/app/settings_checkpoint.go:captureSettingsWindow": {
+      "kind": "execution",
+      "digest": "85f4d5fde3e0e995a9bd02cc88e13fa32ca4d3437c4e1af4be96759dce89315a",
+      "reason": "设置功能通过宿主保存编辑草稿、输入位置和分类，未写入用户设置文件。"
+    },
+    "internal/app/settings_checkpoint.go:decodeSettingsWindow": {
+      "kind": "execution",
+      "digest": "c1613e55f2021f8d3c26790225f7157c0731efa564229ff1faae35d0a3afcf31",
+      "reason": "解码面板类别、滚动、设置草稿与可选数字输入，保持未设置值。"
+    },
+    "internal/app/settings_checkpoint.go:encodeSettingsWindow": {
+      "kind": "execution",
+      "digest": "0df19da30031d99bde27cc2df16909a6297ac5c6380167aa57a4397394ec541b",
+      "reason": "按原配置格式输出阅读偏好草稿及各数字编辑记录，未保存原生控件。"
+    },
+    "internal/app/settings_checkpoint.go:installSettingsWindow": {
+      "kind": "execution",
+      "digest": "dd6c1a798ece8d0e8ed67d265a3ec784fd7791c2ec2fb53ee018fd6fc09155d1",
+      "reason": "设置窗口在主题面板之后恢复，保留从主题编辑器返回设置的原有关系。"
+    },
+    "internal/app/sidebar_checkpoint.go:captureSidebarPage": {
+      "kind": "execution",
+      "digest": "2cf08242a3c798b38bc35fed4f7495f9e879c6f4f2c05652e0b017470c0479d3",
+      "reason": "经侧栏的完整保存接口采集页面控制值和滚动位置，保留映射副本。"
+    },
+    "internal/app/sidebar_checkpoint.go:captureWaitingSidebar": {
+      "kind": "execution",
+      "digest": "13d141b5c2babe8610282dc5701269177fa4ad56f6e06dca9e018233f68d9965",
+      "reason": "等待页面也以当前侧栏控制和位置更新记录，未改变原查询或访问历史。"
+    },
+    "internal/app/sidebar_checkpoint.go:decodeAppSidebarOrder": {
+      "kind": "execution",
+      "digest": "7d52b325ed165f18f7c382f7e686fe171ed98806bbbf97785ef520275b532a36",
+      "reason": "单个侧栏分组排序从 v2 还原，保留目录优先和星标优先两个开关。"
+    },
+    "internal/app/sidebar_checkpoint.go:decodeMainSidebar": {
+      "kind": "execution",
+      "digest": "e0d9bd1467603d06e60ec3144cae486baf320411b209ab380e854af50065e558",
+      "reason": "还原仓库旧侧栏范围、各组排序、折叠集合和位置，仍保留 RefsOnly 兼容标记。"
+    },
+    "internal/app/sidebar_checkpoint.go:decodePageSidebar": {
+      "kind": "execution",
+      "digest": "0cba225f400f55d6411f663b0c9fc2ef38443b9e5e46aef7f51635ab7ccaa023",
+      "reason": "嵌套侧栏记录完整解出筛选、排序、光标、折叠和位置，映射与磁盘副本分离。"
+    },
+    "internal/app/sidebar_checkpoint.go:decodeSidebarControls": {
+      "kind": "execution",
+      "digest": "3410e0671b262443862aca4b1cf70bf94e94b22f9b864a2c3f1b09b9221dd668",
+      "reason": "读取旧会话筛选、排序文字和光标键，未在解码时替换未知值。"
+    },
+    "internal/app/sidebar_checkpoint.go:decodeSidebarPage": {
+      "kind": "execution",
+      "digest": "1a6397d6ab00b151867c3dee2fc68f7ee599cb0fc311d91a661459a50e21ea9c",
+      "reason": "页面无侧栏记录时保持空指针，让安装阶段按旧会话信息回填。"
+    },
+    "internal/app/sidebar_checkpoint.go:encodeAppSidebarOrder": {
+      "kind": "execution",
+      "digest": "990d05f0015ff31737b712f291e312441dd6fb32685a3c0ec2e23d047e7d8264",
+      "reason": "将分组顺序与两个优先标志明确写入原排序类型。"
+    },
+    "internal/app/sidebar_checkpoint.go:encodeMainSidebar": {
+      "kind": "execution",
+      "digest": "1ad6e6c7ada077a7809ed17db7e862cb57d59f3d7c1000c23c5762d7c59c2385",
+      "reason": "保存兼容侧栏信息时复制排序与折叠字典，按旧列表位置字段输出。"
+    },
+    "internal/app/sidebar_checkpoint.go:encodePageSidebar": {
+      "kind": "execution",
+      "digest": "6709ef48b849301525410ff6c3519614f3d52532c023e7c5c624feccf508b25d",
+      "reason": "转换侧栏所有控制项及滚动位置，保留独立映射，不保存用于触发定位的序号。"
+    },
+    "internal/app/sidebar_checkpoint.go:encodeSidebarControls": {
+      "kind": "execution",
+      "digest": "c2f8dee50493f533467b141d7ab1d70ce713eb328406e417dce139b9aef23393",
+      "reason": "把仓库级筛选、排序和光标保留在旧会话字段，供早期存档读取。"
+    },
+    "internal/app/sidebar_checkpoint.go:encodeSidebarPage": {
+      "kind": "execution",
+      "digest": "6b0904389a35d08bae0dcea750ce7923e684d42f0d7f2251eed712ac393c8d45",
+      "reason": "页面侧栏记录只在原值存在时编码，缺失与默认侧栏保留区别。"
+    },
+    "internal/app/sidebar_checkpoint.go:installMainSidebar": {
+      "kind": "execution",
+      "digest": "bcccc2d946eca918f2a08caec3b0b50611dacb2a6ab6bc7dbdad8009a8a282d7",
+      "reason": "主页面先恢复侧栏位置、排序和展开项，旧 RefsOnly 仅在缺少范围时生效。"
+    },
+    "internal/app/sidebar_checkpoint.go:installSidebarControls": {
+      "kind": "execution",
+      "digest": "66bda69cd04adcd499f2902d8834d35bf23400bbe8bd097ae3782a350f567f90",
+      "reason": "遍历状态就位后恢复旧筛选和光标，排序通过侧栏功能的已知值规则校验。"
+    },
+    "internal/app/sidebar_checkpoint.go:installSidebarPage": {
+      "kind": "execution",
+      "digest": "f8b6801946e842e1698d4f8dd3d5b8439d5bc5f83a0376541977686d7e95dba1",
+      "reason": "通过侧栏所属页面的安装流程恢复控制和位置，不重放显示或导航动作。"
+    },
+    "internal/app/tag_checkpoint.go:captureTagReading": {
+      "kind": "execution",
+      "digest": "2418e86e2a34d0fb33d92a982bd2faa6ab2ee51b329af30d61a44087021b89ba",
+      "reason": "保存标签阅读前先接收当前标签组件姿态，再由标签状态给出坐标。"
+    },
+    "internal/app/tag_checkpoint.go:decodeTagReading": {
+      "kind": "execution",
+      "digest": "928454d5ea8cf18aec534df2711ce60f5f34bae19c11e451cadef61e0191f568",
+      "reason": "将 TagX、TagY 读回标签位置记录，不重新加载标签。"
+    },
+    "internal/app/tag_checkpoint.go:encodeTagReading": {
+      "kind": "execution",
+      "digest": "e927647b2834ce6902e5a2b7c6f1dd64eaaf736dbce5c50129c4de6fb9f89389",
+      "reason": "标签页只写入原横纵阅读位置，排除组件与查询任务。"
+    },
+    "internal/app/tag_checkpoint.go:installLegacyTagName": {
+      "kind": "execution",
+      "digest": "72b1adaca0ab7af65047dcd58197f3a1007170ac10d156442800e83f015a3fd1",
+      "reason": "在恢复输入之后，标签页从历史草稿字段迁移旧标签名，其他页面不改。"
+    },
+    "internal/app/tag_checkpoint.go:installTagReading": {
+      "kind": "execution",
+      "digest": "346b6b9430d4c2ab05eb3b14060331c9c08f9980903a07b2ed98df7ee5bd9f3b",
+      "reason": "标签功能在阅读安装阶段恢复滚动位置，不调用标签打开命令。"
+    },
+    "internal/app/theme_checkpoint.go:captureThemeWindow": {
+      "kind": "execution",
+      "digest": "5fe715c9bb29d615aca0e7a23e901d2c982da6bbe4248e60707b00a5596c34eb",
+      "reason": "主题宿主采集编辑器和窗口位置，草稿颜色映射使用保留未设置状态的单独副本。"
+    },
+    "internal/app/theme_checkpoint.go:decodeThemeWindow": {
+      "kind": "execution",
+      "digest": "cf0ccfa381b7fc36b5e482738d0fa1e217f14da7e97a149dd22478814bec12e3",
+      "reason": "读取主题编辑器记录和位置，未向设置安装未保存的主题。"
+    },
+    "internal/app/theme_checkpoint.go:encodeThemeWindow": {
+      "kind": "execution",
+      "digest": "7e76cab2fb1e67ad3490e2b9021db992319a00aa363326fb9dca086e81d741a0",
+      "reason": "经显式主题格式写出选择和编辑器草稿，保持空映射与未设置的差别。"
+    },
+    "internal/app/theme_checkpoint.go:installThemeWindow": {
+      "kind": "execution",
+      "digest": "6f08fcc937729b73b5223099008a1dac5c8d6a9d5833545181521576f6919524",
+      "reason": "先安装当前主题编辑窗口再刷新显示，保留与设置窗口原有的恢复先后。"
+    },
+    "internal/app/unavailable.go:*App.installSession": {
+      "kind": "execution",
+      "digest": "179af4d00f1cd6f0a30efc25c02d9eadc20bd6d3f90979b4250e68adab32b200",
+      "reason": "合并仓库前先清理旧作业再安装会话，保持恢复标记与前台选择行为。"
+    },
+    "internal/app/unavailable.go:*App.retireMergedSessionJobs": {
+      "kind": "execution",
+      "digest": "2b837b5e20607aea7d68921693cf9f799b8d26ab61678ed4176abcd8a30ef4f9",
+      "reason": "仅自动恢复时停止同一真实仓库的重复会话作业，跳过原对象和不可用占位，避免取消错误端点。"
+    },
+    "internal/app/undo_checkpoint.go:captureSessionUndo": {
+      "kind": "execution",
+      "digest": "504adf940e1e327f5c9c9d73362feefc2af4c7a47e2ab2cea485971891c00921",
+      "reason": "保存撤销状态的两侧独立栈，转换为既有会话记录，未对栈执行移动。"
+    },
+    "internal/app/undo_checkpoint.go:decodeAppSavedUndo": {
+      "kind": "execution",
+      "digest": "069b9d78fad56868863fb1ffa0a6d29b46179281be0ba15e11b71bb6a1fae463",
+      "reason": "解出撤销命令标识、参照、前后条件和可选关闭页，页面经页面登记表独立重建。"
+    },
+    "internal/app/undo_checkpoint.go:decodeAppUndoGroup": {
+      "kind": "execution",
+      "digest": "5578a9962f7ebf59dfd43b81da73e4a22188099467eaa94964af592fb495e96e",
+      "reason": "读取组合撤销的根、名称、定义、修订和计数，不合并记录。"
+    },
+    "internal/app/undo_checkpoint.go:decodeAppUndoReceiptReference": {
+      "kind": "execution",
+      "digest": "a5fb6398df8e6b08cd15fcfb8ee8a0b5a58289e1cfe98c8e0085883ad796ded3",
+      "reason": "还原回执的原命令、操作、执行和载荷关联信息，保留原有效性核对依据。"
+    },
+    "internal/app/undo_checkpoint.go:decodeSessionUndo": {
+      "kind": "execution",
+      "digest": "b76cfab1dd2dcc6330eb1d1d8adfb401a6123795511921d986dc2063c4d624ca",
+      "reason": "逐项解码撤销和重做，保留两侧顺序与空列表区别。"
+    },
+    "internal/app/undo_checkpoint.go:encodeAppSavedUndo": {
+      "kind": "execution",
+      "digest": "2291813720f0428ce9eb03822b032eedc025ae1731ff82a31bf33cb3313f14de",
+      "reason": "按旧记录输出撤销前后状态、书签、分组和可选页面，不写可执行逆向对象。"
+    },
+    "internal/app/undo_checkpoint.go:encodeAppUndoGroup": {
+      "kind": "execution",
+      "digest": "99c92236d38d99785645bc65ceb618fb58e4e1399aff7f34505c10b50ed1b775",
+      "reason": "保存组合分组的范围和定义身份，未改动组合命令的执行进度。"
+    },
+    "internal/app/undo_checkpoint.go:encodeAppUndoReceiptReference": {
+      "kind": "execution",
+      "digest": "db094341450de6de0494a2875aa8aec0cd8b0c513b6199785f7f3b2db67f5fee",
+      "reason": "以原字段编码回执与载荷键，保持旧工作区可核对。"
+    },
+    "internal/app/undo_checkpoint.go:encodeSessionUndo": {
+      "kind": "execution",
+      "digest": "40cfd66b2e5665d57f147242faca9d71dd361bbf10e2dde289eb294476de14a1",
+      "reason": "撤销与重做各自顺序编码，每个关闭页输出到独立目标。"
+    },
+    "internal/app/undo_checkpoint.go:installSessionUndo": {
+      "kind": "execution",
+      "digest": "78105a67b5760fa740ba8790ec547758e153f0e61722f5c0f34c7dfa60376c49",
+      "reason": "先用原与回执相关的校验加载两个栈，再由撤销功能统一整理，未重放撤销或重做。"
+    },
+    "internal/app/updates_checkpoint.go:captureUpdatesWindow": {
+      "kind": "execution",
+      "digest": "137470586705ac978823b7da1de3b81f5c23895768268c106ef549d775527ff9",
+      "reason": "更新面板保存值只取开关，下载和安装任务不入记录。"
+    },
+    "internal/app/updates_checkpoint.go:decodeUpdatesWindow": {
+      "kind": "execution",
+      "digest": "d3183930e1b3f3f90f67bcdb8b148f3f6d30fb90b2f81438d489348565ab44a8",
+      "reason": "恢复数据记录读出原 Updates 布尔值，不改变更新检查时间。"
+    },
+    "internal/app/updates_checkpoint.go:encodeUpdatesWindow": {
+      "kind": "execution",
+      "digest": "64e9c02f524697294dc730702a96785221619fdaa577fbc135f0c400cf2d870a",
+      "reason": "更新窗口按原面板字段输出开关，没有保存本次检查对象。"
+    },
+    "internal/app/updates_checkpoint.go:installUpdatesWindow": {
+      "kind": "execution",
+      "digest": "b1eb82edbac999a1d29fed7197c3080b6da0315f26ff16239d15437df177f274",
+      "reason": "通过更新状态还原窗口可见性，保留原更新引擎和任务。"
+    },
+    "internal/app/versions_checkpoint.go:*App.discardReplacedPickerRestore": {
+      "kind": "execution",
+      "digest": "df2be2e7bbe740298717e37ef70d0fd47946d8873264c3a6c1dd54f4dea0169f",
+      "reason": "只有选择器代次已经被新操作替换才丢弃旧记录，且只清理未安装的修订与查询输入位置。"
+    },
+    "internal/app/versions_checkpoint.go:*App.restorePendingVersionFiles": {
+      "kind": "execution",
+      "digest": "230e1362c722d0299db3f6246f791279ba845ab0fcca5465690b53ce91b8a3e7",
+      "reason": "先处理过期恢复，仓库队列就绪时才从原代次取一次选择器值并恢复。"
+    },
+    "internal/app/versions_checkpoint.go:capturePendingPickerCleanup": {
+      "kind": "execution",
+      "digest": "d41d01e83f35bf7eb8c3c7c39962f72e537ea7b0901bc3c2fe77ca471870832b",
+      "reason": "采集面板前清理已被替换的选择器记录，避免旧焦点进入新快照。"
+    },
+    "internal/app/versions_checkpoint.go:captureUnconsumedPicker": {
+      "kind": "execution",
+      "digest": "8a72aa71f9b78a29253e0c18927c29bf4847b4a284bd9dc64f3a58d90f5713f8",
+      "reason": "未安装且代次仍匹配的选择器保存值覆盖面板快照，防止启动中途退出丢失查询。"
+    },
+    "internal/app/versions_checkpoint.go:captureVersionsWindow": {
+      "kind": "execution",
+      "digest": "c78b8787ac159269152c64e147c7acc52548019581b3eb3706b015cc762a26c5",
+      "reason": "版本选择窗口通过宿主保存来源、输入和列表值，不保存绑定或执行指针。"
+    },
+    "internal/app/versions_checkpoint.go:decodeAppSavedVersionFiles": {
+      "kind": "execution",
+      "digest": "7f9e31e4819562da4996c5c5d44a12571261c2ab95eb267d988226a9e5ebed95",
+      "reason": "从嵌套记录还原版本选择来源、修订和筛选、选中项及位置，保留存在标志。"
+    },
+    "internal/app/versions_checkpoint.go:decodeVersionsWindow": {
+      "kind": "execution",
+      "digest": "d6450f49086f2c7ede8bc240d5c86bb057b8fb3350ffd384a078beab53abee9c",
+      "reason": "版本文件窗口只读取自身的子记录，空窗口与显式关闭保持可区分。"
+    },
+    "internal/app/versions_checkpoint.go:encodeAppSavedVersionFiles": {
+      "kind": "execution",
+      "digest": "c99852b1a1bd258b2314c65df14839dbc810fe4107c860ed43f76b229e5c8d8c",
+      "reason": "输出版本选择的仓库、工作树、来源和编辑位置，排除读取中的候选内容。"
+    },
+    "internal/app/versions_checkpoint.go:encodeVersionsWindow": {
+      "kind": "execution",
+      "digest": "6aebe20ab4a417831830e6f11ab71fd3e097b1516c78d831242e858c2f9c3968",
+      "reason": "将选择器保存值编码到 VersionFiles 原位置，未改变其他面板。"
+    },
+    "internal/app/versions_checkpoint.go:installPendingVersionFiles": {
+      "kind": "execution",
+      "digest": "b17617611b07b05ecaf2c7bf7c344657775ded22f85b0a186a9f327b5b49f006",
+      "reason": "面板恢复收尾在导航上下文之后处理待恢复版本选择器，沿用原打开队列条件。"
+    },
+    "internal/app/versions_checkpoint.go:installVersionsWindow": {
+      "kind": "execution",
+      "digest": "1295d100c7f641000ae5c7e95b3d6714a0beab3827ee68a09216de5fa0160e38",
+      "reason": "安装阶段只记住选择器保存值与当前代次，仓库可用以后才真正接入。"
+    },
+    "internal/app/workspace_checkpoint.go:*visitEncoder.encode": {
+      "kind": "execution",
+      "digest": "1fb402c6e7c3de558c7d772c912013184620bd6b17fa8aa569ece6c85317a7a1",
+      "reason": "同步编码访问记录时复用单会话的临时页和请求，仅借用已冻结长引用列表，短记录照常独立转换。"
+    },
+    "internal/app/workspace_checkpoint.go:*workspaceRecord.encodeSession": {
+      "kind": "execution",
+      "digest": "b03d9b7420f466aaad1cd49a84d48f295e163be2986da3f54414a71e2a5addf1",
+      "reason": "单个来源的会话按普通或流式模式编码，输出值与临时会话分离。"
+    },
+    "internal/app/workspace_checkpoint.go:*workspaceRecord.encodeSessions": {
+      "kind": "execution",
+      "digest": "3c2125a07e9b105697f70260e4025641303993c14e018b145dbbe5ef544bf2bb",
+      "reason": "按会话顺序直接填入目标数组，普通模式保留独立副本，流式模式只允许同步借用。"
+    },
+    "internal/app/workspace_checkpoint.go:captureCheckpointVersion": {
+      "kind": "execution",
+      "digest": "e22913d2242f19a118348f2b02e4bd607480404a484d9d3fc5ce2eb9fcb08c72",
+      "reason": "新建快照显式写工作区版本号，读取兼容版本仍由存储入口控制。"
+    },
+    "internal/app/workspace_checkpoint.go:captureOpenSessions": {
+      "kind": "execution",
+      "digest": "5f0ba8c56ee93f9b21e4951369864b465176643ecc09f3bf09ff1bdec73a8833",
+      "reason": "在命令布局采集后取得现有会话和活动仓库，保持未完成恢复中的活动位置。"
+    },
+    "internal/app/workspace_checkpoint.go:capturePanelRecord": {
+      "kind": "execution",
+      "digest": "c3e95244cf0dea6faf741c6f06f8bcc8b69942baf931c9f643af958e1c811d41",
+      "reason": "顶层面板字段只调用已登记的面板捕获表，不直接读取各个窗口。"
+    },
+    "internal/app/workspace_checkpoint.go:capturePendingRepository": {
+      "kind": "execution",
+      "digest": "6979d96ddd9b15b7811ec855f46e41b063963eea9c30f1c0da39f53f0c37af31",
+      "reason": "已排队的活动仓库仍有效时以其覆盖暂时活动页，用户主动导航后不回退。"
+    },
+    "internal/app/workspace_checkpoint.go:captureSessionPages": {
+      "kind": "execution",
+      "digest": "cbbd9545458807a9557049d08b6e6fc4cb9c476a2a116248d6be753dea73062d",
+      "reason": "按当前页签顺序采集活动页面，按工作树路径排序采集未显示的主页面，保留当前索引。"
+    },
+    "internal/app/workspace_checkpoint.go:captureUnconsumedPanels": {
+      "kind": "execution",
+      "digest": "eb272bd5e44a6c2eaa32af56382c691952bae5afd75b4fe3fd0e87d44e85f6bc",
+      "reason": "未安装的原面板记录优先于新窗口的初始快照，版本选择器随后按代次单独核对。"
+    },
+    "internal/app/workspace_checkpoint.go:decodeAppSavedTrail": {
+      "kind": "execution",
+      "digest": "ea33392e93105cc8af3bdaadac5286c52c4facb98c24e5f46b2d19bf0a67c120",
+      "reason": "解码访问页并恢复原下标，仅对新解码的同页长引用数据做内部共享。"
+    },
+    "internal/app/workspace_checkpoint.go:decodeCheckpointVersion": {
+      "kind": "execution",
+      "digest": "99c63d7826f512495bf3912a7f424b7706551bbe07723c713259a3b1a4740100",
+      "reason": "读取原版本号，允许加载入口统一决定旧版迁移、备份或拒绝。"
+    },
+    "internal/app/workspace_checkpoint.go:decodeOpenSessions": {
+      "kind": "execution",
+      "digest": "3b7fe2e7961d6e5a88b0056658c91c66cea4e854d768385d2ff98657b5d8fe6d",
+      "reason": "按原会话数组及活动位置解码，不触发仓库发现和打开。"
+    },
+    "internal/app/workspace_checkpoint.go:decodePanelRecord": {
+      "kind": "execution",
+      "digest": "2eefcc47d54bba0107a5c78f09529d01ec019b6caa9865f22362d5a18d3c36ee",
+      "reason": "顶层面板数据交给独立的解码顺序，保持持久记录与实时窗口安装分开。"
+    },
+    "internal/app/workspace_checkpoint.go:decodeSessionPages": {
+      "kind": "execution",
+      "digest": "bfe06fd9d56669f59eae96fddebeea28f0940888007038c49b473f4ab4401fdc",
+      "reason": "分别读回页面、其他工作树页面和活动下标，保留空列表与顺序。"
+    },
+    "internal/app/workspace_checkpoint.go:encodeAppSavedTrail": {
+      "kind": "execution",
+      "digest": "eb9aecf7dde844113a5ee586a902ec3a39f7003460c7c71fc7dd43745c6aa703",
+      "reason": "轨迹访问按页面编码登记表写入旧数组，输出下标不做归一化。"
+    },
+    "internal/app/workspace_checkpoint.go:encodeCheckpointSession": {
+      "kind": "execution",
+      "digest": "f21bd3ed1f2f57009ef33fb0e221827d70265c4862ff9eb2019e0cc0788b36d5",
+      "reason": "长轨迹同步输出时先从临时会话分离访问列表，再逐页填入目标，普通会话保留未设置或空数组语义。"
+    },
+    "internal/app/workspace_checkpoint.go:encodeCheckpointVersion": {
+      "kind": "execution",
+      "digest": "fd1329545bbd6704e89ea6edb14c2307d1a5f0080224651adfe58f0bca486dfb",
+      "reason": "输出当前记录中的版本数字，不在转换时擅自提升旧格式版本。"
+    },
+    "internal/app/workspace_checkpoint.go:encodeOpenSessions": {
+      "kind": "execution",
+      "digest": "40a71419c9f6f6b6171744b9662377907b138a51a309804ad65cab229e284fb0",
+      "reason": "顶层会话数组按当前编码模式填充，活动仓库仍使用旧位置表示。"
+    },
+    "internal/app/workspace_checkpoint.go:encodePanelRecord": {
+      "kind": "execution",
+      "digest": "59aee070a6b4d6d1560e11f635c30a147cfd660136c6f35abe9ec9c6e4765d09",
+      "reason": "调用面板登记表将各窗口数据写入固定的 v2 结构，未向编码过程传递活动窗口。"
+    },
+    "internal/app/workspace_checkpoint.go:encodeSessionPages": {
+      "kind": "execution",
+      "digest": "f83d9c0ef9a914fe686bc0b1edaba049a00fa601e19c328955a31c5f2fedc89c",
+      "reason": "各页面集合分别通过页面表编码，正常和隐藏工作树页面保留独立顺序及当前下标。"
+    },
+    "internal/app/workspace_checkpoint.go:installCheckpointVersion": {
+      "kind": "execution",
+      "digest": "9460a1d640f12f382d5cb888ea46700da07f96d2d6acaca0740a67fa4b236236",
+      "reason": "只有通过存储校验的工作区安装流程才将本次状态标记为已持久化。"
+    },
+    "internal/app/workspace_checkpoint.go:installConsumedPanels": {
+      "kind": "execution",
+      "digest": "1b5a61f8a1f36eb84f5c20dc92f6d7699f798b15e7ce83b7d34cd79ff096630b",
+      "reason": "处理完原面板开关后清空待安装标记，避免下一帧覆盖已接受的输入。"
+    },
+    "internal/app/workspace_checkpoint.go:installOpenSessions": {
+      "kind": "execution",
+      "digest": "8723256c5d0b9a9e887140646334878e1900f27eed3fb7e280f5c2a60d088776",
+      "reason": "顶层恢复在布局迁移前安装偏好中的会话和活动位置，不执行仓库命令。"
+    },
+    "internal/app/workspace_checkpoint.go:installPanelRecord": {
+      "kind": "execution",
+      "digest": "e89b0fdb93261c9cec0b4097821945e42de5d1d67fbed9e06a31c149a918bc0a",
+      "reason": "面板记录先挂在本次恢复对象上，实际安装沿用启动接入时机。"
+    },
+    "internal/app/workspace_checkpoint.go:installSessionPages": {
+      "kind": "execution",
+      "digest": "efcc6c5a56229dda34b00d22acccb43688bf476f83673a5d070ce62c4efaa258",
+      "reason": "会话有页面时按顺序构造主页面与其他工作树页面，最后一次安装所属页签与选择。"
+    },
+    "internal/app/workspace_checkpoint.go:restoredSessionPage": {
+      "kind": "execution",
+      "digest": "aad242e2b67c5b1d30fa374a766c7920aaaa3a18b71bee05b0c5099f5f6b57c5",
+      "reason": "共享同一旧版页面迁移步骤。缺失侧栏时补仓库值，主历史按旧规则回填引用范围并挂起只读恢复。"
+    },
+    "internal/app/workspace_codec.go:*snapshotOutput.Write": {
+      "kind": "execution",
+      "digest": "25b2ff0109f573bd5440ae04a6277e920cc7744cd89c41cf7e92a85ad5e43d49",
+      "reason": "流式输出将每块数据追加到本次独立缓冲，不保留 JSON 编码器临时内存。"
+    },
+    "internal/app/workspace_codec.go:*workspaceState.UnmarshalJSON": {
+      "kind": "execution",
+      "digest": "4a9ab12ad85c816a9c2ca3634aaace985eb5f89d5549daa79b7d0f38d54a3b69",
+      "reason": "完整解析并校验固定存档结构，失败不安装，成功时才将解码记录一次交给接收者。"
+    },
+    "internal/app/workspace_codec.go:workspaceState.MarshalJSON": {
+      "kind": "execution",
+      "digest": "1d7e97f60fb77764e3459ea4922e986e24662fad0657c202c203eec330ffbbc2",
+      "reason": "始终先将状态转成显式 v2 数据再编码，新增运行期字段不会进入存档。"
+    },
+    "internal/app/workspace_codec.go:workspaceState.marshalSnapshot": {
+      "kind": "execution",
+      "digest": "5bfe8d1610efd1df0071b88a3737b0d9fdb5dca0641d8639f519a959142a896a",
+      "reason": "小记录沿用普通编码，大记录按上次长度提示有界预分配。流式写入同步完成，错误时不提交部分缓冲。"
+    },
+    "internal/app/workspace_codec_values.go:decodeAppPageInputs": {
+      "kind": "execution",
+      "digest": "175c71d8738a36253ee3713e5dfe2fed67ccb5ec577eaf307c2e0ec9e685a5ee",
+      "reason": "页面输入从零值经各功能解码器恢复草稿字段，未接触活动输入框。"
+    },
+    "internal/app/workspace_codec_values.go:decodeAppPageReading": {
+      "kind": "execution",
+      "digest": "ba61917c5773f02dfacbd72cdfc8613fd0528bab5c65fde9da320f3b614d641b",
+      "reason": "阅读记录经登记的解码函数重建，保留缺省位置和旧列兼容信息。"
+    },
+    "internal/app/workspace_codec_values.go:decodeAppSavedPage": {
+      "kind": "execution",
+      "digest": "3347b9f0e6e18e5dc4d3e55e8316111d673053c3d15c3732b496f7bceb732aa4",
+      "reason": "页面解码仅填入独立记录，真实仓库验证和页面安装另行处理。"
+    },
+    "internal/app/workspace_codec_values.go:decodeAppSavedSession": {
+      "kind": "execution",
+      "digest": "776d5784b66a73ce235b36402e166021e16573c8fdc231f127c2537abf48398d",
+      "reason": "会话转换按登记的页面、轨迹和撤销适配器解码，不创建任务或会话对象。"
+    },
+    "internal/app/workspace_codec_values.go:decodeState": {
+      "kind": "execution",
+      "digest": "e00c913f4525dfa7f27f586a760f3f12f97386155b751974586a3c0376b7590a",
+      "reason": "顶层解码绑定临时的运行记录，完整还原数据后交给读取方。"
+    },
+    "internal/app/workspace_codec_values.go:encodeAppPageInputs": {
+      "kind": "execution",
+      "digest": "b11e7af763280d68161ada4398ef26d839d820ce2037601396a9760dcdb15d1d",
+      "reason": "输入编码将草稿写入固定输入结构，不触发过滤或搜索。"
+    },
+    "internal/app/workspace_codec_values.go:encodeAppPageReading": {
+      "kind": "execution",
+      "digest": "1ae5cf600245985c240a85feddb92097ea01901e8d76669ff466fa22fa9f1905",
+      "reason": "读取登记的阅读位置并写入原格式，不传递实时视图和失效版本。"
+    },
+    "internal/app/workspace_codec_values.go:encodeAppSavedPage": {
+      "kind": "execution",
+      "digest": "d0385a9d8d75a27d18327fa986bcfb06a2b6596ce76d484209665ccf95d92c53",
+      "reason": "单页编码返回独立可修改的固定记录，不借用流式轨迹的长引用数据。"
+    },
+    "internal/app/workspace_codec_values.go:encodeAppSavedSession": {
+      "kind": "execution",
+      "digest": "9f5b315ca8bf4343930866a6c6d113db19c093197c1ebb0f7888166b9fdc4bba",
+      "reason": "单会话常规导出走完整转换链，保留所有嵌套记录的独立所有权。"
+    },
+    "internal/app/workspace_codec_values.go:encodeState": {
+      "kind": "execution",
+      "digest": "50cea89cb0cd133eda785f86201ff9819951dd577c6d09502ef182e699c96095",
+      "reason": "普通存档转换明确关闭流式借用，允许调用方独立保留返回值。"
+    },
+    "internal/app/workspace_codec_values.go:workspaceState.encoded": {
+      "kind": "execution",
+      "digest": "b1be38f2d9483e87635865b5dd11fd6acf88b400fc5f58915b2bdd75699c28f3",
+      "reason": "顶层转换只在本次调用携带流式标识，统一由工作区登记表决定各子记录输出。"
+    },
+    "internal/app/workspace_commands.go:*App.beginWorkspace": {
+      "kind": "execution",
+      "digest": "025073b4f4027a5b7869b77101d20b9b4aa90965f09dbfcce8d9b8fc5f58d8d3",
+      "reason": "开始工作区执行前核验实时标签成员，基于候选顺序构建原目标事实，结束时释放持有的页面与集合。"
+    },
+    "internal/app/workspace_commands.go:*App.repositoryCommandKey": {
+      "kind": "execution",
+      "digest": "6a75811ff6150834919de1b0ba74a7c33fd3836817e77ee4a229e3037f7e20f8",
+      "reason": "仓库命令优先使用目录来源标识，未纳入目录时仍回退到原仓库身份。"
+    },
+    "internal/app/workspace_commands.go:*App.resolveWorkspace": {
+      "kind": "execution",
+      "digest": "feeec1fd6211ceda5f246b85b20879668b5223de0b25d5e33f7dd7f1f2b24771",
+      "reason": "解析唯一仓库或指定页，按工作区规则检查关闭范围和窗口要求，离开当前编辑器前完成讨论输入交接。"
+    },
+    "internal/app/workspace_commands.go:closingPageTargets": {
+      "kind": "execution",
+      "digest": "a254a7f857a410a4a248c3a4b1c92a316bf8fada4b59a994a7a26df82353b4cc",
+      "reason": "将目标页和所属标签顺序交给工作区纯计算，保持关闭结果的顺序与主历史保护。"
+    },
+    "internal/app/workspace_commands.go:workspaceHost.Coordinate": {
+      "kind": "execution",
+      "digest": "ba620f45aafe83b379d62302aab21eb3bfbe3623de6629004045d46bc70bb221",
+      "reason": "宿主先解析并核对实际页面，再将类型化工作区动作绑定原执行，未自行提交。"
+    },
+    "internal/app/workspace_commands.go:workspaceHost.PageRange": {
+      "kind": "execution",
+      "digest": "926a9954a66b3ce42bc79c74d421565c555fd11fae3d164cede9d78698e16d00",
+      "reason": "关闭可用性只读取目标页在所属仓库中的下标和总数，缺少所有者时报告无效位置。"
+    },
+    "internal/app/workspace_commands.go:workspaceOf": {
+      "kind": "execution",
+      "digest": "afcb814eac97107b1c6919db4ca4ce9544a6305981907d1ecdd5bbb6880717c4",
+      "reason": "使用类型化执行值取出本次工作区意图，不依赖当前前台猜测目标。"
+    },
+    "internal/app/workspace_frame.go:*App.beginWorkspaceFrame": {
+      "kind": "execution",
+      "digest": "09ec1b41c16a11617f8660a95afe8da1b857de41700063d4578a22dd7cc3be62",
+      "reason": "帧开始时按原顺序重置挂载标志、安装应用面板并维护派生读取，仅活动停泊页允许进入恢复。"
+    },
+    "internal/app/workspace_frame.go:*App.endWorkspaceFrame": {
+      "kind": "execution",
+      "digest": "eb03087d34ed646a2677c4c6ad1dfb9b6c2111031786c79f8cdaf4c131c8fd74",
+      "reason": "帧结束按可见性释放旧组件，保存有效阅读并合并检查点调度，键盘焦点仍最后处理。"
+    },
+    "internal/app/workspace_navigation.go:*App.foregroundPage": {
+      "kind": "execution",
+      "digest": "33535d83ab5d4f665e5fc1d26e79100aa6022b6c1685014182b50ea0108dd475",
+      "reason": "原生访问条件只认可全局选中仓库的当前页，未创建访问记录。"
+    },
+    "internal/app/workspace_navigation.go:*App.navigationFocus": {
+      "kind": "execution",
+      "digest": "d22bda4c6c3bc32582325492da4f6b2f91ed41c5022c353fbbe54624d51f0e37",
+      "reason": "通过仓库和页面的连续选择标识保留原导航见证，往返选择仍可识别。"
+    },
+    "internal/app/workspace_navigation.go:*savedPage.shareFrozenTips": {
+      "kind": "execution",
+      "digest": "cd1bd9701ea965a92cc8a34d85ed921f11086724f903b8829709acb9a7fc4bd6",
+      "reason": "仅对已冻结且足够长的相等引用列表复用切片，裁去容量以保护先前访问。"
+    },
+    "internal/app/workspace_navigation.go:*savedTrail.shareDecodedTips": {
+      "kind": "execution",
+      "digest": "5c50c09d60bcd35fe2a0693369aceb74ee44cedd4f4565ae8d0e8da4aedb31f3",
+      "reason": "在私有的解码轨迹内按页号和路径复用相邻相等引用，未将数据共享到其他页面。"
+    },
+    "internal/app/workspace_navigation.go:captureTrail": {
+      "kind": "execution",
+      "digest": "9ab51b08cb67c3b6dd19226f6d6a03a6ee9b16878bf80b003ca7d7ef8a866991",
+      "reason": "优先使用冻结访问值，必要时从原页面与访问目标重建提交、查询、选中和光标记录。"
+    },
+    "internal/app/workspace_navigation.go:restoreTrail": {
+      "kind": "execution",
+      "digest": "3539bded679035aee90121e181ed230968764d21ebfefe24807e8c2c1374431d",
+      "reason": "合并可见页和各工作树主页后按原页面身份绑定访问，保留有效的原访问下标。"
+    },
+    "internal/app/workspace_recovery.go:*workspaceRuntime.acceptFocus": {
+      "kind": "execution",
+      "digest": "17eb8d2115a216d924cccf03626c4ff36e26fd19f4ccc8fedde25870333ef350",
+      "reason": "唯有已恢复信号能清除待安装焦点，当前控件有实际键时才替换当前焦点。"
+    },
+    "internal/app/workspace_recovery.go:*workspaceRuntime.awaitNavigator": {
+      "kind": "execution",
+      "digest": "df90745e641fd1d3bf2435926385af833a456ec2ed7cace55c5b21cb5ecc4c99",
+      "reason": "记下导航输入会话作为待绑定条件，未粘贴查询或选择候选项。"
+    },
+    "internal/app/workspace_recovery.go:*workspaceRuntime.awaitPicker": {
+      "kind": "execution",
+      "digest": "ec6c4c911686f5cd37a82523ce33852b9180de4bddc4fb88701c0595497ddb52",
+      "reason": "保留原版本窗口记录和代次，仓库打开期间不启动选择器操作。"
+    },
+    "internal/app/workspace_recovery.go:*workspaceRuntime.blockWorkspaceSave": {
+      "kind": "execution",
+      "digest": "9a4fd5cacfb72027711fda722e5c1001c1f90d61f13f3f872e4bc8feb97d0bfc",
+      "reason": "只在配对写入失败路径标记存储受阻，使后续保存保留原文件。"
+    },
+    "internal/app/workspace_recovery.go:*workspaceRuntime.confirmWorkspaceSave": {
+      "kind": "execution",
+      "digest": "38fc98680680bc71803203881b939c28a410419c1fe4a5516ea516e81db1aec5",
+      "reason": "目录关闭或来源选择的实际工作区写盘成功后才置已持久化标志。"
+    },
+    "internal/app/workspace_recovery.go:*workspaceRuntime.discardPendingPose": {
+      "kind": "execution",
+      "digest": "80f202c0f953fc972157bdbe4d9fd3981454f0076c761b15455bc8fb8ed620b0",
+      "reason": "过期选择器只清除其未消费的输入位置与焦点，不丢后续交互已接受的姿态。"
+    },
+    "internal/app/workspace_recovery.go:*workspaceRuntime.installFocusRecord": {
+      "kind": "execution",
+      "digest": "844f47a48e8be304b45fb0007b4f28de0a5402983bb41e9d3cc0d9facb1a3902",
+      "reason": "安装输入记录时分离待恢复与当前映射，同步还原焦点和重启标记，缺失映射仍可写。"
+    },
+    "internal/app/workspace_recovery.go:*workspaceRuntime.replaceResumeToken": {
+      "kind": "execution",
+      "digest": "1e3f8c91c335d57bd964f1f952ce544a405d0551ef531ea3b0390a728cdd26fa",
+      "reason": "以一次交换保留前一重启标记，供原同步保存失败路径回滚。"
+    },
+    "internal/app/workspace_recovery.go:*workspaceRuntime.replacedPicker": {
+      "kind": "execution",
+      "digest": "99c939bd6be17c34e21d40e292f32766d06a1b3bdfa5c35827fabd01dcc9c899",
+      "reason": "原版本选择器代次变化只交付一次过期信号，空工作区不消费记录。"
+    },
+    "internal/app/workspace_recovery.go:*workspaceRuntime.takeNavigator": {
+      "kind": "execution",
+      "digest": "a7a0b019243c97a2b4f9f58ebea2869ca732b688992b9098f5eddc071c9f4fe3",
+      "reason": "依据打开状态、输入会话和仓库就绪条件取得新导航等待值，只返回本次能否绑定。"
+    },
+    "internal/app/workspace_recovery.go:*workspaceRuntime.takePicker": {
+      "kind": "execution",
+      "digest": "124beb0c17f7412023b17b1350a5eae98189090a1f672a9ba2fcd9c1c17fa8c6",
+      "reason": "按代次和队列忙闲从不可变等待值取出版本窗口，未就绪时继续保留。"
+    },
+    "internal/app/workspace_registry.go:registerWorkspace": {
+      "kind": "execution",
+      "digest": "b4129f1aa38060b78fd5c648fabca5357d2ea46ac38d61a264af9034fd2fa346",
+      "reason": "启动时按原依赖关系登记工作区、会话、页面、草稿、阅读、未读页和面板步骤。保存与安装分别排序，所有功能声明都必须绑定一次。"
+    },
+    "internal/app/workspace_startup.go:*App.finishStartupPaths": {
+      "kind": "execution",
+      "digest": "bcd17e7035572437b8b2e969968a4b7a9da77ec9abf2d7230ee6b109dab88d89",
+      "reason": "完成读取只将其目标路径从启动待办移除，未改动其他仓库的记录或活动位置。"
+    },
+    "internal/app/workspace_startup.go:*App.forgetStartupFocus": {
+      "kind": "execution",
+      "digest": "bd387a3ff8b2743c6a1146d1e4cbce0e9c4f7dbb0d9f17179865254d2c529435",
+      "reason": "消费已找到或已检查的启动焦点，不重新选择其他页面。"
+    },
+    "internal/app/workspace_startup.go:*App.queueWorkspaceStartup": {
+      "kind": "execution",
+      "digest": "eefb9aa575a6ecef54b31ab4637252d4bc35cb26a1a3fded00d0c5f6227fdaed",
+      "reason": "沿用显式打开路径优先级，无显式路径时从独立的保存值建立原顺序与活动目标。"
+    },
+    "internal/app/workspace_startup.go:*App.resetStartupNavigation": {
+      "kind": "execution",
+      "digest": "0839ba8d7348e6d74fa98492ff526c2e6e8791d2fd1ac028d91ae5d7468a1487",
+      "reason": "启动开始和队列耗尽时只清除本轮主动导航标记。"
+    },
+    "internal/app/workspace_startup.go:*App.steerStartup": {
+      "kind": "execution",
+      "digest": "8146bab483d6de3994cb397019a549609b9653607ee0aad9764895505297f8c8",
+      "reason": "将已发布的用户导航交给启动状态处理，阻止稍后完成的恢复夺回焦点。"
+    },
+    "internal/app/workspace_startup.go:*App.upsertCatalogRestore": {
+      "kind": "execution",
+      "digest": "324724eb41b696ac17c5764fd4b33b6e02107c6f17bc06e5b224964e2018cdca",
+      "reason": "显式目录重开时通过来源标识或旧路径更新工作区保存值，保留原先队列位置。"
+    },
+    "internal/app/workspace_startup.go:savedPlaceholder": {
+      "kind": "execution",
+      "digest": "e3abe60542c5e562db431dd4b6cfa67782c50e743a540142e96a47c251e19a4a",
+      "reason": "保存失败仓库的独立占位值，不把可修改的页面切片交给其他所有者。"
+    },
+    "internal/app/workspace_startup.go:savedSession.Detached": {
+      "kind": "execution",
+      "digest": "1e073a46d588f8dd779d3dfb12f7fd9815aa80a387a636f29808db768e36223d",
+      "reason": "经类型转换分离全部会话记录，并保留主页面、工作树、访问和关闭页只在运行期间使用的视口标记。"
+    },
+    "internal/app/workspace_startup.go:savedSession.Location": {
+      "kind": "execution",
+      "digest": "8782cbbc1fabd9ac64a9fa3f32c3fbfe28bf9054f0aabe517da8680a73bbf8a0",
+      "reason": "启动身份只从记录读出原位置，不访问本地磁盘或远程主机。"
+    },
+    "internal/app/workspace_startup.go:savedSession.Source": {
+      "kind": "execution",
+      "digest": "949d932ebac77732563e5f5f50b040402b9b3ec5f879d7d76e5eca67c87f974a",
+      "reason": "目录匹配读取已存来源 ID，空值继续由工作区按路径规则判断。"
+    },
+    "internal/app/workspace_tab_transition.go:*App.workspaceTabs": {
+      "kind": "execution",
+      "digest": "71db2ad75c2df3202ecd9c3fdcdf1b835329418fe9b2c3fba2530691d78e4f17",
+      "reason": "从当前仓库列表与指定会话获取值语义标签，未选定仓库时保留空页列表。"
+    },
+    "internal/app/workspace_tab_transition.go:workspaceTabs.after": {
+      "kind": "execution",
+      "digest": "21afcdc3a4aec082f048346a26236ea22ae49ed14cc99af30b6d72d501fbc62d",
+      "reason": "将原工作区意图交给功能计算候选仓库和页面顺序，发布前不改真实标签。"
+    },
+    "internal/app/workspace_tab_transition.go:workspaceTabs.closePage": {
+      "kind": "execution",
+      "digest": "00a342410e8a8f613018c8bc738bbe9609186d015f44a23db46e36f6587a115b",
+      "reason": "单页关闭只替换候选页签值，仍按原前一项策略选中。"
+    },
+    "internal/app/workspace_tab_transition.go:workspaceTabs.closeRepositories": {
+      "kind": "execution",
+      "digest": "30571396fb068513620034f8f8b30877953a79b32a6948bd60fb2b6f03c6d3a1",
+      "reason": "多仓库移除保持原逆序和选择后继策略，返回新标签计划。"
+    },
+    "internal/app/workspace_tab_transition.go:workspaceTabs.reopenPage": {
+      "kind": "execution",
+      "digest": "6055de65c5b7adfe4c24110425b83cb0af01fc530552c8fa575ded38413f6a1e",
+      "reason": "按旧下标重开时由工作区钳制插入点，原前台值到正式提交前不变。"
+    },
+    "internal/app/workspace_tab_transition.go:workspaceTabs.value": {
+      "kind": "execution",
+      "digest": "d2cc676fe967af51b0ad4142b0b7fc232b36f6affd91531394923e08da8a8707",
+      "reason": "摘要由候选标签推导仓库、页面是否存续与活动来源，使用实际目录匹配，不保存派生值。"
+    },
+    "internal/app/workspace_window.go:workspaceWindowStore.LoadWindowStates": {
+      "kind": "execution",
+      "digest": "fe0ff43ea89aa6bab1b53124db520a186d7cbf9ffeb1419938fd07c3203bb316",
+      "reason": "只从当前实例的窗口状态文件拆出几何值，缺失按无记录处理。"
+    },
+    "internal/app/workspace_window.go:workspaceWindowStore.SaveWindowStates": {
+      "kind": "execution",
+      "digest": "ab0f45c6f56a68fc07b655480399fe931fbff15c4bae817912ec63dca5c9cdcc",
+      "reason": "窗口位置仍写同目录私有临时文件，完成同步和关闭后原子替换，失败路径清除临时文件。"
+    },
+    "internal/feature/body/checkpoint.go:State.WithSavedDocument": {
+      "kind": "execution",
+      "digest": "1ae2c1c1de5a33c58b200e89e880b84333e00405dd5e7412aeb7202ad0c88583",
+      "reason": "源码与差异分别按摘要有效性恢复，过期仅保留适用的操作选项与实时视口，安装采用独立阅读副本。"
+    },
+    "internal/feature/body/checkpoint.go:withoutTextPosition": {
+      "kind": "execution",
+      "digest": "fb4b98de1363b45b26a34cdc5d74b299b97bc5568f88431a332b4278396fc0ed",
+      "reason": "文本已变化时丢失效选区、范围、折叠和跳转原点，只有同一实时观察保留原视口坐标。"
+    },
+    "internal/feature/files/saved.go:Input.Save": {
+      "kind": "execution",
+      "digest": "66c7b9acdb6f438f97cbaf8df1a85c03661441b1f58526d535939460a3947820",
+      "reason": "文件输入只交出当前筛选文字，未保存目录内容或排序投影。"
+    },
+    "internal/feature/files/saved.go:RestoreInput": {
+      "kind": "execution",
+      "digest": "bf41bcf35a51c792fc05f0ae91da863a515806053d7f7801a8cd7b12a3610e27",
+      "reason": "使用输入记录构造文件筛选值，不触发列表重排或读取。"
+    },
+    "internal/feature/files/saved.go:State.Input": {
+      "kind": "execution",
+      "digest": "74418b28cf02ed1c5ff6a015acf814f876800d8f22af45bac20f8d5882c72491",
+      "reason": "从当前文件选项读取过滤文字生成输入值，未借出可改写的配置。"
+    },
+    "internal/feature/files/saved.go:State.WithInput": {
+      "kind": "execution",
+      "digest": "7359a21d6e59165256009b02db087167e38f5faa0142f80baf805b4d92408822",
+      "reason": "安装文件输入只替换选项内筛选条件，其他当前文件选项保留。"
+    },
+    "internal/feature/search/saved.go:SavedQuery.FromLegacy": {
+      "kind": "execution",
+      "digest": "171ce024f8208a3e0d8a9e0018de045eeacc9e51434440d47bdf2e833e49a44b",
+      "reason": "无现代输入记录的旧搜索优先使用原搜索文字，缺失才用查询文本，并据此重建已提交标志。"
+    },
+    "internal/feature/search/saved.go:SavedQuery.ShouldRestore": {
+      "kind": "execution",
+      "digest": "9989a23281ca0edd87c78c855c5407495b551b1f557da2c77099a12bd4f0af9c",
+      "reason": "搜索恢复兼容旧版无草稿描述、显式已执行或含已提交文本的记录，未提交新草稿不触发查询。"
+    },
+    "internal/feature/sidebar/reading.go:Checkpoint.controls": {
+      "kind": "execution",
+      "digest": "afa941881a7656788cb1d0410c2c9380b5b6082b610af5a917d745dbb357f2ce",
+      "reason": "只提取选项、范围、光标和折叠映射用于意图核对，阅读位置不纳入编辑判断。"
+    },
+    "internal/feature/sidebar/reading.go:restoreCheckpoint": {
+      "kind": "execution",
+      "digest": "6a6e53b9e1899325150e58fec4b808288fafed25ea5da67b3bf8ffdf7067d965",
+      "reason": "通过同一安装规则重建登记的侧栏控制与阅读值，不发出显示行请求。"
+    },
+    "internal/feature/sidebar/reading.go:restoredSidebar.Save": {
+      "kind": "execution",
+      "digest": "ea165649ea5c610047a959ead04be9ebe5d58713060e5c39578cbada3c17bb55",
+      "reason": "登记的恢复值再次保存时走同一侧栏接口，映射和位置均独立保留。"
+    },
+    "internal/feature/theme/state.go:RestorePanel": {
+      "kind": "execution",
+      "digest": "99d3531d70bf86a73aab15da60828ca95337bf018de6fa744e2d86e448c941a2",
+      "reason": "还原主题编辑器保存值时分离颜色草稿和两个坐标，未应用或写入用户主题。"
+    },
+    "internal/feature/theme/state.go:Saved.Save": {
+      "kind": "execution",
+      "digest": "a2969cd72e6200f523c0f937a33abf408a19e4136e3c550ab80bfa893705c8a0",
+      "reason": "面板保存通过专用拷贝保留编辑器颜色表是否已设置及窗口位置。"
+    },
+    "internal/feature/theme/state.go:checkpointEditor": {
+      "kind": "execution",
+      "digest": "34cb3a294a46df3348f09b03131af83077fb24987c30858423ea95994460aed1",
+      "reason": "只复制主题草稿的可变颜色映射，避免新建编辑器的默认空表改变旧文件中的空值。"
+    },
+    "internal/feature/updates/state.go:RestorePanel": {
+      "kind": "execution",
+      "digest": "f96ccea48c2b5b0b41db1eda81de0b46f7b1265f60566fe2b9acc68a7f919d6f",
+      "reason": "从更新面板的保存标志恢复初始状态，不请求网络更新检查。"
+    },
+    "internal/feature/updates/state.go:State.Restored": {
+      "kind": "execution",
+      "digest": "586882d21bf27c86109f570fbc586b54e210392bf1a123c1022e55021db4a1de",
+      "reason": "仅替换更新面板的打开状态，原控制器持有的其他运行值不变。"
+    },
+    "internal/feature/updates/state.go:State.Save": {
+      "kind": "execution",
+      "digest": "b7887a20aa0a99a8bd854090ea7bd139fca4af00d3047f5e508f1741e727082f",
+      "reason": "只输出 Updates 开关，未把更新检查结果、文件或任务写入工作区。"
+    },
+    "internal/feature/workspace/deferred.go:Await": {
+      "kind": "execution",
+      "digest": "e31992ac918113aaf9215cbea3c299cb82f51efeef3f98c7adbbc158646280e5",
+      "reason": "将值类型窗口记录与当前输入代次绑定，即使代次为零也能区分待安装与空记录。"
+    },
+    "internal/feature/workspace/deferred.go:Deferred[T].Current": {
+      "kind": "execution",
+      "digest": "553d57c99e91d05bc1037e0ede0b64a26df62bfdc2f9a5bd504b488a85b28a4c",
+      "reason": "只有等待存在且代次一致时才允许把原面板值写回工作区快照。"
+    },
+    "internal/feature/workspace/deferred.go:Deferred[T].Discard": {
+      "kind": "execution",
+      "digest": "ecd172ca5de90a86b658ee526252680bfb36a6e51063cd789daef046a5fe67f5",
+      "reason": "代次变化时清空过期记录并告知一次，其他情况下原样保留。"
+    },
+    "internal/feature/workspace/deferred.go:Deferred[T].Take": {
+      "kind": "execution",
+      "digest": "f86b3f813cd42f12d4f81089cb818c48b74a502e1dfa08eb38370067999151c6",
+      "reason": "先排除关闭或重开的窗口，再判断仓库就绪状态。匹配记录只在就绪时消费一次。"
+    },
+    "internal/feature/workspace/inverse.go:ClosedSnapshot": {
+      "kind": "execution",
+      "digest": "38e9fed4701e4b4f03e35020304c1ee5aa5e62e7f4a63d77a0b355fd016ef40b",
+      "reason": "沿用关闭页的原 JSON 副本和 256 KiB 限制，编码、解码失败或超限时不保留撤销载荷。"
+    },
+    "internal/feature/workspace/registry.go:*Parts.Complete": {
+      "kind": "execution",
+      "digest": "b5b6f37cc269bdde75831fdae61f3c212fa4bb841d7d0ddbb5a416a5b73a3565",
+      "reason": "完成登记时逐项校验声明过的保存类型都已连接适配器，遗漏即阻止启动。"
+    },
+    "internal/feature/workspace/registry.go:Binding[L, S, W].Nested": {
+      "kind": "execution",
+      "digest": "6cea0aefc3c3f1503b3ede57edec3a97bc30e47ac069fff2fad9c721a511828b",
+      "reason": "嵌套保存记录显式声明所属子结构，外层页面或面板仍负责包裹。"
+    },
+    "internal/feature/workspace/registry.go:Coordinate": {
+      "kind": "execution",
+      "digest": "c982f405dffe7f12e590016875a13efc0e37dcc3186249afffc7f8712bf17cba",
+      "reason": "协调步骤只连接已知的捕获、安装与格式转换函数，支持遗留字段兼容和无页面值的顺序操作。"
+    },
+    "internal/feature/workspace/registry.go:NewParts": {
+      "kind": "execution",
+      "digest": "a1920a333d5fe65984199646fbbd685a973811a261e65db71c9f38548082a4c8",
+      "reason": "启动阶段按保存类型收集声明，拒绝无实际类型、非结构、空记录名和重复类型。"
+    },
+    "internal/feature/workspace/registry.go:Register": {
+      "kind": "execution",
+      "digest": "2c01b911ac091de5c7aa763cd1109da8e2ab1523b19143a378d33dcbb8775199",
+      "reason": "逐项校验所属记录、回调、重复名与次序冲突，分别冻结采集和恢复顺序。格式转换保持登记顺序，不在转换时触发安装。"
+    },
+    "internal/feature/workspace/registry.go:SavedPart": {
+      "kind": "execution",
+      "digest": "95b9f99d892e2d7e2b81c04f0e861e561ae2aaa448e6650904909da5422872fe",
+      "reason": "使用清单声明的具体保存类型绑定同一个实时入口、快照记录和存档结构，登记后不保留真实页面。"
+    },
+    "internal/feature/workspace/registry.go:Table[L, S, W].Capture": {
+      "kind": "execution",
+      "digest": "2f43a20c24a76eb40bd13f3d6c4d81e8e3e2487a3f1641125c962dd2e75710ec",
+      "reason": "按固定保存顺序在调用线程填充独立记录，不保留传入的活动对象。"
+    },
+    "internal/feature/workspace/registry.go:Table[L, S, W].Decode": {
+      "kind": "execution",
+      "digest": "75acbe769f3af7f18f25c42f6f55ae7e259ddbb1a644b4ef051ec1568260b262",
+      "reason": "存档解码只处理记录到数据值的转换，不接收命令执行或活动窗口。"
+    },
+    "internal/feature/workspace/registry.go:Table[L, S, W].Encode": {
+      "kind": "execution",
+      "digest": "a5727a02f4a7053a2067fcb5df42dae20ff221ae81e1ba47dd8672d5d4c457c5",
+      "reason": "依登记顺序写入固定格式的所属字段，既不安装默认值也不提交业务操作。"
+    },
+    "internal/feature/workspace/registry.go:Table[L, S, W].Install": {
+      "kind": "execution",
+      "digest": "9942d5facfe3161b130dd1511f98d4c8bc161c937ba6ba04e87c26a650e9610a",
+      "reason": "安装按依赖顺序同步执行，只有审查过的宿主恢复路径可调用，未把回调写入存档。"
+    },
+    "internal/feature/workspace/state.go:Offline[S].Present": {
+      "kind": "execution",
+      "digest": "a0f720f19468ad10957f84f6332cc5ba32da68c5e183049e361ca9511b137fe3",
+      "reason": "不可用标记来自内部记录是否存在，零值是可用状态，不需要复制整份会话。"
+    },
+    "internal/feature/workspace/state.go:Offline[S].Reason": {
+      "kind": "execution",
+      "digest": "7b141df15361eb318534588ab71f9e716755ed0c523c8235eb3f010746d33592",
+      "reason": "占位错误只返回最近一次发现失败的说明，不复用可变错误对象。"
+    },
+    "internal/feature/workspace/state.go:Offline[S].SameRecord": {
+      "kind": "execution",
+      "digest": "e1304254d9c8c13759a8f4767ecf3988b06cf7622e43868d040e524e48eda5a9",
+      "reason": "以同一个冻结记录判别占位生命周期，失败提示变化不使计划失效，重新创建的同内容标签仍可识别。"
+    },
+    "internal/feature/workspace/state.go:Offline[S].Snapshot": {
+      "kind": "execution",
+      "digest": "f88aa5891999d03e2c48fb52b71793d2689d9960211aaf98400b3bc8cff3a7ea",
+      "reason": "取失败仓库的保存记录时返回独立副本，无占位时返回零值。"
+    },
+    "internal/feature/workspace/state.go:Offline[S].Source": {
+      "kind": "execution",
+      "digest": "239c3e858866e357ef2280fc6b90b41bb83d5d847214056f56d4073eaebe5849",
+      "reason": "占位只暴露只读来源串供目录匹配，未取出可变会话。"
+    },
+    "internal/feature/workspace/state.go:Offline[S].WithReason": {
+      "kind": "execution",
+      "digest": "f0912b68bb2ca6b7d66bfc90389ee5827a95faf36cc8e0b586be6dbf358a456a",
+      "reason": "更新失败提示只生成新状态，保存的页面、工作树和输入身份不变。"
+    },
+    "internal/feature/workspace/state.go:Start": {
+      "kind": "execution",
+      "digest": "2a40574427a36dd28b71307067eee2998cfba0bc66e06b376eb1398931580d54",
+      "reason": "使用完整独立记录和活动位置建立启动状态，以保存路径生成待办集合并保留原队列次序。"
+    },
+    "internal/feature/workspace/state.go:State[S].Active": {
+      "kind": "execution",
+      "digest": "4e724883503efa9040644ee08836eae218ee2e786a1ab55e9f74168dd9e33d91",
+      "reason": "只读原启动活动仓库位置，未触发页面或仓库选择。"
+    },
+    "internal/feature/workspace/state.go:State[S].Done": {
+      "kind": "execution",
+      "digest": "11117aef4d7eca60a155f6a98a43d87b98693b8dcfb7f70719e08d8559d67530",
+      "reason": "仅在至少一个指定路径仍待处理时复制集合，原始路径与发现后位置可同时完成。"
+    },
+    "internal/feature/workspace/state.go:State[S].First": {
+      "kind": "execution",
+      "digest": "55d29b4996f747f1d89079578036cb45a6604660250305f97766730050e760f1",
+      "reason": "按原顺序返回首个匹配位置的独立记录，不存在时明确报告未找到。"
+    },
+    "internal/feature/workspace/state.go:State[S].ForPath": {
+      "kind": "execution",
+      "digest": "74ecb5b01436c5338513c7c992e926ad7e673cc1fadfd673c7a42930b4b42f60",
+      "reason": "只复制与请求位置匹配的会话，保留同位置多个身份供目录进一步核对。"
+    },
+    "internal/feature/workspace/state.go:State[S].Navigated": {
+      "kind": "execution",
+      "digest": "a398c48312efbebb729893649c0745c7505574da53f2842d7bfed416a6956d6e",
+      "reason": "读取本轮是否已有主动导航，用于防止启动完成夺回前台。"
+    },
+    "internal/feature/workspace/state.go:State[S].Paths": {
+      "kind": "execution",
+      "digest": "d50e5e826885679ba0293eaa73fea1617b9aa8576b6506cc1a6739c507ff5ff9",
+      "reason": "按原顺序产生独立路径列表，保留重复条目与无记录时的空队列。"
+    },
+    "internal/feature/workspace/state.go:State[S].Pending": {
+      "kind": "execution",
+      "digest": "ec8eeac0aff1b55238039034a8229289f74943bfca3bf5631f2eac7e657126ae",
+      "reason": "只读按仓库路径维护的等待标记，不把显式重开当成自动恢复。"
+    },
+    "internal/feature/workspace/state.go:State[S].PendingCount": {
+      "kind": "execution",
+      "digest": "1499ed1ad18f79412cd0a1925be722211aa307a725c43d2f0a8e45806ae115f1",
+      "reason": "返回仍等待的不同路径总数，未消费保存记录。"
+    },
+    "internal/feature/workspace/state.go:State[S].Remaining": {
+      "kind": "execution",
+      "digest": "511b1e2b599e1781efc65bc6341554e287a2f6ecd645b92bee4a52fe3d72ea8f",
+      "reason": "保存中途退出时按原顺序补齐尚未出现的待办仓库，排除已打开和失败占位并去重。"
+    },
+    "internal/feature/workspace/state.go:State[S].Remember": {
+      "kind": "execution",
+      "digest": "c22bdf30be6f5496b9e8774ac38129cfcf056616444df3a224c3007be1a2c73d",
+      "reason": "有稳定来源时优先按来源替换原位置，缺失时才按路径匹配。新记录独立复制，不改活动和待办。"
+    },
+    "internal/feature/workspace/state.go:State[S].ResetNavigation": {
+      "kind": "execution",
+      "digest": "a65916ecf74bb3841fad3b6ab552ffaa3cb6ee6e5658e2c1334320bdf224b3fd",
+      "reason": "只重置启动导航标记，保留排队记录和指定活动仓库。"
+    },
+    "internal/feature/workspace/state.go:State[S].Sessions": {
+      "kind": "execution",
+      "digest": "5e7455b9d018aee68aadeb51658b771acd2d2cdabe83a81046817903bf506886",
+      "reason": "会话记录列表以逐个分离的副本返回，调用方编辑不影响后续恢复。"
+    },
+    "internal/feature/workspace/state.go:State[S].Steered": {
+      "kind": "execution",
+      "digest": "4da7920008d09deffddf04e3620a54c55b90f711b14d82a66f6741c730b08bbb",
+      "reason": "只有仍有启动目标且存在原活动仓库时才记下用户导航并放弃原焦点。"
+    },
+    "internal/feature/workspace/state.go:State[S].WithActive": {
+      "kind": "execution",
+      "digest": "664a2899429684add621bb1e9628e19b2c41318acddea4b6f34b70f4134a312f",
+      "reason": "以值替换待选择的仓库位置，原状态及其余待办保持独立。"
+    },
+    "internal/feature/workspace/state.go:State[S].WithPending": {
+      "kind": "execution",
+      "digest": "d3e7e59a094c1e2342183a03a0c6549f7fa5a868566b46df4ea6d21c67d80cab",
+      "reason": "根据路径重新生成等待集合，未沿用上轮可变映射。"
+    },
+    "internal/feature/workspace/state.go:State[S].WithSessions": {
+      "kind": "execution",
+      "digest": "18208ff2ab7292f96bfbe8af44384f3bfb11c698c21b12d3a10d882c6c09c5fd",
+      "reason": "替换保存列表时先制作完整记录副本，不改变活动和等待判据。"
+    },
+    "internal/feature/workspace/state.go:Unavailable": {
+      "kind": "execution",
+      "digest": "7f166c46234486461664d7be0d1a2fa46a12ed853688272b88e20c1b7375bb7a",
+      "reason": "为一次失败打开冻结完整会话，生成独立于后续重试错误文本的身份。"
+    },
+    "internal/feature/workspace/state.go:detached": {
+      "kind": "execution",
+      "digest": "382daa1359940685e79b9a25adefd66ad0d17a2977aae21112ef5db3e80977f3",
+      "reason": "逐个调用保存类型的分离方法，未设置列表仍为空缺，显式空列表仍存在。"
+    },
+    "internal/feature/workspace/tabs.go:Change.Activates": {
+      "kind": "execution",
+      "digest": "4726c929c47c4d20f38a3a582f25cf744f6c78cb24211e533500d4c655607e6b",
+      "reason": "只把仓库和页面的激活判为切换，关闭不走额外前台读取路径。"
+    },
+    "internal/feature/workspace/tabs.go:Change.Effect": {
+      "kind": "execution",
+      "digest": "4a90aa343b8535ec567ba7afa9f8c323680ec8a9eee639819ce59ccefe0ff5bf",
+      "reason": "四个动作分别使用既有工作区效果种类，保留原目标的前后事实。"
+    },
+    "internal/feature/workspace/tabs.go:Change.Leaves": {
+      "kind": "execution",
+      "digest": "ff730c1e52bec24b2dd0764039c8c64c560adabb1a4c83f8a14bfb7721f65ab3",
+      "reason": "根据实际离开仓库、页面或关闭范围判断是否需移交讨论输入，不让后台关闭打断当前编辑。"
+    },
+    "internal/feature/workspace/tabs.go:Change.NeedsWindow": {
+      "kind": "execution",
+      "digest": "d92c6d17e1cd8288b6e7aac42a73f4012da45f84c0d8196bc047f05920d7e664",
+      "reason": "只有可用且仍停泊的激活目标要求窗口，允许关闭和切换到错误占位。"
+    },
+    "internal/feature/workspace/tabs.go:Change.RepositoryTarget": {
+      "kind": "execution",
+      "digest": "6250b55bd9b06e14a70587a01dcecf9cdf386ae6eb46ef7ab9347d41c74ecc4d",
+      "reason": "区分按仓库身份和按页面身份解析的工作区动作，避免错误使用当前页面。"
+    },
+    "internal/feature/workspace/tabs.go:CloseReason": {
+      "kind": "execution",
+      "digest": "40a506b4f67d721c3776d99a106779641a8cd242da61abbf8b4b03f5e606825c",
+      "reason": "可用性和执行共用非主页面范围判断，保持主历史不可关和无可关闭项的原提示。"
+    },
+    "internal/feature/workspace/tabs.go:Closed": {
+      "kind": "execution",
+      "digest": "f7a76defa95dbcf2db4427c4aedb1235155d745337479fc66c8699e42a27e23e",
+      "reason": "候选关闭页按原选择前一项策略处理，未修改当前正式标签。"
+    },
+    "internal/feature/workspace/tabs.go:Closing": {
+      "kind": "execution",
+      "digest": "ab6fcfb93c9a7c7f0b4e42069323db898d90d9b15dd0ff79a8ef6850a4c50ce8",
+      "reason": "按原页签顺序收集指定方向的关闭对象，缺失目标不产生关闭列表。"
+    },
+    "internal/feature/workspace/tabs.go:IsCommand": {
+      "kind": "execution",
+      "digest": "03542213a11d89c6e3284e3a83753b0e65b4cffb23808d3dfcb1d01d7444b4c3",
+      "reason": "统一识别四个内建标签操作，其他命令不得借用工作区表单分支。"
+    },
+    "internal/feature/workspace/tabs.go:Next": {
+      "kind": "execution",
+      "digest": "d860b8d861ded719c3b4801447529f261fd790675e55e34c50d2dc94bf9a5560",
+      "reason": "工作区动作只修改传入的候选值，批量关闭逆序移除，原前台被关闭后优先选择仍存在的目标页。"
+    },
+    "internal/feature/workspace/tabs.go:Remove": {
+      "kind": "execution",
+      "digest": "d0c0d043311550570c11e2422bc8974ed90b2dff946b740d89897ec94a37c97c",
+      "reason": "仓库候选按逆序移除并选取后继，未对宿主执行回收或保存。"
+    },
+    "internal/feature/workspace/tabs.go:Reopened": {
+      "kind": "execution",
+      "digest": "78776beeb0dc2b53ac367b8cb952c99ce503c83b91c5886741b1130b0e75223c",
+      "reason": "重开页面的插入点不超过现有页数，沿用原有重新选择与标签生命周期规则。"
+    },
+    "internal/feature/workspace/tabs.go:closes": {
+      "kind": "execution",
+      "digest": "cac5a98ff270ecb9f24cc19e0732db1d1e4842da26e37cd0b5f31b143b9f0c9c",
+      "reason": "主页面始终排除在关闭集合外，单项、其余、左侧和右侧范围仍按原索引判定。"
+    },
+    "internal/feature/workspace/workspace.go:activatePage": {
+      "kind": "execution",
+      "digest": "3df17433d426bb278ba1ada0a45bf33ae6f02fdfdbd6e674387f00c2717c546d",
+      "reason": "页面激活只把解码后的稳定页面标识交给工作区宿主核对，不直接操作页签。"
+    },
+    "internal/feature/workspace/workspace.go:activateRepository": {
+      "kind": "execution",
+      "digest": "b549506a1f40c76ab97f1ec28efd864946459c2a7715543993020cfb89e0b622",
+      "reason": "仓库激活交出所请求的仓库身份，由宿主核对目录来源与当前页。"
+    },
+    "internal/feature/workspace/workspace.go:closePage": {
+      "kind": "execution",
+      "digest": "93437a19ea772083494a5fe280933b519483edde7e127df83dd46457bfaeebfb",
+      "reason": "页面关闭保留可选仓库、页号和关闭范围，执行前仍需检查实际所属及主历史保护。"
+    },
+    "internal/feature/workspace/workspace.go:closeRepository": {
+      "kind": "execution",
+      "digest": "f62dd08494c2beb7154acb8afbab7ff9beb3c598c0908e10011262f54a456af1",
+      "reason": "仓库关闭保留缺省当前仓库与具名仓库两种输入，未提前停止目标作业。"
+    },
+    "internal/feature/workspace/workspace.go:pageCloseReason": {
+      "kind": "execution",
+      "digest": "344c68b368c8acab95c0cfbdbdde99f4ac1214a4aeedfb1dd238fa4c529298f0",
+      "reason": "关闭表单按当前已解析页面和原范围参数计算可用性，未访问可变标签列表。"
     }
   },
   "commands": {
@@ -32260,8 +34285,8 @@
     },
     "page.activate": {
       "route": "dedicated",
-      "reason": "Dedicated intent/publication dispatch; see existing feature-state contracts. Does not imply universal Undo or composability. G2b1逐项核对：page.activate显式关联workspace，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：page.activate准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H13：原候选owner/page实例在report消费前校验，冻结原候选不重取当前同ID页面。 H20：实际pageui Tabs只持本地候选与脱离Tab值，ID/现有Incarnation限制原生实例；首次菜单旧scope拒绝，不再绑定&s.active。 G2b2b逐项核对：page.activate直接绑定workspace正式路线；可用base、主要状态workspace、实际结果repository，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "workspace",
+      "reason": "工作区命令按稳定页面身份定位实际仓库，检查原页面存续后统一发布仓库和页签选择。恢复未读页面或更新最近访问按原顺序进行，保留输入交接和撤销取消范围。",
+      "handler": "feature:page.activate",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "base",
@@ -32280,8 +34305,8 @@
     },
     "page.close": {
       "route": "dedicated",
-      "reason": "Dedicated intent/publication dispatch; see existing feature-state contracts. Does not imply universal Undo or composability. G2b1逐项核对：page.close显式关联workspace，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：page.close准入为resolved-target，逆向策略close-page，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 G2c1逐项核对：旧closeUserPage已删不再自行创建userOperation根；正式处理/参数/状态保存保持，外层记录桥G2c2和UI结构H仍待完成。 H3b3b2逐项复核：关闭实际页取消该页资源；保留其他页与导航缓存已接受阅读，Undo按真实快照重建新寿命。 H20：完整页面条仍原固定page ID正式关闭与真实Undo快照，Tag新增可选姿态字段随原workspace v2保存，原现场不删。 G2b2b逐项核对：page.close直接绑定workspace正式路线；可用page-close、主要状态workspace、实际结果repository，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 F1c：必要投影缺失保留页面；实际原page.closed才接受脱离页面逆向。",
-      "handler": "workspace",
+      "reason": "工作区按页面身份与方向计算排除主历史的关闭集合。提交前再比对范围，逐页生成原目标回执，按逆序准备能恢复的关闭记录，只在提交内回收页面并安装新标签顺序。",
+      "handler": "feature:page.close",
       "admission": "resolved-target",
       "undo": "close-page",
       "availability": "page-close",
@@ -32330,8 +34355,8 @@
     },
     "repo.activate": {
       "route": "dedicated",
-      "reason": "Dedicated intent/publication dispatch; see existing feature-state contracts. Does not imply universal Undo or composability. G2b1逐项核对：repo.activate显式关联workspace，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：repo.activate准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H22：实际shellui Tabs仅本地候选，稳定仓库键/原roster实例/首菜单scope统一正式激活；Core不再原生临时写a.selected。 G2b2b逐项核对：repo.activate直接绑定workspace正式路线；可用base、主要状态workspace、实际结果repository，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "workspace",
+      "reason": "工作区按仓库身份或来源解析唯一目标。登记入口带入原标签和守卫，提交时再次核对仓库当前页。实际切换才交接输入并取消旧位置任务，未读取的页面只启动快照读取。",
+      "handler": "feature:repo.activate",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "base",
@@ -32350,8 +34375,8 @@
     },
     "repo.close": {
       "route": "dedicated",
-      "reason": "Dedicated intent/publication dispatch; see existing feature-state contracts. Does not imply universal Undo or composability. G2b1逐项核对：repo.close显式关联workspace，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：repo.close准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 G2c1逐项核对：旧closeRepo已删不再自行创建userOperation根；正式处理/参数/状态保存保持，外层记录桥G2c2和UI结构H仍待完成。 H3b3b2逐项复核：关闭仓库取消资源及真实SSH读取并释放远程PID；只有显式close为用户根。 H22：标题按钮/应用菜单/仓库上下文都固定原owner显式repository，旧按下/首菜单不关闭新前台，实际关闭与保存仍原正式合同。 G2b2b逐项核对：repo.close直接绑定workspace正式路线；可用repository-close、主要状态workspace、实际结果repository，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "workspace",
+      "reason": "关闭前核对指定仓库与所属页面仍在，允许不可用占位。一次提交移除目标、停止相关任务并保持原邻页选择，随后保存实际会话列表，沿用原工作区与回执合同。",
+      "handler": "feature:repo.close",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "repository-close",

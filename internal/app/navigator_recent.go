@@ -22,7 +22,7 @@ type UIRecentPageState struct {
 }
 
 func (a *App) recentPageVisit(s *session, id string) (navVisit, error) {
-	if s == nil || s.repo == nil || s.current() == nil || s != a.current() || s.unavailable != nil {
+	if s == nil || s.repo == nil || s.current() == nil || s != a.current() || s.unavailable.Present() {
 		return navVisit{}, fmt.Errorf("当前仓库已变化，请重新选择")
 	}
 	for _, v := range a.prefs.NavigatorRecent.All() {

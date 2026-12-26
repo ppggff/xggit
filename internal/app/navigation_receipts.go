@@ -7,6 +7,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/workspace"
 
 	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
@@ -203,7 +204,7 @@ func (a *App) navigationEffectPage(t cmdkernel.Target) (*session, *page) {
 	if v := feature.LifecycleFact.In(t); v != nil {
 		repository, source, worktree, pageID = v.Repository, v.SourceID, v.Worktree, v.PageID
 	}
-	if v := workspaceFact.In(t); v != nil {
+	if v := workspace.WorkspaceFact.In(t); v != nil {
 		repository, source, pageID = v.ActiveRepository, v.ActiveSourceID, v.ActivePage
 		worktree = ""
 	}
@@ -211,7 +212,7 @@ func (a *App) navigationEffectPage(t cmdkernel.Target) (*session, *page) {
 		return nil, nil
 	}
 	for _, s := range a.sessions.All() {
-		if s.unavailable != nil {
+		if s.unavailable.Present() {
 			continue
 		}
 		for _, p := range s.pages.All() {

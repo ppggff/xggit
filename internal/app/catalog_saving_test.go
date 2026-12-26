@@ -89,11 +89,11 @@ func TestOnlyPagesOfTheSourceAreReadAgain(t *testing.T) {
 	if count(ref) != 1 || count(repocatalog.Reference{EntryID: ref.EntryID, SourceID: "other"}) != 0 {
 		t.Error("another source", count(ref))
 	}
-	a.current().unavailable = &savedSession{}
+	a.current().unavailable = savedPlaceholder(savedSession{})
 	if count(ref) != 0 {
 		t.Error("a repository that cannot be read")
 	}
-	a.current().unavailable = nil
+	a.current().unavailable = unavailableSession{}
 }
 
 func TestSavingStopsWhenTheCatalogHasChanged(t *testing.T) {

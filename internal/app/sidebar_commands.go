@@ -128,7 +128,7 @@ func (a *App) resolveSidebarInteraction(s *session, target *page, foreground boo
 	if s.commandEpoch == 0 {
 		return nil, fmt.Errorf("缺少正式侧栏仓库身份")
 	}
-	if s.repo == nil || s.unavailable != nil {
+	if s.repo == nil || s.unavailable.Present() {
 		return nil, fmt.Errorf("仓库暂不可用，请重试")
 	}
 	if token != "" && token != a.sidebarPageToken(owner, target) {
@@ -158,7 +158,7 @@ func (a *App) resolveSidebarInteraction(s *session, target *page, foreground boo
 	return v, nil
 }
 func (a *App) sidebarInteractionGuard(v *sidebarInteractionIntent) cmdkernel.Guard {
-	if v == nil || v.owner == nil || v.page == nil || v.foreground && (a.current() != v.owner || v.owner.current() != v.page) || a.closing || a.resume != v.workspace || a.resume.store != v.store || a.resume.blocked || v.owner.unavailable != nil || !a.sessions.Contains(v.owner) || a.sidebarPageToken(v.owner, v.page) != v.projection {
+	if v == nil || v.owner == nil || v.page == nil || v.foreground && (a.current() != v.owner || v.owner.current() != v.page) || a.closing || a.resume != v.workspace || a.resume.store != v.store || a.resume.blocked || v.owner.unavailable.Present() || !a.sessions.Contains(v.owner) || a.sidebarPageToken(v.owner, v.page) != v.projection {
 		return cmdkernel.Guard{}
 	}
 	return a.liveOpenPageGuard(v.owner, v.page)
@@ -205,7 +205,7 @@ func (a *App) validateSidebarNavigation(args cmdexec.Args) error {
 		return fmt.Errorf("请先关闭当前面板")
 	}
 	s := a.current()
-	if a.closing || s == nil || s.current() == nil || args.Page != "" && args.Page != s.current().id || s.commandEpoch == 0 || s.repo == nil || s.unavailable != nil || args.Repository != "" && !a.catalogSessionMatches(s, args.Repository) {
+	if a.closing || s == nil || s.current() == nil || args.Page != "" && args.Page != s.current().id || s.commandEpoch == 0 || s.repo == nil || s.unavailable.Present() || args.Repository != "" && !a.catalogSessionMatches(s, args.Repository) {
 		return fmt.Errorf("侧栏仓库已变化，请重新选择")
 	}
 	if args.ProjectionToken != "" && args.ProjectionToken != a.sidebarProjectionToken(s) {

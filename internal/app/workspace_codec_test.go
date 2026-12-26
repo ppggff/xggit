@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"xggit/internal/workspacecodec"
 
 	"xggit/internal/collaboration"
 	"xggit/internal/feature/export"
@@ -25,8 +26,8 @@ type legacyWorkspaceShape workspaceState
 func TestWorkspaceCodecAndHistoryExportKeepCommitIdentity(t *testing.T) {
 	id := gitread.CommitIdentity{Email: "a@test", Committer: "C", CommitterEmail: "c@test", CommitTime: 22}
 	c := gitread.Commit{OID: "id", Parents: []string{"parent"}, Author: "A", Time: 11, Message: "message"}.WithIdentity(id)
-	wire := encodeGitreadCommit(c)
-	restored := decodeGitreadCommit(wire)
+	wire := workspacecodec.EncodeCommit(c)
+	restored := workspacecodec.DecodeCommit(wire)
 	wire.Parents[0] = "changed"
 	if !reflect.DeepEqual(c, restored) || restored.Parents[0] != "parent" {
 		t.Fatal("workspace commit lost data or shared mutable storage")
@@ -279,7 +280,7 @@ func TestTabBoundaryFrozenV2Restart(t *testing.T) {
 		s := &session{repo: repo, pages: workspacenav.Of(newPage(repo, "history", "history"))}
 		a.restoreSession(s)
 		a.sessions.Append(s)
-		delete(a.pendingRestores, path)
+		a.finishStartupPaths(path)
 		return s
 	}
 	a := start()
@@ -300,7 +301,7 @@ func TestTabBoundaryFrozenV2Restart(t *testing.T) {
 	}
 	before := a.collaboration.store.Snapshot()
 	first := installNext(a)
-	if first.current().id != "todo-a" || len(a.pendingRestores) != 1 || a.restoreActive != want.ActiveRepo {
+	if first.current().id != "todo-a" || a.startup.PendingCount() != 1 || a.startup.Active() != want.ActiveRepo {
 		t.Fatal("fixture did not reach partial startup")
 	}
 	if err := a.checkpoint(true); err != nil {
@@ -315,8 +316,8 @@ func TestTabBoundaryFrozenV2Restart(t *testing.T) {
 	a.catalog.Store().Close()
 	b := start()
 	got := b.prefs.OpenSessions
-	if b.restoreActive != want.ActiveRepo || len(got) != 2 || got[0].Path != want.Sessions[0].Path ||
-		!reflect.DeepEqual(got[1], a.restore[1]) || !reflect.DeepEqual(b.sourceReadings, want.SourceReadings) ||
+	if b.startup.Active() != want.ActiveRepo || len(got) != 2 || got[0].Path != want.Sessions[0].Path ||
+		!reflect.DeepEqual(got[1], a.startup.Sessions()[1]) || !reflect.DeepEqual(b.sourceReadings, want.SourceReadings) ||
 		b.resume.panels.PathInput != want.Panels.PathInput {
 		t.Fatal("mid-restore checkpoint lost the selected repository, pending B, source reading or panel draft")
 	}

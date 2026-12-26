@@ -307,7 +307,7 @@ func TestHiddenRefreshOfUnavailablePageKeepsForegroundRepository(t *testing.T) {
 			recents := append([]string(nil), a.prefs.RecentRepos...)
 			done := waitReadLifecycle(t, a, q, r)
 			restored := a.sessions.At(a.sessions.Len() - 1)
-			if done.Status != "completed" || restored.unavailable != nil || restored.current().id != p.id {
+			if done.Status != "completed" || restored.unavailable.Present() || restored.current().id != p.id {
 				t.Fatal("placeholder did not recover", done.Status, done.Error)
 			}
 			switch route {

@@ -39,7 +39,7 @@ func (h filesHost) Page() files.Page {
 	}
 	v := h.a.filesPage(p)
 	v.State, v.Refused = p.listedFiles(), h.refused()
-	v.Unavailable = h.owner == nil || h.owner.unavailable != nil
+	v.Unavailable = h.owner == nil || h.owner.unavailable.Present()
 	return v
 }
 
@@ -64,7 +64,7 @@ func (h filesHost) refused() error {
 		return errors.New("目标页面已关闭或不支持此阅读操作")
 	case !readingPage(p):
 		return errors.New("当前页面不支持此阅读操作")
-	case h.owner.unavailable != nil:
+	case h.owner.unavailable.Present():
 		return errors.New("仓库暂不可用，请重试")
 	case p.loadingSnapshot || p.detailJob.Busy || p.detail.next.selected || p.detail.next.mode != nil || p.restoreUnfinished():
 		return errors.New("请等待读取完成")

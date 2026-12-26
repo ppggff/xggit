@@ -22,9 +22,9 @@ type commandDefinition struct {
 	admission   feature.Admission
 	undo        commandUndo
 	UICommandSpec
-	repository, page, async bool
-	action                  string
-	argumentLimit           int
+	repository, page, async, pageForm bool
+	action                            string
+	argumentLimit                     int
 }
 
 func buildCommandDefinitions() []commandDefinition {
@@ -93,10 +93,10 @@ func buildCommandDefinitions() []commandDefinition {
 		def("repo.open", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availableRepositoryOpen, stateWorkspace, feature.ResultRepository), "打开仓库…", "open-repository", false, false, true, str("path", "仓库路径", false), str("projectionToken", "仓库浏览窗口版本", false)),
 		featureDefinition("repo.browse"),
 		def("repo.draft", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateSettingsDraft, feature.ResultAuxiliary), "编辑打开仓库草稿", "repository-draft", false, false, false, choice("target", "草稿类型", "local", "ssh"), feature.Parameter{Name: "fields", Title: "表单草稿", Type: "object[]", Required: true, Fields: []feature.Parameter{str("name", "字段", true), str("value", "草稿值", true)}}, str("projectionToken", "草稿版本", false)),
-		def("repo.close", handleWorkspace, feature.AdmitResolved, undoNone, contract(availableRepoClose, stateWorkspace, feature.ResultRepository), "关闭当前仓库", "close-repository", true, false, false, str("repository", "仓库身份", false)),
-		def("repo.activate", handleWorkspace, feature.AdmitResolved, undoNone, contract(availableBase, stateWorkspace, feature.ResultRepository), "切换仓库", "switch-repository", false, false, false, str("repository", "仓库身份", true)),
-		def("page.activate", handleWorkspace, feature.AdmitResolved, undoNone, contract(availableBase, stateWorkspace, feature.ResultRepository), "切换页面", "switch-page", false, false, false, str("page", "页面 ID", true)),
-		def("page.close", handleWorkspace, feature.AdmitResolved, undoClosePage, contract(availablePageClose, stateWorkspace, feature.ResultRepository), "关闭页面", "close-page", true, true, false, str("page", "页面 ID", false), str("repository", "仓库身份", false), feature.Parameter{Name: "mode", Title: "关闭范围", Type: "string", Enum: []string{"others", "left", "right"}}),
+		featureDefinition("repo.close"),
+		featureDefinition("repo.activate"),
+		featureDefinition("page.activate"),
+		featureDefinition("page.close"),
 		def("task.cancel", handleCancel, feature.AdmitResolved, undoNone, contract(availableAnyTask, stateTasks, feature.ResultCancel), "取消任务", "cancel-read", false, false, false, str("job", "任务名称", true), str("repository", "仓库身份", false), str("page", "页面 ID", false), str("generation", "任务代次", false)),
 		def("worktree.activate", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availableBase, stateWorkspace, feature.ResultRepository), "切换工作区", "switch-worktree", true, false, true, str("path", "工作区路径", true), str("repository", "仓库身份", false), str("page", "页面 ID", false)),
 		featureDefinition("history.latest"),

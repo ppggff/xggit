@@ -275,8 +275,8 @@ func TestRepositoryReadCancelDuringStartupKeepsPendingReading(t *testing.T) {
 	second := first
 	second.Path = "/other-pending-repo"
 	a.sessions = workspacenav.Tabs[*session]{}
-	a.restore = []savedSession{first, second}
-	a.pendingRestores = map[string]savedSession{first.Path: first, second.Path: second}
+	a.startup = a.startup.WithSessions([]savedSession{first, second})
+	a.startup = a.startup.WithPending(first.Path, second.Path)
 	a.openQueue = []string{second.Path}
 	a.prefs.ActiveRepo = first.Path
 	a.openJob = cmdexec.Slot{Busy: true, Seq: 3}
@@ -292,7 +292,7 @@ func TestRepositoryReadCancelDuringStartupKeepsPendingReading(t *testing.T) {
 	if err = json.Unmarshal(data, &saved); err != nil {
 		t.Fatal(err)
 	}
-	if a.openJob.Busy || len(a.openQueue) != 0 || !reflect.DeepEqual(saved.Sessions, a.restore) || saved.ActiveRepo != first.Path {
+	if a.openJob.Busy || len(a.openQueue) != 0 || !reflect.DeepEqual(saved.Sessions, a.startup.Sessions()) || saved.ActiveRepo != first.Path {
 		t.Fatal("startup cancellation lost unread saved pages or continued queue")
 	}
 }

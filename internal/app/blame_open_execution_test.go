@@ -329,7 +329,7 @@ func TestBlameExecutionDetailFailureKeepsAppliedSelectionAndRestoreSnapshot(t *t
 
 func TestBlameExecutionExplicitOwnerAndOtherWorktreeAdmission(t *testing.T) {
 	a, h, p, q := blameOpenFixture(t)
-	unavailable := &session{repo: h.repo, unavailable: &savedSession{}, pages: workspacenav.Of(newPage(h.repo, "unavailable", "history"))}
+	unavailable := &session{repo: h.repo, unavailable: savedPlaceholder(savedSession{}), pages: workspacenav.Of(newPage(h.repo, "unavailable", "history"))}
 	a.sessions.Append(unavailable)
 	a.sessions.SelectAt(1)
 	r := openBlame(t, a, p, "1")

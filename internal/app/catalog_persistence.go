@@ -129,8 +129,8 @@ func (a *App) catalogRefForSession(s *session) (repocatalog.Reference, bool) {
 		return repocatalog.Reference{}, false
 	}
 	keys := make([]string, 0, 3)
-	if s.unavailable != nil && s.unavailable.SourceID != "" {
-		keys = append(keys, s.unavailable.SourceID)
+	if s.unavailable.Present() && s.unavailable.Source() != "" {
+		keys = append(keys, s.unavailable.Source())
 	}
 	if s.repo != nil {
 		keys = append(keys, s.repo.Identity(), s.repo.Location())

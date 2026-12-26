@@ -16,7 +16,9 @@ func adapterMembers(pkg, adapter string) string {
 		case "app", "commandview", "filebodyview", "logs", "logview":
 			return "ReadingState DiffReadingState ReadingOrigin DiffHunkRange DiffRegion"
 		case "body":
-			return "ReadingState DiffHunkRange DiffRegion"
+			return "ReadingState DiffReadingState DiffHunkRange DiffRegion"
+		case "workspacecodec":
+			return "ReadingState DiffReadingState ReadingOrigin"
 		case "filecontent":
 			return "DiffHunkRange"
 		case "filereading":
@@ -30,7 +32,7 @@ func adapterMembers(pkg, adapter string) string {
 		}
 	case "xggit/internal/stdwidgets":
 		switch pkg {
-		case "app", "files", "history", "blame", "blameview", "connectionview", "historyview", "logs", "logview", "filetreeview", "navigationview", "operationsview", "search", "searchview":
+		case "workspacecodec", "app", "files", "history", "blame", "blameview", "connectionview", "historyview", "logs", "logview", "filetreeview", "navigationview", "operationsview", "search", "searchview":
 			return "ListPosition"
 		case "viewui":
 			return "Observation TextField"

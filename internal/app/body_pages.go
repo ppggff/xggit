@@ -21,7 +21,7 @@ func (h bodyHost) CaptureBody() error {
 	if h.owner == nil || h.page == nil || !h.owner.pages.Contains(h.page) {
 		return fmt.Errorf("目标仓库或页面已关闭，请重新选择")
 	}
-	if h.owner.unavailable != nil {
+	if h.owner.unavailable.Present() {
 		return fmt.Errorf("仓库暂不可用，请重试")
 	}
 	h.page.captureBodyComponentPose()
@@ -42,7 +42,7 @@ func (h bodyHost) BodyPage() body.Page {
 	v.Window = h.a.win != nil || h.a.uiPost != nil
 	if h.owner == nil || p == nil || !h.owner.pages.Contains(p) {
 		v.Unavailable = "目标仓库或页面已关闭，请重新选择"
-	} else if h.owner.unavailable != nil {
+	} else if h.owner.unavailable.Present() {
 		v.Unavailable = "仓库暂不可用，请重试"
 	}
 	if p != nil && p.fileBody.Fit() {

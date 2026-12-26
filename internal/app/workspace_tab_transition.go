@@ -1,7 +1,8 @@
+// Cross-feature coordination. Bind value-only candidates to live tabs on commit.
 package app
 
 import (
-	"slices"
+	"xggit/internal/feature/workspace"
 
 	"xggit/internal/workspacenav"
 )
@@ -23,46 +24,21 @@ func (a *App) workspaceTabs(owner *session) workspaceTabs {
 }
 
 func (tabs workspaceTabs) after(v *workspaceIntent) workspaceTabs {
-	switch v.id {
-	case "repo.activate":
-		tabs.repositories.Select(v.owner)
-	case "page.activate":
-		tabs.repositories.Select(v.owner)
-		tabs.pages.Select(v.page)
-	case "repo.close":
-		return tabs.closeRepositories([]*session{v.owner})
-	case "page.close":
-		original := tabs.pages.Current()
-		for _, target := range slices.Backward(v.close) {
-			tabs = tabs.closePage(target)
-		}
-		if slices.Contains(v.close, original) && tabs.pages.Contains(v.page) {
-			tabs.pages.Select(v.page)
-		}
-		return tabs
-	}
+	tabs.repositories, tabs.pages = workspace.Next(v.change, tabs.repositories, tabs.pages, v.owner, v.page, v.close)
 	return tabs
 }
-
-// Targets are in repository order. Removing from the end preserves the next
-// surviving neighbor, or the previous one when closing the tail.
 func (tabs workspaceTabs) closeRepositories(targets []*session) workspaceTabs {
-	for _, target := range slices.Backward(targets) {
-		tabs.repositories.CloseAt(tabs.repositories.IndexOf(target), workspacenav.SelectNext)
-	}
+	tabs.repositories = workspace.Remove(tabs.repositories, targets)
 	return tabs
 }
-
 func (tabs workspaceTabs) closePage(p *page) workspaceTabs {
-	tabs.pages.CloseAt(tabs.pages.IndexOf(p), workspacenav.SelectPrevious)
+	tabs.pages = workspace.Closed(tabs.pages, p)
 	return tabs
 }
-
 func (tabs workspaceTabs) reopenPage(p *page, index int) workspaceTabs {
-	tabs.pages.Reopen(min(index, tabs.pages.Len()), p)
+	tabs.pages = workspace.Reopened(tabs.pages, p, index)
 	return tabs
 }
-
 func (tabs workspaceTabs) install(a *App) {
 	current := a.current()
 	if current != tabs.repositories.Current() || tabs.owner != nil && current == tabs.owner && current.current() != tabs.pages.Current() {

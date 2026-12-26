@@ -59,7 +59,7 @@ type versionsRepository struct {
 
 func (r versionsRepository) ID() uint64             { return r.s.commandIdentity() }
 func (r versionsRepository) Front() bool            { return r.a.current() == r.s }
-func (r versionsRepository) Available() bool        { return r.s.unavailable == nil }
+func (r versionsRepository) Available() bool        { return !r.s.unavailable.Present() }
 func (r versionsRepository) Is(name string) bool    { return r.a.catalogSessionMatches(r.s, name) }
 func (r versionsRepository) Name() string           { return repoName(r.s) }
 func (r versionsRepository) Slot() *cmdexec.Slot    { return &r.s.versionFilesJob }

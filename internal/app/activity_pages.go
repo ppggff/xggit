@@ -63,7 +63,7 @@ func (h activityHost) Tasks() []activity.Task {
 		out = append(out, v)
 	}
 	for _, s := range a.sessions.All() {
-		if s.repo == nil || s.unavailable != nil {
+		if s.repo == nil || s.unavailable.Present() {
 			continue
 		}
 		for _, p := range s.pages.All() {

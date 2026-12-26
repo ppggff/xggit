@@ -49,7 +49,7 @@ func fileTreeHostSource(r *Report, rel string, file *ast.File) {
 					}
 					allowed = rel == "internal/app/filetree_reading.go" && fn.Name.Name == "filesView"
 				case "maintainDirectoryReads":
-					allowed = rel == "internal/app/workspace_state.go" && fn.Name.Name == "beginWorkspaceFrame"
+					allowed = rel == "internal/app/workspace_frame.go" && fn.Name.Name == "beginWorkspaceFrame"
 				case "installDirectoryDerivedRead":
 					allowed = rel == "internal/app/directory_derived_read.go" && fn.Name.Name == "maintainDirectoryReads"
 				default:

@@ -239,7 +239,7 @@ func TestUnavailableRepositoryRetainsSessionAndCanClose(t *testing.T) {
 		t.Fatal("failed open erased saved pages", a.prefs.OpenSessions)
 	}
 	a.addUnavailable(original, errors.New("still missing"), true)
-	if a.sessions.Len() != 1 || a.current().unavailableError != "still missing" {
+	if a.sessions.Len() != 1 || a.current().unavailable.Reason() != "still missing" {
 		t.Fatal("retry duplicated placeholder")
 	}
 	closeRepositoryForTest(t, a)
@@ -302,7 +302,7 @@ func TestPendingStartupSessionsSurviveEarlyExit(t *testing.T) {
 	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
 	first := savedSession{Path: "/a", Pages: []savedPage{{Kind: "history", Commit: "first"}}}
 	second := savedSession{Path: "/b", Pages: []savedPage{{Kind: "blame", SourceRev: "second", BlameRow: 4}}}
-	a := &App{prefs: defaults(), restore: []savedSession{first, second}, pendingRestores: map[string]savedSession{"/a": first, "/b": second}}
+	a := &App{prefs: defaults(), startup: startupState{}.WithSessions([]savedSession{first, second}).WithPending("/a", "/b")}
 	a.prefs.ActiveRepo = "/a"
 	a.captureSessions()
 	if !reflect.DeepEqual(a.prefs.OpenSessions, []savedSession{first, second}) || a.prefs.ActiveRepo != "/a" {
@@ -333,7 +333,7 @@ func TestRecoveredRepoMergesCommonWithoutLosingPages(t *testing.T) {
 	adetail := newPage(ra, "tag", "tag")
 	restored := &session{repo: ra, pages: workspacenav.Of(amain, adetail), workPages: map[string]*page{"/a": amain}}
 	a.installSession(restored, "/a", true)
-	if a.sessions.Len() != 1 || a.current() != restored || restored.unavailable != nil {
+	if a.sessions.Len() != 1 || a.current() != restored || restored.unavailable.Present() {
 		t.Fatal("recovery left duplicate placeholder")
 	}
 	if restored.workPages["/b"] != bmain || restored.pages.Len() != 3 || restored.pages.At(2) != bblame {

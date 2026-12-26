@@ -45,7 +45,7 @@ func applicationProcessDependencies(root string) ([]string, error) {
 			if owner == navigation && dependency != "iter" && dependency != "slices" && dependency != "sync/atomic" {
 				violations = append(violations, "workspace navigation acquired a service dependency: "+rel+":"+dependency)
 			}
-			if dependency == navigation && owner != "xggit/internal/app" && !strings.Contains(rel, "/testdata/") {
+			if dependency == navigation && owner != "xggit/internal/app" && rel != "internal/feature/workspace/tabs.go" && !strings.Contains(rel, "/testdata/") {
 				violations = append(violations, "workspace navigation used outside the application host: "+rel)
 			}
 			if dependency == updateControlPackage && owner != updatesFeature {

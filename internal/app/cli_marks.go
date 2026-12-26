@@ -61,7 +61,7 @@ func (a *App) cliMarkSetAvailability(s *session, p *page, registered bool) strin
 	if !registered {
 		return "author_required"
 	}
-	if s == nil || s.unavailable != nil || !contextPageReady(p) || a.workspaceModalOpen() {
+	if s == nil || s.unavailable.Present() || !contextPageReady(p) || a.workspaceModalOpen() {
 		return "view_not_ready"
 	}
 	return "available"

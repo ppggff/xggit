@@ -35,7 +35,7 @@ func (a *App) shellHeaderToken(themes []theme.Listed) string {
 	if s := a.current(); s != nil {
 		active = fmt.Sprintf("%p:%d:%d", s, s.commandEpoch, s.pages.Selection())
 		if p := s.current(); p != nil {
-			detailsAvailable, detailsHidden = s.unavailable == nil && detailsPanelAvailable(p), p.info.Hidden()
+			detailsAvailable, detailsHidden = !s.unavailable.Present() && detailsPanelAvailable(p), p.info.Hidden()
 		}
 	}
 	var catalogRevision uint64
@@ -115,7 +115,7 @@ func (a *App) projectShellHeader(c *ui.Context, width float32) shellHeaderFrame 
 	detailLabel, detailArgs, detailEnabled := "收起详情", cmdexec.Args{Panel: "details"}, false
 	if f.owner != nil && f.owner.current() != nil {
 		p := f.owner.current()
-		detailEnabled = f.owner.unavailable == nil && detailsPanelAvailable(p)
+		detailEnabled = !f.owner.unavailable.Present() && detailsPanelAvailable(p)
 		detailArgs.Repository, detailArgs.Page = a.repositoryCommandKey(f.owner), p.id
 		detailArgs.Visible = cmdexec.Bool(p.info.Hidden())
 		if p.info.Hidden() {
@@ -147,7 +147,7 @@ func (a *App) projectShellHeader(c *ui.Context, width float32) shellHeaderFrame 
 		item.Label, item.Tooltip = theme.Name, theme.Name
 		menu = append(menu, shellview.MenuItem{Control: item, Submenu: themeMenu, Checked: a.prefs.Theme == theme.ID})
 	}
-	if f.owner != nil && f.owner.unavailable == nil && supportsTabLayout(f.owner.current()) {
+	if f.owner != nil && !f.owner.unavailable.Present() && supportsTabLayout(f.owner.current()) {
 		args := a.pageCommandArguments(f.owner, f.owner.current())
 		menu = append(menu, shellview.MenuItem{Control: control("恢复此类标签的默认布局", "", "layout.reset", args, false)})
 	}

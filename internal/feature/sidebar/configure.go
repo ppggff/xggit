@@ -40,7 +40,7 @@ func Feature() feature.Feature[Host] {
 	}
 	return feature.Feature[Host]{
 		Name:  "sidebar",
-		Parts: []feature.Part{feature.NewPart("AppPageSidebar", Restore)},
+		Parts: []feature.Part{feature.NewPart("AppPageSidebar", restoreCheckpoint)},
 		Rules: []feature.Rule[Host]{{ID: availableModal, Unavailable: func(h Host, _ feature.Question) string {
 			if h.Covered() {
 				return "请先关闭当前面板"

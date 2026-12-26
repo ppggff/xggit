@@ -131,7 +131,7 @@ func (a *App) prepareCatalogSourceInstallation(v *catalogSourceIntent, prepared 
 		saved.EntryID, saved.SourceID = ref.EntryID, ref.SourceID
 	}
 	p.target, p.runtime = proposed, proposed
-	if prior != nil && prior.owner.unavailable == nil {
+	if prior != nil && !prior.owner.unavailable.Present() {
 		p.reused, p.target = true, prior.owner
 		oldPages := map[string]*page{}
 		for page := range prior.fences {

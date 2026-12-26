@@ -46,11 +46,10 @@ func (h restartHost) EndUndos() int {
 }
 
 func (h restartHost) Checkpoint(token string) error {
-	previous := h.a.resume.resumeToken
-	h.a.resume.resumeToken = token
+	previous := h.a.resume.replaceResumeToken(token)
 	err := h.a.checkpoint(true)
 	if err != nil {
-		h.a.resume.resumeToken = previous
+		h.a.resume.replaceResumeToken(previous)
 	}
 	return err
 }

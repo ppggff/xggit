@@ -45,7 +45,7 @@ func TestHistoryBoundaryRejectsWritableProjectionCallbacksAndReceiptBypass(t *te
 		{"internal/app/history_reading.go", `func(p *page)historyComponentPose(){return report,true}`, "snapshot primitive source guard missing"},
 		{"internal/app/history_host.go", `func(a *App)installHistoryComponentReading(){p.historyPosition=report.Reading.Position}`, "original command or receipt guard missing"},
 
-		{"internal/app/workspace_state.go", `func captureReading(p *page){v.Columns=native.Reading.Columns}`, "snapshot saves native business preview"},
+		{"internal/app/history_checkpoint.go", `func captureHistoryPosition(p *page){v.Columns=native.Reading.Columns}`, "snapshot saves native business preview"},
 		{"internal/app/history_reading.go", `func(p *page)captureHistoryComponentPose(){p.draft=hidden}`, "release primitive writes business state"},
 		{"internal/app/history_reading.go", `func(a *App)historyView(){helper(a)}`, "assembly calls unbounded helper"},
 		{"internal/app/history_reading.go", `func(a *App)historyView(){p.draft=hidden}`, "assembly writes business state"},

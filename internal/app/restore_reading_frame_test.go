@@ -111,12 +111,7 @@ func TestRestoredCodeReadingThroughWorkspaceStartup(t *testing.T) {
 	catalogLoadForTest(t, b)
 	b.refreshTheme()
 	queue := fileSelectionQueue(b)
-	b.restore, b.restoreActive = b.prefs.OpenSessions, b.prefs.ActiveRepo
-	b.pendingRestores = map[string]savedSession{}
-	for _, saved := range b.restore {
-		b.openQueue = append(b.openQueue, saved.Path)
-		b.pendingRestores[saved.Path] = saved
-	}
+	b.queueWorkspaceStartup(nil)
 	b.nextOpen()
 	t.Cleanup(func() {
 		for _, s := range b.sessions.All() {
@@ -204,12 +199,7 @@ func TestRestoredWorkingDirectoryExpansionThroughWorkspaceStartup(t *testing.T) 
 	catalogLoadForTest(t, b)
 	b.refreshTheme()
 	queue := fileSelectionQueue(b)
-	b.restore, b.restoreActive = b.prefs.OpenSessions, b.prefs.ActiveRepo
-	b.pendingRestores = map[string]savedSession{}
-	for _, saved := range b.restore {
-		b.openQueue = append(b.openQueue, saved.Path)
-		b.pendingRestores[saved.Path] = saved
-	}
+	b.queueWorkspaceStartup(nil)
 	b.nextOpen()
 	t.Cleanup(func() {
 		for _, s := range b.sessions.All() {

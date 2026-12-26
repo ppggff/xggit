@@ -22,7 +22,7 @@ func (h repositoryHost) Ready() error {
 	if h.owner == nil || h.owner.repo == nil || h.page == nil {
 		return fmt.Errorf("目标仓库或页面已关闭，请重新选择")
 	}
-	if h.owner.unavailable != nil {
+	if h.owner.unavailable.Present() {
 		return fmt.Errorf("仓库暂不可用，请重试")
 	}
 	return nil
