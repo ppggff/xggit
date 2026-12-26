@@ -18,7 +18,7 @@ func contentAccess(p *page) body.ContentStatus {
 		return v
 	}
 	v.Path = p.currentPath
-	v.Hidden = p.detailsHidden
+	v.Hidden = p.info.Hidden()
 	v.Pending = detailTargetPending(p) || p.restoreUnfinished() || p.placePending() || p.loadingSnapshot || p.fileJob.Err != "" || historyReadReplacesDetail(p)
 	return v
 }

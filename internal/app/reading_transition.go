@@ -1,99 +1,55 @@
 package app
 
 import (
-	"fmt"
-
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
-	"xggit/internal/gitread"
+	"xggit/internal/feature"
+	"xggit/internal/feature/detail"
 )
 
-// Page-owned reading state. Requests are transient; only a successful swap is
-// saved. These bounded scalar facts never contain file bodies or native views.
-type readingSummary struct {
-	Mode           string `json:"mode"`
-	Side           string `json:"side"`
-	Path           string `json:"path,omitempty"`
-	SourceRevision string `json:"sourceRevision,omitempty"`
-	SourcePath     string `json:"sourcePath,omitempty"`
-	PendingMode    string `json:"pendingMode,omitempty"`
-	PendingSide    string `json:"pendingSide,omitempty"`
-}
+// detailHost binds detail changes to the original page. The pending mode
+// and side use per-execution identities in the page's wait slot.
+type detailHost struct{ pageHost }
+type readingSummary = detail.Reading
 
-var readingFact = cmdkernel.NewFact[readingSummary](310, "reading")
+var readingFact = detail.ReadingFact
+
+func transitionOf(e *cmdexec.Execution) *detail.Transition {
+	return cmdexec.ValueOf[detail.Transition](e)
+}
 
 type readingTransitionIntent struct {
-	comparison                              gitread.Comparison
-	scope, path, sourceRevision, sourcePath string
-	mode, side, nextMode, nextSide, preview int
-	full                                    bool
-	selection                               uint64
+	change             *detail.Transition
+	nextMode, nextSide int
 }
 
-func detailModeName(mode int) string {
-	if mode == 1 {
-		return "tree"
-	}
-	return "changes"
+func detailModeName(mode int) string             { return detail.ModeName(mode) }
+func fileSideName(scope string, side int) string { return detail.SideName(scope, side) }
+func availableFileSides(p *page) []string        { return detail.Sides(p.Scope, p.Comparison.Old) }
+func detailPosition(p *page) detail.Position {
+	return detail.Position{Comparison: p.Comparison, Scope: p.Scope, Path: p.currentPath, Revision: p.sourceRev, SourcePath: p.sourcePath, Mode: p.mode, Side: p.Side, Full: p.fileBody.Full(), Selection: p.selected.Revision()}
 }
-func fileSideName(scope string, side int) string {
-	if scope == "conflicts" {
-		return []string{"worktree", "base", "ours", "theirs"}[min(max(side, 0), 3)]
-	}
-	if side == 1 {
-		return "old"
-	}
-	return "new"
+func describedDetail(p *page) detail.Page {
+	return detail.Page{State: p.info, Position: detailPosition(p), PendingMode: p.detail.next.mode, PendingSide: p.detail.next.side, Preview: p.preview}
 }
-func availableFileSides(p *page) []string {
-	if p.Scope == "conflicts" {
-		return []string{"worktree", "base", "ours", "theirs"}
+func readingValue(p *page) readingSummary { return describedDetail(p).Reading() }
+func (h *detailHost) DetailPage() detail.Page {
+	p := h.page
+	if h.owner == nil || p == nil || !h.owner.pages.Contains(p) {
+		return detail.Page{Unavailable: "目标仓库或页面已关闭，请重新选择"}
 	}
-	if p.Comparison.Old != "" {
-		return []string{"new", "old"}
+	v := describedDetail(p)
+	if h.owner.unavailable != nil {
+		v.Unavailable = "仓库暂不可用，请重试"
 	}
-	return []string{}
-}
-func readingValue(p *page) readingSummary {
-	v := readingSummary{Mode: detailModeName(p.mode), Side: fileSideName(p.Scope, p.Side), Path: p.currentPath, SourceRevision: p.sourceRev, SourcePath: p.sourcePath}
-	if p.detail.next.mode != nil {
-		v.PendingMode = detailModeName(*p.detail.next.mode)
-	}
-	if p.detail.next.side != nil {
-		v.PendingSide = fileSideName(p.Scope, *p.detail.next.side)
-	}
+	v.Window = h.a.win != nil || h.a.uiPost != nil
+	v.Conditions = detailConditions(p)
 	return v
 }
-func prepareReadingTransition(id string, args cmdexec.Args, p *page) (*readingTransitionIntent, error) {
-	if id != "detail.mode" && id != "file.side" {
-		return nil, nil
-	}
-	if reason := readingPageDisabled(p, id); reason != "" {
-		return nil, fmt.Errorf("%s", reason)
-	}
-	v := &readingTransitionIntent{comparison: p.Comparison, scope: p.Scope, path: p.currentPath, sourceRevision: p.sourceRev, sourcePath: p.sourcePath, mode: p.mode, side: p.Side, nextMode: p.mode, nextSide: p.Side, preview: p.preview, full: p.fileBody.Full(), selection: p.selected.Revision()}
-	if id == "detail.mode" {
-		if args.Mode == "tree" {
-			v.nextMode = 1
-		} else {
-			v.nextMode = 0
-		}
-	} else {
-		found := false
-		for i, side := range availableFileSides(p) {
-			if side == args.Side {
-				v.nextSide, found = i, true
-				break
-			}
-		}
-		if !found {
-			return nil, fmt.Errorf("当前文件不支持此版本")
-		}
-	}
-	return v, nil
-}
+func (h *detailHost) CaptureDetail() { h.page.captureBodyComponentPose() }
+
 func (v *readingTransitionIntent) matches(p *page) bool {
-	return p != nil && p.Comparison == v.comparison && p.Scope == v.scope && p.currentPath == v.path && p.sourceRev == v.sourceRevision && p.sourcePath == v.sourcePath && p.mode == v.mode && p.Side == v.side && p.fileBody.Full() == v.full && p.selected.Revision() == v.selection
+	return p != nil && v.change.Matches(detailPosition(p))
 }
 func (v *readingTransitionIntent) clearPending(p *page) {
 	if p == nil {
@@ -106,38 +62,36 @@ func (v *readingTransitionIntent) clearPending(p *page) {
 		p.detail.next.side = nil
 	}
 }
-func (v *readingTransitionIntent) target() readingSummary {
-	return readingSummary{Mode: detailModeName(v.nextMode), Side: fileSideName(v.scope, v.nextSide), Path: v.path}
+
+func (h *detailHost) SetLayout(e *cmdexec.Execution, s detail.State, before, after feature.PresentationSummary) bool {
+	return h.a.publishReadModel(e, "reading.presentation.applied", cmdkernel.Target{Facts: cmdkernel.Facts{feature.PresentationFact.Of(&before)}}, cmdkernel.Target{Facts: cmdkernel.Facts{feature.PresentationFact.Of(&after)}}, func() {
+		h.a.cancelKeyboardTransfer()
+		h.page.info = s
+	})
 }
-func (a *App) applyReadingTransition(l *readLifecycleIntent) error {
-	v, p := l.reading, l.origin
-	if !v.matches(p) || !l.guard.Matches(a.liveOpenPageGuard(l.owner, p)) {
-		return fmt.Errorf("阅读目标已变化，请重新选择")
+
+func (h *detailHost) BeginTransition(e *cmdexec.Execution, change *detail.Transition, before, after detail.Reading) bool {
+	a, p := h.a, h.page
+	l := lifecycleOf(e)
+	if l == nil || l.origin != p || l.reading == nil || l.reading.change != change {
+		return false
 	}
-	if v.mode == v.nextMode && v.side == v.nextSide {
-		return nil
-	}
+	v := l.reading
 	a.cancelKeyboardTransfer()
-	before, after := readingValue(p), readingValue(p)
-	if l.id == "detail.mode" {
-		after.PendingMode = detailModeName(v.nextMode)
-	} else {
-		after.PendingSide = fileSideName(v.scope, v.nextSide)
-	}
-	if !a.publishReadModel(a.commands.active, "reading.requested", cmdkernel.Target{Facts: cmdkernel.Facts{readingFact.Of(&before)}}, cmdkernel.Target{Facts: cmdkernel.Facts{readingFact.Of(&after)}}, func() {
-		p.detailsHidden = false
+	if !a.publishReadModel(e, "reading.requested", cmdkernel.Target{Facts: cmdkernel.Facts{readingFact.Of(&before)}}, cmdkernel.Target{Facts: cmdkernel.Facts{readingFact.Of(&after)}}, func() {
+		p.info = p.info.WithHidden(false)
 		next := detailTarget{selected: p.detail.next.selected, path: p.detail.next.path, side: &v.nextSide}
-		if l.id == "detail.mode" {
+		if change.ModeChange() {
 			next.path, next.mode, next.side = p.currentPath, &v.nextMode, nil
 		}
 		p.detail.park(next)
 	}) {
-		return fmt.Errorf("阅读请求已失效")
+		return false
 	}
-	if l.id == "detail.mode" {
-		a.readCommandDetail(a.commands.active, p)
-		return nil
+	if change.ModeChange() {
+		a.readCommandDetail(e, p)
+	} else {
+		a.readFileSide(e, p, v)
 	}
-	a.readFileSide(a.commands.active, p, v)
-	return nil
+	return true
 }

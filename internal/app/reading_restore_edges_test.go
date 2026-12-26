@@ -21,7 +21,7 @@ func TestRenamedComparisonTreeKeepsOldSource(t *testing.T) {
 	for _, step := range []struct{ id, mode string }{{"detail.mode", "tree"}, {"page.refresh", ""}, {"detail.mode", "changes"}} {
 		readRun(t, a, wait, step.id, cmdexec.Args{Mode: step.mode})
 		if !q.hasSource() || q.sourcePath != "other.txt" || q.file.OldPath != "other.txt" {
-			t.Fatalf("%s lost old source: %q %s", step.id, q.sourcePath, q.message)
+			t.Fatalf("%s lost old source: %q %s", step.id, q.sourcePath, q.info.Notice())
 		}
 	}
 }

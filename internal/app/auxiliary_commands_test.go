@@ -210,7 +210,7 @@ func TestAuxiliaryPanelCloseIdempotentPreservesDraftsAndUndo(t *testing.T) {
 	a.commands.panel.open = true
 	a.selectPanelCommand("history.search")
 	a.commands.panel.values["query"] = "kept"
-	a.messageOpen, a.palette = true, true
+	a.messagePanel, a.palette = a.messagePanel.WithOpen(true), true
 	showHistory(a, true)
 	a.exports.State = a.exports.State.Saved("/owned/saved.body")
 	installSettingsViewFixture(a)
@@ -327,8 +327,8 @@ func TestAuxiliaryModalBackdropAndEscapeUseCloseWithoutReplay(t *testing.T) {
 					installSettingsViewFixture(a)
 					view = a.settingsView
 				case "message":
-					a.messageOpen = true
-					a.messageCommit = p.commit
+					a.messagePanel = a.messagePanel.WithOpen(true)
+					a.messagePanel = a.messagePanel.WithCommit(p.commit)
 					view = a.commitMessageView
 				case "operations":
 					installOperationsViewFixture(a)

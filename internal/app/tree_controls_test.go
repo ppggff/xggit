@@ -97,9 +97,9 @@ func TestFileCollapseKeepsContentAndRestoresWithoutRevealingFile(t *testing.T) {
 	p.currentPath = "src/one.go"
 	p.files = p.files.Opening("src")
 	p.files = p.files.Opening("src/nested")
-	p.message = "visible content"
+	p.info = p.info.WithNotice("visible content")
 	p.filesHidden = true
-	p.detailsHidden = true
+	p.info = p.info.WithHidden(true)
 	canceled := false
 	p.treeJob = cmdexec.Slot{Busy: true, Cancel: func() { canceled = true }}
 	p.editFilesReading(func(r *files.Reading) { r.Folder = "src" })
@@ -107,14 +107,14 @@ func TestFileCollapseKeepsContentAndRestoresWithoutRevealingFile(t *testing.T) {
 	if r := a.ExecuteUICommand(a.pageCommandRequest("tree.expand", `{"tree":"files","expanded":false}`)); r.Status != "completed" {
 		t.Fatal(r)
 	}
-	if !canceled || p.files.Opened("src") || p.message != "visible content" {
+	if !canceled || p.files.Opened("src") || p.info.Notice() != "visible content" {
 		t.Fatal("collapse changed content or kept query")
 	}
 	saved := capturePage(p)
 	q := newPage(p.repo, "history", "history")
 	applyPageInputs(q, saved)
 	setFileIdentity(q, gitread.File{Path: "src/one.go"})
-	if !q.filesHidden || !q.detailsHidden || !q.files.Collapsed() || q.files.Opened("src") {
+	if !q.filesHidden || !q.info.Hidden() || !q.files.Collapsed() || q.files.Opened("src") {
 		t.Fatal("collapsed state was not restored")
 	}
 }
@@ -124,7 +124,7 @@ func TestPanelControlsCanAlwaysRestoreTheirContent(t *testing.T) {
 	a.colors = colors.New("macos-light", nil)
 	p := a.current().current()
 	p.commit = gitread.Commit{OID: "one", Message: "subject"}
-	p.message = "detail body"
+	p.info = p.info.WithNotice("detail body")
 	tt := ui.NewTester(a.view, 1100, 700)
 	if err := tt.Click("收起侧栏"); err != nil {
 		t.Fatal(err)
@@ -141,13 +141,13 @@ func TestPanelControlsCanAlwaysRestoreTheirContent(t *testing.T) {
 	if err := tt.Click("收起详情"); err != nil {
 		t.Fatal(err)
 	}
-	if !p.detailsHidden || tt.HasText("detail body") {
+	if !p.info.Hidden() || tt.HasText("detail body") {
 		t.Fatal("detail stayed visible")
 	}
 	if err := tt.Click("显示详情"); err != nil {
 		t.Fatal(err)
 	}
-	if p.detailsHidden || !tt.HasText("detail body") {
+	if p.info.Hidden() || !tt.HasText("detail body") {
 		t.Fatal("detail could not restore")
 	}
 }
@@ -156,7 +156,7 @@ func TestPendingFirstTreeSwitchKeepsRequestedSegmentAndPreviousContent(t *testin
 	s := a.current()
 	p := s.current()
 	p.commit = gitread.Commit{OID: "one", Message: "subject"}
-	p.message = "previous file remains visible"
+	p.info = p.info.WithNotice("previous file remains visible")
 	rememberDetail(p)
 	p.mode = 1
 	p.detailJob.Busy = true

@@ -183,12 +183,19 @@ func (t availabilityContext) readingPage(id string, prepared *preparedCommand) *
 		if err != nil {
 			return nil, err
 		}
+		if change := transitionOf(e); change != nil {
+			v.reading = &readingTransitionIntent{change: change, nextMode: change.Mode(), nextSide: change.Side()}
+		}
 		v.guard = e.Kernel.Guard
 		v.originGuard = v.guard
 		v.state = feature.LifecycleSummary{Operation: id, Phase: "requested", Location: v.location}
 		e.Attach(v)
 		released := e.Kernel.OnTerminal
 		e.Kernel.OnTerminal = func() {
+			if v.reading != nil {
+				v.reading.clearPending(v.origin)
+				v.reading = nil
+			}
 			v.owner, v.origin, v.binding = nil, nil, nil
 			if released != nil {
 				released()

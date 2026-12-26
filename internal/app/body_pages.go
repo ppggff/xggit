@@ -33,7 +33,7 @@ func (a *App) bodyDescription(p *page) body.Page {
 		return body.Page{}
 	}
 	return body.Page{State: p.fileBody, Path: p.currentPath, Revision: p.sourceRev, Preview: p.preview, Restoring: p.restoreUnfinished(), Busy: p.fileJob.Busy || p.detailJob.Busy, PrimaryBusy: p.primaryJob.Busy,
-		Markdown: p.md != nil, Focused: p.detailFocus, Hidden: p.detailsHidden, ViewBlocked: readingPageDisabled(p, "file.view"),
+		Markdown: p.md != nil, Focused: p.info.Focused(), Hidden: p.info.Hidden(), ViewBlocked: readingPageDisabled(p, "file.view"),
 		DiffID: a.diffReadingIdentity(p), DefaultContext: preferences.DiffContext(a.prefs.DiffContext), Options: a.fileBodyDiffOptions(p)}
 }
 func (h bodyHost) BodyPage() body.Page {
@@ -64,7 +64,7 @@ func (h bodyHost) PublishBody(e *cmdexec.Execution, kind string, before, after f
 				p.bodyDelivery = filebodyview.Delivery{}
 				p.installPreview(u.Preview)
 			}
-			p.detailsHidden = false
+			p.info = p.info.WithHidden(false)
 			rememberDetail(p)
 		}
 		if u.Reveal {

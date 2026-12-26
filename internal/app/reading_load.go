@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"xggit/internal/feature/detail"
 
 	"xggit/internal/detailread"
 	"xggit/internal/feature/compare"
@@ -31,40 +32,17 @@ type readingPolicy struct {
 	listOnly      bool
 }
 
-type workingReadingBase struct {
-	target readtarget.ReadingTarget
-	commit gitread.Commit
-}
-
-func readWorkingBase(ctx context.Context, repo *gitread.Repo, target readtarget.ReadingTarget, commit gitread.Commit) (*workingReadingBase, error) {
-	resolved, live := target.HeadScopedTarget()
-	if !live {
-		return nil, nil
-	}
-	resolved.Comparison.Old = repo.WorkingBase()
-	if repo.Head == "" {
-		commit = gitread.Commit{}
-	} else if commit.OID != repo.Head || commit.SummaryOnly {
-		var err error
-		commit, err = repo.Commit(ctx, repo.Head)
-		if err != nil {
-			return nil, err
-		}
-	}
-	return &workingReadingBase{target: resolved, commit: commit}, nil
-}
-
 func (l *readingLoad) prepare(ctx context.Context, reader filecontent.Reader, repo *gitread.Repo, policy readingPolicy) error {
-	base, err := readWorkingBase(ctx, repo, l.ReadingTarget, l.commit)
+	base, err := detail.ResolveWorkingBase(ctx, repo, l.ReadingTarget, l.commit)
 	if err != nil {
 		return err
 	}
 	if base != nil {
 		// A file supplied by an address was already resolved before this load.
-		if policy.file.Path != "" && l.Comparison.Old != base.target.Comparison.Old {
+		if policy.file.Path != "" && l.Comparison.Old != base.Target.Comparison.Old {
 			return gitread.ErrReadHeadChanged
 		}
-		l.ReadingTarget, l.commit = base.target, base.commit
+		l.ReadingTarget, l.commit = base.Target, base.Commit
 	}
 	if policy.sourceVersion != "" {
 		l.mode = 1

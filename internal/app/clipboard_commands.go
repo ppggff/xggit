@@ -51,10 +51,10 @@ func (a *App) resolveClipboard(args cmdexec.Args) (*clipboardIntent, error) {
 	v := &clipboardIntent{}
 	kind, target, text := args.Kind, args.Target, ""
 	if args.Scope == "message-panel" {
-		if !a.messageOpen || a.messageCommit.OID == "" || target != "" && target != a.messageCommit.OID || kind != "hash" && kind != "message" {
+		if !a.messagePanel.Open() || a.messagePanel.Commit().OID == "" || target != "" && target != a.messagePanel.Commit().OID || kind != "hash" && kind != "message" {
 			return nil, fmt.Errorf("提交信息面板已变化")
 		}
-		target, text = a.messageCommit.OID, a.messageCommit.Message
+		target, text = a.messagePanel.Commit().OID, a.messagePanel.Commit().Message
 		if kind == "hash" {
 			text = target
 		}
@@ -369,8 +369,8 @@ func (a *App) clipboardSuggestions(field string) []string {
 	} // A content digest, never a Git revision.
 	values := a.commands.panel.values
 	if values["scope"] == "message-panel" {
-		if a.messageOpen {
-			return []string{a.messageCommit.OID}
+		if a.messagePanel.Open() {
+			return []string{a.messagePanel.Commit().OID}
 		}
 		return nil
 	}

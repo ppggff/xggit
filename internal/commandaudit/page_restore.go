@@ -44,7 +44,7 @@ func pageRestoreSource(r *Report, rel string, file *ast.File) {
 		"pageRestoreContinuationCurrent": {"a.pageRestoreContextCurrent", "p.restorePending", "readtarget.SameComparison", "p.fileBody.ArtifactKind"},
 		"pageRestoreResultMatches":       {"result.Repo.Identity"},
 		"discardPageRestoreRead":         {},
-		"installRestoredPageRead":        {"applyRestoredPageInputs", "a.historyOwnerGuard", "p.primary.clear", "p.withRepo", "p.withCommit"},
+		"installRestoredPageRead":        {"applyRestoredPageInputs", "a.historyOwnerGuard", "p.primary.clear", "p.withRepo", "p.withCommit", "p.info.WithParts"},
 		"publishSnapshotPageRead":        {"a.pageRestoreReadCurrent", "discardPageRestoreRead", "pageRestoreResultMatches", "a.installRestoredPageRead", "hasHistory", "a.reconcileNavigationPage"},
 		"publishCommandPageRestore":      {"a.pageRestoreReadCurrent", "discardPageRestoreRead", "pageRestoreResultMatches", "plan.execution.Fail", "a.lifecycleValue", "a.typedTaskGuard", "len", "plan.task.Kernel.Commit", "a.installRestoredPageRead", "a.uiStateToken", "e.Fail", "err.Error"},
 		"continueRestoredPageRead":       {"a.pageRestoreContinuationCurrent", "discardPageRestoreRead", "func() {\n\tplan.installedRepo = nil\n}", "behaviorOf", "behaviorOf(plan.snapshot.Kind).restore"},

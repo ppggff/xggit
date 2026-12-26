@@ -51,7 +51,7 @@ func TestDetailSummaryHoverTogglesCommitInfo(t *testing.T) {
 		tt.Frame()
 	}
 	click(inline)
-	if !p.infoOpen || len(a.commands.order) != roots+1 {
+	if !p.info.Info() || len(a.commands.order) != roots+1 {
 		t.Fatal("inline button did not open the commit information", a.error)
 	}
 	if r := mustUICommandResult(t, a, a.commands.order[roots]); r.CommandID != "layout.panel" || r.Status != "completed" {
@@ -67,7 +67,7 @@ func TestDetailSummaryHoverTogglesCommitInfo(t *testing.T) {
 	}
 	tt.Move(10, 525)
 	tt.Frame()
-	if current, ok := buttonBounds("收起信息"); !ok || current.X != fixed.X || !p.infoOpen || len(a.commands.order) != roots+1 {
+	if current, ok := buttonBounds("收起信息"); !ok || current.X != fixed.X || !p.info.Info() || len(a.commands.order) != roots+1 {
 		t.Fatal("moving into the body did not dismiss only the inline button", current)
 	}
 	tt.Move(title.X+title.W/2, title.Y+title.H/2)
@@ -77,7 +77,7 @@ func TestDetailSummaryHoverTogglesCommitInfo(t *testing.T) {
 		t.Fatal("inline button did not return", closeButton)
 	}
 	click(closeButton)
-	if p.infoOpen || len(a.commands.order) != roots+2 {
+	if p.info.Info() || len(a.commands.order) != roots+2 {
 		t.Fatal("inline button did not close the commit information", a.error)
 	}
 }
@@ -144,7 +144,7 @@ func TestDetailNativeInfoPoseInstallSwitchAndSnapshotWithoutReplay(t *testing.T)
 	if err := tt.Click("完整信息"); err != nil {
 		t.Fatal(err)
 	}
-	if !p.infoOpen {
+	if !p.info.Info() {
 		t.Fatal("semantic info command did not publish")
 	}
 	body, ok := tt.Find("完整提交信息正文")
@@ -197,12 +197,12 @@ func TestDetailSnapshotPreferencesAreProjectedWithoutMutatingDisplayedState(t *t
 	rememberDetail(p)
 	d := p.detail.shown
 	p.detail.next.selected = true
-	p.infoOpen = true
+	p.info = p.info.WithInfo(true)
 	p.filesHidden = true
-	p.detailFocus = true
+	p.info = p.info.WithFocused(true)
 	tt := ui.NewTester(func(c *ui.Context) { a.detailView(c, s, p) }, 1000, 550)
 	tt.Frame()
-	if d.infoOpen || d.filesHidden || d.detailFocus || !p.infoOpen || !p.filesHidden || !p.detailFocus {
+	if d.info.Info() || d.filesHidden || d.info.Focused() || !p.info.Info() || !p.filesHidden || !p.info.Focused() {
 		t.Fatal("display snapshot became preference mirror")
 	}
 	if _, ok := tt.Find("完整提交信息正文"); !ok {
@@ -222,7 +222,7 @@ func TestDetailPendingSelectionArchivesLatestPoseToOriginalDisplayedDocument(t *
 	s := a.current()
 	p.commit.Message = strings.Repeat("accepted original metadata line\n", 160)
 	rememberDetail(p)
-	p.infoOpen = true
+	p.info = p.info.WithInfo(true)
 	tt := ui.NewTester(func(c *ui.Context) { a.detailView(c, s, p) }, 1000, 550)
 	body, ok := tt.Find("完整提交信息正文")
 	if !ok {
@@ -291,7 +291,7 @@ func TestDetailFrozenMenuAndOldInfoPressRejectReplacedTarget(t *testing.T) {
 	tt.Frame()
 	before = len(a.commands.order)
 	tt.Release(x, y)
-	if p.infoOpen || len(a.commands.order) != before {
+	if p.info.Info() || len(a.commands.order) != before {
 		t.Fatal("old native press survived same-object install")
 	}
 }
@@ -453,7 +453,7 @@ func TestDetailInfoCloseUndoAndFailedCheckpointRetainFinalNativePose(t *testing.
 	readRun(t, a, wait, "page.close", cmdexec.Args{Page: id})
 	readRun(t, a, wait, "history.undo", cmdexec.Args{})
 	p = s.current()
-	if p.id != id || !p.infoOpen {
+	if p.id != id || !p.info.Info() {
 		t.Fatal("Undo did not restore page info")
 	}
 	roots = len(a.commands.order)
@@ -474,7 +474,7 @@ func TestDetailInfoCloseUndoAndFailedCheckpointRetainFinalNativePose(t *testing.
 		fileSelectionApply(t, queue)
 		tt.Frame()
 	}
-	if q.infoReadingValue().Y != latest || len(a.commands.order) != roots || !q.infoOpen {
+	if q.infoReadingValue().Y != latest || len(a.commands.order) != roots || !q.info.Info() {
 		t.Fatal("cold install replayed or lost info", q.infoReadingValue(), latest, a.error)
 	}
 }
@@ -513,7 +513,7 @@ func TestDetailNativeIdentityStashAndWorkingControlsShareSemanticImplementations
 	}
 	r = wait(mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]))
 	tt.Frame()
-	if r.CommandID != "comparison.configure" || r.Status != "completed" || stash.stashPart != 1 || capturePage(stash).StashPart != 1 {
+	if r.CommandID != "comparison.configure" || r.Status != "completed" || stash.info.Part() != 1 || capturePage(stash).StashPart != 1 {
 		t.Fatal("native stash candidate did not become actual applied part", r.Status, r.Error, a.error)
 	}
 	readRun(t, a, wait, "workspace.open", cmdexec.Args{})

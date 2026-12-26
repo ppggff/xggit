@@ -22,14 +22,14 @@ func (p *page) infoReadingValue() detailview.Reading {
 	if p == nil {
 		return detailview.Reading{}
 	}
-	return detailview.Reading{X: p.infoX, Y: p.infoY}
+	return detailview.Reading{X: p.info.X(), Y: p.info.Y()}
 }
 func (p *page) captureInfoComponentPose() {
 	if p == nil {
 		return
 	}
 	pose := p.infoReadingValue()
-	p.infoX, p.infoY = pose.X, pose.Y
+	p.info = p.info.At(pose.X, pose.Y)
 }
 
 // A target may already have changed while its old, consistent snapshot is
@@ -40,6 +40,6 @@ func (p *page) archiveDisplayedInfoPose(display *page) {
 	}
 	pose, ok := p.infoSource.native.Read()
 	if ok && pose.Ready && pose.Version == display.infoReadingVersion && pose.Scene == p.infoSource.scene && pose.DocumentID == p.infoSource.document && pose.DocumentID == infoDocumentIdentity(display) && viewstate.ValidCoordinate(float64(pose.X)) && viewstate.ValidCoordinate(float64(pose.Y)) {
-		display.infoX, display.infoY = pose.X, pose.Y
+		display.info = display.info.At(pose.X, pose.Y)
 	}
 }

@@ -157,7 +157,7 @@ func TestRealSSHFileDiffPerformance(t *testing.T) {
 		a.installFileContent(p, apply)
 		applyTime := time.Since(start)
 		if !p.hasDiff() {
-			t.Fatal("not text diff", f.Path, p.message)
+			t.Fatal("not text diff", f.Path, p.info.Notice())
 		}
 		sample := sshDiffSample{Phase: phase, Path: f.Path, ReadMS: float64(read.Microseconds()) / 1000, ApplyMS: float64(applyTime.Microseconds()) / 1000, Bytes: len(p.fileBody.Text()), Hunks: len(bodyDiffViewForTest(t, a, p).Visible)}
 		sample.BlobSHA256 = fmt.Sprintf("%x", sha256.Sum256(p.fileBody.Raw()))

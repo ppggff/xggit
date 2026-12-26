@@ -114,7 +114,7 @@ func TestReadingCommandsRealGitModesStrictPathsAndFailure(t *testing.T) {
 	if layout := a.UIState().Layout; layout.SidebarVisible || !layout.SidebarPreferredVisible || a.prefs.SidebarHidden {
 		t.Fatal("maximizing must only mask the global sidebar", layout)
 	}
-	if !p.detailFocus || p.detailsHidden {
+	if !p.info.Focused() || p.info.Hidden() {
 		t.Fatal("zoom")
 	}
 	saved := capturePage(p)
@@ -123,17 +123,17 @@ func TestReadingCommandsRealGitModesStrictPathsAndFailure(t *testing.T) {
 	json.Unmarshal(data, &decoded)
 	restored := newPage(p.repo, "history", "history")
 	applyPageInputs(restored, decoded)
-	if !restored.detailFocus {
+	if !restored.info.Focused() {
 		t.Fatal("zoom not restored")
 	}
-	restored.detailFocus = false
+	restored.info = restored.info.WithFocused(false)
 	applyRestoredPageInputs(restored, decoded)
-	if restored.detailFocus {
+	if restored.info.Focused() {
 		t.Fatal("late restore replaced user zoom")
 	}
 	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
 	readRun(t, a, wait, "file.view", cmdexec.Args{Mode: "source"})
-	if !p.detailFocus || a.UIState().Layout.SidebarVisible {
+	if !p.info.Focused() || a.UIState().Layout.SidebarVisible {
 		t.Fatal("switching files lost the maximized layout")
 	}
 	if p.currentPath != "other.txt" || p.fileBody.Text() != "new\n" || p.preview != 1 {
@@ -184,7 +184,7 @@ func TestReadingCommandsRealGitModesStrictPathsAndFailure(t *testing.T) {
 		}
 	}
 	readRun(t, a, wait, "layout.detail", cmdexec.Args{Expanded: cmdexec.Bool(false)})
-	if p.detailFocus {
+	if p.info.Focused() {
 		t.Fatal("return history")
 	}
 }

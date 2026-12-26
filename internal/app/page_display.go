@@ -61,7 +61,7 @@ func detailMountPage(display *page) *page {
 }
 
 func hasDisplayedFile(p *page) bool {
-	return p.currentPath != "" && (p.hasSource() || p.hasDiff() || p.hasImage() || p.fileBody.Module() != nil || p.fileBody.Large() || p.message != "" || p.fileBody.Loaded())
+	return p.currentPath != "" && (p.hasSource() || p.hasDiff() || p.hasImage() || p.fileBody.Module() != nil || p.fileBody.Large() || p.info.Notice() != "" || p.fileBody.Loaded())
 }
 
 func renderedPreviewAvailable(p *page) bool {
@@ -86,7 +86,7 @@ func installFileIdentity(p *page, f gitread.File) {
 	p.bodyDelivery = filebodyview.Delivery{}
 	p.bodyDocumentVersion++
 	p.md = nil
-	p.message = ""
+	p.info = p.info.WithNotice("")
 }
 
 func stopPreviewResources(p *page) {
@@ -100,5 +100,5 @@ func (p *page) visibleWorkingCounts() map[string]int {
 	if p.kind != pagekind.Working || p.loadingSnapshot || p.detailJob.Busy || p.detailJob.Err != "" || p.externalDirty || p.refreshPending {
 		return nil
 	}
-	return p.workingCounts
+	return p.info.Counts()
 }

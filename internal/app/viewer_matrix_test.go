@@ -131,8 +131,8 @@ func TestViewerRealGitByteAndLineMatrix(t *testing.T) {
 				}
 			}
 			if sample.noDiff {
-				if p.hasDiff() || p.preview != 1 || p.message == "" {
-					t.Fatal("unsupported/metadata-only patch shown as a text diff", p.preview, p.message)
+				if p.hasDiff() || p.preview != 1 || p.info.Notice() == "" {
+					t.Fatal("unsupported/metadata-only patch shown as a text diff", p.preview, p.info.Notice())
 				}
 				result := a.ExecuteUICommand(a.pageCommandRequest("file.view", `{"mode":"diff"}`))
 				if result.Status != "rejected" || !bytes.Equal(p.fileBody.Raw(), []byte(wantRaw)) {
@@ -147,7 +147,7 @@ func TestViewerRealGitByteAndLineMatrix(t *testing.T) {
 				applyPageInputs(q, state)
 				setFileIdentity(q, f)
 				a.installFileContent(q, apply)
-				if q.hasDiff() || q.preview != 1 || q.message != p.message || !bytes.Equal(q.fileBody.Raw(), p.fileBody.Raw()) {
+				if q.hasDiff() || q.preview != 1 || q.info.Notice() != p.info.Notice() || !bytes.Equal(q.fileBody.Raw(), p.fileBody.Raw()) {
 					t.Fatal("fallback lost after restore")
 				}
 				if sample.name == "renamed.txt" {

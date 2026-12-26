@@ -239,10 +239,10 @@ func TestArtifactPageHasItsNameAndForgetsAnOldMessage(t *testing.T) {
 	if p.fileBody.ArtifactName() != export.ArtifactName("diff", a.short(p.Comparison.Old), a.short(p.Comparison.New)) || p.title != artifactTitle(a, p) || p.title == "" {
 		t.Fatal(p.fileBody.ArtifactName(), p.title)
 	}
-	p.message = "old"
+	p.info = p.info.WithNotice("old")
 	a.loadArtifact(p)
-	if p.message != "" {
-		t.Fatal("keeps", p.message)
+	if p.info.Notice() != "" {
+		t.Fatal("keeps", p.info.Notice())
 	}
 	a.cancelUICommands()
 }

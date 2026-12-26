@@ -6,6 +6,7 @@ import (
 	"xggit/internal/feature/blame"
 	"xggit/internal/feature/body"
 	"xggit/internal/feature/compare"
+	"xggit/internal/feature/detail"
 	"xggit/internal/feature/files"
 	"xggit/internal/feature/search"
 	"xggit/internal/filebodyview"
@@ -109,7 +110,8 @@ func capturePage(p *page) savedPage {
 		top = p.graph.Rows[first].Commit.OID
 	}
 	bodyState := p.fileBody.Save()
-	v := savedPage{Collaboration: p.savedCollaborationView(), RelatedOrigin: p.relatedOrigin, RequestedQuery: savedRequestedQuery(p), AppliedFilter: cloneFilterState(p.appliedFilter), ReadingOptions: encodePageReadingOptions(p.readingOptions), Sidebar: capturePageSidebar(p), ReferenceMode: p.referenceMode, Included: cloneFlags(p.included), Hidden: cloneFlags(p.hidden), FailedQuery: failedQuery(p), savedBlameLine: p.blame.Selection().Save(), savedSearch: p.search.Applied().Save(), DetailFocus: p.detailFocus, DiffContext: bodyState.DiffContext, LoadedCount: len(p.commits), Inputs: p.savedInputs(), Reading: reading, PageID: p.id, ArtifactKind: bodyState.ArtifactKind, SearchRegexp: p.draft.Regexp(), FilesHidden: p.filesHidden, DetailsHidden: p.detailsHidden, Notice: p.notice, SearchKind: p.draft.Kind(), SearchText: p.savedSearchText(), Selected: slices.Collect(p.selected.All()), TopCommit: top, Path: p.repo.Location(), Title: p.title, Kind: p.kind, Query: q, Commit: p.commit.OID, CurrentPath: p.currentPath, SourceRev: p.sourceRev, Mode: p.mode, Preview: p.preview, Parent: p.parent, StashPart: p.stashPart, OnlyFile: p.onlyFile, FullContext: bodyState.FullContext, InfoOpen: p.infoOpen, Folds: maps.Clone(p.folds)}
+	info := p.info.Save()
+	v := savedPage{Collaboration: p.savedCollaborationView(), RelatedOrigin: p.relatedOrigin, RequestedQuery: savedRequestedQuery(p), AppliedFilter: cloneFilterState(p.appliedFilter), ReadingOptions: encodePageReadingOptions(p.readingOptions), Sidebar: capturePageSidebar(p), ReferenceMode: p.referenceMode, Included: cloneFlags(p.included), Hidden: cloneFlags(p.hidden), FailedQuery: failedQuery(p), savedBlameLine: p.blame.Selection().Save(), savedSearch: p.search.Applied().Save(), DetailFocus: info.DetailFocus, DiffContext: bodyState.DiffContext, LoadedCount: len(p.commits), Inputs: p.savedInputs(), Reading: reading, PageID: p.id, ArtifactKind: bodyState.ArtifactKind, SearchRegexp: p.draft.Regexp(), FilesHidden: p.filesHidden, DetailsHidden: info.DetailsHidden, Notice: p.notice, SearchKind: p.draft.Kind(), SearchText: p.savedSearchText(), Selected: slices.Collect(p.selected.All()), TopCommit: top, Path: p.repo.Location(), Title: p.title, Kind: p.kind, Query: q, Commit: p.commit.OID, CurrentPath: p.currentPath, SourceRev: p.sourceRev, Mode: p.mode, Preview: p.preview, Parent: info.Parent, StashPart: info.StashPart, OnlyFile: p.onlyFile, FullContext: bodyState.FullContext, InfoOpen: info.InfoOpen, Folds: maps.Clone(p.folds)}
 	saveTarget(&v, p.persistentTarget())
 	list := p.files.Save()
 	list.OtherFilesMode = p.files.Left(1-p.mode, p.Comparison)
@@ -160,14 +162,14 @@ func applyPageInputs(p *page, v savedPage) {
 	if p.requestedQuery != nil && (p.requestedQuery.Status == "interrupted" || p.requestedQuery.Status == "failed") {
 		p.failedQuery = cloneQueryFailure(p.requestedQuery)
 	}
-	p.detailFocus = v.DetailFocus
+	p.info = p.info.Restored(detail.Saved{DetailFocus: v.DetailFocus, Parent: v.Parent, StashPart: v.StashPart, InfoOpen: v.InfoOpen, DetailsHidden: v.DetailsHidden})
 	if v.PageID != "" {
 		p.pageState = p.withID(v.PageID)
 	}
 	p.notice = v.Notice
 	p.fileBody = p.fileBody.Restored(body.Saved{ArtifactKind: v.ArtifactKind, DiffContext: v.DiffContext, FullContext: v.FullContext})
 	p.search = p.search.Within(v.SearchSubset)
-	p.filesHidden, p.detailsHidden = v.FilesHidden, v.DetailsHidden
+	p.filesHidden = v.FilesHidden
 	p.installTarget(v.target())
 	p.query = cloneUIQuery(v.Query)
 	p.query.Path = savedHistoryPath(v)
@@ -176,7 +178,7 @@ func applyPageInputs(p *page, v savedPage) {
 		p.draft = p.draft.WithText(v.SearchText).WithKind(v.SearchKind).WithRegexp(v.SearchRegexp)
 	}
 	p.pageState = p.withMode(v.Mode).withPreview(v.Preview).withOnlyFile(v.OnlyFile).withRevision(v.SourceRev).withPath(v.CurrentPath)
-	p.parent = v.Parent
+
 	p.compare = p.comparison().Restored(v.savedComparison)
 	list := v.savedFiles()
 	if list.OtherFilesMode != nil && list.OtherFilesMode.Mode == p.mode {
@@ -184,8 +186,6 @@ func applyPageInputs(p *page, v savedPage) {
 	}
 	p.files = p.files.Restored(list, p.Comparison)
 
-	p.infoOpen = v.InfoOpen
-	p.stashPart = v.StashPart
 	p.blame = p.blame.WithSelection(blame.RestoreSelection(v.savedBlameLine))
 	applyInputs(p, v.Inputs)
 	if p.kind == pagekind.Tag {
@@ -320,12 +320,12 @@ func savedFilterDraft(p *page, v savedPage) gitread.HistoryFilter {
 
 func applyRestoredPageInputs(p *page, v savedPage) {
 	live := captureInputs(p)
-	detailFocus := p.detailFocus
+	detailFocus := p.info.Focused()
 	if p.inputsRestored {
 		v.Collaboration = p.savedCollaborationView()
 	}
 	applyPageInputs(p, v)
-	p.detailFocus = detailFocus
+	p.info = p.info.WithFocused(detailFocus)
 	applyInputs(p, live)
 }
 

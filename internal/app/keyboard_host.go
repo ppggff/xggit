@@ -89,7 +89,7 @@ func (a *App) prepareNativeKeyboardComponents() {
 	if p == nil {
 		return
 	}
-	if hasHistory(p) && !p.detailFocus {
+	if hasHistory(p) && !p.info.Focused() {
 		a.registerNativeKeyboard(pageFocusKey(p, "history-list"), "history", a.historyScene(s, p), "", "", 0)
 	}
 	a.registerNativeKeyboard(pageFocusKey(p, "file-list"), "files", a.fileTreeScene(s, p), "", "", 0)

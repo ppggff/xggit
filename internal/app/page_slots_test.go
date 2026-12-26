@@ -409,14 +409,14 @@ func TestShallowBoundaryKeepsTheFileToReopen(t *testing.T) {
 	saved := &savedPage{CurrentPath: "other.txt"}
 	p.reopenAt(saved)
 	plan, err := a.prepareDetailRead(p, nil)
-	if err != nil || plan.kind != detailShallow {
+	if err != nil || plan.Kind != detailShallow {
 		t.Fatal(err, plan)
 	}
 	plan.snapshot, plan.resources = true, a.snapshotReadResources(p.repo.Location())
 	a.taskBinding = plan.resources.binding
 	defer func() { a.taskBinding = nil }()
 	a.beginDetailRead(plan, nil)
-	if !plan.installed || p.detail.phase() != readwait.Idle || p.detail.next.path != "other.txt" || p.detail.next.reading != saved || p.currentPath != "" {
+	if !plan.installed || p.detail.phase() != readwait.Idle || p.detail.next.path != "other.txt" || p.detail.next.reading != saved || p.currentPath != "" || p.Comparison.Old != "" {
 		t.Fatal("boundary lost the file to reopen", plan.installed, p.detail.phase(), p.detail.next.path)
 	}
 }
@@ -582,8 +582,8 @@ func TestSavedPlaceEndsWithTheRead(t *testing.T) {
 			t.Fatal("restore is not reported", readiness())
 		}
 		settlePage(t, q, p)
-		if p.message == "" || p.detail.next.reading != nil || readingPending(p) || readiness() != "ready" {
-			t.Fatal("page still waits for a file it does not have", p.message, readiness())
+		if p.info.Notice() == "" || p.detail.next.reading != nil || readingPending(p) || readiness() != "ready" {
+			t.Fatal("page still waits for a file it does not have", p.info.Notice(), readiness())
 		}
 	})
 	t.Run("read failed", func(t *testing.T) {
@@ -672,7 +672,7 @@ func TestLargeFileKeepsItsSavedPlaceUntilLoaded(t *testing.T) {
 			a.maintainPageRestores()
 			settlePage(t, q, p)
 			if !p.fileBody.Large() || p.detail.next.reading == nil || readingPending(p) {
-				t.Fatal("large file still waits or lost its place", p.message, p.fileJob.Err, p.detail)
+				t.Fatal("large file still waits or lost its place", p.info.Notice(), p.fileJob.Err, p.detail)
 			}
 			if strings.HasPrefix(kind, "history") {
 				args := `{"mode":"replace","commits":["` + p.commit.OID + `"]}`

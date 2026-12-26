@@ -158,7 +158,7 @@ func (a *App) stashPage(s *session, source *page, target string) {
 		}
 		return func() {
 			p := newPage(r, "Stash · "+a.short(commit.OID), pagekind.Stash)
-			p.pageState, p.stashParts = p.withCommit(commit).withComparison(parts[0]), parts
+			p.pageState, p.info = p.withCommit(commit).withComparison(parts[0]), p.info.WithParts(parts)
 			if !a.addReadingPage(s, p) {
 				return
 			}

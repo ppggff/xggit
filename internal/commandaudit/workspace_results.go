@@ -63,7 +63,7 @@ func workspaceResultSource(r *Report, rel string, file *ast.File) {
 		"beginDetailRead":               {d + "beginDetailRead", "internal/app/external_pages.go:readExternalPage", dr + "readCommandDetail", d + "readRestoredDetail", dr + "readSnapshotHistoryDetail", d + "readFileSide"},
 		"readRestoredDetail":            {"internal/app/page_restore_read.go:restoreDetailPage"},
 		"readSnapshotHistoryDetail":     {hr + "continueSnapshotHistoryResult"},
-		"readFileSide":                  {"internal/app/reading_transition.go:applyReadingTransition"},
+		"readFileSide":                  {"internal/app/reading_transition.go:BeginTransition"},
 		"publishCommandDetailResult":    {d + "beginDetailRead"},
 		"installSnapshotDetailResult":   {d + "beginDetailRead"},
 		"installDetailResult":           {d + "publishCommandDetailResult", d + "installSnapshotDetailResult"},
@@ -163,6 +163,17 @@ func workspaceResultSource(r *Report, rel string, file *ast.File) {
 			}
 			return true
 		})
+		if fn != nil && rel == "internal/feature/detail/read.go" {
+			checks := map[string][]string{
+				"Load":    {"plan.MergeStats.Expand(ctx, repo, file.Comparison)", "plan.MergeCache.Complete(ctx, repo, file.Comparison, plan.MergeStats)", "!slices.Equal(full.Parents, selected.Parents)", "full.Shallow != selected.Shallow"},
+				"Matches": {"plan.Kind == Tree && !treeMatches", "plan.Kind == Side && result.SelectedFile != plan.File", "target.SameHeadScopedTarget(base.Target)", "base.Target.Comparison.Old != repo.WorkingBase()", "base.Commit.OID != repo.Head", "result.Content.Repo != repo", "result.Content.Binding != binding", "result.Content.Revision != revision", "result.Content.Path != path"},
+			}
+			for _, guard := range checks[fn.Name.Name] {
+				if !strings.Contains(nodePublicationText(fn.Body), guard) {
+					issue("detail request no longer checked: " + guard)
+				}
+			}
+		}
 		if fn != nil && rel == "internal/feature/body/selection.go" && fn.Name.Name == "CheckSelection" {
 			body := nodePublicationText(fn.Body)
 			for _, term := range []string{"g := v.live()", "!v.guard.Matches(g)", "!task || !validTask", "result.Selection.Dirs != nil && !validTree", "chosen.Path != v.path", "content.Repo != v.repo", "content.Binding != binding", "content.Revision != rev", "content.Path != path", "!v.ready || task"} {
@@ -252,7 +263,7 @@ func workspaceResultSource(r *Report, rel string, file *ast.File) {
 			"continueCommandHistoryResult":  {"plan.snapshot", "plan.execution == nil", "a.commands.active != plan.execution"},
 			"continueSnapshotHistoryResult": {"plan.snapshot", "plan.execution == nil", "a.readSnapshotHistoryDetail"},
 			"readCommandDetail":             {"e == nil", "lifecycleOf(e) == nil && selectionOf(e) == nil && undoOf(e) == nil", "a.commands.active != e", "missing_detail_contract"},
-			"beginDetailRead":               {"(plan.execution == nil) != plan.snapshot", "plan.snapshot && parent != nil", "cmdkernel.DiscardCanceledRead", "published && pending != nil && result.failure == nil && result.contentError == nil", "fill.job = &p.statsJob", "a.beginDetailRead(&fill, plan.task)", "mergeSelection = plan.execution.Kernel.Ctx", "plan.mergeStats.Expand(ctx, repo, file.Comparison)", "plan.mergeCache.Complete(ctx, repo, file.Comparison, plan.mergeStats)"},
+			"beginDetailRead":               {"(plan.execution == nil) != plan.snapshot", "plan.snapshot && parent != nil", "cmdkernel.DiscardCanceledRead", "published && pending != nil && result.Failure == nil && result.ContentError == nil", "fill.job = &p.statsJob", "a.beginDetailRead(&fill, plan.task)", "mergeSelection = plan.execution.Kernel.Ctx", "input.Load(ctx, repo, reader, selected, mergeSelection)", "result.Verified(ctx, repo)"},
 			"detailReadCurrent":             {"plan.installed", "a.closing", "readtarget.SameComparison(p.repo, plan.repo, plan.Comparison, plan.Scope)", "plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p))", "plan.job.Seq == plan.generation", "fileBodyPoseKey(p) == plan.sourceKey", "p.selected.Revision() == plan.selection", "p.detail.next.mode == plan.pendingMode", "plan.job != &p.detailJob || p.detail.owns(plan.generation)", "return owned && ", "p.detail.next.side == plan.pendingSide", "a.commands.active == plan.execution", "a.commands.activeTask == plan.task", "direct || a.taskBinding == plan.resources.binding"},
 			"readRestoredDetail":            {"!a.pageRestoreContinuationCurrent(origin)", "plan.resources = origin.resources"},
 			"readSnapshotHistoryDetail":     {"!origin.sourceCurrent()", "!origin.snapshot", "!origin.installed", "origin.execution != nil", "origin.task != nil", "origin.page.primaryJob.Seq != origin.generation", "origin.guard.Matches(a.liveOpenPageGuard(origin.owner, origin.page))"},

@@ -330,6 +330,35 @@ var controllerRules = map[string]controllerRule{
 	},
 	// A file list is installed only by the feature command, a guarded
 	// page read, a change of comparison, or restoration of the reading pose.
+	"xggit/internal/feature/detail.State": {
+		free: []string{"Parent", "Part", "Parts", "Focused", "Hidden", "Info", "X", "Y", "Notice", "Counts", "Save", "Scroll", "Layout"},
+		steps: map[string][]string{
+			"WithNotice":    {"app/app.go:*page.clearCommitDetailsState", "app/artifact_pages.go:*App.loadArtifact", "app/detail_read_result.go:*App.installDetailResult", "app/file_content.go:*App.installFileContent", "app/history_location_execution.go:*App.newHistoryLocationExecution", "app/navigator_recent_typed.go:*App.reopenComparison", "app/page_display.go:installFileIdentity", "app/task_cancel_commands.go:*App.applyTaskCancel", "app/task_cancel_commands.go:cancelPageRead"},
+			"WithParent":    {"app/collaboration_index.go:*App.openCollaborationLocation", "app/comparison_pages.go:comparisonHost.ShowCompared", "app/comparison_pages.go:comparisonHost.ShowConfigured", "app/history_selection_execution.go:*App.applySelectedCommitState", "app/page_visits.go:*App.applyVisit"},
+			"WithParts":     {"app/page_restore_read.go:*App.installRestoredPageRead", "app/pages.go:*App.stashPage"},
+			"WithPart":      {"app/comparison_pages.go:comparisonHost.ShowConfigured"},
+			"WithInfo":      {"app/comparison_pages.go:comparisonHost.ShowCompared", "app/reading_presentation.go:*App.readingPresentationPlan"},
+			"WithHidden":    {"app/body_pages.go:bodyHost.PublishBody", "app/collaboration_commands.go:*App.applyCollaboration", "app/comparison_pages.go:*page.showDetails", "app/file_selection_execution.go:bodyHost.commitFileSelection", "app/history_location_execution.go:*App.publishHistoryLocation", "app/keyboard_pages.go:keyboardHost.Show", "app/reading_presentation.go:*App.readingPresentationPlan", "app/reading_target.go:*App.activateReadingTarget", "app/reading_transition.go:*detailHost.BeginTransition"},
+			"WithFocused":   {"app/keyboard_pages.go:keyboardHost.Show", "app/reading_presentation.go:*App.readingPresentationPlan", "app/restore.go:applyRestoredPageInputs", "app/history_location_execution.go:*App.publishHistoryLocation"},
+			"WithCounts":    {"app/detail_read_result.go:*App.installDetailResult"},
+			"At":            {"app/detail_component_reading.go:*page.captureInfoComponentPose", "app/detail_component_reading.go:*page.archiveDisplayedInfoPose"},
+			"Restored":      {"app/restore.go:applyPageInputs"},
+			"Positioned":    {"app/workspace_state.go:restorePageReading"},
+			"Shown":         {"app/detail_requests.go:rememberDetail"},
+			"FocusedLayout": {},
+		}, host: true,
+	},
+	"xggit/internal/feature/detail.Panel": {
+		free: []string{"Open", "Commit", "Session", "X", "Y", "Fact", "Summary", "Save"},
+		steps: map[string][]string{
+			"Showing":     {"app/message_commands.go:*App.messageIntent"},
+			"WithOpen":    {"app/auxiliary_commands.go:*App.resolveAuxiliary"},
+			"WithSession": {"app/auxiliary_commands.go:*App.resolveAuxiliary"},
+			"WithCommit":  {},
+			"At":          {"app/message_host.go:*App.captureMessageComponentPose", "app/workspace_state.go:*App.workspaceSnapshot"},
+			"Restored":    {"app/workspace_state.go:*App.restorePanels"},
+		}, host: true,
+	},
 	"xggit/internal/feature/body.State": {
 		free: []string{"Model", "Reading", "Raw", "Text", "Loaded", "Image", "Headers", "Module", "Large", "Size", "DiffSize", "ArtifactKind", "ArtifactName", "Full", "Context", "Zoom", "Fit", "X", "Y", "Outline", "Diagrams", "EffectiveContext", "Diagram", "ValidModes", "Save", "Preview", "Diff", "Content", "Markdown", "DiffReport", "LoadDisabled"},
 		steps: map[string][]string{

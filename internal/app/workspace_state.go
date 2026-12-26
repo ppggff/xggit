@@ -17,6 +17,7 @@ import (
 	"xggit/internal/feature/catalog"
 	"xggit/internal/feature/compare"
 	"xggit/internal/feature/connections"
+	"xggit/internal/feature/detail"
 	"xggit/internal/feature/logs"
 	"xggit/internal/feature/operations"
 	"xggit/internal/feature/search"
@@ -223,7 +224,9 @@ func (a *App) workspaceSnapshot() ([]byte, error) {
 	v.omitLegacyPageLayouts()
 	v.Notifications = a.notices.history
 	editor := a.themes.Saved(a.themeHost())
-	v.Panels = savedPanels{SavedPanel: a.activity.State.Save(), VersionFiles: a.versions.Save(a.versionsHost()), ThemeEditor: editor.Editor, ThemeEditorX: editor.X, ThemeEditorY: editor.Y, SavedWindow: a.connections.State.Save(), Commands: a.snapshotCommandPanel(), Saved: a.logs.Save(), SavedHistory: a.operations.Save(a.operationsHost()), Updates: a.updates.State.Open(), SavedSettings: a.settings.Saved(a.settingsHost()), MessageX: a.messageReadingValue().X, MessageY: a.messageReadingValue().Y, SavedCatalog: a.catalog.Saved(a.catalogHost()), NavigatorQuery: n.query, NavigatorCategory: n.category, NavigatorSelection: n.selectedID, Palette: a.palette, Message: a.messageOpen, MessageCommit: a.messageCommit}
+	pose := a.messageReadingValue()
+	msg := a.messagePanel.At(pose.X, pose.Y).Save()
+	v.Panels = savedPanels{SavedPanel: a.activity.State.Save(), VersionFiles: a.versions.Save(a.versionsHost()), ThemeEditor: editor.Editor, ThemeEditorX: editor.X, ThemeEditorY: editor.Y, SavedWindow: a.connections.State.Save(), Commands: a.snapshotCommandPanel(), Saved: a.logs.Save(), SavedHistory: a.operations.Save(a.operationsHost()), Updates: a.updates.State.Open(), SavedSettings: a.settings.Saved(a.settingsHost()), MessageX: msg.MessageX, MessageY: msg.MessageY, SavedCatalog: a.catalog.Saved(a.catalogHost()), NavigatorQuery: n.query, NavigatorCategory: n.category, NavigatorSelection: n.selectedID, Palette: a.palette, Message: msg.Message, MessageCommit: msg.MessageCommit}
 	if a.resume.restoreFocus != "" {
 		v.Focus = a.resume.restoreFocus
 	}
@@ -330,8 +333,7 @@ func (a *App) restorePanels() {
 	}
 	a.updates.State = a.updates.State.WithOpen(v.Updates, a.updates.State.Session()+1)
 	w.panels = nil
-	a.messageX, a.messageY = v.MessageX, v.MessageY
-	a.messageSession++
+
 	a.navigator.inputSession++
 	a.navigator.focusSerial++
 	a.navigator.readingVersion++
@@ -362,8 +364,8 @@ func (a *App) restorePanels() {
 	if v.Diagnostics {
 		a.logs.Resume(a.logsHost())
 	}
-	a.messageCommit = v.MessageCommit
-	a.messageOpen = v.Message
+	a.messagePanel = a.messagePanel.Restored(detail.SavedPanel{MessageX: v.MessageX, MessageY: v.MessageY, Message: v.Message, MessageCommit: v.MessageCommit})
+
 	w.versionFiles = &pendingVersionFilesRestore{saved: v.VersionFiles, epoch: a.versions.State.Epoch()}
 	a.restoreCommandPanel(v.Commands)
 }
@@ -559,7 +561,8 @@ func captureReading(p *page) *pageReading {
 	p.captureInfoComponentPose()
 	p.captureSearchComponentPose()
 	preview := p.fileBody.Preview()
-	v := &pageReading{savedTag: p.tag.Save(), savedBlame: p.blame.WithPosition(p.blameViewport()).Save(), ImageX: p.fileBody.X(), ImageY: p.fileBody.Y(), InfoX: p.infoX, InfoY: p.infoY, ConditionX: p.historyConditionX, ConditionY: p.historyConditionY, History: p.historyPosition, savedMatches: p.search.Save(), GraphX: p.graphX, Zoom: preview.Zoom, ImageFit: preview.ImageFit}
+	info := p.info.Scroll().Save()
+	v := &pageReading{savedTag: p.tag.Save(), savedBlame: p.blame.WithPosition(p.blameViewport()).Save(), ImageX: p.fileBody.X(), ImageY: p.fileBody.Y(), InfoX: info.InfoX, InfoY: info.InfoY, ConditionX: p.historyConditionX, ConditionY: p.historyConditionY, History: p.historyPosition, savedMatches: p.search.Save(), GraphX: p.graphX, Zoom: preview.Zoom, ImageFit: preview.ImageFit}
 	v.Files, v.FilesAnchor = p.fileTreeViewport()
 	v.ImageX, v.ImageY = p.fileBodyImagePosition()
 	if hasHistory(p) {
@@ -620,7 +623,7 @@ func restorePageReading(p *page, v *pageReading) {
 	p.tag = p.tag.MovedTo(tag.Restore(v.savedTag).Reading())
 	p.fileBody = p.fileBody.At(v.ImageX, v.ImageY)
 	p.infoReadingVersion++
-	p.infoX, p.infoY = v.InfoX, v.InfoY
+	p.info = p.info.Positioned(detail.RestorePosition(detail.SavedPosition{InfoX: v.InfoX, InfoY: v.InfoY}))
 	if h := p.historyState(); h != nil {
 		h.historyConditionX, h.historyConditionY = v.ConditionX, v.ConditionY
 		h.historyConditionReadingVersion++

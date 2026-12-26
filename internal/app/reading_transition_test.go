@@ -245,7 +245,7 @@ func TestReadingTransitionRenameOldPathAndMissingConflictStage(t *testing.T) {
 	p.file.Path = "absent.txt"
 	p.currentPath = p.file.Path
 	r = readRun(t, a, wait, "file.side", cmdexec.Args{Side: "base"})
-	if p.Side != 1 || p.hasSource() || p.fileBody.Loaded() || !strings.Contains(p.message, "不存在所选版本") || readingFact.In(readingFacts(r, "reading.applied")[0].After).SourceRevision != "STAGE1" {
-		t.Fatal("missing stage stale content", r, p.message)
+	if p.Side != 1 || p.hasSource() || p.fileBody.Loaded() || !strings.Contains(p.info.Notice(), "不存在所选版本") || readingFact.In(readingFacts(r, "reading.applied")[0].After).SourceRevision != "STAGE1" {
+		t.Fatal("missing stage stale content", r, p.info.Notice())
 	}
 }

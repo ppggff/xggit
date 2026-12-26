@@ -19,7 +19,7 @@ func TestMaximizeReadingKeepsManualLayoutAndFocus(t *testing.T) {
 			t.Fatal(err, tt.Texts())
 		}
 		settleKeyboard(tt)
-		if !p.detailFocus || len(a.commands.order) != count+1 || mustUICommandResult(t, a, a.commands.order[count]).CommandID != "layout.detail" {
+		if !p.info.Focused() || len(a.commands.order) != count+1 || mustUICommandResult(t, a, a.commands.order[count]).CommandID != "layout.detail" {
 			t.Fatal("maximize did not use layout.detail", a.error)
 		}
 		for _, label := range []string{"历史列表", "侧栏列表"} {
@@ -34,7 +34,7 @@ func TestMaximizeReadingKeepsManualLayoutAndFocus(t *testing.T) {
 			t.Fatal(err)
 		}
 		settleKeyboard(tt)
-		if p.detailFocus || a.prefs.SidebarHidden != hidden || a.UIState().Layout.SidebarVisible == hidden {
+		if p.info.Focused() || a.prefs.SidebarHidden != hidden || a.UIState().Layout.SidebarVisible == hidden {
 			t.Fatal("restore changed sidebar preference")
 		}
 		if _, ok := tt.Find("历史列表"); !ok {
@@ -45,7 +45,7 @@ func TestMaximizeReadingKeepsManualLayoutAndFocus(t *testing.T) {
 		}
 		narrow := ui.NewTester(a.view, 680, 580)
 		settleKeyboard(narrow)
-		if a.effectiveReadingOptions(p) != before || a.prefs.SidebarHidden != hidden || p.filesHidden || p.detailFocus {
+		if a.effectiveReadingOptions(p) != before || a.prefs.SidebarHidden != hidden || p.filesHidden || p.info.Focused() {
 			t.Fatal("window resize changed a manual choice")
 		}
 	}
@@ -53,7 +53,7 @@ func TestMaximizeReadingKeepsManualLayoutAndFocus(t *testing.T) {
 	settleKeyboard(tt)
 	themeRun(t, a, "ui.focus", cmdexec.Args{Page: p.id, Target: "sidebar"})
 	settleKeyboard(tt)
-	if s.current() != p || p.detailFocus || a.UIState().Focus.Region != "sidebar" {
+	if s.current() != p || p.info.Focused() || a.UIState().Focus.Region != "sidebar" {
 		t.Fatal("explicit sidebar focus failed", a.UIState().Focus)
 	}
 }
@@ -62,11 +62,11 @@ func TestUITrialDetailIsLocalToPage(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	readRun(t, a, wait, "layout.detail", cmdexec.Args{Expanded: cmdexec.Bool(true)})
 	readRun(t, a, wait, "code.search", cmdexec.Args{Query: cmdexec.Text("e")})
-	if !a.UIState().Layout.SidebarVisible || !p.detailFocus {
+	if !a.UIState().Layout.SidebarVisible || !p.info.Focused() {
 		t.Fatal("new search page inherited the hidden sidebar")
 	}
 	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
-	if !p.detailFocus || a.UIState().Layout.SidebarVisible {
+	if !p.info.Focused() || a.UIState().Layout.SidebarVisible {
 		t.Fatal("maximized history was not restored")
 	}
 	readRun(t, a, wait, "layout.detail", cmdexec.Args{Expanded: cmdexec.Bool(false)})
@@ -144,7 +144,7 @@ func TestMaximizeLeavesSingleColumnAndHiddenFilesAlone(t *testing.T) {
 			tt := ui.NewTester(a.view, width, 720)
 			settleKeyboard(tt)
 			_, files := tt.Find("文件列表")
-			if files || !p.filesHidden || a.effectiveReadingOptions(p) != opts || p.detailFocus != expanded {
+			if files || !p.filesHidden || a.effectiveReadingOptions(p) != opts || p.info.Focused() != expanded {
 				t.Fatalf("manual file layout changed at width %d", width)
 			}
 		}

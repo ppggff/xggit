@@ -63,9 +63,9 @@ func TestFileSelectionTypedPublicationAndRequestedDisplayedState(t *testing.T) {
 		t.Fatal("mutable result aliases kernel")
 	}
 	// Same-file reveal is a real model action with a receipt and no read.
-	p.detailsHidden = true
+	p.info = p.info.WithHidden(true)
 	fast := a.ExecuteUICommand(a.pageCommandRequest("file.select", `{"path":"other.txt"}`))
-	if fast.Status != "completed" || p.detailsHidden || len(fast.Tasks) != 0 || len(fast.Receipts) != 1 {
+	if fast.Status != "completed" || p.info.Hidden() || len(fast.Tasks) != 0 || len(fast.Receipts) != 1 {
 		t.Fatal("same-file reveal", fast)
 	}
 }

@@ -31,7 +31,7 @@ func TestKeyboardPlaceDescribesWhatIsInFront(t *testing.T) {
 		place  func(*keyboard.Place)
 	}{
 		"settings":    {func() { showSettings(a, true) }, func(v *keyboard.Place) { v.Covered = true }},
-		"message":     {func() { a.messageOpen = true }, func(v *keyboard.Place) { v.Covered = true }},
+		"message":     {func() { a.messagePanel = a.messagePanel.WithOpen(true) }, func(v *keyboard.Place) { v.Covered = true }},
 		"choosing":    {func() { a.chooseJob.Busy = true }, func(v *keyboard.Place) { v.Covered = true }},
 		"version":     {func() { a.versions.State = versions.Restore(versions.Saved{Open: true}) }, func(v *keyboard.Place) { v.Covered = true }},
 		"library":     {func() { a.commands.library.open = true }, func(v *keyboard.Place) { v.Covered = true }},
@@ -65,7 +65,7 @@ func TestKeyboardPlaceDescribesWhatIsInFront(t *testing.T) {
 		s.unavailable, p.pageState = session, state
 		p.preview, p.commit, p.loadingSnapshot, p.fileJob, p.files = preview, commit, loading, job, files
 		p.fileBody = p.fileBody.WithNotice(module, large, p.fileBody.Size(), p.fileBody.DiffSize())
-		a.messageOpen, a.chooseJob.Busy, a.commands.library.open, a.palette, a.commands.panel.open = false, false, false, false, false
+		a.messagePanel, a.chooseJob.Busy, a.commands.library.open, a.palette, a.commands.panel.open = a.messagePanel.WithOpen(false), false, false, false, false
 		a.versions.State = versions.State{}
 		showHistory(a, false)
 	}
@@ -294,11 +294,11 @@ func TestRefusedFocusShowsNothing(t *testing.T) {
 func TestFocusKeepsTheChoiceOfTheSidebarUnlessAsked(t *testing.T) {
 	a, _, p, tt := keyboardFixture(t)
 	a.prefs.SidebarHidden = true
-	p.detailFocus = true
+	p.info = p.info.WithFocused(true)
 	a.resume.restoreFocus = "page/" + p.id + "/diff"
 	r := a.invokeCommand("ui.focus", "test", cmdexec.Args{Page: p.id, Target: "history"})
-	if r.Status != "completed" || !a.prefs.SidebarHidden || p.detailFocus || a.resume.restoreFocus != "" {
-		t.Fatal(r, a.prefs.SidebarHidden, p.detailFocus, a.resume.restoreFocus)
+	if r.Status != "completed" || !a.prefs.SidebarHidden || p.info.Focused() || a.resume.restoreFocus != "" {
+		t.Fatal(r, a.prefs.SidebarHidden, p.info.Focused(), a.resume.restoreFocus)
 	}
 	settleKeyboard(tt)
 	if a.UIState().Focus.Region != "history" {

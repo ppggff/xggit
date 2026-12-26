@@ -352,7 +352,7 @@ func TestSequenceExplicitNewPageBindingAndTerminalCancelAreStable(t *testing.T) 
 	a.uiPost = func(fn func()) { q <- fn }
 	root := saveSequence(t, a, `{"name":"bound page","steps":[{"id":"opened","command":"file.history","arguments":{"path":"README.md"}},{"command":"layout.detail","arguments":{"expanded":true},"bindings":[{"argument":"page","source":"step","step":"opened","field":"page"}]}]}`)
 	result := drainSequence(t, a, q, a.ExecuteUICommand(a.pageCommandRequest(root, `{}`)))
-	if result.Status != "completed" || a.current().current() == p || !a.current().current().detailFocus || result.CommittedToken == nil {
+	if result.Status != "completed" || a.current().current() == p || !a.current().current().info.Focused() || result.CommittedToken == nil {
 		t.Fatal("page output did not target admitted destination", result)
 	}
 	before := a.sequenceState()

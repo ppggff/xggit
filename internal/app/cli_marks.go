@@ -220,7 +220,7 @@ func (a *App) cliMarkTarget(instance, repo, view string, p *page, ref string) (c
 			return region, true
 		}
 	}
-	if !a.prefs.AutomationContentRead || p.detailsHidden {
+	if !a.prefs.AutomationContentRead || p.info.Hidden() {
 		return cliUIViewTarget{}, false
 	}
 	s, err := a.cliGitReference(ref)

@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"testing"
 	"time"
+	"xggit/internal/feature/detail"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/detailread"
@@ -117,15 +118,15 @@ func snapshotDetailCandidateForTest(t *testing.T, a *App, p *page) (*detailReadP
 	p.detail.begin(p.detail.next, plan.generation)
 	a.taskBinding = plan.resources.binding // Simulate only the original accepted completion context.
 	ctx := gitread.WithBinding(t.Context(), plan.resources.binding)
-	data, err := detailread.Files(ctx, plan.repo, plan.listRequest)
+	data, err := detailread.Files(ctx, plan.repo, plan.ListRequest)
 	if err != nil {
 		t.Fatal(err)
 	}
-	result := detailReadResult{files: data.Files, chosen: data.Chosen}
-	if result.chosen.Path != "" {
-		result.content, result.contentError = readFilePolicy(ctx, plan.repo, plan.Comparison, plan.mode, plan.Side, plan.Scope, result.chosen, gitread.MaxBlob, false, a)
-		if result.contentError != nil {
-			t.Fatal(result.contentError)
+	result := detailReadResult{Result: detail.Result{Files: data.Files, SelectedFile: data.Chosen}}
+	if result.SelectedFile.Path != "" {
+		result.Content, result.ContentError = readFilePolicy(ctx, plan.repo, plan.Comparison, plan.Mode, plan.Side, plan.Scope, result.SelectedFile, gitread.MaxBlob, false, a)
+		if result.ContentError != nil {
+			t.Fatal(result.ContentError)
 		}
 	}
 	return plan, result
@@ -167,14 +168,14 @@ func TestDetailSnapshotResultRejectsLateTargetsAndConsumesOnlyOnce(t *testing.T)
 			case "closing":
 				a.closing = true
 			case "payload":
-				result.content.Binding = nil
+				result.Content.Binding = nil
 			case "payload-repository":
 				otherRequestRepo := *plan.repo
-				result.content.Repo = &otherRequestRepo
+				result.Content.Repo = &otherRequestRepo
 			}
 			installed := a.installSnapshotDetailResult(plan, result)
 			if change == "once" || change == "rediscovery" {
-				if !installed || p.bodyDocumentVersion <= version || p.currentPath != result.chosen.Path {
+				if !installed || p.bodyDocumentVersion <= version || p.currentPath != result.SelectedFile.Path {
 					t.Fatal("actual snapshot result did not install")
 				}
 				body, installedVersion, outcome := p.fileBody.Model(), p.bodyDocumentVersion, plan.job.Result

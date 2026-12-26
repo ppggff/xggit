@@ -831,7 +831,7 @@ func (a *App) applyCollaboration(e *cmdexec.Execution) error {
 		if v.view != nil {
 			v.page.installCollaborationView(*v.view)
 			if v.page.kind == pagekind.Todo && v.id == "collaboration.view" && (v.request.Kind == "new" || v.request.Kind == "edit" || v.request.Kind == "resume") && v.view.Editing != "" {
-				v.page.detailsHidden = false
+				v.page.info = v.page.info.WithHidden(false)
 			}
 			a.todoFindSerial = max(a.todoFindSerial, v.view.FindReveal)
 			if v.id == "collaboration.view" && v.request.Kind == "split" {

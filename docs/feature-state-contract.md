@@ -1,5 +1,11 @@
 # 功能状态与命令约定
 
+## 提交详情和完整提交信息
+
+- `detail.mode` 和 `file.side` 属于页面当前阅读目标。默认使用变更列表和新侧，冲突文件可选择工作区、基准、我方或对方。用 `ui.state` 中的 `reading`、`detailMode`、`pendingDetailMode`、`availableFileSides` 和 `contentMessage` 区分请求与已显示内容。切换或重启只恢复已生效的模式和版本。未完成的选择不入存档，工作区计数从新读取计算。
+- `layout.detail` 改变页面的详情放大状态。默认不放大，随页面恢复父提交、储藏分量、信息区展开、位置与详情布局。查询 `detailFocused`、`detailsVisible`、`detailsAvailable` 和 `commitInfoOpen`。切换文件不改变页面布局。
+- `message.open` 打开应用级的完整提交信息，默认关闭。查询 `panels.commitMessage` 和 `commitMessage`。切换或关闭来源页不改变面板，恢复保存的提交、开关和滚动位置，不重放打开动作。上述四条命令都不写全局偏好。
+
 ## 正文、文件选择与各处文本阅读
 
 - `file.select`、`file.load` 与 `file.view` 作用于指定页的当前文件。用 `ui.state` 中的 `fileRequest`、`fileState`、`selectedTarget`、`displayedTarget` 和 `content` 核实请求与实际显示状态。文件未就绪时继续显示上一次成功内容，取消和失败不发布新路径。扩大的文件读取上限只对本次操作生效。

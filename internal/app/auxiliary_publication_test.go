@@ -25,7 +25,7 @@ func TestAuxiliaryPublicationRejectsMissingTerminalAndForeignExecutionBeforeCall
 			v.changed = true
 			v.validate = func() error { calls++; return nil }
 			v.persist = func() error { calls++; return nil }
-			v.swap = func() { calls++; a.messageOpen = true }
+			v.swap = func() { calls++; a.messagePanel = a.messagePanel.WithOpen(true) }
 			target := e
 			switch scenario {
 			case "missing":
@@ -49,7 +49,7 @@ func TestAuxiliaryPublicationRejectsMissingTerminalAndForeignExecutionBeforeCall
 			case "closing":
 				a.closing = true
 			}
-			if err := a.publishAuxiliary(target, v); err == nil || calls != 0 || a.messageOpen || len(e.Kernel.Result.Receipts) != 0 {
+			if err := a.publishAuxiliary(target, v); err == nil || calls != 0 || a.messagePanel.Open() || len(e.Kernel.Result.Receipts) != 0 {
 				t.Fatal("invalid publication executed callbacks", scenario, err, calls)
 			}
 		})
@@ -88,7 +88,7 @@ func TestAuxiliaryPublicationKeepsPreparationAndSaveFailureBeforeStateSwap(t *te
 
 func TestAuxiliaryAttachedCloseNeedsExplicitExecutionEvenWhenUnrelatedRootIsActive(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	a.messageOpen = true
+	a.messagePanel = a.messagePanel.WithOpen(true)
 	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: "unrelated-root", CommandID: "unrelated"})
 	if err != nil {
 		t.Fatal(err)
@@ -96,7 +96,7 @@ func TestAuxiliaryAttachedCloseNeedsExplicitExecutionEvenWhenUnrelatedRootIsActi
 	defer k.Cancel("fixture_done", "done")
 	a.commands.active = &cmdexec.Execution{Kernel: k, Result: cmdexec.Result{RequestID: "unrelated-root", CommandID: "unrelated"}}
 	defer func() { a.commands.active = nil }()
-	if err := a.coordinatePanelClose(nil, "message"); err == nil || !a.messageOpen || len(k.Result.Receipts) != 0 {
+	if err := a.coordinatePanelClose(nil, "message"); err == nil || !a.messagePanel.Open() || len(k.Result.Receipts) != 0 {
 		t.Fatal("missing original execution borrowed active root", err)
 	}
 }

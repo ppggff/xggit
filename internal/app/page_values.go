@@ -34,7 +34,7 @@ func comparisonLabel(a *App, p *page) string {
 	if p.Comparison.Old == "" {
 		return a.short(p.Comparison.New)
 	}
-	if p.selected.Len() == 2 || p.kind == pagekind.Compare && !p.compare.Visiting() || p.Comparison.New != p.commit.OID || p.parent > 0 || len(p.commit.Parents) > 1 || p.kind == pagekind.Stash {
+	if p.selected.Len() == 2 || p.kind == pagekind.Compare && !p.compare.Visiting() || p.Comparison.New != p.commit.OID || p.info.Parent() > 0 || len(p.commit.Parents) > 1 || p.kind == pagekind.Stash {
 		return a.short(p.Comparison.Old) + " → " + a.short(p.Comparison.New)
 	}
 	return a.short(p.commit.OID)

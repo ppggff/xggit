@@ -36,8 +36,8 @@ func (p *page) comparisonReading() compare.Page {
 	if !p.detail.next.selected && detailFileBelongsToSelection(p) {
 		v.Kept = p.currentPath
 	}
-	v.Reading, v.Configured, v.Parts = p.ReadingTarget, readingConfiguration(p), p.stashParts
-	v.Working, v.Stash, v.Described = p.kind == pagekind.Working, p.kind == pagekind.Stash, p.infoOpen
+	v.Reading, v.Configured, v.Parts = p.ReadingTarget, readingConfiguration(p), p.info.Parts()
+	v.Working, v.Stash, v.Described = p.kind == pagekind.Working, p.kind == pagekind.Stash, p.info.Info()
 	v.Blocked = readingPageDisabled(p, "comparison.configure")
 	return v
 }
@@ -50,7 +50,7 @@ func comparisonOptions(p *page) *compare.Options {
 }
 
 func readingConfiguration(p *page) feature.ConfigurationSummary {
-	return feature.ConfigurationSummary{Comparison: p.Comparison, Scope: p.Scope, Part: p.stashPart, Parent: p.parent + 1, Order: p.query.Order}
+	return feature.ConfigurationSummary{Comparison: p.Comparison, Scope: p.Scope, Part: p.info.Part(), Parent: p.info.Parent() + 1, Order: p.query.Order}
 }
 
 func (h comparisonHost) Page() compare.Page {
@@ -132,8 +132,8 @@ func (h comparisonHost) ShowCompared() {
 		p.selected.Replace(saved.Selected)
 		p.installTarget(visit.Target)
 		p.pageState = p.withCommit(visit.Commit).withMode(saved.Mode)
-		p.parent = saved.Parent
-		p.infoOpen = saved.InfoOpen
+		p.info = p.info.WithParent(saved.Parent)
+		p.info = p.info.WithInfo(saved.InfoOpen)
 		p.fileBody = p.fileBody.WithContext(saved.DiffContext, saved.FullContext)
 		p.files = p.files.Viewed(saved.savedFiles(), saved.Comparison)
 		next := detailTarget{selected: true, path: visit.Path}
@@ -150,7 +150,7 @@ func (p *page) endVisit() { p.compare, p.compared = p.compare.WithoutVisit(), ni
 
 // showDetails starts the details with a fresh view, which change may fill.
 func (p *page) showDetails(change func() detailTarget) {
-	p.detailsHidden = false
+	p.info = p.info.WithHidden(false)
 	p.files = p.files.Fresh()
 	p.detail.park(change())
 }
@@ -161,7 +161,7 @@ func (h comparisonHost) ShowConfigured(next feature.ConfigurationSummary, swappe
 		p.detail.next.selected = true
 	}
 	p.configureReading(next, swapped)
-	p.stashPart, p.parent = next.Part, next.Parent-1
+	p.info = p.info.WithPart(next.Part).WithParent(next.Parent - 1)
 	p.detail.park(detailTarget{selected: p.detail.next.selected, path: p.currentPath})
 }
 

@@ -75,7 +75,7 @@ func readLifecycleCommand(id string) bool {
 		return true
 	}
 	switch id {
-	case "repo.open", "repo.ssh.open", "catalog.activate", "page.refresh", "page.query.retry", "navigation.recent.open", "navigation.files.activate", "navigation.files.load", "worktree.activate", "history.main", "navigation.back", "navigation.forward", "history.order", "history.condition.remove", "history.load", "history.filter.add", "history.filters.clear", "search.navigate", "history.scope", "detail.mode", "file.side", "file.history.configure":
+	case "repo.open", "repo.ssh.open", "catalog.activate", "page.refresh", "page.query.retry", "navigation.recent.open", "navigation.files.activate", "navigation.files.load", "worktree.activate", "history.main", "navigation.back", "navigation.forward", "history.order", "history.condition.remove", "history.load", "history.filter.add", "history.filters.clear", "search.navigate", "history.scope", "file.history.configure":
 		return true
 	}
 	return false
@@ -196,10 +196,6 @@ func (a *App) resolveReadLifecycle(id string, args cmdexec.Args) (*readLifecycle
 		if err != nil {
 			return nil, err
 		}
-		v.reading, err = prepareReadingTransition(id, args, p)
-		if err != nil {
-			return nil, err
-		}
 		if id == "search.navigate" {
 			if reason := historyResultsDisabled(p, id); reason != "" {
 				return nil, fmt.Errorf("%s", reason)
@@ -306,10 +302,7 @@ func (a *App) newReadLifecycleExecution(result cmdexec.Result, v *readLifecycleI
 		value := v.load.window
 		historyWindowFact.Set(&target, &value)
 	}
-	if v.reading != nil {
-		value := v.reading.target()
-		readingFact.Set(&target, &value)
-	}
+
 	if v.referenceScope != nil {
 		target.Reference = v.referenceScope.target
 	}
@@ -351,9 +344,7 @@ func (a *App) newReadLifecycleExecution(result cmdexec.Result, v *readLifecycleI
 			c.placeholder, c.placeholderSnapshot = nil, nil
 			v.catalogActivation = nil
 		}
-		if v.reading != nil {
-			v.reading.clearPending(v.origin)
-		}
+
 		v.artifact = nil
 		v.message = nil
 		v.commentLocation = nil
@@ -436,9 +427,7 @@ func (a *App) applyReadLifecycle(e *cmdexec.Execution) error {
 	if v.referenceScope != nil {
 		return a.applyReferenceScope(v)
 	}
-	if v.reading != nil {
-		return a.applyReadingTransition(v)
-	}
+
 	switch v.route {
 	case "repo.open":
 		if v.location == "" {
@@ -602,7 +591,7 @@ func (a *App) readLifecycleGuard(e *cmdexec.Execution, j *cmdexec.Slot, generati
 			}
 			g.Requests = append(g.Requests, cmdkernel.RequestFence{Lane: target})
 			if ref.name != "history" {
-				g.Requests = append(g.Requests, cmdkernel.RequestFence{Lane: fmt.Sprint("content:", p.currentPath, p.Comparison, p.mode, p.Side, p.parent)})
+				g.Requests = append(g.Requests, cmdkernel.RequestFence{Lane: fmt.Sprint("content:", p.currentPath, p.Comparison, p.mode, p.Side, p.info.Parent())})
 			}
 		}
 	}

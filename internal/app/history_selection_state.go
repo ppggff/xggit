@@ -28,7 +28,7 @@ func populateHistoryReadingState(state *UIPageState, p *page) {
 		}
 	}
 	display := renderedDetailPage(p)
-	if (!detailTargetPending(p) || display.loadingSnapshot) && display.commit.OID != "" && (display.detail.shown != nil || display.loadingSnapshot || display.currentPath != "" || display.message != "") {
+	if (!detailTargetPending(p) || display.loadingSnapshot) && display.commit.OID != "" && (display.detail.shown != nil || display.loadingSnapshot || display.currentPath != "" || display.info.Notice() != "") {
 		state.DisplayedTarget = &UIReadingTarget{Commit: display.commit.OID, Comparison: display.Comparison, File: display.currentPath}
 	}
 	if !state.ReadingPending {

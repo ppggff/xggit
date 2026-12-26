@@ -118,7 +118,7 @@ func (h keyboardHost) Page() keyboard.Page {
 
 func (h keyboardHost) Layout() keyboard.Layout {
 	p := h.origin
-	return keyboard.Layout{Sidebar: !h.a.prefs.SidebarHidden, SidebarVisible: !h.a.sidebarHidden(), Details: !p.detailsHidden, Files: !p.filesHidden, DetailOnly: p.detailFocus}
+	return keyboard.Layout{Sidebar: !h.a.prefs.SidebarHidden, SidebarVisible: !h.a.sidebarHidden(), Details: !p.info.Hidden(), Files: !p.filesHidden, DetailOnly: p.info.Focused()}
 }
 
 func (h keyboardHost) Show(e *cmdexec.Execution, layout keyboard.Layout, next keyboard.State, effects []cmdkernel.Effect) error {
@@ -133,7 +133,7 @@ func (h keyboardHost) Show(e *cmdexec.Execution, layout keyboard.Layout, next ke
 	p.captureBodyComponentPose()
 	err := e.Kernel.Commit(a.liveOpenPageGuard(h.owner, p), effects, func() cmdkernel.StateToken {
 		a.prefs.SidebarHidden = stored.SidebarHidden
-		p.detailsHidden, p.filesHidden, p.detailFocus = !layout.Details, !layout.Files, layout.DetailOnly
+		p.info, p.filesHidden = p.info.WithHidden(!layout.Details).WithFocused(layout.DetailOnly), !layout.Files
 		a.cancelKeyboardTransfer()
 		a.keyboard = next
 		return a.uiStateToken()
@@ -207,5 +207,5 @@ func (a *App) workspacePanelOpen() bool {
 }
 
 func (a *App) otherWorkspacePanelOpen() bool {
-	return a.commands.library.open || a.versions.State.Open() || a.themes.State.Open() || a.connections.State.Open() || a.operations.State.Open() || a.logs.State.Shown() || a.updates.State.Open() || a.about.state.Open() || a.messageOpen || a.browse.State.Open() || a.chooseJob.Busy
+	return a.commands.library.open || a.versions.State.Open() || a.themes.State.Open() || a.connections.State.Open() || a.operations.State.Open() || a.logs.State.Shown() || a.updates.State.Open() || a.about.state.Open() || a.messagePanel.Open() || a.browse.State.Open() || a.chooseJob.Busy
 }

@@ -84,10 +84,13 @@ var readingEdges = map[string][]string{
 	"navigator_page_identity.go:recentPageIndex":       {"readingKey", "preferReader"},
 	"reading_reuse.go:sameReadingTarget":               {"readingKey", "matches"},
 	"reading_reuse.go:whenReadingReady":                {"readingStillCurrent"},
-	"reading_load.go:prepare":                          {"ListRequest", "Select", "FileRequest", "readWorkingBase", "CheckReadHead"},
+	"reading_load.go:prepare":                          {"ListRequest", "Select", "FileRequest", "ResolveWorkingBase", "CheckReadHead"},
 	"reading_load.go:install":                          {"installTarget", "installComparisonEnds", "installReadingList"},
-	"detail_read_result.go:prepareDetailRead":          {"ListRequest"},
-	"detail_read_result.go:beginDetailRead":            {"FileRequest", "Select", "readWorkingBase", "CheckReadHead", "CheckWorkingFileBase"},
+	"detail_read_result.go:prepareDetailRead":          {"ForList", "ForTree"},
+	"detail/request.go:ForList":                        {"ListRequest"},
+	"detail_read_result.go:beginDetailRead":            {"Load", "Verified"},
+	"detail/read.go:Load":                              {"FileRequest", "Select", "ResolveWorkingBase", "CheckWorkingFileBase"},
+	"detail/read.go:Verified":                          {"CheckReadHead"},
 	"detail_read_result.go:installDetailResult":        {"installComparisonEnds", "installReadingList", "installTarget"},
 	"restore.go:capturePage":                           {"persistentTarget", "saveTarget"},
 	"restore.go:applyPageInputs":                       {"target", "installTarget"},
@@ -267,13 +270,13 @@ func TestReadingArchitecture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	lists = append(lists, filepath.Join(root, "internal", "feature", "body", "selection.go"))
+	lists = append(lists, filepath.Join(root, "internal", "feature", "body", "selection.go"), filepath.Join(root, "internal", "feature", "detail", "request.go"), filepath.Join(root, "internal", "feature", "detail", "read.go"))
 	for _, path := range append(append(files, terms...), lists...) {
 		name := filepath.Base(path)
 		if strings.HasSuffix(name, "_test.go") {
 			continue
 		}
-		if dir := filepath.Base(filepath.Dir(path)); dir == "searchterm" || dir == "files" || dir == "body" {
+		if dir := filepath.Base(filepath.Dir(path)); dir == "searchterm" || dir == "files" || dir == "body" || dir == "detail" {
 			name = dir + "/" + name
 		}
 		f, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)

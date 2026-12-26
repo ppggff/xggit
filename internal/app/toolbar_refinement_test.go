@@ -323,7 +323,7 @@ func TestDetailModeShallowAndExecutorBindingCancellation(t *testing.T) {
 	p.Comparison.Old = ""
 	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
 	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "changes"})
-	if p.mode != 0 || p.detail.next.mode != nil || !strings.Contains(p.message, "浅克隆边界") {
+	if p.mode != 0 || p.detail.next.mode != nil || !strings.Contains(p.info.Notice(), "浅克隆边界") {
 		t.Fatal("shallow boundary kept pending mode")
 	}
 	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})

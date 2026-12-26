@@ -30,7 +30,7 @@ func TestTreeStatisticsLoadThroughCommandAndDoNotChangeSourceIdentity(t *testing
 		t.Fatal("presentation changed tree source identity")
 	}
 	plan, err := a.prepareDetailRead(p, nil)
-	if err != nil || plan.treeRequest.CachedChanges == nil {
+	if err != nil || plan.TreeRequest.CachedChanges == nil {
 		t.Fatal("immutable comparison stats not reused", err)
 	}
 	// Even an otherwise matching directory cache cannot leak another comparison.
@@ -41,7 +41,7 @@ func TestTreeStatisticsLoadThroughCommandAndDoNotChangeSourceIdentity(t *testing
 		t.Fatal("stale comparison statistics", node)
 	}
 	plan, err = a.prepareDetailRead(p, nil)
-	if err != nil || plan.treeRequest.CachedChanges != nil {
+	if err != nil || plan.TreeRequest.CachedChanges != nil {
 		t.Fatal("different comparison reused statistics", err)
 	}
 	p.Comparison = before

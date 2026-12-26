@@ -142,7 +142,7 @@ func TestComparisonPolishCompactScopeAndRestore(t *testing.T) {
 		t.Fatal("wire snapshot lost panel choices")
 	}
 	restored := restorePresentationPage(t, q)
-	if !restored.compare.Compact() || !restored.compare.Metadata() || !restored.infoOpen {
+	if !restored.compare.Compact() || !restored.compare.Metadata() || !restored.info.Info() {
 		t.Fatal("restored panel choices lost")
 	}
 	click("收起完整记录")

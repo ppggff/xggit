@@ -41,7 +41,7 @@ func TestMessageNativePoseSnapshotAndOldPressCannotCloseReopenedPanel(t *testing
 	roots := len(a.commands.order)
 	tt.Frame()
 	tt.Release(x, y)
-	if !a.messageOpen || len(a.commands.order) != roots || a.messageReadingValue().Y != wanted {
+	if !a.messagePanel.Open() || len(a.commands.order) != roots || a.messageReadingValue().Y != wanted {
 		t.Fatal("old press acquired reopened panel", a.error, a.messageReadingValue(), wanted)
 	}
 	if a.resume == nil {
@@ -55,7 +55,7 @@ func TestMessageNativePoseSnapshotAndOldPressCannotCloseReopenedPanel(t *testing
 	if err = json.Unmarshal(raw, &saved); err != nil {
 		t.Fatal(err)
 	}
-	if saved.Panels.MessageY != wanted || saved.Panels.MessageCommit.Message != a.messageCommit.Message {
+	if saved.Panels.MessageY != wanted || saved.Panels.MessageCommit.Message != a.messagePanel.Commit().Message {
 		t.Fatal("final native pose not saved")
 	}
 	b := &App{prefs: defaults(), resume: &workspaceRuntime{panels: &saved.Panels}}

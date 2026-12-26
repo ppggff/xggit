@@ -16,6 +16,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/feature/about"
+	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
 	"xggit/internal/workspacesnapshot"
 )
@@ -363,6 +364,14 @@ var savedChoices = map[string]string{
 }
 
 func fillSample(v reflect.Value, text string) {
+	// Git commits encode private provenance and compact identity through a
+	// custom codec. Exercise its wire fields without mutating private memory.
+	if v.Type() == reflect.TypeFor[gitread.Commit]() {
+		c := gitread.Commit{SummaryOnly: true, Shallow: true, OID: "sample", Parents: []string{"parent"}, Author: "author", Message: text, Time: 7}
+		v.Set(reflect.ValueOf(c.WithIdentity(gitread.CommitIdentity{Email: "a@example.test", Committer: "C", CommitterEmail: "c@example.test", CommitTime: 8})))
+		return
+	}
+
 	switch v.Kind() {
 	case reflect.String:
 		v.SetString(text)

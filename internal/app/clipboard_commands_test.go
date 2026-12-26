@@ -193,8 +193,8 @@ func TestClipboardBlamePersonAndRestoredMessageSnapshot(t *testing.T) {
 	}
 	// Message panel may show a non-current commit after search.open or restart.
 	// Preserve the original application-owned MessageCommit, including old v2 saves.
-	a.messageOpen = true
-	a.messageCommit = gitread.Commit{OID: oid, Message: "Non-current commit\n\nFull preserved body"}
+	a.messagePanel = a.messagePanel.WithOpen(true)
+	a.messagePanel = a.messagePanel.WithCommit(gitread.Commit{OID: oid, Message: "Non-current commit\n\nFull preserved body"})
 	a.resume = &workspaceRuntime{}
 	data, err := a.workspaceSnapshot()
 	if err != nil {
@@ -211,7 +211,7 @@ func TestClipboardBlamePersonAndRestoredMessageSnapshot(t *testing.T) {
 	if err = restored.Click("复制完整 message"); err != nil {
 		t.Fatal(err)
 	}
-	if restored.Clipboard() != a.messageCommit.Message {
+	if restored.Clipboard() != a.messagePanel.Commit().Message {
 		t.Fatal("restored non-current message failed")
 	}
 	if err = restored.Click("复制完整 hash"); err != nil {

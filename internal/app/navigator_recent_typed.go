@@ -236,7 +236,7 @@ func (a *App) reopenComparison(ctx context.Context, r *gitread.Repo, t *navPageT
 		if load.content != nil {
 			a.installFileContent(p, load.content)
 		} else if len(load.files) == 0 {
-			p.message = "此范围没有文件改动"
+			p.info = p.info.WithNotice("此范围没有文件改动")
 		}
 		rememberDetail(p)
 	}, nil

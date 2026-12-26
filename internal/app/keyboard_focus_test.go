@@ -68,9 +68,9 @@ func TestKeyboardRegionCommandsAndShortcuts(t *testing.T) {
 func TestKeyboardFocusRevealsPanelsAndRejectsUnavailableTargets(t *testing.T) {
 	a, _, p, tt := keyboardFixture(t)
 	a.prefs.SidebarHidden = true
-	p.detailsHidden = true
+	p.info = p.info.WithHidden(true)
 	p.filesHidden = true
-	p.detailFocus = true
+	p.info = p.info.WithFocused(true)
 	themeRun(t, a, "ui.focus", cmdexec.Args{Target: "sidebar"})
 	settleKeyboard(tt)
 	if a.prefs.SidebarHidden {
@@ -78,12 +78,12 @@ func TestKeyboardFocusRevealsPanelsAndRejectsUnavailableTargets(t *testing.T) {
 	}
 	themeRun(t, a, "ui.focus", cmdexec.Args{Target: "history-search"})
 	settleKeyboard(tt)
-	if p.detailFocus {
+	if p.info.Focused() {
 		t.Fatal("history not revealed")
 	}
 	themeRun(t, a, "ui.focus", cmdexec.Args{Target: "files"})
 	settleKeyboard(tt)
-	if p.detailsHidden || p.filesHidden {
+	if p.info.Hidden() || p.filesHidden {
 		t.Fatal("files not revealed")
 	}
 	a.commands.panel.open = true

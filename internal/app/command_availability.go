@@ -207,7 +207,6 @@ func buildCommandAvailabilityProfiles() map[feature.AvailabilityID]availabilityP
 			}
 			return historyResultsDisabled(a.page, d.ID)
 		})),
-		availableReading:    base(availabilityCheck(func(a availabilityContext, d commandDefinition) string { return readingPageDisabled(a.page, d.ID) })),
 		availableQueryRetry: base(availabilityCheck(availableModalTarget), availabilityCheck(func(a availabilityContext, _ commandDefinition) string { return retryQueryDisabled(a.page) })),
 		availableModal:      base(availabilityCheck(availableModalTarget)),
 		availablePresentation: base(availabilityCheck(func(a availabilityContext, d commandDefinition) string {

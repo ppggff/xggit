@@ -45,6 +45,7 @@ flowchart TD
 | 列表的部件 | `rowset`、`tablecolumns` | `rowset.Set` 是一组选中的键和它的版本号，历史、搜索、文件树共用。`tablecolumns` 是表格的列：哪些列显示、什么顺序、多宽，以及存档内容怎样归到认识的范围 |
 | 引用名称 | `refname` | 引用的种类、显示名称和分组，以及每个提交旁边的引用标签。`Index` 从一次读到的引用和工作区算出，历史、侧栏和快速跳转共用 |
 | 查询条件 | `searchterm` | 历史条件的文字：种类的名称和标识、解析、增删改、分组和高亮。只计算，不读仓库 |
+| 提交详情 | `feature/detail` | 父提交、储藏分量、信息和布局，模式与版本切换、工作区计数、独立完整信息面板及其存档 |
 | 正文与阅读 | `feature/body` | 文件选择、文档、预览和阅读状态，文本查找与跳行、Diff 展开与导航、图表和图片命令，保存恢复与只读摘要 |
 | 文件内容 | `filecontent` | 读一个文件的差异、源码或图片，整理成正文要显示的内容，附带读取缓存。启动任务和装上页面由宿主完成 |
 | 页面显示选项 | `filelist` | 文件列表的过滤、范围、形态和排序，是不可变的值，负责修改规则、存档分组和公开描述，不依赖 `app` |
@@ -69,7 +70,7 @@ flowchart TD
 
 `app` 正在按功能拆成 `internal/feature/` 下的独立包。[files.txt](../internal/structure/files.txt) 列出每个文件归哪个功能、是否还要搬走，[fields.txt](../internal/structure/fields.txt) 列出 `App`、`page`、`session` 每个字段的归属、类别和对应的存档字段。
 
-页面里的历史、快速跳转、侧栏和详情还没有搬走，但待搬的文件之间已经不引用对方的函数、类型和变量，由结构检查守住：
+页面里的历史、快速跳转和侧栏还没有搬走，但待搬的文件之间已经不引用对方的函数、类型和变量，由结构检查守住：
 
 - 几部分都要用的页面读数（当前显示哪份详情、比较的名称、页面的编号等）归页面自己，在 `page_display.go`、`page_values.go`、`page_owner.go`，换上文件标识、停止预览资源和释放分支窗口这几个共用的改动也在那里。检查只看待搬的文件，经过页面或协调代码的间接调用要在审查时判断。
 - 从一部分触发另一部分的动作是 `app` 的协调代码，单独成文件，例如 `history_requests.go`（重新读历史，读完后接着做什么）、`detail_requests.go`（为别的部分读详情）、`sidebar_location.go`（从侧栏定位到历史里的提交）、`search_records.go`（重放搜索记录）、`page_visits.go`（访问记录）。
@@ -239,7 +240,7 @@ flowchart TD
 
 一条功能命令执行后，如果要由 `app` 把页面重新读一遍，它的意图就实现 `feature.PageReader`。`bindFeature` 见到它，会给执行带上与 `app` 自己的阅读命令相同的记录，读取的归属、守卫和收尾因此走同一条路。准入时用这份记录判断是否需要取消对应仓库正在读取的撤销，不能只看命令是否需要仓库参数。执行结束后释放意图持有的提交和页面数据。
 
-`page.blame`、`page.search`、`page.searchPanel`、`page.compare`、`page.files` 和 `page.fileBody` 只能在命令审查列出的函数里、用列出的方法改动。
+`page.blame`、`page.search`、`page.searchPanel`、`page.compare`、`page.files`、`page.fileBody` 和 `page.info` 只能在命令审查列出的函数里、用列出的方法改动。
 
 `feature/versions` 是「选择版本文件」窗口：输入一个版本，列出其中的文件，筛选后打开某个文件的历史或 Blame。
 
@@ -294,6 +295,10 @@ CLI 请求先由 `automation` 校验，再由 `App.queryAutomation` 分发。读
 | 运行时 | `cmdexec.Slot`、`cmdexec.Execution`、各 `*Mount` | 任务、命令执行、组件挂载和令牌 | 不保存。组合命令的运行记录和命令面板的表单例外，随工作区快照保存，恢复后不续跑 |
 
 页面是哪一页、读什么、停在哪个提交和文件，合成 `pageState` 一个值。改动写成 `p.pageState = p.withMode(1).withSide(0)`，每个 `with…` 返回改过的副本，页面只整体换上新值。读取、回执和保留在屏幕上的旧详情拿到的状态因此不会随页面改变。`internal/structure` 按编译后的类型检查：不能就地改它的字段、取它的地址或丢掉 `with…` 的结果，方法内也不能改与原值共用的切片、映射和指针内容。先把切片赋给另一个变量再改的写法检查不到，要靠审查。其他字段属于各个功能，在功能搬出时改成同样的写法。
+
+提交详情由 `internal/feature/detail` 管理。`page.info` 保留已安装的选择、信息区姿态、提示和工作区计数。`App.messagePanel` 只保留面板自己的提交和阅读值。面板可以在来源页关闭后继续显示。两个值各自保存、恢复和生成摘要，父提交列表和计数不交出可写引用。
+
+切换详情模式或文件侧时，功能包根据原阅读目标准备 `detail.Transition`，应用把该次请求与页面的 `readwait` 槽绑定。后台只拿 `detail.Read`、冻结的仓库连接和读取服务。工作区按这次读取的 HEAD 解析基准，读完再核对。发布前同时核对任务、选择和内容来源，应用负责把列表、比较端点、详情和正文一起换上。失败、取消和旧任务返回都不能清掉后来的请求。
 
 正文由 `internal/feature/body` 管理。页面用 `page.fileBody` 保留不可变的文档内容、阅读姿态、Diff 选项、图片和 Markdown 预览。滚动不改变文档身份。已显示的旧详情保留当时的姿态和文档。引用同一模型的读取者只能取得内容与计算结果，不能安装新的阅读值。
 

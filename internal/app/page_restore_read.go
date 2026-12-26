@@ -194,7 +194,7 @@ func (a *App) installRestoredPageRead(plan *pageRestoreRead, result historyread.
 	p.pageState = p.withRepo(result.Repo)
 	plan.installedRepo = result.Repo
 	applyRestoredPageInputs(p, *v)
-	p.pageState, p.stashParts = p.withCommit(result.Commit), result.StashParts
+	p.pageState, p.info = p.withCommit(result.Commit), p.info.WithParts(result.StashParts)
 	// A validated identity result may move the page to a linked worktree.
 	// Advance only this consumed read plan, never the execution/task kernel.
 	plan.guard = a.historyOwnerGuard(plan.owner, p)

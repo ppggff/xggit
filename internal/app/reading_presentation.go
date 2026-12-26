@@ -24,7 +24,7 @@ import (
 
 func readingPresentationCommand(id string) bool {
 	switch id {
-	case "history.columns", "layout.resize", "layout.reset", "editor.configure", "layout.panel", "layout.detail", "search.input", "history.background", "history.find", "page.top":
+	case "history.columns", "layout.resize", "layout.reset", "editor.configure", "layout.panel", "search.input", "history.background", "history.find", "page.top":
 		return true
 	}
 	return false
@@ -143,7 +143,7 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 		if args.Panel == "diff-sides" && (!contentAvailable(p) || p.preview != 0 || a.effectiveReadingOptions(p).Layout != 0) {
 			return fail("当前页面没有可用的双栏 Diff")
 		}
-		if args.Panel == "commit-info" && (!readingPage(p) || !p.infoOpen || p.commit.OID == "" || p.detailsHidden || detailTargetPending(p) || p.restoreUnfinished()) {
+		if args.Panel == "commit-info" && (!readingPage(p) || !p.info.Info() || p.commit.OID == "" || p.info.Hidden() || detailTargetPending(p) || p.restoreUnfinished()) {
 			return fail("请先打开已载入的完整提交信息")
 		}
 		before = feature.PresentationSummary{Kind: "layout-size", Field: args.Panel, Size: a.layoutSize(args.Panel, p)}
@@ -215,7 +215,7 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 		tab.Primary = layout
 		swap = func() { a.setTabLayout(p.kind, tab) }
 	case "layout.panel":
-		before = feature.PresentationSummary{Kind: "panel", Field: args.Panel, DetailsVisible: !p.detailsHidden, FilesVisible: !p.filesHidden, Focused: p.detailFocus}
+		before = feature.PresentationSummary{Kind: "panel", Field: args.Panel, DetailsVisible: !p.info.Hidden(), FilesVisible: !p.filesHidden, Focused: p.info.Focused()}
 		var shown compare.State
 		listed := args.Panel == compare.Between || args.Panel == compare.Shared || args.Panel == compare.OfFile
 		switch args.Panel {
@@ -223,7 +223,7 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 			if !detailsPanelAvailable(p) {
 				return fail("当前页面没有可切换的列表和详情")
 			}
-			before.Visible = !p.detailsHidden
+			before.Visible = !p.info.Hidden()
 		case "files":
 			before.Visible = !p.filesHidden
 		case "conditions":
@@ -245,7 +245,7 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 			if !readingPage(p) || p.commit.OID == "" && !p.comparison().Explicit() {
 				return fail("请先选择提交")
 			}
-			before.Visible = p.infoOpen
+			before.Visible = p.info.Info()
 		case compare.Metadata, compare.Compact, compare.Items, compare.Between, compare.Shared, compare.OfFile:
 			next, err := p.comparisonReading().Showing(args.Panel, *args.Visible)
 			if err != nil {
@@ -274,8 +274,8 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 		swap = func() {
 			switch args.Panel {
 			case "details":
-				p.detailsHidden = !*args.Visible
-				p.detailFocus = false
+				p.info = p.info.WithHidden(!*args.Visible)
+				p.info = p.info.WithFocused(false)
 			case "files":
 				p.filesHidden = !*args.Visible
 				rememberDetail(p)
@@ -289,20 +289,11 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 			case "search-records":
 				p.searchPanel = p.searchPanel.Showing(*args.Visible)
 			case "commit-info":
-				p.infoOpen = *args.Visible
+				p.info = p.info.WithInfo(*args.Visible)
 			case compare.Metadata, compare.Compact, compare.Items, compare.Between, compare.Shared, compare.OfFile:
 				p.compare = shown
 			}
 		}
-	case "layout.detail":
-		if reason := readingPageDisabled(p, id); reason != "" {
-			return fail(reason)
-		}
-		before = feature.PresentationSummary{Kind: id, DetailsVisible: !p.detailsHidden, Focused: p.detailFocus, Value: []string{"diff", "source", "preview"}[min(max(p.preview, 0), 2)]}
-		after = before
-		after.DetailsVisible = true
-		after.Focused = *args.Expanded
-		swap = func() { a.cancelKeyboardTransfer(); p.detailFocus = *args.Expanded; p.detailsHidden = false }
 	case "search.input":
 		return a.searchInputPlan(p, args)
 	case "page.top":

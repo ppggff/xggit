@@ -222,10 +222,10 @@ func (a *App) readExternalPage(s *session, p *page) {
 			s.externalFailed(p.repo, err)
 			return
 		}
-		plan.snapshot, plan.preserveOnFileError, plan.resources = true, true, resources
+		plan.snapshot, plan.PreserveOnFileError, plan.resources = true, true, resources
 		if p.kind == pagekind.Compare && p.ReadingTarget.StandaloneWorktreeFile(p.currentPath) {
-			plan.kind = detailSide
-			plan.file = p.file
+			plan.Kind = detailSide
+			plan.File = p.file
 		}
 		saved.liveViewport = true
 		plan.external = &externalPageRead{display: a.externalDisplay(), key: externalPageKey(s, p)}

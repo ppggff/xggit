@@ -226,8 +226,8 @@ func TestFileHistoryMissingBlobRetainsFileRow(t *testing.T) {
 	p.query.Path = "README.md"
 	p.follow = false
 	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
-	if p.files.Len() != 1 || p.currentPath != "README.md" || p.file.Mode != "100644" || !strings.Contains(p.message, "对象不可用") {
-		t.Fatal("missing blob erased file-history row", p.files, p.currentPath, p.message)
+	if p.files.Len() != 1 || p.currentPath != "README.md" || p.file.Mode != "100644" || !strings.Contains(p.info.Notice(), "对象不可用") {
+		t.Fatal("missing blob erased file-history row", p.files, p.currentPath, p.info.Notice())
 	}
 }
 

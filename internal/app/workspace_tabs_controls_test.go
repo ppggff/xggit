@@ -122,13 +122,13 @@ func TestWorkingFileTreeKeepsExpandedRowsAcrossPageAndScopeSwitches(t *testing.T
 		t.Fatal(err)
 	}
 	check()
-	if !work.detailsHidden || tt.HasText("文件工具栏分隔线") {
+	if !work.info.Hidden() || tt.HasText("文件工具栏分隔线") {
 		t.Fatal("title bar did not leave the working file list on its own")
 	}
 	if err := tt.Click("显示详情"); err != nil {
 		t.Fatal(err)
 	}
-	if work.detailsHidden || !tt.HasText("文件工具栏分隔线") {
+	if work.info.Hidden() || !tt.HasText("文件工具栏分隔线") {
 		t.Fatal("title bar did not restore the working reader")
 	}
 }
@@ -142,13 +142,13 @@ func TestTitlebarDetailsControlsSearchAndTodo(t *testing.T) {
 		}
 		readRun(t, a, wait, "layout.panel", cmdexec.Args{Page: p.id, Panel: "details", Visible: cmdexec.Bool(false)})
 		tt.Frame()
-		if !p.detailsHidden || tt.HasText("layout-resize/search-results") || !tt.HasText("long.txt") {
+		if !p.info.Hidden() || tt.HasText("layout-resize/search-results") || !tt.HasText("long.txt") {
 			t.Fatal("hiding search details did not keep the search result list")
 		}
 		if err := tt.Click("显示详情"); err != nil {
 			t.Fatal(err)
 		}
-		if p.detailsHidden || !tt.HasText("layout-resize/search-results") {
+		if p.info.Hidden() || !tt.HasText("layout-resize/search-results") {
 			t.Fatal("title bar did not restore search context split")
 		}
 	})
@@ -160,13 +160,13 @@ func TestTitlebarDetailsControlsSearchAndTodo(t *testing.T) {
 		if err := tt.Click("收起详情"); err != nil {
 			t.Fatal(err)
 		}
-		if !p.detailsHidden || tt.HasText("layout-resize/todo") {
+		if !p.info.Hidden() || tt.HasText("layout-resize/todo") {
 			t.Fatal("title bar did not hide Todo details")
 		}
 		collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "new"})
 		tt.Frame()
 		button, ok := tt.AccessByRole(ui.RoleButton, "收起详情")
-		if p.detailsHidden || !tt.HasText("layout-resize/todo") || !ok || !button.Disabled {
+		if p.info.Hidden() || !tt.HasText("layout-resize/todo") || !ok || !button.Disabled {
 			t.Fatal("starting a Todo draft did not reveal its details and prevent hiding the editor", button)
 		}
 	})

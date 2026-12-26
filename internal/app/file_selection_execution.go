@@ -100,7 +100,7 @@ func (h bodyHost) commitFileSelection(e *cmdexec.Execution, result *filecontent.
 			a.installFileContent(p, result.Content)
 			rememberDetail(p)
 		}
-		p.detailsHidden = false
+		p.info = p.info.WithHidden(false)
 		return a.uiStateToken()
 	}
 	if task != nil {

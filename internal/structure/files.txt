@@ -105,11 +105,11 @@ content_commands.go body coordination
 copy_targets.go page split
 definition_native_edit.go palette split
 desktop_heap.go app coordination
-detail_component_reading.go detail split
-detail_host.go detail split
-detail_read_result.go detail split
+detail_component_reading.go detail mount
+detail_host.go detail mount
+detail_read_result.go detail coordination
 detail_requests.go detail coordination
-detail_state.go detail split
+detail_state.go detail coordination
 diff_options.go body coordination
 diff_reading_commands.go body coordination
 directory_derived_read.go files coordination
@@ -189,8 +189,8 @@ management_collaboration.go collaboration split
 management_host.go app mount
 markdown_host.go body mount
 markdown_preview.go body coordination
-message_commands.go detail split
-message_host.go detail split
+message_commands.go detail coordination
+message_host.go detail mount
 native_process_host.go restart mount
 navigation.go navigator split
 navigation_components.go navigator mount
@@ -251,7 +251,7 @@ reader_commands.go body mount
 reader_pages.go body coordination
 reader_state.go body coordination
 reading.go page split
-reading_commands.go page split
+reading_commands.go detail coordination
 reading_fence.go page split
 reading_load.go page split
 reading_model.go page split
@@ -259,7 +259,7 @@ reading_mount.go app mount
 reading_presentation.go page split
 reading_reuse.go page split
 reading_target.go page split
-reading_transition.go page split
+reading_transition.go detail coordination
 receipt_persistence.go kernel split
 reference_scope_commands.go history split
 reference_scope_undo.go history split

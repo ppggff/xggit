@@ -189,7 +189,7 @@ func (a *App) openCollaborationLocation(v *readLifecycleIntent) error {
 			if anchor.Kind == "commit" && anchor.New == anchor.OID {
 				for i, parent := range commit.Parents {
 					if anchor.Old == parent {
-						q.parent, saved.Parent, saved.Comparison.Old = i, i, parent
+						q.info, saved.Parent, saved.Comparison.Old = q.info.WithParent(i), i, parent
 						break
 					}
 				}
@@ -228,7 +228,7 @@ func (a *App) openCollaborationLocation(v *readLifecycleIntent) error {
 func (a *App) reuseCommentPage(v *readLifecycleIntent, location collaboration.Anchor) bool {
 	s, loc := v.owner, v.commentLocation
 	dest := a.findReadingPage(s, loc.repo, func(q *page) bool {
-		if q.detailsHidden || q.todo != nil || q.compare.Visiting() {
+		if q.info.Hidden() || q.todo != nil || q.compare.Visiting() {
 			return false
 		}
 		if !readingPending(q) {

@@ -58,7 +58,7 @@ func (a *App) pageHeaderToken(s *session, p *page) string {
 	if len(marks) != 0 {
 		choices = a.markTodoChoices(s)
 	}
-	return cmdkernel.Key([]any{a.pageHeaderScene(s), focus.repository, focus.page, p.id, p.commandInstance, p.detailsHidden, tabs, trail, s.navigation.index, pageHeaderRefreshBusy(s, p), p.locationJob.Err, s.recentJob.Err, marks, choices})
+	return cmdkernel.Key([]any{a.pageHeaderScene(s), focus.repository, focus.page, p.id, p.commandInstance, p.info.Hidden(), tabs, trail, s.navigation.index, pageHeaderRefreshBusy(s, p), p.locationJob.Err, s.recentJob.Err, marks, choices})
 }
 func (a *App) projectPageHeader(c *ui.Context, s *session) pageHeaderFrame {
 	p := s.current()

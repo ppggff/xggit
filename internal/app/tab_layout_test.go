@@ -96,7 +96,7 @@ func TestTabLayoutResetMenuRestoresOnlyCurrentKind(t *testing.T) {
 	a.setTabLayout("history", custom)
 	a.setTabLayout("file", tabLayout{DiffSplit: 55})
 	a.setTabLayout("todo", tabLayout{PaneSplit: 190})
-	history.infoOpen = true
+	history.info = history.info.WithInfo(true)
 	commit, sidebar := history.commit.OID, a.prefs.Sidebar
 	tt := ui.NewTester(func(c *ui.Context) { a.titleBarView(c, 1100) }, 1100, 450)
 	settleKeyboard(tt)
@@ -116,7 +116,7 @@ func TestTabLayoutResetMenuRestoresOnlyCurrentKind(t *testing.T) {
 		a.layoutSize("commit-info", other) == custom.CommitInfoHeight {
 		t.Fatal("same-kind layout did not reset or the old drag version survived")
 	}
-	if a.tabLayouts["file"].DiffSplit != 55 || a.tabLayouts["todo"].PaneSplit != 190 || history.commit.OID != commit || !history.infoOpen || a.prefs.Sidebar != sidebar {
+	if a.tabLayouts["file"].DiffSplit != 55 || a.tabLayouts["todo"].PaneSplit != 190 || history.commit.OID != commit || !history.info.Info() || a.prefs.Sidebar != sidebar {
 		t.Fatal("reset changed selection, other tab kinds, or global settings")
 	}
 	saved := readTabLayoutFixtureWorkspace(t)

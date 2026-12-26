@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
+	"xggit/internal/feature/detail"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
 )
@@ -31,15 +32,15 @@ func TestMessageOpenExplicitSnapshotFactsAndNoSteering(t *testing.T) {
 		if r.Error != nil {
 			t.Fatal(*r.Error)
 		}
-		if a.messageCommit.OID != target || a.messageCommit.Message != p.commits[1].Message || p.row != 0 || p.commit.OID != p.commits[0].OID || !p.selected.Has(p.commit.OID) || canceled != 0 || !p.fileJob.Busy || p.fileJob.Seq != 17 || len(r.Tasks) != 0 {
-			t.Fatal("message open steered reading or used cursor", r)
+		if a.messagePanel.Commit().OID != target || a.messagePanel.Commit().Message != p.commits[1].Message || p.row != 0 || p.commit.OID != p.commits[0].OID || !p.selected.Has(p.commit.OID) || canceled != 0 || !p.fileJob.Busy || p.fileJob.Seq != 17 || len(r.Tasks) != 0 {
+			t.Fatalf("message open steered reading or used cursor, commit=%+v target=%v row=%d current=%s selection=%t cancel=%d busy=%v seq=%d tasks=%d", a.messagePanel.Commit(), target, p.row, p.commit.OID, p.selected.Has(p.commit.OID), canceled, p.fileJob.Busy, p.fileJob.Seq, len(r.Tasks))
 		}
 		facts := presentationFacts(r, "message.opened")
 		if len(facts) != 1 || facts[0].After.Revision != target || feature.PanelFact.In(facts[0].After).Selected != target {
 			t.Fatal("wrong fixed target fact", r)
 		}
 		raw, _ := json.Marshal(r)
-		if strings.Contains(string(raw), "Full body") || auxiliaryOf(a.commands.executions[r.RequestID]).swap != nil || auxiliaryOf(a.commands.executions[r.RequestID]).validate != nil {
+		if strings.Contains(string(raw), "Full body") || !releasedMessage(a.commands.executions[r.RequestID]) {
 			t.Fatal("receipt retained body/closures")
 		}
 		state := a.UIState().CommitMessage
@@ -51,7 +52,7 @@ func TestMessageOpenExplicitSnapshotFactsAndNoSteering(t *testing.T) {
 			t.Fatal("same snapshot emitted a second fact")
 		}
 		p.commits[1].Parents[0] = "mutated"
-		if a.messageCommit.Parents[0] == "mutated" {
+		if a.messagePanel.Commit().Parents[0] == "mutated" {
 			t.Fatal("message aliases page metadata")
 		}
 		for _, args := range []cmdexec.Args{{Target: "missing"}, {Target: strings.Repeat("f", width)}, {Target: target, Page: "closed"}} {
@@ -79,7 +80,7 @@ func TestMessageOpenHistoryMenuAndCurrentRowSharePublication(t *testing.T) {
 		t.Fatal("menu command rejected", a.error)
 	}
 	r, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
-	if r.CommandID != "message.open" || r.Status != "completed" || a.messageCommit.OID != p.commits[1].OID || p.row != 1 {
+	if r.CommandID != "message.open" || r.Status != "completed" || a.messagePanel.Commit().OID != p.commits[1].OID || p.row != 1 {
 		t.Fatal("menu bypassed target command", r)
 	}
 	canceled := 0
@@ -87,7 +88,7 @@ func TestMessageOpenHistoryMenuAndCurrentRowSharePublication(t *testing.T) {
 	auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "message"})
 	p.row = 0
 	r = auxiliaryRun(t, a, "search.open", cmdexec.Args{})
-	if r.CommandID != "search.open" || a.messageCommit.OID != p.commits[0].OID || len(presentationFacts(r, "message.opened")) != 1 || canceled != 0 {
+	if r.CommandID != "search.open" || a.messagePanel.Commit().OID != p.commits[0].OID || len(presentationFacts(r, "message.opened")) != 1 || canceled != 0 {
 		t.Fatal("legacy current row no longer shares safe publication", r)
 	}
 	s.undo.cancel = nil
@@ -98,7 +99,7 @@ func TestMessageOpenRecoveryKeepsSnapshotAndUnsubmittedCommand(t *testing.T) {
 	auxiliaryRun(t, a, "message.open", cmdexec.Args{Target: p.commits[1].OID})
 	a.commands.panel.open, a.commands.panel.id = true, "message.open"
 	a.commands.panel.values = map[string]string{"target": p.commits[0].OID}
-	a.messageY = 27
+	a.messagePanel = a.messagePanel.At(a.messagePanel.X(), 27)
 	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
 	data, err := a.workspaceSnapshot()
 	if err != nil {
@@ -111,7 +112,7 @@ func TestMessageOpenRecoveryKeepsSnapshotAndUnsubmittedCommand(t *testing.T) {
 	// No source page needs to survive for the application snapshot to be read.
 	b := &App{prefs: defaults(), resume: &workspaceRuntime{panels: &saved.Panels}}
 	b.restorePanels()
-	if b.commitMessageState() != a.commitMessageState() || b.messageY != 27 || b.commands.panel.values["target"] != p.commits[0].OID || len(b.commands.executions) != 0 {
+	if b.commitMessageState() != a.commitMessageState() || b.messagePanel.Y() != 27 || b.commands.panel.values["target"] != p.commits[0].OID || len(b.commands.executions) != 0 {
 		t.Fatal("restore opened draft target or lost snapshot")
 	}
 	if len(b.operationStore().Snapshot()) != 0 {
@@ -119,10 +120,10 @@ func TestMessageOpenRecoveryKeepsSnapshotAndUnsubmittedCommand(t *testing.T) {
 	}
 	b.refreshTheme()
 	reader := ui.NewTester(b.commitMessageView, 900, 700)
-	if err := reader.Click("复制完整 message"); err != nil || reader.Clipboard() != a.messageCommit.Message {
+	if err := reader.Click("复制完整 message"); err != nil || reader.Clipboard() != a.messagePanel.Commit().Message {
 		t.Fatal("restored snapshot copy", err)
 	}
-	if err := reader.Click("关闭"); err != nil || b.messageOpen || b.messageCommit.OID != a.messageCommit.OID {
+	if err := reader.Click("关闭"); err != nil || b.messagePanel.Open() || b.messagePanel.Commit().OID != a.messagePanel.Commit().OID {
 		t.Fatal("close discarded saved message", err)
 	}
 }
@@ -344,7 +345,7 @@ func TestHistorySearchOpenFreezesMessageAtPreparationAndReleasesIt(t *testing.T)
 	if err := a.applyReadLifecycle(e); err != nil {
 		t.Fatal(err)
 	}
-	if a.messageCommit.OID != p.commits[0].OID || p.row != 1 || len(presentationFacts(executionResult(e), "message.opened")) != 1 {
+	if a.messagePanel.Commit().OID != p.commits[0].OID || p.row != 1 || len(presentationFacts(executionResult(e), "message.opened")) != 1 {
 		t.Fatal("message execution reread mutable row")
 	}
 	e.Kernel.FinishBody(nil)
@@ -368,7 +369,12 @@ func TestPreparedMessageFailureDoesNotDismissCommandSource(t *testing.T) {
 	s.pages = workspacenav.Tabs[*page]{}
 	a.commands.active = e
 	defer func() { a.commands.active = nil }()
-	if err := a.applyAuxiliary(e); err == nil || !a.commands.panel.open || a.messageOpen || len(e.Kernel.Result.Receipts) != 0 {
+	if err := a.applyAuxiliary(e); err == nil || !a.commands.panel.open || a.messagePanel.Open() || len(e.Kernel.Result.Receipts) != 0 {
 		t.Fatal("failed primary message dismissed its source", err)
 	}
+}
+
+func releasedMessage(e *cmdexec.Execution) bool {
+	v, ok := cmdexec.IntentAs[*detail.Opening](e)
+	return ok && reflect.DeepEqual(*v, detail.Opening{})
 }

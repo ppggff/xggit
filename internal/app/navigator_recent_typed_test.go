@@ -114,7 +114,7 @@ func TestRecentCompareSearchRebuildRealGit(t *testing.T) {
 						t.Fatal("missing matches", p.search.Matches())
 					}
 				} else if kind == "compare-empty" {
-					if p.files.Len() != 0 || p.message == "" {
+					if p.files.Len() != 0 || p.info.Notice() == "" {
 						t.Fatal("empty comparison failed")
 					}
 				} else if p.currentPath == "" || !p.hasSource() {

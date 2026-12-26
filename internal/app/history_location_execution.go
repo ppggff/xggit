@@ -87,7 +87,7 @@ func (a *App) newHistoryLocationExecution(result cmdexec.Result, v *historyLocat
 				p.clearCommitDetailsState("")
 				setFileIdentity(p, gitread.File{})
 				p.pageState = p.withCommit(commit).withComparison(comparison)
-				p.message = "读取已取消，请刷新重试"
+				p.info = p.info.WithNotice("读取已取消，请刷新重试")
 			}
 		}
 		v.owner = nil
@@ -382,8 +382,8 @@ func (a *App) publishHistoryLocation(e *cmdexec.Execution, prepared locatedHisto
 				destination.more = prepared.index != nil && prepared.query.Skip+len(prepared.commits) < prepared.index.Len()
 			}
 			if v.latest || v.dormant != nil && !outside {
-				destination.detailFocus = false
-				destination.detailsHidden = false
+				destination.info = destination.info.WithFocused(false)
+				destination.info = destination.info.WithHidden(false)
 				destination.compare = destination.compare.WithOnly(false)
 			}
 			destination.primaryReady = true

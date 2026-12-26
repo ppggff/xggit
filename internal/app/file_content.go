@@ -21,7 +21,7 @@ func (a *App) installFileContent(p *page, v *filecontent.Content) {
 	p.pageState = p.withSource(v.Revision, v.Path)
 	if v.NoticeOnly {
 		p.installPreview(1)
-		p.message = v.Message
+		p.info = p.info.WithNotice(v.Message)
 		return
 	}
 
@@ -36,7 +36,7 @@ func (a *App) installFileContent(p *page, v *filecontent.Content) {
 	setLoadedFileStats(p, v.Stats)
 
 	a.installMarkdownRead(p, v.Repo, v.Revision, v.Path, v.Binding)
-	p.message = v.Message
+	p.info = p.info.WithNotice(v.Message)
 	if v.Mode == 1 || !p.hasDiff() {
 		p.installPreview(1)
 	}

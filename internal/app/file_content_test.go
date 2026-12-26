@@ -146,7 +146,7 @@ func TestInstalledNoticeReplacesTheFormerDocument(t *testing.T) {
 	a.installFileContent(p, v)
 	model, module := &filereading.Model{}, &gitread.SubmoduleInfo{Path: "module"}
 	a.installFileContent(p, &filecontent.Content{NoticeOnly: true, Model: model, Module: module, Message: "large", Large: true, FileSize: 3, DiffSize: 4, Revision: "r", Path: "p"})
-	if p.fileBody.Model() != model || p.fileBody.Module() == nil || *p.fileBody.Module() != *module || p.preview != 1 || p.message != "large" || !p.fileBody.Large() || p.fileBody.Size() != 3 || p.fileBody.DiffSize() != 4 || p.sourceRev != "r" || p.sourcePath != "p" {
-		t.Error(p.fileBody.Model() != model, p.fileBody.Module(), p.preview, p.message, p.fileBody.Large(), p.fileBody.Size(), p.fileBody.DiffSize())
+	if p.fileBody.Model() != model || p.fileBody.Module() == nil || *p.fileBody.Module() != *module || p.preview != 1 || p.info.Notice() != "large" || !p.fileBody.Large() || p.fileBody.Size() != 3 || p.fileBody.DiffSize() != 4 || p.sourceRev != "r" || p.sourcePath != "p" {
+		t.Error(p.fileBody.Model() != model, p.fileBody.Module(), p.preview, p.info.Notice(), p.fileBody.Large(), p.fileBody.Size(), p.fileBody.DiffSize())
 	}
 }

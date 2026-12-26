@@ -224,8 +224,8 @@ func TestOversizedPatchFallsBackToSelectedSource(t *testing.T) {
 	p := newPage(r, "working", "working")
 	setFileIdentity(p, f)
 	(&App{}).installFileContent(p, apply)
-	if p.hasDiff() || !p.hasSource() || len(p.fileBody.Text()) != n || p.preview != 1 || !strings.Contains(p.message, "Diff 超过") {
-		t.Fatal("missing source fallback", p.preview, p.message, len(p.fileBody.Text()))
+	if p.hasDiff() || !p.hasSource() || len(p.fileBody.Text()) != n || p.preview != 1 || !strings.Contains(p.info.Notice(), "Diff 超过") {
+		t.Fatal("missing source fallback", p.preview, p.info.Notice(), len(p.fileBody.Text()))
 	}
 }
 

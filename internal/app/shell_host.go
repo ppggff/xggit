@@ -162,7 +162,7 @@ type shellLayoutFrame struct {
 // Maximizing a detail is a page-local override, never a sidebar preference.
 func (a *App) maximizedDetail() *page {
 	if s := a.current(); s != nil && s.unavailable == nil {
-		if p := s.current(); p != nil && p.detailFocus && !p.detailsHidden && readingPage(p) {
+		if p := s.current(); p != nil && p.info.Focused() && !p.info.Hidden() && readingPage(p) {
 			return p
 		}
 	}

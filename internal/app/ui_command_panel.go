@@ -281,7 +281,7 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 	p.values["expanded"] = "true"
 	p.values["panel"] = "sidebar"
 	if id == "layout.detail" && a.current() != nil && a.current().current() != nil {
-		p.values["expanded"] = strconv.FormatBool(!a.current().current().detailFocus)
+		p.values["expanded"] = strconv.FormatBool(!a.current().current().info.Focused())
 	}
 	if id == "detail.mode" {
 		p.values["mode"] = "tree"

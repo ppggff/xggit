@@ -169,14 +169,14 @@ func TestFileColumnsRejectBlockedPageBeforeCheckingLayout(t *testing.T) {
 		{true, "请先关闭当前面板"},
 	} {
 		s.unavailable = &savedSession{}
-		a.messageOpen = tc.covered
+		a.messagePanel = a.messagePanel.WithOpen(tc.covered)
 		for _, raw := range []string{`{}`, `{"columnOrder":["stats","name","status"]}`} {
 			r := a.ExecuteUICommand(a.pageCommandRequest("files.columns", raw))
 			if r.Status != "rejected" || r.Error == nil || r.Error.Message != tc.want || len(r.Receipts) != 0 || a.filesColumnsState(p).Token != original {
 				t.Fatal(tc, r.Status, r.Error, r.Receipts)
 			}
 		}
-		a.messageOpen = false
+		a.messagePanel = a.messagePanel.WithOpen(false)
 		s.unavailable = nil
 	}
 }

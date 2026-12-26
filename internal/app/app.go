@@ -35,6 +35,7 @@ import (
 	"xggit/internal/feature/catalog"
 	"xggit/internal/feature/compare"
 	"xggit/internal/feature/connections"
+	"xggit/internal/feature/detail"
 	"xggit/internal/feature/export"
 	"xggit/internal/feature/external"
 	"xggit/internal/feature/files"
@@ -165,9 +166,8 @@ type App struct {
 	managementSection, managementError               string
 	settingsUI                                       *settingsui.Runtime
 	settingsReadingScene                             string
-	messageX, messageY                               float32
+	messagePanel                                     detail.Panel
 	clipboardGeneration                              uint64
-	messageSession                                   uint64
 	pageUI                                           *pageui.Runtime
 	tagMount                                         readingMount
 	detailUI                                         *detailui.Runtime
@@ -200,8 +200,6 @@ type App struct {
 	palette                                          bool
 	navigator                                        navigatorState
 	navPending                                       *navCandidate
-	messageOpen                                      bool
-	messageCommit                                    gitread.Commit
 	error                                            string
 	saveMu                                           sync.Mutex
 	themes                                           theme.Engine
@@ -298,7 +296,7 @@ type page struct {
 	recordReadingVisit                 bool // explicit file/history/blame entry, runtime only
 	failedQuery, retryHistory          *QueryFailure
 
-	infoX, infoY       float32
+	info               detail.State
 	infoReadingVersion uint64
 	infoSource         pageSource[detailui.Source]
 	inputsRestored     bool
@@ -306,20 +304,12 @@ type page struct {
 	treeJob            cmdexec.Slot
 	loadingSnapshot    bool
 	notice             string
-	detailFocus        bool
 	filesHidden        bool
-	detailsHidden      bool
-	workingCounts      map[string]int
 	primary            slotWait[primaryTarget] // runs on primaryJob
 	detail             detailSlot              // runs on detailJob
-	stashParts         []gitread.Comparison
-	stashPart          int
-
-	infoOpen bool
 
 	primaryJob, detailJob, statsJob, fileJob cmdexec.Slot
 	metadataJob                              cmdexec.Slot
-	parent                                   int
 	files                                    files.State
 
 	tag        tag.State
@@ -331,7 +321,6 @@ type page struct {
 	previewResources     *previewexec.Lifetime
 	previewResourceError string
 
-	message            string
 	blame              blame.State
 	blameSource        pageSource[blameui.Source]
 	resultIdentity     resultProjectionIdentity
@@ -1330,7 +1319,7 @@ func (p *page) clearCommitDetailsState(message string) {
 	p.fileBody = p.fileBody.Cleared()
 	p.bodyDelivery = filebodyview.Delivery{}
 	p.bodyDocumentVersion++
-	p.message = message
+	p.info = p.info.WithNotice(message)
 }
 
 func missingShallowParent(p *page) bool {

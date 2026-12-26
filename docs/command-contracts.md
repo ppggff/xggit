@@ -83,7 +83,7 @@
 | content.goto | feature:content.goto | foreground | none | content | reader | reader |
 | content.goto.apply | feature:content.goto.apply | foreground | none | content | reader | reader |
 | content.goto.close | feature:content.goto.close | foreground | none | content | reader | reader |
-| detail.mode | read-lifecycle | explicit-or-foreground | none | reading | file-reading | reading |
+| detail.mode | feature:detail.mode | explicit-or-foreground | none | reading | file-reading | reading |
 | diagnostics.cancel | feature:diagnostics.cancel | resolved-target | none | diagnostic | log-console | cancel |
 | diagnostics.clean | feature:diagnostics.clean | resolved-target | none | diagnostic | log-console | log-console |
 | diagnostics.close | feature:diagnostics.close | resolved-target | none | diagnostic | log-console | log-console |
@@ -117,7 +117,7 @@
 | file.history.configure | read-lifecycle | explicit-or-foreground | none | reading-presentation | file-reading | reading |
 | file.load | feature:file.load | explicit-or-foreground | none | reading-presentation | file-reading | reading |
 | file.select | feature:file.select | resolved-target | none | reading | file-reading | selection |
-| file.side | read-lifecycle | explicit-or-foreground | none | reading | file-reading | reading |
+| file.side | feature:file.side | explicit-or-foreground | none | reading | file-reading | reading |
 | file.view | feature:file.view | resolved-target | none | reading | file-reading | reading |
 | files.columns | feature:files.columns | explicit-or-foreground | none | base | tab-layout | reading |
 | files.filter | feature:files.filter | resolved-target | none | files | file-reading | reading |
@@ -148,13 +148,13 @@
 | identity.search | read-lifecycle | explicit-or-foreground | filter | base | workspace | repository |
 | image.zoom | feature:image.zoom | resolved-target | none | reading-presentation | file-reading | reading |
 | interface.zoom | feature:interface.zoom | resolved-target | none | base | settings | auxiliary |
-| layout.detail | read-lifecycle | resolved-target | none | reading | file-reading | reading |
+| layout.detail | feature:layout.detail | resolved-target | none | reading | file-reading | reading |
 | layout.panel | read-lifecycle | resolved-target | none | base | workspace | reading |
 | layout.reset | read-lifecycle | explicit-or-foreground | none | base | tab-layout | reading |
 | layout.resize | read-lifecycle | resolved-target | none | base | workspace | reading |
 | markdown.diagram | feature:markdown.diagram | resolved-target | none | base | file-reading | reading |
 | markdown.toc | feature:markdown.toc | resolved-target | none | reading-presentation | file-reading | reading |
-| message.open | auxiliary | resolved-target | none | base | command-panel | auxiliary |
+| message.open | feature:message.open | resolved-target | none | base | command-panel | auxiliary |
 | navigation.back | read-lifecycle | explicit-or-foreground | none | back | workspace | repository |
 | navigation.files.activate | read-lifecycle | explicit-or-foreground | none | version-files | version-files | reading |
 | navigation.files.cancel | feature:navigation.files.cancel | resolved-target | none | version-files | version-files | reading |

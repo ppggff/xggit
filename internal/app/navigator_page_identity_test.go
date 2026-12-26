@@ -39,7 +39,7 @@ func TestPageTargetsUseSemanticFields(t *testing.T) {
 	p = newPage(r, "stash", "stash")
 	p.commit.OID = oid
 	first = navPageLocator(p)
-	p.stashPart = 2
+	p.info = p.info.WithPart(2)
 	p.Comparison = gitread.Comparison{Old: other, New: oid}
 	if navPageLocator(p) != first {
 		t.Fatal("stash part became another target")

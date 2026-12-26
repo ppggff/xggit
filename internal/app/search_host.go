@@ -54,7 +54,7 @@ func (a *App) projectSearch(c *ui.Context, s *session, p *page) searchFrame {
 		Records: a.prefs.Searches[recordKey(p.repo)], Panel: p.searchPanel, NoRetry: retryQueryDisabled(p) != "", Saving: a.exports.Slot().Busy,
 		Values: searchview.Values{
 			NoRowHover: a.prefs.NoListHover("search"), NoRecordHover: a.prefs.NoListHover("search-records"), Scene: a.searchScene(s, p), Token: f.token, SelectionToken: resultSelectionToken(p),
-			Disabled: p.loadingSnapshot || p.restoring(), Loading: p.primaryJob.Busy, DetailsHidden: p.detailsHidden, Query: field("query"), RecordFilter: field("search-records"),
+			Disabled: p.loadingSnapshot || p.restoring(), Loading: p.primaryJob.Busy, DetailsHidden: p.info.Hidden(), Query: field("query"), RecordFilter: field("search-records"),
 			Error: jobErrorFor(c, &p.primaryJob), ContextError: jobErrorFor(c, &p.searchJob), FileError: jobErrorFor(c, &p.fileJob),
 		},
 		Style: searchview.Style{WrapContext: a.prefs.SearchContextWrap, HashLength: preferences.HashLength(a.prefs.HashLength), ContextFont: a.prefs.Font, ContextFontSize: a.prefs.FontSize, InputDecorated: paint.Decorated("input.border"), InputBorder: paint.Widget("input.border"), MatchBackground: background, MatchText: foreground},

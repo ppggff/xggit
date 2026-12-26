@@ -343,7 +343,7 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 		if !a.foregroundPage(s, p) {
 			return automationError("view_not_foreground")
 		}
-		if a.workspacePanelOpen() || p.detailsHidden || detailTargetPending(p) || p.fileJob.Busy {
+		if a.workspacePanelOpen() || p.info.Hidden() || detailTargetPending(p) || p.fileJob.Busy {
 			return automationError("reading_pending")
 		}
 		if strings.HasSuffix(region, "visible") {

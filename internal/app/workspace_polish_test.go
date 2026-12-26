@@ -109,8 +109,8 @@ func TestWorkspacePolishMetadata(t *testing.T) {
 	run("history.select", cmdexec.Args{Mode: "replace", Commits: []string{p.repo.Head}})
 	for name, want := range map[string]string{"empty.txt": "新增空文件 · 0 字节", "binary.bin": "二进制文件 · 无文本差异预览", "README.md": "文件模式 · 100644 → 100755", "renamed.txt": "文件重命名 · 内容未变"} {
 		run("file.select", cmdexec.Args{Path: name})
-		if p.message != want {
-			t.Errorf("%s: %q", name, p.message)
+		if p.info.Notice() != want {
+			t.Errorf("%s: %q", name, p.info.Notice())
 		}
 	}
 	run("layout.panel", cmdexec.Args{Panel: "commit-info", Visible: cmdexec.Bool(true)})

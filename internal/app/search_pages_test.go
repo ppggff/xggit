@@ -53,11 +53,11 @@ func TestSearchHostDescribesItsPage(t *testing.T) {
 		t.Error("restoring", v.Reading, v.Restoring)
 	}
 	p.primary.next.saved = nil
-	a.messageOpen = true
+	a.messagePanel = a.messagePanel.WithOpen(true)
 	if !host().Page().Covered {
 		t.Error("covered by a panel")
 	}
-	a.messageOpen = false
+	a.messagePanel = a.messagePanel.WithOpen(false)
 	s.unavailable = &savedSession{}
 	if !host().Page().Unavailable {
 		t.Error("unavailable")

@@ -72,7 +72,7 @@ func (a *App) cliViewToken(s *session, p *page) string {
 	// selected file, sort or filter. Scrolling and folding keep this order.
 	return cmdkernel.Key([]any{a.fileBodyScene(s, p), a.fileBodyDocumentIdentity(p), p.preview, p.displayedReading().side, p.commit.OID, p.selected.Revision(), rows, p.row,
 		p.fileJob.Seq, p.fileJob.Busy, p.detailJob.Seq, p.detailJob.Busy, p.primaryJob.Seq, p.primaryJob.Busy, p.detail.next.selected,
-		p.files.Generation(), p.files.Options(), p.todoListValue().Selected, a.automation.ui.steering, p.detailsHidden, p.filesHidden, a.workspaceModalOpen()})
+		p.files.Generation(), p.files.Options(), p.todoListValue().Selected, a.automation.ui.steering, p.info.Hidden(), p.filesHidden, a.workspaceModalOpen()})
 }
 
 func (a *App) cliUIPage(g cliScope, id string) (*session, *page, string) {
@@ -116,7 +116,7 @@ func (a *App) cliUIState(req automation.Request, r automation.UIRequest, g cliSc
 	v.Repository, v.Page, v.Kind = a.collaborationSpace(s), p.id, string(p.kind)
 	v.View = a.cliViewToken(s, p)
 	display := renderedDetailPage(p)
-	if (!detailTargetPending(p) || display.loadingSnapshot) && (display.hasSource() || display.hasDiff() || display.currentPath != "" || display.commit.OID != "") && !p.detailsHidden {
+	if (!detailTargetPending(p) || display.loadingSnapshot) && (display.hasSource() || display.hasDiff() || display.currentPath != "" || display.commit.OID != "") && !p.info.Hidden() {
 		target := cliDisplayedTarget(display)
 		v.Displayed = &target
 	}
@@ -145,14 +145,14 @@ func (a *App) cliUIState(req automation.Request, r automation.UIRequest, g cliSc
 	case p.restoreUnfinished() || p.placePending():
 		v.Readiness, v.Reason = "loading", "reading_pending"
 	}
-	if a.prefs.AutomationContentRead && v.View != "" && v.Readiness == "ready" && !p.detailsHidden {
+	if a.prefs.AutomationContentRead && v.View != "" && v.Readiness == "ready" && !p.info.Hidden() {
 		v.Selection = a.cliUISelection(req.Instance, v.Repository, p)
 	}
 	if slices.Contains(r.Include, "targets") && v.View != "" && v.Readiness == "ready" {
 		v.Targets = append(a.cliUIRegions(req.Instance, v.Repository, v.View, p), v.Selection...)
 	}
 	if slices.Contains(r.Include, "panels") {
-		v.Panels = map[string]bool{"fileList": !p.filesHidden && !p.detailsHidden && p.kind != pagekind.Todo, "details": !p.detailsHidden, "todo": p.kind == pagekind.Todo, "discussion": p.collaboration.Open}
+		v.Panels = map[string]bool{"fileList": !p.filesHidden && !p.info.Hidden() && p.kind != pagekind.Todo, "details": !p.info.Hidden(), "todo": p.kind == pagekind.Todo, "discussion": p.collaboration.Open}
 	}
 	if slices.Contains(r.Include, "focus") && v.View != "" {
 		v.Focus = a.cliUIFocus(s, p)
@@ -231,7 +231,7 @@ func (a *App) cliUIRegions(instance, repo, view string, p *page) []cliUIViewTarg
 	targets := make([]cliUIViewTarget, 0, 2)
 	if p.kind == pagekind.Todo {
 		targets = append(targets, cliUIViewTarget{Kind: "todo-panel", Ref: cliUIRegionRef(instance, repo, view, "todo-panel")})
-	} else if !p.detailsHidden && (p.hasSource() || p.hasDiff()) {
+	} else if !p.info.Hidden() && (p.hasSource() || p.hasDiff()) {
 		targets = append(targets, cliUIViewTarget{Kind: "file-body", Ref: cliUIRegionRef(instance, repo, view, "file-body")})
 	}
 	return targets

@@ -57,7 +57,7 @@ func (a *App) historyReadGuard(e *cmdexec.Execution, generation uint64) cmdkerne
 func (a *App) applySelectedCommitState(p *page, c gitread.Commit) {
 	p.retargetDetail(false)
 	a.revealGraphLane(p)
-	p.pageState, p.parent = p.withCommit(c).withMode(0).withSide(0).withScope(""), 0
+	p.pageState, p.info = p.withCommit(c).withMode(0).withSide(0).withScope(""), p.info.WithParent(0)
 	old := p.repo.EmptyTree
 	if len(c.Parents) > 0 {
 		old = c.Parents[0]

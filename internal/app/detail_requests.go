@@ -58,14 +58,14 @@ func rememberDetail(p *page) {
 		pageState: p.detached(), commandInstance: p.commandInstance,
 		loadingSnapshot: true, detailDisplayOwner: p,
 		pageQueryState: pageQueryState{follow: p.follow, query: gitread.Query{Path: p.query.Path, Tips: slices.Clone(p.query.Tips)}},
-		compare:        p.compare.OfDetails(), compared: p.compared, parent: p.parent,
-		stashParts: p.stashParts, stashPart: p.stashPart,
-		infoX: p.infoX, infoY: p.infoY, infoReadingVersion: p.infoReadingVersion, infoOpen: p.infoOpen,
+		compare:        p.compare.OfDetails(), compared: p.compared, info: p.info.Shown(),
 
-		files: p.shownFiles(), filesHidden: p.filesHidden, detailsHidden: p.detailsHidden,
+		infoReadingVersion: p.infoReadingVersion,
+
+		files: p.shownFiles(), filesHidden: p.filesHidden,
 
 		fileBody: p.fileBody.Shown(p.fileBodyReadingValue()), bodyDocumentVersion: p.bodyDocumentVersion, bodyReadingVersion: p.bodyReadingVersion,
-		message: p.message, markdownInstance: p.markdownInstance, md: p.md,
+		markdownInstance: p.markdownInstance, md: p.md,
 	}
 	if p.readingOptions != nil {
 		options := *p.readingOptions

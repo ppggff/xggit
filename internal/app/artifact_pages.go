@@ -29,7 +29,7 @@ func (a *App) artifactPage(s *session, v *export.Artifact, kind string) {
 }
 
 func (a *App) loadArtifact(p *page) {
-	p.message = ""
+	p.info = p.info.WithNotice("")
 	p.pageState = p.withTitle(artifactTitle(a, p))
 	a.prepareArtifactName(p)
 	a.readCommandFileBody(p, "artifact", gitread.File{}, 0)

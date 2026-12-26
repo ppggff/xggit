@@ -39,7 +39,7 @@ func TestGoingBackToAComparisonRestoresItsReading(t *testing.T) {
 	old, next := p.commits[1], p.commits[0]
 	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{old.OID, next.OID}})
 	readRun(t, a, wait, "layout.panel", cmdexec.Args{Panel: compare.Items, Visible: cmdexec.Bool(true)})
-	p.infoOpen, p.detailsHidden = true, true
+	p.info = p.info.WithInfo(true).WithHidden(true)
 	p.fileBody = p.fileBody.WithContext("7", true)
 	p.files = p.files.CollapseAll().Opening("docs").WithOptions(p.files.Options().WithFilter("READ")).Arranged(false, true)
 	p.files = p.files.Opening("only while filtering")
@@ -53,7 +53,7 @@ func TestGoingBackToAComparisonRestoresItsReading(t *testing.T) {
 	before, path := savedAsFields(t, p), p.currentPath
 
 	readRun(t, a, wait, "comparison.inspect", cmdexec.Args{Target: old.OID})
-	if p.files.Options().Filter() != "" || p.files.OpenCount() != 0 || p.files.Collapsed() || len(p.files.KeptOpen()) != 0 || p.detailsHidden || p.files.Left(1, p.Comparison) != nil {
+	if p.files.Options().Filter() != "" || p.files.OpenCount() != 0 || p.files.Collapsed() || len(p.files.KeptOpen()) != 0 || p.info.Hidden() || p.files.Left(1, p.Comparison) != nil {
 		t.Error("the commit is shown with the file list of the comparison")
 	}
 	if !p.selected.Has(old.OID) || p.selected.Len() != 1 {
@@ -65,7 +65,7 @@ func TestGoingBackToAComparisonRestoresItsReading(t *testing.T) {
 			t.Error("the workspace file keeps the visit instead of the comparison:", k, before[k], during[k])
 		}
 	}
-	p.infoOpen, p.parent = false, 1
+	p.info = p.info.WithInfo(false).WithParent(1)
 	p.fileBody = p.fileBody.WithContext("3", false)
 
 	r := a.ExecuteUICommand(a.pageCommandRequest("comparison.inspect", ""))
@@ -85,8 +85,8 @@ func TestGoingBackToAComparisonRestoresItsReading(t *testing.T) {
 			t.Error("not restored:", k, before[k], after[k])
 		}
 	}
-	if p.parent != 0 || p.currentPath != path || p.fileBody.Reading().Diff.Y != 29 {
-		t.Error("the file is not where it was left", p.parent, p.currentPath, p.fileBody.Reading().Diff.Y)
+	if p.info.Parent() != 0 || p.currentPath != path || p.fileBody.Reading().Diff.Y != 29 {
+		t.Error("the file is not where it was left", p.info.Parent(), p.currentPath, p.fileBody.Reading().Diff.Y)
 	}
 }
 

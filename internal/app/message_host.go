@@ -18,21 +18,21 @@ type messageFrame struct {
 }
 
 func (a *App) messageScene() string {
-	return fmt.Sprintf("message:%s:%d", a.commandRun(), a.messageSession)
+	return fmt.Sprintf("message:%s:%d", a.commandRun(), a.messagePanel.Session())
 }
 func (a *App) messageToken() string { return cmdkernel.Key(a.commitMessageState()) }
 func (a *App) messageReadingValue() pageview.Reading {
-	if a.pageUI != nil && a.messageOpen {
+	if a.pageUI != nil && a.messagePanel.Open() {
 		pose, ok := a.pageUI.MessageReading()
 		if ok && pose.Ready && pose.Scene == a.messageScene() && pose.DocumentID == a.messageToken() && viewstate.ValidCoordinate(float64(pose.X)) && viewstate.ValidCoordinate(float64(pose.Y)) {
 			return pageview.Reading{X: pose.X, Y: pose.Y}
 		}
 	}
-	return pageview.Reading{X: a.messageX, Y: a.messageY}
+	return pageview.Reading{X: a.messagePanel.X(), Y: a.messagePanel.Y()}
 }
 func (a *App) captureMessageComponentPose() {
 	reading := a.messageReadingValue()
-	a.messageX, a.messageY = reading.X, reading.Y
+	a.messagePanel = a.messagePanel.At(reading.X, reading.Y)
 }
 func (a *App) projectMessage(c *ui.Context) messageFrame {
 	f := messageFrame{scene: a.messageScene(), token: a.messageToken(), requests: map[string]UICommandRequest{}}
@@ -42,8 +42,8 @@ func (a *App) projectMessage(c *ui.Context) messageFrame {
 		color := a.paint(c).Control(icon)
 		return pageview.Control{IconColor: color, Key: key, Label: tr(c, label), Tooltip: tr(c, label), Icon: icon}
 	}
-	co := a.messageCommit
-	v := pageview.MessageValues{Scene: f.scene, Token: f.token, Open: a.messageOpen, OID: co.OID, Message: co.Message, People: personTooltip(co, c.Locale()), Reading: a.messageReadingValue()}
+	co := a.messagePanel.Commit()
+	v := pageview.MessageValues{Scene: f.scene, Token: f.token, Open: a.messagePanel.Open(), OID: co.OID, Message: co.Message, People: personTooltip(co, c.Locale()), Reading: a.messageReadingValue()}
 	v.CopyHash = control("复制完整 hash", "hash", "clipboard.copy", cmdexec.Args{Kind: "hash", Target: co.OID, Scope: "message-panel"})
 	v.CopyMessage = control("复制完整 message", "copy", "clipboard.copy", cmdexec.Args{Kind: "message", Target: co.OID, Scope: "message-panel"})
 	v.CopyMessage.Tooltip = tr(c, "复制完整 commit message")

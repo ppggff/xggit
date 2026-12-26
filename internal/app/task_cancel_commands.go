@@ -366,7 +366,7 @@ func (a *App) applyTaskCancel(e *cmdexec.Execution) error {
 				p.fileJob.Stop()
 				p.fileJob.Err = ""
 				if p.kind == pagekind.Artifact {
-					p.message = "读取已取消，请刷新重试"
+					p.info = p.info.WithNotice("读取已取消，请刷新重试")
 				}
 			case "open-repository":
 				a.openQueue = nil
@@ -446,7 +446,7 @@ func cancelPageRead(p *page) {
 	if p.kind == pagekind.Artifact {
 		p.fileJob.Stop()
 		p.fileJob.Err = ""
-		p.message = "读取已取消，请刷新重试"
+		p.info = p.info.WithNotice("读取已取消，请刷新重试")
 		return
 	}
 	if p.fileJob.Busy && !p.detailJob.Busy {
@@ -460,7 +460,7 @@ func cancelPageRead(p *page) {
 	p.clearCommitDetails("读取已取消，请重新选择")
 	if p.kind == pagekind.Working || p.kind == pagekind.Compare || p.kind == pagekind.Stash {
 		p.pageState = p.withCommit(commit).withComparison(comparison)
-		p.message = "读取已取消，请刷新重试"
+		p.info = p.info.WithNotice("读取已取消，请刷新重试")
 	}
 	p.selected.Clear()
 	p.row = -1

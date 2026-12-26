@@ -13,7 +13,7 @@ import (
 )
 
 func currentVisit(p *page) visit {
-	v := visit{commits: p.commits, query: cloneUIQuery(p.query), start: p.historyStart, more: p.more, page: p, commit: p.commit, ReadingTarget: p.persistentTarget(), parent: p.parent}
+	v := visit{commits: p.commits, query: cloneUIQuery(p.query), start: p.historyStart, more: p.more, page: p, commit: p.commit, ReadingTarget: p.persistentTarget(), parent: p.info.Parent()}
 	if under, ok := p.compare.Visit(); ok {
 		v.commit, v.parent = under.Commit, p.compared.Parent
 		v.selected = slices.Clone(p.compared.Selected)
@@ -170,7 +170,7 @@ func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, ve
 			p.pageState = p.withMode(comparisonReading.Mode)
 			p.reopenAt(comparisonReading)
 		}
-		p.pageState, p.parent = p.withCommit(v.commit), v.parent
+		p.pageState, p.info = p.withCommit(v.commit), p.info.WithParent(v.parent)
 		p.endVisit()
 		p.selected.Clear()
 		p.row = -1

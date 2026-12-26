@@ -76,13 +76,13 @@ func TestReadingPresentationPagePanelsInputsAndExplicitOwner(t *testing.T) {
 	readRun(t, a, wait, "layout.panel", cmdexec.Args{Panel: "filters", Visible: cmdexec.Bool(true)})
 	readRun(t, a, wait, "layout.panel", cmdexec.Args{Panel: "conditions", Visible: cmdexec.Bool(false)})
 	readRun(t, a, wait, "layout.panel", cmdexec.Args{Panel: "commit-info", Visible: cmdexec.Bool(true)})
-	if !p.infoOpen || !p.filtersOpen || p.draft.Filter().Path != "draft/path" || !reflect.DeepEqual(p.query, applied) || p.primaryJob.Busy {
+	if !p.info.Info() || !p.filtersOpen || p.draft.Filter().Path != "draft/path" || !reflect.DeepEqual(p.query, applied) || p.primaryJob.Busy {
 		t.Fatal("light controls executed a query")
 	}
 	saved := capturePage(p)
 	fresh := newPage(p.repo, p.title, p.kind)
 	applyPageInputs(fresh, saved)
-	if !fresh.infoOpen || !fresh.filtersOpen || !fresh.conditionsHidden || fresh.draft.Text() != "unsubmitted" || fresh.draft.Filter().Path != "draft/path" || !fresh.draft.Regexp() {
+	if !fresh.info.Info() || !fresh.filtersOpen || !fresh.conditionsHidden || fresh.draft.Text() != "unsubmitted" || fresh.draft.Filter().Path != "draft/path" || !fresh.draft.Regexp() {
 		t.Fatal("page controls not restored")
 	}
 	other := newPage(p.repo, "foreground", "tag")

@@ -28,7 +28,7 @@ func pageSlotSource(r *Report, rel string, file *ast.File) {
 		".beginPrimary":    {history + "beginHistoryRead", "page_restore_read.go:beginPageRestore"},
 		".endPrimary":      {slots + "beginPrimary", history + "beginHistoryRead", "page_restore_read.go:beginPageRestore"},
 
-		".detail.park":    {slots + "awaitRestore", slots + "reopenFile", slots + "retargetDetail", slots + "dropDetailMode", "comparison_pages.go:showDetails", "comparison_pages.go:ShowConfigured", "reading_transition.go:applyReadingTransition"},
+		".detail.park":    {slots + "awaitRestore", slots + "reopenFile", slots + "retargetDetail", slots + "dropDetailMode", "comparison_pages.go:showDetails", "comparison_pages.go:ShowConfigured", "reading_transition.go:BeginTransition"},
 		".detail.replace": {slots + "retargetDetail"},
 		".detail.begin":   {detail + "beginDetailRead"},
 		".detail.stop":    {detail + "beginDetailRead"},

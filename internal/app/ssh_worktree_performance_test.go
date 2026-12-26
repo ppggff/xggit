@@ -102,7 +102,7 @@ func TestRealSSHWorktreeFilePerformance(t *testing.T) {
 				t.Error("large file wasn't deferred")
 			}
 			if phase == "large-explicit" && len(p.fileBody.Text()) != 16<<20 {
-				sample.Error = p.message
+				sample.Error = p.info.Notice()
 				t.Error("large explicit payload", len(p.fileBody.Text()))
 			}
 			if name == "README.md" && len(p.fileBody.Text()) == 0 {

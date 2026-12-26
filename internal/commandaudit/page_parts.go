@@ -12,6 +12,46 @@ import (
 // checkFeatureControllers judges who may make them. The commands of a feature
 // change it through featureOnly, which nothing here calls.
 var pageParts = map[string]map[string][]string{
+	".info": {
+		"app.go:clearCommitDetailsState":                            {"p.info.WithNotice"},
+		"artifact_pages.go:loadArtifact":                            {"p.info.WithNotice"},
+		"body_pages.go:PublishBody":                                 {"p.info.WithHidden"},
+		"collaboration_commands.go:applyCollaboration":              {"v.page.info.WithHidden"},
+		"collaboration_index.go:openCollaborationLocation":          {"q.info.WithParent"},
+		"comparison_pages.go:ShowCompared":                          {"p.info.WithParent", "p.info.WithInfo"},
+		"comparison_pages.go:showDetails":                           {"p.info.WithHidden"},
+		"comparison_pages.go:ShowConfigured":                        {"p.info.WithPart(next.Part).WithParent"},
+		"detail_component_reading.go:captureInfoComponentPose":      {"p.info.At"},
+		"detail_component_reading.go:archiveDisplayedInfoPose":      {"display.info.At"},
+		"detail_read_result.go:installDetailResult":                 {"p.info.WithNotice", "p.info.WithCounts"},
+		"detail_requests.go:rememberDetail":                         {"p.info.Shown"},
+		"file_content.go:installFileContent":                        {"p.info.WithNotice"},
+		"file_selection_execution.go:commitFileSelection":           {"p.info.WithHidden"},
+		"history_location_execution.go:newHistoryLocationExecution": {"p.info.WithNotice"},
+		"history_location_execution.go:publishHistoryLocation":      {"destination.info.WithFocused", "destination.info.WithHidden"},
+		"history_selection_execution.go:applySelectedCommitState":   {"p.info.WithParent"},
+		"keyboard_pages.go:Show":                                    {"p.info.WithHidden(!layout.Details).WithFocused"},
+		"navigator_recent_typed.go:reopenComparison":                {"p.info.WithNotice"},
+		"page_display.go:installFileIdentity":                       {"p.info.WithNotice"},
+		"page_restore_read.go:installRestoredPageRead":              {"p.info.WithParts"},
+		"page_visits.go:applyVisit":                                 {"p.info.WithParent"},
+		"pages.go:stashPage":                                        {"p.info.WithParts"},
+		"reading_presentation.go:readingPresentationPlan":           {"p.info.WithHidden", "p.info.WithFocused", "p.info.WithInfo"},
+		"reading_target.go:activateReadingTarget":                   {"dest.info.WithHidden"},
+		"reading_transition.go:SetLayout":                           {"s"},
+		"reading_transition.go:BeginTransition":                     {"p.info.WithHidden"},
+		"restore.go:applyPageInputs":                                {"p.info.Restored"},
+		"restore.go:applyRestoredPageInputs":                        {"p.info.WithFocused"},
+		"task_cancel_commands.go:applyTaskCancel":                   {"p.info.WithNotice"},
+		"task_cancel_commands.go:cancelPageRead":                    {"p.info.WithNotice"},
+		"workspace_state.go:restorePageReading":                     {"p.info.Positioned"},
+	},
+	".messagePanel": {
+		"auxiliary_commands.go:resolveAuxiliary":      {"a.messagePanel.WithOpen", "a.messagePanel.WithSession"},
+		"message_commands.go:messagePlan":             {"opening.NewPanel"},
+		"message_host.go:captureMessageComponentPose": {"a.messagePanel.At"},
+		"workspace_state.go:restorePanels":            {"a.messagePanel.Restored"},
+	},
 	".fileBody": {
 		"app.go:newPage":                                          {"body.New"},
 		"app.go:clearCommitDetailsState":                          {"p.fileBody.Cleared"},
@@ -55,7 +95,7 @@ var pageParts = map[string]map[string][]string{
 		"detail_read_result.go:prepareDetailRead":               {"p.files.Stopped"},
 		"detail_read_result.go:beginDetailRead":                 {"p.files.Resumed", "p.files.WithStatisticsError"},
 		"detail_read_result.go:installSnapshotDetailResult":     {"plan.page.files.MovedTo"},
-		"detail_read_result.go:installDetailResult":             {"p.files.WithStatisticsError", "p.listedFiles().WithPartial(false).WithFiles", "list", "p.files.WithPartial", "p.files.MovedTo", "p.files.WithoutDirectory().Emptied", "p.files.WithoutDirectory().WithStatisticsError(result.statisticsError).Reset", "list.WithOptions(list.Options().WithWhole(plan.whole)).WithDirectory"},
+		"detail_read_result.go:installDetailResult":             {"p.files.WithStatisticsError", "p.listedFiles().WithPartial(false).WithFiles", "list", "p.files.WithPartial", "p.files.MovedTo", "p.files.WithoutDirectory().Emptied", "p.files.WithoutDirectory().WithStatisticsError(result.StatisticsError).Reset", "list.WithOptions(list.Options().WithWhole(plan.Whole)).WithDirectory"},
 		"page_list_reading.go:filesTop":                         {"p.files.MovedTo"},
 		"files_host.go:InstallFileList":                         {"v"},
 		"files_host.go:SetFolderRead":                           {"h.page.files.WithReading"},
@@ -126,7 +166,7 @@ var pageParts = map[string]map[string][]string{
 }
 
 // featureOnly are methods of hosts for the commands of their feature.
-var featureOnly = []string{"PublishBody", "InstallReader", "BeginFile", "BindFile", "HandoffFileInput", "LoadMore", "CaptureBody", "SetState", "SetColumns", "ShowCommit", "ShowCompared", "ShowConfigured", "ReadDetails", "InstallFileList", "SetFolderRead", "ReleaseFileFocus"}
+var featureOnly = []string{"BeginTransition", "CaptureDetail", "SetLayout", "OpenMessage", "PublishBody", "InstallReader", "BeginFile", "BindFile", "HandoffFileInput", "LoadMore", "CaptureBody", "SetState", "SetColumns", "ShowCommit", "ShowCompared", "ShowConfigured", "ReadDetails", "InstallFileList", "SetFolderRead", "ReleaseFileFocus"}
 
 // Check every use, including returns, address expressions and composite
 // literals. A pointer to the page before a visit also exposes its maps.

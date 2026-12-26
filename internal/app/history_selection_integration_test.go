@@ -319,7 +319,7 @@ func TestHistorySelectionPresentationChangesKeepCompletedFileReading(t *testing.
 		if r := a.invokeDiffReading(p, "diff.context", "test", cmdexec.Args{Context: context}); r.Status != "completed" {
 			t.Fatal(r)
 		}
-		p.infoY = 37
+		p.info = p.info.At(p.info.X(), 37)
 		saved := capturePage(p)
 		if saved.CurrentPath != "other.txt" || saved.Reading.Diff == nil || saved.Reading.InfoY != 37 {
 			t.Fatal("display option discarded completed reading", context, saved.CurrentPath)

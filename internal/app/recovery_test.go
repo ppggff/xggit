@@ -77,13 +77,13 @@ func TestRealConflictSourcesAbsentStagesAndRestore(t *testing.T) {
 			(&App{}).installFileContent(p, apply)
 			absent := f.Path == "added.txt" && side == 1 || f.Path == "deleted.txt" && side == 2
 			if absent {
-				if p.hasSource() || p.fileBody.Loaded() || !strings.Contains(p.message, "不存在所选版本") {
-					t.Fatal("missing stage faked content", f.Path, side, p.message)
+				if p.hasSource() || p.fileBody.Loaded() || !strings.Contains(p.info.Notice(), "不存在所选版本") {
+					t.Fatal("missing stage faked content", f.Path, side, p.info.Notice())
 				}
 			} else {
 				want := []string{"", "base\n", "ours\n", "theirs\n"}[side]
 				if p.fileBody.Text() != want {
-					t.Fatal(f.Path, side, p.fileBody.Text(), p.message)
+					t.Fatal(f.Path, side, p.fileBody.Text(), p.info.Notice())
 				}
 			}
 			restored := newPage(r, "conflict", "working")
@@ -113,7 +113,7 @@ func TestShallowBoundaryDoesNotInventRootDiff(t *testing.T) {
 	p.files = p.files.WithFiles([]gitread.File{{Path: "stale"}}, p.mode == 1)
 	p.currentPath = "stale"
 	readRun(t, a, wait, "history.select", cmdexec.Args{Commits: []string{p.commit.OID}, Mode: "replace"})
-	if p.files.Len() != 0 || p.currentPath != "" || !strings.Contains(p.message, "浅克隆边界") {
+	if p.files.Len() != 0 || p.currentPath != "" || !strings.Contains(p.info.Notice(), "浅克隆边界") {
 		t.Fatal("shallow boundary invented added-file diff")
 	}
 	if !strings.Contains(historyCountDetail(p), "浅克隆") {

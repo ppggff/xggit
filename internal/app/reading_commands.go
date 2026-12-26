@@ -1,9 +1,7 @@
 package app
 
 import (
-	"fmt"
-	"xggit/internal/cmdexec"
-	"xggit/internal/feature/body"
+	"xggit/internal/feature/detail"
 	"xggit/internal/pagekind"
 	"xggit/internal/repopath"
 )
@@ -11,56 +9,14 @@ import (
 func readingPage(p *page) bool {
 	return p != nil && p.kind.Traits().Reading
 }
-func readingPageDisabled(p *page, id string) string {
-	if !readingPage(p) || p.restoreUnfinished() {
-		return "当前页面不支持此阅读操作"
+func detailConditions(p *page) detail.Conditions {
+	if !readingPage(p) {
+		return detail.Conditions{}
 	}
-	if hasHistory(p) && p.commit.OID == "" && !(id == "layout.detail" && p.detailFocus) {
-		return "请先选择提交"
-	}
-	switch id {
-	case "detail.mode":
-		if p.kind == pagekind.Working {
-			return "工作区使用暂存范围切换"
-		}
-	case "file.side":
-		if p.currentPath == "" || len(availableFileSides(p)) == 0 {
-			return "请先加载可切换版本的文件"
-		}
-	case "file.view":
-		if p.currentPath == "" || p.fileBody.Module() != nil || p.fileBody.Large() {
-			return "请先加载可查看的文件"
-		}
-	}
-	if id != "layout.detail" && (p.detailJob.Busy || p.primaryJob.Busy || id != "file.select" && p.fileJob.Busy) {
-		return "请等待读取完成"
-	}
-	return ""
+	return detail.Conditions{Readable: true, Restoring: p.restoreUnfinished(), NeedsCommit: hasHistory(p) && p.commit.OID == "", Focused: p.info.Focused(), Working: p.kind == pagekind.Working, HasFile: p.currentPath != "", HasSides: p.Scope == "conflicts" || p.Comparison.Old != "", Notice: p.fileBody.Large() || p.fileBody.Module() != nil, Busy: p.primaryJob.Busy || p.detailJob.Busy, FileBusy: p.fileJob.Busy}
 }
-func validateReadingPath(name string) error { return repopath.Validate(name) }
-
-func (a *App) validateReadingCommand(id string, args cmdexec.Args) error {
-	p := a.current().current()
-	switch id {
-	case "file.select":
-		return validateReadingFile(p, args.Path)
-	case "file.view":
-		if args.Mode == "preview" && !renderedPreviewAvailable(p) {
-			return fmt.Errorf("此文件没有可用的渲染预览")
-		}
-		if args.Mode == "source" && !p.hasSource() {
-			return fmt.Errorf("此文件没有可用的文本源码")
-		}
-		if args.Mode == "diff" && !p.hasDiff() {
-			return fmt.Errorf("此文件没有可用的文本 Diff")
-		}
-	}
-	return nil
-}
-func validateReadingFile(p *page, name string) error {
-	_, known := p.files.Known(name)
-	return body.ValidateFile(name, p.files.Directory() != nil, known)
-}
+func readingPageDisabled(p *page, id string) string { return detailConditions(p).Disabled(id) }
+func validateReadingPath(name string) error         { return repopath.Validate(name) }
 
 func availableReadingViews(p *page) []string {
 	out := []string{}

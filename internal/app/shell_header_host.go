@@ -35,7 +35,7 @@ func (a *App) shellHeaderToken(themes []theme.Listed) string {
 	if s := a.current(); s != nil {
 		active = fmt.Sprintf("%p:%d:%d", s, s.commandEpoch, s.pages.Selection())
 		if p := s.current(); p != nil {
-			detailsAvailable, detailsHidden = s.unavailable == nil && detailsPanelAvailable(p), p.detailsHidden
+			detailsAvailable, detailsHidden = s.unavailable == nil && detailsPanelAvailable(p), p.info.Hidden()
 		}
 	}
 	var catalogRevision uint64
@@ -117,8 +117,8 @@ func (a *App) projectShellHeader(c *ui.Context, width float32) shellHeaderFrame 
 		p := f.owner.current()
 		detailEnabled = f.owner.unavailable == nil && detailsPanelAvailable(p)
 		detailArgs.Repository, detailArgs.Page = a.repositoryCommandKey(f.owner), p.id
-		detailArgs.Visible = cmdexec.Bool(p.detailsHidden)
-		if p.detailsHidden {
+		detailArgs.Visible = cmdexec.Bool(p.info.Hidden())
+		if p.info.Hidden() {
 			detailLabel = "显示详情"
 		}
 	}

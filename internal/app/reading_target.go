@@ -66,7 +66,7 @@ func (a *App) activateReadingTarget(v *readLifecycleIntent, dest *page, side str
 	return a.publishReadLifecycle(a.commands.active, "page.activated", before, after, func() {
 		plan.install()
 		if side != "" {
-			dest.detailsHidden = false
+			dest.info = dest.info.WithHidden(false)
 			if side == "source" || !dest.hasDiff() {
 				dest.installPreview(1)
 			} else {

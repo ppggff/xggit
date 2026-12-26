@@ -141,14 +141,14 @@ func TestRemoteSummaryMetadataProgressCancelsOnlyOriginalRead(t *testing.T) {
 	}
 	second := start()
 	deliver()
-	if a.messageOpen || !p.metadataJob.Busy || p.commit.OID != selected {
+	if a.messagePanel.Open() || !p.metadataJob.Busy || p.commit.OID != selected {
 		t.Fatal("canceled read changed the page")
 	}
 	if stale := a.ExecuteUICommand(*offered(progress.Cancel)); stale.Status != "rejected" || !p.metadataJob.Busy {
 		t.Fatal("stale button canceled replacement")
 	}
 	receiveProfileCallback(t, queue)()
-	if done, _ := a.UICommandResult(second.RequestID); done.Status != "completed" || !a.messageOpen || a.messageCommit.OID != target || p.commit.OID != selected {
+	if done, _ := a.UICommandResult(second.RequestID); done.Status != "completed" || !a.messagePanel.Open() || a.messagePanel.Commit().OID != target || p.commit.OID != selected {
 		t.Fatal("failed to display new message", done)
 	}
 }
@@ -253,8 +253,8 @@ func TestLocalSummaryOnFirstOpen(t *testing.T) {
 			target := p.commits[tc.count-23]
 			run("message.open", cmdexec.Args{Target: target.OID})
 			const message = "Summary 23\n\nonly-in-body-0023"
-			if a.messageCommit.Message != message || a.messageCommit.Identity().Email != "person@example.test" || p.commit.OID == target.OID {
-				t.Fatal("incorrect detail for unselected summary", a.messageCommit)
+			if a.messagePanel.Commit().Message != message || a.messagePanel.Commit().Identity().Email != "person@example.test" || p.commit.OID == target.OID {
+				t.Fatal("incorrect detail for unselected summary", a.messagePanel.Commit())
 			}
 			run("panel.close", cmdexec.Args{Panel: "message"})
 			tt := ui.NewTester(func(c *ui.Context) { a.bindClipboard(c) }, 300, 100)
@@ -363,7 +363,7 @@ func TestRemoteSummaryWindowAndFullActions(t *testing.T) {
 	}
 	target := p.commits[2]
 	run("message.open", cmdexec.Args{Target: target.OID})
-	if !strings.Contains(a.messageCommit.Message, "only-in-body") || a.messageCommit.Identity().Email != "person@example.test" || p.commit.OID == target.OID {
+	if !strings.Contains(a.messagePanel.Commit().Message, "only-in-body") || a.messagePanel.Commit().Identity().Email != "person@example.test" || p.commit.OID == target.OID {
 		t.Fatal("unselected message did not resolve")
 	}
 	run("panel.close", cmdexec.Args{Panel: "message"})

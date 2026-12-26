@@ -37,14 +37,14 @@ func TestFileFoldToggleExpandsCompleteCachedTreeWithoutChangingSearchScope(t *te
 	next = next.WithAll([]gitread.File{{Path: "top", Mode: "100644"}, {Path: "src/nested/one.go", Mode: "100644"}, {Path: "other/two.go", Mode: "100644"}})
 	p.files = p.files.WithDirectory(next, p.mode == 1)
 	p.currentPath = "top"
-	p.message = "preview"
+	p.info = p.info.WithNotice("preview")
 	p.closeFolders()
 	a := &App{prefs: defaults(), sessions: workspacenav.Of(&session{repo: p.repo, pages: workspacenav.Of(p)})}
 	a.invokeCommand("tree.expand", "button", cmdexec.Args{Page: p.id, Tree: "files", Expanded: cmdexec.Bool(!p.files.Reading().Expand && p.files.AllCollapsed())})
 	if !p.files.Opened("src/nested") || !p.files.Opened("other") {
 		t.Fatal("expand-all missed initially unloaded folder")
 	}
-	if p.files.Options().Whole() || p.files.Options().Flat() || p.currentPath != "top" || p.message != "preview" {
+	if p.files.Options().Whole() || p.files.Options().Flat() || p.currentPath != "top" || p.info.Notice() != "preview" {
 		t.Fatal("expanding changed reading intent")
 	}
 	if _, oldChanged := next.Folders()["src/nested"]; oldChanged {

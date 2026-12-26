@@ -78,7 +78,7 @@ func (a *App) operationState(s *session, target ...*page) []byte {
 				state.AppliedQuery.Tips = nil
 				state.Complete = false
 			}
-			v := savedPage{PageID: p.id, Title: p.title, Kind: p.kind, Path: p.repo.Location(), Query: state.AppliedQuery, Commit: p.commit.OID, Comparison: p.Comparison, CurrentPath: p.currentPath, SourceRev: p.sourceRev, Scope: p.Scope, Mode: p.mode, Preview: p.preview, Side: p.Side, Parent: p.parent, OnlyFile: p.onlyFile, FullContext: p.fileBody.Full(), SearchText: p.savedSearchText(), SearchKind: p.draft.Kind(), SearchRegexp: p.draft.Regexp(), ArtifactKind: p.fileBody.ArtifactKind()}
+			v := savedPage{PageID: p.id, Title: p.title, Kind: p.kind, Path: p.repo.Location(), Query: state.AppliedQuery, Commit: p.commit.OID, Comparison: p.Comparison, CurrentPath: p.currentPath, SourceRev: p.sourceRev, Scope: p.Scope, Mode: p.mode, Preview: p.preview, Side: p.Side, Parent: p.info.Parent(), OnlyFile: p.onlyFile, FullContext: p.fileBody.Full(), SearchText: p.savedSearchText(), SearchKind: p.draft.Kind(), SearchRegexp: p.draft.Regexp(), ArtifactKind: p.fileBody.ArtifactKind()}
 			v.Query.Text, v.Query.Kind, v.Query.Regexp = shownHistorySearch(p)
 			for _, field := range []*string{&state.AppliedQuery.Text, &v.Query.Text, &v.SearchText} {
 				if len(*field) > 4096 {
@@ -86,12 +86,12 @@ func (a *App) operationState(s *session, target ...*page) []byte {
 					state.Complete = false
 				}
 			}
-			v.InfoOpen = p.infoOpen
+			v.InfoOpen = p.info.Info()
 			v.FileFilter, v.AppFilesLayout, v.AppFilesOrder = p.files.Options().Saved()
 			v.FilesHidden = p.filesHidden
-			v.DetailsHidden = p.detailsHidden
+			v.DetailsHidden = p.info.Hidden()
 			v.TreeCollapsed = p.files.Collapsed()
-			v.StashPart = p.stashPart
+			v.StashPart = p.info.Part()
 			v.BlameRow = p.blame.Row()
 			v.SearchSubset = p.search.Subset()
 			v.Folds = p.folds

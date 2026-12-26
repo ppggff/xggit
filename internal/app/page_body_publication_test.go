@@ -114,7 +114,7 @@ func TestReadingConfigurationCommandsRestoreAndRejectPurely(t *testing.T) {
 	json.Unmarshal(data, &copy)
 	restored := newPage(p.repo, "restored", p.kind)
 	applyPageInputs(restored, copy)
-	if restored.Comparison != p.Comparison || restored.parent != p.parent || restored.Scope != p.Scope {
+	if restored.Comparison != p.Comparison || restored.info.Parent() != p.info.Parent() || restored.Scope != p.Scope {
 		t.Fatal("comparison configuration was not persisted")
 	}
 	before := a.UIState().Token
@@ -158,7 +158,7 @@ func TestReadingConfigurationWorkingAndStashScopes(t *testing.T) {
 	stash := a.current().current()
 	readRun(t, a, wait, "comparison.configure", cmdexec.Args{IgnoreSpace: cmdexec.Bool(true)})
 	r := readRun(t, a, wait, "comparison.configure", cmdexec.Args{Part: "staged"})
-	if stash.stashPart != 1 || !stash.Comparison.IgnoreSpace || feature.ConfigurationFact.In(r.Receipts[0].Effects[0].After).Part != 1 {
+	if stash.info.Part() != 1 || !stash.Comparison.IgnoreSpace || feature.ConfigurationFact.In(r.Receipts[0].Effects[0].After).Part != 1 {
 		t.Fatal("stash configuration/receipt incorrect")
 	}
 	saved := capturePage(stash)
@@ -200,7 +200,7 @@ func TestReadingConfigurationMergeParentAndBackgroundOwnership(t *testing.T) {
 	}
 	baseline := viewerFingerprint(t, dir)
 	readRun(t, a, wait, "comparison.configure", cmdexec.Args{Parent: "2"})
-	if p.parent != 1 || p.Comparison.Old != p.commit.Parents[1] || a.UIState().Repositories[0].Pages[0].ComparisonOptions.Parent != 2 {
+	if p.info.Parent() != 1 || p.Comparison.Old != p.commit.Parents[1] || a.UIState().Repositories[0].Pages[0].ComparisonOptions.Parent != 2 {
 		t.Fatal("merge parent did not apply")
 	}
 	other := newPage(p.repo, "background fixture", "compare")
@@ -232,8 +232,8 @@ func TestReadingConfigurationMergeParentAndBackgroundOwnership(t *testing.T) {
 	for q.primaryJob.Busy || q.detailJob.Busy || q.fileJob.Busy || q.parkedReading() != nil {
 		fileSelectionApply(t, queue)
 	}
-	if len(a.commands.order) != count || q.parent != 1 || !q.Comparison.IgnoreSpace || q.draft.Text() != saved.SearchText {
-		t.Fatalf("merge recovery: commands %d/%d parent %d ignore %t draft %q/%q", len(a.commands.order), count, q.parent, q.Comparison.IgnoreSpace, q.draft.Text(), saved.SearchText)
+	if len(a.commands.order) != count || q.info.Parent() != 1 || !q.Comparison.IgnoreSpace || q.draft.Text() != saved.SearchText {
+		t.Fatalf("merge recovery: commands %d/%d parent %d ignore %t draft %q/%q", len(a.commands.order), count, q.info.Parent(), q.Comparison.IgnoreSpace, q.draft.Text(), saved.SearchText)
 	}
 }
 

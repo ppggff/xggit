@@ -93,14 +93,14 @@ func TestLayoutPassStashManualExpand(t *testing.T) {
 			t.Fatal(err)
 		}
 		settleKeyboard(tt)
-		if !page.detailFocus || a.prefs.SidebarHidden {
+		if !page.info.Focused() || a.prefs.SidebarHidden {
 			t.Fatal("maximum changed user preference", a.error)
 		}
 		if err := tt.Click("还原布局"); err != nil {
 			t.Fatal(err)
 		}
 		settleKeyboard(tt)
-		if page.detailFocus || a.effectiveReadingOptions(page) != before {
+		if page.info.Focused() || a.effectiveReadingOptions(page) != before {
 			t.Fatal("restore changed reading choices")
 		}
 	}
@@ -111,8 +111,8 @@ func TestLayoutPassStashManualExpand(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := wait(mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]))
-	if r.CommandID != "comparison.configure" || r.Status != "completed" || page.stashPart != 1 {
-		t.Fatal(r.CommandID, r.Status, page.stashPart, a.error)
+	if r.CommandID != "comparison.configure" || r.Status != "completed" || page.info.Part() != 1 {
+		t.Fatal(r.CommandID, r.Status, page.info.Part(), a.error)
 	}
 }
 

@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"xggit/internal/feature/detail"
 
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature/about"
@@ -47,6 +48,7 @@ func registeredFeatures() []registeredFeature {
 		bindFeature(settings.Feature(), func(t availabilityContext) settings.Host { return t.settingsHost() }),
 		bindFeature(theme.Feature(), func(t availabilityContext) theme.Host { return t.themeHost() }),
 		bindFeature(restart.Feature(), func(t availabilityContext) restart.Host { return t.restartHost() }),
+		bindFeature(detail.Feature(), func(t availabilityContext) detail.Host { return &detailHost{pageHost: t.pageHost()} }),
 		bindFeature(body.Feature(), func(t availabilityContext) body.Host { return &bodyHost{pageHost: t.pageHost()} }),
 		bindFeature(files.Feature(), func(t availabilityContext) files.Host { return t.filesHost() }),
 		bindFeature(tag.Feature(), func(t availabilityContext) tag.Host { return newTagHost(t) }),

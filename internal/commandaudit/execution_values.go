@@ -16,6 +16,7 @@ var executionLookups = map[string]string{
 	"collaborationOf":  "internal/app/collaboration_commands.go",
 	"domainOwnerOf":    "internal/app/command_steering.go",
 	"exportOf":         "internal/app/export_pages.go",
+	"transitionOf":     "internal/app/reading_transition.go",
 	"fileOf":           "internal/app/file_selection_execution.go",
 	"lifecycleOf":      "internal/app/read_lifecycle.go",
 	"locateOf":         "internal/app/history_location_execution.go",

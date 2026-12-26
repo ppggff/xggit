@@ -43,7 +43,7 @@ func auxiliaryCommand(id string) bool {
 	if id == "notification.history" || id == "ui.mark.set" || id == "ui.mark.clear" {
 		return true
 	}
-	return catalogClosureCommand(id) || panelOpenCommand(id) || id == "commands.output" || id == "automation.configure" || id == "automation.report" || id == "commands.sequence.cancel" || id == "message.open" || id == "commands.form" || id == "panel.close" || definitionCommand(id) || commandLibraryCommand(id) || navigatorInputCommand(id) || draftCommand(id)
+	return catalogClosureCommand(id) || panelOpenCommand(id) || id == "commands.output" || id == "automation.configure" || id == "automation.report" || id == "commands.sequence.cancel" || id == "commands.form" || id == "panel.close" || definitionCommand(id) || commandLibraryCommand(id) || navigatorInputCommand(id) || draftCommand(id)
 }
 func formState(id string, values map[string]string) UICommandFormState {
 	v := UICommandFormState{ID: id, Key: cmdkernel.Key(values), Fields: len(values)}
@@ -88,8 +88,8 @@ func (a *App) panelAux(panel string) (*feature.PanelSummary, error) {
 		s := a.connections.State
 		v.Visible, v.Session, v.Key = s.Open(), s.Session(), cmdkernel.Key(s.Form())
 	case "message":
-		v.Visible, v.Session = a.messageOpen, a.messageSession
-		v.Selected, v.Key = a.messageCommit.OID, a.commitMessageState().Key
+		x := a.messagePanel.Fact()
+		v = &x
 	case "operations":
 		v.Visible, v.Session = a.operations.State.Open(), a.operations.State.Session()
 	case "updates":
@@ -180,9 +180,7 @@ func (a *App) resolveAuxiliary(id string, args cmdexec.Args) (*auxiliaryIntent, 
 		}
 		return v, err
 	}
-	if id == "message.open" {
-		return a.resolveMessageOpen(args)
-	}
+
 	if draftCommand(id) {
 		return a.resolveDraft(id, args)
 	}
@@ -262,8 +260,8 @@ func (a *App) resolveAuxiliary(id string, args cmdexec.Args) (*auxiliaryIntent, 
 				a.connections.StopSettings()
 				a.settings.State = a.settings.State.WithWindow(false, after.SettingsSession)
 			case "message":
-				a.messageOpen = false
-				a.messageSession = after.Session
+				a.messagePanel = a.messagePanel.WithOpen(false)
+				a.messagePanel = a.messagePanel.WithSession(after.Session)
 			case "operations":
 				a.operations.State = a.operations.State.WithOpen(false, after.Session)
 			case "updates":
@@ -406,13 +404,13 @@ func (a *App) applyAuxiliary(e *cmdexec.Execution) error {
 	if err := a.publishAuxiliary(e, auxiliaryOf(e)); err != nil {
 		return err
 	}
-	closeCommands := e.Result.CommandID == "navigation.open" || e.Result.CommandID == "message.open" || e.Result.CommandID == "commands.library.open" || e.Result.CommandID == "commands.definition.new" || e.Result.CommandID == "commands.definition.edit"
+	closeCommands := e.Result.CommandID == "navigation.open" || e.Result.CommandID == "commands.library.open" || e.Result.CommandID == "commands.definition.new" || e.Result.CommandID == "commands.definition.edit"
 	if closeCommands {
 		if err := a.coordinatePanelClose(e, "commands"); err != nil {
 			return err
 		}
 	}
-	if e.Result.CommandID == "navigation.open" || e.Result.CommandID == "message.open" {
+	if e.Result.CommandID == "navigation.open" {
 		if err := a.coordinatePanelClose(e, "command-library"); err != nil {
 			return err
 		}

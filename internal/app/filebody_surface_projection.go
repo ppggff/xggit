@@ -149,18 +149,18 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 	if p.fileJob.Err != "" {
 		v.Error, v.ErrorTip = jobErrorFor(c, &p.fileJob), p.fileJob.Err
 	}
-	if p.message != "" {
-		v.Message = text(p.message)
-		if modes, ok := strings.CutPrefix(p.message, "文件模式 · "); ok {
+	if p.info.Notice() != "" {
+		v.Message = text(p.info.Notice())
+		if modes, ok := strings.CutPrefix(p.info.Notice(), "文件模式 · "); ok {
 			v.Message = text("文件模式") + " · " + modes
 		}
-		if p.message == "文件重命名" || p.message == "文件重命名 · 内容未变" {
-			v.Message = p.file.OldPath + " → " + p.file.Path + " · " + text(p.message)
+		if p.info.Notice() == "文件重命名" || p.info.Notice() == "文件重命名 · 内容未变" {
+			v.Message = p.file.OldPath + " → " + p.file.Path + " · " + text(p.info.Notice())
 		}
-		if p.message == "二进制文件 · 无文本差异预览" {
+		if p.info.Notice() == "二进制文件 · 无文本差异预览" {
 			v.FileStats = ""
 		}
-		if p.kind == pagekind.Working && !p.detailJob.Busy && p.detailJob.Err == "" && p.message == "此范围没有文件改动" {
+		if p.kind == pagekind.Working && !p.detailJob.Busy && p.detailJob.Err == "" && p.info.Notice() == "此范围没有文件改动" {
 			v.EmptyTitle = fmt.Sprintf(text("%s范围内没有文件改动"), text(worktreeCommentScopeLabel(p.Scope)))
 			v.Message = ""
 			counts := p.visibleWorkingCounts()
@@ -177,7 +177,7 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 		}
 	}
 	v.HideContent = p.fileJob.Busy && !hasDisplayedFile(p) || p.fileJob.Err != "" && !p.hasDiff() && !p.hasSource() && p.fileBody.Module() == nil && !p.hasImage() || p.files.Len() == 0
-	if p.message == "新增空文件 · 0 字节" || p.message == "删除空文件 · 0 字节" || p.message == "二进制文件 · 无文本差异预览" {
+	if p.info.Notice() == "新增空文件 · 0 字节" || p.info.Notice() == "删除空文件 · 0 字节" || p.info.Notice() == "二进制文件 · 无文本差异预览" {
 		v.HideContent = true
 		v.Views = nil
 		v.Markdown = false
@@ -290,8 +290,8 @@ func (a *App) projectArtifactSurface(c *ui.Context, f fileBodyFrame) fileBodyFra
 	if p.fileJob.Err != "" {
 		v.Error, v.ErrorTip = jobErrorFor(c, &p.fileJob), p.fileJob.Err
 	}
-	if p.message != "" {
-		v.Message = tr(c, p.message)
+	if p.info.Notice() != "" {
+		v.Message = tr(c, p.info.Notice())
 	}
 	paint := a.paint(c)
 	for name, image := range appIcons {

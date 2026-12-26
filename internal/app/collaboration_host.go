@@ -121,7 +121,7 @@ func (a *App) collaborationModel(s *session, p *page, compact bool, override *co
 	t := localeText(locales)
 	todo := p.todoListValue()
 	m := collaborationui.Model{NoRowHover: a.prefs.NoListHover("todo"), Scroll: todo.Scroll, ListScroll: todo.ListScroll, Scene: p.id + "/collaboration", Repository: a.repositoryCommandKey(s), Page: p.id, Compact: compact, Collapsed: cloneFlags(p.collaboration.Collapsed), Selected: todo.Selected, Thread: p.collaboration.Thread, Query: todo.Query, Filter: todo.Filter, Editing: commentEditorTarget(p.collaboration.Editing), Error: t(a.collaboration.err)}
-	m.DetailsHidden = !compact && p.kind == pagekind.Todo && p.detailsHidden
+	m.DetailsHidden = !compact && p.kind == pagekind.Todo && p.info.Hidden()
 	if len(locales) > 0 && preferences.Language(locales[0]) == "en" {
 		m.Labels = englishCollaborationLabels
 	}
