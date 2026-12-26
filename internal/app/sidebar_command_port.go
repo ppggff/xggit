@@ -138,11 +138,11 @@ func (a *App) sidebarQuickActions(s *session, row sideRow) []sidebarQuickAction 
 	}
 	if s.current().dynamicReferences() && refname.IsReference(row.Kind) && refname.HasHistory(s.refs, row.Target) {
 		mark := "＋"
-		if s.current().included[row.Target] {
+		if s.current().timeline.Includes(row.Target) {
 			mark = "✓"
 		}
-		add(navigationview.SidebarSelection, mark, "加入/移出历史范围", "history.scope", cmdexec.Args{Repository: owner, Mode: "include", Target: row.Target, Enabled: cmdexec.Bool(!s.current().included[row.Target])})
-		hidden := s.current().hidden[row.Target]
+		add(navigationview.SidebarSelection, mark, "加入/移出历史范围", "history.scope", cmdexec.Args{Repository: owner, Mode: "include", Target: row.Target, Enabled: cmdexec.Bool(!s.current().timeline.Includes(row.Target))})
+		hidden := s.current().timeline.Excludes(row.Target)
 		mark, label := "eye", "隐藏此引用"
 		if hidden {
 			mark, label = "eye-off", "恢复此引用"

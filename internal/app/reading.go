@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"sort"
 	"strings"
+
 	"xggit/internal/diagnostic"
+	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 	"xggit/internal/refname"
@@ -52,7 +54,7 @@ func historyConditions(s *session, p *page, locale ...string) []historyCondition
 	var out []historyCondition
 	if p.dynamicReferences() {
 		var refs []string
-		for name := range p.included {
+		for name := range p.timeline.Included() {
 			refs = append(refs, name)
 		}
 		sort.Strings(refs)
@@ -60,7 +62,7 @@ func historyConditions(s *session, p *page, locale ...string) []historyCondition
 			out = append(out, historyCondition{"include:" + name, t("显示：") + refname.Label(name)})
 		}
 		refs = nil
-		for name := range p.hidden {
+		for name := range p.timeline.Hidden() {
 			refs = append(refs, name)
 		}
 		sort.Strings(refs)
@@ -68,23 +70,23 @@ func historyConditions(s *session, p *page, locale ...string) []historyCondition
 			out = append(out, historyCondition{"hide:" + name, t("隐藏：") + refname.Label(name)})
 		}
 	}
-	if p.query.Text != "" {
-		label := t(gitread.SearchKindLabel(p.query.Kind)) + t("：") + p.query.SearchLabel()
-		if p.query.Regexp {
+	if p.timeline.Criteria().Text != "" {
+		label := t(gitread.SearchKindLabel(p.timeline.Criteria().Kind)) + t("：") + p.timeline.SearchLabel()
+		if p.timeline.Criteria().Regexp {
 			label = t("正则 · ") + label
 		}
 		out = append(out, historyCondition{"text", label})
 	}
-	if p.query.Path != "" && p.kind != pagekind.File {
-		out = append(out, historyCondition{"path", t("路径：") + p.query.Path})
+	if p.timeline.Criteria().Path != "" && p.kind != pagekind.File {
+		out = append(out, historyCondition{"path", t("路径：") + p.timeline.Criteria().Path})
 	}
-	if p.query.Since != "" {
-		out = append(out, historyCondition{"since", t("起始：") + p.query.Since})
+	if p.timeline.Criteria().Since != "" {
+		out = append(out, historyCondition{"since", t("起始：") + p.timeline.Criteria().Since})
 	}
-	if p.query.Until != "" {
-		out = append(out, historyCondition{"until", t("结束：") + p.query.Until})
+	if p.timeline.Criteria().Until != "" {
+		out = append(out, historyCondition{"until", t("结束：") + p.timeline.Criteria().Until})
 	}
-	for _, filter := range p.query.Filters {
+	for _, filter := range p.timeline.Filters() {
 		data, _ := json.Marshal(filter)
 		out = append(out, historyCondition{"filter:" + string(data), filter.Label(t)})
 	}
@@ -113,7 +115,7 @@ func withoutHistoryConditions(p *page, q gitread.Query, keys ...string) gitread.
 		default:
 			var f gitread.HistoryFilter
 			if value, ok := strings.CutPrefix(key, "filter:"); ok && json.Unmarshal([]byte(value), &f) == nil {
-				q.Filters = withoutHistoryFilter(q.Filters, f)
+				q.Filters = history.WithoutFilter(q.Filters, f)
 			}
 		}
 	}

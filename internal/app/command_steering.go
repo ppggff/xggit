@@ -94,7 +94,10 @@ func staysInRepository(e *cmdexec.Execution) bool {
 // opens no other one.
 func staysOnPage(e *cmdexec.Execution) bool {
 	d, ok := findCommand(e.Result.CommandID)
-	return ok && (d.contract.state == stateHistory || d.contract.state == stateTabLayout) && (featureOwned(d.ID) || selectsMatches(e)) && locateOf(e) == nil
+	// A selection may lead to a new comparison. A page read coordinates
+	// its own activation and undo scope, even for a feature-owned command.
+	return ok && d.page && d.admission != feature.AdmitForeground && (d.contract.state == stateHistory || d.contract.state == stateTabLayout) &&
+		(featureOwned(d.ID) || selectsMatches(e)) && locateOf(e) == nil && selectionOf(e) == nil && lifecycleOf(e) == nil
 }
 
 func (a *App) inFront(s *session, page string) bool {

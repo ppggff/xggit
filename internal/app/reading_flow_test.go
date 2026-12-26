@@ -127,7 +127,7 @@ func TestNonCommitTagCannotBecomeHistoryRoot(t *testing.T) {
 	if s.current() == nil {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
 	}
-	s.current().included = map[string]bool{}
+	s.current().timeline = s.current().timeline.WithIncluded(map[string]bool{})
 	if strings.Contains(strings.Join(s.tips(s.current()), ","), "blob") || refname.HasHistory(s.refs, "refs/tags/blob") {
 		t.Fatal("blob became history tip")
 	}
@@ -137,7 +137,7 @@ func TestNonCommitTagCannotBecomeHistoryRoot(t *testing.T) {
 	saved := pageSnapshot(p)
 	q := newPage(s.repo, saved.Title, saved.Kind)
 	applyPageInputs(q, saved)
-	if q.sourceRev != "object" || q.tag.Name() != "refs/tags/blob" || q.draft.Text() != q.tag.Name() {
+	if q.sourceRev != "object" || q.tag.Name() != "refs/tags/blob" || q.timeline.Draft().Text() != q.tag.Name() {
 		t.Fatal("tag object identity lost")
 	}
 }

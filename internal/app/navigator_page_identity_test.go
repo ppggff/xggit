@@ -22,7 +22,7 @@ func TestPageTargetsUseSemanticFields(t *testing.T) {
 	p.sourceRev = oid
 	first := navPageLocator(p)
 	p.title = "renamed label"
-	p.row = 99
+	p.timeline = p.timeline.WithRow(99)
 	p.preview = 2
 	if navPageLocator(p) != first {
 		t.Fatal("reading changed tag")
@@ -84,26 +84,58 @@ func TestPageTargetsUseSemanticFields(t *testing.T) {
 		t.Fatal("single file targets collided")
 	}
 	p = newPage(r, "revision", "revision")
-	p.query = gitread.Query{Tips: []string{other, oid}, Exact: []string{oid}, Kind: "作者", Text: "Alice", Filters: []gitread.HistoryFilter{{Path: "a"}, {Path: "b"}}}
+	p.timeline = p.timeline.WithQuery(gitread.Query{Tips: []string{other, oid}, Exact: []string{oid}, Kind: "作者", Text: "Alice", Filters: []gitread.HistoryFilter{{Path: "a"}, {Path: "b"}}})
 	first = navPageLocator(p)
-	p.query.Skip = 100
-	p.query.Limit = 2000
-	p.draft = p.draft.WithText("unsubmitted").WithFilter(gitread.HistoryFilter{Since: "draft"})
-	p.query.Tips = []string{oid, other}
-	p.query.Filters = []gitread.HistoryFilter{{Path: "b"}, {Path: "a"}, {Path: "a"}}
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Skip = 100
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Limit = 2000
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted").WithFilter(gitread.HistoryFilter{Since: "draft"}))
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Tips = []string{oid, other}
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Filters = []gitread.HistoryFilter{{Path: "b"}, {Path: "a"}, {Path: "a"}}
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	if navPageLocator(p) != first {
 		t.Fatal("pagination/draft/set order became identity")
 	}
-	p.query.Regexp = true
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Regexp = true
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	if navPageLocator(p) == first {
 		t.Fatal("applied regexp not included")
 	}
-	p.query.Regexp = false
-	p.query.Order = "date"
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Regexp = false
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Order = "date"
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	if navPageLocator(p) != first {
 		t.Fatal("default date ordering changed identity")
 	}
-	p.query.Order = "topo"
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Order = "topo"
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	if navPageLocator(p) == first {
 		t.Fatal("topology ordering lost")
 	}
@@ -129,14 +161,14 @@ func TestSearchTargetAppliedFailedDraftAndPendingRestore(t *testing.T) {
 	}
 	p.failedQuery = &QueryFailure{Kind: "code", Query: gitread.Query{Text: "[", Regexp: true}, Revision: p.sourceRev, Error: "first failure"}
 	first := navPageLocator(p)
-	p.draft = p.draft.WithText("later draft").WithRegexp(false)
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("later draft").WithRegexp(false))
 	p.failedQuery.Error = "different failure"
 	if first == "" || navPageLocator(p) != first {
 		t.Fatal("first failed request followed draft")
 	}
 	showMatches(p, search.Query{Text: "applied"})
 	first = navPageLocator(p)
-	p.draft = p.draft.WithText("changed draft").WithRegexp(true)
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("changed draft").WithRegexp(true))
 	p.failedQuery.Query.Text = "new failed"
 	if navPageLocator(p) != first {
 		t.Fatal("draft/failure replaced applied target")
@@ -277,9 +309,9 @@ func TestRecentTypedActivationAndStalePageGuardsRealGit(t *testing.T) {
 	p := a.current().current()
 	before := viewerFingerprint(t, p.repo.Path)
 	visit := rememberRecentPage(t, a, p)
-	p.draft = p.draft.WithText("draft C")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("draft C"))
 	result := readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: recentPageID(visit)})
-	if len(result.Tasks) != 0 || a.current().current() != p || p.draft.Text() != "draft C" {
+	if len(result.Tasks) != 0 || a.current().current() != p || p.timeline.Draft().Text() != "draft C" {
 		t.Fatal("reuse rebuilt or submitted draft", result)
 	}
 	var captured navCandidate
@@ -295,7 +327,7 @@ func TestRecentTypedActivationAndStalePageGuardsRealGit(t *testing.T) {
 	visit = rememberRecentPage(t, a, p)
 	closePageForTest(t, a, a.current())
 	readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: recentPageID(visit)})
-	if reopened := a.current().current(); reopened == p || navPageLocator(reopened) != visit.Target || reopened.draft.Text() != "package" {
+	if reopened := a.current().current(); reopened == p || navPageLocator(reopened) != visit.Target || reopened.timeline.Draft().Text() != "package" {
 		t.Fatal("closed search did not rebuild its applied target")
 	}
 	if !reflect.DeepEqual(before, viewerFingerprint(t, p.repo.Path)) {

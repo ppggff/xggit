@@ -17,7 +17,7 @@ import (
 func TestSidebarBulkCollapseIncludesNestedFoldersAndWorksDuringFilter(t *testing.T) {
 	a := sidebarFixture(t)
 	s := a.current()
-	s.current().hidden = map[string]bool{}
+	s.current().timeline = s.current().timeline.WithHidden(map[string]bool{})
 	s.refs = append(s.refs, gitread.Ref{Name: "refs/heads/topic/nested/one", Kind: "branch"})
 	for _, filter := range []string{"", "one"} {
 		s.current().sidebar = s.current().sidebar.WithFilter(filter)

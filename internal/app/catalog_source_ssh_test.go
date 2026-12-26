@@ -34,7 +34,7 @@ func TestCatalogSourceRealSSHInstallFailureRetryAndCancellation(t *testing.T) {
 	}
 	ref, _ := a.catalog.Store().Snapshot().Resolve(remote.repo.Identity())
 	p := remote.current()
-	p.draft = p.draft.WithText("remote source raw input")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("remote source raw input"))
 	f.remote(t, "cp "+owned+"/git "+owned+"/git-next\nchmod 700 "+owned+"/git-next")
 	r = a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", cmdexec.Args{Repository: ref.SourceID, Git: dir + "/git-next"}))
 	validation := receiveProfileCallback(t, q)
@@ -43,7 +43,7 @@ func TestCatalogSourceRealSSHInstallFailureRetryAndCancellation(t *testing.T) {
 	r, _ = a.UICommandResult(r.RequestID)
 	r = waitReadLifecycle(t, a, q, r)
 	data = r.Data.(catalogSourceResult)
-	if r.Status != "failed" || !data.CatalogSaved || !data.Installed || data.ReadingReady || !data.ReusedSession || remote.current() != p || p.draft.Text() != "remote source raw input" || len(presentationFacts(r, "repository.reloaded")) != 1 {
+	if r.Status != "failed" || !data.CatalogSaved || !data.Installed || data.ReadingReady || !data.ReusedSession || remote.current() != p || p.timeline.Draft().Text() != "remote source raw input" || len(presentationFacts(r, "repository.reloaded")) != 1 {
 		t.Fatal("actual SSH body failure lost installed prefix", r.Status, r.Error, data)
 	}
 	f.remote(t, "printf normal > "+owned+"/mode")
@@ -51,7 +51,7 @@ func TestCatalogSourceRealSSHInstallFailureRetryAndCancellation(t *testing.T) {
 	admitted := a.catalog.Slot().Binding.Info()
 	r = waitReadLifecycle(t, a, q, r)
 	data = r.Data.(catalogSourceResult)
-	if r.Status != "completed" || data.CatalogSaved || !data.ReadingReady || remote.current() != p || p.draft.Text() != "remote source raw input" {
+	if r.Status != "completed" || data.CatalogSaved || !data.ReadingReady || remote.current() != p || p.timeline.Draft().Text() != "remote source raw input" {
 		t.Fatal("actual SSH explicit source retry incomplete", r.Status, r.Error, data)
 	}
 	for _, task := range r.Tasks {
@@ -79,7 +79,7 @@ func TestCatalogSourceRealSSHInstallFailureRetryAndCancellation(t *testing.T) {
 	}
 	receiveProfileCallback(t, q)()
 	r, _ = a.UICommandResult(r.RequestID)
-	if r.Status != "canceled" || len(r.Receipts) != 0 || remote.current() != p || p.draft.Text() != "remote source raw input" {
+	if r.Status != "canceled" || len(r.Receipts) != 0 || remote.current() != p || p.timeline.Draft().Text() != "remote source raw input" {
 		t.Fatal("canceled SSH validation published late", r.Status, r.Error)
 	}
 	for _, pid := range pids {

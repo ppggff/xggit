@@ -132,7 +132,7 @@ func TestReadingTransitionCancellationStaleAndBackground(t *testing.T) {
 				case "context":
 					p.fileBody = p.fileBody.WithFull(!p.fileBody.Full())
 				case "selection":
-					p.selected.Clear()
+					p.timeline = p.timeline.Clearing()
 				case "closed":
 					a.current().pages = workspacenav.Tabs[*page]{}
 				case "background":
@@ -162,7 +162,7 @@ func TestReadingTransitionRestoreAppliedAndPendingWithoutReplay(t *testing.T) {
 			readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
 			readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
 			readRun(t, a, wait, "file.side", cmdexec.Args{Side: "old"})
-			p.draft = p.draft.WithText("unsubmitted detail draft")
+			p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted detail draft"))
 			q := fileSelectionQueue(a)
 			if pending {
 				a.ExecuteUICommand(a.pageCommandRequest("file.side", `{"side":"new"}`))
@@ -187,7 +187,7 @@ func TestReadingTransitionRestoreAppliedAndPendingWithoutReplay(t *testing.T) {
 			for dest.primaryJob.Busy || dest.detailJob.Busy || dest.fileJob.Busy {
 				fileSelectionApply(t, rq)
 			}
-			if dest.mode != 1 || dest.Side != 1 || dest.currentPath != "other.txt" || string(dest.fileBody.Raw()) != "old\n" || dest.draft.Text() != p.draft.Text() || len(b.commands.executions) != 0 || dest.detail.next.side != nil || dest.detail.next.mode != nil {
+			if dest.mode != 1 || dest.Side != 1 || dest.currentPath != "other.txt" || string(dest.fileBody.Raw()) != "old\n" || dest.timeline.Draft().Text() != p.timeline.Draft().Text() || len(b.commands.executions) != 0 || dest.detail.next.side != nil || dest.detail.next.mode != nil {
 				t.Fatal("restore lost reading/replayed request", readingValue(dest))
 			}
 			owner.stop()

@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Combine the selected rows with the active detail
+// and navigation state.
+
 import "xggit/internal/gitread"
 
 type UIHistorySelectionState struct {
@@ -17,8 +20,8 @@ type UIReadingTarget struct {
 }
 
 func populateHistoryReadingState(state *UIPageState, p *page) {
-	s := &UIHistorySelectionState{ProjectionToken: historyProjectionToken(p), SelectionToken: historySelectionToken(p), Count: p.selected.Len()}
-	s.Cursor, s.CursorVisible = historyGraphCursor(p), p.row >= 0 && p.row < len(p.graph.Rows)
+	s := &UIHistorySelectionState{ProjectionToken: historyProjectionToken(p), SelectionToken: historySelectionToken(p), Count: p.timeline.Selected().Len()}
+	s.Cursor, s.CursorVisible = historyGraphCursor(p), p.timeline.Row() >= 0 && p.timeline.Row() < p.timeline.Visible()
 	state.SelectionState = s
 	state.ReadingPending = p.detail.next.selected || p.detailJob.Busy || p.fileJob.Busy
 	if p.commit.OID != "" {

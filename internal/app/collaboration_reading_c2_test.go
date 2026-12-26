@@ -20,7 +20,7 @@ func TestCollaborationWindowedComparisonAndWorkingSnapshot(t *testing.T) {
 			p := history
 			if kind == "comparison" {
 				readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text(""), Kind: "message"})
-				old, next := p.commits[1].OID, p.commits[0].OID
+				old, next := p.timeline.ID(1), p.timeline.ID(0)
 				readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{old, next}})
 			} else {
 				if err := os.WriteFile(filepath.Join(history.repo.Path, "other.txt"), []byte("working snapshot one\n"), 0600); err != nil {

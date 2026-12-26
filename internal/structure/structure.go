@@ -47,7 +47,7 @@ var owners = strings.Fields(`about activity app avatars blame body browse catalo
 var classes = []string{"state", "content", "derived", "runtime"}
 
 // Shared lists the host structs whose fields several features still use.
-var shared = []string{"App", "session", "page", "pageState", "pageQueryState", "historyPageState", "pageCollaborationState", "detailSlot"}
+var shared = []string{"App", "session", "page", "pageState", "historyPageState", "pageCollaborationState", "detailSlot"}
 
 // Values are the shared structs that change only by being replaced. Their
 // fields are written by their own methods, which work on a copy.

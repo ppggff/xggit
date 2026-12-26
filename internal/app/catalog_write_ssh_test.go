@@ -41,12 +41,12 @@ func TestCatalogWriteRealSSHSaveReloadFailureRetryAndCancellation(t *testing.T) 
 		t.Fatal("actual remote identity missing")
 	}
 	p := remote.current()
-	p.draft = p.draft.WithText("raw remote input must survive reload")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("raw remote input must survive reload"))
 	openCatalogWindow(t, a)
 	f.remote(t, "printf refs-fail > "+owned+"/mode")
 	r = waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("catalog.edit", cmdexec.Args{Repository: ref.SourceID, Git: dir + "/git-next"})))
 	data = r.Data.(catalogWriteResult)
-	if r.Status != "failed" || !data.Validated || !data.CatalogChanged || data.Reloaded != 0 || len(presentationFacts(r, "catalog.entry.configured")) != 1 || len(presentationFacts(r, "repository.reloaded")) != 0 || remote.current() != p || !shownCatalog(a).Open || p.draft.Text() != "raw remote input must survive reload" {
+	if r.Status != "failed" || !data.Validated || !data.CatalogChanged || data.Reloaded != 0 || len(presentationFacts(r, "catalog.entry.configured")) != 1 || len(presentationFacts(r, "repository.reloaded")) != 0 || remote.current() != p || !shownCatalog(a).Open || p.timeline.Draft().Text() != "raw remote input must survive reload" {
 		t.Fatal("actual SSH post-save failure lost truthful prefix/reading", r.Status, r.Error, data)
 	}
 	f.remote(t, "printf normal > "+owned+"/mode")
@@ -54,7 +54,7 @@ func TestCatalogWriteRealSSHSaveReloadFailureRetryAndCancellation(t *testing.T) 
 	admitted := a.catalog.Slot().Binding.Info()
 	r = waitReadLifecycle(t, a, q, r)
 	data = r.Data.(catalogWriteResult)
-	if r.Status != "completed" || !data.Validated || data.CatalogChanged || data.Reloaded != 1 || remote.current() != p || p.draft.Text() != "raw remote input must survive reload" || !shownCatalog(a).Open || len(presentationFacts(r, "catalog.entry.configured")) != 0 || len(presentationFacts(r, "repository.reloaded")) != 1 {
+	if r.Status != "completed" || !data.Validated || data.CatalogChanged || data.Reloaded != 1 || remote.current() != p || p.timeline.Draft().Text() != "raw remote input must survive reload" || !shownCatalog(a).Open || len(presentationFacts(r, "catalog.entry.configured")) != 0 || len(presentationFacts(r, "repository.reloaded")) != 1 {
 		t.Fatal("actual SSH retry failed or invented a second save", r.Status, r.Error, data)
 	}
 	for _, task := range r.Tasks {
@@ -88,7 +88,7 @@ func TestCatalogWriteRealSSHSaveReloadFailureRetryAndCancellation(t *testing.T) 
 	receiveProfileCallback(t, q)()
 	r, _ = a.UICommandResult(r.RequestID)
 	data = r.Data.(catalogWriteResult)
-	if r.Status != "canceled" || !data.CatalogChanged || data.Reloaded != 0 || remote.current() != p || len(presentationFacts(r, "repository.reloaded")) != 0 || p.draft.Text() != "raw remote input must survive reload" {
+	if r.Status != "canceled" || !data.CatalogChanged || data.Reloaded != 0 || remote.current() != p || len(presentationFacts(r, "repository.reloaded")) != 0 || p.timeline.Draft().Text() != "raw remote input must survive reload" {
 		t.Fatal("canceled SSH reload changed reading/lost durable prefix", r.Status, r.Error, data)
 	}
 	for _, pid := range pids {

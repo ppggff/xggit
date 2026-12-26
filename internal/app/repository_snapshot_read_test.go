@@ -54,7 +54,7 @@ func TestRepositorySnapshotReadDoesNotBorrowCommandAndDetachesSavedState(t *test
 	for a.openJob.Busy || a.current() != nil && a.current().moduleJob.Busy {
 		fileSelectionApply(t, queue)
 	}
-	if a.current() == nil || a.current().current().id != p.id || a.current().current().draft.Text() != want || len(a.commands.order) != count || a.commands.active != e || a.taskBinding != foreign || len(executionResult(e).Tasks) != 1 {
+	if a.current() == nil || a.current().current().id != p.id || a.current().current().timeline.Draft().Text() != want || len(a.commands.order) != count || a.commands.active != e || a.taskBinding != foreign || len(executionResult(e).Tasks) != 1 {
 		t.Fatal("snapshot read lost saved values or borrowed root")
 	}
 	a.current().stop()
@@ -117,25 +117,25 @@ func TestRepositorySnapshotReadRejectsForeignPayloadAndReusesLiveReading(t *test
 		}
 	}
 	queue := fileSelectionQueue(a)
-	p.draft = p.draft.WithText("live unsubmitted input")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("live unsubmitted input"))
 	a.readRepositorySnapshot(p.repo.Location())
 	for a.openJob.Busy || s.moduleJob.Busy {
 		fileSelectionApply(t, queue)
 	}
-	if a.current() != s || a.sessions.Len() != 1 || s.current() != p || p.draft.Text() != "live unsubmitted input" {
+	if a.current() != s || a.sessions.Len() != 1 || s.current() != p || p.timeline.Draft().Text() != "live unsubmitted input" {
 		t.Fatal("initial-path alias replaced existing live reading")
 	}
 }
 
 func TestReadPublicationAndRepositoryOpenRequireOriginalContract(t *testing.T) {
 	a, p, _ := readingFixture(t)
-	before := p.draft.Text()
+	before := p.timeline.Draft().Text()
 	count := len(a.commands.order)
 	e := testUICommandExecution(t, "wrong-family")
 	for _, original := range []*cmdexec.Execution{nil, e} {
 		a.commands.active = original
 		applied := false
-		if a.publishReadModel(original, "history.inputs.applied", cmdkernel.Target{}, cmdkernel.Target{}, func() { applied = true; p.draft = p.draft.WithText("bad") }) || applied || p.draft.Text() != before {
+		if a.publishReadModel(original, "history.inputs.applied", cmdkernel.Target{}, cmdkernel.Target{}, func() { applied = true; p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("bad")) }) || applied || p.timeline.Draft().Text() != before {
 			t.Fatal("missing read contract applied business state")
 		}
 		a.openConfigured(original, p.repo.Location(), nil)
@@ -144,7 +144,7 @@ func TestReadPublicationAndRepositoryOpenRequireOriginalContract(t *testing.T) {
 		}
 	}
 	a.commands.active = nil
-	if before != p.draft.Text() {
+	if before != p.timeline.Draft().Text() {
 		t.Fatal("state changed")
 	}
 }
@@ -152,7 +152,7 @@ func TestReadPublicationAndRepositoryOpenRequireOriginalContract(t *testing.T) {
 func TestRepositorySnapshotReadInitialPathRestoresClosedCatalogReading(t *testing.T) {
 	a, p, ref, _ := catalogActivationFixture(t)
 	s := a.current()
-	p.draft = p.draft.WithText("unsubmitted initial-path input")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted initial-path input"))
 	other := newPage(p.repo, "Blame", "blame")
 	other.currentPath, other.sourceRev = p.currentPath, p.commit.OID
 	other.blame = other.blame.WithRow(19)
@@ -187,7 +187,7 @@ func TestRepositorySnapshotReadSamePathDoesNotTurnCurrentSpecialPageIntoHistory(
 			a, p, _ := readingFixture(t)
 			s := a.current()
 			q := newPage(p.repo, kind, pagekind.Kind(kind))
-			q.draft = q.draft.WithText("special page raw input")
+			q.timeline = q.timeline.WithDraft(q.timeline.Draft().WithText("special page raw input"))
 			q.currentPath, q.sourceRev = p.currentPath, p.commit.OID
 			s.pages.Append(q)
 			s.pages.SelectAt(1)
@@ -196,7 +196,7 @@ func TestRepositorySnapshotReadSamePathDoesNotTurnCurrentSpecialPageIntoHistory(
 			for a.openJob.Busy || s.moduleJob.Busy {
 				fileSelectionApply(t, queue)
 			}
-			if s.current() != q || string(q.kind) != kind || q.draft.Text() != "special page raw input" || q.commits != nil || q.primaryJob.Seq != 0 || q.primaryJob.Busy {
+			if s.current() != q || string(q.kind) != kind || q.timeline.Draft().Text() != "special page raw input" || q.timeline.Loaded() || q.primaryJob.Seq != 0 || q.primaryJob.Busy {
 				t.Fatal("startup duplicate started history in special page")
 			}
 		})

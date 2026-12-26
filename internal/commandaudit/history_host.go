@@ -51,7 +51,7 @@ func historyHostSource(r *Report, rel string, file *ast.File) {
 			"selectionAcknowledged":          {"result.Sequence != intent.Sequence", "result.Proposal != cmdkernel.Key(intent)", "hmac.Equal"},
 		}
 		if rel == "internal/app/history_reading.go" && fn.Name.Name == "historyComponentPose" {
-			for _, guard := range []string{"p.historySource.owner != p", "p.historySource.native.Read()", "report.Scene != p.historySource.scene", "report.Rows != historyReadingRowsToken(p)", "len(p.graph.Rows) == 0", "viewstate.ValidCoordinate"} {
+			for _, guard := range []string{"p.historySource.owner != p", "p.historySource.native.Read()", "report.Scene != p.historySource.scene", "report.Rows != historyReadingRowsToken(p)", "p.timeline.Visible() == 0", "viewstate.ValidCoordinate"} {
 				if !strings.Contains(body, guard) {
 					issue("snapshot primitive source guard missing")
 				}
@@ -85,12 +85,16 @@ func historyHostSource(r *Report, rel string, file *ast.File) {
 				case *ast.AssignStmt:
 					for _, lhs := range x.Lhs {
 						text := nodePublicationText(lhs)
-						if strings.HasPrefix(text, "p.") && !slices.Contains([]string{"p.historyPosition", "p.graphX", "p.historyConditionX", "p.historyConditionY"}, text) {
+						if strings.HasPrefix(text, "p.") && !slices.Contains([]string{
+							"p.timeline = p.timeline.WithPosition(native.Reading.Position)",
+							"p.timeline = p.timeline.WithGraphX(native.Reading.GraphX)",
+							"p.timeline = p.timeline.WithConditionX(native.Reading.ConditionX).WithConditionY(native.Reading.ConditionY)",
+						}, nodePublicationText(x)) {
 							issue("release primitive writes business state")
 						}
 					}
 				case *ast.CallExpr:
-					if callName(x.Fun) != "p.historyComponentPose" {
+					if !slices.Contains([]string{"p.historyComponentPose()", "p.timeline.WithPosition(native.Reading.Position)", "p.timeline.WithGraphX(native.Reading.GraphX)", "p.timeline.WithConditionX(native.Reading.ConditionX)", "p.timeline.WithConditionX(native.Reading.ConditionX).WithConditionY(native.Reading.ConditionY)"}, nodePublicationText(x)) {
 						issue("release primitive calls unbounded helper")
 					}
 				case *ast.FuncLit, *ast.GoStmt:

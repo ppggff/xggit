@@ -42,7 +42,7 @@ func collabRun(t *testing.T, a *App, p *page, cmd string, r collaboration.Reques
 }
 func TestCollaborationCommandsDraftsAndIsolation(t *testing.T) {
 	a, p, wait := collaborationFixture(t)
-	p.draft = p.draft.WithText("original search draft")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("original search draft"))
 	before := viewerFingerprint(t, p.repo.Path)
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "thread:commit:" + p.commit.OID})
 	space := a.collaborationSpace(a.current())
@@ -60,7 +60,7 @@ func TestCollaborationCommandsDraftsAndIsolation(t *testing.T) {
 	}
 	readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	todoPage := a.current().current()
-	if todoPage.kind != "todo" || p.draft.Text() != "original search draft" {
+	if todoPage.kind != "todo" || p.timeline.Draft().Text() != "original search draft" {
 		t.Fatal("page creation altered original")
 	}
 	v := collabRun(t, a, p, cmd, r)

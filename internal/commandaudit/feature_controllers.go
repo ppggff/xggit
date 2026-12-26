@@ -246,7 +246,7 @@ var controllerRules = map[string]controllerRule{
 			"Filled":     {"app/panel_open_commands.go:*App.applyPanelOpen", "app/panel_open_commands.go:*App.resolvePanelOpen"},
 			"WithWindow": {"app/panel_open_commands.go:*App.applyPanelOpen", "app/auxiliary_commands.go:*App.resolveAuxiliary", "app/settings_apply.go:*App.resolveSettingsApply", "app/theme_pages.go:themeSettings.Show"},
 			"WithTheme":  {"app/theme_pages.go:themeSettings.Show", "app/theme_pages.go:themeSettings.FormKey"},
-			"Rebased":    {"app/graph_spacing_commands.go:*App.resolveGraphSpacing"},
+			"Rebased":    {"app/graph_spacing_commands.go:*historyHost.SetSpacing"},
 		},
 		host: true,
 	},
@@ -330,10 +330,91 @@ var controllerRules = map[string]controllerRule{
 	},
 	// A file list is installed only by the feature command, a guarded
 	// page read, a change of comparison, or restoration of the reading pose.
+	"xggit/internal/feature/history.Enrichment": {
+		free: []string{"Current", "Blocks", "Full", "Generation", "Hidden", "Progress", "Snapshot"},
+		steps: map[string][]string{
+			"Advance":     {"app/history_background.go:*App.advanceHistoryWorkers"},
+			"Starting":    {"app/history_background.go:*App.advanceHistoryWorkers"},
+			"Batch":       {"app/history_background.go:*App.advanceHistoryWorkers"},
+			"Extended":    {"app/history_background.go:*App.advanceHistoryWorkers"},
+			"Failed":      {"app/history_background.go:*historyEnrichment.failed"},
+			"Control":     {"app/history_background.go:*page.backgroundPlan"},
+			"Interrupted": {"app/history_background.go:*page.backgroundPlan"},
+		},
+	},
+	"xggit/internal/feature/history.Tracker": {
+		free: []string{"CanceledFor", "Matches", "Complete", "Key", "Stopped", "Pending", "Progress", "Result", "Step", "Problem", "CanPreview", "Candidates", "NeedsPreview", "Owns", "KeepCancellation"},
+		steps: map[string][]string{
+			"Advance":        {"app/history_scan.go:*App.advanceHistoryScan"},
+			"Reconcile":      {"app/history_scan.go:*App.advanceHistoryScan"},
+			"Delivered":      {"app/history_scan.go:*App.advanceHistoryScan"},
+			"CheckCurrent":   {"app/history_scan.go:*App.advanceHistoryScan"},
+			"PreviewCurrent": {"app/history_scan.go:*App.advanceHistoryScan"},
+			"WithProgress":   {"app/history_scan.go:*App.advanceHistoryScan"},
+			"WithPreview":    {"app/history_scan.go:*App.readFindPreview"},
+			"WithIndex":      {"app/history_scan.go:*App.readFindTarget"},
+			"WithStep":       {"app/history_locate.go:*page.applyLocateMove"},
+			"WithTarget":     {"app/history_locate.go:*page.applyLocateMove", "app/history_scan.go:*App.readFindPreview", "app/history_scan.go:*App.readFindTarget"},
+			"WithoutMove":    {"app/history_scan.go:*page.dropLocateMove"},
+			"Failed":         {"app/history_scan.go:*App.advanceHistoryScan", "app/history_scan.go:*App.readFindPreview", "app/history_scan.go:*App.readFindTarget"},
+		},
+	},
+	"xggit/internal/feature/history.State": {
+		free: []string{"All", "AppliedFilter", "AppliedRange", "AppliedScope", "CanFold", "CheckSearch", "Checkpoint", "Commit", "CommitKey", "Commits", "CompleteMessages", "ConditionFocus", "ConditionX", "ConditionY", "ConditionsHidden", "Criteria", "Cursor", "Document", "Draft", "DraftIsExpression", "ExactCount", "ExactQuery", "Excludes", "Filters", "FiltersOpen", "Find", "FoldIndex", "FoldTargets", "Foldable", "FoldableCount", "Folded", "Folds", "Follow", "GraphSummary", "GraphX", "HasAppliedFilter", "HasSelection", "Hidden", "HiddenCount", "HiddenCountRefs", "Highlights", "ID", "Included", "IncludedCount", "Includes", "Indexed", "InputSnapshot", "Inputs", "IsMerge", "Jump", "Lane", "Lanes", "LegacyFilter", "Len", "Lineage", "Loaded", "Lookup", "More", "Position", "Preferred", "Previous", "Query", "QueryMatches", "RangeFor", "Reading", "ReferenceMode", "ReferenceTips", "Row", "RowIndex", "RowsKey", "Scan", "Scope", "SearchLabel", "SelectTerms", "Selected", "SelectionForTerms", "SelectionToken", "Series", "ShownSearch", "Start", "Step", "SuggestFolds", "Table", "TermSelection", "Terms", "Tip", "TipCount", "Tips", "Visible", "VisibleCommit", "VisibleID", "VisibleIDs", "VisibleSummary", "Window"},
+		steps: map[string][]string{
+			"ForIdentity":          {"app/identity_search.go:prepareIdentitySearch"},
+			"Accept":               {"app/fixed_file_commands.go:*App.applyFixedFileNavigation", "app/history_location_execution.go:*App.publishHistoryLocation", "app/navigator_recent_history.go:readRecentHistoryPage"},
+			"Adding":               {"app/detail_requests.go:rememberDetail", "app/fixed_file_commands.go:*App.applyFixedFileNavigation", "app/history_read_result.go:*App.installHistoryResult", "app/navigator_recent_typed.go:*App.rebuildRecentTypedPage", "app/page_visits.go:*App.applyVisit"},
+			"ApplyFold":            {"app/history_graph_commands.go:*App.applyHistoryFold"},
+			"Clearing":             {"app/history_read_result.go:*App.installHistoryResult", "app/page_visits.go:*App.applyVisit", "app/task_cancel_commands.go:cancelPageRead"},
+			"EditedInputs":         {"app/history_requests.go:*App.applyHistoryInputs"},
+			"Installed":            {"app/history_read_result.go:*page.installHistoryRange"},
+			"Positioned":           {"app/workspace_state.go:restorePageReading"},
+			"PrepareFold":          {"app/history_graph_commands.go:prepareHistoryFold"},
+			"PrepareInputs":        {"app/history_input_commands.go:prepareHistoryInputs"},
+			"PrepareLoad":          {"app/history_load_commands.go:prepareHistoryLoad"},
+			"PrepareRead":          {"app/history_read_result.go:*App.beginHistoryRead"},
+			"PrepareScope":         {"app/reference_scope_commands.go:prepareReferenceScope"},
+			"Published":            {"app/history_read_result.go:*App.installHistoryResult"},
+			"Rebuilt":              {"app/page_visits.go:restoreHistoryWindow"},
+			"Remapped":             {"app/history_graph_commands.go:remapHistoryGraphCursor"},
+			"Restored":             {"app/restore.go:applyPageInputs"},
+			"Revealed":             {"app/locate.go:revealCommit"},
+			"Selecting":            {"app/comparison_pages.go:comparisonHost.ShowCommit", "app/comparison_pages.go:comparisonHost.ShowCompared", "app/history_read_result.go:*App.installHistoryReading", "app/history_read_result.go:*App.installHistoryResult"},
+			"WithAppliedFilter":    {"app/navigator_recent_typed.go:*App.rebuildRecentTypedPage"},
+			"WithCanFold":          {"app/app.go:newPage", "app/fixed_file_commands.go:*App.applyFixedFileNavigation", "app/history_location_execution.go:*App.publishHistoryLocation", "app/navigator_recent_history.go:readRecentHistoryPage", "app/page_visits.go:*App.applyVisit", "app/page_visits.go:restoreHistoryWindow"},
+			"WithChoice":           {"app/history_selection_execution.go:*App.applyHistorySelection"},
+			"WithConditionFocus":   {"app/history_host.go:*App.consumeHistoryReport", "app/list_find.go:*page.historyFindPlan", "app/reading_presentation.go:*App.readingPresentationPlan", "app/reading_presentation.go:*App.searchInputPlan"},
+			"WithConditionX":       {"app/history_host.go:*App.installHistoryComponentReading", "app/history_reading.go:*page.captureHistoryComponentPose"},
+			"WithConditionY":       {"app/history_host.go:*App.installHistoryComponentReading", "app/history_reading.go:*page.captureHistoryComponentPose"},
+			"WithConditionsHidden": {"app/reading_presentation.go:*App.readingPresentationPlan"},
+			"WithDraft":            {"app/app.go:newPage", "app/history_location_execution.go:*App.applyHistoryLocation", "app/identity_search.go:showIdentitySearch", "app/navigator_recent_history.go:readRecentHistoryPage", "app/navigator_recent_typed.go:*App.reopenSearch", "app/page_creation_commands.go:*App.applyPageCreation", "app/pages.go:*App.codeSearch", "app/reading_presentation.go:*App.searchInputPlan", "app/restore.go:applyPageInputs", "app/search_pages.go:*App.selectedSearchTab", "app/search_records.go:prepareRecordedSearch", "app/session.go:*App.restoreSession", "app/tag_pages.go:*page.showTag", "app/undo.go:installFilter"},
+			"WithFiltersOpen":      {"app/reading_presentation.go:*App.readingPresentationPlan", "app/reading_presentation.go:*App.searchInputPlan"},
+			"WithFind":             {"app/history_scan.go:*page.revealFindHit", "app/list_find.go:*page.historyFindPlan"},
+			"WithFolds":            {"app/app.go:newPage", "app/history_location_execution.go:*App.publishHistoryLocation", "app/page_visits.go:*App.applyVisit", "app/session.go:*App.restoreSession"},
+			"WithFollow":           {"app/detail_requests.go:rememberDetail", "app/file_reading_options.go:*App.applyFileReadingOptions", "app/navigator_recent_history.go:readRecentHistoryPage", "app/search_records.go:prepareRecordedSearch", "app/undo.go:installFilter"},
+			"WithGraphX":           {"app/graph_viewport.go:*App.revealGraphLane", "app/history_host.go:*App.installHistoryComponentReading", "app/history_read_result.go:*App.installHistoryResult", "app/history_reading.go:*page.captureHistoryComponentPose", "app/restore.go:restoreHistoryReading"},
+			"WithHidden":           {"app/app.go:newPage", "app/session.go:*App.restoreSession", "app/undo.go:installFilter", "app/undo_commands.go:*App.resolveUndoReplay", "app/undo_commands.go:installUndoHistoryState"},
+			"WithHiddenCursor":     {"app/history_read_result.go:*App.installHistoryResult", "app/history_scan.go:*App.readFindTarget", "app/page_visits.go:*App.applyVisit"},
+			"WithIncluded":         {"app/app.go:newPage", "app/related_references.go:*App.openRelatedReferences", "app/session.go:*App.restoreSession", "app/undo.go:installFilter", "app/undo_commands.go:*App.resolveUndoReplay", "app/undo_commands.go:installUndoHistoryState"},
+			"WithInputs":           {"app/workspace_state.go:applyInputs"},
+			"WithMore":             {"app/fixed_file_commands.go:*App.applyFixedFileNavigation", "app/history_location_execution.go:*App.publishHistoryLocation", "app/navigator_recent_history.go:readRecentHistoryPage", "app/page_visits.go:*App.applyVisit", "app/page_visits.go:restoreHistoryWindow"},
+			"WithPosition":         {"app/history_host.go:*App.installHistoryComponentReading", "app/history_reading.go:*historyPageState.restoreHistoryPosition", "app/history_reading.go:*page.captureHistoryComponentPose"},
+			"WithQuery":            {"app/detail_requests.go:rememberDetail", "app/fixed_file_commands.go:*App.applyFixedFileNavigation", "app/history_search.go:*App.selectedHistoryTab", "app/navigator_recent_history.go:readRecentHistoryPage", "app/navigator_recent_typed.go:reviveRevision", "app/page_visits.go:*App.applyVisit", "app/page_visits.go:restoreHistoryWindow", "app/pages.go:*App.filePage", "app/search_records.go:prepareRecordedSearch", "app/session.go:*App.restoreSession", "app/undo.go:installFilter"},
+			"WithReferenceMode":    {"app/app.go:newPage", "app/related_references.go:*App.openRelatedReferences", "app/undo.go:installFilter", "app/undo_commands.go:*App.resolveUndoReplay", "app/undo_commands.go:installUndoHistoryState"},
+			"WithRow":              {"app/app.go:newPage", "app/fixed_file_commands.go:*App.applyFixedFileNavigation", "app/history_read_result.go:*App.installHistoryResult", "app/history_scan.go:*App.readFindTarget", "app/navigator_recent_typed.go:*App.rebuildRecentTypedPage", "app/page_visits.go:*App.applyVisit", "app/task_cancel_commands.go:cancelPageRead"},
+			"WithRowsOf":           {"app/history_location_execution.go:*App.publishHistoryLocation", "app/page_visits.go:*App.applyVisit"},
+			"WithScope":            {"app/reference_scope_commands.go:*App.applyReferenceScope"},
+			"WithSeries":           {"app/page_visits.go:restoreHistoryWindow"},
+			"WithStart":            {"app/history_location_execution.go:*App.publishHistoryLocation", "app/history_read_result.go:*App.installHistoryResult", "app/page_visits.go:*App.applyVisit", "app/page_visits.go:restoreHistoryWindow"},
+			"WithTermSelection":    {"app/list_find.go:*page.historyFindPlan", "app/reading_presentation.go:*App.searchInputPlan"},
+			"WithoutSelection":     {"app/history_location_execution.go:*App.publishHistoryLocation"},
+		}, host: true,
+	},
 	"xggit/internal/feature/detail.State": {
 		free: []string{"Parent", "Part", "Parts", "Focused", "Hidden", "Info", "X", "Y", "Notice", "Counts", "Save", "Scroll", "Layout"},
 		steps: map[string][]string{
-			"WithNotice":    {"app/app.go:*page.clearCommitDetailsState", "app/artifact_pages.go:*App.loadArtifact", "app/detail_read_result.go:*App.installDetailResult", "app/file_content.go:*App.installFileContent", "app/history_location_execution.go:*App.newHistoryLocationExecution", "app/navigator_recent_typed.go:*App.reopenComparison", "app/page_display.go:installFileIdentity", "app/task_cancel_commands.go:*App.applyTaskCancel", "app/task_cancel_commands.go:cancelPageRead"},
+			"WithNotice":    {"app/app.go:*page.clearCommitDetailsState", "app/artifact_pages.go:*App.loadArtifact", "app/detail_read_result.go:*App.installDetailResult", "app/file_content.go:*App.installFileContent", "app/history_location_execution.go:*historyLocationIntent.release", "app/navigator_recent_typed.go:*App.reopenComparison", "app/page_display.go:installFileIdentity", "app/task_cancel_commands.go:*App.applyTaskCancel", "app/task_cancel_commands.go:cancelPageRead"},
 			"WithParent":    {"app/collaboration_index.go:*App.openCollaborationLocation", "app/comparison_pages.go:comparisonHost.ShowCompared", "app/comparison_pages.go:comparisonHost.ShowConfigured", "app/history_selection_execution.go:*App.applySelectedCommitState", "app/page_visits.go:*App.applyVisit"},
 			"WithParts":     {"app/page_restore_read.go:*App.installRestoredPageRead", "app/pages.go:*App.stashPage"},
 			"WithPart":      {"app/comparison_pages.go:comparisonHost.ShowConfigured"},
@@ -541,8 +622,12 @@ var controllerRules = map[string]controllerRule{
 // openings are the commands of a feature that the application begins as part
 // of its own.
 var openings = map[string][]string{
-	logsFeature + ".OpenLinked":   {"app/operations_pages.go:operationsHost.Diagnostics"},
-	logsFeature + ".CloseConsole": {"app/auxiliary_commands.go:*App.resolveAuxiliary"},
+	"xggit/internal/feature/history.Track":       {"app/history_scan.go:*page.ensureLocateScan"},
+	"xggit/internal/feature/history.Canceled":    {"app/history_locate.go:*page.historyLocateAction"},
+	"xggit/internal/feature/history.ReadPreview": {"app/history_scan.go:*App.readFindPreview"},
+	"xggit/internal/feature/history.PrepareFind": {"app/list_find.go:*page.historyFindPlan"},
+	logsFeature + ".OpenLinked":                  {"app/operations_pages.go:operationsHost.Diagnostics"},
+	logsFeature + ".CloseConsole":                {"app/auxiliary_commands.go:*App.resolveAuxiliary"},
 
 	catalogFeature + ".Close": {"app/auxiliary_commands.go:*App.resolveAuxiliary", "app/panel_open_commands.go:*App.resolvePanelOpen", "feature/catalog/window.go:prepareOpen"},
 	catalogFeature + ".Fill":  {"app/catalog_folders.go:catalogFolders.Fill", "feature/catalog/edit.go:prepareDraft"},
@@ -636,6 +721,15 @@ func succeeds(info *types.Info, value ast.Expr, state types.Type) bool {
 	}
 }
 
+// Worker state can advance only in its page's command or delivery path.
+// Check the destination type as well as calls, including a write through
+// an alias that never calls a transition method.
+var historyRuntimeWriters = map[string][]string{
+	"xggit/internal/feature/history.Suspension": {"app/history_background.go:*page.backgroundPlan"},
+	"xggit/internal/feature/history.Enrichment": {"app/history_background.go:*page.backgroundPlan", "app/history_background.go:*historyEnrichment.failed", "app/history_background.go:*App.advanceHistoryWorkers"},
+	"xggit/internal/feature/history.Tracker":    {"app/history_locate.go:*page.historyLocateAction", "app/history_locate.go:*page.applyLocateMove", "app/history_scan.go:*page.ensureLocateScan", "app/history_scan.go:*page.dropLocateMove", "app/history_scan.go:*App.advanceHistoryScan", "app/history_scan.go:*App.readFindPreview", "app/history_scan.go:*App.readFindTarget"},
+}
+
 // checkFeatureControllers judges by type, so that another name for the
 // application or for a controller does not get around it.
 func checkFeatureControllers(r *Report, packages []*appsource.Package) {
@@ -665,6 +759,14 @@ func checkFeatureControllers(r *Report, packages []*appsource.Package) {
 						if expr == nil {
 							return
 						}
+						if pkg.Path == "xggit/internal/app" {
+							switch ast.Unparen(expr).(type) {
+							case *ast.SelectorExpr, *ast.StarExpr:
+								if writers := historyRuntimeWriters[typeName(pkg.Info.TypeOf(expr))]; writers != nil && !slices.Contains(writers, owner) {
+									issue("replaces history worker state")
+								}
+							}
+						}
 						if _, ok := ast.Unparen(expr).(*ast.StarExpr); !ok {
 							return
 						}
@@ -673,7 +775,7 @@ func checkFeatureControllers(r *Report, packages []*appsource.Package) {
 							return
 						}
 						switch name {
-						case "xggit/internal/feature/files.Directory", "xggit/internal/feature/files.Tree", "xggit/internal/filereading.Model", "xggit/internal/filecontent.DiffHeaders", "xggit/internal/feature/body.Outline":
+						case "xggit/internal/feature/files.Directory", "xggit/internal/feature/files.Tree", "xggit/internal/filereading.Model", "xggit/internal/filecontent.DiffHeaders", "xggit/internal/feature/body.Outline", "xggit/internal/feature/history.Matches":
 							issue("replaces published content through a pointer")
 						}
 					}
@@ -701,6 +803,9 @@ func checkFeatureControllers(r *Report, packages []*appsource.Package) {
 							issue("given a state that does not follow from its own")
 						}
 					case *ast.UnaryExpr:
+						if v.Op == token.AND && pkg.Path == "xggit/internal/app" && historyRuntimeWriters[typeName(pkg.Info.TypeOf(v.X))] != nil {
+							issue("shares history worker state")
+						}
 						if v.Op == token.AND && state(v.X) {
 							issue("state shared")
 						}

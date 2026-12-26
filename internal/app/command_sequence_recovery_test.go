@@ -64,8 +64,8 @@ func TestSequenceInverseCheckpointKeepsLaterDraftAndUnpublishedFields(t *testing
 			if pending.Status != "accepted" {
 				t.Fatal(pending)
 			}
-			p.files, p.draft = p.files.WithOptions(p.files.Options().WithFilter("later file filter")), p.draft.WithText("later unsubmitted draft")
-			p.draft = p.draft.WithFilter(gitread.HistoryFilter{Path: "later condition"})
+			p.files, p.timeline = p.files.WithOptions(p.files.Options().WithFilter("later file filter")), p.timeline.WithDraft(p.timeline.Draft().WithText("later unsubmitted draft"))
+			p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithFilter(gitread.HistoryFilter{Path: "later condition"}))
 			live := *captureInputs(p)
 			raw, err := a.workspaceSnapshot()
 			if err != nil {
@@ -103,13 +103,13 @@ func TestSequenceScopeInverseCheckpointKeepsPublishedFlags(t *testing.T) {
 	if r.Status != "completed" {
 		t.Fatal(r)
 	}
-	before := cloneFlags(s.current().included)
+	before := cloneFlags(s.current().timeline.Included())
 	undo := a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`))
 	defer a.cancelUICommands()
-	if undo.Status != "accepted" || !reflect.DeepEqual(s.current().included, before) {
+	if undo.Status != "accepted" || !reflect.DeepEqual(s.current().timeline.Included(), before) {
 		t.Fatal("scope inverse changed published flags", undo)
 	}
-	p.draft = p.draft.WithText("keep scope draft")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("keep scope draft"))
 	raw, err := a.workspaceSnapshot()
 	if err != nil {
 		t.Fatal(err)
@@ -118,7 +118,7 @@ func TestSequenceScopeInverseCheckpointKeepsPublishedFlags(t *testing.T) {
 	if err = json.Unmarshal(raw, &saved); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(saved.Sessions[0].Pages[0].Included, before) || saved.Sessions[0].Pages[0].Inputs.Text != p.draft.Text() || !reflect.DeepEqual(s.current().included, before) {
+	if !reflect.DeepEqual(saved.Sessions[0].Pages[0].Included, before) || saved.Sessions[0].Pages[0].Inputs.Text != p.timeline.Draft().Text() || !reflect.DeepEqual(s.current().timeline.Included(), before) {
 		t.Fatal("scope checkpoint saved candidate flags or changed draft")
 	}
 }

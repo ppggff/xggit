@@ -54,10 +54,10 @@ func (dir *sideDirectory) add(s *session, group, name string, leaf *sideRow) int
 }
 
 func sidebarRefLabel(p *page, target, name string) string {
-	if p.hidden[target] {
+	if p.timeline.Excludes(target) {
 		return "隐藏 · " + name
 	}
-	if p.included[target] {
+	if p.timeline.Includes(target) {
 		return "✓ " + name
 	}
 	return name

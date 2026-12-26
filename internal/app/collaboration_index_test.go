@@ -49,7 +49,7 @@ func TestCollaborationTypedAnchorsIndexAndLocation(t *testing.T) {
 	if dest != p || !dest.collaboration.Open || dest.commit.OID != anchor.OID {
 		t.Fatal("source navigation failed")
 	}
-	if p.draft.Text() != original.SearchText || p.currentPath != original.CurrentPath {
+	if p.timeline.Draft().Text() != original.SearchText || p.currentPath != original.CurrentPath {
 		t.Fatal("source page changed")
 	}
 }
@@ -452,7 +452,7 @@ func TestCollaborationLateInlineEditorActuallyMounted(t *testing.T) {
 func TestCollaborationComparisonAnchorRoundTrip(t *testing.T) {
 	a, p, wait := collaborationFixture(t)
 	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text(""), Kind: "message"})
-	old, next := p.commits[1].OID, p.commits[0].OID
+	old, next := p.timeline.ID(1), p.timeline.ID(0)
 	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{old, next}})
 	q := a.current().current()
 	anchor := collaborationAnchor(q)

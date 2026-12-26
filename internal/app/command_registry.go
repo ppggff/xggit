@@ -46,22 +46,20 @@ func (p commandUndo) info() UICommandUndoPolicy {
 }
 
 const (
-	handleQueryTodoList                   commandHandler = "query:todo.list"
-	handleQueryTodoGet                    commandHandler = "query:todo.get"
-	handleQueryThreadList                 commandHandler = "query:thread.list"
-	handleQueryThreadGet                  commandHandler = "query:thread.get"
-	handleCollaboration                   commandHandler = "collaboration"
-	handleMissing                         commandHandler = ""
-	handleAuxiliary                       commandHandler = "auxiliary"
-	handleGraphSpacing                    commandHandler = "graph-spacing"
-	handleCancel                          commandHandler = "cancel"
-	handleClipboard                       commandHandler = "clipboard"
-	handleExecutionConfiguration          commandHandler = "execution-configuration"
-	handleHistorySearch                   commandHandler = "history-search"
-	handleHistorySelection                commandHandler = "history-selection"
-	handleLocation                        commandHandler = "location"
-	handleReadLifecycle                   commandHandler = "read-lifecycle"
-	handleSearchStep                      commandHandler = "search-step"
+	handleQueryTodoList   commandHandler = "query:todo.list"
+	handleQueryTodoGet    commandHandler = "query:todo.get"
+	handleQueryThreadList commandHandler = "query:thread.list"
+	handleQueryThreadGet  commandHandler = "query:thread.get"
+	handleCollaboration   commandHandler = "collaboration"
+	handleMissing         commandHandler = ""
+	handleAuxiliary       commandHandler = "auxiliary"
+
+	handleCancel                 commandHandler = "cancel"
+	handleClipboard              commandHandler = "clipboard"
+	handleExecutionConfiguration commandHandler = "execution-configuration"
+
+	handleReadLifecycle commandHandler = "read-lifecycle"
+
 	handleSidebar                         commandHandler = "sidebar"
 	handleTree                            commandHandler = "tree"
 	handleUndo                            commandHandler = "undo"

@@ -44,7 +44,7 @@ func TestRepositorySnapshotReadRealSSHFailureRecoveryAndCancellation(t *testing.
 		t.Fatal(err)
 	}
 	p := newPage(r, "历史", "history")
-	p.draft = p.draft.WithText("unsubmitted remote snapshot input")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted remote snapshot input"))
 	saved := savedSession{Path: r.Location(), EntryID: ref.EntryID, SourceID: ref.SourceID, Pages: []savedPage{capturePage(p)}}
 	a.restore = []savedSession{saved}
 	a.pendingRestores = map[string]savedSession{saved.Path: saved}
@@ -73,7 +73,7 @@ func TestRepositorySnapshotReadRealSSHFailureRecoveryAndCancellation(t *testing.
 		fileSelectionApply(t, queue)
 	}
 	s := a.current()
-	if s.unavailable != nil || s.repo.Identity() != r.Identity() || s.current().id != p.id || s.current().draft.Text() != p.draft.Text() || len(a.commands.order) != count || a.openJob.Binding.Executor().SSH.Git != cfg.Git {
+	if s.unavailable != nil || s.repo.Identity() != r.Identity() || s.current().id != p.id || s.current().timeline.Draft().Text() != p.timeline.Draft().Text() || len(a.commands.order) != count || a.openJob.Binding.Executor().SSH.Git != cfg.Git {
 		t.Fatal("actual SSH restore lost target, applied binding or raw input")
 	}
 	f.remote(t, "printf slow > "+owned+"/mode")
@@ -103,7 +103,7 @@ func TestRepositorySnapshotReadRealSSHFailureRecoveryAndCancellation(t *testing.
 		t.Fatal(canceled.Status, canceled.Error)
 	}
 	receiveProfileCallback(t, queue)()
-	if a.current() != s || s.current().id != p.id || s.current().draft.Text() != p.draft.Text() || a.openJob.Result != "canceled" || len(a.commands.order) != count+1 {
+	if a.current() != s || s.current().id != p.id || s.current().timeline.Draft().Text() != p.timeline.Draft().Text() || a.openJob.Result != "canceled" || len(a.commands.order) != count+1 {
 		t.Fatal("canceled SSH result changed saved/current owner")
 	}
 	for _, pid := range pids {

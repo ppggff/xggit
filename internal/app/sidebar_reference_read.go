@@ -35,7 +35,7 @@ func (a *App) sidebarReferenceKey(owner *session) (string, gitread.Executor, err
 	if p == nil {
 		return "", gitread.Executor{}, fmt.Errorf("引用阅读缺少所属页面")
 	}
-	query := cloneUIQuery(p.query)
+	query := p.timeline.Query()
 	query.Skip, query.Limit = 0, 0
 	executor, err := a.configuredExecutionForLocation(p.repo.Location())
 	errorKey := ""
@@ -105,7 +105,7 @@ func (a *App) maintainSidebarReferenceReads() {
 		owner.current().referenceJob.Stop()
 		owner.current().referenceKey = key
 		owner.current().scopeRefs = nil
-		read := &sidebarReferenceRead{focus: a.navigationFocus(), owner: owner, page: p, repository: p.repo, epoch: owner.commandEpoch, instance: p.commandInstance, key: key, run: a.commandRun(), query: cloneUIQuery(p.query), refs: slices.Clone(owner.refs)}
+		read := &sidebarReferenceRead{focus: a.navigationFocus(), owner: owner, page: p, repository: p.repo, epoch: owner.commandEpoch, instance: p.commandInstance, key: key, run: a.commandRun(), query: p.timeline.Query(), refs: slices.Clone(owner.refs)}
 		read.query.Skip, read.query.Limit = 0, 0
 		resources := taskResources{executor: executor, err: configurationErr}
 		if ref, ok := a.catalogLookup(p.repo.Location()); ok {

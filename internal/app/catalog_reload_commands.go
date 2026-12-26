@@ -79,7 +79,7 @@ func (a *App) catalogReloadTargetValid(v *catalogReloadIntent, target *catalogRe
 		return false
 	}
 	if !target.prepared {
-		return target.guard.Matches(a.liveOpenPageGuard(s, p)) && target.selection == p.selected.Revision() && target.queryKey == cmdkernel.Key(p.query)
+		return target.guard.Matches(a.liveOpenPageGuard(s, p)) && target.selection == p.timeline.Selected().Revision() && target.queryKey == cmdkernel.Key(p.timeline.Query())
 	}
 	return true
 }

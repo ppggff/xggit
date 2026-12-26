@@ -120,10 +120,18 @@ func (a *App) filePage(s *session, source *page, rev, path string, kind pagekind
 	}
 	r := source.repo
 	p := newPage(r, string(kind)+" · "+filepath.Base(path), kind)
-	p.query.Tips = []string{rev}
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Tips = []string{rev}
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	p.pageState = p.withRevision(rev).withPath(path)
 	if kind == pagekind.File {
-		p.query.Path = path
+		{
+			nextQuery := p.timeline.Query()
+			nextQuery.Path = path
+			p.timeline = p.timeline.WithQuery(nextQuery)
+		}
 	}
 	p.recordReadingVisit = true
 	if !a.addReadingPage(s, p) {
@@ -139,8 +147,8 @@ func (a *App) filePage(s *session, source *page, rev, path string, kind pagekind
 
 func (a *App) codeSearch(s *session, source *page) {
 	rev := codeSearchRevision(s, source)
-	p := newPage(source.repo, "搜索 · "+source.draft.Text(), pagekind.Search)
-	p.draft = p.draft.WithText(source.draft.Text()).WithRegexp(source.draft.Regexp())
+	p := newPage(source.repo, "搜索 · "+source.timeline.Draft().Text(), pagekind.Search)
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText(source.timeline.Draft().Text()).WithRegexp(source.timeline.Draft().Regexp()))
 	p.pageState = p.withRevision(rev)
 	if !a.addPage(s, p) {
 		return

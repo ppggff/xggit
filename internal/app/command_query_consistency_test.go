@@ -180,7 +180,7 @@ func TestCommandQueryFilterJoin(t *testing.T) {
 		state := f.pageState(t).HistorySearch
 		if filter["status"] != "complete" || filter["matchCount"] != float64(len(ids)) || len(terms) != 2 ||
 			terms[1].(map[string]any)["join"] != join || state == nil || len(state.Terms) != 2 || state.Terms[1].Or != (join == "or") ||
-			!slices.Equal(p.historyIndex.IDs(), ids) || !p.historyIndex.Matches(p.repo, p.query) {
+			!slices.Equal(p.historyIndex.IDs(), ids) || !p.historyIndex.Matches(p.repo, p.timeline.Query()) {
 			t.Fatalf("join %s: filter=%v, index=%v", join, filter, p.historyIndex.IDs())
 		}
 	}
@@ -275,7 +275,7 @@ func TestCommandQueryReferenceScope(t *testing.T) {
 			})
 			f.open(t, "xggit://ui/history/latest", f.state(t)["viewToken"].(string), "history.latest")
 			after := f.state(t)["history"].(map[string]any)["scope"].(map[string]any)
-			if after["applied"].(map[string]any)["mode"] != applied || !p.historyIndex.Matches(p.repo, p.query) {
+			if after["applied"].(map[string]any)["mode"] != applied || !p.historyIndex.Matches(p.repo, p.timeline.Query()) {
 				t.Fatal("opening latest changed the applied reference mode or detached its index", after)
 			}
 			t.Run("open", func(t *testing.T) {

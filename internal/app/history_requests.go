@@ -1,10 +1,14 @@
 package app
 
+// Cross-feature coordination. Join the original command or restore with Git
+// tasks, saved searches and navigation.
+
 import (
 	"fmt"
 	"xggit/internal/bookmark"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+
 	"xggit/internal/gitread"
 )
 
@@ -84,19 +88,16 @@ func (a *App) applyHistoryInputs(e *cmdexec.Execution) error {
 		return fmt.Errorf("缺少原正式历史输入执行")
 	}
 	v := lifecycleOf(e)
-	if v == nil || v.inputs == nil || !v.originGuard.Matches(a.liveOpenPageGuard(v.owner, v.origin)) || v.origin.draft != v.inputs.draft || cmdkernel.Key(v.origin.query) != v.inputs.applied {
+	if v == nil || v.inputs == nil || !v.originGuard.Matches(a.liveOpenPageGuard(v.owner, v.origin)) || !v.inputs.Matches(v.origin.timeline) {
 		return fmt.Errorf("历史输入已变化，请重新执行")
 	}
 	p := v.origin
-	next := v.inputs.after
-	b := cmdkernel.Target{Facts: cmdkernel.Facts{historyInputsFact.Of(historyInputFact(v.inputs.before))}}
-	z := cmdkernel.Target{Facts: cmdkernel.Facts{historyInputsFact.Of(historyInputFact(next))}}
-	if *historyInputsFact.In(b) != *historyInputsFact.In(z) {
+	b, z, changed := v.inputs.Targets()
+	if changed {
 		if !a.publishReadModel(e, "history.inputs.applied", b, z, func() {
-			p.draft = v.inputs.next
-			p.termSelection = termSelection{}
-			if v.args.Mode == "convert" {
-				p.historyFind.Enabled = false
+			convert := v.args.Mode == "convert"
+			p.timeline = p.timeline.EditedInputs(v.inputs, convert)
+			if convert {
 				p.historyFindRevision++
 			}
 		}) {
@@ -110,12 +111,12 @@ func (a *App) applyHistoryInputs(e *cmdexec.Execution) error {
 	if v.route == "code.search" {
 		return a.applyPageCreation(v)
 	}
-	if v.id == "history.search" && next.Kind == "版本代码" {
+	if v.id == "history.search" && v.inputs.Kind() == "版本代码" {
 		a.search(p)
 		return nil
 	}
 	p.recordSearch = v.id == "history.search"
-	a.readHistoryQuery(v.owner, p, v.inputs.request)
+	a.readHistoryQuery(v.owner, p, v.inputs.Request())
 	return nil
 }
 
@@ -159,7 +160,7 @@ func historyRowForMetadata(p *page, id string) gitread.Commit {
 	if id == p.commit.OID {
 		return p.commit
 	}
-	for _, co := range p.commits {
+	for _, co := range p.timeline.All() {
 		if co.OID == id {
 			return p.fullHistoryRow(co)
 		}

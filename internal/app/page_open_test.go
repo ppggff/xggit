@@ -31,7 +31,7 @@ func selectedPageOpenReading(t *testing.T, a *App, p *page, wait func(cmdexec.Re
 func TestPageOpenRepeatedTodoKeepsBothPages(t *testing.T) {
 	a, origin, wait := collaborationFixture(t)
 	s := a.current()
-	origin.draft = origin.draft.WithText("unsubmitted history filter")
+	origin.timeline = origin.timeline.WithDraft(origin.timeline.Draft().WithText("unsubmitted history filter"))
 	originalReading := selectedPageOpenReading(t, a, origin, wait)
 	firstOpen := readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	first := s.current()
@@ -55,7 +55,7 @@ func TestPageOpenRepeatedTodoKeepsBothPages(t *testing.T) {
 	if saved.Active != 2 || len(saved.Pages) != 3 || saved.Pages[1].PageID != first.id || saved.Pages[2].PageID != second.id ||
 		saved.Pages[1].Collaboration.Query != "first list" || saved.Pages[1].Collaboration.ListScroll != 71 ||
 		saved.Pages[2].Collaboration.Query != "second list" || saved.Pages[2].Collaboration.ListScroll != 23 ||
-		origin.draft.Text() != "unsubmitted history filter" || !reflect.DeepEqual(captureReading(origin), originalReading) {
+		origin.timeline.Draft().Text() != "unsubmitted history filter" || !reflect.DeepEqual(captureReading(origin), originalReading) {
 		t.Fatal("opening or reusing pages lost their independent inputs or reading")
 	}
 }
@@ -66,7 +66,7 @@ func TestPageOpenFailureAndCancellationBeforeCreation(t *testing.T) {
 			a, p, wait := readingFixture(t)
 			s := a.current()
 			creationStash(t, a, p)
-			p.draft = p.draft.WithText("unfinished filter")
+			p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unfinished filter"))
 			reading := selectedPageOpenReading(t, a, p, wait)
 			target := s.stashes[0].OID
 			if mode == "failed" {
@@ -89,7 +89,7 @@ func TestPageOpenFailureAndCancellationBeforeCreation(t *testing.T) {
 			deliver()
 			done, _ := a.UICommandResult(r.RequestID)
 			if done.Status != mode || len(done.Receipts) != 0 || s.pages.Len() != 1 || s.current() != p ||
-				p.draft.Text() != "unfinished filter" || !reflect.DeepEqual(captureReading(p), reading) {
+				p.timeline.Draft().Text() != "unfinished filter" || !reflect.DeepEqual(captureReading(p), reading) {
 				t.Fatal("failed or canceled preparatory read changed the source", done)
 			}
 			retry := a.ExecuteUICommand(a.pageExportRequest("stash.open", cmdexec.Args{Target: s.stashes[0].OID}))
@@ -107,7 +107,7 @@ func TestPageOpenRepeatAfterTagFailureOrCancel(t *testing.T) {
 			a, origin, wait := readingFixture(t)
 			s := a.current()
 			name, object := typedTagFixture(t, a, "annotated")
-			origin.draft = origin.draft.WithText("unsubmitted")
+			origin.timeline = origin.timeline.WithDraft(origin.timeline.Draft().WithText("unsubmitted"))
 			reading := selectedPageOpenReading(t, a, origin, wait)
 			if mode == "failed" {
 				path := filepath.Join(origin.repo.Common, "objects", object[:2], object[2:])
@@ -152,7 +152,7 @@ func TestPageOpenRepeatAfterTagFailureOrCancel(t *testing.T) {
 				t.Fatal("terminal tag read changed its published prefix", done)
 			}
 			assertReuse()
-			if origin.draft.Text() != "unsubmitted" || !reflect.DeepEqual(captureReading(origin), reading) {
+			if origin.timeline.Draft().Text() != "unsubmitted" || !reflect.DeepEqual(captureReading(origin), reading) {
 				t.Fatal("source filter or reading changed")
 			}
 		})

@@ -30,8 +30,8 @@ func TestSearchContextRejectsChangedFile(t *testing.T) {
 }
 func TestHistoryDisplayHighlightUsesAppliedQuery(t *testing.T) {
 	p := newPage(nil, "", "history")
-	p.query = gitread.Query{Kind: "提交信息", Text: "a.b"}
-	p.draft = p.draft.WithText("other").WithRegexp(true)
+	p.timeline = p.timeline.WithQuery(gitread.Query{Kind: "提交信息", Text: "a.b"})
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("other").WithRegexp(true))
 	ranges := func(text, field string) [][]int {
 		if r := p.historyFieldMatcher(field); r != nil {
 			return r.FindAllStringIndex(text, -1)
@@ -41,11 +41,19 @@ func TestHistoryDisplayHighlightUsesAppliedQuery(t *testing.T) {
 	if len(ranges("A.B axb", "subject")) != 1 || len(ranges("a.b", "author")) != 0 {
 		t.Fatal("draft or wrong field")
 	}
-	p.query.Regexp = true
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Regexp = true
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	if len(ranges("A.B axb", "subject")) != 2 {
 		t.Fatal("POSIX ERE display")
 	}
-	p.query.Kind = "代码变更"
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Kind = "代码变更"
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	if len(ranges("a.b", "subject")) != 0 {
 		t.Fatal("pickaxe decorated unrelated subject")
 	}
@@ -113,7 +121,7 @@ func TestSearchResultAndContextBothRemainVisible(t *testing.T) {
 	a := &App{prefs: defaults()}
 	p := newPage(&gitread.Repo{}, "search", "search")
 	p.sourceRev = strings.Repeat("a", 40)
-	p.draft = p.draft.WithText("target")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("target"))
 	showMatches(p, search.Query{Text: "target"}, gitread.Match{Path: "a.go", Line: 2, Text: "target", Ranges: []gitread.MatchRange{{Start: 0, End: 6}}})
 	showNearby(p, "before", "target", "after")
 	s := &session{repo: p.repo, pages: workspacenav.Of(p)}

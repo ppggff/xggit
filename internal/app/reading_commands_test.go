@@ -69,8 +69,8 @@ func openReadingFixture(t *testing.T, dir string) (*App, *page, func(cmdexec.Res
 	if s.current() == nil {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
 	}
-	s.current().included = map[string]bool{}
-	s.current().hidden = map[string]bool{}
+	s.current().timeline = s.current().timeline.WithIncluded(map[string]bool{})
+	s.current().timeline = s.current().timeline.WithHidden(map[string]bool{})
 	a.sessions = workspacenav.Of(s)
 	t.Cleanup(func() { s.stop(); a.openJob.Stop() })
 	a.refreshTheme()
@@ -305,14 +305,14 @@ func TestFileHistoryAndBlameUseDisplayedRevision(t *testing.T) {
 	source.Comparison = gitread.Comparison{Old: base, New: deletion}
 	readRun(t, a, wait, "file.history", cmdexec.Args{})
 	history := s.current()
-	if len(history.query.Tips) != 1 || history.query.Tips[0] != deletion || len(history.commits) < 2 || history.commits[0].OID != deletion {
-		t.Fatal("file history skipped the deleting commit", history.query.Tips, history.commits)
+	if len(history.timeline.Query().Tips) != 1 || history.timeline.Query().Tips[0] != deletion || history.timeline.Len() < 2 || history.timeline.ID(0) != deletion {
+		t.Fatal("file history skipped the deleting commit", history.timeline.Query().Tips, history.timeline.Commits())
 	}
 	// Updating the selected file revision must not move the history anchor.
 	readRun(t, a, wait, "history.select", cmdexec.Args{Page: history.id, Mode: "replace", Commits: []string{base}})
 	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
-	if len(history.query.Tips) != 1 || history.query.Tips[0] != deletion || len(history.commits) == 0 || history.commits[0].OID != deletion {
-		t.Fatal("selection or refresh moved file history's starting commit", history.query.Tips)
+	if len(history.timeline.Query().Tips) != 1 || history.timeline.Query().Tips[0] != deletion || history.timeline.Len() == 0 || history.timeline.ID(0) != deletion {
+		t.Fatal("selection or refresh moved file history's starting commit", history.timeline.Query().Tips)
 	}
 	// Both tabs can display base, but their history starts at different commits.
 	openHistory := func(rev string) *page {
@@ -322,7 +322,7 @@ func TestFileHistoryAndBlameUseDisplayedRevision(t *testing.T) {
 		return s.current()
 	}
 	earlier := openHistory(base)
-	if earlier == history || len(earlier.query.Tips) != 1 || earlier.query.Tips[0] != base {
+	if earlier == history || len(earlier.timeline.Query().Tips) != 1 || earlier.timeline.Query().Tips[0] != base {
 		t.Fatal("file histories with different starting commits shared a tab")
 	}
 	if openHistory(deletion) != history || history.commit.OID != base || openHistory(base) != earlier || s.pages.Len() != 3 {

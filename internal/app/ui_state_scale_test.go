@@ -14,7 +14,7 @@ import (
 
 func TestUIStateDetachedContainersAndProbe(t *testing.T) {
 	a, _, p := operationFixture(t)
-	p.query = gitread.Query{Tips: []string{"tip"}, Exact: []string{"exact"}, Filters: []gitread.HistoryFilter{{Path: "src"}}}
+	p.timeline = p.timeline.WithQuery(gitread.Query{Tips: []string{"tip"}, Exact: []string{"exact"}, Filters: []gitread.HistoryFilter{{Path: "src"}}})
 	a.commands.panel.values = map[string]string{"query": "draft"}
 	t.Cleanup(func() { a.sshTransport.Close() })
 	useFakeSSH(t)
@@ -58,7 +58,11 @@ func TestLargeUIStateRemainsCompleteAndDetectsTailChanges(t *testing.T) {
 	if len(q.Selected) != 10000 || len(q.Applied.Exact) != 10000 {
 		t.Fatal("silently limited semantic state")
 	}
-	p.query.Exact[9999] = "tail changed"
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Exact[9999] = "tail changed"
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	if a.UIState().Token == before.Token {
 		t.Fatal("unseen tail escaped stale-state check")
 	}

@@ -12,39 +12,93 @@ import (
 // checkFeatureControllers judges who may make them. The commands of a feature
 // change it through featureOnly, which nothing here calls.
 var pageParts = map[string]map[string][]string{
+	".timeline": {
+		"navigator_recent_typed.go:reviveRevision":    {"history.State{}.WithQuery"},
+		"page_creation_commands.go:applyPageCreation": {"history.State{}.WithDraft"},
+		"app.go:newPage":                                       {"history.State{}.WithDraft(historyread.NewDraft()).WithRow", "h.timeline.WithFolds(map[string]bool{}).WithCanFold", "h.timeline.WithIncluded(map[string]bool{}).WithHidden", "p.timeline.WithReferenceMode"},
+		"comparison_pages.go:ShowCommit":                       {"p.timeline.Selecting"},
+		"comparison_pages.go:ShowCompared":                     {"p.timeline.Selecting"},
+		"detail_requests.go:rememberDetail":                    {"snapshot.timeline.Adding", "history.State{}.WithFollow(p.timeline.Follow()).WithQuery"},
+		"file_reading_options.go:applyFileReadingOptions":      {"p.timeline.WithFollow"},
+		"fixed_file_commands.go:applyFixedFileNavigation":      {"p.timeline.Accept(prepared.Commits, prepared.Layout).WithMore(prepared.More).WithCanFold", "p.timeline.Adding", "p.timeline.WithQuery", "p.timeline.WithRow"},
+		"graph_viewport.go:revealGraphLane":                    {"p.timeline.WithGraphX"},
+		"history_graph_commands.go:applyHistoryFold":           {"next"},
+		"history_graph_commands.go:remapHistoryGraphCursor":    {"p.timeline.Remapped"},
+		"history_host.go:consumeHistoryReport":                 {"frame.page.timeline.WithConditionFocus"},
+		"history_host.go:installHistoryComponentReading":       {"p.timeline.WithConditionX(reading.ConditionX).WithConditionY", "p.timeline.WithGraphX", "p.timeline.WithPosition"},
+		"history_location_execution.go:applyHistoryLocation":   {"v.source.timeline.WithDraft"},
+		"history_location_execution.go:publishHistoryLocation": {"destination.timeline.WithCanFold", "destination.timeline.WithFolds", "destination.timeline.WithMore", "destination.timeline.WithRowsOf", "destination.timeline.WithStart", "detached.timeline.Accept", "detached.timeline.WithFolds", "detached.timeline.WithoutSelection"},
+		"history_read_result.go:installHistoryRange":           {"p.timeline.Installed"},
+		"history_read_result.go:installHistoryReading":         {"p.timeline.Selecting"},
+		"history_read_result.go:installHistoryResult":          {"p.timeline.Adding", "p.timeline.Clearing", "p.timeline.Published", "p.timeline.Selecting", "p.timeline.WithGraphX", "p.timeline.WithRow", "p.timeline.WithRow(-1).WithHiddenCursor", "p.timeline.WithStart"},
+		"history_reading.go:captureHistoryComponentPose":       {"p.timeline.WithConditionX(native.Reading.ConditionX).WithConditionY", "p.timeline.WithGraphX", "p.timeline.WithPosition"},
+		"history_reading.go:restoreHistoryPosition":            {"p.timeline.WithPosition"},
+		"history_requests.go:applyHistoryInputs":               {"p.timeline.EditedInputs"},
+		"history_scan.go:readFindTarget":                       {"jump.Applied", "p.timeline.WithHiddenCursor", "p.timeline.WithRow"},
+		"history_scan.go:revealFindHit":                        {"p.timeline.WithFind"},
+		"history_search.go:selectedHistoryTab":                 {"q.timeline.WithQuery"},
+		"history_selection_execution.go:applyHistorySelection": {"p.timeline.WithChoice"},
+		"identity_search.go:prepareIdentitySearch":             {"p.timeline.ForIdentity"},
+		"identity_search.go:showIdentitySearch":                {"p.timeline.WithDraft"},
+		"list_find.go:historyFindPlan":                         {"p.timeline.WithConditionFocus", "p.timeline.WithFind", "p.timeline.WithTermSelection"},
+		"locate.go:revealCommit":                               {"next"},
+		"navigator_recent_history.go:readRecentHistoryPage":    {"p.timeline.Accept(commits, layout).WithMore(more).WithCanFold", "p.timeline.WithDraft(p.timeline.Draft().Show(q)).WithFollow", "p.timeline.WithQuery"},
+		"navigator_recent_typed.go:rebuildRecentTypedPage":     {"p.timeline.Adding", "p.timeline.WithAppliedFilter", "p.timeline.WithRow"},
+		"navigator_recent_typed.go:reopenSearch":               {"p.timeline.WithDraft"},
+		"page_visits.go:applyVisit":                            {"history.State{}.WithFolds", "p.timeline.Adding", "p.timeline.Clearing", "p.timeline.WithCanFold(window.timeline.CanFold()).WithFolds", "p.timeline.WithHiddenCursor", "p.timeline.WithRow", "p.timeline.WithRowsOf(window.timeline).WithQuery", "p.timeline.WithStart(window.timeline.Start()).WithMore"},
+		"page_visits.go:restoreHistoryWindow":                  {"p.timeline.Rebuilt", "p.timeline.WithCanFold", "p.timeline.WithMore", "p.timeline.WithQuery", "p.timeline.WithSeries", "p.timeline.WithStart"},
+		"pages.go:codeSearch":                                  {"p.timeline.WithDraft"},
+		"pages.go:filePage":                                    {"p.timeline.WithQuery"},
+		"reading_presentation.go:readingPresentationPlan":      {"p.timeline.WithConditionFocus", "p.timeline.WithConditionsHidden", "p.timeline.WithFiltersOpen"},
+		"reading_presentation.go:searchInputPlan":              {"p.timeline.WithConditionFocus", "p.timeline.WithDraft", "p.timeline.WithFiltersOpen", "p.timeline.WithTermSelection"},
+		"reference_scope_commands.go:applyReferenceScope":      {"p.timeline.WithScope"},
+		"related_references.go:openRelatedReferences":          {"p.timeline.WithIncluded", "p.timeline.WithReferenceMode"},
+		"restore.go:applyPageInputs":                           {"p.timeline.Restored", "p.timeline.WithDraft"},
+		"restore.go:restoreHistoryReading":                     {"p.timeline.WithGraphX"},
+		"search_pages.go:selectedSearchTab":                    {"q.timeline.WithDraft"},
+		"search_records.go:prepareRecordedSearch":              {"p.timeline.WithDraft(p.timeline.Draft().Show(p.timeline.Query())).WithFollow", "p.timeline.WithQuery"},
+		"session.go:restoreSession":                            {"p.timeline.WithDraft", "p.timeline.WithFolds", "p.timeline.WithQuery", "s.current().timeline.WithHidden", "s.current().timeline.WithIncluded"},
+		"tag_pages.go:showTag":                                 {"p.timeline.WithDraft"},
+		"task_cancel_commands.go:cancelPageRead":               {"p.timeline.Clearing", "p.timeline.WithRow"},
+		"undo.go:installFilter":                                {"p.timeline.WithDraft", "p.timeline.WithFollow", "p.timeline.WithIncluded(cloneFlags(v.Included)).WithHidden", "p.timeline.WithQuery", "p.timeline.WithReferenceMode"},
+		"undo_commands.go:installUndoHistoryState":             {"v.page.timeline.WithIncluded(cloneFlags(v.target.Included)).WithHidden", "v.page.timeline.WithReferenceMode"},
+		"undo_commands.go:resolveUndoReplay":                   {"planned.timeline.WithIncluded(v.target.Included).WithHidden", "planned.timeline.WithReferenceMode"},
+		"workspace_state.go:applyInputs":                       {"p.timeline.WithInputs"},
+		"workspace_state.go:restorePageReading":                {"h.timeline.Positioned"},
+	},
 	".info": {
-		"app.go:clearCommitDetailsState":                            {"p.info.WithNotice"},
-		"artifact_pages.go:loadArtifact":                            {"p.info.WithNotice"},
-		"body_pages.go:PublishBody":                                 {"p.info.WithHidden"},
-		"collaboration_commands.go:applyCollaboration":              {"v.page.info.WithHidden"},
-		"collaboration_index.go:openCollaborationLocation":          {"q.info.WithParent"},
-		"comparison_pages.go:ShowCompared":                          {"p.info.WithParent", "p.info.WithInfo"},
-		"comparison_pages.go:showDetails":                           {"p.info.WithHidden"},
-		"comparison_pages.go:ShowConfigured":                        {"p.info.WithPart(next.Part).WithParent"},
-		"detail_component_reading.go:captureInfoComponentPose":      {"p.info.At"},
-		"detail_component_reading.go:archiveDisplayedInfoPose":      {"display.info.At"},
-		"detail_read_result.go:installDetailResult":                 {"p.info.WithNotice", "p.info.WithCounts"},
-		"detail_requests.go:rememberDetail":                         {"p.info.Shown"},
-		"file_content.go:installFileContent":                        {"p.info.WithNotice"},
-		"file_selection_execution.go:commitFileSelection":           {"p.info.WithHidden"},
-		"history_location_execution.go:newHistoryLocationExecution": {"p.info.WithNotice"},
-		"history_location_execution.go:publishHistoryLocation":      {"destination.info.WithFocused", "destination.info.WithHidden"},
-		"history_selection_execution.go:applySelectedCommitState":   {"p.info.WithParent"},
-		"keyboard_pages.go:Show":                                    {"p.info.WithHidden(!layout.Details).WithFocused"},
-		"navigator_recent_typed.go:reopenComparison":                {"p.info.WithNotice"},
-		"page_display.go:installFileIdentity":                       {"p.info.WithNotice"},
-		"page_restore_read.go:installRestoredPageRead":              {"p.info.WithParts"},
-		"page_visits.go:applyVisit":                                 {"p.info.WithParent"},
-		"pages.go:stashPage":                                        {"p.info.WithParts"},
-		"reading_presentation.go:readingPresentationPlan":           {"p.info.WithHidden", "p.info.WithFocused", "p.info.WithInfo"},
-		"reading_target.go:activateReadingTarget":                   {"dest.info.WithHidden"},
-		"reading_transition.go:SetLayout":                           {"s"},
-		"reading_transition.go:BeginTransition":                     {"p.info.WithHidden"},
-		"restore.go:applyPageInputs":                                {"p.info.Restored"},
-		"restore.go:applyRestoredPageInputs":                        {"p.info.WithFocused"},
-		"task_cancel_commands.go:applyTaskCancel":                   {"p.info.WithNotice"},
-		"task_cancel_commands.go:cancelPageRead":                    {"p.info.WithNotice"},
-		"workspace_state.go:restorePageReading":                     {"p.info.Positioned"},
+		"app.go:clearCommitDetailsState":                          {"p.info.WithNotice"},
+		"artifact_pages.go:loadArtifact":                          {"p.info.WithNotice"},
+		"body_pages.go:PublishBody":                               {"p.info.WithHidden"},
+		"collaboration_commands.go:applyCollaboration":            {"v.page.info.WithHidden"},
+		"collaboration_index.go:openCollaborationLocation":        {"q.info.WithParent"},
+		"comparison_pages.go:ShowCompared":                        {"p.info.WithParent", "p.info.WithInfo"},
+		"comparison_pages.go:showDetails":                         {"p.info.WithHidden"},
+		"comparison_pages.go:ShowConfigured":                      {"p.info.WithPart(next.Part).WithParent"},
+		"detail_component_reading.go:captureInfoComponentPose":    {"p.info.At"},
+		"detail_component_reading.go:archiveDisplayedInfoPose":    {"display.info.At"},
+		"detail_read_result.go:installDetailResult":               {"p.info.WithNotice", "p.info.WithCounts"},
+		"detail_requests.go:rememberDetail":                       {"p.info.Shown"},
+		"file_content.go:installFileContent":                      {"p.info.WithNotice"},
+		"file_selection_execution.go:commitFileSelection":         {"p.info.WithHidden"},
+		"history_location_execution.go:release":                   {"p.info.WithNotice"},
+		"history_location_execution.go:publishHistoryLocation":    {"destination.info.WithFocused", "destination.info.WithHidden"},
+		"history_selection_execution.go:applySelectedCommitState": {"p.info.WithParent"},
+		"keyboard_pages.go:Show":                                  {"p.info.WithHidden(!layout.Details).WithFocused"},
+		"navigator_recent_typed.go:reopenComparison":              {"p.info.WithNotice"},
+		"page_display.go:installFileIdentity":                     {"p.info.WithNotice"},
+		"page_restore_read.go:installRestoredPageRead":            {"p.info.WithParts"},
+		"page_visits.go:applyVisit":                               {"p.info.WithParent"},
+		"pages.go:stashPage":                                      {"p.info.WithParts"},
+		"reading_presentation.go:readingPresentationPlan":         {"p.info.WithHidden", "p.info.WithFocused", "p.info.WithInfo"},
+		"reading_target.go:activateReadingTarget":                 {"dest.info.WithHidden"},
+		"reading_transition.go:SetLayout":                         {"s"},
+		"reading_transition.go:BeginTransition":                   {"p.info.WithHidden"},
+		"restore.go:applyPageInputs":                              {"p.info.Restored"},
+		"restore.go:applyRestoredPageInputs":                      {"p.info.WithFocused"},
+		"task_cancel_commands.go:applyTaskCancel":                 {"p.info.WithNotice"},
+		"task_cancel_commands.go:cancelPageRead":                  {"p.info.WithNotice"},
+		"workspace_state.go:restorePageReading":                   {"p.info.Positioned"},
 	},
 	".messagePanel": {
 		"auxiliary_commands.go:resolveAuxiliary":      {"a.messagePanel.WithOpen", "a.messagePanel.WithSession"},
@@ -166,7 +220,7 @@ var pageParts = map[string]map[string][]string{
 }
 
 // featureOnly are methods of hosts for the commands of their feature.
-var featureOnly = []string{"BeginTransition", "CaptureDetail", "SetLayout", "OpenMessage", "PublishBody", "InstallReader", "BeginFile", "BindFile", "HandoffFileInput", "LoadMore", "CaptureBody", "SetState", "SetColumns", "ShowCommit", "ShowCompared", "ShowConfigured", "ReadDetails", "InstallFileList", "SetFolderRead", "ReleaseFileFocus"}
+var featureOnly = []string{"InstallSelection", "SetSpacing", "BeginTransition", "CaptureDetail", "SetLayout", "OpenMessage", "PublishBody", "InstallReader", "BeginFile", "BindFile", "HandoffFileInput", "LoadMore", "CaptureBody", "SetState", "SetColumns", "ShowCommit", "ShowCompared", "ShowConfigured", "ReadDetails", "InstallFileList", "SetFolderRead", "ReleaseFileFocus"}
 
 // Check every use, including returns, address expressions and composite
 // literals. A pointer to the page before a visit also exposes its maps.
@@ -236,7 +290,7 @@ func pagePartSource(r *Report, rel string, file *ast.File) {
 					}
 				}
 			case *ast.CompositeLit:
-				if selectorText(x.Type) != "page" {
+				if name := selectorText(x.Type); name != "page" && name != "historyPageState" {
 					break
 				}
 				for _, elt := range x.Elts {
@@ -265,6 +319,9 @@ func pagePartSource(r *Report, rel string, file *ast.File) {
 			case *ast.AssignStmt:
 				for i, lhs := range x.Lhs {
 					text := selectorText(lhs)
+					if strings.HasSuffix(text, ".historyPageState") {
+						issue("replaces the history owner " + where)
+					}
 					if slices.Contains(pagePartNames, where+" "+text) {
 						continue
 					}

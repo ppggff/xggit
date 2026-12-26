@@ -14,7 +14,7 @@ func (req WindowRequest) CanStartRemote(repo *gitread.Repo) bool {
 	return repo != nil && repo.Endpoint.Host != "" && req.Query.BranchTraversal() &&
 		req.Index == nil && req.Query.Skip == 0 && req.RestoreCount == 0 &&
 		!slices.ContainsFunc(req.Anchors, func(id string) bool { return id != "" }) &&
-		len(req.Folds)+len(req.Prefix)+len(req.Previous.Commits) == 0
+		len(req.Folds)+len(req.Prefix)+len(req.Previous.commits) == 0
 }
 
 func firstRemote(ctx context.Context, repo *gitread.Repo, req WindowRequest) (WindowResult, *PendingWindow, error) {
@@ -82,10 +82,10 @@ func (req WindowRequest) list(ctx context.Context, repo *gitread.Repo) ([]gitrea
 		count = min(count, limit)
 	}
 	count = min(index.Len()-start, max(count, req.RestoreCount))
-	if req.ShareCommits && repo.Endpoint.Host == "" && start == 0 && count == index.Len() && len(req.Previous.Commits) > 0 {
-		rows, sharedIndex, err := index.PublishedSummaries(ctx, req.Previous.Commits, &req.Previous.Positions)
+	if req.ShareCommits && repo.Endpoint.Host == "" && start == 0 && count == index.Len() && len(req.Previous.commits) > 0 {
+		rows, sharedIndex, err := index.PublishedSummaries(ctx, req.Previous.commits, &req.Previous.positions)
 		return rows, false, sharedIndex, err
 	}
-	rows, err := index.ReadIndexedSummaries(ctx, start, count, req.Previous.Commits, &req.Previous.Positions)
+	rows, err := index.ReadIndexedSummaries(ctx, start, count, req.Previous.commits, &req.Previous.positions)
 	return rows, start+count < index.Len(), index, err
 }

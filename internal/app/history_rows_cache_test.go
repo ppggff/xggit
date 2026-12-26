@@ -9,19 +9,21 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 	"xggit/internal/historyview"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestHistoryRowsCacheReusesValuesAcrossNativeUnmount(t *testing.T) {
 	a, s, p := selectionFixture(t, 4, 40)
 	other := newPage(p.repo, "outside", "artifact")
 	s.pages.Append(other)
-	p.row = 0
+	p.timeline = p.timeline.WithRow(0)
 	var rendered historyFrame
 	tester := ui.NewTester(func(c *ui.Context) {
 		a.beginWorkspaceFrame()
@@ -52,13 +54,17 @@ func TestHistoryRowsCacheReusesValuesAcrossNativeUnmount(t *testing.T) {
 		t.Fatal("returning to history lost its cached rows or graph focus")
 	}
 	first, sampledAt = rendered, time.Now().Truncate(time.Minute)
-	p.row = 1
+	p.timeline = p.timeline.WithRow(1)
 	tester.Frame()
 	if rendered.model.Row(0).Focused || !rendered.model.Row(1).Focused ||
 		time.Now().Truncate(time.Minute).Equal(sampledAt) && !sameRows(first, rendered) {
 		t.Fatal("cursor change must update the graph focus independently")
 	}
-	p.query.Kind, p.query.Text = "提交", "subject"
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Kind, nextQuery.Text = "提交", "subject"
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	tester.Frame()
 	if sameRows(first, rendered) || len(rendered.model.Row(0).SubjectMatches) == 0 {
 		t.Fatal("applied search must rebuild matching rows")
@@ -90,7 +96,7 @@ func TestHistoryRowsCacheReusesValuesAcrossNativeUnmount(t *testing.T) {
 		t.Fatal("filter mode did not restore the applied search highlight", got)
 	}
 	first = rendered
-	s.refs = append(s.refs, gitread.Ref{Kind: "branch", Name: "refs/heads/topic", OID: p.commits[0].OID})
+	s.refs = append(s.refs, gitread.Ref{Kind: "branch", Name: "refs/heads/topic", OID: p.timeline.ID(0)})
 	tester.Frame()
 	if sameRows(first, rendered) || len(rendered.model.Row(0).Badges) == len(first.model.Row(0).Badges) {
 		t.Fatal("new references must update cached badges")
@@ -105,9 +111,13 @@ func TestHistoryRowsCacheReusesValuesAcrossNativeUnmount(t *testing.T) {
 
 func TestHistoryRowsCacheKeepsOldGenerationAfterReplacement(t *testing.T) {
 	a, s, p := selectionFixture(t, 3, 40)
-	p.commits[0].Parents = []string{p.commits[1].OID}
-	p.graph = graph.Build(p.commits, nil)
-	p.row = 0
+	{
+		nextCommits := p.timeline.Commits()
+		nextCommits[0].Parents = []string{nextCommits[1].OID}
+		p.timeline = p.timeline.WithCommits(nextCommits)
+	}
+	p.timeline = p.timeline.WithGraph(graph.Build(p.timeline.Commits(), nil))
+	p.timeline = p.timeline.WithRow(0)
 	var frame historyFrame
 	tester := ui.NewTester(func(c *ui.Context) {
 		frame = a.projectHistory(c, s, p)
@@ -116,12 +126,12 @@ func TestHistoryRowsCacheKeepsOldGenerationAfterReplacement(t *testing.T) {
 	old := first.Commit(0)
 	id := old.OID
 	old.Parents[0] = "external"
-	if first.Commit(0).Parents[0] == "external" || p.graph.Rows[0].Commit.Parents[0] == "external" {
+	if first.Commit(0).Parents[0] == "external" || p.timeline.Graph().Rows[0].Commit.Parents[0] == "external" {
 		t.Fatal("caller can mutate published ancestry")
 	}
-	p.commits = []gitread.Commit{{OID: "replacement", Message: "new"}}
-	p.graph = graph.Build(p.commits, nil)
-	p.row = 0
+	p.timeline = p.timeline.WithCommits([]gitread.Commit{{OID: "replacement", Message: "new"}})
+	p.timeline = p.timeline.WithGraph(graph.Build(p.timeline.Commits(), nil))
+	p.timeline = p.timeline.WithRow(0)
 	p.primaryJob.Seq++
 	tester.Frame()
 	if first.OID(0) != id || frame.rows.OID(0) != "replacement" {
@@ -138,8 +148,8 @@ func TestHistoryRowsCacheKeepsOldGenerationAfterReplacement(t *testing.T) {
 func TestHistoryLineageUsesCompleteCommitOrder(t *testing.T) {
 	commits := []gitread.Commit{{OID: "tip", Parents: []string{"middle"}}, {OID: "middle", Parents: []string{"root"}}, {OID: "root"}}
 	canonical := graph.IndexRows(graph.BuildPublished(commits, nil).Rows)
-	complete := newHistoryLineage(commits, canonical, graph.Layout{})
-	if complete.by != canonical {
+	complete := history.NewLineage(commits, canonical, graph.Layout{})
+	if !complete.Uses(canonical) {
 		t.Fatal("full index was duplicated")
 	}
 	for _, rows := range [][]gitread.Commit{
@@ -148,8 +158,8 @@ func TestHistoryLineageUsesCompleteCommitOrder(t *testing.T) {
 		{{OID: "other"}, commits[1], commits[2]},
 	} {
 		visible := graph.IndexRows(graph.BuildPublished(rows, nil).Rows)
-		got := newHistoryLineage(commits, visible, graph.Layout{})
-		if got.by == visible || !got.by.MatchesOrder(commits) || !reflect.DeepEqual(got.related("middle"), complete.related("middle")) {
+		got := history.NewLineage(commits, visible, graph.Layout{})
+		if got.Uses(visible) || !got.MatchesOrder(commits) || !reflect.DeepEqual(got.Related("middle"), complete.Related("middle")) {
 			t.Fatal("folded or unrelated index changed ancestry", visible)
 		}
 	}
@@ -170,18 +180,18 @@ func TestHistoryLineageMatchesBothWalksAcrossWindows(t *testing.T) {
 			rng.Shuffle(len(cs), func(i, j int) { cs[i], cs[j] = cs[j], cs[i] })
 		}
 		layout := graph.BuildPublished(cs, nil)
-		lineage := newHistoryLineage(cs, graph.IndexRows(layout.Rows), layout)
-		if sample%2 == 0 && (lineage.ordered == nil || lineage.parents.vertices != nil || lineage.children.vertices != nil) {
+		lineage := history.NewLineage(cs, graph.IndexRows(layout.Rows), layout)
+		if sample%2 == 0 && (!lineage.Ordered() || lineage.HasParents() || lineage.HasChildren()) {
 			t.Fatal("copied the adjacency lists of an ordered graph", sample)
 		}
-		reference := newHistoryLineage(cs, nil, graph.Layout{})
+		reference := history.NewLineage(cs, nil, graph.Layout{})
 		for i := range cs {
 			id := cs[i].OID
-			if got, want := lineage.related(id), reference.related(id); !slices.Equal(got, want) {
+			if got, want := lineage.Related(id), reference.Related(id); !slices.Equal(got, want) {
 				t.Fatalf("sample %d cursor %d: %v != %v", sample, i, got, want)
 			}
 		}
-		if lineage.related("missing") != nil {
+		if lineage.Related("missing") != nil {
 			t.Fatal("unknown cursor produced a highlight")
 		}
 	}
@@ -191,8 +201,8 @@ func TestHistoryLineageRejectsStaleOrIncompleteLinks(t *testing.T) {
 	cs := []gitread.Commit{{OID: "merge", Parents: []string{"main", "side"}}, {OID: "main", Parents: []string{"base"}}, {OID: "side", Parents: []string{"base"}}, {OID: "base"}}
 	assertFallback := func(layout graph.Layout, commits []gitread.Commit, want []uint8) {
 		t.Helper()
-		lineage := newHistoryLineage(commits, graph.IndexRows(layout.Rows), layout)
-		if got := lineage.related("merge"); lineage.ordered != nil || !slices.Equal(got, want) {
+		lineage := history.NewLineage(commits, graph.IndexRows(layout.Rows), layout)
+		if got := lineage.Related("merge"); lineage.Ordered() || !slices.Equal(got, want) {
 			t.Fatalf("accepted incompatible links or lost parents: %v, want %v", got, want)
 		}
 	}
@@ -257,11 +267,16 @@ func TestHistoryRowsCacheLimitsAndPrunesOwners(t *testing.T) {
 
 func TestParkedHistoryRowsRequireSameLiveGraph(t *testing.T) {
 	a, s, p := selectionFixture(t, 1, 40)
-	p.commits = make([]gitread.Commit, historyRowsCacheRows+1)
-	for i := range p.commits {
-		p.commits[i].OID = fmt.Sprintf("%040x", i+1)
+	p.timeline = p.timeline.WithCommits(make([]gitread.Commit, historyRowsCacheRows+1))
+	{
+		nextCommits := p.timeline.Commits()
+		for i := range nextCommits {
+			nextCommits[i].OID = fmt.Sprintf("%040x", i+1)
+		}
+		p.timeline = p.timeline.WithCommits(nextCommits)
 	}
-	p.graph = graph.Build(p.commits, nil)
+
+	p.timeline = p.timeline.WithGraph(graph.Build(p.timeline.Commits(), nil))
 	tester := ui.NewTester(func(c *ui.Context) { a.projectHistory(c, s, p) }, 920, 550)
 	checkParked := func(want bool) {
 		t.Helper()
@@ -271,7 +286,7 @@ func TestParkedHistoryRowsRequireSameLiveGraph(t *testing.T) {
 		}
 	}
 	checkParked(true)
-	p.graph = graph.Build(p.commits, nil)
+	p.timeline = p.timeline.WithGraph(graph.Build(p.timeline.Commits(), nil))
 	checkParked(false)
 	tester.Frame()
 	checkParked(true)

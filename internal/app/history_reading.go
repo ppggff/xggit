@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
-	"xggit/internal/graph"
+
 	"xggit/internal/historyui"
 	"xggit/internal/stdwidgets"
 	"xggit/internal/tablecolumns"
@@ -21,7 +21,7 @@ func (p *historyPageState) restoreHistoryPosition(position stdwidgets.ListPositi
 	}
 	position.Row = max(0, position.Row)
 	position.Offset = max(0, position.Offset)
-	p.historyPosition = position
+	p.timeline = p.timeline.WithPosition(position)
 	p.historyReadingVersion++
 	p.historyRevealSerial++
 	p.historyRevealIndex = -1
@@ -57,7 +57,7 @@ func (p *page) historyComponentPose() (historyui.Report, bool) {
 		return historyui.Report{}, false
 	}
 	report, ok := p.historySource.native.Read()
-	if !ok || report.Scene != p.historySource.scene || report.Rows != historyReadingRowsToken(p) || len(p.graph.Rows) == 0 && p.restoreUnfinished() {
+	if !ok || report.Scene != p.historySource.scene || report.Rows != historyReadingRowsToken(p) || p.timeline.Visible() == 0 && p.restoreUnfinished() {
 		return historyui.Report{}, false
 	}
 	if report.Reading.Position.Row < 0 || !viewstate.ValidCoordinate(report.Reading.Position.Offset) || !viewstate.ValidCoordinate(float64(report.Reading.GraphX)) || !viewstate.ValidCoordinate(float64(report.Reading.ConditionX)) || !viewstate.ValidCoordinate(float64(report.Reading.ConditionY)) {
@@ -67,17 +67,14 @@ func (p *page) historyComponentPose() (historyui.Report, bool) {
 }
 
 func historyReadingRowsToken(p *page) string {
-	var rows *graph.Row
-	if len(p.graph.Rows) > 0 {
-		rows = &p.graph.Rows[0]
-	}
-	return fmt.Sprintf("history-rows:%d:%p:%d", p.commandInstance, rows, len(p.graph.Rows))
+	rows := p.timeline.RowsKey()
+	return fmt.Sprintf("history-rows:%d:%s:%d", p.commandInstance, rows, p.timeline.Visible())
 }
 func (p *page) historyViewportPosition() stdwidgets.ListPosition {
 	if native, ok := p.historyComponentPose(); ok && native.Reading.Version == p.historyReadingVersion {
 		return native.Reading.Position
 	}
-	return p.historyPosition
+	return p.timeline.Position()
 }
 
 // Capture the last laid-out primitive values before an absent native scene is
@@ -91,12 +88,12 @@ func (p *page) captureHistoryComponentPose() {
 		return
 	}
 	if native.Reading.Version == p.historyReadingVersion {
-		p.historyPosition = native.Reading.Position
+		p.timeline = p.timeline.WithPosition(native.Reading.Position)
 	}
 	if native.Reading.GraphVersion == p.historyGraphReadingVersion {
-		p.graphX = native.Reading.GraphX
+		p.timeline = p.timeline.WithGraphX(native.Reading.GraphX)
 	}
 	if native.Reading.ConditionVersion == p.historyConditionReadingVersion {
-		p.historyConditionX, p.historyConditionY = native.Reading.ConditionX, native.Reading.ConditionY
+		p.timeline = p.timeline.WithConditionX(native.Reading.ConditionX).WithConditionY(native.Reading.ConditionY)
 	}
 }

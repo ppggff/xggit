@@ -68,8 +68,8 @@ func listedHistory(t *testing.T) (*App, *page, chan func()) {
 	a.current().refs = refs
 	q := fileSelectionQueue(a)
 	runOnPage(t, a, q, p, "history.filters.clear", `{}`)
-	if len(p.commits) != 2 {
-		t.Fatal("fixture list is incomplete", len(p.commits))
+	if p.timeline.Len() != 2 {
+		t.Fatal("fixture list is incomplete", p.timeline.Len())
 	}
 	return a, p, q
 }
@@ -163,8 +163,8 @@ func TestHistoryStoppedRestoreKeepsSavedPageAndRetries(t *testing.T) {
 				t.Fatal("page is not saved as it was", got.Commit, got.CurrentPath, got.Inputs)
 			}
 			r := runOnPage(t, a, q, p, "page.refresh", `{}`)
-			if r.Status != "completed" || p.commit.OID != want.Commit || p.currentPath != "other.txt" || !primaryPageReady(p) || p.draft.Text() != "draft" {
-				t.Fatal("retry did not restore the page", r.Status, r.Error, p.commit.OID, p.currentPath, p.draft.Text())
+			if r.Status != "completed" || p.commit.OID != want.Commit || p.currentPath != "other.txt" || !primaryPageReady(p) || p.timeline.Draft().Text() != "draft" {
+				t.Fatal("retry did not restore the page", r.Status, r.Error, p.commit.OID, p.currentPath, p.timeline.Draft().Text())
 			}
 			if p.primary.phase() != readwait.Idle || p.detail.phase() != readwait.Idle {
 				t.Fatal("a shown page still waits", p.primary.phase(), p.detail.phase())
@@ -207,7 +207,7 @@ func TestDetailReadEndsWithItsTarget(t *testing.T) {
 // target, whichever result arrives last.
 func TestHistoryLateDetailNeverReplacesANewSelection(t *testing.T) {
 	a, p, q := listedHistory(t)
-	newest, older := p.commits[0].OID, p.commits[1].OID
+	newest, older := p.timeline.ID(0), p.timeline.ID(1)
 	choose := func(id string) cmdexec.Result {
 		r := a.ExecuteUICommand(a.pageCommandRequest("history.select", `{"mode":"replace","commits":["`+id+`"]}`))
 		if r.Status != "accepted" {
@@ -239,9 +239,9 @@ func TestHistoryLateDetailNeverReplacesANewSelection(t *testing.T) {
 // result to publish.
 func TestFailedReadsEndTheirSlots(t *testing.T) {
 	a, p, q := listedHistory(t)
-	commits, detail := p.commits, p.detail.shown
+	commits, detail := p.timeline.Commits(), p.detail.shown
 	r := runOnPage(t, a, q, p, "history.search", `{"query":"((","kind":"message","regexp":true}`)
-	if r.Status != "failed" || p.primary.phase() != readwait.Idle || !reflect.DeepEqual(p.commits, commits) || p.detail.shown != detail {
+	if r.Status != "failed" || p.primary.phase() != readwait.Idle || !reflect.DeepEqual(p.timeline.Commits(), commits) || p.detail.shown != detail {
 		t.Fatal("failed search left its read or changed the list", r.Status, p.primary.phase())
 	}
 	p.reopenFile("other.txt")
@@ -316,8 +316,8 @@ func TestRestoreReadEndsWithItsTarget(t *testing.T) {
 			next := p.primary.next
 			p.primary.park(next)
 			finishRead(t, q, &p.primaryJob)
-			if p.primary.next != next || p.primary.phase() != readwait.Parked || p.primaryReady || len(p.commits) != 0 {
-				t.Fatal("read published for a target it no longer owns", p.primary.phase(), len(p.commits))
+			if p.primary.next != next || p.primary.phase() != readwait.Parked || p.primaryReady || p.timeline.Len() != 0 {
+				t.Fatal("read published for a target it no longer owns", p.primary.phase(), p.timeline.Len())
 			}
 		})
 	}
@@ -426,8 +426,8 @@ func TestSelectingAPairWithdrawsARequestedMode(t *testing.T) {
 	if r := a.ExecuteUICommand(a.pageCommandRequest("detail.mode", `{"mode":"tree"}`)); r.Status != "accepted" || p.detail.next.mode == nil {
 		t.Fatal(r.Status, r.Error)
 	}
-	r := runOnPage(t, a, q, p, "history.select", `{"mode":"replace","commits":["`+p.commits[0].OID+`","`+p.commits[1].OID+`"]}`)
-	if r.Status != "completed" || p.mode != 0 || p.detail.next.mode != nil || p.Comparison.Old != p.commits[1].OID {
+	r := runOnPage(t, a, q, p, "history.select", `{"mode":"replace","commits":["`+p.timeline.ID(0)+`","`+p.timeline.ID(1)+`"]}`)
+	if r.Status != "completed" || p.mode != 0 || p.detail.next.mode != nil || p.Comparison.Old != p.timeline.ID(1) {
 		t.Fatal("mode asked for the old selection was applied", r.Status, r.Error, p.mode)
 	}
 }

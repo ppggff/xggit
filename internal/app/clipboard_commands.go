@@ -138,7 +138,7 @@ func (a *App) resolveClipboard(args cmdexec.Args) (*clipboardIntent, error) {
 				co := p.commit
 				if target != "" && co.OID != target {
 					co = gitread.Commit{}
-					for _, candidate := range p.commits {
+					for _, candidate := range p.timeline.All() {
 						if candidate.OID == target {
 							co = candidate
 							break
@@ -213,9 +213,9 @@ func (a *App) resolveClipboard(args cmdexec.Args) (*clipboardIntent, error) {
 				v.target.Path = text
 			case "condition":
 				if target == "expression" || target == "locate-expression" {
-					terms := p.query.Terms()
+					terms := p.timeline.Terms()
 					if target == "locate-expression" {
-						terms = searchterm.Of(p.historyFind)
+						terms = searchterm.Of(p.timeline.Find())
 					}
 					if len(terms) == 0 {
 						return nil, fmt.Errorf("没有可复制的条件")
@@ -457,7 +457,7 @@ func (a *App) clipboardSuggestions(field string) []string {
 		return out
 	}
 	add(p.commit.OID)
-	for _, co := range p.commits {
+	for _, co := range p.timeline.All() {
 		add(co.OID)
 	}
 	return out

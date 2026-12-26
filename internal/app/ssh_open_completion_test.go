@@ -63,14 +63,14 @@ func TestSSHDialogCloseAfterDiscoveryCancelsRequiredReadingAndLateCallbacks(t *t
 		t.Fatal("fixture did not reach discovery/primary read window")
 	}
 	old := a.current().current()
-	commits := len(old.commits)
+	commits := old.timeline.Len()
 	late1, late2 := commandRecordCallback(t, queue), commandRecordCallback(t, queue)
 	auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "ssh"})
 	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Args{})
 	late1()
 	late2()
 	result = wait(result.RequestID)
-	if result.Status != "canceled" || old.primaryJob.Busy || len(old.commits) != commits || !sshForm(a).Open || len(presentationFacts(result, "panel.closed")) != 0 {
+	if result.Status != "canceled" || old.primaryJob.Busy || old.timeline.Len() != commits || !sshForm(a).Open || len(presentationFacts(result, "panel.closed")) != 0 {
 		t.Fatal("close accepted late primary result or closed replacement dialog", result.Status, result.Error)
 	}
 }

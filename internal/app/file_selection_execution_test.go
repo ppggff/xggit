@@ -99,7 +99,7 @@ func TestFileSelectionStaleContextReplacementAndClosedOwner(t *testing.T) {
 			case "context":
 				p.fileBody = p.fileBody.WithFull(!p.fileBody.Full())
 			case "selection":
-				p.selected.Clear()
+				p.timeline = p.timeline.Clearing()
 			case "reinstalled-document":
 				p.bodyDocumentVersion++
 			case "closed":
@@ -141,7 +141,7 @@ func TestFileSelectionFailureAndPendingRestartDoNotReplay(t *testing.T) {
 		t.Fatal(request)
 	}
 	r := a.ExecuteUICommand(a.pageCommandRequest("file.select", `{"path":"deep/nested/你好 file.go"}`))
-	p.draft = p.draft.WithText("unsubmitted search C")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted search C"))
 	saved := capturePage(p)
 	if saved.CurrentPath != "README.md" {
 		t.Fatal("pending path saved as displayed", saved.CurrentPath)
@@ -169,7 +169,7 @@ func TestFileSelectionFailureAndPendingRestartDoNotReplay(t *testing.T) {
 	for dest.primaryJob.Busy || dest.detailJob.Busy || dest.fileJob.Busy {
 		fileSelectionApply(t, rq)
 	}
-	if dest.currentPath != "README.md" || dest.draft.Text() != p.draft.Text() || len(b.commands.executions) != 0 || b.fileRequestState(owner, dest) != nil || !reflect.DeepEqual(before, b.prefs.NavigatorRecent) {
+	if dest.currentPath != "README.md" || dest.timeline.Draft().Text() != p.timeline.Draft().Text() || len(b.commands.executions) != 0 || b.fileRequestState(owner, dest) != nil || !reflect.DeepEqual(before, b.prefs.NavigatorRecent) {
 		t.Fatal("restoration replayed request or lost actual reading", dest.currentPath)
 	}
 	owner.stop()

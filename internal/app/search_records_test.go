@@ -18,21 +18,25 @@ import (
 func TestIdentitySearchKeepsAppliedScopeAndUsesLiteralEmail(t *testing.T) {
 	s := navFixture().current()
 	p := s.current()
-	p.query = gitread.Query{Tips: []string{strings.Repeat("a", 40)}, Exact: []string{strings.Repeat("b", 40)}, Kind: "提交信息", Text: "old", Path: "src", Since: "2026-01-01", Filters: []gitread.HistoryFilter{{Path: "docs"}}, Regexp: true}
+	p.timeline = p.timeline.WithQuery(gitread.Query{Tips: []string{strings.Repeat("a", 40)}, Exact: []string{strings.Repeat("b", 40)}, Kind: "提交信息", Text: "old", Path: "src", Since: "2026-01-01", Filters: []gitread.HistoryFilter{{Path: "docs"}}, Regexp: true})
 	co := gitread.Commit{Author: "Same"}.WithIdentity(gitread.CommitIdentity{Email: "a+b@example.test", Committer: "Builder", CommitterEmail: "build@example.test"})
 	q := prepareIdentitySearch(s, p, co, "作者", true)
-	if q == p || q.draft.Text() != "<a+b@example.test>" || q.draft.Regexp() || q.query.Path != "src" || q.query.Since != "2026-01-01" || !reflect.DeepEqual(q.query.Exact, p.query.Exact) || len(q.query.Filters) != 1 {
+	if q == p || q.timeline.Draft().Text() != "<a+b@example.test>" || q.timeline.Draft().Regexp() || q.timeline.Query().Path != "src" || q.timeline.Query().Since != "2026-01-01" || !reflect.DeepEqual(q.timeline.Query().Exact, p.timeline.Query().Exact) || len(q.timeline.Query().Filters) != 1 {
 		t.Fatal(q)
 	}
-	if p.draft.Text() == q.draft.Text() {
+	if p.timeline.Draft().Text() == q.timeline.Draft().Text() {
 		t.Fatal("new tab modified source")
 	}
-	q.query.Tips[0] = "changed"
-	if p.query.Tips[0] == "changed" {
+	{
+		nextQuery := q.timeline.Query()
+		nextQuery.Tips[0] = "changed"
+		q.timeline = q.timeline.WithQuery(nextQuery)
+	}
+	if p.timeline.Query().Tips[0] == "changed" {
 		t.Fatal("shared scope")
 	}
 	q = prepareIdentitySearch(s, p, co, "提交者", false)
-	if q != p || q.draft.Text() != "<build@example.test>" || q.draft.Kind() != "提交者" || !q.recordSearch {
+	if q != p || q.timeline.Draft().Text() != "<build@example.test>" || q.timeline.Draft().Kind() != "提交者" || !q.recordSearch {
 		t.Fatal(q)
 	}
 	if searchterm.Identity("Same", "") != "Same" {
@@ -45,7 +49,7 @@ func TestIdentityMenuIntentPublishesActualQueryAndKeepsSource(t *testing.T) {
 		a, p, wait := readingFixture(t)
 		s := a.current()
 		before := len(a.commands.order)
-		oldQuery := cloneUIQuery(p.query)
+		oldQuery := cloneUIQuery(p.timeline.Query())
 		mode := "current"
 		if newTab {
 			mode = "new"
@@ -57,11 +61,11 @@ func TestIdentityMenuIntentPublishesActualQueryAndKeepsSource(t *testing.T) {
 		r, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
 		r = wait(r)
 		target := s.current()
-		if r.Status != "completed" || r.CommandID != "identity.search" || target.query.Text != "<reading@example.test>" || len(target.commits) == 0 || len(r.Receipts) == 0 || !retainedCommandRecord(t, a, r.ActionID).AfterApplied {
-			t.Fatal("identity intent did not apply real query/body", r.Status, r.Error, target.query)
+		if r.Status != "completed" || r.CommandID != "identity.search" || target.timeline.Query().Text != "<reading@example.test>" || target.timeline.Len() == 0 || len(r.Receipts) == 0 || !retainedCommandRecord(t, a, r.ActionID).AfterApplied {
+			t.Fatal("identity intent did not apply real query/body", r.Status, r.Error, target.timeline.Query())
 		}
-		if newTab && (target == p || !reflect.DeepEqual(p.query, oldQuery)) || !newTab && target != p {
-			t.Fatalf("identity target/source changed: new=%v same=%v before=%#v after=%#v", newTab, target == p, oldQuery, p.query)
+		if newTab && (target == p || !reflect.DeepEqual(p.timeline.Query(), oldQuery)) || !newTab && target != p {
+			t.Fatalf("identity target/source changed: new=%v same=%v before=%#v after=%#v", newTab, target == p, oldQuery, p.timeline.Query())
 		}
 	}
 }
@@ -107,10 +111,10 @@ func TestRecordedSearchReplaysFrozenQueryAndVersion(t *testing.T) {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
 	}
 	p := newPage(r, "", "revision")
-	p.query = gitread.Query{Tips: []string{"version"}, Exact: []string{"id"}, Text: "old", Kind: "作者", Regexp: true, Path: "src", Filters: []gitread.HistoryFilter{{Path: "docs", Since: "2026-01-01"}}}
-	v := makeSearchRecord(s, p, p.query, false)
+	p.timeline = p.timeline.WithQuery(gitread.Query{Tips: []string{"version"}, Exact: []string{"id"}, Text: "old", Kind: "作者", Regexp: true, Path: "src", Filters: []gitread.HistoryFilter{{Path: "docs", Since: "2026-01-01"}}})
+	v := makeSearchRecord(s, p, p.timeline.Query(), false)
 	q := prepareRecordedSearch(r, v)
-	if q.kind != "revision" || q.draft.Text() != "old" || !q.draft.Regexp() || !reflect.DeepEqual(q.query.Filters, v.Query.Filters) || q.query.Tips[0] != "version" {
+	if q.kind != "revision" || q.timeline.Draft().Text() != "old" || !q.timeline.Draft().Regexp() || !reflect.DeepEqual(q.timeline.Query().Filters, v.Query.Filters) || q.timeline.Query().Tips[0] != "version" {
 		t.Fatal(q)
 	}
 	changed := v
@@ -120,10 +124,10 @@ func TestRecordedSearchReplaysFrozenQueryAndVersion(t *testing.T) {
 		t.Fatal("scope omitted from ID")
 	}
 	p.sourceRev = "WORKTREE"
-	p.draft = p.draft.WithText("code").WithRegexp(true)
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("code").WithRegexp(true))
 	v = makeSearchRecord(s, p, gitread.Query{Text: "code", Regexp: true}, true)
 	q = prepareRecordedSearch(r, v)
-	if q.kind != "search" || q.sourceRev != "WORKTREE" || q.draft.Text() != "code" || !q.draft.Regexp() {
+	if q.kind != "search" || q.sourceRev != "WORKTREE" || q.timeline.Draft().Text() != "code" || !q.timeline.Draft().Regexp() {
 		t.Fatal(q)
 	}
 }
@@ -171,8 +175,8 @@ func TestSearchToolbarAndGeneratedTitlesAcrossLocalesAndWidths(t *testing.T) {
 			a.prefs.Language = locale
 			s := a.current()
 			p := s.current()
-			p.query = gitread.Query{Kind: "作者", Text: "Alice"}
-			p.draft = p.draft.WithKind("作者").WithText("Alice")
+			p.timeline = p.timeline.WithQuery(gitread.Query{Kind: "作者", Text: "Alice"})
+			p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithKind("作者").WithText("Alice"))
 			tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, width, 500)
 			tt.SetLocale(locale)
 			for _, label := range []string{"历史搜索", "搜索记录与收藏", "更多"} {

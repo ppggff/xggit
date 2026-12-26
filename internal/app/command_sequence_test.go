@@ -96,8 +96,8 @@ func TestSequenceWaitsForAsyncReadsAndUsesFrozenDefinition(t *testing.T) {
 	auxiliaryRun(t, a, "commands.definition.save", cmdexec.Args{Target: child})
 	result = drainSequence(t, a, q, result)
 	view := sequenceView(t, result)
-	if result.Status != "completed" || p.query.Text != "First" || view.Definitions[child] != 1 || a.commands.definitions.entry(child).record.Revision != 2 || p.primaryJob.Busy || p.detailJob.Busy || p.fileJob.Busy {
-		t.Fatal("definition drift or early task barrier", result, p.query.Text)
+	if result.Status != "completed" || p.timeline.Query().Text != "First" || view.Definitions[child] != 1 || a.commands.definitions.entry(child).record.Revision != 2 || p.primaryJob.Busy || p.detailJob.Busy || p.fileJob.Busy {
+		t.Fatal("definition drift or early task barrier", result, p.timeline.Query().Text)
 	}
 	run := sequenceOf(a.commands.executions[result.RequestID])
 	if run.plan != nil || run.sources != nil || run.stack != nil || run.active != nil {
@@ -188,7 +188,7 @@ func TestSequenceNewPageOutputAndImplicitContext(t *testing.T) {
 	}
 	result = drainSequence(t, a, q, result)
 	view := sequenceView(t, result)
-	if result.Status != "completed" || a.current().current() == p || a.current().current().query.Text != "First" || view.Steps[0].Outputs["page"] != a.current().current().id {
+	if result.Status != "completed" || a.current().current() == p || a.current().current().timeline.Query().Text != "First" || view.Steps[0].Outputs["page"] != a.current().current().id {
 		t.Fatal("new page did not become the sequence context", result)
 	}
 }
@@ -269,7 +269,7 @@ func TestSequenceReusedReadWaitsAndCancelDoesNotStopProducer(t *testing.T) {
 		t.Cleanup(store.Close)
 		a.commands.definitions.store = store
 		_, a.commands.definitions.key = store.Snapshot()
-		oid := p.commits[1].OID
+		oid := p.timeline.ID(1)
 		root := saveSequence(t, a, fmt.Sprintf(`{"name":"reused","steps":[{"command":"history.select","arguments":{"mode":"replace","commits":[%q]}},{"command":"editor.configure","arguments":{"scope":"defaults","columns":"1"}}]}`, oid))
 		auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "command-library"})
 		producer := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{oid}})
@@ -313,7 +313,7 @@ func TestSequenceLaterReadsRetainCapturedGitExecutor(t *testing.T) {
 	}
 	a.prefs.GitExecutable = "/missing/git-after-admission"
 	result = drainSequence(t, a, q, result)
-	if result.Status != "completed" || p.query.Text != "Second" {
+	if result.Status != "completed" || p.timeline.Query().Text != "Second" {
 		t.Fatal("later step used live changed Git configuration", result)
 	}
 	for _, step := range sequenceView(t, result).Steps {

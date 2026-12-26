@@ -44,7 +44,7 @@ func TestSourceSwitchRealGitReadingIsolationFailureAndReturn(t *testing.T) {
 	})
 	c := a.catalog.Store().Snapshot()
 	base, _ := c.Resolve(p.repo.Identity())
-	p.draft = p.draft.WithText("original draft")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("original draft"))
 	original := a.current()
 	target := secondSourceRepo(t)
 	r := profileRun(t, a, wait, "repo.source.configure", map[string]any{"repository": base.EntryID, "path": target})
@@ -68,7 +68,7 @@ func TestSourceSwitchRealGitReadingIsolationFailureAndReturn(t *testing.T) {
 	}
 	c = a.catalog.Store().Snapshot()
 	newRef, _ := c.Resolve(target)
-	if newRef.EntryID != base.EntryID || newRef.SourceID == base.SourceID || a.sessions.Len() != 1 || a.current() == original || a.current().current().draft.Text() != "" {
+	if newRef.EntryID != base.EntryID || newRef.SourceID == base.SourceID || a.sessions.Len() != 1 || a.current() == original || a.current().current().timeline.Draft().Text() != "" {
 		t.Fatal("source state leaked", newRef)
 	}
 	saved, ok := a.catalogReading(base)
@@ -85,7 +85,7 @@ func TestSourceSwitchRealGitReadingIsolationFailureAndReturn(t *testing.T) {
 		t.Fatal("invalid source replaced page", r)
 	}
 	r = profileRun(t, a, wait, "repo.source.select", map[string]any{"repository": base.EntryID, "target": base.SourceID})
-	if r.Status != "completed" || a.current().current().draft.Text() != "original draft" {
+	if r.Status != "completed" || a.current().current().timeline.Draft().Text() != "original draft" {
 		t.Fatal("return did not restore", r)
 	}
 	if len(a.catalog.Store().Snapshot().Entries[base.EntryID].Sources) != 2 {
@@ -141,7 +141,7 @@ func TestSourceChangeRecoveryAndProfileDraftNoReplay(t *testing.T) {
 	a.save()
 	catalogLoadForTest(t, a)
 	a.syncCatalog(s.repo)
-	p.draft = p.draft.WithText("old source draft")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("old source draft"))
 	a.captureSessions()
 	saved := a.prefs.OpenSessions[0]
 	base, _ := a.catalog.Store().Snapshot().Resolve(s.repo.Identity())
@@ -257,7 +257,7 @@ func TestSourceReturnRestoresLastLinkedWorktree(t *testing.T) {
 	}
 	a.current().repo = r
 	p.repo = r
-	p.draft = p.draft.WithText("linked draft")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("linked draft"))
 	a.syncCatalog(r)
 	base, _ := a.catalog.Store().Snapshot().Resolve(r.Identity())
 	target := secondSourceRepo(t)
@@ -266,7 +266,7 @@ func TestSourceReturnRestoresLastLinkedWorktree(t *testing.T) {
 		t.Fatal(result)
 	}
 	result = profileRun(t, a, wait, "repo.source.select", map[string]any{"repository": base.EntryID, "target": base.SourceID})
-	if result.Status != "completed" || a.current().repo.Path != r.Path || a.current().current().draft.Text() != "linked draft" {
+	if result.Status != "completed" || a.current().repo.Path != r.Path || a.current().current().timeline.Draft().Text() != "linked draft" {
 		t.Fatal("linked reading lost", result, a.current().repo.Path)
 	}
 }

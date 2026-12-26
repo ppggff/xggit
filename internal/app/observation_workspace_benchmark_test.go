@@ -18,27 +18,33 @@ func multiRepositoryObservationFixture() *App {
 		s := &session{repo: r}
 		p := newPage(r, "history", "history")
 		p.id = fmt.Sprintf("history-%d", k)
-		p.query = gitread.Query{Tips: []string{r.Head}, Order: "date"}
-		p.commits = make([]gitread.Commit, 724)
-		p.canFold = map[string]bool{}
-		for i := range p.commits {
-			p.commits[i] = gitread.Commit{OID: fmt.Sprintf("%040x", i+k+1), Message: "window"}
-		}
-		for i := range len(p.commits) - 2 {
-			c := &p.commits[i]
-			c.Parents = []string{p.commits[i+1].OID}
-			if i%4 == 0 {
-				c.Parents = append(c.Parents, p.commits[i+2].OID)
-				p.canFold[c.OID] = i%8 == 0
+		p.timeline = p.timeline.WithQuery(gitread.Query{Tips: []string{r.Head}, Order: "date"})
+		p.timeline = p.timeline.WithCommits(make([]gitread.Commit, 724))
+		p.timeline = p.timeline.WithCanFold(map[string]bool{})
+		{
+			nextCommits := p.timeline.Commits()
+			nextCanFold := p.timeline.CanFold()
+			for i := range nextCommits {
+				nextCommits[i] = gitread.Commit{OID: fmt.Sprintf("%040x", i+k+1), Message: "window"}
 			}
+			for i := range p.timeline.Len() - 2 {
+				c := &nextCommits[i]
+				c.Parents = []string{nextCommits[i+1].OID}
+				if i%4 == 0 {
+					c.Parents = append(c.Parents, nextCommits[i+2].OID)
+					nextCanFold[c.OID] = i%8 == 0
+				}
+			}
+			p.timeline = p.timeline.WithCommits(nextCommits).WithCanFold(nextCanFold)
 		}
-		p.graph = graph.BuildIndexed(p.commits, nil)
-		p.commit = p.commits[0]
-		p.row = 0
-		p.selected.Add(p.commit.OID)
+
+		p.timeline = p.timeline.WithGraph(graph.BuildIndexed(p.timeline.Commits(), nil))
+		p.commit = p.timeline.Commits()[0]
+		p.timeline = p.timeline.WithRow(0)
+		p.timeline = p.timeline.Adding(p.commit.OID)
 		for i := range 200 {
 			name := fmt.Sprintf("refs/remotes/upstream-%d/topic-%d", i%12, i)
-			s.refs = append(s.refs, gitread.Ref{Kind: "remote", Name: name, OID: p.commits[i].OID})
+			s.refs = append(s.refs, gitread.Ref{Kind: "remote", Name: name, OID: p.timeline.ID(i)})
 		}
 		s.pages = workspacenav.Of(p)
 		for j, kind := range []string{"search", "artifact", "artifact"} {

@@ -43,15 +43,15 @@ func (a *App) projectShellStatus(c *ui.Context) shellStatusFrame {
 	if s := a.current(); s != nil && s.repo != nil && s.current() != nil && v.ProgressLabel == "" {
 		p := s.current()
 		b := &p.enrich
-		if !b.hidden && b.index == p.historyIndex && !p.historyFilter().reading {
+		if !b.state.Hidden() && b.state.Current(p.historyIndex) && !p.historyFilter().reading {
 			if label, action, mode := b.status(s, now, c.Locale()); label != "" {
-				if d := shellProgressDelay - now.Sub(b.started); d > 0 {
+				if d := shellProgressDelay - now.Sub(b.state.Progress().Started); d > 0 {
 					if f.wake == 0 || f.wake > d {
 						f.wake = d
 					}
 				} else {
 					v.ProgressLabel = label
-					v.Background = shellview.Control{Key: "enrichment", Label: action, Tooltip: b.failure}
+					v.Background = shellview.Control{Key: "enrichment", Label: action, Tooltip: b.state.Progress().Failure}
 					v.HideProgress = shellview.Control{Key: "hide-enrichment", Label: "×", Tooltip: tr(c, "隐藏进度，保留后台任务")}
 					f.requests[v.Background.Key] = a.backgroundRequest(s, p, mode)
 					f.requests[v.HideProgress.Key] = a.backgroundRequest(s, p, "hide")

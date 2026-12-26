@@ -13,9 +13,9 @@ import (
 func TestTextInputNativePendingEditCannotWriteSameIDReplacement(t *testing.T) {
 	for _, guarded := range []bool{false, true} {
 		a, s, old := operationFixture(t)
-		old.draft = old.draft.WithText("seed")
+		old.timeline = old.timeline.WithDraft(old.timeline.Draft().WithText("seed"))
 		next := newPage(old.repo, "replacement", "history")
-		next.id, next.draft = old.id, next.draft.WithText("seed")
+		next.id, next.timeline = old.id, next.timeline.WithDraft(next.timeline.Draft().WithText("seed"))
 		replace := false
 		tt := ui.NewTester(func(c *ui.Context) {
 			if replace {
@@ -26,9 +26,9 @@ func TestTextInputNativePendingEditCannotWriteSameIDReplacement(t *testing.T) {
 			p := s.current()
 			var edit viewui.TextEdit
 			if guarded {
-				edit = renderTextValueForTest(c, a, pageFocusKey(p, "query"), p.draft.Text())
+				edit = renderTextValueForTest(c, a, pageFocusKey(p, "query"), p.timeline.Draft().Text())
 			} else {
-				edit = viewui.TextInput(c, pageFocusKey(p, "query"), "unsafe-stable-only", p.draft.Text(), viewui.TextDecoration{})
+				edit = viewui.TextInput(c, pageFocusKey(p, "query"), "unsafe-stable-only", p.timeline.Draft().Text(), viewui.TextDecoration{})
 			}
 			input := edit.Element.Width(220).Label("field")
 			if input.Changed() {
@@ -41,10 +41,10 @@ func TestTextInputNativePendingEditCannotWriteSameIDReplacement(t *testing.T) {
 		replace = true
 		tt.Type("late") // Native input reaches the old client before the next draw.
 		if guarded {
-			if old.draft.Text() != "seed" || next.draft.Text() != "seed" || len(a.commands.order) != 0 {
-				t.Fatal("old native input wrote replacement", old.draft.Text(), next.draft.Text())
+			if old.timeline.Draft().Text() != "seed" || next.timeline.Draft().Text() != "seed" || len(a.commands.order) != 0 {
+				t.Fatal("old native input wrote replacement", old.timeline.Draft().Text(), next.timeline.Draft().Text())
 			}
-		} else if next.draft.Text() == "seed" {
+		} else if next.timeline.Draft().Text() == "seed" {
 			t.Fatal("counterexample no longer exercises pending native input; revisit test")
 		}
 	}
@@ -60,8 +60,8 @@ func TestTextInputHistoryDraftAndEnterPublishActualState(t *testing.T) {
 	tt.Key(ui.Cmd, ui.KeyA)
 	before := len(a.commands.order)
 	tt.Type("First")
-	if p.draft.Text() != "First" || p.query.Text != "Second" || p.primaryJob.Busy || len(a.commands.order) != before+1 {
-		t.Fatal("typing wrote applied query or bypassed command", p.draft.Text(), p.query.Text)
+	if p.timeline.Draft().Text() != "First" || p.timeline.Query().Text != "Second" || p.primaryJob.Busy || len(a.commands.order) != before+1 {
+		t.Fatal("typing wrote applied query or bypassed command", p.timeline.Draft().Text(), p.timeline.Query().Text)
 	}
 	draft, _ := a.UICommandResult(a.commands.order[before])
 	if draft.CommandID != "search.input" || draft.Status != "completed" || len(draft.Receipts) == 0 {
@@ -70,17 +70,17 @@ func TestTextInputHistoryDraftAndEnterPublishActualState(t *testing.T) {
 	tt.Key(0, ui.KeyEnter)
 	r, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
 	r = wait(r)
-	if r.CommandID != "history.search" || r.Status != "completed" || p.query.Text != "First" || len(p.commits) != 1 || p.commits[0].Subject() != "First" || len(r.Receipts) == 0 {
-		t.Fatal("Enter did not execute latest text", r.Status, r.Error, p.query.Text)
+	if r.CommandID != "history.search" || r.Status != "completed" || p.timeline.Query().Text != "First" || p.timeline.Len() != 1 || p.timeline.Commits()[0].Subject() != "First" || len(r.Receipts) == 0 {
+		t.Fatal("Enter did not execute latest text", r.Status, r.Error, p.timeline.Query().Text)
 	}
 }
 
 func TestTextInputNativePendingEditCannotCrossRepositoryWithSamePageID(t *testing.T) {
 	a, _, old := operationFixture(t)
-	old.draft = old.draft.WithText("seed")
+	old.timeline = old.timeline.WithDraft(old.timeline.Draft().WithText("seed"))
 	r := gitread.Placeholder(t.TempDir())
 	next := newPage(r, "replacement source", "history")
-	next.id, next.draft = old.id, next.draft.WithText("seed")
+	next.id, next.timeline = old.id, next.timeline.WithDraft(next.timeline.Draft().WithText("seed"))
 	a.sessions.Append(&session{commandEpoch: historyCommandIdentity.Add(1), repo: r, pages: workspacenav.Of(next)})
 	switchNext := false
 	tt := ui.NewTester(func(c *ui.Context) {
@@ -90,7 +90,7 @@ func TestTextInputNativePendingEditCannotCrossRepositoryWithSamePageID(t *testin
 		}
 		s := a.current()
 		p := s.current()
-		edit := renderTextValueForTest(c, a, pageFocusKey(p, "query"), p.draft.Text())
+		edit := renderTextValueForTest(c, a, pageFocusKey(p, "query"), p.timeline.Draft().Text())
 		if edit.Element.Width(220).Label("field").Changed() {
 			a.invokePageCommand("search.input", "button", s, p, cmdexec.Args{Query: cmdexec.Text(edit.Value)})
 		}
@@ -100,8 +100,8 @@ func TestTextInputNativePendingEditCannotCrossRepositoryWithSamePageID(t *testin
 	}
 	switchNext = true
 	tt.Type("late")
-	if old.draft.Text() != "seed" || next.draft.Text() != "seed" || len(a.commands.order) != 0 {
-		t.Fatal("old native edit crossed repository owner", old.draft.Text(), next.draft.Text())
+	if old.timeline.Draft().Text() != "seed" || next.timeline.Draft().Text() != "seed" || len(a.commands.order) != 0 {
+		t.Fatal("old native edit crossed repository owner", old.timeline.Draft().Text(), next.timeline.Draft().Text())
 	}
 }
 
@@ -110,11 +110,11 @@ func TestTextInputHistorySearchExplicitOwnerCannotBorrowForeground(t *testing.T)
 	owner := a.current()
 	r := gitread.Placeholder(t.TempDir())
 	other := newPage(r, "unrelated tag", "tag")
-	other.draft = other.draft.WithText("foreground draft")
+	other.timeline = other.timeline.WithDraft(other.timeline.Draft().WithText("foreground draft"))
 	a.sessions.Append(&session{repo: r, pages: workspacenav.Of(other)})
 	a.sessions.SelectAt(1)
 	result := wait(a.ExecuteUICommand(a.pageExportRequest("history.search", cmdexec.Args{Repository: a.repositoryCommandKey(owner), Page: p.id, Kind: "message", Query: cmdexec.Text("First")})))
-	if result.Status != "completed" || a.current().current() != other || other.draft.Text() != "foreground draft" || p.query.Text != "First" || len(p.commits) != 1 || p.commits[0].Subject() != "First" {
+	if result.Status != "completed" || a.current().current() != other || other.timeline.Draft().Text() != "foreground draft" || p.timeline.Query().Text != "First" || p.timeline.Len() != 1 || p.timeline.Commits()[0].Subject() != "First" {
 		t.Fatal("explicit search borrowed foreground", result.Status, result.Error)
 	}
 }

@@ -99,8 +99,8 @@ func TestDiscoveryShortCategoryLists(t *testing.T) {
 			h.Key(0, ui.KeyEnter)
 			settleKeyboard(h)
 			r := mustUICommandResult(t, b, b.commands.order[len(b.commands.order)-1])
-			if r.CommandID != "search.input" || r.Status != "completed" || p.draft.Kind() != tc.kind || p.draft.Text() != tc.query {
-				t.Fatal("history choice", r.CommandID, r.Status, p.draft.Kind(), p.draft.Text())
+			if r.CommandID != "search.input" || r.Status != "completed" || p.timeline.Draft().Kind() != tc.kind || p.timeline.Draft().Text() != tc.query {
+				t.Fatal("history choice", r.CommandID, r.Status, p.timeline.Draft().Kind(), p.timeline.Draft().Text())
 			}
 		})
 	}
@@ -155,13 +155,17 @@ func TestDiscoveryConditionPanelPreservesFilters(t *testing.T) {
 	a := sidebarFixture(t)
 	s := a.current()
 	p := s.current()
-	p.draft = p.draft.WithFilter(gitread.HistoryFilter{Path: "unsent"})
-	p.query.Path, p.query.Since = "src", "2026-01-01"
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithFilter(gitread.HistoryFilter{Path: "unsent"}))
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Path, nextQuery.Since = "src", "2026-01-01"
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, 500, 322)
 	settleKeyboard(tt)
 	for _, label := range []string{"收起已应用条件", "展开已应用条件"} {
 		target := label
-		if p.conditionsHidden {
+		if p.timeline.ConditionsHidden() {
 			target = "条件 · 2"
 		}
 		if err := tt.Click(target); err != nil {
@@ -169,7 +173,7 @@ func TestDiscoveryConditionPanelPreservesFilters(t *testing.T) {
 		}
 		settleKeyboard(tt)
 		hide := label == "收起已应用条件"
-		if p.conditionsHidden != hide || tt.HasText("当前筛选条件") == hide || p.draft.Filter().Path != "unsent" || len(p.included) != 1 || len(p.hidden) != 1 {
+		if p.timeline.ConditionsHidden() != hide || tt.HasText("当前筛选条件") == hide || p.timeline.Draft().Filter().Path != "unsent" || len(p.timeline.Included()) != 1 || len(p.timeline.Hidden()) != 1 {
 			t.Fatal(label, a.error, tt.Texts())
 		}
 		r := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
@@ -180,7 +184,7 @@ func TestDiscoveryConditionPanelPreservesFilters(t *testing.T) {
 		state := decodeAppPageInputs(encodeAppPageInputs(*captureInputs(p)))
 		count := len(a.commands.order)
 		applyInputs(restored, &state)
-		if restored.conditionsHidden != hide || restored.draft.Filter().Path != "unsent" || len(a.commands.order) != count {
+		if restored.timeline.ConditionsHidden() != hide || restored.timeline.Draft().Filter().Path != "unsent" || len(a.commands.order) != count {
 			t.Fatal("condition visibility not restored")
 		}
 	}

@@ -36,7 +36,7 @@ func TestSidebarRealSSHStateLeafAndOwnedCancellation(t *testing.T) {
 	}
 	run("repo.ssh.open", cmdexec.Args{Host: f.Host, Path: f.Repo, Git: dir + "/git", Adapter: "ssh-native"})
 	s, p := a.current(), a.current().current()
-	if len(p.commits) != 2 {
+	if p.timeline.Len() != 2 {
 		t.Fatal("incomplete actual remote history")
 	}
 	// In-memory sidebar state needs neither a Git binding nor a live executable.
@@ -47,7 +47,7 @@ func TestSidebarRealSSHStateLeafAndOwnedCancellation(t *testing.T) {
 		t.Fatal("sidebar expansion started unrelated roots/reads")
 	}
 	f.remote(t, "printf normal > "+owned+"/mode")
-	target := p.commits[len(p.commits)-1].OID
+	target := p.timeline.ID(p.timeline.Len() - 1)
 	run("favorite.set", cmdexec.Args{Kind: "commit", Target: target, Name: "owned remote old commit", Enabled: cmdexec.Bool(true)})
 	key := ""
 	for _, row := range a.sideRows(s) {

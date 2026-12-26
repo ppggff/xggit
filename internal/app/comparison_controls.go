@@ -40,7 +40,7 @@ func comparisonHistoryControls(f *historyFrame, v *historyview.Values, rows hist
 		} else {
 			v.LoadControls = []historyview.Control{f.control(f.tr("显示全部历史"), "", "layout.panel", cmdexec.Args{Panel: compare.Items, Visible: cmdexec.Bool(false)}, false, false)}
 		}
-		v.Count = fmt.Sprintf(f.tr("%d 条"), len(rows.layout.Rows))
+		v.Count = fmt.Sprintf(f.tr("%d 条"), rows.layout.Len())
 		return
 	}
 

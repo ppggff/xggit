@@ -13,7 +13,7 @@ import (
 func TestSidebarFoldButtonTogglesFromActualExpansion(t *testing.T) {
 	a := sidebarFixture(t)
 	s := a.current()
-	s.current().hidden = map[string]bool{}
+	s.current().timeline = s.current().timeline.WithHidden(map[string]bool{})
 	sidebarRun(t, a, "tree.expand", cmdexec.Args{Tree: "sidebar", Expanded: cmdexec.Bool(true)})
 	tt := ui.NewTester(func(c *ui.Context) { a.sidebar(c, s) }, 260, 600)
 	if err := tt.Click("折叠侧栏分组"); err != nil {

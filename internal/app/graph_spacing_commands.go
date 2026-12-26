@@ -4,34 +4,21 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
-	"strings"
 
 	"xggit/internal/cmdexec"
-	"xggit/internal/feature"
+	"xggit/internal/feature/history"
 	"xggit/internal/historyview"
 	"xggit/internal/navigationview"
 )
 
-const graphSpacingSaved = "settings.graph.spacing.saved"
-
-func (a *App) resolveGraphSpacing(args cmdexec.Args) (*auxiliaryIntent, error) {
-	if a.closing {
-		return nil, fmt.Errorf("应用正在关闭")
-	}
-	spacing, err := a.graphSpacingValue(args.Value)
-	if err != nil {
-		return nil, err
-	}
-	before := historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing)
-	v := &auxiliaryIntent{kind: graphSpacingSaved, changed: before != spacing}
-	feature.PanelFact.Set(&v.before, &feature.PanelSummary{Panel: "history-graph", Key: strconv.Itoa(before)})
-	feature.PanelFact.Set(&v.after, &feature.PanelSummary{Panel: "history-graph", Key: strconv.Itoa(spacing)})
-	v.validate = func() error {
-		if historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing) != before {
-			return fmt.Errorf("%s", a.tr("分支图间距已变化，请重新选择"))
-		}
-		return nil
-	}
+// Application coordination. Persist the feature's change and rebase
+// the settings editor only after that write has succeeded.
+func (h *historyHost) LaneSpacing() int { return h.a.prefs.GraphLaneSpacing }
+func (h *historyHost) SetSpacing(e *cmdexec.Execution, change history.Spacing) error {
+	a := h.a
+	before, spacing := change.Before(), change.After()
+	v := &auxiliaryIntent{kind: history.SpacingSaved, changed: before != spacing}
+	v.before, v.after = change.Targets()
 	v.persist = func() error {
 		next := a.prefs
 		next.GraphLaneSpacing = spacing
@@ -46,22 +33,10 @@ func (a *App) resolveGraphSpacing(args cmdexec.Args) (*auxiliaryIntent, error) {
 			a.settings.State = a.settings.State.Rebased(before, spacing, a.tr)
 		}
 	}
-	return v, nil
+	return a.publishAuxiliary(e, v)
 }
-
 func (a *App) graphSpacingValue(value string) (int, error) {
-	spacing, err := strconv.Atoi(strings.TrimSpace(value))
-	if err != nil || spacing < historyview.MinGraphLaneSpacing || spacing > historyview.MaxGraphLaneSpacing {
-		return 0, fmt.Errorf(a.tr("分支图间距必须是 %d–%d 点之间的整数"), historyview.MinGraphLaneSpacing, historyview.MaxGraphLaneSpacing)
-	}
-	return spacing, nil
-}
-
-func (a *App) applyGraphSpacing(e *cmdexec.Execution) error {
-	if err := e.Kernel.RequireEffects(graphSpacingSaved); err != nil {
-		return err
-	}
-	return a.publishAuxiliary(e, auxiliaryOf(e))
+	return history.GraphSpacing(value, func(key string) string { return a.tr(key) })
 }
 
 func historyGraphSpacingMenu(f *historyFrame, current int) historyview.MenuItem {

@@ -84,8 +84,8 @@ func TestLocationFromRestoredReader(t *testing.T) {
 				t.Fatal(got.Error)
 			}
 			if target == "outside" {
-				if s.current().kind != "revision" || s.current().commit.Subject() != "Second" || main.parkedReading() != snapshot || main.query.Text != "First" {
-					t.Fatal("outside location lost saved scope", s.current().kind, main.query)
+				if s.current().kind != "revision" || s.current().commit.Subject() != "Second" || main.parkedReading() != snapshot || main.timeline.Query().Text != "First" {
+					t.Fatal("outside location lost saved scope", s.current().kind, main.timeline.Query())
 				}
 				return
 			}
@@ -93,11 +93,11 @@ func TestLocationFromRestoredReader(t *testing.T) {
 			if target == "HEAD" {
 				want = "Second"
 			}
-			if s.current() != main || !main.primaryReady || main.parkedReading() != nil || main.detail.next.reading != nil || main.commit.Subject() != want || main.selected.Len() != 1 || s.pages.Len() != 2 {
+			if s.current() != main || !main.primaryReady || main.parkedReading() != nil || main.detail.next.reading != nil || main.commit.Subject() != want || main.timeline.Selected().Len() != 1 || s.pages.Len() != 2 {
 				t.Fatalf("wrong restored selection: %s, ready %v, %s", s.current().kind, main.primaryReady, main.commit.Subject())
 			}
-			if target == "latest" && main.query.Text != "First" {
-				t.Fatal("lost saved filter", main.query)
+			if target == "latest" && main.timeline.Query().Text != "First" {
+				t.Fatal("lost saved filter", main.timeline.Query())
 			}
 			a.maintainPageRestores()
 			if main.primaryJob.Busy || pageSnapshot(main).Commit != main.commit.OID {

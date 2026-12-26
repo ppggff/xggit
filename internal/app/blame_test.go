@@ -11,7 +11,7 @@ import (
 
 func TestExplicitBlameLocationSupersedesSavedHistorySelection(t *testing.T) {
 	p := newPage(&gitread.Repo{}, "history", "history")
-	p.query = gitread.Query{Tips: []string{"root"}, Text: "keep"}
+	p.timeline = p.timeline.WithQuery(gitread.Query{Tips: []string{"root"}, Text: "keep"})
 	saved := &savedPage{Commit: "old", CurrentPath: "old.go"}
 	p.awaitRestore(saved)
 	p.detail.next.path = "old.go"
@@ -21,7 +21,7 @@ func TestExplicitBlameLocationSupersedesSavedHistorySelection(t *testing.T) {
 	if !canceled || p.parkedReading() != nil || p.restoring() || p.listTarget() != nil || p.detail.next.path != "" {
 		t.Fatal("saved selection can override explicit location")
 	}
-	if p.query.Text != "keep" || p.query.Tips[0] != "root" {
+	if p.timeline.Query().Text != "keep" || p.timeline.Query().Tips[0] != "root" {
 		t.Fatal("location cleared history filters")
 	}
 }

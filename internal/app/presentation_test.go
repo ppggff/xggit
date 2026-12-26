@@ -28,9 +28,9 @@ func TestSidebarColumnsAndHoverActions(t *testing.T) {
 	if s.current() == nil {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
 	}
-	s.current().included = map[string]bool{"refs/heads/a": true}
-	s.current().hidden = map[string]bool{}
-	s.current().referenceMode = "selected"
+	s.current().timeline = s.current().timeline.WithIncluded(map[string]bool{"refs/heads/a": true})
+	s.current().timeline = s.current().timeline.WithHidden(map[string]bool{})
+	s.current().timeline = s.current().timeline.WithReferenceMode("selected")
 	a.sessions = workspacenav.Of(s)
 	tt := ui.NewTester(func(c *ui.Context) { a.sidebar(c, s) }, 300, 500)
 	leaf, ok := tt.Find("a")
@@ -68,8 +68,12 @@ func TestSidebarColumnsAndHoverActions(t *testing.T) {
 	if _, ok := tt.Find("隐藏此引用"); ok {
 		t.Fatal("actions remained after mouse left")
 	}
-	s.current().included = map[string]bool{}
-	s.current().hidden["refs/heads/a"] = true
+	s.current().timeline = s.current().timeline.WithIncluded(map[string]bool{})
+	{
+		nextHidden := s.current().timeline.Hidden()
+		nextHidden["refs/heads/a"] = true
+		s.current().timeline = s.current().timeline.WithHidden(nextHidden)
+	}
 	tt.Frame()
 	hidden, _ := tt.Find("a")
 	if hidden.X != leaf.X {
@@ -92,8 +96,8 @@ func TestRefsOnlyPreservesHistoryScope(t *testing.T) {
 	if s.current() == nil {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
 	}
-	s.current().included = map[string]bool{"refs/heads/a": true}
-	s.current().referenceMode = "selected"
+	s.current().timeline = s.current().timeline.WithIncluded(map[string]bool{"refs/heads/a": true})
+	s.current().timeline = s.current().timeline.WithReferenceMode("selected")
 	a.prefs.Stars["test"] = []bookmark.Bookmark{{Kind: "commit", Target: "abc", Label: "commit"}, {Kind: "branch", Target: "refs/heads/a", Label: "a"}}
 	rows := a.sideRows(s)
 	n := 0
@@ -105,7 +109,7 @@ func TestRefsOnlyPreservesHistoryScope(t *testing.T) {
 			}
 		}
 	}
-	if n != 2 || !s.current().included["refs/heads/a"] {
+	if n != 2 || !s.current().timeline.Included()["refs/heads/a"] {
 		t.Fatal("lost reference or changed history")
 	}
 }
@@ -186,12 +190,20 @@ func TestConditionSummaryGroupsReferenceLabels(t *testing.T) {
 	if s.current() == nil {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
 	}
-	s.current().included = map[string]bool{"refs/heads/a": true, "refs/tags/v1": true}
-	s.current().hidden = map[string]bool{"refs/remotes/origin/old": true}
-	s.current().referenceMode = "selected"
+	s.current().timeline = s.current().timeline.WithIncluded(map[string]bool{"refs/heads/a": true, "refs/tags/v1": true})
+	s.current().timeline = s.current().timeline.WithHidden(map[string]bool{"refs/remotes/origin/old": true})
+	s.current().timeline = s.current().timeline.WithReferenceMode("selected")
 	p := s.current()
-	p.query.Text = "fix"
-	p.query.Kind = "提交信息"
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Text = "fix"
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Kind = "提交信息"
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	got := historyConditionsSummary(historyConditions(s, p))
 	if got != "引用：a、v1 · 隐藏：origin/old · 提交信息：fix" {
 		t.Fatal(got)
@@ -236,7 +248,7 @@ func TestSidebarDisplayModesAndLegacyRestore(t *testing.T) {
 	if s.current() == nil {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
 	}
-	s.current().hidden = map[string]bool{"hidden": true}
+	s.current().timeline = s.current().timeline.WithHidden(map[string]bool{"hidden": true})
 	for _, tc := range []struct {
 		mode, kind, target string
 		want               bool
@@ -278,8 +290,8 @@ func TestSidebarSelectionAndFavoriteStayInTheirColumns(t *testing.T) {
 		p := newPage(s.repo, "history", "history")
 		s.pages = workspacenav.Of(p)
 		p.sidebar = p.sidebar.WithCollapsed(map[string]bool{"收藏": true})
-		p.included = map[string]bool{"refs/heads/main": true}
-		p.referenceMode = "selected"
+		p.timeline = p.timeline.WithIncluded(map[string]bool{"refs/heads/main": true})
+		p.timeline = p.timeline.WithReferenceMode("selected")
 		a.prefs.Stars[s.repo.Identity()] = []bookmark.Bookmark{{Kind: "branch", Target: "refs/heads/main", Label: "main"}}
 		a.sessions = workspacenav.Of(s)
 		tt := ui.NewTester(func(c *ui.Context) { a.sidebar(c, s) }, width, 500)

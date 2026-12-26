@@ -71,7 +71,7 @@ func comparisonStrip(a *App, p *page) string {
 func TestComparisonListControls(t *testing.T) {
 	a, p, queue := historyReadFixture(t)
 	wait := func(r cmdexec.Result) cmdexec.Result { return finishHistorySelection(t, a, queue, r) }
-	old, next := p.commits[1], p.commits[0]
+	old, next := p.timeline.Commits()[1], p.timeline.Commits()[0]
 	sides := "sides: " + old.OID[:4] + " 旧 " + next.OID[:4] + " 新"
 	shows := func(name string, p *page, want ...string) {
 		t.Helper()
@@ -164,7 +164,7 @@ func TestComparisonListControls(t *testing.T) {
 func TestComparisonListTellsWhatItLeavesOut(t *testing.T) {
 	a, p, _ := historyReadFixture(t)
 	q := newPage(p.repo, "comparison", "compare")
-	base := p.commits[0].OID
+	base := p.timeline.ID(0)
 	var stream strings.Builder
 	stream.WriteString("reset refs/heads/long\nfrom " + base + "\n\n")
 	for i := range gitread.ComparisonHistoryLimit + 1 {

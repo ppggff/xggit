@@ -27,7 +27,7 @@ func detailModeName(mode int) string             { return detail.ModeName(mode) 
 func fileSideName(scope string, side int) string { return detail.SideName(scope, side) }
 func availableFileSides(p *page) []string        { return detail.Sides(p.Scope, p.Comparison.Old) }
 func detailPosition(p *page) detail.Position {
-	return detail.Position{Comparison: p.Comparison, Scope: p.Scope, Path: p.currentPath, Revision: p.sourceRev, SourcePath: p.sourcePath, Mode: p.mode, Side: p.Side, Full: p.fileBody.Full(), Selection: p.selected.Revision()}
+	return detail.Position{Comparison: p.Comparison, Scope: p.Scope, Path: p.currentPath, Revision: p.sourceRev, SourcePath: p.sourcePath, Mode: p.mode, Side: p.Side, Full: p.fileBody.Full(), Selection: p.timeline.Selected().Revision()}
 }
 func describedDetail(p *page) detail.Page {
 	return detail.Page{State: p.info, Position: detailPosition(p), PendingMode: p.detail.next.mode, PendingSide: p.detail.next.side, Preview: p.preview}

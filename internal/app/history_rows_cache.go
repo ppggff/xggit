@@ -3,6 +3,7 @@ package app
 import (
 	"slices"
 
+	"xggit/internal/feature/history"
 	"xggit/internal/historyrow"
 	"xggit/internal/historyview"
 )
@@ -21,7 +22,7 @@ type historyRowsOwner struct {
 type historyRowsProjection struct {
 	generation          uint64
 	parkedProjection    uint64
-	lineage             historyLineage
+	lineage             history.Lineage
 	owner               historyRowsOwner
 	key                 string
 	cursor, hiddenOwner string
@@ -77,7 +78,7 @@ func (a *App) pruneHistoryRows() {
 						return false
 					}
 					return session != active || entry.parkedProjection == 0 || entry.parkedProjection != p.historyProjection.projection ||
-						len(p.graph.Rows) != entry.model.Count() || p.historyProjection.rows != &p.graph.Rows[0] ||
+						p.timeline.Visible() != entry.model.Count() || p.historyProjection.rows != p.timeline.RowsKey() ||
 						len(session.refs) > parkedHistoryRefs
 				}
 				return true

@@ -107,7 +107,7 @@ func TestRepeatedFileSortKeepsTheBuiltList(t *testing.T) {
 func TestComparisonInspectionReturnsToFileOptions(t *testing.T) {
 	a, p, queue := historyReadFixture(t)
 	wait := func(r cmdexec.Result) cmdexec.Result { return finishHistorySelection(t, a, queue, r) }
-	older, newer := p.commits[1].OID, p.commits[0].OID
+	older, newer := p.timeline.ID(1), p.timeline.ID(0)
 	if r := wait(selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{older, newer}})); r.Status != "completed" {
 		t.Fatal(r.Error)
 	}

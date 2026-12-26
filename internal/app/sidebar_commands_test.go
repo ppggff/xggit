@@ -39,7 +39,7 @@ func sidebarRun(t *testing.T, a *App, id string, args cmdexec.Args) cmdexec.Resu
 func TestSidebarProjectionIsDetachedAndQueriesDoNotInstallDefaults(t *testing.T) {
 	a := sidebarFixture(t)
 	s := a.current()
-	s.current().hidden = map[string]bool{}
+	s.current().timeline = s.current().timeline.WithHidden(map[string]bool{})
 	a.UIState()
 	before := a.UIState().Token
 	rows, view := a.sidebarRowsSnapshot(s)
@@ -67,7 +67,7 @@ func TestSidebarProjectionIsDetachedAndQueriesDoNotInstallDefaults(t *testing.T)
 func TestSidebarFormalFactsAndSavedValuesUseOriginalRepository(t *testing.T) {
 	a := sidebarFixture(t)
 	s := a.current()
-	s.current().hidden = map[string]bool{}
+	s.current().timeline = s.current().timeline.WithHidden(map[string]bool{})
 	before := a.UIState().Repositories[0].SidebarToken
 	r := sidebarRun(t, a, "tree.expand", cmdexec.Args{Tree: "sidebar", Expanded: cmdexec.Bool(true), ProjectionToken: before})
 	if len(presentationFacts(r, "sidebar.expansion.applied")) != 1 || len(r.Tasks) != 0 || a.bindingFactory != nil || r.Target.Owner.PageID != s.current().id || r.Target.Owner.RepoIdentity != s.repo.Identity() {
@@ -104,7 +104,7 @@ func TestSidebarFormalFactsAndSavedValuesUseOriginalRepository(t *testing.T) {
 func TestSidebarSaveFailureRetainsActualPrefixAndOldSnapshot(t *testing.T) {
 	a := sidebarFixture(t)
 	s := a.current()
-	s.current().hidden = map[string]bool{}
+	s.current().timeline = s.current().timeline.WithHidden(map[string]bool{})
 	if err := a.checkpoint(true); err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +150,7 @@ func TestSidebarIntentRejectsReplacedOwnersAndChangedProjection(t *testing.T) {
 		t.Run(change, func(t *testing.T) {
 			a := sidebarFixture(t)
 			s := a.current()
-			s.current().hidden = map[string]bool{}
+			s.current().timeline = s.current().timeline.WithHidden(map[string]bool{})
 			v, err := a.resolveSidebarInteraction("tree.expand", cmdexec.Args{Tree: "sidebar", Expanded: cmdexec.Bool(true)})
 			if err != nil {
 				t.Fatal(err)
@@ -186,7 +186,7 @@ func TestSidebarIntentRejectsReplacedOwnersAndChangedProjection(t *testing.T) {
 func TestSidebarUnknownLeafAndMissingAuthorityNeverFallBack(t *testing.T) {
 	a := sidebarFixture(t)
 	s := a.current()
-	s.current().hidden = map[string]bool{}
+	s.current().timeline = s.current().timeline.WithHidden(map[string]bool{})
 	b := bookmark.Bookmark{Kind: "unregistered", Target: "missing", Label: "unknown leaf"}
 	a.prefs.Stars[s.repo.Identity()] = []bookmark.Bookmark{b}
 	rows, _ := a.sidebarRowsSnapshot(s)
@@ -211,7 +211,7 @@ func TestSidebarUnknownLeafAndMissingAuthorityNeverFallBack(t *testing.T) {
 func TestSidebarFrameDoesNotPublishCursorRemapDuringRendering(t *testing.T) {
 	a := sidebarFixture(t)
 	s := a.current()
-	s.current().hidden = map[string]bool{}
+	s.current().timeline = s.current().timeline.WithHidden(map[string]bool{})
 	s.current().sidebar = s.current().sidebar.WithCollapsed(map[string]bool{})
 	s.current().sidebar = s.current().sidebar.WithCursor("removed-row")
 	tt := ui.NewTester(func(c *ui.Context) { a.sidebar(c, s) }, 300, 700)

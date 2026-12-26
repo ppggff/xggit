@@ -48,7 +48,7 @@ func TestFrequentUIKeyboardFlowMatrix(t *testing.T) {
 					tt.Key(ui.Cmd, ui.KeyA)
 					tt.Type("history draft 未提交")
 					settleKeyboard(tt)
-					if history.draft.Text() != "history draft 未提交" || history.query.Text != "Second" || history.primaryJob.Busy {
+					if history.timeline.Draft().Text() != "history draft 未提交" || history.timeline.Query().Text != "Second" || history.primaryJob.Busy {
 						t.Fatal("typing submitted history query or lost draft")
 					}
 					focus("file-filter", ui.Cmd|ui.Shift, ui.KeyF)
@@ -58,7 +58,7 @@ func TestFrequentUIKeyboardFlowMatrix(t *testing.T) {
 						t.Fatal(err)
 					}
 					settleKeyboard(tt)
-					if history.files.Options().Filter() != "" || history.draft.Text() != "history draft 未提交" {
+					if history.files.Options().Filter() != "" || history.timeline.Draft().Text() != "history draft 未提交" {
 						t.Fatal("clearing files changed history draft")
 					}
 					readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
@@ -104,7 +104,7 @@ func TestFrequentUIKeyboardFlowMatrix(t *testing.T) {
 					settleKeyboard(tt)
 					readRun(t, a, wait, "navigation.back", cmdexec.Args{})
 					settleKeyboard(tt)
-					if a.current().current() != search || search.draft.Text() != "search draft 未提交" || search.search.Query().Text != "new" {
+					if a.current().current() != search || search.timeline.Draft().Text() != "search draft 未提交" || search.search.Query().Text != "new" {
 						t.Fatal("search return mixed draft with applied results")
 					}
 					readRun(t, a, wait, "navigation.files.open", cmdexec.Args{})

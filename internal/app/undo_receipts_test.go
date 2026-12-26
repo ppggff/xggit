@@ -43,8 +43,8 @@ func TestForwardInversePayloadMissingPublicationContractFailsClosed(t *testing.T
 			} else if id == "history.filter.add" {
 				args = cmdexec.Args{Path: "other.txt"}
 			}
-			before, oldQuery, pages := saveUndo(s.undo.past), cloneUIQuery(p.query), s.pages.Len()
-			stars, applied := cmdkernel.Key(a.prefs.Stars), p.appliedFilter
+			before, oldQuery, pages := saveUndo(s.undo.past), cloneUIQuery(p.timeline.Query()), s.pages.Len()
+			stars, applied := cmdkernel.Key(a.prefs.Stars), p.timeline.FilterKey()
 			i := builtinCommandRegistry.byID[id]
 			d := builtinCommandRegistry.definitions[i]
 			defer func() { builtinCommandRegistry.definitions[i] = d }()
@@ -61,7 +61,7 @@ func TestForwardInversePayloadMissingPublicationContractFailsClosed(t *testing.T
 				return prepared, nil
 			}
 			r := wait(a.ExecuteUICommand(a.pageExportRequest(id, args)))
-			if r.Status != "failed" || r.Error == nil || len(presentationFacts(r, "favorite.applied")) != 0 || len(presentationFacts(r, "page.closed")) != 0 || len(presentationFacts(r, "page.body.ready")) != 0 || !reflect.DeepEqual(before, saveUndo(s.undo.past)) || s.pages.Len() != pages || !reflect.DeepEqual(oldQuery, p.query) || p.appliedFilter != applied || cmdkernel.Key(a.prefs.Stars) != stars || a.resume.store.HasPairedSnapshot() {
+			if r.Status != "failed" || r.Error == nil || len(presentationFacts(r, "favorite.applied")) != 0 || len(presentationFacts(r, "page.closed")) != 0 || len(presentationFacts(r, "page.body.ready")) != 0 || !reflect.DeepEqual(before, saveUndo(s.undo.past)) || s.pages.Len() != pages || !reflect.DeepEqual(oldQuery, p.timeline.Query()) || p.timeline.FilterKey() != applied || cmdkernel.Key(a.prefs.Stars) != stars || a.resume.store.HasPairedSnapshot() {
 				t.Fatal("missing receipt contract published business state or inverse", r.Status, r.Error)
 			}
 		})
@@ -294,7 +294,7 @@ func TestUndoReceiptNoChangePersistenceFailureAndAsyncCancel(t *testing.T) {
 		auxiliaryRun(t, a, "search.input", cmdexec.Args{Query: cmdexec.Text("unsubmitted newer draft")})
 		late()
 		got, _ := a.UICommandResult(r.RequestID)
-		if got.Status != "canceled" || len(s.undo.future) != 0 || len(s.undo.past) != 1 || !reflect.DeepEqual(original, s.undo.past[0]) || p.draft.Text() != "unsubmitted newer draft" {
+		if got.Status != "canceled" || len(s.undo.future) != 0 || len(s.undo.past) != 1 || !reflect.DeepEqual(original, s.undo.past[0]) || p.timeline.Draft().Text() != "unsubmitted newer draft" {
 			t.Fatal("late/canceled undo published", got.Status)
 		}
 	})
@@ -398,7 +398,7 @@ func TestUndoReceiptInvalidLinksPreserveOriginalPayload(t *testing.T) {
 func TestUndoReceiptWorkspaceRoundTripKeepsDraftWithoutReplay(t *testing.T) {
 	a, s, p, wait, _ := makeLinkedUndo(t, "favorite")
 	readRun(t, a, wait, "history.undo", cmdexec.Args{})
-	p.draft = p.draft.WithText("unsubmitted undo draft")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted undo draft"))
 	a.commands.panel.open = true
 	a.commands.panel.id = "history.redo"
 	a.commands.panel.values = map[string]string{}
@@ -415,7 +415,7 @@ func TestUndoReceiptWorkspaceRoundTripKeepsDraftWithoutReplay(t *testing.T) {
 	s.undo.future = loadUndo(w.Sessions[0].Redo)
 	b := &App{prefs: a.prefs, sessions: workspacenav.Of(s), resume: &workspaceRuntime{panels: &w.Panels}}
 	b.restorePanels()
-	if !reflect.DeepEqual(before, saveUndo(s.undo.future)) || b.commands.panel.id != "history.redo" || len(b.commands.order) != 0 || p.draft.Text() != "unsubmitted undo draft" {
+	if !reflect.DeepEqual(before, saveUndo(s.undo.future)) || b.commands.panel.id != "history.redo" || len(b.commands.order) != 0 || p.timeline.Draft().Text() != "unsubmitted undo draft" {
 		t.Fatal("workspace restore replayed/lost undo or drafts")
 	}
 	// Schema and original input state are not converted into executable history.
@@ -433,13 +433,25 @@ func TestUndoReceiptLegacyFilterContextIsDerivedButTipsAndQueryProtected(t *test
 	if _, reason := a.undoReady(s, false); reason != "" {
 		t.Fatal("derived legacy blob version blocked same query", reason)
 	}
-	p.query.Path = "elsewhere"
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Path = "elsewhere"
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	if _, reason := a.undoReady(s, false); reason == "" {
 		t.Fatal("derived compatibility bypassed changed conditions")
 	}
-	p.query.Path = state.Query.Path
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Path = state.Query.Path
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	p.kind = "revision"
-	p.query.Tips = []string{"new-scope"}
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Tips = []string{"new-scope"}
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	if _, reason := a.undoReady(s, false); reason == "" {
 		t.Fatal("legacy compatibility bypassed query owner")
 	}

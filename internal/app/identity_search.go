@@ -1,44 +1,40 @@
 package app
 
+// Cross-feature coordination. Choose the source or a new page and start an
+// identity query over the proper range.
+
 import (
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
-	"xggit/internal/searchterm"
 )
 
 func prepareIdentitySearch(s *session, source *page, co gitread.Commit, kind string, newTab bool) *page {
-	id := co.Identity()
-	name, email := co.Author, id.Email
-	if kind == "提交者" {
-		name, email = id.Committer, id.CommitterEmail
-	}
+	name, text := history.Identity(co, kind)
 	p := source
 	if newTab {
 		p = newPage(source.repo, kind+" · "+name, pagekind.Revision)
 		scope := source.appliedHistoryRange()
-		p.query = scope.query.Whole()
-		p.referenceMode = scope.mode
-		p.included, p.hidden = cloneFlags(scope.included), cloneFlags(scope.hidden)
+		tips := scope.Query().Tips
 		if !hasHistory(source) {
-			p.query.Tips = []string{codeSearchRevision(s, source)}
-		} else if len(p.query.Tips) == 0 {
-			p.query.Tips = scope.resolve(s, source.repo).Tips
+			tips = []string{codeSearchRevision(s, source)}
+		} else if len(tips) == 0 {
+			tips = scope.resolve(s, source.repo).Tips
 		}
+		p.timeline = p.timeline.ForIdentity(scope.Range, tips)
 		if source.kind == pagekind.File {
-			p.pageState = p.withKind(pagekind.File).withPath(source.query.Path).withRevision(source.sourceRev)
+			p.pageState = p.withKind(pagekind.File).withPath(source.timeline.Criteria().Path).withRevision(source.sourceRev)
 		}
-		p.follow = p.query.Follow
 	}
-	showIdentitySearch(p, kind, searchterm.Identity(name, email))
+	showIdentitySearch(p, kind, text)
 	return p
 }
 
 // showIdentitySearch fills the search field and returns the query to read.
 func showIdentitySearch(p *page, kind, text string) gitread.Query {
-	q := p.conditionBase()
-	q.Text, q.Kind, q.Regexp = text, kind, false
-	p.draft = p.draft.Show(q)
+	q := history.IdentityQuery(p.conditionBase(), kind, text)
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().Show(q))
 	p.recordSearch = true
 	return q
 }

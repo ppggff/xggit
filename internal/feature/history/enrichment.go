@@ -1,0 +1,126 @@
+package history
+
+import (
+	"context"
+	"time"
+
+	"xggit/internal/gitread"
+)
+
+// Suspension is shared by the open pages of a single repository. It is
+// independent of the visibility of any particular progress indicator.
+type Suspension struct{ paused bool }
+
+func Suspended(v bool) Suspension { return Suspension{v} }
+func (v Suspension) Paused() bool { return v.paused }
+
+// Enrichment belongs to one installed index. It is never part of a visit
+// or saved page. Successful blocks can be shared by several table frames.
+type Enrichment struct {
+	index  *gitread.HistoryIndex
+	view   Background
+	blocks Messages
+	hidden bool
+}
+
+func Enrich(index *gitread.HistoryIndex, view Background, blocks Messages) Enrichment {
+	view.Current, view.Paused = false, false
+	return Enrichment{index: index, view: view, blocks: blocks}
+}
+func (e Enrichment) Progress() Background                     { return e.view }
+func (e Enrichment) Hidden() bool                             { return e.hidden }
+func (e Enrichment) Blocks() Messages                         { return e.blocks }
+func (e Enrichment) Current(index *gitread.HistoryIndex) bool { return e.index == index }
+func (e Enrichment) Generation(index *gitread.HistoryIndex) uint64 {
+	if !e.Current(index) {
+		return e.view.Generation + 1
+	}
+	return e.view.Generation
+}
+func (e Enrichment) Starting(index *gitread.HistoryIndex, s State) Enrichment {
+	return Enrich(index, Background{Generation: e.Generation(index), Total: index.Len(), Complete: s.CompleteMessages(index.Len())}, Messages{})
+}
+func (e Enrichment) Snapshot(current bool, pause Suspension) Background {
+	v := e.view
+	v.Current, v.Paused = current, current && pause.paused
+	return v
+}
+func (e Enrichment) Failed(err error, now time.Time) Enrichment {
+	b := &e.view
+	b.Generation++
+	b.Failure = err.Error()
+	if retry, ok := Retry(err, b.Attempt, now); ok {
+		b.Retry = retry
+		b.Attempt++
+	} else {
+		e.hidden = false
+	}
+	return e
+}
+
+// Control changes this progress panel. On pause the host also retires every
+// page's active task, including this one, by installing Interrupted.
+func (e Enrichment) Control(mode string, current Suspension) (Enrichment, Suspension, bool) {
+	e.view.Generation++
+	e.hidden = mode == "hide"
+	if e.hidden {
+		return e, current, false
+	}
+	e.view.Failure = ""
+	e.view.Retry = time.Time{}
+	e.view.Attempt = 0
+	pause := mode == "pause"
+	return e, Suspended(pause), pause
+}
+func (e Enrichment) Interrupted() Enrichment {
+	e.view.Retry = time.Time{}
+	e.view.Generation++
+	return e
+}
+
+// Advance never starts work. The host owns timers and task slots. A read
+// may start only after an outstanding timeout has been consumed.
+func (e Enrichment) Advance(now time.Time, pause Suspension, busy bool) (Enrichment, time.Duration, bool) {
+	b := &e.view
+	if b.Complete || busy {
+		return e, 0, false
+	}
+	if b.Started.IsZero() {
+		b.Started = now
+	}
+	if pause.paused {
+		return e, 0, false
+	}
+	if !b.Retry.IsZero() {
+		if left := b.Retry.Sub(now); left > 0 {
+			return e, min(time.Second, left), false
+		}
+		b.Retry = time.Time{}
+		b.Failure = ""
+		b.Generation++
+	}
+	return e, 0, b.Failure == ""
+}
+
+type Batch struct {
+	index *gitread.HistoryIndex
+	start int
+}
+
+func (e Enrichment) Batch() Batch { return Batch{e.index, e.view.Done} }
+func (b Batch) Read(ctx context.Context) ([]gitread.Commit, bool, error) {
+	return b.index.Read(ctx, b.start, 512)
+}
+func (e Enrichment) Extended(rows []gitread.Commit, more bool) Enrichment {
+	e.blocks = e.blocks.Extended(rows)
+	e.view.Done += len(rows)
+	e.view.Attempt = 0
+	e.view.Complete = !more
+	return e
+}
+func (e Enrichment) Full(index *gitread.HistoryIndex, c gitread.Commit) gitread.Commit {
+	if c.SummaryOnly && e.Current(index) {
+		return e.blocks.Full(c)
+	}
+	return c
+}

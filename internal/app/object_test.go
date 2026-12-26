@@ -20,8 +20,8 @@ func TestObjectHistoryLatest(t *testing.T) {
 	readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	creationGit(t, p.repo.Path, "commit", "--allow-empty", "-m", "Fresh after opening")
 	readRun(t, a, wait, "history.latest", cmdexec.Args{})
-	if a.current().current() != p || p.commit.Subject() != "Fresh after opening" || p.selected.Len() != 1 || p.row != 0 {
-		t.Fatalf("wrong landing %s %s row %d", a.current().current().kind, p.commit.Subject(), p.row)
+	if a.current().current() != p || p.commit.Subject() != "Fresh after opening" || p.timeline.Selected().Len() != 1 || p.timeline.Row() != 0 {
+		t.Fatalf("wrong landing %s %s row %d", a.current().current().kind, p.commit.Subject(), p.timeline.Row())
 	}
 }
 
@@ -122,7 +122,7 @@ func TestObjectLatestKeepsFilterAndRestoresSelection(t *testing.T) {
 	for range 2 {
 		readRun(t, a, wait, "history.latest", cmdexec.Args{})
 		if a.current().current() != p || p.commit.Subject() != "First" || a.current().pages.Len() != count {
-			t.Fatal("filtered location changed scope", p.commit.Subject(), p.query)
+			t.Fatal("filtered location changed scope", p.commit.Subject(), p.timeline.Query())
 		}
 	}
 }

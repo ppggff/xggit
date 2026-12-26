@@ -47,7 +47,7 @@ func (h filesHost) Page() files.Page {
 func (a *App) filesPage(p *page) files.Page {
 	v := files.Page{
 		State: p.files, Mode: p.mode, Comparison: p.Comparison, HighlightedPath: p.currentPath, Counting: p.statsJob.Busy, Reads: p.treeJob.Busy,
-		Side: p.Side, Scope: p.Scope, Selection: p.selected.Revision(), Lists: readingPage(p),
+		Side: p.Side, Scope: p.Scope, Selection: p.timeline.Selected().Revision(), Lists: readingPage(p),
 		Waiting:   p.loadingSnapshot || p.detailJob.Busy || p.detail.next.selected || p.detail.next.mode != nil,
 		Restoring: p.restoreUnfinished(),
 		Window:    a.win != nil || a.uiPost != nil,

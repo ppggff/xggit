@@ -205,8 +205,8 @@ func TestSelectedMatchesOpenOnAPageOfTheirOwn(t *testing.T) {
 	pages := a.current().pages.Len()
 	readRun(t, a, wait, "results.open", cmdexec.Args{})
 	q := a.current().current()
-	if a.current().pages.Len() != pages+1 || q == p || q.sourceRev != p.sourceRev || q.draft.Text() != p.search.Query().Text || q.search.Query() != p.search.Query() || len(q.search.Matches()) != len(hits) || len(q.search.Subset()) != len(hits) {
-		t.Fatal(len(hits), a.current().pages.Len(), q.sourceRev, q.draft.Text(), len(q.search.Matches()), q.search.Subset())
+	if a.current().pages.Len() != pages+1 || q == p || q.sourceRev != p.sourceRev || q.timeline.Draft().Text() != p.search.Query().Text || q.search.Query() != p.search.Query() || len(q.search.Matches()) != len(hits) || len(q.search.Subset()) != len(hits) {
+		t.Fatal(len(hits), a.current().pages.Len(), q.sourceRev, q.timeline.Draft().Text(), len(q.search.Matches()), q.search.Subset())
 	}
 	if path, _ := q.search.File(); path != hits[0].Path || q.title != "结果选集 · e" {
 		t.Error("the page shows the first of them", path, q.title)

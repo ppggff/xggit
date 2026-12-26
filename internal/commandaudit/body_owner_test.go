@@ -11,18 +11,20 @@ func TestPublishedDocumentsCannotBeReplacedThroughAliases(t *testing.T) {
 		"internal/filereading/model.go":    "package filereading\ntype Model struct{}",
 		"internal/filecontent/headers.go":  "package filecontent\ntype DiffHeaders struct{}",
 		"internal/feature/body/outline.go": "package body\ntype Outline struct{}",
+		"internal/feature/history/scan.go": "package history\ntype Matches struct{}",
 		"internal/app/borrowed.go": `package app
  import (
-"xggit/internal/filereading";"xggit/internal/filecontent";"xggit/internal/feature/body")
+"xggit/internal/filereading";"xggit/internal/filecontent";"xggit/internal/feature/body";"xggit/internal/feature/history")
  func document(m *filereading.Model){local:=m; *local=filereading.Model{}}
  func headers(h *filecontent.DiffHeaders){*h=filecontent.DiffHeaders{}}
+ func matches(r *history.Matches){other:=r;*other=history.Matches{}}
  func outline(o *body.Outline){*o=body.Outline{}}
  `,
 	})
 	var r Report
 	checkFeatureControllers(&r, packages)
 	got := strings.Join(r.Violations, "\n") + "\n"
-	for _, name := range []string{"document", "headers", "outline"} {
+	for _, name := range []string{"document", "headers", "outline", "matches"} {
 		if !strings.Contains(got, ":"+name+"\n") {
 			t.Error("allowed replacement", name)
 		}

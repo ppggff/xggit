@@ -1,5 +1,18 @@
 # 功能状态与命令约定
 
+## 历史窗口与命令归属
+
+| 归属 | 稳定命令 | 默认、切换与恢复 | `ui.state` 核对 |
+| --- | --- | --- | --- |
+| 当前页的筛选和范围 | `history.search`、`history.filter.add`、`history.filters.clear`、`history.condition.remove`、`history.scope`、`history.order` | 新主历史包含全部引用，默认输入类别为提交。切换文件保留本页输入。切页和重启分别恢复草稿与已应用条件，失败保留已显示的列表。 | `historySearch`、`referenceScope`、`requestedQuery`、`failedQuery` |
+| 当前页的窗口和选集 | `history.select`、`history.fold`、`history.load`、`history.find`、`history.background` | 初始无折叠，定位关闭。重建列表时按已加载数、顶端提交、已选提交和焦点身份找回阅读位置。折叠可隐藏光标，选择仍有效。命中、预览、补全和任务在运行时重新计算。 | `historyWindow`、`graph`、`selectionState`、`selectedTarget`、`displayedTarget`、`readingPending`、`historySearch` |
+| 仓库及原页面的跳转 | `history.main`、`history.latest`、`history.locate`、`history.related.open`、`identity.search`、`search.navigate` | 只有成功落位才更新目标和最近访问。重启按已保存的页面目标恢复，不重新执行定位、建页或步进。切换文件不引发跳转。 | `locationRequest`、`resultNavigation`、`selectionState`、`relatedOrigin` |
+| 文件历史页 | `file.history.configure` | 新页默认只看该文件，跟随选项沿原请求或已保存查询恢复。选项随页保存，变化时按需重读历史或详情。 | `onlyFile`、`effectiveOptions`、`fileHistoryStart` |
+| 工作区标签类型 | `history.columns` | 新工作区使用内建列。历史与比较各用对应标签类型的布局，切换文件不变。恢复时校验列值并直接安装。 | `historyColumns` |
+| 应用设置 | `history.graph.spacing` | 默认 24 点，允许 16 到 48 的整数。所有窗口和页面共用，保存失败保留原值。 | `layout.graphLaneSpacing` |
+
+除已有的图间距偏好及搜索、最近访问等独立记录外，上述页内值不写入应用设置。任务代次、查询令牌和原生组件状态不跨重启保存。
+
 ## 提交详情和完整提交信息
 
 - `detail.mode` 和 `file.side` 属于页面当前阅读目标。默认使用变更列表和新侧，冲突文件可选择工作区、基准、我方或对方。用 `ui.state` 中的 `reading`、`detailMode`、`pendingDetailMode`、`availableFileSides` 和 `contentMessage` 区分请求与已显示内容。切换或重启只恢复已生效的模式和版本。未完成的选择不入存档，工作区计数从新读取计算。

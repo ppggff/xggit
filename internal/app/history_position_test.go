@@ -10,7 +10,7 @@ import (
 func TestHistoryProjectionReusesOnlySameGenerationRowPositions(t *testing.T) {
 	a := stateScaleFixture("history", 4)
 	p := a.current().current()
-	p.graph = graph.BuildIndexed(p.commits, nil)
+	p.timeline = p.timeline.WithGraph(graph.BuildIndexed(p.timeline.Commits(), nil))
 	first := historyProjectionToken(p)
 	before := historyProjection(p).index
 	if historyProjectionToken(p) != first {
@@ -21,10 +21,10 @@ func TestHistoryProjectionReusesOnlySameGenerationRowPositions(t *testing.T) {
 	if second == first || historyProjection(p).index != before {
 		t.Fatal("sequence must renew the token without replacing unchanged rows")
 	}
-	next := append([]gitread.Commit(nil), p.commits...)
+	next := append([]gitread.Commit(nil), p.timeline.Commits()...)
 	next[0], next[3] = next[3], next[0]
-	p.commits = next
-	p.graph = graph.BuildIndexed(next, nil)
+	p.timeline = p.timeline.WithCommits(next)
+	p.timeline = p.timeline.WithGraph(graph.BuildIndexed(next, nil))
 	if historyProjectionToken(p) == second {
 		t.Fatal("new layout accepted the old token")
 	}

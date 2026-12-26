@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
 	"xggit/internal/durablefile"
 	"xggit/internal/feature/activity"
 	"xggit/internal/feature/blame"
@@ -18,6 +19,7 @@ import (
 	"xggit/internal/feature/compare"
 	"xggit/internal/feature/connections"
 	"xggit/internal/feature/detail"
+	"xggit/internal/feature/history"
 	"xggit/internal/feature/logs"
 	"xggit/internal/feature/operations"
 	"xggit/internal/feature/search"
@@ -26,7 +28,6 @@ import (
 	"xggit/internal/feature/theme"
 	"xggit/internal/feature/versions"
 	"xggit/internal/gitread"
-	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
 	"xggit/internal/sessionstate"
 	"xggit/internal/stdreader"
@@ -537,22 +538,18 @@ func (w *workspaceRuntime) stopCheckpoint() {
 // Path, Since, Until and Filters repeat the applied query so that older
 // versions can open the workspace. They are not inputs here.
 func captureInputs(p *page) *pageInputs {
-	d, path := p.draft, p.query.Path
+	inputs := p.timeline.Inputs().Save()
 	if p.kind == pagekind.Blame {
-		path = p.currentPath
+		inputs.Path = p.currentPath
 	}
-	return &pageInputs{EditingTerm: d.Term(), Find: p.historyFind, FileFilter: p.files.Options().Filter(), Text: d.Text(), Kind: d.Kind(), Path: path, Since: p.query.Since, Until: p.query.Until, Regexp: d.Regexp(), Follow: p.follow, Filters: slices.Clone(p.query.Filters), FilterDraft: d.Filter(), FiltersOpen: p.filtersOpen, ConditionsHidden: p.conditionsHidden, savedComparisonInputs: p.compare.Inputs().Save(), savedSearchPanel: p.searchPanel.Save()}
+	return &pageInputs{EditingTerm: inputs.EditingTerm, Find: inputs.Find, Text: inputs.Text, Kind: inputs.Kind, Path: inputs.Path, Since: inputs.Since, Until: inputs.Until, Regexp: inputs.Regexp, Follow: inputs.Follow, Filters: inputs.Filters, FilterDraft: inputs.FilterDraft, FiltersOpen: inputs.FiltersOpen, ConditionsHidden: inputs.ConditionsHidden, FileFilter: p.files.Options().Filter(), savedComparisonInputs: p.compare.Inputs().Save(), savedSearchPanel: p.searchPanel.Save()}
 }
 func applyInputs(p *page, v *pageInputs) {
 	if v == nil {
 		return
 	}
-	p.draft = historyread.RestoreDraft(v.Text, v.Kind, v.Regexp, v.EditingTerm, v.FilterDraft)
+	p.timeline = p.timeline.WithInputs(history.RestoreInputs(history.SavedInputs{EditingTerm: v.EditingTerm, Find: v.Find, Text: v.Text, Kind: v.Kind, Path: v.Path, Since: v.Since, Until: v.Until, Regexp: v.Regexp, Follow: v.Follow, Filters: v.Filters, FilterDraft: v.FilterDraft, FiltersOpen: v.FiltersOpen, ConditionsHidden: v.ConditionsHidden}))
 	p.files = p.files.WithOptions(p.files.Options().WithFilter(v.FileFilter))
-	p.historyFind = v.Find
-	p.follow = v.Follow
-	p.filtersOpen = v.FiltersOpen
-	p.conditionsHidden = v.ConditionsHidden
 	p.compare = p.compare.WithInputs(compare.RestoreInputs(v.savedComparisonInputs))
 	p.searchPanel = p.searchPanel.Restored(v.savedSearchPanel)
 }
@@ -562,11 +559,12 @@ func captureReading(p *page) *pageReading {
 	p.captureSearchComponentPose()
 	preview := p.fileBody.Preview()
 	info := p.info.Scroll().Save()
-	v := &pageReading{savedTag: p.tag.Save(), savedBlame: p.blame.WithPosition(p.blameViewport()).Save(), ImageX: p.fileBody.X(), ImageY: p.fileBody.Y(), InfoX: info.InfoX, InfoY: info.InfoY, ConditionX: p.historyConditionX, ConditionY: p.historyConditionY, History: p.historyPosition, savedMatches: p.search.Save(), GraphX: p.graphX, Zoom: preview.Zoom, ImageFit: preview.ImageFit}
+	historyPose := p.timeline.Reading().Save()
+	v := &pageReading{savedTag: p.tag.Save(), savedBlame: p.blame.WithPosition(p.blameViewport()).Save(), ImageX: p.fileBody.X(), ImageY: p.fileBody.Y(), InfoX: info.InfoX, InfoY: info.InfoY, ConditionX: historyPose.ConditionX, ConditionY: historyPose.ConditionY, History: historyPose.History, savedMatches: p.search.Save(), GraphX: historyPose.GraphX, Zoom: preview.Zoom, ImageFit: preview.ImageFit}
 	v.Files, v.FilesAnchor = p.fileTreeViewport()
 	v.ImageX, v.ImageY = p.fileBodyImagePosition()
 	if hasHistory(p) {
-		v.HistoryCursor = historyGraphCursor(p)
+		v.HistoryCursor = historyPose.HistoryCursor
 	}
 	if pending := p.detail.next.reading; pending != nil && pending.Reading != nil && pending.Comparison == p.Comparison && pending.CurrentPath == p.currentPath && pending.Mode == p.mode && pending.Side == p.Side && pending.Scope == p.Scope && (p.sourceRev == "" || pending.SourceRev == "" || pending.SourceRev == p.sourceRev) {
 		// The file payload has not installed its readers yet. Preserve reading
@@ -625,14 +623,10 @@ func restorePageReading(p *page, v *pageReading) {
 	p.infoReadingVersion++
 	p.info = p.info.Positioned(detail.RestorePosition(detail.SavedPosition{InfoX: v.InfoX, InfoY: v.InfoY}))
 	if h := p.historyState(); h != nil {
-		h.historyConditionX, h.historyConditionY = v.ConditionX, v.ConditionY
+		h.timeline = h.timeline.Positioned(history.RestoreReading(history.SavedReading{ConditionX: v.ConditionX, ConditionY: v.ConditionY, History: v.History, GraphX: v.GraphX, HistoryCursor: v.HistoryCursor}))
 		h.historyConditionReadingVersion++
 		h.restoreHistoryPosition(v.History)
-		h.graphX = v.GraphX
 		h.historyGraphReadingVersion++
-		if v.HistoryCursor != "" {
-			remapHistoryGraphCursor(p, v.HistoryCursor)
-		}
 	}
 	p.files = p.files.MovedTo(v.Files, v.FilesAnchor)
 	p.blame = p.blame.MovedTo(blame.Restore(v.savedBlame).Position())

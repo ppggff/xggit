@@ -431,7 +431,7 @@ func TestRepositoryReaderCannotReceivePublicationAuthority(t *testing.T) {
 		`type Request struct{Owner error}`,
 		`var Publish func(); func helper(){Publish()}`,
 		`func helper[T comparable](owner T){}`,
-		`import ("xggit/internal/graph"; "xggit/internal/gitread"); type PreviousWindow struct { Commits []gitread.Commit; Positions graph.CommitIndex }`,
+		`import ("xggit/internal/graph"; "xggit/internal/gitread"); type PreviousWindow struct { commits []gitread.Commit; positions graph.CommitIndex }`,
 	} {
 		root := t.TempDir()
 		writeSource(t, root, "view.go", fixture)
@@ -460,7 +460,7 @@ func TestPreviousWindowAcceptsOnlyConcreteCommitPositions(t *testing.T) {
 		if err := os.MkdirAll(dir, 0755); err != nil {
 			t.Fatal(err)
 		}
-		body := `package historyread; import ("xggit/internal/graph"; "xggit/internal/gitread"); type PreviousWindow struct { Commits []gitread.Commit; Positions ` + field + ` }`
+		body := `package historyread; import ("xggit/internal/graph"; "xggit/internal/gitread"); type PreviousWindow struct { commits []gitread.Commit; positions ` + field + ` }`
 		if err := os.WriteFile(filepath.Join(dir, "window.go"), []byte(body), 0600); err != nil {
 			t.Fatal(err)
 		}

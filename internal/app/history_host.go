@@ -1,5 +1,8 @@
 package app
 
+// Native mount. Consume native reports only for the still-current frame and its
+// command.
+
 import (
 	"fmt"
 	"strings"
@@ -31,7 +34,7 @@ func (a *App) installHistoryComponentReading(frame historyFrame, report historyu
 	position := reading.Position
 	if model.ComparisonView == "" && reading.Version == model.Reading.Version && reading.Version == p.historyReadingVersion &&
 		position.Row >= 0 && position.Row < max(1, frame.model.Count()) && viewstate.ValidCoordinate(position.Offset) {
-		p.historyPosition = position
+		p.timeline = p.timeline.WithPosition(position)
 	}
 	if p.historyFindReveal != 0 && reading.RevealSerial == p.historyFindReveal &&
 		reading.RevealSerial == p.historyRevealSerial {
@@ -43,7 +46,7 @@ func (a *App) installHistoryComponentReading(frame historyFrame, report historyu
 	}
 	if reading.GraphVersion == model.Reading.GraphVersion && reading.GraphVersion == p.historyGraphReadingVersion {
 		if viewstate.ValidCoordinate(float64(reading.GraphX)) {
-			p.graphX = reading.GraphX
+			p.timeline = p.timeline.WithGraphX(reading.GraphX)
 		}
 		if viewstate.ValidCoordinate(float64(report.GraphViewport)) {
 			p.graphViewport = report.GraphViewport
@@ -51,7 +54,7 @@ func (a *App) installHistoryComponentReading(frame historyFrame, report historyu
 	}
 	if reading.ConditionVersion == model.Reading.ConditionVersion && reading.ConditionVersion == p.historyConditionReadingVersion &&
 		viewstate.ValidCoordinate(float64(reading.ConditionX)) && viewstate.ValidCoordinate(float64(reading.ConditionY)) {
-		p.historyConditionX, p.historyConditionY = reading.ConditionX, reading.ConditionY
+		p.timeline = p.timeline.WithConditionX(reading.ConditionX).WithConditionY(reading.ConditionY)
 	}
 	return nil
 }
@@ -100,8 +103,8 @@ func (a *App) consumeHistoryReport(frame historyFrame, bridge *historyCommandBri
 		if expected == "query" {
 			expected = "text"
 		}
-		if frame.page.conditionFocus == expected {
-			frame.page.conditionFocus = ""
+		if frame.page.timeline.ConditionFocus() == expected {
+			frame.page.timeline = frame.page.timeline.WithConditionFocus("")
 		}
 	}
 	if report.HasColumns {
@@ -199,11 +202,11 @@ func (a *App) consumeHistoryReport(frame historyFrame, bridge *historyCommandBri
 					return fmt.Errorf("原历史控件目标已变化")
 				}
 				request.Source = action.Source
-				if request.ID == "history.search" && meta.Kind != "ref" && meta.Kind != "code" && action.Key == meta.Search.Key && (frame.page.draft.Text() == "" || frame.page.draft.Kind() == "组合") {
+				if request.ID == "history.search" && meta.Kind != "ref" && meta.Kind != "code" && action.Key == meta.Search.Key && (frame.page.timeline.Draft().Text() == "" || frame.page.timeline.Draft().Kind() == "组合") {
 					return nil
 				}
 				if ownFilterDraft && request.ID == "history.filter.add" {
-					draft := frame.page.draft.Filter()
+					draft := frame.page.timeline.Draft().Filter()
 					request.Arguments = cmdexec.EncodeArgs(cmdexec.Args{Repository: frame.ownerKey, Page: frame.page.id, Path: draft.Path, Since: draft.Since, Until: draft.Until})
 				}
 				result := a.ExecuteUICommand(request)

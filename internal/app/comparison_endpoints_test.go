@@ -14,7 +14,7 @@ import (
 
 func TestPendingComparisonKeepsDisplayedDetailControls(t *testing.T) {
 	a, p, queue := historyReadFixture(t)
-	one := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.commits[1].OID}})
+	one := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.timeline.ID(1)}})
 	if done := finishHistorySelection(t, a, queue, one); done.Status != "completed" {
 		t.Fatal(done.Error)
 	}
@@ -47,7 +47,7 @@ func TestPendingComparisonKeepsDisplayedDetailControls(t *testing.T) {
 	for _, control := range controls {
 		snapshots[control] = read(control)
 	}
-	comparison := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.commits[0].OID, p.commits[1].OID}})
+	comparison := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.timeline.ID(0), p.timeline.ID(1)}})
 	if comparison.Status != "accepted" || !detailTargetPending(p) {
 		t.Fatal("comparison read must be pending for the control check", comparison.Status, comparison.Error)
 	}
@@ -66,7 +66,7 @@ func TestPendingComparisonKeepsDisplayedDetailControls(t *testing.T) {
 func TestComparisonSwapKeepsAppearanceWhileSwitchingFiles(t *testing.T) {
 	a, p, queue := historyReadFixture(t)
 	wait := func(r cmdexec.Result) cmdexec.Result { return finishHistorySelection(t, a, queue, r) }
-	first, second := p.commits[1].OID, p.commits[0].OID
+	first, second := p.timeline.ID(1), p.timeline.ID(0)
 	if done := wait(selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{first, second}})); done.Status != "completed" {
 		t.Fatal(done)
 	}
@@ -128,7 +128,7 @@ func TestComparisonSwapKeepsAppearanceWhileSwitchingFiles(t *testing.T) {
 func TestFixedComparisonDetailsSwapAndHistoryDisplay(t *testing.T) {
 	a, p, queue := historyReadFixture(t)
 	wait := func(r cmdexec.Result) cmdexec.Result { return finishHistorySelection(t, a, queue, r) }
-	old, next := p.commits[1], p.commits[0]
+	old, next := p.timeline.Commits()[1], p.timeline.Commits()[0]
 	if got := wait(selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{old.OID, next.OID}})); got.Status != "completed" {
 		t.Fatal(got)
 	}
@@ -171,7 +171,7 @@ func TestFixedComparisonDetailsSwapAndHistoryDisplay(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleKeyboard(tt)
-	if p.compare.Only() || p.selected.Len() != 2 {
+	if p.compare.Only() || p.timeline.Selected().Len() != 2 {
 		t.Fatal("full history did not resume with both selections")
 	}
 	readRun(t, a, wait, "comparison.pin", cmdexec.Args{})
@@ -262,7 +262,7 @@ func TestFixedComparisonDetailsSwapAndHistoryDisplay(t *testing.T) {
 func TestComparisonInspectionSupersedesPendingReads(t *testing.T) {
 	a, p, queue := historyReadFixture(t)
 	wait := func(r cmdexec.Result) cmdexec.Result { return finishHistorySelection(t, a, queue, r) }
-	old, next := p.commits[1].OID, p.commits[0].OID
+	old, next := p.timeline.ID(1), p.timeline.ID(0)
 	wait(selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{old, next}}))
 	readRun(t, a, wait, "comparison.pin", cmdexec.Args{})
 	p = a.current().current()

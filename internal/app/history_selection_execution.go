@@ -1,8 +1,11 @@
 package app
 
+// Cross-feature coordination. Apply the selected commits and coordinate their
+// detail, comparison and navigation tasks.
+
 import (
-	"context"
 	"fmt"
+	"xggit/internal/feature"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -11,7 +14,7 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-func (a *App) newHistorySelectionExecution(result cmdexec.Result, intent *historySelectionIntent) (*cmdexec.Execution, error) {
+func (a *App) beginHistorySelection(intent *historySelectionIntent) (feature.Start, error) {
 	var binding *gitread.Binding
 	var err error
 	if intent.reuse != nil {
@@ -19,22 +22,16 @@ func (a *App) newHistorySelectionExecution(result cmdexec.Result, intent *histor
 	} else if len(intent.chosen) > 0 && !intent.ready {
 		binding, err = a.bindingForTask(a.executionForLocation(intent.page.repo.Location()))
 		if err != nil {
-			return nil, err
+			return feature.Start{}, err
 		}
 	}
-	kernel, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: intent.target, Guard: a.historyOwnerGuard(intent.owner, intent.page), Binding: binding})
-	if err != nil {
-		return nil, err
-	}
-	e := cmdexec.New(result, kernel, intent)
-	kernel.OnTerminal = func() {
+	return feature.Start{Target: intent.target, Guard: a.historyOwnerGuard(intent.owner, intent.page), Binding: binding, Release: func() {
 		intent.owner = nil
 		intent.page = nil
-		intent.ids = nil
+		intent.choice = nil
 		intent.chosen = nil
 		intent.reuse = nil
-	}
-	return e, nil
+	}}, nil
 }
 
 func (a *App) activeHistorySelection(p *page) *cmdexec.Execution {
@@ -50,7 +47,7 @@ func (a *App) historyReadGuard(e *cmdexec.Execution, generation uint64) cmdkerne
 	if g.Owner.PageID == "" {
 		return g
 	}
-	g.Requests = []cmdkernel.RequestFence{{Lane: "selection", Generation: selectionOf(e).page.selected.Revision()}, {Lane: "job", Generation: generation}}
+	g.Requests = []cmdkernel.RequestFence{{Lane: "selection", Generation: selectionOf(e).page.timeline.Selected().Revision()}, {Lane: "job", Generation: generation}}
 	return g
 }
 
@@ -87,21 +84,12 @@ func (a *App) applyHistorySelection(e *cmdexec.Execution, intent *historySelecti
 		p.fileJob.Stop()
 		p.treeJob.Stop()
 	}
-	after := intent.target.Clone()
-	before := intent.before.Clone()
-	before.CursorOID = historyGraphCursor(p)
-	after.CursorOID = intent.hiddenCursor
-	if intent.row >= 0 && intent.row < len(p.graph.Rows) {
-		after.CursorOID = p.graph.Rows[intent.row].Commit.OID
-	}
-	facts := []cmdkernel.Effect{{Kind: "history.selection.applied", Before: before, After: after}}
+	facts := []cmdkernel.Effect{intent.choice.Effect(p.timeline)}
 	swap := func() cmdkernel.StateToken {
 		p.endVisit()
-		p.selected.Replace(intent.ids)
-		p.row = intent.row
-		p.hiddenGraphCursor = intent.hiddenCursor
-		if intent.reveal && intent.row >= 0 {
-			p.revealHistoryRow(intent.row, ui.Center)
+		p.timeline = p.timeline.WithChoice(intent.choice)
+		if intent.reveal && intent.choice.Row() >= 0 {
+			p.revealHistoryRow(intent.choice.Row(), ui.Center)
 		}
 		switch len(intent.chosen) {
 		case 1:
@@ -133,7 +121,7 @@ func (a *App) applyHistorySelection(e *cmdexec.Execution, intent *historySelecti
 	} else {
 		err = e.Kernel.Commit(a.liveHistoryGuard(intent.owner, intent.page), facts, swap)
 	}
-	intent.ids = nil // The cache retains bounded semantic targets, not a 100k-key set.
+	intent.choice = nil // The cache retains bounded semantic targets, not a 100k-key set.
 	if err != nil {
 		return err
 	}

@@ -58,7 +58,7 @@ func sameReadingTarget(tab, candidate *page, content *filecontent.Content) bool 
 		return false
 	}
 	if tab.kind == pagekind.File {
-		q := tab.query
+		q := tab.timeline.Query()
 		return q.Text == "" && q.Since == "" && q.Until == "" && len(q.Filters) == 0 && len(q.Exact) == 0 && len(q.Tips) == 1
 	}
 	if tab.kind != pagekind.Compare {

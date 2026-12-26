@@ -28,8 +28,8 @@ func TestSidebarBranchHierarchyAndFilterExpansion(t *testing.T) {
 	if s.current() == nil {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
 	}
-	s.current().included = map[string]bool{"refs/heads/topic/ui/pane": true}
-	s.current().referenceMode = "selected"
+	s.current().timeline = s.current().timeline.WithIncluded(map[string]bool{"refs/heads/topic/ui/pane": true})
+	s.current().timeline = s.current().timeline.WithReferenceMode("selected")
 	a := &App{prefs: defaults()}
 	a.prefs.Stars["repo"] = []bookmark.Bookmark{{Kind: "branch", Target: "refs/heads/topic/ui/pane", Label: "topic/ui/pane"}}
 	rows := a.sideRows(s)
@@ -79,7 +79,7 @@ func TestSidebarBranchHierarchyAndFilterExpansion(t *testing.T) {
 func TestReferenceDropdownTypesAndReset(t *testing.T) {
 	a, _, wait := readingFixture(t)
 	s := a.current()
-	s.current().included, s.current().hidden, s.current().sidebar = map[string]bool{"refs/heads/topic": true, "refs/tags/v1": true}, map[string]bool{"refs/remotes/origin/old": true}, s.current().sidebar.WithFilter("keep")
+	s.current().timeline, s.current().sidebar = s.current().timeline.WithIncluded(map[string]bool{"refs/heads/topic": true, "refs/tags/v1": true}).WithHidden(map[string]bool{"refs/remotes/origin/old": true}), s.current().sidebar.WithFilter("keep")
 	roots := len(a.commands.order)
 	tt := ui.NewTester(func(c *ui.Context) {
 		plan := a.newNavigationMenuPlan(s)
@@ -98,7 +98,7 @@ func TestReferenceDropdownTypesAndReset(t *testing.T) {
 	}
 	// The queue drained outside Tester; paint the actual completed query before a new gesture.
 	tt.Frame()
-	if len(s.current().included) != 1 || len(s.current().hidden) != 1 || len(a.commands.order)-roots != 1 {
+	if len(s.current().timeline.Included()) != 1 || len(s.current().timeline.Hidden()) != 1 || len(a.commands.order)-roots != 1 {
 		t.Fatal("removed unrelated scopes")
 	}
 	if err := tt.Click("引用筛选"); err != nil {
@@ -111,7 +111,7 @@ func TestReferenceDropdownTypesAndReset(t *testing.T) {
 	if r = wait(r); r.Status != "completed" {
 		t.Fatal(r)
 	}
-	if len(s.current().included)+len(s.current().hidden) != 0 || s.current().sidebar.Filter() != "keep" || len(a.commands.order)-roots != 2 {
+	if len(s.current().timeline.Included())+len(s.current().timeline.Hidden()) != 0 || s.current().sidebar.Filter() != "keep" || len(a.commands.order)-roots != 2 {
 		t.Fatal("reset changed name filter or failed")
 	}
 }
@@ -165,9 +165,9 @@ func TestWorktreePendingCanceledByUserNotObservation(t *testing.T) {
 	c := gitread.Commit{OID: strings.Repeat("a", 40), Message: "old"}
 	p.commit = c
 	p.Comparison = gitread.Comparison{Old: r.EmptyTree, New: c.OID}
-	p.commits = []gitread.Commit{c}
-	p.graph = graph.Build(p.commits, nil)
-	p.selected.Add(c.OID)
+	p.timeline = p.timeline.WithCommits([]gitread.Commit{c})
+	p.timeline = p.timeline.WithGraph(graph.Build(p.timeline.Commits(), nil))
+	p.timeline = p.timeline.Adding(c.OID)
 	canceled := false
 	s.workJob = cmdexec.Slot{Busy: true, Cancel: func() { canceled = true }}
 	rememberDetail(p)

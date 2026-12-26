@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"xggit/internal/bookmark"
+	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 )
@@ -23,27 +24,33 @@ func BenchmarkNavigatorCommitSources(b *testing.B) {
 		a := stateScaleFixture("history", 8000)
 		a.prefs.OperationsDisabled = true
 		s := a.current()
-		base := s.current().commits
+		base := s.current().timeline.Commits()
 		for i := range base {
 			base[i].Message = "sample subject"
 			base[i].Author = "writer"
 		}
+		s.current().timeline = s.current().timeline.WithSeries(history.PublishedSeries(base))
 		expect := len(base)
 		if kind == "indexed" {
-			s.current().graph = graph.BuildIndexed(base, nil)
+			s.current().timeline = s.current().timeline.Accept(base, graph.BuildIndexed(base, nil))
 		} else if kind != "single" {
 			for i := 1; i < 4; i++ {
 				p := newPage(s.repo, fmt.Sprint(i), "history")
 				p.id = fmt.Sprint(i)
-				p.commits = base
+				p.timeline = p.timeline.WithSeries(history.PublishedSeries(base))
 				if kind == "copies" || kind == "disjoint" {
-					p.commits = slices.Clone(base)
+					p.timeline = p.timeline.WithCommits(slices.Clone(base))
 				}
 				if kind == "disjoint" {
-					expect += len(p.commits)
-					for j := range p.commits {
-						p.commits[j].OID = fmt.Sprintf("%040x", len(base)*i+j+1)
+					expect += p.timeline.Len()
+					{
+						nextCommits := p.timeline.Commits()
+						for j := range nextCommits {
+							nextCommits[j].OID = fmt.Sprintf("%040x", len(base)*i+j+1)
+						}
+						p.timeline = p.timeline.WithCommits(nextCommits)
 					}
+
 				}
 				s.pages.Append(p)
 			}
@@ -78,17 +85,16 @@ func TestNavigatorPublishedPrefixesAndOverlappingWindows(t *testing.T) {
 	}
 	rows[90].OID = strings.Repeat("B", 64)
 	rows[44].OID = "invalid-target"
-	s.current().commits = rows[:20]
+	s.current().timeline = s.current().timeline.WithSeries(history.PublishedSeries(rows[:20]))
 	other := newPage(s.repo, "other", "history")
-	other.commits = rows
-	other.graph = graph.BuildIndexed(rows, nil)
+	other.timeline = other.timeline.Accept(rows, graph.BuildIndexed(rows, nil))
 	s.pages.Append(other)
 	prefix := newPage(s.repo, "shorter", "history")
-	prefix.commits = rows[:102]
+	prefix.timeline = prefix.timeline.WithSeries(history.PublishedSeries(rows[:102]))
 	s.pages.Append(prefix)
 	a.prefs.Stars[s.repo.Identity()] = []bookmark.Bookmark{{Kind: "commit", Target: rows[3].OID, Label: "saved"}}
 	a.prefs.Recent[s.repo.Identity()] = []bookmark.Bookmark{{Kind: "commit", Target: rows[80].OID, Label: "saved"}}
-	if got := publishedNavigatorWindow(s); len(got) != len(rows) || &got[0] != &rows[0] {
+	if got := publishedNavigatorWindow(s); got.Len() != len(rows) || !got.Key().Identifies(rows) {
 		t.Fatal("lost unique published order")
 	}
 	compare := func() {
@@ -111,28 +117,37 @@ func TestNavigatorPublishedPrefixesAndOverlappingWindows(t *testing.T) {
 		}
 	}
 	compare()
-	original := other.commits
-	other.commits = slices.Clone(rows)
-	other.commits[0].Message = "Later duplicate"
-	if publishedNavigatorWindow(s) != nil {
+	original := other.timeline.Series()
+	other.timeline = other.timeline.WithCommits(slices.Clone(rows))
+	{
+		nextCommits := other.timeline.Commits()
+		nextCommits[0].Message = "Later duplicate"
+		other.timeline = other.timeline.WithCommits(nextCommits)
+	}
+	if publishedNavigatorWindow(s).Loaded() {
 		t.Fatal("accepted two distinct windows")
 	}
 	compare()
-	other.commits = original
-	other.graph = graph.BuildIndexed(slices.Clone(rows), nil)
-	if publishedNavigatorWindow(s) != nil {
+	other.timeline = other.timeline.WithSeries(original)
+	other.timeline = other.timeline.Accept(rows, graph.BuildIndexed(slices.Clone(rows), nil))
+	if publishedNavigatorWindow(s).Loaded() {
 		t.Fatal("accepted an unrelated published layout")
 	}
-	other.graph = graph.BuildIndexed(rows[:103], nil)
-	if publishedNavigatorWindow(s) != nil {
+	other.timeline = other.timeline.Accept(rows, graph.BuildIndexed(rows[:103], nil))
+	if publishedNavigatorWindow(s).Loaded() {
 		t.Fatal("accepted a shorter layout")
 	}
-	s.current().commits = nil
-	prefix.commits = nil
-	other.commits = slices.Clone(rows)
-	other.commits[160].OID = rows[19].OID
-	other.graph = graph.BuildIndexed(other.commits, nil)
-	if publishedNavigatorWindow(s) != nil {
+	s.current().timeline = s.current().timeline.WithCommits(nil)
+	prefix.timeline = prefix.timeline.WithCommits(nil)
+	other.timeline = other.timeline.WithCommits(slices.Clone(rows))
+	{
+		nextCommits := other.timeline.Commits()
+		nextCommits[160].OID = rows[19].OID
+		other.timeline = other.timeline.WithCommits(nextCommits)
+	}
+	duplicates := other.timeline.Commits()
+	other.timeline = other.timeline.Accept(duplicates, graph.BuildIndexed(duplicates, nil))
+	if publishedNavigatorWindow(s).Loaded() {
 		t.Fatal("accepted duplicate IDs")
 	}
 	compare()
@@ -177,14 +192,14 @@ func TestNavigatorSourcesDeduplicateBeforeFormatting(t *testing.T) {
 	for i := range 5 {
 		rows = append(rows, gitread.Commit{OID: fmt.Sprintf("%040x", 10+i), Author: fmt.Sprintf("author-%d", i), Message: fmt.Sprintf("first-%d", i)})
 	}
-	s.current().commits = rows[:1]
+	s.current().timeline = s.current().timeline.WithCommits(rows[:1])
 	other := slices.Clone(rows[1:3])
 	other[0].Message = "earliest copy"
 	other[0].Author = "original"
 	for i, window := range [][]gitread.Commit{other, rows[:4], rows[:2], rows[2:], rows} {
 		p := newPage(s.repo, fmt.Sprint(i), "history")
 		p.id = fmt.Sprint(i)
-		p.commits = window
+		p.timeline = p.timeline.WithCommits(window)
 		s.pages.Append(p)
 	}
 	key := s.repo.Identity()

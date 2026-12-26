@@ -119,7 +119,7 @@ func TestDirectoryBulkPreparedPublicationFailureAndCancellation(t *testing.T) {
 			case "scope":
 				p.Scope = "staged"
 			case "selection":
-				p.selected.Clear()
+				p.timeline = p.timeline.Clearing()
 			case "background":
 				a.current().pages.Append(newPage(p.repo, "other", "history"))
 				a.current().pages.SelectAt(1)

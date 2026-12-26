@@ -15,15 +15,17 @@ func BenchmarkNavigatorOpen(b *testing.B) {
 	b.Setenv("XGGIT_STATE_DIR", b.TempDir())
 	a := stateScaleFixture("history", 78_000)
 	s := a.current()
-	for i := range s.current().commits {
-		s.current().commits[i].Message = "Keep the transaction state across fixture retries"
+	published := s.current().timeline.Commits()
+	for i := range published {
+		published[i].Message = "Keep the transaction state across fixture retries"
 	}
-	s.current().commits[77_998].Message = "Calibration adjustment for the network fixture"
+	published[77_998].Message = "Calibration adjustment for the network fixture"
+	s.current().timeline = s.current().timeline.WithCommits(published)
 	for i := range 1_500 {
-		s.refs = append(s.refs, gitread.Ref{Name: fmt.Sprintf("refs/heads/topic/%04d", i), Kind: "branch", OID: s.current().commits[i].OID})
+		s.refs = append(s.refs, gitread.Ref{Name: fmt.Sprintf("refs/heads/topic/%04d", i), Kind: "branch", OID: s.current().timeline.ID(i)})
 	}
 	for _, i := range []int{0, 77_999} {
-		c := s.current().commits[i]
+		c := s.current().timeline.Commit(i)
 		a.prefs.Recent[s.repo.Identity()] = append(a.prefs.Recent[s.repo.Identity()], bookmark.Bookmark{Kind: "commit", Target: c.OID, Label: c.Subject()})
 	}
 	a.prefs.OperationsDisabled = true
@@ -70,7 +72,7 @@ func BenchmarkNavigatorOpen(b *testing.B) {
 			if result := a.ExecuteUICommand(search); result.Status != "completed" {
 				b.Fatal(result)
 			}
-			if rows := a.navigator.results; len(rows) != 1 || rows[0].Item.Target != s.current().commits[77_998].OID {
+			if rows := a.navigator.results; len(rows) != 1 || rows[0].Item.Target != s.current().timeline.ID(77_998) {
 				b.Fatal("first search missed the loaded commit")
 			}
 			b.StopTimer()

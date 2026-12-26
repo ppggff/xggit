@@ -24,9 +24,9 @@ func navFixture() *App {
 	if s.current() == nil {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
 	}
-	s.current().included = map[string]bool{"other": true}
-	s.current().hidden = map[string]bool{"refs/heads/team/harbor_next": true}
-	s.current().referenceMode = "selected"
+	s.current().timeline = s.current().timeline.WithIncluded(map[string]bool{"other": true})
+	s.current().timeline = s.current().timeline.WithHidden(map[string]bool{"refs/heads/team/harbor_next": true})
+	s.current().timeline = s.current().timeline.WithReferenceMode("selected")
 	return &App{prefs: defaults(), sessions: workspacenav.Of(s)}
 }
 func TestNavigatorFuzzyQualityTokensUnicodeAndCap(t *testing.T) {
@@ -94,7 +94,7 @@ func TestNavigatorExactPageActivationAndStaleTargets(t *testing.T) {
 		}
 	}
 	a.executeNavigator(target)
-	if a.current() != s2 || s2.current() != p || s2.pages.Len() != 2 || len(s.current().included) != 1 {
+	if a.current() != s2 || s2.current() != p || s2.pages.Len() != 2 || len(s.current().timeline.Included()) != 1 {
 		t.Fatal("page activation changed state")
 	}
 	s2.pages = workspacenav.Restore(s2.pages.Snapshot()[:1], 0)
@@ -158,7 +158,7 @@ func TestNavigatorHashDedupAndNoAutomaticRevisionFallback(t *testing.T) {
 	a := navFixture()
 	s := a.current()
 	oid := s.repo.Head
-	s.pages.At(0).commits = []gitread.Commit{{OID: oid, Message: "hello"}}
+	s.pages.At(0).timeline = s.pages.At(0).timeline.WithCommits([]gitread.Commit{{OID: oid, Message: "hello"}})
 	source := a.navigatorSources()
 	if added := navDynamicCandidates(source, oid, s); len(added) != 0 {
 		t.Fatal("duplicate exact commit")
@@ -235,9 +235,17 @@ func TestNavigatorRecentSuccessIdentityAndRoundTrip(t *testing.T) {
 		t.Fatal("recent target lost on restart")
 	}
 	one := newPage(s.repo, "one", "revision")
-	one.query.Tips = []string{"a"}
+	{
+		nextQuery := one.timeline.Query()
+		nextQuery.Tips = []string{"a"}
+		one.timeline = one.timeline.WithQuery(nextQuery)
+	}
 	two := newPage(s.repo, "two", "revision")
-	two.query.Tips = []string{"b"}
+	{
+		nextQuery := two.timeline.Query()
+		nextQuery.Tips = []string{"b"}
+		two.timeline = two.timeline.WithQuery(nextQuery)
+	}
 	if navPageLocator(one) == navPageLocator(two) {
 		t.Fatal("revision page roots conflated")
 	}

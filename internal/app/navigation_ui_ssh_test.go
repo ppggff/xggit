@@ -63,7 +63,11 @@ func TestNavigationUIRealSSHDerivedReadFailureRetryAndModeCancellation(t *testin
 	// An actual remote error queued for the old page instance cannot become the
 	// replacement page's error. Retry belongs to its newly resolved lifetime.
 	f.remote(t, "printf fail > "+owned+"/mode")
-	p.query.Text = "failure-window"
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Text = "failure-window"
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	a.maintainSidebarReferenceReads()
 	late := receiveProfileCallback(t, q)
 	p.commandInstance++
@@ -72,14 +76,22 @@ func TestNavigationUIRealSSHDerivedReadFailureRetryAndModeCancellation(t *testin
 		t.Fatal("late remote failure escaped final target guard", s.current().referenceJob.Err)
 	}
 	f.remote(t, "printf normal > "+owned+"/mode")
-	p.query.Text = ""
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Text = ""
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	a.maintainSidebarReferenceReads()
 	receiveProfileCallback(t, q)()
 	if s.current().referenceJob.Err != "" || len(s.current().scopeRefs) == 0 {
 		t.Fatal("new page lifetime failed remote retry", s.current().referenceJob.Err)
 	}
 	f.remote(t, "printf slow > "+owned+"/mode")
-	p.query.Text = "slow-window"
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Text = "slow-window"
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	a.maintainSidebarReferenceReads()
 	deadline := time.Now().Add(12 * time.Second)
 	var pids []string

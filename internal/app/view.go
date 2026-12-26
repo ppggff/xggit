@@ -178,39 +178,39 @@ func historyScope(s *session, locale ...string) (string, string) {
 	if p != nil && !p.dynamicReferences() {
 		label := t(p.kind.Traits().Fixed)
 		switch {
-		case len(p.query.Exact) > 0:
-			label = fmt.Sprintf(t("精确提交集 · %d"), len(p.query.Exact))
+		case p.timeline.ExactCount() > 0:
+			label = fmt.Sprintf(t("精确提交集 · %d"), p.timeline.ExactCount())
 		case p.kind == pagekind.Working:
 			label = t("未提交") + " · " + t(worktreeCommentScopeLabel(p.Scope))
 		case p.kind == pagekind.Tag && p.tagContent.Raw():
 			label = t(p.tagContent.Label())
 		}
 		target := p.sourceRev
-		if (p.kind == pagekind.File || target == "") && len(p.query.Tips) == 1 {
-			target = p.query.Tips[0]
+		if (p.kind == pagekind.File || target == "") && p.timeline.TipCount() == 1 {
+			target = p.timeline.Tip(0)
 		}
 		if target == "" {
 			target = p.Comparison.New
 		}
-		return label, strings.Join([]string{p.repo.Path, target, p.query.Path, t("此页使用固定目标，不改变历史分支范围")}, "\n")
+		return label, strings.Join([]string{p.repo.Path, target, p.timeline.Criteria().Path, t("此页使用固定目标，不改变历史分支范围")}, "\n")
 	}
 	label := t("全部引用")
-	if s.current().referenceMode == "selected" {
-		label = fmt.Sprintf(t("选定 %d 个引用"), len(s.current().included))
-		if len(s.current().included) == 1 {
-			for name := range s.current().included {
+	if s.current().timeline.ReferenceMode() == "selected" {
+		label = fmt.Sprintf(t("选定 %d 个引用"), s.current().timeline.IncludedCount())
+		if s.current().timeline.IncludedCount() == 1 {
+			for name := range s.current().timeline.Included() {
 				label = refname.Label(name)
 			}
 		}
 	}
-	if len(s.current().hidden) > 0 {
-		label += fmt.Sprintf(t(" · 隐藏 %d"), len(s.current().hidden))
+	if s.current().timeline.HiddenCountRefs() > 0 {
+		label += fmt.Sprintf(t(" · 隐藏 %d"), s.current().timeline.HiddenCountRefs())
 	}
 	var names []string
-	for name := range s.current().included {
+	for name := range s.current().timeline.Included() {
 		names = append(names, t("显示：")+refname.Label(name))
 	}
-	for name := range s.current().hidden {
+	for name := range s.current().timeline.Hidden() {
 		names = append(names, t("隐藏：")+refname.Label(name))
 	}
 	sort.Strings(names)

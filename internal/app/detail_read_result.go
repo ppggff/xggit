@@ -67,7 +67,7 @@ func (a *App) prepareDetailRead(p *page, e *cmdexec.Execution) (*detailReadPlan,
 	p.treeJob.Stop()
 	p.files = p.files.Stopped()
 	modeChange := p.detail.next.mode != nil
-	plan := &detailReadPlan{owner: s, page: p, repo: p.repo, guard: guard, execution: e, job: &p.detailJob, sourceKey: fileBodyPoseKey(p), selection: p.selected.Revision(), pendingMode: p.detail.next.mode, pendingSide: p.detail.next.side, Read: detail.Read{Kind: detail.Changes, ReadingTarget: p.ReadingTarget, Mode: requestedDetailMode(p), Preview: p.preview, Full: p.fileBody.Full(), PreserveOnFileError: modeChange}}
+	plan := &detailReadPlan{owner: s, page: p, repo: p.repo, guard: guard, execution: e, job: &p.detailJob, sourceKey: fileBodyPoseKey(p), selection: p.timeline.Selected().Revision(), pendingMode: p.detail.next.mode, pendingSide: p.detail.next.side, Read: detail.Read{Kind: detail.Changes, ReadingTarget: p.ReadingTarget, Mode: requestedDetailMode(p), Preview: p.preview, Full: p.fileBody.Full(), PreserveOnFileError: modeChange}}
 	plan.Pair = p.comparison().Explicit()
 	if plan.Pair {
 		plan.Endpoints = p.comparison().Commits()
@@ -78,7 +78,7 @@ func (a *App) prepareDetailRead(p *page, e *cmdexec.Execution) (*detailReadPlan,
 			path = other.Path
 		}
 	}
-	plan.Read = plan.Read.ForList(detail.List{Path: path, Changing: modeChange, Filter: p.query.Path, Only: p.kind == pagekind.File && p.onlyFile, Follow: p.follow, Tips: p.query.Tips, Shallow: missingShallowParent(p)})
+	plan.Read = plan.Read.ForList(detail.List{Path: path, Changing: modeChange, Filter: p.timeline.Criteria().Path, Only: p.kind == pagekind.File && p.onlyFile, Follow: p.timeline.Follow(), Tips: p.timeline.Tips(), Shallow: missingShallowParent(p)})
 	if plan.Kind == detailTree {
 		key := treeKey(p)
 		known := p.files.Kept(key).Read()
@@ -130,7 +130,7 @@ func (a *App) beginDetailRead(plan *detailReadPlan, parent *cmdexec.Task) {
 	p := plan.page
 	stageMerge := plan.execution != nil && selectedPage(plan.execution) == p
 	localMerge := plan.Kind == detailChanges && p.kind == pagekind.History && len(p.commit.Parents) > 1 &&
-		p.selected.Len() == 1 && plan.Mode == 0 && plan.Scope == "" && plan.ListRequest.RestorePath == "" && plan.repo.Endpoint.Host == ""
+		p.timeline.Selected().Len() == 1 && plan.Mode == 0 && plan.Scope == "" && plan.ListRequest.RestorePath == "" && plan.repo.Endpoint.Host == ""
 	if plan.MergeStats == nil && localMerge {
 		if stageMerge && plan.owner.mergeChanges == nil {
 			plan.owner.mergeChanges = &gitread.MergeChanges{}
@@ -215,7 +215,7 @@ func (a *App) beginDetailRead(plan *detailReadPlan, parent *cmdexec.Task) {
 	}
 	if plan.MergeStats != nil && plan.job.Busy {
 		plan.job.OnResult = func(err error) {
-			if err != nil && plan.job.Seq == plan.generation && p.Comparison == plan.Comparison && p.selected.Revision() == plan.selection {
+			if err != nil && plan.job.Seq == plan.generation && p.Comparison == plan.Comparison && p.timeline.Selected().Revision() == plan.selection {
 				p.files = p.files.WithStatisticsError(err.Error())
 			}
 		}
@@ -235,7 +235,7 @@ func (a *App) detailReadCurrent(plan *detailReadPlan) bool {
 		poseCurrent = plan.Mode == p.mode && p.detail.next.mode == nil && plan.execution != nil && selectsHistory(plan.execution) && plan.job == &p.statsJob
 	}
 	owned := plan.job != &p.detailJob || p.detail.owns(plan.generation)
-	return owned && a.externalPageReadCurrent(plan.external, plan.owner, p) && readtarget.SameComparison(p.repo, plan.repo, plan.Comparison, plan.Scope) && plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p)) && plan.job.Seq == plan.generation && poseCurrent && p.selected.Revision() == plan.selection && a.commands.active == plan.execution && a.commands.activeTask == plan.task && (direct || a.taskBinding == plan.resources.binding)
+	return owned && a.externalPageReadCurrent(plan.external, plan.owner, p) && readtarget.SameComparison(p.repo, plan.repo, plan.Comparison, plan.Scope) && plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p)) && plan.job.Seq == plan.generation && poseCurrent && p.timeline.Selected().Revision() == plan.selection && a.commands.active == plan.execution && a.commands.activeTask == plan.task && (direct || a.taskBinding == plan.resources.binding)
 }
 func (a *App) detailResultMatches(plan *detailReadPlan, result detailReadResult) bool {
 	return plan.Read.Matches(plan.repo, plan.resources.binding, result.Result, result.directory != nil && result.directory.Key() == plan.TreeKey)

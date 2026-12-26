@@ -114,7 +114,7 @@ func TestClipboardCommandRejectsStaleTargetsAndCopiesLargeArtifact(t *testing.T)
 	}
 	p.fileJob.Busy = false
 	p.kind = "history"
-	s.current().included = map[string]bool{"refs/heads/main": true}
+	s.current().timeline = s.current().timeline.WithIncluded(map[string]bool{"refs/heads/main": true})
 	copyRun(t, a, cmdexec.Args{Kind: "condition", Target: "include:refs/heads/main"})
 	if tt.Clipboard() != "refs/heads/main" {
 		t.Fatal("reference label instead of full name")
@@ -232,14 +232,19 @@ func TestClipboardDoesNotCancelUndoOrRetargetNamedObjects(t *testing.T) {
 	s := a.current()
 	canceled := 0
 	s.undo.busy = true
-	s.undo.cancel = func() { canceled++; p.query.Text = "rolled back" }
+	s.undo.cancel = func() {
+		canceled++
+		q := p.timeline.Query()
+		q.Text = "rolled back"
+		p.timeline = p.timeline.WithQuery(q)
+	}
 	other := &session{repo: s.repo, pages: workspacenav.Of(newPage(s.repo, "other", "history"))}
 	other.undo.cancel = func() { canceled++ }
 	a.sessions.Append(other)
-	before := cloneUIQuery(p.query)
+	before := cloneUIQuery(p.timeline.Query())
 	seq := p.primaryJob.Seq
 	copyRun(t, a, cmdexec.Args{Kind: "hash"})
-	if canceled != 0 || !s.undo.busy || !reflect.DeepEqual(before, p.query) || seq != p.primaryJob.Seq {
+	if canceled != 0 || !s.undo.busy || !reflect.DeepEqual(before, p.timeline.Query()) || seq != p.primaryJob.Seq {
 		t.Fatal("copy canceled pending undo")
 	}
 	old := tt.Clipboard()

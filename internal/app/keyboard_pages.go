@@ -169,7 +169,7 @@ func (w keyboardWindow) page() *page {
 
 func (w keyboardWindow) Step() string {
 	p, id := w.page(), "search.navigate"
-	if p != nil && p.hasCommitTable() && (p.hasComparisonTable() || p.historyFind.Enabled) {
+	if p != nil && p.hasCommitTable() && (p.hasComparisonTable() || p.timeline.Find().Enabled) {
 		id = "history.find"
 		if !p.canStepHistoryFind() {
 			return ""
@@ -183,7 +183,7 @@ func (w keyboardWindow) Step() string {
 
 func (w keyboardWindow) Rows() string {
 	p := w.page()
-	if p != nil && p.hasCommitTable() && (p.hasComparisonTable() || p.historyFind.Enabled) {
+	if p != nil && p.hasCommitTable() && (p.hasComparisonTable() || p.timeline.Find().Enabled) {
 		return cmdkernel.Key([]any{p.historyListProjection().key, p.activeHistoryFind()})
 	}
 	if p == nil || p.kind != pagekind.Search {

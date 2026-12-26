@@ -71,10 +71,10 @@ func TestRecentPagesRealGitReopenReuseAndPersistence(t *testing.T) {
 					t.Fatal(got)
 				}
 				p = s.current()
-				if string(p.kind) != kind || navPageLocator(p) != rev || p.query.Path != "other.txt" || s.pages.Len() != before+1 {
-					t.Fatal("reopened another target", p.kind, navPageLocator(p), p.query.Path)
+				if string(p.kind) != kind || navPageLocator(p) != rev || p.timeline.Query().Path != "other.txt" || s.pages.Len() != before+1 {
+					t.Fatal("reopened another target", p.kind, navPageLocator(p), p.timeline.Query().Path)
 				}
-				if kind == "blame" && (len(p.blame.Lines()) != 1 || p.blame.Lines()[0].OID != rev) || kind == "file" && (len(p.commits) != 2 || !p.hasDiff()) {
+				if kind == "blame" && (len(p.blame.Lines()) != 1 || p.blame.Lines()[0].OID != rev) || kind == "file" && (p.timeline.Len() != 2 || !p.hasDiff()) {
 					t.Fatal("primary reading data missing")
 				}
 				// The same stable command reuses the page and keeps its reading.
@@ -113,7 +113,11 @@ func TestRecentPagesKindsAnchorAndInvalidSource(t *testing.T) {
 		t.Fatal("recent state query aliases or mutates preferences")
 	}
 	p := newPage(s.repo, "file", "file")
-	p.query.Tips, p.sourceRev, p.query.Path = []string{id}, strings.Repeat("b", 40), file.Path
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Tips, p.sourceRev, nextQuery.Path = []string{id}, strings.Repeat("b", 40), file.Path
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	s.pages.Append(p)
 	if navPageLocator(p) != id || recentPageMatch(s, file) != p {
 		t.Fatal("selected commit replaced history anchor")

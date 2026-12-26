@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"xggit/internal/feature/history"
 
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
@@ -95,17 +96,17 @@ func testCLIHistorySearchRoundTrip(t *testing.T, frames bool) {
 	pending := &automation.UIFindRequest{Action: "set", Query: cmdexec.Text("/message literal")}
 	ticket := automation.NewCallID()
 	early := call("cli.ui.find", automation.UIRequest{Find: pending, Operation: ticket}, 1, "")
-	if early.Ready || searchterm.Of(p.historyFind)[0].Kind != "提交" {
+	if early.Ready || searchterm.Of(p.timeline.Find())[0].Kind != "提交" {
 		t.Fatal("literal or deadline", string(early.Data))
 	}
 	snapshot := call("cli.ui.find.result", automation.UIRequest{Operation: ticket}, 5000, "")
-	if !snapshot.Ready || searchterm.Of(p.historyFind)[0].Kind != "提交" {
+	if !snapshot.Ready || searchterm.Of(p.timeline.Find())[0].Kind != "提交" {
 		t.Fatal(string(snapshot.Data))
 	}
 	first := run("", "set", expr, "", "")
 	call("cli.ui.find.result", automation.UIRequest{Operation: ticket}, 0, "view_changed")
-	if first.Count != 2 || first.Status != "complete" || len(searchterm.Of(p.historyFind)) != 2 {
-		t.Fatal(first, p.historyFind)
+	if first.Count != 2 || first.Status != "complete" || len(searchterm.Of(p.timeline.Find())) != 2 {
+		t.Fatal(first, p.timeline.Find())
 	}
 	// Discarding a filter must also restart locate on the still applied list.
 	// Pump only owner callbacks here, without rendering or polling the CLI.
@@ -131,22 +132,22 @@ func testCLIHistorySearchRoundTrip(t *testing.T, frames bool) {
 					t.Fatal("locate stalled after filter", status, p.historyLocate().status)
 				}
 			}
-			if p.historyFilter().status != status || p.historyLocate().status != "complete" || len(p.scan.result.ids) != 2 || len(p.commits) != 2 || a.historyWake != nil {
-				t.Fatal(status, p.historyFilter().status, p.historyLocate().status, len(p.scan.result.ids), len(p.commits))
+			if p.historyFilter().status != status || p.historyLocate().status != "complete" || p.scan.tracking.Result().Len() != 2 || p.timeline.Len() != 2 || a.historyWake != nil {
+				t.Fatal(status, p.historyFilter().status, p.historyLocate().status, p.scan.tracking.Result().Len(), p.timeline.Len())
 			}
 		}
 	}
 	filtered := run("filter", "set", "/author Reading", "", "")
-	if filtered.Mode != "locate" || filtered.Scope != "filter" || filtered.LocateStatus != "complete" || !p.historyFind.Enabled || p.scan.result == nil || filtered.Count != 2 {
-		t.Fatal("filter must preserve and wait for active locate", filtered, p.scan.result != nil)
+	if filtered.Mode != "locate" || filtered.Scope != "filter" || filtered.LocateStatus != "complete" || !p.timeline.Find().Enabled || p.scan.tracking.Result() == nil || filtered.Count != 2 {
+		t.Fatal("filter must preserve and wait for active locate", filtered, p.scan.tracking.Result() != nil)
 	}
 	afterFilter := call("cli.object", automation.ObjectRequest{Action: "read", URI: "xggit://ui/current", Include: []string{"search"}}, 0, "")
 	if !strings.Contains(string(afterFilter.Data), filtered.ViewToken) {
 		t.Fatal("stale filter receipt", filtered, string(afterFilter.Data))
 	}
-	old := p.historyFind
+	old := p.timeline.Find()
 	call("cli.ui.find", automation.UIRequest{Find: &automation.UIFindRequest{Action: "set", Expr: cmdexec.Text("/( First /or")}}, 0, "invalid_target")
-	if p.historyFind != old {
+	if p.timeline.Find() != old {
 		t.Fatal("invalid expression mutated search")
 	}
 	next := run("", "next", "", "", "")
@@ -155,16 +156,16 @@ func testCLIHistorySearchRoundTrip(t *testing.T, frames bool) {
 	}
 	call("cli.ui.find", automation.UIRequest{Find: &automation.UIFindRequest{Action: "next"}, View: first.ViewToken}, 0, "view_changed")
 	v := call("cli.ui.find", automation.UIRequest{Find: &automation.UIFindRequest{Action: "set", Query: cmdexec.Text("Second")}}, 0, "")
-	if v.Ready || !strings.Contains(string(v.Data), `"incomplete":true`) || len(searchterm.Of(p.historyFind)) != 1 || p.historyFind.Pinned != "" {
-		t.Fatal(string(v.Data), p.historyFind)
+	if v.Ready || !strings.Contains(string(v.Data), `"incomplete":true`) || len(searchterm.Of(p.timeline.Find())) != 1 || p.timeline.Find().Pinned != "" {
+		t.Fatal(string(v.Data), p.timeline.Find())
 	}
 	checkCanceled := func(literal bool) {
 		t.Helper()
 		stop := run("", "cancel", "", "", "")
-		if !p.scan.stopped || stop.Status != "canceled" || stop.Index != 0 || stop.Target != nil || literal && stop.Count != 1 {
+		if !p.scan.tracking.Stopped() || stop.Status != "canceled" || stop.Index != 0 || stop.Target != nil || literal && stop.Count != 1 {
 			t.Fatal("missing canceled state", stop)
 		}
-		original, serial, row, receipt, roots := p.historyFind, p.historyRevealSerial, p.historyRevealIndex, a.automation.ui.search, len(a.commands.order)
+		original, serial, row, receipt, roots := p.timeline.Find(), p.historyRevealSerial, p.historyRevealIndex, a.automation.ui.search, len(a.commands.order)
 		for _, direction := range []string{"next", "previous"} {
 			for _, ms := range []int{0, 5000} {
 				call("cli.ui.find", automation.UIRequest{View: stop.ViewToken, Find: &automation.UIFindRequest{Action: direction}}, ms, "search_canceled")
@@ -174,7 +175,7 @@ func testCLIHistorySearchRoundTrip(t *testing.T, frames bool) {
 				t.Fatal("direct movement was not rejected", r.Status, r.Error)
 			}
 		}
-		if p.historyFind != original || p.historyRevealSerial != serial || p.historyRevealIndex != row || a.automation.ui.search != receipt || len(a.commands.order) != roots || a.historyWake != nil || p.scan.task.Busy {
+		if p.timeline.Find() != original || p.historyRevealSerial != serial || p.historyRevealIndex != row || a.automation.ui.search != receipt || len(a.commands.order) != roots || a.historyWake != nil || p.scan.task.Busy {
 			t.Fatal("rejected navigation changed the cursor, scroll, receipt or task")
 		}
 		retry := run("", "retry", "", "", "")
@@ -188,7 +189,7 @@ func testCLIHistorySearchRoundTrip(t *testing.T, frames bool) {
 	checkCanceled(true)
 	call("cli.ui.find", automation.UIRequest{Find: &automation.UIFindRequest{Action: "set", Expr: cmdexec.Text("/message Second")}}, 0, "")
 	checkCanceled(false)
-	if run("", "add", "/message First", "", "or").Count != 2 || len(searchterm.Of(p.historyFind)) != 2 {
+	if run("", "add", "/message First", "", "or").Count != 2 || len(searchterm.Of(p.timeline.Find())) != 2 {
 		t.Fatal("replayed append")
 	}
 	if run("", "add", "/message First", "", "and").Count != 1 {
@@ -208,7 +209,7 @@ func testCLIHistorySearchRoundTrip(t *testing.T, frames bool) {
 		t.Fatal("replace")
 	}
 	run("", "clear", "", "", "")
-	if len(searchterm.Of(p.historyFind)) != 0 {
+	if len(searchterm.Of(p.timeline.Find())) != 0 {
 		t.Fatal("clear")
 	}
 	bad := call("cli.ui.find", automation.UIRequest{Find: &automation.UIFindRequest{Action: "set", Expr: cmdexec.Text("/regex /hash [")}}, 5000, "")
@@ -224,32 +225,32 @@ func testCLIHistorySearchRoundTrip(t *testing.T, frames bool) {
 	}
 	run("", "set", "/message First", "", "")
 	run("", "convert", "", "", "")
-	if p.historyFind.Enabled || len(p.commits) != 1 || p.commits[0].Subject() != "First" {
-		t.Fatal("convert", p.query)
+	if p.timeline.Find().Enabled || p.timeline.Len() != 1 || p.timeline.Commits()[0].Subject() != "First" {
+		t.Fatal("convert", p.timeline.Query())
 	}
 	run("filter", "set", "/message Second", "", "")
-	if len(p.commits) != 1 || p.commits[0].Subject() != "Second" {
-		t.Fatal("filter set", p.query)
+	if p.timeline.Len() != 1 || p.timeline.Commits()[0].Subject() != "Second" {
+		t.Fatal("filter set", p.timeline.Query())
 	}
 	run("filter", "add", "/message First", "", "or")
-	if len(p.commits) != 2 || len(p.query.Terms()) != 2 {
-		t.Fatal("filter add", p.query)
+	if p.timeline.Len() != 2 || len(p.timeline.Query().Terms()) != 2 {
+		t.Fatal("filter add", p.timeline.Query())
 	}
 	run("filter", "join", "", "1", "and")
-	if len(p.commits) != 0 {
+	if p.timeline.Len() != 0 {
 		t.Fatal("join")
 	}
 	run("filter", "exclude", "", "1", "")
-	if len(p.commits) != 1 {
+	if p.timeline.Len() != 1 {
 		t.Fatal("exclude")
 	}
 	run("filter", "remove", "", "1", "")
-	if len(p.query.Terms()) != 1 {
+	if len(p.timeline.Query().Terms()) != 1 {
 		t.Fatal("remove")
 	}
 	run("filter", "clear", "", "", "")
-	if p.query.Text != "" || len(p.commits) != 2 {
-		t.Fatal("filter clear", p.query)
+	if p.timeline.Query().Text != "" || p.timeline.Len() != 2 {
+		t.Fatal("filter clear", p.timeline.Query())
 	}
 	// Cancel an admitted filter before dispatching its Git completion.
 	v = call("cli.ui.find", automation.UIRequest{Find: &automation.UIFindRequest{Scope: "filter", Action: "set", Expr: cmdexec.Text("/message First")}}, 0, "")
@@ -261,12 +262,12 @@ func testCLIHistorySearchRoundTrip(t *testing.T, frames bool) {
 		t.Fatal("missing interrupted query", p.failedQuery)
 	}
 	run("filter", "retry", "", "", "")
-	if len(p.commits) != 1 || p.commits[0].Subject() != "First" {
-		t.Fatal("wrong retry", p.query)
+	if p.timeline.Len() != 1 || p.timeline.Commits()[0].Subject() != "First" {
+		t.Fatal("wrong retry", p.timeline.Query())
 	}
 	// Background actions control the same page generation as the floating status.
 	frames = false
-	p.enrich = historyEnrichment{index: p.historyIndex, started: time.Now(), version: 5, total: 1}
+	p.enrich = historyEnrichment{state: history.Enrich(p.historyIndex, history.Background{Started: time.Now(), Generation: 5, Total: 1}, history.Messages{})}
 	for _, action := range []string{"pause", "hide", "resume"} {
 		v = call("cli.ui.find", automation.UIRequest{Find: &automation.UIFindRequest{Scope: "background", Action: action}}, 0, "")
 		if !v.Ready || !strings.Contains(string(v.Data), `"background"`) {
@@ -275,10 +276,10 @@ func testCLIHistorySearchRoundTrip(t *testing.T, frames bool) {
 	}
 	p.enrich.failed(context.DeadlineExceeded, time.Now())
 	call("cli.ui.find", automation.UIRequest{Find: &automation.UIFindRequest{Scope: "background", Action: "retry"}}, 0, "")
-	if p.enrich.failure != "" || !p.enrich.retry.IsZero() {
+	if p.enrich.state.Progress().Failure != "" || !p.enrich.state.Progress().Retry.IsZero() {
 		t.Fatal("retry failed")
 	}
-	if a.current().enrichmentPaused {
+	if a.current().suspension.Paused() {
 		t.Fatal("did not resume")
 	}
 
@@ -288,14 +289,14 @@ func TestCLIHistoryReadExpression(t *testing.T) {
 	a, p, _, original, _ := cliUIFixture(t)
 	a.uiPost = func(f func()) { f() }
 	original.Local, original.Grant, original.Author, original.Method = true, "", "", "cli.object"
-	before := p.query.Text
+	before := p.timeline.Query().Text
 	query := func(uri string) automation.Response {
 		original.Arguments, _ = json.Marshal(automation.ObjectRequest{Action: "read", URI: uri})
 		return a.queryAutomation(t.Context(), original)
 	}
 	v := query("xggit://git/commits?expr=%28%2Fmessage%20First%20OR%20%2Fmessage%20Second%29%20AND%20NOT%20%2Fmessage%20Second")
-	if v.Error != nil || !strings.Contains(string(v.Data), `"subject":"First"`) || strings.Contains(string(v.Data), `"subject":"Second"`) || !strings.Contains(string(v.Data), `"field":"message"`) || p.query.Text != before {
-		t.Fatal(v.Error, string(v.Data), p.query)
+	if v.Error != nil || !strings.Contains(string(v.Data), `"subject":"First"`) || strings.Contains(string(v.Data), `"subject":"Second"`) || !strings.Contains(string(v.Data), `"field":"message"`) || p.timeline.Query().Text != before {
+		t.Fatal(v.Error, string(v.Data), p.timeline.Query())
 	}
 	for _, uri := range []string{"xggit://git/commits?expr=foo&query=bar", "xggit://git/commits?expr=%28foo"} {
 		if v := query(uri); v.Error == nil {
@@ -308,12 +309,12 @@ func TestCLIHistoryReplacementAndAccess(t *testing.T) {
 	a, p, wait, remote, _ := cliUIFixture(t)
 	readRun(t, a, wait, "history.filter.add", cmdexec.Args{Path: "other.txt"})
 	readRun(t, a, wait, "history.search", cmdexec.Args{Mode: "set", Query: cmdexec.Text("/message First")})
-	if len(p.query.Filters) != 0 || p.query.Path != "" || len(p.commits) != 1 || p.commits[0].Subject() != "First" {
-		t.Fatal("inherited filters", p.query)
+	if len(p.timeline.Query().Filters) != 0 || p.timeline.Query().Path != "" || p.timeline.Len() != 1 || p.timeline.Commits()[0].Subject() != "First" {
+		t.Fatal("inherited filters", p.timeline.Query())
 	}
 	readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "expression", Query: cmdexec.Text("/author Reading")})
 	loaded := roundTripFindPage(t, capturePage(p))
-	if loaded.Inputs.Find != p.historyFind || loaded.Query.Text != p.query.Text {
+	if loaded.Inputs.Find != p.timeline.Find() || loaded.Query.Text != p.timeline.Query().Text {
 		t.Fatal("restore changed search")
 	}
 	view := automation.UIRequest{Include: []string{"search"}}
@@ -327,7 +328,7 @@ func TestCLIHistoryReplacementAndAccess(t *testing.T) {
 		t.Fatal("exposed search with content disabled")
 	}
 	cliUICall(t, a, local, "find", automation.UIRequest{Find: &automation.UIFindRequest{Scope: "filter", Action: "clear"}}, "content_read_disabled")
-	if p.query.Text != loaded.Query.Text {
+	if p.timeline.Query().Text != loaded.Query.Text {
 		t.Fatal("denied request replaced filter")
 	}
 }
@@ -379,7 +380,7 @@ done
 			t.Fatal("match scan did not finish")
 		}
 	}
-	if p.scan.result == nil || len(p.scan.result.ids) != 2 || len(p.commits) != 1 || p.historyFind.Current != "" {
+	if p.scan.tracking.Result() == nil || p.scan.tracking.Result().Len() != 2 || p.timeline.Len() != 1 || p.timeline.Find().Current != "" {
 		t.Fatal("need two known matches with one visible commit")
 	}
 	req.Local, req.Grant, req.Author = true, "", ""
@@ -398,9 +399,9 @@ done
 		Operation: op, View: view.Find.ViewToken, Find: &automation.UIFindRequest{Action: "previous"},
 	}, "")
 	var pending cliUIFindView
-	oldest := p.scan.result.ids[1]
+	oldest := p.scan.tracking.Result().ID(1)
 	if err := json.Unmarshal(data, &pending); err != nil || pending.Status != "running" ||
-		pending.Target != nil || p.scan.pending != oldest || !p.scan.task.Busy {
+		pending.Target != nil || p.scan.tracking.Pending() != oldest || !p.scan.task.Busy {
 		t.Fatalf("unloaded jump installed prematurely: %s, %v", data, err)
 	}
 	var deliver func()
@@ -414,7 +415,7 @@ done
 	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
 	deliver()
 	cliUICall(t, a, req, "find.result", automation.UIRequest{Operation: op}, "view_changed")
-	if p.historyLocate().status != "complete" || p.historyFind.Current != "" || p.scan.pending != "" || len(p.commits) != 1 ||
+	if p.historyLocate().status != "complete" || p.timeline.Find().Current != "" || p.scan.tracking.Pending() != "" || p.timeline.Len() != 1 ||
 		p.historyRevealSerial != reveal || historySelectionToken(p) != selection {
 		t.Fatal("stale jump changed the applied hit, history window or selection")
 	}
@@ -425,7 +426,7 @@ func TestCLIHistoryStepWaitsForFullList(t *testing.T) {
 	a.prefs.HistoryBatch = 1
 	a.prefs.AutoHistoryLimit = 0
 	readRun(t, a, wait, "history.filters.clear", cmdexec.Args{})
-	if !p.more || len(p.commits) != 1 {
+	if !p.timeline.More() || p.timeline.Len() != 1 {
 		t.Fatal("need a partial history")
 	}
 	selected := p.commit.OID
@@ -450,8 +451,8 @@ func TestCLIHistoryStepWaitsForFullList(t *testing.T) {
 			t.Fatal("pending movement stalled")
 		case v := <-done:
 			var result cliUIFindView
-			if v.Error != nil || !v.Ready || json.Unmarshal(v.Data, &result) != nil || result.Index != 2 || result.Count != 2 || result.Target == nil || len(p.commits) != 2 || result.Target.Commit != p.commits[1].OID || p.commit.OID != selected || p.scan.pending != "" {
-				t.Fatal(v.Error, string(v.Data), p.scan.pending)
+			if v.Error != nil || !v.Ready || json.Unmarshal(v.Data, &result) != nil || result.Index != 2 || result.Count != 2 || result.Target == nil || p.timeline.Len() != 2 || result.Target.Commit != p.timeline.ID(1) || p.commit.OID != selected || p.scan.tracking.Pending() != "" {
+				t.Fatal(v.Error, string(v.Data), p.scan.tracking.Pending())
 			}
 			return
 		}
@@ -479,8 +480,8 @@ func TestCLIInvalidLocatePreservesScrolledView(t *testing.T) {
 			t.Fatal("initial scan stalled")
 		}
 	}
-	if len(p.scan.result.ids) != 54 {
-		t.Fatal("missing fixture hits", len(p.scan.result.ids))
+	if p.scan.tracking.Result().Len() != 54 {
+		t.Fatal("missing fixture hits", p.scan.tracking.Result().Len())
 	}
 	readRun(t, a, wait, "history.find", cmdexec.Args{Direction: "next"})
 	tt := ui.NewTester(func(c *ui.Context) { a.registerGlobalShortcuts(c); a.historyView(c, a.current(), p) }, 1100, 400)
@@ -497,7 +498,7 @@ func TestCLIInvalidLocatePreservesScrolledView(t *testing.T) {
 	}
 	tt.Scroll(area.X+area.W/2, area.Y+area.H/2, 0, 650)
 	tt.Frame()
-	find, pos := p.historyFind, p.historyViewportPosition()
+	find, pos := p.timeline.Find(), p.historyViewportPosition()
 	if find.Query != "/message Sample OR" || find.Current == "" || pos.Row == 0 || p.historyLocate().status != "invalid" {
 		t.Fatal(find, pos)
 	}
@@ -506,7 +507,7 @@ func TestCLIInvalidLocatePreservesScrolledView(t *testing.T) {
 	assertStill := func() {
 		t.Helper()
 		tt.Frame()
-		if p.historyFind != find || p.historyViewportPosition() != pos || p.historyRevealSerial != serial || p.historyFindIntent != intent ||
+		if p.timeline.Find() != find || p.historyViewportPosition() != pos || p.historyRevealSerial != serial || p.historyFindIntent != intent ||
 			len(a.commands.order) != count || a.automation.ui.findRevision != revision || a.automation.ui.search != receipt {
 			t.Fatalf("invalid movement changed view: row %d to %d, reveal %d to %d", pos.Row, p.historyViewportPosition().Row, serial, p.historyRevealSerial)
 		}
@@ -556,7 +557,7 @@ func TestCLIInvalidLocatePreservesScrolledView(t *testing.T) {
 	tt.Type(" First")
 	tt.Frame()
 	if p.historyLocate().status == "invalid" {
-		t.Fatal("corrected draft still invalid", p.historyFind)
+		t.Fatal("corrected draft still invalid", p.timeline.Find())
 	}
 	readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "step", Direction: "next"})
 	deadline = time.After(5 * time.Second)
@@ -568,7 +569,7 @@ func TestCLIInvalidLocatePreservesScrolledView(t *testing.T) {
 			t.Fatal("corrected scan stalled")
 		}
 	}
-	if p.historyLocate().status != "complete" || p.historyFind.Current == "" || len(p.scan.result.ids) != 55 {
-		t.Fatal("did not resume", p.historyFind, len(p.scan.result.ids))
+	if p.historyLocate().status != "complete" || p.timeline.Find().Current == "" || p.scan.tracking.Result().Len() != 55 {
+		t.Fatal("did not resume", p.timeline.Find(), p.scan.tracking.Result().Len())
 	}
 }

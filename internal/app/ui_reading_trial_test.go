@@ -84,9 +84,9 @@ func TestUITrialHistorySearchOnlyCombinesMatchingDraft(t *testing.T) {
 	}, 950, 500)
 	tt.Frame()
 	if !merged {
-		t.Fatal("matching search and condition should share a row", p.query, p.draft.Kind(), p.draft.Text())
+		t.Fatal("matching search and condition should share a row", p.timeline.Query(), p.timeline.Draft().Kind(), p.timeline.Draft().Text())
 	}
-	p.draft = p.draft.WithText("draft")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("draft"))
 	tt.Frame()
 	if merged {
 		t.Fatal("an unsubmitted draft obscured the applied condition")

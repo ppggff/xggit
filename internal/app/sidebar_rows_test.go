@@ -12,8 +12,8 @@ func TestSidebarNestedGroupsKeepLabelsAndOrder(t *testing.T) {
 	p := s.current()
 	p.sidebar = p.sidebar.WithCollapsed(map[string]bool{"REMOTE / origin": false, "REMOTE / next": false, "dir:BRANCHES:组": true})
 	p.sidebar = p.sidebar.WithSort("文件夹优先 · 名称")
-	p.included = map[string]bool{"refs/heads/a": true, "refs/remotes/origin/dev": true}
-	p.hidden = map[string]bool{"refs/heads/组/工具/fix": true}
+	p.timeline = p.timeline.WithIncluded(map[string]bool{"refs/heads/a": true, "refs/remotes/origin/dev": true})
+	p.timeline = p.timeline.WithHidden(map[string]bool{"refs/heads/组/工具/fix": true})
 	s.refs = []gitread.Ref{
 		{Kind: "branch", Name: "refs/heads/a"},
 		{Kind: "branch", Name: "refs/heads/组/工具/fix"},

@@ -108,16 +108,16 @@ func TestCatalogSourcePreparationFencesRuntimeReplacementAndKeepsBusyUndo(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	p.draft = p.draft.WithText("raw input after admission")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("raw input after admission"))
 	if !a.catalogSourceOwnersValid(v) {
 		t.Fatal("raw input was mistaken for target replacement")
 	}
-	kept := p.selected
-	p.selected.Replace([]string{"another"})
+	kept := p.timeline.Selected()
+	p.timeline = p.timeline.Selecting([]string{"another"})
 	if a.catalogSourceOwnersValid(v) {
 		t.Fatal("replaced business selection retained the source lease")
 	}
-	p.selected = kept
+	p.timeline = p.timeline.WithSelected(kept)
 	replacement := newPage(p.repo, "replacement with same public ID", "history")
 	replacement.id = p.id
 	s.pages.Replace(0, replacement)

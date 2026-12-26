@@ -190,7 +190,7 @@ func externalPageKey(s *session, p *page) string {
 	saved := capturePage(p)
 	slices.Sort(saved.Selected)
 	slices.Sort(saved.OpenDirs)
-	return cmdkernel.Key([]any{saved, p.included, p.hidden})
+	return cmdkernel.Key([]any{saved, p.timeline.Included(), p.timeline.Hidden()})
 }
 
 func (a *App) readExternalPage(s *session, p *page) {
@@ -206,7 +206,7 @@ func (a *App) readExternalPage(s *session, p *page) {
 	if hasHistory(p) {
 		q := restoreHistoryQuery(s, p, saved, a.historyBatchSize())
 		plan := &historyReadPlan{owner: s, page: p, repo: p.repo, guard: a.liveOpenPageGuard(s, p), saved: &saved,
-			read:       historyread.WindowRequest{Query: q, All: a.prefs.HistoryBatch == 0, RestoreCount: saved.LoadedCount, AutoLimit: a.prefs.AutoHistoryLimit, Folds: maps.Clone(p.folds), Anchors: append(append([]string{saved.TopCommit, saved.Commit}, saved.Selected...), externalHistoryBoundary(p)...)},
+			read:       historyread.WindowRequest{Query: q, All: a.prefs.HistoryBatch == 0, RestoreCount: saved.LoadedCount, AutoLimit: a.prefs.AutoHistoryLimit, Folds: maps.Clone(p.timeline.Folds()), Anchors: append(append([]string{saved.TopCommit, saved.Commit}, saved.Selected...), externalHistoryBoundary(p)...)},
 			selectedID: p.commit.OID, restoredCommit: p.commit, requestedFilter: p.historyBaseline(s)}
 		plan.snapshot, plan.resources = true, resources
 		plan.external = &externalPageRead{display: a.externalDisplay(), key: externalPageKey(s, p)}
@@ -246,8 +246,8 @@ func (a *App) externalCommandPending() bool {
 }
 
 func externalHistoryBoundary(p *page) []string {
-	if len(p.commits) == 0 {
+	if p.timeline.Len() == 0 {
 		return nil
 	}
-	return []string{p.commits[0].OID, p.commits[len(p.commits)-1].OID}
+	return []string{p.timeline.ID(0), p.timeline.ID(p.timeline.Len() - 1)}
 }

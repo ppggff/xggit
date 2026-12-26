@@ -27,7 +27,7 @@ type searchReadResult struct {
 }
 
 func (a *App) search(p *page, remember ...bool) {
-	a.searchText(p, p.draft.Text(), p.draft.Regexp(), len(remember) == 0 || remember[0])
+	a.searchText(p, p.timeline.Draft().Text(), p.timeline.Draft().Regexp(), len(remember) == 0 || remember[0])
 }
 
 // searchText runs an explicit search, or the last one again when it is not to be

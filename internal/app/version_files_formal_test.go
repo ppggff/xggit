@@ -43,7 +43,7 @@ func TestVersionFilesFormalFactsTargetsAndDetachedData(t *testing.T) {
 	p := a.current().current()
 	opened := presentationFacts(r, "page.rebuilt")
 	closed := presentationFacts(r, "version-files.activated")
-	if p == origin || p.sourceRev != origin.repo.Head || p.query.Path != "other.txt" || versionWindow(a).Open || len(opened) != 1 || len(closed) != 1 || versions.WindowFact.In(closed[0].After).Open || feature.LifecycleFact.In(opened[0].After).PageID != p.id || len(opened[0].After.ObjectIDs) != 1 || opened[0].After.ObjectIDs[0] != p.commit.OID {
+	if p == origin || p.sourceRev != origin.repo.Head || p.timeline.Query().Path != "other.txt" || versionWindow(a).Open || len(opened) != 1 || len(closed) != 1 || versions.WindowFact.In(closed[0].After).Open || feature.LifecycleFact.In(opened[0].After).PageID != p.id || len(opened[0].After.ObjectIDs) != 1 || opened[0].After.ObjectIDs[0] != p.commit.OID {
 		t.Fatal("fixed navigation fact wrong", r)
 	}
 	if len(a.prefs.Recent[p.repo.Identity()]) == 0 || a.prefs.Recent[p.repo.Identity()][0].Target != p.commit.OID {
@@ -108,8 +108,12 @@ func TestVersionFilesFormalFailedOrLoadingEmptyCacheRequiresPrimaryRead(t *testi
 			readRun(t, a, wait, "navigation.files.open", cmdexec.Args{})
 			readRun(t, a, wait, "navigation.files.load", cmdexec.Args{})
 			cached := newPage(s.repo, "pending file", "file")
-			cached.sourceRev, cached.currentPath, cached.query.Path = s.repo.Head, "other.txt", "other.txt"
-			cached.query = gitread.Query{Tips: []string{s.repo.Head}, Path: "other.txt", Kind: "提交", Limit: 200}
+			{
+				nextQuery := cached.timeline.Query()
+				cached.sourceRev, cached.currentPath, nextQuery.Path = s.repo.Head, "other.txt", "other.txt"
+				cached.timeline = cached.timeline.WithQuery(nextQuery)
+			}
+			cached.timeline = cached.timeline.WithQuery(gitread.Query{Tips: []string{s.repo.Head}, Path: "other.txt", Kind: "提交", Limit: 200})
 			s.pages.Append(cached)
 			if mode == "failed" {
 				cached.primaryJob.Err = "owned first read failure"
@@ -131,7 +135,7 @@ func TestVersionFilesFormalFailedOrLoadingEmptyCacheRequiresPrimaryRead(t *testi
 				t.Fatal("joining the existing load restarted it")
 			}
 			r = wait(r)
-			if r.Status != "completed" || s.current() != cached || !primaryPageReady(cached) || len(cached.commits) == 0 || versionWindow(a).Open || s.pages.Len() != 2 {
+			if r.Status != "completed" || s.current() != cached || !primaryPageReady(cached) || cached.timeline.Len() == 0 || versionWindow(a).Open || s.pages.Len() != 2 {
 				t.Fatal("empty cache not read before reuse", r.Status)
 			}
 		})
@@ -167,7 +171,7 @@ func TestFixedRecentCachedRestoreCannotOverrideLaterCommitSelection(t *testing.T
 		t.Fatal(r.Status)
 	}
 	// Real semantic steering stays on the same origin page, with a new commit.
-	selected := origin.commits[len(origin.commits)-1].OID
+	selected := origin.timeline.ID(origin.timeline.Len() - 1)
 	newer := a.ExecuteUICommand(a.pageExportRequest("history.select", cmdexec.Args{Mode: "replace", Commits: []string{selected}, Cursor: selected}))
 	for newer.Status == "accepted" {
 		fileSelectionApply(t, q)
@@ -269,7 +273,7 @@ func TestVersionFilesFormalCachedSnapshotRestoresBeforeActivation(t *testing.T) 
 			readRun(t, a, wait, "navigation.files.load", cmdexec.Args{})
 			readRun(t, a, wait, "navigation.files.activate", cmdexec.Args{Path: "other.txt", Kind: kind})
 			opened := s.current()
-			opened.draft = opened.draft.WithText("unsubmitted snapshot input")
+			opened.timeline = opened.timeline.WithDraft(opened.timeline.Draft().WithText("unsubmitted snapshot input"))
 			saved := pageSnapshot(opened)
 			readRun(t, a, wait, "page.close", cmdexec.Args{})
 			if s.current() != origin {
@@ -288,15 +292,15 @@ func TestVersionFilesFormalCachedSnapshotRestoresBeforeActivation(t *testing.T) 
 			}
 			if kind == "history" {
 				fileSelectionApply(t, q)
-				if s.current() != origin || !versionWindow(a).Open || len(placeholder.commits) != 0 {
+				if s.current() != origin || !versionWindow(a).Open || placeholder.timeline.Len() != 0 {
 					t.Fatal("identity-only restore was mistaken for primary content")
 				}
 			}
 			r = waitExport(t, a, q, r)
-			if r.Status != "completed" || s.current() != placeholder || versionWindow(a).Open || s.pages.Len() != 2 || placeholder.parkedReading() != nil || placeholder.restoring() || placeholder.listTarget() != nil || placeholder.draft.Text() != "unsubmitted snapshot input" {
-				t.Fatal("cached snapshot not restored before activation", r.Status, s.current() == placeholder, s.pages.Len(), placeholder.parkedReading() != nil, placeholder.restoring(), placeholder.listTarget() != nil, placeholder.draft.Text())
+			if r.Status != "completed" || s.current() != placeholder || versionWindow(a).Open || s.pages.Len() != 2 || placeholder.parkedReading() != nil || placeholder.restoring() || placeholder.listTarget() != nil || placeholder.timeline.Draft().Text() != "unsubmitted snapshot input" {
+				t.Fatal("cached snapshot not restored before activation", r.Status, s.current() == placeholder, s.pages.Len(), placeholder.parkedReading() != nil, placeholder.restoring(), placeholder.listTarget() != nil, placeholder.timeline.Draft().Text())
 			}
-			if kind == "history" && len(placeholder.commits) == 0 || kind == "blame" && len(placeholder.blame.Lines()) == 0 {
+			if kind == "history" && placeholder.timeline.Len() == 0 || kind == "blame" && len(placeholder.blame.Lines()) == 0 {
 				t.Fatal("empty restored primary content")
 			}
 			if len(presentationFacts(r, "version-files.activated")) != 1 {

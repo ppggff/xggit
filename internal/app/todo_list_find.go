@@ -10,6 +10,7 @@ import (
 
 	"xggit/internal/collaboration"
 	"xggit/internal/collaborationview"
+	"xggit/internal/listfind"
 	"xggit/internal/viewui"
 
 	"github.com/egoist/mygo/ui"
@@ -26,7 +27,7 @@ func (a *App) projectTodoFind(c *ui.Context, s *session, p *page, m *collaborati
 	result := p.todoFindResults(projection, m.Entries, v, indexKey)
 	m.SearchMatches = result.matches
 	if v.Find.Enabled {
-		m.LocateIndex, m.LocateCount = listFindCount(result.hits, v.Find.Current)
+		m.LocateIndex, m.LocateCount = listfind.Count(result.hits, v.Find.Current)
 		if m.LocateIndex > 0 {
 			m.LocateTarget = v.Find.Current
 		}
@@ -67,7 +68,7 @@ type todoFindKey struct {
 
 type todoFindCache struct {
 	key     todoFindKey
-	hits    []listFindHit
+	hits    []listfind.Hit
 	matches map[string]collaborationview.TodoSearchMatch
 }
 
@@ -97,7 +98,7 @@ func (p *page) todoFindResults(projection *collaborationProjection, rows []colla
 			continue
 		}
 		if v.Find.Enabled {
-			result.hits = append(result.hits, listFindHit{id: entry.ID, row: i})
+			result.hits = append(result.hits, listfind.Hit{ID: entry.ID, Row: i})
 		}
 		result.matches[entry.ID] = todoSearchMatch(entry, query)
 	}
@@ -199,10 +200,10 @@ func (a *App) prepareTodoFind(s *session, p *page, view *collaborationView, r co
 		v := view.todoListValue()
 		projection, indexKey := a.todoFindProjection(s, p, v)
 		rows, _ := p.todoListRows(projection, v, indexKey)
-		hit := listFindStep(p.todoFindResults(projection, rows, v, indexKey).hits, view.Find.Current, r.Target)
-		view.Find.Current = hit.id
+		hit := listfind.Step(p.todoFindResults(projection, rows, v, indexKey).hits, view.Find.Current, r.Target)
+		view.Find.Current = hit.ID
 		view.FindReveal = 0
-		if hit.row >= 0 {
+		if hit.Row >= 0 {
 			view.FindReveal = a.todoFindSerial + 1
 		}
 	}

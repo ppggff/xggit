@@ -23,7 +23,7 @@ func blameOpenFixture(t *testing.T) (*App, *page, *page, chan func()) {
 	p := newPage(h.repo, "Blame", "blame")
 	p.sourceRev = h.repo.Head
 	p.currentPath = "README.md"
-	showBlameLines(p, []gitread.BlameLine{{Line: 1, OID: h.commits[1].OID, Text: "first"}, {Line: 2, OID: h.commits[0].OID, Text: "second"}})
+	showBlameLines(p, []gitread.BlameLine{{Line: 1, OID: h.timeline.ID(1), Text: "first"}, {Line: 2, OID: h.timeline.ID(0), Text: "second"}})
 	p.blame = p.blame.WithRow(1)
 	a.current().pages.Append(p)
 	a.current().pages.SelectAt(1)
@@ -39,9 +39,13 @@ func TestBlameExecutionLoadedSelectionEffectsAndRequiredDetail(t *testing.T) {
 	for _, logging := range []bool{true, false} {
 		t.Run(map[bool]string{true: "logged", false: "unlogged"}[logging], func(t *testing.T) {
 			a, h, p, q := blameOpenFixture(t)
-			h.more = true
-			h.historyStart = 20
-			h.query.Skip = 20
+			h.timeline = h.timeline.WithMore(true)
+			h.timeline = h.timeline.WithStart(20)
+			{
+				nextQuery := h.timeline.Query()
+				nextQuery.Skip = 20
+				h.timeline = h.timeline.WithQuery(nextQuery)
+			}
 			h.historyIndex = nil
 			a.prefs.OperationsDisabled = !logging
 			a.actions.SetEnabled(logging)
@@ -93,8 +97,8 @@ func TestBlameExecutionLoadedSelectionEffectsAndRequiredDetail(t *testing.T) {
 
 func TestBlameExecutionAsyncFrozenLineAndBackgroundCompletion(t *testing.T) {
 	a, h, p, q := blameOpenFixture(t)
-	h.commits = nil
-	h.graph = graph.Layout{}
+	h.timeline = h.timeline.WithCommits(nil)
+	h.timeline = h.timeline.WithGraph(graph.Layout{})
 	h.historyIndex = nil
 	r := openBlame(t, a, p, "1")
 	if r.Status != "accepted" || len(r.Receipts) != 1 || a.current().current() != p {
@@ -127,17 +131,25 @@ func TestBlameExecutionAsyncFrozenLineAndBackgroundCompletion(t *testing.T) {
 
 func TestBlameExecutionOutsideFilterAndFailureKeepOriginalHistory(t *testing.T) {
 	a, h, p, q := blameOpenFixture(t)
-	h.query.Text = "does-not-exist"
-	h.query.Kind = "message"
-	h.draft = h.draft.WithText(h.query.Text)
-	h.commits = nil
-	h.graph = graph.Layout{}
+	{
+		nextQuery := h.timeline.Query()
+		nextQuery.Text = "does-not-exist"
+		h.timeline = h.timeline.WithQuery(nextQuery)
+	}
+	{
+		nextQuery := h.timeline.Query()
+		nextQuery.Kind = "message"
+		h.timeline = h.timeline.WithQuery(nextQuery)
+	}
+	h.timeline = h.timeline.WithDraft(h.timeline.Draft().WithText(h.timeline.Query().Text))
+	h.timeline = h.timeline.WithCommits(nil)
+	h.timeline = h.timeline.WithGraph(graph.Layout{})
 	h.historyIndex = nil
 	before := capturePage(h)
 	r := openBlame(t, a, p, "1")
 	got := finishHistorySelection(t, a, q, r)
 	dest := a.current().current()
-	if got.Status != "completed" || dest == h || dest == p || dest.kind != "revision" || dest.commit.OID != p.blame.Lines()[0].OID || !reflect.DeepEqual(before.Query, h.query) || len(h.commits) != 0 {
+	if got.Status != "completed" || dest == h || dest == p || dest.kind != "revision" || dest.commit.OID != p.blame.Lines()[0].OID || !reflect.DeepEqual(before.Query, h.timeline.Query()) || h.timeline.Len() != 0 {
 		t.Fatal(got)
 	}
 	if got.Receipts[1].Effects[0].After.DestinationPageID != dest.id {
@@ -149,7 +161,7 @@ func TestBlameExecutionOutsideFilterAndFailureKeepOriginalHistory(t *testing.T) 
 	count := a.current().pages.Len()
 	r = openBlame(t, a, p, "1")
 	got = finishHistorySelection(t, a, q, r)
-	if got.Status != "failed" || len(got.Receipts) != 1 || a.current().current() != p || a.current().pages.Len() != count || !reflect.DeepEqual(before.Query, h.query) {
+	if got.Status != "failed" || len(got.Receipts) != 1 || a.current().current() != p || a.current().pages.Len() != count || !reflect.DeepEqual(before.Query, h.timeline.Query()) {
 		t.Fatal(got)
 	}
 }
@@ -237,8 +249,8 @@ func TestBlameExecutionCancelAndCloseSourceRejectLatePublication(t *testing.T) {
 		t.Run(stage, func(t *testing.T) {
 			a, h, p, q := blameOpenFixture(t)
 			if stage == "locate" {
-				h.commits = nil
-				h.graph = graph.Layout{}
+				h.timeline = h.timeline.WithCommits(nil)
+				h.timeline = h.timeline.WithGraph(graph.Layout{})
 				h.historyIndex = nil
 			}
 			r := openBlame(t, a, p, "1")
@@ -273,8 +285,8 @@ func TestBlameExecutionCancelAndCloseSourceRejectLatePublication(t *testing.T) {
 		})
 	}
 	a, h, p, q := blameOpenFixture(t)
-	h.commits = nil
-	h.graph = graph.Layout{}
+	h.timeline = h.timeline.WithCommits(nil)
+	h.timeline = h.timeline.WithGraph(graph.Layout{})
 	h.historyIndex = nil
 	r := openBlame(t, a, p, "1")
 	cancel := a.ExecuteUICommand(a.pageCommandRequest("page.cancel", `{}`))
@@ -287,8 +299,8 @@ func TestBlameExecutionCancelAndCloseSourceRejectLatePublication(t *testing.T) {
 func TestBlameExecutionDetailFailureKeepsAppliedSelectionAndRestoreSnapshot(t *testing.T) {
 	a, h, p, q := blameOpenFixture(t)
 	h.repo.EmptyTree = strings.Repeat("f", 40) // Root comparison intentionally lacks its base object.
-	p.draft = p.draft.WithText("unsent source draft")
-	h.draft = h.draft.WithText("unsent history draft")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsent source draft"))
+	h.timeline = h.timeline.WithDraft(h.timeline.Draft().WithText("unsent history draft"))
 	r := openBlame(t, a, p, "1")
 	count := len(a.commands.executions)
 	fileSelectionApply(t, q)
@@ -303,7 +315,7 @@ func TestBlameExecutionDetailFailureKeepsAppliedSelectionAndRestoreSnapshot(t *t
 	restored := newPage(p.repo, "restored", "blame")
 	restored.awaitRestore(&saved)
 	showWaitingBlame(restored, slices.Clone(p.blame.Lines()))
-	if restored.blame.SelectedLine() != 1 || restored.draft.Text() != "unsent source draft" {
+	if restored.blame.SelectedLine() != 1 || restored.timeline.Draft().Text() != "unsent source draft" {
 		t.Fatal("source restoration lost row/draft")
 	}
 	got := finishHistorySelection(t, a, q, r)
@@ -344,17 +356,17 @@ func TestBlameExecutionExplicitOwnerAndOtherWorktreeAdmission(t *testing.T) {
 
 func TestBlameExecutionNewHistorySelectionDoesNotCancelOtherPage(t *testing.T) {
 	a, h, p, q := blameOpenFixture(t)
-	loaded := slices.Clone(h.commits)
-	h.commits = nil
-	h.graph = graph.Layout{}
+	loaded := slices.Clone(h.timeline.Commits())
+	h.timeline = h.timeline.WithCommits(nil)
+	h.timeline = h.timeline.WithGraph(graph.Layout{})
 	h.historyIndex = nil
 	r := openBlame(t, a, p, "1")
 	if r.Status != "accepted" {
 		t.Fatal(r)
 	}
 	// A newly published history projection/selection must not be overwritten.
-	h.commits = loaded
-	h.graph = graph.Build(loaded, nil)
+	h.timeline = h.timeline.WithCommits(loaded)
+	h.timeline = h.timeline.WithGraph(graph.Build(loaded, nil))
 	selected := selectHistory(t, a, h, cmdexec.Args{Mode: "replace", Commits: []string{loaded[0].OID}})
 	finishHistorySelection(t, a, q, selected)
 	old := finishHistorySelection(t, a, q, r)

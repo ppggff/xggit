@@ -67,7 +67,7 @@ func TestFileTreeColumnsFactsSaveFailureRetryAndSnapshotInstallation(t *testing.
 	restorePageReading(next, saved.Sessions[0].Pages[0].Reading)
 	restarted := &App{}
 	restarted.restoreTabLayouts(saved.TabLayouts, saved.ActiveRepo, saved.Sessions, saved.SourceReadings)
-	if !reflect.DeepEqual(a.filesColumnsState(p), restarted.filesColumnsState(next)) || next.conditionFocus != "" || next.filesSource.owner != nil {
+	if !reflect.DeepEqual(a.filesColumnsState(p), restarted.filesColumnsState(next)) || next.timeline.ConditionFocus() != "" || next.filesSource.owner != nil {
 		t.Fatal("restore replay or lost columns")
 	}
 	for _, layout := range []ui.TableLayout{{Order: []string{"", "行数", "状态"}, Widths: map[string]float32{"": 180}}, {Order: []string{"", "Lines", "Status"}, Widths: map[string]float32{"": 180}}} {
@@ -353,7 +353,7 @@ func TestFileTreeRowCacheAndLazyMenuKeepOriginalComparison(t *testing.T) {
 	}
 	result, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
 	result = wait(result)
-	if result.Status != "completed" || s.current().kind != "file" || s.current().query.Path != "README.md" || !slices.Contains(s.current().query.Tips, old.Old) {
+	if result.Status != "completed" || s.current().kind != "file" || s.current().timeline.Query().Path != "README.md" || !slices.Contains(s.current().timeline.Query().Tips, old.Old) {
 		t.Fatal("old-side history did not retain its original target", result.Status, result.Error)
 	}
 }

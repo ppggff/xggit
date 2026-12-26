@@ -1,7 +1,6 @@
 package app
 
 import (
-	"slices"
 	"sort"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
@@ -21,17 +20,6 @@ type pageObservationCache struct {
 	selectionKey      string
 }
 
-func sameObservedQuery(a, b gitread.Query) bool {
-	// The complete state distinguishes null from [] and observes array
-	// order. Compare every value, including edits to an existing slice.
-	return a.Order == b.Order && a.Skip == b.Skip && a.Limit == b.Limit &&
-		a.Text == b.Text && a.Kind == b.Kind && a.Path == b.Path &&
-		a.Since == b.Since && a.Until == b.Until && a.Follow == b.Follow && a.Regexp == b.Regexp &&
-		(a.Exact == nil) == (b.Exact == nil) && (a.Tips == nil) == (b.Tips == nil) &&
-		(a.Filters == nil) == (b.Filters == nil) && slices.Equal(a.Filters, b.Filters) &&
-		slices.Equal(a.Tips, b.Tips) && slices.Equal(a.Exact, b.Exact)
-}
-
 func (c *pageObservationCache) bindPage(p *page) {
 	if c.owner != p {
 		*c = pageObservationCache{owner: p}
@@ -40,8 +28,8 @@ func (c *pageObservationCache) bindPage(p *page) {
 
 func (c *pageObservationCache) observeQuery(p *page) {
 	c.bindPage(p)
-	if c.queryKey == "" || !sameObservedQuery(c.query, p.query) {
-		c.query = cloneUIQuery(p.query)
+	if c.queryKey == "" || !p.timeline.QueryMatches(c.query) {
+		c.query = p.timeline.Query()
 		c.queryKey = cmdkernel.Key(c.query)
 		c.menuKey = ""
 	}
@@ -63,16 +51,16 @@ func (p *page) navigationQueryToken() string {
 // historyview.Reframe copy it before exposing any mutable data.
 func (c *pageObservationCache) selectedIDs(p *page) []string {
 	c.bindPage(p)
-	if c.selectionRevision != p.selected.Revision() || c.selectionCount != p.selected.Len() {
+	if c.selectionRevision != p.timeline.Selected().Revision() || c.selectionCount != p.timeline.Selected().Len() {
 		c.selected = nil
-		if p.selected.Len() != 0 {
-			c.selected = make([]string, 0, p.selected.Len())
-			for id := range p.selected.All() {
+		if p.timeline.Selected().Len() != 0 {
+			c.selected = make([]string, 0, p.timeline.Selected().Len())
+			for id := range p.timeline.Selected().All() {
 				c.selected = append(c.selected, id)
 			}
 			sort.Strings(c.selected)
 		}
-		c.selectionRevision, c.selectionCount = p.selected.Revision(), p.selected.Len()
+		c.selectionRevision, c.selectionCount = p.timeline.Selected().Revision(), p.timeline.Selected().Len()
 		c.selectionKey = ""
 	}
 	return c.selected

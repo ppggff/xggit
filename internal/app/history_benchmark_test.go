@@ -6,6 +6,8 @@ import (
 	"os"
 	"testing"
 	"time"
+
+	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 	"xggit/internal/historyread"
@@ -138,8 +140,8 @@ func BenchmarkHistoryFrame(b *testing.B) {
 		b.Fatal(err)
 	}
 	p := newPage(r, "历史", "history")
-	p.commits = cs
-	p.graph = graph.Build(cs, nil)
+	p.timeline = p.timeline.WithCommits(cs)
+	p.timeline = p.timeline.WithGraph(graph.Build(cs, nil))
 	s.pages = workspacenav.Of(p)
 	a := &App{prefs: defaults()}
 	tt := ui.NewTester(func(c *ui.Context) { a.workspace(c, s) }, 1100, 800)
@@ -161,22 +163,40 @@ func benchmarkHistoryFindProjection(b *testing.B, first, second string) {
 	p := newPage(repo, "History", "history")
 	s := &session{repo: repo, pages: workspacenav.Of(p)}
 	a := &App{prefs: defaults(), sessions: workspacenav.Of(s)}
-	p.graph.Rows = make([]graph.Row, 78000)
-	p.commits = make([]gitread.Commit, len(p.graph.Rows))
-	for i := range p.graph.Rows {
-		commit := gitread.Commit{OID: fmt.Sprintf("%040x", i+1), Message: "Improve support for issue tracking\n\nResolves workspace annotations drift after refresh.", Author: "Example Author"}.WithIdentity(gitread.CommitIdentity{Committer: "Example Committer"})
-		p.commits[i] = commit
-		p.graph.Rows[i].Commit = &p.commits[i]
+	{
+		nextGraph := p.timeline.Graph()
+		nextCommits := p.timeline.Commits()
+		nextGraph.Rows = make([]graph.Row, 78000)
+		nextCommits = make([]gitread.Commit, len(nextGraph.Rows))
+		for i := range nextGraph.Rows {
+			commit := gitread.Commit{OID: fmt.Sprintf("%040x", i+1), Message: "Improve support for issue tracking\n\nResolves workspace annotations drift after refresh.", Author: "Example Author"}.WithIdentity(gitread.CommitIdentity{Committer: "Example Committer"})
+			nextCommits[i] = commit
+			nextGraph.Rows[i].Commit = &nextCommits[i]
+		}
+		p.timeline = p.timeline.WithGraph(nextGraph).WithCommits(nextCommits)
 	}
-	p.historyFind.Enabled, p.historyFind.Query = true, first
+
+	{
+		nextFind := p.timeline.Find()
+		nextFind.Enabled, nextFind.Query = true, first
+		p.timeline = p.timeline.WithFind(nextFind)
+	}
 	tt := ui.NewTester(func(c *ui.Context) { a.projectHistory(c, s, p) }, 1100, 760)
 	tt.Frame()
 	b.ReportAllocs()
 	for b.Loop() {
-		if p.historyFind.Query == first {
-			p.historyFind.Query = second
+		if p.timeline.Find().Query == first {
+			{
+				nextFind := p.timeline.Find()
+				nextFind.Query = second
+				p.timeline = p.timeline.WithFind(nextFind)
+			}
 		} else {
-			p.historyFind.Query = first
+			{
+				nextFind := p.timeline.Find()
+				nextFind.Query = first
+				p.timeline = p.timeline.WithFind(nextFind)
+			}
 		}
 		tt.Frame()
 	}
@@ -195,56 +215,83 @@ func BenchmarkHistoryFindLocal(b *testing.B) {
 		co := gitread.Commit{OID: fmt.Sprintf("%040x", i+1), Message: message, Author: "Example Author"}.WithIdentity(gitread.CommitIdentity{Committer: "Example Committer"})
 		rows[i].Commit = &co
 	}
-	p.graph.Rows, p.historyFind.Enabled = rows, true
+	{
+		nextGraph := p.timeline.Graph()
+		nextFind := p.timeline.Find()
+		nextGraph.Rows, nextFind.Enabled = rows, true
+		p.timeline = p.timeline.WithGraph(nextGraph).WithFind(nextFind)
+	}
 	list := p.historyListProjection()
 	for _, tc := range []struct {
 		query string
 		want  int
 	}{{"issue", len(rows)}, {"ISSUE", len(rows)}, {"storage", 78}, {"missing", 0}} {
 		b.Run(tc.query, func(b *testing.B) {
-			p.historyFind.Query = tc.query
-			disabled := p.historyFind
+			{
+				nextFind := p.timeline.Find()
+				nextFind.Query = tc.query
+				p.timeline = p.timeline.WithFind(nextFind)
+			}
+			disabled := p.timeline.Find()
 			disabled.Enabled = false
 			b.ReportAllocs()
 			for b.Loop() {
 				p.findInHistoryList(list, disabled)
-				if got := len(p.findInHistoryList(list, p.historyFind).hits); got != tc.want {
+				if got := p.findInHistoryList(list, p.timeline.Find()).Count(); got != tc.want {
 					b.Fatal(got)
 				}
 			}
 		})
 	}
 	b.Run("complete", func(b *testing.B) {
-		p.historyFind.Query = "storage"
-		p.scan = historyScan{key: gitread.EncodeTerms(searchterm.Of(p.historyFind)), result: &historyLocateResult{}}
+		{
+			nextFind := p.timeline.Find()
+			nextFind.Query = "storage"
+			p.timeline = p.timeline.WithFind(nextFind)
+		}
+		p.scan = historyScan{tracking: history.Track(gitread.EncodeTerms(searchterm.Of(p.timeline.Find())), nil, nil, time.Time{}).Delivered(&historyLocateResult{})}
 		b.ReportAllocs()
 		for b.Loop() {
-			p.findInHistoryList(list, p.historyFind)
+			p.findInHistoryList(list, p.timeline.Find())
 		}
 	})
 	b.Run("enriched", func(b *testing.B) {
 		p.resetScan()
 		p.historyFindCache = historyFindCache{}
+		var blocks []map[string]gitread.Commit
 		for i := range rows {
 			co := rows[i].Commit
 			if i < 32*512 {
 				if i%512 == 0 {
-					p.enrich.blocks = append(p.enrich.blocks, make(map[string]gitread.Commit, 512))
+					blocks = append(blocks, make(map[string]gitread.Commit, 512))
 				}
-				p.enrich.blocks[i/512][co.OID] = *co
+				blocks[i/512][co.OID] = *co
 			}
 			*co = gitread.Commit{OID: co.OID, SummaryOnly: true, Message: co.Subject(), Author: co.Author}
 		}
+		p.enrich.state = history.Enrich(p.historyIndex, p.enrich.state.Progress(), history.MessageBlocks(blocks))
 		// The only matches are in cached bodies, one per thousand rows.
-		p.historyFind.Query = "storage"
+		{
+			nextFind := p.timeline.Find()
+			nextFind.Query = "storage"
+			p.timeline = p.timeline.WithFind(nextFind)
+		}
 		b.ReportAllocs()
 		for b.Loop() {
-			if p.historyFind.Query == "storage" {
-				p.historyFind.Query = "STORAGE"
+			if p.timeline.Find().Query == "storage" {
+				{
+					nextFind := p.timeline.Find()
+					nextFind.Query = "STORAGE"
+					p.timeline = p.timeline.WithFind(nextFind)
+				}
 			} else {
-				p.historyFind.Query = "storage"
+				{
+					nextFind := p.timeline.Find()
+					nextFind.Query = "storage"
+					p.timeline = p.timeline.WithFind(nextFind)
+				}
 			}
-			if got := len(p.findInHistoryList(list, p.historyFind).hits); got != 17 {
+			if got := p.findInHistoryList(list, p.timeline.Find()).Count(); got != 17 {
 				b.Fatal(got)
 			}
 		}

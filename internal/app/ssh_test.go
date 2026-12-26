@@ -175,7 +175,7 @@ func TestSSHRefreshFailurePreservesReadingAndRetry(t *testing.T) {
 		t.Fatal("fixture not loaded")
 	}
 	selected, file := p.commit.OID, p.currentPath
-	p.draft = p.draft.WithText("unsubmitted draft")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted draft"))
 	ssh, err := exec.LookPath("ssh")
 	if err != nil {
 		t.Fatal(err)
@@ -191,7 +191,7 @@ func TestSSHRefreshFailurePreservesReadingAndRetry(t *testing.T) {
 	if done := wait(failed.RequestID); done.Status != "failed" {
 		t.Fatal(done)
 	}
-	if p.commit.OID != selected || p.currentPath != file || p.draft.Text() != "unsubmitted draft" || len(p.commits) != 1 || p.sourceJob.Err == "" {
+	if p.commit.OID != selected || p.currentPath != file || p.timeline.Draft().Text() != "unsubmitted draft" || p.timeline.Len() != 1 || p.sourceJob.Err == "" {
 		t.Fatal("failure lost reading state")
 	}
 	if err = os.WriteFile(ssh, original, 0700); err != nil {
@@ -201,7 +201,7 @@ func TestSSHRefreshFailurePreservesReadingAndRetry(t *testing.T) {
 	if done := wait(retried.RequestID); done.Status != "completed" {
 		t.Fatal(done)
 	}
-	if s.current() != p || p.commit.OID != selected || p.currentPath != file || p.draft.Text() != "unsubmitted draft" || a.sessions.Len() != 1 {
+	if s.current() != p || p.commit.OID != selected || p.currentPath != file || p.timeline.Draft().Text() != "unsubmitted draft" || a.sessions.Len() != 1 {
 		t.Fatal("retry lost reading state or applied draft")
 	}
 }

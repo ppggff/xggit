@@ -11,6 +11,7 @@ import (
 	"xggit/internal/commanddefs"
 	"xggit/internal/commandview"
 	"xggit/internal/feature"
+	"xggit/internal/feature/history"
 	"xggit/internal/feature/keyboard"
 	"xggit/internal/feature/search"
 
@@ -149,7 +150,7 @@ func (a *App) projectCommandPanel(c *ui.Context, f *commandFrame, values *comman
 			if !auxiliaryFormField(p.id, param.Name) || !clipboardFormField(p.id, param.Name, p.values) || !preferenceFormField(p.id, param.Name, p.values) || !a.readingPresentationFormField(p.id, param.Name) || !catalogWriteFormField(p.id, param.Name, p.values) {
 				continue
 			}
-			if p.id == "history.fold" && !historyFoldFormField(p.values["mode"], param.Name) || p.id == "history.scope" && !referenceScopeFormField(p.values["mode"], param.Name) || p.id == "search.select" && !search.AsksToSelect(param.Name, p.values["mode"]) || p.id == "history.select" && !historySelectionFormField(p.values["mode"], param.Name) {
+			if p.id == "history.fold" && !history.FoldField(p.values["mode"], param.Name) || p.id == "history.scope" && !history.ScopeField(p.values["mode"], param.Name) || p.id == "search.select" && !search.AsksToSelect(param.Name, p.values["mode"]) || p.id == "history.select" && !history.SelectionField(p.values["mode"], param.Name) {
 				continue
 			}
 			field := commandview.Field{Name: param.Name, Kind: param.Type, Label: t(param.Title), Title: t(param.Title), Value: p.values[param.Name], Lifetime: a.textLifetime("commands/argument/" + param.Name)}

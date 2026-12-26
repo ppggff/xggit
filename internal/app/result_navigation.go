@@ -14,15 +14,7 @@ import (
 
 // historyResultsDisabled is why a command for results has none in the history.
 func historyResultsDisabled(p *page, id string) string {
-	switch {
-	case p.restoreUnfinished() || p.primaryJob.Busy:
-		return "请等待读取完成"
-	case !hasHistory(p) || len(p.graph.Rows) == 0:
-		return "当前页面没有搜索结果"
-	case id == "search.navigate" && p.query.Text == "" && len(p.query.Exact) == 0:
-		return "请先执行历史搜索"
-	}
-	return ""
+	return historyConditionsFor(p).Disabled(id, "")
 }
 
 // Open a page only after validating the exact payload which will be
@@ -71,8 +63,8 @@ func resultNavigationState(p *page) *search.Navigation {
 		v.ContextState = loadState(p.searchJob, p.search.Ready(), false)
 		return v
 	}
-	if hasHistory(p) && (p.query.Text != "" || len(p.query.Exact) > 0) {
-		return &search.Navigation{Kind: "history", Count: len(p.graph.Rows), Index: p.row + 1, CanPrevious: p.row > 0, CanNext: len(p.graph.Rows) > 0 && (p.row+1 < len(p.graph.Rows) || p.more)}
+	if hasHistory(p) && (p.timeline.Criteria().Text != "" || p.timeline.ExactCount() > 0) {
+		return &search.Navigation{Kind: "history", Count: p.timeline.Visible(), Index: p.timeline.Row() + 1, CanPrevious: p.timeline.Row() > 0, CanNext: p.timeline.Visible() > 0 && (p.timeline.Row()+1 < p.timeline.Visible() || p.timeline.More())}
 	}
 	return nil
 }

@@ -7,9 +7,9 @@ import (
 
 func TestScopeLabelsKeepNativeFilterValueAndIndependentDraft(t *testing.T) {
 	a, s, p, tt := keyboardFixture(t)
-	s.current().included = map[string]bool{"refs/heads/main": true}
-	p.draft = p.draft.WithText("unsubmitted search")
-	scope := referenceScopeValue(s.current().included, s.current().hidden)
+	s.current().timeline = s.current().timeline.WithIncluded(map[string]bool{"refs/heads/main": true})
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted search"))
+	scope := referenceScopeValue(s.current().timeline.Included(), s.current().timeline.Hidden())
 	draft := captureInputs(p)
 	settleKeyboard(tt)
 	if err := tt.Click("侧边栏过滤"); err != nil {
@@ -20,7 +20,7 @@ func TestScopeLabelsKeepNativeFilterValueAndIndependentDraft(t *testing.T) {
 	if s.current().sidebar.Filter() != "topic" {
 		t.Fatalf("label entered input: %q", s.current().sidebar.Filter())
 	}
-	if !reflect.DeepEqual(scope, referenceScopeValue(s.current().included, s.current().hidden)) || !reflect.DeepEqual(draft, captureInputs(p)) {
+	if !reflect.DeepEqual(scope, referenceScopeValue(s.current().timeline.Included(), s.current().timeline.Hidden())) || !reflect.DeepEqual(draft, captureInputs(p)) {
 		t.Fatal("name filter changed history scope or draft")
 	}
 	if err := tt.Click("侧栏选项"); err != nil {
@@ -30,7 +30,7 @@ func TestScopeLabelsKeepNativeFilterValueAndIndependentDraft(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleKeyboard(tt)
-	if !reflect.DeepEqual(scope, referenceScopeValue(s.current().included, s.current().hidden)) || !reflect.DeepEqual(draft, captureInputs(p)) {
+	if !reflect.DeepEqual(scope, referenceScopeValue(s.current().timeline.Included(), s.current().timeline.Hidden())) || !reflect.DeepEqual(draft, captureInputs(p)) {
 		t.Fatal("sidebar mode changed history scope or draft")
 	}
 	if a.UIState().Repositories[0].SidebarFilter != "topic" {

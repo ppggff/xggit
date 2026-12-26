@@ -64,9 +64,9 @@ func TestCatalogWritePublicGitReloadRetainsSessionPagesRawAndInversePayloads(t *
 		t.Fatal("fixture has no actual inverse payload")
 	}
 	other := newPage(p.repo, "other retained page", "history")
-	other.draft = other.draft.WithText("foreign raw text")
+	other.timeline = other.timeline.WithDraft(other.timeline.Draft().WithText("foreign raw text"))
 	s.pages.Append(other)
-	p.draft = p.draft.WithText("unsubmitted current raw text")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted current raw text"))
 	p.files = p.files.WithOptions(p.files.Options().WithFilter("keep reading filter"))
 	past, future := slices.Clone(s.undo.past), slices.Clone(s.undo.future)
 	before := pageSnapshot(p)
@@ -74,7 +74,7 @@ func TestCatalogWritePublicGitReloadRetainsSessionPagesRawAndInversePayloads(t *
 	q := fileSelectionQueue(a)
 	r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("catalog.edit", cmdexec.Args{Repository: ref.SourceID, Git: "/usr/bin/git"})))
 	data := r.Data.(catalogWriteResult)
-	if r.Status != "completed" || !data.Validated || !data.CatalogChanged || data.ReloadTotal != 1 || data.Reloaded != 1 || len(a.commands.executions) != count+1 || len(presentationFacts(r, "repository.reloaded")) != 1 || a.current() != s || s.current() != p || s.pages.Len() != 2 || s.pages.At(1) != other || other.draft.Text() != "foreign raw text" || p.draft.Text() != before.Inputs.Text || p.files.Options().Filter() != "keep reading filter" || p.commit.OID != before.Commit {
+	if r.Status != "completed" || !data.Validated || !data.CatalogChanged || data.ReloadTotal != 1 || data.Reloaded != 1 || len(a.commands.executions) != count+1 || len(presentationFacts(r, "repository.reloaded")) != 1 || a.current() != s || s.current() != p || s.pages.Len() != 2 || s.pages.At(1) != other || other.timeline.Draft().Text() != "foreign raw text" || p.timeline.Draft().Text() != before.Inputs.Text || p.files.Options().Filter() != "keep reading filter" || p.commit.OID != before.Commit {
 		t.Fatal("formal reload lost the actual source/reading/progress", r.Status, r.Error, data)
 	}
 	if !reflect.DeepEqual(s.undo.past, past) || !reflect.DeepEqual(s.undo.future, future) {
@@ -101,12 +101,12 @@ func TestCatalogWritePublicAppliedSearchReloadKeepsSelectionContextAndDraft(t *t
 	}
 	readRun(t, a, wait, "search.select", cmdexec.Args{Mode: "all", Cursor: "2", ProjectionToken: resultProjectionToken(p)})
 	selected, row := p.search.Marked().Sorted(), p.search.Row()
-	p.draft = p.draft.WithText("unsubmitted search must stay raw")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted search must stay raw"))
 	s := a.current()
 	q := fileSelectionQueue(a)
 	r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("catalog.edit", cmdexec.Args{Repository: ref.SourceID, Git: "/usr/bin/git"})))
 	data := r.Data.(catalogWriteResult)
-	if r.Status != "completed" || data.Reloaded != 1 || a.current() != s || s.current() != p || p.search.Query().Text != "e" || p.draft.Text() != "unsubmitted search must stay raw" || p.search.Row() != row || !reflect.DeepEqual(p.search.Marked().Sorted(), selected) || !p.search.Ready() || p.searchJob.Err != "" {
+	if r.Status != "completed" || data.Reloaded != 1 || a.current() != s || s.current() != p || p.search.Query().Text != "e" || p.timeline.Draft().Text() != "unsubmitted search must stay raw" || p.search.Row() != row || !reflect.DeepEqual(p.search.Marked().Sorted(), selected) || !p.search.Ready() || p.searchJob.Err != "" {
 		t.Fatal("applied search/context/selection did not restore", r.Status, r.Error, data)
 	}
 	found := false
@@ -179,14 +179,14 @@ func TestCatalogWritePublicLateReloadCannotTouchChangedPageOrSource(t *testing.T
 
 func TestCatalogWritePublicAddOpenCoordinatesOriginalRootAndPanel(t *testing.T) {
 	a, p, ref, _ := catalogActivationFixture(t)
-	p.draft = p.draft.WithText("keep saved raw on write-open")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("keep saved raw on write-open"))
 	catalogRun(t, a, "catalog.close", map[string]any{"repository": ref.SourceID})
 	openCatalogWindow(t, a)
 	q := fileSelectionQueue(a)
 	count := len(a.commands.executions)
 	r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("catalog.add", cmdexec.Args{Kind: "local-git", Path: p.repo.Path, Name: "Saved and opened", Open: cmdexec.Bool(true)})))
 	data := r.Data.(catalogWriteResult)
-	if r.Status != "completed" || !data.Validated || !data.CatalogChanged || !data.Opened || !data.ReadingReady || shownCatalog(a).Open || len(presentationFacts(r, "repository.installed")) != 1 || len(presentationFacts(r, "panel.closed")) != 1 || len(a.commands.executions) != count+1 || a.current().current().draft.Text() != "keep saved raw on write-open" {
+	if r.Status != "completed" || !data.Validated || !data.CatalogChanged || !data.Opened || !data.ReadingReady || shownCatalog(a).Open || len(presentationFacts(r, "repository.installed")) != 1 || len(presentationFacts(r, "panel.closed")) != 1 || len(a.commands.executions) != count+1 || a.current().current().timeline.Draft().Text() != "keep saved raw on write-open" {
 		t.Fatal("save/open/close did not coordinate actual original root", r.Status, r.Error, data)
 	}
 	for _, receipt := range r.Receipts {
@@ -303,12 +303,12 @@ func TestCatalogWritePublicMultipleSourceSessionsKeepIndependentPages(t *testing
 	}
 	secondary := newRepositorySession(prepared)
 	secondPage := secondary.current()
-	secondPage.draft = secondPage.draft.WithText("background unsent raw")
+	secondPage.timeline = secondPage.timeline.WithDraft(secondPage.timeline.Draft().WithText("background unsent raw"))
 	a.sessions.Append(secondary)
 	q := fileSelectionQueue(a)
 	r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("catalog.edit", cmdexec.Args{Repository: ref.SourceID, Git: "/usr/bin/git"})))
 	data := r.Data.(catalogWriteResult)
-	if r.Status != "completed" || data.ReloadTotal != 2 || data.Reloaded != 2 || a.current() != s || s.current() != p || a.sessions.At(1) != secondary || secondary.current() != secondPage || secondPage.repo.Path != prepared.Repo.Path || secondPage.draft.Text() != "background unsent raw" || len(presentationFacts(r, "repository.reloaded")) != 2 {
+	if r.Status != "completed" || data.ReloadTotal != 2 || data.Reloaded != 2 || a.current() != s || s.current() != p || a.sessions.At(1) != secondary || secondary.current() != secondPage || secondPage.repo.Path != prepared.Repo.Path || secondPage.timeline.Draft().Text() != "background unsent raw" || len(presentationFacts(r, "repository.reloaded")) != 2 {
 		t.Fatal("source reload replaced or skipped independent session targets", r.Status, r.Error, data)
 	}
 }

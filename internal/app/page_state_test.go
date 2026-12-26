@@ -80,7 +80,7 @@ func TestRememberedDetailKeepsItsState(t *testing.T) {
 func TestAnotherTargetDropsTheLastFileReading(t *testing.T) {
 	a, p, queue := historyReadFixture(t)
 	wait := func(r cmdexec.Result) cmdexec.Result { return finishHistorySelection(t, a, queue, r) }
-	first, second := p.commits[0], p.commits[1]
+	first, second := p.timeline.Commits()[0], p.timeline.Commits()[1]
 	p.pageState = p.withSource("rev", "old.go").withPreview(2)
 	installFileIdentity(p, gitread.File{Path: "next.go"})
 	if p.currentPath != "next.go" || p.sourceRev != "" || p.sourcePath != "" || p.preview != 0 {

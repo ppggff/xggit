@@ -78,7 +78,7 @@ func restartCommandFixture(t *testing.T) (*App, *restartFixtureHost, *restartFix
 	})
 	editForm(a, func(f *preferences.Form) { *f = a.prefs.Form() })
 	editForm(a, func(f *preferences.Form) { f.GitExecutable = "unsubmitted restart draft" })
-	p.draft = p.draft.WithText("unsubmitted query")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted query"))
 	setPathInput(a, "unsubmitted local path")
 	if err := a.checkpoint(true); err != nil {
 		t.Fatal(err)
@@ -264,7 +264,7 @@ func TestRestartClosingSaveFailureCancelsHandoffAndAllowsExplicitRetry(t *testin
 		t.Fatal(r.Status, r.Error)
 	}
 	late := host.callback
-	a.sessions.At(0).pages.At(0).draft = a.sessions.At(0).pages.At(0).draft.WithText("latest unsubmitted input")
+	a.sessions.At(0).pages.At(0).timeline = a.sessions.At(0).pages.At(0).timeline.WithDraft(a.sessions.At(0).pages.At(0).timeline.Draft().WithText("latest unsubmitted input"))
 	path := workspacePath()
 	if err := os.Chmod(path, 0500); err != nil {
 		t.Fatal(err)
@@ -274,7 +274,7 @@ func TestRestartClosingSaveFailureCancelsHandoffAndAllowsExplicitRetry(t *testin
 		t.Fatal("closing checkpoint failure ignored")
 	}
 	got := mustUICommandResult(t, a, r.RequestID)
-	if got.Status != "failed" || a.restarts.Pending() || a.closing || service.calls != 0 || host.callback != nil || a.sessions.At(0).pages.At(0).draft.Text() != "latest unsubmitted input" || len(presentationFacts(got, "app.restart.close.saved")) != 0 || len(presentationFacts(got, "app.restart.checkpoint.saved")) != 1 {
+	if got.Status != "failed" || a.restarts.Pending() || a.closing || service.calls != 0 || host.callback != nil || a.sessions.At(0).pages.At(0).timeline.Draft().Text() != "latest unsubmitted input" || len(presentationFacts(got, "app.restart.close.saved")) != 0 || len(presentationFacts(got, "app.restart.checkpoint.saved")) != 1 {
 		t.Fatal("close failure did not retain window and real prefix", got.Status, got.Error)
 	}
 	late()

@@ -14,19 +14,23 @@ import (
 
 func TestNavigationRetiresLargeLocalWindowsOnlyAcrossQueries(t *testing.T) {
 	a, s, p := selectionFixture(t, 2100, 40)
-	p.commit, p.row = p.commits[7], 7
-	p.selected.Add(p.commit.OID)
+	p.commit, p.timeline = p.timeline.Commits()[7], p.timeline.WithRow(7)
+	p.timeline = p.timeline.Adding(p.commit.OID)
 	p.restoreHistoryPosition(stdwidgets.ListPosition{Row: 5, Offset: 3})
 	n := &s.navigation
 	n.push(currentVisit(p))
 	first := n.visits[0].saved
 	before := captureTrail(s)
-	p.commits = append([]gitread.Commit(nil), p.commits[:2001]...)
+	p.timeline = p.timeline.WithCommits(append([]gitread.Commit(nil), p.timeline.Commits()[:2001]...))
 	n.releaseSupersededWindows(p)
-	if len(n.visits[0].commits) != 2100 {
+	if n.visits[0].commits.Len() != 2100 {
 		t.Fatal("a new window in the same query must keep warm navigation")
 	}
-	p.query.Text = "new scope"
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Text = "new scope"
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	local := p.repo
 	remote := *local
 	remote.Endpoint.Host = "example.invalid"
@@ -35,16 +39,16 @@ func TestNavigationRetiresLargeLocalWindowsOnlyAcrossQueries(t *testing.T) {
 	n.releaseSupersededWindows(p)
 	p.repo = local
 	first.Path = local.Location()
-	if n.visits[0].commits == nil {
+	if !n.visits[0].commits.Loaded() {
 		t.Fatal("remote history was evicted")
 	}
-	p.commits = nil
+	p.timeline = p.timeline.WithCommits(nil)
 	n.shareWindow(currentVisit(p))
 	old := n.visits[0]
-	if old.commits != nil || !old.needsRestore || old.saved != first || old.commit.OID != p.commit.OID || old.commit.Message != "" {
+	if old.commits.Loaded() || !old.needsRestore || old.saved != first || old.commit.OID != p.commit.OID || old.commit.Message != "" {
 		t.Fatal("old query did not retain only its restore state")
 	}
-	if !reflect.DeepEqual(before, captureTrail(s)) || old.saved.TopCommit != p.graph.Rows[5].Commit.OID || old.cursor != p.commit.OID {
+	if !reflect.DeepEqual(before, captureTrail(s)) || old.saved.TopCommit != p.timeline.VisibleID(5) || old.cursor != p.commit.OID {
 		t.Fatal("eviction changed saved navigation or its viewport")
 	}
 	if a.current() != s || n.index != 0 || len(n.visits) != 1 {
@@ -77,32 +81,32 @@ func TestNavigationLargeQueryBackForwardRestoresReading(t *testing.T) {
 	s := a.current()
 	t.Cleanup(s.stop)
 	p := s.current()
-	if len(p.commits) != 2100 {
-		t.Fatal("unexpected initial history", len(p.commits))
+	if p.timeline.Len() != 2100 {
+		t.Fatal("unexpected initial history", p.timeline.Len())
 	}
-	id := p.commits[10].OID
+	id := p.timeline.ID(10)
 	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{id}, Cursor: id})
 	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "b.txt"})
 	p.restoreHistoryPosition(stdwidgets.ListPosition{Row: 6, Offset: 3})
 	a.reconcileNavigationPage(p)
 	n := &s.navigation
 	start := n.index
-	top := p.commits[6].OID
+	top := p.timeline.ID(6)
 	readRun(t, a, wait, "history.search", cmdexec.Args{Kind: "message", Query: cmdexec.Text("line 0001")})
-	if n.index != start+1 || n.visits[start].commits != nil || !n.visits[start].needsRestore {
-		t.Fatalf("query retained old history: %d -> %d, rows=%d", start, n.index, len(n.visits[start].commits))
+	if n.index != start+1 || n.visits[start].commits.Loaded() || !n.visits[start].needsRestore {
+		t.Fatalf("query retained old history: %d -> %d, rows=%d", start, n.index, n.visits[start].commits.Len())
 	}
-	p.draft = p.draft.WithText("unsent")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsent"))
 	count := len(n.visits)
 	readRun(t, a, wait, "navigation.back", cmdexec.Args{})
 	back := s.current()
 	saved := capturePage(back)
-	if back == p || len(back.commits) != 2100 || back.commit.OID != id || historyGraphCursor(back) != id || !back.selected.Has(id) ||
+	if back == p || back.timeline.Len() != 2100 || back.commit.OID != id || historyGraphCursor(back) != id || !back.timeline.Selected().Has(id) ||
 		back.currentPath != "b.txt" || saved.TopCommit != top || saved.Reading.History.Offset != 3 {
-		t.Fatalf("restored rows=%d commit=%s cursor=%s file=%s anchor=%s offset=%v", len(back.commits), back.commit.OID, historyGraphCursor(back), back.currentPath, saved.TopCommit, saved.Reading.History.Offset)
+		t.Fatalf("restored rows=%d commit=%s cursor=%s file=%s anchor=%s offset=%v", back.timeline.Len(), back.commit.OID, historyGraphCursor(back), back.currentPath, saved.TopCommit, saved.Reading.History.Offset)
 	}
 	readRun(t, a, wait, "navigation.forward", cmdexec.Args{})
-	if s.current() != p || p.draft.Text() != "unsent" || len(p.commits) != 1 || len(n.visits) != count || n.index != start+1 {
+	if s.current() != p || p.timeline.Draft().Text() != "unsent" || p.timeline.Len() != 1 || len(n.visits) != count || n.index != start+1 {
 		t.Fatal("forward changed the newer query, draft or trail")
 	}
 	readRun(t, a, wait, "navigation.back", cmdexec.Args{})

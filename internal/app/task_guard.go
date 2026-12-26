@@ -55,7 +55,7 @@ func (a *App) typedTaskGuard(e *cmdexec.Execution, j *cmdexec.Slot, generation u
 			if g.Owner.PageID == "" {
 				return g
 			}
-			g.Requests = []cmdkernel.RequestFence{{Lane: "selection", Generation: v.history.selected.Revision()}, {Lane: "history", Generation: v.history.primaryJob.Seq}, {Lane: "job", Generation: generation}}
+			g.Requests = []cmdkernel.RequestFence{{Lane: "selection", Generation: v.history.timeline.Selected().Revision()}, {Lane: "history", Generation: v.history.primaryJob.Seq}, {Lane: "job", Generation: generation}}
 			return g
 		}
 	}

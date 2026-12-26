@@ -59,7 +59,7 @@ func typedRecentFixture(t *testing.T, a *App, kind string) navVisit {
 		}
 		hits = searchread.Filter(hits, p.search.Subset())
 		showMatches(p, search.Query{Text: text, Regexp: re}, hits...)
-		p.draft = p.draft.WithText("unsubmitted closed draft")
+		p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted closed draft"))
 	}
 	s.pages.Append(p)
 	v := rememberRecentPage(t, a, p)
@@ -103,7 +103,7 @@ func TestRecentCompareSearchRebuildRealGit(t *testing.T) {
 					t.Fatal("wrong reconstruction")
 				}
 				if p.kind == "search" {
-					if p.draft.Text() != v.PageTarget.Text || p.draft.Regexp() != v.PageTarget.Regexp || !p.search.Shown() {
+					if p.timeline.Draft().Text() != v.PageTarget.Text || p.timeline.Draft().Regexp() != v.PageTarget.Regexp || !p.search.Shown() {
 						t.Fatal("submitted closed draft or no applied query")
 					}
 					if kind == "search-none" || kind == "search-blank" {
@@ -124,9 +124,9 @@ func TestRecentCompareSearchRebuildRealGit(t *testing.T) {
 					t.Fatal("source identity or mode")
 				}
 				// Exact reuse is synchronous and retains live page state.
-				p.files, p.draft = p.files.WithOptions(p.files.Options().WithFilter("live filter")), p.draft.WithText("live draft")
+				p.files, p.timeline = p.files.WithOptions(p.files.Options().WithFilter("live filter")), p.timeline.WithDraft(p.timeline.Draft().WithText("live draft"))
 				again := readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: recent.ID})
-				if len(again.Tasks) != 0 || s.pages.Len() != 2 || s.current() != p || p.files.Options().Filter() != "live filter" || p.draft.Text() != "live draft" {
+				if len(again.Tasks) != 0 || s.pages.Len() != 2 || s.current() != p || p.files.Options().Filter() != "live filter" || p.timeline.Draft().Text() != "live draft" {
 					t.Fatal("reuse reset reading")
 				}
 				if !reflect.DeepEqual(before, viewerFingerprint(t, origin.repo.Path)) {
@@ -275,7 +275,7 @@ func TestRecentCompareSearchLatePublicationAndCancellation(t *testing.T) {
 					appeared.files = appeared.files.WithOptions(appeared.files.Options().WithFilter("keep"))
 					s.pages.Append(appeared)
 				case "background-origin":
-					origin.draft = origin.draft.WithText("new draft")
+					origin.timeline = origin.timeline.WithDraft(origin.timeline.Draft().WithText("new draft"))
 					origin.revealHistoryRow(0, ui.Start)
 				}
 				count := s.pages.Len()
@@ -305,7 +305,7 @@ func TestRecentCompareSearchWorkspaceRestoreDoesNotReplay(t *testing.T) {
 			readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: recentPageID(v)})
 			p := a.current().current()
 			if kind != "tag" {
-				p.draft = p.draft.WithText("D draft after rebuild")
+				p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("D draft after rebuild"))
 			}
 			p.files = p.files.WithOptions(p.files.Options().WithFilter("reading filter"))
 			a.captureSessions()
@@ -342,7 +342,7 @@ func TestRecentCompareSearchWorkspaceRestoreDoesNotReplay(t *testing.T) {
 					t.Fatal("restore timeout")
 				}
 			}
-			if q.id != p.id || q.draft.Text() != p.draft.Text() || q.files.Options().Filter() != p.files.Options().Filter() || navPageLocator(q) != v.Target || len(b.commands.order) != 0 || len(b.actions.Snapshot()) != 0 {
+			if q.id != p.id || q.timeline.Draft().Text() != p.timeline.Draft().Text() || q.files.Options().Filter() != p.files.Options().Filter() || navPageLocator(q) != v.Target || len(b.commands.order) != 0 || len(b.actions.Snapshot()) != 0 {
 				t.Fatal("workspace lost reading/draft or replayed command", capturePage(q))
 			}
 			if kind == "search-subset" && (!reflect.DeepEqual(p.search.Subset(), q.search.Subset()) || q.search.Query().Text != v.PageTarget.Text || len(q.search.Matches()) != 1) {

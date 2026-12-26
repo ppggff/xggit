@@ -13,7 +13,6 @@ import (
 	"xggit/internal/address"
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
-	"xggit/internal/rowset"
 	"xggit/internal/workspacenav"
 
 	"github.com/egoist/mygo/ui"
@@ -59,9 +58,9 @@ func TestConsistencyLocateRestoresInstalledHistoryRange(t *testing.T) {
 			if !slices.Equal(cold.historyIndex.IDs(), want) || cold.commit.OID != old || cold.currentPath != v.CurrentPath {
 				t.Fatal("wrong window or restored detail", cold.historyIndex.IDs(), cold.commit.OID, cold.currentPath)
 			}
-			hits := cold.scan.result.ids
-			if cold.historyLocate().status != "complete" || !slices.Equal(hits, want) || !cold.historyIndex.Matches(cold.repo, cold.query) {
-				t.Fatalf("restored locate disagrees with the installed index: hits %v, want %v, tips %v", hits, want, cold.query.Tips)
+			hits := cold.scan.tracking.Result().IDs()
+			if cold.historyLocate().status != "complete" || !slices.Equal(hits, want) || !cold.historyIndex.Matches(cold.repo, cold.timeline.Query()) {
+				t.Fatalf("restored locate disagrees with the installed index: hits %v, want %v, tips %v", hits, want, cold.timeline.Query().Tips)
 			}
 			if !slices.Equal(capturePage(cold).Query.Tips, []string{want[0]}) || len(b.commands.order) != 0 {
 				t.Fatal("checkpoint lost the installed range or replayed a command")
@@ -110,12 +109,12 @@ func TestConsistencyDateHighlights(t *testing.T) {
 			}
 		}
 		tt.Frame()
-		if p.historyLocate().status != "complete" || len(p.scan.result.ids) != tc.want || frame.model.Count() != 3 {
-			t.Fatalf("%s: status %s, hits %d, rows %d", tc.text, p.historyLocate().status, len(p.scan.result.ids), frame.model.Count())
+		if p.historyLocate().status != "complete" || p.scan.tracking.Result().Len() != tc.want || frame.model.Count() != 3 {
+			t.Fatalf("%s: status %s, hits %d, rows %d", tc.text, p.historyLocate().status, p.scan.tracking.Result().Len(), frame.model.Count())
 		}
 		for i := 0; i < frame.model.Count(); i++ {
 			row := frame.model.Row(i)
-			index, _ := p.scan.result.position(row.OID)
+			index, _ := p.scan.tracking.Result().Position(row.OID)
 			if (len(row.DateMatches) > 0) != (index > 0) {
 				t.Errorf("%s: date highlight disagrees with hit for %s", tc.text, row.Subject)
 			}
@@ -151,10 +150,10 @@ func TestConsistencyLocateMatchesGitRows(t *testing.T) {
 		{"/message Bravo", 1, ""},
 		{`/message "Actual body"`, 1, ""},
 		{`/message "Alpha Bravo" OR /message Subject`, 1, ""},
-		{`/author "@example.test"`, len(p.commits), "作者命中"},
-		{`/committer "reading@example.test"`, len(p.commits), "提交者命中"},
-		{`/all "@example.test"`, len(p.commits), "命中"},
-		{"/author reading", len(p.commits), ""},
+		{`/author "@example.test"`, p.timeline.Len(), "作者命中"},
+		{`/committer "reading@example.test"`, p.timeline.Len(), "提交者命中"},
+		{`/all "@example.test"`, p.timeline.Len(), "命中"},
+		{"/author reading", p.timeline.Len(), ""},
 	} {
 		readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "expression", Query: cmdexec.Text(tc.expr)})
 		limit := time.After(5 * time.Second)
@@ -167,12 +166,12 @@ func TestConsistencyLocateMatchesGitRows(t *testing.T) {
 			}
 		}
 		tt.Frame()
-		if p.historyLocate().status != "complete" || len(p.scan.result.ids) != tc.want {
-			t.Fatalf("%s: status %s, hits %d", tc.expr, p.historyLocate().status, len(p.scan.result.ids))
+		if p.historyLocate().status != "complete" || p.scan.tracking.Result().Len() != tc.want {
+			t.Fatalf("%s: status %s, hits %d", tc.expr, p.historyLocate().status, p.scan.tracking.Result().Len())
 		}
 		for i := range frame.model.Count() {
 			row := frame.model.Row(i)
-			index, _ := p.scan.result.position(row.OID)
+			index, _ := p.scan.tracking.Result().Position(row.OID)
 			painted := len(row.SubjectMatches)+len(row.AuthorMatches)+len(row.CommitterMatches)+len(row.HashMatches)+len(row.DateMatches)+len(row.FindPreviewMatches) > 0
 			if painted != (index != 0 && tc.hint == "") {
 				t.Errorf("%s: row %q, match index %d, highlighted %t", tc.expr, row.Subject, index, painted)
@@ -449,7 +448,7 @@ func TestConsistencyHistoryComparisonOnly(t *testing.T) {
 	creationGit(t, p.repo.Path, "commit", "--allow-empty", "-m", "Third")
 	refreshHistoryLoadFixture(t, a, p)
 	readRun(t, a, wait, "history.filters.clear", cmdexec.Args{})
-	next, middle, old := p.commits[0].OID, p.commits[1].OID, p.commits[2].OID
+	next, middle, old := p.timeline.ID(0), p.timeline.ID(1), p.timeline.ID(2)
 	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{next, old}, Cursor: next})
 	readRun(t, a, wait, "layout.panel", cmdexec.Args{Panel: "comparison-items", Visible: cmdexec.Bool(true)})
 	token := checkHistoryTable(t, a, []string{next, old}, next, next, old)
@@ -593,7 +592,7 @@ func TestConsistencyRootAndDeletion(t *testing.T) {
 func TestConsistencyHistorySelectionSnapshot(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	readRun(t, a, wait, "history.filters.clear", cmdexec.Args{})
-	next, old := p.commits[0].OID, p.commits[1].OID
+	next, old := p.timeline.ID(0), p.timeline.ID(1)
 	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "all", ProjectionToken: historyProjectionToken(p)})
 	both := p.displayedHistory()
 	again := p.displayedHistory()
@@ -618,12 +617,12 @@ func TestConsistencyHistorySelectionSnapshot(t *testing.T) {
 		t.Fatal("selection changed an earlier snapshot")
 	}
 	copy := *p
-	copy.selected = rowset.Set[string]{}
-	for i := range p.selected.Revision() - 1 {
-		copy.selected.Replace([]string{fmt.Sprint(i)})
+	copy.timeline = copy.timeline.WithoutSelection()
+	for i := range p.timeline.Selected().Revision() - 1 {
+		copy.timeline = copy.timeline.Selecting([]string{fmt.Sprint(i)})
 	}
-	copy.selected.Replace([]string{old})
-	if copy.selected.Revision() != p.selected.Revision() {
+	copy.timeline = copy.timeline.Selecting([]string{old})
+	if copy.timeline.Selected().Revision() != p.timeline.Selected().Revision() {
 		t.Fatal("the copy needs the same revision")
 	}
 	if got := copy.displayedHistory(); !got.isSelected(old) || got.isSelected(next) {

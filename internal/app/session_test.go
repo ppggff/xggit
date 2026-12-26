@@ -10,9 +10,17 @@ import (
 func TestSessionQueryRoundTrip(t *testing.T) {
 	r := &gitread.Repo{Path: "/fixture", Common: "/fixture/.git"}
 	p := newPage(r, "history", "history")
-	p.draft = p.draft.WithText("needle")
-	p.query.Path = "src"
-	p.folds["merge"] = true
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("needle"))
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Path = "src"
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
+	{
+		nextFolds := p.timeline.Folds()
+		nextFolds["merge"] = true
+		p.timeline = p.timeline.WithFolds(nextFolds)
+	}
 	s := &session{repo: r, pages: workspacenav.Of(p)}
 	if s.current() == nil {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
@@ -21,9 +29,9 @@ func TestSessionQueryRoundTrip(t *testing.T) {
 	if s.current() == nil {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
 	}
-	s.current().included = map[string]bool{"refs/heads/main": true}
-	s.current().hidden = map[string]bool{}
-	s.current().referenceMode = "selected"
+	s.current().timeline = s.current().timeline.WithIncluded(map[string]bool{"refs/heads/main": true})
+	s.current().timeline = s.current().timeline.WithHidden(map[string]bool{})
+	s.current().timeline = s.current().timeline.WithReferenceMode("selected")
 	a := &App{sessions: workspacenav.Of(s), prefs: defaults()}
 	a.captureSessions()
 	b, e := json.Marshal(a.prefs)
@@ -37,7 +45,7 @@ func TestSessionQueryRoundTrip(t *testing.T) {
 	fresh := &session{repo: r, pages: workspacenav.Of(newPage(r, "history", "history"))}
 	a.restore = loaded.OpenSessions
 	a.restoreSession(fresh)
-	if fresh.pages.At(0).draft.Text() != "needle" || fresh.pages.At(0).query.Path != "src" || !fresh.pages.At(0).folds["merge"] || !fresh.current().included["refs/heads/main"] {
+	if fresh.pages.At(0).timeline.Draft().Text() != "needle" || fresh.pages.At(0).timeline.Query().Path != "src" || !fresh.pages.At(0).timeline.Folds()["merge"] || !fresh.current().timeline.Included()["refs/heads/main"] {
 		t.Fatal("query state lost")
 	}
 }
@@ -74,8 +82,8 @@ func TestSavedPagesRetainVersionsAndWorktree(t *testing.T) {
 
 func TestRestoreSelectionAndExpandedDirectories(t *testing.T) {
 	p := newPage(&gitread.Repo{Path: "/fixture"}, "history", "history")
-	p.selected.Add("old")
-	p.selected.Add("new")
+	p.timeline = p.timeline.Adding("old")
+	p.timeline = p.timeline.Adding("new")
 	p.files = p.files.Opening("src")
 	p.files = p.files.Opening("src/internal")
 	p.Comparison = gitread.Comparison{Old: "old", New: "new"}
@@ -83,7 +91,7 @@ func TestRestoreSelectionAndExpandedDirectories(t *testing.T) {
 	saved := capturePage(p)
 	fresh := newPage(p.repo, p.title, p.kind)
 	applyPageInputs(fresh, saved)
-	if fresh.selected.Len() != 2 || !fresh.selected.Has("old") || !fresh.selected.Has("new") {
+	if fresh.timeline.Selected().Len() != 2 || !fresh.timeline.Selected().Has("old") || !fresh.timeline.Selected().Has("new") {
 		t.Fatal("comparison selection lost")
 	}
 	if !fresh.files.Opened("src/internal") || fresh.Comparison.Old != "old" {
@@ -95,13 +103,13 @@ func TestInactiveWorktreeHistorySurvivesRestart(t *testing.T) {
 	r := &gitread.Repo{Path: "/main", Common: "/common"}
 	main := newPage(r, "history", "history")
 	secondary := newPage(&gitread.Repo{Path: "/secondary", Common: r.Common}, "history", "history")
-	secondary.draft = secondary.draft.WithText("retained query")
+	secondary.timeline = secondary.timeline.WithDraft(secondary.timeline.Draft().WithText("retained query"))
 	a := &App{prefs: defaults(), sessions: workspacenav.Of(&session{repo: r, pages: workspacenav.Of(main), workPages: map[string]*page{r.Path: main, "/secondary": secondary}})}
 	a.captureSessions()
 	s := &session{repo: r, pages: workspacenav.Of(newPage(r, "history", "history"))}
 	a.restore = a.prefs.OpenSessions
 	a.restoreSession(s)
-	if s.workPages["/secondary"] == nil || s.workPages["/secondary"].parkedReading().Path != "/secondary" || s.workPages["/secondary"].draft.Text() != "retained query" {
+	if s.workPages["/secondary"] == nil || s.workPages["/secondary"].parkedReading().Path != "/secondary" || s.workPages["/secondary"].timeline.Draft().Text() != "retained query" {
 		t.Fatal("inactive worktree state lost")
 	}
 }

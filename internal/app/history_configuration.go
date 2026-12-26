@@ -1,27 +1,24 @@
 package app
 
-import (
-	"fmt"
+// Cross-feature coordination. Bind condition removal or sort changes to the live
+// page and its applied index.
 
+import (
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/history"
 )
 
 func validateHistoryConfiguration(id string, args cmdexec.Args, s *session, p *page) error {
 	if id != "history.order" && id != "history.condition.remove" {
 		return nil
 	}
-	if !hasHistory(p) || p.restoreUnfinished() {
-		return fmt.Errorf("当前页面不支持历史筛选")
-	}
-	if id == "history.condition.remove" && args.Target != "all" {
-		for _, c := range historyConditions(s, p) {
-			if c.key == args.Target {
-				return nil
-			}
+	var keys []string
+	if id == "history.condition.remove" && args.Target != "all" && hasHistory(p) && !p.restoreUnfinished() {
+		for _, condition := range historyConditions(s, p) {
+			keys = append(keys, condition.key)
 		}
-		return fmt.Errorf("筛选条件已变化，请重新选择")
 	}
-	return nil
+	return (history.Conditions{History: hasHistory(p), Restoring: p != nil && p.restoreUnfinished()}).CheckConfiguration(id, args.Target, keys)
 }
 
 func (a *App) applyHistoryConfiguration(v *readLifecycleIntent) {

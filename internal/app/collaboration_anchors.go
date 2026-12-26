@@ -36,7 +36,7 @@ func collaborationAnchor(p *page) collaboration.Anchor {
 		if v.Source == "" {
 			v.Source = d.Comparison.Scope
 		}
-	} else if d.selected.Len() == 2 || d.kind == pagekind.Compare {
+	} else if d.timeline.Selected().Len() == 2 || d.kind == pagekind.Compare {
 		v.Kind, v.OID = "comparison", d.Comparison.New
 	}
 	return v
@@ -232,7 +232,7 @@ func collaborationCommitLoaded(p *page, oid string) bool {
 	if p.commit.OID == oid {
 		return true
 	}
-	for _, co := range p.commits {
+	for _, co := range p.timeline.All() {
 		if co.OID == oid {
 			return true
 		}

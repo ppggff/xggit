@@ -62,7 +62,7 @@ func TestComparisonPolishHiddenCursorReveal(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleKeyboard(tt)
-	if p.row < 0 || p.historyRevealIndex != p.row || historyGraphCursor(p) != side || p.folds[merge] || p.currentPath != path || p.fileBody.Model() != body || p.detailJob.Seq != seq || tt.HasText("含当前选择") {
+	if p.timeline.Row() < 0 || p.historyRevealIndex != p.timeline.Row() || historyGraphCursor(p) != side || p.timeline.Folds()[merge] || p.currentPath != path || p.fileBody.Model() != body || p.detailJob.Seq != seq || tt.HasText("含当前选择") {
 		t.Fatal("reveal replaced or lost current detail", a.error)
 	}
 	if r := a.ExecuteUICommand(a.pageCommandRequest("history.fold", string(cmdexec.EncodeArgs(cmdexec.Args{Mode: "reveal"})))); r.Error == nil {
@@ -83,7 +83,7 @@ func TestComparisonPolishPartialFindAndEmptyCommit(t *testing.T) {
 	if !tt.HasText("1 处") || tt.HasText("已加载 2 条中无匹配") {
 		t.Fatal("stale locate status")
 	}
-	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{p.commits[len(p.commits)-1].OID}})
+	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{p.timeline.ID(p.timeline.Len() - 1)}})
 	settleKeyboard(tt)
 	if tt.HasText("此提交没有文件变更") || p.currentPath == "" {
 		t.Fatal("empty state survived a normal commit")
@@ -94,7 +94,7 @@ func TestComparisonPolishDelayedRead(t *testing.T) {
 	a, p, queue := historyReadFixture(t)
 	tt := ui.NewTester(a.view, 980, 590)
 	settleKeyboard(tt)
-	r := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.commits[1].OID}})
+	r := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.timeline.ID(1)}})
 	p.detailJob.Started = time.Now().Add(-time.Second)
 	settleKeyboard(tt)
 	label := "暂显上次内容 · 正在读取 First"
@@ -113,7 +113,7 @@ func TestComparisonPolishDelayedRead(t *testing.T) {
 func TestComparisonPolishCompactScopeAndRestore(t *testing.T) {
 	a, p, queue := historyReadFixture(t)
 	wait := func(r cmdexec.Result) cmdexec.Result { return finishHistorySelection(t, a, queue, r) }
-	old, next := p.commits[1], p.commits[0]
+	old, next := p.timeline.Commits()[1], p.timeline.Commits()[0]
 	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{old.OID, next.OID}})
 	readRun(t, a, wait, "comparison.pin", cmdexec.Args{})
 	q := a.current().current()

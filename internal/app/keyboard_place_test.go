@@ -180,12 +180,20 @@ func TestStepsFollowTheListInFront(t *testing.T) {
 	if w.Rows() != "" {
 		t.Fatal("rows of a history without a find")
 	}
-	p.historyFind.Enabled = true
+	{
+		nextFind := p.timeline.Find()
+		nextFind.Enabled = true
+		p.timeline = p.timeline.WithFind(nextFind)
+	}
 	rows := w.Rows()
 	if rows == "" || w.Rows() != rows {
 		t.Fatal("rows of a find change by themselves")
 	}
-	p.historyFind.Enabled = false
+	{
+		nextFind := p.timeline.Find()
+		nextFind.Enabled = false
+		p.timeline = p.timeline.WithFind(nextFind)
+	}
 	p.kind = pagekind.Search
 	query := search.Query{Text: "x"}
 	showMatches(p, query, gitread.Match{})
@@ -230,7 +238,11 @@ func TestStepCommandOfAPage(t *testing.T) {
 	if got := w.Step(); got != "search.navigate" {
 		t.Fatal(got)
 	}
-	a.current().current().historyFind.Enabled = true
+	{
+		nextFind := a.current().current().timeline.Find()
+		nextFind.Enabled = true
+		a.current().current().timeline = a.current().current().timeline.WithFind(nextFind)
+	}
 	if got := w.Step(); got != "search.navigate" {
 		t.Fatal("the find of a history steps through found lines", got)
 	}
@@ -240,9 +252,9 @@ func TestFocusUpdatesTheCurrentVisitOnly(t *testing.T) {
 	a, s, p, _ := keyboardFixture(t)
 	s.navigation = navigation{}
 	s.navigation.push(navigationSnapshot(p))
-	p.more = !p.more
+	p.timeline = p.timeline.WithMore(!p.timeline.More())
 	r := a.invokeCommand("ui.focus", "test", cmdexec.Args{Page: p.id, Target: "content"})
-	if r.Status != "completed" || len(s.navigation.visits) != 1 || s.navigation.visits[0].more != p.more {
+	if r.Status != "completed" || len(s.navigation.visits) != 1 || s.navigation.visits[0].more != p.timeline.More() {
 		t.Fatal(r, s.navigation)
 	}
 }

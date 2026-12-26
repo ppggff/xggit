@@ -66,7 +66,7 @@ func catalogSourcePageKey(p *page) string {
 		Mode, Side, Parent   int
 		Selection            uint64
 		Query                gitread.Query
-	}{string(p.kind), p.sourceRev, p.currentPath, p.Comparison, p.mode, p.Side, p.info.Parent(), p.selected.Revision(), p.query})
+	}{string(p.kind), p.sourceRev, p.currentPath, p.Comparison, p.mode, p.Side, p.info.Parent(), p.timeline.Selected().Revision(), p.timeline.Query()})
 }
 
 func (a *App) resolveCatalogSource(id string, args cmdexec.Args) (*catalogSourceIntent, error) {

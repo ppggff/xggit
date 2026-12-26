@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/preferences"
@@ -136,7 +138,7 @@ func TestAutoHistoryLimitDraftAndPersistence(t *testing.T) {
 	a.applySettings()
 	a.save()
 	a.load()
-	if a.prefs.AutoHistoryLimit != 123456 || autoLoadHistory(123457, 123456) || !autoLoadHistory(123456, 123456) {
+	if a.prefs.AutoHistoryLimit != 123456 || history.AutoLoad(123457, 123456) || !history.AutoLoad(123456, 123456) {
 		t.Fatal("threshold boundary")
 	}
 }

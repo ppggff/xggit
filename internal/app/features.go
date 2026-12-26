@@ -2,7 +2,6 @@ package app
 
 import (
 	"fmt"
-	"xggit/internal/feature/detail"
 
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature/about"
@@ -13,9 +12,11 @@ import (
 	"xggit/internal/feature/catalog"
 	"xggit/internal/feature/compare"
 	"xggit/internal/feature/connections"
+	"xggit/internal/feature/detail"
 	"xggit/internal/feature/export"
 	"xggit/internal/feature/favorites"
 	"xggit/internal/feature/files"
+	"xggit/internal/feature/history"
 	"xggit/internal/feature/keyboard"
 	"xggit/internal/feature/logs"
 	"xggit/internal/feature/operations"
@@ -48,6 +49,9 @@ func registeredFeatures() []registeredFeature {
 		bindFeature(settings.Feature(), func(t availabilityContext) settings.Host { return t.settingsHost() }),
 		bindFeature(theme.Feature(), func(t availabilityContext) theme.Host { return t.themeHost() }),
 		bindFeature(restart.Feature(), func(t availabilityContext) restart.Host { return t.restartHost() }),
+		bindFeature(history.Feature(), func(t availabilityContext) history.Host {
+			return &historyHost{featureHost: featureHost{t.App}, owner: t.owner, page: t.page, source: t.source, present: t.args.Present}
+		}),
 		bindFeature(detail.Feature(), func(t availabilityContext) detail.Host { return &detailHost{pageHost: t.pageHost()} }),
 		bindFeature(body.Feature(), func(t availabilityContext) body.Host { return &bodyHost{pageHost: t.pageHost()} }),
 		bindFeature(files.Feature(), func(t availabilityContext) files.Host { return t.filesHost() }),

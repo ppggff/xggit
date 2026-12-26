@@ -20,14 +20,18 @@ func TestPageIsolationExternalFetchKeepsBothPageContexts(t *testing.T) {
 	peer := filepath.Join(t.TempDir(), "peer")
 	git(p.repo.Path, "clone", "--quiet", p.repo.Path, peer)
 	git(p.repo.Path, "fetch", peer, "HEAD:refs/remotes/fixture/tracked")
-	p.referenceMode = "selected"
-	p.included = map[string]bool{"refs/remotes/fixture/tracked": true}
-	p.query.Text, p.query.Kind = "", ""
-	p.draft = p.draft.WithText("foreground draft")
+	p.timeline = p.timeline.WithReferenceMode("selected")
+	p.timeline = p.timeline.WithIncluded(map[string]bool{"refs/remotes/fixture/tracked": true})
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Text, nextQuery.Kind = "", ""
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("foreground draft"))
 	other := newPage(p.repo, "other", "history")
-	other.referenceMode = "selected"
-	other.included = map[string]bool{"refs/heads/missing-but-retained": true}
-	other.sidebar, other.draft = other.sidebar.WithFilter("own sidebar filter"), other.draft.WithText("background draft")
+	other.timeline = other.timeline.WithReferenceMode("selected")
+	other.timeline = other.timeline.WithIncluded(map[string]bool{"refs/heads/missing-but-retained": true})
+	other.sidebar, other.timeline = other.sidebar.WithFilter("own sidebar filter"), other.timeline.WithDraft(other.timeline.Draft().WithText("background draft"))
 	s.pages.Append(other)
 	for i := 0; i < 2; i++ {
 		a.maintainExternalReads()
@@ -35,7 +39,7 @@ func TestPageIsolationExternalFetchKeepsBothPageContexts(t *testing.T) {
 	}
 	before, background := capturePage(p), capturePage(other)
 	visits := workspaceVisits(t, a)
-	oldBody, count := p.fileBody.Model(), len(p.commits)
+	oldBody, count := p.fileBody.Model(), p.timeline.Len()
 	git(peer, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-m", "external fetched commit")
 	git(p.repo.Path, "fetch", peer, "HEAD:refs/remotes/fixture/tracked")
 	s.external = s.external.CheckAt(time.Time{})
@@ -44,7 +48,7 @@ func TestPageIsolationExternalFetchKeepsBothPageContexts(t *testing.T) {
 		externalDrain(t, a, p, q)
 	}
 	after := capturePage(p)
-	if len(p.commits) != count+1 || p.externalDirty || after.Commit != before.Commit || p.fileBody.Model() != oldBody || !reflect.DeepEqual(after.Inputs, before.Inputs) || !reflect.DeepEqual(after.Included, before.Included) {
+	if p.timeline.Len() != count+1 || p.externalDirty || after.Commit != before.Commit || p.fileBody.Model() != oldBody || !reflect.DeepEqual(after.Inputs, before.Inputs) || !reflect.DeepEqual(after.Included, before.Included) {
 		t.Fatal("external fetch failed to refresh while retaining foreground context")
 	}
 	state := a.UIState().Repositories[0]

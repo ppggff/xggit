@@ -37,7 +37,7 @@ func TestUndoRealSSHAllPayloadsFrozenBindingFailureAndCancellation(t *testing.T)
 	}
 	run("repo.ssh.open", cmdexec.Args{Host: f.Host, Path: f.Repo, Git: dir + "/git", Adapter: "ssh-native"})
 	s, p := a.current(), a.current().current()
-	originalCount := len(p.commits)
+	originalCount := p.timeline.Len()
 	if originalCount != 2 {
 		t.Fatal("incomplete actual SSH fixture history")
 	}
@@ -71,29 +71,29 @@ func TestUndoRealSSHAllPayloadsFrozenBindingFailureAndCancellation(t *testing.T)
 		return r
 	}
 	run("history.search", cmdexec.Args{Query: cmdexec.Text("xggit-owned-no-such-message"), Kind: "message"})
-	if len(p.commits) != 0 || s.undo.past[len(s.undo.past)-1].kind != "filter" {
+	if p.timeline.Len() != 0 || s.undo.past[len(s.undo.past)-1].kind != "filter" {
 		t.Fatal("filter did not actually apply")
 	}
 	undo := frozen("history.undo")
-	if len(p.commits) != originalCount || len(presentationFacts(undo, "undo.applied")) != 1 {
+	if p.timeline.Len() != originalCount || len(presentationFacts(undo, "undo.applied")) != 1 {
 		t.Fatal("actual SSH filter inverse missing")
 	}
 	frozen("history.redo")
-	if len(p.commits) != 0 {
+	if p.timeline.Len() != 0 {
 		t.Fatal("actual SSH filter redo did not apply")
 	}
 	frozen("history.undo")
 	s.undo.past, s.undo.future = nil, nil
 	run("history.scope", cmdexec.Args{Mode: "only", Target: "refs/heads/" + s.repo.Branch})
-	if len(s.current().included) != 1 {
+	if len(s.current().timeline.Included()) != 1 {
 		t.Fatal("scope not applied")
 	}
 	frozen("history.undo")
-	if len(s.current().included) != 0 {
+	if len(s.current().timeline.Included()) != 0 {
 		t.Fatal("scope inverse not applied")
 	}
 	frozen("history.redo")
-	if len(s.current().included) != 1 {
+	if len(s.current().timeline.Included()) != 1 {
 		t.Fatal("scope redo not applied")
 	}
 	s.undo.past, s.undo.future = nil, nil
@@ -157,7 +157,7 @@ func TestUndoRealSSHAllPayloadsFrozenBindingFailureAndCancellation(t *testing.T)
 	}
 	f.remote(t, "printf normal > "+owned+"/mode")
 	frozen("history.undo")
-	if len(p.commits) != originalCount {
+	if p.timeline.Len() != originalCount {
 		t.Fatal("explicit remote inverse retry failed")
 	}
 	t.Log("actual owned SSH four inverse payloads, original Binding across profile replacement and required continuations, real history/body, failed read, owned remote cancellation/PID release and explicit retry verified; isolated model integration, no native acceptance")

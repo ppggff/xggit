@@ -56,7 +56,7 @@ func TestSSHNativeCommandAndSourceProfile(t *testing.T) {
 		t.Fatal("strategy lost during catalog import", e)
 	}
 	ref, _ := a.catalog.Store().Snapshot().Resolve(r.Identity())
-	a.current().current().draft = a.current().current().draft.WithText("unsubmitted native search")
+	a.current().current().timeline = a.current().current().timeline.WithDraft(a.current().current().timeline.Draft().WithText("unsubmitted native search"))
 	for _, adapter := range []string{"ssh-helper", "ssh-native"} {
 		raw, _ := json.Marshal(map[string]any{"repository": ref.EntryID, "adapter": adapter, "python": "python3"})
 		result := a.ExecuteUICommand(a.pageCommandRequest("repo.source.configure", string(raw)))
@@ -66,8 +66,8 @@ func TestSSHNativeCommandAndSourceProfile(t *testing.T) {
 		if done := wait(result.RequestID); done.Status != "completed" {
 			t.Fatal(done)
 		}
-		if got := a.current(); got.repo.Endpoint.EffectiveAdapter() != adapter || got.current().draft.Text() != "unsubmitted native search" {
-			t.Fatal("source switch lost strategy/reading", got.repo.Endpoint, got.current().draft.Text())
+		if got := a.current(); got.repo.Endpoint.EffectiveAdapter() != adapter || got.current().timeline.Draft().Text() != "unsubmitted native search" {
+			t.Fatal("source switch lost strategy/reading", got.repo.Endpoint, got.current().timeline.Draft().Text())
 		}
 		current, _ := a.catalog.Store().Snapshot().Resolve(a.current().repo.Identity())
 		if current != ref {

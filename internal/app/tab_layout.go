@@ -3,8 +3,10 @@ package app
 import (
 	"maps"
 	"slices"
+
 	"xggit/internal/feature/blame"
 	"xggit/internal/feature/files"
+	"xggit/internal/feature/history"
 	"xggit/internal/feature/search"
 	"xggit/internal/pagekind"
 	"xggit/internal/tablecolumns"
@@ -140,7 +142,7 @@ func normalizeTabLayout(kind pagekind.Kind, saved tabLayout, primaryVersion, fil
 	}
 	switch t.List {
 	case pagekind.Commits:
-		layout.Primary = ui.TableLayout(historyColumns.Restore(tablecolumns.Columns(saved.Primary), primaryVersion))
+		layout.Primary = ui.TableLayout(history.RestoreColumns(tablecolumns.Columns(saved.Primary), primaryVersion))
 	case pagekind.Matches:
 		layout.Primary = ui.TableLayout(search.Columns.Restore(tablecolumns.Columns(saved.Primary), primaryVersion))
 	case pagekind.Lines:

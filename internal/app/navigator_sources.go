@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"xggit/internal/bookmark"
+	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 	"xggit/internal/preferences"
@@ -38,17 +39,17 @@ func (a *App) refreshNavigatorSource(n *navigatorState) {
 }
 
 func (a *App) collectNavigatorSources(mode navigatorCommitScope) ([]navCandidate, *navigatorCommitSource) {
-	var history *navigatorCommitSource
+	var commitSource *navigatorCommitSource
 	s := a.current()
-	var published []gitread.Commit
+	var published history.Series
 	if mode == navigatorSearchable {
 		published = publishedNavigatorWindow(s)
 	}
-	var commits []*gitread.Commit
-	if published == nil {
+	var commits []history.Item
+	if !published.Loaded() {
 		commits = a.navigatorCommitRows(s, mode != navigatorSavedOnly)
 	}
-	count := len(published) + len(commits)
+	count := published.Len() + len(commits)
 	capacity := count
 	var saved map[string]bool
 	if mode == navigatorSearchable && count > navigatorVisibleLimit {
@@ -154,29 +155,29 @@ func (a *App) collectNavigatorSources(mode navigatorCommitScope) ([]navCandidate
 		}
 		for _, r := range s.refs {
 			state := ""
-			if s.current().hidden[r.Name] {
+			if s.current().timeline.Excludes(r.Name) {
 				state = a.tr(" · 已隐藏")
-			} else if len(s.current().included) > 0 && !s.current().included[r.Name] {
+			} else if s.current().timeline.IncludedCount() > 0 && !s.current().timeline.Includes(r.Name) {
 				state = a.tr(" · 范围外")
 			}
 			add(navCandidate{Kind: r.Kind, Title: refname.Label(r.Name), Detail: context + " · " + r.Name + " @ " + a.short(r.OID) + state, Target: r.Name, Owner: s})
 		}
 		if saved != nil {
-			history = &navigatorCommitSource{
+			commitSource = &navigatorCommitSource{
 				owner: s, common: s.repo.Identity(), worktree: s.repo.Path, sourceID: sourceIDs[s],
 				prefix: context + " · ", short: preferences.HashLength(a.prefs.HashLength),
 				rows: make([]navigatorCommit, 0, count),
 			}
 		}
 		for i := range count {
-			var co *gitread.Commit
-			if published != nil {
-				co = &published[i]
+			var co gitread.Commit
+			if published.Loaded() {
+				co = published.Item(i).Metadata()
 			} else {
-				co = commits[i]
+				co = commits[i].Metadata()
 			}
 			if saved != nil && !saved[co.OID] && isNavigatorHash(co.OID) {
-				history.append(co)
+				commitSource.append(&co)
 				continue
 			}
 			add(navCandidate{Kind: "commit", Title: a.short(co.OID) + " " + co.Subject(), Detail: context + " · " + co.OID + " · " + co.Author, Target: co.OID, Owner: s})
@@ -255,7 +256,7 @@ func (a *App) collectNavigatorSources(mode navigatorCommitScope) ([]navCandidate
 		}
 	}
 
-	legacy := map[string]string{"repo.open": "open", "settings.open": "settings", "app.restart": "restart", "app.updates": "updates", "diagnostics.open": "diagnostics", "operations.open": "operations", "history.undo": "undo", "history.redo": "redo", "workspace.open": "working", "history.main": "history", "page.refresh": "refresh", "navigation.back": "back", "navigation.forward": "forward"}
+	legacy := map[string]string{"repo.open": "open", "settings.open": "settings", "app.restart": "restart", "app.updates": "updates", "diagnostics.open": "diagnostics", "operations.open": "operations", "commitSource.undo": "undo", "commitSource.redo": "redo", "workspace.open": "working", "commitSource.main": "history", "page.refresh": "refresh", "navigation.back": "back", "navigation.forward": "forward"}
 	choices := a.commandObservationSpecs()
 	for i := range choices.count() {
 		id, title, disabled := choices.choice(i)
@@ -289,10 +290,10 @@ func (a *App) collectNavigatorSources(mode navigatorCommitScope) ([]navCandidate
 		add(navCandidate{Kind: "command", Title: title, Keywords: id + " " + d.Title + " " + localize("en", d.Title), Detail: detail, Command: command, Owner: owner, Default: true, Rank: 10, Disabled: disabled})
 	}
 
-	if history != nil && len(history.rows) == 0 {
-		history = nil
+	if commitSource != nil && len(commitSource.rows) == 0 {
+		commitSource = nil
 	}
-	return out, history
+	return out, commitSource
 }
 
 func (a *App) savedNavigatorCommits(s *session) map[string]bool {
@@ -317,35 +318,34 @@ func (a *App) savedNavigatorCommits(s *session) map[string]bool {
 // longest prefix already has the required order. A published, complete
 // position index proves uniqueness without building a second set of IDs.
 // The caller only borrows the array while it formats detached candidates.
-func publishedNavigatorWindow(s *session) []gitread.Commit {
+func publishedNavigatorWindow(s *session) history.Series {
 	if s == nil {
-		return nil
+		return history.Series{}
 	}
 	var longest *page
 	for _, p := range s.pages.All() {
-		if len(p.commits) == 0 {
+		if p.timeline.Len() == 0 {
 			continue
 		}
-		if longest != nil && &longest.commits[0] != &p.commits[0] {
-			return nil
+		if longest != nil && longest.timeline.CommitKey() != p.timeline.CommitKey() {
+			return history.Series{}
 		}
-		if longest == nil || len(p.commits) > len(longest.commits) {
+		if longest == nil || p.timeline.Len() > longest.timeline.Len() {
 			longest = p
 		}
 	}
-	if longest == nil || len(longest.commits) <= navigatorVisibleLimit {
-		return nil
+	if longest == nil || longest.timeline.Len() <= navigatorVisibleLimit {
+		return history.Series{}
 	}
-	positions := longest.graph.PublishedCommitIndex(longest.commits)
-	if !positions.MatchesOrder(longest.commits) {
-		return nil
+	if !longest.timeline.Indexed() {
+		return history.Series{}
 	}
-	return longest.commits
+	return longest.timeline.Series()
 }
 
 // Borrow rows for the duration of candidate construction only. Find the
 // first occurrence before formatting strings or sizing the full result.
-func (a *App) navigatorCommitRows(s *session, includeAll bool) []*gitread.Commit {
+func (a *App) navigatorCommitRows(s *session, includeAll bool) []history.Item {
 	if s == nil {
 		return nil
 	}
@@ -359,42 +359,46 @@ func (a *App) navigatorCommitRows(s *session, includeAll bool) []*gitread.Commit
 
 	// A second tab can expose a longer prefix of the same backing array.
 	// Keep just its new tail, without changing precedence across windows.
-	prefix := map[*gitread.Commit]int{}
-	var windows [][]gitread.Commit
+	prefix := map[history.CommitKey]int{}
+	type span struct {
+		series history.Series
+		start  int
+	}
+	var windows []span
 	capacity := len(wanted)
 	for _, p := range s.pages.All() {
-		if len(p.commits) == 0 {
+		if p.timeline.Len() == 0 {
 			continue
 		}
-		first := &p.commits[0]
+		first := p.timeline.CommitKey()
 		start := prefix[first]
-		if start >= len(p.commits) {
+		if start >= p.timeline.Len() {
 			continue
 		}
-		prefix[first] = len(p.commits)
-		windows = append(windows, p.commits[start:])
+		prefix[first] = p.timeline.Len()
+		windows = append(windows, span{p.timeline.Series(), start})
 		if includeAll {
-			capacity = max(capacity, len(p.commits))
+			capacity = max(capacity, p.timeline.Len())
 		}
 	}
 	var seen map[string]bool
 	if includeAll && (len(windows) > 1 || capacity > navigatorVisibleLimit) {
 		seen = make(map[string]bool, capacity)
 	}
-	out := make([]*gitread.Commit, 0, capacity)
+	out := make([]history.Item, 0, capacity)
 	for _, window := range windows {
-		for i := range window {
-			co := &window[i]
+		for i := window.start; i < window.series.Len(); i++ {
+			co := window.series.Item(i)
 			if !includeAll {
-				if !wanted[co.OID] {
+				if !wanted[co.ID()] {
 					continue
 				}
-				delete(wanted, co.OID)
+				delete(wanted, co.ID())
 			} else if seen != nil {
-				if seen[co.OID] {
+				if seen[co.ID()] {
 					continue
 				}
-				seen[co.OID] = true
+				seen[co.ID()] = true
 			}
 			out = append(out, co)
 			if !includeAll && len(wanted) == 0 {

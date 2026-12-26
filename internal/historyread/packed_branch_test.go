@@ -50,7 +50,7 @@ func TestPagedScopeCompactsOnlyItsInactiveBranch(t *testing.T) {
 	}
 	paged := all
 	paged.AutoLimit = LargeBranchCommits
-	paged.Previous = PreviousWindow{Commits: full.Commits, Positions: full.Graph.PublishedCommitIndex(full.Commits)}
+	paged.Previous = PreviousWindow{commits: full.Commits, positions: full.Graph.PublishedCommitIndex(full.Commits)}
 	prefix, pending, err := memo.First(ctx, repo, paged, "")
 	if err != nil || pending != nil || !prefix.More || len(prefix.Commits) != 200 || !gitread.EqualCommitWindows(prefix.Commits, full.Commits[:200]) {
 		t.Fatal("paging changed the prefix", err)
@@ -121,7 +121,7 @@ func TestPagedScopeCompactsOnlyItsInactiveBranch(t *testing.T) {
 	}
 	// A hit on the partial scope must also compact the full branch that
 	// is leaving the screen. It must not insert a duplicate or displace a peer.
-	paged.Previous.Commits = hit.Commits
+	paged.Previous.commits = hit.Commits
 	again, more, err := memo.First(nextCtx, repo, paged, "")
 	if err != nil || more != nil || !again.More || again.Index.Binding() != binding || &again.Commits[0] != &prefix.Commits[0] || current(memo).packed == nil || len(pool.entries) != 3 || pool.entries[0].owner != peer {
 		t.Fatal("cached return lost binding, layout or cache isolation", err)

@@ -1,14 +1,15 @@
 package app
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
-	"context"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/feature/export"
+	"xggit/internal/feature/history"
 	"xggit/internal/feature/search"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
@@ -28,13 +29,13 @@ func pageCreationDefinitions() []commandDefinition {
 	return []commandDefinition{
 		def("comment.locate", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availableBase, stateWorkspace, feature.ResultRepository), "跳转评论原位置", "new-search-tab", str("target", "统一列表条目 ID", true)),
 		def("todo.open", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availableBase, stateWorkspace, feature.ResultRepository), "仓库 Todo 与讨论", "new-search-tab", str("target", "事项ID", false), str("mode", "new 或留空复用", false)),
-		def("history.related.open", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availableBase, stateWorkspace, feature.ResultRepository), "在新标签页查看相关分支 / tag", "new-search-tab", str("target", "完整提交 ID", true)),
+		featureDefinition("history.related.open"),
 		def("stash.open", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availableBase, stateWorkspace, feature.ResultRepository), "查看 Stash", "open-stash", str("target", "Stash 引用或提交", true)),
 		def("submodule.open", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availableBase, stateWorkspace, feature.ResultRepository), "查看子模块详情", "open-submodule", str("path", "子模块路径", true), str("revision", "提交版本", false)),
 		def("comparison.pin", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availablePageCreation, stateWorkspace, feature.ResultRepository), "固定比较", "compare-commits"),
 		def("artifact.open", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availablePageCreation, stateWorkspace, feature.ResultRepository), "生成 Diff 或 Patch", "open-file", feature.Parameter{Name: "kind", Title: "产物类型", Type: "string", Required: true, Enum: []string{"diff", "patch"}}, str("target", "已加载的提交 ID", false)),
 		def("results.open", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availablePageCreation, stateWorkspace, feature.ResultRepository), "所选结果在新标签页打开", "new-search-tab"),
-		def("identity.search", handleReadLifecycle, feature.AdmitExplicitOwner, undoFilter, contract(availableBase, stateWorkspace, feature.ResultRepository), "搜索提交身份", "search", feature.Parameter{Name: "kind", Title: "身份类型", Type: "string", Required: true, Enum: []string{"author", "committer"}}, str("query", "身份搜索内容", false), str("target", "提交 ID", false), str("name", "显示姓名", false), feature.Parameter{Name: "mode", Title: "搜索位置", Type: "string", Enum: []string{"current", "new"}}),
+		featureDefinition("identity.search"),
 		def("search.replay", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availableBase, stateWorkspace, feature.ResultRepository), "执行已保存搜索", "replay-search", str("target", "搜索记录 ID", true)),
 	}
 }
@@ -95,14 +96,14 @@ func (a *App) preparePageCreation(id string, args cmdexec.Args, s *session, p *p
 			return args, nil, fmt.Errorf("请输入要查找的代码文本")
 		}
 		if args.Regexp == nil {
-			args.Regexp = cmdexec.Bool(p.draft.Regexp())
+			args.Regexp = cmdexec.Bool(p.timeline.Draft().Regexp())
 		}
 	case "search.open":
 		if p.kind == pagekind.Search {
 			if _, err := p.search.Named(args.Path, args.Line); err != nil {
 				return args, nil, err
 			}
-		} else if !hasHistory(p) || p.row < 0 || p.row >= len(p.graph.Rows) {
+		} else if !hasHistory(p) || p.timeline.Row() < 0 || p.timeline.Row() >= p.timeline.Visible() {
 			return args, nil, fmt.Errorf("请先选择历史结果")
 		}
 	case "stash.open":
@@ -126,11 +127,11 @@ func (a *App) preparePageCreation(id string, args cmdexec.Args, s *session, p *p
 			return args, nil, fmt.Errorf("请选择已提交的文件版本")
 		}
 	case "comparison.pin":
-		if p.selected.Len() != 2 || p.Comparison.New == "" || p.Comparison.Old == "" {
+		if p.timeline.Selected().Len() != 2 || p.Comparison.New == "" || p.Comparison.Old == "" {
 			return args, nil, fmt.Errorf("请选择恰好两个提交进行比较")
 		}
 	case "artifact.open":
-		if _, err := export.NewArtifact(artifactOrigin(p), args.Target); err != nil {
+		if _, err := export.NewArtifact(artifactOrigin(p, args.Target), args.Target); err != nil {
 			return args, nil, err
 		}
 	case "results.open":
@@ -199,7 +200,7 @@ func (a *App) applyPageCreation(v *readLifecycleIntent) error {
 	case "workspace.open":
 		a.working(s, p)
 	case "code.search":
-		a.codeSearch(s, &page{pageQueryState: pageQueryState{draft: historyread.NewDraft().WithText(*args.Query).WithRegexp(*args.Regexp)}, pageState: pageState{repo: p.repo, kind: p.kind, ReadingTarget: p.ReadingTarget, sourceRev: p.sourceRev}})
+		a.codeSearch(s, &page{historyPageState: historyPageState{timeline: history.State{}.WithDraft(historyread.NewDraft().WithText(*args.Query).WithRegexp(*args.Regexp))}, pageState: pageState{repo: p.repo, kind: p.kind, ReadingTarget: p.ReadingTarget, sourceRev: p.sourceRev}})
 	case "search.open":
 		if p.kind == pagekind.Search {
 			row, err := p.search.Named(args.Path, args.Line)
@@ -283,7 +284,7 @@ func (a *App) historySearchCreatesPage(args cmdexec.Args) bool {
 	if args.Kind != "" {
 		return searchterm.Kind(args.Kind) == "版本代码"
 	}
-	return a.current() != nil && a.current().current() != nil && a.current().current().draft.Kind() == "版本代码"
+	return a.current() != nil && a.current().current() != nil && a.current().current().timeline.Draft().Kind() == "版本代码"
 }
 
 func (a *App) resolveSidebarPageCreation(args cmdexec.Args) (*readLifecycleIntent, error) {

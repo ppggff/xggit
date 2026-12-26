@@ -5,11 +5,13 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
 	"xggit/internal/address"
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
+	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/refname"
@@ -55,9 +57,9 @@ func (a *App) planObjectGit(r automation.ObjectRequest, t address.Address, repo 
 		p.view = a.cliViewToken(s, s.current())
 	}
 	if t.Path == "commits" {
-		p.history = historyRange{mode: "all"}
+		p.history = historyRange{history.AllReferences()}
 		if s := repo.session; t.Get("unfiltered") == "" && s != nil && s.pages.Len() > 0 {
-			p.history = s.pages.At(0).appliedHistoryRange().detached()
+			p.history = s.pages.At(0).appliedHistoryRange()
 		}
 	}
 	// Only immutable metadata crosses to Git workers.
@@ -151,7 +153,7 @@ func (p *objectGitPlan) read(ctx context.Context) (objectData, error) {
 		}
 		data["items"] = rows[i:j]
 	case "commits":
-		q, _, e := p.history.refreshed(ctx, repo)
+		q, _, e := p.history.Refreshed(ctx, repo)
 		if e != nil {
 			return nil, e
 		}

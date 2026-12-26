@@ -117,7 +117,7 @@ func TestFilePickerSameReportEmptyMatchQueryPrefixCanActivateNewMatch(t *testing
 		t.Fatal(err)
 	}
 	done := wait(mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]))
-	if done.CommandID != "navigation.files.activate" || done.Status != "completed" || a.current().current().query.Path != "other.txt" || versionWindow(a).Open {
+	if done.CommandID != "navigation.files.activate" || done.Status != "completed" || a.current().current().timeline.Query().Path != "other.txt" || versionWindow(a).Open {
 		t.Fatal("query prefix lost actual new match activation", done.Status)
 	}
 }

@@ -123,15 +123,15 @@ func (a *App) resolveUndoReplay(id string, args cmdexec.Args) (*undoReplayIntent
 			v.target = c.after
 		}
 		planned := *v.page
-		planned.included, planned.hidden = v.target.Included, v.target.Hidden
-		planned.referenceMode = v.target.ReferenceMode
+		planned.timeline = planned.timeline.WithIncluded(v.target.Included).WithHidden(v.target.Hidden)
+		planned.timeline = planned.timeline.WithReferenceMode(v.target.ReferenceMode)
 		v.query = cloneUIQuery(v.target.Query)
 		if c.kind == "scope" {
-			v.query = cloneUIQuery(v.page.query)
+			v.query = v.page.timeline.Query()
 		}
 		v.query.Skip, v.query.Limit = 0, a.historyBatchSize()
 		if !v.page.dynamicReferences() {
-			v.query.Tips = slices.Clone(v.page.query.Tips)
+			v.query.Tips = slices.Clone(v.page.timeline.Tips())
 		} else {
 			v.query.Tips = s.tips(&planned)
 		}
@@ -375,8 +375,8 @@ func installUndoHistoryState(v *undoReplayIntent) {
 	if v.command.kind == "filter" {
 		installFilter(v.owner, v.page, v.target)
 	} else {
-		v.page.included, v.page.hidden = cloneFlags(v.target.Included), cloneFlags(v.target.Hidden)
-		v.page.referenceMode = v.target.ReferenceMode
+		v.page.timeline = v.page.timeline.WithIncluded(cloneFlags(v.target.Included)).WithHidden(cloneFlags(v.target.Hidden))
+		v.page.timeline = v.page.timeline.WithReferenceMode(v.target.ReferenceMode)
 	}
 }
 

@@ -54,9 +54,9 @@ func (a *App) navigatorSubtitle(v navCandidate, context *session) string {
 					break
 				}
 			}
-			if v.Owner.current().hidden[v.Target] {
+			if v.Owner.current().timeline.Excludes(v.Target) {
 				parts = append(parts, a.tr("已隐藏"))
-			} else if len(v.Owner.current().included) > 0 && !v.Owner.current().included[v.Target] {
+			} else if v.Owner.current().timeline.IncludedCount() > 0 && !v.Owner.current().timeline.Includes(v.Target) {
 				parts = append(parts, a.tr("范围外"))
 			}
 		}
@@ -65,7 +65,7 @@ func (a *App) navigatorSubtitle(v navCandidate, context *session) string {
 			p := v.Page
 			path := p.currentPath
 			if path == "" {
-				path = p.query.Path
+				path = p.timeline.Criteria().Path
 			}
 			rev := p.sourceRev
 			if rev == "" {

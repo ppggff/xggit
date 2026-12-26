@@ -55,7 +55,7 @@ func TestKeyboardRegionCommandsAndShortcuts(t *testing.T) {
 		}
 	}
 	tt.Type("unsubmitted")
-	if p.files.Options().Filter() != "unsubmitted" || p.query.Text != "" {
+	if p.files.Options().Filter() != "unsubmitted" || p.timeline.Query().Text != "" {
 		t.Fatal("focus executed a search or lost input")
 	}
 	p.preview = 1
@@ -167,7 +167,7 @@ func TestKeyboardSidebarCursorIdentityAndCommands(t *testing.T) {
 }
 func TestKeyboardPendingFocusAndInputRestoreWithoutReplay(t *testing.T) {
 	a, _, p, tt := keyboardFixture(t)
-	p.draft = p.draft.WithText("keep draft")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("keep draft"))
 	previousFocus := a.resume.focus
 	themeRun(t, a, "ui.focus", cmdexec.Args{Target: "history-search"})
 	data, err := a.workspaceSnapshot()
@@ -193,7 +193,7 @@ func TestKeyboardPendingFocusAndInputRestoreWithoutReplay(t *testing.T) {
 	a.resume.restoreFocus = saved.Focus
 	a.resume.restoreInputs = saved.Inputs
 	settleKeyboard(tt)
-	if !tt.Focused("历史搜索") || p.draft.Text() != "draft2" || p.query.Text != "" || p.primaryJob.Busy {
+	if !tt.Focused("历史搜索") || p.timeline.Draft().Text() != "draft2" || p.timeline.Query().Text != "" || p.primaryJob.Busy {
 		t.Fatal("restoration submitted query")
 	}
 	state := a.UIState()

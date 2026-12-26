@@ -159,8 +159,8 @@ func TestSearchUIRealSSHFailureCancelContextAndSnapshotRetry(t *testing.T) {
 	}
 	f.remote(t, "printf normal > "+owned+"/mode")
 	restored := run("page.refresh", cmdexec.Args{Repository: p.repo.Identity(), Page: dest.id})
-	if restored.Status != "completed" || len(dest.search.Matches()) != 360 || dest.search.Query().Text != "needle" || dest.draft.Text() != "unsubmitted [ draft" || dest.searchViewport() != wanted || dest.searchWaiting() || len(a.commands.order) != roots+1 || dest.search.Delivery().Version != 0 {
-		t.Fatalf("snapshot retry status=%s error=%v hits=%d applied=%q draft=%q pose=%v wanted=%v pending=%v roots=%d wantedroots=%d delivery=%v app=%s", restored.Status, restored.Error, len(dest.search.Matches()), dest.search.Query().Text, dest.draft.Text(), dest.searchViewport(), wanted, dest.searchWaiting(), len(a.commands.order), roots+1, dest.search.Delivery(), a.error)
+	if restored.Status != "completed" || len(dest.search.Matches()) != 360 || dest.search.Query().Text != "needle" || dest.timeline.Draft().Text() != "unsubmitted [ draft" || dest.searchViewport() != wanted || dest.searchWaiting() || len(a.commands.order) != roots+1 || dest.search.Delivery().Version != 0 {
+		t.Fatalf("snapshot retry status=%s error=%v hits=%d applied=%q draft=%q pose=%v wanted=%v pending=%v roots=%d wantedroots=%d delivery=%v app=%s", restored.Status, restored.Error, len(dest.search.Matches()), dest.search.Query().Text, dest.timeline.Draft().Text(), dest.searchViewport(), wanted, dest.searchWaiting(), len(a.commands.order), roots+1, dest.search.Delivery(), a.error)
 	}
 	// Reconfiguration is a source-scoped root, not a page-scoped one. Its
 	// required Grep and Blob still identify the actual restored Search page.

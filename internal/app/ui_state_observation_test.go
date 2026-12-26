@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 	"xggit/internal/cmdkernel"
-	"xggit/internal/rowset"
 )
 
 func TestUIStateFingerprintMatchesBufferedJSON(t *testing.T) {
@@ -38,24 +37,36 @@ func TestCommandObservationMatchesFullStateAndDetectsBackgroundTail(t *testing.T
 		t.Fatal("full command catalog was compacted")
 	}
 	background := newPage(p.repo, "background", "history")
-	background.query.Exact = []string{"old"}
+	{
+		nextQuery := background.timeline.Query()
+		nextQuery.Exact = []string{"old"}
+		background.timeline = background.timeline.WithQuery(nextQuery)
+	}
 	a.sessions.At(0).pages.Append(background)
 	previous := a.uiStateToken()
-	background.query.Exact[0] = "new"
+	{
+		nextQuery := background.timeline.Query()
+		nextQuery.Exact[0] = "new"
+		background.timeline = background.timeline.WithQuery(nextQuery)
+	}
 	if a.uiStateToken() == previous {
 		t.Fatal("background in-place change missed")
 	}
 	previous = a.uiStateToken()
-	p.query.Exact[len(p.query.Exact)-1] = "changed tail"
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Exact[len(nextQuery.Exact)-1] = "changed tail"
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	if a.uiStateToken() == previous {
 		t.Fatal("tail change missed by compact fence")
 	}
 	previous = a.uiStateToken()
-	for id := range p.selected.All() {
-		p.selected.Remove(id)
+	for id := range p.timeline.Selected().All() {
+		p.timeline = p.timeline.Removing(id)
 		break
 	}
-	p.selected.Add("replacement")
+	p.timeline = p.timeline.Adding("replacement")
 	if a.uiStateToken() == previous {
 		t.Fatal("same-size selection replacement missed")
 	}
@@ -78,15 +89,19 @@ func TestObservationQueryPreservesNilAndCopiedOwner(t *testing.T) {
 	a := stateScaleFixture("history", 1)
 	p := a.sessions.At(0).pages.At(0)
 	first := a.uiStateToken()
-	p.query.Exact = []string{}
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Exact = []string{}
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	if a.uiStateToken() == first {
 		t.Fatal("nil and empty observable values merged")
 	}
-	p.selected.Add("old")
+	p.timeline = p.timeline.Adding("old")
 	a.uiStateToken()
 	copy := *p
-	copy.selected = rowset.Set[string]{}
-	copy.selected.Add("new") // same revision/count in a different owner
+	copy.timeline = copy.timeline.WithoutSelection()
+	copy.timeline = copy.timeline.Adding("new") // same revision/count in a different owner
 	_, oldKey := p.observation.fingerprints(p)
 	_, newKey := copy.observation.fingerprints(&copy)
 	if oldKey == newKey {

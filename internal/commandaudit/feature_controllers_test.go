@@ -611,7 +611,7 @@ func TestControllerRulesNameWhatExists(t *testing.T) {
 	}
 	declares := func(pattern, receiver, name string) bool {
 		if receiver != "" {
-			receiver = `\(\w+ ` + regexp.QuoteMeta(receiver) + `\) `
+			receiver = `\((?:\w+ )?` + regexp.QuoteMeta(receiver) + `\) `
 		}
 		return matches(pattern, `func `+receiver+name+`\(`)
 	}
@@ -644,6 +644,9 @@ func TestControllerRulesNameWhatExists(t *testing.T) {
 			owners = append(owners, rule.keeper)
 		}
 		exist(owners)
+	}
+	for _, writers := range historyRuntimeWriters {
+		exist(writers)
 	}
 	exist(settingsWriters)
 	for name, owners := range openings {

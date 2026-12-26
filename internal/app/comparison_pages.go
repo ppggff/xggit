@@ -20,7 +20,7 @@ func (t availabilityContext) comparisonHost() comparisonHost { return comparison
 // comparison is the page with what it compares, as far as drawing needs it.
 func (p *page) comparison() compare.Page {
 	v := compare.Page{
-		Fixed: p.kind == pagekind.Compare, Lists: hasHistory(p), Pair: p.selected.Len() == 2,
+		Fixed: p.kind == pagekind.Compare, Lists: hasHistory(p), Pair: p.timeline.Selected().Len() == 2,
 		Commit: p.commit, Path: p.currentPath, OldPath: p.file.OldPath, State: p.compare,
 	}
 	if p.repo != nil {
@@ -50,7 +50,7 @@ func comparisonOptions(p *page) *compare.Options {
 }
 
 func readingConfiguration(p *page) feature.ConfigurationSummary {
-	return feature.ConfigurationSummary{Comparison: p.Comparison, Scope: p.Scope, Part: p.info.Part(), Parent: p.info.Parent() + 1, Order: p.query.Order}
+	return feature.ConfigurationSummary{Comparison: p.Comparison, Scope: p.Scope, Part: p.info.Part(), Parent: p.info.Parent() + 1, Order: p.timeline.Criteria().Order}
 }
 
 func (h comparisonHost) Page() compare.Page {
@@ -112,7 +112,7 @@ func (h comparisonHost) ShowCommit(commit gitread.Commit, visit compare.Visit) {
 	}
 	p.showDetails(func() detailTarget {
 		h.a.applySelectedCommitState(p, commit)
-		p.selected.Replace([]string{commit.OID})
+		p.timeline = p.timeline.Selecting([]string{commit.OID})
 		p.compare = p.compare.WithVisit(visit)
 		p.unlimitTarget()
 		return detailTarget{selected: true}
@@ -129,7 +129,7 @@ func (h comparisonHost) ShowCompared() {
 	p.showDetails(func() detailTarget {
 		p.endVisit()
 		p.compare = p.compare.WithEnds(visit.Ends)
-		p.selected.Replace(saved.Selected)
+		p.timeline = p.timeline.Selecting(saved.Selected)
 		p.installTarget(visit.Target)
 		p.pageState = p.withCommit(visit.Commit).withMode(saved.Mode)
 		p.info = p.info.WithParent(saved.Parent)
@@ -193,7 +193,7 @@ func (p *page) comparisonListCommit(oid string) gitread.Commit {
 	if oid == "" || !p.hasComparisonTable() {
 		return gitread.Commit{}
 	}
-	return compare.Rows{Layout: p.displayedHistory().layout}.Find(oid)
+	return p.displayedHistory().layout.Find(oid)
 }
 
 func (p *page) hasComparisonTable() bool { return p.comparison().Table() }

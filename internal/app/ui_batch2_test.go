@@ -191,7 +191,7 @@ func TestHistoryRegexpIconAndToggleRemainVisible(t *testing.T) {
 	if err := tt.Click(a.tr("正则表达式")); err != nil {
 		t.Fatal(err)
 	}
-	if !p.draft.Regexp() {
+	if !p.timeline.Draft().Regexp() {
 		t.Fatal("regexp button did not toggle draft")
 	}
 	result := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])

@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"testing"
+	"xggit/internal/feature/history"
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/automation"
@@ -278,7 +279,7 @@ func TestCommandQueryFindTokenIndexIdentity(t *testing.T) {
 	rows := historyProjectionToken(p)
 	// A restored list can reuse its visible rows and query while installing
 	// a different index. Freeze the interval before the next scheduler pass.
-	replacement, err := p.repo.HistoryIndex(t.Context(), p.query)
+	replacement, err := p.repo.HistoryIndex(t.Context(), p.timeline.Query())
 	if err != nil || replacement == p.historyIndex {
 		t.Fatal("expected an independent index", err)
 	}
@@ -305,7 +306,11 @@ func TestCommandQueryFindTokenExactSet(t *testing.T) {
 	before := token()
 	// List identity, selection, query length and backing array all stay
 	// unchanged. The same guard must still detect a new exact scope.
-	p.query.Exact[len(p.query.Exact)-1] = "ffffffffffffffffffffffffffffffffffffffff"
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Exact[len(nextQuery.Exact)-1] = "ffffffffffffffffffffffffffffffffffffffff"
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	after := token()
 	if before == after || after != token() {
 		t.Fatal("missed an in-place scope edit or the unchanged token drifted")
@@ -317,7 +322,7 @@ func TestCommandQueryFindTokenPreparationSkipsPreview(t *testing.T) {
 	a, p := f.app, f.page
 	readRun(t, a, f.wait, "history.find", cmdexec.Args{Mode: "set", Query: cmdexec.Text("Second")})
 	state := f.locateState(t)
-	if state.Find.Status != "running" || state.Find.Count != 1 || p.historyFindCache.query == "" {
+	if state.Find.Status != "running" || state.Find.Count != 1 || p.historyFindCache.Query() == "" {
 		t.Fatal("expected a local preview before the Git scan")
 	}
 	p.historyFindCache = historyFindCache{}
@@ -332,7 +337,7 @@ func TestCommandQueryFindTokenPreparationSkipsPreview(t *testing.T) {
 		t.Fatal("observing counts changed the guard", err)
 	}
 	f.rejectFindToken(t, state.View)
-	if p.historyFindCache.query != "" {
+	if p.historyFindCache.Query() != "" {
 		t.Fatal("freezing or rejecting a request recomputed preview matches")
 	}
 }
@@ -342,14 +347,14 @@ func TestCommandQueryFindTokenEnrichment(t *testing.T) {
 	a, p := f.app, f.page
 	a.prefs.HistoryBatch, a.prefs.AutoHistoryLimit = 1, 0
 	readRun(t, a, f.wait, "history.filters.clear", cmdexec.Args{})
-	if !p.more || len(p.commits) != 1 || p.historyIndex == nil || p.enrich.index == p.historyIndex {
+	if !p.timeline.More() || p.timeline.Len() != 1 || p.historyIndex == nil || p.enrich.state.Current(p.historyIndex) {
 		t.Fatal("expected an installed page with background work not yet initialized")
 	}
 	token := func() string { return f.locateState(t).Find.ViewToken }
 	initial := token()
 	tt := ui.NewTester(func(c *ui.Context) { a.advanceHistoryWorkers(c) }, 1100, 500)
 	tt.Frame()
-	if !p.enrich.task.Busy || p.enrich.index != p.historyIndex || token() != initial {
+	if !p.enrich.task.Busy || !p.enrich.state.Current(p.historyIndex) || token() != initial {
 		t.Fatal("starting optional background work invalidated the installed list")
 	}
 	readRun(t, a, f.wait, "history.background", cmdexec.Args{Mode: "pause"})
@@ -365,12 +370,12 @@ func TestCommandQueryFindTokenEnrichment(t *testing.T) {
 	hide := a.backgroundRequest(a.current(), p, "hide")
 	p.enrich.task.Err = "permission denied"
 	tt.Frame()
-	if p.enrich.failure == "" || p.enrich.task.Busy || cliBackground(a.current(), p)["action"] != "retry" {
+	if p.enrich.state.Progress().Failure == "" || p.enrich.task.Busy || cliBackground(a.current(), p)["action"] != "retry" {
 		t.Fatal("missing retry after background startup failure")
 	}
 	f.rejectFindToken(t, resumed)
 	failed := token()
-	if r := a.ExecuteUICommand(hide); r.Status != "rejected" || p.enrich.hidden {
+	if r := a.ExecuteUICommand(hide); r.Status != "rejected" || p.enrich.state.Hidden() {
 		t.Fatal("an old hide action masked the new failure", r.Status, r.Error)
 	}
 	f.call(t, "cli.ui.find", automation.UIRequest{
@@ -383,11 +388,11 @@ func TestCommandQueryFindTokenEnrichment(t *testing.T) {
 	for p.enrich.task.Busy {
 		fileSelectionApply(t, f.queue)
 	}
-	if !p.enrich.complete || token() != retried {
+	if !p.enrich.state.Progress().Complete || token() != retried {
 		t.Fatal("background completion invalidated the search guard")
 	}
 	before := len(a.commands.order)
-	if r := a.ExecuteUICommand(stop); r.Status != "rejected" || len(a.commands.order) != before || a.current().enrichmentPaused {
+	if r := a.ExecuteUICommand(stop); r.Status != "rejected" || len(a.commands.order) != before || a.current().suspension.Paused() {
 		t.Fatal("retired background control affected the page", r.Status, r.Error)
 	}
 	readRun(t, a, f.wait, "history.load", cmdexec.Args{Mode: "next"})
@@ -399,20 +404,20 @@ func TestCommandQueryFindTokenRetiredBackground(t *testing.T) {
 	a, p := f.app, f.page
 	a.prefs.HistoryBatch, a.prefs.AutoHistoryLimit = 1, 0
 	readRun(t, a, f.wait, "history.filters.clear", cmdexec.Args{})
-	a.current().enrichmentPaused = true
+	a.current().suspension = history.Suspended(true)
 	ui.NewTester(func(c *ui.Context) { a.advanceHistoryWorkers(c) }, 1100, 500)
 	old := a.backgroundRequest(a.current(), p, "resume")
 	token := f.locateState(t).Find.ViewToken
-	if p.enrich.index != p.historyIndex || p.enrich.started.IsZero() || p.enrich.complete {
+	if !p.enrich.state.Current(p.historyIndex) || p.enrich.state.Progress().Started.IsZero() || p.enrich.state.Progress().Complete {
 		t.Fatal("expected paused enrichment")
 	}
 	readRun(t, a, f.wait, "history.search", cmdexec.Args{Mode: "set", Query: cmdexec.Text("/message First")})
-	if p.enrich.index == p.historyIndex {
+	if p.enrich.state.Current(p.historyIndex) {
 		t.Fatal("the filter did not install a new index")
 	}
 	f.rejectFindToken(t, token)
 	before := len(a.commands.order)
-	if r := a.ExecuteUICommand(old); r.Status != "rejected" || len(a.commands.order) != before || !a.current().enrichmentPaused {
+	if r := a.ExecuteUICommand(old); r.Status != "rejected" || len(a.commands.order) != before || !a.current().suspension.Paused() {
 		t.Fatal("retired index still accepted its old background action", r.Status, r.Error)
 	}
 }

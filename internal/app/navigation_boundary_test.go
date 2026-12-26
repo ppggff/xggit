@@ -82,7 +82,7 @@ func TestNavigationFrozenMenuCannotRetargetLaterReferenceOrPage(t *testing.T) {
 			a := sidebarFixture(t)
 			s := a.current()
 			p := s.current()
-			s.current().hidden = map[string]bool{}
+			s.current().timeline = s.current().timeline.WithHidden(map[string]bool{})
 			row := sideRow{Kind: "branch", Target: s.refs[0].Name, Label: "branch"}
 			frame := referenceMenuFixture(a, s, row)
 			tt := ui.NewTester(func(c *ui.Context) {
@@ -107,7 +107,11 @@ func TestNavigationFrozenMenuCannotRetargetLaterReferenceOrPage(t *testing.T) {
 			case "favorites":
 				a.prefs.Stars[s.repo.Identity()] = []bookmark.Bookmark{{Kind: "branch", Target: "different"}}
 			case "query":
-				p.query.Text = "new applied query"
+				{
+					nextQuery := p.timeline.Query()
+					nextQuery.Text = "new applied query"
+					p.timeline = p.timeline.WithQuery(nextQuery)
+				}
 			case "executor":
 				a.prefs.GitExecutable = "missing-new-executor"
 			}

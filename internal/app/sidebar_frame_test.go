@@ -59,9 +59,9 @@ func TestSidebarFrameRowsRefreshAndRelease(t *testing.T) {
 	p.sidebar = p.sidebar.WithFilter("dev-00")
 	tt.Frame()
 	p.sidebar = p.sidebar.WithFilter("")
-	p.hidden = map[string]bool{s.refs[0].Name: true}
+	p.timeline = p.timeline.WithHidden(map[string]bool{s.refs[0].Name: true})
 	tt.Frame()
-	p.included = map[string]bool{s.refs[2].Name: true}
+	p.timeline = p.timeline.WithIncluded(map[string]bool{s.refs[2].Name: true})
 	tt.Frame()
 	a.prefs.Stars[s.repo.Identity()] = []bookmark.Bookmark{{Kind: "branch", Target: s.refs[2].Name, Label: "favorite"}}
 	tt.Frame()

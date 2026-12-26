@@ -6,13 +6,14 @@ import (
 	"slices"
 	"testing"
 
+	"xggit/internal/feature/history"
 	"xggit/internal/feature/sidebar"
 	"xggit/internal/gitread"
 )
 
 func TestObservedHistoryQueryCoversEveryFieldAndNilSlice(t *testing.T) {
 	base := gitread.Query{}
-	if !sameObservedQuery(base, base) {
+	if !history.SameQuery(base, base) {
 		t.Fatal("empty query")
 	}
 	// An added field must not silently disappear from the command fence.
@@ -22,7 +23,7 @@ func TestObservedHistoryQueryCoversEveryFieldAndNilSlice(t *testing.T) {
 		v := reflect.ValueOf(&q).Elem().Field(i)
 		check := func() {
 			t.Helper()
-			if sameObservedQuery(base, q) || sameObservedQuery(q, base) || !sameObservedQuery(q, cloneUIQuery(q)) {
+			if history.SameQuery(base, q) || history.SameQuery(q, base) || !history.SameQuery(q, cloneUIQuery(q)) {
 				t.Fatal("untracked field", name)
 			}
 		}
@@ -48,7 +49,7 @@ func TestObservedHistoryQueryCoversEveryFieldAndNilSlice(t *testing.T) {
 			default:
 				t.Fatal("add mutation for", name)
 			}
-			if sameObservedQuery(before, q) {
+			if history.SameQuery(before, q) {
 				t.Fatal("missed tail", name)
 			}
 		default:

@@ -6,7 +6,6 @@ import (
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
-	"xggit/internal/searchterm"
 )
 
 func fileNavigationTarget(r *gitread.Repo, revision, path string) bool {
@@ -34,7 +33,7 @@ func comparisonLabel(a *App, p *page) string {
 	if p.Comparison.Old == "" {
 		return a.short(p.Comparison.New)
 	}
-	if p.selected.Len() == 2 || p.kind == pagekind.Compare && !p.compare.Visiting() || p.Comparison.New != p.commit.OID || p.info.Parent() > 0 || len(p.commit.Parents) > 1 || p.kind == pagekind.Stash {
+	if p.timeline.Selected().Len() == 2 || p.kind == pagekind.Compare && !p.compare.Visiting() || p.Comparison.New != p.commit.OID || p.info.Parent() > 0 || len(p.commit.Parents) > 1 || p.kind == pagekind.Stash {
 		return a.short(p.Comparison.Old) + " → " + a.short(p.Comparison.New)
 	}
 	return a.short(p.commit.OID)
@@ -58,15 +57,10 @@ func codeSearchRevision(s *session, source *page) string {
 	return rev
 }
 
-func (p *page) draftIsExpression() bool {
-	d := p.draft
-	return searchterm.IsExpression(searchterm.KindID(d.Kind()), d.Text(), d.Regexp())
-}
-
 // Dynamic references retain names, rather than the OIDs they resolved to during
 // the last read. Fixed revisions/exact sets keep their own domain query.
 func (p *page) dynamicReferences() bool {
-	return p != nil && p.kind != pagekind.File && (p.referenceMode == "all" || p.referenceMode == "selected")
+	return p != nil && p.kind != pagekind.File && (p.timeline.ReferenceMode() == "all" || p.timeline.ReferenceMode() == "selected")
 }
 
 // A manual refresh discovers repository metadata before it starts the list

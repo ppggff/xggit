@@ -64,7 +64,7 @@ func TestNavigatorCompactRowsKeepSearchAndDisambiguation(t *testing.T) {
 	a := navFixture()
 	s := a.current()
 	co := gitread.Commit{OID: strings.Repeat("b", 40), Message: "Fix reader", Author: "Alice"}
-	s.pages.At(0).commits = []gitread.Commit{co}
+	s.pages.At(0).timeline = s.pages.At(0).timeline.WithCommits([]gitread.Commit{co})
 	source := a.navigatorSources()
 	var commit navCandidate
 	for _, v := range source {
@@ -146,7 +146,7 @@ func TestReferenceScopeIsNotACondition(t *testing.T) {
 	if err := tt.ChooseMenuItem("路径与日期…"); err != nil {
 		t.Fatal(err, tt.Menu(), tt.Texts(), a.error)
 	}
-	if !p.filtersOpen || len(s.current().included) != 1 || len(s.current().hidden) != 1 {
+	if !p.timeline.FiltersOpen() || len(s.current().timeline.Included()) != 1 || len(s.current().timeline.Hidden()) != 1 {
 		t.Fatal("filter entry changed scope")
 	}
 	scope, _ := historyScope(s, "zh-Hans")
@@ -164,16 +164,24 @@ func TestReferenceScopeIsNotACondition(t *testing.T) {
 	if tt.Clipboard() != "other" {
 		t.Fatal("condition did not copy canonical ref")
 	}
-	p.query.Path = "src"
-	p.query.Path = "src"
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Path = "src"
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Path = "src"
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	tt.Frame()
 	if err := tt.Click("路径：src"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Type("focused-path")
-	if !p.filtersOpen || p.draft.Filter().Path != "focused-path" {
-		t.Fatal("condition did not focus actual path input", p.draft.Filter().Path)
+	if !p.timeline.FiltersOpen() || p.timeline.Draft().Filter().Path != "focused-path" {
+		t.Fatal("condition did not focus actual path input", p.timeline.Draft().Filter().Path)
 	}
 
 }
@@ -183,13 +191,13 @@ func TestFilterChipsFocusEditableFields(t *testing.T) {
 		a := navFixture()
 		s := a.current()
 		p := s.pages.At(0)
-		p.query = gitread.Query{Kind: "作者", Text: "Alice", Path: "src", Since: "2026-01-01"}
-		p.draft = p.draft.WithKind("作者").WithText("Alice")
+		p.timeline = p.timeline.WithQuery(gitread.Query{Kind: "作者", Text: "Alice", Path: "src", Since: "2026-01-01"})
+		p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithKind("作者").WithText("Alice"))
 		tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, width, 500)
 		for _, field := range []struct {
 			label string
 			value func() string
-		}{{"路径：src", func() string { return p.draft.Filter().Path }}, {"起始：2026-01-01", func() string { return p.draft.Filter().Since }}, {"作者：Alice", func() string { return p.draft.Text() }}} {
+		}{{"路径：src", func() string { return p.timeline.Draft().Filter().Path }}, {"起始：2026-01-01", func() string { return p.timeline.Draft().Filter().Since }}, {"作者：Alice", func() string { return p.timeline.Draft().Text() }}} {
 			if err := tt.Click(field.label); err != nil {
 				t.Fatal(err)
 			}

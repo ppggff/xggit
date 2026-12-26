@@ -174,9 +174,14 @@ func BenchmarkWorkspaceSnapshotLargeTrail(b *testing.B) {
 	p := newPage(r, "历史", "history")
 	s := &session{repo: r, pages: workspacenav.Of(p)}
 	a.sessions = workspacenav.Of(s)
-	for i := range 1500 {
-		p.query.Tips = append(p.query.Tips, fmt.Sprintf("%040x", i))
+	{
+		nextQuery := p.timeline.Query()
+		for i := range 1500 {
+			nextQuery.Tips = append(nextQuery.Tips, fmt.Sprintf("%040x", i))
+		}
+		p.timeline = p.timeline.WithQuery(nextQuery)
 	}
+
 	for i := range 75 {
 		p.commit.OID = fmt.Sprintf("%040x", i)
 		s.navigation.push(currentVisit(p))
@@ -335,7 +340,7 @@ func TestTabBoundaryFrozenV2Restart(t *testing.T) {
 			if p.id != expected.PageID || p.parkedReading().TopCommit != expected.TopCommit || p.parkedReading().Query.Text != expected.Query.Text ||
 				!reflect.DeepEqual(actualInputs, expectedInputs) || p.collaboration.Editing != expected.Collaboration.Editing ||
 				p.todoListValue() != expected.Collaboration.todoListValue() {
-				t.Fatalf("lost cold reading or draft on %s, got input %q, editing %q, list %+v", expected.PageID, p.draft.Text(), p.collaboration.Editing, p.todoListValue())
+				t.Fatalf("lost cold reading or draft on %s, got input %q, editing %q, list %+v", expected.PageID, p.timeline.Draft().Text(), p.collaboration.Editing, p.todoListValue())
 			}
 			if editing := p.collaboration.Editing; editing != "" {
 				draft := b.collaborationModel(s, p, false, nil).Draft
@@ -346,7 +351,7 @@ func TestTabBoundaryFrozenV2Restart(t *testing.T) {
 		}
 		for _, expected := range saved.WorkPages {
 			p := s.workPages[expected.Path]
-			if p == nil || p.parkedReading() == nil || p.id != expected.PageID || p.parkedReading().TopCommit != expected.TopCommit || p.draft.Text() != expected.Inputs.Text {
+			if p == nil || p.parkedReading() == nil || p.id != expected.PageID || p.parkedReading().TopCommit != expected.TopCommit || p.timeline.Draft().Text() != expected.Inputs.Text {
 				t.Fatalf("hidden worktree page lost: %s", expected.PageID)
 			}
 		}

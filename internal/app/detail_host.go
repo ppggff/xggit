@@ -53,7 +53,7 @@ func detailsPanelAvailable(p *page) bool {
 }
 func (a *App) detailFrameToken(s *session, p *page) string {
 	d := renderedDetailPage(p)
-	return cmdkernel.Key([]any{a.detailScene(s, p), p.selected.Revision(), p.commit.OID, p.Comparison, p.compare.Only(), p.comparison().Observe(), p.Scope, p.info.Parent(), p.info.Part(), requestedDetailMode(p), p.currentPath, p.info.Info(), p.compare.Metadata(), p.collaboration.Open, p.filesHidden, p.info.Hidden(), p.info.Focused(), p.infoReadingVersion, p.restoreParked(), p.restoring(), p.listTarget() != nil, p.detail.next.selected, p.detailJob.Seq, p.detailJob.Busy, p.fileJob.Seq, p.fileJob.Busy, p.primaryJob.Seq, p.primaryJob.Busy, infoDocumentIdentity(d), d.loadingSnapshot, a.prefs.History, a.prefs.Files, a.layoutSize("commit-info", p), a.prefs.HashLength, bookmark.Index(a.prefs.Stars[s.repo.Identity()], bookmark.Bookmark{Kind: "commit", Target: d.commit.OID})})
+	return cmdkernel.Key([]any{a.detailScene(s, p), p.timeline.Selected().Revision(), p.commit.OID, p.Comparison, p.compare.Only(), p.comparison().Observe(), p.Scope, p.info.Parent(), p.info.Part(), requestedDetailMode(p), p.currentPath, p.info.Info(), p.compare.Metadata(), p.collaboration.Open, p.filesHidden, p.info.Hidden(), p.info.Focused(), p.infoReadingVersion, p.restoreParked(), p.restoring(), p.listTarget() != nil, p.detail.next.selected, p.detailJob.Seq, p.detailJob.Busy, p.fileJob.Seq, p.fileJob.Busy, p.primaryJob.Seq, p.primaryJob.Busy, infoDocumentIdentity(d), d.loadingSnapshot, a.prefs.History, a.prefs.Files, a.layoutSize("commit-info", p), a.prefs.HashLength, bookmark.Index(a.prefs.Stars[s.repo.Identity()], bookmark.Bookmark{Kind: "commit", Target: d.commit.OID})})
 }
 
 func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInfo bool) detailFrame {
@@ -115,7 +115,7 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 	}
 	if !disabled && !v.Working && d.commit.OID != "" && d.mode == 0 && requestedDetailMode(d) == 0 && d.files.Len() == 0 && d.files.Options().Filter() == "" && !d.filesHidden && !d.info.Hidden() && d.info.Notice() == "此范围没有文件改动" && d.detailJob.Err == "" && !d.detailJob.Busy && !d.fileJob.Busy && d.fileJob.Err == "" {
 		v.EmptyChanges = tr(c, d.info.Notice())
-		if hasHistory(d) && d.selected.Len() == 1 && len(d.commit.Parents) <= 1 && !(d.kind == pagekind.File && d.onlyFile) && len(d.info.Parts()) == 0 {
+		if hasHistory(d) && d.timeline.Selected().Len() == 1 && len(d.commit.Parents) <= 1 && !(d.kind == pagekind.File && d.onlyFile) && len(d.info.Parts()) == 0 {
 			v.EmptyChanges = tr(c, "此提交没有文件变更")
 		}
 	}
@@ -123,7 +123,7 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 	if v.ListOnly {
 		v.InfoOpen = false
 	}
-	if d.selected.Len() == 2 || d.kind == pagekind.Compare && !d.compare.Visiting() {
+	if d.timeline.Selected().Len() == 2 || d.kind == pagekind.Compare && !d.compare.Visiting() {
 		v.Subject = tr(c, "版本比较")
 	}
 	if d.comparison().Explicit() {
@@ -140,7 +140,7 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 			if includeCommitInfo && v.InfoOpen {
 				info := a.projectCommitInfo(c, p, commit, id)
 				if info.Combined && len(info.Author) > 0 {
-					if p.query.Kind == "提交者" {
+					if p.timeline.Criteria().Kind == "提交者" {
 						info.Author = info.Committer
 					}
 					info.Author[0].Text = tr(c, "作者及提交者") + "  "
@@ -199,7 +199,7 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 			menus = append(menus, detailview.MenuItem{Menu: "working-overflow", Separator: true})
 		}
 	}
-	if !v.Working && len(d.info.Parts()) == 0 && len(d.commit.Parents) > 1 && d.selected.Len() != 2 && (d.kind != pagekind.Compare || d.compare.Visiting()) {
+	if !v.Working && len(d.info.Parts()) == 0 && len(d.commit.Parents) > 1 && d.timeline.Selected().Len() != 2 && (d.kind != pagekind.Compare || d.compare.Visiting()) {
 		v.ParentMenu = detailview.Control{Key: "parents", Label: fmt.Sprintf(tr(c, "父版本 %d"), d.info.Parent()+1)}
 		for i, id := range d.commit.Parents {
 			addMenu("parent", fmt.Sprintf(tr(c, "父 %d · %s"), i+1, a.parentShort(id, d.commit.Parents)), "comparison.configure", cmdexec.Args{Parent: strconv.Itoa(i + 1)}, false)
@@ -293,7 +293,7 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 		icons = append(icons, detailview.Icon{Name: name, SVG: appIcons[name]})
 	}
 	empty := "选择一个或两个提交查看详情"
-	if d.selected.Len() > 2 {
+	if d.timeline.Selected().Len() > 2 {
 		empty = ""
 	}
 	labels := []detailview.Label{}
@@ -307,7 +307,7 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 // commitTextMatchers returns what the selected commit's text is marked with:
 // the current locate query and the applied history query.
 func (p *page) commitTextMatchers() (query gitread.Query, locate, filter *regexp.Regexp) {
-	query = p.query
+	query = p.timeline.Query()
 	if find := p.activeHistoryFind(); find.Enabled {
 		locate = searchterm.Matcher(strings.TrimSpace(find.Query), false)
 	}

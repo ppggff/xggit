@@ -14,6 +14,7 @@ import (
 	"time"
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
 	"xggit/internal/searchterm"
 
@@ -24,49 +25,49 @@ func TestHistoryExpressionCommands(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	run := func(id string, args cmdexec.Args) { readRun(t, a, wait, id, args) }
 	run("history.search", cmdexec.Args{Mode: "append", Kind: "author", Query: cmdexec.Text("Reading Fixture")})
-	if len(p.commits) != 1 || len(p.query.Terms()) != 2 {
-		t.Fatalf("author intersection %+v %v", p.query, len(p.commits))
+	if p.timeline.Len() != 1 || len(p.timeline.Query().Terms()) != 2 {
+		t.Fatalf("author intersection %+v %v", p.timeline.Query(), p.timeline.Len())
 	}
 	run("history.search", cmdexec.Args{Mode: "append", Kind: "message", Query: cmdexec.Text("First")})
-	if len(p.commits) != 0 {
+	if p.timeline.Len() != 0 {
 		t.Fatal("AND")
 	}
 	run("history.search", cmdexec.Args{Mode: "group", Target: "1:2"})
 	run("history.search", cmdexec.Args{Mode: "join", Target: "2"})
-	if len(p.commits) != 1 || p.commits[0].Subject() != "Second" {
-		t.Fatal("OR group", p.query)
+	if p.timeline.Len() != 1 || p.timeline.Commits()[0].Subject() != "Second" {
+		t.Fatal("OR group", p.timeline.Query())
 	}
 	run("history.search", cmdexec.Args{Mode: "exclude", Target: "0"})
-	if len(p.commits) != 1 || p.commits[0].Subject() != "First" {
+	if p.timeline.Len() != 1 || p.timeline.Commits()[0].Subject() != "First" {
 		t.Fatal("NOT")
 	}
 	run("history.search", cmdexec.Args{Mode: "remove", Target: "1"})
-	if len(p.query.Terms()) != 2 || p.query.Terms()[1].Or {
+	if len(p.timeline.Query().Terms()) != 2 || p.timeline.Query().Terms()[1].Or {
 		t.Fatal("removing group head")
 	}
 	run("search.input", cmdexec.Args{Target: "term:1"})
-	if p.draft.Text() != "First" || p.draft.Term() != "1" {
+	if p.timeline.Draft().Text() != "First" || p.timeline.Draft().Term() != "1" {
 		t.Fatal("edit")
 	}
-	run("history.search", cmdexec.Args{Mode: "replace", Target: "1", Kind: "hash", Query: cmdexec.Text(p.commits[0].OID[8:])})
-	if len(p.commits) != 1 {
+	run("history.search", cmdexec.Args{Mode: "replace", Target: "1", Kind: "hash", Query: cmdexec.Text(p.timeline.ID(0)[8:])})
+	if p.timeline.Len() != 1 {
 		t.Fatal("hash")
 	}
 	rec := a.prefs.Searches[recordKey(p.repo)][0]
-	if prepareRecordedSearch(p.repo, rec).query.Text != p.query.Text {
+	if prepareRecordedSearch(p.repo, rec).timeline.Query().Text != p.timeline.Query().Text {
 		t.Fatal("record")
 	}
 	run("history.find", cmdexec.Args{Mode: "locate", Kind: "message", Query: cmdexec.Text("First")})
 	run("history.find", cmdexec.Args{Mode: "pin"})
-	if p.historyFind.Query != "" || len(searchterm.Of(p.historyFind)) != 1 {
-		t.Fatal(p.historyFind)
+	if p.timeline.Find().Query != "" || len(searchterm.Of(p.timeline.Find())) != 1 {
+		t.Fatal(p.timeline.Find())
 	}
 	restored := roundTripFindPage(t, capturePage(p))
-	if restored.Inputs.Find != p.historyFind || restored.Query.Text != p.query.Text {
+	if restored.Inputs.Find != p.timeline.Find() || restored.Query.Text != p.timeline.Query().Text {
 		t.Fatal("restored search changed")
 	}
 	run("history.search", cmdexec.Args{Mode: "convert"})
-	if p.historyFind.Enabled || len(p.query.Terms()) != 3 {
+	if p.timeline.Find().Enabled || len(p.timeline.Query().Terms()) != 3 {
 		t.Fatal("convert")
 	}
 }
@@ -88,8 +89,8 @@ func TestHistoryFullScanPausedPaginationAndResume(t *testing.T) {
 	a.prefs.HistoryBatch = 1
 	a.prefs.AutoHistoryLimit = 0
 	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("")})
-	if !p.more {
-		t.Fatal("expected page", len(p.commits), p.query)
+	if !p.timeline.More() {
+		t.Fatal("expected page", p.timeline.Len(), p.timeline.Query())
 	}
 	original := p.commit.OID
 	queue := make(chan func(), 20)
@@ -102,55 +103,57 @@ func TestHistoryFullScanPausedPaginationAndResume(t *testing.T) {
 		case f := <-queue:
 			f()
 		case <-time.After(4 * time.Second):
-			t.Fatalf("worker stalled %v %v %v", p.scan.failure, p.enrich.failure, p.scan.key)
+			t.Fatalf("worker stalled %v %v %v", p.scan.tracking.Failure(), p.enrich.state.Progress().Failure, p.scan.tracking.Key())
 		}
 	}
 	tt.Frame()
 	readRun(t, a, wait, "history.background", cmdexec.Args{Mode: "pause"})
-	if !a.current().enrichmentPaused || p.enrich.task.Busy {
+	if !a.current().suspension.Paused() || p.enrich.task.Busy {
 		t.Fatal("pause")
 	}
 	readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "locate", Query: cmdexec.Text("body token"), Kind: "message"})
 	tt.Frame()
-	p.scan.due = time.Time{}
-	for i := 0; i < 4 && p.scan.result == nil; i++ {
+	p.scan.tracking = p.scan.tracking.WithDeadline(time.Time{})
+	for i := 0; i < 4 && p.scan.tracking.Result() == nil; i++ {
 		tick()
 	}
-	if p.scan.result == nil || len(p.scan.result.ids) != 1 {
+	if p.scan.tracking.Result() == nil || p.scan.tracking.Result().Len() != 1 {
 		t.Fatal("expected one Git match")
 	}
-	if _, visible := historyProjection(p).index.Lookup(p.scan.result.ids[0]); visible {
-		t.Fatalf("missing body %+v %v", p.scan.result.ids, p.scan.failure)
+	if _, visible := historyProjection(p).index.Lookup(p.scan.tracking.Result().ID(0)); visible {
+		t.Fatalf("missing body %+v %v", p.scan.tracking.Result().IDs(), p.scan.tracking.Failure())
 	}
-	matches := p.scan.result
+	matches := p.scan.tracking.Result()
 	readRun(t, a, wait, "history.find", cmdexec.Args{Direction: "next"})
-	for i := 0; i < 4 && p.scan.pending != ""; i++ {
+	for i := 0; i < 4 && p.scan.tracking.Pending() != ""; i++ {
 		tick()
 	}
-	if p.scan.result != matches || matches.ids[0] != p.historyFind.Current || p.historyRevealIndex != 1 ||
-		!strings.Contains(p.commits[1].Message, "body token") || p.commit.OID != original || !a.current().enrichmentPaused {
-		t.Fatalf("reveal %d %v %s", p.historyRevealIndex, p.scan.failure, p.commit.OID)
+	if p.scan.tracking.Result() != matches || matches.ID(0) != p.timeline.Find().Current || p.historyRevealIndex != 1 ||
+		!strings.Contains(p.timeline.Commits()[1].Message, "body token") || p.commit.OID != original || !a.current().suspension.Paused() {
+		t.Fatalf("reveal %d %v %s", p.historyRevealIndex, p.scan.tracking.Failure(), p.commit.OID)
 	}
 	tt.Frame()
 	readRun(t, a, wait, "history.background", cmdexec.Args{Mode: "resume"})
 	tick()
-	if !p.enrich.complete || !strings.Contains(p.fullHistoryRow(p.commits[1]).Message, "body token") {
-		t.Fatal("incomplete", p.enrich.failure, p.enrich.done)
+	if !p.enrich.state.Progress().Complete || !strings.Contains(p.fullHistoryRow(p.timeline.Commits()[1]).Message, "body token") {
+		t.Fatal("incomplete", p.enrich.state.Progress().Failure, p.enrich.state.Progress().Done)
 	}
 }
 func TestHistoryRetrySchedule(t *testing.T) {
-	b := historyEnrichment{done: 512}
+	b := historyEnrichment{state: history.Enrich(nil, history.Background{Done: 512}, history.Messages{})}
 	now := time.Now()
 	for _, delay := range []time.Duration{2, 5, 15, 0} {
-		b.retry = time.Time{}
+		progress := b.state.Progress()
+		progress.Retry = time.Time{}
+		b.state = history.Enrich(nil, progress, history.Messages{})
 		b.failed(errors.New("connection reset by peer"), now)
-		if delay == 0 && !b.retry.IsZero() || delay != 0 && b.retry.Sub(now) != delay*time.Second || b.done != 512 {
+		if delay == 0 && !b.state.Progress().Retry.IsZero() || delay != 0 && b.state.Progress().Retry.Sub(now) != delay*time.Second || b.state.Progress().Done != 512 {
 			t.Fatal(delay, b)
 		}
 	}
 	b = historyEnrichment{}
 	b.failed(errors.New("Permission denied"), now)
-	if !b.retry.IsZero() {
+	if !b.state.Progress().Retry.IsZero() {
 		t.Fatal("authentication retried")
 	}
 }
@@ -206,33 +209,29 @@ func TestHistorySlashAliasAndPinKeys(t *testing.T) {
 	tt.Type("author")
 	tt.Key(0, ui.KeySpace)
 	tt.Frame()
-	if p.historyFind.Kind != "author" {
-		t.Fatal("alias", p.historyFind, tt.Texts(), a.error)
+	if p.timeline.Find().Kind != "author" {
+		t.Fatal("alias", p.timeline.Find(), tt.Texts(), a.error)
 	}
 	tt.Type("Reading Fixture")
-	if p.historyFind.Query != "Reading Fixture" {
-		t.Fatal("focus", p.historyFind, tt.Texts())
+	if p.timeline.Find().Query != "Reading Fixture" {
+		t.Fatal("focus", p.timeline.Find(), tt.Texts())
 	}
 	tt.Key(ui.Cmd, ui.KeyEnter)
 	tt.Frame()
-	if p.historyFind.Pinned == "" || p.historyFind.Query != "" {
-		t.Fatal("pin", p.historyFind, a.error)
+	if p.timeline.Find().Pinned == "" || p.timeline.Find().Query != "" {
+		t.Fatal("pin", p.timeline.Find(), a.error)
 	}
 	tt.Key(0, ui.KeyBackspace)
 	tt.Frame()
-	if p.historyFind.Query != "Reading Fixture" || p.historyFind.Editing != "0" {
-		t.Fatal("edit", p.historyFind, a.error)
+	if p.timeline.Find().Query != "Reading Fixture" || p.timeline.Find().Editing != "0" {
+		t.Fatal("edit", p.timeline.Find(), a.error)
 	}
 }
 
 func TestHistoryBackgroundFloatAndStaleActions(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	b := &p.enrich
-	b.index = p.historyIndex
-	b.started = time.Now().Add(-time.Second)
-	b.version = 1
-	b.done = 100
-	b.total = 1000
+	b.state = history.Enrich(p.historyIndex, history.Background{Started: time.Now().Add(-time.Second), Generation: 1, Done: 100, Total: 1000}, history.Messages{})
 	s := a.current()
 	tt := newShellProgressTester(t, a)
 	tt.Frame()
@@ -240,13 +239,13 @@ func TestHistoryBackgroundFloatAndStaleActions(t *testing.T) {
 	if err := tt.Click("暂停"); err != nil {
 		t.Fatal(err, tt.Texts())
 	}
-	if !s.enrichmentPaused {
+	if !s.suspension.Paused() {
 		t.Fatal("not paused")
 	}
 	if err := tt.Click("×"); err != nil {
 		t.Fatal(err)
 	}
-	if !b.hidden || !s.enrichmentPaused {
+	if !b.state.Hidden() || !s.suspension.Paused() {
 		t.Fatal("hidden state")
 	}
 	if got := a.ExecuteUICommand(old); got.Status == "completed" {
@@ -258,7 +257,7 @@ func TestHistoryBackgroundFloatAndStaleActions(t *testing.T) {
 			resume = offered(entry.Cancel)
 		}
 	}
-	if resume == nil || wait(a.ExecuteUICommand(*resume)).Status != "completed" || s.enrichmentPaused || b.done != 100 || b.hidden {
+	if resume == nil || wait(a.ExecuteUICommand(*resume)).Status != "completed" || s.suspension.Paused() || b.state.Progress().Done != 100 || b.state.Hidden() {
 		t.Fatal("panel resume")
 	}
 	b.failed(errors.New("Permission denied"), time.Now())
@@ -266,7 +265,7 @@ func TestHistoryBackgroundFloatAndStaleActions(t *testing.T) {
 	if err := tt.Click("重试"); err != nil {
 		t.Fatal(err, tt.Texts())
 	}
-	if b.failure != "" || b.done != 100 {
+	if b.state.Progress().Failure != "" || b.state.Progress().Done != 100 {
 		t.Fatal("manual retry reset")
 	}
 }
@@ -289,30 +288,30 @@ func TestHistoryExpressionNativeSubmission(t *testing.T) {
 		tt.Frame()
 	}
 	enter("Second")
-	if len(p.query.Terms()) != 1 || len(p.commits) != 1 {
-		t.Fatal(p.query)
+	if len(p.timeline.Query().Terms()) != 1 || p.timeline.Len() != 1 {
+		t.Fatal(p.timeline.Query())
 	}
 	tt.Type("/")
 	tt.Type("author")
 	tt.Key(0, ui.KeySpace)
 	tt.Frame()
 	enter("Reading Fixture")
-	if len(p.query.Terms()) != 2 || p.query.Terms()[1].Kind != "作者" || len(p.commits) != 1 {
-		t.Fatal("append", p.query, tt.Texts())
+	if len(p.timeline.Query().Terms()) != 2 || p.timeline.Query().Terms()[1].Kind != "作者" || p.timeline.Len() != 1 {
+		t.Fatal("append", p.timeline.Query(), tt.Texts())
 	}
 	if err := tt.Click("AND"); err != nil {
 		t.Fatal(err, tt.Texts())
 	}
 	got := wait(mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]))
-	if got.Status != "completed" || len(p.commits) != 2 {
-		t.Fatal("toggle OR", got.Error, p.query)
+	if got.Status != "completed" || p.timeline.Len() != 2 {
+		t.Fatal("toggle OR", got.Error, p.timeline.Query())
 	}
 	tt.Frame()
 	if err := tt.Click("综合：Second"); err != nil {
 		t.Fatal(err, tt.Texts())
 	}
-	if p.draft.Term() != "0" || p.draft.Text() != "Second" {
-		t.Fatal(p.draft.Term(), p.draft.Text())
+	if p.timeline.Draft().Term() != "0" || p.timeline.Draft().Text() != "Second" {
+		t.Fatal(p.timeline.Draft().Term(), p.timeline.Draft().Text())
 	}
 }
 
@@ -323,14 +322,14 @@ func TestHistoryAppendKeepsDisjunctionAcrossNativeAndCLI(t *testing.T) {
 	set := func() {
 		t.Helper()
 		readRun(t, a, wait, "history.search", cmdexec.Args{Mode: "expression", Query: cmdexec.Text(expression)})
-		if len(p.commits) != 2 {
-			t.Fatal("expected both initial matches", p.query.Terms())
+		if p.timeline.Len() != 2 {
+			t.Fatal("expected both initial matches", p.timeline.Query().Terms())
 		}
 	}
 	check := func() {
 		t.Helper()
-		if len(p.commits) != 1 || p.commits[0].Subject() != "Second" {
-			t.Fatalf("AND append must constrain both OR alternatives: %+v", p.query.Terms())
+		if p.timeline.Len() != 1 || p.timeline.Commits()[0].Subject() != "Second" {
+			t.Fatalf("AND append must constrain both OR alternatives: %+v", p.timeline.Query().Terms())
 		}
 	}
 	set()
@@ -363,16 +362,16 @@ func TestHistoryAppendKeepsDisjunctionAcrossNativeAndCLI(t *testing.T) {
 
 	readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "expression", Query: cmdexec.Text(expression)})
 	readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "locate", Kind: "message", Query: cmdexec.Text("Second")})
-	live := searchterm.Format(searchterm.Of(p.historyFind))
+	live := searchterm.Format(searchterm.Of(p.timeline.Find()))
 	readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "pin"})
-	if fixed := searchterm.Format(searchterm.Of(p.historyFind)); fixed != live ||
+	if fixed := searchterm.Format(searchterm.Of(p.timeline.Find())); fixed != live ||
 		fixed != `(/message "First" OR /message "Second") AND /message "Second"` {
 		t.Fatalf("the live and pinned queries must agree: %q vs %q", live, fixed)
 	}
 
 	readRun(t, a, wait, "history.search", cmdexec.Args{Mode: "expression", Query: cmdexec.Text(expression + " AND /message Second")})
-	if len(p.commits) != 2 {
-		t.Fatal("an explicitly entered full expression must keep AND precedence", p.query.Terms())
+	if p.timeline.Len() != 2 {
+		t.Fatal("an explicitly entered full expression must keep AND precedence", p.timeline.Query().Terms())
 	}
 }
 
@@ -405,12 +404,12 @@ done
 	a.prefs.HistoryBatch, a.prefs.AutoHistoryLimit = 1, 0
 	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
 	readRun(t, a, wait, "history.search", cmdexec.Args{Mode: "expression", Query: cmdexec.Text("/date 2026-01-12..2026-01-13")})
-	if len(p.commits) != 1 || p.commits[0].OID != ids[2] || !p.more || p.historyIndex.Len() != 2 {
-		t.Fatal("first date page or total is incorrect", p.commits, p.more, p.historyIndex.Len())
+	if p.timeline.Len() != 1 || p.timeline.ID(0) != ids[2] || !p.timeline.More() || p.historyIndex.Len() != 2 {
+		t.Fatal("first date page or total is incorrect", p.timeline.Commits(), p.timeline.More(), p.historyIndex.Len())
 	}
 	readRun(t, a, wait, "history.load", cmdexec.Args{Mode: "next"})
-	if len(p.commits) != 2 || p.commits[1].OID != ids[0] || p.more {
-		t.Fatal("second date page omitted the newer ancestor", p.commits, p.more)
+	if p.timeline.Len() != 2 || p.timeline.ID(1) != ids[0] || p.timeline.More() {
+		t.Fatal("second date page omitted the newer ancestor", p.timeline.Commits(), p.timeline.More())
 	}
 }
 
@@ -450,13 +449,13 @@ func TestFollowedFileHistoryDateFiltersKeepPreRenameMatch(t *testing.T) {
 			readRun(t, a, wait, "file.history", cmdexec.Args{Revision: tip, Path: "after.txt"})
 			readRun(t, a, wait, "file.history.configure", cmdexec.Args{Follow: cmdexec.Bool(true)})
 			file := a.current().current()
-			if !file.query.Follow || len(file.commits) != 3 {
-				t.Fatal("fixture must follow the rename", file.query, file.commits)
+			if !file.timeline.Query().Follow || file.timeline.Len() != 3 {
+				t.Fatal("fixture must follow the rename", file.timeline.Query(), file.timeline.Commits())
 			}
 			readRun(t, a, wait, "history.filter.add", cmdexec.Args{Path: "after.txt", Since: tc.since, Until: tc.until})
-			if len(file.commits) != 2 || file.commits[0].OID != tip || file.commits[1].OID != first ||
+			if file.timeline.Len() != 2 || file.timeline.ID(0) != tip || file.timeline.ID(1) != first ||
 				file.historyIndex.Position(first) != 1 {
-				t.Fatal("date filter removed a commit reached through the rename", file.commits)
+				t.Fatal("date filter removed a commit reached through the rename", file.timeline.Commits())
 			}
 		})
 	}
@@ -477,7 +476,7 @@ func testHistoryNativePreviousWaitsForFullList(t *testing.T, leavePage bool) {
 	}
 	a.prefs.HistoryBatch, a.prefs.AutoHistoryLimit = 1, 0
 	readRun(t, a, wait, "history.filters.clear", cmdexec.Args{})
-	if !p.more || len(p.commits) != 1 {
+	if !p.timeline.More() || p.timeline.Len() != 1 {
 		t.Fatal("expected a single loaded row")
 	}
 	selected := p.commit.OID
@@ -487,16 +486,16 @@ func testHistoryNativePreviousWaitsForFullList(t *testing.T, leavePage bool) {
 	t.Cleanup(a.stopHistoryWake)
 	wait = waitReadQueue(a, queue, t)
 	readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "locate", Query: cmdexec.Text("Reading Fixture")})
-	if results := p.historyFindResults(); len(results.hits) != 1 || results.hits[0].id != selected || p.scan.result != nil {
-		t.Fatalf("expected a provisional match: %+v", results.hits)
+	if results := p.historyFindResults(); results.Count() != 1 || results.Hit(0).ID != selected || p.scan.tracking.Result() != nil {
+		t.Fatalf("expected a provisional match: %+v", results.Hits())
 	}
 	tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, a.current(), p) }, 880, 460)
 	if err := tt.Click("上一个命中"); err != nil {
 		t.Fatal(err, tt.Texts())
 	}
 	got := wait(mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]))
-	if got.CommandID != "history.find" || got.Status != "completed" || p.historyFind.Current != "" || p.scan.step != "previous" {
-		t.Fatalf("previous moved on a provisional result: %+v, %+v", got, p.historyFind)
+	if got.CommandID != "history.find" || got.Status != "completed" || p.timeline.Find().Current != "" || p.scan.tracking.Step() != "previous" {
+		t.Fatalf("previous moved on a provisional result: %+v, %+v", got, p.timeline.Find())
 	}
 	if other != nil {
 		readRun(t, a, wait, "page.activate", cmdexec.Args{Page: other.id})
@@ -512,9 +511,9 @@ func testHistoryNativePreviousWaitsForFullList(t *testing.T, leavePage bool) {
 			t.Fatal("queued previous did not settle")
 		}
 	}
-	if p.historyLocate().status != "complete" || len(p.scan.result.ids) != 2 || p.scan.pending != "" ||
-		p.historyFind.Current != oldest || p.commit.OID != selected {
-		t.Fatalf("wrong complete locate target or selection: %+v, wanted %s", p.historyFind, oldest)
+	if p.historyLocate().status != "complete" || p.scan.tracking.Result().Len() != 2 || p.scan.tracking.Pending() != "" ||
+		p.timeline.Find().Current != oldest || p.commit.OID != selected {
+		t.Fatalf("wrong complete locate target or selection: %+v, wanted %s", p.timeline.Find(), oldest)
 	}
 }
 
@@ -528,18 +527,18 @@ func TestHistoryLocateFoldedBeforeSearchCompletes(t *testing.T) {
 	a.uiPost = func(fn func()) { queue <- fn }
 	tt := ui.NewTester(func(c *ui.Context) { a.advanceHistoryWorkers(c) }, 900, 320)
 	tt.Frame()
-	p.scan.due = time.Time{}
+	p.scan.tracking = p.scan.tracking.WithDeadline(time.Time{})
 	for range 2 {
 		tt.Frame()
 		select {
 		case fn := <-queue:
 			fn()
 		case <-time.After(3 * time.Second):
-			t.Fatalf("no completion %s %s %s", p.scan.step, p.scan.failure, p.scan.pending)
+			t.Fatalf("no completion %s %s %s", p.scan.tracking.Step(), p.scan.tracking.Failure(), p.scan.tracking.Pending())
 		}
 	}
-	if p.historyFind.Current != side || p.folds[merge] || p.historyRevealIndex < 0 || p.graph.Rows[p.historyRevealIndex].Commit.OID != side || p.fileBody.Model() != detail || historySelectionToken(p) != selected {
-		t.Fatalf("wrong target or changed reading: %+v, %v", p.historyFind, p.scan.failure)
+	if p.timeline.Find().Current != side || p.timeline.Folds()[merge] || p.historyRevealIndex < 0 || p.timeline.VisibleID(p.historyRevealIndex) != side || p.fileBody.Model() != detail || historySelectionToken(p) != selected {
+		t.Fatalf("wrong target or changed reading: %+v, %v", p.timeline.Find(), p.scan.tracking.Failure())
 	}
 }
 
@@ -598,14 +597,14 @@ func TestHistoryConditionLineHeightAndJoin(t *testing.T) {
 	check("and", "AND")
 	toggle("AND")
 	check("or", "OR")
-	if len(p.commits) != 2 {
+	if p.timeline.Len() != 2 {
 		t.Fatal("OR did not expand results")
 	}
 	tt.SetDark(true)
 	check("or-dark", "OR")
 	toggle("OR")
 	check("and-dark", "AND")
-	if len(p.commits) != 1 {
+	if p.timeline.Len() != 1 {
 		t.Fatal("AND did not narrow results")
 	}
 	readRun(t, a, wait, "history.search", cmdexec.Args{Mode: "remove", Target: "1"})

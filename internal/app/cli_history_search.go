@@ -49,13 +49,13 @@ func cliProgress(out objectData, status string, progress *gitread.HistoryProgres
 }
 func cliBackground(s *session, p *page) objectData {
 	b := &p.enrich
-	out := objectData{"status": "idle", "paused": s.enrichmentPaused}
-	if p.historyFilter().reading || b.index != p.historyIndex {
+	out := objectData{"status": "idle", "paused": s.suspension.Paused()}
+	if p.historyFilter().reading || !b.state.Current(p.historyIndex) {
 		return out
 	}
-	out["loaded"], out["total"], out["hidden"], out["attempt"] = b.done, b.total, b.hidden, b.attempt
-	if b.complete {
-		out["status"], out["loaded"] = "complete", b.total
+	out["loaded"], out["total"], out["hidden"], out["attempt"] = b.state.Progress().Done, b.state.Progress().Total, b.state.Hidden(), b.state.Progress().Attempt
+	if b.state.Progress().Complete {
+		out["status"], out["loaded"] = "complete", b.state.Progress().Total
 		return out
 	}
 	_, _, action := b.status(s, time.Now())
@@ -68,15 +68,15 @@ func cliBackground(s *session, p *page) objectData {
 	case "pause":
 		out["status"] = "running"
 	case "retry":
-		out["status"], out["error"] = "failed", b.failure
-		if !b.retry.IsZero() {
-			out["status"], out["retryAt"] = "retrying", b.retry
+		out["status"], out["error"] = "failed", b.state.Progress().Failure
+		if !b.state.Progress().Retry.IsZero() {
+			out["status"], out["retryAt"] = "retrying", b.state.Progress().Retry
 		}
 	}
 	return out
 }
 func cliHistorySearch(s *session, p *page, view cliUIFindView) objectData {
-	filter := cliFilterDescription(p.query)
+	filter := cliFilterDescription(p.timeline.Query())
 	state := p.historyFilter()
 	cliProgress(filter, state.status, p.filterProgress)
 	if state.action == "cancel" {
@@ -112,7 +112,7 @@ func cliHistorySearch(s *session, p *page, view cliUIFindView) objectData {
 		locate["matchCount"], locate["currentIndex"], locate["currentTarget"] = view.Count, view.Index, view.Target
 	} else {
 		view.Mode = "filter"
-		if p.historyFind.Enabled {
+		if p.timeline.Find().Enabled {
 			view.Mode = "locate"
 		}
 	}
@@ -122,7 +122,7 @@ func cliHistorySearch(s *session, p *page, view cliUIFindView) objectData {
 func (a *App) cliHistoryCommand(s *session, p *page, r *automation.UIFindRequest) (string, cmdexec.Args, error) {
 	args := cmdexec.Args{Repository: a.repositoryCommandKey(s), Page: p.id}
 	if r.Scope == "background" {
-		args.Mode, args.Generation = r.Action, strconv.FormatUint(p.enrich.version, 10)
+		args.Mode, args.Generation = r.Action, strconv.FormatUint(p.enrich.state.Progress().Generation, 10)
 		return "history.background", args, nil
 	}
 	id := "history.find"

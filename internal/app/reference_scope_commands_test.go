@@ -35,33 +35,33 @@ func runScope(t *testing.T, a *App, wait func(cmdexec.Result) cmdexec.Result, mo
 func TestReferenceScopeModesPreserveUnsubmittedInputsAndReadonly(t *testing.T) {
 	a, p, wait, main, topic := referenceFixture(t)
 	s := a.current()
-	applied := cloneUIQuery(p.query)
-	p.draft = p.draft.WithText("unsubmitted scope draft").WithKind("作者").WithRegexp(true).WithFilter(gitread.HistoryFilter{Path: "unsubmitted/path", Since: "2031-01-01", Until: "2032-01-01"})
+	applied := cloneUIQuery(p.timeline.Query())
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted scope draft").WithKind("作者").WithRegexp(true).WithFilter(gitread.HistoryFilter{Path: "unsubmitted/path", Since: "2031-01-01", Until: "2032-01-01"}))
 	draft := captureInputs(p)
 	baseline := viewerFingerprint(t, p.repo.Path)
 	r := runScope(t, a, wait, "only", topic, nil)
-	if len(s.current().included) != 1 || !s.current().included[topic] || r.Receipts[0].Effects[0].Kind != "history.scope.applied" {
+	if len(s.current().timeline.Included()) != 1 || !s.current().timeline.Included()[topic] || r.Receipts[0].Effects[0].Kind != "history.scope.applied" {
 		t.Fatal(r)
 	}
-	if !reflect.DeepEqual(captureInputs(p), draft) || !reflect.DeepEqual(filterQuery(p.query), filterQuery(applied)) {
+	if !reflect.DeepEqual(captureInputs(p), draft) || !reflect.DeepEqual(filterQuery(p.timeline.Query()), filterQuery(applied)) {
 		t.Fatal("scope submitted an unrelated input")
 	}
 	runScope(t, a, wait, "include", main, nil)
 	runScope(t, a, wait, "hide", topic, nil)
-	if !s.current().hidden[topic] || s.current().included[topic] || !s.current().included[main] {
+	if !s.current().timeline.Hidden()[topic] || s.current().timeline.Included()[topic] || !s.current().timeline.Included()[main] {
 		t.Fatal("hide")
 	}
 	runScope(t, a, wait, "hide", topic, cmdexec.Bool(false))
-	if s.current().hidden[topic] || s.current().included[topic] {
+	if s.current().timeline.Hidden()[topic] || s.current().timeline.Included()[topic] {
 		t.Fatal("unhide must not include")
 	}
 	runScope(t, a, wait, "hide", topic, cmdexec.Bool(true))
 	runScope(t, a, wait, "restore", topic, nil)
-	if s.current().hidden[topic] || !s.current().included[topic] {
+	if s.current().timeline.Hidden()[topic] || !s.current().timeline.Included()[topic] {
 		t.Fatal("restore must rejoin a selected scope")
 	}
 	runScope(t, a, wait, "include", main, cmdexec.Bool(false))
-	if s.current().included[main] || !s.current().included[topic] {
+	if s.current().timeline.Included()[main] || !s.current().timeline.Included()[topic] {
 		t.Fatal("remove include")
 	}
 	runScope(t, a, wait, "all", "", nil)
@@ -89,9 +89,13 @@ func TestReferenceScopePureRejectionStaleRemovalAndBoundedCopies(t *testing.T) {
 		}
 	}
 	s := a.current()
-	s.current().hidden["refs/heads/deleted"] = true
+	{
+		nextHidden := s.current().timeline.Hidden()
+		nextHidden["refs/heads/deleted"] = true
+		s.current().timeline = s.current().timeline.WithHidden(nextHidden)
+	}
 	r := runScope(t, a, wait, "hide", "refs/heads/deleted", cmdexec.Bool(false))
-	if len(s.current().hidden) != 0 {
+	if len(s.current().timeline.Hidden()) != 0 {
 		t.Fatal("stale name not removed")
 	}
 	r = runScope(t, a, wait, "only", main, nil)
@@ -126,7 +130,7 @@ func TestReferenceScopePureRejectionStaleRemovalAndBoundedCopies(t *testing.T) {
 func TestReferenceScopeUndoRedoPreservesDraftAndSurvivesSave(t *testing.T) {
 	a, p, wait, _, topic := referenceFixture(t)
 	s := a.current()
-	p.draft = p.draft.WithText("unsubmitted undo draft").WithRegexp(true).WithFilter(gitread.HistoryFilter{Path: "draft/path", Since: "2040-01-01"})
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted undo draft").WithRegexp(true).WithFilter(gitread.HistoryFilter{Path: "draft/path", Since: "2040-01-01"}))
 	draft := captureInputs(p)
 	runScope(t, a, wait, "only", topic, nil)
 	cmd, reason := a.undoReady(s, false)
@@ -140,11 +144,11 @@ func TestReferenceScopeUndoRedoPreservesDraftAndSurvivesSave(t *testing.T) {
 	}
 	s.undo.past = loadUndo(saved)
 	readRun(t, a, wait, "history.undo", cmdexec.Args{})
-	if len(s.current().included) != 0 || !reflect.DeepEqual(captureInputs(p), draft) {
+	if len(s.current().timeline.Included()) != 0 || !reflect.DeepEqual(captureInputs(p), draft) {
 		t.Fatal("undo changed inputs")
 	}
 	readRun(t, a, wait, "history.redo", cmdexec.Args{})
-	if !s.current().included[topic] || !reflect.DeepEqual(captureInputs(p), draft) {
+	if !s.current().timeline.Included()[topic] || !reflect.DeepEqual(captureInputs(p), draft) {
 		t.Fatal("redo changed inputs")
 	}
 	if len(s.undo.future) != 0 || len(s.undo.past) != 1 {
@@ -167,7 +171,7 @@ func TestReferenceScopeInterruptsUndoFromRestoredPrestate(t *testing.T) {
 			runScope(t, a, wait, "include", topic, nil)
 			queue := fileSelectionQueue(a)
 			undo := a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`))
-			if !s.undo.busy || !s.current().included[topic] {
+			if !s.undo.busy || !s.current().timeline.Included()[topic] {
 				t.Fatal("undo was not pending")
 			}
 			args := cmdexec.Args{Mode: mode, Target: topic}
@@ -181,7 +185,7 @@ func TestReferenceScopeInterruptsUndoFromRestoredPrestate(t *testing.T) {
 				t.Fatal(r)
 			}
 			if mode == "include" { // This is a no-op relative to the restored {A,B}.
-				if !s.current().included[main] || !s.current().included[topic] || len(r.Receipts) != 0 {
+				if !s.current().timeline.Included()[main] || !s.current().timeline.Included()[topic] || len(r.Receipts) != 0 {
 					t.Fatal("lost canceled Undo prestate")
 				}
 			} else {
@@ -189,7 +193,7 @@ func TestReferenceScopeInterruptsUndoFromRestoredPrestate(t *testing.T) {
 				if before.IncludedCount != 2 {
 					t.Fatal("receipt used transient undo input", before)
 				}
-				if mode == "hide" && (!s.current().included[main] || s.current().included[topic] || !s.current().hidden[topic]) {
+				if mode == "hide" && (!s.current().timeline.Included()[main] || s.current().timeline.Included()[topic] || !s.current().timeline.Hidden()[topic]) {
 					t.Fatal("hide")
 				}
 			}
@@ -209,7 +213,7 @@ func TestReferenceScopeFailureAndCancelDoNotMoveUndo(t *testing.T) {
 	git := a.prefs.GitExecutable
 	a.prefs.GitExecutable = "/nonexistent/k2m-git"
 	r := wait(a.ExecuteUICommand(a.pageCommandRequest("history.scope", string(cmdexec.EncodeArgs(cmdexec.Args{Page: a.current().current().id, Mode: "only", Target: topic})))))
-	if r.Status != "failed" || len(s.undo.past) != count || !s.current().included[topic] {
+	if r.Status != "failed" || len(s.undo.past) != count || !s.current().timeline.Included()[topic] {
 		t.Fatal(r.Status, "failed input or undo")
 	}
 	state := referenceScopeState(s)
@@ -223,7 +227,7 @@ func TestReferenceScopeFailureAndCancelDoNotMoveUndo(t *testing.T) {
 	before := cloneFlags(s.undo.past[len(s.undo.past)-1].after.Included)
 	readRun(t, a, waitReadQueue(a, queue, t), "page.cancel", cmdexec.Args{})
 	r = waitReadLifecycle(t, a, queue, r)
-	if r.Status != "canceled" || s.undo.busy || !reflect.DeepEqual(s.current().included, before) {
+	if r.Status != "canceled" || s.undo.busy || !reflect.DeepEqual(s.current().timeline.Included(), before) {
 		t.Fatal("cancel did not restore range", r)
 	}
 }
@@ -234,7 +238,7 @@ func TestReferenceScopeConditionRemovalAndBackgroundSource(t *testing.T) {
 	runScope(t, a, wait, "only", main, nil)
 	runScope(t, a, wait, "include", topic, nil)
 	r := readRun(t, a, wait, "history.condition.remove", cmdexec.Args{Target: "include:" + topic})
-	if r.CommandID != "history.condition.remove" || r.Receipts[0].Effects[0].Kind != "history.scope.applied" || s.current().included[topic] {
+	if r.CommandID != "history.condition.remove" || r.Receipts[0].Effects[0].Kind != "history.scope.applied" || s.current().timeline.Included()[topic] {
 		t.Fatal(r)
 	}
 	stateDir := os.Getenv("XGGIT_STATE_DIR")
@@ -244,7 +248,7 @@ func TestReferenceScopeConditionRemovalAndBackgroundSource(t *testing.T) {
 	t.Setenv("XGGIT_STATE_DIR", stateDir)
 	s.workJob.Busy, s.locateJob.Busy = true, true
 	r = readRun(t, a, wait, "history.scope", cmdexec.Args{Repository: q.repo.Identity(), Page: q.id, Mode: "only", Target: otherMain})
-	if a.current() != s || !s.workJob.Busy || !s.locateJob.Busy || !other.current().included[otherMain] || r.Target.Owner.Worktree != q.repo.Path {
+	if a.current() != s || !s.workJob.Busy || !s.locateJob.Busy || !other.current().timeline.Included()[otherMain] || r.Target.Owner.Worktree != q.repo.Path {
 		t.Fatal("background scope stole foreground")
 	}
 	s.workJob.Stop()
@@ -299,14 +303,14 @@ func TestReferenceScopeMixedConditionRemovalKeepsOneCommand(t *testing.T) {
 	readRun(t, a, wait, "history.filter.add", cmdexec.Args{Path: "README.md"})
 	count := len(a.commands.order)
 	r := readRun(t, a, wait, "history.condition.remove", cmdexec.Args{Target: "all"})
-	if r.CommandID != "history.condition.remove" || len(a.commands.order) != count+1 || r.Receipts[0].Effects[0].Kind != "history.scope.applied" || len(s.current().included)+len(s.current().hidden) != 0 || len(p.query.Filters) != 0 || p.query.Text != "" {
+	if r.CommandID != "history.condition.remove" || len(a.commands.order) != count+1 || r.Receipts[0].Effects[0].Kind != "history.scope.applied" || len(s.current().timeline.Included())+len(s.current().timeline.Hidden()) != 0 || len(p.timeline.Query().Filters) != 0 || p.timeline.Query().Text != "" {
 		t.Fatal(r)
 	}
 	if s.undo.past[len(s.undo.past)-1].kind != "filter" {
 		t.Fatal("mixed condition undo lost its query ownership")
 	}
 	readRun(t, a, wait, "history.undo", cmdexec.Args{})
-	if !s.current().included[main] || len(p.query.Filters) != 1 || p.query.Text != "Second" {
+	if !s.current().timeline.Included()[main] || len(p.timeline.Query().Filters) != 1 || p.timeline.Query().Text != "Second" {
 		t.Fatal("mixed conditions not restored")
 	}
 }
@@ -318,12 +322,12 @@ func TestReferenceScopeConditionAllAfterCancelingUndoCanLoseScopeRoute(t *testin
 	runScope(t, a, wait, "all", "", nil)
 	queue := fileSelectionQueue(a)
 	undo := a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`))
-	if !s.undo.busy || s.current().included[main] {
+	if !s.undo.busy || s.current().timeline.Included()[main] {
 		t.Fatal("pending Undo changed published input")
 	}
 	r := a.ExecuteUICommand(a.pageCommandRequest("history.condition.remove", `{"target":"all"}`))
 	r = waitReadLifecycle(t, a, queue, r)
-	if r.Status != "completed" || len(s.current().included)+len(s.current().hidden) != 0 || s.pages.At(0).query.Text != "" {
+	if r.Status != "completed" || len(s.current().timeline.Included())+len(s.current().timeline.Hidden()) != 0 || s.pages.At(0).timeline.Query().Text != "" {
 		t.Fatal(r)
 	}
 	undo, _ = a.UICommandResult(undo.RequestID)
@@ -379,11 +383,11 @@ func TestRemoveLastBranchScopeRestoresEntireGitHistory(t *testing.T) {
 		}
 	}, 900, 650)
 	readRun(t, a, wait, "history.condition.remove", cmdexec.Args{Target: "include:" + topic})
-	if p.referenceMode != "all" || len(historyConditions(a.current(), p)) != 0 || len(p.commits) == 0 {
+	if p.timeline.ReferenceMode() != "all" || len(historyConditions(a.current(), p)) != 0 || p.timeline.Len() == 0 {
 		t.Fatal("last removal did not clear scope")
 	}
 	found := false
-	for _, co := range p.commits {
+	for _, co := range p.timeline.Commits() {
 		if co.OID == p.repo.Head {
 			found = true
 		}

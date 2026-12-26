@@ -18,7 +18,7 @@ func TestCatalogWorkspaceSnapshotPreparationDoesNotPublishSessionMirror(t *testi
 		t.Fatal("snapshot fixture storage unavailable")
 	}
 	t.Cleanup(a.resume.store.Close)
-	p.draft = p.draft.WithText("unsubmitted current search")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted current search"))
 	a.prefs.OpenSessions = []savedSession{{Path: "/old/persisted/mirror"}}
 	a.prefs.ActiveRepo = "/old/persisted/mirror"
 	before := cmdkernel.Key(a.prefs)
@@ -30,14 +30,14 @@ func TestCatalogWorkspaceSnapshotPreparationDoesNotPublishSessionMirror(t *testi
 	if err = json.Unmarshal(data, &snapshot); err != nil {
 		t.Fatal(err)
 	}
-	if len(snapshot.Sessions) != 1 || snapshot.Sessions[0].Path != s.repo.Location() || snapshot.ActiveRepo != s.repo.Location() || snapshot.Sessions[0].Pages[0].Inputs.Text != p.draft.Text() {
+	if len(snapshot.Sessions) != 1 || snapshot.Sessions[0].Path != s.repo.Location() || snapshot.ActiveRepo != s.repo.Location() || snapshot.Sessions[0].Pages[0].Inputs.Text != p.timeline.Draft().Text() {
 		t.Fatal("snapshot did not project current reading")
 	}
 	if cmdkernel.Key(a.prefs) != before || len(a.commands.executions) != 0 {
 		t.Fatal("snapshot preparation published a session mirror or ran a command")
 	}
 	snapshot.Sessions[0].Pages[0].Inputs.Text = "external mutation"
-	if p.draft.Text() != "unsubmitted current search" {
+	if p.timeline.Draft().Text() != "unsubmitted current search" {
 		t.Fatal("encoded snapshot shared writable reading state")
 	}
 	if err = a.checkpoint(true); err != nil {
@@ -68,7 +68,7 @@ func TestCatalogClosingSnapshotPersistsBeforePublicationAndRestart(t *testing.T)
 	a.save()
 	catalogLoadForTest(t, a)
 	a.syncCatalog(s.repo)
-	p.draft = p.draft.WithText("closed but unsent reading")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("closed but unsent reading"))
 	ref, _ := a.catalog.Store().Snapshot().Resolve(s.repo.Identity())
 	before := cmdkernel.Key(a.prefs)
 	plan, err := a.prepareCatalogClosingSnapshot([]*session{s})
@@ -78,7 +78,7 @@ func TestCatalogClosingSnapshotPersistsBeforePublicationAndRestart(t *testing.T)
 	if a.sessions.Len() != 1 || cmdkernel.Key(a.prefs) != before || len(a.sourceReadings) != 0 {
 		t.Fatal("close preparation published state")
 	}
-	if len(plan.state.Sessions) != 0 || plan.state.ActiveRepo != "" || plan.state.SourceReadings[catalogSessionKey(ref)].Pages[0].Inputs.Text != p.draft.Text() {
+	if len(plan.state.Sessions) != 0 || plan.state.ActiveRepo != "" || plan.state.SourceReadings[catalogSessionKey(ref)].Pages[0].Inputs.Text != p.timeline.Draft().Text() {
 		t.Fatal("close snapshot lost source reading")
 	}
 	if err = a.persistCatalogClosingSnapshot(plan); err != nil {
@@ -89,7 +89,7 @@ func TestCatalogClosingSnapshotPersistsBeforePublicationAndRestart(t *testing.T)
 	}
 	a.installCatalogClosingSnapshot(plan)
 	releaseCatalogClosedSessions(plan)
-	if a.sessions.Len() != 0 || a.prefs.ActiveRepo != "" || a.sourceReadings[catalogSessionKey(ref)].Pages[0].Inputs.Text != p.draft.Text() {
+	if a.sessions.Len() != 0 || a.prefs.ActiveRepo != "" || a.sourceReadings[catalogSessionKey(ref)].Pages[0].Inputs.Text != p.timeline.Draft().Text() {
 		t.Fatal("close model did not consume prepared snapshot")
 	}
 	a.catalog.Store().Close()
@@ -110,7 +110,7 @@ func TestCatalogClosingSnapshotSaveFailuresKeepOpenScene(t *testing.T) {
 			a.save()
 			catalogLoadForTest(t, a)
 			a.syncCatalog(s.repo)
-			p.draft = p.draft.WithText("keep after failed close")
+			p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("keep after failed close"))
 			if err := a.checkpoint(true); err != nil {
 				t.Fatal(err)
 			}
@@ -156,7 +156,7 @@ func TestCatalogClosingSnapshotSaveFailuresKeepOpenScene(t *testing.T) {
 			if err = json.Unmarshal(data, &kept); err != nil {
 				t.Fatal(err)
 			}
-			if len(kept.Sessions) != 1 || kept.Sessions[0].Pages[0].Inputs.Text != p.draft.Text() {
+			if len(kept.Sessions) != 1 || kept.Sessions[0].Pages[0].Inputs.Text != p.timeline.Draft().Text() {
 				t.Fatal("save failure destroyed last-good reading")
 			}
 		})

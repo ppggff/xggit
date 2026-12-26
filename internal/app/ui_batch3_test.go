@@ -6,7 +6,9 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 
@@ -14,7 +16,7 @@ import (
 )
 
 func historyGraphFocus(commits []gitread.Commit, cursor string) map[string]bool {
-	flags := newHistoryLineage(commits, nil, graph.Layout{}).related(cursor)
+	flags := history.NewLineage(commits, nil, graph.Layout{}).Related(cursor)
 	out := map[string]bool{}
 	for i, f := range flags {
 		if f != 0 {
@@ -48,8 +50,8 @@ func TestGraphNodeSelectDoesNotFoldOrChangeScope(t *testing.T) {
 	if err := tt.Click("提交 · " + a.short(merge)); err != nil {
 		t.Fatal(err)
 	}
-	if historyGraphCursor(p) != merge || p.folds[merge] {
-		t.Fatal("node did not select without fold", historyGraphCursor(p), p.folds)
+	if historyGraphCursor(p) != merge || p.timeline.Folds()[merge] {
+		t.Fatal("node did not select without fold", historyGraphCursor(p), p.timeline.Folds())
 	}
 	if !reflect.DeepEqual(before, captureInputs(p)) {
 		t.Fatal("selection changed search drafts")
@@ -86,17 +88,17 @@ func TestGraphNodeReplacesHiddenSelection(t *testing.T) {
 	if err := tt.Click("提交 · " + a.short(merge)); err != nil {
 		t.Fatal(err)
 	}
-	if p.selected.Len() != 1 || !p.selected.Has(merge) || !p.folds[merge] {
-		t.Fatal("node retained hidden selection or unfolded", p.selected.Len(), p.folds)
+	if p.timeline.Selected().Len() != 1 || !p.timeline.Selected().Has(merge) || !p.timeline.Folds()[merge] {
+		t.Fatal("node retained hidden selection or unfolded", p.timeline.Selected().Len(), p.timeline.Folds())
 	}
 }
 
 func TestGraphFocusContinuesAfterConvergingBranches(t *testing.T) {
 	a, s, p := selectionFixture(t, 0, 40)
-	p.commits = []gitread.Commit{{OID: "b", Parents: []string{"parent"}}, {OID: "a", Parents: []string{"parent"}}, {OID: "x"}, {OID: "parent"}}
-	p.graph = graph.Build(p.commits, nil)
-	p.row = 1
-	p.selected.Add("a")
+	p.timeline = p.timeline.WithCommits([]gitread.Commit{{OID: "b", Parents: []string{"parent"}}, {OID: "a", Parents: []string{"parent"}}, {OID: "x"}, {OID: "parent"}})
+	p.timeline = p.timeline.WithGraph(graph.Build(p.timeline.Commits(), nil))
+	p.timeline = p.timeline.WithRow(1)
+	p.timeline = p.timeline.Adding("a")
 	var f historyFrame
 	_ = ui.NewTester(func(c *ui.Context) { f = a.projectHistory(c, s, p) }, 900, 500)
 	found := 0
@@ -131,10 +133,10 @@ func BenchmarkGraphFocus55k(b *testing.B) {
 		layout graph.Layout
 	}{{"Adjacency", graph.Layout{}}, {"Published", layout}} {
 		b.Run(tc.name, func(b *testing.B) {
-			lineage := newHistoryLineage(cs, index, tc.layout)
+			lineage := history.NewLineage(cs, index, tc.layout)
 			b.ReportAllocs()
 			for b.Loop() {
-				if flags := lineage.related(cs[23].OID); flags[0] != 2 || flags[len(cs)-1] != 1 {
+				if flags := lineage.Related(cs[23].OID); flags[0] != 2 || flags[len(cs)-1] != 1 {
 					b.Fatal("broken lineage")
 				}
 			}

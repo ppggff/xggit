@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/commandview"
@@ -18,6 +19,7 @@ import (
 	"xggit/internal/feature/blame"
 	"xggit/internal/feature/favorites"
 	"xggit/internal/feature/files"
+	"xggit/internal/feature/history"
 	"xggit/internal/feature/search"
 	"xggit/internal/feature/sidebar"
 	"xggit/internal/gitread"
@@ -78,10 +80,10 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 		p.values["repository"] = s.repo.Identity()
 		if page := s.current(); page != nil {
 			p.values["page"] = page.id
-			p.values["query"] = page.draft.Text()
-			p.values["kind"] = searchterm.KindID(page.draft.Kind())
-			p.values["regexp"] = strconv.FormatBool(page.draft.Regexp())
-			if page.draft.Kind() == gitread.ExpressionKind { // as in the search bar: a new condition starts empty
+			p.values["query"] = page.timeline.Draft().Text()
+			p.values["kind"] = searchterm.KindID(page.timeline.Draft().Kind())
+			p.values["regexp"] = strconv.FormatBool(page.timeline.Draft().Regexp())
+			if page.timeline.Draft().Kind() == gitread.ExpressionKind { // as in the search bar: a new condition starts empty
 				p.values["query"], p.values["regexp"] = "", "false"
 			}
 			p.values["path"] = page.currentPath
@@ -110,8 +112,8 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 		if s := a.current(); s != nil && s.current() != nil {
 			page := s.current()
 			p.values["target"] = page.commit.OID
-			if page.row >= 0 && page.row < len(page.graph.Rows) {
-				p.values["target"] = page.graph.Rows[page.row].Commit.OID
+			if page.timeline.Row() >= 0 && page.timeline.Row() < page.timeline.Visible() {
+				p.values["target"] = page.timeline.VisibleID(page.timeline.Row())
 			}
 		}
 	case "results.export":
@@ -139,7 +141,7 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 		}
 	case "history.order":
 		p.values["sort"] = "date"
-		if s := a.current(); s != nil && s.current().query.Order == "topo" {
+		if s := a.current(); s != nil && s.current().timeline.Criteria().Order == "topo" {
 			p.values["sort"] = "topo"
 		}
 	case "history.condition.remove":
@@ -259,7 +261,7 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 	}
 	if id == "file.history.configure" && a.current() != nil && a.current().current() != nil {
 		q := a.current().current()
-		p.values["onlyFile"], p.values["follow"] = strconv.FormatBool(q.onlyFile), strconv.FormatBool(q.follow)
+		p.values["onlyFile"], p.values["follow"] = strconv.FormatBool(q.onlyFile), strconv.FormatBool(q.timeline.Follow())
 	}
 	if id == "markdown.toc" && a.current() != nil && a.current().current() != nil && a.current().current().fileBody.Outline() != nil {
 		p.values["query"] = a.current().current().fileBody.Outline().Filter()
@@ -460,16 +462,16 @@ func (a *App) panelCommandArguments(spec UICommandSpec) json.RawMessage {
 		if !a.readingPresentationFormField(spec.ID, param.Name) {
 			continue
 		}
-		if spec.ID == "history.fold" && !historyFoldFormField(a.commands.panel.values["mode"], param.Name) {
+		if spec.ID == "history.fold" && !history.FoldField(a.commands.panel.values["mode"], param.Name) {
 			continue
 		}
-		if spec.ID == "history.scope" && !referenceScopeFormField(a.commands.panel.values["mode"], param.Name) {
+		if spec.ID == "history.scope" && !history.ScopeField(a.commands.panel.values["mode"], param.Name) {
 			continue
 		}
 		if spec.ID == "search.select" && !search.AsksToSelect(param.Name, a.commands.panel.values["mode"]) {
 			continue
 		}
-		if spec.ID == "history.select" && !historySelectionFormField(a.commands.panel.values["mode"], param.Name) {
+		if spec.ID == "history.select" && !history.SelectionField(a.commands.panel.values["mode"], param.Name) {
 			continue
 		}
 		value := a.commands.panel.values[param.Name]
@@ -614,7 +616,7 @@ func (a *App) commandSuggestions(id, name string) []string {
 						}
 					}
 					if p := s.current(); p != nil && kind == "commit" {
-						for i, c := range p.commits {
+						for i, c := range p.timeline.All() {
 							if i == 100 {
 								break
 							}
@@ -627,7 +629,7 @@ func (a *App) commandSuggestions(id, name string) []string {
 		}
 		if id == "history.fold" {
 			if _, p, err := a.commandOwnerPage(cmdexec.Args{Repository: a.commands.panel.values["repository"], Page: a.commands.panel.values["page"]}, func(p *page) bool { return p != nil && hasHistory(p) }); err == nil {
-				out.addFolds(p.commits, p.graph, p.canFold, p.folds)
+				p.timeline.SuggestFolds(out.needle, func() { out.needle = "" }, out.add)
 			}
 			break
 		}
@@ -638,7 +640,7 @@ func (a *App) commandSuggestions(id, name string) []string {
 						out.add(ref.Name)
 					}
 				}
-				for _, refs := range []map[string]bool{p.included, p.hidden} {
+				for _, refs := range []map[string]bool{p.timeline.Included(), p.timeline.Hidden()} {
 					for key, on := range refs {
 						if on {
 							out.add(key)
@@ -687,7 +689,7 @@ func (a *App) commandSuggestions(id, name string) []string {
 				out.add(ref.Name)
 			}
 			if p := s.current(); p != nil && id != "tag.open" {
-				for i, c := range p.commits {
+				for i, c := range p.timeline.All() {
 					if i == 100 {
 						break
 					}

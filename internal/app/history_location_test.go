@@ -19,8 +19,12 @@ func locationFixture(t *testing.T) (*App, *page, chan func()) {
 	t.Helper()
 	a, p, q := historyReadFixture(t)
 	s := a.current()
-	s.refs = []gitread.Ref{{Name: "refs/heads/location", OID: p.commits[1].OID, Kind: "branch"}, {Name: "refs/remotes/origin/location", OID: p.commits[1].OID, Kind: "remote"}, {Name: "refs/tags/location-tag", OID: p.commits[1].OID, Kind: "tag", TargetType: "commit"}, {Name: "refs/tags/blob-tag", OID: strings.Repeat("f", 40), Kind: "tag", TargetType: "blob"}}
-	p.query.Tips = s.tips(s.current())
+	s.refs = []gitread.Ref{{Name: "refs/heads/location", OID: p.timeline.ID(1), Kind: "branch"}, {Name: "refs/remotes/origin/location", OID: p.timeline.ID(1), Kind: "remote"}, {Name: "refs/tags/location-tag", OID: p.timeline.ID(1), Kind: "tag", TargetType: "commit"}, {Name: "refs/tags/blob-tag", OID: strings.Repeat("f", 40), Kind: "tag", TargetType: "blob"}}
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Tips = s.tips(s.current())
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	p.historyIndex = nil
 	return a, p, q
 }
@@ -42,10 +46,14 @@ func TestHistoryLocationLoadedReferencesPreserveWindowAndVisitKind(t *testing.T)
 						break
 					}
 				}
-				p.more = true
-				p.historyStart = 17
-				p.query.Skip = 17
-				p.draft = p.draft.WithText("unsent C")
+				p.timeline = p.timeline.WithMore(true)
+				p.timeline = p.timeline.WithStart(17)
+				{
+					nextQuery := p.timeline.Query()
+					nextQuery.Skip = 17
+					p.timeline = p.timeline.WithQuery(nextQuery)
+				}
+				p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsent C"))
 				r := runLocation(a, p, ref.Name)
 				if r.Status != "accepted" || r.Target.Reference != ref.Name || r.Target.ObjectIDs[0] != ref.OID || len(r.Receipts) != 2 || r.Receipts[0].Effects[0].Kind != "history.location.applied" {
 					t.Fatal(r)
@@ -55,7 +63,7 @@ func TestHistoryLocationLoadedReferencesPreserveWindowAndVisitKind(t *testing.T)
 					t.Fatal(state)
 				}
 				done := finishHistorySelection(t, a, q, r)
-				if done.Status != "completed" || len(done.Receipts) != 3 || !p.more || p.historyStart != 17 || p.query.Skip != 17 || p.draft.Text() != "unsent C" {
+				if done.Status != "completed" || len(done.Receipts) != 3 || !p.timeline.More() || p.timeline.Start() != 17 || p.timeline.Query().Skip != 17 || p.timeline.Draft().Text() != "unsent C" {
 					t.Fatal(done)
 				}
 				if recent := a.prefs.NavigatorRecent[0]; recent.Kind != kind || recent.Target != ref.Name {
@@ -75,7 +83,7 @@ func TestHistoryLocationLoadedReferencesPreserveWindowAndVisitKind(t *testing.T)
 func TestHistoryLocationFreezesAcceptedRefAndBindingInBackground(t *testing.T) {
 	a, p, q := locationFixture(t)
 	s := a.current()
-	parent, head := p.commits[1].OID, p.commits[0].OID
+	parent, head := p.timeline.ID(1), p.timeline.ID(0)
 	git := func(oid string) {
 		t.Helper()
 		if out, err := exec.Command("git", "-C", p.repo.Path, "update-ref", "refs/heads/location", oid).CombinedOutput(); err != nil {
@@ -83,8 +91,8 @@ func TestHistoryLocationFreezesAcceptedRefAndBindingInBackground(t *testing.T) {
 		}
 	}
 	git(parent)
-	p.commits = nil
-	p.graph = graph.Layout{}
+	p.timeline = p.timeline.WithCommits(nil)
+	p.timeline = p.timeline.WithGraph(graph.Layout{})
 	r := runLocation(a, p, "refs/heads/location")
 	if r.Status != "accepted" || len(r.Receipts) != 0 {
 		t.Fatal(r)
@@ -111,7 +119,7 @@ func TestHistoryLocationPureAdmissionAndExplicitBackgroundOwner(t *testing.T) {
 	count := len(a.commands.executions)
 	token := a.UIState().Token
 	for _, args := range []cmdexec.Args{
-		{Target: "refs/heads/location", Revision: p.commits[0].OID},
+		{Target: "refs/heads/location", Revision: p.timeline.ID(0)},
 		{Target: "refs/heads/location", Worktree: p.repo.Path + "/changed"},
 		{Target: "refs/tags/blob-tag"}, {Target: "HEAD", Page: "closed"}, {Target: "\x00"},
 	} {
@@ -176,20 +184,20 @@ func TestHistoryLocationSidebarAndPaletteAreSingleExecutions(t *testing.T) {
 
 func TestHistoryLocationRefSearchKeepsAppliedQueryAndDraftContract(t *testing.T) {
 	a, p, q := locationFixture(t)
-	p.draft = p.draft.WithText("old draft C")
-	applied := p.query
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("old draft C"))
+	applied := p.timeline.Query()
 	r := a.ExecuteUICommand(a.pageCommandRequest("history.search", `{"kind":"ref","query":"refs/heads/location"}`))
 	if r.Status != "accepted" || r.Receipts[0].Effects[0].Kind != "history.location.requested" || r.Receipts[0].Effects[0].Before.Reference != "old draft C" {
 		t.Fatal(r)
 	}
 	got := finishHistorySelection(t, a, q, r)
-	if got.Status != "completed" || p.draft.Kind() != "提交 ID / 引用" || p.draft.Text() != "refs/heads/location" || !reflect.DeepEqual(p.query, applied) {
+	if got.Status != "completed" || p.timeline.Draft().Kind() != "提交 ID / 引用" || p.timeline.Draft().Text() != "refs/heads/location" || !reflect.DeepEqual(p.timeline.Query(), applied) {
 		t.Fatal(got)
 	}
 	saved := capturePage(p)
 	restored := newPage(p.repo, "restored", "history")
 	applyPageInputs(restored, saved)
-	if restored.draft.Text() != p.draft.Text() || restored.draft.Kind() != p.draft.Kind() {
+	if restored.timeline.Draft().Text() != p.timeline.Draft().Text() || restored.timeline.Draft().Kind() != p.timeline.Draft().Kind() {
 		t.Fatal("input not restorable")
 	}
 }
@@ -209,8 +217,8 @@ func TestTagPageKeepsItsNameWhenItsSearchTextChanges(t *testing.T) {
 		t.Fatal(p.kind, p.tag.Name())
 	}
 	r = a.ExecuteUICommand(a.pageCommandRequest("history.search", `{"kind":"ref","query":"refs/heads/location","page":"`+p.id+`"}`))
-	if done := finishHistorySelection(t, a, q, r); done.Status != "completed" || p.draft.Text() != "refs/heads/location" {
-		t.Fatal(done, p.draft.Text())
+	if done := finishHistorySelection(t, a, q, r); done.Status != "completed" || p.timeline.Draft().Text() != "refs/heads/location" {
+		t.Fatal(done, p.timeline.Draft().Text())
 	}
 	saved := pageSnapshot(p)
 	if saved.SearchText != name || saved.Inputs.Text != name || captureInputs(p).Text != "refs/heads/location" {
@@ -239,10 +247,14 @@ func TestPageOpenLocationAfterNavigationRoundTrip(t *testing.T) {
 			}
 			readRun(t, a, wait, route, back)
 			count := s.pages.Len()
-			target := origin.commits[1].OID
-			origin.query.Text, origin.query.Kind = "Second", "提交信息"
-			origin.commits = slices.Clone(origin.commits[:1])
-			origin.graph = graph.Build(origin.commits, nil)
+			target := origin.timeline.ID(1)
+			{
+				nextQuery := origin.timeline.Query()
+				nextQuery.Text, nextQuery.Kind = "Second", "提交信息"
+				origin.timeline = origin.timeline.WithQuery(nextQuery)
+			}
+			origin.timeline = origin.timeline.WithCommits(slices.Clone(origin.timeline.Commits()[:1]))
+			origin.timeline = origin.timeline.WithGraph(graph.Build(origin.timeline.Commits(), nil))
 			request := runLocation(a, origin, target)
 			if request.Status != "accepted" || len(request.Receipts) != 0 {
 				t.Fatal(request)
@@ -265,24 +277,32 @@ func TestPageOpenLocationAfterNavigationRoundTrip(t *testing.T) {
 func TestHistoryLocationOutsideFilterSupersessionAndRestore(t *testing.T) {
 	a, p, q := locationFixture(t)
 	s := a.current()
-	head, parent := p.commits[0].OID, p.commits[1].OID
-	p.query.Text = "Second"
-	p.query.Kind = "提交信息"
-	p.commits = slices.Clone(p.commits[:1])
-	p.graph = graph.Build(p.commits, nil)
-	applied := p.query
+	head, parent := p.timeline.ID(0), p.timeline.ID(1)
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Text = "Second"
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Kind = "提交信息"
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
+	p.timeline = p.timeline.WithCommits(slices.Clone(p.timeline.Commits()[:1]))
+	p.timeline = p.timeline.WithGraph(graph.Build(p.timeline.Commits(), nil))
+	applied := p.timeline.Query()
 	r := runLocation(a, p, parent)
 	got := finishHistorySelection(t, a, q, r)
 	dest := s.current()
-	if got.Status != "completed" || dest == p || dest.kind != "revision" || dest.commit.OID != parent || !reflect.DeepEqual(p.query, applied) {
+	if got.Status != "completed" || dest == p || dest.kind != "revision" || dest.commit.OID != parent || !reflect.DeepEqual(p.timeline.Query(), applied) {
 		t.Fatal(got)
 	}
 	if a.prefs.NavigatorRecent[0].PageKind != "revision" {
 		t.Fatal("outside history not recorded")
 	}
 	s.pages.SelectAt(0)
-	p.commits = nil
-	p.graph = graph.Layout{}
+	p.timeline = p.timeline.WithCommits(nil)
+	p.timeline = p.timeline.WithGraph(graph.Layout{})
 	p.historyIndex = nil
 	old := runLocation(a, p, parent)
 	fresh := runLocation(a, p, head)
@@ -292,7 +312,7 @@ func TestHistoryLocationOutsideFilterSupersessionAndRestore(t *testing.T) {
 		t.Fatal(canceled, latest)
 	}
 	// A snapshot installs the actual result and draft; no execution is saved.
-	p.draft = p.draft.WithText("unsent C")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsent C"))
 	saved := capturePage(p)
 	b := &App{prefs: defaults()}
 	b.prefs.NavigatorRecent = slices.Clone(a.prefs.NavigatorRecent)
@@ -312,7 +332,7 @@ func TestHistoryLocationOutsideFilterSupersessionAndRestore(t *testing.T) {
 			t.Fatal("restore timed out")
 		}
 	}
-	if target.commit.OID != head || target.draft.Text() != "unsent C" || len(b.commands.executions) != 0 || !reflect.DeepEqual(before, b.prefs.NavigatorRecent) {
+	if target.commit.OID != head || target.timeline.Draft().Text() != "unsent C" || len(b.commands.executions) != 0 || !reflect.DeepEqual(before, b.prefs.NavigatorRecent) {
 		t.Fatal("restore replayed location")
 	}
 	owner.stop()

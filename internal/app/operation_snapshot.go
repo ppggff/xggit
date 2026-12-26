@@ -42,20 +42,20 @@ func (a *App) operationState(s *session, target ...*page) []byte {
 			p = target[0]
 		}
 		if p != nil {
-			if len(p.included) > 256 {
+			if p.timeline.IncludedCount() > 256 {
 				state.Complete = false
 			} else {
-				for key, on := range p.included {
+				for key, on := range p.timeline.Included() {
 					if on {
 						state.Included = append(state.Included, key)
 					}
 				}
 			}
 			sort.Strings(state.Included)
-			if len(p.hidden) > 256 {
+			if p.timeline.HiddenCountRefs() > 256 {
 				state.Complete = false
 			} else {
-				for key, on := range p.hidden {
+				for key, on := range p.timeline.Hidden() {
 					if on {
 						state.Hidden = append(state.Hidden, key)
 					}
@@ -64,7 +64,7 @@ func (a *App) operationState(s *session, target ...*page) []byte {
 			sort.Strings(state.Hidden)
 			state.PageID = p.id
 			// Capture inputs/identities only. Never copy commit caches, graph, diff or file contents.
-			q := p.query
+			q := p.timeline.Query()
 			state.AppliedQuery = q
 			if len(q.Filters) > 128 {
 				state.AppliedQuery.Filters = nil
@@ -78,7 +78,7 @@ func (a *App) operationState(s *session, target ...*page) []byte {
 				state.AppliedQuery.Tips = nil
 				state.Complete = false
 			}
-			v := savedPage{PageID: p.id, Title: p.title, Kind: p.kind, Path: p.repo.Location(), Query: state.AppliedQuery, Commit: p.commit.OID, Comparison: p.Comparison, CurrentPath: p.currentPath, SourceRev: p.sourceRev, Scope: p.Scope, Mode: p.mode, Preview: p.preview, Side: p.Side, Parent: p.info.Parent(), OnlyFile: p.onlyFile, FullContext: p.fileBody.Full(), SearchText: p.savedSearchText(), SearchKind: p.draft.Kind(), SearchRegexp: p.draft.Regexp(), ArtifactKind: p.fileBody.ArtifactKind()}
+			v := savedPage{PageID: p.id, Title: p.title, Kind: p.kind, Path: p.repo.Location(), Query: state.AppliedQuery, Commit: p.commit.OID, Comparison: p.Comparison, CurrentPath: p.currentPath, SourceRev: p.sourceRev, Scope: p.Scope, Mode: p.mode, Preview: p.preview, Side: p.Side, Parent: p.info.Parent(), OnlyFile: p.onlyFile, FullContext: p.fileBody.Full(), SearchText: p.savedSearchText(), SearchKind: p.timeline.Draft().Kind(), SearchRegexp: p.timeline.Draft().Regexp(), ArtifactKind: p.fileBody.ArtifactKind()}
 			v.Query.Text, v.Query.Kind, v.Query.Regexp = shownHistorySearch(p)
 			for _, field := range []*string{&state.AppliedQuery.Text, &v.Query.Text, &v.SearchText} {
 				if len(*field) > 4096 {
@@ -94,9 +94,9 @@ func (a *App) operationState(s *session, target ...*page) []byte {
 			v.StashPart = p.info.Part()
 			v.BlameRow = p.blame.Row()
 			v.SearchSubset = p.search.Subset()
-			v.Folds = p.folds
-			if p.selected.Len() <= 256 {
-				for id := range p.selected.All() {
+			v.Folds = p.timeline.Folds()
+			if p.timeline.Selected().Len() <= 256 {
+				for id := range p.timeline.Selected().All() {
 					v.Selected = append(v.Selected, id)
 				}
 			} else {

@@ -2,69 +2,39 @@ package app
 
 import (
 	"fmt"
-	"reflect"
 
 	"xggit/internal/cmdexec"
-	"xggit/internal/cmdkernel"
-	"xggit/internal/gitread"
+	"xggit/internal/feature/history"
 )
 
-// A detached description of the displayed window, not its commits or index.
-type UIHistoryWindow struct {
-	Start      int  `json:"start"`
-	Loaded     int  `json:"loaded"`
-	Total      int  `json:"total"`
-	TotalKnown bool `json:"totalKnown"`
-	HasMore    bool `json:"hasMore"`
-}
+// Cross-feature coordination. Availability and window identity come
+// from the applied history. The app supplies the live job and guard.
+type UIHistoryWindow = history.Window
 
-var historyWindowFact = cmdkernel.NewFact[UIHistoryWindow](280, "historyWindow")
+var historyWindowFact = history.HistoryWindowFact
+
+type historyLoadIntent = history.Load
 
 func historyWindow(p *page) *UIHistoryWindow {
 	if !hasHistory(p) {
 		return nil
 	}
-	v := &UIHistoryWindow{Start: p.historyStart, Loaded: len(p.commits), HasMore: p.more}
-	if p.historyIndex.TotalKnown() {
-		v.TotalKnown, v.Total = true, p.historyIndex.Len()
-	}
-	return v
+	v := p.timeline.Window(p.historyIndex)
+	return &v
 }
-
-type historyLoadIntent struct {
-	window UIHistoryWindow
-	query  gitread.Query
-}
-
-func historyLoadDisabled(p *page, mode string) string {
-	if !hasHistory(p) || p.restoreUnfinished() {
-		return "当前页面不支持加载历史"
-	}
-	if p.primaryJob.Busy {
-		return "请等待历史读取完成"
-	}
-	if !p.more && (mode != "all" || p.historyStart == 0) {
-		return "当前范围已全部加载"
-	}
-	return ""
-}
-
 func prepareHistoryLoad(p *page, args cmdexec.Args) (*historyLoadIntent, error) {
-	if reason := historyLoadDisabled(p, args.Mode); reason != "" {
-		return nil, fmt.Errorf("%s", reason)
-	}
-	return &historyLoadIntent{window: *historyWindow(p), query: cloneUIQuery(p.query)}, nil
+	return p.timeline.PrepareLoad(historyConditionsFor(p), args.Mode, p.historyIndex)
 }
 
 func (a *App) applyHistoryLoad(v *readLifecycleIntent) error {
 	p := v.origin
-	if reason := historyLoadDisabled(p, v.args.Mode); reason != "" {
+	if reason := historyConditionsFor(p).Disabled("history.load", v.args.Mode); reason != "" {
 		return fmt.Errorf("%s", reason)
 	}
-	if !v.originGuard.Matches(a.liveOpenPageGuard(v.owner, p)) || *historyWindow(p) != v.load.window || !reflect.DeepEqual(p.query, v.load.query) {
+	if !v.originGuard.Matches(a.liveOpenPageGuard(v.owner, p)) || !v.load.Matches(p.timeline, p.historyIndex) {
 		return fmt.Errorf("历史范围已变化，请重新加载")
 	}
-	// Continuations use p.query and its existing HistoryIndex. Input drafts are
+	// Continuations use the applied query and its existing HistoryIndex. Input drafts are
 	// never submitted; all also covers an omitted prefix of a located window.
 	a.historyMode(v.owner, p, true, v.args.Mode == "all" || a.prefs.HistoryBatch == 0)
 	return nil

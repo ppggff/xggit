@@ -60,8 +60,8 @@ func TestCatalogActivationCachedNoopAndOriginalPanelClose(t *testing.T) {
 
 func TestCatalogActivationColdReopenWaitsForPrimaryAndKeepsRawReading(t *testing.T) {
 	a, p, ref, _ := catalogActivationFixture(t)
-	p.draft = p.draft.WithText("unsubmitted reopen input")
-	oldReading := p.draft.Text()
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted reopen input"))
+	oldReading := p.timeline.Draft().Text()
 	catalogRun(t, a, "catalog.close", map[string]any{"repository": ref.SourceID})
 	openCatalogWindow(t, a)
 	q := fileSelectionQueue(a)
@@ -76,7 +76,7 @@ func TestCatalogActivationColdReopenWaitsForPrimaryAndKeepsRawReading(t *testing
 	}
 	r = waitReadLifecycle(t, a, q, r)
 	current := a.current().current()
-	if r.Status != "completed" || !primaryPageReady(current) || current.draft.Text() != oldReading || shownCatalog(a).Open || len(presentationFacts(r, "repository.installed")) != 1 || len(presentationFacts(r, "panel.closed")) != 1 || len(a.commands.executions) != before+1 {
+	if r.Status != "completed" || !primaryPageReady(current) || current.timeline.Draft().Text() != oldReading || shownCatalog(a).Open || len(presentationFacts(r, "repository.installed")) != 1 || len(presentationFacts(r, "panel.closed")) != 1 || len(a.commands.executions) != before+1 {
 		t.Fatal("cold reading/attached close lost ownership", r.Status, r.Error)
 	}
 	for _, receipt := range r.Receipts {
@@ -236,7 +236,7 @@ func TestCatalogActivationDiscoveryCannotStealLaterForeground(t *testing.T) {
 	if r.Status != "completed" || a.current() != other || other.current() != later || !shownCatalog(a).Open || len(presentationFacts(r, "panel.closed")) != 0 || a.sessions.Len() != 2 {
 		t.Fatal("late discovery stole later reading", r.Status, r.Error)
 	}
-	if a.sessions.At(1) == old || a.sessions.At(1).current().draft.Text() != p.draft.Text() {
+	if a.sessions.At(1) == old || a.sessions.At(1).current().timeline.Draft().Text() != p.timeline.Draft().Text() {
 		t.Fatal("new source lost retained reading")
 	}
 }
@@ -423,7 +423,7 @@ func TestCatalogActivationSearchIdentityIsNotAppliedSearchSuccess(t *testing.T) 
 			}
 			r = waitReadLifecycle(t, a, q, r)
 			current := a.current().current()
-			if current.draft.Text() != "unsent different search" {
+			if current.timeline.Draft().Text() != "unsent different search" {
 				t.Fatal("restore submitted or discarded raw search draft")
 			}
 			if mode == "failure" {
@@ -441,7 +441,7 @@ func TestCatalogActivationUnavailablePlaceholderOwnershipAndRetry(t *testing.T) 
 	for _, mode := range []string{"retry", "closed"} {
 		t.Run(mode, func(t *testing.T) {
 			a, p, ref, _ := catalogActivationFixture(t)
-			p.draft = p.draft.WithText("unavailable raw reading")
+			p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unavailable raw reading"))
 			catalogRun(t, a, "catalog.close", map[string]any{"repository": ref.SourceID})
 			saved, _ := a.catalogReading(ref)
 			a.addUnavailable(saved, fmt.Errorf("snapshot read unavailable"), true)
@@ -457,7 +457,7 @@ func TestCatalogActivationUnavailablePlaceholderOwnershipAndRetry(t *testing.T) 
 				if r.Status != "canceled" || a.sessions.Len() != 0 || !shownCatalog(a).Open || len(r.Receipts) != 0 {
 					t.Fatal("closed placeholder was revived", r.Status, r.Error)
 				}
-			} else if r.Status != "completed" || a.sessions.Len() != 1 || a.current() == placeholder || a.current().unavailable != nil || !primaryPageReady(a.current().current()) || a.current().current().draft.Text() != "unavailable raw reading" || shownCatalog(a).Open || len(presentationFacts(r, "panel.closed")) != 1 {
+			} else if r.Status != "completed" || a.sessions.Len() != 1 || a.current() == placeholder || a.current().unavailable != nil || !primaryPageReady(a.current().current()) || a.current().current().timeline.Draft().Text() != "unavailable raw reading" || shownCatalog(a).Open || len(presentationFacts(r, "panel.closed")) != 1 {
 				t.Fatal("placeholder retry failed to own restored reading", r.Status, r.Error)
 			}
 		})

@@ -134,7 +134,7 @@ func TestRealAppSSHDisconnectRetryCancelAndCurrentRestore(t *testing.T) {
 		t.Fatal("open", opened.Error)
 	}
 	s, p := a.current(), a.current().current()
-	if p.commit.OID == "" || p.currentPath == "" || len(p.commits) != 2 {
+	if p.commit.OID == "" || p.currentPath == "" || p.timeline.Len() != 2 {
 		t.Fatal("remote reading not loaded")
 	}
 	const searchDraft = "unsent remote recovery"
@@ -185,7 +185,7 @@ func TestRealAppSSHDisconnectRetryCancelAndCurrentRestore(t *testing.T) {
 		if a.sessions.Len() != 1 || s.pages.Len() != 1 || a.current() != s || s.current() != p || p.id != pageID || p.commit.OID != selected || p.currentPath != path || body() != content {
 			t.Fatalf("%s changed the active repository, page or file content", stage)
 		}
-		if p.draft.Text() != searchDraft || p.query.Text != "" || p.collaboration.Editing != editor {
+		if p.timeline.Draft().Text() != searchDraft || p.timeline.Query().Text != "" || p.collaboration.Editing != editor {
 			t.Fatalf("%s changed the search draft, applied query or comment editor", stage)
 		}
 		checkDraft(a.collaboration.store)

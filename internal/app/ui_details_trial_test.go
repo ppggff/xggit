@@ -77,7 +77,7 @@ func TestUIDetailsLibraryRevealOnlyOnExplicitTarget(t *testing.T) {
 func TestUIDetailsComparisonDirectionTracksSwap(t *testing.T) {
 	a, p, q := historyReadFixture(t)
 	wait := func(r cmdexec.Result) cmdexec.Result { return finishHistorySelection(t, a, q, r) }
-	wait(selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.commits[1].OID, p.commits[0].OID}}))
+	wait(selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.timeline.ID(1), p.timeline.ID(0)}}))
 	readRun(t, a, wait, "comparison.pin", cmdexec.Args{})
 	page := a.current().current()
 	old, newID := page.Comparison.Old, page.Comparison.New

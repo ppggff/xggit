@@ -1,29 +1,16 @@
 package app
 
-import (
-	"slices"
+// Cross-feature coordination. Bind the editor, pending Git scan and focus
+// transfer to one page.
 
+import (
 	"xggit/internal/cmdexec"
-	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
 )
 
-// One immutable result for a complete Git traversal, including zero hits.
-// IDs stay in Git order. Only the target of a movement needs a display row.
-type historyLocateResult struct {
-	ids            []string
-	members        map[string]struct{}
-	excludeMembers bool
-	previews       map[string]gitread.Commit
-}
-
-func (r *historyLocateResult) position(current string) (index, count int) {
-	if current != "" {
-		index = slices.Index(r.ids, current) + 1
-	}
-	return index, len(r.ids)
-}
+type historyLocateResult = history.Matches
 
 // A read-only view of the page's regular history search. The editor, the
 // matching Git result and a requested jump have different lifetimes. In
@@ -40,45 +27,22 @@ type historyLocateState struct {
 
 // The same result supplies both the ordered hits and the row highlights.
 func (p *page) completeLocate(key string) *historyLocateResult {
-	if p.scan.result != nil && !p.scan.stopped && p.scanMatches(key) {
-		return p.scan.result
-	}
-	return nil
+	return p.scan.tracking.Complete(p.historyIndex, key)
 }
 
 func (p *page) historyLocate() historyLocateState {
-	f := p.historyFind
+	f := p.timeline.Find()
 	l := historyLocateState{historyLocateConditions: p.resolveLocate(f), reading: p.historyFilter().reading}
-	if !f.Enabled {
-		l.status = "inactive"
-		return l
-	}
 	v := &p.scan
-	l.matches, l.generation = p.completeLocate(l.key), v.task.Seq
-	switch {
-	case l.draftErr != nil:
-		l.status = "invalid"
-	case l.key == "":
-		l.status = "complete"
-	case v.canceledFor(l.key):
-		l.status = "canceled"
-	case !p.scanMatches(l.key):
-		l.status = "running"
-	case v.problem() != "":
-		l.status, l.failure = "failed", v.problem()
-	case l.matches == nil || v.task.Busy || v.pending != "" || v.step != "":
-		l.status, l.progress = "running", v.progress
-	default:
-		l.status = "complete"
+	if f.Enabled {
+		l.matches, l.generation = p.completeLocate(l.key), v.task.Seq
 	}
-	if !l.reading {
-		switch l.status {
-		case "running":
-			l.action = "cancel"
-			l.waitForHits = p.historyIndex != nil && l.matches == nil
-		case "failed", "canceled":
-			l.action = "retry"
-		}
+	view := history.LocationProgress{Enabled: f.Enabled, Invalid: l.draftErr != nil, Empty: l.key == "", Canceled: v.tracking.CanceledFor(l.key), Current: p.scanMatches(l.key),
+		HasMatches: l.matches != nil, Pending: v.task.Busy || v.tracking.Pending() != "" || v.tracking.Step() != "", Reading: l.reading, Indexed: p.historyIndex != nil, Problem: v.tracking.Problem(v.task.Err)}
+	status := view.Status()
+	l.status, l.action, l.failure, l.waitForHits = status.Status, status.Action, status.Failure, status.WaitForHits
+	if status.ShowProgress {
+		l.progress = v.tracking.Progress()
 	}
 	return l
 }
@@ -88,53 +52,33 @@ func (l historyLocateState) incomplete() bool {
 }
 
 func (l historyLocateState) checkAction(action string) *feature.Rejection {
-	if l.reading {
-		return historyReadNotReady()
-	}
-	if action == "cancel" || action == "retry" {
-		if action != l.action {
-			return &feature.Rejection{Code: "invalid_arguments", Message: "定位状态已变化"}
-		}
-		return nil
-	}
-	switch l.status {
-	case "inactive":
-		return &feature.Rejection{Code: "locate_disabled", Message: "尚未启用定位"}
-	case "invalid":
-		return &feature.Rejection{Code: "search_invalid", Message: "请先补全定位表达式"}
-	case "canceled":
-		return &feature.Rejection{Code: "search_canceled", Message: "定位已取消，请重试或修改定位条件"}
-	case "failed":
-		return &feature.Rejection{Code: "search_failed", Message: "定位失败，请重试或修改定位条件"}
-	}
-	return nil
+	return history.CheckLocateAction(l.status, l.action, action, l.reading)
 }
 
 func (l historyLocateState) canStep(count int) bool {
-	return l.checkAction("step") == nil && (l.waitForHits || count > 0)
+	return history.CanStep(l.checkAction("step") == nil, l.waitForHits, count)
 }
 
 func (p *page) canStepHistoryFind() bool {
 	if p.hasComparisonTable() {
-		return len(p.historyFindResults().hits) > 0
+		return p.historyFindResults().Count() > 0
 	}
 	l := p.historyLocate()
-	if l.matches != nil {
-		return l.canStep(len(l.matches.ids))
+	return l.canStep(p.locateSteps(l).Count())
+}
+func (p *page) locateSteps(l historyLocateState) history.Steps {
+	steps := history.FindSteps(l.matches, l.waitForHits, p.historyIndex)
+	if steps.NeedsLocal() {
+		steps = steps.WithLocal(p.historyFindResults())
 	}
-	// Only a local list without a Git index can navigate preview hits.
-	if p.historyIndex == nil {
-		return l.canStep(len(p.historyFindResults().hits))
-	}
-	return l.canStep(0)
+	return steps
 }
 
 // All entry points use this preparation before publication. Rejection must
 // leave the previous intent, result and timer intact.
 func (p *page) historyLocateAction(args cmdexec.Args, focus navigationFocus, after feature.PresentationSummary) (feature.PresentationSummary, func(), error) {
-	if args.Query != nil || args.Kind != "" || args.Regexp != nil || args.Target != "" ||
-		args.Direction != "" && args.Mode != "" && args.Mode != "step" {
-		return after, nil, &feature.Rejection{Code: "invalid_arguments", Message: "请单独提交定位操作"}
+	if err := historyEdit(args).ValidateAction(); err != nil {
+		return after, nil, err
 	}
 	l := p.historyLocate()
 	if err := l.checkAction(args.Mode); err != nil {
@@ -146,7 +90,7 @@ func (p *page) historyLocateAction(args cmdexec.Args, focus navigationFocus, aft
 		return after, func() {
 			p.resetScan()
 			if args.Mode == "cancel" {
-				p.scan.key, p.scan.stopped = key, true
+				p.scan.tracking = history.Canceled(key)
 			}
 			p.historyFindIntent++
 			p.historyFindRevision++
@@ -154,64 +98,34 @@ func (p *page) historyLocateAction(args cmdexec.Args, focus navigationFocus, aft
 		}, nil
 	}
 	move := p.planLocateMove(l, args.Direction)
-	if move.step != "" || move.hit.id != "" {
-		after.Serial++
-		if move.hit.id != "" && move.hit.row >= 0 {
-			next := p.historyFind
-			next.Current = move.hit.id
-			after.Revision, after.Value = next.Current, cmdkernel.Key(next)
-		}
-	}
+	after = move.After(p.timeline, after)
 	return after, func() {
 		p.historyFindIntent++
 		p.applyLocateMove(move, focus)
 	}, nil
 }
 
-// A step either waits for an ordered result or targets an OID in it.
-// Always look up the current row: folds can change after the scan finished.
-type historyLocateMove struct {
-	step string
-	hit  listFindHit
-	read bool
-}
-
-func (p *page) planLocateMove(l historyLocateState, direction string) historyLocateMove {
-	if l.waitForHits {
-		return historyLocateMove{step: direction}
+func (p *page) planLocateMove(l historyLocateState, direction string) history.Move {
+	move := p.locateSteps(l).Plan(p.timeline.Find().Current, direction)
+	if move.Hit().ID != "" {
+		move = move.At(p.timeline, historyProjection(p).index, p.historyIndex, p.scan.tracking, p.enrich.state)
 	}
-	hit := listFindHit{row: -1}
-	if l.matches != nil {
-		index, count := l.matches.position(p.historyFind.Current)
-		if offset := listFindOffset(index, count, direction); offset >= 0 {
-			hit.id = l.matches.ids[offset]
-		}
-	} else if p.historyIndex == nil {
-		hit = listFindStep(p.historyFindResults().hits, p.historyFind.Current, direction)
-	}
-	if hit.id != "" {
-		if row, ok := historyProjection(p).index.Lookup(hit.id); ok {
-			hit.row = row
-		} else {
-			hit.row = -1
-		}
-	}
-	return historyLocateMove{hit: hit, read: hit.id != "" && l.matches != nil && (hit.row < 0 || p.needsFindPreview(hit.row))}
+	return move
 }
 
 // Called only after command publication or on delivery of its queued step.
 // A newer direction replaces a pending target, never the reader selection.
-func (p *page) applyLocateMove(move historyLocateMove, focus navigationFocus) {
-	if move.step != "" {
-		p.ensureLocateScan(p.resolveLocate(p.historyFind))
-		p.scan.step, p.scan.moveFocus = move.step, focus
-	} else if hit := move.hit; hit.id != "" {
+func (p *page) applyLocateMove(move history.Move, focus navigationFocus) {
+	if move.Direction() != "" {
+		p.ensureLocateScan(p.resolveLocate(p.timeline.Find()))
+		p.scan.tracking, p.scan.moveFocus = p.scan.tracking.WithStep(move.Direction()), focus
+	} else if hit := move.Hit(); hit.ID != "" {
 		p.dropLocateMove()
-		if move.read {
-			p.scan.pending, p.scan.moveFocus = hit.id, focus
+		if move.NeedsRead() {
+			p.scan.tracking, p.scan.moveFocus = p.scan.tracking.WithTarget(hit.ID), focus
 		}
-		if hit.row >= 0 {
-			p.revealFindHit(hit.id, hit.row)
+		if hit.Row >= 0 {
+			p.revealFindHit(hit.ID, hit.Row)
 			return
 		}
 	}

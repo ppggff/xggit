@@ -57,9 +57,9 @@ func TestCLIUIFindSharesHistoryAndTodoListState(t *testing.T) {
 	queue := make(chan func(), 32)
 	a.uiPost = func(fn func()) { queue <- fn }
 	t.Cleanup(a.stopHistoryWake)
-	beforeQuery, beforeSelection := cloneUIQuery(history.query), historySelectionToken(history)
+	beforeQuery, beforeSelection := cloneUIQuery(history.timeline.Query()), historySelectionToken(history)
 	set := find(req, start.Find.ViewToken, "set", cmdexec.Text("Reading Fixture"), "", "")
-	if set.Count != 2 || set.Mode != "locate" || set.Index != 0 || history.historyFind.Query != "Reading Fixture" {
+	if set.Count != 2 || set.Mode != "locate" || set.Index != 0 || history.timeline.Find().Query != "Reading Fixture" {
 		t.Fatal(set)
 	}
 	find(second, start.Find.ViewToken, "next", nil, "", "view_changed")
@@ -81,8 +81,8 @@ func TestCLIUIFindSharesHistoryAndTodoListState(t *testing.T) {
 		t.Fatal(next)
 	}
 	prev := find(req, next.ViewToken, "previous", nil, "", "")
-	if prev.Index != 2 || prev.Target == nil || prev.Target.Commit != history.graph.Rows[1].Commit.OID ||
-		!reflect.DeepEqual(beforeQuery, history.query) || beforeSelection != historySelectionToken(history) {
+	if prev.Index != 2 || prev.Target == nil || prev.Target.Commit != history.timeline.VisibleID(1) ||
+		!reflect.DeepEqual(beforeQuery, history.timeline.Query()) || beforeSelection != historySelectionToken(history) {
 		t.Fatal(prev)
 	}
 
@@ -150,7 +150,7 @@ func TestCLIUIFindDoesNotReplaceNativeComposition(t *testing.T) {
 			}
 			intent := automation.UIRequest{View: state.Find.ViewToken, Find: &automation.UIFindRequest{Action: "set", Query: cmdexec.Text("replacement")}}
 			cliUICall(t, a, req, "find", intent, "input_in_progress")
-			if hasHistory(p) && p.historyFind.Enabled || p.todo != nil && p.todo.Find.Enabled {
+			if hasHistory(p) && p.timeline.Find().Enabled || p.todo != nil && p.todo.Find.Enabled {
 				t.Fatal("find replaced an active search input")
 			}
 			tt.Compose("", 0)

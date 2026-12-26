@@ -72,10 +72,10 @@ func TestLocalAvatarsAreReadForVisibleAuthors(t *testing.T) {
 	s := a.current()
 	updates := make(chan func(), 64)
 	a.uiPost = func(fn func()) { updates <- fn }
-	if len(p.graph.Rows) == 0 {
+	if p.timeline.Visible() == 0 {
 		t.Fatal("fixture has no history")
 	}
-	commits, err := s.repo.CommitObjects(t.Context(), []string{p.graph.Rows[0].Commit.OID})
+	commits, err := s.repo.CommitObjects(t.Context(), []string{p.timeline.VisibleID(0)})
 	if err != nil || len(commits) != 1 {
 		t.Fatal(commits, err)
 	}
@@ -149,7 +149,7 @@ func TestLocalAvatarsAreReadForVisibleAuthors(t *testing.T) {
 		t.Fatal("a stopped lookup cannot start again")
 	}
 	a.prefs.AvatarSource = avatar.Local
-	if v := p.avatars; v.Emails()[commits[0].Author] != email && p.graph.Rows[0].Commit.Identity().Email == "" {
+	if v := p.avatars; v.Emails()[commits[0].Author] != email && p.timeline.Graph().Rows[0].Commit.Identity().Email == "" {
 		t.Fatal("summary author has no address", v.Emails())
 	}
 }

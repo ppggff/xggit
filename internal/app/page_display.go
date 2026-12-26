@@ -12,7 +12,7 @@ import (
 
 func detailMatchesSnapshot(p *page) bool {
 	old := p.detail.shown
-	return old != nil && p.commit.OID == old.commit.OID && p.Comparison == old.Comparison && p.mode == old.mode && p.Scope == old.Scope && p.Side == old.Side && p.fileBody.Full() == old.fileBody.Full() && (p.kind != pagekind.File || p.onlyFile == old.onlyFile && p.follow == old.follow && p.query.Path == old.query.Path)
+	return old != nil && p.commit.OID == old.commit.OID && p.Comparison == old.Comparison && p.mode == old.mode && p.Scope == old.Scope && p.Side == old.Side && p.fileBody.Full() == old.fileBody.Full() && (p.kind != pagekind.File || p.onlyFile == old.onlyFile && p.timeline.Follow() == old.timeline.Follow() && p.timeline.Criteria().Path == old.timeline.Criteria().Path)
 }
 
 // Context expansion, column layout and other display options do not change

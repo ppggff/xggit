@@ -86,18 +86,18 @@ func TestRemoveAppliedConditionPreservesActionAndOtherScopes(t *testing.T) {
 	if s.current() == nil {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
 	}
-	s.current().included = map[string]bool{"refs/heads/topic": true}
-	s.current().hidden = map[string]bool{"refs/heads/old": true}
-	s.current().referenceMode = "selected"
+	s.current().timeline = s.current().timeline.WithIncluded(map[string]bool{"refs/heads/topic": true})
+	s.current().timeline = s.current().timeline.WithHidden(map[string]bool{"refs/heads/old": true})
+	s.current().timeline = s.current().timeline.WithReferenceMode("selected")
 	p := s.current()
-	p.query = gitread.Query{Kind: "作者", Text: "Alice", Path: "src", Since: "2025-01-01"}
-	p.draft = p.draft.WithKind("提交 ID / 引用").WithText("abc123")
+	p.timeline = p.timeline.WithQuery(gitread.Query{Kind: "作者", Text: "Alice", Path: "src", Since: "2025-01-01"})
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithKind("提交 ID / 引用").WithText("abc123"))
 	conditions := historyConditions(s, p)
 	if len(conditions) != 5 {
 		t.Fatal(conditions)
 	}
-	next := withoutHistoryConditions(p, p.query, "text")
-	if next.Text != "" || p.query.Text != "Alice" || p.draft.Text() != "abc123" || next.Path != "src" {
+	next := withoutHistoryConditions(p, p.timeline.Query(), "text")
+	if next.Text != "" || p.timeline.Query().Text != "Alice" || p.timeline.Draft().Text() != "abc123" || next.Path != "src" {
 		t.Fatal("cleared action or unrelated query")
 	}
 	if same := withoutHistoryConditions(p, next, "include:refs/heads/topic"); !reflect.DeepEqual(same, next) {

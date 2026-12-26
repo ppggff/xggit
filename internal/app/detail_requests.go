@@ -1,8 +1,8 @@
 package app
 
 import (
-	"slices"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
 )
 
@@ -57,8 +57,8 @@ func rememberDetail(p *page) {
 	snapshot := &page{
 		pageState: p.detached(), commandInstance: p.commandInstance,
 		loadingSnapshot: true, detailDisplayOwner: p,
-		pageQueryState: pageQueryState{follow: p.follow, query: gitread.Query{Path: p.query.Path, Tips: slices.Clone(p.query.Tips)}},
-		compare:        p.compare.OfDetails(), compared: p.compared, info: p.info.Shown(),
+		historyPageState: historyPageState{timeline: history.State{}.WithFollow(p.timeline.Follow()).WithQuery(gitread.Query{Path: p.timeline.Criteria().Path, Tips: p.timeline.Tips()})},
+		compare:          p.compare.OfDetails(), compared: p.compared, info: p.info.Shown(),
 
 		infoReadingVersion: p.infoReadingVersion,
 
@@ -71,8 +71,8 @@ func rememberDetail(p *page) {
 		options := *p.readingOptions
 		snapshot.readingOptions = &options
 	}
-	for id := range p.selected.All() {
-		snapshot.selected.Add(id)
+	for id := range p.timeline.Selected().All() {
+		snapshot.timeline = snapshot.timeline.Adding(id)
 	}
 	p.detail.shown = snapshot
 }

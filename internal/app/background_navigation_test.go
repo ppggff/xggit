@@ -35,7 +35,7 @@ func TestBackgroundRangeReadKeepsNavigation(t *testing.T) {
 				wait := waitReadQueue(a, q, t)
 				s := a.current()
 				ensureUndoStorage(t, a)
-				target := p.commits[1].OID
+				target := p.timeline.ID(1)
 				creationGit(t, p.repo.Path, "branch", "scope-background", target)
 				refs, err := p.repo.Refs(t.Context())
 				if err != nil {
@@ -74,8 +74,8 @@ func TestBackgroundRangeReadKeepsNavigation(t *testing.T) {
 				}
 				before, focus, sibling := workspaceVisits(t, a), a.navigationFocus(), capturePage(todo)
 				done := waitReadLifecycle(t, a, q, r)
-				if done.Status != "completed" || p.commit.OID != target || command == "history.scope" && (len(p.commits) != 1 || !p.included[args.Target]) {
-					t.Fatal("original range not installed", done.Status, done.Error, p.commit.Subject(), len(p.commits))
+				if done.Status != "completed" || p.commit.OID != target || command == "history.scope" && (p.timeline.Len() != 1 || !p.timeline.Included()[args.Target]) {
+					t.Fatal("original range not installed", done.Status, done.Error, p.commit.Subject(), p.timeline.Len())
 				}
 				if a.navigationFocus() != focus || !reflect.DeepEqual(sibling, capturePage(todo)) || workspaceVisits(t, a) != before {
 					t.Fatal("range result changed focus, sibling, or recorded visits", s.navigation.index, trailPageIDs(s))
@@ -173,15 +173,15 @@ func TestExternalDisplayExpiresAcrossRoundTrip(t *testing.T) {
 					a.setExternalForeground(true)
 				}
 				before, focus, body, checked := workspaceVisits(t, a), a.navigationFocus(), p.fileBody.Model(), s.external.Checked()
-				count := len(p.commits)
+				count := p.timeline.Len()
 				deliver()
-				if p.fileBody.Model() != body || len(p.commits) != count || !s.external.Checked().Equal(checked) || phase != "observation" && !p.externalDirty || focus != a.navigationFocus() || before != workspaceVisits(t, a) {
+				if p.fileBody.Model() != body || p.timeline.Len() != count || !s.external.Checked().Equal(checked) || phase != "observation" && !p.externalDirty || focus != a.navigationFocus() || before != workspaceVisits(t, a) {
 					t.Fatal("an expired external display updated the page, observation, or visits")
 				}
 				a.maintainExternalReads()
 				externalDrain(t, a, p, q)
-				if phase == "working" && p.fileBody.Text() != "observed working edit\n" || phase == "history" && (len(p.commits) != 3 || p.externalDirty) || phase == "observation" && s.external.Checked().IsZero() {
-					t.Fatal("current display did not receive fresh data", len(p.commits), p.externalDirty, p.currentPath, s.external.Issue())
+				if phase == "working" && p.fileBody.Text() != "observed working edit\n" || phase == "history" && (p.timeline.Len() != 3 || p.externalDirty) || phase == "observation" && s.external.Checked().IsZero() {
+					t.Fatal("current display did not receive fresh data", p.timeline.Len(), p.externalDirty, p.currentPath, s.external.Issue())
 				}
 				if before != workspaceVisits(t, a) || focus != a.navigationFocus() {
 					t.Fatal("fresh external result changed visits or focus")

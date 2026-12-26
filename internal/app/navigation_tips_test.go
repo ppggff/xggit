@@ -28,10 +28,14 @@ func TestNavigationFrozenTipsKeepExactQueryAndDetachLiveState(t *testing.T) {
 	different := slices.Clone(tips)
 	different[len(different)/2], different[len(different)/2+1] = different[len(different)/2+1], different[len(different)/2]
 	push := func(k int, applied []string) {
-		p.row = k
-		p.commit = p.commits[k]
-		p.query.Tips = slices.Clone(applied)
-		p.requestedQuery = &QueryFailure{Query: cloneUIQuery(p.query), Status: "applied"}
+		p.timeline = p.timeline.WithRow(k)
+		p.commit = p.timeline.Commits()[k]
+		{
+			nextQuery := p.timeline.Query()
+			nextQuery.Tips = slices.Clone(applied)
+			p.timeline = p.timeline.WithQuery(nextQuery)
+		}
+		p.requestedQuery = &QueryFailure{Query: cloneUIQuery(p.timeline.Query()), Status: "applied"}
 		p.failedQuery = &QueryFailure{Query: gitread.Query{Tips: slices.Clone(different)}, Status: "failed"}
 		n.push(currentVisit(p))
 	}
@@ -56,13 +60,25 @@ func TestNavigationFrozenTipsKeepExactQueryAndDetachLiveState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p.query.Tips[1] = "live"
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Tips[1] = "live"
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	p.requestedQuery.Query.Tips[1] = "request"
 	p.failedQuery.Query.Tips[1] = "failed"
 	restoreHistoryWindow(p, first)
-	p.query.Tips[1] = "restored"
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Tips[1] = "restored"
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	applyPageInputs(p, *repeated.saved)
-	p.query.Tips[2] = "input"
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Tips[2] = "input"
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	p.requestedQuery.Query.Tips[2] = "input request"
 	after, err := json.Marshal(captureTrail(s))
 	if err != nil || !bytes.Equal(before, after) {
@@ -146,15 +162,15 @@ func TestNavigationFrozenTipsHistoryCommandsAfterRestore(t *testing.T) {
 	p := s.current()
 	runScope(t, a, wait, "only", "refs/heads/summaries", nil)
 	runScope(t, a, wait, "all", "", nil)
-	if len(p.query.Tips) < largeVisitTips || len(p.commits) != 2100 {
-		t.Fatal("expected the large applied scope", len(p.query.Tips), len(p.commits))
+	if len(p.timeline.Query().Tips) < largeVisitTips || p.timeline.Len() != 2100 {
+		t.Fatal("expected the large applied scope", len(p.timeline.Query().Tips), p.timeline.Len())
 	}
-	tips := slices.Clone(p.query.Tips)
-	first, last := p.commits[99].OID, p.commits[1900].OID
+	tips := slices.Clone(p.timeline.Query().Tips)
+	first, last := p.timeline.ID(99), p.timeline.ID(1900)
 	for _, oid := range []string{first, last} {
 		run("history.select", cmdexec.Args{Mode: "replace", Commits: []string{oid}, Cursor: oid})
 	}
-	p.draft = p.draft.WithText("unsubmitted")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted"))
 	saved := (workspaceState{Version: 2, Sessions: []savedSession{captureSessionReading(s)}})
 	raw, err := saved.MarshalJSON()
 	if err != nil {
@@ -175,8 +191,8 @@ func TestNavigationFrozenTipsHistoryCommandsAfterRestore(t *testing.T) {
 		position        int
 	}{{"navigation.back", first, index - 1}, {"navigation.forward", last, index}} {
 		run(step.command, cmdexec.Args{})
-		if s.current() != p || p.commit.OID != step.target || p.commit.SummaryOnly || p.draft.Text() != "unsubmitted" || !slices.Equal(p.query.Tips, tips) || s.navigation.index != step.position || len(s.navigation.visits) != n {
-			t.Fatalf("lost reading for %s, visits=%d current=%d tips=%d draft=%t detail=%t", step.command, len(s.navigation.visits), s.navigation.index, len(p.query.Tips), p.draft.Text() == "unsubmitted", p.commit.OID == step.target)
+		if s.current() != p || p.commit.OID != step.target || p.commit.SummaryOnly || p.timeline.Draft().Text() != "unsubmitted" || !slices.Equal(p.timeline.Query().Tips, tips) || s.navigation.index != step.position || len(s.navigation.visits) != n {
+			t.Fatalf("lost reading for %s, visits=%d current=%d tips=%d draft=%t detail=%t", step.command, len(s.navigation.visits), s.navigation.index, len(p.timeline.Query().Tips), p.timeline.Draft().Text() == "unsubmitted", p.commit.OID == step.target)
 		}
 	}
 
@@ -192,7 +208,7 @@ func TestNavigationFrozenTipsHistoryCommandsAfterRestore(t *testing.T) {
 		for p.restoring() || p.primaryJob.Busy || p.detailJob.Busy || p.fileJob.Busy || p.statsJob.Busy || s.moduleJob.Busy {
 			fileSelectionApply(t, queue)
 		}
-		if !primaryPageReady(p) || p.commit.OID != last || p.commit.SummaryOnly || p.draft.Text() != "unsubmitted" || !slices.Equal(tips, p.query.Tips) || s.navigation.index != index || len(s.navigation.visits) != n {
+		if !primaryPageReady(p) || p.commit.OID != last || p.commit.SummaryOnly || p.timeline.Draft().Text() != "unsubmitted" || !slices.Equal(tips, p.timeline.Query().Tips) || s.navigation.index != index || len(s.navigation.visits) != n {
 			t.Fatal("reopen lost the current destination or trail")
 		}
 		stops := s.navigation.visits
@@ -207,14 +223,18 @@ func TestNavigationFrozenTipsHistoryCommandsAfterRestore(t *testing.T) {
 func TestNavigationColdStopLeavesRestoreSourceUntouched(t *testing.T) {
 	_, s, p := selectionFixture(t, 3, 40)
 	tips := manyVisitTips(largeVisitTips)
-	p.query.Tips = slices.Clone(tips)
-	p.commit = p.commits[0]
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Tips = slices.Clone(tips)
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
+	p.commit = p.timeline.Commits()[0]
 	n := &s.navigation
 	*n = navigation{}
 	n.push(currentVisit(p))
 	prior := n.visits[0].saved.Query.Tips
 	saved := capturePage(p)
-	saved.Commit = p.commits[1].OID
+	saved.Commit = p.timeline.ID(1)
 	saved.RequestedQuery = &QueryFailure{Query: cloneUIQuery(saved.Query), Status: "applied"}
 	saved.FailedQuery = &QueryFailure{Query: cloneUIQuery(saved.Query), Status: "failed"}
 	original, requested, failed := &saved.Query.Tips[0], &saved.RequestedQuery.Query.Tips[0], &saved.FailedQuery.Query.Tips[0]

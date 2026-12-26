@@ -212,7 +212,7 @@ func (p *page) shownTag() tag.Target { return tag.Target{Name: p.tag.Name(), Obj
 // showTag makes the page one for that tag. The search field starts with its name.
 func (p *page) showTag(v tag.Target) {
 	p.pageState = p.withRevision(v.Object)
-	p.tag, p.draft = p.tag.WithName(v.Name), p.draft.WithText(v.Name)
+	p.tag, p.timeline = p.tag.WithName(v.Name), p.timeline.WithDraft(p.timeline.Draft().WithText(v.Name))
 }
 
 // savedSearchText is the search text of a saved page. A tag page keeps its name
@@ -221,7 +221,7 @@ func (p *page) savedSearchText() string {
 	if p.kind == pagekind.Tag {
 		return p.tag.Name()
 	}
-	return p.draft.Text()
+	return p.timeline.Draft().Text()
 }
 
 func (p *page) savedInputs() *pageInputs {

@@ -59,11 +59,11 @@ func TestSourceNavigationRestartAndColdMainRevisit(t *testing.T) {
 	a, home, source, wait := catalogActivationFixture(t)
 	s := a.current()
 	path := linkedNavigationTree(t, s)
-	home.draft = home.draft.WithText("main draft")
+	home.timeline = home.timeline.WithDraft(home.timeline.Draft().WithText("main draft"))
 	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: home.id})
 	readRun(t, a, wait, "worktree.activate", cmdexec.Args{Path: path})
 	linked := s.current()
-	linked.draft = linked.draft.WithText("linked draft")
+	linked.timeline = linked.timeline.WithDraft(linked.timeline.Draft().WithText("linked draft"))
 	readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	todo := s.current()
 	peer := openOtherNavigationRepo(t, a, wait)
@@ -106,11 +106,11 @@ func TestSourceNavigationRestartAndColdMainRevisit(t *testing.T) {
 	for bs.current().id != home.id && bs.navigation.can(-1) {
 		readRun(t, b, bw, "navigation.back", cmdexec.Args{})
 	}
-	if bs.current().id != home.id || bs.pages.At(0) != bs.current() || bs.repo.Location() != home.repo.Location() || bs.current().repo.Location() != bs.repo.Location() || bs.current().draft.Text() != "main draft" || bs.pages.Len() != 2 {
+	if bs.current().id != home.id || bs.pages.At(0) != bs.current() || bs.repo.Location() != home.repo.Location() || bs.current().repo.Location() != bs.repo.Location() || bs.current().timeline.Draft().Text() != "main draft" || bs.pages.Len() != 2 {
 		t.Fatal("cold visit lost its worktree, slot or reading")
 	}
 	readRun(t, b, bw, "worktree.activate", cmdexec.Args{Path: path})
-	if bs.current().id != linked.id || bs.current().draft.Text() != "linked draft" || bs.pages.At(1).id != todo.id {
+	if bs.current().id != linked.id || bs.current().timeline.Draft().Text() != "linked draft" || bs.pages.At(1).id != todo.id {
 		t.Fatal("linked main or secondary tab lost on return")
 	}
 }

@@ -39,7 +39,7 @@ func TestHistoryWorktreeBadgesUseClickedPathAcrossRefresh(t *testing.T) {
 	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
 	readRun(t, a, wait, "history.scope", cmdexec.Args{Mode: "only", Target: "refs/heads/" + p.repo.Branch})
 	readRun(t, a, wait, "history.scope", cmdexec.Args{Mode: "include", Target: "refs/heads/badge-topic", Enabled: cmdexec.Bool(true)})
-	p.draft = p.draft.WithText("unsubmitted history input")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted history input"))
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "thread:commit:" + p.commit.OID})
 	draft, _, err := collaborationDraft(a.collaboration.store.Snapshot(), a.collaborationSpace(s), p.id, p.collaboration.Editing)
 	if err != nil {

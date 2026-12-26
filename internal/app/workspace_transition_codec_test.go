@@ -27,9 +27,9 @@ func TestWorkspaceDirectDecodeRejectsTrailingBytesBeforeInstallation(t *testing.
 func TestLargeWorkspaceCatalogSnapshotsKeepDraftAndWireBytes(t *testing.T) {
 	a, p, ref, _ := catalogActivationFixture(t)
 	draft := strings.Repeat("unsubmitted <&> 草稿\n", 4500)
-	p.draft = p.draft.WithText(draft)
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText(draft))
 	r := waitReadLifecycle(t, a, fileSelectionQueue(a), a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", cmdexec.Args{Repository: ref.SourceID, Git: "/usr/bin/git"})))
-	if r.Status != "completed" || a.current().current() != p || p.draft.Text() != draft {
+	if r.Status != "completed" || a.current().current() != p || p.timeline.Draft().Text() != draft {
 		t.Fatal("source reload lost the draft", r.Status, r.Error)
 	}
 	data, err := os.ReadFile(filepath.Join(workspacePath(), "session.json"))
@@ -51,7 +51,7 @@ func TestLargeWorkspaceCatalogSnapshotsKeepDraftAndWireBytes(t *testing.T) {
 
 func TestLargePairedSnapshotKeepsIndependentRecoveryBytes(t *testing.T) {
 	a, _, p, _ := catalogClosureFixture(t)
-	p.draft = p.draft.WithText(strings.Repeat("draft<&>\n", 9500))
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText(strings.Repeat("draft<&>\n", 9500)))
 	next := a.prefs
 	next.HistoryBatch += 10
 	pair, err := a.preparePairedPreferenceSnapshot(next)

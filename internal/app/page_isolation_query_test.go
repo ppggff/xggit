@@ -11,27 +11,27 @@ func TestPageIsolationAppliedRefreshKeepsNewScopeIntent(t *testing.T) {
 	a, p, wait, main, topic := referenceFixture(t)
 	s := a.current()
 	readRun(t, a, wait, "history.scope", cmdexec.Args{Page: p.id, Mode: "only", Target: main})
-	applied := cloneFilterState(p.appliedFilter)
-	p.referenceMode = "selected"
-	p.included = map[string]bool{topic: true}
-	p.draft = p.draft.WithText("unsubmitted draft")
-	p.failedQuery = &QueryFailure{Kind: "history", Status: "failed", Scope: &filterState{ReferenceMode: "selected", Included: cloneFlags(p.included)}, Error: "fixture failure"}
+	applied := cloneFilterState(p.timeline.AppliedFilter())
+	p.timeline = p.timeline.WithReferenceMode("selected")
+	p.timeline = p.timeline.WithIncluded(map[string]bool{topic: true})
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted draft"))
+	p.failedQuery = &QueryFailure{Kind: "history", Status: "failed", Scope: &filterState{ReferenceMode: "selected", Included: cloneFlags(p.timeline.Included())}, Error: "fixture failure"}
 	before := captureInputs(p)
 	prepareHistoryRefresh(p)
 	q := restoreHistoryQuery(s, p, *p.listTarget(), a.historyBatchSize())
 	context := *p
-	context.referenceMode = applied.ReferenceMode
-	context.included, context.hidden = applied.Included, applied.Hidden
+	context.timeline = context.timeline.WithReferenceMode(applied.ReferenceMode)
+	context.timeline = context.timeline.WithIncluded(applied.Included).WithHidden(applied.Hidden)
 	if !reflect.DeepEqual(q.Tips, s.tips(&context)) {
 		t.Fatal("refresh submitted failed scope instead of Applied")
 	}
-	if !p.included[topic] || p.failedQuery == nil || !reflect.DeepEqual(before, captureInputs(p)) {
+	if !p.timeline.Included()[topic] || p.failedQuery == nil || !reflect.DeepEqual(before, captureInputs(p)) {
 		t.Fatal("refresh erased requested range or draft")
 	}
 	saved := decodeAppSavedPage(encodeAppSavedPage(capturePage(p)))
 	restored := newPage(p.repo, "restored", "history")
 	applyPageInputs(restored, saved)
-	if !restored.included[topic] || !restored.appliedFilter.Included[main] {
+	if !restored.timeline.Included()[topic] || !restored.timeline.AppliedFilter().Included[main] {
 		t.Fatal("durable state collapsed requested and applied ranges")
 	}
 }
@@ -40,14 +40,14 @@ func TestPageIsolationPendingQueryRestoresAsRetryableIntent(t *testing.T) {
 	_, p, _ := readingFixture(t)
 	request := QueryFailure{Kind: "history", Query: gitread.Query{Text: "submitted"}, Scope: &filterState{ReferenceMode: "selected", Included: map[string]bool{"refs/heads/topic": true}}}
 	trackQuery(p, request)
-	p.draft = p.draft.WithText("new unsubmitted draft")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("new unsubmitted draft"))
 	saved := decodeAppSavedPage(encodeAppSavedPage(capturePage(p)))
 	if p.requestedQuery.Status != "running" || saved.RequestedQuery.Status != "interrupted" {
 		t.Fatal("serialization mutated live task or lost interrupted intent")
 	}
 	restored := newPage(p.repo, "restored", "history")
 	applyPageInputs(restored, saved)
-	if restored.failedQuery == nil || restored.failedQuery.Query.Text != "submitted" || restored.draft.Text() != "new unsubmitted draft" || retryQueryDisabled(restored) != "" {
+	if restored.failedQuery == nil || restored.failedQuery.Query.Text != "submitted" || restored.timeline.Draft().Text() != "new unsubmitted draft" || retryQueryDisabled(restored) != "" {
 		t.Fatal("cold restore lost retry or submitted live draft")
 	}
 	p.primaryJob.Stop()
@@ -65,20 +65,20 @@ func TestPageIsolationRefreshDefersRunningQuery(t *testing.T) {
 	}
 	request := p.requestedQuery
 	generation := p.primaryJob.Seq
-	p.draft = p.draft.WithText("new unsubmitted draft")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("new unsubmitted draft"))
 	refreshed := a.ExecuteUICommand(commandRequest("page.refresh", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id}))))
 	if refreshed.Status != "completed" || !p.refreshPending || p.requestedQuery != request || p.primaryJob.Seq != generation {
 		t.Fatalf("refresh interrupted pending query: %s %+v", refreshed.Status, refreshed.Error)
 	}
 	query = waitReadLifecycle(t, a, queue, query)
-	if query.Status != "completed" || p.query.Text != "First" || p.draft.Text() != "new unsubmitted draft" {
+	if query.Status != "completed" || p.timeline.Query().Text != "First" || p.timeline.Draft().Text() != "new unsubmitted draft" {
 		t.Fatal("query terminal or draft lost", query.Status)
 	}
 	a.maintainExternalReads()
 	externalDrain(t, a, p, queue)
 	a.maintainExternalReads()
 	externalDrain(t, a, p, queue)
-	if p.refreshPending || p.externalDirty || p.query.Text != "First" || p.draft.Text() != "new unsubmitted draft" || s.current() != p {
+	if p.refreshPending || p.externalDirty || p.timeline.Query().Text != "First" || p.timeline.Draft().Text() != "new unsubmitted draft" || s.current() != p {
 		t.Fatal("deferred refresh did not preserve applied and draft")
 	}
 }

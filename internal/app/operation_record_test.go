@@ -26,8 +26,8 @@ func operationFixture(t *testing.T) (*App, *session, *page) {
 	if s.current() == nil {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
 	}
-	s.current().included = map[string]bool{}
-	s.current().hidden = map[string]bool{}
+	s.current().timeline = s.current().timeline.WithIncluded(map[string]bool{})
+	s.current().timeline = s.current().timeline.WithHidden(map[string]bool{})
 	a.sessions = workspacenav.Of(s)
 	return a, s, p
 }
@@ -148,8 +148,12 @@ func TestScopedRefMenuCapturesStateBeforeMutation(t *testing.T) {
 	a, _, wait := readingFixture(t)
 	s := a.current()
 	count := len(a.actions.Snapshot())
-	s.current().included["refs/heads/main"] = true
-	s.current().referenceMode = "selected"
+	{
+		nextIncluded := s.current().timeline.Included()
+		nextIncluded["refs/heads/main"] = true
+		s.current().timeline = s.current().timeline.WithIncluded(nextIncluded)
+	}
+	s.current().timeline = s.current().timeline.WithReferenceMode("selected")
 	tt := ui.NewTester(func(c *ui.Context) {
 		c.SetTheme(colors.Theme(""))
 		plan := a.newNavigationMenuPlan(s)

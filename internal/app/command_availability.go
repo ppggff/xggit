@@ -11,9 +11,10 @@ import (
 // resolved page and arguments without temporarily activating that page.
 type availabilityContext struct {
 	*App
-	owner *session
-	page  *page
-	args  cmdexec.Args
+	owner  *session
+	page   *page
+	args   cmdexec.Args
+	source string
 }
 type availabilityRule func(availabilityContext, commandDefinition) (bool, string)
 type availabilityProfile struct {
@@ -35,12 +36,10 @@ const (
 	availablePageRefresh    feature.AvailabilityID = "page-refresh"
 	availablePageCancel     feature.AvailabilityID = "page-cancel"
 	availableWorktree       feature.AvailabilityID = "working-tree"
-	availableHistoryScope   feature.AvailabilityID = "history-scope"
-	availableHistoryInput   feature.AvailabilityID = "history-input"
-	availableSettingsOpen   feature.AvailabilityID = "settings-open"
-	availableSSHOpen        feature.AvailabilityID = "ssh-open"
-	availableHistoryFold    feature.AvailabilityID = "history-fold"
-	availableHistoryLoad    feature.AvailabilityID = "history-load"
+
+	availableSettingsOpen feature.AvailabilityID = "settings-open"
+	availableSSHOpen      feature.AvailabilityID = "ssh-open"
+
 	availableResult         feature.AvailabilityID = feature.AvailableResult
 	availableReading        feature.AvailabilityID = "reading"
 	availableQueryRetry     feature.AvailabilityID = "query-retry"
@@ -155,26 +154,6 @@ func buildCommandAvailabilityProfiles() map[feature.AvailabilityID]availabilityP
 			}
 			return ""
 		})),
-		availableHistoryScope: base(availabilityCheck(func(a availabilityContext, _ commandDefinition) string {
-			if a.page == nil || !a.page.dynamicReferences() {
-				return "当前页面不支持历史筛选"
-			}
-			p := a.page
-			if p.restoreUnfinished() {
-				return "请等待本页历史恢复完成"
-			}
-			return ""
-		})),
-		availableHistoryInput: base(availabilityCheck(func(a availabilityContext, d commandDefinition) string {
-			p := a.page
-			if hasHistory(p) && !p.historyFilter().editable {
-				return historyReadingReason
-			}
-			if !hasHistory(p) && !(d.ID == "history.search" && p.kind == pagekind.Search) {
-				return "当前页面不支持历史筛选"
-			}
-			return ""
-		})),
 		availableSettingsOpen: base(availabilityCheck(func(a availabilityContext, _ commandDefinition) string {
 			if a.connections.VerifiesProgram() {
 				return "请等待 Git 探测结束，或先取消"
@@ -187,14 +166,6 @@ func buildCommandAvailabilityProfiles() map[feature.AvailabilityID]availabilityP
 			}
 			return ""
 		})),
-		availableHistoryFold: {rules: []availabilityRule{closing, owner, availabilityFinish(func(a availabilityContext, _ commandDefinition) string { return historyFoldDisabled(a.page) })}},
-		availableHistoryLoad: {rules: []availabilityRule{closing, owner, availabilityFinish(func(a availabilityContext, _ commandDefinition) string {
-			mode := a.args.Mode
-			if mode == "" {
-				mode = "all"
-			}
-			return historyLoadDisabled(a.page, mode)
-		})}},
 		availableResult: base(availabilityCheck(func(a availabilityContext, d commandDefinition) string {
 			if available := rows[d.ID]; available != nil {
 				return available(a, d)

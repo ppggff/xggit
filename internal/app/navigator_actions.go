@@ -260,7 +260,7 @@ func (a *App) rememberLoadedReadingPage(p *page) {
 		if p.kind == pagekind.Tag && !p.tagContent.Loaded() {
 			return
 		}
-		if (p.kind == pagekind.File || p.kind == pagekind.Revision) && len(p.commits) == 0 && !p.primaryJob.Completed {
+		if (p.kind == pagekind.File || p.kind == pagekind.Revision) && p.timeline.Len() == 0 && !p.primaryJob.Completed {
 			return
 		}
 		if p.kind == pagekind.Blame && !p.blame.Shown() {

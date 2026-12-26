@@ -39,7 +39,7 @@ func TestReceiptPersistenceDedicatedPanelQueryAndRestart(t *testing.T) {
 	a, _, p := selectionFixture(t, 2, 40)
 	dir := persistentReceiptStore(t, a)
 	legacy := seedOperation(a, "layout", "old uninstrumented", "")
-	r := auxiliaryRun(t, a, "message.open", cmdexec.Args{Target: p.commits[1].OID})
+	r := auxiliaryRun(t, a, "message.open", cmdexec.Args{Target: p.timeline.ID(1)})
 	dedicated := storedReceipts(t, a, r.ActionID)
 	if !dedicated.Summary.Available || dedicated.Summary.Count != 1 || dedicated.History.Items[0].ExecutionID != r.RequestID || dedicated.History.Items[0].Effects[0].Kind != "message.opened" || dedicated.History.Executions[0].Route != "dedicated" {
 		t.Fatal("dedicated fact not captured", dedicated)
@@ -85,7 +85,7 @@ func TestReceiptPersistenceAsyncCancelAndClearNeverCreateLateFacts(t *testing.T)
 		t.Run(map[bool]string{false: "cancel", true: "clear"}[clear], func(t *testing.T) {
 			a, p, q := historyReadFixture(t)
 			persistentReceiptStore(t, a)
-			r := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.commits[1].OID}})
+			r := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.timeline.ID(1)}})
 			if r.Status != "accepted" {
 				t.Fatal(r)
 			}
@@ -127,7 +127,7 @@ func TestReceiptPersistenceDisabledAndPanelRecoveryDoNotReplay(t *testing.T) {
 	a, _, p := selectionFixture(t, 2, 40)
 	persistentReceiptStore(t, a)
 	a.actions.SetEnabled(false)
-	r := auxiliaryRun(t, a, "message.open", cmdexec.Args{Target: p.commits[1].OID})
+	r := auxiliaryRun(t, a, "message.open", cmdexec.Args{Target: p.timeline.ID(1)})
 	if len(r.Receipts) != 1 || r.ActionID != "" || len(a.actions.Snapshot()) != 0 {
 		t.Fatal("recording switch controlled application effects")
 	}

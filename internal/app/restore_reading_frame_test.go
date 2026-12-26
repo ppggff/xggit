@@ -90,7 +90,7 @@ func TestRestoredCodeReadingThroughWorkspaceStartup(t *testing.T) {
 	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{p.repo.Head}})
 	selected := wait(a.ExecuteUICommand(a.pageCommandRequest("file.select", `{"path":"fixture.txt"}`)))
 	if selected.Status != "completed" {
-		t.Fatalf("file.select: %+v files=%+v commit=%s head=%s query=%+v", selected.Error, p.files, p.commit.OID, p.repo.Head, p.query)
+		t.Fatalf("file.select: %+v files=%+v commit=%s head=%s query=%+v", selected.Error, p.files, p.commit.OID, p.repo.Head, p.timeline.Query())
 	}
 	readRun(t, a, wait, "file.view", cmdexec.Args{Mode: "source"})
 	reading := p.fileBodyReadingValue().Code

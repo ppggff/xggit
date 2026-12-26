@@ -122,13 +122,13 @@ func TestReadingLayoutMatrixKeepsControlsReachable(t *testing.T) {
 							if i < 49 {
 								co.Parents = []string{fmt.Sprintf("%040x", i+2)}
 							}
-							p.commits = append(p.commits, co)
+							p.timeline = p.timeline.WithCommits(append(p.timeline.Commits(), co))
 						}
-						p.graph = graph.Build(p.commits, nil)
-						p.commit = p.commits[0]
-						p.selected.Add(p.commit.OID)
-						p.row = 0
-						p.Comparison = gitread.Comparison{Old: p.commits[1].OID, New: p.commit.OID}
+						p.timeline = p.timeline.WithGraph(graph.Build(p.timeline.Commits(), nil))
+						p.commit = p.timeline.Commits()[0]
+						p.timeline = p.timeline.Adding(p.commit.OID)
+						p.timeline = p.timeline.WithRow(0)
+						p.Comparison = gitread.Comparison{Old: p.timeline.ID(1), New: p.commit.OID}
 						p.files = p.files.WithFiles([]gitread.File{{Path: "src/long-directory/source_file.go", Status: "M", Stats: &gitread.LineStats{Added: 4, Deleted: 4}}}, p.mode == 1)
 						p.files = p.files.Arranged(p.mode == 1, true)
 						setFileIdentity(p, p.files.Files()[0])

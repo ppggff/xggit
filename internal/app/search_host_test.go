@@ -246,8 +246,8 @@ func TestSearchSnapshotRepeatedPendingRestoreKeepsDraftAnchorAndAppliedQuery(t *
 			fileSelectionApply(t, q)
 		}
 		ui.NewTester(func(c *ui.Context) { b.matchesView(c, owner, dest) }, 850, 330).Frame()
-		if len(dest.search.Matches()) != 300 || dest.search.Row() != 1 || dest.searchViewport() != wanted || dest.search.Query().Text != "target" || dest.draft.Text() != "unsubmitted [ draft" || len(b.commands.order) != 0 || dest.search.Delivery().Version != 0 || len(b.prefs.Searches) != 0 {
-			t.Fatal("snapshot replayed or lost actual state", dest.searchViewport(), wanted, dest.draft.Text(), b.error)
+		if len(dest.search.Matches()) != 300 || dest.search.Row() != 1 || dest.searchViewport() != wanted || dest.search.Query().Text != "target" || dest.timeline.Draft().Text() != "unsubmitted [ draft" || len(b.commands.order) != 0 || dest.search.Delivery().Version != 0 || len(b.prefs.Searches) != 0 {
+			t.Fatal("snapshot replayed or lost actual state", dest.searchViewport(), wanted, dest.timeline.Draft().Text(), b.error)
 		}
 		owner.stop()
 	}
@@ -364,8 +364,8 @@ func TestSearchFailedSnapshotRefreshRetriesAppliedQueryWithoutSubmittingDraft(t 
 	dest.primaryJob.Err = "transient grep failure"
 	roots := len(b.commands.order)
 	got := waitReadLifecycle(t, b, q, b.ExecuteUICommand(b.pageCommandRequest("page.refresh", "{}")))
-	if got.Status != "completed" || len(dest.search.Matches()) != len(p.search.Matches()) || dest.search.Query().Text != p.search.Query().Text || dest.draft.Text() != "unsubmitted [ draft" || dest.searchWaiting() || len(b.commands.order) != roots+1 || len(presentationFacts(got, "page.body.ready")) != 2 || len(b.prefs.Searches) != 0 {
-		t.Fatal("snapshot retry lost actual query/state", got.Status, got.Error, b.error, dest.draft.Text(), len(dest.search.Matches()), len(got.Receipts))
+	if got.Status != "completed" || len(dest.search.Matches()) != len(p.search.Matches()) || dest.search.Query().Text != p.search.Query().Text || dest.timeline.Draft().Text() != "unsubmitted [ draft" || dest.searchWaiting() || len(b.commands.order) != roots+1 || len(presentationFacts(got, "page.body.ready")) != 2 || len(b.prefs.Searches) != 0 {
+		t.Fatal("snapshot retry lost actual query/state", got.Status, got.Error, b.error, dest.timeline.Draft().Text(), len(dest.search.Matches()), len(got.Receipts))
 	}
 	s.stop()
 }
@@ -451,13 +451,13 @@ func TestSearchNativeRefreshPreservesLaterViewportAndFailedDraft(t *testing.T) {
 	}
 	failed := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageCommandRequest("history.search", string(cmdexec.EncodeArgs(cmdexec.Args{Kind: "code", Query: cmdexec.Text("["), Regexp: cmdexec.Bool(true)})))))
 	tt.Frame()
-	if failed.Status != "failed" || len(p.search.Matches()) != 300 || p.search.Query().Text != "target" || p.draft.Text() != "[" || p.searchViewport() != latest || len(presentationFacts(failed, "page.body.failed")) != 1 || len(presentationFacts(failed, "page.body.ready")) != 0 {
+	if failed.Status != "failed" || len(p.search.Matches()) != 300 || p.search.Query().Text != "target" || p.timeline.Draft().Text() != "[" || p.searchViewport() != latest || len(presentationFacts(failed, "page.body.failed")) != 1 || len(presentationFacts(failed, "page.body.ready")) != 0 {
 		t.Fatal("failed draft replaced accepted body", failed.Status, failed.Error, p.searchViewport(), latest)
 	}
 	retry := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageCommandRequest("page.refresh", "{}")))
 	tt.Frame()
-	if retry.Status != "completed" || p.draft.Text() != "[" || !p.draft.Regexp() || p.search.Query().Text != "target" || p.search.Query().Regexp || p.searchViewport() != latest {
-		t.Fatal("refresh submitted draft or lost applied result", retry.Status, retry.Error, p.draft.Text(), p.searchViewport())
+	if retry.Status != "completed" || p.timeline.Draft().Text() != "[" || !p.timeline.Draft().Regexp() || p.search.Query().Text != "target" || p.search.Query().Regexp || p.searchViewport() != latest {
+		t.Fatal("refresh submitted draft or lost applied result", retry.Status, retry.Error, p.timeline.Draft().Text(), p.searchViewport())
 	}
 }
 

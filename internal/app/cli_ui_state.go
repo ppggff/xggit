@@ -70,7 +70,7 @@ func (a *App) cliViewToken(s *session, p *page) string {
 	// The active diff side belongs to the reader, independent of file.side.
 	// A newly loaded directory can change file.next without changing the
 	// selected file, sort or filter. Scrolling and folding keep this order.
-	return cmdkernel.Key([]any{a.fileBodyScene(s, p), a.fileBodyDocumentIdentity(p), p.preview, p.displayedReading().side, p.commit.OID, p.selected.Revision(), rows, p.row,
+	return cmdkernel.Key([]any{a.fileBodyScene(s, p), a.fileBodyDocumentIdentity(p), p.preview, p.displayedReading().side, p.commit.OID, p.timeline.Selected().Revision(), rows, p.timeline.Row(),
 		p.fileJob.Seq, p.fileJob.Busy, p.detailJob.Seq, p.detailJob.Busy, p.primaryJob.Seq, p.primaryJob.Busy, p.detail.next.selected,
 		p.files.Generation(), p.files.Options(), p.todoListValue().Selected, a.automation.ui.steering, p.info.Hidden(), p.filesHidden, a.workspaceModalOpen()})
 }

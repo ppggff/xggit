@@ -14,8 +14,8 @@ const LargeBranchCommits = 2000
 // PreviousWindow is one frozen commit generation. Positions may be
 // empty for a folded view. OIDs and provenance are checked on reuse.
 type PreviousWindow struct {
-	Commits   []gitread.Commit
-	Positions graph.CommitIndex
+	commits   []gitread.Commit
+	positions graph.CommitIndex
 }
 
 // WindowRequest describes one immutable traversal. Publication, user drafts,
@@ -213,4 +213,9 @@ func ReadFindWindow(ctx context.Context, idx *gitread.HistoryIndex, start, end i
 		}
 	}
 	return (WindowRequest{ShareCommits: true}).layoutWindow(ctx, WindowResult{Commits: rows, Index: idx, Start: start, More: end < idx.Len()}, folds)
+}
+
+// Previous retains published summaries only for incremental reuse by the reader.
+func Previous(cs []gitread.Commit, layout graph.Layout) PreviousWindow {
+	return PreviousWindow{commits: cs, positions: layout.PublishedCommitIndex(cs)}
 }

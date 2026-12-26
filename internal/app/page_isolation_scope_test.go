@@ -12,25 +12,25 @@ func TestRemovingLastBranchRestoresAllHistoryOnItsOwnPage(t *testing.T) {
 	s := a.current()
 	other := newPage(p.repo, "independent", "history")
 	s.pages.Append(other)
-	p.draft = p.draft.WithText("keep main draft")
-	other.draft = other.draft.WithText("keep other draft")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("keep main draft"))
+	other.timeline = other.timeline.WithDraft(other.timeline.Draft().WithText("keep other draft"))
 	before := captureInputs(p)
 	readRun(t, a, wait, "history.scope", cmdexec.Args{Page: other.id, Mode: "only", Target: topic})
-	if !other.included[topic] || len(p.included) != 0 || s.current() != p || !reflect.DeepEqual(before, captureInputs(p)) {
+	if !other.timeline.Included()[topic] || len(p.timeline.Included()) != 0 || s.current() != p || !reflect.DeepEqual(before, captureInputs(p)) {
 		t.Fatal("background range command affected foreground")
 	}
 	readRun(t, a, wait, "history.scope", cmdexec.Args{Page: other.id, Mode: "include", Target: topic, Enabled: cmdexec.Bool(false)})
-	if other.referenceMode != "all" || len(s.tips(other)) == 0 || len(other.commits) == 0 {
+	if other.timeline.ReferenceMode() != "all" || len(s.tips(other)) == 0 || other.timeline.Len() == 0 {
 		t.Fatal("last branch removal failed to restore history")
 	}
 	saved := decodeAppSavedPage(encodeAppSavedPage(capturePage(other)))
 	restored := newPage(p.repo, "restored", "history")
 	applyPageInputs(restored, saved)
-	if restored.referenceMode != "all" || !reflect.DeepEqual(s.tips(restored), s.tips(p)) {
+	if restored.timeline.ReferenceMode() != "all" || !reflect.DeepEqual(s.tips(restored), s.tips(p)) {
 		t.Fatal("unrestricted history did not survive restore")
 	}
 	readRun(t, a, wait, "history.scope", cmdexec.Args{Page: p.id, Mode: "only", Target: main})
-	if len(other.included) != 0 || other.draft.Text() != "keep other draft" {
+	if len(other.timeline.Included()) != 0 || other.timeline.Draft().Text() != "keep other draft" {
 		t.Fatal("foreground command rewrote background")
 	}
 }
@@ -76,17 +76,27 @@ func TestPageIsolationDurableCarriersKeepCompletePage(t *testing.T) {
 
 func TestPageIsolationScopeDurableLargeDetachedValues(t *testing.T) {
 	_, p, _, _, _ := referenceFixture(t)
-	p.referenceMode = "selected"
-	for i := 0; i < 300; i++ {
-		p.included[string(rune(i+1000))] = true
+	p.timeline = p.timeline.WithReferenceMode("selected")
+	{
+		nextIncluded := p.timeline.Included()
+		for i := 0; i < 300; i++ {
+			nextIncluded[string(rune(i+1000))] = true
+		}
+		p.timeline = p.timeline.WithIncluded(nextIncluded)
 	}
+
 	saved := decodeAppSavedPage(encodeAppSavedPage(capturePage(p)))
 	if len(saved.Included) != 300 {
 		t.Fatal("durable range used truncated diagnostic summary")
 	}
-	for key := range p.included {
-		delete(p.included, key)
+	{
+		nextIncluded := p.timeline.Included()
+		for key := range nextIncluded {
+			delete(nextIncluded, key)
+		}
+		p.timeline = p.timeline.WithIncluded(nextIncluded)
 	}
+
 	if len(saved.Included) != 300 {
 		t.Fatal("snapshot aliases mutable page range")
 	}

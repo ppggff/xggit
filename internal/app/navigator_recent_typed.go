@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"path"
 	"strings"
+
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/history"
 	"xggit/internal/feature/search"
 	"xggit/internal/feature/tag"
 	"xggit/internal/gitread"
@@ -45,7 +47,7 @@ func reviveRevision(t *navPageTarget) (*navPageTarget, string) {
 	if !validRecentHistoryQuery(t.Query) {
 		return nil, "最近页面的版本或路径无效"
 	}
-	return buildPageTarget(&page{pageQueryState: pageQueryState{query: *t.Query}, pageState: pageState{kind: pagekind.Revision}}), ""
+	return buildPageTarget(&page{historyPageState: historyPageState{timeline: history.State{}.WithQuery(*t.Query)}, pageState: pageState{kind: pagekind.Revision}}), ""
 }
 func reviveTag(t *navPageTarget) (*navPageTarget, string) {
 	if !historyread.FixedRevision(t.Revision) || t.Name == "" || strings.ContainsRune(t.Name, 0) {
@@ -146,12 +148,12 @@ func (a *App) rebuildRecentTypedPage(e *cmdexec.Execution, s *session, v navVisi
 			// Prepare the initial selection on the private candidate. Rebuilding
 			// publishes the complete page, rather than changing its target later.
 			if p.kind == pagekind.Revision {
-				applied := installedFilterState(p.query, currentFilter(s, p))
-				p.appliedFilter = &applied
-				if len(p.commits) > 0 {
-					p.row = 0
-					p.selected.Add(p.commits[0].OID)
-					a.applySelectedCommitState(p, p.commits[0])
+				applied := installedFilterState(p.timeline.Query(), currentFilter(s, p))
+				p.timeline = p.timeline.WithAppliedFilter(&applied)
+				if p.timeline.Len() > 0 {
+					p.timeline = p.timeline.WithRow(0)
+					p.timeline = p.timeline.Adding(p.timeline.ID(0))
+					a.applySelectedCommitState(p, p.timeline.Commit(0))
 				}
 			}
 			opening, err := a.preparePageOpen(s, origin, pageOpenPlan{destination: p, create: true, activate: true})
@@ -167,7 +169,7 @@ func (a *App) rebuildRecentTypedPage(e *cmdexec.Execution, s *session, v navVisi
 				return
 			}
 			if p.kind == pagekind.Revision {
-				if len(p.commits) > 0 {
+				if p.timeline.Len() > 0 {
 					a.readCommandDetail(e, p)
 				}
 			}
@@ -207,7 +209,7 @@ func (*App) reopenSearch(ctx context.Context, r *gitread.Repo, t *navPageTarget,
 		return nil, err
 	}
 	return func(p *page) {
-		p.pageState, p.draft = p.withRevision(t.Revision), p.draft.WithText(t.Text).WithRegexp(t.Regexp)
+		p.pageState, p.timeline = p.withRevision(t.Revision), p.timeline.WithDraft(p.timeline.Draft().WithText(t.Text).WithRegexp(t.Regexp))
 		p.fillResults(t.Subset, results)
 	}, nil
 }

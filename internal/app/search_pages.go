@@ -139,7 +139,7 @@ func (a *App) selectedSearchTab(s *session, p *page) {
 	}
 	q := newPage(p.repo, "", pagekind.Search)
 	q.pageState = q.withRevision(p.sourceRev)
-	q.draft = q.draft.WithText(query.Text).WithRegexp(query.Regexp)
+	q.timeline = q.timeline.WithDraft(q.timeline.Draft().WithText(query.Text).WithRegexp(query.Regexp))
 	q.fillResults(subset, search.ResultsOf(query, searchread.Result{Hits: slices.Clone(hits), Index: searchread.Index(hits)}))
 	if !a.addPage(s, q) {
 		return

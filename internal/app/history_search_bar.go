@@ -1,5 +1,8 @@
 package app
 
+// Native mount. Assemble search controls and the visible term selections for the
+// history frame.
+
 import (
 	"fmt"
 	"slices"
@@ -20,7 +23,7 @@ func (f *historyFrame) termChips(v *historyview.Values, terms []gitread.HistoryT
 	if locate {
 		scope, copyTarget = "locate", "locate-expression"
 	}
-	selected := f.page.selectionForTerms(scope, terms)
+	selected := f.page.timeline.SelectionForTerms(scope, terms)
 	groups := searchterm.Groups(terms)
 	copyAction := f.item(f.tr("复制搜索表达式"), "clipboard.copy", cmdexec.Args{Kind: "condition", Target: copyTarget}, false, false)
 	for i, t := range terms {
@@ -47,10 +50,10 @@ func (f *historyFrame) termChips(v *historyview.Values, terms []gitread.HistoryT
 			return f.control(name, icon, id, cmdexec.Args{Mode: mode, Target: target}, false, false)
 		}
 		menu := []historyview.MenuItem{f.item(f.tr("排除"), id, cmdexec.Args{Mode: "exclude", Target: target}, false, t.Exclude)}
-		marked := selected.anchor >= 0 && i >= min(selected.anchor, selected.end) && i <= max(selected.anchor, selected.end)
+		marked := selected.Anchor >= 0 && i >= min(selected.Anchor, selected.End) && i <= max(selected.Anchor, selected.End)
 		mark := f.item(f.tr("选择条件"), "search.input", cmdexec.Args{Target: "mark:" + scope + ":" + target}, false, false)
 		if marked {
-			menu = append(menu, f.item(f.tr("添加分组"), id, cmdexec.Args{Mode: "group", Target: selected.rangeTarget()}, false, false))
+			menu = append(menu, f.item(f.tr("添加分组"), id, cmdexec.Args{Mode: "group", Target: selected.RangeTarget()}, false, false))
 		}
 		menu = append(menu, mark, copyAction)
 		chip := historyview.Condition{Key: click.Key, Disabled: click.Disabled, Label: label, Accessible: label, Tooltip: label + " · " + f.tr("Shift 点击选择范围"), Icon: "search", Remove: control(f.tr("移除筛选条件：")+label, "remove", "close"), Menu: menu, Mark: mark.Key, Highlighted: marked}
@@ -66,7 +69,7 @@ func (f *historyFrame) termChips(v *historyview.Values, terms []gitread.HistoryT
 				copyAction,
 			}
 			marker := func(label string) historyview.GroupMark {
-				item := f.item(label, "search.input", cmdexec.Args{Target: "pair:" + scope + ":" + target}, false, selected.pair == target)
+				item := f.item(label, "search.input", cmdexec.Args{Target: "pair:" + scope + ":" + target}, false, selected.Pair == target)
 				return historyview.GroupMark{Key: item.Key, Label: label, Active: item.Checked, Depth: g.Depth, Menu: groupMenu}
 			}
 			if g.First == i {
@@ -104,7 +107,7 @@ func (a *App) historySearchBar(f *historyFrame, v *historyview.Values, locate hi
 	}
 	p := f.page
 	if v.LocateMode {
-		find := p.historyFind
+		find := p.timeline.Find()
 		v.Kind, v.Regexp = find.Kind, find.Regexp
 		if v.Kind == "" {
 			v.Kind = "commit"
@@ -135,25 +138,25 @@ func (a *App) historySearchBar(f *historyFrame, v *historyview.Values, locate hi
 			v.FindStatus = ""
 		}
 	} else {
-		if p.draft.Kind() == gitread.ExpressionKind {
+		if p.timeline.Draft().Kind() == gitread.ExpressionKind {
 			v.Query.Value = ""
 			v.Kind = "commit"
 			v.Regexp = false
 		}
-		if p.query.Kind == gitread.ExpressionKind && p.query.Text != "" {
+		if p.timeline.Criteria().Kind == gitread.ExpressionKind && p.timeline.Criteria().Text != "" {
 			v.Query.Placeholder = f.tr("继续添加条件…")
 		}
 		if v.Kind != "ref" && v.Kind != "code" {
 			mode := "append"
 			// Legacy queries still show the applied text inside the editable field.
 			// Replacing that text must not silently add the previous value as a term.
-			if p.query.Text != "" && p.query.Kind != gitread.ExpressionKind && !searchterm.IsExpression(v.Kind, v.Query.Value, v.Regexp) {
+			if p.timeline.Criteria().Text != "" && p.timeline.Criteria().Kind != gitread.ExpressionKind && !searchterm.IsExpression(v.Kind, v.Query.Value, v.Regexp) {
 				mode = ""
 			}
-			if p.draft.Term() != "" {
+			if p.timeline.Draft().Term() != "" {
 				mode = "replace"
 			}
-			v.Search = f.control(f.tr("搜索"), "search", "history.search", cmdexec.Args{Mode: mode, Target: p.draft.Term()}, false, false)
+			v.Search = f.control(f.tr("搜索"), "search", "history.search", cmdexec.Args{Mode: mode, Target: p.timeline.Draft().Term()}, false, false)
 			v.ClearQuery = f.control(f.tr("清除历史搜索"), "close", "search.input", cmdexec.Args{Query: cmdexec.Text("")}, false, false)
 		}
 		filter := p.historyFilter()
@@ -171,12 +174,12 @@ func (a *App) historySearchBar(f *historyFrame, v *historyview.Values, locate hi
 		}
 	}
 	v.ShowRegexp = v.Kind != "ref" && v.Kind != "path" && v.Kind != "date"
-	v.Expression = searchterm.IsExpression(v.Kind, v.Query.Value, v.Regexp) && ((v.LocateMode && p.historyFind.Editing == "") || (!v.LocateMode && p.draft.Term() == ""))
+	v.Expression = searchterm.IsExpression(v.Kind, v.Query.Value, v.Regexp) && ((v.LocateMode && p.timeline.Find().Editing == "") || (!v.LocateMode && p.timeline.Draft().Term() == ""))
 	var syntax error
 	if v.LocateMode {
 		syntax = locate.draftErr
 	} else if v.Expression {
-		_, syntax = searchterm.Parse(v.Query.Value, p.query.Terms())
+		_, syntax = searchterm.Parse(v.Query.Value, p.timeline.Terms())
 	}
 	if syntax != nil {
 		v.Search.Disabled = true
@@ -202,11 +205,11 @@ func (a *App) historySearchBar(f *historyFrame, v *historyview.Values, locate hi
 	}
 	if n := len(v.Conditions); n > 1 || n == 1 && !v.Conditions[0].Applied {
 		label, icon := f.tr("收起已应用条件"), "up"
-		if p.conditionsHidden {
+		if p.timeline.ConditionsHidden() {
 			label, icon = fmt.Sprintf(f.tr("条件 · %d"), n), ""
 		}
-		v.HideConditions = f.control(label, icon, "layout.panel", cmdexec.Args{Panel: "conditions", Visible: cmdexec.Bool(p.conditionsHidden)}, false, false)
-		if p.conditionsHidden {
+		v.HideConditions = f.control(label, icon, "layout.panel", cmdexec.Args{Panel: "conditions", Visible: cmdexec.Bool(p.timeline.ConditionsHidden())}, false, false)
+		if p.timeline.ConditionsHidden() {
 			v.HideConditions.Tooltip = f.tr("展开已应用条件")
 		}
 	}
@@ -241,17 +244,17 @@ func historySearchState(s *session, p *page) *UIHistorySearch {
 	}
 	b := &p.enrich
 	filter := p.historyFilter()
-	v := &UIHistorySearch{CanEdit: filter.editable, FilterStatus: filter.status, FilterAction: filter.action, Terms: p.query.Terms(), Paused: s.enrichmentPaused, Edit: p.draft.Term(), Hidden: b.hidden, Loaded: b.done, Total: b.total, Retry: b.attempt}
-	selected := p.selectionForTerms("filter", v.Terms)
-	find := p.historyFind
+	v := &UIHistorySearch{CanEdit: filter.editable, FilterStatus: filter.status, FilterAction: filter.action, Terms: p.timeline.Terms(), Paused: s.suspension.Paused(), Edit: p.timeline.Draft().Term(), Hidden: b.state.Hidden(), Loaded: b.state.Progress().Done, Total: b.state.Progress().Total, Retry: b.state.Progress().Attempt}
+	selected := p.timeline.SelectionForTerms("filter", v.Terms)
+	find := p.timeline.Find()
 	pinned, _ := gitread.DecodeTerms(find.Pinned)
 	if find.Enabled {
-		if other := p.selectionForTerms("locate", pinned); other.anchor >= 0 {
+		if other := p.timeline.SelectionForTerms("locate", pinned); other.Anchor >= 0 {
 			selected = other
 		}
 	}
-	if selected.anchor >= 0 {
-		v.Selection, v.Pair, v.SelectionMode = selected.rangeTarget(), selected.pair, selected.scope
+	if selected.Anchor >= 0 {
+		v.Selection, v.Pair, v.SelectionMode = selected.RangeTarget(), selected.Pair, selected.Scope
 	}
 	if find.Enabled {
 		l := p.historyLocate()
@@ -262,8 +265,8 @@ func historySearchState(s *session, p *page) *UIHistorySearch {
 			v.SyntaxHint = l.draftErr.Error()
 		}
 	} else {
-		if searchterm.IsExpression(searchterm.KindID(p.draft.Kind()), p.draft.Text(), p.draft.Regexp()) {
-			if _, err := searchterm.Parse(p.draft.Text(), v.Terms); err != nil {
+		if searchterm.IsExpression(searchterm.KindID(p.timeline.Draft().Kind()), p.timeline.Draft().Text(), p.timeline.Draft().Regexp()) {
+			if _, err := searchterm.Parse(p.timeline.Draft().Text(), v.Terms); err != nil {
 				v.SyntaxHint = err.Error()
 			}
 		}

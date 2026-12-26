@@ -1,18 +1,17 @@
 package app
 
 import (
-	"crypto/sha256"
 	"encoding/json"
 	"fmt"
-
 	"strconv"
 	"strings"
+
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/feature/body"
 	"xggit/internal/feature/compare"
-
+	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 	"xggit/internal/preferences"
@@ -33,7 +32,7 @@ func globalReadingPresentation(id string, args cmdexec.Args) bool {
 	return id == "layout.resize" && !sharedLayoutPanel(args.Panel) || id == "editor.configure" && args.Scope == "defaults" || id == "layout.panel" && args.Panel == "sidebar"
 }
 func textPresentation(kind, field, value string) feature.PresentationSummary {
-	return feature.PresentationSummary{Kind: kind, Field: field, Bytes: len(value), TextKey: fmt.Sprintf("%x", sha256.Sum256([]byte(value)))}
+	return feature.TextPresentation(kind, field, value)
 }
 func editorPresentation(p prefs) feature.PresentationSummary {
 	columns := 2
@@ -230,12 +229,12 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 			if !hasHistory(p) {
 				return fail("当前页面不支持历史筛选")
 			}
-			before.Visible = !p.conditionsHidden
+			before.Visible = !p.timeline.ConditionsHidden()
 		case "filters":
 			if !hasHistory(p) {
 				return fail("当前页面不支持历史筛选")
 			}
-			before.Visible = p.filtersOpen
+			before.Visible = p.timeline.FiltersOpen()
 		case "search-records":
 			if !hasHistory(p) && p.kind != pagekind.Search {
 				return fail("当前页面没有搜索输入")
@@ -280,11 +279,11 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 				p.filesHidden = !*args.Visible
 				rememberDetail(p)
 			case "conditions":
-				p.conditionsHidden = !*args.Visible
+				p.timeline = p.timeline.WithConditionsHidden(!*args.Visible)
 			case "filters":
-				p.filtersOpen = *args.Visible
+				p.timeline = p.timeline.WithFiltersOpen(*args.Visible)
 				if !*args.Visible {
-					p.conditionFocus = ""
+					p.timeline = p.timeline.WithConditionFocus("")
 				}
 			case "search-records":
 				p.searchPanel = p.searchPanel.Showing(*args.Visible)
@@ -309,18 +308,18 @@ func (a *App) searchInputPlan(p *page, args cmdexec.Args) (before, after feature
 	}
 	field := args.Target
 	if hasHistory(p) && (strings.HasPrefix(field, "mark:") || strings.HasPrefix(field, "pair:")) {
-		selection, e := p.selectTerms(field)
+		selection, e := p.timeline.SelectTerms(field)
 		if e != nil {
 			err = e
 			return
 		}
-		before = textPresentation("history-term-selection", "range", p.termSelection.token())
-		after = textPresentation("history-term-selection", "range", selection.token())
-		swap = func() { p.termSelection = selection }
+		before = textPresentation("history-term-selection", "range", p.timeline.TermSelection().Token())
+		after = textPresentation("history-term-selection", "range", selection.Token())
+		swap = func() { p.timeline = p.timeline.WithTermSelection(selection) }
 		return
 	}
 	if strings.HasPrefix(field, "term:") && hasHistory(p) {
-		terms := p.query.Terms()
+		terms := p.timeline.Terms()
 		target := strings.TrimPrefix(field, "term:")
 		i, e := searchterm.Index(target, len(terms))
 		if e != nil {
@@ -328,12 +327,12 @@ func (a *App) searchInputPlan(p *page, args cmdexec.Args) (before, after feature
 			return
 		}
 		term := terms[i]
-		before = textPresentation("search-input", "text", p.draft.Text())
+		before = textPresentation("search-input", "text", p.timeline.Draft().Text())
 		after = textPresentation("search-input", "text", term.Text)
 		after.Serial = p.historyFocusSerial + 1
 		swap = func() {
-			p.draft = p.draft.EditTerm(target, term)
-			p.conditionFocus = "text"
+			p.timeline = p.timeline.WithDraft(p.timeline.Draft().EditTerm(target, term))
+			p.timeline = p.timeline.WithConditionFocus("text")
 			p.historyFocusSerial++
 		}
 		return
@@ -354,13 +353,13 @@ func (a *App) searchInputPlan(p *page, args cmdexec.Args) (before, after feature
 		return
 	}
 	if field == "text" && args.Query != nil || args.Kind != "" || args.Regexp != nil {
-		before = textPresentation("search-input", "text", p.draft.Text())
-		before.Value = searchterm.KindID(p.draft.Kind())
-		before.Regexp = p.draft.Regexp()
+		before = textPresentation("search-input", "text", p.timeline.Draft().Text())
+		before.Value = searchterm.KindID(p.timeline.Draft().Kind())
+		before.Regexp = p.timeline.Draft().Regexp()
 		after = before
-		text := p.draft.Text()
-		kind := p.draft.Kind()
-		regexp := p.draft.Regexp()
+		text := p.timeline.Draft().Text()
+		kind := p.timeline.Draft().Kind()
+		regexp := p.timeline.Draft().Regexp()
 		if kind == gitread.ExpressionKind {
 			text, kind, regexp = "", "提交", false
 			after = textPresentation("search-input", "text", "")
@@ -384,9 +383,9 @@ func (a *App) searchInputPlan(p *page, args cmdexec.Args) (before, after feature
 			after.Regexp = regexp
 		}
 		swap = func() {
-			p.draft = p.draft.WithText(text).WithKind(kind).WithRegexp(regexp)
+			p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText(text).WithKind(kind).WithRegexp(regexp))
 			if args.Query != nil && text == "" {
-				p.draft = p.draft.StopTermEdit()
+				p.timeline = p.timeline.WithDraft(p.timeline.Draft().StopTermEdit())
 			}
 		}
 		return
@@ -407,11 +406,11 @@ func (a *App) searchInputPlan(p *page, args cmdexec.Args) (before, after feature
 		old := ""
 		switch field {
 		case "path":
-			old = p.draft.Filter().Path
+			old = p.timeline.Draft().Filter().Path
 		case "since":
-			old = p.draft.Filter().Since
+			old = p.timeline.Draft().Filter().Since
 		case "until":
-			old = p.draft.Filter().Until
+			old = p.timeline.Draft().Filter().Until
 		default:
 			err = fmt.Errorf("未知筛选输入字段")
 			return
@@ -419,7 +418,7 @@ func (a *App) searchInputPlan(p *page, args cmdexec.Args) (before, after feature
 		before = textPresentation("filter-input", field, old)
 		after = textPresentation("filter-input", field, *args.Query)
 		swap = func() {
-			filter := p.draft.Filter()
+			filter := p.timeline.Draft().Filter()
 			switch field {
 			case "path":
 				filter.Path = *args.Query
@@ -428,13 +427,13 @@ func (a *App) searchInputPlan(p *page, args cmdexec.Args) (before, after feature
 			case "until":
 				filter.Until = *args.Query
 			}
-			p.draft = p.draft.WithFilter(filter)
+			p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithFilter(filter))
 		}
 		return
 	}
 	// Condition chips open/focus their existing applied value, without executing
 	// a query or submitting the unrelated search/path/date input drafts.
-	draft := p.draft.Filter()
+	draft := p.timeline.Draft().Filter()
 	focus := field
 	if field != "text" && field != "path" && field != "since" && field != "until" {
 		found := false
@@ -456,7 +455,7 @@ func (a *App) searchInputPlan(p *page, args cmdexec.Args) (before, after feature
 	} else if field != "text" {
 		draft = appliedFilterDraft(p)
 	}
-	before = feature.PresentationSummary{Kind: "filter-focus", Field: p.conditionFocus, Visible: p.filtersOpen}
+	before = feature.PresentationSummary{Kind: "filter-focus", Field: p.timeline.ConditionFocus(), Visible: p.timeline.FiltersOpen()}
 	after = before
 	after.Field = focus
 	if focus != "text" {
@@ -464,12 +463,12 @@ func (a *App) searchInputPlan(p *page, args cmdexec.Args) (before, after feature
 	}
 	after.Target = 1
 	swap = func() {
-		p.draft = p.draft.WithFilter(draft)
-		p.conditionFocus = focus
+		p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithFilter(draft))
+		p.timeline = p.timeline.WithConditionFocus(focus)
 		if focus != "" {
 			p.historyFocusSerial++
 		}
-		p.filtersOpen = after.Visible
+		p.timeline = p.timeline.WithFiltersOpen(after.Visible)
 	}
 	return
 }
@@ -486,7 +485,7 @@ func (a *App) applyReadingPresentation(e *cmdexec.Execution, v *readLifecycleInt
 	}
 	// Clearing a reference draft also revokes the pending locate it initiated.
 	// Other pages may own the repository's newer locate and remain untouched.
-	if v.id == "search.input" && v.origin != nil && v.origin.draft.Kind() == "提交 ID / 引用" && v.args.Query != nil && *v.args.Query == "" && (v.args.Target == "" || v.args.Target == "text") {
+	if v.id == "search.input" && v.origin != nil && v.origin.timeline.Draft().Kind() == "提交 ID / 引用" && v.args.Query != nil && *v.args.Query == "" && (v.args.Target == "" || v.args.Target == "text") {
 		for _, old := range a.commands.executions {
 			if locateOf(old) != nil && old.Kernel.Running() && locateOf(old).source == v.origin {
 				a.cancelLocationExecution(old, "superseded", "Reference input cleared")
@@ -524,7 +523,7 @@ func (a *App) applyReadingPresentation(e *cmdexec.Execution, v *readLifecycleInt
 }
 
 func appliedFilterDraft(p *page) gitread.HistoryFilter {
-	return gitread.HistoryFilter{Path: p.query.Path, Since: p.query.Since, Until: p.query.Until}
+	return gitread.HistoryFilter{Path: p.timeline.Criteria().Path, Since: p.timeline.Criteria().Since, Until: p.timeline.Criteria().Until}
 }
 
 func (a *App) invokeReadingPresentation(p *page, id, source string, args cmdexec.Args) cmdexec.Result {
@@ -555,18 +554,8 @@ func (a *App) readingPresentationAvailability(id string, p *page) string {
 		}
 	case "page.top":
 		return p.pageListTopDisabled()
-	case "history.background", "history.find":
-		if !p.hasCommitTable() {
-			return "当前页面没有历史列表"
-		}
-		filter := p.historyFilter()
-		if id == "history.background" && filter.reading || id == "history.find" && !filter.editable {
-			return historyReadingReason
-		}
-	case "file.history.configure":
-		if p.kind != pagekind.File {
-			return "请先打开文件历史"
-		}
+	case "history.background", "history.find", "file.history.configure":
+		return historyConditionsFor(p).Disabled(id, "")
 	case "file.load":
 		return p.fileBody.LoadDisabled(p.currentPath)
 
@@ -576,27 +565,7 @@ func (a *App) readingPresentationAvailability(id string, p *page) string {
 func (a *App) readingPresentationFormField(id, field string) bool {
 	v := a.commands.panel.values
 	if id == "history.search" || id == "history.find" {
-		fields := fieldsForTermEdit(v["mode"])
-		edit := fields != (termEditFields{})
-		effective := v["scope"] == "effective"
-		switch field {
-		case "scope":
-			return edit
-		case "join":
-			return fields.join && (effective || v["mode"] == "join")
-		}
-		if edit {
-			switch field {
-			case "target":
-				return fields.target
-			case "query":
-				return fields.expression
-			case "kind", "regexp":
-				return fields.expression && !effective && id == "history.search"
-			case "direction":
-				return false
-			}
-		}
+		return history.TermField(id, field, v)
 	}
 	if id == "editor.configure" && field == "tabWidth" {
 		return v["scope"] == "defaults"

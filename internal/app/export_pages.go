@@ -76,11 +76,11 @@ func (h exportHost) Source() export.Source {
 		}}
 	}
 	if hasHistory(p) {
-		v.History = &export.History{Token: historyProjectionToken(p), SelectionToken: historySelectionToken(p), Repo: p.repo, Query: cloneUIQuery(p.query), Index: p.historyIndex, Rows: func(selected bool) []gitread.Commit {
+		v.History = &export.History{Token: historyProjectionToken(p), SelectionToken: historySelectionToken(p), Repo: p.repo, Query: p.timeline.Query(), Index: p.historyIndex, Rows: func(selected bool) []gitread.Commit {
 			if selected {
 				return selectedHistory(p)
 			}
-			return slices.Clone(p.commits)
+			return p.timeline.Commits()
 		}}
 	}
 	return v

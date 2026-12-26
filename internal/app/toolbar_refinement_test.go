@@ -341,8 +341,8 @@ func TestDetailModeNavigationCancelsPendingMode(t *testing.T) {
 	if err != nil || len(cs) < 2 {
 		t.Fatal(err)
 	}
-	p.query = gitread.Query{Tips: []string{p.repo.Head}}
-	p.commits = cs
+	p.timeline = p.timeline.WithQuery(gitread.Query{Tips: []string{p.repo.Head}})
+	p.timeline = p.timeline.WithCommits(cs)
 	readRun(t, a, wait, "history.locate", cmdexec.Args{Target: cs[1].OID})
 	s.navigation.push(currentVisit(p))
 	readRun(t, a, wait, "history.locate", cmdexec.Args{Target: cs[0].OID})

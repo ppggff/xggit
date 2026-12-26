@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Combine the shared table with history or
+// comparison selection and local filtering.
+
 import "slices"
 
 // historyTable is the displayed row order, distinct from both the repository
@@ -16,7 +19,7 @@ type historyTable struct {
 
 func (p *page) displayedHistory() historyTable {
 	list := p.historyListProjection()
-	t := historyTable{historyListProjection: list, unfiltered: len(list.layout.Rows), cursor: historyGraphCursor(p), cursorRow: p.row}
+	t := historyTable{historyListProjection: list, unfiltered: list.layout.Len(), cursor: historyGraphCursor(p), cursorRow: p.timeline.Row()}
 	if list.mode == "" {
 		t.selected = p.observation.selectedIDs(p)
 		return t
@@ -34,8 +37,8 @@ func (p *page) displayedHistory() historyTable {
 	// A comparison may hide one or both endpoints. Only visible rows
 	// participate in selection and relative navigation, even during inspection.
 	t.cursorRow = -1
-	for i, row := range t.layout.Rows {
-		id := row.Commit.OID
+	for i := range t.layout.Len() {
+		id := t.layout.ID(i)
 		if id == t.cursor {
 			t.cursorRow = i
 		}
@@ -59,7 +62,7 @@ func (t historyTable) window(p *page) *UIHistoryWindow {
 	if t.mode == "" {
 		return historyWindow(p)
 	}
-	w := &UIHistoryWindow{Loaded: len(t.layout.Rows), TotalKnown: !t.partial}
+	w := &UIHistoryWindow{Loaded: t.layout.Len(), TotalKnown: !t.partial}
 	if w.TotalKnown {
 		w.Total = w.Loaded
 	}
@@ -75,18 +78,18 @@ func (t historyTable) isSelected(id string) bool {
 }
 
 func (t historyTable) adjacent(previous bool) string {
-	rows := t.layout.Rows
+	rows := t.layout
 	i := t.cursorRow
 	if i < 0 && previous && t.mode != "" {
-		i = len(rows)
+		i = rows.Len()
 	}
 	if previous {
 		i--
 	} else {
 		i++
 	}
-	if i < 0 || i >= len(rows) {
+	if i < 0 || i >= rows.Len() {
 		return ""
 	}
-	return rows[i].Commit.OID
+	return rows.ID(i)
 }

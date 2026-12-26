@@ -47,13 +47,13 @@ func featureOwned(id string) bool {
 func featureAlone(e *cmdexec.Execution) bool {
 	id := e.Result.CommandID
 	d, ok := findCommand(id)
-	return ok && !d.repository && featureOwned(id) && lifecycleOf(e) == nil
+	return ok && !d.repository && featureOwned(id) && lifecycleOf(e) == nil && selectionOf(e) == nil
 }
 
 // readsInBackground reports a feature's command that says what its results
 // still belong to, or whose commit the application locates under its own guards.
 func readsInBackground(e *cmdexec.Execution) bool {
-	if locateOf(e) != nil || lifecycleOf(e) != nil {
+	if locateOf(e) != nil || lifecycleOf(e) != nil || selectionOf(e) != nil {
 		return true
 	}
 	_, ok := cmdexec.IntentAs[feature.Reader](e)
@@ -122,7 +122,7 @@ func bindFeature[H feature.Host](f feature.Feature[H], host func(availabilityCon
 			}}})
 			continue
 		}
-		out.commands = append(out.commands, featureCommand{Definition: d, route: commandRoute{arguments: c.Arguments(), accepts: commandIDs(d.ID), results: []feature.ResultID{d.Result}, prepare: func(a *App, req UICommandRequest, args cmdexec.Args) (*preparedCommand, error) {
+		out.commands = append(out.commands, featureCommand{Definition: d, route: commandRoute{candidate: d.Candidate, arguments: c.Arguments(), accepts: commandIDs(d.ID), results: []feature.ResultID{d.Result}, prepare: func(a *App, req UICommandRequest, args cmdexec.Args) (*preparedCommand, error) {
 			if a.closing {
 				return nil, fmt.Errorf("应用正在关闭")
 			}
@@ -133,6 +133,7 @@ func bindFeature[H feature.Host](f feature.Feature[H], host func(availabilityCon
 			if err != nil {
 				return nil, err
 			}
+			target.source = req.Source
 			h := host(target)
 			v, err := c.Prepare(h, req.Arguments)
 			if err != nil {
@@ -218,7 +219,19 @@ func (t availabilityContext) locating(v *feature.Locate) *historyLocationIntent 
 	return &historyLocationIntent{activate: t.current() == t.owner && t.owner.current() == t.page, from: v, owner: t.owner, source: t.page, origin: t.page, history: t.page, originGuard: guard, historyGuard: guard, oid: v.Commit}
 }
 
+// A page command can share the application's existing coordination with
+// other features. Its task owner must be bound before the execution becomes
+// visible to cancellation, undo and receipt observers.
+type coordinatedIntent interface {
+	commandContext() commandInvocation
+	bindExecution(*cmdexec.Execution)
+}
+
 func prepareFeatureIntent[H feature.Host](h H, intent feature.Intent[H], invocation commandInvocation) *preparedCommand {
+	work, coordinated := intent.(coordinatedIntent)
+	if coordinated {
+		invocation = work.commandContext()
+	}
 	return &preparedCommand{
 		start: func(result cmdexec.Result) (*cmdexec.Execution, error) {
 			v, err := intent.Start(h)
@@ -230,7 +243,11 @@ func prepareFeatureIntent[H feature.Host](h H, intent feature.Intent[H], invocat
 				return nil, err
 			}
 			k.OnTerminal = v.Release
-			return cmdexec.New(result, k, intent), nil
+			e := cmdexec.New(result, k, intent)
+			if coordinated {
+				work.bindExecution(e)
+			}
+			return e, nil
 		},
 		apply:      func(_ *App, e *cmdexec.Execution) error { return intent.Apply(h, e) },
 		invocation: invocation,
@@ -260,4 +277,52 @@ func (a *App) commandTarget(needs bool, args cmdexec.Args) (availabilityContext,
 	}
 	owner, page, err := a.commandOwnerPageByID(args, func(*page) bool { return true })
 	return availabilityContext{App: a, owner: owner, page: page, args: args}, err
+}
+
+// linkedCommand joins a feature's decision to one of the shared page
+// operations. Only this registry can bind the underlying typed owner. The
+// execution exists before any command steering or asynchronous job starts.
+type linkedCommand[H feature.Host, T any] struct {
+	value      *T
+	invocation commandInvocation
+	start      func(*T) (feature.Start, error)
+	apply      func(*cmdexec.Execution) error
+	release    func(*cmdexec.Execution)
+}
+
+func (w *linkedCommand[H, T]) commandContext() commandInvocation { return w.invocation }
+func (w *linkedCommand[H, T]) bindExecution(e *cmdexec.Execution) {
+	e.Attach(w.value)
+	if w.release != nil {
+		done := e.Kernel.OnTerminal
+		e.Kernel.OnTerminal = func() { w.release(e); done() }
+	}
+}
+func (w *linkedCommand[H, T]) Start(H) (feature.Start, error) {
+	v, err := w.start(w.value)
+	if err != nil {
+		return feature.Start{}, err
+	}
+	release := v.Release
+	v.Release = func() {
+		if release != nil {
+			release()
+		}
+		*w = linkedCommand[H, T]{}
+	}
+	return v, nil
+}
+func (w *linkedCommand[H, T]) Apply(_ H, e *cmdexec.Execution) error { return w.apply(e) }
+func coordinateRead[H feature.Host](a *App, v *readLifecycleIntent) feature.Intent[H] {
+	return &linkedCommand[H, readLifecycleIntent]{value: v, invocation: lifecycleInvocation(v, v.args), start: a.beginReadLifecycle, apply: a.applyReadLifecycle}
+}
+func coordinateSelection[H feature.Host](a *App, v *historySelectionIntent) feature.Intent[H] {
+	invocation := commandInvocation{owner: v.owner}
+	if len(v.chosen) == 2 {
+		invocation.action = "compare-commits"
+	}
+	return &linkedCommand[H, historySelectionIntent]{value: v, invocation: invocation, start: a.beginHistorySelection, apply: func(e *cmdexec.Execution) error { return a.applyHistorySelection(e, v) }}
+}
+func coordinateLocation[H feature.Host](a *App, v *historyLocationIntent) feature.Intent[H] {
+	return &linkedCommand[H, historyLocationIntent]{value: v, invocation: commandInvocation{owner: v.owner}, start: a.beginHistoryLocation, apply: a.applyHistoryLocation, release: v.release}
 }

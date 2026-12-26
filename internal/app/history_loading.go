@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Obtain the batch size from application
+// preferences.
+
 import "xggit/internal/preferences"
 
 func (a *App) historyBatchSize() int {
@@ -9,5 +12,3 @@ func (a *App) historyBatchSize() int {
 	}
 	return n
 }
-
-func autoLoadHistory(total, limit int) bool { return limit == -1 || (limit > 0 && total <= limit) }

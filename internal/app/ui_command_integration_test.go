@@ -47,8 +47,8 @@ func TestUICommandsReadRealGitThroughUIQueueWithoutMouse(t *testing.T) {
 	if s.current() == nil {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
 	}
-	s.current().included = map[string]bool{}
-	s.current().hidden = map[string]bool{}
+	s.current().timeline = s.current().timeline.WithIncluded(map[string]bool{})
+	s.current().timeline = s.current().timeline.WithHidden(map[string]bool{})
 	a.sessions = workspacenav.Of(s)
 	wait := func(id string) cmdexec.Result {
 		deadline := time.After(10 * time.Second)
@@ -72,10 +72,10 @@ func TestUICommandsReadRealGitThroughUIQueueWithoutMouse(t *testing.T) {
 	if result.Status != "accepted" {
 		t.Fatal(result)
 	}
-	p.draft = p.draft.WithText("unsent later draft")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsent later draft"))
 	finished := wait(result.RequestID)
-	if finished.Status != "completed" || len(finished.Tasks) < 2 || len(p.commits) != 1 || strings.TrimSpace(p.commits[0].Message) != "Second fixture" {
-		t.Fatal(finished, len(p.commits), p.commits)
+	if finished.Status != "completed" || len(finished.Tasks) < 2 || p.timeline.Len() != 1 || strings.TrimSpace(p.timeline.Commits()[0].Message) != "Second fixture" {
+		t.Fatal(finished, p.timeline.Len(), p.timeline.Commits())
 	}
 	if finished.CommittedToken == nil || finished.OriginContext.PageID != p.id {
 		t.Fatal("real Git chain lost phase token or origin", finished)

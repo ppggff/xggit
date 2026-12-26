@@ -79,7 +79,7 @@ func TestCLIUIReportsDisplayedCommitWhileReplacementReads(t *testing.T) {
 	if err != nil || len(commits) < 2 {
 		t.Fatal("could not load fixture commits", err)
 	}
-	p.commits, p.graph = commits, graph.Build(commits, nil)
+	p.timeline = p.timeline.WithCommits(commits).WithGraph(graph.Build(commits, nil))
 	before := cliUIViewFor(t, a, req)
 	target := commits[1].OID
 	r := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{target}})

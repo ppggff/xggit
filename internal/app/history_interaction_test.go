@@ -20,17 +20,23 @@ func TestHistoryRowMenuUsesClickedCommitAndAllRefs(t *testing.T) {
 	bs := commitRowBadges(s, "a")
 	commits := []gitread.Commit{{OID: strings.Repeat("a", 40), Message: "first\n\nbody"}, {OID: strings.Repeat("b", 40), Message: "second\n\nfull body"}}
 	p := newPage(s.repo, "history", "history")
-	p.commits = commits
+	p.timeline = p.timeline.WithCommits(commits)
 	s.pages = workspacenav.Of(p)
 	a.sessions = workspacenav.Of(s)
 	for i := range s.refs {
 		s.refs[i].OID = commits[1].OID
 	}
-	for i := range p.commits {
-		p.commits[i].Shallow = true
-		p.graph.Rows = append(p.graph.Rows, graph.Row{Commit: &p.commits[i]})
+	{
+		nextCommits := p.timeline.Commits()
+		nextGraph := p.timeline.Graph()
+		for i := range nextCommits {
+			nextCommits[i].Shallow = true
+			nextGraph.Rows = append(nextGraph.Rows, graph.Row{Commit: &nextCommits[i]})
+		}
+		p.timeline = p.timeline.WithCommits(nextCommits).WithGraph(nextGraph)
 	}
-	p.row = 0
+
+	p.timeline = p.timeline.WithRow(0)
 	tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, 1100, 600)
 	if e := clickCommitTitle(tt, "second", 0, true); e != nil {
 		t.Fatal(e)
@@ -43,8 +49,8 @@ func TestHistoryRowMenuUsesClickedCommitAndAllRefs(t *testing.T) {
 	if e := tt.ChooseMenuItem("复制完整 message"); e != nil {
 		t.Fatal(e)
 	}
-	if tt.Clipboard() != commits[1].Message || p.row != 1 {
-		t.Fatal("menu used stale selection", p.row, tt.Clipboard())
+	if tt.Clipboard() != commits[1].Message || p.timeline.Row() != 1 {
+		t.Fatal("menu used stale selection", p.timeline.Row(), tt.Clipboard())
 	}
 	if e := clickCommitTitle(tt, "first", 0, true); e != nil {
 		t.Fatal(e)

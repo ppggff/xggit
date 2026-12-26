@@ -1,5 +1,8 @@
 package app
 
+// Native mount. Translate native history events into requests on the original
+// frame and verify their receipts.
+
 import (
 	"crypto/hmac"
 	"crypto/sha256"

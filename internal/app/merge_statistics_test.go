@@ -45,7 +45,7 @@ func TestMergeStatsPublicationKeepsFileSelectionAndRejectsSupersededTarget(t *te
 	p := s.current()
 	t.Cleanup(s.stop)
 	merge := s.repo.Head
-	ordinary := p.commits[0].Parents[0]
+	ordinary := p.timeline.Commits()[0].Parents[0]
 	selectID := func(id string) cmdexec.Result {
 		return a.ExecuteUICommand(a.pageExportRequest("history.select", cmdexec.Args{Page: p.id, Mode: "replace", Commits: []string{id}, Cursor: id}))
 	}

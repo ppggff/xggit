@@ -1,15 +1,15 @@
 package app
 
+// Cross-feature coordination. Project page restore, active task and failure
+// information into history filter availability.
+
 import (
 	"xggit/internal/feature"
+	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
 )
 
-const historyReadingReason = "历史列表正在读取"
-
-func historyReadNotReady() *feature.Rejection {
-	return &feature.Rejection{Code: "view_not_ready", Message: historyReadingReason}
-}
+func historyReadNotReady() *feature.Rejection { return history.ReadNotReady() }
 
 // A history read can be a replaceable filter or a change of the list itself
 // (restore, refresh, paging or scope). Only a pending filter can be superseded
@@ -21,29 +21,14 @@ type historyFilterState struct {
 }
 
 func (p *page) historyFilter() historyFilterState {
-	restoring := p.historySourcePending()
-	v := historyFilterState{
-		status:   "complete",
-		inline:   p.filterRunning && !p.historyFind.Enabled && !p.hasComparisonTable(),
-		reading:  restoring || p.primaryJob.Busy,
-		editable: !restoring && (!p.primaryJob.Busy || p.filterRunning),
+	f := history.Filtering{Restoring: p.historySourcePending(), Busy: p.primaryJob.Busy, Running: p.filterRunning, Finding: p.timeline.Find().Enabled, Comparing: p.hasComparisonTable()}
+	var failure *QueryFailure
+	if !f.Busy && p.failedQuery != nil && p.failedQuery.Kind == "history" {
+		failure = p.failedQuery
+		f.Failed, f.Interrupted, f.Retry = true, failure.Status == "interrupted", retryQueryDisabled(p) == ""
 	}
-	if p.primaryJob.Busy {
-		v.status = "running"
-		if v.editable {
-			v.action = "cancel"
-		}
-	} else if f := p.failedQuery; f != nil && f.Kind == "history" {
-		v.failure = f
-		v.status = "failed"
-		if f.Status == "interrupted" {
-			v.status = "canceled"
-		}
-		if retryQueryDisabled(p) == "" {
-			v.action = "retry"
-		}
-	}
-	return v
+	v := f.Status()
+	return historyFilterState{status: v.Status, action: v.Action, reading: v.Reading, editable: v.Editable, inline: v.Inline, failure: failure}
 }
 
 func (v historyFilterState) checkEdit() error {
@@ -65,16 +50,10 @@ func (p *page) runningHistoryQuery() *QueryFailure {
 // the edit replaces, or the last successful one. Text not yet submitted is
 // never part of it.
 func (p *page) conditionBase() gitread.Query {
-	q := p.query
 	if r := p.runningHistoryQuery(); r != nil {
-		q = r.Query
+		return history.ConditionBase(gitread.Query{}, &r.Query, p.timeline.Follow())
 	}
-	q = cloneUIQuery(q)
-	q.Follow = p.follow
-	if q.Kind == "" {
-		q.Kind = "提交"
-	}
-	return q
+	return history.ConditionBase(p.timeline.Query(), nil, p.timeline.Follow())
 }
 
 // scopeBase is the reference scope that goes with conditionBase. A selection

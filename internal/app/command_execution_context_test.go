@@ -22,8 +22,16 @@ func TestCommandExecutionObservationIncludesPublicTargetInputs(t *testing.T) {
 		a.commands.panel.open = true
 		s := a.current()
 		background := newPage(s.repo, "other", "history")
-		background.query.Tips = []string{"main"}
-		background.query.Exact = []string{}
+		{
+			nextQuery := background.timeline.Query()
+			nextQuery.Tips = []string{"main"}
+			background.timeline = background.timeline.WithQuery(nextQuery)
+		}
+		{
+			nextQuery := background.timeline.Query()
+			nextQuery.Exact = []string{}
+			background.timeline = background.timeline.WithQuery(nextQuery)
+		}
 		s.pages.Append(background)
 		for _, language := range []string{"en", "zh-Hans"} {
 			a.prefs.Language = language
@@ -59,7 +67,11 @@ func TestCommandExecutionContextTracksUnfocusedPagesAndSelection(t *testing.T) {
 	a := stateScaleFixture("exact", 300)
 	p := a.current().current()
 	other := newPage(p.repo, "background", "history")
-	other.query.Exact = []string{"one", "two"}
+	{
+		nextQuery := other.timeline.Query()
+		nextQuery.Exact = []string{"one", "two"}
+		other.timeline = other.timeline.WithQuery(nextQuery)
+	}
 	a.current().pages.Append(other)
 	key := a.commandPanelProjectionToken()
 	assertChanged := func(name string) {
@@ -70,16 +82,32 @@ func TestCommandExecutionContextTracksUnfocusedPagesAndSelection(t *testing.T) {
 		}
 		key = next
 	}
-	other.query.Exact[1] = "different"
+	{
+		nextQuery := other.timeline.Query()
+		nextQuery.Exact[1] = "different"
+		other.timeline = other.timeline.WithQuery(nextQuery)
+	}
 	assertChanged("background query tail")
-	p.query.Exact[299] = "new"
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Exact[299] = "new"
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	assertChanged("active query tail")
-	p.selected.Remove(p.commits[7].OID)
-	p.selected.Add("replacement")
+	p.timeline = p.timeline.Removing(p.timeline.ID(7))
+	p.timeline = p.timeline.Adding("replacement")
 	assertChanged("same-sized selection")
-	other.query.Exact = nil
+	{
+		nextQuery := other.timeline.Query()
+		nextQuery.Exact = nil
+		other.timeline = other.timeline.WithQuery(nextQuery)
+	}
 	assertChanged("nil query")
-	other.query.Exact = []string{}
+	{
+		nextQuery := other.timeline.Query()
+		nextQuery.Exact = []string{}
+		other.timeline = other.timeline.WithQuery(nextQuery)
+	}
 	assertChanged("empty query")
 	a.prefs.Language = "en"
 	assertChanged("language")
@@ -95,8 +123,12 @@ func TestCommandExecutionGestureRejectsPageChanges(t *testing.T) {
 			a, p, wait := readingFixture(t)
 			s := a.current()
 			other := newPage(p.repo, "other", "history")
-			other.commits = p.commits
-			other.query.Exact = []string{"one", "two"}
+			other.timeline = other.timeline.WithCommits(p.timeline.Commits())
+			{
+				nextQuery := other.timeline.Query()
+				nextQuery.Exact = []string{"one", "two"}
+				other.timeline = other.timeline.WithQuery(nextQuery)
+			}
 			s.pages.Append(other)
 			s.pages.Select(p)
 			auxiliaryRun(t, a, "commands.open", cmdexec.Args{Target: "commands.library.open"})
@@ -108,7 +140,11 @@ func TestCommandExecutionGestureRejectsPageChanges(t *testing.T) {
 			tt.Press(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
 			switch change {
 			case "background":
-				other.query.Exact[1] = "changed"
+				{
+					nextQuery := other.timeline.Query()
+					nextQuery.Exact[1] = "changed"
+					other.timeline = other.timeline.WithQuery(nextQuery)
+				}
 			case "activate":
 				readRun(t, a, wait, "page.activate", cmdexec.Args{Page: other.id})
 			}

@@ -201,7 +201,11 @@ func TestSidebarLazyMenuRejectsOldNativeChoiceAfterContextChanges(t *testing.T) 
 			case "ref":
 				s.refs[0].OID = "replacement"
 			case "range":
-				p.included["refs/heads/another"] = true
+				{
+					nextIncluded := p.timeline.Included()
+					nextIncluded["refs/heads/another"] = true
+					p.timeline = p.timeline.WithIncluded(nextIncluded)
+				}
 			case "refresh":
 				p.primaryJob.Seq++
 			case "page-round-trip":
@@ -278,9 +282,9 @@ func TestSidebarLazyQuickActionUsesOriginalPageAndReference(t *testing.T) {
 		label, command string
 		applied        func() bool
 	}{
-		{"＋", "history.scope", func() bool { return p.included[target] }},
+		{"＋", "history.scope", func() bool { return p.timeline.Included()[target] }},
 		{"☆", "favorite.set", func() bool { return a.isStarred(s, sideRow{Kind: "branch", Target: target}) }},
-		{"隐藏此引用", "history.scope", func() bool { return p.hidden[target] }},
+		{"隐藏此引用", "history.scope", func() bool { return p.timeline.Hidden()[target] }},
 	} {
 		row, ok := tt.Find(name)
 		if !ok {
@@ -323,7 +327,7 @@ func TestSidebarLazyQuickActionUsesOriginalPageAndReference(t *testing.T) {
 		t.Fatal("restore did not submit its command", a.error)
 	}
 	result := wait(mustUICommandResult(t, a, a.commands.order[n]))
-	if result.CommandID != "history.scope" || result.Status != "completed" || p.hidden[target] {
+	if result.CommandID != "history.scope" || result.Status != "completed" || p.timeline.Hidden()[target] {
 		t.Fatal("restore did not restore the original reference", result.Status, result.Error)
 	}
 }

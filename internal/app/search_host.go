@@ -28,7 +28,7 @@ type searchFrame struct {
 func (a *App) searchScene(s *session, p *page) string { return a.pageMountScene("search", s, p) }
 
 func (a *App) searchFrameToken(s *session, p *page) string {
-	return cmdkernel.Key([]any{a.searchScene(s, p), resultProjectionToken(p), resultSelectionToken(p), p.search.Version(), a.tabLayouts[p.kind].revision, p.draft.Text(), p.draft.Regexp(), p.primaryJob.Seq, p.primaryJob.Busy, p.primaryJob.Err, p.failedQuery, p.searchPanel, a.exports.Slot().Seq, a.exports.Slot().Busy, p.fileJob.Seq, p.fileJob.Busy, p.fileJob.Err, a.prefs.Searches[recordKey(p.repo)], p.loadingSnapshot, a.prefs.SearchContextWrap})
+	return cmdkernel.Key([]any{a.searchScene(s, p), resultProjectionToken(p), resultSelectionToken(p), p.search.Version(), a.tabLayouts[p.kind].revision, p.timeline.Draft().Text(), p.timeline.Draft().Regexp(), p.primaryJob.Seq, p.primaryJob.Busy, p.primaryJob.Err, p.failedQuery, p.searchPanel, a.exports.Slot().Seq, a.exports.Slot().Busy, p.fileJob.Seq, p.fileJob.Busy, p.fileJob.Err, a.prefs.Searches[recordKey(p.repo)], p.loadingSnapshot, a.prefs.SearchContextWrap})
 }
 
 func (a *App) searchFrameValid(f searchFrame) bool {
@@ -50,7 +50,7 @@ func (a *App) projectSearch(c *ui.Context, s *session, p *page) searchFrame {
 	background, foreground := a.colors.Match(c.Theme().Dark)
 	paint, layout := a.paint(c), a.tabLayouts[p.kind]
 	f.drawn = search.Frame{
-		Revision: p.sourceRev, Document: document, Typed: search.Query{Text: p.draft.Text(), Regexp: p.draft.Regexp()},
+		Revision: p.sourceRev, Document: document, Typed: search.Query{Text: p.timeline.Draft().Text(), Regexp: p.timeline.Draft().Regexp()},
 		Records: a.prefs.Searches[recordKey(p.repo)], Panel: p.searchPanel, NoRetry: retryQueryDisabled(p) != "", Saving: a.exports.Slot().Busy,
 		Values: searchview.Values{
 			NoRowHover: a.prefs.NoListHover("search"), NoRecordHover: a.prefs.NoListHover("search-records"), Scene: a.searchScene(s, p), Token: f.token, SelectionToken: resultSelectionToken(p),

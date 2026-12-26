@@ -64,7 +64,7 @@ func captureSessionReading(s *session) savedSession {
 	if pages[0].Inputs != nil {
 		inputs = pages[0].Inputs
 	}
-	return savedSession{Temporary: s.temporary, Trail: captureTrail(s), Undo: saveUndo(s.undo.past), Redo: saveUndo(s.undo.future), WorkPages: workPages, Pages: pages, Active: s.pages.Index(), Path: s.repo.Location(), Text: inputs.Text, Kind: inputs.Kind, QueryPath: inputs.Path, Since: inputs.Since, Until: inputs.Until, Folds: p.folds}
+	return savedSession{Temporary: s.temporary, Trail: captureTrail(s), Undo: saveUndo(s.undo.past), Redo: saveUndo(s.undo.future), WorkPages: workPages, Pages: pages, Active: s.pages.Index(), Path: s.repo.Location(), Text: inputs.Text, Kind: inputs.Kind, QueryPath: inputs.Path, Since: inputs.Since, Until: inputs.Until, Folds: p.timeline.Folds()}
 }
 
 func (a *App) captureSessionState() ([]savedSession, string) {
@@ -130,18 +130,26 @@ func (a *App) restoreSession(s *session, snapshots ...savedSession) {
 		s.current().sidebar = s.current().sidebar.WithMode(s.current().sidebar.Scope())
 		s.current().sidebar = s.current().sidebar.WithCollapsed(saved.Collapsed)
 		if saved.Included != nil {
-			s.current().included = saved.Included
+			s.current().timeline = s.current().timeline.WithIncluded(saved.Included)
 		}
 		if saved.Hidden != nil {
-			s.current().hidden = saved.Hidden
+			s.current().timeline = s.current().timeline.WithHidden(saved.Hidden)
 		}
 		if saved.Folds != nil {
-			p.folds = saved.Folds
+			p.timeline = p.timeline.WithFolds(saved.Folds)
 		}
 		// Workspaces without saved pages kept only these inputs of the main list.
-		p.draft = p.draft.WithText(saved.Text).WithKind(saved.Kind)
-		p.query.Text, p.query.Kind, p.query.Regexp = shownHistorySearch(p)
-		p.query.Path, p.query.Since, p.query.Until = saved.QueryPath, saved.Since, saved.Until
+		p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText(saved.Text).WithKind(saved.Kind))
+		{
+			nextQuery := p.timeline.Query()
+			nextQuery.Text, nextQuery.Kind, nextQuery.Regexp = shownHistorySearch(p)
+			p.timeline = p.timeline.WithQuery(nextQuery)
+		}
+		{
+			nextQuery := p.timeline.Query()
+			nextQuery.Path, nextQuery.Since, nextQuery.Until = saved.QueryPath, saved.Since, saved.Until
+			p.timeline = p.timeline.WithQuery(nextQuery)
+		}
 		s.current().sidebar = s.current().sidebar.WithFilter(saved.SideFilter).WithSort(sidebar.KnownSort(saved.SideSort))
 		s.current().sidebar = s.current().sidebar.WithCursor(saved.SideCursorKey)
 		if len(saved.Pages) > 0 {
@@ -234,10 +242,10 @@ func pageSnapshot(p *page) savedPage {
 			v.Reading = saved.readingWithPageContext(p)
 			v.DiffContext, v.FullContext = p.fileBody.Context(), p.fileBody.Full()
 		}
-		v.ReferenceMode, v.Included, v.Hidden = p.referenceMode, cloneFlags(p.included), cloneFlags(p.hidden)
+		v.ReferenceMode, v.Included, v.Hidden = p.timeline.ReferenceMode(), cloneFlags(p.timeline.Included()), cloneFlags(p.timeline.Hidden())
 		if p.inputsRestored {
 			v.Inputs = p.savedInputs()
-			v.SearchText, v.SearchKind, v.SearchRegexp = p.savedSearchText(), p.draft.Kind(), p.draft.Regexp()
+			v.SearchText, v.SearchKind, v.SearchRegexp = p.savedSearchText(), p.timeline.Draft().Kind(), p.timeline.Draft().Regexp()
 		}
 		return v
 	}

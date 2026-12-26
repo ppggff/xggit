@@ -104,7 +104,7 @@ func TestUIAcceptanceMatrix(t *testing.T) {
 	t.Run("compare", func(t *testing.T) {
 		a, p, queue := historyReadFixture(t)
 		wait := func(r cmdexec.Result) cmdexec.Result { return finishHistorySelection(t, a, queue, r) }
-		readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{p.commits[1].OID, p.commits[0].OID}})
+		readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{p.timeline.ID(1), p.timeline.ID(0)}})
 		readRun(t, a, wait, "comparison.pin", cmdexec.Args{})
 		capture(t, "compare", a, a.view, "通知记录")
 	})

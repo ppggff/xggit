@@ -208,9 +208,9 @@ func TestResultsExportAllUsesImmutableIndexAndAppliedQuery(t *testing.T) {
 	if p.historyIndex.Len() != 2 {
 		t.Fatal("fixture history", p.historyIndex.Len())
 	}
-	original := cloneUIQuery(p.query)
-	p.commits = p.commits[:1]
-	p.draft = p.draft.WithText("unsubmitted draft")
+	original := cloneUIQuery(p.timeline.Query())
+	p.timeline = p.timeline.WithCommits(p.timeline.Commits()[:1])
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted draft"))
 	q := fileSelectionQueue(a)
 	path := filepath.Join(t.TempDir(), "history.json")
 	entered, release := make(chan struct{}), make(chan struct{})
@@ -224,8 +224,16 @@ func TestResultsExportAllUsesImmutableIndexAndAppliedQuery(t *testing.T) {
 	if e.Kernel.Binding != p.historyIndex.Binding() {
 		t.Fatal("index binding lost")
 	}
-	p.query.Text = "later query"
-	p.query.Tips = nil
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Text = "later query"
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Tips = nil
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	a.prefs.GitExecutable = "/missing/changed-after-admission"
 	close(release)
 	r = waitExport(t, a, q, r)
@@ -235,7 +243,7 @@ func TestResultsExportAllUsesImmutableIndexAndAppliedQuery(t *testing.T) {
 	}
 	data, err := os.ReadFile(path)
 	json.Unmarshal(data, &out)
-	if err != nil || r.Status != "completed" || len(out.Commits) != 2 || !reflect.DeepEqual(out.Query, original) || p.draft.Text() != "unsubmitted draft" {
+	if err != nil || r.Status != "completed" || len(out.Commits) != 2 || !reflect.DeepEqual(out.Query, original) || p.timeline.Draft().Text() != "unsubmitted draft" {
 		t.Fatal("all export used loaded window/draft/new backend", r, out, err)
 	}
 	if feature.ExportFact.In(*r.Target).Count != 2 || feature.ExportFact.In(*r.Target).SelectionKey != "" {
@@ -246,7 +254,7 @@ func TestResultsExportSelectedFrozenSearchAndRestoreDraft(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	p.kind = "search"
 	p.sourceRev = p.commit.OID
-	p.draft = p.draft.WithText("unsubmitted")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted"))
 	showMatches(p, search.Query{Text: "applied", Regexp: true}, gitread.Match{Path: "a.go", Line: 1, Text: "first"}, gitread.Match{Path: "b.go", Line: 2, Text: "selected\t你好"})
 	selectRows(p, -1, 1)
 	q := fileSelectionQueue(a)
@@ -258,7 +266,7 @@ func TestResultsExportSelectedFrozenSearchAndRestoreDraft(t *testing.T) {
 		t.Fatal(r)
 	}
 	p.search = search.New()
-	p.draft = p.draft.WithText("later draft")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("later draft"))
 	r = waitExport(t, a, q, r)
 	data, err := os.ReadFile(path)
 	var out struct {

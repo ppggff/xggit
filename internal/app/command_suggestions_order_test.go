@@ -113,8 +113,8 @@ func TestCommandScopeSuggestionsWithLateExactAndMixedSources(t *testing.T) {
 		source = append(source, key)
 	}
 	s.refs = append(s.refs, gitread.Ref{Kind: "tag", Name: "not-a-commit", TargetType: "tree"}, gitread.Ref{Kind: "branch", Name: "zzz-last"})
-	p.included = map[string]bool{"group/0123-name": true, "on": true, "off": false}
-	p.hidden = map[string]bool{"on": true, "group/hidden": true, "false": false}
+	p.timeline = p.timeline.WithIncluded(map[string]bool{"group/0123-name": true, "on": true, "off": false})
+	p.timeline = p.timeline.WithHidden(map[string]bool{"on": true, "group/hidden": true, "false": false})
 	source = append(source, "zzz-last", "on", "group/hidden")
 	for _, needle := range []string{"", "group", "name", "group/hidden", "ZzZ", "zzz-last", "off", "false", "not-a-commit", "on"} {
 		a.commands.panel.values["target"] = needle

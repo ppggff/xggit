@@ -240,8 +240,8 @@ func TestBlameNativeScrollRefreshSuccessFailureAndSnapshotKeepViewport(t *testin
 		fileSelectionApply(t, q)
 	}
 	ui.NewTester(func(c *ui.Context) { b.blameView(c, owner, dest) }, 850, 330).Frame()
-	if dest.blameViewport() != wanted || dest.blame.Row() != selected || len(b.commands.order) != roots || dest.blame.Delivery().Version != 0 || dest.draft.Text() != "unsubmitted blame draft" {
-		t.Fatal("cold snapshot lost state or replayed", dest.blameViewport(), dest.draft.Text(), b.error)
+	if dest.blameViewport() != wanted || dest.blame.Row() != selected || len(b.commands.order) != roots || dest.blame.Delivery().Version != 0 || dest.timeline.Draft().Text() != "unsubmitted blame draft" {
+		t.Fatal("cold snapshot lost state or replayed", dest.blameViewport(), dest.timeline.Draft().Text(), b.error)
 	}
 }
 func TestBlameReadQueuedLateResultCannotReplaceClosedOrSupersededPage(t *testing.T) {

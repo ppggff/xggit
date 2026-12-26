@@ -41,7 +41,7 @@ func TestMeasureHistoryInteractions(t *testing.T) {
 	}
 	var normal, merge gitread.Commit
 	seen, largest := 0, 0
-	for _, co := range p.commits {
+	for _, co := range p.timeline.Commits() {
 		if normal.OID == "" && len(co.Parents) == 1 {
 			normal = co
 		}
@@ -109,7 +109,7 @@ func TestMeasureHistoryInteractions(t *testing.T) {
 	for i := 0; i < 10; i++ {
 		query := []string{"fix", "merge"}[i%2]
 		measure("search-message", "history.search", cmdexec.Args{Page: p.id, Query: cmdexec.Text(query), Kind: "message"})
-		if p.query.Text != query || len(p.commits) == 0 {
+		if p.timeline.Query().Text != query || p.timeline.Len() == 0 {
 			t.Fatal("search did not install matching rows")
 		}
 	}
@@ -129,7 +129,7 @@ func TestMeasureFilteredHistoryLocate(t *testing.T) {
 	t.Cleanup(s.stop)
 	p := s.current()
 	readRun(t, a, wait, "history.search", cmdexec.Args{Page: p.id, Kind: "message", Query: cmdexec.Text("storage")})
-	scope := p.query
+	scope := p.timeline.Query()
 	all := gitread.Query{Tips: scope.Tips, Order: scope.Order}
 	index, err := p.historyIndex.Resolve(t.Context(), p.repo, scope)
 	if err != nil {
@@ -200,7 +200,7 @@ func TestMeasureHistoryLocateTyping(t *testing.T) {
 				first = elapsed
 			}
 			got := p.historyFindResults()
-			if got.query != query {
+			if got.Query() != query {
 				t.Fatalf("query %q was not displayed", query)
 			}
 		}
@@ -209,18 +209,18 @@ func TestMeasureHistoryLocateTyping(t *testing.T) {
 		result := p.historyFindResults()
 		pattern := regexp.MustCompile("(?i)" + regexp.QuoteMeta(word))
 		matches := 0
-		for i := range p.graph.Rows {
-			c := p.graph.Rows[i].Commit
+		for i := range p.timeline.Visible() {
+			c := p.timeline.VisibleCommit(i)
 			if pattern.MatchString(c.Message) || pattern.MatchString(c.Author) || pattern.MatchString(c.Identity().Committer) || pattern.MatchString(c.OID) {
-				if matches >= len(result.hits) || result.hits[matches] != (listFindHit{id: c.OID, row: i}) {
+				if matches >= result.Count() || result.Hit(matches) != (listFindHit{ID: c.OID, Row: i}) {
 					t.Fatalf("wrong hit for %q at row %d", word, i)
 				}
 				matches++
 			}
 		}
-		if matches != len(result.hits) {
+		if matches != result.Count() {
 			t.Fatalf("extra hits for %q", word)
 		}
-		t.Logf("type %s rows %d hits %d first %.3f remaining %.3f total %.3f ms", word, len(p.graph.Rows), len(p.historyFindResults().hits), float64(first)/1e6, float64(total-first)/1e6, float64(total)/1e6)
+		t.Logf("type %s rows %d hits %d first %.3f remaining %.3f total %.3f ms", word, p.timeline.Visible(), p.historyFindResults().Count(), float64(first)/1e6, float64(total-first)/1e6, float64(total)/1e6)
 	}
 }

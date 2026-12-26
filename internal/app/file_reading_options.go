@@ -1,10 +1,15 @@
 package app
 
+// Cross-feature coordination. Bind the file option proposal to the selected
+// commit and start either history or detail.
+
 import (
 	"fmt"
+
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/history"
 	"xggit/internal/pagekind"
 )
 
@@ -12,45 +17,31 @@ func validateFileReadingOptions(id string, args cmdexec.Args, p *page) error {
 	if id != "file.history.configure" {
 		return nil
 	}
-	if p.restoreUnfinished() || p.primaryJob.Busy || p.detailJob.Busy || p.fileJob.Busy {
-		return fmt.Errorf("请等待读取完成")
-	}
-	if p.kind != pagekind.File {
-		return fmt.Errorf("请先打开文件历史")
-	}
-	if args.OnlyFile == nil && args.Follow == nil {
-		return fmt.Errorf("请指定文件历史选项")
-	}
-	if args.OnlyFile != nil && p.commit.OID == "" {
-		return fmt.Errorf("请先选择提交")
-	}
-	return nil
+	_, _, err := fileOptions(p, args)
+	return err
+}
+func fileOptions(p *page, args cmdexec.Args) (feature.PresentationSummary, feature.PresentationSummary, error) {
+	c := history.Conditions{Restoring: p.restoreUnfinished(), Busy: p.primaryJob.Busy || p.detailJob.Busy || p.fileJob.Busy, File: p.kind == pagekind.File}
+	return (history.FileRequest{OnlyFile: args.OnlyFile, Follow: args.Follow}).FileOptions(c, p.commit.OID != "", p.onlyFile, p.timeline.Follow())
 }
 func (a *App) applyFileReadingOptions(v *readLifecycleIntent) error {
-	p, args := v.origin, v.args
-	if err := validateFileReadingOptions(v.id, args, p); err != nil {
+	p := v.origin
+	before, after, err := fileOptions(p, v.args)
+	if err != nil {
 		return err
-	}
-	before := feature.PresentationSummary{Kind: "file-history", OnlyFile: p.onlyFile, Follow: p.follow}
-	after := before
-	if args.OnlyFile != nil {
-		after.OnlyFile = *args.OnlyFile
-	}
-	if args.Follow != nil {
-		after.Follow = *args.Follow
 	}
 	if before == after {
 		return nil
 	}
 	if !a.publishReadModel(a.commands.active, "reading.options.applied", cmdkernel.Target{Facts: cmdkernel.Facts{feature.PresentationFact.Of(&before)}}, cmdkernel.Target{Facts: cmdkernel.Facts{feature.PresentationFact.Of(&after)}}, func() {
-		p.pageState, p.follow = p.withOnlyFile(after.OnlyFile), after.Follow
+		p.pageState, p.timeline = p.withOnlyFile(after.OnlyFile), p.timeline.WithFollow(after.Follow)
 		p.reopenFile(p.currentPath)
 		p.dropReading()
 	}) {
 		return fmt.Errorf("阅读操作已失效")
 	}
 	if before.Follow != after.Follow {
-		q := cloneUIQuery(p.query)
+		q := p.timeline.Query()
 		q.Follow = after.Follow
 		a.historyMode(v.owner, p, false, a.prefs.HistoryBatch == 0, q)
 	} else {

@@ -136,7 +136,7 @@ func TestCommandQueryFilterAdmissionDuringLoad(t *testing.T) {
 			v := f.locateState(t)
 			id, args := "history.order", cmdexec.Args{Sort: "topo"}
 			if phase == "page" {
-				if !p.more || len(p.commits) != 1 {
+				if !p.timeline.More() || p.timeline.Len() != 1 {
 					t.Fatal("missing next page")
 				}
 				id, args = "history.load", cmdexec.Args{Mode: "next"}
@@ -201,7 +201,7 @@ func TestCommandQueryFilterAdmissionDuringLoad(t *testing.T) {
 			}
 			ready := f.locateState(t)
 			if !f.pageState(t).HistorySearch.CanEdit || ready.Actions["ui.filter"] != "available" || ready.Find.Availability != "available" ||
-				ready.Find.ViewToken == v.Find.ViewToken || ready.Find.Count != 2 || !p.query.Terms()[1].Or || !searchterm.Of(p.historyFind)[1].Or {
+				ready.Find.ViewToken == v.Find.ViewToken || ready.Find.Count != 2 || !p.timeline.Query().Terms()[1].Or || !searchterm.Of(p.timeline.Find())[1].Or {
 				t.Fatal("settled list did not retain the original conditions", ready.Find)
 			}
 			f.rejectFindToken(t, v.Find.ViewToken)

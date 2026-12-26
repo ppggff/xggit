@@ -1,4 +1,4 @@
-package app
+package history
 
 import (
 	"xggit/internal/gitread"
@@ -7,7 +7,7 @@ import (
 
 // Vertex numbers are stable for one published commit slice. Cursor changes
 // then visit integer adjacency lists without rebuilding maps of Git IDs.
-type historyLineage struct {
+type Lineage struct {
 	by                *graph.CommitIndex
 	ordered           *graph.OrderedLineage
 	parentCount       int
@@ -24,9 +24,9 @@ func (e lineageEdges) at(i int) []int {
 	return e.vertices[e.offsets[i]:e.offsets[i+1]]
 }
 
-func newHistoryLineage(commits []gitread.Commit, visible *graph.CommitIndex, layout graph.Layout) historyLineage {
+func NewLineage(commits []gitread.Commit, visible *graph.CommitIndex, layout graph.Layout) Lineage {
 	n := len(commits)
-	g := historyLineage{by: visible}
+	g := Lineage{by: visible}
 	for i := range commits {
 		g.parentCount += len(commits[i].Parents)
 	}
@@ -62,7 +62,7 @@ func newHistoryLineage(commits []gitread.Commit, visible *graph.CommitIndex, lay
 	}
 	return g
 }
-func (g historyLineage) related(cursor string) []uint8 {
+func (g Lineage) Related(cursor string) []uint8 {
 	start, ok := g.by.Lookup(cursor)
 	if !ok {
 		return nil
@@ -89,3 +89,14 @@ func (g historyLineage) related(cursor string) []uint8 {
 	walk(g.children, 2)
 	return flags
 }
+
+func (s State) Lineage(visible *graph.CommitIndex) Lineage {
+	return NewLineage(s.commits, visible, s.layout())
+}
+func (g Lineage) ParentCount() int                      { return g.parentCount }
+func (g Lineage) Lookup(id string) (int, bool)          { return g.by.Lookup(id) }
+func (g Lineage) Uses(by *graph.CommitIndex) bool       { return g.by == by }
+func (g Lineage) MatchesOrder(cs []gitread.Commit) bool { return g.by.MatchesOrder(cs) }
+func (g Lineage) Ordered() bool                         { return g.ordered != nil }
+func (g Lineage) HasParents() bool                      { return g.parents.vertices != nil }
+func (g Lineage) HasChildren() bool                     { return g.children.vertices != nil }

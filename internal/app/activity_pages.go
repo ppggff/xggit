@@ -67,9 +67,9 @@ func (h activityHost) Tasks() []activity.Task {
 		}
 		for _, p := range s.pages.All() {
 			b := &p.enrich
-			if label, action, mode := b.status(s, time.Now(), a.prefs.Language); label != "" && b.index == p.historyIndex && !p.historyFilter().reading {
+			if label, action, mode := b.status(s, time.Now(), a.prefs.Language); label != "" && b.state.Current(p.historyIndex) && !p.historyFilter().reading {
 				request := a.backgroundRequest(s, p, mode)
-				out = append(out, activity.Task{Identity: cmdkernel.Key([]any{p.id, b.version, mode}), Icon: "refresh", Name: "history-enrich", Owner: p.id, Title: label, Context: repoName(s) + " · " + p.title + " " + b.failure, Generation: b.version, Cancel: activityRequest(&request), Action: action})
+				out = append(out, activity.Task{Identity: cmdkernel.Key([]any{p.id, b.state.Progress().Generation, mode}), Icon: "refresh", Name: "history-enrich", Owner: p.id, Title: label, Context: repoName(s) + " · " + p.title + " " + b.state.Progress().Failure, Generation: b.state.Progress().Generation, Cancel: activityRequest(&request), Action: action})
 			}
 		}
 	}

@@ -61,7 +61,7 @@ func (a *App) navigationMenuToken(owner *session) string {
 	}
 	// Recent observations and keyboard cursor do not alter these menu intents.
 	// Applied scope, original target/ref, source and relevant preferences do.
-	return cmdkernel.Key([]any{a.commandRun(), fmt.Sprintf("%p:%d", owner, owner.commandEpoch), owner.repo.Location(), current, primary, query, owner.referencesToken(), owner.current().sidebar.Filter(), owner.current().sidebar.Sort(), owner.current().sidebar.Mode(), owner.current().sidebar.Orders(), owner.current().sidebar.Collapsed(), owner.current().sidebar.FilterCollapsed(), owner.current().included, owner.current().hidden, owner.current().scopeRefs, a.prefs.Stars[owner.repo.Identity()], executor, errorKey})
+	return cmdkernel.Key([]any{a.commandRun(), fmt.Sprintf("%p:%d", owner, owner.commandEpoch), owner.repo.Location(), current, primary, query, owner.referencesToken(), owner.current().sidebar.Filter(), owner.current().sidebar.Sort(), owner.current().sidebar.Mode(), owner.current().sidebar.Orders(), owner.current().sidebar.Collapsed(), owner.current().sidebar.FilterCollapsed(), owner.current().timeline.Included(), owner.current().timeline.Hidden(), owner.current().scopeRefs, a.prefs.Stars[owner.repo.Identity()], executor, errorKey})
 }
 func (a *App) navigationMenuValid(plan *navigationMenuPlan) bool {
 	if plan == nil || a.closing || plan.owner == nil || plan.run != a.commandRun() || a.current() != plan.owner || plan.owner.commandEpoch != plan.epoch || plan.owner.current() != plan.page || plan.page != nil && plan.page.commandInstance != plan.pageInstance || plan.owner.pages.Len() == 0 || plan.owner.pages.At(0) != plan.primary || plan.primary.commandInstance != plan.primaryInstance {
@@ -135,9 +135,9 @@ func (a *App) navigationReferenceMenu(plan *navigationMenuPlan, row sideRow) []n
 	hasHistory := refname.HasHistory(s.refs, row.Target)
 	items = append(items, plan.item(a.tr("定位到提交"), "history.locate", locate, !hasHistory || plan.primary == nil, false))
 	if s.current().dynamicReferences() && refname.IsReference(row.Kind) && hasHistory {
-		items = append(items, plan.item(a.tr("只显示此引用的历史"), "history.scope", cmdexec.Args{Repository: owner, Mode: "only", Target: row.Target}, false, false), plan.item(a.tr("加入选定引用范围"), "history.scope", cmdexec.Args{Repository: owner, Mode: "include", Target: row.Target, Enabled: cmdexec.Bool(true)}, false, s.current().included[row.Target]))
+		items = append(items, plan.item(a.tr("只显示此引用的历史"), "history.scope", cmdexec.Args{Repository: owner, Mode: "only", Target: row.Target}, false, false), plan.item(a.tr("加入选定引用范围"), "history.scope", cmdexec.Args{Repository: owner, Mode: "include", Target: row.Target, Enabled: cmdexec.Bool(true)}, false, s.current().timeline.Includes(row.Target)))
 		mode, label, enabled := "hide", "隐藏此引用", cmdexec.Bool(true)
-		if s.current().hidden[row.Target] {
+		if s.current().timeline.Excludes(row.Target) {
 			mode, label, enabled = "restore", "恢复此引用", nil
 		}
 		items = append(items, plan.item(a.tr(label), "history.scope", cmdexec.Args{Repository: owner, Mode: mode, Target: row.Target, Enabled: enabled}, false, false))

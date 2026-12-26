@@ -26,7 +26,7 @@ func TestMeasureBranchOperations(t *testing.T) {
 	t.Cleanup(s.stop)
 	p := s.current()
 	branch := "refs/heads/" + s.repo.Branch
-	t.Logf("initial %d commits, %d refs", len(p.commits), len(s.refs))
+	t.Logf("initial %d commits, %d refs", p.timeline.Len(), len(s.refs))
 	run := func(name, id string, args cmdexec.Args) {
 		t.Helper()
 		begin := time.Now()
@@ -43,8 +43,8 @@ func TestMeasureBranchOperations(t *testing.T) {
 		run("only", "history.scope", cmdexec.Args{Mode: "only", Target: branch})
 		run("all", "history.scope", cmdexec.Args{Mode: "all"})
 	}
-	for i := 1; i <= 5 && i < len(p.commits); i++ {
-		id := p.commits[i].OID
+	for i := 1; i <= 5 && i < p.timeline.Len(); i++ {
+		id := p.timeline.ID(i)
 		run("select", "history.select", cmdexec.Args{Mode: "replace", Commits: []string{id}, Cursor: id})
 		run("detail", "layout.detail", cmdexec.Args{Expanded: cmdexec.Bool(i%2 == 1)})
 	}

@@ -58,7 +58,7 @@ func TestMessageSearchExportsFullFrozenQueryAfterCancelingPrefix(t *testing.T) {
 	first := search("fix")
 	fileSelectionApply(t, queue)
 	w := historyWindow(p)
-	if w.TotalKnown || w.Total != 0 || !w.HasMore || w.Loaded != 25 || p.query.Text != "fix" {
+	if w.TotalKnown || w.Total != 0 || !w.HasMore || w.Loaded != 25 || p.timeline.Query().Text != "fix" {
 		t.Fatalf("misleading prefix: %+v", w)
 	}
 	cancel := a.ExecuteUICommand(a.pageExportRequest("page.cancel", cmdexec.Args{Page: p.id}))
@@ -81,7 +81,7 @@ func TestMessageSearchExportsFullFrozenQueryAfterCancelingPrefix(t *testing.T) {
 	old, _ := a.UICommandResult(first.RequestID)
 	current, _ := a.UICommandResult(latest.RequestID)
 	done, _ := a.UICommandResult(export.RequestID)
-	if old.Status != "canceled" || current.Status != "completed" || done.Status != "completed" || p.query.Text != "other" || len(p.commits) != 160 {
+	if old.Status != "canceled" || current.Status != "completed" || done.Status != "completed" || p.timeline.Query().Text != "other" || p.timeline.Len() != 160 {
 		t.Fatal(old.Status, current.Status, done.Status, done.Error)
 	}
 	effect := feature.ExportFact.In(done.Receipts[len(done.Receipts)-1].Effects[0].After)

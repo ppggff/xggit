@@ -76,7 +76,7 @@ func TestFavoriteForwardPairedColdInstallKeepsPayloadOrderAndDraft(t *testing.T)
 			for _, target := range []string{"a", "b"} {
 				preferenceRun(t, a, "favorite.set", cmdexec.Args{Kind: "branch", Target: target, Enabled: cmdexec.Bool(true)})
 			}
-			p.draft = p.draft.WithText("unsubmitted favorite 草稿")
+			p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted favorite 草稿"))
 			beforePage, beforeUndo, beforeStars := pageSnapshot(p), saveUndo(s.undo.past), cmdkernel.Key(a.prefs.Stars)
 			id := "favorite.set"
 			args := cmdexec.Args{Kind: "branch", Target: "c", Enabled: cmdexec.Bool(true)}
@@ -117,7 +117,7 @@ func TestFavoriteForwardPairedColdInstallKeepsPayloadOrderAndDraft(t *testing.T)
 				b.restoreSession(owner, restored)
 				b.refreshTheme()
 				r = b.ExecuteUICommand(b.pageCommandRequest("history.undo", `{}`))
-				if r.Status != "completed" || len(presentationFacts(r, "undo.applied")) != 1 || cmdkernel.Key(b.prefs.Stars) != beforeStars || owner.current().draft.Text() != p.draft.Text() {
+				if r.Status != "completed" || len(presentationFacts(r, "undo.applied")) != 1 || cmdkernel.Key(b.prefs.Stars) != beforeStars || owner.current().timeline.Draft().Text() != p.timeline.Draft().Text() {
 					t.Fatal("recovered real payload was not executable", r.Status, r.Error)
 				}
 			}
@@ -127,7 +127,7 @@ func TestFavoriteForwardPairedColdInstallKeepsPayloadOrderAndDraft(t *testing.T)
 			}
 			c := coldFavoriteState(t, b)
 			again, err := os.ReadFile(prefPath())
-			if err != nil || !bytes.Equal(settings, again) || c.prefs.OpenSessions[0].Pages[0].Inputs.Text != p.draft.Text() {
+			if err != nil || !bytes.Equal(settings, again) || c.prefs.OpenSessions[0].Pages[0].Inputs.Text != p.timeline.Draft().Text() {
 				t.Fatal("repeated installation replayed or lost draft", err)
 			}
 		})
@@ -142,7 +142,7 @@ func TestFavoriteForwardPersistenceFailuresAndMissingEffectKeepOldState(t *testi
 			preferenceRun(t, a, "favorite.set", cmdexec.Args{Kind: "branch", Target: "original", Enabled: cmdexec.Bool(true)})
 			s := a.current()
 			before, _ := os.ReadFile(prefPath())
-			undo, stars, draft := saveUndo(s.undo.past), cmdkernel.Key(a.prefs.Stars), p.draft.Text()
+			undo, stars, draft := saveUndo(s.undo.past), cmdkernel.Key(a.prefs.Stars), p.timeline.Draft().Text()
 			switch mode {
 			case "missing-store":
 				a.resume = nil
@@ -163,7 +163,7 @@ func TestFavoriteForwardPersistenceFailuresAndMissingEffectKeepOldState(t *testi
 			}
 			r := a.ExecuteUICommand(a.pageExportRequest("favorite.set", cmdexec.Args{Kind: "branch", Target: "next", Enabled: cmdexec.Bool(true)}))
 			after, _ := os.ReadFile(prefPath())
-			if r.Status != "failed" || len(r.Receipts) != 0 || !bytes.Equal(before, after) || !reflect.DeepEqual(undo, saveUndo(s.undo.past)) || stars != cmdkernel.Key(a.prefs.Stars) || p.draft.Text() != draft {
+			if r.Status != "failed" || len(r.Receipts) != 0 || !bytes.Equal(before, after) || !reflect.DeepEqual(undo, saveUndo(s.undo.past)) || stars != cmdkernel.Key(a.prefs.Stars) || p.timeline.Draft().Text() != draft {
 				t.Fatal("failed preparation/save/contract split actual state", mode, r.Status, r.Error)
 			}
 		})
@@ -176,7 +176,7 @@ func TestFavoriteForwardPublishedPrefixSurvivesWorkspaceSaveFailure(t *testing.T
 	dir := workspacePath()
 	t.Cleanup(func() { os.Chmod(dir, 0700) })
 	s := a.current()
-	p.draft = p.draft.WithText("prefix preserved unsubmitted")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("prefix preserved unsubmitted"))
 	favoritesThrough(t, func(h favorites.Host) favorites.Host {
 		return unsettledFavorites{h, func() {
 			if err := os.Chmod(workspacePath(), 0500); err != nil {
@@ -192,7 +192,7 @@ func TestFavoriteForwardPublishedPrefixSurvivesWorkspaceSaveFailure(t *testing.T
 		t.Fatal(err)
 	}
 	b := coldFavoriteState(t, a)
-	if len(b.prefs.Stars[s.repo.Identity()]) != 1 || len(b.prefs.OpenSessions[0].Undo) != 1 || b.prefs.OpenSessions[0].Pages[0].Inputs.Text != p.draft.Text() {
+	if len(b.prefs.Stars[s.repo.Identity()]) != 1 || len(b.prefs.OpenSessions[0].Undo) != 1 || b.prefs.OpenSessions[0].Pages[0].Inputs.Text != p.timeline.Draft().Text() {
 		t.Fatal("post-publication failure lost recoverable actual prefix")
 	}
 }

@@ -47,7 +47,7 @@ func TestRowsTakeNewColors(t *testing.T) {
 	}, 900, 500)
 	tt.Frame()
 	badge := func() ui.Color {
-		for i := range p.graph.Rows {
+		for i := range p.timeline.Graph().Rows {
 			if row := history.Row(i); len(row.Badges) > 0 {
 				return row.Badges[0].Color
 			}

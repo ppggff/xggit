@@ -228,8 +228,12 @@ func TestBlameSelectionCandidateCommandsAndCancelPendingOpen(t *testing.T) {
 		t.Fatal("Blame fact", facts)
 	}
 	q := fileSelectionQueue(a)
-	s.pages.At(0).commits = nil
-	s.pages.At(0).graph.Rows = nil
+	s.pages.At(0).timeline = s.pages.At(0).timeline.WithCommits(nil)
+	{
+		nextGraph := s.pages.At(0).timeline.Graph()
+		nextGraph.Rows = nil
+		s.pages.At(0).timeline = s.pages.At(0).timeline.WithGraph(nextGraph)
+	}
 	opening := a.ExecuteUICommand(a.pageCommandRequest("blame.open", `{"line":"1"}`))
 	if opening.Status != "accepted" {
 		t.Fatal(opening.Status, opening.Error)
@@ -266,7 +270,7 @@ func TestResultSelectionRestorationAndExplicitOwner(t *testing.T) {
 			} else {
 				readRun(t, a, wait, "blame.select", cmdexec.Args{Line: "3"})
 			}
-			p.draft = p.draft.WithText("unsubmitted selection draft")
+			p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted selection draft"))
 			data, _ := json.Marshal(capturePage(p))
 			var saved savedPage
 			json.Unmarshal(data, &saved)
@@ -280,7 +284,7 @@ func TestResultSelectionRestorationAndExplicitOwner(t *testing.T) {
 			for dest.primaryJob.Busy || dest.detailJob.Busy || dest.fileJob.Busy || dest.searchJob.Busy {
 				fileSelectionApply(t, rq)
 			}
-			if len(b.commands.executions) != 0 || dest.draft.Text() != p.draft.Text() {
+			if len(b.commands.executions) != 0 || dest.timeline.Draft().Text() != p.timeline.Draft().Text() {
 				t.Fatal("restore replayed/lost draft")
 			}
 			if kind == "search" {

@@ -67,8 +67,8 @@ func TestKeyboardUIRealSSHRefreshFocusDraftAndIndependentRestore(t *testing.T) {
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Type("unsubmitted remote draft")
 	settleKeyboard(tt)
-	if p.draft.Text() != "unsubmitted remote draft" || p.query.Text == p.draft.Text() || p.primaryJob.Busy {
-		t.Fatal("focus/native edit submitted remote query", p.draft.Text(), p.query.Text, a.error)
+	if p.timeline.Draft().Text() != "unsubmitted remote draft" || p.timeline.Query().Text == p.timeline.Draft().Text() || p.primaryJob.Busy {
+		t.Fatal("focus/native edit submitted remote query", p.timeline.Draft().Text(), p.timeline.Query().Text, a.error)
 	}
 	if err := a.checkpoint(true); err != nil {
 		t.Fatal(err)
@@ -90,8 +90,8 @@ func TestKeyboardUIRealSSHRefreshFocusDraftAndIndependentRestore(t *testing.T) {
 		tt.Frame()
 	}
 	settleKeyboard(tt)
-	if rebuilt.draft.Text() != "unsubmitted remote draft" || rebuilt.query.Text == rebuilt.draft.Text() || len(a.commands.order) != roots || a.keyboard.Serial() != serial || !tt.Focused("历史搜索") {
-		t.Fatal("independent remote restore replayed/fresh-focused or lost draft", rebuilt.draft.Text(), rebuilt.query.Text, a.UIState().Focus, a.error)
+	if rebuilt.timeline.Draft().Text() != "unsubmitted remote draft" || rebuilt.timeline.Query().Text == rebuilt.timeline.Draft().Text() || len(a.commands.order) != roots || a.keyboard.Serial() != serial || !tt.Focused("历史搜索") {
+		t.Fatal("independent remote restore replayed/fresh-focused or lost draft", rebuilt.timeline.Draft().Text(), rebuilt.timeline.Query().Text, a.UIState().Focus, a.error)
 	}
 	t.Log("actual global/native SDK + real owned SSH: original refresh Binding, semantic focus, unsubmitted input, independent snapshot input/focus install without roots or fresh focus serial; remote Git unchanged")
 }

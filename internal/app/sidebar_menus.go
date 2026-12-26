@@ -62,13 +62,13 @@ func (a *App) navigationScopeMenu(plan *navigationMenuPlan) []navigationview.Men
 	}
 	owner := a.repositoryCommandKey(s)
 	items := []navigationview.MenuItem{}
-	if s.current().referenceMode == "all" && len(s.current().hidden) == 0 {
+	if s.current().timeline.ReferenceMode() == "all" && s.current().timeline.HiddenCountRefs() == 0 {
 		items = append(items, navigationview.MenuItem{Label: a.tr("当前显示全部引用"), Disabled: true})
 	}
 	for _, group := range []struct {
 		values       map[string]bool
 		mode, prefix string
-	}{{s.current().included, "include", "移出选定范围 · "}, {s.current().hidden, "hide", "取消隐藏 · "}} {
+	}{{s.current().timeline.Included(), "include", "移出选定范围 · "}, {s.current().timeline.Hidden(), "hide", "取消隐藏 · "}} {
 		var names []string
 		for name := range group.values {
 			names = append(names, name)
@@ -78,5 +78,5 @@ func (a *App) navigationScopeMenu(plan *navigationMenuPlan) []navigationview.Men
 			items = append(items, plan.item(a.tr(group.prefix)+a.tr(refname.KindLabel(name))+" · "+refname.Label(name), "history.scope", cmdexec.Args{Repository: owner, Mode: group.mode, Target: name, Enabled: cmdexec.Bool(false)}, false, false))
 		}
 	}
-	return append(items, navigationview.MenuItem{Separator: true}, plan.item(a.tr("恢复全部引用"), "history.scope", cmdexec.Args{Repository: owner, Mode: "all"}, s.current().referenceMode == "all" && len(s.current().hidden) == 0, false))
+	return append(items, navigationview.MenuItem{Separator: true}, plan.item(a.tr("恢复全部引用"), "history.scope", cmdexec.Args{Repository: owner, Mode: "all"}, s.current().timeline.ReferenceMode() == "all" && s.current().timeline.HiddenCountRefs() == 0, false))
 }

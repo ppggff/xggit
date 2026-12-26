@@ -75,12 +75,12 @@ func (a *App) cachedSidebarRows(s *session, refs *sessionReferences) sidebarRows
 		scope = s.current().scopeRefs
 	case "选定引用":
 		if s.current().dynamicReferences() {
-			scope = s.current().referenceMode
+			scope = s.current().timeline.ReferenceMode()
 		}
 	}
 	key := cmdkernel.Key([]any{refs.token, s.current().repo.Path, s.current().repo.Head, s.current().repo.Branch, s.current().repo.Capability(gitread.CapWorkingTree).Available,
 		s.current().sidebar.WithCursor(""), // a move of the cursor keeps the rows
-		s.current().included, s.current().hidden, scope, a.prefs.Stars[s.repo.Identity()], a.prefs.Recent[s.repo.Identity()],
+		s.current().timeline.Included(), s.current().timeline.Hidden(), scope, a.prefs.Stars[s.repo.Identity()], a.prefs.Recent[s.repo.Identity()],
 		s.stashes, s.modules, a.prefs.HashLength})
 	if cached := s.current().sidebarRowsProjection; cached.key == key {
 		return cached

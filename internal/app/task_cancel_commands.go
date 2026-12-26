@@ -462,8 +462,8 @@ func cancelPageRead(p *page) {
 		p.pageState = p.withCommit(commit).withComparison(comparison)
 		p.info = p.info.WithNotice("读取已取消，请刷新重试")
 	}
-	p.selected.Clear()
-	p.row = -1
+	p.timeline = p.timeline.Clearing()
+	p.timeline = p.timeline.WithRow(-1)
 }
 
 func cancelDirectoryRead(p *page) {

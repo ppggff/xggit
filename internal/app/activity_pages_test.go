@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"xggit/internal/feature/history"
 
 	"github.com/egoist/mygo/ui"
 
@@ -70,14 +71,20 @@ func TestActivityJobNamesTheRequestedFile(t *testing.T) {
 
 func TestActivityListsDetailsOfTheShownHistory(t *testing.T) {
 	a, s, p := operationFixture(t)
-	p.enrich = historyEnrichment{index: p.historyIndex, started: time.Now(), done: 1, total: 9, version: 4, failure: "offline"}
+	p.enrich = historyEnrichment{state: history.Enrich(p.historyIndex, history.Background{Started: time.Now(), Done: 1, Total: 9, Generation: 4, Failure: "offline"}, history.Messages{})}
 	j := onlyJob(t, a)
 	if j.Name != "history-enrich" || j.Icon != "refresh" || j.Owner != p.id || j.Generation != 4 || j.Context != "repo · 历史 offline" || j.Title != "提交信息加载失败 1 / 9" || j.Action != "重试" || j.Cancel == nil || j.Cancel.ID != "history.background" {
 		t.Error(j)
 	}
 	for name, change := range map[string]func(){
-		"complete":    func() { p.enrich.complete = true },
-		"other index": func() { p.enrich.index = &gitread.HistoryIndex{} },
+		"complete": func() {
+			v := p.enrich.state.Progress()
+			v.Complete = true
+			p.enrich.state = history.Enrich(p.historyIndex, v, p.enrich.state.Blocks())
+		},
+		"other index": func() {
+			p.enrich.state = history.Enrich(&gitread.HistoryIndex{}, p.enrich.state.Progress(), p.enrich.state.Blocks())
+		},
 		"unavailable": func() { s.unavailable = &savedSession{} },
 		"closed":      func() { s.repo = nil },
 	} {

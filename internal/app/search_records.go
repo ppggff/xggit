@@ -71,8 +71,8 @@ func prepareRecordedSearch(r *gitread.Repo, v search.Record) *page {
 		kind = pagekind.File
 	}
 	p := newPage(r, v.Query.Kind+" · "+v.Query.SearchLabel(), kind)
-	p.query = v.Query.Whole()
-	p.draft, p.follow = p.draft.Show(p.query), p.query.Follow
+	p.timeline = p.timeline.WithQuery(v.Query.Whole())
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().Show(p.timeline.Query())).WithFollow(p.timeline.Criteria().Follow)
 	p.pageState = p.withRevision(v.Revision)
 	if v.FileHistory {
 		p.pageState = p.withPath(v.Query.Path)

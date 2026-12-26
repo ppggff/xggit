@@ -21,15 +21,21 @@ func selectionFixture(t *testing.T, n, width int) (*App, *session, *page) {
 	t.Helper()
 	a, s, p := operationFixture(t)
 	a.uiPost = func(func()) {} // Synthetic shallow commits do not require Git.
-	p.row = -1
-	for i := 0; i < n; i++ {
-		c := gitread.Commit{OID: fmt.Sprintf("%0*x", width, i+1), Message: fmt.Sprintf("selection subject %d", i), Shallow: true}
-		p.commits = append(p.commits, c)
-		row := graph.Row{Commit: &c}
-		row.SetColorKey(c.OID)
-		p.graph.Rows = append(p.graph.Rows, row)
+	p.timeline = p.timeline.WithRow(-1)
+	{
+		nextCommits := p.timeline.Commits()
+		nextGraph := p.timeline.Graph()
+		for i := 0; i < n; i++ {
+			c := gitread.Commit{OID: fmt.Sprintf("%0*x", width, i+1), Message: fmt.Sprintf("selection subject %d", i), Shallow: true}
+			nextCommits = append(nextCommits, c)
+			row := graph.Row{Commit: &c}
+			row.SetColorKey(c.OID)
+			nextGraph.Rows = append(nextGraph.Rows, row)
+		}
+		nextGraph.Lanes = 1
+		p.timeline = p.timeline.WithCommits(nextCommits).WithGraph(nextGraph)
 	}
-	p.graph.Lanes = 1
+
 	t.Cleanup(func() {
 		s.stop()
 		if a.bindingFactory != nil {
@@ -58,8 +64,8 @@ func TestHistorySelectionLargeSHA256CommandsStayCompact(t *testing.T) {
 		t.Fatal("bulk command expanded hashes")
 	}
 	r := selectHistory(t, a, p, all)
-	if r.Status != "completed" || p.selected.Len() != 100000 || len(r.Receipts) != 1 || r.Target.SelectionCount != 100000 || len(r.Target.ObjectIDs) != 0 {
-		t.Fatal(r.Status, p.selected.Len(), r.Target)
+	if r.Status != "completed" || p.timeline.Selected().Len() != 100000 || len(r.Receipts) != 1 || r.Target.SelectionCount != 100000 || len(r.Target.ObjectIDs) != 0 {
+		t.Fatal(r.Status, p.timeline.Selected().Len(), r.Target)
 	}
 	if encoded, _ := json.Marshal(r); len(encoded) > 8<<10 {
 		t.Fatal("result retained full selected set", len(encoded))
@@ -67,32 +73,32 @@ func TestHistorySelectionLargeSHA256CommandsStayCompact(t *testing.T) {
 	if selectionOf(a.commands.executions[r.RequestID]).page != nil {
 		t.Fatal("completed result retained page graph")
 	}
-	toggle := selectHistory(t, a, p, cmdexec.Args{Mode: "toggle", Target: p.commits[500].OID})
-	if toggle.Status != "completed" || p.selected.Len() != 99999 || p.selected.Has(p.commits[500].OID) {
-		t.Fatal(toggle.Status, p.selected.Len())
+	toggle := selectHistory(t, a, p, cmdexec.Args{Mode: "toggle", Target: p.timeline.ID(500)})
+	if toggle.Status != "completed" || p.timeline.Selected().Len() != 99999 || p.timeline.Selected().Has(p.timeline.ID(500)) {
+		t.Fatal(toggle.Status, p.timeline.Selected().Len())
 	}
 	// The concrete native component verifies compression separately. Core accepts
 	// the same compact actual visible interval without retaining widget state.
-	args := cmdexec.Args{Mode: "ranges", Ranges: []cmdexec.SelectionRange{{First: p.commits[1500].OID, Last: p.commits[1999].OID, Operation: "remove"}}}
+	args := cmdexec.Args{Mode: "ranges", Ranges: []cmdexec.SelectionRange{{First: p.timeline.ID(1500), Last: p.timeline.ID(1999), Operation: "remove"}}}
 	if len(cmdexec.EncodeArgs(args)) > 1024 {
 		t.Fatal("candidate delta was not compact", len(cmdexec.EncodeArgs(args)))
 	}
 	delta := selectHistory(t, a, p, args)
-	if delta.Status != "completed" || p.selected.Len() != 99499 {
-		t.Fatal(delta.Status, p.selected.Len(), string(cmdexec.EncodeArgs(args)))
+	if delta.Status != "completed" || p.timeline.Selected().Len() != 99499 {
+		t.Fatal(delta.Status, p.timeline.Selected().Len(), string(cmdexec.EncodeArgs(args)))
 	}
 	if len(s.navigation.visits) > 2 {
 		t.Fatal("paint/selection duplicated trail", len(s.navigation.visits))
 	}
 	clear := selectHistory(t, a, p, cmdexec.Args{Mode: "clear"})
-	if clear.Status != "completed" || p.selected.Len() != 0 || p.commit.OID != "" {
+	if clear.Status != "completed" || p.timeline.Selected().Len() != 0 || p.commit.OID != "" {
 		t.Fatal(clear)
 	}
 }
 
 func TestHistorySelectionRejectsStaleAndMalformedWithoutCanceling(t *testing.T) {
 	a, _, p := selectionFixture(t, 4, 40)
-	first := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.commits[0].OID}})
+	first := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.timeline.ID(0)}})
 	if first.Status != "completed" {
 		t.Fatal(first)
 	}
@@ -120,7 +126,7 @@ func TestHistorySelectionRejectsStaleAndMalformedWithoutCanceling(t *testing.T) 
 
 func TestHistorySelectionExplicitOwnerAndReadyReadingArePreserved(t *testing.T) {
 	a, first, p := selectionFixture(t, 3, 40)
-	r := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.commits[0].OID}})
+	r := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.timeline.ID(0)}})
 	if r.Status != "completed" {
 		t.Fatal(r)
 	}
@@ -128,20 +134,20 @@ func TestHistorySelectionExplicitOwnerAndReadyReadingArePreserved(t *testing.T) 
 	setBodySourceFixture(p, textCode("second.go", []byte("old-side source\n")))
 	rememberDetail(p)
 	seq := p.detailJob.Seq
-	ready := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.commits[0].OID}})
+	ready := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.timeline.ID(0)}})
 	if ready.Status != "completed" || p.mode != 1 || p.Side != 1 || p.currentPath != "second.go" || !p.hasSource() || p.detailJob.Seq != seq {
 		t.Fatal("ready path reset loaded reading", ready.Status, p.mode, p.Side)
 	}
 	otherRepo := &gitread.Repo{Path: "/other", Common: "/other/.git", EmptyTree: strings.Repeat("0", 40)}
 	otherPage := newPage(otherRepo, "other", "history")
-	otherPage.commits = slices.Clone(p.commits)
-	otherPage.graph = graph.Layout{Rows: slices.Clone(p.graph.Rows), Lanes: 1}
+	otherPage.timeline = otherPage.timeline.WithCommits(slices.Clone(p.timeline.Commits()))
+	otherPage.timeline = otherPage.timeline.WithGraph(graph.Layout{Rows: slices.Clone(p.timeline.Graph().Rows), Lanes: 1})
 	other := &session{repo: otherRepo, pages: workspacenav.Of(otherPage)}
 	a.sessions.Append(other)
 	// Explicit repository and page must not fall back to the foreground.
-	args := cmdexec.Args{Repository: otherRepo.Identity(), Page: otherPage.id, Mode: "replace", Commits: []string{p.commits[1].OID}}
+	args := cmdexec.Args{Repository: otherRepo.Identity(), Page: otherPage.id, Mode: "replace", Commits: []string{p.timeline.ID(1)}}
 	result := a.ExecuteUICommand(a.pageCommandRequest("history.select", string(cmdexec.EncodeArgs(args))))
-	if result.Status != "completed" || !otherPage.selected.Has(p.commits[1].OID) || p.selected.Has(p.commits[1].OID) || a.current() != first || result.Target.Owner.RepoIdentity != otherRepo.Identity() {
+	if result.Status != "completed" || !otherPage.timeline.Selected().Has(p.timeline.ID(1)) || p.timeline.Selected().Has(p.timeline.ID(1)) || a.current() != first || result.Target.Owner.RepoIdentity != otherRepo.Identity() {
 		t.Fatal("explicit owner used active repository", result)
 	}
 }
@@ -154,8 +160,8 @@ func TestHistorySelectionNativeTableGesturesUseCommandAndOldBefore(t *testing.T)
 	if err := clickCommitTitle(tt, "selection subject 0", 0, false); err != nil {
 		t.Fatal(err)
 	}
-	if p.selected.Len() != 1 || !p.selected.Has(p.commits[0].OID) {
-		t.Fatal("native click did not commit selection", p.selected.Len(), a.error, len(a.commands.order))
+	if p.timeline.Selected().Len() != 1 || !p.timeline.Selected().Has(p.timeline.ID(0)) {
+		t.Fatal("native click did not commit selection", p.timeline.Selected().Len(), a.error, len(a.commands.order))
 	}
 	firstRecord := a.actions.Snapshot()[0]
 	var before operations.Snapshot[savedPage]
@@ -168,28 +174,28 @@ func TestHistorySelectionNativeTableGesturesUseCommandAndOldBefore(t *testing.T)
 	if err := clickCommitTitle(tt, "selection subject 2", ui.Cmd, false); err != nil {
 		t.Fatal(err)
 	}
-	if p.selected.Len() != 2 || p.Comparison.New != p.commits[0].OID || p.Comparison.Old != p.commits[2].OID {
+	if p.timeline.Selected().Len() != 2 || p.Comparison.New != p.timeline.ID(0) || p.Comparison.Old != p.timeline.ID(2) {
 		t.Fatal("native pair/direction changed", p.Comparison)
 	}
 	if err := clickCommitTitle(tt, "selection subject 4", ui.Shift, false); err != nil {
 		t.Fatal(err)
 	}
-	if p.selected.Len() < 3 {
-		t.Fatal("native Shift lost multiple selection", p.selected.Len())
+	if p.timeline.Selected().Len() < 3 {
+		t.Fatal("native Shift lost multiple selection", p.timeline.Selected().Len())
 	}
 	tt.Key(ui.Cmd, ui.KeyA)
-	if p.selected.Len() != 5 {
-		t.Fatal("native select all failed", p.selected.Len())
+	if p.timeline.Selected().Len() != 5 {
+		t.Fatal("native select all failed", p.timeline.Selected().Len())
 	}
 	tt.Key(0, ui.KeyUp)
-	if p.selected.Len() != 1 {
-		t.Fatal("native keyboard did not route through command", p.selected.Len())
+	if p.timeline.Selected().Len() != 1 {
+		t.Fatal("native keyboard did not route through command", p.timeline.Selected().Len())
 	}
 	count := len(a.actions.Snapshot())
-	row := p.row
+	row := p.timeline.Row()
 	tt.Command("selectAll")
-	if p.selected.Len() != 5 || p.row != row || len(a.actions.Snapshot()) != count+1 {
-		t.Fatal("native Edit-menu select-all bypassed/duplicated command", p.selected.Len(), len(a.actions.Snapshot())-count)
+	if p.timeline.Selected().Len() != 5 || p.timeline.Row() != row || len(a.actions.Snapshot()) != count+1 {
+		t.Fatal("native Edit-menu select-all bypassed/duplicated command", p.timeline.Selected().Len(), len(a.actions.Snapshot())-count)
 	}
 	for _, record := range a.actions.Snapshot() {
 		if record.Command == nil || record.Command.ID != "history.select" {
@@ -208,24 +214,24 @@ func TestHistorySelectionMenuSelectAllKeepsKeyboardPivot(t *testing.T) {
 		if err := clickCommitTitle(tt, "selection subject 2", 0, false); err != nil {
 			t.Fatal(err)
 		}
-		row := p.row
+		row := p.timeline.Row()
 		if menu {
 			tt.Command("selectAll")
 		} else {
 			tt.Key(ui.Cmd, ui.KeyA)
 		}
-		if p.row != row || p.selected.Len() != 5 {
-			t.Fatalf("menu=%v all changed focus: %d -> %d", menu, row, p.row)
+		if p.timeline.Row() != row || p.timeline.Selected().Len() != 5 {
+			t.Fatalf("menu=%v all changed focus: %d -> %d", menu, row, p.timeline.Row())
 		}
 		tt.Key(ui.Shift, ui.KeyDown)
-		selected := make([]bool, len(p.commits))
-		for i, c := range p.commits {
-			selected[i] = p.selected.Has(c.OID)
+		selected := make([]bool, p.timeline.Len())
+		for i, c := range p.timeline.Commits() {
+			selected[i] = p.timeline.Selected().Has(c.OID)
 		}
 		if !menu {
-			expectedRow, expected = p.row, selected
-		} else if p.row != expectedRow || !slices.Equal(selected, expected) {
-			t.Fatalf("menu Shift navigation differs: row=%d selected=%v; want %d %v", p.row, selected, expectedRow, expected)
+			expectedRow, expected = p.timeline.Row(), selected
+		} else if p.timeline.Row() != expectedRow || !slices.Equal(selected, expected) {
+			t.Fatalf("menu Shift navigation differs: row=%d selected=%v; want %d %v", p.timeline.Row(), selected, expectedRow, expected)
 		}
 	}
 }
@@ -250,8 +256,8 @@ func TestHistorySelectionFormModesKeepIndependentArrayDrafts(t *testing.T) {
 	if a.commands.panel.values["commits"] != "[]" {
 		t.Fatal("switching mode destroyed array draft")
 	}
-	args := cmdexec.Args{Mode: "replace", Page: p.id, Commits: []string{p.commits[0].OID, p.commits[0].OID}}
-	if got := selectHistory(t, a, p, args); got.Status != "completed" || p.selected.Len() != 1 {
+	args := cmdexec.Args{Mode: "replace", Page: p.id, Commits: []string{p.timeline.ID(0), p.timeline.ID(0)}}
+	if got := selectHistory(t, a, p, args); got.Status != "completed" || p.timeline.Selected().Len() != 1 {
 		t.Fatal("duplicate OIDs did not normalize", got)
 	}
 }
@@ -270,4 +276,26 @@ func clickCommitTitle(tt *ui.Tester, label string, mods ui.Modifiers, menu bool)
 		tt.ClickAtWith(mods, x, y)
 	}
 	return nil
+}
+
+func TestHistorySelectionKeepsCrossRepositoryUndoSteering(t *testing.T) {
+	a, p, q := historyReadFixture(t)
+	owner := a.current()
+	repo := &gitread.Repo{Path: "/another", Common: "/another/.git"}
+	other := &session{repo: repo, pages: workspacenav.Of(newPage(repo, "other", "history"))}
+	a.sessions.Append(other)
+	stopped := map[*session]int{}
+	for _, s := range a.sessions.All() {
+		s.undo.cancel = func() { stopped[s]++ }
+	}
+	defer func() { owner.undo.cancel = nil; other.undo.cancel = nil }()
+	wait := func(r cmdexec.Result) cmdexec.Result { return finishHistorySelection(t, a, q, r) }
+	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{p.timeline.ID(1)}})
+	if stopped[owner] != 1 || stopped[other] != 1 {
+		t.Fatalf("selection canceled %d/%d pending undos", stopped[owner], stopped[other])
+	}
+	readRun(t, a, wait, "history.order", cmdexec.Args{Sort: "topo"})
+	if stopped[owner] != 2 || stopped[other] != 1 {
+		t.Fatalf("page traversal canceled %d/%d pending undos", stopped[owner], stopped[other])
+	}
 }

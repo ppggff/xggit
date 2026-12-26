@@ -36,7 +36,7 @@ func TestAuxiliaryFormSelectionBatchDraftAndDetachedFacts(t *testing.T) {
 	a.setCommandPanelResult(cmdexec.Result{CommandID: "prior", Status: "completed", Data: "Keep previous output"})
 	output := a.commands.panel.resultJSON
 	editor := a.commands.panel.output
-	original := cloneUIQuery(p.query)
+	original := cloneUIQuery(p.timeline.Query())
 	seq := p.primaryJob.Seq
 	fp := viewerFingerprint(t, p.repo.Path)
 	cancelled := 0
@@ -46,7 +46,7 @@ func TestAuxiliaryFormSelectionBatchDraftAndDetachedFacts(t *testing.T) {
 	if len(facts) != 1 || a.commands.panel.id != "code.search" || a.commands.panel.values["query"] != "尚未提交的 query\nwith full text" || a.commands.panel.values["regexp"] != "true" {
 		t.Fatal("form not applied", r)
 	}
-	if a.commands.panel.resultJSON != output || a.commands.panel.output != editor || p.primaryJob.Seq != seq || !reflect.DeepEqual(p.query, original) || cancelled != 0 {
+	if a.commands.panel.resultJSON != output || a.commands.panel.output != editor || p.primaryJob.Seq != seq || !reflect.DeepEqual(p.timeline.Query(), original) || cancelled != 0 {
 		t.Fatal("editing executed/replaced output/canceled undo")
 	}
 	if auxiliaryOf(a.commands.executions[r.RequestID]).swap != nil {

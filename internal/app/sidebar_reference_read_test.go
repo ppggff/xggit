@@ -30,7 +30,7 @@ func TestSidebarReferenceReadHasOwnBindingAndActualMembership(t *testing.T) {
 		t.Fatal(readErr)
 	}
 	owner.refs = refs
-	query := cloneUIQuery(p.query)
+	query := cloneUIQuery(p.timeline.Query())
 	query.Skip, query.Limit = 0, 0
 	expected, err := p.repo.HistoryReferences(context.Background(), query, owner.refs)
 	if err != nil {
@@ -71,7 +71,11 @@ func TestSidebarReferenceReadLateResultCannotReplaceChangedPageOrQuery(t *testin
 			case "instance":
 				p.commandInstance++
 			case "query":
-				p.query.Text = "replacement applied query"
+				{
+					nextQuery := p.timeline.Query()
+					nextQuery.Text = "replacement applied query"
+					p.timeline = p.timeline.WithQuery(nextQuery)
+				}
 			case "run":
 				a.commands.run = "new-run"
 			case "repository":
@@ -123,7 +127,11 @@ func TestSidebarReferenceLateFailureCannotPublishIntoReplacement(t *testing.T) {
 			case "instance":
 				p.commandInstance++
 			case "query":
-				p.query.Text = "replacement query"
+				{
+					nextQuery := p.timeline.Query()
+					nextQuery.Text = "replacement query"
+					p.timeline = p.timeline.WithQuery(nextQuery)
+				}
 			case "configuration":
 				a.prefs.GitExecutable = ""
 			}

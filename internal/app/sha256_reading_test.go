@@ -67,8 +67,8 @@ func TestSHA256ReadingCommandsAndRestoration(t *testing.T) {
 	}
 	readRun(t, a, wait, "file.history", cmdexec.Args{Path: "other.txt", Revision: tip})
 	fileHistory := a.current().current()
-	if fileHistory.kind != "file" || fileHistory.sourceRev != tip || len(fileHistory.commits) != 2 {
-		t.Fatal("file history lost the fixed version", fileHistory.sourceRev, len(fileHistory.commits))
+	if fileHistory.kind != "file" || fileHistory.sourceRev != tip || fileHistory.timeline.Len() != 2 {
+		t.Fatal("file history lost the fixed version", fileHistory.sourceRev, fileHistory.timeline.Len())
 	}
 	readRun(t, a, wait, "file.blame", cmdexec.Args{Path: "other.txt", Revision: tip})
 	blame := a.current().current()
@@ -89,13 +89,13 @@ func TestSHA256ReadingCommandsAndRestoration(t *testing.T) {
 	readRun(t, a, wait, "code.search", cmdexec.Args{Query: &query})
 	search := a.current().current()
 	readRun(t, a, wait, "search.select", cmdexec.Args{Path: "other.txt", Line: "1"})
-	search.draft = search.draft.WithText("unsubmitted SHA-256 draft")
+	search.timeline = search.timeline.WithDraft(search.timeline.Draft().WithText("unsubmitted SHA-256 draft"))
 	readRun(t, a, wait, "search.open", cmdexec.Args{})
 	if opened := a.current().current(); opened.sourceRev != tip || opened.currentPath != "other.txt" || string(opened.fileBody.Raw()) != "new\n" {
 		t.Fatal("search opened another version", opened.sourceRev, opened.currentPath)
 	}
 	readRun(t, a, wait, "navigation.back", cmdexec.Args{})
-	if a.current().current() != search || search.draft.Text() != "unsubmitted SHA-256 draft" {
+	if a.current().current() != search || search.timeline.Draft().Text() != "unsubmitted SHA-256 draft" {
 		t.Fatal("search draft did not survive return")
 	}
 	// Persist a real blame page, then re-read it in a fresh App. No user command

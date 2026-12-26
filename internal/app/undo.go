@@ -4,7 +4,9 @@ import (
 	"maps"
 	"reflect"
 	"slices"
+
 	"xggit/internal/bookmark"
+	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
 	"xggit/internal/operation"
 	"xggit/internal/pagekind"
@@ -37,13 +39,7 @@ type undoCommand struct {
 	closed           *savedPage
 	index            int
 }
-type filterState struct {
-	ReferenceMode string `json:",omitempty"`
-
-	Context          []string
-	Query            gitread.Query
-	Included, Hidden map[string]bool
-}
+type filterState = history.Filter
 
 func cloneFlags(v map[string]bool) map[string]bool {
 	r := map[string]bool{}
@@ -69,8 +65,8 @@ func filterQuery(q gitread.Query) gitread.Query {
 	return q
 }
 func currentFilter(s *session, p *page) filterState {
-	q := p.query
-	q.Follow = p.follow
+	q := p.timeline.Query()
+	q.Follow = p.timeline.Follow()
 	source := p.sourceRev
 	if hasHistory(p) {
 		source = ""
@@ -78,9 +74,9 @@ func currentFilter(s *session, p *page) filterState {
 	scope := []string{string(p.kind), p.repo.Path, source}
 	// Tips identify a frozen page. Elsewhere they only resolve the references.
 	if (p.kind == pagekind.File || p.kind == pagekind.Revision) && !p.dynamicReferences() {
-		scope = append(scope, p.query.Tips...)
+		scope = append(scope, p.timeline.Tips()...)
 	}
-	return filterState{ReferenceMode: p.referenceMode, Context: scope, Query: filterQuery(q), Included: cloneFlags(p.included), Hidden: cloneFlags(p.hidden)}
+	return filterState{ReferenceMode: p.timeline.ReferenceMode(), Context: scope, Query: filterQuery(q), Included: cloneFlags(p.timeline.Included()), Hidden: cloneFlags(p.timeline.Hidden())}
 }
 
 // appliedFilter describes the displayed list. The selected references can
@@ -105,13 +101,17 @@ func sameFilterState(a, b filterState) bool {
 	return reflect.DeepEqual(normalize(a), normalize(b))
 }
 func installFilter(s *session, p *page, v filterState) {
-	p.draft = p.draft.Restore(p.query, v.Query)
-	tips, skip, limit := p.query.Tips, p.query.Skip, p.query.Limit
-	p.query = cloneUIQuery(v.Query)
-	p.query.Tips, p.query.Skip, p.query.Limit = tips, skip, limit
-	p.follow = p.query.Follow
-	p.included, p.hidden = cloneFlags(v.Included), cloneFlags(v.Hidden)
-	p.referenceMode = v.ReferenceMode
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().Restore(p.timeline.Query(), v.Query))
+	tips, skip, limit := p.timeline.Tips(), p.timeline.Criteria().Skip, p.timeline.Criteria().Limit
+	p.timeline = p.timeline.WithQuery(cloneUIQuery(v.Query))
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Tips, nextQuery.Skip, nextQuery.Limit = tips, skip, limit
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
+	p.timeline = p.timeline.WithFollow(p.timeline.Criteria().Follow)
+	p.timeline = p.timeline.WithIncluded(cloneFlags(v.Included)).WithHidden(cloneFlags(v.Hidden))
+	p.timeline = p.timeline.WithReferenceMode(v.ReferenceMode)
 }
 func (s *session) pushUndo(cmd undoCommand) bool {
 	if s.undo.busy {
@@ -185,7 +185,7 @@ func (a *App) undoReady(s *session, redo bool) (undoCommand, string) {
 		if cmd.kind == "scope" {
 			// sourceRev follows the selected file and may become empty with
 			// filtered-out history. It is not an owner of repository ref scope.
-			if !p.dynamicReferences() || !sameReferences(p.historyBaseline(s), expected) {
+			if !p.dynamicReferences() || !history.SameReferences(p.historyBaseline(s), expected) {
 				return cmd, "引用范围已变化，请先恢复原范围"
 			}
 		} else if !sameFilterState(appliedFilter(s, p), expected) {

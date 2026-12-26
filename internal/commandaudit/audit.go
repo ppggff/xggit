@@ -111,13 +111,13 @@ var executionAnchors = map[string]bool{
 	"*App.cliUIFindAvailability": true, "*App.cliListSearchInputPending": true, "*page.historyFindPlan": true, "*App.prepareTodoFind": true,
 	"*page.historyFilter": true, "*page.historySourcePending": true, "*page.sourceRefreshing": true, "historyFilterState.checkEdit": true, "retryQueryDisabled": true, "cliBackground": true, "*App.shellProgress": true,
 	"*App.cliHistoryCommand": true, "cliHistorySearch": true, "*App.cliSearchResponse": true, "historySearchState": true, "*App.historySearchBar": true,
-	"validateHistoryTermEdit": true, "filterTermChange": true, "editEffectiveTerms": true, "applyTermEdit": true,
+	"Plan.ValidateEdit": true, "filterTermChange": true, "EditEffectiveTerms": true, "applyTermEdit": true,
 	"fieldsForTermEdit": true, "*App.readingPresentationFormField": true, "replacementTerm": true,
 	"changeGroup":         true,
 	"*page.historyLocate": true, "*page.completeLocate": true, "historyLocateState.checkAction": true, "historyLocateState.canStep": true, "*page.canStepHistoryFind": true,
 	"*page.historyLocateAction": true, "*page.planLocateMove": true, "*page.applyLocateMove": true, "*page.clearFindReveal": true, "*page.revealFindHit": true,
 	"*page.ownsLocateScan": true, "*page.invalidateLocateIndex": true, "*page.ensureLocateScan": true, "*page.dropLocateMove": true, "*App.readFindPreview": true, "*App.readFindTarget": true,
-	"*page.findInHistoryList": true, "historyFindCache.position": true, "*historyLocateResult.position": true, "listFindOffset": true,
+	"*page.findInHistoryList": true, "FindResult.Position": true, "*Matches.Position": true, "FindResult.localHits": true,
 	"startExternalMonitor": true, "maintainExternalReads": true, "installExternalObservation": true, "externalCommandPending": true, "readExternalPage": true, "externalPageKey": true, "externalWorkingPage": true, "externalHistoryBoundary": true, "repositoryFreshness": true, "repositoryLabels": true,
 	"stageUndo": true, "installedFilterState": true, "prepareClosedPageUndo": true,
 	"trackingUpstreams": true, "visibleCommitBadges": true, "commitRowBadges": true,
@@ -160,7 +160,7 @@ var executionAnchors = map[string]bool{
 	"prepareCatalogClosingSnapshot": true, "persistCatalogClosingSnapshot": true, "installCatalogClosingSnapshot": true, "releaseCatalogClosedSessions": true,
 	"captureSessions": true, "captureSessionState": true,
 	"describeResponse": true, "queryObject": true, "objectUI": true, "submitObject": true, "finishObjectGit": true, "objectApp": true, "objectCollab": true, "planObjectGit": true, "cliAccess": true, "prepareLocalRequest": true, "objectResult": true, "openObjectRef": true, "checkObjectView": true, "cliActorLive": true, "reconcileAutomation": true, "queryAutomation": true,
-	"ExecuteUICommand": true, "choose": true, "executeUICommand": true, "commandDefinitions": true, "buildCommandDefinitions": true, "historySelectionDefinition": true, "definitionCommandDefinitions": true, "pageCreationDefinitions": true,
+	"ExecuteUICommand": true, "choose": true, "executeUICommand": true, "commandDefinitions": true, "buildCommandDefinitions": true, "Projection.Choose": true, "definitionCommandDefinitions": true, "pageCreationDefinitions": true,
 	"commandDefinitionInfo": true,
 	"prepareHistoryInputs":  true, "historyInputSnapshot": true, "historyInputFact": true, "applyHistoryInputs": true, "newSequenceFrame": true,
 	"executionResult": true, "snapshot": true, "trackUICommandTask": true,
@@ -362,7 +362,7 @@ func historyStorageType(rel string, spec *ast.TypeSpec) bool {
 	var fields []string
 	switch rel + ":" + spec.Name.Name {
 	case "internal/historyread/window.go:PreviousWindow":
-		fields = []string{"Commits []gitread.Commit", "Positions graph.CommitIndex"}
+		fields = []string{"commits []gitread.Commit", "positions graph.CommitIndex"}
 	case "internal/historyread/branch_cache.go:BranchBudget":
 		fields = []string{"mu sync.Mutex", "entries []branchWindow"}
 	case "internal/historyread/branch_cache.go:BranchWindows":
@@ -459,7 +459,7 @@ func Scan(root string) (Report, error) {
 		return r, err
 	}
 	paths = append(paths, themePaths...)
-	for _, domain := range []string{"operation", "sidebarstate", "titlebar", "connectionform", "fuzzymatch", "repopath", "pathlabel", "historyread", "repocatalog", "sourceaccess", "logconsole", "filelist", "readwait", "readtarget", "preferences", "bookmark", "avatar", "rowset", "tablecolumns", "refname", "searchterm", "filecontent"} {
+	for _, domain := range []string{"operation", "sidebarstate", "titlebar", "connectionform", "fuzzymatch", "repopath", "pathlabel", "historyread", "repocatalog", "sourceaccess", "logconsole", "filelist", "readwait", "readtarget", "preferences", "bookmark", "avatar", "rowset", "tablecolumns", "refname", "searchterm", "listfind", "filecontent"} {
 		more, err := filepath.Glob(filepath.Join(root, "internal", domain, "*.go"))
 		if err != nil {
 			return r, err
@@ -679,7 +679,7 @@ func Scan(root string) (Report, error) {
 		readDomain := strings.HasPrefix(rel, "internal/historyread/")
 		catalogDataPlanner := rel == "internal/repocatalog/execution_targets.go" || rel == "internal/repocatalog/order_plan.go"
 		listDomain := strings.HasPrefix(rel, "internal/filelist/")
-		pureDomain := listDomain || strings.HasPrefix(rel, "internal/sidebarstate/") || strings.HasPrefix(rel, "internal/titlebar/") || strings.HasPrefix(rel, "internal/logconsole/") || catalogDataPlanner || strings.HasPrefix(rel, "internal/diffreading/") || themeDomain || fuzzyDomain || pathDomain
+		pureDomain := listDomain || strings.HasPrefix(rel, "internal/listfind/") || strings.HasPrefix(rel, "internal/sidebarstate/") || strings.HasPrefix(rel, "internal/titlebar/") || strings.HasPrefix(rel, "internal/logconsole/") || catalogDataPlanner || strings.HasPrefix(rel, "internal/diffreading/") || themeDomain || fuzzyDomain || pathDomain
 		if pureDomain {
 			dataType := pureDataType
 			if listDomain {

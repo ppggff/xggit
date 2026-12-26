@@ -105,9 +105,13 @@ func TestShallowBoundaryDoesNotInventRootDiff(t *testing.T) {
 	p.repo.Shallow = true
 	p.commit.Shallow = true
 	p.Comparison.Old = ""
-	for i := range p.commits {
-		if p.commits[i].OID == p.commit.OID {
-			p.commits[i].Shallow = true
+	for i := range p.timeline.Commits() {
+		if p.timeline.ID(i) == p.commit.OID {
+			{
+				nextCommits := p.timeline.Commits()
+				nextCommits[i].Shallow = true
+				p.timeline = p.timeline.WithCommits(nextCommits)
+			}
 		}
 	}
 	p.files = p.files.WithFiles([]gitread.File{{Path: "stale"}}, p.mode == 1)
@@ -125,7 +129,7 @@ func TestExplicitComparisonAtShallowBoundaryIsAllowed(t *testing.T) {
 	p := newPage(&gitread.Repo{}, "compare", "compare")
 	p.commit = gitread.Commit{OID: "boundary", Shallow: true}
 	p.Comparison = gitread.Comparison{Old: "another-local-commit", New: "boundary"}
-	if p.selected.Len() != 0 || missingShallowParent(p) {
+	if p.timeline.Selected().Len() != 0 || missingShallowParent(p) {
 		t.Fatal("fixed comparison rejected despite explicit local endpoint")
 	}
 	p.Comparison.Old = ""

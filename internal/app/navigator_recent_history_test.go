@@ -53,9 +53,13 @@ func recentHistoryFixture(t *testing.T, a *App, kind string) navVisit {
 	}
 	init(p)
 	p.title = "提交信息 · stored query"
-	p.draft = p.draft.WithText("unsubmitted closed draft").WithFilter(gitread.HistoryFilter{Path: "../unsubmitted"})
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted closed draft").WithFilter(gitread.HistoryFilter{Path: "../unsubmitted"}))
 	// A located/paged window is not part of the target.
-	p.query.Skip, p.query.Limit = 37, 1
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Skip, nextQuery.Limit = 37, 1
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	s.pages.Append(p)
 	v := rememberRecentPage(t, a, p)
 	closePageForTest(t, a, s)
@@ -90,8 +94,8 @@ func TestRecentHistoryRebuildRealGit(t *testing.T) {
 					t.Fatal(got)
 				}
 				p := a.current().current()
-				if navPageLocator(p) != v.Target || !reflect.DeepEqual(canonicalPageQuery(p.query), *v.PageTarget.Query) || p.draft.Text() != v.PageTarget.Query.Text || p.draft.Filter() != (gitread.HistoryFilter{}) || p.historyStart != 0 || p.title != v.Label {
-					t.Fatal("wrong applied query", p.query, p.draft.Text())
+				if navPageLocator(p) != v.Target || !reflect.DeepEqual(canonicalPageQuery(p.timeline.Query()), *v.PageTarget.Query) || p.timeline.Draft().Text() != v.PageTarget.Query.Text || p.timeline.Draft().Filter() != (gitread.HistoryFilter{}) || p.timeline.Start() != 0 || p.title != v.Label {
+					t.Fatal("wrong applied query", p.timeline.Query(), p.timeline.Draft().Text())
 				}
 				want := 1
 				switch kind {
@@ -100,21 +104,21 @@ func TestRecentHistoryRebuildRealGit(t *testing.T) {
 				case "empty":
 					want = 0
 				}
-				if len(p.commits) != want || p.historyIndex == nil || len(p.graph.Rows) != want {
-					t.Fatal("wrong results", kind, len(p.commits), want)
+				if p.timeline.Len() != want || p.historyIndex == nil || p.timeline.Visible() != want {
+					t.Fatal("wrong results", kind, p.timeline.Len(), want)
 				}
-				if want > 0 && (p.commit.OID != p.commits[0].OID || p.selected.Len() != 1 || p.row != 0 || p.appliedFilter == nil) {
+				if want > 0 && (p.commit.OID != p.timeline.ID(0) || p.timeline.Selected().Len() != 1 || p.timeline.Row() != 0 || p.timeline.AppliedFilter() == nil) {
 					t.Fatal("initial selection missing")
 				}
 				if (kind == "exact" || kind == "path-condition") && p.commit.OID != origin.commit.Parents[0] {
 					t.Fatal("wrong selected commit")
 				}
-				if kind == "empty" && (p.row != -1 || p.commit.OID != "" || p.selected.Len() != 0) {
+				if kind == "empty" && (p.timeline.Row() != -1 || p.commit.OID != "" || p.timeline.Selected().Len() != 0) {
 					t.Fatal("empty query inherited selection")
 				}
-				p.files, p.draft = p.files.WithOptions(p.files.Options().WithFilter("live filter")), p.draft.WithText("live draft")
+				p.files, p.timeline = p.files.WithOptions(p.files.Options().WithFilter("live filter")), p.timeline.WithDraft(p.timeline.Draft().WithText("live draft"))
 				again := readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: state.ID})
-				if len(again.Tasks) != 0 || a.current().current() != p || a.current().pages.Len() != 2 || p.draft.Text() != "live draft" || p.files.Options().Filter() != "live filter" {
+				if len(again.Tasks) != 0 || a.current().current() != p || a.current().pages.Len() != 2 || p.timeline.Draft().Text() != "live draft" || p.files.Options().Filter() != "live filter" {
 					t.Fatal("reuse reset reading")
 				}
 				if !reflect.DeepEqual(before, viewerFingerprint(t, origin.repo.Path)) {
@@ -145,8 +149,8 @@ func TestRecentHistoryUsesCurrentLoadPolicyAndFrozenTips(t *testing.T) {
 			if mode == "paged" {
 				want = 1
 			}
-			if len(p.commits) != want || p.more != (mode == "paged") || p.commits[0].OID != origin.commit.OID || navPageLocator(p) != v.Target {
-				t.Fatal("policy or branch movement changed target", p.query, p.commits)
+			if p.timeline.Len() != want || p.timeline.More() != (mode == "paged") || p.timeline.ID(0) != origin.commit.OID || navPageLocator(p) != v.Target {
+				t.Fatal("policy or branch movement changed target", p.timeline.Query(), p.timeline.Commits())
 			}
 			if !reflect.DeepEqual(before, viewerFingerprint(t, origin.repo.Path)) {
 				t.Fatal("rebuild changed ref")
@@ -287,12 +291,12 @@ func TestRecentHistoryFailedAndDraftQueriesDoNotReplaceAppliedTarget(t *testing.
 	if failed.Status != "failed" || navPageLocator(p) != v.Target || a.prefs.NavigatorRecent[0].Target != v.Target {
 		t.Fatal("failed predicate replaced applied target", failed)
 	}
-	p.draft = p.draft.WithText("C draft not submitted")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("C draft not submitted"))
 	closePageForTest(t, a, a.current())
 	readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: recentPageID(v)})
 	q := a.current().current()
-	if q.draft.Text() != "Second" || q.query.Regexp || len(q.commits) != 1 || q.failedQuery != nil {
-		t.Fatal("replayed failed query or draft", q.query, q.draft.Text())
+	if q.timeline.Draft().Text() != "Second" || q.timeline.Query().Regexp || q.timeline.Len() != 1 || q.failedQuery != nil {
+		t.Fatal("replayed failed query or draft", q.timeline.Query(), q.timeline.Draft().Text())
 	}
 	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("Reading Fixture"), Kind: "author"})
 	if a.prefs.NavigatorRecent[0].Target != navPageLocator(q) || a.prefs.NavigatorRecent[0].Target == v.Target || a.prefs.NavigatorRecent[0].PageTarget.Query.Kind != "作者" {

@@ -121,7 +121,7 @@ func TestRepositoryPreferenceSearchRecordsManageWithoutReplay(t *testing.T) {
 		a.rememberSearch(p.repo, search.Record{Mode: "history", Worktree: p.repo.Path, Query: gitread.Query{Text: text, Kind: "提交信息", Tips: []string{p.commit.OID}}})
 	}
 	id := a.prefs.Searches[key][1].ID
-	beforeQuery, beforeGeneration, draft := cloneUIQuery(p.query), p.primaryJob.Seq, p.draft.Text()
+	beforeQuery, beforeGeneration, draft := cloneUIQuery(p.timeline.Query()), p.primaryJob.Seq, p.timeline.Draft().Text()
 	r := preferenceRun(t, a, "search.record.manage", cmdexec.Args{Mode: "star", Target: id})
 	facts := presentationFacts(r, "search.record.applied")
 	if len(facts) != 1 || search.RecordFact.In(facts[0].Before).Starred || !search.RecordFact.In(facts[0].After).Starred {
@@ -144,7 +144,7 @@ func TestRepositoryPreferenceSearchRecordsManageWithoutReplay(t *testing.T) {
 	}
 	preferenceRun(t, a, "search.record.manage", cmdexec.Args{Mode: "unstar", Target: id})
 	preferenceRun(t, a, "search.record.manage", cmdexec.Args{Mode: "delete", Target: id})
-	if len(a.prefs.Searches[key]) != 0 || !reflect.DeepEqual(p.query, beforeQuery) || p.primaryJob.Seq != beforeGeneration || p.draft.Text() != draft {
+	if len(a.prefs.Searches[key]) != 0 || !reflect.DeepEqual(p.timeline.Query(), beforeQuery) || p.primaryJob.Seq != beforeGeneration || p.timeline.Draft().Text() != draft {
 		t.Fatal("record management replayed search")
 	}
 	before := a.UIState().Token
@@ -158,11 +158,11 @@ func TestRepositoryPreferenceSearchRecordsManageWithoutReplay(t *testing.T) {
 func TestRepositoryPreferenceSidebarOwnerSessionAndFormRestore(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	s := a.current()
-	before := cloneUIQuery(p.query)
+	before := cloneUIQuery(p.timeline.Query())
 	preferenceRun(t, a, "sidebar.configure", cmdexec.Args{Sort: "folders-recent", Mode: "hidden", Query: cmdexec.Text("draft sidebar")})
 	preferenceRun(t, a, "sidebar.configure", cmdexec.Args{Group: "branches", Sort: "name", FoldersFirst: cmdexec.Bool(true), StarredFirst: cmdexec.Bool(true)})
 	r := preferenceRun(t, a, "sidebar.configure", cmdexec.Args{Group: "favorites", Sort: "type"})
-	if len(presentationFacts(r, "sidebar.preferences.applied")) != 1 || !reflect.DeepEqual(p.query, before) || len(s.current().included) != 0 || len(s.current().hidden) != 0 {
+	if len(presentationFacts(r, "sidebar.preferences.applied")) != 1 || !reflect.DeepEqual(p.timeline.Query(), before) || len(s.current().timeline.Included()) != 0 || len(s.current().timeline.Hidden()) != 0 {
 		t.Fatal("presentation changed query/scope")
 	}
 	state := a.UIState().Repositories[0].SidebarPreferences

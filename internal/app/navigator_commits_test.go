@@ -32,7 +32,7 @@ func TestNavigatorCompactCommitsMatchFullCandidates(t *testing.T) {
 	rows[8].OID = " " + rows[9].OID
 	rows[10].OID = rows[3].OID
 	rows[10].Message = "Later duplicate"
-	s.current().commits = rows
+	s.current().timeline = s.current().timeline.WithCommits(rows)
 	key := s.repo.Identity()
 	a.prefs.Stars[key] = []bookmark.Bookmark{{Kind: "commit", Target: rows[0].OID, Label: "saved"}}
 	a.prefs.Recent[key] = []bookmark.Bookmark{{Kind: "commit", Target: rows[0].OID}, {Kind: "commit", Target: rows[1].OID}}
@@ -137,9 +137,17 @@ func TestNavigatorCompactCommitSnapshotAndRelease(t *testing.T) {
 	s := a.current()
 	p := s.current()
 	p.id = "original"
-	target := p.commits[80].OID
-	p.commits[80].Message = "Only target\n\nprivate body"
-	p.commits[80].Author = "Original author"
+	target := p.timeline.ID(80)
+	{
+		nextCommits := p.timeline.Commits()
+		nextCommits[80].Message = "Only target\n\nprivate body"
+		p.timeline = p.timeline.WithCommits(nextCommits)
+	}
+	{
+		nextCommits := p.timeline.Commits()
+		nextCommits[80].Author = "Original author"
+		p.timeline = p.timeline.WithCommits(nextCommits)
+	}
 	title := a.short(target) + " Only target"
 	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
 	n := &a.navigator
@@ -162,7 +170,11 @@ func TestNavigatorCompactCommitSnapshotAndRelease(t *testing.T) {
 		t.Fatal("wrong activation", command)
 	}
 	saved := n.results[0].Item
-	p.commits[80] = gitread.Commit{OID: "changed", Message: "new"}
+	{
+		nextCommits := p.timeline.Commits()
+		nextCommits[80] = gitread.Commit{OID: "changed", Message: "new"}
+		p.timeline = p.timeline.WithCommits(nextCommits)
+	}
 	a.prefs.HashLength = 64
 	s.repo.Path = "/other"
 	got := h.candidate(80, h.id(80))

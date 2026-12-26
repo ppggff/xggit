@@ -55,7 +55,7 @@ func TestHistoryUIRealSSHFailureRetryCancelAndFrozenRowArtifact(t *testing.T) {
 	tt.Frame()
 	retried := waitReadLifecycle(t, a, q, start("重试失败查询", "page.query.retry"))
 	tt.Frame()
-	if retried.Status != "completed" || p.failedQuery != nil || len(p.graph.Rows) < 2 {
+	if retried.Status != "completed" || p.failedQuery != nil || p.timeline.Visible() < 2 {
 		t.Fatal("retry lost actual remote history", retried.Status, p.primaryJob.Err)
 	}
 	before := historyProjectionToken(p)
@@ -75,7 +75,7 @@ func TestHistoryUIRealSSHFailureRetryCancelAndFrozenRowArtifact(t *testing.T) {
 	}
 	clickShellProgressCancel(t, a, "history")
 	canceled := waitReadLifecycle(t, a, q, pending)
-	if canceled.Status != "canceled" || p.primaryJob.Busy || len(p.graph.Rows) < 2 || historyProjectionToken(p) == before {
+	if canceled.Status != "canceled" || p.primaryJob.Busy || p.timeline.Visible() < 2 || historyProjectionToken(p) == before {
 		t.Fatal("cancel installed late rows or lost retained history", canceled.Status)
 	}
 	for _, pid := range pids {
@@ -88,7 +88,7 @@ func TestHistoryUIRealSSHFailureRetryCancelAndFrozenRowArtifact(t *testing.T) {
 	}
 	f.remote(t, "printf normal > "+owned+"/mode")
 	tt.Frame()
-	target := p.graph.Rows[len(p.graph.Rows)-1].Commit
+	target := p.timeline.Graph().Rows[p.timeline.Visible()-1].Commit
 	if err := tt.RightClick(target.Subject()); err != nil {
 		t.Fatal(err)
 	}

@@ -1,5 +1,8 @@
 package app
 
+// Native mount. Bind page details and repository badges to the current history
+// frame.
+
 import (
 	"fmt"
 	"slices"
@@ -16,8 +19,8 @@ func (a *App) historyDetails(f *historyFrame, c *ui.Context, v *historyview.Valu
 	s, p := f.owner, f.page
 	var refs *sessionReferences
 	for _, condition := range historyConditions(s, p, c.Locale()) {
-		if condition.key == "text" && p.query.Kind == "组合" {
-			f.termChips(v, p.query.Terms(), false)
+		if condition.key == "text" && p.timeline.Criteria().Kind == "组合" {
+			f.termChips(v, p.timeline.Terms(), false)
 			continue
 		}
 		remove := f.control(f.tr("移除筛选条件：")+condition.label, "close", "history.condition.remove", cmdexec.Args{Target: condition.key}, false, false)
@@ -38,13 +41,13 @@ func (a *App) historyDetails(f *historyFrame, c *ui.Context, v *historyview.Valu
 			continue
 		}
 		click := f.control(condition.label, "search", "search.input", cmdexec.Args{Target: condition.key}, false, false)
-		v.Conditions = append(v.Conditions, historyview.Condition{IsPath: condition.key == "path", Key: click.Key, Label: condition.label, Accessible: condition.label, Tooltip: condition.label, Icon: "search", Remove: remove, Alternative: strings.HasPrefix(condition.key, "filter:"), Applied: condition.key == "text" && !v.LocateMode && !v.LocalSearch && p.query.Kind == p.draft.Kind() && p.query.Text == v.Query.Value && p.query.Regexp == p.draft.Regexp(), Menu: menus})
+		v.Conditions = append(v.Conditions, historyview.Condition{IsPath: condition.key == "path", Key: click.Key, Label: condition.label, Accessible: condition.label, Tooltip: condition.label, Icon: "search", Remove: remove, Alternative: strings.HasPrefix(condition.key, "filter:"), Applied: condition.key == "text" && !v.LocateMode && !v.LocalSearch && p.timeline.Criteria().Kind == p.timeline.Draft().Kind() && p.timeline.Criteria().Text == v.Query.Value && p.timeline.Criteria().Regexp == p.timeline.Draft().Regexp(), Menu: menus})
 	}
 	if len(v.Conditions) > 0 {
 		v.ClearConditions = f.control(f.tr("全部清除"), "", "history.filters.clear", cmdexec.Args{}, false, false)
 		v.ClearConditions.Tooltip = f.tr("清除全部过滤条件，保留历史范围")
 	}
-	for _, field := range []struct{ name, value, label string }{{"path", p.draft.Filter().Path, "清除路径过滤"}, {"since", p.draft.Filter().Since, "清除起始日期"}, {"until", p.draft.Filter().Until, "清除结束日期"}, {"search-records", p.searchPanel.Filter(), "清除搜索记录过滤"}} {
+	for _, field := range []struct{ name, value, label string }{{"path", p.timeline.Draft().Filter().Path, "清除路径过滤"}, {"since", p.timeline.Draft().Filter().Since, "清除起始日期"}, {"until", p.timeline.Draft().Filter().Until, "清除结束日期"}, {"search-records", p.searchPanel.Filter(), "清除搜索记录过滤"}} {
 		if field.value != "" {
 			v.ClearFields = append(v.ClearFields, historyview.NamedControl{Name: field.name, Control: f.control(f.tr(field.label), "close", "search.input", cmdexec.Args{Target: field.name, Query: cmdexec.Text("")}, false, false)})
 		}

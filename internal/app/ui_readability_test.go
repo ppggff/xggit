@@ -41,8 +41,8 @@ func TestWorktreeAndHEADMarkersAreIndependentOfRange(t *testing.T) {
 	if s.current() == nil {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
 	}
-	s.current().included = map[string]bool{"refs/heads/topic/ui": true}
-	s.current().referenceMode = "selected"
+	s.current().timeline = s.current().timeline.WithIncluded(map[string]bool{"refs/heads/topic/ui": true})
+	s.current().timeline = s.current().timeline.WithReferenceMode("selected")
 	for _, tc := range []struct {
 		r    sideRow
 		want string

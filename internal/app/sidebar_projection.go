@@ -126,10 +126,10 @@ func (a *App) sidebarProjection(c *ui.Context, owner *session) sidebarFrame {
 				Text: "✓", Label: localize(c.Locale(), "当前工作区"), Tooltip: localize(c.Locale(), "当前打开的工作区；与历史范围勾选无关"),
 			}
 		} else if refname.IsReference(row.Kind) {
-			if owner.current().included[row.Target] {
+			if owner.current().timeline.Includes(row.Target) {
 				value.Markers[navigationview.SidebarSelection] = navigationview.SidebarMarker{Text: "✓", Label: localize(c.Locale(), "历史范围标记")}
 			}
-			if owner.current().hidden[row.Target] {
+			if owner.current().timeline.Excludes(row.Target) {
 				value.Markers[navigationview.SidebarVisibility] = navigationview.SidebarMarker{Text: "eye-off", Label: localize(c.Locale(), "已隐藏")}
 			}
 		}

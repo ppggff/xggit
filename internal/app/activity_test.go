@@ -183,7 +183,7 @@ func TestRepositoryReadCancelBannerAndActivityRestore(t *testing.T) {
 			a, _, p := operationFixture(t)
 			a.loadWorkspace()
 			defer a.resume.store.Close()
-			p.draft = p.draft.WithText("unsubmitted")
+			p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted"))
 			p.currentPath = "README.md"
 			a.openJob = cmdexec.Slot{Busy: true, Seq: 6}
 			p.fileJob = cmdexec.Slot{Busy: true, Seq: 7}
@@ -204,7 +204,7 @@ func TestRepositoryReadCancelBannerAndActivityRestore(t *testing.T) {
 				t.Fatal(err)
 			}
 			last, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
-			if a.openJob.Busy || !p.fileJob.Busy || p.draft.Text() != "unsubmitted" || p.currentPath != "README.md" || cmdkernel.Key(a.prefs) != settings || last.CommandID != "task.cancel" || last.Status != "completed" {
+			if a.openJob.Busy || !p.fileJob.Busy || p.timeline.Draft().Text() != "unsubmitted" || p.currentPath != "README.md" || cmdkernel.Key(a.prefs) != settings || last.CommandID != "task.cancel" || last.Status != "completed" {
 				t.Fatal("cancel lost unrelated task, draft or setting", last)
 			}
 			if surface == "banner" && tt.HasText("正在读取仓库…") || surface == "activity" && tt.HasText(label) {
@@ -268,7 +268,7 @@ func TestRepositoryReadCancelDuringStartupKeepsPendingReading(t *testing.T) {
 	a, _, p := operationFixture(t)
 	a.loadWorkspace()
 	defer a.resume.store.Close()
-	p.currentPath, p.draft = "README.md", p.draft.WithText("pending draft")
+	p.currentPath, p.timeline = "README.md", p.timeline.WithDraft(p.timeline.Draft().WithText("pending draft"))
 	a.captureSessions()
 	first := a.prefs.OpenSessions[0]
 	second := first
@@ -360,7 +360,7 @@ func TestActivityRecentsUseStableCommandsAndSourceIsolation(t *testing.T) {
 		t.Fatal(recent)
 	}
 	p.kind = "revision"
-	p.query = gitread.Query{Tips: []string{strings.Repeat("a", 40)}, Kind: "提交"}
+	p.timeline = p.timeline.WithQuery(gitread.Query{Tips: []string{strings.Repeat("a", 40)}, Kind: "提交"})
 	// A reused empty result is loaded, rather than an unstarted placeholder.
 	p.primaryJob.Completed = true
 	rememberRecentPage(t, a, p)
@@ -517,16 +517,24 @@ func TestActivityUpdateBadgeLeavesTitleBarGeometryAndParticlesInPlace(t *testing
 func TestActivityPanelHasSemanticIconsAndRecentDetails(t *testing.T) {
 	a, s, p := operationFixture(t)
 	p.kind = "blame"
-	p.query.Path = "src/file.go"
-	p.query.Tips = []string{strings.Repeat("a", 40)}
-	p.sourceRev = p.query.Tips[0]
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Path = "src/file.go"
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Tips = []string{strings.Repeat("a", 40)}
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
+	p.sourceRev = p.timeline.Query().Tips[0]
 	rememberRecentPage(t, a, p)
 	p.fileJob.Busy = true
 	v := a.activity.Summary(a.activityHost())
 	if len(v.Jobs) != 1 || appIcons[v.Jobs[0].Icon] == nil {
 		t.Fatal(v.Jobs)
 	}
-	if len(v.Recent) != 1 || v.Recent[0].PageKind != "blame" || v.Recent[0].Icon != "blame" || !strings.Contains(v.Recent[0].Summary, a.short(p.query.Tips[0])) {
+	if len(v.Recent) != 1 || v.Recent[0].PageKind != "blame" || v.Recent[0].Icon != "blame" || !strings.Contains(v.Recent[0].Summary, a.short(p.timeline.Query().Tips[0])) {
 		t.Fatal(v.Recent)
 	}
 	s.workJob.Busy = true

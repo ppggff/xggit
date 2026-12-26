@@ -180,7 +180,7 @@ func TestBlameNewerReadWinsOverLateOne(t *testing.T) {
 	if p.blame.Shown() || !p.blame.Reading(p.primaryJob.Seq) {
 		t.Fatal("older read ended the newer one", p.blame.Phase())
 	}
-	if r = waitReadLifecycle(t, a, q, r); r.Status != "completed" || !p.blame.Shown() || p.draft.Text() != "draft" || len(presentationFacts(r, "page.restored")) != 1 {
+	if r = waitReadLifecycle(t, a, q, r); r.Status != "completed" || !p.blame.Shown() || p.timeline.Draft().Text() != "draft" || len(presentationFacts(r, "page.restored")) != 1 {
 		t.Fatal(r)
 	}
 }
@@ -230,7 +230,7 @@ func TestBlameStoppedRestoreKeepsSavedPageAndRetries(t *testing.T) {
 			}
 			renameWaitingBlame(p, path)
 			r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageCommandRequest("page.refresh", "{}")))
-			if r.Status != "completed" || !p.blame.Shown() || p.blame.SelectedLine() != 1 || p.draft.Text() != "draft" || readingPending(p) {
+			if r.Status != "completed" || !p.blame.Shown() || p.blame.SelectedLine() != 1 || p.timeline.Draft().Text() != "draft" || readingPending(p) {
 				t.Fatal("retry did not restore the page", r.Status, r.Error, p.blame.SelectedLine())
 			}
 		})
@@ -325,13 +325,13 @@ func TestBlameAwaitedAgainKeepsAcceptedInputs(t *testing.T) {
 	p := newPage(&gitread.Repo{}, "blame", "blame")
 	saved := savedPage{Kind: "blame", CurrentPath: "file.go", Inputs: &pageInputs{Text: "saved draft"}}
 	p.awaitRestore(&saved)
-	if p.draft.Text() != "saved draft" {
-		t.Fatal("first restore lost the saved draft", p.draft.Text())
+	if p.timeline.Draft().Text() != "saved draft" {
+		t.Fatal("first restore lost the saved draft", p.timeline.Draft().Text())
 	}
-	p.draft = p.draft.WithText("edited since")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("edited since"))
 	p.awaitRestore(&saved)
-	if !p.inputsRestored || p.draft.Text() != "edited since" {
-		t.Fatal("second restore replaced a later edit", p.inputsRestored, p.draft.Text())
+	if !p.inputsRestored || p.timeline.Draft().Text() != "edited since" {
+		t.Fatal("second restore replaced a later edit", p.inputsRestored, p.timeline.Draft().Text())
 	}
 }
 

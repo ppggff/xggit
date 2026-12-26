@@ -14,16 +14,24 @@ import (
 func TestTrailingClearOnlyClearsItsFieldAndDisappears(t *testing.T) {
 	for _, locale := range []string{"zh-Hans", "en"} {
 		a, _, p := operationFixture(t)
-		p.draft = p.draft.WithKind("版本代码") // Clearing this draft must never execute a search.
-		p.query.Text, p.draft = "applied query", p.draft.WithText("needle")
-		p.query.Path, p.query.Since = "src", "2026-01-01"
+		p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithKind("版本代码")) // Clearing this draft must never execute a search.
+		{
+			nextQuery := p.timeline.Query()
+			nextQuery.Text, p.timeline = "applied query", p.timeline.WithDraft(p.timeline.Draft().WithText("needle"))
+			p.timeline = p.timeline.WithQuery(nextQuery)
+		}
+		{
+			nextQuery := p.timeline.Query()
+			nextQuery.Path, nextQuery.Since = "src", "2026-01-01"
+			p.timeline = p.timeline.WithQuery(nextQuery)
+		}
 		tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, a.current(), p) }, 1000, 100)
 		tt.SetLocale(locale)
 		label := localize(locale, "清除历史搜索")
 		if err := tt.Click(label); err != nil {
 			t.Fatal(err)
 		}
-		if p.draft.Text() != "" || p.query.Text != "applied query" || p.query.Path != "src" || p.query.Since != "2026-01-01" || p.primaryJob.Busy || len(a.commands.order) != 1 {
+		if p.timeline.Draft().Text() != "" || p.timeline.Query().Text != "applied query" || p.timeline.Query().Path != "src" || p.timeline.Query().Since != "2026-01-01" || p.primaryJob.Busy || len(a.commands.order) != 1 {
 			t.Fatal("clear bypassed intent or touched applied filters")
 		}
 		r, _ := a.UICommandResult(a.commands.order[0])

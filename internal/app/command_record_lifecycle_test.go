@@ -87,7 +87,7 @@ func TestCommandRecordCanceledReadRejectsLateCallbackAndNewerDraft(t *testing.T)
 	late()
 	done, _ := a.UICommandResult(r.RequestID)
 	after := retainedCommandRecord(t, a, r.ActionID)
-	if done.Status != "canceled" || len(done.Receipts) != 0 || after.Status != "canceled" || after.AfterApplied || p.draft.Text() != "later unsubmitted draft" || !reflect.DeepEqual(before, after) {
+	if done.Status != "canceled" || len(done.Receipts) != 0 || after.Status != "canceled" || after.AfterApplied || p.timeline.Draft().Text() != "later unsubmitted draft" || !reflect.DeepEqual(before, after) {
 		t.Fatal("late result relabeled a canceled execution", done.Status, after.Status, after.AfterApplied)
 	}
 }
@@ -102,7 +102,7 @@ func TestCommandRecordFailedReadKeepsItsActualInputPrefix(t *testing.T) {
 	}
 	done := waitReadLifecycle(t, a, q, r)
 	record := retainedCommandRecord(t, a, r.ActionID)
-	if done.Status != "failed" || record.Status != "partial" || !record.AfterApplied || record.Receipts.Summary().Count == 0 || p.draft.Text() != "actual input prefix" {
+	if done.Status != "failed" || record.Status != "partial" || !record.AfterApplied || record.Receipts.Summary().Count == 0 || p.timeline.Draft().Text() != "actual input prefix" {
 		t.Fatal("failed read lost or fabricated its actual prefix", done.Status, record.Status, record.AfterApplied)
 	}
 }
@@ -138,7 +138,11 @@ func TestCommandRecordsSurviveDiagnosticsOffAndUseActualTraceIdentity(t *testing
 
 func TestCommandRecordNoEffectAndSaveFailureDoNotInventApplication(t *testing.T) {
 	a, s, p := operationFixture(t)
-	p.query.Exact = make([]string, 10000)
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Exact = make([]string, 10000)
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	p.commit.Message = "private full body not retained"
 	blocked := filepath.Join(t.TempDir(), "blocked")
 	if err := os.WriteFile(blocked, []byte("keep"), 0600); err != nil {
@@ -178,10 +182,10 @@ func TestCommandTaskSuccessAndUIChangeCannotInventReceipt(t *testing.T) {
 	}
 	a.observeCommandTask(e, task.State.ID, "observed-read", "run", 1)
 	e.Kernel.FinishBody(nil)
-	p.draft = p.draft.WithText("unrelated UI state")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unrelated UI state"))
 	task.Finish(nil)
 	record := retainedCommandRecord(t, a, e.Result.ActionID)
-	if record.Status != "succeeded" || record.AfterApplied || record.Receipts.Summary().Count != 0 || len(record.Tasks) != 1 || record.Tasks[0].Result != "ok" || strings.Contains(string(record.After), p.draft.Text()) {
+	if record.Status != "succeeded" || record.AfterApplied || record.Receipts.Summary().Count != 0 || len(record.Tasks) != 1 || record.Tasks[0].Result != "ok" || strings.Contains(string(record.After), p.timeline.Draft().Text()) {
 		t.Fatal("task counter or UI snapshot became business application", record.Status, record.AfterApplied)
 	}
 	// The low-level kernel still cannot observe an invalid parent context as success.
@@ -220,7 +224,7 @@ func TestCommandRecordNestedPartialFreezesActualPrefixBeforeLaterDraft(t *testin
 	}
 	auxiliaryRun(t, a, "commands.sequence.cancel", cmdexec.Args{Target: r.RequestID})
 	final, _ := a.UICommandResult(r.RequestID)
-	if final.Status != "partial" || !sequenceView(t, final).HasEffects || p.draft.Text() != "newer unsubmitted draft" {
+	if final.Status != "partial" || !sequenceView(t, final).HasEffects || p.timeline.Draft().Text() != "newer unsubmitted draft" {
 		t.Fatal("partial prefix lost", final.Status)
 	}
 	for _, original := range originals {

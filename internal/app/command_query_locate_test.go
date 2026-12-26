@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"testing"
 	"time"
+	"xggit/internal/feature/history"
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/automation"
@@ -115,7 +116,7 @@ func checkFilterDetailDelivery(t *testing.T, source string) {
 		t.Fatal("detail delivery invalidated an unchanged filter", r.Error)
 	}
 	f.command(t, before+1, "history.search")
-	if len(p.commits) != 1 || p.commits[0].OID != second || p.commit.OID != second || f.locateState(t).Find.ViewToken == edit.View {
+	if p.timeline.Len() != 1 || p.timeline.ID(0) != second || p.commit.OID != second || f.locateState(t).Find.ViewToken == edit.View {
 		t.Fatal("guarded edit did not replace the filtered list exactly once")
 	}
 	if stale := a.executeCLIUI(req, edit); stale.Error == nil || stale.Error.Code != "view_changed" || len(a.commands.order) != before+2 {
@@ -300,7 +301,7 @@ func (f queryFixture) rejectLocate(t *testing.T, action, code string) {
 	before, roots := queryCheckpoint(p), len(a.commands.order)
 	revision, intent, seq := p.historyFindRevision, p.historyFindIntent, p.scan.task.Seq
 	receipt, guard, wake := a.automation.ui.search, a.automation.ui.findRevision, a.historyWake
-	step, pending, reveal := p.scan.step, p.scan.pending, p.historyRevealSerial
+	step, pending, reveal := p.scan.tracking.Step(), p.scan.tracking.Pending(), p.historyRevealSerial
 	cliUICall(t, a, f.req, "find", automation.UIRequest{
 		View: v.Find.ViewToken, Find: &automation.UIFindRequest{Action: action},
 	}, code)
@@ -314,8 +315,8 @@ func (f queryFixture) rejectLocate(t *testing.T, action, code string) {
 	}
 	if before != queryCheckpoint(p) || roots != len(a.commands.order) || revision != p.historyFindRevision ||
 		intent != p.historyFindIntent || seq != p.scan.task.Seq || receipt != a.automation.ui.search ||
-		guard != a.automation.ui.findRevision || wake != a.historyWake || step != p.scan.step ||
-		pending != p.scan.pending || reveal != p.historyRevealSerial {
+		guard != a.automation.ui.findRevision || wake != a.historyWake || step != p.scan.tracking.Step() ||
+		pending != p.scan.tracking.Pending() || reveal != p.historyRevealSerial {
 		t.Fatalf("rejected %s changed the page, execution, receipt or scan", action)
 	}
 }
@@ -427,14 +428,14 @@ func TestCommandQueryLocateScanIdentity(t *testing.T) {
 	p.scan.task.Err = "target read failed"
 	check("failed", "重试", false)
 	f.rejectLocate(t, "previous", "search_failed")
-	p.scan.index, p.scan.progress = nil, gitread.NewHistoryProgress(3)
+	p.scan.tracking = p.scan.tracking.WithIndex(nil).WithProgress(gitread.NewHistoryProgress(3))
 	check("running", "取消定位", true)
-	p.scan.stopped = true
+	p.scan.tracking = history.Canceled(p.scan.tracking.Key()).WithProgress(p.scan.tracking.Progress())
 	check("canceled", "重试", false)
-	p.scan.key = "different terms"
+	p.scan.tracking = history.Canceled("different terms").WithProgress(p.scan.tracking.Progress())
 	check("running", "取消定位", true)
 	readRun(t, a, f.wait, "history.find", cmdexec.Args{Direction: "next"})
-	if p.scan.step != "next" || p.historyFind.Current != "" || p.scan.task.Err != "" || p.scan.stopped {
+	if p.scan.tracking.Step() != "next" || p.timeline.Find().Current != "" || p.scan.task.Err != "" || p.scan.tracking.Stopped() {
 		t.Fatal("a stale scan blocked or satisfied a new step")
 	}
 }
@@ -476,7 +477,7 @@ func TestCommandQueryLocateRetryDuringFilter(t *testing.T) {
 	}
 	serial, selected := p.historyRevealSerial, p.displayedReading()
 	r := f.find(t, automation.UIFindRequest{Action: "retry"})
-	if r.Status != "complete" || r.Count != 1 || r.Target != nil || p.historyFind.Current != "" ||
+	if r.Status != "complete" || r.Count != 1 || r.Target != nil || p.timeline.Find().Current != "" ||
 		p.historyRevealSerial != serial || p.displayedReading() != selected {
 		t.Fatal("retry replayed the canceled step or used the old range", r)
 	}
@@ -497,7 +498,7 @@ func TestCommandQueryLocateQueuedDirection(t *testing.T) {
 			View: v.Find.ViewToken, Operation: ticket, Find: &automation.UIFindRequest{Action: dir},
 		}, "")
 		f.command(t, before, "history.find")
-		if p.scan.step != dir || p.historyRevealSerial != serial || p.historyFind.Current != "" {
+		if p.scan.tracking.Step() != dir || p.historyRevealSerial != serial || p.timeline.Find().Current != "" {
 			t.Fatal("partial hits moved the reader", dir)
 		}
 		if last != "" {

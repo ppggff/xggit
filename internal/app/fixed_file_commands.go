@@ -201,22 +201,22 @@ func (a *App) applyFixedFileNavigation(e *cmdexec.Execution) error {
 			p := newPage(prepared.Repo, request.Kind+" · "+filepath.Base(request.Path), pagekind.Kind(request.Kind))
 			p.primaryReady = true
 			p.pageState = p.withRevision(request.Revision).withPath(request.Path)
-			p.query = prepared.Query
+			p.timeline = p.timeline.WithQuery(prepared.Query)
 			if request.Kind == "blame" {
 				p.showBlame(blame.Target{Location: prepared.Repo.Location(), Revision: request.Revision, Path: request.Path, Row: -1}, lines)
 			}
-			p.commits, p.historyIndex, p.graph, p.more, p.canFold = prepared.Commits, prepared.Index, prepared.Layout, prepared.More, prepared.CanFold
-			if len(p.commits) > 0 {
-				p.row = 0
-				p.selected.Add(p.commits[0].OID)
-				a.applySelectedCommitState(p, p.commits[0])
+			p.timeline, p.historyIndex = p.timeline.Accept(prepared.Commits, prepared.Layout).WithMore(prepared.More).WithCanFold(prepared.CanFold), prepared.Index
+			if p.timeline.Len() > 0 {
+				p.timeline = p.timeline.WithRow(0)
+				p.timeline = p.timeline.Adding(p.timeline.ID(0))
+				a.applySelectedCommitState(p, p.timeline.Commit(0))
 				p.revealHistoryRow(0, ui.Start)
 			}
 			if err := a.publishFixedFileNavigation(e, p, true); err != nil {
 				a.commandContentFailure(err)
 				return
 			}
-			if len(p.commits) > 0 {
+			if p.timeline.Len() > 0 {
 				a.readCommandDetail(a.commands.active, p)
 			}
 		}, nil
@@ -248,14 +248,14 @@ func (a *App) publishFixedFileNavigation(e *cmdexec.Execution, p *page, created 
 	base := cmdkernel.Effect{Kind: kind, Before: cmdkernel.Target{Owner: live.Owner, Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&before)}}, After: cmdkernel.Target{Owner: live.Owner, Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&after)}, Revision: v.target.Target, Path: v.target.Path}}
 	if created {
 		bodyKind := "history"
-		count := len(p.commits)
+		count := p.timeline.Len()
 		if p.kind == pagekind.Blame {
 			bodyKind = "blame"
 			count = len(p.blame.Lines())
 		}
 		bodyFact.Set(&base.After, &bodySummary{Kind: bodyKind, Status: "ready", Revision: v.target.Target, Path: v.target.Path, Count: count})
-		if len(p.commits) > 0 {
-			base.After.ObjectIDs = []string{p.commits[0].OID}
+		if p.timeline.Len() > 0 {
+			base.After.ObjectIDs = []string{p.timeline.ID(0)}
 		}
 	}
 	effects := []cmdkernel.Effect{}

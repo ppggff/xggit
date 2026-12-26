@@ -64,10 +64,11 @@ func (a *App) requestAvatars(p *page) {
 		}
 		p.avatars, *job = p.avatars.At(location), cmdexec.Slot{Seq: job.Seq}
 	}
-	start := max(0, min(captureReading(p).History.Row, len(p.graph.Rows)))
+	start := max(0, min(captureReading(p).History.Row, p.timeline.Visible()))
 	commits := func(yield func(*gitread.Commit) bool) {
-		for _, row := range p.graph.Rows[start:min(len(p.graph.Rows), start+avatars.Rows)] {
-			if !yield(row.Commit) {
+		for i := start; i < min(p.timeline.Visible(), start+avatars.Rows); i++ {
+			co := p.timeline.Table().Metadata(i)
+			if !yield(&co) {
 				return
 			}
 		}

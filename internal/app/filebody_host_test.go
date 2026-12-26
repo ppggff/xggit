@@ -310,7 +310,7 @@ func TestFileBodyCompareWorkingMountLifetime(t *testing.T) {
 		t.Run(view, func(t *testing.T) {
 			a, history, wait := readingFixture(t)
 			readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text(""), Kind: "commit"})
-			readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{history.commits[0].OID, history.commits[1].OID}})
+			readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{history.timeline.ID(0), history.timeline.ID(1)}})
 			readRun(t, a, wait, "comparison.pin", cmdexec.Args{})
 			compare := a.current().current()
 			readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})

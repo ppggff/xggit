@@ -12,6 +12,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 	"xggit/internal/collaborationui"
+	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 	"xggit/internal/searchterm"
@@ -25,7 +26,7 @@ func TestHistoryListFindRevealsCompleteMatchesAndRestoresWithoutMoving(t *testin
 	a, p, wait := readingFixture(t)
 	s := a.current()
 	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("")})
-	before := cloneUIQuery(p.query)
+	before := cloneUIQuery(p.timeline.Query())
 	commits := historyReadingRowsToken(p)
 	selection, job := historySelectionToken(p), p.primaryJob.Seq
 	queue := make(chan func(), 32)
@@ -56,23 +57,23 @@ func TestHistoryListFindRevealsCompleteMatchesAndRestoresWithoutMoving(t *testin
 	}
 	tt.Type("reading fixture")
 	tt.Key(0, ui.KeyEnter)
-	if p.historyFind.Current != "" || p.scan.step != "next" {
-		t.Fatalf("Enter must queue a move while only the loaded hits are known: %+v", p.historyFind)
+	if p.timeline.Find().Current != "" || p.scan.tracking.Step() != "next" {
+		t.Fatalf("Enter must queue a move while only the loaded hits are known: %+v", p.timeline.Find())
 	}
 	awaitLocate()
-	if p.historyFind.Current != p.graph.Rows[0].Commit.OID {
-		t.Fatalf("Enter did not locate first match: %+v, %s", p.historyFind, a.error)
+	if p.timeline.Find().Current != p.timeline.VisibleID(0) {
+		t.Fatalf("Enter did not locate first match: %+v, %s", p.timeline.Find(), a.error)
 	}
 	readRun(t, a, wait, "history.find", cmdexec.Args{Direction: "previous"})
-	if p.historyFind.Current != p.graph.Rows[1].Commit.OID || p.historyRevealIndex != 1 {
-		t.Fatalf("previous did not wrap to second match: %+v", p.historyFind)
+	if p.timeline.Find().Current != p.timeline.VisibleID(1) || p.historyRevealIndex != 1 {
+		t.Fatalf("previous did not wrap to second match: %+v", p.timeline.Find())
 	}
 	var frame historyFrame
 	ui.NewTester(func(c *ui.Context) { frame = a.projectHistory(c, s, p) }, 1100, 650)
 	if frame.model.Count() != 2 || frame.model.Values().FindStatus != "2 / 2" || !strings.Contains(frame.model.Row(0).FindPreview, "Reading Fixture") || len(frame.model.Row(0).AuthorMatches) != 1 {
 		t.Fatal("author match was not projected as a visible highlight", frame.model.Values().FindStatus)
 	}
-	if p.primaryJob.Seq != job || !reflect.DeepEqual(p.query, before) || historyReadingRowsToken(p) != commits || historySelectionToken(p) != selection {
+	if p.primaryJob.Seq != job || !reflect.DeepEqual(p.timeline.Query(), before) || historyReadingRowsToken(p) != commits || historySelectionToken(p) != selection {
 		t.Fatal("locate changed the applied Git query, rows or selection")
 	}
 	tt.Frame()
@@ -82,13 +83,13 @@ func TestHistoryListFindRevealsCompleteMatchesAndRestoresWithoutMoving(t *testin
 	saved := roundTripFindPage(t, capturePage(p))
 	restored := newPage(p.repo, p.title, p.kind)
 	applyPageInputs(restored, saved)
-	if restored.historyFind != p.historyFind || restored.historyRevealIndex >= 0 || restored.historyFindReveal != 0 {
+	if restored.timeline.Find() != p.timeline.Find() || restored.historyRevealIndex >= 0 || restored.historyFindReveal != 0 {
 		t.Fatal("restart did not restore mode and hit independently of motion")
 	}
 	readRun(t, a, wait, "history.find", cmdexec.Args{Query: cmdexec.Text("missing")})
 	readRun(t, a, wait, "history.find", cmdexec.Args{Direction: "next"})
 	awaitLocate()
-	if _, total := p.historyFindResults().position(p.historyFind.Current); p.historyFind.Current != "" || total != 0 || historyReadingRowsToken(p) != commits {
+	if _, total := p.historyFindResults().Position(p.timeline.Find().Current); p.timeline.Find().Current != "" || total != 0 || historyReadingRowsToken(p) != commits {
 		t.Fatal("no-result locate changed the list or carried over a previous hit")
 	}
 }
@@ -213,22 +214,34 @@ func roundTripFindPage(t *testing.T, saved savedPage) savedPage {
 
 func TestHistoryFindTypingMatchesFreshScan(t *testing.T) {
 	p := newPage(&gitread.Repo{Path: t.TempDir()}, "History", "history")
-	p.historyFind.Enabled = true
+	{
+		nextFind := p.timeline.Find()
+		nextFind.Enabled = true
+		p.timeline = p.timeline.WithFind(nextFind)
+	}
 	install := func(texts ...string) {
 		var rows []graph.Row
 		for i, message := range texts {
 			rows = append(rows, graph.Row{Commit: &gitread.Commit{OID: fmt.Sprint(i), Message: message}})
 		}
-		p.graph.Rows = rows
+		{
+			nextGraph := p.timeline.Graph()
+			nextGraph.Rows = rows
+			p.timeline = p.timeline.WithGraph(nextGraph)
+		}
 	}
 	fresh := newPage(p.repo, "History", "history")
 	check := func(query string) {
 		t.Helper()
-		p.historyFind.Query = query
-		fresh.historyFind, fresh.graph = p.historyFind, p.graph
+		{
+			nextFind := p.timeline.Find()
+			nextFind.Query = query
+			p.timeline = p.timeline.WithFind(nextFind)
+		}
+		fresh.timeline = fresh.timeline.WithFind(p.timeline.Find()).WithGraph(p.timeline.Graph())
 		fresh.historyFindCache = historyFindCache{}
-		want := fresh.historyFindResults().hits
-		if got := p.historyFindResults().hits; !slices.Equal(got, want) {
+		want := fresh.historyFindResults().Hits()
+		if got := p.historyFindResults().Hits(); !slices.Equal(got, want) {
 			t.Fatalf("query %q: got %v, want %v", query, got, want)
 		}
 	}
@@ -285,26 +298,30 @@ func TestHistoryFindConditionsFollowDraftAndKeepSnapshots(t *testing.T) {
 	}
 
 	list := p.historyListProjection()
-	p.scan = historyScan{key: p.resolveLocate(f).key, result: &historyLocateResult{ids: []string{"hidden"}}}
+	p.scan = historyScan{tracking: history.Track(p.resolveLocate(f).key, nil, nil, time.Time{}).Delivered(history.Matched([]string{"hidden"}))}
 	if allocs := testing.AllocsPerRun(100, func() {
-		if i, n := p.findInHistoryList(list, f).position("hidden"); i != 1 || n != 1 {
+		if i, n := p.findInHistoryList(list, f).Position("hidden"); i != 1 || n != 1 {
 			t.Fatal("lost complete results")
 		}
 	}); allocs != 0 {
 		t.Fatalf("reading completed results allocated %.1f times", allocs)
 	}
 	p.historyIndex = &gitread.HistoryIndex{}
-	if _, n := p.findInHistoryList(list, f).position("hidden"); n != 0 {
+	if _, n := p.findInHistoryList(list, f).Position("hidden"); n != 0 {
 		t.Fatal("resolved conditions reused results from another index")
 	}
 }
 
 func TestHistoryFindLocalHitsKeepPublishedRowsAndOrder(t *testing.T) {
 	p := newPage(&gitread.Repo{Path: t.TempDir()}, "History", "history")
-	p.historyFind.Enabled = true
+	{
+		nextFind := p.timeline.Find()
+		nextFind.Enabled = true
+		p.timeline = p.timeline.WithFind(nextFind)
+	}
 	var all, even, odd, sparse []listFindHit
 	for i := range 260 {
-		h := listFindHit{id: fmt.Sprintf("%040x", i+1), row: i}
+		h := listFindHit{ID: fmt.Sprintf("%040x", i+1), Row: i}
 		message := "sample"
 		all = append(all, h)
 		if i%2 == 0 {
@@ -319,19 +336,28 @@ func TestHistoryFindLocalHitsKeepPublishedRowsAndOrder(t *testing.T) {
 			message += " odd"
 			odd = append(odd, h)
 		}
-		p.graph.Rows = append(p.graph.Rows, graph.Row{Commit: &gitread.Commit{OID: h.id, Message: message}})
-	}
-	check := func(query string, want []listFindHit) []listFindHit {
-		t.Helper()
-		p.historyFind.Query = query
-		hits := p.historyFindResults().hits
-		if !slices.Equal(hits, want) || cap(hits) != len(hits) {
-			t.Fatalf("%q: got %d hits (cap %d), want %d in row order", query, len(hits), cap(hits), len(want))
+		{
+			nextGraph := p.timeline.Graph()
+			nextGraph.Rows = append(nextGraph.Rows, graph.Row{Commit: &gitread.Commit{OID: h.ID, Message: message}})
+			p.timeline = p.timeline.WithGraph(nextGraph)
 		}
-		return hits
+	}
+	check := func(query string, want []listFindHit) historyFindCache {
+		t.Helper()
+		{
+			nextFind := p.timeline.Find()
+			nextFind.Query = query
+			p.timeline = p.timeline.WithFind(nextFind)
+		}
+		cache := p.historyFindResults()
+		hits := cache.Hits()
+		if !slices.Equal(hits, want) || cache.Capacity() != len(hits) {
+			t.Fatalf("%q: got %d hits (cap %d), want %d in row order", query, len(hits), cache.Capacity(), len(want))
+		}
+		return cache
 	}
 	first := check("sam", all)
-	if same := check("sample", all); &same[0] != &first[0] {
+	if same := check("sample", all); !same.SharesHits(first) {
 		t.Fatal("unchanged result copied during prefix extension")
 	}
 	previous := check("sample even", even)
@@ -342,14 +368,22 @@ func TestHistoryFindLocalHitsKeepPublishedRowsAndOrder(t *testing.T) {
 	check("sample odd!", nil)
 	check("sample", all)
 	check("sample even spec", sparse)
-	if !slices.Equal(first, all) || !slices.Equal(previous, even) || !slices.Equal(snapshot.historyFindResults().hits, even) {
+	if !slices.Equal(first.Hits(), all) || !slices.Equal(previous.Hits(), even) || !slices.Equal(snapshot.historyFindResults().Hits(), even) {
 		t.Fatal("later edits modified an earlier result or copied page")
 	}
 	// Equal cardinality on a different document cannot justify reuse.
-	p.graph.Rows = []graph.Row{{Commit: &gitread.Commit{OID: "one", Message: "sample"}}}
-	check("sample", []listFindHit{{id: "one", row: 0}})
-	p.graph.Rows = []graph.Row{{Commit: &gitread.Commit{OID: "two", Message: "sample"}}}
-	check("sam", []listFindHit{{id: "two", row: 0}})
+	{
+		nextGraph := p.timeline.Graph()
+		nextGraph.Rows = []graph.Row{{Commit: &gitread.Commit{OID: "one", Message: "sample"}}}
+		p.timeline = p.timeline.WithGraph(nextGraph)
+	}
+	check("sample", []listFindHit{{ID: "one", Row: 0}})
+	{
+		nextGraph := p.timeline.Graph()
+		nextGraph.Rows = []graph.Row{{Commit: &gitread.Commit{OID: "two", Message: "sample"}}}
+		p.timeline = p.timeline.WithGraph(nextGraph)
+	}
+	check("sam", []listFindHit{{ID: "two", Row: 0}})
 }
 
 func TestHistoryFindLocalHitsRespectEnrichmentIndex(t *testing.T) {
@@ -358,39 +392,58 @@ func TestHistoryFindLocalHitsRespectEnrichmentIndex(t *testing.T) {
 	one := gitread.Commit{OID: "one", SummaryOnly: true, Message: "title"}
 	two := gitread.Commit{OID: "two", SummaryOnly: true, Message: "title"}
 	full := gitread.Commit{OID: "one", Message: "title\n\nHidden body"}.WithIdentity(gitread.CommitIdentity{Committer: "Reviewer"})
-	p.graph.Rows = []graph.Row{{Commit: &one}, {Commit: &two}}
-	p.enrich = historyEnrichment{index: p.historyIndex, blocks: []map[string]gitread.Commit{{"one": full}}}
-	p.historyFind.Enabled = true
+	{
+		nextGraph := p.timeline.Graph()
+		nextGraph.Rows = []graph.Row{{Commit: &one}, {Commit: &two}}
+		p.timeline = p.timeline.WithGraph(nextGraph)
+	}
+	blocks := []map[string]gitread.Commit{{"one": full}}
+	p.enrich = historyEnrichment{state: history.Enrich(p.historyIndex, history.Background{}, history.MessageBlocks(blocks))}
+	{
+		nextFind := p.timeline.Find()
+		nextFind.Enabled = true
+		p.timeline = p.timeline.WithFind(nextFind)
+	}
 	check := func(q string, want ...listFindHit) historyFindCache {
 		t.Helper()
-		p.historyFind.Query = q
+		{
+			nextFind := p.timeline.Find()
+			nextFind.Query = q
+			p.timeline = p.timeline.WithFind(nextFind)
+		}
 		got := p.historyFindResults()
-		if !slices.Equal(got.hits, want) {
-			t.Fatalf("query %q: got %v, want %v", q, got.hits, want)
+		if !slices.Equal(got.Hits(), want) {
+			t.Fatalf("query %q: got %v, want %v", q, got.Hits(), want)
 		}
 		return got
 	}
-	check("hidden", listFindHit{"one", 0})
-	check("REVIEWER", listFindHit{"one", 0})
+	check("hidden", listFindHit{ID: "one", Row: 0})
+	check("REVIEWER", listFindHit{ID: "one", Row: 0})
 	check("later")
-	p.enrich.blocks = append(p.enrich.blocks, map[string]gitread.Commit{
+	blocks = append(blocks, map[string]gitread.Commit{
 		"two":    {OID: "two", Message: "title\n\nLater body"},
 		"hidden": {OID: "hidden", Message: "Later outside visible graph"},
 	})
-	before := check("later", listFindHit{"two", 1})
-	after := check("body", listFindHit{"one", 0}, listFindHit{"two", 1})
-	if len(before.blockByRow) != 2 || len(after.blockByRow) != 2 || &before.blockByRow[0] != &after.blockByRow[0] {
+	p.enrich.state = history.Enrich(p.historyIndex, p.enrich.state.Progress(), history.MessageBlocks(blocks))
+	before := check("later", listFindHit{ID: "two", Row: 1})
+	after := check("body", listFindHit{ID: "one", Row: 0}, listFindHit{ID: "two", Row: 1})
+	if len(before.BlockRows()) != 2 || len(after.BlockRows()) != 2 || !before.SharesBlocks(after) {
 		t.Fatal("query edit rebuilt the same body index")
 	}
-	p.graph.Rows = []graph.Row{{Commit: &two}}
-	check("body", listFindHit{"two", 0})
-	if !slices.Equal(before.blockByRow, []uint8{1, 2}) || !one.SummaryOnly || !two.SummaryOnly {
+	{
+		nextGraph := p.timeline.Graph()
+		nextGraph.Rows = []graph.Row{{Commit: &two}}
+		p.timeline = p.timeline.WithGraph(nextGraph)
+	}
+	check("body", listFindHit{ID: "two", Row: 0})
+	if !slices.Equal(before.BlockRows(), []uint8{1, 2}) || !one.SummaryOnly || !two.SummaryOnly {
 		t.Fatal("new graph mutated previous snapshot or original summaries")
 	}
 	// A block number that does not fit must fall back to an OID lookup.
-	p.enrich.blocks = append(p.enrich.blocks, make([]map[string]gitread.Commit, 254)...)
-	p.enrich.blocks[1], p.enrich.blocks[255] = nil, p.enrich.blocks[1]
-	if got := check("later", listFindHit{"two", 0}); got.blockByRow != nil {
+	blocks = append(blocks, make([]map[string]gitread.Commit, 254)...)
+	blocks[1], blocks[255] = nil, blocks[1]
+	p.enrich.state = history.Enrich(p.historyIndex, p.enrich.state.Progress(), history.MessageBlocks(blocks))
+	if got := check("later", listFindHit{ID: "two", Row: 0}); got.BlockRows() != nil {
 		t.Fatal("block number would wrap")
 	}
 	p.historyIndex = &gitread.HistoryIndex{}
@@ -402,7 +455,7 @@ func TestComparisonListSearchSharesToolbarAndKeepsOriginalRange(t *testing.T) {
 		t.Run(fmt.Sprintf("fixed=%v", fixed), func(t *testing.T) {
 			a, p, wait := readingFixture(t)
 			readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("")})
-			old, next := p.commits[1].OID, p.commits[0].OID
+			old, next := p.timeline.ID(1), p.timeline.ID(0)
 			wait(selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{old, next}}))
 			if fixed {
 				readRun(t, a, wait, "comparison.pin", cmdexec.Args{})
@@ -417,7 +470,7 @@ func TestComparisonListSearchSharesToolbarAndKeepsOriginalRange(t *testing.T) {
 				t.Fatal(err)
 			}
 			tt.Type("First")
-			if !tt.HasText("First") || tt.HasText("Second") || p.compare.Find().Query != "First" || p.historyFind.Query != "" {
+			if !tt.HasText("First") || tt.HasText("Second") || p.compare.Find().Query != "First" || p.timeline.Find().Query != "" {
 				t.Fatal("comparison search did not filter actual rows independently", p.compare.Find(), a.error)
 			}
 			readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "locate"})
@@ -436,7 +489,7 @@ func TestComparisonListSearchSharesToolbarAndKeepsOriginalRange(t *testing.T) {
 			saved := roundTripFindPage(t, capturePage(p))
 			restored := newPage(p.repo, p.title, p.kind)
 			applyPageInputs(restored, saved)
-			if restored.compare.Find() != p.compare.Find() || restored.historyFind != p.historyFind {
+			if restored.compare.Find() != p.compare.Find() || restored.timeline.Find() != p.timeline.Find() {
 				t.Fatal("workspace did not retain independent list searches")
 			}
 		})

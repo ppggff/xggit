@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"sync"
 	"time"
+
 	"xggit/assets"
 	"xggit/internal/activityui"
 	"xggit/internal/avatar"
@@ -39,6 +40,7 @@ import (
 	"xggit/internal/feature/export"
 	"xggit/internal/feature/external"
 	"xggit/internal/feature/files"
+	"xggit/internal/feature/history"
 	"xggit/internal/feature/keyboard"
 	"xggit/internal/feature/logs"
 	"xggit/internal/feature/operations"
@@ -210,7 +212,7 @@ type App struct {
 	closing                                          bool
 }
 type session struct {
-	enrichmentPaused        bool
+	suspension              history.Suspension
 	branchWindows           *historyread.BranchWindows
 	mergeChanges            *gitread.MergeChanges
 	external                external.Repository
@@ -247,7 +249,6 @@ type page struct {
 	pageState
 	compare  compare.State
 	compared *savedPage // what the page showed before a commit of its comparison
-	pageQueryState
 	historyPageState
 	avatars   avatars.Authors
 	avatarJob cmdexec.Slot
@@ -341,17 +342,17 @@ func newPage(r *gitread.Repo, title string, kind pagekind.Kind) *page {
 		pageState:       pageState{id: operation.Token(), repo: r, title: title, kind: kind, onlyFile: true},
 		commandInstance: historyCommandIdentity.Add(1), fileBody: body.New(),
 		blame: blame.New(), search: search.New(),
-		pageQueryState: pageQueryState{draft: historyread.NewDraft()}, historyPageState: historyPageState{row: -1},
+		historyPageState: historyPageState{timeline: history.State{}.WithDraft(historyread.NewDraft()).WithRow(-1)},
 	}
 	if h := p.historyState(); h != nil {
-		h.included, h.hidden = map[string]bool{}, map[string]bool{}
-		h.folds, h.canFold = map[string]bool{}, map[string]bool{}
+		h.timeline = h.timeline.WithIncluded(map[string]bool{}).WithHidden(map[string]bool{})
+		h.timeline = h.timeline.WithFolds(map[string]bool{}).WithCanFold(map[string]bool{})
 	}
 	if kind == pagekind.Todo {
 		p.todo = &todoPageState{}
 	}
 	if kind == pagekind.History {
-		p.referenceMode = "all"
+		p.timeline = p.timeline.WithReferenceMode("all")
 	}
 	return p
 }
@@ -1156,32 +1157,9 @@ func (s *session) tips(p *page) []string {
 	if p == nil {
 		return nil
 	}
-	return s.referenceTips(p.repo, p.referenceMode, p.included, p.hidden)
+	return p.timeline.ReferenceTips(p.repo, s.refs, s.worktrees)
 }
 
-func (s *session) referenceTips(repo *gitread.Repo, mode string, included, hidden map[string]bool) []string {
-	var out []string
-	seen := map[string]bool{}
-	add := func(id string) {
-		if id != "" && !seen[id] {
-			seen[id] = true
-			out = append(out, id)
-		}
-	}
-	for _, r := range s.refs {
-		if !r.IsCommit() || hidden[r.Name] || mode == "selected" && !included[r.Name] {
-			continue
-		}
-		add(r.OID)
-	}
-	if mode != "selected" {
-		for _, w := range s.worktrees {
-			add(w.Head)
-		}
-		add(repo.Head)
-	}
-	return out
-}
 func (a *App) switchWorktree(s *session, path string, activation ...bool) {
 	activate := len(activation) == 0 || activation[0]
 	foreground, focus := a.current(), s.current()
@@ -1190,7 +1168,7 @@ func (a *App) switchWorktree(s *session, path string, activation ...bool) {
 	var selection uint64
 	match := 0
 	if focus != nil {
-		selection, match = focus.selected.Revision(), focus.search.Row()
+		selection, match = focus.timeline.Selected().Revision(), focus.search.Row()
 	}
 	if path == s.repo.Path {
 		s.workJob.Stop()
@@ -1207,7 +1185,7 @@ func (a *App) switchWorktree(s *session, path string, activation ...bool) {
 			return nil, fmt.Errorf("工作树已不属于原仓库")
 		}
 		return func() {
-			activate = activate && lifetime == a.navigationFocus() && foreground == s && a.current() == foreground && s.current() == focus && (focus == nil || focus.selected.Revision() == selection && focus.search.Row() == match)
+			activate = activate && lifetime == a.navigationFocus() && foreground == s && a.current() == foreground && s.current() == focus && (focus == nil || focus.timeline.Selected().Revision() == selection && focus.search.Row() == match)
 			if !activate && s.current() == s.pages.At(0) && (foreground == s || a.current() == s) {
 				// Replacing a selected first slot is itself a focus change.
 				s.workJob.Result, s.workJob.Completed = "canceled", false
@@ -1235,7 +1213,7 @@ func (a *App) switchWorktree(s *session, path string, activation ...bool) {
 				if activate {
 					a.restoreCommandPage(a.commands.active, a.commands.activeTask, s, p)
 				}
-			} else if len(p.commits) == 0 {
+			} else if p.timeline.Len() == 0 {
 				a.history(s, p, false)
 			}
 		}, nil

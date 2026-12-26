@@ -6,14 +6,15 @@ import (
 	"maps"
 	"reflect"
 	"slices"
+
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
-	"xggit/internal/graph"
 	"xggit/internal/pagekind"
 )
 
 func currentVisit(p *page) visit {
-	v := visit{commits: p.commits, query: cloneUIQuery(p.query), start: p.historyStart, more: p.more, page: p, commit: p.commit, ReadingTarget: p.persistentTarget(), parent: p.info.Parent()}
+	v := visit{commits: p.timeline.Series(), query: p.timeline.Query(), start: p.timeline.Start(), more: p.timeline.More(), page: p, commit: p.commit, ReadingTarget: p.persistentTarget(), parent: p.info.Parent()}
 	if under, ok := p.compare.Visit(); ok {
 		v.commit, v.parent = under.Commit, p.compared.Parent
 		v.selected = slices.Clone(p.compared.Selected)
@@ -21,17 +22,9 @@ func currentVisit(p *page) visit {
 		return v
 	}
 	v.cursor = historyGraphCursor(p)
-	v.selectionRevision = p.selected.Revision()
+	v.selectionRevision = p.timeline.Selected().Revision()
 	v.historyGeneration = p.primaryJob.Seq
-	commits := p.commits
-	if small, ok := smallHistorySelection(p, &p.selected); ok {
-		commits = small
-	}
-	for _, commit := range commits {
-		if p.selected.Has(commit.OID) {
-			v.selected = append(v.selected, commit.OID)
-		}
-	}
+	v.selected = p.selectedProjection().SelectedIDs()
 	return v
 }
 
@@ -40,15 +33,15 @@ func visitAlreadyObserved(n *navigation, p *page) bool {
 		return false
 	}
 	v := n.visits[n.index]
-	sameWindow := len(v.commits) == len(p.commits) && v.more == p.more && v.historyGeneration == p.primaryJob.Seq && reflect.DeepEqual(v.query, p.query)
-	if sameWindow && len(p.commits) > 0 {
-		sameWindow = &v.commits[0] == &p.commits[0]
+	sameWindow := v.commits.Len() == p.timeline.Len() && v.more == p.timeline.More() && v.historyGeneration == p.primaryJob.Seq && reflect.DeepEqual(v.query, p.timeline.Query())
+	if sameWindow && p.timeline.Len() > 0 {
+		sameWindow = v.commits.Key() == p.timeline.CommitKey()
 	}
 	current := visit{page: p, commit: p.commit, ReadingTarget: p.persistentTarget()}
 	if under, ok := p.compare.Visit(); ok {
 		current.commit = under.Commit
 	}
-	return sameWindow && sameVisitTarget(v, current) && v.start == p.historyStart && v.selectionRevision == p.selected.Revision() && v.cursor == historyGraphCursor(p)
+	return sameWindow && sameVisitTarget(v, current) && v.start == p.timeline.Start() && v.selectionRevision == p.timeline.Selected().Revision() && v.cursor == historyGraphCursor(p)
 }
 
 func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, verified *gitread.Repo) error {
@@ -81,7 +74,7 @@ func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, ve
 		applyPageInputs(destination, snapshot)
 		a.initializePageReadingOptions(destination, p)
 		p = destination
-		v.page, v.saved, v.commits = p, &snapshot, nil
+		v.page, v.saved, v.commits = p, &snapshot, history.Series{}
 		v.needsRestore = true
 		created = true
 	}
@@ -115,7 +108,7 @@ func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, ve
 	var window *page
 	if !cold && !same && hasHistory(p) {
 		// Build geometry on an isolated model before entering the publication.
-		window = &page{historyPageState: historyPageState{folds: maps.Clone(p.folds)}, pageState: pageState{repo: p.repo}}
+		window = &page{historyPageState: historyPageState{timeline: history.State{}.WithFolds(maps.Clone(p.timeline.Folds()))}, pageState: pageState{repo: p.repo}}
 		restoreHistoryWindow(window, v)
 		revealCommit(window, v.commit.OID)
 	}
@@ -148,8 +141,8 @@ func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, ve
 			copy.Inputs = p.savedInputs()
 			copy.Sidebar = capturePageSidebar(p)
 			copy.ReadingOptions = encodePageReadingOptions(p.readingOptions)
-			copy.ReferenceMode = p.referenceMode
-			copy.Included, copy.Hidden = cloneFlags(p.included), cloneFlags(p.hidden)
+			copy.ReferenceMode = p.timeline.ReferenceMode()
+			copy.Included, copy.Hidden = cloneFlags(p.timeline.Included()), cloneFlags(p.timeline.Hidden())
 			copy.FailedQuery = failedQuery(p)
 			copy.RequestedQuery = savedRequestedQuery(p)
 			applyPageInputs(p, copy)
@@ -160,9 +153,9 @@ func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, ve
 			return
 		}
 		if window != nil {
-			p.commits, p.query = window.commits, window.query
-			p.historyStart, p.more = window.historyStart, window.more
-			p.graph, p.canFold, p.folds = window.graph, window.canFold, window.folds
+			p.timeline = p.timeline.WithRowsOf(window.timeline).WithQuery(window.timeline.Query())
+			p.timeline = p.timeline.WithStart(window.timeline.Start()).WithMore(window.timeline.More())
+			p.timeline = p.timeline.WithCanFold(window.timeline.CanFold()).WithFolds(window.timeline.Folds())
 		}
 		p.retargetDetail(p.detail.next.selected)
 		p.installTarget(v.ReadingTarget)
@@ -172,11 +165,11 @@ func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, ve
 		}
 		p.pageState, p.info = p.withCommit(v.commit), p.info.WithParent(v.parent)
 		p.endVisit()
-		p.selected.Clear()
-		p.row = -1
-		p.hiddenGraphCursor = ""
+		p.timeline = p.timeline.Clearing()
+		p.timeline = p.timeline.WithRow(-1)
+		p.timeline = p.timeline.WithHiddenCursor("")
 		for _, id := range v.selected {
-			p.selected.Add(id)
+			p.timeline = p.timeline.Adding(id)
 		}
 		cursor := v.cursor
 		if cursor == "" {
@@ -184,8 +177,8 @@ func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, ve
 		}
 		remapHistoryGraphCursor(p, cursor)
 
-		if p.row >= 0 {
-			p.revealHistoryRow(p.row, 0)
+		if p.timeline.Row() >= 0 {
+			p.revealHistoryRow(p.timeline.Row(), 0)
 		}
 	}) {
 		return nil
@@ -246,18 +239,23 @@ func (a *App) stepVisit(e *cmdexec.Execution, s *session, delta int) error {
 
 func restoreHistoryWindow(p *page, v visit) {
 	p.primaryJob.Stop()
-	p.commits = v.commits
-	p.query = cloneUIQuery(v.query)
-	p.historyStart = v.start
-	p.more = v.more
-	p.graph = graph.BuildIndexed(p.commits, p.folds)
-	p.canFold = map[string]bool{}
-	foldIndex := p.graph.FoldIndex(p.commits)
-	for _, co := range p.commits {
-		if len(co.Parents) == 2 {
-			p.canFold[co.OID] = foldIndex.CanFold(co.OID)
+	p.timeline = p.timeline.WithSeries(v.commits)
+	p.timeline = p.timeline.WithQuery(cloneUIQuery(v.query))
+	p.timeline = p.timeline.WithStart(v.start)
+	p.timeline = p.timeline.WithMore(v.more)
+	p.timeline = p.timeline.Rebuilt(p.timeline.Folds())
+	p.timeline = p.timeline.WithCanFold(map[string]bool{})
+	foldIndex := p.timeline.FoldIndex()
+	{
+		nextCanFold := p.timeline.CanFold()
+		for _, co := range p.timeline.Commits() {
+			if len(co.Parents) == 2 {
+				nextCanFold[co.OID] = foldIndex.CanFold(co.OID)
+			}
 		}
+		p.timeline = p.timeline.WithCanFold(nextCanFold)
 	}
+
 }
 
 // Visiting another query does not replace a live page's browsing context.
@@ -267,16 +265,16 @@ func navigationContextChanged(p *page, v visit) bool {
 	if p == nil || !hasHistory(p) {
 		return false
 	}
-	if !reflect.DeepEqual(filterQuery(p.query), filterQuery(v.query)) || !reflect.DeepEqual(p.query.Exact, v.query.Exact) {
+	if !reflect.DeepEqual(filterQuery(p.timeline.Query()), filterQuery(v.query)) || !reflect.DeepEqual(p.timeline.Query().Exact, v.query.Exact) {
 		return true
 	}
 	current := p.appliedHistoryRange()
-	if !current.dynamic() {
-		return !reflect.DeepEqual(p.query.Tips, v.query.Tips)
+	if !current.Dynamic() {
+		return !reflect.DeepEqual(p.timeline.Tips(), v.query.Tips)
 	}
 	if v.saved == nil {
 		return false
 	}
 	old := p.savedHistoryRange(v.saved)
-	return current.mode != old.mode || !maps.Equal(current.included, old.included) || !maps.Equal(current.hidden, old.hidden)
+	return !current.SameScope(old.Range)
 }

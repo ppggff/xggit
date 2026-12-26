@@ -7,6 +7,7 @@ import (
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
+	"xggit/internal/listfind"
 )
 
 type cliUIFindView struct {
@@ -67,7 +68,7 @@ func (a *App) cliUIFindView(instance string, s *session, p *page, g cliScope, re
 			l := guard.locate
 			v.Status, v.Incomplete, v.CanRetry = l.status, l.incomplete(), l.action == "retry"
 		}
-		v.Index, v.Count = p.findInHistoryList(guard.rows, find).position(find.Current)
+		v.Index, v.Count = p.findInHistoryList(guard.rows, find).Position(find.Current)
 		if v.Index > 0 {
 			v.Target = &cliUIViewTarget{Kind: "commit", Commit: find.Current}
 		}
@@ -76,9 +77,9 @@ func (a *App) cliUIFindView(instance string, s *session, p *page, g cliScope, re
 	todo := p.todoListValue()
 	rows, _ := p.todoListRows(guard.todos, todo, guard.indexKey)
 	results := p.todoFindResults(guard.todos, rows, todo, guard.indexKey)
-	v.Index, v.Count = listFindCount(results.hits, find.Current)
+	v.Index, v.Count = listfind.Count(results.hits, find.Current)
 	if v.Index > 0 {
-		row := rows[results.hits[v.Index-1].row]
+		row := rows[results.hits[v.Index-1].Row]
 		obj := (cliTodoScope{}).row(row, a.collaborationSpace(s))
 		if obj.number != 0 {
 			v.Target = &cliUIViewTarget{Kind: obj.kind, Ref: obj.ref(instance)}

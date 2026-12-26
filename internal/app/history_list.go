@@ -1,14 +1,17 @@
 package app
 
+// Cross-feature coordination. Select the history or comparison table supplying
+// the shared list.
+
 import (
+	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
-	"xggit/internal/graph"
 )
 
 // historyListProjection defines the same row scope for search, rendering and
 // navigation. It never changes the repository query or selected comparison.
 type historyListProjection struct {
-	layout  graph.Layout
+	layout  history.Table
 	shared  map[string]bool
 	key     string
 	mode    string
@@ -24,14 +27,15 @@ func (p *page) historyListProjection() historyListProjection {
 	base := historyProjectionToken(p)
 	shown := p.comparison()
 	if !shown.Table() {
-		return historyListProjection{layout: p.graph, key: base}
+		return historyListProjection{layout: p.timeline.Table(), key: base}
 	}
 	rows := shown.Rows(base, func(oid string) (int, *gitread.Commit) {
 		row, ok := historyProjection(p).index.Lookup(oid)
 		if !ok {
 			return -1, nil
 		}
-		return row, p.graph.Rows[row].Commit
+		commit := p.timeline.VisibleCommit(row)
+		return row, &commit
 	})
-	return historyListProjection{layout: rows.Layout, shared: rows.Shared, key: rows.Key, mode: rows.Mode, fixed: rows.Fixed, partial: rows.Partial}
+	return historyListProjection{layout: history.ComparisonTable(rows.Layout), shared: rows.Shared, key: rows.Key, mode: rows.Mode, fixed: rows.Fixed, partial: rows.Partial}
 }

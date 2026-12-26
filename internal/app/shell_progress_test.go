@@ -47,7 +47,7 @@ func TestShellProgressCommitReadingDelayAndCancellation(t *testing.T) {
 			tt := ui.NewTester(a.shellView, 900, 520)
 			settleKeyboard(tt)
 			bellBefore, _ := tt.Find("通知记录")
-			target := p.commits[1].OID
+			target := p.timeline.ID(1)
 			selection := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{target}})
 			if selection.Status != "accepted" || !p.detailJob.Busy {
 				t.Fatal(selection)

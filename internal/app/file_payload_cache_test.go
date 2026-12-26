@@ -19,12 +19,12 @@ func TestFileCacheCommandsTokenAndRestoration(t *testing.T) {
 	if p.fileBody.Model() == oldDiff {
 		t.Fatal("mutable DiffState shared")
 	}
-	p.draft = p.draft.WithText("unsubmitted cache draft")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted cache draft"))
 	saved := pageSnapshot(p)
 	fresh := &App{prefs: defaults()}
 	q := newPage(p.repo, "restored", "history")
 	applyPageInputs(q, saved)
-	if fresh.UIState().FilePayloadCache.Entries != 0 || fresh.UIState().FilePayloadCache.Hits != 0 || q.draft.Text() != p.draft.Text() {
+	if fresh.UIState().FilePayloadCache.Entries != 0 || fresh.UIState().FilePayloadCache.Hits != 0 || q.timeline.Draft().Text() != p.timeline.Draft().Text() {
 		t.Fatal("cache restored or draft lost")
 	}
 }

@@ -58,7 +58,7 @@ func TestAppliedHistoryRangeNarrowBranch(t *testing.T) {
 				t.Helper()
 				state := pageReferenceScopeState(p)
 				if state.Input.Key != scope.Input.Key || state.Applied == nil || state.Applied.Key != scope.Applied.Key ||
-					!slices.Equal(p.historyIndex.IDs(), []string{first}) || !p.historyIndex.Matches(p.repo, p.query) {
+					!slices.Equal(p.historyIndex.IDs(), []string{first}) || !p.historyIndex.Matches(p.repo, p.timeline.Query()) {
 					t.Fatal("lost the narrow branch or submitted a draft", state, p.historyIndex.IDs())
 				}
 				for _, uri := range []string{"xggit://git/commits", "xggit://ui/history/latest"} {
@@ -79,7 +79,7 @@ func TestAppliedHistoryRangeNarrowBranch(t *testing.T) {
 			}
 			if tc.mode == "only" {
 				readRun(t, a, f.wait, "page.query.retry", cmdexec.Args{})
-				if p.historyIndex.Len() != 2 || !p.appliedFilter.Included[target] {
+				if p.historyIndex.Len() != 2 || !p.timeline.AppliedFilter().Included[target] {
 					t.Fatal("explicit retry did not use the interrupted request")
 				}
 			} else {
@@ -111,23 +111,23 @@ func TestAppliedHistoryRangeFreshTipsAndPaging(t *testing.T) {
 	}
 	f.open(t, "xggit://ui/history/latest", f.state(t)["viewToken"].(string), "history.latest")
 	index := p.historyIndex
-	if index == before || p.commit.OID != second || !p.more || len(p.commits) != 1 || !slices.Equal(p.query.Tips, []string{second}) {
-		t.Fatal("latest failed to install a fresh first page", p.query.Tips)
+	if index == before || p.commit.OID != second || !p.timeline.More() || p.timeline.Len() != 1 || !slices.Equal(p.timeline.Query().Tips, []string{second}) {
+		t.Fatal("latest failed to install a fresh first page", p.timeline.Query().Tips)
 	}
-	if hasBadge(first) || !hasBadge(second) || !slices.Equal(p.appliedHistoryRange().resolve(a.current(), p.repo).Tips, p.query.Tips) {
+	if hasBadge(first) || !hasBadge(second) || !slices.Equal(p.appliedHistoryRange().resolve(a.current(), p.repo).Tips, p.timeline.Query().Tips) {
 		t.Fatal("the selected branch badge and the installed traversal disagree")
 	}
 	readRun(t, a, f.wait, "history.load", cmdexec.Args{Mode: "next"})
-	if p.historyIndex != index || len(p.commits) != 2 || p.commits[1].OID != first || p.more {
+	if p.historyIndex != index || p.timeline.Len() != 2 || p.timeline.ID(1) != first || p.timeline.More() {
 		t.Fatal("continuation lost the newly installed index")
 	}
 	// Editing the presentation or text must preserve the new starting point.
 	readRun(t, a, f.wait, "history.order", cmdexec.Args{Sort: "topo"})
-	if !slices.Equal(p.historyIndex.IDs(), []string{second, first}) || !slices.Equal(p.query.Tips, []string{second}) {
+	if !slices.Equal(p.historyIndex.IDs(), []string{second, first}) || !slices.Equal(p.timeline.Query().Tips, []string{second}) {
 		t.Error("sorting moved the applied range back to the stale sidebar tip")
 	}
 	readRun(t, a, f.wait, "history.search", cmdexec.Args{Kind: "message", Query: cmdexec.Text("Second")})
-	if !slices.Equal(p.historyIndex.IDs(), []string{second}) || !p.historyIndex.Matches(p.repo, p.query) {
+	if !slices.Equal(p.historyIndex.IDs(), []string{second}) || !p.historyIndex.Matches(p.repo, p.timeline.Query()) {
 		t.Fatal("filtering lost the newly installed branch tip")
 	}
 	index = p.historyIndex
@@ -140,7 +140,7 @@ func TestAppliedHistoryRangeFreshTipsAndPaging(t *testing.T) {
 	creationGit(t, p.repo.Path, "branch", "-f", "first-only", "HEAD")
 	refreshHistoryLoadFixture(t, a, p)
 	readRun(t, a, f.wait, "history.filters.clear", cmdexec.Args{})
-	if !slices.Equal(p.historyIndex.IDs(), []string{p.repo.Head, second, first}) || !slices.Equal(p.query.Tips, []string{p.repo.Head}) {
+	if !slices.Equal(p.historyIndex.IDs(), []string{p.repo.Head, second, first}) || !slices.Equal(p.timeline.Query().Tips, []string{p.repo.Head}) {
 		t.Fatal("a newer repository observation did not replace the located tips")
 	}
 }
@@ -152,16 +152,24 @@ func TestAppliedHistoryRangeContinuationGuards(t *testing.T) {
 	if err != nil || !plan.sourceCurrent() {
 		t.Fatal("continuation did not capture the installed range", err)
 	}
-	index, tips := p.historyIndex, p.query.Tips
+	index, tips := p.historyIndex, p.timeline.Query().Tips
 	p.historyIndex = nil
 	if plan.sourceCurrent() {
 		t.Fatal("accepted a replaced index")
 	}
-	p.historyIndex, p.query.Tips = index, []string{p.repo.Head}
+	{
+		nextQuery := p.timeline.Query()
+		p.historyIndex, nextQuery.Tips = index, []string{p.repo.Head}
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	if plan.sourceCurrent() {
 		t.Fatal("accepted different installed tips")
 	}
-	p.query.Tips = tips
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Tips = tips
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	for i := range s.refs {
 		if s.refs[i].Name == firstOnlyRef {
 			s.refs[i].OID = p.repo.Head
@@ -188,7 +196,7 @@ func TestAppliedHistoryRangeMetadataPublication(t *testing.T) {
 	if len(facts) != 1 || feature.LifecycleFact.In(facts[0].Before) == nil || feature.LifecycleFact.In(facts[0].After) == nil ||
 		feature.LifecycleFact.In(facts[0].Before).Head != head || feature.LifecycleFact.In(facts[0].After).Head != next ||
 		feature.LifecycleFact.In(facts[0].After).Operation != "history.latest" || p.repo.Head != next ||
-		a.current().repo.Head != next || p.commit.OID != next || !p.historyIndex.Matches(p.repo, p.query) {
+		a.current().repo.Head != next || p.commit.OID != next || !p.historyIndex.Matches(p.repo, p.timeline.Query()) {
 		t.Fatal("the location receipt, repository and index must agree on HEAD")
 	}
 	// Re-reading identical metadata does not replace the repository descriptor.
@@ -229,11 +237,11 @@ func TestAppliedHistoryRangeFilterDoesNotSubmitBranchDraft(t *testing.T) {
 		Scope: "filter", Action: "set", Expr: cmdexec.Text("/message Second"),
 	}}, 5000, "")
 	f.command(t, before, "history.search")
-	if p.historyIndex.Len() != 0 || p.referenceMode != "all" || !p.appliedFilter.Included[firstOnlyRef] {
+	if p.historyIndex.Len() != 0 || p.timeline.ReferenceMode() != "all" || !p.timeline.AppliedFilter().Included[firstOnlyRef] {
 		t.Fatal("editing a filter widened the active branch selection")
 	}
 	readRun(t, a, f.wait, "history.filters.clear", cmdexec.Args{})
-	if p.historyIndex.Len() != 1 || !p.appliedFilter.Included[firstOnlyRef] || p.commit.Subject() != "First" {
+	if p.historyIndex.Len() != 1 || !p.timeline.AppliedFilter().Included[firstOnlyRef] || p.commit.Subject() != "First" {
 		t.Fatal("clearing the filter lost the applied branch")
 	}
 }
@@ -241,21 +249,21 @@ func TestAppliedHistoryRangeFilterDoesNotSubmitBranchDraft(t *testing.T) {
 func TestAppliedHistoryRangeOrderFailure(t *testing.T) {
 	f := narrowHistoryFixture(t)
 	a, p := f.app, f.page
-	old, index := p.query.Order, p.historyIndex
+	old, index := p.timeline.Query().Order, p.historyIndex
 	git := a.prefs.GitExecutable
 	a.prefs.GitExecutable = "/nonexistent/xggit-order-test"
 	r := a.ExecuteUICommand(a.pageExportRequest("history.order", cmdexec.Args{Sort: "topo"}))
-	if r.Status != "accepted" || p.query.Order != old || p.requestedQuery == nil || p.requestedQuery.Query.Order != "topo" {
+	if r.Status != "accepted" || p.timeline.Query().Order != old || p.requestedQuery == nil || p.requestedQuery.Query.Order != "topo" {
 		t.Error("pending order must be separate from the installed traversal")
 	}
 	got := f.wait(r)
 	a.prefs.GitExecutable = git
 	if got.Status != "failed" || len(presentationFacts(got, "reading.configuration.applied")) != 0 ||
-		p.query.Order != old || p.historyIndex != index || !index.Matches(p.repo, p.query) {
+		p.timeline.Query().Order != old || p.historyIndex != index || !index.Matches(p.repo, p.timeline.Query()) {
 		t.Fatal("failed sort detached the current query from the installed index")
 	}
 	readRun(t, a, f.wait, "page.query.retry", cmdexec.Args{})
-	if p.query.Order != "topo" || !p.historyIndex.Matches(p.repo, p.query) {
+	if p.timeline.Query().Order != "topo" || !p.historyIndex.Matches(p.repo, p.timeline.Query()) {
 		t.Fatal("retry did not install the requested order")
 	}
 }
@@ -278,7 +286,7 @@ func TestAppliedHistoryRangeLateLocation(t *testing.T) {
 	deliver()
 	done := f.wait(mustUICommandResult(t, a, r.RequestID))
 	if done.Status != "canceled" || len(presentationFacts(done, "history.location.applied")) != 0 ||
-		a.current().current() != origin || p.historyIndex != index || index.Len() != 1 || !p.appliedFilter.Included[firstOnlyRef] {
+		a.current().current() != origin || p.historyIndex != index || index.Len() != 1 || !p.timeline.AppliedFilter().Included[firstOnlyRef] {
 		t.Fatal("late first-page result overwrote a newer branch choice", done.Status, done.Error)
 	}
 }
@@ -306,12 +314,24 @@ func TestAppliedHistoryRangeDetachedAndFixed(t *testing.T) {
 	repo := &gitread.Repo{Head: "head"}
 	s := &session{refs: []gitread.Ref{{Name: "kept", OID: "new"}, {Name: "hidden", OID: "other"}}}
 	p := newPage(repo, "history", "history")
-	p.query = gitread.Query{Tips: []string{"old"}, Filters: []gitread.HistoryFilter{{Path: "source"}}}
-	p.appliedFilter = &filterState{ReferenceMode: "selected", Included: map[string]bool{"kept": true, "hidden": true}, Hidden: map[string]bool{"hidden": true}}
-	frozen := p.appliedHistoryRange().detached()
-	delete(p.appliedFilter.Included, "kept")
-	delete(p.appliedFilter.Hidden, "hidden")
-	p.query.Filters[0].Path = "draft"
+	p.timeline = p.timeline.WithQuery(gitread.Query{Tips: []string{"old"}, Filters: []gitread.HistoryFilter{{Path: "source"}}})
+	p.timeline = p.timeline.WithAppliedFilter(&filterState{ReferenceMode: "selected", Included: map[string]bool{"kept": true, "hidden": true}, Hidden: map[string]bool{"hidden": true}})
+	frozen := p.appliedHistoryRange()
+	{
+		nextAppliedFilter := p.timeline.AppliedFilter()
+		delete(nextAppliedFilter.Included, "kept")
+		p.timeline = p.timeline.WithAppliedFilter(nextAppliedFilter)
+	}
+	{
+		nextAppliedFilter := p.timeline.AppliedFilter()
+		delete(nextAppliedFilter.Hidden, "hidden")
+		p.timeline = p.timeline.WithAppliedFilter(nextAppliedFilter)
+	}
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Filters[0].Path = "draft"
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	if q := frozen.resolve(s, repo); !slices.Equal(q.Tips, []string{"new"}) || q.Filters[0].Path != "source" {
 		t.Fatal("background traversal borrowed mutable page fields", q)
 	}
@@ -319,8 +339,12 @@ func TestAppliedHistoryRangeDetachedAndFixed(t *testing.T) {
 	if q := p.appliedHistoryRange().resolve(s, repo); !slices.Equal(q.Tips, []string{"old"}) {
 		t.Fatal("file traversal lost its fixed tip", q.Tips)
 	}
-	p.kind, p.referenceMode, p.appliedFilter = "history", "selected", nil
-	p.included["kept"] = true
+	p.kind, p.timeline = "history", p.timeline.WithReferenceMode("selected").WithAppliedFilter(nil)
+	{
+		nextIncluded := p.timeline.Included()
+		nextIncluded["kept"] = true
+		p.timeline = p.timeline.WithIncluded(nextIncluded)
+	}
 	if q := p.appliedHistoryRange().resolve(s, repo); !slices.Equal(q.Tips, []string{"new"}) {
 		t.Fatal("legacy range failed to use its saved names", q.Tips)
 	}

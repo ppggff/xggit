@@ -8,6 +8,8 @@ import (
 
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature"
+	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
 	"xggit/internal/searchterm"
 
@@ -31,21 +33,21 @@ func TestCommandQueryTermEditingTarget(t *testing.T) {
 	}
 	f.command(t, before, "history.find")
 	terms := f.pageState(t).HistorySearch.Locate
-	if len(terms) != 2 || terms[1].Or || terms[1].Text != "Second" || p.historyFind.Editing != "1" {
+	if len(terms) != 2 || terms[1].Or || terms[1].Text != "Second" || p.timeline.Find().Editing != "1" {
 		t.Fatalf("changing a join must not append the replacement draft: %+v", terms)
 	}
 	run(cmdexec.Args{Mode: "remove", Target: "0"})
-	if p.historyFind.Editing != "0" || p.historyFind.Query != "Second" {
-		t.Fatal("removing an earlier condition lost the edit target", p.historyFind)
+	if p.timeline.Find().Editing != "0" || p.timeline.Find().Query != "Second" {
+		t.Fatal("removing an earlier condition lost the edit target", p.timeline.Find())
 	}
 	run(cmdexec.Args{Mode: "group", Target: "0:0"})
 	run(cmdexec.Args{Mode: "negate-group", Target: "0:0:0"})
 	saved := roundTripFindPage(t, capturePage(p))
-	if v := saved.Inputs.Find; v != p.historyFind || len(searchterm.Of(v)) != 1 || searchterm.Of(v)[0].Open != "!" {
+	if v := saved.Inputs.Find; v != p.timeline.Find() || len(searchterm.Of(v)) != 1 || searchterm.Of(v)[0].Open != "!" {
 		t.Fatal("edited term or its group lost on restore", v)
 	}
 	run(cmdexec.Args{Mode: "remove-group", Target: "0:0:0"})
-	if v := p.historyFind; v.Editing != "" || v.Query != "" || len(searchterm.Of(v)) != 0 {
+	if v := p.timeline.Find(); v.Editing != "" || v.Query != "" || len(searchterm.Of(v)) != 0 {
 		t.Fatal("deleting the edited group revived its draft", v)
 	}
 }
@@ -94,7 +96,7 @@ func TestCommandQueryTermEffectiveDraft(t *testing.T) {
 	for range 2 {
 		v := f.find(t, automation.UIFindRequest{Action: "join", Target: "1", Join: "or"})
 		terms := f.pageState(t).HistorySearch.Locate
-		if len(terms) != 2 || !terms[1].Or || v.Count != 1 || p.historyFind.Query != "" || p.historyFind.Editing != "" {
+		if len(terms) != 2 || !terms[1].Or || v.Count != 1 || p.timeline.Find().Query != "" || p.timeline.Find().Editing != "" {
 			t.Fatalf("explicit join did not update the live terms once: %+v, hits=%d", terms, v.Count)
 		}
 	}
@@ -129,7 +131,7 @@ func TestCommandQueryTermParity(t *testing.T) {
 			}
 			check := func(want int) observed {
 				t.Helper()
-				for p.historyFind.Enabled && p.historyLocate().status == "running" {
+				for p.timeline.Find().Enabled && p.historyLocate().status == "running" {
 					fileSelectionApply(t, f.queue)
 				}
 				s := f.pageState(t).HistorySearch
@@ -141,7 +143,7 @@ func TestCommandQueryTermParity(t *testing.T) {
 				if scope == "locate" {
 					terms, ids = s.Locate, nil
 					if matches := p.historyLocate().matches; matches != nil {
-						ids = matches.ids
+						ids = matches.IDs()
 					}
 					if v.Find.Count != len(ids) {
 						t.Fatal("find and Git hit count differ", v.Find.Count, ids)
@@ -216,9 +218,9 @@ func TestCommandQueryTermParity(t *testing.T) {
 				}
 				if step.action == "join" {
 					restored := restorePresentationPage(t, p)
-					terms := restored.query.Terms()
+					terms := restored.timeline.Query().Terms()
 					if scope == "locate" {
-						terms = searchterm.Of(restored.historyFind)
+						terms = searchterm.Of(restored.timeline.Find())
 					}
 					if !slices.Equal(terms, got.terms) {
 						t.Fatal("workspace lost nested conditions", terms, got.terms)
@@ -320,14 +322,18 @@ func TestCommandQueryTermPanel(t *testing.T) {
 		for _, mode := range []string{"join", "remove"} {
 			values["mode"] = mode
 			raw := a.panelCommandArguments(d.UICommandSpec)
-			args, err := parseCommandArguments(d, raw)
+			parsed, err := parseCommandArguments(d, raw)
+			if err != nil {
+				t.Fatal(err)
+			}
+			args, err := feature.Decode[history.FindRequest](parsed.DomainRaw)
 			if err != nil || args.Mode != mode || args.Scope != "effective" || args.Target != "1" || args.Kind != "" || args.Query != nil || args.Regexp != nil || args.Direction != "" || (args.Join == "and") != (mode == "join") {
 				t.Fatalf("%s %s unexpected fields: %s %v", id, mode, raw, err)
 			}
-			readRun(t, a, f.wait, id, args)
-			terms := p.query.Terms()
+			readRun(t, a, f.wait, id, cmdexec.Args{Mode: args.Mode, Target: args.Target, Scope: args.Scope, Join: args.Join, Kind: args.Kind, Query: args.Query, Regexp: args.Regexp, Direction: args.Direction, Repository: args.Repository, Page: args.Page})
+			terms := p.timeline.Terms()
 			if id == "history.find" {
-				terms = searchterm.Of(p.historyFind)
+				terms = searchterm.Of(p.timeline.Find())
 			}
 			if mode == "join" && (len(terms) != 2 || terms[1].Or) || mode == "remove" && len(terms) != 1 {
 				t.Fatal("wrong form result", terms)
@@ -343,14 +349,14 @@ func TestCommandQueryTermIndependentInput(t *testing.T) {
 		readRun(t, a, f.wait, "history.search", cmdexec.Args{Mode: "expression", Query: cmdexec.Text("/message First OR /message Second")})
 		readRun(t, a, f.wait, "search.input", cmdexec.Args{Kind: kind, Query: cmdexec.Text("")})
 		readRun(t, a, f.wait, "history.search", cmdexec.Args{Mode: "join", Target: "1"})
-		if terms := p.query.Terms(); len(terms) != 2 || terms[1].Or || p.historyIndex.Len() != 0 {
+		if terms := p.timeline.Query().Terms(); len(terms) != 2 || terms[1].Or || p.historyIndex.Len() != 0 {
 			t.Fatal("chip operation used the unrelated input mode", kind)
 		}
 		readRun(t, a, f.wait, "search.input", cmdexec.Args{Kind: kind, Query: cmdexec.Text("")})
 		b := len(a.commands.order)
 		f.call(t, "cli.ui.find", automation.UIRequest{Find: &automation.UIFindRequest{Scope: "filter", Action: "join", Target: "1", Join: "or"}}, 5000, "")
 		f.command(t, b, "history.search")
-		if terms := p.query.Terms(); len(terms) != 2 || !terms[1].Or || p.historyIndex.Len() != 2 || p != a.current().current() {
+		if terms := p.timeline.Query().Terms(); len(terms) != 2 || !terms[1].Or || p.historyIndex.Len() != 2 || p != a.current().current() {
 			t.Fatal("edit used the unrelated input mode", kind)
 		}
 	}
@@ -362,28 +368,28 @@ func TestCommandQueryTermFilterUndo(t *testing.T) {
 	ensureUndoStorage(t, a)
 	readRun(t, a, f.wait, "history.search", cmdexec.Args{Mode: "expression", Query: cmdexec.Text("(/message First OR /message Second) AND /author Fixture")})
 	readRun(t, a, f.wait, "history.filter.add", cmdexec.Args{Path: "README.md"})
-	before := p.query.Terms()
+	before := p.timeline.Query().Terms()
 	ids := slices.Clone(p.historyIndex.IDs())
-	filters := slices.Clone(p.query.Filters)
+	filters := slices.Clone(p.timeline.Query().Filters)
 	if len(filters) == 0 || len(ids) != 2 {
-		t.Fatal("expected a filtered two-commit baseline", p.query, ids)
+		t.Fatal("expected a filtered two-commit baseline", p.timeline.Query(), ids)
 	}
 	roots := len(a.commands.order)
 	f.call(t, "cli.ui.find", automation.UIRequest{Find: &automation.UIFindRequest{
 		Scope: "filter", Action: "replace", Target: "1", Expr: cmdexec.Text("/message missing"),
 	}}, 5000, "")
 	f.command(t, roots, "history.search")
-	after := p.query.Terms()
+	after := p.timeline.Query().Terms()
 	if len(after) != 3 || after[1].Text != "missing" || !after[1].Or || after[1].Close != 1 ||
-		!slices.Equal(p.historyIndex.IDs(), ids[1:]) || !slices.Equal(p.query.Filters, filters) {
-		t.Fatal("replacement lost grouping or the separate path filter", p.query)
+		!slices.Equal(p.historyIndex.IDs(), ids[1:]) || !slices.Equal(p.timeline.Query().Filters, filters) {
+		t.Fatal("replacement lost grouping or the separate path filter", p.timeline.Query())
 	}
 	readRun(t, a, f.wait, "history.undo", cmdexec.Args{})
-	if !slices.Equal(p.query.Terms(), before) || !slices.Equal(p.historyIndex.IDs(), ids) || !slices.Equal(p.query.Filters, filters) {
+	if !slices.Equal(p.timeline.Query().Terms(), before) || !slices.Equal(p.historyIndex.IDs(), ids) || !slices.Equal(p.timeline.Query().Filters, filters) {
 		t.Fatal("undo did not restore the exact previous query")
 	}
 	readRun(t, a, f.wait, "history.redo", cmdexec.Args{})
-	if !slices.Equal(p.query.Terms(), after) || !slices.Equal(p.historyIndex.IDs(), ids[1:]) || !slices.Equal(p.query.Filters, filters) {
+	if !slices.Equal(p.timeline.Query().Terms(), after) || !slices.Equal(p.historyIndex.IDs(), ids[1:]) || !slices.Equal(p.timeline.Query().Filters, filters) {
 		t.Fatal("redo changed the query or scope")
 	}
 }

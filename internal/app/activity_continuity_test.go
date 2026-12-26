@@ -93,10 +93,10 @@ func TestActivityLegacyVisitsAndComparisonDoNotDisappear(t *testing.T) {
 		t.Fatal("legacy ordinary visits hidden", v)
 	}
 	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text(""), Kind: "message"})
-	if len(p.commits) != 2 {
+	if p.timeline.Len() != 2 {
 		t.Fatal("comparison fixture needs two actual commits")
 	}
-	readRun(t, a, wait, "history.select", cmdexec.Args{Page: p.id, Mode: "replace", Commits: []string{p.commits[0].OID, p.commits[1].OID}})
+	readRun(t, a, wait, "history.select", cmdexec.Args{Page: p.id, Mode: "replace", Commits: []string{p.timeline.ID(0), p.timeline.ID(1)}})
 	readRun(t, a, wait, "comparison.pin", cmdexec.Args{})
 	p = s.current()
 	if len(a.prefs.NavigatorRecent) == 0 || a.prefs.NavigatorRecent[0].PageKind != "compare" || a.prefs.NavigatorRecent[0].PageTarget.Comparison.New != p.Comparison.New {

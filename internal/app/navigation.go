@@ -3,6 +3,8 @@ package app
 import (
 	"reflect"
 	"slices"
+
+	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
 	"xggit/internal/readtarget"
 )
@@ -14,7 +16,7 @@ type visit struct {
 	historyGeneration uint64
 	saved             *savedPage
 	needsRestore      bool
-	commits           []gitread.Commit
+	commits           history.Series
 	query             gitread.Query
 	start             int
 	more              bool
@@ -105,10 +107,10 @@ func (n *navigation) releaseSupersededWindows(p *page) {
 	}
 	for i := range n.visits {
 		stop := &n.visits[i]
-		if stop.page != p || stop.saved == nil || len(stop.commits) < largeVisitCommits || stop.saved.LoadedCount != len(stop.commits) {
+		if stop.page != p || stop.saved == nil || stop.commits.Len() < largeVisitCommits || stop.saved.LoadedCount != stop.commits.Len() {
 			continue
 		}
-		if len(p.commits) != 0 && &stop.commits[0] == &p.commits[0] {
+		if p.timeline.Len() != 0 && stop.commits.Key() == p.timeline.CommitKey() {
 			continue
 		}
 		if stop.saved.PageID != p.id || stop.saved.Path != p.repo.Location() || stop.saved.Commit != stop.commit.OID || stop.saved.target() != stop.ReadingTarget {
@@ -117,7 +119,7 @@ func (n *navigation) releaseSupersededWindows(p *page) {
 		if !navigationContextChanged(p, *stop) {
 			continue
 		}
-		stop.commits = nil
+		stop.commits = history.Series{}
 		stop.commit = gitread.Commit{OID: stop.commit.OID}
 		stop.needsRestore = true
 	}
@@ -130,34 +132,34 @@ func (n *navigation) releaseSupersededWindows(p *page) {
 func (n *navigation) shareWindow(v visit) {
 	// An asynchronous command can still supply the origin captured before
 	// the new query. Only the installed window may retire older ones.
-	if len(v.commits) == len(v.page.commits) && (len(v.commits) == 0 || &v.commits[0] == &v.page.commits[0]) {
+	if v.commits.Len() == v.page.timeline.Len() && (v.commits.Len() == 0 || v.commits.Key() == v.page.timeline.CommitKey()) {
 		n.releaseSupersededWindows(v.page)
 	}
-	if len(v.commits) == 0 || len(v.commits) > parkedHistoryCommits {
+	if v.commits.Len() == 0 || v.commits.Len() > parkedHistoryCommits {
 		return
 	}
 	for i := n.index; i >= 0; i-- {
 		previous := &n.visits[i]
-		if previous.page != v.page || len(previous.commits) != len(v.commits) {
+		if previous.page != v.page || previous.commits.Len() != v.commits.Len() {
 			continue
 		}
-		old := &previous.commits[0]
-		if old == &v.commits[0] {
+		old := previous.commits.Key()
+		if old == v.commits.Key() {
 			return
 		}
 		// Clearing a search and selecting all branches can alternate
 		// full and summary windows for the very same set of IDs.
-		last := len(v.commits) - 1
-		if old.SummaryOnly != v.commits[0].SummaryOnly || old.OID != v.commits[0].OID ||
-			previous.commits[last].OID != v.commits[last].OID {
+		last := v.commits.Len() - 1
+		if previous.commits.Summary(0) != v.commits.Summary(0) || previous.commits.ID(0) != v.commits.ID(0) ||
+			previous.commits.At(last).OID != v.commits.At(last).OID {
 			continue
 		}
-		if !gitread.EqualCommitWindows(previous.commits, v.commits) {
+		if !previous.commits.Same(v.commits) {
 			return
 		}
 		for j := range n.visits {
 			stop := &n.visits[j]
-			if stop.page == v.page && len(stop.commits) == len(v.commits) && &stop.commits[0] == old {
+			if stop.page == v.page && stop.commits.Len() == v.commits.Len() && stop.commits.Key() == old {
 				stop.commits = v.commits
 			}
 		}
@@ -175,7 +177,7 @@ func (n *navigation) push(v visit) {
 		return
 	}
 	v = n.freeze(v)
-	v.needsRestore = v.commits == nil && v.saved != nil
+	v.needsRestore = !v.commits.Loaded() && v.saved != nil
 	if len(n.visits) > 0 {
 		n.shareWindow(v)
 		old := n.visits[n.index]

@@ -27,15 +27,22 @@ func stateScaleFixture(kind string, n int) *App {
 	a.sessions = workspacenav.Of(s)
 	switch kind {
 	case "history", "exact":
-		p.commits = make([]gitread.Commit, n)
-		for i := range p.commits {
-			oid := fmt.Sprintf("%040x", i+1)
-			p.commits[i] = gitread.Commit{OID: oid, Message: strings.Repeat("large commit message ", 30)}
-			if kind == "exact" {
-				p.query.Exact = append(p.query.Exact, oid)
-				p.selected.Add(oid)
+		p.timeline = p.timeline.WithCommits(make([]gitread.Commit, n))
+		{
+			nextCommits := p.timeline.Commits()
+			nextQuery := p.timeline.Query()
+			var additions []string
+			for i := range nextCommits {
+				oid := fmt.Sprintf("%040x", i+1)
+				nextCommits[i] = gitread.Commit{OID: oid, Message: strings.Repeat("large commit message ", 30)}
+				if kind == "exact" {
+					nextQuery.Exact = append(nextQuery.Exact, oid)
+					additions = append(additions, oid)
+				}
 			}
+			p.timeline = p.timeline.WithCommits(nextCommits).WithQuery(nextQuery).AddingAll(additions)
 		}
+
 	case "search":
 		p.kind = "search"
 		hits := make([]gitread.Match, n)
@@ -99,10 +106,10 @@ func BenchmarkUIStateTokenPages(b *testing.B) {
 		b.Run(fmt.Sprintf("pages=%d", count), func(b *testing.B) {
 			a := stateScaleFixture("history", 1)
 			s := a.current()
-			commits := s.current().commits
+			commits := s.current().timeline.Commits()
 			for i := 1; i < count; i++ {
 				p := newPage(s.repo, fmt.Sprintf("Tab %d", i), "history")
-				p.commits = commits
+				p.timeline = p.timeline.WithCommits(commits)
 				s.pages.Append(p)
 			}
 			want := a.uiStateToken()
@@ -145,13 +152,14 @@ func BenchmarkUIStateRealRepository(b *testing.B) {
 	}
 	p := newPage(r, "history", "history")
 	s.pages = workspacenav.Of(p)
-	p.query = gitread.Query{Tips: s.tips(s.current())}
-	p.commits, _, _, err = historyread.Indexed(context.Background(), r, p.query, true, nil)
+	p.timeline = p.timeline.WithQuery(gitread.Query{Tips: s.tips(s.current())})
+	commits, _, _, err := historyread.Indexed(context.Background(), r, p.timeline.Query(), true, nil)
+	p.timeline = p.timeline.WithCommits(commits)
 	if err != nil {
 		b.Fatal(err)
 	}
 	a := &App{prefs: defaults(), sessions: workspacenav.Of(s)}
-	b.Logf("commits=%d refs=%d", len(p.commits), len(refs))
+	b.Logf("commits=%d refs=%d", p.timeline.Len(), len(refs))
 	benchmarkState(b, a)
 }
 

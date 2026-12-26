@@ -20,11 +20,19 @@ import (
 func TestMessageOpenExplicitSnapshotFactsAndNoSteering(t *testing.T) {
 	for _, width := range []int{40, 64} {
 		a, s, p := selectionFixture(t, 2, width)
-		p.row, p.commit = 0, p.commits[0]
-		p.selected.Add(p.commit.OID)
-		p.commits[1].Message = "Other row\n\nFull body which must not enter the receipt"
-		p.commits[1].Parents = []string{p.commit.OID}
-		target := p.commits[1].OID
+		p.timeline, p.commit = p.timeline.WithRow(0), p.timeline.Commits()[0]
+		p.timeline = p.timeline.Adding(p.commit.OID)
+		{
+			nextCommits := p.timeline.Commits()
+			nextCommits[1].Message = "Other row\n\nFull body which must not enter the receipt"
+			p.timeline = p.timeline.WithCommits(nextCommits)
+		}
+		{
+			nextCommits := p.timeline.Commits()
+			nextCommits[1].Parents = []string{p.commit.OID}
+			p.timeline = p.timeline.WithCommits(nextCommits)
+		}
+		target := p.timeline.ID(1)
 		canceled := 0
 		s.undo.cancel = func() { canceled++ }
 		p.fileJob = cmdexec.Slot{Busy: true, Seq: 17}
@@ -32,8 +40,8 @@ func TestMessageOpenExplicitSnapshotFactsAndNoSteering(t *testing.T) {
 		if r.Error != nil {
 			t.Fatal(*r.Error)
 		}
-		if a.messagePanel.Commit().OID != target || a.messagePanel.Commit().Message != p.commits[1].Message || p.row != 0 || p.commit.OID != p.commits[0].OID || !p.selected.Has(p.commit.OID) || canceled != 0 || !p.fileJob.Busy || p.fileJob.Seq != 17 || len(r.Tasks) != 0 {
-			t.Fatalf("message open steered reading or used cursor, commit=%+v target=%v row=%d current=%s selection=%t cancel=%d busy=%v seq=%d tasks=%d", a.messagePanel.Commit(), target, p.row, p.commit.OID, p.selected.Has(p.commit.OID), canceled, p.fileJob.Busy, p.fileJob.Seq, len(r.Tasks))
+		if a.messagePanel.Commit().OID != target || a.messagePanel.Commit().Message != p.timeline.Commits()[1].Message || p.timeline.Row() != 0 || p.commit.OID != p.timeline.ID(0) || !p.timeline.Selected().Has(p.commit.OID) || canceled != 0 || !p.fileJob.Busy || p.fileJob.Seq != 17 || len(r.Tasks) != 0 {
+			t.Fatalf("message open steered reading or used cursor, commit=%+v target=%v row=%d current=%s selection=%t cancel=%d busy=%v seq=%d tasks=%d", a.messagePanel.Commit(), target, p.timeline.Row(), p.commit.OID, p.timeline.Selected().Has(p.commit.OID), canceled, p.fileJob.Busy, p.fileJob.Seq, len(r.Tasks))
 		}
 		facts := presentationFacts(r, "message.opened")
 		if len(facts) != 1 || facts[0].After.Revision != target || feature.PanelFact.In(facts[0].After).Selected != target {
@@ -51,7 +59,11 @@ func TestMessageOpenExplicitSnapshotFactsAndNoSteering(t *testing.T) {
 		if repeat := auxiliaryRun(t, a, "message.open", cmdexec.Args{Target: target}); len(presentationFacts(repeat, "message.opened")) != 0 {
 			t.Fatal("same snapshot emitted a second fact")
 		}
-		p.commits[1].Parents[0] = "mutated"
+		{
+			nextCommits := p.timeline.Commits()
+			nextCommits[1].Parents[0] = "mutated"
+			p.timeline = p.timeline.WithCommits(nextCommits)
+		}
 		if a.messagePanel.Commit().Parents[0] == "mutated" {
 			t.Fatal("message aliases page metadata")
 		}
@@ -68,9 +80,9 @@ func TestMessageOpenExplicitSnapshotFactsAndNoSteering(t *testing.T) {
 func TestMessageOpenHistoryMenuAndCurrentRowSharePublication(t *testing.T) {
 	a, s, p := selectionFixture(t, 2, 40)
 	a.refreshTheme()
-	p.row, p.commit = 0, p.commits[0]
+	p.timeline, p.commit = p.timeline.WithRow(0), p.timeline.Commits()[0]
 	tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, 1100, 600)
-	if err := clickCommitTitle(tt, p.commits[1].Subject(), 0, true); err != nil {
+	if err := clickCommitTitle(tt, p.timeline.Commits()[1].Subject(), 0, true); err != nil {
 		t.Fatal(err)
 	}
 	if err := tt.ChooseMenuItem("完整提交信息"); err != nil {
@@ -80,15 +92,15 @@ func TestMessageOpenHistoryMenuAndCurrentRowSharePublication(t *testing.T) {
 		t.Fatal("menu command rejected", a.error)
 	}
 	r, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
-	if r.CommandID != "message.open" || r.Status != "completed" || a.messagePanel.Commit().OID != p.commits[1].OID || p.row != 1 {
+	if r.CommandID != "message.open" || r.Status != "completed" || a.messagePanel.Commit().OID != p.timeline.ID(1) || p.timeline.Row() != 1 {
 		t.Fatal("menu bypassed target command", r)
 	}
 	canceled := 0
 	s.undo.cancel = func() { canceled++ }
 	auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "message"})
-	p.row = 0
+	p.timeline = p.timeline.WithRow(0)
 	r = auxiliaryRun(t, a, "search.open", cmdexec.Args{})
-	if r.CommandID != "search.open" || a.messagePanel.Commit().OID != p.commits[0].OID || len(presentationFacts(r, "message.opened")) != 1 || canceled != 0 {
+	if r.CommandID != "search.open" || a.messagePanel.Commit().OID != p.timeline.ID(0) || len(presentationFacts(r, "message.opened")) != 1 || canceled != 0 {
 		t.Fatal("legacy current row no longer shares safe publication", r)
 	}
 	s.undo.cancel = nil
@@ -96,9 +108,9 @@ func TestMessageOpenHistoryMenuAndCurrentRowSharePublication(t *testing.T) {
 
 func TestMessageOpenRecoveryKeepsSnapshotAndUnsubmittedCommand(t *testing.T) {
 	a, _, p := selectionFixture(t, 2, 40)
-	auxiliaryRun(t, a, "message.open", cmdexec.Args{Target: p.commits[1].OID})
+	auxiliaryRun(t, a, "message.open", cmdexec.Args{Target: p.timeline.ID(1)})
 	a.commands.panel.open, a.commands.panel.id = true, "message.open"
-	a.commands.panel.values = map[string]string{"target": p.commits[0].OID}
+	a.commands.panel.values = map[string]string{"target": p.timeline.ID(0)}
 	a.messagePanel = a.messagePanel.At(a.messagePanel.X(), 27)
 	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
 	data, err := a.workspaceSnapshot()
@@ -112,7 +124,7 @@ func TestMessageOpenRecoveryKeepsSnapshotAndUnsubmittedCommand(t *testing.T) {
 	// No source page needs to survive for the application snapshot to be read.
 	b := &App{prefs: defaults(), resume: &workspaceRuntime{panels: &saved.Panels}}
 	b.restorePanels()
-	if b.commitMessageState() != a.commitMessageState() || b.messagePanel.Y() != 27 || b.commands.panel.values["target"] != p.commits[0].OID || len(b.commands.executions) != 0 {
+	if b.commitMessageState() != a.commitMessageState() || b.messagePanel.Y() != 27 || b.commands.panel.values["target"] != p.timeline.ID(0) || len(b.commands.executions) != 0 {
 		t.Fatal("restore opened draft target or lost snapshot")
 	}
 	if len(b.operationStore().Snapshot()) != 0 {
@@ -131,7 +143,7 @@ func TestMessageOpenRecoveryKeepsSnapshotAndUnsubmittedCommand(t *testing.T) {
 func TestUnavailableRetryButtonPreservesSavedSessionAcrossFailureAndSuccess(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	s := a.current()
-	p.draft = p.draft.WithText("unsubmitted retry draft")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted retry draft"))
 	a.captureSessions()
 	saved := a.prefs.OpenSessions[0]
 	s.stop()
@@ -170,8 +182,8 @@ func TestUnavailableRetryButtonPreservesSavedSessionAcrossFailureAndSuccess(t *t
 	if r.Error != nil {
 		t.Log("retry error", *r.Error, a.current().unavailableError, a.openJob.Err)
 	}
-	if r.Status != "completed" || a.sessions.Len() != 1 || a.current().unavailable != nil || a.current().current().draft.Text() != "unsubmitted retry draft" || a.current().current().id != saved.Pages[0].PageID {
-		t.Fatal("successful retry lost original page/draft", r, a.current().current().draft.Text())
+	if r.Status != "completed" || a.sessions.Len() != 1 || a.current().unavailable != nil || a.current().current().timeline.Draft().Text() != "unsubmitted retry draft" || a.current().current().id != saved.Pages[0].PageID {
+		t.Fatal("successful retry lost original page/draft", r, a.current().current().timeline.Draft().Text())
 	}
 	for _, task := range r.Tasks {
 		if task.ExecutionID != r.RequestID || task.Binding == nil {
@@ -256,7 +268,7 @@ func TestUnavailableRetryMergeKeepsLaterWorktreeAndPage(t *testing.T) {
 	}
 	main := newPage(rb, "B main", "history")
 	content := newPage(rb, "B comparison", "compare")
-	content.draft = content.draft.WithText("later B draft")
+	content.timeline = content.timeline.WithDraft(content.timeline.Draft().WithText("later B draft"))
 	b := &session{repo: rb, pages: workspacenav.Restore([]*page{main, content}, 1), workPages: map[string]*page{rb.Path: main}}
 	a.captureSessions()
 	saved := a.prefs.OpenSessions[0]
@@ -279,7 +291,7 @@ func TestUnavailableRetryMergeKeepsLaterWorktreeAndPage(t *testing.T) {
 	}
 	late()
 	r = waitReadLifecycle(t, a, q, r)
-	if r.Status != "completed" || a.sessions.Len() != 1 || a.current().repo.Path != linked || a.current().current() != content || content.draft.Text() != "later B draft" || a.current().workPages[p.repo.Path] == nil {
+	if r.Status != "completed" || a.sessions.Len() != 1 || a.current().repo.Path != linked || a.current().current() != content || content.timeline.Draft().Text() != "later B draft" || a.current().workPages[p.repo.Path] == nil {
 		t.Fatal("retry merge stole later reading", r.Status, a.current().repo.Path, a.current().current().title)
 	}
 	a.current().stop()
@@ -295,7 +307,7 @@ func TestUnavailableRetryMergePrefersLiveMainOverSavedCache(t *testing.T) {
 		t.Fatal(err)
 	}
 	main := newPage(rb, "live B main", "history")
-	main.draft = main.draft.WithText("live B draft")
+	main.timeline = main.timeline.WithDraft(main.timeline.Draft().WithText("live B draft"))
 	b := &session{repo: rb, pages: workspacenav.Of(main), workPages: map[string]*page{rb.Path: main}}
 	a.captureSessions()
 	saved := a.prefs.OpenSessions[0]
@@ -315,37 +327,37 @@ func TestUnavailableRetryMergePrefersLiveMainOverSavedCache(t *testing.T) {
 	auxiliaryRun(t, a, "repo.activate", cmdexec.Args{Repository: rb.Identity()})
 	late()
 	r = waitReadLifecycle(t, a, q, r)
-	if r.Status != "completed" || a.current().current() != main || a.current().pages.At(0) != main || a.current().workPages[linked] != main || main.draft.Text() != "live B draft" {
-		t.Fatal("saved B cache replaced later live main", r.Status, a.current().current().title, a.current().current().draft.Text())
+	if r.Status != "completed" || a.current().current() != main || a.current().pages.At(0) != main || a.current().workPages[linked] != main || main.timeline.Draft().Text() != "live B draft" {
+		t.Fatal("saved B cache replaced later live main", r.Status, a.current().current().title, a.current().current().timeline.Draft().Text())
 	}
 	a.current().stop()
 }
 
 func TestHistorySearchOpenFreezesMessageAtPreparationAndReleasesIt(t *testing.T) {
 	a, _, p := selectionFixture(t, 2, 40)
-	p.row, p.commit = 0, p.commits[0]
+	p.timeline, p.commit = p.timeline.WithRow(0), p.timeline.Commits()[0]
 	v, err := a.resolveReadLifecycle("search.open", cmdexec.Args{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v.message == nil || v.message.after.Revision != p.commits[0].OID {
+	if v.message == nil || v.message.after.Revision != p.timeline.ID(0) {
 		t.Fatal("message target not prepared")
 	}
 	e, err := a.newReadLifecycleExecution(cmdexec.Result{RequestID: newCommandRequestID(), CommandID: "search.open"}, v)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if e.Kernel.Result.Target.Revision != p.commits[0].OID {
+	if e.Kernel.Result.Target.Revision != p.timeline.ID(0) {
 		t.Fatal("root target did not expose frozen message")
 	}
 	// A later native row change cannot replace the already prepared target.
-	p.row = 1
+	p.timeline = p.timeline.WithRow(1)
 	a.commands.active = e
 	defer func() { a.commands.active = nil; e.Kernel.Cancel("fixture_done", "done") }()
 	if err := a.applyReadLifecycle(e); err != nil {
 		t.Fatal(err)
 	}
-	if a.messagePanel.Commit().OID != p.commits[0].OID || p.row != 1 || len(presentationFacts(executionResult(e), "message.opened")) != 1 {
+	if a.messagePanel.Commit().OID != p.timeline.ID(0) || p.timeline.Row() != 1 || len(presentationFacts(executionResult(e), "message.opened")) != 1 {
 		t.Fatal("message execution reread mutable row")
 	}
 	e.Kernel.FinishBody(nil)
@@ -357,7 +369,7 @@ func TestHistorySearchOpenFreezesMessageAtPreparationAndReleasesIt(t *testing.T)
 func TestPreparedMessageFailureDoesNotDismissCommandSource(t *testing.T) {
 	a, s, p := selectionFixture(t, 2, 40)
 	a.commands.panel.open = true
-	v, err := a.resolveMessageOpen(cmdexec.Args{Target: p.commits[0].OID})
+	v, err := a.resolveMessageOpen(cmdexec.Args{Target: p.timeline.ID(0)})
 	if err != nil {
 		t.Fatal(err)
 	}

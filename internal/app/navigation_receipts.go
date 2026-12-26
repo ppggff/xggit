@@ -80,7 +80,7 @@ func (a *App) consumeNavigationReceipt(e *cmdexec.Execution, r cmdkernel.Receipt
 		switch f.Kind {
 		case "history.selection.applied":
 			a.projectTrail(n, s, p)
-			if len(f.After.ObjectIDs) == 1 && p.commit.OID == f.After.ObjectIDs[0] && p.selected.Len() == 1 && p.selected.Has(p.commit.OID) {
+			if len(f.After.ObjectIDs) == 1 && p.commit.OID == f.After.ObjectIDs[0] && p.timeline.Selected().Len() == 1 && p.timeline.Selected().Has(p.commit.OID) {
 				co := p.commit
 				v := navCandidate{Kind: "commit", Target: co.OID, Title: co.Subject(), Owner: s, Common: p.repo.Identity(), Worktree: p.repo.Path}
 				if locateOf(e) != nil && locateOf(e).refKind != "" {
@@ -110,7 +110,7 @@ func (a *App) consumeNavigationReceipt(e *cmdexec.Execution, r cmdkernel.Receipt
 				a.projectReadingRecent(n, s, p)
 			}
 			// Search-result/selected-result pages can be fully prepared before creation.
-			if f.Kind == "page.created" && (p.fileBody.Loaded() || p.hasDiff() || p.kind == pagekind.Revision && len(p.commits) > 0) {
+			if f.Kind == "page.created" && (p.fileBody.Loaded() || p.hasDiff() || p.kind == pagekind.Revision && p.timeline.Len() > 0) {
 				a.projectRecentPage(n, s, p)
 			}
 		case "repository.activated", "repository.installed", "repository.reconfigured":
@@ -140,11 +140,11 @@ func (a *App) consumeNavigationReceipt(e *cmdexec.Execution, r cmdkernel.Receipt
 					a.projectRecentPage(n, s, p)
 					if p.kind == pagekind.File || p.kind == pagekind.Blame {
 						revision, path := p.sourceRev, p.currentPath
-						if p.kind == pagekind.File && len(p.query.Tips) > 0 {
-							revision = p.query.Tips[0]
+						if p.kind == pagekind.File && p.timeline.TipCount() > 0 {
+							revision = p.timeline.Tip(0)
 						}
 						if p.kind == pagekind.File {
-							path = p.query.Path
+							path = p.timeline.Criteria().Path
 						}
 						a.installRecent(s, bookmark.Bookmark{Kind: string(p.kind), Target: revision, Path: path, Label: string(p.kind) + " · " + path})
 					}

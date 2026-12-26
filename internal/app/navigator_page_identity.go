@@ -112,7 +112,7 @@ func buildPageTarget(p *page) *navPageTarget {
 }
 
 func queryTarget(p *page, t *navPageTarget) bool {
-	q := canonicalPageQuery(p.query)
+	q := canonicalPageQuery(p.timeline.Query())
 	t.Query = &q
 	return true
 }
@@ -190,10 +190,10 @@ func searchTarget(p *page, t *navPageTarget) bool {
 }
 
 func fileLocator(p *page) (revision, path string) {
-	if len(p.query.Tips) == 1 {
-		return p.query.Tips[0], p.query.Path
+	if p.timeline.TipCount() == 1 {
+		return p.timeline.Tip(0), p.timeline.Criteria().Path
 	}
-	return p.sourceRev, p.query.Path
+	return p.sourceRev, p.timeline.Criteria().Path
 }
 func blameLocator(p *page) (revision, path string) { return p.sourceRev, p.currentPath }
 

@@ -123,7 +123,7 @@ func TestReadingConfigurationCommandsRestoreAndRejectPurely(t *testing.T) {
 		t.Fatal("rejected configuration mutated model", r)
 	}
 	readRun(t, a, wait, "history.order", cmdexec.Args{Sort: "topo"})
-	if p.query.Order != "topo" {
+	if p.timeline.Query().Order != "topo" {
 		t.Fatal("order not applied")
 	}
 	readRun(t, a, wait, "history.filter.add", cmdexec.Args{Path: "README.md"})
@@ -137,7 +137,7 @@ func TestReadingConfigurationCommandsRestoreAndRejectPurely(t *testing.T) {
 		t.Fatal("missing condition identity")
 	}
 	readRun(t, a, wait, "history.condition.remove", cmdexec.Args{Target: key})
-	if len(p.query.Filters) != 0 {
+	if len(p.timeline.Query().Filters) != 0 {
 		t.Fatal("condition not removed")
 	}
 	for _, id := range []string{"comparison.configure", "history.order", "history.condition.remove"} {
@@ -232,15 +232,15 @@ func TestReadingConfigurationMergeParentAndBackgroundOwnership(t *testing.T) {
 	for q.primaryJob.Busy || q.detailJob.Busy || q.fileJob.Busy || q.parkedReading() != nil {
 		fileSelectionApply(t, queue)
 	}
-	if len(a.commands.order) != count || q.info.Parent() != 1 || !q.Comparison.IgnoreSpace || q.draft.Text() != saved.SearchText {
-		t.Fatalf("merge recovery: commands %d/%d parent %d ignore %t draft %q/%q", len(a.commands.order), count, q.info.Parent(), q.Comparison.IgnoreSpace, q.draft.Text(), saved.SearchText)
+	if len(a.commands.order) != count || q.info.Parent() != 1 || !q.Comparison.IgnoreSpace || q.timeline.Draft().Text() != saved.SearchText {
+		t.Fatalf("merge recovery: commands %d/%d parent %d ignore %t draft %q/%q", len(a.commands.order), count, q.info.Parent(), q.Comparison.IgnoreSpace, q.timeline.Draft().Text(), saved.SearchText)
 	}
 }
 
 func TestPageBodyEmptyHistoryClearsModelAndRestoringConfigRejects(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	r := readRun(t, a, wait, "history.search", cmdexec.Args{Kind: "message", Query: cmdexec.Text("K2-L no matching commit")})
-	if len(p.commits) != 0 || p.commit.OID != "" || p.currentPath != "" || p.selected.Len() != 0 {
+	if p.timeline.Len() != 0 || p.commit.OID != "" || p.currentPath != "" || p.timeline.Selected().Len() != 0 {
 		t.Fatal("empty history retained old selection")
 	}
 	last := r.Receipts[len(r.Receipts)-1].Effects[0]

@@ -1,25 +1,20 @@
 package app
 
+// Cross-feature coordination. Read and save the shared layout of history and
+// comparison pages.
+
 import (
 	"fmt"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/history"
 	"xggit/internal/pagekind"
 	"xggit/internal/tablecolumns"
 
 	"github.com/egoist/mygo/ui"
 )
-
-var historyColumns = tablecolumns.Table{
-	IDs:    []string{"graph", "subject", "author", "date", "id"},
-	Titles: map[string]string{"": "graph", "提交": "subject", "Commit": "subject", "作者": "author", "Author": "author", "日期": "date", "Date": "date", "ID": "id"},
-}
-
-func historyColumnsDefinition() commandDefinition {
-	return commandDefinition{contract: contract(availableBase, stateTabLayout, feature.ResultReading), handler: handleReadLifecycle, admission: feature.AdmitExplicitOwner, undo: undoNone, repository: true, page: true, action: "layout", UICommandSpec: UICommandSpec{ID: "history.columns", Title: "设置历史列布局", Parameters: feature.ColumnParameters("历史")}}
-}
 
 func (a *App) historyColumnsState(p *page) *feature.ColumnsState {
 	if p.historyState() == nil && (p == nil || p.kind != pagekind.Compare) {
@@ -32,7 +27,7 @@ func (a *App) prepareHistoryColumns(p *page, args cmdexec.Args) (ui.TableLayout,
 	if p.historyState() == nil && (p == nil || p.kind != pagekind.Compare) {
 		return ui.TableLayout{}, fmt.Errorf("当前页面不支持历史列布局")
 	}
-	layout, err := feature.ArrangeColumns("历史", historyColumns, tablecolumns.Columns(a.tabLayouts[p.kind].Primary), feature.ColumnsRequestOf(args))
+	layout, err := history.ArrangeColumns(tablecolumns.Columns(a.tabLayouts[p.kind].Primary), feature.ColumnsRequestOf(args))
 	return ui.TableLayout(layout), err
 }
 

@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Expose the destination of the active location
+// alongside page task state.
+
 type UILocationRequest struct {
 	RequestID         string `json:"requestId"`
 	Reference         string `json:"reference,omitempty"`

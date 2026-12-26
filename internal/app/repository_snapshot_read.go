@@ -139,7 +139,7 @@ func (a *App) publishRepositorySnapshotRead(v *repositorySnapshotRead, result hi
 				a.selectRepository(old)
 			}
 			a.loadModules(old)
-			if changedWorktree && hasHistory(p) && len(p.commits) == 0 && !p.restorePending() {
+			if changedWorktree && hasHistory(p) && p.timeline.Len() == 0 && !p.restorePending() {
 				a.readRepositoryHistory(v, old, p)
 			}
 			return true

@@ -7,7 +7,6 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/feature"
-	"xggit/internal/pagekind"
 )
 
 // A route binds the existing typed domain preparation, kernel constructor and
@@ -92,7 +91,7 @@ func buildFormalCommandRoutes() map[commandHandler]commandRoute {
 		handleQueryThreadGet: {arguments: reflect.TypeFor[collaboration.Request](), results: []feature.ResultID{feature.ResultObservation}, accepts: commandIDs("thread.get"), query: func(a *App, _ UIStateSnapshot, args cmdexec.Args) (any, *cmdkernel.Error) {
 			return a.queryCollaborationCommand("thread.get", args.DomainRaw)
 		}},
-		handleGraphSpacing: argumentCommandRoute(commandIDs("history.graph.spacing"), []feature.ResultID{feature.ResultAuxiliary}, (*App).resolveGraphSpacing, (*App).newAuxiliaryExecution, (*App).applyGraphSpacing, applicationInvocation[auxiliaryIntent]),
+
 		handleAuxiliary: typedCommandRoute(auxiliaryCommand, []feature.ResultID{feature.ResultAuxiliary, feature.ResultCatalog, feature.ResultTheme, feature.ResultDefinitions, feature.ResultUpdate, feature.ResultLog, feature.ResultReading, feature.ResultExternal}, (*App).resolveAuxiliary, (*App).newAuxiliaryExecution, (*App).applyAuxiliary, func(v *auxiliaryIntent, _ cmdexec.Args) commandInvocation {
 			return commandInvocation{applicationControl: v.catalogClosure != nil || v.step != nil}
 		}),
@@ -102,15 +101,13 @@ func buildFormalCommandRoutes() map[commandHandler]commandRoute {
 		handleExecutionConfiguration: {accepts: commandIDs("settings.apply"), results: []feature.ResultID{feature.ResultExecution}, prepare: prepareSettingsApply},
 		handleClipboard:              {results: []feature.ResultID{feature.ResultExternal}, accepts: commandIDs("clipboard.copy"), prepare: prepareClipboardCommand},
 		handleReadLifecycle:          {results: []feature.ResultID{feature.ResultReading, feature.ResultRepository, feature.ResultCatalog, feature.ResultSelection}, accepts: readLifecycleCommand, prepare: prepareLifecycleCommand, candidate: true},
-		handleSearchStep:             {results: []feature.ResultID{feature.ResultSelection}, accepts: commandIDs("search.navigate"), prepare: prepareSearchStep, candidate: true},
-		handleWorkspace:              candidateCommandRoute(typedCommandRoute(workspaceCommand, []feature.ResultID{feature.ResultRepository}, (*App).resolveWorkspace, (*App).newWorkspaceExecution, (*App).applyWorkspace, func(v *workspaceIntent, _ cmdexec.Args) commandInvocation { return commandInvocation{owner: v.owner} })),
-		handleCancel:                 {results: []feature.ResultID{feature.ResultCancel}, accepts: commandIDs("task.cancel", "page.cancel"), prepare: prepareCancelCommand},
-		handleHistorySelection:       {results: []feature.ResultID{feature.ResultSelection}, accepts: commandIDs("history.select"), prepare: prepareHistorySelectionCommand},
-		handleLocation:               {results: []feature.ResultID{feature.ResultSelection}, accepts: commandIDs("history.locate", "history.latest"), prepare: prepareLocationCommand, candidate: true},
-		handleHistorySearch:          {results: []feature.ResultID{feature.ResultSelection}, accepts: commandIDs("history.search"), prepare: prepareHistorySearchCommand},
-		handleSidebar:                {results: []feature.ResultID{feature.ResultRepository}, accepts: commandIDs("sidebar.navigate"), prepare: prepareSidebarCommand},
-		handleTree:                   {results: []feature.ResultID{feature.ResultReading}, accepts: commandIDs("tree.expand"), prepare: prepareTreeCommand},
-		handleQueryUiState:           {results: []feature.ResultID{feature.ResultObservation}, accepts: commandIDs("ui.state"), query: func(_ *App, before UIStateSnapshot, _ cmdexec.Args) (any, *cmdkernel.Error) { return before, nil }},
+
+		handleWorkspace: candidateCommandRoute(typedCommandRoute(workspaceCommand, []feature.ResultID{feature.ResultRepository}, (*App).resolveWorkspace, (*App).newWorkspaceExecution, (*App).applyWorkspace, func(v *workspaceIntent, _ cmdexec.Args) commandInvocation { return commandInvocation{owner: v.owner} })),
+		handleCancel:    {results: []feature.ResultID{feature.ResultCancel}, accepts: commandIDs("task.cancel", "page.cancel"), prepare: prepareCancelCommand},
+
+		handleSidebar:      {results: []feature.ResultID{feature.ResultRepository}, accepts: commandIDs("sidebar.navigate"), prepare: prepareSidebarCommand},
+		handleTree:         {results: []feature.ResultID{feature.ResultReading}, accepts: commandIDs("tree.expand"), prepare: prepareTreeCommand},
+		handleQueryUiState: {results: []feature.ResultID{feature.ResultObservation}, accepts: commandIDs("ui.state"), query: func(_ *App, before UIStateSnapshot, _ cmdexec.Args) (any, *cmdkernel.Error) { return before, nil }},
 		handleQueryUiCommands: {results: []feature.ResultID{feature.ResultObservation}, accepts: commandIDs("ui.commands"), query: func(a *App, _ UIStateSnapshot, _ cmdexec.Args) (any, *cmdkernel.Error) {
 			return a.UICommands(), nil
 		}},
@@ -184,18 +181,6 @@ func prepareLifecycleCommand(a *App, req UICommandRequest, args cmdexec.Args) (*
 	return prepareTypedCommand(a, v, (*App).newReadLifecycleExecution, (*App).applyReadLifecycle, lifecycleInvocation(v, args))
 }
 
-// prepareSearchStep leaves a search of the history to the reading of the page,
-// which opens the commit it goes to.
-func prepareSearchStep(a *App, req UICommandRequest, args cmdexec.Args) (*preparedCommand, error) {
-	owner, h, intent, err := a.resolveSearchStep(args)
-	if err != nil {
-		return nil, err
-	}
-	if intent == nil {
-		return prepareLifecycleCommand(a, req, args)
-	}
-	return prepareFeatureIntent(h, intent, commandInvocation{owner: owner}), nil
-}
 func prepareCancelCommand(a *App, req UICommandRequest, args cmdexec.Args) (*preparedCommand, error) {
 	var v *taskCancelIntent
 	var err error
@@ -211,79 +196,6 @@ func prepareCancelCommand(a *App, req UICommandRequest, args cmdexec.Args) (*pre
 		return nil, err
 	}
 	return prepareTypedCommand(a, v, (*App).newTaskCancelExecution, (*App).applyTaskCancel, commandInvocation{owner: v.ref.owner})
-}
-func prepareHistorySelectionCommand(a *App, _ UICommandRequest, args cmdexec.Args) (*preparedCommand, error) {
-	v, err := a.resolveHistorySelection(args)
-	if err != nil {
-		return nil, err
-	}
-	if !v.page.selected.Is(v.ids) || !v.ready && v.reuse == nil {
-		if err := a.handoffCollaborationInput(v.owner, v.page); err != nil {
-			return nil, err
-		}
-	}
-	x := commandInvocation{owner: v.owner}
-	if len(v.chosen) == 2 {
-		x.action = "compare-commits"
-	}
-	return prepareTypedCommand(a, v, (*App).newHistorySelectionExecution, func(a *App, e *cmdexec.Execution) error { return a.applyHistorySelection(e, selectionOf(e)) }, x)
-}
-func prepareLocationCommand(a *App, req UICommandRequest, args cmdexec.Args) (*preparedCommand, error) {
-	var v *historyLocationIntent
-	var err error
-	if req.ID == "history.latest" || req.ID == "history.locate" {
-		latest := req.ID == "history.latest"
-		if latest {
-			args.Target = "HEAD"
-		}
-		v, err = a.resolveHistoryLocation(args)
-		if err == nil && (latest || req.Source == "automation") {
-			main := v.owner.pages.At(0)
-			if !v.activate || main == nil || main.kind != pagekind.History || main.repo.Location() != v.source.repo.Location() || main.primaryJob.Busy {
-				return nil, fmt.Errorf("主历史尚未就绪")
-			}
-			// A dormant tab already owns its saved query. Let the location
-			// read rebuild it once, without activating the old selection first.
-			if saved := main.parkedReading(); saved != nil {
-				if !main.inputsRestored || saved.Kind != main.kind || saved.Path != main.repo.Location() {
-					return nil, fmt.Errorf("主历史尚未就绪")
-				}
-				v.dormant = saved
-			}
-			if !latest && args.Target == "HEAD" {
-				v.oid = ""
-			}
-			v.refreshScope = true
-			v.history = main
-			v.historyGuard = a.historyOwnerGuard(v.owner, main)
-			if latest {
-				v.latest = true
-				v.target, v.reference, v.oid = "latest", "", ""
-			}
-		}
-	} else {
-		return nil, fmt.Errorf("missing location contract: %s", req.ID)
-	}
-	if err != nil {
-		return nil, err
-	}
-	return prepareTypedCommand(a, v, (*App).newHistoryLocationExecution, (*App).applyHistoryLocation, commandInvocation{owner: v.owner})
-}
-func prepareHistorySearchCommand(a *App, req UICommandRequest, args cmdexec.Args) (*preparedCommand, error) {
-	if err := validateHistoryTermEdit(args); err != nil {
-		return nil, err
-	}
-	v, err := a.resolveSearchLocation(args)
-	if err != nil {
-		return nil, err
-	}
-	if v != nil {
-		return prepareTypedCommand(a, v, (*App).newHistoryLocationExecution, (*App).applyHistoryLocation, commandInvocation{owner: v.owner})
-	}
-	if err := a.validateHistorySearchTarget(args); err != nil {
-		return nil, err
-	}
-	return prepareLifecycleCommand(a, req, args)
 }
 func prepareSidebarCommand(a *App, req UICommandRequest, args cmdexec.Args) (*preparedCommand, error) {
 	if err := a.validateSidebarNavigation(args); err != nil {

@@ -643,7 +643,7 @@ func (a *App) resolveCollaboration(id string, r collaboration.Request) (*collabo
 		if d, ok := before.Drafts[r.DraftID]; ok && d.Space == space && d.Kind == "thread:commit:"+r.OID {
 			found = true
 		}
-		for _, co := range p.commits {
+		for _, co := range p.timeline.All() {
 			found = found || co.OID == r.OID
 		}
 		if !found {

@@ -9,6 +9,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 )
@@ -67,8 +68,8 @@ func TestHistoryActionsNeverSubmitUnsentInput(t *testing.T) {
 			readRun(t, a, wait, "history.filter.add", cmdexec.Args{Path: "README.md"})
 			readRun(t, a, wait, "search.input", cmdexec.Args{Query: cmdexec.Text("First")})
 			readRun(t, a, wait, tc.id, tc.args(a, p))
-			if p.query.Text != "" || p.draft.Text() != "First" || len(p.query.Filters) != tc.paths || len(p.commits) != 2 {
-				t.Fatal("unsent text was submitted or lost", p.query, p.draft, len(p.commits))
+			if p.timeline.Query().Text != "" || p.timeline.Draft().Text() != "First" || len(p.timeline.Query().Filters) != tc.paths || p.timeline.Len() != 2 {
+				t.Fatal("unsent text was submitted or lost", p.timeline.Query(), p.timeline.Draft(), p.timeline.Len())
 			}
 		})
 	}
@@ -81,7 +82,7 @@ func TestStoppedHistoryEditKeepsAppliedConditions(t *testing.T) {
 				a, p, wait := draftFixture(t)
 				readRun(t, a, wait, "history.filter.add", cmdexec.Args{Path: "README.md"})
 				readRun(t, a, wait, "history.search", cmdexec.Args{Kind: "message", Query: cmdexec.Text("First")})
-				applied, conditions := cloneUIQuery(p.query), historyConditions(a.current(), p)
+				applied, conditions := cloneUIQuery(p.timeline.Query()), historyConditions(a.current(), p)
 				id, args := "history.filter.add", cmdexec.Args{Path: "deep"}
 				switch edit {
 				case "remove":
@@ -92,21 +93,21 @@ func TestStoppedHistoryEditKeepsAppliedConditions(t *testing.T) {
 					id, args = "history.filters.clear", cmdexec.Args{}
 				}
 				startAndStop(t, a, p, wait, stop, id, args)
-				if !reflect.DeepEqual(p.query, applied) || !reflect.DeepEqual(historyConditions(a.current(), p), conditions) || len(p.commits) != 1 {
-					t.Fatal("conditions no longer describe the list", p.query, applied)
+				if !reflect.DeepEqual(p.timeline.Query(), applied) || !reflect.DeepEqual(historyConditions(a.current(), p), conditions) || p.timeline.Len() != 1 {
+					t.Fatal("conditions no longer describe the list", p.timeline.Query(), applied)
 				}
 				if p.failedQuery == nil || reflect.DeepEqual(p.failedQuery.Query.Filters, applied.Filters) && p.failedQuery.Query.Text == applied.Text {
 					t.Fatal("the stopped edit cannot be retried", p.failedQuery)
 				}
 				want := cloneUIQuery(p.failedQuery.Query)
 				readRun(t, a, wait, "history.order", cmdexec.Args{Sort: "topo"})
-				if p.query.Text != applied.Text || !reflect.DeepEqual(p.query.Filters, applied.Filters) {
-					t.Fatal("a later read applied the stopped edit", p.query)
+				if p.timeline.Query().Text != applied.Text || !reflect.DeepEqual(p.timeline.Query().Filters, applied.Filters) {
+					t.Fatal("a later read applied the stopped edit", p.timeline.Query())
 				}
 				startAndStop(t, a, p, wait, stop, id, args)
 				readRun(t, a, wait, "page.query.retry", cmdexec.Args{})
-				if p.query.Text != want.Text || !reflect.DeepEqual(p.query.Filters, want.Filters) {
-					t.Fatal("retry lost the stopped edit", p.query, want)
+				if p.timeline.Query().Text != want.Text || !reflect.DeepEqual(p.timeline.Query().Filters, want.Filters) {
+					t.Fatal("retry lost the stopped edit", p.timeline.Query(), want)
 				}
 			})
 		}
@@ -117,12 +118,12 @@ func TestRemovedSearchLeavesTheFieldOnlyAfterSuccess(t *testing.T) {
 	a, p, wait := draftFixture(t)
 	readRun(t, a, wait, "history.search", cmdexec.Args{Kind: "message", Query: cmdexec.Text("First")})
 	startAndStop(t, a, p, wait, "cancel", "history.condition.remove", cmdexec.Args{Target: "text"})
-	if p.draft.Text() != "First" {
+	if p.timeline.Draft().Text() != "First" {
 		t.Fatal("field was emptied for a filter that still applies")
 	}
 	readRun(t, a, wait, "history.condition.remove", cmdexec.Args{Target: "text"})
-	if p.draft.Text() != "" || p.draft.Kind() != "提交信息" || p.query.Text != "" || len(p.commits) != 2 {
-		t.Fatal("field still shows a removed search", p.draft, p.query)
+	if p.timeline.Draft().Text() != "" || p.timeline.Draft().Kind() != "提交信息" || p.timeline.Query().Text != "" || p.timeline.Len() != 2 {
+		t.Fatal("field still shows a removed search", p.timeline.Draft(), p.timeline.Query())
 	}
 }
 
@@ -132,12 +133,12 @@ func TestUndoEndsConditionEditing(t *testing.T) {
 	run("history.search", cmdexec.Args{Mode: "expression", Query: cmdexec.Text("/message Second AND /message First AND /author Fixture")})
 	run("history.search", cmdexec.Args{Mode: "remove", Target: "0"})
 	run("search.input", cmdexec.Args{Target: "term:1"})
-	if p.draft.Term() != "1" {
+	if p.timeline.Draft().Term() != "1" {
 		t.Fatal("condition is not being edited")
 	}
 	run("history.undo", cmdexec.Args{})
-	if p.draft.Term() != "" || len(p.query.Terms()) != 3 {
-		t.Fatal("undo left an index into the replaced conditions", p.draft)
+	if p.timeline.Draft().Term() != "" || len(p.timeline.Query().Terms()) != 3 {
+		t.Fatal("undo left an index into the replaced conditions", p.timeline.Draft())
 	}
 }
 
@@ -147,27 +148,27 @@ func TestFilterEditBuildsOnTheSearchItReplaces(t *testing.T) {
 	a, p, wait := draftFixture(t)
 	readRun(t, a, wait, "history.filter.add", cmdexec.Args{Path: "deep"})
 	first := a.ExecuteUICommand(a.pageCommandRequest("history.filters.clear", `{}`))
-	if first.Status != "accepted" || !p.filterRunning || len(p.query.Filters) != 1 {
+	if first.Status != "accepted" || !p.filterRunning || len(p.timeline.Query().Filters) != 1 {
 		t.Fatal(first.Status, first.Error)
 	}
 	readRun(t, a, wait, "history.filter.add", cmdexec.Args{Path: "README.md"})
-	if !reflect.DeepEqual(p.query.Filters, []gitread.HistoryFilter{{Path: "README.md"}}) {
-		t.Fatal("replacement ignored the running clear", p.query.Filters)
+	if !reflect.DeepEqual(p.timeline.Query().Filters, []gitread.HistoryFilter{{Path: "README.md"}}) {
+		t.Fatal("replacement ignored the running clear", p.timeline.Query().Filters)
 	}
 	if got := mustUICommandResult(t, a, first.RequestID); got.Status != "canceled" {
 		t.Fatal(got.Status)
 	}
 	startAndStop(t, a, p, wait, "cancel", "history.filters.clear", cmdexec.Args{})
 	readRun(t, a, wait, "history.filter.add", cmdexec.Args{Path: "deep"})
-	if len(p.query.Filters) != 2 {
-		t.Fatal("a canceled clear was applied later", p.query.Filters)
+	if len(p.timeline.Query().Filters) != 2 {
+		t.Fatal("a canceled clear was applied later", p.timeline.Query().Filters)
 	}
 }
 
 func TestSavedInputsRepeatAppliedConditionsAndMigrate(t *testing.T) {
 	p := newPage(&gitread.Repo{Path: "/repo"}, "history", "history")
-	p.query = gitread.Query{Text: "a", Kind: "作者", Path: "src", Since: "2026-01-01", Filters: []gitread.HistoryFilter{{Path: "docs"}}}
-	p.draft = historyread.RestoreDraft("typed", "提交信息", true, "1", gitread.HistoryFilter{Path: "draft"})
+	p.timeline = p.timeline.WithQuery(gitread.Query{Text: "a", Kind: "作者", Path: "src", Since: "2026-01-01", Filters: []gitread.HistoryFilter{{Path: "docs"}}})
+	p.timeline = p.timeline.WithDraft(historyread.RestoreDraft("typed", "提交信息", true, "1", gitread.HistoryFilter{Path: "draft"}))
 	saved := roundTripFindPage(t, capturePage(p))
 	in := saved.Inputs
 	if in.Path != "src" || in.Since != "2026-01-01" || len(in.Filters) != 1 || in.Text != "typed" || in.FilterDraft.Path != "draft" {
@@ -175,16 +176,16 @@ func TestSavedInputsRepeatAppliedConditionsAndMigrate(t *testing.T) {
 	}
 	restored := newPage(p.repo, "history", "history")
 	applyPageInputs(restored, saved)
-	if restored.draft != p.draft || !reflect.DeepEqual(filterQuery(restored.query), filterQuery(p.query)) {
-		t.Fatal("restored page differs", restored.draft, restored.query)
+	if restored.timeline.Draft() != p.timeline.Draft() || !reflect.DeepEqual(filterQuery(restored.timeline.Query()), filterQuery(p.timeline.Query())) {
+		t.Fatal("restored page differs", restored.timeline.Draft(), restored.timeline.Query())
 	}
 
 	// An older workspace may hold a typed path or date that was never applied.
 	in.Path, in.Since, in.Until, in.FilterDraft = "unsent", "2026-01-02", "2026-02-01", gitread.HistoryFilter{}
 	old := newPage(p.repo, "history", "history")
 	applyPageInputs(old, saved)
-	if old.query.Path != "src" || old.query.Since != "2026-01-01" || old.query.Until != "" || old.draft.Filter() != (gitread.HistoryFilter{Path: "unsent", Since: "2026-01-02", Until: "2026-02-01"}) {
-		t.Fatal("unsent values were applied or lost", old.query, old.draft)
+	if old.timeline.Query().Path != "src" || old.timeline.Query().Since != "2026-01-01" || old.timeline.Query().Until != "" || old.timeline.Draft().Filter() != (gitread.HistoryFilter{Path: "unsent", Since: "2026-01-02", Until: "2026-02-01"}) {
+		t.Fatal("unsent values were applied or lost", old.timeline.Query(), old.timeline.Draft())
 	}
 
 	// Older file pages recorded the path only among the inputs before loading.
@@ -194,8 +195,8 @@ func TestSavedInputsRepeatAppliedConditionsAndMigrate(t *testing.T) {
 	file.Kind, file.Query.Path, file.Inputs.Path = "file", "", "src/a.go"
 	page := newPage(p.repo, "file", "file")
 	applyPageInputs(page, file)
-	if page.query.Path != "src/a.go" || page.savedHistoryRange(&file).query.Path != "src/a.go" || page.draft.Filter().Path != "" {
-		t.Fatal("file page lost its path", page.query)
+	if page.timeline.Query().Path != "src/a.go" || page.savedHistoryRange(&file).Query().Path != "src/a.go" || page.timeline.Draft().Filter().Path != "" {
+		t.Fatal("file page lost its path", page.timeline.Query())
 	}
 }
 
@@ -203,8 +204,8 @@ func TestIdentitySearchReplacesAnAppliedExpression(t *testing.T) {
 	a, p, wait := draftFixture(t)
 	readRun(t, a, wait, "history.search", cmdexec.Args{Mode: "expression", Query: cmdexec.Text("/message First OR /message absent")})
 	readRun(t, a, wait, "identity.search", cmdexec.Args{Mode: "current", Name: "Reading Fixture", Query: cmdexec.Text("Reading"), Kind: "author"})
-	if p.query.Kind != "作者" || p.query.Text != "Reading" || p.draft.Text() != "Reading" || len(p.commits) != 2 {
-		t.Fatal("identity search repeated the applied expression", p.query, p.draft, len(p.commits))
+	if p.timeline.Query().Kind != "作者" || p.timeline.Query().Text != "Reading" || p.timeline.Draft().Text() != "Reading" || p.timeline.Len() != 2 {
+		t.Fatal("identity search repeated the applied expression", p.timeline.Query(), p.timeline.Draft(), p.timeline.Len())
 	}
 }
 
@@ -246,8 +247,8 @@ func TestHistoryEditsKeepTheEditTheyReplace(t *testing.T) {
 			readRun(t, a, wait, "history.filter.add", add(other))
 			startHistoryRead(t, a, p, tc.first, tc.one)
 			readRun(t, a, wait, tc.second, tc.two)
-			if !reflect.DeepEqual(p.query.Filters, tc.filters) && len(p.query.Filters)+len(tc.filters) > 0 || p.query.Text != tc.text || p.query.Order != tc.order {
-				t.Fatal("the replaced edit was dropped", p.query)
+			if !reflect.DeepEqual(p.timeline.Query().Filters, tc.filters) && len(p.timeline.Query().Filters)+len(tc.filters) > 0 || p.timeline.Query().Text != tc.text || p.timeline.Query().Order != tc.order {
+				t.Fatal("the replaced edit was dropped", p.timeline.Query())
 			}
 		})
 	}
@@ -258,13 +259,13 @@ func TestScopeEditKeepsTheEditItReplaces(t *testing.T) {
 	readRun(t, a, wait, "history.filters.clear", cmdexec.Args{})
 	startHistoryRead(t, a, p, "history.filter.add", cmdexec.Args{Path: "README.md"})
 	readRun(t, a, wait, "history.scope", cmdexec.Args{Mode: "only", Target: ref})
-	if len(p.query.Filters) != 1 || !p.included[ref] {
-		t.Fatal("scope edit dropped the running filter", p.query.Filters, p.included)
+	if len(p.timeline.Query().Filters) != 1 || !p.timeline.Included()[ref] {
+		t.Fatal("scope edit dropped the running filter", p.timeline.Query().Filters, p.timeline.Included())
 	}
 	startHistoryRead(t, a, p, "history.filter.add", cmdexec.Args{Path: "deep"})
 	readRun(t, a, wait, "history.condition.remove", cmdexec.Args{Target: "all"})
-	if len(p.query.Filters) != 0 || len(p.included) != 0 {
-		t.Fatal("remove all left the running filter", p.query.Filters, p.included)
+	if len(p.timeline.Query().Filters) != 0 || len(p.timeline.Included()) != 0 {
+		t.Fatal("remove all left the running filter", p.timeline.Query().Filters, p.timeline.Included())
 	}
 }
 
@@ -274,10 +275,10 @@ func TestAddingAFilterKeepsTheWholeField(t *testing.T) {
 			a, p, wait := draftFixture(t)
 			readRun(t, a, wait, "search.input", cmdexec.Args{Kind: kind, Query: cmdexec.Text("typed")})
 			readRun(t, a, wait, "search.input", cmdexec.Args{Target: "path", Query: cmdexec.Text("README.md")})
-			want := p.draft.WithFilter(gitread.HistoryFilter{})
+			want := p.timeline.Draft().WithFilter(gitread.HistoryFilter{})
 			readRun(t, a, wait, "history.filter.add", cmdexec.Args{Path: "README.md"})
-			if p.draft != want || p.query.Text != "" {
-				t.Fatal("the field was rewritten", p.draft, want, p.query)
+			if p.timeline.Draft() != want || p.timeline.Query().Text != "" {
+				t.Fatal("the field was rewritten", p.timeline.Draft(), want, p.timeline.Query())
 			}
 		})
 	}
@@ -285,8 +286,8 @@ func TestAddingAFilterKeepsTheWholeField(t *testing.T) {
 	readRun(t, a, wait, "history.search", cmdexec.Args{Mode: "expression", Query: cmdexec.Text("/message Second OR /message First")})
 	readRun(t, a, wait, "search.input", cmdexec.Args{Target: "term:1"})
 	readRun(t, a, wait, "history.filter.add", cmdexec.Args{Path: "README.md"})
-	if p.draft.Term() != "1" || p.draft.Text() != "First" {
-		t.Fatal("adding a path stopped the condition edit", p.draft)
+	if p.timeline.Draft().Term() != "1" || p.timeline.Draft().Text() != "First" {
+		t.Fatal("adding a path stopped the condition edit", p.timeline.Draft())
 	}
 }
 
@@ -295,17 +296,17 @@ func TestConditionIndexEndsWhenTheSearchChanges(t *testing.T) {
 	readRun(t, a, wait, "history.search", cmdexec.Args{Mode: "expression", Query: cmdexec.Text("/message Second OR /message First OR /message Third")})
 	startAndStop(t, a, p, wait, "cancel", "history.search", cmdexec.Args{Mode: "remove", Target: "0"})
 	readRun(t, a, wait, "search.input", cmdexec.Args{Target: "term:1"})
-	if p.draft.Term() != "1" || p.draft.Text() != "First" {
-		t.Fatal(p.draft)
+	if p.timeline.Draft().Term() != "1" || p.timeline.Draft().Text() != "First" {
+		t.Fatal(p.timeline.Draft())
 	}
 	readRun(t, a, wait, "page.query.retry", cmdexec.Args{})
-	if p.draft.Term() != "" || p.draft.Text() != "First" || len(p.query.Terms()) != 2 {
-		t.Fatal("the index now names another condition", p.draft, p.query)
+	if p.timeline.Draft().Term() != "" || p.timeline.Draft().Text() != "First" || len(p.timeline.Query().Terms()) != 2 {
+		t.Fatal("the index now names another condition", p.timeline.Draft(), p.timeline.Query())
 	}
 	readRun(t, a, wait, "search.input", cmdexec.Args{Target: "term:0"})
 	readRun(t, a, wait, "history.condition.remove", cmdexec.Args{Target: "text"})
-	if p.draft.Term() != "" || p.draft.Text() != "" {
-		t.Fatal("the removed condition is still being edited", p.draft)
+	if p.timeline.Draft().Term() != "" || p.timeline.Draft().Text() != "" {
+		t.Fatal("the removed condition is still being edited", p.timeline.Draft())
 	}
 }
 
@@ -314,8 +315,8 @@ func TestTextTypedAgainDuringAClearStays(t *testing.T) {
 	readRun(t, a, wait, "history.search", cmdexec.Args{Kind: "message", Query: cmdexec.Text("First")})
 	r := a.ExecuteUICommand(a.pageCommandRequest("history.filters.clear", `{}`))
 	readRun(t, a, wait, "search.input", cmdexec.Args{Kind: "message", Query: cmdexec.Text("First")})
-	if wait(mustUICommandResult(t, a, r.RequestID)); p.query.Text != "" || p.draft.Text() != "First" {
-		t.Fatal("text typed during the read was cleared", p.query, p.draft)
+	if wait(mustUICommandResult(t, a, r.RequestID)); p.timeline.Query().Text != "" || p.timeline.Draft().Text() != "First" {
+		t.Fatal("text typed during the read was cleared", p.timeline.Query(), p.timeline.Draft())
 	}
 }
 
@@ -341,7 +342,7 @@ func TestStoppedRemovalReportsNoChange(t *testing.T) {
 // option whose read was stopped still governs the next one.
 func TestFirstFileHistoryEditsAreComplete(t *testing.T) {
 	a, p, wait := draftFixture(t)
-	r := a.ExecuteUICommand(a.pageCommandRequest("file.history", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id, Revision: p.commits[0].OID, Path: "README.md"}))))
+	r := a.ExecuteUICommand(a.pageCommandRequest("file.history", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id, Revision: p.timeline.ID(0), Path: "README.md"}))))
 	file := a.current().current()
 	if file == p || file.kind != "file" {
 		t.Fatal(r.Status, r.Error)
@@ -353,17 +354,17 @@ func TestFirstFileHistoryEditsAreComplete(t *testing.T) {
 	}
 	readRun(t, a, wait, "history.filter.add", cmdexec.Args{Since: "2001-01-01"})
 	readRun(t, a, wait, "history.filter.add", cmdexec.Args{Until: "2101-01-01"})
-	if file.query.Kind != "提交" || file.query.Path != "README.md" {
-		t.Fatal(file.query)
+	if file.timeline.Query().Kind != "提交" || file.timeline.Query().Path != "README.md" {
+		t.Fatal(file.timeline.Query())
 	}
 	readRun(t, a, wait, "history.undo", cmdexec.Args{})
-	if len(file.query.Filters) != 1 {
-		t.Fatal("undo unavailable", file.query)
+	if len(file.timeline.Query().Filters) != 1 {
+		t.Fatal("undo unavailable", file.timeline.Query())
 	}
-	startAndStop(t, a, file, wait, "cancel", "file.history.configure", cmdexec.Args{Follow: cmdexec.Bool(!file.follow)})
+	startAndStop(t, a, file, wait, "cancel", "file.history.configure", cmdexec.Args{Follow: cmdexec.Bool(!file.timeline.Follow())})
 	readRun(t, a, wait, "history.search", cmdexec.Args{Kind: "message", Query: cmdexec.Text("First")})
-	if file.query.Follow != file.follow {
-		t.Fatal("list and rename option disagree", file.query.Follow, file.follow)
+	if file.timeline.Query().Follow != file.timeline.Follow() {
+		t.Fatal("list and rename option disagree", file.timeline.Query().Follow, file.timeline.Follow())
 	}
 }
 
@@ -379,27 +380,27 @@ func TestScopeEditUndoesTheEditItReplaces(t *testing.T) {
 	} {
 		t.Run(tc.id, func(t *testing.T) {
 			a, p, wait, ref, _ := referenceFixture(t)
-			first := filterQuery(p.query)
+			first := filterQuery(p.timeline.Query())
 			readRun(t, a, wait, "history.filter.add", cmdexec.Args{Path: "deep"})
-			before := filterQuery(p.query)
+			before := filterQuery(p.timeline.Query())
 			startHistoryRead(t, a, p, tc.id, tc.args)
 			readRun(t, a, wait, "history.scope", cmdexec.Args{Mode: "only", Target: ref})
-			after := filterQuery(p.query)
-			if reflect.DeepEqual(before, after) || !p.included[ref] {
-				t.Fatal("the replaced edit was dropped", after, p.included)
+			after := filterQuery(p.timeline.Query())
+			if reflect.DeepEqual(before, after) || !p.timeline.Included()[ref] {
+				t.Fatal("the replaced edit was dropped", after, p.timeline.Included())
 			}
 			readRun(t, a, wait, "history.undo", cmdexec.Args{})
-			if !reflect.DeepEqual(filterQuery(p.query), before) || len(p.included) != 0 {
-				t.Fatal("undo left part of the change", p.query, p.included)
+			if !reflect.DeepEqual(filterQuery(p.timeline.Query()), before) || len(p.timeline.Included()) != 0 {
+				t.Fatal("undo left part of the change", p.timeline.Query(), p.timeline.Included())
 			}
 			readRun(t, a, wait, "history.redo", cmdexec.Args{})
-			if !reflect.DeepEqual(filterQuery(p.query), after) || !p.included[ref] {
-				t.Fatal("redo lost part of the change", p.query, p.included)
+			if !reflect.DeepEqual(filterQuery(p.timeline.Query()), after) || !p.timeline.Included()[ref] {
+				t.Fatal("redo lost part of the change", p.timeline.Query(), p.timeline.Included())
 			}
 			readRun(t, a, wait, "history.undo", cmdexec.Args{})
 			readRun(t, a, wait, "history.undo", cmdexec.Args{})
-			if !reflect.DeepEqual(filterQuery(p.query), first) {
-				t.Fatal("the older undo is blocked", p.query)
+			if !reflect.DeepEqual(filterQuery(p.timeline.Query()), first) {
+				t.Fatal("the older undo is blocked", p.timeline.Query())
 			}
 		})
 	}
@@ -407,9 +408,9 @@ func TestScopeEditUndoesTheEditItReplaces(t *testing.T) {
 
 func TestClearingFileHistoryKeepsItsPath(t *testing.T) {
 	a, p, wait := draftFixture(t)
-	readRun(t, a, wait, "file.history", cmdexec.Args{Revision: p.commits[0].OID, Path: "README.md"})
+	readRun(t, a, wait, "file.history", cmdexec.Args{Revision: p.timeline.ID(0), Path: "README.md"})
 	file := a.current().current()
-	if file.kind != "file" || len(file.commits) == 0 {
+	if file.kind != "file" || file.timeline.Len() == 0 {
 		t.Fatal(file.kind)
 	}
 	for _, tc := range []struct {
@@ -422,8 +423,8 @@ func TestClearingFileHistoryKeepsItsPath(t *testing.T) {
 	} {
 		readRun(t, a, wait, "history.filter.add", cmdexec.Args{Since: "2001-01-01"})
 		readRun(t, a, wait, tc.id, tc.args)
-		if file.query.Path != "README.md" || len(file.query.Filters) != 0 {
-			t.Fatal(tc.id, file.query)
+		if file.timeline.Query().Path != "README.md" || len(file.timeline.Query().Filters) != 0 {
+			t.Fatal(tc.id, file.timeline.Query())
 		}
 	}
 }
@@ -431,8 +432,8 @@ func TestClearingFileHistoryKeepsItsPath(t *testing.T) {
 func TestHistoryInputsRejectAChangeAfterAdmission(t *testing.T) {
 	for name, change := range map[string]func(*page){
 		"none":  func(*page) {},
-		"draft": func(p *page) { p.draft = p.draft.WithText("typed later") },
-		"query": func(p *page) { p.query.Path = "elsewhere" },
+		"draft": func(p *page) { p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("typed later")) },
+		"query": func(p *page) { q := p.timeline.Query(); q.Path = "elsewhere"; p.timeline = p.timeline.WithQuery(q) },
 	} {
 		a, p, _ := draftFixture(t)
 		s := a.current()
@@ -459,11 +460,11 @@ func TestUndoKeepsUnsubmittedText(t *testing.T) {
 			run("history.search", cmdexec.Args{Kind: "message", Query: cmdexec.Text("First")})
 			run("search.input", cmdexec.Args{Kind: kind, Query: cmdexec.Text("typed")})
 			run("history.filter.add", cmdexec.Args{Path: "README.md"})
-			typed, rows := p.draft, len(p.commits)
+			typed, rows := p.timeline.Draft(), p.timeline.Len()
 			check := func(text string, filters int) {
 				t.Helper()
-				if p.draft != typed || p.query.Text != text || len(p.query.Filters) != filters {
-					t.Fatal(p.draft, p.query)
+				if p.timeline.Draft() != typed || p.timeline.Query().Text != text || len(p.timeline.Query().Filters) != filters {
+					t.Fatal(p.timeline.Draft(), p.timeline.Query())
 				}
 			}
 			run("history.undo", cmdexec.Args{})
@@ -474,8 +475,8 @@ func TestUndoKeepsUnsubmittedText(t *testing.T) {
 			check("First", 0)
 			run("history.redo", cmdexec.Args{})
 			check("First", 1)
-			if len(p.commits) != rows {
-				t.Fatal("redo read another list", len(p.commits), rows)
+			if p.timeline.Len() != rows {
+				t.Fatal("redo read another list", p.timeline.Len(), rows)
 			}
 		})
 	}
@@ -488,14 +489,14 @@ func TestTextTypedDuringAnUndoStays(t *testing.T) {
 	if !p.primaryJob.Busy {
 		t.Fatal(r.Status, r.Error)
 	}
-	p.draft = p.draft.WithText("typed later")
-	if wait(r); p.query.Text != "" || p.draft.Text() != "typed later" {
-		t.Fatal("text typed during the undo was replaced", p.query, p.draft)
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("typed later"))
+	if wait(r); p.timeline.Query().Text != "" || p.timeline.Draft().Text() != "typed later" {
+		t.Fatal("text typed during the undo was replaced", p.timeline.Query(), p.timeline.Draft())
 	}
 	readRun(t, a, wait, "search.input", cmdexec.Args{Kind: "message", Query: cmdexec.Text("")})
 	readRun(t, a, wait, "history.redo", cmdexec.Args{})
-	if p.query.Text != "First" || p.draft.Text() != "First" {
-		t.Fatal("an empty field does not show the restored search", p.query, p.draft)
+	if p.timeline.Query().Text != "First" || p.timeline.Draft().Text() != "First" {
+		t.Fatal("an empty field does not show the restored search", p.timeline.Query(), p.timeline.Draft())
 	}
 }
 
@@ -517,16 +518,16 @@ func TestEditKeepsTheScopeItReplaces(t *testing.T) {
 			startHistoryRead(t, a, p, "history.scope", cmdexec.Args{Mode: "only", Target: topic})
 			readRun(t, a, wait, tc.id, tc.args)
 			after := appliedFilter(s, p)
-			if !after.Included[topic] || !sameReferences(after, currentFilter(s, p)) || !slices.Equal(p.query.Tips, s.tips(p)) || reflect.DeepEqual(before.Query, after.Query) {
-				t.Fatal("the edit lost the scope being read", after, p.included, p.query.Tips)
+			if !after.Included[topic] || !history.SameReferences(after, currentFilter(s, p)) || !slices.Equal(p.timeline.Query().Tips, s.tips(p)) || reflect.DeepEqual(before.Query, after.Query) {
+				t.Fatal("the edit lost the scope being read", after, p.timeline.Included(), p.timeline.Query().Tips)
 			}
 			readRun(t, a, wait, "history.undo", cmdexec.Args{})
-			if !sameFilterState(appliedFilter(s, p), before) || !p.included[main] || p.included[topic] {
-				t.Fatal("undo did not return to the list before both changes", p.included, p.query)
+			if !sameFilterState(appliedFilter(s, p), before) || !p.timeline.Included()[main] || p.timeline.Included()[topic] {
+				t.Fatal("undo did not return to the list before both changes", p.timeline.Included(), p.timeline.Query())
 			}
 			readRun(t, a, wait, "history.redo", cmdexec.Args{})
-			if !sameFilterState(appliedFilter(s, p), after) || !p.included[topic] {
-				t.Fatal("redo differs", p.included, p.query)
+			if !sameFilterState(appliedFilter(s, p), after) || !p.timeline.Included()[topic] {
+				t.Fatal("redo differs", p.timeline.Included(), p.timeline.Query())
 			}
 		})
 	}
@@ -553,19 +554,19 @@ func TestStoppedScopeDoesNotTakePartInUndo(t *testing.T) {
 				readRun(t, a, wait, "history.scope", cmdexec.Args{Mode: "only", Target: main})
 				before := appliedFilter(s, p)
 				startAndStop(t, a, p, wait, stop, "history.scope", cmdexec.Args{Mode: "only", Target: topic})
-				if !p.included[topic] || !sameFilterState(appliedFilter(s, p), before) {
-					t.Fatal("the stopped selection should stay separate", p.included)
+				if !p.timeline.Included()[topic] || !sameFilterState(appliedFilter(s, p), before) {
+					t.Fatal("the stopped selection should stay separate", p.timeline.Included())
 				}
 				if tc.id != "" {
 					readRun(t, a, wait, tc.id, tc.args)
 					readRun(t, a, wait, "history.undo", cmdexec.Args{})
-					if !sameFilterState(appliedFilter(s, p), before) || !p.included[main] || p.included[topic] {
-						t.Fatal("undo went to a list that was never shown", p.included, p.query)
+					if !sameFilterState(appliedFilter(s, p), before) || !p.timeline.Included()[main] || p.timeline.Included()[topic] {
+						t.Fatal("undo went to a list that was never shown", p.timeline.Included(), p.timeline.Query())
 					}
 				}
 				readRun(t, a, wait, "history.undo", cmdexec.Args{})
-				if !sameFilterState(appliedFilter(s, p), first) || len(p.included) != 0 {
-					t.Fatal("the earlier undo is blocked", p.included, p.query)
+				if !sameFilterState(appliedFilter(s, p), first) || len(p.timeline.Included()) != 0 {
+					t.Fatal("the earlier undo is blocked", p.timeline.Included(), p.timeline.Query())
 				}
 			})
 		}
@@ -575,11 +576,15 @@ func TestStoppedScopeDoesNotTakePartInUndo(t *testing.T) {
 func TestUndoUsesThePageModeForOlderFilters(t *testing.T) {
 	a, p, wait, main, topic := referenceFixture(t)
 	readRun(t, a, wait, "history.scope", cmdexec.Args{Mode: "only", Target: main})
-	p.appliedFilter.ReferenceMode = ""
+	{
+		nextAppliedFilter := p.timeline.AppliedFilter()
+		nextAppliedFilter.ReferenceMode = ""
+		p.timeline = p.timeline.WithAppliedFilter(nextAppliedFilter)
+	}
 	readRun(t, a, wait, "history.scope", cmdexec.Args{Mode: "only", Target: topic})
 	readRun(t, a, wait, "history.undo", cmdexec.Args{})
-	if p.referenceMode != "selected" || !p.included[main] || !p.dynamicReferences() {
-		t.Fatal("undo installed an empty mode", p.referenceMode, p.included)
+	if p.timeline.ReferenceMode() != "selected" || !p.timeline.Included()[main] || !p.dynamicReferences() {
+		t.Fatal("undo installed an empty mode", p.timeline.ReferenceMode(), p.timeline.Included())
 	}
 }
 
@@ -615,10 +620,10 @@ func TestUndoOfAPathKeepsConditionEditing(t *testing.T) {
 	run("history.search", cmdexec.Args{Mode: "expression", Query: cmdexec.Text("/message Second OR /message First")})
 	run("history.filter.add", cmdexec.Args{Path: "README.md"})
 	run("search.input", cmdexec.Args{Target: "term:1"})
-	p.draft = p.draft.WithText("Changed")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("Changed"))
 	run("history.undo", cmdexec.Args{})
-	if p.draft.Term() != "1" || p.draft.Text() != "Changed" || len(p.query.Filters) != 0 {
-		t.Fatal("the edited condition is no longer being replaced", p.draft, p.query)
+	if p.timeline.Draft().Term() != "1" || p.timeline.Draft().Text() != "Changed" || len(p.timeline.Query().Filters) != 0 {
+		t.Fatal("the edited condition is no longer being replaced", p.timeline.Draft(), p.timeline.Query())
 	}
 }
 
@@ -632,7 +637,7 @@ func TestUndoOnAnAuthorPageAfterItsScopeChanges(t *testing.T) {
 		s := a.current()
 		p := s.current()
 		if p == source || p.kind != "revision" || !p.dynamicReferences() {
-			t.Fatal(p.kind, p.referenceMode)
+			t.Fatal(p.kind, p.timeline.ReferenceMode())
 		}
 		first := appliedFilter(s, p)
 		scope, path := cmdexec.Args{Mode: "only", Target: topic}, cmdexec.Args{Path: "README.md"}
@@ -646,20 +651,20 @@ func TestUndoOnAnAuthorPageAfterItsScopeChanges(t *testing.T) {
 			readRun(t, a, wait, "history.filter.add", path)
 		}
 		after := appliedFilter(s, p)
-		if len(p.query.Filters) != 1 || !after.Included[topic] {
-			t.Fatal("lost a change", p.query, after)
+		if len(p.timeline.Query().Filters) != 1 || !after.Included[topic] {
+			t.Fatal("lost a change", p.timeline.Query(), after)
 		}
 		for range steps {
 			readRun(t, a, wait, "history.undo", cmdexec.Args{})
 		}
 		if !sameFilterState(appliedFilter(s, p), first) {
-			t.Fatal("undo differs", p.query, p.included)
+			t.Fatal("undo differs", p.timeline.Query(), p.timeline.Included())
 		}
 		for range steps {
 			readRun(t, a, wait, "history.redo", cmdexec.Args{})
 		}
 		if !sameFilterState(appliedFilter(s, p), after) {
-			t.Fatal("redo differs", p.query, p.included)
+			t.Fatal("redo differs", p.timeline.Query(), p.timeline.Included())
 		}
 		if past := s.undo.past; past[len(past)-1].kind == "filter" {
 			past[len(past)-1].after.Context = append(past[len(past)-1].after.Context, "older-tip")

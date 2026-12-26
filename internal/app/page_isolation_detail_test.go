@@ -12,8 +12,16 @@ import (
 
 func TestDetailSnapshotRetainsOnlyDisplayState(t *testing.T) {
 	_, p, _ := historyReadFixture(t)
-	p.query.Tips = []string{"tip"}
-	p.query.Exact = []string{"other"}
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Tips = []string{"tip"}
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Exact = []string{"other"}
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	p.files = p.files.Opening("dir")
 	p.readingOptions = &pageReadingOptions{Wrap: true}
 	p.fileBody = p.fileBody.WithDiagrams(map[string]string{"diagram": "source"})
@@ -25,7 +33,7 @@ func TestDetailSnapshotRetainsOnlyDisplayState(t *testing.T) {
 	if d.detailDisplayOwner != p || !d.loadingSnapshot || d.currentPath != p.currentPath || d.fileBody.Model() == p.fileBody.Model() || d.commit.OID != p.commit.OID {
 		t.Fatal("lost displayed document")
 	}
-	if len(d.commits) != 0 || len(d.graph.Rows) != 0 || d.historyIndex != nil || d.query.Exact != nil || d.listTarget() != nil || d.search.Matches() != nil || d.bodySource.owner != nil || d.detail.shown != nil {
+	if d.timeline.Len() != 0 || d.timeline.Visible() != 0 || d.historyIndex != nil || d.timeline.Query().Exact != nil || d.listTarget() != nil || d.search.Matches() != nil || d.bodySource.owner != nil || d.detail.shown != nil {
 		t.Fatal("snapshot captured unrelated page or mount data")
 	}
 	for _, ref := range d.jobRefs(nil) {
@@ -33,11 +41,15 @@ func TestDetailSnapshotRetainsOnlyDisplayState(t *testing.T) {
 			t.Fatal("captured live task", ref.name)
 		}
 	}
-	p.query.Tips[0] = "changed"
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Tips[0] = "changed"
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	p.closeFolders()
 	p.readingOptions.Wrap = false
 	p.fileBody = p.fileBody.WithDiagram("diagram", "graph")
-	if !d.files.Opened("dir") || !d.readingOptions.Wrap || d.fileBody.Diagrams()["diagram"] != "source" || d.query.Tips[0] != "tip" {
+	if !d.files.Opened("dir") || !d.readingOptions.Wrap || d.fileBody.Diagrams()["diagram"] != "source" || d.timeline.Query().Tips[0] != "tip" {
 		t.Fatal("live changes leaked into displayed state")
 	}
 }
@@ -48,7 +60,7 @@ func TestPageIsolationDetailTargetDuringReadAndRecovery(t *testing.T) {
 	old := p.detail.shown
 	oldText := bodyTextForTest(t, p, "new")
 	tt := ui.NewTester(func(c *ui.Context) { a.detailView(c, s, p) }, 1000, 550)
-	target := p.commits[1].OID
+	target := p.timeline.ID(1)
 	r := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{target}})
 	if r.Status != "accepted" || !detailTargetPending(p) || renderedDetailPage(p) != old {
 		t.Fatal("cross-target read did not retain the original display")

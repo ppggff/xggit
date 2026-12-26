@@ -80,8 +80,10 @@ func historyBehavior() pageBehavior {
 		view: (*App).detailView, refresh: (*App).refreshHistoryPage, restore: (*App).restoreHistoryPage}
 }
 
-func historyReady(p *page) bool   { return p.primaryReady || len(p.commits) > 0 || p.historyIndex != nil }
-func historySettled(p *page) bool { return len(p.commits) > 0 || p.primaryJob.Completed }
+func historyReady(p *page) bool {
+	return p.primaryReady || p.timeline.Len() > 0 || p.historyIndex != nil
+}
+func historySettled(p *page) bool { return p.timeline.Len() > 0 || p.primaryJob.Completed }
 func commitHasDetails(p *page) bool {
 	return renderedDetailPage(p).commit.OID != ""
 }

@@ -85,10 +85,10 @@ func TestDetailUIRealSSHModeFailureRetryCancelAndOriginalMetadata(t *testing.T) 
 	}
 	waitReadLifecycle(t, a, q, start("变更"))
 	tt.Frame()
-	if len(p.commits) < 2 {
+	if p.timeline.Len() < 2 {
 		t.Fatal("missing uncached second commit")
 	}
-	selected := run("history.select", cmdexec.Args{Mode: "replace", Commits: []string{p.commits[1].OID}})
+	selected := run("history.select", cmdexec.Args{Mode: "replace", Commits: []string{p.timeline.ID(1)}})
 	if selected.Status != "completed" {
 		t.Fatal(selected.Status, selected.Error)
 	}

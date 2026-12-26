@@ -184,9 +184,9 @@ func (a *App) resolveReadLifecycle(id string, args cmdexec.Args) (*readLifecycle
 		if err != nil {
 			return nil, err
 		}
-		if v.inputs != nil && id == "history.search" && v.inputs.after.Kind == "版本代码" && p.kind != pagekind.Search {
+		if v.inputs != nil && id == "history.search" && v.inputs.Kind() == "版本代码" && p.kind != pagekind.Search {
 			v.route = "code.search"
-			v.args.Query, v.args.Regexp = cmdexec.Text(v.inputs.after.Text), cmdexec.Bool(v.inputs.after.Regexp)
+			v.args.Query, v.args.Regexp = cmdexec.Text(v.inputs.Text()), cmdexec.Bool(v.inputs.Regexp())
 			v.args, v.record, err = a.preparePageCreation(v.route, v.args, s, p)
 			if err != nil {
 				return nil, err
@@ -214,13 +214,13 @@ func (a *App) resolveReadLifecycle(id string, args cmdexec.Args) (*readLifecycle
 			}
 		}
 		if id == "artifact.open" {
-			v.artifact, err = export.NewArtifact(artifactOrigin(p), v.args.Target)
+			v.artifact, err = export.NewArtifact(artifactOrigin(p, v.args.Target), v.args.Target)
 			if err != nil {
 				return nil, err
 			}
 		}
 		if id == "search.open" && p.kind != pagekind.Search {
-			v.message, err = a.resolveMessageOpen(cmdexec.Args{Repository: a.repositoryCommandKey(s), Page: p.id, Target: p.graph.Rows[p.row].Commit.OID})
+			v.message, err = a.resolveMessageOpen(cmdexec.Args{Repository: a.repositoryCommandKey(s), Page: p.id, Target: p.timeline.VisibleID(p.timeline.Row())})
 			if err != nil {
 				return nil, err
 			}
@@ -270,7 +270,7 @@ func (a *App) resolveReadLifecycle(id string, args cmdexec.Args) (*readLifecycle
 	return v, nil
 }
 
-func (a *App) newReadLifecycleExecution(result cmdexec.Result, v *readLifecycleIntent) (*cmdexec.Execution, error) {
+func (a *App) beginReadLifecycle(v *readLifecycleIntent) (feature.Start, error) {
 	target := cmdkernel.Target{Owner: v.guard.Owner, Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&v.state), feature.PresentationFact.Of(v.presentation)}}
 	if v.artifact != nil {
 		target.Revision = v.artifact.Comparison.New
@@ -299,19 +299,14 @@ func (a *App) newReadLifecycleExecution(result cmdexec.Result, v *readLifecycleI
 		target.Revision = v.args.Target
 	}
 	if v.load != nil {
-		value := v.load.window
+		value := v.load.Window()
 		historyWindowFact.Set(&target, &value)
 	}
 
 	if v.referenceScope != nil {
-		target.Reference = v.referenceScope.target
+		target.Reference = v.referenceScope.Target()
 	}
-	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: target, Guard: v.guard, Binding: v.binding})
-	if err != nil {
-		return nil, err
-	}
-	e := cmdexec.New(result, k, v)
-	k.OnTerminal = func() {
+	return feature.Start{Target: target, Guard: v.guard, Binding: v.binding, Release: func() {
 		if source := v.catalogSource; source != nil {
 			source.change, source.binding = nil, nil
 			for _, owner := range source.owners {
@@ -357,7 +352,19 @@ func (a *App) newReadLifecycleExecution(result cmdexec.Result, v *readLifecycleI
 			f.cached = nil
 			v.fixedFile = nil
 		}
+	}}, nil
+}
+func (a *App) newReadLifecycleExecution(result cmdexec.Result, v *readLifecycleIntent) (*cmdexec.Execution, error) {
+	w, err := a.beginReadLifecycle(v)
+	if err != nil {
+		return nil, err
 	}
+	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: w.Target, Guard: w.Guard, Binding: w.Binding})
+	if err != nil {
+		return nil, err
+	}
+	e := cmdexec.New(result, k, v)
+	k.OnTerminal = w.Release
 	return e, nil
 }
 
@@ -587,7 +594,7 @@ func (a *App) readLifecycleGuard(e *cmdexec.Execution, j *cmdexec.Slot, generati
 			// Keep the source revision fence for restores, search, blame and tags.
 			target := "page-target:" + string(p.kind) + ":" + p.sourceRev
 			if ref.name == "history" && j.Operation == "load-history" && hasHistory(p) {
-				target = "history-target:" + string(p.kind) + ":" + p.query.Path
+				target = "history-target:" + string(p.kind) + ":" + p.timeline.Criteria().Path
 			}
 			g.Requests = append(g.Requests, cmdkernel.RequestFence{Lane: target})
 			if ref.name != "history" {
@@ -597,11 +604,11 @@ func (a *App) readLifecycleGuard(e *cmdexec.Execution, j *cmdexec.Slot, generati
 	}
 	if v.catalogActivation != nil && v.catalogActivation.page != nil && ref.page != nil {
 		p := v.catalogActivation.page
-		g.Requests = append(g.Requests, cmdkernel.RequestFence{Lane: "catalog-reading-choice", Generation: p.selected.Revision()}, cmdkernel.RequestFence{Lane: "catalog-reading-query:" + cmdkernel.Key(p.query)})
+		g.Requests = append(g.Requests, cmdkernel.RequestFence{Lane: "catalog-reading-choice", Generation: p.timeline.Selected().Revision()}, cmdkernel.RequestFence{Lane: "catalog-reading-query:" + cmdkernel.Key(p.timeline.Query())})
 	}
 	if v.catalogReload != nil && ref.page != nil {
 		p := ref.page
-		g.Requests = append(g.Requests, cmdkernel.RequestFence{Lane: "catalog-reload-choice", Generation: p.selected.Revision()}, cmdkernel.RequestFence{Lane: "catalog-reload-query:" + cmdkernel.Key(p.query)})
+		g.Requests = append(g.Requests, cmdkernel.RequestFence{Lane: "catalog-reload-choice", Generation: p.timeline.Selected().Revision()}, cmdkernel.RequestFence{Lane: "catalog-reload-query:" + cmdkernel.Key(p.timeline.Query())})
 	}
 	return g
 }
@@ -626,13 +633,13 @@ func (a *App) lifecycleValue(s *session, p *page, r *gitread.Repo, phase string)
 		v.Revision, v.Path = p.sourceRev, p.currentPath
 		if p.relatedOrigin != "" && phase == "created" {
 			v.Revision = p.relatedOrigin
-			v.References = len(p.included)
+			v.References = p.timeline.IncludedCount()
 		}
 		if v.Revision == "" {
 			v.Revision = p.Comparison.New
 		}
 		if v.Path == "" {
-			v.Path = p.query.Path
+			v.Path = p.timeline.Criteria().Path
 		}
 		if p.kind == pagekind.Working {
 			v.Revision = "WORKTREE"

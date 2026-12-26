@@ -34,7 +34,7 @@ func TestHistoryColumnsCommandActualFactsRestoreAndSaveFailure(t *testing.T) {
 	next := newPage(p.repo, "restored", "history")
 	applyPageInputs(next, decoded)
 	restorePageReading(next, decoded.Reading)
-	if !reflect.DeepEqual(a.historyColumnsState(next), a.historyColumnsState(p)) || next.conditionFocus != "" || next.historyRevealIndex != -1 {
+	if !reflect.DeepEqual(a.historyColumnsState(next), a.historyColumnsState(p)) || next.timeline.ConditionFocus() != "" || next.historyRevealIndex != -1 {
 		t.Fatal("columns restore replayed request or lost layout", a.historyColumnsState(next))
 	}
 	state := a.historyColumnsState(p)
@@ -156,7 +156,7 @@ func TestHistoryColumnsRealSaveFailureRetainsDurableSnapshotAndRetries(t *testin
 	restorePageReading(next, saved.Sessions[0].Pages[0].Reading)
 	restarted := &App{}
 	restarted.restoreTabLayouts(saved.TabLayouts, saved.ActiveRepo, saved.Sessions, saved.SourceReadings)
-	if restarted.tabLayouts[next.kind].Primary.Widths["author"] != 180 || next.conditionFocus != "" {
+	if restarted.tabLayouts[next.kind].Primary.Widths["author"] != 180 || next.timeline.ConditionFocus() != "" {
 		t.Fatal("retry snapshot did not install actual columns")
 	}
 }

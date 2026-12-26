@@ -123,7 +123,7 @@ func (a *App) catalogReloads(ref repocatalog.Reference) ([]*catalogReloadTarget,
 		if p == nil {
 			return nil, fmt.Errorf("仓库页面合同不完整")
 		}
-		out = append(out, &catalogReloadTarget{owner: s, page: p, guard: a.historyOwnerGuard(s, p), selection: p.selected.Revision(), queryKey: cmdkernel.Key(p.query)})
+		out = append(out, &catalogReloadTarget{owner: s, page: p, guard: a.historyOwnerGuard(s, p), selection: p.timeline.Selected().Revision(), queryKey: cmdkernel.Key(p.timeline.Query())})
 	}
 	return out, nil
 }

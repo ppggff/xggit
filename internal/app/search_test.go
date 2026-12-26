@@ -8,8 +8,8 @@ import (
 func TestActionSearchPreservesHistoryFilter(t *testing.T) {
 	for _, kind := range []string{"提交 ID / 引用", "版本代码"} {
 		p := newPage(&gitread.Repo{Path: "/repo"}, "history", "history")
-		p.query = gitread.Query{Kind: "作者", Text: "Alice"}
-		p.draft = p.draft.WithKind(kind).WithText("abcdef")
+		p.timeline = p.timeline.WithQuery(gitread.Query{Kind: "作者", Text: "Alice"})
+		p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithKind(kind).WithText("abcdef"))
 		text, k, _ := shownHistorySearch(p)
 		if text != "Alice" || k != "作者" {
 			t.Fatal("action became a history filter")
@@ -18,7 +18,7 @@ func TestActionSearchPreservesHistoryFilter(t *testing.T) {
 		q := newPage(p.repo, "history", "history")
 		applyPageInputs(q, saved)
 		text, k, _ = shownHistorySearch(q)
-		if q.draft.Kind() != kind || q.draft.Text() != "abcdef" || text != "Alice" || k != "作者" {
+		if q.timeline.Draft().Kind() != kind || q.timeline.Draft().Text() != "abcdef" || text != "Alice" || k != "作者" {
 			t.Fatal("restore mixed action and applied query")
 		}
 	}
@@ -26,18 +26,18 @@ func TestActionSearchPreservesHistoryFilter(t *testing.T) {
 
 func TestSearchRegexpInputAndAppliedHistoryRemainIndependent(t *testing.T) {
 	p := newPage(&gitread.Repo{}, "history", "history")
-	p.query = gitread.Query{Kind: "作者", Text: "Alice", Regexp: true}
-	p.draft = p.draft.WithKind("版本代码").WithText("code.*").WithRegexp(false)
+	p.timeline = p.timeline.WithQuery(gitread.Query{Kind: "作者", Text: "Alice", Regexp: true})
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithKind("版本代码").WithText("code.*").WithRegexp(false))
 	saved := capturePage(p)
 	if !saved.Query.Regexp || saved.SearchRegexp {
 		t.Fatal("action changed applied search semantics")
 	}
 	q := newPage(p.repo, "history", "history")
 	applyPageInputs(q, saved)
-	if q.draft.Regexp() || !shownRegexp(q) {
+	if q.timeline.Draft().Regexp() || !shownRegexp(q) {
 		t.Fatal("regex restore mixed input and history")
 	}
-	p.draft = p.draft.WithKind("提交信息").WithRegexp(false)
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithKind("提交信息").WithRegexp(false))
 	if shownRegexp(p) {
 		t.Fatal("ordinary search ignored draft option")
 	}

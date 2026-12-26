@@ -43,7 +43,7 @@ func contextData(t *testing.T, r automation.Response) map[string]any {
 func TestAutomationContextPermissionIdentityAndPurity(t *testing.T) {
 	a, p, req := contextFixture(t)
 	setPathInput(a, "PRIVATE DRAFT")
-	p.draft = p.draft.WithText("PRIVATE DRAFT")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("PRIVATE DRAFT"))
 	a.prefs.GitExecutable = "PRIVATE EXECUTOR"
 	original := a.UIState()
 	records := len(a.actions.Snapshot())
@@ -104,7 +104,7 @@ func TestAutomationContextPermissionIdentityAndPurity(t *testing.T) {
 	}
 	setBodySourceFixture(p, textCode(p.currentPath, []byte("new one\nnew two\nnew three\n")))
 	a.prefs.AutomationContentRead = false
-	if records != len(a.actions.Snapshot()) || len(a.commands.order) != 0 || p.draft.Text() != "PRIVATE DRAFT" {
+	if records != len(a.actions.Snapshot()) || len(a.commands.order) != 0 || p.timeline.Draft().Text() != "PRIVATE DRAFT" {
 		t.Fatal("query changed state")
 	}
 }

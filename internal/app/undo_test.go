@@ -63,36 +63,52 @@ func TestAppliedFilterBaselineAndDraftProtection(t *testing.T) {
 	a, s, p := operationFixture(t)
 	initial := currentFilter(s, p)
 	applied := installedFilterState(initial.Query, initial)
-	p.appliedFilter = &applied
-	p.query.Filters = []gitread.HistoryFilter{{Path: "src"}}
-	s.current().hidden = map[string]bool{"main": true}
+	p.timeline = p.timeline.WithAppliedFilter(&applied)
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Filters = []gitread.HistoryFilter{{Path: "src"}}
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
+	s.current().timeline = s.current().timeline.WithHidden(map[string]bool{"main": true})
 	requested := currentFilter(s, p)
-	before := *p.appliedFilter
+	before := *p.timeline.AppliedFilter()
 	next := installedFilterState(requested.Query, requested)
-	p.appliedFilter = &next
+	p.timeline = p.timeline.WithAppliedFilter(&next)
 	s.pushUndo(undoCommand{kind: "filter", pageID: p.id, worktree: p.repo.Path, before: before, after: next})
-	p.query = requested.Query
+	p.timeline = p.timeline.WithQuery(requested.Query)
 	if len(s.undo.past) != 1 {
 		t.Fatal(s.undo)
 	}
 	if _, reason := a.undoReady(s, false); reason != "" {
 		t.Fatal(reason)
 	}
-	p.draft = p.draft.WithText("unsubmitted")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted"))
 	if _, reason := a.undoReady(s, false); reason != "" {
 		t.Fatal("unsubmitted text blocked undo", reason)
 	}
-	p.query.Path = "elsewhere"
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Path = "elsewhere"
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	if _, reason := a.undoReady(s, false); reason == "" {
 		t.Fatal("changed conditions would be overwritten")
 	}
-	p.query.Path = ""
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Path = ""
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	installFilter(s, p, initial)
-	if p.draft.Text() != "unsubmitted" || len(p.query.Filters) != 0 || len(s.current().hidden) != 0 {
+	if p.timeline.Draft().Text() != "unsubmitted" || len(p.timeline.Query().Filters) != 0 || len(s.current().timeline.Hidden()) != 0 {
 		t.Fatal("filter install failed")
 	}
 	// Snapshot must own its maps and filters.
-	s.current().hidden["later"] = true
+	{
+		nextHidden := s.current().timeline.Hidden()
+		nextHidden["later"] = true
+		s.current().timeline = s.current().timeline.WithHidden(nextHidden)
+	}
 	if requested.Hidden["later"] {
 		t.Fatal("snapshot aliased live state")
 	}
@@ -100,7 +116,7 @@ func TestAppliedFilterBaselineAndDraftProtection(t *testing.T) {
 func TestClosePageUndoDescriptorIsIndependent(t *testing.T) {
 	a, s, _ := operationFixture(t)
 	p := newPage(s.repo, "file", "file")
-	p.folds = map[string]bool{"a": true}
+	p.timeline = p.timeline.WithFolds(map[string]bool{"a": true})
 	s.pages.Append(p)
 	s.pages.SelectAt(1)
 	closePageForTest(t, a, s)
@@ -108,7 +124,11 @@ func TestClosePageUndoDescriptorIsIndependent(t *testing.T) {
 		t.Fatal(s.undo)
 	}
 	cmd := s.undo.past[0]
-	p.folds["later"] = true
+	{
+		nextFolds := p.timeline.Folds()
+		nextFolds["later"] = true
+		p.timeline = p.timeline.WithFolds(nextFolds)
+	}
 	if cmd.closed.Folds["later"] {
 		t.Fatal("closed descriptor aliased live page")
 	}
@@ -132,11 +152,19 @@ func TestClosePageUndoDescriptorIsIndependent(t *testing.T) {
 
 func TestUndoRefusesChangedRevisionScope(t *testing.T) {
 	a, s, p := operationFixture(t)
-	p.kind, p.referenceMode = "revision", ""
-	p.query.Tips = []string{"original"}
+	p.kind, p.timeline = "revision", p.timeline.WithReferenceMode("")
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Tips = []string{"original"}
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	state := currentFilter(s, p)
 	s.pushUndo(undoCommand{kind: "filter", pageID: p.id, worktree: p.repo.Path, before: state, after: state})
-	p.query.Tips = []string{"another-commit"}
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Tips = []string{"another-commit"}
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	if _, reason := a.undoReady(s, false); reason == "" {
 		t.Fatal("undo accepted a different revision scope")
 	}

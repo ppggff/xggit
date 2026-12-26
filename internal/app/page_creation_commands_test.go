@@ -72,7 +72,7 @@ func TestPageCreationCommandsPublishAndKeepRepositoryReadonly(t *testing.T) {
 				want = "compare"
 			case "comparison.pin":
 				readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text(""), Kind: "commit"})
-				readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{origin.commits[0].OID, origin.commits[1].OID}})
+				readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{origin.timeline.ID(0), origin.timeline.ID(1)}})
 				want = "compare"
 			case "artifact.open":
 				args.Kind = "diff"
@@ -90,11 +90,11 @@ func TestPageCreationCommandsPublishAndKeepRepositoryReadonly(t *testing.T) {
 				args.Target = records[0].ID
 				want = "revision"
 			}
-			origin.draft = origin.draft.WithText("unsubmitted origin draft")
+			origin.timeline = origin.timeline.WithDraft(origin.timeline.Draft().WithText("unsubmitted origin draft"))
 			before := viewerFingerprint(t, origin.repo.Path)
 			r := readRun(t, a, wait, id, args)
 			p := s.current()
-			if p == origin || string(p.kind) != want || len(r.Receipts) == 0 || r.Receipts[0].Effects[0].Kind != "page.created" || origin.draft.Text() != "unsubmitted origin draft" {
+			if p == origin || string(p.kind) != want || len(r.Receipts) == 0 || r.Receipts[0].Effects[0].Kind != "page.created" || origin.timeline.Draft().Text() != "unsubmitted origin draft" {
 				t.Fatal(r)
 			}
 			created := feature.LifecycleFact.In(r.Receipts[0].Effects[0].After)
@@ -106,7 +106,7 @@ func TestPageCreationCommandsPublishAndKeepRepositoryReadonly(t *testing.T) {
 					t.Fatal(task)
 				}
 			}
-			if id == "code.search" && (!p.draft.Regexp() || len(p.search.Matches()) == 0) {
+			if id == "code.search" && (!p.timeline.Draft().Regexp() || len(p.search.Matches()) == 0) {
 				t.Fatal("lost regexp or matches")
 			}
 			if id == "artifact.open" && len(p.fileBody.Text()) == 0 || id == "file.blame" && len(p.blame.Lines()) == 0 {
@@ -206,7 +206,7 @@ func TestPageCreationPageOwnedFileAndRecordedOtherWorktree(t *testing.T) {
 	record.ID = record.Identified().ID
 	a.prefs.Searches[recordKey(s.repo)] = []search.Record{record}
 	result := readRun(t, a, wait, "search.replay", cmdexec.Args{Target: record.ID})
-	if result.Target.Owner.RepoIdentity != "" || s.current().repo.Path != r.Path || len(s.current().commits) == 0 {
+	if result.Target.Owner.RepoIdentity != "" || s.current().repo.Path != r.Path || len(s.current().timeline.Commits()) == 0 {
 		t.Fatal("cross-worktree replay lost destination", result)
 	}
 	for _, task := range result.Tasks {
@@ -246,17 +246,17 @@ func TestPageCreationSidebarAndNestedCodeSearchKeepOneCommand(t *testing.T) {
 func TestPageCreationIdentityRejectionRecoveryAndQueryPurity(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	s := a.current()
-	p.draft = p.draft.WithText("draft identity")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("draft identity"))
 	readRun(t, a, wait, "identity.search", cmdexec.Args{Kind: "author", Query: cmdexec.Text("<reading@example.test>"), Name: "Reading", Mode: "current"})
-	if p.draft.Text() != "<reading@example.test>" || p.query.Kind != "作者" {
+	if p.timeline.Draft().Text() != "<reading@example.test>" || p.timeline.Query().Kind != "作者" {
 		t.Fatal("current identity inputs not applied")
 	}
 	readRun(t, a, wait, "file.blame", cmdexec.Args{Path: "README.md", Revision: p.repo.Head})
 	blame := s.current()
 	before := a.UIState().Token
-	draft := blame.draft.Text()
+	draft := blame.timeline.Draft().Text()
 	r := a.ExecuteUICommand(a.pageCommandRequest("identity.search", string(cmdexec.EncodeArgs(cmdexec.Args{Kind: "author", Query: cmdexec.Text("rejected"), Mode: "current"}))))
-	if r.Status != "rejected" || blame.draft.Text() != draft || a.UIState().Token != before {
+	if r.Status != "rejected" || blame.timeline.Draft().Text() != draft || a.UIState().Token != before {
 		t.Fatal("rejected identity changed model", r)
 	}
 	state := a.UIState()
@@ -346,14 +346,14 @@ func TestPageCreationMainRestoresCancellationAndNavigationFacts(t *testing.T) {
 		t.Fatal("main history left steering work alive")
 	}
 	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text(""), Kind: "commit"})
-	first, second := p.commits[1].OID, p.commits[0].OID
+	first, second := p.timeline.ID(1), p.timeline.ID(0)
 	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{first}})
 	one := currentVisit(p)
 	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{second}})
 	two := currentVisit(p)
 	s.navigation = navigation{visits: []visit{one, two}, index: 1}
 	r := a.ExecuteUICommand(a.pageCommandRequest("navigation.back", `{}`))
-	if r.Status != "accepted" || p.commit.OID != first || feature.LifecycleFact.In(r.Receipts[0].Effects[0].After).Revision != first || !p.selected.Has(first) {
+	if r.Status != "accepted" || p.commit.OID != first || feature.LifecycleFact.In(r.Receipts[0].Effects[0].After).Revision != first || !p.timeline.Selected().Has(first) {
 		t.Fatal("navigation receipt/model describe the old target", r)
 	}
 	if saved := capturePage(p); saved.Commit != first || saved.CurrentPath != "" {
@@ -422,7 +422,7 @@ func TestComparisonPinFormChecksBoundPage(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	s := a.current()
 	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text(""), Kind: "commit"})
-	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{p.commits[0].OID, p.commits[1].OID}})
+	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{p.timeline.ID(0), p.timeline.ID(1)}})
 	readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	other := s.current()
 	d, _ := a.formDefinition("comparison.pin")

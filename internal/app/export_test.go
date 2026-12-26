@@ -19,7 +19,7 @@ import (
 
 func TestSelectedSearchResultsAndRestoreUseOnlyChosenRows(t *testing.T) {
 	p := newPage(&gitread.Repo{Path: "/repo"}, "", "search")
-	p.draft = p.draft.WithText("needle")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("needle"))
 	p.sourceRev = strings.Repeat("a", 40)
 	showMatches(p, search.Query{Text: "needle"}, gitread.Match{Path: "a", Line: 1, Text: "needle"}, gitread.Match{Path: "a", Line: 3, Text: "needle again"}, gitread.Match{Path: "b", Line: 1, Text: "needle"})
 	selectRows(p, 1, 0, 2)
@@ -43,7 +43,7 @@ func TestSearchNextPreviousButtonsAndMultiSelection(t *testing.T) {
 	a := &App{prefs: defaults()}
 	p := newPage(&gitread.Repo{}, "", "search")
 	p.sourceRev = strings.Repeat("a", 40)
-	p.draft = p.draft.WithText("hit")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("hit"))
 	showMatches(p, search.Query{Text: "hit"}, gitread.Match{Path: "a.go", Line: 1, Text: "hit"}, gitread.Match{Path: "a.go", Line: 2, Text: "hit"})
 	showNearby(p, "hit", "hit")
 	a.sessions = workspacenav.Of(&session{repo: p.repo, pages: workspacenav.Of(p)})
@@ -77,19 +77,27 @@ func TestArtifactIntentAndExactHistorySelectionPersist(t *testing.T) {
 		t.Fatal("pinned comparison treated as mail commit")
 	}
 	p.kind = "artifact"
-	p.selected.Add(co.OID)
-	p.selected.Add(co.Parents[0])
+	p.timeline = p.timeline.Adding(co.OID)
+	p.timeline = p.timeline.Adding(co.Parents[0])
 	if artifactMailAvailableForTest(p) {
 		t.Fatal("two-commit comparison treated as mail commit")
 	}
-	p.query.Exact = []string{co.OID, co.Parents[0]}
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Exact = []string{co.OID, co.Parents[0]}
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	q := newPage(r, "", "")
 	applyPageInputs(q, capturePage(p))
-	if q.fileBody.ArtifactKind() != "mail-patch" || q.Comparison != p.Comparison || !reflect.DeepEqual(q.query.Exact, p.query.Exact) {
+	if q.fileBody.ArtifactKind() != "mail-patch" || q.Comparison != p.Comparison || !reflect.DeepEqual(q.timeline.Query().Exact, p.timeline.Query().Exact) {
 		t.Fatal("lost export or selection descriptor")
 	}
-	p.query.Exact[0] = "changed"
-	if q.query.Exact[0] == "changed" {
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Exact[0] = "changed"
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
+	if q.timeline.Query().Exact[0] == "changed" {
 		t.Fatal("shared mutable exact query")
 	}
 }
@@ -139,7 +147,7 @@ func TestCancelSingleFileCommandKeepsReadingAndRejectsLateResult(t *testing.T) {
 	p.fileBody = p.fileBody.WithRaw([]byte("kept content"))
 	p.fileBody = p.fileBody.WithNotice(p.fileBody.Module(), true, p.fileBody.Size(), p.fileBody.DiffSize())
 	p.fileBody = p.fileBody.WithNotice(p.fileBody.Module(), p.fileBody.Large(), 16<<20, p.fileBody.DiffSize())
-	p.draft = p.draft.WithText("unsubmitted cancel draft")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted cancel draft"))
 	p.fileJob.Busy = true
 	stale := p.fileJob.Seq
 	canceled := false
@@ -155,7 +163,7 @@ func TestCancelSingleFileCommandKeepsReadingAndRejectsLateResult(t *testing.T) {
 	saved := pageSnapshot(p)
 	q := newPage(p.repo, "restore", "working")
 	applyPageInputs(q, saved)
-	if q.currentPath != p.currentPath || q.Comparison != p.Comparison || q.draft.Text() != p.draft.Text() {
+	if q.currentPath != p.currentPath || q.Comparison != p.Comparison || q.timeline.Draft().Text() != p.timeline.Draft().Text() {
 		t.Fatal("cancel lost restore identity", saved)
 	}
 	if result := a.ExecuteUICommand(a.pageCommandRequest("page.cancel", "{}")); result.Error == nil {
@@ -209,7 +217,7 @@ func TestCancelComparisonThenRefreshReadsSameEndpoints(t *testing.T) {
 }
 
 func artifactMailAvailableForTest(p *page) bool {
-	v, err := export.NewArtifact(artifactOrigin(p), "")
+	v, err := export.NewArtifact(artifactOrigin(p, ""), "")
 	return err == nil && v.Kind("patch") == "mail-patch"
 }
 
@@ -222,11 +230,11 @@ func TestArtifactIsNotMadeFromAPageBeingRead(t *testing.T) {
 	} {
 		p := newPage(&gitread.Repo{Path: "/repo", EmptyTree: strings.Repeat("e", 40)}, "", "file")
 		p.commit, p.Comparison = co, gitread.Comparison{Old: co.Parents[0], New: co.OID}
-		if artifactOrigin(p).Reading {
+		if artifactOrigin(p, "").Reading {
 			t.Fatal("an idle page is being read")
 		}
 		read(p)
-		if !artifactOrigin(p).Reading {
+		if !artifactOrigin(p, "").Reading {
 			t.Error(name, "is taken for finished")
 		}
 	}

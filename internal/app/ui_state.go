@@ -574,7 +574,7 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 				repo.SidebarCursorKey = sidebarRowKey(sidebarRows.rows[index])
 			}
 			repo.SidebarRequestedCursorKey = p.sidebar.Cursor()
-			repo.Included, repo.Hidden = mapKeys(p.included), mapKeys(p.hidden)
+			repo.Included, repo.Hidden = mapKeys(p.timeline.Included()), mapKeys(p.timeline.Hidden())
 			repo.SidebarFilter, repo.SidebarMode = p.sidebar.Filter(), p.sidebar.Scope()
 		}
 		repo.LocationRequest = a.locationRequestState(s)
@@ -633,14 +633,14 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 				readerPage = nil
 			}
 			reading := readingValue(p)
-			page := UIPageState{Collaboration: p.collaborationValue(), RefreshPending: p.refreshPending, ExternalDirty: p.externalDirty, RelatedOrigin: p.relatedOrigin, RequestedQuery: cloneQueryFailure(p.requestedQuery), EffectiveOptions: a.effectiveReadingOptions(p), Sidebar: a.pageSidebarState(s, p, sidebarRefs), ReferenceScope: pageReferenceScopeState(p), PreviewResourceRead: p.previewResources.ID(), PreviewResourceError: p.previewResourceError, PrimaryReady: primaryPageReady(p), Graph: historyGraphState(p), HistoryColumns: a.historyColumnsState(p), FilesColumns: a.filesColumnsState(p), HistoryWindow: historyWindow(p), HistorySearch: historySearchState(s, p), InfoOpen: p.info.Info(), OnlyFile: p.onlyFile, Follow: p.follow, ImageZoom: p.fileBody.Zoom(), ImageFit: p.fileBody.Fit(), Markdown: markdownUIState(p), Reading: &reading, AvailableFileSides: availableFileSides(p), PendingDetailMode: pendingMode, AppliedCodeQuery: appliedCodeQueryState(p), FailedQuery: queryFailureState(p), Content: content, SearchColumns: a.searchColumnsState(p), BlameColumns: a.blameColumnsState(p), BlameNavigation: a.blameNavigationState(p), ResultNavigation: resultNavigationState(p), AvailableFileViews: availableReadingViews(p), Diff: a.diffUIState(p), ExpandedDirectories: directories, DetailFocused: p.info.Focused(), DetailMode: detailMode, ContentMessage: p.info.Notice(), ID: p.id, Kind: string(p.kind), Title: p.title, Worktree: p.repo.Path, Active: p == s.current(), Commit: p.commit.OID, Comparison: p.Comparison, File: p.currentPath, FileMode: fileMode, Scope: p.Scope, WorkingCounts: maps.Clone(p.visibleWorkingCounts()), Draft: captureInputs(p), HistoryState: loadState(p.primaryJob, p.commits != nil || p.blame.Lines() != nil || p.search.Shown() || tagShown(p), pending), DetailState: loadState(p.detailJob, p.files.Loaded(), pending), FileState: loadState(p.fileJob, p.hasSource() || p.hasDiff() || p.hasImage() || p.md != nil || p.fileBody.Loaded(), pending), TreeState: loadState(p.treeJob, p.files.Directory() != nil || p.files.Loaded(), pending), LoadedCommits: len(p.commits), More: p.more, LoadedFiles: p.files.Len(), DetailsVisible: !p.info.Hidden(), DetailsAvailable: s.unavailable == nil && detailsPanelAvailable(p), FilesVisible: !p.filesHidden, TreeCollapsed: p.files.Collapsed()}
+			page := UIPageState{Collaboration: p.collaborationValue(), RefreshPending: p.refreshPending, ExternalDirty: p.externalDirty, RelatedOrigin: p.relatedOrigin, RequestedQuery: cloneQueryFailure(p.requestedQuery), EffectiveOptions: a.effectiveReadingOptions(p), Sidebar: a.pageSidebarState(s, p, sidebarRefs), ReferenceScope: pageReferenceScopeState(p), PreviewResourceRead: p.previewResources.ID(), PreviewResourceError: p.previewResourceError, PrimaryReady: primaryPageReady(p), Graph: historyGraphState(p), HistoryColumns: a.historyColumnsState(p), FilesColumns: a.filesColumnsState(p), HistoryWindow: historyWindow(p), HistorySearch: historySearchState(s, p), InfoOpen: p.info.Info(), OnlyFile: p.onlyFile, Follow: p.timeline.Follow(), ImageZoom: p.fileBody.Zoom(), ImageFit: p.fileBody.Fit(), Markdown: markdownUIState(p), Reading: &reading, AvailableFileSides: availableFileSides(p), PendingDetailMode: pendingMode, AppliedCodeQuery: appliedCodeQueryState(p), FailedQuery: queryFailureState(p), Content: content, SearchColumns: a.searchColumnsState(p), BlameColumns: a.blameColumnsState(p), BlameNavigation: a.blameNavigationState(p), ResultNavigation: resultNavigationState(p), AvailableFileViews: availableReadingViews(p), Diff: a.diffUIState(p), ExpandedDirectories: directories, DetailFocused: p.info.Focused(), DetailMode: detailMode, ContentMessage: p.info.Notice(), ID: p.id, Kind: string(p.kind), Title: p.title, Worktree: p.repo.Path, Active: p == s.current(), Commit: p.commit.OID, Comparison: p.Comparison, File: p.currentPath, FileMode: fileMode, Scope: p.Scope, WorkingCounts: maps.Clone(p.visibleWorkingCounts()), Draft: captureInputs(p), HistoryState: loadState(p.primaryJob, p.timeline.Loaded() || p.blame.Lines() != nil || p.search.Shown() || tagShown(p), pending), DetailState: loadState(p.detailJob, p.files.Loaded(), pending), FileState: loadState(p.fileJob, p.hasSource() || p.hasDiff() || p.hasImage() || p.md != nil || p.fileBody.Loaded(), pending), TreeState: loadState(p.treeJob, p.files.Directory() != nil || p.files.Loaded(), pending), LoadedCommits: p.timeline.Len(), More: p.timeline.More(), LoadedFiles: p.files.Len(), DetailsVisible: !p.info.Hidden(), DetailsAvailable: s.unavailable == nil && detailsPanelAvailable(p), FilesVisible: !p.filesHidden, TreeCollapsed: p.files.Collapsed()}
 			if p.fileBody.Large() && !p.fileJob.Busy && p.fileJob.Err == "" {
 				page.FileState = "deferred"
 			}
 			page.FileRequest = a.fileRequestState(s, p)
 			page.FilesView = a.filesPage(p).Summary()
-			if p.kind == pagekind.File && len(p.query.Tips) == 1 {
-				page.FileHistoryStart = p.query.Tips[0]
+			if p.kind == pagekind.File && p.timeline.TipCount() == 1 {
+				page.FileHistoryStart = p.timeline.Tip(0)
 			}
 			if p.kind == pagekind.Blame {
 				page.BlameRevision = p.sourceRev
@@ -739,7 +739,7 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 					v.Repositories[ri].Pages[pi].WorkingComments = a.workingCommentsUIState(pageOwners[index-1], p, true)
 				}
 				if mode == observePublicState {
-					v.Repositories[ri].Pages[pi].Applied = cloneUIQuery(p.query)
+					v.Repositories[ri].Pages[pi].Applied = p.timeline.Query()
 					v.Repositories[ri].Pages[pi].Selected = slices.Clone(p.observation.selected)
 				}
 			}

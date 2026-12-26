@@ -36,7 +36,7 @@ func savedAsFields(t *testing.T, p *page) map[string]any {
 func TestGoingBackToAComparisonRestoresItsReading(t *testing.T) {
 	a, p, queue := historyReadFixture(t)
 	wait := func(r cmdexec.Result) cmdexec.Result { return finishHistorySelection(t, a, queue, r) }
-	old, next := p.commits[1], p.commits[0]
+	old, next := p.timeline.Commits()[1], p.timeline.Commits()[0]
 	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{old.OID, next.OID}})
 	readRun(t, a, wait, "layout.panel", cmdexec.Args{Panel: compare.Items, Visible: cmdexec.Bool(true)})
 	p.info = p.info.WithInfo(true).WithHidden(true)
@@ -56,8 +56,8 @@ func TestGoingBackToAComparisonRestoresItsReading(t *testing.T) {
 	if p.files.Options().Filter() != "" || p.files.OpenCount() != 0 || p.files.Collapsed() || len(p.files.KeptOpen()) != 0 || p.info.Hidden() || p.files.Left(1, p.Comparison) != nil {
 		t.Error("the commit is shown with the file list of the comparison")
 	}
-	if !p.selected.Has(old.OID) || p.selected.Len() != 1 {
-		t.Error("the commit that is shown is not the selected one", p.selected)
+	if !p.timeline.Selected().Has(old.OID) || p.timeline.Selected().Len() != 1 {
+		t.Error("the commit that is shown is not the selected one", p.timeline.Selected())
 	}
 	during := savedAsFields(t, p)
 	for k := range before {
@@ -93,7 +93,7 @@ func TestGoingBackToAComparisonRestoresItsReading(t *testing.T) {
 func TestComparisonCommandsAskTheirPage(t *testing.T) {
 	a, p, queue := historyReadFixture(t)
 	wait := func(r cmdexec.Result) cmdexec.Result { return finishHistorySelection(t, a, queue, r) }
-	s, old, next := a.current(), p.commits[1], p.commits[0]
+	s, old, next := a.current(), p.timeline.Commits()[1], p.timeline.Commits()[0]
 	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{old.OID, next.OID}})
 	h := comparisonHost{pageHost{featureHost{a}, s, p}}
 	if v := h.Page(); v.Covered || v.Closed || !v.Window || v.Restoring || v.Pending || v.Failed || v.Working || v.Stash || v.Blocked != "" || v.Kept != p.currentPath || v.Kept == "" || v.Configured.Parent != 1 {
@@ -174,7 +174,7 @@ func TestComparisonCommandsAskTheirPage(t *testing.T) {
 
 func TestConfiguringReadsTheDetailsAnew(t *testing.T) {
 	a, p, _ := historyReadFixture(t)
-	pair := gitread.Comparison{Old: p.commits[1].OID, New: p.commits[0].OID}
+	pair := gitread.Comparison{Old: p.timeline.ID(1), New: p.timeline.ID(0)}
 	for _, tc := range []struct {
 		name    string
 		kind    pagekind.Kind
@@ -204,7 +204,7 @@ func TestConfiguringReadsTheDetailsAnew(t *testing.T) {
 
 func TestEndsNameTheCommitOfAPinnedComparison(t *testing.T) {
 	_, p, _ := historyReadFixture(t)
-	old, next := p.commits[1], p.commits[0]
+	old, next := p.timeline.Commits()[1], p.timeline.Commits()[0]
 	pinned := func(kind pagekind.Kind) *page {
 		q := newPage(p.repo, "q", kind)
 		q.pageState = q.withComparison(gitread.Comparison{Old: old.OID, New: next.OID})
@@ -245,7 +245,7 @@ func TestEndsNameTheCommitOfAPinnedComparison(t *testing.T) {
 func TestReadingTheListOfAComparisonFollowsTheScreen(t *testing.T) {
 	a, p, queue := historyReadFixture(t)
 	s := a.current()
-	base := gitread.Comparison{Old: p.commits[1].OID, New: p.commits[0].OID}
+	base := gitread.Comparison{Old: p.timeline.ID(1), New: p.timeline.ID(0)}
 	open := func(comparison gitread.Comparison) *page {
 		q := newPage(p.repo, "comparison", pagekind.Compare)
 		q.pageState = q.withComparison(comparison)
@@ -379,7 +379,7 @@ func TestConfiguringElsewhereKeepsWhatIsOpening(t *testing.T) {
 func TestShowingTheListOfAComparisonIsDescribed(t *testing.T) {
 	a, p, queue := historyReadFixture(t)
 	wait := func(r cmdexec.Result) cmdexec.Result { return finishHistorySelection(t, a, queue, r) }
-	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{p.commits[1].OID, p.commits[0].OID}})
+	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{p.timeline.ID(1), p.timeline.ID(0)}})
 	readRun(t, a, wait, "comparison.pin", cmdexec.Args{})
 	shown := func(panel string, visible bool) string {
 		r := readRun(t, a, wait, "layout.panel", cmdexec.Args{Panel: panel, Visible: cmdexec.Bool(visible)})
@@ -411,7 +411,7 @@ func TestShowingTheListOfAComparisonIsDescribed(t *testing.T) {
 func TestReadingAComparisonCancelsAnUndo(t *testing.T) {
 	a, p, queue := historyReadFixture(t)
 	wait := func(r cmdexec.Result) cmdexec.Result { return finishHistorySelection(t, a, queue, r) }
-	old, next := p.commits[1], p.commits[0]
+	old, next := p.timeline.Commits()[1], p.timeline.Commits()[0]
 	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{old.OID, next.OID}})
 	readRun(t, a, wait, "comparison.pin", cmdexec.Args{})
 	s, canceled := a.current(), 0
@@ -447,7 +447,7 @@ func TestLeavingAVisitKeepsTheListOfTheComparison(t *testing.T) {
 		}
 	}
 	p := r.a.current().current()
-	run("history.select", cmdexec.Args{Mode: "replace", Page: p.id, Commits: []string{p.commits[2].OID, p.commits[3].OID}, ProjectionToken: historyProjectionToken(p), SelectionToken: historySelectionToken(p)})
+	run("history.select", cmdexec.Args{Mode: "replace", Page: p.id, Commits: []string{p.timeline.ID(2), p.timeline.ID(3)}, ProjectionToken: historyProjectionToken(p), SelectionToken: historySelectionToken(p)})
 	run("layout.panel", cmdexec.Args{Panel: compare.Items, Visible: cmdexec.Bool(true)})
 	run("comparison.inspect", cmdexec.Args{Target: p.Comparison.Old})
 	run("history.latest", cmdexec.Args{})
@@ -462,15 +462,15 @@ func TestLeavingAVisitKeepsTheListOfTheComparison(t *testing.T) {
 	r = startBehaviorRun(t, newBehaviorRecorder(t, dir))
 	defer r.stop()
 	run("navigation.back", cmdexec.Args{})
-	if p := r.a.current().current(); !p.compare.Shows(compare.Items) || p.selected.Len() != 2 {
-		t.Fatal("lost the comparison after restart", p.comparison().Save(), p.selected.Len())
+	if p := r.a.current().current(); !p.compare.Shows(compare.Items) || p.timeline.Selected().Len() != 2 {
+		t.Fatal("lost the comparison after restart", p.comparison().Save(), p.timeline.Selected().Len())
 	}
 }
 
 func TestVisitingAFixedComparisonKeepsItsNewLayout(t *testing.T) {
 	a, p, queue := historyReadFixture(t)
 	wait := func(r cmdexec.Result) cmdexec.Result { return finishHistorySelection(t, a, queue, r) }
-	old, next := p.commits[1], p.commits[0]
+	old, next := p.timeline.Commits()[1], p.timeline.Commits()[0]
 	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{old.OID, next.OID}})
 	readRun(t, a, wait, "comparison.pin", cmdexec.Args{})
 	p = a.current().current()

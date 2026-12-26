@@ -86,8 +86,8 @@ func TestSearchPolishRecords(t *testing.T) {
 					t.Fatal("replay count", len(a.commands.order)-before, a.error)
 				}
 				result := wait(mustUICommandResult(t, a, a.commands.order[before]))
-				if result.CommandID != "search.replay" || result.Status != "completed" || a.current().current().query.Text != "case-12" {
-					t.Fatal(result.CommandID, result.Status, a.current().current().query.Text, a.error)
+				if result.CommandID != "search.replay" || result.Status != "completed" || a.current().current().timeline.Query().Text != "case-12" {
+					t.Fatal(result.CommandID, result.Status, a.current().current().timeline.Query().Text, a.error)
 				}
 			})
 		}
@@ -147,7 +147,7 @@ func TestSearchPolishRetryAndDraft(t *testing.T) {
 	}
 	settleKeyboard(tt)
 	rr := wait(mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]))
-	if rr.CommandID != "page.query.retry" || rr.Status != "failed" || p.draft.Text() != "hello" || p.failedQuery.Query.Text != "[bad" {
+	if rr.CommandID != "page.query.retry" || rr.Status != "failed" || p.timeline.Draft().Text() != "hello" || p.failedQuery.Query.Text != "[bad" {
 		t.Fatal("retry changed the draft")
 	}
 }
@@ -201,10 +201,22 @@ func TestFileHistoryTabNamesKeepQueryPathAndRevision(t *testing.T) {
 	s := a.current()
 	for _, name := range []string{"client/main.go", "server/main.go", "client/main.go"} {
 		tab := newPage(origin.repo, "file · main.go", "file")
-		tab.query.Path, tab.currentPath = name, "old.go"
-		tab.query.Tips = []string{strings.Repeat("a", 40)}
+		{
+			nextQuery := tab.timeline.Query()
+			nextQuery.Path, tab.currentPath = name, "old.go"
+			tab.timeline = tab.timeline.WithQuery(nextQuery)
+		}
+		{
+			nextQuery := tab.timeline.Query()
+			nextQuery.Tips = []string{strings.Repeat("a", 40)}
+			tab.timeline = tab.timeline.WithQuery(nextQuery)
+		}
 		if s.pages.Len() == 3 {
-			tab.query.Tips = []string{strings.Repeat("b", 40)}
+			{
+				nextQuery := tab.timeline.Query()
+				nextQuery.Tips = []string{strings.Repeat("b", 40)}
+				tab.timeline = tab.timeline.WithQuery(nextQuery)
+			}
 		}
 		s.pages.Append(tab)
 	}

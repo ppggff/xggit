@@ -27,7 +27,7 @@ func navigationJSON(t *testing.T, a *App) []byte {
 func TestNavigationReceiptDedupNoPaintInferenceAndTerminalRelease(t *testing.T) {
 	a, p, q := historyReadFixture(t)
 	s := a.current()
-	r := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.commits[1].OID}})
+	r := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.timeline.ID(1)}})
 	if r.Status != "accepted" || len(a.prefs.NavigatorRecent) != 1 || len(s.navigation.visits) != 2 {
 		t.Fatal("selection not projected from its applied receipt", r.Status, len(s.navigation.visits))
 	}
@@ -75,7 +75,7 @@ func TestNavigationReceiptClearAndDisabledRecordingDoNotControlConsumers(t *test
 				a.actions.SetEnabled(false)
 				a.prefs.OperationsDisabled = true
 			}
-			r := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.commits[0].OID, p.commits[1].OID}})
+			r := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.timeline.ID(0), p.timeline.ID(1)}})
 			if r.Status != "accepted" || len(a.prefs.NavigatorRecent) != 0 {
 				t.Fatal("comparison remembered before ready", r.Status)
 			}
@@ -140,15 +140,15 @@ func TestNavigationReceiptFailedCanceledAndBackgroundReadsDoNotArrive(t *testing
 func TestNavigationReceiptBackRefreshAndColdRecoveryKeepForwardTrail(t *testing.T) {
 	a, p, q := historyReadFixture(t)
 	s := a.current()
-	first := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.commits[1].OID}})
+	first := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.timeline.ID(1)}})
 	finishHistorySelection(t, a, q, first)
-	second := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.commits[0].OID}})
+	second := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.timeline.ID(0)}})
 	finishHistorySelection(t, a, q, second)
 	count := len(s.navigation.visits)
 	recent, _ := json.Marshal(a.prefs.NavigatorRecent)
 	back := a.ExecuteUICommand(a.pageCommandRequest("navigation.back", `{}`))
 	finishHistorySelection(t, a, q, back)
-	if len(s.navigation.visits) != count || !s.navigation.can(1) || s.navigation.visits[s.navigation.index].commit.OID != p.commits[1].OID {
+	if len(s.navigation.visits) != count || !s.navigation.can(1) || s.navigation.visits[s.navigation.index].commit.OID != p.timeline.ID(1) {
 		t.Fatal("back appended or dropped future", len(s.navigation.visits), s.navigation.index)
 	}
 	refresh := a.ExecuteUICommand(a.pageCommandRequest("page.refresh", `{}`))
@@ -169,7 +169,7 @@ func TestNavigationReceiptBackRefreshAndColdRecoveryKeepForwardTrail(t *testing.
 	// Explicit cold forward hydrates the existing entry without extending it.
 	fwd := a.ExecuteUICommand(a.pageCommandRequest("navigation.forward", `{}`))
 	finishHistorySelection(t, a, q, fwd)
-	if len(s.navigation.visits) != count || s.navigation.can(1) || p.commit.OID != p.commits[0].OID {
+	if len(s.navigation.visits) != count || s.navigation.can(1) || p.commit.OID != p.timeline.ID(0) {
 		t.Fatal("cold forward lost restored target")
 	}
 	final, _ := json.Marshal(a.prefs.NavigatorRecent)
@@ -194,15 +194,19 @@ func TestNavigationReceiptLocatedLoadUpdatesExistingWindow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p.commits, p.graph, p.historyStart, p.more = window, graph.Build(window, p.folds), 3, more
-	p.query.Skip = 3
+	p.timeline = p.timeline.WithCommits(window).WithGraph(graph.Build(window, p.timeline.Folds())).WithStart(3).WithMore(more)
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Skip = 3
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
 	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{window[0].OID}})
 	s := a.current()
 	count := len(s.navigation.visits)
 	readRun(t, a, wait, "history.load", cmdexec.Args{Mode: "all"})
 	v := s.navigation.visits[s.navigation.index]
-	if len(s.navigation.visits) != count || v.start != 0 || len(v.commits) != 7 || !visitAlreadyObserved(&s.navigation, p) {
-		t.Fatal("prefix completion left stale visit", v.start, len(v.commits), len(s.navigation.visits))
+	if len(s.navigation.visits) != count || v.start != 0 || v.commits.Len() != 7 || !visitAlreadyObserved(&s.navigation, p) {
+		t.Fatal("prefix completion left stale visit", v.start, v.commits.Len(), len(s.navigation.visits))
 	}
 }
 
@@ -219,7 +223,7 @@ func TestNavigationReceiptDelayedBodyDoesNotReinsertAdmissionOrigin(t *testing.T
 	case <-time.After(10 * time.Second):
 		t.Fatal("no queued history")
 	}
-	laterOID := p.commits[1].OID
+	laterOID := p.timeline.ID(1)
 	selected := a.ExecuteUICommand(a.pageCommandRequest("history.select", string(cmdexec.EncodeArgs(cmdexec.Args{Mode: "replace", Commits: []string{laterOID}}))))
 	selected = waitReadLifecycle(t, a, q, selected)
 	if selected.Status != "completed" {
@@ -296,7 +300,7 @@ func TestNavigationReceiptColdIdentityKeepsSnapshotUntilHistoryBody(t *testing.T
 	fwd := a.ExecuteUICommand(a.pageCommandRequest("navigation.forward", `{}`))
 	late() // Superseded history must not unblock or override the new recovery.
 	done := waitReadLifecycle(t, a, q, fwd)
-	if done.Status != "completed" || s.current() != cold || len(cold.commits) == 0 || cold.listTarget() != nil || len(s.navigation.visits) != count {
-		t.Fatal("cold round trip stopped recovery", done.Status, len(cold.commits), cold.listTarget(), len(s.navigation.visits))
+	if done.Status != "completed" || s.current() != cold || cold.timeline.Len() == 0 || cold.listTarget() != nil || len(s.navigation.visits) != count {
+		t.Fatal("cold round trip stopped recovery", done.Status, cold.timeline.Len(), cold.listTarget(), len(s.navigation.visits))
 	}
 }

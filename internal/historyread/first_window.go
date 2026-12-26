@@ -64,7 +64,7 @@ func (b *BranchWindows) First(ctx context.Context, repo *gitread.Repo, req Windo
 			data, err = ReadWindow(ctx, repo, req)
 		}
 		if err == nil && data.More && req.Compact && req.Query.BranchTraversal() && req.ShareCommits && next.stamp != "" {
-			b.compactPrevious(ctx, repo, next.stamp, req.Previous.Commits)
+			b.compactPrevious(ctx, repo, next.stamp, req.Previous.commits)
 			// A cached first page also owns its entire traversal. Admit it
 			// only after compaction, under the existing per-session budget.
 			if next.cached == nil && data.Index.HasPackedIDs() {
@@ -89,10 +89,10 @@ func (b *BranchWindows) First(ctx context.Context, repo *gitread.Repo, req Windo
 		commits = cloneBranchWindow(WindowResult{Commits: next.cached.Commits[start : start+count]}).Commits
 	} else if req.Compact || req.compactBySize(repo) {
 		var err error
-		if next.stamp == "" || len(req.Previous.Commits) == 0 {
+		if next.stamp == "" || len(req.Previous.commits) == 0 {
 			commits, err = next.index.ReadPreviewSummaries(ctx, start, count)
 		} else {
-			commits, err = next.index.ReadIndexedSummaries(ctx, start, count, req.Previous.Commits, &req.Previous.Positions)
+			commits, err = next.index.ReadIndexedSummaries(ctx, start, count, req.Previous.commits, &req.Previous.positions)
 		}
 		if err != nil {
 			return WindowResult{}, nil, err

@@ -18,7 +18,7 @@ func TestBackgroundHistoryAnchorSurvivesRepeatedUndrawnRestores(t *testing.T) {
 	for _, next := range []gitread.Commit{{OID: id("d"), Parents: []string{id("a")}}, {OID: id("e"), Parents: []string{id("d")}}} {
 		base = append([]gitread.Commit{next}, base...)
 		q := newPage(p.repo, "background", "history")
-		q.commits, q.graph = base, graph.Build(base, nil)
+		q.timeline = q.timeline.WithCommits(base).WithGraph(graph.Build(base, nil))
 		restoreHistoryReading(q, saved)
 		// There is deliberately no view/layout pass before this checkpoint.
 		data, err := json.Marshal(capturePage(q))

@@ -34,7 +34,7 @@ func TestCommandUIRealSSHSequenceActualResultAndOwnedCancel(t *testing.T) {
 		t.Fatal("actual SSH open failed", opened.Status, opened.Error)
 	}
 	p := a.current().current()
-	beforeCount := len(p.commits)
+	beforeCount := p.timeline.Len()
 	if beforeCount != 2 {
 		t.Fatal("fixture history incomplete")
 	}
@@ -54,7 +54,7 @@ func TestCommandUIRealSSHSequenceActualResultAndOwnedCancel(t *testing.T) {
 	a.maintainCommandPanelResult(time.Now())
 	tt.Frame()
 	view := sequenceView(t, result)
-	if result.Status != "completed" || view.Completed != 2 || len(p.commits) != 0 || p.query.Text != "owned-no-such-message" {
+	if result.Status != "completed" || view.Completed != 2 || p.timeline.Len() != 0 || p.timeline.Query().Text != "owned-no-such-message" {
 		t.Fatal("UI treated handler entry as actual remote success", result.Status, view.Completed)
 	}
 	bound := false
@@ -100,7 +100,7 @@ func TestCommandUIRealSSHSequenceActualResultAndOwnedCancel(t *testing.T) {
 	receiveProfileCallback(t, q)()
 	final := mustUICommandResult(t, a, pending.RequestID)
 	view = sequenceView(t, final)
-	if final.Status != "partial" || view.Cause != "canceled" || view.Completed != 1 || len(view.Steps) != 2 || a.prefs.Layout != 1 || p.query.Text != "owned-no-such-message" || p.primaryJob.Busy {
+	if final.Status != "partial" || view.Cause != "canceled" || view.Completed != 1 || len(view.Steps) != 2 || a.prefs.Layout != 1 || p.timeline.Query().Text != "owned-no-such-message" || p.primaryJob.Busy {
 		t.Fatal("UI cancel lost actual prefix or published late remote result", final.Status, view.Cause, view.Completed)
 	}
 	for _, pid := range pids {

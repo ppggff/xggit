@@ -52,6 +52,14 @@ func TestHistoryBoundaryRejectsWritableProjectionCallbacksAndReceiptBypass(t *te
 		{"internal/app/history_reading.go", `func(a *App)historyView(){ui.Button(c,"x").OnClick(func(){a.invokeCommand(id,source,args)})}`, "assembly captures business closure"},
 		{"internal/app/history_command_port.go", `func(b *historyCommandBridge)selectIntent(){return accepted}`, "original command or receipt guard missing"},
 		{"internal/app/history_host.go", `func(a *App)consumeHistoryReport(){a.ExecuteUICommand(request)}`, "original command or receipt guard missing"},
+		{"internal/app/escape.go", `func mutate(p *page) { p.timeline = p.timeline.WithRow(1) }`, "Page part changes outside its owner"},
+		{"internal/app/escape.go", `func mutate(p *page) { keep:=&p.timeline; *keep=other }`, "Page part escapes its owner"},
+		{"internal/app/escape.go", `func mutate() historyPageState { return historyPageState{timeline: replacement} }`, "Page part changes outside its owner"},
+		{"internal/app/history_reading.go", `func(p *page)captureHistoryComponentPose(){p.timeline=p.timeline.WithRow(1)}`, "Page part changes outside its owner"},
+		{"internal/app/escape.go", `func mutate(h *historyHost){h.InstallSelection(other)}`, "Page part changes for a command"},
+		{"internal/feature/history/escape.go", `func bypass(){f:=historyread.ReadWindow;f(ctx,repo,req)}`, "history reader escapes original worker"},
+		{"internal/feature/history/location.go", `func(v Location)Read(){scope.Refreshed(ctx,fresh)}`, "history read guard missing location.go:Read: fresh.Identity()"},
+		{"internal/feature/history/read.go", `func(s State)PrepareRead(){v.Index.CanReuseSummaries(repo,nil)}`, "history read guard missing read.go:PrepareRead: v.Index.CanReuseSummaries(repo, v.Binding)"},
 		{"internal/app/old.go", `func bindHistorySelection(){}`, "retired native business renderer"},
 	} {
 		t.Run(tc.want+"/"+tc.source, func(t *testing.T) {
@@ -73,5 +81,28 @@ func TestHistoryBoundaryRejectsWritableProjectionCallbacksAndReceiptBypass(t *te
 				t.Fatal("review concealed history authority", issues)
 			}
 		})
+	}
+}
+
+func TestHistoryWorkerChangesRequireTheOriginalOwner(t *testing.T) {
+	packages := loadControllers(t, map[string]string{
+		"internal/feature/history/suspension.go": "package history\ntype Suspension struct{}",
+		"internal/app/helper.go": `package app
+ import "xggit/internal/feature/history"
+ type page struct {scan history.Tracker;messages history.Enrichment;pause history.Suspension}
+ func replace(p *page){p.scan=history.Tracker{}}
+ func replaceAlias(s *history.Suspension){*s=history.Suspension{}}
+ func leak(p *page)*history.Enrichment{return &p.messages}
+ func requeue(p *page){p.scan.WithStep()}
+ func interrupt(p *page){p.messages.Interrupted()}
+ func bypass(){history.Canceled()}`,
+	})
+	var r Report
+	checkFeatureControllers(&r, packages)
+	got := strings.Join(r.Violations, "\n") + "\n"
+	for _, fn := range []string{"replace", "replaceAlias", "leak", "requeue", "interrupt", "bypass"} {
+		if !strings.Contains(got, ":"+fn+"\n") {
+			t.Errorf("unprotected worker operation %s: %s", fn, got)
+		}
 	}
 }

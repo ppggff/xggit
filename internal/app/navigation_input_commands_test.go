@@ -21,9 +21,9 @@ func TestNavigatorOpenDefersOrdinaryCommitsAndPreservesSavedCandidates(t *testin
 	recent := gitread.Commit{OID: strings.Repeat("1", 40), Message: "Current recent subject"}
 	ordinary := gitread.Commit{OID: strings.Repeat("2", 40), Message: "Ordinary searchable subject"}
 	favorite := gitread.Commit{OID: strings.Repeat("3", 40), Message: "Current favorite subject"}
-	s.current().commits = []gitread.Commit{recent, ordinary, favorite}
+	s.current().timeline = s.current().timeline.WithCommits([]gitread.Commit{recent, ordinary, favorite})
 	p := newPage(s.repo, "second history tab", "history")
-	p.commits = []gitread.Commit{{OID: recent.OID, Message: "Duplicate subject on second tab"}}
+	p.timeline = p.timeline.WithCommits([]gitread.Commit{{OID: recent.OID, Message: "Duplicate subject on second tab"}})
 	s.pages.Append(p)
 	a.prefs.Recent[s.repo.Identity()] = []bookmark.Bookmark{{Kind: "commit", Target: recent.OID, Label: "old recent label"}}
 	a.prefs.Stars[s.repo.Identity()] = []bookmark.Bookmark{{Kind: "commit", Target: favorite.OID, Label: "old favorite label"}}

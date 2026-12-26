@@ -1,22 +1,23 @@
 package app
 
+// Cross-feature coordination. Pair the immutable selection with the current
+// owner and table projection.
+
 import (
 	"fmt"
-	"slices"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
-	"xggit/internal/historyread"
-	"xggit/internal/rowset"
 )
 
 type historyProjectionState struct {
-	mergeSource             *gitread.Commit
+	mergeSource             history.CommitKey
 	commitCount, mergeCount int
 	mergeIDs                []string
-	rows                    *graph.Row
+	rows                    history.RowsKey
 	count                   int
 	historyGeneration       uint64
 	projection              uint64
@@ -26,18 +27,15 @@ type historyProjectionState struct {
 func historyProjection(p *page) *historyProjectionState {
 	r := &p.historyProjection
 	p.commandIdentity()
-	var first *graph.Row
-	if len(p.graph.Rows) > 0 {
-		first = &p.graph.Rows[0]
-	}
-	rowsChanged := r.index == nil || r.rows != first || r.count != len(p.graph.Rows)
+	first := p.timeline.RowsKey()
+	rowsChanged := r.index == nil || r.rows != first || r.count != p.timeline.Visible()
 	if rowsChanged || r.historyGeneration != p.primaryJob.Seq {
 		r.historyGeneration = p.primaryJob.Seq
 		r.projection++
 	}
 	if rowsChanged {
-		r.rows, r.count = first, len(p.graph.Rows)
-		r.index = p.graph.RowIndex()
+		r.rows, r.count = first, p.timeline.Visible()
+		r.index = p.timeline.RowIndex()
 	}
 	return r
 }
@@ -49,21 +47,20 @@ func historyProjectionToken(p *page) string {
 
 func historySelectionToken(p *page) string {
 	p.commandIdentity()
-	return fmt.Sprintf("selection:%d:%d", p.commandInstance, p.selected.Revision())
+	return p.timeline.SelectionToken(p.commandInstance)
 }
 
 type historySelectionIntent struct {
-	owner        *session
-	page         *page
-	ids          []string
-	chosen       []gitread.Commit // At most two, never retain a large selected set in results.
-	row          int
-	hiddenCursor string
-	before       cmdkernel.Target
-	target       cmdkernel.Target
-	reuse        *cmdexec.Execution
-	ready        bool
-	reveal       bool
+	owner  *session
+	page   *page
+	choice *history.Choice
+	chosen []gitread.Commit // At most two, never retain a large selected set in results.
+
+	before cmdkernel.Target
+	target cmdkernel.Target
+	reuse  *cmdexec.Execution
+	ready  bool
+	reveal bool
 }
 
 func selectionOf(e *cmdexec.Execution) *historySelectionIntent {
@@ -74,196 +71,41 @@ func (a *App) historySelectionPage(args cmdexec.Args) (*session, *page, error) {
 	return a.commandOwnerPageByID(args, func(p *page) bool { return p.historyState() != nil })
 }
 
-// One or two visible commits are the common navigation case. Folded keys use
-// the loaded traversal so a hidden selection keeps its original ordering.
-func smallHistorySelection(p *page, selected *rowset.Set[string]) ([]gitread.Commit, bool) {
-	if selected.Len() == 0 {
-		return nil, true
+func (p *page) selectedProjection() history.Projection {
+	v := history.Projection{State: p.timeline, Instance: p.commandInstance}
+	r := &p.historyProjection
+	if r.rows == p.timeline.RowsKey() && r.count == p.timeline.Visible() {
+		v.Index = r.index
 	}
-	if selected.Len() > 2 || len(p.graph.Rows) == 0 || len(p.commits) != len(p.graph.Rows) {
-		return nil, false
-	}
-	projection := &p.historyProjection
-	if projection.rows != &p.graph.Rows[0] || projection.count != len(p.graph.Rows) {
-		return nil, false
-	}
-	var indices [2]int
-	n := 0
-	for id := range selected.All() {
-		i, ok := projection.index.Lookup(id)
-		if !ok || p.commits[i].OID != id {
-			return nil, false
-		}
-		indices[n] = i
-		n++
-	}
-	if n == 2 && indices[0] > indices[1] {
-		indices[0], indices[1] = indices[1], indices[0]
-	}
-	commits := make([]gitread.Commit, n)
-	for j, i := range indices[:n] {
-		commits[j] = p.commits[i]
-	}
-	return commits, true
+	return v
 }
-
 func (a *App) historyTarget(s *session, p *page) cmdkernel.Target {
-	target := cmdkernel.Target{Owner: a.historyOwner(s, p), SelectionCount: p.selected.Len(), SelectionKey: historySelectionToken(p)}
-	if p.selected.Len() <= 2 {
-		for _, commit := range selectedHistory(p) {
-			target.ObjectIDs = append(target.ObjectIDs, commit.OID)
-		}
-	}
-	return target
+	p.commandIdentity()
+	v := p.selectedProjection()
+	v.Owner = a.historyOwner(s, p)
+	return v.Target()
 }
-
+func (a *App) selectionProjection(s *session, p *page) history.Projection {
+	token := historyProjectionToken(p)
+	v := p.selectedProjection()
+	v.Owner = a.historyOwner(s, p)
+	v.Token = token
+	return v
+}
 func (a *App) resolveHistorySelection(args cmdexec.Args) (*historySelectionIntent, error) {
 	s, p, err := a.historySelectionPage(args)
 	if err != nil {
 		return nil, err
 	}
-	projection := historyProjection(p)
-	if args.ProjectionToken != "" && args.ProjectionToken != historyProjectionToken(p) {
-		return nil, fmt.Errorf("历史行已变化，请重新查询")
+	choice, err := a.selectionProjection(s, p).Choose(history.SelectRequest{Repository: args.Repository, Page: args.Page, Mode: args.Mode, Commits: args.Commits, Cursor: args.Cursor, Target: args.Target, ProjectionToken: args.ProjectionToken, SelectionToken: args.SelectionToken, First: args.First, Last: args.Last, Operation: args.Operation, Ranges: args.Ranges}, args.Present)
+	if err != nil {
+		return nil, err
 	}
-	if args.SelectionToken != "" && args.SelectionToken != historySelectionToken(p) {
-		return nil, fmt.Errorf("选集已变化，请重新查询")
-	}
-	allowed := map[string]map[string]bool{
-		"replace": {"commits": true}, "all": {}, "clear": {}, "toggle": {"target": true},
-		"range": {"first": true, "last": true, "operation": true}, "ranges": {"ranges": true},
-	}
-	fields, ok := allowed[args.Mode]
-	if !ok {
-		return nil, fmt.Errorf("请选择选择方式")
-	}
-	for key := range args.Present {
-		if !fields[key] && key != "mode" && key != "page" && key != "repository" && key != "projectionToken" && key != "selectionToken" && key != "cursor" {
-			return nil, fmt.Errorf("选择方式不接受参数：%s", key)
-		}
-	}
-	if args.Mode != "clear" && args.Mode != "replace" && args.ProjectionToken == "" {
-		return nil, fmt.Errorf("批量选择需要历史行版本")
-	}
-	if (args.Mode == "toggle" || args.Mode == "ranges" || args.Mode == "range" && args.Operation != "replace") && args.SelectionToken == "" {
-		return nil, fmt.Errorf("增减选择需要选集版本")
-	}
-	check := func(id string) (int, error) {
-		row, ok := projection.index.Lookup(id)
-		if !ok || !historyread.FixedRevision(id) {
-			return 0, fmt.Errorf("提交不在当前可选择历史中：%s", id)
-		}
-		return row, nil
-	}
-	var selected rowset.Set[string]
-	if args.Mode == "toggle" || args.Mode == "ranges" || args.Mode == "range" && args.Operation != "replace" {
-		for id := range p.selected.All() {
-			selected.Add(id)
-		}
-	}
-	switch args.Mode {
-	case "replace":
-		if args.Commits == nil {
-			return nil, fmt.Errorf("请提供提交数组，清空可使用空数组")
-		}
-		for _, id := range args.Commits {
-			if _, err := check(id); err != nil {
-				return nil, err
-			}
-			selected.Add(id)
-		}
-	case "all":
-		for _, row := range p.graph.Rows {
-			selected.Add(row.Commit.OID)
-		}
-	case "toggle":
-		if _, err := check(args.Target); err != nil {
-			return nil, err
-		}
-		if selected.Has(args.Target) {
-			selected.Remove(args.Target)
-		} else {
-			selected.Add(args.Target)
-		}
-	case "range", "ranges":
-		ranges := args.Ranges
-		if args.Mode == "range" {
-			ranges = []cmdexec.SelectionRange{{First: args.First, Last: args.Last, Operation: args.Operation}}
-		}
-		if len(ranges) == 0 && args.Mode == "ranges" { /* Cursor-only change is valid. */
-		}
-		for _, r := range ranges {
-			lo, err := check(r.First)
-			if err != nil {
-				return nil, err
-			}
-			hi, err := check(r.Last)
-			if err != nil {
-				return nil, err
-			}
-			if lo > hi {
-				lo, hi = hi, lo
-			}
-			if r.Operation != "replace" && r.Operation != "add" && r.Operation != "remove" {
-				return nil, fmt.Errorf("区间操作无效")
-			}
-			if r.Operation == "replace" {
-				selected.Clear()
-			}
-			for i := lo; i <= hi; i++ {
-				id := p.graph.Rows[i].Commit.OID
-				if r.Operation == "remove" {
-					selected.Remove(id)
-				} else {
-					selected.Add(id)
-				}
-			}
-		}
-	}
-	intent := &historySelectionIntent{owner: s, page: p, row: p.row, before: a.historyTarget(s, p)}
-	candidates := p.commits
-	if small, ok := smallHistorySelection(p, &selected); ok {
-		candidates = small
-	}
-	for _, commit := range candidates {
-		if selected.Has(commit.OID) {
-			intent.ids = append(intent.ids, commit.OID)
-			if len(intent.chosen) < 2 {
-				intent.chosen = append(intent.chosen, commit)
-			}
-		}
-	}
-	if len(intent.ids) > 2 {
-		intent.chosen = nil
-	}
-	if args.Cursor != "" {
-		intent.row, err = check(args.Cursor)
-		if err != nil {
-			return nil, err
-		}
-	} else if len(intent.ids) > 0 {
-		cursor := intent.ids[0]
-		if selected.Has(historyGraphCursor(p)) && (args.Mode == "toggle" || args.Mode == "range" && args.Operation != "replace" || args.Mode == "ranges") {
-			cursor = historyGraphCursor(p)
-		}
-		if row, visible := projection.index.Lookup(cursor); visible {
-			intent.row = row
-		} else {
-			intent.row, intent.hiddenCursor = -1, cursor
-		}
-	} else {
-		intent.row = -1
-	}
-	intent.target = cmdkernel.Target{Owner: intent.before.Owner, SelectionCount: len(intent.ids)}
-	if len(intent.ids) <= 2 {
-		intent.target.ObjectIDs = slices.Clone(intent.ids)
-	}
-	// Same-set reselect keeps the revision so an in-flight typed read remains valid.
-	next := p.selected.Revision()
-	if !p.selected.Is(intent.ids) {
-		next++
-	}
-	intent.target.SelectionKey = fmt.Sprintf("selection:%d:%d", p.commandInstance, next)
+	return a.bindSelection(s, p, choice), nil
+}
+func (a *App) bindSelection(s *session, p *page, choice *history.Choice) *historySelectionIntent {
+	before, after := choice.Targets()
+	intent := &historySelectionIntent{owner: s, page: p, choice: choice, chosen: choice.Commits(), before: before, target: after}
 	if len(intent.chosen) == 1 && selectedCommitMatches(p, intent.chosen[0]) {
 		intent.ready = detailMatchesSnapshot(p) && !p.detailJob.Busy && !p.fileJob.Busy && p.detailJob.Result != "input_blocked" && p.fileJob.Result != "input_blocked"
 		for _, j := range []*cmdexec.Slot{&p.detailJob, &p.fileJob} {
@@ -276,7 +118,7 @@ func (a *App) resolveHistorySelection(args cmdexec.Args) (*historySelectionInten
 			}
 		}
 	}
-	return intent, nil
+	return intent
 }
 
 func selectedCommitMatches(p *page, c gitread.Commit) bool {
@@ -287,31 +129,8 @@ func selectedCommitMatches(p *page, c gitread.Commit) bool {
 	if c.Shallow {
 		old = ""
 	}
-	return p.selected.Len() == 1 && p.selected.Has(c.OID) && p.commit.OID == c.OID && p.Comparison.New == c.OID && p.Comparison.Old == old && p.Scope == "" && p.detailJob.Err == "" && p.fileJob.Err == ""
+	return p.timeline.Selected().Len() == 1 && p.timeline.Selected().Has(c.OID) && p.commit.OID == c.OID && p.Comparison.New == c.OID && p.Comparison.Old == old && p.Scope == "" && p.detailJob.Err == "" && p.fileJob.Err == ""
 }
 
-func hasSelectedHistory(p *page) bool {
-	if p.selected.Len() == 0 {
-		return false
-	}
-	for _, co := range p.commits {
-		if p.selected.Has(co.OID) {
-			return true
-		}
-	}
-	return false
-}
-
-func selectedHistory(p *page) []gitread.Commit {
-	if small, ok := smallHistorySelection(p, &p.selected); ok {
-		return small
-	}
-	var out []gitread.Commit
-	// Use the loaded traversal, not folded rows; a folded selected commit remains selected.
-	for _, co := range p.commits {
-		if p.selected.Has(co.OID) {
-			out = append(out, co)
-		}
-	}
-	return out
-}
+func hasSelectedHistory(p *page) bool          { return p.timeline.HasSelection() }
+func selectedHistory(p *page) []gitread.Commit { return p.selectedProjection().SelectedCommits() }

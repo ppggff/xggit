@@ -30,12 +30,12 @@ func TestCombinedConditionsAreShownAsText(t *testing.T) {
 	if got := recentTargetDetail(visit); got != q.SearchLabel() {
 		t.Error("recent page", got)
 	}
-	draft := p.draft
-	p.draft = p.draft.Show(q)
+	draft := p.timeline.Draft()
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().Show(q))
 	if form := a.commandFormDefaults("history.search"); form["query"] != "" || form["regexp"] != "false" {
 		t.Error("command form starts with", form["query"], form["regexp"])
 	}
-	p.draft = draft
+	p.timeline = p.timeline.WithDraft(draft)
 
 	state, _ := json.Marshal(operations.Snapshot[savedPage]{Page: &savedPage{Title: page.title, Kind: page.kind, Query: q}})
 	if got := operations.Describe(state, wordsIn("en")); !strings.Contains(got, "\nCombined: "+q.SearchLabel()) || strings.Contains(got, "{") {

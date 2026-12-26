@@ -11,7 +11,7 @@ import (
 func TestHistorySlashTypeChooserPreservesDraftAndUsesCommand(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	readRun(t, a, wait, "search.input", cmdexec.Args{Query: cmdexec.Text("未提交草稿"), Kind: "commit"})
-	before := p.query
+	before := p.timeline.Query()
 	r := historyui.New()
 	tt := ui.NewTester(func(c *ui.Context) {
 		f := a.projectHistory(c, a.current(), p)
@@ -27,8 +27,8 @@ func TestHistorySlashTypeChooserPreservesDraftAndUsesCommand(t *testing.T) {
 	tt.Type("作者")
 	tt.Key(0, ui.KeyEnter)
 	tt.Frame()
-	if p.draft.Kind() != "作者" || p.draft.Text() != "未提交草稿" || !reflect.DeepEqual(p.query, before) {
-		t.Fatal("type changed applied search or draft", p.draft.Kind(), p.draft.Text(), p.query)
+	if p.timeline.Draft().Kind() != "作者" || p.timeline.Draft().Text() != "未提交草稿" || !reflect.DeepEqual(p.timeline.Query(), before) {
+		t.Fatal("type changed applied search or draft", p.timeline.Draft().Kind(), p.timeline.Draft().Text(), p.timeline.Query())
 	}
 	last := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
 	if last.CommandID != "search.input" || last.Status != "completed" {
@@ -37,11 +37,11 @@ func TestHistorySlashTypeChooserPreservesDraftAndUsesCommand(t *testing.T) {
 	if err := tt.Click("恢复综合搜索"); err != nil {
 		t.Fatal(err)
 	}
-	if p.draft.Kind() != "提交" || p.draft.Text() != "未提交草稿" {
+	if p.timeline.Draft().Kind() != "提交" || p.timeline.Draft().Text() != "未提交草稿" {
 		t.Fatal("clear type lost draft")
 	}
 	fresh := restorePresentationPage(t, p)
-	if fresh.draft.Kind() != p.draft.Kind() || fresh.draft.Text() != p.draft.Text() {
+	if fresh.timeline.Draft().Kind() != p.timeline.Draft().Kind() || fresh.timeline.Draft().Text() != p.timeline.Draft().Text() {
 		t.Fatal("draft/type not restored")
 	}
 	// A slash at the start opens a transient chooser, without entering the draft.
@@ -54,7 +54,7 @@ func TestHistorySlashTypeChooserPreservesDraftAndUsesCommand(t *testing.T) {
 	if _, ok := tt.Find("筛选搜索类型"); !ok {
 		t.Fatal("slash did not open chooser")
 	}
-	if p.draft.Text() != "" {
+	if p.timeline.Draft().Text() != "" {
 		t.Fatal("slash leaked into draft")
 	}
 	tt.Key(0, ui.KeyEscape)
@@ -64,7 +64,7 @@ func TestHistorySlashTypeChooserPreservesDraftAndUsesCommand(t *testing.T) {
 	}
 	tt.Type("src")
 	tt.Type("/")
-	if p.draft.Text() != "src/" {
-		t.Fatal("ordinary slash consumed", p.draft.Text())
+	if p.timeline.Draft().Text() != "src/" {
+		t.Fatal("ordinary slash consumed", p.timeline.Draft().Text())
 	}
 }

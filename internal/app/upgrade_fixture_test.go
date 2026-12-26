@@ -54,8 +54,8 @@ func TestWriteUpgradeAcceptanceFixture(t *testing.T) {
 	a.prefs.Theme = "accent-light"
 	a.prefs.Language = "zh-Hans"
 	p := newPage(r, "history", "history")
-	p.query = gitread.Query{Text: "BASE", Kind: "提交信息", Limit: 200}
-	p.draft = p.draft.WithText("UNSUBMITTED upgrade 草稿").WithKind("提交信息")
+	p.timeline = p.timeline.WithQuery(gitread.Query{Text: "BASE", Kind: "提交信息", Limit: 200})
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("UNSUBMITTED upgrade 草稿").WithKind("提交信息"))
 	s := &session{repo: r, pages: workspacenav.Of(p)}
 	if s.current() == nil {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
@@ -64,8 +64,8 @@ func TestWriteUpgradeAcceptanceFixture(t *testing.T) {
 	if s.current() == nil {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
 	}
-	s.current().included = map[string]bool{}
-	s.current().hidden = map[string]bool{}
+	s.current().timeline = s.current().timeline.WithIncluded(map[string]bool{})
+	s.current().timeline = s.current().timeline.WithHidden(map[string]bool{})
 	a.sessions = workspacenav.Of(s)
 	openUpdates(a, true)
 	data, err := a.workspaceSnapshot()

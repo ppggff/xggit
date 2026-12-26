@@ -46,8 +46,8 @@ func TestRecentPagesRealSSH(t *testing.T) {
 	if s.current() == nil {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
 	}
-	s.current().included = map[string]bool{}
-	s.current().hidden = map[string]bool{}
+	s.current().timeline = s.current().timeline.WithIncluded(map[string]bool{})
+	s.current().timeline = s.current().timeline.WithHidden(map[string]bool{})
 	a.sessions = workspacenav.Of(s)
 	t.Cleanup(func() {
 		s.stop()
@@ -82,10 +82,10 @@ func TestRecentPagesRealSSH(t *testing.T) {
 		closePageForTest(t, a, s)
 		readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: recentPageID(v)})
 		opened := s.current()
-		if string(opened.kind) != kind || opened.repo.Identity() != r.Identity() || opened.repo.Path != r.Path || navPageLocator(opened) != r.Head || opened.query.Path != "README.md" {
+		if string(opened.kind) != kind || opened.repo.Identity() != r.Identity() || opened.repo.Path != r.Path || navPageLocator(opened) != r.Head || opened.timeline.Query().Path != "README.md" {
 			t.Fatal("SSH reopened another source, worktree or revision")
 		}
-		if kind == "file" && len(opened.commits) == 0 || kind == "blame" && len(opened.blame.Lines()) == 0 {
+		if kind == "file" && opened.timeline.Len() == 0 || kind == "blame" && len(opened.blame.Lines()) == 0 {
 			t.Fatal("SSH primary data missing")
 		}
 		t.Logf("reopened %s @ %s via %s", kind, r.Head, cfg.EffectiveAdapter())

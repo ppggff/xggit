@@ -235,7 +235,7 @@ func TestDetailPendingSelectionArchivesLatestPoseToOriginalDisplayedDocument(t *
 		t.Fatal("native info did not scroll")
 	}
 	old := p.detail.shown
-	r := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.commits[1].OID}})
+	r := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.timeline.ID(1)}})
 	if r.Status != "accepted" || displayedDetailPage(p) != p || !detailTargetPending(p) {
 		t.Fatal("fixture did not enter new-target placeholder")
 	}
@@ -266,7 +266,7 @@ func TestDetailFrozenMenuAndOldInfoPressRejectReplacedTarget(t *testing.T) {
 	if len(tt.Menu()) == 0 {
 		t.Fatal("missing real commit menu")
 	}
-	r := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.commits[1].OID}})
+	r := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.timeline.ID(1)}})
 	r = finishHistorySelection(t, a, queue, r)
 	if r.Status != "completed" {
 		t.Fatal(r.Status, r.Error)
@@ -500,7 +500,7 @@ func TestDetailNativeIdentityStashAndWorkingControlsShareSemanticImplementations
 	}
 	r := wait(mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]))
 	identity := s.current()
-	if r.CommandID != "identity.search" || r.Status != "completed" || identity == p || identity.query.Kind != "作者" || identity.query.Text != searchterm.Identity(p.commit.Author, p.commit.Identity().Email) {
+	if r.CommandID != "identity.search" || r.Status != "completed" || identity == p || identity.timeline.Query().Kind != "作者" || identity.timeline.Query().Text != searchterm.Identity(p.commit.Author, p.commit.Identity().Email) {
 		t.Fatal("identity menu did not apply original role/query", r.Status, r.Error, a.error)
 	}
 	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})

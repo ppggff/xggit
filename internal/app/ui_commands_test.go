@@ -33,8 +33,8 @@ func testUICommandExecution(t *testing.T, id string) *cmdexec.Execution {
 }
 func TestUIStateQueryIsStableDetachedAndSeparatesDraftFromApplied(t *testing.T) {
 	a, _, p := operationFixture(t)
-	p.query = gitread.Query{Text: "applied", Tips: []string{"abc"}, Filters: []gitread.HistoryFilter{{Path: "src"}}}
-	p.draft = p.draft.WithText("unsent draft")
+	p.timeline = p.timeline.WithQuery(gitread.Query{Text: "applied", Tips: []string{"abc"}, Filters: []gitread.HistoryFilter{{Path: "src"}}})
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsent draft"))
 	one := a.UIState()
 	two := a.UIState()
 	if one.Token != two.Token {
@@ -46,14 +46,14 @@ func TestUIStateQueryIsStableDetachedAndSeparatesDraftFromApplied(t *testing.T) 
 	}
 	one.Repositories[0].Pages[0].Applied.Tips[0] = "mutated"
 	one.Repositories[0].Pages[0].Applied.Filters[0].Path = "mutated"
-	if p.query.Tips[0] != "abc" || p.query.Filters[0].Path != "src" {
+	if p.timeline.Query().Tips[0] != "abc" || p.timeline.Query().Filters[0].Path != "src" {
 		t.Fatal("query snapshot aliases live state")
 	}
 	result := a.ExecuteUICommand(a.pageCommandRequest("ui.state", "{}"))
 	if result.Status != "completed" || len(a.actions.Snapshot()) != 0 || a.UIState().Token != two.Token {
 		t.Fatal("state query mutated application", result)
 	}
-	p.draft = p.draft.WithText("another draft")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("another draft"))
 	if a.UIState().Token == two.Token {
 		t.Fatal("draft changes missing from revision")
 	}
@@ -206,9 +206,10 @@ func TestCommandFileSourcePreservesRenameOldSideAndExplicitTargets(t *testing.T)
 }
 func TestRepeatedEmptyLocateSearchRemainsInvalid(t *testing.T) {
 	a, _, p := operationFixture(t)
-	p.draft = p.draft.WithKind("提交 ID / 引用")
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithKind("提交 ID / 引用"))
 	for i := 0; i < 2; i++ {
-		if _, err := prepareHistorySearchCommand(a, commandRequest("history.search", `{}`), cmdexec.Args{Query: cmdexec.Text("")}); err == nil {
+		d, _ := findCommand("history.search")
+		if _, err := d.formalRoute.prepare(a, commandRequest("history.search", `{"query":""}`), cmdexec.Args{}); err == nil {
 			t.Fatal("empty locate accepted")
 		}
 	}

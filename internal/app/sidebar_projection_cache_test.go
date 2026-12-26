@@ -60,7 +60,7 @@ func TestSidebarSelectedModeInvalidatesOnScopeChange(t *testing.T) {
 	p := s.current()
 	p.sidebar = p.sidebar.WithMode("选定引用")
 	p.sidebar = p.sidebar.WithCollapsed(map[string]bool{"REMOTE / origin": false})
-	p.referenceMode = "all"
+	p.timeline = p.timeline.WithReferenceMode("all")
 	count := func() int {
 		n := 0
 		for _, r := range a.sideRows(s) {
@@ -74,11 +74,11 @@ func TestSidebarSelectedModeInvalidatesOnScopeChange(t *testing.T) {
 		t.Fatalf("all scope: %d", n)
 	}
 	full := a.sidebarProjectionToken(s)
-	p.referenceMode = "selected"
+	p.timeline = p.timeline.WithReferenceMode("selected")
 	if n := count(); n != 0 || a.sidebarProjectionToken(s) == full {
 		t.Fatalf("empty selection reused all references: count=%d sameToken=%v", n, a.sidebarProjectionToken(s) == full)
 	}
-	p.included = map[string]bool{s.refs[0].Name: true}
+	p.timeline = p.timeline.WithIncluded(map[string]bool{s.refs[0].Name: true})
 	if n := count(); n != 1 {
 		t.Fatalf("selected scope: %d", n)
 	}
@@ -95,7 +95,7 @@ func TestSidebarSelectedModeInvalidatesOnScopeChange(t *testing.T) {
 	// This dependency is confined to the selected-only view.
 	p.sidebar = p.sidebar.WithMode("全部")
 	all := a.sidebarProjectionToken(s)
-	p.referenceMode = "all"
+	p.timeline = p.timeline.WithReferenceMode("all")
 	if a.sidebarProjectionToken(s) != all {
 		t.Fatal("unrelated scope change invalidated unfiltered rows")
 	}
@@ -123,7 +123,7 @@ func TestSidebarSelectedModeFollowsHistoryScope(t *testing.T) {
 		t.Fatal("accepted expansion for stale scope", result.Status)
 	}
 	runScope(t, a, wait, "include", topic, cmdexec.Bool(false))
-	if !visible(main) || !visible(topic) || p.referenceMode != "all" {
+	if !visible(main) || !visible(topic) || p.timeline.ReferenceMode() != "all" {
 		t.Fatal("last removal did not restore all branches")
 	}
 	if !reflect.DeepEqual(before, viewerFingerprint(t, p.repo.Path)) {
@@ -235,8 +235,8 @@ func TestSidebarClosedGroupsCountMatchesWithoutInstallingDefaults(t *testing.T) 
 	p.sidebar = p.sidebar.WithCollapsed(map[string]bool{"BRANCHES": false, "TAGS": false, "REMOTE / origin": false})
 	p.sidebar = p.sidebar.WithMode("仅引用")
 	p.scopeRefs = map[string]bool{s.refs[0].Name: true}
-	p.hidden = map[string]bool{s.refs[0].Name: true}
-	p.included = map[string]bool{s.refs[0].Name: true}
+	p.timeline = p.timeline.WithHidden(map[string]bool{s.refs[0].Name: true})
+	p.timeline = p.timeline.WithIncluded(map[string]bool{s.refs[0].Name: true})
 	if len(a.sideRows(s)) != 0 {
 		t.Fatal("hidden references must stay hidden in scoped rows")
 	}

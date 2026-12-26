@@ -60,7 +60,7 @@ func TestReadLifecycleRepositoryInstallBindingAndCatalogReuse(t *testing.T) {
 	git := a.prefs.GitExecutable
 	a.prefs.GitExecutable = "/nonexistent/k2j-git"
 	r = waitReadLifecycle(t, a, q, r)
-	if r.Status != "completed" || a.sessions.Len() != 1 || !reflect.DeepEqual(lifecycleFacts(r), []string{"repository.installed"}) || len(a.current().current().commits) == 0 {
+	if r.Status != "completed" || a.sessions.Len() != 1 || !reflect.DeepEqual(lifecycleFacts(r), []string{"repository.installed"}) || len(a.current().current().timeline.Commits()) == 0 {
 		t.Fatal(r)
 	}
 	for _, task := range r.Tasks {
@@ -170,7 +170,7 @@ func TestReadLifecycleRefreshBackgroundAndRetiredTargets(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			a, p, _ := readingFixture(t)
 			s := a.current()
-			p.files, p.draft = p.files.WithOptions(p.files.Options().WithFilter("unsubmitted filter")), p.draft.WithText("unsubmitted query")
+			p.files, p.timeline = p.files.WithOptions(p.files.Options().WithFilter("unsubmitted filter")), p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted query"))
 			other := newPage(p.repo, "other", "tag")
 			s.pages.Append(other)
 			s.pages.SelectAt(1)
@@ -190,7 +190,7 @@ func TestReadLifecycleRefreshBackgroundAndRetiredTargets(t *testing.T) {
 			}
 			r = waitReadLifecycle(t, a, q, r)
 			if mode == "background" {
-				if r.Status != "completed" || s.current() != other || p.draft.Text() != "unsubmitted query" || p.files.Options().Filter() != "unsubmitted filter" || r.Receipts[0].Effects[0].Kind != "repository.refreshed" {
+				if r.Status != "completed" || s.current() != other || p.timeline.Draft().Text() != "unsubmitted query" || p.files.Options().Filter() != "unsubmitted filter" || r.Receipts[0].Effects[0].Kind != "repository.refreshed" {
 					t.Fatal(r)
 				}
 			} else if r.Status != "canceled" || p.repo != oldRepo || len(r.Receipts) != 0 {
@@ -216,9 +216,9 @@ func TestReadLifecycleRecentRebuildAndReuseFacts(t *testing.T) {
 			}
 			if kind == "search" {
 				applied := p.search.Query().Text
-				p.draft = p.draft.WithText("unsubmitted different search")
+				p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted different search"))
 				r = readRun(t, a, wait, "page.refresh", cmdexec.Args{})
-				if p.draft.Text() != "unsubmitted different search" || p.search.Query().Text != applied {
+				if p.timeline.Draft().Text() != "unsubmitted different search" || p.search.Query().Text != applied {
 					t.Fatal("refresh submitted a draft", r)
 				}
 			}
@@ -274,7 +274,7 @@ func TestReadLifecycleRefreshColdCrossWorktreePage(t *testing.T) {
 	s.pages.Append(q)
 	queue := fileSelectionQueue(a)
 	r := waitReadLifecycle(t, a, queue, a.ExecuteUICommand(a.pageCommandRequest("page.refresh", string(cmdexec.EncodeArgs(cmdexec.Args{Page: q.id})))))
-	if r.Status != "completed" || q.repo.Path != dir || q.restoring() || len(q.commits) == 0 || !reflect.DeepEqual(lifecycleFacts(r), []string{"page.restored"}) {
+	if r.Status != "completed" || q.repo.Path != dir || q.restoring() || q.timeline.Len() == 0 || !reflect.DeepEqual(lifecycleFacts(r), []string{"page.restored"}) {
 		t.Fatal("cross-worktree restoration lost its continuation", r)
 	}
 	s.stop()

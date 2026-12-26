@@ -96,7 +96,7 @@ func TestHistoryGraphMenuEnablesColumnDragging(t *testing.T) {
 	if !graphOK || !nextOK || len(a.commands.order) != roots {
 		t.Fatal("showing the column headers did not act as a local control", graph, next)
 	}
-	width := min(float32(160), max(float32(60), historyview.GraphCanvasWidth(p.graph.Lanes, a.prefs.GraphLaneSpacing)))
+	width := min(float32(160), max(float32(60), historyview.GraphCanvasWidth(p.timeline.Lanes(), a.prefs.GraphLaneSpacing)))
 	x, y := next.X-12, graph.Y+graph.H/2
 	tt.Press(x, y)
 	tt.Move(x+30, y)
@@ -139,7 +139,7 @@ func TestHistoryGraphOptionDragsColumnWithoutHeader(t *testing.T) {
 	tt.HoldModifiers(0)
 	tt.Release(x+30, y)
 	tt.Frame()
-	width := min(float32(160), max(float32(60), historyview.GraphCanvasWidth(p.graph.Lanes, a.prefs.GraphLaneSpacing)))
+	width := min(float32(160), max(float32(60), historyview.GraphCanvasWidth(p.timeline.Lanes(), a.prefs.GraphLaneSpacing)))
 	if a.tabLayouts[p.kind].Primary.Widths["graph"] != width+30 || len(a.commands.order) != roots+1 {
 		t.Fatal("graph edge did not commit one resize", a.tabLayouts[p.kind].Primary, a.error)
 	}

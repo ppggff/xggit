@@ -26,9 +26,17 @@ func TestExternalHistoryPreservesDraftSelectionBodyAndReading(t *testing.T) {
 	a, p, q := historyReadFixture(t)
 	a.prefs.HistoryBatch = 1
 	s := a.current()
-	p.query.Text = ""
-	p.query.Kind = ""
-	p.draft = p.draft.WithText("unsent draft").WithFilter(gitread.HistoryFilter{Path: "unsent path"})
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Text = ""
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Kind = ""
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsent draft").WithFilter(gitread.HistoryFilter{Path: "unsent path"}))
 	p.restoreHistoryPosition(stdwidgets.ListPosition{Row: 1, Offset: 3})
 	originalBody := p.fileBody.Model()
 	original := capturePage(p)
@@ -58,8 +66,8 @@ func TestExternalHistoryPreservesDraftSelectionBodyAndReading(t *testing.T) {
 	a.maintainExternalReads()
 	externalDrain(t, a, p, q)
 	got := capturePage(p)
-	if p.externalDirty || len(p.commits) != 3 || got.Commit != original.Commit || got.TopCommit != original.TopCommit || got.SearchText != original.SearchText || !reflect.DeepEqual(got.Inputs, original.Inputs) || p.fileBody.Model() != originalBody || len(a.commands.executions) != commands || s.locateJob.Seq != locSeq {
-		t.Fatalf("preservation mismatch dirty=%v count=%d old=%+v got=%+v", p.externalDirty, len(p.commits), original, got)
+	if p.externalDirty || p.timeline.Len() != 3 || got.Commit != original.Commit || got.TopCommit != original.TopCommit || got.SearchText != original.SearchText || !reflect.DeepEqual(got.Inputs, original.Inputs) || p.fileBody.Model() != originalBody || len(a.commands.executions) != commands || s.locateJob.Seq != locSeq {
+		t.Fatalf("preservation mismatch dirty=%v count=%d old=%+v got=%+v", p.externalDirty, p.timeline.Len(), original, got)
 	}
 }
 func TestExternalHistoryRejectsLateDraftAndPanelChange(t *testing.T) {
@@ -74,7 +82,7 @@ func TestExternalHistoryRejectsLateDraftAndPanelChange(t *testing.T) {
 				t.Fatal("auto read interfered with command restore state")
 			}
 			if change == "draft" {
-				p.draft = p.draft.WithText("newer unsent")
+				p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("newer unsent"))
 			} else {
 				p.filesHidden = !p.filesHidden
 			}
@@ -82,7 +90,7 @@ func TestExternalHistoryRejectsLateDraftAndPanelChange(t *testing.T) {
 			if !p.externalDirty || p.fileBody.Model() != original {
 				t.Fatal("late result published")
 			}
-			if change == "draft" && p.draft.Text() != "newer unsent" {
+			if change == "draft" && p.timeline.Draft().Text() != "newer unsent" {
 				t.Fatal("draft overwritten")
 			}
 		})
@@ -217,8 +225,8 @@ func TestExternalDefersPendingFileSelection(t *testing.T) {
 }
 func TestExternalPresentationKeyStableForSelectionsAndDirectories(t *testing.T) {
 	a, p, _ := historyReadFixture(t)
-	p.selected.Add("one")
-	p.selected.Add("two")
+	p.timeline = p.timeline.Adding("one")
+	p.timeline = p.timeline.Adding("two")
 	p.files = p.files.Opening("src")
 	p.files = p.files.Opening("docs")
 	key := externalPageKey(a.current(), p)
@@ -231,17 +239,25 @@ func TestExternalPresentationKeyStableForSelectionsAndDirectories(t *testing.T) 
 func TestExternalHistoryKeepsFilteredExpansionAndActualWindowStart(t *testing.T) {
 	a, p, q := historyReadFixture(t)
 
-	p.query.Text = ""
-	p.query.Kind = ""
-	p.historyStart = 1
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Text = ""
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Kind = ""
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
+	p.timeline = p.timeline.WithStart(1)
 	p.files = p.files.Opening("before-filter").WithOptions(p.files.Options().WithFilter("current")).Arranged(false, false)
 	p.closeFolders()
 	p.files = p.files.Opening("matching/current")
 	p.externalDirty = true
 	a.maintainExternalReads()
 	externalDrain(t, a, p, q)
-	if p.historyStart != 0 || p.query.Skip != 0 {
-		t.Fatal("anchor shifted window but restored obsolete skip", p.historyStart, p.query.Skip)
+	if p.timeline.Start() != 0 || p.timeline.Query().Skip != 0 {
+		t.Fatal("anchor shifted window but restored obsolete skip", p.timeline.Start(), p.timeline.Query().Skip)
 	}
 	if !p.files.Opened("matching/current") || p.files.Opened("before-filter") {
 		t.Fatal("filtered live expansion was overwritten")
@@ -251,22 +267,30 @@ func TestExternalObservationKeepsMultipleBranchScope(t *testing.T) {
 	a, p, q := historyReadFixture(t)
 	s := a.current()
 	for _, branch := range []string{"include-one", "include-two"} {
-		if out, e := exec.Command("git", "-C", p.repo.Path, "branch", branch, map[string]string{"include-one": p.commits[0].OID, "include-two": p.commits[1].OID}[branch]).CombinedOutput(); e != nil {
+		if out, e := exec.Command("git", "-C", p.repo.Path, "branch", branch, map[string]string{"include-one": p.timeline.ID(0), "include-two": p.timeline.ID(1)}[branch]).CombinedOutput(); e != nil {
 			t.Fatal(e, string(out))
 		}
 	}
-	s.current().included = map[string]bool{"refs/heads/include-one": true, "refs/heads/include-two": true}
-	s.current().hidden = map[string]bool{"refs/heads/not-included": true}
-	p.query.Text = ""
-	p.query.Kind = ""
-	p.draft = p.draft.WithText("scope draft")
-	beforeIncluded, beforeHidden := cmdkernel.Key(s.current().included), cmdkernel.Key(s.current().hidden)
+	s.current().timeline = s.current().timeline.WithIncluded(map[string]bool{"refs/heads/include-one": true, "refs/heads/include-two": true})
+	s.current().timeline = s.current().timeline.WithHidden(map[string]bool{"refs/heads/not-included": true})
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Text = ""
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
+	{
+		nextQuery := p.timeline.Query()
+		nextQuery.Kind = ""
+		p.timeline = p.timeline.WithQuery(nextQuery)
+	}
+	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("scope draft"))
+	beforeIncluded, beforeHidden := cmdkernel.Key(s.current().timeline.Included()), cmdkernel.Key(s.current().timeline.Hidden())
 	a.maintainExternalReads()
 	externalDrain(t, a, p, q)
 	a.maintainExternalReads()
 	externalDrain(t, a, p, q)
-	if cmdkernel.Key(s.current().included) != beforeIncluded || cmdkernel.Key(s.current().hidden) != beforeHidden || p.draft.Text() != "scope draft" || len(p.query.Tips) != 2 {
-		t.Fatal("observation changed branch range", p.query.Tips)
+	if cmdkernel.Key(s.current().timeline.Included()) != beforeIncluded || cmdkernel.Key(s.current().timeline.Hidden()) != beforeHidden || p.timeline.Draft().Text() != "scope draft" || len(p.timeline.Query().Tips) != 2 {
+		t.Fatal("observation changed branch range", p.timeline.Query().Tips)
 	}
 }
 func TestHeadlessWorkspaceFrameDoesNotStartObserver(t *testing.T) {

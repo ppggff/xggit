@@ -18,7 +18,7 @@ import (
 func TestNavigationReadMatrix(t *testing.T) {
 	a, home, wait := readingFixture(t)
 	readRun(t, a, wait, "history.search", cmdexec.Args{Page: home.id, Query: cmdexec.Text(""), Kind: "commit"})
-	readRun(t, a, wait, "history.select", cmdexec.Args{Page: home.id, Mode: "replace", Commits: []string{home.commits[0].OID, home.commits[1].OID}})
+	readRun(t, a, wait, "history.select", cmdexec.Args{Page: home.id, Mode: "replace", Commits: []string{home.timeline.ID(0), home.timeline.ID(1)}})
 	readRun(t, a, wait, "comparison.pin", cmdexec.Args{Page: home.id})
 	fixed := a.current().current()
 	for _, name := range []string{"README.md", "other.txt"} {
@@ -324,8 +324,8 @@ func TestPinnedHistoryAfterObservedHeadChange(t *testing.T) {
 	target := a.UIState().Repositories[0].RecentPages[0].ID
 	readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: target})
 	p := a.current().current()
-	if p.kind != "revision" || len(p.query.Tips) == 0 {
-		t.Fatal("missing pinned history", p.kind, p.query)
+	if p.kind != "revision" || len(p.timeline.Query().Tips) == 0 {
+		t.Fatal("missing pinned history", p.kind, p.timeline.Query())
 	}
 	q := fileSelectionQueue(a)
 	wait = waitReadQueue(a, q, t)
@@ -343,8 +343,8 @@ func TestPinnedHistoryAfterObservedHeadChange(t *testing.T) {
 	deliver()
 	done, _ := a.UICommandResult(r.RequestID)
 	done = wait(done)
-	if done.Status != "completed" || p.query.Text != "" {
-		t.Fatalf("fixed history canceled by unrelated HEAD: status=%s error=%v query=%+v", done.Status, done.Error, p.query)
+	if done.Status != "completed" || p.timeline.Query().Text != "" {
+		t.Fatalf("fixed history canceled by unrelated HEAD: status=%s error=%v query=%+v", done.Status, done.Error, p.timeline.Query())
 	}
 }
 
@@ -352,7 +352,7 @@ func TestDynamicHistoryAfterSideBranchAppears(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	readRun(t, a, wait, "repo.open", cmdexec.Args{Path: p.repo.Path})
 	if !p.dynamicReferences() {
-		t.Fatalf("not dynamic: %q", p.referenceMode)
+		t.Fatalf("not dynamic: %q", p.timeline.ReferenceMode())
 	}
 	oldHead := p.repo.Head
 	q := fileSelectionQueue(a)
@@ -372,8 +372,8 @@ func TestDynamicHistoryAfterSideBranchAppears(t *testing.T) {
 	deliver()
 	done, _ := a.UICommandResult(r.RequestID)
 	done = wait(done)
-	if done.Status != "canceled" || p.query.Text == "side-probe" {
-		t.Fatalf("current refs=%v accepted stale tips=%v matching commits=%d", a.current().tips(p), p.query.Tips, len(p.commits))
+	if done.Status != "canceled" || p.timeline.Query().Text == "side-probe" {
+		t.Fatalf("current refs=%v accepted stale tips=%v matching commits=%d", a.current().tips(p), p.timeline.Query().Tips, p.timeline.Len())
 	}
 	failure := queryFailureState(p)
 	if failure == nil || failure.Status != "interrupted" || failure.Query.Text != "side-probe" || !failure.CanRetry {
@@ -386,8 +386,8 @@ func TestDynamicHistoryAfterSideBranchAppears(t *testing.T) {
 		t.Fatalf("cold installation lost the retry or started a task: %+v", failure)
 	}
 	readRun(t, a, wait, "page.query.retry", cmdexec.Args{Page: p.id})
-	if len(p.commits) != 1 || p.requestedQuery.Status != "applied" || failedQuery(p) != nil {
-		t.Fatalf("retry found %d matching commits and left status %s", len(p.commits), p.requestedQuery.Status)
+	if p.timeline.Len() != 1 || p.requestedQuery.Status != "applied" || failedQuery(p) != nil {
+		t.Fatalf("retry found %d matching commits and left status %s", p.timeline.Len(), p.requestedQuery.Status)
 	}
 }
 
@@ -412,13 +412,13 @@ func TestHistoryReadValidatesOnlySelectedReferences(t *testing.T) {
 func TestHistoryContinuationUsesInstalledReferenceScope(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	// The installed search uses all refs. Keep a later, unapplied scope edit visible.
-	p.referenceMode = "selected"
-	p.included = map[string]bool{"missing-ref": true}
+	p.timeline = p.timeline.WithReferenceMode("selected")
+	p.timeline = p.timeline.WithIncluded(map[string]bool{"missing-ref": true})
 	plan, err := a.prepareHistoryRead(a.current(), p, nil, true, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !plan.sourceCurrent() || plan.requestedFilter.ReferenceMode != "all" || p.referenceMode != "selected" {
+	if !plan.sourceCurrent() || plan.requestedFilter.ReferenceMode != "all" || p.timeline.ReferenceMode() != "selected" {
 		t.Fatal("continuation lost its installed range or replaced the draft")
 	}
 }

@@ -27,7 +27,7 @@ func TestHistoryReadonlyRendererPublishesActualSelectionAndRejectsForgedAck(t *t
 			failure = err
 		}
 	}, 1100, 700)
-	target := p.graph.Rows[len(p.graph.Rows)-1].Commit
+	target := p.timeline.Graph().Rows[p.timeline.Visible()-1].Commit
 	roots := len(a.commands.order)
 	if err := clickCommitTitle(tt, target.Subject(), 0, false); err != nil {
 		t.Fatal(err)
@@ -35,8 +35,8 @@ func TestHistoryReadonlyRendererPublishesActualSelectionAndRejectsForgedAck(t *t
 	if failure != nil {
 		t.Fatal(failure)
 	}
-	if !p.selected.Has(target.OID) || p.selected.Len() != 1 || p.commit.OID != target.OID || len(a.commands.order) != roots+1 {
-		t.Fatalf("native candidate did not publish actual business selection: target=%s selected=%v commit=%s roots=%d/%d", target.OID, p.selected.Len(), p.commit.OID, len(a.commands.order), roots)
+	if !p.timeline.Selected().Has(target.OID) || p.timeline.Selected().Len() != 1 || p.commit.OID != target.OID || len(a.commands.order) != roots+1 {
+		t.Fatalf("native candidate did not publish actual business selection: target=%s selected=%v commit=%s roots=%d/%d", target.OID, p.timeline.Selected().Len(), p.commit.OID, len(a.commands.order), roots)
 	}
 	result := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
 	result = wait(result)
@@ -62,10 +62,18 @@ func TestHistoryNativeCheckboxPendingGestureCannotReplaceNewAppliedValue(t *test
 			a, p, wait := readingFixture(t)
 			s := a.current()
 			p.kind = "file"
-			p.query.Path = "README.md"
-			p.query.Path = "README.md"
+			{
+				nextQuery := p.timeline.Query()
+				nextQuery.Path = "README.md"
+				p.timeline = p.timeline.WithQuery(nextQuery)
+			}
+			{
+				nextQuery := p.timeline.Query()
+				nextQuery.Path = "README.md"
+				p.timeline = p.timeline.WithQuery(nextQuery)
+			}
 			p.onlyFile = false
-			p.follow = false
+			p.timeline = p.timeline.WithFollow(false)
 			tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, 1100, 700)
 			label := "详情仅看此文件"
 			args := cmdexec.Args{OnlyFile: cmdexec.Bool(true)}
@@ -82,8 +90,8 @@ func TestHistoryNativeCheckboxPendingGestureCannotReplaceNewAppliedValue(t *test
 			readRun(t, a, wait, "file.history.configure", args)
 			roots := len(a.commands.order)
 			tt.Release(x, y)
-			if len(a.commands.order) != roots || field == "only" && !p.onlyFile || field == "follow" && !p.follow {
-				t.Fatal("pending gesture overwrote later applied value", a.error, p.onlyFile, p.follow, len(a.commands.order)-roots)
+			if len(a.commands.order) != roots || field == "only" && !p.onlyFile || field == "follow" && !p.timeline.Follow() {
+				t.Fatal("pending gesture overwrote later applied value", a.error, p.onlyFile, p.timeline.Follow(), len(a.commands.order)-roots)
 			}
 		})
 	}
@@ -96,7 +104,7 @@ func TestHistoryFrozenMenuCannotCopyFromLaterSelectionOrReplacement(t *testing.T
 			readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("")})
 			s := a.current()
 			tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, s, s.current()) }, 1100, 700)
-			original := p.graph.Rows[len(p.graph.Rows)-1].Commit
+			original := p.timeline.Graph().Rows[p.timeline.Visible()-1].Commit
 			if err := clickCommitTitle(tt, original.Subject(), 0, true); err != nil {
 				t.Fatal(err)
 			}
@@ -105,11 +113,11 @@ func TestHistoryFrozenMenuCannotCopyFromLaterSelectionOrReplacement(t *testing.T
 			}
 			if replace {
 				next := newPage(p.repo, "replacement", "history")
-				next.commits = p.commits
-				next.graph = p.graph
+				next.timeline = next.timeline.WithCommits(p.timeline.Commits())
+				next.timeline = next.timeline.WithGraph(p.timeline.Graph())
 				s.pages.Replace(0, next)
 			} else {
-				readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{p.graph.Rows[0].Commit.OID}})
+				readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{p.timeline.VisibleID(0)}})
 			}
 			roots := len(a.commands.order)
 			if err := tt.ChooseMenuItem("复制完整 hash"); err != nil {
@@ -125,7 +133,7 @@ func TestHistoryExplicitArtifactRowUsesFrozenLoadedCommit(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("")})
 	s := a.current()
-	target := p.graph.Rows[len(p.graph.Rows)-1].Commit
+	target := p.timeline.Graph().Rows[p.timeline.Visible()-1].Commit
 	if p.commit.OID == target.OID {
 		t.Fatal("fixture needs independent current comparison")
 	}
@@ -157,7 +165,7 @@ func TestHistoryHoverModifierGatesActualMessageRenderer(t *testing.T) {
 			a, s, p := selectionFixture(t, 2, 40)
 			a.refreshTheme()
 			tt := ui.NewTester(func(c *ui.Context) { viewui.ConfigureHover(c, policy); a.historyView(c, s, p) }, 1100, 700)
-			rect, ok := tt.Find(p.commits[0].Subject())
+			rect, ok := tt.Find(p.timeline.Commits()[0].Subject())
 			if !ok {
 				t.Fatal("missing subject")
 			}
@@ -204,11 +212,11 @@ func TestHistorySnapshotCapturesFinalLayoutBeforeAnotherFrame(t *testing.T) {
 	p.primaryJob.Seq++
 	frozen := capturePage(p)
 	copyPage := *p
-	copyPage.historyPosition = stdwidgets.ListPosition{Row: 3}
+	copyPage.timeline = copyPage.timeline.WithPosition(stdwidgets.ListPosition{Row: 3})
 	if captureReading(&copyPage).History.Row != 3 {
 		t.Fatal("detached page copy consumed another native owner")
 	}
-	if frozen.Reading.History != pose.Reading.Position || frozen.TopCommit != p.graph.Rows[pose.Reading.Position.Row].Commit.OID {
+	if frozen.Reading.History != pose.Reading.Position || frozen.TopCommit != p.timeline.VisibleID(pose.Reading.Position.Row) {
 		t.Fatal("snapshot before next paint saved pre-layout position", frozen.Reading.History, pose.Reading.Position, frozen.TopCommit)
 	}
 	p.restoreHistoryPosition(stdwidgets.ListPosition{Row: 5, Offset: 2})
@@ -234,7 +242,7 @@ func TestHistoryQueryResetAdvancesNativeGraphReadingVersion(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	version := p.historyGraphReadingVersion
 	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("")})
-	if p.historyGraphReadingVersion <= version || p.graphX != 0 {
+	if p.historyGraphReadingVersion <= version || p.timeline.GraphX() != 0 {
 		t.Fatal("actual query reset did not revoke old native graph position")
 	}
 }
@@ -302,7 +310,7 @@ func TestHistoryScrollAcrossRowBoundaryKeepsFinalReadingWithoutNotice(t *testing
 		t.Fatal("list did not settle at previous row", after.Reading.Position)
 	}
 	saved := capturePage(p)
-	if saved.Reading.History != after.Reading.Position || saved.TopCommit != p.graph.Rows[after.Reading.Position.Row].Commit.OID {
+	if saved.Reading.History != after.Reading.Position || saved.TopCommit != p.timeline.VisibleID(after.Reading.Position.Row) {
 		t.Fatal("snapshot did not keep final reading anchor", saved.Reading.History, saved.TopCommit)
 	}
 	if a.error != "" || a.UIState().Notifications.Count != 0 || len(a.commands.order) != roots {
@@ -312,21 +320,21 @@ func TestHistoryScrollAcrossRowBoundaryKeepsFinalReadingWithoutNotice(t *testing
 
 func TestHistoryTransientReadingDoesNotBlockOriginalSelection(t *testing.T) {
 	a, s, p := selectionFixture(t, 100, 40)
-	p.historyPosition = stdwidgets.ListPosition{Row: 3, Offset: 7}
+	p.timeline = p.timeline.WithPosition(stdwidgets.ListPosition{Row: 3, Offset: 7})
 	var frame historyFrame
 	_ = ui.NewTester(func(c *ui.Context) { frame = a.projectHistory(c, s, p) }, 1100, 500)
 	bridge, _ := a.bindHistoryCommands(frame)
 	reading := frame.model.Values().Reading
 	reading.Position = stdwidgets.ListPosition{Row: 3, Offset: -21}
-	target := p.graph.Rows[10].Commit.OID
+	target := p.timeline.VisibleID(10)
 	result := bridge.selectIntent(historyview.Selection{
 		Reading: reading, Sequence: 1, Projection: historyProjectionToken(p),
 		Base: historySelectionToken(p), Mode: "toggle", Target: target, Cursor: target, Source: "button",
 	})
-	if !result.Accepted || !p.selected.Has(target) {
+	if !result.Accepted || !p.timeline.Selected().Has(target) {
 		t.Fatal("transient viewport blocked selection of original row", result)
 	}
-	if got := p.historyPosition; got.Offset < 0 {
+	if got := p.timeline.Position(); got.Offset < 0 {
 		t.Fatal("transient offset entered page state", got)
 	}
 }
