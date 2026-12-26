@@ -38,10 +38,10 @@ func TestTodoListScrollFollowsCommandAndWheel(t *testing.T) {
 	for _, offset := range []float32{120, 0, 240} {
 		collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "scroll", Body: fmt.Sprint(offset / 2), Status: fmt.Sprint(offset)})
 		tt.Frame()
-		if got := p.todo.ListScroll; got != offset {
+		if got := p.notes.List().ListScroll; got != offset {
 			t.Fatalf("mounted list overwrote command: got %g want %g", got, offset)
 		}
-		if got := p.todo.Scroll; got != offset/2 {
+		if got := p.notes.List().Scroll; got != offset/2 {
 			t.Fatalf("mounted discussion overwrote command: got %g want %g", got, offset/2)
 		}
 		first, found := tt.Find("完成：" + model.Entries[0].Title)
@@ -52,7 +52,7 @@ func TestTodoListScrollFollowsCommandAndWheel(t *testing.T) {
 	}
 	tt.Scroll(box.X+box.W/2, box.Y+box.H/2, 0, 180)
 	tt.Frame()
-	afterWheel := p.todo.ListScroll
+	afterWheel := p.notes.List().ListScroll
 	if afterWheel <= 240 {
 		t.Fatalf("wheel did not advance list: %g", afterWheel)
 	}
@@ -93,7 +93,7 @@ func TestCollaborationDiscussionReadingCommandAndWorkspace(t *testing.T) {
 		r.Page = fixture.page.id
 		r.Source += "/outdated-frame"
 		result := a.submitCollaboration("collaboration.view", r)
-		if result.Error == nil || collaboration.DiscussionPosition(fixture.page.collaboration.DiscussionReading[fixture.key]) != position {
+		if result.Error == nil || collaboration.DiscussionPosition(fixture.page.notes.Reading(fixture.key)) != position {
 			t.Fatal("stale report changed reading", result)
 		}
 	}

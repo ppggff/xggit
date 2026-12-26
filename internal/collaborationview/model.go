@@ -141,12 +141,7 @@ func Clone(m Model) Model {
 		}
 	}
 	out.Entries = slices.Clone(m.Entries)
-	out.SearchMatches = maps.Clone(m.SearchMatches)
-	for id, match := range out.SearchMatches {
-		match.Title, match.Tag = slices.Clone(match.Title), slices.Clone(match.Tag)
-		match.Number, match.Excerpt = slices.Clone(match.Number), slices.Clone(match.Excerpt)
-		out.SearchMatches[id] = match
-	}
+	out.SearchMatches = CloneMatches(m.SearchMatches)
 	if m.SelectedEntry != nil {
 		v := *m.SelectedEntry
 		out.SelectedEntry = &v
@@ -215,4 +210,15 @@ func needsJSONFallback(v reflect.Value) bool {
 		}
 	}
 	return false
+}
+
+// CloneMatches detaches both the index and every range lent to the UI.
+func CloneMatches(matches map[string]TodoSearchMatch) map[string]TodoSearchMatch {
+	out := maps.Clone(matches)
+	for id, match := range out {
+		match.Title, match.Tag = slices.Clone(match.Title), slices.Clone(match.Tag)
+		match.Number, match.Excerpt = slices.Clone(match.Number), slices.Clone(match.Excerpt)
+		out[id] = match
+	}
+	return out
 }

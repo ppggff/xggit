@@ -136,7 +136,7 @@ func TestCollaborationMountConcurrentDraft(t *testing.T) {
 }
 
 func TestPageDiscussionSnapshotsOwnTheirMaps(t *testing.T) {
-	var p pageCollaborationState
+	var p page
 	v := collaborationView{Expanded: map[string]bool{"thread": true}}
 	p.installCollaborationView(v)
 	v.Expanded["thread"] = false
@@ -145,7 +145,7 @@ func TestPageDiscussionSnapshotsOwnTheirMaps(t *testing.T) {
 		t.Fatal("installer retained mutable input")
 	}
 	delete(reading.Expanded, "thread")
-	if !p.collaboration.Expanded["thread"] {
+	if !p.notes.Expanded("thread") {
 		t.Fatal("query exposed writable state")
 	}
 }
@@ -200,7 +200,7 @@ func TestCollaborationMountHandoffBeforePanelChange(t *testing.T) {
 	b := a.collaborationInputMount
 	req := collaboration.Request{Repository: b.repository, Page: p.id, Kind: "expand", Target: b.panel, Status: "true"}
 	// The compact header may already be open; start from its actual per-panel flag.
-	if p.collaboration.Expanded[b.panel] {
+	if p.notes.Expanded(b.panel) {
 		req.Status = "false"
 	}
 	before := p.collaborationValue()

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"xggit/internal/feature/discussion"
 
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
@@ -27,7 +28,7 @@ func TestCLISourceReadsOldSideOffPageAndRechecksAccess(t *testing.T) {
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "expand", Target: panel, Status: "true"})
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: panel})
 	store := a.collaboration.store
-	draft, cmd, err := collaborationDraft(store.Snapshot(), space, p.id, panel)
+	draft, cmd, err := discussion.DraftRequest(store.Snapshot(), space, p.id, panel)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +39,7 @@ func TestCLISourceReadsOldSideOffPageAndRechecksAccess(t *testing.T) {
 	readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	foreground := a.current().current()
 	managementRun(t, a, "collaboration.client", collaboration.Request{Kind: "create", Title: "Source reader"})
-	clientID, key := a.collaboration.secretClient, a.collaboration.secret
+	clientID, key := a.collaboration.local.Client(), a.collaboration.local.Secret()
 	managementRun(t, a, "collaboration.client", collaboration.Request{Kind: "scope", Target: clientID, Status: "selected", Body: space, Source: "collaborate", ExpectedRevision: 1})
 	const author = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	if _, err := store.RegisterCLIAuthor(key, collaboration.Hash(author), "QA Source"); err != nil {

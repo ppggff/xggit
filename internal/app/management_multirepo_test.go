@@ -45,7 +45,7 @@ func TestManagementClientKeyScopeAndLifecycle(t *testing.T) {
 	original := a.collaborationSpace(a.current())
 	_, other := registerManagementRepo(t, a, p)
 	legacy := collabRun(t, a, p, "collaboration.grant", collaboration.Request{Title: "旧客户端", StatusWrite: true})
-	oldKey := a.collaboration.secret
+	oldKey := a.collaboration.local.Secret()
 	var old collaboration.Result
 	if data, err := json.Marshal(legacy.Data); err != nil || json.Unmarshal(data, &old) != nil || old.ID == "" {
 		t.Fatal("legacy grant result invalid")
@@ -106,7 +106,7 @@ func TestManagementClientKeyScopeAndLifecycle(t *testing.T) {
 	check(original, oldKey, false, false)
 	check(future, oldKey, false, false)
 	managementRun(t, a, "collaboration.client", collaboration.Request{Kind: "create", Title: "新客户端"})
-	id, key := a.collaboration.secretClient, a.collaboration.secret
+	id, key := a.collaboration.local.Client(), a.collaboration.local.Secret()
 	if id == "" || key == "" {
 		t.Fatal("missing new client credential")
 	}
@@ -158,8 +158,8 @@ func TestManagementCrossRepoDiscardAndColdRestore(t *testing.T) {
 	if err := a.beginManagementDraftRestore(keep); err != nil {
 		t.Fatal(err)
 	}
-	if pending := a.managementRestore; pending != nil {
-		wait(cmdexec.Result{RequestID: pending.request, Status: "accepted"})
+	if pending := a.noteManager.Opening(); pending != nil {
+		wait(cmdexec.Result{RequestID: pending.Request, Status: "accepted"})
 		a.settleManagementDraftRestore()
 	}
 	target := a.current()

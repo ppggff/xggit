@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"xggit/internal/feature/discussion"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -80,7 +81,7 @@ func (h activityHost) Tasks() []activity.Task {
 func (a *App) taskPageTitle(ref commandJobRef) string {
 	p, title := ref.page, ref.page.title
 	if p.kind == pagekind.Working {
-		title = a.tr(worktreeCommentScopeLabel(p.Scope))
+		title = a.tr(discussion.ScopeLabel(p.Scope))
 	}
 	if ref.name == "file" && ref.owner != nil {
 		path := p.currentPath

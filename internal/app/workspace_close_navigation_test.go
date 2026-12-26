@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"xggit/internal/feature/discussion"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
@@ -19,7 +20,7 @@ func TestWorkspaceCloseUndoRestoresMiddleSlotAndDraftBeforeRead(t *testing.T) {
 	readRun(t, a, wait, "todo.open", cmdexec.Args{Mode: "new"})
 	original := s.current()
 	collabRun(t, a, original, "collaboration.view", collaboration.Request{Kind: "edit", Target: "todo:new"})
-	draft, _, err := collaborationDraft(a.collaboration.store.Snapshot(), a.collaborationSpace(s), original.id, original.collaboration.Editing)
+	draft, _, err := discussion.DraftRequest(a.collaboration.store.Snapshot(), a.collaborationSpace(s), original.id, original.notes.Editing())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,13 +64,13 @@ func TestWorkspaceCloseUndoRestoresMiddleSlotAndDraftBeforeRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	saved := state.Sessions[0]
-	if saved.Active != 1 || len(saved.Redo) != 1 || !reflect.DeepEqual(saved.Redo[0].Closed.Sidebar, saved.Pages[1].Sidebar) || saved.Pages[1].PageID != restored.id || saved.Pages[1].Inputs.Text != "unsent query" || restored.sidebar.Filter() != "unsent sidebar" || restored.timeline.Draft().Text() != "unsent query" || restored.collaboration.Editing != "todo:new" {
+	if saved.Active != 1 || len(saved.Redo) != 1 || !reflect.DeepEqual(saved.Redo[0].Closed.Sidebar, saved.Pages[1].Sidebar) || saved.Pages[1].PageID != restored.id || saved.Pages[1].Inputs.Text != "unsent query" || restored.sidebar.Filter() != "unsent sidebar" || restored.timeline.Draft().Text() != "unsent query" || restored.notes.Editing() != "todo:new" {
 		t.Fatal("inverse checkpoint and live drafts diverged", saved.Pages[1].Sidebar, restored.sidebar.Filter())
 	}
 	if r = wait(r); r.Status != "completed" {
 		t.Fatal("reopen failed", r.Error)
 	}
-	got, _, err := collaborationDraft(a.collaboration.store.Snapshot(), a.collaborationSpace(s), restored.id, restored.collaboration.Editing)
+	got, _, err := discussion.DraftRequest(a.collaboration.store.Snapshot(), a.collaborationSpace(s), restored.id, restored.notes.Editing())
 	if err != nil || got.DraftID != draft.DraftID || got.Title != draft.Title || got.Body != draft.Body || a.collaboration.store.Snapshot().Revision != serial || len(a.commands.order) != count+1 {
 		t.Fatal("restore lost or replayed the Todo draft", got, err)
 	}

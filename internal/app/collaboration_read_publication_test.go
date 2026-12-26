@@ -57,7 +57,7 @@ func TestCollaborationRemainingReadPublication(t *testing.T) {
 						t.Fatal(err)
 					}
 					tt.Type("saved")
-					draftID := p.id + "/" + p.collaboration.Editing
+					draftID := p.id + "/" + p.notes.Editing()
 					q := fileSelectionQueue(a)
 					result := a.ExecuteUICommand(a.pageCommandRequest(command, string(cmdexec.EncodeArgs(args))))
 					if result.Status != "accepted" {
@@ -110,7 +110,7 @@ func TestCollaborationRemainingReadPublication(t *testing.T) {
 						}
 					}
 					if mode == "save-failed" {
-						if done.Status != "failed" || done.Error == nil || done.Error.Code != "input_blocked" || a.current().current() != p || p.listTarget() != nil || a.collaboration.pending[draftID].Body != "saved late" {
+						if done.Status != "failed" || done.Error == nil || done.Error.Code != "input_blocked" || a.current().current() != p || p.listTarget() != nil || a.collaboration.local.Draft(draftID).Body != "saved late" {
 							t.Fatal("save failure detached input", done)
 						}
 						restore()

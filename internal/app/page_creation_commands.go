@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"xggit/internal/feature/discussion"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -27,8 +28,8 @@ func pageCreationDefinitions() []commandDefinition {
 		return commandDefinition{handler: handler, contract: contract, admission: admission, undo: undo, UICommandSpec: UICommandSpec{ID: id, Title: title, Parameters: args}, repository: true, page: true, async: true, action: action}
 	}
 	return []commandDefinition{
-		def("comment.locate", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availableBase, stateWorkspace, feature.ResultRepository), "跳转评论原位置", "new-search-tab", str("target", "统一列表条目 ID", true)),
-		def("todo.open", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availableBase, stateWorkspace, feature.ResultRepository), "仓库 Todo 与讨论", "new-search-tab", str("target", "事项ID", false), str("mode", "new 或留空复用", false)),
+		featureDefinition("comment.locate"),
+		featureDefinition("todo.open"),
 		featureDefinition("history.related.open"),
 		def("stash.open", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availableBase, stateWorkspace, feature.ResultRepository), "查看 Stash", "open-stash", str("target", "Stash 引用或提交", true)),
 		def("submodule.open", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availableBase, stateWorkspace, feature.ResultRepository), "查看子模块详情", "open-submodule", str("path", "子模块路径", true), str("revision", "提交版本", false)),
@@ -60,14 +61,8 @@ func (a *App) preparePageCreation(id string, args cmdexec.Args, s *session, p *p
 	}
 	switch id {
 	case "todo.open":
-		if args.Target != "" {
-			if a.collaboration.store == nil {
-				return args, nil, fmt.Errorf("协作存储不可用")
-			}
-			todo, ok := a.collaboration.store.Context([]string{args.Target}, nil).Todos[args.Target]
-			if !ok || todo.Space != a.collaborationSpace(s) {
-				return args, nil, fmt.Errorf("事项不属于该仓库")
-			}
+		if err := discussion.CheckOpen(a.collaboration.store, a.collaborationSpace(s), args.Target); err != nil {
+			return args, nil, err
 		}
 	case "history.related.open":
 		if !historyread.FixedRevision(args.Target) {
@@ -179,14 +174,8 @@ func (a *App) applyPageCreation(v *readLifecycleIntent) error {
 	case "comment.locate":
 		return a.openCollaborationLocation(v)
 	case "todo.open":
-		if args.Target != "" {
-			if a.collaboration.store == nil {
-				return fmt.Errorf("协作存储不可用")
-			}
-			t, ok := a.collaboration.store.Context([]string{args.Target}, nil).Todos[args.Target]
-			if !ok || t.Space != a.collaborationSpace(s) {
-				return fmt.Errorf("事项不属于该仓库")
-			}
+		if err := discussion.CheckOpen(a.collaboration.store, a.collaborationSpace(s), args.Target); err != nil {
+			return err
 		}
 		return a.openTodoPage(s, p, args.Target, args.Mode == "new")
 	case "history.related.open":
@@ -364,11 +353,11 @@ func (a *App) applyPageSidebarCursor(e *cmdexec.Execution) error {
 
 // Reuse the addressed Todo tab when there are several in the same repository.
 func (s *session) todoDestination(origin *page) *page {
-	if origin.todo != nil {
+	if origin.notes.HasList() {
 		return origin
 	}
 	for _, p := range s.pages.All() {
-		if p.todo != nil {
+		if p.notes.HasList() {
 			return p
 		}
 	}

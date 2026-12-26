@@ -96,11 +96,8 @@ App.searchUI search runtime - 0
 App.settingsReadingScene settings runtime - 1
 App.settingsUI settings runtime - 1
 App.settings settings state Panels.Settings,Panels.SettingsDraft,Panels.AutoLimitText,Panels.SettingsCategory,Panels.SettingsX,Panels.SettingsY,Panels.Numbers 5
-App.managementClientID collaboration state - 0
-App.managementDraftSpace collaboration state - 0
-App.managementDraftSpaceSet collaboration state - 0
+App.noteManager collaboration state - 3
 App.managementError app state - 5
-App.managementRestore collaboration state - 3
 App.managementSection app state - 1
 App.navigationSidebarRows sidebar derived - 2
 App.navigationSidebarScene sidebar runtime - 1
@@ -170,9 +167,7 @@ page.todoFindCache collaboration derived - 0
 page.workingCommentLocations collaboration derived - 0
 page.collaborationIndexEpoch collaboration runtime - 1
 page.locationJob collaboration runtime - 11
-page.pageCollaborationState collaboration state - 19
-page.pendingComment collaboration state - 1
-page.pendingLine collaboration state - 1
+page.notes collaboration state Collaboration 3
 page.info detail state DetailFocus,Parent,StashPart,InfoOpen,DetailsHidden,Reading.InfoX,Reading.InfoY 32
 page.detail detail runtime - 18
 page.detailDisplayOwner detail runtime - 0
@@ -263,10 +258,5 @@ historyPageState.historyRevealSerial history runtime - 0
 historyPageState.scan history runtime - 0
 historyPageState.historyFindIntent history runtime - 0
 historyPageState.locateConditions history derived - 0
-pageCollaborationState.mountVersion collaboration runtime - 0
-pageCollaborationState.todoFindRevision collaboration runtime - 0
-pageCollaborationState.collaboration collaboration state Collaboration 0
-pageCollaborationState.legacyTodo collaboration state Collaboration 0
-pageCollaborationState.todo collaboration state Collaboration 1
 detailSlot.shown detail derived - 1
 detailSlot.slotWait detail runtime - 10

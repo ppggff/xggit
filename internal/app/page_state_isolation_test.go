@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"reflect"
 	"testing"
+	"xggit/internal/feature/discussion"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
@@ -55,11 +56,11 @@ func TestHistoryRejectsTodoListCommandsAndRetainsLegacyV2(t *testing.T) {
 			t.Fatalf("%s accepted on history: %+v", r.Kind, result)
 		}
 	}
-	if p.todo != nil || !reflect.DeepEqual(before, pageSnapshot(p)) || !reflect.DeepEqual(content, a.collaboration.store.Snapshot()) || operations != len(a.operationStore().Snapshot()) {
+	if p.notes.HasList() || !reflect.DeepEqual(before, pageSnapshot(p)) || !reflect.DeepEqual(content, a.collaboration.store.Snapshot()) || operations != len(a.operationStore().Snapshot()) {
 		t.Fatal("rejected list command changed the page, storage or operation history")
 	}
 	live := a.UIState().Repositories[0].Pages[0].Collaboration
-	if live.todoListValue() != (todoPageState{}) {
+	if live.List() != (todoPageState{}) {
 		t.Fatalf("inactive v2 fields became live: %+v", live)
 	}
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "toggle"})
@@ -78,7 +79,7 @@ func TestTwoTodoPagesKeepListsAndEditorThroughWorkspaceRestore(t *testing.T) {
 	first := s.current()
 	readRun(t, a, wait, "todo.open", cmdexec.Args{Mode: "new"})
 	second := s.current()
-	if first == second || first.todo == second.todo || first.historyState() != nil || history.todo != nil {
+	if first == second || first.notes.SharesList(second.notes) || first.historyState() != nil || history.notes.HasList() {
 		t.Fatal("page owners are not isolated")
 	}
 	for _, title := range []string{"alpha", "beta"} {
@@ -91,14 +92,14 @@ func TestTwoTodoPagesKeepListsAndEditorThroughWorkspaceRestore(t *testing.T) {
 	for i, p := range []*page{first, second} {
 		title := []string{"alpha", "beta"}[i]
 		readRun(t, a, wait, "todo.open", cmdexec.Args{Page: p.id, Target: ids[title]})
-		if s.current() != p || p.todo.Selected != ids[title] {
+		if s.current() != p || p.notes.List().Selected != ids[title] {
 			t.Fatal("targeted open changed a sibling tab")
 		}
 		collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "filter", Title: title})
 		collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "split", Body: []string{"210", "320"}[i]})
 		collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "scroll", Status: []string{"12", "48"}[i], Body: "5"})
 		collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "todo:" + ids[title]})
-		r, _, err := collaborationDraft(a.collaboration.store.Snapshot(), a.collaborationSpace(s), p.id, p.collaboration.Editing)
+		r, _, err := discussion.DraftRequest(a.collaboration.store.Snapshot(), a.collaborationSpace(s), p.id, p.notes.Editing())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -128,10 +129,10 @@ func TestTwoTodoPagesKeepListsAndEditorThroughWorkspaceRestore(t *testing.T) {
 		got := reopened.pages.At(i + 1)
 		title := []string{"alpha", "beta"}[i]
 		model := a.collaborationModel(reopened, got, false, nil)
-		if got.id != original.id || got.todo == original.todo || got.todo.Query != title || got.todo.Selected != ids[title] ||
-			model.Split != 320 || got.todo.ListScroll != []float32{12, 48}[i] ||
-			got.collaboration.Editing != "todo:"+ids[title] || model.Draft.Body != title+" private draft" {
-			t.Fatalf("restored tab %d with wrong list or editor: %+v / %s", i, got.todo, got.collaboration.Editing)
+		if got.id != original.id || got.notes.SharesList(original.notes) || got.notes.List().Query != title || got.notes.List().Selected != ids[title] ||
+			model.Split != 320 || got.notes.List().ListScroll != []float32{12, 48}[i] ||
+			got.notes.Editing() != "todo:"+ids[title] || model.Draft.Body != title+" private draft" {
+			t.Fatalf("restored tab %d with wrong list or editor: %+v / %s", i, got.notes.List(), got.notes.Editing())
 		}
 	}
 }
@@ -152,7 +153,7 @@ func TestCommentLocateTodoUsesAddressedOrRepositoryList(t *testing.T) {
 	locate := func(p *page) {
 		t.Helper()
 		readRun(t, a, wait, "comment.locate", cmdexec.Args{Page: p.id, Target: "thread:" + thread})
-		if s.current().todo == nil || s.current().todo.Selected != id {
+		if !s.current().notes.HasList() || s.current().notes.List().Selected != id {
 			t.Fatal("location did not land on its Todo")
 		}
 	}
@@ -165,7 +166,7 @@ func TestCommentLocateTodoUsesAddressedOrRepositoryList(t *testing.T) {
 		t.Fatal("location activated a sibling Todo")
 	}
 	locate(history)
-	if s.current() != first || history.todo != nil {
+	if s.current() != first || history.notes.HasList() {
 		t.Fatal("location wrote a list outside the Todo page")
 	}
 }

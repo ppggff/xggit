@@ -11,7 +11,6 @@ import (
 	"xggit/internal/automation"
 	"xggit/internal/collaboration"
 	"xggit/internal/collaborationview"
-	"xggit/internal/feature"
 )
 
 func (a *App) cliMentionAuthors(space string) []collaborationview.MentionAuthor {
@@ -219,27 +218,6 @@ func (s cliTodoScope) discussionIDs(o cliObject) map[string]bool {
 		}
 	}
 	return ids
-}
-
-func (a *App) resolveCLIPublication(id string, r collaboration.Request, actor collaboration.Actor) (*collaborationIntent, error) {
-	if actor.ClientID == "" || r.Page != "" || r.DraftID != "" || r.Repository == "" ||
-		id != "todo.create" && id != "todo.update" && id != "thread.create" && id != "comment.reply" {
-		return nil, &feature.Rejection{Code: "invalid_target", Message: "无效的后台协作请求"}
-	}
-	store := a.collaboration.store
-	revision, _, _, _ := store.Summary()
-	v := &collaborationIntent{store: store, before: collaboration.State{Revision: revision}, request: r, id: id}
-	var err error
-	v.next, v.result, v.changed, err = store.Prepare(revision, id, r, actor, false)
-	switch {
-	case errors.Is(err, collaboration.ErrConflict):
-		return nil, &feature.Rejection{Code: "revision_conflict", Message: err.Error()}
-	case errors.Is(err, collaboration.ErrRequestKey):
-		return nil, &feature.Rejection{Code: "request_key_conflict", Message: err.Error()}
-	case err != nil:
-		return nil, &feature.Rejection{Code: "invalid_target", Message: err.Error()}
-	}
-	return v, nil
 }
 
 func (a *App) publishCLITodo(scope cliTodoScope, actor collaboration.Actor, method string, r automation.TodoRequest) automation.Response {

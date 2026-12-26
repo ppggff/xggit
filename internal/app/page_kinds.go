@@ -101,7 +101,7 @@ func blameShown(p *page) bool       { return p.blame.Shown() }
 func tagShown(p *page) bool         { return p.tagContent.Shows(p.shownTag()) }
 func hasTag(p *page) bool           { return p.tagContent.Loaded() }
 func todoSettled(*page) bool        { return true }
-func todoHasDetails(p *page) bool   { return p.collaboration.Editing == "" || p.info.Hidden() }
+func todoHasDetails(p *page) bool   { return p.notes.Editing() == "" || p.info.Hidden() }
 
 func (a *App) artifactPageView(c *ui.Context, _ *session, p *page) { a.artifactView(c, p) }
 func (a *App) todoPageView(c *ui.Context, s *session, p *page) {

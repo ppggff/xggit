@@ -7,7 +7,6 @@ import (
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
-	"xggit/internal/listfind"
 )
 
 type cliUIFindView struct {
@@ -35,16 +34,16 @@ func (a *App) cliUIFindAvailability(s *session, p *page, g cliScope, registered 
 		return "collaboration_access_required"
 	case !a.foregroundPage(s, p):
 		return "view_not_foreground"
-	case p.todo == nil && !p.hasCommitTable():
+	case !p.notes.HasList() && !p.hasCommitTable():
 		return "unsupported_page"
 	case p.hasCommitTable() && !a.prefs.AutomationContentRead:
 		return "content_read_disabled"
 	case s.unavailable != nil || !p.historyFilter().editable || a.workspaceModalOpen() || a.commands.panel.open:
 		return "view_not_ready"
 	}
-	if p.todo != nil && p.todo.Branch != "" {
-		_, key := a.todoFindProjection(s, p, *p.todo)
-		if !p.collaborationIndex.ready || p.collaborationIndex.key != key {
+	if p.notes.HasList() && p.notes.List().Branch != "" {
+		_, key := a.todoFindProjection(s, p, p.notes.List())
+		if !p.collaborationIndex.Ready() || p.collaborationIndex.Key() != key {
 			return "view_not_ready"
 		}
 	}
@@ -63,7 +62,7 @@ func (a *App) cliUIFindView(instance string, s *session, p *page, g cliScope, re
 		return v
 	}
 	v.Mode = "locate"
-	if p.todo == nil {
+	if !p.notes.HasList() {
 		if guard.rows.mode == "" {
 			l := guard.locate
 			v.Status, v.Incomplete, v.CanRetry = l.status, l.incomplete(), l.action == "retry"
@@ -77,9 +76,9 @@ func (a *App) cliUIFindView(instance string, s *session, p *page, g cliScope, re
 	todo := p.todoListValue()
 	rows, _ := p.todoListRows(guard.todos, todo, guard.indexKey)
 	results := p.todoFindResults(guard.todos, rows, todo, guard.indexKey)
-	v.Index, v.Count = listfind.Count(results.hits, find.Current)
+	v.Index, v.Count = results.Count(find.Current)
 	if v.Index > 0 {
-		row := rows[results.hits[v.Index-1].Row]
+		row := rows[results.Row(v.Index-1)]
 		obj := (cliTodoScope{}).row(row, a.collaborationSpace(s))
 		if obj.number != 0 {
 			v.Target = &cliUIViewTarget{Kind: obj.kind, Ref: obj.ref(instance)}
@@ -89,7 +88,7 @@ func (a *App) cliUIFindView(instance string, s *session, p *page, g cliScope, re
 }
 
 func (a *App) cliListSearchInputPending(s *session, p *page) bool {
-	if p.todo == nil {
+	if !p.notes.HasList() {
 		return a.historyUI.QueryPending(a.historyScene(s, p))
 	}
 	mount := a.collaborationInputMount
@@ -103,7 +102,7 @@ func (a *App) cliUIFind(req automation.Request, r automation.UIRequest, g cliSco
 	}
 	p := s.current()
 	guard := a.cliFindGuard(s, p, g, true)
-	if !hasHistory(p) || p.hasComparisonTable() || p.todo != nil {
+	if !hasHistory(p) || p.hasComparisonTable() || p.notes.HasList() {
 		if r.Find.Scope != "" || r.Find.Expr != nil || r.Find.Action != "set" && r.Find.Action != "mode" && r.Find.Action != "next" && r.Find.Action != "previous" {
 			return automationError("unsupported_page")
 		}
@@ -118,11 +117,11 @@ func (a *App) cliUIFind(req automation.Request, r automation.UIRequest, g cliSco
 		return automationError("input_in_progress")
 	}
 	find := r.Find
-	if (p.todo != nil || p.hasComparisonTable()) && (find.Action == "next" || find.Action == "previous") && !guard.input.Enabled {
+	if (p.notes.HasList() || p.hasComparisonTable()) && (find.Action == "next" || find.Action == "previous") && !guard.input.Enabled {
 		return automationError("locate_disabled")
 	}
 	command := UICommandRequest{Version: UICommandSchema, Source: "automation"}
-	if p.todo == nil && !p.hasComparisonTable() {
+	if !p.notes.HasList() && !p.hasComparisonTable() {
 		id, args, err := a.cliHistoryCommand(s, p, find)
 		if err != nil {
 			return cliFailure("invalid_arguments", err)
@@ -131,7 +130,7 @@ func (a *App) cliUIFind(req automation.Request, r automation.UIRequest, g cliSco
 			args.Mode = "step"
 		}
 		command.ID, command.Arguments = id, cmdexec.EncodeArgs(args)
-	} else if p.todo == nil {
+	} else if !p.notes.HasList() {
 		command.ID = "history.find"
 		args := cmdexec.Args{Repository: a.repositoryCommandKey(s), Page: p.id}
 		switch find.Action {
@@ -175,7 +174,7 @@ func (a *App) cliSearchResponse(req automation.Request, s *session, p *page, g c
 	if v.Availability != "available" {
 		return automationError(v.Availability)
 	}
-	if p.todo != nil || p.hasComparisonTable() {
+	if p.notes.HasList() || p.hasComparisonTable() {
 		return automationResponse(v, true)
 	}
 	// The lightweight view describes locate. A response for a different

@@ -55,7 +55,7 @@ func (a *App) managementView(c *ui.Context) {
 	if section == "" {
 		return
 	}
-	m := managementui.Model{NoDraftHover: a.prefs.NoListHover("drafts"), Section: section, Problem: a.managementError, RestoreBusy: a.managementRestore != nil, Labels: managementui.Labels{
+	m := managementui.Model{NoDraftHover: a.prefs.NoListHover("drafts"), Section: section, Problem: a.managementError, RestoreBusy: a.noteManager.Opening() != nil, Labels: managementui.Labels{
 		Excluded: a.tr("已排除"), Access: a.tr("CLI 权限"), Scope: a.tr("仓库范围"), Close: a.tr("关闭"), Settings: a.tr("设置"), Catalog: a.tr("仓库管理"),
 		Drafts: a.tr("草稿"), Grants: a.tr("AI 授权"), Restore: a.tr("恢复草稿"), NoDrafts: a.tr("暂无草稿"),
 		Client: a.tr("客户端名称"), Create: a.tr("创建授权"), Active: a.tr("有效"),
@@ -115,11 +115,11 @@ func (a *App) consumeManagementReport(section string, state collaboration.State,
 		if r.Escape {
 			source = "internal"
 		}
-		a.managementRestore = nil
+		a.noteManager = a.noteManager.Cleared()
 		return a.closeManagement(source)
 	}
 	if r.Section != "" {
-		a.managementRestore = nil
+		a.noteManager = a.noteManager.Cleared()
 		id, args := "settings.open", cmdexec.Args{Target: r.Section}
 		if r.Section == "catalog" {
 			id, args = "catalog.open", cmdexec.Args{}
@@ -131,7 +131,7 @@ func (a *App) consumeManagementReport(section string, state collaboration.State,
 	}
 	if section == "drafts" {
 		if r.SelectRepository {
-			a.managementRestore = nil
+			a.noteManager = a.noteManager.Cleared()
 			return managementCommandError(a.submitCollaboration("collaboration.management", collaboration.Request{Kind: "drafts", Target: r.Repository}))
 		}
 		id := r.Draft

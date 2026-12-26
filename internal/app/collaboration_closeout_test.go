@@ -7,6 +7,7 @@ import (
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
+	"xggit/internal/feature/discussion"
 	"xggit/internal/workspacenav"
 )
 
@@ -97,7 +98,7 @@ func TestCollaborationTypedCommitRecoveryAndSourceEditor(t *testing.T) {
 	readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	q := a.current().current()
 	collabRun(t, a, q, "collaboration.view", collaboration.Request{Kind: "resume", Target: r.DraftID})
-	if p.collaboration.Editing != "" {
+	if p.notes.Editing() != "" {
 		t.Fatal("source still shows moved draft editor")
 	}
 	m = a.collaborationModel(a.current(), q, false, nil)
@@ -120,7 +121,7 @@ func TestCollaborationDirectDraftRejectsUnverifiedAnchor(t *testing.T) {
 	anchor := collaborationAnchor(p)
 	anchor.OID = strings.Repeat("f", 40)
 	key := anchorEditor(anchor)
-	r, _, _ := collaborationDraft(a.collaboration.snapshot(), a.collaborationSpace(a.current()), p.id, key)
+	r, _, _ := discussion.DraftRequest(a.collaboration.snapshot(), a.collaborationSpace(a.current()), p.id, key)
 	r.Repository = a.repositoryCommandKey(a.current())
 	r.Body = "forged"
 	v := a.submitCollaboration("collaboration.draft", r)
@@ -133,8 +134,12 @@ func TestCollaborationIncompleteCachesRetrySameKey(t *testing.T) {
 	a, _, wait := collaborationFixture(t)
 	readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	q := a.current().current()
-	q.todo.Branch = "refs/heads/main"
-	q.collaborationIndex = collaborationIndex{key: a.collaborationIndexKey(a.current(), q)}
+	{
+		v := q.collaborationValue()
+		v.Branch = "refs/heads/main"
+		q.installCollaborationView(v)
+	}
+	q.collaborationIndex = discussion.PendingIndex(a.collaborationIndexKey(a.current(), q))
 	seq := q.sourceJob.Seq
 	a.maintainCollaborationIndex(a.current(), q)
 	if q.sourceJob.Seq <= seq {
@@ -156,10 +161,18 @@ func TestCollaborationResumeLineOpensOnlyItsPanel(t *testing.T) {
 	r := m.Draft
 	r.Body = "line draft"
 	collabRun(t, a, p, "collaboration.draft", r)
-	p.collaboration.Open = false
-	p.collaboration.Expanded[key] = false
+	{
+		v := p.collaborationValue()
+		v.Open = false
+		p.installCollaborationView(v)
+	}
+	{
+		v := p.collaborationValue()
+		v.Expanded[key] = false
+		p.installCollaborationView(v)
+	}
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "resume", Target: r.DraftID})
-	if p.collaboration.Open || !p.collaboration.Expanded[key] {
+	if p.notes.Open() || !p.notes.Expanded(key) {
 		t.Fatal("resume opens wrong comment panel")
 	}
 }
@@ -171,7 +184,7 @@ func TestCollaborationLegacyNewDraftRequiresVerifiedCommit(t *testing.T) {
 	if v := a.submitCollaboration("collaboration.view", r); v.Status != "rejected" {
 		t.Fatal("legacy edit accepted unverified commit", v.Status)
 	}
-	r, _, _ = collaborationDraft(a.collaboration.snapshot(), a.collaborationSpace(a.current()), p.id, key)
+	r, _, _ = discussion.DraftRequest(a.collaboration.snapshot(), a.collaborationSpace(a.current()), p.id, key)
 	r.Repository = a.repositoryCommandKey(a.current())
 	r.Body = "forged legacy"
 	if v := a.submitCollaboration("collaboration.draft", r); v.Status != "rejected" {
@@ -188,7 +201,7 @@ func TestCollaborationRecoveredEditShowsCurrentBodyAndKeepsBaseline(t *testing.T
 		id = key
 	}
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "comment:" + id})
-	r, _, _ := collaborationDraft(a.collaboration.snapshot(), a.collaborationSpace(a.current()), p.id, p.collaboration.Editing)
+	r, _, _ := discussion.DraftRequest(a.collaboration.snapshot(), a.collaborationSpace(a.current()), p.id, p.notes.Editing())
 	r.Body = "my preserved edit"
 	collabRun(t, a, p, "collaboration.draft", r)
 	collabRun(t, a, p, "comment.edit", collaboration.Request{Target: id, ExpectedRevision: state.Comments[id].Revision, Body: "newer body"})

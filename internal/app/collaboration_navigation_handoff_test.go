@@ -113,7 +113,7 @@ func TestCollaborationNavigationUnframedConfirmedText(t *testing.T) {
 				t.Fatal(err)
 			}
 			tt.Type("saved")
-			draftID := p.id + "/" + p.collaboration.Editing
+			draftID := p.id + "/" + p.notes.Editing()
 			var result cmdexec.Result
 			hook = func() {
 				args := cmdexec.Args{Page: p.id}
@@ -196,7 +196,7 @@ func TestTodoOpenTargetSwitchesDetailAndRetainsDraft(t *testing.T) {
 	tt.Frame()
 	readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	tt.Frame()
-	if p.collaboration.Editing != "todo:"+first {
+	if p.notes.Editing() != "todo:"+first {
 		t.Fatal("opening without a target lost the editor")
 	}
 	if err := tt.Click("Todo 正文"); err != nil {
@@ -205,7 +205,7 @@ func TestTodoOpenTargetSwitchesDetailAndRetainsDraft(t *testing.T) {
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Compose("候选", 2)
 	result := a.ExecuteUICommand(a.pageCommandRequest("todo.open", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id, Target: first}))))
-	if result.Error == nil || result.Error.Code != "input_in_progress" || p.collaboration.Editing != "todo:"+first {
+	if result.Error == nil || result.Error.Code != "input_in_progress" || p.notes.Editing() != "todo:"+first {
 		t.Fatal("targeted open dismissed an active composition", result.Error)
 	}
 	tt.Type("Confirmed first edit")
@@ -213,8 +213,8 @@ func TestTodoOpenTargetSwitchesDetailAndRetainsDraft(t *testing.T) {
 	tt.Frame()
 	readRun(t, a, wait, "todo.open", cmdexec.Args{Target: second})
 	tt.Frame()
-	if a.current().current() != p || p.todo.Selected != second || p.collaboration.Editing != "" || !tt.HasText("Second task body") {
-		t.Fatalf("targeted open did not show the second task in reading mode: %+v", p.collaboration)
+	if a.current().current() != p || p.notes.List().Selected != second || p.notes.Editing() != "" || !tt.HasText("Second task body") {
+		t.Fatalf("targeted open did not show the second task in reading mode: %+v", p.notes.Panel())
 	}
 	state := a.collaboration.store.Snapshot()
 	if state.Drafts[p.id+"/todo:"+first].Body != "Confirmed first edit" || state.Todos[first].Body != "First task body" {

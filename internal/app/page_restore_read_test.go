@@ -64,7 +64,7 @@ func TestHistoryRestorePreservesAcceptedPageOptions(t *testing.T) {
 				if snapshot.Reading == nil || snapshot.Reading.Diff == nil || snapshot.Reading.Diff.ExpandUnchanged != full {
 					t.Error("checkpoint lost the requested diff expansion")
 				}
-				if p.collaboration.Open || snapshot.Collaboration.Open {
+				if p.notes.Open() || snapshot.Collaboration.Open {
 					t.Error("restore reopened the discussion")
 				}
 			}

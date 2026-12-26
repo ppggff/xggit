@@ -5,6 +5,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"xggit/internal/feature/discussion"
 	"xggit/internal/pagekind"
 	"xggit/internal/preferences"
 	"xggit/internal/refname"
@@ -181,7 +182,7 @@ func historyScope(s *session, locale ...string) (string, string) {
 		case p.timeline.ExactCount() > 0:
 			label = fmt.Sprintf(t("精确提交集 · %d"), p.timeline.ExactCount())
 		case p.kind == pagekind.Working:
-			label = t("未提交") + " · " + t(worktreeCommentScopeLabel(p.Scope))
+			label = t("未提交") + " · " + t(discussion.ScopeLabel(p.Scope))
 		case p.kind == pagekind.Tag && p.tagContent.Raw():
 			label = t(p.tagContent.Label())
 		}

@@ -36,7 +36,7 @@ func historyReadReplacesDetail(p *page) bool {
 func displayedDetailPage(p *page) *page {
 	// A same-target read must not remount a live composer under a snapshot's
 	// identity. The old immutable body remains installed until publication.
-	if p.collaboration.Editing != "" && detailMatchesSnapshot(p) && p.currentPath == p.detail.shown.currentPath && !p.loadingSnapshot {
+	if p.notes.Editing() != "" && detailMatchesSnapshot(p) && p.currentPath == p.detail.shown.currentPath && !p.loadingSnapshot {
 		return p
 	}
 	pending := (p.detail.next.selected || p.detailJob.Busy || historyReadReplacesDetail(p) || p.fileJob.Busy && !detailMatchesSnapshot(p)) && p.detail.shown != nil

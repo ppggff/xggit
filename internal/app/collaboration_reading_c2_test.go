@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"xggit/internal/feature/discussion"
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
@@ -31,7 +32,7 @@ func TestCollaborationWindowedComparisonAndWorkingSnapshot(t *testing.T) {
 			}
 			wait(collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "toggle"}))
 			anchor := collaborationAnchor(p)
-			if anchor.Kind != kind || !windowedWholeDiscussion(anchor) {
+			if anchor.Kind != kind || !discussion.Windowed(anchor) {
 				t.Fatal("expected a fixed discussion target", anchor.Kind)
 			}
 			state := a.collaboration.store.Snapshot()
@@ -75,8 +76,8 @@ func TestCollaborationWindowedComparisonAndWorkingSnapshot(t *testing.T) {
 			tt.Frame()
 			state = a.collaboration.store.Snapshot()
 			draft := state.Drafts[model.Draft.DraftID]
-			draftAnchor, draftThread, err := collaborationDraftTarget(state, draft)
-			if err != nil || draft.Body != "before scrolling and still typing" || draftThread != thread || !sameCollaborationAnchor(draftAnchor, anchor) {
+			draftAnchor, draftThread, err := discussion.DraftTarget(state, draft)
+			if err != nil || draft.Body != "before scrolling and still typing" || draftThread != thread || !discussion.SameAnchor(draftAnchor, anchor) {
 				t.Fatal("offscreen input lost its content or target", draft.Body, draftAnchor.Kind, err)
 			}
 
@@ -87,7 +88,7 @@ func TestCollaborationWindowedComparisonAndWorkingSnapshot(t *testing.T) {
 			restored := newPage(p.repo, p.title, p.kind)
 			applyPageInputs(restored, saved)
 			if got := a.collaborationModel(s, p, true, nil).DiscussionReading; got != reading ||
-				collaboration.DiscussionPosition(restored.collaboration.DiscussionReading[model.PanelKey]) != reading {
+				collaboration.DiscussionPosition(restored.notes.Reading(model.PanelKey)) != reading {
 				t.Fatal("switching or restoring the page lost the reading position", reading, got)
 			}
 
@@ -107,7 +108,7 @@ func TestCollaborationWindowedComparisonAndWorkingSnapshot(t *testing.T) {
 			if v := a.submitCollaboration("collaboration.view", stale); v.Status != "rejected" {
 				t.Fatal("accepted a reading report from the previous target", v)
 			}
-			if collaboration.DiscussionPosition(p.collaboration.DiscussionReading[model.PanelKey]) != reading ||
+			if collaboration.DiscussionPosition(p.notes.Reading(model.PanelKey)) != reading ||
 				!reflect.DeepEqual(a.collaboration.store.Snapshot().Drafts[draft.ID], draft) {
 				t.Fatal("target transition changed the original saved reading or draft")
 			}

@@ -95,13 +95,13 @@ func TestCLIUIFindSharesHistoryAndTodoListState(t *testing.T) {
 	target := collabRun(t, a, todo, "todo.create", collaboration.Request{Title: "Read fixture", Body: "TodoBodyNeedle"}).Data.(collaboration.Result).ID
 	collabRun(t, a, todo, "todo.create", collaboration.Request{Title: "Filtered"})
 	collabRun(t, a, todo, "collaboration.view", collaboration.Request{Kind: "filter", Title: "Filtered"})
-	original := todo.todo.Selected
+	original := todo.notes.List().Selected
 	originalStore := a.collaboration.store.Snapshot()
 	a.prefs.AutomationContentRead = false
 	set = find(second, state(second, "").Find.ViewToken, "set", cmdexec.Text("TodoBodyNeedle"), "", "")
 	next = find(second, set.ViewToken, "next", nil, "", "")
-	if next.Count != 1 || next.Target == nil || next.Target.Kind != "todo" || next.Target.Ref == "" || todo.todo.Find.Current != target ||
-		todo.todo.Selected != original || !reflect.DeepEqual(a.collaboration.store.Snapshot(), originalStore) {
+	if next.Count != 1 || next.Target == nil || next.Target.Kind != "todo" || next.Target.Ref == "" || todo.notes.List().Find.Current != target ||
+		todo.notes.List().Selected != original || !reflect.DeepEqual(a.collaboration.store.Snapshot(), originalStore) {
 		t.Fatal(next)
 	}
 	cleared := find(req, next.ViewToken, "set", cmdexec.Text(""), "", "")
@@ -109,7 +109,7 @@ func TestCLIUIFindSharesHistoryAndTodoListState(t *testing.T) {
 		t.Fatal(cleared)
 	}
 	filter := find(req, cleared.ViewToken, "mode", nil, "filter", "")
-	if filter.Mode != "filter" || todo.todo.Query != "Filtered" {
+	if filter.Mode != "filter" || todo.notes.List().Query != "Filtered" {
 		t.Fatal(filter)
 	}
 	find(req, filter.ViewToken, "next", nil, "", "locate_disabled")
@@ -150,7 +150,7 @@ func TestCLIUIFindDoesNotReplaceNativeComposition(t *testing.T) {
 			}
 			intent := automation.UIRequest{View: state.Find.ViewToken, Find: &automation.UIFindRequest{Action: "set", Query: cmdexec.Text("replacement")}}
 			cliUICall(t, a, req, "find", intent, "input_in_progress")
-			if hasHistory(p) && p.timeline.Find().Enabled || p.todo != nil && p.todo.Find.Enabled {
+			if hasHistory(p) && p.timeline.Find().Enabled || p.notes.HasList() && p.notes.List().Find.Enabled {
 				t.Fatal("find replaced an active search input")
 			}
 			tt.Compose("", 0)
@@ -210,7 +210,7 @@ func TestCLIUIFindRejectsTokensAfterNativeListChanges(t *testing.T) {
 	if err := tt.Click("清除搜索"); err != nil {
 		t.Fatal(err)
 	}
-	if p.todo.Query != "" {
+	if p.notes.List().Query != "" {
 		t.Fatal("native filter was not cleared")
 	}
 	set(old, "view_changed")

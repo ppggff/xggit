@@ -395,7 +395,7 @@ func TestReadingTargetRestoresComment(t *testing.T) {
 	}
 	reader := dormantReader(t, a, p, source)
 	readRun(t, a, wait, "comment.locate", cmdexec.Args{Target: "thread:" + result.ID})
-	if a.current().current() != reader || reader.collaboration.Thread != result.ID || bodyReaderViewForTest(t, reader, "source").Cursor.Line != 2 {
+	if a.current().current() != reader || reader.notes.Thread() != result.ID || bodyReaderViewForTest(t, reader, "source").Cursor.Line != 2 {
 		t.Fatal("comment did not reuse and reveal saved source")
 	}
 }

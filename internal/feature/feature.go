@@ -33,7 +33,12 @@ type Feature[H Host] struct {
 type Definition struct {
 	ID, Title, Action string
 	Parameters        []Parameter
-	Needs             Needs
+	// ArgumentLimit overrides the default size of the decoded command envelope in bytes.
+	ArgumentLimit int
+	// QueryArgumentError preserves an existing public error for a request
+	// that passes envelope validation but cannot be decoded into the query type.
+	QueryArgumentError string
+	Needs              Needs
 	// FrontOnly keeps a command that needs a repository to the one in front: it
 	// checks its own repository argument, which chooses no other. It changes only
 	// a window over that repository, so history lists it under none.
@@ -176,7 +181,11 @@ func NewQuery[H Host, A any](d Definition, answer func(H, A) (any, *cmdkernel.Er
 	return Command[H]{definition: d, arguments: reflect.TypeFor[A](), answer: func(h H, raw json.RawMessage) (any, *cmdkernel.Error) {
 		args, err := Decode[A](raw)
 		if err != nil {
-			return nil, &cmdkernel.Error{Code: "invalid_arguments", Message: err.Error()}
+			message := d.QueryArgumentError
+			if message == "" {
+				message = err.Error()
+			}
+			return nil, &cmdkernel.Error{Code: "invalid_arguments", Message: message}
 		}
 		return answer(h, args)
 	}}

@@ -13,6 +13,7 @@ import (
 	"xggit/internal/feature/compare"
 	"xggit/internal/feature/connections"
 	"xggit/internal/feature/detail"
+	"xggit/internal/feature/discussion"
 	"xggit/internal/feature/export"
 	"xggit/internal/feature/favorites"
 	"xggit/internal/feature/files"
@@ -52,6 +53,7 @@ func registeredFeatures() []registeredFeature {
 		bindFeature(history.Feature(), func(t availabilityContext) history.Host {
 			return &historyHost{featureHost: featureHost{t.App}, owner: t.owner, page: t.page, source: t.source, present: t.args.Present}
 		}),
+		bindFeature(discussion.Feature(), func(t availabilityContext) discussion.Host { return &discussionHost{featureHost: featureHost{t.App}} }),
 		bindFeature(detail.Feature(), func(t availabilityContext) detail.Host { return &detailHost{pageHost: t.pageHost()} }),
 		bindFeature(body.Feature(), func(t availabilityContext) body.Host { return &bodyHost{pageHost: t.pageHost()} }),
 		bindFeature(files.Feature(), func(t availabilityContext) files.Host { return t.filesHost() }),

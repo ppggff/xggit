@@ -24,7 +24,7 @@ func cliUIFixture(t *testing.T) (*App, *page, func(cmdexec.Result) cmdexec.Resul
 	a, p, wait := collaborationFixture(t)
 	repo := a.collaborationSpace(a.current())
 	managementRun(t, a, "collaboration.client", collaboration.Request{Kind: "create", Title: "View QA"})
-	id, key := a.collaboration.secretClient, a.collaboration.secret
+	id, key := a.collaboration.local.Client(), a.collaboration.local.Secret()
 	managementRun(t, a, "collaboration.client", collaboration.Request{Kind: "scope", Target: id, Status: "selected", Body: repo, Source: "collaborate", ExpectedRevision: 1})
 	instance, err := a.cliInstance()
 	if err != nil {

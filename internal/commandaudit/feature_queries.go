@@ -13,6 +13,8 @@ import (
 // queryReads are the methods with which a query looks something up. None of
 // them changes anything or hands out what a caller could change.
 var queryReads = []string{
+	"(xggit/internal/feature/discussion.Host).Lookup",
+	"(xggit/internal/feature/discussion.Observation).Answer",
 	"(xggit/internal/feature/operations.Host).Store",
 	"(*xggit/internal/operation.Store).ReceiptSnapshot",
 	"(*xggit/internal/operation.ReceiptHistory).Summary",

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"xggit/internal/feature/discussion"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
@@ -62,7 +63,7 @@ func TestWorkingCommentHistoryRemainsSafeOnRealSSHDisconnect(t *testing.T) {
 	key := anchorEditor(anchor)
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: key})
 	state := a.collaboration.snapshot()
-	draft, id, err := collaborationDraft(state, a.collaborationSpace(s), p.id, key)
+	draft, id, err := discussion.DraftRequest(state, a.collaborationSpace(s), p.id, key)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +77,7 @@ func TestWorkingCommentHistoryRemainsSafeOnRealSSHDisconnect(t *testing.T) {
 	}
 	whole := anchorEditor(collaborationAnchor(p))
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: whole})
-	keep, _, err := collaborationDraft(a.collaboration.snapshot(), a.collaborationSpace(s), p.id, whole)
+	keep, _, err := discussion.DraftRequest(a.collaboration.snapshot(), a.collaborationSpace(s), p.id, whole)
 	if err != nil {
 		t.Fatal(err)
 	}

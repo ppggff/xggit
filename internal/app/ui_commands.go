@@ -24,6 +24,7 @@ type commandDefinition struct {
 	UICommandSpec
 	repository, page, async bool
 	action                  string
+	argumentLimit           int
 }
 
 func buildCommandDefinitions() []commandDefinition {
@@ -78,7 +79,7 @@ func buildCommandDefinitions() []commandDefinition {
 		def("ui.state", handleQueryUiState, feature.AdmitForeground, undoNone, contract(availableObservation, stateObservation, feature.ResultObservation), "查询 UI 状态", "", false, false, false), def("ui.commands", handleQueryUiCommands, feature.AdmitForeground, undoNone, contract(availableObservation, stateObservation, feature.ResultObservation), "查询命令列表", "", false, false, false), def("ui.result", handleQueryUiResult, feature.AdmitForeground, undoNone, contract(availableObservation, stateObservation, feature.ResultObservation), "查询命令结果", "", false, false, false, str("requestId", "请求 ID", true)),
 		def("sidebar.navigate", handleSidebar, feature.AdmitForeground, undoNone, contract(availableModal, stateWorkspace, feature.ResultRepository), "侧栏键盘导航", "focus", true, false, false, choice("direction", "导航方式", "next", "previous", "open", "close", "activate"), str("target", "侧栏条目 ID", false), str("repository", "仓库身份", false), str("page", "页面 ID", false), str("projectionToken", "侧栏视图版本", false)),
 		def("ui.show", handleReadLifecycle, feature.AdmitResolved, undoNone, contract(availableBase, stateWorkspace, feature.ResultRepository), "显示已验证的代码或讨论", "new-search-tab", true, true, true, str("repository", "仓库身份", false), str("page", "来源页", true), str("projectionToken", "前台现场", true)),
-		def("todo.item.open", handleReadLifecycle, feature.AdmitResolved, undoNone, contract(availableBase, stateWorkspace, feature.ResultRepository), "打开 Todo 引用", "new-search-tab", true, true, true, str("repository", "仓库身份", false), str("page", "来源页", true), str("source", "所属 Todo", true), str("target", "引用条目 ID", true), str("revision", "事项修订", true)),
+		featureDefinition("todo.item.open"),
 		def("ui.mark.set", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateCLIMarks, feature.ResultAuxiliary), "显示 AI 标记", "layout", false, false, false, str("target", "组编号", true), str("revision", "新组修订", true)),
 		def("ui.mark.clear", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateCLIMarks, feature.ResultAuxiliary), "清除 AI 标记", "layout", false, false, false, str("target", "组编号", true), str("revision", "组修订", true), str("repository", "仓库身份", false), str("page", "标记页", false), str("projectionToken", "前台现场", false)),
 		featureDefinition("ui.focus"),
@@ -181,7 +182,33 @@ func buildCommandDefinitions() []commandDefinition {
 	for i := range out {
 		out[i].Undoable = commandDefinitionInfo(out[i]).Undo.Mode == "state"
 	}
-	out = append(out, collaborationDefinitions()...)
+	out = append(out,
+		featureDefinition("todo.list"),
+		featureDefinition("todo.get"),
+		featureDefinition("thread.list"),
+		featureDefinition("thread.get"),
+		featureDefinition("todo.create"),
+		featureDefinition("todo.update"),
+		featureDefinition("todo.status"),
+		featureDefinition("todo.archive"),
+		featureDefinition("todo.restore"),
+		featureDefinition("todo.create-from-thread"),
+		featureDefinition("thread.create"),
+		featureDefinition("thread.resolve"),
+		featureDefinition("thread.reopen"),
+		featureDefinition("thread.delete"),
+		featureDefinition("comment.reply"),
+		featureDefinition("comment.edit"),
+		featureDefinition("comment.retract"),
+		featureDefinition("comment.restore"),
+		featureDefinition("collaboration.draft"),
+		featureDefinition("collaboration.draft.discard"),
+		featureDefinition("collaboration.view"),
+		featureDefinition("collaboration.client"),
+		featureDefinition("collaboration.management"),
+		featureDefinition("collaboration.grant"),
+		featureDefinition("collaboration.revoke"),
+	)
 	out = append(out, catalogCommandDefinitions()...)
 	out = append(out, logCommandDefinitions()...)
 	out = append(out, featureDefinition("content.find"), featureDefinition("content.find.move"), featureDefinition("content.find.close"), featureDefinition("content.goto"), featureDefinition("content.goto.apply"), featureDefinition("content.goto.close"))
@@ -266,8 +293,8 @@ func parseCommandArguments(d commandDefinition, raw json.RawMessage) (cmdexec.Ar
 		raw = json.RawMessage(`{}`)
 	}
 	limit := 16 << 10
-	if d.handler == handleCollaboration {
-		limit = 256 << 10
+	if d.argumentLimit > 0 {
+		limit = d.argumentLimit
 	}
 	if d.ID == "commands.definition.draft" {
 		// A source string may require six JSON bytes per byte (control escapes).

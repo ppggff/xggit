@@ -32,8 +32,12 @@ func TestPageTopCommandPreservesSelectedTargetsAndStoresReadingPosition(t *testi
 			q.blame = q.blame.MovedTo(beyond)
 			q.files = q.files.MovedTo(beyond, "other.txt")
 			q.tag = q.tag.WithReading(pageview.Reading{X: 8, Y: 90})
-			if q.todo != nil {
-				q.todo.Selected, q.todo.ListScroll, q.todo.FindReveal = "selected", 150, 30
+			if q.notes.HasList() {
+				{
+					v := q.collaborationValue()
+					v.Selected, v.ListScroll, v.FindReveal = "selected", 150, 30
+					q.installCollaborationView(v)
+				}
 			}
 			readRun(t, a, wait, "page.top", cmdexec.Args{Page: q.id})
 			saved := capturePage(q)
@@ -46,7 +50,7 @@ func TestPageTopCommandPreservesSelectedTargetsAndStoresReadingPosition(t *testi
 			case "working", "compare":
 				ok = saved.Reading.Files == (stdwidgets.ListPosition{}) && q.currentPath == "other.txt"
 			case "todo":
-				ok = q.todo.Selected == "selected" && q.todo.ListScroll == 0 && q.todo.FindReveal == 0
+				ok = q.notes.List().Selected == "selected" && q.notes.List().ListScroll == 0 && q.notes.List().FindReveal == 0
 			case "tag":
 				ok = q.tag.Reading() == pageview.Reading{X: 8}
 			}

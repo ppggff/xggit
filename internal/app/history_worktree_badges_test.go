@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"xggit/internal/feature/discussion"
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
@@ -41,7 +42,7 @@ func TestHistoryWorktreeBadgesUseClickedPathAcrossRefresh(t *testing.T) {
 	readRun(t, a, wait, "history.scope", cmdexec.Args{Mode: "include", Target: "refs/heads/badge-topic", Enabled: cmdexec.Bool(true)})
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted history input"))
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "thread:commit:" + p.commit.OID})
-	draft, _, err := collaborationDraft(a.collaboration.store.Snapshot(), a.collaborationSpace(s), p.id, p.collaboration.Editing)
+	draft, _, err := discussion.DraftRequest(a.collaboration.store.Snapshot(), a.collaborationSpace(s), p.id, p.notes.Editing())
 	if err != nil {
 		t.Fatal(err)
 	}

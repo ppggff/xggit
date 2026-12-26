@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"testing"
+	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
 )
 
@@ -13,14 +14,14 @@ func TestDomainRequestExtendsRegistrationWithoutSharedArgumentFields(t *testing.
 	}
 	const handler commandHandler = "test-domain"
 	called := false
-	route := requestCommandRoute(commandIDs("domain.example"), []feature.ResultID{feature.ResultAuxiliary},
-		func(_ *App, _ string, v request) (*auxiliaryIntent, error) {
-			called = true
-			if v.FutureOption != "independent" || !v.Count {
-				t.Fatal("domain request was decoded through shared union", v)
-			}
-			return &auxiliaryIntent{}, nil
-		}, (*App).newAuxiliaryExecution, (*App).applyAuxiliary, func(*auxiliaryIntent, request) commandInvocation { return commandInvocation{} })
+	sample := feature.NewCommand(feature.Definition{ID: "domain.example", Result: feature.ResultAuxiliary}, func(h featureHost, v request) (feature.Intent[featureHost], error) {
+		called = true
+		if v.FutureOption != "independent" || !v.Count {
+			t.Fatal("domain request was decoded through shared union", v)
+		}
+		return testDomainIntent{}, nil
+	})
+	route := bindFeature(feature.Feature[featureHost]{Name: "sample", Commands: []feature.Command[featureHost]{sample}}, func(t availabilityContext) featureHost { return featureHost{t.App} }).commands[0].route
 	formalCommandRoutes[handler] = route
 	t.Cleanup(func() { delete(formalCommandRoutes, handler) })
 	d := registryTestDefinition()
@@ -66,3 +67,8 @@ func TestDomainRequestPreservesInvalidArgumentsCode(t *testing.T) {
 		}
 	}
 }
+
+type testDomainIntent struct{}
+
+func (testDomainIntent) Start(featureHost) (feature.Start, error)    { return feature.Start{}, nil }
+func (testDomainIntent) Apply(featureHost, *cmdexec.Execution) error { return nil }

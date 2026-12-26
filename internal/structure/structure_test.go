@@ -20,7 +20,7 @@ var fieldsText string
 
 // Files that still have to move into a feature package. Lower it with every
 // file that leaves; it reaches zero when the division is complete.
-const unsplit = 147
+const unsplit = 129
 
 const root = "../.."
 
@@ -189,7 +189,7 @@ func (p *page) openTag(name string) { p.tag = append(p.tag, name); p.tagVersion.
 		"package app\nfunc f(p *page) { p.Clear() }\n":                                              "page.Target is written 1 times outside tag, was 0",
 		"package app\nfunc f(p *page) { p.Target.Clear() }\n":                                       "page.Target is written 1 times outside tag, was 0",
 		"package app\nfunc f(p *page) string { return p.Text() }\n":                                 "",
-		"package app\ntype App struct{}; type session struct{}; type detailSlot struct{}\n":         "no such shared struct: historyPageState; no such shared struct: pageCollaborationState; no such shared struct: pageState",
+		"package app\ntype App struct{}; type session struct{}; type detailSlot struct{}\n":         "no such shared struct: historyPageState; no such shared struct: pageState",
 		"package app\nfunc f(p *page) { p.tag[0] = \"\" }\n":                                        "page.tag is written 1 times outside tag, was 0",
 		"package app\nfunc f(p *page) *[]string { return &p.tag }\n":                                "page.tag is written 1 times outside tag, was 0",
 		"package app\nfunc f(p *page) { p.tagVersion.next() }\n":                                    "page.tagVersion is written 1 times outside tag, was 0",

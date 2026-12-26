@@ -80,10 +80,10 @@ func collaborationUISource(r *Report, rel string, file *ast.File) {
 	})
 }
 
-// Page writes must go through the owner so its mount version and the input
-// handoff cannot disagree. Follow only the assigned path, not index operands.
+// Do not reintroduce direct writes to the retired page fields. The new
+// discussion.State also has expression and typed ownership checks.
 func checkPageCollaborationWrites(r *Report, rel string, file *ast.File) {
-	if !application(rel) || rel == "internal/app/page_collaboration_state.go" {
+	if !application(rel) {
 		return
 	}
 	for _, decl := range file.Decls {
@@ -93,9 +93,6 @@ func checkPageCollaborationWrites(r *Report, rel string, file *ast.File) {
 		}
 		check := func(expr ast.Expr) {
 			if !pageCollaborationWrite(expr) {
-				return
-			}
-			if rel == "internal/app/app.go" && fn.Name.Name == "newPage" && nodePublicationText(expr) == "p.todo" {
 				return
 			}
 			r.Violations = append(r.Violations, "page collaboration state written outside its owner: "+rel)

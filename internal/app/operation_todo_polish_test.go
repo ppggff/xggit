@@ -9,6 +9,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 	"xggit/internal/diagnostic"
+	"xggit/internal/feature/discussion"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -177,7 +178,7 @@ func TestReviewReferencePickerAndNote(t *testing.T) {
 	}
 	editor := "todo:new-composite"
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: editor})
-	req, cmd, err := collaborationDraft(a.collaboration.store.Snapshot(), a.collaborationSpace(a.current()), p.id, editor)
+	req, cmd, err := discussion.DraftRequest(a.collaboration.store.Snapshot(), a.collaborationSpace(a.current()), p.id, editor)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -218,7 +219,7 @@ func TestReviewReferencePickerAndNote(t *testing.T) {
 	tt.Key(0, ui.KeyEnter)
 	settleKeyboard(tt)
 	todo := a.collaboration.store.NumberedSnapshot().Todos[x.ID]
-	if len(todo.Items) != 1 || todo.Items[0].Target != first.ID || p.todo.Tag != "composite" {
+	if len(todo.Items) != 1 || todo.Items[0].Target != first.ID || p.notes.List().Tag != "composite" {
 		t.Fatal("wrong target or filter", a.error)
 	}
 	item := todo.Items[0]
@@ -255,7 +256,7 @@ func TestReviewReferencePickerAndNote(t *testing.T) {
 	}
 	tt.Key(ui.Cmd, ui.KeyEnter)
 	settleKeyboard(tt)
-	if p.collaboration.Editing == "" {
+	if p.notes.Editing() == "" {
 		t.Fatal("oversize note published")
 	}
 	tt.Key(0, ui.KeyBackspace)
@@ -264,7 +265,7 @@ func TestReviewReferencePickerAndNote(t *testing.T) {
 		t.Fatal(tt.Texts())
 	}
 	click("保存说明")
-	if len(a.collaboration.store.Snapshot().Todos[x.ID].Items[0].Note) != 510 || a.tabLayouts[p.kind].PaneSplit != split || p.todo.Tag != "composite" {
+	if len(a.collaboration.store.Snapshot().Todos[x.ID].Items[0].Note) != 510 || a.tabLayouts[p.kind].PaneSplit != split || p.notes.List().Tag != "composite" {
 		t.Fatal("note or split", a.error)
 	}
 }

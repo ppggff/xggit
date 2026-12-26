@@ -36,11 +36,19 @@ func TestPageOpenRepeatedTodoKeepsBothPages(t *testing.T) {
 	firstOpen := readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	first := s.current()
 	collabRun(t, a, first, "collaboration.view", collaboration.Request{Kind: "filter", Title: "first list"})
-	first.todo.ListScroll = 71
+	{
+		v := first.collaborationValue()
+		v.ListScroll = 71
+		first.installCollaborationView(v)
+	}
 	newOpen := readRun(t, a, wait, "todo.open", cmdexec.Args{Mode: "new"})
 	second := s.current()
 	collabRun(t, a, second, "collaboration.view", collaboration.Request{Kind: "filter", Title: "second list"})
-	second.todo.ListScroll = 23
+	{
+		v := second.collaborationValue()
+		v.ListScroll = 23
+		second.installCollaborationView(v)
+	}
 	if first == second || first.id == second.id || !reflect.DeepEqual(lifecycleFacts(firstOpen), []string{"page.created"}) || !reflect.DeepEqual(lifecycleFacts(newOpen), []string{"page.created"}) {
 		t.Fatal("explicit new did not create an independent page")
 	}

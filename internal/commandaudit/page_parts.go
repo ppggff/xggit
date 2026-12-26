@@ -12,6 +12,18 @@ import (
 // checkFeatureControllers judges who may make them. The commands of a feature
 // change it through featureOnly, which nothing here calls.
 var pageParts = map[string]map[string][]string{
+	".notes": {
+		"app.go:newPage": {"discussion.Todo"},
+		"collaboration_commands.go:applyCollaboration":            {"applied.State"},
+		"collaboration_index.go:openCollaborationLocation":        {"q.notes.WithLine", "q.notes.WithComment"},
+		"working_comment_locations.go:openWorkingCommentLocation": {"q.notes.WithComment"},
+		"file_content.go:installFileContent":                      {"p.notes.WithLine", "p.notes.WithComment"},
+		"page_collaboration_state.go:installCollaborationView":    {"p.notes.WithView"},
+		"page_collaboration_state.go:finishEditor":                {"p.notes.Finished"},
+		"page_collaboration_state.go:selectTodoEntry":             {"p.notes.SelectedEntry"},
+		"page_collaboration_state.go:selectTodoComment":           {"p.notes.SelectedComment"},
+		"page_collaboration_state.go:restoreCollaborationView":    {"p.notes.Restored"},
+	},
 	".timeline": {
 		"navigator_recent_typed.go:reviveRevision":    {"history.State{}.WithQuery"},
 		"page_creation_commands.go:applyPageCreation": {"history.State{}.WithDraft"},
@@ -70,7 +82,7 @@ var pageParts = map[string]map[string][]string{
 		"app.go:clearCommitDetailsState":                          {"p.info.WithNotice"},
 		"artifact_pages.go:loadArtifact":                          {"p.info.WithNotice"},
 		"body_pages.go:PublishBody":                               {"p.info.WithHidden"},
-		"collaboration_commands.go:applyCollaboration":            {"v.page.info.WithHidden"},
+		"collaboration_commands.go:applyCollaboration":            {"p.info.WithHidden"},
 		"collaboration_index.go:openCollaborationLocation":        {"q.info.WithParent"},
 		"comparison_pages.go:ShowCompared":                        {"p.info.WithParent", "p.info.WithInfo"},
 		"comparison_pages.go:showDetails":                         {"p.info.WithHidden"},

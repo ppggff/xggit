@@ -467,7 +467,7 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 		v.ManagementRepository = a.managementRepoFilter()
 	}
 	if v.ManagementSection == "grants" {
-		v.ManagementClient = a.managementClientID
+		v.ManagementClient = a.noteManager.Client()
 	}
 	v.DraftForms = a.draftFormStates()
 	v.RepositoryBrowser = a.browse.Report(a.browseHost())

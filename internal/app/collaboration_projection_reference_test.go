@@ -6,13 +6,14 @@ import (
 	"strings"
 	"xggit/internal/collaboration"
 	"xggit/internal/collaborationui"
+	"xggit/internal/feature/discussion"
 	"xggit/internal/historyread"
 )
 
 // The pre-cache projection is a differential oracle for the supported UI.
 func (a *App) legacyCollaborationModel(s *session, p *page, compact bool, override *collaboration.Anchor) collaborationui.Model {
 	todo := p.todoListValue()
-	m := collaborationui.Model{Scroll: todo.Scroll, ListScroll: todo.ListScroll, Scene: p.id + "/collaboration", Repository: a.repositoryCommandKey(s), Page: p.id, Compact: compact, Collapsed: cloneFlags(p.collaboration.Collapsed), Selected: todo.Selected, Thread: p.collaboration.Thread, Query: todo.Query, Filter: todo.Filter, Editing: commentEditorTarget(p.collaboration.Editing), Error: a.collaboration.err}
+	m := collaborationui.Model{Scroll: todo.Scroll, ListScroll: todo.ListScroll, Scene: p.id + "/collaboration", Repository: a.repositoryCommandKey(s), Page: p.id, Compact: compact, Collapsed: cloneFlags(p.notes.Collapsed()), Selected: todo.Selected, Thread: p.notes.Thread(), Query: todo.Query, Filter: todo.Filter, Editing: discussion.EditorTarget(p.notes.Editing()), Error: a.collaboration.err}
 	if a.collaboration.store == nil {
 		if m.Error == "" {
 			m.Error = "协作存储不可用"
@@ -20,7 +21,7 @@ func (a *App) legacyCollaborationModel(s *session, p *page, compact bool, overri
 		return m
 	}
 	anchor := collaborationAnchor(p)
-	if fixed, err := parseAnchorEditor(p.collaboration.Editing); err == nil && fixed.Kind == "working" && a.retainWorkingDraftAnchor(s, p, fixed) {
+	if fixed, err := discussion.ParseAnchor(p.notes.Editing()); err == nil && fixed.Kind == "working" && a.retainWorkingDraftAnchor(s, p, fixed) {
 		anchor = fixed
 	}
 	if override != nil {
@@ -28,7 +29,7 @@ func (a *App) legacyCollaborationModel(s *session, p *page, compact bool, overri
 	}
 	space := a.collaborationSpace(s)
 	state := a.collaboration.store.NumberedSnapshot()
-	for id, d := range a.collaboration.pending {
+	for id, d := range a.collaboration.local.Drafts() {
 		state.Drafts[id] = d
 	}
 	if space == "" {
@@ -47,21 +48,21 @@ func (a *App) legacyCollaborationModel(s *session, p *page, compact bool, overri
 	m.Entries = collaboration.FilterEntries(entries, m.Query, m.Filter, m.Tag)
 	if !compact && m.Branch != "" {
 		cache := p.collaborationIndex
-		if !cache.ready || cache.key != a.collaborationIndexKey(s, p) {
+		if !cache.Ready() || cache.Key() != a.collaborationIndexKey(s, p) {
 			m.Entries = []collaboration.Entry{}
 			m.FilterNotice = "正在检查分支归属…"
-			if cache.err != "" {
-				m.FilterNotice = cache.err + "；请刷新重试"
+			if cache.Issue() != "" {
+				m.FilterNotice = cache.Issue() + "；请刷新重试"
 			}
 		} else {
 			filtered := []collaboration.Entry{}
 			for _, entry := range m.Entries {
-				if entry.Kind == "todo" || cache.matches[entry.Anchor.OID] {
+				if entry.Kind == "todo" || cache.Matches(entry.Anchor.OID) {
 					filtered = append(filtered, entry)
 				}
 			}
 			m.Entries = filtered
-			m.FilterNotice = cache.err
+			m.FilterNotice = cache.Issue()
 		}
 	}
 	for _, entry := range entries {
@@ -76,7 +77,7 @@ func (a *App) legacyCollaborationModel(s *session, p *page, compact bool, overri
 	}
 	if compact {
 		m.ScrollKey = m.PanelKey
-		m.Scroll = p.collaboration.Positions[m.ScrollKey]
+		m.Scroll = p.notes.Position(m.ScrollKey)
 	}
 	m.VirtualDiscussion = !compact && p.kind == "todo" || compact &&
 		(override != nil && anchor.Kind == "line" || override == nil &&
@@ -84,13 +85,13 @@ func (a *App) legacyCollaborationModel(s *session, p *page, compact bool, overri
 				anchor.Kind == "working" && anchor.Snapshot != "" && historyread.FixedRevision(anchor.OID)))
 	if m.VirtualDiscussion {
 		_, projection := a.collaborationViewState(s)
-		m.DiscussionGeneration = projection.generation
-		m.DiscussionReading = collaboration.DiscussionPosition(p.collaboration.DiscussionReading[m.PanelKey])
+		m.DiscussionGeneration = projection.Generation()
+		m.DiscussionReading = collaboration.DiscussionPosition(p.notes.Reading(m.PanelKey))
 	}
 
-	m.Expanded = p.collaboration.Expanded[m.PanelKey]
+	m.Expanded = p.notes.Expanded(m.PanelKey)
 	if compact && override == nil {
-		m.Expanded = p.collaboration.Open
+		m.Expanded = p.notes.Open()
 	}
 	m.TodoTitles = map[string]string{}
 	for _, t := range state.Todos {
@@ -121,7 +122,7 @@ func (a *App) legacyCollaborationModel(s *session, p *page, compact bool, overri
 			continue
 		}
 		currentAnchor := anchor
-		match := compact && sameCollaborationAnchor(th.Anchor, currentAnchor)
+		match := compact && discussion.SameAnchor(th.Anchor, currentAnchor)
 		if !compact {
 			match = th.Anchor.Kind == "todo" && th.Anchor.Todo == m.Selected
 			for _, id := range th.TodoIDs {
@@ -158,8 +159,8 @@ func (a *App) legacyCollaborationModel(s *session, p *page, compact bool, overri
 	})
 	for _, d := range state.Drafts {
 		if d.Space == space {
-			target, _, err := collaborationDraftTarget(state, d)
-			if compact && (d.Page != p.id || err != nil || !sameCollaborationAnchor(target, anchor)) {
+			target, _, err := discussion.DraftTarget(state, d)
+			if compact && (d.Page != p.id || err != nil || !discussion.SameAnchor(target, anchor)) {
 				continue
 			}
 			d.Anchor.Patch = ""
@@ -172,22 +173,22 @@ func (a *App) legacyCollaborationModel(s *session, p *page, compact bool, overri
 		m.Label = collaboration.AnchorTag(anchor.Kind)
 	}
 	editing := m.Editing
-	if compact && !collaborationEditorMatchesAnchor(state, editing, anchor) {
+	if compact && !discussion.MatchesAnchor(state, editing, anchor) {
 		editing = ""
 	}
 
 	if editing != "" {
-		r, cmd, e := collaborationDraft(state, space, p.id, editing)
+		r, cmd, e := discussion.DraftRequest(state, space, p.id, editing)
 		if e != nil {
 			m.Label = e.Error()
 			m.Editing = ""
 		} else {
-			_, m.Unsaved = a.collaboration.pending[r.DraftID]
+			_, m.Unsaved = a.collaboration.local.Pending(r.DraftID)
 			m.Draft = r
 			m.Draft.Anchor.Patch = ""
 			if d, ok := state.Drafts[r.DraftID]; ok && d.Recovered && !compact {
 				m.Recovered = true
-				target, _, _ := collaborationDraftTarget(state, d)
+				target, _, _ := discussion.DraftTarget(state, d)
 				m.RecoveryLabel = "恢复草稿 · " + collaboration.AnchorTag(target.Kind) + " · " + a.short(target.OID)
 				if target.Path != "" {
 					m.RecoveryLabel += fmt.Sprintf(" · %s L%d", target.Path, target.Line)
@@ -198,14 +199,14 @@ func (a *App) legacyCollaborationModel(s *session, p *page, compact bool, overri
 			}
 			probe := collaboration.Clone(state)
 			delete(probe.Drafts, r.DraftID)
-			fresh, _, _ := collaborationDraft(probe, space, p.id, editing)
+			fresh, _, _ := discussion.DraftRequest(probe, space, p.id, editing)
 			m.Conflict = fresh.ExpectedRevision != r.ExpectedRevision && cmd != "comment.reply"
 			if m.Recovered && m.Conflict {
 				m.RecoveryCurrent = strings.TrimSpace(fresh.Title + "\n" + fresh.Body)
 			}
 			m.Publish = cmd
 			m.MentionAuthors = a.cliMentionAuthors(space)
-			m.EditorLabel = collaborationTitle(cmd)
+			m.EditorLabel = discussion.EditorLabel(cmd)
 			if r.Parent != "" {
 				parent := state.Comments[r.Parent]
 				body := []rune(parent.Body)

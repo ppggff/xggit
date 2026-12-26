@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"xggit/internal/feature/discussion"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -145,7 +146,7 @@ func TestRealAppSSHDisconnectRetryCancelAndCurrentRestore(t *testing.T) {
 	}
 	editor := "thread:commit:" + p.commit.OID
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: editor})
-	comment, _, err := collaborationDraft(a.collaboration.store.Snapshot(), a.collaborationSpace(s), p.id, editor)
+	comment, _, err := discussion.DraftRequest(a.collaboration.store.Snapshot(), a.collaborationSpace(s), p.id, editor)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +186,7 @@ func TestRealAppSSHDisconnectRetryCancelAndCurrentRestore(t *testing.T) {
 		if a.sessions.Len() != 1 || s.pages.Len() != 1 || a.current() != s || s.current() != p || p.id != pageID || p.commit.OID != selected || p.currentPath != path || body() != content {
 			t.Fatalf("%s changed the active repository, page or file content", stage)
 		}
-		if p.timeline.Draft().Text() != searchDraft || p.timeline.Query().Text != "" || p.collaboration.Editing != editor {
+		if p.timeline.Draft().Text() != searchDraft || p.timeline.Query().Text != "" || p.notes.Editing() != editor {
 			t.Fatalf("%s changed the search draft, applied query or comment editor", stage)
 		}
 		checkDraft(a.collaboration.store)

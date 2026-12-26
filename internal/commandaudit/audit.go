@@ -108,7 +108,7 @@ var executionAnchors = map[string]bool{
 	"*App.executeCLIUI": true, "*App.cliUIState": true, "*App.cliUIFind": true, "*App.cliUIFindView": true,
 	"*App.cliFindGuard": true, "*page.cliHistoryFindToken": true, "*page.historyBackgroundGeneration": true, "*page.backgroundPlan": true, "*historyEnrichment.failed": true,
 	"*App.cliShowAvailability": true, "*App.cliMarkSetAvailability": true, "*App.cliShow": true, "*App.cliMark": true,
-	"*App.cliUIFindAvailability": true, "*App.cliListSearchInputPending": true, "*page.historyFindPlan": true, "*App.prepareTodoFind": true,
+	"*App.cliUIFindAvailability": true, "*App.cliListSearchInputPending": true, "*page.historyFindPlan": true, "prepareFind": true,
 	"*page.historyFilter": true, "*page.historySourcePending": true, "*page.sourceRefreshing": true, "historyFilterState.checkEdit": true, "retryQueryDisabled": true, "cliBackground": true, "*App.shellProgress": true,
 	"*App.cliHistoryCommand": true, "cliHistorySearch": true, "*App.cliSearchResponse": true, "historySearchState": true, "*App.historySearchBar": true,
 	"Plan.ValidateEdit": true, "filterTermChange": true, "EditEffectiveTerms": true, "applyTermEdit": true,

@@ -36,11 +36,11 @@ func (a *App) prepareFileBodyRead(p *page, kind string, f gitread.File, limit in
 			Comparison: p.Comparison, Mode: p.mode, Side: p.Side, Limit: limit, Scope: p.Scope, File: f}}}
 	if p.fileBody.ArtifactKind() == "comment-snapshot" {
 		state := a.collaboration.snapshot()
-		th, ok := state.Threads[strings.TrimPrefix(p.collaboration.Thread, "thread:")]
+		th, ok := state.Threads[strings.TrimPrefix(p.notes.Thread(), "thread:")]
 		anchor := th.Anchor
 		space := th.Space
 		if !ok {
-			t, found := state.Todos[p.collaboration.Thread]
+			t, found := state.Todos[p.notes.Thread()]
 			ok = found
 			anchor = t.Anchor
 			space = t.Space

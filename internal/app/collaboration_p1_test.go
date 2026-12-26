@@ -7,6 +7,7 @@ import (
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
+	"xggit/internal/feature/discussion"
 )
 
 func TestCollaborationPureViewsKeepStoreAndUseSmallContext(t *testing.T) {
@@ -26,14 +27,14 @@ func TestCollaborationPureViewsKeepStoreAndUseSmallContext(t *testing.T) {
 	for _, r := range []collaboration.Request{{Kind: "split", Body: "250"}, {Kind: "scroll", Body: "4", Status: "2"}, {Kind: "filter", Title: "needle"}, {Kind: "tag", Target: "comment"}, {Kind: "expand", Target: "x", Status: "true"}, {Kind: "new"}, {Kind: "close"}, {Kind: "thread", Target: ""}, {Kind: "branch"}, {Kind: "edit"}, {Kind: "select", Target: target}} {
 		r.Repository = a.repositoryCommandKey(a.current())
 		r.Page = p.id
-		v, e := a.resolveCollaboration("collaboration.view", r)
+		v, e := discussion.Resolve(&discussionHost{featureHost: featureHost{a}}, "collaboration.view", r)
 		if e != nil {
 			t.Fatal(r.Kind, e)
 		}
-		if v.next.Version != 0 || v.changed || len(v.before.Drafts) != 0 || len(v.before.Comments) != 0 || len(v.before.Receipts) != 0 {
+		if v.Scope().Prepared || v.Scope().Changed || v.Scope().Drafts != 0 || v.Scope().Comments != 0 || v.Scope().Receipts != 0 {
 			t.Fatal("pure view obtained unrelated state", r.Kind)
 		}
-		if r.Kind != "select" && len(v.before.Todos) != 0 {
+		if r.Kind != "select" && v.Scope().Todos != 0 {
 			t.Fatal("pure view copied todos", r.Kind)
 		}
 		collabRun(t, a, p, "collaboration.view", r)
@@ -45,11 +46,14 @@ func TestCollaborationPureViewsKeepStoreAndUseSmallContext(t *testing.T) {
 }
 func TestCollaborationPreparedWriteRejectsReplacedStore(t *testing.T) {
 	a, p, _ := collaborationFixture(t)
-	v, e := a.resolveCollaboration("todo.create", collaboration.Request{Repository: a.repositoryCommandKey(a.current()), Page: p.id, Title: "must not publish", RequestID: "stale"})
+	h := &discussionHost{featureHost: featureHost{a}}
+	v, e := discussion.Resolve(h, "todo.create", collaboration.Request{Repository: a.repositoryCommandKey(a.current()), Page: p.id, Title: "must not publish", RequestID: "stale"})
 	if e != nil {
 		t.Fatal(e)
 	}
-	execution, e := a.newCollaborationExecution(cmdexec.Result{RequestID: "stale", CommandID: "todo.create"}, v)
+
+	prepared := prepareFeatureIntent[discussion.Host](h, h.bind(v), commandInvocation{})
+	execution, e := prepared.start(cmdexec.Result{RequestID: "stale", CommandID: "todo.create"})
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -80,12 +84,12 @@ func TestCollaborationSparseCollapseAndExistingEditor(t *testing.T) {
 		comment = id
 	}
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "collapse", Target: comment, Status: "true"})
-	if !p.collaboration.Collapsed[comment] {
+	if !p.notes.Collapsed()[comment] {
 		t.Fatal("collapse did not use owner thread")
 	}
 	editing := "reply-to:" + comment
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: editing})
-	r, _, e := collaborationDraft(a.collaboration.snapshot(), a.collaborationSpace(a.current()), p.id, editing)
+	r, _, e := discussion.DraftRequest(a.collaboration.snapshot(), a.collaborationSpace(a.current()), p.id, editing)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -97,7 +101,7 @@ func TestCollaborationSparseCollapseAndExistingEditor(t *testing.T) {
 	if !reflect.DeepEqual(before, a.collaboration.store.Snapshot()) {
 		t.Fatal("existing draft rewritten or retargeted")
 	}
-	context := a.collaborationReadContext("collaboration.view", collaboration.Request{Kind: "edit", Target: editing}, p)
+	context := discussion.ReadContext(a.collaboration.store, "collaboration.view", collaboration.Request{Kind: "edit", Target: editing}, p.id)
 	if len(context.Comments) != 1 || len(context.Threads) != 1 || len(context.Drafts) != 1 || len(context.Receipts) != 0 {
 		t.Fatal("editor copied unrelated state")
 	}

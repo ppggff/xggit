@@ -229,16 +229,13 @@ func checkEventRoutes(info *types.Info, n ast.Node, defs localTargetValues, issu
 		}
 	case *ast.CallExpr:
 		fn := resolvedTargetFunc(info, n.Fun)
-		if fn == nil || fn.Pkg() == nil || !appsource.Owns(fn.Pkg().Path()) {
+		if fn == nil || fn.Pkg() == nil {
 			return
 		}
-		switch rosterFunction(fn) {
-		case "App.invokeRawCommand":
+		switch {
+		case appsource.Owns(fn.Pkg().Path()) && rosterFunction(fn) == "App.invokeRawCommand":
 			check("Arguments", n.Args[len(n.Args)-1])
-		case "collaborationDraft":
-			if len(n.Args) != 4 {
-				return
-			}
+		case discussionDraft(fn) && len(n.Args) == 4:
 			check("Repository", n.Args[1])
 			check("Page", n.Args[2])
 		}

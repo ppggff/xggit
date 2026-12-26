@@ -1,5 +1,7 @@
 package app
 
+// Native mount. Translate discussion and Todo labels.
+
 // These detached labels are used by the discussion and Todo renderers.
 var englishCollaborationLabels = func() map[string]string {
 	labels := map[string]string{}

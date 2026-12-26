@@ -37,12 +37,12 @@ func (a *App) cliFindGuard(s *session, p *page, g cliScope, registered bool) cli
 		Source: a.historyOwner(s, p), Scene: a.pageMountScene("cli-find", s, p),
 		Revision: a.automation.ui.findRevision, Steering: a.automation.ui.steering,
 	}
-	if p.todo != nil {
+	if p.notes.HasList() {
 		todo := p.todoListValue()
 		v.input = todo.Find
 		v.todos, v.indexKey = a.todoFindProjection(s, p, todo)
-		v.token = cmdkernel.Key([]any{owner, a.todoFindSerial, v.todos.generation, v.indexKey,
-			p.todoFindRevision, todo.Find, todo.Query, todo.Filter, todo.Tag, todo.Branch, todo.Selected})
+		v.token = cmdkernel.Key([]any{owner, a.todoFindSerial, v.todos.Generation(), v.indexKey,
+			p.notes.FindRevision(), todo.Find, todo.Query, todo.Filter, todo.Tag, todo.Branch, todo.Selected})
 		return v
 	}
 

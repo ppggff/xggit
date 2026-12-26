@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"sync"
 	"time"
+	"xggit/internal/feature/discussion"
 
 	"xggit/assets"
 	"xggit/internal/activityui"
@@ -19,7 +20,6 @@ import (
 	"xggit/internal/buildinfo"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
-	"xggit/internal/collaboration"
 	"xggit/internal/collaborationui"
 	"xggit/internal/colors"
 	"xggit/internal/commandui"
@@ -162,9 +162,7 @@ type App struct {
 	commands                                         uiCommandRuntime
 	updates                                          updates.Engine
 	restarts                                         restart.Controller
-	managementDraftSpace, managementClientID         string
-	managementDraftSpaceSet                          bool
-	managementRestore                                *managementDraftRestore
+	noteManager                                      discussion.Management
 	managementSection, managementError               string
 	settingsUI                                       *settingsui.Runtime
 	settingsReadingScene                             string
@@ -253,13 +251,13 @@ type page struct {
 	avatars   avatars.Authors
 	avatarJob cmdexec.Slot
 
-	collaborationRows       collaborationRowsCache
-	collaborationList       collaborationListCache
-	todoFindCache           todoFindCache
-	collaborationIndexEpoch uint64
-	workingCommentLocations workingCommentLocations
-	collaborationIndex      collaborationIndex
-	pageCollaborationState
+	collaborationRows                    collaborationRowsCache
+	collaborationList                    collaborationListCache
+	todoFindCache                        todoFindCache
+	collaborationIndexEpoch              uint64
+	workingCommentLocations              workingCommentLocations
+	collaborationIndex                   collaborationIndex
+	notes                                discussion.State
 	locationJob                          cmdexec.Slot
 	refreshPending                       bool
 	relatedOrigin                        string
@@ -333,8 +331,6 @@ type page struct {
 	recordSearch       bool
 	recordHistoryVisit bool // explicit new revision-page read; never persisted
 
-	pendingComment *collaboration.Anchor
-	pendingLine    int
 }
 
 func newPage(r *gitread.Repo, title string, kind pagekind.Kind) *page {
@@ -349,7 +345,7 @@ func newPage(r *gitread.Repo, title string, kind pagekind.Kind) *page {
 		h.timeline = h.timeline.WithFolds(map[string]bool{}).WithCanFold(map[string]bool{})
 	}
 	if kind == pagekind.Todo {
-		p.todo = &todoPageState{}
+		p.notes = discussion.Todo()
 	}
 	if kind == pagekind.History {
 		p.timeline = p.timeline.WithReferenceMode("all")
@@ -794,7 +790,7 @@ func Run(paths []string) error {
 		a.reconcileAutomation()
 		a.updates.StartChecking(a.updatesHost())
 		a.win.OnClose(func(e *mygo.CloseEvent) {
-			if len(a.collaboration.pending) > 0 {
+			if a.collaboration.local.Count() > 0 {
 				a.error = "讨论草稿尚未保存，请重试保存或明确丢弃后再关闭"
 				e.PreventDefault()
 				a.win.Update(func() {})

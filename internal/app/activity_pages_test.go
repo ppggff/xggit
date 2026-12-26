@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"xggit/internal/feature/discussion"
 	"xggit/internal/feature/history"
 
 	"github.com/egoist/mygo/ui"
@@ -50,7 +51,7 @@ func TestActivityJobsNameRepositoryPageAndFile(t *testing.T) {
 		t.Error("no file", j)
 	}
 	p.kind, p.Scope = pagekind.Working, "staged"
-	if j := onlyJob(t, a); j.Context != "repo · "+a.tr(worktreeCommentScopeLabel("staged")) {
+	if j := onlyJob(t, a); j.Context != "repo · "+a.tr(discussion.ScopeLabel("staged")) {
 		t.Error("working tree", j)
 	}
 }

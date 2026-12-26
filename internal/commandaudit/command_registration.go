@@ -66,7 +66,7 @@ func registeredRouteExpressionSeen(expr ast.Expr, coordinators map[string]*ast.F
 				}
 			}
 		}
-		if !slices.Contains([]string{"typedCommandRoute", "argumentCommandRoute", "requestCommandRoute"}, name.Name) || len(call.Args) != 6 {
+		if !slices.Contains([]string{"typedCommandRoute", "argumentCommandRoute"}, name.Name) || len(call.Args) != 6 {
 			return false
 		}
 		supported := false

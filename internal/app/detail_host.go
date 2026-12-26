@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"xggit/internal/feature/discussion"
 
 	"github.com/egoist/mygo/ui"
 
@@ -53,7 +54,7 @@ func detailsPanelAvailable(p *page) bool {
 }
 func (a *App) detailFrameToken(s *session, p *page) string {
 	d := renderedDetailPage(p)
-	return cmdkernel.Key([]any{a.detailScene(s, p), p.timeline.Selected().Revision(), p.commit.OID, p.Comparison, p.compare.Only(), p.comparison().Observe(), p.Scope, p.info.Parent(), p.info.Part(), requestedDetailMode(p), p.currentPath, p.info.Info(), p.compare.Metadata(), p.collaboration.Open, p.filesHidden, p.info.Hidden(), p.info.Focused(), p.infoReadingVersion, p.restoreParked(), p.restoring(), p.listTarget() != nil, p.detail.next.selected, p.detailJob.Seq, p.detailJob.Busy, p.fileJob.Seq, p.fileJob.Busy, p.primaryJob.Seq, p.primaryJob.Busy, infoDocumentIdentity(d), d.loadingSnapshot, a.prefs.History, a.prefs.Files, a.layoutSize("commit-info", p), a.prefs.HashLength, bookmark.Index(a.prefs.Stars[s.repo.Identity()], bookmark.Bookmark{Kind: "commit", Target: d.commit.OID})})
+	return cmdkernel.Key([]any{a.detailScene(s, p), p.timeline.Selected().Revision(), p.commit.OID, p.Comparison, p.compare.Only(), p.comparison().Observe(), p.Scope, p.info.Parent(), p.info.Part(), requestedDetailMode(p), p.currentPath, p.info.Info(), p.compare.Metadata(), p.notes.Open(), p.filesHidden, p.info.Hidden(), p.info.Focused(), p.infoReadingVersion, p.restoreParked(), p.restoring(), p.listTarget() != nil, p.detail.next.selected, p.detailJob.Seq, p.detailJob.Busy, p.fileJob.Seq, p.fileJob.Busy, p.primaryJob.Seq, p.primaryJob.Busy, infoDocumentIdentity(d), d.loadingSnapshot, a.prefs.History, a.prefs.Files, a.layoutSize("commit-info", p), a.prefs.HashLength, bookmark.Index(a.prefs.Stars[s.repo.Identity()], bookmark.Bookmark{Kind: "commit", Target: d.commit.OID})})
 }
 
 func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInfo bool) detailFrame {
@@ -172,7 +173,7 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 	}
 	if v.Working {
 		for _, scope := range []string{"staged", "unstaged", "untracked", "conflicts", "all"} {
-			addChoice("working", worktreeCommentScopeLabel(scope), "comparison.configure", cmdexec.Args{Scope: scope}, d.Scope == scope)
+			addChoice("working", discussion.ScopeLabel(scope), "comparison.configure", cmdexec.Args{Scope: scope}, d.Scope == scope)
 			if n, ok := d.visibleWorkingCounts()[scope]; ok {
 				choices[len(choices)-1].Control.Count = strconv.Itoa(n)
 			}
@@ -221,11 +222,11 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 			f.requests["collaboration-toggle"] = UICommandRequest{Version: UICommandSchema, ID: "collaboration.view", Arguments: raw, Source: "button"}
 		}
 		tip := "展开评论"
-		if p.collaboration.Open {
+		if p.notes.Open() {
 			tip = "收起评论"
 		}
-		v.Comments = detailview.Control{Key: "collaboration-toggle", Label: tr(c, "评论"), Tooltip: tr(c, tip), IconColor: paint.Icon("discussion"), Selected: p.collaboration.Open}
-		v.CommentsOpen = p.collaboration.Open && !v.ListOnly
+		v.Comments = detailview.Control{Key: "collaboration-toggle", Label: tr(c, "评论"), Tooltip: tr(c, tip), IconColor: paint.Icon("discussion"), Selected: p.notes.Open()}
+		v.CommentsOpen = p.notes.Open() && !v.ListOnly
 		f.workspace.CommentsOpen = v.CommentsOpen
 		if v.CommentsOpen && includeCommitInfo {
 			f.comments = a.collaborationModel(s, p, true, nil, c.Locale())

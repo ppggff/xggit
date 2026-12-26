@@ -96,7 +96,11 @@ func TestUITrialHistorySearchOnlyCombinesMatchingDraft(t *testing.T) {
 func TestUITrialEmptyDiscussionPreservesComposer(t *testing.T) {
 	a, p, _ := collaborationFixture(t)
 	s := a.current()
-	p.collaboration.Open = true
+	{
+		v := p.collaborationValue()
+		v.Open = true
+		p.installCollaborationView(v)
+	}
 	tt := ui.NewTester(func(c *ui.Context) { a.detailView(c, s, p) }, 1000, 620)
 	settleKeyboard(tt)
 	if !a.collaborationModel(s, p, true, nil).HeaderOnly() {

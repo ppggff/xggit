@@ -90,6 +90,11 @@ func(a *App) work(context.Context)(func(),error){f:=a.later;return f,nil}`)
 import "context"
 func(a *App) install(value string){a.current().current().body=value}
 func(a *App) helperWorker(context.Context)(func(),error){return func(){a.install("wrong")},nil}`)
+	write("internal/feature/discussion/draft.go", `package discussion
+func DraftRequest(_ int,repository,page,editor string){}`)
+	write("internal/app/draft_route.go", `package app
+import d "xggit/internal/feature/discussion"
+func routeDraft(r notice){d.DraftRequest(0,r.Actions[0].Value,r.Actions[0].Value,"")}`)
 	write("internal/app/routed.go", `package app
 func(a *App) route(r notice){foreign:=r.Actions[0].Value;args:=commandArgs{Page:foreign};args.Repository=foreign;show(args)}`)
 	write("internal/app/raw.go", `package app
@@ -126,6 +131,7 @@ func rawPointer(r notice) UICommandRequest {var request UICommandRequest; payloa
 		"getter.go":         {"workspacenav.Tabs.Current"},
 		"returned.go":       {"App.current"},
 		"helper.go":         {"App.current"},
+		"draft_route.go":    {"event supplies command Page", "event supplies command Repository"},
 		"routed.go":         {"event supplies command Page", "event supplies command Repository"},
 		"raw.go":            {"event supplies command Arguments"},
 		"indirect.go":       {"event supplies command Page"},

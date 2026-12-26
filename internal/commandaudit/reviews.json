@@ -193,8 +193,8 @@
     },
     "internal/app/page_creation_commands.go:*App.preparePageCreation": {
       "kind": "execution",
-      "digest": "f000e676c3b6a71516bb06edc25f4da4b544e67bc3c4b314c39e8a4572bc1c33",
-      "reason": "页面创建在解析时读取原页已应用查询及选择，拒绝过时或无效范围。"
+      "digest": "e6e37beaa36a28ce9ad37c60f2c4800f83d1e473ab6a512af149e346d090df94",
+      "reason": "在读取准备时核对 Todo 目标空间，允许无目标的默认打开，保留待恢复页面例外。"
     },
     "internal/historyread/summary.go:*PendingWindow.Advance": {
       "kind": "execution",
@@ -411,11 +411,6 @@
       "kind": "mixed",
       "reason": "跨仓库协作管理：Converts a formal command error to dialog presentation text without dispatch."
     },
-    "internal/app/collaboration_management.go:*App.resolveCollaborationManagement": {
-      "digest": "b66095e3cadee1677dea24179926a0e295d1707f50323b11f068a0a9a377a2ca",
-      "kind": "command-entry",
-      "reason": "跨仓库协作管理：Checks local actor, catalog and client revisions or exact draft version and pending input before preparing detached writes. 按既有作用域枚举已打开的页面和草稿宿主。 客户端创建默认共读与空仓库范围；现行 scope 命令原子保存 CLI 档位及已核对的仓库选择。旧凭据只有显式启用后才接入 CLI。重启只载入已保存授权。 Reads the catalog through the engine of its feature; the function is otherwise the same."
-    },
     "internal/settingsui/view.go:*Runtime.render": {
       "digest": "3f1d91a6d00e4c8c987ca33b71c1d0ae0f70143bf9d6ccd1c52d612320b5ef71",
       "kind": "component",
@@ -463,8 +458,8 @@
     },
     "internal/app/management_host.go:*App.managementView": {
       "kind": "mixed",
-      "digest": "cc1eed5dcd4b97a52032102f7e502120faa68724c076c407eb66fcc657e7ae38",
-      "reason": "仓库请求仍经连接报告和管理命令处理。只对已在内容区呈现的相同错误消除重复提示，保留其他管理错误。 Takes the management window from its new function. Reads from the state of the settings window whether it is open; the commands and the rendering are the same. Tells the engine which drawing is on screen after it has been drawn; it submits nothing."
+      "digest": "c5708622f6224421bf144b82a037a87036a0c638fb60fc72fc50e3ad2e543243",
+      "reason": "窗口只依据是否有待恢复请求显示忙碌态，未在绘制中重放恢复。"
     },
     "internal/app/management_host.go:*App.managementDestination": {
       "digest": "328bb19864746f000a938ad035283891d0e0af5056e5b59208fffc1f4bfdc611",
@@ -472,9 +467,9 @@
       "reason": "统一管理对话框：Pure runtime visibility and mounted section projection, with legacy settings/catalog recovery defaults. Reads from the state of the settings window whether it is open; the commands and the rendering are the same. Reads the catalog through the engine of its feature; the function is otherwise the same."
     },
     "internal/app/management_host.go:*App.consumeManagementReport": {
-      "digest": "16511f2d8571a2e8e2f207c32bc1fa61780300bbcdb00db6164417c066d792bc",
+      "digest": "c4593dfe652b827c544f942f9284faadd46830433ec3a8d60ae3b2d5cc90f128",
       "kind": "execution",
-      "reason": "统一管理对话框：Dispatches bounded dialog intentions through existing commands, with captured repo/page and record validation. 跨仓库协作管理：Dispatches bounded intents via stable commands using detached rendered client and draft metadata. 作用域确认把档位与仓库选项一起提交原 collaboration.client 命令，使用已选客户端与修订。未确认的控件输入不保存。 CLI 档位是具体的数据字段，不携带原生事件或业务权限。"
+      "reason": "关闭或切换管理页只清理等待中的草稿恢复，已有保存和客户端命令路径保留。"
     },
     "internal/app/management_host.go:*App.closeManagement": {
       "digest": "713cf5eea0c08500ea3832cbe934236a1f774f36f65bf04cd6f7f3775e4545d7",
@@ -482,9 +477,9 @@
       "reason": "统一管理对话框：Dismisses both open sections through existing formal close commands and stops on failure. Reads from the state of the settings window whether it is open; the commands and the rendering are the same. Reads the catalog through the engine of its feature; the function is otherwise the same."
     },
     "internal/app/app.go:Run": {
-      "digest": "7f31d8dca04123cd5e6d7f1d4b7e4cdc4fcf12152e93a38f423030b40a8e33bc",
+      "digest": "ad7f7a4d176f9b3b4edccd4eb169c7b8ebe48117f09480880ba2a97f70c08739",
       "kind": "lifecycle",
-      "reason": "Todo/comment phase A: Open/close isolated collaboration store with application lifetime; prevent normal close while failed-save draft candidates remain. 按导航顺序只读枚举仓库和页面，任务仍归原实例。 应用退出时取消页面所属的行数统计。 窗口启动后启动独立的自动检查定时器，关闭窗口时停止旧计时器。恢复面板仍只安装保存状态。 启动时读取正在运行的应用包发布说明，安装原生关于菜单和系统链接服务。 关闭窗口时取消当前比较历史只读任务，发布仍校验已打开页面和比较目标。 挂载带固定缩放命令的原生视图菜单，现有窗口与工作区启动顺序保持。 将原系统浏览器服务安装到应用，供关于和 SSH 说明共用。启动或恢复时不发起交接。 关闭时撤销定位定时器，已入队回调按原身份丢弃。 窗口关闭时停止头像读取，不改变退出保存的顺序。 发布说明改为启动时建立 about.State，读取位置和次数不变。 Startup and closing call the engine of the updates and the controller of the restart at the same points and in the same order: checks start after the panels are restored, a running installation keeps the window open, the restart goes on before commands are canceled, and the workspace is handed over before the manager closes. Closing stops both slots and the watch of the console through its engine. Starts and stops the tests through the engine at the same points of the lifecycle. The first background of the window is that of the palette in use, from one function that a change of theme uses too. Stops the save on exit through the export engine; the order of stopping is unchanged. Language and the avatar settings come from the preferences package. The same values reach the same calls. Reads the catalog through the engine of its feature; the function is otherwise the same. The file is read by filecontent, which knows no page; this function still compares repository, binding, revision and path before it installs the result. Stops the same slot under its new name."
+      "reason": "应用退出前从本机草稿值读取未保存数量，仍先完成输入交接，失败不关闭窗口。"
     },
     "internal/app/auxiliary_commands.go:*App.coordinatePanelClose": {
       "digest": "04d05878b492e6096ae5e59ccceaecba309fd36764bc501f8a093724d727b11e",
@@ -2727,14 +2722,14 @@
       "reason": "Unified Todo comment index 2026-11-14: Nested object command values validated recursively with declared fields; no runtime dispatch bypass."
     },
     "internal/app/page_creation_commands.go:pageCreationDefinitions": {
-      "digest": "b10abb0940d040efa451b9cbd5c5db9a3f49fa7e0393bb825233cbc9c1854467",
+      "digest": "2ad92b2605ae171e2fd4d71994f8f6752349692e001a7e0b688c8816cd558786",
       "kind": "execution",
-      "reason": "历史相关建页命令移交功能登记，其余页面定义仍由共享创建协调维护。"
+      "reason": "打开 Todo 和评论定位改由功能提供参数与状态合同，原登记顺序保留。"
     },
     "internal/app/ui_commands.go:buildCommandDefinitions": {
       "kind": "execution",
-      "digest": "9a6aa1633183eae61a823c6a0ce0db9e3025487e9d61a63689ab3360ca7038a0",
-      "reason": "历史命令由功能清单统一汇入应用定义，去掉主表内的重复注册。"
+      "digest": "fd3016a72bf0ee846ecf137092f189d3a43f7d471c8b546a56738d60d604630c",
+      "reason": "依原公开次序取得协作写入、查询及事项引用入口，不再另建同名处理器。"
     },
     "internal/feature/command.go:Admission.Foreground": {
       "digest": "6a8a6cfdd407fd03d9d51ffd0ae407c0f3ca60b031e3d6d2984059fba2efa91a",
@@ -2962,9 +2957,9 @@
       "reason": "身份搜索新页继承已生效的引用集合，代码来源固定到对应修订，文件页保留范围。"
     },
     "internal/app/page_creation_commands.go:*App.applyPageCreation": {
-      "digest": "3e28c43c88919b868e2bf4b8767f1c8bb0c9240dfd7e74de991e8faf6203ac3c",
+      "digest": "d37e4654b911aa37eeef5d0a5fc4c6d4da37f090850823aadc2f4068aaa59a8d",
       "kind": "execution",
-      "reason": "建页执行将历史搜索草稿转交代码页创建流程，沿原读取任务继续。"
+      "reason": "建页时重新检查当前目录空间是否仍拥有指定事项，再沿原读取执行打开。"
     },
     "internal/app/result_navigation.go:*App.openMatchedFile": {
       "kind": "execution",
@@ -2972,9 +2967,9 @@
       "digest": "f2df9b11a49a78792104b44f395b4676ae25ea572428e9dfaa4e1e23f942de37"
     },
     "internal/app/app.go:newPage": {
-      "digest": "f08502823e0d445c49a5942477c1716eee8907c637b8817da98e99367ba0a082",
+      "digest": "cd13ec59f58e8186c48bddedaab1405838f9230cc66fa6803b9b3de68b9d184d",
       "kind": "execution",
-      "reason": "新页面构造独立历史值并将光标置空，默认查询、折叠和引用模式均在创建阶段安装。"
+      "reason": "仅 Todo 页构造单独的列表，其余页面初始讨论为空，未发起命令。"
     },
     "internal/app/history_location.go:*App.resolveSearchLocation": {
       "kind": "execution",
@@ -5877,9 +5872,9 @@
       "reason": "仓库与页的前台代次共同标识连续显示的原生阅读场景。 正文采用共用挂载键，原文件版本与阅读原语仍由正文协议校验。 已核对的冻结正文使用原标签的组件场景，原快照和待安装目标的命令归属仍分离。"
     },
     "internal/app/filebody_projection.go:*App.projectFileBodyText": {
-      "digest": "fe878a86c305a5ca574d2fa7bc0be2f07d241d52bc370ce7f1967bcf3054b43b",
+      "digest": "ed311d01dc1289cf3ef90f6e8d8b2a0c790943114e2df54c1fdb3097314113cb",
       "kind": "execution",
-      "reason": "从不可变正文及当前偏好生成文字帧和命令请求，不在投影里提交动作。"
+      "reason": "行内讨论读取绑定空间的锚点值和当前核验结果，不向文件组件暴露仓库讨论表。"
     },
     "internal/app/filebody_reading.go:*App.capturePageBodyReading": {
       "digest": "0fb44bcf8f643352288921ab13328b47fbd5d8bcef8aa69d8b56c4353f6f9b92",
@@ -5957,9 +5952,9 @@
       "reason": "按原请求分别安装文件或补丁，文件同步详情，补丁安装独立文档和预览恢复值。"
     },
     "internal/app/filebody_result.go:*App.prepareFileBodyRead": {
-      "digest": "4df801b6ebab363edca744bb151f9eae02333441d6d12751c0093a6f7133b0be",
+      "digest": "6bbf8affe0a58285fd7f08f43ec9226c11c6afb3a7470e831097fb60c3e11ea1",
       "kind": "execution",
-      "reason": "冻结当前比较、文件侧、读取上限和制品类型，评论补丁必须来自同一协作空间。"
+      "reason": "文件读取准备按当前讨论线程或事项定位原目标，未改变内容版本验证。"
     },
     "internal/app/filebody_result.go:*App.readCommandFileBody": {
       "digest": "7d51cabd013e520d518a3edcc034ef6a3aef23c650a88a5e633c6827fa562562",
@@ -5983,8 +5978,8 @@
     },
     "internal/app/filebody_surface_projection.go:*App.projectFileBodySurface": {
       "kind": "execution",
-      "digest": "94f009d81aed883ee82a811bbb6d10c0327b2783838196a84c3fd471963c3add",
-      "reason": "根据真实文件提示区分空文件、重命名、二进制和工作区无改动，不编辑原内容。"
+      "digest": "7391c5215bf8a72ad50cb2532b7671c9cbb3589bb1b3365cb9d4f5620a24d491",
+      "reason": "空工作区说明沿用讨论包的范围标签，渲染不执行读取。"
     },
     "internal/app/filebody_surface_projection.go:*fileBodyFrame.control": {
       "digest": "407e0d6ed55e9812773530bec72c52066b4d3dc20a43cace3a3b37c17a546f60",
@@ -6993,8 +6988,8 @@
     },
     "internal/app/page_header_host.go:*App.projectPageHeader": {
       "kind": "execution",
-      "digest": "6ab976fd48c6c195ca289d9a6f52ec1b2aedebcb96724348d12d4c604ad70a9c",
-      "reason": "只为当前标签栏的原始目标生成三个关闭范围请求，禁用空范围，保留主历史的固定关闭位与原事件校验。 页签样式投影本区的可选字体，原签标识和标签动作继续沿原命令根。 标签栏操作一次编码得到按钮身份与命令参数，保留页面实例和工具栏令牌检查，禁用项仍无请求。 同名工作页用范围区分。页签身份和请求仍绑定原页 ID 与一次编码的参数。 同名固定比较由原始端点生成显示名和悬停文本，查看单提交时仍用固定对，激活与关闭绑定原页 ID。 同名 Blame 页按目录区分，同路径附提交短号。完整路径保留在提示中，激活与关闭仍绑定精确页面。 文件类标签按类型区分路径和版本，重名编号仅在投影时产生，激活和关闭仍绑定原 ID。 同名文件的分组键换成具名类型，区分方式不变。 It only draws. The colors come from the palette in use instead of functions of the application; the roles asked for, and their fallbacks, are the same. The font of the region is read by the typeface package from the same settings. Takes the hints of tabs with equal names from pathlabel, the same algorithm. Asks the comparison for the same facts instead of reading fields of the page. Nothing else changes."
+      "digest": "7d3df483f4597abcc5fbd008aa3b15dccf03a5b75a43aa079a0fc4807d11c605",
+      "reason": "页签标题按讨论范围显示原有名称，不取得改变工作区的能力。"
     },
     "internal/app/page_header_host.go:*App.consumePageHeaderReport": {
       "digest": "5b1f76d4a4596d9ab2100588a5761ddf876d3e8560321aedcf963afb840d313d",
@@ -7227,14 +7222,14 @@
       "reason": "H21：仅当前run/session epoch/page实例的原生场景，不能复用关闭后同ID实例。 详情面板沿原仓库、原页及其连续选中代次接受原生手势。"
     },
     "internal/app/detail_host.go:*App.detailFrameToken": {
-      "digest": "fb51672568e0f0253f7840e97eba01d2419eadc047adb1099ac45ecd411a10b8",
+      "digest": "b7ac8f8e438beeb51624681fd60acbd08f4b4c9118130db4e76ebe83aa01e64c",
       "kind": "execution",
-      "reason": "详情帧以历史选择和已显示内容构造版本，拒绝过期交互。"
+      "reason": "详情令牌读取讨论展开状态，旧面板报告仍需匹配场景和当前内容。"
     },
     "internal/app/detail_host.go:*App.projectDetail": {
       "kind": "execution",
-      "digest": "2e2f51c4f45604e39898c0fb1d9a7d2d7a3fd92907d8a76b9e4e81635a880f9e",
-      "reason": "详情显示只读当前历史上下文，使用所选提交对应的信息。"
+      "digest": "2126356fe843bfde6667a50355b0d76d4caa63e98adb7ef670bb4d2da9214c30",
+      "reason": "详情宿主用只读开关投影评论按钮和范围标签，点击继续走稳定命令。"
     },
     "internal/app/detail_host.go:*App.detailFrameValid": {
       "digest": "add1478fc7d8ddb6aaa32f7862b7ebd365e899d8b10864409b94f2cb039d1980",
@@ -8112,9 +8107,9 @@
       "reason": "G2b2b：仅对已注册精确ID绑定原无ID参数typed resolver；共享最终正式绑定，不转旧分派或通用apply。"
     },
     "internal/app/command_routes.go:buildFormalCommandRoutes": {
-      "digest": "ec2d4678be79f87fb41a767ab68f192387d79d6789b3144cd46c490e050096ce",
+      "digest": "df3aa14e708593cd73254999783bf442ad082bf33a50b99ac626b3d322099756",
       "kind": "execution",
-      "reason": "从旧路由表移除历史专用处理器和重复入口，侧栏等跨功能调用仍用原协调。"
+      "reason": "移除旧协作读写分派，所有讨论操作经唯一功能入口登记。"
     },
     "internal/app/command_routes.go:candidateCommandRoute": {
       "digest": "c539adcc4867a208f3ebc26d09e84f483a9b3dba6517c2af84aab878d01d82f6",
@@ -8251,11 +8246,6 @@
       "kind": "component",
       "reason": "同结构快照只复用不可变私有根和节点，替换的控件、姿态、图标列表及文本映射独立克隆。"
     },
-    "internal/app/command_domain_route.go:requestCommandRoute": {
-      "kind": "execution",
-      "digest": "5876d3b005fdccd6ffdd9a100edef877050f0f8a7a1647b54520780bdd30ca47",
-      "reason": "2026-11-12：按领域struct严格解码，参数错误保留invalid_arguments；解析候选后仅调用原prepareTypedCommand，无第二执行或恢复入口。 参数解码移到 feature.Decode，与功能命令共用，错误码和文字不变。"
-    },
     "internal/app/command_library.go:*App.commandLibraryStateFrom": {
       "kind": "execution",
       "digest": "38d3435bb0bbe8aeb00b2409f9a5e5c26820f96ba34e01165f0f0e8d94ee88ad",
@@ -8282,9 +8272,9 @@
       "reason": "2026-11-12：唯一ExecuteUICommand入口，返回原结果并按原规则显示错误，不写业务模型。"
     },
     "internal/app/ui_commands.go:parseCommandArguments": {
-      "digest": "ea7eaa41d3d1cba165c4c315d2625b432832e11b398e11d4c02e2db01f333b1c",
+      "digest": "baaf115ca57281be0a799c627783f13f26f4b226600c136da8acd33dccf0dc39",
       "kind": "execution",
-      "reason": "Unified Todo comment index 2026-11-14: Nested object command values validated recursively with declared fields; no runtime dispatch bypass. 2026-12-23：使用领域请求类型的命令也在这里检查布尔参数，类型错误时返回与共用参数相同的错误，不进入目标解析。"
+      "reason": "写入参数上限来自功能定义，保留其他命令默认值和草稿专用例外，仍执行严格解码。"
     },
     "internal/app/ui_state.go:*App.observeUIState": {
       "kind": "execution",
@@ -8498,8 +8488,8 @@
     },
     "internal/app/collaboration_commands.go:*App.applyCollaboration": {
       "kind": "execution",
-      "digest": "592001d7dc7d934c13f43490b1756495d41d0849deede1c072fda458d15a2fbb",
-      "reason": "评论动作提交时按原要求显示所属页面的详情，不替换其他页面。"
+      "digest": "30b35df911d2f3973337935cff5c8db13390908f018177400ca361b710601d33",
+      "reason": "核对原存储、原页面、核验任务和执行守卫，存储成功后同一次发布讨论、列表与详情变化，失败仅保留未保存草稿。"
     },
     "internal/app/collaboration_commands.go:*App.collaborationOwner": {
       "digest": "718ae2d14e29ef9e8e910c16ebbb7e5235d060e1d5a3814ea9b890ce8a92d47a",
@@ -8516,21 +8506,6 @@
       "kind": "execution",
       "reason": "Todo/comment phase A: Open separate locked store only with valid state path; failed open exposes error without replacing old bytes."
     },
-    "internal/app/collaboration_commands.go:*App.newCollaborationExecution": {
-      "digest": "debd1de7a8ee1ce98c7b68eee651221916b692481614ba332fa4be220d7ffc39",
-      "kind": "execution",
-      "reason": "Unified Todo comment index 2026-11-14: Canonical command preparation, same-page drafts, CAS persistence, explicit owner and captured binding; working publication rereads snapshot and retains stale drafts. 跨仓库协作管理：Builds an app-root execution for management requests without binding an unrelated foreground page. 2026-12-24：准备好的目标改存执行的唯一目标字段，合同、守卫和收尾不变。 执行改由 cmdexec.New 建立，交入同一个讨论目标，两个构造点都改，之后不能替换；内核、结果和收尾不变。"
-    },
-    "internal/app/collaboration_commands.go:*collaborationView.selectEntry": {
-      "digest": "afe1372fce51f1cec0604b6c66da862b7c2b1ffca2ffa31229db680a1b60da45",
-      "kind": "execution",
-      "reason": "Shared page-only selection transition for collaboration.view and targeted todo.open. Updates the selected ID and clears the displayed editor and discussion, retaining repository drafts. No command dispatch or persistence side effects."
-    },
-    "internal/app/collaboration_commands.go:*App.resolveCollaboration": {
-      "digest": "2f2aaf975e8c305d8c8cc4f843b5cb3743a2a90e7dc6227225a735556c574874",
-      "kind": "execution",
-      "reason": "讨论命令按原页的选集和查询定位可用目标，仍由讨论执行安装。"
-    },
     "internal/app/collaboration_commands.go:*App.submitCollaboration": {
       "digest": "eeb9e059c9414c8ad1f69aeec570bb9b2e83eef063fa919a0a225a0307daa078",
       "kind": "execution",
@@ -8541,65 +8516,20 @@
       "kind": "execution",
       "reason": "Unified Todo comment index 2026-11-14: Canonical command preparation, same-page drafts, CAS persistence, explicit owner and captured binding; working publication rereads snapshot and retains stale drafts."
     },
-    "internal/app/collaboration_commands.go:collaborationDefinitions": {
-      "digest": "5031482eb3bb549079962cfe581f5419215de7c50d0f919593dda1617d351e13",
-      "kind": "execution",
-      "reason": "Registers the dedicated asynchronous thread.delete route and describes location-only anchor input. The new route uses the existing guarded collaboration state and result contract. 第 6 步：声明组合类型、引用修改和临时标记采用的原有正式命令参数。"
-    },
-    "internal/app/collaboration_commands.go:collaborationTitle": {
-      "digest": "84ee26f02f835c5ab0cbe2bb19918ae00fb9d20441ff00ccd721057f6809d723",
-      "kind": "execution",
-      "reason": "Todo/comment phase A: Pure command label projection."
-    },
-    "internal/app/collaboration_commands.go:collaborationWriteCommand": {
-      "digest": "781336c014d450dce42036b9242553cb078f3002013af33edc18de965bb5545c",
-      "kind": "execution",
-      "reason": "Todo/comment phase A: Finite explicit command ID membership; no prefix-based executor routing."
-    },
-    "internal/app/collaboration_commands.go:collaborationWriteIDs": {
-      "digest": "da1274a568bd7faa3622b5801bd9c960f23a70086ab6f4886ea9930b020b79b1",
-      "kind": "execution",
-      "reason": "Dispatches thread.delete through collaboration command preparation; agent admission still excludes it."
-    },
     "internal/app/collaboration_host.go:*App.collaborationView": {
       "digest": "98eecfa457f7336056706165632431d94c642e86ea258454d995640e41a17504",
       "kind": "command-entry",
       "reason": "普通 Todo 与评论仍由原仓库、页面和语言生成投影，查找装饰仅限 Todo，交给共用挂载。"
     },
-    "internal/app/collaboration_host.go:collaborationDraft": {
-      "digest": "740d05e3d9bb2294354797cdc33b634eaaea3746982033101e4f14999efe4ae0",
-      "kind": "execution",
-      "reason": "Unified Todo comment index 2026-11-14: Draft identity captures immutable anchor/parent and restores persisted body without retargeting. 第 6 步：从原事项和引用条目为组合创建及说明编辑取得草稿身份和初始内容。"
-    },
-    "internal/app/collaboration_host.go:collaborationEditorMatches": {
-      "digest": "051d04e3283c37219b73d44ac51789bda4f6c1f2dbae1562c21f19825ae5eafb",
-      "kind": "execution",
-      "reason": "Unified comments B: Match nested reply editor to its owning commit thread, preventing cross-commit publishing."
-    },
     "internal/app/collaboration_query.go:*App.collaborationUIState": {
-      "digest": "9f2ca8c71db70612b8422c5d8dd89c312b76ad180a118601a4bdd80165a9d5bc",
+      "digest": "db00f7af7c6fd9472864eeb250355531250094adc043eabb49ffa84d47e37cd2",
       "kind": "execution",
-      "reason": "Todo/comment phase A: Bounded store Summary only, no bodies/credentials/private draft text. 只读公开实例 UUID 和编号可用状态。持久分配由 store 打开及发布维护，查询不申请编号，不修改设置。"
+      "reason": "公开状态只列可用性、计数、修订和公开编号状态，不导出草稿正文或授权信息。"
     },
     "internal/app/collaboration_query.go:*App.executeCollaborationAutomation": {
-      "digest": "cb1a5e6792ff1f211132be9d59de7b2dbcfb023ff726b2bebe71ba86daa4d673",
+      "digest": "2f9d6d63711ebf137670fc0a4e3ecf71e472a1cb4259e40a5dc8576072eb1a89",
       "kind": "execution",
-      "reason": "Excludes irreversible thread.delete from agent admission before reading credentials or dispatching a write. 第 6 步：旧协作接口拒绝新的引用变更参数，公开组合写入继续由签名 CLI 验证。"
-    },
-    "internal/app/collaboration_query.go:*App.queryCollaborationCommand": {
-      "digest": "38d6d6b6bac2096153c863ad4a7155cac4ab82b9fc7af45cd6cb941d5ec48d18",
-      "kind": "execution",
-      "reason": "P1 A/B 2026-11-15: single-object query obtains detached owner-scoped object context; existing pagination/redaction formatter and list snapshot retained; no user drafts or grants returned. 沿用仓库授权和对象查询范围，列表和详情投影对象的持久编号。查询不会分配或保存编号。 第 6 步：本机详情允许查询有序引用，旧外部接口省略引用和摘录。"
-    },
-    "internal/app/collaboration_query.go:collaborationQuery": {
-      "digest": "9ec62f444d640cfe02959ebe5cbf00bbc763b4b9317658ac61e8b4472d909cbf",
-      "kind": "execution",
-      "reason": "Unified Todo comment index 2026-11-14: Bounded union query and read DTOs strip snapshot patch; no draft or grant disclosure. 第 6 步：列表摘要省略每项引用内容，避免将多项摘录混入列表。"
-    },
-    "internal/app/command_routes.go:collaborationRoute": {
-      "digest": "d542e5ad5a257f945dd7e522f60da9f9fccc658d8570b4a961f3b8d02c4cd83f",
-      "kind": "execution",
-      "reason": "Todo/comment phase A: Typed Request resolves immutable entity/repository owner, starts dedicated kernel and publishes atomic store result."
+      "reason": "从已登记的协作写命令中排除管理、页面和删除，核实仓库授权后经原始命令入口执行。"
     },
     "internal/collaborationui/view.go:discussionScrollAction": {
       "digest": "60bfbad3385a05f3709db80640915f9d3a2e0cb03c6220b95cdeca56000a3cc0",
@@ -8625,16 +8555,6 @@
       "digest": "99c0611486437423f09a43e4606186a7933b4820a275b0d6086ca686c44bf9c2",
       "kind": "component",
       "reason": "通过原 Todo 标题复选框呈现本地化辅助名称。点击仍走原状态命令，重启按已持久化事项状态绘制。"
-    },
-    "internal/app/collaboration_commands.go:commentEditorTarget": {
-      "digest": "5cef8b7a918d936de6e6ae5c5947b5cd65454a412c3297c3eea1a052ac29eae9",
-      "kind": "execution",
-      "reason": "Returns the empty editor target for two obsolete Todo management markers. Pure read/copy normalization for render and workspace recovery, with no command or store effect."
-    },
-    "internal/app/collaboration_commands.go:cloneCollaborationView": {
-      "digest": "672960f3519d6daa0b6a6c0b9150e6aae34f43ba7597fb7dc191a1982ed59640",
-      "kind": "execution",
-      "reason": "Unified Todo comment index 2026-11-14: Page-local filter/expansion/reading maps cloned on save and restore; no operation replay. 2026-11-17: Normalize retired editor modes in captured or restored page state only. This does not change durable draft data, selected content or reading values and never dispatches a command. 2026-11-17 C1: Clones per-panel reading anchors when installing or capturing page state. Restore does not replay scroll or editor commands."
     },
     "internal/collaborationui/comments.go:*commentRenderer.descendants": {
       "digest": "2ffeed8194408778ce20a6e14be6bf3be99869de2f9e8fb6053f1154b8b4156e",
@@ -8696,45 +8616,25 @@
       "kind": "execution",
       "reason": "讨论锚点取原历史行与端点上下文，创建锚点不改变当前选择。"
     },
-    "internal/app/collaboration_anchors.go:collaborationEditorMatchesAnchor": {
-      "digest": "0be0ed5b60e72fc5d588fa0f021150328fb0406120c16c55f6a1224f82b609d8",
-      "kind": "execution",
-      "reason": "Unified Todo comment index 2026-11-14: Frozen displayed anchors, compact draft identity without patch bytes, exact file/side/range fingerprint and captured working patch validation."
-    },
     "internal/app/collaboration_anchors.go:collaborationLineAnchor": {
-      "digest": "6f3ee1ad47eacccfbc890decf2f0b560905d5b05f3f7d02b66a5c4e263b02471",
+      "digest": "bedfa31f339326d54ee10e1f8622b67f7b5a6948b472b5a9c141d5c409df05be",
       "kind": "execution",
-      "reason": "Fingerprints the exact displayed side and line interval. Working locations carry the worktree while fixed revision lines keep their Git side identity. It asks historyread.FixedRevision itself; the wrapper that only called it is gone."
-    },
-    "internal/app/collaboration_anchors.go:parseAnchorEditor": {
-      "digest": "32cf5cb1435207b06a06b20719e31f7043ead1d6f14ff748b27aeed28393966b",
-      "kind": "execution",
-      "reason": "Unified Todo comment index 2026-11-14: Frozen displayed anchors, compact draft identity without patch bytes, exact file/side/range fingerprint and captured working patch validation."
-    },
-    "internal/app/collaboration_anchors.go:sameCollaborationAnchor": {
-      "digest": "9f310844899ee7ccf9e6c8f47c4195fce6a0f139d05984512326cc5284eb4e40",
-      "kind": "execution",
-      "reason": "Compares typed location identities with worktree and scope separation and preserves comparison with legacy snapshot identities."
+      "reason": "文件宿主只提交已显示文档、行侧和范围，由讨论包拒绝未读取的引用。"
     },
     "internal/app/collaboration_anchors.go:*App.displayedCollaborationAnchor": {
-      "digest": "97455ca0b5a6c9acbd0398a73b270a7e462bb6b4040bdee11cd0031a912d526e",
+      "digest": "e31a03e0ee6d11176d70cc32c46c54b92e0e54552b6a07c2511ad2f4398f3cd8",
       "kind": "execution",
-      "reason": "C2: Shared read-only identity for projection and reading reports. The existing mounting check can preserve a working composer on its fixed displayed snapshot, with fresh anchor validation still required for writes."
-    },
-    "internal/app/collaboration_anchors.go:windowedWholeDiscussion": {
-      "digest": "0f71e583d6cfcc614991fc27d2d7e1ca1931d0e58a7b1ed9bfe9b18d907dcdef",
-      "kind": "execution",
-      "reason": "Keeps C2 windowed rendering for working topics with a worktree identity and for previously saved fixed snapshot anchors. It asks historyread.FixedRevision itself; the wrapper that only called it is gone."
+      "reason": "先识别冻结的工作区编辑锚点，仍须通过本页草稿核对才能代替当前显示内容。"
     },
     "internal/app/collaboration_anchors.go:*App.displayedLineDiscussion": {
-      "digest": "22ef8e51adaf416647ff9be875bba92cb544fd524cb3605a5e6fd411f5fe3d2f",
+      "digest": "560049ac0ba577658b786ccf8c73a088087e06868f33aa1b7258e7b15b7dbe14",
       "kind": "execution",
-      "reason": "Checks the active mount; relocated working lines require a scoped live lookup and matching text on the displayed line. A pinned draft may remain on the verified outgoing body. 页面类型改用同名同值的具名常量，取值和比较不变。"
+      "reason": "行讨论只认当前已展开且可见的行，按同一投影查已核对的位置，失配回到当前文件锚点验证。"
     },
     "internal/app/collaboration_host.go:*App.collaborationModel": {
       "kind": "execution",
-      "digest": "1ccc64e82b3f4b17316a7eaf5ee128d79417f1cc8b4199edd5322d45e9882925",
-      "reason": "讨论模型按当前详情可见性描述 Todo 布局，不通过显示查询提交动作。"
+      "digest": "950057a2e38a2bd6e5c2388ea15329277868f4a42c08eb2c80f924d9220c65c3",
+      "reason": "宿主提供显示版本、语言、布局与已核对工作区位置，由功能生成脱离缓存的渲染模型。"
     },
     "internal/app/collaboration_host.go:*App.consumeCollaborationActions": {
       "digest": "d12d1e56f109e10f24e32b3b20cae19899265d02b8aa82f9f6ee8a0c14941ccf",
@@ -8747,14 +8647,14 @@
       "reason": "P2 A: read-only index identity wrapper; delegates to same-generation projection with no Git read or saved view mutation."
     },
     "internal/app/collaboration_index.go:*App.maintainCollaborationIndex": {
-      "digest": "2b449b774b1fb97cc3db8ac79657ec818be830f68fd1f758bc5e8b29246c6d46",
+      "digest": "8ff7d2d3d9193b2495f3e5f02fc5fe2a0c16812431d9be2266ce191482e5caf0",
       "kind": "execution",
-      "reason": "P2 A: original taskRepo coordination retained; verify captured worker binding executor/source against independent configured identity before Git reads. Publish only for current page/config/refs/OIDs/refresh epoch; no saved sidebar range changes. Stable serialized executor configuration excludes SSH private transport/control handles; changed public configuration remains invalidating. Reads the branch on this Todo page before launching its existing guarded Git read. 启动前捕获已打开的仓库及 Todo 页实例，交付时复核同一实例和索引键再写匹配集。 页面类型改用同名同值的具名常量，取值和比较不变。 The file is read by filecontent, which knows no page; this function still compares repository, binding, revision and path before it installs the result."
+      "reason": "后台只处理冻结列表；回到原执行核验来源、页面、配置和键后发布派生索引。"
     },
     "internal/app/collaboration_index.go:*App.openCollaborationLocation": {
-      "digest": "070e21e950383828b9fee76d69549e0b7e53c67a0f5e594e0e58732605221f46",
+      "digest": "8f22087262db7619efe95e2344f5572314fd405fb6abb78ff8a23888003e3b89",
       "kind": "execution",
-      "reason": "定位跨版本评论时在同一安装中确定父项、保存目标和原端点。"
+      "reason": "到原评论的跳转仍走已受保护的读取执行，定位行与待揭示锚点按页面值保存。"
     },
     "internal/collaborationui/todo_metadata.go:todoColumns": {
       "digest": "bcedf2b0cceeb0f55797ebac217e0e6c0f3ca7c6eac07d73824116b2cc0b0551",
@@ -8821,65 +8721,20 @@
       "kind": "component",
       "reason": "行内控件只返回本次输入与阅读姿态，场景由正文注释原帧标识。 旧像素快照的已展开行评优先处理纵向滚轮，原有 scroll 命令继续接收位置，原草稿及发布路径保持独立。 按内容高度及对称留白测量短讨论，较长评论仍有高度上限。编辑、滚动、恢复和窗口化选择沿原组件状态。"
     },
-    "internal/app/collaboration_anchors.go:collaborationDraftTarget": {
-      "digest": "0b56173248f717f234520bb3379b9fa71cd5059101014010b8f8e188d9aedf15",
-      "kind": "execution",
-      "reason": "Unified Todo comment index 2026-11-14: Frozen displayed anchors, compact draft identity without patch bytes, exact file/side/range fingerprint and captured working patch validation. 第 6 步：引用说明草稿解析回所属 Todo，沿原草稿恢复。"
-    },
-    "internal/app/collaboration_anchors.go:collaborationCommitLoaded": {
-      "digest": "27e30c91292e82a681437dd226d60780d9c87f95d1f34f65e1d26df42fa49430",
-      "kind": "execution",
-      "reason": "判断讨论目标是否已加载时只读完整遍历，图折叠不影响结果。"
-    },
-    "internal/app/collaboration_read_context.go:*App.collaborationReadContext": {
-      "digest": "310fff08997b151af2ab65af21d9004e5995847285eb41f7eecae3f331aa279c",
-      "kind": "execution",
-      "reason": "Supplies the guarded thread and draft context for historical state selection and deletion; queries keep their existing bounded paths. 定位模式、文字和移动意图共享原轻量只读上下文。移动的列表范围在命令准备中从发布投影核对。"
-    },
     "internal/detailui/working_toolbar.go:*Runtime.workingToolbar": {
       "digest": "0e9f26547f56b6d4100acc01a1796d154b8c80a3767da0a987a42b692b4e151d",
       "kind": "component",
       "reason": "窄窗：仅测量、布局、滚动显露选中标签；范围按钮输出原 action key，菜单沿 opening 快照和 token，运行态宽度不写设置或业务状态。 保留原始菜单快照与范围键盘操作。移除工具栏内通用忙态指示，紧凑布局按其余控件计算。工作区范围与菜单继续发原有限动作。 工作区工具栏沿用原令牌和已安装阅读版本，验证按钮动作。 宽度足够时显示只读计数，选中仍仅报告原范围按钮键。"
     },
     "internal/app/collaboration_index.go:*App.collaborationIndexKeyForProjection": {
-      "digest": "625bc5a09ba122fb26ae49c2530c93f2a421dc54194f2d2fca6deef23ed173d1",
+      "digest": "0dfa0bd7e843876a378f72c98238c50e0d2bfe8d0d607e645c93e1442d2be463",
       "kind": "execution",
-      "reason": "P2 A: stable repo/source/executor, refs, OID set and refresh epoch identify disposable branch results; no mutation of saved page scope or navigation. Uses the owning Todo list branch together with the existing repository/executor/cache inputs."
+      "reason": "分支索引键含列表分支、引用、锚点、工作区、来源、执行配置与刷新代次，不读取环境凭据。"
     },
     "internal/app/collaboration_projection.go:*App.collaborationViewState": {
-      "digest": "80ad99e588ea50d0ed10d902800a49e674bd491f34d1c7bb03b7772350d2c182",
+      "digest": "a27dcce0179ee7c769ebb1298627aef4f07e84bc63e9ffd7eef82b7b81b164f4",
       "kind": "execution",
-      "reason": "B1: Invalidate runtime discussion ID and anchor indexes on the same atomic published generation; drafts/pending remain fresh and are not cached."
-    },
-    "internal/app/collaboration_projection.go:*collaborationProjection.listEntries": {
-      "digest": "afa4049f773bd583ba146b1bdf56eafd56a28463e49c6e8a0e536592816c888b",
-      "kind": "execution",
-      "reason": "P2 A: lazily derives immutable list/search/OID index, excluded from compact comment cold path; no UI intent or durable writes."
-    },
-    "internal/app/collaboration_projection.go:*collaborationRowsCache.rows": {
-      "digest": "525eaf27f53b9f15d89bf87f5f6279d1bd8780583d8ce37d53f44edfbe8ef4e7",
-      "kind": "execution",
-      "reason": "P2 A: one current per-page filter cache; selection and scroll do not alter query. Detached rows returned; no command/persistence effect."
-    },
-    "internal/app/collaboration_projection.go:copyCollaborationList": {
-      "digest": "ba4ca75c09771cd919236f562fd7f2320ea221ffe833e62e71efb36ba087b462",
-      "kind": "execution",
-      "reason": "复制引用候选数组，避免选择器与仓库缓存共享可写切片。"
-    },
-    "internal/app/collaboration_discussion_projection.go:*collaborationProjection.appendDiscussionComments": {
-      "digest": "f228544bd571b470e6c95fcc2abb418834834d008c63c2c360548828ca7a7430",
-      "kind": "execution",
-      "reason": "B1: Lazy comment map-key index, detached values only for selected thread; no per-generation second body collection or UI write-back."
-    },
-    "internal/app/collaboration_discussion_projection.go:*collaborationProjection.discussionIndex": {
-      "digest": "cd7cb9faf3c4eb1b30c15de0a9caf53e6b00c035871753eb2de07cac5a71cf67",
-      "kind": "execution",
-      "reason": "B1: Repository-owned summary metadata and anchor index; legacy root fallback once per generation; no durable writes or editor state."
-    },
-    "internal/app/collaboration_discussion_projection.go:collaborationAnchorIndexKey": {
-      "digest": "785e0f4f1118525b2af45b5c0a7769648706ba56f21241143bda46b0fdf48c69",
-      "kind": "execution",
-      "reason": "Indexes location-only worktree and scope as part of the displayed discussion identity without conflating fixed or legacy targets."
+      "reason": "会话保留可替换的派生投影，给调用方的已发布记录只支持读取标量锚点或独立副本。"
     },
     "internal/app/collaboration_handoff.go:*App.captureCollaborationInput": {
       "digest": "b4a058afd468168f376897073d9764d84c0b22f81be2ab310d6124f58aa62d5e",
@@ -8887,9 +8742,9 @@
       "reason": "将当前原生文本观测按场景匹配原宿主，验证导航代次和文档后还原原草稿请求。"
     },
     "internal/app/collaboration_handoff.go:*App.handoffCollaborationInput": {
-      "digest": "6979fd0955c51dc792359937eb4adce4889f18bc3fe14e43b20006ff611af0af",
+      "digest": "bf6692073ca9908ff19f7c24cb7a48f4af146507e22de04e6b9fc94c1eac998b",
       "kind": "execution",
-      "reason": "原页仍在前台时采集最后的原生阅读位置，然后沿现有事务交接评论输入。 拒绝执行的错误类型移到 feature.Rejection，字段写明名称，错误码和文字逐条不变。"
+      "reason": "用原挂载核对输入，协调草稿命令成功后再放行导航，输入冲突或保存失败仍留在原页。"
     },
     "internal/collaborationui/input.go:*InputRuntime.Clear": {
       "digest": "a9e7f4b9cff2680d8f38e4cd1691719f8f0a06b8d03ad742f84e59807fa71e1b",
@@ -8918,8 +8773,8 @@
     },
     "internal/app/collaboration_handoff.go:lifecycleCommentHandoffPage": {
       "kind": "component",
-      "digest": "22bcdead0d45149524c7a7e4e60061356ced9b86fd6c38ec1466c66434a6c37f",
-      "reason": "在比较页切换到单提交或恢复比较前，交还当前页原生评论输入，既有草稿准入可阻止切换。 页面类型改用同名同值的具名常量，取值和比较不变。 No longer hands over the comment of comparison.inspect here: the feature does so while it prepares, before the execution begins, with the same error."
+      "digest": "d89723b01635faaaae018bae5ce55edefe40cea5bb336afab8b3cc100269ddb3",
+      "reason": "依据原目标的 Todo 列表选取要交接的编辑页，不把后台读取误作前台操作。"
     },
     "internal/app/collaboration_handoff.go:*App.allowCommentPublication": {
       "digest": "133036e4c7e44c403636da59d60b69596cf53cba6e0c3bcc351c1e27cc7a31f6",
@@ -8927,9 +8782,9 @@
       "reason": "Async input handoff 2026-11-15: Outside non-reentrant kernel swap, reuse canonical draft command; refusal marks original task slot input_blocked/not completed and root typed error, retains old editor, lets original completion settle. No callback replay."
     },
     "internal/app/collaboration_working.go:*App.retainWorkingDraftAnchor": {
-      "digest": "d8d695e616c73d57e5f70e7852a76039a1c518cd3cfaabe265f333b447867748",
+      "digest": "29b9a1c918536affcc3dc7de643fd69beadda13c5d142d01ef2e3f194a8a4445",
       "kind": "component",
-      "reason": "Retains only the mounted outgoing editor with the same document and typed anchor during the reading transition. 2026-12-23：已显示的详情改从详情槽位读取，保留草稿锚点的条件不变。"
+      "reason": "工作区内容仅在存储草稿和编辑锚点都匹配时保留原位置。"
     },
     "internal/collaborationui/comments.go:*commentRenderer.comment": {
       "digest": "5ffdb85ca95af51d87c89f19e3c173dcfc8d4e0e97ec7ceb8e5bfc0d518d714a",
@@ -8992,9 +8847,9 @@
       "reason": "Displays the detached history body in parent-child order with bounded indentation and no edit or write authority. 历史消息撤回占位使用窗口语言，作者和可见正文保持原值。 本机作者标签按窗口语言显示，历史消息仍只读。"
     },
     "internal/app/collaboration_index.go:*App.prepareCommentLocation": {
-      "digest": "7ababc2af00126a974fd11d3cff1a77aeb8a6fd32e2874449a8079c684291b76",
+      "digest": "178802bcceac8898adb5a10770179a3812bfa2ed035d98c702d7ca015953e41e",
       "kind": "command-entry",
-      "reason": "Resolves the current repository entry to a captured comment anchor and an already open worktree page of that same repository. Freezes the target for later task binding. 在指定会话内枚举可见页以复用已打开的目标。"
+      "reason": "讨论包先核对条目所属空间，宿主仅在当前仓库已打开的工作区中选择目标。"
     },
     "internal/app/history_reading.go:*historyPageState.restoreHistoryPosition": {
       "digest": "acdac91dda54cb6d1e4a358c0fdaa1fd13637c95c42e15d1ff529b51df1d26f3",
@@ -9008,48 +8863,33 @@
     },
     "internal/app/page_creation_commands.go:*session.todoDestination": {
       "kind": "execution",
-      "reason": "Prefers the addressed Todo tab and otherwise finds an existing Todo owner in the same session; pure resolution. 在所属会话选择已解析的 Todo 页，复用顺序沿用可见页顺序。",
-      "digest": "57f2db0fbabe205f08fcde9699672278d1f6d9f41038af18800edbdf766d87ba"
+      "reason": "只复用已拥有 Todo 列表的页面，显式新建和原页优先级保持。",
+      "digest": "bf4b5bbd58b3d2eb992dc3f6311c5920d3cca8180b991930cc7e202767c0cff6"
     },
     "internal/app/page_history_state.go:*page.historyState": {
       "kind": "execution",
       "reason": "Returns the history state of history, file-history and fixed revision pages, and no capability for other kinds.",
       "digest": "51c1ffca80511db1ad1cd4e5500b853c098d644d662560be9292ab1fccfa3f6c"
     },
-    "internal/app/page_collaboration_state.go:*pageCollaborationState.savedCollaborationView": {
-      "digest": "333e6189e6d77c1915aa2d106cf1091c50dc4728a83e9ea6e0fa09f83a842897",
-      "kind": "execution",
-      "reason": "生成独立的 v2 快照，仅在旧页含兼容值时合入列表字段。 工作区只保存 Todo 搜索模式、文字、命中 ID 与原列表姿态，清掉未消费的原生滚动请求。 只捕获所属页的讨论和 Todo 列表状态；旧分栏高度仅用于工作区加载时迁移。"
-    },
     "internal/app/collaboration_mount.go:*App.reconcileComposerInput": {
-      "digest": "92ed9e7264475210e791e4e942f74d23d03b8742f6f7b882b4750df39a2559a5",
+      "digest": "3b6a0e163f5afe23482cc02ba71a743c1b83030ac8a3e4e2faf6f57b8f4711ec",
       "kind": "execution",
-      "reason": "按原草稿读取已保存和待重试文本，保留独立字段修改，冲突时拒绝迟到提交。"
-    },
-    "internal/app/page_collaboration_state.go:*pageCollaborationState.installCollaborationView": {
-      "digest": "3bd1b7ed62f71b31510e21c30876c9cc9d339963117bc13595561658768c53f5",
-      "kind": "execution",
-      "reason": "复制页面的列表和讨论值，以与交接准入相同的判定推进挂载版本。 原 Todo 页面安装入口在模式、命中或检索范围发生变化时同步推进运行期查找版本。普通滚动回报不推进版本，版本不持久化。"
+      "reason": "核对挂载草稿与最新存储后按字段合并，显式发布拒绝未曾显示的修改。"
     },
     "internal/app/collaboration_management.go:*App.applyPagelessCollaboration": {
-      "digest": "f9b17ef9b1034bc54b4795e6ac37122f945499363a11cba14caaded7cee86316",
+      "digest": "8d7801f253c41a54b37927241e321ccad9bd0735f4761304abc5c191e32ff13a",
       "kind": "execution",
-      "reason": "沿用存储版本检查和单次提交；无页内容更新按协作空间和对象记账，已有管理命令保留专属效果。"
+      "reason": "无页面发布仍要求活跃执行及存储修订，成功后同步管理选择与同一空间的相关编辑器。"
     },
     "internal/app/collaboration_mount.go:collaborationMount.live": {
-      "digest": "0ae43bf3c8606a418d6e6b09d6e82313de996af1d8b6c3db27dca23db0123666",
+      "digest": "6b8bcd341b7475cf9ff3b5ea72dc1bb6b6edbde08ed62c5efa07fe76a06e71f4",
       "kind": "execution",
-      "reason": "核对当前安装的场景、仓库和页实例、导航代次、编辑版本与紧凑正文身份。"
+      "reason": "判活保留原场景、仓库、页签与编辑器代次检查，已替换的挂载不能提交。"
     },
     "internal/app/collaboration_mount.go:*App.bindCollaborationMount": {
-      "digest": "e95cd084bfdf9c48797846405d2bd8daf62df52f7913353137d30c327b11ddc1",
+      "digest": "e792b89809ca16812d79088bf4abc70f1b48bd58e62d35aafd063153300da974",
       "kind": "execution",
-      "reason": "把仓库、页、面板和文档绑定在一个宿主，连续展示同一目标时复用原生场景。"
-    },
-    "internal/app/page_collaboration_state.go:*pageCollaborationState.selectTodoEntry": {
-      "digest": "4fe3761db26c219f537dc0be67e2f10a8bb720df9d3641484a6b513a75f7c4ca",
-      "kind": "execution",
-      "reason": "由页所有者安装选中的条目及其讨论状态。"
+      "reason": "挂载身份取自原页面版本、选择及文档，原生组件只返回提案。"
     },
     "internal/app/collaboration_mount.go:collaborationMount.command": {
       "digest": "26021f4bbe932113d11f877e0c630607a7c22e652225f688fded3dfc94db0235",
@@ -9060,11 +8900,6 @@
       "digest": "0ab37694d3e1acc6c8ed27182483554df3671ff57fc28f7da21ff210dde6c70d",
       "kind": "execution",
       "reason": "只在给定帧的行内面板集合内匹配控件返回的原场景。"
-    },
-    "internal/app/page_collaboration_state.go:*pageCollaborationState.restoreCollaborationView": {
-      "digest": "e68fb779c35e8cef1aae8400f50bb636048fa4502170d414d334a28e05252165",
-      "kind": "execution",
-      "reason": "按 v2 快照安装页面讨论及列表状态，保留历史格式兼容值。 恢复 Todo 搜索模式、文字和命中 ID，丢弃仅本次原生滚动的序号。"
     },
     "internal/app/file_content.go:*App.fileReader": {
       "digest": "3ee9fa61b000010f09f6db59a9a56fb2f85d21980a08c3252e237b47b8dc323e",
@@ -9352,9 +9187,9 @@
       "reason": "目标和引用编号分开呈现，打开、排序、移除与编辑沿用源事项及条目身份。"
     },
     "internal/app/todo_list_find.go:*App.projectTodoFind": {
-      "digest": "ad2846f3c7cdb34f931c4fb133d5544d9f32d1fa158b377164b6baa79d86e7d6",
+      "digest": "97b885a99939ab2e9f11f4e1d379fb5e9da0d2cce3d70a839130ebc02bd2c4db",
       "kind": "execution",
-      "reason": "Todo 搜索展示使用共享有序命中计数，局部预览不改选择。"
+      "reason": "查找结果只投影当前计数和独立高亮，输入与颜色仍属于原生挂载。"
     },
     "internal/collaborationui/todo_search.go:todoNumberHighlight": {
       "digest": "bcabcddab0ecd7a198dee29b540e7e1ff7b0a3698e0a45d8f8f66dfaa727fb3e",
@@ -9377,39 +9212,34 @@
       "reason": "本机查找回执只读查询复用来源与仓库权限校验。按原操作 ID、前台页面实例和意图代次读取，禁止轮询执行写操作。"
     },
     "internal/app/cli_ui_find.go:*App.cliListSearchInputPending": {
-      "digest": "47080ec9183dc173932998dd42a7e72f0888914374ec4ff857d09fef36e47986",
+      "digest": "c135156b16dac384ed1b9db6ef13cf6e7ee09d651c8ffa5e85c39804b23d1beb",
       "kind": "execution",
-      "reason": "仅核对当前历史或 Todo 搜索输入的待处理状态。组件只返回布尔值，组字和未交接输入仍由原生控件处理。"
+      "reason": "有 Todo 列表时只查询当前输入挂载；历史页仍查询原历史组件的未处理输入。"
     },
     "internal/app/cli_ui_find.go:*App.cliUIFind": {
-      "digest": "e34fb3aef63ed4a425422e97437b5b71c32b1bd0515d84f96f4463ed760c8a33",
+      "digest": "c35d97ca2505b60260140de5075de05742d54e56581fc1b3b251bd394dc2f8bd",
       "kind": "execution",
-      "reason": "重新核对访问权限、前台列表令牌与输入法。可编辑时交由正式命令判断每种动作，避免在 CLI 重复判断读取状态。拒绝时保留原回执与列表。"
+      "reason": "CLI 继续通过命令设置、取消或移动查找，依据当前页面的实际列表决定路径。"
     },
     "internal/app/cli_ui_find.go:*App.cliUIFindAvailability": {
       "kind": "execution",
-      "digest": "325db7229ce6e999667a10ae5040c788064b8828c3e2829e00b868098b7deb51",
-      "reason": "保留授权、前台、内容读取和模态检查。列表能否编辑取自页面筛选模型，允许在可替换的筛选期间取得当前令牌。"
+      "digest": "11ddcaa7385d287577dca290b5a849a2798efdf32b75d015182906aa1882dba3",
+      "reason": "可用性检查列表是否存在及分支索引键是否就绪，不直接重建或修改列表条件。"
     },
     "internal/app/cli_ui_find.go:*App.cliUIFindView": {
       "kind": "execution",
-      "digest": "9c83bbf8d37056c11168644fefa674f0f745299d4c563a518b114a02b74fd198",
-      "reason": "CLI 命中位置从已显示历史结果值或 Todo 列表读取，统一按一基序号报告。"
+      "digest": "11d6a8579ffdf00fb218a8190a477f1319a1b657fbb54ff27d102db97968fd0c",
+      "reason": "CLI 只取命中总数和当前行，按原仓库构造公开引用，不持有命中切片。"
     },
     "internal/app/cli_ui_state.go:*App.cliUIState": {
-      "digest": "fb7c6f7aee8714ad1ee31cc30810c1931cada0f68fb4e303bb401ff80ab422f8",
+      "digest": "82963ede1a7793ef8d6d5abf316b2928db230957e5915a3439a825f7e84838b7",
       "kind": "execution",
-      "reason": "CLI 只在详情确实可见并且允许读取时提供当前内容与面板摘要。"
+      "reason": "状态应答使用页面只读讨论开关，其他面板和授权检查保留。"
     },
     "internal/app/list_find.go:*page.historyFindPlan": {
       "kind": "execution",
       "digest": "aa5e3cf645ece7aea1b576ba183365d052877e91c268afc99e96d00f885fa594",
       "reason": "查找编辑由历史包准备，宿主在同一次发布中协调焦点、比较、滚动与任务清理。"
-    },
-    "internal/app/todo_list_find.go:*App.prepareTodoFind": {
-      "digest": "22de243ecfbfa029371d647c393ee12c772f52872296cf9c922ce7a1cc3a64e1",
-      "kind": "execution",
-      "reason": "Todo 方向移动采用同一列表步进规则，保留本列表的选中和揭示序号。"
     },
     "internal/collaborationui/input.go:*InputRuntime.SearchPending": {
       "digest": "af513f404f814370cc2f3865de51c14c6037916c4cce5265e4e9f2ea34824363",
@@ -10473,8 +10303,8 @@
     },
     "internal/app/ui_state.go:*App.observeState": {
       "kind": "execution",
-      "digest": "bd80eea6f81f05fbacbea5beac1a415dfc298386de07b24fffe1257a6ef60b73",
-      "reason": "状态观察从不可变历史值和独立任务状态采集前台页信息，不触发后台读取。"
+      "digest": "144427afff290af8f7798cb45f6c8b9b1e89a7ebffaa6520d633a00959a3d85c",
+      "reason": "应用状态只取管理选中的客户端标识，未增加密钥或草稿字段。"
     },
     "internal/app/history_selection.go:historyProjection": {
       "kind": "execution",
@@ -10622,9 +10452,9 @@
       "digest": "458fa3c1992b387cedd9c80db1756f494ceb96e8248aabb1cc50f1b4a3f77896"
     },
     "internal/app/collaboration_index.go:*App.reuseCommentPage": {
-      "digest": "4e06fe6432f377033acb066be31c807d22e6c3439b84a64a517f5b4d286c87d3",
+      "digest": "c7d73cf6e24dc7ef601c497936e45c65aa3067f753d84e80034b700e1c1017a3",
       "kind": "execution",
-      "reason": "复用评论页面须核实详情可见、非临时查看及原锚点对应内容。"
+      "reason": "重用页前比较已显示版本与目标锚点，保留旧的输入交接和来源检查。"
     },
     "internal/app/filebody_host.go:*App.revealCommentLine": {
       "digest": "1d4ba4f25b85fd6d0949711e9e59f83e224b4882e9ae73cb313c72d7a35d9bb8",
@@ -10678,8 +10508,8 @@
     },
     "internal/app/collaboration_index.go:matchesCommentContent": {
       "kind": "execution",
-      "digest": "30041ea24dd9468cc57435e170b8173e4c2d34b26310aac9b90d6c384cbfb7ec",
-      "reason": "核对已安装的提交、比较、工作树或源码行内容与讨论锚点，不接受只匹配路径的行。 It asks historyread.FixedRevision itself; the wrapper that only called it is gone."
+      "digest": "9743b071852f188c4ac27348117500bf49f2747fb069381f72befd76d0145dcd",
+      "reason": "提交、比较和文件侧按显示内容匹配，不依赖即将安装的读取目标。"
     },
     "internal/app/navigator_recent.go:*App.activateRecentReader": {
       "kind": "execution",
@@ -10793,8 +10623,8 @@
     },
     "internal/app/object_ui.go:*App.objectUI": {
       "kind": "execution",
-      "digest": "df78b1f24000c17bd0d2303cbba0065419aa9a2580353f346a6c6c908ad4b2d5",
-      "reason": "自动化对象按已显示详情构造可见项目和读取状态，不暴露未成功的目标。"
+      "digest": "a8c518cd43780b26a4de2ff8a72006738881e044d26430800612a7d98323b352",
+      "reason": "对象查询读取面板开关，保留原仓库页面与可见性约束。"
     },
     "internal/app/object_ui.go:*App.openObjectRef": {
       "kind": "execution",
@@ -10888,8 +10718,8 @@
     },
     "internal/app/cli_ui_find.go:*App.cliSearchResponse": {
       "kind": "execution",
-      "digest": "d6581fa3c131deb4b123ed3e1a3e2245eece9d7e773506e57fd41918a28f2870",
-      "reason": "回执只观察已接受的操作。按 scope 返回定位、筛选或补全各自的进度与重试权限，筛选需等相关定位交付，不替换任务或补发命令。筛选回执从页面筛选模型读取状态和重试权限。"
+      "digest": "4234241e47d7e49628514c96ed84bff88f209d1fb41370f00982488186fdbe01",
+      "reason": "CLI 查找按当前页区分历史和 Todo 的模式，结果沿原协议输出。"
     },
     "internal/app/history_locate.go:*page.applyLocateMove": {
       "kind": "execution",
@@ -10988,8 +10818,8 @@
     },
     "internal/app/cli_find_guard.go:*App.cliFindGuard": {
       "kind": "execution",
-      "digest": "c7feaefd0a299a2fedeb08ed530666626918cdf347800dfa08987c8922daaf64",
-      "reason": "CLI 查找守卫记录目标页面的历史搜索及选择事实，不安装查找结果。"
+      "digest": "8789976ee6b97e9de415c1620582cc3082f2479856f3c77e200be568bd0c8c0a",
+      "reason": "CLI 查找令牌沿用原仓库、页面、列表查询、查找修订与投影代次，分支键仍参与核对。"
     },
     "internal/app/cli_find_guard.go:*page.cliHistoryFindToken": {
       "kind": "execution",
@@ -12188,8 +12018,8 @@
     },
     "internal/app/command_domain_route.go:featureCommand.command": {
       "kind": "execution",
-      "digest": "e411781dba8bbf2c31b5de0efc974d475384953de2f1d5450eec9c4151046c1a",
-      "reason": "由原 featureDefinition 移来，并把功能声明的「需要仓库或页面」带入命令定义，由公共入口核对；其余字段取值不变，about.link 不声明需要，定义与原来相同。 Async is copied from the feature's definition, so a command that needs the window says so in its availability like any other. The way back that a definition names becomes part of the registered command; without one it stays none. Only data."
+      "digest": "a28be4d05d48dc12ca3b07004bd0eeab38911e405e23dd87c0e0ac9febb2fd41",
+      "reason": "功能定义传递原有参数大小上限、命令范围及状态合同，其他命令保留默认长度。"
     },
     "internal/app/ui_commands.go:*App.commandDisabledWith": {
       "kind": "execution",
@@ -12403,8 +12233,8 @@
     },
     "internal/app/command_domain_route.go:readsInBackground": {
       "kind": "execution",
-      "digest": "6037bc4985fd88777c7f2e6455164dd421d9b6b8178e6a215734f4cf54960527",
-      "reason": "已有定位、选集或生命周期的命令由各自守卫处理后台归属，保持旧转向规则。"
+      "digest": "414d596a99b1bc341e8eb805594d36bbcdec3adefe1910ace17d8eccd5940c2c",
+      "reason": "仅原页面发布、删除和视图核对可启动讨论读取，其他功能继续使用原后台合同。"
     },
     "internal/app/tag_host.go:*page.captureTagComponentPose": {
       "kind": "execution",
@@ -12698,8 +12528,8 @@
     },
     "internal/app/external_pages.go:*App.maintainExternalReads": {
       "kind": "execution",
-      "digest": "9ca0eff920e08afaf581c6ec8b887617f9558330d11858edda0e438bbeb05138",
-      "reason": "外部读取维护从正文值判断子模块，仅保留原有资源与来源协调权限。"
+      "digest": "3e585ac21db1eabb7f1d86783087005c12cfe7f3cf0030dacd22ef0f5d15a4f7",
+      "reason": "外部刷新先检查挂载输入对应的未保存草稿，禁止覆盖尚未保存的输入。"
     },
     "internal/app/external_pages.go:*App.readExternalPage": {
       "kind": "execution",
@@ -13118,8 +12948,8 @@
     },
     "internal/app/restart_pages.go:*App.prepareApplicationClose": {
       "kind": "execution",
-      "digest": "cd973e5cce4e166f17455719a5df98186e244dd86c3ea5c361e3bdb71f6a1eec",
-      "reason": "Runs before the window closes: refuses unsaved discussion drafts, lets the restart refuse a changed state, saves the workspace and the settings, and tells the restart how that went. Called by Run only."
+      "digest": "9bce2ccab28afe6db65c5e4457013b42f2e832fc2f799f35d0300187ffe90ba3",
+      "reason": "关闭或重启前核对本机待保存草稿数，失败阻止退出。"
     },
     "internal/app/feature_work.go:featureHost.Worker": {
       "kind": "execution",
@@ -17063,8 +16893,8 @@
     },
     "internal/feature/feature.go:NewQuery": {
       "kind": "execution",
-      "digest": "b3612b3d8aced83205d8b254529cc1bc7c3640eb81013c2719c990efc90f6d76",
-      "reason": "Declares a command that only reads. Its state and result contracts are fixed here, and checkFeatureQueries limits what its function may do."
+      "digest": "981b1a4800b5740731f6394528c763488bac7982b0772a3ca3bb8f6f87ce02fb",
+      "reason": "只读命令解码失败使用登记时约定的提示，未指定时沿用原解码提示；无论何种情况都不调用查询函数或建立执行。"
     },
     "internal/feature/operations/commands.go:*choice.Apply": {
       "kind": "execution",
@@ -17483,8 +17313,8 @@
     },
     "internal/app/activity_pages.go:*App.taskPageTitle": {
       "kind": "execution",
-      "digest": "e6f26021078890e06ace697e8dfee01e1870e9cecee59489e10581b1f1c8d062",
-      "reason": "The title of the page, or the scope of a working tree page, with the path of an accepted or shown file. Taken out of activityJobsFor without a change."
+      "digest": "383e37257c646abe9efa266c1895a1f6977168bc86001e45d3f9985a5e17b9a9",
+      "reason": "任务标题只按工作区范围取讨论包的本地化标签，任务和页面均不变。"
     },
     "internal/app/activity_pages.go:activityHost.Activity": {
       "kind": "execution",
@@ -18877,39 +18707,39 @@
       "reason": "Reads the colors of the window."
     },
     "internal/app/management_collaboration.go:*App.visibleManagementClient": {
-      "digest": "533f8b23ddec096b574a0b454a9421d1ef9c9cf1b86a7968436dad4c594952d6",
+      "digest": "7a95d15e325cfa672a8c2890b2522077c1ffe28618111216598e5fb2de0e2980",
       "kind": "mixed",
-      "reason": "跨仓库协作管理：Resolves an explicit visible selection or deterministic non-revoked fallback. Moved out of management_host.go without another change, because it belongs to the collaboration part of the window."
+      "reason": "当前客户端不可见时只在未撤销的记录中选择固定顺序的第一项。"
     },
     "internal/app/management_collaboration.go:*App.settleManagementDraftRestore": {
-      "digest": "6ecff070b45560be7f6159d29c01d732178a25debf6496e2f1132d73ac8459a2",
+      "digest": "eb2a751e0686ebd4f58d8078372afca53cce912411038cf95f98ce897498f4f7",
       "kind": "mixed",
-      "reason": "跨仓库协作管理：Accepts only the completed catalog activation and exact unchanged draft before dispatching existing resume commands. Moved out of management_host.go without another change, because it belongs to the collaboration part of the window."
+      "reason": "目录打开完成后核对请求、目标空间和最新草稿，切页或内容变化时拒绝覆盖。"
     },
     "internal/app/management_collaboration.go:*App.managementRepoFilter": {
-      "digest": "5dea160cefdfcfb258aca255e59ac56549f7847e8f0615510f84f399650a205a",
+      "digest": "ba40aab45835c85bb8692b3a6b358f680924c6cc9f652b291960eabf5ac1c70e",
       "kind": "mixed",
-      "reason": "跨仓库协作管理：Resolves the explicit runtime filter or the foreground repository default. Moved out of management_host.go without another change, because it belongs to the collaboration part of the window."
+      "reason": "显式选择全部仓库与尚未选择保持区别，后者才回落到当前仓库。"
     },
     "internal/app/management_collaboration.go:*App.beginManagementDraftRestore": {
-      "digest": "ca846ab3b7b7d06018f493278ad9b289433c58ef4f46bcc27b6f900f2f5b1257",
+      "digest": "9a363ea1d0ae226fe48020dcf383f13fcbd8b3085af4259613cca47f8923a25a",
       "kind": "mixed",
-      "reason": "跨仓库协作管理：Reuses the same-repo resume route or submits catalog.activate, holding the exact draft and request identity. Moved out of management_host.go without another change, because it belongs to the collaboration part of the window."
+      "reason": "无可用仓库时经目录激活命令开始恢复，暂存请求与原草稿快照，拒绝并发重复恢复。"
     },
     "internal/app/management_collaboration.go:*App.restoreManagementDraft": {
-      "digest": "2422eab56ee7a73ea4e90d2bed189a9333e5acf03389736a4593af2c5c1562ae",
+      "digest": "adcb1563f34d1c90c65cb4f191f1084eca421f913586c790cda81e9fd811d887",
       "kind": "execution",
-      "reason": "统一管理对话框：Checks captured repository and fixed draft anchor; opens existing recovery host and resumes by ID via stable commands. 页面类型改用同名同值的具名常量，取值和比较不变。 Moved out of management_host.go without another change, because it belongs to the collaboration part of the window."
+      "reason": "确认仓库仍在前台，核对原草稿目标后按需通过 Todo 与恢复命令进入编辑。"
     },
     "internal/app/management_collaboration.go:*App.projectManagementCollaboration": {
-      "digest": "9b8cbf3c5abab266fede85225351a3fc539e61f00ee5ee82d3d3a4772fddf57f",
+      "digest": "5a72424007c33637f3085b0d19c3e6feba5fab6f2405f48dfb1a515a8adbaa52",
       "kind": "execution",
-      "reason": "根据当前仓库筛选生成空草稿文案，不替换仓库身份。菜单令牌仍校验会话、可见成员与选择。 Moved out of management_host.go without another change, because it belongs to the collaboration part of the window. The owner of the rows is the session of the settings window, read from its state. Reads the catalog through the engine of its feature; the function is otherwise the same."
+      "reason": "管理面板使用过滤后的客户端摘要，临时显示值只提供给当前选中的新客户端。"
     },
     "internal/app/management_collaboration.go:*App.managementDraftRows": {
-      "digest": "148f39c641b4faaa249e20c02fa7bd33bf5db34cf0c26aa0d2f36ae4a86da382",
+      "digest": "8ff39c45b0f8629a148e87398daa746e7d686dc7890a7f669ee9fe6e31973a11",
       "kind": "execution",
-      "reason": "草稿标题与正文摘要单独投影，保留确认全文、原仓库、页面、版本及目标。 Moved out of management_host.go without another change, because it belongs to the collaboration part of the window. Reads the catalog through the engine of its feature; the function is otherwise the same."
+      "reason": "草稿按仓库筛选和时间排序，宿主拼装已打开页标题、来源及原生标签。"
     },
     "internal/app/favorites_host.go:*App.saveFavorites": {
       "kind": "execution",
@@ -20698,8 +20528,8 @@
     },
     "internal/app/file_content.go:*App.installFileContent": {
       "kind": "execution",
-      "digest": "b1e2f501bedb218784f01bc31b9b9c41af834a3e2295d93dfe1890196684de2f",
-      "reason": "已核对的文件内容与详情提示共同安装，大文件、子模块和正常正文使用同一状态入口。"
+      "digest": "01399ae3ca270b24966c215aee3411d828c1ba46fde32fcd8d4dd39c1c4bf0e7",
+      "reason": "仅在对应正文或差异到达时消费本页的一次性行号或评论定位，沿原执行发布。"
     },
     "internal/app/session_references.go:commitRowBadges": {
       "kind": "execution",
@@ -21258,8 +21088,8 @@
     },
     "internal/app/page_display.go:displayedDetailPage": {
       "kind": "execution",
-      "digest": "6bf72155c1f24a677d9040430e6ce7aa781f591dffb8b4b420f87bf0f05e6243",
-      "reason": "Moved unchanged; it chooses between the live page and the snapshot that it holds."
+      "digest": "c0fed99608a973c86a2dc76c9da770494f349acd06784f920984b9e136c564ae",
+      "reason": "当前页编辑时继续要求详情快照和文件匹配，禁止借用其他版本。"
     },
     "internal/app/page_display.go:hasDisplayedFile": {
       "kind": "execution",
@@ -28140,6 +27970,921 @@
       "kind": "execution",
       "digest": "e0e6386d30c05e7c9dd9de69c3f629ec93dc85675c8167a3ff58ff7ec956baa5",
       "reason": "当前提交仍可见、属于完整命中且缺少正文才设成预览目标，保留当前选集和旧跟踪值。"
+    },
+    "internal/app/collaboration_anchors.go:discussionContent": {
+      "kind": "execution",
+      "digest": "30bf04715fe1959d0048d565ad54c0904acab014e32d186bb052a6ac9c7eb8ea",
+      "reason": "从显示中的详情取得锚点、文件路径和不可变正文，未交出页面或任务槽。"
+    },
+    "internal/app/collaboration_commands.go:*App.beginCollaboration": {
+      "kind": "execution",
+      "digest": "865c4ec4b05bcd72a70c5099d140f57a06c262714f6e9ed0398550b5ae742add",
+      "reason": "有页面时绑定原仓库执行和页面守卫，无页面时仅标识空间与修订；终结回调释放候选。"
+    },
+    "internal/app/command_domain_route.go:coordinateDiscussion": {
+      "kind": "execution",
+      "digest": "1dc638ee705f939e675bc59e39da0bad3cacc78dce7d3703ec4a0b83d30a2866",
+      "reason": "统一执行桥挂接页面或无页面的讨论候选，命令仍按应用控制语义开始和结束。"
+    },
+    "internal/app/page_collaboration_state.go:*page.installCollaborationView": {
+      "kind": "execution",
+      "digest": "70d0225b984568e619a0cd858954e5b5945ce11d37ad156e4e2db09dec280ed5",
+      "reason": "页面通过讨论状态转换安装视图，同步维护原生挂载版本和查找修订。"
+    },
+    "internal/app/page_collaboration_state.go:*page.restoreCollaborationView": {
+      "kind": "execution",
+      "digest": "4fbcefa1bffee5a3fe0282adc0ff18f8bbbbe47b9c7a7d1bb61c9c374e7a9b0d",
+      "reason": "恢复先去掉交互揭示请求，再按页面类型安装存档，旧字段只用于回写兼容。"
+    },
+    "internal/app/page_collaboration_state.go:*page.savedCollaborationView": {
+      "kind": "execution",
+      "digest": "2553fdb69ca96a450730688b47046d3e4c86fa839d5eff4dac093a485f72c85a",
+      "reason": "保存按功能检查点取得独立视图，排除临时查找揭示。"
+    },
+    "internal/app/page_collaboration_state.go:*page.selectTodoEntry": {
+      "kind": "execution",
+      "digest": "22ebb4ab525af9cdff675ce44e051ccd84d00eee8c99eb384bef85547eb8be2e",
+      "reason": "选中统一列表条目时由功能同时清空旧编辑和话题，由原执行发布。"
+    },
+    "internal/feature/discussion/anchors.go:Content.Line": {
+      "kind": "execution",
+      "digest": "880ba11ad0e6716e0c769d18c21595202c0a56d125eb45a6be564b203e098661",
+      "reason": "由所读补丁逐侧计算行区间和上下文标识，缺行、错误侧或无差异拒绝。"
+    },
+    "internal/feature/discussion/anchors.go:DraftTarget": {
+      "kind": "execution",
+      "digest": "ea9a11d817e93dd5c750eb2265134f9397163e5688cb404563d0e9c620c2c032",
+      "reason": "兼容新旧草稿标识，回复和评论必须在同一空间，返回值不含可变存储。"
+    },
+    "internal/feature/discussion/anchors.go:MatchesAnchor": {
+      "kind": "execution",
+      "digest": "f41aa1a1911f600aff6a3cf629f07335e20f0837b12408cc1c8f2946a0b97272",
+      "reason": "编辑目标按类型和完整锚点比对，回复先解析到所属讨论。"
+    },
+    "internal/feature/discussion/anchors.go:MatchesCommit": {
+      "kind": "execution",
+      "digest": "f4086d7a2fafa6ff929e362b7d5b1a002ee4c41847f0cb79867fa3bdb474c319",
+      "reason": "旧提交编辑身份或对应线程必须匹配当前提交标识。"
+    },
+    "internal/feature/discussion/anchors.go:Page.CommitLoaded": {
+      "kind": "execution",
+      "digest": "cfdea17b9bfc3c92336da04bcfcdf684e4a177cb5ab92f43800cca855f6fede3",
+      "reason": "只认可已给定且由页面正文或历史窗口读到的提交。"
+    },
+    "internal/feature/discussion/anchors.go:ParseAnchor": {
+      "kind": "execution",
+      "digest": "5081aab12e7d7fb996734bd9046f70b05b17e50196d0ac7ac5f7df5f78209843",
+      "reason": "编辑标识只解码成独立锚点，格式错误向调用方返回。"
+    },
+    "internal/feature/discussion/anchors.go:SameAnchor": {
+      "kind": "execution",
+      "digest": "7718df40aa71fa37e98ed5a7e0e938ec01144a3d091cb1c7a75af56aef2720c4",
+      "reason": "区分版本、工作区和行侧，匹配时校验上下文及冻结快照。"
+    },
+    "internal/feature/discussion/anchors.go:Windowed": {
+      "kind": "execution",
+      "digest": "addf7e14ff7b1a00277ea067767bce66079d2418fd86b6fc968247a46c1913f2",
+      "reason": "仅稳定提交、固定比较或已绑定的工作区讨论允许按窗口读取。"
+    },
+    "internal/feature/discussion/anchors.go:Working": {
+      "kind": "execution",
+      "digest": "c0e601a888577d9fe62838521b82c2ecb12f39978d3d2a33745493942be8e565",
+      "reason": "以工作区锚点、工作树和快照区分需要重验的评论。"
+    },
+    "internal/feature/discussion/apply.go:*Change.Applied": {
+      "kind": "execution",
+      "digest": "000b891cbac7b75ffd40eee61bfe73a0ea17c6194dd5bdac578a589aaca6d9af",
+      "reason": "提交成功后按旧草稿归属生成下一页值与本机待保存值，另给出必要的布局和索引动作。"
+    },
+    "internal/feature/discussion/apply.go:*Change.AppliedWithoutPage": {
+      "kind": "execution",
+      "digest": "7c8dd5d536167cb230095019f30a79b50b88ff5d700d8c4595fcda93590446e3",
+      "reason": "不依赖页面的授权和丢弃返回新管理状态及应关闭的草稿身份。"
+    },
+    "internal/feature/discussion/apply.go:*Change.CanRead": {
+      "kind": "execution",
+      "digest": "f21d7d09eed8ea4480aa39360eb5c9b2f7111392e6878964f6101d1acec39bdb",
+      "reason": "有后台任务的操作仅限创建或删除话题及可能刷新索引的讨论视图。"
+    },
+    "internal/feature/discussion/apply.go:*Change.CheckView": {
+      "kind": "execution",
+      "digest": "1ae7b2045bfd139f7cf0bf644b350b3c6c036c2d19e14644ea8c93c4ea6ae299",
+      "reason": "纯视图命令在发布前核对存储修订，旧版本不安装。"
+    },
+    "internal/feature/discussion/apply.go:*Change.Commit": {
+      "kind": "execution",
+      "digest": "5a8cbb6558422e3dfdcc8ee9f4c6d4336425ef1d699df604a7656d5820782e72",
+      "reason": "只向原存储按准备修订提交候选，失败不产生成功回执，成功记录新修订与对象标识。"
+    },
+    "internal/feature/discussion/apply.go:*Change.Data": {
+      "kind": "execution",
+      "digest": "0623c794fda23314375c8cc49c7c687b3b42c54ddd3743e161e70aa0109c849f",
+      "reason": "优先返回已准备的查询结果，否则仅返回写入结果，无内部状态旁路。"
+    },
+    "internal/feature/discussion/apply.go:*Change.Release": {
+      "kind": "execution",
+      "digest": "6f8fcbba07ea3277fd980d83f9e44ade0e2704fa4000698697ba5135418a2cf8",
+      "reason": "执行终结丢弃前后候选及一次性显示信息，避免保留无用数据。"
+    },
+    "internal/feature/discussion/apply.go:*Change.SameStore": {
+      "kind": "execution",
+      "digest": "856d5a193862a80f7d2baf7855ac4f92b2105f700d7b6bb23efacb30bb9ec67f",
+      "reason": "以存储实例身份拒绝跨替换发布。"
+    },
+    "internal/feature/discussion/apply.go:*Change.Scope": {
+      "kind": "execution",
+      "digest": "c8c1fb28a0d7fe81937c6bee169aa47a064888cb8fb26fd9fc86dfa241d948de",
+      "reason": "只报告准备范围中的数量和变化标志，供检查最小读取范围。"
+    },
+    "internal/feature/discussion/apply.go:*Change.Target": {
+      "kind": "execution",
+      "digest": "f6c1eda9642751e136e141566b0bc97a3dabadd17b6e18a8cfabfb660419d255",
+      "reason": "目标仅含请求空间与前置修订，页面所有者在执行开始时绑定。"
+    },
+    "internal/feature/discussion/apply.go:*Change.Unsaved": {
+      "kind": "execution",
+      "digest": "07825d280e607912007046c598452b7472ab18d9a777601cd04ec1052997295e",
+      "reason": "只有草稿写入失败产生待保存副本，不把其他失败操作当成草稿。"
+    },
+    "internal/feature/discussion/apply.go:*Change.VerifiedDelete": {
+      "kind": "execution",
+      "digest": "b4afb13bb986d8c59affb86b60133ca4f59589bd6cbbe1e26052503ad348a78d",
+      "reason": "删除核验需要旧位置已失效且当前确认对象和修订仍一致。"
+    },
+    "internal/feature/discussion/apply.go:*Change.VerifiedPublish": {
+      "kind": "execution",
+      "digest": "4c1cbb9265e1b2b747e271d1f924eaac55e3ef297a3eb6f7e81cbab5c8b01093",
+      "reason": "发布前按原侧和行重算当前锚点，核验通过后只修改私有候选的范围标记。"
+    },
+    "internal/feature/discussion/apply.go:*Change.VerifyDelete": {
+      "kind": "execution",
+      "digest": "985c728e4bb26d198bbb270682f853269583b3c238464eb9812d952799b395f6",
+      "reason": "仅未核验的工作区话题删除带出原位置，避免重复读取。"
+    },
+    "internal/feature/discussion/apply.go:*Change.VerifyPublish": {
+      "kind": "execution",
+      "digest": "a686cff90361e8969e8b7a0af0379538bfc83a89cbbcf0f147c4cbe1d193d928",
+      "reason": "只为需要复核的工作区发布提供锚点，已核验或恢复的候选不重复提交。"
+    },
+    "internal/feature/discussion/branch.go:*Projection.BranchRead": {
+      "kind": "execution",
+      "digest": "40eed5312e277f3493e9b99a0e3bc90d64684554144cce29d9c629c88ef3325e",
+      "reason": "分支读取只持有准备时的条目序列，不追随随后替换的投影。"
+    },
+    "internal/feature/discussion/branch.go:BranchIndex.Issue": {
+      "kind": "execution",
+      "digest": "f61b07bc3445fd3caa636081fe8b6cae72acc332e209c7e2df8d933601210d63",
+      "reason": "分支筛选只读错误信息，已确认的部分匹配仍可显示。"
+    },
+    "internal/feature/discussion/branch.go:BranchIndex.Key": {
+      "kind": "execution",
+      "digest": "46bdf92e1dc4759d3a2d0d0653a2ce05f4b2d45910db758d00b4655e60a7ac52",
+      "reason": "索引键只读，用来拒绝来源或刷新代次变化的结果。"
+    },
+    "internal/feature/discussion/branch.go:BranchIndex.Matches": {
+      "kind": "execution",
+      "digest": "e08f681aecbd406827e69497357061a1dfff2a6e6f47762f7a61b8d14ab3f004",
+      "reason": "按提交标识读匹配标志，不返回索引映射。"
+    },
+    "internal/feature/discussion/branch.go:BranchIndex.Ready": {
+      "kind": "execution",
+      "digest": "822a9eb2d4412b38d941ef81d445bc9efe810756b47fab6eab4a1f539fdebd77",
+      "reason": "索引尚在核验时拒绝把旧结果当成可用分支。"
+    },
+    "internal/feature/discussion/branch.go:BranchRead.Read": {
+      "kind": "execution",
+      "digest": "dc8cabc558bbea5a51c48d62cb2a80f14ff31ffbfec2f59d4d23b6eb6d3f10b2",
+      "reason": "每个提交只读一次包含它的引用，按目标分支收集结果，部分失败显式报告。"
+    },
+    "internal/feature/discussion/branch.go:PendingIndex": {
+      "kind": "execution",
+      "digest": "cc725786031328dd8772053e7defe8782de7caba98c3467df73f1c5ddbb99842",
+      "reason": "新索引请求只有原键，完成前不标记为可用。"
+    },
+    "internal/feature/discussion/commands.go:EditorLabel": {
+      "kind": "execution",
+      "digest": "920788b378cf4572d8d62e0b8930a8045a17ddf18b2f2d78eb541f09a093e396",
+      "reason": "根据稳定命令标识取得原编辑标签，不产生交互。"
+    },
+    "internal/feature/discussion/commands.go:Feature": {
+      "kind": "execution",
+      "digest": "b98413064d915efeb0e20891481f020b74913ad345e23582cd3254b0326787b4",
+      "reason": "讨论与 Todo 的四个只读查询在领域参数解码失败时仍使用原有错误文字，不暴露内部类型，写命令和工作区跳转保持各自登记。"
+    },
+    "internal/feature/discussion/commands.go:WriteIDs": {
+      "kind": "execution",
+      "digest": "e660894fb2742609fac91bb334494bc9af530036a0a6a9741193e71281977431",
+      "reason": "仅复制状态合同为协作写入的命令列表，工作区跳转与查询不进入外部写入集合。"
+    },
+    "internal/feature/discussion/commands.go:prepare": {
+      "kind": "execution",
+      "digest": "1c9a27ae1d707ad70e0989736085f7c92b14d77daad716b8cf115a18bad8791e",
+      "reason": "按命令身份准备候选，拒绝时不绑定执行，成功交原宿主协调。"
+    },
+    "internal/feature/discussion/commands.go:prepareCollaborationClient": {
+      "kind": "execution",
+      "digest": "8c396b952bc7e719da746e581beb5d24e69f6f33a21a7fa4bec09e5ae2881197",
+      "reason": "授权客户端管理以固定命令进入本机管理校验，不允许外部调用。"
+    },
+    "internal/feature/discussion/commands.go:prepareCollaborationDraft": {
+      "kind": "execution",
+      "digest": "ff00f97f36f973d28d640c278a6d6088ba6170590ef864e856c25eca6b1cdc85",
+      "reason": "保存草稿先核对编辑器及挂载输入，仍走原子存储与失败保留路径。"
+    },
+    "internal/feature/discussion/commands.go:prepareCollaborationDraftDiscard": {
+      "kind": "execution",
+      "digest": "b4f91817e1f662625f7aa933c45da47a736ff54215080f7b787955efae2825bb",
+      "reason": "丢弃草稿按管理来源或页面所属草稿分别核对，不由原生控件直接删除。"
+    },
+    "internal/feature/discussion/commands.go:prepareCollaborationGrant": {
+      "kind": "execution",
+      "digest": "3bfc778e7469c9a89a5965109e249a379b0903d6bc2b4e960f78b50aaa134a05",
+      "reason": "创建授权沿用本机页面和空间范围，结果不携带显示值。"
+    },
+    "internal/feature/discussion/commands.go:prepareCollaborationManagement": {
+      "kind": "execution",
+      "digest": "bb828bf645f185dd13b820d1a7f2fb54c50ad7a205608dd97e6267fe7b3c3186",
+      "reason": "管理页选择要求目标分区与当前窗口一致，客户端或仓库必须存在。"
+    },
+    "internal/feature/discussion/commands.go:prepareCollaborationRevoke": {
+      "kind": "execution",
+      "digest": "ab60aa55ea1ceb92c1fba49965b00a90f9da1968f55c6bd475afaf50fa4eb2e9",
+      "reason": "撤销仍核对授权所属空间，只有成功发布后才清除临时显示值。"
+    },
+    "internal/feature/discussion/commands.go:prepareCollaborationView": {
+      "kind": "execution",
+      "digest": "a79b9eda594b98f16d9d09ee47bf7c77ff5c35b005626f3c1af4e100496a83ce",
+      "reason": "讨论视图提案经所属页、挂载和输入校验后才交执行，不直接移动焦点。"
+    },
+    "internal/feature/discussion/commands.go:prepareCommentEdit": {
+      "kind": "execution",
+      "digest": "8bc0aa5d1b3065d30dbb8c4dc365e7f872dd870c228b348d196b0c41bf2dff4f",
+      "reason": "编辑评论以原目标及预期修订交存储校验。"
+    },
+    "internal/feature/discussion/commands.go:prepareCommentReply": {
+      "kind": "execution",
+      "digest": "a6fd63d31054c9f4eebbb7276b658335662bf6034c0dc7046bc0e9b9876c2e24",
+      "reason": "回复命令保留父评论身份、原始草稿与请求幂等标识。"
+    },
+    "internal/feature/discussion/commands.go:prepareCommentRestore": {
+      "kind": "execution",
+      "digest": "09d66e9f6c7009f18c5397d5c5861a829eb7315f811d0e44569690ec024ef95a",
+      "reason": "恢复评论按原仓库与评论修订准备写入，未重新创建评论。"
+    },
+    "internal/feature/discussion/commands.go:prepareCommentRetract": {
+      "kind": "execution",
+      "digest": "959b652babe310d4120b53b0b3d93266f3743670359de3454005487bdd663077",
+      "reason": "撤回评论走原有存储校验，不让 UI 改写历史正文。"
+    },
+    "internal/feature/discussion/commands.go:prepareThreadCreate": {
+      "kind": "execution",
+      "digest": "f7e6444af5abbd0df54a1a35851503ec5fdb070da950f3e4357e256e89cdc12f",
+      "reason": "创建讨论沿用冻结锚点，工作区引用必须经后台核对。"
+    },
+    "internal/feature/discussion/commands.go:prepareThreadDelete": {
+      "kind": "execution",
+      "digest": "8454a2fe7087ceef0b9f408ba3443257cd3cf2feda3297eb0348ee377659c8d1",
+      "reason": "删除先要求本地历史确认，复核草稿、话题修订与原工作区后方可执行。"
+    },
+    "internal/feature/discussion/commands.go:prepareThreadReopen": {
+      "kind": "execution",
+      "digest": "9379591050786930a3be78d96115fbb8770378b406b822768bc3e38e8f749a10",
+      "reason": "重开话题使用原空间、对象与状态权限，沿已登记命令提交。"
+    },
+    "internal/feature/discussion/commands.go:prepareThreadResolve": {
+      "kind": "execution",
+      "digest": "ba220260f4a272e14f2f9b40160a67d5399940c0e3f379525c61b14bd89b5eaa",
+      "reason": "解决话题保留客户端状态写入许可和版本约束。"
+    },
+    "internal/feature/discussion/commands.go:prepareTodoArchive": {
+      "kind": "execution",
+      "digest": "71b9565715a5a1d0a21e7c177fd0ef2b062f1f5dc49ae7c67bb83113e2bc939b",
+      "reason": "归档标识绑定原事项与预期版本，不通过列表事件直接改状态。"
+    },
+    "internal/feature/discussion/commands.go:prepareTodoCreate": {
+      "kind": "execution",
+      "digest": "cadb8a8b3ade1604f01a485586fe5a5884f1cd55ec0b37b3b85e4124f427f7f5",
+      "reason": "创建 Todo 保留标题、类型和已核对引用，只在成功后收起对应编辑器。"
+    },
+    "internal/feature/discussion/commands.go:prepareTodoCreateFromThread": {
+      "kind": "execution",
+      "digest": "23e156402db53df6947ab27aba7ad6d7ed47eacf5ca29d72a1e539f4cccbac3b",
+      "reason": "从讨论转换事项沿原话题及修订准备，不从显示文本推断来源。"
+    },
+    "internal/feature/discussion/commands.go:prepareTodoRestore": {
+      "kind": "execution",
+      "digest": "b0e1e9ba060bd5bedf77a34d09d7cc8e37d4eb6917b01cbbfa68d741e16ff31f",
+      "reason": "恢复已归档事项与普通编辑分开登记，沿用存储冲突检查。"
+    },
+    "internal/feature/discussion/commands.go:prepareTodoStatus": {
+      "kind": "execution",
+      "digest": "b1306ae1db95b3f0843d7e3d74db639eb430e0af0f408651e8ccfc3a8d9a29ac",
+      "reason": "设置完成状态保持外部授权检查及预期修订。"
+    },
+    "internal/feature/discussion/commands.go:prepareTodoUpdate": {
+      "kind": "execution",
+      "digest": "bca27d552c38602d5f10623357b74a3411864e7548512d0182143c71c797418a",
+      "reason": "修改事项区分本机无页内容、页面草稿和已验证的组合来源。"
+    },
+    "internal/feature/discussion/commands.go:queryThreadGet": {
+      "kind": "execution",
+      "digest": "9e218bec870d78a759ab0161335069d20c13fdc5f357925cbe87c08efa72e1fe",
+      "reason": "线程详情只调用脱离存储的读取应答，保留评论分页和撤回脱敏。"
+    },
+    "internal/feature/discussion/commands.go:queryThreadList": {
+      "kind": "execution",
+      "digest": "3e842c31038d9ae7ff96de7d415260819fec506b6abb226f00b39a870d6f4f03",
+      "reason": "讨论目录先取当前可见空间的只读快照，再按游标和提交过滤。"
+    },
+    "internal/feature/discussion/commands.go:queryTodoGet": {
+      "kind": "execution",
+      "digest": "ace2795587ba00f6a32227e4d709d995a8a0c87f6ae48a52e4de303d5333ec9c",
+      "reason": "事项详情只投影指定空间目标，外部调用隐藏引用数组。"
+    },
+    "internal/feature/discussion/commands.go:queryTodoList": {
+      "kind": "execution",
+      "digest": "eeb972f23dcd8eebf4e8423b5b35a66f12c287831a4dba8f0a3941e7fe7e63de",
+      "reason": "Todo 目录读取分离的快照，保留筛选和公开列表的分页上限。"
+    },
+    "internal/feature/discussion/context.go:ReadContext": {
+      "kind": "execution",
+      "digest": "16173ff09c832c48cc53821d66b03c5f472f753be371a4b9c051b0fb0beb1c1e",
+      "reason": "依据命令只取必要记录，迁移、授权与旧转换编辑器需要的完整上下文另行读取。"
+    },
+    "internal/feature/discussion/draft.go:DraftRequest": {
+      "kind": "execution",
+      "digest": "3ab30b9b5540fc04a14eec78c3bb799d600a922efed0325365fe45c573ec7b9f",
+      "reason": "草稿请求由原空间、页面和编辑标识推导目标及父项，旧草稿沿用冻结的基准和正文。"
+    },
+    "internal/feature/discussion/find.go:MatchRanges": {
+      "kind": "execution",
+      "digest": "09475e7ba085af1e19756bcbe7352863beaba3cd0f1e3f7ad442a54153d2cfc8",
+      "reason": "文本命中位置从小写查询偏移映射回原文，保留多字节字符和条数上限。"
+    },
+    "internal/feature/discussion/find.go:SearchMatch": {
+      "kind": "execution",
+      "digest": "c7749a01c9d096974ec18afaefc4afd2acec7c547ef77279c940510bfe05f1c2",
+      "reason": "公开号、标题、标签及摘录高亮仅生成列表显示值。"
+    },
+    "internal/feature/discussion/find.go:prepareFind": {
+      "kind": "execution",
+      "digest": "c9cad22bed70b383b0891fc849501a4fc880dbeafe7c5f801ff8870ab380e6d8",
+      "reason": "查找模式与查询变更先验证方向和开关，按当前有序命中计算下一揭示序号。"
+    },
+    "internal/feature/discussion/host.go:Input.Unfinished": {
+      "kind": "execution",
+      "digest": "37a7fca2bf1f80885f131fb5ca7b5a025a58c561d4eb6e0d829dd3d51cc09e15",
+      "reason": "未交接判断包含输入法组合、队列、标题和正文差异。"
+    },
+    "internal/feature/discussion/input.go:Input.Handoff": {
+      "kind": "execution",
+      "digest": "e22e887a6dd36be4f840eb1e6d61a46ef735168b2769cc219693ca5a2a9f4977",
+      "reason": "离页时比较挂载初值与持久化最新值，拒绝过期或未结束的输入，返回需要保存的字段。"
+    },
+    "internal/feature/discussion/input.go:ReconcileInput": {
+      "kind": "execution",
+      "digest": "814110b0becc0e16bca695c040f656075e386833ca13cd8d8f2b7031ec5537de",
+      "reason": "自动保存允许保留其他操作已更新的字段，显式发布必须覆盖用户看到的同一版本。"
+    },
+    "internal/feature/discussion/local.go:Local.Client": {
+      "kind": "execution",
+      "digest": "77c4c8c6ebf39f6d352d52f6cdda1d83c15aabfb8b68ee3af7f91946dc980024",
+      "reason": "仅读临时显示值所属客户端标识，不导出授权记录。"
+    },
+    "internal/feature/discussion/local.go:Local.Count": {
+      "kind": "execution",
+      "digest": "1d4f752fdfce98df1ca6df7471c62eb78b183aee305d6039c637bd715b16c5fe",
+      "reason": "关闭与重启守卫只读取未保存草稿数量。"
+    },
+    "internal/feature/discussion/local.go:Local.Draft": {
+      "kind": "execution",
+      "digest": "21375fbe092877de6667a7a7a5992cbbad096f516aa277451f125fb39dc5f381",
+      "reason": "按完整草稿标识返回值副本，未暴露本机映射。"
+    },
+    "internal/feature/discussion/local.go:Local.Drafts": {
+      "kind": "execution",
+      "digest": "03cfd1a051a01fad3a4617b40adb3dca1b94dd44115d79313b870edccb9e5fde",
+      "reason": "以值迭代待保存草稿，调用者不能修改集合。"
+    },
+    "internal/feature/discussion/local.go:Local.Issued": {
+      "kind": "execution",
+      "digest": "ac3b326b385feaa9856122c8516f66ba3bde442d31c033b1976b9c7ea8d34ec0",
+      "reason": "新授权只替换本人本次可见的客户端和临时值，不进入会话存档。"
+    },
+    "internal/feature/discussion/local.go:Local.Pending": {
+      "kind": "execution",
+      "digest": "16687f1f9194c7631e0749fbb1128f960636ec568f22c49d12544753a55e2f03",
+      "reason": "按草稿标识同时报告内容副本和是否存在，避免把空正文视为不存在。"
+    },
+    "internal/feature/discussion/local.go:Local.Revoked": {
+      "kind": "execution",
+      "digest": "31aa0a35902e55ea5afd7c9a0d850c52f2aa9e0d2bba331eacbc7cdd1af26529",
+      "reason": "撤销只清除本次显示内容，沿用原有选择标识。"
+    },
+    "internal/feature/discussion/local.go:Local.Secret": {
+      "kind": "execution",
+      "digest": "d1f91451b26cb966f4cbbb223972c1a58543523030fcfa0d6465ce9b447df296",
+      "reason": "本机临时值由功能持有，宿主显示路径另按被选客户端核对。"
+    },
+    "internal/feature/discussion/local.go:Local.WithPending": {
+      "kind": "execution",
+      "digest": "7a270f275693979ec1519e7bbae773784600cc0cb60fa3fa2d19c9a8f906c5ed",
+      "reason": "保存失败通过复制映射保留待保存值，既有页面快照不受影响。"
+    },
+    "internal/feature/discussion/local.go:Local.WithoutPending": {
+      "kind": "execution",
+      "digest": "60426f02e8438829e003947562a30db8f6f1e8cc6d8f8954fe68aa0baf9e46c9",
+      "reason": "只在原草稿仍待保存时复制并移除该标识。"
+    },
+    "internal/feature/discussion/local.go:Management.Cleared": {
+      "kind": "execution",
+      "digest": "d9bec9fd3d416efb65d306c9e0391ad211c987cac6429aab2fdf1928c2de289a",
+      "reason": "离开管理页结束待恢复请求，不改客户端选择或实际草稿。"
+    },
+    "internal/feature/discussion/local.go:Management.Client": {
+      "kind": "execution",
+      "digest": "6ffe6a513c34c6febc3c0880ccc0e27963dfe335c8e4c4c07470e8603d255f70",
+      "reason": "只返回管理状态的当前客户端标识，用于状态应答。"
+    },
+    "internal/feature/discussion/local.go:Management.Opening": {
+      "kind": "execution",
+      "digest": "474403ab2fc45816ae94a22b2f2030cab7b302c386a59847be8c868f491dbf15",
+      "reason": "待恢复信息按值复制，不把内部指针交给窗口。"
+    },
+    "internal/feature/discussion/local.go:Management.Space": {
+      "kind": "execution",
+      "digest": "949f2f2d4ff4c32a159d80208edb59b6a03c6d6feeeb2b347acb3cf2c03412e7",
+      "reason": "返回仓库筛选值及是否显式设置，空选择与默认值可区分。"
+    },
+    "internal/feature/discussion/local.go:Management.VisibleClient": {
+      "kind": "execution",
+      "digest": "2ebfd1b275c537b43b9800aa55edbf56d48a40a2f744efda70555e5dd5c1f47d",
+      "reason": "选中客户端若已撤销或失效，在可见集合按标识稳定回落。"
+    },
+    "internal/feature/discussion/local.go:Management.Waiting": {
+      "kind": "execution",
+      "digest": "ce318a3961cbea1230257ed2790d3847a625a2234b2c08ddf7789e40cdd2f022",
+      "reason": "跨仓库打开时记录目录激活请求号与草稿副本，等待原请求完成。"
+    },
+    "internal/feature/discussion/local.go:Management.WithClient": {
+      "kind": "execution",
+      "digest": "f983884f8650204af8ccface41896e71ecaa7b11a214701611e28691b766945e",
+      "reason": "选择客户端返回下一管理值，未更改客户端权限。"
+    },
+    "internal/feature/discussion/local.go:Management.WithSpace": {
+      "kind": "execution",
+      "digest": "9013490fd3cdd221dcf8f8d334180e7538e66ef64414e8758c57677b8ff23080",
+      "reason": "选择草稿仓库同时保留显式选择标志，不修改目录。"
+    },
+    "internal/feature/discussion/management.go:*Change.prepareGrant": {
+      "kind": "execution",
+      "digest": "b298c50652918a60860d06c3b5ff37bf9041d1a42c76049a1afad9ba87e964cd",
+      "reason": "本机授权候选基于旧修订复制，撤销须匹配空间，回执只含对象信息。"
+    },
+    "internal/feature/discussion/management.go:management": {
+      "kind": "execution",
+      "digest": "3fb4ad69248f3bf07c55a4cdc7df04a8fc565df0559799ba42358ef408d2fdba",
+      "reason": "处理客户端和管理页命令时校验本地权限、目录、旧版本、未交接输入及作用范围。"
+    },
+    "internal/feature/discussion/navigation.go:CheckOpen": {
+      "kind": "execution",
+      "digest": "b1cdadda0d5e04628c03b5e600e61556913203b4aa610da945f0cb7537a1c475",
+      "reason": "打开 Todo 前后均验证事项归属，未指定目标不强制存在记录。"
+    },
+    "internal/feature/discussion/navigation.go:Item": {
+      "kind": "execution",
+      "digest": "717fa036a8b58cc46aa34fc0a87e9e30d7296b2d4fb8582ea1a565b0c16ca8c2",
+      "reason": "按原事项修订和引用标识定位条目，拒绝已替换的组合项。"
+    },
+    "internal/feature/discussion/navigation.go:ItemCurrent": {
+      "kind": "execution",
+      "digest": "0fecf2b2fc6eb69b93a750ff4c15d6bb33106740e39cf987917923d3a5b07aa6",
+      "reason": "完成跳转前复核目标事项、版本、条目可用性及评论身份。"
+    },
+    "internal/feature/discussion/navigation.go:Location": {
+      "kind": "execution",
+      "digest": "31cdc4af60d3120f7d5bcbe12560ffe800f98f14a62f2b1718c713ef052ec4e7",
+      "reason": "评论定位先区分话题和事项，再验证所属空间并返回冻结锚点。"
+    },
+    "internal/feature/discussion/navigation.go:prepareItem": {
+      "kind": "execution",
+      "digest": "e656972c7bf3fb863d7159b690e7078c5f5522978dc9bd2c734b1598ff108370",
+      "reason": "引用跳转按已提供的页面、来源、目标和修订进入共同导航执行。"
+    },
+    "internal/feature/discussion/navigation.go:prepareLocate": {
+      "kind": "execution",
+      "digest": "775d930adabd38e5d43b2397eca663de3922d7b8f92843d2cfcb54bddcc604e1",
+      "reason": "评论跳转按显式仓库和页签协调原读取，不预先切换工作树。"
+    },
+    "internal/feature/discussion/navigation.go:prepareOpen": {
+      "kind": "execution",
+      "digest": "c5aa060d3c554e25cd1d39d1c8932914559869f633493ec89d58bbfa41af8706",
+      "reason": "打开仓库讨论传递复用模式和指定目标，原页面创建流程继续核对。"
+    },
+    "internal/feature/discussion/overview.go:Local.DisplayedSecret": {
+      "kind": "execution",
+      "digest": "7eb96693d53c3625a605f35052a5e9f80a2de2031c9b3f6455a7044690e0c18b",
+      "reason": "仅选中创建时的客户端才能显示其一次性值。"
+    },
+    "internal/feature/discussion/overview.go:Opening.LiveDraft": {
+      "kind": "execution",
+      "digest": "a84eba4813270f09101fee7a30f47e71e7cb1c1b3942aef2434915650d9aeef1",
+      "reason": "恢复时优先比对本机未保存内容，草稿全值与请求时一致才放行。"
+    },
+    "internal/feature/discussion/overview.go:OrderedDrafts": {
+      "kind": "execution",
+      "digest": "00234ebffb90a8e8679c912808f5f3a4c3d2b5a97bb962273156d2283037102e",
+      "reason": "先按空间过滤，再按更新时间倒序和标识排序，未修改源草稿表。"
+    },
+    "internal/feature/discussion/overview.go:VisibleGrants": {
+      "kind": "execution",
+      "digest": "9708de2bb9419eaf22c77a3d71a6872fa0c2a2897b3e3d44b87d4a5428eecf99",
+      "reason": "管理列表排除已撤销项，兼容旧单仓库范围，仅输出公开管理字段。"
+    },
+    "internal/feature/discussion/prepare.go:Resolve": {
+      "kind": "execution",
+      "digest": "1c36cda610b11cc354ea859119c1f0469d1255e0da127be8a66f654340743f2a",
+      "reason": "统一准备协作变更，明确区分后台发布、无页修改、管理和页面操作；保留来源、草稿、输入与工作区再核对。"
+    },
+    "internal/feature/discussion/prepare.go:publication": {
+      "kind": "execution",
+      "digest": "01b66c446a9cd29d1bd1a46d8ad9e53c7ca5f9442a82c7953edadaf4b2499536",
+      "reason": "后台协作只接受已识别客户端和限定的写入种类，保持原冲突与请求键错误码。"
+    },
+    "internal/feature/discussion/projection.go:*Projection.Builds": {
+      "kind": "execution",
+      "digest": "5028e078f6c77f1fe36d77562ec3e6ef7c458d622478698246c8e5b324ab68c6",
+      "reason": "只报告派生列表的构建次数，不影响仓库记录或代次。"
+    },
+    "internal/feature/discussion/projection.go:*Projection.Generation": {
+      "kind": "execution",
+      "digest": "8b77f09efa5afd83c8eb24b2e8aca55f42f629e11861c60ef472dcc7fda1a942",
+      "reason": "公开投影代次供查找令牌和工作树位置核对，不直接返回数据表。"
+    },
+    "internal/feature/discussion/projection.go:*Projection.HasEntries": {
+      "kind": "execution",
+      "digest": "3f6516dc42b78485ef6f1a574bb8ad4a65fa5c355cdc414e696c59f97d61c373",
+      "reason": "仅检查列表条目是否已按需构造，不展开讨论。"
+    },
+    "internal/feature/discussion/projection.go:*Projection.HasPrivateRecords": {
+      "kind": "execution",
+      "digest": "0c3c13a366e640949d1435f770503d45c25f4399d9e55ec5da19229a8b658be4",
+      "reason": "只检查共享投影是否误留私有记录，不读出记录值。"
+    },
+    "internal/feature/discussion/projection.go:*Projection.IndexKey": {
+      "kind": "execution",
+      "digest": "68e3dd81e2509eb6452d38773caacb6e78adb6a69549e5aebd47d8d5a26f1458",
+      "reason": "只取已排序锚点的索引键，供来源核验和分支筛选使用。"
+    },
+    "internal/feature/discussion/projection.go:*Projection.listEntries": {
+      "kind": "execution",
+      "digest": "2f84aecae0b6f521841f22a7c051d65af3a19e4225bb812dd69dca33882e2c3c",
+      "reason": "在当前内容代次内按需缓存统一列表、检索表和锚点键，替换时一并失效。"
+    },
+    "internal/feature/discussion/projection.go:*RowsCache.rows": {
+      "kind": "execution",
+      "digest": "3ce9bf8f52eefd82b364d482cf9b965922cd9528b17df212b7d0322cc25c8768",
+      "reason": "依据投影、代次和过滤条件缓存行，每次返回可独立筛选的切片。"
+    },
+    "internal/feature/discussion/projection.go:Current": {
+      "kind": "execution",
+      "digest": "b666a8b2c411d83635c19c1ff9ecee31dcb8427a32d36f173978c2b40ed5e20f",
+      "reason": "只在存储或空间变化时替换投影，正文按代次更新，私有草稿和授权每次都单独读取。"
+    },
+    "internal/feature/discussion/projection.go:FromEntries": {
+      "kind": "execution",
+      "digest": "e237031a564e41dec70256e0ab50259e1989c847fe7a7df7ac351386a676e170",
+      "reason": "从已有条目构造查找投影时复制输入，避免调用方重写原索引。"
+    },
+    "internal/feature/discussion/projection.go:ListCache.Builds": {
+      "kind": "execution",
+      "digest": "80eec4c06173c43fb40ab87844eb1e3389b153c4b41da7c10242c50ac8d1ed18",
+      "reason": "只读渲染列表重建次数，检查同一投影的缓存复用。"
+    },
+    "internal/feature/discussion/projection.go:Published.LineAnchors": {
+      "kind": "execution",
+      "digest": "0b018bf426b5e7762f2a7f10f098ff5884f1d6fd8d068e38c38eb33e1eb34802",
+      "reason": "行内讨论只迭代指定空间内的行锚点，以值传出，不交出线程映射。"
+    },
+    "internal/feature/discussion/projection.go:Published.WorkingAnchors": {
+      "kind": "execution",
+      "digest": "e791fe5485167ee587a00f9374065018f13ccaab885582338b59ab4d7f3719c3",
+      "reason": "工作区读取只带走所属工作树的独立锚点表，后台不再借用投影。"
+    },
+    "internal/feature/discussion/projection.go:RowsCache.Builds": {
+      "kind": "execution",
+      "digest": "baad27f5eb9a89fa075e2185a6d6a099c03c3e640145c9a016ad499d145b134e",
+      "reason": "读取筛选行生成次数，未使缓存失效或产生页面修改。"
+    },
+    "internal/feature/discussion/projection.go:copyCollaborationList": {
+      "kind": "execution",
+      "digest": "fa80f2a7caa66f5f1e02269e033b2f59aab61c1724eb15e7eb4988f2a660bee9",
+      "reason": "列表和缓存之间深复制线程、事项、历史、标题及选择，组件不持有投影的可写集合。"
+    },
+    "internal/feature/discussion/query.go:Observation.Answer": {
+      "kind": "execution",
+      "digest": "5adc4a152546dc909002c588cbd502a6ab514ac4d5341ec61af2d329f684982c",
+      "reason": "查询使用分离快照，覆盖请求空间为已绑定空间，对外部详情额外删除事项引用。"
+    },
+    "internal/feature/discussion/query.go:Query": {
+      "kind": "execution",
+      "digest": "f155725334d3d8a2b3c94dcc9dfa84f188ac2f17a0a94d787d56b37b395b2503",
+      "reason": "列表与详情按原游标、空间和大小上限生成公开数据，隐藏补丁、修改历史与已撤回正文。"
+    },
+    "internal/feature/discussion/query.go:Summary": {
+      "kind": "execution",
+      "digest": "3dbc2ed8da231f3825c9bee006c7aa58e124dc4b0ce9584fa7350369d1413cbd",
+      "reason": "仅从存储汇总公开计数、实例和编号状态，不再导出客户端数据。"
+    },
+    "internal/feature/discussion/references.go:References": {
+      "kind": "execution",
+      "digest": "5f3b03be56615c576cf2148997671e826678661dcef28cb5b93808ea368c4a10",
+      "reason": "组合引用展示保留原编号、说明、行区间与需要重新核对的标志。"
+    },
+    "internal/feature/discussion/render.go:*Projection.Render": {
+      "kind": "execution",
+      "digest": "1eb1e22d779ebe5158b393308bc8ed9a577343f42bb7ce8f6ca9836279c25cc7",
+      "reason": "在冻结内容上组合讨论、列表和草稿状态，历史和正文按需展开，输出清除补丁与私有条目。"
+    },
+    "internal/feature/discussion/rows.go:*FindCache.Results": {
+      "kind": "execution",
+      "digest": "3638ddb6dd31c95689b62d6c6ee595df7e82feede7520482fa9b492d1220cafb",
+      "reason": "查找缓存键含代次、列表条件、分支索引和就绪状态；命中按显示顺序计算。"
+    },
+    "internal/feature/discussion/rows.go:*FindCache.matches": {
+      "kind": "execution",
+      "digest": "e34a15879a67e717d569e0c5138a200e6f63dc45d48c750371fe9c649c6a1f5c",
+      "reason": "命中和高亮只保存在私有结果值，调用方不能直接改写缓存。"
+    },
+    "internal/feature/discussion/rows.go:*RowsCache.Filtered": {
+      "kind": "execution",
+      "digest": "e06b0b9ab4930479363e44e6ca80400b7e249449f055ff4c2ac19a8c086b2570",
+      "reason": "经分支索引过滤独立行副本，未就绪不借用旧结果；保留部分匹配的说明。"
+    },
+    "internal/feature/discussion/rows.go:Matches.Count": {
+      "kind": "execution",
+      "digest": "0fe966952a0dfe96d24bd953ce730e76bff88a00fc1f547e376862abc34a3ddb",
+      "reason": "从当前标识计算序号与总数，无移动副作用。"
+    },
+    "internal/feature/discussion/rows.go:Matches.Highlights": {
+      "kind": "execution",
+      "digest": "68f1a5d216ff6893484749ce0162b1e8b06dd2407e7f46f042fc57d62848c075",
+      "reason": "深复制每项高亮范围，组件修改显示值不影响后续命中。"
+    },
+    "internal/feature/discussion/rows.go:Matches.Row": {
+      "kind": "execution",
+      "digest": "08b047116a834677cf0f9f4ec393fb775ea55faf19b9477bcc7420b7203dc795",
+      "reason": "CLI 按已核对序号只取显示行索引。"
+    },
+    "internal/feature/discussion/rows.go:Matches.Step": {
+      "kind": "execution",
+      "digest": "f569b43d9c2e2a669eb21d9fd5077a98499add26f513e81eba9474abecb7242b",
+      "reason": "上一项与下一项遵循当前有序行，返回单个命中值，不改焦点。"
+    },
+    "internal/feature/discussion/state.go:Checkpoint.Save": {
+      "kind": "execution",
+      "digest": "64c503bf0dbc1adb015fa9302880942b8fbcbea28903d1c0256c924eafd09669",
+      "reason": "输出扁平存档时复制讨论视图，加载和再次保存不共享映射。"
+    },
+    "internal/feature/discussion/state.go:EditorTarget": {
+      "kind": "execution",
+      "digest": "5e9af285d256f573306807565bc7ba53e6722659970b7afc0f9591b4414b5a0b",
+      "reason": "旧管理编辑标识只做兼容清理，不能激活授权或草稿面板。"
+    },
+    "internal/feature/discussion/state.go:List.ListQuery": {
+      "kind": "execution",
+      "digest": "06848b36ad8f7393765f7b59a776ef4f916cd778fdb0e38559c6578bc4b261ba",
+      "reason": "定位开启时不收窄统一列表，退出后恢复原筛选词。"
+    },
+    "internal/feature/discussion/state.go:Restore": {
+      "kind": "execution",
+      "digest": "a610fc7af1ef65baaa2a91039bbb0fd80704bddac5c23c4587399574cb81b7cf",
+      "reason": "恢复先清空一次性查找揭示，再复制视图，不执行命令。"
+    },
+    "internal/feature/discussion/state.go:State.Checkpoint": {
+      "kind": "execution",
+      "digest": "090eb14b1710b282e04aa65bc8fa4c545aeb8509012016e98a32bc03fad26f67",
+      "reason": "保存去掉临时揭示，并只把非 Todo 页旧列表值写回兼容字段。"
+    },
+    "internal/feature/discussion/state.go:State.Collapsed": {
+      "kind": "execution",
+      "digest": "363c956baa39cca94780815c9a908b4bf68cd1ddbb6fe6b4c85df0d419c11fb9",
+      "reason": "读取折叠集合时复制映射，原生控件只接收投影。"
+    },
+    "internal/feature/discussion/state.go:State.Comment": {
+      "kind": "execution",
+      "digest": "41044efd4da1d7dd08bd85ebbc8020921e4fd9376adfdf9918da3c0f5fd9707c",
+      "reason": "返回独立待定位锚点，修改结果不改变页面状态。"
+    },
+    "internal/feature/discussion/state.go:State.Editing": {
+      "kind": "execution",
+      "digest": "f84ee01c30115bd6768d98113f7fa836734c8957a65a9b71a377073dfd3c2c59",
+      "reason": "读取当前编辑身份，提供挂载校验与草稿恢复依据。"
+    },
+    "internal/feature/discussion/state.go:State.Expanded": {
+      "kind": "execution",
+      "digest": "d45c1f41cd348c809ea854e36aaa6e57872737d4246153562444637afed24ed1",
+      "reason": "按目标读取展开标志，不交出内部展开表。"
+    },
+    "internal/feature/discussion/state.go:State.FindRevision": {
+      "kind": "execution",
+      "digest": "3c9e659a0e043c06ae4dbab6bcac523827bd3c8bb4f40ddc5fc7cd917f312d63",
+      "reason": "查找修订只用于拒绝旧的 CLI 或原生定位结果。"
+    },
+    "internal/feature/discussion/state.go:State.Finished": {
+      "kind": "execution",
+      "digest": "2d436832ed4ee548a89035a2debe613b4ececa52b27b95dfed0a1328b9abb674",
+      "reason": "完成编辑时清空编辑身份，只有非空新目标且本页有列表才变更选择。"
+    },
+    "internal/feature/discussion/state.go:State.HasList": {
+      "kind": "execution",
+      "digest": "e1ce040aa14e8cde584f8f2ba3f86e58c14633027120c8a061a984fff9fdb42f",
+      "reason": "以页面自有的实际列表区分 Todo 与普通讨论面板。"
+    },
+    "internal/feature/discussion/state.go:State.HistoryConfirm": {
+      "kind": "execution",
+      "digest": "6bca897ad4efedac1886ec1e962feb0db10abe12fb43f5c756bab2d5addbfbe2",
+      "reason": "返回待确认历史话题标识供原工作区再次核对。"
+    },
+    "internal/feature/discussion/state.go:State.HistoryConfirmRevision": {
+      "kind": "execution",
+      "digest": "0e96af72244059a68e0f4760c532124620e4412b2db7f1426eefc72045123b94",
+      "reason": "取确认时的话题修订，过期确认不能删除新版本。"
+    },
+    "internal/feature/discussion/state.go:State.HistoryOpen": {
+      "kind": "execution",
+      "digest": "d8cd0b3cc8b68c77c2b6e005af77158398cb6c7d1b50031133c1c358104468fc",
+      "reason": "只读工作区历史显示偏好，未触发位置核验。"
+    },
+    "internal/feature/discussion/state.go:State.HistoryThread": {
+      "kind": "execution",
+      "digest": "19fc313a1468d8f9745ef061504025879267e2289e187c6b5c88dd6ec596e405",
+      "reason": "只读展开中的历史话题，独立于待删除对象。"
+    },
+    "internal/feature/discussion/state.go:State.Line": {
+      "kind": "execution",
+      "digest": "f928fef4439366bb8fecaee5592769e84bd1c783b33313c313697e2b120220c3",
+      "reason": "当前页面的待定位行只在对应正文到达时消费。"
+    },
+    "internal/feature/discussion/state.go:State.List": {
+      "kind": "execution",
+      "digest": "46910cdb2c132fdb47e91b913740e6e240f4f13033d4c6632596af2d1dbe8ae7",
+      "reason": "返回列表值副本，其他页面不因读取而新建列表。"
+    },
+    "internal/feature/discussion/state.go:State.Mount": {
+      "kind": "execution",
+      "digest": "96c8fd599471a642dd797eb36516c66b30bff1be20b6b94835d7989a7ef702c9",
+      "reason": "挂载版本用于校验输入与渲染时的目标一致。"
+    },
+    "internal/feature/discussion/state.go:State.Open": {
+      "kind": "execution",
+      "digest": "d9e8f4ab207db847f9bd6b6ab87d05f3a5f077935990c1a506ccdf8c65923ef0",
+      "reason": "面板开关为页面状态，读取不会展开或提交评论。"
+    },
+    "internal/feature/discussion/state.go:State.Panel": {
+      "kind": "execution",
+      "digest": "2ee7ed9e1e298fce35d827d4a62150cc732e352065313c1421625158e7011569",
+      "reason": "按讨论键读取传统滚动位置，保留旧版兼容。"
+    },
+    "internal/feature/discussion/state.go:State.Position": {
+      "kind": "execution",
+      "digest": "7590f671331ae16f091d8e3303b6712e3084a5fd006e3302ac68294df3460fad",
+      "reason": "面板值按独立映射复制，调用者无法改写已安装页面。"
+    },
+    "internal/feature/discussion/state.go:State.Reading": {
+      "kind": "execution",
+      "digest": "73a7adebf50a47b26760ea78537c5e8f0d15c126430dbf2d83a68c7e1eaafe70",
+      "reason": "只按当前面板键取阅读锚点和偏移，不共享映射。"
+    },
+    "internal/feature/discussion/state.go:State.ReplacesMount": {
+      "kind": "execution",
+      "digest": "d286accd0f9088bccd2fc7999fd8c874a693813b381d435d23f2182a2c3f9ad9",
+      "reason": "仅编辑目标、选择和讨论可见性变化替换挂载，普通滚动不打断输入。"
+    },
+    "internal/feature/discussion/state.go:State.Restored": {
+      "kind": "execution",
+      "digest": "73d61da633b0993ca53a74f8651810e8e7009625f0240c3e19b8efdd8fd41e43",
+      "reason": "恢复到已构造的页种，非 Todo 页旧列表仅保留供兼容回写。"
+    },
+    "internal/feature/discussion/state.go:State.SelectedComment": {
+      "kind": "execution",
+      "digest": "bd16bab20294038f045927d5354101c9562fc143ac3e2fcb67732a9714f6b9ea",
+      "reason": "跳到事项评论时生成新展开和阅读位置，保留原页无关目标。"
+    },
+    "internal/feature/discussion/state.go:State.SelectedEntry": {
+      "kind": "execution",
+      "digest": "d2f45f33ee84a2c938e30cddc7a448e0a19c4d7bb3a1349cf3deb11f6aec383b",
+      "reason": "选择统一条目经不可变视图重建，不直接写入现有列表。"
+    },
+    "internal/feature/discussion/state.go:State.SharesList": {
+      "kind": "execution",
+      "digest": "a4be0a98248f9e5d1307d6972ea8e8cef9f302943bdb06a582ddba64851d41a6",
+      "reason": "仅比较列表归属以检查不同页的隔离，不返回指针。"
+    },
+    "internal/feature/discussion/state.go:State.Thread": {
+      "kind": "execution",
+      "digest": "600a6d01156ce245bd4d6079990e1baeb32f5e44d4a23b779b87b8160f30157f",
+      "reason": "读取当前讨论目标供线程投影及文件定位。"
+    },
+    "internal/feature/discussion/state.go:State.View": {
+      "kind": "execution",
+      "digest": "4fdf8bab70c9059fd0dcd04078faa38e95fd225c5b4bfcdce1d8cbc947420b93",
+      "reason": "合成扁平视图时复制可变容器，不把旧列表字段误当作活跃选择。"
+    },
+    "internal/feature/discussion/state.go:State.WithComment": {
+      "kind": "execution",
+      "digest": "634fd1eb5b7be24f298a90af4a0dccf8dbcb1b4c1baac15150b015c9649e4fca",
+      "reason": "设置或清除待读取评论时复制锚点，只在新状态保留。"
+    },
+    "internal/feature/discussion/state.go:State.WithLine": {
+      "kind": "execution",
+      "digest": "eca118c6071b869d4b567c195384f430078a416d303ec2c8526504382970b03f",
+      "reason": "生成本页一次性行定位，不持久化或重放。"
+    },
+    "internal/feature/discussion/state.go:State.WithView": {
+      "kind": "execution",
+      "digest": "c80bb8e1ec05bd01382411a41627441daa4b9b8ef84c9a9b6a0a481c80dcd040",
+      "reason": "先隔离输入容器，按身份变化更新挂载代次，按筛选变化更新查找修订，仅在已有列表时写回。"
+    },
+    "internal/feature/discussion/state.go:Todo": {
+      "kind": "execution",
+      "digest": "40f7fe93170c5807ff8d6bbd4b56ee2b17d8cf1467eadb274852afb6b6a795ce",
+      "reason": "每个新 Todo 页单独拥有列表，零值仍是普通讨论面板。"
+    },
+    "internal/feature/discussion/state.go:View.Clone": {
+      "kind": "execution",
+      "digest": "dee3b3410a8327534a7f6ee580dd1233b9d3a33193bc61fe12e7eb1b9ae2aa05",
+      "reason": "复制时清理旧管理编辑身份并保留滚动、阅读及布尔映射的原格式。"
+    },
+    "internal/feature/discussion/state.go:View.List": {
+      "kind": "execution",
+      "digest": "2098587f19551d40c090097a3846c2b800200d075f79a168806a9d1f9014ab28",
+      "reason": "从扁平视图分离列表的筛选、定位、选择与滚动字段。"
+    },
+    "internal/feature/discussion/state.go:View.Selecting": {
+      "kind": "execution",
+      "digest": "149d2bafc9f34bebc159b8dd296ab459f2c605bb71630e2256c0d3381be95c0d",
+      "reason": "选中条目时清理上一个编辑器和话题，保持其他视图设置。"
+    },
+    "internal/feature/discussion/state.go:enabled": {
+      "kind": "execution",
+      "digest": "3da52c62e684ee1deaac1b2c8b30df41bc8f767bb12d3b8d38c93bbb1c3404e3",
+      "reason": "只复制启用的稀疏标志并区分空映射与未设置。"
+    },
+    "internal/feature/discussion/threads.go:*Projection.CurrentLine": {
+      "kind": "execution",
+      "digest": "2d2e5b0b7ebc9feec7373c66bc562e2c5a6fb71f4cbcb5532cdb898bd12b76b0",
+      "reason": "按行锚点查询已核验的位置，优先当前工作区匹配，不暴露内部线程表。"
+    },
+    "internal/feature/discussion/threads.go:*Projection.HasCommentsIndex": {
+      "kind": "execution",
+      "digest": "e31e73f0531e45d52e5780c8cb1a5ad4459970ff4fd8edf0ec26fd417a87f8ee",
+      "reason": "只检查是否已建立评论正文索引，折叠时不触发读取。"
+    },
+    "internal/feature/discussion/threads.go:*Projection.IndexedComments": {
+      "kind": "execution",
+      "digest": "158b036c92ade6bbb59a498dfff11059c6a01b39f3a2cb009df4fead75495cd8",
+      "reason": "返回指定线程的索引条数，不导出索引或评论切片。"
+    },
+    "internal/feature/discussion/threads.go:*Projection.appendDiscussionComments": {
+      "kind": "execution",
+      "digest": "a9107908a104ac13ae35dbc6b48dc10bee53217408d331acf029752e173d40ef",
+      "reason": "首次展开按线程整理评论标识，兼容旧根评论并剥离修改历史。"
+    },
+    "internal/feature/discussion/threads.go:*Projection.discussionIndex": {
+      "kind": "execution",
+      "digest": "cdacfd207282553f109ac2a63bad7514a8aae102db6425c9a8e34937dc1d0338",
+      "reason": "在当前发布代次内按需整理讨论与锚点，对缺失根标识使用原时间和顺序规则。"
+    },
+    "internal/feature/discussion/threads.go:AnchorKey": {
+      "kind": "execution",
+      "digest": "d853ce6f72eb7378c1f2263babfd68d588e2899a8c30c9195735dcae3ac5b188",
+      "reason": "根据锚点类别选择身份字段，行侧、工作区与快照都参与匹配。"
+    },
+    "internal/feature/discussion/view.go:*Change.prepareView": {
+      "kind": "execution",
+      "digest": "28fda5fe97706c01b33c0c428aca34025c26370a0c990c5397e0613a5849619a",
+      "reason": "校验 Todo 专属操作和编辑草稿，交接可能改变存储时按原请求重新准备。"
+    },
+    "internal/feature/discussion/view.go:*Change.transform": {
+      "kind": "execution",
+      "digest": "dba7b5b85b03b62c1c85188377375f179c56c0338d7e84cb39869411f188275c",
+      "reason": "对分离视图按明确操作生成候选，验证阅读面板、滚动、分支、历史确认及草稿冲突。"
+    },
+    "internal/feature/discussion/working.go:*Projection.WorkingSummary": {
+      "kind": "execution",
+      "digest": "dc90ea4caf360e5cc1e36b5065e05c5e47413d0ac16c1d7bd4ef48538b67f19a",
+      "reason": "工作区摘要只计当前工作树中的历史及待确认项，完整查询才列出位置。"
+    },
+    "internal/feature/discussion/working.go:Origin": {
+      "kind": "execution",
+      "digest": "5380a0d375acfc8056613d357eb289a4a6f09f511a6524dd9f30b5eeadf4031e",
+      "reason": "以冻结锚点生成工作区原始范围和行侧说明，不重新读取 Git。"
+    },
+    "internal/feature/discussion/working.go:ScopeLabel": {
+      "kind": "execution",
+      "digest": "d6194b91c5be90439299a2307d4998c2a76207eb4cf3030c56af9211066b06a6",
+      "reason": "工作区范围到显示标签为只读映射，未知范围保留原回落规则。"
     }
   },
   "commands": {
@@ -30314,274 +31059,274 @@
       "reason": "由历史命令准备关联引用目标，页面协调在原仓库新建和读取标签，保留访问来源。"
     },
     "collaboration.draft": {
-      "handler": "collaboration",
+      "handler": "feature:collaboration.draft",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "base",
       "state": "collaboration",
       "result": "collaboration",
       "route": "dedicated",
-      "reason": "Phase A: Explicit typed owner and state contract; UI and authorized external actor share formal implementation; atomic revisioned persistence and draft preservation."
+      "reason": "依据原页面、编辑标识及输入状态准备，存储失败保留本机待保存副本。"
     },
     "collaboration.draft.discard": {
-      "handler": "collaboration",
+      "handler": "feature:collaboration.draft.discard",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "base",
       "state": "collaboration",
       "result": "collaboration",
       "route": "dedicated",
-      "reason": "Phase A: Explicit typed owner and state contract; UI and authorized external actor share formal implementation; atomic revisioned persistence and draft preservation."
+      "reason": "以草稿身份区分页面和管理页，管理来源重新核对更新时间与未交接输入。"
     },
     "collaboration.client": {
-      "handler": "collaboration",
+      "handler": "feature:collaboration.client",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "base",
       "state": "collaboration",
       "result": "collaboration",
       "route": "dedicated",
-      "reason": "Local app-scoped client lifecycle with revision checks, selected/all repository scope, and atomic key changes. scope 同时保存客户端的共读或协作档位及仓库集合，旧客户端须显式启用 CLI。"
+      "reason": "本机客户端管理，经目录与授权版本核对后发布，不要求有活动页。"
     },
     "collaboration.management": {
-      "handler": "collaboration",
+      "handler": "feature:collaboration.management",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "base",
       "state": "collaboration",
       "result": "collaboration",
       "route": "dedicated",
-      "reason": "Selects runtime management filters or client, without changing the foreground repository or saved data."
+      "reason": "客户端和草稿仓库选择必须匹配现有管理分区及可见记录。"
     },
     "collaboration.grant": {
-      "handler": "collaboration",
+      "handler": "feature:collaboration.grant",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "base",
       "state": "collaboration",
       "result": "collaboration",
       "route": "dedicated",
-      "reason": "Phase A: Explicit typed owner and state contract; UI and authorized external actor share formal implementation; atomic revisioned persistence and draft preservation."
+      "reason": "仅本机可在原仓库创建授权，显示内容不进入回执。"
     },
     "collaboration.revoke": {
-      "handler": "collaboration",
+      "handler": "feature:collaboration.revoke",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "base",
       "state": "collaboration",
       "result": "collaboration",
       "route": "dedicated",
-      "reason": "Phase A: Explicit typed owner and state contract; UI and authorized external actor share formal implementation; atomic revisioned persistence and draft preservation."
+      "reason": "同一空间的授权才允许本机撤销，发布时清空临时显示值。"
     },
     "collaboration.view": {
-      "handler": "collaboration",
+      "handler": "feature:collaboration.view",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "base",
       "state": "collaboration",
       "result": "collaboration",
       "route": "dedicated",
-      "reason": "Phase A: Explicit typed owner and state contract; UI and authorized external actor share formal implementation; atomic revisioned persistence and draft preservation. Todo 的 find-mode、find-query 和 find-move 只修改目标页的搜索状态及滚动请求，复用原储存快照和已应用的列表范围。 已授权 AI 的 Todo 查找通过同一正式命令，只开放查找子操作。"
+      "reason": "属于页面的讨论、Todo、查找和滚动经统一准备，挂载变化先交接输入，索引在原执行核对。"
     },
     "comment.edit": {
-      "handler": "collaboration",
+      "handler": "feature:comment.edit",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "base",
       "state": "collaboration",
       "result": "collaboration",
       "route": "dedicated",
-      "reason": "Phase A: Explicit typed owner and state contract; UI and authorized external actor share formal implementation; atomic revisioned persistence and draft preservation."
+      "reason": "按评论身份和修订准备编辑，成功后只清理原本机草稿。"
     },
     "comment.reply": {
-      "handler": "collaboration",
+      "handler": "feature:comment.reply",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "base",
       "state": "collaboration",
       "result": "collaboration",
       "route": "dedicated",
-      "reason": "Phase A: Explicit typed owner and state contract; UI and authorized external actor share formal implementation; atomic revisioned persistence and draft preservation. CLI 后台发布复用协作命令，令牌、仓库范围与持久对象身份在进入执行前核对。后台写入不交接或关闭人正在编辑的草稿。"
+      "reason": "依据话题和直接父评论准备，保留请求幂等、冻结草稿和原发布权限。"
     },
     "comment.restore": {
-      "handler": "collaboration",
+      "handler": "feature:comment.restore",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "base",
       "state": "collaboration",
       "result": "collaboration",
       "route": "dedicated",
-      "reason": "Phase A: Explicit typed owner and state contract; UI and authorized external actor share formal implementation; atomic revisioned persistence and draft preservation."
+      "reason": "恢复原评论按修订和存储规则提交，原有协作状态及效果保持。"
     },
     "comment.retract": {
-      "handler": "collaboration",
+      "handler": "feature:comment.retract",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "base",
       "state": "collaboration",
       "result": "collaboration",
       "route": "dedicated",
-      "reason": "Phase A: Explicit typed owner and state contract; UI and authorized external actor share formal implementation; atomic revisioned persistence and draft preservation."
+      "reason": "撤回以评论所有者与修订核对，沿原事务发布。"
     },
     "thread.create": {
-      "handler": "collaboration",
+      "handler": "feature:thread.create",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "base",
       "state": "collaboration",
       "result": "collaboration",
       "route": "dedicated",
-      "reason": "Phase A: Explicit typed owner and state contract; UI and authorized external actor share formal implementation; atomic revisioned persistence and draft preservation. CLI 后台发布复用协作命令，令牌、仓库范围与持久对象身份在进入执行前核对。后台写入不交接或关闭人正在编辑的草稿。"
+      "reason": "仅在已读取的提交、差异或允许的恢复目标创建讨论，工作区位置须异步重验。"
     },
     "thread.delete": {
-      "handler": "collaboration",
+      "handler": "feature:thread.delete",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "base",
       "state": "collaboration",
       "result": "collaboration",
       "route": "dedicated",
-      "reason": "Local confirmed worktree history only. Revalidation runs through the bound Git worker and guarded revisioned collaboration write. Existing drafts reject deletion, linked Todo remains, AI is excluded."
+      "reason": "要求本机确认旧话题、版本与位置，并排除关联未保存草稿。"
     },
     "thread.get": {
-      "handler": "query:thread.get",
+      "handler": "feature:thread.get",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "observation",
       "state": "observation",
       "result": "observation",
       "route": "query",
-      "reason": "Phase A: Pure scoped bounded query; no drafts, grants or command replay."
+      "reason": "只读空间内的指定讨论，保留分页、正文上限及撤回脱敏。"
     },
     "thread.list": {
-      "handler": "query:thread.list",
+      "handler": "feature:thread.list",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "observation",
       "state": "observation",
       "result": "observation",
       "route": "query",
-      "reason": "Phase A: Pure scoped bounded query; no drafts, grants or command replay."
+      "reason": "按仓库和提交筛选讨论列表，返回脱离存储且无补丁的公开值。"
     },
     "thread.reopen": {
-      "handler": "collaboration",
+      "handler": "feature:thread.reopen",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "base",
       "state": "collaboration",
       "result": "collaboration",
       "route": "dedicated",
-      "reason": "Phase A: Explicit typed owner and state contract; UI and authorized external actor share formal implementation; atomic revisioned persistence and draft preservation."
+      "reason": "仅按原状态权限和话题修订重新打开，不创建新话题。"
     },
     "thread.resolve": {
-      "handler": "collaboration",
+      "handler": "feature:thread.resolve",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "base",
       "state": "collaboration",
       "result": "collaboration",
       "route": "dedicated",
-      "reason": "Phase A: Explicit typed owner and state contract; UI and authorized external actor share formal implementation; atomic revisioned persistence and draft preservation."
+      "reason": "写入前核对状态许可、话题归属和修订。"
     },
     "todo.archive": {
-      "handler": "collaboration",
+      "handler": "feature:todo.archive",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "base",
       "state": "collaboration",
       "result": "collaboration",
       "route": "dedicated",
-      "reason": "Phase A: Explicit typed owner and state contract; UI and authorized external actor share formal implementation; atomic revisioned persistence and draft preservation."
+      "reason": "按事项身份和当前版本归档，页面查询随存储修订更新。"
     },
     "todo.create": {
-      "handler": "collaboration",
+      "handler": "feature:todo.create",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "base",
       "state": "collaboration",
       "result": "collaboration",
       "route": "dedicated",
-      "reason": "Phase A: Explicit typed owner and state contract; UI and authorized external actor share formal implementation; atomic revisioned persistence and draft preservation. CLI 后台发布复用协作命令，令牌、仓库范围与持久对象身份在进入执行前核对。后台写入不交接或关闭人正在编辑的草稿。 第 6 步：组合和引用修改沿同一修订事务，提交前独立预留条目号。"
+      "reason": "核对事项类型和组合引用来源后创建，成功才结束原页编辑。"
     },
     "todo.create-from-thread": {
-      "handler": "collaboration",
+      "handler": "feature:todo.create-from-thread",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "base",
       "state": "collaboration",
       "result": "collaboration",
       "route": "dedicated",
-      "reason": "Phase A: Explicit typed owner and state contract; UI and authorized external actor share formal implementation; atomic revisioned persistence and draft preservation."
+      "reason": "关联事项和话题在同一协作事务创建，沿用本机草稿交接。"
     },
     "todo.get": {
-      "handler": "query:todo.get",
+      "handler": "feature:todo.get",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "observation",
       "state": "observation",
       "result": "observation",
       "route": "query",
-      "reason": "Phase A: Pure scoped bounded query; no drafts, grants or command replay."
+      "reason": "指定事项只在绑定空间内读取，外部调用不返回本机引用。"
     },
     "todo.list": {
-      "handler": "query:todo.list",
+      "handler": "feature:todo.list",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "observation",
       "state": "observation",
       "result": "observation",
       "route": "query",
-      "reason": "Phase A: Pure scoped bounded query; no drafts, grants or command replay."
+      "reason": "按空间、类型及游标只读公开条目，不携带正文补丁或私有引用。"
     },
     "todo.open": {
-      "handler": "read-lifecycle",
+      "handler": "feature:todo.open",
       "admission": "explicit-or-foreground",
       "undo": "none",
       "availability": "base",
       "state": "workspace",
       "result": "repository",
       "route": "dedicated",
-      "reason": "Phase A: Explicit typed owner and state contract; UI and authorized external actor share formal implementation; atomic revisioned persistence and draft preservation."
+      "reason": "显式仓库页面沿工作区读取流程打开，创建前后核验目标，保留复用和待恢复例外。"
     },
     "todo.restore": {
-      "handler": "collaboration",
+      "handler": "feature:todo.restore",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "base",
       "state": "collaboration",
       "result": "collaboration",
       "route": "dedicated",
-      "reason": "Phase A: Explicit typed owner and state contract; UI and authorized external actor share formal implementation; atomic revisioned persistence and draft preservation."
+      "reason": "依据原空间和对象修订解除归档，公开回执仍为协作结果。"
     },
     "todo.status": {
-      "handler": "collaboration",
+      "handler": "feature:todo.status",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "base",
       "state": "collaboration",
       "result": "collaboration",
       "route": "dedicated",
-      "reason": "Phase A: Explicit typed owner and state contract; UI and authorized external actor share formal implementation; atomic revisioned persistence and draft preservation."
+      "reason": "核对客户端状态权限后才提交状态写入，保持冲突和重试语义。"
     },
     "todo.update": {
-      "handler": "collaboration",
+      "handler": "feature:todo.update",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "base",
       "state": "collaboration",
       "result": "collaboration",
       "route": "dedicated",
-      "reason": "Phase A: Explicit typed owner and state contract; UI and authorized external actor share formal implementation; atomic revisioned persistence and draft preservation. 第 6 步：组合和引用修改沿同一修订事务，提交前独立预留条目号。"
+      "reason": "区分页面草稿、后台已核对的引用与目录内容更新，均按原事项修订发布。"
     },
     "comment.locate": {
-      "handler": "read-lifecycle",
+      "handler": "feature:comment.locate",
       "admission": "explicit-or-foreground",
       "undo": "none",
       "availability": "base",
       "state": "workspace",
       "result": "repository",
       "route": "dedicated",
-      "reason": "Resolve original repository-owned entry, publish a separate exact source page through read lifecycle; preserve origin state and immutable working snapshot."
+      "reason": "显式页面和仓库在原导航流程中找到评论所属工作树，按冻结源重新核对。"
     },
     "ui.mark.clear": {
       "route": "dedicated",
@@ -30615,8 +31360,8 @@
     },
     "todo.item.open": {
       "route": "dedicated",
-      "reason": "原生组合的来源页、所属事项修订和条目身份在正式准入下解析，再沿工作区阅读生命周期打开原对象。",
-      "handler": "read-lifecycle",
+      "reason": "要求前台已选事项及引用修订一致，经原读取执行和 CLI 目标核对访问。",
+      "handler": "feature:todo.item.open",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "base",

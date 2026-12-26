@@ -40,19 +40,19 @@ func (a *App) installFileContent(p *page, v *filecontent.Content) {
 	if v.Mode == 1 || !p.hasDiff() {
 		p.installPreview(1)
 	}
-	if p.pendingLine > 0 && p.hasSource() {
-		after, err := p.fileBody.Model().PlanReader("source", readingcontrol.Request{Mode: "goto.apply", Line: fmt.Sprint(p.pendingLine), HasLine: true}, p.fileBody.Reading(), a.fileBodyDiffOptions(p))
+	if p.notes.Line() > 0 && p.hasSource() {
+		after, err := p.fileBody.Model().PlanReader("source", readingcontrol.Request{Mode: "goto.apply", Line: fmt.Sprint(p.notes.Line()), HasLine: true}, p.fileBody.Reading(), a.fileBodyDiffOptions(p))
 		if err == nil {
 			p.fileBody = p.fileBody.WithReading(after)
 			p.bodyReadingVersion++
 			p.bodyDelivery = filebodyview.Delivery{Kind: "reveal", Version: p.bodyReadingVersion}
 		}
-		p.pendingLine = 0
+		p.notes = p.notes.WithLine(0)
 	}
 	restoreReadingPreview(p)
-	if anchor := p.pendingComment; anchor != nil && anchor.Path == p.currentPath && p.hasDiff() {
+	if anchor := p.notes.Comment(); anchor != nil && anchor.Path == p.currentPath && p.hasDiff() {
 		a.revealCommentLine(p, anchor.Side, anchor.Line)
-		p.pendingComment = nil
+		p.notes = p.notes.WithComment(nil)
 	}
 }
 

@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"xggit/internal/feature/discussion"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
@@ -254,7 +255,7 @@ func TestExternalWorkingCommentResultKeepsOriginalDisplay(t *testing.T) {
 	}
 	editor := anchorEditor(anchor)
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: editor})
-	draft, cmd, err := collaborationDraft(a.collaboration.snapshot(), a.collaborationSpace(s), p.id, editor)
+	draft, cmd, err := discussion.DraftRequest(a.collaboration.snapshot(), a.collaborationSpace(s), p.id, editor)
 	if err != nil {
 		t.Fatal(err)
 	}

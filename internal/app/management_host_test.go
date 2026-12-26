@@ -116,7 +116,7 @@ func TestTodoLegacyManagementPanelsStayClosedAfterRestore(t *testing.T) {
 		saved := capturePage(p)
 		saved.Collaboration.Editing = target
 		applyPageInputs(p, saved)
-		if target == "todo:missing" && p.collaboration.Editing != target {
+		if target == "todo:missing" && p.notes.Editing() != target {
 			t.Fatal("expected the projection to handle an unavailable editor")
 		}
 		tt.Frame()

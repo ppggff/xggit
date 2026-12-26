@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"xggit/internal/feature/discussion"
 
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
@@ -248,7 +249,7 @@ func (a *App) cliMarkTarget(instance, repo, view string, p *page, ref string) (c
 	}
 	if t.Kind == "diff" && anchor.Old == p.Comparison.Old && anchor.New == p.Comparison.New {
 		fresh, err := collaborationLineAnchor(p, anchor.Side, anchor.Line, anchor.EndLine)
-		if err == nil && sameCollaborationAnchor(fresh, anchor) {
+		if err == nil && discussion.SameAnchor(fresh, anchor) {
 			return t, true
 		}
 	}

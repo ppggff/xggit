@@ -31,7 +31,7 @@ func TestCLIConnectionScopesAuthorsAndSharing(t *testing.T) {
 	newClient := func(title, repo, mode string) (string, string) {
 		t.Helper()
 		managementRun(t, a, "collaboration.client", collaboration.Request{Kind: "create", Title: title})
-		id, key := a.collaboration.secretClient, a.collaboration.secret
+		id, key := a.collaboration.local.Client(), a.collaboration.local.Secret()
 		managementRun(t, a, "collaboration.client", collaboration.Request{Kind: "scope", Target: id, Status: "selected", Body: repo, Source: mode, ExpectedRevision: 1})
 		return id, key
 	}

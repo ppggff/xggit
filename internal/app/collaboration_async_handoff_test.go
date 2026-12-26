@@ -9,6 +9,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
+	"xggit/internal/feature/discussion"
 )
 
 func TestCollaborationFileCompletionProtectsLateInput(t *testing.T) {
@@ -41,7 +42,7 @@ func TestCollaborationFileCompletionProtectsLateInput(t *testing.T) {
 					t.Fatal(err)
 				}
 				tt.Type("saved")
-				draftID := p.id + "/" + p.collaboration.Editing
+				draftID := p.id + "/" + p.notes.Editing()
 				q := fileSelectionQueue(a)
 				args := cmdexec.Args{Page: p.id, Path: "README.md"}
 				if route == "detail.mode" {
@@ -138,7 +139,7 @@ func TestCollaborationAsyncPagePublication(t *testing.T) {
 					t.Fatal(err)
 				}
 				tt.Type("saved")
-				draftID := p.id + "/" + p.collaboration.Editing
+				draftID := p.id + "/" + p.notes.Editing()
 				q := fileSelectionQueue(a)
 				result := a.ExecuteUICommand(a.pageCommandRequest(route, string(cmdexec.EncodeArgs(args))))
 				if result.Status != "accepted" {
@@ -190,7 +191,7 @@ func TestCollaborationAsyncSaveFailureAndRetry(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Type("saved")
-	draftID := p.id + "/" + p.collaboration.Editing
+	draftID := p.id + "/" + p.notes.Editing()
 	q := fileSelectionQueue(a)
 	result := a.ExecuteUICommand(a.pageCommandRequest("file.select", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id, Path: "README.md"}))))
 	path := filepath.Join(filepath.Dir(prefPath()), "collaboration.json")
@@ -211,7 +212,7 @@ func TestCollaborationAsyncSaveFailureAndRetry(t *testing.T) {
 	hook = func() { fileSelectionApply(t, q) }
 	tt.Type(" late")
 	done, _ := a.UICommandResult(result.RequestID)
-	if done.Status != "failed" || p.currentPath != "other.txt" || p.fileJob.Completed || p.fileJob.Result != "input_blocked" || a.collaboration.pending[draftID].Body != "saved late" {
+	if done.Status != "failed" || p.currentPath != "other.txt" || p.fileJob.Completed || p.fileJob.Result != "input_blocked" || a.collaboration.local.Draft(draftID).Body != "saved late" {
 		t.Fatal("failed publication not preserved", done.Status, done.Error)
 	}
 	if err := os.Remove(path); err != nil {
@@ -345,7 +346,7 @@ func TestCollaborationWorkingReadRetainsFrozenDraft(t *testing.T) {
 				}
 				tt.Compose("候选", 2)
 				tt.Frame()
-				if c, ok := a.captureCollaborationInput(a.current(), p); !ok || !c.Composing || !sameCollaborationAnchor(c.Request.Anchor, anchor) {
+				if c, ok := a.captureCollaborationInput(a.current(), p); !ok || !c.Composing || !discussion.SameAnchor(c.Request.Anchor, anchor) {
 					t.Fatal("working draft lost its original location", ok, c.Composing)
 				}
 				if outcome == "blocked" {
@@ -364,8 +365,8 @@ func TestCollaborationWorkingReadRetainsFrozenDraft(t *testing.T) {
 					t.Fatal("working draft detached", done.Error)
 				}
 				tt.Type(" confirmed")
-				saved := a.collaboration.store.Snapshot().Drafts[p.id+"/"+p.collaboration.Editing]
-				if saved.Body != "saved confirmed" || !sameCollaborationAnchor(saved.Anchor, anchor) || saved.Anchor.Patch != "" {
+				saved := a.collaboration.store.Snapshot().Drafts[p.id+"/"+p.notes.Editing()]
+				if saved.Body != "saved confirmed" || !discussion.SameAnchor(saved.Anchor, anchor) || saved.Anchor.Patch != "" {
 					t.Fatal("working draft retargeted", saved.Body)
 				}
 				// A newly installed document at the same path cannot borrow this

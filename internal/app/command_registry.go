@@ -46,13 +46,8 @@ func (p commandUndo) info() UICommandUndoPolicy {
 }
 
 const (
-	handleQueryTodoList   commandHandler = "query:todo.list"
-	handleQueryTodoGet    commandHandler = "query:todo.get"
-	handleQueryThreadList commandHandler = "query:thread.list"
-	handleQueryThreadGet  commandHandler = "query:thread.get"
-	handleCollaboration   commandHandler = "collaboration"
-	handleMissing         commandHandler = ""
-	handleAuxiliary       commandHandler = "auxiliary"
+	handleMissing   commandHandler = ""
+	handleAuxiliary commandHandler = "auxiliary"
 
 	handleCancel                 commandHandler = "cancel"
 	handleClipboard              commandHandler = "clipboard"

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"testing"
+	"xggit/internal/feature/discussion"
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
@@ -24,7 +25,7 @@ func TestCollaborationNumbersUseSamePublishedObjectsInTodoAndDiff(t *testing.T) 
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: panel})
 	store := a.collaboration.store
 	space := a.collaborationSpace(s)
-	draft, command, err := collaborationDraft(store.Snapshot(), space, p.id, panel)
+	draft, command, err := discussion.DraftRequest(store.Snapshot(), space, p.id, panel)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +45,8 @@ func TestCollaborationNumbersUseSamePublishedObjectsInTodoAndDiff(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	query, queryErr := a.queryCollaborationCommand("thread.get", args)
+	replyResult := a.ExecuteUICommand(commandRequest("thread.get", string(args)))
+	query, queryErr := replyResult.Data, replyResult.Error
 	if queryErr != nil {
 		t.Fatal(queryErr)
 	}
@@ -84,7 +86,7 @@ func TestCollaborationNumbersUseSamePublishedObjectsInTodoAndDiff(t *testing.T) 
 	}
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "select", Target: "thread:" + thread.ID})
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "reply-to:" + root.ID})
-	draft, _, err = collaborationDraft(store.Snapshot(), space, p.id, "reply-to:"+root.ID)
+	draft, _, err = discussion.DraftRequest(store.Snapshot(), space, p.id, "reply-to:"+root.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +94,7 @@ func TestCollaborationNumbersUseSamePublishedObjectsInTodoAndDiff(t *testing.T) 
 	collabRun(t, a, p, "collaboration.draft", draft)
 	tt.Frame()
 	checkCopy("复制话题编号 "+publicThread, publicThread)
-	if got := store.Snapshot().Drafts[draft.DraftID].Body; got != draft.Body || p.collaboration.Editing != "reply-to:"+root.ID {
-		t.Fatal("copy lost the draft or detached the composer", got, p.collaboration.Editing)
+	if got := store.Snapshot().Drafts[draft.DraftID].Body; got != draft.Body || p.notes.Editing() != "reply-to:"+root.ID {
+		t.Fatal("copy lost the draft or detached the composer", got, p.notes.Editing())
 	}
 }

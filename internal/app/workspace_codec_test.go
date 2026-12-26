@@ -338,11 +338,11 @@ func TestTabBoundaryFrozenV2Restart(t *testing.T) {
 				expectedInputs = *expected.Inputs
 			}
 			if p.id != expected.PageID || p.parkedReading().TopCommit != expected.TopCommit || p.parkedReading().Query.Text != expected.Query.Text ||
-				!reflect.DeepEqual(actualInputs, expectedInputs) || p.collaboration.Editing != expected.Collaboration.Editing ||
-				p.todoListValue() != expected.Collaboration.todoListValue() {
-				t.Fatalf("lost cold reading or draft on %s, got input %q, editing %q, list %+v", expected.PageID, p.timeline.Draft().Text(), p.collaboration.Editing, p.todoListValue())
+				!reflect.DeepEqual(actualInputs, expectedInputs) || p.notes.Editing() != expected.Collaboration.Editing ||
+				p.todoListValue() != expected.Collaboration.List() {
+				t.Fatalf("lost cold reading or draft on %s, got input %q, editing %q, list %+v", expected.PageID, p.timeline.Draft().Text(), p.notes.Editing(), p.todoListValue())
 			}
-			if editing := p.collaboration.Editing; editing != "" {
+			if editing := p.notes.Editing(); editing != "" {
 				draft := b.collaborationModel(s, p, false, nil).Draft
 				if draft.Body != "private "+p.id {
 					t.Fatalf("restored editor %s displayed %q", p.id, draft.Body)

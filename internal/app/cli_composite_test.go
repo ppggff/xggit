@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"xggit/internal/feature/discussion"
 
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
@@ -192,7 +193,7 @@ func TestCompositeTodoNativeDrafts(t *testing.T) {
 	publish := func(editor, title, body string) collaboration.Result {
 		t.Helper()
 		collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: editor})
-		r, command, err := collaborationDraft(store.Snapshot(), space, p.id, editor)
+		r, command, err := discussion.DraftRequest(store.Snapshot(), space, p.id, editor)
 		if err != nil {
 			t.Fatal(err)
 		}

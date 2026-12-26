@@ -22,6 +22,39 @@ type controllerRule struct {
 }
 
 var controllerRules = map[string]controllerRule{
+	"xggit/internal/feature/discussion.State": {
+		free: []string{"HasList", "List", "Mount", "FindRevision", "Editing", "Thread", "Open", "HistoryOpen", "HistoryThread", "HistoryConfirm", "HistoryConfirmRevision", "Expanded", "Collapsed", "Position", "Reading", "Panel", "View", "ReplacesMount", "Line", "Comment", "Checkpoint"},
+		steps: map[string][]string{
+			"WithView":        {"app/page_collaboration_state.go:*page.installCollaborationView"},
+			"Finished":        {"app/page_collaboration_state.go:*page.finishEditor"},
+			"SelectedEntry":   {"app/page_collaboration_state.go:*page.selectTodoEntry"},
+			"SelectedComment": {"app/page_collaboration_state.go:*page.selectTodoComment"},
+			"Restored":        {"app/page_collaboration_state.go:*page.restoreCollaborationView"},
+			"WithLine":        {"app/collaboration_index.go:*App.openCollaborationLocation", "app/file_content.go:*App.installFileContent"},
+			"WithComment":     {"app/collaboration_index.go:*App.openCollaborationLocation", "app/file_content.go:*App.installFileContent", "app/working_comment_locations.go:*App.openWorkingCommentLocation"},
+		}},
+	"xggit/internal/feature/discussion.Local": {
+		free: []string{"Pending", "Count", "Drafts", "Client", "Draft"},
+		steps: map[string][]string{
+			"DisplayedSecret": {"app/management_collaboration.go:*App.projectManagementCollaboration"},
+		}},
+	"xggit/internal/feature/discussion.Management": {
+		free: []string{"Space", "Client", "VisibleClient", "Opening"},
+		steps: map[string][]string{
+			"Waiting": {"app/management_collaboration.go:*App.beginManagementDraftRestore"},
+			"Cleared": {"app/management_collaboration.go:*App.settleManagementDraftRestore", "app/management_host.go:*App.consumeManagementReport"},
+		}},
+	"xggit/internal/feature/discussion.Change": {
+		free: []string{"CanRead", "Target", "SameStore", "CheckView", "Data", "VerifyPublish", "VerifyDelete"},
+		steps: map[string][]string{
+			"Release":            {"app/collaboration_commands.go:*App.beginCollaboration"},
+			"VerifiedPublish":    {"app/collaboration_commands.go:*App.applyCollaboration"},
+			"VerifiedDelete":     {"app/collaboration_commands.go:*App.applyCollaboration"},
+			"Commit":             {"app/collaboration_commands.go:*App.applyCollaboration", "app/collaboration_management.go:*App.applyPagelessCollaboration"},
+			"Unsaved":            {"app/collaboration_commands.go:*App.applyCollaboration"},
+			"Applied":            {"app/collaboration_commands.go:*App.applyCollaboration"},
+			"AppliedWithoutPage": {"app/collaboration_management.go:*App.applyPagelessCollaboration"},
+		}},
 	updatesFeature + ".Engine": {
 		free: []string{"Manager", "Task", "RevealTask", "InstallRunning", "Token", "TaskToken", "AvailableVersion", "Offers", "LatestCheck", "Line", "Confirming", "Panel", "Summary", "Unavailable"},
 		steps: map[string][]string{
@@ -622,6 +655,9 @@ var controllerRules = map[string]controllerRule{
 // openings are the commands of a feature that the application begins as part
 // of its own.
 var openings = map[string][]string{
+	"xggit/internal/feature/discussion.Todo":     {"app/app.go:newPage"},
+	"xggit/internal/feature/discussion.Resolve":  {"feature/discussion/commands.go:prepare", "feature/discussion/prepare.go:Resolve", "feature/discussion/view.go:*Change.prepareView"},
+	"xggit/internal/feature/discussion.Current":  {"app/collaboration_projection.go:*App.collaborationViewState"},
 	"xggit/internal/feature/history.Track":       {"app/history_scan.go:*page.ensureLocateScan"},
 	"xggit/internal/feature/history.Canceled":    {"app/history_locate.go:*page.historyLocateAction"},
 	"xggit/internal/feature/history.ReadPreview": {"app/history_scan.go:*App.readFindPreview"},
@@ -730,6 +766,16 @@ var historyRuntimeWriters = map[string][]string{
 	"xggit/internal/feature/history.Tracker":    {"app/history_locate.go:*page.historyLocateAction", "app/history_locate.go:*page.applyLocateMove", "app/history_scan.go:*page.ensureLocateScan", "app/history_scan.go:*page.dropLocateMove", "app/history_scan.go:*App.advanceHistoryScan", "app/history_scan.go:*App.readFindPreview", "app/history_scan.go:*App.readFindTarget"},
 }
 
+// These are the only sites that install page, unsaved-draft and management
+// values. A pointer alias must not let a component replace the whole value.
+var discussionWriters = map[string][]string{
+	"xggit/internal/feature/discussion.State": {
+		"app/app.go:newPage", "app/collaboration_commands.go:*App.applyCollaboration", "app/collaboration_index.go:*App.openCollaborationLocation", "app/file_content.go:*App.installFileContent", "app/working_comment_locations.go:*App.openWorkingCommentLocation",
+		"app/page_collaboration_state.go:*page.installCollaborationView", "app/page_collaboration_state.go:*page.finishEditor", "app/page_collaboration_state.go:*page.selectTodoEntry", "app/page_collaboration_state.go:*page.selectTodoComment", "app/page_collaboration_state.go:*page.restoreCollaborationView"},
+	"xggit/internal/feature/discussion.Local":      {"app/collaboration_commands.go:*App.applyCollaboration", "app/collaboration_management.go:*App.applyPagelessCollaboration"},
+	"xggit/internal/feature/discussion.Management": {"app/management_collaboration.go:*App.beginManagementDraftRestore", "app/management_collaboration.go:*App.settleManagementDraftRestore", "app/management_host.go:*App.consumeManagementReport", "app/collaboration_management.go:*App.applyPagelessCollaboration"},
+}
+
 // checkFeatureControllers judges by type, so that another name for the
 // application or for a controller does not get around it.
 func checkFeatureControllers(r *Report, packages []*appsource.Package) {
@@ -762,6 +808,9 @@ func checkFeatureControllers(r *Report, packages []*appsource.Package) {
 						if pkg.Path == "xggit/internal/app" {
 							switch ast.Unparen(expr).(type) {
 							case *ast.SelectorExpr, *ast.StarExpr:
+								if writers := discussionWriters[typeName(pkg.Info.TypeOf(expr))]; writers != nil && !slices.Contains(writers, owner) {
+									issue("replaces discussion state")
+								}
 								if writers := historyRuntimeWriters[typeName(pkg.Info.TypeOf(expr))]; writers != nil && !slices.Contains(writers, owner) {
 									issue("replaces history worker state")
 								}
@@ -775,7 +824,7 @@ func checkFeatureControllers(r *Report, packages []*appsource.Package) {
 							return
 						}
 						switch name {
-						case "xggit/internal/feature/files.Directory", "xggit/internal/feature/files.Tree", "xggit/internal/filereading.Model", "xggit/internal/filecontent.DiffHeaders", "xggit/internal/feature/body.Outline", "xggit/internal/feature/history.Matches":
+						case "xggit/internal/feature/files.Directory", "xggit/internal/feature/files.Tree", "xggit/internal/filereading.Model", "xggit/internal/filecontent.DiffHeaders", "xggit/internal/feature/body.Outline", "xggit/internal/feature/history.Matches", "xggit/internal/feature/discussion.Change", "xggit/internal/feature/discussion.Projection":
 							issue("replaces published content through a pointer")
 						}
 					}
@@ -803,6 +852,9 @@ func checkFeatureControllers(r *Report, packages []*appsource.Package) {
 							issue("given a state that does not follow from its own")
 						}
 					case *ast.UnaryExpr:
+						if v.Op == token.AND && pkg.Path == "xggit/internal/app" && discussionWriters[typeName(pkg.Info.TypeOf(v.X))] != nil {
+							issue("shares discussion state")
+						}
 						if v.Op == token.AND && pkg.Path == "xggit/internal/app" && historyRuntimeWriters[typeName(pkg.Info.TypeOf(v.X))] != nil {
 							issue("shares history worker state")
 						}

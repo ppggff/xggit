@@ -109,20 +109,28 @@ func TestInstalledFileStartsWhereItWasAskedFor(t *testing.T) {
 		"one new file": {func(p *page) { single(p, 0) }, func(p *page) bool { return !p.fileBody.Reading().Diff.OldActive }},
 		"old side":     {func(p *page) { p.pageState = p.withSide(1) }, func(p *page) bool { return !p.fileBody.Reading().Diff.OldActive }},
 		"whole file":   {func(p *page) { p.fileBody = p.fileBody.WithContext("full", p.fileBody.Full()) }, func(p *page) bool { return p.fileBody.Reading().Diff.ExpandUnchanged }},
-		"source line": {func(p *page) { p.pendingLine = 25 }, func(p *page) bool {
-			return p.pendingLine == 0 && caretLine(t, p, "source") == "line 26" && p.bodyDelivery == filebodyview.Delivery{Kind: "reveal", Version: p.bodyReadingVersion}
+		"source line": {func(p *page) { p.notes = p.notes.WithLine(25) }, func(p *page) bool {
+			return p.notes.Line() == 0 && caretLine(t, p, "source") == "line 26" && p.bodyDelivery == filebodyview.Delivery{Kind: "reveal", Version: p.bodyReadingVersion}
 		}},
-		"old comment": {func(p *page) { p.pendingComment = &collaboration.Anchor{Path: "other.txt", Side: "old", Line: 20} }, func(p *page) bool {
-			return p.pendingComment == nil && caretLine(t, p, "old") == "line 20" && p.fileBody.Reading().Diff.OldActive && p.bodyDelivery == filebodyview.Delivery{Kind: "reveal", Version: p.bodyReadingVersion}
+		"old comment": {func(p *page) {
+			p.notes = p.notes.WithComment(&collaboration.Anchor{Path: "other.txt", Side: "old", Line: 20})
+		}, func(p *page) bool {
+			return p.notes.Comment() == nil && caretLine(t, p, "old") == "line 20" && p.fileBody.Reading().Diff.OldActive && p.bodyDelivery == filebodyview.Delivery{Kind: "reveal", Version: p.bodyReadingVersion}
 		}},
-		"comment on the last old line": {func(p *page) { p.pendingComment = &collaboration.Anchor{Path: "other.txt", Side: "old", Line: 40} }, func(p *page) bool {
+		"comment on the last old line": {func(p *page) {
+			p.notes = p.notes.WithComment(&collaboration.Anchor{Path: "other.txt", Side: "old", Line: 40})
+		}, func(p *page) bool {
 			return caretLine(t, p, "old") == "line 40"
 		}},
-		"new comment": {func(p *page) { p.pendingComment = &collaboration.Anchor{Path: "other.txt", Side: "new", Line: 29} }, func(p *page) bool {
-			return p.pendingComment == nil && caretLine(t, p, "new") == "thirty" && !p.fileBody.Reading().Diff.OldActive
+		"new comment": {func(p *page) {
+			p.notes = p.notes.WithComment(&collaboration.Anchor{Path: "other.txt", Side: "new", Line: 29})
+		}, func(p *page) bool {
+			return p.notes.Comment() == nil && caretLine(t, p, "new") == "thirty" && !p.fileBody.Reading().Diff.OldActive
 		}},
-		"comment of another file": {func(p *page) { p.pendingComment = &collaboration.Anchor{Path: "README.md", Side: "old", Line: 20} }, func(p *page) bool {
-			return p.pendingComment != nil && p.bodyDelivery.Kind == ""
+		"comment of another file": {func(p *page) {
+			p.notes = p.notes.WithComment(&collaboration.Anchor{Path: "README.md", Side: "old", Line: 20})
+		}, func(p *page) bool {
+			return p.notes.Comment() != nil && p.bodyDelivery.Kind == ""
 		}},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -132,7 +140,7 @@ func TestInstalledFileStartsWhereItWasAskedFor(t *testing.T) {
 			p.bodyDelivery = filebodyview.Delivery{Kind: "reveal"}
 			a.installFileContent(p, v)
 			if !c.check(p) || (p.bodyDelivery.Kind != "") != (p.bodyReadingVersion == version+1) {
-				t.Errorf("%+v %+v %+v", p.fileBody.Reading(), p.bodyDelivery, p.pendingComment)
+				t.Errorf("%+v %+v %+v", p.fileBody.Reading(), p.bodyDelivery, p.notes.Comment())
 			}
 			if p.file.Stats == nil || p.file.Stats.Added != 2 || p.file.Stats.Deleted != 3 {
 				t.Error("the lines are not counted", p.file.Stats)

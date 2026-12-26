@@ -115,7 +115,7 @@ func (a *App) maintainExternalReads() {
 		// A blocked body remains dirty, but must not start another Git read on
 		// every frame while the same native input still prevents publication.
 		if input, ok := a.captureCollaborationInput(s, p); ok {
-			_, pending := a.collaboration.pending[input.Request.DraftID]
+			_, pending := a.collaboration.local.Pending(input.Request.DraftID)
 			if input.Composing || input.Queued || input.Modified || pending {
 				return
 			}

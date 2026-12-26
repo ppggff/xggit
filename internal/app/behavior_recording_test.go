@@ -15,6 +15,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"xggit/internal/feature/discussion"
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
@@ -452,7 +453,7 @@ func (r *behaviorRun) step(s recordedStep) {
 	r.t.Helper()
 	fmt.Fprintf(&r.out, "\n== %s %s\n", s.command, s.args)
 	request := r.a.pageCommandRequest(s.command, r.arguments(s.args))
-	if slices.Contains(collaborationWriteIDs(), s.command) || s.command == "todo.open" || s.command == "todo.list" || s.command == "thread.list" {
+	if slices.Contains(discussion.WriteIDs(), s.command) || s.command == "todo.open" || s.command == "todo.list" || s.command == "thread.list" {
 		var args map[string]any
 		if err := json.Unmarshal(request.Arguments, &args); err != nil {
 			r.t.Fatal(err)

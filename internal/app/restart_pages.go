@@ -134,7 +134,7 @@ func (t *restartTask) Close() {
 
 // prepareApplicationClose saves everything before the window may close.
 func (a *App) prepareApplicationClose() error {
-	if len(a.collaboration.pending) > 0 {
+	if a.collaboration.local.Count() > 0 {
 		return fmt.Errorf("讨论草稿尚未保存，请重试或明确丢弃")
 	}
 	if err := a.restarts.Closable(a.restartHost()); err != nil {

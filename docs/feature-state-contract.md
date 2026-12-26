@@ -1,5 +1,14 @@
 # 功能状态与命令约定
 
+## 讨论、Todo 与管理面板
+
+| 归属 | 保留与恢复 | 命令与查询 |
+| --- | --- | --- |
+| 各页的讨论面板 | 初始收起。编辑标识、展开折叠、话题、面板滚动和阅读锚点随原页面保存。切文件按内容锚点选择讨论，工作区历史确认、临时定位和输入法组合不落盘。 | `collaboration.view`、`comment.locate`、`thread.create`、`thread.delete`，查页面 `collaboration` 和 `workingComments` |
+| 各 Todo 页的列表 | 各页单独保留选择、筛选、标签、分支、查找和列表位置。新页无选中项，查找默认关闭。分隔位置沿用页种布局。找回位置不重放打开、选中或滚动操作。 | `todo.open`、`todo.item.open`、`collaboration.view`，查页面 `collaboration` 与查找令牌 |
+| 目录仓库的事项、评论和草稿 | 由原协作存储按修订保存，窗口重启读取记录。保存失败时本机暂留输入并保留原页。其他仓库来源仍在编辑时禁止迁移同一草稿。 | `todo.list`、`todo.get`、`thread.list`、`thread.get`、`todo.update`、`comment.reply`、`collaboration.draft`、`collaboration.draft.discard`，查顶层 `collaboration` 计数及修订 |
+| 应用管理窗口 | 客户端授权沿用协作存储，默认不授予外部写入。管理选择、待恢复请求和一次性显示内容只在本次运行中使用。无新增设置。 | `collaboration.client`、`collaboration.management`、`collaboration.grant`、`collaboration.revoke`，查 `managementRepository`、`managementClient` |
+
 ## 历史窗口与命令归属
 
 | 归属 | 稳定命令 | 默认、切换与恢复 | `ui.state` 核对 |

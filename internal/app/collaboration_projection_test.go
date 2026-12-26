@@ -32,10 +32,26 @@ func TestCollaborationProjectionMatchesReference(t *testing.T) {
 		for _, filter := range []string{"open", "done", "all", "archived"} {
 			for _, tag := range []string{"", "todo", "comment", "todo-comment"} {
 				for _, selected := range []string{"1", "thread:t2", "missing"} {
-					p.todo.Query = query
-					p.todo.Filter = filter
-					p.todo.Tag = tag
-					p.todo.Selected = selected
+					{
+						v := p.collaborationValue()
+						v.Query = query
+						p.installCollaborationView(v)
+					}
+					{
+						v := p.collaborationValue()
+						v.Filter = filter
+						p.installCollaborationView(v)
+					}
+					{
+						v := p.collaborationValue()
+						v.Tag = tag
+						p.installCollaborationView(v)
+					}
+					{
+						v := p.collaborationValue()
+						v.Selected = selected
+						p.installCollaborationView(v)
+					}
 					for repeat := 0; repeat < 2; repeat++ {
 						got := a.collaborationModel(s, p, false, nil)
 						want := a.legacyCollaborationModel(s, p, false, nil)
@@ -58,10 +74,14 @@ func TestCollaborationProjectionDraftAndPageIsolation(t *testing.T) {
 	s := a.current()
 	p := s.current()
 	collabRun(t, a, p, "todo.create", collaboration.Request{Title: "original"})
-	p.collaboration.Editing = "todo:new"
+	{
+		v := p.collaborationValue()
+		v.Editing = "todo:new"
+		p.installCollaborationView(v)
+	}
 	a.collaborationModel(s, p, false, nil)
-	builds := s.collaborationProjection.builds
-	listBuilds := p.collaborationList.builds
+	builds := s.collaborationProjection.Builds()
+	listBuilds := p.collaborationList.Builds()
 	for i := 0; i < 100; i++ {
 		collabRun(t, a, p, "collaboration.draft", collaboration.Request{DraftID: p.id + "/todo:new", Kind: "todo:new", Title: fmt.Sprint(i)})
 		got := a.collaborationModel(s, p, false, nil)
@@ -69,12 +89,20 @@ func TestCollaborationProjectionDraftAndPageIsolation(t *testing.T) {
 			t.Fatal("stale draft")
 		}
 	}
-	if s.collaborationProjection.builds != builds || p.collaborationList.builds != listBuilds {
+	if s.collaborationProjection.Builds() != builds || p.collaborationList.Builds() != listBuilds {
 		t.Fatal("draft rebuilt published list")
 	}
 	q := newPage(p.repo, "second", "todo")
-	q.todo.Query = "no results"
-	q.todo.Filter = "all"
+	{
+		v := q.collaborationValue()
+		v.Query = "no results"
+		q.installCollaborationView(v)
+	}
+	{
+		v := q.collaborationValue()
+		v.Filter = "all"
+		q.installCollaborationView(v)
+	}
 	empty := a.collaborationModel(s, q, false, nil)
 	if empty.Entries == nil || len(empty.Entries) != 0 {
 		t.Fatal("empty results fallback")
@@ -89,7 +117,7 @@ func TestCollaborationProjectionDraftAndPageIsolation(t *testing.T) {
 		t.Fatal("UI mutated cached rows")
 	}
 	// Pending overrides current draft even with unchanged Store generation.
-	a.collaboration.pending = map[string]collaboration.Draft{p.id + "/todo:new": {ID: p.id + "/todo:new", Space: a.collaborationSpace(s), Page: p.id, Kind: "todo:new", Title: "unsaved"}}
+	a.collaboration.local = a.collaboration.local.WithPending(collaboration.Draft{ID: p.id + "/todo:new", Space: a.collaborationSpace(s), Page: p.id, Kind: "todo:new", Title: "unsaved"})
 	got = a.collaborationModel(s, p, false, nil)
 	if !got.Unsaved || got.Draft.Title != "unsaved" {
 		t.Fatal("pending lost")
@@ -101,7 +129,11 @@ func TestCollaborationIndexRefreshRejectsHeldResult(t *testing.T) {
 	readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	s := a.current()
 	p := s.current()
-	p.todo.Branch = "refs/heads/main"
+	{
+		v := p.collaborationValue()
+		v.Branch = "refs/heads/main"
+		p.installCollaborationView(v)
+	}
 	callbacks := make(chan func(), 4)
 	a.uiPost = func(fn func()) { callbacks <- fn }
 	a.maintainCollaborationIndex(s, p)
@@ -116,18 +148,18 @@ func TestCollaborationIndexRefreshRejectsHeldResult(t *testing.T) {
 		}
 	}
 	old := receive()
-	oldKey := p.collaborationIndex.key
+	oldKey := p.collaborationIndex.Key()
 	a.refreshPage(nil, s, p)
 	if p.collaborationIndexEpoch == 0 || a.collaborationIndexKey(s, p) == oldKey {
 		t.Fatal("refresh did not advance identity")
 	}
 	old()
-	if p.collaborationIndex.ready {
+	if p.collaborationIndex.Ready() {
 		t.Fatal("stale result installed")
 	}
 	a.maintainCollaborationIndex(s, p)
 	receive()()
-	if !p.collaborationIndex.ready {
+	if !p.collaborationIndex.Ready() {
 		t.Fatal("fresh result missing")
 	}
 	key := a.collaborationIndexKey(s, p)
@@ -148,7 +180,7 @@ func TestCollaborationCompactProjectionDoesNotBuildListOrLendSlices(t *testing.T
 		t.Fatal(e)
 	}
 	got := a.collaborationModel(s, p, true, nil)
-	if s.collaborationProjection.entries != nil || s.collaborationProjection.state.Drafts != nil || s.collaborationProjection.state.Grants != nil {
+	if s.collaborationProjection.HasEntries() || s.collaborationProjection.HasPrivateRecords() {
 		t.Fatal("compact path retains unrelated data")
 	}
 	got.Threads[0].TodoIDs[0] = "mutated"
@@ -167,9 +199,21 @@ func TestCollaborationProjectionCurrentActionsAndHiddenSelection(t *testing.T) {
 	v.Threads["t"] = collaboration.Thread{ID: "t", Space: space, Root: "c", Revision: 1}
 	v.Comments["c"] = collaboration.Comment{ID: "c", Thread: "t", Body: "root"}
 	a.collaboration.store.Commit(v.Revision, v)
-	p.todo.Selected = "thread:t"
-	p.collaboration.Expanded = map[string]bool{"todo:thread:t": true}
-	p.collaboration.Editing = "reply:t"
+	{
+		v := p.collaborationValue()
+		v.Selected = "thread:t"
+		p.installCollaborationView(v)
+	}
+	{
+		v := p.collaborationValue()
+		v.Expanded = map[string]bool{"todo:thread:t": true}
+		p.installCollaborationView(v)
+	}
+	{
+		v := p.collaborationValue()
+		v.Editing = "reply:t"
+		p.installCollaborationView(v)
+	}
 	a.collaborationModel(s, p, false, nil)
 	v = a.collaboration.store.Snapshot()
 	th := v.Threads["t"]
@@ -177,17 +221,29 @@ func TestCollaborationProjectionCurrentActionsAndHiddenSelection(t *testing.T) {
 	v.Threads["t"] = th
 	v.Comments["r"] = collaboration.Comment{ID: "r", Thread: "t", Parent: "c", Body: "AI reply"}
 	a.collaboration.store.Commit(v.Revision, v)
-	p.todo.Query = "invisible"
+	{
+		v := p.collaborationValue()
+		v.Query = "invisible"
+		p.installCollaborationView(v)
+	}
 	got := a.collaborationModel(s, p, false, nil)
 	if len(got.Entries) != 0 || got.SelectedEntry == nil || got.SelectedEntry.Revision != 2 || got.Draft.ExpectedRevision != 2 || len(got.Comments) != 2 {
 		t.Fatal("selection/action version stale")
 	}
-	p.todo.Query = ""
+	{
+		v := p.collaborationValue()
+		v.Query = ""
+		p.installCollaborationView(v)
+	}
 	a.collaborationModel(s, p, false, nil)
-	n := p.collaborationRows.builds
-	p.todo.Selected = "missing"
+	n := p.collaborationRows.Builds()
+	{
+		v := p.collaborationValue()
+		v.Selected = "missing"
+		p.installCollaborationView(v)
+	}
 	a.collaborationModel(s, p, false, nil)
-	if p.collaborationRows.builds != n {
+	if p.collaborationRows.Builds() != n {
 		t.Fatal("selection rebuilt filter")
 	}
 }

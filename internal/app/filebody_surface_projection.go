@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"xggit/internal/feature/discussion"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -161,7 +162,7 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 			v.FileStats = ""
 		}
 		if p.kind == pagekind.Working && !p.detailJob.Busy && p.detailJob.Err == "" && p.info.Notice() == "此范围没有文件改动" {
-			v.EmptyTitle = fmt.Sprintf(text("%s范围内没有文件改动"), text(worktreeCommentScopeLabel(p.Scope)))
+			v.EmptyTitle = fmt.Sprintf(text("%s范围内没有文件改动"), text(discussion.ScopeLabel(p.Scope)))
 			v.Message = ""
 			counts := p.visibleWorkingCounts()
 			if len(counts) == 5 && counts["staged"] == 0 && counts["unstaged"] == 0 && counts["untracked"] == 0 && counts["conflicts"] == 0 && counts["all"] == 0 {

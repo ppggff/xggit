@@ -62,7 +62,7 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 		"commandResultContracts":      {"internal/app/command_contracts.go"},
 		"commandAncillaryEffects":     {"internal/app/command_contracts.go"},
 	}
-	constructors := []string{"newCollaborationExecution", "newFileSelectionExecution", "newUndoReplayExecution", "newTaskCancelExecution", "newAuxiliaryExecution", "newThemeImportExecution", "newHistorySelectionExecution", "newReaderExecution", "newSidebarInteractionExecution", "newHistoryLocationExecution", "newRepositoryPreferenceExecution", "newDirectoryExecution", "newClipboardExecution", "newWorkspaceExecution", "newFilesViewExecution", "newReadLifecycleExecution"}
+	constructors := []string{"newFileSelectionExecution", "newUndoReplayExecution", "newTaskCancelExecution", "newAuxiliaryExecution", "newThemeImportExecution", "newHistorySelectionExecution", "newReaderExecution", "newSidebarInteractionExecution", "newHistoryLocationExecution", "newRepositoryPreferenceExecution", "newDirectoryExecution", "newClipboardExecution", "newWorkspaceExecution", "newFilesViewExecution", "newReadLifecycleExecution"}
 	for _, decl := range file.Decls {
 		fn, _ := decl.(*ast.FuncDecl)
 		routeOwner := routes || typedBridge
@@ -77,7 +77,7 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 				if id.Name == "validateCommandTarget" {
 					issue("retired generic target fallback returns")
 				}
-				if slices.Contains([]string{"preparedCommand", "commandInvocation", "prepareTypedCommand", "typedCommandRoute", "argumentCommandRoute", "requestCommandRoute"}, id.Name) && !routeOwner && !execution {
+				if slices.Contains([]string{"preparedCommand", "commandInvocation", "prepareTypedCommand", "typedCommandRoute", "argumentCommandRoute"}, id.Name) && !routeOwner && !execution {
 					issue("helper retains typed execution preparation")
 				}
 				if id.Name == "commandRoute" && !routeOwner && !registry && rel != "internal/app/ui_commands.go" {
@@ -110,7 +110,7 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 	}
 	if routes || typedBridge || availability || contracts {
 		allowed := map[string][]string{
-			"internal/app/command_routes.go":       {"fmt", "reflect", kernelPackage, executionPackage, featurePackage, pageKindPackage, "xggit/internal/collaboration"},
+			"internal/app/command_routes.go":       {"fmt", "reflect", kernelPackage, executionPackage, featurePackage, pageKindPackage},
 			"internal/app/command_domain_route.go": {"context", "fmt", "reflect", kernelPackage, executionPackage, featurePackage},
 			"internal/app/command_availability.go": {"xggit/internal/gitread", executionPackage, featurePackage, pageKindPackage},
 			"internal/app/command_contracts.go":    {"fmt", "reflect", "slices", "strings", kernelPackage, featurePackage},
@@ -160,7 +160,7 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 			})
 			ast.Inspect(fn.Body, func(n ast.Node) bool {
 				if call, ok := n.(*ast.CallExpr); ok {
-					if !slices.Contains([]string{"a.queryCollaborationCommand", "a.UICommands", "a.automationState", "a.commandAutomationContext", "a.UICommandResult", "a.sequenceResult", "a.definitionValidation"}, nodePublicationText(call.Fun)) {
+					if !slices.Contains([]string{"a.UICommands", "a.automationState", "a.commandAutomationContext", "a.UICommandResult", "a.sequenceResult", "a.definitionValidation"}, nodePublicationText(call.Fun)) {
 						issue("query invokes non-observation authority")
 					}
 				}

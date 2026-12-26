@@ -330,7 +330,7 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 	case "focus":
 		out["focus"] = a.cliUIFocus(s, p)
 	case "discussion":
-		out["discussion"] = objectData{"open": p.collaboration.Open}
+		out["discussion"] = objectData{"open": p.notes.Open()}
 	case "comparison":
 		out["comparison"] = comparisonOptions(p)
 	case "marks":

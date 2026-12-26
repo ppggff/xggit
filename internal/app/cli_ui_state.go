@@ -152,7 +152,7 @@ func (a *App) cliUIState(req automation.Request, r automation.UIRequest, g cliSc
 		v.Targets = append(a.cliUIRegions(req.Instance, v.Repository, v.View, p), v.Selection...)
 	}
 	if slices.Contains(r.Include, "panels") {
-		v.Panels = map[string]bool{"fileList": !p.filesHidden && !p.info.Hidden() && p.kind != pagekind.Todo, "details": !p.info.Hidden(), "todo": p.kind == pagekind.Todo, "discussion": p.collaboration.Open}
+		v.Panels = map[string]bool{"fileList": !p.filesHidden && !p.info.Hidden() && p.kind != pagekind.Todo, "details": !p.info.Hidden(), "todo": p.kind == pagekind.Todo, "discussion": p.notes.Open()}
 	}
 	if slices.Contains(r.Include, "focus") && v.View != "" {
 		v.Focus = a.cliUIFocus(s, p)

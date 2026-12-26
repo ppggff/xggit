@@ -1,23 +1,19 @@
 package app
 
+// Cross-feature coordination. Bind branch reads and cross-page navigation.
+
 import (
 	"context"
 	"fmt"
 	"strings"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
+	"xggit/internal/feature/discussion"
 	"xggit/internal/filecontent"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
 )
-
-type collaborationIndex struct {
-	key     string
-	ready   bool
-	err     string
-	matches map[string]bool
-}
 
 func (a *App) collaborationIndexKey(s *session, p *page) string {
 	if a.collaboration.store == nil {
@@ -27,25 +23,25 @@ func (a *App) collaborationIndexKey(s *session, p *page) string {
 	return a.collaborationIndexKeyForProjection(s, p, projection)
 }
 func (a *App) collaborationIndexKeyForProjection(s *session, p *page, projection *collaborationProjection) string {
-	projection.listEntries()
+	anchorKey := projection.IndexKey()
 	executor, err := a.configuredExecutionForLocation(p.repo.Location())
 	ref, _ := a.catalogLookup(p.repo.Location())
-	return cmdkernel.Key([]any{p.todo.Branch, s.refs, projection.anchorKey, p.repo.Location(), p.repo.Identity(), ref.SourceID, executor, fmt.Sprint(err), p.collaborationIndexEpoch})
+	return cmdkernel.Key([]any{p.notes.List().Branch, s.refs, anchorKey, p.repo.Location(), p.repo.Identity(), ref.SourceID, executor, fmt.Sprint(err), p.collaborationIndexEpoch})
 }
 
 // Materializes a derived Git-read cache. It never changes saved view intent or
 // history ranges; restore installs the intent and lifecycle maintenance reads it.
 func (a *App) maintainCollaborationIndex(s *session, p *page) {
-	if p == nil || p.kind != pagekind.Todo || p.todo.Branch == "" || a.collaboration.store == nil || p.sourceJob.Busy {
+	if p == nil || p.kind != pagekind.Todo || p.notes.List().Branch == "" || a.collaboration.store == nil || p.sourceJob.Busy {
 		return
 	}
 	_, projection := a.collaborationViewState(s)
 	key := a.collaborationIndexKeyForProjection(s, p, projection)
-	if p.collaborationIndex.key == key && p.collaborationIndex.ready {
+	if p.collaborationIndex.Key() == key && p.collaborationIndex.Ready() {
 		return
 	}
-	branch := p.todo.Branch
-	entries := projection.listEntries()
+	branch := p.notes.List().Branch
+	input := projection.BranchRead()
 	repo := p.repo
 	expected, err := a.configuredExecutionForLocation(repo.Location())
 	ref, _ := a.catalogLookup(repo.Location())
@@ -56,7 +52,7 @@ func (a *App) maintainCollaborationIndex(s *session, p *page) {
 	if guard.PageIncarnation == 0 {
 		return
 	}
-	p.collaborationIndex = collaborationIndex{key: key}
+	p.collaborationIndex = discussion.PendingIndex(key)
 	a.taskRepo(&p.sourceJob, repo, "comment-branch-filter", func(ctx context.Context) (func(), error) {
 		// Keep original task ownership, but never publish a captured old executor
 		// under the independently computed current configuration key.
@@ -64,31 +60,12 @@ func (a *App) maintainCollaborationIndex(s *session, p *page) {
 		if binding == nil || cmdkernel.Key(binding.Executor()) != cmdkernel.Key(expected) || filecontent.SourceOf(ctx) != ref.SourceID {
 			return nil, nil
 		}
-		matches := map[string]bool{}
-		seen := map[string]bool{}
-		issue := ""
-		for _, e := range entries {
-			oid := e.Anchor.OID
-			if oid == "" || seen[oid] {
-				continue
-			}
-			seen[oid] = true
-			refs, err := repo.ContainingReferences(ctx, oid)
-			if err != nil {
-				issue = "部分评论的提交已不可读取，已保留其余匹配结果"
-				continue
-			}
-			for _, ref := range refs {
-				if ref == branch {
-					matches[oid] = true
-				}
-			}
-		}
+		index := input.Read(ctx, repo, key, branch)
 		return func() {
 			if !guard.Matches(a.liveOpenPageGuard(s, p)) || key != a.collaborationIndexKey(s, p) {
 				return
 			}
-			p.collaborationIndex = collaborationIndex{key: key, ready: true, err: issue, matches: matches}
+			p.collaborationIndex = index
 		}, nil
 	})
 }
@@ -103,22 +80,11 @@ func (a *App) prepareCommentLocation(s *session, p *page, target string) (*comme
 	if a.collaboration.store == nil {
 		return nil, fmt.Errorf("协作存储不可用")
 	}
-	state := a.collaboration.snapshot()
-	var anchor collaboration.Anchor
-	if strings.HasPrefix(target, "thread:") {
-		th, ok := state.Threads[strings.TrimPrefix(target, "thread:")]
-		if !ok || th.Space != a.collaborationSpace(s) {
-			return nil, fmt.Errorf("讨论不存在")
-		}
-		anchor = th.Anchor
-	} else {
-		t, ok := state.Todos[target]
-		if !ok || t.Space != a.collaborationSpace(s) {
-			return nil, fmt.Errorf("事项不存在")
-		}
-		anchor = t.Anchor
+	anchor, err := discussion.Location(a.collaboration.snapshot(), a.collaborationSpace(s), target)
+	if err != nil {
+		return nil, err
 	}
-	if isWorkingComment(anchor) && anchor.Worktree != "" && anchor.Worktree != p.repo.Location() {
+	if discussion.Working(anchor) && anchor.Worktree != "" && anchor.Worktree != p.repo.Location() {
 		for _, candidate := range s.pages.All() {
 			if candidate.repo.Location() == anchor.Worktree {
 				return &commentLocationIntent{candidate, candidate.repo, anchor}, nil
@@ -149,7 +115,7 @@ func (a *App) openCollaborationLocation(v *readLifecycleIntent) error {
 		})
 		return nil
 	}
-	if isWorkingComment(anchor) {
+	if discussion.Working(anchor) {
 		a.openWorkingCommentLocation(v)
 		return nil
 	}
@@ -203,10 +169,10 @@ func (a *App) openCollaborationLocation(v *readLifecycleIntent) error {
 				saved.Selected = []string{anchor.Old, anchor.New}
 			}
 			if fileLine {
-				q.pageState, saved.Mode, q.pendingLine = q.withMode(1), 1, anchor.Line
+				q.pageState, saved.Mode, q.notes = q.withMode(1), 1, q.notes.WithLine(anchor.Line)
 			} else if anchor.Kind == "line" {
 				frozen := anchor
-				q.pendingComment = &frozen
+				q.notes = q.notes.WithComment(&frozen)
 			}
 
 			saved.Query.Tips = s.tips(q)
@@ -228,7 +194,7 @@ func (a *App) openCollaborationLocation(v *readLifecycleIntent) error {
 func (a *App) reuseCommentPage(v *readLifecycleIntent, location collaboration.Anchor) bool {
 	s, loc := v.owner, v.commentLocation
 	dest := a.findReadingPage(s, loc.repo, func(q *page) bool {
-		if q.info.Hidden() || q.todo != nil || q.compare.Visiting() {
+		if q.info.Hidden() || q.notes.HasList() || q.compare.Visiting() {
 			return false
 		}
 		if !readingPending(q) {
@@ -278,7 +244,7 @@ func (a *App) reuseCommentPage(v *readLifecycleIntent, location collaboration.An
 
 func matchesCommentContent(q *page, location collaboration.Anchor) bool {
 	if location.Kind != "line" {
-		return sameCollaborationAnchor(collaborationAnchor(q), location)
+		return discussion.SameAnchor(collaborationAnchor(q), location)
 	}
 	if location.Worktree == "" && location.Old == location.New && historyread.FixedRevision(location.New) {
 		return q.preview == 1 && q.hasSource() && q.sourceRev == location.New && q.sourcePath == location.Path && location.Context != "" &&
@@ -294,7 +260,7 @@ func matchesCommentContent(q *page, location collaboration.Anchor) bool {
 	if location.Worktree != "" {
 		return fresh.Worktree == location.Worktree && fresh.Source == location.Source && fresh.Context == location.Context
 	}
-	return sameCollaborationAnchor(fresh, location)
+	return discussion.SameAnchor(fresh, location)
 }
 
 // Install discussion state inside the same page.activated receipt as the cursor.

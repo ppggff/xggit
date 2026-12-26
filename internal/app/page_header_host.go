@@ -8,6 +8,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
+	"xggit/internal/feature/discussion"
 	"xggit/internal/pagekind"
 	"xggit/internal/pageui"
 	"xggit/internal/pageview"
@@ -131,7 +132,7 @@ func (a *App) projectPageHeader(c *ui.Context, s *session) pageHeaderFrame {
 			}
 		}
 		if tab.kind == pagekind.Working && counts[item.Title] > 1 {
-			item.Title += " · " + tr(c, worktreeCommentScopeLabel(tab.Scope))
+			item.Title += " · " + tr(c, discussion.ScopeLabel(tab.Scope))
 		}
 		occurrence[item.Title]++
 		if n := occurrence[item.Title]; n > 1 {

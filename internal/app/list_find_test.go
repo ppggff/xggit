@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"xggit/internal/feature/discussion"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
@@ -108,7 +109,7 @@ func TestTodoListFindHighlightsAndScrollsWithoutChangingSelection(t *testing.T) 
 	if last < 10 {
 		t.Fatal("test match must start offscreen")
 	}
-	selection := p.todo.Selected
+	selection := p.notes.List().Selected
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "filter", Title: "Task"})
 	tt := ui.NewTester(a.view, 1100, 780)
 	if err := tt.Click("搜索模式 · 定位"); err != nil {
@@ -122,8 +123,8 @@ func TestTodoListFindHighlightsAndScrollsWithoutChangingSelection(t *testing.T) 
 	tt.Frame()
 	list, found := tt.Find("Todo 列表")
 	row, rowFound := tt.Find("完成：长列表末尾")
-	if !found || !rowFound || row.Y < list.Y || row.Y >= list.Y+list.H || p.todo.ListScroll <= 0 {
-		t.Fatalf("native list did not reveal match: list=%+v row=%+v position=%g find=%+v error=%s", list, row, p.todo.ListScroll, p.todo.Find, a.error)
+	if !found || !rowFound || row.Y < list.Y || row.Y >= list.Y+list.H || p.notes.List().ListScroll <= 0 {
+		t.Fatalf("native list did not reveal match: list=%+v row=%+v position=%g find=%+v error=%s", list, row, p.notes.List().ListScroll, p.notes.List().Find, a.error)
 	}
 	var model collaborationui.Model
 	ui.NewTester(func(c *ui.Context) {
@@ -132,24 +133,24 @@ func TestTodoListFindHighlightsAndScrollsWithoutChangingSelection(t *testing.T) 
 	}, 1100, 780)
 	match := model.SearchMatches[target]
 	if len(model.Entries) != 25 || model.LocateCount != 1 || model.LocateTarget != target || len(match.Excerpt) != 1 ||
-		match.Snippet[match.Excerpt[0].Start:match.Excerpt[0].End] != "İ needle 中文" || p.todo.Selected != selection {
+		match.Snippet[match.Excerpt[0].Start:match.Excerpt[0].End] != "İ needle 中文" || p.notes.List().Selected != selection {
 		t.Fatal("locate altered rows/selection or lost the exact excerpt", model.LocateCount, model.LocateTarget, match)
 	}
 	state := roundTripFindPage(t, capturePage(p))
 	restored := newPage(p.repo, p.title, p.kind)
 	applyPageInputs(restored, state)
-	if restored.todo.Find != p.todo.Find || restored.todo.FindReveal != 0 || restored.todo.ListScroll != p.todo.ListScroll {
+	if restored.notes.List().Find != p.notes.List().Find || restored.notes.List().FindReveal != 0 || restored.notes.List().ListScroll != p.notes.List().ListScroll {
 		t.Fatal("restart did not restore mode, row and pose independently of replays")
 	}
 	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: history.id})
 	tt.Frame()
 	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
 	tt.Frame()
-	if p.todo.Find.Current != target || p.todo.ListScroll != restored.todo.ListScroll {
+	if p.notes.List().Find.Current != target || p.notes.List().ListScroll != restored.notes.List().ListScroll {
 		t.Fatal("page change lost find state or moved viewport")
 	}
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "find-mode", Target: "filter"})
-	if len(a.collaborationModel(s, p, false, nil).Entries) != 24 || p.todo.Query != "Task" {
+	if len(a.collaborationModel(s, p, false, nil).Entries) != 24 || p.notes.List().Query != "Task" {
 		t.Fatal("leaving locate did not restore the prior filter")
 	}
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "filter", Title: "长列表"})
@@ -170,14 +171,14 @@ func TestTodoListFindHighlightsAndScrollsWithoutChangingSelection(t *testing.T) 
 func TestTodoListFindMapsUnicodeRangesInOriginalText(t *testing.T) {
 	text := "İKİ 中文 İ"
 	want := []viewui.TextRange{{Start: 0, End: len("İ")}, {Start: len("İK"), End: len("İKİ")}, {Start: len("İKİ 中文 "), End: len(text)}}
-	if got := todoMatchRanges(text, "i", -1); !slices.Equal(got, want) {
+	if got := discussion.MatchRanges(text, "i", -1); !slices.Equal(got, want) {
 		t.Fatalf("all ranges = %v, want %v", got, want)
 	}
-	if got := todoMatchRanges(text, "i", 1); !slices.Equal(got, want[:1]) {
+	if got := discussion.MatchRanges(text, "i", 1); !slices.Equal(got, want[:1]) {
 		t.Fatalf("first range = %v, want %v", got, want[:1])
 	}
 	entry := collaboration.Entry{Title: "标题", Body: "说明"}
-	match := todoSearchMatch(entry, "题 说")
+	match := discussion.SearchMatch(entry, "题 说")
 	if len(match.Excerpt) != 1 || match.Snippet[match.Excerpt[0].Start:match.Excerpt[0].End] != "题 说" {
 		t.Fatal("search text spanning fields lost its excerpt", match)
 	}
@@ -188,7 +189,7 @@ func BenchmarkTodoListFindProjection(b *testing.B) {
 	for i := range rows {
 		rows[i] = collaboration.Entry{ID: fmt.Sprint(i), Title: "状态记录", Body: strings.Repeat("项目进度更新 ", 1536), Status: "open"}
 	}
-	projection := &collaborationProjection{search: collaboration.NewEntrySearch(rows)}
+	projection := discussion.FromEntries(rows)
 	var p page
 	var v todoPageState
 	v.Find.Enabled, v.Find.Query = true, "项"

@@ -1,14 +1,13 @@
 package app
 
+// Cross-feature coordination. Bind Todo references to workspace or CLI navigation.
+
 import (
-	"fmt"
-	"slices"
-	"strconv"
+	"xggit/internal/feature/discussion"
 
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
-	"xggit/internal/collaborationview"
 	"xggit/internal/feature"
 	"xggit/internal/pagekind"
 )
@@ -21,13 +20,12 @@ func (a *App) resolveTodoItemOpen(args cmdexec.Args) (*readLifecycleIntent, erro
 	space := a.collaborationSpace(s)
 	state := a.collaboration.store.Published(map[string]bool{space: true})
 	todo := state.Todos[args.Source]
-	revision, _ := strconv.ParseUint(args.Revision, 10, 64)
-	index := slices.IndexFunc(todo.Items, func(item collaboration.TodoItem) bool { return item.ID == args.Target })
-	if todo.Revision != revision || index < 0 {
-		return nil, &feature.Rejection{Code: "revision_conflict", Message: "事项引用已变化，请重新选择"}
+	item, err := discussion.Item(todo, args.Revision, args.Target)
+	if err != nil {
+		return nil, err
 	}
 	plan := &cliShowAdmission{local: true, repo: space, originalView: a.cliViewToken(s, p)}
-	if err := a.prepareTodoItemDestination(plan, state, todo, todo.Items[index], true); err != nil {
+	if err := a.prepareTodoItemDestination(plan, state, todo, item, true); err != nil {
 		return nil, &feature.Rejection{Code: err.Code, Message: err.Message}
 	}
 	return a.prepareShowIntent("todo.item.open", s, p, plan)
@@ -62,41 +60,5 @@ func (a *App) todoItemDestinationCurrent(plan *cliShowAdmission) bool {
 		return true
 	}
 	state := a.collaboration.store.Published(map[string]bool{plan.repo: true})
-	todo := state.Todos[plan.todoID]
-	return todo.ID != "" && todo.Revision == plan.todoRevision && slices.ContainsFunc(todo.Items, func(item collaboration.TodoItem) bool {
-		if item.ID != plan.itemID {
-			return false
-		}
-		target := collaboration.DescribeTodoItem(state, plan.repo, item)
-		return target.Available && (plan.source || target.Entry == plan.todoEntry && target.Comment == plan.todoComment)
-	})
-}
-
-func todoReferenceValues(state collaboration.State, todo collaboration.Todo) []collaborationview.TodoReference {
-	var out []collaborationview.TodoReference
-	for _, item := range todo.Items {
-		target := collaboration.DescribeTodoItem(state, todo.Space, item)
-		row := collaborationview.TodoReference{ID: item.ID, Number: item.PublicNumber, Title: target.Title, TargetNumber: target.Number,
-			Note: item.Note, SourceMark: item.SourceMark, Excerpt: item.Excerpt}
-		if !target.Available {
-			row.Status = "unavailable"
-		} else if item.Kind == "git" {
-			q := item.Source
-			start, end := q.Anchor.Line, q.Anchor.EndLine
-			if start == 0 {
-				start, end = q.Start, q.End
-			}
-			if start > 0 {
-				row.Title += fmt.Sprintf(" · L%d", start)
-				if end > start {
-					row.Title += fmt.Sprintf("–%d", end)
-				}
-			}
-			if q.Scope != "" || q.Anchor.Worktree != "" || q.Version == "worktree" || q.Version == "index" {
-				row.Status = "needs_check"
-			}
-		}
-		out = append(out, row)
-	}
-	return out
+	return discussion.ItemCurrent(state, plan.todoID, plan.itemID, plan.todoRevision, plan.source, plan.todoEntry, plan.todoComment)
 }

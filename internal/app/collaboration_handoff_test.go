@@ -9,6 +9,7 @@ import (
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
+	"xggit/internal/feature/discussion"
 	"xggit/internal/workspacenav"
 )
 
@@ -33,8 +34,8 @@ func TestCollaborationTodoInlineCreateAndUpdateShowsSavedDetails(t *testing.T) {
 	tt.Frame()
 	click("创建 Todo")
 	state := a.collaboration.snapshot()
-	todo := state.Todos[p.todo.Selected]
-	if p.collaboration.Editing != "" || len(state.Drafts) != 0 || todo.Title != "Review inline layout" ||
+	todo := state.Todos[p.notes.List().Selected]
+	if p.notes.Editing() != "" || len(state.Drafts) != 0 || todo.Title != "Review inline layout" ||
 		todo.Body != "Keep the description aligned" || !tt.HasText(todo.Title) || !tt.HasText(todo.Body) {
 		t.Fatalf("created Todo did not open its saved details: %+v", todo)
 	}
@@ -54,7 +55,7 @@ func TestCollaborationTodoInlineCreateAndUpdateShowsSavedDetails(t *testing.T) {
 	click("保存")
 	state = a.collaboration.snapshot()
 	updated := state.Todos[todo.ID]
-	if p.todo.Selected != todo.ID || p.collaboration.Editing != "" || len(state.Drafts) != 0 ||
+	if p.notes.List().Selected != todo.ID || p.notes.Editing() != "" || len(state.Drafts) != 0 ||
 		updated.Revision != todo.Revision+1 || updated.Status != todo.Status || updated.Title != "Review existing Todo in place" ||
 		updated.Body != "Edit this description in place" || !tt.HasText(updated.Title) || !tt.HasText(updated.Body) {
 		t.Fatalf("saving did not return to the updated details: %+v", updated)
@@ -164,7 +165,7 @@ func TestCollaborationHandoffPendingSaveKeepsPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Type(" pending")
-	if len(a.collaboration.pending) != 1 {
+	if a.collaboration.local.Count() != 1 {
 		t.Fatal("failed save not pending")
 	}
 	result := a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Args{Page: other.id}))))
@@ -181,7 +182,7 @@ func TestCollaborationHandoffPendingSaveKeepsPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if len(a.collaboration.pending) != 0 {
+	if a.collaboration.local.Count() != 0 {
 		t.Fatal("retry not saved")
 	}
 	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: other.id})
@@ -248,7 +249,7 @@ func TestCollaborationHandoffBeforeFrame(t *testing.T) {
 					if result.Error == nil || result.Error.Code != "input_save_failed" || a.current().current() != p || cancelled {
 						t.Fatal("failed handoff steered", result.Error, cancelled)
 					}
-					if a.collaboration.pending[draft.DraftID].Body != "saved local" {
+					if a.collaboration.local.Draft(draft.DraftID).Body != "saved local" {
 						t.Fatal("failed candidate not pending")
 					}
 				}
@@ -332,11 +333,11 @@ func TestCollaborationHandoffResumeProtectsSource(t *testing.T) {
 			}
 			tt.Type("saved")
 			draft := a.collaborationModel(a.current(), p, true, nil).Draft
-			editorKind := p.collaboration.Editing
+			editorKind := p.notes.Editing()
 			resume := func() {
 				result := a.submitCollaboration("collaboration.view", collaboration.Request{Repository: a.repositoryCommandKey(a.current()), Page: dest.id, Kind: "resume", Target: draft.DraftID})
 				if composing {
-					if result.Error == nil || result.Error.Code != "input_in_progress" || p.collaboration.Editing == "" {
+					if result.Error == nil || result.Error.Code != "input_in_progress" || p.notes.Editing() == "" {
 						t.Fatal("source detached", result.Error)
 					}
 				} else {
@@ -372,8 +373,8 @@ func TestCollaborationResumeRejectsOtherSourceLiveEditor(t *testing.T) {
 	other := &session{repo: p.repo, pages: workspacenav.Of(dest)}
 	a.sessions.Append(other)
 	before := a.collaboration.store.Snapshot().Revision
-	_, err := a.resolveCollaboration("collaboration.view", collaboration.Request{Repository: a.repositoryCommandKey(other), Page: dest.id, Kind: "resume", Target: draft.DraftID})
-	if err == nil || p.collaboration.Editing == "" || a.collaboration.store.Snapshot().Revision != before {
+	_, err := discussion.Resolve(&discussionHost{featureHost: featureHost{a}}, "collaboration.view", collaboration.Request{Repository: a.repositoryCommandKey(other), Page: dest.id, Kind: "resume", Target: draft.DraftID})
+	if err == nil || p.notes.Editing() == "" || a.collaboration.store.Snapshot().Revision != before {
 		t.Fatal("cross-source editor migrated", err)
 	}
 }

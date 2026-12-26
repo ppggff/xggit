@@ -3,38 +3,10 @@ package app
 import (
 	"context"
 	"fmt"
-	"reflect"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 )
-
-// requestCommandRoute extends the one registered execution system with a domain
-// request type. It does not add fields to cmdexec.Args or another dispatcher.
-// The catalog validates the schema against A before any request can execute.
-func requestCommandRoute[A, T any](accepts func(string) bool, results []feature.ResultID,
-	resolve func(*App, string, A) (*T, error),
-	start func(*App, cmdexec.Result, *T) (*cmdexec.Execution, error),
-	apply func(*App, *cmdexec.Execution) error,
-	describe func(*T, A) commandInvocation) commandRoute {
-	if accepts == nil || len(results) == 0 || resolve == nil || start == nil || apply == nil || describe == nil || reflect.TypeFor[A]().Kind() != reflect.Struct {
-		return commandRoute{}
-	}
-	return commandRoute{arguments: reflect.TypeFor[A](), accepts: accepts, results: results, prepare: func(a *App, req UICommandRequest, _ cmdexec.Args) (*preparedCommand, error) {
-		args, err := feature.Decode[A](req.Arguments)
-		if err != nil {
-			return nil, err
-		}
-		intent, err := resolve(a, req.ID, args)
-		if err != nil {
-			return nil, err
-		}
-		if intent == nil {
-			return nil, fmt.Errorf("missing formal target: %s", req.ID)
-		}
-		return prepareTypedCommand(a, intent, start, apply, describe(intent, args))
-	}}
-}
 
 // featureOwned reports a command that a feature declares.
 func featureOwned(id string) bool {
@@ -53,6 +25,9 @@ func featureAlone(e *cmdexec.Execution) bool {
 // readsInBackground reports a feature's command that says what its results
 // still belong to, or whose commit the application locates under its own guards.
 func readsInBackground(e *cmdexec.Execution) bool {
+	if v := collaborationOf(e); v != nil {
+		return v.page != nil && v.change.CanRead()
+	}
 	if locateOf(e) != nil || lifecycleOf(e) != nil || selectionOf(e) != nil {
 		return true
 	}
@@ -93,7 +68,7 @@ func (c featureCommand) command() commandDefinition {
 	if c.Undo != "" {
 		undo = commandUndo(c.Undo)
 	}
-	return commandDefinition{handler: featureHandler(c.ID), contract: contract(c.Availability, c.State, c.Result), admission: c.Admission, undo: undo, async: c.Async, UICommandSpec: UICommandSpec{ID: c.ID, Title: c.Title, Parameters: c.Parameters}, repository: c.Needs != feature.NeedsNothing, page: c.Needs == feature.NeedsPage, action: c.Action}
+	return commandDefinition{handler: featureHandler(c.ID), argumentLimit: c.ArgumentLimit, contract: contract(c.Availability, c.State, c.Result), admission: c.Admission, undo: undo, async: c.Async, UICommandSpec: UICommandSpec{ID: c.ID, Title: c.Title, Parameters: c.Parameters}, repository: c.Needs != feature.NeedsNothing, page: c.Needs == feature.NeedsPage, action: c.Action}
 }
 
 func featureHandler(id string) commandHandler { return commandHandler("feature:" + id) }
@@ -313,6 +288,9 @@ func (w *linkedCommand[H, T]) Start(H) (feature.Start, error) {
 	return v, nil
 }
 func (w *linkedCommand[H, T]) Apply(_ H, e *cmdexec.Execution) error { return w.apply(e) }
+func coordinateDiscussion[H feature.Host](a *App, v *collaborationIntent) feature.Intent[H] {
+	return &linkedCommand[H, collaborationIntent]{value: v, invocation: commandInvocation{owner: v.owner, applicationControl: true}, start: a.beginCollaboration, apply: a.applyCollaboration}
+}
 func coordinateRead[H feature.Host](a *App, v *readLifecycleIntent) feature.Intent[H] {
 	return &linkedCommand[H, readLifecycleIntent]{value: v, invocation: lifecycleInvocation(v, v.args), start: a.beginReadLifecycle, apply: a.applyReadLifecycle}
 }

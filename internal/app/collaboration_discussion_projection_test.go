@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"testing"
 	"xggit/internal/collaboration"
+	"xggit/internal/feature/discussion"
 )
 
 func TestDiscussionSummaryExpansionAndDraftIsolation(t *testing.T) {
@@ -24,14 +25,22 @@ func TestDiscussionSummaryExpansionAndDraftIsolation(t *testing.T) {
 	}
 	for i := 0; i < 2; i++ {
 		m := a.collaborationModel(s, p, true, nil)
-		if len(m.Threads) != 1 || len(m.Comments) != 0 || s.collaborationProjection.discussions.comments != nil {
+		if len(m.Threads) != 1 || len(m.Comments) != 0 || s.collaborationProjection.HasCommentsIndex() {
 			t.Fatal("summary built hidden body")
 		}
 	}
-	p.collaboration.Editing = "reply:t"
-	p.collaboration.Open = true
+	{
+		v := p.collaborationValue()
+		v.Editing = "reply:t"
+		p.installCollaborationView(v)
+	}
+	{
+		v := p.collaborationValue()
+		v.Open = true
+		p.installCollaborationView(v)
+	}
 	for i := 0; i < 100; i++ {
-		r, _, err := collaborationDraft(a.collaboration.store.Snapshot(), space, p.id, p.collaboration.Editing)
+		r, _, err := discussion.DraftRequest(a.collaboration.store.Snapshot(), space, p.id, p.notes.Editing())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -47,16 +56,28 @@ func TestDiscussionSummaryExpansionAndDraftIsolation(t *testing.T) {
 		t.Fatal("UI polluted index")
 	}
 	q := newPage(p.repo, "second", "todo")
-	q.todo.Selected = "thread:t"
+	{
+		v := q.collaborationValue()
+		v.Selected = "thread:t"
+		q.installCollaborationView(v)
+	}
 	closed := a.collaborationModel(s, q, false, nil)
 	if len(closed.Comments) != 0 {
 		t.Fatal("page expansion leaked")
 	}
-	q.collaboration.Expanded = map[string]bool{"todo:thread:t": true}
+	{
+		v := q.collaborationValue()
+		v.Expanded = map[string]bool{"todo:thread:t": true}
+		q.installCollaborationView(v)
+	}
 	if len(a.collaborationModel(s, q, false, nil).Comments) != 101 {
 		t.Fatal("cached summary reused on expansion")
 	}
-	q.collaboration.Expanded["todo:thread:t"] = false
+	{
+		v := q.collaborationValue()
+		v.Expanded["todo:thread:t"] = false
+		q.installCollaborationView(v)
+	}
 	if len(a.collaborationModel(s, q, false, nil).Comments) != 0 {
 		t.Fatal("cached body reused on collapse")
 	}
@@ -67,12 +88,20 @@ func TestDiscussionSummaryExpansionAndDraftIsolation(t *testing.T) {
 	if e := a.collaboration.store.Commit(v.Revision, v); e != nil {
 		t.Fatal(e)
 	}
-	p.collaboration.Open = false
+	{
+		v := p.collaborationValue()
+		v.Open = false
+		p.installCollaborationView(v)
+	}
 	a.collaborationModel(s, p, true, nil)
-	if s.collaborationProjection.discussions.comments != nil {
+	if s.collaborationProjection.HasCommentsIndex() {
 		t.Fatal("invalidated summary built bodies")
 	}
-	p.collaboration.Open = true
+	{
+		v := p.collaborationValue()
+		v.Open = true
+		p.installCollaborationView(v)
+	}
 	m = a.collaborationModel(s, p, true, nil)
 	found := false
 	for _, co := range m.Comments {
@@ -98,9 +127,9 @@ func TestDiscussionAnchorIndexMatchesExistingEquivalence(t *testing.T) {
 			default:
 				f.SetInt(f.Int() + 1)
 			}
-			ka, va := collaborationAnchorIndexKey(a)
-			kb, vb := collaborationAnchorIndexKey(b)
-			if (va && vb && ka == kb) != sameCollaborationAnchor(a, b) {
+			ka, va := discussion.AnchorKey(a)
+			kb, vb := discussion.AnchorKey(b)
+			if (va && vb && ka == kb) != discussion.SameAnchor(a, b) {
 				t.Fatalf("key mismatch %s field %d", kind, i)
 			}
 		}
@@ -126,7 +155,11 @@ func TestDiscussionLegacyRootsAndSelectedBodyIndex(t *testing.T) {
 	if e := a.collaboration.store.Commit(v.Revision, v); e != nil {
 		t.Fatal(e)
 	}
-	p.collaboration.Open = true
+	{
+		v := p.collaborationValue()
+		v.Open = true
+		p.installCollaborationView(v)
+	}
 	m := a.collaborationModel(s, p, true, nil)
 	if len(m.Threads) != 1 || m.Threads[0].Root != "a" || len(m.Comments) != 2 || m.Comments[1].Parent != "a" {
 		t.Fatal("legacy root normalization or selected topic changed")
@@ -136,8 +169,8 @@ func TestDiscussionLegacyRootsAndSelectedBodyIndex(t *testing.T) {
 		t.Fatal("expanded payload differs from legacy")
 	}
 	// The repository index owns only map keys, not a second Comment collection.
-	d := s.collaborationProjection.discussions
-	if len(d.comments["other"]) != 3000 || len(d.comments["small"]) != 2 {
+	d := s.collaborationProjection
+	if d.IndexedComments("other") != 3000 || d.IndexedComments("small") != 2 {
 		t.Fatal("index lost keys")
 	}
 }

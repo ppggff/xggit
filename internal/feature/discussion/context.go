@@ -1,4 +1,4 @@
-package app
+package discussion
 
 import (
 	"strings"
@@ -8,8 +8,8 @@ import (
 // Admission reads only the records that a page operation or ordinary write
 // needs. View operations which create/migrate drafts retain the full detached
 // state until their existing multi-record preparation has completed.
-func (a *App) collaborationReadContext(id string, r collaboration.Request, p *page) collaboration.State {
-	store := a.collaboration.store
+func ReadContext(store *collaboration.Store, id string, r collaboration.Request, pageID string) collaboration.State {
+
 	if id == "collaboration.view" {
 		switch r.Kind {
 		case "split", "scroll", "filter", "tag", "expand", "toggle", "new", "close", "thread", "branch", "history-toggle", "history-cancel", "find-mode", "find-query", "find-move":
@@ -27,14 +27,14 @@ func (a *App) collaborationReadContext(id string, r collaboration.Request, p *pa
 			if parts := strings.SplitN(r.Target, ":", 3); len(parts) > 1 {
 				ids = append(ids, parts[1])
 			}
-			return store.Context(ids, []string{p.id + "/" + r.Target})
+			return store.Context(ids, []string{pageID + "/" + r.Target})
 		}
 		return store.Snapshot()
 	}
 	if id == "collaboration.grant" || id == "collaboration.revoke" || id == "thread.delete" || strings.HasSuffix(id, ".list") || strings.HasSuffix(id, ".get") {
 		return store.Snapshot()
 	}
-	editing := strings.TrimPrefix(r.DraftID, p.id+"/")
+	editing := strings.TrimPrefix(r.DraftID, pageID+"/")
 	// Legacy convert editors derive a body from a thread's comments.
 	if strings.HasPrefix(editing, "convert:") {
 		return store.Snapshot()

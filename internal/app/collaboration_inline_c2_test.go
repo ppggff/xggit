@@ -118,28 +118,28 @@ func checkInlineC2DiffAndDraft(t *testing.T, count int, columns string) {
 		tt.Scroll(box.X+box.W/2, box.Y+min(box.H, 200), 0, 2100)
 		tt.Frame()
 		checkPose("scrolling inside the discussion")
-		if reading := p.collaboration.DiscussionReading[panel]; reading.Ordinal < 20 || box.H != 320 {
+		if reading := p.notes.Reading(panel); reading.Ordinal < 20 || box.H != 320 {
 			t.Fatal("long discussion is not capped or did not scroll", reading, box.H, a.error)
 		}
 		// At the end, a second wheel event still belongs to the discussion.
 		x, y := box.X+box.W/2, box.Y+min(box.H, 200)
 		tt.Scroll(x, y, 0, 100000)
 		tt.Frame()
-		end := p.collaboration.DiscussionReading[panel]
+		end := p.notes.Reading(panel)
 		tt.Wheel(x, y, 0, 90)
 		tt.Advance(time.Second)
 		checkPose("wheel at the end of the discussion")
-		if got := p.collaboration.DiscussionReading[panel]; got != end {
+		if got := p.notes.Reading(panel); got != end {
 			t.Fatal("wheel past the end moved the saved discussion anchor", end, got)
 		}
 		tt.Wheel(x, y, 0, -160)
 		tt.Advance(time.Second)
-		if got := p.collaboration.DiscussionReading[panel]; got.Ordinal >= end.Ordinal {
+		if got := p.notes.Reading(panel); got.Ordinal >= end.Ordinal {
 			t.Fatal("wheel up did not move the discussion", end, got)
 		}
 		checkPose("scrolling back up inside the discussion")
 	}
-	reading := p.collaboration.DiscussionReading[panel]
+	reading := p.notes.Reading(panel)
 	tt.Type(" and still typing")
 	tt.Frame()
 	draftID := p.id + "/reply-to:" + root
@@ -150,7 +150,7 @@ func checkInlineC2DiffAndDraft(t *testing.T, count int, columns string) {
 	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
 	tt.Frame()
 	checkPose("switching pages")
-	if p.collaboration.DiscussionReading[panel] != reading {
+	if p.notes.Reading(panel) != reading {
 		t.Fatal("switching pages lost the inner position")
 	}
 
@@ -159,7 +159,7 @@ func checkInlineC2DiffAndDraft(t *testing.T, count int, columns string) {
 		Repository: a.repositoryCommandKey(s), Page: p.id, Kind: "scroll", Source: panel, Target: panel,
 		Body: "2", Status: "0", Reading: &collaboration.DiscussionAnchor{RowKey: "old-file"},
 	})
-	if stale.Status != "rejected" || p.collaboration.DiscussionReading[panel] != reading {
+	if stale.Status != "rejected" || p.notes.Reading(panel) != reading {
 		t.Fatal("stale file report changed the saved position", stale)
 	}
 	if got := a.collaboration.store.Snapshot().Drafts[draftID].Body; got != "before scroll and still typing" {

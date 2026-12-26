@@ -196,13 +196,17 @@ var deliveryPorts = map[string][]string{
 	"App.markdownProjection":          {"App.textLifetime"},
 }
 
+// A draft request is assembled by the feature. Both owner arguments
+// are checked at the call site by checkEventRoutes.
+func discussionDraft(fn *types.Func) bool {
+	return fn.Pkg() != nil && fn.Pkg().Path() == "xggit/internal/feature/discussion" && rosterFunction(fn) == "DraftRequest"
+}
 func deliveryBoundary(owner, target string) bool {
 	if _, installer := rosterInstallCallers[target]; installer {
 		return true
 	}
 	switch target {
-	case "collaborationDraft", // arguments are verified on the event side
-		"App.ExecuteUICommand", "App.invokeRawCommand", "App.submitCollaboration", // stable command admission
+	case "App.ExecuteUICommand", "App.invokeRawCommand", "App.submitCollaboration", // stable command admission
 		"App.sidebarProjectionToken", "App.navigatorToken", "App.sidebarScene", "App.pageHeaderScene", "sidebarMode", "App.uiStateToken", "App.UIState", "App.navigationMenuToken", "App.foregroundPage", "App.navigationFocus", // read-only observation
 		"App.runTask", "App.taskRepo", "App.taskNamed", "App.taskWithExecutor", // workers are independent roots
 		"App.addPage", "App.activateLifecyclePage", "App.preparePageOpen", // workspace navigation admission
@@ -398,7 +402,7 @@ func checkPageTargets(r *Report, packages []*appsource.Package) {
 						diagnose(expr, owner+" obtains "+rosterFunction(fn))
 					}
 				} else if f, ok := functions[targetKey(fn)]; ok {
-					if !readsPageBehavior(fn) && !deliveryBoundary(owner, rosterFunction(fn)) {
+					if !readsPageBehavior(fn) && !discussionDraft(fn) && !deliveryBoundary(owner, rosterFunction(fn)) {
 						inspect(f.pkg, f.decl, rosterFunction(fn), event)
 					}
 				}

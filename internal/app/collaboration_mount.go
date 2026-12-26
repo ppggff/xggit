@@ -1,7 +1,10 @@
 package app
 
+// Native mount. Bind reported actions to the rendered editor.
+
 import (
 	"fmt"
+	"xggit/internal/feature/discussion"
 
 	"xggit/internal/collaboration"
 	"xggit/internal/collaborationui"
@@ -27,7 +30,7 @@ func (a *App) bindCollaborationMount(s *session, p *page, m *collaborationui.Mod
 	b := collaborationMount{
 		collaborationMountIdentity: collaborationMountIdentity{
 			owner: s, page: p, repositorySelection: a.sessions.Selection(), pageSelection: s.pages.Selection(),
-			editorVersion: p.mountVersion, repository: m.Repository, editing: p.collaboration.Editing, base: m.Scene, panel: m.PanelKey,
+			editorVersion: p.notes.Mount(), repository: m.Repository, editing: p.notes.Editing(), base: m.Scene, panel: m.PanelKey,
 		},
 		inline: inline, startTarget: m.NewTarget, scroll: m.ScrollKey, publish: m.Publish, draft: m.Draft,
 	}
@@ -55,7 +58,7 @@ func (b collaborationMount) live(a *App) bool {
 	}
 	return installed.scene == b.scene && b.owner != nil && b.page != nil && !a.closing && a.current() == b.owner && b.owner.current() == b.page &&
 		a.sessions.Selection() == b.repositorySelection && b.owner.pages.Selection() == b.pageSelection &&
-		b.page.mountVersion == b.editorVersion && b.page.collaboration.Editing == b.editing &&
+		b.page.notes.Mount() == b.editorVersion && b.page.notes.Editing() == b.editing &&
 		a.repositoryCommandKey(b.owner) == b.repository && (b.document == "" || b.document == a.fileBodyDocumentIdentity(b.page))
 }
 
@@ -72,25 +75,12 @@ func commentMountForScene(mounts map[string]collaborationMount, scene string) co
 // editor. Preserve untouched fields and reject conflicting input. Publishing
 // also requires that every field being published was visible in this frame.
 func (a *App) reconcileComposerInput(b collaborationMount, action string, r *collaboration.Request) bool {
-	state := a.collaborationReadContext("collaboration.draft", b.draft, b.page)
-	current, _, err := collaborationDraft(state, a.collaborationSpace(b.owner), b.page.id, b.editing)
+	state := discussion.ReadContext(a.collaboration.store, "collaboration.draft", b.draft, b.page.id)
+	current, _, err := discussion.DraftRequest(state, a.collaborationSpace(b.owner), b.page.id, b.editing)
 	if err != nil || current.DraftID != b.draft.DraftID {
 		return false
 	}
-	if d, ok := a.collaboration.pending[current.DraftID]; ok {
-		current.Title, current.Body = d.Title, d.Body
-	}
-	merge := func(value *string, before, latest string) bool {
-		if latest == before || latest == *value {
-			return true
-		}
-		if action == "composer.publish" || *value != before {
-			return false
-		}
-		*value = latest
-		return true
-	}
-	return merge(&r.Title, b.draft.Title, current.Title) && merge(&r.Body, b.draft.Body, current.Body)
+	return discussion.ReconcileInput(a.collaboration.local, b.draft, current, action, r)
 }
 
 // The native composer returns just the two text values. Only the host holds

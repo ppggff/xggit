@@ -358,7 +358,7 @@ func decodeAppSidebarOrder(v workspacesnapshot.AppSidebarOrder) sidebar.Order {
 }
 func encodeAppSavedPage(v savedPage) workspacesnapshot.AppSavedPage {
 	var out workspacesnapshot.AppSavedPage
-	out.Collaboration = workspacesnapshot.AppCollaborationView(cloneCollaborationView(v.Collaboration))
+	out.Collaboration = workspacesnapshot.AppCollaborationView(v.Collaboration.Clone())
 	out.RelatedOrigin = v.RelatedOrigin
 	out.RequestedQuery = snapshotPointer(v.RequestedQuery, encodeAppQueryFailure)
 	out.AppliedFilter = snapshotPointer(v.AppliedFilter, encodeAppFilterState)
@@ -422,7 +422,7 @@ func encodeAppSavedPage(v savedPage) workspacesnapshot.AppSavedPage {
 }
 func decodeAppSavedPage(v workspacesnapshot.AppSavedPage) savedPage {
 	var out savedPage
-	out.Collaboration = cloneCollaborationView(collaborationView(v.Collaboration))
+	out.Collaboration = collaborationView(v.Collaboration).Clone()
 	out.RelatedOrigin = v.RelatedOrigin
 	out.RequestedQuery = snapshotPointer(v.RequestedQuery, decodeAppQueryFailure)
 	out.AppliedFilter = snapshotPointer(v.AppliedFilter, decodeAppFilterState)

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"xggit/internal/feature/discussion"
 
 	"xggit/internal/bookmark"
 	"xggit/internal/cmdexec"
@@ -120,7 +121,7 @@ func TestUIAcceptanceMatrix(t *testing.T) {
 		a, p, wait := collaborationFixture(t)
 		key := "thread:commit:" + p.commit.OID
 		collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: key})
-		draft, _, err := collaborationDraft(a.collaboration.store.Snapshot(), a.collaborationSpace(a.current()), p.id, key)
+		draft, _, err := discussion.DraftRequest(a.collaboration.store.Snapshot(), a.collaborationSpace(a.current()), p.id, key)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -132,7 +133,7 @@ func TestUIAcceptanceMatrix(t *testing.T) {
 		collabRun(t, a, p, "todo.create", collaboration.Request{Title: "核对文件预览与提交历史"})
 		editor := "todo:new-composite"
 		collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: editor})
-		req, cmd, err := collaborationDraft(a.collaboration.store.Snapshot(), a.collaborationSpace(a.current()), p.id, editor)
+		req, cmd, err := discussion.DraftRequest(a.collaboration.store.Snapshot(), a.collaborationSpace(a.current()), p.id, editor)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -232,7 +233,7 @@ func TestCommentDraftKeepsDiffNavigationClear(t *testing.T) {
 		if !ok || !shown || !editing || next.H < 10 || send.H < 10 || send.Y+send.H > next.Y || next.Y+next.H > bell.Y || next.X+next.W > float32(v.w)+1 || bell.Y+bell.H > float32(v.h)+1 {
 			t.Errorf("%+v: send=%+v next=%+v bell=%+v", v, send, next, bell)
 		}
-		if height != a.prefs.History || p.collaboration.Editing != key {
+		if height != a.prefs.History || p.notes.Editing() != key {
 			t.Fatal("layout changed preference or draft target")
 		}
 	}

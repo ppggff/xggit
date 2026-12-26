@@ -1,11 +1,14 @@
 package app
 
+// Cross-feature coordination. Verify locations against the live worktree and reading.
+
 import (
 	"context"
 	"fmt"
 	"path/filepath"
 	"strings"
 	"time"
+	"xggit/internal/feature/discussion"
 
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
@@ -21,102 +24,21 @@ type workingCommentLocations struct {
 	revision   uint64
 }
 
-type UIWorkingComments struct {
-	Overview          bool                        `json:"overview"`
-	Open              bool                        `json:"open"`
-	Thread            string                      `json:"thread,omitempty"`
-	Confirm           string                      `json:"confirm,omitempty"`
-	ConfirmedRevision uint64                      `json:"confirmedRevision,omitempty"`
-	Revision          uint64                      `json:"locationRevision"`
-	History           int                         `json:"historyCount"`
-	Pending           int                         `json:"pendingCount"`
-	Locations         map[string]UIWorkingComment `json:"locations,omitempty"`
-}
-
-type UIWorkingComment struct {
-	Scope  string `json:"scope,omitempty"`
-	Status string `json:"status"`
-	Reason string `json:"reason,omitempty"`
-	Path   string `json:"path,omitempty"`
-	Line   int    `json:"line,omitempty"`
-	End    int    `json:"endLine,omitempty"`
-}
+type UIWorkingComments = discussion.UIWorkingComments
+type UIWorkingComment = discussion.UIWorkingComment
 
 func (a *App) workingCommentsUIState(s *session, p *page, full bool) *UIWorkingComments {
-	if p.kind != pagekind.Working || !p.collaboration.Open || a.collaboration.store == nil {
+	if p.kind != pagekind.Working || !p.notes.Open() || a.collaboration.store == nil {
 		return nil
 	}
 	anchor := a.displayedCollaborationAnchor(s, p)
-	v := &UIWorkingComments{Overview: anchor.Kind == "working" && anchor.Source == "all", Open: p.collaboration.HistoryOpen, Thread: p.collaboration.HistoryThread, Confirm: p.collaboration.HistoryConfirm, ConfirmedRevision: p.collaboration.HistoryConfirmRevision}
 	rows := a.currentWorkingCommentRows(s, p)
-	if rows != nil {
-		v.Revision = p.workingCommentLocations.revision
-	}
-	if full {
-		v.Locations = map[string]UIWorkingComment{}
-	}
 	_, projection := a.collaborationViewState(s)
-	for _, th := range projection.discussionIndex().threads {
-		if !isWorkingComment(th.Anchor) || th.Anchor.Worktree != "" && th.Anchor.Worktree != p.repo.Location() {
-			continue
-		}
-		row := rows[th.ID]
-		switch row.Status {
-		case "":
-			row.Status = "pending"
-			fallthrough
-		case "pending":
-			v.Pending++
-		case "history", "legacy":
-			v.History++
-		}
-		if full {
-			v.Locations[th.ID] = UIWorkingComment{Scope: th.Anchor.Source, Status: row.Status, Reason: row.Reason, Path: row.Path, Line: row.Line, End: row.End}
-		}
-	}
-	return v
+	return projection.WorkingSummary(p.notes, anchor, p.repo.Location(), rows, p.workingCommentLocations.revision, full)
 }
-
-func isWorkingComment(anchor collaboration.Anchor) bool {
-	return anchor.Kind == "working" || anchor.Kind == "line" && (anchor.Worktree != "" || anchor.Snapshot != "")
-}
-
-func worktreeCommentScopeLabel(scope string) string {
-	switch scope {
-	case "staged":
-		return "已暂存"
-	case "unstaged":
-		return "未暂存"
-	case "untracked":
-		return "未跟踪"
-	case "conflicts":
-		return "冲突"
-	case "all":
-		return "全部改动"
-	default:
-		return "原范围未知"
-	}
-}
-
-func workingCommentOrigin(anchor collaboration.Anchor, t func(string) string) string {
-	scope := t(worktreeCommentScopeLabel(anchor.Source))
-	if anchor.Path == "" {
-		return scope
-	}
-	side := "新版"
-	if anchor.Side == "old" {
-		side = "旧版"
-	}
-	lines := fmt.Sprintf("L%d", anchor.Line)
-	if anchor.EndLine > anchor.Line {
-		lines += fmt.Sprintf("–%d", anchor.EndLine)
-	}
-	return fmt.Sprintf("%s · %s %s · %s", scope, anchor.Path, lines, t(side))
-}
-
 func (a *App) workingCommentLocationKey(s *session, p *page) string {
 	_, projection := a.collaborationViewState(s)
-	return cmdkernel.Key([]any{p.repo.Location(), p.repo.Head, p.detailJob.Seq, s.external.Seen().Worktree, projection.generation})
+	return cmdkernel.Key([]any{p.repo.Location(), p.repo.Head, p.detailJob.Seq, s.external.Seen().Worktree, projection.Generation()})
 }
 
 func (a *App) workingCommentRow(s *session, p *page, id string) workingcommentread.Location {
@@ -143,12 +65,7 @@ func (a *App) maintainWorkingCommentLocations(s *session, p *page) {
 		return
 	}
 	state, _ := a.collaborationViewState(s)
-	anchors := map[string]collaboration.Anchor{}
-	for id, th := range state.Threads {
-		if isWorkingComment(th.Anchor) && (th.Anchor.Worktree == "" || th.Anchor.Worktree == p.repo.Location()) {
-			anchors[id] = th.Anchor
-		}
-	}
+	anchors := state.WorkingAnchors(p.repo.Location())
 	repo := p.repo
 	if len(anchors) == 0 {
 		return
@@ -216,7 +133,7 @@ func (a *App) openWorkingCommentLocation(v *readLifecycleIntent) {
 				view.HistoryOpen, view.HistoryThread = true, thread
 			} else if anchor.Kind == "line" {
 				q.reopenFile(row.Path)
-				q.pendingComment = &location
+				q.notes = q.notes.WithComment(&location)
 				q.fileBody = q.fileBody.WithFull(true)
 				view.Expanded = map[string]bool{anchorEditor(anchor): true}
 			}

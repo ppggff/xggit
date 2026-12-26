@@ -7,6 +7,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
+	"xggit/internal/feature/discussion"
 	"xggit/internal/filebodyview"
 	"xggit/internal/pagekind"
 	"xggit/internal/preferences"
@@ -151,28 +152,25 @@ func (a *App) projectFileBodyText(c *ui.Context, owner *session, p *page) (fileB
 		if p.kind == pagekind.Working {
 			workingRows = a.currentWorkingCommentRows(owner, p)
 		}
-		for _, th := range published.Threads {
-			if th.Space != a.collaborationSpace(owner) || th.Anchor.Kind != "line" {
+		for id, anchor := range published.LineAnchors(a.collaborationSpace(owner)) {
+			if row, ok := displayedWorkingCommentLine(p, anchor, workingRows[id]); ok {
+				key := anchorEditor(anchor)
+				anchors[key], locations[key] = anchor, row
 				continue
 			}
-			if row, ok := displayedWorkingCommentLine(p, th.Anchor, workingRows[th.ID]); ok {
-				key := anchorEditor(th.Anchor)
-				anchors[key], locations[key] = th.Anchor, row
+			if anchor.Path != p.currentPath {
 				continue
 			}
-			if th.Anchor.Path != p.currentPath {
-				continue
-			}
-			fresh, err := collaborationLineAnchor(p, th.Anchor.Side, th.Anchor.Line, th.Anchor.EndLine)
-			if err == nil && sameCollaborationAnchor(th.Anchor, fresh) {
+			fresh, err := collaborationLineAnchor(p, anchor.Side, anchor.Line, anchor.EndLine)
+			if err == nil && discussion.SameAnchor(anchor, fresh) {
 				anchors[anchorEditor(fresh)] = fresh
 			}
 		}
-		if strings.HasPrefix(p.collaboration.Editing, "anchor:") {
-			anchor, err := parseAnchorEditor(p.collaboration.Editing)
+		if strings.HasPrefix(p.notes.Editing(), "anchor:") {
+			anchor, err := discussion.ParseAnchor(p.notes.Editing())
 			if err == nil && anchor.Kind == "line" && anchor.Path == p.currentPath {
 				fresh, err := collaborationLineAnchor(p, anchor.Side, anchor.Line, anchor.EndLine)
-				if err == nil && sameCollaborationAnchor(anchor, fresh) || a.retainWorkingDraftAnchor(owner, p, anchor) {
+				if err == nil && discussion.SameAnchor(anchor, fresh) || a.retainWorkingDraftAnchor(owner, p, anchor) {
 					anchors[anchorEditor(anchor)] = anchor
 				}
 			}

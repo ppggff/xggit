@@ -5,7 +5,6 @@ import (
 	"reflect"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
-	"xggit/internal/collaboration"
 	"xggit/internal/feature"
 )
 
@@ -78,20 +77,6 @@ var formalCommandRoutes map[commandHandler]commandRoute
 
 func buildFormalCommandRoutes() map[commandHandler]commandRoute {
 	return map[commandHandler]commandRoute{
-		handleCollaboration: collaborationRoute(),
-		handleQueryTodoList: {arguments: reflect.TypeFor[collaboration.Request](), results: []feature.ResultID{feature.ResultObservation}, accepts: commandIDs("todo.list"), query: func(a *App, _ UIStateSnapshot, args cmdexec.Args) (any, *cmdkernel.Error) {
-			return a.queryCollaborationCommand("todo.list", args.DomainRaw)
-		}},
-		handleQueryTodoGet: {arguments: reflect.TypeFor[collaboration.Request](), results: []feature.ResultID{feature.ResultObservation}, accepts: commandIDs("todo.get"), query: func(a *App, _ UIStateSnapshot, args cmdexec.Args) (any, *cmdkernel.Error) {
-			return a.queryCollaborationCommand("todo.get", args.DomainRaw)
-		}},
-		handleQueryThreadList: {arguments: reflect.TypeFor[collaboration.Request](), results: []feature.ResultID{feature.ResultObservation}, accepts: commandIDs("thread.list"), query: func(a *App, _ UIStateSnapshot, args cmdexec.Args) (any, *cmdkernel.Error) {
-			return a.queryCollaborationCommand("thread.list", args.DomainRaw)
-		}},
-		handleQueryThreadGet: {arguments: reflect.TypeFor[collaboration.Request](), results: []feature.ResultID{feature.ResultObservation}, accepts: commandIDs("thread.get"), query: func(a *App, _ UIStateSnapshot, args cmdexec.Args) (any, *cmdkernel.Error) {
-			return a.queryCollaborationCommand("thread.get", args.DomainRaw)
-		}},
-
 		handleAuxiliary: typedCommandRoute(auxiliaryCommand, []feature.ResultID{feature.ResultAuxiliary, feature.ResultCatalog, feature.ResultTheme, feature.ResultDefinitions, feature.ResultUpdate, feature.ResultLog, feature.ResultReading, feature.ResultExternal}, (*App).resolveAuxiliary, (*App).newAuxiliaryExecution, (*App).applyAuxiliary, func(v *auxiliaryIntent, _ cmdexec.Args) commandInvocation {
 			return commandInvocation{applicationControl: v.catalogClosure != nil || v.step != nil}
 		}),
@@ -244,10 +229,4 @@ func prepareTreeCommand(a *App, req UICommandRequest, args cmdexec.Args) (*prepa
 		return prepareFeatureIntent(h, intent, commandInvocation{owner: owner}), nil
 	}
 	return nil, fmt.Errorf("missing tree target contract")
-}
-
-func collaborationRoute() commandRoute {
-	return requestCommandRoute(collaborationWriteCommand, []feature.ResultID{feature.ResultCollaboration}, (*App).resolveCollaboration, (*App).newCollaborationExecution, (*App).applyCollaboration, func(v *collaborationIntent, _ collaboration.Request) commandInvocation {
-		return commandInvocation{owner: v.owner, applicationControl: true}
-	})
 }
