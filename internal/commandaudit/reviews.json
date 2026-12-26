@@ -7997,9 +7997,9 @@
       "reason": "G2b2b：参数值规范化只持UICommandSpec；内置/用户共原字段逻辑，不把正式函数能力借给展示helper。 旧侧栏默认排序草稿在恢复时拆出文件夹优先，不执行命令或改动分组。 The conditions are read and written by searchterm, which has the same functions under new names."
     },
     "internal/app/command_sequence_context.go:*App.sequenceLeafOwner": {
-      "digest": "0c67b97812a740b4f23ab16c32ae90f443f2a32b0e7d356f03cade377802eb19",
+      "digest": "70afc009672fe2f4edb09e44edeb06b9b9bc94cc3f949746eabe19dc75ff4fd2",
       "kind": "execution",
-      "reason": "组合步骤解析原来源时仍检查代次、页面存续和仓库的占位状态，目标变化后拒绝继续。"
+      "reason": "组合命令定位叶步骤时只解码面板、范围和类型并核对已冻结的仓库与页面。各步骤自行解析其余参数，定位不执行命令。"
     },
     "internal/app/command_sequence_context.go:markSequenceStepEffect": {
       "digest": "563a629003d8bd2199a24bbc0164b4f78133370bd4064bd49a87483b25e45ed3",

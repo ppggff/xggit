@@ -10,15 +10,21 @@ import (
 )
 
 func (a *App) sequenceLeafOwner(r *commandSequenceRun, def commandDefinition, values map[string]json.RawMessage) (*session, *page, error) {
-	var args cmdexec.Args
+	// Resolve only ownership fields here. A parameter with the same
+	// spelling can have different types in two registered command schemas.
+	var target struct {
+		Panel string `json:"panel"`
+		Scope string `json:"scope"`
+		Kind  string `json:"kind"`
+	}
 	raw, err := json.Marshal(values)
 	if err != nil {
 		return nil, nil, err
 	}
-	if err := json.Unmarshal(raw, &args); err != nil {
+	if err := json.Unmarshal(raw, &target); err != nil {
 		return nil, nil, err
 	}
-	pageScoped := commandNeedsPage(def, args)
+	pageScoped := commandNeedsPage(def, cmdexec.Args{Panel: target.Panel, Scope: target.Scope, Kind: target.Kind})
 	if !def.repository && !pageScoped {
 		return nil, nil, nil
 	}
