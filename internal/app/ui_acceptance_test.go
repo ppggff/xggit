@@ -87,8 +87,8 @@ func TestNarrowFileListPrioritizesNames(t *testing.T) {
 	a := &App{prefs: defaults()}
 	p := newPage(&gitread.Repo{}, "history", "history")
 	a.sessions = workspacenav.Of(&session{repo: p.repo, pages: workspacenav.Of(p)})
-	p.files = []gitread.File{{Path: "build-functions.sh", Status: "M", Stats: &gitread.LineStats{Added: 4, Deleted: 4}}}
-	p.buildTree()
+	p.files = p.files.WithFiles([]gitread.File{{Path: "build-functions.sh", Status: "M", Stats: &gitread.LineStats{Added: 4, Deleted: 4}}}, p.mode == 1)
+	p.files = p.files.Arranged(p.mode == 1, true)
 	tt := ui.NewTester(func(c *ui.Context) { a.filesView(c, p) }, 180, 300)
 	tt.Frame()
 	if tt.HasText("行数") {
@@ -129,9 +129,9 @@ func TestReadingLayoutMatrixKeepsControlsReachable(t *testing.T) {
 						p.selected.Add(p.commit.OID)
 						p.row = 0
 						p.Comparison = gitread.Comparison{Old: p.commits[1].OID, New: p.commit.OID}
-						p.files = []gitread.File{{Path: "src/long-directory/source_file.go", Status: "M", Stats: &gitread.LineStats{Added: 4, Deleted: 4}}}
-						p.buildTree()
-						setFileIdentity(p, p.files[0])
+						p.files = p.files.WithFiles([]gitread.File{{Path: "src/long-directory/source_file.go", Status: "M", Stats: &gitread.LineStats{Added: 4, Deleted: 4}}}, p.mode == 1)
+						p.files = p.files.Arranged(p.mode == 1, true)
+						setFileIdentity(p, p.files.Files()[0])
 						setBodySourceFixture(p, textCode(p.currentPath, []byte("package demo\n"+strings.Repeat("// a readable source line\n", 40))))
 						p.preview = 1
 						installFileBodyFixture(p)

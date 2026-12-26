@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
+	"xggit/internal/feature/files"
 	"xggit/internal/filetreeui"
 	"xggit/internal/filetreeview"
 	"xggit/internal/tablecolumns"
@@ -32,11 +33,8 @@ func (a *App) consumeFileTreeReport(f fileTreeFrame, report filetreeui.Report) e
 		a.registerNativeInput(input.Key, input.Element)
 	}
 	// Native scrolling is a primitive; columns and file selection are commands.
-	if report.Rows == fileTreeRowsToken(f.page) && report.Reading.Version == f.page.filesReadingVersion && report.Reading.Position.Row >= 0 && viewstate.ValidCoordinate(report.Reading.Position.Offset) && !(len(f.page.roots) == 0 && meta.PendingRestore) {
-		f.page.filesPosition, f.page.filesAnchor = report.Reading.Position, report.Reading.Anchor
-		if len(f.page.roots) > 0 {
-			f.page.filesPositionKnown = true
-		}
+	if report.Rows == fileTreeRowsToken(f.page) && report.Reading.Version == f.page.files.Place().Version && report.Reading.Position.Row >= 0 && viewstate.ValidCoordinate(report.Reading.Position.Offset) && !(!hasFileRoots(f.page) && meta.PendingRestore) {
+		f.page.files = f.page.files.At(report.Reading.Position, report.Reading.Anchor, f.page.files.Place().Known || hasFileRoots(f.page))
 	}
 	if report.HasColumns {
 		if !a.fileTreeFrameValid(f) {
@@ -91,13 +89,13 @@ func (m mountedFileTreeCommands) submit(id string, args cmdexec.Args) error {
 	return m.execute(UICommandRequest{Version: UICommandSchema, ID: id, Arguments: cmdexec.EncodeArgs(args)})
 }
 
-func (m mountedFileTreeCommands) filesTarget() filesTarget {
-	return filesTarget{Repository: m.frame.guard.Owner.RepoIdentity, Page: m.frame.guard.Owner.PageID}
-}
-
 func (m mountedFileTreeCommands) submitFiles(id string, args any) error {
 	raw, _ := json.Marshal(args)
 	return m.execute(UICommandRequest{Version: UICommandSchema, ID: id, Arguments: raw})
+}
+
+func (m mountedFileTreeCommands) filesTarget() files.Target {
+	return files.Target{Repository: m.frame.guard.Owner.RepoIdentity, Page: m.frame.guard.Owner.PageID}
 }
 
 func (m mountedFileTreeCommands) execute(request UICommandRequest) error {
@@ -113,17 +111,17 @@ func (m mountedFileTreeCommands) execute(request UICommandRequest) error {
 }
 
 func (m mountedFileTreeCommands) Filter(value string) error {
-	return m.submitFiles("files.filter", filesFilterRequest{filesTarget: m.filesTarget(), Query: cmdexec.Text(value)})
+	return m.submitFiles("files.filter", files.FilterRequest{Target: m.filesTarget(), Query: cmdexec.Text(value)})
 }
 func (m mountedFileTreeCommands) SearchAll(value string) error {
-	return m.submitFiles("files.scope", filesScopeRequest{filesTarget: m.filesTarget(), Scope: "all", Query: cmdexec.Text(value)})
+	return m.submitFiles("files.scope", files.ScopeRequest{Target: m.filesTarget(), Scope: "all", Query: cmdexec.Text(value)})
 }
 func (m mountedFileTreeCommands) SelectFile(path string) error {
 	node, ok := m.frame.model.Node(path)
 	if !ok || node.Folder {
 		return fmt.Errorf("原文件目标不存在")
 	}
-	return m.submit("file.select", cmdexec.Args{Path: fileRowPath(path)})
+	return m.submit("file.select", cmdexec.Args{Path: files.Path(path)})
 }
 func (m mountedFileTreeCommands) Expand(changes []filetreeview.Expansion) error {
 	args := cmdexec.Args{Tree: "files", ProjectionToken: fileTreeToken(m.frame.page)}
@@ -133,13 +131,13 @@ func (m mountedFileTreeCommands) Expand(changes []filetreeview.Expansion) error 
 	return m.submit("tree.expand", args)
 }
 func (m mountedFileTreeCommands) Choose(key, row string) error {
-	requests := m.frame.requests
+	actions := m.frame.actions
 	if row != "" {
-		_, requests = m.app.fileTreeRowMenu(m.frame, row)
+		_, actions = m.app.fileTreeRowMenu(m.frame, row)
 	}
-	request, ok := requests[key]
+	action, ok := actions[key]
 	if !ok {
 		return fmt.Errorf("文件树控件缺少正式命令")
 	}
-	return m.execute(request)
+	return m.execute(UICommandRequest{Version: UICommandSchema, ID: action.Command, Arguments: action.Arguments})
 }

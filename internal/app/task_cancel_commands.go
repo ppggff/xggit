@@ -467,15 +467,7 @@ func cancelPageRead(p *page) {
 }
 
 func cancelDirectoryRead(p *page) {
-	dir := p.directoryLoading
-	full := p.directoryReadFull
-	p.directoryReadPaused = true
+	list := p.listedFiles()
 	p.treeJob.Stop()
-	p.directoryLoading = ""
-	p.expandAllPending = false
-	if p.directory != nil && !full && dir != "" {
-		next := p.directory.copy()
-		next.failed[dir] = "读取已取消"
-		p.publishDirectory(next)
-	}
+	p.files = list.Canceled("读取已取消", p.mode == 1)
 }

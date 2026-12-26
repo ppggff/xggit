@@ -76,8 +76,8 @@ func (p *page) navigationTarget() readtarget.ReadingTarget {
 	t := p.persistentTarget()
 	if t.Comparison.Old == "" && t.SinglePath == "" {
 		t.SinglePath = p.currentPath
-		if t.SinglePath == "" && len(p.files) == 1 {
-			t.SinglePath = p.files[0].Path
+		if t.SinglePath == "" && p.files.Len() == 1 {
+			t.SinglePath = p.files.First().Path
 		}
 	}
 	return t

@@ -23,13 +23,13 @@ func TestCatalogSourcePublicProgramReloadKeepsLivePagesInverseAndOneRoot(t *test
 	other := newPage(p.repo, "retained secondary", "history")
 	other.draft, p.draft = other.draft.WithText("secondary raw"), p.draft.WithText("unsubmitted source input")
 	s.pages.Append(other)
-	p.fileOptions = p.fileOptions.WithFilter("keep reading filter")
+	p.files = p.files.WithOptions(p.files.Options().WithFilter("keep reading filter"))
 	past, future := slices.Clone(s.undo.past), slices.Clone(s.undo.future)
 	before, visits, roots := pageSnapshot(p), cmdkernel.Key(s.navigation), len(a.commands.executions)
 	q := fileSelectionQueue(a)
 	r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", cmdexec.Args{Repository: ref.SourceID, Git: "/usr/bin/git"})))
 	data := r.Data.(catalogSourceResult)
-	if r.Status != "completed" || !data.Validated || !data.CatalogSaved || !data.PreviousSnapshotSaved || !data.SnapshotSaved || !data.Installed || !data.ReadingReady || !data.ReusedSession || data.Retired != 0 || a.current() != s || s.current() != p || s.pages.At(1) != other || p.draft.Text() != before.Inputs.Text || p.fileOptions.Filter() != "keep reading filter" || p.commit.OID != before.Commit || other.draft.Text() != "secondary raw" || len(a.commands.executions) != roots+1 || len(presentationFacts(r, "repository.reloaded")) != 1 || len(presentationFacts(r, "repository.reconfigured")) != 0 {
+	if r.Status != "completed" || !data.Validated || !data.CatalogSaved || !data.PreviousSnapshotSaved || !data.SnapshotSaved || !data.Installed || !data.ReadingReady || !data.ReusedSession || data.Retired != 0 || a.current() != s || s.current() != p || s.pages.At(1) != other || p.draft.Text() != before.Inputs.Text || p.files.Options().Filter() != "keep reading filter" || p.commit.OID != before.Commit || other.draft.Text() != "secondary raw" || len(a.commands.executions) != roots+1 || len(presentationFacts(r, "repository.reloaded")) != 1 || len(presentationFacts(r, "repository.reconfigured")) != 0 {
 		t.Fatal("formal source program reload lost actual state/progress", r.Status, r.Error, data)
 	}
 	if !reflect.DeepEqual(s.undo.past, past) || !reflect.DeepEqual(s.undo.future, future) || cmdkernel.Key(s.navigation) != visits {

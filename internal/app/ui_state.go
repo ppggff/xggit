@@ -18,6 +18,7 @@ import (
 	"xggit/internal/feature/connections"
 	"xggit/internal/feature/external"
 	"xggit/internal/feature/favorites"
+	"xggit/internal/feature/files"
 	"xggit/internal/feature/keyboard"
 	"xggit/internal/feature/operations"
 	"xggit/internal/feature/restart"
@@ -89,11 +90,11 @@ type UIPageState struct {
 	Markdown               *UIMarkdownState         `json:"markdown,omitempty"`
 	ComparisonOptions      *compare.Options         `json:"comparisonOptions,omitempty"`
 	Tag                    *tag.Summary             `json:"tag,omitempty"`
-	DirectoryRead          *UIDirectoryRead         `json:"directoryRead,omitempty"`
+	DirectoryRead          *files.FolderRead        `json:"directoryRead,omitempty"`
 	DirectoryReadPaused    bool                     `json:"directoryReadPaused"`
-	FilesView              *UIFilesViewState        `json:"filesView,omitempty"`
+	FilesView              *files.Summary           `json:"filesView,omitempty"`
 	FileTreeToken          string                   `json:"fileTreeToken,omitempty"`
-	FileDirectories        []UIFileDirectory        `json:"fileDirectories"`
+	FileDirectories        []files.Folder           `json:"fileDirectories"`
 	FileDirectoryCount     int                      `json:"fileDirectoryCount"`
 	FileDirectoriesOmitted int                      `json:"fileDirectoriesOmitted"`
 	FileRequest            *UIFileRequest           `json:"fileRequest,omitempty"`
@@ -614,7 +615,7 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 				detailMode = "tree"
 			}
 			directories := []string{}
-			for dir := range p.openDirs.All() {
+			for dir := range p.files.OpenFolders() {
 				directories = append(directories, dir)
 			}
 			sort.Strings(directories)
@@ -632,12 +633,12 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 				readerPage = nil
 			}
 			reading := readingValue(p)
-			page := UIPageState{Collaboration: p.collaborationValue(), RefreshPending: p.refreshPending, ExternalDirty: p.externalDirty, RelatedOrigin: p.relatedOrigin, RequestedQuery: cloneQueryFailure(p.requestedQuery), EffectiveOptions: a.effectiveReadingOptions(p), Sidebar: a.pageSidebarState(s, p, sidebarRefs), ReferenceScope: pageReferenceScopeState(p), PreviewResourceRead: p.previewResources.ID(), PreviewResourceError: p.previewResourceError, PrimaryReady: primaryPageReady(p), Graph: historyGraphState(p), HistoryColumns: a.historyColumnsState(p), FilesColumns: a.filesColumnsState(p), HistoryWindow: historyWindow(p), HistorySearch: historySearchState(s, p), InfoOpen: p.infoOpen, OnlyFile: p.onlyFile, Follow: p.follow, ImageZoom: p.zoom, ImageFit: p.imageFit, Markdown: markdownUIState(p), Reading: &reading, AvailableFileSides: availableFileSides(p), PendingDetailMode: pendingMode, AppliedCodeQuery: appliedCodeQueryState(p), FailedQuery: queryFailureState(p), Content: content, SearchColumns: a.searchColumnsState(p), BlameColumns: a.blameColumnsState(p), BlameNavigation: a.blameNavigationState(p), ResultNavigation: resultNavigationState(p), AvailableFileViews: availableReadingViews(p), Diff: a.diffUIState(p), ExpandedDirectories: directories, DetailFocused: p.detailFocus, DetailMode: detailMode, ContentMessage: p.message, ID: p.id, Kind: string(p.kind), Title: p.title, Worktree: p.repo.Path, Active: p == s.current(), Commit: p.commit.OID, Comparison: p.Comparison, File: p.currentPath, FileMode: fileMode, Scope: p.Scope, WorkingCounts: maps.Clone(p.visibleWorkingCounts()), Draft: captureInputs(p), HistoryState: loadState(p.primaryJob, p.commits != nil || p.blame.Lines() != nil || p.search.Shown() || tagShown(p), pending), DetailState: loadState(p.detailJob, p.files != nil, pending), FileState: loadState(p.fileJob, p.hasSource() || p.hasDiff() || p.hasImage() || p.md != nil || p.raw != nil, pending), TreeState: loadState(p.treeJob, p.directory != nil || p.files != nil, pending), LoadedCommits: len(p.commits), More: p.more, LoadedFiles: len(p.files), DetailsVisible: !p.detailsHidden, DetailsAvailable: s.unavailable == nil && detailsPanelAvailable(p), FilesVisible: !p.filesHidden, TreeCollapsed: p.treeCollapsed}
+			page := UIPageState{Collaboration: p.collaborationValue(), RefreshPending: p.refreshPending, ExternalDirty: p.externalDirty, RelatedOrigin: p.relatedOrigin, RequestedQuery: cloneQueryFailure(p.requestedQuery), EffectiveOptions: a.effectiveReadingOptions(p), Sidebar: a.pageSidebarState(s, p, sidebarRefs), ReferenceScope: pageReferenceScopeState(p), PreviewResourceRead: p.previewResources.ID(), PreviewResourceError: p.previewResourceError, PrimaryReady: primaryPageReady(p), Graph: historyGraphState(p), HistoryColumns: a.historyColumnsState(p), FilesColumns: a.filesColumnsState(p), HistoryWindow: historyWindow(p), HistorySearch: historySearchState(s, p), InfoOpen: p.infoOpen, OnlyFile: p.onlyFile, Follow: p.follow, ImageZoom: p.zoom, ImageFit: p.imageFit, Markdown: markdownUIState(p), Reading: &reading, AvailableFileSides: availableFileSides(p), PendingDetailMode: pendingMode, AppliedCodeQuery: appliedCodeQueryState(p), FailedQuery: queryFailureState(p), Content: content, SearchColumns: a.searchColumnsState(p), BlameColumns: a.blameColumnsState(p), BlameNavigation: a.blameNavigationState(p), ResultNavigation: resultNavigationState(p), AvailableFileViews: availableReadingViews(p), Diff: a.diffUIState(p), ExpandedDirectories: directories, DetailFocused: p.detailFocus, DetailMode: detailMode, ContentMessage: p.message, ID: p.id, Kind: string(p.kind), Title: p.title, Worktree: p.repo.Path, Active: p == s.current(), Commit: p.commit.OID, Comparison: p.Comparison, File: p.currentPath, FileMode: fileMode, Scope: p.Scope, WorkingCounts: maps.Clone(p.visibleWorkingCounts()), Draft: captureInputs(p), HistoryState: loadState(p.primaryJob, p.commits != nil || p.blame.Lines() != nil || p.search.Shown() || tagShown(p), pending), DetailState: loadState(p.detailJob, p.files.Loaded(), pending), FileState: loadState(p.fileJob, p.hasSource() || p.hasDiff() || p.hasImage() || p.md != nil || p.raw != nil, pending), TreeState: loadState(p.treeJob, p.files.Directory() != nil || p.files.Loaded(), pending), LoadedCommits: len(p.commits), More: p.more, LoadedFiles: p.files.Len(), DetailsVisible: !p.detailsHidden, DetailsAvailable: s.unavailable == nil && detailsPanelAvailable(p), FilesVisible: !p.filesHidden, TreeCollapsed: p.files.Collapsed()}
 			if p.largeFile && !p.fileJob.Busy && p.fileJob.Err == "" {
 				page.FileState = "deferred"
 			}
 			page.FileRequest = a.fileRequestState(s, p)
-			page.FilesView = a.filesViewState(p)
+			page.FilesView = a.filesPage(p).Summary()
 			if p.kind == pagekind.File && len(p.query.Tips) == 1 {
 				page.FileHistoryStart = p.query.Tips[0]
 			}
@@ -645,11 +646,11 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 				page.BlameRevision = p.sourceRev
 			}
 			page.ComparisonOptions = comparisonOptions(p)
-			page.DirectoryRead = directoryReadState(p)
+			page.DirectoryRead = a.folderReadState(p)
 			page.Tag = tagUIState(p)
-			page.DirectoryReadPaused = p.directoryReadPaused
-			page.FileDirectories = fileDirectoriesState(p)
-			page.FileDirectoryCount = len(p.children)
+			page.DirectoryReadPaused = p.files.Reading().Paused
+			page.FileDirectories = p.files.Folders()
+			page.FileDirectoryCount = p.files.Tree().FolderCount()
 			page.FileDirectoriesOmitted = page.FileDirectoryCount - len(page.FileDirectories)
 			if readingPage(p) {
 				page.FileTreeToken = fileTreeToken(p)

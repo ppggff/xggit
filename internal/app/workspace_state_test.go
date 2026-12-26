@@ -28,9 +28,9 @@ func TestWorkspaceAppliedQueryAndDraftAreIndependent(t *testing.T) {
 		t.Fatal("draft submitted or missing")
 	}
 	restored.draft = restored.draft.WithText("B2")
-	restored.fileOptions = restored.fileOptions.WithFilter("new path")
+	restored.files = restored.files.WithOptions(restored.files.Options().WithFilter("new path"))
 	applyRestoredPageInputs(restored, v)
-	if restored.draft.Text() != "B2" || restored.fileOptions.Filter() != "new path" || restored.query.Text != "A" {
+	if restored.draft.Text() != "B2" || restored.files.Options().Filter() != "new path" || restored.query.Text != "A" {
 		t.Fatal("late load replaced user input")
 	}
 }

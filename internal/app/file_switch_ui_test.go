@@ -23,15 +23,15 @@ func TestFileSwitchPendingKeepsLiveDetailPixels(t *testing.T) {
 			a.colors = colors.New(theme, nil)
 			p.commit = gitread.Commit{OID: "old", Message: "Old selection"}
 			p.Comparison = gitread.Comparison{Old: "parent", New: "old"}
-			p.files = []gitread.File{{Path: "src/a.go", Status: "M"}, {Path: "src/b.go", Status: "M"}}
-			p.buildTree()
-			setFileIdentity(p, p.files[0])
+			p.files = p.files.WithFiles([]gitread.File{{Path: "src/a.go", Status: "M"}, {Path: "src/b.go", Status: "M"}}, p.mode == 1)
+			p.files = p.files.Arranged(p.mode == 1, true)
+			setFileIdentity(p, p.files.Files()[0])
 			setBodySourceFixture(p, textCode(p.currentPath, []byte("package old\n")))
 			p.preview = 1
 			rememberDetail(p)
 			// A subsequent user filter and summary choice must not jump back
 			// to the last successful file's snapshot during another file read.
-			p.fileOptions, p.infoOpen = p.fileOptions.WithFilter("src"), true
+			p.files, p.infoOpen = p.files.WithOptions(p.files.Options().WithFilter("src")), true
 			tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.detailView(c, s, p) }, 900, 400)
 			settleKeyboard(tt)
 			before := append([]byte(nil), tt.Image().Pix...)
@@ -52,12 +52,12 @@ func TestFileSwitchPendingKeepsLiveDetailPixels(t *testing.T) {
 				t.Fatal("file filter disabled while only the reader is changing", input)
 			}
 			p.fileJob.Busy = false
-			setFileIdentity(p, p.files[1])
+			setFileIdentity(p, p.files.Files()[1])
 			setBodySourceFixture(p, textCode(p.currentPath, []byte("package new\n")))
 			p.preview = 1
 			rememberDetail(p)
 			settleKeyboard(tt)
-			if !tt.HasText("b.go") || tt.HasText("更新详情…") || p.fileOptions.Filter() != "src" {
+			if !tt.HasText("b.go") || tt.HasText("更新详情…") || p.files.Options().Filter() != "src" {
 				t.Fatal("new file not applied atomically or filter changed")
 			}
 		})
@@ -79,19 +79,19 @@ func TestVisibleFileClickKeepsFileTreeViewport(t *testing.T) {
 			}
 			rows[50].Path, rows[51].Path = p.currentPath, "other.txt"
 			if mode == "tree" {
-				directory := p.directory.copy()
-				directory.dirs[""] = rows
-				p.publishDirectory(directory)
+				directory := p.files.Directory()
+				directory = directory.WithFolder("", rows)
+				p.files = p.files.WithDirectory(directory, p.mode == 1)
 			} else {
-				p.files = rows
-				p.buildTree()
+				p.files = p.files.WithFiles(rows, p.mode == 1)
+				p.files = p.files.Arranged(p.mode == 1, true)
 			}
 			rememberDetail(p)
-			p.restoreFilesPosition(stdwidgets.ListPosition{Row: 50}, p.currentPath)
+			p.files = p.files.MovedTo(stdwidgets.ListPosition{Row: 50}, p.currentPath)
 			tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.detailView(c, a.current(), p) }, 900, 400)
 			settleKeyboard(tt)
 			before, top := p.fileTreeViewport()
-			projection, directory := p.treeProjection, p.directory
+			projection, directory := p.files.Generation(), p.files.Directory()
 			order := len(a.commands.order)
 			if err := tt.Click("other.txt"); err != nil {
 				t.Fatal(err)
@@ -105,7 +105,7 @@ func TestVisibleFileClickKeepsFileTreeViewport(t *testing.T) {
 				t.Fatal(result)
 			}
 			settleKeyboard(tt)
-			if pos, path := p.fileTreeViewport(); pos != before || path != top || p.treeProjection != projection || p.directory != directory || p.currentPath != "other.txt" {
+			if pos, path := p.fileTreeViewport(); pos != before || path != top || p.files.Generation() != projection || p.files.Directory() != directory || p.currentPath != "other.txt" {
 				t.Fatal("file publication moved or rebuilt the outline", pos, path, p.currentPath)
 			}
 		})
@@ -114,20 +114,20 @@ func TestVisibleFileClickKeepsFileTreeViewport(t *testing.T) {
 
 func TestDetailModeKeepsIndependentFileTreeReading(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	p.restoreFilesPosition(stdwidgets.ListPosition{Row: 1}, "other.txt")
+	p.files = p.files.MovedTo(stdwidgets.ListPosition{Row: 1}, "other.txt")
 	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
 	readRun(t, a, wait, "tree.expand", cmdexec.Args{Tree: "files", Target: "deep", Expanded: cmdexec.Bool(true)})
-	p.restoreFilesPosition(stdwidgets.ListPosition{Row: 1}, "deep")
+	p.files = p.files.MovedTo(stdwidgets.ListPosition{Row: 1}, "deep")
 	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "changes"})
-	if _, path := p.fileTreeViewport(); path != "other.txt" || p.openDirs.Has("deep") {
+	if _, path := p.fileTreeViewport(); path != "other.txt" || p.files.Opened("deep") {
 		t.Fatal("changes adopted file tree reading state", path)
 	}
 	restored := restorePresentationPage(t, p)
-	if other := restored.savedOtherFilesMode(1); other == nil || other.Anchor != "deep" || len(other.OpenDirs) != 1 || other.OpenDirs[0] != "deep" {
+	if other := restored.files.Left(1, restored.Comparison); other == nil || other.Anchor != "deep" || len(other.OpenDirs) != 1 || other.OpenDirs[0] != "deep" {
 		t.Fatal("inactive mode reading was not restored", other)
 	}
 	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
-	if _, path := p.fileTreeViewport(); path != "deep" || !p.openDirs.Has("deep") {
+	if _, path := p.fileTreeViewport(); path != "deep" || !p.files.Opened("deep") {
 		t.Fatal("file tree reading was lost after round trip", path)
 	}
 }

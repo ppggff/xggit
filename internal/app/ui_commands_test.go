@@ -222,11 +222,11 @@ func TestCommandKeepsLoadedListButReportsNestedContentError(t *testing.T) {
 	a.commands.active = nil
 	e.Kernel.FinishBody(nil)
 	a.completeTask(&j, 0, func() {
-		p.files = []gitread.File{{Path: "broken.go"}}
+		p.files = p.files.WithFiles([]gitread.File{{Path: "broken.go"}}, p.mode == 1)
 		p.fileJob.Err = "blob missing"
 		a.commandContentFailure(errors.New("blob missing"))
 	}, nil, cmdkernel.DiscardCanceledRead)
-	if len(p.files) != 1 || executionResult(e).Status != "failed" || e.Result.Error.Code != "content_read_failed" || e.Result.Tasks[0].Status != "content-error" {
+	if p.files.Len() != 1 || executionResult(e).Status != "failed" || e.Result.Error.Code != "content_read_failed" || e.Result.Tasks[0].Status != "content-error" {
 		t.Fatal(executionResult(e))
 	}
 }

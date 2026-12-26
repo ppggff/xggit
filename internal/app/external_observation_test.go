@@ -219,8 +219,8 @@ func TestExternalPresentationKeyStableForSelectionsAndDirectories(t *testing.T) 
 	a, p, _ := historyReadFixture(t)
 	p.selected.Add("one")
 	p.selected.Add("two")
-	p.openDirs.Add("src")
-	p.openDirs.Add("docs")
+	p.files = p.files.Opening("src")
+	p.files = p.files.Opening("docs")
 	key := externalPageKey(a.current(), p)
 	for i := 0; i < 100; i++ {
 		if got := externalPageKey(a.current(), p); got != key {
@@ -234,17 +234,16 @@ func TestExternalHistoryKeepsFilteredExpansionAndActualWindowStart(t *testing.T)
 	p.query.Text = ""
 	p.query.Kind = ""
 	p.historyStart = 1
-	p.filterTreeActive = true
-	p.filterTreeOpen = []string{"before-filter"}
-	p.openDirs.Clear()
-	p.openDirs.Add("matching/current")
+	p.files = p.files.Opening("before-filter").WithOptions(p.files.Options().WithFilter("current")).Arranged(false, false)
+	p.closeFolders()
+	p.files = p.files.Opening("matching/current")
 	p.externalDirty = true
 	a.maintainExternalReads()
 	externalDrain(t, a, p, q)
 	if p.historyStart != 0 || p.query.Skip != 0 {
 		t.Fatal("anchor shifted window but restored obsolete skip", p.historyStart, p.query.Skip)
 	}
-	if !p.openDirs.Has("matching/current") || p.openDirs.Has("before-filter") {
+	if !p.files.Opened("matching/current") || p.files.Opened("before-filter") {
 		t.Fatal("filtered live expansion was overwritten")
 	}
 }

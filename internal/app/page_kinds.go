@@ -85,7 +85,7 @@ func historySettled(p *page) bool { return len(p.commits) > 0 || p.primaryJob.Co
 func commitHasDetails(p *page) bool {
 	return renderedDetailPage(p).commit.OID != ""
 }
-func hasFileRoots(p *page) bool { return len(p.roots) > 0 }
+func hasFileRoots(p *page) bool { return p.files.Tree().RootCount() > 0 }
 func detailSettled(p *page) bool {
 	return p.hasSource() || p.hasDiff() || p.detailJob.Completed
 }

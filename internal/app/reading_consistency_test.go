@@ -255,12 +255,12 @@ func TestConsistencyViewRejectsChangedFileOrder(t *testing.T) {
 	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "README.md"})
 	const files = "xggit://ui/current/files"
 	before := readConsistencyObject(t, a, files)["viewToken"].(string)
-	old, code := p.fileList().adjacent(false)
+	old, code := listOf(p).Adjacent(false)
 	if code != "" || old != "linked" {
 		t.Fatal("expected only root files", old, code)
 	}
 	readRun(t, a, wait, "files.scope", cmdexec.Args{Scope: "all"})
-	next, code := p.fileList().adjacent(false)
+	next, code := listOf(p).Adjacent(false)
 	if code != "" || next != "deep/nested/你好 file.go" {
 		t.Fatal("missing newly loaded next file", next, code)
 	}

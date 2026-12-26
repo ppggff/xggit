@@ -117,7 +117,7 @@ func snapshotDetailCandidateForTest(t *testing.T, a *App, p *page) (*detailReadP
 	p.detail.begin(p.detail.next, plan.generation)
 	a.taskBinding = plan.resources.binding // Simulate only the original accepted completion context.
 	ctx := gitread.WithBinding(t.Context(), plan.resources.binding)
-	data, err := detailread.Files(ctx, plan.repo, plan.files)
+	data, err := detailread.Files(ctx, plan.repo, plan.listRequest)
 	if err != nil {
 		t.Fatal(err)
 	}

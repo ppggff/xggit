@@ -5,6 +5,7 @@ import (
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/files"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
 )
@@ -15,7 +16,7 @@ func TestDirectoryDerivedReadRejectsLateSuccessFailureAndUnrelatedExecution(t *t
 			a, p, wait := readingFixture(t)
 			readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
 			// Applied snapshot expansion is installed as data; no new command is run.
-			p.openDirs.Add("deep")
+			p.files = p.files.Opening("deep")
 			q := fileSelectionQueue(a)
 			roots := len(a.commands.order)
 			unrelated := &cmdexec.Execution{}
@@ -24,7 +25,7 @@ func TestDirectoryDerivedReadRejectsLateSuccessFailureAndUnrelatedExecution(t *t
 			if !p.treeJob.Busy || p.treeJob.Command != nil || a.commands.active != unrelated || len(a.commands.order) != roots {
 				t.Fatal("derived read borrowed ambient command")
 			}
-			read, model := p.directoryRead, p.directory
+			read, model := p.directoryRead, p.files.Directory()
 			a.commands.active = nil
 			switch change {
 			case "configuration":
@@ -37,17 +38,17 @@ func TestDirectoryDerivedReadRejectsLateSuccessFailureAndUnrelatedExecution(t *t
 			case "revision":
 				p.Comparison = gitread.Comparison{New: "replaced"}
 			case "collapse":
-				p.openDirs.Remove("deep")
+				p.files = p.files.Closing("deep")
 			case "cancel":
 				cancelDirectoryRead(p)
 			}
-			expectedFailure := p.directory.failed["deep"]
-			model = p.directory
+			expectedFailure := p.files.Directory().Failure("deep")
+			model = p.files.Directory()
 			// Exercise both ports explicitly: even a late failure cannot write errors.
 			a.installDirectoryDerivedRead(read, []gitread.File{{Path: "deep/late"}}, nil)
 			a.installDirectoryDerivedRead(read, nil, fmt.Errorf("late failure"))
 			fileSelectionApply(t, q)
-			if p.directory != model || p.directory.failed["deep"] != expectedFailure || p.treeJob.Err != "" || len(a.commands.order) != roots {
+			if p.files.Directory() != model || p.files.Directory().Failure("deep") != expectedFailure || p.treeJob.Err != "" || len(a.commands.order) != roots {
 				t.Fatal("late metadata/failure changed old target", p.treeJob.Err)
 			}
 		})
@@ -59,12 +60,12 @@ func TestDirectoryBatchExpansionPublishesOneRootAndActualTargets(t *testing.T) {
 	readRun(t, a, wait, "tree.expand", cmdexec.Args{Tree: "files", Expanded: cmdexec.Bool(true)})
 	before := len(a.commands.order)
 	result := readRun(t, a, wait, "tree.expand", cmdexec.Args{Tree: "files", TreeChanges: []cmdexec.DirectoryChange{{Target: "deep", Expanded: false}, {Target: "deep/nested", Expanded: false}}})
-	if len(a.commands.order) != before+1 || len(result.Receipts) != 1 || len(result.Receipts[0].Effects) != 2 || p.openDirs.Has("deep") || p.openDirs.Has("deep/nested") {
+	if len(a.commands.order) != before+1 || len(result.Receipts) != 1 || len(result.Receipts[0].Effects) != 2 || p.files.Opened("deep") || p.files.Opened("deep/nested") {
 		t.Fatal("batch did not retain one root/real effects", result)
 	}
 	for i, path := range []string{"deep", "deep/nested"} {
 		effect := result.Receipts[0].Effects[i]
-		if effect.After.Path != path || directoryFact.In(effect.After).Expanded {
+		if effect.After.Path != path || files.FolderFact.In(effect.After).Expanded {
 			t.Fatal("batch fact lost actual target", effect)
 		}
 	}

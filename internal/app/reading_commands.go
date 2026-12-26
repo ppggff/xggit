@@ -3,7 +3,6 @@ package app
 import (
 	"fmt"
 	"xggit/internal/cmdexec"
-	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 	"xggit/internal/repopath"
 )
@@ -39,14 +38,6 @@ func readingPageDisabled(p *page, id string) string {
 }
 func validateReadingPath(name string) error { return repopath.Validate(name) }
 
-func loadedReadingFile(p *page, name string) (gitread.File, bool) {
-	for _, f := range p.files {
-		if f.Path == name && f.Mode != "040000" {
-			return f, true
-		}
-	}
-	return gitread.File{}, false
-}
 func (a *App) validateReadingCommand(id string, args cmdexec.Args) error {
 	p := a.current().current()
 	switch id {
@@ -69,8 +60,8 @@ func validateReadingFile(p *page, name string) error {
 	if err := validateReadingPath(name); err != nil {
 		return err
 	}
-	if p.directory == nil {
-		if _, ok := loadedReadingFile(p, name); !ok {
+	if p.files.Directory() == nil {
+		if _, ok := p.files.Known(name); !ok {
 			return fmt.Errorf("当前文件列表没有此路径；可切换到文件树")
 		}
 	}

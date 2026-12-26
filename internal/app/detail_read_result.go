@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"slices"
 
 	"xggit/internal/cmdexec"
@@ -12,6 +11,7 @@ import (
 	"xggit/internal/detailread"
 	"xggit/internal/feature"
 	"xggit/internal/feature/compare"
+	"xggit/internal/feature/files"
 	"xggit/internal/filecontent"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
@@ -48,7 +48,7 @@ type detailReadPlan struct {
 	full                bool
 	preserveOnFileError bool
 	pair                bool
-	files               detailread.FilesRequest
+	listRequest         detailread.FilesRequest
 	treeRequest         detailread.TreeRequest
 	mergeCache          *gitread.MergeChanges
 	mergeStats          *gitread.PendingMerge
@@ -64,7 +64,7 @@ type detailReadResult struct {
 	firstOnly             bool
 	statisticsError       string
 	files                 []gitread.File
-	directory             *directoryTree
+	directory             *files.Directory
 	chosen                gitread.File
 	content               *filecontent.Content
 	failure, contentError error
@@ -87,8 +87,7 @@ func (a *App) prepareDetailRead(p *page, e *cmdexec.Execution) (*detailReadPlan,
 	p.statsJob.Stop()
 	p.fileJob.Stop()
 	p.treeJob.Stop()
-	p.expandAllPending = false
-	p.directoryLoading = ""
+	p.files = p.files.Stopped()
 	modeChange := p.detail.next.mode != nil
 	plan := &detailReadPlan{owner: s, page: p, repo: p.repo, guard: guard, execution: e, job: &p.detailJob, kind: detailChanges, sourceKey: fileBodyPoseKey(p), selection: p.selected.Revision(), pendingMode: p.detail.next.mode, pendingSide: p.detail.next.side, ReadingTarget: p.ReadingTarget, mode: requestedDetailMode(p), preview: p.preview, full: p.fullContext, preserveOnFileError: modeChange}
 	plan.pair = p.comparison().Explicit()
@@ -97,40 +96,36 @@ func (a *App) prepareDetailRead(p *page, e *cmdexec.Execution) (*detailReadPlan,
 	}
 	path := p.detail.next.path
 	if modeChange && path == "" {
-		if other := p.savedOtherFilesMode(plan.mode); other != nil {
+		if other := p.files.Left(plan.mode, p.Comparison); other != nil {
 			path = other.Path
 		}
 	}
-	plan.files = plan.ReadingTarget.ListRequest(plan.mode)
-	plan.files.RestorePath, plan.files.ExactPath = path, modeChange
+	plan.listRequest = plan.ReadingTarget.ListRequest(plan.mode)
+	plan.listRequest.RestorePath, plan.listRequest.ExactPath = path, modeChange
 	if plan.SinglePath == "" {
-		plan.files.FilterPath, plan.files.OnlyFile, plan.files.Follow = p.query.Path, p.kind == pagekind.File && p.onlyFile, p.follow
-		plan.files.Tips = append([]string(nil), p.query.Tips...)
+		plan.listRequest.FilterPath, plan.listRequest.OnlyFile, plan.listRequest.Follow = p.query.Path, p.kind == pagekind.File && p.onlyFile, p.follow
+		plan.listRequest.Tips = append([]string(nil), p.query.Tips...)
 	}
 	if missingShallowParent(p) {
 		plan.kind = detailShallow
 		return plan, nil
 	}
-	if plan.mode == 1 && !(plan.files.OnlyFile && plan.files.FilterPath != "") {
+	if plan.mode == 1 && !(plan.listRequest.OnlyFile && plan.listRequest.FilterPath != "") {
 		plan.kind = detailTree
 		plan.treeKey = treeKey(p)
-		model := p.directoryCache[plan.treeKey]
-		if model == nil {
-			model = newDirectoryTree(plan.treeKey)
-		}
-		model = model.copy()
+		known := p.files.Kept(plan.treeKey).Read()
 		chosen := path
 		if chosen == "" {
 			chosen = p.currentPath
 		}
-		plan.whole = p.fileOptions.Whole() || p.fileOptions.Flat()
-		plan.treeRequest = detailread.TreeRequest{Revision: plan.Comparison.New, Path: chosen, Dirs: model.dirs, Full: model.full, FullLoaded: model.fullLoaded, Whole: plan.whole, ExactPath: modeChange}
+		plan.whole = p.files.Options().Whole() || p.files.Options().Flat()
+		plan.treeRequest = detailread.TreeRequest{Revision: plan.Comparison.New, Path: chosen, Dirs: known.Folders, Full: known.All, FullLoaded: known.Whole, Whole: plan.whole, ExactPath: modeChange}
 		if plan.Comparison.Old != "" || plan.Comparison.Scope != "" {
 			comparison := plan.Comparison
 			plan.treeRequest.Comparison = &comparison
-			if comparison.Scope == "" && model.comparison == comparison && model.statisticsError == "" {
+			if comparison.Scope == "" && known.Comparison == comparison && known.StatisticsError == "" {
 				// Successful Changes requires immutable full OIDs for this scope.
-				plan.treeRequest.CachedChanges = model.changes
+				plan.treeRequest.CachedChanges = known.Changes
 			}
 		}
 	}
@@ -180,7 +175,7 @@ func (a *App) beginDetailRead(plan *detailReadPlan, parent *cmdexec.Task) {
 	p := plan.page
 	stageMerge := plan.execution != nil && selectedPage(plan.execution) == p
 	localMerge := plan.kind == detailChanges && p.kind == pagekind.History && len(p.commit.Parents) > 1 &&
-		p.selected.Len() == 1 && plan.mode == 0 && plan.Scope == "" && plan.files.RestorePath == "" && plan.repo.Endpoint.Host == ""
+		p.selected.Len() == 1 && plan.mode == 0 && plan.Scope == "" && plan.listRequest.RestorePath == "" && plan.repo.Endpoint.Host == ""
 	if plan.mergeStats == nil && localMerge {
 		if stageMerge && plan.owner.mergeChanges == nil {
 			plan.owner.mergeChanges = &gitread.MergeChanges{}
@@ -189,7 +184,7 @@ func (a *App) beginDetailRead(plan *detailReadPlan, parent *cmdexec.Task) {
 	}
 	if plan.kind != detailSide {
 		if plan.kind == detailTree {
-			p.directoryReadPaused = false
+			p.files = p.files.Resumed()
 		}
 	}
 	selected := p.commit
@@ -216,7 +211,7 @@ func (a *App) beginDetailRead(plan *detailReadPlan, parent *cmdexec.Task) {
 	selection := detailread.Selection{File: plan.file}
 	switch plan.kind {
 	case detailChanges:
-		files := plan.files
+		files := plan.listRequest
 		selection.Changes = &files
 	case detailTree:
 		tree := plan.treeRequest
@@ -293,7 +288,7 @@ func (a *App) beginDetailRead(plan *detailReadPlan, parent *cmdexec.Task) {
 			result.endpoints = compare.ReadEnds(ctx, repo, plan.Comparison, plan.endpoints)
 		}
 		if tree := data.Tree; tree != nil {
-			result.directory = &directoryTree{key: key, comparison: file.Comparison, changes: tree.Changes, statisticsError: tree.StatisticsError, dirs: tree.Dirs, failed: map[string]string{}, full: tree.Full, fullLoaded: tree.FullLoaded}
+			result.directory = files.NewDirectory(files.Read{Key: key, Comparison: file.Comparison, Changes: tree.Changes, StatisticsError: tree.StatisticsError, Folders: tree.Dirs, All: tree.Full, Whole: tree.FullLoaded})
 		}
 		if preserveOnFileError && result.contentError != nil {
 			result.failure = result.contentError
@@ -343,7 +338,7 @@ func (a *App) beginDetailRead(plan *detailReadPlan, parent *cmdexec.Task) {
 	if plan.mergeStats != nil && plan.job.Busy {
 		plan.job.OnResult = func(err error) {
 			if err != nil && plan.job.Seq == plan.generation && p.Comparison == plan.Comparison && p.selected.Revision() == plan.selection {
-				p.fileStatisticsError = err.Error()
+				p.files = p.files.WithStatisticsError(err.Error())
 			}
 		}
 	}
@@ -368,7 +363,7 @@ func (a *App) detailResultMatches(plan *detailReadPlan, result detailReadResult)
 	if result.failure != nil {
 		return true
 	}
-	if plan.kind == detailTree && (result.directory == nil || result.directory.key != plan.treeKey) {
+	if plan.kind == detailTree && (result.directory == nil || result.directory.Key() != plan.treeKey) {
 		return false
 	}
 	if plan.kind == detailSide && result.chosen != plan.file {
@@ -511,7 +506,7 @@ func (a *App) installSnapshotDetailResult(plan *detailReadPlan, result detailRea
 		plan.owner.external = plan.owner.external.Settled()
 		plan.page.externalDirty = false
 		if v := plan.reading; v != nil && v.Reading != nil {
-			plan.page.restoreFilesPosition(v.Reading.Files, v.Reading.FilesAnchor)
+			plan.page.files = plan.page.files.MovedTo(v.Reading.Files, v.Reading.FilesAnchor)
 		}
 		plan.page.dropReading()
 	}
@@ -535,41 +530,25 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 	}
 	if plan.mergeStats != nil {
 		if result.failure != nil {
-			p.fileStatisticsError = result.failure.Error()
+			p.files = p.files.WithStatisticsError(result.failure.Error())
 			return
 		}
 		if plan.mergeStats.NeedsPaths() {
-			p.files, p.fileListPartial = result.files, false
-			if len(p.files) > 0 && p.files[0].Path == p.currentPath {
-				p.files[0].Stats = p.file.Stats
+			if len(result.files) > 0 && result.files[0].Path == p.currentPath {
+				result.files[0].Stats = p.file.Stats
 			}
-			p.buildTree()
+			p.files = p.listedFiles().WithPartial(false).WithFiles(result.files, p.mode == 1)
 			rememberDetail(p)
 			return
 		}
 		// Keep the active file, tree filter, reading pose and any later file selection.
-		p.files = slices.Clone(p.files)
-		p.fileMap = maps.Clone(p.fileMap)
-		for i, f := range result.files {
-			if i >= len(p.files) || p.files[i].Path != f.Path {
-				continue
-			}
-			if p.files[i].Stats != nil {
-				continue
-			}
-			p.files[i].Stats = f.Stats
-			if shown, ok := p.fileMap[f.Path]; ok {
-				shown.Stats = f.Stats
-				p.fileMap[f.Path] = shown
-			}
-			if p.currentPath == f.Path {
-				file := p.file
-				file.Stats = f.Stats
-				p.pageState = p.withFile(file)
-			}
+		list, stats := p.files.WithCounts(result.files, p.currentPath)
+		p.files = list
+		if stats != nil {
+			file := p.file
+			file.Stats = stats
+			p.pageState = p.withFile(file)
 		}
-		p.fileStatsProjection++
-		p.fileStatisticsError = ""
 		rememberDetail(p)
 		return
 	}
@@ -579,14 +558,13 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 		} else if plan.pendingMode != nil {
 			p.detail.clear()
 		} else if plan.kind != detailSide {
+			list := p.files.WithPartial(false).Emptied()
 			if plan.kind == detailTree {
-				p.directory = nil
+				list = list.WithoutDirectory()
+			} else {
+				list = list.Reset()
 			}
-			p.fileListPartial = false
-			p.files, p.roots, p.children, p.fileMap, p.treeLabels = nil, nil, nil, nil, nil
-			if plan.kind != detailTree {
-				p.resetFilesReading()
-			}
+			p.files = list
 			p.detail.shown = nil
 			p.retargetDetail(false)
 			setFileIdentity(p, gitread.File{})
@@ -595,7 +573,7 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 		return
 	}
 	if plan.kind != detailSide {
-		p.fileListPartial = result.firstOnly
+		p.files = p.files.WithPartial(result.firstOnly)
 	}
 	if base := result.workingBase; base != nil {
 		// Install the applied comparison and both projected identities in the
@@ -610,9 +588,9 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 	p.installComparisonEnds(result.endpoints)
 	installIdentity := setFileIdentity
 	if plan.pendingMode != nil {
-		if saved := p.changeFilesMode(plan.mode); saved != nil {
+		if saved := p.leaveFilesMode(plan.mode); saved != nil {
 			installIdentity = func(p *page, f gitread.File) {
-				p.restoreFilesPosition(decodeUiListPosition(saved.Position), saved.Anchor)
+				p.files = p.files.MovedTo(files.Position(saved.Position), saved.Anchor)
 				installFileIdentity(p, f)
 			}
 		}
@@ -629,14 +607,13 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 		p.detail.next.path = waiting.path // No file was read; keep it for a later one.
 		p.pageState = p.withMode(plan.mode)
 		p.detailJob.Err, p.fileJob.Err, p.treeJob.Err = "", "", ""
-		p.directory, p.files, p.roots, p.children, p.fileMap = nil, nil, nil, nil, nil
+		p.files = p.files.WithoutDirectory().Emptied()
 		setFileIdentity(p, gitread.File{})
 		p.message = "浅克隆边界：父提交不在本地，无法计算此提交的变更；可查看文件树"
 	case detailChanges:
-		p.pageState, p.directory = p.withMode(plan.mode), nil
+		p.pageState = p.withMode(plan.mode)
 		p.workingCounts = result.workingCounts
-		p.fileStatisticsError = result.statisticsError
-		p.resetFilesReading()
+		p.files = p.files.WithoutDirectory().WithStatisticsError(result.statisticsError).Reset()
 		p.installReadingList(result.files)
 		p.fileJob.Err = ""
 		installIdentity(p, result.chosen)
@@ -653,8 +630,8 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 		}
 	case detailTree:
 		p.pageState = p.withMode(1).withSide(plan.Side)
-		p.fileOptions = p.fileOptions.WithWhole(plan.whole)
-		p.publishDirectory(result.directory)
+		list := p.listedFiles()
+		p.files = list.WithOptions(list.Options().WithWhole(plan.whole)).WithDirectory(result.directory, true)
 		installIdentity(p, result.chosen)
 		if result.chosen.Path == "" {
 			p.pageState = p.withPreview(1)

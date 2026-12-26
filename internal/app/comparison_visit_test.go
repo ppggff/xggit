@@ -39,21 +39,20 @@ func TestGoingBackToAComparisonRestoresItsReading(t *testing.T) {
 	old, next := p.commits[1], p.commits[0]
 	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{old.OID, next.OID}})
 	readRun(t, a, wait, "layout.panel", cmdexec.Args{Panel: compare.Items, Visible: cmdexec.Bool(true)})
-	p.infoOpen, p.fullContext, p.diffContext, p.treeCollapsed, p.detailsHidden = true, true, "7", true, true
-	p.fileOptions = p.fileOptions.WithFilter("READ")
-	p.openDirs.Add("docs")
-	p.filterTreeOpen, p.filterTreeActive = []string{"docs"}, true
-	p.otherFilesMode = &otherFilesModeReading{comparison: p.Comparison, value: workspacesnapshot.AppFilesModeReading{Mode: 1, Path: "docs/guide.txt"}}
+	p.infoOpen, p.fullContext, p.diffContext, p.detailsHidden = true, true, "7", true
+	p.files = p.files.CollapseAll().Opening("docs").WithOptions(p.files.Options().WithFilter("READ")).Arranged(false, true)
+	p.files = p.files.Opening("only while filtering")
+	p.files = p.files.WithLeft(p.Comparison, &workspacesnapshot.AppFilesModeReading{Mode: 1, Path: "docs/guide.txt"})
 	diff := p.body.Reading().Diff
 	diff.Y = 29
 	restoreBodyDiffFixture(p, diff)
-	if !p.filterTreeActive {
+	if !slices.Equal(p.files.KeptOpen(), []string{"docs"}) {
 		t.Fatal("the search of the tree is not on")
 	}
 	before, path := savedAsFields(t, p), p.currentPath
 
 	readRun(t, a, wait, "comparison.inspect", cmdexec.Args{Target: old.OID})
-	if p.fileOptions.Filter() != "" || p.openDirs.Len() != 0 || p.treeCollapsed || p.filterTreeActive || p.filterTreeOpen != nil || p.detailsHidden || p.otherFilesMode != nil {
+	if p.files.Options().Filter() != "" || p.files.OpenCount() != 0 || p.files.Collapsed() || len(p.files.KeptOpen()) != 0 || p.detailsHidden || p.files.Left(1, p.Comparison) != nil {
 		t.Error("the commit is shown with the file list of the comparison")
 	}
 	if !p.selected.Has(old.OID) || p.selected.Len() != 1 {

@@ -1,12 +1,14 @@
 package app
 
 import (
-	"github.com/egoist/mygo/ui"
 	"slices"
 	"testing"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/files"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestTrailingClearOnlyClearsItsFieldAndDisappears(t *testing.T) {
@@ -36,28 +38,27 @@ func TestTrailingClearOnlyClearsItsFieldAndDisappears(t *testing.T) {
 }
 func TestFileQuickClearCancelsSearchAndRestoresTreeExpansion(t *testing.T) {
 	p := directoryFixture()
-	p.fileOptions = p.fileOptions.WithFilter("needle")
-	d := p.directory.copy()
-	d.fullLoaded = true
-	d.full = []gitread.File{{Path: "src/needle.go", Mode: "100644"}}
-	p.fileOptions = p.fileOptions.WithWhole(true)
-	p.publishDirectory(d)
+	p.files = p.files.WithOptions(p.files.Options().WithFilter("needle"))
+	d := p.files.Directory()
+	d = d.WithAll([]gitread.File{{Path: "src/needle.go", Mode: "100644"}})
+	p.files = p.files.WithOptions(p.files.Options().WithWhole(true))
+	p.files = p.files.WithDirectory(d, p.mode == 1)
 	canceled := false
-	p.directoryLoading = "*"
+	p.editFilesReading(func(r *files.Reading) { r.Folder = "*" })
 	p.treeJob = cmdexec.Slot{Busy: true, Cancel: func() { canceled = true }}
 	a := &App{prefs: defaults(), sessions: workspacenav.Of(&session{repo: p.repo, pages: workspacenav.Of(p)})}
 	tt := ui.NewTester(func(c *ui.Context) { a.filesView(c, p) }, 300, 400)
 	if err := tt.Click("清除文件过滤"); err != nil {
 		t.Fatal(err)
 	}
-	if p.fileOptions.Filter() != "" || p.fileOptions.Whole() || p.fileOptions.Flat() || !canceled || p.directoryLoading != "" {
+	if p.files.Options().Filter() != "" || p.files.Options().Whole() || p.files.Options().Flat() || !canceled || p.files.Reading().Folder != "" {
 		t.Fatal("clear did not restore directory mode")
 	}
-	if p.openDirs.Has("src") {
+	if p.files.Opened("src") {
 		t.Fatal("temporary filter expansion leaked")
 	}
-	if len(p.roots) != 3 {
-		t.Fatal("loaded roots not restored", p.roots)
+	if len(p.files.Tree().Roots()) != 3 {
+		t.Fatal("loaded roots not restored", p.files.Tree().Roots())
 	}
 }
 func TestCurrentWorktreeUsesCheckAndHEADKeepsText(t *testing.T) {

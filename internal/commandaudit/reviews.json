@@ -588,8 +588,8 @@
     },
     "internal/app/reading_presentation.go:readingPresentationCommand": {
       "kind": "execution",
-      "digest": "1d3cc424ed46f2ea44b3546804ab1852c69be82a0775f4bdfc7ecdabcfc6341d",
-      "reason": "补全控制纳入阅读呈现命令集合，复用原页准入与回执。 ui.focus is no longer one of these commands. blame.columns left the list because its feature prepares it. The columns of the matches are arranged by their feature. The other tables are as before."
+      "digest": "c59b775c08e35164873596eecae3a23cd7121afbd65bbef0246359feade84afa",
+      "reason": "文件列命令已登记到文件功能，避免重复认领展示路线。"
     },
     "internal/app/ui_command_execution.go:*App.executeUICommand": {
       "digest": "f9bc2bf0cacaa38cc7766256680b675db126be4a29b49eb74e9e7d2109c52d8e",
@@ -657,9 +657,9 @@
       "reason": "G2b2b：原guard/原ctx/非失败swap保留，实际effect先核对声明；缺kind不能产生状态交换/成功收据或伪造前缀。"
     },
     "internal/app/detail_requests.go:setFileIdentity": {
-      "digest": "8cd7751b2c90adfcc0368343c1d5bbf8eac9e9dbe3286eeee2d2e61989150438",
+      "digest": "1ba6d22d6392c484917da60baf82788aa4f785f3b3d957b6806e16f99d2407a3",
       "kind": "lifecycle",
-      "reason": "H17: Cancels the prior Markdown lifetime and clears model/image/document delivery before changing file identity; a new generation rejects prior native reports and results. 先收集当前文件树位置。只在显式选取需要时展开父目录，原文件安装和资源清理继续由专用安装函数处理。 2026-12-23：判断是否在恢复同一文件时，位置改从详情等待目标读取，条件不变。"
+      "reason": "安装正文身份时由列表展开目标父目录并更新揭示请求。"
     },
     "internal/app/diagram_modes.go:validDiagramModes": {
       "digest": "f7e1386311e79d26cd0c7cea1b9234ead8e17653fd6ded144abf2b78d49fef8a",
@@ -722,14 +722,14 @@
       "reason": "按原顺序枚举当前页可见文本侧及诊断、定义和结果。先跳过不可读候选，所有返回项仍逐个通过 readerMount 的完整身份校验，不提交操作。 Asks the logs whether a text has been drawn."
     },
     "internal/app/reading_presentation.go:*App.applyReadingPresentation": {
-      "digest": "ae67f4d338295b7fffec157335441cce4d9992b4123f5a062c7a667121d5fbf4",
+      "digest": "2412efe63f13d1b9a8501bf4a8b288f6bda78cfc08e19e94b8e15d9a8cb5f630",
       "kind": "execution",
-      "reason": "H19：search.columns实际应用后saveReadingColumns；保存失败保留已应用前缀，完全同值重试仍真实保存。 沿原正式命令验证和发布，列与共享分隔比例通过工作区写入；同值重试可补做保存。 完整提交详情高度与其他共享分栏使用同一实际工作区保存路径，保留单一命令和同值重试。 按原发布点安装整类默认布局，保存工作区，同值重试可完成持久化。 2026-12-23：清空引用输入时撤销它发起的定位，类型改从 draft 判断，归属核对不变。 2026-12-24：旧执行的定位目标改用 locateOf 读取，取消条件不变。 2026-12-24：呈现设置事实改为按登记的种类读写，内容、条件和先后不变。 The branch of ui.focus moved to the keyboard package; the other branches are unchanged. blame.columns left the two lists of commands that save columns. The other tables are saved as before. The columns of the matches are arranged by their feature. The other tables are as before."
+      "reason": "文件列改由功能列意图发布并保存，原展示入口仍负责历史列。"
     },
     "internal/app/reading_presentation.go:*App.readingPresentationPlan": {
       "kind": "execution",
-      "digest": "5f9ae30a9f1f3519bdb5c220d022bd69fb5a6a8a9bd00068f7eb2e0ab5a6dc27",
-      "reason": "从正式阅读分派转到补全暂停、继续、隐藏及重试计划，页面校验和安装由原发布者完成。定位计划接收准入时的前台选择代次，迟到的跳转不得改写退出过的页面。定位与补全计划自行校验恢复阶段，沿用正式命令的读取中错误。 2026-12-23：页面级阅读设置在等待恢复时仍拒绝，只改查询写法。 2026-12-23：页面级阅读设置的等待恢复判断合并为一个查询；搜索结果仍只在存档尚未开始读取时拒绝。 2026-12-23：搜索结果面板在存档重建完成前仍拒绝，改从首层槽位读取。 2026-12-24：呈现设置事实的类型移回应用包，计算不变。 列布局回执仍写入相同的类型文字，回到顶部的取值与移动由类型表给出，条件不变。 The chosen view replaces the page state in the same publication, after the reading version moved. The choices for the context, the markers and separate wrapping come from the preferences package, with the same values and defaults. The function decides nothing else than before. The bound on a reported coordinate is the shared one in viewstate, unchanged. The file is read by filecontent, which knows no page; this function still compares repository, binding, revision and path before it installs the result. The outline that filecontent parsed is embedded in the page's own state, which keeps the filter and the pending target. The four tables share one rule for column order and widths; the owner check, the layout token and the command are the same. The branch for blame.columns is gone; feature.Arrange has its rule. Opens and closes the panel of earlier searches through its value, which counts the changes. Sharing the height is still refused while a saved search waits. The panels of a comparison are judged and changed by its feature on a copy. The refusals, the receipt and the moment of the change are the same."
+      "digest": "868a9631acbf1c401c4637af137928aa4801c80db5c2f54f3ba261c1bd4a124d",
+      "reason": "移除宿主内的文件列计划，其他面板保持原来的提交与状态合同。"
     },
     "internal/app/receipt_persistence.go:*App.captureExecutionReceipts": {
       "digest": "2019f76ca8fc198f0758f34ebba3868535856d4baa228a43c26b3b25a1de8c88",
@@ -737,29 +737,29 @@
       "reason": "G2c2：唯一原receipt时串行冻结记录、消费真实Undo和导航事实，再同步组合上下文；删除旧scope关联和晚挂回调。 F1b逐项复核：原receipt观察链给组合传原执行已绑定身份值；仍先实际undo/latest再组合前缀，无新同步代次/确认。 2026-12-24：逐项核对：所属组合命令改用按类型的取值函数读取，条件、写入和先后不变。"
     },
     "internal/app/restore.go:restoreReadingPreview": {
-      "digest": "6e32dc82c350071ca24428cd74fab122ed81a4933fc923dab576e9a6bdd85596",
+      "digest": "632c7e8f3fc6f77dbe8639bbe87b9180676c1770275cd26bc06644619ee48907",
       "kind": "lifecycle",
-      "reason": "HEAD 推进后仍恢复同一工作区目标支持的预览。旧源码修订或补丁摘要失效时，沿原规则清理旧坐标并保留输入。 2026-12-23：要回到的位置从详情等待目标取出，使用一次即丢弃，规则不变。 页面类型改用同名同值的具名常量，取值和比较不变。 The saved view is installed by replacing the page state under the same conditions; only the view changes. The test for the same repository, comparison or mutable revision is the one that readtarget now holds, unchanged."
+      "reason": "读取成功后恢复清单位置与锚点，正文预览仍由原有模式分支处理。"
     },
     "internal/app/workspace_state.go:captureReading": {
-      "digest": "9333707d5169bd1f82c542b44294026b55b9731970bafe8deec8498117c01349",
+      "digest": "edac54718e20583a30a9ff7bd2948cdb9ca6e8b178f16f2f5c3b2b994db284cf",
       "kind": "lifecycle",
-      "reason": "捕获原页和文件的阅读位置，忽略现由工作区类型布局持有的列宽与分隔。 同时保存适合窗口选择和原手动倍率，不落盘临时几何。 2026-12-23：未重建的搜索选择和未显示的文件位置改从两个槽位读取，匹配条件不变；历史列表的存档不参与搜索选择。 页面类型改用同名同值的具名常量，取值和比较不变。 The tag position is written from the state's saved form, embedded where its two fields were, so the file does not change. The chosen or opened rows are a rowset.Set, whose revision still moves once for each real change, so the tokens and the published choice are the same. The scroll position of Blame is saved by the part of the feature, under the same name. Saves and restores what the search feature describes. The fields of the file are the same; a page that is not a search page no longer gets a scroll position nothing had set."
+      "reason": "保存位置时使用文件树经核对的视口和锚点，排除任务和原生对象。"
     },
     "internal/app/workspace_state.go:restorePageReading": {
-      "digest": "e16c330dbad244ef0fe817f20adf121bb962b9bbaa13275005f4b7eb99b6ccfa",
+      "digest": "968f93eaf5a3e3ea1dbc42a86cd68c02619efb27cc1faddaa9caebb7f927090a",
       "kind": "lifecycle",
-      "reason": "按页安装滚动、光标、锚点等阅读姿态；共享列布局由加载工作区时独立安装。 直接安装页面 imageFit，旧快照默认 false，不提交缩放命令。 2026-12-23：Blame 的滚动位置经 State.MoveTo 装入，坐标修正规则随之移到 State，不提交滚动命令。 Moves the tag text to the saved position and counts one move, as before. The scroll position of Blame is read by the part of the feature and asked from the list as before. No command runs. Saves and restores what the search feature describes. The fields of the file are the same; a page that is not a search page no longer gets a scroll position nothing had set."
+      "reason": "重建阅读位置时直接装上文件视口和锚点，按原规则请求揭示。"
     },
     "internal/app/workspace_state.go:applyInputs": {
       "kind": "lifecycle",
-      "digest": "03a6b2983da2d26b4891aee64037230967378a82ea264f25b9a0fc3369b2e9c7",
-      "reason": "编辑项索引随页面草稿安装，不重放点击、定位或提交。 2026-12-23：过滤文字装入选项值，其他选项不受影响。 2026-12-23：只把存档的文字、类型、正则、序号和筛选输入装回 draft，不再改查询条件。 Saves and restores what the search feature describes. The fields of the file are the same; a page that is not a search page no longer gets a scroll position nothing had set. Saves and restores what the comparison describes. The fields of the file are the same."
+      "digest": "1b6703348d6aa0525d389753cfe318835bd39f28c56fa45ea25676cd207f0cd9",
+      "reason": "安装输入时仅恢复文件过滤文本，保留已加载的排序和范围，不执行过滤命令。"
     },
     "internal/app/restore.go:capturePage": {
       "kind": "lifecycle",
-      "digest": "fc79f265960fbdc0194bcc1f6c1d75660258ff5537e0b0cf745d122541451c0a",
-      "reason": "While inspecting, copy the underlying page and keep its original two-item list flag. Save current comparison inputs and layout without mutating the return page. Otherwise snapshot the current target and reading positions."
+      "digest": "eb9131bfc4462c01ee8d1867e4c78a7ca04ed847300666b0a6adc2ae015716ca",
+      "reason": "保存列表选择和有效的另一模式快照，扁平字段顺序不变，临时查看保留原比较范围。"
     },
     "internal/app/restore.go:restoreHistoryReading": {
       "digest": "2177473e3afa1b45e0dd85552e4155897bfdda663d9389db724b773d1d516279",
@@ -1153,8 +1153,8 @@
     },
     "internal/app/ui_command_panel.go:*App.commandFormDefaults": {
       "kind": "execution",
-      "digest": "95e6f3534cefe844cc0925ab22cc2e3924143b7c9154de9aa007a5c6e0cd7988",
-      "reason": "文件历史与 Blame 的预填参数分别绑定到原页面的历史起点和实际文件版本。 文件排序命令的默认参数从当前页面读取。 按页面默认引用顺序和文件夹优先分别填充侧栏命令草稿。 2026-12-23：四条 files.* 的预填值由 filesFormDefaults 给出，内容不变。 2026-12-23：Blame 命令的默认行号取自当前选中行，没有选中行时不预填。 2026-12-23：默认行号改从 State.Selected 取，没有内容的页面不预填。 2026-12-23：表单默认值从 draft 取，只读。 2026-12-24：侧栏命令的预填值改从状态值读取，只读。 2026-12-24：当前页已是组合条件时，表单的搜索文字留空、正则关闭，与搜索栏一致，不再填入内部编码；其余初始值不变，仍只读页面。 页面类型改用同名同值的具名常量，取值和比较不变。 The logs fill in their own forms. Fills the SSH fields from a copy of the form. What the theme editor edits is read through its state; the same fields are filled in. The defaults of the operations forms come from the state of the feature. Copies the values of the version file window from its state; the same four fields. Reads the Git program of the open form and the context for new pages from their new places. Reads defaults and candidates from the sidebar package, for the repository of the form. The lists are the same. Reads the selection and the drafts from the engine; it writes nothing. It asks historyread.FixedRevision itself; the wrapper that only called it is gone. The conditions are read and written by searchterm, which has the same functions under new names. The defaults of the Blame forms come from the feature and replace the general ones. They have the same values. The direction and the scrolling of the blame commands are filled in without a page too, as they were before the feature had its own package. It only reads. The path and line of the match under the cursor come from the search state, for the commands of a page of results as before."
+      "digest": "f7f527e4bfd42a5b6754d83c855aa38ab47acb608449b2ebd15abca9ea95b07b",
+      "reason": "文件表单从当前页摘要取默认值，无前台页时传空，表单不执行命令。"
     },
     "internal/repocatalog/execution_targets.go:Catalog.ExecutionProbeTargets": {
       "digest": "d28759ffbe4972a96cd9efe8f2ddf13063bec1ccbc3f4ee5baf6cfc71029f28a",
@@ -2307,9 +2307,9 @@
       "reason": "D5原生启动：独立30秒临时父退出等待在Run第一步执行，普通启动无事；不打开Store、不恢复/重放动作。"
     },
     "internal/app/detail_requests.go:rememberDetail": {
-      "digest": "ec1183119d69e87d43cb64aee0c27449efb066d3ba1f09f0390a41c58904456a",
+      "digest": "17caa0c649339be827f043dd9f92836d6c3929bbfe5612a3058c774b6d5cd8d8",
       "kind": "lifecycle",
-      "reason": "按值复制已安装的阅读会话，独立复制可变正文和阅读状态，不携带任务或输入控制器。 2026-12-23：五个显示字段改为复制一个不可变选项值。 2026-12-23：捕获的快照放入详情槽位的已显示一半，复制范围不变。 2026-12-23：快照保存已生效查询的路径与引用，不含输入框内容，仍不能交互或保存。 The kept detail takes a detached copy of the whole page state instead of naming its fields; it includes the same ones, and the parent list is still cloned. The chosen or opened rows are a rowset.Set, whose revision still moves once for each real change, so the tokens and the published choice are the same. Keeps of the comparison what the details are drawn from: the two commits and the commit that is looked at."
+      "reason": "旧详情持有独立显示状态，文件行与文件位置一同保留，排除活动任务。"
     },
     "internal/app/session.go:pageSnapshot": {
       "digest": "8fbee216011ae26605fbb8adbe94b5162bae593bdb293d60ea2f6eb905ca83e1",
@@ -2545,16 +2545,6 @@
       "digest": "0f0d3f83eb9a276a411e7ad521847a09572b099edc219cb6be52a15fab2660f8",
       "kind": "execution",
       "reason": "F2：纯读取脱离视图的已应用/默认展开语义；过滤模式使用独立集合。"
-    },
-    "internal/app/tree_controls.go:sidebarAllCollapsed": {
-      "digest": "f956d372aab4898d22095b6a42a5f2ca2e28af6eb8823f486b852a79a5d6e2e7",
-      "kind": "execution",
-      "reason": "在已有行和折叠视图上判断按钮状态，复用本帧派生结果。"
-    },
-    "internal/app/tree_directory_commands.go:*App.resolveFileDirectoryExpansion": {
-      "digest": "a19794a5ace014446e0313a42e6fa28af84c065a3f56961639fe7008fdf92668",
-      "kind": "execution",
-      "reason": "H16：batch逐项准入路径/版本并拒重叠及混合合同；全部准备后单根发布，不复制小命令模板。 2026-12-23：全部范围的判断改读选项值，窗口与版本准入不变。 2026-12-23：目录展开在等待恢复时仍拒绝，只改查询写法。 2026-12-23：等待恢复、待生效模式和已选中标记改用槽位查询，准入不变。"
     },
     "internal/app/unavailable.go:*App.addUnavailable": {
       "digest": "7a87708b063c878f1976a32b897c105daa01b025ba7e9741bde6a987834afb34",
@@ -2798,8 +2788,8 @@
     },
     "internal/app/ui_commands.go:buildCommandDefinitions": {
       "kind": "execution",
-      "digest": "6932f3677c3cd4ec3e8247c335c6e41a08010b3d53fff469dd424058e6ccecef",
-      "reason": "history.find 声明 set、clear、step，history.search 声明 set。沿用原页面准入、阅读或过滤发布和撤销合同。 注册 files.sort 及排序枚举、目录优先与原有页面和投影约束。 history.search 与 history.find 增加可选 scope=effective、join=and/or，定位补充 append、replace，命令 ID、所有权、撤销和结果合同不变。 2026-12-23：四条 files.* 的定义移到各自函数，目录顺序、参数和合同不变。 about.link 的定义改由 about 包提供，位置不变；app.about 的状态合同引用同一标识；其余只改名。 tag.open keeps its place in the list and takes its definition from the tag package. The published definition is the same. The commands of updates and restarting take their definitions from their features. The published descriptions are the same. diagnostics.open and the list of the console come from the feature, at the same places. Four commands come from the connections feature in the same places; settings.apply names the availability of the feature. repo.browse is listed at the same place from the declaration of its package. The 17 theme commands are declared by their package and keep their places. Their contracts were compared: only the handlers changed. ui.focus is declared by the keyboard package, in the same place of the list and with the same parameters. activity.panel and the five operations commands are declared by their features and keep their places in the list. The state contract of settings has moved to the feature package. Places the definitions of the export and versions packages where they were. navigation.files.activate stays here, because it opens a page, with the availability and state of the versions package. Four commands are now placeholders for the definitions of the settings package. The others keep their definitions; the choices for the context come from the preferences package. The four preference commands are placeholders for the definitions of their packages, at the same places in the list. The four Blame commands are declared by their feature and keep their places in the list. All definitions were compared with those of the version before. Three search commands are declared by their feature or have a route of their own. The parameters, contracts and order are the same. Takes the definitions of the three commands from their feature, in the same places."
+      "digest": "6b91d1bf090843eb4945c00e74e2f56be5fd9eb2105589691a66bd8352f89b22",
+      "reason": "六个定义在原位置引用功能登记，tree.expand 仍是共享命令。"
     },
     "internal/feature/command.go:Admission.Foreground": {
       "digest": "6a8a6cfdd407fd03d9d51ffd0ae407c0f3ca60b031e3d6d2984059fba2efa91a",
@@ -2922,9 +2912,9 @@
       "reason": "The guarded selection swap discards both halves of a temporary inspection before installing the prepared selection."
     },
     "internal/app/operation_snapshot.go:*App.operationState": {
-      "digest": "2c97c0afec17e0425bae1579f36530ce01cbdd9d556f2706b87cf34223d16971",
+      "digest": "b09dcceea80905f60a52683ad1cf1a6a23b091d3c8463400080d58fa042c2870",
       "kind": "execution",
-      "reason": "G2c2：有界值快照新增显式目标页，供原publication冻结及Before展示；不比较UI差异判成功、不泄漏map/slice，不存Git正文。 F1 2026-11-14: Bound operation receipt captures explicit target range, not foreground range; full durable save remains separate. 操作记录从同一导航集合读取活动下标和仓库顺序。 保存页面排序与文件夹优先，不记录点击。 2026-12-23：显示选项按存档分组整体写入，字段和值不变。 2026-12-23：操作前后状态的行号取自槽位；等待恢复时仍带出存档的阅读状态。 2026-12-23：选中行改从 State.Row 取，保存内容不变。 2026-12-23：可见目标的查询以有界的已生效查询为底，搜索部分用显示值；条件列表过长的截断标记由前面的复制给出，不再处理第二份。 The page recorded with an operation names its tag by the page, not by the typed search text. Only the names of the snapshot and favorite types changed. Bounds and content are the same. Reads the same facts from the search state and the slot of the file around a match."
+      "reason": "操作历史读取列表选项、折叠状态和展开项，保留原字段，不保存派生行。"
     },
     "internal/app/operation_snapshot.go:*App.operationStore": {
       "digest": "3f676a37f35c46a3623e2de2a74923f558481df74d9963f35ba09f6fefbd68c2",
@@ -3188,8 +3178,8 @@
     },
     "internal/app/restore.go:applyPageInputs": {
       "kind": "lifecycle",
-      "digest": "3d7c1846dc78817679b28e6b966b2a1a18f392395810cfb65ce54023cb03dd7f",
-      "reason": "Discard any temporary inspection before installing saved page inputs. Restore directly without replaying a command."
+      "digest": "858beadd17ae1e2eb5e79b73a9e75b1afb392b99f44a8d9126c5b8763047ed12",
+      "reason": "直接恢复文件列表的持久部分，过滤与另一模式位置按已恢复目标安装，跳过同模式副本。"
     },
     "internal/app/restore.go:applyRestoredPageInputs": {
       "digest": "9d122150fa34b3eea7549a56623012b2964b1de68706b2c9cdb0e151ab9a05c5",
@@ -3252,9 +3242,9 @@
       "reason": "H3b3b1：验证原openJob代次/应用closing/Store对象/来源配置/Binding及无用户根环境，相同ID/摘要替换Store仍拒绝。 Reads the catalog through the engine of its feature; the function is otherwise the same."
     },
     "internal/app/app.go:*page.clearCommitDetailsState": {
-      "digest": "7a885ce68c8dc60b25011d95c7328fcf09b17539e500d213cb7eb87ce3cc45b9",
+      "digest": "1578c7f59661333a7c60eab55cde7932262e9d6df3207a0845cf9eab3c2dc2e8",
       "kind": "execution",
-      "reason": "H17: Retiring a selected commit clears the canonical body and immutable image bytes and advances document generation; no native editor or pending navigation survives. 2026-12-23：清空详情时一并让等待中的旧读取失效；要打开的文件留在详情等待目标里，供取消或失败后重读。 Commit, comparison, path and file are cleared by one replacement of the page state at the same point; the slots and content are cleared as before."
+      "reason": "清空提交详情时结束目录读取并丢弃当前目录和行，文件列表偏好仍归页面。"
     },
     "internal/app/markdown_preview.go:*App.installMarkdownRead": {
       "digest": "2d93d15668b93a399fd9c26bb9bcb009cf681e90495d973f05c71a7d529e9079",
@@ -3427,9 +3417,9 @@
       "reason": "原执行实际将内容提交给系统剪贴板后记录短时成功提示，提示不含复制载荷，不新建操作根。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。摘要所缺字段按固定提交补读，复核内容摘要并拒绝晚到的旧复制请求。 2026-12-24：逐项核对：剪贴板改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：剪贴板事实改为按登记的种类读写，内容、条件和先后不变。 Uses the clipboard receipt that features share."
     },
     "internal/app/clipboard_commands.go:*App.clipboardSuggestions": {
-      "digest": "abb992481387116b52d73f9f9cbb81310e4be4efd621b086c348b29b3e0cb9b7",
+      "digest": "cff728fe5045b1bd08e45380a2b9ce385018ae5403a6a0f17ae6165949e86abb",
       "kind": "execution",
-      "reason": "Select/copy 2026-11-13: Describes bounded loaded metadata copy targets only; does not execute copy or initialize readers. Returns bounded notification IDs already observed by the application, without reading other sources. 2026-12-23：从槽位的已显示内容枚举归因行，读取中的新内容不会出现在建议里。 2026-12-23：归因行改从 State.Lines 枚举，范围仍是已显示的内容。 页面类型改用同名同值的具名常量，取值和比较不变。 The names of operations come from the history, at most 128 as before. The outline that filecontent parsed is embedded in the page's own state, which keeps the filter and the pending target."
+      "reason": "剪贴板候选仅遍历树提供的有序键，不持有页面目录表。"
     },
     "internal/app/clipboard_commands.go:*App.newClipboardExecution": {
       "digest": "5051ab10bba7bd22aebc083515b5570716421fe7f0fa2566c710729afbdb71c5",
@@ -5571,150 +5561,35 @@
       "kind": "execution",
       "reason": " H15：scene缺席前仅捕获通过原self/Rows/各版本的最终position/graph/condition；禁止选择、列preview、草稿或执行helper，不产生用户根。"
     },
-    "internal/app/app.go:*page.buildTree": {
-      "digest": "8223a2167f484fe8fc965b5b0bec25a931da981d17b40a3866f2de1341c5c417",
-      "kind": "execution",
-      "reason": "H16：重建前捕获原最终primitive，推进阅读/anchor版本和数据投影；只生成领域树，不执行Git或新命令。 同名文件后缀只随文件清单计算，选择、过滤和菜单仍以完整路径为键。 正常重建在过滤后展示匹配，排序单独重建时保留已有折叠。"
-    },
     "internal/app/directory_derived_read.go:*App.directoryConfiguration": {
       "digest": "476c46a859a92da49987acac6ea771019cfb1dec1792b97cc6a24d4d1e89d4a7",
       "kind": "execution",
       "reason": "H16：冻结原Repo指针/location和实际executor/error，纯读不建任务。"
     },
     "internal/app/directory_derived_read.go:*App.directoryDerivedCurrent": {
-      "digest": "f9e00d2c05b3a4ce1d652ced1962b12131e3d88621156076a5a43dc950180d71",
+      "digest": "140e8de92f0a049c618de5318e72122c97cb9a14f9f6fc009307ce9ecd059022",
       "kind": "execution",
-      "reason": "H16：原运行/owner/page/guard/config/tree-job代次、可见需求和暂停全围栏，切换/关闭/替换/折叠拒迟到。 5b 显示：展开目录的自动补读同时校验显示页和连续选择，避免切回原页后交付旧结果。 2026-12-23：全部范围的判断改读选项值，其余围栏不变。"
+      "reason": "交付前核对运行、任务、前台页、焦点、展开状态、版本与执行配置，过期即丢弃。"
     },
     "internal/app/directory_derived_read.go:*App.installDirectoryDerivedRead": {
-      "digest": "471427a5e1cc23e9e9e9609c07dbaac65e4f5d5009b4c4c8cb47f433d156ea6e",
+      "digest": "a227741b45ec2d12162466f8966423f10548fdfb41645b5a6694ba81e2a6fe59",
       "kind": "execution",
-      "reason": "H16：具体独立目录结果端口最终校验成功和失败，过期不写新目标错误；安装不可变副本并释放本代寿命。 5b 显示：只对仍占有原代次的目录补读清理派生状态，以便重新调度。"
+      "reason": "只有仍属本页的目录读取能发布成功或失败，过期时仅清理同代任务。"
     },
     "internal/app/directory_derived_read.go:*App.maintainDirectoryReads": {
-      "digest": "dc5682b4e1da9f58f1e252da81b24871eb0c98d46fae47265e0e5f24b86b8b6e",
+      "digest": "4828ac9ac25c2301e1e3e944163cb71131134d722d8fc9c800718959204b413c",
       "kind": "execution",
-      "reason": "H16：仅frame生命周期读取已应用展开；显式nil/nil scheduler及原Binding，准备失败沿同结果口，取消/配置变化先退役，不重放用户命令。需要合并可见页与隐藏工作树时取独立页面列表。 5b 显示：从当前可见目录捕获原选择代次，连同原读取目标交给派生任务。 2026-12-23：全部范围的判断改读选项值，不新增读取需求。 2026-12-23：目录读取在页面等待恢复时仍不启动，只改查询写法。 2026-12-23：已选中未读完和等待恢复改用槽位查询，不新增读取。 2026-12-24：逐项核对：目录改用按类型的取值函数读取，条件、写入和先后不变。"
-    },
-    "internal/app/directory_read_execution.go:*App.applyDirectoryCommand": {
-      "digest": "0999a73cd34216d8a830f68274590f9b2b7c0a06072bbc3dead3b16eb0811cf2",
-      "kind": "execution",
-      "reason": "H16：单项和批量同一正式根；批量原路径逐项真实effect原子发布，保持展开前缀、full读取和取消/显式retry。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 2026-12-24：逐项核对：目录改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：路径和目录事实由一次成对赋值拆成两句，两者互不依赖。"
-    },
-    "internal/app/directory_read_execution.go:*App.commitDirectory": {
-      "digest": "7d3808497b72e2fa443a49aafd549243ebb0369b52e71e833451c04f99b6abf3",
-      "kind": "execution",
-      "reason": "H16：原kernel或原task guard发布具体目录前后事实，成功后才记一致详情。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 2026-12-24：逐项核对：目录改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：路径和目录事实由一次成对赋值拆成两句，两者互不依赖，提交内容不变。"
-    },
-    "internal/app/directory_read_execution.go:*App.continueDirectoryRead": {
-      "digest": "40930e8155f485163d436b09d7de33756d704523245e412927bfcc133e985381",
-      "kind": "execution",
-      "reason": "H16：正式原执行串行读取展开需求/显式retry队列，不接受独立派生读取nil链。 2026-12-23：全部范围的判断改读选项值，队列与父执行不变。"
-    },
-    "internal/app/directory_read_execution.go:*App.directoryGuard": {
-      "digest": "db979d13db56ad3e09eed0e543c957a22f617f15daa6f7f2bde4d164509e9dcc",
-      "kind": "execution",
-      "reason": "H16：原owner/page/比较/mode/side/scope/selection/key及tree任务代次校验，旧目标不借新实例。 2026-12-23：待生效模式与已选中标记改从详情等待目标核对，围栏不变。 The chosen or opened rows are a rowset.Set, whose revision still moves once for each real change, so the tokens and the published choice are the same. It asks for the live guard with the two values it already holds, instead of wrapping them in a history intent only for the call; the generation and the directory fences are as they were."
-    },
-    "internal/app/directory_read_execution.go:*App.directoryIntent": {
-      "digest": "2cdf077887505f385593104fba31933f256c572180b4aed405086ec2cebf4808",
-      "kind": "execution",
-      "reason": "H16：准备冻结原所有者、比较和页面实例，不调用执行器。 The chosen or opened rows are a rowset.Set, whose revision still moves once for each real change, so the tokens and the published choice are the same."
-    },
-    "internal/app/directory_read_execution.go:*App.newDirectoryExecution": {
-      "digest": "9155e1cfa5a0b27a7ad8c54ed06327a7b15fdf1502233d28e4a5146eb682d016",
-      "kind": "execution",
-      "reason": "H16：原Binding和目标目录创建唯一正式kernel；终态释放owner/page/路径及batch载荷。 2026-12-24：准备好的目标改存执行的唯一目标字段，合同、守卫和收尾不变。 2026-12-24：目录事实改为按登记的种类读写，内容、条件和先后不变。 执行改由 cmdexec.New 建立，交入同一个目录读取目标，之后不能替换；内核、结果和收尾不变。"
-    },
-    "internal/app/directory_read_execution.go:*App.resolveDirectoryRead": {
-      "digest": "529d56857a9c1ddd67051f5001ec9cc94958396854597c22e30076477ff6e75b",
-      "kind": "execution",
-      "reason": "H16：准入解析单项或batch，冻结全部原路径并明确full/loaded/retry读取需要；冲突full任务拒绝。 2026-12-23：全部范围的判断改读选项值，准入与拒绝条件不变。"
-    },
-    "internal/app/directory_read_execution.go:*App.startDirectoryRead": {
-      "digest": "f4ad211d51461cac8c76530ea676574d3058d68daced3b2b37564ce9f0455007",
-      "kind": "execution",
-      "reason": "H16：缺原正式合同立即失败；只沿原e绑定task，loaded/failed实际效果都经commitDirectory，删除e==nil直接发布旧分支。 2026-12-24：逐项核对：目录改用按类型的取值函数读取，条件、写入和先后不变。"
-    },
-    "internal/app/directory_read_execution.go:applyFileDirectoryExpansion": {
-      "kind": "execution",
-      "digest": "143d1c301d99e00f2b04f2d7105a864b77840e795dfa24dfb1453f6b31b8f138",
-      "reason": "原 tree.expand 事务仍提交本页目录展开，若快照仍属于当前目标则同步它，后续读取可保留用户最后一次展开。 The chosen or opened rows are a rowset.Set, whose revision still moves once for each real change, so the tokens and the published choice are the same."
-    },
-    "internal/app/directory_read_execution.go:directoryReadState": {
-      "digest": "981fd598f757fd2b21a9bed16f8923d847fed7ef18ece4d821392e382ff5ef35",
-      "kind": "execution",
-      "reason": "H16：只读原任务和绑定request ID；独立补读标rebuild，不制造执行成功。 2026-12-24：逐项核对：目录改用按类型的取值函数读取，条件、写入和先后不变。"
-    },
-    "internal/app/directory_read_execution.go:directoryValue": {
-      "digest": "bc225585f7383c304302e0d3c1d64b21ff15f1c04325bea2ecf1cc4d0c4cd76d",
-      "kind": "execution",
-      "reason": "H16：目录实际已应用展开/metadata/error纯值投影。 2026-12-24：目录事实的类型移回应用包，计算不变。"
-    },
-    "internal/app/directory_read_execution.go:pendingDirectory": {
-      "digest": "db60512ebe716c628cf2ee733877b32634ef26a14fa0dbc7faa3e27abe68eec2",
-      "kind": "execution",
-      "reason": "H16：只计算已应用且可见、未加载、未失败目录的确定性下一需求，无IO。"
-    },
-    "internal/app/files_view_commands.go:*App.applyFilesView": {
-      "digest": "b6c6e04af1b5004135d8c7afa74b3971ad02b555aab13f5cea8619965984f47b",
-      "kind": "execution",
-      "reason": "H16：scope可携query在原根先发布输入前缀，异步不覆盖后续草稿；旧renderer helper已删，取消/局部完成保持。 files.sort 在已核对的当前详情上同步提交，不启动或取消目录任务。 2026-12-23：目标从执行的 intent 取得；排序未变时只留回执不重建；清除、排序和范围仍走同一发布，异步前先提交过滤前缀，其余修改在完成时基于当时选项计算。 2026-12-24：目标改用 filesViewOf 读取，类型不符时仍不会执行到发布。"
-    },
-    "internal/app/files_view_commands.go:*App.commitFilesView": {
-      "digest": "09b327091c8b7010e0b09067c08735c62f924ae4eee4d5764469398a7cdbedd5",
-      "kind": "execution",
-      "reason": "H16：原root/task实际文件视图前后载荷发布；filter/范围/布局一次业务swap，不靠UI变化摘要。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 排序与目录优先在同一守卫内交换，重建展示并记录前后值，不改源清单、文件选择或正文。 2026-12-23：由修改算出前后两个完整选项值，回执描述与安装使用同一对值；守卫、任务归属和重建时机不变。 2026-12-24：文件列表事实改为按登记的种类读写，内容、条件和先后不变。"
-    },
-    "internal/app/files_view_commands.go:*App.filesViewGuard": {
-      "digest": "ce8d15c26f39c90920c3c92ef9e5c5b1090779cebf13d5c3bc82f699f7d67ab8",
-      "kind": "execution",
-      "reason": "H16：冻结比较/selection及files-view/tree-job代次，拒替换后结果。 It asks for the live guard with the two values it already holds, instead of wrapping them in a history intent only for the call; the request fences are as they were."
-    },
-    "internal/app/files_view_commands.go:*App.filesViewState": {
-      "digest": "2a079f289dea18ead78274885d6043c078c4e6896343c5c1f62d7d7614ad3bf8",
-      "kind": "execution",
-      "reason": "只读查询所属页的部分清单、统计进度和错误。 向查询投影已生效的排序和目录优先标志。 2026-12-23：按 intent 类型识别本页等待中的读取，查询字段和顺序不变。 2026-12-24：目标改用 filesViewOf 读取，取不到时按原来的类型不符处理。 2026-12-24：文件列表事实改为按登记的种类读写，内容、条件和先后不变。"
-    },
-    "internal/app/files_view_commands.go:*App.newFilesViewExecution": {
-      "digest": "7d48f311bb0fc5206f390db7105d306fc0ecdba3d85d0000b0a127abf70dca0d",
-      "kind": "execution",
-      "reason": "H16：仅有IO时冻结Binding，kernel目标包含实际期望filter/scope/layout；终态不留page。 排序目标包含显式设置和保留的现有值，使用原文件视图执行上下文。 2026-12-23：期望目标由修改应用到当前选项后生成，只有需要读取时冻结 Binding，终态仍释放页面。 2026-12-24：文件列表事实改为按登记的种类读写，内容、条件和先后不变。 执行改由 cmdexec.New 建立，交入同一个文件列表选项目标，之后不能替换；内核、结果和收尾不变。"
-    },
-    "internal/app/files_view_commands.go:*filesViewIntent.matches": {
-      "digest": "f8029832db4bbb63290c6ba779b977e33ef09a2feccea4a42b1c978411a8dd00",
-      "kind": "execution",
-      "reason": "H16：比较/模式/side/scope/selection的纯匹配，不读取或写draft。 2026-12-23：待生效模式和已选中标记改从详情等待目标核对，仍是纯匹配。 The chosen or opened rows are a rowset.Set, whose revision still moves once for each real change, so the tokens and the published choice are the same."
-    },
-    "internal/app/files_view_commands.go:fileTreeValue": {
-      "digest": "a56033a52d13aac63a38204e5fe60b07628dc77b6576d5cd140e9e0c1640360c",
-      "kind": "execution",
-      "reason": "H16：纯实际已应用文件视图快照，区分changes/loaded/all和tree/list。 统一查询、目标和回执里的默认顺序与目录优先。 2026-12-23：直接返回选项值的公开描述，字段与取值不变。"
-    },
-    "internal/app/filetree_columns.go:filesColumnsDefinition": {
-      "digest": "1668a7464ccf818078aaa72160439e339caf08565bf45fc147d97b05990bb897",
-      "kind": "execution",
-      "reason": "G2b2b：文件列显式page/file状态和reading结果，原稳定ID/参数/保存保持。 列布局主要状态改为标签类型共享，准入、原命令参数和结果合同保持。 The four tables share one rule for column order and widths; the owner check, the layout token and the command are the same."
-    },
-    "internal/app/filetree_columns.go:*App.filesColumnsState": {
-      "digest": "7255bbc8615fd231f27472cd61c7b3ec96cd48c432e24ca356647a81f4437299",
-      "kind": "execution",
-      "reason": "文件名、状态、统计的列查询只复制该类标签的已生效布局。 The four tables share one rule for column order and widths; the owner check, the layout token and the command are the same."
-    },
-    "internal/app/filetree_columns.go:*App.prepareFilesColumns": {
-      "digest": "486afef451b8828cbfe4001600b0f8420bd666cd816fd9f06a7dfb50351210fc",
-      "kind": "execution",
-      "reason": "H16：原reading页面和应用布局token校验；共用具体列值校验，不提交候选或保存。 保留文件表格的页面准入，校验共享列令牌并纯构建候选。 The four tables share one rule for column order and widths; the owner check, the layout token and the command are the same. The arguments are narrowed to those of an arrangement before the shared rule reads them."
+      "reason": "仅前台稳定可见的文件树补读已展开目录，忙碌和暂停时不重复发起。"
     },
     "internal/app/filetree_host.go:*App.consumeFileTreeReport": {
-      "digest": "70da556058e1abb95c2ee142d4ad19bc74f573b41c39f913b72edab16327075d",
+      "digest": "1ba1430aed4e944a3a3797f8fa42bee1d314ba7a69da31791c4c6d07b92987c8",
       "kind": "execution",
-      "reason": "先校验挂载、回报和投影，再交给文件树语义端口。列布局和菜单同样绑定原帧。 文件表格的原挂载和场景继续校验，释放后使用该类标签的列令牌发出原命令。 The bound on a reported coordinate is the shared one in viewstate, unchanged. The four tables share one rule for column order and widths; the owner check, the layout token and the command are the same."
+      "reason": "原生滚动只接受场景、行和版本匹配的报告。列和语义动作仍经命令执行，逐项核对来源。"
     },
     "internal/app/filetree_projection.go:*App.fileTreeFrameToken": {
-      "digest": "e5906fb9d2b14e54bab03977aafe0c0cf062a8aa3f09b13ebbe74667b85764f3",
+      "digest": "6491cd2fbecafe8f952430200d275a91caafb1bb7f43a9bbea5f55bb626ad505",
       "kind": "execution",
-      "reason": "H16：原场景/比较/选择/过滤/配置/任务与reading版本冻结，迟到菜单和控件不能借新目标。 同类型文件表格布局变化使旧文件树投影失效，不改变文档与列表阅读版本。 2026-12-23：帧令牌包含整个选项值，其编码覆盖每个字段，有测试逐字段确认。"
+      "reason": "帧令牌涵盖行、过滤排序、目录任务、阅读位置和布局版本，旧动作必须重新核对。"
     },
     "internal/app/filetree_projection.go:*App.fileTreeFrameValid": {
       "digest": "88de3fb7037ca70552dd90a53532264cd0540fa8039c6a92170bf61fb5e3218c",
@@ -5728,23 +5603,8 @@
     },
     "internal/app/filetree_projection.go:*App.projectFileTree": {
       "kind": "execution",
-      "digest": "624c877a0b32a4d5895304115776a1549f53ea3029c0013fd942da32ce83c2d2",
-      "reason": "文件树从同一份列表取得高亮和渲染行，比较标记或统计可用性改变时重建行缓存。同名目录与文件保留独立行键。原宿主持有展开、阅读和选择，点击提交 file.select，排列提交 files.sort，路径列表禁用文件夹优先。过滤占位符、悬停样式和字体仅供展示。 新增与删除的最长宽度分开传递，只用于列宽。行缓存键和命令不变。 2026-12-23：过滤、范围、形态和排序控件提交各自的请求类型，参数内容和键序不变，仍按本帧固定键发出。 2026-12-23：加载提示与禁用条件改用统一的等待恢复查询，不改变控件请求。 2026-12-23：加载与禁用条件合并为一个等待恢复查询，控件请求不变。 2026-12-23：待恢复标志中的文件位置改问 placePending，只影响占位显示，不发请求。 It only draws; the key of the rows changes with the palette as before. The colors come from the palette in use instead of functions of the application; the roles asked for, and their fallbacks, are the same. The font of the region is read by the typeface package from the same settings. Whether rows of the list react to the pointer is now read through preferences.Values.NoListHover; the value and what the host does are the same. The four tables share one rule for column order and widths; the owner check, the layout token and the command are the same."
-    },
-    "internal/app/filetree_projection.go:*fileTreeFrame.control": {
-      "digest": "9dc45f81f6dd2ed892f6960d949dd16d747d14cacebdf31b80cbdb0dfe653159",
-      "kind": "execution",
-      "reason": "H16：按钮和菜单共享固定原请求，界面只获有限键/文字。 2026-12-23：外观转换移到 itemControl，请求仍由菜单项登记。"
-    },
-    "internal/app/filetree_projection.go:*fileTreeFrame.item": {
-      "digest": "45250151116fd139f4883ac572393340986264827aecacbb51d6be2989feadb8",
-      "kind": "execution",
-      "reason": "菜单地址取原页面的仓库，预生成的请求按本帧键保存。 2026-12-23：填入原页面地址后交给 rawItem 登记。"
-    },
-    "internal/app/filetree_projection.go:fileTreeNodeKeys": {
-      "digest": "e98c548441a40001ffb3d943378a719e1414b7b7564c86f6e44b51c97db8d326",
-      "kind": "execution",
-      "reason": "H16：只计算可见领域节点键排序，不泄map或执行器。"
+      "digest": "1d17f639b489291bd6b802efc6ab32c5f6260364eaa4b6cd9ce45284e6c1ebbe",
+      "reason": "从显示清单生成行和控件，按实例、行版本、统计和装饰状态缓存，命令留在宿主。"
     },
     "internal/app/filetree_reading.go:*App.filesView": {
       "kind": "execution",
@@ -5752,89 +5612,29 @@
       "reason": "原生文件树切换场景前向旧页归还阅读锚点，按已保存的页状态安装新场景，保留报告过滤。 场景切换交给 readingMount，先保存旧页位置再释放；来源、归属和场景一次装入 pageSource。同一页换场景时先单独保存位置，保留原有行为。"
     },
     "internal/app/filetree_reading.go:*page.captureFilesComponentPose": {
-      "digest": "faf0e1a217bb34c8a361d651dd2e7dad9e2cd8d50c8f52d869e8cdeee105f0df",
+      "digest": "801088cae0eefd21dcd551e5b9003f3d298e0e94233d44fc0e276e9b20222a08",
       "kind": "execution",
-      "reason": "H16：只捕获受限最终位置/anchor/known，禁止业务字段和任意helper，native预览列不进入保存。"
+      "reason": "只用已核对的原生位置替换列表值，不能派发选择或改变过滤。"
     },
     "internal/app/filetree_reading.go:*page.fileTreeViewport": {
-      "digest": "0c7293e9848f39572fbedccbdf70a85e1c8c41056af2b0892637d9db3da95f9f",
+      "digest": "ebc417ab76c4b2eae8e2ad3795c7a7bdbaa01b07a8edfb7d1b42ea9e5167ac26",
       "kind": "execution",
-      "reason": "H16：读取本实例/本代组件最终pose，或保留已安装标量。 文件树页接收和恢复值类型行锚点；恢复不触发选行。"
+      "reason": "读取已合并的文件位置和锚点，缺少组件时回退到页面值。"
     },
     "internal/app/filetree_reading.go:*page.filesComponentPose": {
-      "digest": "ac7e2f87819af82f7c5bc43bb5156a083468c8d2e8bec1cf5f37a7518ef87bd7",
+      "digest": "fcbe9ab12a7bc3d7d538d20e550adf53b2bfeab5376ee99eae77caf0f5f6e581",
       "kind": "execution",
-      "reason": "H16：自owner/scene/实际flattened数据及展开版本/恢复/坐标围栏，拷贝page不能借原native状态。 H16终审：最终primitive读取在roots空且要回到的文件位置待安装时拒绝native零位置，原行80/anchor在metadata加载后仍直接恢复。 2026-12-23：空文件树且等待恢复时仍不采用组件位置，避免覆盖存档。 2026-12-23：空文件树等待恢复时仍不采用组件位置，只合并查询。 2026-12-23：空文件树且文件位置仍待读取时不采用组件位置，判断改问 placePending。 The bound on a reported coordinate is the shared one in viewstate, unchanged."
-    },
-    "internal/app/filetree_reading.go:*page.resetFilesReading": {
-      "digest": "1d04bfeeca47a878bb27901a14fc12095fabf6e8524c75949ae1d2fad6820bad",
-      "kind": "execution",
-      "reason": "H16：新正文显式默认位置并允许选择reveal，区别于恢复已安装viewport。 文件树页接收和恢复值类型行锚点；恢复不触发选行。"
-    },
-    "internal/app/filetree_reading.go:*page.restoreFilesPosition": {
-      "digest": "b3bd088e107fdbea510d89b60496d8e613205f8b8a472a2e2dd9426943852ce0",
-      "kind": "execution",
-      "reason": "H16：恢复只安装有限位置/anchor并推进代次，不执行选择/查询或请求焦点。 文件树页接收和恢复值类型行锚点；恢复不触发选行。 The bound on a reported coordinate is the shared one in viewstate, unchanged."
+      "reason": "核对所有者、场景、行、版本、坐标和等待状态后才接受原生位置。"
     },
     "internal/app/filetree_reading.go:fileTreeRowsToken": {
-      "digest": "2b0e5457f52fb771ac15c8cad5aa6c6bd5943091eee52c1fa15b273d61e5b5fd",
+      "digest": "a24977ed70219c9332bf23207eb3c23b22880fbf39d99fbe3d661968b6cdbcf9",
       "kind": "execution",
-      "reason": "H16：原page instance/树投影/展开revision决定实际可见行，任务seq不会虚构数据变化。 H16终审：还绑定实际roots backing/长度，手动清空模型即失效旧native行，不靠job代次或重命名伪造失效。 The chosen or opened rows are a rowset.Set, whose revision still moves once for each real change, so the tokens and the published choice are the same."
+      "reason": "组件令牌使用页实例、列表代次和目录展开版本，拒绝旧行报告。"
     },
     "internal/app/history_columns.go:*App.saveReadingColumns": {
       "digest": "242e864f1eb2358f2cf5516548c0694c1b8ee222c09d3a7482d917f6cf888384",
       "kind": "execution",
       "reason": "H16：history/files同一原执行checkpoint，真实保存后才saved；失败保留applied和旧耐久，同值可显式重试。 2026-12-24：呈现设置事实改为按登记的种类读写，内容、条件和先后不变。 It saves through saveColumns and publishes the same receipt afterwards."
-    },
-    "internal/app/tree_controls.go:*page.beginTreeFilter": {
-      "digest": "72d05744157508e544179cb4558ef8729dc93d90b3ea3c91bf974e4ab3a94803",
-      "kind": "execution",
-      "reason": "H16：filter临时展开与可保存已应用基线分开，清除恢复基线不是命令重放。 2026-12-23：过滤文字改读选项值，展开基线规则不变。"
-    },
-    "internal/app/tree_controls.go:*page.revealTreeFilter": {
-      "digest": "36c93f3d6105fd889b5e6d01988cbca8bf09af036c8ccd25a1627d0259a38d39",
-      "kind": "execution",
-      "reason": "H16：仅自动显露匹配已加载父路径，不为未知目录创造需求。 2026-12-23：过滤与形态改读选项值，不新增目录需求。"
-    },
-    "internal/app/tree_controls.go:collapseFileTree": {
-      "digest": "f94e156d75e8c6da46158f16e4431c9dee989d6fa65532910819ff1dabf67eba",
-      "kind": "execution",
-      "reason": "H16：原正式发布清展开/取消原需求，先捕获pose并推进版本，不写native cursor。"
-    },
-    "internal/app/tree_controls.go:expandLoadedFileTree": {
-      "digest": "12ffd8134e96c7adb9308e6151de0e523bcd090a66e1df2ffdff9fc56466b2c5",
-      "kind": "execution",
-      "reason": "H16：只展开真实已加载/完整索引，保持scope/文件；先捕获primitive。 2026-12-23：全部范围的判断改读选项值。"
-    },
-    "internal/app/tree_controls.go:fileTreeAllCollapsed": {
-      "digest": "42e398a813a1553387e7006dae09c4a7a49439a83e561239830050243f0f0ace",
-      "kind": "execution",
-      "reason": "H16：仅查询可见根目录已应用展开，无写入。"
-    },
-    "internal/app/tree_controls.go:fileTreeHasFolders": {
-      "digest": "3ec263d0ba628a191cf4b3e460ba719a65bd9538954012e9a3a327b810ea27aa",
-      "kind": "execution",
-      "reason": "H16：纯可见folder判定，未知/空模型不启动IO。"
-    },
-    "internal/app/tree_controls.go:sidebarClosed": {
-      "digest": "e0cffc433124557d8872f8bbefc1c1684fe9c9a78801fe9444f2beae83b0143b",
-      "kind": "execution",
-      "reason": "H16：原sidebar应用/过滤展开值纯查询，不参与文件派生读取。 F1 2026-11-14: Read expansion map from target projection page. 2026-12-24：按有无过滤选择展开表的判断移入状态值的 Closed，仍是纯查询。"
-    },
-    "internal/app/tree_directory_commands.go:fileDirectoriesState": {
-      "digest": "243ee09cc5e5adc90f1b348f3a8b35ab6d70bcd452464bc61bc5d04080fef0fc",
-      "kind": "execution",
-      "reason": "H16：只读克隆实际展开/加载/错误及256候选上限。 2026-12-23：平铺判断改读选项值。"
-    },
-    "internal/app/tree_directory_commands.go:fileDirectoryPaths": {
-      "digest": "f8da53b421cf6a58cca3f99a5d67f79371abb91c58b8e0353bb77c8cf203269d",
-      "kind": "execution",
-      "reason": "H16：纯已知目录遍历，递归意图保持压缩，不在解析时读Git。"
-    },
-    "internal/app/tree_directory_commands.go:fileTreeToken": {
-      "digest": "077786ef0c88c2a3113e2e5caf6b24c19549b868b1906602112ba79929b00991",
-      "kind": "execution",
-      "reason": "H16：原page实例/树投影/展开revision版本，旧native candidate链已删。 The chosen or opened rows are a rowset.Set, whose revision still moves once for each real change, so the tokens and the published choice are the same. It numbers the page through commandIdentity. Building the history projection was only a way to get that number; the projection is built when the list asks for it."
     },
     "internal/filetreeui/runtime.go:*Runtime.ColumnsOutcome": {
       "digest": "ca267f045e1ff49bfd5c36b590173e09dd8847ab63ae2e6dc7a65a639d9b32c3",
@@ -6283,8 +6083,8 @@
     },
     "internal/app/filebody_surface_projection.go:*App.projectFileBodySurface": {
       "kind": "execution",
-      "digest": "7dcc0b424316d8b04636c08d0f5e40b86295496c402c834e8a73f401f5aa327c",
-      "reason": "预览比例按钮沿用 fileBodyFrame 的冻结目标，点击只请求 image.zoom reset。 空范围与过滤无结果只提供原页 comparison.configure、files.filter 请求，冲突版本继续 file.side。 适合窗口提交 image.zoom fit，大文件按实际两侧大小决定是否提供 file.load，不扩大读取权限。 全文和收起上下文从图标改为菜单项，仍提交带正文令牌的 diff.expand，勾选状态来自原全文判断。 2026-12-23：空列表提示改读选项中的过滤文字，清除按钮仍提交 files.filter。 页面类型改用同名同值的具名常量，取值和比较不变。 It only draws. The colors come from the palette in use instead of functions of the application; the roles asked for, and their fallbacks, are the same. The palette is taken once instead of for every icon. It only draws. The choices for the context, the markers and separate wrapping come from the preferences package, with the same values and defaults. The function decides nothing else than before. Asks the comparison for the same facts instead of reading fields of the page. Nothing else changes."
+      "digest": "0d840faf322521eba5ac53e5b7fb77e31cfc7558bab13b3123c8c7d9a40c4ca2",
+      "reason": "正文空态和短路径取同页列表派生值，保持加载、失败、过滤条件。"
     },
     "internal/app/filebody_surface_projection.go:*fileBodyFrame.control": {
       "digest": "407e0d6ed55e9812773530bec72c52066b4d3dc20a43cace3a3b37c17a546f60",
@@ -7532,9 +7332,9 @@
       "reason": "H21：目标已切但旧快照仍显示时，严格按原source self-owner/scene/文档/同安装版回收至原display快照；不把旧pose写给新live提交。 The bound on a reported coordinate is the shared one in viewstate, unchanged."
     },
     "internal/app/detail_requests.go:*page.archiveDisplayedFilePose": {
-      "digest": "f360f0929acd36bb4e22453c75e4b9d2009c98a90182943bebcc72f33691b21e",
+      "digest": "8da0ec060e7d82a55910e34e2875db6420ff0597e36ff9e0ccc54a304cbc328e",
       "kind": "execution",
-      "reason": "仅向本页同文件、同文档版本的只读详情快照复制经原控件校验的阅读位置，文件树另校验行版本。 2026-12-23：核对的已显示快照移到详情槽位，仍只向本页同一快照写回位置。"
+      "reason": "仅按已核对的组件报告更新保留画面的文件位置。"
     },
     "internal/app/detail_host.go:*App.detailScene": {
       "digest": "302c6c229f2f51fc39de1a6942668b023e8082e596478eae9a17a2f747eb9f26",
@@ -7548,8 +7348,8 @@
     },
     "internal/app/detail_host.go:*App.projectDetail": {
       "kind": "execution",
-      "digest": "986ec7e339b884b5f979df0bdf63a72da723a4eb1728685ff5c1378acd97bc9e",
-      "reason": "查看比较行时保留历史与详情分栏，按实际显示的目标投影单提交信息或比较端点；旧快照继续冻结操作。 向提交详情标题和元数据投影本区域的可选显示覆盖，原比较端点、操作及正文插槽保持。 详情区仍核对页面与仓库目标，同一次编码生成控件键和独立命令参数。禁用项不注册请求。 从详情提交中按原角色选择姓名和邮箱，仍生成相同的身份动作，不读取其他页面或触发 Git。 比较详情沿用只读身份投影的合并判断。父链接冻结目标 ID，工作范围和详情最大化仍用原命令参数及帧守卫。 仅从当前读取与快照投影等待提示和空态，完整记录经原页面的 layout.panel 控制，文件树仍用 detail.mode。 将同一投影已核对的评论开关同步给工作区布局，不重建评论模型，不增加命令或修改分隔偏好。 延时提示只在任务已有起始时刻且超过阈值时出现，保留上次已显示内容和原选择守卫。 信息收起且正文有命中时为原 layout.panel 按钮加底色和提示，命令参数不变。头像值来自只读投影。评论区按内容取高只传布尔值。 头像颜色随当前主题投影。 2026-12-23：只把过滤文字的读取改为页面选项值，条件不变。 2026-12-23：恢复提示显示存档的位置和任务错误，控件禁用条件不变。 2026-12-23：禁用条件合并为一个等待恢复查询，提示不变。 页面类型改用同名同值的具名常量，取值和比较不变。 It only draws. The colors come from the palette in use instead of functions of the application; the roles asked for, and their fallbacks, are the same. The font of the region is read by the typeface package from the same settings. Only the helper that normalizes the language or the hash length moved to the preferences package. Looks a commit up among the favorites with bookmark.Index, which compares kind, target and path as before. It only reads. It asks historyread.FixedRevision itself; the wrapper that only called it is gone. The text that finds a person comes from searchterm.Identity, which has the same rule. Asks the comparison for the same facts instead of reading fields of the page. Nothing else changes."
+      "digest": "917c93bab942fbb15c8f1e921e7e8258b8dcd6fe945d7ace43d48aa3c37aa4e7",
+      "reason": "详情空态从当前页文件数和过滤值计算，保留工作区、模式和加载状态限制。"
     },
     "internal/app/detail_host.go:*App.detailFrameValid": {
       "digest": "add1478fc7d8ddb6aaa32f7862b7ebd365e899d8b10864409b94f2cb039d1980",
@@ -8167,9 +7967,9 @@
       "reason": "H26：主题值参数在UI安装私有副本，Context.Theme可写能力不能回到Core theme/themeBase或prefs，无持久状态/回调。"
     },
     "internal/app/detail_read_result.go:*App.beginDetailRead": {
-      "digest": "21f3d7184168a29a4a49bf6c10a3ee22ec614c7321979ea8b4d87da0ed656b3e",
+      "digest": "11a09a27fec7bc03d71767b015941b6c2b880b28859c63695891752138dad3b9",
       "kind": "execution",
-      "reason": "详情读取在原 Git 绑定中解析工作区基准。清单、树及正文共用此基准，最后核验 HEAD，过期结果不进入正文发布。 2026-12-23：任务启动后才登记到详情槽位；未获准入时不动正在进行的读取。失败、取消或结果被拒都会结束本次读取并保留目标，统计和版本侧读取不占用槽位。 2026-12-24：逐项核对：历史选择改用按类型的取值函数读取，条件、写入和先后不变。 页面类型改用同名同值的具名常量，取值和比较不变。 The chosen or opened rows are a rowset.Set, whose revision still moves once for each real change, so the tokens and the published choice are the same. The file is read by filecontent, which knows no page; this function still compares repository, binding, revision and path before it installs the result. It asks selectedPage whether the execution selects in this page's history instead of reading that intent itself; an execution without a selection still gives no page. Reads the two commits through the function of the comparison package, with the same repository and the ones already known."
+      "reason": "读取计划冻结列表请求，启动时恢复目录读取，统计失败只更新错误，不覆盖已显示行。"
     },
     "internal/app/detail_read_result.go:*App.detailReadCurrent": {
       "digest": "e103e24974fdef1ef94c4ec26af1aecdc24efc1aa0b405123434a95540fdcafa",
@@ -8177,24 +7977,24 @@
       "reason": "详情核对原来源、工作树和比较版本。固定 OID 比较可跨 HEAD 更新完成，保留实例、正文、任务和绑定校验。 统计结果核对仓库、页面、比较、选择代次、任务槽和执行绑定；允许同一提交内改选文件。 统计令牌只对原选择有效。 2026-12-23：详情任务另要求槽位仍归本次读取，目标被替换后迟到结果不再发布；原有仓库、页面、选择、任务和绑定核对都保留。 2026-12-23：版本侧请求改从详情等待目标读取，仍按指针核对，目标被替换后迟到的版本不再发布。 2026-12-24：逐项核对：历史选择改用按类型的取值函数读取，条件、写入和先后不变。 The test for the same repository, comparison or mutable revision is the one that readtarget now holds, unchanged. The chosen or opened rows are a rowset.Set, whose revision still moves once for each real change, so the tokens and the published choice are the same. It asks selectsHistory instead of reading the intent; the comparison is the same."
     },
     "internal/app/detail_read_result.go:*App.detailResultMatches": {
-      "digest": "8a80d767a3bb84308f36af5da17838e5dfdfdfd8e74a500ef584dda8170806c4",
+      "digest": "8275b15cc5791b8eb8c9b8db90723e03e632a9a5ea5f7bfa6edcf8e6347f43cb",
       "kind": "execution",
-      "reason": "保留原任务、选择及来源守卫。工作区正文、路径和提交按准备好的实际基准核验。 The file is read by filecontent, which knows no page; this function still compares repository, binding, revision and path before it installs the result."
+      "reason": "核对读取计划的版本、模式与已缓存目录键，拒绝其他读取的结果。"
     },
     "internal/app/detail_read_result.go:*App.installDetailResult": {
-      "digest": "54a5c42195f362f9cf7acfafb43dcf57d625949c1553b5414277c385f3de81c9",
+      "digest": "b9ec4fa31615a28a16e8ffae9f9f79ba0bf1b4bbae286c1018455cd6d7365e85",
       "kind": "execution",
-      "reason": "在原受控发布中一起安装已解析的工作区端点、提交、清单和正文，保留同一阅读目标的有效预览。 2026-12-23：范围改为替换选项值，仍在同一发布中安装。 2026-12-23：成功后清空等待目标；浅克隆边界没有读到文件，保留要打开的路径。版本侧结果不清除详情目标，失败分支的字段处理与原来一致。 2026-12-23：清空等待目标时只在有文件可显示或停在浅克隆边界时留下要回到的位置，正文安装随即使用；没有文件时随读取结束，页面不再一直等待。版本侧请求在成功或失败时撤下。 Completed commit, file statistics, mode, side and preview are installed by replacing the page state at the points where the fields were set. The order against the target, the list and the file content is unchanged. The file is read by filecontent, which knows no page; this function still compares repository, binding, revision and path before it installs the result. Hands the two commits that were read to the comparison under the new name."
+      "reason": "按读取类型安装清单、目录和增量统计。统计补齐保留用户最新选择，切模式恢复各自位置。"
     },
     "internal/app/detail_read_result.go:*App.installSnapshotDetailResult": {
-      "digest": "a8e4c267d31f00fb8d4d9ebe9047132b53072b00ee0b39245d8f9b46ff8d2284",
+      "digest": "a1ce022b8176b076366e2c101d0333814fdc6fe8e4078c57bcb9316ff8b13796",
       "kind": "lifecycle",
-      "reason": "快照与命令交付共用详情安装路径和已准备的阅读状态。后台刷新沿用原显示代次和草稿守卫。 2026-12-23：快照安装后丢弃要回到的位置改用 dropReading，时机不变。 A failed or finished read reports to the external state by replacing the value: Failed and Settled do what the two field writes did, at the same places."
+      "reason": "恢复详情核对快照后，以保存的位置和锚点生成新列表值，不触发用户选择。"
     },
     "internal/app/detail_read_result.go:*App.prepareDetailRead": {
-      "digest": "d59e695fc8010510b084b313abc4dfa52d6325821c2aeefa89c835ba508c296d",
+      "digest": "cc91758f60ebb546ddd9b9ee827fb5ceabe34261f2cd685e525166285b8f0e77",
       "kind": "execution",
-      "reason": "按当前会话快照准备清单请求，文件历史仍保留跟随和范围，比较页统一使用目标解析。 2026-12-23：读取范围和形态改为只读选项值，是否读取全部路径的判断不变。 2026-12-23：模式和要打开的文件从详情等待目标读取，请求内容不变。 2026-12-23：请求中的版本侧改从详情等待目标读取，读取参数不变。 2026-12-23：文件过滤路径取自已生效查询的 Path，与同一处使用的 Tips 同源；文件页创建时即写入该路径。 页面类型改用同名同值的具名常量，取值和比较不变。 The chosen or opened rows are a rowset.Set, whose revision still moves once for each real change, so the tokens and the published choice are the same. Asks the comparison for the same facts instead of reading fields of the page. Nothing else changes."
+      "reason": "停止被取代的目录读取，从阅读目标生成清单请求，复用对应版本的目录副本。"
     },
     "internal/app/detail_read_result.go:*App.publishCommandDetailResult": {
       "digest": "f7b0ee5ee152f5af013d40b1916dac168746cadbd689c7c5c24640ac156534c0",
@@ -8258,8 +8058,8 @@
     },
     "internal/app/history_read_result.go:*App.installHistoryReading": {
       "kind": "execution",
-      "digest": "f0ab86df0ee724cca845a5bbe6b263d33d769a44df64e2a4af86a587a747b245",
-      "reason": "Installing a replacement history selection ends any temporary inspection and clears the two-item filter before remapping the graph cursor."
+      "digest": "b25cebf9fde750ce300b7883f37aecd5abf255ba4e9da6cffc1aea66c0904572",
+      "reason": "仅完整列表可复用详情，重新选择历史提交时一起丢弃访问快照与比较临时目标。"
     },
     "internal/app/history_read_result.go:restoreHistoryReadingAnchor": {
       "kind": "execution",
@@ -8373,8 +8173,8 @@
     },
     "internal/app/command_availability.go:buildCommandAvailabilityProfiles": {
       "kind": "execution",
-      "digest": "6ca482c53d1566dc3edf6e6aea620f650230f0b8ca789225509246a821cc80be",
-      "reason": "以只读关闭范围计算判断指定标签是否有可关闭的目标，保护主历史并保持原命令准入。 SSH 帮助仅在当前 SSH 面板打开时可用，由同一规则供查询和执行检查。 浏览命令查询与执行共用面板打开条件。 登记模式复用仓库管理面板的草稿可用性观察。普通历史的筛选输入命令沿用页面编辑准入。 2026-12-23：历史筛选的不可用条件改用统一的等待恢复查询，提示文字不变。 2026-12-23：历史筛选的不可用条件合并为一个只读查询，提示不变。 关于面板的规则移到 about 包；功能提供的可用条件按命令接在原来的公共规则（关闭中、归属、窗口）之间，顺序不变，重名直接报错。 功能的规则改为按规则标识登记一次，仍放在关闭中、归属之后和窗口之前；多条命令共用一条规则时不再可能缺条件，与已有规则重名直接报错。about-link 的结果逐项对照相同。 页面类型改用同名同值的具名常量，取值和比较不变。 The rules of the updates and of restarting are declared by their features, with the same checks before and after them. The three rules of the logs moved to their feature. The three rules of the connections come from their feature. A windowless rule checks closing and the owner and leaves the window to the rule itself. The former profiles had no owner check; none of these commands needs a repository or page, so it refuses nothing. The rule of repo.browse moved to its package. It keeps closing, the owner check and the same reason. The three profiles of themes are declared by their package; the others are unchanged. The rule for the version file window is declared by its package. Opening a repository still waits for the dialog of a save, whose slot now comes from the export engine. A rule that a feature marks First is asked before the repository, as the rule of the version files was; closing still comes before it. Two rules are given by the feature. catalog.edit keeps its own, which asks the feature for the same reasons and does not need a free window. Closing and archiving ask the same rule by its own name. A feature may state the rule for its own commands under result-selection. Rules are found by command, two for one command stop the program at its start, and commands without one keep the rule of the application. A page of results asks its own feature why nothing can be selected; a page of history keeps the rule it had. The panel is still refused first. The rule of comparison.swap is declared by its feature, for that command only. The others are unchanged."
+      "digest": "9c24cae039d08fd1fe4ae564e59649c784b8f5139d3ced8780a941f6e3e471b0",
+      "reason": "文件命令由功能的可用性规则检查页面和目录，移除重复判断，其他规则不变。"
     },
     "internal/app/command_contracts.go:UICommandContract.clone": {
       "digest": "5d978ca56d95461a53b0860c19ab7e680e68c4ab7c3885d11a40a9a6bc8f39f5",
@@ -8442,9 +8242,9 @@
       "reason": "G2b2b：仅对已注册精确ID绑定原无ID参数typed resolver；共享最终正式绑定，不转旧分派或通用apply。"
     },
     "internal/app/command_routes.go:buildFormalCommandRoutes": {
-      "digest": "41895d547dd7f675639ae8cdb2201f23490417e7c16b1391f46000881a795710",
+      "digest": "90075b93587f4f987a245b91493aabc5985a70483f34815f08e15da7e5201c78",
       "kind": "execution",
-      "reason": "history.latest 与定位共用 location 处理器和选择结果。 files.sort 绑定现有文件视图解析、目标和提交路径，结果为 reading。 2026-12-23：四条 files.* 各自登记处理器和请求类型，共用执行构造、发布和 reading 结果。 2026-12-24：内核独立成包，自动化查询返回的错误写明字段名，内容不变，仍只读自动化上下文。 辅助路线不再需要判断关于链接；其余只改名。about.link 的面板控制属性由功能定义给出，值不变。 The tag route is gone because the feature's registration makes the same one: tag.open, repository result, resolved target, the action open-tag and the owner. updates.cancel and app.restart left this table for their features. The restart keeps its control over the application through its definition. Copying, exporting and canceling of the logs are routed by their feature. A step is a control of the application. The profile and configuration routes went to the feature; settings.apply keeps its handler and result. The route of repo.browse is gone; its package registers the command. The route of theme imports is bound by its package. The routes of activity.panel and operations.receipts moved to their features. The export handler is gone; its two commands are declared by the export package. The routes of settings.edit and interface.zoom are gone; both run through the common route of features. The others are unchanged. The route of the four preference commands is gone; they run through the common route of features. The others are unchanged. blame.open left the location route because its feature prepares it. The other routes are the same. Registers one route for search.navigate, which goes through a page of results or of commits."
+      "reason": "六条文件命令归功能注册，保留 tree.expand 的共享分派，侧栏继续走原路线。"
     },
     "internal/app/command_routes.go:candidateCommandRoute": {
       "digest": "c539adcc4867a208f3ebc26d09e84f483a9b3dba6517c2af84aab878d01d82f6",
@@ -8497,9 +8297,9 @@
       "reason": "G2b2b：具体location/tag/page/结构意图协调保持同一原根；叶项分别正式处理器，非旧switch或递归userOperation。 A tag without history goes through the tag package's preparation with the same owner and action. It stays one sidebar.navigate command, in the same place among the alternatives."
     },
     "internal/app/command_routes.go:prepareTreeCommand": {
-      "digest": "1a417689a15fbbd883ed42f6da2e50d15046970f9b2276f24a8facc696b78fe6",
+      "digest": "7437e2ba84aec54dc633b3dfd84a0f6231e983eaae75d691ad24ed167f7c8ed8",
       "kind": "execution",
-      "reason": "G2b2b：sidebar/files明确目标分别原正式结构或目录处理器；缺tree合同直接失败，无混合兼容分支。"
+      "reason": "仅文件目录分支使用解析后的宿主和意图，沿本次命令执行，保留仓库归属。"
     },
     "internal/app/command_routes.go:prepareTypedCommand": {
       "digest": "3e8824daa201c555f1387e9877935f4719aea92e48631aeea7653d9475805d8a",
@@ -8588,13 +8388,8 @@
     },
     "internal/app/filetree_projection.go:*App.fileTreeRowMenu": {
       "kind": "execution",
-      "digest": "a3c28ea22688db0ba4539ea61e0e05caebe36f0fddd0ec90f27719fc135d4ae7",
-      "reason": "从原文件树行分别绑定文件历史及 Blame 的版本路径，仍通过原快照令牌核对菜单项。同名目录只提供路径复制，文件菜单按真实路径生成。"
-    },
-    "internal/app/filetree_projection.go:*App.projectFileTreeRows": {
-      "digest": "152bc21aa25b39cd881760ac8926e6fc3fa8277b6a92183e1491cbcc6474d128",
-      "kind": "component",
-      "reason": "接收本帧已确定的文件列表，按同一比较的行副本映射图标、颜色和行数，统计失败保留未知值。仅文件行展示变更，同名后缀只进入渲染值，不修改 Git 原始记录、节点路径或选择目标。 分别记录新增和删除的最长文字，零值不占宽度，不修改 Git 记录。 It only draws. The colors come from the palette in use instead of functions of the application; the roles asked for, and their fallbacks, are the same."
+      "digest": "c870be9d9b38bb2fa3643a1ee949ede50bdc8a637eda3c50f7d689361fb2cd37",
+      "reason": "在目标仍可见且帧有效时生成独立菜单，历史与归因按实际文件侧别确定目标。"
     },
     "internal/app/history_projection.go:*App.historyFrameTokenForMenu": {
       "kind": "execution",
@@ -8733,8 +8528,8 @@
     },
     "internal/app/workspace_state.go:captureInputs": {
       "kind": "execution",
-      "digest": "c96036c31db5c2f3e414610ee3c23b7620c1175b1ae75090709186dd84a7c079",
-      "reason": "编辑中的过滤条件索引归属页面输入，暂停与进度保持会话内。 2026-12-23：过滤文字从选项值取出。 2026-12-23：原有字段名照旧写出，条件取自已生效查询，输入取自 draft，列表复制后返回。 页面类型改用同名同值的具名常量，取值和比较不变。 Saves and restores what the search feature describes. The fields of the file are the same; a page that is not a search page no longer gets a scroll position nothing had set. Saves and restores what the comparison describes. The fields of the file are the same."
+      "digest": "1824174fbf770fdf6ff7744a091fdf6a20aa194b619d1bb2b983c7504940c965",
+      "reason": "工作区输入从当前列表选项读取过滤草稿，比较草稿仍由比较功能提供。"
     },
     "internal/app/workspace_state.go:workspacePath": {
       "kind": "execution",
@@ -9582,9 +9377,9 @@
       "reason": "统一安装页面和仓库有序集合；仅在实际前台实例变化时撤去待交接的键盘焦点。 关闭仓库时按实际安装后的实例列表释放已移除的监测对象，不等待前台轮询。页面切换、焦点、命令收据和恢复顺序不变。 在原工作区提交点，只有从已打开仓库变为零仓库时记录内存回收的最早时刻，不保存状态或触发新命令。普通切页、关闭部分仓库与拒绝的请求均不安排回收。"
     },
     "internal/app/filetree_host.go:mountedFileTreeCommands.Choose": {
-      "digest": "ac381aabff383903293edbfc60efdcb727ccf44eb15977afcc4a6ba17d941d72",
+      "digest": "9371832dbc7c76038067046b24df15b9d3281a390ded0cb45424881b552ed3c3",
       "kind": "execution",
-      "reason": "仅提交原帧或该帧指定行的菜单请求，按投影键精确查找。"
+      "reason": "根据当前行重建可用动作，拒绝未知键，携带原来源走受守卫的执行入口。"
     },
     "internal/app/filetree_host.go:mountedFileTreeCommands.Expand": {
       "digest": "3b769bb5f6edbccb653f46591a97028f972718daf219d7a8b276e830c84001ba",
@@ -9592,19 +9387,19 @@
       "reason": "树展开只翻译展开项和原树投影版本，经过挂载命令入口。"
     },
     "internal/app/filetree_host.go:mountedFileTreeCommands.Filter": {
-      "digest": "c777910ee3c63fc5db48e1812ee678573e572c892827136604a8c7e5dd61f588",
+      "digest": "ef135723d65bb59f5a0a08376d07b65a5122921035967f5f327c1b05a3ab7e68",
       "kind": "execution",
-      "reason": "过滤值提交 files.filter，地址从原挂载取得。 2026-12-23：改用 files.filter 自己的请求类型，仍先核对本帧文件树。"
+      "reason": "过滤框提交 files.filter，显式空字符串与未给参数区分，绑定挂载页。"
     },
     "internal/app/filetree_host.go:mountedFileTreeCommands.SearchAll": {
-      "digest": "86fbca170c9e5e0e5183a45bfc1d60952f5771012b3c943ada4e7ed2eace9c7a",
+      "digest": "a6eebaf29143ca3860ec47e68e189f8494864850ce7fdecb756410794c0223f5",
       "kind": "execution",
-      "reason": "提交筛选走 files.scope 的 all 范围，保留原页面。 2026-12-23：改用 files.scope 自己的请求类型，过滤文字随同一请求提交。"
+      "reason": "搜索全部路径通过 files.scope 提交范围和当前输入，异步读取由命令管理。"
     },
     "internal/app/filetree_host.go:mountedFileTreeCommands.SelectFile": {
-      "digest": "a02230a4bbeed7ca1fd20a0584052d1004f57b84c17b39cff065c00a35ac6b07",
+      "digest": "2f2524dd537b624544bbb09dcf8df01946f8e4ce79ad470e1f9762ad658a1d7f",
       "kind": "execution",
-      "reason": "先校验原投影中的非目录行，再将同名文件行标识还原为仓库相对路径，提交 file.select。"
+      "reason": "选择前验证当前节点是文件，去除内部键前缀后提交 file.select。"
     },
     "internal/app/filetree_host.go:mountedFileTreeCommands.execute": {
       "digest": "db0c6d0bcd0b5dd825484a0a79ab7a798cde40a51c0bd9d78633a87f633af6a0",
@@ -9762,9 +9557,9 @@
       "reason": "查询和回执使用与准备、执行一致的查找令牌。普通历史读取统一定位阶段，各列表在令牌对应的行和输入上计数，仅返回允许的摘要与公开目标，不泄露原文。"
     },
     "internal/app/cli_ui_state.go:*App.cliUIState": {
-      "digest": "b927ea3cdc6293d87507534a4d32da8fe27dd94b05c8f40b3041ec8412e0c327",
+      "digest": "3e12d48116ff2bbf03761358972e21476b4fefcde04d905265ece13268c76c48",
       "kind": "execution",
-      "reason": "保留前台、来源、登记及内容权限。显式申请 search 仅对本机提供条件，两种查找投影复用同一次位置查询。作业仍按当前列表报告，文件高亮和已展示正文分别读取。页面读取包含刷新来源阶段。可替换筛选期间报告可编辑，暂停补全操作。 2026-12-23：已选中未读完的标记改从详情等待目标读取，返回字段和判断不变。 2026-12-23：readiness 的判断拆成三段：任务进行或来源刷新中为 loading，有错误为 failed，之后仍有未读完的恢复才是 loading。读取失败不再被待恢复位置盖住。只读，不改状态。 输出的类型文字不变，仍是只读查询。"
+      "reason": "CLI 按同一份显示模型报告高亮行，读取中不把已安装正文的路径误作新选择。"
     },
     "internal/app/list_find.go:*page.historyFindPlan": {
       "kind": "execution",
@@ -10556,11 +10351,6 @@
       "reason": "只读取快照里实际显示的出边，构建独立整数索引，保留折叠、汇合和边界几何。 仅为已分离的原始行解析父提交位置。跳过经过的线段，保留原行序与按完整 ID 的末次匹配。",
       "digest": "8019c137c74f98f9537c76187d8027ac4c4c1bae2ef6be037ee56f70f33551af"
     },
-    "internal/app/tree_directory_commands.go:sidebarRowsProjection.directoryStates": {
-      "kind": "execution",
-      "reason": "F2：UI目录投影从脱离有效值读取，不返回live session；公开数组都是当前稳定key/expanded值。 从当前仓库本次观测的只读侧栏行生成独立目录摘要。",
-      "digest": "190a4657fecd7ec92f82f4fb09e71256af0eb2047f601dbf1ac8b28b944f7280"
-    },
     "internal/app/detail_host.go:*App.projectCommitInfo": {
       "kind": "component",
       "digest": "9f2d27f2cc312bb11b78b3a4db7f6abf25548254126733ac7cc35de8f004004c",
@@ -10635,21 +10425,6 @@
       "digest": "93a0b238d6242656d7cf2dcd26c0186cad8eae543bcddfea328cb3a11277e7e2",
       "kind": "execution",
       "reason": "共用版本路径对，新增、删除和空树的不存在侧仍显式留空。 It asks historyread.FixedRevision itself; the wrapper that only called it is gone."
-    },
-    "internal/app/filetree_reading.go:*page.changeFilesMode": {
-      "digest": "b3f95e9997182a08698fcce1d7f0d6ad07c5bd3d96b42b7c62389490118f8f51",
-      "kind": "execution",
-      "reason": "成功的 detail.mode 发布保存旧模式的视口及目录，并安装同页同一比较的目标模式状态。"
-    },
-    "internal/app/filetree_reading.go:*page.savedOtherFilesMode": {
-      "digest": "3dfc047946d3a9084d03651b932a25e47385cea57f4ed5f7b3eed6f9553c404b",
-      "kind": "execution",
-      "reason": "只从当前页和同一比较读取指定备用模式的脱离视口。"
-    },
-    "internal/app/filetree_reading.go:cloneFilesModeReading": {
-      "digest": "0450a7443a6c59aeadd65ff47ce07b48a871f21ca111de630ecd4aa98e8d53df",
-      "kind": "execution",
-      "reason": "复制备用视图的目录列表，避免工作区值借用页面的可变切片。"
     },
     "internal/detailview/snapshot.go:cloneValues": {
       "digest": "73d455e0693074fa8ac0201ae9688547bf987fd742f58fc795c55134bc70b0fd",
@@ -10813,8 +10588,8 @@
     },
     "internal/app/ui_command_panel.go:*App.commandSuggestions": {
       "kind": "execution",
-      "reason": "折叠候选仅从本次命令所属页面按可折叠及已折叠集合取值，完整图索引须校验当前提交成员，隐藏行或无有效索引时扫描全部提交。通用候选只读取原页面与仓库快照，在本次调用内去重、按原评分及字典序保留前 200 项。精确输入恢复未过滤列表。命令 ID 仍完整按注册顺序返回，剪贴板、导航和任务等专用来源保留各自边界。不保存表单或执行建议。 侧栏默认排序仅推荐 name 与 recent，文件夹优先使用独立布尔参数。 The logs suggest their own values. Names the two export commands and takes the listed paths from the versions state; suggests the same values. Reads defaults and candidates from the sidebar package, for the repository of the form. The lists are the same. Reference names, kinds and badges come from refname; the session still decides which snapshot they are read from.",
-      "digest": "1cedb12b030b4868920f59f1f54d632a9e4240c0a22a1620a28a8846eb4ab241"
+      "reason": "目录候选取树键，路径候选取未过滤清单副本，保留原数量限制。",
+      "digest": "d9bb440c6c7aa6df908191398744d4b6cd6fdd9e827b1c49b7b7919649cc655f"
     },
     "internal/app/ui_commands.go:*App.UICommands": {
       "kind": "execution",
@@ -10858,8 +10633,8 @@
     },
     "internal/app/ui_state.go:*App.observeState": {
       "kind": "execution",
-      "digest": "c9062295d85c4b4af4e92ed0fd0b1b577f8248a973843886b54c6a14c62cda67",
-      "reason": "页面历史搜索观察值只包含条件副本、读取状态和计数，不启动搜索或补全。 公开已生效的头像来源与形状，不包含文件夹、邮箱或图片。 2026-12-23：待恢复标志与归因摘要从查询方法取得，公开字段不变。 2026-12-23：待生效模式改从详情等待目标读取，公开字段不变。 2026-12-23：页面是否已有内容的判断改从 State.Lines 取归因行，公开字段不变。 2026-12-24：侧栏观察字段改从状态值读取，公开字段不变。 2026-12-24：状态标记写明字段名，运行标识、序号和指纹的计算不变。 2026-12-24：逐项核对：读取、历史定位改用按类型的取值函数读取，条件、写入和先后不变。 关于面板是否打开改从 about.State 读取，只读。 正在打开提交的 Blame 执行改由 opensFromBlame 判断，条件相同，公开字段不变。 页面状态仍输出相同的类型文字。 The history state of a tag page asks the content whether it is of the page's target. The published value is the same. About and freshness have types of their packages with the same JSON keys and values. The avatar settings are read through Known as before. The answers about updates and restarting come from their features with the same fields. The task slot is the same one. The logs summarize themselves. Their following slot is still left out of the tasks. Program, server, check and form come from the connections as copies; the answer has the same fields. Reads the state of the browser from its package; the JSON fields are the same. The editor reports itself, and the list of themes has the same fields. A copy of the state is handed out. The history and the activity panel report themselves. The records still stay out of the state token, and the clock of the animation out of the state. Reads the notice of a saved file and the version file window from their engines; the JSON fields are the same. A running command of a feature that carries a lifecycle in its target is described by a copy of it, as the reading commands of the application are. The form, its numbers and the openers come from the settings package in the same shape. Forms are copies. The reports of favorites and sidebar come from their packages and are made of the same values, for the page that is described. It only observes. The path to open is read from the state of the catalog. Reference names, kinds and badges come from refname; the session still decides which snapshot they are read from. The file is read by filecontent, which knows no page; this function still compares repository, binding, revision and path before it installs the result. The query for the selected Blame line is built in blameNavigationState, including the command that opens a commit. The fields are the same. Reads the same facts from the search state and the slot of the file around a match."
+      "digest": "2046fb5609adfd68cf345cfa128790a7a527244e979392b5a2c09f8300e68add",
+      "reason": "状态查询用列表摘要、展开目录、任务与列快照，区分未读取和读取后为空。"
     },
     "internal/app/history_selection.go:historyProjection": {
       "kind": "execution",
@@ -11103,8 +10878,8 @@
     },
     "internal/app/reading_reuse.go:sameReadingTarget": {
       "kind": "execution",
-      "digest": "240b013d778ea1ebf6c648e3088b385edee446a7a13fd1ac3aa70da0d0bb8c11",
-      "reason": "先核对统一身份，再检查实际展示模式和可变内容的复用限制，临时查看不冒充完整比较。 页面类型改用同名同值的具名常量，取值和比较不变。 The file is read by filecontent, which knows no page; this function still compares repository, binding, revision and path before it installs the result. Asks the comparison for the same facts instead of reading fields of the page. Nothing else changes."
+      "digest": "0cbee86475b6f787245f2c00dcf24928e1c8bb05ee48302045a643c5af1b5b78",
+      "reason": "复用子模块页时仍要求单文件及对应文件模式，不改变目标判定。"
     },
     "internal/app/reading_target.go:*App.openPreparedReading": {
       "kind": "execution",
@@ -11178,8 +10953,8 @@
     },
     "internal/app/object_ui.go:*App.objectUI": {
       "kind": "execution",
-      "digest": "6a78ae4a9f78b8c0ebfd20dfaeb2a62298b01cc6b01b0c9664d96d2b97046240",
-      "reason": "已显示地址沿正文模型保留清单路径和侧别。列表、摘要和前后移动使用实际显示表格，普通列表提交 history.select，比较列表只提交 comparison.inspect，不替换原比较。将有限的页面地址翻译为稳定命令，其余查询只读投影，不输出私有草稿。 文件查询和前后移动使用当前投影顺序，选择仍提交 file.select，独立查询选中项不受过滤遮挡。清单分页只读已加载行，按实例、页面、比较与文件投影校验续页，不展开目录或重放选择。 高亮、行状态、相邻项和文件地址使用同一清单。续页校验选中路径与树版本，正文预览只影响阅读地址和视图令牌。 页面类型改用同名同值的具名常量，取值和比较不变。 It asks historyread.FixedRevision itself; the wrapper that only called it is gone."
+      "digest": "8fb4db59c8b21f0d2da68af81997c845faeda7dc3dee90ceb891d9cebcb6d1a0",
+      "reason": "文件翻页、前后移动、选择、行统计和地址共同使用显示列表与应用后的排列。"
     },
     "internal/app/object_ui.go:*App.openObjectRef": {
       "kind": "execution",
@@ -11886,95 +11661,10 @@
       "digest": "40f658fa20ffbdf054357204f57146a322cf5ac43833ba58e24de9f6d5a6d0b3",
       "reason": "返回固定大小的居中格，不含交互。"
     },
-    "internal/app/files_view_commands.go:*App.prepareFilesRead": {
-      "digest": "b5422cbb99a3683ec94ef1d511b9004591aef9748b8e7893db8d79fc4b5c708f",
-      "kind": "execution",
-      "reason": "2026-12-23：只判断修改后是否要先读取全部路径；要读取而没有窗口时拒绝，不启动任务。"
-    },
-    "internal/app/files_view_commands.go:*App.prepareFilesView": {
-      "digest": "250d27507bd93815f9d236131734fc8021c402ca96e10e2bfcb84d87c7690a54",
-      "kind": "execution",
-      "reason": "2026-12-23：四条命令共用的准入：所属页面、可用性、读取中状态和目录视图版本；只返回冻结的目标。 2026-12-23：文件视图命令在等待恢复时仍拒绝，只改查询写法。 2026-12-23：等待恢复、待生效模式和已选中标记改用槽位查询，准入不变。 The chosen or opened rows are a rowset.Set, whose revision still moves once for each real change, so the tokens and the published choice are the same."
-    },
-    "internal/app/files_view_commands.go:*App.resolveFilesFilter": {
-      "digest": "367c15df85c7d3eb9ab805bfd821383bdd7f9a627f3bcf7a6225d9dec5bbf915",
-      "kind": "execution",
-      "reason": "2026-12-23：缺省过滤文字按清除处理，只准备修改，不写页面。"
-    },
-    "internal/app/files_view_commands.go:*App.resolveFilesLayout": {
-      "digest": "1fb69fe2e30605c2935cdb2d23a95f55b985de5b36f7f79281022969feaf6a32",
-      "kind": "execution",
-      "reason": "2026-12-23：文件树未加载时拒绝，形态修改交给读取判断，不写页面。"
-    },
-    "internal/app/files_view_commands.go:*App.resolveFilesScope": {
-      "digest": "24e590219df743ef2dd51899fe929b7f87fa450c2c56ac76707617b16db6056a",
-      "kind": "execution",
-      "reason": "2026-12-23：只接受已加载的文件树，可同时带过滤文字，不写页面。"
-    },
-    "internal/app/files_view_commands.go:*App.resolveFilesSort": {
-      "digest": "98ff28352d695a4ce5628bdabf4615fcd90ea0fdf7d481b2d6bbfdd9cffd0ff0",
-      "kind": "execution",
-      "reason": "2026-12-23：至少指定一项，未指定的一项取当前值，只准备修改。"
-    },
-    "internal/app/files_view_commands.go:*filesViewIntent.taskGuard": {
-      "digest": "994bd4f30de17a363edcff1fc1baf569c702b80ed90bd165b5f2237d4ec267f4",
-      "kind": "execution",
-      "reason": "2026-12-23：把任务代次交给原文件视图守卫，不放宽条件。"
-    },
-    "internal/app/files_view_commands.go:*page.relistFiles": {
-      "digest": "ca8e7c6b3cc1db37de866f397653f5b3ee696eea465ad471abbbd1fdb50dc1d7",
-      "kind": "execution",
-      "reason": "2026-12-23：只在发布内调用，有目录时重新发布已加载目录，否则重建变更列表。"
-    },
-    "internal/app/files_view_commands.go:filesParameters": {
-      "digest": "2ad8e3d35446bb5e1b85c91e4893067504388c750b25134b27acc0f31b4f41aa",
-      "kind": "execution",
-      "reason": "2026-12-23：为四条命令追加相同的目标参数声明，没有行为。"
-    },
-    "internal/app/files_view_commands.go:filesFilterDefinition": {
-      "digest": "171563213b8a857688e23700db7da8d97d876d26b6b81ea00b61ee80aa517ad2",
-      "kind": "execution",
-      "reason": "2026-12-23：files.filter 的静态定义，准入、合同和参数与迁移前相同。"
-    },
-    "internal/app/files_view_commands.go:filesScopeDefinition": {
-      "digest": "61a30df518e1e6da87813c8e778ce073908ed15f328945618a0a6e4491cdbed9",
-      "kind": "execution",
-      "reason": "2026-12-23：files.scope 的静态定义，准入、合同和参数与迁移前相同。"
-    },
-    "internal/app/files_view_commands.go:filesSortDefinition": {
-      "digest": "9c6cfb2b8538efa82f535068eaa11904071151d5dc369bf2ece8b9dc241cd28e",
-      "kind": "execution",
-      "reason": "2026-12-23：files.sort 的静态定义，准入、合同和参数与迁移前相同。"
-    },
-    "internal/app/files_view_commands.go:filesLayoutDefinition": {
-      "digest": "ec906eb0aba0dacda4bbc03d6751be19fb3cdfbe1d2911f0a1e795b3da0a46ce",
-      "kind": "execution",
-      "reason": "2026-12-23：files.layout 的静态定义，准入、合同和参数与迁移前相同。"
-    },
-    "internal/app/files_view_commands.go:filesFormDefaults": {
-      "digest": "2f3042ae9e9e010cde24222a0f98ccc0b2460e9c3206786be10eaacc1d9e80c4",
-      "kind": "execution",
-      "reason": "2026-12-23：从页面读取表单预填值，没有页面时与原来一样只给固定默认值。"
-    },
-    "internal/app/filetree_projection.go:*fileTreeFrame.filesItem": {
-      "digest": "fc251b35e3d994282a11b50f9e966af018a9b54b2173ca9411d2b73c06e0bb84",
-      "kind": "execution",
-      "reason": "2026-12-23：把 files.* 请求编码后交给 rawItem；请求自带原页面地址。"
-    },
-    "internal/app/filetree_projection.go:*fileTreeFrame.rawItem": {
-      "digest": "b78c1b31f76f5d0b0be192a9deec07587e7b54cc32153b843a4d5b66cd207c61",
-      "kind": "execution",
-      "reason": "2026-12-23：按本帧键登记固定请求，禁用项不登记，不执行命令。"
-    },
-    "internal/app/filetree_projection.go:itemControl": {
-      "digest": "57f66af8e0680eebacd05dcfc42eadf7d47a5ed1d01abc57292c4099a65a1e15",
-      "kind": "execution",
-      "reason": "2026-12-23：把已登记的菜单项转成按钮外观，不接触请求。"
-    },
     "internal/app/filetree_host.go:mountedFileTreeCommands.filesTarget": {
-      "digest": "96daa6835b99fc32983c6260a8b5b923d0534516385271e45416404a67e60a59",
+      "digest": "2b7f79f079b651c178196a53d6ad022989b32e3f9d5a17db44f8fea2a838f467",
       "kind": "execution",
-      "reason": "2026-12-23：从本帧守卫取仓库和页面地址，不读取当前页。"
+      "reason": "从挂载时的守卫提取仓库和页标识，防止切换后误用新页。"
     },
     "internal/app/filetree_host.go:mountedFileTreeCommands.submitFiles": {
       "digest": "261ccc8d49757eeb7572f909727709c9bac620d3c008ee6f8cbad03b9f6d7e38",
@@ -12241,20 +11931,10 @@
       "digest": "b6dd470f9e38f8ee62dcbac83685437a88a1a975504e3abd15160f795ce5e689",
       "reason": "按类型读取执行携带的所属仓库，不做别的事。"
     },
-    "internal/app/files_view_commands.go:filesViewOf": {
-      "kind": "execution",
-      "digest": "fe6a52fccd2e8963c9a29a8ada544c9816831255cf5506d9b27d41e6755b1f94",
-      "reason": "按类型读取执行携带的文件列表目标，不做别的事。"
-    },
     "internal/app/reader_commands.go:readerOf": {
       "kind": "execution",
       "digest": "9ca97146034a4016b351141c64f9a6b03fd9aa1d7b088a00e5249ef642541817",
       "reason": "按类型读取执行携带的阅读器目标，不做别的事。"
-    },
-    "internal/app/tree_directory_commands.go:directoryOf": {
-      "kind": "execution",
-      "digest": "3c2535f5c4c9f44b3981bf25242211e66e57a32679668e5a328d4e54090bf5ba",
-      "reason": "按类型读取执行携带的目录目标，不做别的事。"
     },
     "internal/app/undo_commands.go:undoOf": {
       "kind": "execution",
@@ -12778,8 +12458,8 @@
     },
     "internal/app/page_restore_read.go:*App.restoreDetailPage": {
       "kind": "execution",
-      "digest": "eb7d1e33501e2da81c18eb455189b1f3376d8353e47ec1354a1d08860fabc79c",
-      "reason": "由恢复后的读取按类型拆出，逐句相同。门禁限定只能经类型表从恢复流程调用。"
+      "digest": "8d9c1f6f1be4826375120f6afe05759a79bb37b75b6c09154dd2784f9b3fa8e4",
+      "reason": "恢复工作树单文件时建立该路径的列表，再交原正文恢复入口，不重放选择。"
     },
     "internal/app/page_restore_read.go:*App.restoreHistoryPage": {
       "kind": "execution",
@@ -13228,8 +12908,8 @@
     },
     "internal/app/external_pages.go:*App.readExternalPage": {
       "kind": "execution",
-      "digest": "7af5a5ffd0b15baea748dc56265c3d2429c3f72f45ecd79e93844151da1f2073",
-      "reason": "Unchanged apart from reporting a resource failure through externalFailed. The read keeps its display and page key, so a late result cannot replace a page the user touched."
+      "digest": "87c866dce701e601626ca818b7a7a30bd925755044074dde14bbf84b6b7ec843",
+      "reason": "外部刷新使缓存目录失效，同时清除其顺序，不改列表选项。"
     },
     "internal/app/external_pages.go:*App.repositoryFreshness": {
       "kind": "execution",
@@ -17188,8 +16868,8 @@
     },
     "internal/app/keyboard_pages.go:*App.keyboardPlace": {
       "kind": "execution",
-      "digest": "0cf256fa25df2b15a23e8b2bb7b99830dccbc9ad076fb73202fd5157c0320822",
-      "reason": "It describes what is in front: whether a panel or the palette covers it, and which lists, text and context the page has. It only reads. Reads the same facts from the search state and the slot of the file around a match."
+      "digest": "dbbbf4654be9ae4109ae76558f93746d65f713df6dce1e390c458ae86018f6b8",
+      "reason": "键盘上下文以当前清单长度判断可读性，仍排除忙碌、大文件、子模块和错误。"
     },
     "internal/app/keyboard_pages.go:*App.keyboardSnapshot": {
       "kind": "execution",
@@ -21968,8 +21648,8 @@
     },
     "internal/app/task_guard.go:*App.typedTaskGuard": {
       "kind": "execution",
-      "digest": "4629fc6c2fe951eaedd87f181afd532e16a5f47cd82e9f97f62ac21fa098d6fb",
-      "reason": "Moved to its own file and otherwise the same: each kind of prepared target answers for its own background reads, and an unknown one falls back to the history selection."
+      "digest": "5b33d895fbb50c274b8e4b62f0de2e00c361830aa88238bd1b920af0093086d6",
+      "reason": "文件任务通过功能 Reader 核对代次和目标，移除只识别旧目录意图的分支。"
     },
     "internal/app/blame_host.go:*App.blameFrameToken": {
       "kind": "execution",
@@ -23243,8 +22923,8 @@
     },
     "internal/app/comparison_pages.go:*page.showDetails": {
       "kind": "execution",
-      "digest": "329183fc1f4f48a781d0bdc8949909b847d07644363c5e1e92a40f713f7fdfb4",
-      "reason": "Starts the details with a fresh view and parks the read that follows. Only looking at a commit and going back use it, inside their commit."
+      "digest": "67e3567e102a92efad880ec78fa038778ea719e88e50f5948b46e47935ad6d7d",
+      "reason": "临时查看在详情切换时清空当前文件视图，排序选择保留，等待目标一起安装。"
     },
     "internal/app/comparison_pages.go:availabilityContext.comparisonHost": {
       "kind": "execution",
@@ -23293,8 +22973,8 @@
     },
     "internal/app/comparison_pages.go:comparisonHost.ShowCompared": {
       "kind": "execution",
-      "digest": "f3846f100f20639ac4f54b323e7671185bb4312211bdf6442892c749d50fdd07",
-      "reason": "Inside the comparison publication restore the previous ends, selection, file options and reading target from the saved visit, then park the detail read."
+      "digest": "140b73883c9555d491848a0ea4996bfe5efc7e1acaffeff95d7be3d3b8d75469",
+      "reason": "返回比较的提交内恢复旧文件过滤、目录和另一模式的位置，继续使用当前排序。"
     },
     "internal/app/comparison_pages.go:comparisonOptions": {
       "kind": "execution",
@@ -23605,6 +23285,1076 @@
       "kind": "execution",
       "digest": "257f546f51a1e5c345a3a196a9fa278f2c2f86580319f2a75c9245ba04a1c33f",
       "reason": "Install the prepared scope, parent and direction during publication, mark changed selections and park the detail target. Only the feature calls this host method."
+    },
+    "internal/app/directory_derived_read.go:*page.endDirectoryRead": {
+      "kind": "execution",
+      "digest": "324f9701e21ee7be197daa2cb19113361d061a7fd0b4f309f8cf4193718033ee",
+      "reason": "只清除运行时目录读取标志，不合成命令或回执。"
+    },
+    "internal/app/file_list.go:*App.displayedFiles": {
+      "kind": "execution",
+      "digest": "05eb489ed5152027d761cd9ff2340f2c956483c4818de67be24b6765595253a1",
+      "reason": "正文未交付时从已接受请求取高亮路径，详情切换时不沿用旧选择。"
+    },
+    "internal/app/file_list.go:*page.listedTarget": {
+      "kind": "execution",
+      "digest": "e7240b8586d96ee2b3269c1f361d01c47c11bced0ec3b8141e1009b3fd8ffbff",
+      "reason": "文件树按版本和侧别生成源码目标，变更行按比较和清单路径生成补丁目标。"
+    },
+    "internal/app/file_list.go:treeKey": {
+      "kind": "execution",
+      "digest": "29853dff9eb30d3fa27b3af1a1dda741e1ec4b099251ecd83608e483b1b1a899",
+      "reason": "用仓库路径和当前比较的实际版本标识目录缓存，保留工作树目标规则。"
+    },
+    "internal/app/files_host.go:*App.filesPage": {
+      "kind": "execution",
+      "digest": "d156052520da724e95efe3e8bbfe9ba255de7a838b8001bfe12ade39f1392910",
+      "reason": "向功能提供当前比较、请求、选择代次及等待标志，不改页面。"
+    },
+    "internal/app/files_host.go:*App.resolveFileFolders": {
+      "kind": "execution",
+      "digest": "8ca3df00fa31475025f8adda2608f022f1cbaa82982b644cceef8d73d2286325",
+      "reason": "校验仓库、页面和关闭状态后交文件包准备展开意图，不在宿主直接改目录。"
+    },
+    "internal/app/files_host.go:availabilityContext.filesHost": {
+      "kind": "execution",
+      "digest": "7e0f323969dbdc888a537914f8ce7a6a4f134fcf7db2a48c302abbb27d463858",
+      "reason": "将命令解析出的目标页和显式指定标记绑定为宿主，避免从前台重取。"
+    },
+    "internal/app/files_host.go:fileTreeToken": {
+      "kind": "execution",
+      "digest": "566b504090b30d633da97d060ee2e04809d301e3f99f797f4294b9255448249a",
+      "reason": "从页面实例和列表版本生成投影令牌，不执行文件操作。"
+    },
+    "internal/app/files_host.go:filesHost.Binding": {
+      "kind": "execution",
+      "digest": "02d7251ff8af7c2b1b2fdc7896239118c0d0994ef97ed2ecafe2fd84101f1e41",
+      "reason": "只为已选定位置取得任务绑定，失败交命令处理。"
+    },
+    "internal/app/files_host.go:filesHost.Columns": {
+      "kind": "execution",
+      "digest": "587fa19b531668dad6f2ac51152612ee08903a08a85cbc9f52425eba0062b266",
+      "reason": "读取当前标签类型的文件列设置，布局由列命令负责提交。"
+    },
+    "internal/app/files_host.go:filesHost.Entries": {
+      "kind": "execution",
+      "digest": "6844e4576060cff3d364d255a0a72eade40d76f9bcfd59fe73a9df72914b55f3",
+      "reason": "在界面线程固定仓库和版本，后台回调只读 Git，不捕获可变页面选择。"
+    },
+    "internal/app/files_host.go:filesHost.InstallFileList": {
+      "kind": "execution",
+      "digest": "c87a599cc5dd1a52b5b915cd6e45ec82cd0380733c9f3b2b1852968d25a09f9c",
+      "reason": "仅供文件功能在提交内安装新列表并同步保留的详情画面。"
+    },
+    "internal/app/files_host.go:filesHost.Page": {
+      "kind": "execution",
+      "digest": "b121276f3e3ad42f1bacd1778e3f61eb6a0c79318080b2f4126d6391802eec1d",
+      "reason": "汇入经核对的文件视口，将仓库不可用与普通读取忙碌分别报告，列布局只受前者和恢复阶段约束。"
+    },
+    "internal/app/files_host.go:filesHost.Place": {
+      "kind": "execution",
+      "digest": "6153f06004d5b2e5635d749eacfc5a3c85c3ff36f178f9aa6f7d3fbd28926817",
+      "reason": "缺少目标时返回空守卫，有目标时使用同一仓库和页面的实时守卫。"
+    },
+    "internal/app/files_host.go:filesHost.ReleaseFileFocus": {
+      "kind": "execution",
+      "digest": "ee4c650d97dac8c87a29f63f0a65b4681ae339f34dc882514a8cbbdac5aca580",
+      "reason": "仅文件命令准入后取消待处理的键盘转移。"
+    },
+    "internal/app/files_host.go:filesHost.SetColumns": {
+      "kind": "execution",
+      "digest": "4031a0e961b88ceab3ad0f38ad31338d020d80203632f919953752d2141dedc2",
+      "reason": "文件列命令的提交只替换所属标签类型的文件列，沿用其余布局。"
+    },
+    "internal/app/files_host.go:filesHost.SetFolderRead": {
+      "kind": "execution",
+      "digest": "981f2e0a1abee16b56df60cb2bebd08b6143859ecbc7f1104e0c2e1433f89fa2",
+      "reason": "仅由功能交接目录读取的运行时信息，保留同时发生的列表变更。"
+    },
+    "internal/app/files_host.go:filesHost.Slot": {
+      "kind": "execution",
+      "digest": "7e47f830682dfe53ceadcf746654370fce84b3ce7726707a7b4911bb4240341a",
+      "reason": "提供当前页目录任务槽，不另开任务或跨页共用。"
+    },
+    "internal/app/files_host.go:filesHost.Token": {
+      "kind": "execution",
+      "digest": "17423fc8fd0b35e8f0ccc554f9da8db73624a0d3b732bda4fcba9150f8b34f8e",
+      "reason": "将文件命令令牌委托给同一投影身份计算。"
+    },
+    "internal/app/files_host.go:filesHost.refused": {
+      "kind": "execution",
+      "digest": "6ad95661632c5be06d9f56326f1520fb043ee0938454d7c9b1f33cc2c66c34f1",
+      "reason": "区分显式目标和前台页的拒绝原因，等待恢复、切换详情和仓库不可用时拒绝。"
+    },
+    "internal/app/filetree_reading.go:*App.filesColumnsState": {
+      "kind": "execution",
+      "digest": "7255bbc8615fd231f27472cd61c7b3ec96cd48c432e24ca356647a81f4437299",
+      "reason": "只为阅读页返回所属标签类型的文件列查询快照。"
+    },
+    "internal/app/filetree_reading.go:*App.folderReadState": {
+      "kind": "execution",
+      "digest": "97a98e42b6dde4840c662cf792c8e69d84d2900b87306e209587262d9c10e4af",
+      "reason": "当前任务的种类交给目录摘要，区分补读与命令读取。"
+    },
+    "internal/app/filetree_reading.go:*page.leaveFilesMode": {
+      "kind": "execution",
+      "digest": "541033b942c0f2271ff43c510dbe0609bceb9b9e854f7197cdc8f391fe2a7134",
+      "reason": "切换详情模式保存离开时的视口和目录，只取同一比较的另一模式。"
+    },
+    "internal/app/filetree_reading.go:*page.listedFiles": {
+      "kind": "execution",
+      "digest": "00991f6b6fe4f0ea748930c706911b7a130b6b3655736cfd43586af862b7bc4c",
+      "reason": "只把有效滚动报告合入当前列表的副本，未安装时保持页面不动。"
+    },
+    "internal/app/filetree_reading.go:*page.shownFiles": {
+      "kind": "execution",
+      "digest": "e33c327b39ae0673a22c34e442db1ada7bd90ef197661e187b3c1d00eaa710b2",
+      "reason": "为保留详情计算显示位置并去掉活动读取，不改变正在打开的新目标。"
+    },
+    "internal/app/page_header_host.go:shortPathHint": {
+      "kind": "execution",
+      "digest": "0a642033b1434443823ac575a39679fa2da4ccf5417f2bd511b4130f9f22b02c",
+      "reason": "页眉短路径只保留首个区别目录和文件名，不参与目标身份计算。"
+    },
+    "internal/app/sidebar_list.go:sidebarAllCollapsed": {
+      "kind": "execution",
+      "digest": "f956d372aab4898d22095b6a42a5f2ca2e28af6eb8823f486b852a79a5d6e2e7",
+      "reason": "只有存在分组且所有标题和文件夹都已关闭才报告侧栏全部折叠。"
+    },
+    "internal/app/sidebar_list.go:sidebarRowsProjection.directoryStates": {
+      "kind": "execution",
+      "digest": "190a4657fecd7ec92f82f4fb09e71256af0eb2047f601dbf1ac8b28b944f7280",
+      "reason": "侧栏目录报告从当前行和展开状态投影，不再借用文件目录规则。"
+    },
+    "internal/feature/files/commands.go:*listing.Apply": {
+      "kind": "execution",
+      "digest": "f93ddca1de088a4f84192e103fbc5188151ee5f1f776700c9d8795c47bd2d52e",
+      "reason": "执行前复核列表目标与页面守卫，通过才归还键盘焦点并调用准备好的变更。"
+    },
+    "internal/feature/files/commands.go:*listing.Start": {
+      "kind": "execution",
+      "digest": "d257c1894bf001e96963a73f09755f9d1dbba979d07e25b5edfc290c5f7709f9",
+      "reason": "仅需补读时绑定 Git，从应用变更后的选项生成请求事实，执行终止释放宿主和绑定。"
+    },
+    "internal/feature/files/commands.go:*listing.TaskGuard": {
+      "kind": "execution",
+      "digest": "8f7b8168902dedda15e9f7b85dd2d4d033636040e679826ba5ee961bf0202725",
+      "reason": "异步列表必须同时匹配选项代次和目录槽代次，失去宿主或目标返回空守卫。"
+    },
+    "internal/feature/files/commands.go:*listing.arrange": {
+      "kind": "execution",
+      "digest": "9f8f66d9ed6cbcb3e549018699a6607fd0f9d3f7d6ebd7b1cc696ee750428540",
+      "reason": "对已读路径按原模式重排并揭示匹配项，不启动读取。"
+    },
+    "internal/feature/files/commands.go:*listing.filter": {
+      "kind": "execution",
+      "digest": "8d393af6d597740afc8fff4ce1e021a930f75647f18fd5f022828c3a80a0f0a0",
+      "reason": "清空过滤时停止目录补读，按选项变化决定重建范围或只调整显示。"
+    },
+    "internal/feature/files/commands.go:*listing.list": {
+      "kind": "execution",
+      "digest": "9f8643faa178622ebf9cd15a6aec68b50ed867d5e33a6dc9bfea4536a35c8694",
+      "reason": "全量读取前先提交输入，交付时核对目录键并以当前列表合并结果，提交失败报告错误。"
+    },
+    "internal/feature/files/commands.go:*listing.order": {
+      "kind": "execution",
+      "digest": "5a3a9590d43753836811cdc40af651c0bb640db3399062ffef3acdc344c0fd40",
+      "reason": "排序不变时保留行和位置，实际变化才重排并回顶。"
+    },
+    "internal/feature/files/commands.go:*listing.reading": {
+      "kind": "execution",
+      "digest": "efe766f4ca3de3982cbc303283834eac5540b65149872661f1ac2c0a7298d2ab",
+      "reason": "仅目标范围需要未加载的全路径时申请读取，无窗口拒绝异步请求。"
+    },
+    "internal/feature/files/commands.go:*listing.relist": {
+      "kind": "execution",
+      "digest": "ce191571c8a0d779d505e51ef7dd45ffc82c6f95ec36c39363db1bb9baa5b4da",
+      "reason": "将范围改动应用于对应模式的已有目录和清单。"
+    },
+    "internal/feature/files/commands.go:*listing.show": {
+      "kind": "execution",
+      "digest": "2e4a94823b1583889e38185723e3de335ff36ed978902abd3079dcd2c4925430",
+      "reason": "从同一对选项生成前后事实，在受守卫的提交内安装最新状态上的变更。"
+    },
+    "internal/feature/files/commands.go:*listing.stop": {
+      "kind": "execution",
+      "digest": "d8e9665dfb3d0e61c751f531e09798f9195684c963fb90482740384908f749a8",
+      "reason": "停止旧槽后推进选项代次并记录暂停标记，使旧读取失效。"
+    },
+    "internal/feature/files/commands.go:*subject.settle": {
+      "kind": "execution",
+      "digest": "bdf15643cb07419c898712a7de0bff8924a772e6390805bee071b9adb23e5665",
+      "reason": "回调只结算所属任务代次，清除读取及对应的批量展开标志。"
+    },
+    "internal/feature/files/commands.go:Defaults": {
+      "kind": "execution",
+      "digest": "2a84092a683547ebd37897cdf873ca6c48770cb49e1162916fcb23f0555bc6df",
+      "reason": "表单默认值只读取所示页面的过滤、范围、形态和排序。"
+    },
+    "internal/feature/files/commands.go:Feature": {
+      "kind": "execution",
+      "digest": "d2de12ff1f824f52146ac071f279663aa37a796b9dd23d6090afc73cc05f055e",
+      "reason": "六条命令及工作区部分集中登记。列布局沿用原面板遮挡检查，在校验具体列参数之前拒绝被覆盖页面。"
+    },
+    "internal/feature/files/commands.go:arrangeColumns": {
+      "kind": "execution",
+      "digest": "c69e3f3e3bb4eee627448251a94aed48d3b77a4444a12998890825a9c37bff89",
+      "reason": "仓库不可用优先于恢复状态和列参数校验，保留标签类型、列令牌及布局保存合同。"
+    },
+    "internal/feature/files/commands.go:filter": {
+      "kind": "execution",
+      "digest": "a9df9f893c635161ea99f21ba7f59dea04ee3419889db46f860bc0c69ef348c7",
+      "reason": "从显式字符串或空值准备过滤，不在准备阶段改列表。"
+    },
+    "internal/feature/files/commands.go:parameters": {
+      "kind": "execution",
+      "digest": "f0c6fc01c6126ca4db384fc096fb7a6afab596b4c190f936ad192c37202f06aa",
+      "reason": "在各命令自身参数后附加仓库、页面和投影令牌，保持公开顺序。"
+    },
+    "internal/feature/files/commands.go:prepareListing": {
+      "kind": "execution",
+      "digest": "56cb5b4da336b3748fd211f4c8cbd9733904a345eef3906235c842cf371b3b7f",
+      "reason": "先检查宿主拒绝原因和行令牌，再冻结命令对应的页面选择。"
+    },
+    "internal/feature/files/commands.go:reorder": {
+      "kind": "execution",
+      "digest": "31455df357bdbe0b6dae06bdd419f3671aa6512b2baa8bce84132470641f542b",
+      "reason": "至少指定一个排序选项，未指定的选项从当前列表保留。"
+    },
+    "internal/feature/files/commands.go:rescope": {
+      "kind": "execution",
+      "digest": "2a3c9ddf61c140b737d20609c1e0e56495599c00e1c9b4988645281e9ee79d37",
+      "reason": "仅版本目录可切换范围，保留同时给出的过滤输入。"
+    },
+    "internal/feature/files/commands.go:reshape": {
+      "kind": "execution",
+      "digest": "a2c72c0be37e95c4e19c87909ed4e129ccb3fc910689e81a48706a1eebe479ef",
+      "reason": "版本树未加载时拒绝改变形态，按目录类型决定是否需要全量读取。"
+    },
+    "internal/feature/files/directory.go:*Directory.Failed": {
+      "kind": "execution",
+      "digest": "708b8d98bccc5caa21567453bda530643e81809dfa2730c3bcede102bc5be0eb",
+      "reason": "返回排序后的失败目录键副本，重试顺序稳定。"
+    },
+    "internal/feature/files/directory.go:*Directory.Failure": {
+      "kind": "execution",
+      "digest": "4d0aec2418da6e223a017cdcac314c21f1f77760da642adf392cb5320d8c0843",
+      "reason": "只查询指定目录的错误文本。"
+    },
+    "internal/feature/files/directory.go:*Directory.Folders": {
+      "kind": "execution",
+      "digest": "bb5b640638b2c5d6998fe9521645d63c797f9184e66d2690d54e7de66fdc3ae8",
+      "reason": "交给文件选择的目录及条目均为副本，后台读取不能编辑页面。"
+    },
+    "internal/feature/files/directory.go:*Directory.Indexed": {
+      "kind": "execution",
+      "digest": "eadb7989a8987ce0650ef3d9ea9e6509569d9d04c0f2d5c73f56428403d8cc15",
+      "reason": "从完整路径构造目录索引，保留已知条目并排序新目录，不就地改原目录。"
+    },
+    "internal/feature/files/directory.go:*Directory.Key": {
+      "kind": "execution",
+      "digest": "ad0dd7f120d5ecb846afce71314a4e4a4a4f66978e2c94d18d53007f099797ec",
+      "reason": "只返回仓库和版本组成的缓存标识。"
+    },
+    "internal/feature/files/directory.go:*Directory.Loaded": {
+      "kind": "execution",
+      "digest": "f86474d7fcda5247a6bb7d8457b4b14d2388c28a1c6da879f98308ae0283f0d5",
+      "reason": "按目录是否已登记判断加载状态，空目录仍算已读。"
+    },
+    "internal/feature/files/directory.go:*Directory.Read": {
+      "kind": "execution",
+      "digest": "06b152b5527af9079e8b2def8a9f25fb415f01d7dc19e452fed7069d8c419c15",
+      "reason": "为后续读取复制目录、变更与全路径数据，缺少缓存时给空目录表。"
+    },
+    "internal/feature/files/directory.go:*Directory.Whole": {
+      "kind": "execution",
+      "digest": "8cc51214b99a208b34298698532e5636093b1e02f74bc09aae7a5c0b3014af15",
+      "reason": "只报告完整路径是否已经读完。"
+    },
+    "internal/feature/files/directory.go:*Directory.WithAll": {
+      "kind": "execution",
+      "digest": "87302b0984c9be441f10513c36047b5f1e488ae9b83d66ac65408fc617ce06e0",
+      "reason": "复制全量路径并标为完整，目录索引另按需生成。"
+    },
+    "internal/feature/files/directory.go:*Directory.WithFailure": {
+      "kind": "execution",
+      "digest": "6e29ff6226e1bbeb1ed765362c3de2fba33109da3dffb70de82ad2cca29a80bd",
+      "reason": "在副本上保存该目录的失败原因，保留其他目录。"
+    },
+    "internal/feature/files/directory.go:*Directory.WithFolder": {
+      "kind": "execution",
+      "digest": "5e1303a7d999b424aae333b0f9c341a18ed3806a834ecce7fe94a8d012c2f05a",
+      "reason": "新副本安装指定目录的条目并清除其失败原因。"
+    },
+    "internal/feature/files/directory.go:*Directory.WithFound": {
+      "kind": "execution",
+      "digest": "e5e3df7f5901a7a22ccd0b62eaa4e521c9f9de4e59f599eef8458ef126d171f1",
+      "reason": "合入定位文件时新发现的目录，保留并发已加载的条目，按需复制。"
+    },
+    "internal/feature/files/directory.go:*Directory.copy": {
+      "kind": "execution",
+      "digest": "70518bdc75aefc7668026268fb20abc3f568d367a13763d6a458ca84907594ba",
+      "reason": "仅复制本次可能改写的目录表与错误表，已有条目在包内只读共享。"
+    },
+    "internal/feature/files/directory.go:*Directory.files": {
+      "kind": "execution",
+      "digest": "ea9a45c36dcec6026aa3cdc2e7b43893c74180a3d9a37db7025dfb81e054ade7",
+      "reason": "按范围选择全部路径或按目录顺序收集已读文件，跳过目录节点。"
+    },
+    "internal/feature/files/directory.go:*Directory.withoutFailures": {
+      "kind": "execution",
+      "digest": "e9ed6e05986a6e7ebb9d5ba4eb9684aa18c36450ae90c2353d816d2b400cd74f",
+      "reason": "清除全量读取已解决的目录错误，原快照不动。"
+    },
+    "internal/feature/files/directory.go:NewDirectory": {
+      "kind": "execution",
+      "digest": "738518ca1c5c17d317e5dc5b5ff4611e64877aab36e5c76830cd984c1bfdd789",
+      "reason": "从读取结果建立独立目录值，保留仓库版本和比较身份。"
+    },
+    "internal/feature/files/directory.go:copyChanges": {
+      "kind": "execution",
+      "digest": "07294d24e4b7bb470bc4732f9c388b233123385687a59326653b85e82211e8af",
+      "reason": "复制比较变更表及非空统计，调用方修改不会污染已显示的版本树。"
+    },
+    "internal/feature/files/directory.go:copyFolders": {
+      "kind": "execution",
+      "digest": "ac87059bc78fb1469faf190ebffbe31e9727160ddb5d9a4fbba8816365728625",
+      "reason": "逐目录复制条目和统计，原始目录与返回值互不影响。"
+    },
+    "internal/feature/files/folders.go:*folding.Apply": {
+      "kind": "execution",
+      "digest": "723ee99d11afd2c62c93fa5e84efe318f7664c149643d739fe09b090892c841e",
+      "reason": "展开前复核守卫，区分全量、批量和单项，提交成功后才继续补读。"
+    },
+    "internal/feature/files/folders.go:*folding.Start": {
+      "kind": "execution",
+      "digest": "2673da435bf34e7915cea9c253d6b3a204e5fb433bb0e98ce63012cd6c547178",
+      "reason": "仅实际读取时绑定 Git，保留目录目标及请求事实，结束释放宿主和待处理集合。"
+    },
+    "internal/feature/files/folders.go:*folding.TaskGuard": {
+      "kind": "execution",
+      "digest": "bd0da853b1c91ff38889c69effcb5dac7cb6d085c516713b57e075956b632186",
+      "reason": "用仍匹配版本的页面守卫和本次目录槽代次保护交付。"
+    },
+    "internal/feature/files/folders.go:*folding.admit": {
+      "kind": "execution",
+      "digest": "2247b6426987a9c8360748b1641f567cc20efaf0503340e5f097371b1a344757",
+      "reason": "缺少窗口时拒绝读取，单目录补读不得打断正在配置的完整列表。"
+    },
+    "internal/feature/files/folders.go:*folding.closesAll": {
+      "kind": "execution",
+      "digest": "3d97b24dc700e1a08aca8a62cfe831e75f7a96bb10664a44f16faff101a9c290",
+      "reason": "只将无目标的单项收起判定为全部收起，排除重试和批量操作。"
+    },
+    "internal/feature/files/folders.go:*folding.effect": {
+      "kind": "execution",
+      "digest": "685f0b449f88166ac3b5ab71864e5f3c6c319d1d90a017687faa81cb94ad7944",
+      "reason": "将同一路径的目录前后摘要分别放进独立回执目标。"
+    },
+    "internal/feature/files/folders.go:*folding.here": {
+      "kind": "execution",
+      "digest": "02540b7a3738aef4fd7b76751191b288021054f43b3748b35347ec99e6ba9c97",
+      "reason": "在页面选择核对之外检查目录缓存键，版本消失或改变时拒绝发布。"
+    },
+    "internal/feature/files/folders.go:*folding.leave": {
+      "kind": "execution",
+      "digest": "388121b9c33a8327ac6e41f952b86cbe618b89825f96939311e5e9f61143661a",
+      "reason": "只停止已经不可见的单目录补读，保留全量任务。"
+    },
+    "internal/feature/files/folders.go:*folding.load": {
+      "kind": "execution",
+      "digest": "4bdd36cd72878462598c73b284650b3a17a4b7b2d3adbbd24264e7255b29f3c9",
+      "reason": "在界面线程取定目录入口和绑定，后台只读 Git，结果交给当前执行发布。"
+    },
+    "internal/feature/files/folders.go:*folding.next": {
+      "kind": "execution",
+      "digest": "da507b5da38e343a210a87874bbf66edd834dffd0de6b7dcf822e1874d42c97a",
+      "reason": "继续读取前复核目标，优先按重试队列取下一项，否则取打开但未读取的目录。"
+    },
+    "internal/feature/files/folders.go:*folding.now": {
+      "kind": "execution",
+      "digest": "27ce66b61d94b73ff6b0a95289661f5d85b41ecd61ecf8a64e1d7e2339a2c059",
+      "reason": "在提交点再次核对原始和实时守卫，返回实际安装后的状态令牌。"
+    },
+    "internal/feature/files/folders.go:*folding.one": {
+      "kind": "execution",
+      "digest": "194d87d447a0067146eba33951d241908c7a183bf663ff92c20239a9813fb7b3",
+      "reason": "由当前目录及打开意图计算单项事实，展开全部时先建立索引，重试保留未读失败项。"
+    },
+    "internal/feature/files/folders.go:*folding.publishFolder": {
+      "kind": "execution",
+      "digest": "06295e236bd0a7c9d9f79bd5873dadbe2a99d41b372af667a95ffaa7a52a6674",
+      "reason": "发布前复核版本，分别记录目录成功与失败，只有提交成功才继续下一目录。"
+    },
+    "internal/feature/files/folders.go:*folding.stopAll": {
+      "kind": "execution",
+      "digest": "b69172c6bab344573a265b89b634bdb218c4b8fba7645a9a2cb1c8fccaf057e7",
+      "reason": "关闭全部目录时停止展开引发的读取，保留列表范围自身需要的全量读取。"
+    },
+    "internal/feature/files/folders.go:Browse": {
+      "kind": "execution",
+      "digest": "0f7e14b26a4e943e674b41aa7d2cc711f727fa1d3444c53fc804924b285c20d8",
+      "reason": "为自动补读捕获页面选择和当前版本，不发起用户命令。"
+    },
+    "internal/feature/files/folders.go:Browsed.Current": {
+      "kind": "execution",
+      "digest": "6339a107910125d50b21ef91073724db3f3b07897eee7b859e6d31abfc38b73c",
+      "reason": "比较当前页面守卫与开始时的版本和选择，只报告是否仍有效。"
+    },
+    "internal/feature/files/folders.go:Expand": {
+      "kind": "execution",
+      "digest": "a4d4cc72604cc5888edeac30fa868d6a940434f6167144a0826f071ee1be5570",
+      "reason": "从共享展开命令准备单项或批量变更，需要补读时先走相同的准入检查。"
+    },
+    "internal/feature/files/folders.go:Page.folding": {
+      "kind": "execution",
+      "digest": "295d596ee57bd772f5774918983270a7773daabd01c0a2fc18c9d432e1819315",
+      "reason": "核对投影令牌并记录已浏览目录的版本键，不持有可写目录集合。"
+    },
+    "internal/feature/files/folders.go:Page.unfold": {
+      "kind": "execution",
+      "digest": "9fa9b2497af816cfa68b4fa5024cafecf9c9778ee39c091d859d0132a0f3902c",
+      "reason": "校验树、路径、范围、递归标志、可见性和读取能力后确定目录集合。"
+    },
+    "internal/feature/files/folders.go:Page.unfoldEach": {
+      "kind": "execution",
+      "digest": "85fc360b197d3bba3d25bbae74fe0e4da4e344597e3967b29842515cb0b48430",
+      "reason": "拒绝批量与单项参数混用，逐项检查并拒绝重叠目标。"
+    },
+    "internal/feature/files/folders.go:Page.unread": {
+      "kind": "execution",
+      "digest": "c69a0f1c91e4f8aee3138fdb0dd9e93ecf464b7303a0b08e9dc9bec88ceb5e74",
+      "reason": "仅未读且无已知错误的目录需要补读，已切全量范围时跳过。"
+    },
+    "internal/feature/files/folders.go:retry": {
+      "kind": "execution",
+      "digest": "e4b3eaa5917cb03c8f58cbc5a5c8d23f13ebeb5da9d8ccf219a3e1635c547d65",
+      "reason": "重试限版本树已失败的合法目录，空目标按序选择全部失败项。"
+    },
+    "internal/feature/files/host.go:*subject.live": {
+      "kind": "execution",
+      "digest": "19513671c6d5a1904a7a81c2fb7c46fc5c9c58130c517acda898ce19592d799b",
+      "reason": "复核模式、侧别、范围、比较、选择版本与等待状态，失效返回空守卫。"
+    },
+    "internal/feature/files/host.go:*subject.now": {
+      "kind": "execution",
+      "digest": "bb5ca2115ca12ee2c0b773533453c65daec4bfd260db2f14979a1f5355701766",
+      "reason": "通过原执行的 CommitGuard 安装一次列表变更并读取新状态令牌。"
+    },
+    "internal/feature/files/host.go:*subject.target": {
+      "kind": "execution",
+      "digest": "7994339ab81d998d44447c2c2ea1a0f0af1cfac9e3f137b5fbb1f0118967b3f7",
+      "reason": "以已绑定页面和有序比较端点构造事实目标，保持回执身份。"
+    },
+    "internal/feature/files/host.go:about": {
+      "kind": "execution",
+      "digest": "ccf19fe1f83168c5c11758c490c7db4ccba27117d30ecabd4eb9c1d7033a697c",
+      "reason": "准备时只取页面守卫和选择值，避免随后的切换改写请求身份。"
+    },
+    "internal/feature/files/observe.go:Page.Adjacent": {
+      "kind": "execution",
+      "digest": "f3428cf277c3570f6a59436230141647eb37344a478b7e0370486cad6ea68c35",
+      "reason": "按实际显示顺序前后移动，处理未选择和首尾边界。"
+    },
+    "internal/feature/files/observe.go:Page.Count": {
+      "kind": "execution",
+      "digest": "c0719f6d69b7bf2ce0eb05caf2fc7ce21633bdc067fc3564d0a87bcd9e06ae9a",
+      "reason": "有行投影时返回过滤后的文件数，否则使用源清单长度。"
+    },
+    "internal/feature/files/observe.go:Page.FolderRead": {
+      "kind": "execution",
+      "digest": "9dc2793a78d9d5f31bd2631f2a3985fc8bf3ac572bc9a8e4102a1c41f6169e73",
+      "reason": "仅报告正在读取的目录，列表配置自身的任务另由列表摘要描述。"
+    },
+    "internal/feature/files/observe.go:Page.HasChanges": {
+      "kind": "execution",
+      "digest": "cbfbe9cb80d42950dfe78906b09c2df1e3d58a460921a51b3f48f46548e4c816",
+      "reason": "仅在版本树仍对应当前比较时允许显示变更标记。"
+    },
+    "internal/feature/files/observe.go:Page.Highlighted": {
+      "kind": "execution",
+      "digest": "4f5eab9da0af4a97308edfdb233f8d7862406aef56d4335c1adc390960ac324d",
+      "reason": "按高亮路径优先查可见行，再查已加载文件，不改变正文。"
+    },
+    "internal/feature/files/observe.go:Page.Numbered": {
+      "kind": "execution",
+      "digest": "5af487e49e8d83786981684eebd3cea9fb848bda24fa3afbb7c75c13409b14aa",
+      "reason": "按当前列表来源和统计错误判断是否需要行数列。"
+    },
+    "internal/feature/files/observe.go:Page.Options": {
+      "kind": "execution",
+      "digest": "e72fb08e973d3072aba6e04aad437949d011fd4d9ee7db41bcc2e00b5474ee75",
+      "reason": "从当前模式和文件选项生成公开摘要。"
+    },
+    "internal/feature/files/observe.go:Page.Revision": {
+      "kind": "execution",
+      "digest": "b0ab3b4c59ce801c617e8a0eaab8c3693e024e1498d71339e123e18a07e32168",
+      "reason": "以详情模式区分版本树和变更清单。"
+    },
+    "internal/feature/files/observe.go:Page.Row": {
+      "kind": "execution",
+      "digest": "16cc2ca9dea939edc7451796478228a8993c9e62c85cd5495d3f383c809b7e09",
+      "reason": "仅叠加同一比较的状态和行数，保留版本树中原路径与对象。"
+    },
+    "internal/feature/files/observe.go:Page.StatisticsError": {
+      "kind": "execution",
+      "digest": "7aeb64382d64c4b83a3b214e79ae5ac0643b3b941ac388cd0794426bf5b22a43",
+      "reason": "隔离不同比较的统计错误，按当前版本和列表类型选择提示。"
+    },
+    "internal/feature/files/observe.go:Page.Summary": {
+      "kind": "execution",
+      "digest": "dce164568cc5c0e6a3ae3b45be7f404c61b493dd77ba2d2324c14e01488b5163",
+      "reason": "只为阅读页生成列表摘要，等待时区分目标选择与正在运行的范围读取。"
+    },
+    "internal/feature/files/observe.go:Page.changes": {
+      "kind": "execution",
+      "digest": "65f88297028f3894f896b447c13529e38b303e142359d1e69d61b997acb35c1d",
+      "reason": "仅在版本与比较匹配时在包内借用只读变更表。"
+    },
+    "internal/feature/files/observe.go:State.About": {
+      "kind": "execution",
+      "digest": "400cca8c09a1dc2fa4327c4f3a99a978aa3eff6c6feb0b874b298a436706edbf",
+      "reason": "单目录报告自身的展开与错误，批量报告完整度与已加载目录数。"
+    },
+    "internal/feature/files/observe.go:State.Folders": {
+      "kind": "execution",
+      "digest": "f29db3fcd9e5666622d105cfe708d101aa82448d4bfe756fdc8367a9245dddf0",
+      "reason": "按名称返回至多 256 个可见目录的独立摘要，区分折叠与未加载。"
+    },
+    "internal/feature/files/saved.go:Position": {
+      "kind": "execution",
+      "digest": "b93240eccff6580f62c04dea47aa62d583726aca0aacb1d474c4a8890ebc635a",
+      "reason": "直接还原行号、偏移和跟随标志，不提交滚动动作。"
+    },
+    "internal/feature/files/saved.go:State.Fresh": {
+      "kind": "execution",
+      "digest": "5d36939984d1cdf3e2e84eda34562f63abd3600f299d2a67747d0cc929e58a7d",
+      "reason": "切到新详情时丢弃旧过滤和目录位置，保留排序偏好。"
+    },
+    "internal/feature/files/saved.go:State.Leaving": {
+      "kind": "execution",
+      "digest": "9b7a72191cbb5e3d03af9191a84e9761b0a97da01f6c89a00d3f5e894a858b01",
+      "reason": "在模式切换时保存原视口与展开目录，按比较找回目标模式上次位置。"
+    },
+    "internal/feature/files/saved.go:State.Left": {
+      "kind": "execution",
+      "digest": "4b83fe51da8a491f08e02bb4e4026be47598660415e3d5d056aff8cea23316e5",
+      "reason": "只返回同一比较和指定模式的已存位置，复制展开目录。"
+    },
+    "internal/feature/files/saved.go:State.Restored": {
+      "kind": "execution",
+      "digest": "146d705847ffff53beccb5bcb20f24818b4f060988e02df500e402146d4cf58e",
+      "reason": "由正式存档字段恢复选项、展开目录和另一模式，重启不重放动作。"
+    },
+    "internal/feature/files/saved.go:State.Save": {
+      "kind": "execution",
+      "digest": "04b32a823030347f72916fc5531aa8d34b0efbf86841a5286ae1fb2e1b05a05c",
+      "reason": "保存过滤前的目录选择及布局排序，读取缓存不写入存档。"
+    },
+    "internal/feature/files/saved.go:State.Viewed": {
+      "kind": "execution",
+      "digest": "73a57a51356e6571c2c156380bcd7813e2cea3688a8c7ae5f9e038cffd0d2a6e",
+      "reason": "从临时查看返回时保留用户最新排序并恢复原文件列表视图。"
+    },
+    "internal/feature/files/saved.go:State.WithLeft": {
+      "kind": "execution",
+      "digest": "d2d51df4234509a3079d7ef2ac7f19c5a8c1caf3a4a6093b1ead39210e08436d",
+      "reason": "仅接受合法模式，保存另一模式前复制目录切片。"
+    },
+    "internal/feature/files/saved.go:kept.Save": {
+      "kind": "execution",
+      "digest": "a3d46a59891e0656b3ca9008537dd014e7ed9f9ef85f644e184424b776631ddd",
+      "reason": "供登记表往返检查使用，追加已保存的另一模式数据。"
+    },
+    "internal/feature/files/saved.go:restoreKept": {
+      "kind": "execution",
+      "digest": "288b207db53583028b994cd11666e288dc869bb5b634bedf41e5e14a2fe070d6",
+      "reason": "从单个存档部件直接构造列表状态，不依赖应用。"
+    },
+    "internal/feature/files/saved.go:savedPosition": {
+      "kind": "execution",
+      "digest": "e59cdc3b6a66f8556ec4819e6585b5ab999387241633f8b8de27d562337151be",
+      "reason": "将列表位置转换为工作区的既有字段。"
+    },
+    "internal/feature/files/state.go:Reading.copy": {
+      "kind": "execution",
+      "digest": "f46044d0fb3cb842992b095d7c79c7f4706c8aa4780cf032904342b91ab1ef71",
+      "reason": "复制读取中请求的视图，调用方不能修改当前列表的待应用选项。"
+    },
+    "internal/feature/files/state.go:State.AllCollapsed": {
+      "kind": "execution",
+      "digest": "8ba38b2a077b998af1896a637d4185d10173ca47188eee5d539de5ae100a92c7",
+      "reason": "检查根目录中是否仍有展开且可见的行，仅派生折叠按钮状态。"
+    },
+    "internal/feature/files/state.go:State.Arranged": {
+      "kind": "execution",
+      "digest": "76fede4931f5ff60db7efb167e29df7445db4eb090037cd793fc7d6a1b696e95",
+      "reason": "按版本模式、范围和布局重建行及路径提示，推进投影代次并按需展开过滤命中。"
+    },
+    "internal/feature/files/state.go:State.At": {
+      "kind": "execution",
+      "digest": "72c4ba12df6eee6e211851937690bd94a15c2cc7b6feeb86228cbe8a68748d85",
+      "reason": "仅记录组件实际位置和锚点，不发起新的滚动请求。"
+    },
+    "internal/feature/files/state.go:State.Canceled": {
+      "kind": "execution",
+      "digest": "6973e4178aba881a9df564ac7c3b38461a7b458dab68e07bd13e1b1d05ff0f8e",
+      "reason": "停止目录补读并记录暂停，单项失败可重试，不把完整列表标成已加载。"
+    },
+    "internal/feature/files/state.go:State.Closing": {
+      "kind": "execution",
+      "digest": "d31f799530ff0a63e6c6de9980a959863ccc5b254d3583069379701300c6a8bd",
+      "reason": "在目录集合副本中移除指定键，原状态不动。"
+    },
+    "internal/feature/files/state.go:State.CollapseAll": {
+      "kind": "execution",
+      "digest": "d86aa735804880144f649bc98d90e084419291940499ad78991ca57b41f5a470",
+      "reason": "全部折叠时撤下自动展开和过滤前的展开项，滚动版本随之更新。"
+    },
+    "internal/feature/files/state.go:State.Collapsed": {
+      "kind": "execution",
+      "digest": "a7a2f647f98dd546205e4529f8bea3b185d2d3cc16251a81047d4868e59902d6",
+      "reason": "只报告用户是否选择全部折叠。"
+    },
+    "internal/feature/files/state.go:State.Counts": {
+      "kind": "execution",
+      "digest": "a71d3872cf7c00435bbd601839ad457e3c095ce2fe43fabaf21ac780f8ea2679",
+      "reason": "返回行数装饰版本，区分统计变化与文件行变化。"
+    },
+    "internal/feature/files/state.go:State.Directory": {
+      "kind": "execution",
+      "digest": "25a2aea76c5aa8b343f9aafaa92b70c071b8656efd5b5660ad4ada378a72b96b",
+      "reason": "返回字段私有的当前目录值，修改方法生成新目录。"
+    },
+    "internal/feature/files/state.go:State.Emptied": {
+      "kind": "execution",
+      "digest": "b5e8bfea3f613b6d9dcb07f4b98efc1c48ee716555031892adbd1190b7380146",
+      "reason": "丢弃旧文件、统计覆盖和行树，保留用户的显示选择。"
+    },
+    "internal/feature/files/state.go:State.Expand": {
+      "kind": "execution",
+      "digest": "bd71a24cf1564bb861aa431db8ed8a9ca5c2bb016d6194ee197eb7505d486be0",
+      "reason": "展开或收起同时更新过滤前的用户选择，过滤结束可还原。"
+    },
+    "internal/feature/files/state.go:State.ExpandLoaded": {
+      "kind": "execution",
+      "digest": "d1778e95b4ced0a3dd1063aefc33cb7a496e38b58aee45163a68936d90d9d635",
+      "reason": "仅打开已读目录，完整列表可展开所有目录，保留过滤期间的显式选择。"
+    },
+    "internal/feature/files/state.go:State.Expanded": {
+      "kind": "execution",
+      "digest": "2a603fbbb5f63b99f71b75ef9ae48dfaeefea2183a0d12bd057bcd10e257879c",
+      "reason": "逐级核对目录及祖先的展开键，隐藏行不发起自动补读。"
+    },
+    "internal/feature/files/state.go:State.Files": {
+      "kind": "execution",
+      "digest": "e16513c7a107b82c5a7eae5035982e5b7bca60d9a42b0d0471a646e2404d749b",
+      "reason": "返回未过滤文件列表的独立副本，调用方不能写回页面。"
+    },
+    "internal/feature/files/state.go:State.First": {
+      "kind": "execution",
+      "digest": "91c12645656fd8f75cd0ea8e08a5e40b0a23723f8faae5b7a0e923b09d400d7a",
+      "reason": "已检查非空的清单按值返回首个文件，不暴露底层切片。"
+    },
+    "internal/feature/files/state.go:State.Generation": {
+      "kind": "execution",
+      "digest": "d4cf373627e55a31e25f1c9c212a79b8ffd226fa5260481e5551ef169643c1a7",
+      "reason": "只返回重建行时递增的代次。"
+    },
+    "internal/feature/files/state.go:State.HasFolders": {
+      "kind": "execution",
+      "digest": "e8492012f2171c6f1e983315c35135422f834b6c854a0f4119bfbd0bfba3abb0",
+      "reason": "判断根中是否包含目录，供批量控件确定可用性。"
+    },
+    "internal/feature/files/state.go:State.Hint": {
+      "kind": "execution",
+      "digest": "1dfb4d733df9564391aa7000cf8cb6eb409ec06a2da88629898c0f93eac42d1a",
+      "reason": "仅取指定路径的同名区分提示，不修改路径。"
+    },
+    "internal/feature/files/state.go:State.InOrder": {
+      "kind": "execution",
+      "digest": "12369dfb355ba8cbf3730a7e747a623e9568276c4e1fa0beff3be8550723fbe6",
+      "reason": "按展示树顺序遍历文件并合入后到的行数，提前停止不改选择。"
+    },
+    "internal/feature/files/state.go:State.Kept": {
+      "kind": "execution",
+      "digest": "24eb9e897cc5692c4ae6fd424027faae2ecfecab9d0755b3bdb4c7ffe725d13f",
+      "reason": "只按仓库与版本键寻找可复用的目录。"
+    },
+    "internal/feature/files/state.go:State.KeptOpen": {
+      "kind": "execution",
+      "digest": "cd909b08adf54a9497ddc8b05f8bd65c4eb9af7202244f9a69318cd3c9524205",
+      "reason": "过滤时保存过滤前的目录选择，其余时候复制已展开键。"
+    },
+    "internal/feature/files/state.go:State.Known": {
+      "kind": "execution",
+      "digest": "d974823158441943306d5fc688703cfea13d633659176eac52fab3468d529953",
+      "reason": "从未过滤清单取非目录文件，合并单文件统计，不修改原行。"
+    },
+    "internal/feature/files/state.go:State.Len": {
+      "kind": "execution",
+      "digest": "35ff9c663604d82a842704f22e951224e6a02e68c5643f10f7a885fa113dc0a4",
+      "reason": "返回已知文件总数，包含被过滤隐藏的路径。"
+    },
+    "internal/feature/files/state.go:State.Listed": {
+      "kind": "execution",
+      "digest": "d5345d1a0dd037e481c9abf2672cf5525a7c04b9246bc0b1527f614bfbb8f10b",
+      "reason": "只查当前投影中的文件并附上已读行数，不移动高亮。"
+    },
+    "internal/feature/files/state.go:State.Loaded": {
+      "kind": "execution",
+      "digest": "8e6257b4feed3d3573eaa7e2aabe87c5982b7d37986e64c8b1cc52b8b9a98f84",
+      "reason": "区分读取后为空与尚无清单，供页面就绪查询。"
+    },
+    "internal/feature/files/state.go:State.MovedTo": {
+      "kind": "execution",
+      "digest": "a8c9f99f1e23cfba7327bec1363b5ad243d1861bd33ceac46ed15a3f0a6a12aa",
+      "reason": "校正滚动位置并请求揭示，更新锚点和位置版本。"
+    },
+    "internal/feature/files/state.go:State.OpenCount": {
+      "kind": "execution",
+      "digest": "0fd296f004bcea7fced9f9b84a82cdf5489b45373cec36e4a277ce80bcd7c567",
+      "reason": "返回展开集合大小，未加载目录也可保留选择。"
+    },
+    "internal/feature/files/state.go:State.OpenFolders": {
+      "kind": "execution",
+      "digest": "759c333eea6ba1e6cafc96686e4c518bc4b1f2b2b7581db2298537ba6a9c9d9d",
+      "reason": "只提供展开键迭代，不泄漏集合写权限。"
+    },
+    "internal/feature/files/state.go:State.OpenRevision": {
+      "kind": "execution",
+      "digest": "563fa3fd1f81e5493baa32ed1c2782f1a82e5c8d0d9e87ac1a64254b45e48f77",
+      "reason": "读取展开选择的版本，文件读取完成时用于保护后来的用户操作。"
+    },
+    "internal/feature/files/state.go:State.Opened": {
+      "kind": "execution",
+      "digest": "7cfe196c079b1ff982739f6abb2dc861d574cab78f46363bc0a6ba61bb6338c9",
+      "reason": "检查指定目录自身的展开键，不混入祖先可见性。"
+    },
+    "internal/feature/files/state.go:State.Opening": {
+      "kind": "execution",
+      "digest": "f99a3b74f52bb939472fd29ae24fcc6bca4cd310edadc82532af3692b04c4b6c",
+      "reason": "对给出的目录序列应用独立的集合编辑。"
+    },
+    "internal/feature/files/state.go:State.Options": {
+      "kind": "execution",
+      "digest": "52a70307bcbd8f430679c6bdbb55a1afd4e05d595abd947954c93cb06e5ce7c9",
+      "reason": "返回不可变文件选项，命令和查询共用。"
+    },
+    "internal/feature/files/state.go:State.Partial": {
+      "kind": "execution",
+      "digest": "a033fcd1eff626eba2716b13a5f8054ec2f920c73cb81b1f6b790f4cac312a66",
+      "reason": "只报告清单是否仍待补齐。"
+    },
+    "internal/feature/files/state.go:State.Place": {
+      "kind": "execution",
+      "digest": "d933758f2a4614aaed88c127368eac13045e373f85d7a4144ae3fe834b885edb",
+      "reason": "按值读取位置、锚点和揭示版本。"
+    },
+    "internal/feature/files/state.go:State.Reading": {
+      "kind": "execution",
+      "digest": "445010e195335f27b06bc0aa307e6c228c46e3bfca456cf4419f88f1643017a4",
+      "reason": "返回文件读取标志与待应用选择的副本，不交付任务槽。"
+    },
+    "internal/feature/files/state.go:State.Relisted": {
+      "kind": "execution",
+      "digest": "de5208544ad09c19240f86098778a26dc83af97da6dc01be230b2e7de015cc9b",
+      "reason": "存在目录时重新选择展示范围，否则按现有文件重排。"
+    },
+    "internal/feature/files/state.go:State.Reset": {
+      "kind": "execution",
+      "digest": "ea2cd8cedd02a874c54ebc8b0c68212e21480abbadf26b298915b8c10c637113",
+      "reason": "回顶并清除已知位置标志，不重复执行定位命令。"
+    },
+    "internal/feature/files/state.go:State.Resumed": {
+      "kind": "execution",
+      "digest": "084b6fbbd9ed49d7c2a50489186c2ea57b65f17873d86272d4b8be610db57879",
+      "reason": "只解除用户停止补读的标记，实际启动由页面生命周期决定。"
+    },
+    "internal/feature/files/state.go:State.Revealing": {
+      "kind": "execution",
+      "digest": "2a400e69673eca70103d891aa14806e8cda459d0b04d4126ea57c3e67c8f306e",
+      "reason": "揭示目标时逐级展开父目录，尊重显式全部折叠。"
+    },
+    "internal/feature/files/state.go:State.Rows": {
+      "kind": "execution",
+      "digest": "9c9b7db05b46f9537d2f3b7b0185b902b84e748f0e7637cafa3cab420733ce1c",
+      "reason": "组件标识包含页面、行代次、展开版本和根行身份，避免跨帧套用位置。"
+    },
+    "internal/feature/files/state.go:State.Shown": {
+      "kind": "execution",
+      "digest": "e44fc785ea3d29f37ea84ec4e6e4d0b8f89541034aefaa66263980a13d4f8a4d",
+      "reason": "保留画面的列表复制展开集合与视口，去除缓存、等待和另一模式状态。"
+    },
+    "internal/feature/files/state.go:State.StatisticsError": {
+      "kind": "execution",
+      "digest": "1f22d15e9659cb86d24cf4183d9cdbbbf9d1537365a2b18fcb0a5032e3751d02",
+      "reason": "仅返回文件统计失败的原因。"
+    },
+    "internal/feature/files/state.go:State.Stopped": {
+      "kind": "execution",
+      "digest": "3d9a7b0fc02fa114ccbcc48c4fe1ccadc9e279bc4c242167d6a545fb32fb8996",
+      "reason": "停止旧读取并撤下批量展开标志，不替用户请求新范围。"
+    },
+    "internal/feature/files/state.go:State.Token": {
+      "kind": "execution",
+      "digest": "72e7580349d958fb15149b2798e5db0de669c1654dc41d56187f6618c5093250",
+      "reason": "用页面标识和行、目录版本生成目录命令令牌。"
+    },
+    "internal/feature/files/state.go:State.Tree": {
+      "kind": "execution",
+      "digest": "07c36517d34d474e3b63c5050a3bb4db69c8613642fcfaa7d546aa87626322b7",
+      "reason": "未读时提供空树，已读时返回仅能查询的行模型。"
+    },
+    "internal/feature/files/state.go:State.Unread": {
+      "kind": "execution",
+      "digest": "616adf6112c82e0eaacf1d0dfb31bd8e1f4e9a0e61512388a109fac2c1ab72e5",
+      "reason": "按路径选择仍可见且未读、未失败的展开目录，避免反复请求失败项。"
+    },
+    "internal/feature/files/state.go:State.WithCount": {
+      "kind": "execution",
+      "digest": "4983a1d7fd9302f94372adf17afccbbb5b063111646ec2e959a6cbdf39f2ed79",
+      "reason": "在独立的统计表里更新单行计数，仅在显示值变化时推进版本。"
+    },
+    "internal/feature/files/state.go:State.WithCounts": {
+      "kind": "execution",
+      "digest": "cce2e7fc417b2563ad52f7b82b0b6257c98f0745e6cea9b329bb9db6bb6a93bf",
+      "reason": "按索引和路径核对补齐统计，不覆盖已有值，返回当前文件的新计数。"
+    },
+    "internal/feature/files/state.go:State.WithDirectory": {
+      "kind": "execution",
+      "digest": "e869161004924efceeca15c8446a28e2b265cb94666be24c906c9f11e00a8a75",
+      "reason": "维护有界目录缓存，仅在同一比较的全路径范围复用统计，随后重排。"
+    },
+    "internal/feature/files/state.go:State.WithFiles": {
+      "kind": "execution",
+      "digest": "3aeab7aaf101700cd6cff15605466d6ed896c8ea5106e14e34fbb1c8560ec90f",
+      "reason": "接受新清单时隔离输入并清空旧统计覆盖，再从当前选项构造行。"
+    },
+    "internal/feature/files/state.go:State.WithOptions": {
+      "kind": "execution",
+      "digest": "616b8826c30c8976911354f396f67fe01f08a0e234d6d53665d0afa43453d3b0",
+      "reason": "只替换不可变文件选项，重建时机由提交方决定。"
+    },
+    "internal/feature/files/state.go:State.WithPartial": {
+      "kind": "execution",
+      "digest": "cf6b4c7e37d45afb2f2d3e6551b2a1a9c4254b6d9e922f5ce6141ae1f7fd9215",
+      "reason": "只更新首批文件是否完整的标记。"
+    },
+    "internal/feature/files/state.go:State.WithRead": {
+      "kind": "execution",
+      "digest": "208c873479be31350358d5ae75bf37c7312912aadee919991dadccd6cbf40adb",
+      "reason": "启动单目录补读前清除上次读取的范围和重试标志。"
+    },
+    "internal/feature/files/state.go:State.WithReading": {
+      "kind": "execution",
+      "digest": "0fd775c629e37c45714f7712d3cf70321c1f3a63515acec0c727e6fb5784fe2f",
+      "reason": "记录当前读取所需的运行时信息，不改变已生效的展示选项。"
+    },
+    "internal/feature/files/state.go:State.WithStatisticsError": {
+      "kind": "execution",
+      "digest": "1fe1bee3157fd709431bbfb4110b2393487b5e368f264f1499f496154d39d77c",
+      "reason": "只记录当前清单的统计错误，不丢失已读文件。"
+    },
+    "internal/feature/files/state.go:State.WithoutDirectory": {
+      "kind": "execution",
+      "digest": "dbb9d44cf121f55528364196320f9eb59d9f3c9b04d4fb892c992f20fcf75e16",
+      "reason": "切离目录模式时清除活动目录，保留可复用的版本缓存。"
+    },
+    "internal/feature/files/state.go:State.WithoutKept": {
+      "kind": "execution",
+      "digest": "2ec43a644285c218f190f8b305babf08b4ea818a99dce7453d3a5d3c88bbb5ec",
+      "reason": "刷新时整体清空目录缓存和其顺序，避免残留旧键。"
+    },
+    "internal/feature/files/state.go:State.WithoutRead": {
+      "kind": "execution",
+      "digest": "f1f463e0a6e99ce4663d7e01987029cfe235158c0fe12d96fc684ab0a88458d0",
+      "reason": "清除活动读取和请求摘要，保留用户暂停选择与请求代次。"
+    },
+    "internal/feature/files/state.go:State.closingAll": {
+      "kind": "execution",
+      "digest": "2d0079c103b3f8dfc30d912ce9e409232e8e8163f457ca84d65f25fc8606e5e0",
+      "reason": "通过集合副本清空展开项，不修改已交付的旧画面。"
+    },
+    "internal/feature/files/state.go:State.filtered": {
+      "kind": "execution",
+      "digest": "70bfbdd0edb873ffe5e2f0965873f49356317c61e8cf8055e73da8b48f3dd492",
+      "reason": "首次过滤冻结展开集合，结束过滤时恢复用户选择，不累计临时展开项。"
+    },
+    "internal/feature/files/state.go:State.hasRows": {
+      "kind": "execution",
+      "digest": "e6c1687f79aac6414a38d2a6dc0154562cebc7ce129fc4e0a565d8b912087a4c",
+      "reason": "只检查树键下是否存在目录行集合。"
+    },
+    "internal/feature/files/state.go:State.moved": {
+      "kind": "execution",
+      "digest": "1c938f6841d0d16a14cb4363ba08c42831263d6f69ddac0bb963dff092e374d0",
+      "reason": "推进滚动和揭示版本，使旧组件报告过期。"
+    },
+    "internal/feature/files/state.go:State.opening": {
+      "kind": "execution",
+      "digest": "065ca6244149f4414676204e15b64cb797af2c0e82eb58a5a8174137723df8b4",
+      "reason": "对展开键的副本逐个添加新项，保留原集合修订关系。"
+    },
+    "internal/feature/files/state.go:State.revealMatches": {
+      "kind": "execution",
+      "digest": "0e9a24d6dde4df565ca74e18e96770b24fec63b7570b5cd969c780749b671e88",
+      "reason": "过滤有命中时仅展开已存在的父目录，保留未过滤时的选择。"
+    },
+    "internal/feature/files/state.go:State.withCount": {
+      "kind": "execution",
+      "digest": "2e03deccccb4153168196b9a871aafdf0d9445a477483555071ce38e0e890b07",
+      "reason": "单文件计数仅合入传入的行值，不就地改树。"
+    },
+    "internal/feature/files/state.go:copyFile": {
+      "kind": "execution",
+      "digest": "a20f959644e7e912171d3dda3c8c8fdc870a16d3a64a00c4db854c08f95cb447",
+      "reason": "文件路径等标量直接复制，单独复制行数指针。"
+    },
+    "internal/feature/files/state.go:copyFiles": {
+      "kind": "execution",
+      "digest": "87896803e504b3865003efcd7b9b227b9743d6545165a0b70c7f702e05469278",
+      "reason": "按原顺序复制文件切片和可选行数，区分未读与空清单。"
+    },
+    "internal/feature/files/state.go:copyStats": {
+      "kind": "execution",
+      "digest": "9aef67e3d4d514a475610d45a478a041176293b39c65ec316ff41d9ba563075a",
+      "reason": "按值复制非空行数，保护输入与已交付快照。"
+    },
+    "internal/feature/files/tree.go:*Tree.File": {
+      "kind": "execution",
+      "digest": "ed4dcbb789df7aed259027fde0bd68bc4af033b14803f5915a6125f73d300275",
+      "reason": "从树的路径索引读取独立文件值，统计指针不向外共享。"
+    },
+    "internal/feature/files/tree.go:*Tree.FileCount": {
+      "kind": "execution",
+      "digest": "7e1c80a01505602d3cc8390bd36ed647012fbb024ec80ac615dfec028433f63e",
+      "reason": "只返回匹配的文件行数。"
+    },
+    "internal/feature/files/tree.go:*Tree.Folder": {
+      "kind": "execution",
+      "digest": "fd85038c937347f00f382a81b1a5905ad143697a19f547eac9d62d80e472609a",
+      "reason": "目录子行返回副本和存在标志，空目录与文件可区分。"
+    },
+    "internal/feature/files/tree.go:*Tree.FolderCount": {
+      "kind": "execution",
+      "digest": "ca6244aeba2759c959c495afdf83114831a70668c7117ecda955654b0d89e81a",
+      "reason": "只统计目录键数量。"
+    },
+    "internal/feature/files/tree.go:*Tree.Folders": {
+      "kind": "execution",
+      "digest": "99822a44323a40db1a08d5cf7d34fa737cb2edbf9f21bbc5648d106f3859ad95",
+      "reason": "提供目录名迭代器，调用方不能写入目录表。"
+    },
+    "internal/feature/files/tree.go:*Tree.InOrder": {
+      "kind": "execution",
+      "digest": "0ef47a69623c2925f104664b337cb9bd440225b00dad204ef78a022c98d35e86",
+      "reason": "以树的排列遍历所有文件，支持提前停止且不依赖折叠状态。"
+    },
+    "internal/feature/files/tree.go:*Tree.IsFolder": {
+      "kind": "execution",
+      "digest": "60de47af3015ee261de3796dc227d118f1ec40b0f8c708a85dc454c8350d21b5",
+      "reason": "只判断行键是否代表目录，不复制整组子行。"
+    },
+    "internal/feature/files/tree.go:*Tree.Key": {
+      "kind": "execution",
+      "digest": "494a53867187380455700cb43c3a15e8caabb0f34918be1bb96c69a6b95491b7",
+      "reason": "文件与目录同名时仅给文件使用独立内部键。"
+    },
+    "internal/feature/files/tree.go:*Tree.Keys": {
+      "kind": "execution",
+      "digest": "ad32a76438f0ef00626ca3a38316cf9fe4f13b658dfaa7bb89ac2d7e8a666d11",
+      "reason": "复制并排序所有行键，为命令候选提供稳定顺序。"
+    },
+    "internal/feature/files/tree.go:*Tree.Label": {
+      "kind": "execution",
+      "digest": "1db0569698feacbcae8dd104a17d853e5b0be4598b10812a9d2241b9e023da4d",
+      "reason": "根据行键查询显示标签，保留实际目标路径。"
+    },
+    "internal/feature/files/tree.go:*Tree.RootCount": {
+      "kind": "execution",
+      "digest": "f5755926ab2fe6c0a3de06ead18eb672f9b9871c9096b326b451526df63cb2b8",
+      "reason": "只读取根行数，绘制热路径不复制根切片。"
+    },
+    "internal/feature/files/tree.go:*Tree.Roots": {
+      "kind": "execution",
+      "digest": "0e20956e5576c25fc1c7365fe134e7484cae9fff0f4c30299e2a78abd4a1b97b",
+      "reason": "返回根行的副本，调用方无权修改投影。"
+    },
+    "internal/feature/files/tree.go:*Tree.Under": {
+      "kind": "execution",
+      "digest": "f030b8d2e07a087df195feeedf45b0775b26c7ec76a12584e51b66da44ca2d28",
+      "reason": "从指定目录收集展开目标，只有显式递归时才进入子目录。"
+    },
+    "internal/feature/files/tree.go:*Tree.compact": {
+      "kind": "execution",
+      "digest": "81e3650d22d113f8c9c442b03474c9400cea75c7baf6b81f814d3bab9202a770",
+      "reason": "构建期间压缩单子目录链，保留末级键和相对显示名称。"
+    },
+    "internal/feature/files/tree.go:*Tree.inOrder": {
+      "kind": "execution",
+      "digest": "06b0a4c9337094d5ad44ce4729cc5179de98bcc78f2544de050dcd0a40a739c2",
+      "reason": "仅在包内按树序遍历只读行，公开迭代前另行复制统计。"
+    },
+    "internal/feature/files/tree.go:*Tree.sort": {
+      "kind": "execution",
+      "digest": "62de1d0d40a834a6b43d1a235a3d8a82b4aa6719b28a757878c7928d0c45653c",
+      "reason": "对同层行做稳定排序，文件夹优先独立于升降序，名称相同时按路径区分。"
+    },
+    "internal/feature/files/tree.go:Path": {
+      "kind": "execution",
+      "digest": "515149ef93a8f1cd993e7d3365173a3ae8d4389b07da7a723c87d7840bd50f90",
+      "reason": "去掉同名文件的内部标记，交给实际路径校验。"
+    },
+    "internal/feature/files/tree.go:contains": {
+      "kind": "execution",
+      "digest": "649d80991f9ddf1683e67a5fd2c4a481e6a8bd3df954ad55fcd56dd405a8c3aa",
+      "reason": "只对文件路径做大小写无关的过滤匹配。"
+    },
+    "internal/feature/files/tree.go:folderTree": {
+      "kind": "execution",
+      "digest": "c340f99b2c1a22cb7666b45b6cb1f89046f6fc60f7f6376862a88d9de1bba88f",
+      "reason": "已读目录按过滤条件投影，未读取的目录仍可见以便继续展开。"
+    },
+    "internal/feature/files/tree.go:listTree": {
+      "kind": "execution",
+      "digest": "2519a8891815fadf928e367465d5065582b4279ec7f82a942e5bb60a4f7c7342",
+      "reason": "从清单构造路径或层级行，区分同名目录与文件并按选项排序。"
+    },
+    "internal/feature/files/view.go:Actions.Item": {
+      "kind": "execution",
+      "digest": "ad70a8a8bfc335634c415f4bb271de2048ad59048e7852d60186de15b5a89571",
+      "reason": "以命令和编码后的参数建立菜单键，禁用项不登记执行请求。"
+    },
+    "internal/feature/files/view.go:Page.field": {
+      "kind": "execution",
+      "digest": "9addfb0aeb9265504ea6ec7ed9c9f74aff6da0e4f92b6cffb78a014dbcb24c29",
+      "reason": "只生成文件过滤输入的显示值和生命周期标识。"
+    },
+    "internal/feature/files/view.go:Page.hints": {
+      "kind": "execution",
+      "digest": "8f06736798efd3a288e1a7dbd6364cd23b6da1de41a6ae0ccae075eebdcd3e50",
+      "reason": "从加载、失败和统计状态生成提示，不发起任务。"
+    },
+    "internal/feature/files/view.go:Rows": {
+      "kind": "execution",
+      "digest": "c3ecafc1897bb2be05473bd0b798e6f7bf6326d6ab87ba7daf0d0493c33c7655",
+      "reason": "使用公共行模型计算树节点、状态、图标和列宽，交付独立显示快照。"
+    },
+    "internal/feature/files/view.go:View": {
+      "kind": "execution",
+      "digest": "d867146cd1190f33113b5785d896b24ed9ca0cffac3d4a7c06ee947b89affbff",
+      "reason": "生成文件控件与命令参数映射，执行仍留给核对来源的挂载端。"
+    },
+    "internal/feature/files/view.go:control": {
+      "kind": "execution",
+      "digest": "9decf95c5c323ec0a2c5b0d56e5b4e88bab0b0d37cf9f9822e7a8d8c35d616bd",
+      "reason": "将菜单项的键、名称、可用性与选中状态投影为控件。"
+    },
+    "internal/rowset/rowset.go:Set[K].Edited": {
+      "kind": "execution",
+      "digest": "827587664f08c9238e79bc3979f8c2253a6d292de7d1a13fda9c6386bb29a218",
+      "reason": "编辑前复制集合并保留修订号，使旧列表和新列表不共享可写键表。"
     }
   },
   "commands": {
@@ -24570,8 +25320,8 @@
     },
     "files.filter": {
       "route": "dedicated",
-      "reason": "Dedicated intent/publication dispatch; see existing feature-state contracts. Does not imply universal Undo or composability. G2b1逐项核对：files.filter显式关联files，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：files.filter准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H1逐项复核：输入不再暂存在page.fileFilterUI，值候选由原正式files.filter发布；拒绝不接续scope，清除仍取消原目录读取。 H16：全新只读文件树输入/清除共用正式filter；IME临时值不写业务，clear取消原目录读取并恢复展开基线。 G2b2b逐项核对：files.filter直接绑定files正式路线；可用files、主要状态file-reading、实际结果reading，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 2026-12-23：改用自己的请求类型和处理器 files-filter；参数、准入、撤销、可用条件和回执不变。",
-      "handler": "files-filter",
+      "reason": "页面过滤由文件功能生成新值及前后摘要。清空时停止目录读取，恢复只安装保存值。",
+      "handler": "feature:files.filter",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "files",
@@ -24580,8 +25330,8 @@
     },
     "files.layout": {
       "route": "dedicated",
-      "reason": "Dedicated intent/publication dispatch; see existing feature-state contracts. Does not imply universal Undo or composability. G2b1逐项核对：files.layout显式关联files，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：files.layout准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H16：原稳定tree/list由Core应用/读取，native和菜单不持page/tree/Repo。 G2b2b逐项核对：files.layout直接绑定files正式路线；可用files、主要状态file-reading、实际结果reading，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 2026-12-23：改用自己的请求类型和处理器 files-layout；参数、准入、撤销、可用条件和回执不变。",
-      "handler": "files-layout",
+      "reason": "页面的树形与路径布局经过必要的全路径读取后提交，失败保留原视图。",
+      "handler": "feature:files.layout",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "files",
@@ -24590,8 +25340,8 @@
     },
     "files.scope": {
       "route": "dedicated",
-      "reason": "Dedicated intent/publication dispatch; see existing feature-state contracts. Does not imply universal Undo or composability. G2b1逐项核对：files.scope显式关联files，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：files.scope准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H16：Enter同帧draft与all范围用一个正式根，query实际前缀不被异步覆盖；原scope/viewport恢复不提交。 G2b2b逐项核对：files.scope直接绑定files正式路线；可用files、主要状态file-reading、实际结果reading，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 2026-12-23：改用自己的请求类型和处理器 files-scope；参数、准入、撤销、可用条件和回执不变。",
-      "handler": "files-scope",
+      "reason": "目标页必须有版本树，范围读取绑定页面和两种代次，完成时保留后续过滤输入。",
+      "handler": "feature:files.scope",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "files",
@@ -24600,8 +25350,8 @@
     },
     "files.sort": {
       "route": "dedicated",
-      "reason": "页面级文件排序使用文件视图命令发布 files.view.applied，支持排序方向与文件夹优先分别设置，无撤销载荷。 2026-12-23：改用自己的请求类型和处理器 files-sort；参数、准入、撤销、可用条件和回执不变。",
-      "handler": "files-sort",
+      "reason": "文件功能按给定项修改页面排序，重复值不重建行，回执与安装共用新旧选项。",
+      "handler": "feature:files.sort",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "files",
@@ -25560,7 +26310,7 @@
     },
     "tree.expand": {
       "route": "dedicated",
-      "reason": "F2：余下cursor/容器状态支路用固定仓库/投影/Store正式候选、实际发布及保存；叶项与文件树复用既有正式location/tag/page/directory根，无旧sidebarNavigation/applyTreeExpansion/sideAction及switch兜底，未知leaf失败。 G2b1逐项核对：tree.expand显式关联tree，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：tree.expand准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H13：侧栏树/全部组菜单冻结原scope/token，实际展开及cursor前缀保存保持，reveal为native消费标量。 H16：整个文件树native展开统一原scene/投影，treeChanges有限多路径在单根原子发布逐目标实际效果；原正式required读取串行链与partial/cancel保持，nil独立链已删。 G2b2b逐项核对：tree.expand直接绑定tree正式路线；可用base、主要状态workspace、实际结果reading，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
+      "reason": "共享命令按树分派。文件分支由 files.Expand 校验各目录及投影令牌，单次提交批量展开，后续补读沿同一执行串行发布。侧栏仍使用原作用域。",
       "handler": "tree",
       "admission": "resolved-target",
       "undo": "none",
@@ -25570,8 +26320,8 @@
     },
     "tree.retry": {
       "route": "dedicated",
-      "reason": "Dedicated intent/publication dispatch; see existing feature-state contracts. Does not imply universal Undo or composability. G2b1逐项核对：tree.retry显式关联tree，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：tree.retry准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H16：实际文件树错误/重试UI冻结原路径/页面，失败metadata沿原执行发布，取消队列保留未尝试失败。 G2b2b逐项核对：tree.retry直接绑定tree正式路线；可用files、主要状态workspace、实际结果reading，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "tree",
+      "reason": "仅重试指定或已失败的目录，按序读取并发布结果，取消后保留未尝试项。",
+      "handler": "feature:tree.retry",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "files",
@@ -25729,11 +26479,11 @@
       "result": "reading"
     },
     "files.columns": {
-      "handler": "read-lifecycle",
+      "handler": "feature:files.columns",
       "admission": "explicit-or-foreground",
       "undo": "none",
       "route": "dedicated",
-      "reason": "沿原页面和正式列命令完成拖动释放、版本校验及应用回执。同类型跨仓库共享布局，保存到工作区顶层；失败保留已应用前缀及旧快照，同值可重试。恢复只安装数据。",
+      "reason": "恢复中的标签拒绝修改。按标签类型共享列布局，列意图校验版本并发布，保存失败可重试。",
       "availability": "base",
       "state": "tab-layout",
       "result": "reading"

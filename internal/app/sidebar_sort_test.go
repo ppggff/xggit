@@ -154,7 +154,7 @@ func TestSidebarDefaultSortMenuKeepsFolderPriority(t *testing.T) {
 		}
 		settleKeyboard(tt)
 		v := a.UIState().Repositories[0].SidebarPreferences
-		if v.Order != order || v.FoldersFirst != folders || p.fileOptions != (filelist.Options{}) {
+		if v.Order != order || v.FoldersFirst != folders || p.files.Options() != (filelist.Options{}) {
 			t.Fatal(item, v)
 		}
 		var frame sidebarFrame

@@ -79,7 +79,7 @@ func sameReadingTarget(tab, candidate *page, content *filecontent.Content) bool 
 	if candidate.Comparison.Old != "" {
 		return tab.comparison().Explicit()
 	}
-	return (tab.file.Mode == "160000") == (len(candidate.files) == 1 && candidate.files[0].Mode == "160000")
+	return (tab.file.Mode == "160000") == (candidate.files.Len() == 1 && candidate.files.First().Mode == "160000")
 }
 
 func matchesReadingContent(tab, candidate *page, content *filecontent.Content) bool {

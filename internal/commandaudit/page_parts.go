@@ -12,6 +12,37 @@ import (
 // checkFeatureControllers judges who may make them. The commands of a feature
 // change it through featureOnly, which nothing here calls.
 var pageParts = map[string]map[string][]string{
+	".files": {
+		"workspace_state.go:applyInputs":                        {"p.files.WithOptions"},
+		"workspace_state.go:restorePageReading":                 {"p.files.MovedTo"},
+		"file_selection_execution.go:commitFileSelection":       {"p.listedFiles().WithDirectory"},
+		"task_cancel_commands.go:cancelDirectoryRead":           {"list.Canceled"},
+		"filetree_host.go:consumeFileTreeReport":                {"f.page.files.At"},
+		"comparison_pages.go:ShowCompared":                      {"p.files.Viewed"},
+		"comparison_pages.go:showDetails":                       {"p.files.Fresh"},
+		"directory_derived_read.go:endDirectoryRead":            {"p.files.WithoutRead"},
+		"directory_derived_read.go:installDirectoryDerivedRead": {"p.listedFiles().WithDirectory"},
+		"directory_derived_read.go:maintainDirectoryReads":      {"p.files.WithRead"},
+		"reading_load.go:installReadingList":                    {"p.listedFiles().WithFiles"},
+		"filetree_reading.go:captureFilesComponentPose":         {"p.listedFiles"},
+		"filetree_reading.go:leaveFilesMode":                    {"list"},
+		"app.go:clearCommitDetailsState":                        {"p.files.WithoutRead().WithoutDirectory().Emptied"},
+		"detail_read_result.go:prepareDetailRead":               {"p.files.Stopped"},
+		"detail_read_result.go:beginDetailRead":                 {"p.files.Resumed", "p.files.WithStatisticsError"},
+		"detail_read_result.go:installSnapshotDetailResult":     {"plan.page.files.MovedTo"},
+		"detail_read_result.go:installDetailResult":             {"p.files.WithStatisticsError", "p.listedFiles().WithPartial(false).WithFiles", "list", "p.files.WithPartial", "p.files.MovedTo", "p.files.WithoutDirectory().Emptied", "p.files.WithoutDirectory().WithStatisticsError(result.statisticsError).Reset", "list.WithOptions(list.Options().WithWhole(plan.whole)).WithDirectory"},
+		"page_list_reading.go:filesTop":                         {"p.files.MovedTo"},
+		"files_host.go:InstallFileList":                         {"v"},
+		"files_host.go:SetFolderRead":                           {"h.page.files.WithReading"},
+		"content.go:setLoadedFileStats":                         {"p.files.WithCount"},
+		"external_pages.go:readExternalPage":                    {"p.files.WithoutKept"},
+		"page_restore_read.go:restoreDetailPage":                {"p.listedFiles().WithFiles"},
+		"restore.go:applyPageInputs":                            {"p.files.Restored"},
+		"restore.go:restoreReadingPreview":                      {"p.files.MovedTo"},
+		"detail_requests.go:rememberDetail":                     {"p.shownFiles"},
+		"detail_requests.go:setFileIdentity":                    {"p.files.Revealing"},
+		"detail_requests.go:archiveDisplayedFilePose":           {"display.files.At"},
+	},
 	".blame": {
 		"app.go:newPage":                           {"blame.New"},
 		"blame_pages.go:SetState":                  {"v"},
@@ -70,7 +101,7 @@ var pageParts = map[string]map[string][]string{
 }
 
 // featureOnly are methods of hosts for the commands of their feature.
-var featureOnly = []string{"SetState", "SetColumns", "ShowCommit", "ShowCompared", "ShowConfigured", "ReadDetails"}
+var featureOnly = []string{"SetState", "SetColumns", "ShowCommit", "ShowCompared", "ShowConfigured", "ReadDetails", "InstallFileList", "SetFolderRead", "ReleaseFileFocus"}
 
 // Check every use, including returns, address expressions and composite
 // literals. A pointer to the page before a visit also exposes its maps.
@@ -89,6 +120,7 @@ var nearbyReaders = []string{"search_context_result.go:searchContext", "search_r
 
 // Fields of other types that have the same names.
 var pagePartNames = []string{
+	"reading_load.go:prepare l.files",               // input to a future page
 	"result_projection.go:resultProjection v.blame", // the cached identity of the shown rows
 	"collaboration_projection.go:listEntries c.search",
 	"collaboration_projection.go:collaborationViewState c.search",

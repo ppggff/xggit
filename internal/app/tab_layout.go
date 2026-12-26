@@ -4,6 +4,7 @@ import (
 	"maps"
 	"slices"
 	"xggit/internal/feature/blame"
+	"xggit/internal/feature/files"
 	"xggit/internal/feature/search"
 	"xggit/internal/pagekind"
 	"xggit/internal/tablecolumns"
@@ -126,7 +127,7 @@ func normalizeTabLayout(kind pagekind.Kind, saved tabLayout, primaryVersion, fil
 	var layout tabLayout
 	t := kind.Traits()
 	if t.Reading {
-		layout.Files = ui.TableLayout(filesColumns.Restore(tablecolumns.Columns(saved.Files), filesVersion))
+		layout.Files = ui.TableLayout(files.Columns.Restore(tablecolumns.Columns(saved.Files), filesVersion))
 		if saved.CommitInfoHeight >= 100 && saved.CommitInfoHeight <= 10000 {
 			layout.CommitInfoHeight = saved.CommitInfoHeight
 		}

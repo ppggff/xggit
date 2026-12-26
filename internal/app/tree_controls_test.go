@@ -6,6 +6,7 @@ import (
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/colors"
+	"xggit/internal/feature/files"
 	"xggit/internal/filelist"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
@@ -46,72 +47,74 @@ func TestSidebarBulkCollapseIncludesNestedFoldersAndWorksDuringFilter(t *testing
 func TestWholeTreeSearchPreservesTreeAndFlatChoice(t *testing.T) {
 	for _, flat := range []bool{false, true} {
 		p := directoryFixture()
-		p.fileOptions = filelist.LayoutChange(flat, false).Apply(p.fileOptions)
-		p.fileOptions = p.fileOptions.WithFilter("match")
-		d := p.directory.copy()
-		d.fullLoaded = true
-		d.full = []gitread.File{{Path: "src/nested/match.go", Mode: "100644"}, {Path: "other/no.go", Mode: "100644"}}
-		p.publishDirectory(d)
+		p.files = p.files.WithOptions(filelist.LayoutChange(flat, false).Apply(p.files.Options()))
+		p.files = p.files.WithOptions(p.files.Options().WithFilter("match"))
+		d := p.files.Directory()
+		d = d.WithAll([]gitread.File{{Path: "src/nested/match.go", Mode: "100644"}, {Path: "other/no.go", Mode: "100644"}})
+		p.files = p.files.WithDirectory(d, p.mode == 1)
 		a := &App{prefs: defaults(), sessions: workspacenav.Of(&session{repo: p.repo, pages: workspacenav.Of(p)})}
 		r := a.ExecuteUICommand(a.pageCommandRequest("files.scope", `{"scope":"all"}`))
 		if r.Status != "completed" {
 			t.Fatal(r)
 		}
-		if !p.fileOptions.Whole() || p.fileOptions.Flat() != flat {
-			t.Fatal("search changed layout", flat, p.fileOptions.Flat())
+		if !p.files.Options().Whole() || p.files.Options().Flat() != flat {
+			t.Fatal("search changed layout", flat, p.files.Options().Flat())
 		}
 		if flat {
-			if !reflect.DeepEqual(p.roots, []string{"src/nested/match.go"}) {
-				t.Fatal(p.roots)
+			if !reflect.DeepEqual(p.files.Tree().Roots(), []string{"src/nested/match.go"}) {
+				t.Fatal(p.files.Tree().Roots())
 			}
 		} else {
-			if p.children[p.roots[0]] == nil || !p.openDirs.Has(p.roots[0]) {
-				t.Fatal("result lost directory hierarchy", p.roots, p.children)
+			if !p.files.HasFolders() || !p.files.Opened(p.files.Tree().Roots()[0]) {
+				t.Fatal("result lost directory hierarchy", p.files.Tree().Roots())
 			}
 		}
 	}
 }
 func TestFilteringRestoresExpansionAndNeverLoadsUnqueriedDirectories(t *testing.T) {
 	p := directoryFixture()
-	next := p.directory.copy()
-	next.dirs["src"] = []gitread.File{{Path: "src/one.go", Mode: "100644"}}
-	p.publishDirectory(next)
-	p.openDirs.Clear()
-	p.fileOptions = p.fileOptions.WithFilter("one")
-	p.buildTree()
-	if !p.openDirs.Has("src") || p.openDirs.Has("other") {
+	next := p.files.Directory()
+	next = next.WithFolder("src", []gitread.File{{Path: "src/one.go", Mode: "100644"}})
+	p.files = p.files.WithDirectory(next, p.mode == 1)
+	p.closeFolders()
+	p.files = p.files.WithOptions(p.files.Options().WithFilter("one"))
+	p.files = p.files.Arranged(p.mode == 1, true)
+	if !p.files.Opened("src") || p.files.Opened("other") {
 		t.Fatal("filter opened unrelated unloaded folder")
 	}
 	(&App{sessions: workspacenav.Of(&session{repo: p.repo, pages: workspacenav.Of(p)})}).maintainDirectoryReads()
 	if p.treeJob.Busy {
 		t.Fatal("local filter started directory reads")
 	}
-	p.fileOptions = p.fileOptions.WithFilter("")
-	p.buildTree()
-	if p.openDirs.Has("src") {
+	p.files = p.files.WithOptions(p.files.Options().WithFilter(""))
+	p.files = p.files.Arranged(p.mode == 1, true)
+	if p.files.Opened("src") {
 		t.Fatal("clearing filter lost original collapse state")
 	}
 }
 func TestFileCollapseKeepsContentAndRestoresWithoutRevealingFile(t *testing.T) {
 	p := directoryFixture()
 	p.currentPath = "src/one.go"
-	p.openDirs.Add("src")
-	p.openDirs.Add("src/nested")
+	p.files = p.files.Opening("src")
+	p.files = p.files.Opening("src/nested")
 	p.message = "visible content"
 	p.filesHidden = true
 	p.detailsHidden = true
 	canceled := false
 	p.treeJob = cmdexec.Slot{Busy: true, Cancel: func() { canceled = true }}
-	p.directoryLoading = "src"
-	collapseFileTree(p)
-	if !canceled || p.openDirs.Has("src") || p.message != "visible content" {
+	p.editFilesReading(func(r *files.Reading) { r.Folder = "src" })
+	a := &App{prefs: defaults(), sessions: workspacenav.Of(&session{repo: p.repo, pages: workspacenav.Of(p)})}
+	if r := a.ExecuteUICommand(a.pageCommandRequest("tree.expand", `{"tree":"files","expanded":false}`)); r.Status != "completed" {
+		t.Fatal(r)
+	}
+	if !canceled || p.files.Opened("src") || p.message != "visible content" {
 		t.Fatal("collapse changed content or kept query")
 	}
 	saved := capturePage(p)
 	q := newPage(p.repo, "history", "history")
 	applyPageInputs(q, saved)
 	setFileIdentity(q, gitread.File{Path: "src/one.go"})
-	if !q.filesHidden || !q.detailsHidden || !q.treeCollapsed || q.openDirs.Has("src") {
+	if !q.filesHidden || !q.detailsHidden || !q.files.Collapsed() || q.files.Opened("src") {
 		t.Fatal("collapsed state was not restored")
 	}
 }
@@ -188,18 +191,19 @@ func TestPendingFirstTreeSwitchKeepsRequestedSegmentAndPreviousContent(t *testin
 
 func TestFilteredCollapseSurvivesModelRefreshAndMenuCanExpand(t *testing.T) {
 	p := directoryFixture()
-	d := p.directory.copy()
-	d.fullLoaded = true
-	d.full = []gitread.File{{Path: "src/deep/one.go", Mode: "100644"}}
-	p.fileOptions = p.fileOptions.WithFilter("one")
-	p.fileOptions = p.fileOptions.WithWhole(true)
-	p.publishDirectory(d)
-	collapseFileTree(p)
-	p.publishDirectory(d)
-	for dir := range p.openDirs.All() {
+	d := p.files.Directory()
+	d = d.WithAll([]gitread.File{{Path: "src/deep/one.go", Mode: "100644"}})
+	p.files = p.files.WithOptions(p.files.Options().WithFilter("one"))
+	p.files = p.files.WithOptions(p.files.Options().WithWhole(true))
+	p.files = p.files.WithDirectory(d, p.mode == 1)
+	a := &App{prefs: defaults(), sessions: workspacenav.Of(&session{repo: p.repo, pages: workspacenav.Of(p)})}
+	if r := a.ExecuteUICommand(a.pageCommandRequest("tree.expand", `{"tree":"files","expanded":false}`)); r.Status != "completed" {
+		t.Fatal(r)
+	}
+	p.files = p.files.WithDirectory(d, p.mode == 1)
+	for dir := range p.files.OpenFolders() {
 		t.Fatal("refresh reopened collapsed result", dir)
 	}
-	a := &App{prefs: defaults(), sessions: workspacenav.Of(&session{repo: p.repo, pages: workspacenav.Of(p)})}
 	tt := ui.NewTester(func(c *ui.Context) { a.filesView(c, p) }, 300, 400)
 	if err := tt.Click("排列"); err != nil {
 		t.Fatal(err)
@@ -207,7 +211,7 @@ func TestFilteredCollapseSurvivesModelRefreshAndMenuCanExpand(t *testing.T) {
 	if err := tt.ChooseMenuItem("展开已加载目录"); err != nil {
 		t.Fatal(err)
 	}
-	if p.treeCollapsed || !p.openDirs.Has(p.roots[0]) {
+	if p.files.Collapsed() || !p.files.Opened(p.files.Tree().Roots()[0]) {
 		t.Fatal("menu did not expand results")
 	}
 	if err := tt.Click("排列"); err != nil {

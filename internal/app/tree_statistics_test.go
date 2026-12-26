@@ -2,11 +2,13 @@ package app
 
 import (
 	"context"
-	"github.com/egoist/mygo/ui"
 	"testing"
 	"xggit/internal/detailread"
+	"xggit/internal/feature/files"
 	"xggit/internal/filetreeview"
 	"xggit/internal/gitread"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestTreeStatisticsLoadThroughCommandAndDoNotChangeSourceIdentity(t *testing.T) {
@@ -17,12 +19,14 @@ func TestTreeStatisticsLoadThroughCommandAndDoNotChangeSourceIdentity(t *testing
 		t.Fatal(result)
 	}
 	var model filetreeview.Snapshot
-	tt := ui.NewTester(func(c *ui.Context) { model, _ = a.projectFileTreeRows(c, p.fileList()) }, 500, 300)
+	tt := ui.NewTester(func(c *ui.Context) {
+		model, _ = files.Rows(a.filesPage(p), files.Look{Text: func(key string) string { return tr(c, key) }, Icon: fileIconName, Status: a.paint(c).Status})
+	}, 500, 300)
 	node, ok := model.Node("README.md")
 	if !ok || !node.Stats.Known || node.Stats.Added != 3 || node.Stats.Deleted != 1 || node.Status != "M" {
 		t.Fatal("missing actual Git comparison statistics", node)
 	}
-	if p.fileMap["README.md"].Status != "" || p.fileMap["README.md"].OldPath != "" {
+	if source, _ := p.files.Listed("README.md"); source.Status != "" || source.OldPath != "" {
 		t.Fatal("presentation changed tree source identity")
 	}
 	plan, err := a.prepareDetailRead(p, nil)
@@ -61,10 +65,10 @@ func TestTreeStatisticsOnlyFileHistory(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	p.kind, p.onlyFile, p.query.Path = "file", true, "README.md"
 	result := wait(a.ExecuteUICommand(a.pageCommandRequest("detail.mode", `{"mode":"tree"}`)))
-	if result.Status != "completed" || len(p.files) != 1 {
-		t.Fatal("only-file tree changed scope", result, len(p.files))
+	if result.Status != "completed" || p.files.Len() != 1 {
+		t.Fatal("only-file tree changed scope", result, p.files.Len())
 	}
-	file := p.files[0]
+	file := p.files.Files()[0]
 	if file.Stats == nil || file.Stats.Added != 3 || file.Stats.Deleted != 1 || file.OldPath != "" || file.Status != "" {
 		t.Fatal("only-file statistics/identity", file)
 	}

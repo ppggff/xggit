@@ -119,11 +119,11 @@
 | file.select | file-selection | resolved-target | none | reading | file-reading | selection |
 | file.side | read-lifecycle | explicit-or-foreground | none | reading | file-reading | reading |
 | file.view | read-lifecycle | resolved-target | none | reading | file-reading | reading |
-| files.columns | read-lifecycle | explicit-or-foreground | none | base | tab-layout | reading |
-| files.filter | files-filter | resolved-target | none | files | file-reading | reading |
-| files.layout | files-layout | resolved-target | none | files | file-reading | reading |
-| files.scope | files-scope | resolved-target | none | files | file-reading | reading |
-| files.sort | files-sort | resolved-target | none | files | file-reading | reading |
+| files.columns | feature:files.columns | explicit-or-foreground | none | base | tab-layout | reading |
+| files.filter | feature:files.filter | resolved-target | none | files | file-reading | reading |
+| files.layout | feature:files.layout | resolved-target | none | files | file-reading | reading |
+| files.scope | feature:files.scope | resolved-target | none | files | file-reading | reading |
+| files.sort | feature:files.sort | resolved-target | none | files | file-reading | reading |
 | git.configure | feature:git.configure | foreground | none | execution-configuration | execution-configuration | execution-configuration |
 | git.probe | feature:git.probe | foreground | none | execution-configuration | execution-configuration | execution-configuration |
 | history.background | read-lifecycle | resolved-target | none | reading-presentation | history | reading |
@@ -248,7 +248,7 @@
 | todo.update | collaboration | resolved-target | none | base | collaboration | collaboration |
 | toolbar.configure | feature:toolbar.configure | resolved-target | none | base | settings | auxiliary |
 | tree.expand | tree | resolved-target | none | base | workspace | reading |
-| tree.retry | tree | resolved-target | none | files | workspace | reading |
+| tree.retry | feature:tree.retry | resolved-target | none | files | workspace | reading |
 | ui.commands | query:ui.commands | foreground | none | observation | observation | observation |
 | ui.focus | feature:ui.focus | resolved-target | none | observation | workspace | reading |
 | ui.mark.clear | auxiliary | resolved-target | none | base | cli-marks | auxiliary |

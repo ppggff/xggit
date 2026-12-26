@@ -7,18 +7,18 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/editor"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
 )
 
 func TestCopyMetadataCommandsPreservePageAndRejectUnavailable(t *testing.T) {
 	a, p, tt := clipboardFixture(t)
 	s := a.current()
 	name := "src/中文 space.go"
-	p.fileMap[name] = gitread.File{Path: name, OldPath: "old name.go", Status: "R"}
-	p.children["src"] = []string{name}
+	p.files = p.files.WithFiles(append(slices.Clone(p.files.Files()), gitread.File{Path: name, OldPath: "old name.go", Status: "R"}), false)
 	s.refs = append(s.refs, gitread.Ref{Name: "refs/heads/feature/中文", Kind: "branch", OID: p.commit.OID})
 	before := capturePage(p)
 	for _, test := range []struct{ kind, target, want string }{
@@ -64,9 +64,9 @@ func TestCopyMetadataCommandsPreservePageAndRejectUnavailable(t *testing.T) {
 
 func TestCopyFileTreeMenusTargetRowAndKeepOriginalNavigation(t *testing.T) {
 	a, p, _ := clipboardFixture(t)
-	p.files = append(p.files, gitread.File{Path: "sub/other.go", Status: "A"})
-	p.buildTree()
-	p.openDirs.Add("sub")
+	p.files = p.files.WithFiles(append(p.files.Files(), gitread.File{Path: "sub/other.go", Status: "A"}), p.mode == 1)
+	p.files = p.files.Arranged(p.mode == 1, true)
+	p.files = p.files.Opening("sub")
 	tt := ui.NewTester(func(c *ui.Context) { a.bindClipboard(c); a.filesView(c, p) }, 650, 450)
 	before := capturePage(p)
 	if err := tt.RightClick("other.go"); err != nil {

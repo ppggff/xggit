@@ -63,13 +63,7 @@ func rememberDetail(p *page) {
 		stashParts: p.stashParts, stashPart: p.stashPart,
 		infoX: p.infoX, infoY: p.infoY, infoReadingVersion: p.infoReadingVersion, infoOpen: p.infoOpen,
 
-		files:       p.files,
-		filesHidden: p.filesHidden, detailsHidden: p.detailsHidden, fileOptions: p.fileOptions,
-		treeCollapsed: p.treeCollapsed, openDirs: p.openDirs.Clone(),
-		directory: p.directory, fileListPartial: p.fileListPartial,
-		roots: p.roots, children: p.children, fileMap: p.fileMap, treeLabels: p.treeLabels, pathHints: p.pathHints,
-		treeProjection: p.treeProjection, fileStatsProjection: p.fileStatsProjection, fileStatisticsError: p.fileStatisticsError,
-		filesReadingVersion: p.filesReadingVersion, filesRevealSerial: p.filesRevealSerial, filesPositionKnown: p.filesPositionKnown,
+		files: p.shownFiles(), filesHidden: p.filesHidden, detailsHidden: p.detailsHidden,
 
 		body: p.body.Clone(), bodyDocumentVersion: p.bodyDocumentVersion, bodyReadingVersion: p.bodyReadingVersion,
 		bodyImageData: p.bodyImageData, raw: p.raw,
@@ -93,7 +87,6 @@ func rememberDetail(p *page) {
 	for id := range p.selected.All() {
 		snapshot.selected.Add(id)
 	}
-	snapshot.filesPosition, snapshot.filesAnchor = p.fileTreeViewport()
 	p.detail.shown = snapshot
 }
 
@@ -104,7 +97,7 @@ func setFileIdentity(p *page, f gitread.File) {
 	saved := p.detail.next.reading
 	restoring := saved != nil && saved.Comparison == p.Comparison && saved.CurrentPath == f.Path && saved.Mode == p.mode && saved.Side == p.Side && saved.Scope == p.Scope
 	if !restoring {
-		p.revealFileParents(f.Path)
+		p.files = p.files.Revealing(f.Path)
 	}
 	installFileIdentity(p, f)
 }
@@ -120,7 +113,6 @@ func (p *page) archiveDisplayedFilePose(display *page) {
 		display.installBodyComponentPose(report)
 	}
 	if report, ok := p.filesComponentPose(); ok && report.Rows == fileTreeRowsToken(display) {
-		display.filesPosition, display.filesAnchor = report.Reading.Position, report.Reading.Anchor
-		display.filesPositionKnown = true
+		display.files = display.files.At(report.Reading.Position, report.Reading.Anchor, true)
 	}
 }

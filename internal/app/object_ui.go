@@ -139,7 +139,7 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 			id = "file.select"
 			args.Path = t.Get("path")
 			if t.Path != "current/files" {
-				path, code := a.displayedFiles(s, p).adjacent(strings.HasSuffix(t.Path, "/prev"))
+				path, code := a.displayedFiles(s, p).Adjacent(strings.HasSuffix(t.Path, "/prev"))
 				if code != "" {
 					return automationError(code)
 				}
@@ -225,7 +225,7 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 	if p.kind == pagekind.Todo {
 		add("discussion")
 	}
-	if len(p.files) > 0 {
+	if p.files.Len() > 0 {
 		add("files")
 	}
 	out["regions"] = regions
@@ -275,8 +275,8 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 				out["focus"] = "unknown"
 			}
 		case "files":
-			options := fileTreeValue(p)
-			out["files"] = objectData{"filter": options.Filter, "sort": options.Sort, "foldersFirst": options.FoldersFirst, "layout": options.Layout, "count": list.count(), "path": list.selected, "mode": p.mode}
+			options := list.Options()
+			out["files"] = objectData{"filter": options.Filter, "sort": options.Sort, "foldersFirst": options.FoldersFirst, "layout": options.Layout, "count": list.Count(), "path": list.HighlightedPath, "mode": p.mode}
 		case "comparison":
 			out["comparison"] = comparisonOptions(p)
 		case "diff":
@@ -296,16 +296,16 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 		}
 	case "files", "files/items", "files/selection":
 		items := []objectData{}
-		files := list.orderedFiles()
+		files := p.files.InOrder()
 		from, end := 0, 1
 		if region == "files/selection" {
-			files = list.selection()
+			files = list.Highlighted()
 		} else {
 			// A new highlight changes row output even before body delivery.
 			// Changing the viewer alone no longer changes the list.
 			key := cmdkernel.Key([]any{req.Run, repo.Source, repo.Location, t.String(), p.id, p.commandInstance,
-				p.Comparison, p.mode, p.Side, p.Scope, p.treeProjection, fileTreeValue(p), list.selected})
-			from, end, err = objectListPage(out, r, list.count(), 50, key)
+				p.Comparison, p.mode, p.Side, p.Scope, p.files.Generation(), list.Options(), list.HighlightedPath})
+			from, end, err = objectListPage(out, r, list.Count(), 50, key)
 			if err != nil {
 				return cliFailure("cursor_expired", err)
 			}
@@ -319,9 +319,9 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 			if index <= from {
 				continue
 			}
-			row := list.row(f)
-			item := objectData{"path": row.Path, "oldPath": row.OldPath, "status": row.Status, "selected": list.selected == row.Path}
-			if loc, ok := list.target(f).fixedAddress(repo, p.repo.EmptyTree); ok {
+			row := list.Row(f)
+			item := objectData{"path": row.Path, "oldPath": row.OldPath, "status": row.Status, "selected": list.HighlightedPath == row.Path}
+			if loc, ok := p.listedTarget(f).fixedAddress(repo, p.repo.EmptyTree); ok {
 				item["address"] = loc.String()
 			}
 			items = append(items, item)
@@ -466,7 +466,7 @@ func (a *App) objectCurrent() objectData {
 	// Use the same displayed vs selected snapshot as ui state. Empty pages
 	// and pending file loads must not claim a commit is displayed.
 	snapshot := objectMap(a.cliUIState(automation.Request{Instance: instance, Local: true}, automation.UIRequest{Page: p.id}, g, true))
-	return objectData{"repository": repo, "page": p.id, "kind": p.kind, "commit": p.commit.OID, "path": a.displayedFiles(s, p).selected, "viewToken": snapshot["viewToken"], "readiness": snapshot["readiness"], "selectedTarget": snapshot["selectedTarget"], "displayedTarget": snapshot["displayedTarget"]}
+	return objectData{"repository": repo, "page": p.id, "kind": p.kind, "commit": p.commit.OID, "path": a.displayedFiles(s, p).HighlightedPath, "viewToken": snapshot["viewToken"], "readiness": snapshot["readiness"], "selectedTarget": snapshot["selectedTarget"], "displayedTarget": snapshot["displayedTarget"]}
 }
 
 func objectViewportRows(p *page, side string) []int {

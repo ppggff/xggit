@@ -87,10 +87,10 @@ func (a *App) operationState(s *session, target ...*page) []byte {
 				}
 			}
 			v.InfoOpen = p.infoOpen
-			v.FileFilter, v.AppFilesLayout, v.AppFilesOrder = p.fileOptions.Saved()
+			v.FileFilter, v.AppFilesLayout, v.AppFilesOrder = p.files.Options().Saved()
 			v.FilesHidden = p.filesHidden
 			v.DetailsHidden = p.detailsHidden
-			v.TreeCollapsed = p.treeCollapsed
+			v.TreeCollapsed = p.files.Collapsed()
 			v.StashPart = p.stashPart
 			v.BlameRow = p.blame.Row()
 			v.SearchSubset = p.search.Subset()
@@ -102,7 +102,7 @@ func (a *App) operationState(s *session, target ...*page) []byte {
 			} else {
 				state.Complete = false
 			}
-			for dir := range p.openDirs.All() {
+			for dir := range p.files.OpenFolders() {
 				if len(v.OpenDirs) >= 256 {
 					state.Complete = false
 					break

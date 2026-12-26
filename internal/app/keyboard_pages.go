@@ -25,7 +25,7 @@ func (a *App) keyboardPlace() keyboard.Place {
 	v.Page, v.Kind, v.Restoring = p.id, p.kind, p.restorePending()
 	v.Commits, v.Unchosen, v.Loading = p.hasCommitTable(), hasHistory(p) && p.commit.OID == "", p.loadingSnapshot
 	v.Subset, v.Context = len(p.search.Subset()) > 0, p.search.Ready() && !p.searchJob.Busy && p.searchJob.Err == ""
-	v.Readable = !p.fileJob.Busy && !p.largeFile && p.module == nil && len(p.files) > 0 && p.fileJob.Err == ""
+	v.Readable = !p.fileJob.Busy && !p.largeFile && p.module == nil && p.files.Len() > 0 && p.fileJob.Err == ""
 	switch {
 	case p.preview == 0 && p.hasDiff():
 		v.Text = keyboard.Diff

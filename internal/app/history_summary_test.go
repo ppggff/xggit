@@ -71,10 +71,10 @@ func TestRemoteSummaryRefreshAfterReplacement(t *testing.T) {
 			t.Fatal("stale selection", p.commit)
 		}
 		if len(parents) == 0 {
-			if p.Comparison.Old != p.repo.EmptyTree || len(p.files) != 1 || p.files[0].Path != "notes.txt" || p.files[0].Status != "A" {
+			if p.Comparison.Old != p.repo.EmptyTree || p.files.Len() != 1 || p.files.Files()[0].Path != "notes.txt" || p.files.Files()[0].Status != "A" {
 				t.Fatalf("expected a root diff, got %+v %+v", p.Comparison, p.files)
 			}
-		} else if p.Comparison.Old != parent || len(p.files) != 0 {
+		} else if p.Comparison.Old != parent || p.files.Len() != 0 {
 			t.Fatal("expected original empty diff", p.Comparison, p.files)
 		}
 	}

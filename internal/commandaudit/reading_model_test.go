@@ -26,7 +26,7 @@ var readingEdges = map[string][]string{
 	"reading_model.go:readingOnSide":           {"automationDiffSource"},
 	"cli_marks.go:cliMarkTarget":               {"readingOnSide"},
 	"cli_ui_state.go:cliSelectionReference":    {"readingOnSide"},
-	"object_ui.go:objectUI":                    {"displayedReading", "fixedAddress", "displayedHistory", "adjacent", "objectHistoryList", "submitObject", "displayedFiles", "orderedFiles", "selection", "row", "target"},
+	"object_ui.go:objectUI":                    {"displayedReading", "fixedAddress", "displayedHistory", "adjacent", "objectHistoryList", "submitObject", "displayedFiles", "InOrder", "Highlighted", "Row", "listedTarget", "Adjacent"},
 	"object_ui.go:objectBody":                  {"readingOnSide", "fixedAddress"},
 	"object_ui.go:objectViewport":              {"readingOnSide"},
 	"object_reading.go:fixedAddress":           {"fixedDiffAddress"},
@@ -112,11 +112,11 @@ var readingEdges = map[string][]string{
 	"automation_context.go:automationDiffSource":       {"DiffSource"},
 
 	// File rows and the applied history range must agree across adapters.
-	"file_list.go:displayedFiles":                          {"fileList", "fileRequestState", "detailTargetPending"},
-	"file_list.go:target":                                  {"fileSource"},
-	"file_sort.go:adjacent":                                {"orderedFiles"},
-	"filetree_projection.go:projectFileTree":               {"displayedFiles", "projectFileTreeRows"},
-	"filetree_projection.go:projectFileTreeRows":           {"row"},
+	"file_list.go:displayedFiles":                          {"filesPage", "fileRequestState", "detailTargetPending"},
+	"file_list.go:listedTarget":                            {"fileSource"},
+	"files/observe.go:Adjacent":                            {"InOrder"},
+	"filetree_projection.go:projectFileTree":               {"displayedFiles", "Rows", "View"},
+	"files/view.go:Rows":                                   {"Row"},
 	"cli_ui_state.go:cliUIState":                           {"historyFilter", "sourceRefreshing", "restoreUnfinished", "displayedFiles"},
 	"object_git.go:planObjectGit":                          {"appliedHistoryRange", "detached"},
 	"object_git.go:read":                                   {"refreshed"},
@@ -153,7 +153,7 @@ func auditReadingFunc(name string, fn *ast.FuncDecl) []string {
 				if x.Sel.Name == "included" || x.Sel.Name == "hidden" || x.Sel.Name == "referenceMode" {
 					bad = append(bad, "inherits uncommitted reference inputs")
 				}
-			case "file_list.go:target":
+			case "file_list.go:listedTarget":
 				switch x.Sel.Name {
 				case "currentPath", "preview", "sourcePath", "sourceRev", "selected", "displayedReading":
 					bad = append(bad, "file identity depends on the active reader or selection")
@@ -262,13 +262,17 @@ func TestReadingArchitecture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range append(files, terms...) {
+	lists, err := filepath.Glob(filepath.Join(root, "internal", "feature", "files", "*.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range append(append(files, terms...), lists...) {
 		name := filepath.Base(path)
 		if strings.HasSuffix(name, "_test.go") {
 			continue
 		}
-		if filepath.Base(filepath.Dir(path)) == "searchterm" {
-			name = "searchterm/" + name
+		if dir := filepath.Base(filepath.Dir(path)); dir == "searchterm" || dir == "files" {
+			name = dir + "/" + name
 		}
 		f, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
 		if err != nil {
@@ -297,7 +301,9 @@ func TestReadingArchitectureRejectsBypasses(t *testing.T) {
 		{"object_history.go", `func objectHistory(){ _ = p.graph.Rows }`},
 		{"object_ui.go", `func objectBody(){p.readingOnSide("old")}`},
 		{"object_git.go", `func planObjectGit(){main.appliedHistoryRange().detached();_ = main.included}`},
-		{"file_list.go", `func target(){fileSource();_ = p.preview}`},
+		{"files/observe.go", `func Adjacent(){_ = p.State.Files()}`},
+		{"files/view.go", `func Rows(){_ = p.State.Tree()}`},
+		{"file_list.go", `func listedTarget(){fileSource();_ = p.preview}`},
 		{"cli_ui_state.go", `func cliUIState(){p.historyFilter(); p.sourceRefreshing(); p.restoreUnfinished(); a.displayedFiles(s,p);_ = p.currentPath}`},
 		{"cli_ui_state.go", `func cliUIState(){p.historyFilter(); p.sourceRefreshing(); a.displayedFiles(s,p)}`},
 		{"cli_ui_find.go", `func cliUIFindView(){a.cliFindGuard();p.findInHistoryList();r.position(id);_ = p.scan.failure}`},

@@ -56,10 +56,10 @@ func TestFileTypeTransitionSelection(t *testing.T) {
 	git("commit", "-m", "Second")
 	git("config", "diff.mnemonicPrefix", "true")
 	a, p, wait := openReadingFixture(t, dir)
-	if len(p.files) != 8 {
+	if p.files.Len() != 8 {
 		t.Fatal(p.files)
 	}
-	for _, f := range p.files[1:] {
+	for _, f := range p.files.Files()[1:] {
 		t.Run(f.Path, func(t *testing.T) {
 			if f.Status != "T" || f.Stats == nil {
 				t.Fatal(f)
@@ -98,7 +98,7 @@ func TestFileTypeTransitionSelection(t *testing.T) {
 		})
 	}
 	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "00-normal"})
-	if next, reason := p.fileList().adjacent(false); reason != "" || next != p.files[1].Path {
+	if next, reason := listOf(p).Adjacent(false); reason != "" || next != p.files.Files()[1].Path {
 		t.Fatal(next, reason)
 	}
 }

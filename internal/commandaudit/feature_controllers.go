@@ -328,6 +328,40 @@ var controllerRules = map[string]controllerRule{
 		},
 		host: true,
 	},
+	// A file list is installed only by the feature command, a guarded
+	// page read, a change of comparison, or restoration of the reading pose.
+	"xggit/internal/feature/files.State": {
+		free: []string{"Left", "Save", "Options", "Partial", "Directory", "Collapsed", "Generation", "Counts", "Place", "Reading", "Hint", "Files", "Loaded", "First", "Len", "Known", "Tree", "Listed", "InOrder", "StatisticsError", "Opened", "OpenFolders", "OpenCount", "Rows", "Token", "OpenRevision", "Expanded", "KeptOpen", "Unread", "HasFolders", "AllCollapsed", "Kept", "Folders", "About"},
+		steps: map[string][]string{
+			"Leaving":             {"app/filetree_reading.go:*page.leaveFilesMode"},
+			"Restored":            {"app/restore.go:applyPageInputs"},
+			"Viewed":              {"app/comparison_pages.go:comparisonHost.ShowCompared"},
+			"Fresh":               {"app/comparison_pages.go:*page.showDetails"},
+			"WithStatisticsError": {"app/detail_read_result.go:*App.beginDetailRead", "app/detail_read_result.go:*App.installDetailResult"},
+			"WithPartial":         {"app/detail_read_result.go:*App.installDetailResult"},
+			"WithOptions":         {"app/workspace_state.go:applyInputs", "app/detail_read_result.go:*App.installDetailResult"},
+			"Revealing":           {"app/detail_requests.go:setFileIdentity"},
+			"WithFiles":           {"app/reading_load.go:*page.installReadingList", "app/detail_read_result.go:*App.installDetailResult", "app/page_restore_read.go:*App.restoreDetailPage"},
+			"WithDirectory":       {"app/file_selection_execution.go:*App.commitFileSelection", "app/directory_derived_read.go:*App.installDirectoryDerivedRead", "app/detail_read_result.go:*App.installDetailResult"},
+			"Canceled":            {"app/task_cancel_commands.go:cancelDirectoryRead"},
+			"WithoutKept":         {"app/external_pages.go:*App.readExternalPage"},
+			"WithoutDirectory":    {"app/app.go:*page.clearCommitDetailsState", "app/detail_read_result.go:*App.installDetailResult"},
+			"Emptied":             {"app/app.go:*page.clearCommitDetailsState", "app/detail_read_result.go:*App.installDetailResult"},
+			"WithCount":           {"app/content.go:setLoadedFileStats"},
+			"WithCounts":          {"app/detail_read_result.go:*App.installDetailResult"},
+			"At":                  {"app/filetree_host.go:*App.consumeFileTreeReport", "app/detail_requests.go:*page.archiveDisplayedFilePose", "app/filetree_reading.go:*page.listedFiles"},
+			"MovedTo":             {"app/workspace_state.go:restorePageReading", "app/detail_read_result.go:*App.installSnapshotDetailResult", "app/detail_read_result.go:*App.installDetailResult", "app/page_list_reading.go:filesTop", "app/restore.go:restoreReadingPreview"},
+			"Reset":               {"app/detail_read_result.go:*App.installDetailResult"},
+			"WithReading":         {"app/files_host.go:filesHost.SetFolderRead"},
+			"WithRead":            {"app/directory_derived_read.go:*App.maintainDirectoryReads"},
+			"Stopped":             {"app/detail_read_result.go:*App.prepareDetailRead"},
+			"Resumed":             {"app/detail_read_result.go:*App.beginDetailRead"},
+			"WithoutRead":         {"app/directory_derived_read.go:*page.endDirectoryRead", "app/app.go:*page.clearCommitDetailsState"},
+			"Shown":               {"app/filetree_reading.go:*page.shownFiles"},
+			"WithLeft":            {}, "Opening": {}, "Closing": {}, "Expand": {}, "CollapseAll": {}, "ExpandLoaded": {}, "Arranged": {}, "Relisted": {},
+		},
+		host: true,
+	},
 	// The application reads the commits that are compared and the list between
 	// them, and the history of a page clears what no longer applies.
 	compareFeature + ".State": {

@@ -29,17 +29,5 @@ func setLoadedFileStats(p *page, stats *gitread.LineStats) {
 	file := p.file
 	file.Stats = stats
 	p.pageState = p.withFile(file)
-	if f, ok := p.fileMap[p.currentPath]; ok {
-		if f.Stats == nil || *f.Stats != *stats {
-			p.fileStatsProjection++
-		}
-		f.Stats = stats
-		p.fileMap[p.currentPath] = f
-	}
-	for i := range p.files {
-		if p.files[i].Path == p.currentPath {
-			p.files[i].Stats = stats
-			break
-		}
-	}
+	p.files = p.files.WithCount(p.currentPath, stats)
 }

@@ -53,7 +53,7 @@ func TestCommandRecordRealReadContinuationUsesOneKernelTerminal(t *testing.T) {
 	}
 	done := waitReadLifecycle(t, a, q, mid)
 	record := retainedCommandRecord(t, a, r.ActionID)
-	if done.Status != "completed" || a.current().current().commit.OID != target || a.current().current().currentPath == "" || len(a.current().current().files) == 0 || record.Status != "succeeded" || !record.AfterApplied || len(record.Tasks) < 2 || record.Receipts.Summary().Count != len(done.Receipts) {
+	if done.Status != "completed" || a.current().current().commit.OID != target || a.current().current().currentPath == "" || a.current().current().files.Len() == 0 || record.Status != "succeeded" || !record.AfterApplied || len(record.Tasks) < 2 || record.Receipts.Summary().Count != len(done.Receipts) {
 		t.Fatal("actual reading/receipt prefix was not retained", done.Status, record.Status, record.AfterApplied)
 	}
 	for _, task := range record.Tasks {

@@ -283,11 +283,10 @@ func (a *App) restoreDetailPage(plan *pageRestoreRead) {
 		a.readRestoredDetail(plan)
 		return
 	}
-	p.files = []gitread.File{{Path: v.CurrentPath}}
-	p.buildTree()
+	p.files = p.listedFiles().WithFiles([]gitread.File{{Path: v.CurrentPath}}, p.mode == 1)
 	if plan.execution == nil {
-		a.readSnapshotFileBody(plan, "file", p.files[0])
+		a.readSnapshotFileBody(plan, "file", p.files.First())
 	} else {
-		a.loadFile(p, p.files[0])
+		a.loadFile(p, p.files.First())
 	}
 }

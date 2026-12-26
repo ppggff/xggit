@@ -754,7 +754,7 @@ func (a *App) installHistoryReading(p *page, next historyInstallation, refresh b
 		}
 	}
 	sameTarget := chosen.OID == p.commit.OID && chosen.Shallow == p.commit.Shallow && slices.Equal(chosen.Parents, p.commit.Parents)
-	ready := detailMatchesSnapshot(p) && !p.detail.next.selected && !p.fileListPartial &&
+	ready := detailMatchesSnapshot(p) && !p.detail.next.selected && !p.files.Partial() &&
 		(p.kind != pagekind.File || !p.follow || slices.Equal(p.query.Tips, p.detail.shown.query.Tips))
 	pair := refresh && chosen.OID == p.commit.OID && p.selected.Len() == 2 && p.comparison().Explicit()
 	if (sameTarget || pair) && p.selected.Has(chosen.OID) && p.selected.Len() <= 2 && selectedInWindow == p.selected.Len() {

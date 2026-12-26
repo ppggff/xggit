@@ -128,12 +128,12 @@ func TestFileSelectionFailureAndPendingRestartDoNotReplay(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
 	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "README.md"})
-	oldModel, oldCode := p.directory, p.body
+	oldModel, oldCode := p.files.Directory(), p.body
 	q := fileSelectionQueue(a)
 	failed := a.ExecuteUICommand(a.pageCommandRequest("file.select", `{"path":"deep/missing.go"}`))
 	fileSelectionApply(t, q)
 	failed, _ = a.UICommandResult(failed.RequestID)
-	if failed.Status != "failed" || p.currentPath != "README.md" || p.body != oldCode || p.directory != oldModel || len(failed.Receipts) != 0 {
+	if failed.Status != "failed" || p.currentPath != "README.md" || p.body != oldCode || p.files.Directory() != oldModel || len(failed.Receipts) != 0 {
 		t.Fatal("failed target published", failed)
 	}
 	request := a.UIState().Repositories[0].Pages[0].FileRequest
@@ -224,11 +224,11 @@ func TestFileTreeBulkButtonsUseCommandsAndRestore(t *testing.T) {
 	tt.Frame()
 	// Loaded-only expansion must not read lazy directories.
 	r := readRun(t, a, wait, "tree.expand", cmdexec.Args{Tree: "files", Expanded: cmdexec.Bool(true), Mode: "loaded"})
-	if len(r.Tasks) != 0 || p.directory.fullLoaded {
+	if len(r.Tasks) != 0 || p.files.Directory().Whole() {
 		t.Fatal("loaded expansion read whole tree", r)
 	}
 	readRun(t, a, wait, "tree.expand", cmdexec.Args{Tree: "files", Expanded: cmdexec.Bool(true)})
-	if !p.directory.fullLoaded || !p.openDirs.Has("deep/nested") {
+	if !p.files.Directory().Whole() || !p.files.Opened("deep/nested") {
 		t.Fatal("full expansion missing directory")
 	}
 	tt.Frame()
@@ -239,13 +239,13 @@ func TestFileTreeBulkButtonsUseCommandsAndRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	latest, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
-	if latest.CommandID != "tree.expand" || !p.treeCollapsed {
+	if latest.CommandID != "tree.expand" || !p.files.Collapsed() {
 		t.Fatal("toolbar bypassed command", latest)
 	}
 	saved := capturePage(p)
 	dest := newPage(p.repo, "restored", "history")
 	applyPageInputs(dest, saved)
-	if !dest.treeCollapsed || dest.openDirs.Len() != 0 {
+	if !dest.files.Collapsed() || dest.files.OpenCount() != 0 {
 		t.Fatal("bulk state not restored")
 	}
 }

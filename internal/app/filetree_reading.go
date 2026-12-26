@@ -1,109 +1,81 @@
 package app
 
 import (
-	"fmt"
-	"slices"
+	"xggit/internal/feature"
+	"xggit/internal/feature/files"
 	"xggit/internal/filetreecommand"
 	"xggit/internal/filetreeui"
 	"xggit/internal/filetreeview"
-	"xggit/internal/gitread"
 	"xggit/internal/stdwidgets"
+	"xggit/internal/tablecolumns"
 	viewstate "xggit/internal/viewstate"
 	"xggit/internal/workspacesnapshot"
 
 	"github.com/egoist/mygo/ui"
 )
 
-type otherFilesModeReading struct {
-	comparison gitread.Comparison
-	value      workspacesnapshot.AppFilesModeReading
-}
-
-func cloneFilesModeReading(v *workspacesnapshot.AppFilesModeReading) *workspacesnapshot.AppFilesModeReading {
-	if v == nil {
-		return nil
-	}
-	next := *v
-	next.OpenDirs = slices.Clone(v.OpenDirs)
-	return &next
-}
-
-func (p *page) savedOtherFilesMode(mode int) *workspacesnapshot.AppFilesModeReading {
-	if v := p.otherFilesMode; v != nil && v.value.Mode == mode && v.comparison == p.Comparison {
-		return cloneFilesModeReading(&v.value)
-	}
-	return nil
-}
-
-func (p *page) changeFilesMode(mode int) *workspacesnapshot.AppFilesModeReading {
-	restore := p.savedOtherFilesMode(mode)
-	position, anchor := p.fileTreeViewport()
-	dirs := slices.Collect(p.openDirs.All())
-	if p.filterTreeActive {
-		dirs = slices.Clone(p.filterTreeOpen)
-	}
-	slices.Sort(dirs)
-	p.otherFilesMode = &otherFilesModeReading{comparison: p.Comparison, value: workspacesnapshot.AppFilesModeReading{
-		Mode: p.mode, Path: p.currentPath, Anchor: anchor, Position: encodeUiListPosition(position), OpenDirs: dirs, Collapsed: p.treeCollapsed,
-	}}
-	p.openDirs.Clear()
-	p.filterTreeOpen, p.filterTreeActive = nil, false
-	p.treeCollapsed = false
-	if restore != nil {
-		for _, dir := range restore.OpenDirs {
-			p.openDirs.Add(dir)
-		}
-		p.treeCollapsed = restore.Collapsed
-	}
-	p.resetFilesReading()
-	return restore
-}
-
-func fileTreeRowsToken(p *page) string {
-	var roots *string
-	if len(p.roots) > 0 {
-		roots = &p.roots[0]
-	}
-	return fmt.Sprintf("files:%d:%d:%d:%p:%d", p.commandInstance, p.treeProjection, p.openDirs.Revision(), roots, len(p.roots))
-}
-func (p *page) restoreFilesPosition(position stdwidgets.ListPosition, anchor string) {
-	if !viewstate.ValidCoordinate(position.Offset) {
-		position.Offset = 0
-	}
-	position.Row = max(0, position.Row)
-	p.filesPosition, p.filesAnchor = position, anchor
-	p.filesPositionKnown = true
-	p.filesReadingVersion++
-	p.filesRevealSerial++
-}
-func (p *page) resetFilesReading() {
-	p.restoreFilesPosition(stdwidgets.ListPosition{}, "")
-	p.filesPositionKnown = false
-}
 func (p *page) filesComponentPose() (filetreeui.Report, bool) {
 	if p == nil || p.filesSource.owner != p {
 		return filetreeui.Report{}, false
 	}
 	report, ok := p.filesSource.native.Read()
-	if !ok || report.Scene != p.filesSource.scene || report.Rows != fileTreeRowsToken(p) || len(p.roots) == 0 && (p.restoreUnfinished() || p.placePending()) || report.Reading.Version != p.filesReadingVersion || report.Reading.Position.Row < 0 || !viewstate.ValidCoordinate(report.Reading.Position.Offset) {
+	if !ok || report.Scene != p.filesSource.scene || report.Rows != fileTreeRowsToken(p) || !hasFileRoots(p) && (p.restoreUnfinished() || p.placePending()) || report.Reading.Version != p.files.Place().Version || report.Reading.Position.Row < 0 || !viewstate.ValidCoordinate(report.Reading.Position.Offset) {
 		return filetreeui.Report{}, false
 	}
 	return report, true
 }
+
+func fileTreeRowsToken(p *page) string { return p.files.Rows(p.commandInstance) }
+
 func (p *page) fileTreeViewport() (stdwidgets.ListPosition, string) {
-	if report, ok := p.filesComponentPose(); ok {
-		return report.Reading.Position, report.Reading.Anchor
-	}
-	return p.filesPosition, p.filesAnchor
+	place := p.listedFiles().Place()
+	return place.Position, place.Anchor
 }
+
+// listedFiles is the list with the place that is on screen. Whatever changes the
+// list begins with it, because the change can move the rows.
+func (p *page) listedFiles() files.State {
+	if report, ok := p.filesComponentPose(); ok {
+		return p.files.At(report.Reading.Position, report.Reading.Anchor, true)
+	}
+	return p.files
+}
+
 func (p *page) captureFilesComponentPose() {
 	if p != nil {
-		if _, ok := p.filesComponentPose(); ok {
-			p.filesPositionKnown = true
-		}
-		p.filesPosition, p.filesAnchor = p.fileTreeViewport()
+		p.files = p.listedFiles()
 	}
 }
+
+// shownFiles is the list for the details that stay on screen during a read.
+func (p *page) shownFiles() files.State {
+	place := p.files.Place()
+	place.Position, place.Anchor = p.fileTreeViewport()
+	return p.files.Shown(place)
+}
+
+// leaveFilesMode changes between the changed files and those of the revision.
+func (p *page) leaveFilesMode(mode int) *workspacesnapshot.AppFilesModeReading {
+	list, saved := p.listedFiles().Leaving(p.mode, mode, p.Comparison, p.currentPath)
+	p.files = list
+	return saved
+}
+
+func (a *App) filesColumnsState(p *page) *feature.ColumnsState {
+	if !readingPage(p) {
+		return nil
+	}
+	return feature.NewColumnsState(tablecolumns.Columns(a.tabLayouts[p.kind].Files))
+}
+
+func (a *App) folderReadState(p *page) *files.FolderRead {
+	kind := "rebuild"
+	if c := p.treeJob.Command; c != nil {
+		kind = c.Kind
+	}
+	return a.filesPage(p).FolderRead(kind)
+}
+
 func (a *App) filesView(c *ui.Context, p *page) {
 	s := a.sessionForPage(p)
 	if s == nil && p.loadingSnapshot {

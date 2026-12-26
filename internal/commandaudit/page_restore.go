@@ -52,7 +52,7 @@ func pageRestoreSource(r *Report, rel string, file *ast.File) {
 		"restoreTagPage":                 {"a.readRestoredTag"},
 		"restoreArtifactPage":            {"a.prepareArtifactName", "a.readSnapshotFileBody", "a.loadArtifact"},
 		"restoreSearchPage":              {"restoreCodeSearch", "a.readRestoredSearch"},
-		"restoreDetailPage":              {"p.ReadingTarget.StandaloneWorktreeFile", "a.readRestoredDetail", "p.buildTree", "a.readSnapshotFileBody", "a.loadFile"},
+		"restoreDetailPage":              {"p.ReadingTarget.StandaloneWorktreeFile", "a.readRestoredDetail", "p.listedFiles", "p.listedFiles().WithFiles", "p.files.First", "a.readSnapshotFileBody", "a.loadFile"},
 		"restoreTodoPage":                {},
 	}
 	aliases := map[string]bool{}

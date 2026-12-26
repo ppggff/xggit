@@ -26,7 +26,7 @@ import (
 
 func readingPresentationCommand(id string) bool {
 	switch id {
-	case "files.columns", "history.columns", "diff.context", "diff.expand", "markdown.diagram", "layout.resize", "layout.reset", "editor.configure", "layout.panel", "layout.detail", "file.view", "search.input", "history.background", "history.find", "page.top", "image.zoom", "markdown.toc", "diff.navigate":
+	case "history.columns", "diff.context", "diff.expand", "markdown.diagram", "layout.resize", "layout.reset", "editor.configure", "layout.panel", "layout.detail", "file.view", "search.input", "history.background", "history.find", "page.top", "image.zoom", "markdown.toc", "diff.navigate":
 		return true
 	}
 	return false
@@ -213,16 +213,6 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 		return fail("请等待页面恢复完成")
 	}
 	switch id {
-	case "files.columns":
-		var layout ui.TableLayout
-		layout, err = a.prepareFilesColumns(p, args)
-		if err != nil {
-			return
-		}
-		tab := a.tabLayouts[p.kind]
-		before, after = feature.ColumnsPresentation("files-columns", tablecolumns.Columns(tab.Files)), feature.ColumnsPresentation("files-columns", tablecolumns.Columns(layout))
-		tab.Files = layout
-		swap = func() { a.setTabLayout(p.kind, tab) }
 	case "history.columns":
 		var layout ui.TableLayout
 		layout, err = a.prepareHistoryColumns(p, args)
@@ -691,7 +681,7 @@ func (a *App) applyReadingPresentation(e *cmdexec.Execution, v *readLifecycleInt
 		}
 	}
 	if before == after {
-		if v.id == "history.columns" || v.id == "files.columns" {
+		if v.id == "history.columns" {
 			return a.saveReadingColumns(e, after)
 		}
 		if v.id == "layout.reset" || v.id == "layout.resize" && sharedLayoutPanel(v.args.Panel) {
@@ -711,7 +701,7 @@ func (a *App) applyReadingPresentation(e *cmdexec.Execution, v *readLifecycleInt
 	if !a.publishReadModel(e, kind, cmdkernel.Target{Facts: cmdkernel.Facts{feature.PresentationFact.Of(&before)}}, cmdkernel.Target{Facts: cmdkernel.Facts{feature.PresentationFact.Of(&after)}}, swap) {
 		return fmt.Errorf("阅读操作已失效")
 	}
-	if v.id == "history.columns" || v.id == "files.columns" {
+	if v.id == "history.columns" {
 		return a.saveReadingColumns(e, after)
 	}
 	if v.id == "layout.reset" || v.id == "layout.resize" && sharedLayoutPanel(v.args.Panel) {

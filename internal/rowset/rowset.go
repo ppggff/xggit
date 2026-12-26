@@ -67,6 +67,14 @@ func (s *Set[K]) Replace(keys []K) {
 	s.revision++
 }
 
+// Edited returns the set after a change, and leaves this one as it is. The
+// revision goes on from here.
+func (s Set[K]) Edited(change func(*Set[K])) Set[K] {
+	next := Set[K]{keys: maps.Clone(s.keys), revision: s.revision}
+	change(&next)
+	return next
+}
+
 // Clone is a new set with the same keys; it counts its own changes.
 func (s Set[K]) Clone() Set[K] {
 	return Set[K]{keys: maps.Clone(s.keys), revision: uint64(s.Len())}

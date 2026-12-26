@@ -1,11 +1,13 @@
 package app
 
 import (
-	"github.com/egoist/mygo/ui"
 	"testing"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/files"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestSidebarFoldButtonTogglesFromActualExpansion(t *testing.T) {
@@ -31,41 +33,40 @@ func TestSidebarFoldButtonTogglesFromActualExpansion(t *testing.T) {
 }
 func TestFileFoldToggleExpandsCompleteCachedTreeWithoutChangingSearchScope(t *testing.T) {
 	p := directoryFixture()
-	next := p.directory.copy()
-	next.fullLoaded = true
-	next.full = []gitread.File{{Path: "top", Mode: "100644"}, {Path: "src/nested/one.go", Mode: "100644"}, {Path: "other/two.go", Mode: "100644"}}
-	p.publishDirectory(next)
+	next := p.files.Directory()
+	next = next.WithAll([]gitread.File{{Path: "top", Mode: "100644"}, {Path: "src/nested/one.go", Mode: "100644"}, {Path: "other/two.go", Mode: "100644"}})
+	p.files = p.files.WithDirectory(next, p.mode == 1)
 	p.currentPath = "top"
 	p.message = "preview"
-	p.openDirs.Clear()
+	p.closeFolders()
 	a := &App{prefs: defaults(), sessions: workspacenav.Of(&session{repo: p.repo, pages: workspacenav.Of(p)})}
-	a.invokeCommand("tree.expand", "button", cmdexec.Args{Page: p.id, Tree: "files", Expanded: cmdexec.Bool(!p.expandAllPending && fileTreeAllCollapsed(p))})
-	if !p.openDirs.Has("src/nested") || !p.openDirs.Has("other") {
+	a.invokeCommand("tree.expand", "button", cmdexec.Args{Page: p.id, Tree: "files", Expanded: cmdexec.Bool(!p.files.Reading().Expand && p.files.AllCollapsed())})
+	if !p.files.Opened("src/nested") || !p.files.Opened("other") {
 		t.Fatal("expand-all missed initially unloaded folder")
 	}
-	if p.fileOptions.Whole() || p.fileOptions.Flat() || p.currentPath != "top" || p.message != "preview" {
+	if p.files.Options().Whole() || p.files.Options().Flat() || p.currentPath != "top" || p.message != "preview" {
 		t.Fatal("expanding changed reading intent")
 	}
-	if _, oldChanged := next.dirs["src/nested"]; oldChanged {
+	if _, oldChanged := next.Folders()["src/nested"]; oldChanged {
 		t.Fatal("cached snapshot mutated")
 	}
-	a.invokeCommand("tree.expand", "button", cmdexec.Args{Page: p.id, Tree: "files", Expanded: cmdexec.Bool(!p.expandAllPending && fileTreeAllCollapsed(p))})
-	if !fileTreeAllCollapsed(p) {
+	a.invokeCommand("tree.expand", "button", cmdexec.Args{Page: p.id, Tree: "files", Expanded: cmdexec.Bool(!p.files.Reading().Expand && p.files.AllCollapsed())})
+	if !p.files.AllCollapsed() {
 		t.Fatal("second click did not collapse")
 	}
-	a.invokeCommand("tree.expand", "button", cmdexec.Args{Page: p.id, Tree: "files", Expanded: cmdexec.Bool(!p.expandAllPending && fileTreeAllCollapsed(p))})
-	if fileTreeAllCollapsed(p) {
+	a.invokeCommand("tree.expand", "button", cmdexec.Args{Page: p.id, Tree: "files", Expanded: cmdexec.Bool(!p.files.Reading().Expand && p.files.AllCollapsed())})
+	if p.files.AllCollapsed() {
 		t.Fatal("third click did not expand")
 	}
 }
 func TestCollapseCancelsPendingExpandAll(t *testing.T) {
 	p := directoryFixture()
-	p.expandAllPending = true
-	p.directoryLoading = "*"
+	p.editFilesReading(func(r *files.Reading) { r.Expand = true })
+	p.editFilesReading(func(r *files.Reading) { r.Folder = "*" })
 	canceled := false
 	p.treeJob = cmdexec.Slot{Busy: true, Cancel: func() { canceled = true }}
 	(&App{prefs: defaults(), sessions: workspacenav.Of(&session{repo: p.repo, pages: workspacenav.Of(p)})}).invokeCommand("tree.expand", "button", cmdexec.Args{Page: p.id, Tree: "files", Expanded: cmdexec.Bool(false)})
-	if !canceled || p.expandAllPending || p.treeJob.Busy || p.directoryLoading != "" {
+	if !canceled || p.files.Reading().Expand || p.treeJob.Busy || p.files.Reading().Folder != "" {
 		t.Fatal("pending expand-all was restarted instead of canceled")
 	}
 }

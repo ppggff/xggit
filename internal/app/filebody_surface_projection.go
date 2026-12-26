@@ -52,7 +52,7 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 		return a.projectArtifactSurface(c, f), nil
 	}
 	text := func(key string) string { return tr(c, key) }
-	v := filebodyview.Surface{Path: p.currentPath, PathHint: p.pathHints[p.currentPath], BasePath: filepath.Base(p.currentPath), Loading: p.loadingSnapshot, FileMenuLabel: text("文件操作"), SeparatorLabel: text("文件工具栏分隔线"), Zoom: p.zoom, ImageX: p.imageX, ImageY: p.imageY, Markdown: p.preview == 2 && p.md != nil && strings.EqualFold(filepath.Ext(p.currentPath), ".md"), TOC: p.preview == 2 && p.md != nil && strings.EqualFold(filepath.Ext(p.currentPath), ".md"), HasImage: p.preview == 2 && p.hasImage()}
+	v := filebodyview.Surface{Path: p.currentPath, PathHint: p.files.Hint(p.currentPath), BasePath: filepath.Base(p.currentPath), Loading: p.loadingSnapshot, FileMenuLabel: text("文件操作"), SeparatorLabel: text("文件工具栏分隔线"), Zoom: p.zoom, ImageX: p.imageX, ImageY: p.imageY, Markdown: p.preview == 2 && p.md != nil && strings.EqualFold(filepath.Ext(p.currentPath), ".md"), TOC: p.preview == 2 && p.md != nil && strings.EqualFold(filepath.Ext(p.currentPath), ".md"), HasImage: p.preview == 2 && p.hasImage()}
 	if v.Path == "" {
 		v.BasePath = ""
 	}
@@ -176,14 +176,14 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 			}
 		}
 	}
-	v.HideContent = p.fileJob.Busy && !hasDisplayedFile(p) || p.fileJob.Err != "" && !p.hasDiff() && !p.hasSource() && p.module == nil && !p.hasImage() || len(p.files) == 0
+	v.HideContent = p.fileJob.Busy && !hasDisplayedFile(p) || p.fileJob.Err != "" && !p.hasDiff() && !p.hasSource() && p.module == nil && !p.hasImage() || p.files.Len() == 0
 	if p.message == "新增空文件 · 0 字节" || p.message == "删除空文件 · 0 字节" || p.message == "二进制文件 · 无文本差异预览" {
 		v.HideContent = true
 		v.Views = nil
 		v.Markdown = false
 		v.TOC = false
 	}
-	if p.kind == pagekind.Working && p.fileOptions.Filter() != "" && len(p.roots) == 0 && len(p.files) > 0 && !p.loadingSnapshot && v.Error == "" && !p.detailJob.Busy && !p.fileJob.Busy {
+	if p.kind == pagekind.Working && p.files.Options().Filter() != "" && p.files.Tree().RootCount() == 0 && p.files.Len() > 0 && !p.loadingSnapshot && v.Error == "" && !p.detailJob.Busy && !p.fileJob.Busy {
 		v.EmptyTitle = text("没有匹配的文件")
 		v.EmptyAction = f.control(text("清除文件过滤"), text("清除文件过滤"), "", "files.filter", cmdexec.Args{Query: cmdexec.Text("")}, false, false)
 		v.HideContent = true

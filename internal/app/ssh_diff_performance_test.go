@@ -136,7 +136,7 @@ func TestRealSSHFileDiffPerformance(t *testing.T) {
 	p := newPage(r, "SSH diff measurement", "history")
 	p.Comparison = comp
 	p.commit = co
-	p.files = files
+	p.files = p.files.WithFiles(files, p.mode == 1)
 	var samples []sshDiffSample
 	coldEach := os.Getenv("XGGIT_SSH_DIFF_COLD_EACH") == "1"
 	measure := func(readCtx context.Context, phase string, f gitread.File) {

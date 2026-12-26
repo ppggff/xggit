@@ -27,9 +27,9 @@ func TestRestoredCodeReadingSurvivesFirstDetailFrames(t *testing.T) {
 	}
 	p.commit = gitread.Commit{OID: "selected-version", Message: "Restored selection"}
 	p.Comparison = gitread.Comparison{Old: "parent", New: p.commit.OID}
-	p.files = []gitread.File{{Path: "fixture.txt", Status: "M"}}
-	p.buildTree()
-	setFileIdentity(p, p.files[0])
+	p.files = p.files.WithFiles([]gitread.File{{Path: "fixture.txt", Status: "M"}}, p.mode == 1)
+	p.files = p.files.Arranged(p.mode == 1, true)
+	setFileIdentity(p, p.files.Files()[0])
 	p.sourceRev = p.commit.OID
 	setBodySourceFixture(p, textCode(p.currentPath, []byte(body.String())))
 	p.preview = 1
@@ -49,8 +49,8 @@ func TestRestoredCodeReadingSurvivesFirstDetailFrames(t *testing.T) {
 	applyPageInputs(q, saved)
 	q.commit = p.commit
 	q.files = p.files
-	q.buildTree()
-	setFileIdentity(q, q.files[0])
+	q.files = q.files.Arranged(q.mode == 1, true)
+	setFileIdentity(q, q.files.Files()[0])
 	q.sourceRev = q.commit.OID
 	setBodySourceFixture(q, textCode(q.currentPath, []byte(body.String())))
 	restoreReadingPreview(q)
@@ -229,7 +229,7 @@ func TestRestoredWorkingDirectoryExpansionThroughWorkspaceStartup(t *testing.T) 
 	}
 	work := b.current().current()
 	view.Frame()
-	if work.kind != "working" || work.currentPath != selected || !work.hasDiff() || !work.openDirs.Has(folder) {
+	if work.kind != "working" || work.currentPath != selected || !work.hasDiff() || !work.files.Opened(folder) {
 		t.Fatalf("working page did not restore file and directory: kind=%s path=%s open=%v error=%s", work.kind, work.currentPath, capturePage(work).OpenDirs, b.error)
 	}
 	position, anchor := work.fileTreeViewport()
@@ -242,7 +242,7 @@ func TestRestoredWorkingDirectoryExpansionThroughWorkspaceStartup(t *testing.T) 
 	externalDrain(t, b, work, queue)
 	view.Frame()
 	gotPosition, gotAnchor := work.fileTreeViewport()
-	if work.externalDirty || work.currentPath != selected || !work.hasDiff() || !work.openDirs.Has(folder) || gotPosition != position || gotAnchor != anchor {
+	if work.externalDirty || work.currentPath != selected || !work.hasDiff() || !work.files.Opened(folder) || gotPosition != position || gotAnchor != anchor {
 		t.Fatalf("initial worktree revalidation changed file-tree reading: path=%s open=%v position=%+v anchor=%q, want %+v %q", work.currentPath, capturePage(work).OpenDirs, gotPosition, gotAnchor, position, anchor)
 	}
 	if len(b.commands.order) != 0 {

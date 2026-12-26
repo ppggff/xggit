@@ -54,8 +54,8 @@ func blameTop(p *page) listTop {
 }
 func filesTop(p *page) listTop {
 	position, _ := p.fileTreeViewport()
-	return listTop{at: feature.PresentationSummary{Field: "files", Target: position.Row, Serial: p.filesReadingVersion},
-		move: func() { p.restoreFilesPosition(stdwidgets.ListPosition{}, "") }}
+	return listTop{at: feature.PresentationSummary{Field: "files", Target: position.Row, Serial: p.files.Place().Version},
+		move: func() { p.files = p.files.MovedTo(stdwidgets.ListPosition{}, "") }}
 }
 func todoTop(p *page) listTop {
 	todo := p.todoListValue()

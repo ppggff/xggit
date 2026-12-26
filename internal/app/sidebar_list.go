@@ -125,3 +125,31 @@ func (a *App) sidebar(c *ui.Context, owner *session) {
 		a.error = err.Error()
 	}
 }
+
+func sidebarAllCollapsed(rows []sideRow, view sidebarRowsView) bool {
+	found := false
+	for _, r := range rows {
+		if r.Header || r.Folder {
+			found = true
+			if !view.closed(r.Target) {
+				return false
+			}
+		}
+	}
+	return found
+}
+
+type UISidebarDirectory struct {
+	Key      string `json:"key"`
+	Expanded bool   `json:"expanded"`
+}
+
+func (p sidebarRowsProjection) directoryStates() []UISidebarDirectory {
+	out := []UISidebarDirectory{}
+	for _, row := range p.rows {
+		if row.Header || row.Folder {
+			out = append(out, UISidebarDirectory{Key: sidebarRowKey(row), Expanded: !p.view.closed(row.Target)})
+		}
+	}
+	return out
+}

@@ -21,10 +21,10 @@ func keyboardFixture(t *testing.T) (*App, *session, *page, *ui.Tester) {
 	s.current().sidebar = s.current().sidebar.WithCollapsed(map[string]bool{})
 	s.refs = []gitread.Ref{{Name: "refs/heads/main", Kind: "branch"}, {Name: "refs/heads/topic/one", Kind: "branch"}}
 	p.commit = gitread.Commit{OID: strings.Repeat("a", 40), Message: "fixture"}
-	p.files = []gitread.File{{Path: "test.go", Status: "M"}}
-	p.file = p.files[0]
+	p.files = p.files.WithFiles([]gitread.File{{Path: "test.go", Status: "M"}}, p.mode == 1)
+	p.file = p.files.Files()[0]
 	p.currentPath = "test.go"
-	p.buildTree()
+	p.files = p.files.Arranged(p.mode == 1, true)
 	setBodySourceFixture(p, textCode("test.go", []byte("package main\n")))
 	setBodyDiffFixture(p, &stdreader.DiffState{DiffState: editor.DiffState{Old: editor.NewBuffer("old\n"), New: editor.NewBuffer("new\n")}})
 	installFileBodyFixture(p)
@@ -55,7 +55,7 @@ func TestKeyboardRegionCommandsAndShortcuts(t *testing.T) {
 		}
 	}
 	tt.Type("unsubmitted")
-	if p.fileOptions.Filter() != "unsubmitted" || p.query.Text != "" {
+	if p.files.Options().Filter() != "unsubmitted" || p.query.Text != "" {
 		t.Fatal("focus executed a search or lost input")
 	}
 	p.preview = 1

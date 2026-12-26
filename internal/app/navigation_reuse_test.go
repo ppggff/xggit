@@ -165,7 +165,7 @@ func TestCLIShowReusesExactReadingTarget(t *testing.T) {
 		t.Fatal("comparison ignored file")
 	}
 	list := open(automation.GitRequest{Old: parent, New: head})
-	if len(list.files) != 2 || list == otherDiff || list == d {
+	if list.files.Len() != 2 || list == otherDiff || list == d {
 		t.Fatal("comparison list reused a subset")
 	}
 	diff.Old, diff.New = diff.New, diff.Old
@@ -259,16 +259,16 @@ func TestReadingTargetRestoresInPlace(t *testing.T) {
 	} {
 		readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
 		source := open(g)
-		n := len(source.files)
+		n := source.files.Len()
 		orig := dormantReader(t, a, p, source)
 		g.Start, g.End = 0, 0
-		if next := open(g); next != orig || s.pages.Len() != 2 || len(next.files) != n || readingPending(next) {
-			t.Fatalf("not ready in place: %+v id=%s original=%s pages=%d files=%d want=%d pending=%v", g, next.id, orig.id, s.pages.Len(), len(next.files), n, readingPending(next))
+		if next := open(g); next != orig || s.pages.Len() != 2 || next.files.Len() != n || readingPending(next) {
+			t.Fatalf("not ready in place: %+v id=%s original=%s pages=%d files=%d want=%d pending=%v", g, next.id, orig.id, s.pages.Len(), next.files.Len(), n, readingPending(next))
 		}
 		if g.Old == g.New && bodyReaderViewForTest(t, orig, "source").Cursor.Line != 2 {
 			t.Fatal("saved position lost")
 		}
-		if g.Path != "" && (orig.currentPath != g.Path || len(orig.files) != 1 || orig.SinglePath != g.Path) {
+		if g.Path != "" && (orig.currentPath != g.Path || orig.files.Len() != 1 || orig.SinglePath != g.Path) {
 			t.Fatal("single-file scope lost")
 		}
 		if g.Side != "" && cliDisplayedTarget(orig).Side != g.Side {
@@ -279,7 +279,7 @@ func TestReadingTargetRestoresInPlace(t *testing.T) {
 			if g.Side != "" && cliDisplayedTarget(orig).Side != g.Side {
 				t.Fatal("refresh side", cliDisplayedTarget(orig).Side, g.Side)
 			}
-			if len(orig.files) != 1 || orig.currentPath != g.Path {
+			if orig.files.Len() != 1 || orig.currentPath != g.Path {
 				t.Fatal("refresh widened scope")
 			}
 		}
@@ -359,7 +359,7 @@ func TestCLIShowPureRename(t *testing.T) {
 			t.Fatal("wrong rename preview", reader.file, reader.sourcePath)
 		}
 		cold := dormantReader(t, a, p, reader)
-		if open(g) != cold || cold.sourcePath != want || len(cold.files) != 1 {
+		if open(g) != cold || cold.sourcePath != want || cold.files.Len() != 1 {
 			t.Fatal("rename target lost")
 		}
 	}
@@ -374,7 +374,7 @@ func TestReadingTargetSeparateScopes(t *testing.T) {
 	single := full
 	single.Path = "README.md"
 	reader := open(single)
-	if reader == list || len(reader.files) != 1 || open(full) != list || len(list.files) != 2 || open(single) != reader {
+	if reader == list || reader.files.Len() != 1 || open(full) != list || list.files.Len() != 2 || open(single) != reader {
 		t.Fatal("full and single-file comparisons merged")
 	}
 }
@@ -409,12 +409,12 @@ func TestReadingTargetRecentRebuild(t *testing.T) {
 	cold := dormantReader(t, a, p, reader)
 	args := cmdexec.Args{Target: recentPageID(visit)}
 	readRun(t, a, wait, "navigation.recent.open", args)
-	if s.current() != cold || len(cold.files) != 1 || cold.sourceRev != g.Old {
+	if s.current() != cold || cold.files.Len() != 1 || cold.sourceRev != g.Old {
 		t.Fatal("lost saved recent target")
 	}
 	closePageForTest(t, a, s)
 	readRun(t, a, wait, "navigation.recent.open", args)
-	if q := s.current(); q == cold || q.SinglePath != g.Path || q.currentPath != g.Path || q.Side != 1 || cliDisplayedTarget(q).Side != "old" || q.sourceRev != g.Old || len(q.files) != 1 {
+	if q := s.current(); q == cold || q.SinglePath != g.Path || q.currentPath != g.Path || q.Side != 1 || cliDisplayedTarget(q).Side != "old" || q.sourceRev != g.Old || q.files.Len() != 1 {
 		t.Fatal("lost side/path when rebuilding recent target", q.SinglePath, q.sourceRev, cliDisplayedTarget(q).Side)
 	}
 }

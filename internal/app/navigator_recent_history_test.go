@@ -112,9 +112,9 @@ func TestRecentHistoryRebuildRealGit(t *testing.T) {
 				if kind == "empty" && (p.row != -1 || p.commit.OID != "" || p.selected.Len() != 0) {
 					t.Fatal("empty query inherited selection")
 				}
-				p.fileOptions, p.draft = p.fileOptions.WithFilter("live filter"), p.draft.WithText("live draft")
+				p.files, p.draft = p.files.WithOptions(p.files.Options().WithFilter("live filter")), p.draft.WithText("live draft")
 				again := readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: state.ID})
-				if len(again.Tasks) != 0 || a.current().current() != p || a.current().pages.Len() != 2 || p.draft.Text() != "live draft" || p.fileOptions.Filter() != "live filter" {
+				if len(again.Tasks) != 0 || a.current().current() != p || a.current().pages.Len() != 2 || p.draft.Text() != "live draft" || p.files.Options().Filter() != "live filter" {
 					t.Fatal("reuse reset reading")
 				}
 				if !reflect.DeepEqual(before, viewerFingerprint(t, origin.repo.Path)) {

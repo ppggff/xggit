@@ -30,8 +30,8 @@ func copyPathKnown(p *page, target string) bool {
 	if p == nil || p.loadingSnapshot || target == "" {
 		return false
 	}
-	_, file := p.fileMap[target]
-	_, dir := p.children[target]
+	_, file := p.files.Listed(target)
+	dir := p.files.Tree().IsFolder(target)
 	return file || dir || target == p.currentPath
 }
 
@@ -40,13 +40,13 @@ func copyPathValues(p *page, target string) []copyValue {
 		return nil
 	}
 	values := []copyValue{{"file-name", target, "复制名称", path.Base(target)}, {"file-path", target, "复制仓库相对路径", target}}
-	if _, dir := p.children[target]; !dir {
+	if dir := p.files.Tree().IsFolder(target); !dir {
 		values[0].label = "复制文件名"
 	}
 	if p.repo != nil && p.repo.Endpoint.Host == "" && !p.repo.Bare && filepath.IsLocal(target) {
 		values = append(values, copyValue{"file-absolute", target, "复制工作区绝对路径", filepath.Join(p.repo.Path, filepath.FromSlash(target))})
 	}
-	if file, ok := p.fileMap[target]; ok && file.OldPath != "" && file.OldPath != target {
+	if file, ok := p.files.Listed(target); ok && file.OldPath != "" && file.OldPath != target {
 		values = append(values, copyValue{"file-old-path", target, "复制旧版本相对路径", file.OldPath})
 	}
 	return values

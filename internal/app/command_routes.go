@@ -108,26 +108,6 @@ func buildFormalCommandRoutes() map[commandHandler]commandRoute {
 		handleSearchStep:    {results: []feature.ResultID{feature.ResultSelection}, accepts: commandIDs("search.navigate"), prepare: prepareSearchStep, candidate: true},
 		handleWorkspace:     candidateCommandRoute(typedCommandRoute(workspaceCommand, []feature.ResultID{feature.ResultRepository}, (*App).resolveWorkspace, (*App).newWorkspaceExecution, (*App).applyWorkspace, func(v *workspaceIntent, _ cmdexec.Args) commandInvocation { return commandInvocation{owner: v.owner} })),
 		handleCancel:        {results: []feature.ResultID{feature.ResultCancel}, accepts: commandIDs("task.cancel", "page.cancel"), prepare: prepareCancelCommand},
-		handleFilesFilter: requestCommandRoute(commandIDs("files.filter"), []feature.ResultID{feature.ResultReading},
-			(*App).resolveFilesFilter, (*App).newFilesViewExecution, (*App).applyFilesView,
-			func(v *filesViewIntent, _ filesFilterRequest) commandInvocation {
-				return commandInvocation{owner: v.owner}
-			}),
-		handleFilesScope: requestCommandRoute(commandIDs("files.scope"), []feature.ResultID{feature.ResultReading},
-			(*App).resolveFilesScope, (*App).newFilesViewExecution, (*App).applyFilesView,
-			func(v *filesViewIntent, _ filesScopeRequest) commandInvocation {
-				return commandInvocation{owner: v.owner}
-			}),
-		handleFilesSort: requestCommandRoute(commandIDs("files.sort"), []feature.ResultID{feature.ResultReading},
-			(*App).resolveFilesSort, (*App).newFilesViewExecution, (*App).applyFilesView,
-			func(v *filesViewIntent, _ filesSortRequest) commandInvocation {
-				return commandInvocation{owner: v.owner}
-			}),
-		handleFilesLayout: requestCommandRoute(commandIDs("files.layout"), []feature.ResultID{feature.ResultReading},
-			(*App).resolveFilesLayout, (*App).newFilesViewExecution, (*App).applyFilesView,
-			func(v *filesViewIntent, _ filesLayoutRequest) commandInvocation {
-				return commandInvocation{owner: v.owner}
-			}),
 		handleFileSelection: argumentCommandRoute(commandIDs("file.select"), []feature.ResultID{feature.ResultSelection}, (*App).resolveFileSelection, (*App).newFileSelectionExecution, (*App).applyFileSelection, func(v *fileSelectionIntent, _ cmdexec.Args) commandInvocation {
 			return commandInvocation{owner: v.owner}
 		}),
@@ -135,7 +115,7 @@ func buildFormalCommandRoutes() map[commandHandler]commandRoute {
 		handleLocation:         {results: []feature.ResultID{feature.ResultSelection}, accepts: commandIDs("history.locate", "history.latest"), prepare: prepareLocationCommand, candidate: true},
 		handleHistorySearch:    {results: []feature.ResultID{feature.ResultSelection}, accepts: commandIDs("history.search"), prepare: prepareHistorySearchCommand},
 		handleSidebar:          {results: []feature.ResultID{feature.ResultRepository}, accepts: commandIDs("sidebar.navigate"), prepare: prepareSidebarCommand},
-		handleTree:             {results: []feature.ResultID{feature.ResultReading}, accepts: commandIDs("tree.expand", "tree.retry"), prepare: prepareTreeCommand},
+		handleTree:             {results: []feature.ResultID{feature.ResultReading}, accepts: commandIDs("tree.expand"), prepare: prepareTreeCommand},
 		handleQueryUiState:     {results: []feature.ResultID{feature.ResultObservation}, accepts: commandIDs("ui.state"), query: func(_ *App, before UIStateSnapshot, _ cmdexec.Args) (any, *cmdkernel.Error) { return before, nil }},
 		handleQueryUiCommands: {results: []feature.ResultID{feature.ResultObservation}, accepts: commandIDs("ui.commands"), query: func(a *App, _ UIStateSnapshot, _ cmdexec.Args) (any, *cmdkernel.Error) {
 			return a.UICommands(), nil
@@ -350,12 +330,12 @@ func prepareTreeCommand(a *App, req UICommandRequest, args cmdexec.Args) (*prepa
 		}
 		return prepareTypedCommand(a, v, (*App).newSidebarInteractionExecution, (*App).applySidebarInteraction, commandInvocation{owner: v.owner, applicationControl: true})
 	}
-	if req.ID == "tree.retry" || args.Tree == "files" {
-		v, err := a.resolveDirectoryRead(req.ID, args)
+	if args.Tree == "files" {
+		owner, h, intent, err := a.resolveFileFolders(args)
 		if err != nil {
 			return nil, err
 		}
-		return prepareTypedCommand(a, v, (*App).newDirectoryExecution, (*App).applyDirectoryCommand, commandInvocation{owner: v.owner})
+		return prepareFeatureIntent(h, intent, commandInvocation{owner: owner}), nil
 	}
 	return nil, fmt.Errorf("missing tree target contract")
 }

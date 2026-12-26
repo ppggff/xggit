@@ -5,9 +5,9 @@ import (
 	"slices"
 	"xggit/internal/feature/blame"
 	"xggit/internal/feature/compare"
+	"xggit/internal/feature/files"
 	"xggit/internal/feature/search"
 	"xggit/internal/filebodyview"
-	"xggit/internal/filelist"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 	"xggit/internal/readtarget"
@@ -65,6 +65,18 @@ type savedPage struct {
 	OtherFilesMode *workspacesnapshot.AppFilesModeReading `json:",omitempty"`
 }
 
+// The original flat record interleaves the file options with the reading
+// target. Keep its field order when converting the feature's portion.
+func (v *savedPage) savedFiles() files.Saved {
+	return files.Saved{OpenDirs: v.OpenDirs, FileFilter: v.FileFilter, AppFilesLayout: v.AppFilesLayout,
+		AppFilesOrder: v.AppFilesOrder, TreeCollapsed: v.TreeCollapsed, OtherFilesMode: v.OtherFilesMode}
+}
+
+func (v *savedPage) setSavedFiles(list files.Saved) {
+	v.OpenDirs, v.FileFilter, v.AppFilesLayout = list.OpenDirs, list.FileFilter, list.AppFilesLayout
+	v.AppFilesOrder, v.TreeCollapsed, v.OtherFilesMode = list.AppFilesOrder, list.TreeCollapsed, list.OtherFilesMode
+}
+
 func capturePage(p *page) savedPage {
 	if p.compare.Visiting() {
 		v := *p.compared
@@ -95,14 +107,11 @@ func capturePage(p *page) savedPage {
 	if first >= 0 && first < len(p.graph.Rows) {
 		top = p.graph.Rows[first].Commit.OID
 	}
-	openDirs := slices.Collect(p.openDirs.All())
-	if p.filterTreeActive {
-		openDirs = append([]string(nil), p.filterTreeOpen...)
-	}
-	v := savedPage{Collaboration: p.savedCollaborationView(), RelatedOrigin: p.relatedOrigin, RequestedQuery: savedRequestedQuery(p), AppliedFilter: cloneFilterState(p.appliedFilter), ReadingOptions: encodePageReadingOptions(p.readingOptions), Sidebar: capturePageSidebar(p), ReferenceMode: p.referenceMode, Included: cloneFlags(p.included), Hidden: cloneFlags(p.hidden), FailedQuery: failedQuery(p), savedBlameLine: p.blame.Selection().Save(), savedSearch: p.search.Applied().Save(), DetailFocus: p.detailFocus, DiffContext: p.diffContext, LoadedCount: len(p.commits), Inputs: p.savedInputs(), Reading: reading, PageID: p.id, ArtifactKind: p.artifactKind, SearchRegexp: p.draft.Regexp(), FilesHidden: p.filesHidden, DetailsHidden: p.detailsHidden, TreeCollapsed: p.treeCollapsed, Notice: p.notice, SearchKind: p.draft.Kind(), SearchText: p.savedSearchText(), Selected: slices.Collect(p.selected.All()), OpenDirs: openDirs, TopCommit: top, Path: p.repo.Location(), Title: p.title, Kind: p.kind, Query: q, Commit: p.commit.OID, CurrentPath: p.currentPath, SourceRev: p.sourceRev, Mode: p.mode, Preview: p.preview, Parent: p.parent, StashPart: p.stashPart, OnlyFile: p.onlyFile, FullContext: p.fullContext, InfoOpen: p.infoOpen, Folds: maps.Clone(p.folds)}
+	v := savedPage{Collaboration: p.savedCollaborationView(), RelatedOrigin: p.relatedOrigin, RequestedQuery: savedRequestedQuery(p), AppliedFilter: cloneFilterState(p.appliedFilter), ReadingOptions: encodePageReadingOptions(p.readingOptions), Sidebar: capturePageSidebar(p), ReferenceMode: p.referenceMode, Included: cloneFlags(p.included), Hidden: cloneFlags(p.hidden), FailedQuery: failedQuery(p), savedBlameLine: p.blame.Selection().Save(), savedSearch: p.search.Applied().Save(), DetailFocus: p.detailFocus, DiffContext: p.diffContext, LoadedCount: len(p.commits), Inputs: p.savedInputs(), Reading: reading, PageID: p.id, ArtifactKind: p.artifactKind, SearchRegexp: p.draft.Regexp(), FilesHidden: p.filesHidden, DetailsHidden: p.detailsHidden, Notice: p.notice, SearchKind: p.draft.Kind(), SearchText: p.savedSearchText(), Selected: slices.Collect(p.selected.All()), TopCommit: top, Path: p.repo.Location(), Title: p.title, Kind: p.kind, Query: q, Commit: p.commit.OID, CurrentPath: p.currentPath, SourceRev: p.sourceRev, Mode: p.mode, Preview: p.preview, Parent: p.parent, StashPart: p.stashPart, OnlyFile: p.onlyFile, FullContext: p.fullContext, InfoOpen: p.infoOpen, Folds: maps.Clone(p.folds)}
 	saveTarget(&v, p.persistentTarget())
-	v.FileFilter, v.AppFilesLayout, v.AppFilesOrder = p.fileOptions.Saved()
-	v.OtherFilesMode = p.savedOtherFilesMode(1 - p.mode)
+	list := p.files.Save()
+	list.OtherFilesMode = p.files.Left(1-p.mode, p.Comparison)
+	v.setSavedFiles(list)
 	v.savedComparison = p.comparison().Save()
 	if p.detail.next.selected || !detailFileBelongsToSelection(p) {
 		v.CurrentPath, v.SourceRev, v.Preview = "", "", 0
@@ -157,9 +166,8 @@ func applyPageInputs(p *page, v savedPage) {
 	p.diffContext = validDiffContext(v.DiffContext)
 	p.artifactKind = v.ArtifactKind
 	p.search = p.search.Within(v.SearchSubset)
-	p.filesHidden, p.detailsHidden, p.treeCollapsed = v.FilesHidden, v.DetailsHidden, v.TreeCollapsed
+	p.filesHidden, p.detailsHidden = v.FilesHidden, v.DetailsHidden
 	p.installTarget(v.target())
-	p.fileOptions = filelist.Restore(v.FileFilter, v.AppFilesLayout, v.AppFilesOrder)
 	p.query = cloneUIQuery(v.Query)
 	p.query.Path = savedHistoryPath(v)
 	p.draft, p.follow = p.draft.Show(p.query), p.query.Follow
@@ -169,10 +177,11 @@ func applyPageInputs(p *page, v savedPage) {
 	p.pageState = p.withMode(v.Mode).withPreview(v.Preview).withOnlyFile(v.OnlyFile).withRevision(v.SourceRev).withPath(v.CurrentPath)
 	p.parent = v.Parent
 	p.compare = p.comparison().Restored(v.savedComparison)
-	p.otherFilesMode = nil
-	if other := v.OtherFilesMode; other != nil && (other.Mode == 0 || other.Mode == 1) && other.Mode != p.mode {
-		p.otherFilesMode = &otherFilesModeReading{comparison: p.Comparison, value: *cloneFilesModeReading(other)}
+	list := v.savedFiles()
+	if list.OtherFilesMode != nil && list.OtherFilesMode.Mode == p.mode {
+		list.OtherFilesMode = nil
 	}
+	p.files = p.files.Restored(list, p.Comparison)
 	p.fullContext, p.infoOpen = v.FullContext, v.InfoOpen
 	p.stashPart = v.StashPart
 	p.blame = p.blame.WithSelection(blame.RestoreSelection(v.savedBlameLine))
@@ -187,10 +196,6 @@ func applyPageInputs(p *page, v savedPage) {
 	if v.Kind != pagekind.Blame && (v.CurrentPath != "" || v.Kind == pagekind.Artifact) {
 		reading := v
 		p.reopenAt(&reading)
-	}
-	p.openDirs.Clear()
-	for _, path := range v.OpenDirs {
-		p.openDirs.Add(path)
 	}
 }
 
@@ -254,7 +259,7 @@ func restoreReadingPreview(p *page) {
 			p.toc.restoreVersion++
 			p.toc.open, p.toc.filter = v.TOCOpen, v.TOCFilter
 		}
-		p.restoreFilesPosition(v.Files, v.FilesAnchor)
+		p.files = p.files.MovedTo(v.Files, v.FilesAnchor)
 	}
 	switch saved.Preview {
 	case 0:

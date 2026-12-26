@@ -216,7 +216,7 @@ func (a *App) readExternalPage(s *session, p *page) {
 	if externalWorkingPage(p) {
 		p.reopenFile(p.currentPath)
 		// A worktree directory cache is not immutable across external edits.
-		p.directoryCache = nil
+		p.files = p.files.WithoutKept()
 		plan, err := a.prepareDetailRead(p, nil)
 		if err != nil {
 			s.externalFailed(p.repo, err)

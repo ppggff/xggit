@@ -14,7 +14,7 @@ func TestDetailSnapshotRetainsOnlyDisplayState(t *testing.T) {
 	_, p, _ := historyReadFixture(t)
 	p.query.Tips = []string{"tip"}
 	p.query.Exact = []string{"other"}
-	p.openDirs.Add("dir")
+	p.files = p.files.Opening("dir")
 	p.readingOptions = &pageReadingOptions{Wrap: true}
 	p.diagramModes = map[string]string{"diagram": "source"}
 	showMatches(p, search.Query{}, gitread.Match{Text: "background"})
@@ -34,10 +34,10 @@ func TestDetailSnapshotRetainsOnlyDisplayState(t *testing.T) {
 		}
 	}
 	p.query.Tips[0] = "changed"
-	p.openDirs.Clear()
+	p.closeFolders()
 	p.readingOptions.Wrap = false
 	delete(p.diagramModes, "diagram")
-	if !d.openDirs.Has("dir") || !d.readingOptions.Wrap || d.diagramModes["diagram"] != "source" || d.query.Tips[0] != "tip" {
+	if !d.files.Opened("dir") || !d.readingOptions.Wrap || d.diagramModes["diagram"] != "source" || d.query.Tips[0] != "tip" {
 		t.Fatal("live changes leaked into displayed state")
 	}
 }

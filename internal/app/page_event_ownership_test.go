@@ -43,7 +43,7 @@ func TestPageEventOwnershipAcrossNavigation(t *testing.T) {
 			for name, scene := range scenes {
 				original[name] = scene()
 			}
-			pose := filetreeui.Report{Scene: tree.scene, Rows: fileTreeRowsToken(p), Reading: filetreeview.Reading{Version: p.filesReadingVersion, Position: stdwidgets.ListPosition{Row: 8, Offset: 2}}}
+			pose := filetreeui.Report{Scene: tree.scene, Rows: fileTreeRowsToken(p), Reading: filetreeview.Reading{Version: p.files.Place().Version, Position: stdwidgets.ListPosition{Row: 8, Offset: 2}}}
 			edit := markdownui.Report{HasReading: true, Y: 77, Actions: []markdownui.Action{{Kind: markdownui.OutlineFilter, Value: "stale"}}}
 			switch mode {
 			case "page":
@@ -55,13 +55,13 @@ func TestPageEventOwnershipAcrossNavigation(t *testing.T) {
 				replacement.id = p.id
 				s.pages.Replace(0, replacement)
 			}
-			before, pos := len(a.commands.order), p.filesPosition
+			before, pos := len(a.commands.order), p.files.Place().Position
 			check := func() {
 				t.Helper()
 				_ = a.consumeFileTreeReport(tree, pose)
 				_ = a.consumeMarkdownReport(p, markdown, edit)
-				if p.filesPosition != pos || p.toc.filter == "stale" || p.toc.scroll.Y == 77 || len(a.commands.order) != before {
-					t.Fatalf("expired report changed pose, input or commands: %v %q %v %d", p.filesPosition, p.toc.filter, p.toc.scroll.Y, len(a.commands.order)-before)
+				if p.files.Place().Position != pos || p.toc.filter == "stale" || p.toc.scroll.Y == 77 || len(a.commands.order) != before {
+					t.Fatalf("expired report changed pose, input or commands: %v %q %v %d", p.files.Place().Position, p.toc.filter, p.toc.scroll.Y, len(a.commands.order)-before)
 				}
 			}
 			check()

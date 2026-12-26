@@ -77,11 +77,18 @@ func (h *Host) Worker(e *cmdexec.Execution, slot *cmdexec.Slot) func(feature.Wor
 					command.Finish("canceled")
 					return
 				}
-				defer command.Finish("ok")
 				slot.Busy = false
+				if done := slot.OnResult; done != nil {
+					slot.OnResult = nil
+					done(err)
+				}
+				result := "ok"
+				defer func() { command.Finish(result) }()
 				if err != nil {
-					slot.Err = err.Error()
-					answer{h: h, e: e}.Fail("task_failed", err.Error())
+					result, slot.Err = "failed", err.Error()
+					defer answer{h: h, e: e}.Fail("task_failed", err.Error())
+				}
+				if publish == nil {
 					return
 				}
 				h.current = command

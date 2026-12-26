@@ -113,7 +113,7 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 			}
 		}
 	}
-	if !disabled && !v.Working && d.commit.OID != "" && d.mode == 0 && requestedDetailMode(d) == 0 && len(d.files) == 0 && d.fileOptions.Filter() == "" && !d.filesHidden && !d.detailsHidden && d.message == "此范围没有文件改动" && d.detailJob.Err == "" && !d.detailJob.Busy && !d.fileJob.Busy && d.fileJob.Err == "" {
+	if !disabled && !v.Working && d.commit.OID != "" && d.mode == 0 && requestedDetailMode(d) == 0 && d.files.Len() == 0 && d.files.Options().Filter() == "" && !d.filesHidden && !d.detailsHidden && d.message == "此范围没有文件改动" && d.detailJob.Err == "" && !d.detailJob.Busy && !d.fileJob.Busy && d.fileJob.Err == "" {
 		v.EmptyChanges = tr(c, d.message)
 		if hasHistory(d) && d.selected.Len() == 1 && len(d.commit.Parents) <= 1 && !(d.kind == pagekind.File && d.onlyFile) && len(d.stashParts) == 0 {
 			v.EmptyChanges = tr(c, "此提交没有文件变更")

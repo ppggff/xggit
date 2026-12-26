@@ -22,7 +22,7 @@ func TestCollaborationLegacySnapshotDraftRecoveryPreservesBody(t *testing.T) {
 		t.Fatal(v.Error)
 	}
 	anchor := collaborationAnchor(w)
-	patch, err := w.repo.PatchContext(t.Context(), w.Comparison, w.files[0], true)
+	patch, err := w.repo.PatchContext(t.Context(), w.Comparison, w.files.Files()[0], true)
 	if err != nil {
 		t.Fatal(err)
 	}

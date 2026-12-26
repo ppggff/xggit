@@ -4,11 +4,13 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/address"
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/files"
 	"xggit/internal/gitread"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func (f queryFixture) selectedFileRow(t *testing.T) map[string]any {
@@ -90,10 +92,10 @@ func TestFileListTreeStatusDoesNotChangeSource(t *testing.T) {
 	f := newQueryFixture(t)
 	a, p := f.app, f.page
 	readRun(t, a, f.wait, "detail.mode", cmdexec.Args{Mode: "tree"})
-	files := slices.Clone(p.files)
+	listed := slices.Clone(p.files.Files())
 	item := f.selectedFileRow(t)
 	path := item["path"].(string)
-	if item["status"] != "M" || p.fileMap[path].Status != "" || !slices.Equal(files, p.files) {
+	if source, _ := p.files.Listed(path); item["status"] != "M" || source.Status != "" || !slices.Equal(listed, p.files.Files()) {
 		t.Fatal("the directory must keep unmodified tree entries", item)
 	}
 	// Reusing a rendered tree must respect the same comparison as the CLI.
@@ -130,7 +132,7 @@ func TestFileListRenameAndSourceOnlyTargets(t *testing.T) {
 	p.Side, p.preview, p.SinglePath = 1, 1, row.Path
 	check := func(path, rev string) {
 		t.Helper()
-		loc, ok := p.fileList().target(row).fixedAddress(objectRepo{}, p.repo.EmptyTree)
+		loc, ok := p.listedTarget(row).fixedAddress(objectRepo{}, p.repo.EmptyTree)
 		if !ok || loc.Path != path || loc.Get("rev") != rev {
 			t.Fatal("wrong file row identity", loc, path, rev)
 		}
@@ -141,6 +143,6 @@ func TestFileListRenameAndSourceOnlyTargets(t *testing.T) {
 	check("diff/"+row.Path, "")
 	p.mode = 1
 	check("blob/"+row.OldPath, p.Comparison.Old)
-	p.directory = newDirectoryTree("fixture")
+	p.files = p.files.WithDirectory(files.NewDirectory(files.Read{Key: "fixture"}), true)
 	check("blob/"+row.Path, p.Comparison.New)
 }

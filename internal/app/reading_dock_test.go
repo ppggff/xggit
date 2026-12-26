@@ -192,7 +192,7 @@ func TestReadingDockGoToCloseAndRestore(t *testing.T) {
 	q := newPage(p.repo, "history", "history")
 	applyPageInputs(q, saved)
 	q.files, q.file, q.commit = p.files, p.file, p.commit
-	q.buildTree()
+	q.files = q.files.Arranged(q.mode == 1, true)
 	setBodySourceFixture(q, textCode("test.go", []byte(strings.Repeat("cat Cat\n", 100))))
 	installFileBodyFixture(q)
 	restoreReadingPreview(q)

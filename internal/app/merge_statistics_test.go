@@ -53,19 +53,19 @@ func TestMergeStatsPublicationKeepsFileSelectionAndRejectsSupersededTarget(t *te
 	queue := fileSelectionQueue(a)
 	r := selectID(merge)
 	fileSelectionApply(t, queue)
-	if !p.statsJob.Busy || p.detail.next.selected || !a.filesViewState(p).PartialList || len(p.files) != 1 || p.currentPath != "file0000" || !p.hasDiff() {
-		t.Fatal("first file was not independently readable", p.currentPath, len(p.files))
+	if !p.statsJob.Busy || p.detail.next.selected || !a.filesPage(p).Summary().PartialList || p.files.Len() != 1 || p.currentPath != "file0000" || !p.hasDiff() {
+		t.Fatal("first file was not independently readable", p.currentPath, p.files.Len())
 	}
 	body := p.body
 	version := p.bodyDocumentVersion
 	fileSelectionApply(t, queue)
-	if p.body != body || p.bodyDocumentVersion != version || p.fileListPartial {
+	if p.body != body || p.bodyDocumentVersion != version || p.files.Partial() {
 		t.Fatal("full list replaced the displayed document or stayed partial")
 	}
-	if !p.statsJob.Busy || p.detailJob.Busy || p.detail.next.selected || len(p.files) != added+1 || !a.filesViewState(p).StatisticsLoading {
+	if !p.statsJob.Busy || p.detailJob.Busy || p.detail.next.selected || p.files.Len() != added+1 || !a.filesPage(p).Summary().StatisticsLoading {
 		t.Fatal("file list was not usable ahead of statistics", p.statsJob.Result)
 	}
-	other := p.files[len(p.files)/2].Path
+	other := p.files.Files()[p.files.Len()/2].Path
 	file := a.ExecuteUICommand(a.pageExportRequest("file.select", cmdexec.Args{Page: p.id, Path: other}))
 	if file.Status != "accepted" {
 		t.Fatal("early file selection rejected", file.Error)
@@ -75,7 +75,7 @@ func TestMergeStatsPublicationKeepsFileSelectionAndRejectsSupersededTarget(t *te
 	}
 	done, _ := a.UICommandResult(r.RequestID)
 	chosen, _ := a.UICommandResult(file.RequestID)
-	if done.Status != "completed" || chosen.Status != "completed" || p.currentPath != other || p.sourcePath != other || p.sourceRev != merge || !p.hasDiff() || p.files[250].Stats == nil || a.filesViewState(p).StatisticsLoading {
+	if done.Status != "completed" || chosen.Status != "completed" || p.currentPath != other || p.sourcePath != other || p.sourceRev != merge || !p.hasDiff() || p.files.Files()[250].Stats == nil || a.filesPage(p).Summary().StatisticsLoading {
 		t.Fatal("late stats disturbed selected file", done.Error, chosen.Error, p.currentPath)
 	}
 	// Invalidate the comparison, cancel after the first readable file, and drain the late list.
@@ -95,7 +95,7 @@ func TestMergeStatsPublicationKeepsFileSelectionAndRejectsSupersededTarget(t *te
 	}
 	fileSelectionApply(t, queue)
 	st, _ := a.UICommandResult(old.RequestID)
-	if st.Status != "canceled" || !a.filesViewState(p).PartialList || a.filesViewState(p).StatisticsLoading || len(p.files) != 1 || p.currentPath != "file0000" {
+	if st.Status != "canceled" || !a.filesPage(p).Summary().PartialList || a.filesPage(p).Summary().StatisticsLoading || p.files.Len() != 1 || p.currentPath != "file0000" {
 		t.Fatal("canceled list was installed or reported complete", st.Status)
 	}
 	selectID(ordinary)
@@ -103,7 +103,7 @@ func TestMergeStatsPublicationKeepsFileSelectionAndRejectsSupersededTarget(t *te
 	old = selectID(merge)
 	fileSelectionApply(t, queue)
 	fileSelectionApply(t, queue)
-	if !p.statsJob.Busy || p.fileListPartial {
+	if !p.statsJob.Busy || p.files.Partial() {
 		t.Fatal("expected pending totals on the complete list")
 	}
 	newer := selectID(ordinary)
@@ -112,7 +112,7 @@ func TestMergeStatsPublicationKeepsFileSelectionAndRejectsSupersededTarget(t *te
 	fileSelectionApply(t, queue)
 	st, _ = a.UICommandResult(old.RequestID)
 	latest, _ := a.UICommandResult(newer.RequestID)
-	if st.Status != "canceled" || latest.Status != "completed" || p.commit.OID != ordinary || len(p.files) != 0 {
+	if st.Status != "canceled" || latest.Status != "completed" || p.commit.OID != ordinary || p.files.Len() != 0 {
 		t.Fatal(st.Status, latest.Status, p.commit.OID)
 	}
 }

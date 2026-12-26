@@ -58,7 +58,7 @@ func TestFrequentUIKeyboardFlowMatrix(t *testing.T) {
 						t.Fatal(err)
 					}
 					settleKeyboard(tt)
-					if history.fileOptions.Filter() != "" || history.draft.Text() != "history draft 未提交" {
+					if history.files.Options().Filter() != "" || history.draft.Text() != "history draft 未提交" {
 						t.Fatal("clearing files changed history draft")
 					}
 					readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})

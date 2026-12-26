@@ -10,7 +10,6 @@ import (
 	"xggit/internal/feature/compare"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
-	"xggit/internal/workspacesnapshot"
 )
 
 // comparisonHost serves the commands of the page they name.
@@ -135,13 +134,7 @@ func (h comparisonHost) ShowCompared() {
 		p.pageState = p.withCommit(visit.Commit).withMode(saved.Mode)
 		p.parent = saved.Parent
 		p.infoOpen, p.fullContext, p.diffContext = saved.InfoOpen, saved.FullContext, saved.DiffContext
-		p.fileOptions, p.treeCollapsed = p.fileOptions.WithView(saved.FileFilter, saved.AppFilesLayout), saved.TreeCollapsed
-		for _, dir := range saved.OpenDirs {
-			p.openDirs.Add(dir)
-		}
-		if saved.OtherFilesMode != nil {
-			p.otherFilesMode = &otherFilesModeReading{comparison: saved.Comparison, value: *cloneFilesModeReading(saved.OtherFilesMode)}
-		}
+		p.files = p.files.Viewed(saved.savedFiles(), saved.Comparison)
 		next := detailTarget{selected: true, path: visit.Path}
 		if next.path != "" {
 			next.reading = saved
@@ -157,10 +150,7 @@ func (p *page) endVisit() { p.compare, p.compared = p.compare.WithoutVisit(), ni
 // showDetails starts the details with a fresh view, which change may fill.
 func (p *page) showDetails(change func() detailTarget) {
 	p.detailsHidden = false
-	p.openDirs.Clear()
-	p.fileOptions = p.fileOptions.WithView("", workspacesnapshot.AppFilesLayout{})
-	p.filterTreeOpen, p.filterTreeActive, p.treeCollapsed = nil, false, false
-	p.otherFilesMode = nil
+	p.files = p.files.Fresh()
 	p.detail.park(change())
 }
 

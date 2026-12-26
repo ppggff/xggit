@@ -42,9 +42,6 @@ func (a *App) typedTaskGuard(e *cmdexec.Execution, j *cmdexec.Slot, generation u
 	if v, ok := cmdexec.IntentAs[feature.Reader](e); ok {
 		return v.TaskGuard(generation)
 	}
-	if directoryOf(e) != nil {
-		return a.directoryGuard(directoryOf(e), &generation)
-	}
 	if v, ok := cmdexec.IntentAs[guardedIntent](e); ok {
 		return v.taskGuard(a, generation)
 	}

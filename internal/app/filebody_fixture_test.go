@@ -4,13 +4,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/editor"
 	"xggit/internal/filebodyui"
 	"xggit/internal/filebodyview"
 	"xggit/internal/filereading"
 	"xggit/internal/gitread"
 	"xggit/internal/stdreader"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
 )
 
 // Synthetic SDK readers are fixture input values only. The page receives one
@@ -72,9 +73,9 @@ func installFileBodyFixture(p *page, original ...editor.FilePatch) {
 	if p.currentPath == "" {
 		p.currentPath = "fixture.txt"
 	}
-	if len(p.files) == 0 {
-		p.files = []gitread.File{{Path: p.currentPath, Status: "M"}}
-		p.file = p.files[0]
+	if p.files.Len() == 0 {
+		p.files = p.files.WithFiles([]gitread.File{{Path: p.currentPath, Status: "M"}}, p.mode == 1)
+		p.file = p.files.Files()[0]
 	}
 	document := p.bodyDocumentValue()
 	values := document.Values()

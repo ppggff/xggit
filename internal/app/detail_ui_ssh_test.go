@@ -1,11 +1,12 @@
 package app
 
 import (
-	"github.com/egoist/mygo/ui"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/egoist/mygo/ui"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/workspacenav"
@@ -69,7 +70,7 @@ func TestDetailUIRealSSHModeFailureRetryCancelAndOriginalMetadata(t *testing.T) 
 	f.remote(t, "printf normal > "+owned+"/mode")
 	ready := waitReadLifecycle(t, a, q, start("文件树"))
 	tt.Frame()
-	if ready.Status != "completed" || p.mode != 1 || p.directory == nil {
+	if ready.Status != "completed" || p.mode != 1 || p.files.Directory() == nil {
 		t.Fatal("real tree retry", ready.Status, ready.Error)
 	}
 	bound := false

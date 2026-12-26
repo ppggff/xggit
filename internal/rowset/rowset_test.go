@@ -77,3 +77,19 @@ func TestAnEarlierCopyKeepsReplacedKeys(t *testing.T) {
 		t.Error("replacing changed a copy")
 	}
 }
+
+func TestEditedLeavesTheSetAsItIs(t *testing.T) {
+	var s Set[string]
+	s.Add("a")
+	next := s.Edited(func(v *Set[string]) { v.Add("b"); v.Remove("a") })
+	if !s.Has("a") || s.Has("b") || s.Revision() != 1 || next.Has("a") || !next.Has("b") || next.Revision() != 3 {
+		t.Error(s, next)
+	}
+	if same := s.Edited(func(v *Set[string]) { v.Add("a") }); same.Revision() != s.Revision() {
+		t.Error("nothing was changed")
+	}
+	var none Set[string]
+	if got := none.Edited(func(v *Set[string]) { v.Add("a") }); !got.Has("a") || none.Len() != 0 {
+		t.Error(got)
+	}
+}

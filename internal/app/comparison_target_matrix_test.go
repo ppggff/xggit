@@ -78,7 +78,7 @@ func TestComparisonTargetMatrix(t *testing.T) {
 					}
 					checkComparisonEndpoints(t, q)
 					if g.Path == "" {
-						if q.SinglePath != "" || len(q.files) < 2 {
+						if q.SinglePath != "" || q.files.Len() < 2 {
 							t.Fatal(stage, "lost whole comparison")
 						}
 						return
@@ -87,8 +87,8 @@ func TestComparisonTargetMatrix(t *testing.T) {
 					if name == "" {
 						name = from
 					}
-					if q.SinglePath != name || q.currentPath != name || len(q.files) != 1 {
-						t.Errorf("%s: single=%q current=%q files=%d want %q", stage, q.SinglePath, q.currentPath, len(q.files), name)
+					if q.SinglePath != name || q.currentPath != name || q.files.Len() != 1 {
+						t.Errorf("%s: single=%q current=%q files=%d want %q", stage, q.SinglePath, q.currentPath, q.files.Len(), name)
 					}
 					rev, path := right, to
 					if side == "old" {

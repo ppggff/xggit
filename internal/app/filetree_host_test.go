@@ -95,7 +95,7 @@ func TestFileTreeNativePendingClickCannotSelectSamePathFromReplacementComparison
 	x, y := rect.X+rect.W/2, rect.Y+rect.H/2
 	tt.Press(x, y)
 	p.Comparison = gitread.Comparison{Old: p.Comparison.New, New: p.Comparison.Old}
-	p.buildTree()
+	p.files = p.files.Arranged(p.mode == 1, true)
 	roots := len(a.commands.order)
 	tt.Release(x, y)
 	if len(a.commands.order) != roots || p.fileJob.Busy {
@@ -104,13 +104,13 @@ func TestFileTreeNativePendingClickCannotSelectSamePathFromReplacementComparison
 }
 func TestFileTreeFinalLayoutCaptureReleaseAndRestoreVersion(t *testing.T) {
 	a, p, _ := readingFixture(t)
-	p.fileOptions = filelist.LayoutChange(true, false).Apply(p.fileOptions)
+	p.files = p.files.WithOptions(filelist.LayoutChange(true, false).Apply(p.files.Options()))
 	p.currentPath = ""
-	p.files = make([]gitread.File, 200)
-	for i := range p.files {
-		p.files[i] = gitread.File{Path: fmtFileTreePath(i)}
+	rows := make([]gitread.File, 200)
+	for i := range rows {
+		rows[i] = gitread.File{Path: fmtFileTreePath(i)}
 	}
-	p.buildTree()
+	p.files = p.files.WithFiles(rows, p.mode == 1)
 	tt := ui.NewTester(func(c *ui.Context) { a.filesView(c, p) }, 500, 280)
 	rect, ok := tt.Find("file-000.go")
 	if !ok {
@@ -125,17 +125,17 @@ func TestFileTreeFinalLayoutCaptureReleaseAndRestoreVersion(t *testing.T) {
 	if saved.Files != pose.Reading.Position || saved.FilesAnchor != pose.Reading.Anchor {
 		t.Fatal("final layout lost", saved.Files, pose.Reading.Position)
 	}
-	rootsBeforeClear := p.roots
-	p.roots = nil
+	beforeClear := p.files
+	p.files = p.files.Emptied()
 	if _, ok := p.filesComponentPose(); ok {
 		t.Fatal("cleared model borrowed old native rows")
 	}
-	p.roots = rootsBeforeClear
+	p.files = beforeClear
 	snapshot := *p
 	if _, ok := snapshot.filesComponentPose(); ok {
 		t.Fatal("copied page borrowed native source")
 	}
-	p.restoreFilesPosition(stdwidgets.ListPosition{Row: 4}, "file-004.go")
+	p.files = p.files.MovedTo(stdwidgets.ListPosition{Row: 4}, "file-004.go")
 	if captureReading(p).Files.Row != 4 {
 		t.Fatal("late native pose replaced snapshot version")
 	}
@@ -166,23 +166,23 @@ func TestFileTreeRejectedFileReadResetsNativeCandidateToAppliedFile(t *testing.T
 }
 func TestFileTreeEmptyPendingSnapshotCannotOverwriteSavedViewport(t *testing.T) {
 	a, p, _ := readingFixture(t)
-	p.files = nil
-	p.buildTree()
-	p.restoreFilesPosition(stdwidgets.ListPosition{Row: 80, Offset: 3}, "file-080.go")
-	p.reopenAt(&savedPage{Reading: &pageReading{Files: p.filesPosition, FilesAnchor: p.filesAnchor}})
+	p.files = p.files.Emptied()
+	p.files = p.files.Arranged(p.mode == 1, true)
+	p.files = p.files.MovedTo(stdwidgets.ListPosition{Row: 80, Offset: 3}, "file-080.go")
+	p.reopenAt(&savedPage{Reading: &pageReading{Files: p.files.Place().Position, FilesAnchor: p.files.Place().Anchor}})
 	tt := ui.NewTester(func(c *ui.Context) { a.filesView(c, p) }, 500, 280)
 	tt.Frame()
 	saved := captureReading(p)
 	if saved.Files.Row != 80 || saved.Files.Offset != 3 || saved.FilesAnchor != "file-080.go" {
 		t.Fatal("empty pending native table discarded saved pose", saved.Files, saved.FilesAnchor)
 	}
-	p.fileOptions = filelist.LayoutChange(true, false).Apply(p.fileOptions)
+	p.files = p.files.WithOptions(filelist.LayoutChange(true, false).Apply(p.files.Options()))
 	p.currentPath = ""
-	p.files = make([]gitread.File, 200)
-	for i := range p.files {
-		p.files[i] = gitread.File{Path: fmtFileTreePath(i)}
+	rows := make([]gitread.File, 200)
+	for i := range rows {
+		rows[i] = gitread.File{Path: fmtFileTreePath(i)}
 	}
-	p.buildTree()
+	p.files = p.files.WithFiles(rows, p.mode == 1)
 	p.detail.clear()
 	tt.Frame()
 	saved = captureReading(p)
@@ -288,7 +288,7 @@ func TestFileTreeOptionDragsFilenameEdgeWithoutHeader(t *testing.T) {
 }
 func TestFileTreePendingNewSelectionDoesNotPersistPreviousAnchor(t *testing.T) {
 	_, p, _ := readingFixture(t)
-	p.restoreFilesPosition(stdwidgets.ListPosition{Row: 40}, "old-file.go")
+	p.files = p.files.MovedTo(stdwidgets.ListPosition{Row: 40}, "old-file.go")
 	p.detail.next.selected = true
 	saved := capturePage(p)
 	if saved.CurrentPath != "" || saved.Reading.Files.Row != 0 || saved.Reading.FilesAnchor != "" {
@@ -307,8 +307,8 @@ func TestFileTreeRowCacheAndLazyMenuKeepOriginalComparison(t *testing.T) {
 	if node, ok := frame.model.Node("README.md"); !ok || node.Folder {
 		t.Fatal("file row missing")
 	}
-	for _, request := range frame.requests {
-		if request.ID == "file.history" || request.ID == "file.blame" {
+	for _, request := range frame.actions {
+		if request.Command == "file.history" || request.Command == "file.blame" {
 			t.Fatal("right-click requests were built during projection")
 		}
 	}
@@ -331,7 +331,7 @@ func TestFileTreeRowCacheAndLazyMenuKeepOriginalComparison(t *testing.T) {
 	}
 	old := p.Comparison
 	p.Comparison.Old, p.Comparison.New = old.New, old.Old
-	p.buildTree()
+	p.files = p.files.Arranged(p.mode == 1, true)
 	roots := len(a.commands.order)
 	if err := tester.ChooseMenuItem("文件历史"); err != nil {
 		t.Fatal(err)
@@ -340,7 +340,7 @@ func TestFileTreeRowCacheAndLazyMenuKeepOriginalComparison(t *testing.T) {
 		t.Fatal("the old menu executed against a replacement comparison")
 	}
 	p.Comparison = old
-	p.buildTree()
+	p.files = p.files.Arranged(p.mode == 1, true)
 	tester.Frame()
 	if err := tester.RightClick("README.md"); err != nil {
 		t.Fatal(err)
@@ -386,7 +386,7 @@ func TestFileDirectoryTransitionCommandsAndRows(t *testing.T) {
 	git("add", ".")
 	git("commit", "-m", "Second")
 	a, p, wait := openReadingFixture(t, dir)
-	if len(p.files) != 5 {
+	if p.files.Len() != 5 {
 		t.Fatal(p.files)
 	}
 	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other"})
@@ -396,7 +396,7 @@ func TestFileDirectoryTransitionCommandsAndRows(t *testing.T) {
 	tt.Frame()
 	for _, name := range []string{"node", "dir"} {
 		folder, ok := frame.model.Node(name)
-		leaf, found := frame.model.Node(p.fileRowKey(name))
+		leaf, found := frame.model.Node(p.files.Tree().Key(name))
 		if !ok || !found || !folder.Folder || leaf.Folder || folder.Label != name || leaf.Label != name || leaf.Tooltip != name || leaf.Status == "" || folder.Status != "" || folder.Stats.Known || len(folder.Children) != 1 {
 			t.Fatal(folder, leaf)
 		}

@@ -223,10 +223,10 @@ func TestEmptyHistoryDropsPreviousVersionIdentity(t *testing.T) {
 	p.Comparison = gitread.Comparison{Old: "base", New: "tip"}
 	p.currentPath = "stale.go"
 	p.file = gitread.File{Path: "stale.go"}
-	p.files = []gitread.File{p.file}
+	p.files = p.files.WithFiles([]gitread.File{p.file}, p.mode == 1)
 	p.clearCommitDetails("empty")
 	v := capturePage(p)
-	if v.Commit != "" || v.Comparison.New != "" || v.CurrentPath != "" || p.file.Path != "" || len(p.files) != 0 {
+	if v.Commit != "" || v.Comparison.New != "" || v.CurrentPath != "" || p.file.Path != "" || p.files.Len() != 0 {
 		t.Fatal("empty history retained previous version identity")
 	}
 }

@@ -426,7 +426,7 @@ func (a *App) openSubmodulePage(s *session, source *page, revision, path string)
 			if !a.addReadingPage(s, p) {
 				return
 			}
-			a.loadFile(p, p.files[0])
+			a.loadFile(p, p.files.First())
 		}, nil
 	})
 }

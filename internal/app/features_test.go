@@ -359,7 +359,7 @@ func marshalText(t *testing.T, v reflect.Value) string {
 var savedChoices = map[string]string{
 	"Level": "WARN", "Section": "stdin", "Reading": "stdout",
 	"DiagnosticFilter": "仅异常", "DiagnosticSource": "上次运行", "DiagnosticKind": "Git 调用",
-	"ActionResult": "仅异常", "Kind": "blame",
+	"ActionResult": "仅异常", "Kind": "blame", "FileSort": "name",
 }
 
 func fillSample(v reflect.Value, text string) {
@@ -388,6 +388,10 @@ func fillSample(v reflect.Value, text string) {
 		v.SetMapIndex(key, value)
 	case reflect.Struct:
 		for i := range v.NumField() {
+			if v.Type() == reflect.TypeFor[workspacesnapshot.AppFilesModeReading]() && v.Type().Field(i).Name == "Mode" {
+				v.Field(i).SetInt(1) // the other file list can only be changes (0) or tree (1)
+				continue
+			}
 			fillSample(v.Field(i), cmp.Or(savedChoices[v.Type().Field(i).Name], "sample"))
 		}
 	}

@@ -183,6 +183,10 @@ HEAD 驱动的工作区比较仍按工作树、范围、模式、路径及侧别
 
 ## 变更和文件树排序
 
+文件列表属于标签，初始过滤为空、按树显示、目录按需读取。`files.filter`、`files.scope` 和 `files.layout` 管理过滤、已加载或全部路径、树或路径列表。切换文件保留这些选择，切页使用各页的值。查 `filesView` 的 `filter`、`scope`、`layout` 和 `pending`。等待全路径时新输入立即生效，路径到达时保留该输入。清空过滤还原显式展开的目录。
+
+`tree.expand` 的文件分支记录展开选择，`tree.retry` 只重读失败的目录。查 `expandedDirectories`、`fileDirectories`、`fileDirectoriesOmitted` 和 `directoryRead`。重启直接安装保存的选择与位置，按需重读内容，不重放展开和重试。读取任务、失败、统计和目录缓存不写入设置或工作区。`files.columns` 按标签类型共享，拒绝尚未恢复的页面。
+
 排序属于页面。新页及旧快照使用默认顺序，文件夹优先关闭。同一页面的变更和文件树共用选择，切换文件、提交或布局时保留。路径列表停用文件夹优先并记住其值。工作区恢复直接安装 FileSort 和 FilesFoldersFirst，不写应用设置，不重放菜单或目录命令。
 
 “排列”菜单和命令面板共用 `files.sort`，至少指定 `sort`（`default`、`name`、`name-desc`）或布尔值 `foldersFirst` 中的一项。省略项保持原值，可传 `projectionToken` 拒绝过期操作。成功发布 `files.view.applied`。排序改变时从列表顶部查看新顺序，保留当前文件、正文、过滤和展开集合，不读取新目录。查询字段为 `filesView.sort`、`filesView.foldersFirst` 和 `filesView.layout`。本机 CLI 通过 `ui state --include files` 查询相应的 `files` 字段。默认顺序下 `file list`、`file next`、`file prev` 同样按目录层级遍历过滤后的已加载文件，包括已折叠的子树。箭头与图标仍使用 `tree.expand`，不新增独立状态。

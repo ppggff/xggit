@@ -420,7 +420,7 @@ func (a *App) clipboardSuggestions(field string) []string {
 			}
 		default:
 			add(p.currentPath)
-			for _, key := range fileTreeNodeKeys(p) {
+			for _, key := range p.files.Tree().Keys() {
 				add(key)
 			}
 		}

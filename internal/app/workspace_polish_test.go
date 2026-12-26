@@ -1,21 +1,23 @@
 package app
 
 import (
-	"github.com/egoist/mygo/ui"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/files"
 	"xggit/internal/gitread"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestWorkspacePolishPathHints(t *testing.T) {
-	files := []gitread.File{{Path: "internal/project/local/renderer/nav.go"}, {Path: "internal/project/shared/renderer/nav.go"}, {Path: "nav.go"}, {Path: "main.go"}}
-	hints := distinguishingPaths(files)
+	paths := []gitread.File{{Path: "internal/project/local/renderer/nav.go"}, {Path: "internal/project/shared/renderer/nav.go"}, {Path: "nav.go"}, {Path: "main.go"}}
+	hints := files.State{}.WithFiles(paths, false)
 	for i, want := range []string{"local/renderer/nav.go", "shared/renderer/nav.go", "./nav.go", ""} {
-		if got := hints[files[i].Path]; got != want {
+		if got := hints.Hint(paths[i].Path); got != want {
 			t.Fatal(i, got, want)
 		}
 	}
@@ -67,14 +69,14 @@ func TestWorkspacePolishCountsAndActions(t *testing.T) {
 		}
 	}
 	click("查看全部 2 个文件", "comparison.configure")
-	if working.Scope != "all" || len(working.files) != 2 {
+	if working.Scope != "all" || working.files.Len() != 2 {
 		t.Fatal(working.Scope)
 	}
 	run("files.filter", cmdexec.Args{Query: cmdexec.Text("missing-a-file")})
 	tt = ui.NewTester(func(c *ui.Context) { a.fileView(c, s, working) }, 510, 350)
 	click("清除文件过滤", "files.filter")
-	if working.fileOptions.Filter() != "" {
-		t.Fatal(working.fileOptions.Filter())
+	if working.files.Options().Filter() != "" {
+		t.Fatal(working.files.Options().Filter())
 	}
 	// Cancel the staged change in the working tree. The combined count is
 	// the actual HEAD diff plus the new file, not the union of both lists.

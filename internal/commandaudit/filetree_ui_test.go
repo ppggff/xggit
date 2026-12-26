@@ -23,6 +23,13 @@ func TestFileTreeBoundaryRejectsOwnersExecutorsAndSharedValues(t *testing.T) {
 		{"internal/filetreeview/helper.go", `type Node struct{File *Repo}`, "projection or report leaks authority field"},
 		{"internal/filetreeview/helper.go", `func(s Snapshot)Children(key string)[]string{return s.nodes[key].Children}`, "projection clone missing"},
 
+		{"internal/app/helper.go", `func bypass(p *page){p.files=files.State{}}`, "Page part changes outside its owner"},
+		{"internal/app/helper.go", `func bypass(h filesHost){h.InstallFileList(v)}`, "for a command of its feature only"},
+		{"internal/app/helper.go", `func bypass(h filesHost){h.SetFolderRead(v)}`, "for a command of its feature only"},
+		{"internal/app/helper.go", `func bypass(h filesHost){use(h.ReleaseFileFocus)}`, "for a command of its feature only"},
+		{"internal/feature/files/folders.go", `func(v *folding)load(){v.h.Worker(e,slot)(w)}`, "original source or result guard missing"},
+		{"internal/feature/files/folders.go", `func(v *folding)publishFolder(){v.h.InstallFileList(s)}`, "original source or result guard missing"},
+		{"internal/app/filetree_reading.go", `func (p *page)listedFiles(){return p.files.At(pos,anchor,true)}`, "unverified component pose"},
 		{"internal/app/restore.go", `func capturePage(){reading.Files=ui.ListPosition{}}`, "pending snapshot retains former anchor"},
 		{"internal/app/helper.go", `func(a *App)UIState(){a.maintainDirectoryReads()}`, "derived read escapes concrete lifecycle"},
 		{"internal/app/helper.go", `func(a *App)helper(){callback:=a.installDirectoryDerivedRead}`, "derived read escapes concrete lifecycle"},

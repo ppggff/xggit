@@ -116,7 +116,7 @@ func TestTabBoundaryExplicitFile(t *testing.T) {
 	other := openOtherNavigationRepo(t, a, wait)
 	path := "other.txt"
 	comp := p.Comparison
-	f, ok := loadedReadingFile(p, path)
+	f, ok := p.files.Known(path)
 	if !ok || comp.New != p.repo.Head || comp.Old == "" {
 		t.Fatal("missing fixed comparison", comp, f)
 	}

@@ -72,7 +72,7 @@ func (a *App) cliViewToken(s *session, p *page) string {
 	// selected file, sort or filter. Scrolling and folding keep this order.
 	return cmdkernel.Key([]any{a.fileBodyScene(s, p), a.fileBodyDocumentIdentity(p), p.preview, p.displayedReading().side, p.commit.OID, p.selected.Revision(), rows, p.row,
 		p.fileJob.Seq, p.fileJob.Busy, p.detailJob.Seq, p.detailJob.Busy, p.primaryJob.Seq, p.primaryJob.Busy, p.detail.next.selected,
-		p.treeProjection, p.fileOptions, p.todoListValue().Selected, a.automation.ui.steering, p.detailsHidden, p.filesHidden, a.workspaceModalOpen()})
+		p.files.Generation(), p.files.Options(), p.todoListValue().Selected, a.automation.ui.steering, p.detailsHidden, p.filesHidden, a.workspaceModalOpen()})
 }
 
 func (a *App) cliUIPage(g cliScope, id string) (*session, *page, string) {
@@ -121,7 +121,7 @@ func (a *App) cliUIState(req automation.Request, r automation.UIRequest, g cliSc
 		v.Displayed = &target
 	}
 	if p.kind != pagekind.Todo {
-		file := a.displayedFiles(s, p).selected
+		file := a.displayedFiles(s, p).HighlightedPath
 		v.Selected = &cliUIViewTarget{Kind: "file", Path: file, Commit: p.commit.OID, Old: p.Comparison.Old, New: p.Comparison.New, Scope: p.Scope}
 	}
 	if p.kind == pagekind.Todo && a.collaboration.store != nil {

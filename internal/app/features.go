@@ -13,6 +13,7 @@ import (
 	"xggit/internal/feature/connections"
 	"xggit/internal/feature/export"
 	"xggit/internal/feature/favorites"
+	"xggit/internal/feature/files"
 	"xggit/internal/feature/keyboard"
 	"xggit/internal/feature/logs"
 	"xggit/internal/feature/operations"
@@ -45,6 +46,7 @@ func registeredFeatures() []registeredFeature {
 		bindFeature(settings.Feature(), func(t availabilityContext) settings.Host { return t.settingsHost() }),
 		bindFeature(theme.Feature(), func(t availabilityContext) theme.Host { return t.themeHost() }),
 		bindFeature(restart.Feature(), func(t availabilityContext) restart.Host { return t.restartHost() }),
+		bindFeature(files.Feature(), func(t availabilityContext) files.Host { return t.filesHost() }),
 		bindFeature(tag.Feature(), func(t availabilityContext) tag.Host { return newTagHost(t) }),
 		bindFeature(versions.Feature(), func(t availabilityContext) versions.Host { return t.versionsHost() }),
 		bindFeature(sidebar.Feature(), func(t availabilityContext) sidebar.Host { return t.sidebarHost() }),

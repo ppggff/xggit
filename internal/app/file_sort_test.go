@@ -7,57 +7,58 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/files"
 	"xggit/internal/filelist"
 	"xggit/internal/gitread"
 )
 
 func TestFileSortSiblingsAndFolds(t *testing.T) {
 	p := newPage(&gitread.Repo{}, "history", "history")
-	p.files = []gitread.File{{Path: "b.txt"}, {Path: "z/sub/file.txt"}, {Path: "a/b.txt"}, {Path: "a/Z/sub/f.txt"}, {Path: "a/A.txt"}, {Path: "C.txt"}}
-	original := slices.Clone(p.files)
-	p.buildTree()
+	p.files = p.files.WithFiles([]gitread.File{{Path: "b.txt"}, {Path: "z/sub/file.txt"}, {Path: "a/b.txt"}, {Path: "a/Z/sub/f.txt"}, {Path: "a/A.txt"}, {Path: "C.txt"}}, p.mode == 1)
+	original := slices.Clone(p.files.Files())
+	p.files = p.files.Arranged(p.mode == 1, true)
 	check := func(roots, nested []string) {
 		t.Helper()
-		if !slices.Equal(p.roots, roots) || !slices.Equal(p.children["a"], nested) || !slices.Equal(original, p.files) {
-			t.Fatal(p.roots, p.children, p.files)
+		if !slices.Equal(p.files.Tree().Roots(), roots) || !slices.Equal(p.fileRows("a"), nested) || !slices.Equal(original, p.files.Files()) {
+			t.Fatal(p.files.Tree().Roots(), p.fileRows("a"), p.files.Files())
 		}
 	}
 	check([]string{"b.txt", "z/sub", "a", "C.txt"}, []string{"a/b.txt", "a/Z/sub", "a/A.txt"})
-	p.fileOptions = filelist.OrderChange(filelist.Order{FoldersFirst: true}).Apply(p.fileOptions)
-	p.buildTree()
+	p.files = p.files.WithOptions(filelist.OrderChange(filelist.Order{FoldersFirst: true}).Apply(p.files.Options()))
+	p.files = p.files.Arranged(p.mode == 1, true)
 	check([]string{"z/sub", "a", "b.txt", "C.txt"}, []string{"a/Z/sub", "a/b.txt", "a/A.txt"})
-	p.fileOptions = filelist.OrderChange(filelist.Order{Sort: "name", FoldersFirst: p.fileOptions.Order().FoldersFirst}).Apply(p.fileOptions)
-	p.buildTree()
+	p.files = p.files.WithOptions(filelist.OrderChange(filelist.Order{Sort: "name", FoldersFirst: p.files.Options().Order().FoldersFirst}).Apply(p.files.Options()))
+	p.files = p.files.Arranged(p.mode == 1, true)
 	check([]string{"a", "z/sub", "b.txt", "C.txt"}, []string{"a/Z/sub", "a/A.txt", "a/b.txt"})
-	p.fileOptions = filelist.OrderChange(filelist.Order{Sort: "name-desc", FoldersFirst: p.fileOptions.Order().FoldersFirst}).Apply(p.fileOptions)
-	p.buildTree()
+	p.files = p.files.WithOptions(filelist.OrderChange(filelist.Order{Sort: "name-desc", FoldersFirst: p.files.Options().Order().FoldersFirst}).Apply(p.files.Options()))
+	p.files = p.files.Arranged(p.mode == 1, true)
 	check([]string{"z/sub", "a", "C.txt", "b.txt"}, []string{"a/Z/sub", "a/b.txt", "a/A.txt"})
 	var paths []string
-	for f := range p.fileList().orderedFiles() {
+	for f := range p.files.InOrder() {
 		paths = append(paths, f.Path)
 	}
 	if !slices.Equal(paths, []string{"z/sub/file.txt", "a/Z/sub/f.txt", "a/b.txt", "a/A.txt", "C.txt", "b.txt"}) {
 		t.Fatal(paths)
 	}
 	p.currentPath = "a/Z/sub/f.txt"
-	if prev, _ := p.fileList().adjacent(true); prev != "z/sub/file.txt" {
+	if prev, _ := listOf(p).Adjacent(true); prev != "z/sub/file.txt" {
 		t.Fatal(prev)
 	}
-	if next, _ := p.fileList().adjacent(false); next != "a/b.txt" {
+	if next, _ := listOf(p).Adjacent(false); next != "a/b.txt" {
 		t.Fatal(next)
 	}
-	p.fileOptions = p.fileOptions.WithFilter("txt")
-	p.buildTree()
-	p.openDirs.Remove("a")
-	p.fileOptions = filelist.OrderChange(filelist.Order{Sort: "name", FoldersFirst: p.fileOptions.Order().FoldersFirst}).Apply(p.fileOptions)
-	p.rebuildFileTree(false)
-	if p.openDirs.Has("a") || !p.openDirs.Has("z/sub") {
+	p.files = p.files.WithOptions(p.files.Options().WithFilter("txt"))
+	p.files = p.files.Arranged(p.mode == 1, true)
+	p.files = p.files.Closing("a")
+	p.files = p.files.WithOptions(filelist.OrderChange(filelist.Order{Sort: "name", FoldersFirst: p.files.Options().Order().FoldersFirst}).Apply(p.files.Options()))
+	p.files = p.files.Arranged(p.mode == 1, false)
+	if p.files.Opened("a") || !p.files.Opened("z/sub") {
 		t.Fatal("sort changed manual fold while filtering")
 	}
-	p.fileOptions = filelist.LayoutChange(true, false).Apply(p.fileOptions)
-	p.buildTree()
-	if !slices.Equal(p.roots, []string{"a/A.txt", "a/b.txt", "a/Z/sub/f.txt", "b.txt", "C.txt", "z/sub/file.txt"}) {
-		t.Fatal(p.roots)
+	p.files = p.files.WithOptions(filelist.LayoutChange(true, false).Apply(p.files.Options()))
+	p.files = p.files.Arranged(p.mode == 1, true)
+	if !slices.Equal(p.files.Tree().Roots(), []string{"a/A.txt", "a/b.txt", "a/Z/sub/f.txt", "b.txt", "C.txt", "z/sub/file.txt"}) {
+		t.Fatal(p.files.Tree().Roots())
 	}
 }
 
@@ -66,20 +67,20 @@ func TestFilesViewSortCommandsMenuAndRestore(t *testing.T) {
 	old, body, path := fileTreeToken(p), p.body, p.currentPath
 	r := readRun(t, a, wait, "files.sort", cmdexec.Args{Sort: "name-desc", ProjectionToken: old})
 	e := r.Receipts[0].Effects[0]
-	if e.Kind != "files.view.applied" || fileTreeFact.In(e.Before).Sort != "default" || fileTreeFact.In(e.After).Sort != "name-desc" || p.body != body || p.currentPath != path || !slices.Equal(p.roots, []string{"README.md", "other.txt"}) {
-		t.Fatal(e, p.roots)
+	if e.Kind != "files.view.applied" || files.ListFact.In(e.Before).Sort != "default" || files.ListFact.In(e.After).Sort != "name-desc" || p.body != body || p.currentPath != path || !slices.Equal(p.files.Tree().Roots(), []string{"README.md", "other.txt"}) {
+		t.Fatal(e, p.files.Tree().Roots())
 	}
 	for _, args := range []cmdexec.Args{{}, {Sort: "bogus"}, {Sort: "name", ProjectionToken: old}} {
 		args.Page = p.id
-		if got := a.ExecuteUICommand(a.pageCommandRequest("files.sort", string(cmdexec.EncodeArgs(args)))); got.Status == "completed" || got.Status == "accepted" || p.fileOptions.Order().Sort != "name-desc" {
+		if got := a.ExecuteUICommand(a.pageCommandRequest("files.sort", string(cmdexec.EncodeArgs(args)))); got.Status == "completed" || got.Status == "accepted" || p.files.Options().Order().Sort != "name-desc" {
 			t.Fatal(got)
 		}
 	}
 	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
-	if !slices.Equal(p.roots, []string{"README.md", "other.txt", "linked", "deep"}) {
-		t.Fatal(p.roots)
+	if !slices.Equal(p.files.Tree().Roots(), []string{"README.md", "other.txt", "linked", "deep"}) {
+		t.Fatal(p.files.Tree().Roots())
 	}
-	model, seq := p.directory, p.treeJob.Seq
+	model, seq := p.files.Directory(), p.treeJob.Seq
 	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.filesView(c, p) }, 360, 420)
 	choose := func(name string) {
 		t.Helper()
@@ -97,26 +98,26 @@ func TestFilesViewSortCommandsMenuAndRestore(t *testing.T) {
 	}
 	choose("文件夹优先")
 	state := a.UIState().Repositories[0].Pages[0].FilesView
-	if state.Sort != "name-desc" || !state.FoldersFirst || !slices.Equal(p.roots, []string{"deep", "README.md", "other.txt", "linked"}) || model != p.directory || seq != p.treeJob.Seq {
-		t.Fatal(state, p.roots)
+	if state.Sort != "name-desc" || !state.FoldersFirst || !slices.Equal(p.files.Tree().Roots(), []string{"deep", "README.md", "other.txt", "linked"}) || model != p.files.Directory() || seq != p.treeJob.Seq {
+		t.Fatal(state, p.files.Tree().Roots())
 	}
 	choose("名称升序")
-	if !slices.Equal(p.roots, []string{"deep", "linked", "other.txt", "README.md"}) {
-		t.Fatal(p.roots)
+	if !slices.Equal(p.files.Tree().Roots(), []string{"deep", "linked", "other.txt", "README.md"}) {
+		t.Fatal(p.files.Tree().Roots())
 	}
 	saved := roundTripFindPage(t, capturePage(p))
 	restored := newPage(p.repo, "new", "history")
 	applyPageInputs(restored, saved)
-	if restored.fileOptions.Order().Sort != "name" || !restored.fileOptions.Order().FoldersFirst {
+	if restored.files.Options().Order().Sort != "name" || !restored.files.Options().Order().FoldersFirst {
 		t.Fatal(saved)
 	}
 	readRun(t, a, wait, "files.layout", cmdexec.Args{Mode: "list"})
 	readRun(t, a, wait, "files.layout", cmdexec.Args{Mode: "tree"})
-	if !p.fileOptions.Order().FoldersFirst || p.fileOptions.Order().Sort != "name" {
+	if !p.files.Options().Order().FoldersFirst || p.files.Options().Order().Sort != "name" {
 		t.Fatal("layout lost sort")
 	}
 	readRun(t, a, wait, "files.sort", cmdexec.Args{Sort: "default", FoldersFirst: cmdexec.Bool(false)})
-	if p.fileOptions.Order().Sort != filelist.SortDefault || p.fileOptions.Order().FoldersFirst {
+	if p.files.Options().Order().Sort != filelist.SortDefault || p.files.Options().Order().FoldersFirst {
 		t.Fatal("reset failed")
 	}
 }
@@ -131,15 +132,15 @@ func TestFilesViewSortDuringDirectoryRead(t *testing.T) {
 	}
 	seq := p.treeJob.Seq
 	readRun(t, a, wait, "files.sort", cmdexec.Args{Sort: "name-desc", FoldersFirst: cmdexec.Bool(true)})
-	if !p.treeJob.Busy || p.treeJob.Seq != seq || p.fileOptions.Flat() || p.roots[0] != "deep" {
-		t.Fatal("reordering interrupted directory read", p.roots)
+	if !p.treeJob.Busy || p.treeJob.Seq != seq || p.files.Options().Flat() || p.files.Tree().Roots()[0] != "deep" {
+		t.Fatal("reordering interrupted directory read", p.files.Tree().Roots())
 	}
 	fileSelectionApply(t, q)
 	done, _ := a.UICommandResult(pending.RequestID)
-	if done.Status != "completed" || !p.fileOptions.Flat() || !p.fileOptions.Order().FoldersFirst || !slices.Equal(p.roots, []string{"README.md", "other.txt", "linked", "deep/nested/你好 file.go"}) {
-		t.Fatal(done.Status, p.roots)
+	if done.Status != "completed" || !p.files.Options().Flat() || !p.files.Options().Order().FoldersFirst || !slices.Equal(p.files.Tree().Roots(), []string{"README.md", "other.txt", "linked", "deep/nested/你好 file.go"}) {
+		t.Fatal(done.Status, p.files.Tree().Roots())
 	}
-	if after := fileTreeFact.In(done.Receipts[0].Effects[0].After); after.Sort != "name-desc" || !after.FoldersFirst {
+	if after := files.ListFact.In(done.Receipts[0].Effects[0].After); after.Sort != "name-desc" || !after.FoldersFirst {
 		t.Fatal(after)
 	}
 }
@@ -151,15 +152,15 @@ func TestDefaultFileOrderFollowsLazyTree(t *testing.T) {
 		readRun(t, a, wait, "tree.expand", cmdexec.Args{Tree: "files", Target: dir, Expanded: cmdexec.Bool(true)})
 	}
 	const child = "deep/nested/你好 file.go"
-	original := slices.Clone(p.files)
+	original := slices.Clone(p.files.Files())
 	check := func() {
 		t.Helper()
 		var paths []string
-		for file := range p.fileList().orderedFiles() {
+		for file := range p.files.InOrder() {
 			paths = append(paths, file.Path)
 		}
-		if !slices.Equal(paths, []string{"README.md", child, "linked", "other.txt"}) || !slices.Equal(original, p.files) {
-			t.Fatal(paths, p.files)
+		if !slices.Equal(paths, []string{"README.md", child, "linked", "other.txt"}) || !slices.Equal(original, p.files.Files()) {
+			t.Fatal(paths, p.files.Files())
 		}
 	}
 	check()
@@ -170,7 +171,7 @@ func TestDefaultFileOrderFollowsLazyTree(t *testing.T) {
 		t.Fatal(n, root, tt.Texts())
 	}
 	readRun(t, a, wait, "file.select", cmdexec.Args{Path: child})
-	if next, reason := p.fileList().adjacent(false); next != "linked" || reason != "" {
+	if next, reason := listOf(p).Adjacent(false); next != "linked" || reason != "" {
 		t.Fatal(next, reason)
 	}
 	readRun(t, a, wait, "files.sort", cmdexec.Args{Sort: "name"})
@@ -181,7 +182,7 @@ func TestDefaultFileOrderFollowsLazyTree(t *testing.T) {
 		t.Fatal(p.currentPath)
 	}
 	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "linked"})
-	if prev, reason := p.fileList().adjacent(true); prev != child || reason != "" {
+	if prev, reason := listOf(p).Adjacent(true); prev != child || reason != "" {
 		t.Fatal(prev, reason)
 	}
 }
@@ -190,15 +191,15 @@ func TestChangedFileAndDirectorySharePath(t *testing.T) {
 	p := newPage(&gitread.Repo{}, "history", "history")
 	paths := []string{"base/dir/inner", "base/dir", "base/node", "base/node/new", "other"}
 	for _, name := range paths {
-		p.files = append(p.files, gitread.File{Path: name})
+		p.files = p.files.WithFiles(append(p.files.Files(), gitread.File{Path: name}), p.mode == 1)
 	}
 	for _, flat := range []bool{false, true} {
 		for _, order := range []string{"", "name", "name-desc"} {
 			for _, first := range []bool{false, true} {
-				p.fileOptions = filelist.LayoutChange(flat, false).Apply(filelist.OrderChange(filelist.Order{Sort: order, FoldersFirst: first}).Apply(p.fileOptions))
-				p.buildTree()
+				p.files = p.files.WithOptions(filelist.LayoutChange(flat, false).Apply(filelist.OrderChange(filelist.Order{Sort: order, FoldersFirst: first}).Apply(p.files.Options())))
+				p.files = p.files.Arranged(p.mode == 1, true)
 				var got []string
-				for f := range p.fileList().orderedFiles() {
+				for f := range p.files.InOrder() {
 					got = append(got, f.Path)
 				}
 				if !slices.Equal(slices.Sorted(slices.Values(got)), slices.Sorted(slices.Values(paths))) {
@@ -206,24 +207,24 @@ func TestChangedFileAndDirectorySharePath(t *testing.T) {
 				}
 				for i, name := range got {
 					p.currentPath = name
-					if next, code := p.fileList().adjacent(false); i+1 < len(got) && (next != got[i+1] || code != "") {
+					if next, code := listOf(p).Adjacent(false); i+1 < len(got) && (next != got[i+1] || code != "") {
 						t.Fatal(name, next, code)
 					}
-					if prev, code := p.fileList().adjacent(true); i > 0 && (prev != got[i-1] || code != "") {
+					if prev, code := listOf(p).Adjacent(true); i > 0 && (prev != got[i-1] || code != "") {
 						t.Fatal(name, prev, code)
 					}
 				}
 			}
 		}
 	}
-	p.fileOptions = filelist.LayoutChange(false, false).Apply(p.fileOptions).WithFilter("base/dir")
-	p.buildTree()
-	if !p.openDirs.Has("base/dir") || len(slices.Collect(p.fileList().orderedFiles())) != 2 {
+	p.files = p.files.WithOptions(filelist.LayoutChange(false, false).Apply(p.files.Options()).WithFilter("base/dir"))
+	p.files = p.files.Arranged(p.mode == 1, true)
+	if !p.files.Opened("base/dir") || len(slices.Collect(p.files.InOrder())) != 2 {
 		t.Fatal("filter lost directory or file")
 	}
-	p.fileOptions = p.fileOptions.WithFilter("")
-	p.buildTree()
-	if p.openDirs.Has("base/dir") || len(slices.Collect(p.fileList().orderedFiles())) != len(paths) {
+	p.files = p.files.WithOptions(p.files.Options().WithFilter(""))
+	p.files = p.files.Arranged(p.mode == 1, true)
+	if p.files.Opened("base/dir") || len(slices.Collect(p.files.InOrder())) != len(paths) {
 		t.Fatal("clearing filter lost rows or changed expansion")
 	}
 }

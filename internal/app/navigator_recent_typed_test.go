@@ -73,7 +73,7 @@ func TestRecentCompareSearchRebuildRealGit(t *testing.T) {
 			t.Run(format+"/"+kind, func(t *testing.T) {
 				a, origin, wait := readingFixture(t, format)
 				before := viewerFingerprint(t, origin.repo.Path)
-				origin.fileOptions = origin.fileOptions.WithFilter("origin draft")
+				origin.files = origin.files.WithOptions(origin.files.Options().WithFilter("origin draft"))
 				v := typedRecentFixture(t, a, kind)
 				s := a.current()
 				data, _ := json.Marshal(a.prefs.NavigatorRecent)
@@ -99,7 +99,7 @@ func TestRecentCompareSearchRebuildRealGit(t *testing.T) {
 					t.Fatal(got)
 				}
 				p := s.current()
-				if p == origin || p.kind != v.PageKind || navPageLocator(p) != v.Target || s.pages.Len() != 2 || origin.fileOptions.Filter() != "origin draft" {
+				if p == origin || p.kind != v.PageKind || navPageLocator(p) != v.Target || s.pages.Len() != 2 || origin.files.Options().Filter() != "origin draft" {
 					t.Fatal("wrong reconstruction")
 				}
 				if p.kind == "search" {
@@ -114,7 +114,7 @@ func TestRecentCompareSearchRebuildRealGit(t *testing.T) {
 						t.Fatal("missing matches", p.search.Matches())
 					}
 				} else if kind == "compare-empty" {
-					if len(p.files) != 0 || p.message == "" {
+					if p.files.Len() != 0 || p.message == "" {
 						t.Fatal("empty comparison failed")
 					}
 				} else if p.currentPath == "" || !p.hasSource() {
@@ -124,9 +124,9 @@ func TestRecentCompareSearchRebuildRealGit(t *testing.T) {
 					t.Fatal("source identity or mode")
 				}
 				// Exact reuse is synchronous and retains live page state.
-				p.fileOptions, p.draft = p.fileOptions.WithFilter("live filter"), p.draft.WithText("live draft")
+				p.files, p.draft = p.files.WithOptions(p.files.Options().WithFilter("live filter")), p.draft.WithText("live draft")
 				again := readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: recent.ID})
-				if len(again.Tasks) != 0 || s.pages.Len() != 2 || s.current() != p || p.fileOptions.Filter() != "live filter" || p.draft.Text() != "live draft" {
+				if len(again.Tasks) != 0 || s.pages.Len() != 2 || s.current() != p || p.files.Options().Filter() != "live filter" || p.draft.Text() != "live draft" {
 					t.Fatal("reuse reset reading")
 				}
 				if !reflect.DeepEqual(before, viewerFingerprint(t, origin.repo.Path)) {
@@ -272,7 +272,7 @@ func TestRecentCompareSearchLatePublicationAndCancellation(t *testing.T) {
 						t.Fatal(err)
 					}
 					init(appeared)
-					appeared.fileOptions = appeared.fileOptions.WithFilter("keep")
+					appeared.files = appeared.files.WithOptions(appeared.files.Options().WithFilter("keep"))
 					s.pages.Append(appeared)
 				case "background-origin":
 					origin.draft = origin.draft.WithText("new draft")
@@ -282,7 +282,7 @@ func TestRecentCompareSearchLatePublicationAndCancellation(t *testing.T) {
 				callback()
 				result, _ := a.UICommandResult(got.RequestID)
 				if mode == "reuse-appeared" {
-					if result.Status != "completed" || s.pages.Len() != count || s.current() != appeared || appeared.fileOptions.Filter() != "keep" {
+					if result.Status != "completed" || s.pages.Len() != count || s.current() != appeared || appeared.files.Options().Filter() != "keep" {
 						t.Fatal("late exact reuse failed", result)
 					}
 				} else if mode == "background-origin" {
@@ -307,7 +307,7 @@ func TestRecentCompareSearchWorkspaceRestoreDoesNotReplay(t *testing.T) {
 			if kind != "tag" {
 				p.draft = p.draft.WithText("D draft after rebuild")
 			}
-			p.fileOptions = p.fileOptions.WithFilter("reading filter")
+			p.files = p.files.WithOptions(p.files.Options().WithFilter("reading filter"))
 			a.captureSessions()
 			bytes, err := json.Marshal(a.prefs.OpenSessions)
 			if err != nil {
@@ -342,7 +342,7 @@ func TestRecentCompareSearchWorkspaceRestoreDoesNotReplay(t *testing.T) {
 					t.Fatal("restore timeout")
 				}
 			}
-			if q.id != p.id || q.draft.Text() != p.draft.Text() || q.fileOptions.Filter() != p.fileOptions.Filter() || navPageLocator(q) != v.Target || len(b.commands.order) != 0 || len(b.actions.Snapshot()) != 0 {
+			if q.id != p.id || q.draft.Text() != p.draft.Text() || q.files.Options().Filter() != p.files.Options().Filter() || navPageLocator(q) != v.Target || len(b.commands.order) != 0 || len(b.actions.Snapshot()) != 0 {
 				t.Fatal("workspace lost reading/draft or replayed command", capturePage(q))
 			}
 			if kind == "search-subset" && (!reflect.DeepEqual(p.search.Subset(), q.search.Subset()) || q.search.Query().Text != v.PageTarget.Text || len(q.search.Matches()) != 1) {

@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"sync"
 	"time"
 	"xggit/assets"
@@ -37,6 +36,7 @@ import (
 	"xggit/internal/feature/connections"
 	"xggit/internal/feature/export"
 	"xggit/internal/feature/external"
+	"xggit/internal/feature/files"
 	"xggit/internal/feature/keyboard"
 	"xggit/internal/feature/logs"
 	"xggit/internal/feature/operations"
@@ -51,7 +51,6 @@ import (
 	"xggit/internal/filebodyui"
 	"xggit/internal/filebodyview"
 	"xggit/internal/filecontent"
-	"xggit/internal/filelist"
 	"xggit/internal/filereading"
 	"xggit/internal/filetreeui"
 	"xggit/internal/gitread"
@@ -68,7 +67,6 @@ import (
 	"xggit/internal/preferences"
 	"xggit/internal/previewexec"
 	"xggit/internal/previewrender"
-	"xggit/internal/rowset"
 	"xggit/internal/searchui"
 	"xggit/internal/settingsui"
 	"xggit/internal/shellui"
@@ -280,8 +278,6 @@ type page struct {
 	sidebarRefOrder                      *sidebarRefOrder
 	sidebarRowsProjection                sidebarRowsProjection
 
-	fileListPartial                          bool
-	fileStatisticsError                      string // optional only-file tree metadata; runtime only
 	externalDirty                            bool
 	observation                              pageObservationCache
 	bodyImageData                            string
@@ -293,18 +289,9 @@ type page struct {
 	bodyRepoLifetime, bodyPageLifetime       workspacenav.Lifetime
 	bodySourceModel                          *filereading.Model
 	filesSource                              pageSource[filetreeui.ReadingSource]
-	filesPosition                            stdwidgets.ListPosition
-	filesAnchor                              string
-	filesPositionKnown                       bool
-	otherFilesMode                           *otherFilesModeReading
 	detailDisplayOwner                       *page
-	filesReadingVersion, filesRevealSerial   uint64
 	historySource                            pageSource[historyui.ReadingSource]
 	primaryReady                             bool // Actual primary history data, including a valid empty result; runtime only.
-	filesViewVersion                         uint64
-	openDirs                                 rowset.Set[string]
-	treeProjection                           uint64
-	fileStatsProjection                      uint64
 	commandInstance                          uint64
 	recordReadingVisit                       bool // explicit file/history/blame entry, runtime only
 	failedQuery, retryHistory                *QueryFailure
@@ -314,25 +301,13 @@ type page struct {
 	infoReadingVersion                       uint64
 	infoSource                               pageSource[detailui.Source]
 	inputsRestored                           bool
-	directory                                *directoryTree
-	directoryCache                           map[string]*directoryTree
-	directoryOrder                           []string
-	directoryLoading                         string
 	directoryRead                            *directoryDerivedRead
-	directoryReadPaused                      bool // Runtime demand cancellation; never saved or replayed.
-	directoryReadFull                        bool // A real directory named "*" is not a full-tree request.
 	treeJob                                  cmdexec.Slot
-	expandAllPending                         bool
 	loadingSnapshot                          bool
 	notice                                   string
 	detailFocus                              bool
 	filesHidden                              bool
-	fileOptions                              filelist.Options
-	detailsHidden, treeCollapsed             bool
-	filterTreeActive                         bool
-	filterTreeOpen                           []string
-	treeLabels                               map[string]string
-	pathHints                                map[string]string
+	detailsHidden                            bool
 	workingCounts                            map[string]int
 	primary                                  slotWait[primaryTarget] // runs on primaryJob
 	detail                                   detailSlot              // runs on detailJob
@@ -346,10 +321,7 @@ type page struct {
 	primaryJob, detailJob, statsJob, fileJob cmdexec.Slot
 	metadataJob                              cmdexec.Slot
 	parent                                   int
-	files                                    []gitread.File
-	roots                                    []string
-	children                                 map[string][]string
-	fileMap                                  map[string]gitread.File
+	files                                    files.State
 
 	raw                  []byte
 	module               *gitread.SubmoduleInfo
@@ -1340,73 +1312,6 @@ func (a *App) working(s *session, source *page) {
 	}
 	a.readCommandDetail(a.commands.active, p)
 }
-func (p *page) buildTree() { p.rebuildFileTree(true) }
-func (p *page) rebuildFileTree(revealMatches bool) {
-	p.captureFilesComponentPose()
-	p.filesReadingVersion++
-	p.filesRevealSerial++
-	p.treeProjection++
-	p.beginTreeFilter()
-	p.pathHints = nil
-	if p.mode == 0 || p.fileOptions.Flat() {
-		p.pathHints = distinguishingPaths(p.files)
-	}
-	if p.mode == 1 && p.directory != nil && !p.fileOptions.Whole() && !p.fileOptions.Flat() {
-		p.buildDirectoryTree()
-		p.sortFileTree()
-		if revealMatches {
-			p.revealTreeFilter()
-		}
-		return
-	}
-	p.children = map[string][]string{}
-	p.fileMap = map[string]gitread.File{}
-	seen := map[string]bool{}
-	p.roots = nil
-	for _, f := range p.files {
-		if p.fileOptions.Filter() != "" && !strings.Contains(strings.ToLower(f.Path), strings.ToLower(p.fileOptions.Filter())) {
-			continue
-		}
-		p.fileMap[f.Path] = f
-		// Discover every visible parent before assigning row identities. Either
-		// side of a file/directory transition can appear first in Git's order.
-		for i := 0; i < len(f.Path); i++ {
-			if f.Path[i] == '/' {
-				p.children[f.Path[:i]] = []string{}
-			}
-		}
-	}
-	for _, f := range p.files {
-		if _, visible := p.fileMap[f.Path]; !visible {
-			continue
-		}
-		parent := ""
-		for i := 0; i <= len(f.Path); i++ {
-			if i < len(f.Path) && f.Path[i] != '/' {
-				continue
-			}
-			key := f.Path[:i]
-			if i == len(f.Path) {
-				key = p.fileRowKey(key)
-			}
-			if !seen[key] {
-				seen[key] = true
-				if parent == "" {
-					p.roots = append(p.roots, key)
-				} else {
-					p.children[parent] = append(p.children[parent], key)
-				}
-			}
-			parent = key
-		}
-	}
-	p.compactTree()
-	p.sortFileTree()
-	if revealMatches {
-		p.revealTreeFilter()
-	}
-}
-
 func (a *App) loadFile(p *page, f gitread.File) { a.loadFileLimit(p, f, gitread.MaxBlob) }
 func (a *App) loadFileLimit(p *page, f gitread.File, limit int) {
 	a.readCommandFileBody(p, "file", f, limit)
@@ -1428,10 +1333,7 @@ func (p *page) clearCommitDetailsState(message string) {
 	p.detail.shown = nil
 	p.retargetDetail(false)
 	p.pageState = p.withCommit(gitread.Commit{}).withComparison(gitread.Comparison{}).withPath("").withFile(gitread.File{})
-	p.directory = nil
-	p.directoryLoading = ""
-	p.files, p.roots = nil, nil
-	p.children, p.fileMap = nil, nil
+	p.files = p.files.WithoutRead().WithoutDirectory().Emptied()
 	p.body, p.raw = nil, nil
 	p.bodyImageData = ""
 	p.bodyDelivery = filebodyview.Delivery{}

@@ -30,7 +30,7 @@ func TestPageTopCommandPreservesSelectedTargetsAndStoresReadingPosition(t *testi
 			q.currentPath = "other.txt"
 			q.search = q.search.MovedTo(beyond)
 			q.blame = q.blame.MovedTo(beyond)
-			q.restoreFilesPosition(beyond, "other.txt")
+			q.files = q.files.MovedTo(beyond, "other.txt")
 			q.tag = q.tag.WithReading(pageview.Reading{X: 8, Y: 90})
 			if q.todo != nil {
 				q.todo.Selected, q.todo.ListScroll, q.todo.FindReveal = "selected", 150, 30

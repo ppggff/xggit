@@ -31,17 +31,17 @@ func TestObjectFileListPages(t *testing.T) {
 	a, p, _ := collaborationFixture(t)
 	read := readListObject(t, a)
 	const uri = "xggit://ui/current/files"
-	p.files = nil
+	p.files = p.files.Emptied()
 	for i := range 235 {
-		p.files = append(p.files, gitread.File{Path: fmt.Sprintf("bulk/%03d.txt", i), Status: "A"})
+		p.files = p.files.WithFiles(append(p.files.Files(), gitread.File{Path: fmt.Sprintf("bulk/%03d.txt", i), Status: "A"}), p.mode == 1)
 	}
-	p.buildTree()
+	p.files = p.files.Arranged(p.mode == 1, true)
 	p.currentPath = "bulk/232.txt"
 	before := a.cliViewToken(a.current(), p)
 	check := func(target string, size int) {
 		t.Helper()
 		var want, got, selected []string
-		for f := range p.fileList().orderedFiles() {
+		for f := range p.files.InOrder() {
 			want = append(want, f.Path)
 		}
 		cursor := ""
@@ -104,22 +104,22 @@ func TestObjectFileListPages(t *testing.T) {
 	p.currentPath = "bulk/001.txt"
 	expired(uri, cursor)
 	p.currentPath = "bulk/232.txt"
-	p.fileOptions = filelist.OrderChange(filelist.Order{Sort: "name-desc", FoldersFirst: true}).Apply(p.fileOptions)
-	p.buildTree()
+	p.files = p.files.WithOptions(filelist.OrderChange(filelist.Order{Sort: "name-desc", FoldersFirst: true}).Apply(p.files.Options()))
+	p.files = p.files.Arranged(p.mode == 1, true)
 	expired(uri, cursor)
 	check(uri, 200)
 	cursor = contextData(t, read(uri, "", 200))["nextCursor"].(string)
-	p.fileOptions = filelist.LayoutChange(true, false).Apply(p.fileOptions)
-	p.fileOptions = p.fileOptions.WithFilter("bulk/2")
-	p.buildTree()
+	p.files = p.files.WithOptions(filelist.LayoutChange(true, false).Apply(p.files.Options()))
+	p.files = p.files.WithOptions(p.files.Options().WithFilter("bulk/2"))
+	p.files = p.files.Arranged(p.mode == 1, true)
 	expired(uri, cursor)
 	check(uri, 10)
 	cursor = contextData(t, read(uri, "", 10))["nextCursor"].(string)
-	p.files[200].Path = "bulk/299.txt"
-	p.buildTree()
+	p.files.Files()[200].Path = "bulk/299.txt"
+	p.files = p.files.Arranged(p.mode == 1, true)
 	expired(uri, cursor)
-	p.fileOptions = p.fileOptions.WithFilter("no matches")
-	p.buildTree()
+	p.files = p.files.WithOptions(p.files.Options().WithFilter("no matches"))
+	p.files = p.files.Arranged(p.mode == 1, true)
 	check(uri, 10)
 }
 

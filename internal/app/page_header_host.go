@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"fmt"
+	"path"
 	"strings"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -273,4 +274,13 @@ func tabFileTarget(p *page) (string, string) {
 		return p.currentPath, p.Comparison.New
 	}
 	return "", ""
+}
+
+// Preserve the first distinguishing directory and the actual basename.
+func shortPathHint(hint string) string {
+	dir, rest, ok := strings.Cut(hint, "/")
+	if ok && strings.Contains(rest, "/") {
+		return dir + "/…/" + path.Base(hint)
+	}
+	return hint
 }

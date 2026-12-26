@@ -135,7 +135,7 @@ func TestCancelSingleFileCommandKeepsReadingAndRejectsLateResult(t *testing.T) {
 	p.Comparison = gitread.Comparison{Scope: "unstaged"}
 	p.currentPath = "kept.txt"
 	p.file = gitread.File{Path: p.currentPath}
-	p.files = []gitread.File{p.file}
+	p.files = p.files.WithFiles([]gitread.File{p.file}, p.mode == 1)
 	p.raw = []byte("kept content")
 	p.largeFile = true
 	p.fileSize = 16 << 20
@@ -145,7 +145,7 @@ func TestCancelSingleFileCommandKeepsReadingAndRejectsLateResult(t *testing.T) {
 	canceled := false
 	p.fileJob.Cancel = func() { canceled = true }
 	result := a.ExecuteUICommand(a.pageCommandRequest("page.cancel", "{}"))
-	if result.Status != "completed" || !canceled || p.fileJob.Busy || len(p.files) != 1 || p.currentPath != "kept.txt" || string(p.raw) != "kept content" || !p.largeFile || p.Comparison.Scope != "unstaged" {
+	if result.Status != "completed" || !canceled || p.fileJob.Busy || p.files.Len() != 1 || p.currentPath != "kept.txt" || string(p.raw) != "kept content" || !p.largeFile || p.Comparison.Scope != "unstaged" {
 		t.Fatal(result, p.currentPath, p.Comparison)
 	}
 	a.completeTask(&p.fileJob, stale, func() { p.raw = []byte("late wrong content") }, nil, cmdkernel.DiscardCanceledRead)
@@ -203,7 +203,7 @@ func TestCancelComparisonThenRefreshReadsSameEndpoints(t *testing.T) {
 	p.detailJob.Busy = true
 	readRun(t, a, wait, "page.cancel", cmdexec.Args{})
 	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
-	if p.Comparison != comp || !p.hasDiff() || len(p.files) == 0 {
+	if p.Comparison != comp || !p.hasDiff() || p.files.Len() == 0 {
 		t.Fatal("canceled comparison cannot refresh", p.Comparison, p.detailJob.Err, p.fileJob.Err)
 	}
 }

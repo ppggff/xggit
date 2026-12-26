@@ -11,6 +11,7 @@ import (
 	"xggit/internal/feature"
 	"xggit/internal/feature/connections"
 	"xggit/internal/feature/favorites"
+	"xggit/internal/feature/files"
 	"xggit/internal/feature/logs"
 	"xggit/internal/feature/restart"
 	"xggit/internal/feature/search"
@@ -67,8 +68,8 @@ func TestReceiptFactsKeepTheirPublishedOrder(t *testing.T) {
 		workspaceFact.Of(new(workspaceSummary)),
 		feature.TaskFact.Of(new(feature.TaskSummary)),
 		tag.ObjectFact.Of(new(tag.Object)),
-		directoryFact.Of(new(directorySummary)),
-		fileTreeFact.Of(new(filelist.Summary)),
+		files.FolderFact.Of(new(files.FolderSummary)),
+		files.ListFact.Of(new(filelist.Summary)),
 	}
 	slices.Reverse(facts)
 	raw, err := json.Marshal(cmdkernel.Target{Facts: facts})

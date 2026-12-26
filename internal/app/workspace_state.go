@@ -539,14 +539,14 @@ func captureInputs(p *page) *pageInputs {
 	if p.kind == pagekind.Blame {
 		path = p.currentPath
 	}
-	return &pageInputs{EditingTerm: d.Term(), Find: p.historyFind, FileFilter: p.fileOptions.Filter(), Text: d.Text(), Kind: d.Kind(), Path: path, Since: p.query.Since, Until: p.query.Until, Regexp: d.Regexp(), Follow: p.follow, Filters: slices.Clone(p.query.Filters), FilterDraft: d.Filter(), FiltersOpen: p.filtersOpen, ConditionsHidden: p.conditionsHidden, savedComparisonInputs: p.compare.Inputs().Save(), savedSearchPanel: p.searchPanel.Save()}
+	return &pageInputs{EditingTerm: d.Term(), Find: p.historyFind, FileFilter: p.files.Options().Filter(), Text: d.Text(), Kind: d.Kind(), Path: path, Since: p.query.Since, Until: p.query.Until, Regexp: d.Regexp(), Follow: p.follow, Filters: slices.Clone(p.query.Filters), FilterDraft: d.Filter(), FiltersOpen: p.filtersOpen, ConditionsHidden: p.conditionsHidden, savedComparisonInputs: p.compare.Inputs().Save(), savedSearchPanel: p.searchPanel.Save()}
 }
 func applyInputs(p *page, v *pageInputs) {
 	if v == nil {
 		return
 	}
 	p.draft = historyread.RestoreDraft(v.Text, v.Kind, v.Regexp, v.EditingTerm, v.FilterDraft)
-	p.fileOptions = p.fileOptions.WithFilter(v.FileFilter)
+	p.files = p.files.WithOptions(p.files.Options().WithFilter(v.FileFilter))
 	p.historyFind = v.Find
 	p.follow = v.Follow
 	p.filtersOpen = v.FiltersOpen
@@ -558,7 +558,7 @@ func captureReading(p *page) *pageReading {
 	p.captureTagComponentPose()
 	p.captureInfoComponentPose()
 	p.captureSearchComponentPose()
-	v := &pageReading{savedTag: p.tag.Save(), savedBlame: p.blame.WithPosition(p.blameViewport()).Save(), ImageX: p.imageX, ImageY: p.imageY, InfoX: p.infoX, InfoY: p.infoY, ConditionX: p.historyConditionX, ConditionY: p.historyConditionY, History: p.historyPosition, Files: p.filesPosition, FilesAnchor: p.filesAnchor, savedMatches: p.search.Save(), GraphX: p.graphX, Zoom: p.zoom, ImageFit: p.imageFit}
+	v := &pageReading{savedTag: p.tag.Save(), savedBlame: p.blame.WithPosition(p.blameViewport()).Save(), ImageX: p.imageX, ImageY: p.imageY, InfoX: p.infoX, InfoY: p.infoY, ConditionX: p.historyConditionX, ConditionY: p.historyConditionY, History: p.historyPosition, savedMatches: p.search.Save(), GraphX: p.graphX, Zoom: p.zoom, ImageFit: p.imageFit}
 	v.Files, v.FilesAnchor = p.fileTreeViewport()
 	v.ImageX, v.ImageY = p.fileBodyImagePosition()
 	if hasHistory(p) {
@@ -630,7 +630,7 @@ func restorePageReading(p *page, v *pageReading) {
 			remapHistoryGraphCursor(p, v.HistoryCursor)
 		}
 	}
-	p.restoreFilesPosition(v.Files, v.FilesAnchor)
+	p.files = p.files.MovedTo(v.Files, v.FilesAnchor)
 	p.blame = p.blame.MovedTo(blame.Restore(v.savedBlame).Position())
 	p.search = p.search.ScrolledTo(v.savedMatches)
 	p.zoom, p.imageFit = v.Zoom, v.ImageFit

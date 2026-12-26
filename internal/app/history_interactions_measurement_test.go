@@ -9,9 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // Opt-in real Git timings. Command completion includes dependent reads; the
@@ -68,11 +69,11 @@ func TestMeasureHistoryInteractions(t *testing.T) {
 			measure(item.label, "history.select", cmdexec.Args{Page: p.id, Mode: "replace", Commits: []string{item.id}, Cursor: item.id})
 		}
 	}
-	if len(p.files) < 2 {
+	if p.files.Len() < 2 {
 		t.Fatal("missing merge files")
 	}
 	for i := 0; i < 10; i++ {
-		f := p.files[1-i%2]
+		f := p.files.Files()[1-i%2]
 		measure("file-diff", "file.select", cmdexec.Args{Page: p.id, Path: f.Path})
 		if p.currentPath != f.Path {
 			t.Fatal("file selection did not settle")

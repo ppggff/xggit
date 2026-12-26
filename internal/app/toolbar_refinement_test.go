@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/files"
 	"xggit/internal/feature/settings"
 	"xggit/internal/gitread"
 	"xggit/internal/preferences"
@@ -189,13 +190,13 @@ func TestDetailModePendingRetainsAppliedReadingAndCancel(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.detailView(c, a.current(), p) }, 900, 500)
 	settleKeyboard(tt)
-	oldPath, oldBody, oldTree := p.currentPath, p.body, p.roots[0]
+	oldPath, oldBody, oldTree := p.currentPath, p.body, p.files.Tree().Roots()[0]
 	result := a.ExecuteUICommand(a.pageCommandRequest("detail.mode", `{"mode":"tree"}`))
 	if result.Status != "accepted" || requestedDetailMode(p) != 1 || p.mode != 0 {
 		t.Fatal(result, p.mode)
 	}
 	settleKeyboard(tt)
-	if tt.HasText("更新详情…") || p.currentPath != oldPath || p.body != oldBody || p.roots[0] != oldTree {
+	if tt.HasText("更新详情…") || p.currentPath != oldPath || p.body != oldBody || p.files.Tree().Roots()[0] != oldTree {
 		t.Fatal("tree read replaced existing view")
 	}
 	saved := capturePage(p)
@@ -206,16 +207,16 @@ func TestDetailModePendingRetainsAppliedReadingAndCancel(t *testing.T) {
 		t.Fatal(r)
 	}
 	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
-	if p.mode != 1 || p.directory == nil || p.detail.next.mode != nil || p.currentPath != oldPath {
+	if p.mode != 1 || p.files.Directory() == nil || p.detail.next.mode != nil || p.currentPath != oldPath {
 		t.Fatal("tree not committed atomically")
 	}
 	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "changes"})
-	if p.mode != 0 || p.directory != nil {
+	if p.mode != 0 || p.files.Directory() != nil {
 		t.Fatal("changes mode kept directory")
 	}
 	// A failed target mode keeps the applied list and reader.
 	oldPath, oldBody = p.currentPath, p.body
-	p.directoryCache = nil // Make the target perform a real metadata read.
+	p.files = p.files.WithoutKept() // Make the target perform a real metadata read.
 	a.prefs.GitExecutable = filepath.Join(t.TempDir(), "missing-git")
 	failed := wait(a.ExecuteUICommand(a.pageCommandRequest("detail.mode", `{"mode":"tree"}`)))
 	if failed.Error == nil || len(presentationFacts(failed, "reading.failed")) != 1 {
@@ -231,15 +232,15 @@ func TestLazyDirectoryPendingDoesNotMoveOutline(t *testing.T) {
 	a.refreshTheme()
 	p.mode = 1
 	p.Comparison.New = "fixed"
-	model := newDirectoryTree(treeKey(p))
-	model.dirs[""] = []gitread.File{{Path: "dir", Mode: "040000"}, {Path: "file.go"}}
-	p.publishDirectory(model)
+	model := files.NewDirectory(files.Read{Key: treeKey(p)})
+	model = model.WithFolder("", []gitread.File{{Path: "dir", Mode: "040000"}, {Path: "file.go"}})
+	p.files = p.files.WithDirectory(model, p.mode == 1)
 	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.filesView(c, p) }, 300, 400)
 	settleKeyboard(tt)
 	before, _ := tt.Find("状态")
-	p.openDirs.Add("dir")
+	p.files = p.files.Opening("dir")
 	p.treeJob.Busy = true
-	p.directoryLoading = "dir"
+	p.editFilesReading(func(r *files.Reading) { r.Folder = "dir" })
 	settleKeyboard(tt)
 	after, _ := tt.Find("状态")
 	if before != after || tt.HasText("读取目录…") {
@@ -326,7 +327,7 @@ func TestDetailModeShallowAndExecutorBindingCancellation(t *testing.T) {
 		t.Fatal("shallow boundary kept pending mode")
 	}
 	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
-	if p.mode != 1 || p.directory == nil || p.detail.next.mode != nil {
+	if p.mode != 1 || p.files.Directory() == nil || p.detail.next.mode != nil {
 		t.Fatal("shallow file tree no longer opens")
 	}
 }

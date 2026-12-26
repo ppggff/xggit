@@ -76,8 +76,8 @@ func TestRestoreSelectionAndExpandedDirectories(t *testing.T) {
 	p := newPage(&gitread.Repo{Path: "/fixture"}, "history", "history")
 	p.selected.Add("old")
 	p.selected.Add("new")
-	p.openDirs.Add("src")
-	p.openDirs.Add("src/internal")
+	p.files = p.files.Opening("src")
+	p.files = p.files.Opening("src/internal")
 	p.Comparison = gitread.Comparison{Old: "old", New: "new"}
 	p.commit.OID = "new"
 	saved := capturePage(p)
@@ -86,7 +86,7 @@ func TestRestoreSelectionAndExpandedDirectories(t *testing.T) {
 	if fresh.selected.Len() != 2 || !fresh.selected.Has("old") || !fresh.selected.Has("new") {
 		t.Fatal("comparison selection lost")
 	}
-	if !fresh.openDirs.Has("src/internal") || fresh.Comparison.Old != "old" {
+	if !fresh.files.Opened("src/internal") || fresh.Comparison.Old != "old" {
 		t.Fatal("directory/comparison lost")
 	}
 }

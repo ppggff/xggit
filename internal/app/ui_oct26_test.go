@@ -121,9 +121,9 @@ func TestPendingDetailKeepsGeometryAndPriorContent(t *testing.T) {
 	p := newPage(r, "history", "history")
 	p.commit = gitread.Commit{OID: "old", Message: "Old selection"}
 	p.Comparison = gitread.Comparison{Old: "parent", New: "old"}
-	p.files = []gitread.File{{Path: "src/a.go", Status: "M"}}
-	p.buildTree()
-	setFileIdentity(p, p.files[0])
+	p.files = p.files.WithFiles([]gitread.File{{Path: "src/a.go", Status: "M"}}, p.mode == 1)
+	p.files = p.files.Arranged(p.mode == 1, true)
+	setFileIdentity(p, p.files.Files()[0])
 	setBodySourceFixture(p, textCode("src/a.go", []byte("package old")))
 	p.preview = 1
 	rememberDetail(p)
@@ -147,9 +147,9 @@ func TestPendingDetailKeepsGeometryAndPriorContent(t *testing.T) {
 	}
 	p.detailJob.Busy = false
 	p.detail.next.selected = false
-	p.files = []gitread.File{{Path: "src/new.go", Status: "A"}}
-	p.buildTree()
-	setFileIdentity(p, p.files[0])
+	p.files = p.files.WithFiles([]gitread.File{{Path: "src/new.go", Status: "A"}}, p.mode == 1)
+	p.files = p.files.Arranged(p.mode == 1, true)
+	setFileIdentity(p, p.files.Files()[0])
 	setBodySourceFixture(p, textCode("src/new.go", []byte("package new")))
 	p.preview = 1
 	rememberDetail(p)

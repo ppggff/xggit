@@ -128,11 +128,10 @@ func (l readingLoad) install(p *page) {
 // A successful list read is the only authority for a canonical rename.
 // A temporary inspection never changes the stored comparison's file scope.
 func (p *page) installReadingList(files []gitread.File) {
-	p.files = files
 	if p.kind == pagekind.Compare && !p.compare.Visiting() && p.SinglePath != "" && len(files) == 1 && files[0].OldPath == p.SinglePath && files[0].Path != "" {
 		target := p.ReadingTarget
 		target.SinglePath = files[0].Path
 		p.installTarget(target)
 	}
-	p.buildTree()
+	p.files = p.listedFiles().WithFiles(files, p.mode == 1)
 }

@@ -47,7 +47,7 @@ func TestKeyboardPlaceDescribesWhatIsInFront(t *testing.T) {
 		"failed":      {func() { p.fileJob.Err = "x" }, func(v *keyboard.Place) { v.Readable = false }},
 		"large":       {func() { p.largeFile = true }, func(v *keyboard.Place) { v.Readable = false }},
 		"module":      {func() { p.module = &gitread.SubmoduleInfo{} }, func(v *keyboard.Place) { v.Readable = false }},
-		"no files":    {func() { p.files = nil }, func(v *keyboard.Place) { v.Readable = false }},
+		"no files":    {func() { p.files = p.files.Emptied() }, func(v *keyboard.Place) { v.Readable = false }},
 	} {
 		app, session, state := a.settings.State.Open(), s.unavailable, p.pageState
 		preview, commit, loading, job, large, module, files := p.preview, p.commit, p.loadingSnapshot, p.fileJob, p.largeFile, p.module, p.files

@@ -44,44 +44,6 @@ func sideGroupLabel(label string) string {
 	return label
 }
 
-// Compress directory-only chains, retaining the final directory's real key.
-// File identities and actions always use the original repository path.
-func (p *page) compactTree() {
-	p.treeLabels = map[string]string{}
-	if p.fileOptions.Flat() {
-		p.roots = nil
-		p.children = map[string][]string{}
-		for k := range p.fileMap {
-			p.roots = append(p.roots, k)
-			p.treeLabels[k] = k
-		}
-		sort.Strings(p.roots)
-		return
-	}
-	var compact func(string, string) string
-	compact = func(k, parent string) string {
-		for len(p.children[k]) == 1 {
-			child := p.children[k][0]
-			if _, folder := p.children[child]; !folder {
-				break
-			}
-			k = child
-		}
-		label := fileRowPath(k)
-		if parent != "" {
-			label = strings.TrimPrefix(label, parent+"/")
-		}
-		p.treeLabels[k] = label
-		for i, child := range p.children[k] {
-			p.children[k][i] = compact(child, k)
-		}
-		return k
-	}
-	for i, k := range p.roots {
-		p.roots[i] = compact(k, "")
-	}
-}
-
 type historyCondition struct{ key, label string }
 
 func historyConditions(s *session, p *page, locale ...string) []historyCondition {

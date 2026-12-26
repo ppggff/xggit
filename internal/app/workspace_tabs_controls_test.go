@@ -89,7 +89,7 @@ func TestWorkingFileTreeKeepsExpandedRowsAcrossPageAndScopeSwitches(t *testing.T
 	tt := ui.NewTester(a.view, 1100, 700)
 	check := func() {
 		t.Helper()
-		if work.filesHidden || !work.openDirs.Has("deep") || !work.openDirs.Has("deep/nested") {
+		if work.filesHidden || !work.files.Opened("deep") || !work.files.Opened("deep/nested") {
 			t.Fatalf("working file tree lost its open rows: %+v %v", capturePage(work).OpenDirs, a.error)
 		}
 	}

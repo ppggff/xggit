@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/files"
 	"xggit/internal/filelist"
 	"xggit/internal/workspacesnapshot"
 )
@@ -14,7 +15,7 @@ import (
 // its own encoding. Losing a field there would accept clicks on a stale list.
 func TestFileListTokenSeesEveryOption(t *testing.T) {
 	a, p, _ := readingFixture(t)
-	s, start := a.current(), p.fileOptions
+	s, start := a.current(), p.files.Options()
 	seen := map[string]string{a.fileTreeFrameToken(s, p): "start"}
 	for name, next := range map[string]filelist.Options{
 		"filter":  start.WithFilter("x"),
@@ -24,7 +25,7 @@ func TestFileListTokenSeesEveryOption(t *testing.T) {
 		"reverse": filelist.OrderChange(filelist.Order{Sort: filelist.SortNameDescending}).Apply(start),
 		"folders": filelist.OrderChange(filelist.Order{FoldersFirst: true}).Apply(start),
 	} {
-		p.fileOptions = next
+		p.files = p.files.WithOptions(next)
 		token := a.fileTreeFrameToken(s, p)
 		if other, ok := seen[token]; ok {
 			t.Fatalf("%s and %s share a token", name, other)
@@ -45,8 +46,8 @@ func TestSavedFileOptionsKeepTheirFormat(t *testing.T) {
 	p := newPage(source.repo, "restored", "history")
 	applyPageInputs(p, decodeAppSavedPage(stored))
 	want := filelist.Restore("草稿 a", workspacesnapshot.AppFilesLayout{WholeTree: true, FlatFiles: true}, workspacesnapshot.AppFilesOrder{FileSort: "name-desc", FilesFoldersFirst: true})
-	if p.fileOptions != want {
-		t.Fatalf("restored %+v", p.fileOptions)
+	if p.files.Options() != want {
+		t.Fatalf("restored %+v", p.files.Options())
 	}
 	saved := capturePage(p)
 	saved.SinglePath = "src/a.go"
@@ -64,7 +65,7 @@ func TestSavedFileOptionsKeepTheirFormat(t *testing.T) {
 func TestDefaultFileOptionsAreNotSaved(t *testing.T) {
 	_, p, _ := readingFixture(t)
 	for _, order := range []filelist.Order{{}, {Sort: filelist.SortDefault}} {
-		p.fileOptions = filelist.OrderChange(order).Apply(filelist.Options{})
+		p.files = p.files.WithOptions(filelist.OrderChange(order).Apply(filelist.Options{}))
 		for name, v := range map[string]any{"page": capturePage(p), "wire": encodeAppSavedPage(capturePage(p))} {
 			raw, err := json.Marshal(v)
 			if err != nil {
@@ -79,14 +80,14 @@ func TestDefaultFileOptionsAreNotSaved(t *testing.T) {
 
 func TestFilesCommandsRejectWrongTypesAsBefore(t *testing.T) {
 	a, p, _ := readingFixture(t)
-	before := p.fileOptions
+	before := p.files.Options()
 	for _, raw := range []string{`{"foldersFirst":"x","page":"` + p.id + `"}`, `{"foldersFirst":1,"page":"` + p.id + `"}`, `{"foldersFirst":"x","page":"missing"}`} {
 		got := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: "files.sort", Arguments: json.RawMessage(raw), Source: "test"})
 		if got.Status != "rejected" || got.Error == nil || got.Error.Code != "invalid_arguments" || got.Error.Message != "命令参数类型无效" {
 			t.Fatalf("%s returned %+v %+v", raw, got.Status, got.Error)
 		}
 	}
-	if p.fileOptions != before {
+	if p.files.Options() != before {
 		t.Fatal("a rejected command changed the page")
 	}
 }
@@ -97,9 +98,9 @@ func TestRepeatedFileSortKeepsTheBuiltList(t *testing.T) {
 		return wait(a.ExecuteUICommand(a.pageCommandRequest("files.sort", `{"sort":"name-desc"}`)))
 	}
 	sort()
-	built, position := p.treeProjection, p.filesRevealSerial
-	if r := sort(); r.Status != "completed" || len(r.Receipts) != 1 || p.treeProjection != built || p.filesRevealSerial != position {
-		t.Fatalf("status %s, projection %d to %d, reveal %d to %d", r.Status, built, p.treeProjection, position, p.filesRevealSerial)
+	built, position := p.files.Generation(), p.files.Place().Reveal
+	if r := sort(); r.Status != "completed" || len(r.Receipts) != 1 || p.files.Generation() != built || p.files.Place().Reveal != position {
+		t.Fatalf("status %s, projection %d to %d, reveal %d to %d", r.Status, built, p.files.Generation(), position, p.files.Place().Reveal)
 	}
 }
 
@@ -113,8 +114,8 @@ func TestComparisonInspectionReturnsToFileOptions(t *testing.T) {
 	readRun(t, a, wait, "comparison.pin", cmdexec.Args{})
 	p = a.current().current()
 	saved := workspacesnapshot.AppFilesLayout{WholeTree: true, FlatFiles: true}
-	kept := filelist.OrderChange(filelist.Order{Sort: filelist.SortName, FoldersFirst: true}).Apply(p.fileOptions)
-	p.fileOptions = kept.WithView("draft", saved)
+	kept := filelist.OrderChange(filelist.Order{Sort: filelist.SortName, FoldersFirst: true}).Apply(p.files.Options())
+	p.files = p.files.WithOptions(kept.WithView("draft", saved))
 	inspect := func(oid string) {
 		t.Helper()
 		if r := wait(a.ExecuteUICommand(a.pageCommandRequest("comparison.inspect", string(cmdexec.EncodeArgs(cmdexec.Args{Target: oid}))))); r.Status != "completed" {
@@ -122,28 +123,28 @@ func TestComparisonInspectionReturnsToFileOptions(t *testing.T) {
 		}
 	}
 	inspect(older)
-	if p.fileOptions != kept.WithView("", workspacesnapshot.AppFilesLayout{}) {
-		t.Fatalf("inspection shows %+v", p.fileOptions)
+	if p.files.Options() != kept.WithView("", workspacesnapshot.AppFilesLayout{}) {
+		t.Fatalf("inspection shows %+v", p.files.Options())
 	}
-	p.fileOptions = p.fileOptions.WithFilter("temporary")
+	p.files = p.files.WithOptions(p.files.Options().WithFilter("temporary"))
 	inspect("")
-	if p.fileOptions != kept.WithView("draft", saved) {
-		t.Fatalf("returned to %+v", p.fileOptions)
+	if p.files.Options() != kept.WithView("draft", saved) {
+		t.Fatalf("returned to %+v", p.files.Options())
 	}
 }
 
 // Menus submit the typed requests. Their JSON stays what callers already see.
 func TestFilesRequestsKeepTheirArguments(t *testing.T) {
-	target := filesTarget{Repository: "r", Page: "p"}
+	target := files.Target{Repository: "r", Page: "p"}
 	for _, tt := range []struct {
 		request any
 		shared  cmdexec.Args
 	}{
-		{filesFilterRequest{filesTarget: target, Query: cmdexec.Text("")}, cmdexec.Args{Query: cmdexec.Text("")}},
-		{filesScopeRequest{filesTarget: target, Scope: "all", Query: cmdexec.Text("a")}, cmdexec.Args{Scope: "all", Query: cmdexec.Text("a")}},
-		{filesSortRequest{filesTarget: target, Sort: "name"}, cmdexec.Args{Sort: "name"}},
-		{filesSortRequest{filesTarget: target, FoldersFirst: cmdexec.Bool(false)}, cmdexec.Args{FoldersFirst: cmdexec.Bool(false)}},
-		{filesLayoutRequest{filesTarget: target, Mode: "list"}, cmdexec.Args{Mode: "list"}},
+		{files.FilterRequest{Target: target, Query: cmdexec.Text("")}, cmdexec.Args{Query: cmdexec.Text("")}},
+		{files.ScopeRequest{Target: target, Scope: "all", Query: cmdexec.Text("a")}, cmdexec.Args{Scope: "all", Query: cmdexec.Text("a")}},
+		{files.SortRequest{Target: target, Sort: "name"}, cmdexec.Args{Sort: "name"}},
+		{files.SortRequest{Target: target, FoldersFirst: cmdexec.Bool(false)}, cmdexec.Args{FoldersFirst: cmdexec.Bool(false)}},
+		{files.LayoutRequest{Target: target, Mode: "list"}, cmdexec.Args{Mode: "list"}},
 	} {
 		tt.shared.Repository, tt.shared.Page = target.Repository, target.Page
 		got, err := json.Marshal(tt.request)
@@ -153,5 +154,29 @@ func TestFilesRequestsKeepTheirArguments(t *testing.T) {
 		if want := cmdexec.EncodeArgs(tt.shared); string(got) != string(want) {
 			t.Fatalf("%T encodes as %s, want %s", tt.request, got, want)
 		}
+	}
+}
+
+func TestFileColumnsRejectBlockedPageBeforeCheckingLayout(t *testing.T) {
+	a, p, _ := readingFixture(t)
+	s := a.current()
+	original := a.filesColumnsState(p).Token
+	for _, tc := range []struct {
+		covered bool
+		want    string
+	}{
+		{false, "仓库暂不可用，请重试"},
+		{true, "请先关闭当前面板"},
+	} {
+		s.unavailable = &savedSession{}
+		a.messageOpen = tc.covered
+		for _, raw := range []string{`{}`, `{"columnOrder":["stats","name","status"]}`} {
+			r := a.ExecuteUICommand(a.pageCommandRequest("files.columns", raw))
+			if r.Status != "rejected" || r.Error == nil || r.Error.Message != tc.want || len(r.Receipts) != 0 || a.filesColumnsState(p).Token != original {
+				t.Fatal(tc, r.Status, r.Error, r.Receipts)
+			}
+		}
+		a.messageOpen = false
+		s.unavailable = nil
 	}
 }

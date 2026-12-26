@@ -133,7 +133,7 @@ func TestOpenCLIAddressForWorkingSourceLine(t *testing.T) {
 			}
 			p := a.current().current()
 			d := cliUIViewFor(t, a, req).Displayed
-			if d == nil || d.Kind != "source" || d.Version != src.Version || d.Path != name || string(p.raw) != body || len(p.files) != 1 || bodyReaderViewForTest(t, p, "source").Cursor.Line != 1 {
+			if d == nil || d.Kind != "source" || d.Version != src.Version || d.Path != name || string(p.raw) != body || p.files.Len() != 1 || bodyReaderViewForTest(t, p, "source").Cursor.Line != 1 {
 				t.Fatalf("wrong source view: %+v %q", d, p.raw)
 			}
 			if err := os.WriteFile(path, []byte("changed\nsecond\nthird\n"), 0600); err != nil {
@@ -333,7 +333,7 @@ func TestRestoreCLIWorktreeRenameAndStandaloneFile(t *testing.T) {
 				t.Helper()
 				view := cliUIViewFor(t, a, req).Displayed
 				if view == nil || view.Kind != wantKind || view.Path != wantPath || view.Version != wantVersion ||
-					p.SinglePath != after || len(p.files) != 1 || string(p.raw) != body ||
+					p.SinglePath != after || p.files.Len() != 1 || string(p.raw) != body ||
 					!standalone && (view.Side != "old" || view.Old != src.Old || view.New != src.New || p.file.OldPath != before) {
 					t.Fatalf("wrong reader: %+v path=%s file=%+v text=%q", view, p.SinglePath, p.file, p.raw)
 				}
@@ -394,7 +394,7 @@ func TestWorkingComparisonRebuildsAgainstChangedHEAD(t *testing.T) {
 				if reader != a.current().current() || view == nil || view.Kind != "source" ||
 					view.Old != head || view.Commit != head || view.Version != head || view.New != "WORKTREE" ||
 					view.Path != path || reader.file.OldPath != path || reader.SinglePath != selected ||
-					reader.currentPath != selected || len(reader.files) != 1 || reader.Side != 1 ||
+					reader.currentPath != selected || reader.files.Len() != 1 || reader.Side != 1 ||
 					string(reader.raw) != text+common || anchor.OID != head || anchor.Old != head {
 					t.Fatalf("inconsistent worktree reading: %+v anchor=%+v file=%+v", view, anchor, reader.file)
 				}

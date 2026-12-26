@@ -1697,3 +1697,12 @@ func decodePageReadingOptions(v *workspacesnapshot.AppPageReadingOptions) *pageR
 	}
 	return &pageReadingOptions{SourceWrap: preferences.SourceWraps(v.Wrap, v.SourceWrap), Layout: v.Layout, Wrap: v.Wrap, ShowWhitespace: v.ShowWhitespace, Context: v.Context}
 }
+
+func cloneFilesModeReading(v *workspacesnapshot.AppFilesModeReading) *workspacesnapshot.AppFilesModeReading {
+	if v == nil {
+		return nil
+	}
+	next := *v
+	next.OpenDirs = slices.Clone(v.OpenDirs)
+	return &next
+}

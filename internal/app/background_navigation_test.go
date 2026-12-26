@@ -211,7 +211,7 @@ func TestDerivedDisplayReadsRestartAfterRoundTrip(t *testing.T) {
 					s.refs = refs
 				case "directory":
 					readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
-					p.openDirs.Add("deep")
+					p.files = p.files.Opening("deep")
 					maintain = a.maintainDirectoryReads
 				}
 				if failed {
@@ -222,9 +222,9 @@ func TestDerivedDisplayReadsRestartAfterRoundTrip(t *testing.T) {
 				old := receiveProfileCallback(t, q)
 				readRun(t, a, wait, "page.activate", cmdexec.Args{Page: other.id})
 				readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
-				before, model, focus := workspaceVisits(t, a), p.directory, a.navigationFocus()
+				before, model, focus := workspaceVisits(t, a), p.files.Directory(), a.navigationFocus()
 				old()
-				if p.referenceKey != "" || p.scopeRefs != nil || p.referenceJob.Err != "" || p.directory != model || p.treeJob.Err != "" || before != workspaceVisits(t, a) || focus != a.navigationFocus() {
+				if p.referenceKey != "" || p.scopeRefs != nil || p.referenceJob.Err != "" || p.files.Directory() != model || p.treeJob.Err != "" || before != workspaceVisits(t, a) || focus != a.navigationFocus() {
 					t.Fatal("stale derived read published")
 				}
 				if failed {
@@ -232,7 +232,7 @@ func TestDerivedDisplayReadsRestartAfterRoundTrip(t *testing.T) {
 				}
 				maintain()
 				fileSelectionApply(t, q)
-				if kind == "references" && len(p.scopeRefs) == 0 || kind == "directory" && len(p.directory.dirs["deep"]) == 0 || before != workspaceVisits(t, a) || focus != a.navigationFocus() {
+				if kind == "references" && len(p.scopeRefs) == 0 || kind == "directory" && len(p.files.Directory().Folders()["deep"]) == 0 || before != workspaceVisits(t, a) || focus != a.navigationFocus() {
 					t.Fatal("fresh display did not load its own data")
 				}
 			})

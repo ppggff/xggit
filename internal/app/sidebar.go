@@ -185,3 +185,7 @@ func (a *App) isStarred(s *session, r sideRow) bool {
 	}
 	return false
 }
+
+func sidebarClosed(s *session, key string) bool {
+	return s.current().sidebar.Closed(key)
+}

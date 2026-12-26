@@ -110,10 +110,10 @@ func TestShallowBoundaryDoesNotInventRootDiff(t *testing.T) {
 			p.commits[i].Shallow = true
 		}
 	}
-	p.files = []gitread.File{{Path: "stale"}}
+	p.files = p.files.WithFiles([]gitread.File{{Path: "stale"}}, p.mode == 1)
 	p.currentPath = "stale"
 	readRun(t, a, wait, "history.select", cmdexec.Args{Commits: []string{p.commit.OID}, Mode: "replace"})
-	if len(p.files) != 0 || p.currentPath != "" || !strings.Contains(p.message, "浅克隆边界") {
+	if p.files.Len() != 0 || p.currentPath != "" || !strings.Contains(p.message, "浅克隆边界") {
 		t.Fatal("shallow boundary invented added-file diff")
 	}
 	if !strings.Contains(historyCountDetail(p), "浅克隆") {

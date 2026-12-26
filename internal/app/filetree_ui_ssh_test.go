@@ -1,13 +1,15 @@
 package app
 
 import (
-	"github.com/egoist/mygo/ui"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/ui"
+
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/files"
 	"xggit/internal/workspacenav"
 )
 
@@ -53,7 +55,7 @@ func TestFileTreeUIRealSSHMetadataFailureRetryDerivedCancelAndRestore(t *testing
 	tt.Key(0, ui.KeyRight)
 	failed := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
 	failed = waitReadLifecycle(t, a, q, failed)
-	if failed.CommandID != "tree.expand" || failed.Status != "failed" || p.directory.failed["tree-ui"] == "" || len(presentationFacts(failed, "directory.metadata.failed")) != 1 {
+	if failed.CommandID != "tree.expand" || failed.Status != "failed" || p.files.Directory().Failure("tree-ui") == "" || len(presentationFacts(failed, "directory.metadata.failed")) != 1 {
 		t.Fatal("SSH metadata failure lost original actual fact", failed.Status, failed.Error)
 	}
 	f.remote(t, "printf normal > "+owned+"/mode")
@@ -64,7 +66,7 @@ func TestFileTreeUIRealSSHMetadataFailureRetryDerivedCancelAndRestore(t *testing
 	retried := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
 	retried = waitReadLifecycle(t, a, q, retried)
 	tt.Frame()
-	if retried.CommandID != "tree.retry" || retried.Status != "completed" || len(p.directory.dirs["tree-ui"]) != 1 {
+	if retried.CommandID != "tree.retry" || retried.Status != "completed" || len(p.files.Directory().Folders()["tree-ui"]) != 1 {
 		t.Fatal("SSH retry lost metadata", retried.Status, retried.Error)
 	}
 	if err := tt.RightClick("file.go"); err != nil {
@@ -84,10 +86,11 @@ func TestFileTreeUIRealSSHMetadataFailureRetryDerivedCancelAndRestore(t *testing
 		t.Fatal(activated.Status, activated.Error)
 	}
 	// Restored applied expansion demands metadata through an independent lifetime.
-	next := p.directory.copy()
-	delete(next.dirs, "tree-ui")
-	p.publishDirectory(next)
-	p.openDirs.Add("tree-ui")
+	known := p.files.Directory().Read()
+	delete(known.Folders, "tree-ui")
+	next := files.NewDirectory(known)
+	p.files = p.files.WithDirectory(next, p.mode == 1)
+	p.files = p.files.Opening("tree-ui")
 	roots := len(a.commands.order)
 	f.remote(t, "rm -f "+owned+"/ready\nprintf slow > "+owned+"/mode")
 	a.maintainDirectoryReads()
@@ -108,10 +111,10 @@ func TestFileTreeUIRealSSHMetadataFailureRetryDerivedCancelAndRestore(t *testing
 	}
 	clickShellProgressCancel(t, a, "tree")
 	fileSelectionApply(t, q)
-	if p.treeJob.Busy || !p.directoryReadPaused {
+	if p.treeJob.Busy || !p.files.Reading().Paused {
 		t.Fatal("derived cancellation did not settle")
 	}
-	if _, loaded := p.directory.dirs["tree-ui"]; loaded {
+	if _, loaded := p.files.Directory().Folders()["tree-ui"]; loaded {
 		t.Fatal("canceled metadata installed late")
 	}
 	for _, pid := range pids {
@@ -139,7 +142,7 @@ func TestFileTreeUIRealSSHMetadataFailureRetryDerivedCancelAndRestore(t *testing
 		fileSelectionApply(t, q)
 		a.maintainDirectoryReads()
 	}
-	if len(a.commands.order) != roots || dest.directoryReadPaused || len(dest.directory.dirs["tree-ui"]) != 1 || dest.currentPath != saved.CurrentPath {
+	if len(a.commands.order) != roots || dest.files.Reading().Paused || len(dest.files.Directory().Folders()["tree-ui"]) != 1 || dest.currentPath != saved.CurrentPath {
 		t.Fatal("restoration replayed command or lost bound metadata")
 	}
 	t.Log("headless SDK file tree + owned real OpenSSH/native Git: failure fact/retry/original row history, independent metadata cancellation/late rejection/PID release and direct snapshot recovery; original fixture Git fingerprint unchanged")

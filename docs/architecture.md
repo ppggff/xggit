@@ -294,7 +294,14 @@ CLI 请求先由 `automation` 校验，再由 `App.queryAutomation` 分发。读
 
 页面是哪一页、读什么、停在哪个提交和文件，合成 `pageState` 一个值。改动写成 `p.pageState = p.withMode(1).withSide(0)`，每个 `with…` 返回改过的副本，页面只整体换上新值。读取、回执和保留在屏幕上的旧详情拿到的状态因此不会随页面改变。`internal/structure` 按编译后的类型检查：不能就地改它的字段、取它的地址或丢掉 `with…` 的结果，方法内也不能改与原值共用的切片、映射和指针内容。先把切片赋给另一个变量再改的写法检查不到，要靠审查。其他字段属于各个功能，在功能搬出时改成同样的写法。
 
-文件列表的显示选项是 `page.fileOptions` 一个值（`filelist.Options`）。命令准备好 `filelist.Change`，发布时应用到当前选项得到新值，回执的前后描述和安装使用同一对值。状态令牌直接包含该值，它的 JSON 编码必须覆盖每个字段。存档仍使用原来的平铺字段名。
+文件列表由 `internal/feature/files` 管理。页面持有一个不可变的 `page.files`，含文件清单、版本目录、过滤和排序选项、行投影、展开集合和阅读位置。旧详情保留自己的显示值。任务槽、原生组件和跨功能选择仍由宿主协调。
+
+- `Feature()` 登记过滤、范围、排列、形态、列布局和重试六条命令。`tree.expand` 在宿主按侧栏或文件树分派，文件分支调用 `files.Expand` 准备意图，同一执行发布各目录的变化。
+- 完整路径读取同时核对选择和任务代次，分目录读取还核对目录键。展开目录的自动补读由宿主检查前台、焦点和执行配置，`files.Browsed` 负责判断目标是否仍是原来的版本。出现错误时保留已读内容，允许逐目录重试。
+- `files.View` 生成控件与命令参数，`files.Rows` 生成可缓存的树。宿主核对原生报告的场景、行与位置版本。CLI 和界面通过同一份 `files.Page` 取高亮、遍历顺序和变更标记。
+- `files.Saved` 负责过滤、布局、排序、目录和另一模式的阅读位置。宿主在原扁平结构中按既有顺序转换字段，当前视口仍随页面阅读位置保存。
+
+列表的显示选项为 `filelist.Options`。命令准备好 `filelist.Change`，发布时应用到当前选项得到新值，回执的前后描述和安装使用同一对值。状态令牌直接包含该值，它的 JSON 编码必须覆盖每个字段。存档仍使用原来的平铺字段名。
 
 历史条件分三处，各有一个归属：
 
@@ -372,7 +379,7 @@ Git 子进程正常退出后会读完全部输出。取消时等待 250 毫秒�
 | 目标 | 起点 |
 | --- | --- |
 | 新增命令 | 功能已有自己的包时，写进它的 `Feature()`，并在 `ui_commands.go` 用 `featureDefinition` 放到列表中的位置。其他命令改 `ui_commands.go` 或对应领域文件的定义、`command_registry.go` 的处理器标识、`command_routes.go` 的路由、对应的 `*_commands.go`，再更新合同和审查记录 |
-| 新增文件列表显示选项 | `filelist` 的值与修改规则、`workspacesnapshot` 的存档分组、`files_view_commands.go` 的请求与定义、`filetree_projection.go` 的控件，以及使用它的列表代码 |
+| 新增文件列表显示选项 | `filelist` 的值与修改规则、`workspacesnapshot` 的存档分组、`feature/files/commands.go` 的请求与定义、`feature/files/view.go` 的控件，以及使用它的列表代码 |
 | 新增组件 | `*view` 的显示值、`*ui` 的绘制、`app` 中的 `*_projection.go` 与 `*_host.go`。阅读组件的挂载使用 `readingMount` |
 | 新增 Git 读取 | `gitread` 的命令，按需在 `*read` 整理结果，由 `app` 的任务安装 |
 | 新增持久字段 | 先在[功能状态约定](feature-state-contract.md)确定归属，再改对应类型和恢复逻辑 |

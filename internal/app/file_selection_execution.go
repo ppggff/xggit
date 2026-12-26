@@ -57,7 +57,7 @@ func (a *App) resolveFileSelection(args cmdexec.Args) (*fileSelectionIntent, err
 	return &fileSelectionIntent{
 		ReadingTarget: p.ReadingTarget, readingSelectionFence: a.captureReadingSelection(s, p),
 		repo: p.repo, documentVersion: p.bodyDocumentVersion, owner: s, page: p,
-		mode: p.mode, full: p.fullContext, expansion: p.openDirs.Revision(), path: args.Path,
+		mode: p.mode, full: p.fullContext, expansion: p.files.OpenRevision(), path: args.Path,
 		ready: args.Path == p.currentPath && !p.fileJob.Busy && p.fileJob.Err == "" && p.fileJob.Result != "input_blocked",
 	}, nil
 }
@@ -110,11 +110,11 @@ func (a *App) applyFileSelection(e *cmdexec.Execution) error {
 		return a.commitFileSelection(e, nil)
 	}
 	p, repo := v.page, v.repo
-	chosen, _ := loadedReadingFile(p, v.path)
+	chosen, _ := p.files.Known(v.path)
 	selection := detailread.Selection{File: chosen}
-	if p.directory != nil {
+	if d := p.files.Directory(); d != nil {
 		selection.File = gitread.File{Path: v.path}
-		selection.Dirs = p.directory.dirs // Published directory models are immutable.
+		selection.Dirs = d.Folders()
 		selection.Revision = v.Comparison.New
 	}
 	req := v.FileRequest(v.mode, true)
@@ -161,7 +161,7 @@ func (a *App) commitFileSelection(e *cmdexec.Execution, result *filecontent.Sele
 		}
 		chosen, content := result.Selection.File, result.Content
 		rev, path := fileSource(v.repo, v.Comparison, chosen, v.Scope, v.Side)
-		if result.Selection.Dirs != nil && (p.directory == nil || p.directory.key != treeKey(p)) {
+		if result.Selection.Dirs != nil && (p.files.Directory() == nil || p.files.Directory().Key() != treeKey(p)) {
 			return fmt.Errorf("原文件树已变化")
 		}
 		if chosen.Path != v.path || content == nil || content.Repo != v.repo || content.Binding != e.Kernel.Binding || content.Revision != rev || content.Path != path {
@@ -178,24 +178,12 @@ func (a *App) commitFileSelection(e *cmdexec.Execution, result *filecontent.Sele
 	facts := []cmdkernel.Effect{{Kind: "file.selected", Before: before, After: e.Kernel.Result.Target.Clone()}}
 	swap := func() cmdkernel.StateToken {
 		if result != nil {
-			var merged *directoryTree
-			for dir, entries := range result.Selection.Dirs {
-				_, loaded := p.directory.dirs[dir]
-				if loaded && p.directory.failed[dir] == "" {
-					continue
+			if d := p.files.Directory(); d != nil {
+				if found := d.WithFound(result.Selection.Dirs); found != d {
+					p.files = p.listedFiles().WithDirectory(found, p.mode == 1)
 				}
-				if merged == nil {
-					merged = p.directory.copy()
-				}
-				if !loaded {
-					merged.dirs[dir] = entries
-				}
-				delete(merged.failed, dir)
 			}
-			if merged != nil {
-				p.publishDirectory(merged)
-			}
-			if v.expansion == p.openDirs.Revision() {
+			if v.expansion == p.files.OpenRevision() {
 				setFileIdentity(p, result.Selection.File)
 			} else {
 				p.captureFilesComponentPose()

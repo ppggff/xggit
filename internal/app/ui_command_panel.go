@@ -17,6 +17,7 @@ import (
 	"xggit/internal/feature"
 	"xggit/internal/feature/blame"
 	"xggit/internal/feature/favorites"
+	"xggit/internal/feature/files"
 	"xggit/internal/feature/search"
 	"xggit/internal/feature/sidebar"
 	"xggit/internal/gitread"
@@ -152,11 +153,12 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 	case "artifact.open":
 		p.values["kind"] = "diff"
 	case "files.filter", "files.scope", "files.sort", "files.layout":
-		var page *page
-		if s := a.current(); s != nil {
-			page = s.current()
+		var shown *files.Page
+		if s := a.current(); s != nil && s.current() != nil {
+			list := a.filesPage(s.current())
+			shown = &list
 		}
-		maps.Copy(p.values, filesFormDefaults(id, page))
+		maps.Copy(p.values, files.Defaults(id, shown))
 	case "history.locate", "tag.open":
 		// revision is an optional reference CAS, not the file-reading version.
 		p.values["revision"] = ""
@@ -670,7 +672,7 @@ func (a *App) commandSuggestions(id, name string) []string {
 						}
 					}
 				} else if p := s.current(); p != nil {
-					for k := range p.children {
+					for k := range p.files.Tree().Folders() {
 						out.add(k)
 					}
 				}
@@ -712,7 +714,7 @@ func (a *App) commandSuggestions(id, name string) []string {
 					out.add(w.Path)
 				}
 			} else if p := s.current(); p != nil {
-				for _, file := range p.files {
+				for _, file := range p.files.Files() {
 					out.add(file.Path)
 				}
 			}

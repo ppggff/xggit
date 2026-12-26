@@ -51,26 +51,26 @@ func TestSettingsDraftNotPersistedUntilApply(t *testing.T) {
 }
 func TestCompressedTreeRetainsFileIdentity(t *testing.T) {
 	p := newPage(&gitread.Repo{}, "history", "history")
-	p.files = []gitread.File{{Path: "src/backend/kv/a.go", Status: "M"}, {Path: "src/backend/kv/b.go", Status: "D"}, {Path: "docs/manual/readme.md"}}
-	p.buildTree()
-	if !reflect.DeepEqual(p.roots, []string{"src/backend/kv", "docs/manual"}) {
-		t.Fatal(p.roots)
+	p.files = p.files.WithFiles([]gitread.File{{Path: "src/backend/kv/a.go", Status: "M"}, {Path: "src/backend/kv/b.go", Status: "D"}, {Path: "docs/manual/readme.md"}}, p.mode == 1)
+	p.files = p.files.Arranged(p.mode == 1, true)
+	if !reflect.DeepEqual(p.files.Tree().Roots(), []string{"src/backend/kv", "docs/manual"}) {
+		t.Fatal(p.files.Tree().Roots())
 	}
-	if p.treeLabels[p.roots[0]] != "src/backend/kv" || p.treeLabels["src/backend/kv/a.go"] != "a.go" {
-		t.Fatal(p.treeLabels)
+	if p.files.Tree().Label(p.files.Tree().Roots()[0]) != "src/backend/kv" || p.files.Tree().Label("src/backend/kv/a.go") != "a.go" {
+		t.Fatal(p.files.Tree().Label("src/backend/kv/a.go"))
 	}
-	if p.fileMap["src/backend/kv/b.go"].Status != "D" {
+	if f, _ := p.files.Listed("src/backend/kv/b.go"); f.Status != "D" {
 		t.Fatal("lost original file identity")
 	}
-	p.fileOptions = filelist.LayoutChange(true, false).Apply(p.fileOptions)
-	p.buildTree()
-	if len(p.roots) != 3 || len(p.children) != 0 || p.treeLabels["src/backend/kv/a.go"] != "src/backend/kv/a.go" {
+	p.files = p.files.WithOptions(filelist.LayoutChange(true, false).Apply(p.files.Options()))
+	p.files = p.files.Arranged(p.mode == 1, true)
+	if len(p.files.Tree().Roots()) != 3 || p.files.HasFolders() || p.files.Tree().Label("src/backend/kv/a.go") != "src/backend/kv/a.go" {
 		t.Fatal("flat list changed identity")
 	}
-	p.fileOptions = filelist.LayoutChange(false, false).Apply(p.fileOptions)
-	p.fileOptions = p.fileOptions.WithFilter("a.go")
-	p.buildTree()
-	if len(p.roots) != 1 || p.roots[0] != "src/backend/kv" || len(p.fileMap) != 1 {
+	p.files = p.files.WithOptions(filelist.LayoutChange(false, false).Apply(p.files.Options()))
+	p.files = p.files.WithOptions(p.files.Options().WithFilter("a.go"))
+	p.files = p.files.Arranged(p.mode == 1, true)
+	if len(p.files.Tree().Roots()) != 1 || p.files.Tree().Roots()[0] != "src/backend/kv" || p.files.Tree().FileCount() != 1 {
 		t.Fatal("filter broke compression")
 	}
 }
@@ -149,9 +149,9 @@ func TestSettingsDialogCancelEscapeAndSave(t *testing.T) {
 func TestFileArrangementMenuKeepsSourceIdentity(t *testing.T) {
 	a := &App{prefs: defaults()}
 	p := newPage(&gitread.Repo{}, "history", "history")
-	p.files = []gitread.File{{Path: "src/deep/a.go"}, {Path: "src/deep/b.go"}}
+	p.files = p.files.WithFiles([]gitread.File{{Path: "src/deep/a.go"}, {Path: "src/deep/b.go"}}, p.mode == 1)
 	p.currentPath = "src/deep/a.go"
-	p.buildTree()
+	p.files = p.files.Arranged(p.mode == 1, true)
 	a.sessions = workspacenav.Of(&session{repo: p.repo, pages: workspacenav.Of(p)})
 	tt := ui.NewTester(func(c *ui.Context) { a.filesView(c, p) }, 300, 400)
 	if err := tt.Click("排列"); err != nil {
@@ -160,7 +160,7 @@ func TestFileArrangementMenuKeepsSourceIdentity(t *testing.T) {
 	if err := tt.ChooseMenuItem("路径列表"); err != nil {
 		t.Fatal(err)
 	}
-	if !p.fileOptions.Flat() || len(p.roots) != 2 || p.currentPath != "src/deep/a.go" {
+	if !p.files.Options().Flat() || len(p.files.Tree().Roots()) != 2 || p.currentPath != "src/deep/a.go" {
 		t.Fatal("arrangement changed file identity")
 	}
 	if err := tt.Click("排列"); err != nil {
@@ -169,7 +169,7 @@ func TestFileArrangementMenuKeepsSourceIdentity(t *testing.T) {
 	if err := tt.ChooseMenuItem("目录树"); err != nil {
 		t.Fatal(err)
 	}
-	if p.fileOptions.Flat() || len(p.roots) != 1 || p.roots[0] != "src/deep" {
+	if p.files.Options().Flat() || len(p.files.Tree().Roots()) != 1 || p.files.Tree().Roots()[0] != "src/deep" {
 		t.Fatal("tree was not restored")
 	}
 }
