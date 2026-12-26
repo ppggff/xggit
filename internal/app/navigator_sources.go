@@ -256,7 +256,7 @@ func (a *App) collectNavigatorSources(mode navigatorCommitScope) ([]navCandidate
 		}
 	}
 
-	legacy := map[string]string{"repo.open": "open", "settings.open": "settings", "app.restart": "restart", "app.updates": "updates", "diagnostics.open": "diagnostics", "operations.open": "operations", "commitSource.undo": "undo", "commitSource.redo": "redo", "workspace.open": "working", "commitSource.main": "history", "page.refresh": "refresh", "navigation.back": "back", "navigation.forward": "forward"}
+	legacy := map[string]string{"repo.open": "open", "settings.open": "settings", "app.restart": "restart", "app.updates": "updates", "diagnostics.open": "diagnostics", "operations.open": "operations", "history.undo": "undo", "history.redo": "redo", "workspace.open": "working", "history.main": "history", "page.refresh": "refresh", "navigation.back": "back", "navigation.forward": "forward"}
 	choices := a.commandObservationSpecs()
 	for i := range choices.count() {
 		id, title, disabled := choices.choice(i)

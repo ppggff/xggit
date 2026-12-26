@@ -10443,8 +10443,8 @@
     },
     "internal/app/navigator_sources.go:*App.collectNavigatorSources": {
       "kind": "execution",
-      "reason": "收集导航来源时共享只读提交记录和轻量元数据，不泄露父列表或重复加载。",
-      "digest": "ac3d74cacbcf370d5c52db6b03558e3c9f680457a66c657efa677f4eddfd4267"
+      "reason": "保留原来的快速跳转候选身份。撤销、重做与主历史按稳定命令标识查找旧短名，只给用户显示公开命令，不改变执行权限和仓库归属。",
+      "digest": "122fea051e73050d0fc99d36d1b34f7bb083323068ca19df69c79aa2b0528138"
     },
     "internal/app/ui_commands.go:*App.builtinCommandSpec": {
       "kind": "execution",

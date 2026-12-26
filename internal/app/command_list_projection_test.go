@@ -82,6 +82,30 @@ func TestNavigatorCommandLabelsKeepOwnerAndCanonicalSearchTerms(t *testing.T) {
 			t.Fatal("wrong owner or search terms", target)
 		}
 	}
+	// Candidate IDs participate in saved selection and projection tokens.
+	// Direct activation alone cannot detect a change of the legacy spelling.
+	for alias, id := range map[string]string{
+		"open": "repo.open", "settings": "settings.open", "restart": "app.restart", "updates": "app.updates",
+		"diagnostics": "diagnostics.open", "operations": "operations.open", "undo": "history.undo", "redo": "history.redo",
+		"working": "workspace.open", "history": "history.main", "refresh": "page.refresh", "back": "navigation.back", "forward": "navigation.forward",
+	} {
+		item, ok := commands[alias]
+		if !ok {
+			t.Errorf("missing legacy candidate %s for %s", alias, id)
+			continue
+		}
+		if got, _ := navigatorCommand(item); got != id {
+			t.Errorf("candidate %s invokes %s, want %s", alias, got, id)
+		}
+		want := item
+		want.Command = alias
+		if item.ID == "" || item.ID != candidateID(want) {
+			t.Errorf("candidate %s changed identity", alias)
+		}
+		if _, duplicate := commands[id]; duplicate {
+			t.Errorf("duplicate canonical row for %s", id)
+		}
+	}
 	if saved := commands["user.saved"]; saved.Title != "Saved" || saved.Disabled == "" {
 		t.Fatal("lost archived command hint")
 	}
