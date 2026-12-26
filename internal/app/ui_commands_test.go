@@ -234,11 +234,11 @@ func TestCommandKeepsLoadedListButReportsNestedContentError(t *testing.T) {
 func TestRestoredCommandFormNeverReplaysMutation(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	openTestPanel(t, a, "commands.open", cmdexec.Args{Target: "layout.panel"})
-	a.commands.panel.values["visible"] = "false"
+	a.commands.panel.State = a.commands.panel.WithField("visible", "false")
 	saved := a.snapshotCommandPanel()
 	b, _, _ := operationFixture(t)
 	b.restoreCommandPanel(saved)
-	if b.prefs.SidebarHidden || !b.commands.panel.open || b.commands.panel.id != "layout.panel" || b.commands.panel.values["visible"] != "false" {
+	if b.prefs.SidebarHidden || !b.commands.panel.Open() || b.commands.panel.ID() != "layout.panel" || b.commands.panel.Value("visible") != "false" {
 		t.Fatal("form was lost or executed")
 	}
 	if b.commands.panel.result.CommandID != "ui.state" || len(b.actions.Snapshot()) != 0 {

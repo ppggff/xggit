@@ -113,12 +113,12 @@ func TestThemeWindowCancelsOnlyTheDialogThatItShowed(t *testing.T) {
 func TestThemeWindowStaysBehindTheCommandForm(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	themeRun(t, a, "theme.editor", cmdexec.Args{})
-	a.commands.panel.open = true
+	a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
 	_ = ui.NewTester(a.themeEditorView, 900, 600)
 	if a.themeUI != nil {
 		t.Error("the editor was drawn over the form")
 	}
-	a.commands.panel.open = false
+	a.commands.panel.State = a.commands.panel.WithVisibility(false, a.commands.panel.Session())
 	_ = ui.NewTester(a.themeEditorView, 900, 600)
 	if scene, _, ok := a.themeUI.Reading(); !ok || scene != a.themeReadingScene {
 		t.Error("the window does not know its scene")

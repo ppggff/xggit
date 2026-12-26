@@ -85,14 +85,14 @@ func TestDiagramClipboardNestedRenderIndicesAndCommandButton(t *testing.T) {
 				t.Fatal("query aliases cache")
 			}
 			a.selectPanelCommand("clipboard.copy")
-			a.commands.panel.values["kind"] = "diagram"
+			a.commands.panel.State = a.commands.panel.WithField("kind", "diagram")
 			if got := a.commandSuggestions("clipboard.copy", "target"); !reflect.DeepEqual(got, []string{strconv.Itoa(block.Index)}) {
 				t.Fatal("diagram candidates", got)
 			}
 			snapshot := a.snapshotCommandPanel()
 			b := &App{}
 			b.restoreCommandPanel(snapshot)
-			if b.commands.panel.values["kind"] != "diagram" || len(b.commands.executions) != 0 {
+			if b.commands.panel.Value("kind") != "diagram" || len(b.commands.executions) != 0 {
 				t.Fatal("diagram draft replayed")
 			}
 			before := tt.Clipboard()

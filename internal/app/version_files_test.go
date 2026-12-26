@@ -185,7 +185,7 @@ func TestVersionFilesRestoreCommandDraftDoesNotLoadOrActivate(t *testing.T) {
 	readRun(t, a, wait, "navigation.files.load", cmdexec.Args{})
 	for _, id := range []string{"navigation.files.load", "navigation.files.activate"} {
 		a.selectPanelCommand(id)
-		a.commands.panel.open = true
+		a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
 		saved := a.snapshotCommandPanel()
 		before := a.current().pages.Len()
 		generation := a.current().versionFilesJob.Seq
@@ -287,7 +287,7 @@ func TestVersionFilesQueryFocusWaitsForCommandPanel(t *testing.T) {
 	readRun(t, a, wait, "navigation.files.open", cmdexec.Args{})
 	readRun(t, a, wait, "navigation.files.load", cmdexec.Args{})
 	a.selectPanelCommand("navigation.files.load")
-	a.commands.panel.open = true
+	a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
 	focused := false
 	tt := ui.NewTester(func(c *ui.Context) {
 		a.versionsView(c)

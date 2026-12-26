@@ -255,7 +255,7 @@ func TestHistoryFoldNestedBulkAndBoundedQuery(t *testing.T) {
 		t.Fatal("outer expansion forgot nested fold")
 	}
 	a.selectPanelCommand("history.fold")
-	a.commands.panel.values["target"] = id(7)
+	a.commands.panel.State = a.commands.panel.WithField("target", id(7))
 	d, _ := findCommand("history.fold")
 	var args map[string]any
 	if json.Unmarshal(a.panelCommandArguments(d.UICommandSpec), &args) != nil || args["target"] != nil {
@@ -263,7 +263,7 @@ func TestHistoryFoldNestedBulkAndBoundedQuery(t *testing.T) {
 	}
 	b := &App{prefs: defaults()}
 	b.restoreCommandPanel(a.snapshotCommandPanel())
-	if b.commands.panel.values["target"] != id(7) || b.commands.panel.values["mode"] != "collapse-all" || len(b.commands.executions) != 0 {
+	if b.commands.panel.Value("target") != id(7) || b.commands.panel.Value("mode") != "collapse-all" || len(b.commands.executions) != 0 {
 		t.Fatal("form not restored as draft")
 	}
 	for i := 8; i < 300; i++ {

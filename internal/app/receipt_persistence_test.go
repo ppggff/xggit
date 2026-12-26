@@ -136,8 +136,8 @@ func TestReceiptPersistenceDisabledAndPanelRecoveryDoNotReplay(t *testing.T) {
 	installOperationsViewFixture(a)
 	setHistory(a, func(v *operations.SavedHistory) { v.ActionExpanded = r.ActionID })
 	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
-	a.commands.panel.open, a.commands.panel.id = true, "operations.receipts"
-	a.commands.panel.values = map[string]string{"target": r.ActionID}
+	a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session()).WithForm("operations.receipts", a.commands.panel.Values())
+	a.commands.panel.State = a.commands.panel.WithForm(a.commands.panel.ID(), map[string]string{"target": r.ActionID})
 	data, err := a.workspaceSnapshot()
 	if err != nil {
 		t.Fatal(err)
@@ -147,17 +147,17 @@ func TestReceiptPersistenceDisabledAndPanelRecoveryDoNotReplay(t *testing.T) {
 	revision := a.actions.Revision()
 	b := &App{prefs: a.prefs, actions: a.actions, resume: &workspaceRuntime{panels: &w.Panels}}
 	b.restorePanels()
-	if b.operations.State.Expanded() != r.ActionID || b.commands.panel.id != "operations.receipts" || b.commands.panel.values["target"] != r.ActionID || len(b.commands.order) != 0 || a.actions.Revision() != revision {
+	if b.operations.State.Expanded() != r.ActionID || b.commands.panel.ID() != "operations.receipts" || b.commands.panel.Value("target") != r.ActionID || len(b.commands.order) != 0 || a.actions.Revision() != revision {
 		t.Fatal("restoration executed query or replayed facts")
 	}
 	// The expanded-row entry prepares the same stable query form as the API.
 	b.refreshTheme()
-	b.commands.panel.open = false
+	b.commands.panel.State = b.commands.panel.WithVisibility(false, b.commands.panel.Session())
 	tt := ui.NewTester(func(c *ui.Context) { b.beginWorkspaceFrame(); b.operationsView(c) }, 1100, 800)
 	if err := tt.Click("实际收据 · 1"); err != nil {
 		t.Fatal(err)
 	}
-	if b.commands.panel.id != "operations.receipts" || b.commands.panel.values["target"] != r.ActionID {
+	if b.commands.panel.ID() != "operations.receipts" || b.commands.panel.Value("target") != r.ActionID {
 		t.Fatal("receipt UI bypassed command form")
 	}
 }

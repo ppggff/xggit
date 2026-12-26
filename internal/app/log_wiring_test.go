@@ -26,8 +26,8 @@ func TestDiagnosticFilterChoosesTheRepositoryOfRecords(t *testing.T) {
 		t.Fatal("the condition was not applied", v.Visible)
 	}
 	a.selectPanelCommand("diagnostics.filter")
-	a.commands.panel.open = true
-	if got := a.commands.panel.values["repository"]; got != repository {
+	a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
+	if got := a.commands.panel.Value("repository"); got != repository {
 		t.Fatal("the form does not start with the condition", got)
 	}
 	if reason := a.commandFormDisabled(mustDiagnosticSpec(t, "diagnostics.filter")); reason != "" {

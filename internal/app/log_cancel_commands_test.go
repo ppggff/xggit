@@ -155,7 +155,7 @@ func TestDiagnosticCancelSnapshotRestoresReadingAndDraftWithoutReplayingCancella
 	t.Cleanup(func() { logTask(b).Stop(); logFollow(b).Stop(); b.logs.Release() })
 	restoreLogs(b, reading)
 	b.restoreCommandPanel(savedCommandPanel{Open: true, ID: "diagnostics.cancel", Values: map[string]string{"target": "read", "taskToken": oldToken}})
-	if logTask(b).Busy || logFollow(b).Busy || logState(b).Watching || len(b.commands.executions) != 0 || len(b.actions.Snapshot()) != 0 || b.logs.State.Query() != reading.Query || b.commands.panel.values["taskToken"] != oldToken {
+	if logTask(b).Busy || logFollow(b).Busy || logState(b).Watching || len(b.commands.executions) != 0 || len(b.actions.Snapshot()) != 0 || b.logs.State.Query() != reading.Query || b.commands.panel.Value("taskToken") != oldToken {
 		t.Fatal("saved cancellation draft or paused runtime was replayed")
 	}
 	// Reopening a saved scene starts independent derived reading. It does not

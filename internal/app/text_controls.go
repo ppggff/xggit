@@ -57,10 +57,10 @@ func (a *App) textLifetime(key string) string {
 		return a.versions.State.Lifetime(run)
 	}
 	if strings.HasPrefix(key, "commands/argument/") {
-		return fmt.Sprintf("%s:form:%d:%s", run, a.commands.panel.inputSession, a.commands.panel.id)
+		return fmt.Sprintf("%s:form:%d:%s", run, a.commands.panel.InputSession(), a.commands.panel.ID())
 	}
 	if key == "command-library/query" {
-		return fmt.Sprintf("%s:command-library:%d", run, a.commands.library.panelSession)
+		return fmt.Sprintf("%s:command-library:%d", run, a.commands.library.Session())
 	}
 	if key == "operations/filter" {
 		return fmt.Sprintf("%s:operations:%d", run, a.operations.State.Session())

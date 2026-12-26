@@ -7,6 +7,7 @@ import (
 	"xggit/internal/buildinfo"
 	"xggit/internal/feature"
 	"xggit/internal/feature/connections"
+	"xggit/internal/feature/palette"
 	"xggit/internal/feature/settings"
 	"xggit/internal/historyview"
 	"xggit/internal/preferences"
@@ -49,14 +50,14 @@ func summarizeCommands(f *appSummary) {
 	runtime := &f.app.commands
 	v.CommandSequences = a.sequenceState()
 	v.CommandForm = a.commandFormState()
-	v.CommandOutput = UICommandOutputState{ProjectionToken: a.commandOutputToken(), Bytes: len(runtime.panel.resultJSON), PreviewLimit: commandPreviewBytes, Limited: runtime.panel.outputLimited, Expanded: runtime.panel.outputExpanded}
+	v.CommandOutput = UICommandOutputState{ProjectionToken: a.commandOutputToken(), Bytes: len(runtime.panel.JSON()), PreviewLimit: palette.PreviewBytes, Limited: runtime.panel.Limited(), Expanded: runtime.panel.Expanded()}
 	v.Commands = commands.users
 	v.CommandLibrary = a.commandLibraryStateFrom(commands)
 	v.CommandDefinitions = a.definitionState()
-	v.Panels.CommandLibrary = a.commands.library.open
-	v.Panels.Commands = runtime.panel.open
-	v.Drafts.CommandID = runtime.panel.id
-	v.Drafts.CommandArguments = maps.Clone(runtime.panel.values)
+	v.Panels.CommandLibrary = a.commands.library.Open()
+	v.Panels.Commands = runtime.panel.Open()
+	v.Drafts.CommandID = runtime.panel.ID()
+	v.Drafts.CommandArguments = maps.Clone(runtime.panel.Values())
 }
 
 func summarizeExport(f *appSummary) {

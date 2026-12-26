@@ -12,14 +12,7 @@ import (
 
 const UICommandSchema = 1
 
-type UICommandSpec struct {
-	Definition UICommandDefinitionInfo `json:"definition"`
-	ID         string                  `json:"id"`
-	Title      string                  `json:"title"`
-	Parameters []feature.Parameter     `json:"parameters,omitempty"`
-	Disabled   string                  `json:"disabledReason,omitempty"`
-	Undoable   bool                    `json:"undoable"`
-}
+type UICommandSpec = feature.CommandSpec
 type UICommandRequest struct {
 	Version   int                   `json:"version"`
 	ID        string                `json:"id"`

@@ -1,5 +1,15 @@
 # 功能状态与命令约定
 
+## 命令面板、定义和组合运行
+
+| 范围 | 初始值、切换和重启 | 稳定命令和观察 |
+| --- | --- | --- |
+| 窗口的表单与输出 | 面板默认关闭。首次打开无目标时选 `ui.state`。切换仓库、页面和文件保留输入，涉及页面的动作重新核对目标。工作区存表单、滚动、阅读和展开选择。恢复打开的面板时重建状态预览，只在结果仍受限时恢复展开。 | `commands.open`、`commands.form`、`commands.output`。查 `ui.state.commandForm` 和 `commandOutput` |
+| 窗口的命令库与定义草稿 | 初始无筛选和草稿。切页和换文件保留选择、输入和阅读。重启从工作区安装草稿和筛选，已保存的用户定义从独立存储读取。写入失败保留草稿。 | `commands.library.open`、`commands.library.filter`、`commands.library.select` 和 `commands.definition.*`。查 `commandLibrary` 和 `commandDefinitions` |
+| 组合运行 | 初始无运行，执行时冻结定义及原目标。切换页面不会把后续步骤送往新页面。重启只安装最近至多 10 条记录，未结束的运行标为中断。 | 运行已保存的 `user.*`，以运行标识调用 `commands.sequence.result`、`commands.sequence.cancel`。查 `commandSequences` |
+
+没有新增设置或工作区版本。恢复不会保存草稿、执行用户命令或重放上次结果。
+
 ## 组合步骤中的设置定位
 
 `settings.edit` 的 `reveal` 传入字段名。直接调用和组合步骤共用设置面板的定位动作，`ui.state.settingsForm.revealedField` 反映当前定位。定位标记属于当前设置面板，默认空，切页或换文件不重放。定位仅改变浏览位置和分类，不保存为偏好。重启沿用工作区内的草稿、分类和滚动位置，不恢复标记、不执行组合。

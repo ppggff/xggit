@@ -316,13 +316,14 @@ func TestResultSelectionFormDoesNotSendHiddenArguments(t *testing.T) {
 	a, p, _ := resultSearchFixture(t)
 	a.selectPanelCommand("search.select")
 	spec, _ := findCommand("search.select")
-	v := a.commands.panel.values
+	v := a.commands.panel.Values()
 	v["mode"] = "all"
 	v["path"] = "stale"
 	v["line"] = "stale"
 	v["first"] = "bad"
 	v["ranges"] = "invalid json"
 	v["projectionToken"] = resultProjectionToken(p)
+	a.commands.panel.State = a.commands.panel.WithForm(a.commands.panel.ID(), v)
 	args, err := parseCommandArguments(spec, a.panelCommandArguments(spec.UICommandSpec))
 	if err != nil {
 		t.Fatal("hidden fields leaked", err)

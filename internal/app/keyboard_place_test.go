@@ -34,10 +34,10 @@ func TestKeyboardPlaceDescribesWhatIsInFront(t *testing.T) {
 		"message":     {func() { a.messagePanel = a.messagePanel.WithOpen(true) }, func(v *keyboard.Place) { v.Covered = true }},
 		"choosing":    {func() { a.chooseJob.Busy = true }, func(v *keyboard.Place) { v.Covered = true }},
 		"version":     {func() { a.versions.State = versions.Restore(versions.Saved{Open: true}) }, func(v *keyboard.Place) { v.Covered = true }},
-		"library":     {func() { a.commands.library.open = true }, func(v *keyboard.Place) { v.Covered = true }},
+		"library":     {func() { a.commands.library = a.commands.library.WithVisibility(true, a.commands.library.Session()) }, func(v *keyboard.Place) { v.Covered = true }},
 		"action":      {func() { showHistory(a, true) }, func(v *keyboard.Place) { v.Covered = true }},
 		"navigation":  {func() { a.navigator = a.navigator.WithOpen(true) }, func(v *keyboard.Place) { v.Covered = true }},
-		"form":        {func() { a.commands.panel.open = true }, func(v *keyboard.Place) { v.Palette = true }},
+		"form":        {func() { a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session()) }, func(v *keyboard.Place) { v.Palette = true }},
 		"unavailable": {func() { s.unavailable = savedPlaceholder(savedSession{}) }, func(v *keyboard.Place) { v.Unavailable = true }},
 		"source":      {func() { p.preview = 1 }, func(v *keyboard.Place) { v.Text = keyboard.Source }},
 		"rendered":    {func() { p.preview = 2 }, func(v *keyboard.Place) { v.Text = "" }},
@@ -65,7 +65,7 @@ func TestKeyboardPlaceDescribesWhatIsInFront(t *testing.T) {
 		s.unavailable, p.pageState = session, state
 		p.preview, p.commit, p.loadingSnapshot, p.fileJob, p.files = preview, commit, loading, job, files
 		p.fileBody = p.fileBody.WithNotice(module, large, p.fileBody.Size(), p.fileBody.DiffSize())
-		a.messagePanel, a.chooseJob.Busy, a.commands.library.open, a.navigator, a.commands.panel.open = a.messagePanel.WithOpen(false), false, false, a.navigator.WithOpen(false), false
+		a.messagePanel, a.chooseJob.Busy, a.commands.library, a.navigator, a.commands.panel.State = a.messagePanel.WithOpen(false), false, a.commands.library.WithVisibility(false, a.commands.library.Session()), a.navigator.WithOpen(false), a.commands.panel.WithVisibility(false, a.commands.panel.Session())
 		a.versions.State = versions.State{}
 		showHistory(a, false)
 	}
@@ -341,7 +341,7 @@ func TestShortcutsWorkWithoutARepository(t *testing.T) {
 	}
 	for i, v := range f.entries {
 		if v.Command == "commands.open" {
-			if !a.consumeShortcut(f, f.model().Entries()[i].ID) || !a.commands.panel.open {
+			if !a.consumeShortcut(f, f.model().Entries()[i].ID) || !a.commands.panel.Open() {
 				t.Fatal(a.error)
 			}
 			return
@@ -354,7 +354,7 @@ func TestFocusOfTheLastRunComesBackOnce(t *testing.T) {
 	a, _, p, tt := keyboardFixture(t)
 	query := pageFocusKey(p, "query")
 	a.resume.restoreFocus = query
-	a.commands.panel.open = true
+	a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
 	for _, key := range []string{query, keyboard.ListKey(a.current().repo.Identity())} {
 		a.resume.restoreFocus = key
 		settleKeyboard(tt)
@@ -363,7 +363,7 @@ func TestFocusOfTheLastRunComesBackOnce(t *testing.T) {
 		}
 	}
 	a.resume.restoreFocus, a.resume.focus = query, ""
-	a.commands.panel.open = false
+	a.commands.panel.State = a.commands.panel.WithVisibility(false, a.commands.panel.Session())
 	settleKeyboard(tt)
 	if a.resume.restoreFocus != "" || a.keyboardContext() != query || a.resume.focus == "" || a.keyboard.Serial() != 0 {
 		t.Fatal(a.resume.restoreFocus, a.keyboardContext(), a.resume.focus)

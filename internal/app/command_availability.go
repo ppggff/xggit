@@ -102,10 +102,7 @@ func buildCommandAvailabilityProfiles() map[feature.AvailabilityID]availabilityP
 		availableBase:         base(),
 		availableObservation:  {rules: []availabilityRule{availabilityFinish(func(availabilityContext, commandDefinition) string { return "" })}},
 		availableOutput: {rules: []availabilityRule{availabilityCheck(func(a availabilityContext, _ commandDefinition) string {
-			if !a.commands.panel.outputLimited {
-				return "当前结果无需展开"
-			}
-			return ""
+			return a.commands.panel.OutputDisabled()
 		}), closing, owner, window}},
 		availableCatalogClosure: terminal(func(a availabilityContext, _ commandDefinition) string { return a.catalogChangeDisabled() }),
 		availableCatalogEdit:    {rules: []availabilityRule{closing, availabilityCheck(func(a availabilityContext, _ commandDefinition) string { return a.catalogChangeDisabled() }), owner}},

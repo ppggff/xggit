@@ -4,15 +4,16 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"xggit/internal/feature/palette"
 )
 
 func TestCommandListChoicesMatchPublicCatalogAndKeepDraftsPrivate(t *testing.T) {
 	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
 	a := commandObservationFixture()
-	a.commands.panel.id = "history.search"
-	a.commands.panel.open = true
-	a.commands.library.selected = "settings.edit"
-	a.commands.library.open = true
+	a.commands.panel.State = a.commands.panel.WithForm("history.search", a.commands.panel.Values())
+	a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
+	a.commands.library = a.commands.library.WithSelected("settings.edit")
+	a.commands.library = a.commands.library.WithVisibility(true, a.commands.library.Session())
 	for _, language := range []string{"zh-Hans", "en"} {
 		a.prefs.Language = language
 		a.refreshTheme()
@@ -34,8 +35,8 @@ func TestCommandListChoicesMatchPublicCatalogAndKeepDraftsPrivate(t *testing.T) 
 		for _, filter := range []struct{ source, query string }{
 			{"all", ""}, {"user", ""}, {"archived", "saved"}, {"builtin", "history search"}, {"all", "no-match-xyz"},
 		} {
-			a.commands.library.source = filter.source
-			a.commands.library.query = filter.query
+			a.commands.library = a.commands.library.WithSource(filter.source)
+			a.commands.library = a.commands.library.WithQuery(filter.query)
 			state := a.commandLibraryState()
 			lib := projectedCommandFrame(a, true).model.Values().Library
 			if len(lib.Rows) != len(state.Matching) || lib.Token != state.Token || lib.Title != byID["settings.edit"].Title || lib.Subtitle != "settings.edit" {
@@ -47,7 +48,7 @@ func TestCommandListChoicesMatchPublicCatalogAndKeepDraftsPrivate(t *testing.T) 
 					t.Fatal("display and effective definition disagree", r.ID)
 				}
 			}
-			info := commandParameterInformation(byID["settings.edit"].Parameters, 0)
+			info := palette.ParameterInformation(byID["settings.edit"].Parameters, 0)
 			if len(info) == 0 || len(lib.Information) < len(info) || !reflect.DeepEqual(lib.Information[len(lib.Information)-len(info):], info) {
 				t.Fatal("nested fields are missing or untranslated")
 			}

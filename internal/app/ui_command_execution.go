@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"xggit/internal/feature/sequence"
 	"xggit/internal/feature/undo"
 
 	"xggit/internal/cmdexec"
@@ -63,7 +64,7 @@ func (a *App) executeUICommand(req UICommandRequest) cmdexec.Result {
 	}
 	d, ok := findCommand(req.ID)
 	if !ok {
-		if a.commands.definitions.entry(req.ID) != nil {
+		if a.commands.definitions.Entry(req.ID) != nil {
 			if a.restarts.Pending() {
 				return reject("unavailable", "重启请求正在处理")
 			}
@@ -222,9 +223,9 @@ func (a *App) executeUICommand(req UICommandRequest) cmdexec.Result {
 func executionResult(e *cmdexec.Execution) cmdexec.Result {
 	v := e.Snapshot()
 	if frozen, ok := v.Data.(UISequenceRun); ok {
-		v.Data = cloneSequenceRun(frozen)
+		v.Data = sequence.Clone(frozen)
 	} else if sequenceOf(e) != nil {
-		v.Data = cloneSequenceRun(sequenceOf(e).view)
+		v.Data = sequence.Clone(sequenceOf(e).view)
 	}
 	return v
 }

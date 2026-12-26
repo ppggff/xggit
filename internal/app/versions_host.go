@@ -28,7 +28,7 @@ func (a *App) versionsView(c *ui.Context) {
 
 func (a *App) versionsFrame(c *ui.Context) navigationview.Snapshot {
 	t := func(key string) string { return localize(c.Locale(), key) }
-	look := versions.Look{Short: a.short, NoRowHover: a.prefs.NoListHover("version-files"), CommandsOpen: a.commands.panel.open}
+	look := versions.Look{Short: a.short, NoRowHover: a.prefs.NoListHover("version-files"), CommandsOpen: a.commands.panel.Open()}
 	return a.navigationModel(c, navigationview.Values{FilePicker: a.versions.Window(a.versionsHost(), t, look)})
 }
 

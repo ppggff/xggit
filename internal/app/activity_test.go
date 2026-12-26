@@ -29,8 +29,8 @@ import (
 func TestActivityPanelTakesThePlaceOfTheCommandPanel(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	openTestPanel(t, a, "commands.open", cmdexec.Args{Target: "layout.panel"})
-	if r := a.ExecuteUICommand(a.pageCommandRequest("activity.panel", `{"visible":true}`)); r.Status != "completed" || !a.activity.State.Open() || a.commands.panel.open {
-		t.Fatal(r, a.commands.panel.open)
+	if r := a.ExecuteUICommand(a.pageCommandRequest("activity.panel", `{"visible":true}`)); r.Status != "completed" || !a.activity.State.Open() || a.commands.panel.Open() {
+		t.Fatal(r, a.commands.panel.Open())
 	}
 }
 

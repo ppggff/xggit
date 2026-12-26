@@ -1,9 +1,7 @@
 package keyboard
 
 import (
-	"fmt"
-	"slices"
-	"strings"
+	"xggit/internal/commandschema"
 
 	"github.com/egoist/mygo/ui"
 
@@ -140,23 +138,7 @@ var letters = map[string]ui.Key{"a": ui.KeyA, "b": ui.KeyB, "c": ui.KeyC, "d": u
 // ParseChord reads the chord of a user's own command, which is ⌘⌥⇧ and a
 // letter: chords that neither editing nor the application uses. Whether the
 // system gives one another meaning cannot be found out here.
-func ParseChord(s string) (chord string, key ui.Key, err error) {
-	if s == "" {
-		return "", 0, nil
-	}
-	parts := strings.Split(strings.ToLower(strings.TrimSpace(s)), "+")
-	if len(parts) != 4 {
-		return "", 0, fmt.Errorf("快捷键格式为 cmd+alt+shift+字母")
-	}
-	mods, letter := slices.Clone(parts[:3]), parts[3]
-	slices.Sort(mods)
-	if strings.Join(mods, "+") != "alt+cmd+shift" || len(letter) != 1 || letter[0] < 'a' || letter[0] > 'z' {
-		return "", 0, fmt.Errorf("快捷键格式为 cmd+alt+shift+字母")
-	}
-	key, ok := letters[letter]
-	if !ok {
-		// The system logs out with Q, and editors paste with V.
-		return "", 0, fmt.Errorf("此快捷键由系统或编辑器保留")
-	}
-	return "cmd+alt+shift+" + letter, key, nil
+func ParseChord(s string) (string, ui.Key, error) {
+	chord, letter, err := commandschema.ParseChord(s)
+	return chord, letters[letter], err
 }

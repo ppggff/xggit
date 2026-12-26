@@ -89,7 +89,7 @@ func TestSSHNativeDefaultLocalCommandFormRemainsValid(t *testing.T) {
 	a, _, wait := readingFixture(t)
 	catalogLoadForTest(t, a)
 	a.selectPanelCommand("execution.configure")
-	a.commands.panel.values["name"] = "Local from form"
+	a.commands.panel.State = a.commands.panel.WithField("name", "Local from form")
 	for _, spec := range a.UICommands() {
 		if spec.ID == "execution.configure" {
 			result := wait(a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: spec.ID, Arguments: a.panelCommandArguments(spec)}))

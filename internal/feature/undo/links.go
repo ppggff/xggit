@@ -2,8 +2,8 @@ package undo
 
 import (
 	"encoding/json"
-	"strings"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/commandschema"
 )
 
 // Reference is provenance only. It is not an instruction to run an effect.
@@ -25,17 +25,7 @@ func CloneReference(v *Reference) *Reference {
 	c := *v
 	return &c
 }
-func Identity(s string, max int) bool {
-	if s == "" || len(s) > max {
-		return false
-	}
-	for _, c := range s {
-		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || strings.ContainsRune(".-_:", c)) {
-			return false
-		}
-	}
-	return true
-}
+func Identity(s string, max int) bool { return commandschema.Identity(s, max) }
 func (v *Reference) Valid(key string) bool {
 	return v == nil || v.Version == 1 && Identity(v.ExecutionID, 80) && Identity(v.CommandID, 128) && Identity(v.Effect, 128) && Identity(v.Token.Run, 80) && v.Sequence > 0 && (v.OperationID == "" || Identity(v.OperationID, 80)) && v.PayloadKey == key
 }

@@ -245,11 +245,11 @@ func TestReadLifecycleReadonlyRecoveryAndPanelDoNotReplay(t *testing.T) {
 		t.Fatal("retired restoration published or dispatched")
 	}
 	openTestPanel(t, a, "commands.open", cmdexec.Args{Target: "page.refresh"})
-	a.commands.panel.values["page"] = "unsubmitted page"
+	a.commands.panel.State = a.commands.panel.WithField("page", "unsubmitted page")
 	draft := a.snapshotCommandPanel()
 	b := &App{prefs: defaults()}
 	b.restoreCommandPanel(draft)
-	if b.commands.panel.id != "page.refresh" || b.commands.panel.values["page"] != "unsubmitted page" || len(b.commands.executions) != 0 {
+	if b.commands.panel.ID() != "page.refresh" || b.commands.panel.Value("page") != "unsubmitted page" || len(b.commands.executions) != 0 {
 		t.Fatal("lifecycle draft replayed")
 	}
 }

@@ -11,6 +11,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/commandui"
 	"xggit/internal/commandview"
+	"xggit/internal/feature/palette"
 )
 
 func projectedCommandFrame(a *App, library bool) commandFrame {
@@ -68,7 +69,7 @@ func TestCommandUIPendingLibraryCloseAndOldSourceCannotAdoptNewScene(t *testing.
 	report := emptyCommandReport(frame)
 	report.HasBody = true
 	report.Body = commandui.BodyReading{Identity: frame.model.Values().Source.Identity, Text: "late", Edited: true}
-	if a.consumeCommandReport(frame, report) == nil || !a.commands.library.open || len(a.commands.order) != roots {
+	if a.consumeCommandReport(frame, report) == nil || !a.commands.library.Open() || len(a.commands.order) != roots {
 		t.Fatal("old library input adopted reopened scene")
 	}
 }
@@ -90,7 +91,7 @@ func TestCommandUISaveFailureRetainsActualSourceAndReading(t *testing.T) {
 	}
 	tt.Key(ui.Cmd, ui.KeyS)
 	settleKeyboard(tt)
-	if len(a.commands.order) != count+1 || !reflect.DeepEqual(before, a.commands.definitions.snapshotDrafts()) || len(a.commands.definitions.entries) != 0 {
+	if len(a.commands.order) != count+1 || !reflect.DeepEqual(before, a.commands.definitions.snapshotDrafts()) || a.commands.definitions.EntryCount() != 0 {
 		t.Fatal("failed save lost input or installed value", a.error)
 	}
 	result := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
@@ -108,8 +109,8 @@ func TestCommandUISaveFailureRetainsActualSourceAndReading(t *testing.T) {
 	}
 	b := &App{prefs: defaults(), resume: &workspaceRuntime{panels: &saved.Panels, inputs: saved.Inputs}}
 	b.restorePanels()
-	restored := b.commands.definitions.drafts[d.ID]
-	if restored == nil || definitionSource(restored) != source || len(b.commands.order) != 0 || !reflect.DeepEqual(restored.Reading, before.Drafts[d.ID].Reading) {
+	restored := b.commands.definitions.Draft(d.ID)
+	if restored == nil || palette.Source(restored) != source || len(b.commands.order) != 0 || !reflect.DeepEqual(restored.Reading, before.Drafts[d.ID].Reading) {
 		t.Fatal("restore replayed or lost failed-save source")
 	}
 }
@@ -122,7 +123,7 @@ func TestCommandUIOversizeEditRollsBackPrivateBodyOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Key(ui.Cmd, ui.KeyA)
-	tt.SetClipboard(strings.Repeat("x", definitionSourceBytes+1))
+	tt.SetClipboard(strings.Repeat("x", palette.SourceBytes+1))
 	tt.Key(ui.Cmd, ui.KeyV)
 	settleKeyboard(tt)
 	count := len(a.commands.order)
@@ -142,7 +143,7 @@ func TestCommandNativePoseCannotPublishBusinessReadingAndDoesNotInvalidateDraft(
 	before := a.definitionDraftToken(d)
 	tt.Key(0, ui.KeyRight)
 	settleKeyboard(tt)
-	if a.definitionDraftToken(a.commands.definitions.drafts[d.ID]) != before {
+	if a.definitionDraftToken(a.commands.definitions.Draft(d.ID)) != before {
 		t.Fatal("native selection changed business draft identity")
 	}
 	frame := projectedCommandFrame(a, true)
@@ -165,7 +166,7 @@ func TestCommandUITemplateOpenHasOneSemanticRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleKeyboard(tt)
-	if len(a.commands.order) != roots+1 || a.commands.definitions.editing != d.ID || a.commands.library.selected != "ui.state" || a.commands.library.source != "builtin" {
+	if len(a.commands.order) != roots+1 || a.commands.definitions.Editing() != d.ID || a.commands.library.Selected() != "ui.state" || a.commands.library.Source() != "builtin" {
 		t.Fatal("template intent fragmented or lost target")
 	}
 	result := mustUICommandResult(t, a, a.commands.order[roots])
@@ -184,8 +185,8 @@ func TestCommandUIOwnFieldPrefixExecutesAcceptedFormOnce(t *testing.T) {
 	if err := a.consumeCommandReport(frame, report); err != nil {
 		t.Fatal(err)
 	}
-	if len(a.commands.order) != roots+2 || !a.commands.library.open || a.commands.library.query != "history" || a.commands.panel.open {
-		t.Fatal("own prefix failed or executed stale arguments", a.error, len(a.commands.order)-roots, a.commands.library.open, a.commands.library.query, a.commands.panel.open, a.commands.panel.result.Status, a.commands.panel.result.Error)
+	if len(a.commands.order) != roots+2 || !a.commands.library.Open() || a.commands.library.Query() != "history" || a.commands.panel.Open() {
+		t.Fatal("own prefix failed or executed stale arguments", a.error, len(a.commands.order)-roots, a.commands.library.Open(), a.commands.library.Query(), a.commands.panel.Open(), a.commands.panel.result.Status, a.commands.panel.result.Error)
 	}
 }
 
@@ -201,12 +202,12 @@ func TestCommandUICompositionKeepsNativeDraftAndDefersSaveShortcut(t *testing.T)
 	roots := len(a.commands.order)
 	tt.Key(ui.Cmd, ui.KeyS)
 	settleKeyboard(tt)
-	if len(a.commands.order) != roots || len(a.commands.definitions.entries) != 0 {
+	if len(a.commands.order) != roots || a.commands.definitions.EntryCount() != 0 {
 		t.Fatal("IME save shortcut escaped native composition", a.error)
 	}
 	tt.Type("完成")
 	settleKeyboard(tt)
-	if actual := a.commands.definitions.drafts[d.ID].Source; actual == nil || !strings.Contains(*actual, "完成") {
+	if actual := a.commands.definitions.Draft(d.ID).Source; actual == nil || !strings.Contains(*actual, "完成") {
 		t.Fatal("IME commit lost native text", actual, a.error)
 	}
 }
@@ -277,7 +278,7 @@ func TestCommandUIProjectionDoesNotNormalizeUneditedCRLFSource(t *testing.T) {
 	if again.identity != identity {
 		t.Fatal("unchanged CRLF source recreated its content generation")
 	}
-	if definitionSource(a.commands.definitions.drafts[d.ID]) != source || len(a.commands.order) != roots {
+	if palette.Source(a.commands.definitions.Draft(d.ID)) != source || len(a.commands.order) != roots {
 		t.Fatal("rendering normalized and published an unedited source")
 	}
 }

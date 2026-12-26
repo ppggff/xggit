@@ -57,8 +57,8 @@ func TestOperationsUICopyInspectAndReceiptsRetainActualRoots(t *testing.T) {
 		t.Fatal(err)
 	}
 	result, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
-	if len(a.commands.order) != roots+1 || result.CommandID != "commands.open" || result.Status != "completed" || a.operations.State.Open() || a.commands.panel.id != "favorite.set" || cmdkernel.Key(a.prefs.Stars) != before || len(presentationFacts(result, "favorite.applied")) != 0 || len(presentationFacts(result, "panel.closed")) != 1 {
-		t.Fatal("record inspect replayed or detached close", result.Status, result.Error, a.error, result.CommandID, a.operations.State.Open(), a.commands.panel.open, a.commands.panel.id, len(a.commands.order)-roots)
+	if len(a.commands.order) != roots+1 || result.CommandID != "commands.open" || result.Status != "completed" || a.operations.State.Open() || a.commands.panel.ID() != "favorite.set" || cmdkernel.Key(a.prefs.Stars) != before || len(presentationFacts(result, "favorite.applied")) != 0 || len(presentationFacts(result, "panel.closed")) != 1 {
+		t.Fatal("record inspect replayed or detached close", result.Status, result.Error, a.error, result.CommandID, a.operations.State.Open(), a.commands.panel.Open(), a.commands.panel.ID(), len(a.commands.order)-roots)
 	}
 	if tt.HasText("操作历史") {
 		t.Fatal("committed source close left its old projection onscreen")
@@ -70,7 +70,7 @@ func TestOperationsUICopyInspectAndReceiptsRetainActualRoots(t *testing.T) {
 	if err := tt.Click(fmt.Sprintf("实际收据 · %d", record.Receipts.Summary().Count)); err != nil {
 		t.Fatal(err)
 	}
-	if !a.operations.State.Open() || a.commands.panel.id != "operations.receipts" || a.commands.panel.values["target"] != record.ID {
+	if !a.operations.State.Open() || a.commands.panel.ID() != "operations.receipts" || a.commands.panel.Value("target") != record.ID {
 		t.Fatal("receipt inspector changed source semantics", a.error)
 	}
 }
@@ -227,12 +227,12 @@ func TestOperationsUIFailedInspectionKeepsSourceAndMalformedTargetsFail(t *testi
 		t.Fatal(err)
 	}
 	r, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
-	if !strings.Contains(a.error, "原命令定义已不可用") || !a.operations.State.Open() || a.commands.panel.open || r.CommandID == "commands.open" {
-		t.Fatal("failed original command closed source", r.Status, r.Error, r.CommandID, a.operations.State.Open(), a.commands.panel.open, a.commands.panel.id, a.error)
+	if !strings.Contains(a.error, "原命令定义已不可用") || !a.operations.State.Open() || a.commands.panel.Open() || r.CommandID == "commands.open" {
+		t.Fatal("failed original command closed source", r.Status, r.Error, r.CommandID, a.operations.State.Open(), a.commands.panel.Open(), a.commands.panel.ID(), a.error)
 	}
 	for _, args := range []string{`{"operation":"missing"}`, `{"operation":"` + id + `","target":"ui.state"}`, `{"operation":"` + id + `","fields":[{"name":"target","value":"x"}]}`} {
 		r := a.ExecuteUICommand(a.pageCommandRequest("commands.open", args))
-		if r.Status != "rejected" || !a.operations.State.Open() || a.commands.panel.open {
+		if r.Status != "rejected" || !a.operations.State.Open() || a.commands.panel.Open() {
 			t.Fatal("malformed inspection redirected original intent", r.Status, r.Error)
 		}
 	}

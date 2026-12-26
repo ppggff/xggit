@@ -142,10 +142,10 @@ func TestReadingConfigurationCommandsRestoreAndRejectPurely(t *testing.T) {
 	}
 	for _, id := range []string{"comparison.configure", "history.order", "history.condition.remove"} {
 		openTestPanel(t, a, "commands.open", cmdexec.Args{Target: id})
-		a.commands.panel.values["page"] = "unsubmitted page"
+		a.commands.panel.State = a.commands.panel.WithField("page", "unsubmitted page")
 		b := &App{prefs: defaults()}
 		b.restoreCommandPanel(a.snapshotCommandPanel())
-		if b.commands.panel.id != id || b.commands.panel.values["page"] != "unsubmitted page" || len(b.commands.order) != 0 {
+		if b.commands.panel.ID() != id || b.commands.panel.Value("page") != "unsubmitted page" || len(b.commands.order) != 0 {
 			t.Fatal("form recovery replayed", id)
 		}
 	}

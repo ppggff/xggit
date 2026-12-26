@@ -197,9 +197,9 @@ func TestRepositoryPreferenceSidebarOwnerSessionAndFormRestore(t *testing.T) {
 		}
 	}
 	a.selectPanelCommand("sidebar.configure")
-	a.commands.panel.values["group"] = "branches"
-	a.commands.panel.values["reset"] = "true"
-	a.commands.panel.values["query"] = "hidden draft"
+	a.commands.panel.State = a.commands.panel.WithField("group", "branches")
+	a.commands.panel.State = a.commands.panel.WithField("reset", "true")
+	a.commands.panel.State = a.commands.panel.WithField("query", "hidden draft")
 	d, _ := findCommand("sidebar.configure")
 	var fields map[string]any
 	json.Unmarshal(a.panelCommandArguments(d.UICommandSpec), &fields)
@@ -208,7 +208,7 @@ func TestRepositoryPreferenceSidebarOwnerSessionAndFormRestore(t *testing.T) {
 	}
 	c := &App{prefs: defaults()}
 	c.restoreCommandPanel(a.snapshotCommandPanel())
-	if c.commands.panel.values["query"] != "hidden draft" || c.commands.panel.values["reset"] != "true" || len(c.commands.executions) != 0 {
+	if c.commands.panel.Value("query") != "hidden draft" || c.commands.panel.Value("reset") != "true" || len(c.commands.executions) != 0 {
 		t.Fatal("form replayed")
 	}
 }
@@ -268,22 +268,22 @@ func TestRepositoryPreferenceBackgroundOwnerCandidatesAndGuards(t *testing.T) {
 	a.rememberSearch(r, search.Record{Mode: "history", Worktree: r.Path, Query: gitread.Query{Text: "front search"}})
 	for _, id := range []string{"favorite.set", "favorite.move", "search.record.manage", "sidebar.configure"} {
 		a.selectPanelCommand(id)
-		a.commands.panel.values["repository"] = a.repositoryCommandKey(s)
-		a.commands.panel.values["kind"] = "commit"
+		a.commands.panel.State = a.commands.panel.WithField("repository", a.repositoryCommandKey(s))
+		a.commands.panel.State = a.commands.panel.WithField("kind", "commit")
 		field, want, unwanted := "target", "owner-commit", "front-commit"
 		if id == "search.record.manage" {
 			want, unwanted = ownerRecord, a.prefs.Searches[recordKey(r)][0].ID
 		}
 		if id == "sidebar.configure" {
 			field, want, unwanted = "group", "remote:owner", "remote:front"
-			a.commands.panel.values["page"] = p.id
+			a.commands.panel.State = a.commands.panel.WithField("page", p.id)
 		}
-		a.commands.panel.values[field] = ""
+		a.commands.panel.State = a.commands.panel.WithField(field, "")
 		got := a.commandSuggestions(id, field)
 		if !slices.Contains(got, want) || slices.Contains(got, unwanted) {
 			t.Fatal("form ignored owner", id, got)
 		}
-		a.commands.panel.values["repository"] = "closed-repository"
+		a.commands.panel.State = a.commands.panel.WithField("repository", "closed-repository")
 		if got := a.commandSuggestions(id, field); len(got) != 0 {
 			t.Fatal("invalid owner fell back to foreground", id, got)
 		}
@@ -366,7 +366,7 @@ func TestRepositoryPreferenceSidebarDefaultFolderCompatibility(t *testing.T) {
 	}
 	b := &App{prefs: defaults()}
 	b.restoreCommandPanel(savedCommandPanel{ID: "sidebar.configure", Values: map[string]string{"sort": "folders-name"}})
-	if v := b.commands.panel.values; v["sort"] != "name" || v["foldersFirst"] != "true" || len(b.commands.executions) != 0 {
+	if v := b.commands.panel.Values(); v["sort"] != "name" || v["foldersFirst"] != "true" || len(b.commands.executions) != 0 {
 		t.Fatal(v)
 	}
 }
@@ -513,7 +513,7 @@ func TestPreferenceFormsJudgeTheirOwnTarget(t *testing.T) {
 		for name, value := range tc.values {
 			values[name] = value
 		}
-		a.commands.panel.id, a.commands.panel.values = tc.id, values
+		a.commands.panel.State = a.commands.panel.WithForm(tc.id, values)
 		if got := a.commandFormDisabled(d.UICommandSpec); got != tc.want {
 			t.Error(tc.id, tc.values, got)
 		}

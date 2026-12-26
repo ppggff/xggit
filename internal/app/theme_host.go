@@ -20,7 +20,7 @@ type themeFrame struct {
 }
 
 func (a *App) themeEditorView(c *ui.Context) {
-	if !a.themes.State.Open() || a.commands.panel.open || a.settings.State.Open() {
+	if !a.themes.State.Open() || a.commands.panel.Open() || a.settings.State.Open() {
 		return
 	}
 	if a.themeUI == nil {

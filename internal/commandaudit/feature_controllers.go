@@ -32,6 +32,45 @@ var undoWriters = []string{
 }
 
 var controllerRules = map[string]controllerRule{
+	featurePackage + "/palette.State": {host: true, free: []string{"Summary", "Save", "Fact", "Open", "ID", "Value", "Values", "Session", "Revision", "InputSession", "ReadingVersion", "FocusSerial", "Reveal", "PageTarget", "Expanded", "Limited", "OutputKey", "JSON", "Reading", "Scroll", "OutputDisabled", "Arguments", "Document", "OutputToken"}, steps: map[string][]string{
+		"WithReading":      {"app/command_component_reading.go:*App.installCommandComponentReading", "app/command_output.go:*App.setCommandPanelResult"},
+		"WithResult":       {"app/command_output.go:*App.setCommandPanelResult"},
+		"WithScroll":       {"app/command_component_reading.go:*App.captureCommandLayout", "app/command_host.go:*App.consumeCommandReport"},
+		"WithReaderAction": {"app/reader_pages.go:*bodyHost.InstallReader"},
+		"WithPageTarget":   {"app/ui_command_panel.go:*App.bindPanelPage"},
+		"WithVisibility":   {"app/panel_open_commands.go:*App.applyPanelOpen", "app/auxiliary_commands.go:*App.resolveAuxiliary"},
+		"Closed":           {"app/panel_open_commands.go:*App.applyPanelOpen"},
+		"Select":           {"app/ui_command_panel.go:*App.selectPanelCommand"},
+		"WithForm":         {"app/ui_command_panel.go:*App.selectPanelCommand"},
+		"Restore":          {"app/ui_command_persistence.go:*App.restoreCommandPanel"},
+		"RestoreReading":   {"app/ui_command_persistence.go:*App.restoreCommandPanel"},
+	}},
+	featurePackage + "/palette.Book": {host: true, free: []string{"Ready", "Entry", "Entries", "EntryCount", "Editing", "Draft", "HasDraft", "DraftCount", "Status", "Revision", "Key", "HasEntry", "UsedBy", "SameDraft", "Check", "Dirty", "Save", "Drafts"}, steps: map[string][]string{
+		"Load":             {"app/command_definition_drafts.go:*App.loadCommandDefinitions"},
+		"Unavailable":      {"app/command_definition_drafts.go:*App.loadCommandDefinitions"},
+		"Restore":          {"app/command_definition_drafts.go:*definitionRuntime.restoreDrafts"},
+		"WithReading":      {"app/command_component_reading.go:*App.installCommandComponentReading"},
+		"WithReaderAction": {"app/reader_pages.go:*bodyHost.InstallReader"},
+		"WithRejectedEdit": {"app/command_host.go:*App.acceptCommandSource"},
+		"WithEntries":      {}, "WithDrafts": {},
+		"WithCatalog": {},
+	}},
+	featurePackage + "/palette.Library": {host: true, free: []string{"Save", "Fact", "Selected", "Open", "Query", "Kind", "Source", "Session", "List", "Details", "ListVersion", "DetailsVersion", "RevealSerial", "Revision"}, steps: map[string][]string{
+		"WithList":    {"app/command_component_reading.go:*App.captureCommandLayout", "app/command_host.go:*App.consumeCommandReport"},
+		"WithDetails": {"app/command_component_reading.go:*App.captureCommandLayout", "app/command_host.go:*App.consumeCommandReport"},
+		"Restore":     {"app/palette_checkpoint.go:installLibraryWindow"},
+		"Closed":      {"app/panel_open_commands.go:*App.applyPanelOpen"},
+		"Close":       {"app/auxiliary_commands.go:*App.resolveAuxiliary"},
+	}},
+	featurePackage + "/palette.Change": {host: true, free: []string{"Effect", "BindPage", "Opening", "Guarded", "Check", "Writes"}, steps: map[string][]string{
+		"Persist": {"app/palette_host.go:*App.paletteIntent"},
+		"Native":  {"app/palette_host.go:*App.paletteIntent"},
+		"Apply":   {"app/palette_host.go:*App.paletteIntent"},
+	}},
+	featurePackage + "/sequence.State": {host: true, free: []string{"Result"}, steps: map[string][]string{
+		"WithCompleted": {"app/command_sequence_execution.go:*App.finishSequenceRun"},
+	}},
+
 	cliPackage + ".State": {host: true, free: []string{"ReportVisible", "Groups", "Mark"}, steps: map[string][]string{
 		"WithReport":     {"app/automation.go:*App.syncCLIUsage"},
 		"WithoutContent": {"app/automation.go:*App.reconcileAutomation"},
@@ -377,7 +416,7 @@ var controllerRules = map[string]controllerRule{
 	settingsFeature + ".State": {
 		free: []string{"Open", "Session", "Form", "LimitText", "Category", "Shows", "Lifetime", "Numbers", "Key"},
 		steps: map[string][]string{
-			"Filled":     {"app/panel_open_commands.go:*App.applyPanelOpen", "app/panel_open_commands.go:*App.resolvePanelOpen"},
+			"Filled":     {"app/panel_open_commands.go:*App.applyPanelOpen", "app/panel_open_commands.go:*App.finishPanelOpen"},
 			"WithWindow": {"app/panel_open_commands.go:*App.applyPanelOpen", "app/auxiliary_commands.go:*App.resolveAuxiliary", "app/settings_apply.go:*App.resolveSettingsApply", "app/theme_pages.go:themeSettings.Show"},
 			"WithTheme":  {"app/theme_pages.go:themeSettings.Show", "app/theme_pages.go:themeSettings.FormKey"},
 			"Rebased":    {"app/graph_spacing_commands.go:*historyHost.SetSpacing"},
@@ -773,7 +812,7 @@ var openings = map[string][]string{
 	logsFeature + ".OpenLinked":                      {"app/operations_pages.go:operationsHost.Diagnostics"},
 	logsFeature + ".CloseConsole":                    {"app/auxiliary_commands.go:*App.resolveAuxiliary"},
 
-	catalogFeature + ".Close": {"app/auxiliary_commands.go:*App.resolveAuxiliary", "app/panel_open_commands.go:*App.resolvePanelOpen", "feature/catalog/window.go:prepareOpen"},
+	catalogFeature + ".Close": {"app/auxiliary_commands.go:*App.resolveAuxiliary", "app/panel_open_commands.go:*App.finishPanelOpen", "feature/catalog/window.go:prepareOpen"},
 	catalogFeature + ".Fill":  {"app/catalog_folders.go:catalogFolders.Fill", "feature/catalog/edit.go:prepareDraft"},
 
 	connectionsFeature + ".ApplySettings": {"app/settings_apply.go:*App.resolveSettingsApply"},
@@ -936,6 +975,9 @@ func checkFeatureControllers(r *Report, packages []*appsource.Package) {
 						if pkg.Path == "xggit/internal/app" {
 							switch ast.Unparen(expr).(type) {
 							case *ast.SelectorExpr, *ast.StarExpr:
+								if writers, ok := commandWindowWriters[typeName(pkg.Info.TypeOf(expr))]; ok && !slices.Contains(writers, owner) {
+									issue("replaces command window or sequence state")
+								}
 								if writers, ok := cliWriters[typeName(pkg.Info.TypeOf(expr))]; ok && !slices.Contains(writers, owner) {
 									issue("replaces CLI state or revision")
 								}
@@ -991,6 +1033,9 @@ func checkFeatureControllers(r *Report, packages []*appsource.Package) {
 					case *ast.UnaryExpr:
 						if v.Op == token.AND && pkg.Path == "xggit/internal/app" {
 							name := typeName(pkg.Info.TypeOf(v.X))
+							if _, ok := commandWindowWriters[name]; ok && !slices.Contains(commandWindowAddresses[name], owner) {
+								issue("shares command window or sequence state")
+							}
 							if name == cliPackage+".State" || name == cliPackage+".Revision" {
 								issue("shares CLI state or revision")
 							}
@@ -1125,4 +1170,27 @@ func usedInPlace(info *types.Info, expr ast.Expr, stack []ast.Node) bool {
 	}
 	call, ok := stack[len(stack)-2].(*ast.CallExpr)
 	return ok && call.Fun == ast.Expr(sel)
+}
+
+// A whole host-runtime assignment also replaces its private feature value.
+// Direct state pointers are never needed. Views may retain a native mount
+// only at the enumerated synchronous lifecycle sites.
+var commandWindowWriters = map[string][]string{
+	featurePackage + "/palette.State":   {"app/auxiliary_commands.go:*App.resolveAuxiliary", "app/command_component_reading.go:*App.captureCommandLayout", "app/command_component_reading.go:*App.installCommandComponentReading", "app/command_host.go:*App.consumeCommandReport", "app/command_output.go:*App.setCommandPanelResult", "app/palette_host.go:*App.paletteIntent", "app/panel_open_commands.go:*App.applyPanelOpen", "app/reader_pages.go:*bodyHost.InstallReader", "app/ui_command_panel.go:*App.bindPanelPage", "app/ui_command_panel.go:*App.selectPanelCommand", "app/ui_command_persistence.go:*App.restoreCommandPanel"},
+	featurePackage + "/palette.Book":    {"app/command_component_reading.go:*App.installCommandComponentReading", "app/command_definition_drafts.go:*App.loadCommandDefinitions", "app/command_definition_drafts.go:*definitionRuntime.restoreDrafts", "app/command_host.go:*App.acceptCommandSource", "app/palette_host.go:*App.paletteIntent", "app/reader_pages.go:*bodyHost.InstallReader"},
+	featurePackage + "/palette.Library": {"app/auxiliary_commands.go:*App.resolveAuxiliary", "app/command_component_reading.go:*App.captureCommandLayout", "app/command_host.go:*App.consumeCommandReport", "app/palette_checkpoint.go:installLibraryWindow", "app/palette_host.go:*App.paletteIntent", "app/panel_open_commands.go:*App.applyPanelOpen"},
+	featurePackage + "/sequence.State":  {"app/command_sequence_execution.go:*App.finishSequenceRun"},
+
+	appsource.Path + ".uiCommandPanel":    {},
+	appsource.Path + ".definitionRuntime": {},
+	appsource.Path + ".sequenceRuntime":   {"app/command_sequence_model.go:*App.restoreSequences"},
+}
+var commandWindowAddresses = map[string][]string{
+	appsource.Path + ".uiCommandPanel": {
+		"app/ui_command_persistence.go:*App.restoreCommandPanel", "app/command_projection.go:*App.commandPanelObservation", "app/command_projection.go:*App.projectCommandPanel", "app/ui_command_panel.go:*App.selectPanelCommand", "app/clipboard_commands.go:*App.resolveClipboard", "app/command_output.go:*App.setCommandPanelResult", "app/command_output.go:*App.commandOutputToken", "app/command_component_reading.go:*App.captureCommandLayout", "app/command_result_observation.go:*App.maintainCommandPanelResult", "app/command_result_observation.go:*App.publishCommandPanelObservation",
+	},
+	appsource.Path + ".definitionRuntime": {
+		"app/command_definition_drafts.go:*App.loadCommandDefinitions", "app/command_text.go:*App.definitionText", "app/command_projection.go:*App.projectCommandLibrary", "app/reader_commands.go:*App.readerMount", "app/reader_state.go:*App.readerStates",
+	},
+	appsource.Path + ".sequenceRuntime": {"app/command_sequence_model.go:*App.sequenceState"},
 }

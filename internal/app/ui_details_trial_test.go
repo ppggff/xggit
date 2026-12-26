@@ -61,16 +61,16 @@ func TestUIDetailsLibraryRevealOnlyOnExplicitTarget(t *testing.T) {
 	tt := ui.NewTester(a.commandLibraryView, 554, 462)
 	settleKeyboard(tt)
 	p := &a.commands.library
-	if p.list.Y <= 0 || p.revealSerial == 0 {
-		t.Fatal("target outside viewport", p.list.Y, p.revealSerial)
+	if p.List().Y <= 0 || p.RevealSerial() == 0 {
+		t.Fatal("target outside viewport", p.List().Y, p.RevealSerial())
 	}
-	before := p.snapshot()
+	before := p.Save()
 	before.ListY = 18
 	n := len(a.commands.order)
-	p.restore(before)
+	*p = p.Restore(before)
 	settleKeyboard(tt)
-	if p.list.Y != 18 || p.revealSerial != 0 || len(a.commands.order) != n {
-		t.Fatal("restore moved list or replayed", p.list.Y, p.revealSerial)
+	if p.List().Y != 18 || p.RevealSerial() != 0 || len(a.commands.order) != n {
+		t.Fatal("restore moved list or replayed", p.List().Y, p.RevealSerial())
 	}
 }
 

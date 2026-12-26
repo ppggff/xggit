@@ -399,9 +399,9 @@ func TestUndoReceiptWorkspaceRoundTripKeepsDraftWithoutReplay(t *testing.T) {
 	a, s, p, wait, _ := makeLinkedUndo(t, "favorite")
 	readRun(t, a, wait, "history.undo", cmdexec.Args{})
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted undo draft"))
-	a.commands.panel.open = true
-	a.commands.panel.id = "history.redo"
-	a.commands.panel.values = map[string]string{}
+	a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
+	a.commands.panel.State = a.commands.panel.WithForm("history.redo", a.commands.panel.Values())
+	a.commands.panel.State = a.commands.panel.WithForm(a.commands.panel.ID(), map[string]string{})
 	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
 	data, err := a.workspaceSnapshot()
 	if err != nil {
@@ -415,7 +415,7 @@ func TestUndoReceiptWorkspaceRoundTripKeepsDraftWithoutReplay(t *testing.T) {
 	s.undo = restoredUndoHistory(s.undo.Entries(false), loadUndo(w.Sessions[0].Redo))
 	b := &App{prefs: a.prefs, sessions: workspacenav.Of(s), resume: &workspaceRuntime{panels: &w.Panels}}
 	b.restorePanels()
-	if !reflect.DeepEqual(before, saveUndo(s.undo.Entries(true))) || b.commands.panel.id != "history.redo" || len(b.commands.order) != 0 || p.timeline.Draft().Text() != "unsubmitted undo draft" {
+	if !reflect.DeepEqual(before, saveUndo(s.undo.Entries(true))) || b.commands.panel.ID() != "history.redo" || len(b.commands.order) != 0 || p.timeline.Draft().Text() != "unsubmitted undo draft" {
 		t.Fatal("workspace restore replayed/lost undo or drafts")
 	}
 	// Schema and original input state are not converted into executable history.

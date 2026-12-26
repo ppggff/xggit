@@ -140,5 +140,5 @@ func (a *App) navigatorCandidateIdentity(candidate navCandidate) string {
 			operation = fmt.Sprintf("%d:%d:%d:%d:%d", p.primaryJob.Seq, p.detailJob.Seq, p.fileJob.Seq, p.treeJob.Seq, p.searchJob.Seq)
 		}
 	}
-	return cmdkernel.Key([]any{operation, a.commandRun(), a.navigator.Query(), a.navigator.Category(), source(a.current()), source(candidate.Owner), pageKey, refs, candidate.ID, candidate.Kind, candidate.Target, candidate.Path, candidate.Command, candidate.Disabled, a.commands.definitions.key})
+	return cmdkernel.Key([]any{operation, a.commandRun(), a.navigator.Query(), a.navigator.Category(), source(a.current()), source(candidate.Owner), pageKey, refs, candidate.ID, candidate.Kind, candidate.Target, candidate.Path, candidate.Command, candidate.Disabled, a.commands.definitions.Key()})
 }

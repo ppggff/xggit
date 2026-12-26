@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"xggit/internal/feature/palette"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
@@ -63,15 +64,14 @@ func TestReaderMountScopesAndActualReceipts(t *testing.T) {
 				args = cmdexec.Args{Scope: "diagnostic", Target: "source"}
 			case "definition":
 				id := "user.reader-test"
-				a.commands.library.open = true
-				a.commands.library.selected = id
-				a.commands.definitions.editing = id
-				a.commands.definitions.drafts = map[string]*definitionDraft{id: {ID: id, Source: &body}}
+				a.commands.library = a.commands.library.WithVisibility(true, a.commands.library.Session())
+				a.commands.library = a.commands.library.WithSelected(id)
+				a.commands.definitions.Book = a.commands.definitions.Restore(savedDefinitionDrafts{Editing: id, Drafts: map[string]*definitionDraft{id: {ID: id, Source: &body}}})
 				a.commands.definitions.texts = map[string]*commandText{id: newCommandText("definition.json", body)}
 				args = cmdexec.Args{Scope: "definition", Source: id, Target: "source"}
 			case "command-output":
-				a.commands.panel.open = true
-				a.commands.panel.id = "ui.state"
+				a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
+				a.commands.panel.State = a.commands.panel.WithForm("ui.state", a.commands.panel.Values())
 				a.commands.panel.output = commandTextFixture("output.json", []byte(body))
 				args = cmdexec.Args{Scope: "command-output", Target: "source"}
 			}
@@ -118,7 +118,7 @@ func TestReaderMountScopesAndActualReceipts(t *testing.T) {
 			if cursor().Line != 3 {
 				t.Fatal("wrong goto target", cursor())
 			}
-			if scope == "definition" && a.commands.definitions.drafts[args.Source].Reading == nil {
+			if scope == "definition" && a.commands.definitions.Draft(args.Source).Reading == nil {
 				t.Fatal("definition reading not snapshotted")
 			}
 			state := a.UIState()
@@ -249,8 +249,8 @@ func TestReaderFocusRequestIsNotReplayedAfterRemount(t *testing.T) {
 
 func TestReaderCommandOutputQueryCannotInvalidateItself(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	a.commands.panel.open = true
-	a.commands.panel.id = "ui.state"
+	a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
+	a.commands.panel.State = a.commands.panel.WithForm("ui.state", a.commands.panel.Values())
 	a.commands.panel.output = commandTextFixture("state.json", []byte("first"))
 	before := a.UIState()
 	a.commands.panel.output = newCommandText("state.json", "second")
@@ -262,7 +262,7 @@ func TestReaderCommandOutputQueryCannotInvalidateItself(t *testing.T) {
 		t.Fatal("output reader lacks independent document token")
 	}
 	a.setCommandPanelResult(cmdexec.Result{CommandID: "ui.state", Data: after})
-	if strings.Contains(a.commands.panel.resultJSON, `"scope": "command-output"`) {
+	if strings.Contains(a.commands.panel.JSON(), `"scope": "command-output"`) {
 		t.Fatal("ui.state output recursively describes its own generation")
 	}
 	if got := a.commands.panel.result.Data.(UIStateSnapshot); len(got.Readers) != 1 {
@@ -323,11 +323,11 @@ func TestReaderDiffFieldShortcutKeepsExplicitSide(t *testing.T) {
 
 func TestReaderNonPageCannotForgeDiffSide(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	a.commands.panel.open = true
+	a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
 	a.commands.panel.output = commandTextFixture("result", []byte("cat"))
 	for _, side := range []string{"old", "new", "other"} {
 		r := a.invokeCommand("reader.control", "test", cmdexec.Args{Scope: "command-output", Target: side, Mode: "find"})
-		if r.Status != "rejected" || commandReadingValue(a.commands.panel.outputReading).FindOpen {
+		if r.Status != "rejected" || palette.ReadingValue(a.commands.panel.Reading()).FindOpen {
 			t.Fatal("fake side accepted", side, r)
 		}
 	}

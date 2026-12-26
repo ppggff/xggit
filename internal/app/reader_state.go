@@ -62,8 +62,8 @@ func (a *App) readerStates(observed *page, content *UIContentState) []UIReaderSt
 		observe(cmdexec.Args{Scope: "diagnostic", Target: "source"})
 	}
 	r := &a.commands.definitions
-	if r.texts[r.editing] != nil {
-		observe(cmdexec.Args{Scope: "definition", Source: r.editing, Target: "source"})
+	if r.texts[r.Editing()] != nil {
+		observe(cmdexec.Args{Scope: "definition", Source: r.Editing(), Target: "source"})
 	}
 	if a.commands.panel.output != nil {
 		observe(cmdexec.Args{Scope: "command-output", Target: "source"})

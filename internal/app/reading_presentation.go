@@ -11,7 +11,6 @@ import (
 	"xggit/internal/feature"
 	"xggit/internal/feature/body"
 	"xggit/internal/feature/compare"
-	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 	"xggit/internal/preferences"
@@ -561,25 +560,4 @@ func (a *App) readingPresentationAvailability(id string, p *page) string {
 
 	}
 	return ""
-}
-func (a *App) readingPresentationFormField(id, field string) bool {
-	v := a.commands.panel.values
-	if id == "history.search" || id == "history.find" {
-		return history.TermField(id, field, v)
-	}
-	if id == "editor.configure" && field == "tabWidth" {
-		return v["scope"] == "defaults"
-	}
-	if id == "image.zoom" && field == "value" {
-		return v["direction"] == "set"
-	}
-	if id == "search.input" {
-		if field == "kind" && a.panelOwnerContext() != nil && a.panelOwnerContext().current().kind == pagekind.Search {
-			return false
-		}
-		if field == "kind" || field == "regexp" {
-			return v["target"] == "" || v["target"] == "text"
-		}
-	}
-	return true
 }

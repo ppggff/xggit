@@ -350,13 +350,13 @@ func TestReferenceScopeCommandFormOnlySendsApplicableArguments(t *testing.T) {
 	if r.Status != "completed" {
 		t.Fatal(r)
 	}
-	a.commands.panel.values["mode"] = "include"
+	a.commands.panel.State = a.commands.panel.WithField("mode", "include")
 	json.Unmarshal(a.panelCommandArguments(spec.UICommandSpec), &values)
 	if values["enabled"] != true {
 		t.Fatal("include default differs from API", values)
 	}
-	a.commands.panel.values["mode"] = "all"
-	a.commands.panel.values["target"] = "unsubmitted target"
+	a.commands.panel.State = a.commands.panel.WithField("mode", "all")
+	a.commands.panel.State = a.commands.panel.WithField("target", "unsubmitted target")
 	values = map[string]any{}
 	json.Unmarshal(a.panelCommandArguments(spec.UICommandSpec), &values)
 	if _, ok := values["target"]; ok {
@@ -367,7 +367,7 @@ func TestReferenceScopeCommandFormOnlySendsApplicableArguments(t *testing.T) {
 	}
 	b := &App{prefs: defaults()}
 	b.restoreCommandPanel(a.snapshotCommandPanel())
-	if b.commands.panel.values["target"] != "unsubmitted target" || b.commands.panel.values["mode"] != "all" || len(b.commands.order) != 0 {
+	if b.commands.panel.Value("target") != "unsubmitted target" || b.commands.panel.Value("mode") != "all" || len(b.commands.order) != 0 {
 		t.Fatal("dormant draft lost or executed")
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"xggit/internal/feature/palette"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
@@ -16,7 +17,7 @@ import (
 func setDefinitionSource(t *testing.T, a *App, id, source string) *definitionDraft {
 	t.Helper()
 	auxiliaryRun(t, a, "commands.definition.draft", cmdexec.Args{Target: id, Fields: []cmdexec.FormField{{Name: "source", Value: source}}})
-	return a.commands.definitions.drafts[id]
+	return a.commands.definitions.Draft(id)
 }
 func TestDefinitionSourceMinimalSaveAndIdentity(t *testing.T) {
 	a, _, dir := definitionFixture(t)
@@ -33,7 +34,7 @@ func TestDefinitionSourceMinimalSaveAndIdentity(t *testing.T) {
 	auxiliaryRun(t, a, "commands.definition.editor", cmdexec.Args{Target: id, Mode: "format"})
 	auxiliaryRun(t, a, "commands.definition.save", cmdexec.Args{Target: id})
 	after, _ := os.ReadFile(filepath.Join(dir, "definitions.json"))
-	if string(before) != string(after) || a.commands.definitions.entry(id).record.Revision != 1 {
+	if string(before) != string(after) || a.commands.definitions.Entry(id).Record.Revision != 1 {
 		t.Fatal("format changed compiled content identity")
 	}
 	d = setDefinitionSource(t, a, id, `{"name":"two","steps":[{"command":"ui.state"},{"command":"ui.commands"}]}`)
@@ -65,7 +66,7 @@ func TestDefinitionSourceInvalidDocumentsNeverOverwrite(t *testing.T) {
 			t.Fatal("invalid source accepted", source)
 		}
 		result := a.ExecuteUICommand(a.pageCommandRequest("commands.definition.save", string(cmdexec.EncodeArgs(cmdexec.Args{Target: id}))))
-		if result.Status != "rejected" || *a.commands.definitions.drafts[id].Source != source {
+		if result.Status != "rejected" || *a.commands.definitions.Draft(id).Source != source {
 			t.Fatal("save consumed invalid draft", result)
 		}
 		after, _ := os.ReadFile(filepath.Join(dir, "definitions.json"))
@@ -79,7 +80,7 @@ func TestDefinitionSourceTemplateAndReadingCommandRoundTrip(t *testing.T) {
 	d := createDefinition(t, a, "preset")
 	id := d.ID
 	auxiliaryRun(t, a, "commands.definition.editor", cmdexec.Args{Target: id, Mode: "insert", Source: "code.search"})
-	d = a.commands.definitions.drafts[id]
+	d = a.commands.definitions.Draft(id)
 	value, issues := a.checkDefinitionDraft(d)
 	if len(value.Steps) != 2 || len(issues) == 0 || !strings.Contains(*d.Source, `"query": ""`) {
 		t.Fatal("required template placeholder missing or unexpectedly valid", value, issues)
@@ -100,7 +101,7 @@ func TestDefinitionSourceTemplateAndReadingCommandRoundTrip(t *testing.T) {
 	if !reflect.DeepEqual(before, after) {
 		t.Fatal("source/reading changed on restore", before, after)
 	}
-	other := b.definitionText(b.commands.definitions.drafts[id])
+	other := b.definitionText(b.commands.definitions.Draft(id))
 	if !reflect.DeepEqual(definitionReadingForTest(a, id), definitionReadingForTest(b, id)) || other.index.String() != ed.index.String() || len(b.commands.order) != 0 {
 		t.Fatal("editor reading was not restored directly")
 	}
@@ -114,16 +115,16 @@ func TestDefinitionSourceNativeEditsUndoAndRecoveryFocus(t *testing.T) {
 	a, _, _ := definitionFixture(t)
 	d := createDefinition(t, a, "preset")
 	id := d.ID
-	key := definitionEditorKey(id)
+	key := palette.EditorKey(id)
 	a.resume = &workspaceRuntime{restoreFocus: key, inputs: map[string]inputPosition{}, restoreInputs: map[string]inputPosition{}}
-	nativeSerial, roots := d.bodyFocusSerial, len(a.commands.order)
+	nativeSerial, roots := d.FocusSerial(), len(a.commands.order)
 	tt := ui.NewTester(func(c *ui.Context) { a.beginWorkspaceFrame(); a.commandLibraryView(c); a.endWorkspaceFrame(c) }, 1000, 700)
 	settleKeyboard(tt)
 	reading, nativeMounted := a.commandNativeBody("definition")
 	if !nativeMounted || !reading.Focused || a.keyboardSnapshot().Key != key {
 		t.Fatal("restored JSON editor did not receive focus", a.keyboardSnapshot())
 	}
-	if d.bodyFocusSerial != nativeSerial || len(a.commands.order) != roots {
+	if d.FocusSerial() != nativeSerial || len(a.commands.order) != roots {
 		t.Fatal("native definition restoration created a fresh semantic focus request")
 	}
 
@@ -131,7 +132,7 @@ func TestDefinitionSourceNativeEditsUndoAndRecoveryFocus(t *testing.T) {
 	source := "{\n  \"name\":\"unfinished\",\n  \"steps\":["
 	tt.Type(source)
 	settleKeyboard(tt)
-	if actual := a.commands.definitions.drafts[id].Source; actual == nil || *actual != source {
+	if actual := a.commands.definitions.Draft(id).Source; actual == nil || *actual != source {
 		t.Fatal("native edit was overwritten by model sync", actual)
 	}
 	tt.Key(ui.Cmd, ui.KeyZ)
@@ -156,22 +157,22 @@ func TestDefinitionSourceLargeNativeEditCopyAndOversizeRejection(t *testing.T) {
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Type(source + "\n")
 	settleKeyboard(tt)
-	if got := *a.commands.definitions.drafts[id].Source; got != source+"\n" {
+	if got := *a.commands.definitions.Draft(id).Source; got != source+"\n" {
 		t.Fatal("large native edit was rejected or overwritten", len(got))
 	}
 	auxiliaryRun(t, a, "commands.definition.edit", cmdexec.Args{Target: id, Mode: "copy"})
-	copyID := a.commands.definitions.editing
-	copy := a.commands.definitions.drafts[copyID]
+	copyID := a.commands.definitions.Editing()
+	copy := a.commands.definitions.Draft(copyID)
 	value, issues := a.checkDefinitionDraft(copy)
 	if len(issues) > 0 || value.Name != copy.Name || value.Name == "large" {
 		t.Fatal("copy source kept original name", value, issues)
 	}
 	auxiliaryRun(t, a, "commands.definition.save", cmdexec.Args{Target: copyID})
-	if a.commands.definitions.entry(copyID).record.Name != copy.Name {
+	if a.commands.definitions.Entry(copyID).Record.Name != copy.Name {
 		t.Fatal("saved copy name disagrees with source")
 	}
 	before := a.commands.definitions.snapshotDrafts()
-	result := a.ExecuteUICommand(a.pageCommandRequest("commands.definition.draft", string(cmdexec.EncodeArgs(cmdexec.Args{Target: copyID, Fields: []cmdexec.FormField{{Name: "source", Value: strings.Repeat("x", definitionSourceBytes+1)}}}))))
+	result := a.ExecuteUICommand(a.pageCommandRequest("commands.definition.draft", string(cmdexec.EncodeArgs(cmdexec.Args{Target: copyID, Fields: []cmdexec.FormField{{Name: "source", Value: strings.Repeat("x", palette.SourceBytes+1)}}}))))
 	if result.Status != "rejected" || !reflect.DeepEqual(before, a.commands.definitions.snapshotDrafts()) {
 		t.Fatal("oversized source changed draft", result)
 	}
@@ -205,7 +206,7 @@ func TestDefinitionSourceFindDoesNotSkipFirstMatchAndBadCopyKeepsText(t *testing
 	invalid := `{"name":"first","name":"second","steps":[{"command":"ui.state"}]}`
 	setDefinitionSource(t, a, id, invalid)
 	auxiliaryRun(t, a, "commands.definition.edit", cmdexec.Args{Target: id, Mode: "copy"})
-	copy := a.commands.definitions.drafts[a.commands.definitions.editing]
+	copy := a.commands.definitions.Draft(a.commands.definitions.Editing())
 	if copy.Source == nil || *copy.Source != invalid {
 		t.Fatal("copy silently repaired duplicate keys", copy.Source)
 	}
@@ -220,14 +221,14 @@ func TestDefinitionSourceToolbarFormattingDoesNotPublishOldFrame(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleKeyboard(tt)
-	if a.error != "" || !strings.Contains(*a.commands.definitions.drafts[d.ID].Source, "\n") {
+	if a.error != "" || !strings.Contains(*a.commands.definitions.Draft(d.ID).Source, "\n") {
 		t.Fatal("toolbar format submitted a stale pre-format draft", a.error)
 	}
 	if err := tt.Click("保存定义"); err != nil {
 		t.Fatal(err)
 	}
 	settleKeyboard(tt)
-	if a.error != "" || a.commands.definitions.entry(d.ID) == nil {
+	if a.error != "" || a.commands.definitions.Entry(d.ID) == nil {
 		t.Fatal("save after format failed", a.error)
 	}
 }
@@ -246,7 +247,7 @@ func TestDefinitionSourceRestoresFormerFieldFocusWithoutReplay(t *testing.T) {
 	}
 	b := &App{prefs: defaults(), resume: &workspaceRuntime{panels: &saved.Panels, inputs: saved.Inputs, restoreFocus: saved.Focus}}
 	b.restorePanels()
-	if b.resume.restoreFocus != definitionEditorKey(d.ID) || len(b.commands.order) != 0 {
+	if b.resume.restoreFocus != palette.EditorKey(d.ID) || len(b.commands.order) != 0 {
 		t.Fatal("old field focus was not transferred without execution", b.resume.restoreFocus)
 	}
 }
@@ -260,15 +261,15 @@ func TestDefinitionSourceTemplatePickerRetainsDestination(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleKeyboard(tt)
-	if a.commands.definitions.editing != id || a.commands.library.source != "builtin" {
+	if a.commands.definitions.Editing() != id || a.commands.library.Source() != "builtin" {
 		t.Fatal("template picker forgot destination")
 	}
 	if err := tt.Click("插入到当前定义"); err != nil {
 		t.Fatal(err)
 	}
 	settleKeyboard(tt)
-	value, issues := a.checkDefinitionDraft(a.commands.definitions.drafts[id])
-	if len(issues) > 0 || len(value.Steps) != 2 || a.commands.library.selected != id {
+	value, issues := a.checkDefinitionDraft(a.commands.definitions.Draft(id))
+	if len(issues) > 0 || len(value.Steps) != 2 || a.commands.library.Selected() != id {
 		t.Fatal("template picker did not return to destination", value, issues)
 	}
 }
@@ -307,7 +308,7 @@ func TestDefinitionSourceReservesApplicationCommandShortcuts(t *testing.T) {
 		settleKeyboard(tt)
 		opened := a.navigator.Open()
 		if console {
-			opened = a.commands.panel.open
+			opened = a.commands.panel.Open()
 		}
 		if !opened || ed.index.String() != before {
 			t.Fatal("editor swallowed application shortcut or deleted a line", console, a.error)
@@ -319,13 +320,13 @@ func TestDefinitionSourceLegacyDraftProjectionRetainsInvalidText(t *testing.T) {
 	a, _, _ := definitionFixture(t)
 	d := createDefinition(t, a, "preset")
 	d.Steps[0].Version, d.Steps[0].Arguments = "", "{unfinished"
-	source := definitionSource(d)
+	source := palette.Source(d)
 	var doc map[string]any
 	if json.Unmarshal([]byte(source), &doc) != nil || !strings.Contains(source, "{unfinished") || d.Steps[0].Version != "" || d.Source != nil {
 		t.Fatal("legacy unfinished values were lost or changed", source)
 	}
 	setDefinitionSource(t, a, d.ID, source)
-	if _, issues := a.checkDefinitionDraft(a.commands.definitions.drafts[d.ID]); len(issues) == 0 {
+	if _, issues := a.checkDefinitionDraft(a.commands.definitions.Draft(d.ID)); len(issues) == 0 {
 		t.Fatal("legacy invalid version was silently corrected")
 	}
 }
@@ -335,7 +336,7 @@ func TestDefinitionSourceErrorLocationsAndSyntax(t *testing.T) {
 	d := createDefinition(t, a, "preset")
 	d = setDefinitionSource(t, a, d.ID, "{\n  \"name\": \"test\",\n  \"steps\": [\n    {\"command\": 42}\n  ]\n}")
 	_, issues := a.checkDefinitionDraft(d)
-	if len(issues) == 0 || strings.Count((*d.Source)[:definitionDiagnosticOffset(*d.Source, issues[0])], "\n") != 3 {
+	if len(issues) == 0 || strings.Count((*d.Source)[:palette.DiagnosticOffset(*d.Source, issues[0])], "\n") != 3 {
 		t.Fatal("type error did not point to its line", issues)
 	}
 	if text := a.definitionText(d); text.index.String() != *d.Source {

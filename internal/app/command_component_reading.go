@@ -1,3 +1,4 @@
+// Native mount. Bind window observations and editor lifetimes to the command controls.
 package app
 
 import (
@@ -6,19 +7,20 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/commandui"
 	"xggit/internal/commandview"
+	"xggit/internal/feature/palette"
 	"xggit/internal/readingcontrol"
 )
 
 func (a *App) commandBodyBinding(scope string) (*readerMount, uint64, error) {
 	args := cmdexec.Args{Scope: scope, Target: "source"}
-	version := a.commands.panel.readingVersion
+	version := a.commands.panel.ReadingVersion()
 	if scope == "definition" {
-		args.Source = a.commands.definitions.editing
-		draft := a.commands.definitions.drafts[args.Source]
+		args.Source = a.commands.definitions.Editing()
+		draft := a.commands.definitions.Draft(args.Source)
 		if draft == nil {
 			return nil, 0, fmt.Errorf("定义正文未安装")
 		}
-		version = draft.readerEpoch
+		version = draft.ReaderEpoch()
 	}
 	mount, err := a.readerMount(args)
 	return mount, version, err
@@ -44,14 +46,14 @@ func (a *App) installCommandComponentReading(scope string, reading commandui.Bod
 	if reading.Lifetime != lifetime || reading.Identity != mount.identity || reading.ReadingVersion != version || reading.Text != mount.text.String() {
 		return fmt.Errorf("命令正文实例已变化")
 	}
-	if err := validateDefinitionSourceReading(mount.reading, reading.Reading, reading.Text); err != nil {
+	if err := palette.ValidateSourceReading(mount.reading, reading.Reading, reading.Text); err != nil {
 		return err
 	}
 	value := readingcontrol.Placed(mount.reading, reading.Reading)
 	if scope == "definition" {
-		a.commands.definitions.drafts[mount.args.Source].Reading = cloneCommandReading(&value)
+		a.commands.definitions.Book = a.commands.definitions.WithReading(mount.args.Source, value)
 	} else {
-		a.commands.panel.outputReading = cloneCommandReading(&value)
+		a.commands.panel.State = a.commands.panel.WithReading(&value)
 	}
 	return nil
 }
@@ -69,16 +71,16 @@ func (a *App) captureCommandLayout() {
 		return
 	}
 	panel, library := a.commandUI.Readings()
-	p, l := &a.commands.panel, &a.commands.library
-	if p.open && panel.Scene == a.commandPanelScene() && validCommandScroll(panel.Form, p.readingVersion) {
-		p.scroll = panel.Form
+	p, l := &a.commands.panel, a.commands.library
+	if p.Open() && panel.Scene == a.commandPanelScene() && validCommandScroll(panel.Form, p.ReadingVersion()) {
+		p.State = p.WithScroll(panel.Form)
 	}
-	if l.open && library.Scene == a.commandLibraryScene() {
-		if validCommandScroll(library.List, l.listVersion) {
-			l.list = library.List
+	if l.Open() && library.Scene == a.commandLibraryScene() {
+		if validCommandScroll(library.List, l.ListVersion()) {
+			a.commands.library = l.WithList(library.List)
 		}
-		if validCommandScroll(library.Details, l.detailsVersion) {
-			l.details = library.Details
+		if validCommandScroll(library.Details, l.DetailsVersion()) {
+			a.commands.library = a.commands.library.WithDetails(library.Details)
 		}
 	}
 	_ = a.captureCommandNativeReading("definition")
@@ -91,7 +93,7 @@ func (a *App) registerCommandNativeFocus(scope string) {
 	}
 	key, scene := "commands/output", a.commandPanelScene()
 	if scope == "definition" {
-		key = definitionEditorKey(a.commands.definitions.editing)
+		key = palette.EditorKey(a.commands.definitions.Editing())
 		scene = a.commandLibraryScene()
 	}
 	a.registerNativeKeyboard(key, "command", scene, reading.Lifetime, reading.Identity, 0)
@@ -102,10 +104,10 @@ func (a *App) releaseClosedCommandComponents() {
 		return
 	}
 	panel, library := a.commandUI.Readings()
-	if !a.commands.panel.open {
+	if !a.commands.panel.Open() {
 		a.commandUI.Release(panel.Scene)
 	}
-	if !a.commands.library.open {
+	if !a.commands.library.Open() {
 		a.commandUI.Release(library.Scene)
 	}
 }

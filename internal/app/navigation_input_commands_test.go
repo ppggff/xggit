@@ -239,23 +239,23 @@ func TestNavigationInputRecoveryPreservesNonBestChoiceAndDoesNotExecute(t *testi
 
 func TestCoordinatedCommandPrefillAndApplicationFactsStayWithParent(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	a.commands.panel.open = true
+	a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
 	a.selectPanelCommand("history.search")
 	r := auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
 	fs := presentationFacts(r, "panel.closed")
-	if len(fs) != 1 || feature.PanelFact.In(fs[0].After).Panel != "commands" || !a.settings.State.Open() || a.commands.panel.open {
+	if len(fs) != 1 || feature.PanelFact.In(fs[0].After).Panel != "commands" || !a.settings.State.Open() || a.commands.panel.Open() {
 		t.Fatal("coordinator bypassed shared close", r)
 	}
 	if len(a.operationStore().Snapshot()) != 1 {
 		t.Fatal("internal coordination created synthetic intent")
 	}
 	r = auxiliaryRun(t, a, "commands.open", cmdexec.Args{Target: "history.select", Fields: []cmdexec.FormField{{Name: "mode", Value: "range"}, {Name: "ranges", Value: `[{"first":"1","last":"2"}]`}}})
-	if !a.commands.panel.open || !a.settings.State.Open() || a.commands.panel.id != "history.select" || len(presentationFacts(r, "command.form.applied")) != 1 || len(presentationFacts(r, "panel.opened")) != 1 {
+	if !a.commands.panel.Open() || !a.settings.State.Open() || a.commands.panel.ID() != "history.select" || len(presentationFacts(r, "command.form.applied")) != 1 || len(presentationFacts(r, "panel.opened")) != 1 {
 		t.Fatal("prefill did not publish", r)
 	}
 	before := a.snapshotCommandPanel()
 	bad := a.ExecuteUICommand(a.pageCommandRequest("commands.open", `{"target":"history.search","fields":[{"name":"bogus","value":"no"}]}`))
-	if bad.Status != "rejected" || !reflect.DeepEqual(before.Values, a.commands.panel.values) {
+	if bad.Status != "rejected" || !reflect.DeepEqual(before.Values, a.commands.panel.Values()) {
 		t.Fatal("invalid prefill changed panel", bad)
 	}
 }
@@ -267,8 +267,8 @@ func TestRecordedCommandPrefillRestoresArraysWithoutRunning(t *testing.T) {
 	a.operationStore().Command(id, "history.select", "button", "recorded", json.RawMessage(`{"mode":"range","ranges":[{"first":"1","last":"2"}],"target":"pending"}`), 0)
 	a.operationStore().Finish(id, "succeeded", nil, true)
 	result := a.ExecuteUICommand(a.pageCommandRequest("commands.open", `{"operation":"`+id+`"}`))
-	if a.operations.State.Open() || !a.commands.panel.open || a.commands.panel.id != "history.select" || !strings.Contains(a.commands.panel.values["ranges"], `"first":"1"`) || len(a.commands.executions) != 1 || result.Status != "completed" || len(presentationFacts(result, "panel.closed")) != 1 {
-		t.Fatal("record inspection executed/lost structured arguments", a.commands.panel.values, a.error, result.Status, result.Error)
+	if a.operations.State.Open() || !a.commands.panel.Open() || a.commands.panel.ID() != "history.select" || !strings.Contains(a.commands.panel.Value("ranges"), `"first":"1"`) || len(a.commands.executions) != 1 || result.Status != "completed" || len(presentationFacts(result, "panel.closed")) != 1 {
+		t.Fatal("record inspection executed/lost structured arguments", a.commands.panel.Values(), a.error, result.Status, result.Error)
 	}
 }
 
@@ -307,12 +307,12 @@ func TestClosedNavigatorReleasesRepositoryContext(t *testing.T) {
 
 func TestNavigationOpenLeavesCommandLayerAndDoesNotCancelUndo(t *testing.T) {
 	a, s, _ := operationFixture(t)
-	a.commands.panel.open = true
+	a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
 	a.selectPanelCommand("navigation.open")
 	cancelled := false
 	s.undoRun.cancel = func() { cancelled = true }
 	r := auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
-	if a.commands.panel.open || !a.navigator.Open() || cancelled || len(presentationFacts(r, "panel.closed")) != 1 || len(a.operationStore().Snapshot()) != 1 {
+	if a.commands.panel.Open() || !a.navigator.Open() || cancelled || len(presentationFacts(r, "panel.closed")) != 1 || len(a.operationStore().Snapshot()) != 1 {
 		t.Fatal("navigator hidden under command layer or steered undo", r)
 	}
 }

@@ -80,9 +80,9 @@ func TestPageIsolationCommandFormRetainsTargetUntilExplicitEdit(t *testing.T) {
 	q := newPage(p.repo, "other", "history")
 	s.pages.Append(q)
 	openTestPanel(t, a, "commands.open", cmdexec.Args{Target: "sidebar.configure"})
-	captured := a.commands.panel.pageTarget
+	captured := a.commands.panel.PageTarget()
 	s.pages.SelectAt(1)
-	if a.panelOwnerContext().current() != p || a.commands.panel.pageTarget != captured {
+	if a.panelOwnerContext().current() != p || a.commands.panel.PageTarget() != captured {
 		t.Fatal("form borrowed foreground")
 	}
 	replacement := newPage(p.repo, "replacement", "history")
@@ -93,7 +93,7 @@ func TestPageIsolationCommandFormRetainsTargetUntilExplicitEdit(t *testing.T) {
 		t.Fatal("stale form targeted recreated page")
 	}
 	auxiliaryRun(t, a, "commands.form", cmdexec.Args{Mode: "edit", Fields: []cmdexec.FormField{{Name: "page", Value: q.id}}})
-	if a.commands.panel.pageTarget != q.commandInstance || a.panelOwnerContext().current() != q {
+	if a.commands.panel.PageTarget() != q.commandInstance || a.panelOwnerContext().current() != q {
 		t.Fatal("explicit form target edit did not rebind")
 	}
 }

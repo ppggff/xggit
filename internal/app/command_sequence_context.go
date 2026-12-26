@@ -1,3 +1,4 @@
+// Cross-feature coordination. Check that the selected repository and page still match the invocation.
 package app
 
 import (
@@ -6,6 +7,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/sequence"
 	"xggit/internal/feature/workspace"
 )
 
@@ -77,10 +79,10 @@ func (a *App) sequenceLeafOwner(r *commandSequenceRun, def commandDefinition, va
 		fields[param.Name] = true
 	}
 	if fields["repository"] && repository == "" {
-		values["repository"], _ = sequenceJSON(a.repositoryCommandKey(owner))
+		values["repository"], _ = sequence.JSON(a.repositoryCommandKey(owner))
 	}
 	if fields["page"] && pageID == "" {
-		values["page"], _ = sequenceJSON(p.id)
+		values["page"], _ = sequence.JSON(p.id)
 	}
 	if (!fields["repository"] || pageScoped && !fields["page"]) && (a.current() != owner || owner.current() != p && !(r.plan.replay != nil && !pageScoped)) {
 		return nil, nil, fmt.Errorf("组合的当前页面已切换，请显式指定目标")

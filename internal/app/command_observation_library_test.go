@@ -9,16 +9,17 @@ import (
 func commandObservationFixture() *App {
 	a := stateScaleFixture("history", 1)
 	entries := []definitionEntry{
-		{id: "user.live", name: "Live", kind: "preset", record: &userCommandDefinition{Version: 1, Revision: 2, ID: "user.live", Kind: "preset", Name: "Live"}},
-		{id: "user.saved", name: "Saved", kind: "composite", record: &userCommandDefinition{Version: 1, ID: "user.saved", Kind: "composite", Name: "Saved", Archived: true}},
-		{id: "user.old", name: "Older", kind: "opaque", issues: []definitionIssue{{Message: "不可用"}}},
+		{ID: "user.live", Name: "Live", Kind: "preset", Record: &userCommandDefinition{Version: 1, Revision: 2, ID: "user.live", Kind: "preset", Name: "Live"}},
+		{ID: "user.saved", Name: "Saved", Kind: "composite", Record: &userCommandDefinition{Version: 1, ID: "user.saved", Kind: "composite", Name: "Saved", Archived: true}},
+		{ID: "user.old", Name: "Older", Kind: "opaque", Issues: []definitionIssue{{Message: "不可用"}}},
 	}
-	a.commands.definitions.entries = entries
-	a.commands.definitions.drafts = map[string]*definitionDraft{
+	a.commands.definitions.Book = a.commands.definitions.WithEntries(entries)
+	drafts := map[string]*definitionDraft{
 		"user.live":  {ID: "user.live", Name: "新名", Kind: "preset"},
 		"user.saved": {ID: "user.saved", Name: "Ignored", Kind: "composite"},
 		"user.new":   {ID: "user.new", Name: "   ", Kind: "composite"},
 	}
+	a.commands.definitions.Book = a.commands.definitions.WithDrafts(drafts)
 	return a
 }
 
@@ -39,7 +40,7 @@ func TestCommandObservationPreservesUserDefinitionsDraftsAndFilters(t *testing.T
 			{"builtin", "query", "ui.state", []string{"ui.state"}},
 		} {
 			p := &a.commands.library
-			p.source, p.kind, p.query, p.selected = tc.source, tc.kind, tc.query, "user.saved"
+			*p = p.WithFilter(tc.source, tc.kind, tc.query).WithSelected("user.saved")
 			fields := a.commandObservationSpecs()
 			got := a.commandLibraryStateFrom(fields)
 			if got.SelectedMissing || got.Total != len(fields.builtins)+4 || !reflect.DeepEqual(got.Matching, tc.want) {
@@ -57,13 +58,17 @@ func TestCommandObservationPreservesUserDefinitionsDraftsAndFilters(t *testing.T
 	// A definition revision and a draft edit both matter even with a filter
 	// that hides them. Neither is allowed to change the other.
 	prev := a.uiStateToken()
-	a.commands.definitions.entries[0].record.Revision++
+	entries := a.commands.definitions.Entries()
+	entries[0].Record.Revision++
+	a.commands.definitions.Book = a.commands.definitions.WithEntries(entries)
 	if a.uiStateToken() == prev {
 		t.Fatal("user definition ignored")
 	}
 	prev = a.uiStateToken()
-	a.commands.definitions.drafts["user.live"].Name = "Updated"
-	if a.uiStateToken() == prev || a.commands.definitions.entries[0].name != "Live" {
+	drafts := a.commands.definitions.Save()
+	drafts.Drafts["user.live"].Name = "Updated"
+	a.commands.definitions.Book = a.commands.definitions.WithDrafts(drafts.Drafts)
+	if a.uiStateToken() == prev || a.commands.definitions.Entries()[0].Name != "Live" {
 		t.Fatal("hidden draft lost or published")
 	}
 }
@@ -74,7 +79,7 @@ func BenchmarkCommandObservationLibrary(b *testing.B) {
 	} {
 		b.Run(tc.name, func(b *testing.B) {
 			a := commandObservationFixture()
-			a.commands.library.query = tc.query
+			a.commands.library = a.commands.library.WithQuery(tc.query)
 			initial := a.uiStateToken()
 			b.ReportAllocs()
 			for b.Loop() {

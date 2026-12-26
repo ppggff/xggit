@@ -6,9 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	"maps"
-	"reflect"
-	"slices"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
@@ -16,13 +13,6 @@ import (
 	"xggit/internal/feature/logs"
 )
 
-type UICommandFormState struct {
-	ID     string `json:"id"`
-	Token  string `json:"token"`
-	Key    string `json:"key"`
-	Fields int    `json:"fieldCount"`
-	Bytes  int    `json:"bytes"`
-}
 type auxiliaryIntent struct {
 	messageRead    *historyMetadataRequest
 	step           *feature.Step // instead of kind and swap
@@ -43,25 +33,9 @@ func auxiliaryCommand(id string) bool {
 	if id == "notification.history" {
 		return true
 	}
-	return catalogClosureCommand(id) || panelOpenCommand(id) || id == "commands.output" || id == "commands.sequence.cancel" || id == "commands.form" || id == "panel.close" || definitionCommand(id) || commandLibraryCommand(id) || draftCommand(id)
+	return catalogClosureCommand(id) || panelOpenCommand(id) || id == "panel.close" || draftCommand(id)
 }
-func formState(id string, values map[string]string) UICommandFormState {
-	v := UICommandFormState{ID: id, Key: cmdkernel.Key(values), Fields: len(values)}
-	for k, s := range values {
-		v.Bytes += len(k) + len(s)
-	}
-	return v
-}
-func (a *App) commandFormState() UICommandFormState {
-	p := &a.commands.panel
-	v := formState(p.id, p.values)
-	v.Token = fmt.Sprintf("form:%s:%d:%s", a.commandRun(), p.formRevision, cmdkernel.Key(struct{ ID, Key string }{v.ID, v.Key}))
-	return v
-}
-func formAux(id string, values map[string]string, visible bool) *feature.PanelSummary {
-	v := formState(id, values)
-	return &feature.PanelSummary{Panel: "commands", Visible: visible, CommandID: v.ID, Key: v.Key, Fields: v.Fields, Bytes: v.Bytes}
-}
+func (a *App) commandFormState() UICommandFormState { return a.commands.panel.Summary(a.commandRun()) }
 func (a *App) panelAux(panel string) (*feature.PanelSummary, error) {
 	v := &feature.PanelSummary{Panel: panel}
 	switch panel {
@@ -69,11 +43,9 @@ func (a *App) panelAux(panel string) (*feature.PanelSummary, error) {
 		x := a.activity.State.PanelSummary()
 		v = &x
 	case "command-library":
-		v = libraryAux(a.commands.library.snapshot())
-		v.Session = a.commands.library.panelSession
+		v = a.commands.library.Fact()
 	case "commands":
-		v = formAux(a.commands.panel.id, a.commands.panel.values, a.commands.panel.open)
-		v.Session = a.commands.panel.panelSession
+		v = a.commands.panel.Fact()
 	case "catalog":
 		x := a.catalog.State.Summary()
 		v = &x
@@ -145,33 +117,6 @@ func (a *App) resolveAuxiliary(id string, args cmdexec.Args) (*auxiliaryIntent, 
 	if panelOpenCommand(id) {
 		return a.resolvePanelOpen(id, args)
 	}
-	if id == "commands.output" {
-		return a.resolveCommandOutput(args)
-	}
-	if id == "commands.sequence.cancel" {
-		r := a.commands.sequences.live[args.Target]
-		if r == nil {
-			if _, known := a.sequenceResult(args.Target); known {
-				return &auxiliaryIntent{kind: "sequence.cancel.requested", changed: false, swap: func() {}}, nil
-			}
-			return nil, fmt.Errorf("组合已结束或运行摘要已不存在")
-		}
-		return &auxiliaryIntent{kind: "sequence.cancel.requested", changed: true, after: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&feature.PanelSummary{Panel: "command-sequence", CommandID: args.Target})}}, swap: func() {
-			a.stopSequence(r, "canceled", &cmdkernel.Error{Code: "canceled", Message: a.tr("用户取消了组合")})
-		}}, nil
-	}
-	if commandLibraryCommand(id) {
-		return a.resolveCommandLibrary(id, args)
-	}
-	if definitionCommand(id) {
-		v, err := a.resolveDefinition(id, args)
-		if v != nil {
-			swap := v.swap
-			v.swap = func() { swap(); a.commands.definitions.revision++ }
-		}
-		return v, err
-	}
-
 	if draftCommand(id) {
 		return a.resolveDraft(id, args)
 	}
@@ -232,13 +177,10 @@ func (a *App) resolveAuxiliary(id string, args cmdexec.Args) (*auxiliaryIntent, 
 				a.activity.State = a.activity.State.WithOpen(false, after.Session)
 			case "command-library":
 				a.captureCommandLayout()
-				a.commands.library.panelSession = after.Session
-				a.commands.library.open = false
-				a.commands.library.revision++
+				a.commands.library = a.commands.library.Close(after.Session)
 			case "commands":
 				a.captureCommandLayout()
-				a.commands.panel.panelSession = after.Session
-				a.commands.panel.open = false
+				a.commands.panel.State = a.commands.panel.WithVisibility(false, after.Session)
 			case "ssh":
 				a.stopSSHWindow()
 				form := a.connections.State.Form()
@@ -270,71 +212,7 @@ func (a *App) resolveAuxiliary(id string, args cmdexec.Args) (*auxiliaryIntent, 
 		}
 		return v, nil
 	}
-	if args.Mode != "select" && args.Mode != "edit" {
-		return nil, fmt.Errorf("表单操作无效")
-	}
-	p := &a.commands.panel
-	if args.ProjectionToken != "" && args.ProjectionToken != a.commandFormState().Token {
-		return nil, fmt.Errorf("命令表单已变化，请重新查询")
-	}
-	target, values := p.id, maps.Clone(p.values)
-	if args.Mode == "select" {
-		target = args.Target
-		if _, ok := a.formDefinition(target); !ok {
-			return nil, fmt.Errorf("未知表单命令")
-		}
-		values = a.commandFormDefaults(target)
-	} else if !p.open || args.Target != "" && args.Target != p.id {
-		return nil, fmt.Errorf("目标命令表单已关闭或变化")
-	}
-	d, ok := a.formDefinition(target)
-	if !ok {
-		return nil, fmt.Errorf("请选择表单命令")
-	}
-	if values == nil {
-		values = map[string]string{}
-	}
-	if args.Mode == "edit" && len(args.Fields) == 0 {
-		return nil, fmt.Errorf("请提供参数草稿")
-	}
-	if len(args.Fields) > 128 {
-		return nil, fmt.Errorf("参数草稿过多")
-	}
-	seen := map[string]bool{}
-	for _, field := range args.Fields {
-		if seen[field.Name] {
-			return nil, fmt.Errorf("参数草稿重复：%s", field.Name)
-		}
-		seen[field.Name] = true
-		index := slices.IndexFunc(d.Parameters, func(p feature.Parameter) bool { return p.Name == field.Name })
-		if index < 0 {
-			return nil, fmt.Errorf("未知草稿参数：%s", field.Name)
-		}
-		param := d.Parameters[index]
-		if param.Type == "boolean" && (field.Value != "" || param.Required) {
-			if field.Value != "true" && field.Value != "false" {
-				return nil, fmt.Errorf("布尔草稿需要 true 或 false：%s", field.Name)
-			}
-		}
-		if len(param.Enum) > 0 && field.Value != "" && !slices.Contains(param.Enum, field.Value) {
-			return nil, fmt.Errorf("参数草稿选项无效：%s", field.Name)
-		}
-		values[field.Name] = field.Value
-	}
-	feature.PanelFact.Set(&v.before, formAux(p.id, p.values, p.open))
-	feature.PanelFact.Set(&v.after, formAux(target, values, p.open))
-	v.kind, v.changed = "command.form.applied", args.Mode == "select" || p.id != target || !reflect.DeepEqual(p.values, values)
-	v.swap = func() {
-		if args.Mode == "select" {
-			p.inputSession++
-		}
-		p.id, p.values = target, values
-		if args.Mode == "select" || seen["page"] || seen["repository"] {
-			a.bindPanelPage()
-		}
-		p.formRevision++
-	}
-	return v, nil
+	return nil, fmt.Errorf("未知面板命令")
 }
 func (a *App) newAuxiliaryExecution(result cmdexec.Result, v *auxiliaryIntent) (*cmdexec.Execution, error) {
 	plan, err := a.beginAuxiliary(v)
@@ -461,10 +339,6 @@ func (a *App) coordinatePanelClose(e *cmdexec.Execution, panel string) error {
 		e.Fail("coordination_failed", err.Error())
 	}
 	return err
-}
-
-func auxiliaryFormField(id, field string) bool {
-	return id != "commands.form" || field != "projectionToken"
 }
 
 func featureDismissCommand(id string, args cmdexec.Args) bool {

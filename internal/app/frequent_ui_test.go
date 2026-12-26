@@ -120,12 +120,12 @@ func TestFrequentUIKeyboardFlowMatrix(t *testing.T) {
 					}
 					tt.Key(ui.Cmd|ui.Shift, ui.KeyK)
 					settleKeyboard(tt)
-					if !a.commands.panel.open || tt.Focused(a.tr("路径 fuzzy 查询")) {
+					if !a.commands.panel.Open() || tt.Focused(a.tr("路径 fuzzy 查询")) {
 						t.Fatal("picker retained focus through command panel")
 					}
 					tt.Key(0, ui.KeyEscape)
 					settleKeyboard(tt)
-					if a.commands.panel.open || !versionWindow(a).Open {
+					if a.commands.panel.Open() || !versionWindow(a).Open {
 						t.Fatal("Esc closed both layers or left command panel open")
 					}
 					if !tt.Focused(a.tr("路径 fuzzy 查询")) {

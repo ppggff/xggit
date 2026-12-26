@@ -89,10 +89,10 @@ func (a *App) resolveClipboard(args cmdexec.Args) (*clipboardIntent, error) {
 			}
 		case "command-result":
 			p := &a.commands.panel
-			if p.resultJSON == "" || target != "" && target != p.result.RequestID {
+			if p.JSON() == "" || target != "" && target != p.result.RequestID {
 				return nil, fmt.Errorf("命令结果已变化，请重新选择")
 			}
-			text, target = p.resultJSON, p.result.RequestID
+			text, target = p.JSON(), p.result.RequestID
 		case "operation":
 			r, ok := a.operations.Listed(target)
 			if !ok {
@@ -341,10 +341,7 @@ func (a *App) writeClipboardIntent(e *cmdexec.Execution) error {
 	})
 }
 
-func clipboardFormField(id, field string, values map[string]string) bool {
-	if id != "clipboard.copy" {
-		return true
-	}
+func clipboardFormField(field string, values map[string]string) bool {
 	kind := values["kind"]
 	if kind == "notification" {
 		return field != "repository" && field != "page" && field != "scope"
@@ -367,7 +364,7 @@ func (a *App) clipboardSuggestions(field string) []string {
 	if field == "revision" {
 		return nil
 	} // A content digest, never a Git revision.
-	values := a.commands.panel.values
+	values := a.commands.panel.Values()
 	if values["scope"] == "message-panel" {
 		if a.messagePanel.Open() {
 			return []string{a.messagePanel.Commit().OID}

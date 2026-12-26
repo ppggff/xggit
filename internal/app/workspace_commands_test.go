@@ -128,11 +128,11 @@ func TestWorkspacePageCloseUndoAndRecoveryKeepDrafts(t *testing.T) {
 		t.Fatal("close/undo lost page identity or draft")
 	}
 	openTestPanel(t, a, "commands.open", cmdexec.Args{Target: "page.close"})
-	a.commands.panel.values["page"] = q.id
+	a.commands.panel.State = a.commands.panel.WithField("page", q.id)
 	draft := a.snapshotCommandPanel()
 	b := &App{prefs: defaults()}
 	b.restoreCommandPanel(draft)
-	if b.commands.panel.id != "page.close" || b.commands.panel.values["page"] != q.id || len(b.commands.executions) != 0 {
+	if b.commands.panel.ID() != "page.close" || b.commands.panel.Value("page") != q.id || len(b.commands.executions) != 0 {
 		t.Fatal("close draft replayed")
 	}
 	if !reflect.DeepEqual(decoded.Query, snapshot.Query) {
@@ -279,7 +279,7 @@ func TestWorkspaceFormRetainsPageSelectionAndLateRepositoryChecks(t *testing.T) 
 	s.pages.Append(q)
 	check := func(id string, values map[string]string, want string) {
 		t.Helper()
-		a.commands.panel.values = values
+		a.commands.panel.State = a.commands.panel.WithForm(a.commands.panel.ID(), values)
 		d, ok := findCommand(id)
 		if !ok {
 			t.Fatal(id)

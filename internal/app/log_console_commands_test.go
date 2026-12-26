@@ -121,7 +121,7 @@ func TestLogConsoleOptionalFenceKeepsArgumentFreeNavigatorCommandsDirect(t *test
 				t.Fatal("optional fence changed argument-free launch", id)
 			}
 			a.executeNavigator(navCandidate{Kind: "command", Command: id})
-			if a.commands.panel.open {
+			if a.commands.panel.Open() {
 				t.Fatal("argument-free navigation opened a form")
 			}
 			if id == "diagnostics.close" && a.logs.State.Open() || id == "diagnostics.filters.clear" && a.logs.State.Query() != "" || id == "diagnostics.detail.close" && a.logs.State.DetailOpen() {

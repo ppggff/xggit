@@ -1,3 +1,4 @@
+// Native mount. Bind window observations and editor lifetimes to the command controls.
 package app
 
 import (
@@ -5,15 +6,14 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"xggit/internal/feature/palette"
+	"xggit/internal/feature/sequence"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/commanddefs"
 	"xggit/internal/commandview"
-	"xggit/internal/feature"
-	"xggit/internal/feature/history"
 	"xggit/internal/feature/keyboard"
-	"xggit/internal/feature/search"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -30,10 +30,10 @@ type commandFrame struct {
 }
 
 func (a *App) commandPanelScene() string {
-	return fmt.Sprintf("%s:command-panel:%d", a.commandRun(), a.commands.panel.panelSession)
+	return fmt.Sprintf("%s:command-panel:%d", a.commandRun(), a.commands.panel.Session())
 }
 func (a *App) commandLibraryScene() string {
-	return fmt.Sprintf("%s:command-library:%d:%p", a.commandRun(), a.commands.library.panelSession, a.commands.definitions.store)
+	return fmt.Sprintf("%s:command-library:%d:%p", a.commandRun(), a.commands.library.Session(), a.commands.definitions.store)
 }
 func (a *App) commandPanelProjectionToken() string {
 	token, _ := a.commandPanelObservation()
@@ -49,12 +49,12 @@ func (a *App) commandPanelObservation() (string, commandObservation) {
 			source += fmt.Sprintf("/%s:%d:%p", page.id, page.commandInstance, page)
 		}
 	}
-	run, form, result := a.commandRun(), a.commandFormState().Token, p.resultKey+":"+p.result.Status
+	run, form, result := a.commandRun(), a.commandFormState().Token, p.OutputKey()+":"+p.result.Status
 	context, choices := a.commandExecutionContext()
 	return cmdkernel.Key(struct {
 		Run, Form, Result, Source, Context string
 		Session                            uint64
-	}{run, form, result, source, context, p.panelSession}), choices
+	}{run, form, result, source, context, p.Session()}), choices
 }
 func commandReaderFieldKey(args cmdexec.Args, kind string) string {
 	return "reader/" + cmdkernel.Key(struct{ Scope, Repository, Page, Source, Side, Kind string }{args.Scope, args.Repository, args.Page, args.Source, args.Target, kind})
@@ -85,15 +85,15 @@ func (a *App) commandProjection(c *ui.Context, library bool) commandFrame {
 	paint := a.paint(c)
 	values.Style = commandview.Style{MenuDecorated: paint.Decorated("action.border"), InputDecorated: paint.Decorated("input.border"), PrimaryDecorated: paint.Decorated("primary"), MenuBorder: paint.Widget("action.border"), InputBorder: paint.Widget("input.border"), PrimaryBackground: paint.Widget("primary.background"), PrimaryHover: paint.Widget("primary.hover"), PrimaryPressed: paint.Widget("primary.pressed"), PrimaryText: paint.Widget("primary.text")}
 	if library {
-		f.session = a.commands.library.panelSession
+		f.session = a.commands.library.Session()
 		a.projectCommandLibrary(c, &f, &values)
 	} else {
-		f.session = a.commands.panel.panelSession
+		f.session = a.commands.panel.Session()
 		a.projectCommandPanel(c, &f, &values)
 	}
 	if library {
 		for id, ed := range a.commands.definitions.texts {
-			if a.commands.definitions.drafts[id] != nil && ed != nil && ed.index != nil {
+			if a.commands.definitions.HasDraft(id) && ed != nil && ed.index != nil {
 				values.LiveBodies = append(values.LiveBodies, fmt.Sprintf("%s:definition:%s", a.commandRun(), ed.lifetime))
 			}
 		}
@@ -117,7 +117,7 @@ func (a *App) projectCommandPanel(c *ui.Context, f *commandFrame, values *comman
 	t := func(key string) string { return localize(c.Locale(), key) }
 
 	token, choices := a.commandPanelObservation()
-	v := commandview.Panel{Scene: a.commandPanelScene(), Token: token, CommandID: p.id, Open: p.open, Running: p.result.Status == "accepted", HasResult: p.resultJSON != "", Caption: a.commandResultCaption(p.result), OutputLimited: p.outputLimited, OutputExpanded: p.outputExpanded, OutputToken: a.commandOutputToken(), Reading: commandview.Reading{X: p.scroll.X, Y: p.scroll.Y, Version: p.readingVersion}}
+	v := commandview.Panel{Scene: a.commandPanelScene(), Token: token, CommandID: p.ID(), Open: p.Open(), Running: p.result.Status == "accepted", HasResult: p.JSON() != "", Caption: a.commandResultCaption(p.result), OutputLimited: p.Limited(), OutputExpanded: p.Expanded(), OutputToken: a.commandOutputToken(), Reading: commandview.Reading{X: p.Scroll().X, Y: p.Scroll().Y, Version: p.ReadingVersion()}}
 	if p.result.CommandID == "" {
 		v.Caption = ""
 	}
@@ -140,56 +140,57 @@ func (a *App) projectCommandPanel(c *ui.Context, f *commandFrame, values *comman
 		}
 		v.Commands = append(v.Commands, commandview.Choice{ID: id, Label: label})
 	}
-	d, ok := a.formDefinition(p.id)
+	d, ok := a.formDefinition(p.ID())
 	if !ok {
-		v.CommandLabel, v.Disabled = p.id, t("所选命令已不可用")
+		v.CommandLabel, v.Disabled = p.ID(), t("所选命令已不可用")
 	} else {
-		v.CommandLabel = t(d.Title) + " · " + p.id
+		v.CommandLabel = t(d.Title) + " · " + p.ID()
 		v.Disabled = a.commandFormDisabled(d)
+		form := commandFormFor(p.ID())
+		fields := p.Values()
 		for _, param := range d.Parameters {
-			if !auxiliaryFormField(p.id, param.Name) || !clipboardFormField(p.id, param.Name, p.values) || !preferenceFormField(p.id, param.Name, p.values) || !a.readingPresentationFormField(p.id, param.Name) || !catalogWriteFormField(p.id, param.Name, p.values) {
+			if !form.shows(a, param.Name, fields) {
 				continue
 			}
-			if p.id == "history.fold" && !history.FoldField(p.values["mode"], param.Name) || p.id == "history.scope" && !history.ScopeField(p.values["mode"], param.Name) || p.id == "search.select" && !search.AsksToSelect(param.Name, p.values["mode"]) || p.id == "history.select" && !history.SelectionField(p.values["mode"], param.Name) {
-				continue
-			}
-			field := commandview.Field{Name: param.Name, Kind: param.Type, Label: t(param.Title), Title: t(param.Title), Value: p.values[param.Name], Lifetime: a.textLifetime("commands/argument/" + param.Name)}
+			field := commandview.Field{Name: param.Name, Kind: param.Type, Label: t(param.Title), Title: t(param.Title), Value: p.Value(param.Name), Lifetime: a.textLifetime("commands/argument/" + param.Name)}
 			if param.Required {
 				field.Title += " *"
 			}
-			if p.id == "catalog.edit" && param.Name == "direction" {
-				field.Choices = append(field.Choices, commandview.Choice{ID: "", Label: t("编辑属性")})
+			if form.extraChoice != nil {
+				if label := form.extraChoice(param.Name); label != "" {
+					field.Choices = append(field.Choices, commandview.Choice{ID: "", Label: t(label)})
+				}
 			}
 			for _, choice := range param.Enum {
-				field.Choices = append(field.Choices, commandview.Choice{ID: choice, Label: commandEnumLabel(choice, c.Locale())})
+				field.Choices = append(field.Choices, commandview.Choice{ID: choice, Label: palette.EnumLabel(choice, c.Locale(), localize)})
 			}
-			for _, suggestion := range a.commandSuggestions(p.id, param.Name) {
-				field.Suggestions = append(field.Suggestions, commandview.Choice{ID: suggestion, Label: a.commandSuggestionLabel(p.id, suggestion)})
+			for _, suggestion := range a.commandSuggestions(p.ID(), param.Name) {
+				field.Suggestions = append(field.Suggestions, commandview.Choice{ID: suggestion, Label: a.commandSuggestionLabel(p.ID(), suggestion)})
 			}
 			v.Fields = append(v.Fields, field)
 		}
 		expected := a.uiStateToken()
-		f.execute = UICommandRequest{Version: UICommandSchema, ID: p.id, Arguments: a.panelCommandArguments(d), Expected: &expected, Source: "console"}
+		f.execute = UICommandRequest{Version: UICommandSchema, ID: p.ID(), Arguments: a.panelCommandArguments(d), Expected: &expected, Source: "console"}
 	}
 	if run, ok := a.sequenceResult(p.result.RequestID); ok {
-		v.Sequence = fmt.Sprintf(t("%s · %d / %d"), t(sequenceStatusLabel(run.Status)), run.Completed, run.Total)
+		v.Sequence = fmt.Sprintf(t("%s · %d / %d"), t(sequence.StatusLabel(run.Status)), run.Completed, run.Total)
 		v.SequenceID, v.SequenceRunning = run.RequestID, run.Status == "accepted"
 		v.CurrentStep = a.sequenceCurrentStep(run)
 	}
-	if p.outputLimited && !p.outputExpanded {
-		v.OutputHint = fmt.Sprintf(t("结果较大，仅预览前 %d KiB；复制命令结果可获取完整 JSON（%d 字节）"), commandPreviewBytes/1024, len(p.resultJSON))
+	if p.Limited() && !p.Expanded() {
+		v.OutputHint = fmt.Sprintf(t("结果较大，仅预览前 %d KiB；复制命令结果可获取完整 JSON（%d 字节）"), palette.PreviewBytes/1024, len(p.JSON()))
 	}
 	f.output = p.output
 	values.Panel = v
-	values.Output = a.projectCommandBody(c, p.output, cmdexec.Args{Scope: "command-output", Target: "source"}, p.readingVersion, p.bodyFocusSerial, 0, p.bodyReveal)
+	values.Output = a.projectCommandBody(c, p.output, cmdexec.Args{Scope: "command-output", Target: "source"}, p.ReadingVersion(), p.FocusSerial(), 0, p.Reveal())
 }
 func (a *App) projectCommandLibrary(c *ui.Context, f *commandFrame, values *commandview.Values) {
-	p, r := &a.commands.library, &a.commands.definitions
+	p, r := a.commands.library, &a.commands.definitions
 	t := func(key string) string { return localize(c.Locale(), key) }
 	state, titles := a.matchCommandLibrary(a.commandObservationSpecs(), true)
-	lib := commandview.Library{RevealSerial: p.revealSerial, NoRowHover: a.prefs.NoListHover("command-library"), Scene: a.commandLibraryScene(), Token: state.Token, Open: p.open, Query: p.query, QueryLifetime: a.textLifetime("command-library/query"), Kind: state.Kind, Source: state.Source, Selected: state.Selected, Missing: state.SelectedMissing, List: commandview.Reading{X: p.list.X, Y: p.list.Y, Version: p.listVersion}, Details: commandview.Reading{X: p.details.X, Y: p.details.Y, Version: p.detailsVersion}}
+	lib := commandview.Library{RevealSerial: p.RevealSerial(), NoRowHover: a.prefs.NoListHover("command-library"), Scene: a.commandLibraryScene(), Token: state.Token, Open: p.Open(), Query: p.Query(), QueryLifetime: a.textLifetime("command-library/query"), Kind: state.Kind, Source: state.Source, Selected: state.Selected, Missing: state.SelectedMissing, List: commandview.Reading{X: p.List().X, Y: p.List().Y, Version: p.ListVersion()}, Details: commandview.Reading{X: p.Details().X, Y: p.Details().Y, Version: p.DetailsVersion()}}
 	for _, kind := range []string{"all", "action", "query", "preset", "composite"} {
-		lib.Kinds = append(lib.Kinds, commandview.Choice{ID: kind, Label: t(commandKindLabel(kind))})
+		lib.Kinds = append(lib.Kinds, commandview.Choice{ID: kind, Label: t(palette.KindLabel(kind))})
 	}
 	for _, source := range []struct{ ID, Label string }{{"all", "全部来源"}, {"builtin", "内置"}, {"user", "用户"}, {"archived", "归档"}} {
 		lib.Sources = append(lib.Sources, commandview.Choice{ID: source.ID, Label: t(source.Label)})
@@ -201,83 +202,83 @@ func (a *App) projectCommandLibrary(c *ui.Context, f *commandFrame, values *comm
 		title := titles[id]
 		lib.Rows = append(lib.Rows, commandview.Row{ID: id, Title: title, Label: title + " · " + id})
 	}
-	f.draft = r.drafts[r.editing]
+	f.draft = r.Draft(r.Editing())
 	if f.draft != nil {
 		values.Definition.ID, values.Definition.Token = f.draft.ID, a.definitionDraftToken(f.draft)
 	}
-	draft, entry := r.drafts[p.selected], r.entry(p.selected)
+	draft, entry := r.Draft(p.Selected()), r.Entry(p.Selected())
 	lib.User = draft != nil || entry != nil
-	if draft != nil && r.editing == draft.ID {
+	if draft != nil && r.Editing() == draft.ID {
 		ed := a.definitionText(draft)
 		f.source = ed
 		_, issues := a.checkDefinitionDraft(draft)
-		definition := commandview.Definition{ID: draft.ID, Token: a.definitionDraftToken(draft), Visible: true, Folded: len(commandReadingValue(draft.Reading).Folds) > 0, CanSave: len(issues) == 0 && a.definitionDirty(draft) && r.store != nil, RunDisabled: a.definitionRunDisabled(draft), Shortcut: a.savedDefinitionShortcut(draft.ID)}
-		values.Source = a.projectCommandBody(c, ed, cmdexec.Args{Scope: "definition", Source: draft.ID, Target: "source"}, draft.readerEpoch, draft.bodyFocusSerial, draft.nativeRejectSerial, draft.bodyReveal)
-		source := definitionSource(draft)
+		definition := commandview.Definition{ID: draft.ID, Token: a.definitionDraftToken(draft), Visible: true, Folded: len(palette.ReadingValue(draft.Reading).Folds) > 0, CanSave: len(issues) == 0 && a.definitionDirty(draft) && r.store != nil, RunDisabled: a.definitionRunDisabled(draft), Shortcut: a.savedDefinitionShortcut(draft.ID)}
+		values.Source = a.projectCommandBody(c, ed, cmdexec.Args{Scope: "definition", Source: draft.ID, Target: "source"}, draft.ReaderEpoch(), draft.FocusSerial(), draft.RejectSerial(), draft.Reveal())
+		source := palette.Source(draft)
 		for _, issue := range issues {
-			offset := definitionDiagnosticOffset(source, issue)
+			offset := palette.DiagnosticOffset(source, issue)
 			nativeOffset := offset - strings.Count(source[:min(len(source), offset)], "\r\n")
 			values.Source.Notes = append(values.Source.Notes, commandview.Note{Start: nativeOffset, End: min(len(values.Source.Text), nativeOffset+1), Message: a.definitionIssueText(issue.Message), Source: "xggit"})
 		}
 		if len(issues) > 0 {
 			issue := issues[0]
-			offset := definitionDiagnosticOffset(source, issue)
+			offset := palette.DiagnosticOffset(source, issue)
 			definition.IssueLine = strings.Count(source[:min(len(source), offset)], "\n") + 1
 			definition.Issue = fmt.Sprintf(t("第 %d 行：%s"), definition.IssueLine, a.definitionIssueText(issue.Message))
 		}
 		values.Definition = definition
 	} else if !lib.Missing {
 		if lib.User {
-			lib.Title, lib.Subtitle = p.selected, "preset"
+			lib.Title, lib.Subtitle = p.Selected(), "preset"
 			if entry != nil {
-				lib.Title, lib.Subtitle = entry.name, entry.kind
+				lib.Title, lib.Subtitle = entry.Name, entry.Kind
 			} else {
 				lib.Title, lib.Subtitle = draft.Name, draft.Kind
 			}
-			lib.Subtitle = t("用户") + " · " + t(commandKindLabel(lib.Subtitle))
-			lib.Shortcut = a.savedDefinitionShortcut(p.selected)
-			lib.CanEdit, lib.CanCopy = entry == nil || entry.record != nil, entry == nil || entry.record != nil
+			lib.Subtitle = t("用户") + " · " + t(palette.KindLabel(lib.Subtitle))
+			lib.Shortcut = a.savedDefinitionShortcut(p.Selected())
+			lib.CanEdit, lib.CanCopy = entry == nil || entry.Record != nil, entry == nil || entry.Record != nil
 			if entry != nil {
-				if entry.record != nil {
-					lib.Revision = strconv.FormatUint(entry.record.Revision, 10)
-					lib.CanRestore = entry.record.Archived
-					lib.CanArchive = !entry.record.Archived
-					lib.ArchiveDisabled = len(r.usedBy(p.selected)) > 0
-					lib.Information = append(lib.Information, commandview.Line{Text: fmt.Sprintf(t("修订 %d"), entry.record.Revision), Muted: true})
-					for i, step := range entry.record.Steps {
+				if entry.Record != nil {
+					lib.Revision = strconv.FormatUint(entry.Record.Revision, 10)
+					lib.CanRestore = entry.Record.Archived
+					lib.CanArchive = !entry.Record.Archived
+					lib.ArchiveDisabled = len(r.UsedBy(p.Selected())) > 0
+					lib.Information = append(lib.Information, commandview.Line{Text: fmt.Sprintf(t("修订 %d"), entry.Record.Revision), Muted: true})
+					for i, step := range entry.Record.Steps {
 						lib.Information = append(lib.Information, commandview.Line{Text: fmt.Sprintf("%d. %s", i+1, step.Command), Font: "monospace"})
 					}
-					used := r.usedBy(p.selected)
+					used := r.UsedBy(p.Selected())
 					if len(used) > 0 {
 						lib.Information = append(lib.Information, commandview.Line{Text: t("使用方"), Bold: true})
 						for _, id := range used {
 							label := id
-							if e := r.entry(id); e != nil {
-								label = e.name
+							if e := r.Entry(id); e != nil {
+								label = e.Name
 							}
 							lib.Information = append(lib.Information, commandview.Line{Text: label})
 						}
 					}
 				}
-				for _, issue := range entry.issues {
+				for _, issue := range entry.Issues {
 					lib.Information = append(lib.Information, commandview.Line{Text: a.definitionIssueText(issue.Message), Warning: true})
 				}
-				if len(entry.issues) == 0 {
-					lib.Information = append(lib.Information, commandview.Line{Text: a.sequenceDisabled(p.selected), Warning: true})
+				if len(entry.Issues) == 0 {
+					lib.Information = append(lib.Information, commandview.Line{Text: a.sequenceDisabled(p.Selected()), Warning: true})
 				}
 			}
-			if r.status != "" {
-				lib.Information = append(lib.Information, commandview.Line{Text: r.status, Warning: true})
+			if r.Status() != "" {
+				lib.Information = append(lib.Information, commandview.Line{Text: r.Status(), Warning: true})
 			}
-			lib.Disabled = a.sequenceDisabled(p.selected)
+			lib.Disabled = a.sequenceDisabled(p.Selected())
 			lib.CanOpen = lib.Disabled == ""
 		} else {
 			var spec UICommandSpec
-			if d, ok := findCommand(p.selected); ok {
+			if d, ok := findCommand(p.Selected()); ok {
 				spec = a.builtinCommandSpec(d)
 			}
 			lib.Title, lib.Subtitle = spec.Title, spec.ID
-			lib.Metadata = t("内置") + " · " + t(commandKindLabel(spec.Definition.Kind)) + fmt.Sprintf(" · v%d", spec.Definition.Version)
+			lib.Metadata = t("内置") + " · " + t(palette.KindLabel(spec.Definition.Kind)) + fmt.Sprintf(" · v%d", spec.Definition.Version)
 			lib.CanInsert = f.draft != nil
 			if lib.CanInsert {
 				lib.InsertTarget = f.draft.Name
@@ -308,24 +309,11 @@ func (a *App) projectCommandLibrary(c *ui.Context, f *commandFrame, values *comm
 				lib.Information = append(lib.Information, commandview.Line{Text: t("无需参数"), Muted: true, Size: 12})
 			} else {
 				lib.Information = append(lib.Information, commandview.Line{Text: t("参数"), Bold: true, Size: 12})
-				lib.Information = append(lib.Information, commandParameterInformation(spec.Parameters, 0)...)
+				lib.Information = append(lib.Information, palette.ParameterInformation(spec.Parameters, 0)...)
 			}
 		}
 	}
 	values.Library = lib
-}
-func commandParameterInformation(parameters []feature.Parameter, depth int) []commandview.Line {
-	lines := []commandview.Line{}
-	for _, parameter := range parameters {
-		name := parameter.Name + " · " + parameter.Type
-		if parameter.Required {
-			name += " *"
-		}
-		indent := depth * (depth + 1) / 2
-		lines = append(lines, commandview.Line{Text: parameter.Title, Bold: parameter.Required, Depth: indent, Parameter: name, Options: strings.Join(parameter.Enum, " · ")})
-		lines = append(lines, commandParameterInformation(parameter.Fields, depth+1)...)
-	}
-	return lines
 }
 
 // Command parameters may target any domain. Bind pending Execute gestures to

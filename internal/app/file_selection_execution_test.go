@@ -266,18 +266,18 @@ func TestTagOpenStablePublicEntryFreezesObjectAndPalette(t *testing.T) {
 		}
 	}
 	openTestPanel(t, a, "commands.open", cmdexec.Args{Target: "tag.open"})
-	if a.commands.panel.values["revision"] != "" {
+	if a.commands.panel.Value("revision") != "" {
 		t.Fatal("implicit tag CAS")
 	}
-	a.commands.panel.values["target"] = ref.Name
-	a.commands.panel.values["revision"] = ref.ObjectOID
+	a.commands.panel.State = a.commands.panel.WithField("target", ref.Name)
+	a.commands.panel.State = a.commands.panel.WithField("revision", ref.ObjectOID)
 	panel := a.snapshotCommandPanel()
 	b := &App{}
 	b.restoreCommandPanel(panel)
-	if b.commands.panel.values["target"] != ref.Name || b.commands.panel.values["revision"] != ref.ObjectOID || len(b.commands.executions) != 0 {
+	if b.commands.panel.Value("target") != ref.Name || b.commands.panel.Value("revision") != ref.ObjectOID || len(b.commands.executions) != 0 {
 		t.Fatal("command draft recovery replayed or lost CAS")
 	}
-	a.commands.panel.open = false
+	a.commands.panel.State = a.commands.panel.WithVisibility(false, a.commands.panel.Session())
 	q := fileSelectionQueue(a)
 	r := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: ref.Name, Page: p.id, Revision: ref.ObjectOID}))))
 	dest := s.current()

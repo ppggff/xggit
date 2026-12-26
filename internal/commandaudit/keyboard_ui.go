@@ -198,7 +198,7 @@ func keyboardHostSource(r *Report, rel string, file *ast.File) {
 		ast.Inspect(fn.Body, func(n ast.Node) bool {
 			if call, ok := n.(*ast.CallExpr); ok {
 				callee := callName(call.Fun)
-				if fn.Name.Name == "installWorkspaceInputReading" && !slices.Contains([]string{"a.discardReplacedPickerRestore", "a.ensureKeyboardUI", "append", "keyboardview.NewInputInstall", "a.workspaceModalOpen", "a.keyboardUI.InstallInputs", "delete"}, callee) {
+				if fn.Name.Name == "installWorkspaceInputReading" && !slices.Contains([]string{"a.discardReplacedPickerRestore", "a.ensureKeyboardUI", "append", "keyboardview.NewInputInstall", "a.workspaceModalOpen", "a.commands.panel.Open", "a.keyboardUI.InstallInputs", "delete"}, callee) {
 					issue("snapshot input installer executes business helper")
 				}
 				if slices.Contains([]string{"keyboardui.New", "keyboardui.RegisterShortcuts", "keyboardcommand.NewClient"}, callee) && !slices.Contains([]string{"internal/app/keyboard_host.go"}, rel) {

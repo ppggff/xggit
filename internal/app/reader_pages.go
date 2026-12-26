@@ -66,20 +66,9 @@ func (h *bodyHost) InstallReader(r body.ReaderRequest, u body.ReaderUpdate) {
 	case "diagnostic":
 		a.logs.State = a.logs.State.WithReaderCommand(u.Reading, u.Reveal, u.FocusText)
 	case "definition":
-		d := a.commands.definitions.drafts[m.args.Source]
-		d.Reading = cloneCommandReading(&u.Reading)
-		d.readerEpoch++
-		d.bodyReveal = u.Reveal
-		if u.FocusText {
-			d.bodyFocusSerial++
-		}
+		a.commands.definitions.Book = a.commands.definitions.WithReaderAction(m.args.Source, u.Reading, u.Reveal, u.FocusText)
 	case "command-output":
-		a.commands.panel.outputReading = cloneCommandReading(&u.Reading)
-		a.commands.panel.readingVersion++
-		a.commands.panel.bodyReveal = u.Reveal
-		if u.FocusText {
-			a.commands.panel.bodyFocusSerial++
-		}
+		a.commands.panel.State = a.commands.panel.WithReaderAction(u.Reading, u.Reveal, u.FocusText)
 	}
 	if u.Focus != "" {
 		a.readerFocus = readerFocusRequest{Token: m.identity, Kind: u.Focus, Serial: a.readerFocus.Serial + 1}

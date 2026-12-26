@@ -13,6 +13,8 @@ func adapterMembers(pkg, adapter string) string {
 	switch adapter {
 	case "xggit/internal/stdreader":
 		switch pkg {
+		case "palette":
+			return "ReadingState"
 		case "app", "commandview", "filebodyview", "logs", "logview":
 			return "ReadingState DiffReadingState ReadingOrigin DiffHunkRange DiffRegion"
 		case "body":

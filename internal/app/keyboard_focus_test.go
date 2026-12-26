@@ -86,10 +86,10 @@ func TestKeyboardFocusRevealsPanelsAndRejectsUnavailableTargets(t *testing.T) {
 	if p.info.Hidden() || p.filesHidden {
 		t.Fatal("files not revealed")
 	}
-	a.commands.panel.open = true
+	a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
 	themeRun(t, a, "ui.focus", cmdexec.Args{Target: "history"})
 	settleKeyboard(tt)
-	if a.commands.panel.open || a.UIState().Focus.Region != "history" {
+	if a.commands.panel.Open() || a.UIState().Focus.Region != "history" {
 		t.Fatal("command panel did not hand off focus")
 	}
 	installSettingsViewFixture(a)
@@ -306,7 +306,7 @@ func TestKeyboardRestoreWaitsForCommandPanel(t *testing.T) {
 	if a.resume.restoreFocus != pageFocusKey(p, "query") || tt.Focused("历史搜索") {
 		t.Fatal("restoration entered or was consumed behind command panel")
 	}
-	a.commands.panel.open = false
+	a.commands.panel.State = a.commands.panel.WithVisibility(false, a.commands.panel.Session())
 	settleKeyboard(tt)
 	if !tt.Focused("历史搜索") || a.resume.restoreFocus != "" {
 		t.Fatal("focus did not restore when its region became available")

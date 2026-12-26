@@ -157,7 +157,7 @@ func TestFeatureRulesAndPreparationSeeTheNamedPage(t *testing.T) {
 	repository := s.repo.Identity()
 	form := func(id string, values map[string]string) string {
 		asked = ""
-		a.commands.panel.values = values
+		a.commands.panel.State = a.commands.panel.WithForm(a.commands.panel.ID(), values)
 		d, _ := findCommand(id)
 		return a.commandFormDisabled(d.UICommandSpec)
 	}

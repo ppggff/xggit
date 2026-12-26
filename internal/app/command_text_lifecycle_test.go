@@ -2,6 +2,7 @@ package app
 
 import (
 	"testing"
+	"xggit/internal/feature/palette"
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
@@ -11,7 +12,7 @@ import (
 func TestCommandUIExternalABACannotReauthorizeUnpublishedNativeInput(t *testing.T) {
 	a, _, _ := definitionFixture(t)
 	d := createDefinition(t, a, "preset")
-	source := definitionSource(d)
+	source := palette.Source(d)
 	a.commandUI = commandui.New()
 	consume := true
 	tt := ui.NewTester(func(c *ui.Context) {
@@ -34,7 +35,7 @@ func TestCommandUIExternalABACannotReauthorizeUnpublishedNativeInput(t *testing.
 	roots := len(a.commands.order)
 	consume = true
 	tt.Frame()
-	if definitionSource(a.commands.definitions.drafts[d.ID]) != source || len(a.commands.order) != roots {
+	if palette.Source(a.commands.definitions.Draft(d.ID)) != source || len(a.commands.order) != roots {
 		t.Fatal("new content identity reauthorized an old native candidate")
 	}
 }
@@ -68,13 +69,13 @@ func TestCommandUIExternalCloseArchivesFinalNativeReading(t *testing.T) {
 
 func TestCommandUIExternalCloseArchivesOutputAndRestoresWithoutExecution(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	a.commands.panel.open = true
+	a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
 	a.selectPanelCommand("ui.state")
 	a.setCommandPanelResult(cmdexec.Result{CommandID: "ui.state", Status: "completed", Data: "short result"})
-	value := commandReadingValue(a.commands.panel.outputReading)
+	value := palette.ReadingValue(a.commands.panel.Reading())
 	value.Y = 1e9
-	a.commands.panel.outputReading = cloneCommandReading(&value)
-	a.commands.panel.readingVersion++
+	a.commands.panel.State = a.commands.panel.WithReading(&value)
+	a.commands.panel.State = a.commands.panel.WithReaderAction(palette.ReadingValue(a.commands.panel.Reading()), a.commands.panel.Reveal(), false)
 	a.commandUI = commandui.New()
 	_ = ui.NewTester(func(c *ui.Context) {
 		frame := a.commandProjection(c, false)

@@ -1,13 +1,12 @@
-package app
+package palette
 
 import (
 	"slices"
 	"strings"
-
 	"xggit/internal/fuzzymatch"
 )
 
-const commandSuggestionLimit = 200
+const SuggestionLimit = 200
 
 type commandSuggestionMatch struct {
 	value string
@@ -26,9 +25,9 @@ func compareCommandSuggestion(a, b commandSuggestionMatch) int {
 
 // A complete input selects the unfiltered menu, even if the exact
 // candidate arrives last. Defer ranking while all values still fit.
-type commandSuggestionList struct {
+type Suggestions struct {
 	needle  string
-	first   [commandSuggestionLimit]string
+	first   [SuggestionLimit]string
 	count   int
 	sorted  bool
 	ranking *commandSuggestionScores
@@ -36,13 +35,13 @@ type commandSuggestionList struct {
 
 type commandSuggestionScores struct {
 	term, field fuzzymatch.Text
-	matches     [commandSuggestionLimit]commandSuggestionMatch
+	matches     [SuggestionLimit]commandSuggestionMatch
 	matched     int
 }
 
 // Sort and deduplicate the first group once. Subsequent candidates
 // enter in order only while they can still reach the menu.
-func (s *commandSuggestionList) prepare() {
+func (s *Suggestions) prepare() {
 	if !s.sorted {
 		first := s.first[:s.count]
 		slices.Sort(first)
@@ -51,9 +50,9 @@ func (s *commandSuggestionList) prepare() {
 	}
 }
 
-func (s *commandSuggestionList) add(values ...string) {
+func (s *Suggestions) add(values ...string) {
 	// An entire batch may already be available, e.g. previous request IDs.
-	if s.needle != "" && len(values) > commandSuggestionLimit && slices.Contains(values, s.needle) {
+	if s.needle != "" && len(values) > SuggestionLimit && slices.Contains(values, s.needle) {
 		s.needle = ""
 	}
 	for _, value := range values {
@@ -97,7 +96,7 @@ func (s *commandSuggestionList) add(values ...string) {
 func (s *commandSuggestionScores) score(value string) {
 	// Avoid decoding a long field for a sparse miss. A dense search
 	// can score each field directly after filling the visible window.
-	if s.matched < commandSuggestionLimit && len(s.term.RemainingAfter(value)) > 0 {
+	if s.matched < SuggestionLimit && len(s.term.RemainingAfter(value)) > 0 {
 		return
 	}
 	s.field = s.field[:0].AppendLower(value)
@@ -120,7 +119,7 @@ func (s *commandSuggestionScores) keep(row commandSuggestionMatch) {
 	}
 }
 
-func (s *commandSuggestionList) values() []string {
+func (s *Suggestions) Values() []string {
 	s.prepare()
 	if s.needle == "" {
 		out := make([]string, s.count)
@@ -150,3 +149,9 @@ func (s *commandSuggestionScores) values() []string {
 	}
 	return out
 }
+
+func NewSuggestions(needle string) *Suggestions { return &Suggestions{needle: needle} }
+func (s *Suggestions) Add(values ...string)     { s.add(values...) }
+
+func (s *Suggestions) Needle() string { return s.needle }
+func (s *Suggestions) ShowAll()       { s.needle = "" }

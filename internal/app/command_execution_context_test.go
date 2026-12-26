@@ -18,8 +18,8 @@ func TestCommandExecutionObservationIncludesPublicTargetInputs(t *testing.T) {
 	for _, kind := range []string{"history", "exact", "search", "diff"} {
 		a := stateScaleFixture(kind, 5)
 		a.commands.definitions = commandObservationFixture().commands.definitions
-		a.commands.panel.id = "commands.open"
-		a.commands.panel.open = true
+		a.commands.panel.State = a.commands.panel.WithForm("commands.open", a.commands.panel.Values())
+		a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
 		s := a.current()
 		background := newPage(s.repo, "other", "history")
 		{
@@ -111,7 +111,7 @@ func TestCommandExecutionContextTracksUnfocusedPagesAndSelection(t *testing.T) {
 	assertChanged("empty query")
 	a.prefs.Language = "en"
 	assertChanged("language")
-	a.commands.panel.resultJSON = "output only"
+	a.commands.panel.State, _ = a.commands.panel.WithResult([]byte("output only"))
 	if before := a.commandPanelProjectionToken(); before != key {
 		t.Fatal("panel output retargeted execute")
 	}
@@ -134,7 +134,7 @@ func TestCommandExecutionGestureRejectsPageChanges(t *testing.T) {
 			auxiliaryRun(t, a, "commands.open", cmdexec.Args{Target: "commands.library.open"})
 			tt := ui.NewTester(a.commandPanelView, 1000, 700)
 			bounds, ok := tt.Find("执行命令")
-			if !ok || a.commands.library.open {
+			if !ok || a.commands.library.Open() {
 				t.Fatal("execution fixture")
 			}
 			tt.Press(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
@@ -152,10 +152,10 @@ func TestCommandExecutionGestureRejectsPageChanges(t *testing.T) {
 			tt.Release(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
 			settleKeyboard(tt)
 			if change == "stable" {
-				if !a.commands.library.open || len(a.commands.order) != roots+1 {
+				if !a.commands.library.Open() || len(a.commands.order) != roots+1 {
 					t.Fatal("stable execute lost", len(a.commands.order)-roots, a.error)
 				}
-			} else if a.commands.library.open || len(a.commands.order) != roots {
+			} else if a.commands.library.Open() || len(a.commands.order) != roots {
 				t.Fatal("stale gesture retargeted", change)
 			}
 		})

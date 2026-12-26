@@ -19,12 +19,7 @@ func contract(availability feature.AvailabilityID, state feature.StateID, result
 	return commandContract{availability, state, result}
 }
 
-type UICommandContract struct {
-	Ancillary    []feature.StateContract  `json:"ancillary,omitempty"`
-	Availability string                   `json:"availability"`
-	State        feature.StateContract    `json:"state"`
-	Result       cmdkernel.ResultContract `json:"result"`
-}
+type UICommandContract = feature.CommandContract
 
 const (
 	stateCompanions  feature.StateID = "original-execution-companions"
@@ -40,8 +35,8 @@ const (
 
 	stateSettingsDraft feature.StateID = feature.StateSettingsDraft
 	stateCatalog       feature.StateID = feature.StateCatalog
-	stateCommandPanel  feature.StateID = "command-panel"
-	stateDefinitions   feature.StateID = "command-definitions"
+	stateCommandPanel  feature.StateID = feature.StateCommandPanel
+	stateDefinitions   feature.StateID = feature.StateCommandDefinitions
 
 	stateTasks feature.StateID = "task-lifetime"
 )
@@ -59,9 +54,8 @@ var commandStateContracts = map[feature.StateID]feature.StateContract{
 	statePageListReading:               {ID: string(statePageListReading), Owners: []string{"page"}, Fields: []string{"repositories.pages.reading", "repositories.pages.collaboration"}, Default: "新页面列表默认从顶部阅读", Save: "在工作区保存现有的列表阅读位置", SaveFailure: "保留上一份有效工作区快照和本次已发布位置", Restore: "直接安装所在页的阅读位置，不重放双击或选择"},
 	stateReader:                        {ID: string(stateReader), Owners: []string{"page", "file", "current-run"}, Fields: []string{"readers", "repositories.pages.reading", "diagnostics", "commandOutput", "commandDefinitions"}, Default: "各所属文档唯一Reading默认；原生组件私有IME/光标/Undo", Save: "原页面/文件或所属面板的Reading；原生姿态仅受限回收", SaveFailure: "保旧有效快照和实际Reading前缀；失败不改变其它文档", Restore: "直接安装原文档Reading，不执行查找/跳行/折叠命令"},
 
-	stateCatalog:                {ID: string(stateCatalog), Owners: []string{"application-settings", "repository", "current-run"}, Fields: []string{"catalog", "repositories", "draftForms", "sshConnections"}, Default: "原repocatalog默认/来源身份及空独立草稿；活动Binding只当前运行", Save: "原catalog存储及workspace面板草稿；验证成功后正式提交", SaveFailure: "原条目/有效文件保持，保实际前缀/草稿；原执行失败", Restore: "直接安装catalog与草稿；不探测/连接/提交来源，不借旧Binding续任务"},
-	stateCommandPanel:           {ID: string(stateCommandPanel), Owners: []string{"current-run"}, Fields: []string{"commandForm", "commandOutput", "commandLibrary", "commandSequences", "panels", "notifications"}, Default: "原表单/空结果和面板默认；通知历史为空并收起", Save: "原workspace表单/阅读及最近50条通知历史；执行、当前弹出和通知展开不保存", SaveFailure: "保未提交参数和真实执行前缀、旧有效快照", Restore: "直接安装只读历史及原表单/阅读，不重弹通知、执行选中命令或继续组合"},
-	stateDefinitions:            {ID: string(stateDefinitions), Owners: []string{"application-settings", "current-run"}, Fields: []string{"commandDefinitions", "userShortcuts", "readers", "commandLibrary"}, Default: "原定义目录/空新建草稿；Source与Reading唯一Core归属", Save: "原定义存储与workspace草稿/阅读；明确save才保存定义和绑定", SaveFailure: "保原已保存定义/绑定、未提交Source和实际前缀", Restore: "直接安装定义/草稿/阅读；不保存草稿、不执行组合/步骤"},
+	stateCatalog: {ID: string(stateCatalog), Owners: []string{"application-settings", "repository", "current-run"}, Fields: []string{"catalog", "repositories", "draftForms", "sshConnections"}, Default: "原repocatalog默认/来源身份及空独立草稿；活动Binding只当前运行", Save: "原catalog存储及workspace面板草稿；验证成功后正式提交", SaveFailure: "原条目/有效文件保持，保实际前缀/草稿；原执行失败", Restore: "直接安装catalog与草稿；不探测/连接/提交来源，不借旧Binding续任务"},
+
 	feature.StateExternalOutput: {ID: string(feature.StateExternalOutput), Owners: []string{"current-run"}, Fields: []string{"exportNotice", "commandOutput", "panels"}, Default: "无待执行复制/导出；显式冻结原目标/载荷", Save: "只显式外部目标/实际收据；原面板关闭/Reading沿原workspace", SaveFailure: "真实外部完成前缀保留；失败不得伪造输出或删除用户数据", Restore: "不重放复制/导出/对话框，不保存资源任务"},
 
 	stateTasks: {ID: string(stateTasks), Owners: []string{"current-run"}, Fields: []string{"jobs", "updates", "diagnostics", "commandSequences"}, Default: "当前运行无旧任务；原execution/target/job代次/Binding限定寿命", Save: "不保存任务/取消意图为待执行动作；实际记录按原operation存储", SaveFailure: "保实际事实与原事务取消结算，不伪造业务成功", Restore: "不恢复旧执行/PID/取消请求；独立读取按保存目标重新取得资源"},
@@ -174,17 +168,7 @@ func (c commandContract) info() UICommandContract {
 		info.Ancillary = []feature.StateContract{commandStateContracts[stateCompanions]}
 		info.Result.Effects = append(slices.Clone(info.Result.Effects), commandAncillaryEffects...)
 	}
-	return info.clone()
-}
-func (v UICommandContract) clone() UICommandContract {
-	v.State.Owners, v.State.Fields = slices.Clone(v.State.Owners), slices.Clone(v.State.Fields)
-	v.Ancillary = slices.Clone(v.Ancillary)
-	for i := range v.Ancillary {
-		v.Ancillary[i].Owners = slices.Clone(v.Ancillary[i].Owners)
-		v.Ancillary[i].Fields = slices.Clone(v.Ancillary[i].Fields)
-	}
-	v.Result.Effects, v.Result.TaskPolicies = slices.Clone(v.Result.Effects), slices.Clone(v.Result.TaskPolicies)
-	return v
+	return info.Clone()
 }
 
 var commandAncillaryEffects = []string{"panel.closed", "panel.focus.deferred", "settings.closed", "titlebar.usage.saved", "task.cancel.requested", "panel.task.cancel.requested"}

@@ -68,7 +68,7 @@ App.historyReportKey history runtime - 0
 App.historyUI history runtime - 0
 App.historyWake history runtime - 0
 App.bindingFactory kernel runtime - 0
-App.commands kernel runtime Panels.Commands,Panels.CommandDefinitions,Panels.CommandSequences,Panels.CommandLibrary 106
+App.commands kernel runtime Panels.Commands,Panels.CommandDefinitions,Panels.CommandSequences,Panels.CommandLibrary 58
 App.taskBinding kernel runtime - 8
 App.taskExecutor kernel runtime - 8
 App.taskSourceID kernel runtime - 8

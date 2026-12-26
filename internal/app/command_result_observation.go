@@ -14,10 +14,10 @@ type commandPanelObservation struct {
 
 func (a *App) maintainCommandPanelResult(now time.Time) {
 	p := &a.commands.panel
-	if a.closing || !p.open || p.result.Status != "accepted" || p.result.RequestID == "" || now.Sub(p.lastPoll) <= time.Second {
+	if a.closing || !p.Open() || p.result.Status != "accepted" || p.result.RequestID == "" || now.Sub(p.lastPoll) <= time.Second {
 		return
 	}
-	observation := commandPanelObservation{run: a.commandRun(), session: p.panelSession, request: p.result.RequestID}
+	observation := commandPanelObservation{run: a.commandRun(), session: p.Session(), request: p.result.RequestID}
 	p.lastPoll = now
 	result, ok := a.UICommandResult(observation.request)
 	if !ok {
@@ -29,7 +29,7 @@ func (a *App) maintainCommandPanelResult(now time.Time) {
 
 func (a *App) publishCommandPanelObservation(v commandPanelObservation) bool {
 	p := &a.commands.panel
-	if a.closing || !p.open || v.request == "" || a.commandRun() != v.run || p.panelSession != v.session || p.result.RequestID != v.request || p.result.Status != "accepted" || v.result.RequestID != v.request {
+	if a.closing || !p.Open() || v.request == "" || a.commandRun() != v.run || p.Session() != v.session || p.result.RequestID != v.request || p.result.Status != "accepted" || v.result.RequestID != v.request {
 		return false
 	}
 	a.setCommandPanelResult(v.result)

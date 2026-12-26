@@ -1,3 +1,4 @@
+// Native mount. Bind window observations and editor lifetimes to the command controls.
 package app
 
 import (
@@ -22,14 +23,14 @@ func (a *App) commandFrameValid(f commandFrame) bool {
 		return false
 	}
 	if f.library {
-		return a.commands.library.open && a.commands.library.panelSession == f.session
+		return a.commands.library.Open() && a.commands.library.Session() == f.session
 	}
-	return a.commands.panel.open && a.commands.panel.panelSession == f.session
+	return a.commands.panel.Open() && a.commands.panel.Session() == f.session
 }
 func (a *App) acceptCommandSource(f commandFrame, body commandui.BodyReading) error {
 	v := f.model.Values()
 	original := v.Source
-	if !f.library || !v.Definition.Visible || f.source == nil || a.commands.definitions.drafts[v.Definition.ID] != f.draft || f.source != a.commands.definitions.texts[v.Definition.ID] || body.Identity != original.Identity || body.Lifetime != original.Lifetime || body.ReadingVersion != original.ReadingVersion {
+	if !f.library || !v.Definition.Visible || f.source == nil || !a.commands.definitions.SameDraft(v.Definition.ID, f.draft) || f.source != a.commands.definitions.texts[v.Definition.ID] || body.Identity != original.Identity || body.Lifetime != original.Lifetime || body.ReadingVersion != original.ReadingVersion {
 		return fmt.Errorf("原定义输入已失效")
 	}
 	reading, err := json.Marshal(definitionSourceReading{Identity: original.Identity, Reading: body.Reading})
@@ -40,7 +41,7 @@ func (a *App) acceptCommandSource(f commandFrame, body commandui.BodyReading) er
 	if !a.commandFrameValid(f) {
 		return fmt.Errorf("原定义输入现场已变化")
 	}
-	current := a.commands.definitions.drafts[v.Definition.ID]
+	current := a.commands.definitions.Draft(v.Definition.ID)
 	if current == nil {
 		return fmt.Errorf("原定义已关闭")
 	}
@@ -51,9 +52,10 @@ func (a *App) acceptCommandSource(f commandFrame, body commandui.BodyReading) er
 		return fmt.Errorf("原定义正文已替换")
 	}
 	if !accepted {
-		current.nativeRejectSerial++
+		a.commands.definitions.Book = a.commands.definitions.WithRejectedEdit(current.ID)
+		current = a.commands.definitions.Draft(current.ID)
 	}
-	outcome := commandview.SourceOutcome{Scene: v.Library.Scene, Lifetime: body.Lifetime, BeforeIdentity: body.Identity, Identity: mount.identity, Candidate: body.Text, InputVersion: body.InputVersion, Text: ed.index.String(), ReadingVersion: current.readerEpoch, ResetSerial: current.nativeRejectSerial, Reading: mount.reading, DraftToken: a.definitionDraftToken(current), LibraryToken: a.commandLibraryToken(), Accepted: accepted}
+	outcome := commandview.SourceOutcome{Scene: v.Library.Scene, Lifetime: body.Lifetime, BeforeIdentity: body.Identity, Identity: mount.identity, Candidate: body.Text, InputVersion: body.InputVersion, Text: ed.index.String(), ReadingVersion: current.ReaderEpoch(), ResetSerial: current.RejectSerial(), Reading: mount.reading, DraftToken: a.definitionDraftToken(current), LibraryToken: a.commandLibraryToken(), Accepted: accepted}
 	a.commandUI.SourceOutcome(outcome)
 	if result.Error != nil {
 		return fmt.Errorf("%s", result.Error.Message)
@@ -100,7 +102,7 @@ func (a *App) consumeCommandReport(f commandFrame, report commandui.Report) erro
 				return err
 			}
 			expected = a.commandFrameToken(f.library)
-			draftToken = a.definitionDraftToken(a.commands.definitions.drafts[v.Definition.ID])
+			draftToken = a.definitionDraftToken(a.commands.definitions.Draft(v.Definition.ID))
 			m, _, err := a.commandBodyBinding(scope)
 			if err != nil {
 				return err
@@ -125,22 +127,22 @@ func (a *App) consumeCommandReport(f commandFrame, report commandui.Report) erro
 				}
 				expected = a.commandFrameToken(f.library)
 				if f.library {
-					draftToken = a.definitionDraftToken(a.commands.definitions.drafts[v.Definition.ID])
+					draftToken = a.definitionDraftToken(a.commands.definitions.Draft(v.Definition.ID))
 				}
 			}
 		}
 	}
 	if f.library {
-		p := &a.commands.library
-		if !validCommandScroll(report.ListReading, p.listVersion) || !validCommandScroll(report.DetailReading, p.detailsVersion) {
+		p := a.commands.library
+		if !validCommandScroll(report.ListReading, p.ListVersion()) || !validCommandScroll(report.DetailReading, p.DetailsVersion()) {
 			return fmt.Errorf("无效命令库阅读位置")
 		}
-		p.list, p.details = report.ListReading, report.DetailReading
+		a.commands.library = p.WithList(report.ListReading).WithDetails(report.DetailReading)
 	} else {
 		if !validCommandScroll(report.PanelReading, v.Panel.Reading.Version) {
 			return fmt.Errorf("无效命令表单阅读位置")
 		}
-		a.commands.panel.scroll = report.PanelReading
+		a.commands.panel.State = a.commands.panel.WithScroll(report.PanelReading)
 	}
 	if report.FocusConsumed != 0 && report.FocusConsumed == a.readerFocus.Serial && a.readerFocus.Token == report.FocusIdentity {
 		a.readerFocus.Token, a.readerFocus.Kind = "", ""
@@ -341,13 +343,13 @@ func (a *App) consumeCommandReport(f commandFrame, report commandui.Report) erro
 		}
 		expected = a.commandFrameToken(f.library)
 		if f.library && v.Definition.ID != "" {
-			draftToken = a.definitionDraftToken(a.commands.definitions.drafts[v.Definition.ID])
+			draftToken = a.definitionDraftToken(a.commands.definitions.Draft(v.Definition.ID))
 		}
 	}
 	return nil
 }
 func (a *App) commandConsoleView(c *ui.Context, library bool) {
-	if library && !a.commands.library.open || !library && !a.commands.panel.open {
+	if library && !a.commands.library.Open() || !library && !a.commands.panel.Open() {
 		return
 	}
 	if a.commandUI == nil {

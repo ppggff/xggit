@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"xggit/internal/feature/body"
+	"xggit/internal/feature/palette"
 	"xggit/internal/filebodyview"
 	"xggit/internal/pagekind"
 	"xggit/internal/readtarget"
@@ -23,11 +24,11 @@ func captureBodyReading(p *page, v *pageReading) {
 		// from the same installed snapshot; this is data, never a pending action.
 		saved := pending.readingWithPageContext(p)
 		v.SourceDigest, v.DiffDigest = saved.SourceDigest, saved.DiffDigest
-		v.Code = cloneCommandReading(saved.Code)
+		v.Code = palette.CloneReading(saved.Code)
 		if saved.Diff != nil {
 			diff := *saved.Diff
 			for i := range diff.Sides {
-				diff.Sides[i] = *cloneCommandReading(&saved.Diff.Sides[i])
+				diff.Sides[i] = *palette.CloneReading(&saved.Diff.Sides[i])
 			}
 			diff.Revealed = slices.Clone(saved.Diff.Revealed)
 			v.Diff = &diff

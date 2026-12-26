@@ -346,10 +346,10 @@ func TestHistoryLocationFormLeavesReferenceCASOptional(t *testing.T) {
 	a, p, q := locationFixture(t)
 	openTestPanel(t, a, "commands.open", cmdexec.Args{Target: "history.locate"})
 	panel := &a.commands.panel
-	if panel.values["revision"] != "" || panel.values["worktree"] != p.repo.Path {
-		t.Fatal("wrong location defaults", panel.values)
+	if panel.Value("revision") != "" || panel.Value("worktree") != p.repo.Path {
+		t.Fatal("wrong location defaults", panel.Values())
 	}
-	panel.values["target"] = "refs/heads/location"
+	panel.State = panel.WithField("target", "refs/heads/location")
 	d, _ := findCommand("history.locate")
 	raw := a.panelCommandArguments(d.UICommandSpec)
 	var fields map[string]json.RawMessage
@@ -362,7 +362,7 @@ func TestHistoryLocationFormLeavesReferenceCASOptional(t *testing.T) {
 		t.Fatal(got)
 	}
 	// An explicit CAS is still a saved form draft, never automatically executed.
-	panel.values["revision"] = p.commit.OID
+	panel.State = panel.WithField("revision", p.commit.OID)
 	saved := a.snapshotCommandPanel()
 	var decoded savedCommandPanel
 	data, _ := json.Marshal(saved)
@@ -374,7 +374,7 @@ func TestHistoryLocationFormLeavesReferenceCASOptional(t *testing.T) {
 	}
 	b := &App{prefs: defaults()}
 	b.restoreCommandPanel(decoded)
-	if b.commands.panel.values["revision"] != p.commit.OID || len(b.commands.executions) != 0 {
+	if b.commands.panel.Value("revision") != p.commit.OID || len(b.commands.executions) != 0 {
 		t.Fatal("form restoration replayed location")
 	}
 }

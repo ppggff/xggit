@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"reflect"
 	"testing"
+	"xggit/internal/feature/palette"
 
 	"github.com/egoist/mygo/ui/editor"
 	"xggit/internal/cmdexec"
@@ -13,10 +14,11 @@ func TestDefinitionSourceEditPublishesDetachedTextAndAssociatedReading(t *testin
 	a, _, _ := definitionFixture(t)
 	d := createDefinition(t, a, "preset")
 	live := a.definitionText(d)
-	readingBefore := commandReadingValue(d.Reading)
+	readingBefore := palette.ReadingValue(d.Reading)
 	readingBefore.FindOpen = true
 	readingBefore.Find = "steps"
 	installDefinitionReadingForTest(a, d.ID, readingBefore)
+	d = a.commands.definitions.Draft(d.ID)
 	mount, err := a.readerMount(cmdexec.Args{Scope: "definition", Source: d.ID, Target: "source"})
 	if err != nil {
 		t.Fatal(err)
@@ -27,8 +29,8 @@ func TestDefinitionSourceEditPublishesDetachedTextAndAssociatedReading(t *testin
 	reading.Folds = [][2]int{{0, 3}}
 	raw, _ := json.Marshal(definitionSourceReading{Identity: mount.identity, Reading: reading})
 	result := auxiliaryRun(t, a, "commands.definition.draft", cmdexec.Args{Target: d.ID, ProjectionToken: a.definitionDraftToken(d), Fields: []cmdexec.FormField{{Name: "source", Value: source}, {Name: "reading", Value: string(raw)}}})
-	actual := a.commands.definitions.drafts[d.ID]
-	if definitionSource(actual) != source || actual.Name != "edited" || live.index.String() != source || !reflect.DeepEqual(definitionReadingForTest(a, d.ID), reading) || !reflect.DeepEqual(actual.Reading, &reading) || len(presentationFacts(result, "definition.draft.applied")) != 1 {
+	actual := a.commands.definitions.Draft(d.ID)
+	if palette.Source(actual) != source || actual.Name != "edited" || live.index.String() != source || !reflect.DeepEqual(definitionReadingForTest(a, d.ID), reading) || !reflect.DeepEqual(actual.Reading, &reading) || len(presentationFacts(result, "definition.draft.applied")) != 1 {
 		t.Fatal("source and reading were not one actual publication", result.Status, result.Receipts)
 	}
 	reading.Selections[0].Head = 0
@@ -47,7 +49,7 @@ func TestDefinitionSourceEditRejectsForeignReadingAndMissingSourceContract(t *te
 			if err != nil {
 				t.Fatal(err)
 			}
-			source := definitionSource(d) + "\n"
+			source := palette.Source(d) + "\n"
 			value := definitionSourceReading{Identity: mount.identity, Reading: mount.reading}
 			target, token := d.ID, a.definitionDraftToken(d)
 			switch mode {
@@ -58,7 +60,7 @@ func TestDefinitionSourceEditRejectsForeignReadingAndMissingSourceContract(t *te
 			case "target":
 				target = ""
 			case "unchanged":
-				source = definitionSource(d)
+				source = palette.Source(d)
 			case "find":
 				value.Reading.Find = "unpublished query"
 			case "selection":

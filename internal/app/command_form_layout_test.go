@@ -25,7 +25,7 @@ func TestCommandEnumRightBorderRemainsVisible(t *testing.T) {
 				a.prefs.Language = locale
 				a.refreshTheme()
 				a.selectPanelCommand(item.id)
-				a.commands.panel.open = true
+				a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
 				tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.commandPanelView(c) }, width, 650)
 				tt.SetLocale(locale)
 				r, ok := tt.Find(localize(locale, item.label))
@@ -59,7 +59,7 @@ func TestCommandFormLayoutSnapshots(t *testing.T) {
 		auxiliaryRun(t, a, "navigation.files.open", cmdexec.Args{})
 		auxiliaryRun(t, a, "navigation.files.configure", cmdexec.Args{Revision: strings.Repeat("a", 64), Kind: "blame"})
 		a.selectPanelCommand("navigation.files.configure")
-		a.commands.panel.open = true
+		a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
 		tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.commandPanelView(c) }, width, 650)
 		f, err := os.Create(filepath.Join(out, fmt.Sprintf("form-%d.png", width)))
 		if err != nil {

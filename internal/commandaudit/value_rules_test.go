@@ -19,6 +19,8 @@ func TestValueRulesKeepToValues(t *testing.T) {
 		{"internal/rowset/extra.go", "package rowset\nimport \"xggit/internal/gitread\"\nvar _ gitread.Executor\n", "value rules import authority: internal/rowset/extra.go:xggit/internal/gitread"},
 		{"internal/tablecolumns/extra.go", "package tablecolumns\nimport \"fmt\"\nfunc Show() { fmt.Println(1) }\n", "shared package reaches past its values: internal/tablecolumns/extra.go:Println"},
 		{"internal/refname/extra.go", "package refname\nimport \"xggit/internal/gitread\"\nfunc Open() { gitread.NewBindingFactory() }\n", "shared package reaches past its values: internal/refname/extra.go:NewBindingFactory"},
+		{"internal/commandschema/extra.go", "package commandschema\nimport \"xggit/internal/cmdexec\"\nvar _ *cmdexec.Execution\n", "value rules import authority: internal/commandschema/extra.go:xggit/internal/cmdexec"},
+		{"internal/commandschema/extra.go", "package commandschema\nvar fields []string\n", "shared package declares a mutable global: internal/commandschema/extra.go"},
 		{"internal/searchterm/extra.go", "package searchterm\nvar last string\n", "shared package declares a mutable global: internal/searchterm/extra.go"},
 		{"internal/filecontent/extra.go", "package filecontent\nfunc Later(f func()) { go f() }\n", "shared package starts work of its own: internal/filecontent/extra.go"},
 		{"internal/filecontent/extra.go", "package filecontent\nimport \"context\"\nfunc Later(ctx context.Context, f func()) { context.AfterFunc(ctx, f) }\n", "shared package reaches past its values: internal/filecontent/extra.go:AfterFunc"},
@@ -27,14 +29,14 @@ func TestValueRulesKeepToValues(t *testing.T) {
 		// Reading pictures is the other half of the package.
 		{"internal/avatar/avatar.go", "package avatar\nimport \"os\"\nfunc Read() { os.ReadFile(\"x\") }\n", ""},
 	} {
-		if got := violations(t, map[string]string{c.file: c.source, "internal/gitread/git.go": "package gitread\ntype Executor struct{}\nfunc NewBindingFactory() {}\n"}); c.want == "" && (strings.Contains(got, "value rules") || strings.Contains(got, "shared package")) || !strings.Contains(got, c.want) {
+		if got := violations(t, map[string]string{c.file: c.source, "internal/cmdexec/command.go": "package cmdexec\ntype Execution struct{}\n", "internal/gitread/git.go": "package gitread\ntype Executor struct{}\nfunc NewBindingFactory() {}\n"}); c.want == "" && (strings.Contains(got, "value rules") || strings.Contains(got, "shared package")) || !strings.Contains(got, c.want) {
 			t.Errorf("%s\n%s", c.source, got)
 		}
 	}
 }
 
 func TestValueRulesAreReviewed(t *testing.T) {
-	for file, want := range map[string]bool{"internal/preferences/values.go": true, "internal/bookmark/bookmark.go": true, "internal/avatar/settings.go": true, "internal/avatar/avatar.go": false, "internal/sourceaccess/source.go": true, "internal/rowset/x.go": true, "internal/tablecolumns/x.go": true, "internal/refname/x.go": true, "internal/searchterm/x.go": true, "internal/filecontent/x.go": true} {
+	for file, want := range map[string]bool{"internal/preferences/values.go": true, "internal/bookmark/bookmark.go": true, "internal/avatar/settings.go": true, "internal/avatar/avatar.go": false, "internal/sourceaccess/source.go": true, "internal/rowset/x.go": true, "internal/tablecolumns/x.go": true, "internal/refname/x.go": true, "internal/searchterm/x.go": true, "internal/filecontent/x.go": true, "internal/commandschema/x.go": true} {
 		r := scanned(t, map[string]string{file: "package x\nfunc Rule() int { return 1 }\n"})
 		found := false
 		for _, f := range r.Functions {

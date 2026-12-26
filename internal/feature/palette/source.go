@@ -1,13 +1,13 @@
-package app
+package palette
 
 import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"io"
+	"reflect"
 	"strconv"
 	"strings"
-	"xggit/internal/feature/keyboard"
+	"xggit/internal/commandschema"
 )
 
 // The editable document excludes storage identity and revision metadata. Keep
@@ -16,20 +16,21 @@ type definitionSourceDocument struct {
 	Name       string                 `json:"name"`
 	Undo       string                 `json:"undo,omitempty"`
 	Shortcut   string                 `json:"shortcut,omitempty"`
-	Parameters []definitionParameter  `json:"parameters,omitempty"`
+	Parameters []commandschema.Input  `json:"parameters,omitempty"`
 	Steps      []definitionSourceStep `json:"steps"`
 }
+
 type definitionSourceStep struct {
-	ID        string              `json:"id,omitempty"`
-	Command   string              `json:"command"`
-	Version   json.RawMessage     `json:"version,omitempty"`
-	Arguments json.RawMessage     `json:"arguments,omitempty"`
-	Bindings  []definitionBinding `json:"bindings,omitempty"`
+	ID        string                  `json:"id,omitempty"`
+	Command   string                  `json:"command"`
+	Version   json.RawMessage         `json:"version,omitempty"`
+	Arguments json.RawMessage         `json:"arguments,omitempty"`
+	Bindings  []commandschema.Binding `json:"bindings,omitempty"`
 }
 
-const definitionSourceBytes = 64 << 10
+const SourceBytes = 64 << 10
 
-func definitionSource(d *definitionDraft) string {
+func Source(d *Draft) string {
 	if d.Source != nil {
 		return *d.Source
 	}
@@ -52,7 +53,8 @@ func definitionSource(d *definitionDraft) string {
 	}
 	return encodeDefinitionSource(value)
 }
-func encodeDefinitionSource(value *userCommandDefinition) string {
+
+func encodeDefinitionSource(value *commandschema.Definition) string {
 	doc := definitionSourceDocument{Name: value.Name, Shortcut: value.Shortcut, Undo: value.Undo, Parameters: value.Parameters, Steps: []definitionSourceStep{}}
 	keepIDs := false
 	for _, s := range value.Steps {
@@ -84,27 +86,28 @@ func encodeDefinitionSource(value *userCommandDefinition) string {
 	}
 	return string(b)
 }
-func compileDefinitionSource(d *definitionDraft) (*userCommandDefinition, []definitionIssue) {
+
+func compileDefinitionSource(d *Draft) (*commandschema.Definition, []commandschema.Issue) {
 	text := *d.Source
-	out := &userCommandDefinition{Version: 1, ID: d.ID, Revision: d.BaseRevision + 1, Kind: "preset", Steps: []definitionStep{}}
-	positions, err := definitionJSONPositions(text)
+	out := &commandschema.Definition{Version: 1, ID: d.ID, Revision: d.BaseRevision + 1, Kind: "preset", Steps: []commandschema.Step{}}
+	positions, err := commandschema.JSONPositions(text)
 	if err != nil {
-		return out, []definitionIssue{definitionSourceIssue(text, positions, err)}
+		return out, []commandschema.Issue{definitionSourceIssue(text, positions, err)}
 	}
 	var doc definitionSourceDocument
-	if err := strictDefinitionJSON([]byte(text), &doc); err != nil {
-		return out, []definitionIssue{definitionSourceIssue(text, positions, err)}
+	if err := commandschema.StrictJSON([]byte(text), &doc); err != nil {
+		return out, []commandschema.Issue{definitionSourceIssue(text, positions, err)}
 	}
 	out.Name, out.Parameters = doc.Name, doc.Parameters
 	out.Undo = doc.Undo
 	out.Shortcut = doc.Shortcut
-	if chord, _, err := keyboard.ParseChord(doc.Shortcut); err == nil {
+	if chord, _, err := commandschema.ParseChord(doc.Shortcut); err == nil {
 		out.Shortcut = chord
 	}
 	if len(doc.Steps) > 1 {
 		out.Kind = "composite"
 	}
-	issues := []definitionIssue{}
+	issues := []commandschema.Issue{}
 	for i, step := range doc.Steps {
 		id := step.ID
 		if id == "" {
@@ -116,98 +119,27 @@ func compileDefinitionSource(d *definitionDraft) (*userCommandDefinition, []defi
 		version := 1
 		if len(step.Version) > 0 {
 			if string(step.Version) == "null" || json.Unmarshal(step.Version, &version) != nil {
-				issues = append(issues, definitionIssue{fmt.Sprintf("steps[%d].version", i+1), "命令版本需要整数"})
+				issues = append(issues, commandschema.Issue{Location: fmt.Sprintf("steps[%d].version", i+1), Message: "命令版本需要整数"})
 			}
 		}
 		args := step.Arguments
 		if len(args) == 0 {
 			args = json.RawMessage(`{}`)
 		}
-		out.Steps = append(out.Steps, definitionStep{ID: id, Command: step.Command, Version: version, Arguments: args, Bindings: step.Bindings})
+		out.Steps = append(out.Steps, commandschema.Step{ID: id, Command: step.Command, Version: version, Arguments: args, Bindings: step.Bindings})
 	}
 	return out, issues
 }
 
-// JSON token positions serve both duplicate-key validation and inline errors.
-// Paths use the existing validator's one-based step indices. A duplicate key
-// is rejected rather than allowing the decoder's last value to win silently.
-func definitionJSONPositions(text string) (map[string]int, error) {
-	d := json.NewDecoder(strings.NewReader(text))
-	d.UseNumber()
-	positions := map[string]int{}
-	var walk func(string, int) error
-	walk = func(path string, depth int) error {
-		if depth > 64 {
-			return fmt.Errorf("JSON 嵌套过深")
-		}
-		offset := int(d.InputOffset())
-		for offset < len(text) && strings.ContainsRune(" \r\n\t:,", rune(text[offset])) {
-			offset++
-		}
-		positions[path] = offset
-		token, err := d.Token()
-		if err != nil {
-			return err
-		}
-		if delim, ok := token.(json.Delim); ok {
-			if delim == '{' {
-				seen := map[string]bool{}
-				for d.More() {
-					key, err := d.Token()
-					if err != nil {
-						return err
-					}
-					name, ok := key.(string)
-					if !ok {
-						return fmt.Errorf("JSON 对象字段需要字符串")
-					}
-					next := name
-					if path != "" {
-						next = path + "." + name
-					}
-					if seen[name] {
-						return fmt.Errorf("重复的 JSON 字段：%s", next)
-					}
-					seen[name] = true
-					if err := walk(next, depth+1); err != nil {
-						return err
-					}
-				}
-			} else if delim == '[' {
-				for i := 1; d.More(); i++ {
-					if err := walk(fmt.Sprintf("%s[%d]", path, i), depth+1); err != nil {
-						return err
-					}
-				}
-			}
-			_, err = d.Token()
-			return err
-		}
-		if path == "" {
-			return fmt.Errorf("定义需要 JSON 对象")
-		}
-		return nil
-	}
-	if err := walk("", 0); err != nil {
-		positions["source"] = int(d.InputOffset())
-		return positions, err
-	}
-	if _, err := d.Token(); err != io.EOF {
-		return positions, fmt.Errorf("多余的 JSON 内容")
-	}
-	if !strings.HasPrefix(strings.TrimSpace(text), "{") {
-		return positions, fmt.Errorf("定义需要 JSON 对象")
-	}
-	return positions, nil
-}
-
-func definitionSourceIssue(text string, positions map[string]int, err error) definitionIssue {
+func definitionSourceIssue(text string, positions map[string]int, err error) commandschema.Issue {
+	message := err.Error()
 	offset := positions["source"]
 	switch e := err.(type) {
 	case *json.SyntaxError:
 		offset = int(e.Offset) - 1
 	case *json.UnmarshalTypeError:
 		offset = int(e.Offset) - 1
+		message = sourceTypeMessage(e)
 	default:
 		if field, ok := strings.CutPrefix(err.Error(), "json: unknown field "); ok {
 			if i := strings.Index(text, field); i >= 0 {
@@ -215,11 +147,11 @@ func definitionSourceIssue(text string, positions map[string]int, err error) def
 			}
 		}
 	}
-	return definitionIssue{fmt.Sprintf("source:%d", max(0, min(len(text), offset))), err.Error()}
+	return commandschema.Issue{Location: fmt.Sprintf("source:%d", max(0, min(len(text), offset))), Message: message}
 }
 
 func formatDefinitionSource(text string) (string, error) {
-	if _, err := definitionJSONPositions(text); err != nil {
+	if _, err := commandschema.JSONPositions(text); err != nil {
 		return "", err
 	}
 	var b bytes.Buffer
@@ -234,4 +166,67 @@ func definitionLegacyVersion(raw string) any {
 		return n
 	}
 	return raw
+}
+
+func DiagnosticOffset(text string, issue commandschema.Issue) int {
+	if raw, ok := strings.CutPrefix(issue.Location, "source:"); ok {
+		if offset, err := strconv.Atoi(raw); err == nil {
+			return max(0, min(len(text), offset))
+		}
+	}
+	positions, err := commandschema.JSONPositions(text)
+	if issue.Location == "source" && err != nil {
+		var syntax *json.SyntaxError
+		if e, ok := err.(*json.SyntaxError); ok {
+			syntax = e
+		}
+		if syntax != nil {
+			return max(0, min(len(text), int(syntax.Offset)-1))
+		}
+		return max(0, len(text)-1)
+	}
+	path := issue.Location
+	if n, ok := strings.CutPrefix(issue.Message, "缺少参数："); ok {
+		path += ".arguments." + n
+	}
+	for path != "" {
+		if offset, ok := positions[path]; ok {
+			return offset
+		}
+		last := strings.LastIndexAny(path, ".[")
+		if last < 0 {
+			break
+		}
+		path = path[:last]
+	}
+	return 0
+}
+
+func EditorKey(id string) string { return "definition/" + id + "/source" }
+
+// Malformed source has historically exposed these type suffixes in its
+// diagnostics. Keep them stable without rewriting user-provided field names.
+func sourceTypeMessage(e *json.UnmarshalTypeError) string {
+	typ := e.Type
+	prefix := ""
+	if typ.Kind() == reflect.Slice {
+		typ = typ.Elem()
+		prefix = "[]"
+	}
+	var name string
+	switch typ {
+	case reflect.TypeFor[commandschema.Input]():
+		name = "app.definitionParameter"
+	case reflect.TypeFor[commandschema.Binding]():
+		name = "app.definitionBinding"
+	case reflect.TypeFor[definitionSourceStep]():
+		name = "app.definitionSourceStep"
+	default:
+		return e.Error()
+	}
+	message := e.Error()
+	if head, ok := strings.CutSuffix(message, " of type "+e.Type.String()); ok {
+		return head + " of type " + prefix + name
+	}
+	return message
 }

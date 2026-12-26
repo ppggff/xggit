@@ -12,7 +12,7 @@ import (
 func pageFocusKey(p *page, name string) string { return keyboard.PageKey(p.id, name) }
 
 func (a *App) keyboardPlace() keyboard.Place {
-	v := keyboard.Place{Covered: a.workspaceModalOpen(), Palette: a.commands.panel.open}
+	v := keyboard.Place{Covered: a.workspaceModalOpen(), Palette: a.commands.panel.Open()}
 	s := a.current()
 	if s == nil || s.repo == nil {
 		return v
@@ -152,7 +152,7 @@ type keyboardWindow struct{ a *App }
 func (w keyboardWindow) Place() keyboard.Place { return w.a.keyboardPlace() }
 func (w keyboardWindow) Region() string        { return keyboard.Region(w.a.keyboardContext()) }
 func (w keyboardWindow) Exporting() bool       { return w.a.exports.Slot().Busy }
-func (w keyboardWindow) LastForm() string      { return w.a.commands.panel.id }
+func (w keyboardWindow) LastForm() string      { return w.a.commands.panel.ID() }
 func (w keyboardWindow) Own() []keyboard.UserShortcut {
 	return w.a.userShortcutState()
 }
@@ -207,5 +207,5 @@ func (a *App) workspacePanelOpen() bool {
 }
 
 func (a *App) otherWorkspacePanelOpen() bool {
-	return a.commands.library.open || a.versions.State.Open() || a.themes.State.Open() || a.connections.State.Open() || a.operations.State.Open() || a.logs.State.Shown() || a.updates.State.Open() || a.about.state.Open() || a.messagePanel.Open() || a.browse.State.Open() || a.chooseJob.Busy
+	return a.commands.library.Open() || a.versions.State.Open() || a.themes.State.Open() || a.connections.State.Open() || a.operations.State.Open() || a.logs.State.Shown() || a.updates.State.Open() || a.about.state.Open() || a.messagePanel.Open() || a.browse.State.Open() || a.chooseJob.Busy
 }

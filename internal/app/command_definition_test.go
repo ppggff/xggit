@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"xggit/internal/feature/palette"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/commanddefs"
@@ -30,14 +31,13 @@ func definitionFixture(t *testing.T) (*App, *page, string) {
 	t.Cleanup(store.Close)
 	a.commands.definitions.store = store
 	raw, key := store.Snapshot()
-	a.commands.definitions.entries = validateDefinitionCatalog(decodeDefinitionEntries(raw))
-	a.commands.definitions.key = key
+	a.commands.definitions.Book = a.commands.definitions.Load(raw, key, commandSchemas())
 	return a, p, dir
 }
 func createDefinition(t *testing.T, a *App, kind string) *definitionDraft {
 	t.Helper()
 	auxiliaryRun(t, a, "commands.definition.new", cmdexec.Args{Kind: kind})
-	return a.commands.definitions.drafts[a.commands.definitions.editing]
+	return a.commands.definitions.Draft(a.commands.definitions.Editing())
 }
 func editDefinitionStep(t *testing.T, a *App, id, step string, fields ...cmdexec.FormField) {
 	t.Helper()
@@ -59,7 +59,7 @@ func TestDefinitionPresetSaveValidateAndRestartNeverExecute(t *testing.T) {
 		t.Fatal("draft/validation wrote file")
 	}
 	r := auxiliaryRun(t, a, "commands.definition.save", cmdexec.Args{Target: id})
-	if len(presentationFacts(r, "definition.saved")) != 1 || a.commands.definitions.entry(id).record.Revision != 1 {
+	if len(presentationFacts(r, "definition.saved")) != 1 || a.commands.definitions.Entry(id).Record.Revision != 1 {
 		t.Fatal("save missing actual fact", r)
 	}
 	raw1, err := os.ReadFile(filepath.Join(dir, "definitions.json"))
@@ -82,8 +82,8 @@ func TestDefinitionPresetSaveValidateAndRestartNeverExecute(t *testing.T) {
 	defer store.Close()
 	rows, key := store.Snapshot()
 	b := &App{prefs: defaults()}
-	b.commands.definitions = definitionRuntime{store: store, key: key, entries: validateDefinitionCatalog(decodeDefinitionEntries(rows))}
-	if b.commands.definitions.entry(id).record.Name != "工作区概览" || len(b.commands.order) != 0 {
+	b.commands.definitions = definitionRuntime{store: store, Book: palette.Book{}.Load(rows, key, commandSchemas())}
+	if b.commands.definitions.Entry(id).Record.Name != "工作区概览" || len(b.commands.order) != 0 {
 		t.Fatal("load lost/executed definition")
 	}
 	found := false
@@ -103,36 +103,36 @@ func TestDefinitionCompositeInputsOutputsReorderAndReferenceValidation(t *testin
 	d := createDefinition(t, a, "composite")
 	id, first := d.ID, d.Steps[0].ID
 	auxiliaryRun(t, a, "commands.definition.input", cmdexec.Args{Target: id, Mode: "add"})
-	d = a.commands.definitions.drafts[id]
+	d = a.commands.definitions.Draft(id)
 	input := d.Inputs[0].ID
 	auxiliaryRun(t, a, "commands.definition.input", cmdexec.Args{Target: id, Mode: "edit", Input: input, Fields: []cmdexec.FormField{{Name: "name", Value: "query"}, {Name: "type", Value: "string"}}})
 	editDefinitionStep(t, a, id, first, cmdexec.FormField{Name: "command", Value: "history.search"})
 	auxiliaryRun(t, a, "commands.definition.binding", cmdexec.Args{Target: id, Mode: "add", Step: first})
-	d = a.commands.definitions.drafts[id]
+	d = a.commands.definitions.Draft(id)
 	binding := d.Steps[0].Bindings[0].ID
 	auxiliaryRun(t, a, "commands.definition.binding", cmdexec.Args{Target: id, Mode: "edit", Step: first, Binding: binding, Fields: []cmdexec.FormField{{Name: "argument", Value: "query"}, {Name: "input", Value: "query"}}})
 	auxiliaryRun(t, a, "commands.definition.step", cmdexec.Args{Target: id, Mode: "add"})
-	d = a.commands.definitions.drafts[id]
+	d = a.commands.definitions.Draft(id)
 	second := d.SelectedStep
 	editDefinitionStep(t, a, id, second, cmdexec.FormField{Name: "command", Value: "ui.result"})
 	auxiliaryRun(t, a, "commands.definition.binding", cmdexec.Args{Target: id, Mode: "add", Step: second})
-	d = a.commands.definitions.drafts[id]
+	d = a.commands.definitions.Draft(id)
 	binding = d.Steps[1].Bindings[0].ID
 	auxiliaryRun(t, a, "commands.definition.binding", cmdexec.Args{Target: id, Mode: "edit", Step: second, Binding: binding, Fields: []cmdexec.FormField{{Name: "argument", Value: "requestId"}, {Name: "source", Value: "step"}, {Name: "step", Value: first}, {Name: "field", Value: "requestId"}}})
-	if _, issues := a.checkDefinitionDraft(a.commands.definitions.drafts[id]); len(issues) > 0 {
+	if _, issues := a.checkDefinitionDraft(a.commands.definitions.Draft(id)); len(issues) > 0 {
 		t.Fatal(issues)
 	}
 	auxiliaryRun(t, a, "commands.definition.save", cmdexec.Args{Target: id})
 	auxiliaryRun(t, a, "commands.definition.step", cmdexec.Args{Target: id, Mode: "move", Step: second, Direction: "previous"})
-	if _, issues := a.checkDefinitionDraft(a.commands.definitions.drafts[id]); len(issues) == 0 {
+	if _, issues := a.checkDefinitionDraft(a.commands.definitions.Draft(id)); len(issues) == 0 {
 		t.Fatal("forward binding after reordering accepted")
 	}
 	bad := a.ExecuteUICommand(a.pageCommandRequest("commands.definition.save", string(cmdexec.EncodeArgs(cmdexec.Args{Target: id}))))
-	if bad.Status != "rejected" || a.commands.definitions.entry(id).record.Revision != 1 {
+	if bad.Status != "rejected" || a.commands.definitions.Entry(id).Record.Revision != 1 {
 		t.Fatal("invalid reordered draft saved", bad)
 	}
 	auxiliaryRun(t, a, "commands.definition.step", cmdexec.Args{Target: id, Mode: "move", Step: second, Direction: "next"})
-	if _, issues := a.checkDefinitionDraft(a.commands.definitions.drafts[id]); len(issues) > 0 {
+	if _, issues := a.checkDefinitionDraft(a.commands.definitions.Draft(id)); len(issues) > 0 {
 		t.Fatal(issues)
 	}
 }
@@ -150,23 +150,23 @@ func TestDefinitionCyclesDependencyChangesAndArchiveProtection(t *testing.T) {
 		t.Fatal("referenced definition archived", blocked)
 	}
 	editDefinitionStep(t, a, childID, child.SelectedStep, cmdexec.FormField{Name: "command", Value: parentID})
-	if _, issues := a.checkDefinitionDraft(a.commands.definitions.drafts[childID]); len(issues) == 0 {
+	if _, issues := a.checkDefinitionDraft(a.commands.definitions.Draft(childID)); len(issues) == 0 {
 		t.Fatal("cycle accepted")
 	}
 	editDefinitionStep(t, a, childID, child.SelectedStep, cmdexec.FormField{Name: "command", Value: "ui.state"})
 	// A contract-compatible edit can make callers unavailable; retain their data
 	// and report the dependency instead of deleting or rewriting them.
 	auxiliaryRun(t, a, "commands.definition.input", cmdexec.Args{Target: childID, Mode: "add"})
-	d := a.commands.definitions.drafts[childID]
+	d := a.commands.definitions.Draft(childID)
 	auxiliaryRun(t, a, "commands.definition.input", cmdexec.Args{Target: childID, Mode: "edit", Input: d.Inputs[0].ID, Fields: []cmdexec.FormField{{Name: "name", Value: "requiredValue"}}})
 	auxiliaryRun(t, a, "commands.definition.save", cmdexec.Args{Target: childID})
-	if e := a.commands.definitions.entry(parentID); len(e.issues) == 0 || e.record.Steps[0].Command != childID {
+	if e := a.commands.definitions.Entry(parentID); len(e.Issues) == 0 || e.Record.Steps[0].Command != childID {
 		t.Fatal("invalid caller not retained/disabled")
 	}
 	auxiliaryRun(t, a, "commands.definition.archive", cmdexec.Args{Target: parentID, Mode: "archive", Revision: "1"})
 	auxiliaryRun(t, a, "commands.definition.archive", cmdexec.Args{Target: childID, Mode: "archive", Revision: "2"})
 	auxiliaryRun(t, a, "commands.definition.archive", cmdexec.Args{Target: childID, Mode: "restore", Revision: "3"})
-	if a.commands.definitions.entry(childID).record.Archived {
+	if a.commands.definitions.Entry(childID).Record.Archived {
 		t.Fatal("restore failed")
 	}
 }
@@ -198,7 +198,7 @@ func TestDefinitionInvalidDraftPureQueriesCASAndSaveFailure(t *testing.T) {
 	prior := a.commands.definitions.snapshotDrafts()
 	rows, key := a.commands.definitions.store.Snapshot()
 	fail := a.ExecuteUICommand(a.pageCommandRequest("commands.definition.save", string(cmdexec.EncodeArgs(cmdexec.Args{Target: id}))))
-	if fail.Status != "failed" || len(fail.Receipts) != 0 || !reflect.DeepEqual(prior, a.commands.definitions.snapshotDrafts()) || len(a.commands.definitions.entries) != 0 {
+	if fail.Status != "failed" || len(fail.Receipts) != 0 || !reflect.DeepEqual(prior, a.commands.definitions.snapshotDrafts()) || a.commands.definitions.EntryCount() != 0 {
 		t.Fatal("failed save changed model/draft", fail)
 	}
 	got, gotKey := a.commands.definitions.store.Snapshot()
@@ -212,7 +212,9 @@ func TestDefinitionWorkspacePreservesInvalidDraftAndSelectionWithoutReplay(t *te
 	id, step := d.ID, d.SelectedStep
 	editDefinitionStep(t, a, id, step, cmdexec.FormField{Name: "arguments", Value: "{ unfinished"}, cmdexec.FormField{Name: "version", Value: ""})
 	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{"definition/" + id + "/name": {Anchor: 1, Caret: 3, Focused: true}}, focus: "definition/" + id + "/name"}
-	a.commands.library.details.Y = 25
+	details := a.commands.library.Details()
+	details.Y = 25
+	a.commands.library = a.commands.library.WithDetails(details)
 	data, err := a.workspaceSnapshot()
 	if err != nil {
 		t.Fatal(err)
@@ -224,11 +226,11 @@ func TestDefinitionWorkspacePreservesInvalidDraftAndSelectionWithoutReplay(t *te
 	b := &App{prefs: a.prefs, sessions: workspacenav.Restore(a.sessions.Snapshot(), 0), resume: &workspaceRuntime{panels: &saved.Panels, inputs: saved.Inputs}}
 	seq := p.primaryJob.Seq
 	b.restorePanels()
-	restored := b.commands.definitions.drafts[id]
-	if restored == nil || restored.Steps[0].Arguments != "{ unfinished" || restored.Steps[0].Version != "" || b.commands.definitions.editing != id || !b.commands.library.open || len(b.commands.order) != 0 || p.primaryJob.Seq != seq {
+	restored := b.commands.definitions.Draft(id)
+	if restored == nil || restored.Steps[0].Arguments != "{ unfinished" || restored.Steps[0].Version != "" || b.commands.definitions.Editing() != id || !b.commands.library.Open() || len(b.commands.order) != 0 || p.primaryJob.Seq != seq {
 		t.Fatal("invalid draft lost/executed")
 	}
-	if a.definitionDraftToken(a.commands.definitions.drafts[id]) == b.definitionDraftToken(restored) {
+	if a.definitionDraftToken(a.commands.definitions.Draft(id)) == b.definitionDraftToken(restored) {
 		t.Fatal("runtime CAS restored")
 	}
 	if !reflect.DeepEqual(a.commands.definitions.snapshotDrafts(), b.commands.definitions.snapshotDrafts()) {
@@ -260,7 +262,7 @@ func TestDefinitionValidationRejectsShapesTypesAndUnboundedGraphs(t *testing.T) 
 	} {
 		d := good()
 		edit(d)
-		if issues := validateDefinition(d, map[string]*userCommandDefinition{d.ID: d}); len(issues) == 0 {
+		if issues := commandSchemas().Validate(d, map[string]*userCommandDefinition{d.ID: d}); len(issues) == 0 {
 			t.Fatal("invalid definition accepted", d)
 		}
 	}
@@ -277,7 +279,7 @@ func TestDefinitionValidationRejectsShapesTypesAndUnboundedGraphs(t *testing.T) 
 		catalog[d.ID] = d
 		last = d.ID
 	}
-	issues := validateDefinition(catalog[last], catalog)
+	issues := commandSchemas().Validate(catalog[last], catalog)
 	if !slices.ContainsFunc(issues, func(issue definitionIssue) bool {
 		return issue.Location == "dependencies" && strings.Contains(issue.Message, "预算")
 	}) {
@@ -292,9 +294,8 @@ func TestDefinitionUnknownRecordsSurviveAndQueriesAreDetached(t *testing.T) {
 		t.Fatal(e)
 	}
 	rows, key := a.commands.definitions.store.Snapshot()
-	a.commands.definitions.entries = validateDefinitionCatalog(decodeDefinitionEntries(rows))
-	a.commands.definitions.key = key
-	if len(a.commands.definitions.entry("user.future").issues) == 0 {
+	a.commands.definitions.Book = a.commands.definitions.Load(rows, key, commandSchemas())
+	if len(a.commands.definitions.Entry("user.future").Issues) == 0 {
 		t.Fatal("future definition not disabled")
 	}
 	d := createDefinition(t, a, "preset")
@@ -346,7 +347,7 @@ func TestDefinitionEditorControlsAndLayout(t *testing.T) {
 					if err := tt.Click(localize(locale, "折叠定义")); err != nil {
 						t.Fatal(err)
 					}
-					d := a.commands.definitions.drafts[a.commands.definitions.editing]
+					d := a.commands.definitions.Draft(a.commands.definitions.Editing())
 					if len(definitionReadingForTest(a, d.ID).Folds) == 0 {
 						t.Fatal("fold command did not affect editor")
 					}
@@ -375,18 +376,18 @@ func TestDefinitionComplexArgumentsRetainIncompleteJSONAndOtherFields(t *testing
 	tt.Key(ui.Cmd, ui.KeyA)
 	source := `{"name":"array draft","steps":[{"command":"history.select","arguments":{"mode":"replace","commits":[`
 	tt.Type(source)
-	got := a.commands.definitions.drafts[id].Source
+	got := a.commands.definitions.Draft(id).Source
 	if got == nil || *got != source {
 		t.Fatal("incomplete source or other fields lost", got)
 	}
-	if _, issues := a.checkDefinitionDraft(a.commands.definitions.drafts[id]); len(issues) == 0 {
+	if _, issues := a.checkDefinitionDraft(a.commands.definitions.Draft(id)); len(issues) == 0 {
 		t.Fatal("incomplete JSON not diagnosed")
 	}
 
 }
 func TestDefinitionStringArraysMatchTheCommandNullContract(t *testing.T) {
 	d := &userCommandDefinition{Version: 1, ID: "user.array", Revision: 1, Name: "array", Kind: "preset", Steps: []definitionStep{{ID: "s1", Command: "history.select", Version: 1, Arguments: json.RawMessage(`{"mode":"replace","commits":[null]}`)}}}
-	if got := validateDefinition(d, map[string]*userCommandDefinition{d.ID: d}); len(got) == 0 {
+	if got := commandSchemas().Validate(d, map[string]*userCommandDefinition{d.ID: d}); len(got) == 0 {
 		t.Fatal("null array element accepted")
 	}
 }
@@ -399,20 +400,25 @@ func TestDefinitionInactiveDraftFactsAndPureValidationStayDetached(t *testing.T)
 	active := second.ID
 	r := auxiliaryRun(t, a, "commands.definition.save", cmdexec.Args{Target: id})
 	facts := presentationFacts(r, "definition.saved")
-	if len(facts) != 1 || feature.PanelFact.In(facts[0].After).CommandID != id || feature.PanelFact.In(facts[0].After).Selected != active || a.commands.definitions.editing != active {
+	if len(facts) != 1 || feature.PanelFact.In(facts[0].After).CommandID != id || feature.PanelFact.In(facts[0].After).Selected != active || a.commands.definitions.Editing() != active {
 		t.Fatal("save fact guessed foreground owner", r)
 	}
 	r = auxiliaryRun(t, a, "commands.definition.discard", cmdexec.Args{Target: id})
-	if facts = presentationFacts(r, "definition.draft.discarded"); len(facts) != 1 || feature.PanelFact.In(facts[0].After).Selected != active || a.commands.definitions.editing != active {
+	if facts = presentationFacts(r, "definition.draft.discarded"); len(facts) != 1 || feature.PanelFact.In(facts[0].After).Selected != active || a.commands.definitions.Editing() != active {
 		t.Fatal("inactive discard closed other editor", r)
 	}
 	// A saved invalid record is inspectable but never grants mutation by alias.
-	e := a.commands.definitions.entry(id)
-	e.issues = []definitionIssue{{"test", "keep"}}
+	entries := a.commands.definitions.Entries()
+	for i := range entries {
+		if entries[i].ID == id {
+			entries[i].Issues = []definitionIssue{{Location: "test", Message: "keep"}}
+		}
+	}
+	a.commands.definitions.Book = a.commands.definitions.WithEntries(entries)
 	q := a.ExecuteUICommand(a.pageCommandRequest("commands.definition.validate", string(cmdexec.EncodeArgs(cmdexec.Args{Target: id}))))
 	value := q.Data.(UIDefinitionValidation)
 	value.Issues[0].Message = "changed"
-	if e.issues[0].Message != "keep" {
+	if a.commands.definitions.Entry(id).Issues[0].Message != "keep" {
 		t.Fatal("validation result aliases catalog")
 	}
 }

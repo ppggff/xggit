@@ -5,6 +5,7 @@ package app
 import (
 	"maps"
 	"strings"
+	"xggit/internal/feature/palette"
 	"xggit/internal/workspacecodec"
 	"xggit/internal/workspacesnapshot"
 )
@@ -26,11 +27,11 @@ func decodeCommandWindow(v *workspacesnapshot.AppSavedPanels, out *savedPanels) 
 }
 
 func captureLibraryWindow(a *App, v *savedPanels) {
-	v.CommandLibrary = a.commands.library.snapshot()
+	v.CommandLibrary = a.commands.library.Save()
 }
 
 func installLibraryWindow(a *App, v *savedPanels) {
-	a.commands.library.restore(v.CommandLibrary)
+	a.commands.library = a.commands.library.Restore(v.CommandLibrary)
 }
 
 func encodeLibraryWindow(v *savedPanels, out *workspacesnapshot.AppSavedPanels) {
@@ -60,10 +61,10 @@ func decodeDefinitionDrafts(v *workspacesnapshot.AppSavedPanels, out *savedPanel
 func installLegacyDefinitionFocus(a *App, v *savedPanels) {
 	if old := a.resume.restoreFocus; strings.HasPrefix(old, "definition/") {
 		parts := strings.Split(old, "/")
-		if len(parts) >= 3 && a.commands.definitions.drafts[parts[1]] != nil {
+		if len(parts) >= 3 && a.commands.definitions.HasDraft(parts[1]) {
 			// Former per-field form positions cannot map into the generated JSON;
 			// transfer focus, while the new editor restores its own ReadingState.
-			a.resume.restoreFocus = definitionEditorKey(parts[1])
+			a.resume.restoreFocus = palette.EditorKey(parts[1])
 		}
 	}
 }

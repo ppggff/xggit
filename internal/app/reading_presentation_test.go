@@ -251,8 +251,8 @@ func TestReadingPresentationFormsAndMarkdownBudget(t *testing.T) {
 	}
 	a.selectPanelCommand("image.zoom")
 	spec, _ := findCommand("image.zoom")
-	a.commands.panel.values["direction"] = "in"
-	a.commands.panel.values["value"] = "invalid hidden"
+	a.commands.panel.State = a.commands.panel.WithField("direction", "in")
+	a.commands.panel.State = a.commands.panel.WithField("value", "invalid hidden")
 	args, err := parseCommandArguments(spec, a.panelCommandArguments(spec.UICommandSpec))
 	if err != nil || args.Value != "" {
 		t.Fatal("hidden zoom value leaked", err)

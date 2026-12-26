@@ -33,16 +33,16 @@ func TestCommandPanelObservationPublishesActualTerminalOutsideProjection(t *test
 			if done.Status != outcome {
 				t.Fatal("unexpected actual read outcome", done.Status, done.Error)
 			}
-			roots, output, poll := len(a.commands.order), a.commands.panel.resultJSON, a.commands.panel.lastPoll
+			roots, output, poll := len(a.commands.order), a.commands.panel.JSON(), a.commands.panel.lastPoll
 			for range 2 {
 				projectedCommandFrame(a, false)
 				_ = a.UIState()
 			}
-			if a.commands.panel.resultJSON != output || a.commands.panel.lastPoll != poll || a.commands.panel.result.Status != "accepted" {
+			if a.commands.panel.JSON() != output || a.commands.panel.lastPoll != poll || a.commands.panel.result.Status != "accepted" {
 				t.Fatal("projection or state query published a terminal result")
 			}
 			a.maintainCommandPanelResult(time.Now())
-			if a.commands.panel.result.Status != outcome || a.commands.panel.result.RequestID != done.RequestID || !strings.Contains(a.commands.panel.resultJSON, `"status": "`+outcome+`"`) || len(a.commands.order) != roots {
+			if a.commands.panel.result.Status != outcome || a.commands.panel.result.RequestID != done.RequestID || !strings.Contains(a.commands.panel.JSON(), `"status": "`+outcome+`"`) || len(a.commands.order) != roots {
 				t.Fatal("Core observation lost terminal outcome or created a user root", a.commands.panel.result.Status)
 			}
 			actual, _ := a.UICommandResult(r.RequestID)
@@ -62,16 +62,16 @@ func TestCommandPanelObservationRejectsReplacedClosedAndRestoredTargets(t *testi
 			pending := done
 			pending.Status = "accepted"
 			a.setCommandPanelResult(pending)
-			v := commandPanelObservation{run: a.commandRun(), session: a.commands.panel.panelSession, request: done.RequestID, result: done}
+			v := commandPanelObservation{run: a.commandRun(), session: a.commands.panel.Session(), request: done.RequestID, result: done}
 			switch change {
 			case "run":
 				v.run = "old-run"
 			case "session":
-				a.commands.panel.panelSession++
+				a.commands.panel.State = a.commands.panel.WithVisibility(a.commands.panel.Open(), a.commands.panel.Session()+1)
 			case "request":
 				a.setCommandPanelResult(cmdexec.Result{RequestID: "newer", Status: "accepted"})
 			case "closed":
-				a.commands.panel.open = false
+				a.commands.panel.State = a.commands.panel.WithVisibility(false, a.commands.panel.Session())
 			case "closing":
 				a.closing = true
 			case "already-terminal":
@@ -82,9 +82,9 @@ func TestCommandPanelObservationRejectsReplacedClosedAndRestoredTargets(t *testi
 				saved := a.snapshotCommandPanel()
 				a.restoreCommandPanel(saved)
 			}
-			before := a.commands.panel.resultJSON
+			before := a.commands.panel.JSON()
 			model, roots := a.commands.panel.output, len(a.commands.order)
-			if a.publishCommandPanelObservation(v) || a.commands.panel.resultJSON != before || a.commands.panel.output != model || len(a.commands.order) != roots {
+			if a.publishCommandPanelObservation(v) || a.commands.panel.JSON() != before || a.commands.panel.output != model || len(a.commands.order) != roots {
 				t.Fatal("late observer adopted another panel or execution")
 			}
 		})

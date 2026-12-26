@@ -224,23 +224,23 @@ func TestContentCommandPanelFocusAndUnsubmittedDraftRestore(t *testing.T) {
 	if !tt.Focused(label) {
 		t.Fatal("initial panel input not focused")
 	}
-	a.commands.panel.values["line"] = "2"
+	a.commands.panel.State = a.commands.panel.WithField("line", "2")
 	d, _ := findCommand("content.goto")
 	a.executePanelRequest(commandRequest("content.goto", string(a.panelCommandArguments(d.UICommandSpec))))
 	settleKeyboard(tt)
-	if bodyFocusedForTest(p) || !a.commands.panel.open || bodyReaderViewForTest(t, p, "source").Cursor.Line != 0 {
+	if bodyFocusedForTest(p) || !a.commands.panel.Open() || bodyReaderViewForTest(t, p, "source").Cursor.Line != 0 {
 		t.Fatal("command stole input focus or executed draft", tt.Focused(label), bodyReaderViewForTest(t, p, "source").Cursor)
 	}
-	a.commands.panel.values["line"] = "" // explicit empty draft must clear, not omit.
+	a.commands.panel.State = a.commands.panel.WithField("line", "") // explicit empty draft must clear, not omit.
 	a.executePanelRequest(commandRequest("content.goto", string(a.panelCommandArguments(d.UICommandSpec))))
 	if p.fileBodyReadingValue().Code.GoToText != "" {
 		t.Fatal("panel cannot clear draft")
 	}
-	a.commands.panel.values["line"] = "+17:2 未提交"
+	a.commands.panel.State = a.commands.panel.WithField("line", "+17:2 未提交")
 	saved := a.snapshotCommandPanel()
 	b, _, q := operationFixture(t)
 	b.restoreCommandPanel(saved)
-	if !b.commands.panel.open || b.commands.panel.values["line"] != "+17:2 未提交" || q.hasSource() || len(b.actions.Snapshot()) != 0 {
+	if !b.commands.panel.Open() || b.commands.panel.Value("line") != "+17:2 未提交" || q.hasSource() || len(b.actions.Snapshot()) != 0 {
 		t.Fatal("command form restored by executing it")
 	}
 }

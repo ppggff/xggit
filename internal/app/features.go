@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"xggit/internal/feature/cli"
 	"xggit/internal/feature/navigator"
+	"xggit/internal/feature/palette"
+	"xggit/internal/feature/sequence"
 	"xggit/internal/feature/undo"
 	"xggit/internal/feature/workspace"
 
@@ -39,6 +41,8 @@ import (
 // application.
 func registeredFeatures() []registeredFeature {
 	return []registeredFeature{
+		bindFeature(palette.Feature(), func(t availabilityContext) palette.Host { return paletteHost{featureHost{t.App}} }),
+		bindFeature(sequence.Feature(), func(t availabilityContext) sequence.Host { return sequenceHost{featureHost{t.App}} }),
 		bindFeature(cli.Feature(), func(t availabilityContext) cli.Host { return cliHost{featureHost{t.App}, t.before} }),
 		bindFeature(undo.Feature(), func(t availabilityContext) undo.Host { return undoHost{featureHost{t.App}, t.owner} }),
 		bindFeature(workspace.Feature(), func(t availabilityContext) workspace.Host { return workspaceHost{featureHost{t.App}, t.owner, t.page} }),

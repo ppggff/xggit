@@ -220,7 +220,7 @@ func TestDirectoryReplacementExplicitOwnerAndRestoreWithoutReplay(t *testing.T) 
 		t.Fatal(first, second)
 	}
 	openTestPanel(t, a, "commands.open", cmdexec.Args{Target: "tree.retry"})
-	a.commands.panel.values["target"] = "deep"
+	a.commands.panel.State = a.commands.panel.WithField("target", "deep")
 	draft := a.snapshotCommandPanel()
 	data, _ := json.Marshal(capturePage(p))
 	var saved savedPage
@@ -232,7 +232,7 @@ func TestDirectoryReplacementExplicitOwnerAndRestoreWithoutReplay(t *testing.T) 
 	owner := &session{repo: p.repo, pages: workspacenav.Of(dest)}
 	b.sessions = workspacenav.Of(owner)
 	b.restoreCommandPanel(draft)
-	if b.commands.panel.id != "tree.retry" || b.commands.panel.values["target"] != "deep" || len(b.commands.executions) != 0 {
+	if b.commands.panel.ID() != "tree.retry" || b.commands.panel.Value("target") != "deep" || len(b.commands.executions) != 0 {
 		t.Fatal("retry form restore ran the command or lost draft")
 	}
 	queue := fileSelectionQueue(b)

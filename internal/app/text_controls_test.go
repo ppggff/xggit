@@ -271,7 +271,7 @@ func TestTextInputNativePendingEditCannotCrossFormReset(t *testing.T) {
 					}
 					replace = false
 				}
-				edit := renderTextValueForTest(c, a, "commands/argument/query", a.commands.panel.values["query"])
+				edit := renderTextValueForTest(c, a, "commands/argument/query", a.commands.panel.Value("query"))
 				if edit.Element.Width(220).Label("argument").Changed() {
 					auxiliaryRun(t, a, "commands.form", cmdexec.Args{Mode: "edit", Fields: []cmdexec.FormField{{Name: "query", Value: edit.Value}}})
 				}
@@ -289,16 +289,16 @@ func TestTextInputNativePendingEditCannotCrossFormReset(t *testing.T) {
 			if reset == "restore" {
 				want = before
 			}
-			if a.commands.panel.values["query"] != saved.Values["query"] || len(a.commands.order) != want {
-				t.Fatal("old native input crossed form reset", a.commands.panel.values["query"])
+			if a.commands.panel.Value("query") != saved.Values["query"] || len(a.commands.order) != want {
+				t.Fatal("old native input crossed form reset", a.commands.panel.Value("query"))
 			}
 			if err := tt.Click("argument"); err != nil {
 				t.Fatal(err)
 			}
 			tt.Type("first")
 			tt.Type("second")
-			if a.commands.panel.values["query"] != "firstsecond" || !tt.Focused("argument") {
-				t.Fatal("ordinary form edits lost native client", a.commands.panel.values["query"])
+			if a.commands.panel.Value("query") != "firstsecond" || !tt.Focused("argument") {
+				t.Fatal("ordinary form edits lost native client", a.commands.panel.Value("query"))
 			}
 		})
 	}

@@ -269,16 +269,16 @@ func TestPageCreationIdentityRejectionRecoveryAndQueryPurity(t *testing.T) {
 	}
 	for _, id := range []string{"artifact.open", "identity.search", "stash.open", "search.replay", "results.open", "comparison.pin", "submodule.open"} {
 		openTestPanel(t, a, "commands.open", cmdexec.Args{Target: id})
-		a.commands.panel.values["page"] = "unsubmitted page"
+		a.commands.panel.State = a.commands.panel.WithField("page", "unsubmitted page")
 		snapshot := a.snapshotCommandPanel()
 		b := &App{prefs: defaults()}
 		b.restoreCommandPanel(snapshot)
-		if b.commands.panel.id != id || b.commands.panel.values["page"] != "unsubmitted page" || len(b.commands.executions) != 0 {
+		if b.commands.panel.ID() != id || b.commands.panel.Value("page") != "unsubmitted page" || len(b.commands.executions) != 0 {
 			t.Fatal("command draft replayed", id)
 		}
 	}
 	a.selectPanelCommand("identity.search")
-	if a.commands.panel.values["mode"] != "new" || a.commands.panel.values["kind"] != "author" {
+	if a.commands.panel.Value("mode") != "new" || a.commands.panel.Value("kind") != "author" {
 		t.Fatal("identity defaults differ")
 	}
 }
@@ -427,7 +427,10 @@ func TestComparisonPinFormChecksBoundPage(t *testing.T) {
 	other := s.current()
 	d, _ := a.formDefinition("comparison.pin")
 	a.selectPanelCommand(d.ID)
-	bind := func(target *page) { a.commands.panel.values["page"] = target.id; a.bindPanelPage() }
+	bind := func(target *page) {
+		a.commands.panel.State = a.commands.panel.WithField("page", target.id)
+		a.bindPanelPage()
+	}
 	bind(p)
 	if reason := a.commandFormDisabled(d); reason != "" {
 		t.Fatal("valid explicit target disabled", reason)

@@ -8,14 +8,17 @@ import (
 	"reflect"
 	"strings"
 	"xggit/internal/cmdexec"
+	"xggit/internal/commandschema"
 	"xggit/internal/feature"
 	"xggit/internal/feature/about"
 	"xggit/internal/feature/connections"
 	"xggit/internal/feature/operations"
+	"xggit/internal/feature/sequence"
 	"xggit/internal/preferences"
 )
 
 type commandDefinition struct {
+	form        commandForm
 	handler     commandHandler
 	formalRoute commandRoute
 	contract    commandContract
@@ -49,20 +52,26 @@ func buildCommandDefinitions() []commandDefinition {
 		featureDefinition("automation.report"),
 		featureDefinition("automation.context"),
 		featureDefinition("automation.status"),
-		def("commands.sequence.cancel", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateCommandPanel, feature.ResultDefinitions), "取消组合运行", "command-sequence", false, false, false, str("target", "组合执行 ID", true)),
-		def("commands.sequence.result", handleQueryCommandsSequenceResult, feature.AdmitForeground, undoNone, contract(availableObservation, stateObservation, feature.ResultObservation), "查询组合运行", "command-sequence", false, false, false, str("target", "组合执行 ID", true)),
+
+		featureDefinition("commands.sequence.cancel"),
+
+		featureDefinition("commands.sequence.result"),
 		featureDefinition("history.select"),
 		featureDefinition("history.graph.spacing"),
 		featureDefinition("interface.zoom"),
 		featureDefinition("history.columns"), featureDefinition("files.columns"), featureDefinition("blame.columns"), featureDefinition("search.columns"),
-		def("commands.library.open", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateCommandPanel, feature.ResultAuxiliary), "命令库", "open-panel", false, false, false, str("target", "命令 ID", false), str("query", "搜索命令", false), feature.Parameter{Name: "kind", Title: "命令类型", Type: "string", Enum: []string{"all", "action", "query", "preset", "composite"}}, feature.Parameter{Name: "source", Title: "命令来源", Type: "string", Enum: []string{"all", "builtin", "user", "archived"}}, str("projectionToken", "命令库版本", false)),
-		def("commands.library.filter", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateCommandPanel, feature.ResultAuxiliary), "筛选命令库", "command-library", false, false, false, str("query", "搜索命令", false), feature.Parameter{Name: "kind", Title: "命令类型", Type: "string", Enum: []string{"all", "action", "query", "preset", "composite"}}, feature.Parameter{Name: "source", Title: "命令来源", Type: "string", Enum: []string{"all", "builtin", "user", "archived"}}, str("projectionToken", "命令库版本", false)),
-		def("commands.library.select", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateCommandPanel, feature.ResultAuxiliary), "选择库中命令", "command-library", false, false, false, str("target", "命令 ID", true), str("projectionToken", "命令库版本", false)),
+
+		featureDefinition("commands.library.open"),
+
+		featureDefinition("commands.library.filter"),
+
+		featureDefinition("commands.library.select"),
 		featureDefinition("settings.edit"),
 		featureDefinition("navigation.open"),
 		featureDefinition("navigation.input"),
 		featureDefinition("navigation.select"),
-		def("commands.form", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateCommandPanel, feature.ResultAuxiliary), "编辑命令表单", "command-form", false, false, false, choice("mode", "表单操作", "select", "edit"), str("target", "命令 ID", false), feature.Parameter{Name: "fields", Title: "参数草稿", Type: "object[]", Fields: []feature.Parameter{str("name", "参数名", true), str("value", "草稿值", true)}}, str("projectionToken", "表单版本", false)),
+
+		featureDefinition("commands.form"),
 		def("panel.close", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateCommandPanel, feature.ResultAuxiliary), "关闭辅助面板", "close-panel", false, false, false, choice("panel", "面板", "activity", "commands", "command-library", "catalog", "settings", "message", "operations", "navigator", "export-notice", "notification", "ssh", "updates", "diagnostics", "about"), str("projectionToken", "原面板或通知身份", false)),
 		def("notification.history", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateCommandPanel, feature.ResultAuxiliary), "管理通知记录", "notification", false, false, false, choice("mode", "通知操作", "read", "clear-read"), str("projectionToken", "通知记录版本", true)),
 		featureDefinition("message.open"),
@@ -83,9 +92,11 @@ func buildCommandDefinitions() []commandDefinition {
 		featureDefinition("ui.mark.set"),
 		featureDefinition("ui.mark.clear"),
 		featureDefinition("ui.focus"),
-		def("commands.output", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableOutput, stateCommandPanel, feature.ResultAuxiliary), "展开或收起命令结果", "layout", false, false, false, boolean("expanded", "展开完整结果"), str("projectionToken", "命令结果版本", false)),
+
+		featureDefinition("commands.output"),
 		featureDefinition("toolbar.configure"),
-		def("commands.open", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateCommandPanel, feature.ResultAuxiliary), "命令与状态", "open-panel", false, false, false, str("target", "命令 ID", false), str("operation", "操作记录 ID", false), feature.Parameter{Name: "fields", Title: "参数草稿", Type: "object[]", Fields: []feature.Parameter{str("name", "参数名", true), str("value", "草稿值", true)}}),
+
+		featureDefinition("commands.open"),
 		def("repo.ssh.dialog", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateSettingsDraft, feature.ResultAuxiliary), "打开 SSH 仓库…", "open-panel", false, false, false),
 		featureDefinition("repo.ssh.help"),
 		featureDefinition("repo.ssh.probe"),
@@ -224,10 +235,23 @@ func buildCommandDefinitions() []commandDefinition {
 	)
 	out = append(out, pageCreationDefinitions()...)
 	out = append(out, featureDefinition("operations.receipts"), featureDefinition("operations.filter"), featureDefinition("operations.select"), featureDefinition("operations.clear"), featureDefinition("operations.diagnostics"))
-	out = append(out, definitionCommandDefinitions()...)
+	out = append(out,
+		featureDefinition("commands.definition.new"),
+		featureDefinition("commands.definition.edit"),
+		featureDefinition("commands.definition.draft"),
+		featureDefinition("commands.definition.editor"),
+		featureDefinition("commands.definition.input"),
+		featureDefinition("commands.definition.step"),
+		featureDefinition("commands.definition.binding"),
+		featureDefinition("commands.definition.validate"),
+		featureDefinition("commands.definition.save"),
+		featureDefinition("commands.definition.discard"),
+		featureDefinition("commands.definition.archive"),
+	)
+	buildCommandForms().attach(out)
 	for i := range out {
 		d := &out[i]
-		if d.ID == "clipboard.copy" || !commandNeedsPage(*d, cmdexec.Args{}) {
+		if d.form.explicitContext || !commandNeedsPage(*d, cmdexec.Args{}) {
 			continue
 		}
 		d.page = true
@@ -261,7 +285,7 @@ func (a *App) commandDisabledWith(d commandDefinition, args cmdexec.Args) string
 	if a.restarts.Pending() && !d.handler.query() {
 		return a.tr("重启请求正在处理")
 	}
-	if strings.HasPrefix(d.ID, "user.") {
+	if sequence.UserCommand(d.ID) {
 		return a.sequenceDisabled(d.ID)
 	}
 	return a.registeredCommandAvailability(d, args)
@@ -281,7 +305,7 @@ func (a *App) builtinCommandSpec(d commandDefinition) UICommandSpec {
 
 func (a *App) UICommands() []UICommandSpec {
 	n := commandObservationCount()
-	out := make([]UICommandSpec, 0, n+len(a.commands.definitions.entries))
+	out := make([]UICommandSpec, 0, n+a.commands.definitions.EntryCount())
 	for i := range n {
 		out = append(out, a.builtinCommandSpec(commandDefinitionAt(i)))
 	}
@@ -295,11 +319,6 @@ func parseCommandArguments(d commandDefinition, raw json.RawMessage) (cmdexec.Ar
 	limit := 16 << 10
 	if d.argumentLimit > 0 {
 		limit = d.argumentLimit
-	}
-	if d.ID == "commands.definition.draft" {
-		// A source string may require six JSON bytes per byte (control escapes).
-		// Keep the expanded envelope bounded; the decoded draft has its own cap.
-		limit = definitionSourceBytes*6 + 2048
 	}
 	if len(raw) > limit {
 		return args, fmt.Errorf("命令参数超过上限")
@@ -328,7 +347,7 @@ func parseCommandArguments(d commandDefinition, raw json.RawMessage) (cmdexec.Ar
 			if json.Unmarshal(v, &row) != nil || row == nil {
 				return args, fmt.Errorf("参数需要对象：%s", key)
 			}
-			if err := literalArguments(p.Fields, row); err != nil {
+			if err := commandschema.LiteralArguments(p.Fields, row); err != nil {
 				return args, err
 			}
 		}
@@ -416,24 +435,18 @@ func parseCommandArguments(d commandDefinition, raw json.RawMessage) (cmdexec.Ar
 }
 func commandAction(id string) string { d, _ := findCommand(id); return d.action }
 
-// A state-version fence does not turn a previously argument-free theme intent
-// into a parameter-form intent. Other command launch behavior stays explicit.
 func commandNeedsForm(d commandDefinition) bool {
-	if d.ID == "navigation.files.open" {
+	if d.form.direct {
 		return false
 	}
-	for _, param := range d.Parameters {
-		if d.ID == "updates.cancel" && (param.Name == "taskToken" || param.Name == "projectionToken") {
-			continue
-		}
-		if (undoReplayCommand(d.ID) || d.ID == "app.restart" || d.ID == "updates.recovery.reveal" || d.ID == "updates.install" || d.ID == "updates.check" || strings.HasPrefix(d.ID, "diagnostics.") || strings.HasPrefix(d.ID, "theme.") || strings.HasPrefix(d.ID, "navigation.files.")) && param.Name == "projectionToken" {
+	for _, p := range d.Parameters {
+		if p.Name == "projectionToken" && d.form.hideVersion || p.Name == "taskToken" && d.form.hideTask {
 			continue
 		}
 		return true
 	}
 	return false
 }
-
 func commandFileSource(id string, p *page, args cmdexec.Args) (rev, file string) {
 	if args.Revision != "" {
 		file = args.Path

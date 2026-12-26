@@ -193,19 +193,20 @@ func appUIHostSource(r *Report, rel string, file *ast.File) {
 func appHostValueMember(rel, fn, member string) bool {
 	file := strings.TrimPrefix(rel, "internal/app/")
 	fields := map[string][]string{
-		"filetree_projection.go":          {"node.Menu"},
-		"history_projection.go":           {"item.Children"},
-		"history_command_port.go":         {"item.Children"},
-		"sidebar_command_port.go":         {"item.Children"},
-		"shell_header_host.go":            {"v.Menu"},
-		"navigation_projection.go":        {"row.Menu"},
-		"command_definition_drafts.go":    {"d.Shortcut", "spec.Definition.Shortcut", "e.record.Shortcut"},
-		"command_definition_commands.go":  {"doc.Shortcut"},
-		"command_definition_source.go":    {"value.Shortcut", "out.Shortcut", "doc.Shortcut"},
-		"command_definition_view.go":      {"e.record.Shortcut"},
-		"command_definition_shortcuts.go": {"d.Shortcut", "other.Shortcut", "e.record.Shortcut"},
-		"command_projection.go":           {"lib.Shortcut"},
-		"keyboard_host.go":                {"keyboardview.Shortcut", "keyboard.Shortcut"},
+		"filetree_projection.go":   {"node.Menu"},
+		"history_projection.go":    {"item.Children"},
+		"history_command_port.go":  {"item.Children"},
+		"sidebar_command_port.go":  {"item.Children"},
+		"shell_header_host.go":     {"v.Menu"},
+		"navigation_projection.go": {"row.Menu"},
+
+		"command_definition_shortcuts.go":     {"e.Record.Shortcut"},
+		"internal/feature/palette/drafts.go":  {"d.Shortcut"},
+		"internal/feature/palette/edits.go":   {"doc.Shortcut"},
+		"internal/feature/palette/source.go":  {"value.Shortcut", "out.Shortcut", "doc.Shortcut"},
+		"internal/feature/palette/summary.go": {"e.Record.Shortcut", "spec.Definition.Shortcut"},
+		"command_projection.go":               {"lib.Shortcut"},
+		"keyboard_host.go":                    {"keyboardview.Shortcut", "keyboard.Shortcut"},
 
 		"internal/feature/settings/avatars.go":         {"settingsview.Menu"},
 		"internal/feature/settings/view.go":            {"settingsview.Menu", "l.menu"},

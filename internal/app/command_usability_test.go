@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"xggit/internal/feature/palette"
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
@@ -26,10 +27,10 @@ func TestCommandUsabilitySavedDraftAndShortcutProjection(t *testing.T) {
 	if spec.Title != "Saved" || spec.Definition.Origin != "user" || spec.Disabled != "" || spec.Definition.Shortcut != "cmd+alt+shift+j" {
 		t.Fatal("saved definition shadowed by editor buffer", spec)
 	}
-	if a.savedDefinitionShortcut(id) != "⌘⌥⇧J" || a.definitionRunDisabled(a.commands.definitions.drafts[id]) != "" {
+	if a.savedDefinitionShortcut(id) != "⌘⌥⇧J" || a.definitionRunDisabled(a.commands.definitions.Draft(id)) != "" {
 		t.Fatal("saved availability")
 	}
-	saved := a.commands.definitions.drafts[id]
+	saved := a.commands.definitions.Draft(id)
 	setDefinitionSource(t, a, id, strings.ReplaceAll(source, "Saved", "Changed"))
 	if spec := librarySpec(t, a, id); spec.Definition.Origin != "draft" || !strings.Contains(spec.Disabled, "保存") {
 		t.Fatal("dirty source looks executable", spec)
@@ -39,7 +40,7 @@ func TestCommandUsabilitySavedDraftAndShortcutProjection(t *testing.T) {
 	}
 	// Restore this version's own draft, with the saved executable unchanged.
 	b := &App{prefs: defaults()}
-	b.commands.definitions.entries = a.commands.definitions.entries
+	b.commands.definitions.Book = b.commands.definitions.WithCatalog(a.commands.definitions.Book)
 	b.commands.definitions.restoreDrafts(a.commands.definitions.snapshotDrafts())
 	if !reflect.DeepEqual(librarySpec(t, a, id), librarySpec(t, b, id)) || len(b.commands.order) != 0 || b.savedDefinitionShortcut(id) != "⌘⌥⇧J" {
 		t.Fatal("draft restore changed effective command")
@@ -120,19 +121,19 @@ func TestCommandUsabilityFreshEditPreservesSavedMetadata(t *testing.T) {
 	id := saveSequence(t, a, `{"name":"Reopen","shortcut":"cmd+alt+shift+j","undo":"group","steps":[{"command":"ui.state"}]}`)
 	// A fresh editor, as after closing/discarding all editing state. The saved
 	// definition, not an existing Source buffer, must retain all current fields.
-	a.commands.definitions.drafts = map[string]*definitionDraft{}
+	a.commands.definitions.Book = a.commands.definitions.Restore(savedDefinitionDrafts{})
 	auxiliaryRun(t, a, "commands.definition.edit", cmdexec.Args{Target: id, Mode: "edit"})
-	d := a.commands.definitions.drafts[id]
+	d := a.commands.definitions.Draft(id)
 	compiled, issues := a.checkDefinitionDraft(d)
 	if len(issues) > 0 || compiled.Shortcut != "cmd+alt+shift+j" || compiled.Undo != "group" || a.definitionDirty(d) || librarySpec(t, a, id).Definition.Origin != "user" {
 		t.Fatal("fresh editor dropped saved metadata", compiled, issues)
 	}
 	state := a.commands.definitions.snapshotDrafts()
 	b := &App{prefs: defaults()}
-	b.commands.definitions.entries = a.commands.definitions.entries
+	b.commands.definitions.Book = b.commands.definitions.WithCatalog(a.commands.definitions.Book)
 	b.commands.definitions.restoreDrafts(state)
-	restored := b.commands.definitions.drafts[id]
-	if b.definitionDirty(restored) || definitionSource(restored) != definitionSource(d) {
+	restored := b.commands.definitions.Draft(id)
+	if b.definitionDirty(restored) || palette.Source(restored) != palette.Source(d) {
 		t.Fatal("current restart changed saved editor")
 	}
 }

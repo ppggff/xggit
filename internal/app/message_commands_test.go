@@ -109,8 +109,8 @@ func TestMessageOpenHistoryMenuAndCurrentRowSharePublication(t *testing.T) {
 func TestMessageOpenRecoveryKeepsSnapshotAndUnsubmittedCommand(t *testing.T) {
 	a, _, p := selectionFixture(t, 2, 40)
 	auxiliaryRun(t, a, "message.open", cmdexec.Args{Target: p.timeline.ID(1)})
-	a.commands.panel.open, a.commands.panel.id = true, "message.open"
-	a.commands.panel.values = map[string]string{"target": p.timeline.ID(0)}
+	a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session()).WithForm("message.open", a.commands.panel.Values())
+	a.commands.panel.State = a.commands.panel.WithForm(a.commands.panel.ID(), map[string]string{"target": p.timeline.ID(0)})
 	a.messagePanel = a.messagePanel.At(a.messagePanel.X(), 27)
 	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
 	data, err := a.workspaceSnapshot()
@@ -124,7 +124,7 @@ func TestMessageOpenRecoveryKeepsSnapshotAndUnsubmittedCommand(t *testing.T) {
 	// No source page needs to survive for the application snapshot to be read.
 	b := &App{prefs: defaults(), resume: &workspaceRuntime{panels: &saved.Panels}}
 	b.restorePanels()
-	if b.commitMessageState() != a.commitMessageState() || b.messagePanel.Y() != 27 || b.commands.panel.values["target"] != p.timeline.ID(0) || len(b.commands.executions) != 0 {
+	if b.commitMessageState() != a.commitMessageState() || b.messagePanel.Y() != 27 || b.commands.panel.Value("target") != p.timeline.ID(0) || len(b.commands.executions) != 0 {
 		t.Fatal("restore opened draft target or lost snapshot")
 	}
 	if len(b.operationStore().Snapshot()) != 0 {
@@ -368,7 +368,7 @@ func TestHistorySearchOpenFreezesMessageAtPreparationAndReleasesIt(t *testing.T)
 
 func TestPreparedMessageFailureDoesNotDismissCommandSource(t *testing.T) {
 	a, s, p := selectionFixture(t, 2, 40)
-	a.commands.panel.open = true
+	a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
 	v, err := a.resolveMessageOpen(cmdexec.Args{Target: p.timeline.ID(0)})
 	if err != nil {
 		t.Fatal(err)
@@ -381,7 +381,7 @@ func TestPreparedMessageFailureDoesNotDismissCommandSource(t *testing.T) {
 	s.pages = workspacenav.Tabs[*page]{}
 	a.commands.active = e
 	defer func() { a.commands.active = nil }()
-	if err := a.applyAuxiliary(e); err == nil || !a.commands.panel.open || a.messagePanel.Open() || len(e.Kernel.Result.Receipts) != 0 {
+	if err := a.applyAuxiliary(e); err == nil || !a.commands.panel.Open() || a.messagePanel.Open() || len(e.Kernel.Result.Receipts) != 0 {
 		t.Fatal("failed primary message dismissed its source", err)
 	}
 }

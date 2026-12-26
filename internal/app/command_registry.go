@@ -39,9 +39,6 @@ const (
 	handleExecutionConfiguration commandHandler = "execution-configuration"
 
 	handleReadLifecycle commandHandler = "read-lifecycle"
-
-	handleQueryCommandsDefinitionValidate commandHandler = "query:commands.definition.validate"
-	handleQueryCommandsSequenceResult     commandHandler = "query:commands.sequence.result"
 )
 
 func (h commandHandler) valid() bool {
@@ -240,7 +237,7 @@ func cloneRegisteredParameters(src []feature.Parameter) []feature.Parameter {
 func cloneCommandDefinition(d commandDefinition) commandDefinition {
 	d.Parameters = cloneRegisteredParameters(d.Parameters)
 	d.Definition.Undo.Kinds = slices.Clone(d.Definition.Undo.Kinds)
-	d.Definition.Contract = d.Definition.Contract.clone()
+	d.Definition.Contract = d.Definition.Contract.Clone()
 	return d
 }
 

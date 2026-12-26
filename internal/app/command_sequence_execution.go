@@ -1,3 +1,4 @@
+// Cross-feature coordination. Run each frozen step under the original execution and task barriers.
 package app
 
 import (
@@ -5,11 +6,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
-	"slices"
 	"time"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/sequence"
 )
 
 func (a *App) rememberCommandExecution(e *cmdexec.Execution) {
@@ -45,23 +46,24 @@ func (a *App) executeUserSequence(req UICommandRequest, result cmdexec.Result) c
 	if a.closing {
 		return reject("unavailable", fmt.Errorf("应用正在关闭"))
 	}
-	if len(a.commands.sequences.live) >= sequenceLiveLimit {
+	if len(a.commands.sequences.live) >= sequence.LiveLimit {
 		return reject("unavailable", fmt.Errorf("同时运行的组合已达 4 项"))
 	}
 	plan, err := a.freezeSequence(req.ID)
 	if err != nil {
 		return reject("unavailable", err)
 	}
-	inputs, err := sequenceInputs(plan.definitions[req.ID], req.Arguments)
+	root := plan.Definition(req.ID)
+	inputs, err := sequence.Inputs(root, req.Arguments)
 	if err != nil {
 		return reject("invalid_arguments", err)
 	}
-	if plan.definitions[req.ID].Undo == "group" {
-		if err := reversibleSequencePlan(plan); err != nil {
+	if root.Undo == "group" {
+		if err := plan.Reversible(commandSchemas(), undoCapacity); err != nil {
 			return reject("unavailable", err)
 		}
 	}
-	return a.startSequencePlan(req, result, plan, plan.definitions[req.ID], inputs)
+	return a.startSequencePlan(req, result, plan, root, inputs)
 }
 func (a *App) startSequencePlan(req UICommandRequest, result cmdexec.Result, plan *sequencePlan, root *userCommandDefinition, inputs map[string]json.RawMessage) cmdexec.Result {
 	reject := func(code string, err error) cmdexec.Result {
@@ -69,11 +71,11 @@ func (a *App) startSequencePlan(req UICommandRequest, result cmdexec.Result, pla
 		result.Error = &cmdkernel.Error{Code: code, Message: a.tr(err.Error())}
 		return result
 	}
-	if a.closing || len(a.commands.sequences.live) >= sequenceLiveLimit {
+	if a.closing || len(a.commands.sequences.live) >= sequence.LiveLimit {
 		return reject("unavailable", fmt.Errorf("组合执行当前不可用"))
 	}
 	r := &commandSequenceRun{plan: plan, sources: map[*session]*sequenceSource{}, pages: map[*page]uint64{}, waitingIndex: -1,
-		view: UISequenceRun{RequestID: result.RequestID, DefinitionID: root.ID, Name: root.Name, Revision: root.Revision, Status: "accepted", Started: time.Now(), Total: plan.leaves, Definitions: map[string]uint64{}, Steps: []UISequenceStep{}}}
+		view: UISequenceRun{RequestID: result.RequestID, DefinitionID: root.ID, Name: root.Name, Revision: root.Revision, Status: "accepted", Started: time.Now(), Total: plan.Count(), Definitions: plan.Revisions(), Steps: []UISequenceStep{}}}
 	if root.Undo == "group" {
 		r.groupOwner = a.current()
 	}
@@ -84,9 +86,6 @@ func (a *App) startSequencePlan(req UICommandRequest, result cmdexec.Result, pla
 		}
 	}
 	r.invocationSource = commandSource(req.Source)
-	for id, d := range plan.definitions {
-		r.view.Definitions[id] = d.Revision
-	}
 	for _, s := range a.sessions.All() {
 		if s.repo == nil {
 			continue
@@ -150,7 +149,7 @@ func (a *App) newSequenceFrame(r *commandSequenceRun, d *userCommandDefinition, 
 	if r.view.Mode != "" {
 		label = a.tr(map[string]string{"undo": "撤销", "redo": "重做"}[r.view.Mode]) + " · " + label
 	}
-	rawInputs, _ := sequenceJSON(inputs)
+	rawInputs, _ := sequence.JSON(inputs)
 	source := "composite"
 	if parentStep < 0 {
 		source = r.invocationSource
@@ -249,7 +248,7 @@ func (a *App) driveSequence(r *commandSequenceRun) {
 			continue
 		}
 		step := frame.definition.Steps[frame.index]
-		raw, err := sequenceArguments(frame, step)
+		raw, err := sequence.Arguments(frame.inputs, frame.results, step)
 		idx := len(r.view.Steps)
 		r.view.Steps = append(r.view.Steps, UISequenceStep{StepID: step.ID, ParentID: frame.execution.Result.RequestID, CommandID: step.Command, Status: "accepted"})
 		if err != nil {
@@ -258,8 +257,8 @@ func (a *App) driveSequence(r *commandSequenceRun) {
 			a.stopSequence(r, "failed", r.view.Steps[idx].Error)
 			return
 		}
-		if definition := r.plan.definitions[step.Command]; definition != nil {
-			inputs, err := sequenceInputs(definition, raw)
+		if definition := r.plan.Definition(step.Command); definition != nil {
+			inputs, err := sequence.Inputs(definition, raw)
 			if err != nil {
 				r.view.Steps[idx].Status = "rejected"
 				a.stopSequence(r, "failed", &cmdkernel.Error{Code: "invalid_arguments", Message: err.Error()})
@@ -312,12 +311,8 @@ func (a *App) executeSequenceLeaf(r *commandSequenceRun, frame *sequenceFrame, s
 	var values map[string]json.RawMessage
 	_ = json.Unmarshal(raw, &values)
 	owner, p, err := a.sequenceLeafOwner(r, def, values)
-	if err == nil && r.groupOwner != nil && step.Command == "history.search" {
-		var kind string
-		_ = json.Unmarshal(values["kind"], &kind)
-		if kind != "message" && kind != "author" && kind != "committer" && kind != "pickaxe" {
-			err = fmt.Errorf("可逆搜索必须明确指定筛选类型")
-		}
+	if err == nil && r.groupOwner != nil && def.form.checkGroup != nil {
+		err = def.form.checkGroup(values)
 	}
 	if err == nil && r.groupOwner != nil && owner != nil && owner != r.groupOwner {
 		err = fmt.Errorf("可逆组合只能操作同一仓库")
@@ -325,7 +320,7 @@ func (a *App) executeSequenceLeaf(r *commandSequenceRun, frame *sequenceFrame, s
 	if err != nil {
 		return cmdexec.Result{RequestID: newCommandRequestID(), CommandID: step.Command, Status: "rejected", Error: &cmdkernel.Error{Code: "context_changed", Message: a.tr(err.Error())}}
 	}
-	raw, _ = sequenceJSON(values)
+	raw, _ = sequence.JSON(values)
 	priorCommand, priorTask := a.commands.active, a.commands.activeTask
 	priorExecutor, priorBinding, priorSource := a.taskExecutor, a.taskBinding, a.taskSourceID
 	a.commands.active, a.commands.activeTask = nil, nil
@@ -352,7 +347,7 @@ func (a *App) finishSequenceFrame(r *commandSequenceRun, f *sequenceFrame, statu
 		return
 	}
 	if f.parentStep >= 0 {
-		view := cloneSequenceRun(r.view)
+		view := sequence.Clone(r.view)
 		view.RequestID, view.DefinitionID, view.Name, view.Revision = f.execution.Result.RequestID, f.definition.ID, f.definition.Name, f.definition.Revision
 		view.Status, view.Cause, view.HasEffects, view.Error = status, "", f.effect, cmdkernel.CloneError(reason)
 		if status != "completed" {
@@ -364,13 +359,13 @@ func (a *App) finishSequenceFrame(r *commandSequenceRun, f *sequenceFrame, statu
 		view.ActionID, view.Finished = f.execution.Result.ActionID, time.Now()
 		view.Steps = nil
 		view.Definitions = map[string]uint64{f.definition.ID: f.definition.Revision}
-		view.Total, view.Completed = sequenceDefinitionLeaves(r.plan, f.definition.ID), 0
+		view.Total, view.Completed = r.plan.Leaves(f.definition.ID), 0
 		parents := map[string]bool{f.execution.Result.RequestID: true}
 		for _, step := range r.view.Steps {
 			if parents[step.ParentID] {
 				view.Steps = append(view.Steps, step)
 				parents[step.RequestID] = true
-				if d := r.plan.definitions[step.CommandID]; d != nil {
+				if d := r.plan.Definition(step.CommandID); d != nil {
 					view.Definitions[d.ID] = d.Revision
 				} else {
 					if step.Status == "completed" {
@@ -379,9 +374,9 @@ func (a *App) finishSequenceFrame(r *commandSequenceRun, f *sequenceFrame, statu
 				}
 			}
 		}
-		f.execution.Result.Data = cloneSequenceRun(view)
+		f.execution.Result.Data = sequence.Clone(view)
 	} else {
-		view := cloneSequenceRun(r.view)
+		view := sequence.Clone(r.view)
 		view.Status, view.HasEffects, view.Error = status, f.effect, cmdkernel.CloneError(reason)
 		view.Finished = time.Now()
 		f.execution.Result.Data = view
@@ -461,10 +456,7 @@ func (a *App) finishSequenceRun(r *commandSequenceRun, status string, reason *cm
 	r.view.Error = cmdkernel.CloneError(reason)
 	r.view.Finished = time.Now()
 	delete(a.commands.sequences.live, r.view.RequestID)
-	a.commands.sequences.history = append(a.commands.sequences.history, cloneSequenceRun(r.view))
-	if len(a.commands.sequences.history) > sequenceHistoryLimit {
-		a.commands.sequences.history = slices.Clone(a.commands.sequences.history[len(a.commands.sequences.history)-sequenceHistoryLimit:])
-	}
+	a.commands.sequences.history = a.commands.sequences.history.WithCompleted(r.view)
 	r.plan, r.sources, r.pages, r.stack, r.active = nil, nil, nil, nil, nil
 	r.owner, r.page = nil, nil
 	r.groupOwner, r.groupEntries = nil, nil

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"xggit/internal/feature/sequence"
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
@@ -18,7 +19,7 @@ func saveSequence(t *testing.T, a *App, source string) string {
 	ensureUndoStorage(t, a)
 	d := createDefinition(t, a, "preset")
 	setDefinitionSource(t, a, d.ID, source)
-	if _, issues := a.checkDefinitionDraft(a.commands.definitions.drafts[d.ID]); len(issues) > 0 {
+	if _, issues := a.checkDefinitionDraft(a.commands.definitions.Draft(d.ID)); len(issues) > 0 {
 		t.Fatal("invalid sequence fixture", issues)
 	}
 	auxiliaryRun(t, a, "commands.definition.save", cmdexec.Args{Target: d.ID})
@@ -96,7 +97,7 @@ func TestSequenceWaitsForAsyncReadsAndUsesFrozenDefinition(t *testing.T) {
 	auxiliaryRun(t, a, "commands.definition.save", cmdexec.Args{Target: child})
 	result = drainSequence(t, a, q, result)
 	view := sequenceView(t, result)
-	if result.Status != "completed" || p.timeline.Query().Text != "First" || view.Definitions[child] != 1 || a.commands.definitions.entry(child).record.Revision != 2 || p.primaryJob.Busy || p.detailJob.Busy || p.fileJob.Busy {
+	if result.Status != "completed" || p.timeline.Query().Text != "First" || view.Definitions[child] != 1 || a.commands.definitions.Entry(child).Record.Revision != 2 || p.primaryJob.Busy || p.detailJob.Busy || p.fileJob.Busy {
 		t.Fatal("definition drift or early task barrier", result, p.timeline.Query().Text)
 	}
 	run := sequenceOf(a.commands.executions[result.RequestID])
@@ -216,10 +217,10 @@ func TestSequenceRestoreRetainsInterruptedRunsWithFullHistoryAndInputForms(t *te
 		t.Fatal("live run lost or replayed at recovery", b.sequenceState())
 	}
 	panel := a.snapshotCommandPanel()
-	b.commands.definitions.entries = a.commands.definitions.entries
+	b.commands.definitions.Book = b.commands.definitions.WithCatalog(a.commands.definitions.Book)
 	b.restoreCommandPanel(panel)
-	if b.commands.panel.id != root || b.commands.panel.values["kind"] != "作者" || len(b.commands.sequences.live) != 0 {
-		t.Fatal("user form lost, normalized or auto-executed", b.commands.panel.id, b.commands.panel.values)
+	if b.commands.panel.ID() != root || b.commands.panel.Value("kind") != "作者" || len(b.commands.sequences.live) != 0 {
+		t.Fatal("user form lost, normalized or auto-executed", b.commands.panel.ID(), b.commands.panel.Values())
 	}
 	a.stopSequence(a.commands.sequences.live[run.RequestID], "canceled", nil)
 }
@@ -230,7 +231,7 @@ func TestSequenceUserFormAndRunButtonUseSameDispatcher(t *testing.T) {
 	if err := tt.Click("运行已保存定义"); err != nil {
 		t.Fatal(err)
 	}
-	if !a.commands.panel.open || a.commands.panel.id != root {
+	if !a.commands.panel.Open() || a.commands.panel.ID() != root {
 		t.Fatal("run button did not open user form")
 	}
 	tt = ui.NewTester(a.commandPanelView, 1000, 700)
@@ -268,7 +269,8 @@ func TestSequenceReusedReadWaitsAndCancelDoesNotStopProducer(t *testing.T) {
 		}
 		t.Cleanup(store.Close)
 		a.commands.definitions.store = store
-		_, a.commands.definitions.key = store.Snapshot()
+		rows, key := store.Snapshot()
+		a.commands.definitions.Book = a.commands.definitions.Load(rows, key, commandSchemas())
 		oid := p.timeline.ID(1)
 		root := saveSequence(t, a, fmt.Sprintf(`{"name":"reused","steps":[{"command":"history.select","arguments":{"mode":"replace","commits":[%q]}},{"command":"editor.configure","arguments":{"scope":"defaults","columns":"1"}}]}`, oid))
 		auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "command-library"})
@@ -337,8 +339,8 @@ func TestSequenceJournalBudgetAndOperationRecordingRemainIndependent(t *testing.
 	for i := 0; i < 256; i++ {
 		large.Steps = append(large.Steps, UISequenceStep{StepID: "s", CommandID: "ui.state", Status: "completed", Outputs: map[string]string{"path": strings.Repeat("x", 4096)}})
 	}
-	saved := savedSequenceSummary(large)
-	if !saved.DetailsOmitted || len(saved.Steps) != 256 || !validSequenceSummary(saved) {
+	saved := sequence.SavedRun(large)
+	if !saved.DetailsOmitted || len(saved.Steps) != 256 || !sequence.ValidRun(saved) {
 		t.Fatal("journal budget lost identities or retained oversized details")
 	}
 	if len(large.Steps[0].Outputs["path"]) != 4096 {
@@ -366,7 +368,7 @@ func TestSequenceRawInputsDoNotGrowWithHTMLCharacters(t *testing.T) {
 	s := definitionStep{ID: "s", Arguments: []byte(`{}`), Bindings: []definitionBinding{{Argument: "query", Source: "input", Input: "query"}}}
 	value := `"` + strings.Repeat("<", 4000) + `"`
 	f := &sequenceFrame{inputs: map[string]json.RawMessage{"query": json.RawMessage(value)}}
-	raw, err := sequenceArguments(f, s)
+	raw, err := sequence.Arguments(f.inputs, f.results, s)
 	if err != nil || len(raw) > 16<<10 || strings.Contains(string(raw), `\u003c`) {
 		t.Fatal("unnecessary escaping exceeded transport budget", len(raw), err)
 	}

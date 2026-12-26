@@ -39,7 +39,7 @@ func (a *App) installWorkspaceInputReading() {
 	for key, pos := range w.restoreInputs {
 		positions = append(positions, keyboardview.InputPose{Key: key, Anchor: pos.Anchor, Caret: pos.Caret})
 	}
-	install := keyboardview.NewInputInstall(w.restoreFocus, !a.workspaceModalOpen() && !a.commands.panel.open, positions)
+	install := keyboardview.NewInputInstall(w.restoreFocus, !a.workspaceModalOpen() && !a.commands.panel.Open(), positions)
 	report := a.keyboardUI.InstallInputs(install)
 	for _, key := range report.Installed {
 		delete(w.restoreInputs, key)
@@ -63,7 +63,7 @@ func (a *App) registerNativeKeyboard(key, kind, scene, lifetime, document string
 }
 func (a *App) prepareNativeKeyboardComponents() {
 	parts := keyboardui.Components{Navigation: a.navigationUI, History: a.historyUI, Files: a.fileTreeUI, Blame: a.blameUI, Search: a.searchUI, FileBody: a.fileBodyUI, Command: a.commandUI, Log: a.logsUI}
-	if a.workspaceModalOpen() || a.commands.panel.open {
+	if a.workspaceModalOpen() || a.commands.panel.Open() {
 		parts.Navigation = nil
 		parts.History = nil
 		parts.Files = nil
@@ -74,12 +74,12 @@ func (a *App) prepareNativeKeyboardComponents() {
 	if !a.logs.State.DetailOpen() {
 		parts.Log = nil
 	}
-	if !a.commands.panel.open && !a.commands.library.open {
+	if !a.commands.panel.Open() && !a.commands.library.Open() {
 		parts.Command = nil
 	}
 	a.keyboardUI.Components(parts)
 	s := a.current()
-	if s == nil || s.repo == nil || a.workspaceModalOpen() || a.commands.panel.open {
+	if s == nil || s.repo == nil || a.workspaceModalOpen() || a.commands.panel.Open() {
 		return
 	}
 	if !a.sidebarHidden() && !s.unavailable.Present() {
@@ -122,7 +122,7 @@ func (a *App) updateKeyboardFocus(c *ui.Context) {
 	restore := ""
 	if a.resume != nil {
 		restore = a.resume.restoreFocus
-		if (a.workspaceModalOpen() || a.commands.panel.open) && (strings.HasPrefix(restore, "page/") || strings.HasPrefix(restore, "repo/")) {
+		if (a.workspaceModalOpen() || a.commands.panel.Open()) && (strings.HasPrefix(restore, "page/") || strings.HasPrefix(restore, "repo/")) {
 			restore = ""
 		}
 	}

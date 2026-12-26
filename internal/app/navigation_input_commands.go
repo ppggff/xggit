@@ -6,6 +6,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/feature/navigator"
+	"xggit/internal/feature/sequence"
 )
 
 // Cross-feature coordination. Join the panel to the registry, command
@@ -46,7 +47,7 @@ func (a *App) navigatorToken() string {
 func navigatorActivation(v navCandidate) (string, cmdexec.Args) {
 	id, args := navigatorCommand(v)
 	if v.Kind == "command" {
-		if sequenceCommandID(id) {
+		if sequence.UserCommand(id) {
 			return "commands.open", cmdexec.Args{Target: id}
 		}
 		if id == "commands.open" || id == "settings.open" {

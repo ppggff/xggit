@@ -238,11 +238,11 @@ func TestFilePickerTakesThePlaceOfTheOtherPanels(t *testing.T) {
 		if r := a.ExecuteUICommand(panel); r.Error != nil {
 			t.Fatal(panel.ID, r.Error)
 		}
-		if !a.navigator.Open() && !a.commands.panel.open {
+		if !a.navigator.Open() && !a.commands.panel.Open() {
 			t.Fatal(panel.ID, "opened nothing")
 		}
 		readRun(t, a, wait, "navigation.files.open", cmdexec.Args{})
-		if a.navigator.Open() || a.commands.panel.open {
+		if a.navigator.Open() || a.commands.panel.Open() {
 			t.Fatal(panel.ID, "stays over the files")
 		}
 	}

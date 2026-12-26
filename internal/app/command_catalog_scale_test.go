@@ -26,7 +26,7 @@ func BenchmarkRepeatedSchemas(b *testing.B) {
 			cat := map[string]*userCommandDefinition{d.ID: d}
 			b.ReportAllocs()
 			for b.Loop() {
-				_ = validateDefinition(d, cat)
+				_ = commandSchemas().Validate(d, cat)
 			}
 		})
 	}
@@ -57,7 +57,7 @@ func BenchmarkCommandCatalogAccess(b *testing.B) {
 			catalog := map[string]*userCommandDefinition{d.ID: d}
 			b.ReportAllocs()
 			for b.Loop() {
-				if issues := validateDefinition(d, catalog); len(issues) > 0 {
+				if issues := commandSchemas().Validate(d, catalog); len(issues) > 0 {
 					b.Fatal(issues)
 				}
 			}

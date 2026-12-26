@@ -125,7 +125,7 @@ func TestDiscoveryTemplateResize(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleKeyboard(tt)
-	if a.commands.library.selected != d.ID {
+	if a.commands.library.Selected() != d.ID {
 		t.Fatal("draft target changed")
 	}
 }

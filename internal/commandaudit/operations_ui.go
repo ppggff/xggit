@@ -8,7 +8,7 @@ import (
 )
 
 func operationsUISource(r *Report, rel string, file *ast.File) {
-	if slices.Contains([]string{"internal/app/operations_host.go", "internal/app/panel_open_commands.go", "internal/app/auxiliary_commands.go"}, rel) {
+	if slices.Contains([]string{"internal/app/palette_host.go", "internal/feature/palette/form.go", "internal/app/operations_host.go", "internal/app/panel_open_commands.go", "internal/app/auxiliary_commands.go"}, rel) {
 		for _, decl := range file.Decls {
 			fn, ok := decl.(*ast.FuncDecl)
 			if !ok {
@@ -18,7 +18,9 @@ func operationsUISource(r *Report, rel string, file *ast.File) {
 				"applyStep":         {"v.validate != nil", "v.validate()"},
 				"consumeOperations": {"a.operations.Check(h, p)", "a.operations.Install(report.Reading)", "a.operations.Resolve(h, p, action)", "a.current() != f.owner", "f.owner.commandEpoch != f.epoch", "a.undoState(f.owner).Token != action.Inverse", "ID: chosen.Command, Arguments: chosen.Arguments", "未知操作历史输入", "未知操作历史事件来源", "a.operations.Next(h, &p)"},
 				"panelOpenKey":      {"a.actions == v.operationStore"},
-				"resolvePanelOpen":  {"a.recordedCommandForm(args.Operation)", "v.operationStore = a.actions", "args.Target != \"\" || len(args.Fields) != 0", "v.close = append(v.close, \"operations\")"},
+				"Prefill":           {"h.a.recordedCommandForm(id)"},
+				"Coordinate":        {"change.Opening()", "plan.operationStore = a.actions", "plan.close = append(plan.close, \"operations\")"},
+				"open":              {"h.Prefill(args.Operation)", "args.Target != \"\" || len(args.Fields) != 0", "v.open, v.operation = true, operation"},
 			}
 			for _, text := range required[fn.Name.Name] {
 				if !strings.Contains(nodePublicationText(fn.Body), text) {

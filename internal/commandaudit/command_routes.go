@@ -33,6 +33,17 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 			}
 		}
 	}
+	if featureSupport(rel) {
+		for _, decl := range file.Decls {
+			if gen, ok := decl.(*ast.GenDecl); ok {
+				for _, item := range gen.Specs {
+					if typ, ok := item.(*ast.TypeSpec); ok && typ.Name.Name == "CommandContract" {
+						contractShape(typ, issue)
+					}
+				}
+			}
+		}
+	}
 	if kernelSource(rel) || featureSupport(rel) {
 		for _, decl := range file.Decls {
 			if gen, ok := decl.(*ast.GenDecl); ok {
@@ -269,7 +280,8 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 					filterState := fn.Name.Name == "buildCommandAvailabilityProfiles" && nodePublicationText(call.Fun) == "p.historyFilter" && len(call.Args) == 0
 					exportRunning := fn.Name.Name == "buildCommandAvailabilityProfiles" && nodePublicationText(call.Fun) == "a.exports.Slot"
 					placeholder := fn.Name.Name == "availableOwner" && nodePublicationText(call.Fun) == "s.unavailable.Present" && len(call.Args) == 0
-					if !placeholder && !exportRunning && !ownerPageList && !filterState && !localFunctions[name] && !slices.Contains(allowedCalls, name) && name != "check" {
+					output := fn.Name.Name == "buildCommandAvailabilityProfiles" && nodePublicationText(call.Fun) == "a.commands.panel.OutputDisabled" && len(call.Args) == 0
+					if !output && !placeholder && !exportRunning && !ownerPageList && !filterState && !localFunctions[name] && !slices.Contains(allowedCalls, name) && name != "check" {
 						issue("availability invokes non-observation helper")
 					}
 				}
@@ -297,6 +309,9 @@ func contractShape(typ *ast.TypeSpec, issue func(string)) {
 		case *ast.FuncType, *ast.InterfaceType, *ast.ChanType, *ast.StarExpr, *ast.MapType:
 			leaks = true
 		case *ast.SelectorExpr:
+			if typ.Name.Name == "UICommandContract" && typ.Assign.IsValid() && v == typ.Type && nodePublicationText(v) == "feature.CommandContract" {
+				return true
+			}
 			leaks = !slices.Contains([]string{"feature.AvailabilityID", "feature.StateID", "feature.ResultID", "feature.StateContract", "cmdkernel.ResultContract"}, nodePublicationText(v))
 		}
 		if leaks {

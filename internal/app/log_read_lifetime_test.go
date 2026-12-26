@@ -146,7 +146,7 @@ func TestDiagnosticPublicReadUsesFormalContractAndOptionalFence(t *testing.T) {
 		t.Fatal("optional fence changed argument-free application launch")
 	}
 	a.executeNavigator(navCandidate{Kind: "command", Command: definition.ID})
-	if a.commands.panel.open || !a.logs.State.Open() || !logTask(a).Busy {
+	if a.commands.panel.Open() || !a.logs.State.Open() || !logTask(a).Busy {
 		t.Fatal("navigator did not share formal application command")
 	}
 	awaitDiagnosticOwner(t, q)()

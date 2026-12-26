@@ -85,19 +85,6 @@ func buildFormalCommandRoutes() map[commandHandler]commandRoute {
 		handleReadLifecycle:          {results: []feature.ResultID{feature.ResultReading, feature.ResultRepository, feature.ResultCatalog, feature.ResultSelection}, accepts: readLifecycleCommand, prepare: prepareLifecycleCommand, candidate: true},
 
 		handleCancel: {results: []feature.ResultID{feature.ResultCancel}, accepts: commandIDs("task.cancel", "page.cancel"), prepare: prepareCancelCommand},
-
-		handleQueryCommandsSequenceResult: {results: []feature.ResultID{feature.ResultObservation}, accepts: commandIDs("commands.sequence.result"), query: func(a *App, _ UIStateSnapshot, args cmdexec.Args) (any, *cmdkernel.Error) {
-			if v, ok := a.sequenceResult(args.Target); ok {
-				return v, nil
-			}
-			return nil, &cmdkernel.Error{Code: "unknown_request", Message: "组合运行摘要已不存在"}
-		}},
-		handleQueryCommandsDefinitionValidate: {results: []feature.ResultID{feature.ResultObservation}, accepts: commandIDs("commands.definition.validate"), query: func(a *App, _ UIStateSnapshot, args cmdexec.Args) (any, *cmdkernel.Error) {
-			if v, ok := a.definitionValidation(args.Target); ok {
-				return v, nil
-			}
-			return nil, &cmdkernel.Error{Code: "unknown_definition", Message: "用户定义不存在"}
-		}},
 	}
 
 }

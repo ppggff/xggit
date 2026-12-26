@@ -214,7 +214,7 @@ func TestQueryFailureLegacyNoFailureAndCommandDraftNoReplay(t *testing.T) {
 	saved := a.snapshotCommandPanel()
 	b, _, q := operationFixture(t)
 	b.restoreCommandPanel(saved)
-	if q.primaryJob.Busy || failedQuery(q) != nil || !b.commands.panel.open || len(b.actions.Snapshot()) != 0 {
+	if q.primaryJob.Busy || failedQuery(q) != nil || !b.commands.panel.Open() || len(b.actions.Snapshot()) != 0 {
 		t.Fatal("restoring command form replayed retry")
 	}
 	tt.Key(0, ui.KeyEscape)

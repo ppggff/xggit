@@ -63,7 +63,7 @@ func TestPanelOpenActualDraftsEffectsAndNoUnrelatedCancellation(t *testing.T) {
 	for _, id := range []string{"settings.open", "repo.ssh.dialog", "operations.open", "app.updates"} {
 		t.Run(id, func(t *testing.T) {
 			a, s, p := operationFixture(t)
-			a.commands.panel.open = true
+			a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
 			showActivity(a, true)
 			editSSH(a, func(f *connections.Form) { f.Port, f.Path = "invalid draft", "/unfinished path" })
 			canceled := 0
@@ -71,7 +71,7 @@ func TestPanelOpenActualDraftsEffectsAndNoUnrelatedCancellation(t *testing.T) {
 			p.fileJob = cmdexec.Slot{Busy: true, Seq: 9}
 			r := openTestPanel(t, a, id, cmdexec.Args{})
 			facts := presentationFacts(r, "panel.opened")
-			if len(facts) != 1 || r.Target == nil || !feature.PanelFact.In(*r.Target).Visible || a.commands.panel.open || canceled != 0 || !p.fileJob.Busy || p.fileJob.Seq != 9 || len(r.Tasks) != 0 {
+			if len(facts) != 1 || r.Target == nil || !feature.PanelFact.In(*r.Target).Visible || a.commands.panel.Open() || canceled != 0 || !p.fileJob.Busy || p.fileJob.Seq != 9 || len(r.Tasks) != 0 {
 				t.Fatal("opener did not publish its actual application effect", r)
 			}
 			closed := presentationFacts(r, "panel.closed")
@@ -115,7 +115,7 @@ func TestPanelSettingsKeepsOpenDraftAndReopenResetsSession(t *testing.T) {
 	if settingsForm(a).Font != a.prefs.Font || a.settings.State.Session() != 3 {
 		t.Fatal("opening settings after close did not initialize a new edit session")
 	}
-	a.commands.panel.open = true
+	a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
 	gitSettingQueue(t, a) // holds the result of the test that the settings wait for
 	editForm(a, func(f *preferences.Form) { f.GitExecutable = appGitWrapper(t) })
 	if r := a.ExecuteUICommand(a.pageCommandRequest("settings.apply", `{}`)); r.Status != "accepted" || !a.connections.VerifiesSettings() {
@@ -124,7 +124,7 @@ func TestPanelSettingsKeepsOpenDraftAndReopenResetsSession(t *testing.T) {
 	before := a.settings.Report(a.settingsHost())
 	draft := settingsForm(a)
 	r := a.invokeCommand("settings.open", "test", cmdexec.Args{})
-	if r.Status != "rejected" || len(r.Receipts) != 0 || !reflect.DeepEqual(before, a.settings.Report(a.settingsHost())) || !reflect.DeepEqual(draft, settingsForm(a)) || !a.commands.panel.open || !gitTask(a).Busy {
+	if r.Status != "rejected" || len(r.Receipts) != 0 || !reflect.DeepEqual(before, a.settings.Report(a.settingsHost())) || !reflect.DeepEqual(draft, settingsForm(a)) || !a.commands.panel.Open() || !gitTask(a).Busy {
 		t.Fatal("busy opener changed draft or dismissed origin", r)
 	}
 	if r := editSetting(a, "font", "typed too late"); r.Status != "rejected" || !reflect.DeepEqual(draft, settingsForm(a)) {
@@ -138,20 +138,20 @@ func TestPanelSettingsKeepsOpenDraftAndReopenResetsSession(t *testing.T) {
 func TestPanelOpenCommandFormAtomicPreparationAndOwnedTaskRelease(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	setCatalogOpen(a, true)
-	a.commands.library.open = true
+	a.commands.library = a.commands.library.WithVisibility(true, a.commands.library.Session())
 	a.catalog.Verifying(true)
 	canceled := 0
 	*a.catalog.Slot() = cmdexec.Slot{Busy: true, Seq: 7, Cancel: func() { canceled++ }}
 	r := a.invokeCommand("commands.open", "test", cmdexec.Args{Target: "history.search", Fields: []cmdexec.FormField{{Name: "missing", Value: "no"}}})
-	if r.Status != "rejected" || !shownCatalog(a).Open || !a.commands.library.open || canceled != 0 {
+	if r.Status != "rejected" || !shownCatalog(a).Open || !a.commands.library.Open() || canceled != 0 {
 		t.Fatal("invalid prefill dismissed panels or task", r)
 	}
 	r = openTestPanel(t, a, "commands.open", cmdexec.Args{Target: "history.search", Fields: []cmdexec.FormField{{Name: "query", Value: "unsubmitted"}}})
-	if shownCatalog(a).Open || a.commands.library.open || canceled != 1 || a.commands.panel.values["query"] != "unsubmitted" || len(presentationFacts(r, "command.form.applied")) != 1 || len(presentationFacts(r, "panel.closed")) != 2 {
+	if shownCatalog(a).Open || a.commands.library.Open() || canceled != 1 || a.commands.panel.Value("query") != "unsubmitted" || len(presentationFacts(r, "command.form.applied")) != 1 || len(presentationFacts(r, "panel.closed")) != 2 {
 		t.Fatal("prepared form or original task ownership lost", r)
 	}
 	openTestPanel(t, a, "commands.open", cmdexec.Args{})
-	if a.commands.panel.values["query"] != "unsubmitted" || canceled != 1 {
+	if a.commands.panel.Value("query") != "unsubmitted" || canceled != 1 {
 		t.Fatal("implicit reopen discarded draft or canceled twice")
 	}
 	// Observing ui.state does not execute a second command root.
@@ -165,16 +165,16 @@ func TestPanelOpenCommandFormAtomicPreparationAndOwnedTaskRelease(t *testing.T) 
 func TestPanelPreparedOpenRejectsChangedDraftSourceCancelAndShutdown(t *testing.T) {
 	for _, scenario := range []string{"draft", "source", "cancel", "shutdown"} {
 		a, s, _ := operationFixture(t)
-		a.commands.panel.open = true
+		a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
 		id := "settings.open"
 		if scenario == "source" {
 			id = "commands.open"
 		}
-		v, err := a.resolveAuxiliary(id, cmdexec.Args{})
+		v, err := prepareWindowCommand(a, id, cmdexec.Args{})
 		if err != nil {
 			t.Fatal(err)
 		}
-		e, err := a.newAuxiliaryExecution(cmdexec.Result{RequestID: newCommandRequestID(), CommandID: id}, v)
+		e, err := v.start(cmdexec.Result{RequestID: newCommandRequestID(), CommandID: id})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -208,10 +208,10 @@ func TestPanelUpdateTransactionReadFailureAndLiveOwnership(t *testing.T) {
 	if err := os.WriteFile(path, []byte("invalid JSON"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	a.commands.panel.open = true
+	a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
 	showActivity(a, true)
 	r := a.invokeCommand("app.updates", "test", cmdexec.Args{})
-	if r.Status != "failed" || len(r.Receipts) != 0 || a.updates.State.Open() || !a.commands.panel.open || !a.activity.State.Open() {
+	if r.Status != "failed" || len(r.Receipts) != 0 || a.updates.State.Open() || !a.commands.panel.Open() || !a.activity.State.Open() {
 		t.Fatal("failed disk read published or hid source", r)
 	}
 	setUpdateTransaction(a, selfupdate.Transaction{ID: "live", Phase: "installing"})
@@ -274,11 +274,11 @@ func TestPanelCancellationDoesNotReachReplacementGeneration(t *testing.T) {
 	a.catalog.Verifying(true)
 	oldCanceled, newCanceled := 0, 0
 	*a.catalog.Slot() = cmdexec.Slot{Busy: true, Seq: 7, Cancel: func() { oldCanceled++ }}
-	v, err := a.resolveAuxiliary("commands.open", cmdexec.Args{})
+	v, err := prepareWindowCommand(a, "commands.open", cmdexec.Args{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, err := a.newAuxiliaryExecution(cmdexec.Result{RequestID: newCommandRequestID(), CommandID: "commands.open"}, v)
+	e, err := v.start(cmdexec.Result{RequestID: newCommandRequestID(), CommandID: "commands.open"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -313,7 +313,7 @@ func TestPanelSnapshotInstallationPreservesDraftsWithoutOpeningCommands(t *testi
 	editSSH(a, func(f *connections.Form) {
 		*f = connections.Form{Open: true, Address: connectionform.Address{Host: "unfinished host", Port: "invalid port", Git: "custom git"}}
 	})
-	a.commands.panel.open = true
+	a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
 	a.selectPanelCommand("updates.install")
 	panels := savedPanels{SavedSettings: settings.SavedSettings{Settings: true, SettingsDraft: settingsForm(a), AutoLimitText: a.settings.State.LimitText()}, SavedWindow: a.connections.State.Save(), Operations: true, ActionFilter: "kept filter", ActionRepoOnly: true, Updates: true, Commands: a.snapshotCommandPanel()}
 	b, _, _ := operationFixture(t)
@@ -330,7 +330,13 @@ func TestPanelSnapshotInstallationPreservesDraftsWithoutOpeningCommands(t *testi
 	}
 	setUpdateManager(b, m)
 	b.restorePanels()
-	if !b.settings.State.Open() || settingsForm(b).Font != settingsForm(a).Font || b.settings.State.LimitText() != "invalid limit" || sshForm(b) != sshForm(a) || !b.operations.State.Open() || b.operations.State.Query() != "kept filter" || b.operations.State.Scope() != "repository" || !b.updates.State.Open() || b.updates.Task().Busy || b.openJob.Busy || gitTask(b).Busy || sshTask(b).Busy || len(b.commands.executions) != 0 || b.settings.State.Session() != 0 || b.connections.State.Session() != 0 || b.commands.panel.id != "updates.install" || b.commands.panel.result.RequestID != "" || b.keyboard.Waiting().Key != "" || (b.actions != nil && len(b.actions.Snapshot()) != 0) {
+	if !b.settings.State.Open() || settingsForm(b).Font != settingsForm(a).Font || b.settings.State.LimitText() != "invalid limit" || sshForm(b) != sshForm(a) || !b.operations.State.Open() || b.operations.State.Query() != "kept filter" || b.operations.State.Scope() != "repository" || !b.updates.State.Open() || b.updates.Task().Busy || b.openJob.Busy || gitTask(b).Busy || sshTask(b).Busy || len(b.commands.executions) != 0 || b.settings.State.Session() != 0 || b.connections.State.Session() != 0 || b.commands.panel.ID() != "updates.install" || b.commands.panel.result.RequestID != "" || b.keyboard.Waiting().Key != "" || (b.actions != nil && len(b.actions.Snapshot()) != 0) {
 		t.Fatal("snapshot replayed an opener, submitted a draft, or lost owned state")
 	}
+}
+
+// Exercise the installed declaration up to the original pre-commit boundary.
+func prepareWindowCommand(a *App, id string, args cmdexec.Args) (*preparedCommand, error) {
+	d, _ := findCommand(id)
+	return d.formalRoute.prepare(a, UICommandRequest{Version: UICommandSchema, ID: id, Arguments: cmdexec.EncodeArgs(args)}, args)
 }

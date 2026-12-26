@@ -13,6 +13,10 @@ import (
 // queryReads are the methods with which a query looks something up. None of
 // them changes anything or hands out what a caller could change.
 var queryReads = []string{
+	"(xggit/internal/feature/palette.Host).Window",
+	"(xggit/internal/feature/palette.Window).Validate",
+	"(xggit/internal/feature/sequence.Host).SequenceResult",
+
 	"(xggit/internal/feature/cli.Host).Before",
 	"(xggit/internal/feature/cli.Host).Specifications",
 	"(xggit/internal/feature/cli.Host).Result",
@@ -91,7 +95,20 @@ func queryUse(info *types.Info, n ast.Node, stack []ast.Node) bool {
 			return false
 		}
 		fn, ok := info.Uses[sel.Sel].(*types.Func)
-		return ok && slices.Contains(queryReads, fn.FullName())
+		if !ok || !slices.Contains(queryReads, fn.FullName()) {
+			return false
+		}
+		if fn.FullName() == "(xggit/internal/feature/palette.Host).Window" {
+			// Only validation may consume the transient lookup context. In particular
+			// a query must never return its resolver functions or native text index.
+			if len(stack) < 2 {
+				return false
+			}
+			use, ok := stack[len(stack)-1].(*ast.SelectorExpr)
+			parent, call := stack[len(stack)-2].(*ast.CallExpr)
+			return ok && call && use.X == v && use.Sel.Name == "Validate" && parent.Fun == use
+		}
+		return true
 	case *ast.Ident:
 		// Variables of the package outlive the query.
 		o, ok := info.Uses[v].(*types.Var)

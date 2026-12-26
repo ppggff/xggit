@@ -11,6 +11,7 @@ import (
 	"time"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/palette"
 )
 
 func TestCommandBridgeVersionTokensAndIdentityWithoutLogging(t *testing.T) {
@@ -39,18 +40,18 @@ func TestCommandBridgeVersionTokensAndIdentityWithoutLogging(t *testing.T) {
 
 func TestCommandBridgeOutputValidationIsPureAndExecutionApplies(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	a.setCommandPanelResult(cmdexec.Result{Data: strings.Repeat("long output ", commandPreviewBytes)})
-	if !a.commands.panel.outputLimited {
+	a.setCommandPanelResult(cmdexec.Result{Data: strings.Repeat("long output ", palette.PreviewBytes)})
+	if !a.commands.panel.Limited() {
 		t.Fatal("fixture not limited")
 	}
 	before := a.UIState().Token
 	output := a.commands.panel.output
-	_, err := a.resolveAuxiliary("commands.output", cmdexec.Args{Expanded: cmdexec.Bool(true)})
-	if err != nil || a.commands.panel.outputExpanded || a.commands.panel.output != output || a.UIState().Token != before || len(a.commands.executions) != 0 {
+	_, err := prepareWindowCommand(a, "commands.output", cmdexec.Args{Expanded: cmdexec.Bool(true)})
+	if err != nil || a.commands.panel.Expanded() || a.commands.panel.output != output || a.UIState().Token != before || len(a.commands.executions) != 0 {
 		t.Fatal("target validation changed model", err)
 	}
 	r := a.ExecuteUICommand(a.pageCommandRequest("commands.output", `{"expanded":true}`))
-	if r.Status != "completed" || !a.commands.panel.outputExpanded || r.CommittedToken == nil {
+	if r.Status != "completed" || !a.commands.panel.Expanded() || r.CommittedToken == nil {
 		t.Fatal("execution did not apply output change", r)
 	}
 	before = a.UIState().Token
@@ -245,7 +246,7 @@ func TestCommandBridgeCloseFreezesExecutionBeforeLateCallbacks(t *testing.T) {
 func TestCommandBridgeRestoreDoesNotSaveOrReplayExecution(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	openTestPanel(t, a, "commands.open", cmdexec.Args{Target: "layout.panel"})
-	a.commands.panel.values["visible"] = "false"
+	a.commands.panel.State = a.commands.panel.WithField("visible", "false")
 	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
 	e := testUICommandExecution(t, "pending-runtime-only")
 	a.commands.executions = map[string]*cmdexec.Execution{e.Result.RequestID: e}
@@ -264,7 +265,7 @@ func TestCommandBridgeRestoreDoesNotSaveOrReplayExecution(t *testing.T) {
 	}
 	b, _, _ := operationFixture(t)
 	b.restoreCommandPanel(workspace.Panels.Commands)
-	if len(b.commands.executions) != 0 || b.prefs.SidebarHidden || b.commands.panel.values["visible"] != "false" || len(b.actions.Snapshot()) != 0 {
+	if len(b.commands.executions) != 0 || b.prefs.SidebarHidden || b.commands.panel.Value("visible") != "false" || len(b.actions.Snapshot()) != 0 {
 		t.Fatal("restoration resumed execution or submitted draft")
 	}
 }

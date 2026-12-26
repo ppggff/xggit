@@ -49,7 +49,7 @@ func (a *App) collectNavigatorSources(mode navigatorCommitScope) navigatorSource
 		saved = a.savedNavigatorCommits(s)
 		capacity = min(capacity, len(saved))
 	}
-	capacity += commandObservationCount() + len(a.commands.definitions.entries) + a.sessions.Len()
+	capacity += commandObservationCount() + a.commands.definitions.EntryCount() + a.sessions.Len()
 	for _, owner := range a.sessions.All() {
 		capacity += owner.pages.Len()
 	}

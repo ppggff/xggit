@@ -2,7 +2,6 @@ package app
 
 import (
 	"strconv"
-	"strings"
 
 	"xggit/internal/feature/body"
 )
@@ -41,8 +40,8 @@ func (a *App) contentUIState(p *page) *UIContentState {
 	return p.fileBody.Content(p.preview, a.effectiveReadingOptions(p).Layout, p.fileBodyReadingValue())
 }
 
-func (a *App) contentPanelValues(id string, panels ...*uiCommandPanel) {
-	if !strings.HasPrefix(id, "content.") || a.current() == nil {
+func (a *App) contentPanelValues(values map[string]string) {
+	if a.current() == nil {
 		return
 	}
 	v := a.contentUIState(a.current().current())
@@ -51,18 +50,14 @@ func (a *App) contentPanelValues(id string, panels ...*uiCommandPanel) {
 	}
 	for _, s := range v.Sides {
 		if s.Active {
-			p := &a.commands.panel
-			if len(panels) > 0 {
-				p = panels[0]
-			}
-			p.values["target"] = s.Target
-			p.values["query"] = s.Find.Query
-			p.values["line"] = s.GoTo.Draft
-			p.values["direction"] = "next"
-			p.values["caseSensitive"] = strconv.FormatBool(s.Find.CaseSensitive)
-			p.values["wholeWord"] = strconv.FormatBool(s.Find.WholeWord)
-			p.values["regexp"] = strconv.FormatBool(s.Find.Regexp)
-			p.values["inSelection"] = strconv.FormatBool(s.Find.InSelection)
+			values["target"] = s.Target
+			values["query"] = s.Find.Query
+			values["line"] = s.GoTo.Draft
+			values["direction"] = "next"
+			values["caseSensitive"] = strconv.FormatBool(s.Find.CaseSensitive)
+			values["wholeWord"] = strconv.FormatBool(s.Find.WholeWord)
+			values["regexp"] = strconv.FormatBool(s.Find.Regexp)
+			values["inSelection"] = strconv.FormatBool(s.Find.InSelection)
 		}
 	}
 }

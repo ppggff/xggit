@@ -116,14 +116,14 @@ func TestPolishPanelCloseKeepsRecordsAndShortEnums(t *testing.T) {
 		t.Fatal("closing affected history")
 	}
 	a.selectPanelCommand("diff.context")
-	a.commands.panel.open = true
+	a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
 	form := ui.NewTester(a.commandPanelView, 850, 580)
 	settleKeyboard(form)
 	b, ok := form.Find("上下文行数")
 	if !ok || b.W < 75 || b.W > 160 {
 		t.Fatal("short selector", b)
 	}
-	if err := form.Click("关闭"); err != nil || a.commands.panel.open {
+	if err := form.Click("关闭"); err != nil || a.commands.panel.Open() {
 		t.Fatal("close panel", err)
 	}
 }

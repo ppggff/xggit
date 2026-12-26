@@ -95,7 +95,7 @@ func TestCatalogSourceFormKeepsAppliedSourceAndIgnoresOtherDraftDefaults(t *test
 		}
 	}
 	values["git"] = "/usr/bin/git"
-	a.commands.panel.id, a.commands.panel.values = "repo.source.configure", values
+	a.commands.panel.State = a.commands.panel.WithForm("repo.source.configure", values)
 	d, _ := findCommand("repo.source.configure")
 	args, err := parseCommandArguments(d, a.panelCommandArguments(d.UICommandSpec))
 	if err != nil || !args.Present["group"] {

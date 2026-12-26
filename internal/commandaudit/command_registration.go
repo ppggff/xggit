@@ -279,7 +279,7 @@ func registrySource(r *Report, rel string, file *ast.File) {
 			if pkg, ok := sel.X.(*ast.Ident); ok {
 				allowed = pkg.Name == "feature" && sel.Sel.Name == "Undo" || pkg.Name == "inverseRegistry" && (sel.Sel.Name == "HasPolicy" || sel.Sel.Name == "Policy") || pkg.Name == "fmt" && sel.Sel.Name == "Errorf" || pkg.Name == "strings" && slices.Contains([]string{"Split", "TrimSpace"}, sel.Sel.Name) || pkg.Name == "slices" && slices.Contains([]string{"Clone", "Contains"}, sel.Sel.Name) || pkg.Name == "reflect" && slices.Contains([]string{"TypeFor", "VisibleFields"}, sel.Sel.Name)
 			}
-			allowed = allowed || slices.Contains([]string{"valid", "Valid", "validate", "clone", "allowsAsync", "accepts", "query", "foreground", "info", "Kind", "Elem", "IsExported", "Get"}, sel.Sel.Name)
+			allowed = allowed || nodePublicationText(call.Fun) == "d.Definition.Contract.Clone" && len(call.Args) == 0 || slices.Contains([]string{"valid", "Valid", "validate", "clone", "allowsAsync", "accepts", "query", "foreground", "info", "Kind", "Elem", "IsExported", "Get"}, sel.Sel.Name)
 		}
 		if !allowed {
 			r.Violations = append(r.Violations, "registered catalog calls execution or unbounded helper: "+rel)

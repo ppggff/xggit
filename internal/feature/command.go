@@ -1,5 +1,7 @@
 package feature
 
+import "xggit/internal/commandschema"
+
 // Ordered pure rules preserve menu explanations as well as admission. A terminal
 // rule can explicitly allow a query or delegate the complete domain policy.
 // There is no default policy for an unregistered declaration.
@@ -117,11 +119,10 @@ func (p Admission) Foreground(explicitOwner bool) bool {
 	return p == AdmitForeground || p == AdmitExplicitOwner && !explicitOwner
 }
 
-type Parameter struct {
-	Fields   []Parameter `json:"fields,omitempty"`
-	Name     string      `json:"name"`
-	Title    string      `json:"title"`
-	Type     string      `json:"type"`
-	Required bool        `json:"required,omitempty"`
-	Enum     []string    `json:"enum,omitempty"`
-}
+type Parameter = commandschema.Parameter
+
+// StateCommandPanel is shared by the form, its output and sequence observations.
+const StateCommandPanel StateID = "command-panel"
+
+// StateCommandDefinitions describes durable definitions and their editing drafts.
+const StateCommandDefinitions StateID = "command-definitions"

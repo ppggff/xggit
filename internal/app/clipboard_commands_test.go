@@ -141,9 +141,9 @@ func TestClipboardCommandsResultSnapshotUIAndRecoveryWithoutReplay(t *testing.T)
 		t.Fatal("button bypassed command")
 	}
 	a.commands.panel.result = cmdexec.Result{RequestID: "previous-result"}
-	a.commands.panel.resultJSON = strings.Repeat("{full output}\n", 12000)
+	a.commands.panel.State, _ = a.commands.panel.WithResult([]byte(strings.Repeat("{full output}\n", 12000)))
 	copyRun(t, a, cmdexec.Args{Kind: "command-result", Target: "previous-result"})
-	if tt.Clipboard() != a.commands.panel.resultJSON {
+	if tt.Clipboard() != a.commands.panel.JSON() {
 		t.Fatal("copied preview instead of full output")
 	}
 	a.operations.Refresh(a.operationsHost())
@@ -152,8 +152,8 @@ func TestClipboardCommandsResultSnapshotUIAndRecoveryWithoutReplay(t *testing.T)
 		t.Fatal("operation not copied")
 	}
 	a.selectPanelCommand("clipboard.copy")
-	a.commands.panel.values["kind"] = "message"
-	a.commands.panel.values["target"] = "unsubmitted draft"
+	a.commands.panel.State = a.commands.panel.WithField("kind", "message")
+	a.commands.panel.State = a.commands.panel.WithField("target", "unsubmitted draft")
 	before := capturePage(p)
 	form := a.snapshotCommandPanel()
 	clip := tt.Clipboard()
@@ -164,11 +164,11 @@ func TestClipboardCommandsResultSnapshotUIAndRecoveryWithoutReplay(t *testing.T)
 	}
 	b := &App{}
 	b.restoreCommandPanel(form)
-	if b.commands.panel.values["target"] != "unsubmitted draft" || len(b.commands.executions) != 0 {
+	if b.commands.panel.Value("target") != "unsubmitted draft" || len(b.commands.executions) != 0 {
 		t.Fatal("form draft not preserved or replayed")
 	}
 	// Hidden stale fields must not become executable arguments.
-	a.commands.panel.values["kind"] = "artifact"
+	a.commands.panel.State = a.commands.panel.WithField("kind", "artifact")
 	def, _ := findCommand("clipboard.copy")
 	var args cmdexec.Args
 	json.Unmarshal(a.panelCommandArguments(def.UICommandSpec), &args)
@@ -268,11 +268,11 @@ func TestClipboardFormSuggestionsUseSelectedOwnerAndContentSemantics(t *testing.
 	if got := a.commandSuggestions("clipboard.copy", "revision"); len(got) != 0 {
 		t.Fatal("Git revisions offered as content CAS", got)
 	}
-	a.commands.panel.values["repository"] = "closed owner"
+	a.commands.panel.State = a.commands.panel.WithField("repository", "closed owner")
 	if got := a.commandSuggestions("clipboard.copy", "target"); len(got) != 0 {
 		t.Fatal("borrowed foreground candidates", got)
 	}
-	a.commands.panel.values["kind"] = "command-result"
+	a.commands.panel.State = a.commands.panel.WithField("kind", "command-result")
 	a.commands.panel.result.RequestID = "fixed-result"
 	if got := a.commandSuggestions("clipboard.copy", "target"); !reflect.DeepEqual(got, []string{"fixed-result"}) {
 		t.Fatal("result identity suggestions", got)

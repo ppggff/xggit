@@ -241,7 +241,7 @@ func TestHistorySelectionFormModesKeepIndependentArrayDrafts(t *testing.T) {
 	openTestPanel(t, a, "commands.open", cmdexec.Args{Target: "history.select"})
 	d, _ := findCommand("history.select")
 	for _, mode := range []string{"all", "clear", "replace"} {
-		a.commands.panel.values["mode"] = mode
+		a.commands.panel.State = a.commands.panel.WithField("mode", mode)
 		raw := a.panelCommandArguments(d.UICommandSpec)
 		var fields map[string]json.RawMessage
 		json.Unmarshal(raw, &fields)
@@ -253,7 +253,7 @@ func TestHistorySelectionFormModesKeepIndependentArrayDrafts(t *testing.T) {
 			t.Fatal(mode, result, string(raw))
 		}
 	}
-	if a.commands.panel.values["commits"] != "[]" {
+	if a.commands.panel.Value("commits") != "[]" {
 		t.Fatal("switching mode destroyed array draft")
 	}
 	args := cmdexec.Args{Mode: "replace", Page: p.id, Commits: []string{p.timeline.ID(0), p.timeline.ID(0)}}

@@ -192,14 +192,14 @@ func TestFilesViewExplicitOwnerCASAndCommandFormRecovery(t *testing.T) {
 	}
 	a.sessions.SelectAt(0)
 	openTestPanel(t, a, "commands.open", cmdexec.Args{Target: "files.filter"})
-	if a.commands.panel.values["query"] != p.files.Options().Filter() {
+	if a.commands.panel.Value("query") != p.files.Options().Filter() {
 		t.Fatal("form default used history query")
 	}
-	a.commands.panel.values["query"] = "unsubmitted file filter D"
+	a.commands.panel.State = a.commands.panel.WithField("query", "unsubmitted file filter D")
 	panel := a.snapshotCommandPanel()
 	b := &App{}
 	b.restoreCommandPanel(panel)
-	if b.commands.panel.values["query"] != "unsubmitted file filter D" || len(b.commands.executions) != 0 {
+	if b.commands.panel.Value("query") != "unsubmitted file filter D" || len(b.commands.executions) != 0 {
 		t.Fatal("draft lost or replayed")
 	}
 	// The existing return-to-directory action canonicalizes a list to tree.

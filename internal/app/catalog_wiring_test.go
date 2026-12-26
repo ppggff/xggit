@@ -89,10 +89,10 @@ func TestShowingTheOpenCatalogClosesWhatIsOverIt(t *testing.T) {
 		if name == "navigator" {
 			a.navigator = a.navigator.WithOpen(true)
 		} else {
-			a.commands.panel.open = true
+			a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
 		}
 		catalogRun(t, a, catalog.OpenCommand, map[string]any{})
-		if name == "navigator" && a.navigator.Open() || name == "commands" && a.commands.panel.open || !shownCatalog(a).Open {
+		if name == "navigator" && a.navigator.Open() || name == "commands" && a.commands.panel.Open() || !shownCatalog(a).Open {
 			t.Error("still open", name)
 		}
 	}

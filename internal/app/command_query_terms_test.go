@@ -314,13 +314,13 @@ func TestCommandQueryTermPanel(t *testing.T) {
 		readRun(t, a, f.wait, id, cmdexec.Args{Mode: "expression", Query: cmdexec.Text("/message First OR /message Second")})
 		d, _ := findCommand(id)
 		values := a.commandFormDefaults(id)
-		a.commands.panel.values = values
 		// Stale text and field defaults must not leak into a join or a
 		// later removal, even if a user switched operations in the form.
 		values["scope"], values["mode"], values["target"], values["join"] = "effective", "join", "1", "and"
 		values["kind"], values["query"], values["regexp"], values["direction"] = "message", "unused", "true", "next"
 		for _, mode := range []string{"join", "remove"} {
 			values["mode"] = mode
+			a.commands.panel.State = a.commands.panel.WithForm(a.commands.panel.ID(), values)
 			raw := a.panelCommandArguments(d.UICommandSpec)
 			parsed, err := parseCommandArguments(d, raw)
 			if err != nil {

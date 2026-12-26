@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"xggit/internal/feature/palette"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -89,19 +90,19 @@ func (a *App) readerMount(args cmdexec.Args) (*readerMount, error) {
 		return v, nil
 	case "definition":
 		r := &a.commands.definitions
-		d := r.drafts[args.Source]
-		if !a.commands.library.open || r.editing != args.Source || a.commands.library.selected != args.Source || d == nil {
+		d := r.Draft(args.Source)
+		if !a.commands.library.Open() || r.Editing() != args.Source || a.commands.library.Selected() != args.Source || d == nil {
 			return nil, fmt.Errorf("请先打开此定义的编辑器")
 		}
 		v.document = a.definitionText(d)
-		v.reading = commandReadingValue(d.Reading)
+		v.reading = palette.ReadingValue(d.Reading)
 	case "command-output":
-		if !a.commands.panel.open || a.commands.panel.output == nil {
+		if !a.commands.panel.Open() || a.commands.panel.output == nil {
 			return nil, fmt.Errorf("请先打开命令结果")
 		}
 		v.document = a.commands.panel.output
-		v.reading = commandReadingValue(a.commands.panel.outputReading)
-		v.args.Source = a.commands.panel.id
+		v.reading = palette.ReadingValue(a.commands.panel.Reading())
+		v.args.Source = a.commands.panel.ID()
 		if args.Source != "" && args.Source != v.args.Source {
 			return nil, fmt.Errorf("命令结果已变化，请重新查询")
 		}

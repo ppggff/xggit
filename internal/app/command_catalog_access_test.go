@@ -48,15 +48,15 @@ func TestCommandCatalogValidationCountsTransitiveBuiltinLeaves(t *testing.T) {
 		root.Steps[i].Command = sub.ID
 	}
 	catalog := map[string]*userCommandDefinition{sub.ID: sub, root.ID: root}
-	if !slices.ContainsFunc(validateDefinition(root, catalog), func(i definitionIssue) bool { return i.Location == "dependencies" }) {
+	if !slices.ContainsFunc(commandSchemas().Validate(root, catalog), func(i definitionIssue) bool { return i.Location == "dependencies" }) {
 		t.Fatal("lost transitive leaf budget")
 	}
 	root.Steps = root.Steps[:2]
-	if issues := validateDefinition(root, catalog); len(issues) > 0 {
+	if issues := commandSchemas().Validate(root, catalog); len(issues) > 0 {
 		t.Fatal("expected 64 builtin leaves", issues)
 	}
 	sub.Archived = true
-	if len(validateDefinition(root, catalog)) == 0 {
+	if len(commandSchemas().Validate(root, catalog)) == 0 {
 		t.Fatal("accepted dependency after archive")
 	}
 }
@@ -71,20 +71,20 @@ func TestCommandCatalogSchemaReuseChecksEachStepAndLatestCandidate(t *testing.T)
 	}
 	catalog := map[string]*userCommandDefinition{child.ID: child, root.ID: root}
 	root.Steps[0].Arguments = []byte(`{"query":"first"}`)
-	if issues := validateDefinition(root, catalog); len(issues) != 1 || issues[0].Location != "steps[2]" {
+	if issues := commandSchemas().Validate(root, catalog); len(issues) != 1 || issues[0].Location != "steps[2]" {
 		t.Fatal("the second step reused the first step's inputs", issues)
 	}
 	root.Steps[1].Arguments = []byte(`{"query":"second"}`)
-	if issues := validateDefinition(root, catalog); len(issues) != 0 {
+	if issues := commandSchemas().Validate(root, catalog); len(issues) != 0 {
 		t.Fatal("valid repeated step", issues)
 	}
 	root.Steps[0].Version++
-	if issues := validateDefinition(root, catalog); len(issues) != 1 || issues[0].Location != "steps[1]" {
+	if issues := commandSchemas().Validate(root, catalog); len(issues) != 1 || issues[0].Location != "steps[1]" {
 		t.Fatal("version was not checked per step", issues)
 	}
 	root.Steps[0].Version--
 	child.Parameters[0].Type = "boolean"
-	if issues := validateDefinition(root, catalog); len(issues) != 2 {
+	if issues := commandSchemas().Validate(root, catalog); len(issues) != 2 {
 		t.Fatal("schema retained after the candidate changed", issues)
 	}
 }

@@ -1,24 +1,22 @@
-package app
-
-import "xggit/internal/stdreader"
+package palette
 
 import (
 	"fmt"
+	"github.com/egoist/mygo/ui/editor"
 	"math"
 	"reflect"
-
-	"github.com/egoist/mygo/ui/editor"
-	"xggit/internal/cmdexec"
+	"xggit/internal/commandschema"
+	"xggit/internal/stdreader"
 )
 
 // Reading accompanying a source edit is a value payload of that exact edit,
 // never a borrowed native editor or a generic snapshot-install capability.
-type definitionSourceReading struct {
+type SourceReading struct {
 	Identity string
 	Reading  stdreader.ReadingState
 }
 
-func (a *App) prepareDefinitionSourceFields(current, next *definitionDraft, args cmdexec.Args) (bool, error) {
+func prepareSource(h Host, current, next *Draft, args Edit) (bool, error) {
 	var source, reading string
 	hasSource, hasReading := false, false
 	for _, field := range args.Fields {
@@ -46,27 +44,27 @@ func (a *App) prepareDefinitionSourceFields(current, next *definitionDraft, args
 		return true, fmt.Errorf("source 只能与本次编辑的 reading 一起提交")
 	}
 	if hasReading {
-		if args.Target != current.ID || args.ProjectionToken == "" || source == definitionSource(current) {
+		if args.Target != current.ID || args.ProjectionToken == "" || source == Source(current) {
 			return true, fmt.Errorf("附带阅读需要原定义版本及实际源码修改")
 		}
-		var value definitionSourceReading
-		if err := strictDefinitionJSON([]byte(reading), &value); err != nil {
+		var value SourceReading
+		if err := commandschema.StrictJSON([]byte(reading), &value); err != nil {
 			return true, fmt.Errorf("源码编辑阅读参数无效：%w", err)
 		}
-		mount, err := a.readerMount(cmdexec.Args{Scope: "definition", Source: current.ID, Target: "source"})
-		if err != nil || value.Identity == "" || mount.identity != value.Identity {
+		mount, err := h.Mount(current.ID)
+		if err != nil || value.Identity == "" || mount.Identity != value.Identity {
 			return true, fmt.Errorf("原定义编辑正文已变化")
 		}
-		if err := validateDefinitionSourceReading(mount.reading, value.Reading, source); err != nil {
+		if err := ValidateSourceReading(mount.Reading, value.Reading, source); err != nil {
 			return true, err
 		}
-		next.Reading = cloneCommandReading(&value.Reading)
+		next.Reading = CloneReading(&value.Reading)
 	}
 	next.Source = &source
 	return true, nil
 }
 
-func validateDefinitionSourceReading(before, after stdreader.ReadingState, source string) error {
+func ValidateSourceReading(before, after stdreader.ReadingState, source string) error {
 	// Find options/query, GoTo drafts and origin still belong to their commands.
 	// Text editing can move native selections, existing search ranges and folds.
 	semantic := func(v stdreader.ReadingState) stdreader.ReadingState {

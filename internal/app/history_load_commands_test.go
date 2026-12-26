@@ -93,10 +93,10 @@ func TestHistoryLoadCommandContinuesIndexPreservesDraftAndRestores(t *testing.T)
 		t.Fatal("end of history mutated", r)
 	}
 	a.selectPanelCommand("history.load")
-	a.commands.panel.values["mode"] = "all"
+	a.commands.panel.State = a.commands.panel.WithField("mode", "all")
 	b := &App{prefs: defaults()}
 	b.restoreCommandPanel(a.snapshotCommandPanel())
-	if b.commands.panel.values["mode"] != "all" || len(b.commands.order) != 0 {
+	if b.commands.panel.Value("mode") != "all" || len(b.commands.order) != 0 {
 		t.Fatal("form replayed")
 	}
 }

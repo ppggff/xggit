@@ -310,7 +310,7 @@ func TestTagPendingAndLoadedRestoreFrozenObjectWithoutReplay(t *testing.T) {
 				t.Fatal("lost frozen object")
 			}
 			openTestPanel(t, a, "commands.open", cmdexec.Args{Target: "tag.open"})
-			a.commands.panel.values["target"], a.commands.panel.values["revision"] = "draft tag", "unsubmitted object"
+			a.commands.panel.State = a.commands.panel.WithField("target", "draft tag").WithField("revision", "unsubmitted object")
 			panel := a.snapshotCommandPanel()
 			recentTagGit(t, a, "tag", "-f", "-a", "typed-annotated", "-m", "Moved", "HEAD^")
 			b := &App{prefs: defaults()}
@@ -327,7 +327,7 @@ func TestTagPendingAndLoadedRestoreFrozenObjectWithoutReplay(t *testing.T) {
 				fileSelectionApply(t, queue)
 			}
 			after, _ := json.Marshal(b.prefs.NavigatorRecent)
-			if !dest.tagContent.Loaded() || dest.tagContent.Info().OID != object || dest.tagContent.Info().Message != "Typed annotation annotated\n" || len(b.commands.executions) != 0 || !reflect.DeepEqual(mru, after) || b.commands.panel.values["revision"] != "unsubmitted object" || tagUIState(dest).RequestID != "" {
+			if !dest.tagContent.Loaded() || dest.tagContent.Info().OID != object || dest.tagContent.Info().Message != "Typed annotation annotated\n" || len(b.commands.executions) != 0 || !reflect.DeepEqual(mru, after) || b.commands.panel.Value("revision") != "unsubmitted object" || tagUIState(dest).RequestID != "" {
 				t.Fatal("restore followed moved ref/replayed/lost draft", dest.tagContent)
 			}
 			if again := capturePage(dest); tagUIState(dest).Name != name || again.SearchText != name || again.Inputs.Text != name {

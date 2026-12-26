@@ -6,33 +6,34 @@ import (
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
+	"xggit/internal/feature/palette"
 )
 
 func outputCommandFixture(t *testing.T) *App {
 	a, _, _ := operationFixture(t)
-	a.setCommandPanelResult(cmdexec.Result{CommandID: "fixture", Status: "completed", Data: strings.Repeat("complete payload\n", commandPreviewBytes)})
+	a.setCommandPanelResult(cmdexec.Result{CommandID: "fixture", Status: "completed", Data: strings.Repeat("complete payload\n", palette.PreviewBytes)})
 	return a
 }
 
 func TestCommandOutputPublishesActualPresentationAndRejectsStaleResult(t *testing.T) {
 	a := outputCommandFixture(t)
 	p := &a.commands.panel
-	reading := commandReadingValue(p.outputReading)
+	reading := palette.ReadingValue(p.Reading())
 	reading.FindOpen, reading.Find = true, "payload"
 	reading.CaseSensitive = true
-	p.outputReading = cloneCommandReading(&reading)
-	complete, token := p.resultJSON, a.UIState().CommandOutput.ProjectionToken
+	p.State = p.WithReading(&reading)
+	complete, token := p.JSON(), a.UIState().CommandOutput.ProjectionToken
 	undoCanceled := 0
 	a.current().undoRun.cancel = func() { undoCanceled++ }
 	r := a.invokeCommand("commands.output", "test", cmdexec.Args{Expanded: cmdexec.Bool(true), ProjectionToken: token})
 	facts := presentationFacts(r, "command.output.applied")
-	if r.Status != "completed" || len(facts) != 1 || r.Target == nil || feature.PanelFact.In(*r.Target).Panel != "command-output" || !feature.PanelFact.In(facts[0].After).OutputExpanded || feature.PanelFact.In(facts[0].After).OutputBytes != p.output.index.Len() || p.output.index.Len() <= commandPreviewBytes || p.resultJSON != complete || undoCanceled != 0 {
+	if r.Status != "completed" || len(facts) != 1 || r.Target == nil || feature.PanelFact.In(*r.Target).Panel != "command-output" || !feature.PanelFact.In(facts[0].After).OutputExpanded || feature.PanelFact.In(facts[0].After).OutputBytes != p.output.index.Len() || p.output.index.Len() <= palette.PreviewBytes || p.JSON() != complete || undoCanceled != 0 {
 		t.Fatal("missing actual output effect or replaced full result", r)
 	}
-	if now := commandReadingValue(p.outputReading); !now.FindOpen || now.Find != "payload" || !now.CaseSensitive {
+	if now := palette.ReadingValue(p.Reading()); !now.FindOpen || now.Find != "payload" || !now.CaseSensitive {
 		t.Fatal("expansion discarded current reading draft")
 	}
-	if r := a.invokeCommand("commands.output", "test", cmdexec.Args{Expanded: cmdexec.Bool(false), ProjectionToken: token}); r.Status != "rejected" || len(r.Receipts) != 0 || !p.outputExpanded {
+	if r := a.invokeCommand("commands.output", "test", cmdexec.Args{Expanded: cmdexec.Bool(false), ProjectionToken: token}); r.Status != "rejected" || len(r.Receipts) != 0 || !p.Expanded() {
 		t.Fatal("stale output mount changed current presentation", r)
 	}
 	if r := a.invokeCommand("commands.output", "test", cmdexec.Args{Expanded: cmdexec.Bool(true)}); r.Status != "completed" || len(r.Receipts) != 0 {
@@ -48,28 +49,28 @@ func TestCommandOutputPublishesActualPresentationAndRejectsStaleResult(t *testin
 func TestCommandOutputPreparedPublicationRejectsReplacementAndCancel(t *testing.T) {
 	for _, scenario := range []string{"result", "reading", "cancel", "closing"} {
 		a := outputCommandFixture(t)
-		v, err := a.resolveAuxiliary("commands.output", cmdexec.Args{Expanded: cmdexec.Bool(true)})
+		v, err := prepareWindowCommand(a, "commands.output", cmdexec.Args{Expanded: cmdexec.Bool(true)})
 		if err != nil {
 			t.Fatal(err)
 		}
-		e, err := a.newAuxiliaryExecution(cmdexec.Result{RequestID: newCommandRequestID(), CommandID: "commands.output"}, v)
+		e, err := v.start(cmdexec.Result{RequestID: newCommandRequestID(), CommandID: "commands.output"})
 		if err != nil {
 			t.Fatal(err)
 		}
 		a.commands.active = e
 		switch scenario {
 		case "result":
-			a.setCommandPanelResult(cmdexec.Result{Data: strings.Repeat("replacement", commandPreviewBytes)})
+			a.setCommandPanelResult(cmdexec.Result{Data: strings.Repeat("replacement", palette.PreviewBytes)})
 		case "reading":
-			r := commandReadingValue(a.commands.panel.outputReading)
+			r := palette.ReadingValue(a.commands.panel.Reading())
 			r.FindOpen, r.Find = true, "later input"
-			a.commands.panel.outputReading = cloneCommandReading(&r)
+			a.commands.panel.State = a.commands.panel.WithReading(&r)
 		case "cancel":
 			e.Kernel.Cancel("canceled", "test")
 		case "closing":
 			a.closing = true
 		}
-		if err := a.applyAuxiliary(e); err == nil || len(e.Kernel.Snapshot().Receipts) != 0 || a.commands.panel.outputExpanded {
+		if err := a.applyAuxiliary(e); err == nil || len(e.Kernel.Snapshot().Receipts) != 0 || a.commands.panel.Expanded() {
 			t.Fatal("old output request published", scenario, err)
 		}
 	}
@@ -89,7 +90,7 @@ func TestCommandOutputQueriesDoNotAdvanceTheirOwnModelToken(t *testing.T) {
 	var shown struct {
 		Data UIStateSnapshot `json:"data"`
 	}
-	if json.Unmarshal([]byte(a.commands.panel.resultJSON), &shown) != nil || shown.Data.CommandOutput.ProjectionToken != "" || a.UIState().CommandOutput.ProjectionToken == "" {
+	if json.Unmarshal([]byte(a.commands.panel.JSON()), &shown) != nil || shown.Data.CommandOutput.ProjectionToken != "" || a.UIState().CommandOutput.ProjectionToken == "" {
 		t.Fatal("self-referential output token or missing external CAS")
 	}
 }

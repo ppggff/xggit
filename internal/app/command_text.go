@@ -1,9 +1,9 @@
+// Native mount. Bind window observations and editor lifetimes to the command controls.
 package app
-
-import "xggit/internal/stdreader"
 
 import (
 	"strings"
+	"xggit/internal/feature/palette"
 	"xggit/internal/operation"
 	"xggit/internal/readingcontrol"
 )
@@ -28,7 +28,7 @@ func (a *App) definitionText(d *definitionDraft) *commandText {
 	if r.texts == nil {
 		r.texts = map[string]*commandText{}
 	}
-	text := definitionSource(d)
+	text := palette.Source(d)
 	document := r.texts[d.ID]
 	if document == nil {
 		document = newCommandText("definition.json", text)
@@ -38,11 +38,4 @@ func (a *App) definitionText(d *definitionDraft) *commandText {
 		document.identity = operation.Token()
 	}
 	return document
-}
-
-func commandReadingValue(value *stdreader.ReadingState) stdreader.ReadingState {
-	if value == nil {
-		return stdreader.ReadingState{}
-	}
-	return readingcontrol.CloneReading(*value)
 }

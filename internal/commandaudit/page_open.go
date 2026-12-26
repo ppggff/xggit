@@ -273,6 +273,9 @@ func checkAppRosters(r *Report, root string) error {
 	}
 	checkPageTargets(r, packages)
 	checkFeatureExecutions(r, packages)
+	if err := checkCommandConsumers(r, root, packages); err != nil {
+		return err
+	}
 	checkFeatureQueries(r, packages)
 	checkFeatureControllers(r, packages)
 	checkFeatureState(r, packages)
@@ -299,6 +302,9 @@ func checkAppRosters(r *Report, root string) error {
 		}
 		checkPageTargets(r, packages)
 		checkFeatureExecutions(r, packages)
+		if err := checkCommandConsumers(r, root, packages); err != nil {
+			return err
+		}
 		checkFeatureQueries(r, packages)
 		checkFeatureControllers(r, packages)
 		checkFeatureState(r, packages)

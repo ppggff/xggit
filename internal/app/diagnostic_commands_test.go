@@ -186,20 +186,20 @@ func TestDiagnosticCommandsRestoreFormDoesNotReplayEffects(t *testing.T) {
 		t.Run(id, func(t *testing.T) {
 			a := diagnosticCommandFixture(t)
 			a.selectPanelCommand(id)
-			a.commands.panel.open = true
-			a.commands.panel.values["mode"] = "all"
-			a.commands.panel.values["scope"] = "record"
+			a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
+			a.commands.panel.State = a.commands.panel.WithField("mode", "all")
+			a.commands.panel.State = a.commands.panel.WithField("scope", "record")
 			saved := a.snapshotCommandPanel()
 			b := diagnosticCommandFixture(t)
 			b.restoreCommandPanel(saved)
-			if b.commands.panel.id != id || b.commands.panel.values["scope"] != saved.Values["scope"] && id != "diagnostics.clean" || b.exports.Slot().Busy || len(b.actions.Snapshot()) != 0 || logState(b).Retained != 4 {
+			if b.commands.panel.ID() != id || b.commands.panel.Value("scope") != saved.Values["scope"] && id != "diagnostics.clean" || b.exports.Slot().Busy || len(b.actions.Snapshot()) != 0 || logState(b).Retained != 4 {
 				t.Fatal("replayed saved draft")
 			}
 		})
 	}
 	a := diagnosticCommandFixture(t)
 	a.selectPanelCommand("diagnostics.filter")
-	a.commands.panel.values["repository"] = ""
+	a.commands.panel.State = a.commands.panel.WithField("repository", "")
 	raw := a.panelCommandArguments(mustDiagnosticSpec(t, "diagnostics.filter"))
 	if !bytes.Contains(raw, []byte(`"repository":""`)) {
 		t.Fatal("cannot clear optional field", string(raw))
@@ -316,9 +316,9 @@ func TestDiagnosticPanelDestinationsCloseCommandOverlay(t *testing.T) {
 		t.Run(id, func(t *testing.T) {
 			a := diagnosticCommandFixture(t)
 			setLogs(a, func(v *logs.Saved) { v.Logs.FromOperations = true })
-			a.commands.panel.open = true
+			a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
 			diagnosticExecute(t, a, id, `{}`)
-			if a.commands.panel.open || a.logs.State.Open() || a.logs.State.DetailOpen() {
+			if a.commands.panel.Open() || a.logs.State.Open() || a.logs.State.DetailOpen() {
 				t.Fatal("command overlay hid destination")
 			}
 			if id == "settings" && !a.settings.State.Open() || id == "operations" && !a.operations.State.Open() {

@@ -324,11 +324,12 @@ func TestCatalogWriteFormMetadataDirectionAndGitUseSameFormalIntent(t *testing.T
 	}
 	openTestPanel(t, a, "commands.open", cmdexec.Args{Target: "catalog.edit"})
 	spec, _ := findCommand("catalog.edit")
-	values := a.commands.panel.values
+	values := a.commands.panel.Values()
 	if values["direction"] != "" || values["python"] != "" || values["git"] != "" || values["name"] != name || values["group"] != group || values["favorite"] != "true" {
 		t.Fatal("form inherited unrelated defaults", values)
 	}
 	values["group"] = ""
+	a.commands.panel.State = a.commands.panel.WithForm(a.commands.panel.ID(), values)
 	raw := a.panelCommandArguments(spec.UICommandSpec)
 	args, err := parseCommandArguments(spec, raw)
 	if err != nil || args.Direction != "" || !args.Present["group"] || args.Group != "" || args.Present["git"] || args.Present["python"] || args.Favorite == nil || !*args.Favorite {
@@ -340,6 +341,7 @@ func TestCatalogWriteFormMetadataDirectionAndGitUseSameFormalIntent(t *testing.T
 		t.Fatal("form metadata did not use offline formal save", r.Status, r.Error)
 	}
 	values["direction"] = "down"
+	a.commands.panel.State = a.commands.panel.WithForm(a.commands.panel.ID(), values)
 	raw = a.panelCommandArguments(spec.UICommandSpec)
 	var fields map[string]any
 	if err := json.Unmarshal(raw, &fields); err != nil {
@@ -354,6 +356,7 @@ func TestCatalogWriteFormMetadataDirectionAndGitUseSameFormalIntent(t *testing.T
 		t.Fatal("sort form invalid", err)
 	}
 	values["direction"], values["git"] = "", "/missing/form-owned-git"
+	a.commands.panel.State = a.commands.panel.WithForm(a.commands.panel.ID(), values)
 	q := fileSelectionQueue(a)
 	r = waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageCommandRequest("catalog.edit", string(a.panelCommandArguments(spec.UICommandSpec)))))
 	if r.Status != "failed" || len(presentationFacts(r, "repository.validated")) != 0 || len(r.Tasks) != 1 || a.current().current() != p {

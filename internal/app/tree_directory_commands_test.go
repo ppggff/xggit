@@ -145,12 +145,12 @@ func TestDirectoryRestoreUsesPublishedStateAndDraftDoesNotReplay(t *testing.T) {
 		t.Fatal("restored model not projected")
 	}
 	openTestPanel(t, a, "commands.open", cmdexec.Args{Target: "tree.expand"})
-	a.commands.panel.values["tree"] = "files"
-	a.commands.panel.values["target"] = "deep"
-	a.commands.panel.values["recursive"] = "true"
+	a.commands.panel.State = a.commands.panel.WithField("tree", "files")
+	a.commands.panel.State = a.commands.panel.WithField("target", "deep")
+	a.commands.panel.State = a.commands.panel.WithField("recursive", "true")
 	draft := a.snapshotCommandPanel()
 	b.restoreCommandPanel(draft)
-	if b.commands.panel.values["target"] != "deep" || b.commands.panel.values["recursive"] != "true" || len(b.commands.executions) != 0 {
+	if b.commands.panel.Value("target") != "deep" || b.commands.panel.Value("recursive") != "true" || len(b.commands.executions) != 0 {
 		t.Fatal("draft replayed")
 	}
 	s.stop()
@@ -200,8 +200,8 @@ func TestDirectoryStateCopiesBulkFormAndTagAction(t *testing.T) {
 		t.Fatal("query aliases model")
 	}
 	openTestPanel(t, a, "commands.open", cmdexec.Args{Target: "tree.expand"})
-	a.commands.panel.values["tree"] = "files"
-	a.commands.panel.values["expanded"] = "false"
+	a.commands.panel.State = a.commands.panel.WithField("tree", "files")
+	a.commands.panel.State = a.commands.panel.WithField("expanded", "false")
 	d, _ := findCommand("tree.expand")
 	r := a.ExecuteUICommand(a.pageCommandRequest("tree.expand", string(a.panelCommandArguments(d.UICommandSpec))))
 	if r.Status != "completed" {

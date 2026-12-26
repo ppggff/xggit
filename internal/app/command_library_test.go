@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"xggit/internal/feature/palette"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
@@ -65,16 +66,16 @@ func TestCommandLibraryMetadataIsHonestDetachedAndPure(t *testing.T) {
 
 func TestCommandLibraryCommandsDoNotExecuteTargetsOrCancelReads(t *testing.T) {
 	a, p, _ := readingFixture(t)
-	a.commands.panel.open = true
+	a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
 	a.selectPanelCommand("history.search")
-	a.commands.panel.values["query"] = "unsubmitted search"
+	a.commands.panel.State = a.commands.panel.WithField("query", "unsubmitted search")
 	values := a.snapshotCommandPanel().Values
 	seq := p.primaryJob.Seq
 	canceled := 0
 	a.current().undoRun.cancel = func() { canceled++ }
 	fp := viewerFingerprint(t, p.repo.Path)
 	r := auxiliaryRun(t, a, "commands.library.open", cmdexec.Args{Target: "history.search"})
-	if !a.commands.library.open || a.commands.panel.open || len(presentationFacts(r, "panel.opened")) != 1 || len(presentationFacts(r, "panel.closed")) != 1 {
+	if !a.commands.library.Open() || a.commands.panel.Open() || len(presentationFacts(r, "panel.opened")) != 1 || len(presentationFacts(r, "panel.closed")) != 1 {
 		t.Fatal("missing actual panel transitions", r)
 	}
 	auxiliaryRun(t, a, "commands.library.filter", cmdexec.Args{Query: cmdexec.Text("history search"), Kind: "action"})
@@ -83,13 +84,13 @@ func TestCommandLibraryCommandsDoNotExecuteTargetsOrCancelReads(t *testing.T) {
 		t.Fatal(state)
 	}
 	auxiliaryRun(t, a, "commands.library.select", cmdexec.Args{Target: "history.search", ProjectionToken: state.Token})
-	if canceled != 0 || p.primaryJob.Seq != seq || !reflect.DeepEqual(values, a.commands.panel.values) || !reflect.DeepEqual(fp, viewerFingerprint(t, p.repo.Path)) {
+	if canceled != 0 || p.primaryJob.Seq != seq || !reflect.DeepEqual(values, a.commands.panel.Values()) || !reflect.DeepEqual(fp, viewerFingerprint(t, p.repo.Path)) {
 		t.Fatal("browsing executed target/canceled work/lost form")
 	}
 	// Return to the same form without resetting its unfinished query.
 	auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "command-library"})
 	r = a.ExecuteUICommand(a.pageCommandRequest("commands.open", "{}"))
-	if r.Status != "completed" || !a.commands.panel.open || a.commands.library.open || !reflect.DeepEqual(values, a.commands.panel.values) || p.primaryJob.Seq != seq {
+	if r.Status != "completed" || !a.commands.panel.Open() || a.commands.library.Open() || !reflect.DeepEqual(values, a.commands.panel.Values()) || p.primaryJob.Seq != seq {
 		t.Fatal("opening existing form executed/reset draft", r)
 	}
 	a.current().undoRun.cancel = nil
@@ -108,7 +109,7 @@ func TestCommandLibraryFilteringCASAndRejectionAreAtomic(t *testing.T) {
 		{"commands.library.filter", `{}`},
 		{"commands.library.filter", `{"kind":"future-kind"}`},
 		{"commands.library.filter", `{"query":null}`},
-		{"commands.library.filter", string(cmdexec.EncodeArgs(cmdexec.Args{Query: cmdexec.Text(strings.Repeat("x", commandLibraryQueryLimit+1))}))},
+		{"commands.library.filter", string(cmdexec.EncodeArgs(cmdexec.Args{Query: cmdexec.Text(strings.Repeat("x", palette.LibraryQueryLimit+1))}))},
 		{"commands.library.select", `{"target":"history.search"}`},
 		{"commands.library.open", `{"target":"missing"}`},
 		{"commands.library.select", string(cmdexec.EncodeArgs(cmdexec.Args{Target: "ui.state", ProjectionToken: old}))},
@@ -133,11 +134,13 @@ func TestCommandLibraryWorkspaceRecoveryPreservesReadingAndDraftWithoutReplay(t 
 	a, p, _ := readingFixture(t)
 	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{"command-library/query": {Anchor: 1, Caret: 3, Focused: true}}, focus: "command-library/query"}
 	a.selectPanelCommand("history.search")
-	a.commands.panel.values["query"] = "unsubmitted search"
+	a.commands.panel.State = a.commands.panel.WithField("query", "unsubmitted search")
 	auxiliaryRun(t, a, "commands.library.open", cmdexec.Args{Target: "history.scope"})
 	auxiliaryRun(t, a, "commands.library.filter", cmdexec.Args{Query: cmdexec.Text("history"), Kind: "action"})
-	a.commands.library.list.Y, a.commands.library.details.Y = 31, 47
-	before := a.commands.library.snapshot()
+	list, detail := a.commands.library.List(), a.commands.library.Details()
+	list.Y, detail.Y = 31, 47
+	a.commands.library = a.commands.library.WithList(list).WithDetails(detail)
+	before := a.commands.library.Save()
 	seq := p.primaryJob.Seq
 	data, err := a.workspaceSnapshot()
 	if err != nil {
@@ -152,7 +155,7 @@ func TestCommandLibraryWorkspaceRecoveryPreservesReadingAndDraftWithoutReplay(t 
 	}
 	b := &App{prefs: a.prefs, sessions: workspacenav.Restore(a.sessions.Snapshot(), 0), resume: &workspaceRuntime{panels: &saved.Panels, inputs: saved.Inputs}}
 	b.restorePanels()
-	if !reflect.DeepEqual(before, b.commands.library.snapshot()) || b.commands.panel.values["query"] != "unsubmitted search" || b.commands.panel.open || len(b.commands.order) != 0 || p.primaryJob.Seq != seq {
+	if !reflect.DeepEqual(before, b.commands.library.Save()) || b.commands.panel.Value("query") != "unsubmitted search" || b.commands.panel.Open() || len(b.commands.order) != 0 || p.primaryJob.Seq != seq {
 		t.Fatal("restore executed or lost state")
 	}
 	if a.commandLibraryToken() == b.commandLibraryToken() {
@@ -160,7 +163,7 @@ func TestCommandLibraryWorkspaceRecoveryPreservesReadingAndDraftWithoutReplay(t 
 	}
 	// Owner is the application panel, independent of the active repository.
 	b.sessions = workspacenav.Tabs[*session]{}
-	if !reflect.DeepEqual(before, b.commands.library.snapshot()) || !b.UIState().CommandLibrary.Open {
+	if !reflect.DeepEqual(before, b.commands.library.Save()) || !b.UIState().CommandLibrary.Open {
 		t.Fatal("repository change erased library")
 	}
 }
@@ -168,7 +171,7 @@ func TestCommandLibraryWorkspaceRecoveryPreservesReadingAndDraftWithoutReplay(t 
 func TestCommandLibraryClosedFormReadingSurvivesRestartUntilNewResult(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	a.selectPanelCommand("favorite.set")
-	a.setCommandPanelResult(cmdexec.Result{CommandID: "ui.state", Status: "completed", Data: strings.Repeat("readonly result", commandPreviewBytes)})
+	a.setCommandPanelResult(cmdexec.Result{CommandID: "ui.state", Status: "completed", Data: strings.Repeat("readonly result", palette.PreviewBytes)})
 	auxiliaryRun(t, a, "commands.output", cmdexec.Args{Expanded: cmdexec.Bool(true)})
 	auxiliaryRun(t, a, "commands.library.open", cmdexec.Args{Target: "favorite.set"})
 	before := a.snapshotCommandPanel()
@@ -196,15 +199,15 @@ func TestCommandLibraryClosedFormReadingSurvivesRestartUntilNewResult(t *testing
 
 func TestCommandLibraryLegacyUnknownAndInvalidReadingRestore(t *testing.T) {
 	p := commandLibraryPanel{}
-	p.restore(savedCommandLibrary{})
-	if p.open || p.kind != "all" || p.selected != "ui.state" {
-		t.Fatal("legacy defaults", p.snapshot())
+	p = p.Restore(savedCommandLibrary{})
+	if p.Open() || p.Kind() != "all" || p.Selected() != "ui.state" {
+		t.Fatal("legacy defaults", p.Save())
 	}
-	p.restore(savedCommandLibrary{Open: true, Query: "keep", Kind: "future-kind", Selected: "future.command", ListY: float32(math.NaN()), DetailsY: -30})
+	p = p.Restore(savedCommandLibrary{Open: true, Query: "keep", Kind: "future-kind", Selected: "future.command", ListY: float32(math.NaN()), DetailsY: -30})
 	a := &App{prefs: defaults()}
 	a.commands.library = p
 	v := a.commandLibraryState()
-	if !v.SelectedMissing || v.Selected != "future.command" || v.Kind != "all" || p.list.Y != 0 || p.details.Y != 0 || len(a.commands.order) != 0 {
+	if !v.SelectedMissing || v.Selected != "future.command" || v.Kind != "all" || p.List().Y != 0 || p.Details().Y != 0 || len(a.commands.order) != 0 {
 		t.Fatal(v)
 	}
 }
@@ -264,7 +267,7 @@ func TestCommandLibraryNativeStyleControlsAndLayout(t *testing.T) {
 					if err := tt.Click(label); err != nil {
 						t.Fatal(err)
 					}
-					if a.commands.library.open || !a.commands.panel.open || a.commands.panel.id != "history.scope" {
+					if a.commands.library.Open() || !a.commands.panel.Open() || a.commands.panel.ID() != "history.scope" {
 						t.Fatal("form button bypassed command")
 					}
 				})

@@ -89,10 +89,10 @@ func TestThemeRestoreKeepsRawFormTokenWithoutRevivingExecutionIdentity(t *testin
 	b, _, _ := operationFixture(t)
 	b.resume = &workspaceRuntime{panels: &panels}
 	b.restorePanels()
-	if b.commands.panel.values["projectionToken"] != token || !b.themes.State.Open() || !themeShown(b).Preview || len(b.commands.executions) != 0 || b.commands.panel.result.RequestID != "" {
+	if b.commands.panel.Value("projectionToken") != token || !b.themes.State.Open() || !themeShown(b).Preview || len(b.commands.executions) != 0 || b.commands.panel.result.RequestID != "" {
 		t.Fatal("snapshot submitted form or revived runtime identity")
 	}
-	r := b.invokeCommand("theme.preview", "test", cmdexec.Args{Visible: cmdexec.Bool(false), ProjectionToken: b.commands.panel.values["projectionToken"]})
+	r := b.invokeCommand("theme.preview", "test", cmdexec.Args{Visible: cmdexec.Bool(false), ProjectionToken: b.commands.panel.Value("projectionToken")})
 	if r.Status != "rejected" || len(r.Receipts) != 0 || !themeShown(b).Preview {
 		t.Fatal("restored raw token reached new run", r)
 	}

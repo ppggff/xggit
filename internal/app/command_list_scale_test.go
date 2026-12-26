@@ -18,11 +18,11 @@ func BenchmarkCommandListProjection(b *testing.B) {
 	} {
 		b.Run(tc.name, func(b *testing.B) {
 			a := commandObservationFixture()
-			a.commands.library.open = true
-			a.commands.library.selected = "settings.edit"
-			a.commands.library.query = tc.query
-			a.commands.panel.open = true
-			a.commands.panel.id = "history.search"
+			a.commands.library = a.commands.library.WithVisibility(true, a.commands.library.Session())
+			a.commands.library = a.commands.library.WithSelected("settings.edit")
+			a.commands.library = a.commands.library.WithQuery(tc.query)
+			a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
+			a.commands.panel.State = a.commands.panel.WithForm("history.search", a.commands.panel.Values())
 			a.commandRun()
 			a.refreshTheme()
 			once := false

@@ -33,7 +33,7 @@ type panelOpenIntent struct {
 
 func panelOpenCommand(id string) bool {
 	switch id {
-	case "commands.open", "repo.ssh.dialog", "settings.open", "operations.open", "app.updates", "app.about", "diagnostics.settings", "diagnostics.operations":
+	case "repo.ssh.dialog", "settings.open", "operations.open", "app.updates", "app.about", "diagnostics.settings", "diagnostics.operations":
 		return true
 	}
 	return false
@@ -67,7 +67,7 @@ func (a *App) panelOpenKey(v *panelOpenIntent) string {
 	case "ssh":
 		key.Draft = cmdkernel.Key(a.connections.State.Form())
 	case "commands":
-		key.Revision = a.commands.panel.formRevision
+		key.Revision = a.commands.panel.Revision()
 		key.Catalog = cmdkernel.Key(struct {
 			FromPanel, Focus, Open, Loaded bool
 		}{a.catalog.Stoppable(), a.versions.State.SeeksQuery(), a.versions.State.Open(), a.versions.State.Loaded()})
@@ -91,40 +91,6 @@ func (a *App) panelOpenKey(v *panelOpenIntent) string {
 func (a *App) resolvePanelOpen(id string, args cmdexec.Args) (*auxiliaryIntent, error) {
 	v := &panelOpenIntent{close: []string{"commands"}}
 	switch id {
-	case "commands.open":
-		v.panel, v.close = "commands", []string{"command-library", "catalog"}
-		p, target := &a.commands.panel, args.Target
-		if args.Operation != "" {
-			if args.Target != "" || len(args.Fields) != 0 {
-				return nil, fmt.Errorf("检查操作记录不能同时指定其它命令或参数")
-			}
-			id, fields, err := a.recordedCommandForm(args.Operation)
-			if err != nil {
-				return nil, err
-			}
-			target = id
-			args.Target, args.Fields = id, fields
-			v.operationStore = a.actions
-			if a.operations.State.Open() {
-				v.close = append(v.close, "operations")
-			}
-		}
-		if target == "" {
-			if len(args.Fields) != 0 {
-				return nil, fmt.Errorf("预填参数需要命令 ID")
-			}
-			target = p.id
-			if target == "" {
-				target = "ui.state"
-			}
-		}
-		if args.Target != "" || p.id != target || p.values == nil {
-			var err error
-			v.form, err = a.resolveAuxiliary("commands.form", cmdexec.Args{Mode: "select", Target: target, Fields: args.Fields})
-			if err != nil {
-				return nil, err
-			}
-		}
 	case "settings.open", "diagnostics.settings":
 		v.panel = "settings"
 		if a.connections.VerifiesSettings() {
@@ -162,6 +128,9 @@ func (a *App) resolvePanelOpen(id string, args cmdexec.Args) (*auxiliaryIntent, 
 		}
 		v.close = append(v.close, "diagnostics")
 	}
+	return a.finishPanelOpen(v)
+}
+func (a *App) finishPanelOpen(v *panelOpenIntent) (*auxiliaryIntent, error) {
 	v.before, _ = a.panelAux(v.panel)
 	v.after = *v.before
 	v.after.Visible = true
@@ -283,16 +252,9 @@ func (a *App) applyPanelOpen(e *cmdexec.Execution, v *panelOpenIntent) error {
 				case "operations":
 					a.operations.State = a.operations.State.WithOpen(false, a.operations.State.Session()+1)
 				case "commands":
-					if a.commands.panel.open {
-						a.commands.panel.panelSession++
-					}
-					a.commands.panel.open = false
+					a.commands.panel.State = a.commands.panel.Closed()
 				case "command-library":
-					if a.commands.library.open {
-						a.commands.library.open = false
-						a.commands.library.panelSession++
-						a.commands.library.revision++
-					}
+					a.commands.library = a.commands.library.Closed()
 				case "catalog":
 					v.catalogClose.Install(a.catalogHost())
 				case "activity":
@@ -305,14 +267,10 @@ func (a *App) applyPanelOpen(e *cmdexec.Execution, v *panelOpenIntent) error {
 			}
 			switch v.panel {
 			case "commands":
-				if !a.commands.panel.open {
-					a.commands.panel.inputSession++
-				}
 				if v.form != nil && v.form.changed {
 					v.form.swap()
 				}
-				a.commands.panel.open = true
-				a.commands.panel.panelSession = v.after.Session
+				a.commands.panel.State = a.commands.panel.WithVisibility(true, v.after.Session)
 				if a.versions.State.Open() && a.versions.State.Loaded() {
 					a.versions.State = a.versions.State.WithQueryFocus()
 				}
@@ -344,7 +302,7 @@ func (a *App) applyPanelOpen(e *cmdexec.Execution, v *panelOpenIntent) error {
 		a.logs.StopReading()
 	}
 	if v.panel == "commands" {
-		if a.commands.panel.id == "ui.state" {
+		if a.commands.panel.ID() == "ui.state" {
 			state := a.UIState()
 			a.setCommandPanelResult(cmdexec.Result{Version: UICommandSchema, CommandID: "ui.state", Status: "completed", BeforeToken: state.Token, AfterToken: state.Token, OriginContext: commandOrigin(state), Data: state})
 		}

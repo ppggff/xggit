@@ -279,9 +279,9 @@ func TestResultsExportSelectedFrozenSearchAndRestoreDraft(t *testing.T) {
 		t.Fatal("search snapshot", r, out, err)
 	}
 	a.selectPanelCommand("results.export")
-	a.commands.panel.values["mode"] = "selected"
-	a.commands.panel.values["format"] = "json"
-	a.commands.panel.values["selectionToken"] = "old unsubmitted token"
+	a.commands.panel.State = a.commands.panel.WithField("mode", "selected")
+	a.commands.panel.State = a.commands.panel.WithField("format", "json")
+	a.commands.panel.State = a.commands.panel.WithField("selectionToken", "old unsubmitted token")
 	saved := a.snapshotCommandPanel()
 	b := &App{}
 	b.restoreCommandPanel(saved)

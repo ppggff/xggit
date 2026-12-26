@@ -180,10 +180,10 @@ func TestTaskCancelPendingUndoAndRedoPreserveOnlyMatchedReplay(t *testing.T) {
 func TestTaskCancelDraftAndAppliedWorkspaceRestoreNeverReplay(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	openTestPanel(t, a, "commands.open", cmdexec.Args{Target: "task.cancel"})
-	if a.commands.panel.values["repository"] != "" || a.commands.panel.values["page"] != "" || a.commands.panel.values["generation"] != "" {
+	if a.commands.panel.Value("repository") != "" || a.commands.panel.Value("page") != "" || a.commands.panel.Value("generation") != "" {
 		t.Fatal("cancel draft picked an implicit owner/generation")
 	}
-	a.commands.panel.values["job"], a.commands.panel.values["page"], a.commands.panel.values["generation"] = "history", p.id, "unsubmitted generation"
+	a.commands.panel.State = a.commands.panel.WithField("job", "history").WithField("page", p.id).WithField("generation", "unsubmitted generation")
 	data, _ := json.Marshal(a.snapshotCommandPanel())
 	var panel savedCommandPanel
 	if err := json.Unmarshal(data, &panel); err != nil {
@@ -191,7 +191,7 @@ func TestTaskCancelDraftAndAppliedWorkspaceRestoreNeverReplay(t *testing.T) {
 	}
 	b := &App{prefs: defaults()}
 	b.restoreCommandPanel(panel)
-	if b.commands.panel.values["generation"] != "unsubmitted generation" || len(b.commands.executions) != 0 {
+	if b.commands.panel.Value("generation") != "unsubmitted generation" || len(b.commands.executions) != 0 {
 		t.Fatal("cancel draft replayed")
 	}
 }

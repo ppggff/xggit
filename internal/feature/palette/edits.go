@@ -1,71 +1,32 @@
-package app
+package palette
 
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"strconv"
-
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/commanddefs"
+	"xggit/internal/commandschema"
 	"xggit/internal/feature"
 	"xggit/internal/operation"
 	"xggit/internal/readingcontrol"
 )
 
-func definitionCommandDefinitions() []commandDefinition {
-	str := func(n, t string, required bool) feature.Parameter {
-		return feature.Parameter{Name: n, Title: t, Type: "string", Required: required}
-	}
-	choice := func(n, t string, values ...string) feature.Parameter {
-		return feature.Parameter{Name: n, Title: t, Type: "string", Required: true, Enum: values}
-	}
-	fields := feature.Parameter{Name: "fields", Title: "编辑字段", Type: "object[]", Fields: []feature.Parameter{str("name", "字段", true), str("value", "草稿值", true)}}
-	def := func(id string, handler commandHandler, admission feature.Admission, undo commandUndo, contract commandContract, title string, args ...feature.Parameter) commandDefinition {
-		return commandDefinition{handler: handler, contract: contract, admission: admission, undo: undo, UICommandSpec: UICommandSpec{ID: "commands.definition." + id, Title: title, Parameters: args}, action: "command-definition"}
-	}
-	target := str("target", "用户定义 ID", true)
-	token := str("projectionToken", "定义草稿版本", false)
-	return []commandDefinition{
-		def("new", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateDefinitions, feature.ResultDefinitions), "新建用户命令", choice("kind", "定义类型", "preset", "composite")),
-		def("edit", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateDefinitions, feature.ResultDefinitions), "编辑或复制命令", str("target", "命令 ID", true), choice("mode", "编辑方式", "edit", "copy")),
-		def("draft", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateDefinitions, feature.ResultDefinitions), "编辑定义草稿", target, fields, token),
-		def("editor", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateDefinitions, feature.ResultDefinitions), "操作定义编辑器", target, choice("mode", "编辑器操作", "format", "fold-all", "unfold-all", "toggle-fold", "insert", "find", "focus", "reveal"), str("source", "模板命令 ID", false), str("line", "行号", false), str("query", "查找文本", false), token),
-		def("input", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateDefinitions, feature.ResultDefinitions), "编辑命令输入", target, choice("mode", "输入操作", "add", "remove", "edit"), str("input", "输入 ID", false), fields, token),
-		def("step", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateDefinitions, feature.ResultDefinitions), "编辑命令步骤", target, choice("mode", "步骤操作", "add", "remove", "move", "select", "edit"), str("step", "步骤 ID", false), str("direction", "移动方向", false), fields, token),
-		def("binding", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateDefinitions, feature.ResultDefinitions), "编辑参数绑定", target, choice("mode", "绑定操作", "add", "remove", "edit"), str("step", "步骤 ID", true), str("binding", "绑定 ID", false), fields, token),
-		def("validate", handleQueryCommandsDefinitionValidate, feature.AdmitForeground, undoNone, contract(availableObservation, stateObservation, feature.ResultObservation), "校验用户命令", str("target", "用户定义 ID", false)),
-		def("save", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateDefinitions, feature.ResultDefinitions), "保存用户命令", target, token),
-		def("discard", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateDefinitions, feature.ResultDefinitions), "丢弃定义草稿", target, token),
-		def("archive", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateDefinitions, feature.ResultDefinitions), "归档或恢复定义", target, choice("mode", "定义操作", "archive", "restore"), str("revision", "定义修订", true)),
-	}
-}
-func definitionCommand(id string) bool {
-	switch id {
-	case "commands.definition.archive", "commands.definition.binding", "commands.definition.discard", "commands.definition.draft", "commands.definition.edit", "commands.definition.editor", "commands.definition.input", "commands.definition.new", "commands.definition.save", "commands.definition.step":
-		return true
-	}
-	return false
-}
-func (r *definitionRuntime) rawRecords() []json.RawMessage {
-	out := make([]json.RawMessage, len(r.entries))
-	for i, e := range r.entries {
-		out[i] = slices.Clone(e.raw)
-	}
-	return out
-}
-func definitionAux(records []json.RawMessage, d *definitionDraft, editing string, open bool, session uint64) *feature.PanelSummary {
+func definitionAux(records []json.RawMessage, d *Draft, editing string, open bool, session uint64) *feature.PanelSummary {
 	id := editing
 	if d != nil {
 		id = d.ID
 	}
 	return &feature.PanelSummary{Panel: "command-library", Session: session, CommandID: id, Visible: open, Selected: editing, Key: cmdkernel.Key(struct {
 		Records []json.RawMessage
-		Draft   *definitionDraft
+		Draft   *Draft
 	}{records, d}), Count: len(records)}
 }
+
 func editDefinitionFields(fields []cmdexec.FormField, allowed map[string]*string) error {
 	if len(fields) == 0 {
 		return fmt.Errorf("请提供编辑字段")
@@ -81,46 +42,48 @@ func editDefinitionFields(fields []cmdexec.FormField, allowed map[string]*string
 	}
 	return nil
 }
-func newDefinitionStep() definitionStepDraft {
-	return definitionStepDraft{ID: operation.Token(), Command: "ui.state", Version: "1", Arguments: "{}", Bindings: []definitionBindingDraft{}}
+
+func newDefinitionStep() StepDraft {
+	return StepDraft{ID: operation.Token(), Command: "ui.state", Version: "1", Arguments: "{}", Bindings: []BindingDraft{}}
 }
-func (a *App) resolveDefinition(id string, args cmdexec.Args) (*auxiliaryIntent, error) {
-	r := &a.commands.definitions
-	p := &a.commands.library
+
+func (w Window) prepareDefinition(h Host, op action, args Edit) (*Change, error) {
+	r := &w.Book
+	p := &w.Library
 	beforeRecords := r.rawRecords()
 	current := r.drafts[args.Target]
-	if args.ProjectionToken != "" && (current == nil || args.ProjectionToken != a.definitionDraftToken(current)) {
+	if args.ProjectionToken != "" && (current == nil || args.ProjectionToken != w.DraftToken(current)) {
 		return nil, fmt.Errorf("定义草稿已变化，请重新查询")
 	}
-	v := &auxiliaryIntent{kind: "definition.draft.applied", swap: func() {}}
-	if (id == "commands.definition.input" || id == "commands.definition.step" || id == "commands.definition.binding") && args.Mode != "edit" && len(args.Fields) > 0 {
+	v := &Change{kind: "definition.draft.applied"}
+	if (op == opInput || op == opStep || op == opBinding) && args.Mode != "edit" && len(args.Fields) > 0 {
 		return nil, fmt.Errorf("此操作不接受编辑字段")
 	}
-	if id == "commands.definition.step" && args.Mode != "move" && args.Direction != "" {
+	if op == opStep && args.Mode != "move" && args.Direction != "" {
 		return nil, fmt.Errorf("移动方向仅适用于步骤移动")
 	}
-	if id == "commands.definition.new" || id == "commands.definition.edit" {
-		var next *definitionDraft
-		if id == "commands.definition.new" {
+	if op == opNew || op == opEdit {
+		var next *Draft
+		if op == opNew {
 			step := newDefinitionStep()
-			next = &definitionDraft{ID: "user." + operation.Token(), Name: a.tr("未命名命令"), Kind: args.Kind, Steps: []definitionStepDraft{step}, Inputs: []definitionInputDraft{}, SelectedStep: step.ID}
+			next = &Draft{ID: "user." + operation.Token(), Name: w.Text("未命名命令"), Kind: args.Kind, Steps: []StepDraft{step}, Inputs: []InputDraft{}, SelectedStep: step.ID}
 		} else {
 			if existing := r.drafts[args.Target]; existing != nil {
-				next = cloneDefinitionDraft(existing)
+				next = cloneDraft(existing)
 			} else if e := r.entry(args.Target); e != nil {
-				if e.record == nil {
+				if e.Record == nil {
 					return nil, fmt.Errorf("此定义格式不可编辑，原数据已保留")
 				}
-				if e.record.Archived && args.Mode == "edit" {
+				if e.Record.Archived && args.Mode == "edit" {
 					return nil, fmt.Errorf("请先恢复归档定义")
 				}
-				next = draftFromDefinition(e.record)
-			} else if d, ok := findCommand(args.Target); ok && args.Mode == "copy" {
+				next = draftFromDefinition(e.Record)
+			} else if d, ok := w.Registry.Lookup(args.Target); ok && args.Mode == "copy" {
 				step := newDefinitionStep()
-				step.Command = d.ID
-				step.Version = strconv.Itoa(commandDefinitionInfo(d).Version)
-				if a.commands.panel.id == d.ID {
-					if raw := a.panelCommandArguments(d.UICommandSpec); len(raw) > 0 {
+				step.Command = args.Target
+				step.Version = strconv.Itoa(d.Version)
+				if w.Panel.id == args.Target {
+					if raw := h.Arguments(args.Target); len(raw) > 0 {
 						var fields map[string]json.RawMessage
 						if json.Unmarshal(raw, &fields) == nil {
 							delete(fields, "projectionToken")
@@ -130,7 +93,7 @@ func (a *App) resolveDefinition(id string, args cmdexec.Args) (*auxiliaryIntent,
 						}
 					}
 				}
-				next = &definitionDraft{ID: "user." + operation.Token(), Name: a.tr(d.Title), Kind: "preset", Steps: []definitionStepDraft{step}, Inputs: []definitionInputDraft{}, SelectedStep: step.ID}
+				next = &Draft{ID: "user." + operation.Token(), Name: w.Text(d.Title), Kind: "preset", Steps: []StepDraft{step}, Inputs: []InputDraft{}, SelectedStep: step.ID}
 			} else {
 				return nil, fmt.Errorf("定义不存在或内置命令不可编辑")
 			}
@@ -139,8 +102,8 @@ func (a *App) resolveDefinition(id string, args cmdexec.Args) (*auxiliaryIntent,
 				next.Name += " · 副本"
 				if next.Source != nil {
 					var doc definitionSourceDocument
-					_, syntaxErr := definitionJSONPositions(*next.Source)
-					if syntaxErr == nil && strictDefinitionJSON([]byte(*next.Source), &doc) == nil {
+					_, syntaxErr := commandschema.JSONPositions(*next.Source)
+					if syntaxErr == nil && commandschema.StrictJSON([]byte(*next.Source), &doc) == nil {
 						doc.Name = next.Name
 						doc.Shortcut = ""
 						if raw, err := json.MarshalIndent(doc, "", "  "); err == nil {
@@ -154,10 +117,10 @@ func (a *App) resolveDefinition(id string, args cmdexec.Args) (*auxiliaryIntent,
 				next.epoch = 0
 			}
 		}
-		if r.drafts[next.ID] == nil && len(r.drafts) >= definitionDraftLimit {
+		if r.drafts[next.ID] == nil && len(r.drafts) >= draftLimit {
 			return nil, fmt.Errorf("定义草稿超过 32 项")
 		}
-		if !validDefinitionDraft(next) {
+		if !validDraft(next) {
 			return nil, fmt.Errorf("定义草稿超过保存预算")
 		}
 		feature.PanelFact.Set(&v.before, definitionAux(beforeRecords, r.drafts[r.editing], r.editing, p.open, p.panelSession))
@@ -167,12 +130,12 @@ func (a *App) resolveDefinition(id string, args cmdexec.Args) (*auxiliaryIntent,
 		}
 		v.changed = !p.open || r.editing != next.ID || !reflect.DeepEqual(r.drafts[next.ID], next)
 		v.kind = "definition.draft.opened"
-		v.swap = func() {
-			if r.drafts == nil {
-				r.drafts = map[string]*definitionDraft{}
-			}
+		v.edit = func(r *Book, p *Library, key string) {
+
+			value := *next
+			next := &value
 			next.epoch++
-			r.drafts[next.ID] = next
+			r.put(next)
 			r.editing = next.ID
 			p.panelSession = feature.PanelFact.In(v.after).Session
 			p.listVersion++
@@ -184,25 +147,25 @@ func (a *App) resolveDefinition(id string, args cmdexec.Args) (*auxiliaryIntent,
 		}
 		return v, nil
 	}
-	if id == "commands.definition.archive" {
+	if op == opArchive {
 		e := r.entry(args.Target)
-		if e == nil || e.record == nil {
+		if e == nil || e.Record == nil {
 			return nil, fmt.Errorf("用户定义不存在")
 		}
 		revision, err := strconv.ParseUint(args.Revision, 10, 64)
-		if err != nil || revision != e.record.Revision {
+		if err != nil || revision != e.Record.Revision {
 			return nil, fmt.Errorf("定义修订已变化，请重新查询")
 		}
 		archive := args.Mode == "archive"
-		if archive && len(r.usedBy(e.id)) > 0 {
+		if archive && len(r.UsedBy(e.ID)) > 0 {
 			return nil, fmt.Errorf("定义仍被其它命令引用，请先调整使用方")
 		}
-		next := cloneUserDefinition(e.record)
+		next := commandschema.Clone(e.Record)
 		next.Archived = archive
-		if issues := validateDefinitionShortcut(next, definitionCatalog(r.entries)); len(issues) > 0 {
+		if issues := commandschema.ValidateShortcut(next, definitionCatalog(r.entries)); len(issues) > 0 {
 			return nil, fmt.Errorf("%s", issues[0].Message)
 		}
-		if archive == e.record.Archived {
+		if archive == e.Record.Archived {
 			v.changed = false
 			return v, nil
 		}
@@ -213,32 +176,32 @@ func (a *App) resolveDefinition(id string, args cmdexec.Args) (*auxiliaryIntent,
 		}
 		records := beforeRecords
 		for i, item := range r.entries {
-			if item.id == e.id {
+			if item.ID == e.ID {
 				records[i] = raw
 			}
 		}
-		return a.definitionSaveIntent(records, nil, "definition.archived", e.id), nil
+		return w.save(records, nil, "definition.archived", e.ID), nil
 	}
 	if current == nil {
 		return nil, fmt.Errorf("定义草稿不存在")
 	}
-	if id == "commands.definition.editor" {
-		return a.resolveDefinitionEditor(current, args)
+	if op == opEditor {
+		return w.editSource(h, current, args)
 	}
-	next := cloneDefinitionDraft(current)
-	if id == "commands.definition.save" {
-		if r.store == nil {
+	next := cloneDraft(current)
+	if op == opSave {
+		if !w.Stored {
 			return nil, fmt.Errorf("用户定义存储不可用，草稿已保留")
 		}
 		e := r.entry(current.ID)
-		if e != nil && (e.record == nil || current.BaseRevision != e.record.Revision || current.BaseKey != cmdkernel.Key(e.record)) || e == nil && current.BaseRevision != 0 {
+		if e != nil && (e.Record == nil || current.BaseRevision != e.Record.Revision || current.BaseKey != cmdkernel.Key(e.Record)) || e == nil && current.BaseRevision != 0 {
 			return nil, fmt.Errorf("已保存定义已变化，草稿未覆盖")
 		}
-		value, issues := a.checkDefinitionDraft(next)
+		value, issues := w.Book.Check(next, w.Registry)
 		if len(issues) > 0 {
 			return nil, fmt.Errorf("定义校验失败：%s", issues[0].Message)
 		}
-		if e != nil && !a.definitionDirty(next) {
+		if e != nil && !w.Book.Dirty(next) {
 			v.changed = false
 			return v, nil
 		}
@@ -253,7 +216,7 @@ func (a *App) resolveDefinition(id string, args cmdexec.Args) (*auxiliaryIntent,
 		records := beforeRecords
 		found := false
 		for i, item := range r.entries {
-			if item.id == next.ID {
+			if item.ID == next.ID {
 				records[i] = raw
 				found = true
 			}
@@ -263,9 +226,9 @@ func (a *App) resolveDefinition(id string, args cmdexec.Args) (*auxiliaryIntent,
 		}
 		next.BaseRevision = value.Revision
 		next.BaseKey = cmdkernel.Key(value)
-		return a.definitionSaveIntent(records, next, "definition.saved", next.ID), nil
+		return w.save(records, next, "definition.saved", next.ID), nil
 	}
-	if id == "commands.definition.discard" {
+	if op == opDiscard {
 		feature.PanelFact.Set(&v.before, definitionAux(beforeRecords, current, r.editing, p.open, p.panelSession))
 		afterEditing := r.editing
 		if afterEditing == current.ID {
@@ -274,10 +237,12 @@ func (a *App) resolveDefinition(id string, args cmdexec.Args) (*auxiliaryIntent,
 		feature.PanelFact.Set(&v.after, definitionAux(beforeRecords, nil, afterEditing, p.open, p.panelSession))
 		feature.PanelFact.In(v.before).CommandID, feature.PanelFact.In(v.after).CommandID = current.ID, current.ID
 		v.kind = "definition.draft.discarded"
+		v.remove = current.ID
 		v.changed = true
-		v.swap = func() {
+		v.edit = func(r *Book, p *Library, key string) {
+			r.drafts = maps.Clone(r.drafts)
 			delete(r.drafts, current.ID)
-			delete(r.texts, current.ID)
+
 			if r.editing == current.ID {
 				r.editing = ""
 			}
@@ -289,9 +254,9 @@ func (a *App) resolveDefinition(id string, args cmdexec.Args) (*auxiliaryIntent,
 		return v, nil
 	}
 	sourceEditReading := false
-	switch id {
-	case "commands.definition.draft":
-		handled, err := a.prepareDefinitionSourceFields(current, next, args)
+	switch op {
+	case opDraft:
+		handled, err := prepareSource(h, current, next, args)
 		if err != nil {
 			return nil, err
 		}
@@ -316,14 +281,14 @@ func (a *App) resolveDefinition(id string, args cmdexec.Args) (*auxiliaryIntent,
 		if next.Kind != "preset" && next.Kind != "composite" {
 			return nil, fmt.Errorf("请选择预设或组合")
 		}
-	case "commands.definition.input":
+	case opInput:
 		if next.Source != nil {
 			return nil, fmt.Errorf("请通过 source 编辑 JSON 草稿")
 		}
 		if args.Mode == "add" {
-			next.Inputs = append(next.Inputs, definitionInputDraft{ID: operation.Token(), Type: "string", Required: true})
+			next.Inputs = append(next.Inputs, InputDraft{ID: operation.Token(), Type: "string", Required: true})
 		} else {
-			i := slices.IndexFunc(next.Inputs, func(p definitionInputDraft) bool { return p.ID == args.Input })
+			i := slices.IndexFunc(next.Inputs, func(p InputDraft) bool { return p.ID == args.Input })
 			if i < 0 {
 				return nil, fmt.Errorf("输入参数不存在")
 			}
@@ -358,25 +323,25 @@ func (a *App) resolveDefinition(id string, args cmdexec.Args) (*auxiliaryIntent,
 				}
 			}
 		}
-	case "commands.definition.step", "commands.definition.binding":
+	case opStep, opBinding:
 		if next.Source != nil {
 			return nil, fmt.Errorf("请通过 source 编辑 JSON 草稿")
 		}
-		if id == "commands.definition.step" && args.Mode == "add" {
+		if op == opStep && args.Mode == "add" {
 			step := newDefinitionStep()
 			next.Steps = append(next.Steps, step)
 			next.SelectedStep = step.ID
 		} else {
-			i := slices.IndexFunc(next.Steps, func(s definitionStepDraft) bool { return s.ID == args.Step })
+			i := slices.IndexFunc(next.Steps, func(s StepDraft) bool { return s.ID == args.Step })
 			if i < 0 {
 				return nil, fmt.Errorf("步骤不存在")
 			}
 			s := &next.Steps[i]
-			if id == "commands.definition.binding" {
+			if op == opBinding {
 				if args.Mode == "add" {
-					s.Bindings = append(s.Bindings, definitionBindingDraft{ID: operation.Token(), Source: "input"})
+					s.Bindings = append(s.Bindings, BindingDraft{ID: operation.Token(), Source: "input"})
 				} else {
-					j := slices.IndexFunc(s.Bindings, func(b definitionBindingDraft) bool { return b.ID == args.Binding })
+					j := slices.IndexFunc(s.Bindings, func(b BindingDraft) bool { return b.ID == args.Binding })
 					if j < 0 {
 						return nil, fmt.Errorf("绑定不存在")
 					}
@@ -446,57 +411,71 @@ func (a *App) resolveDefinition(id string, args cmdexec.Args) (*auxiliaryIntent,
 			}
 		}
 	}
-	if !validDefinitionDraft(next) {
+	if !validDraft(next) {
 		return nil, fmt.Errorf("定义草稿超过预算，原内容已保留")
 	}
-	textChanged := definitionSource(next) != definitionSource(current)
+	textChanged := Source(next) != Source(current)
 	if textChanged && !sourceEditReading {
-		reading := readingcontrol.NewCodeText("definition.json", definitionSource(next)).View(commandReadingValue(next.Reading)).Reading
-		next.Reading = cloneCommandReading(&reading)
-		if !validDefinitionDraft(next) {
+		reading := readingcontrol.NewCodeText("definition.json", Source(next)).View(ReadingValue(next.Reading)).Reading
+		next.Reading = CloneReading(&reading)
+		if !validDraft(next) {
 			return nil, fmt.Errorf("定义草稿超过预算，原内容已保留")
 		}
 	}
 	feature.PanelFact.Set(&v.before, definitionAux(beforeRecords, current, r.editing, p.open, p.panelSession))
 	feature.PanelFact.Set(&v.after, definitionAux(beforeRecords, next, r.editing, p.open, p.panelSession))
 	v.changed = !reflect.DeepEqual(current, next)
-	v.swap = func() {
+	if sourceEditReading || textChanged {
+		v.update = next.ID
+	}
+	v.edit = func(r *Book, p *Library, key string) {
+		value := *next
+		next := &value
 		next.epoch++
-		r.drafts[next.ID] = next
 		if sourceEditReading || textChanged {
 			next.readerEpoch++
 			next.bodyReveal = false
-			a.definitionText(next)
 		}
+		r.put(next)
 	}
 	return v, nil
 }
-func (a *App) definitionSaveIntent(records []json.RawMessage, next *definitionDraft, kind, target string) *auxiliaryIntent {
-	r := &a.commands.definitions
-	p := &a.commands.library
+
+func (w Window) save(records []json.RawMessage, next *Draft, kind, target string) *Change {
+	r := &w.Book
+	p := &w.Library
 	old := r.rawRecords()
-	entries := validateDefinitionCatalog(decodeDefinitionEntries(records))
+	entries := validateDefinitionCatalog(decodeDefinitionEntries(records), w.Registry)
 	key := r.key
 	afterDraft := next
 	if afterDraft == nil {
 		afterDraft = r.drafts[target]
 	}
-	v := &auxiliaryIntent{kind: kind, changed: true, before: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(definitionAux(old, r.drafts[target], r.editing, p.open, p.panelSession))}}, after: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(definitionAux(records, afterDraft, r.editing, p.open, p.panelSession))}}}
+	v := &Change{kind: kind, changed: true, before: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(definitionAux(old, r.drafts[target], r.editing, p.open, p.panelSession))}}, after: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(definitionAux(records, afterDraft, r.editing, p.open, p.panelSession))}}}
 	feature.PanelFact.In(v.before).CommandID, feature.PanelFact.In(v.after).CommandID = target, target
-	v.persist = func() error {
-		if r.store == nil {
-			return fmt.Errorf("用户定义存储不可用，草稿已保留")
-		}
-		return r.store.Replace(key, records)
-	}
-	v.swap = func() {
+	v.write = &replacement{key: key, records: records}
+	v.edit = func(r *Book, p *Library, key string) {
 		r.entries = entries
-		_, r.key = r.store.Snapshot()
+		r.key = key
 		if next != nil {
+			value := *next
+			next := &value
 			next.epoch++
-			r.drafts[next.ID] = next
+			r.put(next)
 		}
 		p.revision++
 	}
 	return v
+}
+
+// put receives a prepared draft. Even when it equals a prior draft, an
+// accepted replacement is a distinct target for native source callbacks.
+func (b *Book) put(d *Draft) {
+	b.drafts = maps.Clone(b.drafts)
+	if b.drafts == nil {
+		b.drafts = map[string]*Draft{}
+	}
+	next := *d
+	next.stamp = new(byte)
+	b.drafts[d.ID] = &next
 }
