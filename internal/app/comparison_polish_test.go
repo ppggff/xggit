@@ -26,7 +26,7 @@ func TestComparisonPolishWorktreeSuffixes(t *testing.T) {
 	s.worktrees = trees
 	p.sidebar = p.sidebar.WithFilter("client-b")
 	found := 0
-	for _, row := range a.buildSidebarRows(s, nil) {
+	for _, row := range a.buildSidebarRows(s, sidebarRefOrder{}) {
 		if row.Kind == "worktree" {
 			found++
 			if row.Label != names[trees[1].Path] || row.Path != trees[1].Path {

@@ -11,14 +11,14 @@ import (
 // flags. Keep only the text needed for scoring, never a pointer to a page's
 // backing array. Bookmarks, recents, and non-hash targets use normal rows.
 type commit struct{ oid, subject, author string }
-type CommitSource[O, P comparable] struct {
+type commitSource[O, P comparable] struct {
 	owner                              O
 	common, worktree, sourceID, prefix string
 	short                              int
 	rows                               []commit
 }
 
-func (h *CommitSource[O, P]) append(c *gitread.Commit) {
+func (h *commitSource[O, P]) append(c *gitread.Commit) {
 	title := c.Subject()
 	if len(c.Message) > len(title) {
 		title = strings.Clone(title)
@@ -26,11 +26,11 @@ func (h *CommitSource[O, P]) append(c *gitread.Commit) {
 	h.rows = append(h.rows, commit{c.OID, title, c.Author})
 }
 
-func (h *CommitSource[O, P]) id(i int) string {
+func (h *commitSource[O, P]) id(i int) string {
 	return ID(h.common, h.worktree, "commit", h.rows[i].oid, "", "")
 }
 
-func (h *CommitSource[O, P]) candidate(i int, id string) Candidate[O, P] {
+func (h *commitSource[O, P]) candidate(i int, id string) Candidate[O, P] {
 	c := h.rows[i]
 	return Candidate[O, P]{
 		ID:   id,
@@ -57,7 +57,7 @@ func afterCommitHash(word fuzzymatch.Text) fuzzymatch.Text {
 	return nil
 }
 
-func (h *CommitSource[O, P]) prepare(s *scorer[O, P]) commitQuery[O, P] {
+func (h *commitSource[O, P]) prepare(s *scorer[O, P]) commitQuery[O, P] {
 	q := commitQuery[O, P]{scorer: s, short: h.short}
 	if len(s.terms) == 0 {
 		return q
@@ -108,7 +108,7 @@ func (q *commitQuery[O, P]) score(c commit) (int, bool) {
 	})
 }
 
-func (h *CommitSource[O, P]) hasMatch(s *scorer[O, P]) bool {
+func (h *commitSource[O, P]) hasMatch(s *scorer[O, P]) bool {
 	if h == nil {
 		return false
 	}
@@ -124,7 +124,7 @@ func (h *CommitSource[O, P]) hasMatch(s *scorer[O, P]) bool {
 // Every compact row has the same JSON identity prefix and only hex digits
 // in the target. Rank these rows by OID, then merge at most fifty rows into
 // the normal ranking using their complete, original identities.
-func (h *CommitSource[O, P]) rank(s *scorer[O, P], query, category string, top []ranking[O, P]) ([]ranking[O, P], int, bool) {
+func (h *commitSource[O, P]) rank(s *scorer[O, P], query, category string, top []ranking[O, P]) ([]ranking[O, P], int, bool) {
 	if h == nil || category != "" && category != "提交" && (category != "全部" || query == "") {
 		return top, 0, false
 	}
@@ -148,10 +148,10 @@ func (h *CommitSource[O, P]) rank(s *scorer[O, P], query, category string, top [
 	return top, total, exact
 }
 
-func (h *CommitSource[O, P]) Len() int {
+func (h *commitSource[O, P]) Len() int {
 	if h == nil {
 		return 0
 	}
 	return len(h.rows)
 }
-func (h *CommitSource[O, P]) At(i int) Candidate[O, P] { return h.candidate(i, h.id(i)) }
+func (h *commitSource[O, P]) At(i int) Candidate[O, P] { return h.candidate(i, h.id(i)) }

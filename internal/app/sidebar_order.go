@@ -25,7 +25,7 @@ func (a *App) sidebarSource(s *session) sidebar.Source {
 	input.HashLength = preferences.HashLength(a.prefs.HashLength)
 	return input
 }
-func (a *App) sortedRefs(s *session) *sidebar.RefOrder {
+func (a *App) sortedRefs(s *session) sidebar.RefOrder {
 	refs := s.referenceLookup()
 	order, replace := sidebar.ReferenceOrder(s.current().sidebar, s.refs, refs.Index, a.prefs.Stars[s.repo.Identity()], s.current().sidebarRefOrder, refs.sidebarRefOrder)
 	if replace {
@@ -44,7 +44,7 @@ func sidebarAllows(s *session, kind, target string) bool {
 	return sidebarSource(s).Allows(kind, target)
 }
 
-func (a *App) buildSidebarRows(s *session, order *sidebar.RefOrder) []sideRow {
+func (a *App) buildSidebarRows(s *session, order sidebar.RefOrder) []sideRow {
 	rows, state := a.sidebarSource(s).Rows(order)
 	s.current().sidebar = state
 	return rows

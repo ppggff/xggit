@@ -20,7 +20,7 @@ type panelState = State
 // candidate source knows identity keys only, and cannot call their owners.
 type Model[O, P comparable] struct {
 	panelState
-	commits                                   *CommitSource[O, P]
+	commits                                   *commitSource[O, P]
 	context                                   O
 	source                                    []Candidate[O, P]
 	sourceHead                                *Candidate[O, P]

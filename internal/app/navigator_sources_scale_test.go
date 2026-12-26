@@ -61,7 +61,7 @@ func BenchmarkNavigatorCommitSources(b *testing.B) {
 				source := a.collectNavigatorSources(navigatorSearchable)
 				history := source.Commits()
 				count := 0
-				if history != nil {
+				if history.Present() {
 					count = history.Len()
 				}
 				for i := range source.Len() {
@@ -103,12 +103,12 @@ func TestNavigatorPublishedPrefixesAndOverlappingWindows(t *testing.T) {
 		all := a.navigatorSources()
 		source := a.collectNavigatorSources(navigatorSearchable)
 		list, h := source.Rows(), source.Commits()
-		if h == nil || len(list)+h.Len() != len(all) {
+		if !h.Present() || len(list)+h.Len() != len(all) {
 			t.Fatal("missing candidates")
 		}
 		for _, q := range []string{"", "author", "invalid-target", "Subject 044", "subject 102", rows[90].OID, "0b3", "subject 0"} {
 			for _, cat := range []string{"全部", "提交", "最近", "收藏"} {
-				want := testNavigator(s, q, cat, all, nil)
+				want := testNavigator(s, q, cat, all, navigatorCommitSource{})
 				got := testNavigator(s, q, cat, list, h)
 				want = want.Refresh(navigatorContext(want.Context()), localeText([]string{"en"}))
 				got = got.Refresh(navigatorContext(got.Context()), localeText([]string{"en"}))

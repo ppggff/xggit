@@ -13,6 +13,7 @@ func TestNavigationFeatureRejectsForeignInstallAndAlias(t *testing.T) {
  type State struct{}
  type Reading struct{}
  type Membership struct{}
+ type RefOrder struct{}
  func(State)WithCursor(){}
  func(Reading)At(){}
  func(Membership)Delivered(){}
@@ -22,6 +23,7 @@ func TestNavigationFeatureRejectsForeignInstallAndAlias(t *testing.T) {
  type Trail struct{}
  type Recents struct{}
  type Pending struct{}
+ type CommitSource[O, P comparable] struct{}
  func(Model)Closed(){}
  func(Model)Presentation(){}
  func(Trail)Push(){}
@@ -44,6 +46,11 @@ func TestNavigationFeatureRejectsForeignInstallAndAlias(t *testing.T) {
  func move(p *testPage){p.sidebar.WithCursor()}
  func scroll(p *testPage){p.reading.At()}
  func finish(p *testPage){p.membership.Delivered()}
+ type orderAlias = s.RefOrder
+ func overwriteOrder(p *orderAlias){*p=orderAlias{}}
+ func overwriteCommits(v *n.CommitSource[int, int]){*v=n.CommitSource[int, int]{}}
+ func replaceOrder(p *struct{cached orderAlias}){p.cached=orderAlias{}}
+ func leakOrder(p *struct{cached orderAlias})*orderAlias{return &p.cached}
  func clearPending(a *testApp){a.pending=n.Pending{}}
  func view(p *testPage,a *testApp){p.reading.Position();a.nav.Count()}`,
 	}
@@ -51,7 +58,7 @@ func TestNavigationFeatureRejectsForeignInstallAndAlias(t *testing.T) {
 	// replacements through a pointer rather than a syntactic page selector.
 	r := scanned(t, files)
 	issues := strings.Join(r.Violations, "\n") + "\n"
-	for _, name := range []string{"replace", "inject", "alias", "retain", "swap", "learn", "bypass", "project", "jump", "move", "scroll", "finish", "clearPending"} {
+	for _, name := range []string{"replace", "inject", "alias", "retain", "swap", "learn", "bypass", "project", "jump", "move", "scroll", "finish", "clearPending", "overwriteOrder", "overwriteCommits", "replaceOrder", "leakOrder"} {
 		if !strings.Contains(issues, "app/wrong.go:"+name+"\n") {
 			t.Errorf("unreviewed navigation writer %s", name)
 		}

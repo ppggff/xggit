@@ -47,7 +47,7 @@ func TestNavigatorSuggestionsRespectMatchesOutsideCategory(t *testing.T) {
 		{"abcdef01", "提交", 2},
 		{"abcdef01", "全部", 2},
 	} {
-		n := testNavigator(owner, tc.query, tc.category, source, nil)
+		n := testNavigator(owner, tc.query, tc.category, source, navigatorCommitSource{})
 		n = n.Refresh(navigatorContext(n.Context()), localeText([]string{"en"}))
 		if n.Total() != tc.count || n.Count() != tc.count {
 			t.Fatal(tc, n.Total(), n.Matches())
@@ -86,7 +86,7 @@ func BenchmarkNavigatorQueryRefresh(b *testing.B) {
 		{"all", "update", len(source)},
 	} {
 		b.Run(tc.name, func(b *testing.B) {
-			snapshot := testNavigator(s, tc.term, "全部", source, nil)
+			snapshot := testNavigator(s, tc.term, "全部", source, navigatorCommitSource{})
 			b.ReportAllocs()
 			for b.Loop() {
 				n := snapshot

@@ -46,7 +46,7 @@ func TestNavigatorCompactCommitsMatchFullCandidates(t *testing.T) {
 		full := a.navigatorSources()
 		n := navigator.New[*session, *page](s, "fix", "全部").Capture(a.navigationSource)
 		h := n.Source().Commits()
-		if h == nil || h.Len() != len(rows)-6 || n.Source().Len()+h.Len() != len(full) {
+		if !h.Present() || h.Len() != len(rows)-6 || n.Source().Len()+h.Len() != len(full) {
 			t.Fatal("unexpected compact or full candidate count", short, n.Source().Len(), len(full))
 		}
 		// Match every row, including the ones outside the visible 50.
@@ -71,7 +71,7 @@ func TestNavigatorCompactCommitsMatchFullCandidates(t *testing.T) {
 		}
 		for _, q := range []string{"", "fix", "hidden-only-xyz", "abc作者 修复", "🌏 title", "目录", ">fix", "no-such-item-!", "abcdef0", "0000000", rows[3].OID, "invalid\xff", "abcdef01"} {
 			for _, category := range []string{"", "全部", "命令", "收藏", "最近", "提交", "页面"} {
-				old := testNavigator(s, q, category, full, nil)
+				old := testNavigator(s, q, category, full, navigatorCommitSource{})
 				current := testNavigator(s, q, category, n.Source().Rows(), h)
 				old = old.Refresh(navigatorContext(old.Context()), localeText([]string{"en"}))
 				current = current.Refresh(navigatorContext(current.Context()), localeText([]string{"en"}))
@@ -103,12 +103,12 @@ func TestNavigatorCompactCommitSnapshotAndRelease(t *testing.T) {
 	title := a.short(target) + " Only target"
 	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
 	n := &a.navigator
-	if n.Source().Commits() != nil {
+	if n.Source().Commits().Present() {
 		t.Fatal("opening should defer ordinary commits")
 	}
 	auxiliaryRun(t, a, "navigation.input", cmdexec.Args{Category: "commits", ProjectionToken: a.navigatorToken()})
 	h := n.Source().Commits()
-	if h == nil || n.Total() != 120 || n.Count() != 50 {
+	if !h.Present() || n.Total() != 120 || n.Count() != 50 {
 		t.Fatal(n.Total(), n.Count())
 	}
 	auxiliaryRun(t, a, "navigation.input", cmdexec.Args{Query: cmdexec.Text("Only target"), ProjectionToken: a.navigatorToken()})
@@ -135,7 +135,7 @@ func TestNavigatorCompactCommitSnapshotAndRelease(t *testing.T) {
 	}
 	auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "navigator"})
 	a.prepareNavigatorPresentation()
-	if n.Source().Commits() != nil || n.Source().Rows() != nil || n.Matches() != nil || n.HasSourceHead() || n.SourceIncludesCommits() {
+	if n.Source().Commits().Present() || n.Source().Rows() != nil || n.Matches() != nil || n.HasSourceHead() || n.SourceIncludesCommits() {
 		t.Fatal("closed navigator held candidate state")
 	}
 }

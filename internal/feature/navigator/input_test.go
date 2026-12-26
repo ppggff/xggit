@@ -28,7 +28,7 @@ func TestOpeningAndPresentationKeepRequestedIdentityAndLifetime(t *testing.T) {
 			{Kind: "branch", ID: "a", Title: "topic", Default: true, Current: true},
 			{Kind: "branch", ID: "b", Title: "work", Default: true},
 			{Kind: "branch", ID: "c", Title: "unavailable", Default: true, Disabled: "busy"},
-		}, nil)
+		}, CommitSource[int, int]{})
 	}
 	token := func() string { return "latest" }
 	var n panel
@@ -134,7 +134,7 @@ func TestOpeningAndPresentationKeepRequestedIdentityAndLifetime(t *testing.T) {
 		t.Fatal(rebound)
 	}
 	closed := shown.Closed().Presentation(ctx, original, load)
-	if closed.Open() || closed.Context() != 0 || closed.Query() != "work" || closed.Source().Rows() != nil || closed.HasSourceHead() || closed.SourceIncludesCommits() || closed.Source().Commits() != nil || closed.EffectiveSelection() != "" || closed.Revision() != shown.Revision()+1 {
+	if closed.Open() || closed.Context() != 0 || closed.Query() != "work" || closed.Source().Rows() != nil || closed.HasSourceHead() || closed.SourceIncludesCommits() || closed.Source().Commits().Present() || closed.EffectiveSelection() != "" || closed.Revision() != shown.Revision()+1 {
 		t.Fatal("closed model retained data", closed)
 	}
 	if v := panelFromEmpty(); v.Open() || v.Context() != 0 || v.Category() != "全部" {
@@ -150,7 +150,7 @@ func TestRankBoundedSearchAndUnmatchedActions(t *testing.T) {
 		rows = append(rows, item{ID: fmt.Sprint(i), Kind: "commit", Title: "abcdef0 work", Target: fmt.Sprintf("%040x", i), Rank: i, Recent: i < 9, Star: i < 14})
 	}
 	model := func(q, category string) panel {
-		return New[int, int](1, q, category).WithSource(Snapshot(rows, nil), true).Refresh(ctx, original)
+		return New[int, int](1, q, category).WithSource(Snapshot(rows, CommitSource[int, int]{}), true).Refresh(ctx, original)
 	}
 	if n := model("", "全部"); n.Count() != 10 || n.Total() != 10 {
 		t.Fatal("default quota", n.Count())
@@ -255,7 +255,7 @@ func TestSourcePublicationAndCompactSnapshots(t *testing.T) {
 		t.Fatal("lost command meaning")
 	}
 	empty := b.Publish()
-	if empty.Commits() != nil || empty.Rows() != nil {
+	if empty.Commits().Present() || empty.Rows() != nil {
 		t.Fatal("builder retained published storage")
 	}
 }
@@ -343,7 +343,7 @@ func TestOpeningRefreshAndSelectionHaveIndependentRevisions(t *testing.T) {
 	ctx := Context[int]{Owner: 3}
 	tok := func() string { return "current" }
 	rows := []item{{ID: "1", Kind: "branch", Title: "same", Default: true}, {ID: "2", Kind: "branch", Title: "same", Default: true}, {ID: "3", Kind: "branch", Title: "same", Default: true}}
-	load := func(bool) Source[int, int] { return Snapshot(rows, nil) }
+	load := func(bool) Source[int, int] { return Snapshot(rows, CommitSource[int, int]{}) }
 	n := New[int, int](3, "", "全部").WithOpen(true).WithDirty(false).WithSource(load(false), false).Refresh(ctx, original)
 	if !n.Open() || n.Dirty() || n.SelectedID() != "1" || n.RevealSerial() != 1 {
 		t.Fatal(n)
@@ -388,7 +388,7 @@ func TestOpeningRefreshAndSelectionHaveIndependentRevisions(t *testing.T) {
 		t.Fatal("empty list accepted movement")
 	}
 	for _, candidate := range []item{{ID: "current", Current: true, Default: true}, {ID: "disabled", Disabled: "busy", Default: true}} {
-		disabled := n.WithSource(Snapshot([]item{candidate}, nil), false).Refresh(ctx, original)
+		disabled := n.WithSource(Snapshot([]item{candidate}, CommitSource[int, int]{}), false).Refresh(ctx, original)
 		if disabled.SelectedID() != candidate.ID || disabled.Row() != 0 {
 			t.Fatal("fallback lost", disabled)
 		}
@@ -465,7 +465,7 @@ func TestRankCompactRowsRetainFullKeysAndChoiceBoundaries(t *testing.T) {
 			run := func(src Source[int, int]) panel {
 				return New[int, int](3, query, category).WithSource(src, true).Refresh(ctx, original)
 			}
-			want, got := run(Snapshot(all, nil)), run(source)
+			want, got := run(Snapshot(all, CommitSource[int, int]{})), run(source)
 			if got.Total() != want.Total() || got.SelectedID() != want.SelectedID() || !reflect.DeepEqual(got.Matches(), want.Matches()) {
 				t.Fatal(query, category, got.Total(), want.Total())
 			}
@@ -473,7 +473,7 @@ func TestRankCompactRowsRetainFullKeysAndChoiceBoundaries(t *testing.T) {
 	}
 	empty := NewBuilder[int, int](0)
 	empty.BeginCommits(3, "", "", "", "", 0, 0)
-	if empty.Publish().Commits() != nil {
+	if empty.Publish().Commits().Present() {
 		t.Fatal("empty compact list retained")
 	}
 	for _, ctx := range []Context[int]{{}, {Owner: 3, Unavailable: true}, {Owner: 3, Common: "repo", Worktree: "tree"}} {
@@ -493,7 +493,7 @@ func TestRankCompactRowsRetainFullKeysAndChoiceBoundaries(t *testing.T) {
 func TestOpeningDisplayRefreshReusesOnlyAnUnchangedSource(t *testing.T) {
 	rows := []item{{Title: "first", ID: "first", Default: true}, {Title: "other", ID: "other", Default: true}}
 	ctx := Context[int]{Owner: 7}
-	load := func(bool) Source[int, int] { return Snapshot(rows, nil) }
+	load := func(bool) Source[int, int] { return Snapshot(rows, CommitSource[int, int]{}) }
 	n := New[int, int](7, "", "全部").WithOpen(true).Capture(load).Refresh(ctx, original)
 	clean := n.WithDirty(true).WithDirty(false)
 	if clean.Dirty() {
@@ -545,7 +545,7 @@ func TestRefreshSkipsDisabledFallbackAndPreservesDirtyOwner(t *testing.T) {
 	n := New[int, int](7, "", "全部").WithOpen(true).WithSource(Snapshot([]item{
 		{ID: "here", Kind: "branch", Title: "main", Current: true, Default: true},
 		{ID: "blocked", Kind: "branch", Title: "topic", Disabled: "busy", Default: true},
-	}, nil), false).Refresh(ctx, original)
+	}, CommitSource[int, int]{}), false).Refresh(ctx, original)
 	if n.Count() != 2 || n.EffectiveSelection() != "here" || n.Row() != 0 {
 		t.Fatal("selected a disabled alternative to the current page", n)
 	}
@@ -556,9 +556,24 @@ func TestRefreshSkipsDisabledFallbackAndPreservesDirtyOwner(t *testing.T) {
 	calls := 0
 	shown := dirty.Presentation(ctx, original, func(bool) Source[int, int] {
 		calls++
-		return Snapshot([]item{{ID: "new", Kind: "branch", Title: "updated", Default: true}}, nil)
+		return Snapshot([]item{{ID: "new", Kind: "branch", Title: "updated", Default: true}}, CommitSource[int, int]{})
 	})
 	if calls != 1 || shown.Dirty() || shown.EffectiveSelection() != "new" || shown.SelectedID() != "here" || !dirty.Dirty() {
 		t.Fatal("a refreshed view changed the requested selection", calls, shown)
+	}
+}
+
+func TestCompactCommitSnapshotExposesOnlyAValue(t *testing.T) {
+	b := NewBuilder[int, int](1)
+	b.BeginCommits(1, "repo", "tree", "src", "title", 7, 1)
+	b.AddCommit(&gitread.Commit{OID: "123456789"})
+	source := b.Publish()
+	published := source.Commits()
+	if !published.Present() || reflect.TypeOf(published).Kind() != reflect.Struct {
+		t.Fatal("commit source can be overwritten through the returned pointer")
+	}
+	published = CommitSource[int, int]{}
+	if published.Present() || published.Len() != 0 || source.Commits().Len() != 1 || source.Commits().At(0).Target != "123456789" {
+		t.Fatal("replacing the observed handle changed its owner")
 	}
 }

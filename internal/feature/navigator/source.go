@@ -17,15 +17,24 @@ func CommandName(id string) string {
 // Source is a published list. A committed row stores only its search fields.
 type Source[O, P comparable] struct {
 	rows    []Candidate[O, P]
-	commits *CommitSource[O, P]
+	commits *commitSource[O, P]
 }
 
-func (s Source[O, P]) Len() int                     { return len(s.rows) }
-func (s Source[O, P]) At(i int) Candidate[O, P]     { return s.rows[i] }
-func (s Source[O, P]) Rows() []Candidate[O, P]      { return slices.Clone(s.rows) }
-func (s Source[O, P]) Commits() *CommitSource[O, P] { return s.commits }
-func Snapshot[O, P comparable](rows []Candidate[O, P], commits *CommitSource[O, P]) Source[O, P] {
-	return Source[O, P]{rows: slices.Clone(rows), commits: commits}
+func (s Source[O, P]) Len() int                 { return len(s.rows) }
+func (s Source[O, P]) At(i int) Candidate[O, P] { return s.rows[i] }
+func (s Source[O, P]) Rows() []Candidate[O, P]  { return slices.Clone(s.rows) }
+
+// CommitSource is a comparable read-only handle. Replacing a handle does
+// not replace the storage of a previously published source.
+type CommitSource[O, P comparable] struct{ data *commitSource[O, P] }
+
+func (s Source[O, P]) Commits() CommitSource[O, P]    { return CommitSource[O, P]{s.commits} }
+func (c CommitSource[O, P]) Present() bool            { return c.data != nil }
+func (c CommitSource[O, P]) Len() int                 { return c.data.Len() }
+func (c CommitSource[O, P]) At(i int) Candidate[O, P] { return c.data.At(i) }
+
+func Snapshot[O, P comparable](rows []Candidate[O, P], commits CommitSource[O, P]) Source[O, P] {
+	return Source[O, P]{rows: slices.Clone(rows), commits: commits.data}
 }
 
 // Builder owns the only writer until Publish transfers the storage. Copies
@@ -41,7 +50,7 @@ func NewBuilder[O, P comparable](capacity int) Builder[O, P] {
 }
 
 func (v Builder[O, P]) BeginCommits(owner O, common, worktree, sourceID, prefix string, short, count int) {
-	v.data.commits = &CommitSource[O, P]{owner: owner, common: common, worktree: worktree, sourceID: sourceID, prefix: prefix, short: short, rows: make([]commit, 0, count)}
+	v.data.commits = &commitSource[O, P]{owner: owner, common: common, worktree: worktree, sourceID: sourceID, prefix: prefix, short: short, rows: make([]commit, 0, count)}
 }
 func (v Builder[O, P]) AddCommit(c *gitread.Commit) { v.data.commits.append(c) }
 func (builderValue Builder[O, P]) Add(v Candidate[O, P]) {

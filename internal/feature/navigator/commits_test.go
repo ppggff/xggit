@@ -25,7 +25,7 @@ func TestNavigatorCommitQueryMatchesFormattedText(t *testing.T) {
 			row.subject += "\xffCross"
 			row.author += "\xfe"
 		}
-		h := CommitSource[int, int]{short: 7 + rng.IntN(58), prefix: sample(letters, rng.IntN(30)) + " · ", rows: []commit{row}}
+		h := commitSource[int, int]{short: 7 + rng.IntN(58), prefix: sample(letters, rng.IntN(30)) + " · ", rows: []commit{row}}
 		item := h.candidate(0, h.id(0))
 		// Mix exact IDs, random misses and matches across each join.
 		terms := []string{row.oid, "A·界", "İ k", "deadBEEF", "a\xff", "·", "a7π", "", sample(letters, 6)}

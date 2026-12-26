@@ -14,7 +14,13 @@ import (
 
 type sidebarRefRule struct{ recent, starredFirst bool }
 
-type RefOrder struct {
+// RefOrder exposes identity and row access by value. The page and its
+// repository may share a sort without sharing a writable cache pointer.
+type RefOrder struct{ *referenceOrder }
+
+func (o RefOrder) Present() bool { return o.referenceOrder != nil }
+
+type referenceOrder struct {
 	source, sorted refname.Refs
 	rules          map[string]sidebarRefRule
 	// These are the only favorites whose membership can affect this order.
@@ -28,7 +34,7 @@ func referenceSortRule(state State, group string) sidebarRefRule {
 	return sidebarRefRule{order.Order == "最近提交" || order.Order == "最近更新", order.StarredFirst}
 }
 
-func (o *RefOrder) matchingFavorites(favorites []bookmark.Bookmark) map[bookmark.Key]bool {
+func (o RefOrder) matchingFavorites(favorites []bookmark.Bookmark) map[bookmark.Key]bool {
 	stars := map[bookmark.Key]bool{}
 	for _, b := range favorites {
 		key := b.Key()
@@ -39,7 +45,7 @@ func (o *RefOrder) matchingFavorites(favorites []bookmark.Bookmark) map[bookmark
 	return stars
 }
 
-func (o *RefOrder) matches(state State, refs []gitread.Ref, favorites []bookmark.Bookmark) bool {
+func (o RefOrder) matches(state State, refs []gitread.Ref, favorites []bookmark.Bookmark) bool {
 	if !o.source.Matches(refs) {
 		return false
 	}
@@ -60,17 +66,17 @@ func (o *RefOrder) matches(state State, refs []gitread.Ref, favorites []bookmark
 
 // ReferenceOrder uses the latest detached repository index. Pages can
 // reuse the backing arrays without sharing their favorite validation state.
-func ReferenceOrder(state State, live []gitread.Ref, index *refname.Index, favorites []bookmark.Bookmark, cached, shared *RefOrder) (*RefOrder, bool) {
-	if cached != nil && cached.matches(state, live, favorites) {
+func ReferenceOrder(state State, live []gitread.Ref, index *refname.Index, favorites []bookmark.Bookmark, cached, shared RefOrder) (RefOrder, bool) {
+	if cached.Present() && cached.matches(state, live, favorites) {
 		return cached, false
 	}
-	if shared != nil && shared != cached {
-		order := *shared
-		if order.matches(state, live, favorites) {
-			return &order, false
+	if shared.Present() && shared != cached {
+		order := *shared.referenceOrder
+		if shared.matches(state, live, favorites) {
+			return RefOrder{&order}, false
 		}
 	}
-	o := &RefOrder{source: index.Refs(), rules: map[string]sidebarRefRule{}}
+	o := RefOrder{&referenceOrder{source: index.Refs(), rules: map[string]sidebarRefRule{}}}
 	for i := range o.source.Len() {
 		r := o.source.At(i)
 		group := refname.Group(r)
@@ -112,10 +118,10 @@ func ReferenceOrder(state State, live []gitread.Ref, index *refname.Index, favor
 	})
 	return o, true
 }
-func (o *RefOrder) At(i int) gitread.Ref              { return o.sorted.At(i) }
-func (o *RefOrder) SharesSorted(other *RefOrder) bool { return o.sorted.Shares(other.sorted) }
-func (o *RefOrder) SharesSource(other *RefOrder) bool { return o.source.Shares(other.source) }
-func (o *RefOrder) Lends(refs []gitread.Ref) bool     { return o.source.Lends(refs) }
+func (o RefOrder) At(i int) gitread.Ref             { return o.sorted.At(i) }
+func (o RefOrder) SharesSorted(other RefOrder) bool { return o.sorted.Shares(other.sorted) }
+func (o RefOrder) SharesSource(other RefOrder) bool { return o.source.Shares(other.source) }
+func (o RefOrder) Lends(refs []gitread.Ref) bool    { return o.source.Lends(refs) }
 
 func (in Source) Bookmarks(group string) []bookmark.Bookmark {
 	raw := in.Stars

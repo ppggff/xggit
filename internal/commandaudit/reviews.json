@@ -2437,9 +2437,9 @@
       "reason": "标识绑定运行、仓库路径及HEAD、页面实例、当前行模型输入和业务游标。 F1 2026-11-14: Delegate token to real owner plus explicit page identity; detached sessions cannot become command owners."
     },
     "internal/app/sidebar_order.go:*App.sortedRefs": {
-      "digest": "cdd1f4c1c20fa563488db4eeb63b2fd256114cb917a522c232439eb98c33f377",
+      "digest": "51a82a5e19eb5c7c7e03068f7de4a73f71961b61356f55d2f17f9680a76e8b2e",
       "kind": "execution",
-      "reason": "只在规则和引用来源匹配时共享排序结果，页面保留独立缓存身份。"
+      "reason": "按当前页规则和仓库索引取排序快照，只在需要重新排序时替换仓库缓存，页内只保存只读值。"
     },
     "internal/app/sidebar_commands.go:*App.sidebarProjectionToken": {
       "digest": "1f9e73a0a237039f3b6ff027b7b2a2f6c84126b878ee9d8338c8d8be33ad6921",
@@ -29158,8 +29158,8 @@
     },
     "internal/app/sidebar_order.go:*App.buildSidebarRows": {
       "kind": "execution",
-      "digest": "9688770f0cf3352ff4603ed1236baca0e8e58546f05e2b7483c4fa4d07139f2f",
-      "reason": "将工作区与历史输入送入行构建器，默认展开记录仅写回临时页面。"
+      "digest": "5260f98d0e3f66ac0b55b1a3967d042aa4831f2903bf0aa101815c9c00c21d43",
+      "reason": "按值接收页面的引用排列，生成当前行和默认折叠值，不把缓存指针交给映射器。"
     },
     "internal/app/sidebar_order.go:*App.sidebarSource": {
       "kind": "execution",
@@ -29286,46 +29286,6 @@
       "digest": "b7e0e9ae11b66ced8c46df6956df173aff24e623beb2af3082efa0a356e53b36",
       "reason": "选择将方向、目标和预期版本组成一次请求，互斥和禁用检查交给准备逻辑。"
     },
-    "internal/feature/navigator/commits.go:*CommitSource[O, P].At": {
-      "kind": "execution",
-      "digest": "740bf006330437ed895b11f530c78777eac77571763940ae6a1a53d213a05f2d",
-      "reason": "按下标展开只读提交行，构造与完整形式相同的标识及摘要。"
-    },
-    "internal/feature/navigator/commits.go:*CommitSource[O, P].Len": {
-      "kind": "execution",
-      "digest": "da56e1e42b3882e2dbaea2cd31950cb711addb9e68dbcfa5b1177e12fd5d2d60",
-      "reason": "缺少提交来源时长度为零，不要求调用方构造空窗口。"
-    },
-    "internal/feature/navigator/commits.go:*CommitSource[O, P].append": {
-      "kind": "execution",
-      "digest": "ca95cc786dad2c717f2d5d748cd2ee400d1cf5dde34bcc34d87ae156a2987863",
-      "reason": "只捕获 ID、作者和独立标题，不让候选持有历史正文或页面指针。"
-    },
-    "internal/feature/navigator/commits.go:*CommitSource[O, P].candidate": {
-      "kind": "execution",
-      "digest": "003c09bea8acb1484a216c6c279ccaaae4ccd033efb307d96be9a4ed2de58d91",
-      "reason": "使用捕获时的短哈希长度、来源、工作区与元数据组装可见提交。"
-    },
-    "internal/feature/navigator/commits.go:*CommitSource[O, P].hasMatch": {
-      "kind": "execution",
-      "digest": "211915be86fe5b188de843c40cfc4a0a54fe18fd556ca73c61a7746db67be5b1",
-      "reason": "任何隐藏提交能匹配时都抑制不适用的兜底搜索建议。"
-    },
-    "internal/feature/navigator/commits.go:*CommitSource[O, P].id": {
-      "kind": "execution",
-      "digest": "6dfbf18a71ce7470bcfd3717febb026b1f62796b0acdbc555c43fcf284d72069",
-      "reason": "紧凑行按完整提交的仓库与工作区字段顺序生成身份。"
-    },
-    "internal/feature/navigator/commits.go:*CommitSource[O, P].prepare": {
-      "kind": "execution",
-      "digest": "71fc50ca48bd7e6642672625f03eaeceee30b4c241bc74fe753523ea8ed597e5",
-      "reason": "从查询准备必要匹配片段，保留跨前缀、哈希、标题与作者的合法命中。"
-    },
-    "internal/feature/navigator/commits.go:*CommitSource[O, P].rank": {
-      "kind": "execution",
-      "digest": "db8d06cbb7fcbb844ae379ad59d457ed132ec20c7ea7735a35f7f21280a943f4",
-      "reason": "只在适用分类打分，统计完整命中数和精确提交，至多展开可见上限的最佳行。"
-    },
     "internal/feature/navigator/commits.go:*commitQuery[O, P].score": {
       "kind": "execution",
       "digest": "e6ed356945d4e3d9da7685fb0760184b049e36cff44d6b4ddfe21cc0c59c3757",
@@ -29373,8 +29333,8 @@
     },
     "internal/feature/navigator/match.go:rankCandidates": {
       "kind": "execution",
-      "digest": "5cbf35ce4595fac006023c5718c1b4754b5d1e7caabd3dbaf401a648d48cf7af",
-      "reason": "过滤分类、合并紧凑提交与动态建议，发现页分配收藏和最近配额，结果高亮排序去重。"
+      "digest": "2547df4d9765de6557d282035df417150579e1d10430c5c3c80db37612054ec0",
+      "reason": "普通项和提交项沿用原打分配额及补充候选顺序，内部提交源只在功能包内传递。"
     },
     "internal/feature/navigator/recent.go:*Recents.UnmarshalJSON": {
       "kind": "execution",
@@ -29448,8 +29408,8 @@
     },
     "internal/feature/navigator/source.go:Builder[O, P].BeginCommits": {
       "kind": "execution",
-      "digest": "4eec8941c88aeaeb5af535946ade6c796174ed3a11acbaa75e60c248fda7797b",
-      "reason": "在收集前冻结仓库、工作区、来源及显示前缀，按预计数量预留空间。"
+      "digest": "6fd13a836a5e78643bbd68bb841143b92bf539db28c86fc1b74717e2f2d12d1c",
+      "reason": "创建仅属于当前构造阶段的紧凑存储，发布时与构造器的后续使用分离。"
     },
     "internal/feature/navigator/source.go:Builder[O, P].Publish": {
       "kind": "execution",
@@ -29468,8 +29428,8 @@
     },
     "internal/feature/navigator/source.go:Snapshot": {
       "kind": "execution",
-      "digest": "53c28827a4bba4b74642d12a472273ffd73e0e681f0e821a40bf5091f2fd5aa6",
-      "reason": "用输入切片副本建立只读来源，紧凑提交只复用已冻结的内容。"
+      "digest": "27ae3a0986863221d5d6a0f2a1ca5d07b5b4d71e3d8d60a0599e47c0d08bc744",
+      "reason": "构造候选快照时复制传入的普通行，紧凑提交仅从已冻结句柄读取。"
     },
     "internal/feature/navigator/source.go:Source[O, P].At": {
       "kind": "execution",
@@ -29478,8 +29438,8 @@
     },
     "internal/feature/navigator/source.go:Source[O, P].Commits": {
       "kind": "execution",
-      "digest": "5295b32f75f93f838c695761da788ecafa76907e4010cbeacc7f8ef9ca970dbf",
-      "reason": "仅提供已发布的紧凑提交索引，不提供追加接口。"
+      "digest": "66b403f54f911488fad840f2ca5b30ea8334704e77cd0f19cb13756e6300c364",
+      "reason": "以可比较值传递紧凑提交源，覆盖调用方的副本不会改写面板中的源。"
     },
     "internal/feature/navigator/source.go:Source[O, P].Len": {
       "kind": "execution",
@@ -29946,40 +29906,10 @@
       "digest": "cc1b212d4c386743e18b69de6a34ee9f692e5f29895cc743593e4da7d4d94dfa",
       "reason": "映射稳定行键与目标，可按需只枚举用于批量展开的容器。"
     },
-    "internal/feature/sidebar/order.go:*RefOrder.At": {
-      "kind": "execution",
-      "digest": "007e7736c62e17ecbe4bf3b789a377164ee78d433492494b1453260f76e917b0",
-      "reason": "对排序结果只提供按值读取，不允许修改共享的引用数据。"
-    },
-    "internal/feature/sidebar/order.go:*RefOrder.Lends": {
-      "kind": "execution",
-      "digest": "44dfa5e59ea1242824ced88b52237bd570028f04373e9db4ecc023d3ec748677",
-      "reason": "验证外部切片与快照是否共享存储，仅返回布尔值。"
-    },
-    "internal/feature/sidebar/order.go:*RefOrder.SharesSorted": {
-      "kind": "execution",
-      "digest": "a3051264ca8fba052d59e685c3e6e2398e442d6e6445b82008f514751e1fcab2",
-      "reason": "判断两个页面是否共享排序后的不可变序列，不暴露实际行。"
-    },
-    "internal/feature/sidebar/order.go:*RefOrder.SharesSource": {
-      "kind": "execution",
-      "digest": "bf093185a6bc144c671caf668d5a7fa1fb282b98e17c3648efe35ec2da54849f",
-      "reason": "以底层只读序列标识核对原始来源共享，与不同排序规则分开判断。"
-    },
-    "internal/feature/sidebar/order.go:*RefOrder.matches": {
-      "kind": "execution",
-      "digest": "abe8fbf6d101f22d519686679206a277f6817f9f7a7075e72b641316b097c848",
-      "reason": "依据引用内容、分组规则和影响排序的收藏集合判断能否复用，不修改旧缓存。"
-    },
-    "internal/feature/sidebar/order.go:*RefOrder.matchingFavorites": {
-      "kind": "execution",
-      "digest": "ab3fc907b4f4105c5e612b53a8507e8fa1acc2ac8080b56271e98626361dbb32",
-      "reason": "仅对实际启用收藏优先的引用计算集合，不把无关书签变化视为排序变化。"
-    },
     "internal/feature/sidebar/order.go:ReferenceOrder": {
       "kind": "execution",
-      "digest": "14f2fc110bf7e761dd8ba50290d1f211c2b9f21c2fc2dd916d17148bdc2a6c6a",
-      "reason": "先验证页面和仓库两级快照，再按组、收藏、时间与名称稳定排序，不重排引用索引。"
+      "digest": "f509b8ceef20bab24e758a57e4bdf446566988394529251ac6ee528287616df1",
+      "reason": "本页排序命中时沿用原值，同仓库命中时复制验证状态，其他情况另建排序。只返回不可改写缓存的句柄。"
     },
     "internal/feature/sidebar/order.go:Source.Allows": {
       "kind": "execution",
@@ -30143,8 +30073,8 @@
     },
     "internal/feature/sidebar/rows.go:Source.Rows": {
       "kind": "execution",
-      "digest": "5efda90caf25a729af09f65331867834f5bffbc84679ad49d9ff95719a6ee70e",
-      "reason": "读取不可变引用窗口和宿主值生成行及默认折叠副本，按可见性计算各组数量。"
+      "digest": "5ffda489b84b18a93f3cd9f432d9329e02e5112d3e6849153b703fa8db1c9d0f",
+      "reason": "侧栏行读取值句柄，空句柄按没有引用处理，沿用工作区和收藏的投影规则。"
     },
     "internal/feature/sidebar/rows.go:directBranchRows": {
       "kind": "execution",
@@ -30200,6 +30130,96 @@
       "kind": "execution",
       "digest": "7841acef45a0d295c95b3cddb6df63ff334bef20ad1d0fd39ef3f8ba083a971c",
       "reason": "仅对未排序的序列分配新切片并稳定排序，原索引和已共享视图保持不变。"
+    },
+    "internal/feature/navigator/commits.go:*commitSource[O, P].At": {
+      "kind": "execution",
+      "digest": "18bf9371cd238c4b7a82fd30916e8a9b66065c88cf2b5b06a4f12d01e955e773",
+      "reason": "紧凑存储按行标识构造候选副本，外部没有修改该行的入口。"
+    },
+    "internal/feature/navigator/commits.go:*commitSource[O, P].Len": {
+      "kind": "execution",
+      "digest": "1dc235a424c537448867713686d122a2bd08ff03eaebd0659699232a0095f88d",
+      "reason": "内部提交源为空时返回零，计数不触发提交读取。"
+    },
+    "internal/feature/navigator/commits.go:*commitSource[O, P].append": {
+      "kind": "execution",
+      "digest": "a353de98d11fdaa8664be5c7adabf16b8fc5d87908982580cd7a8ec9ce867377",
+      "reason": "仅在候选构造阶段追加提交摘要，不保留整段消息或页面的底层数组。"
+    },
+    "internal/feature/navigator/commits.go:*commitSource[O, P].candidate": {
+      "kind": "execution",
+      "digest": "35a254bacb1b2d1ed4b4b9e860eb8268d1fee2bfd8568dbc69da3872823824fc",
+      "reason": "从冻结的仓库、工作区和完整提交号构造原候选标识，不依赖当前选择。"
+    },
+    "internal/feature/navigator/commits.go:*commitSource[O, P].hasMatch": {
+      "kind": "execution",
+      "digest": "c2410e273596a30e610615949ae9dbc470a54824700fa2d9ebc064b5fcd16875",
+      "reason": "标题、来源和显示文字由快照中指定的行构造，沿用原排序输入和激活目标。"
+    },
+    "internal/feature/navigator/commits.go:*commitSource[O, P].id": {
+      "kind": "execution",
+      "digest": "908585c19e1ed38766e788b95ba3e391ac7611bcd76117af3e35f6d384c53260",
+      "reason": "提交源缺省时不匹配，按现有评分条件判断是否屏蔽补充建议。"
+    },
+    "internal/feature/navigator/commits.go:*commitSource[O, P].prepare": {
+      "kind": "execution",
+      "digest": "715a3c523d4d9c70dfb10f7c6d605d4284ec0f6bf6be5b6f9c847875c033660b",
+      "reason": "为当次查询预处理仓库前缀与短号匹配条件，不更改已发布的提交。"
+    },
+    "internal/feature/navigator/commits.go:*commitSource[O, P].rank": {
+      "kind": "execution",
+      "digest": "f45daacc54c68d5eb2797382c0b9f0d27bb869c91ad16ba84914f820d212b707",
+      "reason": "保留分类准入、短号精确匹配和前若干行的上限，排名只读紧凑提交源。"
+    },
+    "internal/feature/navigator/source.go:CommitSource[O, P].At": {
+      "kind": "execution",
+      "digest": "42279ed85581aeee89281be9e097a4f8337a5d70e752c0c9626d7f66fb5de55d",
+      "reason": "对外按序号返回独立候选值，不能经结果改写原提交。"
+    },
+    "internal/feature/navigator/source.go:CommitSource[O, P].Len": {
+      "kind": "execution",
+      "digest": "df7283a381a66b33d6aeaddb458c06e2dcb17809cdbd025b08bd4f0f241ffbd9",
+      "reason": "只读句柄透传候选行数，零值同样返回零。"
+    },
+    "internal/feature/navigator/source.go:CommitSource[O, P].Present": {
+      "kind": "execution",
+      "digest": "6243778b27dca9a8e907816c097cb4b4d023d34459e93d30574bc34864923fa6",
+      "reason": "只识别当前句柄是否关联了提交源，不额外加载历史。"
+    },
+    "internal/feature/sidebar/order.go:RefOrder.At": {
+      "kind": "execution",
+      "digest": "a98b34e7ec0bc604f5c2f2522e2e0980df9af97b8cbcdadfef04034132457d1d",
+      "reason": "对外按只读顺序取出单条引用值，避免返回引用数组。"
+    },
+    "internal/feature/sidebar/order.go:RefOrder.Lends": {
+      "kind": "execution",
+      "digest": "612fe17021481a26c20b4e16caf7d8462db02362cdace579de65d9085a175a5b",
+      "reason": "借用检查仍按底层索引的来源核对，查询不修改缓存。"
+    },
+    "internal/feature/sidebar/order.go:RefOrder.Present": {
+      "kind": "execution",
+      "digest": "adca8be2624b440454cca52ef77dad98c65bea7db5d7d11340b9c9589e850ddf",
+      "reason": "明确空排序句柄与有序快照的区别，不产生排序或读取副作用。"
+    },
+    "internal/feature/sidebar/order.go:RefOrder.SharesSorted": {
+      "kind": "execution",
+      "digest": "a32867b90ffa1c47b40b3ae64e38163907da438657f01db5ff742ffe09b0d0d5",
+      "reason": "比较两个页面的排序结果是否共享同一份已发布内容，只回传判断结果。"
+    },
+    "internal/feature/sidebar/order.go:RefOrder.SharesSource": {
+      "kind": "execution",
+      "digest": "a638e23f4b86aa6c2b8539e45ec2f23f24b2b4d9355f52190c1dca745a402251",
+      "reason": "比较两个页面引用排序的原始来源，保留原身份语义。"
+    },
+    "internal/feature/sidebar/order.go:RefOrder.matches": {
+      "kind": "execution",
+      "digest": "ff1eca5b42a02846515939a2cc06f885111739f87ec69a7d770d5d8bb1657bc4",
+      "reason": "缓存命中仍先查引用、组规则和影响排序的收藏，使用值接收者读取。"
+    },
+    "internal/feature/sidebar/order.go:RefOrder.matchingFavorites": {
+      "kind": "execution",
+      "digest": "c903201de4d1e2bf16190bdcea9f5025ae3c0f41479b005c7dfdafd40ec69092",
+      "reason": "重新计算可参与排名的收藏集合，保留原排序快照和调用方输入。"
     }
   },
   "commands": {

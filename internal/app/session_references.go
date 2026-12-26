@@ -12,7 +12,7 @@ import (
 type sessionReferences struct {
 	*refname.Index
 	// One recent reference order for pages using the same snapshot.
-	sidebarRefOrder *sidebarRefOrder
+	sidebarRefOrder sidebarRefOrder
 	remoteGroups    []string
 	token           string
 }

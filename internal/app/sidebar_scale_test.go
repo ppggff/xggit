@@ -37,7 +37,7 @@ func BenchmarkSidebarReferencePages(b *testing.B) {
 		for b.Loop() {
 			s.references = sessionReferences{}
 			for _, p := range s.pages.All() {
-				p.sidebarRefOrder = nil
+				p.sidebarRefOrder = sidebarRefOrder{}
 				p.sidebarRowsProjection = sidebarRowsProjection{}
 			}
 			a.cachedSidebarRows(s, nil)

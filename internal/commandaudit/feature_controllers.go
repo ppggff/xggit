@@ -839,6 +839,7 @@ var discussionWriters = map[string][]string{
 // A model can be replaced only where its owner accepts a value. Address
 // capture is narrower: only a running report or step follows live changes.
 var navigationWriters = map[string][]string{
+	"xggit/internal/feature/sidebar.RefOrder":   {"app/sidebar_order.go:*App.sortedRefs"},
 	"xggit/internal/feature/navigator.Model":    {"app/catalog_activation_commands.go:*App.installCatalogActivation", "app/catalog_closure_commands.go:*App.applyCatalogClosure", "app/catalog_model.go:*App.syncCatalogNames", "app/catalog_profiles.go:sharedProfiles.Settle", "app/catalog_source_execution.go:*App.installCatalogSource", "app/reading.go:*App.syncReadingSettings", "app/auxiliary_commands.go:*App.resolveAuxiliary", "app/navigation_host.go:*App.prepareNavigatorPresentation", "app/navigation_host.go:*App.consumeNavigatorReport", "app/navigation_input_commands.go:navigatorHost.Panel", "app/navigator_actions.go:*App.executeNavigator", "app/workspace_state.go:*App.restoreNavigatorContext", "app/workspace_state.go:*App.restorePanels"},
 	"xggit/internal/feature/navigator.Trail":    {"app/navigation_receipts.go:*App.projectTrail", "app/navigation_receipts.go:*App.updateNavigationReading", "app/navigation_receipts.go:*App.reconcileNavigationPage", "app/page_visits.go:*App.applyVisit", "app/page_slots.go:*App.retirePage", "app/source_navigation.go:*App.installSessionState", "app/workspace_navigation.go:restoreTrail"},
 	"xggit/internal/feature/navigator.Recents":  {"app/navigator_actions.go:*App.installNavigatorVisit"},
@@ -903,7 +904,7 @@ func checkFeatureControllers(r *Report, packages []*appsource.Package) {
 							return
 						}
 						switch name {
-						case "xggit/internal/feature/files.Directory", "xggit/internal/feature/files.Tree", "xggit/internal/filereading.Model", "xggit/internal/filecontent.DiffHeaders", "xggit/internal/feature/body.Outline", "xggit/internal/feature/history.Matches", "xggit/internal/feature/discussion.Change", "xggit/internal/feature/discussion.Projection":
+						case "xggit/internal/feature/files.Directory", "xggit/internal/feature/files.Tree", "xggit/internal/filereading.Model", "xggit/internal/filecontent.DiffHeaders", "xggit/internal/feature/body.Outline", "xggit/internal/feature/history.Matches", "xggit/internal/feature/discussion.Change", "xggit/internal/feature/discussion.Projection", "xggit/internal/feature/navigator.CommitSource", "xggit/internal/feature/sidebar.RefOrder":
 							issue("replaces published content through a pointer")
 						}
 					}

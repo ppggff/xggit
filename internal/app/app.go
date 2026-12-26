@@ -263,7 +263,7 @@ type page struct {
 	sideReading             sidebar.Reading
 
 	sidebarRows           []sideRow
-	sidebarRefOrder       *sidebarRefOrder
+	sidebarRefOrder       sidebarRefOrder
 	sidebarRowsProjection sidebarRowsProjection
 
 	externalDirty bool

@@ -42,7 +42,7 @@ func Rank[O, P comparable](source []Candidate[O, P], query, category string) ([]
 	return rankCandidates(source, nil, query, category, Context[O]{}, nil)
 }
 
-func rankCandidates[O, P comparable](source []Candidate[O, P], commits *CommitSource[O, P], query, category string, owner Context[O], text func(string) string) ([]Match[O, P], int) {
+func rankCandidates[O, P comparable](source []Candidate[O, P], commits *commitSource[O, P], query, category string, owner Context[O], text func(string) string) ([]Match[O, P], int) {
 	query = strings.TrimSpace(query)
 	if strings.HasPrefix(query, ">") {
 		owner = Context[O]{}

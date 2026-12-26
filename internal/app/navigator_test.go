@@ -127,7 +127,7 @@ func TestNavigatorKeyboardCancelHoverAndIME(t *testing.T) {
 	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
 	a := &App{prefs: defaults()}
 	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
-	a.navigator = a.navigator.WithSource(navigator.Snapshot([]navCandidate{{ID: "a", Kind: "command", Title: "Alpha settings 测试", Command: "settings", Default: true}, {ID: "b", Kind: "command", Title: "Beta settings 测试", Command: "settings", Default: true}}, nil), false)
+	a.navigator = a.navigator.WithSource(navigator.Snapshot([]navCandidate{{ID: "a", Kind: "command", Title: "Alpha settings 测试", Command: "settings", Default: true}, {ID: "b", Kind: "command", Title: "Beta settings 测试", Command: "settings", Default: true}}, navigatorCommitSource{}), false)
 	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(colors.Theme("")); a.paletteView(c) }, 900, 650)
 	tt.Key(0, ui.KeyDown)
 	if a.navigator.Row() != 1 {
@@ -164,7 +164,7 @@ func TestNavigatorHashDedupAndNoAutomaticRevisionFallback(t *testing.T) {
 	if added := navDynamicCandidates(source, oid, s); len(added) != 0 {
 		t.Fatal("duplicate exact commit")
 	}
-	n := testNavigator(s, oid, "全部", source, nil)
+	n := testNavigator(s, oid, "全部", source, navigatorCommitSource{})
 	n = n.Refresh(navigatorContext(n.Context()), localeText(nil))
 	found := false
 	seen := map[string]bool{}
@@ -255,10 +255,10 @@ func TestNavigatorStableSelectionAndDiscovery(t *testing.T) {
 	a := sidebarFixture(t)
 	a.navigator = a.navigator.WithOpen(true)
 	n := &a.navigator
-	*n = testNavigator(nil, "", "本地分支", []navCandidate{{ID: "a", Title: "a", Kind: "branch"}, {ID: "b", Title: "b", Kind: "branch"}}, nil).WithOpen(true)
+	*n = testNavigator(nil, "", "本地分支", []navCandidate{{ID: "a", Title: "a", Kind: "branch"}, {ID: "b", Title: "b", Kind: "branch"}}, navigatorCommitSource{}).WithOpen(true)
 	*n = n.Refresh(navigatorContext(n.Context()), localeText(nil))
 	auxiliaryRun(t, a, "navigation.select", cmdexec.Args{Direction: "next"})
-	*n = n.WithSource(navigator.Snapshot(append(n.Source().Rows(), navCandidate{ID: "0", Title: "0", Kind: "branch"}), nil), false)
+	*n = n.WithSource(navigator.Snapshot(append(n.Source().Rows(), navCandidate{ID: "0", Title: "0", Kind: "branch"}), navigatorCommitSource{}), false)
 	*n = n.Refresh(navigatorContext(n.Context()), localeText(nil))
 	if n.SelectedID() != "b" {
 		t.Fatal("selection moved to another identity")
@@ -277,7 +277,7 @@ func TestNavigatorMouseDoesNotNavigateBeforeClick(t *testing.T) {
 	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
 	a := &App{prefs: defaults()}
 	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
-	a.navigator = a.navigator.WithSource(navigator.Snapshot([]navCandidate{{ID: "a", Kind: "command", Title: "Alpha", Command: "settings", Default: true}, {ID: "b", Kind: "command", Title: "Beta", Command: "settings", Default: true}}, nil), false)
+	a.navigator = a.navigator.WithSource(navigator.Snapshot([]navCandidate{{ID: "a", Kind: "command", Title: "Alpha", Command: "settings", Default: true}, {ID: "b", Kind: "command", Title: "Beta", Command: "settings", Default: true}}, navigatorCommitSource{}), false)
 	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(colors.Theme("gitweb")); a.paletteView(c) }, 900, 650)
 	rect, ok := tt.Find("Beta · 命令")
 	if !ok {
@@ -304,7 +304,7 @@ func TestNavigatorTypingKeepsBestCandidateSelected(t *testing.T) {
 	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
 	a := &App{prefs: defaults()}
 	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
-	a.navigator = a.navigator.WithSource(navigator.Snapshot([]navCandidate{{ID: "a", Kind: "command", Title: "Alpha", Command: "settings", Default: true}, {ID: "b", Kind: "command", Title: "Beta", Command: "settings", Default: true}}, nil), true)
+	a.navigator = a.navigator.WithSource(navigator.Snapshot([]navCandidate{{ID: "a", Kind: "command", Title: "Alpha", Command: "settings", Default: true}, {ID: "b", Kind: "command", Title: "Beta", Command: "settings", Default: true}}, navigatorCommitSource{}), true)
 	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(colors.Theme("")); a.paletteView(c) }, 900, 650)
 	tt.Type("Beta")
 	if a.navigator.Row() != 0 || a.navigator.Count() != 1 || a.navigator.SelectedID() != "b" {
@@ -375,7 +375,7 @@ func TestNavigatorNarrowPanelRemainsInsideWindow(t *testing.T) {
 	for _, theme := range []string{"", "gitweb"} {
 		a := &App{prefs: defaults()}
 		auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
-		a.navigator = a.navigator.WithSource(navigator.Snapshot([]navCandidate{{ID: "long", Kind: "branch", Title: strings.Repeat("很长的分支名称/", 10), Detail: strings.Repeat("worktree/path/", 20), Default: true}}, nil), false)
+		a.navigator = a.navigator.WithSource(navigator.Snapshot([]navCandidate{{ID: "long", Kind: "branch", Title: strings.Repeat("很长的分支名称/", 10), Detail: strings.Repeat("worktree/path/", 20), Default: true}}, navigatorCommitSource{}), false)
 		tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(colors.Theme(theme)); a.paletteView(c) }, 340, 500)
 		tt.Frame()
 		for _, label := range []string{"快速跳转输入", "跳转类型", "跳转候选"} {
@@ -466,8 +466,8 @@ func TestWorkspaceNavigatorEnterMatchesExplicitPageActivation(t *testing.T) {
 }
 
 // Test fixtures use opaque app identities and the production ranking rules.
-func testNavigator(owner *session, query, category string, rows []navCandidate, commits *navigatorCommitSource) navigatorState {
-	return navigator.New[*session, *page](owner, query, category).WithSource(navigator.Snapshot(rows, commits), commits != nil)
+func testNavigator(owner *session, query, category string, rows []navCandidate, commits navigatorCommitSource) navigatorState {
+	return navigator.New[*session, *page](owner, query, category).WithSource(navigator.Snapshot(rows, commits), commits.Present())
 }
 func rankNavigator(rows []navCandidate, query, category string) ([]navMatch, int) {
 	return navigator.Rank(rows, query, category)

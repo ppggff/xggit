@@ -32,9 +32,9 @@ type Source struct {
 	HashLength          int
 }
 
-func (in Source) Rows(order *RefOrder) ([]Row, State) {
+func (in Source) Rows(order RefOrder) ([]Row, State) {
 	var refs refname.Refs
-	if order != nil {
+	if order.Present() {
 		refs = order.sorted
 	}
 	in.State = in.State.WithDefaults()

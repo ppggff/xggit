@@ -375,7 +375,7 @@ tag、Blame、代码搜索、搜索上下文和单独读文件这五种读取共
 
 ### 侧栏、快速跳转与访问记录
 
-- `sidebar.State` 持有页面的偏好、请求光标和两套折叠状态。`sidebar.Reading` 持有列表位置与本轮显示请求，保存时只取可恢复的位置。`Source.Rows` 根据引用、收藏、工作区和页面条件生成显示行，`RefOrder` 可以复用同一引用索引的排序。过滤后可见的键盘起点不改写已保存的行键。
+- `sidebar.State` 持有页面的偏好、请求光标和两套折叠状态。`sidebar.Reading` 持有列表位置与本轮显示请求，保存时只取可恢复的位置。`Source.Rows` 根据引用、收藏、工作区和页面条件生成显示行，`RefOrder` 与快速跳转的 `CommitSource` 都只按值提供身份和按行读取，可复用原有存储，包外没有指向可覆盖内容的指针。过滤后可见的键盘起点不改写已保存的行键。
 - 只看所选引用时，`sidebar.Membership` 使用 `readwait.Wait` 标记当前读取。后台只拿走冻结的完整范围查询、引用及仓库读取环境。`sidebar_reference_read.go` 核对前台、原页面、来源、当前查询、任务代次，再让结果生效。集合由读取派生，不写进存档。
 - `navigator.State` 保存面板开关、查询、类别和请求选择。`Model` 另外持有当前输入会话、来源、排名、焦点与滚动报告。仓库和页面在功能包里只作为身份键使用。`navigation_input_commands.go` 给候选附上可执行命令，版本文件激活由 `feature/versions` 核对原选择，再由仓库协调读取。
 - `navigator.Trail` 在同一仓库内供多个页面共用，按目标、查询与窗口起点判断能否合并。改变轨迹时复用未变的快照，去掉关闭页面和已切断的前进分支。`navigation.go` 冻结跨功能阅读状态，`navigation_receipts.go` 在收到实际结果后更新轨迹和最近项。`navigator.Recents` 在输入与输出时复制目标，保留旧设置的数组格式。

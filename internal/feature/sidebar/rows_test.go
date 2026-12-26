@@ -2,6 +2,7 @@ package sidebar
 
 import (
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -17,11 +18,11 @@ func TestReferenceOrderSharesFrozenListsWithoutBorrowingFavorites(t *testing.T) 
 	stars := []bookmark.Bookmark{favorite, unrelated}
 	index := refname.NewIndex(refs, nil)
 	s := State{}.WithOrder(Branches, Order{Order: ByCommit, StarredFirst: true})
-	first, replaced := ReferenceOrder(s, refs, index, stars, nil, nil)
+	first, replaced := ReferenceOrder(s, refs, index, stars, RefOrder{}, RefOrder{})
 	if !replaced || first.At(0) != refs[1] || first.At(1) != refs[0] || first.At(2) != refs[2] || first.Lends(refs) || first.Lends(nil) {
 		t.Fatal(first)
 	}
-	second, replaced := ReferenceOrder(s.WithFilter("z"), refs, index, stars, nil, first)
+	second, replaced := ReferenceOrder(s.WithFilter("z"), refs, index, stars, RefOrder{}, first)
 	if replaced || first == second || !first.SharesSource(second) || !first.SharesSorted(second) {
 		t.Fatal("equivalent presentation missed sharing")
 	}
@@ -42,7 +43,7 @@ func TestReferenceOrderSharesFrozenListsWithoutBorrowingFavorites(t *testing.T) 
 		t.Fatal(byName)
 	}
 	refs[0].OID = "changed"
-	refreshed, replaced := ReferenceOrder(s, refs, refname.NewIndex(refs, nil), nil, different, nil)
+	refreshed, replaced := ReferenceOrder(s, refs, refname.NewIndex(refs, nil), nil, different, RefOrder{})
 	if !replaced || refreshed.At(0).OID != "changed" || first.At(1).OID != "" || different.At(0).OID != "" {
 		t.Fatal("borrowed mutable refs")
 	}
@@ -59,7 +60,7 @@ func TestSidebarRowsFoldGroupsAndDirectoriesWithoutChangingSource(t *testing.T) 
 		{Kind: "remote", Name: "refs/remotes/origin/main"},
 	}
 	input := Source{State: State{}.WithCollapsed(map[string]bool{}).WithOrder(Branches, Order{Order: ByName, FoldersFirst: true}), Working: true, Path: "/path", Included: map[string]bool{refs[3].Name: true}, Hidden: map[string]bool{refs[4].Name: true}, Worktrees: []gitread.Worktree{{Path: "/path", Branch: refs[4].Name, Head: "abc"}}, Stashes: []gitread.Ref{{Name: "stash@{0}", OID: "xyz"}}, Modules: []gitread.File{{Path: "lib", OID: "abcdef"}}, HashLength: 3}
-	order, _ := ReferenceOrder(input.State, refs, refname.NewIndex(refs, nil), nil, nil, nil)
+	order, _ := ReferenceOrder(input.State, refs, refname.NewIndex(refs, nil), nil, RefOrder{}, RefOrder{})
 	rows, state := input.Rows(order)
 	byTarget := func(rows []Row, key string) Row {
 		t.Helper()
@@ -190,7 +191,7 @@ func TestSavedOrdersAndVisibility(t *testing.T) {
 	for i := range 17 {
 		in.Recent = append(in.Recent, bookmark.Bookmark{Label: fmt.Sprint(i), Kind: "commit"})
 	}
-	rows, _ := in.Rows(nil)
+	rows, _ := in.Rows(RefOrder{})
 	if len(rows) != 9 || !strings.HasSuffix(rows[0].Label, "  8") || rows[8].Label != "7" {
 		t.Fatal(rows)
 	}
@@ -204,7 +205,7 @@ func TestSidebarRowsRespectFilteringAcrossCollapsedReferenceGroups(t *testing.T)
 	idx := refname.NewIndex(refs, nil)
 	s := State{}.WithCollapsed(map[string]bool{Branches: true})
 	in := Source{State: s, Stars: []bookmark.Bookmark{{Kind: "branch", Target: refs[1].Name, Label: "topic/x"}}, Recent: []bookmark.Bookmark{{Kind: "commit", Target: "a", Label: "A"}}, Worktrees: []gitread.Worktree{{Path: "/another"}}, Modules: []gitread.File{{Path: "x", OID: "a"}}}
-	order, _ := ReferenceOrder(s, refs, idx, nil, nil, nil)
+	order, _ := ReferenceOrder(s, refs, idx, nil, RefOrder{}, RefOrder{})
 	rows, _ := in.Rows(order)
 	var headers, labels []string
 	for _, v := range rows {
@@ -244,5 +245,18 @@ func TestSidebarRowsRespectFilteringAcrossCollapsedReferenceGroups(t *testing.T)
 	}
 	if !slices.Equal(branch, []string{"abc", "▾ topic", "✓ x", "z"}) {
 		t.Fatal(branch)
+	}
+}
+
+func TestPublishedReferenceOrderExposesOnlyAValue(t *testing.T) {
+	if reflect.TypeOf(ReferenceOrder).Out(0).Kind() != reflect.Struct {
+		t.Fatal("reference order can be overwritten through the returned pointer")
+	}
+	refs := []gitread.Ref{{Kind: "tag", Name: "refs/tags/v1"}}
+	order, _ := ReferenceOrder(State{}, refs, refname.NewIndex(refs, nil), nil, RefOrder{}, RefOrder{})
+	cached := order
+	order = RefOrder{}
+	if order.Present() || !cached.Present() || cached.At(0) != refs[0] {
+		t.Fatal("replacement cleared a published sort")
 	}
 }

@@ -36,7 +36,7 @@ func TestSidebarOrderSharesOnlyMatchingSnapshots(t *testing.T) {
 		}
 	}
 	one, two := first.sidebarRefOrder, second.sidebarRefOrder
-	if one == nil || two == nil || one == two || !one.SharesSource(two) || !one.SharesSorted(two) || two.Lends(s.refs) {
+	if !one.Present() || !two.Present() || one == two || !one.SharesSource(two) || !one.SharesSorted(two) || two.Lends(s.refs) {
 		t.Fatal("expected detached shared input and sorted references, but private validation state")
 	}
 	if !slices.Equal(s.refs, src) || third.sidebarRefOrder.SharesSorted(one) || third.sidebarRefOrder.At(0).Time != 399 || fourth.sidebarRefOrder.At(0).Name != favorite.Target {
