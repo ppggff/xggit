@@ -609,6 +609,25 @@ func checkFeatureControllers(r *Report, packages []*appsource.Package) {
 					issue := func(what string) {
 						r.Violations = append(r.Violations, "feature controller "+what+": "+owner)
 					}
+					// A pointer identifies a published snapshot. Assigning to a
+					// different local pointer is fine; overwriting the object is
+					// not, even if it has been passed through a local alias.
+					replace := func(expr ast.Expr) {
+						if expr == nil {
+							return
+						}
+						if _, ok := ast.Unparen(expr).(*ast.StarExpr); !ok {
+							return
+						}
+						name := typeName(pkg.Info.TypeOf(expr))
+						if strings.HasPrefix(name, pkg.Path+".") {
+							return
+						}
+						switch name {
+						case "xggit/internal/feature/files.Directory", "xggit/internal/feature/files.Tree":
+							issue("replaces published content through a pointer")
+						}
+					}
 					// state reports the state that a controller keeps.
 					state := func(expr ast.Expr) bool {
 						sel, ok := ast.Unparen(expr).(*ast.SelectorExpr)
@@ -621,11 +640,14 @@ func checkFeatureControllers(r *Report, packages []*appsource.Package) {
 					switch v := n.(type) {
 					case *ast.AssignStmt:
 						for i, lhs := range v.Lhs {
+							replace(lhs)
 							if state(lhs) && (len(v.Rhs) != len(v.Lhs) || !succeeds(pkg.Info, v.Rhs[i], pkg.Info.TypeOf(lhs))) {
 								issue("given a state that does not follow from its own")
 							}
 						}
 					case *ast.RangeStmt:
+						replace(v.Key)
+						replace(v.Value)
 						if v.Key != nil && state(v.Key) || v.Value != nil && state(v.Value) {
 							issue("given a state that does not follow from its own")
 						}
