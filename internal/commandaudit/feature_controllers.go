@@ -32,6 +32,17 @@ var undoWriters = []string{
 }
 
 var controllerRules = map[string]controllerRule{
+	cliPackage + ".State": {host: true, free: []string{"ReportVisible", "Groups", "Mark"}, steps: map[string][]string{
+		"WithReport":     {"app/automation.go:*App.syncCLIUsage"},
+		"WithoutContent": {"app/automation.go:*App.reconcileAutomation"},
+	}},
+	cliPackage + ".Revision": {host: true, steps: map[string][]string{
+		"Observe": {"app/ui_command_types.go:*App.observeRevision"},
+	}},
+	cliPackage + ".Change": {host: true, free: []string{"Action", "ClearReport", "Effect", "Location", "ReportCurrent", "Settings", "ValidateMark", "CheckShow"}, steps: map[string][]string{
+		"Apply": {"app/cli_commands.go:cliHost.Coordinate"},
+	}},
+
 	checkpointPackage + ".State": {host: true, free: []string{"Active", "PendingCount", "Pending", "Sessions", "Paths", "First", "ForPath", "Remaining", "Navigated"}, steps: map[string][]string{
 		"Done":            {"app/workspace_startup.go:*App.finishStartupPaths"},
 		"Remember":        {"app/workspace_startup.go:*App.upsertCatalogRestore"},
@@ -925,6 +936,9 @@ func checkFeatureControllers(r *Report, packages []*appsource.Package) {
 						if pkg.Path == "xggit/internal/app" {
 							switch ast.Unparen(expr).(type) {
 							case *ast.SelectorExpr, *ast.StarExpr:
+								if writers, ok := cliWriters[typeName(pkg.Info.TypeOf(expr))]; ok && !slices.Contains(writers, owner) {
+									issue("replaces CLI state or revision")
+								}
 								if typeName(pkg.Info.TypeOf(expr)) == undoStateType && !slices.Contains(undoWriters, owner) {
 									issue("replaces undo state")
 								}
@@ -977,6 +991,9 @@ func checkFeatureControllers(r *Report, packages []*appsource.Package) {
 					case *ast.UnaryExpr:
 						if v.Op == token.AND && pkg.Path == "xggit/internal/app" {
 							name := typeName(pkg.Info.TypeOf(v.X))
+							if name == cliPackage+".State" || name == cliPackage+".Revision" {
+								issue("shares CLI state or revision")
+							}
 							if name == undoStateType {
 								issue("shares undo state")
 							}
@@ -1017,6 +1034,9 @@ func checkFeatureControllers(r *Report, packages []*appsource.Package) {
 						}
 					}
 					if id, ok := expr.(*ast.Ident); ok {
+						if pkg.Path == appsource.Path {
+							checkCLIIdentifier(pkg, owner, id, stack, issue)
+						}
 						switch o := pkg.Info.Uses[id].(type) {
 						case *types.TypeName:
 							if rule, ok := limited(o.Type()); ok && rule.owners != nil && !slices.Contains(rule.owners, owner) {
