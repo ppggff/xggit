@@ -532,9 +532,9 @@
       "reason": "Frame/native lifecycle, input focus/selection/caret or isolated QA observation; restore installs saved data without submitting commands. Business menu callbacks in Run dispatch explicitly."
     },
     "internal/app/navigation_input_commands.go:navigatorActivation": {
-      "digest": "8023beb1b62585693cec2a345ef0ba541cf481acb94250e23b6300d69cf6156c",
+      "digest": "1003f437313c622454732742b3781d5c884574def4104812df1b5cb8d97d9821",
       "kind": "execution",
-      "reason": "快速跳转按命令声明判断是否需要表单，用户定义仍进入专用选择路径，未直接改写面板。"
+      "reason": "快速跳转先解析既有候选，再按声明决定直接激活或预填面板。保留用户命令及带查询的两种搜索快捷入口，不在选择阶段执行。"
     },
     "internal/app/navigator_actions.go:*App.executeNavigator": {
       "digest": "1d4b23478c956b30b436319723493a210c2ed924f6cf5fa89ae95da51a8ce9c5",
@@ -797,9 +797,9 @@
       "reason": "汇总面板时从命令库或表单当前值派生可见性、阅读会话和内容键，其他面板仍使用原归属方的观察值。"
     },
     "internal/app/panel_open_commands.go:*App.applyPanelOpen": {
-      "digest": "ff79c19091c8fd856fdcb4edfe6125af8c69c6c8955165816cce2560704cebd4",
+      "digest": "26c3b2cc029bdd18f4ee51bcf88043e2914f17ee2df630713a5842b5cc8c0b6f",
       "kind": "command-entry",
-      "reason": "先检查跨面板版本和原关闭目标，在原命令中协调必要表单选择、面板关闭打开和焦点。原阅读与任务取消的提交次序保留。"
+      "reason": "在原执行中按既定顺序发布面板切换、释放被关闭层的任务。只在选中声明要求时生成只读状态预览，不额外派发命令。"
     },
     "internal/app/panel_open_commands.go:*App.panelOpenKey": {
       "digest": "76394873cee874f65185c3f5c924470c7ff643161cf79c9b6af6752dc0b14114",
@@ -885,11 +885,6 @@
       "digest": "c5b0512c87ffd09aec37df35a8579367a931da2a8a71173a79af294c3e9939a1",
       "kind": "execution",
       "reason": "C1 pure domain: shared lifecycle prerequisite distinguishes opening/applying/deleting from operations requiring an existing draft. UI第二批逐项复核：快捷切换允许编辑器关闭时执行；已有命令准入不变。"
-    },
-    "internal/app/ui_commands.go:commandNeedsForm": {
-      "digest": "b5e2b4f221f752d461291a4256582a73d9c53afeba022093ca0fc1997483e8c8",
-      "kind": "execution",
-      "reason": "打开前只按登记的直接启动、投影版本和任务字段规则决定是否需要参数界面，不在消费处按命令名称选择。"
     },
     "internal/app/app.go:*App.completeTask": {
       "digest": "6becf9bd13a315653a4da2e0a3d45f7b6f2c033651a03972b45147d5da835bd3",
@@ -34198,8 +34193,8 @@
     },
     "internal/app/command_form_targets.go:registerTargets": {
       "kind": "execution",
-      "digest": "12b7853ee0635aaddd01045b47e4394447c9f399b91932cc41af31c3030ad536",
-      "reason": "登记页面归属、单独执行、分组撤销条件、确认结果是否替换输出和历史操作标签。可逆历史搜索的显式过滤类型由历史功能校验。"
+      "digest": "9551f4863950f630b1c27f0c24385704cbd2b74e4e4dc9abac4bf150156cbee8",
+      "reason": "按原声明登记打开后生成只读状态预览的策略，以及快速跳转中无需先填表的入口，沿用既有页面、组合及隐藏字段规则。"
     },
     "internal/app/command_forms.go:buildCommandForms": {
       "kind": "execution",
@@ -35760,6 +35755,11 @@
       "kind": "execution",
       "digest": "495e7bfa1e1aaa034ea52eb3b87957c5ea244bfcccf4eedc2e6eeb9c8d666c05",
       "reason": "只核对引用项的版本、种类和步骤数，由完整校验负责遍历与传播问题。"
+    },
+    "internal/app/command_forms.go:commandNeedsForm": {
+      "kind": "execution",
+      "digest": "b5e2b4f221f752d461291a4256582a73d9c53afeba022093ca0fc1997483e8c8",
+      "reason": "打开前只按登记的直接启动、投影版本和任务字段规则决定是否需要参数界面，不在消费处按命令名称选择。"
     }
   },
   "commands": {

@@ -47,6 +47,14 @@ func TestOnlyTheOwningLifecycleCanInstallCommandWindowValues(t *testing.T) {
 
 func TestCommandWindowUsesTheDeclarationForNewIDs(t *testing.T) {
 	pkgs := loadControllers(t, map[string]string{
+		"internal/app/panel_open_commands.go": `
+ package app
+ func applyPanelOpen(selected string) bool { return selected == "extension.lookup" }
+ `,
+		"internal/app/navigation_input_commands.go": `
+ package app
+ func navigatorActivation(selected string) bool { switch selected {case "extension.lookup":return true};return false }
+ `,
 		"internal/feature/palette/use.go": `
  package palette
  import text "strings"
@@ -71,12 +79,12 @@ func TestCommandWindowUsesTheDeclarationForNewIDs(t *testing.T) {
 		t.Fatal(err)
 	}
 	all := strings.Join(r.Violations, "\n")
-	for _, name := range []string{"literal", "indirect", "family", "dispatch", "hidden"} {
+	for _, name := range []string{"literal", "indirect", "family", "dispatch", "hidden", "applyPanelOpen", "navigatorActivation"} {
 		if !strings.Contains(all, ".go:"+name) {
 			t.Fatal(name, all)
 		}
 	}
-	if len(r.Violations) != 5 {
+	if len(r.Violations) != 7 {
 		t.Fatal(all)
 	}
 }

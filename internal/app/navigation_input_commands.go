@@ -50,11 +50,9 @@ func navigatorActivation(v navCandidate) (string, cmdexec.Args) {
 		if sequence.UserCommand(id) {
 			return "commands.open", cmdexec.Args{Target: id}
 		}
-		if id == "commands.open" || id == "settings.open" {
-			return id, args
-		}
 		d, ok := findCommand(id)
-		if id == "ui.state" || ok && commandNeedsForm(d) && id != "commands.library.open" && id != "page.cancel" && id != "repo.close" && id != "page.close" && id != "page.refresh" && id != "page.query.retry" && v.Command != "search-history" && v.Command != "search-code" {
+		query := v.Command == "search-history" || v.Command == "search-code"
+		if ok && (d.form.previewState || !d.form.navigatorDirect && !query && commandNeedsForm(d)) {
 			return "commands.open", cmdexec.Args{Target: id}
 		}
 	}

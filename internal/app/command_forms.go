@@ -11,20 +11,20 @@ import (
 // schema. Only the owning registration names commands. Consumers use the
 // policy on the definition, including commands with no overrides.
 type commandForm struct {
-	keepOutput                              bool
-	sequenceLabel                           string
-	page                                    func(panel, scope, kind string) bool
-	explicitContext, standalone, reversible bool
-	checkGroup                              func(map[string]json.RawMessage) error
-	direct, hideVersion, hideTask           bool
-	preferPage                              bool
-	initial, defaults                       formDefaults
-	visible                                 func(*App, string, map[string]string) bool
-	includeEmpty                            func(string) bool
-	extraChoice                             func(string) string
-	normalize                               func(map[string]string)
-	suggest                                 func(*App, string, string) ([]string, bool)
-	label                                   func(*App, string) string
+	keepOutput, previewState, navigatorDirect bool
+	sequenceLabel                             string
+	page                                      func(panel, scope, kind string) bool
+	explicitContext, standalone, reversible   bool
+	checkGroup                                func(map[string]json.RawMessage) error
+	direct, hideVersion, hideTask             bool
+	preferPage                                bool
+	initial, defaults                         formDefaults
+	visible                                   func(*App, string, map[string]string) bool
+	includeEmpty                              func(string) bool
+	extraChoice                               func(string) string
+	normalize                                 func(map[string]string)
+	suggest                                   func(*App, string, string) ([]string, bool)
+	label                                     func(*App, string) string
 }
 
 type formDefaults func(*App, string, map[string]string)
@@ -73,4 +73,17 @@ func lookupCommandSchema(id string) (commandschema.Spec, bool) {
 	info := commandDefinitionInfo(d)
 	return commandschema.Spec{Title: d.Title, Parameters: d.Parameters, Version: info.Version,
 		ImplicitPage: commandNeedsPage(d, cmdexec.Args{}), Standalone: d.form.standalone, Reversible: info.Kind == "query" || d.form.reversible}, true
+}
+
+func commandNeedsForm(d commandDefinition) bool {
+	if d.form.direct {
+		return false
+	}
+	for _, p := range d.Parameters {
+		if p.Name == "projectionToken" && d.form.hideVersion || p.Name == "taskToken" && d.form.hideTask {
+			continue
+		}
+		return true
+	}
+	return false
 }

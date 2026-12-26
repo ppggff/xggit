@@ -302,9 +302,9 @@ func (a *App) applyPanelOpen(e *cmdexec.Execution, v *panelOpenIntent) error {
 		a.logs.StopReading()
 	}
 	if v.panel == "commands" {
-		if a.commands.panel.ID() == "ui.state" {
+		if id := a.commands.panel.ID(); commandFormFor(id).previewState {
 			state := a.UIState()
-			a.setCommandPanelResult(cmdexec.Result{Version: UICommandSchema, CommandID: "ui.state", Status: "completed", BeforeToken: state.Token, AfterToken: state.Token, OriginContext: commandOrigin(state), Data: state})
+			a.setCommandPanelResult(cmdexec.Result{Version: UICommandSchema, CommandID: id, Status: "completed", BeforeToken: state.Token, AfterToken: state.Token, OriginContext: commandOrigin(state), Data: state})
 		}
 	}
 	if v.panel == "operations" {

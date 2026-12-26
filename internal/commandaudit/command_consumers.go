@@ -37,12 +37,15 @@ func checkCommandConsumers(r *Report, root string, packages []*appsource.Package
 	for _, pkg := range packages {
 		for _, file := range pkg.Files {
 			rel := pkg.File(pkg.FileSet.PositionFor(file.Pos(), false).Filename)
-			if !files[rel] && featureName(rel) != "palette" && featureName(rel) != "sequence" {
-				continue
-			}
+			consumer := files[rel] || featureName(rel) == "palette" || featureName(rel) == "sequence"
 			for _, decl := range file.Decls {
 				fn, ok := decl.(*ast.FuncDecl)
 				if !ok {
+					continue
+				}
+				// Two shared coordinators also consume the selected form. Track
+				// their reviewed names independently of the host file's owner.
+				if !consumer && fn.Name.Name != "applyPanelOpen" && fn.Name.Name != "navigatorActivation" {
 					continue
 				}
 				if comparesCommand(pkg.Info, fn, ids) {

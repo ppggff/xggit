@@ -435,18 +435,6 @@ func parseCommandArguments(d commandDefinition, raw json.RawMessage) (cmdexec.Ar
 }
 func commandAction(id string) string { d, _ := findCommand(id); return d.action }
 
-func commandNeedsForm(d commandDefinition) bool {
-	if d.form.direct {
-		return false
-	}
-	for _, p := range d.Parameters {
-		if p.Name == "projectionToken" && d.form.hideVersion || p.Name == "taskToken" && d.form.hideTask {
-			continue
-		}
-		return true
-	}
-	return false
-}
 func commandFileSource(id string, p *page, args cmdexec.Args) (rev, file string) {
 	if args.Revision != "" {
 		file = args.Path

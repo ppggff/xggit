@@ -6,6 +6,8 @@ import (
 )
 
 func registerTargets(forms commandForms) {
+	forms.register(func(f *commandForm) { f.previewState = true }, "ui.state")
+	forms.register(func(f *commandForm) { f.navigatorDirect = true }, "commands.open", "settings.open", "commands.library.open", "page.cancel", "repo.close", "page.close", "page.refresh", "page.query.retry")
 	forms.register(func(f *commandForm) { f.keepOutput = true }, "commands.output")
 	forms.register(func(f *commandForm) { f.sequenceLabel = "撤销" }, "history.undo")
 	forms.register(func(f *commandForm) { f.sequenceLabel = "重做" }, "history.redo")
