@@ -68,11 +68,11 @@ func TestWorktreeModuleAndStashOrders(t *testing.T) {
 	s.worktrees = []gitread.Worktree{{Path: "/a/zero"}, {Path: "/z/current"}, {Path: "/b/alpha"}}
 	before := append([]gitread.Worktree(nil), s.worktrees...)
 	s.current().sidebar = s.current().sidebar.WithOrder("WORKTREES", sidebar.Order{Order: "当前工作区优先"})
-	if got := sortedWorktrees(s); got[0].Path != s.repo.Path || got[1].Path != "/b/alpha" {
+	if got := sidebarSource(s).SortedWorktrees(); got[0].Path != s.repo.Path || got[1].Path != "/b/alpha" {
 		t.Fatal(got)
 	}
 	s.current().sidebar = s.current().sidebar.WithOrder("WORKTREES", sidebar.Order{Order: "路径"})
-	if got := sortedWorktrees(s); got[0].Path != "/a/zero" {
+	if got := sidebarSource(s).SortedWorktrees(); got[0].Path != "/a/zero" {
 		t.Fatal(got)
 	}
 	if !reflect.DeepEqual(s.worktrees, before) {
@@ -80,7 +80,7 @@ func TestWorktreeModuleAndStashOrders(t *testing.T) {
 	}
 	s.modules = []gitread.File{{Path: "a/z"}, {Path: "z/a"}}
 	s.current().sidebar = s.current().sidebar.WithOrder("SUBMODULES · 工作区 HEAD", sidebar.Order{Order: "名称"})
-	if got := sortedModules(s); got[0].Path != "z/a" {
+	if got := sidebarSource(s).SortedModules(); got[0].Path != "z/a" {
 		t.Fatal(got)
 	}
 	s.stashes = []gitread.Ref{{Name: "stash@{0}", OID: "new"}, {Name: "stash@{1}", OID: "old"}}

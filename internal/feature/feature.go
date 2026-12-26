@@ -38,7 +38,10 @@ type Definition struct {
 	// QueryArgumentError preserves an existing public error for a request
 	// that passes envelope validation but cannot be decoded into the query type.
 	QueryArgumentError string
-	Needs              Needs
+	// CheckTypes asks for full decoding at admission, before checking a target.
+	// Used when malformed nested arguments historically precede target errors.
+	CheckTypes bool
+	Needs      Needs
 	// FrontOnly keeps a command that needs a repository to the one in front: it
 	// checks its own repository argument, which chooses no other. It changes only
 	// a window over that repository, so history lists it under none.

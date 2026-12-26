@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 	"time"
+	"xggit/internal/feature/navigator"
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
@@ -12,7 +13,7 @@ import (
 
 func trailPageIDs(s *session) []string {
 	var ids []string
-	for _, v := range s.navigation.visits {
+	for _, v := range s.navigation.All() {
 		ids = append(ids, v.page.id)
 	}
 	return ids
@@ -47,20 +48,20 @@ func TestRevisitOrderBackForwardAndRecentBranch(t *testing.T) {
 		index int
 	}{{"navigation.back", 2}, {"navigation.back", 1}, {"navigation.forward", 2}} {
 		r := readRun(t, a, wait, step.id, cmdexec.Args{})
-		if len(presentationFacts(r, "navigation.applied")) != 1 || s.current().id != order[step.index] || s.navigation.index != step.index ||
+		if len(presentationFacts(r, "navigation.applied")) != 1 || s.current().id != order[step.index] || s.navigation.Index() != step.index ||
 			!slices.Equal(trailPageIDs(s), order) || !slices.Equal(recentPageIDs(a, s), recent) {
-			t.Fatal(step, trailPageIDs(s), s.navigation.index, recentPageIDs(a, s))
+			t.Fatal(step, trailPageIDs(s), s.navigation.Index(), recentPageIDs(a, s))
 		}
 	}
 	r := readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: firstID})
 	want[3] = first.id
 	if len(presentationFacts(r, "page.activated")) != 1 || s.current() != first || !slices.Equal(trailPageIDs(s), want) ||
-		s.navigation.can(1) || !slices.Equal(recentPageIDs(a, s), []string{firstID, recent[0], recent[1]}) {
+		s.navigation.Can(1) || !slices.Equal(recentPageIDs(a, s), []string{firstID, recent[0], recent[1]}) {
 		t.Fatal("recent did not branch at the cursor and promote just its target", trailPageIDs(s), recentPageIDs(a, s))
 	}
 	saved := captureTrail(s)
 	restoreTrail(s, saved)
-	if !slices.Equal(trailPageIDs(s), want) || s.navigation.index != 3 || s.pages.Len() != 4 {
+	if !slices.Equal(trailPageIDs(s), want) || s.navigation.Index() != 3 || s.pages.Len() != 4 {
 		t.Fatal("restoring trail replayed or reordered visits")
 	}
 }
@@ -76,8 +77,8 @@ func TestRevisitRestoreSkipsMissingPageBeforeCursor(t *testing.T) {
 	for _, tc := range []struct{ index, want int }{{2, 1}, {1, 0}, {3, 2}, {-1, 0}, {99, 2}} {
 		saved.Index = tc.index
 		restoreTrail(s, saved)
-		if s.navigation.index != tc.want || !slices.Equal(trailPageIDs(s), []string{p.id, todo.id, working.id}) {
-			t.Fatal(tc, s.navigation.index, trailPageIDs(s))
+		if s.navigation.Index() != tc.want || !slices.Equal(trailPageIDs(s), []string{p.id, todo.id, working.id}) {
+			t.Fatal(tc, s.navigation.Index(), trailPageIDs(s))
 		}
 	}
 }
@@ -104,7 +105,7 @@ func TestRevisitLateRecentDoesNotStealFocus(t *testing.T) {
 				}
 				readRun(t, a, wait, "page.activate", cmdexec.Args{Page: origin.id})
 				q := fileSelectionQueue(a)
-				r := a.ExecuteUICommand(a.pageExportRequest("navigation.recent.open", cmdexec.Args{Target: recentPageID(v)}))
+				r := a.ExecuteUICommand(a.pageExportRequest("navigation.recent.open", cmdexec.Args{Target: navigator.RecordID(v)}))
 				if r.Status != "accepted" || len(r.Receipts) != 0 {
 					t.Fatal(r)
 				}
@@ -171,10 +172,10 @@ func TestRevisitColdTrailCompletionKeepsNewFocus(t *testing.T) {
 				front := a.current()
 				active := front.current()
 				nav, order := navState(s), trailPageIDs(s)
-				recents := slices.Clone(a.prefs.NavigatorRecent)
+				recents := a.prefs.NavigatorRecent
 				done := waitReadLifecycle(t, a, q, r)
 				if done.Status != "completed" || len(presentationFacts(done, "navigation.applied")) != 1 || a.current() != front || front.current() != active ||
-					!slices.Equal(order, trailPageIDs(s)) || nav != navState(s) || !slices.Equal(recents, a.prefs.NavigatorRecent) || dest.restoring() {
+					!slices.Equal(order, trailPageIDs(s)) || nav != navState(s) || !recents.SameEntries(a.prefs.NavigatorRecent) || dest.restoring() {
 					t.Fatal("cold restore changed newer navigation", done.Status, nav, navState(s))
 				}
 			})
@@ -188,7 +189,7 @@ func TestRevisitColdRecentLoadsExistingPageWithoutReplaying(t *testing.T) {
 			a, origin, wait := readingFixture(t)
 			v := typedRecentFixture(t, a, "tag")
 			s := a.current()
-			readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: recentPageID(v)})
+			readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: navigator.RecordID(v)})
 			loaded := s.current()
 			if !loaded.tagContent.Loaded() {
 				t.Fatal("fixture did not read tag")
@@ -200,7 +201,7 @@ func TestRevisitColdRecentLoadsExistingPageWithoutReplaying(t *testing.T) {
 			cold.awaitRestore(&saved)
 			s.pages.Replace(s.pages.IndexOf(loaded), cold)
 			q := fileSelectionQueue(a)
-			r := a.ExecuteUICommand(a.pageExportRequest("navigation.recent.open", cmdexec.Args{Target: recentPageID(v)}))
+			r := a.ExecuteUICommand(a.pageExportRequest("navigation.recent.open", cmdexec.Args{Target: navigator.RecordID(v)}))
 			if r.Status != "accepted" || len(presentationFacts(r, "page.activated")) != 0 || s.current() != origin || s.pages.Len() != 2 || !cold.primaryJob.Busy {
 				t.Fatal("cold recent moved focus before snapshot read", r.Status, s.current().kind, s.pages.Len())
 			}
@@ -238,7 +239,7 @@ func TestRevisitNavigatorProjectionExpiresAfterRoundTrip(t *testing.T) {
 	token := a.navigatorToken()
 	s.pages.Select(todo)
 	s.pages.Select(origin)
-	r := a.ExecuteUICommand(a.pageExportRequest("navigation.select", cmdexec.Args{Target: a.navigator.results[0].Item.ID, ProjectionToken: token}))
+	r := a.ExecuteUICommand(a.pageExportRequest("navigation.select", cmdexec.Args{Target: a.navigator.Candidate(0).ID, ProjectionToken: token}))
 	if r.Status != "rejected" || len(r.Receipts) != 0 || a.navigatorToken() == token {
 		t.Fatal("stale navigator selection accepted", r)
 	}

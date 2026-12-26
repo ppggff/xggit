@@ -30,7 +30,7 @@ type panelCoordination struct {
 func panelsOf(e *cmdexec.Execution) *panelCoordination { return cmdexec.ValueOf[panelCoordination](e) }
 
 func (a *App) preparePanelCoordination(e *cmdexec.Execution) {
-	v := &panelCoordination{navigator: e.DismissSource && a.palette, navigatorRevision: a.navigator.revision, navigatorQuery: a.navigator.query, navigatorCategory: a.navigator.category, activity: a.activity.State.Open(), activityRevision: a.activity.State.Session(), settings: a.settings.State.Open(), settingsSession: a.settings.State.Session()}
+	v := &panelCoordination{navigator: e.DismissSource && a.navigator.Open(), navigatorRevision: a.navigator.Revision(), navigatorQuery: a.navigator.Query(), navigatorCategory: a.navigator.Category(), activity: a.activity.State.Open(), activityRevision: a.activity.State.Session(), settings: a.settings.State.Open(), settingsSession: a.settings.State.Session()}
 	if e.Result.CommandID == "search.replay" && lifecycleOf(e) != nil && lifecycleOf(e).origin != nil && lifecycleOf(e).origin.searchPanel.Open() {
 		v.sourceOwner, v.source = lifecycleOf(e).owner, lifecycleOf(e).origin
 		v.sourceGuard = a.historyOwnerGuard(v.sourceOwner, v.source)
@@ -89,7 +89,7 @@ func (a *App) coordinateCommittedPanels(e *cmdexec.Execution) {
 		for _, effect := range r.Effects {
 			if v.navigator && (effect.Kind == "theme.imported" || effect.Kind == "file.exported") {
 				v.navigator = false
-				if a.palette && a.navigator.revision == v.navigatorRevision && a.navigator.query == v.navigatorQuery && a.navigator.category == v.navigatorCategory {
+				if a.navigator.Open() && a.navigator.Revision() == v.navigatorRevision && a.navigator.Query() == v.navigatorQuery && a.navigator.Category() == v.navigatorCategory {
 					a.coordinatePanelClose(e, "navigator")
 				}
 			}

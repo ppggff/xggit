@@ -170,7 +170,7 @@ func (a *App) applyHistoryLocation(e *cmdexec.Execution) error {
 		a.cancelKeyboardTransfer()
 	}
 	if v.from == nil && v.activate {
-		a.navPending = nil
+		a.navPending = navPending{}
 	}
 	for _, old := range a.commands.executions {
 		if old != e && locateOf(old) != nil && locateOf(old).owner == s && locateOf(old).source == v.source && old.Kernel.Running() {

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"xggit/internal/feature/navigator"
 
 	"xggit/internal/buildinfo"
 	"xggit/internal/cmdexec"
@@ -349,12 +350,12 @@ func TestActivityPaintOnlyAnimationAndReducedMotion(t *testing.T) {
 func TestActivityRecentsUseStableCommandsAndSourceIsolation(t *testing.T) {
 	a, s, p := operationFixture(t)
 	s.refs = []gitread.Ref{{Name: "refs/heads/main", Kind: "branch"}}
-	a.prefs.NavigatorRecent = []navVisit{
+	a.prefs.NavigatorRecent = navigator.Records([]navVisit{
 		{Common: s.repo.Identity(), Worktree: s.repo.Path, Kind: "branch", Target: "refs/heads/main", Label: "main"},
 		{Common: s.repo.Identity(), Worktree: s.repo.Path, Kind: "commit", Target: "refs/heads/main", Label: "commit"},
 		{Common: s.repo.Identity(), Worktree: s.repo.Path, SourceID: "other-source", Kind: "commit", Target: strings.Repeat("a", 40)},
 		{Common: "other", Worktree: s.repo.Path, Kind: "commit", Target: "other"},
-	}
+	})
 	recent := a.activityRecents()
 	if len(recent) != 3 || recent[0].ID == recent[1].ID || recent[0].Command != "history.locate" || recent[2].Disabled == "" {
 		t.Fatal(recent)
@@ -556,7 +557,7 @@ func TestActivityPanelHasSemanticIconsAndRecentDetails(t *testing.T) {
 func TestActivityRecentSnapshotDetachedAndBounded(t *testing.T) {
 	a, s, _ := operationFixture(t)
 	for i := 0; i < 30; i++ {
-		a.prefs.NavigatorRecent = append(a.prefs.NavigatorRecent, navVisit{Common: s.repo.Identity(), Worktree: s.repo.Path, Kind: "commit", Target: strings.Repeat("a", 40), Label: "A"})
+		a.prefs.NavigatorRecent = navigator.Records(append(a.prefs.NavigatorRecent.Save(), navVisit{Common: s.repo.Identity(), Worktree: s.repo.Path, Kind: "commit", Target: strings.Repeat("a", 40), Label: "A"}))
 	}
 	v := a.UIState()
 	if len(v.Activity.Recent) != 8 {

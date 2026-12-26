@@ -1,5 +1,7 @@
 package app
 
+// Native mount. Validate a report against the original frame before submitting its commands.
+
 import (
 	"errors"
 	"fmt"
@@ -15,23 +17,10 @@ var errStaleNavigatorEvent = errors.New("跳转事件已失效")
 // Only derived candidate caches are reconciled here. User query/category and
 // selected identity remain owned by navigation.input/select, never rendering.
 func (a *App) prepareNavigatorPresentation() {
-	n := &a.navigator
-	if !a.palette {
-		n.source, n.commits, n.results, n.sourceHead = nil, nil, nil, nil
-		n.sourceIncludesCommits = false
-		return
-	}
-	a.refreshNavigatorSource(n)
-	next := *n
-	next.refresh(a.prefs.Language)
-	n.results, n.total, n.row = next.results, next.total, next.row
-	n.sourceHead = next.sourceHead
-	n.lastQuery, n.lastCategory = next.lastQuery, next.lastCategory
-	n.position, n.readingVersion = next.position, next.readingVersion
-	n.revealIndex, n.revealSerial = next.revealIndex, next.revealSerial
+	a.navigator = a.navigator.Presentation(navigatorContext(a.navigator.Context()), localeText([]string{a.prefs.Language}), a.navigationSource)
 }
 func (a *App) navigatorFrameValid(frame navigationFrame) bool {
-	if a.closing || !a.palette || a.commandRun() != frame.run || a.navigatorScene() != frame.scene || a.navigator.context != frame.owner {
+	if a.closing || !a.navigator.Open() || a.commandRun() != frame.run || a.navigatorScene() != frame.scene || a.navigator.Context() != frame.owner {
 		return false
 	}
 	if frame.owner != nil {
@@ -62,13 +51,10 @@ func (a *App) consumeNavigatorReport(frame navigationFrame, report navigationui.
 		}
 		a.registerNativeInput(input.Key, input.Element)
 	}
-	if !report.Reading.Valid(n.readingVersion) {
+	if !report.Reading.Valid(n.ReadingVersion()) {
 		return fmt.Errorf("无效跳转阅读位置")
 	}
-	n.position = report.Reading.Position
-	if report.FocusConsumed != 0 && report.FocusConsumed == n.focusSerial {
-		n.focus = false
-	}
+	*n = n.Presented(report.Reading.Position, report.FocusConsumed)
 	expected := frame.token
 	ownInput, ownSelection := false, false
 	for _, action := range report.Actions {
@@ -93,7 +79,7 @@ func (a *App) consumeNavigatorReport(frame navigationFrame, report navigationui.
 			args.ProjectionToken = expected
 		case navigationview.Select:
 			continued, ownSelection = true, true
-			if action.Target != "" && action.Target == n.selectedID {
+			if action.Target != "" && action.Target == n.SelectedID() {
 				continue
 			}
 			id = "navigation.select"
@@ -106,10 +92,10 @@ func (a *App) consumeNavigatorReport(frame navigationFrame, report navigationui.
 			if action.Kind == navigationview.Submit {
 				target := v.Selected
 				if ownInput || ownSelection {
-					target = n.row
+					target = n.Row()
 				}
-				if ownInput && target >= 0 && target < len(n.results) {
-					candidate, ok = n.results[target].Item, true
+				if ownInput && target >= 0 && target < n.Count() {
+					candidate, ok = n.Candidate(target), true
 				} else if target >= 0 && target < len(v.Rows) {
 					candidate, ok = frame.candidates[v.Rows[target].ID]
 				}
@@ -118,8 +104,8 @@ func (a *App) consumeNavigatorReport(frame navigationFrame, report navigationui.
 				return errStaleNavigatorEvent
 			}
 			a.executeNavigator(candidate)
-			if n.err != "" {
-				return fmt.Errorf("%s", n.err)
+			if n.Err() != "" {
+				return fmt.Errorf("%s", n.Err())
 			}
 			return nil
 		case navigationview.MenuAction:
@@ -153,7 +139,7 @@ func (a *App) consumeNavigatorReport(frame navigationFrame, report navigationui.
 }
 func (a *App) paletteView(c *ui.Context) {
 	a.prepareNavigatorPresentation()
-	if !a.palette {
+	if !a.navigator.Open() {
 		if a.navigationUI != nil {
 			a.navigationUI.Release(a.navigatorScene())
 		}

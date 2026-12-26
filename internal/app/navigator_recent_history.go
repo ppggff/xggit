@@ -3,8 +3,6 @@ package app
 import (
 	"context"
 	"fmt"
-	"path"
-	"strings"
 	"xggit/internal/historyread"
 
 	"xggit/internal/gitread"
@@ -19,34 +17,6 @@ type recentHistoryPolicy struct {
 
 func (a *App) recentHistoryPolicy() recentHistoryPolicy {
 	return recentHistoryPolicy{batch: a.historyBatchSize(), autoLimit: a.prefs.AutoHistoryLimit, all: a.prefs.HistoryBatch == 0}
-}
-
-func validRecentHistoryPath(p string) bool {
-	return !strings.ContainsRune(p, 0) && !path.IsAbs(p) && p != ".." && !strings.HasPrefix(path.Clean(p), "../")
-}
-func validRecentHistoryQuery(q *gitread.Query) bool {
-	if q == nil || len(q.Tips) == 0 || q.Skip != 0 || q.Limit != 0 || q.Order != "date" && q.Order != "topo" {
-		return false
-	}
-	if !q.ValidSearch() {
-		return false
-	}
-	for _, ids := range [][]string{q.Tips, q.Exact} {
-		for _, id := range ids {
-			if !historyread.FixedRevision(id) {
-				return false
-			}
-		}
-	}
-	if !validRecentHistoryPath(q.Path) || strings.ContainsRune(q.Since+q.Until, 0) {
-		return false
-	}
-	for _, f := range q.Filters {
-		if !validRecentHistoryPath(f.Path) || strings.ContainsRune(f.Since+f.Until, 0) {
-			return false
-		}
-	}
-	return true
 }
 
 func readRecentHistoryPage(ctx context.Context, r *gitread.Repo, query gitread.Query, policy recentHistoryPolicy) (func(*page), error) {

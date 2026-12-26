@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"xggit/internal/feature/discussion"
+	"xggit/internal/feature/navigator"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -261,7 +262,7 @@ func (a *App) searchRecordStates(s *session) ([]UISearchRecordState, int) {
 	items := a.prefs.Searches[recordKey(s.repo)]
 	out := make([]UISearchRecordState, 0, min(128, len(items)))
 	for _, v := range items[:min(128, len(items))] {
-		out = append(out, UISearchRecordState{ID: v.ID, Worktree: v.Worktree, Revision: v.Revision, Mode: v.Mode, Kind: v.Query.Kind, Text: boundedRecentLabel(v.Query.Text), Starred: v.Starred})
+		out = append(out, UISearchRecordState{ID: v.ID, Worktree: v.Worktree, Revision: v.Revision, Mode: v.Mode, Kind: v.Query.Kind, Text: navigator.BoundedLabel(v.Query.Text), Starred: v.Starred})
 	}
 	return out, len(items)
 }
@@ -343,7 +344,7 @@ func (a *App) applyPageSidebarCursor(e *cmdexec.Execution) error {
 		after.Reference = v.sideKey
 		return e.Kernel.Commit(v.guard, []cmdkernel.Effect{{Kind: "sidebar.cursor.applied", Before: before, After: after}}, func() cmdkernel.StateToken {
 			v.owner.current().sidebarRows = rows
-			v.owner.current().sideCursor = i
+			v.owner.current().sideReading = v.owner.current().sideReading.Showing(i)
 			v.owner.current().sidebar = v.owner.current().sidebar.WithCursor(v.sideKey)
 			return a.uiStateToken()
 		})

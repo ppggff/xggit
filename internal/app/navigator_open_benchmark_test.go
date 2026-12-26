@@ -51,7 +51,7 @@ func BenchmarkNavigatorOpen(b *testing.B) {
 		for b.Loop() {
 			tt.Key(ui.Cmd, ui.KeyK)
 			tt.Frame()
-			if _, ok := tt.Find("快速跳转输入"); !a.palette || !ok {
+			if _, ok := tt.Find("快速跳转输入"); !a.navigator.Open() || !ok {
 				b.Fatal("shortcut did not mount the navigator input")
 			}
 			b.StopTimer()
@@ -72,7 +72,7 @@ func BenchmarkNavigatorOpen(b *testing.B) {
 			if result := a.ExecuteUICommand(search); result.Status != "completed" {
 				b.Fatal(result)
 			}
-			if rows := a.navigator.results; len(rows) != 1 || rows[0].Item.Target != s.current().timeline.ID(77_998) {
+			if rows := a.navigator.Matches(); len(rows) != 1 || rows[0].Item.Target != s.current().timeline.ID(77_998) {
 				b.Fatal("first search missed the loaded commit")
 			}
 			b.StopTimer()

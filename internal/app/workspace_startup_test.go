@@ -107,10 +107,10 @@ func TestStartupNavigatorBindsContextWithoutReplacingDrafts(t *testing.T) {
 	for _, reopen := range []bool{false, true} {
 		a, owner, _ := operationFixture(t)
 		a.sessions = workspacenav.Tabs[*session]{}
-		a.resume = &workspaceRuntime{panels: &savedPanels{Palette: true, NavigatorQuery: "abcdef123", NavigatorCategory: "全部"}}
+		a.resume = &workspaceRuntime{panels: &savedPanels{savedNavigator: savedNavigator{Palette: true, NavigatorQuery: "abcdef123", NavigatorCategory: "全部"}}}
 		a.openQueue = []string{"slow repository"}
 		a.restorePanels()
-		if a.navigator.context != nil || !a.palette {
+		if a.navigator.Context() != nil || !a.navigator.Open() {
 			t.Fatal("bad early navigator installation")
 		}
 		if reopen {
@@ -121,16 +121,16 @@ func TestStartupNavigatorBindsContextWithoutReplacingDrafts(t *testing.T) {
 		a.openQueue = nil
 		a.restorePanels()
 		if reopen {
-			if a.navigator.context != nil || a.navigator.query != "" {
+			if a.navigator.Context() != nil || a.navigator.Query() != "" {
 				t.Fatal("old restore rebound a newly opened navigator")
 			}
 			continue
 		}
-		if a.navigator.context != owner || a.navigator.query != "abcdef123" {
+		if a.navigator.Context() != owner || a.navigator.Query() != "abcdef123" {
 			t.Fatal("lost deferred context or restored draft")
 		}
 		found := false
-		for _, candidate := range navDynamicCandidates(nil, a.navigator.query, a.navigator.context) {
+		for _, candidate := range navDynamicCandidates(nil, a.navigator.Query(), a.navigator.Context()) {
 			if candidate.Kind == "commit" && candidate.Owner == owner {
 				found = true
 			}

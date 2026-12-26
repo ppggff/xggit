@@ -75,7 +75,7 @@ func TestBlameExecutionLoadedSelectionEffectsAndRequiredDetail(t *testing.T) {
 			if got.Status != "completed" || len(got.Receipts) != 4 || got.Receipts[3].Effects[0].Kind != "history.detail.ready" {
 				t.Fatal(got)
 			}
-			if len(a.prefs.NavigatorRecent) == 0 || a.prefs.NavigatorRecent[0].Target != navPageLocator(a.current().current()) {
+			if a.prefs.NavigatorRecent.Len() == 0 || a.prefs.NavigatorRecent.At(0).Target != navPageLocator(a.current().current()) {
 				t.Fatal("visit not projected")
 			}
 			for _, task := range got.Tasks {
@@ -319,7 +319,7 @@ func TestBlameExecutionDetailFailureKeepsAppliedSelectionAndRestoreSnapshot(t *t
 		t.Fatal("source restoration lost row/draft")
 	}
 	got := finishHistorySelection(t, a, q, r)
-	if got.Status != "failed" || len(got.Receipts) != 4 || got.Receipts[3].Effects[0].Kind != "history.detail.failed" || destination.commit.OID != p.blame.Lines()[0].OID || len(a.prefs.NavigatorRecent) == 0 {
+	if got.Status != "failed" || len(got.Receipts) != 4 || got.Receipts[3].Effects[0].Kind != "history.detail.failed" || destination.commit.OID != p.blame.Lines()[0].OID || a.prefs.NavigatorRecent.Len() == 0 {
 		t.Fatal(got)
 	}
 	if len(a.commands.executions) != count {

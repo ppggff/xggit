@@ -2,6 +2,7 @@ package refname
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"xggit/internal/gitread"
@@ -72,7 +73,7 @@ func TestIndexKeepsItsOwnReadingAndNoticesChanges(t *testing.T) {
 	}
 	trees[0].Head = "a"
 	refs[0].OID = "b"
-	if x.Matches(refs, trees) || x.Refs()[0].OID != "a" {
+	if x.Matches(refs, trees) || x.Refs().At(0).OID != "a" {
 		t.Fatal("an edit in place reached the reading or was missed")
 	}
 }
@@ -167,5 +168,24 @@ func TestBadgesPutTheCurrentBranchThenLocalThenRemoteNamesFirst(t *testing.T) {
 	}
 	if got[1].Upstream != "" {
 		t.Fatal("an upstream that was not read is shown as tracked", got[1])
+	}
+}
+
+func TestPublishedReferenceViewsSortWithoutRewritingTheIndex(t *testing.T) {
+	rows := []gitread.Ref{{Name: "b", OID: "b1"}, {Name: "a"}, {Name: "b", OID: "b2"}}
+	x := NewIndex(rows, nil)
+	original := x.Refs()
+	ascending := func(a, b gitread.Ref) int { return strings.Compare(a.Name, b.Name) }
+	sorted := original.Sorted(ascending)
+	if sorted.Len() != 3 || sorted.At(0) != rows[1] || sorted.At(1) != rows[0] || sorted.At(2) != rows[2] || original.Shares(sorted) || original.Lends(rows) || !x.Matches(rows, nil) {
+		t.Fatal("sorting changed the snapshot or equal-name order")
+	}
+	if !sorted.Shares(sorted.Sorted(ascending)) || !sorted.Slice(1, 3).Matches([]gitread.Ref{rows[0], rows[2]}) || original.Slice(0, 0).Lends(rows) {
+		t.Fatal("unexpected snapshot sharing")
+	}
+	changed := original.At(0)
+	changed.OID = "changed"
+	if original.At(0).OID == changed.OID || !original.Matches(rows) {
+		t.Fatal("row was lent out")
 	}
 }

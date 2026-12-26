@@ -90,7 +90,7 @@ func TestRefsOnlyPreservesHistoryScope(t *testing.T) {
 	if s.current() == nil {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
 	}
-	s.current().scopeRefs = map[string]bool{"refs/heads/a": true}
+	s.current().membership = s.current().membership.WithVisible(map[string]bool{"refs/heads/a": true})
 	s.current().sidebar = s.current().sidebar.WithMode("仅引用")
 	s.current().sidebar = s.current().sidebar.WithCollapsed(map[string]bool{})
 	if s.current() == nil {
@@ -244,7 +244,7 @@ func TestSidebarDisplayModesAndLegacyRestore(t *testing.T) {
 	if s.current() == nil {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
 	}
-	s.current().scopeRefs = map[string]bool{"inside": true, "hidden": true}
+	s.current().membership = s.current().membership.WithVisible(map[string]bool{"inside": true, "hidden": true})
 	if s.current() == nil {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
 	}

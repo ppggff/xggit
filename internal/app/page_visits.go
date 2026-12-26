@@ -29,10 +29,10 @@ func currentVisit(p *page) visit {
 }
 
 func visitAlreadyObserved(n *navigation, p *page) bool {
-	if len(n.visits) == 0 || n.index < 0 || n.index >= len(n.visits) {
+	if n.Len() == 0 || n.Index() < 0 || n.Index() >= n.Len() {
 		return false
 	}
-	v := n.visits[n.index]
+	v := n.At(n.Index())
 	sameWindow := v.commits.Len() == p.timeline.Len() && v.more == p.timeline.More() && v.historyGeneration == p.primaryJob.Seq && reflect.DeepEqual(v.query, p.timeline.Query())
 	if sameWindow && p.timeline.Len() > 0 {
 		sameWindow = v.commits.Key() == p.timeline.CommitKey()
@@ -45,7 +45,6 @@ func visitAlreadyObserved(n *navigation, p *page) bool {
 }
 
 func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, verified *gitread.Repo) error {
-	n := &s.navigation
 	repo := v.page.repo
 	if verified != nil {
 		repo = verified
@@ -130,9 +129,9 @@ func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, ve
 	}
 	if !a.publishReadLifecycle(e, "navigation.applied", before, after, func() {
 		opening.install()
-		n.index = next
+		s.navigation = s.navigation.AtIndex(next)
 		if created {
-			n.visits[next] = v
+			s.navigation = s.navigation.Replaced(next, v)
 		}
 		if cold {
 			copy := *v.saved
@@ -201,11 +200,11 @@ func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, ve
 
 func (a *App) stepVisit(e *cmdexec.Execution, s *session, delta int) error {
 	n := &s.navigation
-	if !n.can(delta) {
+	if !n.Can(delta) {
 		return nil
 	}
-	next := n.index + delta
-	v := n.visits[next]
+	next := n.Index() + delta
+	v := n.At(next)
 	if v.page == nil || !s.pages.Contains(v.page) && !s.isWorktreeMain(v.page) {
 		return fmt.Errorf("回访页面已关闭")
 	}
@@ -213,7 +212,7 @@ func (a *App) stepVisit(e *cmdexec.Execution, s *session, delta int) error {
 	// inside this execution before moving the cursor or replacing the first slot.
 	if !s.pages.Contains(v.page) && v.page.restoreParked() && v.page.restoreLocation() != v.page.repo.Location() {
 		location, identity := v.page.restoreLocation(), s.repo.Identity()
-		index, focus := n.index, a.navigationFocus()
+		index, focus := n.Index(), a.navigationFocus()
 		a.taskNamed(&s.workJob, location, "restore-worktree", func(ctx context.Context) (func(), error) {
 			r, err := gitread.Open(ctx, location)
 			if err != nil {
@@ -223,7 +222,7 @@ func (a *App) stepVisit(e *cmdexec.Execution, s *session, delta int) error {
 				return nil, fmt.Errorf("工作树已不属于原仓库")
 			}
 			return func() {
-				if !a.sessions.Contains(s) || a.navigationFocus() != focus || n.index != index || !n.can(delta) || n.visits[next].page != v.page || n.visits[next].saved != v.saved || s.workPages[r.Path] != v.page {
+				if !a.sessions.Contains(s) || a.navigationFocus() != focus || n.Index() != index || !n.Can(delta) || n.At(next).page != v.page || n.At(next).saved != v.saved || s.workPages[r.Path] != v.page {
 					a.commandContentFailure(fmt.Errorf("回访目标已变化"))
 					return
 				}

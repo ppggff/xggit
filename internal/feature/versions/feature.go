@@ -10,7 +10,7 @@ const (
 	selectCommand    = "navigation.files.select"
 	cancelCommand    = "navigation.files.cancel"
 	closeCommand     = "navigation.files.close"
-	// ActivateCommand opens the file that is selected. The application has it.
+	// ActivateCommand opens the file that is selected.
 	ActivateCommand = "navigation.files.activate"
 )
 
@@ -63,6 +63,11 @@ func Feature() feature.Feature[Host] {
 				ID: "navigation.files.select", Title: "选择版本文件路径", Action: "version-files", Parameters: []feature.Parameter{path, token},
 				Needs: feature.NeedsRepository, FrontOnly: true, Admission: feature.AdmitResolved, Availability: Available, State: StateID, Result: feature.ResultReading,
 			}, selectFile),
+			feature.NewCommand(feature.Definition{
+				ID: "navigation.files.activate", Title: "打开选中的版本文件", Action: "version-files",
+				Parameters: []feature.Parameter{text("path", "版本内完整文件路径"), {Name: "kind", Title: "文件跳转方式", Type: "string", Enum: kinds}, token},
+				Needs:      feature.NeedsRepository, Async: true, Candidate: true, Admission: feature.AdmitExplicitOwner, Availability: Available, State: StateID, Result: feature.ResultReading,
+			}, activate),
 			feature.NewCommand(feature.Definition{
 				ID: "navigation.files.cancel", Title: "取消版本文件查询", Action: "version-files", Parameters: []feature.Parameter{token},
 				Admission: feature.AdmitResolved, Availability: Available, State: StateID, Result: feature.ResultReading,

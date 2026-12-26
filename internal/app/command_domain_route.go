@@ -97,7 +97,7 @@ func bindFeature[H feature.Host](f feature.Feature[H], host func(availabilityCon
 			}}})
 			continue
 		}
-		out.commands = append(out.commands, featureCommand{Definition: d, route: commandRoute{candidate: d.Candidate, arguments: c.Arguments(), accepts: commandIDs(d.ID), results: []feature.ResultID{d.Result}, prepare: func(a *App, req UICommandRequest, args cmdexec.Args) (*preparedCommand, error) {
+		out.commands = append(out.commands, featureCommand{Definition: d, route: commandRoute{candidate: d.Candidate, checkTypes: d.CheckTypes, arguments: c.Arguments(), accepts: commandIDs(d.ID), results: []feature.ResultID{d.Result}, prepare: func(a *App, req UICommandRequest, args cmdexec.Args) (*preparedCommand, error) {
 			if a.closing {
 				return nil, fmt.Errorf("应用正在关闭")
 			}
@@ -218,7 +218,11 @@ func prepareFeatureIntent[H feature.Host](h H, intent feature.Intent[H], invocat
 				return nil, err
 			}
 			k.OnTerminal = v.Release
-			e := cmdexec.New(result, k, intent)
+			var target any = intent
+			if f, ok := intent.(interface{ executionIntent() any }); ok {
+				target = f.executionIntent()
+			}
+			e := cmdexec.New(result, k, target)
 			if coordinated {
 				work.bindExecution(e)
 			}
@@ -302,5 +306,37 @@ func coordinateSelection[H feature.Host](a *App, v *historySelectionIntent) feat
 	return &linkedCommand[H, historySelectionIntent]{value: v, invocation: invocation, start: a.beginHistorySelection, apply: func(e *cmdexec.Execution) error { return a.applyHistorySelection(e, v) }}
 }
 func coordinateLocation[H feature.Host](a *App, v *historyLocationIntent) feature.Intent[H] {
-	return &linkedCommand[H, historyLocationIntent]{value: v, invocation: commandInvocation{owner: v.owner}, start: a.beginHistoryLocation, apply: a.applyHistoryLocation, release: v.release}
+	return coordinateLocationAction[H](a, v, "")
+}
+func coordinateLocationAction[H feature.Host](a *App, v *historyLocationIntent, action string) feature.Intent[H] {
+	return &linkedCommand[H, historyLocationIntent]{value: v, invocation: commandInvocation{owner: v.owner, action: action}, start: a.beginHistoryLocation, apply: a.applyHistoryLocation, release: v.release}
+}
+
+// A tree or sidebar command may resolve to another feature. Keep the
+// destination's original typed intent on the single execution, so readers,
+// cancellation and undo see precisely the same owner as a direct invocation.
+type forwardedIntent[H, T feature.Host] struct {
+	host       T
+	target     feature.Intent[T]
+	invocation commandInvocation
+}
+
+func forwardIntent[H, T feature.Host](h T, v feature.Intent[T], owner *session, action string) feature.Intent[H] {
+	invocation := commandInvocation{owner: owner, action: action}
+	return &forwardedIntent[H, T]{host: h, target: v, invocation: invocation}
+}
+func (v *forwardedIntent[H, T]) commandContext() commandInvocation { return v.invocation }
+func (v *forwardedIntent[H, T]) executionIntent() any              { return v.target }
+func (v *forwardedIntent[H, T]) bindExecution(e *cmdexec.Execution) {
+	if work, ok := v.target.(coordinatedIntent); ok {
+		work.bindExecution(e)
+	}
+}
+func (v *forwardedIntent[H, T]) Start(H) (feature.Start, error) { return v.target.Start(v.host) }
+func (v *forwardedIntent[H, T]) Apply(_ H, e *cmdexec.Execution) error {
+	return v.target.Apply(v.host, e)
+}
+
+func linkSidebar[H feature.Host](a *App, v *sidebarInteractionIntent) feature.Intent[H] {
+	return &linkedCommand[H, sidebarInteractionIntent]{value: v, invocation: commandInvocation{owner: v.owner, applicationControl: true}, start: a.beginSidebarInteraction, apply: a.applySidebarInteraction}
 }

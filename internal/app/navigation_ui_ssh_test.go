@@ -57,7 +57,7 @@ func TestNavigationUIRealSSHDerivedReadFailureRetryAndModeCancellation(t *testin
 		t.Fatal("derived read borrowed execution/root")
 	}
 	receiveProfileCallback(t, q)()
-	if s.current().referenceJob.Busy || s.current().referenceJob.Err != "" || len(s.current().scopeRefs) == 0 || len(a.commands.order) != roots {
+	if s.current().referenceJob.Busy || s.current().referenceJob.Err != "" || len(s.current().membership.Visible()) == 0 || len(a.commands.order) != roots {
 		t.Fatal("actual remote membership missing", s.current().referenceJob.Err)
 	}
 	// An actual remote error queued for the old page instance cannot become the
@@ -83,7 +83,7 @@ func TestNavigationUIRealSSHDerivedReadFailureRetryAndModeCancellation(t *testin
 	}
 	a.maintainSidebarReferenceReads()
 	receiveProfileCallback(t, q)()
-	if s.current().referenceJob.Err != "" || len(s.current().scopeRefs) == 0 {
+	if s.current().referenceJob.Err != "" || len(s.current().membership.Visible()) == 0 {
 		t.Fatal("new page lifetime failed remote retry", s.current().referenceJob.Err)
 	}
 	f.remote(t, "printf slow > "+owned+"/mode")
@@ -110,7 +110,7 @@ func TestNavigationUIRealSSHDerivedReadFailureRetryAndModeCancellation(t *testin
 	roots = len(a.commands.order)
 	a.maintainSidebarReferenceReads()
 	receiveProfileCallback(t, q)()
-	if s.current().referenceJob.Busy || s.current().referenceJob.Err != "" || s.current().referenceKey != "" || s.current().scopeRefs != nil || len(a.commands.order) != roots {
+	if s.current().referenceJob.Busy || s.current().referenceJob.Err != "" || s.current().membership.Key() != "" || s.current().membership.Visible() != nil || len(a.commands.order) != roots {
 		t.Fatal("mode switch retained or published canceled derived task")
 	}
 	for _, pid := range pids {

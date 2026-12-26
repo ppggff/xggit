@@ -22,6 +22,62 @@ type controllerRule struct {
 }
 
 var controllerRules = map[string]controllerRule{
+	"xggit/internal/feature/navigator.Model": {free: []string{"Context", "Row", "Total", "Position", "ReadingVersion", "RevealSerial", "FocusSerial", "RevealIndex", "Focus", "Dirty", "SourceIncludesCommits", "Err", "Revision", "InputSession", "Count", "Candidate", "Match", "Matches", "EffectiveSelection", "Summary", "Source", "HasSourceHead"}, steps: map[string][]string{
+		"WithDirty":    {"app/catalog_activation_commands.go:*App.installCatalogActivation", "app/catalog_closure_commands.go:*App.applyCatalogClosure", "app/catalog_model.go:*App.syncCatalogNames", "app/catalog_profiles.go:sharedProfiles.Settle", "app/catalog_source_execution.go:*App.installCatalogSource", "app/reading.go:*App.syncReadingSettings"},
+		"Failed":       {"app/navigator_actions.go:*App.executeNavigator"},
+		"Closed":       {"app/auxiliary_commands.go:*App.resolveAuxiliary"},
+		"Restored":     {"app/workspace_state.go:*App.restorePanels"},
+		"Rebound":      {"app/workspace_state.go:*App.restoreNavigatorContext"},
+		"Prepare":      {"app/navigation_input_commands.go:navigatorHost.Panel"},
+		"Presented":    {"app/navigation_host.go:*App.consumeNavigatorReport"},
+		"Presentation": {"app/navigation_host.go:*App.prepareNavigatorPresentation"},
+	}},
+	"xggit/internal/feature/navigator.Trail": {free: []string{"Index", "Len", "Can", "At", "All"}, steps: map[string][]string{
+		"Push":        {"app/navigation.go:pushVisit"},
+		"Replaced":    {"app/navigation.go:replaceVisit", "app/page_visits.go:*App.applyVisit"},
+		"AtIndex":     {"app/page_visits.go:*App.applyVisit"},
+		"WithoutPage": {"app/page_slots.go:*App.retirePage"},
+		"Update":      {"app/navigation.go:releaseSupersededWindows", "app/navigation.go:shareWindow"},
+	}},
+	"xggit/internal/feature/navigator.Recents": {free: []string{"Save", "Len", "At", "All", "MarshalJSON", "SameEntries"}, steps: map[string][]string{
+		"Remember": {"app/navigator_actions.go:*App.installNavigatorVisit"},
+	}},
+	"xggit/internal/feature/navigator.Pending": {free: []string{"Current"}, steps: map[string][]string{
+		"Arrived": {"app/navigator_actions.go:*App.navigatorArrived"},
+	}},
+	"xggit/internal/feature/sidebar.State": {free: []string{"Save", "Checkpoint", "MarshalJSON", "Filter", "Sort", "Mode", "Cursor", "Collapsed", "FilterCollapsed", "Closed", "Recorded", "Orders", "Order", "Group", "Scope", "FoldersFirst", "BaseOrder", "ModeID"}, steps: map[string][]string{
+		"WithMode":            {"app/session.go:*App.restoreSession", "app/related_references.go:*App.openRelatedReferences"},
+		"WithSort":            {"app/session.go:*App.restoreSession", "app/catalog_activation_commands.go:newRepositorySession"},
+		"WithOrders":          {"app/session.go:*App.restoreSession"},
+		"WithOrder":           {"app/favorites_host.go:arrangedFavorites"},
+		"WithFilter":          {"app/session.go:*App.restoreSession"},
+		"WithCursor":          {"app/session.go:*App.restoreSession", "app/page_creation_commands.go:*App.applyPageSidebarCursor", "app/sidebar_commands.go:*App.cachedSidebarRows", "app/sidebar_location.go:*App.installSidebarCursor", "app/tag_pages.go:tagHost.selectRow"},
+		"WithCollapsed":       {"app/session.go:*App.restoreSession", "app/sidebar_commands.go:*App.resolveSidebarInteraction"},
+		"WithFilterCollapsed": {"app/session.go:*App.restoreSession", "app/sidebar_commands.go:*App.resolveSidebarInteraction"},
+		"OpeningAll":          {"app/sidebar_commands.go:*App.sidebarContainerRows"},
+		"Prepare":             {"app/sidebar_commands.go:*App.resolveSidebarInteraction"},
+	}},
+	"xggit/internal/feature/sidebar.Reading": {free: []string{"Position", "Version", "Serial", "Index", "Cursor"}, steps: map[string][]string{
+		"Restored": {"app/session.go:*App.restoreSession"},
+		"At":       {"app/sidebar_list.go:*App.captureSidebarComponentReading", "app/sidebar_list.go:*App.consumeSidebarReport"},
+		"Showing":  {"app/page_creation_commands.go:*App.applyPageSidebarCursor", "app/sidebar_list.go:*App.prepareSidebarPresentation", "app/sidebar_location.go:*App.installSidebarCursor", "app/tag_pages.go:tagHost.selectRow"},
+	}},
+	"xggit/internal/feature/sidebar.Membership": {free: []string{"Key", "Visible", "Allows", "Reading"}, steps: map[string][]string{
+		"Invalidated": {"app/external_pages.go:*App.installExternalObservation", "app/page_values.go:*session.installPageMetadata", "app/sidebar_reference_read.go:*App.installSidebarReferenceRead", "app/sidebar_reference_read.go:*App.maintainSidebarReferenceReads"},
+		"Delivered":   {"app/sidebar_reference_read.go:*App.installSidebarReferenceRead"},
+	}},
+	"xggit/internal/feature/sidebar.Interaction": {free: []string{}, steps: map[string][]string{
+		"Targets": {"app/sidebar_commands.go:*App.resolveSidebarInteraction"},
+		"Effects": {"app/sidebar_commands.go:*App.applySidebarInteraction"},
+		"Install": {"app/sidebar_commands.go:*App.applySidebarInteraction"},
+	}},
+	"xggit/internal/feature/sidebar.ReferenceRead": {free: []string{}, steps: map[string][]string{
+		"Read": {"app/sidebar_reference_read.go:*App.maintainSidebarReferenceReads"},
+	}},
+	"xggit/internal/feature/sidebar.Checkpoint": {free: []string{}, steps: map[string][]string{
+		"Install": {"app/page_sidebar_state.go:restorePageSidebar"},
+	}},
+
 	"xggit/internal/feature/discussion.State": {
 		free: []string{"HasList", "List", "Mount", "FindRevision", "Editing", "Thread", "Open", "HistoryOpen", "HistoryThread", "HistoryConfirm", "HistoryConfirmRevision", "Expanded", "Collapsed", "Position", "Reading", "Panel", "View", "ReplacesMount", "Line", "Comment", "Checkpoint"},
 		steps: map[string][]string{
@@ -655,15 +711,19 @@ var controllerRules = map[string]controllerRule{
 // openings are the commands of a feature that the application begins as part
 // of its own.
 var openings = map[string][]string{
-	"xggit/internal/feature/discussion.Todo":     {"app/app.go:newPage"},
-	"xggit/internal/feature/discussion.Resolve":  {"feature/discussion/commands.go:prepare", "feature/discussion/prepare.go:Resolve", "feature/discussion/view.go:*Change.prepareView"},
-	"xggit/internal/feature/discussion.Current":  {"app/collaboration_projection.go:*App.collaborationViewState"},
-	"xggit/internal/feature/history.Track":       {"app/history_scan.go:*page.ensureLocateScan"},
-	"xggit/internal/feature/history.Canceled":    {"app/history_locate.go:*page.historyLocateAction"},
-	"xggit/internal/feature/history.ReadPreview": {"app/history_scan.go:*App.readFindPreview"},
-	"xggit/internal/feature/history.PrepareFind": {"app/list_find.go:*page.historyFindPlan"},
-	logsFeature + ".OpenLinked":                  {"app/operations_pages.go:operationsHost.Diagnostics"},
-	logsFeature + ".CloseConsole":                {"app/auxiliary_commands.go:*App.resolveAuxiliary"},
+	"xggit/internal/feature/sidebar.StartMembership": {"app/sidebar_reference_read.go:*App.maintainSidebarReferenceReads"},
+	"xggit/internal/feature/sidebar.ReferenceOrder":  {"app/sidebar_order.go:*App.sortedRefs"},
+	"xggit/internal/feature/navigator.RestoreTrail":  {"app/workspace_navigation.go:restoreTrail"},
+	"xggit/internal/feature/navigator.NewBuilder":    {"app/navigator_sources.go:*App.collectNavigatorSources"},
+	"xggit/internal/feature/discussion.Todo":         {"app/app.go:newPage"},
+	"xggit/internal/feature/discussion.Resolve":      {"feature/discussion/commands.go:prepare", "feature/discussion/prepare.go:Resolve", "feature/discussion/view.go:*Change.prepareView"},
+	"xggit/internal/feature/discussion.Current":      {"app/collaboration_projection.go:*App.collaborationViewState"},
+	"xggit/internal/feature/history.Track":           {"app/history_scan.go:*page.ensureLocateScan"},
+	"xggit/internal/feature/history.Canceled":        {"app/history_locate.go:*page.historyLocateAction"},
+	"xggit/internal/feature/history.ReadPreview":     {"app/history_scan.go:*App.readFindPreview"},
+	"xggit/internal/feature/history.PrepareFind":     {"app/list_find.go:*page.historyFindPlan"},
+	logsFeature + ".OpenLinked":                      {"app/operations_pages.go:operationsHost.Diagnostics"},
+	logsFeature + ".CloseConsole":                    {"app/auxiliary_commands.go:*App.resolveAuxiliary"},
 
 	catalogFeature + ".Close": {"app/auxiliary_commands.go:*App.resolveAuxiliary", "app/panel_open_commands.go:*App.resolvePanelOpen", "feature/catalog/window.go:prepareOpen"},
 	catalogFeature + ".Fill":  {"app/catalog_folders.go:catalogFolders.Fill", "feature/catalog/edit.go:prepareDraft"},
@@ -776,6 +836,22 @@ var discussionWriters = map[string][]string{
 	"xggit/internal/feature/discussion.Management": {"app/management_collaboration.go:*App.beginManagementDraftRestore", "app/management_collaboration.go:*App.settleManagementDraftRestore", "app/management_host.go:*App.consumeManagementReport", "app/collaboration_management.go:*App.applyPagelessCollaboration"},
 }
 
+// A model can be replaced only where its owner accepts a value. Address
+// capture is narrower: only a running report or step follows live changes.
+var navigationWriters = map[string][]string{
+	"xggit/internal/feature/navigator.Model":    {"app/catalog_activation_commands.go:*App.installCatalogActivation", "app/catalog_closure_commands.go:*App.applyCatalogClosure", "app/catalog_model.go:*App.syncCatalogNames", "app/catalog_profiles.go:sharedProfiles.Settle", "app/catalog_source_execution.go:*App.installCatalogSource", "app/reading.go:*App.syncReadingSettings", "app/auxiliary_commands.go:*App.resolveAuxiliary", "app/navigation_host.go:*App.prepareNavigatorPresentation", "app/navigation_host.go:*App.consumeNavigatorReport", "app/navigation_input_commands.go:navigatorHost.Panel", "app/navigator_actions.go:*App.executeNavigator", "app/workspace_state.go:*App.restoreNavigatorContext", "app/workspace_state.go:*App.restorePanels"},
+	"xggit/internal/feature/navigator.Trail":    {"app/navigation_receipts.go:*App.projectTrail", "app/navigation_receipts.go:*App.updateNavigationReading", "app/navigation_receipts.go:*App.reconcileNavigationPage", "app/page_visits.go:*App.applyVisit", "app/page_slots.go:*App.retirePage", "app/source_navigation.go:*App.installSessionState", "app/workspace_navigation.go:restoreTrail"},
+	"xggit/internal/feature/navigator.Recents":  {"app/navigator_actions.go:*App.installNavigatorVisit"},
+	"xggit/internal/feature/navigator.Pending":  {"app/history_location_execution.go:*App.applyHistoryLocation", "app/navigator_actions.go:*App.navigatorArrived"},
+	"xggit/internal/feature/sidebar.State":      {"app/catalog_activation_commands.go:newRepositorySession", "app/favorites_host.go:favoritesHost.Save", "app/page_creation_commands.go:*App.applyPageSidebarCursor", "app/page_sidebar_state.go:restorePageSidebar", "app/related_references.go:*App.openRelatedReferences", "app/session.go:*App.restoreSession", "app/sidebar_commands.go:*App.applySidebarInteraction", "app/sidebar_commands.go:*App.resolveSidebarInteraction", "app/sidebar_commands.go:*App.sidebarContainerRows", "app/sidebar_host.go:sidebarHost.Install", "app/sidebar_location.go:*App.installSidebarCursor", "app/sidebar_order.go:*App.buildSidebarRows", "app/tag_pages.go:tagHost.selectRow"},
+	"xggit/internal/feature/sidebar.Reading":    {"app/page_creation_commands.go:*App.applyPageSidebarCursor", "app/sidebar_list.go:*App.prepareSidebarPresentation", "app/sidebar_location.go:*App.installSidebarCursor", "app/tag_pages.go:tagHost.selectRow", "app/page_sidebar_state.go:restorePageSidebar", "app/session.go:*App.restoreSession", "app/sidebar_commands.go:*App.applySidebarInteraction", "app/sidebar_list.go:*App.captureSidebarComponentReading", "app/sidebar_list.go:*App.consumeSidebarReport"},
+	"xggit/internal/feature/sidebar.Membership": {"app/external_pages.go:*App.installExternalObservation", "app/page_values.go:*session.installPageMetadata", "app/sidebar_reference_read.go:*App.installSidebarReferenceRead", "app/sidebar_reference_read.go:*App.maintainSidebarReferenceReads"},
+}
+var navigationAddresses = map[string][]string{
+	"xggit/internal/feature/navigator.Model": {"app/navigation_host.go:*App.consumeNavigatorReport"},
+	"xggit/internal/feature/navigator.Trail": {"app/page_visits.go:*App.stepVisit"},
+}
+
 // checkFeatureControllers judges by type, so that another name for the
 // application or for a controller does not get around it.
 func checkFeatureControllers(r *Report, packages []*appsource.Package) {
@@ -808,6 +884,9 @@ func checkFeatureControllers(r *Report, packages []*appsource.Package) {
 						if pkg.Path == "xggit/internal/app" {
 							switch ast.Unparen(expr).(type) {
 							case *ast.SelectorExpr, *ast.StarExpr:
+								if writers := navigationWriters[typeName(pkg.Info.TypeOf(expr))]; writers != nil && !slices.Contains(writers, owner) {
+									issue("replaces navigation state")
+								}
 								if writers := discussionWriters[typeName(pkg.Info.TypeOf(expr))]; writers != nil && !slices.Contains(writers, owner) {
 									issue("replaces discussion state")
 								}
@@ -852,6 +931,12 @@ func checkFeatureControllers(r *Report, packages []*appsource.Package) {
 							issue("given a state that does not follow from its own")
 						}
 					case *ast.UnaryExpr:
+						if v.Op == token.AND && pkg.Path == "xggit/internal/app" {
+							name := typeName(pkg.Info.TypeOf(v.X))
+							if navigationWriters[name] != nil && !slices.Contains(navigationAddresses[name], owner) {
+								issue("shares navigation state")
+							}
+						}
 						if v.Op == token.AND && pkg.Path == "xggit/internal/app" && discussionWriters[typeName(pkg.Info.TypeOf(v.X))] != nil {
 							issue("shares discussion state")
 						}

@@ -48,8 +48,8 @@ func TestSidebarReferenceReadHasOwnBindingAndActualMembership(t *testing.T) {
 		t.Fatal("derived reading borrowed unrelated execution or binding")
 	}
 	receiveProfileCallback(t, q)()
-	if owner.current().referenceJob.Busy || owner.current().referenceJob.Err != "" || !reflect.DeepEqual(expected, owner.current().scopeRefs) || len(a.commands.order) != roots {
-		t.Fatal("actual reference membership not installed", owner.current().referenceJob.Err, owner.current().scopeRefs, expected)
+	if owner.current().referenceJob.Busy || owner.current().referenceJob.Err != "" || !reflect.DeepEqual(expected, owner.current().membership.Visible()) || len(a.commands.order) != roots {
+		t.Fatal("actual reference membership not installed", owner.current().referenceJob.Err, owner.current().membership.Visible(), expected)
 	}
 	generation := owner.current().referenceJob.Seq
 	a.maintainSidebarReferenceReads()
@@ -84,7 +84,7 @@ func TestSidebarReferenceReadLateResultCannotReplaceChangedPageOrQuery(t *testin
 				owner.current().sidebar = owner.current().sidebar.WithMode("全部")
 			}
 			callback()
-			if owner.current().scopeRefs != nil || len(a.commands.order) != roots {
+			if owner.current().membership.Visible() != nil || len(a.commands.order) != roots {
 				t.Fatal("late reference result changed replacement state")
 			}
 		})
@@ -101,13 +101,13 @@ func TestSidebarReferenceReadCancellationRejectsQueuedResultAndRestartsExplicitL
 	owner.current().sidebar = owner.current().sidebar.WithMode("全部")
 	a.maintainSidebarReferenceReads()
 	late()
-	if owner.current().referenceJob.Busy || owner.current().referenceKey != "" || owner.current().scopeRefs != nil || owner.current().referenceJob.Seq == generation {
+	if owner.current().referenceJob.Busy || owner.current().membership.Key() != "" || owner.current().membership.Visible() != nil || owner.current().referenceJob.Seq == generation {
 		t.Fatal("leaving reference mode retained old read")
 	}
 	owner.current().sidebar = owner.current().sidebar.WithMode("仅引用")
 	a.maintainSidebarReferenceReads()
 	receiveProfileCallback(t, q)()
-	if owner.current().referenceJob.Err != "" || owner.current().scopeRefs == nil {
+	if owner.current().referenceJob.Err != "" || owner.current().membership.Visible() == nil {
 		t.Fatal("new derived lifetime could not read after cancellation", owner.current().referenceJob.Err)
 	}
 }
@@ -136,7 +136,7 @@ func TestSidebarReferenceLateFailureCannotPublishIntoReplacement(t *testing.T) {
 				a.prefs.GitExecutable = ""
 			}
 			late()
-			if owner.current().referenceJob.Err != "" || owner.current().scopeRefs != nil || len(a.commands.order) != roots {
+			if owner.current().referenceJob.Err != "" || owner.current().membership.Visible() != nil || len(a.commands.order) != roots {
 				t.Fatal("old failure poisoned replacement through generic settlement", owner.current().referenceJob.Err)
 			}
 		})
@@ -164,11 +164,11 @@ func TestSidebarReferenceLoadingOrRestoringTargetImmediatelyCancelsOldLifetime(t
 				owner.pages.SelectAt(owner.pages.Len() - 1)
 			}
 			a.maintainSidebarReferenceReads()
-			if !stopped || owner.current().referenceJob.Busy || owner.current().referenceJob.Seq == generation || owner.current().referenceKey != "" {
+			if !stopped || owner.current().referenceJob.Busy || owner.current().referenceJob.Seq == generation || owner.current().membership.Key() != "" {
 				t.Fatal("new target loading retained old IO lifetime")
 			}
 			late()
-			if owner.current().scopeRefs != nil || owner.current().referenceJob.Err != "" {
+			if owner.current().membership.Visible() != nil || owner.current().referenceJob.Err != "" {
 				t.Fatal("old result entered loading/recovered target")
 			}
 		})

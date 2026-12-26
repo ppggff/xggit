@@ -123,8 +123,8 @@ func TestKeyboardSidebarCursorIdentityAndCommands(t *testing.T) {
 	settleKeyboard(tt)
 	tt.Key(0, ui.KeyDown)
 	settleKeyboard(tt)
-	if s.current().sideCursor != 0 || s.current().sidebar.Cursor() != sidebarRowKey(s.current().sidebarRows[0]) {
-		t.Fatal("sidebar cursor did not move", s.current().sideCursor)
+	if s.current().sideReading.Cursor() != 0 || s.current().sidebar.Cursor() != sidebarRowKey(s.current().sidebarRows[0]) {
+		t.Fatal("sidebar cursor did not move", s.current().sideReading.Cursor())
 	}
 	// Activate a group through the same stable command used by keyboard and clicks.
 	var key string
@@ -135,17 +135,17 @@ func TestKeyboardSidebarCursorIdentityAndCommands(t *testing.T) {
 	}
 	themeRun(t, a, "sidebar.navigate", cmdexec.Args{Direction: "activate", Target: key})
 	settleKeyboard(tt)
-	if !sidebarClosed(s, "BRANCHES") {
+	if !s.current().sidebar.Closed("BRANCHES") {
 		t.Fatal("Enter group action")
 	}
 	tt.Key(0, ui.KeyRight)
 	settleKeyboard(tt)
-	if sidebarClosed(s, "BRANCHES") {
+	if s.current().sidebar.Closed("BRANCHES") {
 		t.Fatal("Right did not open")
 	}
 	tt.Key(0, ui.KeyLeft)
 	settleKeyboard(tt)
-	if !sidebarClosed(s, "BRANCHES") {
+	if !s.current().sidebar.Closed("BRANCHES") {
 		t.Fatal("Left did not close")
 	}
 	a.captureSessions()
@@ -155,8 +155,8 @@ func TestKeyboardSidebarCursorIdentityAndCommands(t *testing.T) {
 	s.current().sidebarRows = []sideRow{{Kind: "branch", Target: "other"}, {Header: true, Target: "BRANCHES", Group: "BRANCHES"}}
 	key = sidebarRowKey(s.current().sidebarRows[1])
 	s.current().sidebar = s.current().sidebar.WithCursor(key)
-	s.current().sideCursor = sidebarCursorIndex(s.current().sidebarRows, s.current().sidebar.Cursor())
-	if s.current().sideCursor != 1 {
+	s.current().sideReading = s.current().sideReading.Showing(sidebarCursorIndex(s.current().sidebarRows, s.current().sidebar.Cursor()))
+	if s.current().sideReading.Cursor() != 1 {
 		t.Fatal("identity not restored after reorder")
 	}
 	before := s.current().sidebar.Cursor()
@@ -246,13 +246,13 @@ func TestKeyboardSidebarFallbackIdentityMatchesVisibleCursor(t *testing.T) {
 	}
 	s.current().sidebar = s.current().sidebar.WithCursor("deleted")
 	s.current().sidebarRows = []sideRow{{Header: true, Group: "BRANCHES", Target: "BRANCHES"}}
-	s.current().sideCursor = sidebarCursorIndex(s.current().sidebarRows, s.current().sidebar.Cursor())
-	if s.current().sideCursor != 0 || s.current().sidebar.Cursor() != "deleted" {
+	s.current().sideReading = s.current().sideReading.Showing(sidebarCursorIndex(s.current().sidebarRows, s.current().sidebar.Cursor()))
+	if s.current().sideReading.Cursor() != 0 || s.current().sidebar.Cursor() != "deleted" {
 		t.Fatal("derived fallback wrote requested business selection")
 	}
 	s.current().sidebarRows = nil
-	s.current().sideCursor = sidebarCursorIndex(s.current().sidebarRows, s.current().sidebar.Cursor())
-	if s.current().sideCursor != -1 || s.current().sidebar.Cursor() != "deleted" {
+	s.current().sideReading = s.current().sideReading.Showing(sidebarCursorIndex(s.current().sidebarRows, s.current().sidebar.Cursor()))
+	if s.current().sideReading.Cursor() != -1 || s.current().sidebar.Cursor() != "deleted" {
 		t.Fatal("empty derived list changed requested selection")
 	}
 }
@@ -268,15 +268,15 @@ func TestKeyboardSidebarButtonEnterAndOtherInputRestoration(t *testing.T) {
 	if err := tt.Click(label); err != nil {
 		t.Fatal(err)
 	}
-	if !sidebarClosed(s, "BRANCHES") {
+	if !s.current().sidebar.Closed("BRANCHES") {
 		t.Fatal("group did not close")
 	}
 	// Keep the button focused while its keyboard-list cursor describes another row.
-	s.current().sideCursor = 0
+	s.current().sideReading = s.current().sideReading.Showing(0)
 	s.current().sidebar = s.current().sidebar.WithCursor(sidebarRowKey(s.current().sidebarRows[0]))
 	tt.Key(0, ui.KeyEnter)
 	settleKeyboard(tt)
-	if sidebarClosed(s, "BRANCHES") {
+	if s.current().sidebar.Closed("BRANCHES") {
 		t.Fatal("ancestor Enter swallowed the focused button")
 	}
 	hidden := "page/hidden/query"
@@ -327,7 +327,7 @@ func TestHiddenSidebarReleasesNativeListAndCannotKeepFocus(t *testing.T) {
 	if _, ok := a.navigationUI.SidebarReading(scene); ok || a.UIState().Focus.Region == "sidebar" {
 		t.Fatal("hidden sidebar retained native capability/focus")
 	}
-	if s.current().sidePosition != before.Reading.Position {
+	if s.current().sideReading.Position() != before.Reading.Position {
 		t.Fatal("native release lost accepted reading")
 	}
 }

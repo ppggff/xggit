@@ -87,7 +87,7 @@ func (a *App) applyCatalogClosure(e *cmdexec.Execution, v *catalogClosureIntent)
 	if saved.Wrote {
 		if err := e.Kernel.Commit(cmdkernel.Guard{}, saved.Effects, func() cmdkernel.StateToken {
 			saved.Install(a.catalogHost())
-			a.navigator.dirty = true
+			a.navigator = a.navigator.WithDirty(true)
 			return a.uiStateToken()
 		}); err != nil {
 			return err

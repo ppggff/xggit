@@ -12,12 +12,13 @@ import (
 // publication implementation. Only registration can select a route; none is a
 // catch-all executor. Preparations live only until their original kernel starts.
 type commandRoute struct {
-	arguments reflect.Type // Concrete domain request; nil denotes the existing shared request schema.
-	results   []feature.ResultID
-	accepts   func(string) bool
-	prepare   func(*App, UICommandRequest, cmdexec.Args) (*preparedCommand, error)
-	query     func(*App, UIStateSnapshot, cmdexec.Args) (any, *cmdkernel.Error)
-	candidate bool
+	arguments  reflect.Type // Concrete domain request; nil denotes the existing shared request schema.
+	results    []feature.ResultID
+	accepts    func(string) bool
+	prepare    func(*App, UICommandRequest, cmdexec.Args) (*preparedCommand, error)
+	query      func(*App, UIStateSnapshot, cmdexec.Args) (any, *cmdkernel.Error)
+	candidate  bool
+	checkTypes bool
 }
 type commandInvocation struct {
 	owner              *session
@@ -90,8 +91,6 @@ func buildFormalCommandRoutes() map[commandHandler]commandRoute {
 		handleWorkspace: candidateCommandRoute(typedCommandRoute(workspaceCommand, []feature.ResultID{feature.ResultRepository}, (*App).resolveWorkspace, (*App).newWorkspaceExecution, (*App).applyWorkspace, func(v *workspaceIntent, _ cmdexec.Args) commandInvocation { return commandInvocation{owner: v.owner} })),
 		handleCancel:    {results: []feature.ResultID{feature.ResultCancel}, accepts: commandIDs("task.cancel", "page.cancel"), prepare: prepareCancelCommand},
 
-		handleSidebar:      {results: []feature.ResultID{feature.ResultRepository}, accepts: commandIDs("sidebar.navigate"), prepare: prepareSidebarCommand},
-		handleTree:         {results: []feature.ResultID{feature.ResultReading}, accepts: commandIDs("tree.expand"), prepare: prepareTreeCommand},
 		handleQueryUiState: {results: []feature.ResultID{feature.ResultObservation}, accepts: commandIDs("ui.state"), query: func(_ *App, before UIStateSnapshot, _ cmdexec.Args) (any, *cmdkernel.Error) { return before, nil }},
 		handleQueryUiCommands: {results: []feature.ResultID{feature.ResultObservation}, accepts: commandIDs("ui.commands"), query: func(a *App, _ UIStateSnapshot, _ cmdexec.Args) (any, *cmdkernel.Error) {
 			return a.UICommands(), nil
@@ -181,52 +180,4 @@ func prepareCancelCommand(a *App, req UICommandRequest, args cmdexec.Args) (*pre
 		return nil, err
 	}
 	return prepareTypedCommand(a, v, (*App).newTaskCancelExecution, (*App).applyTaskCancel, commandInvocation{owner: v.ref.owner})
-}
-func prepareSidebarCommand(a *App, req UICommandRequest, args cmdexec.Args) (*preparedCommand, error) {
-	if err := a.validateSidebarNavigation(args); err != nil {
-		return nil, err
-	}
-	locate, err := a.resolveSidebarLocation(args)
-	if err != nil {
-		return nil, err
-	}
-	if locate != nil {
-		return prepareTypedCommand(a, locate, (*App).newHistoryLocationExecution, (*App).applyHistoryLocation, commandInvocation{owner: locate.owner, action: "locate"})
-	}
-	from, opening, owner, err := a.resolveSidebarTag(args)
-	if err != nil {
-		return nil, err
-	}
-	if opening != nil {
-		return prepareFeatureIntent(from, opening, commandInvocation{owner: owner, action: "open-tag"}), nil
-	}
-	lifecycle, err := a.resolveSidebarPageCreation(args)
-	if err != nil {
-		return nil, err
-	}
-	if lifecycle != nil {
-		return prepareTypedCommand(a, lifecycle, (*App).newReadLifecycleExecution, (*App).applyReadLifecycle, lifecycleInvocation(lifecycle, args))
-	}
-	v, err := a.resolveSidebarInteraction(req.ID, args)
-	if err != nil {
-		return nil, err
-	}
-	return prepareTypedCommand(a, v, (*App).newSidebarInteractionExecution, (*App).applySidebarInteraction, commandInvocation{owner: v.owner, applicationControl: true})
-}
-func prepareTreeCommand(a *App, req UICommandRequest, args cmdexec.Args) (*preparedCommand, error) {
-	if args.Tree == "sidebar" {
-		v, err := a.resolveSidebarInteraction(req.ID, args)
-		if err != nil {
-			return nil, err
-		}
-		return prepareTypedCommand(a, v, (*App).newSidebarInteractionExecution, (*App).applySidebarInteraction, commandInvocation{owner: v.owner, applicationControl: true})
-	}
-	if args.Tree == "files" {
-		owner, h, intent, err := a.resolveFileFolders(args)
-		if err != nil {
-			return nil, err
-		}
-		return prepareFeatureIntent(h, intent, commandInvocation{owner: owner}), nil
-	}
-	return nil, fmt.Errorf("missing tree target contract")
 }

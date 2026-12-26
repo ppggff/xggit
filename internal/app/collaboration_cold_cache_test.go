@@ -8,6 +8,7 @@ import (
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
+	"xggit/internal/feature/navigator"
 )
 
 func TestCollaborationColdCachePublication(t *testing.T) {
@@ -35,7 +36,7 @@ func TestCollaborationColdCachePublication(t *testing.T) {
 						applyPageInputs(cold, saved)
 						cold.awaitRestore(&saved)
 						s.pages.Append(cold)
-						args = cmdexec.Args{Target: recentPageID(visit)}
+						args = cmdexec.Args{Target: navigator.RecordID(visit)}
 						command = "navigation.recent.open"
 					} else if route == "history.locate" {
 						args.Target = p.commit.Parents[0]

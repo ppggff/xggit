@@ -1,5 +1,7 @@
 package app
 
+// Native mount. Resolve reported menu and toolbar identities within a frame.
+
 import (
 	"fmt"
 	"slices"

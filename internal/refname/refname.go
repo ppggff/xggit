@@ -117,8 +117,26 @@ func (x *Index) Matches(refs []gitread.Ref, worktrees []gitread.Worktree) bool {
 	return x != nil && slices.Equal(x.refs, refs) && slices.Equal(x.worktrees, worktrees)
 }
 
-// Refs is shared with every reader and must not be changed.
-func (x *Index) Refs() []gitread.Ref { return x.refs }
+// Refs is a read-only view of the index. Sorting an already ordered
+// snapshot does not allocate a second reference array.
+type Refs struct{ rows []gitread.Ref }
+
+func (x *Index) Refs() Refs                    { return Refs{x.refs} }
+func (v Refs) Len() int                        { return len(v.rows) }
+func (v Refs) At(i int) gitread.Ref            { return v.rows[i] }
+func (v Refs) Slice(start, end int) Refs       { return Refs{v.rows[start:end:end]} }
+func (v Refs) Matches(rows []gitread.Ref) bool { return slices.Equal(v.rows, rows) }
+func (v Refs) Shares(other Refs) bool          { return v.Lends(other.rows) }
+func (v Refs) Lends(rows []gitread.Ref) bool {
+	return len(v.rows) > 0 && len(rows) > 0 && &v.rows[0] == &rows[0]
+}
+func (v Refs) Sorted(compare func(a, b gitread.Ref) int) Refs {
+	if !slices.IsSortedFunc(v.rows, compare) {
+		v.rows = slices.Clone(v.rows)
+		slices.SortStableFunc(v.rows, compare)
+	}
+	return v
+}
 
 func (x *Index) Lookup(name string) (gitread.Ref, bool) {
 	if i, ok := x.byName[name]; ok {

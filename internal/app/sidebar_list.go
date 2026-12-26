@@ -1,5 +1,7 @@
 package app
 
+// Native mount. Consume detached reports for the originating page.
+
 import (
 	"fmt"
 	"math"
@@ -15,8 +17,8 @@ func (a *App) captureSidebarComponentReading(owner *session) {
 		return
 	}
 	reading, ok := a.navigationUI.SidebarReading(a.sidebarScene(owner))
-	if ok && reading.Reading.Valid(owner.current().sideReadingVersion) {
-		owner.current().sidePosition = reading.Reading.Position
+	if ok && reading.Reading.Valid(owner.current().sideReading.Version()) {
+		owner.current().sideReading = owner.current().sideReading.At(reading.Reading.Position)
 	}
 }
 
@@ -44,8 +46,8 @@ func (a *App) consumeSidebarReport(frame sidebarFrame, report navigationui.Repor
 	}
 	// Upward scrolling briefly reports a negative inset before list re-anchoring.
 	// Keep the last durable pose; do not block a valid semantic action with it.
-	if report.Reading.Version == frame.page.sideReadingVersion && position.Offset >= 0 {
-		frame.page.sidePosition = position
+	if report.Reading.Version == frame.page.sideReading.Version() && position.Offset >= 0 {
+		frame.page.sideReading = frame.page.sideReading.At(position)
 	}
 	expected := frame.token
 	for _, action := range report.Actions {
@@ -105,7 +107,7 @@ func (a *App) consumeSidebarReport(frame sidebarFrame, report navigationui.Repor
 
 func (a *App) prepareSidebarPresentation(owner *session, rows []sideRow) {
 	owner.current().sidebarRows = rows
-	owner.current().sideCursor = sidebarCursorIndex(rows, owner.current().sidebar.Cursor())
+	owner.current().sideReading = owner.current().sideReading.Showing(sidebarCursorIndex(rows, owner.current().sidebar.Cursor()))
 }
 
 func (a *App) renderSidebar(c *ui.Context, owner *session) (sidebarFrame, navigationui.Report) {

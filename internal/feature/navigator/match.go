@@ -1,4 +1,4 @@
-package app
+package navigator
 
 import (
 	"slices"
@@ -8,17 +8,17 @@ import (
 	"xggit/internal/fuzzymatch"
 )
 
-const navigatorVisibleLimit = 50
+const VisibleLimit = 50
 
 // A ranking borrows the input only until the visible rows are copied.
-type navigatorRank struct {
+type ranking[O, P comparable] struct {
 	key   string
 	index int // compact commit index when item is nil
-	item  *navCandidate
+	item  *Candidate[O, P]
 	score int
 }
 
-func navigatorRankBefore(a, b navigatorRank) bool {
+func navigatorRankBefore[O, P comparable](a, b ranking[O, P]) bool {
 	if a.score != b.score {
 		return a.score > b.score
 	}
@@ -26,7 +26,7 @@ func navigatorRankBefore(a, b navigatorRank) bool {
 }
 
 // Keep only the best cap(rows) entries, leaving equal keys in input order.
-func keepNavigatorRank(rows []navigatorRank, row navigatorRank) []navigatorRank {
+func keepNavigatorRank[O, P comparable](rows []ranking[O, P], row ranking[O, P]) []ranking[O, P] {
 	if len(rows) == cap(rows) {
 		last := len(rows) - 1
 		if !navigatorRankBefore(row, rows[last]) {
@@ -38,23 +38,23 @@ func keepNavigatorRank(rows []navigatorRank, row navigatorRank) []navigatorRank 
 	return slices.Insert(rows, at, row)
 }
 
-func rankNavigator(source []navCandidate, query, category string) ([]navMatch, int) {
-	return rankCandidates(source, nil, query, category, nil)
+func Rank[O, P comparable](source []Candidate[O, P], query, category string) ([]Match[O, P], int) {
+	return rankCandidates(source, nil, query, category, Context[O]{}, nil)
 }
 
-func rankCandidates(source []navCandidate, commits *navigatorCommitSource, query, category string, owner *session, locale ...string) ([]navMatch, int) {
+func rankCandidates[O, P comparable](source []Candidate[O, P], commits *CommitSource[O, P], query, category string, owner Context[O], text func(string) string) ([]Match[O, P], int) {
 	query = strings.TrimSpace(query)
 	if strings.HasPrefix(query, ">") {
-		owner = nil
+		owner = Context[O]{}
 		category = "命令"
 		query = strings.TrimSpace(strings.TrimPrefix(query, ">"))
 	}
-	scorer := newNavigatorScorer(query)
+	scorer := newScorer[O, P](query)
 	discovery := query == "" && category == "全部"
-	top := make([]navigatorRank, 0, navigatorVisibleLimit)
-	recent, stars := make([]navigatorRank, 0, 5), make([]navigatorRank, 0, 5)
+	top := make([]ranking[O, P], 0, VisibleLimit)
+	recent, stars := make([]ranking[O, P], 0, 5), make([]ranking[O, P], 0, 5)
 	total := 0
-	add := func(candidates []navCandidate) {
+	add := func(candidates []Candidate[O, P]) {
 		for i := range candidates {
 			v := &candidates[i]
 			if category != "全部" && category != "" {
@@ -77,7 +77,7 @@ func rankCandidates(source []navCandidate, commits *navigatorCommitSource, query
 			if !ok {
 				continue
 			}
-			candidate := navigatorRank{item: v, key: v.ID, score: score}
+			candidate := ranking[O, P]{item: v, key: v.ID, score: score}
 			if discovery && !v.Default {
 				// In the default view the recent quota takes precedence for
 				// an entry that is also starred. Count only eligible rows.
@@ -95,33 +95,33 @@ func rankCandidates(source []navCandidate, commits *navigatorCommitSource, query
 	add(source)
 	top, extra, exact := commits.rank(&scorer, query, category, top)
 	total += extra
-	if owner != nil && query != "" {
+	if owner.present() && query != "" {
 		all := category == "全部" || category == ""
 		switch {
-		case navigatorHash(query) != "":
+		case Hash(query) != "":
 			// A short hash can resolve a commit even when other rows match.
 			if !exact && (all || category == "提交") {
-				add(navDynamicCandidates(source, query, owner, locale...))
+				add(Suggestions[O, P](source, query, owner, text))
 			}
 		case total == 0 && all:
 			// Scoring already proved no source item matches.
-			add(navDynamicCandidates(nil, query, owner, locale...))
+			add(Suggestions[O, P](nil, query, owner, text))
 		case total == 0 && category == "命令":
 			// A match hidden by this category still suppresses suggestions.
-			if more := navDynamicCandidates(source, query, owner, locale...); len(more) != 0 && !commits.hasMatch(&scorer) {
+			if more := Suggestions[O, P](source, query, owner, text); len(more) != 0 && !commits.hasMatch(&scorer) {
 				add(more)
 			}
 		}
 	}
-	for _, group := range [][]navigatorRank{recent, stars} {
+	for _, group := range [][]ranking[O, P]{recent, stars} {
 		total += len(group)
 		for _, candidate := range group {
 			top = keepNavigatorRank(top, candidate)
 		}
 	}
-	rows := make([]navMatch, len(top))
+	rows := make([]Match[O, P], len(top))
 	for i, v := range top {
-		var item navCandidate
+		var item Candidate[O, P]
 		if v.item == nil {
 			item = commits.candidate(v.index, v.key)
 		} else {
@@ -140,27 +140,27 @@ func rankCandidates(source []navCandidate, commits *navigatorCommitSource, query
 			}
 		}
 		slices.Sort(positions)
-		rows[i] = navMatch{item, v.score, slices.Compact(positions)}
+		rows[i] = Match[O, P]{item, v.score, slices.Compact(positions)}
 	}
 	return rows, total
 }
 
 // The buffers belong to one query. Nothing in the returned rows aliases
 // them, and the secondary field is folded only on the first title miss.
-type navigatorScorer struct {
+type scorer[O, P comparable] struct {
 	terms         []fuzzymatch.Text
 	title, detail fuzzymatch.Text
 }
 
-func newNavigatorScorer(query string) navigatorScorer {
-	var s navigatorScorer
+func newScorer[O, P comparable](query string) scorer[O, P] {
+	var s scorer[O, P]
 	for _, word := range strings.Fields(query) {
 		s.terms = append(s.terms, fuzzymatch.Text(nil).AppendLower(word))
 	}
 	return s
 }
 
-func (s *navigatorScorer) score(v *navCandidate) (int, bool) {
+func (s *scorer[O, P]) score(v *Candidate[O, P]) (int, bool) {
 	score := v.Rank
 	if len(s.terms) > 0 {
 		s.title = s.title[:0].AppendLower(v.Title)
@@ -184,7 +184,7 @@ func (s *navigatorScorer) score(v *navCandidate) (int, bool) {
 	return score, true
 }
 
-func (s *navigatorScorer) scoreTerms(detail func(fuzzymatch.Text) fuzzymatch.Text) (int, bool) {
+func (s *scorer[O, P]) scoreTerms(detail func(fuzzymatch.Text) fuzzymatch.Text) (int, bool) {
 	score := 0
 	s.detail = s.detail[:0]
 	for _, word := range s.terms {

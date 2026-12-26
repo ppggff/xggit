@@ -40,13 +40,12 @@ const (
 	availableSettingsOpen feature.AvailabilityID = "settings-open"
 	availableSSHOpen      feature.AvailabilityID = "ssh-open"
 
-	availableResult         feature.AvailabilityID = feature.AvailableResult
-	availableReading        feature.AvailabilityID = "reading"
-	availableQueryRetry     feature.AvailabilityID = "query-retry"
-	availableModal          feature.AvailabilityID = "workspace-modal"
-	availablePresentation   feature.AvailabilityID = "reading-presentation"
-	availableBack           feature.AvailabilityID = "back"
-	availableForward        feature.AvailabilityID = "forward"
+	availableResult     feature.AvailabilityID = feature.AvailableResult
+	availableReading    feature.AvailabilityID = "reading"
+	availableQueryRetry feature.AvailabilityID = "query-retry"
+
+	availablePresentation feature.AvailabilityID = "reading-presentation"
+
 	availableUndo           feature.AvailabilityID = "undo"
 	availableRedo           feature.AvailabilityID = "redo"
 	availableRepositoryOpen feature.AvailabilityID = "repository-open"
@@ -179,21 +178,9 @@ func buildCommandAvailabilityProfiles() map[feature.AvailabilityID]availabilityP
 			return historyResultsDisabled(a.page, d.ID)
 		})),
 		availableQueryRetry: base(availabilityCheck(availableModalTarget), availabilityCheck(func(a availabilityContext, _ commandDefinition) string { return retryQueryDisabled(a.page) })),
-		availableModal:      base(availabilityCheck(availableModalTarget)),
+
 		availablePresentation: base(availabilityCheck(func(a availabilityContext, d commandDefinition) string {
 			return a.readingPresentationAvailability(d.ID, a.page)
-		})),
-		availableBack: base(availabilityCheck(func(a availabilityContext, _ commandDefinition) string {
-			if !a.owner.navigation.can(-1) {
-				return "没有可返回的位置"
-			}
-			return ""
-		})),
-		availableForward: base(availabilityCheck(func(a availabilityContext, _ commandDefinition) string {
-			if !a.owner.navigation.can(1) {
-				return "没有可前进的位置"
-			}
-			return ""
 		})),
 		availableUndo: {rules: []availabilityRule{closing, owner, availabilityFinish(func(a availabilityContext, _ commandDefinition) string {
 			_, reason := a.undoReady(a.owner, false)

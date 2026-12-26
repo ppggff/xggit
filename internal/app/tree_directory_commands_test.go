@@ -175,11 +175,11 @@ func TestDirectoryExplicitBackgroundAndSidebarParity(t *testing.T) {
 	for _, row := range a.sideRows(s) {
 		if row.Header {
 			readRun(t, a, wait, "tree.expand", cmdexec.Args{Tree: "sidebar", Target: sidebarRowKey(row), Expanded: cmdexec.Bool(false)})
-			if !sidebarClosed(s, row.Target) {
+			if !s.current().sidebar.Closed(row.Target) {
 				t.Fatal("sidebar command did not collapse")
 			}
 			readRun(t, a, wait, "sidebar.navigate", cmdexec.Args{Direction: "open", Target: sidebarRowKey(row)})
-			if sidebarClosed(s, row.Target) {
+			if s.current().sidebar.Closed(row.Target) {
 				t.Fatal("sidebar keyboard did not use same state")
 			}
 			return

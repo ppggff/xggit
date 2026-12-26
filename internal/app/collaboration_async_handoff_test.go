@@ -10,6 +10,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/feature/discussion"
+	"xggit/internal/feature/navigator"
 )
 
 func TestCollaborationFileCompletionProtectsLateInput(t *testing.T) {
@@ -109,7 +110,7 @@ func TestCollaborationAsyncPagePublication(t *testing.T) {
 					readRun(t, a, wait, "code.search", cmdexec.Args{Query: cmdexec.Text("new")})
 					visit := rememberRecentPage(t, a, a.current().current())
 					closePageForTest(t, a, s)
-					args = cmdexec.Args{Target: recentPageID(visit)}
+					args = cmdexec.Args{Target: navigator.RecordID(visit)}
 				} else if route == "stash.open" {
 					creationStash(t, a, p)
 					args.Target = s.stashes[0].Name

@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"xggit/internal/feature/navigator"
 
 	"xggit/internal/durablefile"
 	"xggit/internal/feature/activity"
@@ -90,6 +91,7 @@ type inputPosition struct {
 	Anchor, Caret int
 	Focused       bool
 }
+type savedNavigator = navigator.SavedPanel
 type savedPanels struct {
 	CommandDefinitions savedDefinitionDrafts `json:",omitempty"`
 	CommandSequences   []UISequenceRun       `json:",omitempty"`
@@ -104,11 +106,11 @@ type savedPanels struct {
 	logs.Saved
 	operations.SavedHistory
 	settings.SavedSettings
-	Updates                                               bool
-	MessageX, MessageY                                    float32
-	NavigatorQuery, NavigatorCategory, NavigatorSelection string
-	Palette, Message                                      bool
-	MessageCommit                                         gitread.Commit
+	Updates            bool
+	MessageX, MessageY float32
+	savedNavigator
+	Message       bool
+	MessageCommit gitread.Commit
 }
 type workspaceState struct {
 	TabLayouts     map[pagekind.Kind]tabLayout `json:",omitzero"`
@@ -227,7 +229,7 @@ func (a *App) workspaceSnapshot() ([]byte, error) {
 	editor := a.themes.Saved(a.themeHost())
 	pose := a.messageReadingValue()
 	msg := a.messagePanel.At(pose.X, pose.Y).Save()
-	v.Panels = savedPanels{SavedPanel: a.activity.State.Save(), VersionFiles: a.versions.Save(a.versionsHost()), ThemeEditor: editor.Editor, ThemeEditorX: editor.X, ThemeEditorY: editor.Y, SavedWindow: a.connections.State.Save(), Commands: a.snapshotCommandPanel(), Saved: a.logs.Save(), SavedHistory: a.operations.Save(a.operationsHost()), Updates: a.updates.State.Open(), SavedSettings: a.settings.Saved(a.settingsHost()), MessageX: msg.MessageX, MessageY: msg.MessageY, SavedCatalog: a.catalog.Saved(a.catalogHost()), NavigatorQuery: n.query, NavigatorCategory: n.category, NavigatorSelection: n.selectedID, Palette: a.palette, Message: msg.Message, MessageCommit: msg.MessageCommit}
+	v.Panels = savedPanels{SavedPanel: a.activity.State.Save(), VersionFiles: a.versions.Save(a.versionsHost()), ThemeEditor: editor.Editor, ThemeEditorX: editor.X, ThemeEditorY: editor.Y, SavedWindow: a.connections.State.Save(), Commands: a.snapshotCommandPanel(), Saved: a.logs.Save(), SavedHistory: a.operations.Save(a.operationsHost()), Updates: a.updates.State.Open(), SavedSettings: a.settings.Saved(a.settingsHost()), MessageX: msg.MessageX, MessageY: msg.MessageY, SavedCatalog: a.catalog.Saved(a.catalogHost()), savedNavigator: n.Save(), Message: msg.Message, MessageCommit: msg.MessageCommit}
 	if a.resume.restoreFocus != "" {
 		v.Focus = a.resume.restoreFocus
 	}
@@ -335,24 +337,9 @@ func (a *App) restorePanels() {
 	a.updates.State = a.updates.State.WithOpen(v.Updates, a.updates.State.Session()+1)
 	w.panels = nil
 
-	a.navigator.inputSession++
-	a.navigator.focusSerial++
-	a.navigator.readingVersion++
-	a.navigator.focus = false // snapshot installation never issues a focus request
-	a.navigator.query = v.NavigatorQuery
-	a.navigator.category = v.NavigatorCategory
-	if a.navigator.category == "" {
-		a.navigator.category = "全部"
-	}
-	a.navigator.selectedID = v.NavigatorSelection
-	a.navigator.lastQuery, a.navigator.lastCategory = a.navigator.query, a.navigator.category
-	a.navigator.revision++
-	a.navigator.context = nil
-	a.navigator.dirty = true
-	a.palette = v.Palette
+	a.navigator = a.navigator.Restored(v.savedNavigator, a.current())
 	if v.Palette {
-		a.navigator.context = a.current()
-		session := a.navigator.inputSession
+		session := a.navigator.InputSession()
 		w.navigatorSession = &session
 	}
 	a.connections.Restore(v.SavedWindow)
@@ -393,7 +380,7 @@ func (a *App) restoreNavigatorContext() {
 	if w == nil || w.navigatorSession == nil {
 		return
 	}
-	if !a.palette || a.navigator.inputSession != *w.navigatorSession {
+	if !a.navigator.Open() || a.navigator.InputSession() != *w.navigatorSession {
 		w.navigatorSession = nil
 		return
 	}
@@ -401,11 +388,7 @@ func (a *App) restoreNavigatorContext() {
 		return
 	}
 	w.navigatorSession = nil
-	a.navigator.context = a.current()
-	a.navigator.source, a.navigator.commits, a.navigator.results, a.navigator.sourceHead = nil, nil, nil, nil
-	a.navigator.sourceIncludesCommits = false
-	a.navigator.dirty = true
-	a.navigator.revision++
+	a.navigator = a.navigator.Rebound(a.current())
 }
 
 func (a *App) discardReplacedPickerRestore() {

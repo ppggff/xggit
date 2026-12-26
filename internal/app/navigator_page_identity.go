@@ -1,98 +1,24 @@
 package app
 
 import (
-	"cmp"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
-	"slices"
-	"strings"
+	"xggit/internal/feature/navigator"
 	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
-	"xggit/internal/searchread"
-
-	"xggit/internal/gitread"
 )
 
-const pageTargetVersion = 1
-const pageTargetBudget = 16 << 10
+// Cross-feature coordination. Each registered page kind supplies its
+// reading locator or the detached values needed to restore that target.
+type navPageTarget = navigator.PageTarget
+type navVisit = navigator.Record
+type navPending = navigator.Pending[*session, *page]
+type navRecents = navigator.Recents
 
-// This is target metadata, not a closed page snapshot or result payload.
-// Large queries/subsets keep their complete digest but omit the metadata.
-type navPageTarget struct {
-	Kind       pagekind.Kind       `json:"kind"`
-	Side       int                 `json:"side,omitempty"`
-	Revision   string              `json:"revision,omitempty"`
-	Name       string              `json:"name,omitempty"`
-	Path       string              `json:"path,omitempty"`
-	Scope      string              `json:"scope,omitempty"`
-	Artifact   string              `json:"artifact,omitempty"`
-	Comparison *gitread.Comparison `json:"comparison,omitempty"`
-	Query      *gitread.Query      `json:"query,omitempty"`
-	Text       string              `json:"text,omitempty"`
-	Regexp     bool                `json:"regexp,omitempty"`
-	Subset     []searchread.Target `json:"subset,omitempty"`
-}
 type pageIdentity struct {
 	key, path string
 	target    *navPageTarget
 	version   int
 }
 
-func clonePageTarget(v *navPageTarget) *navPageTarget {
-	if v == nil {
-		return nil
-	}
-	out := *v
-	if v.Query != nil {
-		q := cloneUIQuery(*v.Query)
-		out.Query = &q
-	}
-	if v.Comparison != nil {
-		c := *v.Comparison
-		out.Comparison = &c
-	}
-	out.Subset = slices.Clone(v.Subset)
-	return &out
-}
-func pageTargetKey(t *navPageTarget) (string, []byte) {
-	data, _ := json.Marshal(t)
-	sum := sha256.Sum256(data)
-	return "page:v1:" + hex.EncodeToString(sum[:]), data
-}
-func canonicalPageQuery(q gitread.Query) gitread.Query {
-	q = q.Whole() // Pagination is reading state.
-	if q.Kind == "" {
-		q.Kind = "提交"
-	}
-	if q.Order == "" {
-		q.Order = "date"
-	}
-	slices.Sort(q.Tips)
-	q.Tips = slices.Compact(q.Tips)
-	slices.Sort(q.Exact)
-	q.Exact = slices.Compact(q.Exact)
-	slices.SortFunc(q.Filters, func(a, b gitread.HistoryFilter) int {
-		if n := strings.Compare(a.Path, b.Path); n != 0 {
-			return n
-		}
-		if n := strings.Compare(a.Since, b.Since); n != 0 {
-			return n
-		}
-		return strings.Compare(a.Until, b.Until)
-	})
-	q.Filters = slices.Compact(q.Filters)
-	if len(q.Tips) == 0 {
-		q.Tips = nil
-	}
-	if len(q.Exact) == 0 {
-		q.Exact = nil
-	}
-	if len(q.Filters) == 0 {
-		q.Filters = nil
-	}
-	return q
-}
 func pendingPageTarget(p *page) *savedPage {
 	if v := p.restoreSnapshot(); v != nil {
 		return v
@@ -112,7 +38,7 @@ func buildPageTarget(p *page) *navPageTarget {
 }
 
 func queryTarget(p *page, t *navPageTarget) bool {
-	q := canonicalPageQuery(p.timeline.Query())
+	q := navigator.CanonicalQuery(p.timeline.Query())
 	t.Query = &q
 	return true
 }
@@ -175,17 +101,7 @@ func searchTarget(p *page, t *navPageTarget) bool {
 	if t.Revision == "" {
 		return false
 	}
-	t.Subset = slices.Clone(p.search.Subset())
-	slices.SortFunc(t.Subset, func(a, b searchread.Target) int {
-		if n := strings.Compare(a.Path, b.Path); n != 0 {
-			return n
-		}
-		return cmp.Compare(a.Line, b.Line)
-	})
-	t.Subset = slices.Compact(t.Subset)
-	if len(t.Subset) == 0 {
-		t.Subset = nil
-	}
+	t.Subset = navigator.CanonicalSubset(p.search.Subset())
 	return true
 }
 
@@ -209,44 +125,13 @@ func pageIdentityFor(p *page) pageIdentity {
 	if t == nil {
 		return pageIdentity{}
 	}
-	key, _ := pageTargetKey(t)
-	return pageIdentity{key: key, path: t.Path, target: t, version: pageTargetVersion}
+	key, _ := navigator.TargetKey(t)
+	return pageIdentity{key: key, path: t.Path, target: t, version: navigator.TargetVersion}
 }
-func validVisitTarget(v navVisit) string {
-	if v.TargetVersion == 0 {
-		if v.PageTarget != nil {
-			return "最近页面目标无效"
-		}
-		if v.PageKind.Traits().ByPath {
-			return ""
-		}
-		return "旧记录缺少完整页面目标，请重新访问页面"
-	}
-	if v.TargetVersion != pageTargetVersion {
-		return "页面目标版本不受支持"
-	}
-	if v.PageKind.Traits().ByPath {
-		return "最近页面目标无效"
-	}
-	if !strings.HasPrefix(v.Target, "page:v1:") || len(v.Target) != len("page:v1:")+64 {
-		return "最近页面目标无效"
-	}
-	if _, err := hex.DecodeString(strings.TrimPrefix(v.Target, "page:v1:")); err != nil {
-		return "最近页面目标无效"
-	}
-	if v.PageTarget != nil {
-		key, data := pageTargetKey(v.PageTarget)
-		if key != v.Target || v.PageTarget.Kind != v.PageKind || v.PageTarget.Path != v.Path || len(data) > pageTargetBudget {
-			return "最近页面目标无效"
-		}
-	}
-	return ""
-}
-
-func recentPageIndex(s *session, visits []navVisit) map[readingKey]*page {
+func recentPageIndex(s *session, visits navRecents) map[readingKey]*page {
 	out := map[readingKey]*page{}
 	kinds := map[pagekind.Kind]bool{}
-	for _, v := range visits {
+	for _, v := range visits.All() {
 		if v.Kind == "page" && v.Common == s.repo.Identity() && v.Worktree == s.repo.Path {
 			kinds[v.PageKind] = true
 		}
@@ -284,51 +169,19 @@ func (a *App) recentPageStatus(s *session, v navVisit, index map[readingKey]*pag
 	if reason := a.recentPageOwnerReason(s, v); reason != "" {
 		return nil, reason
 	}
-	if reason := validVisitTarget(v); reason != "" {
+	if reason := navigator.InvalidTarget(v); reason != "" {
 		return nil, reason
 	}
 	if v.TargetVersion == 0 {
-		if _, err := a.recentPageVisit(s, recentPageID(v)); err != nil {
+		if _, err := a.recentPageVisit(s, navigator.RecordID(v)); err != nil {
 			return nil, err.Error()
 		}
 	}
-	if p := index[v.readingKey()]; p != nil {
+	if p := index[recentReadingKey(v)]; p != nil {
 		return p, ""
 	}
 	if v.PageKind.Traits().ByPath {
 		return nil, ""
 	}
 	return nil, recentTypedRebuildReason(v)
-}
-func boundedRecentLabel(s string) string {
-	s = strings.ToValidUTF8(s, "�")
-	if len(s) <= 512 {
-		return s
-	}
-	return strings.ToValidUTF8(s[:512], "") + "…"
-}
-
-func recentTargetDetail(v navVisit) string {
-	if v.TargetVersion == 0 {
-		return strings.Trim(strings.Join([]string{v.Target, v.Path}, " · "), " ·")
-	}
-	t := v.PageTarget
-	if t == nil {
-		return v.Label
-	}
-	parts := []string{t.Name, t.Revision, t.Path, t.Scope, t.Artifact, t.Text}
-	if t.Comparison != nil {
-		parts = append(parts, t.Comparison.Old+" → "+t.Comparison.New, t.Comparison.Scope)
-	}
-	if t.Query != nil {
-		parts = append(parts, t.Query.RecordedLabel(), t.Query.Path, t.Query.Since, t.Query.Until)
-		parts = append(parts, t.Query.Tips...)
-	}
-	out := []string{}
-	for _, s := range parts {
-		if s != "" {
-			out = append(out, s)
-		}
-	}
-	return strings.Join(out, " · ")
 }

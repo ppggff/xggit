@@ -184,7 +184,7 @@ func BenchmarkWorkspaceSnapshotLargeTrail(b *testing.B) {
 
 	for i := range 75 {
 		p.commit.OID = fmt.Sprintf("%040x", i)
-		s.navigation.push(currentVisit(p))
+		s.navigation = pushVisit(s.navigation, currentVisit(p))
 	}
 	data, err := a.workspaceSnapshot()
 	if err != nil {

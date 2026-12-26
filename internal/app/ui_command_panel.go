@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"xggit/internal/feature/navigator"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -375,7 +376,7 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 	case "settings.edit":
 		p.values["fields"], p.values["projectionToken"] = "[]", ""
 	case "navigation.input":
-		p.values["query"], p.values["category"], p.values["projectionToken"] = a.navigator.query, navigatorCategoryID(a.navigator.category), ""
+		p.values["query"], p.values["category"], p.values["projectionToken"] = a.navigator.Query(), navigator.CategoryID(a.navigator.Category()), ""
 	case "navigation.select":
 		p.values["target"], p.values["direction"], p.values["projectionToken"] = "", "next", ""
 	case "commands.open":
@@ -520,8 +521,8 @@ func (a *App) commandSuggestions(id, name string) []string {
 	}
 	if id == "navigation.select" && name == "target" {
 		out := []string{}
-		for _, m := range a.navigator.results {
-			out = append(out, m.Item.ID)
+		for i := range a.navigator.Count() {
+			out = append(out, a.navigator.Candidate(i).ID)
 		}
 		return out
 	}
@@ -744,8 +745,8 @@ func (a *App) commandSuggestions(id, name string) []string {
 
 func (a *App) commandSuggestionLabel(id, value string) string {
 	if id == "navigation.recent.open" {
-		for _, v := range a.prefs.NavigatorRecent {
-			if v.Kind == "page" && recentPageID(v) == value {
+		for _, v := range a.prefs.NavigatorRecent.All() {
+			if v.Kind == "page" && navigator.RecordID(v) == value {
 				label := a.pageTitle(&page{pageState: pageState{kind: v.PageKind, title: v.Label}})
 				if v.PageTarget != nil {
 					if rev := v.PageTarget.Revision; rev != "" {

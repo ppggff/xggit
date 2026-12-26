@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"xggit/internal/feature/navigator"
 
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature/about"
@@ -59,6 +60,7 @@ func registeredFeatures() []registeredFeature {
 		bindFeature(files.Feature(), func(t availabilityContext) files.Host { return t.filesHost() }),
 		bindFeature(tag.Feature(), func(t availabilityContext) tag.Host { return newTagHost(t) }),
 		bindFeature(versions.Feature(), func(t availabilityContext) versions.Host { return t.versionsHost() }),
+		bindFeature(navigator.Feature(), func(t availabilityContext) navigator.Host { return navigatorHost{featureHost{t.App}, t.owner} }),
 		bindFeature(sidebar.Feature(), func(t availabilityContext) sidebar.Host { return t.sidebarHost() }),
 		bindFeature(favorites.Feature(), func(t availabilityContext) favorites.Host { return t.favoritesHost() }),
 		bindFeature(search.Feature(), func(t availabilityContext) search.Host { return t.searchRecordsHost() }),

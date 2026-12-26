@@ -46,7 +46,7 @@ func (a *App) pageHeaderToken(s *session, p *page) string {
 		tabs = append(tabs, identity)
 	}
 	trail := []any{}
-	for _, visit := range s.navigation.visits {
+	for _, visit := range s.navigation.All() {
 		id := ""
 		if visit.page != nil {
 			id = visit.page.id
@@ -59,7 +59,7 @@ func (a *App) pageHeaderToken(s *session, p *page) string {
 	if len(marks) != 0 {
 		choices = a.markTodoChoices(s)
 	}
-	return cmdkernel.Key([]any{a.pageHeaderScene(s), focus.repository, focus.page, p.id, p.commandInstance, p.info.Hidden(), tabs, trail, s.navigation.index, pageHeaderRefreshBusy(s, p), p.locationJob.Err, s.recentJob.Err, marks, choices})
+	return cmdkernel.Key([]any{a.pageHeaderScene(s), focus.repository, focus.page, p.id, p.commandInstance, p.info.Hidden(), tabs, trail, s.navigation.Index(), pageHeaderRefreshBusy(s, p), p.locationJob.Err, s.recentJob.Err, marks, choices})
 }
 func (a *App) projectPageHeader(c *ui.Context, s *session) pageHeaderFrame {
 	p := s.current()
@@ -155,9 +155,9 @@ func (a *App) projectPageHeader(c *ui.Context, s *session) pageHeaderFrame {
 	}
 	v := pageview.HeaderValues{MenuDecorated: paint.Decorated("action.border"), MenuBorder: paint.Widget("action.border"), Scene: f.scene, Token: f.token, TabsIdentity: cmdkernel.Key(identities), TabsScene: fmt.Sprintf("%s:tabs:%p:%d:%d", a.commandRun(), s, s.commandEpoch, a.sessions.Selection()), ActiveID: p.id, Notice: tr(c, p.notice), LocateError: jobErrorFor(c, &p.locationJob), RecentError: jobErrorFor(c, &s.recentJob)}
 	v.Font, v.FontSize = typeface.Of(a.prefs.Typefaces, "chrome", "", 0)
-	v.Back = control("后退", "back", "navigation.back", cmdexec.Args{}, !s.navigation.can(-1), false)
+	v.Back = control("后退", "back", "navigation.back", cmdexec.Args{}, !s.navigation.Can(-1), false)
 	v.Back.Tooltip = tr(c, "后退：页面与提交")
-	v.Forward = control("前进", "forward", "navigation.forward", cmdexec.Args{}, !s.navigation.can(1), false)
+	v.Forward = control("前进", "forward", "navigation.forward", cmdexec.Args{}, !s.navigation.Can(1), false)
 	v.Forward.Tooltip = tr(c, "前进：页面与提交")
 	v.Close = control("关闭当前页面", "close", "page.close", cmdexec.Args{Page: p.id}, s.pages.Index() <= 0, false)
 	v.Task = control("刷新", "refresh", "page.refresh", cmdexec.Args{}, pageHeaderRefreshBusy(s, p), false)

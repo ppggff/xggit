@@ -452,7 +452,7 @@ func TestLeavingAVisitKeepsTheListOfTheComparison(t *testing.T) {
 	run("comparison.inspect", cmdexec.Args{Target: p.Comparison.Old})
 	run("history.latest", cmdexec.Args{})
 	kept := false
-	for _, v := range r.a.current().navigation.visits {
+	for _, v := range r.a.current().navigation.All() {
 		kept = kept || v.saved != nil && len(v.saved.Selected) == 2 && v.saved.ComparisonOnly
 	}
 	r.stop()

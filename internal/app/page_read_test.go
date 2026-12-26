@@ -293,13 +293,13 @@ func TestRestoredPageReadInstallsWithoutAReceipt(t *testing.T) {
 		visitGeneration uint64
 	}{{"ready", false, true, 9}, {"ready", true, true, 8}, {"failed", false, false, 8}} {
 		p.primaryJob.Seq = 8
-		s.navigation = navigation{visits: []visit{currentVisit(p)}}
+		s.navigation = trailFixture([]visit{currentVisit(p)}, 0)
 		p.primaryJob.Seq = 9
 		read := a.newPageRead(s, p, &p.primaryJob, nil)
 		installed := false
 		ok := read.publish(a, pageReadResult{body: bodySummary{Status: tc.status}, nested: tc.nested, install: func() { installed = true }})
-		if ok != tc.installed || installed != tc.installed || s.navigation.visits[0].historyGeneration != tc.visitGeneration {
-			t.Error(tc, ok, installed, s.navigation.visits[0].historyGeneration)
+		if ok != tc.installed || installed != tc.installed || s.navigation.At(0).historyGeneration != tc.visitGeneration {
+			t.Error(tc, ok, installed, s.navigation.At(0).historyGeneration)
 		}
 	}
 }

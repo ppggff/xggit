@@ -46,7 +46,7 @@ func (a *App) installSidebarCursor(s *session, key string) {
 	p.sidebarRows = a.sideRows(s)
 	for i, r := range p.sidebarRows {
 		if sidebarRowKey(r) == key {
-			p.sideCursor = i
+			p.sideReading = p.sideReading.Showing(i)
 			p.sidebar = p.sidebar.WithCursor(key)
 			break
 		}

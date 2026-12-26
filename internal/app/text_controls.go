@@ -69,7 +69,7 @@ func (a *App) textLifetime(key string) string {
 		return fmt.Sprintf("%s:diagnostic:%d", run, a.logs.State.Session())
 	}
 	if key == "navigator" {
-		return fmt.Sprintf("%s:navigator:%d", run, a.navigator.inputSession)
+		return fmt.Sprintf("%s:navigator:%d", run, a.navigator.InputSession())
 	}
 	if strings.HasPrefix(key, "settings/") {
 		return a.settings.State.Lifetime(run)

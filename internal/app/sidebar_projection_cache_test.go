@@ -36,21 +36,21 @@ func TestSidebarOrderSharesOnlyMatchingSnapshots(t *testing.T) {
 		}
 	}
 	one, two := first.sidebarRefOrder, second.sidebarRefOrder
-	if one == nil || two == nil || one == two || &one.source[0] != &two.source[0] || &one.sorted[0] != &two.sorted[0] || &two.source[0] == &s.refs[0] {
+	if one == nil || two == nil || one == two || !one.SharesSource(two) || !one.SharesSorted(two) || two.Lends(s.refs) {
 		t.Fatal("expected detached shared input and sorted references, but private validation state")
 	}
-	if !slices.Equal(s.refs, src) || &third.sidebarRefOrder.sorted[0] == &one.sorted[0] || third.sidebarRefOrder.sorted[0].Time != 399 || fourth.sidebarRefOrder.sorted[0].Name != favorite.Target {
+	if !slices.Equal(s.refs, src) || third.sidebarRefOrder.SharesSorted(one) || third.sidebarRefOrder.At(0).Time != 399 || fourth.sidebarRefOrder.At(0).Name != favorite.Target {
 		t.Fatal("page-specific sorting lost or live references modified")
 	}
 	a.prefs.Stars[key] = nil
 	a.pageSidebarState(s, fourth, s.referenceLookup())
-	if fourth.sidebarRefOrder.sorted[0].Name == favorite.Target {
+	if fourth.sidebarRefOrder.At(0).Name == favorite.Target {
 		t.Fatal("stale favorite order")
 	}
 	s.refs[0].OID = "changed"
 	a.cachedSidebarRows(s, nil)
 	a.pageSidebarState(s, second, s.referenceLookup())
-	if first.sidebarRefOrder.sorted[0].OID != "changed" || second.sidebarRefOrder.sorted[0].OID != "changed" || one.sorted[0].OID == "changed" || two.sorted[0].OID == "changed" {
+	if first.sidebarRefOrder.At(0).OID != "changed" || second.sidebarRefOrder.At(0).OID != "changed" || one.At(0).OID == "changed" || two.At(0).OID == "changed" {
 		t.Fatal("in-place refresh did not isolate old and new inputs")
 	}
 }
@@ -234,7 +234,7 @@ func TestSidebarClosedGroupsCountMatchesWithoutInstallingDefaults(t *testing.T) 
 	p.sidebar = p.sidebar.WithFilter("")
 	p.sidebar = p.sidebar.WithCollapsed(map[string]bool{"BRANCHES": false, "TAGS": false, "REMOTE / origin": false})
 	p.sidebar = p.sidebar.WithMode("仅引用")
-	p.scopeRefs = map[string]bool{s.refs[0].Name: true}
+	p.membership = p.membership.WithVisible(map[string]bool{s.refs[0].Name: true})
 	p.timeline = p.timeline.WithHidden(map[string]bool{s.refs[0].Name: true})
 	p.timeline = p.timeline.WithIncluded(map[string]bool{s.refs[0].Name: true})
 	if len(a.sideRows(s)) != 0 {

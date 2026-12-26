@@ -55,5 +55,5 @@ func (a *App) syncCatalogNames() {
 			}
 		}
 	}
-	a.navigator.dirty = true
+	a.navigator = a.navigator.WithDirty(true)
 }

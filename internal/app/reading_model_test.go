@@ -94,8 +94,8 @@ func TestNavigationRestoresDistinctSidesInOneComparisonTab(t *testing.T) {
 	p.detail.next.path = r.Path
 	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
 	trail := navigation{}
-	trail.push(first)
-	trail.push(currentVisit(p))
+	trail = pushVisit(trail, first)
+	trail = pushVisit(trail, currentVisit(p))
 	s.navigation = trail
 	for _, step := range []struct{ command, side, version string }{
 		{"navigation.back", "new", r.New},

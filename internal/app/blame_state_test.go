@@ -248,15 +248,15 @@ func TestBlameWithoutSavedReadingIsSavedWithoutOne(t *testing.T) {
 func TestBlameOpenIsRememberedOnceRead(t *testing.T) {
 	a, source, _ := blameFixture(t)
 	q := fileSelectionQueue(a)
-	before := len(a.prefs.NavigatorRecent)
+	before := a.prefs.NavigatorRecent.Len()
 	p, _ := blameReadStarts["open"](t, a, source)
 	late := finishBlameRead(t, q, p)
-	if len(a.prefs.NavigatorRecent) != before {
+	if a.prefs.NavigatorRecent.Len() != before {
 		t.Fatal("page remembered before it was read")
 	}
 	late()
-	if len(a.prefs.NavigatorRecent) != before+1 {
-		t.Fatal("read page not remembered", len(a.prefs.NavigatorRecent), before)
+	if a.prefs.NavigatorRecent.Len() != before+1 {
+		t.Fatal("read page not remembered", a.prefs.NavigatorRecent.Len(), before)
 	}
 }
 

@@ -36,7 +36,7 @@ func TestKeyboardPlaceDescribesWhatIsInFront(t *testing.T) {
 		"version":     {func() { a.versions.State = versions.Restore(versions.Saved{Open: true}) }, func(v *keyboard.Place) { v.Covered = true }},
 		"library":     {func() { a.commands.library.open = true }, func(v *keyboard.Place) { v.Covered = true }},
 		"action":      {func() { showHistory(a, true) }, func(v *keyboard.Place) { v.Covered = true }},
-		"navigation":  {func() { a.palette = true }, func(v *keyboard.Place) { v.Covered = true }},
+		"navigation":  {func() { a.navigator = a.navigator.WithOpen(true) }, func(v *keyboard.Place) { v.Covered = true }},
 		"form":        {func() { a.commands.panel.open = true }, func(v *keyboard.Place) { v.Palette = true }},
 		"unavailable": {func() { s.unavailable = &savedSession{} }, func(v *keyboard.Place) { v.Unavailable = true }},
 		"source":      {func() { p.preview = 1 }, func(v *keyboard.Place) { v.Text = keyboard.Source }},
@@ -65,7 +65,7 @@ func TestKeyboardPlaceDescribesWhatIsInFront(t *testing.T) {
 		s.unavailable, p.pageState = session, state
 		p.preview, p.commit, p.loadingSnapshot, p.fileJob, p.files = preview, commit, loading, job, files
 		p.fileBody = p.fileBody.WithNotice(module, large, p.fileBody.Size(), p.fileBody.DiffSize())
-		a.messagePanel, a.chooseJob.Busy, a.commands.library.open, a.palette, a.commands.panel.open = a.messagePanel.WithOpen(false), false, false, false, false
+		a.messagePanel, a.chooseJob.Busy, a.commands.library.open, a.navigator, a.commands.panel.open = a.messagePanel.WithOpen(false), false, false, a.navigator.WithOpen(false), false
 		a.versions.State = versions.State{}
 		showHistory(a, false)
 	}
@@ -251,10 +251,10 @@ func TestStepCommandOfAPage(t *testing.T) {
 func TestFocusUpdatesTheCurrentVisitOnly(t *testing.T) {
 	a, s, p, _ := keyboardFixture(t)
 	s.navigation = navigation{}
-	s.navigation.push(navigationSnapshot(p))
+	s.navigation = pushVisit(s.navigation, navigationSnapshot(p))
 	p.timeline = p.timeline.WithMore(!p.timeline.More())
 	r := a.invokeCommand("ui.focus", "test", cmdexec.Args{Page: p.id, Target: "content"})
-	if r.Status != "completed" || len(s.navigation.visits) != 1 || s.navigation.visits[0].more != p.timeline.More() {
+	if r.Status != "completed" || s.navigation.Len() != 1 || s.navigation.At(0).more != p.timeline.More() {
 		t.Fatal(r, s.navigation)
 	}
 }

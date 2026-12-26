@@ -3,6 +3,7 @@ package app
 import (
 	"path/filepath"
 	"testing"
+	"xggit/internal/feature/navigator"
 
 	"xggit/internal/commandaudit"
 )
@@ -67,7 +68,7 @@ func TestReviewedCommandRoutes(t *testing.T) {
 }
 
 func TestNavigatorKindsHaveStableCommandMappings(t *testing.T) {
-	for kind := range navKinds {
+	for kind := range navigator.Kinds() {
 		if kind == "command" {
 			continue
 		}

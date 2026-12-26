@@ -5,6 +5,7 @@ import (
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/navigator"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
 )
@@ -18,9 +19,10 @@ func TestHistoryLocationConsumesOnlyForegroundNavigation(t *testing.T) {
 			a.sessions.Select(another)
 		}
 		pending := &navCandidate{Kind: "commit", Target: p.timeline.ID(0)}
-		a.navPending = pending
+		waiting := navigator.WaitingFor(*pending)
+		a.navPending = waiting
 		r := runLocation(a, p, "refs/heads/location")
-		if background && a.navPending != pending || !background && a.navPending != nil {
+		if background && a.navPending != waiting || !background && a.navPending != (navPending{}) {
 			t.Fatal("wrong navigator ownership", background, r.Status, r.Error)
 		}
 		if got := finishHistorySelection(t, a, q, r); got.Status != "completed" {
@@ -29,9 +31,10 @@ func TestHistoryLocationConsumesOnlyForegroundNavigation(t *testing.T) {
 	}
 	a, _, p, q := blameOpenFixture(t)
 	pending := &navCandidate{Kind: "commit", Target: "user-choice"}
-	a.navPending = pending
+	waiting := navigator.WaitingFor(*pending)
+	a.navPending = waiting
 	r := openBlame(t, a, p, "1")
-	if a.navPending != pending {
+	if a.navPending != waiting {
 		t.Fatal("feature location cleared a pending navigation")
 	}
 	if got := finishHistorySelection(t, a, q, r); got.Status != "completed" {
@@ -92,7 +95,7 @@ func TestHistoryReceiptDeduplicatesSequencesAndDestinations(t *testing.T) {
 	for _, i := range []int{0, 1, 0} {
 		a.projectRecent(n, navCandidate{Kind: "commit", Owner: a.current(), Common: p.repo.Identity(), Worktree: p.repo.Path, Target: p.timeline.ID(i)})
 	}
-	if len(a.prefs.NavigatorRecent) != 2 || a.prefs.NavigatorRecent[0].Target != p.timeline.ID(1) {
+	if a.prefs.NavigatorRecent.Len() != 2 || a.prefs.NavigatorRecent.At(0).Target != p.timeline.ID(1) {
 		t.Fatal("a duplicate displaced the newer commit", a.prefs.NavigatorRecent)
 	}
 	for _, path := range []string{"/first", "/second", "/first"} {

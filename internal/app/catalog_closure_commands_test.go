@@ -45,9 +45,9 @@ func TestCatalogClosureFormalArchiveRestoreAndNoopFacts(t *testing.T) {
 	if !ok || saved.Pages[0].Inputs.Text != p.timeline.Draft().Text() {
 		t.Fatal("archive lost unsubmitted reading")
 	}
-	a.navigator.dirty = false
+	a.navigator = a.navigator.WithDirty(false)
 	r = catalogRun(t, a, "catalog.restore", map[string]any{"repository": ref.EntryID})
-	if !a.navigator.dirty {
+	if !a.navigator.Dirty() {
 		t.Error("the navigator does not list it again")
 	}
 	if a.sessions.Len() != 0 || !r.Data.(catalogClosureResult).CatalogSaved || r.Data.(catalogClosureResult).Archived || len(presentationFacts(r, "catalog.restored")) != 1 || len(presentationFacts(r, "repository.closed")) != 0 {
@@ -236,7 +236,7 @@ func TestCatalogClosurePublishesActualSuccessorActivation(t *testing.T) {
 			}
 		}
 	}
-	if len(a.prefs.NavigatorRecent) == 0 || a.prefs.NavigatorRecent[0].Target != otherRepo.Identity() && a.prefs.NavigatorRecent[0].Target != otherRepo.Location() {
+	if a.prefs.NavigatorRecent.Len() == 0 || a.prefs.NavigatorRecent.At(0).Target != otherRepo.Identity() && a.prefs.NavigatorRecent.At(0).Target != otherRepo.Location() {
 		t.Fatal("successor activation bypassed actual navigation consumption", a.prefs.NavigatorRecent)
 	}
 }

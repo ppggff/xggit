@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"xggit/internal/bookmark"
+	"xggit/internal/feature/navigator"
 	"xggit/internal/gitread"
 )
 
@@ -123,11 +124,11 @@ func loadUndo(xs []savedUndo) []undoCommand {
 	return out
 }
 func captureTrail(s *session) savedTrail {
-	out := savedTrail{Index: s.navigation.index}
-	if count := len(s.navigation.visits); count > 0 {
+	out := savedTrail{Index: s.navigation.Index()}
+	if count := s.navigation.Len(); count > 0 {
 		out.Visits = make([]savedPage, 0, count)
 	}
-	for _, v := range s.navigation.visits {
+	for _, v := range s.navigation.All() {
 		var saved savedPage
 		if v.saved != nil {
 			saved = *v.saved
@@ -161,12 +162,7 @@ func restoreTrail(s *session, v savedTrail) {
 			pages = append(pages, p)
 		}
 	}
-	if len(v.Visits) > 100 {
-		drop := len(v.Visits) - 100
-		v.Visits = v.Visits[drop:]
-		v.Index = max(0, v.Index-drop)
-	}
-	for i, saved := range v.Visits {
+	s.navigation = navigator.RestoreTrail[*page](v.Visits, v.Index, func(saved savedPage) (visit, bool) {
 		for _, p := range pages {
 			if saved.PageID == p.id {
 				copy := saved
@@ -174,12 +170,9 @@ func restoreTrail(s *session, v savedTrail) {
 				if saved.Reading != nil && saved.Reading.HistoryCursor != "" {
 					cursor = saved.Reading.HistoryCursor
 				}
-				s.navigation.visits = append(s.navigation.visits, visit{page: p, needsRestore: true, query: saved.Query, start: saved.Query.Skip, commit: gitread.Commit{OID: saved.Commit}, ReadingTarget: saved.target(), parent: saved.Parent, selected: slices.Clone(saved.Selected), cursor: cursor, saved: &copy})
-				if i <= v.Index {
-					s.navigation.index = len(s.navigation.visits) - 1
-				}
-				break
+				return visit{page: p, needsRestore: true, query: saved.Query, start: saved.Query.Skip, commit: gitread.Commit{OID: saved.Commit}, ReadingTarget: saved.target(), parent: saved.Parent, selected: slices.Clone(saved.Selected), cursor: cursor, saved: &copy}, true
 			}
 		}
-	}
+		return visit{}, false
+	})
 }

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"xggit/internal/feature/navigator"
 
 	"xggit/internal/feature/operations"
 	"xggit/internal/gitread"
@@ -27,7 +28,7 @@ func TestCombinedConditionsAreShownAsText(t *testing.T) {
 		t.Error("file history title", got)
 	}
 	visit := navVisit{TargetVersion: 1, PageTarget: &navPageTarget{Query: &q}}
-	if got := recentTargetDetail(visit); got != q.SearchLabel() {
+	if got := navigator.Detail(visit); got != q.SearchLabel() {
 		t.Error("recent page", got)
 	}
 	draft := p.timeline.Draft()
@@ -48,7 +49,7 @@ func TestCombinedConditionsAreShownAsText(t *testing.T) {
 	if got := operations.Describe(state, wordsIn("en")); !strings.Contains(got, "\nCombined: …") {
 		t.Error("summary of a condition cut short", got)
 	}
-	if got := recentTargetDetail(visit); got != "…" {
+	if got := navigator.Detail(visit); got != "…" {
 		t.Error("recent page cut short", got)
 	}
 

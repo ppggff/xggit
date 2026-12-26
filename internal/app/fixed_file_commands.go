@@ -8,6 +8,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/feature/blame"
+	"xggit/internal/feature/navigator"
 	"xggit/internal/feature/versions"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
@@ -108,14 +109,13 @@ func (a *App) resolveFixedFileNavigation(id string, args cmdexec.Args, target na
 	return &readLifecycleIntent{id: id, route: id, args: args, location: s.repo.Location(), owner: s, origin: p, guard: guard, originGuard: guard, binding: binding, fixedFile: f, state: feature.LifecycleSummary{Operation: id, Phase: "requested", Location: s.repo.Location(), Revision: target.Target, Path: target.Path}}, nil
 }
 
-func (a *App) resolveVersionFileActivation(args cmdexec.Args) (*readLifecycleIntent, error) {
-	request := versions.OpenRequest{Kind: args.Kind, Token: args.ProjectionToken}
-	if args.Present["path"] {
-		request.Path = &args.Path
-	}
-	chosen, err := a.versions.Choose(a.versionsHost(), request)
-	if err != nil {
-		return nil, err
+// OpenFile joins the version picker to the fixed-file reader. An omitted
+// path still means the selection validated by the picker.
+func (r versionsRepository) OpenFile(request versions.OpenRequest, chosen *versions.Choice) (feature.Intent[versions.Host], error) {
+	a := r.a
+	args := cmdexec.Args{Kind: request.Kind, ProjectionToken: request.Token}
+	if request.Path != nil {
+		args.Path = *request.Path
 	}
 	kind := pagekind.File
 	if chosen.Blame {
@@ -123,7 +123,11 @@ func (a *App) resolveVersionFileActivation(args cmdexec.Args) (*readLifecycleInt
 	}
 	source := chosen.Source
 	target := navVisit{Common: source.Common, Worktree: source.Worktree, SourceID: source.Catalog, Kind: "page", PageKind: kind, Target: chosen.Revision, Path: chosen.Path}
-	return a.resolveFixedFileNavigation(versions.ActivateCommand, args, target, a.current(), chosen)
+	v, err := a.resolveFixedFileNavigation(versions.ActivateCommand, args, target, r.s, chosen)
+	if err != nil {
+		return nil, err
+	}
+	return coordinateRead[versions.Host](a, v), nil
 }
 
 func (a *App) fixedFileFence(v *fixedFileNavigationIntent) bool {
@@ -134,7 +138,7 @@ func (a *App) fixedFileFence(v *fixedFileNavigationIntent) bool {
 		return a.versions.Holds(a.versionsHost(), v.chosen)
 	}
 	target, err := a.recentPageVisit(v.owner, v.recentID)
-	return err == nil && recentPageID(target) == recentPageID(v.target)
+	return err == nil && navigator.RecordID(target) == navigator.RecordID(v.target)
 }
 
 func (a *App) fixedFileReadGuard(v *fixedFileNavigationIntent, generation uint64) cmdkernel.Guard {

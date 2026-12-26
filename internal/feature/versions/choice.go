@@ -3,6 +3,7 @@ package versions
 import (
 	"fmt"
 	"slices"
+	"xggit/internal/feature"
 
 	"xggit/internal/cmdkernel"
 )
@@ -68,4 +69,17 @@ func (c *Engine) Leave(h Host, v *Choice, owner cmdkernel.Owner, blame bool) (cm
 		c.Capture(h)
 		c.State = c.State.left(kind)
 	}
+}
+
+func activate(h Host, args OpenRequest) (feature.Intent[Host], error) {
+	engine := h.Versions()
+	choice, err := engine.Choose(h, args)
+	if err != nil {
+		return nil, err
+	}
+	owner, ok := engine.current(h)
+	if !ok {
+		return nil, errChanged
+	}
+	return owner.OpenFile(args, choice)
 }

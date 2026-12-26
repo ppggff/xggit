@@ -39,7 +39,7 @@ func TestSidebarBulkCollapseIncludesNestedFoldersAndWorksDuringFilter(t *testing
 			}
 		}
 		sidebarRun(t, a, "tree.expand", cmdexec.Args{Tree: "sidebar", Expanded: cmdexec.Bool(true)})
-		if sidebarClosed(s, "BRANCHES") {
+		if s.current().sidebar.Closed("BRANCHES") {
 			t.Fatal("group did not reopen", filter)
 		}
 	}

@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"xggit/internal/feature/navigator"
 
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
@@ -131,13 +132,13 @@ func TestComparisonTargetMatrix(t *testing.T) {
 							t.Fatal("reverse visit kept the previous filename")
 						}
 						closePageForTest(t, a, s)
-						run("navigation.recent.open", cmdexec.Args{Target: recentPageID(visit)})
+						run("navigation.recent.open", cmdexec.Args{Target: navigator.RecordID(visit)})
 						q = s.current()
 						check("reversed recent", true)
 						// Earlier builds retained the forward path after swapping.
 						stale := rewriteRecentTarget(visit, func(target *navPageTarget) { target.Path = file.new })
-						a.prefs.NavigatorRecent = append(a.prefs.NavigatorRecent, stale)
-						run("navigation.recent.open", cmdexec.Args{Target: recentPageID(stale)})
+						a.prefs.NavigatorRecent = navigator.Records(append(a.prefs.NavigatorRecent.Save(), stale))
+						run("navigation.recent.open", cmdexec.Args{Target: navigator.RecordID(stale)})
 						if s.current() != q {
 							t.Fatal("legacy rename record opened a duplicate")
 						}
@@ -155,7 +156,7 @@ func TestComparisonTargetMatrix(t *testing.T) {
 				run("page.activate", cmdexec.Args{Page: origin.id})
 				run("page.activate", cmdexec.Args{Page: q.id})
 				var v navVisit
-				for _, item := range a.prefs.NavigatorRecent {
+				for _, item := range a.prefs.NavigatorRecent.All() {
 					if item.PageKind == "compare" {
 						v = item
 						break
@@ -165,7 +166,7 @@ func TestComparisonTargetMatrix(t *testing.T) {
 					t.Fatalf("inspection changed recent target: %+v, want %+v %s", v.PageTarget, saved.Comparison, saved.SinglePath)
 				}
 				closePageForTest(t, a, s)
-				run("navigation.recent.open", cmdexec.Args{Target: recentPageID(v)})
+				run("navigation.recent.open", cmdexec.Args{Target: navigator.RecordID(v)})
 				q = s.current()
 				check("recent", false)
 				if open(g) != q {

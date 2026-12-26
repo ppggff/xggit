@@ -155,8 +155,8 @@
 | markdown.diagram | feature:markdown.diagram | resolved-target | none | base | file-reading | reading |
 | markdown.toc | feature:markdown.toc | resolved-target | none | reading-presentation | file-reading | reading |
 | message.open | feature:message.open | resolved-target | none | base | command-panel | auxiliary |
-| navigation.back | read-lifecycle | explicit-or-foreground | none | back | workspace | repository |
-| navigation.files.activate | read-lifecycle | explicit-or-foreground | none | version-files | version-files | reading |
+| navigation.back | feature:navigation.back | explicit-or-foreground | none | back | workspace | repository |
+| navigation.files.activate | feature:navigation.files.activate | explicit-or-foreground | none | version-files | version-files | reading |
 | navigation.files.cancel | feature:navigation.files.cancel | resolved-target | none | version-files | version-files | reading |
 | navigation.files.close | feature:navigation.files.close | resolved-target | none | version-files | version-files | reading |
 | navigation.files.configure | feature:navigation.files.configure | resolved-target | none | version-files | version-files | reading |
@@ -164,11 +164,11 @@
 | navigation.files.load | feature:navigation.files.load | explicit-or-foreground | none | version-files | version-files | reading |
 | navigation.files.open | feature:navigation.files.open | resolved-target | none | version-files | version-files | reading |
 | navigation.files.select | feature:navigation.files.select | resolved-target | none | version-files | version-files | reading |
-| navigation.forward | read-lifecycle | explicit-or-foreground | none | forward | workspace | repository |
-| navigation.input | auxiliary | resolved-target | none | base | navigator | auxiliary |
-| navigation.open | auxiliary | resolved-target | none | base | navigator | auxiliary |
-| navigation.recent.open | read-lifecycle | explicit-or-foreground | none | base | workspace | repository |
-| navigation.select | auxiliary | resolved-target | none | base | navigator | auxiliary |
+| navigation.forward | feature:navigation.forward | explicit-or-foreground | none | forward | workspace | repository |
+| navigation.input | feature:navigation.input | resolved-target | none | base | navigator | auxiliary |
+| navigation.open | feature:navigation.open | resolved-target | none | base | navigator | auxiliary |
+| navigation.recent.open | feature:navigation.recent.open | explicit-or-foreground | none | base | workspace | repository |
+| navigation.select | feature:navigation.select | resolved-target | none | base | navigator | auxiliary |
 | notification.history | auxiliary | resolved-target | none | base | command-panel | auxiliary |
 | operations.clear | feature:operations.clear | resolved-target | none | base | operation-history | auxiliary |
 | operations.diagnostics | feature:operations.diagnostics | resolved-target | none | base | operation-history | auxiliary |
@@ -208,7 +208,7 @@
 | settings.edit | feature:settings.edit | resolved-target | none | base | settings-draft | auxiliary |
 | settings.open | auxiliary | resolved-target | none | settings-open | settings-draft | auxiliary |
 | sidebar.configure | feature:sidebar.configure | resolved-target | none | base | repository-preferences | preferences |
-| sidebar.navigate | sidebar | foreground | none | workspace-modal | workspace | repository |
+| sidebar.navigate | feature:sidebar.navigate | foreground | none | workspace-modal | workspace | repository |
 | stash.open | read-lifecycle | explicit-or-foreground | none | base | workspace | repository |
 | submodule.open | read-lifecycle | explicit-or-foreground | none | base | workspace | repository |
 | tag.open | feature:tag.open | resolved-target | none | base | workspace | repository |
@@ -247,7 +247,7 @@
 | todo.status | feature:todo.status | resolved-target | none | base | collaboration | collaboration |
 | todo.update | feature:todo.update | resolved-target | none | base | collaboration | collaboration |
 | toolbar.configure | feature:toolbar.configure | resolved-target | none | base | settings | auxiliary |
-| tree.expand | tree | resolved-target | none | base | workspace | reading |
+| tree.expand | feature:tree.expand | resolved-target | none | base | workspace | reading |
 | tree.retry | feature:tree.retry | resolved-target | none | files | workspace | reading |
 | ui.commands | query:ui.commands | foreground | none | observation | observation | observation |
 | ui.focus | feature:ui.focus | resolved-target | none | observation | workspace | reading |

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"xggit/internal/feature/navigator"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
@@ -66,7 +67,7 @@ func TestHistoryLocationLoadedReferencesPreserveWindowAndVisitKind(t *testing.T)
 				if done.Status != "completed" || len(done.Receipts) != 3 || !p.timeline.More() || p.timeline.Start() != 17 || p.timeline.Query().Skip != 17 || p.timeline.Draft().Text() != "unsent C" {
 					t.Fatal(done)
 				}
-				if recent := a.prefs.NavigatorRecent[0]; recent.Kind != kind || recent.Target != ref.Name {
+				if recent := a.prefs.NavigatorRecent.At(0); recent.Kind != kind || recent.Target != ref.Name {
 					t.Fatal(recent)
 				}
 				if a.UIState().Repositories[0].LocationRequest != nil {
@@ -161,9 +162,9 @@ func TestHistoryLocationSidebarAndPaletteAreSingleExecutions(t *testing.T) {
 					t.Fatal(result)
 				}
 			} else {
-				a.palette = true
+				a.navigator = a.navigator.WithOpen(true)
 				a.executeNavigator(navCandidate{Kind: "branch", Target: row.Target, Title: "location", Owner: s, Common: p.repo.Identity(), Worktree: p.repo.Path})
-				if a.palette {
+				if a.navigator.Open() {
 					t.Fatal("palette did not close")
 				}
 				record := a.actions.Snapshot()[count]
@@ -297,7 +298,7 @@ func TestHistoryLocationOutsideFilterSupersessionAndRestore(t *testing.T) {
 	if got.Status != "completed" || dest == p || dest.kind != "revision" || dest.commit.OID != parent || !reflect.DeepEqual(p.timeline.Query(), applied) {
 		t.Fatal(got)
 	}
-	if a.prefs.NavigatorRecent[0].PageKind != "revision" {
+	if a.prefs.NavigatorRecent.At(0).PageKind != "revision" {
 		t.Fatal("outside history not recorded")
 	}
 	s.pages.SelectAt(0)
@@ -315,13 +316,13 @@ func TestHistoryLocationOutsideFilterSupersessionAndRestore(t *testing.T) {
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsent C"))
 	saved := capturePage(p)
 	b := &App{prefs: defaults()}
-	b.prefs.NavigatorRecent = slices.Clone(a.prefs.NavigatorRecent)
+	b.prefs.NavigatorRecent = navigator.Records(a.prefs.NavigatorRecent.Save())
 	target := newPage(p.repo, "restored", "history")
 	owner := &session{repo: p.repo, pages: workspacenav.Of(target)}
 	b.sessions = workspacenav.Of(owner)
 	queue, _ := gitSettingQueue(t, b)
 	target.awaitRestore(&saved)
-	before := slices.Clone(b.prefs.NavigatorRecent)
+	before := navigator.Records(b.prefs.NavigatorRecent.Save())
 	b.readRestoredPage(owner, target)
 	deadline := time.After(10 * time.Second)
 	for target.primaryJob.Busy || target.detailJob.Busy || target.fileJob.Busy {

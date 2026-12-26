@@ -240,7 +240,7 @@ func (a *App) installCatalogActivation(e *cmdexec.Execution, prepared historyrea
 		return failCatalogWrite(e, err)
 	}
 	for _, effect := range found.Effects {
-		if !a.publishReadModel(e, effect.Kind, effect.Before, effect.After, func() { a.navigator.dirty = true }) {
+		if !a.publishReadModel(e, effect.Kind, effect.Before, effect.After, func() { a.navigator = a.navigator.WithDirty(true) }) {
 			return cmdkernel.ErrClosed
 		}
 	}
@@ -265,7 +265,7 @@ func (a *App) installCatalogActivation(e *cmdexec.Execution, prepared historyrea
 			v.focus = a.navigationFocus()
 		}
 		v.replacedForeground = previous == v.foreground && previous != nil && previous.unavailable != nil && !a.sessions.Contains(previous) && a.current() == s
-		a.navigator.dirty = true
+		a.navigator = a.navigator.WithDirty(true)
 		a.forgetClosedCatalogReading(v.source.Location())
 	}) {
 		return cmdkernel.ErrClosed

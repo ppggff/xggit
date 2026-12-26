@@ -48,6 +48,8 @@ type Repository interface {
 	// Configuration identifies how its Git runs.
 	Configuration() string
 	Reader() (Reader, error)
+	// OpenFile binds the chosen path to the existing page reading lifecycle.
+	OpenFile(OpenRequest, *Choice) (feature.Intent[Host], error)
 }
 
 // Reader lists the files of a repository.

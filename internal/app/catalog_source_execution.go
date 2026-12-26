@@ -220,7 +220,7 @@ func (a *App) installCatalogSource(e *cmdexec.Execution, p *catalogSourceInstall
 			reading := &catalogReloadTarget{owner: p.target, page: p.page, guard: a.historyOwnerGuard(p.target, p.page), prepared: true, emptySearch: p.page.kind == pagekind.Search && !restoreCodeSearch(p.reading)}
 			lifecycleOf(e).catalogReload = &catalogReloadIntent{route: route, targets: []*catalogReloadTarget{reading}}
 			a.fileCache.Clear()
-			a.navigator.dirty = true
+			a.navigator = a.navigator.WithDirty(true)
 		}
 		p.window.Install(a.catalogHost())
 		e.Result.Data = v.result

@@ -87,8 +87,8 @@ func TestHistorySelectionLargeSHA256CommandsStayCompact(t *testing.T) {
 	if delta.Status != "completed" || p.timeline.Selected().Len() != 99499 {
 		t.Fatal(delta.Status, p.timeline.Selected().Len(), string(cmdexec.EncodeArgs(args)))
 	}
-	if len(s.navigation.visits) > 2 {
-		t.Fatal("paint/selection duplicated trail", len(s.navigation.visits))
+	if s.navigation.Len() > 2 {
+		t.Fatal("paint/selection duplicated trail", s.navigation.Len())
 	}
 	clear := selectHistory(t, a, p, cmdexec.Args{Mode: "clear"})
 	if clear.Status != "completed" || p.timeline.Selected().Len() != 0 || p.commit.OID != "" {

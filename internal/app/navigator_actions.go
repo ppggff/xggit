@@ -1,20 +1,15 @@
 package app
 
+// Cross-feature coordination. Route a candidate to its owning command and remember confirmed arrivals.
+
 import (
 	"fmt"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/navigator"
 	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
 	"xggit/internal/refname"
 )
-
-type navVisit struct {
-	Common, Worktree, Kind, Target, Path, Label string
-	PageKind                                    pagekind.Kind
-	SourceID                                    string
-	TargetVersion                               int            `json:",omitempty"`
-	PageTarget                                  *navPageTarget `json:",omitempty"`
-}
 
 func navPageLocator(p *page) string { return pageIdentityFor(p).key }
 func navPagePath(p *page) string    { return pageIdentityFor(p).path }
@@ -43,15 +38,10 @@ func (a *App) navigatorVisit(v navCandidate) (navVisit, bool) {
 		}
 		b.PageKind = v.Page.kind
 		b.Target, b.Path, b.TargetVersion = id.key, id.path, id.version
-		if id.target != nil {
-			_, data := pageTargetKey(id.target)
-			if len(data) <= pageTargetBudget {
-				b.PageTarget = clonePageTarget(id.target)
-			}
-		}
+		b.PageTarget = navigator.CaptureTarget(id.target)
 		b.Worktree = v.Page.repo.Path
 	}
-	b.Label = boundedRecentLabel(b.Label)
+	b.Label = navigator.BoundedLabel(b.Label)
 	location := v.Common
 	if v.Page != nil {
 		location = v.Page.repo.Location()
@@ -64,32 +54,18 @@ func (a *App) navigatorVisit(v navCandidate) (navVisit, bool) {
 	return b, true
 }
 func (a *App) installNavigatorVisit(b navVisit) {
-	out := []navVisit{b}
-	for _, old := range a.prefs.NavigatorRecent {
-		if (old.Common != b.Common || (old.SourceID != "" && old.SourceID != b.SourceID) || old.Worktree != b.Worktree || old.Kind != b.Kind || old.Target != b.Target || old.Path != b.Path || old.PageKind != b.PageKind || old.TargetVersion != b.TargetVersion) && len(out) < 100 {
-			out = append(out, old)
-		}
-	}
-	a.prefs.NavigatorRecent = out
+	a.prefs.NavigatorRecent = a.prefs.NavigatorRecent.Remember(b)
 	a.save()
 }
 func (a *App) navigatorArrived(s *session, kind, target string) {
-	v := a.navPending
-	if v == nil || v.Owner != s || v.Kind != kind || v.Target != target {
+	if s == nil || s.repo == nil {
 		return
 	}
-	if kind == "worktree" {
-		if target != s.repo.Path {
-			return
-		}
-	} else if v.Worktree != s.repo.Path {
+	completed, ok := a.navPending.Arrived(s, kind, target, s.repo.Path)
+	if !ok {
 		return
 	}
-	a.navPending = nil
-	completed := *v
-	if kind == "worktree" {
-		completed.Worktree = target
-	}
+	a.navPending = navPending{}
 	a.rememberNavigator(completed)
 }
 func (a *App) validateNav(v navCandidate) error {
@@ -164,20 +140,18 @@ func (a *App) validateNav(v navCandidate) error {
 }
 func (a *App) executeNavigator(v navCandidate) {
 	if err := a.validateNav(v); err != nil {
-		a.navigator.err = err.Error()
-		a.navigator.dirty = true
+		a.navigator = a.navigator.Failed(err.Error())
 		return
 	}
 	id, args := navigatorActivation(v)
 	if id == "" {
-		a.navigator.err = a.tr("未知命令")
-		a.navigator.dirty = true
+		a.navigator = a.navigator.Failed(a.tr("未知命令"))
 		return
 	}
 	if d, ok := findCommand(id); ok && commandNeedsPage(d, args) && args.Page == "" {
 		owner := v.Owner
 		if owner == nil {
-			owner = a.navigator.context
+			owner = a.navigator.Context()
 		}
 		if owner == nil {
 			owner = a.current()
@@ -193,8 +167,7 @@ func (a *App) executeNavigator(v navCandidate) {
 	}
 	result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: id, Arguments: cmdexec.EncodeArgs(args), Source: "palette", candidate: candidate})
 	if result.Error != nil {
-		a.navigator.err = result.Error.Message
-		a.navigator.dirty = true
+		a.navigator = a.navigator.Failed(result.Error.Message)
 	}
 }
 func navAction(v navCandidate, locale ...string) string {
@@ -216,7 +189,7 @@ func navAction(v navCandidate, locale ...string) string {
 	case "command", "version-files":
 		return "Enter " + v.Title
 	case "file", "blame":
-		return t("Enter 打开") + t(navKinds[v.Kind])
+		return t("Enter 打开") + t(navigator.KindLabel(v.Kind))
 	case "tag":
 		if v.Owner != nil && !refname.HasHistory(v.Owner.refs, v.Target) {
 			return t("Enter 查看标签详情")
@@ -224,28 +197,6 @@ func navAction(v navCandidate, locale ...string) string {
 		return t("Enter 定位提交 · 保留历史条件")
 	default:
 		return t("Enter 定位提交 · 保留历史条件")
-	}
-}
-
-func (a *App) navigatorLocated(s *session, target string) {
-	v := a.navPending
-	if v != nil && (v.Kind == "branch" || v.Kind == "remote" || v.Kind == "tag" || v.Kind == "commit") {
-		a.navigatorArrived(s, v.Kind, target)
-	} else if v == nil && a.commands.active != nil && a.commands.active.OperationKind == "locate" {
-		kind, title := "commit", target
-		for _, ref := range s.refs {
-			if ref.Name == target {
-				kind, title = ref.Kind, refname.Label(ref.Name)
-				break
-			}
-		}
-		if kind == "commit" {
-			if p := s.current(); p != nil && p.commit.OID != "" {
-				target = p.commit.OID
-				title = p.commit.Subject()
-			}
-		}
-		a.rememberNavigator(navCandidate{Kind: kind, Target: target, Title: title, Owner: s, Common: s.repo.Identity(), Worktree: s.repo.Path})
 	}
 }
 

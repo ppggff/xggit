@@ -4,6 +4,7 @@ import (
 	"maps"
 	"reflect"
 	"slices"
+	"xggit/internal/historyread"
 
 	"xggit/internal/bookmark"
 	"xggit/internal/feature/history"
@@ -50,20 +51,7 @@ func cloneFlags(v map[string]bool) map[string]bool {
 	}
 	return r
 }
-func filterQuery(q gitread.Query) gitread.Query {
-	q.Skip = 0
-	q.Limit = 0
-	q.Tips = nil
-	q.Filters = slices.Clone(q.Filters)
-	q.Exact = slices.Clone(q.Exact)
-	if len(q.Filters) == 0 {
-		q.Filters = nil
-	}
-	if len(q.Exact) == 0 {
-		q.Exact = nil
-	}
-	return q
-}
+func filterQuery(q gitread.Query) gitread.Query { return historyread.FilterQuery(q) }
 func currentFilter(s *session, p *page) filterState {
 	q := p.timeline.Query()
 	q.Follow = p.timeline.Follow()

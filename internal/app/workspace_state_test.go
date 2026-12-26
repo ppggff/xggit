@@ -63,8 +63,8 @@ func TestWorkspacePendingPanelsAndUndoSurviveRoundTrip(t *testing.T) {
 	defer a.resume.store.Close()
 	a.restoreActive = "target"
 	toggleFavoriteForTest(t, a, s, bookmark.Bookmark{Kind: "branch", Target: "main"})
-	a.resume.panels = &savedPanels{Settings: true, AutoLimitText: "pending draft", NavigatorQuery: "keep me"}
-	s.navigation.push(currentVisit(p))
+	a.resume.panels = &savedPanels{Settings: true, AutoLimitText: "pending draft", savedNavigator: savedNavigator{NavigatorQuery: "keep me"}}
+	s.navigation = pushVisit(s.navigation, currentVisit(p))
 	data, err := a.workspaceSnapshot()
 	if err != nil {
 		t.Fatal(err)
@@ -86,7 +86,7 @@ func TestWorkspacePendingPanelsAndUndoSurviveRoundTrip(t *testing.T) {
 		t.Fatal("restored typed undo failed")
 	}
 	restoreTrail(s, v.Sessions[0].Trail)
-	if len(s.navigation.visits) != 1 {
+	if s.navigation.Len() != 1 {
 		t.Fatal("trail lost")
 	}
 }

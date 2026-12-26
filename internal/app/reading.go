@@ -29,7 +29,7 @@ func (a *App) syncReadingSettings() {
 			a.configurePageDiff(page)
 		}
 	}
-	a.navigator.dirty = true
+	a.navigator = a.navigator.WithDirty(true)
 	if a.win != nil {
 		mygo.App.SetLocale(a.prefs.Language)
 		if item := a.about.menuItem; item != nil {

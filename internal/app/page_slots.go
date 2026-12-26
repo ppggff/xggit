@@ -248,7 +248,7 @@ func (a *App) retirePage(s *session, p *page) {
 		s.workJob.Stop()
 		s.locateJob.Stop()
 	}
-	s.navigation.remove(p)
+	s.navigation = s.navigation.WithoutPage(p)
 	stopPreviewResources(p)
 	p.sourceJob.Stop()
 	p.locationJob.Stop()

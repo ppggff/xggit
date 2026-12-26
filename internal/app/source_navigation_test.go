@@ -103,7 +103,7 @@ func TestSourceNavigationRestartAndColdMainRevisit(t *testing.T) {
 	}
 	readRun(t, b, bw, "repo.activate", cmdexec.Args{Repository: source.SourceID})
 	// Navigate through the persisted trail while the original main is still dormant.
-	for bs.current().id != home.id && bs.navigation.can(-1) {
+	for bs.current().id != home.id && bs.navigation.Can(-1) {
 		readRun(t, b, bw, "navigation.back", cmdexec.Args{})
 	}
 	if bs.current().id != home.id || bs.pages.At(0) != bs.current() || bs.repo.Location() != home.repo.Location() || bs.current().repo.Location() != bs.repo.Location() || bs.current().timeline.Draft().Text() != "main draft" || bs.pages.Len() != 2 {
@@ -172,7 +172,7 @@ func TestSourceNavigationStartupKeepsNewerSelection(t *testing.T) {
 	if a.current() == first || a.current().current() != peer || a.sessions.Len() != 3 || a.restoreActive != "" {
 		t.Fatal("startup final selection displaced a later navigation")
 	}
-	if first.current() != home || len(a.sessions.At(2).navigation.visits) != 0 || !slices.Equal(trailPageIDs(first), oldTrail) || !slices.Equal(trailPageIDs(a.current()), peerTrail) {
+	if first.current() != home || a.sessions.At(2).navigation.Len() != 0 || !slices.Equal(trailPageIDs(first), oldTrail) || !slices.Equal(trailPageIDs(a.current()), peerTrail) {
 		t.Fatal("startup recorded a visit or lost the original page")
 	}
 	t.Cleanup(a.sessions.At(2).stop)

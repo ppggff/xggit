@@ -120,22 +120,22 @@ func TestUsedUpProfileDraftLeavesTheWindow(t *testing.T) {
 			v.ProfileDrafts = map[string]*connectionform.Draft{key: {Name: "typed"}, other: {Name: "kept"}}
 		})
 		epoch, input := a.catalog.State.Summary().Session, a.catalog.State.Session()
-		a.navigator.dirty = false
+		a.navigator = a.navigator.WithDirty(false)
 		effects, install := sharedProfiles{a}.Settle(connections.Settlement{Kind: kind, Target: target, Saved: c.saved, Owned: true})
 		install()
 		if p := shownCatalog(a); len(effects) != 1 || p.ProfileSelected != c.now || p.ProfileDrafts[key] != nil || p.ProfileDrafts[other] == nil {
 			t.Error(name, len(effects), p.ProfileSelected)
 		}
-		if a.catalog.State.Summary().Session != epoch+1 || a.catalog.State.Session() != input+1 || !a.navigator.dirty {
+		if a.catalog.State.Summary().Session != epoch+1 || a.catalog.State.Session() != input+1 || !a.navigator.Dirty() {
 			t.Error(name, "leaves inputs, tokens or the palette as they were")
 		}
 	}
 	a, _, _ := draftCatalogFixture(t)
 	openCatalogWindow(t, a)
-	a.navigator.dirty = false
+	a.navigator = a.navigator.WithDirty(false)
 	if effects, install := (sharedProfiles{a}).Settle(connections.Settlement{Kind: kind, Target: target}); len(effects) != 0 {
 		t.Error("a draft of someone else was used up")
-	} else if install(); !a.navigator.dirty {
+	} else if install(); !a.navigator.Dirty() {
 		t.Error("the palette keeps the old profiles")
 	}
 }
@@ -219,7 +219,7 @@ func TestSavedSettingsReachWhatDependsOnThem(t *testing.T) {
 	installSettingsViewFixture(a)
 	editForm(a, func(f *preferences.Form) { f.Wrap = !was })
 	editForm(a, func(f *preferences.Form) { f.GitExecutable = appGitWrapper(t) })
-	a.navigator.dirty = false
+	a.navigator = a.navigator.WithDirty(false)
 	r := a.ExecuteUICommand(a.pageExportRequest("settings.apply", cmdexec.Args{}))
 	if r = wait(r.RequestID); r.Status != "completed" || a.prefs.Wrap == was {
 		t.Fatal(r.Status, r.Error)
@@ -227,7 +227,7 @@ func TestSavedSettingsReachWhatDependsOnThem(t *testing.T) {
 	if a.effectiveReadingOptions(p).Wrap != was {
 		t.Error("an open page takes over a new default")
 	}
-	if !a.navigator.dirty {
+	if !a.navigator.Dirty() {
 		t.Error("what depends on the settings is not brought up to date")
 	}
 }

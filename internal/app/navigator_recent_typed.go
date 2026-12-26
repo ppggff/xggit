@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path"
 	"strings"
+	"xggit/internal/feature/navigator"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature/history"
@@ -17,10 +18,6 @@ import (
 	"xggit/internal/refname"
 	"xggit/internal/searchread"
 )
-
-func safeRecentPath(p string) bool {
-	return p != "" && p != "." && !path.IsAbs(p) && path.Clean(p) == p && p != ".." && !strings.HasPrefix(p, "../") && !strings.ContainsRune(p, 0)
-}
 
 // Pure validation: querying availability never probes Git or migrates records.
 // Live exact matches remain usable even when a closed target cannot be rebuilt.
@@ -36,7 +33,7 @@ func recentTypedRebuildReason(v navVisit) string {
 	if reason != "" {
 		return reason
 	}
-	key, _ := pageTargetKey(target)
+	key, _ := navigator.TargetKey(target)
 	if target == nil || key != v.Target {
 		return "最近页面目标无效"
 	}
@@ -44,7 +41,7 @@ func recentTypedRebuildReason(v navVisit) string {
 }
 
 func reviveRevision(t *navPageTarget) (*navPageTarget, string) {
-	if !validRecentHistoryQuery(t.Query) {
+	if !navigator.ValidHistoryQuery(t.Query) {
 		return nil, "最近页面的版本或路径无效"
 	}
 	return buildPageTarget(&page{historyPageState: historyPageState{timeline: history.State{}.WithQuery(*t.Query)}, pageState: pageState{kind: pagekind.Revision}}), ""
@@ -65,10 +62,10 @@ func reviveComparison(t *navPageTarget) (*navPageTarget, string) {
 	if c.Scope != "" || t.Scope != "" || c.New == "WORKTREE" || c.New == "INDEX" {
 		return nil, "工作区目标暂不支持从最近记录重建"
 	}
-	if !historyread.FixedRevision(c.New) || c.Old != "" && !historyread.FixedRevision(c.Old) || c.Old == "" && !safeRecentPath(t.Path) {
+	if !historyread.FixedRevision(c.New) || c.Old != "" && !historyread.FixedRevision(c.Old) || c.Old == "" && !navigator.SafePath(t.Path) {
 		return nil, "最近页面的版本或路径无效"
 	}
-	if t.Path != "" && !safeRecentPath(t.Path) || t.Side < 0 || t.Side > 1 || t.Side != 0 && t.Path == "" {
+	if t.Path != "" && !navigator.SafePath(t.Path) || t.Side < 0 || t.Side > 1 || t.Side != 0 && t.Path == "" {
 		return nil, "最近页面的版本或路径无效"
 	}
 	return targetNavigation(readtarget.ReadingTarget{Comparison: c, SinglePath: t.Path, Side: t.Side}), ""
@@ -81,7 +78,7 @@ func reviveSearch(t *navPageTarget) (*navPageTarget, string) {
 		return nil, "最近页面的版本或路径无效"
 	}
 	for _, k := range t.Subset {
-		if !safeRecentPath(k.Path) || k.Line < 1 {
+		if !navigator.SafePath(k.Path) || k.Line < 1 {
 			return nil, "最近页面目标无效"
 		}
 	}
@@ -92,8 +89,8 @@ func reviveSearch(t *navPageTarget) (*navPageTarget, string) {
 
 func (a *App) rebuildRecentTypedPage(e *cmdexec.Execution, s *session, v navVisit) {
 	// Capture immutable target metadata before scheduling, independently of prefs.
-	v.PageTarget = clonePageTarget(v.PageTarget)
-	originalID := recentPageID(v)
+	v.PageTarget = navigator.CloneTarget(v.PageTarget)
+	originalID := navigator.RecordID(v)
 	cancelResultOpen(s)
 	a.openJob.Stop()
 	s.locateJob.Stop()
@@ -120,8 +117,8 @@ func (a *App) rebuildRecentTypedPage(e *cmdexec.Execution, s *session, v navVisi
 		// Revalidate the original visit before publishing the resolved target.
 		if v.PageTarget.Path != v.Path {
 			v.Path = v.PageTarget.Path
-			v.Target, _ = pageTargetKey(v.PageTarget)
-			if validVisitTarget(v) != "" {
+			v.Target, _ = navigator.TargetKey(v.PageTarget)
+			if navigator.InvalidTarget(v) != "" {
 				return nil, fmt.Errorf("最近页面目标无效")
 			}
 		}
@@ -140,7 +137,7 @@ func (a *App) rebuildRecentTypedPage(e *cmdexec.Execution, s *session, v navVisi
 				p.pageState = p.withTitle(v.Label)
 			}
 			// Reject any reader/default that cannot preserve the captured semantic target.
-			if !v.readingKey().matches(p) {
+			if !recentReadingKey(v).matches(p) {
 				s.recentJob.Result = "failed"
 				s.recentJob.Err = a.tr("页面目标已变化，请重新选择")
 				return
@@ -220,7 +217,7 @@ func (a *App) reopenComparison(ctx context.Context, r *gitread.Repo, t *navPageT
 		return nil, err
 	}
 	if load.SinglePath != t.Path {
-		if !safeRecentPath(load.SinglePath) {
+		if !navigator.SafePath(load.SinglePath) {
 			return nil, fmt.Errorf("页面目标已变化，请重新选择")
 		}
 		t.Path = load.SinglePath

@@ -37,16 +37,16 @@ func TestNavigationFrozenTipsKeepExactQueryAndDetachLiveState(t *testing.T) {
 		}
 		p.requestedQuery = &QueryFailure{Query: cloneUIQuery(p.timeline.Query()), Status: "applied"}
 		p.failedQuery = &QueryFailure{Query: gitread.Query{Tips: slices.Clone(different)}, Status: "failed"}
-		n.push(currentVisit(p))
+		*n = pushVisit(*n, currentVisit(p))
 	}
 	push(0, tips)
 	push(1, []string{tips[0]})
 	push(2, tips)
 	push(3, different)
-	if len(n.visits) != 4 {
-		t.Fatal("lost visits", len(n.visits))
+	if n.Len() != 4 {
+		t.Fatal("lost visits", n.Len())
 	}
-	first, repeated, changed := n.visits[0], n.visits[2], n.visits[3]
+	first, repeated, changed := n.At(0), n.At(2), n.At(3)
 	shared := &first.saved.Query.Tips[0]
 	for _, ids := range [][]string{first.query.Tips, first.saved.RequestedQuery.Query.Tips, repeated.query.Tips, repeated.saved.Query.Tips, repeated.saved.RequestedQuery.Query.Tips} {
 		if &ids[0] != shared || !slices.Equal(ids, tips) || len(ids) != cap(ids) {
@@ -181,9 +181,9 @@ func TestNavigationFrozenTipsHistoryCommandsAfterRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	restoreTrail(s, restored.Sessions[0].Trail)
-	n := len(s.navigation.visits)
-	index := s.navigation.index
-	if index <= 0 || s.navigation.visits[index].commit.OID != last || s.navigation.visits[index-1].commit.OID != first {
+	n := s.navigation.Len()
+	index := s.navigation.Index()
+	if index <= 0 || s.navigation.At(index).commit.OID != last || s.navigation.At(index-1).commit.OID != first {
 		t.Fatal("unexpected trail", n, index)
 	}
 	for _, step := range []struct {
@@ -191,8 +191,8 @@ func TestNavigationFrozenTipsHistoryCommandsAfterRestore(t *testing.T) {
 		position        int
 	}{{"navigation.back", first, index - 1}, {"navigation.forward", last, index}} {
 		run(step.command, cmdexec.Args{})
-		if s.current() != p || p.commit.OID != step.target || p.commit.SummaryOnly || p.timeline.Draft().Text() != "unsubmitted" || !slices.Equal(p.timeline.Query().Tips, tips) || s.navigation.index != step.position || len(s.navigation.visits) != n {
-			t.Fatalf("lost reading for %s, visits=%d current=%d tips=%d draft=%t detail=%t", step.command, len(s.navigation.visits), s.navigation.index, len(p.timeline.Query().Tips), p.timeline.Draft().Text() == "unsubmitted", p.commit.OID == step.target)
+		if s.current() != p || p.commit.OID != step.target || p.commit.SummaryOnly || p.timeline.Draft().Text() != "unsubmitted" || !slices.Equal(p.timeline.Query().Tips, tips) || s.navigation.Index() != step.position || s.navigation.Len() != n {
+			t.Fatalf("lost reading for %s, visits=%d current=%d tips=%d draft=%t detail=%t", step.command, s.navigation.Len(), s.navigation.Index(), len(p.timeline.Query().Tips), p.timeline.Draft().Text() == "unsubmitted", p.commit.OID == step.target)
 		}
 	}
 
@@ -208,10 +208,13 @@ func TestNavigationFrozenTipsHistoryCommandsAfterRestore(t *testing.T) {
 		for p.restoring() || p.primaryJob.Busy || p.detailJob.Busy || p.fileJob.Busy || p.statsJob.Busy || s.moduleJob.Busy {
 			fileSelectionApply(t, queue)
 		}
-		if !primaryPageReady(p) || p.commit.OID != last || p.commit.SummaryOnly || p.timeline.Draft().Text() != "unsubmitted" || !slices.Equal(tips, p.timeline.Query().Tips) || s.navigation.index != index || len(s.navigation.visits) != n {
+		if !primaryPageReady(p) || p.commit.OID != last || p.commit.SummaryOnly || p.timeline.Draft().Text() != "unsubmitted" || !slices.Equal(tips, p.timeline.Query().Tips) || s.navigation.Index() != index || s.navigation.Len() != n {
 			t.Fatal("reopen lost the current destination or trail")
 		}
-		stops := s.navigation.visits
+		stops := make([]visit, 0, s.navigation.Len())
+		for _, v := range s.navigation.All() {
+			stops = append(stops, v)
+		}
 		shared := &stops[index-1].saved.Query.Tips[0]
 		end := stops[index]
 		if &end.query.Tips[0] != shared || &end.saved.Query.Tips[0] != shared || end.saved.RequestedQuery == nil || &end.saved.RequestedQuery.Query.Tips[0] != shared {
@@ -231,8 +234,8 @@ func TestNavigationColdStopLeavesRestoreSourceUntouched(t *testing.T) {
 	p.commit = p.timeline.Commits()[0]
 	n := &s.navigation
 	*n = navigation{}
-	n.push(currentVisit(p))
-	prior := n.visits[0].saved.Query.Tips
+	*n = pushVisit(*n, currentVisit(p))
+	prior := n.At(0).saved.Query.Tips
 	saved := capturePage(p)
 	saved.Commit = p.timeline.ID(1)
 	saved.RequestedQuery = &QueryFailure{Query: cloneUIQuery(saved.Query), Status: "applied"}
@@ -240,21 +243,21 @@ func TestNavigationColdStopLeavesRestoreSourceUntouched(t *testing.T) {
 	original, requested, failed := &saved.Query.Tips[0], &saved.RequestedQuery.Query.Tips[0], &saved.FailedQuery.Query.Tips[0]
 	p.awaitRestore(&saved)
 	cold := navigationSnapshot(p)
-	n.push(cold)
+	*n = pushVisit(*n, cold)
 	if &saved.Query.Tips[0] != original || &cold.saved.Query.Tips[0] != original || &saved.RequestedQuery.Query.Tips[0] != requested || &saved.FailedQuery.Query.Tips[0] != failed {
 		t.Fatal("rebound the source of a pending restore")
 	}
 	saved.Query.Tips[0] = "changed"
 	saved.RequestedQuery.Query.Tips[0] = "request changed"
 	saved.FailedQuery.Query.Tips[0] = "failure changed"
-	stop := n.visits[n.index]
+	stop := n.At(n.Index())
 	for _, ids := range [][]string{stop.query.Tips, stop.saved.Query.Tips, stop.saved.RequestedQuery.Query.Tips, stop.saved.FailedQuery.Query.Tips} {
 		if &ids[0] != &prior[0] || !slices.Equal(ids, tips) {
 			t.Fatal("cold visit shares changed input")
 		}
 	}
 	p.primary.begin(primaryTarget{saved: &saved, unverified: true}, p.primaryJob.Seq)
-	another := n.freeze(navigationSnapshot(p))
+	another := freezeVisit(*n, navigationSnapshot(p))
 	if another.saved.Query.Tips[0] != "changed" || another.saved.RequestedQuery.Query.Tips[0] != "request changed" || another.saved.FailedQuery.Query.Tips[0] != "failure changed" {
 		t.Fatal("distinct restored queries were coalesced")
 	}

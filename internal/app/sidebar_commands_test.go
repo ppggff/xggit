@@ -10,6 +10,7 @@ import (
 	"xggit/internal/bookmark"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/sidebar"
 	"xggit/internal/operation"
 	"xggit/internal/workspacenav"
 
@@ -79,7 +80,7 @@ func TestSidebarFormalFactsAndSavedValuesUseOriginalRepository(t *testing.T) {
 		t.Fatal("stale sidebar projection admitted")
 	}
 	r = sidebarRun(t, a, "sidebar.navigate", cmdexec.Args{Direction: "next", ProjectionToken: token})
-	if len(presentationFacts(r, "sidebar.cursor.applied")) != 1 || s.current().sideCursor != 0 || s.current().sidebar.Cursor() != sidebarRowKey(s.current().sidebarRows[0]) {
+	if len(presentationFacts(r, "sidebar.cursor.applied")) != 1 || s.current().sideReading.Cursor() != 0 || s.current().sidebar.Cursor() != sidebarRowKey(s.current().sidebarRows[0]) {
 		t.Fatal("formal first cursor skipped or lacked actual fact")
 	}
 	raw, err := os.ReadFile(filepath.Join(workspacePath(), "session.json"))
@@ -94,9 +95,9 @@ func TestSidebarFormalFactsAndSavedValuesUseOriginalRepository(t *testing.T) {
 		t.Fatal("saved state did not consume actual publication")
 	}
 	result, _ := a.UICommandResult(r.RequestID)
-	sidebarInteractionFact.In(*result.Target).Cursor = "external"
+	sidebar.InteractionFact.In(*result.Target).Cursor = "external"
 	again, _ := a.UICommandResult(r.RequestID)
-	if sidebarInteractionFact.In(*again.Target).Cursor == "external" {
+	if sidebar.InteractionFact.In(*again.Target).Cursor == "external" {
 		t.Fatal("public target aliases execution")
 	}
 }
@@ -118,7 +119,7 @@ func TestSidebarSaveFailureRetainsActualPrefixAndOldSnapshot(t *testing.T) {
 	}
 	t.Cleanup(func() { os.Chmod(workspacePath(), 0700) })
 	r := a.ExecuteUICommand(a.pageExportRequest("tree.expand", cmdexec.Args{Page: s.current().id, Tree: "sidebar", Expanded: cmdexec.Bool(true)}))
-	if r.Status != "failed" || r.Error == nil || r.Error.Code != "sidebar_save_failed" || len(presentationFacts(r, "sidebar.expansion.applied")) != 1 || sidebarClosed(s, "BRANCHES") {
+	if r.Status != "failed" || r.Error == nil || r.Error.Code != "sidebar_save_failed" || len(presentationFacts(r, "sidebar.expansion.applied")) != 1 || s.current().sidebar.Closed("BRANCHES") {
 		t.Fatal("save failure lost actual prefix or hid failure", r.Status, r.Error)
 	}
 	after, err := os.ReadFile(path)
@@ -151,11 +152,16 @@ func TestSidebarIntentRejectsReplacedOwnersAndChangedProjection(t *testing.T) {
 			a := sidebarFixture(t)
 			s := a.current()
 			s.current().timeline = s.current().timeline.WithHidden(map[string]bool{})
-			v, err := a.resolveSidebarInteraction("tree.expand", cmdexec.Args{Tree: "sidebar", Expanded: cmdexec.Bool(true)})
+			v, err := a.resolveSidebarInteraction(s, s.current(), false, "", "", "", cmdexec.Bool(true))
 			if err != nil {
 				t.Fatal(err)
 			}
-			e, err := a.newSidebarInteractionExecution(cmdexec.Result{Version: 1, RequestID: newCommandRequestID(), CommandID: "tree.expand"}, v)
+			intent, err := a.coordinateSidebar(v, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			prepared := prepareFeatureIntent(availabilityContext{App: a, owner: s, page: s.current()}.sidebarHost(), intent, commandInvocation{})
+			e, err := prepared.start(cmdexec.Result{Version: 1, RequestID: newCommandRequestID(), CommandID: "tree.expand"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -176,7 +182,7 @@ func TestSidebarIntentRejectsReplacedOwnersAndChangedProjection(t *testing.T) {
 				t.Fatal("prepared state reached a replaced owner or projection")
 			}
 			e.Kernel.Cancel("superseded", "test owner changed")
-			if v.owner != nil || v.store != nil || v.plan.Closed != nil {
+			if v.owner != nil || v.store != nil || !reflect.DeepEqual(v.plan, sidebar.Interaction{}) {
 				t.Fatal("terminal inverse retained authority")
 			}
 		})
@@ -215,8 +221,8 @@ func TestSidebarFrameDoesNotPublishCursorRemapDuringRendering(t *testing.T) {
 	s.current().sidebar = s.current().sidebar.WithCollapsed(map[string]bool{})
 	s.current().sidebar = s.current().sidebar.WithCursor("removed-row")
 	tt := ui.NewTester(func(c *ui.Context) { a.sidebar(c, s) }, 300, 700)
-	if s.current().sidebar.Cursor() != "removed-row" || s.current().sideCursor != 0 {
-		t.Fatal("rendering wrote business selection instead of deriving cursor", s.current().sidebar.Cursor(), s.current().sideCursor)
+	if s.current().sidebar.Cursor() != "removed-row" || s.current().sideReading.Cursor() != 0 {
+		t.Fatal("rendering wrote business selection instead of deriving cursor", s.current().sidebar.Cursor(), s.current().sideReading.Cursor())
 	}
 	if err := tt.Click("折叠侧栏分组"); err != nil {
 		t.Fatal(err)

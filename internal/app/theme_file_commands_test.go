@@ -316,7 +316,7 @@ func TestThemeFilePaletteDismissalUsesActualOriginalExecution(t *testing.T) {
 			req := exportRequest("theme.import", cmdexec.Args{Path: path})
 			req.Source = "palette"
 			r := a.ExecuteUICommand(req)
-			if !a.palette || len(r.Receipts) != 0 {
+			if !a.navigator.Open() || len(r.Receipts) != 0 {
 				t.Fatal("palette closed before actual result", r)
 			}
 			if scenario == "replacement" {
@@ -324,9 +324,9 @@ func TestThemeFilePaletteDismissalUsesActualOriginalExecution(t *testing.T) {
 				themeRun(t, a, "navigation.input", cmdexec.Args{Query: &query})
 			}
 			if scenario == "selection" || scenario == "selection-aba" {
-				original := a.navigator.selectedID
+				original := a.navigator.SelectedID()
 				themeRun(t, a, "navigation.select", cmdexec.Args{Direction: "next"})
-				if a.navigator.selectedID == original {
+				if a.navigator.SelectedID() == original {
 					t.Fatal("fixture has no second candidate")
 				}
 				if scenario == "selection-aba" {
@@ -340,7 +340,7 @@ func TestThemeFilePaletteDismissalUsesActualOriginalExecution(t *testing.T) {
 			r, _ = a.UICommandResult(r.RequestID)
 			closed := presentationFacts(r, "panel.closed")
 			if scenario == "success" || scenario == "recording-disabled" {
-				if r.Status != "completed" || a.palette || len(closed) != 1 || feature.PanelFact.In(closed[0].After).Panel != "navigator" {
+				if r.Status != "completed" || a.navigator.Open() || len(closed) != 1 || feature.PanelFact.In(closed[0].After).Panel != "navigator" {
 					t.Fatal(r)
 				}
 				if scenario == "recording-disabled" && len(a.actions.Snapshot()) != 0 {
@@ -351,7 +351,7 @@ func TestThemeFilePaletteDismissalUsesActualOriginalExecution(t *testing.T) {
 						t.Fatal("unrelated close root")
 					}
 				}
-			} else if !a.palette || len(closed) != 0 {
+			} else if !a.navigator.Open() || len(closed) != 0 {
 				t.Fatal("closed failed or replacement palette", r)
 			}
 		})

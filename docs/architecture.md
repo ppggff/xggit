@@ -45,6 +45,8 @@ flowchart TD
 | 列表的部件 | `rowset`、`tablecolumns` | `rowset.Set` 是一组选中的键和它的版本号，历史、搜索、文件树共用。`tablecolumns` 是表格的列：哪些列显示、什么顺序、多宽，以及存档内容怎样归到认识的范围 |
 | 引用名称 | `refname` | 引用的种类、显示名称和分组，以及每个提交旁边的引用标签。`Index` 从一次读到的引用和工作区算出，历史、侧栏和快速跳转共用 |
 | 查询条件 | `searchterm` | 历史条件的文字：种类的名称和标识、解析、增删改、分组和高亮。只计算，不读仓库 |
+| 侧栏 | `feature/sidebar` | 过滤与折叠、分组排序、引用范围内的可见行、光标和目录操作。当前页的历史条件决定引用读取范围 |
+| 快速跳转与访问记录 | `feature/navigator` | 候选、匹配和选择，按仓库记住的访问轨迹，以及保存在设置里的最近目标 |
 | 讨论和 Todo | `feature/discussion` | 页面面板和 Todo 列表、草稿与输入交接、工作区锚点、分支筛选、查询与管理。原始记录和事务仍由 `collaboration` 保存 |
 | 提交历史 | `feature/history` | 查询与草稿、引用范围、历史窗口、图与折叠、选集和焦点、查找与定位、读取计划、消息补全及存档。扫描跟踪、命中步进和预览条件由此包维护 |
 | 列表查找 | `listfind` | 在有序行中计数、定位和回绕，供历史、Todo 与其他列表复用。命中如何生成、何时显示由各功能决定 |
@@ -79,7 +81,7 @@ flowchart TD
 - 从一部分触发另一部分的动作是 `app` 的协调代码，单独成文件，例如 `history_requests.go`（绑定已有执行、交接搜索记录和详情任务）、`detail_requests.go`（为别的部分读详情）、`sidebar_location.go`（从侧栏定位到历史里的提交）、`search_records.go`（重放搜索记录）、`page_visits.go`（访问记录）。
 - 它们仍在读写 `page` 上属于别的部分的字段，数量记在 `fields.txt`，随各部分搬走而减少。
 
-已搬出的功能状态写成不可变的值：字段不导出，修改用 `With…` 方法返回新值，map 在出入时复制；作者邮箱表每帧都要交给绘制代码，所以不复制，只整张替换、只读共享。`app` 在命令提交时把新值装进页面；窗口自己的提示，例如关于窗口的失败原因，由处理界面动作的代码在命令返回后写入。目前有 `feature/sidebar`（侧栏的过滤、范围、排序、展开与选中，以及 `sidebar.configure`）、`feature/favorites`（收藏的增减和排列）、`feature/search`（代码搜索的结果页和搜索记录）、`feature/compare`（两个提交的比较）、`feature/about`（关于窗口的状态、显示模型和链接命令，窗口的挂载还在 `app`）、`feature/tag`（标签页）、`feature/external`（察觉仓库在应用之外的改动）、`feature/avatars`（作者查询和配色）、`feature/updates`（检查、安装、取消、恢复工具和健康确认）、`feature/restart`（重启应用）、`feature/logs`（诊断控制台）、`feature/connections`（本地 Git、SSH 服务器和共享配置）和 `feature/catalog`（仓库管理窗口和目录改动的规则），其余见下文各节。
+已搬出的功能状态写成不可变的值：字段不导出，修改用 `With…` 方法返回新值，map 在出入时复制；作者邮箱表每帧都要交给绘制代码，所以不复制，只整张替换、只读共享。`app` 在命令提交时把新值装进页面；窗口自己的提示，例如关于窗口的失败原因，由处理界面动作的代码在命令返回后写入。目前有 `feature/sidebar`（侧栏的过滤、范围、排序、展开与选中，以及导航与目录命令）、`feature/navigator`（快速跳转和跨页访问）、`feature/favorites`（收藏的增减和排列）、`feature/search`（代码搜索的结果页和搜索记录）、`feature/compare`（两个提交的比较）、`feature/about`（关于窗口的状态、显示模型和链接命令，窗口的挂载还在 `app`）、`feature/tag`（标签页）、`feature/external`（察觉仓库在应用之外的改动）、`feature/avatars`（作者查询和配色）、`feature/updates`（检查、安装、取消、恢复工具和健康确认）、`feature/restart`（重启应用）、`feature/logs`（诊断控制台）、`feature/connections`（本地 Git、SSH 服务器和共享配置）和 `feature/catalog`（仓库管理窗口和目录改动的规则），其余见下文各节。
 
 `external` 和 `avatars` 没有命令，只有不可变的状态和它的规则。`external.Repository` 记着上次看到的内容、下次何时检查和失败次数，检查结果经 `Observed` 变成新的状态和一个 `Change`，说明引用或工作区有没有变；`app` 据此给页面做标记，并在合适的时候刷新。窗口是否在前台是另一个值 `external.Window`，每次来去都换一代，旧一代的结果不再安装。`avatars.Authors` 是页面已知的作者，查询由它的 `Next` 决定，图片的下载和缓存仍归 `avatar`。原生的焦点事件、定时器和任务槽留在 `app` 的 `external_host.go`、`external_pages.go` 和 `avatars_host.go`。
 
@@ -201,7 +203,7 @@ flowchart TD
 
 `app` 里剩下 `operations_pages.go`（接口实现）、`operations_host.go`（挂载，以及撤销和重做两个按钮），还有 `operation_snapshot.go`（把仓库和页面的状态写进记录）和 `operation_inspection.go`（把记录里的命令作为表单打开）。
 
-`feature/activity` 是标题栏的活动按钮和面板：正在运行的任务、最近浏览的地方和更新进度。它自己只保存面板开没开。任务由 `app` 每次现查，功能给出标题、图标和取舍；最近浏览的候选核对归快速跳转，仍在 `app`（`activity_recents.go`）；更新的一行文字由 `feature/updates` 的 `Engine.Line` 给出。按钮按下时先核对面板、仓库和任务还是绘制时的那个，再提交一条命令。
+`feature/activity` 是标题栏的活动按钮和面板：正在运行的任务、最近浏览的地方和更新进度。它自己只保存面板开没开。任务由 `app` 每次现查，功能给出标题、图标和取舍；最近目标的规范化与匹配归 `feature/navigator`，`activity_recents.go` 把当前仓库的候选交给活动面板；更新的一行文字由 `feature/updates` 的 `Engine.Line` 给出。按钮按下时先核对面板、仓库和任务还是绘制时的那个，再提交一条命令。
 
 `feature/export` 把页面上的内容存成文件：搜索结果、提交列表、Diff 和 Patch。别的功能要存文件时（主题、诊断日志）只交出 `feature.Export`，说明文件名、内容怎样写和用哪个读取绑定，由这里问位置、写入并放到位。
 
@@ -321,28 +323,28 @@ CLI 请求先由 `automation` 校验，再由 `App.queryAutomation` 分发。读
 
 文件列表由 `internal/feature/files` 管理。页面持有一个不可变的 `page.files`，含文件清单、版本目录、过滤和排序选项、行投影、展开集合和阅读位置。旧详情保留自己的显示值。任务槽、原生组件和跨功能选择仍由宿主协调。
 
-- `Feature()` 登记过滤、范围、排列、形态、列布局和重试六条命令。`tree.expand` 在宿主按侧栏或文件树分派，文件分支调用 `files.Expand` 准备意图，同一执行发布各目录的变化。
+- `Feature()` 登记过滤、范围、排列、形态、列布局和重试六条命令。`tree.expand` 在 `feature/sidebar` 登记。宿主按侧栏或文件树分派，文件分支调用 `files.Expand` 准备意图，同一执行发布各目录的变化。
 - 完整路径读取同时核对选择和任务代次，分目录读取还核对目录键。展开目录的自动补读由宿主检查前台、焦点和执行配置，`files.Browsed` 负责判断目标是否仍是原来的版本。出现错误时保留已读内容，允许逐目录重试。
 - `files.View` 生成控件与命令参数，`files.Rows` 生成可缓存的树。宿主核对原生报告的场景、行与位置版本。CLI 和界面通过同一份 `files.Page` 取高亮、遍历顺序和变更标记。
 - `files.Saved` 负责过滤、布局、排序、目录和另一模式的阅读位置。宿主在原扁平结构中按既有顺序转换字段，当前视口仍随页面阅读位置保存。
 
 列表的显示选项为 `filelist.Options`。命令准备好 `filelist.Change`，发布时应用到当前选项得到新值，回执的前后描述和安装使用同一对值。状态令牌直接包含该值，它的 JSON 编码必须覆盖每个字段。存档仍使用原来的平铺字段名。
 
-历史条件分三处，各有一个归属：
+历史条件分为以下三种状态。
 
 | 含义 | 位置 | 何时改变 |
 | --- | --- | --- |
-| 正在输入 | `page.draft`（`historyread.Draft`）：文字、类型、正则、正在替换的条件序号、路径和日期输入 | 输入、提交、点选条件、撤销和恢复 |
+| 正在输入 | `page.timeline.Draft()`（`historyread.Draft`）：文字、类型、正则、正在替换的条件序号、路径和日期输入 | 输入、提交、点选条件、撤销和恢复 |
 | 已提交、正在读 | 读取计划中的查询和 `page.requestedQuery` | 每次读取开始时 |
-| 已生效 | `page.query` 与 `page.appliedFilter`，描述当前列表 | 只在读取成功、安装已有结果或恢复存档时 |
+| 已生效 | `page.timeline.Query()` 与 `page.timeline.AppliedFilter()`，描述当前列表 | 只在读取成功、安装已有结果或恢复存档时 |
 
 改条件的命令用 `conditionBase` 取得基础查询，加上本次改动算出完整查询，再交给 `readHistoryQuery`。基础是已生效的查询。页面上一次读取还没完成而这次要取代它时，基础是那次读取的查询，这样连续修改不会丢掉前一步。读取不看输入框。排序和范围修改同样从这个基础出发，刷新只重读已生效的查询。失败和取消留下 `failedQuery` 供重试，不改已生效的查询。
 
 条件序号属于选定它的那次查询。已生效的搜索一变，`installHistoryRange` 就经 `Draft.Follow` 结束替换。搜索被删除时，输入框若仍显示它就清空，读取开始后输入的文字保留。撤销经 `Draft.Restore` 处理：搜索没变时不动输入框；搜索变化时，输入框为空或仍显示原来的搜索就换成恢复的搜索，否则保留文字。能否撤销只看已生效的条件和引用范围。
 
-引用范围也分选择和已生效两份：`page.included`、`hidden`、`referenceMode` 是侧栏的选择，`appliedFilter` 是当前列表的范围。`history.scope` 先改选择再读取，失败或取消后选择保留。修改条件和排序用 `scopeBase` 取得范围，它与 `conditionBase` 对应：正在读的范围被取代时沿用，没有生效的选择不带入。撤销的核对、记录和回执都取 `appliedFilter`。
+历史包同时保留引用范围的选择与已生效的范围。`page.timeline.Scope()` 描述侧栏上的选择，`AppliedScope()` 描述当前列表。`history.scope` 先改选择再读取，失败或取消后选择保留。修改条件和排序用 `scopeBase` 取得范围，它与 `conditionBase` 对应：正在读的范围被取代时沿用，没有生效的选择不带入。撤销的核对、记录和回执都取 `appliedFilter`。
 
-存档仍按原字段名写出路径、日期和条件列表，值取自 `page.query`。旧版本可能存有输入过但没有生效的路径或日期，恢复时放进输入框，不自动提交。标签页的名称在页面自己的 `tag.State` 里，与对象标识一起认定目标。存档仍把它写在搜索文字里，格式不变：标签页保存时写的是标签名，不是输入框当时的文字。
+存档仍按原字段名写出路径、日期和条件列表，值取自 `page.timeline.Query()`。旧版本可能存有输入过但没有生效的路径或日期，恢复时放进输入框，不自动提交。标签页的名称在页面自己的 `tag.State` 里，与对象标识一起认定目标。存档仍把它写在搜索文字里，格式不变：标签页保存时写的是标签名，不是输入框当时的文字。
 
 Blame 页的状态和内容是一个值 `page.blame`（`blame.State`），分「已显示」和「等待中」两格。已显示的目标与内容成对替换，等待中只有目标和读取它的任务代次。打开、刷新和重启恢复都由 `beginBlameRead` 启动，由 `publishBlameResult` 发布，成功后整体换上，失败或取消只丢掉等待格。还没有显示过内容时保留目标，供存档和重试使用，但不自动重读。滚动位置由组件报告，`State` 单独保存，读取新内容时沿用。
 
@@ -370,6 +372,13 @@ tag、Blame、代码搜索、搜索上下文和单独读文件这五种读取共
 - 文件已读到但只显示提示时（例如过大未加载），要回到的位置留在槽位里供加载后使用。`placePending` 此时为假，页面不算在等待。
 
 `internal/app/ui_state.go` 从这些状态生成公开的 `ui.state` 和状态令牌。
+
+### 侧栏、快速跳转与访问记录
+
+- `sidebar.State` 持有页面的偏好、请求光标和两套折叠状态。`sidebar.Reading` 持有列表位置与本轮显示请求，保存时只取可恢复的位置。`Source.Rows` 根据引用、收藏、工作区和页面条件生成显示行，`RefOrder` 可以复用同一引用索引的排序。过滤后可见的键盘起点不改写已保存的行键。
+- 只看所选引用时，`sidebar.Membership` 使用 `readwait.Wait` 标记当前读取。后台只拿走冻结的完整范围查询、引用及仓库读取环境。`sidebar_reference_read.go` 核对前台、原页面、来源、当前查询、任务代次，再让结果生效。集合由读取派生，不写进存档。
+- `navigator.State` 保存面板开关、查询、类别和请求选择。`Model` 另外持有当前输入会话、来源、排名、焦点与滚动报告。仓库和页面在功能包里只作为身份键使用。`navigation_input_commands.go` 给候选附上可执行命令，版本文件激活由 `feature/versions` 核对原选择，再由仓库协调读取。
+- `navigator.Trail` 在同一仓库内供多个页面共用，按目标、查询与窗口起点判断能否合并。改变轨迹时复用未变的快照，去掉关闭页面和已切断的前进分支。`navigation.go` 冻结跨功能阅读状态，`navigation_receipts.go` 在收到实际结果后更新轨迹和最近项。`navigator.Recents` 在输入与输出时复制目标，保留旧设置的数组格式。
 
 ### 绘制与组件
 

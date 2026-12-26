@@ -210,7 +210,7 @@ func TestAuxiliaryPanelCloseIdempotentPreservesDraftsAndUndo(t *testing.T) {
 	a.commands.panel.open = true
 	a.selectPanelCommand("history.search")
 	a.commands.panel.values["query"] = "kept"
-	a.messagePanel, a.palette = a.messagePanel.WithOpen(true), true
+	a.messagePanel, a.navigator = a.messagePanel.WithOpen(true), a.navigator.WithOpen(true)
 	showHistory(a, true)
 	a.exports.State = a.exports.State.Saved("/owned/saved.body")
 	installSettingsViewFixture(a)

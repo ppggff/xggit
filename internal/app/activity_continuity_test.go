@@ -59,15 +59,15 @@ func TestActivityEmptyRowsAlignAndNoRedundantHeading(t *testing.T) {
 func TestActivityOrdinaryBrowsingPersistsWithoutRefreshOrRestoreReplay(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	s := a.current()
-	a.prefs.NavigatorRecent = nil
+	a.prefs.NavigatorRecent = navRecents{}
 	a.prefs.Recent = map[string][]bookmark.Bookmark{}
 	// Ordinary table selection, including reselecting the initially loaded row.
 	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Page: p.id, Commits: []string{p.commit.OID}})
-	if len(a.prefs.NavigatorRecent) != 1 || a.prefs.NavigatorRecent[0].Kind != "commit" {
+	if a.prefs.NavigatorRecent.Len() != 1 || a.prefs.NavigatorRecent.At(0).Kind != "commit" {
 		t.Fatal("table selection not recorded")
 	}
 	readRun(t, a, wait, "file.blame", cmdexec.Args{Revision: p.commit.OID, Path: "README.md"})
-	if a.prefs.NavigatorRecent[0].PageKind != "blame" {
+	if a.prefs.NavigatorRecent.At(0).PageKind != "blame" {
 		t.Fatal("ordinary blame entry not recorded", a.prefs.NavigatorRecent)
 	}
 	saved, _ := json.Marshal(a.prefs.NavigatorRecent)
@@ -99,7 +99,7 @@ func TestActivityLegacyVisitsAndComparisonDoNotDisappear(t *testing.T) {
 	readRun(t, a, wait, "history.select", cmdexec.Args{Page: p.id, Mode: "replace", Commits: []string{p.timeline.ID(0), p.timeline.ID(1)}})
 	readRun(t, a, wait, "comparison.pin", cmdexec.Args{})
 	p = s.current()
-	if len(a.prefs.NavigatorRecent) == 0 || a.prefs.NavigatorRecent[0].PageKind != "compare" || a.prefs.NavigatorRecent[0].PageTarget.Comparison.New != p.Comparison.New {
+	if a.prefs.NavigatorRecent.Len() == 0 || a.prefs.NavigatorRecent.At(0).PageKind != "compare" || a.prefs.NavigatorRecent.At(0).PageTarget.Comparison.New != p.Comparison.New {
 		t.Fatal("comparison identity lost")
 	}
 	before, _ := json.Marshal(a.prefs.NavigatorRecent)

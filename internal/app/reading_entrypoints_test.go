@@ -24,12 +24,12 @@ func TestFileSidePreservedByNavigation(t *testing.T) {
 			s := a.current()
 			r := automation.GitRequest{Old: origin.commit.Parents[0], New: origin.repo.Head, Path: "other.txt", Side: "new"}
 			p := showFile(t, a, req, wait)(r)
-			before, count := s.navigation.index, len(s.navigation.visits)
+			before, count := s.navigation.Index(), s.navigation.Len()
 			// Back leaves a forward entry. An in-place change must keep it.
 			readRun(t, a, wait, "page.activate", cmdexec.Args{Page: origin.id})
 			readRun(t, a, wait, "navigation.back", cmdexec.Args{})
 			readRun(t, a, wait, "file.side", cmdexec.Args{Side: "old"})
-			if s.navigation.index != before || len(s.navigation.visits) != count+1 {
+			if s.navigation.Index() != before || s.navigation.Len() != count+1 {
 				t.Fatal("side change moved or truncated the trail")
 			}
 			readRun(t, a, wait, "navigation.forward", cmdexec.Args{})
@@ -54,16 +54,16 @@ func TestBackgroundFileSideUpdatesOnlyOriginalVisit(t *testing.T) {
 	s := a.current()
 	r := automation.GitRequest{Old: origin.commit.Parents[0], New: origin.repo.Head, Path: "other.txt", Side: "new"}
 	p := showFile(t, a, req, wait)(r)
-	i := s.navigation.index
+	i := s.navigation.Index()
 	q := fileSelectionQueue(a)
 	wait = waitReadQueue(a, q, t)
 	change := a.ExecuteUICommand(a.pageCommandRequest("file.side", `{"side":"old"}`))
 	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: origin.id})
-	latest := s.navigation.visits[s.navigation.index].saved
+	latest := s.navigation.At(s.navigation.Index()).saved
 	if result := wait(change); result.Status != "completed" {
 		t.Fatal(result)
 	}
-	if s.current() != origin || s.navigation.visits[s.navigation.index].saved != latest || s.navigation.visits[i].Side != 1 {
+	if s.current() != origin || s.navigation.At(s.navigation.Index()).saved != latest || s.navigation.At(i).Side != 1 {
 		t.Fatal("completion replaced the active visit or lost the originating side")
 	}
 	readRun(t, a, wait, "navigation.back", cmdexec.Args{})

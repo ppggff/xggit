@@ -9,6 +9,7 @@ import (
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
+	"xggit/internal/feature/navigator"
 	"xggit/internal/feature/versions"
 	"xggit/internal/gitread"
 )
@@ -151,9 +152,9 @@ func TestFixedRecentCachedRestoreCannotOverrideLaterCommitSelection(t *testing.T
 	opened := s.current()
 	saved := pageSnapshot(opened)
 	recentID := ""
-	for _, v := range a.prefs.NavigatorRecent {
+	for _, v := range a.prefs.NavigatorRecent.All() {
 		if v.Kind == "page" && v.PageKind == "file" && v.Path == "other.txt" {
-			recentID = recentPageID(v)
+			recentID = navigator.RecordID(v)
 			break
 		}
 	}

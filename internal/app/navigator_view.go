@@ -1,21 +1,8 @@
 package app
 
-import "strings"
+// Cross-feature coordination. Supply live history and worktree details to the navigator.
 
-func navIcon(kind string) string {
-	switch kind {
-	case "repo":
-		return "folder"
-	case "worktree", "page":
-		return "worktree"
-	case "command":
-		return "run"
-	case "blame", "file", "version-files":
-		return "file"
-	default:
-		return kind
-	}
-}
+import "strings"
 
 // Search and tooltip retain the complete detail. Visible subtitles only carry
 // information needed to distinguish this target in the current context.
@@ -91,11 +78,4 @@ func (a *App) navigatorSubtitle(v navCandidate, context *session) string {
 		}
 	}
 	return strings.Join(nonempty, " · ")
-}
-
-func navShowsKind(category, query string) bool {
-	if strings.HasPrefix(strings.TrimSpace(query), ">") {
-		return false
-	}
-	return category == "" || category == "全部" || category == "收藏" || category == "最近"
 }

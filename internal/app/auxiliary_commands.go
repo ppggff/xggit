@@ -43,7 +43,7 @@ func auxiliaryCommand(id string) bool {
 	if id == "notification.history" || id == "ui.mark.set" || id == "ui.mark.clear" {
 		return true
 	}
-	return catalogClosureCommand(id) || panelOpenCommand(id) || id == "commands.output" || id == "automation.configure" || id == "automation.report" || id == "commands.sequence.cancel" || id == "commands.form" || id == "panel.close" || definitionCommand(id) || commandLibraryCommand(id) || navigatorInputCommand(id) || draftCommand(id)
+	return catalogClosureCommand(id) || panelOpenCommand(id) || id == "commands.output" || id == "automation.configure" || id == "automation.report" || id == "commands.sequence.cancel" || id == "commands.form" || id == "panel.close" || definitionCommand(id) || commandLibraryCommand(id) || draftCommand(id)
 }
 func formState(id string, values map[string]string) UICommandFormState {
 	v := UICommandFormState{ID: id, Key: cmdkernel.Key(values), Fields: len(values)}
@@ -98,7 +98,7 @@ func (a *App) panelAux(panel string) (*feature.PanelSummary, error) {
 	case "about":
 		v.Visible, v.Session = a.about.state.Open(), a.about.state.Session()
 	case "navigator":
-		v.Visible = a.palette
+		v.Visible = a.navigator.Open()
 	case "notification":
 		active := a.notices.active(time.Now())
 		v.Key, v.Visible = active.ID, active.ID != ""
@@ -184,9 +184,6 @@ func (a *App) resolveAuxiliary(id string, args cmdexec.Args) (*auxiliaryIntent, 
 	if draftCommand(id) {
 		return a.resolveDraft(id, args)
 	}
-	if navigatorInputCommand(id) {
-		return a.resolveNavigatorInput(id, args)
-	}
 	if id == "notification.history" {
 		return a.resolveNoticeHistory(args)
 	}
@@ -269,9 +266,7 @@ func (a *App) resolveAuxiliary(id string, args cmdexec.Args) (*auxiliaryIntent, 
 			case "about":
 				a.about.state = a.about.state.WithOpen(false, after.Session)
 			case "navigator":
-				a.palette = false
-				a.navigator.context = nil
-				a.navigator.revision++
+				a.navigator = a.navigator.Closed()
 			case "notification":
 				a.notices.dismiss(before.Key)
 			case "export-notice":
@@ -351,16 +346,25 @@ func (a *App) resolveAuxiliary(id string, args cmdexec.Args) (*auxiliaryIntent, 
 	return v, nil
 }
 func (a *App) newAuxiliaryExecution(result cmdexec.Result, v *auxiliaryIntent) (*cmdexec.Execution, error) {
-	start := cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: v.after}
-	if v.step != nil {
-		start.Guard = v.step.Guard
+	plan, err := a.beginAuxiliary(v)
+	if err != nil {
+		return nil, err
 	}
+	start := cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: plan.Target, Guard: plan.Guard}
 	k, err := cmdkernel.New(context.Background(), start)
 	if err != nil {
 		return nil, err
 	}
 	e := cmdexec.New(result, k, v)
-	k.OnTerminal = func() {
+	k.OnTerminal = plan.Release
+	return e, nil
+}
+func (a *App) beginAuxiliary(v *auxiliaryIntent) (feature.Start, error) {
+	plan := feature.Start{Target: v.after}
+	if v.step != nil {
+		plan.Guard = v.step.Guard
+	}
+	plan.Release = func() {
 		v.swap = nil
 		v.messageRead = nil
 		v.validate = nil
@@ -380,7 +384,7 @@ func (a *App) newAuxiliaryExecution(result cmdexec.Result, v *auxiliaryIntent) (
 		// descriptors too; interior pointers must not retain draft maps/closures.
 		v.before, v.after = cmdkernel.Target{}, cmdkernel.Target{}
 	}
-	return e, nil
+	return plan, nil
 }
 func (a *App) applyAuxiliary(e *cmdexec.Execution) error {
 	if catalogClosureCommand(e.Result.CommandID) && (auxiliaryOf(e) == nil || auxiliaryOf(e).catalogClosure == nil) {

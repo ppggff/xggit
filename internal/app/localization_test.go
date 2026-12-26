@@ -133,7 +133,7 @@ func TestEnglishNavigationAndRepositoryData(t *testing.T) {
 		if !tt.HasText("Repository") && !tt.HasText("History") {
 			t.Fatal(tt.Texts())
 		}
-		a.palette = false
+		a.navigator = a.navigator.WithOpen(false)
 	}
 }
 

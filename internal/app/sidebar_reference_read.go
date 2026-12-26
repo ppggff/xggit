@@ -1,11 +1,12 @@
 package app
 
+// Cross-feature coordination. Bind reference membership to the applied history and the active repository task.
+
 import (
 	"context"
 	"fmt"
-	"maps"
-	"slices"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/sidebar"
 	"xggit/internal/gitread"
 )
 
@@ -16,8 +17,7 @@ type sidebarReferenceRead struct {
 	repository                  *gitread.Repo
 	epoch, instance, generation uint64
 	key, run                    string
-	query                       gitread.Query
-	refs                        []gitread.Ref
+	input                       sidebar.ReferenceRead
 }
 
 func sidebarReferenceTarget(owner *session) *page {
@@ -35,8 +35,7 @@ func (a *App) sidebarReferenceKey(owner *session) (string, gitread.Executor, err
 	if p == nil {
 		return "", gitread.Executor{}, fmt.Errorf("引用阅读缺少所属页面")
 	}
-	query := p.timeline.Query()
-	query.Skip, query.Limit = 0, 0
+	query := sidebar.FullScope(p.timeline.Query())
 	executor, err := a.configuredExecutionForLocation(p.repo.Location())
 	errorKey := ""
 	if err != nil {
@@ -45,7 +44,7 @@ func (a *App) sidebarReferenceKey(owner *session) (string, gitread.Executor, err
 	return cmdkernel.Key([]any{a.commandRun(), fmt.Sprintf("%p:%d:%p:%d:%p", owner, owner.commandEpoch, p, p.commandInstance, p.repo), p.repo.Location(), query, owner.refs, executor, errorKey}), executor, err
 }
 func (a *App) sidebarReferenceReadCurrent(read *sidebarReferenceRead) bool {
-	if read == nil || read.page == nil || read.owner == nil || a.closing || !a.foregroundPage(read.owner, read.page) || read.focus != a.navigationFocus() || a.commandRun() != read.run || read.owner.commandEpoch != read.epoch || read.page.sidebar.Scope() != "仅引用" || sidebarReferenceTarget(read.owner) != read.page || read.page.commandInstance != read.instance || read.page.repo != read.repository || read.page.restorePending() || read.page.referenceJob.Seq != read.generation || read.page.referenceKey != read.key {
+	if read == nil || read.page == nil || read.owner == nil || a.closing || !a.foregroundPage(read.owner, read.page) || read.focus != a.navigationFocus() || a.commandRun() != read.run || read.owner.commandEpoch != read.epoch || read.page.sidebar.Scope() != "仅引用" || sidebarReferenceTarget(read.owner) != read.page || read.page.commandInstance != read.instance || read.page.repo != read.repository || read.page.restorePending() || read.page.referenceJob.Seq != read.generation || !read.page.membership.Reading(read.key, read.generation) {
 		return false
 	}
 	key, _, _ := a.sidebarReferenceKey(read.owner)
@@ -58,23 +57,20 @@ func (a *App) installSidebarReferenceRead(read *sidebarReferenceRead, visible ma
 	if !a.sidebarReferenceReadCurrent(read) {
 		if read != nil && read.page != nil && read.page.referenceJob.Seq == read.generation {
 			read.page.referenceJob.Err = ""
-			if read.key == read.page.referenceKey {
-				read.page.referenceKey = ""
+			if read.key == read.page.membership.Key() {
+				read.page.membership = read.page.membership.Invalidated()
 			}
 		}
 		return
 	}
-	if err == nil {
-		read.page.scopeRefs = maps.Clone(visible)
-	}
+	read.page.membership = read.page.membership.Delivered(read.generation, visible, err)
 }
 func (a *App) maintainSidebarReferenceReads() {
 	for _, owner := range a.sessions.All() {
 		for _, page := range owner.pages.All() {
-			if (owner != a.current() || page != owner.current()) && (page.referenceJob.Busy || page.referenceKey != "") {
+			if (owner != a.current() || page != owner.current()) && (page.referenceJob.Busy || page.membership.Key() != "") {
 				page.referenceJob.Stop()
-				page.referenceKey = ""
-				page.scopeRefs = nil
+				page.membership = sidebar.Membership{}
 			}
 		}
 		if owner.current() == nil {
@@ -85,28 +81,26 @@ func (a *App) maintainSidebarReferenceReads() {
 			if owner.current().referenceJob.Busy {
 				owner.current().referenceJob.Stop()
 			}
-			owner.current().referenceKey = ""
+			owner.current().membership = owner.current().membership.Invalidated()
 			owner.current().referenceJob.Err = ""
 			continue
 		}
 		key, executor, configurationErr := a.sidebarReferenceKey(owner)
-		if p.restorePending() || owner.current().referenceKey != "" && owner.current().referenceKey != key {
+		if p.restorePending() || owner.current().membership.Key() != "" && owner.current().membership.Key() != key {
 			owner.current().referenceJob.Stop()
-			owner.current().referenceKey = ""
-			owner.current().scopeRefs = nil
+			owner.current().membership = sidebar.Membership{}
 			owner.current().referenceJob.Err = ""
 		}
 		if p.primaryJob.Busy || p.restorePending() {
 			continue
 		}
-		if key == owner.current().referenceKey || a.win == nil && a.uiPost == nil {
+		if key == owner.current().membership.Key() || a.win == nil && a.uiPost == nil {
 			continue
 		}
 		owner.current().referenceJob.Stop()
-		owner.current().referenceKey = key
-		owner.current().scopeRefs = nil
-		read := &sidebarReferenceRead{focus: a.navigationFocus(), owner: owner, page: p, repository: p.repo, epoch: owner.commandEpoch, instance: p.commandInstance, key: key, run: a.commandRun(), query: p.timeline.Query(), refs: slices.Clone(owner.refs)}
-		read.query.Skip, read.query.Limit = 0, 0
+
+		read := &sidebarReferenceRead{focus: a.navigationFocus(), owner: owner, page: p, repository: p.repo, epoch: owner.commandEpoch, instance: p.commandInstance, key: key, run: a.commandRun(), input: sidebar.ReadReferences(p.timeline.Query(), owner.refs)}
+
 		resources := taskResources{executor: executor, err: configurationErr}
 		if ref, ok := a.catalogLookup(p.repo.Location()); ok {
 			resources.sourceID = ref.SourceID
@@ -129,10 +123,11 @@ func (a *App) maintainSidebarReferenceReads() {
 			if preparationErr != nil {
 				return func() { a.installSidebarReferenceRead(read, nil, preparationErr) }, preparationErr
 			}
-			visible, err := read.repository.HistoryReferences(ctx, read.query, read.refs)
+			visible, err := read.input.Read(ctx, read.repository)
 			return func() { a.installSidebarReferenceRead(read, visible, err) }, err
 		})
 		read.generation = p.referenceJob.Seq
+		p.membership = sidebar.StartMembership(key, read.generation)
 
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"slices"
 	"testing"
 	"time"
+	"xggit/internal/feature/navigator"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
@@ -148,11 +149,11 @@ func TestHistorySelectionRealGitPendingReuseAndActualEffects(t *testing.T) {
 		t.Fatal(state)
 	}
 	// Back/forward consumption is separate; no per-paint duplicate visit.
-	count := len(a.current().navigation.visits)
+	count := a.current().navigation.Len()
 	if !visitAlreadyObserved(&a.current().navigation, p) {
 		t.Fatal("effect not observed by navigation")
 	}
-	if len(a.current().navigation.visits) != count {
+	if a.current().navigation.Len() != count {
 		t.Fatal("query changed trail")
 	}
 }
@@ -163,14 +164,14 @@ func TestHistorySelectionComparisonMRUWaitsForSuccessAndLogsCanBeOff(t *testing.
 			a, p, queue := historyReadFixture(t)
 			a.prefs.OperationsDisabled = !logging
 			a.actions.SetEnabled(logging)
-			before := slices.Clone(a.prefs.NavigatorRecent)
+			before := navigator.Records(a.prefs.NavigatorRecent.Save())
 			// Reverse argument order; visible graph order still determines New/Old.
 			r := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.timeline.ID(1), p.timeline.ID(0)}})
 			if r.Status != "accepted" || p.Comparison.New != p.timeline.ID(0) || p.Comparison.Old != p.timeline.ID(1) || !reflect.DeepEqual(before, a.prefs.NavigatorRecent) {
 				t.Fatal("comparison recorded before successful reading", r)
 			}
 			got := finishHistorySelection(t, a, queue, r)
-			if got.Status != "completed" || len(got.Receipts) != 2 || len(a.prefs.NavigatorRecent) == 0 || reflect.DeepEqual(before, a.prefs.NavigatorRecent) {
+			if got.Status != "completed" || len(got.Receipts) != 2 || a.prefs.NavigatorRecent.Len() == 0 || reflect.DeepEqual(before, a.prefs.NavigatorRecent) {
 				t.Fatal("comparison success not projected", got)
 			}
 			if got.RequestID == "" || !logging && got.ActionID != "" {
@@ -280,7 +281,7 @@ func TestHistorySelectionRestoreSelectedBDoesNotReplayOrUseAReading(t *testing.T
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		t.Fatal(err)
 	}
-	before := slices.Clone(a.prefs.NavigatorRecent)
+	before := navigator.Records(a.prefs.NavigatorRecent.Save())
 	a.current().stop()
 	// New application/process model; restorePage reads B, not history.select.
 	b := &App{prefs: defaults()}
@@ -299,7 +300,7 @@ func TestHistorySelectionRestoreSelectedBDoesNotReplayOrUseAReading(t *testing.T
 			t.Fatal("restore timeout")
 		}
 	}
-	if q.commit.OID != saved.Commit || q.timeline.Draft().Text() != "unsubmitted C" || len(b.commands.executions) != 0 || len(b.prefs.NavigatorRecent) != 0 {
+	if q.commit.OID != saved.Commit || q.timeline.Draft().Text() != "unsubmitted C" || len(b.commands.executions) != 0 || b.prefs.NavigatorRecent.Len() != 0 {
 		t.Fatal("restore replayed or restored wrong target", q.commit.OID, q.timeline.Draft().Text())
 	}
 	if !reflect.DeepEqual(before, a.prefs.NavigatorRecent) {
@@ -351,7 +352,7 @@ func TestHistorySelectionTrailTracksExpandedWindow(t *testing.T) {
 	if visitAlreadyObserved(&s.navigation, p) {
 		t.Fatal("expanded window considered unchanged")
 	}
-	s.navigation.push(currentVisit(p))
+	s.navigation = pushVisit(s.navigation, currentVisit(p))
 	selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{all[1].OID}})
 	result := a.ExecuteUICommand(a.pageExportRequest("navigation.back", cmdexec.Args{}))
 	if result.Status != "accepted" && result.Status != "completed" {

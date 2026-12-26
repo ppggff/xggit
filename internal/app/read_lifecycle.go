@@ -75,7 +75,7 @@ func readLifecycleCommand(id string) bool {
 		return true
 	}
 	switch id {
-	case "repo.open", "repo.ssh.open", "catalog.activate", "page.refresh", "page.query.retry", "navigation.recent.open", "navigation.files.activate", "navigation.files.load", "worktree.activate", "history.main", "navigation.back", "navigation.forward", "history.order", "history.condition.remove", "history.load", "history.filter.add", "history.filters.clear", "search.navigate", "history.scope", "file.history.configure":
+	case "repo.open", "repo.ssh.open", "catalog.activate", "page.refresh", "page.query.retry", "navigation.recent.open", "navigation.files.load", "worktree.activate", "history.main", "navigation.back", "navigation.forward", "history.order", "history.condition.remove", "history.load", "history.filter.add", "history.filters.clear", "search.navigate", "history.scope", "file.history.configure":
 		return true
 	}
 	return false
@@ -104,9 +104,6 @@ func (a *App) resolveReadLifecycle(id string, args cmdexec.Args) (*readLifecycle
 	}
 	if id == "todo.item.open" {
 		return a.resolveTodoItemOpen(args)
-	}
-	if id == "navigation.files.activate" {
-		return a.resolveVersionFileActivation(args)
 	}
 	var recent *navVisit
 	if id == "navigation.recent.open" {

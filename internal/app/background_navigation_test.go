@@ -79,7 +79,7 @@ func TestBackgroundRangeReadKeepsNavigation(t *testing.T) {
 					t.Fatal("original range not installed", done.Status, done.Error, p.commit.Subject(), p.timeline.Len())
 				}
 				if a.navigationFocus() != focus || !reflect.DeepEqual(sibling, capturePage(todo)) || workspaceVisits(t, a) != before {
-					t.Fatal("range result changed focus, sibling, or recorded visits", s.navigation.index, trailPageIDs(s))
+					t.Fatal("range result changed focus, sibling, or recorded visits", s.navigation.Index(), trailPageIDs(s))
 				}
 			})
 		}
@@ -225,7 +225,7 @@ func TestDerivedDisplayReadsRestartAfterRoundTrip(t *testing.T) {
 				readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
 				before, model, focus := workspaceVisits(t, a), p.files.Directory(), a.navigationFocus()
 				old()
-				if p.referenceKey != "" || p.scopeRefs != nil || p.referenceJob.Err != "" || p.files.Directory() != model || p.treeJob.Err != "" || before != workspaceVisits(t, a) || focus != a.navigationFocus() {
+				if p.membership.Key() != "" || p.membership.Visible() != nil || p.referenceJob.Err != "" || p.files.Directory() != model || p.treeJob.Err != "" || before != workspaceVisits(t, a) || focus != a.navigationFocus() {
 					t.Fatal("stale derived read published")
 				}
 				if failed {
@@ -233,7 +233,7 @@ func TestDerivedDisplayReadsRestartAfterRoundTrip(t *testing.T) {
 				}
 				maintain()
 				fileSelectionApply(t, q)
-				if kind == "references" && len(p.scopeRefs) == 0 || kind == "directory" && len(p.files.Directory().Folders()["deep"]) == 0 || before != workspaceVisits(t, a) || focus != a.navigationFocus() {
+				if kind == "references" && len(p.membership.Visible()) == 0 || kind == "directory" && len(p.files.Directory().Folders()["deep"]) == 0 || before != workspaceVisits(t, a) || focus != a.navigationFocus() {
 					t.Fatal("fresh display did not load its own data")
 				}
 			})

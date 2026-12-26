@@ -479,7 +479,7 @@ func TestAPreferenceLeavesTheUndoOfOtherRepositoriesAlone(t *testing.T) {
 
 func TestRepositoryPreferencesWaitForAnOpenPanel(t *testing.T) {
 	a, p, _ := readingFixture(t)
-	a.palette = true
+	a.navigator = a.navigator.WithOpen(true)
 	for id, args := range map[string]cmdexec.Args{
 		"favorite.set":         {Kind: "commit", Target: p.commit.OID, Enabled: cmdexec.Bool(true)},
 		"favorite.move":        {Kind: "commit", Target: p.commit.OID, Direction: "up"},

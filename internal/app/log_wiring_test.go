@@ -81,14 +81,14 @@ func TestLogExportFromThePaletteClosesItAndEndsWithItsContext(t *testing.T) {
 	q := fileSelectionQueue(a)
 	path := filepath.Join(t.TempDir(), "report.txt")
 	a.exportSave = func(mygo.SaveDialogOptions) (string, error) { return path, nil }
-	a.palette = true
+	a.navigator = a.navigator.WithOpen(true)
 	req := a.pageCommandRequest("diagnostics.export", `{"scope":"filtered"}`)
 	req.Source = "palette"
 	r := a.ExecuteUICommand(req)
-	if r.Status != "accepted" || !a.palette {
+	if r.Status != "accepted" || !a.navigator.Open() {
 		t.Fatal("the palette closed before the file was written", r.Status, r.Error)
 	}
-	if r = waitReadLifecycle(t, a, q, r); r.Status != "completed" || a.palette {
+	if r = waitReadLifecycle(t, a, q, r); r.Status != "completed" || a.navigator.Open() {
 		t.Fatal("the palette stays over the finished export", r.Status, r.Error)
 	}
 }

@@ -1,5 +1,7 @@
 package app
 
+// Native mount. Describe menu actions using their registered commands.
+
 import (
 	"slices"
 	"sort"

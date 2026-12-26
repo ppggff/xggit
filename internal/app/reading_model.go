@@ -3,6 +3,7 @@ package app
 import (
 	"path"
 	"strings"
+	"xggit/internal/feature/navigator"
 
 	"xggit/internal/feature"
 	"xggit/internal/pagekind"
@@ -99,11 +100,11 @@ func keyForReading(common, worktree string, kind pagekind.Kind, locator, path st
 			normalized := *value
 			c.Old = ""
 			normalized.Comparison = &c
-			locator, _ = pageTargetKey(&normalized)
+			locator, _ = navigator.TargetKey(&normalized)
 		} else if target, live := (readtarget.ReadingTarget{Comparison: c, Scope: value.Scope}).HeadScopedTarget(); live {
 			normalized := *value
 			normalized.Comparison, normalized.Scope = &target.Comparison, target.Scope
-			locator, _ = pageTargetKey(&normalized)
+			locator, _ = navigator.TargetKey(&normalized)
 		}
 	}
 	return readingKey{common, worktree, kind, locator, path}
@@ -113,7 +114,7 @@ func (p *page) readingKey() readingKey {
 	id := pageIdentityFor(p)
 	return keyForReading(p.repo.Identity(), p.repo.Path, p.kind, id.key, id.path, id.target)
 }
-func (v navVisit) readingKey() readingKey {
+func recentReadingKey(v navVisit) readingKey {
 	return keyForReading(v.Common, v.Worktree, v.PageKind, v.Target, v.Path, v.PageTarget)
 }
 func (k readingKey) matches(p *page) bool {

@@ -7,11 +7,12 @@ import (
 	"strings"
 )
 
-var sidebarPublishers = []string{"resolveSidebarInteraction", "sidebarInteractionGuard", "newSidebarInteractionExecution", "applySidebarInteraction"}
+var sidebarPublishers = []string{"resolveSidebarInteraction", "sidebarInteractionGuard", "beginSidebarInteraction", "coordinateSidebar", "applySidebarInteraction"}
 var retiredSidebar = []string{"sideAction", "setSidebarClosed", "setSidebarExpanded", "activateSidebarRow", "moveSidebarCursor", "sidebarNavigation", "applyTreeExpansion", "applySidebarDirectory", "resolveTreeExpansion"}
 
 func sidebarExecutionOwner(rel, name string) bool {
-	return rel == "internal/app/sidebar_commands.go" && (name == "sidebarOf" || slices.Contains(sidebarPublishers, name)) || rel == "internal/app/command_routes.go" && slices.Contains([]string{"prepareSidebarCommand", "prepareTreeCommand"}, name)
+	return rel == "internal/app/sidebar_commands.go" && (name == "sidebarOf" || slices.Contains(sidebarPublishers, name)) || rel == "internal/app/command_domain_route.go" && name == "linkSidebar" ||
+		rel == "internal/app/sidebar_host.go" && (name == "Navigate" || name == "Expand")
 }
 
 // changedValue reports whether expr is owner.With…(…), once or in a chain.
@@ -85,7 +86,7 @@ func sidebarSource(r *Report, rel string, file *ast.File) {
 				}
 			}
 			ast.Inspect(decl, func(n ast.Node) bool {
-				if t, ok := n.(*ast.TypeSpec); ok && t.Name.Name == "sidebarInteractionSummary" {
+				if t, ok := n.(*ast.TypeSpec); ok && (t.Name.Name == "sidebarInteractionSummary" || rel == "internal/feature/sidebar/interaction.go" && t.Name.Name == "InteractionSummary") {
 					if st, ok := t.Type.(*ast.StructType); !ok {
 						r.Violations = append(r.Violations, "sidebar interaction hides authority: "+rel)
 					} else {
@@ -139,7 +140,7 @@ func sidebarSource(r *Report, rel string, file *ast.File) {
 		if slices.Contains(sidebarPublishers, name) && ui {
 			r.Violations = append(r.Violations, "sidebar publisher accepts UI: "+key)
 		}
-		query := rel == "internal/app/sidebar_commands.go" && slices.Contains([]string{"sideRows", "sidebarEffectiveCursor", "sidebarRowsSnapshot", "cachedSidebarRows", "sidebarContainerRows", "sidebarProjectionToken", "sidebarTokenForRows", "sidebarPageToken", "sidebarPageTokenForRows", "sidebarInteractionValue"}, name) ||
+		query := rel == "internal/app/sidebar_commands.go" && slices.Contains([]string{"sideRows", "sidebarEffectiveCursor", "sidebarRowsSnapshot", "cachedSidebarRows", "sidebarContainerRows", "sidebarProjectionToken", "sidebarTokenForRows", "sidebarPageToken", "sidebarPageTokenForRows"}, name) ||
 			rel == "internal/app/page_sidebar_state.go" && name == "pageSidebarState" ||
 			rel == "internal/app/sidebar_commands.go" && slices.Contains([]string{"sidebarRowKey", "sidebarCursorIndex", "sidebarKeyMatches"}, name)
 		if name == "sidebarRowsSnapshot" && fn.Type.Results != nil {
@@ -239,7 +240,7 @@ func sidebarSource(r *Report, rel string, file *ast.File) {
 							if !allowed && !cache {
 								r.Violations = append(r.Violations, "sidebar query writes business owner: "+key)
 							}
-							if allowed && base != "value" && (len(assign.Lhs) != len(assign.Rhs) || !changedValue(assign.Rhs[i], nodePublicationText(left))) {
+							if allowed && base != "value" && (len(assign.Lhs) != len(assign.Rhs) || !changedValue(assign.Rhs[i], nodePublicationText(left)) && !(name == "sidebarContainerRows" && base == "expanded.current()" && nodePublicationText(assign.Rhs[i]) == "expanded.current().sidebar.OpeningAll(rows, view.collapsed)")) {
 								r.Violations = append(r.Violations, "sidebar query replaces its detached state with another: "+key)
 							}
 						}

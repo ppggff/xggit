@@ -2,10 +2,12 @@ package commandaudit
 
 import (
 	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"maps"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -596,26 +598,62 @@ func (s connectionSettings) write() (func(), error) { ` + body + ` }
 // The rules name methods and functions of this repository, so that a renamed
 // one cannot leave a rule that watches nothing.
 func TestControllerRulesNameWhatExists(t *testing.T) {
-	matches := func(pattern, declaration string) bool {
+	// Parse declarations so type parameters on a function or a receiver
+	// neither hide it nor let a same-named method on another type count.
+	indexes := map[string]map[string]bool{}
+	names := func(pattern string) map[string]bool {
+		if index, ok := indexes[pattern]; ok {
+			return index
+		}
+		index := map[string]bool{}
+		indexes[pattern] = index
 		files, err := filepath.Glob(filepath.Join("../..", pattern))
 		if err != nil {
 			t.Fatal(err)
 		}
-		return slices.ContainsFunc(files, func(file string) bool {
-			data, err := os.ReadFile(file)
+		for _, file := range files {
+			if strings.HasSuffix(file, "_test.go") {
+				continue
+			}
+			fset := token.NewFileSet()
+			parsed, err := parser.ParseFile(fset, file, nil, parser.SkipObjectResolution)
 			if err != nil {
 				t.Fatal(err)
 			}
-			return regexp.MustCompile("(?m)^" + declaration).Match(data)
-		})
+			for _, decl := range parsed.Decls {
+				switch d := decl.(type) {
+				case *ast.FuncDecl:
+					receiver := ""
+					if d.Recv != nil {
+						receiver, _, _ = strings.Cut(rendered(fset, d.Recv.List[0].Type), "[")
+						receiver += "."
+					}
+					index[receiver+d.Name.Name] = true
+				case *ast.GenDecl:
+					for _, spec := range d.Specs {
+						if typ, ok := spec.(*ast.TypeSpec); ok {
+							index["type "+typ.Name.Name] = true
+							if iface, ok := typ.Type.(*ast.InterfaceType); ok {
+								for _, method := range iface.Methods.List {
+									for _, id := range method.Names {
+										index[typ.Name.Name+"."+id.Name] = true
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+		return index
 	}
 	declares := func(pattern, receiver, name string) bool {
 		if receiver != "" {
-			receiver = `\((?:\w+ )?` + regexp.QuoteMeta(receiver) + `\) `
+			name = receiver + "." + name
 		}
-		return matches(pattern, `func `+receiver+name+`\(`)
+		return names(pattern)[name]
 	}
-	named := func(pattern, name string) bool { return matches(pattern, `type `+name+`\b`) }
+	named := func(pattern, name string) bool { return names(pattern)["type "+name] }
 	exist := func(owners []string) {
 		for _, owner := range owners {
 			file, function, _ := strings.Cut(owner, ":")
@@ -632,7 +670,7 @@ func TestControllerRulesNameWhatExists(t *testing.T) {
 		dot := strings.LastIndex(name, ".")
 		for _, method := range append(slices.Collect(maps.Keys(rule.steps)), rule.free...) {
 			files := strings.TrimPrefix(name[:dot], "xggit/") + "/*.go"
-			if !declares(files, "*"+name[dot+1:], method) && !declares(files, name[dot+1:], method) && !matches(files, `(type `+name[dot+1:]+` interface \{|\t)`+method+`\(`) {
+			if !declares(files, "*"+name[dot+1:], method) && !declares(files, name[dot+1:], method) {
 				t.Error("no method", name, method)
 			}
 		}

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
+	"xggit/internal/feature/navigator"
 )
 
 func TestCollaborationRemainingReadPublication(t *testing.T) {
@@ -28,7 +29,7 @@ func TestCollaborationRemainingReadPublication(t *testing.T) {
 						readRun(t, a, wait, open, cmdexec.Args{Revision: p.commit.OID, Path: "other.txt"})
 						visit := rememberRecentPage(t, a, s.current())
 						closePageForTest(t, a, s)
-						args = cmdexec.Args{Target: recentPageID(visit)}
+						args = cmdexec.Args{Target: navigator.RecordID(visit)}
 						command = "navigation.recent.open"
 					} else if route == "history.locate" {
 						args.Target = p.commit.Parents[0]

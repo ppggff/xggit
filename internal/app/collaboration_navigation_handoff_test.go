@@ -54,9 +54,9 @@ func TestCollaborationNavigationAdmission(t *testing.T) {
 				s := a.current()
 				s.pages.Append(other)
 				if tc.id == "navigation.back" {
-					s.navigation = navigation{visits: []visit{currentVisit(other), currentVisit(p)}, index: 1}
+					s.navigation = trailFixture([]visit{currentVisit(other), currentVisit(p)}, 1)
 				} else {
-					s.navigation = navigation{visits: []visit{currentVisit(p), currentVisit(other)}, index: 0}
+					s.navigation = trailFixture([]visit{currentVisit(p), currentVisit(other)}, 0)
 				}
 			}
 			before := a.collaboration.store.Snapshot().Revision

@@ -194,7 +194,7 @@ func TestWorkspacePageCloseClearsMiddleAndLastAliases(t *testing.T) {
 	for _, closing := range []*page{middle, last} {
 		readRun(t, a, wait, "page.close", cmdexec.Args{Page: closing.id})
 
-		for _, visit := range s.navigation.visits {
+		for _, visit := range s.navigation.All() {
 			if visit.page == closing {
 				t.Fatal("navigation retained closed page")
 			}

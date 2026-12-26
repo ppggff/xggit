@@ -74,7 +74,6 @@ import (
 	"xggit/internal/searchui"
 	"xggit/internal/settingsui"
 	"xggit/internal/shellui"
-	"xggit/internal/stdwidgets"
 	"xggit/internal/themeedit"
 	"xggit/internal/themeui"
 	"xggit/internal/updatesui"
@@ -95,7 +94,7 @@ type prefs struct {
 	Sidebar, History, Files  float32
 	RecentRepos              []string
 	RepositoryBrowserHistory []browse.Visit `json:",omitempty"`
-	NavigatorRecent          []navVisit
+	NavigatorRecent          navRecents
 	Stars                    map[string][]bookmark.Bookmark
 	Recent                   map[string][]bookmark.Bookmark
 }
@@ -197,17 +196,17 @@ type App struct {
 	previewResources                                 map[*previewexec.Lifetime]struct{}
 	prefs                                            prefs
 	settings                                         settings.Engine
-	palette                                          bool
-	navigator                                        navigatorState
-	navPending                                       *navCandidate
-	error                                            string
-	saveMu                                           sync.Mutex
-	themes                                           theme.Engine
-	themeUI                                          *themeui.Runtime
-	themeReadingScene                                string
-	systemDark                                       bool
-	colors                                           colors.Palette // of the theme in use, made by refreshTheme
-	closing                                          bool
+
+	navigator         navigatorState
+	navPending        navPending
+	error             string
+	saveMu            sync.Mutex
+	themes            theme.Engine
+	themeUI           *themeui.Runtime
+	themeReadingScene string
+	systemDark        bool
+	colors            colors.Palette // of the theme in use, made by refreshTheme
+	closing           bool
 }
 type session struct {
 	suspension              history.Suspension
@@ -236,13 +235,7 @@ type session struct {
 	workPages               map[string]*page
 	temporary               string
 }
-type sideRow struct {
-	Label, Target, Kind, Path string
-	Group                     string
-	Header                    bool
-	Folder                    bool
-	Depth                     int
-}
+type sideRow = sidebar.Row
 type page struct {
 	pageState
 	compare  compare.State
@@ -251,30 +244,27 @@ type page struct {
 	avatars   avatars.Authors
 	avatarJob cmdexec.Slot
 
-	collaborationRows                    collaborationRowsCache
-	collaborationList                    collaborationListCache
-	todoFindCache                        todoFindCache
-	collaborationIndexEpoch              uint64
-	workingCommentLocations              workingCommentLocations
-	collaborationIndex                   collaborationIndex
-	notes                                discussion.State
-	locationJob                          cmdexec.Slot
-	refreshPending                       bool
-	relatedOrigin                        string
-	sourceJob                            cmdexec.Slot
-	requestedQuery                       *QueryFailure
-	readingOptions                       *pageReadingOptions
-	sidebar                              sidebar.State
-	referenceJob                         cmdexec.Slot
-	referenceKey                         string
-	scopeRefs                            map[string]bool
-	sidePosition                         stdwidgets.ListPosition
-	sideReadingVersion, sideRevealSerial uint64
-	sideRevealIndex                      int
-	sideCursor                           int
-	sidebarRows                          []sideRow
-	sidebarRefOrder                      *sidebarRefOrder
-	sidebarRowsProjection                sidebarRowsProjection
+	collaborationRows       collaborationRowsCache
+	collaborationList       collaborationListCache
+	todoFindCache           todoFindCache
+	collaborationIndexEpoch uint64
+	workingCommentLocations workingCommentLocations
+	collaborationIndex      collaborationIndex
+	notes                   discussion.State
+	locationJob             cmdexec.Slot
+	refreshPending          bool
+	relatedOrigin           string
+	sourceJob               cmdexec.Slot
+	requestedQuery          *QueryFailure
+	readingOptions          *pageReadingOptions
+	sidebar                 sidebar.State
+	referenceJob            cmdexec.Slot
+	membership              sidebar.Membership
+	sideReading             sidebar.Reading
+
+	sidebarRows           []sideRow
+	sidebarRefOrder       *sidebarRefOrder
+	sidebarRowsProjection sidebarRowsProjection
 
 	externalDirty bool
 	observation   pageObservationCache

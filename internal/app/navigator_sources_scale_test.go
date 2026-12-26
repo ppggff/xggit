@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"xggit/internal/feature/navigator"
 
 	"xggit/internal/bookmark"
 	"xggit/internal/feature/history"
@@ -15,8 +16,7 @@ import (
 
 // Full projections serve as an independent reference for compact candidates.
 func (a *App) navigatorSources() []navCandidate {
-	items, _ := a.collectNavigatorSources(navigatorExpanded)
-	return items
+	return a.collectNavigatorSources(navigatorExpanded).Rows()
 }
 
 func BenchmarkNavigatorCommitSources(b *testing.B) {
@@ -58,13 +58,14 @@ func BenchmarkNavigatorCommitSources(b *testing.B) {
 		b.Run(kind, func(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
-				items, history := a.collectNavigatorSources(navigatorSearchable)
+				source := a.collectNavigatorSources(navigatorSearchable)
+				history := source.Commits()
 				count := 0
 				if history != nil {
-					count = len(history.rows)
+					count = history.Len()
 				}
-				for i := range items {
-					if items[i].Kind == "commit" {
+				for i := range source.Len() {
+					if source.At(i).Kind == "commit" {
 						count++
 					}
 				}
@@ -100,17 +101,18 @@ func TestNavigatorPublishedPrefixesAndOverlappingWindows(t *testing.T) {
 	compare := func() {
 		t.Helper()
 		all := a.navigatorSources()
-		list, h := a.collectNavigatorSources(navigatorSearchable)
-		if h == nil || len(list)+len(h.rows) != len(all) {
+		source := a.collectNavigatorSources(navigatorSearchable)
+		list, h := source.Rows(), source.Commits()
+		if h == nil || len(list)+h.Len() != len(all) {
 			t.Fatal("missing candidates")
 		}
 		for _, q := range []string{"", "author", "invalid-target", "Subject 044", "subject 102", rows[90].OID, "0b3", "subject 0"} {
 			for _, cat := range []string{"全部", "提交", "最近", "收藏"} {
-				want := navigatorState{context: s, source: all, query: q, category: cat}
-				got := navigatorState{context: s, source: list, commits: h, query: q, category: cat}
-				want.refresh("en")
-				got.refresh("en")
-				if got.total != want.total || got.selectedID != want.selectedID || got.row != want.row || !reflect.DeepEqual(got.results, want.results) {
+				want := testNavigator(s, q, cat, all, nil)
+				got := testNavigator(s, q, cat, list, h)
+				want = want.Refresh(navigatorContext(want.Context()), localeText([]string{"en"}))
+				got = got.Refresh(navigatorContext(got.Context()), localeText([]string{"en"}))
+				if got.Total() != want.Total() || got.SelectedID() != want.SelectedID() || got.Row() != want.Row() || !reflect.DeepEqual(got.Matches(), want.Matches()) {
 					t.Fatal("rank changed", q, cat)
 				}
 			}
@@ -157,7 +159,7 @@ func TestNavigatorHashAcceptsOnlyHexBeforeTrimmingInput(t *testing.T) {
 	for n := range 67 {
 		id := strings.Repeat("a", n)
 		want := n >= 7 && n <= 64
-		if isNavigatorHash(id) != want || (navigatorHash("\u2002"+id+"\t") != "") != want {
+		if navigator.IsHash(id) != want || (navigator.Hash("\u2002"+id+"\t") != "") != want {
 			t.Fatal("hash length", n)
 		}
 	}
@@ -168,7 +170,7 @@ func TestNavigatorHashAcceptsOnlyHexBeforeTrimmingInput(t *testing.T) {
 				raw[i] = byte(b)
 				id := string(raw)
 				want := strings.ContainsRune("0123456789ABCDEFabcdef", rune(b))
-				if isNavigatorHash(id) != want {
+				if navigator.IsHash(id) != want {
 					t.Fatal("hash alphabet", n, i, b)
 				}
 				// A typed query has always been trimmed; an existing candidate
@@ -177,7 +179,7 @@ func TestNavigatorHashAcceptsOnlyHexBeforeTrimmingInput(t *testing.T) {
 				if len(q) < 7 || strings.Trim(q, "0123456789ABCDEFabcdef") != "" {
 					q = ""
 				}
-				if navigatorHash(id) != q {
+				if navigator.Hash(id) != q {
 					t.Fatal("typed hash", n, i, b)
 				}
 			}
@@ -210,7 +212,7 @@ func TestNavigatorSourcesDeduplicateBeforeFormatting(t *testing.T) {
 		if all {
 			mode = navigatorExpanded
 		}
-		items, _ := a.collectNavigatorSources(mode)
+		items := a.collectNavigatorSources(mode).Rows()
 		var ids []string
 		for _, v := range items {
 			if v.Kind != "commit" {

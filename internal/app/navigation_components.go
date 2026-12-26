@@ -40,7 +40,7 @@ func (a *App) releaseAbsentNavigationComponents() {
 		a.navigationSidebarRows = sidebarFrameRows{}
 	}
 	a.releaseVersions()
-	if !a.palette {
+	if !a.navigator.Open() {
 		a.navigationUI.Release(a.navigationNavigatorScene)
 		a.navigationNavigatorScene = ""
 	}

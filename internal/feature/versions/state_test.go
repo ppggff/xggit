@@ -22,6 +22,7 @@ import (
 )
 
 type fakeRepository struct {
+	choice  *Choice
 	h       *fakeHost
 	id      uint64
 	source  Source
@@ -1000,7 +1001,7 @@ func TestDefinitions(t *testing.T) {
 	front := []string{openCommand, configureCommand, filterCommand, selectCommand}
 	for _, c := range Feature().Commands {
 		d := c.Definition()
-		if d.FrontOnly != slices.Contains(front, d.ID) || d.ApplicationControl != (d.ID == loadCommand) || d.Async != (d.ID == loadCommand) {
+		if d.FrontOnly != slices.Contains(front, d.ID) || d.ApplicationControl != (d.ID == loadCommand) || d.Async != (d.ID == loadCommand || d.ID == ActivateCommand) || d.Candidate != (d.ID == ActivateCommand) {
 			t.Errorf("%s: %+v", d.ID, d)
 		}
 		if i := slices.IndexFunc(d.Parameters, func(p feature.Parameter) bool { return p.Required }); (i >= 0) != (d.ID == selectCommand) {
@@ -1049,4 +1050,29 @@ func TestMatchesAreSplitWithThePath(t *testing.T) {
 	if row.Tail != "that/is/cut.go" || len(row.HeadMatches) != 0 || !slices.Equal(row.TailMatches, []int{0, 1, 2, 3}) {
 		t.Errorf("got %+v", row)
 	}
+}
+
+func (r *fakeRepository) OpenFile(_ OpenRequest, choice *Choice) (feature.Intent[Host], error) {
+	r.choice = choice
+	return nil, errors.New("page reader")
+}
+
+func TestActivationBindsOnlyValidatedFilesToTheCurrentOwner(t *testing.T) {
+	f := loaded(t)
+	for _, command := range Feature().Commands {
+		if command.Definition().ID != ActivateCommand {
+			continue
+		}
+		if _, err := command.Prepare(f.fakeHost, []byte(`{"path":"docs/readme.md","kind":"blame","projectionToken":"stale"}`)); err == nil || err.Error() != errChanged.Error() || f.front.choice != nil {
+			t.Fatal("stale activation reached the reader", err)
+		}
+		if _, err := command.Prepare(f.fakeHost, []byte(`{"path":"docs/readme.md","kind":"blame"}`)); err == nil || err.Error() != "page reader" {
+			t.Fatal("missing page preparation", err)
+		}
+		if choice := f.front.choice; choice == nil || !choice.Blame || choice.Path != "docs/readme.md" || choice.Revision != f.front.commit || !f.c.Holds(f.fakeHost, choice) {
+			t.Fatal("wrong page choice", choice)
+		}
+		return
+	}
+	t.Fatal("missing version activation command")
 }

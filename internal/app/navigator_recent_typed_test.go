@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"xggit/internal/feature/navigator"
 	"xggit/internal/feature/search"
 	"xggit/internal/operation"
 	"xggit/internal/pagekind"
@@ -77,7 +78,7 @@ func TestRecentCompareSearchRebuildRealGit(t *testing.T) {
 				v := typedRecentFixture(t, a, kind)
 				s := a.current()
 				data, _ := json.Marshal(a.prefs.NavigatorRecent)
-				a.prefs.NavigatorRecent = nil
+				a.prefs.NavigatorRecent = navRecents{}
 				if err := json.Unmarshal(data, &a.prefs.NavigatorRecent); err != nil {
 					t.Fatal(err)
 				}
@@ -147,9 +148,9 @@ func slicesContain(ss []string, want string) bool {
 }
 
 func rewriteRecentTarget(v navVisit, edit func(*navPageTarget)) navVisit {
-	v.PageTarget = clonePageTarget(v.PageTarget)
+	v.PageTarget = navigator.CloneTarget(v.PageTarget)
 	edit(v.PageTarget)
-	v.Target, _ = pageTargetKey(v.PageTarget)
+	v.Target, _ = navigator.TargetKey(v.PageTarget)
 	v.Path = v.PageTarget.Path
 	return v
 }
@@ -182,8 +183,8 @@ func TestRecentCompareSearchFailureKeepsOrigin(t *testing.T) {
 					}
 				})
 			}
-			a.prefs.NavigatorRecent = []navVisit{v}
-			r := wait(a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: recentPageID(v)})))))
+			a.prefs.NavigatorRecent = navigator.Records([]navVisit{v})
+			r := wait(a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: navigator.RecordID(v)})))))
 			if r.Status != "failed" || a.current().current() != origin || a.current().pages.Len() != 1 || a.current().recentJob.Err == "" {
 				t.Fatal("failed rebuild published page", r)
 			}
@@ -197,22 +198,22 @@ func TestRecentCompareSearchRejectUnsupportedTargets(t *testing.T) {
 	s := a.current()
 	oid := strings.Repeat("a", 40)
 	target := &navPageTarget{Kind: "compare", Comparison: &gitread.Comparison{Old: oid, New: oid}}
-	key, _ := pageTargetKey(target)
+	key, _ := navigator.TargetKey(target)
 	v := navVisit{Common: s.repo.Identity(), Worktree: s.repo.Path, Kind: "page", PageKind: "compare", TargetVersion: 1, Target: key, PageTarget: target}
 	bad := []navVisit{rewriteRecentTarget(v, func(x *navPageTarget) { x.Comparison.New = "WORKTREE" }), rewriteRecentTarget(v, func(x *navPageTarget) { x.Comparison.Scope = "staged" }), rewriteRecentTarget(v, func(x *navPageTarget) { x.Comparison.Old = ""; x.Path = "../escape" }), rewriteRecentTarget(v, func(x *navPageTarget) { x.Comparison.New = "HEAD" }), rewriteRecentTarget(v, func(x *navPageTarget) { x.Text = "extra identity field" })}
 	identity := v
 	identity.PageTarget = nil
 	bad = append(bad, identity)
 	search := navVisit{Common: v.Common, Worktree: v.Worktree, Kind: "page", PageKind: "search", TargetVersion: 1, PageTarget: &navPageTarget{Kind: "search", Revision: oid, Text: "x"}}
-	search.Target, _ = pageTargetKey(search.PageTarget)
+	search.Target, _ = navigator.TargetKey(search.PageTarget)
 	bad = append(bad, rewriteRecentTarget(search, func(x *navPageTarget) { x.Revision = "WORKTREE" }), rewriteRecentTarget(search, func(x *navPageTarget) { x.Subset = []searchread.Target{{Path: "../escape", Line: 1}} }), rewriteRecentTarget(search, func(x *navPageTarget) { x.Subset = []searchread.Target{{Path: "ok", Line: 0}} }))
 	for _, record := range bad {
-		a.prefs.NavigatorRecent = []navVisit{record}
+		a.prefs.NavigatorRecent = navigator.Records([]navVisit{record})
 		state := a.recentPageStates(s)[0]
 		if state.Disabled == "" {
 			t.Fatal("bad target exposed", record)
 		}
-		got := a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: recentPageID(record)}))))
+		got := a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: navigator.RecordID(record)}))))
 		if got.Status != "rejected" || len(got.Tasks) != 0 || s.recentJob.Busy {
 			t.Fatal("bad target executed", got)
 		}
@@ -228,7 +229,7 @@ func TestRecentCompareSearchLatePublicationAndCancellation(t *testing.T) {
 				s := a.current()
 				queue := make(chan func(), 100)
 				a.uiPost = func(fn func()) { queue <- fn }
-				got := a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: recentPageID(v)}))))
+				got := a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: navigator.RecordID(v)}))))
 				var callback func()
 				select {
 				case callback = <-queue:
@@ -242,7 +243,7 @@ func TestRecentCompareSearchLatePublicationAndCancellation(t *testing.T) {
 						t.Fatal(result)
 					}
 				case "record-change":
-					a.prefs.NavigatorRecent = nil
+					a.prefs.NavigatorRecent = navRecents{}
 				case "source-change":
 					s.repo = &gitread.Repo{Common: "/changed/.git", Path: s.repo.Path}
 				case "switch-page":
@@ -302,7 +303,7 @@ func TestRecentCompareSearchWorkspaceRestoreDoesNotReplay(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			a, origin, wait := readingFixture(t, "sha256")
 			v := typedRecentFixture(t, a, kind)
-			readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: recentPageID(v)})
+			readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: navigator.RecordID(v)})
 			p := a.current().current()
 			if kind != "tag" {
 				p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("D draft after rebuild"))
@@ -368,8 +369,8 @@ func TestRecentCompareSearchEnglishLabels(t *testing.T) {
 			t.Fatal("untranslated generated prefix", got, want)
 		}
 		v := navVisit{Kind: "page", PageKind: pagekind.Kind(tc.kind), Label: tc.label, TargetVersion: 1, Target: "label-only"}
-		a.prefs.NavigatorRecent = []navVisit{v}
-		if got := a.commandSuggestionLabel("navigation.recent.open", recentPageID(v)); got != want {
+		a.prefs.NavigatorRecent = navigator.Records([]navVisit{v})
+		if got := a.commandSuggestionLabel("navigation.recent.open", navigator.RecordID(v)); got != want {
 			t.Fatal("untranslated menu label", got, want)
 		}
 	}

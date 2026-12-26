@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"xggit/internal/feature"
 
 	"xggit/internal/cmdkernel"
 	"xggit/internal/featuretest"
@@ -18,6 +19,9 @@ type fakeHost struct {
 	closed  bool
 	ready   error
 	settled int
+	covered bool
+	move    Navigate
+	expand  Expand
 }
 
 func (h *fakeHost) Ready() error { return h.ready }
@@ -307,4 +311,14 @@ func TestARemoteWithoutANameHasNoOrders(t *testing.T) {
 			t.Error(g.ID, "would be written as null")
 		}
 	}
+}
+
+func (h *fakeHost) Covered() bool { return h.covered }
+func (h *fakeHost) Navigate(move Navigate) (feature.Intent[Host], error) {
+	h.move = move
+	return nil, errors.New("navigate")
+}
+func (h *fakeHost) Expand(expand Expand) (feature.Intent[Host], error) {
+	h.expand = expand
+	return nil, errors.New("expand")
 }

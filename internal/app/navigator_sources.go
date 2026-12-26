@@ -1,9 +1,9 @@
 package app
 
 import (
-	"fmt"
 	"path/filepath"
 	"strings"
+	"xggit/internal/feature/navigator"
 
 	"xggit/internal/bookmark"
 	"xggit/internal/feature/history"
@@ -22,24 +22,17 @@ const (
 	navigatorExpanded
 )
 
-func (a *App) refreshNavigatorSource(n *navigatorState) {
-	query := strings.TrimSpace(n.query)
-	needsCommits := !strings.HasPrefix(query, ">") && (query != "" || n.category == "提交")
-	if !n.dirty && (!needsCommits || n.sourceIncludesCommits) {
-		return
-	}
+// Cross-feature coordination. Build one detached source from the open pages,
+// catalog, history windows, bookmarks, settings, recents and command registry.
+func (a *App) navigationSource(commits bool) navigatorSource {
 	mode := navigatorSavedOnly
-	if needsCommits {
+	if commits {
 		mode = navigatorSearchable
 	}
-	n.source, n.commits = a.collectNavigatorSources(mode)
-	n.sourceIncludesCommits = needsCommits
-	n.results = nil
-	n.dirty = false
+	return a.collectNavigatorSources(mode)
 }
 
-func (a *App) collectNavigatorSources(mode navigatorCommitScope) ([]navCandidate, *navigatorCommitSource) {
-	var commitSource *navigatorCommitSource
+func (a *App) collectNavigatorSources(mode navigatorCommitScope) navigatorSource {
 	s := a.current()
 	var published history.Series
 	if mode == navigatorSearchable {
@@ -63,8 +56,7 @@ func (a *App) collectNavigatorSources(mode navigatorCommitScope) ([]navCandidate
 	if s != nil {
 		capacity += len(s.refs) + len(s.worktrees)
 	}
-	out := make([]navCandidate, 0, capacity)
-	indices := make(map[string]int, capacity)
+	builder := navigator.NewBuilder[*session, *page](capacity)
 	sourceIDs := map[*session]string{}
 	add := func(v navCandidate) {
 		if v.Owner != nil {
@@ -81,22 +73,7 @@ func (a *App) collectNavigatorSources(mode navigatorCommitScope) ([]navCandidate
 		if v.ID == "" {
 			v.ID = candidateID(v)
 		}
-		if i, ok := indices[v.ID]; ok {
-			old := &out[i]
-			old.Star = old.Star || v.Star
-			old.Recent = old.Recent || v.Recent
-			old.Default = old.Default || v.Default
-			old.Rank = max(old.Rank, v.Rank)
-			// A recent target merged into a live page still represents the
-			// captured target; do not follow later query/endpoint changes.
-			if old.Page != nil && old.Page == v.Page && v.Target != "" {
-				old.Target, old.Path = v.Target, v.Path
-				old.SourceID = v.SourceID
-			}
-			return
-		}
-		indices[v.ID] = len(out)
-		out = append(out, v)
+		builder.Add(v)
 	}
 	open := map[string]bool{}
 	for _, s := range a.sessions.All() {
@@ -163,11 +140,7 @@ func (a *App) collectNavigatorSources(mode navigatorCommitScope) ([]navCandidate
 			add(navCandidate{Kind: r.Kind, Title: refname.Label(r.Name), Detail: context + " · " + r.Name + " @ " + a.short(r.OID) + state, Target: r.Name, Owner: s})
 		}
 		if saved != nil {
-			commitSource = &navigatorCommitSource{
-				owner: s, common: s.repo.Identity(), worktree: s.repo.Path, sourceID: sourceIDs[s],
-				prefix: context + " · ", short: preferences.HashLength(a.prefs.HashLength),
-				rows: make([]navigatorCommit, 0, count),
-			}
+			builder.BeginCommits(s, s.repo.Identity(), s.repo.Path, sourceIDs[s], context+" · ", preferences.HashLength(a.prefs.HashLength), count)
 		}
 		for i := range count {
 			var co gitread.Commit
@@ -176,8 +149,8 @@ func (a *App) collectNavigatorSources(mode navigatorCommitScope) ([]navCandidate
 			} else {
 				co = commits[i].Metadata()
 			}
-			if saved != nil && !saved[co.OID] && isNavigatorHash(co.OID) {
-				commitSource.append(&co)
+			if saved != nil && !saved[co.OID] && navigator.IsHash(co.OID) {
+				builder.AddCommit(&co)
 				continue
 			}
 			add(navCandidate{Kind: "commit", Title: a.short(co.OID) + " " + co.Subject(), Detail: context + " · " + co.OID + " · " + co.Author, Target: co.OID, Owner: s})
@@ -197,9 +170,9 @@ func (a *App) collectNavigatorSources(mode navigatorCommitScope) ([]navCandidate
 						v.Kind, v.Page, v.Title = "page", p, a.pageTitle(p)
 					}
 					if v.Page == nil {
-						for _, visit := range a.prefs.NavigatorRecent {
+						for _, visit := range a.prefs.NavigatorRecent.All() {
 							if visit.Kind == "page" && visit.PageKind == target.PageKind && visit.Common == s.repo.Identity() && visit.Worktree == s.repo.Path && visit.Target == b.Target && visit.Path == b.Path {
-								v.Kind, v.RecentID = "page", recentPageID(visit)
+								v.Kind, v.RecentID = "page", navigator.RecordID(visit)
 								v.Title = a.tr(visit.PageKind.Traits().Name) + " · " + filepath.Base(visit.Path)
 								v.ID = navID("recent-page", v.RecentID)
 								if _, err := a.recentPageVisit(s, v.RecentID); err != nil {
@@ -233,15 +206,15 @@ func (a *App) collectNavigatorSources(mode navigatorCommitScope) ([]navCandidate
 		bookmarks(a.prefs.Stars[s.repo.Identity()], true)
 		bookmarks(a.prefs.Recent[s.repo.Identity()], false)
 		pageIndex := recentPageIndex(s, a.prefs.NavigatorRecent)
-		for i, visit := range a.prefs.NavigatorRecent {
+		for i, visit := range a.prefs.NavigatorRecent.All() {
 			if visit.Common != s.repo.Identity() || (visit.Kind != "worktree" && visit.Worktree != s.repo.Path) {
 				continue
 			}
 			v := navCandidate{Kind: visit.Kind, Target: visit.Target, Path: visit.Path, Title: visit.Label, Detail: context + " · " + visit.Target + " · " + visit.Path, Owner: s, Recent: true, Rank: 500 - i}
 			if visit.Kind == "page" {
-				v.RecentID = recentPageID(visit)
+				v.RecentID = navigator.RecordID(visit)
 				v.ID = navID("recent-page", v.RecentID)
-				v.Detail = context + " · " + a.tr(visit.PageKind.Traits().Name) + " · " + recentTargetDetail(visit)
+				v.Detail = context + " · " + a.tr(visit.PageKind.Traits().Name) + " · " + navigator.Detail(visit)
 				if visit.PageKind.Traits().ByPath {
 					v.Title = a.tr(visit.PageKind.Traits().Name) + " · " + filepath.Base(visit.Path)
 				}
@@ -256,7 +229,6 @@ func (a *App) collectNavigatorSources(mode navigatorCommitScope) ([]navCandidate
 		}
 	}
 
-	legacy := map[string]string{"repo.open": "open", "settings.open": "settings", "app.restart": "restart", "app.updates": "updates", "diagnostics.open": "diagnostics", "operations.open": "operations", "history.undo": "undo", "history.redo": "redo", "workspace.open": "working", "history.main": "history", "page.refresh": "refresh", "navigation.back": "back", "navigation.forward": "forward"}
 	choices := a.commandObservationSpecs()
 	for i := range choices.count() {
 		id, title, disabled := choices.choice(i)
@@ -279,10 +251,7 @@ func (a *App) collectNavigatorSources(mode navigatorCommitScope) ([]navCandidate
 		if !d.repository {
 			owner = nil
 		}
-		command := id
-		if old := legacy[id]; old != "" {
-			command = old
-		}
+		command := navigator.CommandName(id)
 		detail := id
 		if owner != nil {
 			detail += " · " + repoName(owner)
@@ -290,10 +259,7 @@ func (a *App) collectNavigatorSources(mode navigatorCommitScope) ([]navCandidate
 		add(navCandidate{Kind: "command", Title: title, Keywords: id + " " + d.Title + " " + localize("en", d.Title), Detail: detail, Command: command, Owner: owner, Default: true, Rank: 10, Disabled: disabled})
 	}
 
-	if commitSource != nil && len(commitSource.rows) == 0 {
-		commitSource = nil
-	}
-	return out, commitSource
+	return builder.Publish()
 }
 
 func (a *App) savedNavigatorCommits(s *session) map[string]bool {
@@ -305,7 +271,7 @@ func (a *App) savedNavigatorCommits(s *session) map[string]bool {
 			}
 		}
 	}
-	for _, visit := range a.prefs.NavigatorRecent {
+	for _, visit := range a.prefs.NavigatorRecent.All() {
 		if visit.Kind == "commit" && visit.Common == s.repo.Identity() && visit.Worktree == s.repo.Path {
 			wanted[visit.Target] = true
 		}
@@ -409,66 +375,13 @@ func (a *App) navigatorCommitRows(s *session, includeAll bool) []history.Item {
 	return out
 }
 
-// Typed hashes allow uppercase and abbreviations. Only user input
-// trims surrounding space. Stored targets must match byte for byte.
-var navigatorHexDigit = [256]bool{
-	'0': true, '1': true, '2': true, '3': true, '4': true, '5': true, '6': true, '7': true, '8': true, '9': true,
-	'A': true, 'B': true, 'C': true, 'D': true, 'E': true, 'F': true,
-	'a': true, 'b': true, 'c': true, 'd': true, 'e': true, 'f': true,
-}
-
-func isNavigatorHash(q string) bool {
-	if len(q) < 7 || len(q) > 64 {
-		return false
+// Derive a stable ID from the live owner, never its address.
+func candidateID(v navCandidate) string {
+	if v.Owner != nil {
+		v.Common, v.Worktree = v.Owner.repo.Identity(), v.Owner.repo.Path
 	}
-	for i := range len(q) {
-		if !navigatorHexDigit[q[i]] {
-			return false
-		}
+	if v.Page != nil {
+		return v.Key(v.Page.repo.Path, v.Page.id)
 	}
-	return true
-}
-
-func navigatorHash(query string) string {
-	q := strings.TrimSpace(query)
-	if isNavigatorHash(q) {
-		return q
-	}
-	return ""
-}
-
-// Return only new rows. The source is read-only and may be omitted if
-// the query has already ruled out every candidate.
-func navDynamicCandidates(source []navCandidate, query string, s *session, locale ...string) []navCandidate {
-	t := localeText(locale)
-	if s == nil {
-		return nil
-	}
-	q := strings.TrimSpace(query)
-	if q == "" || strings.HasPrefix(q, ">") {
-		return nil
-	}
-	if navigatorHash(q) != "" {
-		for i := range source {
-			if source[i].Kind == "commit" && source[i].Target == q {
-				return nil
-			}
-		}
-		v := navCandidate{Kind: "commit", Title: t("定位提交 ") + q, Detail: s.repo.Path + t(" · 按 Enter 后解析提交 ID"), Target: q, Owner: s, Common: s.repo.Identity(), Worktree: s.repo.Path}
-		v.ID = candidateID(v)
-		return []navCandidate{v}
-	}
-	scorer := newNavigatorScorer(q)
-	for i := range source {
-		if _, ok := scorer.score(&source[i]); ok {
-			return nil
-		}
-	}
-	fallback := make([]navCandidate, 0, 2)
-	for _, cmd := range []struct{ id, label string }{{"search-history", "在当前历史中搜索"}, {"search-code", "在当前版本代码中搜索"}} {
-		v := navCandidate{Kind: "command", Title: fmt.Sprintf("%s %s", t(cmd.label), q), Detail: s.repo.Path, Target: q, Command: cmd.id, Owner: s, Common: s.repo.Identity(), Worktree: s.repo.Path}
-		v.ID = candidateID(v)
-		fallback = append(fallback, v)
-	}
-	return fallback
+	return v.Key("", "")
 }

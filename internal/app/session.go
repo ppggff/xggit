@@ -118,8 +118,7 @@ func (a *App) restoreSession(s *session, snapshots ...savedSession) {
 			continue
 		}
 		p := s.pages.At(0)
-		s.current().sidePosition = saved.SidePosition
-		s.current().sideReadingVersion++
+		s.current().sideReading = s.current().sideReading.Restored(saved.SidePosition)
 		s.current().sidebar = s.current().sidebar.WithFilterCollapsed(saved.FilterCollapsed)
 		s.temporary = saved.Temporary
 		s.current().sidebar = s.current().sidebar.WithOrders(saved.GroupSort)

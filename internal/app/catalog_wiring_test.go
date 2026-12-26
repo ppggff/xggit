@@ -72,10 +72,10 @@ func TestTheCatalogKnowsWhatCoversItsWindow(t *testing.T) {
 	if h.Covered() {
 		t.Fatal("covered by nothing")
 	}
-	if a.palette = true; !h.Covered() {
+	if a.navigator = a.navigator.WithOpen(true); !h.Covered() {
 		t.Error("the command palette is over it")
 	}
-	a.palette = false
+	a.navigator = a.navigator.WithOpen(false)
 	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Args{})
 	if !h.Covered() {
 		t.Error("another window is over it")
@@ -84,11 +84,15 @@ func TestTheCatalogKnowsWhatCoversItsWindow(t *testing.T) {
 
 func TestShowingTheOpenCatalogClosesWhatIsOverIt(t *testing.T) {
 	a, _, _ := draftCatalogFixture(t)
-	for name, open := range map[string]*bool{"commands": &a.commands.panel.open, "navigator": &a.palette} {
+	for _, name := range []string{"commands", "navigator"} {
 		openCatalogWindow(t, a)
-		*open = true
+		if name == "navigator" {
+			a.navigator = a.navigator.WithOpen(true)
+		} else {
+			a.commands.panel.open = true
+		}
 		catalogRun(t, a, catalog.OpenCommand, map[string]any{})
-		if *open || !shownCatalog(a).Open {
+		if name == "navigator" && a.navigator.Open() || name == "commands" && a.commands.panel.open || !shownCatalog(a).Open {
 			t.Error("still open", name)
 		}
 	}

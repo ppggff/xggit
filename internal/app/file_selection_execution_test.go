@@ -6,9 +6,9 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"slices"
 	"testing"
 	"time"
+	"xggit/internal/feature/navigator"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature/tag"
@@ -158,8 +158,8 @@ func TestFileSelectionFailureAndPendingRestartDoNotReplay(t *testing.T) {
 		t.Fatal(canceled)
 	}
 	b := &App{prefs: defaults()}
-	b.prefs.NavigatorRecent = slices.Clone(a.prefs.NavigatorRecent)
-	before := slices.Clone(b.prefs.NavigatorRecent)
+	b.prefs.NavigatorRecent = navigator.Records(a.prefs.NavigatorRecent.Save())
+	before := navigator.Records(b.prefs.NavigatorRecent.Save())
 	dest := newPage(p.repo, "restored", "history")
 	owner := &session{repo: p.repo, pages: workspacenav.Of(dest)}
 	b.sessions = workspacenav.Of(owner)
@@ -300,7 +300,7 @@ func TestTagOpenStablePublicEntryFreezesObjectAndPalette(t *testing.T) {
 	if done.Target == nil || done.Target.Revision != ref.ObjectOID || len(done.Receipts) != 2 || done.Receipts[1].Effects[0].Kind != "tag.loaded" || tag.ObjectFact.In(done.Receipts[1].Effects[0].After).OID != ref.ObjectOID {
 		t.Fatal("tag publication missing guarded facts", done)
 	}
-	if a.prefs.NavigatorRecent[0].PageKind != "tag" {
+	if a.prefs.NavigatorRecent.At(0).PageKind != "tag" {
 		t.Fatal("tag MRU missing")
 	}
 	s.refs = refs

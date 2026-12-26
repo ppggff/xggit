@@ -1,29 +1,21 @@
 package app
 
+// Cross-feature coordination. Join sidebar checkpoints to the page and its workspace projection.
+
 import (
-	"reflect"
 	"xggit/internal/feature/sidebar"
-	"xggit/internal/stdwidgets"
 	"xggit/internal/workspacenav"
 )
 
 // Only durable view values belong in a page snapshot. Tasks and projections are
 // owned by the live page and are reconstructed, never serialized.
-type savedSidebar struct {
-	sidebar.Saved
-	Position stdwidgets.ListPosition
-}
+type savedSidebar = sidebar.Checkpoint
 
-func capturePageSidebar(p *page) *savedSidebar {
-	return &savedSidebar{p.sidebar.Save(), p.sidePosition}
-}
+func capturePageSidebar(p *page) *savedSidebar { return p.sidebar.Checkpoint(p.sideReading) }
 func restorePageSidebar(p *page, v *savedSidebar) {
-	if v == nil {
-		return
+	if v != nil {
+		p.sidebar, p.sideReading = v.Install(p.sideReading)
 	}
-	p.sidebar = sidebar.Restore(v.Saved)
-	p.sidePosition = v.Position
-	p.sideReadingVersion++
 }
 
 // A short-lived projection context shares repository facts and binds a specific
@@ -68,11 +60,4 @@ func (a *App) pageSidebarState(s *session, p *page, refs *sessionReferences) *UI
 	}
 }
 
-func sameSidebarIntent(a, b *savedSidebar) bool {
-	if a == nil || b == nil {
-		return a == nil && b == nil
-	}
-	x, y := *a, *b
-	x.Position, y.Position = stdwidgets.ListPosition{}, stdwidgets.ListPosition{}
-	return reflect.DeepEqual(x, y)
-}
+func sameSidebarIntent(a, b *savedSidebar) bool { return sidebar.SameIntent(a, b) }

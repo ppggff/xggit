@@ -8,6 +8,7 @@ import (
 	"testing"
 	"unicode/utf8"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/navigator"
 	"xggit/internal/feature/search"
 	"xggit/internal/gitread"
 	"xggit/internal/searchread"
@@ -219,14 +220,14 @@ func TestRecentTypedTargetsPersistDeduplicateAndExposeDetachedState(t *testing.T
 		s.pages.Append(p)
 		rememberRecentPage(t, a, p)
 	}
-	if len(a.prefs.NavigatorRecent) != 2 {
+	if a.prefs.NavigatorRecent.Len() != 2 {
 		t.Fatal("distinct tags merged")
 	}
 	p := s.current()
-	old := a.prefs.NavigatorRecent[0]
+	old := a.prefs.NavigatorRecent.At(0)
 	p.title = "different label"
 	rememberRecentPage(t, a, p)
-	if len(a.prefs.NavigatorRecent) != 2 || old.Target != a.prefs.NavigatorRecent[0].Target {
+	if a.prefs.NavigatorRecent.Len() != 2 || old.Target != a.prefs.NavigatorRecent.At(0).Target {
 		t.Fatal("label changed identity")
 	}
 	data, _ := json.Marshal(a.prefs.NavigatorRecent)
@@ -234,7 +235,7 @@ func TestRecentTypedTargetsPersistDeduplicateAndExposeDetachedState(t *testing.T
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		t.Fatal(err)
 	}
-	a.prefs.NavigatorRecent = decoded
+	a.prefs.NavigatorRecent = navigator.Records(decoded)
 	one := a.UIState()
 	two := a.UIState()
 	if one.Token != two.Token {
@@ -245,7 +246,7 @@ func TestRecentTypedTargetsPersistDeduplicateAndExposeDetachedState(t *testing.T
 		t.Fatal(state)
 	}
 	state.PageTarget.Name = "mutated"
-	if a.prefs.NavigatorRecent[0].PageTarget.Name == "mutated" {
+	if a.prefs.NavigatorRecent.At(0).PageTarget.Name == "mutated" {
 		t.Fatal("state aliases persisted target")
 	}
 	before, _ := os.ReadFile(prefPath())
@@ -257,7 +258,7 @@ func TestRecentTypedTargetsPersistDeduplicateAndExposeDetachedState(t *testing.T
 	}
 	reloaded := &App{}
 	reloaded.load()
-	if reloaded.prefs.NavigatorRecent[0].Target != old.Target || reloaded.prefs.NavigatorRecent[0].TargetVersion != 1 {
+	if reloaded.prefs.NavigatorRecent.At(0).Target != old.Target || reloaded.prefs.NavigatorRecent.At(0).TargetVersion != 1 {
 		t.Fatal("target did not persist")
 	}
 }
@@ -270,7 +271,7 @@ func TestRecentLegacyUnknownAndMalformedTargetsNeverGuess(t *testing.T) {
 	p.sourceRev = strings.Repeat("a", 40)
 	s.pages.Append(p)
 	rememberRecentPage(t, a, p)
-	valid := a.prefs.NavigatorRecent[0]
+	valid := a.prefs.NavigatorRecent.At(0)
 	legacy := valid
 	legacy.TargetVersion = 0
 	legacy.PageTarget = nil
@@ -278,12 +279,12 @@ func TestRecentLegacyUnknownAndMalformedTargetsNeverGuess(t *testing.T) {
 	unknown := valid
 	unknown.TargetVersion = 2
 	corrupt := valid
-	corrupt.PageTarget = clonePageTarget(valid.PageTarget)
+	corrupt.PageTarget = navigator.CloneTarget(valid.PageTarget)
 	corrupt.PageTarget.Name = "other"
 	foreign := valid
 	foreign.SourceID = "other-source"
 	for _, v := range []navVisit{legacy, unknown, corrupt, foreign} {
-		a.prefs.NavigatorRecent = []navVisit{v}
+		a.prefs.NavigatorRecent = navigator.Records([]navVisit{v})
 		for _, c := range a.navigatorSources() {
 			if c.Recent && c.Kind == "page" && (c.Page != nil || c.Disabled == "") {
 				t.Fatal("ambiguous record became a page", v, c)
@@ -293,13 +294,13 @@ func TestRecentLegacyUnknownAndMalformedTargetsNeverGuess(t *testing.T) {
 		if state.PageID != "" || state.Disabled == "" {
 			t.Fatal("query guessed a target", state)
 		}
-		if got := a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: recentPageID(v)})))); got.Status != "rejected" || len(got.Tasks) != 0 {
+		if got := a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: navigator.RecordID(v)})))); got.Status != "rejected" || len(got.Tasks) != 0 {
 			t.Fatal("invalid target executed", got)
 		}
 	}
 	// The legacy fixed-file ID is deliberately unchanged.
 	old := navVisit{Kind: "page", Common: s.repo.Identity(), Worktree: s.repo.Path, PageKind: "file", Target: strings.Repeat("a", 40), Path: "a.go"}
-	if recentPageID(old) != navID("recent-page", old.Common, "", old.Worktree, "file", old.Target, "a.go") {
+	if navigator.RecordID(old) != navID("recent-page", old.Common, "", old.Worktree, "file", old.Target, "a.go") {
 		t.Fatal("legacy file id changed")
 	}
 }
@@ -310,7 +311,7 @@ func TestRecentTypedActivationAndStalePageGuardsRealGit(t *testing.T) {
 	before := viewerFingerprint(t, p.repo.Path)
 	visit := rememberRecentPage(t, a, p)
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("draft C"))
-	result := readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: recentPageID(visit)})
+	result := readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: navigator.RecordID(visit)})
 	if len(result.Tasks) != 0 || a.current().current() != p || p.timeline.Draft().Text() != "draft C" {
 		t.Fatal("reuse rebuilt or submitted draft", result)
 	}
@@ -326,7 +327,7 @@ func TestRecentTypedActivationAndStalePageGuardsRealGit(t *testing.T) {
 	}
 	visit = rememberRecentPage(t, a, p)
 	closePageForTest(t, a, a.current())
-	readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: recentPageID(visit)})
+	readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: navigator.RecordID(visit)})
 	if reopened := a.current().current(); reopened == p || navPageLocator(reopened) != visit.Target || reopened.timeline.Draft().Text() != "package" {
 		t.Fatal("closed search did not rebuild its applied target")
 	}
@@ -336,7 +337,7 @@ func TestRecentTypedActivationAndStalePageGuardsRealGit(t *testing.T) {
 }
 func TestLargeTargetMetadataIsBoundedAndLivePageIdsAreStable(t *testing.T) {
 	for _, label := range []string{strings.Repeat("图", 1000), strings.Repeat("\xffa", 250), "valid"} {
-		if got := boundedRecentLabel(label); !utf8.ValidString(got) || len(got) > 515 {
+		if got := navigator.BoundedLabel(label); !utf8.ValidString(got) || len(got) > 515 {
 			t.Fatal("invalid or oversized recent label", len(got))
 		}
 	}

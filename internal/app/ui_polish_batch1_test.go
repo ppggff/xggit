@@ -54,7 +54,7 @@ func TestSidebarUpwardScrollKeepsReadingWithoutNotice(t *testing.T) {
 	x, y := area.X+area.W/2, area.Y+area.H/2
 	tt.Scroll(x, y, 0, 650)
 	settleKeyboard(tt)
-	before := s.current().sidePosition
+	before := s.current().sideReading.Position()
 	if before.Row < 5 {
 		t.Fatal("fixture did not scroll", before)
 	}
@@ -64,8 +64,8 @@ func TestSidebarUpwardScrollKeepsReadingWithoutNotice(t *testing.T) {
 	if a.error != "" || a.UIState().Notifications.Count != 0 {
 		t.Fatal("ordinary upward scroll generated error", a.error)
 	}
-	if s.current().sidePosition.Offset < 0 || s.current().sidePosition.Row >= before.Row || len(a.commands.order) != roots {
-		t.Fatal("invalid final pose or replay", before, s.current().sidePosition)
+	if s.current().sideReading.Position().Offset < 0 || s.current().sideReading.Position().Row >= before.Row || len(a.commands.order) != roots {
+		t.Fatal("invalid final pose or replay", before, s.current().sideReading.Position())
 	}
 }
 
@@ -87,9 +87,9 @@ func TestSidebarReadingStillRejectsMalformedPositions(t *testing.T) {
 			default:
 				report.Reading.Position.Offset = -1
 			}
-			before := s.current().sidePosition
+			before := s.current().sideReading.Position()
 			err := a.consumeSidebarReport(f, report)
-			if (err == nil) != (kind == "transient") || s.current().sidePosition != before {
+			if (err == nil) != (kind == "transient") || s.current().sideReading.Position() != before {
 				t.Fatal("reading admission changed", kind, err)
 			}
 		})

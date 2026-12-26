@@ -166,7 +166,7 @@ func TestTagNativePoseSameDocumentInstallationAndIndependentSnapshot(t *testing.
 		fileSelectionApply(t, q)
 	}
 	ui.NewTester(func(c *ui.Context) { b.tagView(c, owner, dest) }, 700, 350).Frame()
-	if !tagShown(dest) || dest.tagContent.Info().OID != p.tagContent.Info().OID || dest.tagReadingValue().Y != 25 || len(b.commands.order) != 0 || len(b.prefs.NavigatorRecent) != 0 {
+	if !tagShown(dest) || dest.tagContent.Info().OID != p.tagContent.Info().OID || dest.tagReadingValue().Y != 25 || len(b.commands.order) != 0 || b.prefs.NavigatorRecent.Len() != 0 {
 		t.Fatal("Tag snapshot lost fixed target/pose or replayed", b.error, dest.tagReadingValue())
 	}
 	owner.stop()

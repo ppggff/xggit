@@ -228,7 +228,7 @@ func TestTextInputNativePendingEditCannotCrossNavigatorReopen(t *testing.T) {
 			auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
 			reopen = false
 		}
-		edit := renderTextValueForTest(c, a, "navigator", a.navigator.query)
+		edit := renderTextValueForTest(c, a, "navigator", a.navigator.Query())
 		if edit.Element.Width(220).Label("query").Changed() {
 			auxiliaryRun(t, a, "navigation.input", cmdexec.Args{Query: cmdexec.Text(edit.Value)})
 		}
@@ -239,16 +239,16 @@ func TestTextInputNativePendingEditCannotCrossNavigatorReopen(t *testing.T) {
 	before := len(a.commands.order)
 	reopen = true
 	tt.Type("late")
-	if a.navigator.query != "" || len(a.commands.order) != before+2 {
-		t.Fatal("old native input crossed navigator scene", a.navigator.query)
+	if a.navigator.Query() != "" || len(a.commands.order) != before+2 {
+		t.Fatal("old native input crossed navigator scene", a.navigator.Query())
 	}
 	if err := tt.Click("query"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Type("first")
 	tt.Type("second")
-	if a.navigator.query != "firstsecond" || !tt.Focused("query") {
-		t.Fatal("ordinary query edits lost native client", a.navigator.query)
+	if a.navigator.Query() != "firstsecond" || !tt.Focused("query") {
+		t.Fatal("ordinary query edits lost native client", a.navigator.Query())
 	}
 }
 

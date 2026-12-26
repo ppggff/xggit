@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"xggit/internal/feature/navigator"
 
 	"xggit/internal/bookmark"
 	"xggit/internal/cmdexec"
@@ -126,31 +127,31 @@ func TestNavigatorKeyboardCancelHoverAndIME(t *testing.T) {
 	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
 	a := &App{prefs: defaults()}
 	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
-	a.navigator.source = []navCandidate{{ID: "a", Kind: "command", Title: "Alpha settings 测试", Command: "settings", Default: true}, {ID: "b", Kind: "command", Title: "Beta settings 测试", Command: "settings", Default: true}}
+	a.navigator = a.navigator.WithSource(navigator.Snapshot([]navCandidate{{ID: "a", Kind: "command", Title: "Alpha settings 测试", Command: "settings", Default: true}, {ID: "b", Kind: "command", Title: "Beta settings 测试", Command: "settings", Default: true}}, nil), false)
 	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(colors.Theme("")); a.paletteView(c) }, 900, 650)
 	tt.Key(0, ui.KeyDown)
-	if a.navigator.row != 1 {
-		t.Fatalf("Down did not select second candidate: %d, error=%s, records=%+v", a.navigator.row, a.error, a.operationStore().Snapshot())
+	if a.navigator.Row() != 1 {
+		t.Fatalf("Down did not select second candidate: %d, error=%s, records=%+v", a.navigator.Row(), a.error, a.operationStore().Snapshot())
 	}
 	tt.Frame()
-	if a.navigator.row != 1 {
+	if a.navigator.Row() != 1 {
 		t.Fatal("stationary pointer stole selection")
 	}
 	tt.Compose("测试", 2)
 	// Composition is private native UI state; its Enter must not execute.
 	tt.Key(0, ui.KeyEnter)
-	if !a.palette || a.settings.State.Open() {
+	if !a.navigator.Open() || a.settings.State.Open() {
 		t.Fatal("IME Enter executed navigation")
 	}
 	tt.Compose("", 0)
 	tt.Key(0, ui.KeyEnter)
-	if a.palette || !a.settings.State.Open() {
-		t.Fatalf("Enter did not execute selected candidate: open=%v settings=%v query=%q rows=%d row=%d composing=%v", a.palette, a.settings.State.Open(), a.navigator.query, len(a.navigator.results), a.navigator.row, tt.HasText("测试"))
+	if a.navigator.Open() || !a.settings.State.Open() {
+		t.Fatalf("Enter did not execute selected candidate: open=%v settings=%v query=%q rows=%d row=%d composing=%v", a.navigator.Open(), a.settings.State.Open(), a.navigator.Query(), a.navigator.Count(), a.navigator.Row(), tt.HasText("测试"))
 	}
 	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
 	tt.Frame()
 	tt.Key(0, ui.KeyEscape)
-	if a.palette {
+	if a.navigator.Open() {
 		t.Fatal("Escape did not dismiss")
 	}
 }
@@ -163,11 +164,11 @@ func TestNavigatorHashDedupAndNoAutomaticRevisionFallback(t *testing.T) {
 	if added := navDynamicCandidates(source, oid, s); len(added) != 0 {
 		t.Fatal("duplicate exact commit")
 	}
-	n := navigatorState{source: source, query: oid, category: "全部", context: s}
-	n.refresh()
+	n := testNavigator(s, oid, "全部", source, nil)
+	n = n.Refresh(navigatorContext(n.Context()), localeText(nil))
 	found := false
 	seen := map[string]bool{}
-	for _, row := range n.results {
+	for _, row := range n.Matches() {
 		v := row.Item
 		if v.Kind == "commit" && v.Target == oid {
 			found = true
@@ -215,23 +216,23 @@ func TestNavigatorRecentSuccessIdentityAndRoundTrip(t *testing.T) {
 			v = c
 		}
 	}
-	a.navPending = &v
+	a.navPending = navigator.WaitingFor(v)
 	a.navigatorArrived(s, "branch", "wrong")
-	if len(a.prefs.NavigatorRecent) != 0 {
+	if a.prefs.NavigatorRecent.Len() != 0 {
 		t.Fatal("wrong completion learned")
 	}
 	a.navigatorArrived(s, "branch", v.Target)
-	if len(a.prefs.NavigatorRecent) != 1 {
+	if a.prefs.NavigatorRecent.Len() != 1 {
 		t.Fatal("success not learned")
 	}
 	v.Title = "new label"
 	a.rememberNavigator(v)
-	if len(a.prefs.NavigatorRecent) != 1 {
+	if a.prefs.NavigatorRecent.Len() != 1 {
 		t.Fatal("label changed target identity")
 	}
 	reloaded := &App{}
 	reloaded.load()
-	if len(reloaded.prefs.NavigatorRecent) != 1 || reloaded.prefs.NavigatorRecent[0].Target != v.Target {
+	if reloaded.prefs.NavigatorRecent.Len() != 1 || reloaded.prefs.NavigatorRecent.At(0).Target != v.Target {
 		t.Fatal("recent target lost on restart")
 	}
 	one := newPage(s.repo, "one", "revision")
@@ -252,15 +253,14 @@ func TestNavigatorRecentSuccessIdentityAndRoundTrip(t *testing.T) {
 }
 func TestNavigatorStableSelectionAndDiscovery(t *testing.T) {
 	a := sidebarFixture(t)
-	a.palette = true
+	a.navigator = a.navigator.WithOpen(true)
 	n := &a.navigator
-	*n = navigatorState{category: "本地分支", source: []navCandidate{{ID: "a", Title: "a", Kind: "branch"}, {ID: "b", Title: "b", Kind: "branch"}}}
-	n.refresh()
+	*n = testNavigator(nil, "", "本地分支", []navCandidate{{ID: "a", Title: "a", Kind: "branch"}, {ID: "b", Title: "b", Kind: "branch"}}, nil).WithOpen(true)
+	*n = n.Refresh(navigatorContext(n.Context()), localeText(nil))
 	auxiliaryRun(t, a, "navigation.select", cmdexec.Args{Direction: "next"})
-	n.source = append(n.source, navCandidate{ID: "0", Title: "0", Kind: "branch"})
-	n.results = nil
-	n.refresh()
-	if n.selectedID != "b" {
+	*n = n.WithSource(navigator.Snapshot(append(n.Source().Rows(), navCandidate{ID: "0", Title: "0", Kind: "branch"}), nil), false)
+	*n = n.Refresh(navigatorContext(n.Context()), localeText(nil))
+	if n.SelectedID() != "b" {
 		t.Fatal("selection moved to another identity")
 	}
 	var source []navCandidate
@@ -277,25 +277,25 @@ func TestNavigatorMouseDoesNotNavigateBeforeClick(t *testing.T) {
 	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
 	a := &App{prefs: defaults()}
 	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
-	a.navigator.source = []navCandidate{{ID: "a", Kind: "command", Title: "Alpha", Command: "settings", Default: true}, {ID: "b", Kind: "command", Title: "Beta", Command: "settings", Default: true}}
+	a.navigator = a.navigator.WithSource(navigator.Snapshot([]navCandidate{{ID: "a", Kind: "command", Title: "Alpha", Command: "settings", Default: true}, {ID: "b", Kind: "command", Title: "Beta", Command: "settings", Default: true}}, nil), false)
 	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(colors.Theme("gitweb")); a.paletteView(c) }, 900, 650)
 	rect, ok := tt.Find("Beta · 命令")
 	if !ok {
 		t.Fatal("missing candidate")
 	}
 	tt.Move(rect.X+10, rect.Y+10)
-	if a.settings.State.Open() || !a.palette || a.navigator.row != 1 {
-		t.Fatal("hover did not select without executing", a.navigator.row, a.error, a.operationStore().Snapshot())
+	if a.settings.State.Open() || !a.navigator.Open() || a.navigator.Row() != 1 {
+		t.Fatal("hover did not select without executing", a.navigator.Row(), a.error, a.operationStore().Snapshot())
 	}
 	tt.Key(0, ui.KeyUp)
 	tt.Frame()
-	if a.navigator.row != 0 {
+	if a.navigator.Row() != 0 {
 		t.Fatal("stationary pointer stole keyboard selection")
 	}
 	if err := tt.Click("Beta · 命令"); err != nil {
 		t.Fatal(err)
 	}
-	if !a.settings.State.Open() || a.palette {
+	if !a.settings.State.Open() || a.navigator.Open() {
 		t.Fatal("single click did not execute")
 	}
 }
@@ -304,15 +304,14 @@ func TestNavigatorTypingKeepsBestCandidateSelected(t *testing.T) {
 	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
 	a := &App{prefs: defaults()}
 	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
-	a.navigator.source = []navCandidate{{ID: "a", Kind: "command", Title: "Alpha", Command: "settings", Default: true}, {ID: "b", Kind: "command", Title: "Beta", Command: "settings", Default: true}}
-	a.navigator.sourceIncludesCommits = true
+	a.navigator = a.navigator.WithSource(navigator.Snapshot([]navCandidate{{ID: "a", Kind: "command", Title: "Alpha", Command: "settings", Default: true}, {ID: "b", Kind: "command", Title: "Beta", Command: "settings", Default: true}}, nil), true)
 	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(colors.Theme("")); a.paletteView(c) }, 900, 650)
 	tt.Type("Beta")
-	if a.navigator.row != 0 || len(a.navigator.results) != 1 || a.navigator.selectedID != "b" {
-		t.Fatalf("filter lost selection: row %d, id %s", a.navigator.row, a.navigator.selectedID)
+	if a.navigator.Row() != 0 || a.navigator.Count() != 1 || a.navigator.SelectedID() != "b" {
+		t.Fatalf("filter lost selection: row %d, id %s", a.navigator.Row(), a.navigator.SelectedID())
 	}
 	tt.Key(0, ui.KeyEnter)
-	if a.palette || !a.settings.State.Open() {
+	if a.navigator.Open() || !a.settings.State.Open() {
 		t.Fatal("typing then Enter failed")
 	}
 }
@@ -376,7 +375,7 @@ func TestNavigatorNarrowPanelRemainsInsideWindow(t *testing.T) {
 	for _, theme := range []string{"", "gitweb"} {
 		a := &App{prefs: defaults()}
 		auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
-		a.navigator.source = []navCandidate{{ID: "long", Kind: "branch", Title: strings.Repeat("很长的分支名称/", 10), Detail: strings.Repeat("worktree/path/", 20), Default: true}}
+		a.navigator = a.navigator.WithSource(navigator.Snapshot([]navCandidate{{ID: "long", Kind: "branch", Title: strings.Repeat("很长的分支名称/", 10), Detail: strings.Repeat("worktree/path/", 20), Default: true}}, nil), false)
 		tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(colors.Theme(theme)); a.paletteView(c) }, 340, 500)
 		tt.Frame()
 		for _, label := range []string{"快速跳转输入", "跳转类型", "跳转候选"} {
@@ -431,16 +430,16 @@ func TestWorkspaceNavigatorEnterMatchesExplicitPageActivation(t *testing.T) {
 	tt.Frame()
 	tt.Key(ui.Cmd, ui.KeyK)
 	settleKeyboard(tt)
-	if !a.palette {
+	if !a.navigator.Open() {
 		t.Fatal("Cmd+K did not open the navigator")
 	}
 	tt.Type(target.title)
 	settleKeyboard(tt)
-	if a.navigator.row < 0 || a.navigator.row >= len(a.navigator.results) || a.navigator.results[a.navigator.row].Item.Page != target {
-		t.Fatal("keyboard search did not select the other repository's page", a.navigator.query)
+	if a.navigator.Row() < 0 || a.navigator.Row() >= a.navigator.Count() || a.navigator.Candidate(a.navigator.Row()).Page != target {
+		t.Fatal("keyboard search did not select the other repository's page", a.navigator.Query())
 	}
 	tt.Key(0, ui.KeyEnter)
-	if a.palette || a.current() != s || s.current() != target {
+	if a.navigator.Open() || a.current() != s || s.current() != target {
 		t.Fatal("Enter did not activate the candidate page")
 	}
 	var keyboard *cmdkernel.Effect
@@ -464,4 +463,15 @@ func TestWorkspaceNavigatorEnterMatchesExplicitPageActivation(t *testing.T) {
 	if keyboard == nil || len(facts) != 1 || *workspaceFact.In(keyboard.Before) != *workspaceFact.In(facts[0].Before) || *workspaceFact.In(keyboard.After) != *workspaceFact.In(facts[0].After) {
 		t.Fatal("keyboard and public command disagree", keyboard, direct)
 	}
+}
+
+// Test fixtures use opaque app identities and the production ranking rules.
+func testNavigator(owner *session, query, category string, rows []navCandidate, commits *navigatorCommitSource) navigatorState {
+	return navigator.New[*session, *page](owner, query, category).WithSource(navigator.Snapshot(rows, commits), commits != nil)
+}
+func rankNavigator(rows []navCandidate, query, category string) ([]navMatch, int) {
+	return navigator.Rank(rows, query, category)
+}
+func navDynamicCandidates(rows []navCandidate, query string, s *session, locale ...string) []navCandidate {
+	return navigator.Suggestions(rows, query, navigatorContext(s), localeText(locale))
 }

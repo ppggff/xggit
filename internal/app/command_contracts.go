@@ -38,13 +38,13 @@ const (
 	stateTabLayout       feature.StateID = feature.StateTabLayout
 	stateReader          feature.StateID = "reader"
 	statePageListReading feature.StateID = "page-list-reading"
-	stateNavigator       feature.StateID = "navigator"
-	stateSettingsDraft   feature.StateID = feature.StateSettingsDraft
-	stateCatalog         feature.StateID = feature.StateCatalog
-	stateCommandPanel    feature.StateID = "command-panel"
-	stateDefinitions     feature.StateID = "command-definitions"
-	stateUndo            feature.StateID = "undo"
-	stateTasks           feature.StateID = "task-lifetime"
+
+	stateSettingsDraft feature.StateID = feature.StateSettingsDraft
+	stateCatalog       feature.StateID = feature.StateCatalog
+	stateCommandPanel  feature.StateID = "command-panel"
+	stateDefinitions   feature.StateID = "command-definitions"
+	stateUndo          feature.StateID = "undo"
+	stateTasks         feature.StateID = "task-lifetime"
 )
 
 var commandStateContracts = map[feature.StateID]feature.StateContract{
@@ -61,13 +61,13 @@ var commandStateContracts = map[feature.StateID]feature.StateContract{
 	stateTabLayout:                     {ID: string(stateTabLayout), Owners: []string{"application-settings"}, Fields: []string{"repositories.pages.historyColumns", "repositories.pages.filesColumns", "repositories.pages.searchColumns", "repositories.pages.blameColumns", "repositories.pages.diffSplitPercent", "repositories.pages.commitInfoHeight", "repositories.pages.searchSplitPercent", "repositories.pages.collaboration"}, Default: "使用各标签类型的默认列布局和分隔尺寸", Save: "松手或恢复默认时写入工作区顶层，同类型跨仓库共用", SaveFailure: "保留上一份有效快照，报告已应用的布局，可重试保存", Restore: "直接安装共享布局，旧工作区优先继承活动标签的自定义值"},
 	statePageListReading:               {ID: string(statePageListReading), Owners: []string{"page"}, Fields: []string{"repositories.pages.reading", "repositories.pages.collaboration"}, Default: "新页面列表默认从顶部阅读", Save: "在工作区保存现有的列表阅读位置", SaveFailure: "保留上一份有效工作区快照和本次已发布位置", Restore: "直接安装所在页的阅读位置，不重放双击或选择"},
 	stateReader:                        {ID: string(stateReader), Owners: []string{"page", "file", "current-run"}, Fields: []string{"readers", "repositories.pages.reading", "diagnostics", "commandOutput", "commandDefinitions"}, Default: "各所属文档唯一Reading默认；原生组件私有IME/光标/Undo", Save: "原页面/文件或所属面板的Reading；原生姿态仅受限回收", SaveFailure: "保旧有效快照和实际Reading前缀；失败不改变其它文档", Restore: "直接安装原文档Reading，不执行查找/跳行/折叠命令"},
-	stateNavigator:                     {ID: string(stateNavigator), Owners: []string{"application-settings", "repository", "current-run"}, Fields: []string{"navigator", "repositories"}, Default: "空输入/当前选择与defaults()的最近项限制", Save: "原workspace面板输入/阅读；settings最近/搜索记录只消费实际事实", SaveFailure: "保当前实际前缀及旧有效磁盘，报告失败", Restore: "只装面板/最近记录，不激活结果或推进轨迹"},
-	stateCatalog:                       {ID: string(stateCatalog), Owners: []string{"application-settings", "repository", "current-run"}, Fields: []string{"catalog", "repositories", "draftForms", "sshConnections"}, Default: "原repocatalog默认/来源身份及空独立草稿；活动Binding只当前运行", Save: "原catalog存储及workspace面板草稿；验证成功后正式提交", SaveFailure: "原条目/有效文件保持，保实际前缀/草稿；原执行失败", Restore: "直接安装catalog与草稿；不探测/连接/提交来源，不借旧Binding续任务"},
-	stateCommandPanel:                  {ID: string(stateCommandPanel), Owners: []string{"current-run"}, Fields: []string{"commandForm", "commandOutput", "commandLibrary", "commandSequences", "panels", "notifications"}, Default: "原表单/空结果和面板默认；通知历史为空并收起", Save: "原workspace表单/阅读及最近50条通知历史；执行、当前弹出和通知展开不保存", SaveFailure: "保未提交参数和真实执行前缀、旧有效快照", Restore: "直接安装只读历史及原表单/阅读，不重弹通知、执行选中命令或继续组合"},
-	stateDefinitions:                   {ID: string(stateDefinitions), Owners: []string{"application-settings", "current-run"}, Fields: []string{"commandDefinitions", "userShortcuts", "readers", "commandLibrary"}, Default: "原定义目录/空新建草稿；Source与Reading唯一Core归属", Save: "原定义存储与workspace草稿/阅读；明确save才保存定义和绑定", SaveFailure: "保原已保存定义/绑定、未提交Source和实际前缀", Restore: "直接安装定义/草稿/阅读；不保存草稿、不执行组合/步骤"},
-	feature.StateExternalOutput:        {ID: string(feature.StateExternalOutput), Owners: []string{"current-run"}, Fields: []string{"exportNotice", "commandOutput", "panels"}, Default: "无待执行复制/导出；显式冻结原目标/载荷", Save: "只显式外部目标/实际收据；原面板关闭/Reading沿原workspace", SaveFailure: "真实外部完成前缀保留；失败不得伪造输出或删除用户数据", Restore: "不重放复制/导出/对话框，不保存资源任务"},
-	stateUndo:                          {ID: string(stateUndo), Owners: []string{"repository", "page", "file", "current-run"}, Fields: []string{"repositories.undo", "repositories.pages", "commandSequences"}, Default: "原真实逆向栈/端点；不从记录文字推导", Save: "原workspace/settings及paired snapshot的真实载荷和组合完成前缀", SaveFailure: "保真实已应用前缀与可恢复配对证据，明确失败，不吞入新草稿", Restore: "独立安装栈/值与只读重建，不自动执行Undo/Redo或续组合"},
-	stateTasks:                         {ID: string(stateTasks), Owners: []string{"current-run"}, Fields: []string{"jobs", "updates", "diagnostics", "commandSequences"}, Default: "当前运行无旧任务；原execution/target/job代次/Binding限定寿命", Save: "不保存任务/取消意图为待执行动作；实际记录按原operation存储", SaveFailure: "保实际事实与原事务取消结算，不伪造业务成功", Restore: "不恢复旧执行/PID/取消请求；独立读取按保存目标重新取得资源"},
+
+	stateCatalog:                {ID: string(stateCatalog), Owners: []string{"application-settings", "repository", "current-run"}, Fields: []string{"catalog", "repositories", "draftForms", "sshConnections"}, Default: "原repocatalog默认/来源身份及空独立草稿；活动Binding只当前运行", Save: "原catalog存储及workspace面板草稿；验证成功后正式提交", SaveFailure: "原条目/有效文件保持，保实际前缀/草稿；原执行失败", Restore: "直接安装catalog与草稿；不探测/连接/提交来源，不借旧Binding续任务"},
+	stateCommandPanel:           {ID: string(stateCommandPanel), Owners: []string{"current-run"}, Fields: []string{"commandForm", "commandOutput", "commandLibrary", "commandSequences", "panels", "notifications"}, Default: "原表单/空结果和面板默认；通知历史为空并收起", Save: "原workspace表单/阅读及最近50条通知历史；执行、当前弹出和通知展开不保存", SaveFailure: "保未提交参数和真实执行前缀、旧有效快照", Restore: "直接安装只读历史及原表单/阅读，不重弹通知、执行选中命令或继续组合"},
+	stateDefinitions:            {ID: string(stateDefinitions), Owners: []string{"application-settings", "current-run"}, Fields: []string{"commandDefinitions", "userShortcuts", "readers", "commandLibrary"}, Default: "原定义目录/空新建草稿；Source与Reading唯一Core归属", Save: "原定义存储与workspace草稿/阅读；明确save才保存定义和绑定", SaveFailure: "保原已保存定义/绑定、未提交Source和实际前缀", Restore: "直接安装定义/草稿/阅读；不保存草稿、不执行组合/步骤"},
+	feature.StateExternalOutput: {ID: string(feature.StateExternalOutput), Owners: []string{"current-run"}, Fields: []string{"exportNotice", "commandOutput", "panels"}, Default: "无待执行复制/导出；显式冻结原目标/载荷", Save: "只显式外部目标/实际收据；原面板关闭/Reading沿原workspace", SaveFailure: "真实外部完成前缀保留；失败不得伪造输出或删除用户数据", Restore: "不重放复制/导出/对话框，不保存资源任务"},
+	stateUndo:                   {ID: string(stateUndo), Owners: []string{"repository", "page", "file", "current-run"}, Fields: []string{"repositories.undo", "repositories.pages", "commandSequences"}, Default: "原真实逆向栈/端点；不从记录文字推导", Save: "原workspace/settings及paired snapshot的真实载荷和组合完成前缀", SaveFailure: "保真实已应用前缀与可恢复配对证据，明确失败，不吞入新草稿", Restore: "独立安装栈/值与只读重建，不自动执行Undo/Redo或续组合"},
+	stateTasks:                  {ID: string(stateTasks), Owners: []string{"current-run"}, Fields: []string{"jobs", "updates", "diagnostics", "commandSequences"}, Default: "当前运行无旧任务；原execution/target/job代次/Binding限定寿命", Save: "不保存任务/取消意图为待执行动作；实际记录按原operation存储", SaveFailure: "保实际事实与原事务取消结算，不伪造业务成功", Restore: "不恢复旧执行/PID/取消请求；独立读取按保存目标重新取得资源"},
 }
 var commandResultContracts = map[feature.ResultID]cmdkernel.ResultContract{
 	feature.ResultExecution:     {ID: string(feature.ResultExecution), Effects: []string{"git.*", "ssh.*", "settings.*", "catalog.execution.synced"}, TaskPolicies: []string{"read"}, Tasks: "原执行配置意图/设置scene与冻结探测资源；成功后同步真实catalog默认项", Notification: "git/ssh实际探测、settings已保存和catalog同步分步事实；失败保真实前缀"},

@@ -5,6 +5,7 @@ import (
 	"os"
 	"testing"
 	"time"
+	"xggit/internal/feature/navigator"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
@@ -80,7 +81,7 @@ func TestRecentPagesRealSSH(t *testing.T) {
 		readRun(t, a, wait, command, cmdexec.Args{Revision: r.Head, Path: "README.md"})
 		v := rememberRecentPage(t, a, s.current())
 		closePageForTest(t, a, s)
-		readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: recentPageID(v)})
+		readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: navigator.RecordID(v)})
 		opened := s.current()
 		if string(opened.kind) != kind || opened.repo.Identity() != r.Identity() || opened.repo.Path != r.Path || navPageLocator(opened) != r.Head || opened.timeline.Query().Path != "README.md" {
 			t.Fatal("SSH reopened another source, worktree or revision")

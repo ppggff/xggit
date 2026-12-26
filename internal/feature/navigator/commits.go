@@ -1,4 +1,4 @@
-package app
+package navigator
 
 import (
 	"strings"
@@ -10,29 +10,29 @@ import (
 // Ordinary commits share a captured repository and have no saved rank or
 // flags. Keep only the text needed for scoring, never a pointer to a page's
 // backing array. Bookmarks, recents, and non-hash targets use normal rows.
-type navigatorCommit struct{ oid, subject, author string }
-type navigatorCommitSource struct {
-	owner                              *session
+type commit struct{ oid, subject, author string }
+type CommitSource[O, P comparable] struct {
+	owner                              O
 	common, worktree, sourceID, prefix string
 	short                              int
-	rows                               []navigatorCommit
+	rows                               []commit
 }
 
-func (h *navigatorCommitSource) append(c *gitread.Commit) {
+func (h *CommitSource[O, P]) append(c *gitread.Commit) {
 	title := c.Subject()
 	if len(c.Message) > len(title) {
 		title = strings.Clone(title)
 	}
-	h.rows = append(h.rows, navigatorCommit{c.OID, title, c.Author})
+	h.rows = append(h.rows, commit{c.OID, title, c.Author})
 }
 
-func (h *navigatorCommitSource) id(i int) string {
-	return navID(h.common, h.worktree, "commit", h.rows[i].oid, "", "")
+func (h *CommitSource[O, P]) id(i int) string {
+	return ID(h.common, h.worktree, "commit", h.rows[i].oid, "", "")
 }
 
-func (h *navigatorCommitSource) candidate(i int, id string) navCandidate {
+func (h *CommitSource[O, P]) candidate(i int, id string) Candidate[O, P] {
 	c := h.rows[i]
-	return navCandidate{
+	return Candidate[O, P]{
 		ID:   id,
 		Kind: "commit", Owner: h.owner, Common: h.common, Worktree: h.worktree, SourceID: h.sourceID, Target: c.oid,
 		Title:  c.oid[:min(len(c.oid), h.short)] + " " + c.subject,
@@ -41,8 +41,8 @@ func (h *navigatorCommitSource) candidate(i int, id string) navCandidate {
 }
 
 // A query borrows prepared terms only during one pass over the rows.
-type navigatorCommitQuery struct {
-	scorer           *navigatorScorer
+type commitQuery[O, P comparable] struct {
+	scorer           *scorer[O, P]
 	short            int
 	prefix, required fuzzymatch.Text
 	checkHash        bool
@@ -57,8 +57,8 @@ func afterCommitHash(word fuzzymatch.Text) fuzzymatch.Text {
 	return nil
 }
 
-func (h *navigatorCommitSource) prepare(s *navigatorScorer) navigatorCommitQuery {
-	q := navigatorCommitQuery{scorer: s, short: h.short}
+func (h *CommitSource[O, P]) prepare(s *scorer[O, P]) commitQuery[O, P] {
+	q := commitQuery[O, P]{scorer: s, short: h.short}
 	if len(s.terms) == 0 {
 		return q
 	}
@@ -89,7 +89,7 @@ func (h *navigatorCommitSource) prepare(s *navigatorScorer) navigatorCommitQuery
 	return q
 }
 
-func (q *navigatorCommitQuery) score(c navigatorCommit) (int, bool) {
+func (q *commitQuery[O, P]) score(c commit) (int, bool) {
 	s := q.scorer
 	if len(s.terms) == 0 {
 		return 0, true
@@ -108,7 +108,7 @@ func (q *navigatorCommitQuery) score(c navigatorCommit) (int, bool) {
 	})
 }
 
-func (h *navigatorCommitSource) hasMatch(s *navigatorScorer) bool {
+func (h *CommitSource[O, P]) hasMatch(s *scorer[O, P]) bool {
 	if h == nil {
 		return false
 	}
@@ -124,11 +124,11 @@ func (h *navigatorCommitSource) hasMatch(s *navigatorScorer) bool {
 // Every compact row has the same JSON identity prefix and only hex digits
 // in the target. Rank these rows by OID, then merge at most fifty rows into
 // the normal ranking using their complete, original identities.
-func (h *navigatorCommitSource) rank(s *navigatorScorer, query, category string, top []navigatorRank) ([]navigatorRank, int, bool) {
+func (h *CommitSource[O, P]) rank(s *scorer[O, P], query, category string, top []ranking[O, P]) ([]ranking[O, P], int, bool) {
 	if h == nil || category != "" && category != "提交" && (category != "全部" || query == "") {
 		return top, 0, false
 	}
-	best := make([]navigatorRank, 0, navigatorVisibleLimit)
+	best := make([]ranking[O, P], 0, VisibleLimit)
 	total := 0
 	exact := false
 	q := h.prepare(s)
@@ -137,7 +137,7 @@ func (h *navigatorCommitSource) rank(s *navigatorScorer, query, category string,
 			exact = true
 		}
 		if score, ok := q.score(c); ok {
-			best = keepNavigatorRank(best, navigatorRank{key: c.oid, score: score, index: i})
+			best = keepNavigatorRank(best, ranking[O, P]{key: c.oid, score: score, index: i})
 			total++
 		}
 	}
@@ -147,3 +147,11 @@ func (h *navigatorCommitSource) rank(s *navigatorScorer, query, category string,
 	}
 	return top, total, exact
 }
+
+func (h *CommitSource[O, P]) Len() int {
+	if h == nil {
+		return 0
+	}
+	return len(h.rows)
+}
+func (h *CommitSource[O, P]) At(i int) Candidate[O, P] { return h.candidate(i, h.id(i)) }

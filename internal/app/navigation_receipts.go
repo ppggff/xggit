@@ -35,10 +35,10 @@ func (a *App) prepareNavigationProjection(e *cmdexec.Execution) {
 	n := &navigationProjection{owner: a.current(), recent: map[string]bool{}}
 	if n.owner != nil && n.owner.current() != nil {
 		n.origin = navigationSnapshot(n.owner.current())
-		trail := &n.owner.navigation
-		if lifecycleOf(e) != nil && lifecycleOf(e).reading != nil && trail.index >= 0 && trail.index < len(trail.visits) &&
-			sameVisit(trail.visits[trail.index], n.origin) {
-			n.reading = trail.visits[trail.index].saved
+		trail := n.owner.navigation
+		if lifecycleOf(e) != nil && lifecycleOf(e).reading != nil && trail.Index() >= 0 && trail.Index() < trail.Len() &&
+			sameVisit(trail.At(trail.Index()), n.origin) {
+			n.reading = trail.At(trail.Index()).saved
 		}
 	}
 	e.Attach(n)
@@ -232,11 +232,11 @@ func (a *App) navigationEffectPage(t cmdkernel.Target) (*session, *page) {
 func (a *App) projectTrail(n *navigationProjection, s *session, p *page) {
 	if !n.originUsed {
 		n.originUsed = true
-		if len(s.navigation.visits) == 0 && n.owner == s && n.origin.page != nil && s.pages.Contains(n.origin.page) {
-			s.navigation.push(n.origin)
+		if s.navigation.Len() == 0 && n.owner == s && n.origin.page != nil && s.pages.Contains(n.origin.page) {
+			s.navigation = pushVisit(s.navigation, n.origin)
 		}
 	}
-	s.navigation.push(navigationSnapshot(p))
+	s.navigation = pushVisit(s.navigation, navigationSnapshot(p))
 }
 
 // A cold saved page is already an applied tab destination. Preserve its saved
@@ -266,10 +266,10 @@ func (a *App) updateNavigationReading(origin *navigationProjection, s *session, 
 		origin.origin.page != p || p.restorePending() {
 		return
 	}
-	n := &s.navigation
-	for i, v := range n.visits {
+	n := s.navigation
+	for i, v := range n.All() {
 		if v.saved == origin.reading && sameVisit(v, origin.origin) {
-			n.replaceVisit(i, currentVisit(p))
+			s.navigation = replaceVisit(n, i, currentVisit(p))
 			return
 		}
 	}
@@ -280,23 +280,22 @@ func (a *App) reconcileNavigationPage(p *page, windowChanged ...bool) {
 	if !a.foregroundPage(s, p) || p.restorePending() {
 		return
 	}
-	n := &s.navigation
-	if len(n.visits) == 0 {
+	n := s.navigation
+	if n.Len() == 0 {
 		return
 	} // No successful navigation to infer from a read.
-	if n.index < 0 || n.index >= len(n.visits) {
+	if n.Index() < 0 || n.Index() >= n.Len() {
 		return
 	}
-	old := n.visits[n.index]
+	old := n.At(n.Index())
 	if old.page != p {
 		return
 	}
 	current := currentVisit(p)
-	refreshedWindow := len(windowChanged) > 0 && windowChanged[0] && sameVisitTarget(old, current)
-	if sameVisit(old, current) || fillsUnloadedVisit(old, current) || refreshedWindow {
+	if old.Stop().Reconciles(current.Stop(), len(windowChanged) > 0 && windowChanged[0]) {
 		// Progressive loads replace the first screen without pushing a
 		// new stop. Also share the completed window on this path.
-		n.replaceVisit(n.index, current)
+		s.navigation = replaceVisit(n, n.Index(), current)
 	}
 }
 func (a *App) projectRecent(n *navigationProjection, v navCandidate) {

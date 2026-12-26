@@ -1,10 +1,13 @@
 package app
 
+// Native mount. Bind presentation values and menu choices to the live scene.
+
 import (
 	"fmt"
 	"slices"
 	"strings"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/navigator"
 	"xggit/internal/navigationview"
 
 	"github.com/egoist/mygo/ui"
@@ -22,7 +25,7 @@ type navigationFrame struct {
 
 func (a *App) navigatorScene() string {
 	focus := a.navigationFocus()
-	return fmt.Sprintf("%s:navigator:%d:%d:%d", a.commandRun(), a.navigator.inputSession, focus.repository, focus.page)
+	return fmt.Sprintf("%s:navigator:%d:%d:%d", a.commandRun(), a.navigator.InputSession(), focus.repository, focus.page)
 }
 
 func (f *navigationFrame) includeMenu(plan *navigationMenuPlan) {
@@ -35,8 +38,8 @@ func (f *navigationFrame) includeMenu(plan *navigationMenuPlan) {
 }
 
 func (a *App) navigatorProjection(c *ui.Context) navigationFrame {
-	n := &a.navigator
-	f := navigationFrame{owner: n.context, run: a.commandRun(), scene: a.navigatorScene(), token: a.navigatorToken(), candidates: make(map[string]navCandidate, len(n.results))}
+	n := a.navigator
+	f := navigationFrame{owner: n.Context(), run: a.commandRun(), scene: a.navigatorScene(), token: a.navigatorToken(), candidates: make(map[string]navCandidate, n.Count())}
 	if f.owner != nil {
 		f.epoch = f.owner.commandEpoch
 		f.page = f.owner.current()
@@ -44,30 +47,32 @@ func (a *App) navigatorProjection(c *ui.Context) navigationFrame {
 			f.pageInstance = f.page.commandInstance
 		}
 	}
-	v := navigationview.Navigator{NoRowHover: a.prefs.NoListHover("navigator"), Scene: f.scene, Token: f.token, Open: a.palette, Query: n.query, QueryLifetime: a.textLifetime("navigator"), Category: navigatorCategoryID(n.category), Selected: n.row, Error: n.err, Reading: navigationview.Reading{Position: n.position, Version: n.readingVersion}}
-	if n.focus {
-		v.FocusSerial = n.focusSerial
+	v := navigationview.Navigator{NoRowHover: a.prefs.NoListHover("navigator"), Scene: f.scene, Token: f.token, Open: a.navigator.Open(), Query: n.Query(), QueryLifetime: a.textLifetime("navigator"), Category: navigator.CategoryID(n.Category()), Selected: n.Row(), Error: n.Err(), Reading: navigationview.Reading{Position: n.Position(), Version: n.ReadingVersion()}}
+	if n.Focus() {
+		v.FocusSerial = n.FocusSerial()
 	}
-	v.RevealSerial, v.RevealIndex = n.revealSerial, n.revealIndex
-	v.Categories = slices.Grow(v.Categories, len(navCategories))
-	for i, category := range navCategories {
-		v.Categories = append(v.Categories, navigationview.Choice{ID: navigatorCategories[i], Label: localize(c.Locale(), category)})
+	v.RevealSerial, v.RevealIndex = n.RevealSerial(), n.RevealIndex()
+	categories, ids := navigator.Categories(), navigator.CategoryIDs()
+	v.Categories = slices.Grow(v.Categories, len(categories))
+	for i, category := range categories {
+		v.Categories = append(v.Categories, navigationview.Choice{ID: ids[i], Label: localize(c.Locale(), category)})
 	}
 	v.Context = localize(c.Locale(), "尚未打开仓库")
-	if n.context != nil {
-		v.Context = repoName(n.context)
-		v.ContextTip = n.context.repo.Path
+	if n.Context() != nil {
+		v.Context = repoName(n.Context())
+		v.ContextTip = n.Context().repo.Path
 	}
-	if n.category == "仓库" || n.category == "页面" {
+	if n.Category() == "仓库" || n.Category() == "页面" {
 		v.Context = localize(c.Locale(), "所有已打开仓库 / 最近仓库")
 	}
 	if v.ContextTip == "" {
 		v.ContextTip = v.Context
 	}
-	v.Rows = slices.Grow(v.Rows, len(n.results))
-	for _, match := range n.results {
+	v.Rows = slices.Grow(v.Rows, n.Count())
+	for i := range n.Count() {
+		match := n.Match(i)
 		candidate := match.Item
-		row := navigationview.Candidate{ID: candidate.ID, Key: a.navigatorCandidateIdentity(candidate), Title: candidate.Title, Subtitle: a.navigatorSubtitle(candidate, n.context), KindLabel: localize(c.Locale(), navKinds[candidate.Kind]), Icon: navIcon(candidate.Kind), Disabled: candidate.Disabled != "", Recent: candidate.Recent && n.category != "最近", ShowKind: navShowsKind(n.category, n.query), Highlight: slices.Clone(match.Highlight)}
+		row := navigationview.Candidate{ID: candidate.ID, Key: a.navigatorCandidateIdentity(candidate), Title: candidate.Title, Subtitle: a.navigatorSubtitle(candidate, n.Context()), KindLabel: localize(c.Locale(), navigator.KindLabel(candidate.Kind)), Icon: navigator.Icon(candidate.Kind), Disabled: candidate.Disabled != "", Recent: candidate.Recent && n.Category() != "最近", ShowKind: navigator.ShowsKind(n.Category(), n.Query()), Highlight: match.Highlight}
 		// Keep the full candidate searchable and accessible. Only the fixed footer is compact.
 		row.Summary = strings.ReplaceAll(candidate.Detail, "\n", " · ")
 		if candidate.Kind == "commit" && len(candidate.Target) >= 40 {
@@ -95,9 +100,9 @@ func (a *App) navigatorProjection(c *ui.Context) navigationFrame {
 		v.Rows = append(v.Rows, row)
 		f.candidates[candidate.ID] = candidate
 	}
-	v.Count = fmt.Sprintf(localize(c.Locale(), "%d 项"), n.total)
-	if n.total > 50 {
-		v.Count = fmt.Sprintf(localize(c.Locale(), "前 50 / 共 %d 项"), n.total)
+	v.Count = fmt.Sprintf(localize(c.Locale(), "%d 项"), n.Total())
+	if n.Total() > 50 {
+		v.Count = fmt.Sprintf(localize(c.Locale(), "前 50 / 共 %d 项"), n.Total())
 	}
 	f.model = a.navigationModel(c, navigationview.Values{Navigator: v})
 	return f
@@ -135,5 +140,5 @@ func (a *App) navigatorCandidateIdentity(candidate navCandidate) string {
 			operation = fmt.Sprintf("%d:%d:%d:%d:%d", p.primaryJob.Seq, p.detailJob.Seq, p.fileJob.Seq, p.treeJob.Seq, p.searchJob.Seq)
 		}
 	}
-	return cmdkernel.Key([]any{operation, a.commandRun(), a.navigator.query, a.navigator.category, source(a.current()), source(candidate.Owner), pageKey, refs, candidate.ID, candidate.Kind, candidate.Target, candidate.Path, candidate.Command, candidate.Disabled, a.commands.definitions.key})
+	return cmdkernel.Key([]any{operation, a.commandRun(), a.navigator.Query(), a.navigator.Category(), source(a.current()), source(candidate.Owner), pageKey, refs, candidate.ID, candidate.Kind, candidate.Target, candidate.Path, candidate.Command, candidate.Disabled, a.commands.definitions.key})
 }

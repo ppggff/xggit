@@ -18,14 +18,14 @@ func TestSidebarCursorFollowsTheOpenedRow(t *testing.T) {
 		t.Fatal("too few rows", rows)
 	}
 	p := s.current()
-	p.sidebarRows, p.sideCursor = nil, 0
+	p.sidebarRows, p.sideReading = nil, p.sideReading.Showing(0)
 	a.installSidebarCursor(s, sidebarRowKey(rows[last]))
-	if p.sideCursor != last || p.sidebar.Cursor() != sidebarRowKey(rows[last]) || len(p.sidebarRows) != len(rows) {
-		t.Fatal(p.sideCursor, last, p.sidebar.Cursor())
+	if p.sideReading.Cursor() != last || p.sidebar.Cursor() != sidebarRowKey(rows[last]) || len(p.sidebarRows) != len(rows) {
+		t.Fatal(p.sideReading.Cursor(), last, p.sidebar.Cursor())
 	}
 	a.installSidebarCursor(s, "no such row")
-	if p.sideCursor != last || p.sidebar.Cursor() != sidebarRowKey(rows[last]) {
-		t.Fatal("a row that is gone moved the cursor", p.sideCursor)
+	if p.sideReading.Cursor() != last || p.sidebar.Cursor() != sidebarRowKey(rows[last]) {
+		t.Fatal("a row that is gone moved the cursor", p.sideReading.Cursor())
 	}
 }
 

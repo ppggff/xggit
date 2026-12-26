@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/navigator"
 	"xggit/internal/feature/tag"
 	"xggit/internal/gitread"
 )
@@ -71,7 +72,7 @@ func TestRecentTagRebuildFrozenObjectsRealGit(t *testing.T) {
 				}
 				before := viewerFingerprint(t, origin.repo.Path)
 				data, _ := json.Marshal(a.prefs.NavigatorRecent)
-				a.prefs.NavigatorRecent = nil
+				a.prefs.NavigatorRecent = navRecents{}
 				if err := json.Unmarshal(data, &a.prefs.NavigatorRecent); err != nil {
 					t.Fatal(err)
 				}
@@ -138,8 +139,8 @@ func TestRecentTagMissingOrInvalidKeepsOrigin(t *testing.T) {
 			case "summary":
 				v.PageTarget = nil
 			}
-			a.prefs.NavigatorRecent = []navVisit{v}
-			r := wait(a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: recentPageID(v)})))))
+			a.prefs.NavigatorRecent = navigator.Records([]navVisit{v})
+			r := wait(a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: navigator.RecordID(v)})))))
 			want := "rejected"
 			if mode == "missing" {
 				want = "failed"
@@ -167,7 +168,7 @@ func TestRecentTagExplicitReadRecordsButRestoreReadDoesNot(t *testing.T) {
 		t.Fatal("formal tag open failed", r.Status, r.Error)
 	}
 	p := s.current()
-	for _, v := range a.prefs.NavigatorRecent {
+	for _, v := range a.prefs.NavigatorRecent.All() {
 		if v.PageKind == "tag" {
 			t.Fatal("recorded before successful read")
 		}
@@ -182,7 +183,7 @@ func TestRecentTagExplicitReadRecordsButRestoreReadDoesNot(t *testing.T) {
 		}
 	}
 	apply()
-	if !p.tagContent.Loaded() || len(a.prefs.NavigatorRecent) == 0 || a.prefs.NavigatorRecent[0].PageKind != "tag" || a.prefs.NavigatorRecent[0].PageTarget.Revision != p.tagContent.Info().OID {
+	if !p.tagContent.Loaded() || a.prefs.NavigatorRecent.Len() == 0 || a.prefs.NavigatorRecent.At(0).PageKind != "tag" || a.prefs.NavigatorRecent.At(0).PageTarget.Revision != p.tagContent.Info().OID {
 		t.Fatal("normal UI open did not record frozen page")
 	}
 	saved, _ := json.Marshal(a.prefs.NavigatorRecent)
@@ -221,7 +222,7 @@ func TestRecentTagExplicitReadRecordsButRestoreReadDoesNot(t *testing.T) {
 func TestRecentTagExplicitReuseSupersedesPendingRecentOpen(t *testing.T) {
 	a, history, wait := readingFixture(t)
 	v := recentTagFixture(t, a, "annotated")
-	readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: recentPageID(v)})
+	readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: navigator.RecordID(v)})
 	s := a.current()
 	origin := s.current()
 	refs, err := s.repo.Refs(context.Background())
@@ -236,7 +237,7 @@ func TestRecentTagExplicitReuseSupersedesPendingRecentOpen(t *testing.T) {
 	closePageForTest(t, a, s)
 	queue := make(chan func(), 10)
 	a.uiPost = func(fn func()) { queue <- fn }
-	r := a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: recentPageID(compare)}))))
+	r := a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: navigator.RecordID(compare)}))))
 	var callback func()
 	select {
 	case callback = <-queue:

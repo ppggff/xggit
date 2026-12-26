@@ -41,7 +41,7 @@ func TestHistorySnapshotDiscardsRuntimeIntentWithoutReplayOrMRU(t *testing.T) {
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted restored draft").WithFilter(gitread.HistoryFilter{Path: "unsubmitted/path"}))
 	saved := capturePage(p)
 	before, _ := json.Marshal([]any{a.prefs.NavigatorRecent, a.prefs.Recent, a.prefs.Searches})
-	roots, visits, index := len(a.commands.order), len(owner.navigation.visits), owner.navigation.index
+	roots, visits, index := len(a.commands.order), owner.navigation.Len(), owner.navigation.Index()
 	// Runtime continuation intent is never saved or resumed with a reading.
 	p.searchAdvance, p.recordSearch, p.recordReadingVisit, p.recordHistoryVisit = true, true, true, true
 	p.awaitRestore(&saved)
@@ -57,7 +57,7 @@ func TestHistorySnapshotDiscardsRuntimeIntentWithoutReplayOrMRU(t *testing.T) {
 		}
 	}
 	after, _ := json.Marshal([]any{a.prefs.NavigatorRecent, a.prefs.Recent, a.prefs.Searches})
-	if len(a.commands.order) != roots || !reflect.DeepEqual(before, after) || len(owner.navigation.visits) != visits || owner.navigation.index != index || p.commit.OID != saved.Commit || p.currentPath != saved.CurrentPath || p.listTarget() != nil || p.timeline.Draft().Text() != "unsubmitted restored draft" || p.timeline.Draft().Filter().Path != "unsubmitted/path" || p.searchAdvance {
+	if len(a.commands.order) != roots || !reflect.DeepEqual(before, after) || owner.navigation.Len() != visits || owner.navigation.Index() != index || p.commit.OID != saved.Commit || p.currentPath != saved.CurrentPath || p.listTarget() != nil || p.timeline.Draft().Text() != "unsubmitted restored draft" || p.timeline.Draft().Filter().Path != "unsubmitted/path" || p.searchAdvance {
 		t.Fatal("snapshot continued an old intent, lost reading/draft, or recorded a new visit", a.error, p.commit.OID, p.currentPath)
 	}
 }

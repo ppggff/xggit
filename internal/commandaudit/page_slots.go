@@ -52,13 +52,13 @@ func pageSlotSource(r *Report, rel string, file *ast.File) {
 	// The wait underneath a slot changes only together with its target.
 	steps := map[string][]string{
 		"Park":  {slots + "park", blameState + "Awaiting"},
-		"Begin": {slots + "begin", blameState + "WithRead"},
+		"Begin": {slots + "begin", blameState + "WithRead", "internal/feature/sidebar/reading.go:StartMembership"},
 		"Stop":  {slots + "stop", blameState + "WithoutRead"},
 		"Drop":  {slots + "drop", blameState + "WithoutRead"},
-		"Clear": {blameState + "WithContent"},
+		"Clear": {blameState + "WithContent", "internal/feature/sidebar/reading.go:Invalidated", "internal/feature/sidebar/reading.go:Delivered"},
 	}
 	// These assign fields of other types: a menu request and match details.
-	sameName := []string{"navigation_menus.go:newNavigationMenuPlan", "navigator_match.go:scoreTerms"}
+	sameName := []string{"navigation_menus.go:newNavigationMenuPlan", "internal/feature/navigator/match.go:scoreTerms"}
 	for _, decl := range file.Decls {
 		where := strings.TrimPrefix(rel, "internal/app/") + ":"
 		fn, _ := decl.(*ast.FuncDecl)

@@ -47,24 +47,24 @@ func TestNavigatorSuggestionsRespectMatchesOutsideCategory(t *testing.T) {
 		{"abcdef01", "提交", 2},
 		{"abcdef01", "全部", 2},
 	} {
-		n := navigatorState{context: owner, source: source, query: tc.query, category: tc.category}
-		n.refresh("en")
-		if n.total != tc.count || len(n.results) != tc.count {
-			t.Fatal(tc, n.total, n.results)
+		n := testNavigator(owner, tc.query, tc.category, source, nil)
+		n = n.Refresh(navigatorContext(n.Context()), localeText([]string{"en"}))
+		if n.Total() != tc.count || n.Count() != tc.count {
+			t.Fatal(tc, n.Total(), n.Matches())
 		}
 		if tc.query == "abcdef01" && tc.count == 2 {
-			if n.results[0].Item.Kind != "commit" || n.results[1].Item.Kind != "version-files" || n.selectedID != n.results[0].Item.ID {
-				t.Fatal("hash suggestions changed keyboard activation", tc, n.selectedID)
+			if n.Candidate(0).Kind != "commit" || n.Candidate(1).Kind != "version-files" || n.SelectedID() != n.Candidate(0).ID {
+				t.Fatal("hash suggestions changed keyboard activation", tc, n.SelectedID())
 			}
 		}
 		if tc.query == "unknown" && tc.count == 2 {
-			for _, row := range n.results {
+			for _, row := range n.Matches() {
 				if row.Item.Kind != "command" || row.Item.Target != tc.query || row.Item.Owner != owner {
 					t.Fatal("wrong explicit search owner", row)
 				}
 			}
 		}
-		if len(n.source) != 1 || source[0].ID != "one" {
+		if n.Source().Len() != 1 || source[0].ID != "one" {
 			t.Fatal("suggestions changed the captured source")
 		}
 	}
@@ -86,12 +86,13 @@ func BenchmarkNavigatorQueryRefresh(b *testing.B) {
 		{"all", "update", len(source)},
 	} {
 		b.Run(tc.name, func(b *testing.B) {
+			snapshot := testNavigator(s, tc.term, "全部", source, nil)
 			b.ReportAllocs()
 			for b.Loop() {
-				n := navigatorState{context: s, source: source, query: tc.term, category: "全部"}
-				n.refresh()
-				if n.total != tc.matches {
-					b.Fatal(tc, n.total)
+				n := snapshot
+				n = n.Refresh(navigatorContext(n.Context()), localeText([]string{}))
+				if n.Total() != tc.matches {
+					b.Fatal(tc, n.Total())
 				}
 			}
 		})

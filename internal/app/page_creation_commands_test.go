@@ -351,7 +351,7 @@ func TestPageCreationMainRestoresCancellationAndNavigationFacts(t *testing.T) {
 	one := currentVisit(p)
 	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{second}})
 	two := currentVisit(p)
-	s.navigation = navigation{visits: []visit{one, two}, index: 1}
+	s.navigation = trailFixture([]visit{one, two}, 1)
 	r := a.ExecuteUICommand(a.pageCommandRequest("navigation.back", `{}`))
 	if r.Status != "accepted" || p.commit.OID != first || feature.LifecycleFact.In(r.Receipts[0].Effects[0].After).Revision != first || !p.timeline.Selected().Has(first) {
 		t.Fatal("navigation receipt/model describe the old target", r)

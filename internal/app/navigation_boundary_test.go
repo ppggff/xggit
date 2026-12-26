@@ -62,14 +62,14 @@ func TestNavigationReportsRejectReplacedOriginalOwnersAndScenes(t *testing.T) {
 					auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "navigator"})
 					auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
 				}
-				roots, selected, filter := len(a.commands.order), a.navigator.selectedID, s.current().sidebar.Filter()
+				roots, selected, filter := len(a.commands.order), a.navigator.SelectedID(), s.current().sidebar.Filter()
 				var err error
 				if kind == "navigator" {
 					err = a.consumeNavigatorReport(frame, report)
 				} else {
 					err = a.consumeSidebarReport(side, report)
 				}
-				if err == nil || len(a.commands.order) != roots || a.navigator.selectedID != selected || s.current().sidebar.Filter() != filter {
+				if err == nil || len(a.commands.order) != roots || a.navigator.SelectedID() != selected || s.current().sidebar.Filter() != filter {
 					t.Fatal("stale UI report published business state", err)
 				}
 			})
@@ -178,7 +178,7 @@ func TestNavigationMissingSelectionQueriesMatchDerivedUIWithoutInstalling(t *tes
 	s := a.current()
 	s.current().sidebar = s.current().sidebar.WithCursor("missing-saved-row")
 	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
-	a.navigator.selectedID = "missing-saved-candidate"
+	a.navigator = a.navigator.WithSelection("missing-saved-candidate")
 	a.prepareNavigatorPresentation()
 	var nav navigationFrame
 	var side sidebarFrame
@@ -197,7 +197,7 @@ func TestNavigationMissingSelectionQueriesMatchDerivedUIWithoutInstalling(t *tes
 	if state.Navigator.Selected != nv.Rows[nv.Selected].ID || state.Navigator.RequestedSelection != "missing-saved-candidate" || state.Repositories[0].SidebarCursorKey != sv.Rows[sv.Cursor].Key || state.Repositories[0].SidebarRequestedCursorKey != "missing-saved-row" {
 		t.Fatal("query does not describe visible selection")
 	}
-	if a.navigator.selectedID != "missing-saved-candidate" || s.current().sidebar.Cursor() != "missing-saved-row" || len(a.commands.order) != roots || !reflect.DeepEqual(a.UIState(), state) {
+	if a.navigator.SelectedID() != "missing-saved-candidate" || s.current().sidebar.Cursor() != "missing-saved-row" || len(a.commands.order) != roots || !reflect.DeepEqual(a.UIState(), state) {
 		t.Fatal("query installed selection or changed token")
 	}
 	row := sv.Rows[sv.Cursor]
@@ -224,7 +224,7 @@ func TestNavigatorStaleActionIsDiscardedWithoutExecuting(t *testing.T) {
 	report := navigationui.Report{Scene: frame.scene, Reading: v.Reading, Actions: []navigationui.Action{{
 		Kind: navigationview.Activate, Scene: frame.scene, Token: "old-candidates", Target: v.Rows[0].ID, Source: "palette",
 	}}}
-	if err := a.consumeNavigatorReport(frame, report); err != errStaleNavigatorEvent || len(a.commands.order) != roots || !a.palette || a.navigator.err != "" {
+	if err := a.consumeNavigatorReport(frame, report); err != errStaleNavigatorEvent || len(a.commands.order) != roots || !a.navigator.Open() || a.navigator.Err() != "" {
 		t.Fatal("stale action escaped the discard path", err)
 	}
 	report.Actions[0].Token, report.Actions[0].Source = frame.token, "invalid"
@@ -269,7 +269,7 @@ func TestNavigationSameReportSelectionPrefixStillActivatesOriginalTarget(t *test
 			if err := a.consumeNavigatorReport(frame, report); err != nil {
 				t.Fatal(err)
 			}
-			if s.current() != second || a.palette || len(a.commands.order) != roots+2 {
+			if s.current() != second || a.navigator.Open() || len(a.commands.order) != roots+2 {
 				t.Fatal("successful same-report selection prefix swallowed activation")
 			}
 			result := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
@@ -281,14 +281,14 @@ func TestNavigationSameReportSelectionPrefixStillActivatesOriginalTarget(t *test
 }
 func TestNavigationSnapshotInstallDoesNotRequestFocusOrReplay(t *testing.T) {
 	a := sidebarFixture(t)
-	a.resume = &workspaceRuntime{panels: &savedPanels{Palette: true, NavigatorQuery: "draft", NavigatorSelection: "missing", NavigatorCategory: ""}, restoreFocus: "repo/retained/input"}
+	a.resume = &workspaceRuntime{panels: &savedPanels{savedNavigator: savedNavigator{Palette: true, NavigatorQuery: "draft", NavigatorSelection: "missing", NavigatorCategory: ""}}, restoreFocus: "repo/retained/input"}
 	roots := len(a.commands.order)
 	a.restorePanels()
-	if !a.palette || a.navigator.query != "draft" || a.navigator.selectedID != "missing" || a.navigator.category != "全部" || a.navigator.focus || a.resume.restoreFocus != "repo/retained/input" || len(a.commands.order) != roots {
+	if !a.navigator.Open() || a.navigator.Query() != "draft" || a.navigator.SelectedID() != "missing" || a.navigator.Category() != "全部" || a.navigator.Focus() || a.resume.restoreFocus != "repo/retained/input" || len(a.commands.order) != roots {
 		t.Fatal("snapshot replayed command or requested fresh focus")
 	}
 	_ = ui.NewTester(a.paletteView, 700, 600)
-	if a.navigator.focus || a.navigator.selectedID != "missing" || len(a.commands.order) != roots {
+	if a.navigator.Focus() || a.navigator.SelectedID() != "missing" || len(a.commands.order) != roots {
 		t.Fatal("rendering restored navigator replayed selection/focus")
 	}
 }

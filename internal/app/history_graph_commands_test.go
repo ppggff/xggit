@@ -191,7 +191,7 @@ func TestHistoryFoldSavedTrailHasItsOwnCursorAndLegacyReading(t *testing.T) {
 	}
 	readRun(t, a, wait, "history.fold", cmdexec.Args{Mode: "expand-all"})
 	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{merge}, Cursor: merge})
-	a.current().navigation = navigation{visits: []visit{first, currentVisit(p)}, index: 1}
+	a.current().navigation = trailFixture([]visit{first, currentVisit(p)}, 1)
 	trail := captureTrail(a.current())
 	if trail.Visits[0].Reading.HistoryCursor != side || trail.Visits[1].Reading.HistoryCursor != merge || historyGraphCursor(p) != merge {
 		t.Fatal("visit borrowed current page cursor", trail)

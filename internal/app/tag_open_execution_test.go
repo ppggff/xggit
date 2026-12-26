@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"xggit/internal/feature/navigator"
 
 	"github.com/egoist/mygo/ui"
 
@@ -229,7 +230,7 @@ func TestTagSidebarPaletteAndMenuUseOneTypedExecution(t *testing.T) {
 	}
 	q := fileSelectionQueue(a)
 	s.current().sidebarRows = a.sideRows(s)
-	s.current().sideCursor = sidebarCursorIndex(s.current().sidebarRows, s.current().sidebar.Cursor())
+	s.current().sideReading = s.current().sideReading.Showing(sidebarCursorIndex(s.current().sidebarRows, s.current().sidebar.Cursor()))
 	count := len(a.commands.order)
 	r := a.invokeCommand("sidebar.navigate", "shortcut", cmdexec.Args{Page: origin.id, Direction: "activate", Target: key})
 	if r.Status != "accepted" || r.CommandID != "sidebar.navigate" || origin.sidebar.Cursor() != key || len(a.commands.order) != count+1 || len(r.Receipts[0].Effects) != 2 {
@@ -241,14 +242,14 @@ func TestTagSidebarPaletteAndMenuUseOneTypedExecution(t *testing.T) {
 	if done.Status != "completed" || p.tagContent.Info().OID != object || done.Receipts[1].Effects[0].Kind != "tag.loaded" {
 		t.Fatal(done)
 	}
-	if origin.sideCursor < 0 || sidebarRowKey(origin.sidebarRows[origin.sideCursor]) != key {
+	if origin.sideReading.Cursor() < 0 || sidebarRowKey(origin.sidebarRows[origin.sideReading.Cursor()]) != key {
 		t.Fatal("stable and numeric sidebar cursors diverged")
 	}
 	if p.sidebar.Cursor() != "" {
 		t.Fatal("new tag page inherited source sidebar cursor")
 	}
 	a.invokeCommand("page.activate", "test", cmdexec.Args{Page: origin.id})
-	want := sidebarRowKey(s.current().sidebarRows[max(0, s.current().sideCursor-1)])
+	want := sidebarRowKey(s.current().sidebarRows[max(0, s.current().sideReading.Cursor()-1)])
 	moved := a.invokeCommand("sidebar.navigate", "shortcut", cmdexec.Args{Page: origin.id, Direction: "previous"})
 	if moved.Status != "completed" || s.current().sidebar.Cursor() != want {
 		t.Fatal("keyboard moved from old cursor", moved)
@@ -313,7 +314,7 @@ func TestTagPendingAndLoadedRestoreFrozenObjectWithoutReplay(t *testing.T) {
 			panel := a.snapshotCommandPanel()
 			recentTagGit(t, a, "tag", "-f", "-a", "typed-annotated", "-m", "Moved", "HEAD^")
 			b := &App{prefs: defaults()}
-			b.prefs.NavigatorRecent = append([]navVisit(nil), a.prefs.NavigatorRecent...)
+			b.prefs.NavigatorRecent = navigator.Records(a.prefs.NavigatorRecent.Save())
 			mru, _ := json.Marshal(b.prefs.NavigatorRecent)
 			dest := newPage(p.repo, "restored", "tag")
 			owner := &session{repo: p.repo, pages: workspacenav.Of(dest)}

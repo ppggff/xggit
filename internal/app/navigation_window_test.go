@@ -18,12 +18,12 @@ func TestNavigationRetiresLargeLocalWindowsOnlyAcrossQueries(t *testing.T) {
 	p.timeline = p.timeline.Adding(p.commit.OID)
 	p.restoreHistoryPosition(stdwidgets.ListPosition{Row: 5, Offset: 3})
 	n := &s.navigation
-	n.push(currentVisit(p))
-	first := n.visits[0].saved
+	*n = pushVisit(*n, currentVisit(p))
+	first := n.At(0).saved
 	before := captureTrail(s)
 	p.timeline = p.timeline.WithCommits(append([]gitread.Commit(nil), p.timeline.Commits()[:2001]...))
-	n.releaseSupersededWindows(p)
-	if n.visits[0].commits.Len() != 2100 {
+	*n = releaseSupersededWindows(*n, p)
+	if n.At(0).commits.Len() != 2100 {
 		t.Fatal("a new window in the same query must keep warm navigation")
 	}
 	{
@@ -35,23 +35,29 @@ func TestNavigationRetiresLargeLocalWindowsOnlyAcrossQueries(t *testing.T) {
 	remote := *local
 	remote.Endpoint.Host = "example.invalid"
 	p.repo = &remote
-	first.Path = remote.Location()
-	n.releaseSupersededWindows(p)
+	original := n.At(0)
+	away, remoteSaved := original, *first
+	remoteSaved.Path = remote.Location()
+	away.saved = &remoteSaved
+	*n = n.Replaced(0, away)
+	*n = releaseSupersededWindows(*n, p)
 	p.repo = local
-	first.Path = local.Location()
-	if !n.visits[0].commits.Loaded() {
+	returned := n.At(0)
+	returned.saved = first
+	*n = n.Replaced(0, returned)
+	if !n.At(0).commits.Loaded() {
 		t.Fatal("remote history was evicted")
 	}
 	p.timeline = p.timeline.WithCommits(nil)
-	n.shareWindow(currentVisit(p))
-	old := n.visits[0]
+	*n = shareWindow(*n, currentVisit(p))
+	old := n.At(0)
 	if old.commits.Loaded() || !old.needsRestore || old.saved != first || old.commit.OID != p.commit.OID || old.commit.Message != "" {
 		t.Fatal("old query did not retain only its restore state")
 	}
 	if !reflect.DeepEqual(before, captureTrail(s)) || old.saved.TopCommit != p.timeline.VisibleID(5) || old.cursor != p.commit.OID {
 		t.Fatal("eviction changed saved navigation or its viewport")
 	}
-	if a.current() != s || n.index != 0 || len(n.visits) != 1 {
+	if a.current() != s || n.Index() != 0 || n.Len() != 1 {
 		t.Fatal("eviction moved the current page or navigation cursor")
 	}
 }
@@ -90,14 +96,14 @@ func TestNavigationLargeQueryBackForwardRestoresReading(t *testing.T) {
 	p.restoreHistoryPosition(stdwidgets.ListPosition{Row: 6, Offset: 3})
 	a.reconcileNavigationPage(p)
 	n := &s.navigation
-	start := n.index
+	start := n.Index()
 	top := p.timeline.ID(6)
 	readRun(t, a, wait, "history.search", cmdexec.Args{Kind: "message", Query: cmdexec.Text("line 0001")})
-	if n.index != start+1 || n.visits[start].commits.Loaded() || !n.visits[start].needsRestore {
-		t.Fatalf("query retained old history: %d -> %d, rows=%d", start, n.index, n.visits[start].commits.Len())
+	if n.Index() != start+1 || n.At(start).commits.Loaded() || !n.At(start).needsRestore {
+		t.Fatalf("query retained old history: %d -> %d, rows=%d", start, n.Index(), n.At(start).commits.Len())
 	}
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsent"))
-	count := len(n.visits)
+	count := n.Len()
 	readRun(t, a, wait, "navigation.back", cmdexec.Args{})
 	back := s.current()
 	saved := capturePage(back)
@@ -106,11 +112,11 @@ func TestNavigationLargeQueryBackForwardRestoresReading(t *testing.T) {
 		t.Fatalf("restored rows=%d commit=%s cursor=%s file=%s anchor=%s offset=%v", back.timeline.Len(), back.commit.OID, historyGraphCursor(back), back.currentPath, saved.TopCommit, saved.Reading.History.Offset)
 	}
 	readRun(t, a, wait, "navigation.forward", cmdexec.Args{})
-	if s.current() != p || p.timeline.Draft().Text() != "unsent" || p.timeline.Len() != 1 || len(n.visits) != count || n.index != start+1 {
+	if s.current() != p || p.timeline.Draft().Text() != "unsent" || p.timeline.Len() != 1 || n.Len() != count || n.Index() != start+1 {
 		t.Fatal("forward changed the newer query, draft or trail")
 	}
 	readRun(t, a, wait, "navigation.back", cmdexec.Args{})
-	if s.current() != back || s.pages.Len() != 2 || n.index != start {
+	if s.current() != back || s.pages.Len() != 2 || n.Index() != start {
 		t.Fatal("repeated back created another tab or changed the cursor")
 	}
 }

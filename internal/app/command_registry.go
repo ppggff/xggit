@@ -55,8 +55,6 @@ const (
 
 	handleReadLifecycle commandHandler = "read-lifecycle"
 
-	handleSidebar                         commandHandler = "sidebar"
-	handleTree                            commandHandler = "tree"
 	handleUndo                            commandHandler = "undo"
 	handleWorkspace                       commandHandler = "workspace"
 	handleQueryAutomationContext          commandHandler = "query:automation.context"
@@ -288,7 +286,11 @@ func findCommand(id string) (commandDefinition, bool) {
 	return commandDefinition{}, false
 }
 
-func (d commandDefinition) usesDomainArguments() bool { return d.formalRoute.arguments != nil }
+// domainArguments also indicates whether nested fields must be checked
+// before resolving the target (as in a directory expansion request).
+func (d commandDefinition) domainArguments() (reflect.Type, bool) {
+	return d.formalRoute.arguments, d.formalRoute.checkTypes
+}
 
 // Dynamic observation needs scalar contracts and availability only. No route,
 // mutable parameter schema or writable registry object leaves this owner.

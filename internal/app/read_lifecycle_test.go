@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"testing"
 	"time"
+	"xggit/internal/feature/navigator"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
@@ -205,12 +206,12 @@ func TestReadLifecycleRecentRebuildAndReuseFacts(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			a, origin, wait := readingFixture(t)
 			v := typedRecentFixture(t, a, kind)
-			r := readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: recentPageID(v)})
+			r := readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: navigator.RecordID(v)})
 			p := a.current().current()
 			if p == origin || r.Receipts[0].Effects[0].Kind != "page.rebuilt" || feature.LifecycleFact.In(r.Receipts[0].Effects[0].After).PageID != p.id {
 				t.Fatal(r)
 			}
-			r = readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: recentPageID(v)})
+			r = readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: navigator.RecordID(v)})
 			if len(r.Tasks) != 0 || !reflect.DeepEqual(lifecycleFacts(r), []string{"page.activated"}) {
 				t.Fatal("reuse manufactured another read", r)
 			}

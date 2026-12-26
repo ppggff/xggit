@@ -3,6 +3,7 @@ package app
 import (
 	"strings"
 	"testing"
+	"xggit/internal/feature/navigator"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
 
@@ -91,7 +92,7 @@ func TestNavigatorCompactRowsKeepSearchAndDisambiguation(t *testing.T) {
 			t.Fatal("hidden state lost")
 		}
 	}
-	if navShowsKind("标签", "") || !navShowsKind("全部", "") || navShowsKind("全部", "> refresh") {
+	if navigator.ShowsKind("标签", "") || !navigator.ShowsKind("全部", "") || navigator.ShowsKind("全部", "> refresh") {
 		t.Fatal("category redundancy")
 	}
 }

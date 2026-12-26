@@ -34,6 +34,7 @@ func navigationUISource(r *Report, rel string, file *ast.File) {
 		return
 	}
 	navigationSidebarFactory(r, rel, file)
+	navigationProjectionSource(r, rel, file)
 	if application(rel) {
 		for _, decl := range file.Decls {
 			fn, _ := decl.(*ast.FuncDecl)
@@ -108,7 +109,7 @@ func navigationUISource(r *Report, rel string, file *ast.File) {
 			required := map[string][]string{
 				"consumeVersions": {"a.versions.Check(h, frame, report)", "a.versions.Order(h, frame, token, action)", "a.ExecuteUICommand(UICommandRequest", "token = a.versions.Token(h)"},
 
-				"navigatorFrameValid":           {"a.commandRun() != frame.run", "a.navigatorScene() != frame.scene", "a.navigator.context != frame.owner", "frame.owner.commandEpoch != frame.epoch", "frame.page.commandInstance != frame.pageInstance"},
+				"navigatorFrameValid":           {"a.commandRun() != frame.run", "a.navigatorScene() != frame.scene", "a.navigator.Context() != frame.owner", "frame.owner.commandEpoch != frame.epoch", "frame.page.commandInstance != frame.pageInstance"},
 				"consumeNavigatorReport":        {"a.navigatorToken() != expected", "action.Scene != frame.scene", "action.Token != frame.token", "frame.candidates[action.Target]", "a.navigationMenuValid(plan)", "plan.requests[action.Target]"},
 				"sidebarFrameValid":             {"a.current() == owner", "owner.commandEpoch == frame.epoch", "frame.page.commandInstance == frame.pageInstance", "owner.current() == frame.page", "a.commandRun() == frame.run", "a.sidebarScene(owner) == frame.scene"},
 				"consumeSidebarReport":          {"!a.sidebarFrameValid(frame)", "a.sidebarProjectionToken(owner) != expected", "action.Scene != frame.scene", "action.Token != frame.token", "a.resolveSidebarAction(frame, action)", "a.ExecuteUICommand(request)"},
@@ -117,9 +118,9 @@ func navigationUISource(r *Report, rel string, file *ast.File) {
 				"sidebarFrameRow":               {"target.Index < 0", "target.Index >= len(frame.sidebarRows)", "target.Row == sidebarRowKey(row)"},
 				"navigationMenuValid":           {"a.current() != plan.owner", "plan.owner.commandEpoch != plan.epoch", "plan.owner.current() != plan.page", "plan.page.commandInstance != plan.pageInstance", "plan.primary.commandInstance != plan.primaryInstance", "a.navigationMenuToken(plan.owner) == plan.token"},
 				"renderNavigationMenu":          {"a.navigationMenuValid(plan)", "frame.model.Values().Sidebar.Menu", "action.Token != plan.token", "plan.requests[action.Target]", "a.ExecuteUICommand(request)"},
-				"sidebarReferenceReadCurrent":   {"a.commandRun() != read.run", "!a.foregroundPage(read.owner, read.page)", "read.focus != a.navigationFocus()", "read.owner.commandEpoch != read.epoch", "read.page.commandInstance != read.instance", "read.page.repo != read.repository", "read.page.referenceJob.Seq != read.generation", "key == read.key"},
-				"installSidebarReferenceRead":   {"!a.sidebarReferenceReadCurrent(read)", "read.page.referenceJob.Seq == read.generation", "read.page.scopeRefs = maps.Clone(visible)"},
-				"maintainSidebarReferenceReads": {"owner.current().referenceKey != key", "owner.current().referenceJob.Stop()", "a.configuredExecutionForLocation", "a.newExecutionBinding(executor)", "preparationErr := resources.err", "resources.binding == nil", "resources.err = nil", "a.runTask(nil, nil, &p.referenceJob", "a.installSidebarReferenceRead(read, nil, preparationErr)", "a.installSidebarReferenceRead(read, visible, err)", "read.generation = p.referenceJob.Seq"},
+				"sidebarReferenceReadCurrent":   {"a.commandRun() != read.run", "!a.foregroundPage(read.owner, read.page)", "read.focus != a.navigationFocus()", "read.owner.commandEpoch != read.epoch", "read.page.commandInstance != read.instance", "read.page.repo != read.repository", "read.page.referenceJob.Seq != read.generation", "!read.page.membership.Reading(read.key, read.generation)", "key == read.key"},
+				"installSidebarReferenceRead":   {"!a.sidebarReferenceReadCurrent(read)", "read.page.referenceJob.Seq == read.generation", "read.page.membership = read.page.membership.Delivered(read.generation, visible, err)", "read.page.membership.Invalidated()"},
+				"maintainSidebarReferenceReads": {"owner.current().membership.Key() != key", "p.membership = sidebar.StartMembership(key, read.generation)", "owner.current().referenceJob.Stop()", "a.configuredExecutionForLocation", "a.newExecutionBinding(executor)", "preparationErr := resources.err", "resources.binding == nil", "resources.err = nil", "a.runTask(nil, nil, &p.referenceJob", "a.installSidebarReferenceRead(read, nil, preparationErr)", "a.installSidebarReferenceRead(read, visible, err)", "read.generation = p.referenceJob.Seq"},
 			}
 			// Configuration resolution is a closed, pure key helper; the maintainer
 			// must call it before deciding a replacement target is still loading.
@@ -143,9 +144,23 @@ func navigationUISource(r *Report, rel string, file *ast.File) {
 				})
 			}
 			derivedHost := host && slices.Contains([]string{"prepareNavigatorPresentation", "prepareSidebarPresentation", "captureSidebarComponentReading"}, fn.Name.Name)
-			if derivedHost || navigatorSource && fn.Name.Name == "refreshNavigatorSource" {
-				writes := map[string][]string{"prepareNavigatorPresentation": {"n.source", "n.commits", "n.results", "n.sourceHead", "n.sourceIncludesCommits", "n.total", "n.row", "n.lastQuery", "n.lastCategory", "n.position", "n.readingVersion", "n.revealIndex", "n.revealSerial"}, "refreshNavigatorSource": {"n.source", "n.commits", "n.results", "n.sourceIncludesCommits", "n.dirty"}, "prepareSidebarPresentation": {"owner.current().sidebarRows", "owner.current().sideCursor"}, "captureSidebarComponentReading": {"owner.current().sidePosition"}}
-				calls := map[string][]string{"prepareNavigatorPresentation": {"a.refreshNavigatorSource", "next.refresh"}, "refreshNavigatorSource": {"strings.TrimSpace", "strings.HasPrefix", "a.collectNavigatorSources"}, "prepareSidebarPresentation": {"sidebarCursorIndex", "owner.current", "owner.current().sidebar.Cursor"}, "captureSidebarComponentReading": {"owner.current", "a.navigationUI.SidebarReading", "a.sidebarScene", "reading.Reading.Valid"}}
+			if derivedHost || navigatorSource && fn.Name.Name == "navigationSource" {
+				writes := map[string][]string{
+					"prepareNavigatorPresentation":   {"a.navigator"},
+					"prepareSidebarPresentation":     {"owner.current().sidebarRows", "owner.current().sideReading"},
+					"captureSidebarComponentReading": {"owner.current().sideReading"},
+				}
+				calls := map[string][]string{
+					"prepareNavigatorPresentation":   {"a.navigator.Presentation", "navigatorContext", "a.navigator.Context", "localeText"},
+					"navigationSource":               {"a.collectNavigatorSources"},
+					"prepareSidebarPresentation":     {"sidebarCursorIndex", "owner.current", "owner.current().sidebar.Cursor", "owner.current().sideReading.Showing"},
+					"captureSidebarComponentReading": {"owner.current", "a.navigationUI.SidebarReading", "a.sidebarScene", "reading.Reading.Valid", "owner.current().sideReading.Version", "owner.current().sideReading.At"},
+				}
+				beforeAfter := map[string]string{
+					"prepareNavigatorPresentation":   "a.navigator.Presentation(navigatorContext(a.navigator.Context()), localeText([]string{a.prefs.Language}), a.navigationSource)",
+					"prepareSidebarPresentation":     "owner.current().sideReading.Showing(sidebarCursorIndex(rows, owner.current().sidebar.Cursor()))",
+					"captureSidebarComponentReading": "owner.current().sideReading.At(reading.Reading.Position)",
+				}
 				ast.Inspect(fn.Body, func(n ast.Node) bool {
 					switch x := n.(type) {
 					case *ast.FuncLit, *ast.IncDecStmt:
@@ -156,8 +171,15 @@ func navigationUISource(r *Report, rel string, file *ast.File) {
 						}
 					}
 					if a, ok := n.(*ast.AssignStmt); ok {
-						for _, lhs := range a.Lhs {
-							if _, plain := lhs.(*ast.Ident); !plain && !slices.Contains(writes[fn.Name.Name], nodePublicationText(lhs)) {
+						for i, lhs := range a.Lhs {
+							if _, plain := lhs.(*ast.Ident); plain {
+								continue
+							}
+							want := beforeAfter[fn.Name.Name]
+							if nodePublicationText(lhs) == "owner.current().sidebarRows" {
+								want = "rows"
+							}
+							if !slices.Contains(writes[fn.Name.Name], nodePublicationText(lhs)) || len(a.Rhs) != len(a.Lhs) || nodePublicationText(a.Rhs[i]) != want {
 								issue("derived projection writes business state")
 							}
 						}
@@ -168,7 +190,7 @@ func navigationUISource(r *Report, rel string, file *ast.File) {
 			if host && slices.Contains([]string{"sidebar", "renderSidebar", "paletteView", "versionsView"}, fn.Name.Name) {
 				releaseCalls, closedRelease := 0, 0
 				for _, stmt := range fn.Body.List {
-					if cond, ok := stmt.(*ast.IfStmt); ok && nodePublicationText(cond.Cond) == "!a.palette" {
+					if cond, ok := stmt.(*ast.IfStmt); ok && nodePublicationText(cond.Cond) == "!a.navigator.Open()" {
 						ast.Inspect(cond.Body, func(n ast.Node) bool {
 							if c, ok := n.(*ast.CallExpr); ok && nodePublicationText(c.Fun) == "a.navigationUI.Release" {
 								closedRelease++
@@ -186,7 +208,7 @@ func navigationUISource(r *Report, rel string, file *ast.File) {
 						if name == "a.navigationUI.Release" {
 							releaseCalls++
 						}
-						if !slices.Contains([]string{"navigationui.New", "a.renderSidebar", "a.prepareNavigatorPresentation", "a.prepareSidebarPresentation", "a.navigatorScene", "a.navigationUI.Release", "a.navigatorProjection", "a.sidebarProjection", "a.navigationUI.Navigator", "a.navigationUI.Sidebar", "a.bindSidebarCommands", "a.versions.State.Open", "a.versionsFrame", "frame.Values", "a.navigationUI.FilePicker", "a.consumeVersions", "a.consumeNavigatorReport", "a.consumeSidebarReport", "err.Error"}, name) {
+						if !slices.Contains([]string{"navigationui.New", "a.renderSidebar", "a.prepareNavigatorPresentation", "a.prepareSidebarPresentation", "a.navigatorScene", "a.navigationUI.Release", "a.navigatorProjection", "a.sidebarProjection", "a.navigationUI.Navigator", "a.navigationUI.Sidebar", "a.bindSidebarCommands", "a.versions.State.Open", "a.navigator.Open", "a.versionsFrame", "frame.Values", "a.navigationUI.FilePicker", "a.consumeVersions", "a.consumeNavigatorReport", "a.consumeSidebarReport", "err.Error"}, name) {
 							issue("assembly executes unbounded helper")
 						}
 					case *ast.AssignStmt:
@@ -400,4 +422,58 @@ func navigationNativeFocusBind(rel string, fn *ast.FuncDecl, selector *ast.Selec
 		return true
 	})
 	return valid && definitions == 1 && calls == 1
+}
+
+// Rebuilding a ranking may select an effective row. Presentation must put
+// back the requested identity. Neither phase can write through the captured
+// source or a previous row, even through a nested field.
+func navigationProjectionSource(r *Report, rel string, file *ast.File) {
+	if !strings.HasPrefix(rel, "internal/feature/navigator/") {
+		return
+	}
+	for _, d := range file.Decls {
+		fn, ok := d.(*ast.FuncDecl)
+		if !ok || fn.Body == nil {
+			continue
+		}
+		name := fn.Name.Name
+		issue := func() {
+			r.Violations = append(r.Violations, "navigation derived projection writes business state: "+rel+":"+name)
+		}
+		switch name {
+		case "Presentation":
+			expected := "{ if !n.open { return n.withoutSource() } selected := n.selectedID n = n.Capture(load).Refresh(context, text) n.selectedID = selected return n }"
+			if strings.Join(strings.Fields(nodePublicationText(fn.Body)), " ") != expected {
+				issue()
+			}
+		case "Capture", "Refresh", "WithSource", "withoutSource":
+			allowed := map[string][]string{
+				"Refresh":       {"n.sourceHead", "n.results", "n.total", "n.position", "n.readingVersion", "n.lastQuery", "n.lastCategory", "n.row", "n.revealSerial", "n.revealIndex", "n.selectedID"},
+				"WithSource":    {"n.source", "n.commits", "n.sourceIncludesCommits", "n.dirty", "n.results"},
+				"withoutSource": {"n.source", "n.results", "n.sourceHead", "n.commits", "n.sourceIncludesCommits"},
+			}
+			check := func(lhs ast.Expr) {
+				if _, plain := ast.Unparen(lhs).(*ast.Ident); !plain && !slices.Contains(allowed[name], nodePublicationText(lhs)) {
+					issue()
+				}
+			}
+			ast.Inspect(fn.Body, func(item ast.Node) bool {
+				switch x := item.(type) {
+				case *ast.AssignStmt:
+					for _, lhs := range x.Lhs {
+						check(lhs)
+					}
+				case *ast.IncDecStmt:
+					check(x.X)
+				case *ast.GoStmt, *ast.FuncLit:
+					issue()
+				case *ast.CallExpr:
+					if !slices.Contains([]string{"strings.TrimSpace", "strings.HasPrefix", "n.WithSource", "load", "len", "rankCandidates", "n.addVersionFilesCandidate"}, nodePublicationText(x.Fun)) {
+						issue()
+					}
+				}
+				return true
+			})
+		}
+	}
 }

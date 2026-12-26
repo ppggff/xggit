@@ -5,13 +5,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"reflect"
 	"strings"
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
 	"xggit/internal/feature/about"
 	"xggit/internal/feature/connections"
 	"xggit/internal/feature/operations"
-	"xggit/internal/feature/versions"
 	"xggit/internal/preferences"
 )
 
@@ -59,9 +59,9 @@ func buildCommandDefinitions() []commandDefinition {
 		def("commands.library.filter", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateCommandPanel, feature.ResultAuxiliary), "筛选命令库", "command-library", false, false, false, str("query", "搜索命令", false), feature.Parameter{Name: "kind", Title: "命令类型", Type: "string", Enum: []string{"all", "action", "query", "preset", "composite"}}, feature.Parameter{Name: "source", Title: "命令来源", Type: "string", Enum: []string{"all", "builtin", "user", "archived"}}, str("projectionToken", "命令库版本", false)),
 		def("commands.library.select", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateCommandPanel, feature.ResultAuxiliary), "选择库中命令", "command-library", false, false, false, str("target", "命令 ID", true), str("projectionToken", "命令库版本", false)),
 		featureDefinition("settings.edit"),
-		def("navigation.open", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateNavigator, feature.ResultAuxiliary), "快速跳转", "open-panel", false, false, false),
-		def("navigation.input", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateNavigator, feature.ResultAuxiliary), "编辑快速跳转", "navigator-input", false, false, false, str("query", "跳转输入", false), feature.Parameter{Name: "category", Title: "跳转类型", Type: "string", Enum: navigatorCategories}, str("projectionToken", "跳转候选版本", false)),
-		def("navigation.select", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateNavigator, feature.ResultAuxiliary), "选择跳转候选", "navigator-select", false, false, false, str("target", "跳转候选 ID", false), feature.Parameter{Name: "direction", Title: "移动方向", Type: "string", Enum: []string{"next", "previous"}}, str("projectionToken", "跳转候选版本", false)),
+		featureDefinition("navigation.open"),
+		featureDefinition("navigation.input"),
+		featureDefinition("navigation.select"),
 		def("commands.form", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateCommandPanel, feature.ResultAuxiliary), "编辑命令表单", "command-form", false, false, false, choice("mode", "表单操作", "select", "edit"), str("target", "命令 ID", false), feature.Parameter{Name: "fields", Title: "参数草稿", Type: "object[]", Fields: []feature.Parameter{str("name", "参数名", true), str("value", "草稿值", true)}}, str("projectionToken", "表单版本", false)),
 		def("panel.close", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateCommandPanel, feature.ResultAuxiliary), "关闭辅助面板", "close-panel", false, false, false, choice("panel", "面板", "activity", "commands", "command-library", "catalog", "settings", "message", "operations", "navigator", "export-notice", "notification", "ssh", "updates", "diagnostics", "about"), str("projectionToken", "原面板或通知身份", false)),
 		def("notification.history", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateCommandPanel, feature.ResultAuxiliary), "管理通知记录", "notification", false, false, false, choice("mode", "通知操作", "read", "clear-read"), str("projectionToken", "通知记录版本", true)),
@@ -77,7 +77,7 @@ func buildCommandDefinitions() []commandDefinition {
 		featureDefinition("activity.panel"),
 		featureDefinition("activity.configure"),
 		def("ui.state", handleQueryUiState, feature.AdmitForeground, undoNone, contract(availableObservation, stateObservation, feature.ResultObservation), "查询 UI 状态", "", false, false, false), def("ui.commands", handleQueryUiCommands, feature.AdmitForeground, undoNone, contract(availableObservation, stateObservation, feature.ResultObservation), "查询命令列表", "", false, false, false), def("ui.result", handleQueryUiResult, feature.AdmitForeground, undoNone, contract(availableObservation, stateObservation, feature.ResultObservation), "查询命令结果", "", false, false, false, str("requestId", "请求 ID", true)),
-		def("sidebar.navigate", handleSidebar, feature.AdmitForeground, undoNone, contract(availableModal, stateWorkspace, feature.ResultRepository), "侧栏键盘导航", "focus", true, false, false, choice("direction", "导航方式", "next", "previous", "open", "close", "activate"), str("target", "侧栏条目 ID", false), str("repository", "仓库身份", false), str("page", "页面 ID", false), str("projectionToken", "侧栏视图版本", false)),
+		featureDefinition("sidebar.navigate"),
 		def("ui.show", handleReadLifecycle, feature.AdmitResolved, undoNone, contract(availableBase, stateWorkspace, feature.ResultRepository), "显示已验证的代码或讨论", "new-search-tab", true, true, true, str("repository", "仓库身份", false), str("page", "来源页", true), str("projectionToken", "前台现场", true)),
 		featureDefinition("todo.item.open"),
 		def("ui.mark.set", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateCLIMarks, feature.ResultAuxiliary), "显示 AI 标记", "layout", false, false, false, str("target", "组编号", true), str("revision", "新组修订", true)),
@@ -120,8 +120,8 @@ func buildCommandDefinitions() []commandDefinition {
 		def("page.refresh", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availablePageRefresh, stateWorkspace, feature.ResultRepository), "刷新当前页", "refresh", true, true, true, str("repository", "仓库身份", false), str("page", "页面 ID", false)),
 		def("page.query.retry", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availableQueryRetry, stateWorkspace, feature.ResultRepository), "重试失败查询", "retry-query", true, true, true, str("repository", "仓库身份", false), str("page", "页面 ID", false)),
 		def("page.cancel", handleCancel, feature.AdmitResolved, undoNone, contract(availablePageCancel, stateTasks, feature.ResultCancel), "取消读取", "cancel-read", true, true, false, feature.Parameter{Name: "target", Title: "取消目标", Type: "string", Enum: []string{"tree", "tag"}}, str("repository", "仓库身份", false), str("page", "页面 ID", false)),
-		def("navigation.back", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availableBack, stateWorkspace, feature.ResultRepository), "后退", "navigate-history", true, true, true), def("navigation.forward", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availableForward, stateWorkspace, feature.ResultRepository), "前进", "navigate-history", true, true, true),
-		def("navigation.recent.open", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availableBase, stateWorkspace, feature.ResultRepository), "重新打开最近页面", "open-file", true, false, true, str("target", "最近页面 ID", true), str("repository", "仓库身份", false)),
+		featureDefinition("navigation.back"), featureDefinition("navigation.forward"),
+		featureDefinition("navigation.recent.open"),
 		def("file.history", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availableBase, stateWorkspace, feature.ResultRepository), "文件历史", "open-file", true, true, true, str("path", "文件路径", false), str("revision", "提交版本", false), str("repository", "仓库身份", false), str("page", "页面 ID", false)),
 		def("file.blame", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availableBase, stateWorkspace, feature.ResultRepository), "查看 Blame", "open-file", true, true, true, str("path", "文件路径", false), str("revision", "提交版本", false), str("repository", "仓库身份", false), str("page", "页面 ID", false)),
 		featureDefinition("blame.select"),
@@ -148,7 +148,7 @@ func buildCommandDefinitions() []commandDefinition {
 		featureDefinition("file.history.configure"),
 		featureDefinition("file.load"),
 		featureDefinition("tree.retry"),
-		def("tree.expand", handleTree, feature.AdmitResolved, undoNone, contract(availableBase, stateWorkspace, feature.ResultReading), "展开或折叠目录", "layout", true, false, false, choice("tree", "目录区域", "sidebar", "files"), feature.Parameter{Name: "expanded", Title: "展开", Type: "boolean"}, feature.Parameter{Name: "treeChanges", Title: "文件目录批量意图", Type: "object[]", Fields: []feature.Parameter{{Name: "target", Title: "目录路径", Type: "string", Required: true}, {Name: "expanded", Title: "展开", Type: "boolean", Required: true}, {Name: "recursive", Title: "包括已知子目录", Type: "boolean"}}}, feature.Parameter{Name: "mode", Title: "目录展开范围", Type: "string", Enum: []string{"all", "loaded"}}, str("target", "目录路径或侧栏条目 ID", false), feature.Parameter{Name: "recursive", Title: "包括已知子目录", Type: "boolean"}, str("repository", "仓库 ID", false), str("page", "页面 ID", false), str("projectionToken", "目录视图版本", false)),
+		featureDefinition("tree.expand"),
 		featureDefinition("diagnostics.open"), def("operations.open", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, operations.StateID, feature.ResultAuxiliary), "操作历史", "open-panel", false, false, false),
 		featureDefinition("git.probe"),
 		featureDefinition("git.configure"),
@@ -218,7 +218,7 @@ func buildCommandDefinitions() []commandDefinition {
 		featureDefinition("navigation.files.load"),
 		featureDefinition("navigation.files.filter"),
 		featureDefinition("navigation.files.select"),
-		def("navigation.files.activate", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(versions.Available, versions.StateID, feature.ResultReading), "打开选中的版本文件", "version-files", true, false, true, str("path", "版本内完整文件路径", false), feature.Parameter{Name: "kind", Title: "文件跳转方式", Type: "string", Enum: []string{"history", "blame"}}, str("projectionToken", "版本文件选择版本", false)),
+		featureDefinition("navigation.files.activate"),
 		featureDefinition("navigation.files.cancel"),
 		featureDefinition("navigation.files.close"),
 	)
@@ -378,8 +378,15 @@ func parseCommandArguments(d commandDefinition, raw json.RawMessage) (cmdexec.Ar
 	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	var target any = &args
-	if d.usesDomainArguments() {
+	if model, early := d.domainArguments(); model != nil {
 		args.DomainRaw = raw
+		if early {
+			strict := json.NewDecoder(bytes.NewReader(raw))
+			strict.DisallowUnknownFields()
+			if strict.Decode(reflect.New(model).Interface()) != nil {
+				return args, fmt.Errorf("命令参数类型无效")
+			}
+		}
 		for _, p := range d.Parameters {
 			var value bool
 			if v := fields[p.Name]; p.Type == "boolean" && v != nil && json.Unmarshal(v, &value) != nil {

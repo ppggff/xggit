@@ -14,7 +14,7 @@ func (a *App) catalogHost() catalog.Host { return catalogHost{featureHost{a}} }
 
 func (h catalogHost) Catalog() *catalog.Engine { return &h.a.catalog }
 func (h catalogHost) Opening() bool            { return h.a.openJob.Busy || len(h.a.openQueue) > 0 }
-func (h catalogHost) Covered() bool            { return h.a.palette || h.a.otherWorkspacePanelOpen() }
+func (h catalogHost) Covered() bool            { return h.a.navigator.Open() || h.a.otherWorkspacePanelOpen() }
 func (h catalogHost) Front() bool              { return h.a.managementSection == "catalog" }
 func (h catalogHost) ShowFront()               { h.a.managementSection = "catalog" }
 

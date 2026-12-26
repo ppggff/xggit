@@ -58,7 +58,7 @@ func BenchmarkCommandListProjection(b *testing.B) {
 		a.commands.definitions = commandObservationFixture().commands.definitions
 		b.ReportAllocs()
 		for b.Loop() {
-			if got, _ := a.collectNavigatorSources(navigatorSavedOnly); len(got) < len(s.refs) {
+			if got := a.collectNavigatorSources(navigatorSavedOnly); got.Len() < len(s.refs) {
 				b.Fatal("missing references")
 			}
 		}

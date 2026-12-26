@@ -344,9 +344,9 @@ func TestDetailModeNavigationCancelsPendingMode(t *testing.T) {
 	p.timeline = p.timeline.WithQuery(gitread.Query{Tips: []string{p.repo.Head}})
 	p.timeline = p.timeline.WithCommits(cs)
 	readRun(t, a, wait, "history.locate", cmdexec.Args{Target: cs[1].OID})
-	s.navigation.push(currentVisit(p))
+	s.navigation = pushVisit(s.navigation, currentVisit(p))
 	readRun(t, a, wait, "history.locate", cmdexec.Args{Target: cs[0].OID})
-	s.navigation.push(currentVisit(p))
+	s.navigation = pushVisit(s.navigation, currentVisit(p))
 	r := a.ExecuteUICommand(a.pageCommandRequest("detail.mode", `{"mode":"tree"}`))
 	if r.Status != "accepted" {
 		t.Fatal(r)

@@ -305,7 +305,7 @@ func TestDefinitionSourceReservesApplicationCommandShortcuts(t *testing.T) {
 		}
 		tt.Key(mods, ui.KeyK)
 		settleKeyboard(tt)
-		opened := a.palette
+		opened := a.navigator.Open()
 		if console {
 			opened = a.commands.panel.open
 		}

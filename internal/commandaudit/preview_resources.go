@@ -162,7 +162,7 @@ func previewResourceSource(r *Report, rel string, file *ast.File) {
 		})
 		if app {
 			if fn != nil && slices.Contains([]string{"startPreviewResources", "stopPreviewResources", "stopAllPreviewResources"}, fn.Name.Name) {
-				allowed := map[string][]string{"startPreviewResources": {"p.previewResources.Start", "lifetime.Close", "a.sessions.All", "s.pages.All"}, "stopPreviewResources": {"p.previewResources.Close"}, "stopAllPreviewResources": {"lifetime.Close"}}[fn.Name.Name]
+				allowed := map[string][]string{"startPreviewResources": {"p.previewResources.Start", "lifetime.Close", "a.sessions.All", "s.pages.All", "s.navigation.All"}, "stopPreviewResources": {"p.previewResources.Close"}, "stopAllPreviewResources": {"lifetime.Close"}}[fn.Name.Name]
 				ast.Inspect(fn.Body, func(n ast.Node) bool {
 					if call, ok := n.(*ast.CallExpr); ok && !slices.Contains(allowed, nodePublicationText(call.Fun)) {
 						r.Violations = append(r.Violations, "resource lifecycle calls unbounded coordinator: "+key)

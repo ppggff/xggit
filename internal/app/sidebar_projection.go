@@ -1,5 +1,7 @@
 package app
 
+// Native mount. Build a detached sidebar frame for the current repository.
+
 import (
 	"path/filepath"
 	"slices"
@@ -54,10 +56,10 @@ func (a *App) sidebarProjection(c *ui.Context, owner *session) sidebarFrame {
 	if !f.page.dynamicReferences() {
 		scopeLabel = localize(c.Locale(), "本页：") + scope
 	}
-	v := navigationview.Sidebar{NoRowHover: a.prefs.NoListHover("sidebar"), Scene: f.scene, Token: f.token, RepositoryLabel: filepath.Base(f.page.repo.Path) + " · " + refname.Label(f.page.repo.Branch), RepositoryTip: f.page.repo.Path + "\n" + f.page.repo.Head, Filter: owner.current().sidebar.Filter(), FilterKey: pageFocusKey(owner.current(), "sidebar"), Sort: f.page.sidebar.BaseOrder(), FoldersFirst: f.page.sidebar.FoldersFirst(), Mode: map[string]string{"全部": "all", "仅引用": "references", "选定引用": "selected", "隐藏的": "hidden"}[owner.current().sidebar.Scope()], ScopeLabel: scopeLabel, ScopeTip: scope + "\n" + explanation, Cursor: -1, AllClosed: sidebarAllCollapsed(rows, view), Reading: navigationview.Reading{Position: owner.current().sidePosition, Version: owner.current().sideReadingVersion}}
+	v := navigationview.Sidebar{NoRowHover: a.prefs.NoListHover("sidebar"), Scene: f.scene, Token: f.token, RepositoryLabel: filepath.Base(f.page.repo.Path) + " · " + refname.Label(f.page.repo.Branch), RepositoryTip: f.page.repo.Path + "\n" + f.page.repo.Head, Filter: owner.current().sidebar.Filter(), FilterKey: pageFocusKey(owner.current(), "sidebar"), Sort: f.page.sidebar.BaseOrder(), FoldersFirst: f.page.sidebar.FoldersFirst(), Mode: map[string]string{"全部": "all", "仅引用": "references", "选定引用": "selected", "隐藏的": "hidden"}[owner.current().sidebar.Scope()], ScopeLabel: scopeLabel, ScopeTip: scope + "\n" + explanation, Cursor: -1, AllClosed: sidebarAllCollapsed(rows, view), Reading: navigationview.Reading{Position: owner.current().sideReading.Position(), Version: owner.current().sideReading.Version()}}
 	v.Font, v.FontSize = typeface.Of(a.prefs.Typefaces, "sidebar", "", 0)
 	v.FilterLifetime = a.textLifetime(v.FilterKey)
-	v.RevealSerial, v.RevealIndex = owner.current().sideRevealSerial, owner.current().sideRevealIndex
+	v.RevealSerial, v.RevealIndex = owner.current().sideReading.Serial(), owner.current().sideReading.Index()
 	for _, j := range []*cmdexec.Slot{&owner.workJob, &owner.moduleJob, &owner.current().referenceJob} {
 		if j.Err != "" {
 			v.Errors = append(v.Errors, jobErrorFor(c, j))

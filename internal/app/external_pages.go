@@ -167,7 +167,7 @@ func (a *App) installExternalObservation(read *externalRead, found external.Foun
 		s.updateWorktreeRepository(fresh.Repo)
 		s.refs, s.worktrees, s.stashes = fresh.Refs, fresh.Worktrees, fresh.Stashes
 		for _, p := range s.pages.All() {
-			p.referenceKey = ""
+			p.membership = p.membership.Invalidated()
 		}
 	}
 	pages := s.pages.Snapshot()

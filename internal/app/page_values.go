@@ -102,7 +102,7 @@ func (s *session) installPageMetadata(p *page, fresh historyread.Repository) {
 	}
 	s.refs, s.worktrees, s.stashes = fresh.Refs, fresh.Worktrees, fresh.Stashes
 	for _, page := range s.pages.All() {
-		page.referenceKey = ""
+		page.membership = page.membership.Invalidated()
 	}
 	p.pageState = p.withRepo(fresh.Repo)
 }

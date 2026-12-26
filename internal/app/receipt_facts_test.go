@@ -32,7 +32,7 @@ func TestReceiptFactsKeepTheirPublishedOrder(t *testing.T) {
 	facts := cmdkernel.Facts{
 		connections.ServerFact.Of(new(connections.ServerSummary)),
 		historyInputsFact.Of(new(historyInputsSummary)),
-		sidebarInteractionFact.Of(new(sidebarInteractionSummary)),
+		sidebar.InteractionFact.Of(new(sidebar.InteractionSummary)),
 		restart.RestartFact.Of(new(restart.Summary)),
 		updates.RevealFact.Of(new(updatecontrol.RevealFact)),
 		updates.InstallFact.Of(new(updatecontrol.InstallFact)),

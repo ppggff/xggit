@@ -173,7 +173,7 @@ func (a *App) catalogLegacySnapshot(observed *gitread.Repo, requested ...string)
 	for key := range a.prefs.Searches {
 		identities[key] = true
 	}
-	for _, visit := range a.prefs.NavigatorRecent {
+	for _, visit := range a.prefs.NavigatorRecent.All() {
 		identities[visit.Common] = true
 	}
 	for key := range identities {

@@ -203,7 +203,7 @@ type UIUndoState struct {
 
 func navState(s *session) UINavState {
 	n := s.navigation
-	out := UINavState{Index: n.index, Count: len(n.visits)}
+	out := UINavState{Index: n.Index(), Count: n.Len()}
 	key := func(v visit) string {
 		page := ""
 		if v.page != nil {
@@ -213,11 +213,11 @@ func navState(s *session) UINavState {
 		}
 		return navID(page, v.commit.OID, v.Comparison.Old, v.Comparison.New, fmt.Sprint(v.start))
 	}
-	if n.can(-1) {
-		out.Back = key(n.visits[n.index-1])
+	if n.Can(-1) {
+		out.Back = key(n.At(n.Index() - 1))
 	}
-	if n.can(1) {
-		out.Forward = key(n.visits[n.index+1])
+	if n.Can(1) {
+		out.Forward = key(n.At(n.Index() + 1))
 	}
 	return out
 }
@@ -447,9 +447,9 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 	v := UIStateSnapshot{Collaboration: a.collaborationUIState(), Restart: a.restarts.Status(a.restartHost()), UserShortcuts: a.userShortcutState(), CommandSequences: a.sequenceState(), CommandForm: a.commandFormState(), ExportNotice: a.exports.State.Path(), Notifications: a.notificationUIState(), SettingsSession: a.settings.State.Session(), CommandOutput: UICommandOutputState{ProjectionToken: a.commandOutputToken(), Bytes: len(runtime.panel.resultJSON), PreviewLimit: commandPreviewBytes, Limited: runtime.panel.outputLimited, Expanded: runtime.panel.outputExpanded}, Focus: a.keyboardSnapshot(), Themes: a.themeList(a.prefs.Language), ThemePreview: a.themes.State.Previewing(), SSHConnections: connections.Known(a.prefs.SSHProfiles), Git: a.connections.Program(a.prefs.GitExecutable), AppVersion: buildinfo.Version, Build: buildinfo.Build, Channel: buildinfo.Channel, Version: UICommandSchema, Repositories: make([]UIRepositoryState, 0, a.sessions.Len()), Jobs: []UIJobState{}, Commands: commands.users, Error: a.applicationError(),
 		Layout:         UILayoutState{InterfaceZoom: preferences.Zoom(a.prefs.InterfaceZoom), Typefaces: maps.Clone(a.prefs.Typefaces), TitlebarToken: settings.TitlebarToken(a.settingsHost()), ToolbarSlots: titlebar.SlotCount(a.prefs.ToolbarSlots), ToolbarActions: settings.Summary(settings.Ranked(a.prefs.Values)), ToolbarFixedActions: settings.Summary(settings.Fixed(a.prefs.Values)), ToolbarRecentActions: settings.Summary(settings.Latest(a.prefs.Values)), Font: a.prefs.Font, FontSize: a.prefs.FontSize, TabSize: a.prefs.TabSize, SidebarVisible: !a.sidebarHidden(), SidebarPreferredVisible: !a.prefs.SidebarHidden, SidebarWidth: a.prefs.Sidebar, HistoryHeight: a.prefs.History, GraphLaneSpacing: historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing), FilesWidth: a.prefs.Files, Theme: a.prefs.Theme, Language: preferences.Language(a.prefs.Language), ListHoverDisabled: slices.Clone(a.prefs.ListHoverDisabled), DiffMarkerPosition: preferences.Markers(a.prefs.DiffMarkerPosition), AvatarSource: a.prefs.Avatars().Known().Source, AvatarShape: a.prefs.Avatars().Known().Shape, DiffColumns: columns, Wrap: a.prefs.Wrap, DiffWrap: a.prefs.Wrap, SourceWrap: preferences.SourceWraps(a.prefs.Wrap, a.prefs.SourceWrap), BlameWrap: a.prefs.BlameWrap, SearchContextWrap: a.prefs.SearchContextWrap, MarkdownCodeWrap: a.prefs.MarkdownCodeWrap, CommandOutputWrap: a.prefs.CommandOutputWrap, ShowWhitespace: a.prefs.ShowWhitespace, DiffContext: preferences.DiffContext(a.prefs.DiffContext)},
 		CommandLibrary: a.commandLibraryStateFrom(commands), CommandDefinitions: a.definitionState(),
-		Panels: UIPanelState{a.commands.library.open, a.catalog.State.Shown().Open, a.themes.State.Open(), a.connections.State.Open(), runtime.panel.open, a.settings.State.Open(), a.palette, a.operations.State.Open(), a.logs.State.Open(), a.updates.State.Open(), a.messagePanel.Open(), a.about.state.Open()},
+		Panels: UIPanelState{a.commands.library.open, a.catalog.State.Shown().Open, a.themes.State.Open(), a.connections.State.Open(), runtime.panel.open, a.settings.State.Open(), a.navigator.Open(), a.operations.State.Open(), a.logs.State.Open(), a.updates.State.Open(), a.messagePanel.Open(), a.about.state.Open()},
 		About:  a.about.state.Summary(a.commandRun()),
-		Drafts: UIAppDrafts{RepositoryPath: a.catalog.State.Path(), NavigatorQuery: a.navigator.query, OperationFilter: a.operations.State.Query(), DiagnosticQuery: a.logs.State.Query(), DiagnosticLevel: a.logs.State.Level(), CommandID: runtime.panel.id, CommandArguments: runtime.panel.values}}
+		Drafts: UIAppDrafts{RepositoryPath: a.catalog.State.Path(), NavigatorQuery: a.navigator.Query(), OperationFilter: a.operations.State.Query(), DiagnosticQuery: a.logs.State.Query(), DiagnosticLevel: a.logs.State.Level(), CommandID: runtime.panel.id, CommandArguments: runtime.panel.values}}
 	v.Automation = a.automationState()
 	// Observe the current file once for this state. The reader catalog
 	// validates its own mount before using the resulting side values.

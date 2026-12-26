@@ -10,6 +10,7 @@ import (
 	"time"
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature/external"
+	"xggit/internal/feature/sidebar"
 	"xggit/internal/gitread"
 )
 
@@ -222,7 +223,7 @@ func TestExternalObservationMarksThePagesItConcerns(t *testing.T) {
 		s.external, _ = s.external.At(history.repo.Location()).Observed(time.Now(), check, found, nil, s.refs)
 		change(history.repo.Path)
 		check, found = look()
-		history.referenceKey = "old"
+		history.membership = sidebar.StartMembership("old", 1)
 		f.read = &externalRead{display: a.externalDisplay(), working: true, owner: s, ownerRepo: s.repo, page: f.shown, repo: history.repo, epoch: s.commandEpoch, path: "README.md", check: check, resources: a.snapshotReadResources(history.repo.Location()), generation: s.externalJob.Seq}
 		a.taskBinding = f.read.resources.binding // as while a finished task publishes
 		return f, found
@@ -244,15 +245,15 @@ func TestExternalObservationMarksThePagesItConcerns(t *testing.T) {
 	t.Run("a file", func(t *testing.T) {
 		f, found := prepare(t, edit)
 		f.a.installExternalObservation(f.read, found, nil)
-		if dirty(f) != [4]bool{false, true, false, true} || f.history.referenceKey != "old" {
-			t.Fatal(dirty(f), f.history.referenceKey)
+		if dirty(f) != [4]bool{false, true, false, true} || f.history.membership.Key() != "old" {
+			t.Fatal(dirty(f), f.history.membership.Key())
 		}
 	})
 	t.Run("a branch", func(t *testing.T) {
 		f, found := prepare(t, both)
 		f.a.installExternalObservation(f.read, found, nil)
-		if dirty(f) != [4]bool{true, true, true, true} || f.history.referenceKey != "" {
-			t.Fatal(dirty(f), f.history.referenceKey)
+		if dirty(f) != [4]bool{true, true, true, true} || f.history.membership.Key() != "" {
+			t.Fatal(dirty(f), f.history.membership.Key())
 		}
 	})
 	t.Run("nothing, but the user asked", func(t *testing.T) {
@@ -279,7 +280,7 @@ func TestExternalObservationMarksThePagesItConcerns(t *testing.T) {
 			late(f)
 			before := f.s.external
 			f.a.installExternalObservation(f.read, found, nil)
-			if f.s.external != before || dirty(f) != [4]bool{} || f.history.referenceKey != "old" {
+			if f.s.external != before || dirty(f) != [4]bool{} || f.history.membership.Key() != "old" {
 				t.Fatal("a late result was installed", dirty(f))
 			}
 		})

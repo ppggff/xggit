@@ -25,9 +25,12 @@ type Host interface {
 	Install(State)
 	// Settle saves the page after the change has been published.
 	Settle()
+	Covered() bool
+	Navigate(Navigate) (feature.Intent[Host], error)
+	Expand(Expand) (feature.Intent[Host], error)
 }
 
-// Feature is what the sidebar has moved out of the application so far.
+// Feature is the sidebar's state contract, availability and commands.
 func Feature() feature.Feature[Host] {
 	text := func(name, title string) feature.Parameter {
 		return feature.Parameter{Name: name, Title: title, Type: "string"}
@@ -38,7 +41,14 @@ func Feature() feature.Feature[Host] {
 	return feature.Feature[Host]{
 		Name:  "sidebar",
 		Parts: []feature.Part{feature.NewPart("AppPageSidebar", Restore)},
+		Rules: []feature.Rule[Host]{{ID: availableModal, Unavailable: func(h Host, _ feature.Question) string {
+			if h.Covered() {
+				return "请先关闭当前面板"
+			}
+			return ""
+		}}},
 		Commands: []feature.Command[Host]{
+			navigationCommand(), expansionCommand(),
 			feature.NewCommand(feature.Definition{
 				ID: "sidebar.configure", Title: "设置侧栏表现", Action: "sidebar-settings",
 				Parameters: []feature.Parameter{

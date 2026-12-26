@@ -26,7 +26,6 @@ App.themeOpen app runtime - 0
 App.uiPost app runtime - 0
 App.win app runtime - 0
 App.error app state - 75
-App.palette app state Panels.Palette 2
 App.prefs app state prefs 27
 App.sessions app state Sessions,ActiveRepo 2
 App.startupNavigated app state - 3
@@ -83,7 +82,7 @@ App.navigationFilePickerScene versions runtime - 0
 App.navigationNavigatorScene navigator runtime - 0
 App.navigationUI navigator runtime - 2
 App.navPending navigator state - 1
-App.navigator navigator state Panels.NavigatorQuery,Panels.NavigatorCategory,Panels.NavigatorSelection 31
+App.navigator navigator state Panels.NavigatorQuery,Panels.NavigatorCategory,Panels.NavigatorSelection,Panels.Palette 10
 App.actions operations runtime - 2
 App.operationsUI operations runtime - 0
 App.operations operations state Panels.Operations,Panels.ActionsList,Panels.ActionResult,Panels.ActionFilter,Panels.ActionExpanded,Panels.ActionRepoOnly 3
@@ -135,7 +134,7 @@ session.commandEpoch kernel runtime - 3
 session.references app derived - 0
 session.recentJob navigator runtime - 12
 session.workJob navigator runtime - 21
-session.navigation navigator state Trail 11
+session.navigation navigator state Trail 4
 session.undo undo state Undo,Redo 3
 session.versionFilesJob versions runtime - 3
 session.unavailable workspace state - 0
@@ -212,14 +211,9 @@ page.searchAdvance history state - 0
 page.sidebarRefOrder sidebar derived - 0
 page.sidebarRows sidebar derived - 2
 page.sidebarRowsProjection sidebar derived - 0
-page.sidebar sidebar state Sidebar 15
-page.sidePosition sidebar runtime Sidebar 1
-page.sideReadingVersion sidebar runtime - 1
-page.sideRevealIndex sidebar runtime - 0
-page.sideRevealSerial sidebar runtime - 0
-page.referenceKey sidebar state - 2
-page.scopeRefs sidebar state - 0
-page.sideCursor sidebar state - 2
+page.sidebar sidebar state Sidebar 13
+page.sideReading sidebar runtime Sidebar 3
+page.membership sidebar derived - 2
 page.tag tag state SearchText,Inputs.Text,Reading.TagX,Reading.TagY 3
 page.tagContent tag content - 1
 page.tagSource tag runtime - 0

@@ -61,7 +61,7 @@ func (a *App) navigationMenuToken(owner *session) string {
 	}
 	// Recent observations and keyboard cursor do not alter these menu intents.
 	// Applied scope, original target/ref, source and relevant preferences do.
-	return cmdkernel.Key([]any{a.commandRun(), fmt.Sprintf("%p:%d", owner, owner.commandEpoch), owner.repo.Location(), current, primary, query, owner.referencesToken(), owner.current().sidebar.Filter(), owner.current().sidebar.Sort(), owner.current().sidebar.Mode(), owner.current().sidebar.Orders(), owner.current().sidebar.Collapsed(), owner.current().sidebar.FilterCollapsed(), owner.current().timeline.Included(), owner.current().timeline.Hidden(), owner.current().scopeRefs, a.prefs.Stars[owner.repo.Identity()], executor, errorKey})
+	return cmdkernel.Key([]any{a.commandRun(), fmt.Sprintf("%p:%d", owner, owner.commandEpoch), owner.repo.Location(), current, primary, query, owner.referencesToken(), owner.current().sidebar.Filter(), owner.current().sidebar.Sort(), owner.current().sidebar.Mode(), owner.current().sidebar.Orders(), owner.current().sidebar.Collapsed(), owner.current().sidebar.FilterCollapsed(), owner.current().timeline.Included(), owner.current().timeline.Hidden(), owner.current().membership.Visible(), a.prefs.Stars[owner.repo.Identity()], executor, errorKey})
 }
 func (a *App) navigationMenuValid(plan *navigationMenuPlan) bool {
 	if plan == nil || a.closing || plan.owner == nil || plan.run != a.commandRun() || a.current() != plan.owner || plan.owner.commandEpoch != plan.epoch || plan.owner.current() != plan.page || plan.page != nil && plan.page.commandInstance != plan.pageInstance || plan.owner.pages.Len() == 0 || plan.owner.pages.At(0) != plan.primary || plan.primary.commandInstance != plan.primaryInstance {

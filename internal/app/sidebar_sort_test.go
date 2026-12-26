@@ -67,8 +67,8 @@ func TestSidebarReferenceOrderReusesSessionCacheAndTracksInputs(t *testing.T) {
 		t.Helper()
 		old := s.current().sidebarRefOrder
 		a.sidebarRowsSnapshot(s)
-		if (s.current().sidebarRefOrder == old) != reused || s.current().sidebarRefOrder.sorted[0].Name != wantFirst {
-			t.Fatalf("%s: first = %s, reused = %t", name, s.current().sidebarRefOrder.sorted[0].Name, s.current().sidebarRefOrder == old)
+		if (s.current().sidebarRefOrder == old) != reused || s.current().sidebarRefOrder.At(0).Name != wantFirst {
+			t.Fatalf("%s: first = %s, reused = %t", name, s.current().sidebarRefOrder.At(0).Name, s.current().sidebarRefOrder == old)
 		}
 	}
 	check("initial name sort", "refs/heads/a", false)
@@ -84,7 +84,7 @@ func TestSidebarReferenceOrderReusesSessionCacheAndTracksInputs(t *testing.T) {
 	s.refs[1].Time = 3
 	s.refs[1].OID = "new-a"
 	check("in-place ref update", "refs/heads/a", false)
-	if s.current().sidebarRefOrder.sorted[0].OID != "new-a" {
+	if s.current().sidebarRefOrder.At(0).OID != "new-a" {
 		t.Fatal("updated order holds stale ref metadata")
 	}
 	s.current().sidebar = s.current().sidebar.WithOrder("BRANCHES", sidebar.Order{Order: "最近提交", StarredFirst: true})

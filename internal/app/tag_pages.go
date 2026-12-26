@@ -115,7 +115,7 @@ func (h tagHost) selectRow() {
 	h.origin.sidebarRows = h.a.sideRows(&context)
 	for i, row := range h.origin.sidebarRows {
 		if sidebarRowKey(row) == h.row {
-			h.origin.sideCursor = i
+			h.origin.sideReading = h.origin.sideReading.Showing(i)
 			h.origin.sidebar = h.origin.sidebar.WithCursor(h.row)
 			return
 		}

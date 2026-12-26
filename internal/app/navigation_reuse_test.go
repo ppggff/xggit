@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 	"time"
+	"xggit/internal/feature/navigator"
 
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
@@ -407,7 +408,7 @@ func TestReadingTargetRecentRebuild(t *testing.T) {
 	reader := showFile(t, a, req, wait)(g)
 	visit := rememberRecentPage(t, a, reader)
 	cold := dormantReader(t, a, p, reader)
-	args := cmdexec.Args{Target: recentPageID(visit)}
+	args := cmdexec.Args{Target: navigator.RecordID(visit)}
 	readRun(t, a, wait, "navigation.recent.open", args)
 	if s.current() != cold || cold.files.Len() != 1 || cold.sourceRev != g.Old {
 		t.Fatal("lost saved recent target")
@@ -432,7 +433,7 @@ func TestReadingTargetFixedPageJoinsRestore(t *testing.T) {
 			readRun(t, a, wait, first, args)
 			reader := s.current()
 			if cmd == "navigation.recent.open" {
-				args = cmdexec.Args{Target: recentPageID(rememberRecentPage(t, a, reader))}
+				args = cmdexec.Args{Target: navigator.RecordID(rememberRecentPage(t, a, reader))}
 			}
 			cold := dormantReader(t, a, p, reader)
 			queue := fileSelectionQueue(a)

@@ -36,7 +36,7 @@ func (s sharedProfiles) Settle(v connections.Settlement) ([]cmdkernel.Effect, fu
 	effects, install := s.a.catalog.Settle(catalog.Settlement{Kind: v.Kind, Target: v.Target, Saved: v.Saved, Owned: v.Owned})
 	return effects, func() {
 		install()
-		s.a.navigator.dirty = true
+		s.a.navigator = s.a.navigator.WithDirty(true)
 	}
 }
 

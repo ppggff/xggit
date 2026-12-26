@@ -45,7 +45,7 @@ func (a *App) startPreviewResources() {
 			}
 		}
 		// Navigation may retain an accepted main-page body outside pages/workPages.
-		for _, visit := range s.navigation.visits {
+		for _, visit := range s.navigation.All() {
 			if p := visit.page; p != nil && p.previewResources != nil {
 				live[p.previewResources] = struct{}{}
 				p.previewResources.Start()

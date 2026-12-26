@@ -43,11 +43,9 @@ func TestSidebarFrameRowsRefreshAndRelease(t *testing.T) {
 		t.Fatal("not mounted")
 	}
 	p.sidebar = p.sidebar.WithCursor(v.Rows[5].Key)
-	p.sideReadingVersion++
-	p.sideRevealIndex = 5
-	p.sideRevealSerial++
+	p.sideReading = p.sideReading.Restored(p.sideReading.Position()).Revealing(5)
 	tt.Frame()
-	if a.navigationSidebarRows.key != key || v.Token == token || v.Cursor != 5 || v.CursorIsFallback || v.Reading.Version != p.sideReadingVersion || v.RevealIndex != 5 {
+	if a.navigationSidebarRows.key != key || v.Token == token || v.Cursor != 5 || v.CursorIsFallback || v.Reading.Version != p.sideReading.Version() || v.RevealIndex != 5 {
 		t.Fatal("cursor or reading did not follow current frame")
 	}
 	p.sidebar = p.sidebar.WithCursor("removed")
@@ -137,9 +135,7 @@ func BenchmarkSidebarChanges(b *testing.B) {
 					case "branch":
 						s.repo.Branch = []string{"dev-0001", "dev-0012"}[i%2]
 					case "install":
-						p.sideReadingVersion++
-						p.sideRevealIndex = i % 50
-						p.sideRevealSerial++
+						p.sideReading = p.sideReading.Restored(p.sideReading.Position()).Revealing(i % 50)
 					}
 					tt.Frame()
 				}

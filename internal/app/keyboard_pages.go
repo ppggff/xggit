@@ -198,7 +198,7 @@ func (w keyboardWindow) Rows() string {
 }
 
 func (a *App) workspaceModalOpen() bool {
-	return a.palette || a.workspacePanelOpen()
+	return a.navigator.Open() || a.workspacePanelOpen()
 }
 
 // Navigation submitted from the palette may leave it after admission.

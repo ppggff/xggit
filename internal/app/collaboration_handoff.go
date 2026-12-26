@@ -118,11 +118,11 @@ func lifecycleCommentHandoffPage(v *readLifecycleIntent) *page {
 			return v.origin
 		}
 	case "navigation.back":
-		if v.owner.navigation.can(-1) {
+		if v.owner.navigation.Can(-1) {
 			return v.origin
 		}
 	case "navigation.forward":
-		if v.owner.navigation.can(1) {
+		if v.owner.navigation.Can(1) {
 			return v.origin
 		}
 	case "history.main":
