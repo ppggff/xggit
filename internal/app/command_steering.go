@@ -34,7 +34,7 @@ func (a *App) prepareCommandSteering(e *cmdexec.Execution, kind string, owner *s
 	}
 	// Copy and export observe fixed data and must not steer or roll back reads.
 	alone := staysInRepository(e)
-	if cancelOf(e) == nil && clipboardOf(e) == nil && exportOf(e) == nil && auxiliaryOf(e) == nil && !e.ApplicationControl && !featureAlone(e.Result.CommandID) {
+	if cancelOf(e) == nil && clipboardOf(e) == nil && exportOf(e) == nil && auxiliaryOf(e) == nil && !e.ApplicationControl && !featureAlone(e) {
 		for _, s := range a.sessions.All() {
 			if alone && s != owner {
 				continue

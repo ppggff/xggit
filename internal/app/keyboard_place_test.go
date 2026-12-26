@@ -316,6 +316,7 @@ func TestFocusKeepsTheChoiceOfTheSidebarUnlessAsked(t *testing.T) {
 }
 
 func TestShortcutsWorkWithoutARepository(t *testing.T) {
+	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
 	a := &App{prefs: defaults()}
 	f := a.shortcutFrame()
 	if a.consumeShortcut(f, "0"); a.error == "快捷键缺少已登记语义" {

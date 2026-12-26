@@ -789,7 +789,8 @@ func (a *App) installHistoryReading(p *page, next historyInstallation, refresh b
 	}
 	stopHistoryDetailReads(p)
 	p.selected.Replace([]string{chosen.OID})
-	p.compare, p.compared = p.compare.WithOnly(false).WithoutVisit(), nil
+	p.endVisit()
+	p.compare = p.compare.WithOnly(false)
 	remapHistoryGraphCursor(p, chosen.OID)
 	if p.row >= 0 {
 		p.revealHistoryRow(p.row, ui.Center)

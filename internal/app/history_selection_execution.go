@@ -96,7 +96,7 @@ func (a *App) applyHistorySelection(e *cmdexec.Execution, intent *historySelecti
 	}
 	facts := []cmdkernel.Effect{{Kind: "history.selection.applied", Before: before, After: after}}
 	swap := func() cmdkernel.StateToken {
-		p.compare, p.compared = p.compare.WithoutVisit(), nil
+		p.endVisit()
 		p.selected.Replace(intent.ids)
 		p.row = intent.row
 		p.hiddenGraphCursor = intent.hiddenCursor

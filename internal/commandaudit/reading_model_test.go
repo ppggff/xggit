@@ -105,7 +105,7 @@ var readingEdges = map[string][]string{
 	"file_selection_execution.go:applyFileSelection":   {"FileRequest", "Select", "CheckWorkingFileBase"},
 	"reading_fence.go:readingFence":                    {"captureReadingSelection"},
 	"reading_fence.go:current":                         {"matchesSelection"},
-	"comparison_pages.go:Configure":                    {"configureReading"},
+	"comparison_pages.go:ShowConfigured":               {"configureReading"},
 	"comparison_pages.go:ShowCompared":                 {"installTarget"},
 	"fixed_file_commands.go:fixedFileFence":            {"current"},
 	"cli_ui_show.go:cliShowCurrent":                    {"current"},

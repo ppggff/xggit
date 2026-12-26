@@ -171,7 +171,7 @@ func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, ve
 			p.reopenAt(comparisonReading)
 		}
 		p.pageState, p.parent = p.withCommit(v.commit), v.parent
-		p.compare, p.compared = p.compare.WithoutVisit(), nil
+		p.endVisit()
 		p.selected.Clear()
 		p.row = -1
 		p.hiddenGraphCursor = ""

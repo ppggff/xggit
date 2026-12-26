@@ -34,7 +34,7 @@ type Host interface {
 	// installs.
 	ShowCommit(gitread.Commit, Visit)
 	ShowCompared()
-	Configure(next feature.ConfigurationSummary, swapped bool)
+	ShowConfigured(next feature.ConfigurationSummary, swapped bool)
 	// ReadDetails reads what the page shows now.
 	ReadDetails(*cmdexec.Execution)
 }
@@ -170,7 +170,9 @@ func (*inspecting) ReadsPage() {}
 func (v *inspecting) Start(h Host) (feature.Start, error) {
 	location, guard := h.Place()
 	v.guard = guard
-	return feature.ReadingStart("comparison.inspect", location, guard), nil
+	start := feature.ReadingStart("comparison.inspect", location, guard)
+	start.Release = func() { v.chosen = gitread.Commit{} }
+	return start, nil
 }
 
 func (v *inspecting) Apply(h Host, e *cmdexec.Execution) error {
@@ -294,10 +296,13 @@ func (*configuring) ReadsPage() {}
 func (v *configuring) Start(h Host) (feature.Start, error) {
 	location, guard := h.Place()
 	v.guard = guard
+	start := feature.ReadingStart(v.command, location, guard)
 	if v.swapped {
-		return feature.ReadingStart(v.command, location, guard, feature.ConfigurationFact.Of(&v.page.Configured)), nil
+		configured := v.page.Configured
+		start = feature.ReadingStart(v.command, location, guard, feature.ConfigurationFact.Of(&configured))
 	}
-	return feature.ReadingStart(v.command, location, guard), nil
+	start.Release = func() { v.page = Page{} }
+	return start, nil
 }
 
 func (v *configuring) Apply(h Host, e *cmdexec.Execution) error {
@@ -315,7 +320,7 @@ func (v *configuring) Apply(h Host, e *cmdexec.Execution) error {
 	if h.Publish(e, "reading.configuration.applied",
 		cmdkernel.Facts{feature.LifecycleFact.Of(&before), feature.ConfigurationFact.Of(&old)},
 		cmdkernel.Facts{feature.LifecycleFact.Of(&after), feature.ConfigurationFact.Of(&next)},
-		func() { h.Configure(next, v.swapped) }) {
+		func() { h.ShowConfigured(next, v.swapped) }) {
 		h.ReadDetails(e)
 	}
 	return nil

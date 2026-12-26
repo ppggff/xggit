@@ -73,7 +73,10 @@ func capturePage(p *page) savedPage {
 			inputs.savedComparisonInputs = p.compare.Inputs().Save()
 			v.Inputs = &inputs
 		}
+		// The commits that are listed belong to what was shown before the visit.
+		only := v.ComparisonOnly
 		v.savedComparison = p.comparison().Save()
+		v.ComparisonOnly = only
 		return v
 	}
 	q := p.query
@@ -118,7 +121,7 @@ func capturePage(p *page) savedPage {
 	return v
 }
 func applyPageInputs(p *page, v savedPage) {
-	p.compare, p.compared = p.compare.WithoutVisit(), nil
+	p.endVisit()
 	p.restoreCollaborationView(v.Collaboration)
 	p.readingOptions = decodePageReadingOptions(v.ReadingOptions)
 	restorePageSidebar(p, v.Sidebar)

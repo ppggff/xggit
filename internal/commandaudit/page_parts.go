@@ -10,7 +10,7 @@ import (
 // pageParts are the fields in which a page keeps the state of a feature. Such a
 // field changes only by keeping what one of the listed calls made of it, and
 // checkFeatureControllers judges who may make them. The commands of a feature
-// change it through SetState and SetColumns, which nothing here calls.
+// change it through featureOnly, which nothing here calls.
 var pageParts = map[string]map[string][]string{
 	".blame": {
 		"app.go:newPage":                           {"blame.New"},
@@ -28,26 +28,22 @@ var pageParts = map[string]map[string][]string{
 	".compare": {
 		"detail_requests.go:rememberDetail":                    {"p.compare.OfDetails"},
 		"comparison_pages.go:ShowCommit":                       {"p.compare.WithVisit"},
-		"comparison_pages.go:ShowCompared":                     {"p.compare.WithoutVisit().WithEnds"},
+		"comparison_pages.go:ShowCompared":                     {"p.compare.WithEnds"},
+		"comparison_pages.go:endVisit":                         {"p.compare.WithoutVisit"},
 		"comparison_pages.go:installComparisonEnds":            {"p.compare.WithEnds"},
 		"comparison_pages.go:maintainComparisonHistoryRead":    {"p.compare.WithTimeline"},
 		"history_location_execution.go:publishHistoryLocation": {"destination.compare.WithOnly"},
-		"history_read_result.go:installHistoryReading":         {"p.compare.WithEnds", "p.compare.WithOnly(false).WithoutVisit"},
-		"history_selection_execution.go:applyHistorySelection": {"p.compare.WithoutVisit", "p.compare.WithEnds", "p.compare.WithOnly"},
+		"history_read_result.go:installHistoryReading":         {"p.compare.WithEnds", "p.compare.WithOnly"},
+		"history_selection_execution.go:applyHistorySelection": {"p.compare.WithEnds", "p.compare.WithOnly"},
 		"list_find.go:historyFindPlan":                         {"p.compare.WithFind"},
-		"page_visits.go:applyVisit":                            {"p.compare.WithoutVisit"},
 		"reading_presentation.go:readingPresentationPlan":      {"shown"},
-		"restore.go:applyPageInputs":                           {"p.compare.WithoutVisit", "p.comparison().Restored"},
+		"restore.go:applyPageInputs":                           {"p.comparison().Restored"},
 		"workspace_state.go:applyInputs":                       {"p.compare.WithInputs"},
 	},
 	".compared": {
-		"detail_requests.go:rememberDetail":                    {"p.compared"},
-		"comparison_pages.go:ShowCommit":                       {"&saved"},
-		"comparison_pages.go:ShowCompared":                     {"nil"},
-		"history_read_result.go:installHistoryReading":         {"nil"},
-		"history_selection_execution.go:applyHistorySelection": {"nil"},
-		"page_visits.go:applyVisit":                            {"nil"},
-		"restore.go:applyPageInputs":                           {"nil"},
+		"detail_requests.go:rememberDetail": {"p.compared"},
+		"comparison_pages.go:ShowCommit":    {"&saved"},
+		"comparison_pages.go:endVisit":      {"nil"},
 	},
 	".search": {
 		"app.go:newPage":                             {"search.New"},
@@ -73,6 +69,20 @@ var pageParts = map[string]map[string][]string{
 	},
 }
 
+// featureOnly are methods of hosts for the commands of their feature.
+var featureOnly = []string{"SetState", "SetColumns", "ShowCommit", "ShowCompared", "ShowConfigured", "ReadDetails"}
+
+// Check every use, including returns, address expressions and composite
+// literals. A pointer to the page before a visit also exposes its maps.
+var visitAccess = []string{
+	"comparison_pages.go:ShowCommit",    // save
+	"comparison_pages.go:ShowCompared",  // return
+	"comparison_pages.go:endVisit",      // discard
+	"detail_requests.go:rememberDetail", // keep the previous frame
+	"restore.go:capturePage",            // copy the saved value
+	"page_visits.go:currentVisit",       // read the parent and copy the selection
+}
+
 // nearbyReaders have an execution, or have just installed the search of a page
 // that is being restored.
 var nearbyReaders = []string{"search_context_result.go:searchContext", "search_read_result.go:publishSearchResult"}
@@ -96,10 +106,20 @@ func pagePartSource(r *Report, rel string, file *ast.File) {
 		if fn, ok := decl.(*ast.FuncDecl); ok {
 			where += fn.Name.Name
 		}
+		edited := func(v ast.Expr) {
+			for field := range pageParts {
+				if text := selectorText(v); strings.HasSuffix(text, field) || strings.Contains(text, field+".") {
+					issue("changes outside its owner " + where)
+				}
+			}
+		}
 		ast.Inspect(decl, func(n ast.Node) bool {
 			switch x := n.(type) {
 			case *ast.SelectorExpr:
-				if x.Sel.Name == "SetState" || x.Sel.Name == "SetColumns" {
+				if x.Sel.Name == "compared" && !slices.Contains(visitAccess, where) {
+					issue("is held outside its owner in " + where)
+				}
+				if slices.Contains(featureOnly, x.Sel.Name) {
 					issue("changes for a command of its feature only, not in " + where)
 				}
 			case *ast.UnaryExpr:
@@ -132,9 +152,14 @@ func pagePartSource(r *Report, rel string, file *ast.File) {
 					}
 				}
 			case *ast.CallExpr:
+				if name := selectorText(x.Fun); len(x.Args) > 0 && (name == "clear" || name == "delete") {
+					edited(x.Args[0])
+				}
 				if strings.HasSuffix(selectorText(x.Fun), ".readNearby") && !slices.Contains(nearbyReaders, where) {
 					issue("is read outside a search in " + where)
 				}
+			case *ast.IncDecStmt:
+				edited(x.X)
 			case *ast.AssignStmt:
 				for i, lhs := range x.Lhs {
 					text := selectorText(lhs)

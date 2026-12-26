@@ -128,7 +128,8 @@ func (h comparisonHost) ShowCompared() {
 		return
 	}
 	p.showDetails(func() detailTarget {
-		p.compare, p.compared = p.compare.WithoutVisit().WithEnds(visit.Ends), nil
+		p.endVisit()
+		p.compare = p.compare.WithEnds(visit.Ends)
 		p.selected.Replace(saved.Selected)
 		p.installTarget(visit.Target)
 		p.pageState = p.withCommit(visit.Commit).withMode(saved.Mode)
@@ -149,6 +150,10 @@ func (h comparisonHost) ShowCompared() {
 	})
 }
 
+// endVisit forgets the commit of a comparison that was looked at, and what the
+// page showed before it.
+func (p *page) endVisit() { p.compare, p.compared = p.compare.WithoutVisit(), nil }
+
 // showDetails starts the details with a fresh view, which change may fill.
 func (p *page) showDetails(change func() detailTarget) {
 	p.detailsHidden = false
@@ -159,7 +164,7 @@ func (p *page) showDetails(change func() detailTarget) {
 	p.detail.park(change())
 }
 
-func (h comparisonHost) Configure(next feature.ConfigurationSummary, swapped bool) {
+func (h comparisonHost) ShowConfigured(next feature.ConfigurationSummary, swapped bool) {
 	p := h.page
 	if swapped && p.comparison().Explicit() || p.kind == pagekind.Working && p.Scope != next.Scope {
 		p.detail.next.selected = true

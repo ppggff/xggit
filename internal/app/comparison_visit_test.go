@@ -43,7 +43,7 @@ func TestGoingBackToAComparisonRestoresItsReading(t *testing.T) {
 	p.fileOptions = p.fileOptions.WithFilter("READ")
 	p.openDirs.Add("docs")
 	p.filterTreeOpen, p.filterTreeActive = []string{"docs"}, true
-	p.otherFilesMode = &otherFilesModeReading{comparison: p.Comparison, value: workspacesnapshot.AppFilesModeReading{Mode: 1, Path: "docs/guide.md"}}
+	p.otherFilesMode = &otherFilesModeReading{comparison: p.Comparison, value: workspacesnapshot.AppFilesModeReading{Mode: 1, Path: "docs/guide.txt"}}
 	diff := p.body.Reading().Diff
 	diff.Y = 29
 	restoreBodyDiffFixture(p, diff)
@@ -194,7 +194,7 @@ func TestConfiguringReadsTheDetailsAnew(t *testing.T) {
 		q.Scope = "unstaged"
 		next := readingConfiguration(q)
 		tc.change(q, &next)
-		comparisonHost{pageHost{featureHost{a}, a.current(), q}}.Configure(next, tc.swapped)
+		comparisonHost{pageHost{featureHost{a}, a.current(), q}}.ShowConfigured(next, tc.swapped)
 		if q.detail.next.selected != tc.want || q.detail.next.path != "README.md" || readingConfiguration(q) != next {
 			t.Error(tc.name, q.detail.next.selected, q.detail.next.path, readingConfiguration(q), next)
 		}
@@ -404,5 +404,78 @@ func TestShowingTheListOfAComparisonIsDescribed(t *testing.T) {
 	}
 	if got := shown(compare.OfFile, true); got != "true true false true false true" && got != "true true false true true true" {
 		t.Error("the open file:", got)
+	}
+}
+
+func TestReadingAComparisonCancelsAnUndo(t *testing.T) {
+	a, p, queue := historyReadFixture(t)
+	wait := func(r cmdexec.Result) cmdexec.Result { return finishHistorySelection(t, a, queue, r) }
+	old, next := p.commits[1], p.commits[0]
+	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{old.OID, next.OID}})
+	readRun(t, a, wait, "comparison.pin", cmdexec.Args{})
+	s, canceled := a.current(), 0
+	s.undo.cancel = func() { canceled++ }
+	defer func() { s.undo.cancel = nil }()
+	for i, command := range []struct{ id, args string }{
+		{"comparison.inspect", `{"target":"` + old.OID + `"}`}, {"comparison.inspect", `{}`}, {"comparison.swap", `{}`}, {"comparison.configure", `{"ignoreSpace":true}`},
+	} {
+		if r := wait(a.ExecuteUICommand(a.pageCommandRequest(command.id, command.args))); r.Status != "completed" || canceled != i+1 {
+			t.Fatal(command, r.Status, r.Error, canceled)
+		}
+	}
+	if r := wait(a.ExecuteUICommand(a.pageCommandRequest("about.link", `{"target":"none"}`))); canceled != 4 {
+		t.Fatal("a command that reads no page canceled it", r.Status)
+	}
+}
+
+// Going to the latest commit lists the whole history again. What was left keeps
+// its own list, even while a commit of the comparison was looked at.
+func TestLeavingAVisitKeepsTheListOfTheComparison(t *testing.T) {
+	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
+	dir := recordingRepository(t)
+	r := startBehaviorRun(t, newBehaviorRecorder(t, dir), dir)
+	run := func(id string, args cmdexec.Args) {
+		t.Helper()
+		result := r.a.ExecuteUICommand(r.a.pageCommandRequest(id, string(cmdexec.EncodeArgs(args))))
+		r.settle()
+		if latest, ok := r.a.UICommandResult(result.RequestID); ok {
+			result = latest
+		}
+		if result.Status != "completed" {
+			t.Fatal(id, result.Status, result.Error)
+		}
+	}
+	p := r.a.current().current()
+	run("history.select", cmdexec.Args{Mode: "replace", Page: p.id, Commits: []string{p.commits[2].OID, p.commits[3].OID}, ProjectionToken: historyProjectionToken(p), SelectionToken: historySelectionToken(p)})
+	run("layout.panel", cmdexec.Args{Panel: compare.Items, Visible: cmdexec.Bool(true)})
+	run("comparison.inspect", cmdexec.Args{Target: p.Comparison.Old})
+	run("history.latest", cmdexec.Args{})
+	kept := false
+	for _, v := range r.a.current().navigation.visits {
+		kept = kept || v.saved != nil && len(v.saved.Selected) == 2 && v.saved.ComparisonOnly
+	}
+	r.stop()
+	if !kept {
+		t.Fatal("going back would list the whole history")
+	}
+	r = startBehaviorRun(t, newBehaviorRecorder(t, dir))
+	defer r.stop()
+	run("navigation.back", cmdexec.Args{})
+	if p := r.a.current().current(); !p.compare.Shows(compare.Items) || p.selected.Len() != 2 {
+		t.Fatal("lost the comparison after restart", p.comparison().Save(), p.selected.Len())
+	}
+}
+
+func TestVisitingAFixedComparisonKeepsItsNewLayout(t *testing.T) {
+	a, p, queue := historyReadFixture(t)
+	wait := func(r cmdexec.Result) cmdexec.Result { return finishHistorySelection(t, a, queue, r) }
+	old, next := p.commits[1], p.commits[0]
+	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{old.OID, next.OID}})
+	readRun(t, a, wait, "comparison.pin", cmdexec.Args{})
+	p = a.current().current()
+	readRun(t, a, wait, "comparison.inspect", cmdexec.Args{Target: old.OID})
+	readRun(t, a, wait, "layout.panel", cmdexec.Args{Panel: compare.Compact, Visible: cmdexec.Bool(true)})
+	if saved := capturePage(p); !saved.ComparisonCompact || saved.ComparisonOnly {
+		t.Fatal(saved.savedComparison)
 	}
 }

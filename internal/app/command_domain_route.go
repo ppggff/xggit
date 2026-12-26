@@ -42,11 +42,12 @@ func featureOwned(id string) bool {
 	return ok && d.handler == featureHandler(id)
 }
 
-// featureAlone reports a feature's command that needs no repository, so it
-// leaves the pages and their undo alone.
-func featureAlone(id string) bool {
+// featureAlone reports a feature's command that leaves the pages and their undo
+// alone: it needs no repository and does not read a page anew.
+func featureAlone(e *cmdexec.Execution) bool {
+	id := e.Result.CommandID
 	d, ok := findCommand(id)
-	return ok && !d.repository && featureOwned(id)
+	return ok && !d.repository && featureOwned(id) && lifecycleOf(e) == nil
 }
 
 // readsInBackground reports a feature's command that says what its results

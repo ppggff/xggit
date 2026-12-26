@@ -77,7 +77,7 @@ func (h *fakeHost) ShowCompared() {
 	h.note("compared")
 	h.page.State = h.page.State.WithoutVisit()
 }
-func (h *fakeHost) Configure(next feature.ConfigurationSummary, swapped bool) {
+func (h *fakeHost) ShowConfigured(next feature.ConfigurationSummary, swapped bool) {
 	h.note(map[bool]string{true: "swap", false: "configure"}[swapped])
 	h.next = next
 }
@@ -358,5 +358,18 @@ func TestCommandsReadTheirPageAnew(t *testing.T) {
 	}
 	if !reflect.DeepEqual(Parts, []string{"all", "staged", "unstaged", "untracked"}) {
 		t.Error(Parts)
+	}
+}
+
+// An execution outlives its command. It must not keep what the page listed.
+func TestCommandsThatAreOverLetGoOfThePage(t *testing.T) {
+	for id, arguments := range map[string]string{"comparison.inspect": `{"target":"` + oidA + `"}`, "comparison.swap": `{}`, "comparison.configure": `{"ignoreSpace":true}`} {
+		h := newHost(fixed())
+		e := h.commands().Run(t, id, arguments)
+		inspected, _ := cmdexec.IntentAs[*inspecting](e)
+		configured, _ := cmdexec.IntentAs[*configuring](e)
+		if inspected != nil && inspected.chosen.OID != "" || configured != nil && !reflect.DeepEqual(configured.page, Page{}) || inspected == nil && configured == nil {
+			t.Error(id, inspected, configured)
+		}
 	}
 }

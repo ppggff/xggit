@@ -147,8 +147,8 @@ session.undo undo state Undo,Redo 3
 session.versionFilesJob versions runtime - 3
 session.unavailable workspace state - 0
 session.unavailableError workspace state - 0
-page.compare compare state ComparisonCommon,ComparisonCompact,ComparisonFileHistory,ComparisonHistoryOpen,ComparisonMetadata,ComparisonOnly,Inputs.ComparisonFind,Inputs.CompareA,Inputs.CompareB 13
-page.compared compare content - 5
+page.compare compare state ComparisonCommon,ComparisonCompact,ComparisonFileHistory,ComparisonHistoryOpen,ComparisonMetadata,ComparisonOnly,Inputs.ComparisonFind,Inputs.CompareA,Inputs.CompareB 10
+page.compared compare content - 1
 page.notice app state Notice 3
 page.blameSource blame runtime - 0
 page.blame blame state BlameLine,BlameRow,Reading.Blame 4

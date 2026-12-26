@@ -334,7 +334,7 @@ var controllerRules = map[string]controllerRule{
 		free: []string{"Only", "Compact", "Metadata", "Listed", "Shows", "Visit", "Visiting", "Ends", "Find", "Timeline", "OfDetails", "Inputs", "Save", "Describe"},
 		steps: map[string][]string{
 			"WithVisit":    {"app/comparison_pages.go:comparisonHost.ShowCommit"},
-			"WithoutVisit": {"app/comparison_pages.go:comparisonHost.ShowCompared", "app/history_read_result.go:*App.installHistoryReading", "app/history_selection_execution.go:*App.applyHistorySelection", "app/page_visits.go:*App.applyVisit", "app/restore.go:applyPageInputs"},
+			"WithoutVisit": {"app/comparison_pages.go:*page.endVisit"},
 			"WithOnly":     {"app/history_location_execution.go:*App.publishHistoryLocation", "app/history_read_result.go:*App.installHistoryReading", "app/history_selection_execution.go:*App.applyHistorySelection"},
 			"WithEnds":     {"app/comparison_pages.go:*page.installComparisonEnds", "app/comparison_pages.go:comparisonHost.ShowCompared", "app/history_read_result.go:*App.installHistoryReading", "app/history_selection_execution.go:*App.applyHistorySelection"},
 			"WithFind":     {"app/list_find.go:*page.historyFindPlan"},
