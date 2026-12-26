@@ -99,7 +99,7 @@ func TestCollaborationHandoffCompositionBlocksBeforeSteering(t *testing.T) {
 			tt.Type("saved ")
 			tt.Compose("候选", 2)
 			cancelled := false
-			a.current().undo.cancel = func() { cancelled = true }
+			a.current().undoRun.cancel = func() { cancelled = true }
 			before := a.collaboration.store.Snapshot()
 			roots := len(a.commands.order)
 			request := a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Args{Page: other.id})))
@@ -227,7 +227,7 @@ func TestCollaborationHandoffBeforeFrame(t *testing.T) {
 				defer func() { os.Remove(path); os.Rename(backup, path) }()
 			}
 			cancelled := false
-			a.current().undo.cancel = func() { cancelled = true }
+			a.current().undoRun.cancel = func() { cancelled = true }
 			hook = func() {
 				if a.collaboration.store.Snapshot().Drafts[draft.DraftID].Body != "saved" {
 					t.Fatal("probe missed no-frame window")

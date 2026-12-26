@@ -25,6 +25,9 @@ func featureAlone(e *cmdexec.Execution) bool {
 // readsInBackground reports a feature's command that says what its results
 // still belong to, or whose commit the application locates under its own guards.
 func readsInBackground(e *cmdexec.Execution) bool {
+	if v := undoOf(e); v != nil {
+		return v.reads
+	}
 	if v := collaborationOf(e); v != nil {
 		return v.page != nil && v.change.CanRead()
 	}
@@ -49,6 +52,8 @@ type registeredFeature struct {
 	rules    []featureRule
 	commands []featureCommand
 	parts    []feature.Part
+	inverses []feature.Inverse
+	policies []feature.UndoPolicy
 }
 
 type featureRule struct {
@@ -76,7 +81,7 @@ func featureHandler(id string) commandHandler { return commandHandler("feature:"
 // bindFeature gives the feature's functions their host. The host is made for the
 // repository and page that a command names, or for the ones in front.
 func bindFeature[H feature.Host](f feature.Feature[H], host func(availabilityContext) H) registeredFeature {
-	out := registeredFeature{name: f.Name, states: f.States, parts: f.Parts}
+	out := registeredFeature{name: f.Name, states: f.States, parts: f.Parts, inverses: f.Inverses, policies: f.Policies}
 	for _, rule := range f.Rules {
 		if rule.Unavailable == nil {
 			panic("availability rule without a condition: " + string(rule.ID))
@@ -339,4 +344,21 @@ func (v *forwardedIntent[H, T]) Apply(_ H, e *cmdexec.Execution) error {
 
 func linkSidebar[H feature.Host](a *App, v *sidebarInteractionIntent) feature.Intent[H] {
 	return &linkedCommand[H, sidebarInteractionIntent]{value: v, invocation: commandInvocation{owner: v.owner, applicationControl: true}, start: a.beginSidebarInteraction, apply: a.applySidebarInteraction}
+}
+
+func coordinateUndo[H feature.Host](a *App, v *undoReplayIntent) feature.Intent[H] {
+	return &linkedCommand[H, undoReplayIntent]{value: v, invocation: commandInvocation{owner: v.owner, applicationControl: true}, start: a.beginUndoReplay, apply: a.applyUndoReplay, release: v.release}
+}
+
+// Resolve inverse actions from the very same registrations as the commands.
+func registerInverses(features []registeredFeature) inverseCatalog {
+	var actions []inverseAction
+	var policies []feature.UndoPolicy
+	for _, f := range features {
+		policies = append(policies, f.policies...)
+		for _, item := range f.inverses {
+			actions = append(actions, bindInverse(item))
+		}
+	}
+	return makeInverseCatalog(actions, policies)
 }

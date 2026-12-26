@@ -34,7 +34,7 @@ func lifecycleFacts(r cmdexec.Result) []string {
 		for _, effect := range receipt.Effects {
 			// This helper asserts the earlier model-stage order; K2-L body
 			// publications are checked separately with their actual identities.
-			if bodyFact.In(effect.After) == nil {
+			if feature.BodyFact.In(effect.After) == nil {
 				out = append(out, effect.Kind)
 			}
 		}

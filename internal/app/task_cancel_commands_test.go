@@ -141,14 +141,14 @@ func TestTaskCancelPendingUndoAndRedoPreserveOnlyMatchedReplay(t *testing.T) {
 					readRun(t, a, wait, "history.undo", cmdexec.Args{})
 				}
 				before := currentFilter(s, p)
-				past, future := len(s.undo.past), len(s.undo.future)
+				past, future := s.undo.Len(false), s.undo.Len(true)
 				queue := fileSelectionQueue(a)
 				id := "history.undo"
 				if redo {
 					id = "history.redo"
 				}
 				r := a.ExecuteUICommand(a.pageCommandRequest(id, `{}`))
-				if r.Status != "accepted" || !s.undo.busy || s.undo.current == nil || p.primaryJob.Command == nil || undoOf(p.primaryJob.Command.Execution) != s.undo.current {
+				if r.Status != "accepted" || !s.undoRun.busy || s.undoRun.current == nil || p.primaryJob.Command == nil || undoOf(p.primaryJob.Command.Execution) != s.undoRun.current {
 					t.Fatal("no pending replay", r)
 				}
 				if command == "task.cancel" {
@@ -156,7 +156,7 @@ func TestTaskCancelPendingUndoAndRedoPreserveOnlyMatchedReplay(t *testing.T) {
 					// because it belongs to the same repository/page.
 					p.fileJob = cmdexec.Slot{Busy: true}
 					unrelated := a.ExecuteUICommand(a.pageCommandRequest("task.cancel", string(cmdexec.EncodeArgs(cmdexec.Args{Job: "file", Page: p.id}))))
-					if unrelated.Status != "completed" || !s.undo.busy || !p.primaryJob.Busy {
+					if unrelated.Status != "completed" || !s.undoRun.busy || !p.primaryJob.Busy {
 						t.Fatal("unrelated cancel interrupted Undo", unrelated)
 					}
 				}
@@ -166,7 +166,7 @@ func TestTaskCancelPendingUndoAndRedoPreserveOnlyMatchedReplay(t *testing.T) {
 				}
 				result := a.ExecuteUICommand(a.pageCommandRequest(command, string(cmdexec.EncodeArgs(args))))
 				fileSelectionApply(t, queue)
-				if result.Status != "completed" || s.undo.busy || !reflect.DeepEqual(currentFilter(s, p), before) || len(s.undo.past) != past || len(s.undo.future) != future {
+				if result.Status != "completed" || s.undoRun.busy || !reflect.DeepEqual(currentFilter(s, p), before) || s.undo.Len(false) != past || s.undo.Len(true) != future {
 					t.Fatal("cancel stranded Undo filter", result)
 				}
 				if _, reason := a.undoReady(s, redo); reason != "" {

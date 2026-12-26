@@ -242,7 +242,7 @@ func registrySource(r *Report, rel string, file *ast.File) {
 		return
 	}
 	allowedFunctions := []string{"init", "valid", "query", "foreground", "info", "mustRegisterCommands", "registerCommands", "stableBuiltinCommandID", "validateRegisteredParameters", "cloneRegisteredParameters", "cloneCommandDefinition", "commandDefinitionAt", "builtinCommandExists", "commandDefinitions", "commandObservationCount", "commandObservationDefinition", "domainArguments", "findCommand"}
-	allowedCalls := append(slices.Clone(allowedFunctions), "buildCommandDefinitions", "buildFormalCommandRoutes", "buildCommandAvailabilityProfiles", "commandDefinitionInfo", "registeredFeatures", "featureHandler", "addStateContracts", "make", "len", "append", "panic", "string")
+	allowedCalls := append(slices.Clone(allowedFunctions), "buildCommandDefinitions", "buildFormalCommandRoutes", "buildCommandAvailabilityProfiles", "commandDefinitionInfo", "registeredFeatures", "registerInverses", "featureHandler", "addStateContracts", "make", "len", "append", "panic", "string")
 	for _, imp := range file.Imports {
 		if imp.Name != nil || !slices.Contains([]string{"fmt", "reflect", "slices", "strings", executionPackage, featurePackage}, literal(imp.Path)) {
 			r.Violations = append(r.Violations, "registered catalog imports execution authority: "+rel)
@@ -280,7 +280,7 @@ func registrySource(r *Report, rel string, file *ast.File) {
 		}
 		if sel, ok := fun.(*ast.SelectorExpr); ok {
 			if pkg, ok := sel.X.(*ast.Ident); ok {
-				allowed = pkg.Name == "fmt" && sel.Sel.Name == "Errorf" || pkg.Name == "strings" && slices.Contains([]string{"Split", "TrimSpace"}, sel.Sel.Name) || pkg.Name == "slices" && slices.Contains([]string{"Clone", "Contains"}, sel.Sel.Name) || pkg.Name == "reflect" && slices.Contains([]string{"TypeFor", "VisibleFields"}, sel.Sel.Name)
+				allowed = pkg.Name == "feature" && sel.Sel.Name == "Undo" || pkg.Name == "inverseRegistry" && (sel.Sel.Name == "HasPolicy" || sel.Sel.Name == "Policy") || pkg.Name == "fmt" && sel.Sel.Name == "Errorf" || pkg.Name == "strings" && slices.Contains([]string{"Split", "TrimSpace"}, sel.Sel.Name) || pkg.Name == "slices" && slices.Contains([]string{"Clone", "Contains"}, sel.Sel.Name) || pkg.Name == "reflect" && slices.Contains([]string{"TypeFor", "VisibleFields"}, sel.Sel.Name)
 			}
 			allowed = allowed || slices.Contains([]string{"valid", "Valid", "validate", "clone", "allowsAsync", "accepts", "query", "foreground", "info", "Kind", "Elem", "IsExported", "Get"}, sel.Sel.Name)
 		}

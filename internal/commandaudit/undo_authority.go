@@ -10,18 +10,23 @@ import (
 	"xggit/internal/appsource"
 )
 
-var undoExecutionFunctions = []string{"resolveUndoReplay", "undoReplayGuard", "newUndoReplayExecution", "undoReplayTaskGuard", "prepareUndoMove", "persistUndoPublication", "applyUndoReplay", "prepareUndoHistoryPublication", "installUndoHistoryState", "persistUndoFavorite"}
-var retiredUndoFunctions = []string{"replayUndo", "finishFilterReplay", "replayReferenceScope", "publishUndoReplay", "pendingUndoCheckpoint", "checkpointPage"}
+var undoExecutionFunctions = []string{"resolveUndoReplay", "undoReplayGuard", "beginUndoReplay", "commitInverse", "prepareInverse", "applyInverse", "undoReplayTaskGuard", "prepareUndoMove", "persistUndoPublication", "applyUndoReplay", "prepareUndoHistoryPublication", "installUndoHistoryState", "persistUndoFavorite"}
+var retiredUndoFunctions = []string{"newUndoReplayExecution", "replayUndo", "finishFilterReplay", "replayReferenceScope", "publishUndoReplay", "pendingUndoCheckpoint", "checkpointPage"}
 
 // Only explicit execution owners can retain inverse intent or its publishers.
 // Shared UI/application coupling is still tracked separately by phase H.
 func undoAuthorityOwner(rel, name string) bool {
-	if rel == "internal/app/undo_commands.go" {
-		return name == "undoOf" || slices.Contains(undoExecutionFunctions, name)
-	}
 	switch rel {
-	case "internal/app/command_routes.go":
-		return name == "buildFormalCommandRoutes"
+	case "internal/app/undo_commands.go":
+		return slices.Contains([]string{"undoOf", "Replay", "businessTarget", "resolveUndoReplay", "undoReplayGuard", "beginUndoReplay", "release", "undoReplayTaskGuard", "prepareUndoMove", "persistUndoPublication", "applyUndoReplay", "commitInverse"}, name)
+	case "internal/app/command_domain_route.go":
+		return name == "coordinateUndo"
+	case "internal/app/favorites_inverse.go":
+		return name == "prepareInverse" || name == "applyInverse" || name == "persistUndoFavorite"
+	case "internal/app/history_inverse.go":
+		return name == "prepareInverse" || name == "applyInverse" || name == "requestedUndoFilter" || name == "prepareUndoHistoryPublication" || name == "installUndoHistoryState"
+	case "internal/app/workspace_inverse.go":
+		return name == "prepareInverse" || name == "applyInverse"
 	case "internal/app/task_guard.go":
 		return name == "typedTaskGuard"
 	case "internal/app/history_read_result.go":
@@ -31,6 +36,7 @@ func undoAuthorityOwner(rel, name string) bool {
 }
 
 func undoSource(r *Report, rel string, file *ast.File) {
+	inverseRegistrySource(r, rel, file)
 	pairedPreferenceSource(r, rel, file)
 	preparedInstallSource(r, rel, file)
 	undoStagingSource(r, rel, file)
@@ -58,13 +64,28 @@ func undoSource(r *Report, rel string, file *ast.File) {
 					if owned {
 						allowed[typ.Name] = true
 					}
+					if it, ok := typ.Type.(*ast.InterfaceType); ok && rel == "internal/app/undo.go" {
+						for _, method := range it.Methods.List {
+							if len(method.Names) != 1 {
+								continue
+							}
+							if typ.Name.Name == "inverseAction" && method.Names[0].Name == "prepareInverse" || typ.Name.Name == "inversePlan" && method.Names[0].Name == "applyInverse" {
+								ast.Inspect(method.Type, func(n ast.Node) bool {
+									if id, ok := n.(*ast.Ident); ok && id.Name == "undoReplayIntent" {
+										allowed[id] = true
+									}
+									return true
+								})
+							}
+						}
+					}
 					if st, ok := typ.Type.(*ast.StructType); ok {
 						for _, field := range st.Fields.List {
 							for _, name := range field.Names {
 								if owned && ast.IsExported(name.Name) {
 									r.Violations = append(r.Violations, "inverse intent exposes state: "+rel)
 								}
-								if rel == "internal/app/undo.go" && typ.Name.Name == "undoHistory" && name.Name == "current" {
+								if rel == "internal/app/undo.go" && typ.Name.Name == "undoRuntime" && name.Name == "current" {
 									ast.Inspect(field.Type, func(n ast.Node) bool {
 										if id, ok := n.(*ast.Ident); ok && id.Name == "undoReplayIntent" {
 											allowed[id] = true
@@ -78,6 +99,9 @@ func undoSource(r *Report, rel string, file *ast.File) {
 				}
 			}
 			ast.Inspect(gen, func(n ast.Node) bool {
+				if id, ok := n.(*ast.Ident); ok && id.Name == "coordinateUndo" {
+					r.Violations = append(r.Violations, "global captures inverse coordinator: "+rel)
+				}
 				if id, ok := n.(*ast.Ident); ok && (id.Name == "undoReplayIntent" && !allowed[id] || id.Name == "undoFilterCheckpoint") {
 					r.Violations = append(r.Violations, "declaration leaks inverse authority or retired checkpoint: "+rel)
 				}
@@ -108,6 +132,9 @@ func undoSource(r *Report, rel string, file *ast.File) {
 			r.Violations = append(r.Violations, "inverse publisher has UI signature: "+key)
 		}
 		ast.Inspect(fn, func(n ast.Node) bool {
+			if id, ok := n.(*ast.Ident); ok && id.Name == "coordinateUndo" && !(rel == "internal/app/undo_commands.go" && name == "Replay" || rel == "internal/app/command_domain_route.go" && name == "coordinateUndo") {
+				r.Violations = append(r.Violations, "helper captures inverse coordinator: "+key)
+			}
 			if id, ok := n.(*ast.Ident); ok && id.Name == "undoReplayIntent" && (!undoAuthorityOwner(rel, name) || ui) {
 				r.Violations = append(r.Violations, "UI/helper/restore retains inverse intent: "+key)
 			}
@@ -135,7 +162,8 @@ func undoSource(r *Report, rel string, file *ast.File) {
 					}
 				}
 			}
-			if rel == "internal/app/undo_commands.go" && name == "undoState" {
+			checkUndoRuntime(r, n, rel, name)
+			if (rel == "internal/app/undo_commands.go" || rel == "internal/app/ui_state.go") && name == "undoState" {
 				if sel, ok := n.(*ast.SelectorExpr); ok && slices.Contains(append(slices.Clone(undoExecutionFunctions), "invokeCommand", "ExecuteUICommand", "userOperation", "checkpoint", "save", "persistPrefs", "historyOwnerGuard", "runTask"), sel.Sel.Name) {
 					r.Violations = append(r.Violations, "inverse query invokes business execution: "+key)
 				}
@@ -334,7 +362,7 @@ func pairedPreferenceSource(r *Report, rel string, file *ast.File) {
 	}
 	const owner = "internal/app/paired_preferences.go"
 	callers := func(name string) bool {
-		return rel == "internal/app/favorites_host.go" && name == "saveFavorites" || rel == "internal/app/undo_commands.go" && name == "persistUndoFavorite"
+		return rel == "internal/app/favorites_host.go" && name == "saveFavorites" || rel == "internal/app/favorites_inverse.go" && name == "persistUndoFavorite"
 	}
 	for _, decl := range file.Decls {
 		fn, _ := decl.(*ast.FuncDecl)
@@ -382,6 +410,117 @@ func pairedPreferenceSource(r *Report, rel string, file *ast.File) {
 					r.Violations = append(r.Violations, "helper/restore captures favorite paired publisher: "+rel+":"+name)
 				}
 			}
+			return true
+		})
+	}
+}
+
+// The immutable stacks and in-flight task have separate writers. Taking
+// an address of a runtime member would let a later callback replace it.
+func checkUndoRuntime(r *Report, n ast.Node, rel, name string) {
+	check := func(e ast.Expr, address bool) {
+		if e == nil {
+			return
+		}
+		if _, ok := ast.Unparen(e).(*ast.SelectorExpr); !ok {
+			return
+		}
+		text := selectorText(e)
+		if !strings.Contains(text, ".undoRun.") && !strings.HasSuffix(text, ".undoRun") {
+			return
+		}
+		if !address {
+			switch rel {
+			case "internal/app/undo_commands.go":
+				if name == "applyUndoReplay" || name == "release" || name == "prepareUndoMove" {
+					return
+				}
+			case "internal/app/undo.go":
+				if name == "pushUndo" && strings.HasSuffix(text, ".notice") {
+					return
+				}
+			case "internal/app/history_inverse.go":
+				if name == "applyInverse" && strings.HasSuffix(text, ".cancel") {
+					return
+				}
+			}
+		}
+		r.Violations = append(r.Violations, "inverse task state escaped its owner: "+rel+":"+name)
+	}
+	switch x := n.(type) {
+	case *ast.UnaryExpr:
+		if x.Op == token.AND {
+			check(x.X, true)
+		}
+	case *ast.AssignStmt:
+		for _, e := range x.Lhs {
+			check(e, false)
+		}
+	case *ast.IncDecStmt:
+		check(x.X, false)
+	case *ast.RangeStmt:
+		check(x.Key, false)
+		check(x.Value, false)
+	}
+}
+
+// The inverse table has one initializer and no writers afterwards. A helper
+// cannot retain its lookup method and bypass the normal preparation path.
+func inverseRegistrySource(r *Report, rel string, file *ast.File) {
+	if !application(rel) {
+		return
+	}
+	for _, decl := range file.Decls {
+		where := strings.TrimPrefix(rel, "internal/app/") + ":"
+		if fn, ok := decl.(*ast.FuncDecl); ok {
+			where += fn.Name.Name
+		}
+		ast.PreorderStack(decl, nil, func(n ast.Node, stack []ast.Node) bool {
+			id, ok := n.(*ast.Ident)
+			if !ok || len(stack) == 0 {
+				return true
+			}
+			parent := stack[len(stack)-1]
+			switch id.Name {
+			case "registerInverses":
+				if fn, ok := parent.(*ast.FuncDecl); ok && fn.Name == id && where == "command_domain_route.go:registerInverses" {
+					return true
+				}
+				if call, ok := parent.(*ast.CallExpr); ok && call.Fun == id && where == "command_registry.go:init" {
+					return true
+				}
+			case "inverseRegistry":
+				if spec, ok := parent.(*ast.ValueSpec); ok && where == "undo_registry.go:" && len(spec.Names) == 1 && spec.Names[0] == id && len(spec.Values) == 0 {
+					return true
+				}
+				if a, ok := parent.(*ast.AssignStmt); ok && where == "command_registry.go:init" && len(a.Lhs) == 1 && a.Lhs[0] == id && len(a.Rhs) == 1 {
+					if call, ok := a.Rhs[0].(*ast.CallExpr); ok && selectorText(call.Fun) == "registerInverses" {
+						return true
+					}
+				}
+				if sel, ok := parent.(*ast.SelectorExpr); ok && sel.X == id && len(stack) >= 2 {
+					call, direct := stack[len(stack)-2].(*ast.CallExpr)
+					if direct && call.Fun == sel {
+						switch where {
+						case "command_registry.go:valid":
+							if sel.Sel.Name == "HasPolicy" {
+								return true
+							}
+						case "command_registry.go:info":
+							if sel.Sel.Name == "Policy" {
+								return true
+							}
+						case "undo.go:undoReady", "undo_commands.go:resolveUndoReplay", "undo_receipts.go:undoOriginKind", "undo_receipts.go:undoOriginEffect", "workspace_undo_codec.go:loadUndo":
+							if sel.Sel.Name == "Lookup" {
+								return true
+							}
+						}
+					}
+				}
+			default:
+				return true
+			}
+			r.Violations = append(r.Violations, "inverse registry used outside its binding: "+where)
 			return true
 		})
 	}

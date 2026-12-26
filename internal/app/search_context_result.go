@@ -88,7 +88,7 @@ func (a *App) publishNearbyTarget(plan *nearbyRead, ask func()) bool {
 	from.Path = path
 	to.Phase, to.Path = "context-requested", hit.Path
 	target := func(body *bodySummary, page *feature.LifecycleSummary) cmdkernel.Target {
-		return cmdkernel.Target{Facts: cmdkernel.Facts{bodyFact.Of(body), feature.LifecycleFact.Of(page)}}
+		return cmdkernel.Target{Facts: cmdkernel.Facts{feature.BodyFact.Of(body), feature.LifecycleFact.Of(page)}}
 	}
 	return a.publishReadModel(plan.execution, "search.context.target.applied", target(&before, &from), target(&after, &to), ask)
 }

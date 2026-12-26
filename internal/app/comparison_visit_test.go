@@ -415,8 +415,8 @@ func TestReadingAComparisonCancelsAnUndo(t *testing.T) {
 	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{old.OID, next.OID}})
 	readRun(t, a, wait, "comparison.pin", cmdexec.Args{})
 	s, canceled := a.current(), 0
-	s.undo.cancel = func() { canceled++ }
-	defer func() { s.undo.cancel = nil }()
+	s.undoRun.cancel = func() { canceled++ }
+	defer func() { s.undoRun.cancel = nil }()
 	for i, command := range []struct{ id, args string }{
 		{"comparison.inspect", `{"target":"` + old.OID + `"}`}, {"comparison.inspect", `{}`}, {"comparison.swap", `{}`}, {"comparison.configure", `{"ignoreSpace":true}`},
 	} {

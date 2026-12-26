@@ -23,7 +23,7 @@ func TestCommandOutputPublishesActualPresentationAndRejectsStaleResult(t *testin
 	p.outputReading = cloneCommandReading(&reading)
 	complete, token := p.resultJSON, a.UIState().CommandOutput.ProjectionToken
 	undoCanceled := 0
-	a.current().undo.cancel = func() { undoCanceled++ }
+	a.current().undoRun.cancel = func() { undoCanceled++ }
 	r := a.invokeCommand("commands.output", "test", cmdexec.Args{Expanded: cmdexec.Bool(true), ProjectionToken: token})
 	facts := presentationFacts(r, "command.output.applied")
 	if r.Status != "completed" || len(facts) != 1 || r.Target == nil || feature.PanelFact.In(*r.Target).Panel != "command-output" || !feature.PanelFact.In(facts[0].After).OutputExpanded || feature.PanelFact.In(facts[0].After).OutputBytes != p.output.index.Len() || p.output.index.Len() <= commandPreviewBytes || p.resultJSON != complete || undoCanceled != 0 {

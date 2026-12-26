@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"testing"
 	"xggit/internal/bookmark"
+	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
 )
@@ -33,7 +34,7 @@ func TestFavoriteUndoRedoIndependentOfRecording(t *testing.T) {
 		t.Fatal(r)
 	}
 	toggleFavoriteForTest(t, a, s, bookmark.Bookmark{Kind: "tag", Target: "v1"})
-	if len(s.undo.future) != 0 || len(a.actions.Snapshot()) != 0 {
+	if s.undo.Len(true) != 0 || len(a.actions.Snapshot()) != 0 {
 		t.Fatal("redo branch or activity enabled unexpectedly")
 	}
 }
@@ -55,8 +56,8 @@ func TestUndoPreconditionsAndSessionIsolation(t *testing.T) {
 	for i := 0; i < undoCapacity+20; i++ {
 		s.pushUndo(undoCommand{kind: "favorite"})
 	}
-	if len(s.undo.past) != undoCapacity {
-		t.Fatal(len(s.undo.past))
+	if s.undo.Len(false) != undoCapacity {
+		t.Fatal(s.undo.Len(false))
 	}
 }
 func TestAppliedFilterBaselineAndDraftProtection(t *testing.T) {
@@ -76,7 +77,7 @@ func TestAppliedFilterBaselineAndDraftProtection(t *testing.T) {
 	p.timeline = p.timeline.WithAppliedFilter(&next)
 	s.pushUndo(undoCommand{kind: "filter", pageID: p.id, worktree: p.repo.Path, before: before, after: next})
 	p.timeline = p.timeline.WithQuery(requested.Query)
-	if len(s.undo.past) != 1 {
+	if s.undo.Len(false) != 1 {
 		t.Fatal(s.undo)
 	}
 	if _, reason := a.undoReady(s, false); reason != "" {
@@ -99,7 +100,7 @@ func TestAppliedFilterBaselineAndDraftProtection(t *testing.T) {
 		nextQuery.Path = ""
 		p.timeline = p.timeline.WithQuery(nextQuery)
 	}
-	installFilter(s, p, initial)
+	p.timeline = history.Inverse{}.Install(p.timeline, initial)
 	if p.timeline.Draft().Text() != "unsubmitted" || len(p.timeline.Query().Filters) != 0 || len(s.current().timeline.Hidden()) != 0 {
 		t.Fatal("filter install failed")
 	}
@@ -120,10 +121,10 @@ func TestClosePageUndoDescriptorIsIndependent(t *testing.T) {
 	s.pages.Append(p)
 	s.pages.SelectAt(1)
 	closePageForTest(t, a, s)
-	if s.pages.Len() != 1 || len(s.undo.past) != 1 {
+	if s.pages.Len() != 1 || s.undo.Len(false) != 1 {
 		t.Fatal(s.undo)
 	}
-	cmd := s.undo.past[0]
+	cmd := s.undo.At(false, 0)
 	{
 		nextFolds := p.timeline.Folds()
 		nextFolds["later"] = true
@@ -137,8 +138,7 @@ func TestClosePageUndoDescriptorIsIndependent(t *testing.T) {
 	reopened.awaitRestore(cmd.closed)
 	s.pages.Append(reopened)
 	s.pages.SelectAt(1)
-	s.undo.future = s.undo.past
-	s.undo.past = nil
+	s.undo = restoredUndoHistory(nil, s.undo.Entries(false))
 	if _, reason := a.undoReady(s, true); reason != "" {
 		t.Fatal(reason)
 	}

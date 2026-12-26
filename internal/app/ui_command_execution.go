@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"xggit/internal/feature/undo"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -98,12 +99,13 @@ func (a *App) executeUICommand(req UICommandRequest) cmdexec.Result {
 			return reject("unavailable", reason)
 		}
 	}
-	if d.handler == handleUndo && args.ProjectionToken != "" {
-		if s := a.current(); s == nil || args.ProjectionToken != a.undoState(s).Token {
+	if d.contract.result == feature.ResultUndo {
+		token := undo.Projection(args.DomainRaw)
+		if s := a.current(); token != "" && (s == nil || token != a.undoState(s).Token) {
 			return reject("invalid_target", "逆向栈已变化，请重新查询")
 		}
 	}
-	if req.sequence == nil && d.handler == handleUndo {
+	if req.sequence == nil && d.contract.result == feature.ResultUndo {
 		for _, run := range a.commands.sequences.live {
 			if run.plan.replay != nil && run.owner == a.current() {
 				return reject("unavailable", "组合撤销或重做仍在执行")

@@ -46,8 +46,6 @@ const (
 
 	availablePresentation feature.AvailabilityID = "reading-presentation"
 
-	availableUndo           feature.AvailabilityID = "undo"
-	availableRedo           feature.AvailabilityID = "redo"
 	availableRepositoryOpen feature.AvailabilityID = "repository-open"
 )
 
@@ -182,14 +180,6 @@ func buildCommandAvailabilityProfiles() map[feature.AvailabilityID]availabilityP
 		availablePresentation: base(availabilityCheck(func(a availabilityContext, d commandDefinition) string {
 			return a.readingPresentationAvailability(d.ID, a.page)
 		})),
-		availableUndo: {rules: []availabilityRule{closing, owner, availabilityFinish(func(a availabilityContext, _ commandDefinition) string {
-			_, reason := a.undoReady(a.owner, false)
-			return reason
-		})}},
-		availableRedo: {rules: []availabilityRule{closing, owner, availabilityFinish(func(a availabilityContext, _ commandDefinition) string {
-			_, reason := a.undoReady(a.owner, true)
-			return reason
-		})}},
 		availableRepositoryOpen: base(availabilityCheck(func(a availabilityContext, _ commandDefinition) string {
 			if a.chooseJob.Busy || a.exports.Slot().Busy {
 				return "请等待文件对话框结束"

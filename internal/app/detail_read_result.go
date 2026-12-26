@@ -290,7 +290,7 @@ func (a *App) publishCommandDetailResult(plan *detailReadPlan, result detailRead
 		before.Operation, after.Operation = e.Result.CommandID, e.Result.CommandID
 		after.Phase, after.Revision, after.Path = "body-"+status, plan.Comparison.New, result.SelectedFile.Path
 		body := bodySummary{Kind: "detail", Status: status, Revision: plan.Comparison.New, Path: result.SelectedFile.Path}
-		fact = cmdkernel.Effect{Kind: "page.body." + status, Before: cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&before)}}, After: cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&after), bodyFact.Of(&body)}}}
+		fact = cmdkernel.Effect{Kind: "page.body." + status, Before: cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&before)}}, After: cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&after), feature.BodyFact.Of(&body)}}}
 		lifecycle = &after
 	}
 	swap := func() cmdkernel.StateToken {

@@ -218,6 +218,7 @@ type session struct {
 	versionFilesJob         cmdexec.Slot
 	displayName             string
 	undo                    undoHistory
+	undoRun                 undoRuntime
 	unavailable             *savedSession
 	unavailableError        string
 	locateJob               cmdexec.Slot

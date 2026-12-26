@@ -88,9 +88,8 @@ func TestCommandUsabilityRemainingGroupSurvivesCurrentSnapshot(t *testing.T) {
 	if partial.NextUndo.GroupRemaining != 1 || partial.NextRedo.GroupRemaining != 1 || partial.NextUndo.Group.Count != 2 || partial.Digest == whole.Digest {
 		t.Fatal("partial group counted original size", partial)
 	}
-	s.undo.past = loadUndo(saveUndo(s.undo.past))
-	s.undo.future = loadUndo(saveUndo(s.undo.future))
-	s.normalizeUndoGroups()
+	s.undo = restoredUndoHistory(loadUndo(saveUndo(s.undo.Entries(false))), loadUndo(saveUndo(s.undo.Entries(true))))
+	s.undo = s.undo.Normalized()
 	if !reflect.DeepEqual(partial, undoState(s)) {
 		t.Fatal("current payload restore changed derived counts")
 	}

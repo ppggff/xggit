@@ -310,7 +310,7 @@ func TestNavigationOpenLeavesCommandLayerAndDoesNotCancelUndo(t *testing.T) {
 	a.commands.panel.open = true
 	a.selectPanelCommand("navigation.open")
 	cancelled := false
-	s.undo.cancel = func() { cancelled = true }
+	s.undoRun.cancel = func() { cancelled = true }
 	r := auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
 	if a.commands.panel.open || !a.navigator.Open() || cancelled || len(presentationFacts(r, "panel.closed")) != 1 || len(a.operationStore().Snapshot()) != 1 {
 		t.Fatal("navigator hidden under command layer or steered undo", r)

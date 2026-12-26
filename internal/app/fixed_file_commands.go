@@ -257,7 +257,7 @@ func (a *App) publishFixedFileNavigation(e *cmdexec.Execution, p *page, created 
 			bodyKind = "blame"
 			count = len(p.blame.Lines())
 		}
-		bodyFact.Set(&base.After, &bodySummary{Kind: bodyKind, Status: "ready", Revision: v.target.Target, Path: v.target.Path, Count: count})
+		feature.BodyFact.Set(&base.After, &bodySummary{Kind: bodyKind, Status: "ready", Revision: v.target.Target, Path: v.target.Path, Count: count})
 		if p.timeline.Len() > 0 {
 			base.After.ObjectIDs = []string{p.timeline.ID(0)}
 		}
@@ -353,10 +353,10 @@ func (a *App) coordinateFixedFileRestore(e *cmdexec.Execution) {
 	if !v.cachedPrimaryPublished && len(e.Kernel.Result.Receipts) > 0 {
 		last := e.Kernel.Result.Receipts[len(e.Kernel.Result.Receipts)-1]
 		for _, effect := range last.Effects {
-			if feature.LifecycleFact.In(effect.After) == nil || feature.LifecycleFact.In(effect.After).PageID != p.id || bodyFact.In(effect.After) == nil {
+			if feature.LifecycleFact.In(effect.After) == nil || feature.LifecycleFact.In(effect.After).PageID != p.id || feature.BodyFact.In(effect.After) == nil {
 				continue
 			}
-			body := bodyFact.In(effect.After)
+			body := feature.BodyFact.In(effect.After)
 			if body.Status == "ready" && (body.Kind == "history" || body.Kind == "blame") {
 				v.cachedPrimaryPublished = true
 			}

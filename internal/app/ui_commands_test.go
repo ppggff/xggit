@@ -271,7 +271,7 @@ func TestCommandStateReportsTreeExpansionAndGuardsUndoChanges(t *testing.T) {
 		t.Fatal("collapse is not represented in state", result)
 	}
 	token := a.UIState().Token
-	s.undo.past = append(s.undo.past, undoCommand{kind: "favorite", bookmark: bookmark.Bookmark{Target: "a"}})
+	s.undo = restoredUndoHistory(append(s.undo.Entries(false), undoCommand{kind: "favorite", bookmark: bookmark.Bookmark{Target: "a"}}), s.undo.Entries(true))
 	if a.UIState().Token == token {
 		t.Fatal("undo stack change missing from state guard")
 	}

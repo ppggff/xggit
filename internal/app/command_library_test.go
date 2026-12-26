@@ -71,7 +71,7 @@ func TestCommandLibraryCommandsDoNotExecuteTargetsOrCancelReads(t *testing.T) {
 	values := a.snapshotCommandPanel().Values
 	seq := p.primaryJob.Seq
 	canceled := 0
-	a.current().undo.cancel = func() { canceled++ }
+	a.current().undoRun.cancel = func() { canceled++ }
 	fp := viewerFingerprint(t, p.repo.Path)
 	r := auxiliaryRun(t, a, "commands.library.open", cmdexec.Args{Target: "history.search"})
 	if !a.commands.library.open || a.commands.panel.open || len(presentationFacts(r, "panel.opened")) != 1 || len(presentationFacts(r, "panel.closed")) != 1 {
@@ -92,7 +92,7 @@ func TestCommandLibraryCommandsDoNotExecuteTargetsOrCancelReads(t *testing.T) {
 	if r.Status != "completed" || !a.commands.panel.open || a.commands.library.open || !reflect.DeepEqual(values, a.commands.panel.values) || p.primaryJob.Seq != seq {
 		t.Fatal("opening existing form executed/reset draft", r)
 	}
-	a.current().undo.cancel = nil
+	a.current().undoRun.cancel = nil
 }
 
 func TestCommandLibraryFilteringCASAndRejectionAreAtomic(t *testing.T) {
@@ -213,10 +213,10 @@ func TestCommandLibraryUndoMetadataMatchesMixedConditionEffects(t *testing.T) {
 	a, p, wait, _, topic := referenceFixture(t)
 	runScope(t, a, wait, "only", topic, nil)
 	readRun(t, a, wait, "history.condition.remove", cmdexec.Args{Target: "include:" + topic})
-	scopeKind := a.current().undo.past[len(a.current().undo.past)-1].kind
+	scopeKind := a.current().undo.At(false, a.current().undo.Len(false)-1).kind
 	readRun(t, a, wait, "history.filter.add", cmdexec.Args{Path: "README.md"})
 	readRun(t, a, wait, "history.condition.remove", cmdexec.Args{Target: "all"})
-	filterKind := a.current().undo.past[len(a.current().undo.past)-1].kind
+	filterKind := a.current().undo.At(false, a.current().undo.Len(false)-1).kind
 	for _, spec := range a.UICommands() {
 		if spec.ID == "history.condition.remove" {
 			if scopeKind != "scope" || filterKind != "filter" || !slices.Contains(spec.Definition.Undo.Kinds, scopeKind) || !slices.Contains(spec.Definition.Undo.Kinds, filterKind) {

@@ -181,8 +181,8 @@ func TestPageOpenTagHandoffPrecedesSteering(t *testing.T) {
 	tt.Type("confirmed")
 	tt.Compose("候选", 2)
 	steered := false
-	s.undo.cancel = func() { steered = true }
-	defer func() { s.undo.cancel = nil }()
+	s.undoRun.cancel = func() { steered = true }
+	defer func() { s.undoRun.cancel = nil }()
 	r := a.ExecuteUICommand(a.pageExportRequest("tag.open", cmdexec.Args{Target: name}))
 	if r.Status != "rejected" || r.Error == nil || r.Error.Code != "input_in_progress" || steered || s.current() != p || s.pages.Len() != 2 || len(r.Receipts) != 0 || s.pages.At(0) != origin {
 		t.Fatal("tag navigation interrupted composition or published a page", r)

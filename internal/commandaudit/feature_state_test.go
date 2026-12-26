@@ -74,3 +74,34 @@ func TestFeatureStateIsPlainData(t *testing.T) {
 		}
 	}
 }
+
+func TestGenericStateInspectsConcreteRecords(t *testing.T) {
+	for _, tc := range []struct {
+		source  string
+		refused bool
+	}{
+		{"type local = sample.State[record]; type record struct{pages []string}", false},
+		{"type local = sample.State[record]; type record struct{page *saved}; type saved struct{refresh func()}", true},
+		{"type safe = sample.State[int]; type unsafe = sample.State[map[string]any]", true},
+		{"var inferred=sample.With(func(){})", true},
+		{"type generic[T any] struct{stack sample.State[T]}", true},
+		{"var _ = sample.Any", true},
+	} {
+		root := t.TempDir()
+		writeFile(t, filepath.Join(root, "go.mod"), "module xggit\n\ngo 1.27\n")
+		writeFile(t, filepath.Join(root, "internal/feature/sample/sample.go"), `package sample
+ type State[T any] struct {records []T}
+ func With[T any](v T) State[T]{return State[T]{records:[]T{v}}}
+ const Any=0`)
+		writeFile(t, filepath.Join(root, "internal/app/host.go"), "package app\nimport \"xggit/internal/feature/sample\"\n"+tc.source)
+		packages, err := appsource.LoadOwned(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var r Report
+		checkFeatureState(&r, packages)
+		if (len(r.Violations) > 0) != tc.refused {
+			t.Error(tc.source, r.Violations)
+		}
+	}
+}

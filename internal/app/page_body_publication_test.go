@@ -14,8 +14,8 @@ func bodyFacts(r cmdexec.Result) []bodySummary {
 	var out []bodySummary
 	for _, receipt := range r.Receipts {
 		for _, effect := range receipt.Effects {
-			if bodyFact.In(effect.After) != nil {
-				out = append(out, *bodyFact.In(effect.After))
+			if feature.BodyFact.In(effect.After) != nil {
+				out = append(out, *feature.BodyFact.In(effect.After))
 			}
 		}
 	}
@@ -53,8 +53,8 @@ func TestPageBodyPublicationsRealGitAndDetachedResults(t *testing.T) {
 			}
 			for _, receipt := range r.Receipts {
 				for _, effect := range receipt.Effects {
-					if bodyFact.In(effect.After) != nil {
-						bodyFact.In(effect.After).Path = "external"
+					if feature.BodyFact.In(effect.After) != nil {
+						feature.BodyFact.In(effect.After).Path = "external"
 					}
 				}
 			}
@@ -244,7 +244,7 @@ func TestPageBodyEmptyHistoryClearsModelAndRestoringConfigRejects(t *testing.T) 
 		t.Fatal("empty history retained old selection")
 	}
 	last := r.Receipts[len(r.Receipts)-1].Effects[0]
-	if bodyFact.In(last.After) == nil || bodyFact.In(last.After).Kind != "history" || feature.LifecycleFact.In(last.After).Revision != "" || feature.LifecycleFact.In(last.After).Path != "" {
+	if feature.BodyFact.In(last.After) == nil || feature.BodyFact.In(last.After).Kind != "history" || feature.LifecycleFact.In(last.After).Revision != "" || feature.LifecycleFact.In(last.After).Path != "" {
 		t.Fatal("empty body fact retained old identity", last)
 	}
 	p.awaitList(new(savedPage))

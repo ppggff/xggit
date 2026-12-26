@@ -7,7 +7,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -60,7 +59,7 @@ func TestCatalogWritePublicGitReloadRetainsSessionPagesRawAndInversePayloads(t *
 	a, p, ref, wait := catalogActivationFixture(t)
 	s := a.current()
 	readRun(t, a, wait, "favorite.set", cmdexec.Args{Kind: "commit", Target: p.commit.OID, Name: "real inverse", Enabled: cmdexec.Bool(true)})
-	if len(s.undo.past) == 0 || s.undo.past[len(s.undo.past)-1].origin == nil {
+	if s.undo.Len(false) == 0 || s.undo.At(false, s.undo.Len(false)-1).origin == nil {
 		t.Fatal("fixture has no actual inverse payload")
 	}
 	other := newPage(p.repo, "other retained page", "history")
@@ -68,7 +67,7 @@ func TestCatalogWritePublicGitReloadRetainsSessionPagesRawAndInversePayloads(t *
 	s.pages.Append(other)
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted current raw text"))
 	p.files = p.files.WithOptions(p.files.Options().WithFilter("keep reading filter"))
-	past, future := slices.Clone(s.undo.past), slices.Clone(s.undo.future)
+	past, future := s.undo.Entries(false), s.undo.Entries(true)
 	before := pageSnapshot(p)
 	count := len(a.commands.executions)
 	q := fileSelectionQueue(a)
@@ -77,7 +76,7 @@ func TestCatalogWritePublicGitReloadRetainsSessionPagesRawAndInversePayloads(t *
 	if r.Status != "completed" || !data.Validated || !data.CatalogChanged || data.ReloadTotal != 1 || data.Reloaded != 1 || len(a.commands.executions) != count+1 || len(presentationFacts(r, "repository.reloaded")) != 1 || a.current() != s || s.current() != p || s.pages.Len() != 2 || s.pages.At(1) != other || other.timeline.Draft().Text() != "foreign raw text" || p.timeline.Draft().Text() != before.Inputs.Text || p.files.Options().Filter() != "keep reading filter" || p.commit.OID != before.Commit {
 		t.Fatal("formal reload lost the actual source/reading/progress", r.Status, r.Error, data)
 	}
-	if !reflect.DeepEqual(s.undo.past, past) || !reflect.DeepEqual(s.undo.future, future) {
+	if !reflect.DeepEqual(s.undo.Entries(false), past) || !reflect.DeepEqual(s.undo.Entries(true), future) {
 		t.Fatal("reload replaced actual inverse payloads")
 	}
 	for _, task := range r.Tasks {
@@ -86,7 +85,7 @@ func TestCatalogWritePublicGitReloadRetainsSessionPagesRawAndInversePayloads(t *
 		}
 	}
 	readRun(t, a, wait, "history.undo", cmdexec.Args{})
-	if len(s.undo.future) == 0 || s.current() != p {
+	if s.undo.Len(true) == 0 || s.current() != p {
 		t.Fatal("real inverse stopped working after configuration reload")
 	}
 }
@@ -541,13 +540,13 @@ func TestCatalogWritePreparationFreezesParametersAndRetainsRunningUndo(t *testin
 	a, p, ref, _ := catalogActivationFixture(t)
 	s := a.current()
 	undoCanceled := 0
-	s.undo.busy = true
-	s.undo.cancel = func() { undoCanceled++ }
+	s.undoRun.busy = true
+	s.undoRun.cancel = func() { undoCanceled++ }
 	args := cmdexec.Args{Repository: ref.SourceID, Git: "git", Present: map[string]bool{"repository": true, "git": true}}
-	if _, err := a.resolveCatalogWrite("catalog.edit", args); err == nil || undoCanceled != 0 || !s.undo.busy || s.current() != p {
+	if _, err := a.resolveCatalogWrite("catalog.edit", args); err == nil || undoCanceled != 0 || !s.undoRun.busy || s.current() != p {
 		t.Fatal("preparation interrupted Undo or lost target")
 	}
-	s.undo.busy = false
+	s.undoRun.busy = false
 	favorite := true
 	args.Favorite = &favorite
 	args.Present["favorite"] = true

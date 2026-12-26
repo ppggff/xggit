@@ -75,7 +75,7 @@ func (a *App) catalogReloadTargetValid(v *catalogReloadIntent, target *catalogRe
 		return false
 	}
 	s, p := target.owner, target.page
-	if !a.sessions.Contains(s) || !s.pages.Contains(p) || s.current() != p || s.unavailable != nil || s.undo.busy {
+	if !a.sessions.Contains(s) || !s.pages.Contains(p) || s.current() != p || s.unavailable != nil || s.undoRun.busy {
 		return false
 	}
 	if !target.prepared {
@@ -163,7 +163,7 @@ func (a *App) coordinateCatalogReload(e *cmdexec.Execution) {
 		}
 		for _, receipt := range e.Kernel.Result.Receipts {
 			for _, effect := range receipt.Effects {
-				if feature.LifecycleFact.In(effect.After) != nil && feature.LifecycleFact.In(effect.After).PageID == target.page.id && (bodyFact.In(effect.After) != nil && bodyFact.In(effect.After).Status == "ready" || effect.Kind == "page.restored" && (target.emptySearch || target.page.kind == pagekind.Todo)) {
+				if feature.LifecycleFact.In(effect.After) != nil && feature.LifecycleFact.In(effect.After).PageID == target.page.id && (feature.BodyFact.In(effect.After) != nil && feature.BodyFact.In(effect.After).Status == "ready" || effect.Kind == "page.restored" && (target.emptySearch || target.page.kind == pagekind.Todo)) {
 					target.ready = true
 				}
 			}

@@ -107,7 +107,7 @@ func (a *App) resolveCatalogSource(id string, args cmdexec.Args) (*catalogSource
 			return nil, fmt.Errorf("同一来源的会话集合不唯一，原现场已保留")
 		}
 		seen[ref.SourceID] = true
-		if s.undo.busy {
+		if s.undoRun.busy {
 			return nil, fmt.Errorf("请等待撤销或重做结束，原来源已保留")
 		}
 		if s.current() == nil || s.pages.Len() == 0 {
@@ -145,7 +145,7 @@ func (a *App) catalogSourceOwnersValid(v *catalogSourceIntent) bool {
 				break
 			}
 		}
-		if original == nil || original.ref != ref || s.current() != original.active || s.unavailable != original.unavailable || s.undo.busy || !slices.Equal(s.pages.Snapshot(), original.pages) || !maps.Equal(s.workPages, original.workPages) {
+		if original == nil || original.ref != ref || s.current() != original.active || s.unavailable != original.unavailable || s.undoRun.busy || !slices.Equal(s.pages.Snapshot(), original.pages) || !maps.Equal(s.workPages, original.workPages) {
 			return false
 		}
 		for p, fence := range original.fences {

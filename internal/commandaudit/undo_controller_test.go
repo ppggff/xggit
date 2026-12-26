@@ -1,0 +1,90 @@
+package commandaudit
+
+import (
+	"strings"
+	"testing"
+)
+
+// Samples deliberately avoid the names of the application's local
+// variables. The type of the mounted value determines who may install it.
+func TestUndoStateHasOnlyItsPublishers(t *testing.T) {
+	samples := []struct{ source, reason string }{
+		{"v.stack = State{}", "replaces undo state"},
+		{"other := v; other.stack = State{}", "replaces undo state"},
+		{"*ptr = State{}", "replaces undo state"},
+		{"_ = &v.stack", "shares undo state"},
+		{"v.stack.Push()", "by Push"},
+		{"f := v.stack.Move; f()", "by Move"},
+		{"x := &v.stack; x.Seal()", "by Seal"},
+		{"v.stack.Linked()", "by Linked"},
+		{"v.stack.Normalized()", "by Normalized"},
+		{"v.stack.Summary()", ""},
+	}
+	for _, sample := range samples {
+		var r Report
+		checkFeatureControllers(&r, loadControllers(t, map[string]string{
+			"internal/feature/undo/state.go": `package undo
+ type State struct{}
+ func (*State) Summary(){}
+ func (*State) Push(){}
+ func (*State) Move(){}
+ func (*State) Linked(){}
+ func (*State) Normalized(){}
+ func (*State) Seal(){}`,
+			"internal/app/helper.go": `package app
+ import inv "xggit/internal/feature/undo"
+ type State = inv.State
+ type session struct{stack State}
+ func quiet(v *session,ptr *State){` + sample.source + `}`,
+		}))
+		found := strings.Join(r.Violations, "\n")
+		if sample.reason == "" && found != "" || !strings.Contains(found, sample.reason) {
+			t.Errorf("%s: %s", sample.source, found)
+		}
+	}
+}
+
+func TestUndoHandlersCannotBeCalledByUnrelatedCode(t *testing.T) {
+	for _, body := range []string{
+		"func helper(){f:=a.commitInverse; _=f}",
+		"func helper(){v.plan.applyInverse(a,e,v)}",
+		"func helper(){v.action.prepareInverse(a,v)}",
+		"func helper(){a.beginUndoReplay(v)}",
+		"func helper(){_ = coordinateUndo[Host]}",
+		"func helper(){s.undoRun.current=v}",
+		"func helper(){p:=&s.undoRun.busy;_=p}",
+		"func helper(){s.undoRun.generation++}",
+	} {
+		root := t.TempDir()
+		writeSource(t, root, "undo_commands.go", fixture+"\n"+body)
+		r, err := Scan(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(strings.Join(r.Violations, "\n"), "inverse") {
+			t.Error("unguarded", body)
+		}
+	}
+}
+
+func TestInverseRegistryIsBuiltOnceAndQueriedInPlace(t *testing.T) {
+	for _, body := range []string{
+		"var copied = inverseRegistry",
+		"var publish = registerInverses",
+		"func helper(){inverseRegistry=other}",
+		"func helper(){swap(&inverseRegistry)}",
+		"func helper(){lookup:=inverseRegistry.Lookup; _=lookup}",
+		"func helper(){inverseRegistry.Lookup(kind)}",
+		"func helper(){registerInverses(list)}",
+	} {
+		root := t.TempDir()
+		writeSource(t, root, "undo_commands.go", fixture+"\n"+body)
+		r, err := Scan(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(strings.Join(r.Violations, "\n"), "inverse registry") {
+			t.Error("unguarded", body)
+		}
+	}
+}

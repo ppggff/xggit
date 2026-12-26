@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"xggit/internal/feature"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature/search"
@@ -212,7 +213,7 @@ func TestWhichCodeSearchesAreRecorded(t *testing.T) {
 		var got *bodySummary
 		for _, receipt := range r.Receipts {
 			for _, effect := range receipt.Effects {
-				if v := bodyFact.In(effect.After); v != nil && v.Kind == "search" {
+				if v := feature.BodyFact.In(effect.After); v != nil && v.Kind == "search" {
 					got = v
 				}
 			}

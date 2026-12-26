@@ -582,9 +582,9 @@
       "reason": "阅读呈现命令的旧清单不再包含已由详情登记的放大操作。"
     },
     "internal/app/ui_command_execution.go:*App.executeUICommand": {
-      "digest": "f9bc2bf0cacaa38cc7766256680b675db126be4a29b49eb74e9e7d2109c52d8e",
+      "digest": "de38f02590489a69d2df528060dd5c7adcb6a5ac3da2a82a4a5922206047c2f1",
       "kind": "execution",
-      "reason": "正式路由准备原执行。无窗口下文件或历史选择在命令根结束后投递已登记任务，返回最终状态令牌。 传递调度器内部来源位到同一个命令准备流程。来源位不从 JSON 解码，保留原准入、任务与事实发布。 变更命令结算后依据当前页面协调定位，涵盖取消筛选和切换页面。只读查询和拒绝的请求不调度。 2026-12-24：执行对象的方法和字段随内核改名，合同、取消、收尾的先后不变；拒绝时的错误写明字段名。 2026-12-24：所属组合命令按类型附加，关闭来源面板的标志改名为 dismissSource，判断同步读取的两个目标改用取值函数。准入、执行和收尾的先后不变。 2026-12-24：结果改由 executionResult 取得，内容不变。 只有准入方法和拒绝错误改名，错误码和文字的取法不变。 准备被拒绝时错误码由 rejectionCode 取得，包装过的拒绝也保留原码；文字不变。 核对前台是否可用时带上已解析的参数，功能的规则可以据此判断；现有命令的规则结果不变，检查顺序、错误码和准备不变。 Asks the controller whether a restart is going on. That a check was started by the application is no longer an argument: the engine knows it while it runs the command. A command whose feature keeps it out of the history gets no record. That is the search in the settings, as before; everything else of the execution is the same."
+      "reason": "按已登记结果合同识别逆向准入，组合执行之前核对投影，阻止已有组合的同仓库重入，继续使用原正式路由。"
     },
     "internal/app/ui_command_execution.go:*App.trackUICommandTask": {
       "digest": "0caf9c7173c5262e26aea6f6c9d1c12a0d32861ba35b3d5b1565681b2d34855a",
@@ -657,9 +657,9 @@
       "reason": "B6: optional source-page close under captured owner guard and session/filter check; commits into original search root, no new operation. 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 2026-12-24：呈现设置事实改为按登记的种类读写，内容、条件和先后不变。 It asks for the live guard with the two values it already holds, instead of wrapping them in a history intent only for the call; the panel closes only for the page that replayed the record. Closes the panel of the original page under the same guard, revision and filter."
     },
     "internal/app/panel_coordination.go:*App.coordinateCommittedPanels": {
-      "digest": "29daccb795365c6d940da69ccd4fe63948f9aea0c810b32952def23e59d51e68",
+      "digest": "f868010320dd8f8c3d17a142c69d93e2477942a61aeb1fccfc785e40d5c960c2",
       "kind": "execution",
-      "reason": "只处理仍和提交前一致的导航面板，变化后的输入不被早先执行关闭。"
+      "reason": "面板协调仅观察原命令已提交的正文就绪状态，未成功读取不能提前触发后续页面动作。"
     },
     "internal/app/panel_coordination.go:*App.preparePanelCoordination": {
       "digest": "1225d16f22bc61c424566f3b3cac3fed101b360c515a68aecd177cb99383e1ac",
@@ -1007,9 +1007,9 @@
       "reason": "固定读取具体recentJob代次及原导航/选择身份，缺失或失效返回无效guard；不把当前页面指针相同当完整导航授权。 Takes the epoch of the window from the versions state; the lane and the generation are unchanged."
     },
     "internal/app/fixed_file_commands.go:*App.publishFixedFileNavigation": {
-      "digest": "50474f8d389cf0e45a72b0e2970b1cf7ef4be55cd43fa7057ea26cd2c187cae8",
+      "digest": "6c981e5ce45deef92bd00b29c5191098253f457bfad169d703efab00d5964ca6",
       "kind": "execution",
-      "reason": "发布固定文件读取核对原历史选集和页面任务，防止迟到结果替换新内容。"
+      "reason": "固定文件导航在已准备的目标中增加原顺序的正文事实，内容就绪后由原命令发布。"
     },
     "internal/app/fixed_file_commands.go:*App.resolveFixedFileNavigation": {
       "digest": "5edd497a5851c169d57280853d1af6190cca9801fb97ef2998a877e9433cc308",
@@ -1022,9 +1022,9 @@
       "reason": "H20：Tag以实际固定对象/名称匹配的已加载payload报告ready，避免把identity成功当正文成功；原固定文件逻辑保持。 2026-12-23：Blame 是否就绪由槽位的已显示标志决定，空文件也算已读到。 2026-12-23：等待恢复的判断合并为一个查询，各类页面的就绪条件不变。 2026-12-23：搜索页未重建的存档改从首层槽位读取，就绪条件不变。 2026-12-23：Blame 是否读到改问 State.Shown，条件不变。 各类型的判断移到类型表，没有这项能力的类型仍返回假。"
     },
     "internal/app/navigation_receipts.go:*App.consumeNavigationReceipt": {
-      "digest": "19c2a5288c9d06850ef8b16e06b0d5c7a137c3ce24a7c9f32bf35c6a8ed5288d",
+      "digest": "388d2bff6af77fedb5f8be7fbf887fba65a77f6bd54e8bce2ed1b1da10e5b9fe",
       "kind": "execution",
-      "reason": "回执消费校验原序号、前台归属和实际选集，按目标去重后更新最近访问。"
+      "reason": "导航只消费已发布正文事实，原仓库处于逆向读取时不新增访问轨迹。"
     },
     "internal/app/navigator_recent.go:*App.openRecentPage": {
       "digest": "8a09b97afb3bb80e294af764f9891249f192688f399456bff98d34750087006d",
@@ -1232,9 +1232,9 @@
       "reason": "再核查 unavailable目标的原session及原快照指针；安装前关闭/替换placeholder使迟到失效，实际安装之后新owner/page仍严格复核Source/Store，不复活已关闭来源。以导航成员身份复核原仓库、占位和目标页。 Reads the catalog through the engine of its feature; the function is otherwise the same. The route of the catalog tells whether the source is still reached the same way: same store, same source, profiles and choice, and an open application."
     },
     "internal/app/catalog_activation_commands.go:*App.coordinateCatalogActivation": {
-      "digest": "678b571805f3cb68f9683debbde7e330b99c4d092388a6351cbfa6d05ded7d28",
+      "digest": "b8f729d9c4cf4a9d803010864d9cb3dae1afa4cafe253e96f05eb05b36c70940",
       "kind": "execution",
-      "reason": "只在实际正文/标签ready收据后协调；仅快照明确未应用的空搜索允许身份恢复完成，不从搜索存档尚未放入槽位的瞬间误认已应用搜索成功。 接受所属页已就绪的发布，Todo 的身份恢复回执足以继续原激活。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：读取过程、正文结果事实改为按登记的种类读写，内容、条件和先后不变。 页面类型改用同名同值的具名常量，取值和比较不变。"
+      "reason": "激活目录只读取原执行回执中的正文事实，和原页面、阶段及内容一致才继续激活。共享事实仍使用原来的次序和类型。"
     },
     "internal/app/catalog_activation_commands.go:*App.finishCatalogActivation": {
       "digest": "7d12a2457870d7fabde38139d73fc7ed7e3b08d208f57fb7ac35b738d010c216",
@@ -1302,9 +1302,9 @@
       "reason": "D2b2W: 验证任务仅接受原catalog.job和准入代次，目录revision/原面板/草稿变化拒绝；未保存时不可借其它槽发布。 The fence names the same submission. The guard before the save comes from the change and is spelled the same; the rest is unchanged."
     },
     "internal/app/catalog_write_commands.go:*App.catalogWriteValid": {
-      "digest": "3109c8a2c687d7c34027eef609d75621fe702f781df592ee0f813d99ef2374b3",
+      "digest": "b2a1a13a8e1bf3653bcdac7a7e638c044d50be2c86bc06cfc099e5f7241e333d",
       "kind": "execution",
-      "reason": "D2b2W: 保存前固定Store/revision/原面板草稿及Undo忙碌拒绝；保存后由来源与逐目标读取围栏管理，不用迟到回调覆新页面。 The engine compares the window with what submitted the entry, for a command from the window only. The catalog judges the store, the revision and the draft with the same messages; a running undo is judged here as before."
+      "reason": "实际写目录前再次核验各受影响目标的逆向任务，防止准备后发生的变化被覆盖。"
     },
     "internal/app/catalog_write_commands.go:*App.continueCatalogWrite": {
       "digest": "da93bca7076298bb306980440e635a4977442a69c6f9155d121e344049bb0880",
@@ -1357,14 +1357,14 @@
       "reason": "目录来源键合并历史选择版本与已应用查询，查询本身不会启动读取。"
     },
     "internal/app/catalog_source_commands.go:*App.resolveCatalogSource": {
-      "digest": "08dd64050eb3e25a491f6a7f4bb7046952c347ebdcdf39b66651856ccefc27a3",
+      "digest": "24d6a89d54cf5cc9a8facff456c6e5c1e37d9b642084ff65b4ab4043a3ffabf3",
       "kind": "execution",
-      "reason": "D2b3准备阶段：参数/目录/草稿候选与原Entry完整runtime owner/页/工作区集合深拷贝及固定Binding，忙Undo拒绝不取消；Select保留canonical/最后linked reading，显式程序/端点字段只在未明确选profile时脱离共享选择。不执行/保存，两个公共ID仍待完整接线。对照可见顺序、隐藏工作树和实例，捕获的页面切片可独立保留。 The rule it asks has a new name. What the window showed is remembered by the engine: only repo.source.configure can use up the draft, when it is on screen and is what the command saves. The catalog prepares the source, from the arguments or from the one that was chosen. The place of a saved reading still replaces that of a chosen source. The sessions that change are collected here as before."
+      "reason": "来源准备阶段从每个受影响仓库读取逆向忙碌状态，只拒绝冲突，不提前取消任务。"
     },
     "internal/app/catalog_source_commands.go:*App.catalogSourceOwnersValid": {
-      "digest": "36a8a5bfa1056aa5571a585e6aaa4063502c78b3c693c418f4452f93e9a399ee",
+      "digest": "91e7df8342f57f7c18b4a0813fd879cd98f584660448f8981c9e1f5e8230bb60",
       "kind": "execution",
-      "reason": "D2b3准备阶段：核实原Entry完整source owner集合、精确指针/源代次/page incarnation/活跃页/工作区与业务reading版本，替换/关闭/新owner拒绝；不借原文变更否定原目标。仅准备合同，未冒充公共执行验收。对照可见顺序、隐藏工作树和实例，捕获的页面切片可独立保留。 Asks the change for the entry; the comparison is the same."
+      "reason": "修改目录来源前复核原仓库、活动页、可用状态、标签和逆向任务，不能覆盖刚启动的读取。"
     },
     "internal/app/catalog_reload_commands.go:*App.beginCatalogReloadReading": {
       "digest": "16999b47c5ea71524367b30793854f08ed85a27f15d688ed3ba07b1aa362f4fe",
@@ -1372,14 +1372,14 @@
       "reason": "H3b3a：多owner已安装快照的必要正文沿原e/父任务重建，原target校验/empty-search协调保持。 2026-12-23：目标页面必须仍有未开始的存档才开始读取，围栏其余条件不变。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。"
     },
     "internal/app/catalog_reload_commands.go:*App.catalogReloadTargetValid": {
-      "digest": "ae3b8a1570ec43eb210645f1b7e9b2f99828d97646bc683950738fa37fbb7eed",
+      "digest": "6de60c6f45935fdf6c138e17e8d8f33fffba56fc50d51e70a013bcf2b620f369",
       "kind": "execution",
-      "reason": "目录重载核对页面守卫、历史选择版本和查询摘要，阻止换页后向旧目标发布。"
+      "reason": "目录重载核对会话、当前页和来源，逆向读取期间仍拒绝重载，忙碌标志来自该仓库的运行状态。"
     },
     "internal/app/catalog_reload_commands.go:*App.coordinateCatalogReload": {
-      "digest": "a938aa4a1798b656be8bdf4a2c4e42d692369dc3d7ff219d23137f8f956114ab",
+      "digest": "cd4d81da5b0110e1b32b7cba37a097264c6939bdccc8011fadf8f0918e05914a",
       "kind": "execution",
-      "reason": "D2b3重载抽取：只从本根实际body-ready/明确未应用空搜索恢复收据标记各目标主阅读，不凭处理器调用或metadata判完成。 Todo 完成 Git 身份恢复即可结算其页面数据，仍须匹配原来源、原任务与页面。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：读取过程、正文结果事实改为按登记的种类读写，内容、条件和先后不变。 页面类型改用同名同值的具名常量，取值和比较不变。"
+      "reason": "目录重载只从原命令和目标页的正文回执确认已读内容，失败时不代为重放页面操作。"
     },
     "internal/app/catalog_reload_commands.go:*App.installCatalogReload": {
       "digest": "34f6b633ce628c850e7f40a7a62a1b1a4440baac306289aec5c89934efeed7a1",
@@ -1412,9 +1412,9 @@
       "reason": "D2b3重载抽取：脱离共享引用的单页快照编码迁入读取生命周期，实际Undo载荷仍保留在原session，不改为日志/保存重建。"
     },
     "internal/app/session.go:captureSessionReading": {
-      "digest": "07cfedcbf67a7c196174d67fb3632310a5115cf66868431d3948872dcfdfde41",
+      "digest": "4a2adbadfa3d39ad1e074cd7614805c50a4c5cc40914a0e51d3794a96ae1aca4",
       "kind": "execution",
-      "reason": "保存会话阅读从现有历史位置和页选择取得，只描述已安装内容。"
+      "reason": "保存会话读取独立栈副本，分别编码两侧的真实载荷，与当前活动页和访问轨迹一同保存。"
     },
     "internal/app/catalog_source_snapshot.go:prepareCatalogSourceReading": {
       "digest": "f648965733b65d216a33345ba1ed22e6c53419162bee6988bca03f19b6d5c76c",
@@ -2287,54 +2287,39 @@
       "reason": "F：逆向组合只认undo.applied/redo.applied真实事实；failed正文或busy/UI变化不计完成前缀，普通组合合同保持。"
     },
     "internal/app/ui_state.go:undoState": {
-      "digest": "0dc63e3e7257a47e7236e3baec1d8bcbeb6fe6a74c5b4f15c94fdc02612a2428",
+      "digest": "3e78d24e300dd8be7a642a3243c83b21249c3ed40c1d11da5cb7157ba8ea0e42",
       "kind": "execution",
-      "reason": "F：纯读取两栈端点/组剩余数量及已有真实载荷摘要，克隆公开关联，不触发逆向、保存或恢复。"
+      "reason": "仓库查询只计算栈摘要和运行忙碌状态，不公开原始逆向载荷，不触发恢复。"
     },
     "internal/app/undo.go:*App.undoReady": {
-      "digest": "3f08213c0c6beab8389c5184c77f7a07533c1c9b855f2e5697a85d368f3f0c85",
+      "digest": "f5eee945be70d63d5f633d127c584b87744af27c910c1d1df021bbed5f41121d",
       "kind": "execution",
-      "reason": "撤销可用性核对历史状态与读取就绪条件，不提前切换范围。"
+      "reason": "在原仓库读取独立的栈顶，先检查忙碌、空栈和大小，再用已登记实现核对种类及实时前置条件。"
     },
     "internal/app/undo_commands.go:*App.applyUndoReplay": {
-      "digest": "5ff7b607beb2f84deb94636efe3ab48b402503efea7d79dfe9480d25f6e2ce32",
+      "digest": "8b2e92e47fb9fd69c55b4883ca1cd77a3651b698410bc806c72d795eed58e16f",
       "kind": "execution",
-      "reason": "H3b3a：关闭页实际逆向重建明确原e/父任务；真实载荷/栈移动/保存和required屏障保持，正文失败沿原根结算。 F1b逐项复核：favorite逆向先预检实际undo/redo effect再外部保存，避免合同拒绝先写盘；其余实际read/stack/prefix语义保持。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。撤销关闭时按原序号插回新实例并选中，重做沿用原邻页规则。 撤销或重做按同一导航候选发布页面效果和移动栈，第一次检查点包含已恢复输入。 2026-12-24：逐项核对：撤销、撤销投影改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：收藏、撤销、工作区事实改为按登记的种类读写，内容、条件和先后不变。 Finds a favorite with bookmark.Index, which compares as before. The rest of undo is unchanged."
-    },
-    "internal/app/undo_commands.go:*App.newUndoReplayExecution": {
-      "digest": "4c3c8287253d838a107605c768185e26b0837634bfd6184905dce1b43a2bfdbc",
-      "kind": "execution",
-      "reason": "F：固定原owner/目标/Binding建立正式根，终态清理busy/cancel/current及可写对象引用，失败提示不推造逆向完成。 2026-12-24：准备好的目标改存执行的唯一目标字段，合同、守卫和收尾不变。 执行改由 cmdexec.New 建立，交入同一个撤销目标，之后不能替换；内核、结果和收尾不变。"
-    },
-    "internal/app/undo_commands.go:*App.persistUndoFavorite": {
-      "digest": "7ed1afaea216f7723214c0c3c7867244bfd1e03abd9193e0a238a6fef966dfe7",
-      "kind": "execution",
-      "reason": "F：先flush原workspace并准备纯值配对快照，再写实际settings；候选载荷不捏造Latest收据，启动依文件hash直接安装，失败前不改RAM/栈。 F1b逐项复核：复用有界配对数据准备/写入，原workspace/store绑定必须保持；原真实栈移动及清未发布latest保持，候选组合摘要按原身份不虚构成功。基于可见仓库成员或下标验证归属，保留原持久化目标。 2026-12-24：逐项核对：撤销改用按类型的取值函数读取，条件、写入和先后不变。"
+      "reason": "正式执行再次核对逆向守卫和投影，登记任务代次与当前意图后交给准备好的所属功能。"
     },
     "internal/app/undo_commands.go:*App.persistUndoPublication": {
       "digest": "106adccb4d4d1104d75d7a60ab824423da5b8db08acc40146c7292ee3677f5ee",
       "kind": "execution",
       "reason": "G2c2：删除scope.applied冗余标志，actual undo.applied/配对快照发布仍为业务成功事实；不从记录文字生成逆向。"
     },
-    "internal/app/undo_commands.go:*App.prepareUndoHistoryPublication": {
-      "digest": "549d884c8ede729ebe7c777cbdce63b99d20d55c4f3fc3d9b7c76a93be7c9b0d",
-      "kind": "execution",
-      "reason": "F：仅原待执行filter/scope目标可准备逆向事实，匹配实际历史任务；不以失败正文、handler调用或日志文字判定成功。 F1 2026-11-14: Include explicit range mode in scope undo receipt. 2026-12-24：逐项核对：撤销改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：引用范围事实和撤销的状态摘要拆成两句，摘要仍取自同一个范围。"
-    },
     "internal/app/undo_commands.go:*App.prepareUndoMove": {
-      "digest": "abcf5d532c386b05f9dc7e37b882693a89db722123c4d6ede6917478e449ab42",
+      "digest": "b2476d5a6a0b71ceeb4b335fa52083d5326ba758191caeee6871c22ae7e637d5",
       "kind": "execution",
-      "reason": "F：发布前验证原意图/栈端点/组合/上下文，准备精确反向位置与原关联；单次非失败模型swap移动真实载荷并绑定本次receipt。 2026-12-24：逐项核对：撤销、撤销投影改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：撤销事实改为按登记的种类读写，内容、条件和先后不变。"
+      "reason": "先验活动执行、上下文、原栈与业务目标，按真实新旧栈生成事实，在唯一提交闭包中同步换栈、标记应用并释放忙碌状态。"
     },
     "internal/app/undo_commands.go:*App.resolveUndoReplay": {
-      "digest": "f5b2106ad8ea6a23a88e9b9532321b410cd654d70059f3cab44825f70ad59d20",
+      "digest": "fcc06de0518010e607c003e3b3cae041440f70344c83ba8a6fb37890a7844fb3",
       "kind": "execution",
-      "reason": "重放准备从当前历史值捕获回退基线，仍在正式撤销执行中重读。"
+      "reason": "核对前台仓库、版本、存储和载荷，按需绑定原连接与协作输入交接。准备失败不改变已发布栈。"
     },
     "internal/app/undo_commands.go:*App.undoReplayGuard": {
-      "digest": "15ff30d0291f57b8f5738ddcd7c99054fdd3201d2383b5201594bee9f3a2452a",
+      "digest": "0ed95e2d539a537324a7cbda1fdb0f9a9e0a3f8e305f128d0b00c22a7539882b",
       "kind": "execution",
-      "reason": "F：验证原workspace Store、来源epoch、page实例、代次及方向栈端点/载荷/组/业务key，替换关闭/后来草稿使迟到结果失效。以本会话成员及主槽验证逆操作身份。 安装关闭逆向前验证连续选中原场景和页面身份空闲；恢复读取仍验证原实例、栈和任务代次。 2026-12-24：撤销事实改为按登记的种类读写，内容、条件和先后不变。"
+      "reason": "再核对存储、会话、焦点、页面实例、当前逆向意图和实际端点，应用前另核对业务状态键，拒绝迟到结果。"
     },
     "internal/app/undo_commands.go:*App.undoReplayTaskGuard": {
       "digest": "688ff3ef3885d8c36abc50dc92fa66b4fb73770cdcdb0fe7bbb59952a293665f",
@@ -2342,24 +2327,9 @@
       "reason": "F：沿原意图验证job所属页与原任务代次，额外固定inverse代次及具名lane，不允许任意job消费逆向结果。"
     },
     "internal/app/undo_commands.go:*App.undoState": {
-      "digest": "fa9fc954c0943801fd1b49229aa4d7a53ea197e1a0de3f52f4234e9cfd110f85",
+      "digest": "0227799f0b046dfb1c6c2bda6d5427fa59d0cdaefd21bd05a474a9d77f4099e8",
       "kind": "execution",
-      "reason": "F：纯组合run/source epoch/栈摘要/代次/busy生成标量运行token，不分配history身份、不调用执行器或保存。"
-    },
-    "internal/app/undo_commands.go:cloneUndoPayload": {
-      "digest": "46ea1efd5936fda87bb7332b65d11298a0f7ee3c97b0c4e37d761e6b27cc7e81",
-      "kind": "execution",
-      "reason": "F：脱离复制原逆向四载荷/Query/map/关联/关闭描述，保留nil与空值区别，确保payload key不变。 2026-12-24：撤销来源引用的复制函数移回应用包，复制内容不变。"
-    },
-    "internal/app/undo_commands.go:installUndoHistoryState": {
-      "digest": "aa72941ebfbb1e6e1489dc372147d8825214668cebabe9db38980290357e3e50",
-      "kind": "execution",
-      "reason": "撤销安装恢复历史查询、引用、草稿与折叠，不把后台未成功的目标当作基线。"
-    },
-    "internal/app/undo_commands.go:sameUndoGroup": {
-      "digest": "e957256a490095f9dcb6e1babd66bed051b787cdc5a0259500af56c6ba63a1ca",
-      "kind": "execution",
-      "reason": "F：只比较独立组值身份，不从日志或原组合定义推导逆向载荷。"
+      "reason": "版本令牌由运行、仓库、命令代次、逆向代次、摘要与忙碌状态生成，只反映本次观察。"
     },
     "internal/app/workspace_state.go:*App.checkpoint": {
       "digest": "821442068c4a0a452f9612945cde9caf29c375f8bc7b613136df26f119bae791",
@@ -2678,8 +2648,8 @@
     },
     "internal/app/ui_commands.go:buildCommandDefinitions": {
       "kind": "execution",
-      "digest": "d58b4147882cac338b49c0728da41363c92c32f388f09574f5a80fbac3b1168f",
-      "reason": "原列表顺序中改用已登记的导航、目录和版本文件定义，保留必选页面的统一补全。"
+      "digest": "7db5ebd95cea3ff8572aeea630f302fa01ce4719925101b896a0d7e59addba93",
+      "reason": "命令目录在原位置引用功能登记的撤销与重做声明，外部顺序、可选版本参数和动作名保持一致。"
     },
     "internal/feature/command.go:Admission.Foreground": {
       "digest": "6a8a6cfdd407fd03d9d51ffd0ae407c0f3ca60b031e3d6d2984059fba2efa91a",
@@ -2692,14 +2662,14 @@
       "reason": "G2b2a：只允许三项明确准入类型；零值/未知不能借默认豁免可用检查。"
     },
     "internal/app/command_registry.go:commandUndo.info": {
-      "digest": "851f31278d55eb2a58f90fe45fcfeee08d8df7a5c193d978d7bf6afe59fa9094",
+      "digest": "b1b8ecd0eb352dd5ffc3f7cafaa8ae3c731bfa3338fbfd1ea704a4ba244a4fe1",
       "kind": "execution",
-      "reason": "G2b2a：六类纯策略返回原载荷kind/成功条件文案及独立slice，不生成实际Undo、不读取日志或状态；none也必须显式。 2026-12-23：引用范围命令取代未读完的筛选并一起生效时产生筛选撤销项，合同如实列出 filter 与 scope 两类；只返回静态说明。"
+      "reason": "撤销说明取已登记策略的副本，保留无撤销模式，外部改种类列表不会更改注册信息。"
     },
     "internal/app/command_registry.go:commandUndo.valid": {
-      "digest": "7a8a7a64960355cc0ccb8c4461f395182cda1ebd6db42c6071f6d8d0a476af5a",
+      "digest": "62ec5ad4abb565b0f4aab8f4a71fa1261b8a14e89e8bafcf6831245a29b90b03",
       "kind": "execution",
-      "reason": "G2b2a：限制明确none/favorite/filter/condition/scope/close-page，未知或空值不能默认视为不可撤销而隐去合同。"
+      "reason": "命令声明只接受明确无撤销或登记过的策略，空字符串与未知策略不能当作默认值。"
     },
     "internal/app/app.go:*App.working": {
       "digest": "037a53e269c53a7871381eef29344fad37292e2471d3df063cd2ca7ab069e48c",
@@ -2792,9 +2762,9 @@
       "reason": "G2c2：正式执行持有运行kind和深拷贝筛选引用基线/域owner，终态清理；观察器无业务引用，不保存、不恢复动作。 F1 2026-11-14: Capture reference baseline from lifecycle origin, so background operations do not borrow foreground scope. 筛选引用在命令准入处按生命周期来源页捕获，之后的读取可在后台交付。 2026-12-23：不再在准入处捕获引用选择。撤销基线改取原页面已生效的范围，与前台无关，因此后台交付同样正确。 2026-12-24：所属仓库按类型附加，执行结束时取下，时机不变。"
     },
     "internal/app/command_steering.go:*App.prepareCommandSteering": {
-      "digest": "48665ecc567d3261988e6240552858ee89a29bdc7b328f54fd15bdca785de6b4",
+      "digest": "496a89ac9bf03b5fa6e60353f0f9ab70858e9f4cd42268113086baee89035346",
       "kind": "execution",
-      "reason": "At admission use the prepared lifecycle when deciding whether to cancel an undo. Preserve the existing repository, foreground and workspace guards."
+      "reason": "转向时仍按原仓库范围与应用控制约定取消冲突读取，回调只取自活跃的逆向运行状态。"
     },
     "internal/app/history_selection_execution.go:*App.applyHistorySelection": {
       "kind": "execution",
@@ -3073,8 +3043,8 @@
     },
     "internal/app/workspace_commands.go:*App.applyWorkspace": {
       "kind": "execution",
-      "digest": "ee223c23a2a778c951a48e2edb0b806b03c11c2dbff3c2b00738fd9f08e38de1",
-      "reason": "校验原标签和关闭范围，逐页交还原生状态和准备撤销，在一次应用事务中发布并登记每个关闭页面。 2026-12-23：激活页面或仓库时仍只为未开始的恢复启动读取。 2026-12-24：逐项核对：工作区、撤销投影改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：工作区事实改为按登记的种类读写，内容、条件和先后不变。 2026-12-24：登记撤销改为调用函数 stageUndo，仍在原发布的替换步骤内。 页面类型改用同名同值的具名常量，取值和比较不变。 It asks for the live guard with the two values it already holds, instead of wrapping them in a history intent only for the call; the list of open pages is still checked beside it."
+      "digest": "d92a0482dce7b2f8d9a6da7e15ee4335419f85df6b2b4e54b897cdf9e5d37cef",
+      "reason": "关页仍在原命令完成交换时登记可恢复的页面，已有逆向运行时不产生新的逆向项。"
     },
     "internal/historyread/restore.go:Restore": {
       "digest": "eb45146fb1caf19245dfd0fdf63e320732562ca9bd56f53fe95316775eeebaf8",
@@ -4752,9 +4722,9 @@
       "reason": "从当前页面类型取版本化身份、来源与有界摘要，禁止命令项写入最近列表。"
     },
     "internal/app/navigation_receipts.go:*App.rememberExplicitComparison": {
-      "digest": "e79d42b18d960cc1dc69e315f6bf22ce264b8166aec999524aab88dbe84d0c5c",
+      "digest": "4a60500127e64b1a322bae741bfc929af7d926d6f941c5984bd882b34563ecfe",
       "kind": "execution",
-      "reason": "仅在完成比较的当前会话用公共比较身份生成最近记录。 It asks historyread.FixedRevision itself; the wrapper that only called it is gone."
+      "reason": "保留比较页面访问前核对原仓库与活页，逆向忙碌时不生成显式比较轨迹。"
     },
     "internal/app/navigator_actions.go:*App.rememberLoadedReadingPage": {
       "digest": "fa9a562ea32c50b3cb04a39b6166af732eaa9bdcd546c3db776ba055da6e8252",
@@ -7772,9 +7742,9 @@
       "reason": "派发前冻结选集代次、文件范围和重命名跟随选项，单项快速读取仍有原限制。"
     },
     "internal/app/detail_read_result.go:*App.publishCommandDetailResult": {
-      "digest": "d7510d2e9e94e4435b4b6b5b8349281ed1bb5da74f839540c66110d4968c8e5d",
+      "digest": "e71cfd7926e19dcd0eb47ecfc162c59ceb862ac9a9abf6142e15b9ed3ff734d1",
       "kind": "execution",
-      "reason": "比较目标和内容通过后才按原执行发布回执，失败保留可回退的模式和侧别。"
+      "reason": "详情在原任务的守卫内发布，正文事实移至中立包，状态、种类和前后所有者不变。"
     },
     "internal/app/detail_requests.go:*App.readCommandDetail": {
       "digest": "1384e05e00689f5f7903a9310bc9d6a6b8f924361ee25a1b794be8f3a8d304fa",
@@ -7868,13 +7838,13 @@
     },
     "internal/app/history_read_result.go:*App.prepareHistoryRead": {
       "kind": "execution",
-      "digest": "fe153396bb68ef181f26a067b2a52c529f1cf87564a34c8e2821ba43bd62ea92",
-      "reason": "准备历史请求时冻结查询、来源、保存位置和原页选集，区分扩展、完整替换及恢复。"
+      "digest": "19c6073170064dfa0e80435d4f3c5ff319c9cbb5340bf65167c6457621aceb32",
+      "reason": "主历史读取只为真实正向操作留撤销和访问记录，逆向查询走所属计划，重试与恢复的优先顺序保持原样。"
     },
     "internal/app/history_read_result.go:*App.publishCommandHistoryResult": {
-      "digest": "bac77f37854f4c57e17eb8aa8781152a30cc3bf2dd90e9f401cd55bee25d9501",
+      "digest": "f09ced323f4a04d0f807764fa15125f4413ca66512d9c364ce40d1ea516757f0",
       "kind": "execution",
-      "reason": "H27：匹配原索引/Query，沿原task同时发布真实窗口及Undo逆向移栈；配对保存失败保已应用前缀且停跟读，无空成功收据。 F1c逐项最终复审：原执行发布前校验必要逆向合同、准备真实筛选payload；只在原task commit交换内显式e暂存，实际body.ready消费，失败/快照无新栈。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 history.order 仅在主读取成功时与窗口一起提交 reading.configuration.applied，取消、失败和后续补读不伪造排序效果。 2026-12-23：删除条件的配置回执与排序一样，随成功的读取一次提交，取消和失败不再声称已应用；引用范围的删除仍由范围回执表示。提交守卫不变。 2026-12-23：撤销基线改为值，记录资格仍由 recordUndo 决定，发布内容与守卫不变。 2026-12-24：逐项核对：读取、撤销投影、撤销改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：正文结果、读取过程、历史窗口、阅读配置事实改为按登记的种类读写，内容、条件和先后不变。 2026-12-24：登记撤销改为调用函数 stageUndo，仍在原发布的替换步骤内。 The fact of a configuration is defined with the other shared facts. The receipt is the same."
+      "reason": "正文事实沿原任务发布，逆向安装与移栈在同一成功提交，失败、过期和取消均不提前移动端点。"
     },
     "internal/app/history_read_result.go:*App.readRepositoryHistory": {
       "digest": "a5ace521d226766f62f553a0e323ac727544b58da9a6f77e69d87d8482004792",
@@ -7948,8 +7918,8 @@
     },
     "internal/app/command_availability.go:buildCommandAvailabilityProfiles": {
       "kind": "execution",
-      "digest": "04285f3b2c4021c4d86ce4d19238ca74661dec6a57b6ec1d097eac1ea131778a",
-      "reason": "将侧栏遮挡与前进后退判断移到功能登记，保留查询重试共用的遮挡检查。"
+      "digest": "8b382f17c50d02b5e95bb88e61ddd2c110e13642a663b4651482488ccb89508d",
+      "reason": "两个栈命令各由所属功能登记不要求窗口的可用规则，仍先检查应用关闭与仓库可用性，具体需要读取时在准备阶段核对窗口。"
     },
     "internal/app/command_contracts.go:UICommandContract.clone": {
       "digest": "5d978ca56d95461a53b0860c19ab7e680e68c4ab7c3885d11a40a9a6bc8f39f5",
@@ -8002,9 +7972,9 @@
       "reason": "G2b2b：纯预检实际kind能力；保存前可验证，不建根/发布/结算，内核交换处再核对。"
     },
     "internal/app/command_registry.go:init": {
-      "digest": "0f389c52753b84eb34ebb156617d88569a0759496901a334af4c4596d7ed03ae",
+      "digest": "d3a33e949dab42a7a7e899b742639cd27d8d261e5826e19adf83a4c6276a4b19",
       "kind": "execution",
-      "reason": "G2b2b：显式纯引导正式路线/可用策略再注册；消除自引用函数值初始化环，无App/用户文件/任务或恢复。 建立公共路线和规则后，接入登记清单里各功能的状态合同与路线，再校验全部命令。"
+      "reason": "启动时先建策略表再验证正式命令，路由、状态合同和逆向规则均来自同一批功能。"
     },
     "internal/app/command_routes.go:applicationInvocation": {
       "digest": "1e3ecf8376585f0eacb1f2fca32d8fb0e39ec450650af8266f1e90de5327877a",
@@ -8017,9 +7987,9 @@
       "reason": "G2b2b：仅对已注册精确ID绑定原无ID参数typed resolver；共享最终正式绑定，不转旧分派或通用apply。"
     },
     "internal/app/command_routes.go:buildFormalCommandRoutes": {
-      "digest": "f79ab4aac9336fb51292beb76f13bef406eeca4cc6be91439f2f140189cceee8",
+      "digest": "d03bcdec36299b69f56a7d9e713ccf697c30e735b1d54890067f21fa1ab1e356",
       "kind": "execution",
-      "reason": "移除侧栏导航和树展开的旧处理器，既有查询和生命周期仍按稳定标识登记。"
+      "reason": "删除独立的撤销执行路由，两条命令使用功能声明的参数、目标和结果合同。"
     },
     "internal/app/command_routes.go:candidateCommandRoute": {
       "digest": "c539adcc4867a208f3ebc26d09e84f483a9b3dba6517c2af84aab878d01d82f6",
@@ -8120,11 +8090,6 @@
       "digest": "6bea9be3de58de3705e4090e3d546d5eaea0429ffb0bcdbe82ce902bf7b3302c",
       "kind": "execution",
       "reason": " F1b逐项复核：已知值JSON的确定性摘要仅比较/载荷身份；不从文字生成业务成功/逆向。 流式计算原有 V1 JSON 字节的 SHA-256 十六进制摘要，错误仍取空输入摘要。无状态缓存，保留原校验与失效规则。"
-    },
-    "internal/app/undo.go:installedFilterState": {
-      "digest": "4d3f5a5f25fc8a512bd196b54d2342f9be9c43ae70f64c50ecae7c2a4147a7e2",
-      "kind": "execution",
-      "reason": " F1c逐项最终复审：纯计算真实已应用筛选副本；只返回值，无App、栈、IO、回调或默认执行。"
     },
     "internal/app/workspace_commands.go:prepareClosedPageUndo": {
       "digest": "cc77b82468a13a7e42cc5c8a5363fee83d8875e1578e3bf946a41564a1fe85cb",
@@ -8897,9 +8862,9 @@
       "reason": "Todo 在身份就绪后直接读取本地协作数据，可作为仓库原活动页完成导航。 2026-12-23：Blame 以槽位的已显示标志判断能否导航，读取停下但已有内容时仍可用。 2026-12-23：等待恢复的判断合并为一个查询，条件不变。 2026-12-23：Blame 是否读到改问 State.Shown，条件不变。 各类型的判断移到类型表，未列出的类型仍按详情或正文是否就绪判断。"
     },
     "internal/app/session.go:*App.restoreSession": {
-      "digest": "ab7e7b2f0df18cae1fd80178d7cd82fd01cfb0c1f388eb8c48a4757edf6fad24",
+      "digest": "1712108e0273b9d8cfdbb24713f439c5f0f5a5f2daee1538ae87570d27fa7283",
       "kind": "execution",
-      "reason": "恢复原有会话侧栏位置和折叠设置，再按页面快照补齐，不发布交互命令。"
+      "reason": "仓库恢复一次装入两侧栈并跨栈校验组合完整性，不重放操作，不恢复上次运行的取消能力。"
     },
     "internal/app/source_navigation.go:*App.installRepositoryOrder": {
       "digest": "8d9b9264a70471239460389a590dec82b3ca6314d01c35fdfd57d4246a3e9d68",
@@ -11608,8 +11573,8 @@
     },
     "internal/app/command_domain_route.go:bindFeature": {
       "kind": "execution",
-      "digest": "70429b373310788a29bcea524b20400cc056b64bc9ff89f68489654f7d73ed1b",
-      "reason": "登记时传递嵌套参数提前核对开关，命令仍走统一的目标、准备与执行入口。"
+      "digest": "ff095496ea12834789106b970ba8ac95646db0893a909f6a57d22eda0cb6eaa9",
+      "reason": "绑定功能时一并收集其逆向描述和策略，不从命令标识推测种类。准备、执行与查询入口仍分离。"
     },
     "internal/app/command_domain_route.go:featureHandler": {
       "kind": "execution",
@@ -11898,8 +11863,8 @@
     },
     "internal/app/page_read.go:*pageRead.publish": {
       "kind": "execution",
-      "digest": "521e8eb399ecccf5bdb03e22ebe158b443b910aa52fca7f2066bf36d5db39e25",
-      "reason": "五条读取共用的提交：有执行时由原任务的内核提交一份回执，失败也有回执但不安装；没有执行时只在成功后安装。 The command that opened a page reports its own effects under its own guard, in the one commit of this function. Before, the tag read committed separately. The checks before it, the installation inside the commit and the failure after it are shared by all reads. The replaced effects and guard are now called commandEffects and commandGuard; a gate allows only the tag read to set them."
+      "digest": "a65f1e8cb0c15114ac1a7e6d23127355599ff13c7d2e6c8d59d010d9fe69d70b",
+      "reason": "页面读取通过本次守卫发布生命周期和正文事实，改用共用事实声明，保留附加事实的次序。"
     },
     "internal/app/page_read.go:*pageRead.start": {
       "kind": "execution",
@@ -12128,8 +12093,8 @@
     },
     "internal/app/command_domain_route.go:readsInBackground": {
       "kind": "execution",
-      "digest": "414d596a99b1bc341e8eb805594d36bbcdec3adefe1910ace17d8eccd5940c2c",
-      "reason": "仅原页面发布、删除和视图核对可启动讨论读取，其他功能继续使用原后台合同。"
+      "digest": "dff9312b7bfc73e328f3ab6a6b13a7807fd4db004df39ab4919a365b6ac8a997",
+      "reason": "仅已绑定且明确需要读取的逆向意图能登记后台任务，仍由原任务守卫核对来源、任务槽和代次。"
     },
     "internal/app/tag_host.go:*page.captureTagComponentPose": {
       "kind": "execution",
@@ -13388,8 +13353,8 @@
     },
     "internal/app/restart_pages.go:restartHost.EndUndos": {
       "kind": "execution",
-      "digest": "ec0be19561fcf7f303a2892b7f5f6d2363a011818e2fc6ee6ec8be653d75d7e6",
-      "reason": "Asks every running undo of every session to stop and counts them. Their own commands settle them."
+      "digest": "3fbb91c4f51b3dfabc132f6e35c3c11bd9646b27bbb20fa063603a4ebbb046df",
+      "reason": "重启阶段只调用正在运行的逆向取消回调，不主动移动或清空任一仓库的栈。"
     },
     "internal/feature/updates/confirm.go:*Engine.Confirm": {
       "kind": "execution",
@@ -16658,8 +16623,8 @@
     },
     "internal/app/operations_host.go:*App.operationsInverse": {
       "kind": "execution",
-      "digest": "a05028d1b4ad62b9da9dce8d3300e7d281f86d4c561034677db6ea34d33af5ba",
-      "reason": "Describes one step back or forward of the repository in front from its undo stack. It only reads."
+      "digest": "44ef9d66a986ac143163e50104b2ca5dbdd54ccca5ff510cb6527308c422f601",
+      "reason": "操作面板只读当前端点和同组连续剩余数，按钮启用原因与投影令牌来自同一仓库。"
     },
     "internal/app/operations_host.go:*App.operationsPanel": {
       "kind": "execution",
@@ -16668,8 +16633,8 @@
     },
     "internal/app/operations_host.go:*App.undoNotice": {
       "kind": "execution",
-      "digest": "b278b209584de02782dfbdd4123dc580f7ef6024a71038e2ad0f6fd32e34dafa",
-      "reason": "Why the repository cannot step back or forward: its own notice first, then the reason of undo and of redo."
+      "digest": "65494df9da433f1ae4e43470b1f266a7dc07bef167c7e29a41f2260b5d9af123",
+      "reason": "撤销提示属于本次运行，优先显示该仓库当前失败提示，不把提示恢复成命令。"
     },
     "internal/app/page_slots.go:*App.retirePage": {
       "kind": "execution",
@@ -17378,8 +17343,8 @@
     },
     "internal/app/fixed_file_commands.go:*App.coordinateFixedFileRestore": {
       "kind": "execution",
-      "digest": "09711beeb604b955ee8ac1ff7717e2fec6ee0c737b1246ce5dcce8902416444a",
-      "reason": "Moved from version_files_coordination.go unchanged: a page that was there already counts as opened only after its own content has been published by the same command."
+      "digest": "3103a221780106c78a85d6bc0aec2da797f61b8e89f8c7b50fb7d61df7413ad1",
+      "reason": "固定文件恢复仅在所属页面的正文事实与本次生命周期相符时继续，标签和详情判断仍独立。"
     },
     "internal/app/fixed_file_commands.go:*App.retireFileChoices": {
       "kind": "execution",
@@ -18638,8 +18603,8 @@
     },
     "internal/app/favorites_host.go:*App.saveFavorites": {
       "kind": "execution",
-      "digest": "67cdf9193ce5aca1c8a6cfd2d1cc7f9af19b5b7563e3a94f00e7bae141049480",
-      "reason": "Moved from persistForwardFavorite and takes the values it needs. It writes the settings and the session as one recoverable pair, with the inverse that the live publication is about to stage and no receipt. A failure leaves the running application alone. Only Save of the favorites host calls it."
+      "digest": "492311b6f8e92c13691f2615ea5ba70bce9d26f1430140efdc316758bdde83cb",
+      "reason": "收藏设置配对存档先用已保存的两栈构造隔离候选，沿用忙碌条件，再保存候选副本，不能预先安装到活仓库。"
     },
     "internal/app/favorites_host.go:arrangedFavorites": {
       "kind": "execution",
@@ -18753,8 +18718,8 @@
     },
     "internal/feature/favorites/change.go:Feature": {
       "kind": "execution",
-      "digest": "e275ceb3047fa477aad95294d4e13eb6548b13119324d97e103d025c46374dac",
-      "reason": "Registers the two commands with the parameters, admission, state and way back that they had."
+      "digest": "615572484cebbea7c97203e1222bec4d91a5a2118902186f76041974ea883f8c",
+      "reason": "收藏登记成员变化的唯一逆向策略，移动顺序命令仍不产生逆向记录。"
     },
     "internal/feature/favorites/change.go:admit": {
       "kind": "execution",
@@ -20378,8 +20343,8 @@
     },
     "internal/app/catalog_write_commands.go:*App.catalogReloads": {
       "kind": "execution",
-      "digest": "edfc227d8e6033c638f89b0a6594473444dd5d4bcc07150288a3157605a896bd",
-      "reason": "目录写入后的重载冻结原查询和选区，继续沿原写入执行调度。"
+      "digest": "d42f2a5fceb7ac765741a327bb135c916cae9f60587a9c613f38abcb9bde4275",
+      "reason": "目录写入列出需重读的仓库时保留逆向执行阻塞条件，不通过重载绕过历史的守卫。"
     },
     "internal/app/catalog_write_commands.go:catalogFields": {
       "kind": "execution",
@@ -21708,8 +21673,8 @@
     },
     "internal/app/search_context_result.go:*App.publishNearbyTarget": {
       "kind": "execution",
-      "digest": "892c8ce490be192157a24b4e9286821a22be6c0a5762a0d5cf387891550d9397",
-      "reason": "Publishes which file the command wants, before and after, together with the change of the page."
+      "digest": "f5c8d3ec9959827445cabf52642eba50b8f6eef29a352864ae089c716cbbe3dc",
+      "reason": "周边查找仍在原任务回执中组合正文和生命周期，目标身份与事实序号均不变。"
     },
     "internal/app/search_context_result.go:*App.readNearby": {
       "kind": "execution",
@@ -25723,8 +25688,8 @@
     },
     "internal/feature/history/commands.go:Feature": {
       "kind": "execution",
-      "digest": "1c91462d41dfd749258c350a57633c6ebf6f0457a114254ecf35ebadfba51f16",
-      "reason": "单一登记入口集中声明历史命令、可用性及三个存档片段，状态与结果合同沿用原义。"
+      "digest": "c85763fff94884434175f00547f3ce2c2083b7fadd17eb27968ad5084e9add47",
+      "reason": "历史功能同时登记筛选与范围载荷，三种策略明确条件移除或范围更改可产生的实际类型。"
     },
     "internal/feature/history/commands.go:selectRows": {
       "kind": "execution",
@@ -28928,8 +28893,8 @@
     },
     "internal/app/navigation_receipts.go:*App.updateNavigationReading": {
       "kind": "execution",
-      "digest": "d424596b59583278e9a81572b8c18906566517d5d7b1967052012add0c5c383a",
-      "reason": "阅读结果只更新仍与命令起点共享保存指针且目标一致的访问点，替换或淘汰后忽略。"
+      "digest": "19cbf7583b1e1502e5d264d30fe24213d5f904e8c30d06b841476013f33f1842",
+      "reason": "只记当前页和当前访问的阅读状态，逆向读取期间保持原位置，不写未来结果。"
     },
     "internal/app/navigation_receipts.go:navigationOf": {
       "kind": "execution",
@@ -30220,6 +30185,646 @@
       "kind": "execution",
       "digest": "c903201de4d1e2bf16190bdcea9f5025ae3c0f41479b005c7dfdafd40ec69092",
       "reason": "重新计算可参与排名的收藏集合，保留原排序快照和调用方输入。"
+    },
+    "internal/app/command_domain_route.go:coordinateUndo": {
+      "kind": "execution",
+      "digest": "af823047f5e8de023fe67778798da5d24657138ae1c795552a29edf46ed2d762",
+      "reason": "逆向意图沿原执行附加，先绑定仓库和应用控制标志，再由同一执行开始、应用并释放，不另起命令。"
+    },
+    "internal/app/command_domain_route.go:registerInverses": {
+      "kind": "execution",
+      "digest": "8702567af85a07cf710e6939e81500c37aeaf747aeefdb601a6d5db34b1e5b72",
+      "reason": "从本次功能登记的同一份清单收集策略与实现，绑定后一次校验，运行中不再插入处理器。"
+    },
+    "internal/app/favorites_inverse.go:*App.persistUndoFavorite": {
+      "kind": "execution",
+      "digest": "7ed1afaea216f7723214c0c3c7867244bfd1e03abd9193e0a238a6fef966dfe7",
+      "reason": "逆向收藏核对原存储、仓库序号和配对快照，恢复证据只含已准备的载荷和组合前缀，不生成未来回执。"
+    },
+    "internal/app/favorites_inverse.go:favoriteInverse.applyInverse": {
+      "kind": "execution",
+      "digest": "ae16d9ee7828fd5bde6b139ec5ef5181d8b32e05d85d27044af4f17f3dbb37e3",
+      "reason": "收藏逆向先声明必要效果，在副本上恢复成员并写配对文件，随后由原执行一次提交设置和移栈。"
+    },
+    "internal/app/favorites_inverse.go:favoriteInverse.prepareInverse": {
+      "kind": "execution",
+      "digest": "afbc0be95812e9bcf96b2d26944936d827717318bc6bba864f94bd58882fb04d",
+      "reason": "收藏只借主页面定位仓库，标记为仓库所有者，不接管当前页，也不领取后台读取权限。"
+    },
+    "internal/app/favorites_inverse.go:favoriteInverse.ready": {
+      "kind": "execution",
+      "digest": "c48211faa4a7390e0320b6dd195c53f51ec7cb1902db254ad16a79b06253100f",
+      "reason": "从目标仓库当前收藏核对成员前置条件，重排和显示名称本身不改变成员身份。"
+    },
+    "internal/app/favorites_inverse.go:favoriteInverse.target": {
+      "kind": "execution",
+      "digest": "9204b15cc1f0fa51288de68ac0868613171aa3de34da8f06c1e833ef4a91f7ab",
+      "reason": "以实际收藏列表生成前置事实和状态键，使提交前再核对能发现列表变化。"
+    },
+    "internal/app/history_inverse.go:*App.prepareUndoHistoryPublication": {
+      "kind": "execution",
+      "digest": "14ef39f4cb58a351dc407fe2e3c0ee3c056cbd50cc72428bb38aa9e8f5d5251a",
+      "reason": "历史成功结果必须属于尚未应用的原逆向计划和页面，先生成目标事实与移栈闭包，再交回该次读取提交。"
+    },
+    "internal/app/history_inverse.go:*historyReplay.applyInverse": {
+      "kind": "execution",
+      "digest": "fddd9655b91d53babd017c629143d1d776e7c1fd490d9ec134e9c98e67a4ae53",
+      "reason": "历史逆向的取消只停止目标页主读取槽，查询与执行沿用已核对的原任务，启动时不改页面条件。"
+    },
+    "internal/app/history_inverse.go:appliedFilter": {
+      "kind": "execution",
+      "digest": "8dd95e4aa0c7c94fe12f355c21db56cbc55bbf4745d73273c08ddce7a0f37080",
+      "reason": "已展示筛选使用当前查询和已生效引用，失败读取后的临时引用不能冒充列表实际范围。"
+    },
+    "internal/app/history_inverse.go:cloneFilterState": {
+      "kind": "execution",
+      "digest": "956b446cd91710033c30f0df87613233c1e5080c497d3435d78796eed9e234e2",
+      "reason": "筛选快照复制查询、上下文和启用的标记，空指针保留，避免恢复和失败重试互相改写。"
+    },
+    "internal/app/history_inverse.go:cloneFlags": {
+      "kind": "execution",
+      "digest": "82ca16e7a055621d39f6698db61caa24be0cfbae574b26b035b2fd1f1c881347",
+      "reason": "读取标记时只复制值为真的条目，保留过去筛选比较和安装使用的空映射语义。"
+    },
+    "internal/app/history_inverse.go:currentFilter": {
+      "kind": "execution",
+      "digest": "19e804f0eaa4b785720c79e275efa1d55a40716fbaa5e0aafc619caca07e09d6",
+      "reason": "仅冻结页以已解析提交限定范围，历史页显示的文件版本不参与筛选所有权。当前输入与已用条件仍分开。"
+    },
+    "internal/app/history_inverse.go:filterQuery": {
+      "kind": "execution",
+      "digest": "63b2facde6b53ea955d2b3ea8b05bf22748d349cb9207d8276571f38db455b0f",
+      "reason": "查询规范化继续调用历史读取层原实现，移除窗口参数和动态起点，不改原查询。"
+    },
+    "internal/app/history_inverse.go:historyInverse.describe": {
+      "kind": "execution",
+      "digest": "717ebb8fc0133633e4e6cfa74cf173f79214bd9ec26741c0c7a2e146499485c3",
+      "reason": "范围逆向生成引用事实及其键，整次筛选按原筛选状态生成键，二者都写到本次目标副本。"
+    },
+    "internal/app/history_inverse.go:historyInverse.prepareInverse": {
+      "kind": "execution",
+      "digest": "45dfefc04e991e0b923967f98669a5abff8353c659569b0edc2e4a3e69affc6e",
+      "reason": "按撤销或重做方向准备目标，冻结页面保留原起点，动态页面用目标范围重算，首批读取不发布候选状态。"
+    },
+    "internal/app/history_inverse.go:historyInverse.ready": {
+      "kind": "execution",
+      "digest": "38a1bec095a57fedfede7ff8433686b88428582af2593a300d4744a94df0e460",
+      "reason": "历史逆向核对页面、工作树、恢复中与读取中状态，再按所属种类检查已生效条件，不能只比较编辑框。"
+    },
+    "internal/app/history_inverse.go:historyInverse.target": {
+      "kind": "execution",
+      "digest": "c7bd41eb220157e042ea3a52f83a9108ea7e7ef179c77f2985f757eeac35be3f",
+      "reason": "仅活着的目标页可生成已用筛选事实，缺页时不补造读取结果。"
+    },
+    "internal/app/history_inverse.go:installUndoHistoryState": {
+      "kind": "execution",
+      "digest": "0cba599cc1e31331c4df92c4f33099cf965407475f337424f54cfdb9db0020ab",
+      "reason": "读取成功的提交闭包才安装历史逆向，引用恢复只换范围，完整筛选按当时草稿决定恢复哪些输入。"
+    },
+    "internal/app/history_inverse.go:installedFilterState": {
+      "kind": "execution",
+      "digest": "4d3f5a5f25fc8a512bd196b54d2342f9be9c43ae70f64c50ecae7c2a4147a7e2",
+      "reason": "将实际安装的查询规范化后记入请求范围，保证正向操作生成的载荷描述真实列表。"
+    },
+    "internal/app/history_inverse.go:requestedUndoFilter": {
+      "kind": "execution",
+      "digest": "ee5e23b15334b681ece75e295e2e432a8cc38cc5fd8e545ab5d3fad43e5c5885",
+      "reason": "只给已绑定的历史逆向合并目标查询或范围，不用打开页面的恢复动作替换当前筛选。"
+    },
+    "internal/app/history_inverse.go:sameFilterState": {
+      "kind": "execution",
+      "digest": "f0e9db3ab3071fa96e4e9c138d1ea6f081f0c7b5277aabfcdabb8cc683603f4b",
+      "reason": "旧筛选的兼容比较由历史包实现，保留工作树、页面、冻结起点和实际查询的保护。"
+    },
+    "internal/app/undo.go:*session.pushUndo": {
+      "kind": "execution",
+      "digest": "98ceb055e66dacf8de758e354e921e8d24ee79c7146856c7a3d0f167ee685951",
+      "reason": "正向操作只在未执行逆向时入栈，缺少身份时分配标识。过大条目保留旧撤销侧并切断重做分支。"
+    },
+    "internal/app/undo.go:findUndoPage": {
+      "kind": "execution",
+      "digest": "7b220d4901b131f2602bd4209e062f6f489921141d71537a094679e0004c3bfa",
+      "reason": "只在指定仓库的活页中按稳定标识寻找目标，实例是否一致继续由执行守卫核对。"
+    },
+    "internal/app/undo.go:restoredUndoHistory": {
+      "kind": "execution",
+      "digest": "9b5ff79a4e8f615b380727278d6ad2a6dad9f370be69f6e1c55c81e35203766d",
+      "reason": "两个方向一起构造不可变的栈值。读取与配对存档共用复制边界，安装时不触发命令。"
+    },
+    "internal/app/undo_commands.go:*App.beginUndoReplay": {
+      "kind": "execution",
+      "digest": "1840fcf3421c4b27200ff24cc4821f1950024c45f42e7d967f715ff228a46540",
+      "reason": "建立执行只交出此前冻结的目标、来源守卫与连接，不在启动时提前换栈或提交页面。"
+    },
+    "internal/app/undo_commands.go:*App.commitInverse": {
+      "kind": "execution",
+      "digest": "891073915afb1cc5df70af0f7c4f3470fb1d320306e9a131704fd7f3aba01792",
+      "reason": "同步逆向由原内核提交目标与栈，再写检查点。重新打开的页面只在提交后按已保存状态读取。"
+    },
+    "internal/app/undo_commands.go:*undoReplayIntent.businessTarget": {
+      "kind": "execution",
+      "digest": "675392a1862597317ad86edf396c215ae18e89bff1280e15d011635f28c0ca06",
+      "reason": "从原仓库和原始载荷构造目标，交给该条目的所属功能描述当前业务事实，不能自行生成效果。"
+    },
+    "internal/app/undo_commands.go:*undoReplayIntent.release": {
+      "kind": "execution",
+      "digest": "acd671cb2a9b110664b3877f67df91299977286ff607156e2552947382e1073f",
+      "reason": "终态仅清理仍指向自己的回调、任务和提示，再释放页面、连接、执行计划与载荷引用。"
+    },
+    "internal/app/undo_commands.go:undoHost.Blocked": {
+      "kind": "execution",
+      "digest": "645fd1ede26472d4b4c6e96bf1d70b1224cdcb674b8480870776bcc52a1eb09d",
+      "reason": "可用条件只查询当前宿主绑定仓库的栈顶与拒绝原因，不改变目标或状态。"
+    },
+    "internal/app/undo_commands.go:undoHost.Replay": {
+      "kind": "execution",
+      "digest": "71677e82addfba32919c0c484974d50f4f07fdd0d60563436696f484cd5567df",
+      "reason": "功能提交方向与已解码版本，应用核对原仓库并返回同一次正式执行的意图。"
+    },
+    "internal/app/undo_commands.go:undoReplayCommand": {
+      "kind": "execution",
+      "digest": "106e6f9aa0a5b9d4634d310ad39db79e1d30ac12def81c773fcb6ddc2e9d84cc",
+      "reason": "仅供展示识别两条稳定的逆向命令，执行准入依据已登记的结果合同。"
+    },
+    "internal/app/undo_receipts.go:*App.consumeUndoReceipt": {
+      "kind": "execution",
+      "digest": "5f5f5d8c7e487b7ca433b8a2152a7a8641aecaedb337a874a6a2877d8c797b41",
+      "reason": "仅消费同执行且顺序递增的已提交回执，核对真实来源再入栈。最新关联只写回匹配仓库、序号和端点。"
+    },
+    "internal/app/undo_receipts.go:*App.prepareUndoProjection": {
+      "kind": "execution",
+      "digest": "5c8e97b5f25d8922afcf8b2e9824f9bdf3ef554fca01b091c235cc634e938915",
+      "reason": "每次执行附加独立的逆向投影，终态释放组合父项及投影后接续原来的收尾。"
+    },
+    "internal/app/undo_receipts.go:undoIdentity": {
+      "kind": "execution",
+      "digest": "31db3dde543c44b6a6a1e6ebf58359da1cdaaa40ba7f8849d6a34e99dde78fac",
+      "reason": "组合定义标识复用逆向关联既有长度和字符约束，无执行入口。"
+    },
+    "internal/app/undo_receipts.go:undoOriginEffect": {
+      "kind": "execution",
+      "digest": "80d5ebd3eef7cc54754162ab0c16df8f573899a459cc7094f9bef0a409e3f412",
+      "reason": "由载荷所属功能识别来源效果，未知种类或缺少必要事实不能触发入栈。"
+    },
+    "internal/app/undo_receipts.go:undoOriginKind": {
+      "kind": "execution",
+      "digest": "53122043332c95051e72847bad2f27af5bc03772945f50869b4719428b7525b3",
+      "reason": "回执对照通过已登记种类取得原效果标识，未登记不提供默认来源。"
+    },
+    "internal/app/undo_receipts.go:undoPayloadKey": {
+      "kind": "execution",
+      "digest": "49ad0e151983a8dc2a066019086733b19eb8ebaf1a40a6439299417bf1369118",
+      "reason": "载荷标识仅散列稳定的工作区数据形状，组合与回执关联不影响内容身份。"
+    },
+    "internal/app/undo_receipts.go:undoProjectionOf": {
+      "kind": "execution",
+      "digest": "464860fb4f72d2e1670578c58bf068122950ad8c4981c40b01e4da1369827ccd",
+      "reason": "只读取原执行附加的逆向投影，未附加时没有默认发布权限。"
+    },
+    "internal/app/undo_receipts.go:undoReference": {
+      "kind": "execution",
+      "digest": "906357cb29a3dbd16bc557a545ed59429c544518bf641edf448e21b114c99210",
+      "reason": "原始回执关联保留操作、执行、序号、命令、已提交令牌和载荷键，不包含可调用动作。"
+    },
+    "internal/app/undo_registry.go:bindInverse": {
+      "kind": "execution",
+      "digest": "155c6bea3ae8f7890fec678e7b591d935b0906025557bff7a97d23f902cececa",
+      "reason": "唯一登记转换把功能声明绑定到收藏、历史或工作区的协调实现，新类型缺少绑定会在启动时失败。"
+    },
+    "internal/app/undo_registry.go:makeInverseCatalog": {
+      "kind": "execution",
+      "digest": "828c0536e01055754dc8eb13daa1909b7b070acab8ae064816a57cd2f157b82d",
+      "reason": "构建只读登记表前核对重复种类、重复策略和失配关联，失败时不能带残缺表启动。"
+    },
+    "internal/app/workspace_inverse.go:closedPageInverse.applyInverse": {
+      "kind": "execution",
+      "digest": "0b956617f5465f04a7a322e4eaa29d1e2369bb4ab2f2d3cbc387bf25a49af457",
+      "reason": "关页重做先准备标签次序，退役实例与安装标签仅发生在原逆向提交闭包。重新打开保留原位置。"
+    },
+    "internal/app/workspace_inverse.go:closedPageInverse.prepareInverse": {
+      "kind": "execution",
+      "digest": "8eea42069277e026011b6d5d272d59e1db49e650bb61fe3d4c633c197828ddc4",
+      "reason": "重开使用独立的页面快照和新的实例，保留原仓库连接，只为重开申请读取。两个方向都保护原焦点。"
+    },
+    "internal/app/workspace_inverse.go:closedPageInverse.ready": {
+      "kind": "execution",
+      "digest": "3289b7034d1dd0a219c49365150dfbdf87458da9fe1f15bbf3511832deeda41c",
+      "reason": "撤销关闭要求原页尚未存在，重做要求它仍为当前非主页且用户输入和导航身份没有改变。"
+    },
+    "internal/app/workspace_inverse.go:closedPageInverse.target": {
+      "kind": "execution",
+      "digest": "53af32065c81a67869199ed74fbb664fa4fd66c9f1d7d9047bba5da5832367e2",
+      "reason": "只从当前标签快照与目标页构造工作区事实，页面是否打开按原键再次核对。"
+    },
+    "internal/app/workspace_inverse.go:closedPageInverse.valid": {
+      "kind": "execution",
+      "digest": "afab701c515f960d7754a388e7f0943bc726e49255d13f5493bb2f4e530c8e47",
+      "reason": "页面标识必须匹配保存内容，旧版的零位置允许读入，执行时仍拒绝覆盖主历史。"
+    },
+    "internal/app/workspace_inverse.go:sameClosedPage": {
+      "kind": "execution",
+      "digest": "36ababd43d8b6244d71144ac67e62ca2d91f4069ad623adae25c545f5e2af656",
+      "reason": "关闭页面比较把侧栏意图和筛选语义分别交给原实现，用户阅读选择受保护，自动几何位置不构成变化。"
+    },
+    "internal/app/workspace_undo_codec.go:cmdState": {
+      "kind": "execution",
+      "digest": "4d94d9cfe42909ab05797bf89462b92797adbdc7f87bed9a2cbdbe557574a106",
+      "reason": "内容键继续使用原工作区版本的字段顺序和编码，新增运行字段不会改变旧回执的载荷键。"
+    },
+    "internal/app/workspace_undo_codec.go:loadUndo": {
+      "kind": "execution",
+      "digest": "aecd29d5f905d2e788d848b93e6b2aa5ee4dea065352560d9fdc05499a59327e",
+      "reason": "恢复时仅将已登记且通过所属功能校验的存档载荷交给受限解码器，未登记的条目跳过。"
+    },
+    "internal/app/workspace_undo_codec.go:saveUndo": {
+      "kind": "execution",
+      "digest": "f09270cfa63ab970cff0f54357ea0c15f7e0fba2a89d3299f16afd52adb9c848",
+      "reason": "将两侧已分离的记录按原顺序写成工作区条目，空栈保留原来的空值形状。"
+    },
+    "internal/app/workspace_undo_codec.go:savedUndoFrom": {
+      "kind": "execution",
+      "digest": "9e13fa8d0c89b65cee8347fbe480a566faf712c469706943dc0e0cf1543c1b27",
+      "reason": "旧工作区字段按载荷逐个对应，回执关联和分组独立复制，未提交的最新回执保持空值。"
+    },
+    "internal/app/workspace_undo_codec.go:undoCommand.Detached": {
+      "kind": "execution",
+      "digest": "bf669471c1e2a39f8988a22b88635988978a21fa1df56101bad5fab773cbdeb7",
+      "reason": "分离历史上下文、标记、查询、关联与关页快照。视口活跃标志只在内存副本中保留。"
+    },
+    "internal/app/workspace_undo_codec.go:undoCommand.InversePayload": {
+      "kind": "execution",
+      "digest": "34a0460452285a19c1c417d2c8f22a1f0ce04200d0029f903a249eca2977a662",
+      "reason": "逆向身份仅来自稳定编码，方法不把原记录指针交给内容键计算。"
+    },
+    "internal/app/workspace_undo_codec.go:undoCommand.Metadata": {
+      "kind": "execution",
+      "digest": "79afbc4bb51eec8a4f8eda7042e6119c7a17facf3839dc6a47e7563ac708e971",
+      "reason": "元数据仅供值栈核对，含记录标识、种类、分组及关联，载荷本身不经此方法返回。"
+    },
+    "internal/app/workspace_undo_codec.go:undoCommand.SavedEntry": {
+      "kind": "execution",
+      "digest": "2ed4bc36650f8934cc6b9dd14963e922358af8679d2668d9b78ce502e17b9fe1",
+      "reason": "摘要计算沿用原工作区条目形状，避免运行态字段进入公开摘要。"
+    },
+    "internal/app/workspace_undo_codec.go:undoCommand.WithMetadata": {
+      "kind": "execution",
+      "digest": "ead0794e56d803585e6488bca7759733f9fb651654dff914b096102f3f168c2a",
+      "reason": "更换记录身份或关联时复制分组和两个引用，不就地写旧栈端点，不替换载荷种类。"
+    },
+    "internal/app/workspace_undo_codec.go:validInverse": {
+      "kind": "execution",
+      "digest": "094f8038c63658643e4e337da68e22ac56d5ef6a8a37a380b291d417e6533077",
+      "reason": "保留旧编码两个位置字段均非负的限制，关页的额外校验区分载入与实际执行。"
+    },
+    "internal/feature/favorites/inverse.go:Inverse.Blocked": {
+      "kind": "execution",
+      "digest": "ecb3d62d9028010fdffb83344ab28c143e1f322e3c3b07ff56fc484a1806b21f",
+      "reason": "对照撤销或重做前应有的收藏成员资格，标签文字变化不影响目标身份。"
+    },
+    "internal/feature/favorites/inverse.go:Inverse.Kind": {
+      "kind": "execution",
+      "digest": "17b68fcced7678ed3e05cc050c78d4628f0ee46d664a265995a27e026f4fe11d",
+      "reason": "收藏载荷的种类沿用成员变更声明，避免读取显示名称猜测。"
+    },
+    "internal/feature/favorites/inverse.go:Inverse.Matches": {
+      "kind": "execution",
+      "digest": "3512ba9960922e9eb3ff9571bc952a5e2f09ea3a093ce4f9c79cd4039a0b9d32",
+      "reason": "只认收藏已应用且前后均含收藏事实的回执，拒绝缺失事实和其它效果。"
+    },
+    "internal/feature/favorites/inverse.go:Inverse.Origin": {
+      "kind": "execution",
+      "digest": "6f47fc8273e444f0e65825417cd7ee87f726da52401fe4931ff0b0ddeacf7f0e",
+      "reason": "收藏来源使用所属命令实际发布的效果名，供关联恢复校验。"
+    },
+    "internal/feature/favorites/inverse.go:Inverse.Restore": {
+      "kind": "execution",
+      "digest": "d2cdf7ec0198fecdc23927d560dad07bedc92c64fb7f283539fb86910f2e8202",
+      "reason": "按原插入位置和当前成员在副本上插入或删除，列表缩短时限定到末尾，拒绝过时操作。"
+    },
+    "internal/feature/history/inverse.go:Inverse.Blocked": {
+      "kind": "execution",
+      "digest": "a597e7e8248e83d3efc56fd590623d334b7720d5c809fc2c986fdd18ab634ad4",
+      "reason": "只为动态页忽略旧上下文的附加起点，范围核对生效引用，完整筛选核对全部输入。"
+    },
+    "internal/feature/history/inverse.go:Inverse.Install": {
+      "kind": "execution",
+      "digest": "e9a0f2ac82e7bc6118c71c2149bea67e1621dd147de53d80b0838290bcc7df6a",
+      "reason": "读取成功才安装新值。纯范围保持查询，整次筛选沿用草稿恢复规则和当前窗口，保留读取期间输入。"
+    },
+    "internal/feature/history/inverse.go:Inverse.Kind": {
+      "kind": "execution",
+      "digest": "be943c984f3a0e97fdc3e85ad560a2ebd7052d481cf558895200f37760e3b21d",
+      "reason": "根据原历史规则声明筛选或范围的稳定种类，二者不互相替换。"
+    },
+    "internal/feature/history/inverse.go:Inverse.Matches": {
+      "kind": "execution",
+      "digest": "b38152fddb59b3544b44f1b56f2ce19653cf642db084843381657faf86f788e4",
+      "reason": "仅正文已就绪且确为历史列表的原效果可以关联，详情和失败读取不会误入栈。"
+    },
+    "internal/feature/history/inverse.go:Inverse.Origin": {
+      "kind": "execution",
+      "digest": "daaf078540afe94bfa4f0d502841f4b33986eb4240d6e56412fd694bec22fa29",
+      "reason": "历史逆向的来源仍是主列表成功发布的正文效果，与载荷身份分开。"
+    },
+    "internal/feature/history/inverse.go:Inverse.Query": {
+      "kind": "execution",
+      "digest": "9c9655f3fe7c4af121d0c930e202fef6e13e63aa19a6ed1c731467b00e8fd20a",
+      "reason": "范围恢复沿用现有查询，筛选使用目标查询，均重设首批和已确定的起点并独立复制。"
+    },
+    "internal/feature/history/inverse.go:Inverse.Requested": {
+      "kind": "execution",
+      "digest": "d9f1031e3647fb43dc19741376f437afdf2bdaa3234f54aacf9677d240373deb",
+      "reason": "按是否只改引用合并请求范围，纯范围不改查询和页面上下文，整次筛选取目标副本。"
+    },
+    "internal/feature/history/inverse.go:Inverse.ScopeOnly": {
+      "kind": "execution",
+      "digest": "7a6aa83fb3065473e09612737a6102dbf4b1d9abc4cd4f52faa961cb890c6e10",
+      "reason": "只读所属规则的范围标志，协调层据此选择回执事实和核对方式。"
+    },
+    "internal/feature/history/inverse.go:SameFilter": {
+      "kind": "execution",
+      "digest": "0026891a824727bb5ab40ea5df4c3e9d11e8caf0a7bf02787b7fd64dd828f00a",
+      "reason": "旧快照仅规范化三种历史页面的派生版本槽，复制后比较，保留冻结起点和工作树差异。"
+    },
+    "internal/feature/history/state.go:Filter.Clone": {
+      "kind": "execution",
+      "digest": "443dd0a6a01da35d2247d4ad35e00209edefb5d5b76af5427d9424270219b0b1",
+      "reason": "复制筛选保留空切片、未启用标记和查询数组的区别，避免旧载荷内容键漂移。"
+    },
+    "internal/feature/undo/commands.go:Feature": {
+      "kind": "execution",
+      "digest": "fc97d5b798517621865e3f0184fe63aa0394aa50130362e0efb6086e3191602e",
+      "reason": "撤销与重做声明原前台准入、状态合同、可选版本参数和异步结果，两条可用规则分别只读对应端点。"
+    },
+    "internal/feature/undo/commands.go:Projection": {
+      "kind": "execution",
+      "digest": "ac435cbefa6c436b053fc6118d0a65cfdbd343f972f463809464d81fe60ef0bd",
+      "reason": "组合准入前从已验证的请求取投影令牌，使用与单步相同的参数模型。"
+    },
+    "internal/feature/undo/commands.go:ReplayCommand": {
+      "kind": "execution",
+      "digest": "71374a194f21f3e75a0789f7ceef523c3acf850a3bff48ace1616b14aaaee12f",
+      "reason": "只认两个稳定的逆向命令标识，供表单与结果展示判断。"
+    },
+    "internal/feature/undo/commands.go:prepareRedo": {
+      "kind": "execution",
+      "digest": "ed76cf004d1521867ba2daa31be4f9ac268431b68c9a82a5115be4343477cfcb",
+      "reason": "重做准备把向前方向和原版本交给所属宿主，尚不发布状态。"
+    },
+    "internal/feature/undo/commands.go:prepareUndo": {
+      "kind": "execution",
+      "digest": "24a8361655be1b77887fcb39e8347415beea7ed00167f8b8d5d1a4a3fcd850c7",
+      "reason": "撤销准备把向后方向和原版本交给所属宿主，不复用触发正向操作的命令。"
+    },
+    "internal/feature/undo/effects.go:Applied": {
+      "kind": "execution",
+      "digest": "daaac6a17ed137a0ab2f9488a7eed7effb13013efa2ab24c3bc4a69595c3c5ac",
+      "reason": "依方向选择实际应用的效果名，写配对偏好前与最终发布时使用同一约定。"
+    },
+    "internal/feature/undo/effects.go:State[T].Effect": {
+      "kind": "execution",
+      "digest": "a57bbacc06a12ca40d9dca6cb46184b3dc809cf2f87d25aeb557f84300dd16bd",
+      "reason": "用旧栈和准备好的新栈填入数量与位置，前后目标各持有关联副本，结果描述实际移动。"
+    },
+    "internal/feature/undo/effects.go:Target": {
+      "kind": "execution",
+      "digest": "7da8aa0b0e55078559c378752c95eeac6473ab6324c79019cd53b37d6085d362",
+      "reason": "构造只含仓库、条目种类与载荷键的起始事实，没有指向原业务对象的引用。"
+    },
+    "internal/feature/undo/effects.go:Transition.clone": {
+      "kind": "execution",
+      "digest": "728baea9481691c30dbace731f1293d06cc97d5e4f01ff535296bb389ebcd00f",
+      "reason": "复制逆向事实同时复制原回执，外部修改查询值不会改变已提交证据。"
+    },
+    "internal/feature/undo/effects.go:Transition.equal": {
+      "kind": "execution",
+      "digest": "156aee3f09bd25c9fdc21757ff88daa99410bda6dbca1d87a142b38517aeb6ef",
+      "reason": "事实比较按完整结构的稳定键，包含原身份、业务键和两栈位置。"
+    },
+    "internal/feature/undo/links.go:*Reference.Valid": {
+      "kind": "execution",
+      "digest": "50277ec0e69398d482622c63915031b50b3245156beef57e8789baa0ad627983",
+      "reason": "旧记录允许无回执。非空关联须满足版本、标识、序号与载荷键约束。"
+    },
+    "internal/feature/undo/links.go:CloneReference": {
+      "kind": "execution",
+      "digest": "2c1e7f273dc1b24adbfdbeb6469eeca83ddaf37edc0cb5c26c0b68f13e8745fc",
+      "reason": "关联为空时保留缺失语义，非空只复制标量证明。"
+    },
+    "internal/feature/undo/links.go:Decode": {
+      "kind": "execution",
+      "digest": "912fb7176fcc12df959f668b7ea862c4e60e36b708583907374ce13237252b06",
+      "reason": "先截取最近五十项，再逐条核对来源、清理损坏关联和检查大小，不用更旧条目补足容量。"
+    },
+    "internal/feature/undo/links.go:Describe": {
+      "kind": "execution",
+      "digest": "bd3cfeb4781a6719eca87fce1057ae0d6c804032738dd76ca1dd4163f77fabcc",
+      "reason": "界面只拿到栈顶身份、引用副本和连续分组剩余数，不公开原始页面及筛选。"
+    },
+    "internal/feature/undo/links.go:Fits": {
+      "kind": "execution",
+      "digest": "fd2d7822a2618a726c88503196b714c40f0b77d112b0af2cf71f153463e7daa2",
+      "reason": "载荷与关联分别按原编码核对字节预算，非法或超限内容不进入栈。"
+    },
+    "internal/feature/undo/links.go:Identity": {
+      "kind": "execution",
+      "digest": "355e436bd8d2ebeef3e3d53df3ede3d74da64d963edf013bb4a734ea4dbc3c96",
+      "reason": "标识维持非空、最大字节数及原 ASCII 字符范围，不接受任意路径或文本。"
+    },
+    "internal/feature/undo/links.go:Key": {
+      "kind": "execution",
+      "digest": "e88407dc83b10b58aecf5981ec008bc6f48de5e84d96f495ec4d23c8bb333535",
+      "reason": "载荷键只使用所属功能提供的稳定内容，不包含后续附上的回执。"
+    },
+    "internal/feature/undo/links.go:Normalize": {
+      "kind": "execution",
+      "digest": "405e802848d8474ce25a0eb0faa7f1571e0eb1bf60f62375a1be897b97fbc9cc",
+      "reason": "以原始内容键检查来源和最后一次逆向回执，损坏的关联或分组单独剔除，保留原有可用载荷。"
+    },
+    "internal/feature/undo/links.go:SamePayload": {
+      "kind": "execution",
+      "digest": "514dc2f2059841e9066833ba7f17f444fe857da1ee7363f149b9078375067835",
+      "reason": "端点核对同时要求记录标识和实际内容键一致，不能只凭内容认领不同条目。"
+    },
+    "internal/feature/undo/links.go:groupRemaining": {
+      "kind": "execution",
+      "digest": "c10175fa09809a3d65716f4a934b92045101a6a35428d5c84bc5049710af1489",
+      "reason": "只计算从本侧栈顶连续相同的分组，遇到其它记录立即停止。"
+    },
+    "internal/feature/undo/registry.go:Register": {
+      "kind": "execution",
+      "digest": "083f10cb91c6e8d0c5e23354460165d6c6d224baeff4cdff74231d36aca8abf4",
+      "reason": "启动时拒绝无来源、重复种类、未知关联和重复策略。保存策略时复制种类列表。"
+    },
+    "internal/feature/undo/registry.go:Registry[T].HasPolicy": {
+      "kind": "execution",
+      "digest": "4c02859289e40271bee1ba1bc39a8d5ecf215a35331301f4f2b6aa17c6727f61",
+      "reason": "策略准入仅查询已登记的标识，无动态推断或新增策略。"
+    },
+    "internal/feature/undo/registry.go:Registry[T].Lookup": {
+      "kind": "execution",
+      "digest": "6bf1c1106497049905c7aaa4b46e49e250b76b3c899df056096b86f6618b94bf",
+      "reason": "只按受支持的载荷种类精确查表，缺项不能生成默认执行器。"
+    },
+    "internal/feature/undo/registry.go:Registry[T].Policy": {
+      "kind": "execution",
+      "digest": "a05dd572b8af1df4b9c356d19752a5d760553f094a2255280dc2714fd95f98ee",
+      "reason": "返回命令说明时另复制类型列表，调用者不能通过说明篡改登记表。"
+    },
+    "internal/feature/undo/state.go:CloneGroup": {
+      "kind": "execution",
+      "digest": "f01adf392d2929819d99abafb9f53a5cc98d17f79d1a154652bc9c50009c30de",
+      "reason": "分组标记单独复制，缺失的旧分组不会被构造为新组合。"
+    },
+    "internal/feature/undo/state.go:Restore": {
+      "kind": "execution",
+      "digest": "dffeef8c342728bf59ddc083a5cf1550546194f7cbde567f36c324ad316e9521",
+      "reason": "一次分离并装入两个方向的记录，恢复过程不运行命令和回调。"
+    },
+    "internal/feature/undo/state.go:SameGroup": {
+      "kind": "execution",
+      "digest": "a4421587f61e2603fecb1b1e172f04c2c8c68a5291974871c1a26b42d3dabe5c",
+      "reason": "分组比较区分双空、单空和全部分组字段，防止端点被重新分组后继续执行。"
+    },
+    "internal/feature/undo/state.go:State[T].At": {
+      "kind": "execution",
+      "digest": "48521d2d7134a908d114653c9582fe48dec13074ccd6621c482abe101607c164",
+      "reason": "读取指定下标得到分离载荷，旧栈持有的内部数据不可修改。"
+    },
+    "internal/feature/undo/state.go:State[T].Entries": {
+      "kind": "execution",
+      "digest": "72d630954bb0d66d365f523289bfcced817425c8b0db1ae226aa0ebb93ab0e55",
+      "reason": "导出单侧时逐项分离，不能通过返回切片或其元素改写活栈。"
+    },
+    "internal/feature/undo/state.go:State[T].GroupEntries": {
+      "kind": "execution",
+      "digest": "8aaec5de510e0b3d0327ecfd2cb655d4d8d50b6dc6a930c52f6af0498cabef5c",
+      "reason": "组合执行从栈顶向下取连续前缀，反转独立副本，限制长度且不在查询时移动。"
+    },
+    "internal/feature/undo/state.go:State[T].GroupRemaining": {
+      "kind": "execution",
+      "digest": "040d25691380635c5235a70e42d52e546a455ebabf92270fcbf424b2dbbc3b4f",
+      "reason": "查询分组余量只遍历当前方向，未移动的另一侧不重复计数。"
+    },
+    "internal/feature/undo/state.go:State[T].Len": {
+      "kind": "execution",
+      "digest": "f1ad41ff971d140b90be16724a65c2220be5f8bcf2fa46234a3afb54b7c56e65",
+      "reason": "数量仅来自所选方向当前保存的条目数，没有第二份可变计数。"
+    },
+    "internal/feature/undo/state.go:State[T].Linked": {
+      "kind": "execution",
+      "digest": "6aa0abab118d1ac7d995d6a5adc289ece4eefa66b15bbd0a1a33b3757f26a898",
+      "reason": "最新关联只绑定到同侧、同标识、同种类、同内容键的当前栈顶，复制后替换。"
+    },
+    "internal/feature/undo/state.go:State[T].Matches": {
+      "kind": "execution",
+      "digest": "c30df43c37a797b469995fe1545dd47f218b5e312c5c1f1644839d443909d4f4",
+      "reason": "执行中复核端点不只看载荷，还要求原分组相同，空栈直接拒绝。"
+    },
+    "internal/feature/undo/state.go:State[T].Move": {
+      "kind": "execution",
+      "digest": "68ea4890d2fdf2a9dd7c85890572925a07ed341ca794cf0adf5f74791edd8f6b",
+      "reason": "准备移栈复制来源前缀和目的端点，不改原值，实际安装由同一次业务提交完成。"
+    },
+    "internal/feature/undo/state.go:State[T].Next": {
+      "kind": "execution",
+      "digest": "f10c819af2342f21c6f49d7ae02adc168a3d580e6618622122e6f77abc530b64",
+      "reason": "查询先拒绝并行执行、空端点和超限载荷，保留原原因顺序及无效项展示数据。"
+    },
+    "internal/feature/undo/state.go:State[T].Normalized": {
+      "kind": "execution",
+      "digest": "f7080376aac81a7acb6b565967c79b785b4dae030f32dcc83bbd1b0a2aaec99e",
+      "reason": "恢复时跨两侧核对同根组的定义、版本、名称与数量，只移除不完整的分组关系。"
+    },
+    "internal/feature/undo/state.go:State[T].Push": {
+      "kind": "execution",
+      "digest": "1ad58abc48297cb19f2e363086738755811723cbfd86cafb960c904e165dd46a",
+      "reason": "新操作先失效重做分支，过大载荷不入栈。容量驱逐后保留其它条目并解除残组。"
+    },
+    "internal/feature/undo/state.go:State[T].Save": {
+      "kind": "execution",
+      "digest": "73fb17b7ae8c96ad981f5c18d3935784a7f94e1665532399ff5a3c1f2cfb6ca0",
+      "reason": "保存分别导出两侧独立条目，外部存档与正在显示的状态不共享可变数组。"
+    },
+    "internal/feature/undo/state.go:State[T].Seal": {
+      "kind": "execution",
+      "digest": "16e6501a00de97d9b6c567faed3278c1ce050d11350e611cb0c76cb74d925c99",
+      "reason": "只封存与已提交条目顺序完全一致且具备来源回执的连续完整前缀。"
+    },
+    "internal/feature/undo/state.go:State[T].Summary": {
+      "kind": "execution",
+      "digest": "7df1f56bdbba45c91e7129d0be40dc51b6d456ff13eeb4f82c0afa916b8aba3e",
+      "reason": "摘要按原顺序散列两侧栈顶存档与剩余数量，空栈、方向和忙碌状态均保留原查询语义。"
+    },
+    "internal/feature/undo/state.go:State[T].Top": {
+      "kind": "execution",
+      "digest": "540aea04d631699106c838804d9d3b917a3a4b8fd6f1080a2e090b145362d357",
+      "reason": "栈顶返回独立记录和是否存在的标志，空侧不取下标。"
+    },
+    "internal/feature/undo/state.go:State[T].clearGroups": {
+      "kind": "execution",
+      "digest": "091651a33bb28a3d01079bc1e819240c50305526bf844abc1f8c0a0c579b28cc",
+      "reason": "仅复制带有待清理分组的栈，删除分组关联时保留内容和两份回执。"
+    },
+    "internal/feature/undo/state.go:State[T].stack": {
+      "kind": "execution",
+      "digest": "9c86ecaaefde2d71feb314b479780e7e0aee32f4651ace2fce85866ed198eecc",
+      "reason": "私有方向选择只返回本包内部切片，公开读取由分离方法负责。"
+    },
+    "internal/feature/undo/state.go:State[T].withoutGroups": {
+      "kind": "execution",
+      "digest": "3fdd41063f73f938acd0b6e8eacefe16543fe336ea0c24f8c7a58808c596fb4c",
+      "reason": "汇总丢弃分支或被驱逐项中的组根，在两侧同时清除残留关联。"
+    },
+    "internal/feature/undo/state.go:Summary.WithToken": {
+      "kind": "execution",
+      "digest": "a9f1aaafc16d92933f8bb6d081133de29dd6a5ee57268911d4e99ed5d8b0c997",
+      "reason": "根据运行、仓库、命令代次、逆向代次、摘要和忙碌标记计算令牌，不写入存档。"
+    },
+    "internal/feature/undo/state.go:ValidGroup": {
+      "kind": "execution",
+      "digest": "f26e863856892ff1f93380e7bdea5132cb410d2cdc68460243e1edd4952fc794",
+      "reason": "分组核对根、用户定义前缀、非零版本、名称长度和条目上限。"
+    },
+    "internal/feature/undo/state.go:detached": {
+      "kind": "execution",
+      "digest": "d226dfbe05685ab6c5f4d49f7f68f6db3564f37c8a5ae4ddf1c15dbefb902730",
+      "reason": "切片及各记录均调用分离逻辑，保留空值并切断嵌套可写引用。"
+    },
+    "internal/feature/workspace/inverse.go:ClosedPage.Blocked": {
+      "kind": "execution",
+      "digest": "0e5d4acd6613ff529a64afecd6ad596857993a83a0a9c5dbcf6b7e82ba02d0c8",
+      "reason": "关页撤销要求页尚不存在，重做要求页仍活跃且意图未变，保留原拒绝理由。"
+    },
+    "internal/feature/workspace/inverse.go:ClosedPage.Kind": {
+      "kind": "execution",
+      "digest": "a1f37b2f1552812d85a58b11c8a7a66323a1484c61850040dacd75ab2d007a91",
+      "reason": "关闭页面使用工作区声明的载荷种类，没有按界面文字推断。"
+    },
+    "internal/feature/workspace/inverse.go:ClosedPage.Matches": {
+      "kind": "execution",
+      "digest": "b04bd2d6a1f47743b3423efbec6a35eb9ce948a0064b7deec626b4e28af5870f",
+      "reason": "只有真实关页效果能证明该类别来源，不把打开、选择或切换页面当作关页。"
+    },
+    "internal/feature/workspace/inverse.go:ClosedPage.Origin": {
+      "kind": "execution",
+      "digest": "369dba79b1657c20cb497fd2cb49b5a54a2148d83efe00ecae6b9a50c6824e2d",
+      "reason": "关页关联仍绑定原工作区关闭效果名称。"
+    },
+    "internal/feature/workspace/inverse.go:ClosedPage.Valid": {
+      "kind": "execution",
+      "digest": "842ba171776051e4f89fe7c679da44489866cc415eeaa50530e5d34c393f1589",
+      "reason": "快照身份必须与目标页相同，零位置旧记录仅可读取，不得实际替代主历史页。"
+    },
+    "internal/feature/workspace/inverse.go:SamePage": {
+      "kind": "execution",
+      "digest": "453021bebfe12799920501d761033228125c12a3087acdca5c84185b30246478",
+      "reason": "关闭页比较保护用户导航、筛选、阅读选项和输入，自动滚动与重新加载的几何数据不参与比较。"
+    },
+    "internal/feature/workspace/workspace.go:Feature": {
+      "kind": "execution",
+      "digest": "f6475d571fa95ae02e8cc407f8e96f77786ed0d7f166878ca8fba9fded513f30",
+      "reason": "工作区从唯一功能入口声明关闭页面的逆向规则和适用条件，不在撤销包内枚举页面操作。"
     }
   },
   "commands": {
@@ -31345,8 +31950,8 @@
     },
     "history.redo": {
       "route": "dedicated",
-      "reason": "F：四种真实载荷均由固定owner/Store/栈端点/Binding的正式逆向意图处理，历史ready与移栈同receipt，组合顺序层复用同一处理器并保留实际前缀；旧replay/undoDone/临时checkpoint补偿链已删除。 G2b1逐项核对：history.redo显式关联undo，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：history.redo准入为foreground，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 G2c2逐项复核：原actual载荷/组合前缀及配对保存保持，唯一kernel任务终态驱动记录。 H10逐项复核：同一正式逆向执行，UI不从文字重建；实例/代次变化pending事件零根，fresh点击仍用新owner实际载荷。 H13：导航原生候选key包含实际Redo Token，迟到按键拒绝替换载荷；不可由日志推导。 H27：真实redo端点与窗口同步实际发布，不从文字推导；保存失败/迟到/重建按原目标与任务合同。 G2b2b逐项核对：history.redo直接绑定undo正式路线；可用redo、主要状态undo、实际结果undo，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 F1b：收藏settings与workspace真实载荷/排序沿既有Version1配对快照，发布后即时checkpoint；准备失败保原状态，后置失败保真实前缀，冷安装不重放。组合原身份在准入时一次绑定，真实收据/候选步骤标记同一有界实现。 F1c：同原真实关闭/读取，不产生另一新逆向项。",
-      "handler": "undo",
+      "reason": "前台仓库重做核对重做侧版本、当前逆向目标和原存储，组合按连续剩余条目逐步执行。原任务发布后向撤销侧移动并关联最新回执，不重放原命令，保留原准入、状态和效果合同。",
+      "handler": "feature:history.redo",
       "admission": "foreground",
       "undo": "none",
       "availability": "redo",
@@ -31385,8 +31990,8 @@
     },
     "history.undo": {
       "route": "dedicated",
-      "reason": "F：四种真实载荷均由固定owner/Store/栈端点/Binding的正式逆向意图处理，历史ready与移栈同receipt，组合顺序层复用同一处理器并保留实际前缀；旧replay/undoDone/临时checkpoint补偿链已删除。 G2b1逐项核对：history.undo显式关联undo，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：history.undo准入为foreground，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 G2c2逐项复核：单项/组合actual逆向载荷保持；记录观察器不再参与业务筛选基线或撤销任务结算。 H10逐项复核：操作UI只交原payload opaque token；Core校原owner/epoch并消费真实inverse，组合根/部分前缀保持。 H13：导航原生候选key包含实际Undo Token，旧按键不能转向替换逆向载荷；实际payload执行保持。 H27：历史真实逆向载荷和窗口同commit，配对保存失败保真实前缀且停跟读；原栈/Binding/取消合同保持。 G2b2b逐项核对：history.undo直接绑定undo正式路线；可用undo、主要状态undo、实际结果undo，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 F1b：收藏settings与workspace真实载荷/排序沿既有Version1配对快照，发布后即时checkpoint；准备失败保原状态，后置失败保真实前缀，冷安装不重放。组合原身份在准入时一次绑定，真实收据/候选步骤标记同一有界实现。 F1c：真实逆向移栈仍原效果；共享页清理由纯状态函数执行，无ambient暂存。",
-      "handler": "undo",
+      "reason": "前台仓库撤销由独立功能解码可选栈版本，先检查组合端点和正式存储，再按绑定的所属规则执行。只有实际读取申请任务，原守卫通过后业务状态与向重做侧移栈同次发布，保留工作区、偏好配对和结果合同。",
+      "handler": "feature:history.undo",
       "admission": "foreground",
       "undo": "none",
       "availability": "undo",

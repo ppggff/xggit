@@ -67,7 +67,7 @@ func TestPanelOpenActualDraftsEffectsAndNoUnrelatedCancellation(t *testing.T) {
 			showActivity(a, true)
 			editSSH(a, func(f *connections.Form) { f.Port, f.Path = "invalid draft", "/unfinished path" })
 			canceled := 0
-			s.undo.cancel = func() { canceled++ }
+			s.undoRun.cancel = func() { canceled++ }
 			p.fileJob = cmdexec.Slot{Busy: true, Seq: 9}
 			r := openTestPanel(t, a, id, cmdexec.Args{})
 			facts := presentationFacts(r, "panel.opened")

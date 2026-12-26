@@ -52,8 +52,8 @@ func (a *App) prepareCommandSteering(e *cmdexec.Execution, kind string, owner *s
 					continue
 				}
 			}
-			if s.undo.cancel != nil {
-				s.undo.cancel()
+			if s.undoRun.cancel != nil {
+				s.undoRun.cancel()
 			}
 		}
 	}

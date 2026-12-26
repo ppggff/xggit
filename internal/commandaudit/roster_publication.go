@@ -13,7 +13,7 @@ import (
 // matters: a page helper must not bypass the receipt by calling a writer.
 var rosterInstallCallers = map[string][]string{
 	"pageOpenPlan.install":        {"App.addPage", "App.activateLifecyclePage", "App.applyVisit", "App.rebuildRecentTypedPage", "App.publishHistoryLocation", "App.publishFixedFileNavigation", "tagHost.Open", "App.openTodoPageDestination", "App.activateReadingTarget"},
-	"workspaceTabs.install":       {"App.applyWorkspace", "App.applyUndoReplay", "App.installCatalogClosingSnapshot"},
+	"workspaceTabs.install":       {"App.applyWorkspace", "closedPageInverse.applyInverse", "App.installCatalogClosingSnapshot"},
 	"session.installSourcePages":  {"App.prepareCatalogSourceInstallation", "App.restoreSession", "App.installCatalogSource"},
 	"session.installWorktreeMain": {"pageOpenPlan.install", "preserveMergedReading", "App.switchWorktree", "App.publishRepositorySnapshotRead"},
 	"App.installRepositoryOrder":  {"App.installSessionState", "App.installCatalogSource"},
@@ -31,7 +31,7 @@ var rosterContinuations = map[string]string{
 	"App.finishCatalogActivation":    "App.publishReadLifecycle",
 	"App.installCatalogSource":       "swap",
 	"App.publishFixedFileNavigation": "swap",
-	"App.applyUndoReplay":            "swap",
+	"closedPageInverse.applyInverse": "App.commitInverse",
 	"App.publishHistoryLocation":     "App.locationCommitTask/cmdkernel.Task.Commit",
 	"App.applyVisit":                 "App.publishReadLifecycle",
 	"App.openTodoPageDestination":    "App.publishReadLifecycle",
@@ -67,6 +67,9 @@ func rosterContinuation(info *types.Info, stack []ast.Node, owner string, publis
 				return false
 			}
 		}
+	}
+	if owner == "closedPageInverse.applyInverse" {
+		return len(scopes) == 1 && scopes[0] == rosterContinuations[owner]
 	}
 	return len(scopes) == 0 || rosterContinuations[owner] == strings.Join(scopes, "/")
 }

@@ -136,6 +136,7 @@ session.recentJob navigator runtime - 12
 session.workJob navigator runtime - 21
 session.navigation navigator state Trail 4
 session.undo undo state Undo,Redo 3
+session.undoRun undo runtime - 2
 session.versionFilesJob versions runtime - 3
 session.unavailable workspace state - 0
 session.unavailableError workspace state - 0
@@ -230,7 +231,7 @@ pageState.kind page state Kind 5
 pageState.onlyFile page state OnlyFile 1
 pageState.repo page state Path 2
 pageState.title page state Title 2
-historyPageState.timeline history state SearchKind,SearchText,SearchRegexp,Inputs.Text,Inputs.Kind,Inputs.Regexp,Inputs.EditingTerm,Inputs.FilterDraft,Inputs.Follow,Query,Inputs.Path,Inputs.Since,Inputs.Until,Inputs.Filters,LoadedCount,Selected,TopCommit,AppliedFilter,Inputs.ConditionsHidden,Inputs.FiltersOpen,Folds,Included,Hidden,ReferenceMode,Inputs.Find,Reading.HistoryCursor,Reading.History,Reading.GraphX,Reading.ConditionX,Reading.ConditionY 78
+historyPageState.timeline history state SearchKind,SearchText,SearchRegexp,Inputs.Text,Inputs.Kind,Inputs.Regexp,Inputs.EditingTerm,Inputs.FilterDraft,Inputs.Follow,Query,Inputs.Path,Inputs.Since,Inputs.Until,Inputs.Filters,LoadedCount,Selected,TopCommit,AppliedFilter,Inputs.ConditionsHidden,Inputs.FiltersOpen,Folds,Included,Hidden,ReferenceMode,Inputs.Find,Reading.HistoryCursor,Reading.History,Reading.GraphX,Reading.ConditionX,Reading.ConditionY 68
 historyPageState.filterProgress history runtime - 0
 historyPageState.historyIndex history runtime - 2
 historyPageState.loadedFilter history derived - 0

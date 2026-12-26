@@ -98,12 +98,12 @@ func TestCatalogSourcePreparationFencesRuntimeReplacementAndKeepsBusyUndo(t *tes
 	s := a.current()
 	args := cmdexec.Args{Repository: ref.SourceID, Path: "/owned-source-target", Present: map[string]bool{"repository": true, "path": true}}
 	canceled := 0
-	s.undo.busy = true
-	s.undo.cancel = func() { canceled++ }
-	if _, err := a.resolveCatalogSource("repo.source.configure", args); err == nil || canceled != 0 || !s.undo.busy {
+	s.undoRun.busy = true
+	s.undoRun.cancel = func() { canceled++ }
+	if _, err := a.resolveCatalogSource("repo.source.configure", args); err == nil || canceled != 0 || !s.undoRun.busy {
 		t.Fatal("source preparation consumed in-flight inverse work")
 	}
-	s.undo.busy = false
+	s.undoRun.busy = false
 	v, err := a.resolveCatalogSource("repo.source.configure", args)
 	if err != nil {
 		t.Fatal(err)

@@ -70,7 +70,7 @@ func TestFileExportArtifactFrozenBytesFactAndPostCommitCancel(t *testing.T) {
 		return path, nil
 	}
 	cancelCalls := 0
-	a.current().undo.cancel = func() { cancelCalls++ }
+	a.current().undoRun.cancel = func() { cancelCalls++ }
 	r := a.ExecuteUICommand(a.pageExportRequest("artifact.export", cmdexec.Args{Revision: clipboardKey(string(data))}))
 	if r.Status != "accepted" || len(r.Receipts) != 0 {
 		t.Fatal(r)

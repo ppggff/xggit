@@ -21,7 +21,27 @@ type controllerRule struct {
 	port   bool                // the application declares it for a feature, and does not use it itself
 }
 
+const undoStateType = "xggit/internal/feature/undo.State"
+
+var undoWriters = []string{
+	"app/session.go:*App.restoreSession",
+	"app/undo.go:*session.pushUndo",
+	"app/undo_commands.go:*App.prepareUndoMove",
+	"app/undo_receipts.go:*App.consumeUndoReceipt",
+	"app/command_sequence_undo.go:*App.sealSequenceUndo",
+}
+
 var controllerRules = map[string]controllerRule{
+	undoStateType: {free: []string{"Save", "Len", "Entries", "At", "Top", "Next", "Summary", "Matches", "GroupRemaining", "GroupEntries"}, steps: map[string][]string{
+		"Move":       {"app/undo_commands.go:*App.prepareUndoMove"},
+		"Effect":     {"app/undo_commands.go:*App.prepareUndoMove"},
+		"Push":       {"app/undo.go:*session.pushUndo"},
+		"Seal":       {"app/command_sequence_undo.go:*App.sealSequenceUndo"},
+		"Linked":     {"app/undo_receipts.go:*App.consumeUndoReceipt"},
+		"Normalized": {"app/session.go:*App.restoreSession"},
+	}},
+	"xggit/internal/feature/history.Inverse": {host: true, free: []string{"Origin", "Kind", "Matches", "ScopeOnly", "Requested", "Blocked", "Query"}, steps: map[string][]string{"Install": {"app/history_inverse.go:installUndoHistoryState"}}},
+
 	"xggit/internal/feature/navigator.Model": {free: []string{"Context", "Row", "Total", "Position", "ReadingVersion", "RevealSerial", "FocusSerial", "RevealIndex", "Focus", "Dirty", "SourceIncludesCommits", "Err", "Revision", "InputSession", "Count", "Candidate", "Match", "Matches", "EffectiveSelection", "Summary", "Source", "HasSourceHead"}, steps: map[string][]string{
 		"WithDirty":    {"app/catalog_activation_commands.go:*App.installCatalogActivation", "app/catalog_closure_commands.go:*App.applyCatalogClosure", "app/catalog_model.go:*App.syncCatalogNames", "app/catalog_profiles.go:sharedProfiles.Settle", "app/catalog_source_execution.go:*App.installCatalogSource", "app/reading.go:*App.syncReadingSettings"},
 		"Failed":       {"app/navigator_actions.go:*App.executeNavigator"},
@@ -477,20 +497,20 @@ var controllerRules = map[string]controllerRule{
 			"WithConditionX":       {"app/history_host.go:*App.installHistoryComponentReading", "app/history_reading.go:*page.captureHistoryComponentPose"},
 			"WithConditionY":       {"app/history_host.go:*App.installHistoryComponentReading", "app/history_reading.go:*page.captureHistoryComponentPose"},
 			"WithConditionsHidden": {"app/reading_presentation.go:*App.readingPresentationPlan"},
-			"WithDraft":            {"app/app.go:newPage", "app/history_location_execution.go:*App.applyHistoryLocation", "app/identity_search.go:showIdentitySearch", "app/navigator_recent_history.go:readRecentHistoryPage", "app/navigator_recent_typed.go:*App.reopenSearch", "app/page_creation_commands.go:*App.applyPageCreation", "app/pages.go:*App.codeSearch", "app/reading_presentation.go:*App.searchInputPlan", "app/restore.go:applyPageInputs", "app/search_pages.go:*App.selectedSearchTab", "app/search_records.go:prepareRecordedSearch", "app/session.go:*App.restoreSession", "app/tag_pages.go:*page.showTag", "app/undo.go:installFilter"},
+			"WithDraft":            {"app/app.go:newPage", "app/history_location_execution.go:*App.applyHistoryLocation", "app/identity_search.go:showIdentitySearch", "app/navigator_recent_history.go:readRecentHistoryPage", "app/navigator_recent_typed.go:*App.reopenSearch", "app/page_creation_commands.go:*App.applyPageCreation", "app/pages.go:*App.codeSearch", "app/reading_presentation.go:*App.searchInputPlan", "app/restore.go:applyPageInputs", "app/search_pages.go:*App.selectedSearchTab", "app/search_records.go:prepareRecordedSearch", "app/session.go:*App.restoreSession", "app/tag_pages.go:*page.showTag"},
 			"WithFiltersOpen":      {"app/reading_presentation.go:*App.readingPresentationPlan", "app/reading_presentation.go:*App.searchInputPlan"},
 			"WithFind":             {"app/history_scan.go:*page.revealFindHit", "app/list_find.go:*page.historyFindPlan"},
 			"WithFolds":            {"app/app.go:newPage", "app/history_location_execution.go:*App.publishHistoryLocation", "app/page_visits.go:*App.applyVisit", "app/session.go:*App.restoreSession"},
-			"WithFollow":           {"app/detail_requests.go:rememberDetail", "app/file_reading_options.go:*App.applyFileReadingOptions", "app/navigator_recent_history.go:readRecentHistoryPage", "app/search_records.go:prepareRecordedSearch", "app/undo.go:installFilter"},
+			"WithFollow":           {"app/detail_requests.go:rememberDetail", "app/file_reading_options.go:*App.applyFileReadingOptions", "app/navigator_recent_history.go:readRecentHistoryPage", "app/search_records.go:prepareRecordedSearch"},
 			"WithGraphX":           {"app/graph_viewport.go:*App.revealGraphLane", "app/history_host.go:*App.installHistoryComponentReading", "app/history_read_result.go:*App.installHistoryResult", "app/history_reading.go:*page.captureHistoryComponentPose", "app/restore.go:restoreHistoryReading"},
-			"WithHidden":           {"app/app.go:newPage", "app/session.go:*App.restoreSession", "app/undo.go:installFilter", "app/undo_commands.go:*App.resolveUndoReplay", "app/undo_commands.go:installUndoHistoryState"},
+			"WithHidden":           {"app/app.go:newPage", "app/session.go:*App.restoreSession"},
 			"WithHiddenCursor":     {"app/history_read_result.go:*App.installHistoryResult", "app/history_scan.go:*App.readFindTarget", "app/page_visits.go:*App.applyVisit"},
-			"WithIncluded":         {"app/app.go:newPage", "app/related_references.go:*App.openRelatedReferences", "app/session.go:*App.restoreSession", "app/undo.go:installFilter", "app/undo_commands.go:*App.resolveUndoReplay", "app/undo_commands.go:installUndoHistoryState"},
+			"WithIncluded":         {"app/app.go:newPage", "app/related_references.go:*App.openRelatedReferences", "app/session.go:*App.restoreSession"},
 			"WithInputs":           {"app/workspace_state.go:applyInputs"},
 			"WithMore":             {"app/fixed_file_commands.go:*App.applyFixedFileNavigation", "app/history_location_execution.go:*App.publishHistoryLocation", "app/navigator_recent_history.go:readRecentHistoryPage", "app/page_visits.go:*App.applyVisit", "app/page_visits.go:restoreHistoryWindow"},
 			"WithPosition":         {"app/history_host.go:*App.installHistoryComponentReading", "app/history_reading.go:*historyPageState.restoreHistoryPosition", "app/history_reading.go:*page.captureHistoryComponentPose"},
-			"WithQuery":            {"app/detail_requests.go:rememberDetail", "app/fixed_file_commands.go:*App.applyFixedFileNavigation", "app/history_search.go:*App.selectedHistoryTab", "app/navigator_recent_history.go:readRecentHistoryPage", "app/navigator_recent_typed.go:reviveRevision", "app/page_visits.go:*App.applyVisit", "app/page_visits.go:restoreHistoryWindow", "app/pages.go:*App.filePage", "app/search_records.go:prepareRecordedSearch", "app/session.go:*App.restoreSession", "app/undo.go:installFilter"},
-			"WithReferenceMode":    {"app/app.go:newPage", "app/related_references.go:*App.openRelatedReferences", "app/undo.go:installFilter", "app/undo_commands.go:*App.resolveUndoReplay", "app/undo_commands.go:installUndoHistoryState"},
+			"WithQuery":            {"app/detail_requests.go:rememberDetail", "app/fixed_file_commands.go:*App.applyFixedFileNavigation", "app/history_search.go:*App.selectedHistoryTab", "app/navigator_recent_history.go:readRecentHistoryPage", "app/navigator_recent_typed.go:reviveRevision", "app/page_visits.go:*App.applyVisit", "app/page_visits.go:restoreHistoryWindow", "app/pages.go:*App.filePage", "app/search_records.go:prepareRecordedSearch", "app/session.go:*App.restoreSession"},
+			"WithReferenceMode":    {"app/app.go:newPage", "app/related_references.go:*App.openRelatedReferences"},
 			"WithRow":              {"app/app.go:newPage", "app/fixed_file_commands.go:*App.applyFixedFileNavigation", "app/history_read_result.go:*App.installHistoryResult", "app/history_scan.go:*App.readFindTarget", "app/navigator_recent_typed.go:*App.rebuildRecentTypedPage", "app/page_visits.go:*App.applyVisit", "app/task_cancel_commands.go:cancelPageRead"},
 			"WithRowsOf":           {"app/history_location_execution.go:*App.publishHistoryLocation", "app/page_visits.go:*App.applyVisit"},
 			"WithScope":            {"app/reference_scope_commands.go:*App.applyReferenceScope"},
@@ -885,6 +905,9 @@ func checkFeatureControllers(r *Report, packages []*appsource.Package) {
 						if pkg.Path == "xggit/internal/app" {
 							switch ast.Unparen(expr).(type) {
 							case *ast.SelectorExpr, *ast.StarExpr:
+								if typeName(pkg.Info.TypeOf(expr)) == undoStateType && !slices.Contains(undoWriters, owner) {
+									issue("replaces undo state")
+								}
 								if writers := navigationWriters[typeName(pkg.Info.TypeOf(expr))]; writers != nil && !slices.Contains(writers, owner) {
 									issue("replaces navigation state")
 								}
@@ -934,6 +957,9 @@ func checkFeatureControllers(r *Report, packages []*appsource.Package) {
 					case *ast.UnaryExpr:
 						if v.Op == token.AND && pkg.Path == "xggit/internal/app" {
 							name := typeName(pkg.Info.TypeOf(v.X))
+							if name == undoStateType {
+								issue("shares undo state")
+							}
 							if navigationWriters[name] != nil && !slices.Contains(navigationAddresses[name], owner) {
 								issue("shares navigation state")
 							}

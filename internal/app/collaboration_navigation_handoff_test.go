@@ -61,7 +61,7 @@ func TestCollaborationNavigationAdmission(t *testing.T) {
 			}
 			before := a.collaboration.store.Snapshot().Revision
 			cancelled := false
-			a.current().undo.cancel = func() { cancelled = true }
+			a.current().undoRun.cancel = func() { cancelled = true }
 			args := tc.args
 			switch tc.id {
 			case "catalog.close":

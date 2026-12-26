@@ -40,8 +40,8 @@ func TestDiagnosticCancelUIReferenceOwnsReadGroupAndLateResult(t *testing.T) {
 	*logFollow(a) = cmdexec.Slot{Busy: true, Seq: 11, Cancel: func() { stopped++ }}
 	undoCanceled := 0
 	s := a.current()
-	s.undo.cancel = func() { undoCanceled++ }
-	defer func() { s.undo.cancel = nil }()
+	s.undoRun.cancel = func() { undoCanceled++ }
+	defer func() { s.undoRun.cancel = nil }()
 	state := a.UIState()
 	var request *UICommandRequest
 	for _, j := range state.Jobs {

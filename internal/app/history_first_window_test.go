@@ -145,7 +145,7 @@ func TestProgressiveBranchHistoryRetainsLiveSelectionAndReading(t *testing.T) {
 	if got, _ := a.UICommandResult(pick.RequestID); got.Status != "completed" {
 		t.Fatal(got.Error)
 	}
-	priorUndo := len(s.undo.past)
+	priorUndo := s.undo.Len(false)
 	beforeDeep := summaryInput()
 	deepScope := scope("main")
 	next()
@@ -155,7 +155,7 @@ func TestProgressiveBranchHistoryRetainsLiveSelectionAndReading(t *testing.T) {
 	for p.primaryJob.Busy || p.detailJob.Busy {
 		next()
 	}
-	if done, _ := a.UICommandResult(deepScope.RequestID); done.Status != "completed" || p.timeline.Start() != 0 || p.commit.OID != deep || len(s.undo.past) != priorUndo+1 {
+	if done, _ := a.UICommandResult(deepScope.RequestID); done.Status != "completed" || p.timeline.Start() != 0 || p.commit.OID != deep || s.undo.Len(false) != priorUndo+1 {
 		t.Fatal("full window lost deep cursor or wrote duplicate undo", done.Error)
 	}
 	if extra := summaryInput() - beforeDeep; extra != int64(10*(len(deep)+1)) {

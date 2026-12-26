@@ -75,7 +75,7 @@ func TestWorkspacePendingPanelsAndUndoSurviveRoundTrip(t *testing.T) {
 		t.Fatal(v.Panels)
 	}
 	s.undo = undoHistory{}
-	s.undo.past = loadUndo(v.Sessions[0].Undo)
+	s.undo = restoredUndoHistory(loadUndo(v.Sessions[0].Undo), s.undo.Entries(true))
 	if _, reason := a.undoReady(s, false); reason != "" {
 		t.Fatal(reason)
 	}

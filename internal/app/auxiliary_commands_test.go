@@ -40,7 +40,7 @@ func TestAuxiliaryFormSelectionBatchDraftAndDetachedFacts(t *testing.T) {
 	seq := p.primaryJob.Seq
 	fp := viewerFingerprint(t, p.repo.Path)
 	cancelled := 0
-	a.current().undo.cancel = func() { cancelled++ }
+	a.current().undoRun.cancel = func() { cancelled++ }
 	r := auxiliaryRun(t, a, "commands.form", cmdexec.Args{Mode: "select", Target: "code.search", Fields: []cmdexec.FormField{{Name: "query", Value: "尚未提交的 query\nwith full text"}, {Name: "regexp", Value: "true"}}})
 	facts := presentationFacts(r, "command.form.applied")
 	if len(facts) != 1 || a.commands.panel.id != "code.search" || a.commands.panel.values["query"] != "尚未提交的 query\nwith full text" || a.commands.panel.values["regexp"] != "true" {
@@ -76,7 +76,7 @@ func TestAuxiliaryFormSelectionBatchDraftAndDetachedFacts(t *testing.T) {
 	if !reflect.DeepEqual(fp, viewerFingerprint(t, p.repo.Path)) {
 		t.Fatal("form edited Git repo")
 	}
-	a.current().undo.cancel = nil
+	a.current().undoRun.cancel = nil
 }
 func TestAuxiliaryFormRejectedBatchIsAtomicAndCASIsCurrentForm(t *testing.T) {
 	a, _, _ := readingFixture(t)
@@ -216,7 +216,7 @@ func TestAuxiliaryPanelCloseIdempotentPreservesDraftsAndUndo(t *testing.T) {
 	installSettingsViewFixture(a)
 	editForm(a, func(f *preferences.Form) { f.Font = "unsaved font" })
 	calls := 0
-	a.current().undo.cancel = func() { calls++ }
+	a.current().undoRun.cancel = func() { calls++ }
 	for _, panel := range []string{"commands", "settings", "message", "operations", "navigator", "export-notice"} {
 		r := auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: panel})
 		if len(presentationFacts(r, "panel.closed")) != 1 {
@@ -231,7 +231,7 @@ func TestAuxiliaryPanelCloseIdempotentPreservesDraftsAndUndo(t *testing.T) {
 	if calls != 0 || a.commands.panel.values["query"] != "kept" || settingsForm(a).Font != "unsaved font" || a.prefs.Font == "unsaved font" || a.exports.Slot().Busy {
 		t.Fatal("close applied draft or canceled unrelated work")
 	}
-	a.current().undo.cancel = nil
+	a.current().undoRun.cancel = nil
 }
 func TestAuxiliaryActualFormInputAndSettingsEscapeRouteCommands(t *testing.T) {
 	a, _, _ := readingFixture(t)

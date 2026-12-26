@@ -64,7 +64,8 @@ func captureSessionReading(s *session) savedSession {
 	if pages[0].Inputs != nil {
 		inputs = pages[0].Inputs
 	}
-	return savedSession{Temporary: s.temporary, Trail: captureTrail(s), Undo: saveUndo(s.undo.past), Redo: saveUndo(s.undo.future), WorkPages: workPages, Pages: pages, Active: s.pages.Index(), Path: s.repo.Location(), Text: inputs.Text, Kind: inputs.Kind, QueryPath: inputs.Path, Since: inputs.Since, Until: inputs.Until, Folds: p.timeline.Folds()}
+	stacks := s.undo.Save()
+	return savedSession{Temporary: s.temporary, Trail: captureTrail(s), Undo: saveUndo(stacks.Undo), Redo: saveUndo(stacks.Redo), WorkPages: workPages, Pages: pages, Active: s.pages.Index(), Path: s.repo.Location(), Text: inputs.Text, Kind: inputs.Kind, QueryPath: inputs.Path, Since: inputs.Since, Until: inputs.Until, Folds: p.timeline.Folds()}
 }
 
 func (a *App) captureSessionState() ([]savedSession, string) {
@@ -194,9 +195,7 @@ func (a *App) restoreSession(s *session, snapshots ...savedSession) {
 			s.installSourcePages(pages, saved.Active, mains)
 		}
 		restoreTrail(s, saved.Trail)
-		s.undo.past = loadUndo(saved.Undo)
-		s.undo.future = loadUndo(saved.Redo)
-		s.normalizeUndoGroups()
+		s.undo = restoredUndoHistory(loadUndo(saved.Undo), loadUndo(saved.Redo)).Normalized()
 		break
 	}
 }

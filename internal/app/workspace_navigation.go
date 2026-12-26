@@ -3,7 +3,6 @@ package app
 import (
 	"fmt"
 	"slices"
-	"xggit/internal/bookmark"
 	"xggit/internal/feature/navigator"
 	"xggit/internal/gitread"
 )
@@ -75,54 +74,6 @@ func (a *App) foregroundPage(s *session, p *page) bool {
 	return s != nil && p != nil && a.current() == s && s.current() == p
 }
 
-type savedUndo struct {
-	Group                  *undoGroup            `json:",omitempty"`
-	ID                     string                `json:",omitempty"`
-	Origin                 *UndoReceiptReference `json:",omitempty"`
-	Latest                 *UndoReceiptReference `json:",omitempty"`
-	Kind, PageID, Worktree string
-	Before, After          filterState
-	Bookmark               bookmark.Bookmark
-	WasStarred             bool
-	StarIndex              int
-	Closed                 *savedPage
-	Index                  int
-}
-
-func savedUndoFrom(c undoCommand) savedUndo {
-	return savedUndo{Group: cloneUndoGroup(c.group), ID: c.id, Origin: cloneUndoReference(c.origin), Latest: cloneUndoReference(c.latest), Kind: c.kind, PageID: c.pageID, Worktree: c.worktree, Before: c.before, After: c.after, Bookmark: c.bookmark, WasStarred: c.wasStarred, StarIndex: c.starIndex, Closed: c.closed, Index: c.index}
-}
-func saveUndo(xs []undoCommand) []savedUndo {
-	var out []savedUndo
-	for _, c := range xs {
-		out = append(out, savedUndoFrom(c))
-	}
-	return out
-}
-func loadUndo(xs []savedUndo) []undoCommand {
-	var out []undoCommand
-	if len(xs) > undoCapacity {
-		xs = xs[len(xs)-undoCapacity:]
-	}
-	for _, c := range xs {
-		if c.Kind != "filter" && c.Kind != "scope" && c.Kind != "favorite" && c.Kind != "close-page" {
-			continue
-		}
-		if c.StarIndex < 0 || c.Index < 0 {
-			continue
-		}
-		if c.Kind == "close-page" && (c.Closed == nil || c.Closed.PageID != c.PageID) {
-			continue
-		}
-		v := undoCommand{group: cloneUndoGroup(c.Group), id: c.ID, origin: cloneUndoReference(c.Origin), latest: cloneUndoReference(c.Latest), kind: c.Kind, pageID: c.PageID, worktree: c.Worktree, before: c.Before, after: c.After, bookmark: c.Bookmark, wasStarred: c.WasStarred, starIndex: c.StarIndex, closed: c.Closed, index: c.Index}
-		normalizeUndoLinks(&v)
-		if !validUndoSize(v) {
-			continue
-		}
-		out = append(out, v)
-	}
-	return out
-}
 func captureTrail(s *session) savedTrail {
 	out := savedTrail{Index: s.navigation.Index()}
 	if count := s.navigation.Len(); count > 0 {

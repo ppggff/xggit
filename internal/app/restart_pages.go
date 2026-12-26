@@ -37,8 +37,8 @@ func (h restartHost) Environment() restart.Environment {
 func (h restartHost) EndUndos() int {
 	ended := 0
 	for _, s := range h.a.sessions.All() {
-		if s.undo.cancel != nil {
-			s.undo.cancel()
+		if s.undoRun.cancel != nil {
+			s.undoRun.cancel()
 			ended++
 		}
 	}

@@ -257,10 +257,10 @@ func TestFeatureCommandLeavesUndoAloneAndStartsNoTask(t *testing.T) {
 		t.Fatal(err)
 	}
 	e := cmdexec.New(cmdexec.Result{RequestID: "run", CommandID: "about.link"}, k, &sampleIntent{})
-	a.current().undo.cancel = func() { t.Error("canceled an undo") }
+	a.current().undoRun.cancel = func() { t.Error("canceled an undo") }
 	a.commands.active = e
 	a.prepareCommandSteering(e, "", nil)
-	a.commands.active, a.current().undo.cancel = nil, nil
+	a.commands.active, a.current().undoRun.cancel = nil, nil
 	if a.taskOwnerAllowed(e, nil) || k.Result.Error == nil || k.Result.Error.Code != "missing_task_contract" {
 		t.Fatal("admitted a task that nothing guards", k.Result)
 	}

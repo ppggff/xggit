@@ -20,7 +20,7 @@ func TestFocusCommandPublishesRequestAndPersistsReveal(t *testing.T) {
 	a, _, p, tt := keyboardFixture(t)
 	a.prefs.SidebarHidden = true
 	undoCanceled := 0
-	a.current().undo.cancel = func() { undoCanceled++ }
+	a.current().undoRun.cancel = func() { undoCanceled++ }
 	r := a.invokeCommand("ui.focus", "test", cmdexec.Args{Page: p.id, Target: "sidebar"})
 	facts := presentationFacts(r, "focus.requested")
 	if r.Status != "completed" || r.Target == nil || r.Target.Owner.PageID != p.id || len(facts) != 1 || feature.PresentationFact.In(facts[0].Before).Visible || !feature.PresentationFact.In(facts[0].After).Visible || feature.PresentationFact.In(facts[0].After).Serial != 1 || a.keyboard.Waiting().Target != "sidebar" || undoCanceled != 0 {

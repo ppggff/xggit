@@ -34,7 +34,7 @@ func TestMessageOpenExplicitSnapshotFactsAndNoSteering(t *testing.T) {
 		}
 		target := p.timeline.ID(1)
 		canceled := 0
-		s.undo.cancel = func() { canceled++ }
+		s.undoRun.cancel = func() { canceled++ }
 		p.fileJob = cmdexec.Slot{Busy: true, Seq: 17}
 		r := a.ExecuteUICommand(a.pageCommandRequest("message.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: target, Repository: s.repo.Identity(), Page: p.id}))))
 		if r.Error != nil {
@@ -73,7 +73,7 @@ func TestMessageOpenExplicitSnapshotFactsAndNoSteering(t *testing.T) {
 				t.Fatal("invalid target replaced message", result)
 			}
 		}
-		s.undo.cancel = nil
+		s.undoRun.cancel = nil
 	}
 }
 
@@ -96,14 +96,14 @@ func TestMessageOpenHistoryMenuAndCurrentRowSharePublication(t *testing.T) {
 		t.Fatal("menu bypassed target command", r)
 	}
 	canceled := 0
-	s.undo.cancel = func() { canceled++ }
+	s.undoRun.cancel = func() { canceled++ }
 	auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "message"})
 	p.timeline = p.timeline.WithRow(0)
 	r = auxiliaryRun(t, a, "search.open", cmdexec.Args{})
 	if r.CommandID != "search.open" || a.messagePanel.Commit().OID != p.timeline.ID(0) || len(presentationFacts(r, "message.opened")) != 1 || canceled != 0 {
 		t.Fatal("legacy current row no longer shares safe publication", r)
 	}
-	s.undo.cancel = nil
+	s.undoRun.cancel = nil
 }
 
 func TestMessageOpenRecoveryKeepsSnapshotAndUnsubmittedCommand(t *testing.T) {

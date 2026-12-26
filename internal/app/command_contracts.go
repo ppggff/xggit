@@ -43,8 +43,8 @@ const (
 	stateCatalog       feature.StateID = feature.StateCatalog
 	stateCommandPanel  feature.StateID = "command-panel"
 	stateDefinitions   feature.StateID = "command-definitions"
-	stateUndo          feature.StateID = "undo"
-	stateTasks         feature.StateID = "task-lifetime"
+
+	stateTasks feature.StateID = "task-lifetime"
 )
 
 var commandStateContracts = map[feature.StateID]feature.StateContract{
@@ -66,8 +66,8 @@ var commandStateContracts = map[feature.StateID]feature.StateContract{
 	stateCommandPanel:           {ID: string(stateCommandPanel), Owners: []string{"current-run"}, Fields: []string{"commandForm", "commandOutput", "commandLibrary", "commandSequences", "panels", "notifications"}, Default: "原表单/空结果和面板默认；通知历史为空并收起", Save: "原workspace表单/阅读及最近50条通知历史；执行、当前弹出和通知展开不保存", SaveFailure: "保未提交参数和真实执行前缀、旧有效快照", Restore: "直接安装只读历史及原表单/阅读，不重弹通知、执行选中命令或继续组合"},
 	stateDefinitions:            {ID: string(stateDefinitions), Owners: []string{"application-settings", "current-run"}, Fields: []string{"commandDefinitions", "userShortcuts", "readers", "commandLibrary"}, Default: "原定义目录/空新建草稿；Source与Reading唯一Core归属", Save: "原定义存储与workspace草稿/阅读；明确save才保存定义和绑定", SaveFailure: "保原已保存定义/绑定、未提交Source和实际前缀", Restore: "直接安装定义/草稿/阅读；不保存草稿、不执行组合/步骤"},
 	feature.StateExternalOutput: {ID: string(feature.StateExternalOutput), Owners: []string{"current-run"}, Fields: []string{"exportNotice", "commandOutput", "panels"}, Default: "无待执行复制/导出；显式冻结原目标/载荷", Save: "只显式外部目标/实际收据；原面板关闭/Reading沿原workspace", SaveFailure: "真实外部完成前缀保留；失败不得伪造输出或删除用户数据", Restore: "不重放复制/导出/对话框，不保存资源任务"},
-	stateUndo:                   {ID: string(stateUndo), Owners: []string{"repository", "page", "file", "current-run"}, Fields: []string{"repositories.undo", "repositories.pages", "commandSequences"}, Default: "原真实逆向栈/端点；不从记录文字推导", Save: "原workspace/settings及paired snapshot的真实载荷和组合完成前缀", SaveFailure: "保真实已应用前缀与可恢复配对证据，明确失败，不吞入新草稿", Restore: "独立安装栈/值与只读重建，不自动执行Undo/Redo或续组合"},
-	stateTasks:                  {ID: string(stateTasks), Owners: []string{"current-run"}, Fields: []string{"jobs", "updates", "diagnostics", "commandSequences"}, Default: "当前运行无旧任务；原execution/target/job代次/Binding限定寿命", Save: "不保存任务/取消意图为待执行动作；实际记录按原operation存储", SaveFailure: "保实际事实与原事务取消结算，不伪造业务成功", Restore: "不恢复旧执行/PID/取消请求；独立读取按保存目标重新取得资源"},
+
+	stateTasks: {ID: string(stateTasks), Owners: []string{"current-run"}, Fields: []string{"jobs", "updates", "diagnostics", "commandSequences"}, Default: "当前运行无旧任务；原execution/target/job代次/Binding限定寿命", Save: "不保存任务/取消意图为待执行动作；实际记录按原operation存储", SaveFailure: "保实际事实与原事务取消结算，不伪造业务成功", Restore: "不恢复旧执行/PID/取消请求；独立读取按保存目标重新取得资源"},
 }
 var commandResultContracts = map[feature.ResultID]cmdkernel.ResultContract{
 	feature.ResultExecution:     {ID: string(feature.ResultExecution), Effects: []string{"git.*", "ssh.*", "settings.*", "catalog.execution.synced"}, TaskPolicies: []string{"read"}, Tasks: "原执行配置意图/设置scene与冻结探测资源；成功后同步真实catalog默认项", Notification: "git/ssh实际探测、settings已保存和catalog同步分步事实；失败保真实前缀"},

@@ -4,28 +4,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/undo"
 )
 
 // Grouping is an association, never an inverse payload or a definition replay.
 // Keep it outside cmdState so original receipt payload hashes remain valid.
-type undoGroup struct {
-	Root       string `json:"root"`
-	Definition string `json:"definition"`
-	Revision   uint64 `json:"revision"`
-	Name       string `json:"name"`
-	Count      int    `json:"count"`
-}
+type undoGroup = undo.Group
 
-func cloneUndoGroup(g *undoGroup) *undoGroup {
-	if g == nil {
-		return nil
-	}
-	v := *g
-	return &v
-}
-func validUndoGroup(g *undoGroup) bool {
-	return g == nil || undoIdentity(g.Root, 80) && userDefinitionID(g.Definition) && g.Revision > 0 && len(g.Name) <= 128 && g.Count > 0 && g.Count <= undoCapacity
-}
 func reversibleSequencePlan(plan *sequencePlan) error {
 	if plan.leaves > undoCapacity {
 		return fmt.Errorf("可逆组合最多 50 个步骤")
@@ -62,44 +47,29 @@ func (a *App) collectSequenceUndo(e *cmdexec.Execution, s *session, id string) {
 func (a *App) sealSequenceUndo(r *commandSequenceRun) {
 	s := r.groupOwner
 	n := len(r.groupEntries)
-	if r.groupIncomplete || s == nil || !a.sessions.Contains(s) || n == 0 || n > undoCapacity || len(s.undo.past) < n {
+	if r.groupIncomplete || s == nil || !a.sessions.Contains(s) {
 		return
 	}
-	top := s.undo.past[len(s.undo.past)-n:]
-	for i, c := range top {
-		if c.id != r.groupEntries[i] || c.origin == nil {
-			return
-		}
-	}
-	g := &undoGroup{r.view.RequestID, r.view.DefinitionID, r.view.Revision, r.view.Name, n}
-	for i := range top {
-		top[i].group = cloneUndoGroup(g)
-	}
+	s.undo = s.undo.Seal(r.groupEntries, undoGroup{Root: r.view.RequestID, Definition: r.view.DefinitionID, Revision: r.view.Revision, Name: r.view.Name, Count: n})
 }
+
 func (a *App) sequenceUndoPlan(redo bool) (*sequencePlan, *userCommandDefinition) {
 	s := a.current()
 	if s == nil {
 		return nil, nil
 	}
-	stack := s.undo.past
-	if redo {
-		stack = s.undo.future
-	}
-	if len(stack) == 0 || stack[len(stack)-1].group == nil {
+	replay := s.undo.GroupEntries(redo)
+	if len(replay) == 0 {
 		return nil, nil
 	}
-	g := stack[len(stack)-1].group
+	g := replay[0].group
 	cmd := "history.undo"
 	if redo {
 		cmd = "history.redo"
 	}
 	d := &userCommandDefinition{ID: g.Definition, Version: 1, Revision: g.Revision, Name: g.Name, Kind: "composite"}
 	plan := &sequencePlan{definitions: map[string]*userCommandDefinition{d.ID: d}, redo: redo}
-	for i := len(stack) - 1; i >= 0 && len(plan.replay) < undoCapacity; i-- {
-		c := stack[i]
-		if c.group == nil || *c.group != *g {
-			break
-		}
+	for _, c := range replay {
 		step := definitionStep{ID: fmt.Sprintf("inverse-%d", len(d.Steps)+1), Command: cmd, Version: 1, Arguments: json.RawMessage(`{}`)}
 		d.Steps = append(d.Steps, step)
 		plan.replay = append(plan.replay, c)
@@ -115,61 +85,13 @@ func (a *App) checkSequenceInverse(r *commandSequenceRun, index int) error {
 	if s == nil || s != a.current() || s.pages.Len() == 0 {
 		return fmt.Errorf("组合撤销目标已变化")
 	}
-	stack := s.undo.past
-	if r.plan.redo {
-		stack = s.undo.future
-	}
-	if index >= len(r.plan.replay) || len(stack) == 0 || !sameUndoPayload(stack[len(stack)-1], r.plan.replay[index]) || stack[len(stack)-1].group == nil || *stack[len(stack)-1].group != *r.plan.replay[index].group {
+	if index >= len(r.plan.replay) || r.plan.replay[index].group == nil || !s.undo.Matches(r.plan.redo, r.plan.replay[index]) {
 		return fmt.Errorf("组合撤销栈已变化")
 	}
 	// Repository-only replay never owns the page which it may close/reopen.
 	r.page = s.pages.At(0)
 	r.pageInstance = r.page.commandInstance
 	return nil
-}
-
-// Evicting an inverse or invalidating Redo cannot leave a misleading complete
-// group on the retained entries. Single payloads remain usable independently.
-func (s *session) clearDiscardedUndoGroups(discarded []undoCommand) {
-	roots := map[string]bool{}
-	for _, c := range discarded {
-		if c.group != nil {
-			roots[c.group.Root] = true
-		}
-	}
-	for _, stack := range [][]undoCommand{s.undo.past, s.undo.future} {
-		for i := range stack {
-			if stack[i].group != nil && roots[stack[i].group.Root] {
-				stack[i].group = nil
-			}
-		}
-	}
-}
-func (s *session) normalizeUndoGroups() {
-	counts := map[string]int{}
-	groups := map[string]undoGroup{}
-	bad := map[string]bool{}
-	for _, stack := range [][]undoCommand{s.undo.past, s.undo.future} {
-		for _, c := range stack {
-			if c.group == nil {
-				continue
-			}
-			g := *c.group
-			if old, ok := groups[g.Root]; ok && old != g {
-				bad[g.Root] = true
-			}
-			groups[g.Root] = g
-			counts[g.Root]++
-		}
-	}
-	for _, stack := range [][]undoCommand{s.undo.past, s.undo.future} {
-		for i := range stack {
-			g := stack[i].group
-			if g != nil && (bad[g.Root] || counts[g.Root] != g.Count) {
-				stack[i].group = nil
-			}
-		}
-	}
 }
 
 func sequenceStepHasEffects(r *commandSequenceRun, result cmdexec.Result) bool {

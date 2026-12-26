@@ -107,3 +107,6 @@ func (s State) ConditionX() float32                            { return s.histor
 func (s State) WithConditionX(v float32) State                 { s.historyConditionX = v; return s }
 func (s State) ConditionY() float32                            { return s.historyConditionY }
 func (s State) WithConditionY(v float32) State                 { s.historyConditionY = v; return s }
+
+// Clone preserves empty and disabled flags in a persisted inverse.
+func (f Filter) Clone() Filter { return *cloneFilter(&f) }

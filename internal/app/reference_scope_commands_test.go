@@ -137,12 +137,12 @@ func TestReferenceScopeUndoRedoPreservesDraftAndSurvivesSave(t *testing.T) {
 	if reason != "" || cmd.kind != "scope" || len(cmd.before.Included) != 0 || !cmd.after.Included[topic] {
 		t.Fatal(reason, cmd)
 	}
-	data, _ := json.Marshal(saveUndo(s.undo.past))
+	data, _ := json.Marshal(saveUndo(s.undo.Entries(false)))
 	var saved []savedUndo
 	if json.Unmarshal(data, &saved) != nil {
 		t.Fatal("saved undo")
 	}
-	s.undo.past = loadUndo(saved)
+	s.undo = restoredUndoHistory(loadUndo(saved), s.undo.Entries(true))
 	readRun(t, a, wait, "history.undo", cmdexec.Args{})
 	if len(s.current().timeline.Included()) != 0 || !reflect.DeepEqual(captureInputs(p), draft) {
 		t.Fatal("undo changed inputs")
@@ -151,7 +151,7 @@ func TestReferenceScopeUndoRedoPreservesDraftAndSurvivesSave(t *testing.T) {
 	if !s.current().timeline.Included()[topic] || !reflect.DeepEqual(captureInputs(p), draft) {
 		t.Fatal("redo changed inputs")
 	}
-	if len(s.undo.future) != 0 || len(s.undo.past) != 1 {
+	if s.undo.Len(true) != 0 || s.undo.Len(false) != 1 {
 		t.Fatal("stack")
 	}
 	// Workspace descriptors retain scope and drafts, not the runtime execution.
@@ -171,7 +171,7 @@ func TestReferenceScopeInterruptsUndoFromRestoredPrestate(t *testing.T) {
 			runScope(t, a, wait, "include", topic, nil)
 			queue := fileSelectionQueue(a)
 			undo := a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`))
-			if !s.undo.busy || !s.current().timeline.Included()[topic] {
+			if !s.undoRun.busy || !s.current().timeline.Included()[topic] {
 				t.Fatal("undo was not pending")
 			}
 			args := cmdexec.Args{Mode: mode, Target: topic}
@@ -198,7 +198,7 @@ func TestReferenceScopeInterruptsUndoFromRestoredPrestate(t *testing.T) {
 				}
 			}
 			undo, _ = a.UICommandResult(undo.RequestID)
-			if undo.Status != "canceled" || s.undo.busy || p.primaryJob.Busy {
+			if undo.Status != "canceled" || s.undoRun.busy || p.primaryJob.Busy {
 				t.Fatal("old undo still owns work", undo)
 			}
 		})
@@ -209,11 +209,11 @@ func TestReferenceScopeFailureAndCancelDoNotMoveUndo(t *testing.T) {
 	a, _, wait, main, topic := referenceFixture(t)
 	s := a.current()
 	runScope(t, a, wait, "only", main, nil)
-	count := len(s.undo.past)
+	count := s.undo.Len(false)
 	git := a.prefs.GitExecutable
 	a.prefs.GitExecutable = "/nonexistent/k2m-git"
 	r := wait(a.ExecuteUICommand(a.pageCommandRequest("history.scope", string(cmdexec.EncodeArgs(cmdexec.Args{Page: a.current().current().id, Mode: "only", Target: topic})))))
-	if r.Status != "failed" || len(s.undo.past) != count || !s.current().timeline.Included()[topic] {
+	if r.Status != "failed" || s.undo.Len(false) != count || !s.current().timeline.Included()[topic] {
 		t.Fatal(r.Status, "failed input or undo")
 	}
 	state := referenceScopeState(s)
@@ -224,10 +224,10 @@ func TestReferenceScopeFailureAndCancelDoNotMoveUndo(t *testing.T) {
 	runScope(t, a, wait, "all", "", nil)
 	queue := fileSelectionQueue(a)
 	r = a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`))
-	before := cloneFlags(s.undo.past[len(s.undo.past)-1].after.Included)
+	before := cloneFlags(s.undo.At(false, s.undo.Len(false)-1).after.Included)
 	readRun(t, a, waitReadQueue(a, queue, t), "page.cancel", cmdexec.Args{})
 	r = waitReadLifecycle(t, a, queue, r)
-	if r.Status != "canceled" || s.undo.busy || !reflect.DeepEqual(s.current().timeline.Included(), before) {
+	if r.Status != "canceled" || s.undoRun.busy || !reflect.DeepEqual(s.current().timeline.Included(), before) {
 		t.Fatal("cancel did not restore range", r)
 	}
 }
@@ -306,7 +306,7 @@ func TestReferenceScopeMixedConditionRemovalKeepsOneCommand(t *testing.T) {
 	if r.CommandID != "history.condition.remove" || len(a.commands.order) != count+1 || r.Receipts[0].Effects[0].Kind != "history.scope.applied" || len(s.current().timeline.Included())+len(s.current().timeline.Hidden()) != 0 || len(p.timeline.Query().Filters) != 0 || p.timeline.Query().Text != "" {
 		t.Fatal(r)
 	}
-	if s.undo.past[len(s.undo.past)-1].kind != "filter" {
+	if s.undo.At(false, s.undo.Len(false)-1).kind != "filter" {
 		t.Fatal("mixed condition undo lost its query ownership")
 	}
 	readRun(t, a, wait, "history.undo", cmdexec.Args{})
@@ -322,7 +322,7 @@ func TestReferenceScopeConditionAllAfterCancelingUndoCanLoseScopeRoute(t *testin
 	runScope(t, a, wait, "all", "", nil)
 	queue := fileSelectionQueue(a)
 	undo := a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`))
-	if !s.undo.busy || s.current().timeline.Included()[main] {
+	if !s.undoRun.busy || s.current().timeline.Included()[main] {
 		t.Fatal("pending Undo changed published input")
 	}
 	r := a.ExecuteUICommand(a.pageCommandRequest("history.condition.remove", `{"target":"all"}`))
@@ -331,7 +331,7 @@ func TestReferenceScopeConditionAllAfterCancelingUndoCanLoseScopeRoute(t *testin
 		t.Fatal(r)
 	}
 	undo, _ = a.UICommandResult(undo.RequestID)
-	if undo.Status != "canceled" || s.undo.busy {
+	if undo.Status != "canceled" || s.undoRun.busy {
 		t.Fatal("old undo survived")
 	}
 }

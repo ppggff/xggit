@@ -189,7 +189,7 @@ func TestResultSelectionContextFailureCancellationStaleAndBackground(t *testing.
 			ready := 0
 			for _, rec := range done.Receipts {
 				for _, fact := range rec.Effects {
-					if bodyFact.In(fact.After) != nil && bodyFact.In(fact.After).Kind == "search-context" && bodyFact.In(fact.After).Status == "ready" {
+					if feature.BodyFact.In(fact.After) != nil && feature.BodyFact.In(fact.After).Kind == "search-context" && feature.BodyFact.In(fact.After).Status == "ready" {
 						ready++
 					}
 				}

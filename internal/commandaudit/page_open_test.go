@@ -95,10 +95,10 @@ func(a *App) openConfigured(s *session){a.selectRepository(s)}
 		}
 	}
 	const originalSwap = `package app
-import "xggit/internal/cmdkernel"
-func(a *App) applyUndoReplay(plan workspaceTabs,k *cmdkernel.Execution) {
- apply := func() { plan.install(a) }
- k.Commit(0,0,apply)
+type closedPageInverse struct{}
+func(a *App) commitInverse(e,v,after int,swap func()){}
+func(r closedPageInverse) applyInverse(a *App,plan workspaceTabs) {
+ a.commitInverse(0,0,0,func(){plan.install(a)})
 }
 `
 	writeSource(t, root, "original_swap.go", originalSwap)
@@ -133,7 +133,7 @@ func(a *App) installCatalogSource(effects int,k *cmdkernel.Execution) {
 		{"callInstaller", "a.selectRepository(s)", "App.selectRepository"},
 		{"captureInstaller", "attach((pageOpenPlan{s,p}).install)", "pageOpenPlan.install"},
 	}
-	writeSource(t, root, "original_swap.go", strings.Replace(originalSwap, "k.Commit", "attach(apply); k.Commit", 1))
+	writeSource(t, root, "original_swap.go", strings.Replace(originalSwap, "a.commitInverse(0,0,0,", "attach(", 1))
 	writeSource(t, root, "catalog_swap.go", strings.Replace(catalogSwap, "else { apply()", "else { go apply()", 1))
 	var contents strings.Builder
 	contents.WriteString("package app\nimport nav \"xggit/internal/workspacenav\"\nfunc pass(*nav.Tabs[*session]){}\n")
@@ -199,7 +199,7 @@ func(a *App) activateLifecyclePage(p pageOpenPlan){attach(p.install)}
 	if detached != 3 || !slices.Contains(issues, "workspace navigation build coverage missing: "+samplePath("future_choice.go")) {
 		t.Fatal("detached calls or unchecked build escaped", issues)
 	}
-	wantIssue("original_swap.go", "App.applyUndoReplay", "workspaceTabs.install")
+	wantIssue("original_swap.go", "closedPageInverse.applyInverse", "workspaceTabs.install")
 	wantIssue("catalog_swap.go", "App.installCatalogSource", "App.installRepositoryOrder")
 	wantIssue("new_soak.go", "soakSwitch", "Tabs.Select")
 	wantIssue("trusted_filename.go", "other.install", "Tabs.Select")

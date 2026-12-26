@@ -77,7 +77,7 @@ func TestFavoriteForwardPairedColdInstallKeepsPayloadOrderAndDraft(t *testing.T)
 				preferenceRun(t, a, "favorite.set", cmdexec.Args{Kind: "branch", Target: target, Enabled: cmdexec.Bool(true)})
 			}
 			p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted favorite 草稿"))
-			beforePage, beforeUndo, beforeStars := pageSnapshot(p), saveUndo(s.undo.past), cmdkernel.Key(a.prefs.Stars)
+			beforePage, beforeUndo, beforeStars := pageSnapshot(p), saveUndo(s.undo.Entries(false)), cmdkernel.Key(a.prefs.Stars)
 			id := "favorite.set"
 			args := cmdexec.Args{Kind: "branch", Target: "c", Enabled: cmdexec.Bool(true)}
 			if mode == "remove" {
@@ -89,7 +89,7 @@ func TestFavoriteForwardPairedColdInstallKeepsPayloadOrderAndDraft(t *testing.T)
 			var saved favorites.Change
 			favoritesThrough(t, func(h favorites.Host) favorites.Host { return lostFavorites{h, &saved} })
 			r := a.ExecuteUICommand(a.pageCommandRequest(id, string(cmdexec.EncodeArgs(args))))
-			if r.Status != "failed" || !strings.Contains(r.Error.Message, "simulated process loss") || len(r.Receipts) != 0 || cmdkernel.Key(a.prefs.Stars) != beforeStars || !reflect.DeepEqual(beforeUndo, saveUndo(s.undo.past)) {
+			if r.Status != "failed" || !strings.Contains(r.Error.Message, "simulated process loss") || len(r.Receipts) != 0 || cmdkernel.Key(a.prefs.Stars) != beforeStars || !reflect.DeepEqual(beforeUndo, saveUndo(s.undo.Entries(false))) {
 				t.Fatal("private pair published a speculative model", r.Status, r.Error)
 			}
 			change := saved
@@ -142,7 +142,7 @@ func TestFavoriteForwardPersistenceFailuresAndMissingEffectKeepOldState(t *testi
 			preferenceRun(t, a, "favorite.set", cmdexec.Args{Kind: "branch", Target: "original", Enabled: cmdexec.Bool(true)})
 			s := a.current()
 			before, _ := os.ReadFile(prefPath())
-			undo, stars, draft := saveUndo(s.undo.past), cmdkernel.Key(a.prefs.Stars), p.timeline.Draft().Text()
+			undo, stars, draft := saveUndo(s.undo.Entries(false)), cmdkernel.Key(a.prefs.Stars), p.timeline.Draft().Text()
 			switch mode {
 			case "missing-store":
 				a.resume = nil
@@ -163,7 +163,7 @@ func TestFavoriteForwardPersistenceFailuresAndMissingEffectKeepOldState(t *testi
 			}
 			r := a.ExecuteUICommand(a.pageExportRequest("favorite.set", cmdexec.Args{Kind: "branch", Target: "next", Enabled: cmdexec.Bool(true)}))
 			after, _ := os.ReadFile(prefPath())
-			if r.Status != "failed" || len(r.Receipts) != 0 || !bytes.Equal(before, after) || !reflect.DeepEqual(undo, saveUndo(s.undo.past)) || stars != cmdkernel.Key(a.prefs.Stars) || p.timeline.Draft().Text() != draft {
+			if r.Status != "failed" || len(r.Receipts) != 0 || !bytes.Equal(before, after) || !reflect.DeepEqual(undo, saveUndo(s.undo.Entries(false))) || stars != cmdkernel.Key(a.prefs.Stars) || p.timeline.Draft().Text() != draft {
 				t.Fatal("failed preparation/save/contract split actual state", mode, r.Status, r.Error)
 			}
 		})
@@ -185,7 +185,7 @@ func TestFavoriteForwardPublishedPrefixSurvivesWorkspaceSaveFailure(t *testing.T
 		}}
 	})
 	result := a.ExecuteUICommand(a.pageCommandRequest("favorite.set", string(cmdexec.EncodeArgs(cmdexec.Args{Kind: "branch", Target: "actual", Enabled: cmdexec.Bool(true)}))))
-	if result.Error == nil || !strings.Contains(result.Error.Message, "收藏已应用，保存配对会话失败") || result.Status != "failed" || len(result.Receipts) != 1 || len(s.undo.past) != 1 || len(a.prefs.Stars[s.repo.Identity()]) != 1 || !a.resume.store.HasPairedSnapshot() {
+	if result.Error == nil || !strings.Contains(result.Error.Message, "收藏已应用，保存配对会话失败") || result.Status != "failed" || len(result.Receipts) != 1 || s.undo.Len(false) != 1 || len(a.prefs.Stars[s.repo.Identity()]) != 1 || !a.resume.store.HasPairedSnapshot() {
 		t.Fatal("save failure discarded or hid actual published prefix", result.Status, result.Error)
 	}
 	if err := os.Chmod(workspacePath(), 0700); err != nil {
@@ -240,7 +240,7 @@ func TestFavoriteSequencePairRetainsInterruptedExternalPrefixWithoutReceipt(t *t
 	var saved favorites.Change
 	favoritesThrough(t, func(h favorites.Host) favorites.Host { return lostFavorites{h, &saved} })
 	r := a.ExecuteUICommand(a.pageCommandRequest(id, `{}`))
-	if r.Status == "completed" || len(a.current().undo.past) != 0 || len(a.prefs.Stars[a.current().repo.Identity()]) != 0 {
+	if r.Status == "completed" || a.current().undo.Len(false) != 0 || len(a.prefs.Stars[a.current().repo.Identity()]) != 0 {
 		t.Fatal("fixture published speculative favorite", r.Status)
 	}
 	b := coldFavoriteState(t, a)
@@ -275,7 +275,7 @@ func TestFavoritePairedSettingsSyncFailureRetainsColdRecovery(t *testing.T) {
 	args := cmdexec.Args{Kind: "branch", Target: "after", Enabled: cmdexec.Bool(true)}
 	r := a.ExecuteUICommand(a.pageCommandRequest("favorite.set", string(cmdexec.EncodeArgs(args))))
 	if r.Status != "failed" || !a.resume.blocked || !a.resume.store.HasPairedSnapshot() ||
-		cmdkernel.Key(a.prefs.Stars) != starsBefore || len(s.undo.past) != 1 {
+		cmdkernel.Key(a.prefs.Stars) != starsBefore || s.undo.Len(false) != 1 {
 		t.Fatalf("uncertain settings durability published or discarded recovery evidence: %+v", r)
 	}
 	if data, err := os.ReadFile(prefPath()); err != nil || bytes.Equal(data, bytesBefore) {

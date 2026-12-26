@@ -139,12 +139,12 @@
 | history.locate | feature:history.locate | resolved-target | none | base | history | selection |
 | history.main | feature:history.main | explicit-or-foreground | none | base | history | reading |
 | history.order | feature:history.order | explicit-or-foreground | filter | base | history | reading |
-| history.redo | undo | foreground | none | redo | undo | undo |
+| history.redo | feature:history.redo | foreground | none | redo | undo | undo |
 | history.related.open | feature:history.related.open | explicit-or-foreground | none | base | workspace | repository |
 | history.scope | feature:history.scope | explicit-or-foreground | scope | history-scope | history | reading |
 | history.search | feature:history.search | explicit-or-foreground | filter | history-input | history | selection |
 | history.select | feature:history.select | foreground | none | base | history | selection |
-| history.undo | undo | foreground | none | undo | undo | undo |
+| history.undo | feature:history.undo | foreground | none | undo | undo | undo |
 | identity.search | feature:identity.search | explicit-or-foreground | filter | base | workspace | repository |
 | image.zoom | feature:image.zoom | resolved-target | none | reading-presentation | file-reading | reading |
 | interface.zoom | feature:interface.zoom | resolved-target | none | base | settings | auxiliary |

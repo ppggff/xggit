@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"xggit/internal/feature/undo"
 
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
@@ -49,7 +50,7 @@ func TestReceiptFactsKeepTheirPublishedOrder(t *testing.T) {
 		versions.WindowFact.Of(new(versions.Summary)),
 		theme.EditorFact.Of(new(theme.Summary)),
 		readerFact.Of(new(readerSummary)),
-		undoFact.Of(new(undoSummary)),
+		undo.UndoFact.Of(new(undo.Transition)),
 		feature.PanelFact.Of(new(feature.PanelSummary)),
 		feature.ExportFact.Of(new(feature.ExportSummary)),
 		feature.ClipboardFact.Of(new(feature.ClipboardSummary)),
@@ -63,7 +64,7 @@ func TestReceiptFactsKeepTheirPublishedOrder(t *testing.T) {
 		readingFact.Of(new(readingSummary)),
 		referenceScopeFact.Of(new(referenceScopeSummary)),
 		feature.ConfigurationFact.Of(new(feature.ConfigurationSummary)),
-		bodyFact.Of(new(bodySummary)),
+		feature.BodyFact.Of(new(bodySummary)),
 		feature.LifecycleFact.Of(new(feature.LifecycleSummary)),
 		workspaceFact.Of(new(workspaceSummary)),
 		feature.TaskFact.Of(new(feature.TaskSummary)),

@@ -44,14 +44,14 @@ func TestRepositoryPreferenceFavoritePreservesUndoAndRestores(t *testing.T) {
 	r := preferenceRun(t, a, "favorite.set", args)
 	firstRequest := r.RequestID
 	facts := presentationFacts(r, "favorite.applied")
-	if len(facts) != 1 || favorites.FavoriteFact.In(facts[0].Before).Present || !favorites.FavoriteFact.In(facts[0].After).Present || len(s.undo.past) != 1 || a.UIState().Repositories[0].Favorites.Count != 1 {
+	if len(facts) != 1 || favorites.FavoriteFact.In(facts[0].Before).Present || !favorites.FavoriteFact.In(facts[0].After).Present || s.undo.Len(false) != 1 || a.UIState().Repositories[0].Favorites.Count != 1 {
 		t.Fatal("favorite model/fact/undo", r)
 	}
-	n := len(s.undo.past)
+	n := s.undo.Len(false)
 	oldToken := a.UIState().Token
 	args.Name = "Do not overwrite label on reselect"
 	r = preferenceRun(t, a, "favorite.set", args)
-	if len(r.Receipts) != 0 || len(s.undo.past) != n || a.UIState().Token != oldToken || a.prefs.Stars[s.repo.Identity()][0].Label != "Original commit name" {
+	if len(r.Receipts) != 0 || s.undo.Len(false) != n || a.UIState().Token != oldToken || a.prefs.Stars[s.repo.Identity()][0].Label != "Original commit name" {
 		t.Fatal("idempotent set changed state")
 	}
 	args.Enabled = cmdexec.Bool(false)
@@ -106,9 +106,9 @@ func TestRepositoryPreferenceMoveVisibleSubsetAndFailureAtomicity(t *testing.T) 
 	blocked := filepath.Join(t.TempDir(), "not-a-directory")
 	os.WriteFile(blocked, []byte("keep"), 0600)
 	t.Setenv("XGGIT_STATE_DIR", blocked)
-	undoCount := len(s.undo.past)
+	undoCount := s.undo.Len(false)
 	r = a.ExecuteUICommand(a.pageCommandRequest("favorite.set", `{"kind":"commit","target":"new","enabled":true}`))
-	if r.Status != "failed" || len(r.Receipts) != 0 || len(s.undo.past) != undoCount || len(a.prefs.Stars[key]) != 4 {
+	if r.Status != "failed" || len(r.Receipts) != 0 || s.undo.Len(false) != undoCount || len(a.prefs.Stars[key]) != 4 {
 		t.Fatal("failed write changed model/undo", r)
 	}
 }
@@ -463,14 +463,14 @@ func TestAPreferenceLeavesTheUndoOfOtherRepositoriesAlone(t *testing.T) {
 	a.sessions.Append(other)
 	stopped := map[*session]int{}
 	for _, s := range a.sessions.All() {
-		s.undo.cancel = func() { stopped[s]++ }
+		s.undoRun.cancel = func() { stopped[s]++ }
 	}
 	preferenceRun(t, a, "sidebar.configure", cmdexec.Args{Group: "tags", Sort: "recent"})
 	preferenceRun(t, a, "favorite.set", cmdexec.Args{Kind: "commit", Target: p.commit.OID, Enabled: cmdexec.Bool(true)})
 	if stopped[a.current()] != 2 || stopped[other] != 0 {
 		t.Fatal(stopped[a.current()], stopped[other])
 	}
-	for id, want := range map[string]commandUndo{"favorite.set": undoFavorite, "favorite.move": undoNone, "sidebar.configure": undoNone} {
+	for id, want := range map[string]commandUndo{"favorite.set": "favorite", "favorite.move": undoNone, "sidebar.configure": undoNone} {
 		if d, _ := findCommand(id); d.undo != want {
 			t.Error(id, d.undo)
 		}

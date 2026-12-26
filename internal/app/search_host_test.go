@@ -466,7 +466,7 @@ func TestSearchLoadedEmptyResultHasReadyFactsAndDirectSnapshot(t *testing.T) {
 	got := readRun(t, a, wait, "code.search", cmdexec.Args{Query: cmdexec.Text("absent-needle")})
 	p := a.current().current()
 	state := a.UIState().Repositories[0].Pages[a.current().pages.Index()]
-	if len(p.search.Matches()) != 0 || !p.search.Shown() || !state.PrimaryReady || state.HistoryState != "loaded" || len(presentationFacts(got, "page.body.ready")) != 1 || bodyFact.In(presentationFacts(got, "page.body.ready")[0].After).Count != 0 {
+	if len(p.search.Matches()) != 0 || !p.search.Shown() || !state.PrimaryReady || state.HistoryState != "loaded" || len(presentationFacts(got, "page.body.ready")) != 1 || feature.BodyFact.In(presentationFacts(got, "page.body.ready")[0].After).Count != 0 {
 		t.Fatal("empty success misreported", state.PrimaryReady, state.HistoryState, got.Status)
 	}
 	saved := capturePage(p)
@@ -511,7 +511,7 @@ func TestCatalogReloadConcreteBodiesKeepTaskAuthorityAndActualPageTarget(t *test
 			}
 			actual := false
 			for _, fact := range append(presentationFacts(got, "page.body.ready"), presentationFacts(got, "page.restored")...) {
-				if feature.LifecycleFact.In(fact.After) != nil && feature.LifecycleFact.In(fact.After).PageID == p.id && bodyFact.In(fact.After) != nil && bodyFact.In(fact.After).Path == "README.md" {
+				if feature.LifecycleFact.In(fact.After) != nil && feature.LifecycleFact.In(fact.After).PageID == p.id && feature.BodyFact.In(fact.After) != nil && feature.BodyFact.In(fact.After).Path == "README.md" {
 					actual = true
 				}
 			}

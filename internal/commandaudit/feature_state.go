@@ -51,7 +51,7 @@ func checkFeatureState(r *Report, packages []*appsource.Package) {
 				if slices.Contains(plainTypes, typeName(t)) {
 					return
 				}
-				if _, basic := t.Underlying().(*types.Basic); !basic && !strings.HasPrefix(named.Obj().Pkg().Path(), "xggit/") {
+				if _, basic := t.Underlying().(*types.Basic); !basic && !strings.HasPrefix(named.Obj().Pkg().Path(), "xggit/") && !plainReadingLayout(pkg.Path, where, typeName(t)) {
 					issue(where, "holds something that acts")
 					return
 				}
@@ -83,7 +83,38 @@ func checkFeatureState(r *Report, packages []*appsource.Package) {
 		}
 		scope := pkg.Host.Scope()
 		if state := scope.Lookup("State"); state != nil {
-			plain("State", state.Type(), nil)
+			// A type parameter by itself does not reveal which data a
+			// stack keeps. Inspect the concrete type of each use,
+			// including inferred types and local aliases.
+			if named, ok := types.Unalias(state.Type()).(*types.Named); ok && named.TypeParams().Len() > 0 {
+				checked := map[types.Type]bool{}
+				for _, client := range packages {
+					for _, value := range client.Info.Types {
+						if value.Type == nil {
+							continue
+						}
+						t, ok := types.Unalias(value.Type).(*types.Named)
+						if !ok || typeName(t) != typeName(named) || checked[t] || t.TypeArgs().Len() == 0 {
+							continue
+						}
+						// A method receiver State[T] still has the defining
+						// package's abstract parameter. Concrete internal uses
+						// and every caller's instantiation are checked below.
+						if client.Path == pkg.Path && t.TypeArgs().Len() == 1 {
+							if _, abstract := t.TypeArgs().At(0).(*types.TypeParam); abstract {
+								continue
+							}
+						}
+						checked[t] = true
+						plain("State", t, nil)
+					}
+				}
+				if len(checked) == 0 {
+					issue("State", "has no checked concrete use")
+				}
+			} else {
+				plain("State", state.Type(), nil)
+			}
 			for m := range methodsOf(state.Type()) {
 				if _, inPlace := m.Signature().Recv().Type().(*types.Pointer); inPlace && m.Exported() {
 					issue("State."+m.Name(), "is changed in place")
@@ -218,4 +249,26 @@ func checkFeatureVariables(r *Report, packages []*appsource.Package) {
 			})
 		}
 	}
+}
+
+// A page snapshot retains the previous column order, widths and selected
+// diff range. Check every nested field of these two external value types,
+// so a future callback or component inside either one fails the same gate.
+func plainReadingLayout(pkg, path, name string) bool {
+	if pkg != "xggit/internal/feature/undo" {
+		return false
+	}
+	for _, side := range []string{"past", "future"} {
+		field, ok := strings.CutPrefix(path, "State."+side+".closed.Reading.")
+		if !ok {
+			continue
+		}
+		switch name {
+		case "github.com/egoist/mygo/ui.TableLayout":
+			return slices.Contains([]string{"Columns", "FilesColumns", "MatchesColumns", "BlameColumns"}, field)
+		case "github.com/egoist/mygo/ui/editor.DiffLineRange":
+			return field == "Diff.Selected"
+		}
+	}
+	return false
 }

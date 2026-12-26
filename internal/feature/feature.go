@@ -27,6 +27,8 @@ type Feature[H Host] struct {
 	Rules    []Rule[H]
 	Commands []Command[H]
 	Parts    []Part
+	Inverses []Inverse
+	Policies []UndoPolicy
 }
 
 // Definition is how a command is listed, admitted and described.
@@ -66,8 +68,20 @@ type Definition struct {
 // Undo names a kind of entry in the undo history, which the application keeps.
 type Undo string
 
-// UndoFavorite puts a favorite back or takes it away again.
-const UndoFavorite Undo = "favorite"
+// Inverse links the payload produced by a feature to the effect that
+// actually committed it. The effect itself is never an executable payload.
+type Inverse interface {
+	Kind() string
+	Origin() string
+	Matches(cmdkernel.Effect) bool
+}
+
+// UndoPolicy describes a command which may publish one of these payloads.
+type UndoPolicy struct {
+	ID        Undo
+	Kinds     []string
+	Condition string
+}
 
 // Needs is what has to be open for a command. One that needs a page takes it as
 // its page argument, so its arguments declare page and repository.

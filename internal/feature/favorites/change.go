@@ -11,6 +11,8 @@ import (
 	"xggit/internal/feature"
 )
 
+const undoFavorite feature.Undo = "favorite"
+
 const changed = "favorite.applied"
 
 var kinds = []string{"branch", "remote", "tag", "commit", "file", "blame", "stash"}
@@ -27,13 +29,13 @@ func Feature() feature.Feature[Host] {
 	}
 	kind, target, path, repository := choice("kind", "收藏对象类型", kinds...), text("target", "收藏对象目标", true), text("path", "文件路径", false), text("repository", "仓库身份", false)
 	return feature.Feature[Host]{
-		Name: "favorites",
+		Name: "favorites", Inverses: []feature.Inverse{Inverse{}}, Policies: []feature.UndoPolicy{{ID: undoFavorite, Kinds: []string{"favorite"}, Condition: "收藏成员实际变化后；移动顺序不产生此撤销项"}},
 		Commands: []feature.Command[Host]{
 			feature.NewCommand(feature.Definition{
 				ID: "favorite.set", Title: "设置对象收藏", Action: "favorite",
 				Parameters: []feature.Parameter{kind, target, path, text("name", "显示名称", false), {Name: "enabled", Title: "收藏", Type: "boolean", Required: true}, repository},
 				Needs:      feature.NeedsRepository, Uncovered: true, Admission: feature.AdmitResolved, Availability: feature.AvailableBase,
-				State: feature.StateRepositoryPreferences, Result: feature.ResultPreferences, Undo: feature.UndoFavorite,
+				State: feature.StateRepositoryPreferences, Result: feature.ResultPreferences, Undo: undoFavorite,
 			}, prepareSet),
 			feature.NewCommand(feature.Definition{
 				ID: "favorite.move", Title: "调整收藏顺序", Action: "favorite-move",

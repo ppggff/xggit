@@ -135,10 +135,10 @@ func TestOperationsUIPendingUndoCannotRetargetNewOwner(t *testing.T) {
 			roots, stars := len(a.commands.order), cmdkernel.Key(a.prefs.Stars)
 			tt.Release(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
 			tt.Frame()
-			if len(a.commands.order) != roots || cmdkernel.Key(a.prefs.Stars) != stars || len(s.undo.past) != 1 {
+			if len(a.commands.order) != roots || cmdkernel.Key(a.prefs.Stars) != stars || s.undo.Len(false) != 1 {
 				t.Fatal("pending inverse adopted new owner", a.error)
 			}
-			if err := tt.Click(label); err != nil || len(a.current().undo.past) != 0 {
+			if err := tt.Click(label); err != nil || a.current().undo.Len(false) != 0 {
 				t.Fatal("fresh inverse could not use new owner", err, a.error)
 			}
 		})
@@ -195,22 +195,22 @@ func TestOperationsUICombinedUndoRedoConsumesStoredPayloads(t *testing.T) {
 	if r.Status != "completed" {
 		t.Fatal(r.Status, r.Error)
 	}
-	before := saveUndo(s.undo.past)
+	before := saveUndo(s.undo.Entries(false))
 	installOperationsViewFixture(a)
 	tt := ui.NewTester(a.operationsView, 1100, 800)
 	if err := tt.Click("撤销 · UI favorites · 2/2"); err != nil {
 		t.Fatal(err)
 	}
-	if len(s.undo.past) != 0 || len(s.undo.future) != 2 {
+	if s.undo.Len(false) != 0 || s.undo.Len(true) != 2 {
 		t.Fatal("UI did not undo actual group", a.error)
 	}
 	if err := tt.Click("重做 · UI favorites · 2/2"); err != nil {
 		t.Fatal(err)
 	}
-	if len(s.undo.past) != 2 || len(s.undo.future) != 0 || len(a.prefs.Stars[s.repo.Identity()]) != 0 {
+	if s.undo.Len(false) != 2 || s.undo.Len(true) != 0 || len(a.prefs.Stars[s.repo.Identity()]) != 0 {
 		t.Fatal("UI did not redo actual group", a.error)
 	}
-	for i, entry := range s.undo.past {
+	for i, entry := range s.undo.Entries(false) {
 		if undoPayloadKey(entry) != undoPayloadKey(loadUndo(before)[i]) || entry.group == nil || entry.group.Root != r.RequestID {
 			t.Fatal("UI inferred inverse instead of retaining original payload")
 		}
@@ -331,19 +331,19 @@ func TestUndoNoticeComesFromTheRepositoryFirst(t *testing.T) {
 		t.Error("nothing to undo", got)
 	}
 	add := undoCommand{kind: "favorite", bookmark: bookmark.Bookmark{Kind: "branch", Target: "refs/heads/main", Label: "main"}}
-	s.undo.past = []undoCommand{add}
+	s.undo = restoredUndoHistory([]undoCommand{add}, s.undo.Entries(true))
 	if got := a.undoNotice(s); got != "收藏已变化，无法恢复此操作" {
 		t.Error("undo", got)
 	}
-	s.undo.past, s.undo.future = nil, []undoCommand{{kind: "unknown"}}
+	s.undo = restoredUndoHistory(nil, []undoCommand{{kind: "unknown"}})
 	if got := a.undoNotice(s); got != "逆向载荷无效或不支持" {
 		t.Error("redo", got)
 	}
-	s.undo.future = []undoCommand{add}
+	s.undo = restoredUndoHistory(s.undo.Entries(false), []undoCommand{add})
 	if got := a.undoNotice(s); got != "" {
 		t.Error("redo is possible", got)
 	}
-	s.undo.notice = "stopped"
+	s.undoRun.notice = "stopped"
 	if got := a.undoNotice(s); got != "stopped" {
 		t.Error("own notice", got)
 	}
@@ -362,13 +362,13 @@ func TestInverseNamesItsOperationAndOwner(t *testing.T) {
 		cmd  undoCommand
 		want string
 	}{{add, "撤销 · 添加收藏 · main"}, {remove, "撤销 · 取消收藏 · main"}, {undoCommand{kind: "close-page"}, "撤销 · " + operations.Kind("close-page", wordsIn(""))}} {
-		s.undo.past = []undoCommand{tc.cmd}
+		s.undo = restoredUndoHistory([]undoCommand{tc.cmd}, s.undo.Entries(true))
 		v := a.operationsInverse(s, false, wordsIn(""))
 		if v.Label != tc.want || v.Token == "" || v.Token != a.undoState(s).Token {
 			t.Error(v, tc.want)
 		}
 	}
-	s.undo.past = nil
+	s.undo = restoredUndoHistory(nil, s.undo.Entries(true))
 	v := a.operationsInverse(s, true, wordsIn(""))
 	if v.Label != "重做" || v.Enabled || v.Reason != "没有可撤销的操作" {
 		t.Error("nothing to redo", v)
@@ -413,7 +413,7 @@ func TestInverseNeedsItsRepositoryEpochAndState(t *testing.T) {
 	a.sessions.Replace(a.sessions.Index(), &copy)
 	refused("another repository", frame, token)
 	a.sessions.Replace(a.sessions.Index(), s)
-	if err := a.consumeOperations(frame, inverseReport(frame, token)); err != nil || len(s.undo.past) != 0 {
+	if err := a.consumeOperations(frame, inverseReport(frame, token)); err != nil || s.undo.Len(false) != 0 {
 		t.Error("refused", err)
 	}
 }

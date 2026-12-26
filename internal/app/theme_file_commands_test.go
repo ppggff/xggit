@@ -42,7 +42,7 @@ func TestThemeImportAtomicActualFactSettingsAndSnapshotRestore(t *testing.T) {
 	editForm(a, func(f *preferences.Form) { f.Font = "unsubmitted" })
 	before := cmdkernel.Key(a.prefs)
 	cancels := 0
-	a.current().undo.cancel = func() { cancels++ }
+	a.current().undoRun.cancel = func() { cancels++ }
 	r := a.ExecuteUICommand(a.pageExportRequest("theme.import", cmdexec.Args{Path: path}))
 	if r.Status != "accepted" || len(r.Receipts) != 0 || a.themes.State.Open() || !a.settings.State.Open() || a.chooseJob.Binding != nil || cancels != 0 {
 		t.Fatal("import changed state before read success", r, cancels)

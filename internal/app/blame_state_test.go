@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"xggit/internal/feature"
 
 	"xggit/internal/blameview"
 	"xggit/internal/cmdexec"
@@ -406,7 +407,7 @@ func TestBlameReadReportsWhatItInstalled(t *testing.T) {
 	bodies := 0
 	for _, receipt := range done.Receipts {
 		for _, effect := range receipt.Effects {
-			if body := bodyFact.In(effect.After); body != nil && body.Kind == "blame" {
+			if body := feature.BodyFact.In(effect.After); body != nil && body.Kind == "blame" {
 				bodies++
 				if body.Count != len(source.blame.Lines()) || body.Count == 0 || body.Path != source.currentPath {
 					t.Error(*body)

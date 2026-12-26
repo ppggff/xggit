@@ -42,7 +42,7 @@ func Feature() feature.Feature[Host] {
 	op.Enum = []string{"replace", "add", "remove"}
 	ranges := feature.Parameter{Name: "ranges", Title: "区间操作数组", Type: "object[]", Fields: []feature.Parameter{text("first", "起点提交"), text("last", "终点提交"), op}}
 
-	return feature.Feature[Host]{Name: "history", Parts: []feature.Part{
+	return feature.Feature[Host]{Name: "history", Inverses: []feature.Inverse{Inverse{}, Inverse{scope: true}}, Policies: []feature.UndoPolicy{{ID: undoFilter, Kinds: []string{"filter"}, Condition: "当前历史条件实际变化且主历史读取成功后；新建结果页不产生此撤销项"}, {ID: undoScope, Kinds: []string{"filter", "scope"}, Condition: "引用范围实际变化且主历史读取成功后；同时应用了被取代的筛选时撤销筛选"}, {ID: undoCondition, Kinds: []string{"filter", "scope"}, Condition: "仅移除引用条件时撤销引用范围；其它条件变化撤销筛选，均等待主历史读取成功"}}, Parts: []feature.Part{
 		feature.NewPart("AppSavedPage", Restore), feature.NewPart("AppPageInputs", RestoreInputs), feature.NewPart("AppPageReading", RestoreReading),
 	}, Rules: rules(), Commands: []feature.Command[Host]{
 		feature.NewCommand(feature.Definition{Availability: feature.AvailableBase, State: feature.StateHistory, Result: feature.ResultSelection, Admission: feature.AdmitForeground, ID: "history.select", Title: "选择历史提交", Parameters: []feature.Parameter{

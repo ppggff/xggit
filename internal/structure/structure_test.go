@@ -20,7 +20,7 @@ var fieldsText string
 
 // Files that still have to move into a feature package. Lower it with every
 // file that leaves; it reaches zero when the division is complete.
-const unsplit = 108
+const unsplit = 104
 
 const root = "../.."
 

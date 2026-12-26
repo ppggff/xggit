@@ -3,6 +3,8 @@ package app
 import (
 	"fmt"
 	"xggit/internal/feature/navigator"
+	"xggit/internal/feature/undo"
+	"xggit/internal/feature/workspace"
 
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature/about"
@@ -36,6 +38,8 @@ import (
 // application.
 func registeredFeatures() []registeredFeature {
 	return []registeredFeature{
+		bindFeature(undo.Feature(), func(t availabilityContext) undo.Host { return undoHost{featureHost{t.App}, t.owner} }),
+		bindFeature(workspace.Feature(), func(t availabilityContext) workspace.Host { return featureHost{t.App} }),
 		bindFeature(about.Feature(), func(t availabilityContext) about.Host { return aboutHost{featureHost{t.App}} }),
 		bindFeature(activity.Feature(), func(t availabilityContext) activity.Host { return t.activityHost() }),
 		bindFeature(updates.Feature(), func(t availabilityContext) updates.Host { return t.updatesHost() }),

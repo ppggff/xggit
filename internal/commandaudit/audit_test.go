@@ -2146,23 +2146,28 @@ func TestExecutionValuesHaveOneLookupAndNamedWriters(t *testing.T) {
 
 func TestReceiptFactsHaveOneDefinitionAndNoOtherWriter(t *testing.T) {
 	for _, item := range []struct{ file, source, want string }{
-		{"undo_replay_effects.go", `var undoFact = cmdkernel.NewFact[undoSummary](1, "undo")`, ""},
-		{"helper.go", `func helper(t cmdkernel.Target) { _ = undoFact.In(t); undoFact.Set(&t, nil); _ = cmdkernel.Target{Facts: cmdkernel.Facts{undoFact.Of(nil)}} }`, ""},
-		{"helper.go", `var undoFact = cmdkernel.NewFact[undoSummary](1, "undo")`, "defined outside its place"},
-		{"undo_replay_effects.go", `var otherFact = cmdkernel.NewFact[undoSummary](1, "undo")`, "defined outside its place"},
-		{"undo_replay_effects.go", `var undoFact = wrap(cmdkernel.NewFact[undoSummary](1, "undo"))`, "defined outside its place"},
+		{"../feature/undo/effects.go", `var UndoFact = cmdkernel.NewFact[Transition](1, "undo")`, ""},
+		{"helper.go", `func helper(t cmdkernel.Target) { _ = UndoFact.In(t); UndoFact.Set(&t, nil); _ = cmdkernel.Target{Facts: cmdkernel.Facts{UndoFact.Of(nil)}} }`, ""},
+		{"helper.go", `var UndoFact = cmdkernel.NewFact[Transition](1, "undo")`, "defined outside its place"},
+		{"../feature/undo/effects.go", `var otherFact = cmdkernel.NewFact[Transition](1, "undo")`, "defined outside its place"},
+		{"../feature/undo/effects.go", `var UndoFact = wrap(cmdkernel.NewFact[Transition](1, "undo"))`, "defined outside its place"},
 		{"helper.go", `func helper() { define := cmdkernel.NewFactWith[int]; _ = define }`, "defined outside its place"},
-		{"helper.go", `func helper() { undoFact = other }`, "replaced or hidden"},
-		{"helper.go", `func helper() { undoFact := other; _ = undoFact }`, "replaced or hidden"},
-		{"helper.go", `func helper(undoFact fake) { undoFact.In(1) }`, "replaced or hidden"},
-		{"helper.go", `func helper() { for _, undoFact := range all { _ = undoFact } }`, "replaced or hidden"},
-		{"helper.go", `func helper() { var undoFact fake; _ = undoFact }`, "replaced or hidden"},
-		{"helper.go", `func helper() { change(&undoFact) }`, "replaced or hidden"},
+		{"helper.go", `func helper() { UndoFact = other }`, "replaced or hidden"},
+		{"helper.go", `func helper() { UndoFact := other; _ = UndoFact }`, "replaced or hidden"},
+		{"helper.go", `func helper(UndoFact fake) { UndoFact.In(1) }`, "replaced or hidden"},
+		{"helper.go", `func helper() { for _, UndoFact := range all { _ = UndoFact } }`, "replaced or hidden"},
+		{"helper.go", `func helper() { var UndoFact fake; _ = UndoFact }`, "replaced or hidden"},
+		{"helper.go", `func helper() { change(&UndoFact) }`, "replaced or hidden"},
 		{"helper.go", `func helper(t *cmdkernel.Target) { t.Facts = nil }`, "list changed directly"},
 		{"helper.go", `func helper(t *cmdkernel.Target) { t.Facts[0], t.Facts[1] = t.Facts[1], t.Facts[0] }`, "list changed directly"},
 	} {
 		root := t.TempDir()
-		writeSource(t, root, item.file, "package app\n"+item.source)
+		if item.file == "../feature/undo/effects.go" {
+			writeSource(t, root, "helper.go", "package app\n")
+			writeSource(t, root, item.file, "package undo\n"+item.source)
+		} else {
+			writeSource(t, root, item.file, "package app\n"+item.source)
+		}
 		r, err := Scan(root)
 		if err != nil {
 			t.Fatal(err)

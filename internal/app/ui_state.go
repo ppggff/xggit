@@ -1,8 +1,7 @@
 package app
 
 import (
-	"crypto/sha256"
-	"encoding/json"
+	"xggit/internal/feature/undo"
 
 	"fmt"
 	"maps"
@@ -191,15 +190,8 @@ type UINavState struct {
 	Back    string `json:"back,omitempty"`
 	Forward string `json:"forward,omitempty"`
 }
-type UIUndoState struct {
-	NextUndo *UIUndoEntry `json:"nextUndo,omitempty"`
-	NextRedo *UIUndoEntry `json:"nextRedo,omitempty"`
-	Past     int          `json:"pastCount"`
-	Future   int          `json:"futureCount"`
-	Busy     bool         `json:"busy"`
-	Digest   string       `json:"digest"`
-	Token    string       `json:"token"`
-}
+type UIUndoState = undo.Summary
+type UIUndoEntry = undo.Entry
 
 func navState(s *session) UINavState {
 	n := s.navigation
@@ -221,29 +213,7 @@ func navState(s *session) UINavState {
 	}
 	return out
 }
-func undoState(s *session) UIUndoState {
-	out := UIUndoState{Past: len(s.undo.past), Future: len(s.undo.future), Busy: s.undo.busy}
-	var states []any
-	if out.Past > 0 {
-		states = append(states, savedUndoFrom(s.undo.past[out.Past-1]))
-		out.NextUndo = undoStackEntryState(s.undo.past)
-	}
-	if out.Future > 0 {
-		states = append(states, savedUndoFrom(s.undo.future[out.Future-1]))
-		out.NextRedo = undoStackEntryState(s.undo.future)
-	}
-	var undoRemaining, redoRemaining int
-	if out.NextUndo != nil {
-		undoRemaining = out.NextUndo.GroupRemaining
-	}
-	if out.NextRedo != nil {
-		redoRemaining = out.NextRedo.GroupRemaining
-	}
-	states = append(states, undoRemaining, redoRemaining)
-	data, _ := json.Marshal(states)
-	out.Digest = fmt.Sprintf("%x", sha256.Sum256(data))
-	return out
-}
+func undoState(s *session) UIUndoState { return s.undo.Summary(s.undoRun.busy) }
 
 type UILayoutState struct {
 	InterfaceZoom        int                                      `json:"interfaceZoom"`

@@ -5,7 +5,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
-	"slices"
 	"testing"
 	"time"
 
@@ -24,7 +23,7 @@ func TestCatalogSourcePublicProgramReloadKeepsLivePagesInverseAndOneRoot(t *test
 	other.timeline, p.timeline = other.timeline.WithDraft(other.timeline.Draft().WithText("secondary raw")), p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted source input"))
 	s.pages.Append(other)
 	p.files = p.files.WithOptions(p.files.Options().WithFilter("keep reading filter"))
-	past, future := slices.Clone(s.undo.past), slices.Clone(s.undo.future)
+	past, future := s.undo.Entries(false), s.undo.Entries(true)
 	before, visits, roots := pageSnapshot(p), cmdkernel.Key(s.navigation), len(a.commands.executions)
 	q := fileSelectionQueue(a)
 	r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", cmdexec.Args{Repository: ref.SourceID, Git: "/usr/bin/git"})))
@@ -32,7 +31,7 @@ func TestCatalogSourcePublicProgramReloadKeepsLivePagesInverseAndOneRoot(t *test
 	if r.Status != "completed" || !data.Validated || !data.CatalogSaved || !data.PreviousSnapshotSaved || !data.SnapshotSaved || !data.Installed || !data.ReadingReady || !data.ReusedSession || data.Retired != 0 || a.current() != s || s.current() != p || s.pages.At(1) != other || p.timeline.Draft().Text() != before.Inputs.Text || p.files.Options().Filter() != "keep reading filter" || p.commit.OID != before.Commit || other.timeline.Draft().Text() != "secondary raw" || len(a.commands.executions) != roots+1 || len(presentationFacts(r, "repository.reloaded")) != 1 || len(presentationFacts(r, "repository.reconfigured")) != 0 {
 		t.Fatal("formal source program reload lost actual state/progress", r.Status, r.Error, data)
 	}
-	if !reflect.DeepEqual(s.undo.past, past) || !reflect.DeepEqual(s.undo.future, future) || cmdkernel.Key(s.navigation) != visits {
+	if !reflect.DeepEqual(s.undo.Entries(false), past) || !reflect.DeepEqual(s.undo.Entries(true), future) || cmdkernel.Key(s.navigation) != visits {
 		t.Fatal("program-only source reload replaced inverse payload or created a navigation")
 	}
 	for _, task := range r.Tasks {
@@ -47,7 +46,7 @@ func TestCatalogSourcePublicProgramReloadKeepsLivePagesInverseAndOneRoot(t *test
 	// The fixture waiter owns its original queue; use the explicit queue again.
 	q = fileSelectionQueue(a)
 	u := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`)))
-	if u.Status != "completed" || len(s.undo.future) == 0 || s.current() != p {
+	if u.Status != "completed" || s.undo.Len(true) == 0 || s.current() != p {
 		t.Fatal("actual inverse stopped working after source reload", u.Status, u.Error)
 	}
 }
@@ -115,7 +114,7 @@ func TestCatalogSourcePublicWorktreeSwitchPreservesCanonicalPageCacheAndUndo(t *
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("old worktree unsent input"))
 	other := newPage(p.repo, "secondary reading", "history")
 	s.pages.Append(other)
-	past := slices.Clone(s.undo.past)
+	past := s.undo.Entries(false)
 	openCatalogWindow(t, a)
 	setCatalog(a, func(v *catalog.SavedWindow) { v.Selected, v.Drafts = "", nil })
 	linked := filepath.Join(t.TempDir(), "formal-source-linked")
@@ -126,14 +125,14 @@ func TestCatalogSourcePublicWorktreeSwitchPreservesCanonicalPageCacheAndUndo(t *
 	q := fileSelectionQueue(a)
 	r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", cmdexec.Args{Repository: ref.SourceID, Path: linked})))
 	data := r.Data.(catalogSourceResult)
-	if r.Status != "completed" || !data.ReusedSession || !data.ReadingReady || data.Retired != 0 || a.current() != s || s.current() == p || s.repo.Path != linked || s.workPages[p.repo.Path] != p || p.timeline.Draft().Text() != "old worktree unsent input" || s.pages.Len() != 2 || s.pages.At(1) != other || !reflect.DeepEqual(s.undo.past, past) || len(presentationFacts(r, "repository.worktree.applied")) != 1 {
+	if r.Status != "completed" || !data.ReusedSession || !data.ReadingReady || data.Retired != 0 || a.current() != s || s.current() == p || s.repo.Path != linked || s.workPages[p.repo.Path] != p || p.timeline.Draft().Text() != "old worktree unsent input" || s.pages.Len() != 2 || s.pages.At(1) != other || !reflect.DeepEqual(s.undo.Entries(false), past) || len(presentationFacts(r, "repository.worktree.applied")) != 1 {
 		t.Fatal("formal source worktree transition discarded canonical reading", r.Status, r.Error, data)
 	}
 	if facts := presentationFacts(r, "catalog.panel.changed"); len(facts) != 1 || shownCatalog(a).Selected != ref.SourceID {
 		t.Error("the receipt does not tell that the window shows the source", len(facts), shownCatalog(a).Selected)
 	}
 	r = waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", cmdexec.Args{Repository: ref.SourceID, Path: p.repo.Path})))
-	if r.Status != "completed" || s.current() != p || p.timeline.Draft().Text() != "old worktree unsent input" || !reflect.DeepEqual(s.undo.past, past) {
+	if r.Status != "completed" || s.current() != p || p.timeline.Draft().Text() != "old worktree unsent input" || !reflect.DeepEqual(s.undo.Entries(false), past) {
 		t.Fatal("return did not reuse original cached main page", r.Status, r.Error)
 	}
 }

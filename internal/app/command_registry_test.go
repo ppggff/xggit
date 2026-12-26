@@ -23,7 +23,7 @@ func TestCommandRegistryRejectsMissingHandlerAndMalformedContracts(t *testing.T)
 		{"unknown-target-contract", func(d *commandDefinition) { d.admission = "unchecked" }},
 		{"missing-undo-contract", func(d *commandDefinition) { d.undo = "" }},
 		{"unknown-undo-contract", func(d *commandDefinition) { d.undo = "replay-log" }},
-		{"query-with-undo", func(d *commandDefinition) { d.handler = handleQueryUiState; d.undo = undoFavorite }},
+		{"query-with-undo", func(d *commandDefinition) { d.handler = handleQueryUiState; d.undo = "favorite" }},
 		{"invalid-id", func(d *commandDefinition) { d.ID = "test..bad" }},
 		{"empty-title", func(d *commandDefinition) { d.Title = " " }},
 		{"missing-operation", func(d *commandDefinition) { d.action = "" }},

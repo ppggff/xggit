@@ -74,7 +74,7 @@ func (a *App) consumeNavigationReceipt(e *cmdexec.Execution, r cmdkernel.Receipt
 				a.projectRecentRepo(n, location)
 			}
 		}
-		if !a.foregroundPage(s, p) || s.undo.busy || !a.navigationReadVisible(e) {
+		if !a.foregroundPage(s, p) || s.undoRun.busy || !a.navigationReadVisible(e) {
 			continue
 		}
 		switch f.Kind {
@@ -134,8 +134,8 @@ func (a *App) consumeNavigationReceipt(e *cmdexec.Execution, r cmdkernel.Receipt
 				continue
 			}
 			a.projectTrail(n, s, p)
-			if bodyFact.In(f.After) != nil {
-				body := bodyFact.In(f.After)
+			if feature.BodyFact.In(f.After) != nil {
+				body := feature.BodyFact.In(f.After)
 				if (body.Kind == "history" && (p.kind == pagekind.File || p.kind == pagekind.Revision)) || body.Kind == "blame" || body.Kind == "search" {
 					a.projectRecentPage(n, s, p)
 					if p.kind == pagekind.File || p.kind == pagekind.Blame {
@@ -262,7 +262,7 @@ func navigationSnapshot(p *page) visit {
 // An installed side or mode updates the exact visit that admitted it, even
 // if focus moved. An eviction or intervening replacement retires that visit.
 func (a *App) updateNavigationReading(origin *navigationProjection, s *session, p *page) {
-	if s == nil || p == nil || s.undo.busy || origin.reading == nil || origin.owner != s ||
+	if s == nil || p == nil || s.undoRun.busy || origin.reading == nil || origin.owner != s ||
 		origin.origin.page != p || p.restorePending() {
 		return
 	}
@@ -348,7 +348,7 @@ func (a *App) rememberExplicitComparison(p *page) {
 		return
 	}
 	for _, s := range a.sessions.All() {
-		if s.current() == p && !s.undo.busy {
+		if s.current() == p && !s.undoRun.busy {
 			q := a.comparisonVisitPage(p)
 			a.rememberNavigator(navCandidate{Kind: "page", Owner: s, Page: q, Common: p.repo.Identity(), Worktree: p.repo.Path, Title: q.title})
 			return

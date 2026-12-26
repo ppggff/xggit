@@ -48,10 +48,10 @@ func TestUndoRealSSHAllPayloadsFrozenBindingFailureAndCancellation(t *testing.T)
 	frozen := func(id string) cmdexec.Result {
 		t.Helper()
 		r := a.ExecuteUICommand(a.pageCommandRequest(id, `{}`))
-		if r.Status != "accepted" || s.undo.current == nil {
+		if r.Status != "accepted" || s.undoRun.current == nil {
 			t.Fatal("inverse did not own its read", r.Status, r.Error)
 		}
-		admitted := s.undo.current.binding.Info()
+		admitted := s.undoRun.current.binding.Info()
 		bad := cfg
 		bad.Git = "/xggit-owned-nonexistent-git"
 		a.prefs.SSHProfiles[cfg.ID()] = bad
@@ -71,7 +71,7 @@ func TestUndoRealSSHAllPayloadsFrozenBindingFailureAndCancellation(t *testing.T)
 		return r
 	}
 	run("history.search", cmdexec.Args{Query: cmdexec.Text("xggit-owned-no-such-message"), Kind: "message"})
-	if p.timeline.Len() != 0 || s.undo.past[len(s.undo.past)-1].kind != "filter" {
+	if p.timeline.Len() != 0 || s.undo.At(false, s.undo.Len(false)-1).kind != "filter" {
 		t.Fatal("filter did not actually apply")
 	}
 	undo := frozen("history.undo")
@@ -83,7 +83,7 @@ func TestUndoRealSSHAllPayloadsFrozenBindingFailureAndCancellation(t *testing.T)
 		t.Fatal("actual SSH filter redo did not apply")
 	}
 	frozen("history.undo")
-	s.undo.past, s.undo.future = nil, nil
+	s.undo = restoredUndoHistory(nil, nil)
 	run("history.scope", cmdexec.Args{Mode: "only", Target: "refs/heads/" + s.repo.Branch})
 	if len(s.current().timeline.Included()) != 1 {
 		t.Fatal("scope not applied")
@@ -96,7 +96,7 @@ func TestUndoRealSSHAllPayloadsFrozenBindingFailureAndCancellation(t *testing.T)
 	if len(s.current().timeline.Included()) != 1 {
 		t.Fatal("scope redo not applied")
 	}
-	s.undo.past, s.undo.future = nil, nil
+	s.undo = restoredUndoHistory(nil, nil)
 	run("favorite.set", cmdexec.Args{Kind: "commit", Target: p.commit.OID, Enabled: cmdexec.Bool(true)})
 	run("history.undo", cmdexec.Args{})
 	if len(a.prefs.Stars[s.repo.Identity()]) != 0 {
@@ -106,7 +106,7 @@ func TestUndoRealSSHAllPayloadsFrozenBindingFailureAndCancellation(t *testing.T)
 	if len(a.prefs.Stars[s.repo.Identity()]) != 1 {
 		t.Fatal("favorite redo missing")
 	}
-	s.undo.past, s.undo.future = nil, nil
+	s.undo = restoredUndoHistory(nil, nil)
 	run("file.blame", cmdexec.Args{Revision: p.commit.OID, Path: "README.md"})
 	pageID := s.current().id
 	run("page.close", cmdexec.Args{})
@@ -118,13 +118,13 @@ func TestUndoRealSSHAllPayloadsFrozenBindingFailureAndCancellation(t *testing.T)
 	if s.pages.Len() != 1 {
 		t.Fatal("closed page redo failed")
 	}
-	s.undo.past, s.undo.future = nil, nil
+	s.undo = restoredUndoHistory(nil, nil)
 	run("history.search", cmdexec.Args{Query: cmdexec.Text("xggit-owned-no-such-message"), Kind: "message"})
-	payload := saveUndo(s.undo.past)
+	payload := saveUndo(s.undo.Entries(false))
 	before := currentFilter(s, p)
 	f.remote(t, "printf fail > "+owned+"/mode")
 	failed := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`)))
-	if failed.Status != "failed" || len(presentationFacts(failed, "undo.applied")) != 0 || !reflect.DeepEqual(payload, saveUndo(s.undo.past)) || !sameFilterState(before, currentFilter(s, p)) {
+	if failed.Status != "failed" || len(presentationFacts(failed, "undo.applied")) != 0 || !reflect.DeepEqual(payload, saveUndo(s.undo.Entries(false))) || !sameFilterState(before, currentFilter(s, p)) {
 		t.Fatal("remote failed inverse changed actual state", failed.Status)
 	}
 	f.remote(t, "printf slow > "+owned+"/mode")
@@ -144,7 +144,7 @@ func TestUndoRealSSHAllPayloadsFrozenBindingFailureAndCancellation(t *testing.T)
 	run("task.cancel", a.cancelArguments(commandJobRef{job: &p.primaryJob, owner: s, page: p, name: "history"}))
 	receiveProfileCallback(t, q)()
 	canceled, _ := a.UICommandResult(pending.RequestID)
-	if canceled.Status != "canceled" || s.undo.busy || s.undo.current != nil || !sameFilterState(before, currentFilter(s, p)) || !reflect.DeepEqual(payload, saveUndo(s.undo.past)) {
+	if canceled.Status != "canceled" || s.undoRun.busy || s.undoRun.current != nil || !sameFilterState(before, currentFilter(s, p)) || !reflect.DeepEqual(payload, saveUndo(s.undo.Entries(false))) {
 		t.Fatal("canceled actual SSH inverse changed stack or state", canceled.Status)
 	}
 	for _, pid := range pids {

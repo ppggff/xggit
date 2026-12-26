@@ -177,7 +177,7 @@ func buildCommandDefinitions() []commandDefinition {
 		featureDefinition("updates.install"),
 		featureDefinition("updates.cancel"),
 		featureDefinition("updates.recovery.reveal"),
-		featureDefinition("app.restart"), def("history.undo", handleUndo, feature.AdmitForeground, undoNone, contract(availableUndo, stateUndo, feature.ResultUndo), "撤销", "undo", true, false, true, str("projectionToken", "逆向栈版本", false)), def("history.redo", handleUndo, feature.AdmitForeground, undoNone, contract(availableRedo, stateUndo, feature.ResultUndo), "重做", "redo", true, false, true, str("projectionToken", "逆向栈版本", false)),
+		featureDefinition("app.restart"), featureDefinition("history.undo"), featureDefinition("history.redo"),
 	}
 	for i := range out {
 		out[i].Undoable = commandDefinitionInfo(out[i]).Undo.Mode == "state"

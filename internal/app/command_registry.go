@@ -15,32 +15,18 @@ type commandHandler string
 
 type commandUndo string
 
-const (
-	undoNone      commandUndo = "none"
-	undoFavorite  commandUndo = "favorite"
-	undoFilter    commandUndo = "filter"
-	undoCondition commandUndo = "condition"
-	undoScope     commandUndo = "scope"
-	undoClosePage commandUndo = "close-page"
-)
+const undoNone commandUndo = "none"
+const undoClosePage commandUndo = "close-page"
 
 func (p commandUndo) valid() bool {
-	return p == undoNone || p == undoFavorite || p == undoFilter || p == undoCondition || p == undoScope || p == undoClosePage
+	return p == undoNone || inverseRegistry.HasPolicy(feature.Undo(p))
 }
 func (p commandUndo) info() UICommandUndoPolicy {
-	switch p {
-	case undoNone:
+	if p == undoNone {
 		return UICommandUndoPolicy{Mode: "none"}
-	case undoFavorite:
-		return UICommandUndoPolicy{"state", []string{"favorite"}, "收藏成员实际变化后；移动顺序不产生此撤销项"}
-	case undoFilter:
-		return UICommandUndoPolicy{"state", []string{"filter"}, "当前历史条件实际变化且主历史读取成功后；新建结果页不产生此撤销项"}
-	case undoCondition:
-		return UICommandUndoPolicy{"state", []string{"filter", "scope"}, "仅移除引用条件时撤销引用范围；其它条件变化撤销筛选，均等待主历史读取成功"}
-	case undoScope:
-		return UICommandUndoPolicy{"state", []string{"filter", "scope"}, "引用范围实际变化且主历史读取成功后；同时应用了被取代的筛选时撤销筛选"}
-	case undoClosePage:
-		return UICommandUndoPolicy{"state", []string{"close-page"}, "可恢复的非主历史页面实际关闭后"}
+	}
+	if policy, ok := inverseRegistry.Policy(feature.Undo(p)); ok {
+		return UICommandUndoPolicy{Mode: "state", Kinds: policy.Kinds, Condition: policy.Condition}
 	}
 	return UICommandUndoPolicy{}
 }
@@ -55,7 +41,6 @@ const (
 
 	handleReadLifecycle commandHandler = "read-lifecycle"
 
-	handleUndo                            commandHandler = "undo"
 	handleWorkspace                       commandHandler = "workspace"
 	handleQueryAutomationContext          commandHandler = "query:automation.context"
 	handleQueryAutomationStatus           commandHandler = "query:automation.status"
@@ -86,7 +71,9 @@ var builtinCommandRegistry commandRegistry
 func init() {
 	formalCommandRoutes = buildFormalCommandRoutes()
 	commandAvailabilityProfiles = buildCommandAvailabilityProfiles()
-	for _, f := range registeredFeatures() {
+	features := registeredFeatures()
+	inverseRegistry = registerInverses(features)
+	for _, f := range features {
 		addStateContracts(f.states)
 		for _, c := range f.commands {
 			formalCommandRoutes[featureHandler(c.ID)] = c.route

@@ -106,11 +106,11 @@ func TestCatalogSourceInstallationProposalKeepsLiveIdentityOrSeparateSourceReadi
 			}
 			if kind == "different-source" {
 				reading, ok := plan.state.SourceReadings[catalogSessionKey(base)]
-				if plan.reused || plan.target == s || len(plan.retired) != 1 || !ok || reading.Pages[0].Inputs.Text != p.timeline.Draft().Text() || !reflect.DeepEqual(reading.Undo, saveUndo(s.undo.past)) || plan.target.current().timeline.Draft().Text() == p.timeline.Draft().Text() {
+				if plan.reused || plan.target == s || len(plan.retired) != 1 || !ok || reading.Pages[0].Inputs.Text != p.timeline.Draft().Text() || !reflect.DeepEqual(reading.Undo, saveUndo(s.undo.Entries(false))) || plan.target.current().timeline.Draft().Text() == p.timeline.Draft().Text() {
 					t.Fatal("separate source inherited or discarded original reading")
 				}
 			} else {
-				if !plan.reused || plan.target != s || len(plan.retired) != 0 || !reflect.DeepEqual(plan.state.Sessions[0].Undo, saveUndo(s.undo.past)) {
+				if !plan.reused || plan.target != s || len(plan.retired) != 0 || !reflect.DeepEqual(plan.state.Sessions[0].Undo, saveUndo(s.undo.Entries(false))) {
 					t.Fatal("same canonical source proposed replacing live/inverse identity")
 				}
 				if kind == "program" && plan.page != p {

@@ -62,7 +62,7 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 		"commandResultContracts":      {"internal/app/command_contracts.go"},
 		"commandAncillaryEffects":     {"internal/app/command_contracts.go"},
 	}
-	constructors := []string{"newFileSelectionExecution", "newUndoReplayExecution", "newTaskCancelExecution", "newAuxiliaryExecution", "newThemeImportExecution", "newHistorySelectionExecution", "newReaderExecution", "newSidebarInteractionExecution", "newHistoryLocationExecution", "newRepositoryPreferenceExecution", "newDirectoryExecution", "newClipboardExecution", "newWorkspaceExecution", "newFilesViewExecution", "newReadLifecycleExecution"}
+	constructors := []string{"newFileSelectionExecution", "beginUndoReplay", "newTaskCancelExecution", "newAuxiliaryExecution", "newThemeImportExecution", "newHistorySelectionExecution", "newReaderExecution", "newSidebarInteractionExecution", "newHistoryLocationExecution", "newRepositoryPreferenceExecution", "newDirectoryExecution", "newClipboardExecution", "newWorkspaceExecution", "newFilesViewExecution", "newReadLifecycleExecution"}
 	for _, decl := range file.Decls {
 		fn, _ := decl.(*ast.FuncDecl)
 		routeOwner := routes || typedBridge

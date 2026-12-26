@@ -17,8 +17,6 @@ import (
 
 type bodySummary = feature.BodySummary
 
-var bodyFact = cmdkernel.NewFact[bodySummary](340, "body")
-
 // Repository discovery owns the application's open collection. Reads in an
 // already known source retain the stricter repository/page root owner.
 type readLifecycleIntent struct {

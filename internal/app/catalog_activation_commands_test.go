@@ -542,7 +542,7 @@ func TestCatalogActivationTagPrimaryRequiresActualOwnedRead(t *testing.T) {
 			} else {
 				ready := false
 				for _, fact := range presentationFacts(r, "page.body.ready") {
-					if bodyFact.In(fact.After).Kind == "tag" && tag.ObjectFact.In(fact.After) != nil && tag.ObjectFact.In(fact.After).OID == p.repo.Head {
+					if feature.BodyFact.In(fact.After).Kind == "tag" && tag.ObjectFact.In(fact.After) != nil && tag.ObjectFact.In(fact.After).OID == p.repo.Head {
 						ready = true
 					}
 				}
@@ -596,7 +596,7 @@ func TestCatalogActivationTreeContentFailureCannotDismissOriginalPanel(t *testin
 		t.Fatal("failed tree content was published as primary success", r.Status, r.Error, "panel", shownCatalog(a).Open, "close facts", len(presentationFacts(r, "panel.closed")), "file error", a.current().current().fileJob.Err)
 	}
 	for _, fact := range presentationFacts(r, "page.body.ready") {
-		if bodyFact.In(fact.After).Kind == "detail" {
+		if feature.BodyFact.In(fact.After).Kind == "detail" {
 			t.Fatal("failed tree content carried a ready body fact")
 		}
 	}

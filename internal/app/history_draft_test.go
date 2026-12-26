@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"xggit/internal/feature/undo"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -600,14 +601,14 @@ func TestUndoReceiptDescribesTheList(t *testing.T) {
 			applied := appliedFilter(s, p)
 			startAndStop(t, a, p, wait, "cancel", "history.scope", cmdexec.Args{Mode: "only", Target: topic})
 			facts := presentationFacts(readRun(t, a, wait, "history.undo", cmdexec.Args{}), "undo.applied")
-			if len(facts) != 1 || undoFact.In(facts[0].Before) == nil || undoFact.In(facts[0].Before).Kind != kind {
+			if len(facts) != 1 || undo.UndoFact.In(facts[0].Before) == nil || undo.UndoFact.In(facts[0].Before).Kind != kind {
 				t.Fatal(facts)
 			}
 			want := cmdkernel.Key(applied)
 			if kind == "scope" {
 				want = referenceScopeValue(applied.Included, applied.Hidden, applied.ReferenceMode).Key
 			}
-			if undoFact.In(facts[0].Before).StateKey != want {
+			if undo.UndoFact.In(facts[0].Before).StateKey != want {
 				t.Fatal("the receipt describes a selection that was never listed")
 			}
 		})
@@ -666,7 +667,7 @@ func TestUndoOnAnAuthorPageAfterItsScopeChanges(t *testing.T) {
 		if !sameFilterState(appliedFilter(s, p), after) {
 			t.Fatal("redo differs", p.timeline.Query(), p.timeline.Included())
 		}
-		if past := s.undo.past; past[len(past)-1].kind == "filter" {
+		if past := s.undo.Entries(false); past[len(past)-1].kind == "filter" {
 			past[len(past)-1].after.Context = append(past[len(past)-1].after.Context, "older-tip")
 		}
 		if _, reason := a.undoReady(s, false); reason != "" {

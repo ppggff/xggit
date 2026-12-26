@@ -82,7 +82,7 @@ func (a *App) prepareHistoryRead(s *session, p *page, execution *cmdexec.Executi
 		return nil, fmt.Errorf("请等待页面恢复完成")
 	}
 	continuing := more && execution != nil && lifecycleOf(execution) != nil && lifecycleOf(execution).load != nil
-	recordUndo := !more && !s.undo.busy && execution != nil && (execution.OperationKind == "filter" || execution.OperationKind == "scope" || execution.OperationKind == "search")
+	recordUndo := !more && !s.undoRun.busy && execution != nil && (execution.OperationKind == "filter" || execution.OperationKind == "scope" || execution.OperationKind == "search")
 	undoKind := "filter"
 	if execution != nil && execution.OperationKind == "scope" {
 		undoKind = "scope"
@@ -105,12 +105,7 @@ func (a *App) prepareHistoryRead(s *session, p *page, execution *cmdexec.Executi
 		requestedFilter = currentFilter(s, p)
 	}
 	if e := execution; e != nil && undoOf(e) != nil && undoOf(e).page == p && !undoOf(e).applied {
-		if undoOf(e).command.kind == "filter" {
-			requestedFilter = undoOf(e).target
-		} else {
-			requestedFilter.ReferenceMode = undoOf(e).target.ReferenceMode
-			requestedFilter.Included, requestedFilter.Hidden = cloneFlags(undoOf(e).target.Included), cloneFlags(undoOf(e).target.Hidden)
-		}
+		requestedFilter = requestedUndoFilter(undoOf(e), requestedFilter)
 	}
 	record := p.recordSearch
 	p.recordSearch = false
@@ -134,7 +129,7 @@ func (a *App) prepareHistoryRead(s *session, p *page, execution *cmdexec.Executi
 	saved := p.listTarget()
 	restoringQuery := saved != nil
 	recordQuery := execution != nil && execution.OperationKind != "refresh" && execution.OperationKind != "navigate-history" && execution.OperationKind != "undo" && execution.OperationKind != "redo"
-	recordPage := !more && !restoringQuery && !s.undo.busy && (p.kind == pagekind.Revision && (p.recordHistoryVisit || recordQuery) || p.kind == pagekind.File && p.recordReadingVisit)
+	recordPage := !more && !restoringQuery && !s.undoRun.busy && (p.kind == pagekind.Revision && (p.recordHistoryVisit || recordQuery) || p.kind == pagekind.File && p.recordReadingVisit)
 	p.recordReadingVisit = false
 	p.recordHistoryVisit = false
 	retry := p.retryHistory
@@ -418,7 +413,7 @@ func (a *App) publishCommandHistoryResult(plan *historyReadPlan, result historyR
 	after.Phase, after.Revision, after.Path = "body-"+status, "", ""
 	body := bodySummary{Kind: "history", Status: status, Count: len(result.data.Commits)}
 	guard := plan.task.Kernel.Guard
-	fact := cmdkernel.Effect{Kind: "page.body." + status, Before: cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&before)}}, After: cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&after), bodyFact.Of(&body)}}}
+	fact := cmdkernel.Effect{Kind: "page.body." + status, Before: cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&before)}}, After: cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&after), feature.BodyFact.Of(&body)}}}
 	if result.failure == nil {
 		historyWindowFact.Set(&fact.Before, historyWindow(p))
 		historyWindowFact.Set(&fact.After, &next.window)

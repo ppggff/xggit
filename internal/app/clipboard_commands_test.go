@@ -231,20 +231,20 @@ func TestClipboardDoesNotCancelUndoOrRetargetNamedObjects(t *testing.T) {
 	a, p, tt := clipboardFixture(t)
 	s := a.current()
 	canceled := 0
-	s.undo.busy = true
-	s.undo.cancel = func() {
+	s.undoRun.busy = true
+	s.undoRun.cancel = func() {
 		canceled++
 		q := p.timeline.Query()
 		q.Text = "rolled back"
 		p.timeline = p.timeline.WithQuery(q)
 	}
 	other := &session{repo: s.repo, pages: workspacenav.Of(newPage(s.repo, "other", "history"))}
-	other.undo.cancel = func() { canceled++ }
+	other.undoRun.cancel = func() { canceled++ }
 	a.sessions.Append(other)
 	before := cloneUIQuery(p.timeline.Query())
 	seq := p.primaryJob.Seq
 	copyRun(t, a, cmdexec.Args{Kind: "hash"})
-	if canceled != 0 || !s.undo.busy || !reflect.DeepEqual(before, p.timeline.Query()) || seq != p.primaryJob.Seq {
+	if canceled != 0 || !s.undoRun.busy || !reflect.DeepEqual(before, p.timeline.Query()) || seq != p.primaryJob.Seq {
 		t.Fatal("copy canceled pending undo")
 	}
 	old := tt.Clipboard()
@@ -254,9 +254,9 @@ func TestClipboardDoesNotCancelUndoOrRetargetNamedObjects(t *testing.T) {
 	if r := a.ExecuteUICommand(a.pageCommandRequest("clipboard.copy", `{"kind":"artifact","target":"old-artifact"}`)); r.Status != "rejected" || tt.Clipboard() != old {
 		t.Fatal("wrong named object copied")
 	}
-	s.undo.cancel = nil
-	other.undo.cancel = nil
-	s.undo.busy = false
+	s.undoRun.cancel = nil
+	other.undoRun.cancel = nil
+	s.undoRun.busy = false
 }
 
 func TestClipboardFormSuggestionsUseSelectedOwnerAndContentSemantics(t *testing.T) {

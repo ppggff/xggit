@@ -82,9 +82,10 @@ func (a *App) saveFavorites(request cmdexec.Result, s *session, stored prefs, un
 	}
 	next := &pair.after.Sessions[index]
 	if undo != nil {
-		candidate := &session{undo: undoHistory{past: loadUndo(next.Undo), future: loadUndo(next.Redo), busy: s.undo.busy}}
+		candidate := &session{undo: restoredUndoHistory(loadUndo(next.Undo), loadUndo(next.Redo)), undoRun: undoRuntime{busy: s.undoRun.busy}}
 		candidate.pushUndo(*undo)
-		next.Undo, next.Redo = saveUndo(candidate.undo.past), saveUndo(candidate.undo.future)
+		stacks := candidate.undo.Save()
+		next.Undo, next.Redo = saveUndo(stacks.Undo), saveUndo(stacks.Redo)
 	}
 	if arranged {
 		if next.GroupSort == nil {

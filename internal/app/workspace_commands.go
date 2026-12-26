@@ -163,7 +163,7 @@ func (a *App) applyWorkspace(e *cmdexec.Execution) error {
 	kinds := map[string]string{"repo.activate": "repository.activated", "repo.close": "repository.closed", "page.activate": "page.activated", "page.close": "page.closed"}
 	effects := []cmdkernel.Effect{{Kind: kinds[v.id], Before: before, After: after}}
 	var undo []undoCommand
-	if v.id == "page.close" && !s.undo.busy {
+	if v.id == "page.close" && !s.undoRun.busy {
 		if undoProjectionOf(e) == nil {
 			return fmt.Errorf("缺少原关闭页面撤销发布合同")
 		}

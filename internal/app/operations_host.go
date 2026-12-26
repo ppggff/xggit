@@ -58,11 +58,7 @@ func (a *App) operationsInverse(owner *session, redo bool, text operations.Text)
 	label, epoch := text(name), uint64(0)
 	switch {
 	case cmd.group != nil:
-		stack := owner.undo.past
-		if redo {
-			stack = owner.undo.future
-		}
-		label = fmt.Sprintf("%s · %s · %d/%d", label, cmd.group.Name, undoStackEntryState(stack).GroupRemaining, cmd.group.Count)
+		label = fmt.Sprintf("%s · %s · %d/%d", label, cmd.group.Name, owner.undo.GroupRemaining(redo), cmd.group.Count)
 	case cmd.kind == "favorite":
 		done := "favorite-add"
 		if cmd.wasStarred {
@@ -85,8 +81,8 @@ func (a *App) operationsInverse(owner *session, redo bool, text operations.Text)
 
 // undoNotice says why the repository cannot step back or forward.
 func (a *App) undoNotice(owner *session) string {
-	if owner.undo.notice != "" {
-		return owner.undo.notice
+	if owner.undoRun.notice != "" {
+		return owner.undoRun.notice
 	}
 	for _, redo := range []bool{false, true} {
 		if cmd, why := a.undoReady(owner, redo); cmd.kind != "" && why != "" {

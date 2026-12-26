@@ -81,9 +81,6 @@ func buildFormalCommandRoutes() map[commandHandler]commandRoute {
 		handleAuxiliary: typedCommandRoute(auxiliaryCommand, []feature.ResultID{feature.ResultAuxiliary, feature.ResultCatalog, feature.ResultTheme, feature.ResultDefinitions, feature.ResultUpdate, feature.ResultLog, feature.ResultReading, feature.ResultExternal}, (*App).resolveAuxiliary, (*App).newAuxiliaryExecution, (*App).applyAuxiliary, func(v *auxiliaryIntent, _ cmdexec.Args) commandInvocation {
 			return commandInvocation{applicationControl: v.catalogClosure != nil || v.step != nil}
 		}),
-		handleUndo: typedCommandRoute(commandIDs("history.undo", "history.redo"), []feature.ResultID{feature.ResultUndo}, (*App).resolveUndoReplay, (*App).newUndoReplayExecution, (*App).applyUndoReplay, func(v *undoReplayIntent, _ cmdexec.Args) commandInvocation {
-			return commandInvocation{owner: v.owner, applicationControl: true}
-		}),
 		handleExecutionConfiguration: {accepts: commandIDs("settings.apply"), results: []feature.ResultID{feature.ResultExecution}, prepare: prepareSettingsApply},
 		handleClipboard:              {results: []feature.ResultID{feature.ResultExternal}, accepts: commandIDs("clipboard.copy"), prepare: prepareClipboardCommand},
 		handleReadLifecycle:          {results: []feature.ResultID{feature.ResultReading, feature.ResultRepository, feature.ResultCatalog, feature.ResultSelection}, accepts: readLifecycleCommand, prepare: prepareLifecycleCommand, candidate: true},

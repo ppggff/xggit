@@ -116,7 +116,7 @@ func (a *App) coordinateCommittedPanels(e *cmdexec.Execution) {
 					a.coordinatePanelClose(e, "activity")
 				}
 			}
-			if v.source != nil && effect.Kind == "page.body.ready" && bodyFact.In(effect.After) != nil && bodyFact.In(effect.After).Status == "ready" {
+			if v.source != nil && effect.Kind == "page.body.ready" && feature.BodyFact.In(effect.After) != nil && feature.BodyFact.In(effect.After).Status == "ready" {
 				a.closeReplayedSearchRecords(e, v)
 			}
 			a.coordinateToolbarUse(e, effect)

@@ -20,8 +20,8 @@ import (
 func TestTitlebarSettingsPublishSavedValuesAndKeepDraftsDetached(t *testing.T) {
 	a, owner, _ := operationFixture(t)
 	canceled := 0
-	owner.undo.cancel = func() { canceled++ }
-	defer func() { owner.undo.cancel = nil }()
+	owner.undoRun.cancel = func() { canceled++ }
+	defer func() { owner.undoRun.cancel = nil }()
 	installSettingsViewFixture(a)
 	zero := 0
 	enabled := true

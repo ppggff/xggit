@@ -374,8 +374,8 @@ func TestOpeningATagEndsAnUndoAndAboutLinksDoNot(t *testing.T) {
 	name, _ := typedTagFixture(t, a, "annotated")
 	fileSelectionQueue(a)
 	s, calls := a.current(), 0
-	s.undo.cancel = func() { calls++ }
-	defer func() { s.undo.cancel = nil }()
+	s.undoRun.cancel = func() { calls++ }
+	defer func() { s.undoRun.cancel = nil }()
 	auxiliaryRun(t, a, "app.about", cmdexec.Args{})
 	if calls != 0 {
 		t.Fatal("the About window ended an undo")

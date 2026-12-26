@@ -69,3 +69,5 @@ type BodySummary struct {
 	Count          int    `json:"count,omitempty"`
 	Bytes          int    `json:"bytes,omitempty"`
 }
+
+var BodyFact = cmdkernel.NewFact[BodySummary](340, "body")

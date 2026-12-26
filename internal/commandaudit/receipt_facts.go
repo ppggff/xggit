@@ -18,7 +18,7 @@ var receiptFacts = map[string]string{
 	"TasksFact":         "internal/feature/answer.go",
 	"ObjectFact":        "internal/feature/tag/content.go",
 	"PanelFact":         "internal/feature/panel.go",
-	"bodyFact":          "internal/app/read_lifecycle.go",
+	"BodyFact":          "internal/feature/answer.go",
 	"CatalogFact":       "internal/feature/catalog.go",
 	"ClipboardFact":     "internal/feature/output.go",
 	"ConfigurationFact": "internal/feature/reading.go",
@@ -51,7 +51,7 @@ var receiptFacts = map[string]string{
 	"EditorFact":      "internal/feature/theme/engine.go",
 	"TitlebarFact":    "internal/feature/settings/titlebar.go",
 	"ToolbarUseFact":  "internal/feature/settings/toolbar.go",
-	"undoFact":        "internal/app/undo_replay_effects.go",
+	"UndoFact":        "internal/feature/undo/effects.go",
 	"WindowFact":      "internal/feature/versions/state.go",
 	"workspaceFact":   "internal/app/workspace_commands.go",
 }

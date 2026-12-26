@@ -286,9 +286,9 @@ func TestHistorySelectionKeepsCrossRepositoryUndoSteering(t *testing.T) {
 	a.sessions.Append(other)
 	stopped := map[*session]int{}
 	for _, s := range a.sessions.All() {
-		s.undo.cancel = func() { stopped[s]++ }
+		s.undoRun.cancel = func() { stopped[s]++ }
 	}
-	defer func() { owner.undo.cancel = nil; other.undo.cancel = nil }()
+	defer func() { owner.undoRun.cancel = nil; other.undoRun.cancel = nil }()
 	wait := func(r cmdexec.Result) cmdexec.Result { return finishHistorySelection(t, a, q, r) }
 	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{p.timeline.ID(1)}})
 	if stopped[owner] != 1 || stopped[other] != 1 {

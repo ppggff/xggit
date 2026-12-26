@@ -186,7 +186,7 @@ func TestSearchUIRealSSHFailureCancelContextAndSnapshotRetry(t *testing.T) {
 	}
 	contextFact := false
 	for _, fact := range presentationFacts(reloaded, "page.body.ready") {
-		if feature.LifecycleFact.In(fact.After) != nil && feature.LifecycleFact.In(fact.After).PageID == p.id && bodyFact.In(fact.After) != nil && bodyFact.In(fact.After).Kind == "search-context" {
+		if feature.LifecycleFact.In(fact.After) != nil && feature.LifecycleFact.In(fact.After).PageID == p.id && feature.BodyFact.In(fact.After) != nil && feature.BodyFact.In(fact.After).Kind == "search-context" {
 			contextFact = true
 		}
 	}

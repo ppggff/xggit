@@ -116,7 +116,7 @@ func (a *App) catalogReloads(ref repocatalog.Reference) ([]*catalogReloadTarget,
 		if actual, ok := a.catalogRefForSession(s); !ok || actual != ref || s.unavailable != nil {
 			continue
 		}
-		if s.undo.busy {
+		if s.undoRun.busy {
 			return nil, fmt.Errorf("请等待撤销或重做结束，原页面已保留")
 		}
 		p := s.current()
@@ -133,7 +133,7 @@ func (a *App) catalogWriteValid(v *catalogWriteIntent) error {
 		return err
 	}
 	for _, target := range v.reloads {
-		if target.owner.undo.busy {
+		if target.owner.undoRun.busy {
 			return fmt.Errorf("请等待撤销或重做结束，原页面已保留")
 		}
 	}

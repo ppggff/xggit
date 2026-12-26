@@ -35,11 +35,11 @@ func TestWorkspaceStableActivationCloseAndBackgroundTargets(t *testing.T) {
 	other.locateJob = cmdexec.Slot{Busy: true}
 	other.workJob = cmdexec.Slot{Busy: true}
 	unrelatedUndoCanceled := false
-	other.undo.busy = true
-	other.undo.cancel = func() { unrelatedUndoCanceled = true }
+	other.undoRun.busy = true
+	other.undoRun.cancel = func() { unrelatedUndoCanceled = true }
 	r = readRun(t, a, wait, "page.close", cmdexec.Args{Page: q.id})
 
-	if a.current() != other || other.current() != p2 || !other.locateJob.Busy || !other.workJob.Busy || unrelatedUndoCanceled || s.pages.Len() != 1 || len(s.undo.past) != 1 || s.undo.past[0].closed.SourceRev != q.sourceRev || workspaceFact.In(*r.Target).PageOpen {
+	if a.current() != other || other.current() != p2 || !other.locateJob.Busy || !other.workJob.Busy || unrelatedUndoCanceled || s.pages.Len() != 1 || s.undo.Len(false) != 1 || s.undo.At(false, 0).closed.SourceRev != q.sourceRev || workspaceFact.In(*r.Target).PageOpen {
 		t.Fatal(r)
 	}
 	got := workspaceFact.In(r.Receipts[0].Effects[0].After)
@@ -110,7 +110,7 @@ func TestWorkspacePageCloseUndoAndRecoveryKeepDrafts(t *testing.T) {
 	q.timeline = q.timeline.WithDraft(q.timeline.Draft().WithText("unsubmitted page draft"))
 	readRun(t, a, wait, "page.close", cmdexec.Args{})
 
-	if s.pages.Len() != 1 || len(s.undo.past) == 0 {
+	if s.pages.Len() != 1 || s.undo.Len(false) == 0 {
 		t.Fatal("close not undoable")
 	}
 	readRun(t, a, wait, "history.undo", cmdexec.Args{})
@@ -123,7 +123,7 @@ func TestWorkspacePageCloseUndoAndRecoveryKeepDrafts(t *testing.T) {
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		t.Fatal(err)
 	}
-	if restored.id != q.id || decoded.Inputs.Text != "unsubmitted page draft" || len(s.undo.future) != 1 {
+	if restored.id != q.id || decoded.Inputs.Text != "unsubmitted page draft" || s.undo.Len(true) != 1 {
 		t.Fatal("close/undo lost page identity or draft")
 	}
 	openTestPanel(t, a, "commands.open", cmdexec.Args{Target: "page.close"})

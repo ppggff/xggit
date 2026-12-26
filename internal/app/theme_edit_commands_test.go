@@ -14,7 +14,7 @@ func TestThemeFormalPublishesActualPaletteAndDetachedFacts(t *testing.T) {
 	installSettingsViewFixture(a)
 	editForm(a, func(f *preferences.Form) { f.Font = "unsubmitted font" })
 	canceled := 0
-	s.undo.cancel = func() { canceled++ }
+	s.undoRun.cancel = func() { canceled++ }
 	r := themeRun(t, a, "theme.editor", cmdexec.Args{Target: "gitweb"})
 	if r.Target == nil || theme.EditorFact.In(*r.Target) == nil || !theme.EditorFact.In(*r.Target).Open || len(r.Receipts) != 1 || a.settings.State.Open() || !themeShown(a).ReturnSettings || canceled != 0 {
 		t.Fatal("missing application theme target", r)

@@ -107,7 +107,7 @@ func TestOperationControlsClearRemovesOwnRecordPreservesUndoAndReads(t *testing.
 			setHistory(a, func(v *operations.SavedHistory) { v.ActionExpanded = id })
 			a.actions.SetEnabled(enabled)
 			canceled := 0
-			s.undo.cancel = func() { canceled++ }
+			s.undoRun.cancel = func() { canceled++ }
 			p.fileJob = cmdexec.Slot{Busy: true, Seq: 10}
 			undo := a.UIState().Repositories[0].Undo
 			r := auxiliaryRun(t, a, "operations.clear", cmdexec.Args{ProjectionToken: a.operations.Token(a.operationsHost())})
@@ -127,7 +127,7 @@ func TestOperationControlsClearRemovesOwnRecordPreservesUndoAndReads(t *testing.
 			if len(a.actions.Snapshot()) != 0 {
 				t.Fatal("late finish reinserted history")
 			}
-			s.undo.cancel = nil
+			s.undoRun.cancel = nil
 		})
 	}
 }
@@ -343,7 +343,7 @@ func TestModalDismissalsShareFeatureCommandsAndKeepSideEffects(t *testing.T) {
 				tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); ui.Box(c).Fill(); draw(c) }, 1200, 850)
 				tt.Frame()
 				tt.Frame()
-				s.undo.cancel = func() { undoCanceled++ }
+				s.undoRun.cancel = func() { undoCanceled++ }
 				if background {
 					tt.ClickAt(3, 3)
 				} else {
@@ -359,7 +359,7 @@ func TestModalDismissalsShareFeatureCommandsAndKeepSideEffects(t *testing.T) {
 				if undoCanceled != 0 {
 					t.Fatal("panel dismissal canceled workspace Undo")
 				}
-				s.undo.cancel = nil
+				s.undoRun.cancel = nil
 				switch mode {
 				case "catalog":
 					if shownCatalog(a).Open || a.catalog.Slot().Busy {

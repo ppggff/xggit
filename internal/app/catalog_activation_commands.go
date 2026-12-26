@@ -303,7 +303,7 @@ func (a *App) coordinateCatalogActivation(e *cmdexec.Execution) {
 				if feature.LifecycleFact.In(effect.After) == nil || feature.LifecycleFact.In(effect.After).PageID != v.page.id {
 					continue
 				}
-				body := bodyFact.In(effect.After)
+				body := feature.BodyFact.In(effect.After)
 				if body != nil && body.Status == "ready" || effect.Kind == "tag.loaded" || effect.Kind == "page.restored" && (v.emptySearch || v.page.kind == pagekind.Todo) {
 					v.ready = true
 				}
