@@ -1,3 +1,4 @@
+// Cross-feature coordination. Answer object reads from current views and submit guarded UI commands.
 package app
 
 import (
@@ -8,6 +9,7 @@ import (
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/cli"
 	"xggit/internal/filebodyview"
 	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
@@ -22,7 +24,7 @@ func (a *App) selectionToken(s *session, p *page) string {
 	return cmdkernel.Key([]any{a.fileBodyScene(s, p), a.fileBodyDocumentIdentity(p), r.Code.Selections, r.Diff.Selected, r.Diff.HasSelection, r.Diff.Sides[0].Selections, r.Diff.Sides[1].Selections})
 }
 func (a *App) checkObjectView(r automation.ObjectRequest) *automation.Response {
-	fail := func(code string) *automation.Response { x := automationError(code); return &x }
+	fail := func(code string) *automation.Response { x := cli.Error(code); return &x }
 	if a.workspacePanelOpen() {
 		return fail("modal_open")
 	}
@@ -41,10 +43,10 @@ func (a *App) checkObjectView(r automation.ObjectRequest) *automation.Response {
 func (a *App) submitObject(id string, args cmdexec.Args, uri string) automation.Response {
 	result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: id, Source: "automation", Arguments: cmdexec.EncodeArgs(args)})
 	if result.Error != nil {
-		return cliFailure(result.Error.Code, fmt.Errorf("%s", result.Error.Message))
+		return cli.Failure(result.Error.Code, fmt.Errorf("%s", result.Error.Message))
 	}
 	if result.RequestID == "" {
-		return automationError("target_unavailable")
+		return cli.Error("target_unavailable")
 	}
 	if a.automation.objectOps == nil {
 		a.automation.objectOps = map[string]string{}
@@ -61,33 +63,33 @@ func (a *App) objectResult(req automation.Request, id string) automation.Respons
 	uri, ok := a.automation.objectOps[id]
 	if !ok {
 		if _, ok := a.automation.ui.operations[id]; !ok {
-			return automationError("not_found")
+			return cli.Error("not_found")
 		}
 		req.Method = "cli.ui.result"
 		return a.executeCLIUI(req, automation.UIRequest{Operation: id})
 	}
 	res, ok := a.UICommandResult(id)
 	if !ok {
-		return automationError("operation_expired")
+		return cli.Error("operation_expired")
 	}
 	if res.Error != nil {
-		return cliFailure(res.Error.Code, fmt.Errorf("%s", res.Error.Message))
+		return cli.Failure(res.Error.Code, fmt.Errorf("%s", res.Error.Message))
 	}
-	out := objectData{"operationId": id, "command": res.CommandID, "status": res.Status, "address": uri}
+	out := cli.Data{"operationId": id, "command": res.CommandID, "status": res.Status, "address": uri}
 	if res.Status == "completed" {
 		out["current"] = a.objectCurrent()
 		for _, receipt := range res.Receipts {
 			for _, effect := range receipt.Effects {
 				if effect.Kind == "history.location.applied" && len(effect.After.ObjectIDs) == 1 {
 					page, oid := effect.After.DestinationPageID, effect.After.ObjectIDs[0]
-					out["arrivedTarget"] = objectData{"page": page, "commit": oid}
+					out["arrivedTarget"] = cli.Data{"page": page, "commit": oid}
 					s := a.current()
 					out["stillCurrent"] = s != nil && s.current() != nil && s.current().id == page && s.current().commit.OID == oid
 				}
 			}
 		}
 	}
-	return objectOK(out)
+	return cli.ObjectOK(out)
 }
 func (a *App) openObjectRef(req automation.Request, ref string) automation.Response {
 	s := a.current()
@@ -113,12 +115,12 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 			id = "history.latest"
 		case "history/next", "history/prev":
 			if !p.hasCommitTable() {
-				return automationError("unsupported_page")
+				return cli.Error("unsupported_page")
 			}
 			table := p.displayedHistory()
 			oid := table.adjacent(t.Path == "history/prev")
 			if oid == "" {
-				return automationError("end_of_window")
+				return cli.Error("end_of_window")
 			}
 			if table.mode != "" {
 				id, args.Target = "comparison.inspect", oid
@@ -141,16 +143,16 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 			if t.Path != "current/files" {
 				path, code := a.displayedFiles(s, p).Adjacent(strings.HasSuffix(t.Path, "/prev"))
 				if code != "" {
-					return automationError(code)
+					return cli.Error(code)
 				}
 				args.Path = path
 			}
 			if args.Path == "" || detailTargetPending(p) {
-				return automationError("target_unavailable")
+				return cli.Error("target_unavailable")
 			}
 		default:
 			if !strings.HasPrefix(t.Path, "tabs/") {
-				return badObject("use ui/history/latest or ui/tabs/ID")
+				return cli.BadObject("use ui/history/latest or ui/tabs/ID")
 			}
 			key := strings.TrimPrefix(t.Path, "tabs/")
 			found := false
@@ -160,7 +162,7 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 				}
 			}
 			if !found {
-				return automationError("not_found")
+				return cli.Error("not_found")
 			}
 			id = "page.activate"
 			args = cmdexec.Args{Page: key}
@@ -168,14 +170,14 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 		return a.submitObject(id, args, t.String())
 	}
 	if r.Action != "inspect" && r.Action != "read" && r.Action != "resolve" {
-		return badObject("unsupported UI action")
+		return cli.BadObject("unsupported UI action")
 	}
 	if region == "tabs" {
-		pages := []objectData{}
+		pages := []cli.Data{}
 		for _, q := range s.pages.All() {
-			pages = append(pages, objectData{"id": q.id, "kind": q.kind, "title": a.pageTitle(q), "active": s.current() == q, "address": t.Child("tabs/" + q.id).String()})
+			pages = append(pages, cli.Data{"id": q.id, "kind": q.kind, "title": a.pageTitle(q), "active": s.current() == q, "address": t.Child("tabs/" + q.id).String()})
 		}
-		return objectOK(objectData{"items": pages, "complete": true, "repository": repo})
+		return cli.ObjectOK(cli.Data{"items": pages, "complete": true, "repository": repo})
 	}
 	if strings.HasPrefix(region, "tabs/") {
 		key, rest, _ := strings.Cut(strings.TrimPrefix(region, "tabs/"), "/")
@@ -186,7 +188,7 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 			}
 		}
 		if p == nil {
-			return automationError("not_found")
+			return cli.Error("not_found")
 		}
 		region = rest
 	} else if region == "history" || region == "history/latest" {
@@ -195,24 +197,24 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 		region = strings.TrimPrefix(region, "current/")
 	}
 	if p == nil {
-		return automationError("not_found")
+		return cli.Error("not_found")
 	}
 	g, _, err := a.cliAccess(req)
 	if err != nil {
-		return automationError("access_disabled")
+		return cli.Error("access_disabled")
 	}
 	u := a.cliUIState(req, automation.UIRequest{Page: p.id, Include: r.Include}, g, true)
 	if u.Error != nil {
 		return u
 	}
-	out := objectMap(u)
+	out := cli.ObjectMap(u)
 	out["repo"] = repo
 	out["repoId"] = repo.ID
 	out["sourceId"] = repo.Source
 	out["worktree"] = p.repo.Location()
 	out["address"] = t.String()
 	base := t.Child("tabs/" + p.id)
-	regions := objectData{}
+	regions := cli.Data{}
 	add := func(n string) { regions[n] = base.Child(base.Path + "/" + n).String() }
 	if p.hasCommitTable() {
 		add("list")
@@ -229,7 +231,7 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 		add("files")
 	}
 	out["regions"] = regions
-	links := objectData{"page": base.String(), "tabs": t.Child("tabs").String(), "history": t.Child("history").String(), "latest": t.Child("history/latest").String()}
+	links := cli.Data{"page": base.String(), "tabs": t.Child("tabs").String(), "history": t.Child("history").String(), "latest": t.Child("history/latest").String()}
 	if p.hasCommitTable() {
 		links["selection"] = base.Child(base.Path + "/list/selection").String()
 	}
@@ -242,7 +244,7 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 		} else if !detailTargetPending(p) && !p.fileJob.Busy {
 			target := p.displayedReading()
 			if historyread.FixedRevision(target.commit) {
-				links["commit"] = gitAddress(repo, "commit/"+target.commit).String()
+				links["commit"] = cli.GitAddress(repo.Repository, "commit/"+target.commit).String()
 			}
 			if loc, ok := target.fixedAddress(repo, p.repo.EmptyTree); ok {
 				links["displayed"] = loc.String()
@@ -276,7 +278,7 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 			}
 		case "files":
 			options := list.Options()
-			out["files"] = objectData{"filter": options.Filter, "sort": options.Sort, "foldersFirst": options.FoldersFirst, "layout": options.Layout, "count": list.Count(), "path": list.HighlightedPath, "mode": p.mode}
+			out["files"] = cli.Data{"filter": options.Filter, "sort": options.Sort, "foldersFirst": options.FoldersFirst, "layout": options.Layout, "count": list.Count(), "path": list.HighlightedPath, "mode": p.mode}
 		case "comparison":
 			out["comparison"] = comparisonOptions(p)
 		case "diff":
@@ -289,13 +291,13 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 	case "", "current", "summary", "viewer", "history":
 	case "query", "list", "list/items", "list/selection", "list/current", "list/cursor":
 		if !p.hasCommitTable() {
-			return automationError("unsupported_page")
+			return cli.Error("unsupported_page")
 		}
 		if region != "query" {
 			objectHistoryList(out, table, repo, region, r.Limit)
 		}
 	case "files", "files/items", "files/selection":
-		items := []objectData{}
+		items := []cli.Data{}
 		files := p.files.InOrder()
 		from, end := 0, 1
 		if region == "files/selection" {
@@ -305,9 +307,9 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 			// Changing the viewer alone no longer changes the list.
 			key := cmdkernel.Key([]any{req.Run, repo.Source, repo.Location, t.String(), p.id, p.commandInstance,
 				p.Comparison, p.mode, p.Side, p.Scope, p.files.Generation(), list.Options(), list.HighlightedPath})
-			from, end, err = objectListPage(out, r, list.Count(), 50, key)
+			from, end, err = cli.ObjectListPage(out, r, list.Count(), 50, key)
 			if err != nil {
-				return cliFailure("cursor_expired", err)
+				return cli.Failure("cursor_expired", err)
 			}
 		}
 		index := 0
@@ -320,7 +322,7 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 				continue
 			}
 			row := list.Row(f)
-			item := objectData{"path": row.Path, "oldPath": row.OldPath, "status": row.Status, "selected": list.HighlightedPath == row.Path}
+			item := cli.Data{"path": row.Path, "oldPath": row.OldPath, "status": row.Status, "selected": list.HighlightedPath == row.Path}
 			if loc, ok := p.listedTarget(f).fixedAddress(repo, p.repo.EmptyTree); ok {
 				item["address"] = loc.String()
 			}
@@ -330,35 +332,35 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 	case "focus":
 		out["focus"] = a.cliUIFocus(s, p)
 	case "discussion":
-		out["discussion"] = objectData{"open": p.notes.Open()}
+		out["discussion"] = cli.Data{"open": p.notes.Open()}
 	case "comparison":
 		out["comparison"] = comparisonOptions(p)
 	case "marks":
 		items := []any{}
 		for _, group := range a.activeCLIMarks(s, p) {
-			items = append(items, objectMap(a.cliMarkProjection(group, s, p))["group"])
+			items = append(items, cli.ObjectMap(a.cliMarkProjection(group, s, p))["group"])
 		}
-		return objectOK(objectData{"items": items, "markCount": out["markCount"], "viewToken": out["viewToken"], "address": t.String()})
+		return cli.ObjectOK(cli.Data{"items": items, "markCount": out["markCount"], "viewToken": out["viewToken"], "address": t.String()})
 	case "selection", "viewer/selection", "viewer/old/selection", "viewer/new/selection", "viewer/lines", "viewer/visible", "visible":
 		if !a.foregroundPage(s, p) {
-			return automationError("view_not_foreground")
+			return cli.Error("view_not_foreground")
 		}
 		if a.workspacePanelOpen() || p.info.Hidden() || detailTargetPending(p) || p.fileJob.Busy {
-			return automationError("reading_pending")
+			return cli.Error("reading_pending")
 		}
 		if strings.HasSuffix(region, "visible") {
 			return a.objectViewport(out, p, t)
 		}
 		if err := objectBody(out, p, repo, t, region, r.Around); err != nil {
-			return cliFailure(err.Error(), err)
+			return cli.Failure(err.Error(), err)
 		}
 	default:
-		return automationError("invalid_target")
+		return cli.Error("invalid_target")
 	}
-	return objectOK(out)
+	return cli.ObjectOK(out)
 }
 
-func objectBody(out objectData, p *page, repo objectRepo, t address.Address, region string, around int) error {
+func objectBody(out cli.Data, p *page, repo objectRepo, t address.Address, region string, around int) error {
 	var spans []cliSelectionSpan
 	if t.Start != 0 {
 		spans = []cliSelectionSpan{{side: t.Get("side"), start: t.Start, end: t.End}}
@@ -377,7 +379,7 @@ func objectBody(out objectData, p *page, repo objectRepo, t address.Address, reg
 	if len(spans) == 0 {
 		return fmt.Errorf("no_selection")
 	}
-	items := []objectData{}
+	items := []cli.Data{}
 	for _, span := range spans {
 		target := p.readingOnSide(span.side)
 		side, kind := "source", "file"
@@ -435,7 +437,7 @@ func objectBody(out objectData, p *page, repo objectRepo, t address.Address, reg
 		loc, fixed := target.fixedAddress(repo, p.repo.EmptyTree)
 		if !fixed {
 			// Working lines keep their source coordinates and symbolic version.
-			loc = gitAddress(repo, "blob/"+target.path)
+			loc = cli.GitAddress(repo.Repository, "blob/"+target.path)
 			switch target.version {
 			case "WORKTREE", "INDEX":
 				loc = loc.With("version", strings.ToLower(target.version))
@@ -444,7 +446,7 @@ func objectBody(out objectData, p *page, repo objectRepo, t address.Address, reg
 			}
 		}
 		loc.Start, loc.End = span.start, span.end
-		items = append(items, objectData{"side": side, "path": target.path, "version": target.version, "start": span.start, "end": span.end, "text": strings.Join(text, "\n"), "context": context, "address": loc.String()})
+		items = append(items, cli.Data{"side": side, "path": target.path, "version": target.version, "start": span.start, "end": span.end, "text": strings.Join(text, "\n"), "context": context, "address": loc.String()})
 	}
 	if t.Start == 0 {
 		out["selection"] = items
@@ -454,7 +456,7 @@ func objectBody(out objectData, p *page, repo objectRepo, t address.Address, reg
 	return nil
 }
 
-func (a *App) objectCurrent() objectData {
+func (a *App) objectCurrent() cli.Data {
 	s := a.current()
 	if s == nil || s.current() == nil {
 		return nil
@@ -465,8 +467,8 @@ func (a *App) objectCurrent() objectData {
 	g := cliScope{Allows: func(id string) bool { return id == repo }}
 	// Use the same displayed vs selected snapshot as ui state. Empty pages
 	// and pending file loads must not claim a commit is displayed.
-	snapshot := objectMap(a.cliUIState(automation.Request{Instance: instance, Local: true}, automation.UIRequest{Page: p.id}, g, true))
-	return objectData{"repository": repo, "page": p.id, "kind": p.kind, "commit": p.commit.OID, "path": a.displayedFiles(s, p).HighlightedPath, "viewToken": snapshot["viewToken"], "readiness": snapshot["readiness"], "selectedTarget": snapshot["selectedTarget"], "displayedTarget": snapshot["displayedTarget"]}
+	snapshot := cli.ObjectMap(a.cliUIState(automation.Request{Instance: instance, Local: true}, automation.UIRequest{Page: p.id}, g, true))
+	return cli.Data{"repository": repo, "page": p.id, "kind": p.kind, "commit": p.commit.OID, "path": a.displayedFiles(s, p).HighlightedPath, "viewToken": snapshot["viewToken"], "readiness": snapshot["readiness"], "selectedTarget": snapshot["selectedTarget"], "displayedTarget": snapshot["displayedTarget"]}
 }
 
 func objectViewportRows(p *page, side string) []int {
@@ -493,28 +495,28 @@ func objectViewportRows(p *page, side string) []int {
 	}
 	return numbers
 }
-func (a *App) objectViewport(out objectData, p *page, t address.Address) automation.Response {
+func (a *App) objectViewport(out cli.Data, p *page, t address.Address) automation.Response {
 	target := p.readingOnSide(t.Get("side"))
 	side := "source"
 	if target.kind == "diff" {
 		side = target.side
 	} else if target.kind != "source" || t.Get("side") != "" {
-		return automationError("unsupported_page")
+		return cli.Error("unsupported_page")
 	}
 	rows := objectViewportRows(p, side)
 	if len(rows) == 0 {
-		return automationError("viewport_unavailable")
+		return cli.Error("viewport_unavailable")
 	}
 	text, err := p.fileBody.Model().Text(side)
 	if err != nil {
-		return automationError("content_unavailable")
+		return cli.Error("content_unavailable")
 	}
 	var coords []int
 	if side != "source" {
 		coords = filebodyview.CommentLines(p.bodyDocumentValue(), side == "old")
 	}
 	budget := automation.CLISourceBytes
-	items := []objectData{}
+	items := []cli.Data{}
 	i := 0
 	for line := range strings.SplitSeq(text, "\n") {
 		n := i + 1
@@ -532,14 +534,14 @@ func (a *App) objectViewport(out objectData, p *page, t address.Address) automat
 		if budget < 0 || len(items) >= automation.CLISourceLines {
 			break
 		}
-		items = append(items, objectData{"number": n, "text": line})
+		items = append(items, cli.Data{"number": n, "text": line})
 		if len(items) == len(rows) {
 			break
 		}
 	}
 	if len(items) == 0 {
-		return automationError("content_unavailable")
+		return cli.Error("content_unavailable")
 	}
-	out["visible"] = objectData{"side": side, "lines": items, "truncated": len(items) < len(rows)}
-	return objectOK(out)
+	out["visible"] = cli.Data{"side": side, "lines": items, "truncated": len(items) < len(rows)}
+	return cli.ObjectOK(out)
 }

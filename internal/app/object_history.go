@@ -1,15 +1,19 @@
+// Cross-feature coordination. Join visible history rows, selection and object addresses.
 package app
 
-import "strings"
+import (
+	"strings"
+	"xggit/internal/feature/cli"
+)
 
-func objectHistory(p *page, table historyTable) objectData {
-	var out objectData
+func objectHistory(p *page, table historyTable) cli.Data {
+	var out cli.Data
 	if table.mode == "" {
-		out = cliFilterDescription(p.timeline.Query())
+		out = cli.FilterDescription(p.timeline.Query())
 		out["scope"], out["order"] = pageReferenceScopeState(p), p.timeline.Criteria().Order
 	} else {
 		mode, _, _ := strings.Cut(table.mode, ":")
-		out = objectData{"view": mode}
+		out = cli.Data{"view": mode}
 		if !p.compare.Find().Enabled {
 			out["filter"] = table.find.Query()
 		}
@@ -19,8 +23,8 @@ func objectHistory(p *page, table historyTable) objectData {
 	return out
 }
 
-func objectHistoryList(out objectData, table historyTable, repo objectRepo, region string, limit int) {
-	items := []objectData{}
+func objectHistoryList(out cli.Data, table historyTable, repo objectRepo, region string, limit int) {
+	items := []cli.Data{}
 	if limit == 0 {
 		limit = 30
 	}
@@ -34,7 +38,7 @@ func objectHistoryList(out objectData, table historyTable, repo objectRepo, regi
 			out["complete"] = false
 			break
 		}
-		items = append(items, objectData{"oid": c.OID, "subject": c.Subject(), "selected": selected, "cursor": cursor, "address": gitAddress(repo, "commit/"+c.OID).String()})
+		items = append(items, cli.Data{"oid": c.OID, "subject": c.Subject(), "selected": selected, "cursor": cursor, "address": cli.GitAddress(repo.Repository, "commit/"+c.OID).String()})
 	}
 	out["items"] = items
 }

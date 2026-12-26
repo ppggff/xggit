@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"xggit/internal/feature/cli"
 
 	"xggit/internal/address"
 	"xggit/internal/automation"
@@ -192,7 +193,7 @@ func TestConsistencyLocateMatchesGitRows(t *testing.T) {
 
 // Use the same local object protocol and owner queue for both observation
 // and navigation. Always wait for the admitted command, including continuations.
-func consistencyObject(t *testing.T, a *App, op automation.ObjectRequest, wantErr string) objectData {
+func consistencyObject(t *testing.T, a *App, op automation.ObjectRequest, wantErr string) cli.Data {
 	t.Helper()
 	raw, err := json.Marshal(op)
 	if err != nil {
@@ -225,7 +226,7 @@ func consistencyObject(t *testing.T, a *App, op automation.ObjectRequest, wantEr
 			if resp.Error != nil {
 				t.Fatalf("%s: %v", op.URI, resp.Error)
 			}
-			v := objectMap(resp)
+			v := cli.ObjectMap(resp)
 			if op.Action == "open" || op.Action == "select" {
 				id, _ := v["operationId"].(string)
 				r, ok := a.UICommandResult(id)
@@ -243,7 +244,7 @@ func consistencyObject(t *testing.T, a *App, op automation.ObjectRequest, wantEr
 	}
 }
 
-func readConsistencyObject(t *testing.T, a *App, uri string) objectData {
+func readConsistencyObject(t *testing.T, a *App, uri string) cli.Data {
 	t.Helper()
 	return consistencyObject(t, a, automation.ObjectRequest{Action: "read", URI: uri, Include: []string{"history"}}, "")
 }

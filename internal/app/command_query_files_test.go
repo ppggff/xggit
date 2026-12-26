@@ -3,6 +3,7 @@ package app
 import (
 	"slices"
 	"testing"
+	"xggit/internal/feature/cli"
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/address"
@@ -131,14 +132,14 @@ func TestCommandQueryFileSelection(t *testing.T) {
 		t.Fatal(err)
 	}
 	repo := a.objectRepos()[0]
-	observe := func() objectData {
+	observe := func() cli.Data {
 		t.Helper()
 		projection.Frame()
 		out := a.objectUI(f.req, automation.ObjectRequest{Action: "read", URI: queryFilesURI, Include: []string{"files"}}, uri, repo)
 		if out.Error != nil {
 			t.Fatal(out.Error)
 		}
-		return objectMap(out)
+		return cli.ObjectMap(out)
 	}
 	before := len(a.commands.order)
 	if err := tt.Click("other.txt"); err != nil {

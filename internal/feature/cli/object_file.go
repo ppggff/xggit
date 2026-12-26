@@ -1,4 +1,4 @@
-package app
+package cli
 
 import (
 	"context"
@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
-
 	"xggit/internal/address"
 	"xggit/internal/automation"
 	"xggit/internal/cmdkernel"
@@ -37,9 +36,9 @@ func textPosition(cursor string) (int, int, error) {
 }
 
 // A fragment does not advance the completed line count until its last byte.
-func (p *objectGitPlan) publishTextPage(data objectData, target address.Address, src sourceread.Result, key string, start int) error {
-	prefix := cmdkernel.Key([]any{p.repo.Source, target.String(), key}) + ":"
-	if p.request.Cursor != "" && !strings.HasPrefix(p.request.Cursor, prefix) {
+func (p *GitPlan) publishTextPage(data Data, target address.Address, src sourceread.Result, key string, start int) error {
+	prefix := cmdkernel.Key([]any{p.Repo.Source, target.String(), key}) + ":"
+	if p.Request.Cursor != "" && !strings.HasPrefix(p.Request.Cursor, prefix) {
 		return fmt.Errorf("cursor_expired")
 	}
 	next := src.NextPage
@@ -58,12 +57,12 @@ func filePageKey(src sourceread.Result) string {
 	return cmdkernel.Key([]any{src.Object, src.ContentDigest, src.Head})
 }
 
-func (p *objectGitPlan) readFiles(ctx context.Context, repo *gitread.Repo, data objectData, rev string) (objectData, error) {
-	r := p.request
+func (p *GitPlan) readFiles(ctx context.Context, repo *gitread.Repo, data Data, rev string) (Data, error) {
+	r := p.Request
 	paths := r.Paths
 	batch := len(paths) != 0
 	if !batch {
-		paths = []string{strings.TrimPrefix(p.target.Path, "blob/")}
+		paths = []string{strings.TrimPrefix(p.Target.Path, "blob/")}
 	}
 	var files []sourceread.Result
 	if r.Bytes == nil {
@@ -77,15 +76,15 @@ func (p *objectGitPlan) readFiles(ctx context.Context, repo *gitread.Repo, data 
 			return nil, err
 		}
 	}
-	items := make([]objectData, 0, len(paths))
+	items := make([]Data, 0, len(paths))
 	complete := true
 	for i, path := range paths {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		target := p.target
+		target := p.Target
 		target.Path = "blob/" + path
-		row := objectData{"path": path, "kind": "blob", "address": target.String(), "status": "current"}
+		row := Data{"path": path, "kind": "blob", "address": target.String(), "status": "current"}
 		if !batch {
 			row = data
 		}
@@ -103,7 +102,7 @@ func (p *objectGitPlan) readFiles(ctx context.Context, repo *gitread.Repo, data 
 					encoded = base64.StdEncoding.EncodeToString(slice.Data)
 				}
 				end := b.Offset + int64(len(slice.Data))
-				source := objectData{"path": path, "version": rev, "offset": b.Offset, "size": slice.Size, "encoding": b.Format, "data": encoded, "eof": end == slice.Size}
+				source := Data{"path": path, "version": rev, "offset": b.Offset, "size": slice.Size, "encoding": b.Format, "data": encoded, "eof": end == slice.Size}
 				if slice.OID != "" {
 					source["object"] = slice.OID
 				}

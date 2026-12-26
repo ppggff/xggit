@@ -97,9 +97,6 @@ func (a *App) resolveReadLifecycle(id string, args cmdexec.Args) (*readLifecycle
 	if id == "catalog.activate" {
 		return a.resolveCatalogActivation(args)
 	}
-	if id == "ui.show" {
-		return a.resolveCLIShow(args)
-	}
 	if id == "todo.item.open" {
 		return a.resolveTodoItemOpen(args)
 	}
@@ -422,6 +419,9 @@ func (a *App) applyReadLifecycle(e *cmdexec.Execution) error {
 			return err
 		}
 		return a.coordinatePanelClose(e, "commands")
+	}
+	if v.cliShow != nil {
+		return a.applyCLIShow(v)
 	}
 	if pageCreationCommand(v.route) {
 		return a.applyPageCreation(v)

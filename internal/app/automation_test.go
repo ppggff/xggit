@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"xggit/internal/feature/cli"
 
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
@@ -43,7 +44,7 @@ func TestAutomationProjectionsPureAndAllowlisted(t *testing.T) {
 		t.Fatal(stale)
 	}
 	query := a.ExecuteUICommand(a.pageCommandRequest("automation.status", "{}"))
-	if query.Status != "completed" || query.Data.(UIAutomationState).ReadOnly {
+	if query.Status != "completed" || query.Data.(cli.Status).ReadOnly {
 		t.Fatal(query)
 	}
 	if !reflect.DeepEqual(before, a.UIState()) || len(a.commands.order) != n || len(a.actions.Snapshot()) != records {

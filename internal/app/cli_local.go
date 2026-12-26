@@ -1,3 +1,4 @@
+// Cross-feature coordination. Resolve local shorthand and snapshot repository access.
 package app
 
 import (
@@ -5,6 +6,7 @@ import (
 	"strings"
 	"xggit/internal/automation"
 	"xggit/internal/collaboration"
+	"xggit/internal/feature/cli"
 )
 
 type cliScope struct {
@@ -53,7 +55,7 @@ func (a *App) prepareLocalRequest(req *automation.Request) automation.Response {
 	case strings.HasPrefix(req.Method, "cli.todo."):
 		r, err := automation.DecodeTodoRequest(*req)
 		if err != nil {
-			return automationError("invalid_arguments")
+			return cli.Error("invalid_arguments")
 		}
 		for _, field := range []*string{&r.Target, &r.Parent} {
 			if !strings.HasPrefix(*field, "xggit://") {
@@ -61,7 +63,7 @@ func (a *App) prepareLocalRequest(req *automation.Request) automation.Response {
 			}
 			ref, err := a.objectDiscussion(*field, req.Instance)
 			if err != nil {
-				return cliFailure("invalid_target", err)
+				return cli.Failure("invalid_target", err)
 			}
 			*field = ref
 		}
@@ -73,7 +75,7 @@ func (a *App) prepareLocalRequest(req *automation.Request) automation.Response {
 	case req.Method == "cli.git.read":
 		r, err := automation.DecodeGitRequest(*req)
 		if err != nil {
-			return automationError("invalid_arguments")
+			return cli.Error("invalid_arguments")
 		}
 		if r.AtRef != "" {
 			return automation.Response{}
@@ -82,17 +84,17 @@ func (a *App) prepareLocalRequest(req *automation.Request) automation.Response {
 	case strings.HasPrefix(req.Method, "cli.ui."):
 		r, err := automation.DecodeUIRequest(*req)
 		if err != nil {
-			return automationError("invalid_arguments")
+			return cli.Error("invalid_arguments")
 		}
 		if r.View == "" && (req.Method == "cli.ui.show" || req.Method == "cli.ui.mark.set" || req.Method == "cli.ui.find") {
 			s := a.current()
 			if s == nil || s.current() == nil {
-				return automationError("no_active_repo")
+				return cli.Error("no_active_repo")
 			}
 			if r.Find != nil {
 				g, _, err := a.cliAccess(*req)
 				if err != nil {
-					return automationError("access_disabled")
+					return cli.Error("access_disabled")
 				}
 				r.View = a.cliFindGuard(s, s.current(), g, true).token
 			} else {
@@ -102,11 +104,11 @@ func (a *App) prepareLocalRequest(req *automation.Request) automation.Response {
 		}
 		return automation.Response{}
 	default:
-		return automationError("invalid_arguments")
+		return cli.Error("invalid_arguments")
 	}
 	target, err := a.objectRepo(*repo)
 	if err != nil {
-		return cliFailure("repository_unavailable", err)
+		return cli.Failure("repository_unavailable", err)
 	}
 	*repo = target.ID
 	req.Arguments, _ = json.Marshal(value)

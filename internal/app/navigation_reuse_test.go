@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 	"time"
+	"xggit/internal/feature/cli"
 	"xggit/internal/feature/navigator"
 
 	"xggit/internal/automation"
@@ -214,7 +215,7 @@ func showFile(t *testing.T, a *App, req automation.Request, wait func(cmdexec.Re
 	open := func(g automation.GitRequest) *page {
 		t.Helper()
 		ref := a.rememberCLISource(req.Instance, cliSourcePlan{repository: repo, binding: b}, &sourceread.Reference{Target: sourceread.Target{GitRequest: g}})
-		id := cliUIOperationID(cliUICall(t, a, req, "show", automation.UIRequest{Target: ref, View: cliUIViewFor(t, a, req).View}, ""))
+		id := cli.OperationID(cliUICall(t, a, req, "show", automation.UIRequest{Target: ref, View: cliUIViewFor(t, a, req).View}, ""))
 		result, ok := a.UICommandResult(id)
 		if !ok {
 			t.Fatal("missing operation")
@@ -222,7 +223,7 @@ func showFile(t *testing.T, a *App, req automation.Request, wait func(cmdexec.Re
 		if r := wait(result); r.Error != nil {
 			t.Fatal(g, r.Error)
 		}
-		var out cliShowProjection
+		var out cli.ShowProjection
 		if err := json.Unmarshal(cliUICall(t, a, req, "result", automation.UIRequest{Operation: id}, ""), &out); err != nil || out.Status != "arrived" || out.Page != s.current().id {
 			t.Fatalf("wrong arrival: %+v, %v", out, err)
 		}
@@ -311,7 +312,7 @@ func TestReadingTargetWaitsWithoutStealingFocus(t *testing.T) {
 			}
 			g.Start, g.End = 3, 3
 			ref := a.rememberCLISource(req.Instance, cliSourcePlan{repository: repo, binding: b}, &sourceread.Reference{Target: sourceread.Target{GitRequest: g}})
-			id := cliUIOperationID(cliUICall(t, a, req, "show", automation.UIRequest{Target: ref, View: cliUIViewFor(t, a, req).View}, ""))
+			id := cli.OperationID(cliUICall(t, a, req, "show", automation.UIRequest{Target: ref, View: cliUIViewFor(t, a, req).View}, ""))
 			fileSelectionApply(t, q)
 			if s.current() != p || s.pages.Len() != 2 || !p.sourceJob.Busy || reader.primaryJob.Seq != generation {
 				t.Fatal("premature activation or restarted read")
@@ -384,7 +385,7 @@ func TestReadingTargetRestoresComment(t *testing.T) {
 	a, p, wait, req, _ := cliUIFixture(t)
 	g := automation.GitRequest{Old: p.repo.Head, New: p.repo.Head, Path: "README.md"}
 	source := showFile(t, a, req, wait)(g)
-	anchor := collaboration.Anchor{Kind: "line", Old: g.Old, New: g.New, OID: g.New, Path: g.Path, Side: "new", Line: 3, EndLine: 3, Context: cliSourceLineHash(string(source.fileBody.Raw()), 3, 3)}
+	anchor := collaboration.Anchor{Kind: "line", Old: g.Old, New: g.New, OID: g.New, Path: g.Path, Side: "new", Line: 3, EndLine: 3, Context: cli.LineHash(string(source.fileBody.Raw()), 3, 3)}
 	store := a.collaboration.store
 	before := store.Snapshot().Revision
 	next, result, _, err := store.Prepare(before, "thread.create", collaboration.Request{Repository: a.collaborationSpace(a.current()), Kind: "line", Anchor: anchor, Body: "line in source", RequestID: "fixed-source-reuse"}, collaboration.Actor{ID: "local", Kind: "user"}, false)

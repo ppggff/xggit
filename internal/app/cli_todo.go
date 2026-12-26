@@ -1,11 +1,13 @@
+// Cross-feature coordination. Bind the published discussion snapshot to the caller and command route.
 package app
 
 import (
 	"encoding/json"
-	"errors"
+	"xggit/internal/feature/cli"
+
 	"fmt"
 	"slices"
-	"strconv"
+
 	"strings"
 
 	"xggit/internal/automation"
@@ -21,31 +23,10 @@ func (a *App) cliMentionAuthors(space string) []collaborationview.MentionAuthor 
 	return mentions
 }
 
-type cliTodoScope struct {
-	instance        string
-	state           collaboration.State
-	spaces          map[string]bool
-	author          *collaboration.CLIAuthorIdentity
-	canPublish      bool
-	aliases         map[string]string
-	local, replayed bool
-	contentRead     bool
-	admittedSource  *cliSourceReference
-}
-
-type cliObject struct {
-	kind, space, id string
-	number          uint64
-}
-
-func (o cliObject) ref(instance string) string {
-	return fmt.Sprintf("xggit:%s:%s:%s:%d", instance, o.space, o.kind, o.number)
-}
-
 func (a *App) executeCLITodo(instance string, req automation.Request) automation.Response {
 	r, err := automation.DecodeTodoRequest(req)
 	if err != nil {
-		return automationError("invalid_arguments")
+		return cli.Error("invalid_arguments")
 	}
 	scope, grant, failure := a.cliTodoAccess(instance, req, r)
 	if failure.Error != nil {
@@ -53,65 +34,65 @@ func (a *App) executeCLITodo(instance string, req automation.Request) automation
 	}
 	switch req.Method {
 	case "cli.todo.list":
-		return scope.list(r)
+		return scope.List(r)
 	case "cli.todo.show":
-		return scope.show(r)
+		return scope.Show(r)
 	default:
-		author := scope.author
+		author := scope.Author
 		actor := collaboration.Actor{ID: author.ID, Name: author.DisplayName, Kind: "agent", ClientID: grant.ID, PublicNumber: author.Number}
 		if req.Method == "cli.todo.update" || r.Kind == collaboration.TodoComposite {
 			plan, existing, err := a.planCLIComposite(scope, actor, req.Method, r)
 			if err != nil {
-				return cliTodoFailure(err)
+				return cli.TodoFailure(err)
 			}
 			if existing != nil {
-				scope.replayed = true
+				scope.Replayed = true
 				return a.cliTodoReceipt(scope, plan.command, r.RequestKey, *existing)
 			}
 			if r.WantsExcerpt() {
-				return automationError("excerpt_requires_read")
+				return cli.Error("excerpt_requires_read")
 			}
 			return a.submitCLITodo(scope, actor, plan.commandID, plan.command, r.RequestKey)
 		}
-		if req.Method == "cli.todo.create" && isCLIGitRef(r.AtRef) {
+		if req.Method == "cli.todo.create" && cli.IsGitRef(r.AtRef) {
 			repo := strings.Split(r.AtRef, ":")[2]
 			ref, err := a.cliGitReference(r.AtRef)
 			anchor, replay, receiptErr := a.collaboration.store.CLISourceReceipt(repo, r.RequestKey, r.AtRef, actor)
 			if receiptErr != nil {
-				return cliFailure("request_key_conflict", receiptErr)
+				return cli.Failure("request_key_conflict", receiptErr)
 			}
 			if replay {
-				ref.repository, ref.reference.Anchor = repo, anchor
+				ref.Repository, ref.Reference.Anchor = repo, anchor
 			} else {
 				if err != nil {
-					return cliTodoFailure(err)
+					return cli.TodoFailure(err)
 				}
 				if !a.prefs.AutomationContentRead {
-					return automationError("permission_denied")
+					return cli.Error("permission_denied")
 				}
-				if !a.cliSourceBindingCurrent(ref.repository, ref.binding) || !fixedCLISource(ref.reference.Anchor) {
-					return automationError("source_changed")
+				if !a.cliSourceBindingCurrent(ref.Repository, ref.Binding) || !cli.FixedSource(ref.Reference.Anchor) {
+					return cli.Error("source_changed")
 				}
 			}
-			scope.admittedSource = &ref
+			scope.AdmittedSource = &ref
 		}
 		return a.publishCLITodo(scope, actor, req.Method, r)
 	}
 }
 
-func (a *App) cliTodoAccess(instance string, req automation.Request, r automation.TodoRequest) (cliTodoScope, cliScope, automation.Response) {
+func (a *App) cliTodoAccess(instance string, req automation.Request, r automation.TodoRequest) (cli.TodoScope, cliScope, automation.Response) {
 	store := a.collaboration.store
 	grant, author, err := a.cliAccess(req)
 	if err != nil {
-		return cliTodoScope{}, grant, cliFailure("permission_denied", err)
+		return cli.TodoScope{}, grant, cli.Failure("permission_denied", err)
 	}
 	write := req.Method == "cli.todo.create" || req.Method == "cli.todo.reply" || req.Method == "cli.todo.update"
 	canPublish := grant.write && author != nil
 	if write && !canPublish || r.MentionsMe && author == nil {
-		return cliTodoScope{}, grant, automationError("permission_denied")
+		return cli.TodoScope{}, grant, cli.Error("permission_denied")
 	}
 	if a.catalog.Store() == nil {
-		return cliTodoScope{}, grant, automationError("repository_unavailable")
+		return cli.TodoScope{}, grant, cli.Error("repository_unavailable")
 	}
 	spaces := map[string]bool{}
 	for id, entry := range a.catalog.Store().Snapshot().Entries {
@@ -121,109 +102,37 @@ func (a *App) cliTodoAccess(instance string, req automation.Request, r automatio
 	}
 	if req.Local && r.Repository == "" && !strings.HasPrefix(r.Target, "xggit:") && !strings.HasPrefix(r.AtRef, "xggit:") {
 		if a.current() == nil || !spaces[a.collaborationSpace(a.current())] {
-			return cliTodoScope{}, grant, automationError("no_active_repo")
+			return cli.TodoScope{}, grant, cli.Error("no_active_repo")
 		}
 		spaces = map[string]bool{a.collaborationSpace(a.current()): true}
 	}
 	if r.Repository != "" && !spaces[r.Repository] {
-		return cliTodoScope{}, grant, automationError("permission_denied")
+		return cli.TodoScope{}, grant, cli.Error("permission_denied")
 	}
 	// A qualified reference gives a narrower read set even when another
 	// authorized repository is selected in the window.
 	for _, value := range []string{r.Target, r.AtRef} {
 		if parts := strings.Split(value, ":"); len(parts) >= 3 && parts[0] == "xggit" {
 			if parts[1] != instance {
-				return cliTodoScope{}, grant, automationError("instance_mismatch")
+				return cli.TodoScope{}, grant, cli.Error("instance_mismatch")
 			}
 			if !spaces[parts[2]] {
-				return cliTodoScope{}, grant, automationError("permission_denied")
+				return cli.TodoScope{}, grant, cli.Error("permission_denied")
 			}
 			spaces = map[string]bool{parts[2]: true}
 		}
 	}
-	scope := cliTodoScope{local: req.Local, instance: instance, state: store.Published(spaces), spaces: spaces, author: author, canPublish: canPublish, contentRead: a.prefs.AutomationContentRead}
+	scope := cli.TodoScope{Local: req.Local, Instance: instance, State: store.Published(spaces), Spaces: spaces, Author: author, CanPublish: canPublish, ContentRead: a.prefs.AutomationContentRead}
 	if req.Local {
-		scope.aliases = a.catalog.Store().Snapshot().CLINames()
+		scope.Aliases = a.catalog.Store().Snapshot().CLINames()
 	}
 	return scope, grant, automation.Response{}
 }
 
-func (s cliTodoScope) object(value, kind string) (cliObject, error) {
-	var space string
-	if parts := strings.Split(value, ":"); len(parts) > 1 {
-		if len(parts) != 5 || parts[0] != "xggit" || parts[3] == "" {
-			return cliObject{}, cliTodoError("invalid_arguments", "无效的对象引用")
-		}
-		if parts[1] != s.instance {
-			return cliObject{}, cliTodoError("instance_mismatch", "引用属于另一个实例")
-		}
-		if !s.spaces[parts[2]] {
-			return cliObject{}, cliTodoError("permission_denied", "引用不在授权仓库范围内")
-		}
-		if kind != "" && kind != parts[3] || kind == "" && parts[3] != "todo" && parts[3] != "thread" {
-			return cliObject{}, cliTodoError("invalid_arguments", "引用类型与请求不符")
-		}
-		space, kind, value = parts[2], parts[3], parts[4]
-	}
-	n, err := strconv.ParseUint(strings.TrimPrefix(value, "#"), 10, 64)
-	if err != nil || n == 0 {
-		return cliObject{}, cliTodoError("invalid_arguments", "请输入正整数编号或完整引用")
-	}
-	if kind == "" || kind == "todo" {
-		for _, t := range s.state.Todos {
-			if t.PublicNumber == n && (space == "" || t.Space == space) {
-				return cliObject{"todo", t.Space, t.ID, n}, nil
-			}
-		}
-	}
-	if kind == "" || kind == "thread" {
-		for _, t := range s.state.Threads {
-			if t.PublicNumber == n && (space == "" || t.Space == space) {
-				return cliObject{"thread", t.Space, t.ID, n}, nil
-			}
-		}
-	}
-	if kind == "comment" {
-		for _, c := range s.state.Comments {
-			t := s.state.Threads[c.Thread]
-			if c.PublicNumber == n && (space == "" || t.Space == space) {
-				return cliObject{"comment", t.Space, c.ID, n}, nil
-			}
-		}
-	}
-	return cliObject{}, cliTodoError("not_found", "授权范围内没有这一编号")
-}
-
-func cliTodoError(code, message string) *automation.Error {
-	return &automation.Error{Code: code, Message: message}
-}
-
-func cliTodoFailure(err error) automation.Response {
-	var failure *automation.Error
-	if errors.As(err, &failure) {
-		return automation.Response{Error: failure}
-	}
-	return cliFailure("execution_failed", err)
-}
-
-func (s cliTodoScope) discussionIDs(o cliObject) map[string]bool {
-	if o.kind == "thread" {
-		return map[string]bool{o.id: true}
-	}
-	todo := s.state.Todos[o.id]
-	ids := map[string]bool{}
-	for id, thread := range s.state.Threads {
-		if thread.Space == todo.Space && (thread.Anchor.Kind == "todo" && thread.Anchor.Todo == todo.ID || slices.Contains(todo.ThreadIDs, id)) {
-			ids[id] = true
-		}
-	}
-	return ids
-}
-
-func (a *App) publishCLITodo(scope cliTodoScope, actor collaboration.Actor, method string, r automation.TodoRequest) automation.Response {
-	id, command, err := scope.publication(method, r)
+func (a *App) publishCLITodo(scope cli.TodoScope, actor collaboration.Actor, method string, r automation.TodoRequest) automation.Response {
+	id, command, err := scope.Publication(method, r)
 	if err != nil {
-		return cliTodoFailure(err)
+		return cli.TodoFailure(err)
 	}
 	if len(r.Mentions) != 0 {
 		visible := map[uint64]bool{}
@@ -233,7 +142,7 @@ func (a *App) publishCLITodo(scope cliTodoScope, actor collaboration.Actor, meth
 		present := collaboration.Mentions(command.Body)
 		for _, number := range r.Mentions {
 			if !visible[number] {
-				return automationError("unknown_mention")
+				return cli.Error("unknown_mention")
 			}
 			if !slices.Contains(present, number) {
 				command.Body += fmt.Sprintf("\n@#%d", number)
@@ -242,20 +151,20 @@ func (a *App) publishCLITodo(scope cliTodoScope, actor collaboration.Actor, meth
 		}
 	}
 	if len(command.Body) > 32768 {
-		return automationError("invalid_arguments")
+		return cli.Error("invalid_arguments")
 	}
 	return a.submitCLITodo(scope, actor, id, command, r.RequestKey)
 }
 
-func (a *App) submitCLITodo(scope cliTodoScope, actor collaboration.Actor, id string, command collaboration.Request, requestKey string) automation.Response {
-	if scope.local {
-		_, scope.replayed = a.collaboration.store.LocalReceipt(command.Repository, requestKey)
+func (a *App) submitCLITodo(scope cli.TodoScope, actor collaboration.Actor, id string, command collaboration.Request, requestKey string) automation.Response {
+	if scope.Local {
+		_, scope.Replayed = a.collaboration.store.LocalReceipt(command.Repository, requestKey)
 	}
 	sourceRef, compositeKey := command.CLISourceRef, command.CLICompositeKey
 	command.CLISourceRef, command.CLICompositeKey = "", ""
 	raw, err := json.Marshal(command)
 	if err != nil {
-		return automationError("invalid_arguments")
+		return cli.Error("invalid_arguments")
 	}
 	a.collaboration.actor, a.collaboration.cliPublication, a.collaboration.cliSourceRef, a.collaboration.cliCompositeKey = &actor, true, sourceRef, compositeKey
 	defer func() {
@@ -263,87 +172,24 @@ func (a *App) submitCLITodo(scope cliTodoScope, actor collaboration.Actor, id st
 	}()
 	result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: id, Source: "automation", Arguments: raw})
 	if result.Error != nil {
-		return cliTodoFailure(cliTodoError(result.Error.Code, result.Error.Message))
+		return cli.TodoFailure(cli.TodoError(result.Error.Code, result.Error.Message))
 	}
 	committed, ok := result.Data.(collaboration.Result)
 	if result.Status != "completed" || !ok {
-		return automationError("publication_unavailable")
+		return cli.Error("publication_unavailable")
 	}
 	return a.cliTodoReceipt(scope, command, requestKey, committed)
 }
 
-func (a *App) cliTodoReceipt(scope cliTodoScope, command collaboration.Request, requestKey string, committed collaboration.Result) automation.Response {
+func (a *App) cliTodoReceipt(scope cli.TodoScope, command collaboration.Request, requestKey string, committed collaboration.Result) automation.Response {
 	number := a.collaboration.store.PublicNumber(command.Repository, committed.Kind, committed.ID)
-	obj := cliObject{committed.Kind, command.Repository, committed.ID, number}
+	obj := cli.Object{Kind: committed.Kind, Space: command.Repository, ID: committed.ID, Number: number}
 	if number == 0 {
-		return automationError("published_object_unavailable")
+		return cli.Error("published_object_unavailable")
 	}
-	if scope.local {
-		return objectOK(objectData{"instanceId": scope.instance, "requestKey": requestKey, "kind": obj.kind, "number": number, "ref": obj.ref(scope.instance), "revision": committed.Revision, "replayed": scope.replayed, "address": discussionAddress(obj, scope.instance, scope.aliases[obj.space])})
+	if scope.Local {
+		return cli.ObjectOK(cli.Data{"instanceId": scope.Instance, "requestKey": requestKey, "kind": obj.Kind, "number": number, "ref": obj.Ref(scope.Instance), "revision": committed.Revision, "replayed": scope.Replayed, "address": cli.DiscussionAddress(obj, scope.Instance, scope.Aliases[obj.Space])})
 	}
-	return automationResponse(map[string]any{"schemaVersion": 1, "status": "completed", "instanceId": scope.instance,
-		"requestKey": requestKey, "kind": obj.kind, "number": number, "ref": obj.ref(scope.instance), "revision": committed.Revision}, true)
-}
-
-func (s cliTodoScope) publication(method string, r automation.TodoRequest) (string, collaboration.Request, error) {
-	q := collaboration.Request{Repository: r.Repository, Body: r.Body, RequestID: r.RequestKey, ExpectedRevision: r.Revision}
-	if method == "cli.todo.create" {
-		if r.AtRef != "" {
-			anchor, space, err := s.publicationAnchor(r.AtRef)
-			if err != nil {
-				return "", q, err
-			}
-			if r.Kind != "" && r.Kind != "thread" {
-				return "", q, cliTodoError("invalid_arguments", "代码引用可创建话题")
-			}
-			q.Repository, q.Kind, q.Anchor, q.OID = space, anchor.Kind, anchor, anchor.OID
-			if s.admittedSource != nil {
-				q.CLISourceRef = r.AtRef
-			}
-		} else {
-			if r.Repository == "" {
-				return "", q, cliTodoError("invalid_arguments", "请指定 --repo")
-			}
-			if r.Kind == "" || r.Kind == "todo" {
-				q.Title = r.Title
-				return "todo.create", q, nil
-			}
-			if r.Kind != "thread" {
-				return "", q, cliTodoError("invalid_arguments", "类型应为 todo 或 thread")
-			}
-			q.Kind = "repo"
-		}
-		if r.Title != "" {
-			q.Body = strings.TrimSpace(r.Title + "\n\n" + q.Body)
-		}
-		return "thread.create", q, nil
-	}
-	target, err := s.object(r.Target, "")
-	if err != nil {
-		return "", q, err
-	}
-	q.Repository, q.Target = target.space, target.id
-	if r.Parent == "" && target.kind == "todo" {
-		q.Kind = "todo"
-		return "thread.create", q, nil
-	}
-	if r.Parent != "" {
-		parent, err := s.object(r.Parent, "comment")
-		if err != nil {
-			return "", q, err
-		}
-		thread := s.state.Comments[parent.id].Thread
-		if !s.discussionIDs(target)[thread] {
-			return "", q, cliTodoError("parent_mismatch", "父评论不属于此事项或话题")
-		}
-		q.Target, q.Parent = thread, parent.id
-	}
-	return "comment.reply", q, nil
-}
-
-func (s cliTodoScope) publicationAnchor(ref string) (collaboration.Anchor, string, error) {
-	if s.admittedSource != nil {
-		return s.admittedSource.reference.Anchor, s.admittedSource.repository, nil
-	}
-	return s.sourceAnchor(ref)
+	return cli.Response(map[string]any{"schemaVersion": 1, "status": "completed", "instanceId": scope.Instance,
+		"requestKey": requestKey, "kind": obj.Kind, "number": number, "ref": obj.Ref(scope.Instance), "revision": committed.Revision}, true)
 }

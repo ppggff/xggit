@@ -1,3 +1,4 @@
+// Cross-feature coordination. Bind a server instance to the live catalog and author store.
 package app
 
 import (
@@ -7,6 +8,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"xggit/internal/feature/cli"
 
 	"xggit/internal/agentguide"
 	"xggit/internal/automation"
@@ -36,10 +38,10 @@ func (a *App) cliInstance() (string, error) {
 func (a *App) executeCLI(req automation.Request) automation.Response {
 	instance, err := a.cliInstance()
 	if err != nil {
-		return cliFailure("instance_unavailable", err)
+		return cli.Failure("instance_unavailable", err)
 	}
 	if req.Protocol != automation.CLIProtocol || req.Instance != instance || req.Run != a.commandRun() {
-		return automationError("connection_changed")
+		return cli.Error("connection_changed")
 	}
 	store := a.collaboration.store
 	switch req.Method {
@@ -49,41 +51,26 @@ func (a *App) executeCLI(req automation.Request) automation.Response {
 		if req.Grant != "" {
 			grant, author, err = store.AuthenticateCLI(req.Grant, req.Author)
 			if err != nil {
-				return cliFailure("permission_denied", err)
+				return cli.Failure("permission_denied", err)
 			}
 		}
-		return automationResponse(a.cliStatus(instance, grant, author), true)
+		return cli.Response(a.cliStatus(instance, grant, author), true)
 	case "cli.ai.register":
 		author, err := store.RegisterCLIAuthor(req.Grant, req.AuthorHash, req.Name)
 		if err != nil {
-			return cliAuthorError(err)
+			return cli.AuthorError(err)
 		}
-		return automationResponse(author, true)
+		return cli.Response(author, true)
 	case "cli.ai.rename":
 		author, err := store.RenameCLIAuthor(req.Grant, req.Author, req.Name)
 		if err != nil {
-			return cliAuthorError(err)
+			return cli.AuthorError(err)
 		}
-		return automationResponse(author, true)
+		return cli.Response(author, true)
 	case "cli.todo.list", "cli.todo.show", "cli.todo.create", "cli.todo.reply", "cli.todo.update":
 		return a.executeCLITodo(instance, req)
 	}
-	return automationError("invalid_arguments")
-}
-
-func cliFailure(code string, err error) automation.Response {
-	return automation.Response{Error: &automation.Error{Code: code, Message: err.Error()}}
-}
-
-func cliAuthorError(err error) automation.Response {
-	switch {
-	case errors.Is(err, collaboration.ErrCLIClient), errors.Is(err, collaboration.ErrCLIAuthor):
-		return cliFailure("permission_denied", err)
-	case errors.Is(err, collaboration.ErrCLIName), errors.Is(err, collaboration.ErrCLIKey):
-		return cliFailure("invalid_arguments", err)
-	default:
-		return automationError("author_save_failed")
-	}
+	return cli.Error("invalid_arguments")
 }
 
 type cliRepository struct {
@@ -138,7 +125,7 @@ func (a *App) cliConnectionText() (string, error) {
 			if a.catalog.Store() != nil {
 				alias = a.catalog.Store().Snapshot().CLINames()[space]
 			}
-			text += "\n# " + discussionAddress(cliObject{kind: kind, space: space, number: number}, instance, alias)
+			text += "\n# " + cli.DiscussionAddress(cli.Object{Kind: kind, Space: space, Number: number}, instance, alias)
 		}
 	}
 	return text, nil

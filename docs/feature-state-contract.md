@@ -104,6 +104,16 @@
 
 ## 界面和 CLI 的共同观察边界
 
+| 归属 | 默认值、切换及重启 | 操作与查询 |
+| --- | --- | --- |
+| 应用连接 | 新安装默认关闭。显式配置同时设置连接和正文读取，切仓、切页、换文件都保留已保存设置。恢复工作区不会触发设置命令。 | `automation.configure`、`automation.status` 和 `ui.state.automation` 的 `enabled`、`running`、`contentRead` |
+| 本次运行的报告 | 报告初始隐藏，只对当前连接设置会话有效。重启、关闭服务或重新配置记录后不自动打开。清空须校验原会话且报告已显示。 | `automation.report` 的 `show`、`hide`、`clear`，查 `automation.reportVisible` |
+| 本次运行的页面标记 | 默认无标记。作者与授权、页面、文档或阅读姿态不符时不显示。撤销正文许可移除含行号的组，关闭连接或重启清空所有组。 | `ui.mark.set`、`ui.mark.clear`，查 `automation.markCount` 和获准页面的 `cli.ui.state` |
+| 查询与跳转 | 状态令牌、上下文版本、轮询回执和来源引用只对原运行有效。打开目标交由页面功能保存已落位的阅读状态。切换和恢复均不重新发送请求。 | `ui.state`、`ui.commands`、`ui.result`、`automation.context`、`ui.show`，查 `token`、`repositories`、`jobs` 与 `activePage` |
+
+外部状态、命令和回执只包含各自允许的字段。远程等待按原请求或页面继续观察，不再提交打开或查找。只读观察本身没有独立页面、等待槽或工作区存档。
+
+
 [第一轮审查](command-query-audit.md)记录了四类差异及修复结果。单独查询不得创建业务执行、发起任务或替用户提交草稿。CLI 只返回允许公开的字段。验证时按相同仓库、工作树、页面、版本和读取阶段对照。
 
 - 仓库提供引用，历史页分别持有输入与已生效条件。用 `history.scope`、`history.search`、`task.cancel`、`history.latest` 核对 `history.scope.input/applied`、`history.rows/cursor` 和 `appliedQuery`。切文件保留范围，切页按页恢复。重启按已应用条件重建动态范围，固定版本仍读原范围，不重放筛选或跳转。

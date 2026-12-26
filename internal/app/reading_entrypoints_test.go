@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"xggit/internal/feature/cli"
 
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
@@ -121,7 +122,7 @@ func TestOpenCLIAddressForWorkingSourceLine(t *testing.T) {
 			}
 			open := func() cmdexec.Result {
 				t.Helper()
-				id := cliUIOperationID(cliUICall(t, a, req, "show", automation.UIRequest{Target: src.Ref, View: cliUIViewFor(t, a, req).View}, ""))
+				id := cli.OperationID(cliUICall(t, a, req, "show", automation.UIRequest{Target: src.Ref, View: cliUIViewFor(t, a, req).View}, ""))
 				r, ok := a.UICommandResult(id)
 				if !ok {
 					t.Fatal("missing show operation")
@@ -178,7 +179,7 @@ func TestOpenCLITrackedDiffInWorkingScopes(t *testing.T) {
 				t.Fatal(err)
 			}
 			src := response.Source
-			id := cliUIOperationID(cliUICall(t, a, req, "show", automation.UIRequest{Target: src.Ref, View: cliUIViewFor(t, a, req).View}, ""))
+			id := cli.OperationID(cliUICall(t, a, req, "show", automation.UIRequest{Target: src.Ref, View: cliUIViewFor(t, a, req).View}, ""))
 			result, ok := a.UICommandResult(id)
 			if !ok {
 				t.Fatal("missing show operation")
@@ -217,7 +218,7 @@ func readGitSourceForEntryPoint(t *testing.T, a *App, req automation.Request, g 
 
 func showGitSourceForEntryPoint(t *testing.T, a *App, wait func(cmdexec.Result) cmdexec.Result, req automation.Request, ref string) cmdexec.Result {
 	t.Helper()
-	id := cliUIOperationID(cliUICall(t, a, req, "show", automation.UIRequest{Target: ref, View: cliUIViewFor(t, a, req).View}, ""))
+	id := cli.OperationID(cliUICall(t, a, req, "show", automation.UIRequest{Target: ref, View: cliUIViewFor(t, a, req).View}, ""))
 	got, ok := a.UICommandResult(id)
 	if !ok {
 		t.Fatal("missing show operation")
@@ -279,8 +280,8 @@ func TestOpenCLISourceLineWithoutDiffRow(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			diffRef := a.rememberCLISource(req.Instance, cliSourcePlan{repository: ref.repository, binding: ref.binding},
-				&sourceread.Reference{Anchor: ref.reference.Anchor})
+			diffRef := a.rememberCLISource(req.Instance, cliSourcePlan{repository: ref.Repository, binding: ref.Binding},
+				&sourceread.Reference{Anchor: ref.Reference.Anchor})
 			p := a.current().current()
 			reissued := readGitSourceForEntryPoint(t, a, req, automation.GitRequest{AtRef: diffRef})
 			if reissued.SourceRef == "" {

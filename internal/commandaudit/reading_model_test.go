@@ -29,7 +29,7 @@ var readingEdges = map[string][]string{
 	"object_ui.go:objectUI":                    {"displayedReading", "fixedAddress", "displayedHistory", "adjacent", "objectHistoryList", "submitObject", "displayedFiles", "InOrder", "Highlighted", "Row", "listedTarget", "Adjacent"},
 	"object_ui.go:objectBody":                  {"readingOnSide", "fixedAddress"},
 	"object_ui.go:objectViewport":              {"readingOnSide"},
-	"object_reading.go:fixedAddress":           {"fixedDiffAddress"},
+	"object_reading.go:fixedAddress":           {"FixedDiffAddress"},
 	"history_table.go:displayedHistory":        {"historyListProjection", "findInHistoryList", "filteredHistoryList", "historyGraphCursor"},
 	"history_projection.go:projectHistory":     {"historyFilter", "displayedHistory", "DeferHighlights", "Highlight", "WithLocate", "historyLocate", "Position", "canStep"},
 	"history_scan.go:advanceHistoryScan":       {"Reconcile", "Advance", "Scan", "Read", "Delivered", "PreviewCurrent", "ownsLocateScan", "checkAction", "planLocateMove", "applyLocateMove"},
@@ -153,9 +153,13 @@ var readingEdges = map[string][]string{
 	"files/observe.go:Adjacent":                            {"InOrder"},
 	"filetree_projection.go:projectFileTree":               {"displayedFiles", "Rows", "View"},
 	"files/view.go:Rows":                                   {"Row"},
-	"cli_ui_state.go:cliUIState":                           {"historyFilter", "sourceRefreshing", "restoreUnfinished", "displayedFiles"},
+	"cli_ui_state.go:cliUIState":                           {"cliUIPage", "Fill"},
+	"cli_ui_state.go:cliViewReading":                       {"displayedFiles"},
+	"cli_ui_state.go:cliViewStatus":                        {"sourceRefreshing", "restoreUnfinished", "placePending"},
+	"cli_ui_state.go:cliViewActions":                       {"historyFilter"},
+	"cli_ui_state.go:cliViewSelection":                     {"CanReadSelection", "CanReadTargets"},
 	"object_git.go:planObjectGit":                          {"appliedHistoryRange"},
-	"object_git.go:read":                                   {"Refreshed"},
+	"cli/git.go:Read":                                      {"Refreshed"},
 	"history_location_execution.go:applyHistoryLocation":   {"appliedHistoryRange", "Starting", "Read"},
 	"history_location_execution.go:publishHistoryLocation": {"historyRefsVersion", "SameRepository", "installPageMetadata", "installHistoryRange"},
 	"history_read_result.go:installHistoryResult":          {"installHistoryRange"},
@@ -194,7 +198,7 @@ func auditReadingFunc(name string, fn *ast.FuncDecl) []string {
 				case "currentPath", "preview", "sourcePath", "sourceRev", "selected", "displayedReading":
 					bad = append(bad, "file identity depends on the active reader or selection")
 				}
-			case "object_ui.go:objectUI", "cli_ui_state.go:cliUIState", "filetree_projection.go:projectFileTree":
+			case "object_ui.go:objectUI", "cli_ui_state.go:cliUIState", "cli_ui_state.go:cliViewReading", "filetree_projection.go:projectFileTree":
 				if callName(x.X) == "p" && x.Sel.Name == "currentPath" {
 					bad = append(bad, "reads installed file instead of the current list highlight")
 				}
@@ -315,7 +319,7 @@ func TestReadingArchitecture(t *testing.T) {
 		t.Fatal(err)
 	}
 	lists = append(lists, historyFiles...)
-	for _, group := range []string{"navigator", "sidebar"} {
+	for _, group := range []string{"navigator", "sidebar", "cli"} {
 		extra, err := filepath.Glob(filepath.Join(root, "internal", "feature", group, "*.go"))
 		if err != nil {
 			t.Fatal(err)
@@ -328,7 +332,7 @@ func TestReadingArchitecture(t *testing.T) {
 		if strings.HasSuffix(name, "_test.go") {
 			continue
 		}
-		if dir := filepath.Base(filepath.Dir(path)); dir == "searchterm" || dir == "files" || dir == "body" || dir == "detail" || dir == "history" || dir == "navigator" || dir == "sidebar" {
+		if dir := filepath.Base(filepath.Dir(path)); dir == "searchterm" || dir == "files" || dir == "body" || dir == "detail" || dir == "history" || dir == "navigator" || dir == "sidebar" || dir == "cli" {
 			name = dir + "/" + name
 		}
 		f, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
@@ -357,6 +361,12 @@ func TestReadingArchitectureRejectsBypasses(t *testing.T) {
 	for _, c := range []struct{ file, source string }{
 		{"object_history.go", `func objectHistory(){ _ = p.graph.Rows }`},
 		{"object_ui.go", `func objectBody(){p.readingOnSide("old")}`},
+		{"object_reading.go", `func fixedAddress(){fixedDiffAddress() }`},
+		{"cli/git.go", `func Read(){repo.Refs()}`},
+		{"cli_ui_state.go", `func cliViewActions(){p.historyLocate()}`},
+		{"cli_ui_state.go", `func cliViewReading(){a.displayedFiles(s,p);_ = p.currentPath}`},
+		{"cli_ui_state.go", `func cliViewStatus(){p.sourceRefreshing();p.placePending()}`},
+		{"cli_ui_state.go", `func cliViewSelection(){v.CanReadTargets(r.Include)}`},
 		{"object_git.go", `func planObjectGit(){main.appliedHistoryRange().detached();_ = main.included}`},
 		{"files/observe.go", `func Adjacent(){_ = p.State.Files()}`},
 		{"files/view.go", `func Rows(){_ = p.State.Tree()}`},

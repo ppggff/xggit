@@ -40,10 +40,10 @@ type auxiliaryIntent struct {
 func auxiliaryOf(e *cmdexec.Execution) *auxiliaryIntent { return cmdexec.ValueOf[auxiliaryIntent](e) }
 
 func auxiliaryCommand(id string) bool {
-	if id == "notification.history" || id == "ui.mark.set" || id == "ui.mark.clear" {
+	if id == "notification.history" {
 		return true
 	}
-	return catalogClosureCommand(id) || panelOpenCommand(id) || id == "commands.output" || id == "automation.configure" || id == "automation.report" || id == "commands.sequence.cancel" || id == "commands.form" || id == "panel.close" || definitionCommand(id) || commandLibraryCommand(id) || draftCommand(id)
+	return catalogClosureCommand(id) || panelOpenCommand(id) || id == "commands.output" || id == "commands.sequence.cancel" || id == "commands.form" || id == "panel.close" || definitionCommand(id) || commandLibraryCommand(id) || draftCommand(id)
 }
 func formState(id string, values map[string]string) UICommandFormState {
 	v := UICommandFormState{ID: id, Key: cmdkernel.Key(values), Fields: len(values)}
@@ -112,9 +112,6 @@ func (a *App) panelAux(panel string) (*feature.PanelSummary, error) {
 	return v, nil
 }
 func (a *App) resolveAuxiliary(id string, args cmdexec.Args) (*auxiliaryIntent, error) {
-	if id == "ui.mark.set" || id == "ui.mark.clear" {
-		return a.resolveCLIMark(id, args)
-	}
 	if a.closing {
 		return nil, fmt.Errorf("应用正在关闭")
 	}
@@ -150,12 +147,6 @@ func (a *App) resolveAuxiliary(id string, args cmdexec.Args) (*auxiliaryIntent, 
 	}
 	if id == "commands.output" {
 		return a.resolveCommandOutput(args)
-	}
-	if id == "automation.report" {
-		return a.resolveCLIReport(args)
-	}
-	if id == "automation.configure" {
-		return a.resolveAutomationConfigure(args)
 	}
 	if id == "commands.sequence.cancel" {
 		r := a.commands.sequences.live[args.Target]

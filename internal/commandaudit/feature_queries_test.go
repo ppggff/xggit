@@ -65,6 +65,19 @@ var _ = feature.NewCommand(1, change)
 		"internal/operation/store.go":               "package operation\ntype Store struct{}\ntype ReceiptHistory struct{ Count int }\nfunc (s *Store) ReceiptSnapshot(string) (*ReceiptHistory, bool) { return nil, false }\nfunc (s *Store) Clear() {}\nfunc (h *ReceiptHistory) Summary() int { return 0 }\n",
 		"internal/feature/feature.go":               "package feature\nfunc NewQuery[H, A, E any](d int, answer func(H, A) (any, E)) int { return 0 }\nfunc NewCommand[H, A, E any](d int, prepare func(H, A) (any, E)) int { return 0 }\n",
 		"internal/feature/operations/operations.go": source.String(),
+		"internal/feature/cli/queries.go": `package cli
+ import "xggit/internal/feature"
+ type Host interface{Before() any; Specifications() any; Result(string)(int,bool); Status() int; Context(int) int; Coordinate(); Inputs() int}
+ type ContextArgs struct{}
+ func(ContextArgs) request()(int,bool){return 1,true}
+ func observe(h Host,a ContextArgs)(any,error){ n,_:=a.request(); v,_:=h.Result("1");return []any{h.Before(),h.Specifications(),v,h.Status(),h.Context(n)},nil }
+ func prepare(h Host,a int)(any,error){return h.Inputs(),nil}
+ func execute(h Host,a int)(any,error){h.Coordinate();return nil,nil}
+ func lend(h Host,a int)(any,error){return h.Context,nil}
+ var _=feature.NewQuery(1,observe)
+ var _=feature.NewQuery(2,prepare)
+ var _=feature.NewQuery(3,execute)
+ var _=feature.NewQuery(4,lend)`,
 		"internal/feature/discussion/queries.go": `package discussion
  import "xggit/internal/feature"
  type Host interface{Lookup() Observation; Resources() int; Coordinate()}
@@ -106,6 +119,9 @@ var _ = feature.NewCommand(1, change)
 		if !strings.Contains(issues, fmt.Sprintf("operations.go:%d\n", first+i)) {
 			t.Error("accepted", query)
 		}
+	}
+	if strings.Contains(issues, ":observe\n") || !strings.Contains(issues, ":prepare\n") || !strings.Contains(issues, ":execute\n") || !strings.Contains(issues, ":lend\n") {
+		t.Fatal("CLI queries must see observations only", issues)
 	}
 	if strings.Contains(issues, ":read\n") || !strings.Contains(issues, ":store\n") || !strings.Contains(issues, ":write\n") {
 		t.Fatal("discussion queries must see observations only", issues)

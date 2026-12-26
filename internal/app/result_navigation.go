@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"xggit/internal/feature/cli"
 	"xggit/internal/feature/search"
 	"xggit/internal/pagekind"
 
@@ -60,7 +61,7 @@ func resultNavigationState(p *page) *search.Navigation {
 	if p.kind == pagekind.Search {
 		v := p.search.Navigation(resultProjection(p).value)
 		v.ProjectionToken, v.SelectionToken = resultProjectionToken(p), resultSelectionToken(p)
-		v.ContextState = loadState(p.searchJob, p.search.Ready(), false)
+		v.ContextState = cli.LoadState(p.searchJob, p.search.Ready(), false)
 		return v
 	}
 	if hasHistory(p) && (p.timeline.Criteria().Text != "" || p.timeline.ExactCount() > 0) {

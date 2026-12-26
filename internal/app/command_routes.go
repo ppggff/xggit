@@ -86,26 +86,6 @@ func buildFormalCommandRoutes() map[commandHandler]commandRoute {
 
 		handleCancel: {results: []feature.ResultID{feature.ResultCancel}, accepts: commandIDs("task.cancel", "page.cancel"), prepare: prepareCancelCommand},
 
-		handleQueryUiState: {results: []feature.ResultID{feature.ResultObservation}, accepts: commandIDs("ui.state"), query: func(_ *App, before UIStateSnapshot, _ cmdexec.Args) (any, *cmdkernel.Error) { return before, nil }},
-		handleQueryUiCommands: {results: []feature.ResultID{feature.ResultObservation}, accepts: commandIDs("ui.commands"), query: func(a *App, _ UIStateSnapshot, _ cmdexec.Args) (any, *cmdkernel.Error) {
-			return a.UICommands(), nil
-		}},
-		handleQueryAutomationStatus: {results: []feature.ResultID{feature.ResultObservation}, accepts: commandIDs("automation.status"), query: func(a *App, _ UIStateSnapshot, _ cmdexec.Args) (any, *cmdkernel.Error) {
-			return a.automationState(), nil
-		}},
-		handleQueryAutomationContext: {results: []feature.ResultID{feature.ResultObservation}, accepts: commandIDs("automation.context"), query: func(a *App, _ UIStateSnapshot, args cmdexec.Args) (any, *cmdkernel.Error) {
-			v := a.commandAutomationContext(args)
-			if v.Error != nil {
-				return nil, &cmdkernel.Error{Code: v.Error.Code, Message: v.Error.Message}
-			}
-			return v, nil
-		}},
-		handleQueryUiResult: {results: []feature.ResultID{feature.ResultObservation}, accepts: commandIDs("ui.result"), query: func(a *App, _ UIStateSnapshot, args cmdexec.Args) (any, *cmdkernel.Error) {
-			if v, ok := a.UICommandResult(args.RequestID); ok {
-				return v, nil
-			}
-			return nil, &cmdkernel.Error{Code: "unknown_request", Message: "命令结果已不存在"}
-		}},
 		handleQueryCommandsSequenceResult: {results: []feature.ResultID{feature.ResultObservation}, accepts: commandIDs("commands.sequence.result"), query: func(a *App, _ UIStateSnapshot, args cmdexec.Args) (any, *cmdkernel.Error) {
 			if v, ok := a.sequenceResult(args.Target); ok {
 				return v, nil

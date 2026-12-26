@@ -245,7 +245,7 @@ func previewResourceSource(r *Report, rel string, file *ast.File) {
 				}
 				if field, ok := n.(*ast.SelectorExpr); ok && field.Sel.Name == "previewResources" {
 					valid := slices.Contains([]string{"internal/app/markdown_preview.go:installMarkdownRead", "internal/app/page_display.go:stopPreviewResources", "internal/app/markdown_preview.go:startPreviewResources", "internal/app/markdown_preview.go:stopAllPreviewResources"}, key)
-					if key == "internal/app/ui_state.go:observeState" {
+					if key == "internal/app/ui_summary_page.go:summarizePagePreview" {
 						getter, ok := parents[field].(*ast.SelectorExpr)
 						if ok && getter.Sel.Name == "ID" {
 							call, ok := parents[getter].(*ast.CallExpr)

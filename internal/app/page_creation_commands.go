@@ -44,7 +44,7 @@ func pageCreationDefinitions() []commandDefinition {
 
 func pageCreationCommand(id string) bool {
 	switch id {
-	case "ui.show", "todo.item.open", "comment.locate", "todo.open", "history.related.open", "file.history", "file.blame", "workspace.open", "code.search", "search.open", "stash.open", "submodule.open", "comparison.pin", "artifact.open", "results.open", "identity.search", "search.replay":
+	case "todo.item.open", "comment.locate", "todo.open", "history.related.open", "file.history", "file.blame", "workspace.open", "code.search", "search.open", "stash.open", "submodule.open", "comparison.pin", "artifact.open", "results.open", "identity.search", "search.replay":
 		return true
 	}
 	return false
@@ -170,8 +170,6 @@ func (a *App) preparePageCreation(id string, args cmdexec.Args, s *session, p *p
 func (a *App) applyPageCreation(v *readLifecycleIntent) error {
 	s, p, args := v.owner, v.origin, v.args
 	switch v.route {
-	case "ui.show", "todo.item.open":
-		return a.applyCLIShow(v)
 	case "comment.locate":
 		return a.openCollaborationLocation(v)
 	case "todo.open":

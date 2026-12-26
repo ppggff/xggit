@@ -8,6 +8,7 @@ import (
 	"strings"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
+	"xggit/internal/feature/cli"
 	"xggit/internal/feature/discussion"
 	"xggit/internal/filecontent"
 	"xggit/internal/gitread"
@@ -248,7 +249,7 @@ func matchesCommentContent(q *page, location collaboration.Anchor) bool {
 	}
 	if location.Worktree == "" && location.Old == location.New && historyread.FixedRevision(location.New) {
 		return q.preview == 1 && q.hasSource() && q.sourceRev == location.New && q.sourcePath == location.Path && location.Context != "" &&
-			cliSourceLineHash(q.bodyDocumentValue().Values().Source, location.Line, location.EndLine) == location.Context
+			cli.LineHash(q.bodyDocumentValue().Values().Source, location.Line, location.EndLine) == location.Context
 	}
 	if q.preview != 0 || !q.hasDiff() || q.currentPath != location.Path {
 		return false

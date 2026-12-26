@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"xggit/internal/feature/cli"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
@@ -70,7 +71,7 @@ func cliTestLineRef(t *testing.T, a *App, instance string, anchor collaboration.
 		t.Fatal(err)
 	}
 	return a.rememberCLISource(instance, cliSourcePlan{repository: repo, binding: b},
-		&sourceread.Reference{Anchor: anchor, Target: cliAnchorTarget(anchor)})
+		&sourceread.Reference{Anchor: anchor, Target: cli.AnchorTarget(anchor)})
 }
 
 func TestCLIUIReportsDisplayedCommitWhileReplacementReads(t *testing.T) {
@@ -126,11 +127,11 @@ func TestCLIUIReadsLoadingAndShowsWithoutStealingForeground(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fixed.Context = cliSourceLineHash(string(gitText), 1, 1)
+	fixed.Context = cli.LineHash(string(gitText), 1, 1)
 	ref := cliTestLineRef(t, a, req.Instance, fixed)
 	ready := cliUIViewFor(t, a, req)
 	cliUICall(t, a, req, "show", automation.UIRequest{Target: ref, View: before.View}, "view_changed")
-	operation := cliUIOperationID(cliUICall(t, a, req, "show", automation.UIRequest{Target: ref, View: ready.View}, ""))
+	operation := cli.OperationID(cliUICall(t, a, req, "show", automation.UIRequest{Target: ref, View: ready.View}, ""))
 	cliUICall(t, a, req, "show", automation.UIRequest{Target: ref, View: ready.View}, "view_changed")
 	oldResult, ok := a.UICommandResult(operation)
 	if !ok || oldResult.Status != "accepted" {
@@ -143,12 +144,12 @@ func TestCLIUIReadsLoadingAndShowsWithoutStealingForeground(t *testing.T) {
 		t.Fatal("fixture switch failed")
 	}
 	_ = wait(oldResult)
-	var outcome cliShowProjection
+	var outcome cli.ShowProjection
 	_ = json.Unmarshal(cliUICall(t, a, req, "result", automation.UIRequest{Operation: operation}, ""), &outcome)
 	if outcome.Status == "arrived" || s.current() != p {
 		t.Fatalf("late result reclaimed foreground: %+v", outcome)
 	}
-	operation = cliUIOperationID(cliUICall(t, a, req, "show", automation.UIRequest{Target: ref, View: cliUIViewFor(t, a, req).View}, ""))
+	operation = cli.OperationID(cliUICall(t, a, req, "show", automation.UIRequest{Target: ref, View: cliUIViewFor(t, a, req).View}, ""))
 	admitted, ok := a.UICommandResult(operation)
 	if !ok {
 		t.Fatal("missing operation")
@@ -171,9 +172,9 @@ func TestCLIUIAuthorsMarkSameDiffAndClearIndependently(t *testing.T) {
 	view := cliUIViewFor(t, a, first)
 	tt := ui.NewTester(a.view, 1120, 700)
 	tt.Frame()
-	set := func(req automation.Request, label string) cliMarkGroup {
+	set := func(req automation.Request, label string) cli.MarkGroup {
 		t.Helper()
-		var v struct{ Group cliMarkGroup }
+		var v struct{ Group cli.MarkGroup }
 		r := automation.UIRequest{View: view.View, Items: []automation.UIMarkItem{{At: ref, Label: label}}}
 		if err := json.Unmarshal(cliUICall(t, a, req, "mark.set", r, ""), &v); err != nil {
 			t.Fatal(err)
@@ -186,9 +187,9 @@ func TestCLIUIAuthorsMarkSameDiffAndClearIndependently(t *testing.T) {
 		t.Fatal(one, two)
 	}
 	tt.Frame()
-	check := func(req automation.Request, group cliMarkGroup, code string) cliMarkGroup {
+	check := func(req automation.Request, group cli.MarkGroup, code string) cli.MarkGroup {
 		t.Helper()
-		var v struct{ Group cliMarkGroup }
+		var v struct{ Group cli.MarkGroup }
 		raw := cliUICall(t, a, req, "mark.get", automation.UIRequest{Group: group.Number}, code)
 		if code == "" && json.Unmarshal(raw, &v) != nil {
 			t.Fatal(string(raw))

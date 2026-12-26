@@ -8,6 +8,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
+	"xggit/internal/feature/cli"
 	"xggit/internal/feature/discussion"
 	"xggit/internal/pagekind"
 	"xggit/internal/pageui"
@@ -187,7 +188,7 @@ func (a *App) projectPageHeader(c *ui.Context, s *session) pageHeaderFrame {
 		}
 		marks = append(marks, mark)
 	}
-	v.MarksLabel = fmt.Sprintf(tr(c, "标记（%d）"), cliMarkItemCount(groups))
+	v.MarksLabel = fmt.Sprintf(tr(c, "标记（%d）"), cli.MarkItemCount(groups))
 	f.model = pageview.NewHeader(v, tabs, icons).WithMarkMenu(marks)
 	return f
 }

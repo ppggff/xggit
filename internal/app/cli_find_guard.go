@@ -1,3 +1,4 @@
+// Cross-feature coordination. Freeze the identity of a live search across page transitions.
 package app
 
 import (

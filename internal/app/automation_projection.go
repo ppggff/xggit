@@ -1,0 +1,54 @@
+// Cross-feature coordination. Select the public summaries from the installed UI and original execution.
+package app
+
+import (
+	"xggit/internal/automation"
+	"xggit/internal/feature/cli"
+)
+
+type publicSnapshot struct{ value *UIStateSnapshot }
+
+func (s publicSnapshot) Header() cli.Header {
+	v := s.value
+	return cli.Header{AppVersion: v.AppVersion, Build: v.Build, Token: v.Token, ActiveRepository: v.ActiveRepository, ActivePage: v.ActivePage, Repositories: len(v.Repositories), Jobs: len(v.Jobs)}
+}
+func (s publicSnapshot) Repository(i int) cli.Tab {
+	r := &s.value.Repositories[i]
+	return cli.Tab{ID: r.ID, Name: r.Name, Active: r.Active, Pages: len(r.Pages)}
+}
+func (s publicSnapshot) Page(i, j int) cli.Page {
+	p := &s.value.Repositories[i].Pages[j]
+	return cli.Page{ID: p.ID, Kind: p.Kind, Title: p.Title, Active: p.Active, Commit: p.Commit, File: p.File, DetailMode: p.DetailMode, HistoryState: p.HistoryState, DetailState: p.DetailState, FileState: p.FileState}
+}
+func (s publicSnapshot) Job(i int) cli.Job {
+	j := &s.value.Jobs[i]
+	return cli.Job{Name: j.Name, Owner: j.Owner, ExecutionID: j.ExecutionID, Generation: j.Generation, Loading: j.Loading}
+}
+func (a *App) publicState(_ automation.Request) automation.Response {
+	v := a.UIState()
+	return cli.ProjectState(publicSnapshot{&v})
+}
+func (a *App) publicCommands(req automation.Request) automation.Response {
+	commands := a.UICommands()
+	list := make([]cli.Command, len(commands))
+	for i, s := range commands {
+		list[i] = cli.Command{ID: s.ID, Title: s.Title, Kind: s.Definition.Kind, Disabled: s.Disabled, Parameters: s.Parameters}
+	}
+	return cli.ProjectCommands(a.commandRun(), req.Query, list)
+}
+func (a *App) publicResult(req automation.Request) automation.Response {
+	if req.Run != a.commandRun() {
+		return cli.Error("stale_run")
+	}
+	e := a.commands.executions[req.RequestID]
+	if e == nil {
+		return cli.Error("unknown_request")
+	}
+	r := executionResult(e)
+
+	var sequence *cli.SequenceProgress
+	if seq, ok := r.Data.(UISequenceRun); ok {
+		sequence = &cli.SequenceProgress{Mode: seq.Mode, Completed: seq.Completed, Total: seq.Total, Cause: seq.Cause}
+	}
+	return cli.ProjectResult(req, r, sequence)
+}

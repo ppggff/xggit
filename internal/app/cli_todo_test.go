@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"xggit/internal/feature/cli"
 	"xggit/internal/feature/discussion"
 
 	"github.com/egoist/mygo/ui"
@@ -84,9 +85,9 @@ func TestCLITodoRoundTripFromRealDiffAndConcurrentReplies(t *testing.T) {
 		return resp
 	}
 	type view struct {
-		Item        cliTodoItem
-		Items       []cliTodoItem
-		Comments    []cliTodoComment
+		Item        cli.TodoItem
+		Items       []cli.TodoItem
+		Comments    []cli.TodoComment
 		Revision    uint64
 		Ref         string
 		Number      uint64
@@ -214,7 +215,7 @@ func TestCLITodoRoundTripFromRealDiffAndConcurrentReplies(t *testing.T) {
 	}
 }
 
-func deltaHasAuthors(rows []cliTodoComment, parent, first, second string) bool {
+func deltaHasAuthors(rows []cli.TodoComment, parent, first, second string) bool {
 	if len(rows) != 2 {
 		return false
 	}
@@ -238,15 +239,15 @@ func TestCLITodoShowLegacyAndUnavailableRoots(t *testing.T) {
 		Actor: collaboration.Actor{Name: "Original author"}}
 	state.Comments["new"] = collaboration.Comment{ID: "new", Thread: "legacy", PublicNumber: 4, Created: 2, Body: "New reply"}
 	state.Comments["orphan-reply"] = collaboration.Comment{ID: "orphan-reply", Thread: "orphan", PublicNumber: 5, Body: "No parent record"}
-	scope := cliTodoScope{instance: instance, state: state, spaces: map[string]bool{space: true}, canPublish: true}
+	scope := cli.TodoScope{Instance: instance, State: state, Spaces: map[string]bool{space: true}, CanPublish: true}
 
-	response := scope.show(automation.TodoRequest{Target: "1"})
+	response := scope.Show(automation.TodoRequest{Target: "1"})
 	if response.Error != nil {
 		t.Fatal(response.Error)
 	}
 	var view struct {
-		Item        cliTodoItem
-		Comments    []cliTodoComment
+		Item        cli.TodoItem
+		Comments    []cli.TodoComment
 		ReplyTarget struct {
 			Available bool
 			Parent    string
@@ -260,33 +261,33 @@ func TestCLITodoShowLegacyAndUnavailableRoots(t *testing.T) {
 		view.ReplyTarget.Available || view.ReplyTarget.Parent != rootRef || len(view.Comments) != 2 || view.Comments[1].Parent != rootRef {
 		t.Fatalf("legacy thread projection changed: %+v", view)
 	}
-	if got := scope.show(automation.TodoRequest{Target: "2"}); got.Error == nil || got.Error.Code != "not_found" {
+	if got := scope.Show(automation.TodoRequest{Target: "2"}); got.Error == nil || got.Error.Code != "not_found" {
 		t.Fatalf("unexpected response for a thread without a root: %+v", got)
 	}
 }
 
 func BenchmarkCLITodoMentionsList(b *testing.B) {
-	s := cliTodoScope{state: collaboration.NewState(), spaces: map[string]bool{"repo": true}, author: &collaboration.CLIAuthorIdentity{Number: 7}}
+	s := cli.TodoScope{State: collaboration.NewState(), Spaces: map[string]bool{"repo": true}, Author: &collaboration.CLIAuthorIdentity{Number: 7}}
 	for i := 0; i < 2000; i++ {
 		id := fmt.Sprint(i)
-		s.state.Todos[id] = collaboration.Todo{ID: id, Space: "repo", Status: "open", PublicNumber: uint64(i*2 + 1)}
-		s.state.Threads[id] = collaboration.Thread{ID: id, Space: "repo", Root: id, Anchor: collaboration.Anchor{Kind: "todo", Todo: id}, PublicNumber: uint64(i*2 + 2)}
+		s.State.Todos[id] = collaboration.Todo{ID: id, Space: "repo", Status: "open", PublicNumber: uint64(i*2 + 1)}
+		s.State.Threads[id] = collaboration.Thread{ID: id, Space: "repo", Root: id, Anchor: collaboration.Anchor{Kind: "todo", Todo: id}, PublicNumber: uint64(i*2 + 2)}
 		body := "comment"
 		if i%20 == 0 {
 			body = "ping @#7"
 		}
-		s.state.Comments[id] = collaboration.Comment{ID: id, Thread: id, Body: body}
+		s.State.Comments[id] = collaboration.Comment{ID: id, Thread: id, Body: body}
 	}
 	b.ReportAllocs()
 	for b.Loop() {
-		if result := s.list(automation.TodoRequest{MentionsMe: true}); result.Error != nil {
+		if result := s.List(automation.TodoRequest{MentionsMe: true}); result.Error != nil {
 			b.Fatal(result.Error)
 		}
 	}
 }
 
 func TestCLITodoMentionsIncludeOnlyRelatedPublishedObjects(t *testing.T) {
-	s := cliTodoScope{state: collaboration.NewState(), spaces: map[string]bool{"r": true, "other": true}, author: &collaboration.CLIAuthorIdentity{Number: 7}}
+	s := cli.TodoScope{State: collaboration.NewState(), Spaces: map[string]bool{"r": true, "other": true}, Author: &collaboration.CLIAuthorIdentity{Number: 7}}
 	for i, id := range []string{"body", "anchored", "linked", "another-space", "no-mention"} {
 		todo := collaboration.Todo{ID: id, Space: "r", Status: "open", PublicNumber: uint64(i + 1)}
 		switch id {
@@ -301,16 +302,16 @@ func TestCLITodoMentionsIncludeOnlyRelatedPublishedObjects(t *testing.T) {
 			todo.Body = "@#71"
 			todo.ThreadIDs = []string{"old"}
 		}
-		s.state.Todos[id] = todo
+		s.State.Todos[id] = todo
 	}
 	for i, id := range []string{"discussion", "old"} {
-		s.state.Threads[id] = collaboration.Thread{ID: id, Root: id, Space: "r", PublicNumber: uint64(10 + i), Anchor: collaboration.Anchor{Kind: "todo", Todo: []string{"anchored", "no-mention"}[i]}}
-		s.state.Comments[id] = collaboration.Comment{ID: id, Thread: id, Body: "root"}
+		s.State.Threads[id] = collaboration.Thread{ID: id, Root: id, Space: "r", PublicNumber: uint64(10 + i), Anchor: collaboration.Anchor{Kind: "todo", Todo: []string{"anchored", "no-mention"}[i]}}
+		s.State.Comments[id] = collaboration.Comment{ID: id, Thread: id, Body: "root"}
 	}
-	s.state.Comments["reply"] = collaboration.Comment{ID: "reply", Thread: "discussion", Parent: "discussion", Body: "reply @#7"}
-	s.state.Comments["old-reply"] = collaboration.Comment{ID: "old-reply", Thread: "old", Parent: "old", Body: "", Retracted: true}
-	response := s.list(automation.TodoRequest{MentionsMe: true})
-	var v struct{ Items []cliTodoItem }
+	s.State.Comments["reply"] = collaboration.Comment{ID: "reply", Thread: "discussion", Parent: "discussion", Body: "reply @#7"}
+	s.State.Comments["old-reply"] = collaboration.Comment{ID: "old-reply", Thread: "old", Parent: "old", Body: "", Retracted: true}
+	response := s.List(automation.TodoRequest{MentionsMe: true})
+	var v struct{ Items []cli.TodoItem }
 	if response.Error != nil {
 		t.Fatal(response.Error)
 	}

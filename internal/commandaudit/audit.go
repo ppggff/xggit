@@ -159,7 +159,7 @@ var executionAnchors = map[string]bool{
 	"Catalog.Clone":               true, "cloneSource": true, "*Catalog.observe": true, "*Catalog.recordSourceObservation": true, "*Catalog.RegisterObserved": true, "*Catalog.ImportLegacy": true, "*Catalog.bindSource": true, "*Catalog.BindSource": true, "*Catalog.mergeProvisional": true,
 	"prepareCatalogClosingSnapshot": true, "persistCatalogClosingSnapshot": true, "installCatalogClosingSnapshot": true, "releaseCatalogClosedSessions": true,
 	"captureSessions": true, "captureSessionState": true,
-	"describeResponse": true, "queryObject": true, "objectUI": true, "submitObject": true, "finishObjectGit": true, "objectApp": true, "objectCollab": true, "planObjectGit": true, "cliAccess": true, "prepareLocalRequest": true, "objectResult": true, "openObjectRef": true, "checkObjectView": true, "cliActorLive": true, "reconcileAutomation": true, "queryAutomation": true,
+	"DescribeResponse": true, "queryObject": true, "objectUI": true, "submitObject": true, "finishObjectGit": true, "objectApp": true, "objectCollab": true, "planObjectGit": true, "cliAccess": true, "prepareLocalRequest": true, "objectResult": true, "openObjectRef": true, "checkObjectView": true, "cliActorLive": true, "reconcileAutomation": true, "queryAutomation": true,
 	"ExecuteUICommand": true, "choose": true, "executeUICommand": true, "commandDefinitions": true, "buildCommandDefinitions": true, "Projection.Choose": true, "definitionCommandDefinitions": true, "pageCreationDefinitions": true,
 	"commandDefinitionInfo": true,
 	"prepareHistoryInputs":  true, "historyInputSnapshot": true, "historyInputFact": true, "applyHistoryInputs": true, "newSequenceFrame": true,

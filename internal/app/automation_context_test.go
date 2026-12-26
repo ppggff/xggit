@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/cli"
 	"xggit/internal/gitread"
 	"xggit/internal/preferences"
 	"xggit/internal/stdreader"
@@ -118,8 +119,8 @@ func TestAutomationContextWindowsAndStableQuery(t *testing.T) {
 	if d := contextData(t, a.readAutomation(q)); d["text"] != "body\nend" || d["endLine"] != float64(4) || d["hasMore"] != false {
 		t.Fatal(d)
 	}
-	p.commit.Message = strings.Repeat("a", automationContextBytes+100)
-	setBodySourceFixture(p, textCode("huge", []byte(strings.Repeat("中", automationContextBytes)+"\nnext")))
+	p.commit.Message = strings.Repeat("a", cli.ContextBytes+100)
+	setBodySourceFixture(p, textCode("huge", []byte(strings.Repeat("中", cli.ContextBytes)+"\nnext")))
 	q.Kind = "summary"
 	q.Revision = ""
 	q.StartLine, q.LineCount = 0, 0
@@ -128,7 +129,7 @@ func TestAutomationContextWindowsAndStableQuery(t *testing.T) {
 		q.Kind = kind
 		d := contextData(t, a.readAutomation(q))
 		text := d["text"].(string)
-		if len(text) > automationContextBytes || !utf8.ValidString(text) || !d["truncated"].(bool) {
+		if len(text) > cli.ContextBytes || !utf8.ValidString(text) || !d["truncated"].(bool) {
 			t.Fatal("unbounded/invalid text", len(text), d["truncated"])
 		}
 	}

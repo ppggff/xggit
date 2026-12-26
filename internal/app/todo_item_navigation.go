@@ -3,6 +3,7 @@ package app
 // Cross-feature coordination. Bind Todo references to workspace or CLI navigation.
 
 import (
+	"xggit/internal/feature/cli"
 	"xggit/internal/feature/discussion"
 
 	"xggit/internal/automation"
@@ -34,7 +35,7 @@ func (a *App) resolveTodoItemOpen(args cmdexec.Args) (*readLifecycleIntent, erro
 func (a *App) prepareTodoItemDestination(plan *cliShowAdmission, state collaboration.State, todo collaboration.Todo, item collaboration.TodoItem, contentRead bool) *automation.Error {
 	target := collaboration.DescribeTodoItem(state, todo.Space, item)
 	if !target.Available {
-		return cliTodoError("target_unavailable", "源条目不可用")
+		return cli.TodoError("target_unavailable", "源条目不可用")
 	}
 	plan.todoID, plan.itemID, plan.todoRevision = todo.ID, item.ID, todo.Revision
 	if item.Kind != "git" {
@@ -42,16 +43,16 @@ func (a *App) prepareTodoItemDestination(plan *cliShowAdmission, state collabora
 		return nil
 	}
 	if !contentRead {
-		return cliTodoError("permission_denied", "需开启正文权限")
+		return cli.TodoError("permission_denied", "需开启正文权限")
 	}
 	binding, err := a.cliSourceBinding(todo.Space)
 	if err != nil {
-		return cliTodoError("repository_unavailable", err.Error())
+		return cli.TodoError("repository_unavailable", err.Error())
 	}
-	if binding.identity != item.Source.Identity {
-		return cliTodoError("source_changed", "仓库来源已变化")
+	if binding.Identity != item.Source.Identity {
+		return cli.TodoError("source_changed", "仓库来源已变化")
 	}
-	plan.binding, plan.source, plan.target = binding, true, savedTodoTarget(item.Source)
+	plan.binding, plan.source, plan.target = binding, true, cli.SavedTodoTarget(item.Source)
 	return nil
 }
 

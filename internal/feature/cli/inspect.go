@@ -1,4 +1,4 @@
-package app
+package cli
 
 import (
 	"bytes"
@@ -10,15 +10,15 @@ import (
 
 // Describe supported operations on this exact URI. Admission still checks the
 // current window, repository, document and optional tokens at execution time.
-func describeResponse(r automation.ObjectRequest, t address.Address, response automation.Response) automation.Response {
+func DescribeResponse(r automation.ObjectRequest, t address.Address, response automation.Response) automation.Response {
 	if r.Action != "inspect" || response.Error != nil {
 		return response
 	}
 	d := json.NewDecoder(bytes.NewReader(response.Data))
 	d.UseNumber()
-	var out objectData
+	var out Data
 	if d.Decode(&out) != nil || out == nil {
-		return automationError("invalid_response")
+		return Error("invalid_response")
 	}
 	actions := []string{"inspect", "read"}
 	links, _ := out["relations"].(map[string]any)
@@ -106,5 +106,5 @@ func describeResponse(r automation.ObjectRequest, t address.Address, response au
 		out["address"] = t.String()
 	}
 	out["actions"], out["relations"] = actions, links
-	return objectOK(out)
+	return ObjectOK(out)
 }

@@ -1,6 +1,8 @@
+// Cross-feature coordination. Compare live command and history projections on their owner thread.
 package app
 
 import (
+	"slices"
 	"sort"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
@@ -109,4 +111,13 @@ func (a *App) commandObservationSpecs() commandObservation {
 		builtins[i] = [4]string{d.ID, a.tr(d.Title), kind, a.commandDisabled(d)}
 	}
 	return commandObservation{builtins: builtins, users: a.userCommandSpecs()}
+}
+
+// Clone at the ownership boundary instead of decoding the complete snapshot
+// again. Returned mutable containers must never alias application state.
+func cloneUIQuery(q gitread.Query) gitread.Query {
+	q.Tips = slices.Clone(q.Tips)
+	q.Exact = slices.Clone(q.Exact)
+	q.Filters = slices.Clone(q.Filters)
+	return q
 }

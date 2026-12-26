@@ -23,7 +23,7 @@ func TestRegisteredContractsRejectMissingLifecycleAndUnknownFamilyIDs(t *testing
 		func(d *commandDefinition) { d.contract.state = "missing" },
 		func(d *commandDefinition) { d.contract.result = "missing" },
 		func(d *commandDefinition) { d.contract.result = feature.ResultObservation },
-		func(d *commandDefinition) { d.handler = handleQueryUiState; d.ID = "ui.state" },
+		func(d *commandDefinition) { d.handler = featureHandler("ui.state"); d.ID = "ui.state" },
 	} {
 		d := registryTestDefinition()
 		change(&d)

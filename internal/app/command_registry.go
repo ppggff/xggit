@@ -40,13 +40,8 @@ const (
 
 	handleReadLifecycle commandHandler = "read-lifecycle"
 
-	handleQueryAutomationContext          commandHandler = "query:automation.context"
-	handleQueryAutomationStatus           commandHandler = "query:automation.status"
 	handleQueryCommandsDefinitionValidate commandHandler = "query:commands.definition.validate"
 	handleQueryCommandsSequenceResult     commandHandler = "query:commands.sequence.result"
-	handleQueryUiCommands                 commandHandler = "query:ui.commands"
-	handleQueryUiResult                   commandHandler = "query:ui.result"
-	handleQueryUiState                    commandHandler = "query:ui.state"
 )
 
 func (h commandHandler) valid() bool {

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"xggit/internal/feature/cli"
 	"xggit/internal/feature/discussion"
 
 	"xggit/internal/automation"
@@ -66,7 +67,7 @@ func TestCLISourceReadsOldSideOffPageAndRechecksAccess(t *testing.T) {
 	}
 	type view struct {
 		SourceRead, Source sourceread.Result
-		Comments           []cliTodoComment
+		Comments           []cli.TodoComment
 		Ref                string
 	}
 	decode := func(data json.RawMessage) view {

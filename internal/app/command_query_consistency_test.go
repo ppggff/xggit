@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 	"time"
+	"xggit/internal/feature/cli"
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/automation"
@@ -58,12 +59,12 @@ func (f queryFixture) call(t *testing.T, method string, args any, wait int, want
 	}
 }
 
-func (f queryFixture) object(t *testing.T, req automation.ObjectRequest) objectData {
+func (f queryFixture) object(t *testing.T, req automation.ObjectRequest) cli.Data {
 	t.Helper()
-	return objectMap(f.call(t, "cli.object", req, 0, ""))
+	return cli.ObjectMap(f.call(t, "cli.object", req, 0, ""))
 }
 
-func (f queryFixture) state(t *testing.T) objectData {
+func (f queryFixture) state(t *testing.T) cli.Data {
 	t.Helper()
 	return f.object(t, automation.ObjectRequest{Action: "read", URI: "xggit://ui/current", Include: []string{"history", "files", "search", "find", "jobs", "actions"}})
 }

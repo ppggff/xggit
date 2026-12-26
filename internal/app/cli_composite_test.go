@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"xggit/internal/feature/cli"
 	"xggit/internal/feature/discussion"
 
 	"xggit/internal/automation"
@@ -19,10 +20,10 @@ type compositeTestView struct {
 	Ref          string
 	Number       uint64
 	Revision     uint64
-	Item         cliTodoItem
-	Items        []cliCompositeItem
-	SelectedItem cliCompositeItem
-	Comments     []cliTodoComment
+	Item         cli.TodoItem
+	Items        []cli.CompositeItem
+	SelectedItem cli.CompositeItem
+	Comments     []cli.TodoComment
 	SourceRead   sourceread.Result
 	Source       sourceread.Result
 }
@@ -67,7 +68,7 @@ func TestCLICompositeReferencesAndIndependentReplies(t *testing.T) {
 	parent := fmt.Sprint(store.PublicNumber(space, "comment", th.Root))
 	ref := cliTestLineRef(t, a, first.Instance, anchor)
 	view := cliUIViewFor(t, a, first)
-	var marks struct{ Group cliMarkGroup }
+	var marks struct{ Group cli.MarkGroup }
 	marked := cliUICall(t, a, first, "mark.set", automation.UIRequest{View: view.View,
 		Items: []automation.UIMarkItem{{At: ref, Label: "Mark's explanation"}}}, "")
 	if err := json.Unmarshal(marked, &marks); err != nil {

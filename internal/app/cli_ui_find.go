@@ -1,32 +1,17 @@
+// Cross-feature coordination. Coordinate foreground search commands and validate their receipts.
 package app
 
 import (
 	"encoding/json"
 	"fmt"
+	"xggit/internal/feature/cli"
 
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 )
 
-type cliUIFindView struct {
-	Scope        string           `json:"scope,omitempty"`
-	LocateStatus string           `json:"locateStatus,omitempty"`
-	Status       string           `json:"status,omitempty"`
-	Background   objectData       `json:"background,omitempty"`
-	Window       *UIHistoryWindow `json:"window,omitempty"`
-	CanRetry     bool             `json:"canRetry,omitempty"`
-	Error        string           `json:"error,omitempty"`
-
-	Incomplete   bool             `json:"incomplete,omitempty"`
-	Availability string           `json:"availability"`
-	ViewToken    string           `json:"viewToken,omitempty"`
-	Page         string           `json:"page,omitempty"`
-	Mode         string           `json:"mode,omitempty"`
-	Count        int              `json:"matchCount"`
-	Index        int              `json:"currentIndex"`
-	Target       *cliUIViewTarget `json:"currentTarget,omitempty"`
-}
+type cliUIFindView = cli.FindView[UIHistoryWindow]
 
 func (a *App) cliUIFindAvailability(s *session, p *page, g cliScope, registered bool) string {
 	switch {
@@ -69,7 +54,7 @@ func (a *App) cliUIFindView(instance string, s *session, p *page, g cliScope, re
 		}
 		v.Index, v.Count = p.findInHistoryList(guard.rows, find).Position(find.Current)
 		if v.Index > 0 {
-			v.Target = &cliUIViewTarget{Kind: "commit", Commit: find.Current}
+			v.Target = &cli.ViewTarget{Kind: "commit", Commit: find.Current}
 		}
 		return v
 	}
@@ -79,9 +64,9 @@ func (a *App) cliUIFindView(instance string, s *session, p *page, g cliScope, re
 	v.Index, v.Count = results.Count(find.Current)
 	if v.Index > 0 {
 		row := rows[results.Row(v.Index-1)]
-		obj := (cliTodoScope{}).row(row, a.collaborationSpace(s))
-		if obj.number != 0 {
-			v.Target = &cliUIViewTarget{Kind: obj.kind, Ref: obj.ref(instance)}
+		obj := (cli.TodoScope{}).Row(row, a.collaborationSpace(s))
+		if obj.Number != 0 {
+			v.Target = &cli.ViewTarget{Kind: obj.Kind, Ref: obj.Ref(instance)}
 		}
 	}
 	return v
@@ -98,33 +83,33 @@ func (a *App) cliListSearchInputPending(s *session, p *page) bool {
 func (a *App) cliUIFind(req automation.Request, r automation.UIRequest, g cliScope) automation.Response {
 	s := a.current()
 	if !g.write || s == nil || s.current() == nil || !a.cliUIRepository(g, a.collaborationSpace(s)) {
-		return automationError("permission_denied")
+		return cli.Error("permission_denied")
 	}
 	p := s.current()
 	guard := a.cliFindGuard(s, p, g, true)
 	if !hasHistory(p) || p.hasComparisonTable() || p.notes.HasList() {
 		if r.Find.Scope != "" || r.Find.Expr != nil || r.Find.Action != "set" && r.Find.Action != "mode" && r.Find.Action != "next" && r.Find.Action != "previous" {
-			return automationError("unsupported_page")
+			return cli.Error("unsupported_page")
 		}
 	}
 	if guard.availability != "available" {
-		return automationError(guard.availability)
+		return cli.Error(guard.availability)
 	}
 	if guard.token != r.View {
-		return automationError("view_changed")
+		return cli.Error("view_changed")
 	}
 	if a.cliListSearchInputPending(s, p) {
-		return automationError("input_in_progress")
+		return cli.Error("input_in_progress")
 	}
 	find := r.Find
 	if (p.notes.HasList() || p.hasComparisonTable()) && (find.Action == "next" || find.Action == "previous") && !guard.input.Enabled {
-		return automationError("locate_disabled")
+		return cli.Error("locate_disabled")
 	}
 	command := UICommandRequest{Version: UICommandSchema, Source: "automation"}
 	if !p.notes.HasList() && !p.hasComparisonTable() {
 		id, args, err := a.cliHistoryCommand(s, p, find)
 		if err != nil {
-			return cliFailure("invalid_arguments", err)
+			return cli.Failure("invalid_arguments", err)
 		}
 		if args.Direction != "" && req.WaitMillis > 0 {
 			args.Mode = "step"
@@ -157,9 +142,9 @@ func (a *App) cliUIFind(req automation.Request, r automation.UIRequest, g cliSco
 	}
 	if result := a.ExecuteUICommand(command); result.Status != "completed" && result.Status != "accepted" {
 		if result.Error != nil {
-			return cliFailure(result.Error.Code, fmt.Errorf("%s", result.Error.Message))
+			return cli.Failure(result.Error.Code, fmt.Errorf("%s", result.Error.Message))
 		}
-		return automationError("execution_failed")
+		return cli.Error("execution_failed")
 	}
 	a.automation.ui.findRevision++
 	a.automation.ui.search = cliSearchReceipt{}
@@ -172,10 +157,10 @@ func (a *App) cliUIFind(req automation.Request, r automation.UIRequest, g cliSco
 func (a *App) cliSearchResponse(req automation.Request, s *session, p *page, g cliScope, r *automation.UIFindRequest) automation.Response {
 	v := a.cliUIFindView(req.Instance, s, p, g, true)
 	if v.Availability != "available" {
-		return automationError(v.Availability)
+		return cli.Error(v.Availability)
 	}
 	if p.notes.HasList() || p.hasComparisonTable() {
-		return automationResponse(v, true)
+		return cli.Response(v, true)
 	}
 	// The lightweight view describes locate. A response for a different
 	// scope must only offer that scope's own retry action.
@@ -184,7 +169,7 @@ func (a *App) cliSearchResponse(req automation.Request, s *session, p *page, g c
 	case r.Scope == "background":
 		v.Scope = "background"
 		v.Background = cliBackground(s, p)
-		return automationResponse(v, true)
+		return cli.Response(v, true)
 	case r.Scope == "filter" || r.Action == "convert":
 		if v.Mode == "locate" {
 			v.LocateStatus = v.Status
@@ -215,7 +200,7 @@ func (a *App) cliSearchResponse(req automation.Request, s *session, p *page, g c
 		l := p.historyLocate()
 		v.Status, v.Error, v.CanRetry, v.Incomplete = l.status, l.failure, l.action == "retry", l.incomplete()
 	}
-	return automationResponse(v, v.Status != "running")
+	return cli.Response(v, v.Status != "running")
 }
 
 // Keep only the latest accepted history operation. Never retain the input,
@@ -229,16 +214,16 @@ type cliSearchReceipt struct {
 func (a *App) cliUIFindResult(req automation.Request, id string, g cliScope) automation.Response {
 	original := a.automation.ui.search
 	if !req.Local || !g.write || id == "" || id != original.operation {
-		return automationError("view_changed")
+		return cli.Error("view_changed")
 	}
 	s := a.current()
 	if s == nil || s.current() == nil || !a.cliUIRepository(g, a.collaborationSpace(s)) {
-		return automationError("permission_denied")
+		return cli.Error("permission_denied")
 	}
 	p := s.current()
 	if original.page != p.commandInstance || original.intent != p.historyFindIntent ||
 		original.focus != a.navigationFocus() || !hasHistory(p) || p.hasComparisonTable() {
-		return automationError("view_changed")
+		return cli.Error("view_changed")
 	}
 	return a.cliSearchResponse(req, s, p, g, &automation.UIFindRequest{Action: original.action, Scope: original.scope})
 }

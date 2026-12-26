@@ -1,6 +1,8 @@
+// Cross-feature coordination. Project live marks into the current reading components.
 package app
 
 import (
+	"xggit/internal/feature/cli"
 	"xggit/internal/filebodyview"
 )
 
@@ -20,7 +22,7 @@ func (a *App) cliBodyMarks(s *session, p *page) []filebodyview.Mark {
 	return marks
 }
 
-func (a *App) cliMarkVisibility(p *page, item cliMarkItem) string {
+func (a *App) cliMarkVisibility(p *page, item cli.MarkItem) string {
 	if item.Target.Kind == "todo-panel" {
 		return "visible"
 	}
@@ -32,14 +34,6 @@ func (a *App) cliMarkVisibility(p *page, item cliMarkItem) string {
 		}
 	}
 	return "pending_paint"
-}
-
-func cliMarkItemCount(groups []cliMarkGroup) int {
-	count := 0
-	for _, group := range groups {
-		count += len(group.Items)
-	}
-	return count
 }
 
 func (a *App) cliTodoMarkLayers(s *session, p *page) []int {

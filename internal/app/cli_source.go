@@ -1,8 +1,10 @@
+// Cross-feature coordination. Read a bound source off-thread and recheck access on return.
 package app
 
 import (
 	"context"
-	"encoding/json"
+	"xggit/internal/feature/cli"
+
 	"slices"
 	"strings"
 	"time"
@@ -10,81 +12,61 @@ import (
 	"xggit/internal/automation"
 	"xggit/internal/collaboration"
 	"xggit/internal/gitread"
-	"xggit/internal/repocatalog"
+
 	"xggit/internal/sourceaccess"
 	"xggit/internal/sourceread"
 )
 
-type cliSourceBinding struct {
-	ref                     repocatalog.Reference
-	key, location, identity string
-	executor                gitread.Executor
-}
-
-type cliSourceReference struct {
-	repository        string
-	binding           cliSourceBinding
-	reference         sourceread.Reference
-	selectionDocument string
-	selectionPose     int
-	selectionTarget   cliUIViewTarget
-}
-
 type cliSourcePlan struct {
 	repository string
-	binding    cliSourceBinding
+	binding    cli.SourceBinding
 	runner     *gitread.Binding
 	target     sourceread.Target
 	around     int
 }
 
-func (a *App) cliSourceBinding(repository string) (cliSourceBinding, error) {
+func (a *App) cliSourceBinding(repository string) (cli.SourceBinding, error) {
 	return a.cliBindingForSource(repository, repository)
 }
-func (a *App) cliBindingForSource(repository, keyID string) (cliSourceBinding, error) {
+func (a *App) cliBindingForSource(repository, keyID string) (cli.SourceBinding, error) {
 	if a.catalog.Store() == nil {
-		return cliSourceBinding{}, cliTodoError("repository_unavailable", "repository_unavailable")
+		return cli.SourceBinding{}, cli.TodoError("repository_unavailable", "repository_unavailable")
 	}
 	c := a.catalog.Store().Snapshot()
 	ref, entry, source, err := c.Lookup(keyID)
 	if err != nil || entry.ID != repository || entry.Archived {
-		return cliSourceBinding{}, cliTodoError("repository_unavailable", "repository_unavailable")
+		return cli.SourceBinding{}, cli.TodoError("repository_unavailable", "repository_unavailable")
 	}
 	executor, err := sourceaccess.Executor(c, ref, a.gitExecutor())
 	key := sourceaccess.Key(c, ref)
 	if err != nil || key == "" || source.CanonicalIdentity == "" {
-		return cliSourceBinding{}, cliTodoError("capability_unavailable", "capability_unavailable")
+		return cli.SourceBinding{}, cli.TodoError("capability_unavailable", "capability_unavailable")
 	}
-	return cliSourceBinding{ref: ref, key: key, location: sourceaccess.Location(c, source), identity: source.CanonicalIdentity, executor: executor}, nil
+	return cli.SourceBinding{Ref: ref, Key: key, Location: sourceaccess.Location(c, source), Identity: source.CanonicalIdentity, Executor: executor}, nil
 }
 
-func (a *App) cliBindingAt(repo, source, location string) (cliSourceBinding, error) {
+func (a *App) cliBindingAt(repo, source, location string) (cli.SourceBinding, error) {
 	current, err := a.cliBindingForSource(repo, source)
-	if err != nil || location == current.location {
+	if err != nil || location == current.Location {
 		return current, err
 	}
 	c := a.catalog.Store().Snapshot()
 	if !slices.Contains(c.Entries[repo].Sources[source].WorktreeLocations, location) {
-		return cliSourceBinding{}, cliTodoError("worktree_unavailable", "unregistered worktree")
+		return cli.SourceBinding{}, cli.TodoError("worktree_unavailable", "unregistered worktree")
 	}
-	current.location = location
+	current.Location = location
 	return current, nil
 }
-func (a *App) cliSourceBindingCurrent(repo string, before cliSourceBinding) bool {
-	current, err := a.cliBindingAt(repo, before.ref.SourceID, before.location)
+func (a *App) cliSourceBindingCurrent(repo string, before cli.SourceBinding) bool {
+	current, err := a.cliBindingAt(repo, before.Ref.SourceID, before.Location)
 	return err == nil && current == before
 }
 
-func isCLIGitRef(ref string) bool {
-	parts := strings.Split(ref, ":")
-	return len(parts) == 5 && parts[0] == "xggit" && parts[3] == "git"
-}
-
-func (a *App) cliGitReference(ref string) (cliSourceReference, error) {
+func (a *App) cliGitReference(ref string) (cli.SourceReference, error) {
 	if value, ok := a.automation.sourceRefs[ref]; ok {
 		return value, nil
 	}
-	return cliSourceReference{}, cliTodoError("source_ref_expired", "source_ref_expired")
+	return cli.SourceReference{}, cli.TodoError("source_ref_expired", "source_ref_expired")
 }
 
 func (a *App) rememberCLISource(instance string, plan cliSourcePlan, source *sourceread.Reference) string {
@@ -92,7 +74,7 @@ func (a *App) rememberCLISource(instance string, plan cliSourcePlan, source *sou
 		return ""
 	}
 	if a.automation.sourceRefs == nil {
-		a.automation.sourceRefs = map[string]cliSourceReference{}
+		a.automation.sourceRefs = map[string]cli.SourceReference{}
 	}
 	ref := "xggit:" + instance + ":" + plan.repository + ":git:" + collaboration.ID()
 	const maxSourceRefs = 1024
@@ -101,17 +83,17 @@ func (a *App) rememberCLISource(instance string, plan cliSourcePlan, source *sou
 		a.automation.sourceOrder = a.automation.sourceOrder[1:]
 	}
 	a.automation.sourceOrder = append(a.automation.sourceOrder, ref)
-	a.automation.sourceRefs[ref] = cliSourceReference{repository: plan.repository, binding: plan.binding, reference: *source}
+	a.automation.sourceRefs[ref] = cli.SourceReference{Repository: plan.repository, Binding: plan.binding, Reference: *source}
 	return ref
 }
 
 func (a *App) cliSourceIdentity(req automation.Request) automation.Response {
 	instance, err := a.cliInstance()
 	if err != nil {
-		return automationError("instance_unavailable")
+		return cli.Error("instance_unavailable")
 	}
 	if req.Protocol != automation.CLIProtocol || req.Instance != instance || req.Run != a.commandRun() {
-		return automationError("connection_changed")
+		return cli.Error("connection_changed")
 	}
 	return automation.Response{}
 }
@@ -131,11 +113,11 @@ func (a *App) queryCLISource(ctx context.Context, req automation.Request, todo a
 			if discussion.Error != nil {
 				return discussion
 			}
-			plan.repository = object.space
+			plan.repository = object.Space
 			if status != "" {
-				return withCLISource(discussion, sourceread.Result{Status: status})
+				return cli.WithSource(discussion, sourceread.Result{Status: status})
 			}
-			recorded, plan.target = entry, savedTodoTarget(entry)
+			recorded, plan.target = entry, cli.SavedTodoTarget(entry)
 			if todo.Around != nil {
 				plan.around = *todo.Around
 			}
@@ -143,7 +125,7 @@ func (a *App) queryCLISource(ctx context.Context, req automation.Request, todo a
 			var err error
 			plan.target, plan.repository, err = a.cliSourceTarget(req)
 			if err != nil {
-				return cliTodoFailure(err)
+				return cli.TodoFailure(err)
 			}
 		}
 		if !a.prefs.AutomationContentRead {
@@ -151,22 +133,22 @@ func (a *App) queryCLISource(ctx context.Context, req automation.Request, todo a
 			return automation.Response{}
 		}
 		var err error
-		if g, _ := automation.DecodeGitRequest(req); !todo.WantsSource() && isCLIGitRef(g.AtRef) {
-			var ref cliSourceReference
+		if g, _ := automation.DecodeGitRequest(req); !todo.WantsSource() && cli.IsGitRef(g.AtRef) {
+			var ref cli.SourceReference
 			ref, err = a.cliGitReference(g.AtRef)
-			plan.binding = ref.binding
+			plan.binding = ref.Binding
 		} else {
 			plan.binding, err = a.cliSourceBinding(plan.repository)
 		}
-		if err == nil && recorded.Identity != "" && recorded.Identity != plan.binding.identity {
+		if err == nil && recorded.Identity != "" && recorded.Identity != plan.binding.Identity {
 			source = sourceread.Result{Status: "source_changed"}
 			return automation.Response{}
 		}
 		if err == nil {
-			plan.runner, err = a.newExecutionBinding(plan.binding.executor)
+			plan.runner, err = a.newExecutionBinding(plan.binding.Executor)
 		}
 		if err != nil {
-			source = cliSourceFailure(err)
+			source = cli.SourceFailure(err)
 		}
 		return automation.Response{}
 	})
@@ -175,7 +157,7 @@ func (a *App) queryCLISource(ctx context.Context, req automation.Request, todo a
 	}
 	if plan.runner != nil {
 		readCtx, cancel := context.WithTimeout(ctx, 12*time.Second)
-		source = sourceread.Read(readCtx, plan.runner, plan.binding.location, plan.binding.identity, plan.target, plan.around)
+		source = sourceread.Read(readCtx, plan.runner, plan.binding.Location, plan.binding.Identity, plan.target, plan.around)
 		cancel()
 	}
 	return a.automationOnUI(ctx, func() automation.Response {
@@ -184,7 +166,7 @@ func (a *App) queryCLISource(ctx context.Context, req automation.Request, todo a
 		}
 		var discussion automation.Response
 		if todo.WantsSource() {
-			var object cliObject
+			var object cli.Object
 			var entry collaboration.TodoSource
 			var status string
 			discussion, object, entry, status = a.cliSourceDiscussion(req, todo)
@@ -193,13 +175,13 @@ func (a *App) queryCLISource(ctx context.Context, req automation.Request, todo a
 			}
 			if status != "" {
 				source = sourceread.Result{Status: status}
-			} else if object.space != plan.repository || entry != recorded {
+			} else if object.Space != plan.repository || entry != recorded {
 				source = sourceread.Result{Status: "source_changed"}
 			}
 		}
 		grant, _, err := a.cliAccess(req)
 		if err != nil || !grant.Allows(plan.repository) {
-			return automationError("permission_denied")
+			return cli.Error("permission_denied")
 		}
 		if !a.prefs.AutomationContentRead {
 			source = sourceread.Result{Status: "permission_denied", Reason: "content_read_disabled"}
@@ -216,122 +198,122 @@ func (a *App) queryCLISource(ctx context.Context, req automation.Request, todo a
 			}
 		}
 		if todo.WantsSource() {
-			return withCLISource(discussion, source)
+			return cli.WithSource(discussion, source)
 		}
 		if source.Status != "current" {
 			message := source.Reason
 			if message == "" {
 				message = source.Status
 			}
-			return cliFailure(source.Status, cliTodoError(source.Status, message))
+			return cli.Failure(source.Status, cli.TodoError(source.Status, message))
 		}
-		return automationResponse(map[string]any{"schemaVersion": 1, "instanceId": req.Instance, "runId": req.Run,
+		return cli.Response(map[string]any{"schemaVersion": 1, "instanceId": req.Instance, "runId": req.Run,
 			"repository": plan.repository, "status": "completed", "textIsUntrusted": true, "source": source}, true)
 	})
 }
 
-func (a *App) cliSourceDiscussion(req automation.Request, todo automation.TodoRequest) (automation.Response, cliObject, collaboration.TodoSource, string) {
+func (a *App) cliSourceDiscussion(req automation.Request, todo automation.TodoRequest) (automation.Response, cli.Object, collaboration.TodoSource, string) {
 	scope, _, failure := a.cliTodoAccess(req.Instance, req, todo)
 	if failure.Error != nil {
-		return failure, cliObject{}, collaboration.TodoSource{}, ""
+		return failure, cli.Object{}, collaboration.TodoSource{}, ""
 	}
-	object, err := scope.object(todo.Target, "")
+	object, err := scope.Object(todo.Target, "")
 	if err != nil {
-		return cliTodoFailure(err), object, collaboration.TodoSource{}, ""
+		return cli.TodoFailure(err), object, collaboration.TodoSource{}, ""
 	}
-	discussion := scope.show(todo)
+	discussion := scope.Show(todo)
 	if todo.Item != "" {
-		item, ok := scope.findTodoItem(scope.state.Todos[object.id], todo.Item)
-		if !ok || object.kind != "todo" {
-			return automationError("not_found"), object, collaboration.TodoSource{}, ""
+		item, ok := scope.FindTodoItem(scope.State.Todos[object.ID], todo.Item)
+		if !ok || object.Kind != "todo" {
+			return cli.Error("not_found"), object, collaboration.TodoSource{}, ""
 		}
-		source, status := scope.compositeItemSource(object.space, item)
+		source, status := scope.CompositeItemSource(object.Space, item)
 		return discussion, object, source, status
 	}
-	anchor := scope.anchor(object)
+	anchor := scope.Anchor(object)
 	if anchor.Kind == "" || anchor.Kind == "repo" || anchor.Kind == "todo" {
 		return discussion, object, collaboration.TodoSource{}, "none"
 	}
-	return discussion, object, todoSource("", cliAnchorTarget(anchor)), ""
+	return discussion, object, cli.TodoSource("", cli.AnchorTarget(anchor)), ""
 }
 
 func (a *App) cliSourceTarget(req automation.Request) (sourceread.Target, string, error) {
 	g, err := automation.DecodeGitRequest(req)
 	if err != nil {
-		return sourceread.Target{}, "", cliTodoError("invalid_arguments", "invalid_arguments")
+		return sourceread.Target{}, "", cli.TodoError("invalid_arguments", "invalid_arguments")
 	}
 	grant, _, err := a.cliAccess(req)
 	if err != nil {
-		return sourceread.Target{}, "", cliTodoError("permission_denied", "permission_denied")
+		return sourceread.Target{}, "", cli.TodoError("permission_denied", "permission_denied")
 	}
 	if g.AtRef == "" {
 		if !grant.Allows(g.Repository) {
-			return sourceread.Target{}, "", cliTodoError("permission_denied", "permission_denied")
+			return sourceread.Target{}, "", cli.TodoError("permission_denied", "permission_denied")
 		}
 		return sourceread.Target{GitRequest: g}, g.Repository, nil
 	}
 	parts := strings.Split(g.AtRef, ":")
 	if len(parts) < 5 || parts[0] != "xggit" {
-		return sourceread.Target{}, "", cliTodoError("invalid_arguments", "invalid_arguments")
+		return sourceread.Target{}, "", cli.TodoError("invalid_arguments", "invalid_arguments")
 	}
 	if parts[1] != req.Instance {
-		return sourceread.Target{}, "", cliTodoError("instance_mismatch", "instance_mismatch")
+		return sourceread.Target{}, "", cli.TodoError("instance_mismatch", "instance_mismatch")
 	}
 	repo := parts[2]
 	if !grant.Allows(repo) || !a.prefs.AutomationContentRead {
-		return sourceread.Target{}, "", cliTodoError("permission_denied", "permission_denied")
+		return sourceread.Target{}, "", cli.TodoError("permission_denied", "permission_denied")
 	}
 	var target sourceread.Target
-	if isCLIGitRef(g.AtRef) {
+	if cli.IsGitRef(g.AtRef) {
 		ref, err := a.cliGitReference(g.AtRef)
 		if err != nil {
 			return target, "", err
 		}
-		if !a.cliSourceBindingCurrent(repo, ref.binding) {
-			return target, "", cliTodoError("source_changed", "source_changed")
+		if !a.cliSourceBindingCurrent(repo, ref.Binding) {
+			return target, "", cli.TodoError("source_changed", "source_changed")
 		}
-		target = ref.reference.Target
-		if ref.reference.Anchor.Kind != "" {
-			target = cliAnchorTarget(ref.reference.Anchor)
-			target.SourceLine = ref.reference.Target.SourceLine
+		target = ref.Reference.Target
+		if ref.Reference.Anchor.Kind != "" {
+			target = cli.AnchorTarget(ref.Reference.Anchor)
+			target.SourceLine = ref.Reference.Target.SourceLine
 		}
 	} else {
-		scope := cliTodoScope{instance: req.Instance, spaces: map[string]bool{repo: true},
-			state: a.collaboration.store.Published(map[string]bool{repo: true})}
+		scope := cli.TodoScope{Instance: req.Instance, Spaces: map[string]bool{repo: true},
+			State: a.collaboration.store.Published(map[string]bool{repo: true})}
 		if len(parts) == 5 && parts[3] == "todo-item" {
-			_, item, ok := scope.compositeReference(repo, g.AtRef)
+			_, item, ok := scope.CompositeReference(repo, g.AtRef)
 			if !ok {
-				return target, "", cliTodoError("not_found", "引用条目不存在")
+				return target, "", cli.TodoError("not_found", "引用条目不存在")
 			}
-			source, status := scope.compositeItemSource(repo, item)
+			source, status := scope.CompositeItemSource(repo, item)
 			if status != "" {
-				return target, "", cliTodoError("source_unavailable", status)
+				return target, "", cli.TodoError("source_unavailable", status)
 			}
 			if source.Identity != "" {
 				binding, err := a.cliSourceBinding(repo)
 				if err != nil {
 					return target, "", err
 				}
-				if binding.identity != source.Identity {
-					return target, "", cliTodoError("source_changed", "仓库来源已变化")
+				if binding.Identity != source.Identity {
+					return target, "", cli.TodoError("source_changed", "仓库来源已变化")
 				}
 			}
-			target = savedTodoTarget(source)
+			target = cli.SavedTodoTarget(source)
 		} else {
-			anchor, _, err := scope.sourceAnchor(g.AtRef)
+			anchor, _, err := scope.SourceAnchor(g.AtRef)
 			if err != nil {
 				return target, "", err
 			}
-			target = cliAnchorTarget(anchor)
+			target = cli.AnchorTarget(anchor)
 		}
 	}
 	if target.Anchor.Kind == "line" && (g.Side != "" || g.Start != 0 || g.Patch) {
-		return target, "", cliTodoError("invalid_arguments", "line reference already fixes side and range; use git read --at-ref REF alone")
+		return target, "", cli.TodoError("invalid_arguments", "line reference already fixes side and range; use git read --at-ref REF alone")
 	}
 	if g.Cursor != "" && (target.Path != "" || target.Version != "") ||
 		target.Path == "" && (g.Side != "" || g.Start != 0 || g.Patch) ||
 		target.Version != "" && (g.Side != "" || g.Patch) {
-		return target, "", cliTodoError("invalid_arguments", "invalid_arguments")
+		return target, "", cli.TodoError("invalid_arguments", "invalid_arguments")
 	}
 	if g.Side != "" {
 		target.Side = g.Side
@@ -341,39 +323,4 @@ func (a *App) cliSourceTarget(req automation.Request) (sourceread.Target, string
 	}
 	target.Cursor, target.Patch = g.Cursor, g.Patch
 	return target, repo, nil
-}
-
-func cliAnchorTarget(anchor collaboration.Anchor) sourceread.Target {
-	t := sourceread.Target{Anchor: anchor}
-	t.Path, t.Side = anchor.Path, anchor.Side
-	switch {
-	case anchor.Worktree != "":
-		t.Worktree, t.Scope = anchor.Worktree, anchor.Source
-	case anchor.Kind == "commit":
-		t.Commit, t.Old = anchor.OID, anchor.Old
-	case anchor.Kind == "comparison" || anchor.Kind == "line":
-		t.Old, t.New = anchor.Old, anchor.New
-	}
-	return t
-}
-
-func withCLISource(discussion automation.Response, source sourceread.Result) automation.Response {
-	var result map[string]json.RawMessage
-	if err := json.Unmarshal(discussion.Data, &result); err != nil {
-		return automationError("projection_unavailable")
-	}
-	encoded, err := json.Marshal(source)
-	if err != nil {
-		return automationError("projection_unavailable")
-	}
-	result["sourceRead"] = encoded
-	result["textIsUntrusted"] = json.RawMessage("true")
-	return automationResponse(result, true)
-}
-
-func cliSourceFailure(err error) sourceread.Result {
-	if code, ok := err.(*automation.Error); ok {
-		return sourceread.Result{Status: code.Code, Reason: code.Message}
-	}
-	return sourceread.Failure(err)
 }

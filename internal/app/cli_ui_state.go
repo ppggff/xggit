@@ -1,9 +1,10 @@
+// Cross-feature coordination. Read the foreground view, permissions and current selection together.
 package app
 
 import (
-	"fmt"
+	"xggit/internal/feature/cli"
+
 	"slices"
-	"strconv"
 
 	"xggit/internal/automation"
 	"xggit/internal/cmdkernel"
@@ -16,43 +17,16 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 )
 
-type cliUIViewTarget struct {
-	Kind    string `json:"kind"`
-	Ref     string `json:"ref,omitempty"`
-	Path    string `json:"path,omitempty"`
-	Commit  string `json:"commit,omitempty"`
-	Version string `json:"version,omitempty"`
-	Old     string `json:"old,omitempty"`
-	New     string `json:"new,omitempty"`
-	Side    string `json:"side,omitempty"`
-	Scope   string `json:"scope,omitempty"`
-	Start   int    `json:"start,omitempty"`
-	End     int    `json:"end,omitempty"`
-}
-
-type cliUIView struct {
-	Search        objectData        `json:"search,omitempty"`
-	HistoryWindow *UIHistoryWindow  `json:"historyWindow,omitempty"`
-	HistoryResult string            `json:"historyResult,omitempty"`
-	SchemaVersion int               `json:"schemaVersion"`
-	Instance      string            `json:"instanceId"`
-	Run           string            `json:"runId"`
-	Repository    string            `json:"repository,omitempty"`
-	Page          string            `json:"page,omitempty"`
-	Kind          string            `json:"kind,omitempty"`
-	Readiness     string            `json:"readiness"`
-	Reason        string            `json:"reason,omitempty"`
-	View          string            `json:"viewToken,omitempty"`
-	Selected      *cliUIViewTarget  `json:"selectedTarget,omitempty"`
-	Displayed     *cliUIViewTarget  `json:"displayedTarget,omitempty"`
-	Selection     []cliUIViewTarget `json:"selection"`
-	Targets       []cliUIViewTarget `json:"targets,omitempty"`
-	Panels        map[string]bool   `json:"panels,omitempty"`
-	Focus         string            `json:"focus,omitempty"`
-	Jobs          []string          `json:"jobs,omitempty"`
-	Actions       map[string]string `json:"actions,omitempty"`
-	MarkCount     int               `json:"markCount"`
-	Find          *cliUIFindView    `json:"find,omitempty"`
+type cliUIView = cli.View[UIHistoryWindow]
+type cliViewFrame struct {
+	a          *App
+	owner      *session
+	page       *page
+	req        automation.Request
+	view       automation.UIRequest
+	scope      cliScope
+	registered bool
+	out        *cliUIView
 }
 
 func (a *App) cliViewToken(s *session, p *page) string {
@@ -109,104 +83,21 @@ func (a *App) cliUIRepository(g cliScope, repo string) bool {
 
 func (a *App) cliUIState(req automation.Request, r automation.UIRequest, g cliScope, registered bool) automation.Response {
 	s, p, status := a.cliUIPage(g, r.Page)
-	v := cliUIView{SchemaVersion: 1, Instance: req.Instance, Run: req.Run, Readiness: status, Selection: []cliUIViewTarget{}}
+	v := cliUIView{SchemaVersion: 1, Instance: req.Instance, Run: req.Run, Readiness: status, Selection: []cli.ViewTarget{}}
 	if p == nil {
-		return automationResponse(v, true)
+		return cli.Response(v, true)
 	}
-	v.Repository, v.Page, v.Kind = a.collaborationSpace(s), p.id, string(p.kind)
-	v.View = a.cliViewToken(s, p)
-	display := renderedDetailPage(p)
-	if (!detailTargetPending(p) || display.loadingSnapshot) && (display.hasSource() || display.hasDiff() || display.currentPath != "" || display.commit.OID != "") && !p.info.Hidden() {
-		target := cliDisplayedTarget(display)
-		v.Displayed = &target
-	}
-	if p.kind != pagekind.Todo {
-		file := a.displayedFiles(s, p).HighlightedPath
-		v.Selected = &cliUIViewTarget{Kind: "file", Path: file, Commit: p.commit.OID, Old: p.Comparison.Old, New: p.Comparison.New, Scope: p.Scope}
-	}
-	if p.kind == pagekind.Todo && a.collaboration.store != nil {
-		selected := p.todoListValue().Selected
-		kind, id := "todo", selected
-		if thread := threadIDFromEntry(selected); thread != "" {
-			kind, id = "thread", thread
-		}
-		if number := a.collaboration.store.PublicNumber(v.Repository, kind, id); number != 0 {
-			v.Selected = &cliUIViewTarget{Kind: kind, Ref: (cliObject{kind, v.Repository, id, number}).ref(req.Instance)}
-		}
-		v.Displayed = v.Selected
-	}
-	switch {
-	case s.unavailable.Present():
-		v.Readiness, v.Reason = "unavailable", "repository_unavailable"
-	case p.primaryJob.Busy || p.detailJob.Busy || p.fileJob.Busy || p.detail.next.selected || p.sourceRefreshing():
-		v.Readiness, v.Reason = "loading", "reading_pending"
-	case p.primaryJob.Err != "" || p.detailJob.Err != "" || p.fileJob.Err != "":
-		v.Readiness, v.Reason = "failed", "reading_failed"
-	case p.restoreUnfinished() || p.placePending():
-		v.Readiness, v.Reason = "loading", "reading_pending"
-	}
-	if a.prefs.AutomationContentRead && v.View != "" && v.Readiness == "ready" && !p.info.Hidden() {
-		v.Selection = a.cliUISelection(req.Instance, v.Repository, p)
-	}
-	if slices.Contains(r.Include, "targets") && v.View != "" && v.Readiness == "ready" {
-		v.Targets = append(a.cliUIRegions(req.Instance, v.Repository, v.View, p), v.Selection...)
-	}
-	if slices.Contains(r.Include, "panels") {
-		v.Panels = map[string]bool{"fileList": !p.filesHidden && !p.info.Hidden() && p.kind != pagekind.Todo, "details": !p.info.Hidden(), "todo": p.kind == pagekind.Todo, "discussion": p.notes.Open()}
-	}
-	if slices.Contains(r.Include, "focus") && v.View != "" {
-		v.Focus = a.cliUIFocus(s, p)
-	}
-	if slices.Contains(r.Include, "jobs") {
-		if p.hasComparisonTable() {
-			v.HistoryWindow = p.displayedHistory().window(p)
-		} else if hasHistory(p) {
-			v.HistoryWindow = historyWindow(p)
-			v.HistoryResult = p.primaryJob.Result
-		}
-		// Only these four jobs may cross the CLI grant boundary.
-		slots := p.jobRefs(s)
-		for _, i := range [...]int{pageHistorySlot, pageDetailSlot, pageMetadataSlot, pageFileSlot} {
-			if slots[i].job.Busy {
-				v.Jobs = append(v.Jobs, slots[i].name)
-			}
-		}
-	}
-	if slices.Contains(r.Include, "actions") && v.View != "" {
-		v.Actions = map[string]string{
-			"ui.show":     a.cliShowAvailability(g, registered),
-			"ui.mark.set": a.cliMarkSetAvailability(s, p, registered),
-		}
-		availability := a.cliUIFindAvailability(s, p, g, registered)
-		v.Actions["ui.find"] = availability
-		if req.Local && hasHistory(p) && !p.hasComparisonTable() {
-			v.Actions["ui.filter"], v.Actions["ui.background"] = availability, availability
-			if availability == "available" && p.historyFilter().reading {
-				v.Actions["ui.background"] = "view_not_ready"
-			}
-		}
-	}
-	search := req.Local && slices.Contains(r.Include, "search") && g.write && registered && a.prefs.AutomationContentRead && hasHistory(p) && !p.hasComparisonTable()
-	find := slices.Contains(r.Include, "find")
-	if search || find {
-		view := a.cliUIFindView(req.Instance, s, p, g, registered)
-		if search {
-			v.Search = cliHistorySearch(s, p, view)
-		}
-		if find {
-			v.Find = &view
-		}
-	}
-	v.MarkCount = cliMarkItemCount(a.activeCLIMarks(s, p))
-	return automationResponse(v, v.Readiness != "loading")
+	frame := cliViewFrame{a: a, owner: s, page: p, req: req, view: r, scope: g, registered: registered, out: &v}
+	cliViewSummaries.Fill(&frame)
+	return v.Response()
 }
 
-func cliDisplayedTarget(p *page) cliUIViewTarget {
+func cliDisplayedTarget(p *page) cli.ViewTarget {
 	return p.displayedReading().cliTarget()
 }
 
-func (d displayedTarget) cliTarget() cliUIViewTarget {
-	return cliUIViewTarget{Kind: d.kind, Commit: d.commit, Old: d.old, New: d.new, Scope: d.scope, Path: d.path, Version: d.version, Side: d.side}
+func (d displayedTarget) cliTarget() cli.ViewTarget {
+	return cli.ViewTarget{Kind: d.kind, Commit: d.commit, Old: d.old, New: d.new, Scope: d.scope, Path: d.path, Version: d.version, Side: d.side}
 }
 
 func (a *App) cliUIFocus(s *session, p *page) string {
@@ -219,26 +110,14 @@ func (a *App) cliUIFocus(s *session, p *page) string {
 	return ""
 }
 
-func threadIDFromEntry(key string) string {
-	const prefix = "thread:"
-	if len(key) > len(prefix) && key[:len(prefix)] == prefix {
-		return key[len(prefix):]
-	}
-	return ""
-}
-
-func (a *App) cliUIRegions(instance, repo, view string, p *page) []cliUIViewTarget {
-	targets := make([]cliUIViewTarget, 0, 2)
+func (a *App) cliUIRegions(instance, repo, view string, p *page) []cli.ViewTarget {
+	targets := make([]cli.ViewTarget, 0, 2)
 	if p.kind == pagekind.Todo {
-		targets = append(targets, cliUIViewTarget{Kind: "todo-panel", Ref: cliUIRegionRef(instance, repo, view, "todo-panel")})
+		targets = append(targets, cli.ViewTarget{Kind: "todo-panel", Ref: cli.RegionRef(instance, repo, view, "todo-panel")})
 	} else if !p.info.Hidden() && (p.hasSource() || p.hasDiff()) {
-		targets = append(targets, cliUIViewTarget{Kind: "file-body", Ref: cliUIRegionRef(instance, repo, view, "file-body")})
+		targets = append(targets, cli.ViewTarget{Kind: "file-body", Ref: cli.RegionRef(instance, repo, view, "file-body")})
 	}
 	return targets
-}
-
-func cliUIRegionRef(instance, repo, view, region string) string {
-	return fmt.Sprintf("xggit:%s:%s:view:%s:%s", instance, repo, view, region)
 }
 
 type cliSelectionSpan struct {
@@ -322,14 +201,14 @@ func cliDiffSpan(p *page, old bool, from, to int) (cliSelectionSpan, bool) {
 	return cliSelectionSpan{side, lines[from], lines[to]}, true
 }
 
-func (a *App) cliUISelection(instance, repo string, p *page) []cliUIViewTarget {
-	out := []cliUIViewTarget{}
+func (a *App) cliUISelection(instance, repo string, p *page) []cli.ViewTarget {
+	out := []cli.ViewTarget{}
 	native, ok := p.fileBodyComponentPose()
 	if !ok {
 		return out
 	}
 	binding, err := a.cliSourceBinding(repo)
-	if err != nil || binding.identity != p.repo.Identity() {
+	if err != nil || binding.Identity != p.repo.Identity() {
 		return out
 	}
 	remaining := 16
@@ -343,12 +222,12 @@ func (a *App) cliUISelection(instance, repo string, p *page) []cliUIViewTarget {
 			}
 			key := cmdkernel.Key([]any{repo, a.fileBodyDocumentIdentity(p), span})
 			old := a.automation.selectionRefs[key]
-			if cached, ok := a.automation.sourceRefs[old]; ok && cached.binding == binding {
+			if cached, ok := a.automation.sourceRefs[old]; ok && cached.Binding == binding {
 				target.Ref = old
 			} else {
 				target.Ref = a.rememberCLISource(instance, cliSourcePlan{repository: repo, binding: binding}, &ref)
 				stored := a.automation.sourceRefs[target.Ref]
-				stored.selectionDocument, stored.selectionPose, stored.selectionTarget = a.fileBodyDocumentIdentity(p), p.preview, target
+				stored.SelectionDocument, stored.SelectionPose, stored.SelectionTarget = a.fileBodyDocumentIdentity(p), p.preview, target
 				a.automation.sourceRefs[target.Ref] = stored
 				if len(a.automation.selectionRefs) >= 1024 || a.automation.selectionRefs == nil {
 					a.automation.selectionRefs = map[string]string{}
@@ -361,7 +240,7 @@ func (a *App) cliUISelection(instance, repo string, p *page) []cliUIViewTarget {
 	return out
 }
 
-func cliSelectionReference(p *page, span cliSelectionSpan) (sourceread.Reference, cliUIViewTarget, bool) {
+func cliSelectionReference(p *page, span cliSelectionSpan) (sourceread.Reference, cli.ViewTarget, bool) {
 	view := p.readingOnSide(span.side).cliTarget()
 	view.Start, view.End, view.Side = span.start, span.end, span.side
 	if span.side != "source" {
@@ -369,10 +248,10 @@ func cliSelectionReference(p *page, span cliSelectionSpan) (sourceread.Reference
 		if err != nil {
 			return sourceread.Reference{}, view, false
 		}
-		target := cliAnchorTarget(anchor)
+		target := cli.AnchorTarget(anchor)
 		target.PinLine = true
 		ref := sourceread.Reference{Target: target}
-		if fixedCLISource(anchor) {
+		if cli.FixedSource(anchor) {
 			ref.Anchor = anchor
 		}
 		return ref, view, true
@@ -394,14 +273,176 @@ func cliSelectionReference(p *page, span cliSelectionSpan) (sourceread.Reference
 			return sourceread.Reference{}, view, false
 		}
 		text := p.bodyDocumentValue().Values().Source
-		hash := cliSourceLineHash(text, span.start, span.end)
+		hash := cli.LineHash(text, span.start, span.end)
 		anchor := collaboration.Anchor{Kind: "line", Old: p.sourceRev, New: p.sourceRev, OID: p.sourceRev, Path: p.sourcePath,
 			Side: "new", Line: span.start, EndLine: span.end, Context: hash}
-		return sourceread.Reference{Target: cliAnchorTarget(anchor), Anchor: anchor}, view, hash != ""
+		return sourceread.Reference{Target: cli.AnchorTarget(anchor), Anchor: anchor}, view, hash != ""
 	}
 }
 
-func cliMarkNumber(value string) uint64 {
-	n, _ := strconv.ParseUint(value, 10, 64)
-	return n
+func cliViewIdentity(f *cliViewFrame) {
+	a := f.a
+	s := f.owner
+	p := f.page
+	v := f.out
+	v.Repository, v.Page, v.Kind = a.collaborationSpace(s), p.id, string(p.kind)
+	v.View = a.cliViewToken(s, p)
+}
+
+func cliViewReading(f *cliViewFrame) {
+	a := f.a
+	s := f.owner
+	p := f.page
+	v := f.out
+	display := renderedDetailPage(p)
+	if (!detailTargetPending(p) || display.loadingSnapshot) && (display.hasSource() || display.hasDiff() || display.currentPath != "" || display.commit.OID != "") && !p.info.Hidden() {
+		target := cliDisplayedTarget(display)
+		v.Displayed = &target
+	}
+	if p.kind != pagekind.Todo {
+		file := a.displayedFiles(s, p).HighlightedPath
+		v.Selected = &cli.ViewTarget{Kind: "file", Path: file, Commit: p.commit.OID, Old: p.Comparison.Old, New: p.Comparison.New, Scope: p.Scope}
+	}
+}
+
+func cliViewDiscussion(f *cliViewFrame) {
+	a := f.a
+	p := f.page
+	req := f.req
+	v := f.out
+	if p.kind == pagekind.Todo && a.collaboration.store != nil {
+		selected := p.todoListValue().Selected
+		kind, id := "todo", selected
+		if thread := cli.ThreadIDFromEntry(selected); thread != "" {
+			kind, id = "thread", thread
+		}
+		if number := a.collaboration.store.PublicNumber(v.Repository, kind, id); number != 0 {
+			v.Selected = &cli.ViewTarget{Kind: kind, Ref: (cli.Object{Kind: kind, Space: v.Repository, ID: id, Number: number}).Ref(req.Instance)}
+		}
+		v.Displayed = v.Selected
+	}
+}
+
+func cliViewStatus(f *cliViewFrame) {
+	s := f.owner
+	p := f.page
+	v := f.out
+	flags := cli.Readiness{
+		Unavailable: s.unavailable.Present(),
+		Pending:     p.primaryJob.Busy || p.detailJob.Busy || p.fileJob.Busy || p.detail.next.selected || p.sourceRefreshing(),
+		Failed:      p.primaryJob.Err != "" || p.detailJob.Err != "" || p.fileJob.Err != "",
+		Restoring:   p.restoreUnfinished() || p.placePending(),
+	}
+	v.Readiness, v.Reason = flags.Status(v.Readiness)
+}
+
+func cliViewSelection(f *cliViewFrame) {
+	a := f.a
+	p := f.page
+	req := f.req
+	r := f.view
+	v := f.out
+	if v.CanReadSelection(a.prefs.AutomationContentRead, p.info.Hidden()) {
+		v.Selection = a.cliUISelection(req.Instance, v.Repository, p)
+	}
+	if v.CanReadTargets(r.Include) {
+		v.Targets = append(a.cliUIRegions(req.Instance, v.Repository, v.View, p), v.Selection...)
+	}
+}
+
+func cliViewPanels(f *cliViewFrame) {
+	p := f.page
+	r := f.view
+	v := f.out
+	if slices.Contains(r.Include, "panels") {
+		v.Panels = map[string]bool{"fileList": !p.filesHidden && !p.info.Hidden() && p.kind != pagekind.Todo, "details": !p.info.Hidden(), "todo": p.kind == pagekind.Todo, "discussion": p.notes.Open()}
+	}
+}
+
+func cliViewFocus(f *cliViewFrame) {
+	a := f.a
+	s := f.owner
+	p := f.page
+	r := f.view
+	v := f.out
+	if slices.Contains(r.Include, "focus") && v.View != "" {
+		v.Focus = a.cliUIFocus(s, p)
+	}
+}
+
+func cliViewJobs(f *cliViewFrame) {
+	s := f.owner
+	p := f.page
+	r := f.view
+	v := f.out
+	if slices.Contains(r.Include, "jobs") {
+		if p.hasComparisonTable() {
+			v.HistoryWindow = p.displayedHistory().window(p)
+		} else if hasHistory(p) {
+			v.HistoryWindow = historyWindow(p)
+			v.HistoryResult = p.primaryJob.Result
+		}
+		// Only these four jobs may cross the CLI grant boundary.
+		slots := p.jobRefs(s)
+		for _, i := range [...]int{pageHistorySlot, pageDetailSlot, pageMetadataSlot, pageFileSlot} {
+			if slots[i].job.Busy {
+				v.Jobs = append(v.Jobs, slots[i].name)
+			}
+		}
+	}
+}
+
+func cliViewActions(f *cliViewFrame) {
+	a := f.a
+	s := f.owner
+	p := f.page
+	req := f.req
+	r := f.view
+	g := f.scope
+	registered := f.registered
+	v := f.out
+	if slices.Contains(r.Include, "actions") && v.View != "" {
+		v.Actions = map[string]string{
+			"ui.show":     a.cliShowAvailability(g, registered),
+			"ui.mark.set": a.cliMarkSetAvailability(s, p, registered),
+		}
+		availability := a.cliUIFindAvailability(s, p, g, registered)
+		v.Actions["ui.find"] = availability
+		if req.Local && hasHistory(p) && !p.hasComparisonTable() {
+			v.Actions["ui.filter"], v.Actions["ui.background"] = availability, availability
+			if availability == "available" && p.historyFilter().reading {
+				v.Actions["ui.background"] = "view_not_ready"
+			}
+		}
+	}
+}
+
+func cliViewSearch(f *cliViewFrame) {
+	a := f.a
+	s := f.owner
+	p := f.page
+	req := f.req
+	r := f.view
+	g := f.scope
+	registered := f.registered
+	v := f.out
+	search := req.Local && slices.Contains(r.Include, "search") && g.write && registered && a.prefs.AutomationContentRead && hasHistory(p) && !p.hasComparisonTable()
+	find := slices.Contains(r.Include, "find")
+	if search || find {
+		view := a.cliUIFindView(req.Instance, s, p, g, registered)
+		if search {
+			v.Search = cliHistorySearch(s, p, view)
+		}
+		if find {
+			v.Find = &view
+		}
+	}
+}
+
+func cliViewMarks(f *cliViewFrame) {
+	a := f.a
+	s := f.owner
+	p := f.page
+	v := f.out
+	v.MarkCount = cli.MarkItemCount(a.activeCLIMarks(s, p))
 }

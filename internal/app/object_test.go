@@ -12,6 +12,7 @@ import (
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
+	"xggit/internal/feature/cli"
 )
 
 func TestObjectHistoryLatest(t *testing.T) {
@@ -179,16 +180,16 @@ func TestObjectReviewThroughReturnedAddresses(t *testing.T) {
 	a.prefs.AutomationContentRead = true
 	id, _ := a.cliInstance()
 	a.uiPost = func(f func()) { f() }
-	read := func(uri, cursor string) objectData {
+	read := func(uri, cursor string) cli.Data {
 		t.Helper()
 		raw, _ := json.Marshal(automation.ObjectRequest{Action: "read", URI: uri, Cursor: cursor})
 		resp := a.queryAutomation(t.Context(), automation.Request{Local: true, Method: "cli.object", Instance: id, Run: a.commandRun(), Protocol: automation.CLIProtocol, Arguments: raw})
 		if resp.Error != nil {
 			t.Fatalf("%s: %v", uri, resp.Error)
 		}
-		return objectMap(resp)
+		return cli.ObjectMap(resp)
 	}
-	relation := func(data objectData, key string) string {
+	relation := func(data cli.Data, key string) string {
 		t.Helper()
 		links, _ := data["relations"].(map[string]any)
 		target, _ := links[key].(string)
@@ -197,7 +198,7 @@ func TestObjectReviewThroughReturnedAddresses(t *testing.T) {
 		}
 		return target
 	}
-	item := func(data objectData) map[string]any {
+	item := func(data cli.Data) map[string]any {
 		t.Helper()
 		entries, _ := data["items"].([]any)
 		if len(entries) != 1 {

@@ -1,55 +1,19 @@
+// Cross-feature coordination. Observe history searches and submit the same navigation commands.
 package app
 
 import (
 	"fmt"
 	"strconv"
 	"time"
+	"xggit/internal/feature/cli"
 
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
-	"xggit/internal/gitread"
-	"xggit/internal/searchterm"
 )
 
-// Public indices refer to the effective terms, including a valid live locate
-// query. The wire format for stored queries is deliberately private.
-func cliTerms(ts []gitread.HistoryTerm) objectData {
-	terms, groups := []objectData{}, []objectData{}
-	for i, t := range ts {
-		v := objectData{"index": i, "field": searchterm.Alias(t.Kind), "text": t.Text, "regexp": t.Regexp, "exclude": t.Exclude}
-		if i != 0 {
-			v["join"] = "and"
-			if t.Or {
-				v["join"] = "or"
-			}
-		}
-		terms = append(terms, v)
-	}
-	for _, g := range searchterm.Groups(ts) {
-		groups = append(groups, objectData{"target": g.Target(), "first": g.First, "last": g.Last, "depth": g.Depth, "exclude": g.Negative})
-	}
-	return objectData{"expression": searchterm.Format(ts), "terms": terms, "groups": groups}
-}
-func cliFilterDescription(q gitread.Query) objectData {
-	out := cliTerms(q.Terms())
-	out["text"] = q.Text
-	if q.Kind == gitread.ExpressionKind {
-		out["text"] = out["expression"]
-	}
-	out["filters"], out["path"], out["since"], out["until"] = q.Filters, q.Path, q.Since, q.Until
-	return out
-}
-func cliProgress(out objectData, status string, progress *gitread.HistoryProgress) {
-	out["status"], out["complete"] = status, status == "complete"
-	if status == "running" {
-		if done, total := progress.Counts(); total > 0 {
-			out["termsDone"], out["termsTotal"] = done, total
-		}
-	}
-}
-func cliBackground(s *session, p *page) objectData {
+func cliBackground(s *session, p *page) cli.Data {
 	b := &p.enrich
-	out := objectData{"status": "idle", "paused": s.suspension.Paused()}
+	out := cli.Data{"status": "idle", "paused": s.suspension.Paused()}
 	if p.historyFilter().reading || !b.state.Current(p.historyIndex) {
 		return out
 	}
@@ -75,10 +39,10 @@ func cliBackground(s *session, p *page) objectData {
 	}
 	return out
 }
-func cliHistorySearch(s *session, p *page, view cliUIFindView) objectData {
-	filter := cliFilterDescription(p.timeline.Query())
+func cliHistorySearch(s *session, p *page, view cliUIFindView) cli.Data {
+	filter := cli.FilterDescription(p.timeline.Query())
 	state := p.historyFilter()
-	cliProgress(filter, state.status, p.filterProgress)
+	cli.Progress(filter, state.status, p.filterProgress)
 	if state.action == "cancel" {
 		filter["canCancel"] = true
 	}
@@ -88,7 +52,7 @@ func cliHistorySearch(s *session, p *page, view cliUIFindView) objectData {
 		filter["matchCount"] = w.Total
 	}
 	if r := p.requestedQuery; r != nil && r.Kind == "history" && r.Status != "applied" {
-		filter["requested"] = cliFilterDescription(r.Query)
+		filter["requested"] = cli.FilterDescription(r.Query)
 	}
 	if f := state.failure; f != nil {
 		filter["canRetry"] = state.action == "retry"
@@ -97,8 +61,8 @@ func cliHistorySearch(s *session, p *page, view cliUIFindView) objectData {
 		}
 	}
 	l := p.historyLocate()
-	locate := cliTerms(l.terms)
-	cliProgress(locate, l.status, l.progress)
+	locate := cli.Terms(l.terms)
+	cli.Progress(locate, l.status, l.progress)
 	if l.action == "retry" {
 		locate["canRetry"] = true
 	}
@@ -116,7 +80,7 @@ func cliHistorySearch(s *session, p *page, view cliUIFindView) objectData {
 			view.Mode = "locate"
 		}
 	}
-	return objectData{"availability": view.Availability, "mode": view.Mode, "viewToken": view.ViewToken, "filter": filter, "locate": locate, "background": cliBackground(s, p)}
+	return cli.Data{"availability": view.Availability, "mode": view.Mode, "viewToken": view.ViewToken, "filter": filter, "locate": locate, "background": cliBackground(s, p)}
 }
 
 func (a *App) cliHistoryCommand(s *session, p *page, r *automation.UIFindRequest) (string, cmdexec.Args, error) {

@@ -15,6 +15,7 @@ type availabilityContext struct {
 	page   *page
 	args   cmdexec.Args
 	source string
+	before *UIStateSnapshot // Non-nil only while answering a query.
 }
 type availabilityRule func(availabilityContext, commandDefinition) (bool, string)
 type availabilityProfile struct {

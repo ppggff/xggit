@@ -23,12 +23,12 @@ func TestCommandRegistryRejectsMissingHandlerAndMalformedContracts(t *testing.T)
 		{"unknown-target-contract", func(d *commandDefinition) { d.admission = "unchecked" }},
 		{"missing-undo-contract", func(d *commandDefinition) { d.undo = "" }},
 		{"unknown-undo-contract", func(d *commandDefinition) { d.undo = "replay-log" }},
-		{"query-with-undo", func(d *commandDefinition) { d.handler = handleQueryUiState; d.undo = "favorite" }},
+		{"query-with-undo", func(d *commandDefinition) { d.handler = featureHandler("ui.state"); d.undo = "favorite" }},
 		{"invalid-id", func(d *commandDefinition) { d.ID = "test..bad" }},
 		{"empty-title", func(d *commandDefinition) { d.Title = " " }},
 		{"missing-operation", func(d *commandDefinition) { d.action = "" }},
 		{"page-without-owner", func(d *commandDefinition) { d.page = true }},
-		{"async-query", func(d *commandDefinition) { d.handler = handleQueryUiState; d.async = true }},
+		{"async-query", func(d *commandDefinition) { d.handler = featureHandler("ui.state"); d.async = true }},
 		{"missing-decoder", func(d *commandDefinition) { d.Parameters[0].Name = "undeclaredDecoder" }},
 		{"wrong-type", func(d *commandDefinition) { d.Parameters[0].Type = "string" }},
 		{"missing-schema", func(d *commandDefinition) { d.Parameters[0].Fields = nil }},
@@ -133,7 +133,7 @@ func TestQueryKindComesFromRegisteredImplementation(t *testing.T) {
 		t.Fatal("ID name supplied implicit query route")
 	}
 	d.ID = "example.query"
-	d.handler = handleQueryUiState
+	d.handler = featureHandler("ui.state")
 	if commandDefinitionInfo(d).Kind != "query" {
 		t.Fatal("registered query lost its query property")
 	}

@@ -160,7 +160,7 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 			})
 			ast.Inspect(fn.Body, func(n ast.Node) bool {
 				if call, ok := n.(*ast.CallExpr); ok {
-					if !slices.Contains([]string{"a.UICommands", "a.automationState", "a.commandAutomationContext", "a.UICommandResult", "a.sequenceResult", "a.definitionValidation"}, nodePublicationText(call.Fun)) {
+					if !slices.Contains([]string{"a.sequenceResult", "a.definitionValidation"}, nodePublicationText(call.Fun)) {
 						issue("query invokes non-observation authority")
 					}
 				}

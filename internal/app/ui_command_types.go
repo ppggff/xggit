@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	"xggit/internal/feature/cli"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -35,9 +36,7 @@ type uiCommandRuntime struct {
 	definitions definitionRuntime
 	library     commandLibraryPanel
 	run         string
-	revision    uint64
-	fingerprint [32]byte
-	initialized bool
+	revision    cli.Revision
 	active      *cmdexec.Execution
 	activeTask  *cmdexec.Task
 	executions  map[string]*cmdexec.Execution
@@ -69,4 +68,12 @@ func (a *App) commandRun() string {
 		a.commands.run = operation.Token()
 	}
 	return a.commands.run
+}
+
+// Keep the revision with its command run. Only the masked observation,
+// before display details are restored, advances it.
+func (a *App) observeRevision(run string, observation *uiStateObservation) cmdkernel.StateToken {
+	var token cmdkernel.StateToken
+	a.commands.revision, token = a.commands.revision.Observe(run, observation)
+	return token
 }

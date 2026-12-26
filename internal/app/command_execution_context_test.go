@@ -50,7 +50,7 @@ func TestCommandExecutionObservationIncludesPublicTargetInputs(t *testing.T) {
 			for ri := range full.Repositories {
 				for pi := range full.Repositories[ri].Pages {
 					p := &full.Repositories[ri].Pages[pi]
-					keys = append(keys, pageCollections{cmdkernel.Key(p.Applied), cmdkernel.Key(p.Selected)})
+					keys = append(keys, pageCollections{Query: cmdkernel.Key(p.Applied), Selected: cmdkernel.Key(p.Selected)})
 					p.Applied = gitread.Query{}
 					p.Selected = nil
 				}
