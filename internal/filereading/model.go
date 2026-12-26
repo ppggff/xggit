@@ -82,8 +82,6 @@ func (m *Model) HasSource() bool                 { return m != nil && m.source !
 func (m *Model) HasPatch() bool                  { return m != nil && m.old != nil && m.next != nil }
 func (m *Model) Reading() filebodyview.Reading   { return copyReading(m.reading) }
 
-// Install is a value installation, with no Find/GoTo/focus or execution replay.
-func (m *Model) Install(value filebodyview.Reading) { m.reading = copyReading(value) }
 func (m *Model) Text(target string) (string, error) {
 	buffer, err := m.buffer(target)
 	if err != nil {

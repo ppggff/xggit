@@ -167,8 +167,8 @@ func TestWorkspacePolishConflictSides(t *testing.T) {
 			t.Fatal(err, tt.Texts())
 		}
 		r := wait(mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]))
-		if r.Status != "completed" || r.CommandID != "file.side" || string(s.current().raw) != item.want {
-			t.Fatal(r.CommandID, r.Status, r.Error, string(s.current().raw))
+		if r.Status != "completed" || r.CommandID != "file.side" || string(s.current().fileBody.Raw()) != item.want {
+			t.Fatal(r.CommandID, r.Status, r.Error, string(s.current().fileBody.Raw()))
 		}
 	}
 	tt.SetSize(340, 320)
@@ -180,7 +180,7 @@ func TestWorkspacePolishConflictSides(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := wait(mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]))
-	if r.CommandID != "file.side" || !strings.Contains(string(s.current().raw), "<<<<<<<") {
+	if r.CommandID != "file.side" || !strings.Contains(string(s.current().fileBody.Raw()), "<<<<<<<") {
 		t.Fatal(r.CommandID, r.Status)
 	}
 }

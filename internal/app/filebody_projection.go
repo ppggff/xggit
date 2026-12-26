@@ -43,7 +43,7 @@ func (a *App) fileBodyScene(owner *session, p *page) string {
 	return a.pageMountScene("file-body", owner, detailMountPage(p))
 }
 func (a *App) fileBodyFrameToken(owner *session, p *page) string {
-	return cmdkernel.Key([]any{a.fileBodyScene(owner, p), a.fileBodyDocumentIdentity(p), p.bodyReadingVersion, p.preview, p.zoom, p.imageFit, p.loadingSnapshot, p.fileJob.Seq, p.fileJob.Busy, p.detailJob.Seq, p.detailJob.Busy, p.primaryJob.Seq, p.primaryJob.Busy, a.readerFocus, a.prefs.Font, a.prefs.FontSize, a.prefs.Typefaces["diff"], a.prefs.Typefaces["source"], a.prefs.TabSize, a.effectiveReadingOptions(p), a.tabLayouts[p.kind].DiffSplit, a.prefs.DiffMarkerPosition, a.pageDiffContext(p)})
+	return cmdkernel.Key([]any{a.fileBodyScene(owner, p), a.fileBodyDocumentIdentity(p), p.bodyReadingVersion, p.preview, p.fileBody.Zoom(), p.fileBody.Fit(), p.loadingSnapshot, p.fileJob.Seq, p.fileJob.Busy, p.detailJob.Seq, p.detailJob.Busy, p.primaryJob.Seq, p.primaryJob.Busy, a.readerFocus, a.prefs.Font, a.prefs.FontSize, a.prefs.Typefaces["diff"], a.prefs.Typefaces["source"], a.prefs.TabSize, a.effectiveReadingOptions(p), a.tabLayouts[p.kind].DiffSplit, a.prefs.DiffMarkerPosition, a.pageDiffContext(p)})
 }
 func (a *App) fileBodyFrameValid(frame fileBodyFrame) bool {
 	return !a.closing && frame.owner != nil && frame.page != nil && a.current() == frame.owner && frame.owner.current() == frame.page && frame.preview == frame.page.preview && frame.scene == a.fileBodyScene(frame.owner, frame.page) && frame.guard.Matches(a.liveHistoryGuard(frame.owner, frame.page)) && frame.document == a.fileBodyDocumentIdentity(frame.page) && frame.token == a.fileBodyFrameToken(frame.owner, frame.page)
@@ -83,7 +83,7 @@ func (a *App) projectFileBodyText(c *ui.Context, owner *session, p *page) (fileB
 	}
 	pageOptions := a.effectiveReadingOptions(p)
 	family, size := typeface.Of(a.prefs.Typefaces, values.Kind, a.prefs.Font, a.prefs.FontSize)
-	options := filebodyview.Options{FontFamily: family, FontSize: size, TabSize: a.prefs.TabSize, Layout: pageOptions.Layout, Wrap: pageOptions.Wrap, SourceWrap: pageOptions.SourceWrap, ShowWhitespace: pageOptions.ShowWhitespace, NativeDiffMarkers: a.prefs.DiffMarkerPosition == preferences.MarkersNative, Theme: *a.colors.Code(c.Theme()), DynamicHunks: p.diffHeaders != nil, ExpansionLines: 20, ContextLines: 3, UpIcon: appIcons["up"], DownIcon: appIcons["down"], CloseIcon: appIcons["close"]}
+	options := filebodyview.Options{FontFamily: family, FontSize: size, TabSize: a.prefs.TabSize, Layout: pageOptions.Layout, Wrap: pageOptions.Wrap, SourceWrap: pageOptions.SourceWrap, ShowWhitespace: pageOptions.ShowWhitespace, NativeDiffMarkers: a.prefs.DiffMarkerPosition == preferences.MarkersNative, Theme: *a.colors.Code(c.Theme()), DynamicHunks: p.fileBody.Headers() != nil, ExpansionLines: 20, ContextLines: 3, UpIcon: appIcons["up"], DownIcon: appIcons["down"], CloseIcon: appIcons["close"]}
 	options.DiffSplitPercent = a.layoutSize("diff-sides", p)
 	if values.Kind == "diff" && p.hasDiff() {
 		commits := p.comparison().Commits()

@@ -55,7 +55,7 @@ func TestFilesViewFilterCandidateAndNativeSubmitUseCommands(t *testing.T) {
 func TestFilesViewPreparedLayoutUsesLatestFilterAndCapturedBinding(t *testing.T) {
 	a, p, wait := readingFixture(t, "sha256")
 	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
-	oldFile, oldCode, model := p.currentPath, p.body, p.files.Directory()
+	oldFile, oldCode, model := p.currentPath, p.fileBody.Model(), p.files.Directory()
 	q := fileSelectionQueue(a)
 	r := a.ExecuteUICommand(a.pageCommandRequest("files.layout", `{"mode":"list"}`))
 	state := a.UIState().Repositories[0].Pages[0].FilesView
@@ -67,7 +67,7 @@ func TestFilesViewPreparedLayoutUsesLatestFilterAndCapturedBinding(t *testing.T)
 	a.prefs.GitExecutable = "/missing/git-after-files-admission"
 	fileSelectionApply(t, q)
 	done, _ := a.UICommandResult(r.RequestID)
-	if done.Status != "completed" || !p.files.Options().Flat() || !p.files.Options().Whole() || p.files.Options().Filter() != "你好" || p.currentPath != oldFile || p.body != oldCode || *done.Tasks[0].Binding != bound {
+	if done.Status != "completed" || !p.files.Options().Flat() || !p.files.Options().Whole() || p.files.Options().Filter() != "你好" || p.currentPath != oldFile || p.fileBody.Model() != oldCode || *done.Tasks[0].Binding != bound {
 		t.Fatal("prepared view lost filter/reader/binding", done)
 	}
 	effect := done.Receipts[0].Effects[0]
@@ -89,7 +89,7 @@ func TestFilesViewFailureCancellationAndReplacementKeepAppliedLayout(t *testing.
 		t.Run(kind, func(t *testing.T) {
 			a, p, wait := readingFixture(t)
 			readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
-			oldFile, oldCode, oldModel := p.currentPath, p.body, p.files.Directory()
+			oldFile, oldCode, oldModel := p.currentPath, p.fileBody.Model(), p.files.Directory()
 			q := fileSelectionQueue(a)
 			if kind == "failure" {
 				// Leave the already-published root/content in memory, but make the
@@ -123,7 +123,7 @@ func TestFilesViewFailureCancellationAndReplacementKeepAppliedLayout(t *testing.
 			if kind == "failure" {
 				want = "failed"
 			}
-			if done.Status != want || p.files.Options().Flat() || p.files.Options().Whole() || p.currentPath != oldFile || p.body != oldCode || p.files.Directory() != oldModel || len(done.Receipts) != 0 || p.files.Reading().Folder != "" {
+			if done.Status != want || p.files.Options().Flat() || p.files.Options().Whole() || p.currentPath != oldFile || p.fileBody.Model() != oldCode || p.files.Directory() != oldModel || len(done.Receipts) != 0 || p.files.Reading().Folder != "" {
 				t.Fatal("failed/canceled view partially applied", done)
 			}
 		})

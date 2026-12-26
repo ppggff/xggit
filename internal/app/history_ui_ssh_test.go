@@ -123,7 +123,7 @@ func TestHistoryUIRealSSHFailureRetryCancelAndFrozenRowArtifact(t *testing.T) {
 	artifact := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
 	artifact = waitReadLifecycle(t, a, q, artifact)
 	result := s.current()
-	if artifact.CommandID != "artifact.open" || artifact.Status != "completed" || result == p || result.commit.OID != target.OID || result.Comparison.New != target.OID || len(result.raw) == 0 {
+	if artifact.CommandID != "artifact.open" || artifact.Status != "completed" || result == p || result.commit.OID != target.OID || result.Comparison.New != target.OID || len(result.fileBody.Raw()) == 0 {
 		t.Fatal("actual frozen row artifact lost target", artifact.Status, artifact.Error, result.kind, result.Comparison)
 	}
 	t.Log("headless SDK history + owned real SSH: failure/retry, original read cancellation/late guard/PID release, actual bound selected detail, frozen row copy and artifact; remote Git fingerprint unchanged")

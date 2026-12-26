@@ -1,7 +1,6 @@
 package app
 
 import (
-	"maps"
 	"slices"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
@@ -65,24 +64,12 @@ func rememberDetail(p *page) {
 
 		files: p.shownFiles(), filesHidden: p.filesHidden, detailsHidden: p.detailsHidden,
 
-		body: p.body.Clone(), bodyDocumentVersion: p.bodyDocumentVersion, bodyReadingVersion: p.bodyReadingVersion,
-		bodyImageData: p.bodyImageData, raw: p.raw,
-		diffHeaders: p.diffHeaders, fullContext: p.fullContext, diffContext: p.diffContext, diffSize: p.diffSize,
-		module: p.module, largeFile: p.largeFile, fileSize: p.fileSize, message: p.message,
-		zoom: p.zoom, imageFit: p.imageFit, imageX: p.imageX, imageY: p.imageY,
-		markdownInstance: p.markdownInstance, md: p.md, diagramModes: maps.Clone(p.diagramModes),
-		artifactKind: p.artifactKind, artifactName: p.artifactName,
+		fileBody: p.fileBody.Shown(p.fileBodyReadingValue()), bodyDocumentVersion: p.bodyDocumentVersion, bodyReadingVersion: p.bodyReadingVersion,
+		message: p.message, markdownInstance: p.markdownInstance, md: p.md,
 	}
 	if p.readingOptions != nil {
 		options := *p.readingOptions
 		snapshot.readingOptions = &options
-	}
-	if p.toc != nil {
-		toc := *p.toc
-		snapshot.toc = &toc
-	}
-	if snapshot.body != nil {
-		snapshot.body.Install(p.fileBodyReadingValue())
 	}
 	for id := range p.selected.All() {
 		snapshot.selected.Add(id)

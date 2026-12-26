@@ -26,7 +26,6 @@ const (
 	availableBase           feature.AvailabilityID = feature.AvailableBase
 	availableObservation    feature.AvailabilityID = feature.AvailableObservation
 	availableOutput         feature.AvailabilityID = "command-output"
-	availableContent        feature.AvailabilityID = "content"
 	availableCatalogClosure feature.AvailabilityID = "catalog-closure"
 	availableCatalogEdit    feature.AvailabilityID = "catalog-edit"
 	availableAnyTask        feature.AvailabilityID = "any-task"
@@ -47,7 +46,6 @@ const (
 	availableQueryRetry     feature.AvailabilityID = "query-retry"
 	availableModal          feature.AvailabilityID = "workspace-modal"
 	availablePresentation   feature.AvailabilityID = "reading-presentation"
-	availableDiff           feature.AvailabilityID = "diff-context"
 	availableBack           feature.AvailabilityID = "back"
 	availableForward        feature.AvailabilityID = "forward"
 	availableUndo           feature.AvailabilityID = "undo"
@@ -114,7 +112,6 @@ func buildCommandAvailabilityProfiles() map[feature.AvailabilityID]availabilityP
 			}
 			return ""
 		}), closing, owner, window}},
-		availableContent:        {rules: []availabilityRule{closing, availabilityCheck(func(a availabilityContext, _ commandDefinition) string { return a.contentCommandDisabled() }), owner, window}},
 		availableCatalogClosure: terminal(func(a availabilityContext, _ commandDefinition) string { return a.catalogChangeDisabled() }),
 		availableCatalogEdit:    {rules: []availabilityRule{closing, availabilityCheck(func(a availabilityContext, _ commandDefinition) string { return a.catalogChangeDisabled() }), owner}},
 		availableAnyTask: terminal(func(a availabilityContext, _ commandDefinition) string {
@@ -215,13 +212,6 @@ func buildCommandAvailabilityProfiles() map[feature.AvailabilityID]availabilityP
 		availableModal:      base(availabilityCheck(availableModalTarget)),
 		availablePresentation: base(availabilityCheck(func(a availabilityContext, d commandDefinition) string {
 			return a.readingPresentationAvailability(d.ID, a.page)
-		})),
-		availableDiff: base(availabilityCheck(func(a availabilityContext, _ commandDefinition) string {
-			p := a.page
-			if !p.hasDiff() || p.fileJob.Busy || p.detailJob.Busy || p.preview != 0 {
-				return "请先打开文本 Diff"
-			}
-			return ""
 		})),
 		availableBack: base(availabilityCheck(func(a availabilityContext, _ commandDefinition) string {
 			if !a.owner.navigation.can(-1) {

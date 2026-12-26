@@ -237,17 +237,17 @@ func (a *App) fileView(c *ui.Context, s *session, p *page) {
 func (a *App) bindFileBodySource(f fileBodyFrame) {
 	p := f.page
 	p.bodySource = pageSource[filebodyui.Source]{native: a.fileBodyUI.Source(f.scene), owner: p, scene: f.scene, document: f.document}
-	p.bodySourceModel = p.body
+	p.bodySourceModel = p.fileBody.Model()
 	p.bodyRepoLifetime, p.bodyPageLifetime = f.repoLifetime, f.pageLifetime
 }
 
 func (a *App) revealCommentLine(p *page, side string, number int) {
-	mapping := filebodyview.CommentLines(p.body.Document(), side == "old")
+	mapping := filebodyview.CommentLines(p.fileBody.Model().Document(), side == "old")
 	for i, line := range mapping {
 		if line == number {
-			after, err := p.body.PlanReader(side, readingcontrol.Request{Mode: "goto.apply", Line: fmt.Sprint(i + 1), HasLine: true}, p.body.Reading(), a.fileBodyDiffOptions(p))
+			after, err := p.fileBody.Model().PlanReader(side, readingcontrol.Request{Mode: "goto.apply", Line: fmt.Sprint(i + 1), HasLine: true}, p.fileBody.Reading(), a.fileBodyDiffOptions(p))
 			if err == nil {
-				p.body.Install(after)
+				p.fileBody = p.fileBody.WithReading(after)
 				p.bodyReadingVersion++
 				p.bodyDelivery = filebodyview.Delivery{Kind: "reveal", Version: p.bodyReadingVersion}
 			}

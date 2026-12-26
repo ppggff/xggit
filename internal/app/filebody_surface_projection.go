@@ -52,7 +52,7 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 		return a.projectArtifactSurface(c, f), nil
 	}
 	text := func(key string) string { return tr(c, key) }
-	v := filebodyview.Surface{Path: p.currentPath, PathHint: p.files.Hint(p.currentPath), BasePath: filepath.Base(p.currentPath), Loading: p.loadingSnapshot, FileMenuLabel: text("文件操作"), SeparatorLabel: text("文件工具栏分隔线"), Zoom: p.zoom, ImageX: p.imageX, ImageY: p.imageY, Markdown: p.preview == 2 && p.md != nil && strings.EqualFold(filepath.Ext(p.currentPath), ".md"), TOC: p.preview == 2 && p.md != nil && strings.EqualFold(filepath.Ext(p.currentPath), ".md"), HasImage: p.preview == 2 && p.hasImage()}
+	v := filebodyview.Surface{Path: p.currentPath, PathHint: p.files.Hint(p.currentPath), BasePath: filepath.Base(p.currentPath), Loading: p.loadingSnapshot, FileMenuLabel: text("文件操作"), SeparatorLabel: text("文件工具栏分隔线"), Zoom: p.fileBody.Zoom(), ImageX: p.fileBody.X(), ImageY: p.fileBody.Y(), Markdown: p.preview == 2 && p.md != nil && strings.EqualFold(filepath.Ext(p.currentPath), ".md"), TOC: p.preview == 2 && p.md != nil && strings.EqualFold(filepath.Ext(p.currentPath), ".md"), HasImage: p.preview == 2 && p.hasImage()}
 	if v.Path == "" {
 		v.BasePath = ""
 	}
@@ -63,7 +63,7 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 			v.FileStats = fmt.Sprintf("+%d −%d", file.Stats.Added, file.Stats.Deleted)
 		}
 	}
-	v.ImageData = p.bodyImageData
+	v.ImageData = p.fileBody.Image()
 	v.Panel = f.control(text("文件"), text("显示/收起文件栏"), "panel", "layout.panel", cmdexec.Args{Panel: "files", Visible: cmdexec.Bool(p.filesHidden)}, false, p.filesHidden)
 	path := f.item(text("复制文件路径"), "clipboard.copy", cmdexec.Args{Kind: "path", Target: p.currentPath}, p.currentPath == "", false)
 	if request, ok := f.requests[path.Key]; ok {
@@ -77,7 +77,7 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 	}
 	v.CopyHeaderLabel, v.CopySectionLabel = text("复制完整段落标题"), text("复制函数上下文")
 
-	if p.module == nil && !p.largeFile {
+	if p.fileBody.Module() == nil && !p.fileBody.Large() {
 		for _, view := range availableReadingViews(p) {
 			label := map[string]string{"diff": "Diff", "source": text("源码"), "preview": text("预览")}[view]
 			index := map[string]int{"diff": 0, "source": 1, "preview": 2}[view]
@@ -90,7 +90,7 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 		blameRev, blamePath := fileSource(p.repo, p.Comparison, p.file, p.Scope, side)
 		return []filebodyview.MenuItem{
 			f.item(text("文件历史"), "file.history", cmdexec.Args{Path: historyPath, Revision: historyRev}, !fileNavigationTarget(p.repo, historyRev, historyPath), false),
-			f.item("Blame", "file.blame", cmdexec.Args{Path: blamePath, Revision: blameRev}, !fileNavigationTarget(p.repo, blameRev, blamePath) || p.file.Mode == "160000" || p.file.Status == "submodule" || p.module != nil, false),
+			f.item("Blame", "file.blame", cmdexec.Args{Path: blamePath, Revision: blameRev}, !fileNavigationTarget(p.repo, blameRev, blamePath) || p.file.Mode == "160000" || p.file.Status == "submodule" || p.fileBody.Module() != nil, false),
 		}
 	}
 	v.FileMenu = actions(fileNavigationSide(p))
@@ -176,7 +176,7 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 			}
 		}
 	}
-	v.HideContent = p.fileJob.Busy && !hasDisplayedFile(p) || p.fileJob.Err != "" && !p.hasDiff() && !p.hasSource() && p.module == nil && !p.hasImage() || p.files.Len() == 0
+	v.HideContent = p.fileJob.Busy && !hasDisplayedFile(p) || p.fileJob.Err != "" && !p.hasDiff() && !p.hasSource() && p.fileBody.Module() == nil && !p.hasImage() || p.files.Len() == 0
 	if p.message == "新增空文件 · 0 字节" || p.message == "删除空文件 · 0 字节" || p.message == "二进制文件 · 无文本差异预览" {
 		v.HideContent = true
 		v.Views = nil
@@ -189,33 +189,33 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 		v.HideContent = true
 		v.Message = ""
 	}
-	if p.module != nil {
+	if p.fileBody.Module() != nil {
 		a.projectFileBodyModule(c, &f, &v)
 	}
-	if p.largeFile {
-		v.LargeNotice = fmt.Sprintf(text("所选版本 · %s"), previewSize(c, p.fileSize))
+	if p.fileBody.Large() {
+		v.LargeNotice = fmt.Sprintf(text("所选版本 · %s"), previewSize(c, p.fileBody.Size()))
 		label := text("加载此文件")
-		if p.diffSize > p.fileSize {
-			v.SelectedSize = fmt.Sprintf(text("比较涉及的最大文件 · %s"), previewSize(c, p.diffSize))
+		if p.fileBody.DiffSize() > p.fileBody.Size() {
+			v.SelectedSize = fmt.Sprintf(text("比较涉及的最大文件 · %s"), previewSize(c, p.fileBody.DiffSize()))
 		}
-		if max(p.diffSize, p.fileSize) > gitread.MaxOutput {
-			if p.fileSize > gitread.MaxOutput {
+		if max(p.fileBody.DiffSize(), p.fileBody.Size()) > gitread.MaxOutput {
+			if p.fileBody.Size() > gitread.MaxOutput {
 				v.LimitNotice = text("所选文件超过 32 MiB，无法在此查看器中加载")
 			} else {
 				label = text("加载所选源码")
 				v.LimitNotice = text("比较超过 32 MiB，仍可单独查看所选版本")
 			}
 		}
-		if p.fileSize <= gitread.MaxOutput {
+		if p.fileBody.Size() <= gitread.MaxOutput {
 			v.Load = f.control(label, label, "", "file.load", cmdexec.Args{}, p.loadingSnapshot || p.fileJob.Busy, false)
 		}
 	}
 	if v.HasImage {
 		v.PreviewLabel = text("预览")
 		v.ResetLabel = text("重置")
-		v.ImageFit = p.imageFit
-		v.Fit = f.control(text("适合窗口"), text("适合窗口"), "", "image.zoom", cmdexec.Args{Direction: "fit"}, false, p.imageFit)
-		v.ZoomReset = f.control(fmt.Sprintf("%.0f%%", p.zoom*100), text("重置预览比例"), "", "image.zoom", cmdexec.Args{Direction: "reset"}, false, false)
+		v.ImageFit = p.fileBody.Fit()
+		v.Fit = f.control(text("适合窗口"), text("适合窗口"), "", "image.zoom", cmdexec.Args{Direction: "fit"}, false, p.fileBody.Fit())
+		v.ZoomReset = f.control(fmt.Sprintf("%.0f%%", p.fileBody.Zoom()*100), text("重置预览比例"), "", "image.zoom", cmdexec.Args{Direction: "reset"}, false, false)
 		v.ZoomIn = f.control(text("放大"), "", "", "image.zoom", cmdexec.Args{Direction: "in"}, false, false)
 		v.ZoomOut = f.control(text("缩小"), "", "", "image.zoom", cmdexec.Args{Direction: "out"}, false, false)
 	}
@@ -233,7 +233,7 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 }
 func (a *App) projectFileBodyModule(c *ui.Context, f *fileBodyFrame, v *filebodyview.Surface) {
 	p := f.page
-	info := p.module
+	info := p.fileBody.Module()
 	text := func(key string) string {
 		if p.repo.Endpoint.Host != "" {
 			if replacement := map[string]string{"本地未初始化": "远端未初始化", "本地 HEAD：": "远端 HEAD：", "本地有未提交改动": "远端有未提交改动", "记录的提交在本地不可用": "记录的提交在远端不可用", "打开本地子模块": "打开远端子模块"}[key]; replacement != "" {
@@ -272,21 +272,21 @@ func (a *App) projectFileBodyModule(c *ui.Context, f *fileBodyFrame, v *filebody
 func (a *App) projectArtifactSurface(c *ui.Context, f fileBodyFrame) fileBodyFrame {
 	p := f.page
 	label := tr(c, "统一 Diff")
-	if p.artifactKind == "patch" {
+	if p.fileBody.ArtifactKind() == "patch" {
 		label = tr(c, "比较 Patch")
-	} else if p.artifactKind == "mail-patch" {
+	} else if p.fileBody.ArtifactKind() == "mail-patch" {
 		label = tr(c, "提交 Patch")
 	}
 	title := label + " · " + a.short(p.Comparison.Old) + " → " + a.short(p.Comparison.New)
 	v := filebodyview.Surface{Path: title, BasePath: title, Loading: p.loadingSnapshot, HideContent: !p.hasSource()}
-	if p.artifactKind == "mail-patch" && p.commit.OID != "" && p.commit.OID == p.Comparison.New {
+	if p.fileBody.ArtifactKind() == "mail-patch" && p.commit.OID != "" && p.commit.OID == p.Comparison.New {
 		v.ArtifactSummary = strings.TrimSpace(p.commit.Subject())
 		if name := strings.TrimSpace(p.commit.Author); name != "" && v.ArtifactSummary != "" {
 			v.ArtifactSummary = name + " · " + v.ArtifactSummary
 		}
 	}
 	v.Previous = f.control(tr(c, "复制全部"), tr(c, "复制全部"), "copy", "clipboard.copy", cmdexec.Args{Kind: "artifact"}, p.fileJob.Busy || !p.hasSource(), false)
-	v.Next = f.control(tr(c, "导出文件"), tr(c, "导出文件"), "export", "artifact.export", cmdexec.Args{Revision: clipboardKey(string(p.raw))}, a.exports.Slot().Busy || p.fileJob.Busy || !p.hasSource() && p.raw == nil, false)
+	v.Next = f.control(tr(c, "导出文件"), tr(c, "导出文件"), "export", "artifact.export", cmdexec.Args{Revision: clipboardKey(p.fileBody.Text())}, a.exports.Slot().Busy || p.fileJob.Busy || !p.hasSource() && !p.fileBody.Loaded(), false)
 	if p.fileJob.Err != "" {
 		v.Error, v.ErrorTip = jobErrorFor(c, &p.fileJob), p.fileJob.Err
 	}

@@ -133,7 +133,8 @@ func (h comparisonHost) ShowCompared() {
 		p.installTarget(visit.Target)
 		p.pageState = p.withCommit(visit.Commit).withMode(saved.Mode)
 		p.parent = saved.Parent
-		p.infoOpen, p.fullContext, p.diffContext = saved.InfoOpen, saved.FullContext, saved.DiffContext
+		p.infoOpen = saved.InfoOpen
+		p.fileBody = p.fileBody.WithContext(saved.DiffContext, saved.FullContext)
 		p.files = p.files.Viewed(saved.savedFiles(), saved.Comparison)
 		next := detailTarget{selected: true, path: visit.Path}
 		if next.path != "" {

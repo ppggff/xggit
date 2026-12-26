@@ -4,29 +4,27 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
-	"math"
-	"path/filepath"
+
 	"strconv"
 	"strings"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/body"
 	"xggit/internal/feature/compare"
-	"xggit/internal/filebodyview"
-	"xggit/internal/filecontent"
+
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 	"xggit/internal/preferences"
 	"xggit/internal/searchterm"
 	"xggit/internal/tablecolumns"
-	viewstate "xggit/internal/viewstate"
 
 	"github.com/egoist/mygo/ui"
 )
 
 func readingPresentationCommand(id string) bool {
 	switch id {
-	case "history.columns", "diff.context", "diff.expand", "markdown.diagram", "layout.resize", "layout.reset", "editor.configure", "layout.panel", "layout.detail", "file.view", "search.input", "history.background", "history.find", "page.top", "image.zoom", "markdown.toc", "diff.navigate":
+	case "history.columns", "layout.resize", "layout.reset", "editor.configure", "layout.panel", "layout.detail", "search.input", "history.background", "history.find", "page.top":
 		return true
 	}
 	return false
@@ -43,12 +41,6 @@ func editorPresentation(p prefs) feature.PresentationSummary {
 		columns = 1
 	}
 	return feature.PresentationSummary{Kind: "editor", Value: preferences.DiffContext(p.DiffContext), Wrap: p.Wrap, SourceWrap: preferences.SourceWraps(p.Wrap, p.SourceWrap), Whitespace: p.ShowWhitespace, Columns: columns, TabWidth: p.TabSize}
-}
-func markdownPresentation(p *page) feature.PresentationSummary {
-	v := textPresentation("markdown", "filter", p.toc.filter)
-	v.Path, v.Revision = p.currentPath, p.sourceRev
-	v.Visible, v.HeadingCount, v.Target = p.toc.open, len(p.toc.Headings), p.toc.target
-	return v
 }
 
 // Validation and planning are pure. The swap runs only inside kernel.commit;
@@ -121,8 +113,7 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 			swap = func() {
 				p.readingOptions = &value
 				if args.Context != "" {
-					p.diffContext = args.Context
-					p.fullContext = args.Context == "full"
+					p.fileBody = p.fileBody.WithContext(args.Context, args.Context == "full")
 				}
 				a.configurePageDiff(p)
 			}
@@ -223,41 +214,6 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 		before, after = feature.ColumnsPresentation("history-columns", tablecolumns.Columns(tab.Primary)), feature.ColumnsPresentation("history-columns", tablecolumns.Columns(layout))
 		tab.Primary = layout
 		swap = func() { a.setTabLayout(p.kind, tab) }
-	case "markdown.diagram":
-		if p.toc == nil || p.md == nil || p.preview != 2 {
-			return fail("请先打开 Markdown 预览")
-		}
-		var diagram *filecontent.CodeBlock
-		for _, item := range p.toc.Diagrams {
-			if strconv.Itoa(item.Index) == args.Target {
-				copy := item
-				diagram = &copy
-				break
-			}
-		}
-		if diagram == nil || args.Revision != "" && args.Revision != diagram.Key {
-			return fail("图表内容已变化，请重新查询")
-		}
-		if args.Mode != "graph" && args.Mode != "source" {
-			return fail("未知图表显示模式")
-		}
-		key := diagramModeKey(diagram.Index, diagram.Key)
-		if args.Mode == "source" && p.diagramModes[key] != "source" && len(p.diagramModes) >= 128 {
-			return fail("图表阅读状态已达到128项，请先将其他图表切回图形")
-		}
-		before = feature.PresentationSummary{Kind: "diagram-mode", Field: key, Value: diagramMode(p, diagram.Index, diagram.Key), Path: p.currentPath, Revision: p.sourceRev}
-		after = before
-		after.Value = args.Mode
-		swap = func() {
-			if p.diagramModes == nil {
-				p.diagramModes = map[string]string{}
-			}
-			if args.Mode == "graph" {
-				delete(p.diagramModes, key)
-			} else {
-				p.diagramModes[key] = "source"
-			}
-		}
 	case "layout.panel":
 		before = feature.PresentationSummary{Kind: "panel", Field: args.Panel, DetailsVisible: !p.detailsHidden, FilesVisible: !p.filesHidden, Focused: p.detailFocus}
 		var shown compare.State
@@ -338,146 +294,15 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 				p.compare = shown
 			}
 		}
-	case "layout.detail", "file.view":
+	case "layout.detail":
 		if reason := readingPageDisabled(p, id); reason != "" {
 			return fail(reason)
 		}
 		before = feature.PresentationSummary{Kind: id, DetailsVisible: !p.detailsHidden, Focused: p.detailFocus, Value: []string{"diff", "source", "preview"}[min(max(p.preview, 0), 2)]}
 		after = before
 		after.DetailsVisible = true
-		if id == "layout.detail" {
-			after.Focused = *args.Expanded
-			swap = func() { a.cancelKeyboardTransfer(); p.detailFocus = *args.Expanded; p.detailsHidden = false }
-		} else {
-			switch args.Mode {
-			case "preview":
-				if !renderedPreviewAvailable(p) {
-					return fail("此文件没有可用的渲染预览")
-				}
-			case "source":
-				if !p.hasSource() {
-					return fail("此文件没有可用的文本源码")
-				}
-			case "diff":
-				if !p.hasDiff() {
-					return fail("此文件没有可用的文本 Diff")
-				}
-			}
-			after.Value = args.Mode
-			swap = func() {
-				a.cancelKeyboardTransfer()
-				next := map[string]int{"diff": 0, "source": 1, "preview": 2}[args.Mode]
-				if p.preview != next {
-					p.captureBodyComponentPose()
-					p.bodyReadingVersion++
-					p.bodyDelivery = filebodyview.Delivery{}
-					p.pageState = p.withPreview(next)
-				}
-				p.detailsHidden = false
-				rememberDetail(p)
-			}
-		}
-	case "image.zoom":
-		if !p.hasImage() || p.preview != 2 || p.fileJob.Busy || p.detailJob.Busy || p.primaryJob.Busy {
-			return fail("请先打开图片预览")
-		}
-		before = feature.PresentationSummary{Kind: "image", Path: p.currentPath, Revision: p.sourceRev, Zoom: p.zoom, ImageFit: p.imageFit}
-		after = before
-		after.ImageFit = false
-		// When leaving fit mode, step from the actual mounted image rather
-		// than the last manual zoom, which may be much larger or smaller.
-		scale := p.zoom
-		if p.imageFit && (args.Direction == "in" || args.Direction == "out") {
-			if pose, ok := p.fileBodyComponentPose(); ok && pose.FittedZoom > 0 && viewstate.ValidCoordinate(float64(pose.FittedZoom)) {
-				scale = pose.FittedZoom
-			}
-		}
-		switch args.Direction {
-		case "fit":
-			after.ImageFit = true
-		case "in":
-			if scale >= 4 {
-				after = before
-			} else {
-				after.Zoom = max(.25, min(4, scale*1.25))
-			}
-		case "out":
-			if scale <= .25 {
-				after = before
-			} else {
-				after.Zoom = min(4, max(.25, scale/1.25))
-			}
-		case "reset":
-			after.Zoom = 1
-		case "set":
-			n, e := strconv.ParseFloat(args.Value, 32)
-			if e != nil || math.IsNaN(n) || math.IsInf(n, 0) || n < .25 || n > 4 {
-				return fail("图片缩放须为 0.25 到 4")
-			}
-			after.Zoom = float32(n)
-		}
-		if args.Direction != "set" && args.Value != "" {
-			return fail("仅设置缩放时接受数值")
-		}
-		swap = func() { p.zoom, p.imageFit = after.Zoom, after.ImageFit }
-	case "markdown.toc":
-		if p.preview != 2 || p.toc == nil || p.md == nil || !strings.EqualFold(filepath.Ext(p.currentPath), ".md") || p.fileJob.Busy || p.detailJob.Busy || p.primaryJob.Busy {
-			return fail("请先打开 Markdown 预览")
-		}
-		if args.Visible == nil && args.Query == nil && args.Target == "" {
-			return fail("请指定目录显示、过滤或标题")
-		}
-		before = markdownPresentation(p)
-		after = before
-		filter := p.toc.filter
-		target := p.toc.target
-		if args.Visible != nil {
-			after.Visible = *args.Visible
-		}
-		if args.Query != nil {
-			filter = *args.Query
-			v := textPresentation("markdown", "filter", filter)
-			after.TextKey, after.Bytes = v.TextKey, v.Bytes
-		}
-		if args.Target != "" {
-			n, e := strconv.Atoi(args.Target)
-			found := false
-			for _, h := range p.toc.Headings {
-				found = found || h.Start == n
-			}
-			if e != nil || !found {
-				return fail("标题已变化，请重新查询")
-			}
-			if args.Visible != nil && *args.Visible {
-				return fail("跳转标题时目录将关闭")
-			}
-			target = n
-			after.Target = n
-			after.Visible = false
-		}
-		swap = func() { p.toc.open = after.Visible; p.toc.filter = filter; p.toc.target = target }
-	case "diff.navigate":
-		if !p.hasDiff() || p.preview != 0 || p.fileJob.Busy || p.detailJob.Busy || p.primaryJob.Busy {
-			return fail("请先打开文本 Diff")
-		}
-		pose := p.fileBodyReadingValue()
-		current, _ := p.body.CurrentHunk(pose, a.fileBodyDiffOptions(p).Layout)
-		next := current + 1
-		if args.Direction == "previous" {
-			next = max(0, current-1)
-		}
-		before = feature.PresentationSummary{Kind: "diff-navigation", Path: p.currentPath, Revision: p.sourceRev, Target: current}
-		after = before
-		after.Target = next
-		nextReading, planErr := p.body.PlanHunk(next, pose)
-		if planErr != nil {
-			return fail(planErr.Error())
-		}
-		swap = func() {
-			p.body.Install(nextReading)
-			p.bodyReadingVersion++
-			p.bodyDelivery = filebodyview.Delivery{Kind: "reveal", Version: p.bodyReadingVersion}
-		}
+		after.Focused = *args.Expanded
+		swap = func() { a.cancelKeyboardTransfer(); p.detailFocus = *args.Expanded; p.detailsHidden = false }
 	case "search.input":
 		return a.searchInputPlan(p, args)
 	case "page.top":
@@ -658,9 +483,6 @@ func (a *App) searchInputPlan(p *page, args cmdexec.Args) (before, after feature
 	return
 }
 func (a *App) applyReadingPresentation(e *cmdexec.Execution, v *readLifecycleIntent) error {
-	if v.diff != nil {
-		return a.applyDiffReading(v)
-	}
 	if a.closing || !v.application && !v.guard.Matches(a.liveOpenPageGuard(v.owner, v.origin)) {
 		return fmt.Errorf("阅读目标已变化，请重新选择")
 	}
@@ -695,7 +517,7 @@ func (a *App) applyReadingPresentation(e *cmdexec.Execution, v *readLifecycleInt
 		}
 	}
 	kind := "reading.presentation.applied"
-	if v.id == "diff.navigate" || v.id == "markdown.toc" && v.args.Target != "" || v.id == "search.input" && after.Kind == "filter-focus" {
+	if v.id == "search.input" && after.Kind == "filter-focus" {
 		kind = "reading.navigation.requested"
 	}
 	if !a.publishReadModel(e, kind, cmdkernel.Target{Facts: cmdkernel.Facts{feature.PresentationFact.Of(&before)}}, cmdkernel.Target{Facts: cmdkernel.Facts{feature.PresentationFact.Of(&after)}}, swap) {
@@ -722,66 +544,10 @@ func (a *App) invokeReadingPresentation(p *page, id, source string, args cmdexec
 	return a.invokeCommand(id, source, args)
 }
 
-type UIMarkdownHeading struct {
-	Position int    `json:"position"`
-	Level    int    `json:"level"`
-	Title    string `json:"title"`
-}
-type UIMarkdownDiagram struct {
-	Mode  string `json:"mode"`
-	Index int    `json:"index"`
-	Bytes int    `json:"bytes"`
-	Key   string `json:"key"`
-}
-type UIMarkdownCodeBlock struct {
-	Index    int    `json:"index"`
-	Bytes    int    `json:"bytes"`
-	Key      string `json:"key"`
-	Language string `json:"language"`
-	Open     bool   `json:"open"`
-}
-type UIMarkdownState struct {
-	CodeBlocks        []UIMarkdownCodeBlock `json:"codeBlocks"`
-	CodeBlockCount    int                   `json:"codeBlockCount"`
-	CodeBlocksOmitted int                   `json:"codeBlocksOmitted"`
-	Diagrams          []UIMarkdownDiagram   `json:"diagrams"`
-	DiagramCount      int                   `json:"diagramCount"`
-	DiagramsOmitted   int                   `json:"diagramsOmitted"`
-	Open              bool                  `json:"open"`
-	Filter            string                `json:"filter"`
-	Count             int                   `json:"headingCount"`
-	Omitted           int                   `json:"omitted"`
-	PendingTarget     int                   `json:"pendingTarget"`
-	Headings          []UIMarkdownHeading   `json:"headings"`
-}
+type UIMarkdownState = body.UIMarkdownState
 
-func markdownUIState(p *page) *UIMarkdownState {
-	if p.toc == nil {
-		return nil
-	}
-	v := &UIMarkdownState{Open: p.toc.open, Filter: p.toc.filter, Count: len(p.toc.Headings), PendingTarget: p.toc.target, Headings: []UIMarkdownHeading{}}
-	for _, h := range p.toc.Headings[:min(128, len(p.toc.Headings))] {
-		r := []rune(h.Title)
-		if len(r) > 256 {
-			r = r[:256]
-		}
-		v.Headings = append(v.Headings, UIMarkdownHeading{h.Start, h.Level, string(r)})
-	}
-	v.CodeBlockCount = len(p.toc.Blocks)
-	v.CodeBlocks = []UIMarkdownCodeBlock{}
-	for _, b := range p.toc.Blocks[:min(128, len(p.toc.Blocks))] {
-		v.CodeBlocks = append(v.CodeBlocks, UIMarkdownCodeBlock{b.Index, b.Bytes, b.Key, b.Language, b.Open})
-	}
-	v.CodeBlocksOmitted = v.CodeBlockCount - len(v.CodeBlocks)
-	v.DiagramCount = len(p.toc.Diagrams)
-	v.Diagrams = []UIMarkdownDiagram{}
-	for _, d := range p.toc.Diagrams[:min(128, len(p.toc.Diagrams))] {
-		v.Diagrams = append(v.Diagrams, UIMarkdownDiagram{Mode: diagramMode(p, d.Index, d.Key), Index: d.Index, Bytes: d.Bytes, Key: d.Key})
-	}
-	v.DiagramsOmitted = v.DiagramCount - len(v.Diagrams)
-	v.Omitted = v.Count - len(v.Headings)
-	return v
-}
+func markdownUIState(p *page) *UIMarkdownState { return p.fileBody.Markdown() }
+
 func (a *App) readingPresentationAvailability(id string, p *page) string {
 	switch id {
 	case "image.zoom":
@@ -789,7 +555,7 @@ func (a *App) readingPresentationAvailability(id string, p *page) string {
 			return "请先打开图片预览"
 		}
 	case "markdown.toc":
-		if p.toc == nil || p.md == nil || p.preview != 2 {
+		if p.fileBody.Outline() == nil || p.md == nil || p.preview != 2 {
 			return "请先打开 Markdown 预览"
 		}
 	case "search.input":
@@ -811,9 +577,8 @@ func (a *App) readingPresentationAvailability(id string, p *page) string {
 			return "请先打开文件历史"
 		}
 	case "file.load":
-		if !p.largeFile || p.currentPath == "" || p.fileSize > 32<<20 {
-			return "当前文件不支持继续加载"
-		}
+		return p.fileBody.LoadDisabled(p.currentPath)
+
 	}
 	return ""
 }

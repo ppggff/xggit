@@ -62,7 +62,7 @@ var controllerRules = map[string]controllerRule{
 			"Install":     {"app/logs_host.go:*App.consumeLogs"},
 			"Resolve":     {"app/logs_host.go:*App.consumeLogs"},
 			"Next":        {"app/logs_host.go:*App.consumeLogs"},
-			"CaptureText": {"app/reader_commands.go:*App.resolveReader"},
+			"CaptureText": {"app/reader_pages.go:*bodyHost.Reader"},
 			"Restore":     {"app/workspace_state.go:*App.restorePanels"},
 			"Resume":      {"app/workspace_state.go:*App.restorePanels"},
 			"Close":       {"app/panel_open_commands.go:*App.applyPanelOpen"},
@@ -330,6 +330,26 @@ var controllerRules = map[string]controllerRule{
 	},
 	// A file list is installed only by the feature command, a guarded
 	// page read, a change of comparison, or restoration of the reading pose.
+	"xggit/internal/feature/body.State": {
+		free: []string{"Model", "Reading", "Raw", "Text", "Loaded", "Image", "Headers", "Module", "Large", "Size", "DiffSize", "ArtifactKind", "ArtifactName", "Full", "Context", "Zoom", "Fit", "X", "Y", "Outline", "Diagrams", "EffectiveContext", "Diagram", "ValidModes", "Save", "Preview", "Diff", "Content", "Markdown", "DiffReport", "LoadDisabled"},
+		steps: map[string][]string{
+			"Cleared":       {"app/app.go:*page.clearCommitDetailsState", "app/page_display.go:installFileIdentity"},
+			"WithArtifact":  {"app/artifact_pages.go:*App.artifactPage", "app/artifact_pages.go:*App.prepareArtifactName"},
+			"WithFull":      {"app/cli_ui_show.go:*App.installCLIShow", "app/collaboration_index.go:*App.openCollaborationLocation", "app/working_comment_locations.go:*App.openWorkingCommentLocation"},
+			"WithContext":   {"app/comparison_pages.go:comparisonHost.ShowCompared", "app/reading_presentation.go:*App.readingPresentationPlan"},
+			"Shown":         {"app/detail_requests.go:rememberDetail"},
+			"WithReading":   {"app/diff_options.go:*App.configurePageDiff", "app/file_content.go:*App.installFileContent", "app/filebody_host.go:*App.revealCommentLine", "app/filebody_reading.go:*page.installBodyComponentPose", "app/reader_pages.go:*bodyHost.InstallReader", "app/reading_target.go:readingPosition.install", "app/restore.go:restoreReadingPreview"},
+			"WithContent":   {"app/file_content.go:*App.installFileContent"},
+			"At":            {"app/filebody_reading.go:*page.installBodyComponentPose", "app/workspace_state.go:restorePageReading"},
+			"WithRaw":       {"app/filebody_result.go:*App.installFileBodyResult"},
+			"WithModel":     {"app/filebody_result.go:*App.installFileBodyResult"},
+			"Scrolled":      {"app/markdown_host.go:*App.consumeMarkdownReport"},
+			"Restored":      {"app/restore.go:applyPageInputs"},
+			"RestoredPanel": {"app/restore.go:restoreReadingPreview"},
+			"WithZoom":      {"app/workspace_state.go:restorePageReading"},
+			"WithOutline":   {}, "WithDiagrams": {}, "WithNotice": {}, "WithPanel": {}, "WithDiagram": {}, "WithHeaders": {},
+		}, host: true,
+	},
 	"xggit/internal/feature/files.State": {
 		free: []string{"Left", "Save", "Options", "Partial", "Directory", "Collapsed", "Generation", "Counts", "Place", "Reading", "Hint", "Files", "Loaded", "First", "Len", "Known", "Tree", "Listed", "InOrder", "StatisticsError", "Opened", "OpenFolders", "OpenCount", "Rows", "Token", "OpenRevision", "Expanded", "KeptOpen", "Unread", "HasFolders", "AllCollapsed", "Kept", "Folders", "About"},
 		steps: map[string][]string{
@@ -342,7 +362,7 @@ var controllerRules = map[string]controllerRule{
 			"WithOptions":         {"app/workspace_state.go:applyInputs", "app/detail_read_result.go:*App.installDetailResult"},
 			"Revealing":           {"app/detail_requests.go:setFileIdentity"},
 			"WithFiles":           {"app/reading_load.go:*page.installReadingList", "app/detail_read_result.go:*App.installDetailResult", "app/page_restore_read.go:*App.restoreDetailPage"},
-			"WithDirectory":       {"app/file_selection_execution.go:*App.commitFileSelection", "app/directory_derived_read.go:*App.installDirectoryDerivedRead", "app/detail_read_result.go:*App.installDetailResult"},
+			"WithDirectory":       {"app/file_selection_execution.go:bodyHost.commitFileSelection", "app/directory_derived_read.go:*App.installDirectoryDerivedRead", "app/detail_read_result.go:*App.installDetailResult"},
 			"Canceled":            {"app/task_cancel_commands.go:cancelDirectoryRead"},
 			"WithoutKept":         {"app/external_pages.go:*App.readExternalPage"},
 			"WithoutDirectory":    {"app/app.go:*page.clearCommitDetailsState", "app/detail_read_result.go:*App.installDetailResult"},
@@ -624,7 +644,7 @@ func checkFeatureControllers(r *Report, packages []*appsource.Package) {
 							return
 						}
 						switch name {
-						case "xggit/internal/feature/files.Directory", "xggit/internal/feature/files.Tree":
+						case "xggit/internal/feature/files.Directory", "xggit/internal/feature/files.Tree", "xggit/internal/filereading.Model", "xggit/internal/filecontent.DiffHeaders", "xggit/internal/feature/body.Outline":
 							issue("replaces published content through a pointer")
 						}
 					}

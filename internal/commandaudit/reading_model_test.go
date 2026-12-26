@@ -100,9 +100,10 @@ var readingEdges = map[string][]string{
 	"navigation_receipts.go:updateNavigationReading":   {"sameVisit", "currentVisit", "replaceVisit"},
 	"navigation_receipts.go:consumeNavigationReceipt":  {"updateNavigationReading"},
 	"workspace_navigation.go:captureTrail":             {"saveTarget"},
-	"file_selection_execution.go:resolveFileSelection": {"captureReadingSelection"},
-	"file_selection_execution.go:matches":              {"matchesSelection"},
-	"file_selection_execution.go:applyFileSelection":   {"FileRequest", "Select", "CheckWorkingFileBase"},
+	"file_selection_execution.go:FilePage":             {"captureReadingSelection"},
+	"body/selection.go:live":                           {"matches", "SameComparison"},
+	"file_selection_execution.go:BeginFile":            {"SelectionRead", "runTask"},
+	"body/selection.go:SelectionRead":                  {"FileRequest", "Select", "CheckWorkingFileBase"},
 	"reading_fence.go:readingFence":                    {"captureReadingSelection"},
 	"reading_fence.go:current":                         {"matchesSelection"},
 	"comparison_pages.go:ShowConfigured":               {"configureReading"},
@@ -172,7 +173,7 @@ func auditReadingFunc(name string, fn *ast.FuncDecl) []string {
 				}
 			}
 		case *ast.CompositeLit:
-			if key == "file_selection_execution.go:applyFileSelection" && callName(x.Type) == "detailread.FileRequest" {
+			if key == "body/selection.go:SelectionRead" && callName(x.Type) == "detailread.FileRequest" {
 				bad = append(bad, "constructs file request outside the reading target")
 			}
 		case *ast.AssignStmt:
@@ -266,12 +267,13 @@ func TestReadingArchitecture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	lists = append(lists, filepath.Join(root, "internal", "feature", "body", "selection.go"))
 	for _, path := range append(append(files, terms...), lists...) {
 		name := filepath.Base(path)
 		if strings.HasSuffix(name, "_test.go") {
 			continue
 		}
-		if dir := filepath.Base(filepath.Dir(path)); dir == "searchterm" || dir == "files" {
+		if dir := filepath.Base(filepath.Dir(path)); dir == "searchterm" || dir == "files" || dir == "body" {
 			name = dir + "/" + name
 		}
 		f, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
@@ -330,7 +332,7 @@ func TestReadingArchitectureRejectsBypasses(t *testing.T) {
 		{"reading_reuse.go", `func whenReadingReady(){ready()}`},
 		{"navigation.go", `func sameVisit(){ _ = a.Comparison == b.Comparison }`},
 		{"navigation_receipts.go", `func consumeNavigationReceipt(){ switch fact.Kind { case "reading.failed": a.updateNavigationReading(n,s,p) } }`},
-		{"file_selection_execution.go", `func applyFileSelection(){v.FileRequest();reader.Select();_ = detailread.FileRequest{}}`},
+		{"body/selection.go", `func SelectionRead(){v.FileRequest();reader.Select();_ = detailread.FileRequest{}}`},
 	} {
 		f, err := parser.ParseFile(token.NewFileSet(), c.file, "package app\n"+c.source, 0)
 		if err != nil {

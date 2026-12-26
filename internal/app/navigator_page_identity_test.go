@@ -49,14 +49,14 @@ func TestPageTargetsUseSemanticFields(t *testing.T) {
 		t.Fatal("stash objects collided")
 	}
 	p = newPage(r, "artifact", "artifact")
-	p.artifactKind = "diff"
+	p.fileBody = p.fileBody.WithArtifact("diff", p.fileBody.ArtifactName())
 	p.Comparison = gitread.Comparison{Old: other, New: oid}
 	first = navPageLocator(p)
-	p.artifactKind = "patch"
+	p.fileBody = p.fileBody.WithArtifact("patch", p.fileBody.ArtifactName())
 	if navPageLocator(p) == first {
 		t.Fatal("diff/patch collided")
 	}
-	p.artifactKind = "mail-patch"
+	p.fileBody = p.fileBody.WithArtifact("mail-patch", p.fileBody.ArtifactName())
 	p.commit.OID = oid
 	first = navPageLocator(p)
 	p.commit.OID = other

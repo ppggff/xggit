@@ -4,6 +4,7 @@ import (
 	"maps"
 	"slices"
 	"xggit/internal/feature/blame"
+	"xggit/internal/feature/body"
 	"xggit/internal/feature/compare"
 	"xggit/internal/feature/files"
 	"xggit/internal/feature/search"
@@ -107,7 +108,8 @@ func capturePage(p *page) savedPage {
 	if first >= 0 && first < len(p.graph.Rows) {
 		top = p.graph.Rows[first].Commit.OID
 	}
-	v := savedPage{Collaboration: p.savedCollaborationView(), RelatedOrigin: p.relatedOrigin, RequestedQuery: savedRequestedQuery(p), AppliedFilter: cloneFilterState(p.appliedFilter), ReadingOptions: encodePageReadingOptions(p.readingOptions), Sidebar: capturePageSidebar(p), ReferenceMode: p.referenceMode, Included: cloneFlags(p.included), Hidden: cloneFlags(p.hidden), FailedQuery: failedQuery(p), savedBlameLine: p.blame.Selection().Save(), savedSearch: p.search.Applied().Save(), DetailFocus: p.detailFocus, DiffContext: p.diffContext, LoadedCount: len(p.commits), Inputs: p.savedInputs(), Reading: reading, PageID: p.id, ArtifactKind: p.artifactKind, SearchRegexp: p.draft.Regexp(), FilesHidden: p.filesHidden, DetailsHidden: p.detailsHidden, Notice: p.notice, SearchKind: p.draft.Kind(), SearchText: p.savedSearchText(), Selected: slices.Collect(p.selected.All()), TopCommit: top, Path: p.repo.Location(), Title: p.title, Kind: p.kind, Query: q, Commit: p.commit.OID, CurrentPath: p.currentPath, SourceRev: p.sourceRev, Mode: p.mode, Preview: p.preview, Parent: p.parent, StashPart: p.stashPart, OnlyFile: p.onlyFile, FullContext: p.fullContext, InfoOpen: p.infoOpen, Folds: maps.Clone(p.folds)}
+	bodyState := p.fileBody.Save()
+	v := savedPage{Collaboration: p.savedCollaborationView(), RelatedOrigin: p.relatedOrigin, RequestedQuery: savedRequestedQuery(p), AppliedFilter: cloneFilterState(p.appliedFilter), ReadingOptions: encodePageReadingOptions(p.readingOptions), Sidebar: capturePageSidebar(p), ReferenceMode: p.referenceMode, Included: cloneFlags(p.included), Hidden: cloneFlags(p.hidden), FailedQuery: failedQuery(p), savedBlameLine: p.blame.Selection().Save(), savedSearch: p.search.Applied().Save(), DetailFocus: p.detailFocus, DiffContext: bodyState.DiffContext, LoadedCount: len(p.commits), Inputs: p.savedInputs(), Reading: reading, PageID: p.id, ArtifactKind: bodyState.ArtifactKind, SearchRegexp: p.draft.Regexp(), FilesHidden: p.filesHidden, DetailsHidden: p.detailsHidden, Notice: p.notice, SearchKind: p.draft.Kind(), SearchText: p.savedSearchText(), Selected: slices.Collect(p.selected.All()), TopCommit: top, Path: p.repo.Location(), Title: p.title, Kind: p.kind, Query: q, Commit: p.commit.OID, CurrentPath: p.currentPath, SourceRev: p.sourceRev, Mode: p.mode, Preview: p.preview, Parent: p.parent, StashPart: p.stashPart, OnlyFile: p.onlyFile, FullContext: bodyState.FullContext, InfoOpen: p.infoOpen, Folds: maps.Clone(p.folds)}
 	saveTarget(&v, p.persistentTarget())
 	list := p.files.Save()
 	list.OtherFilesMode = p.files.Left(1-p.mode, p.Comparison)
@@ -163,8 +165,7 @@ func applyPageInputs(p *page, v savedPage) {
 		p.pageState = p.withID(v.PageID)
 	}
 	p.notice = v.Notice
-	p.diffContext = validDiffContext(v.DiffContext)
-	p.artifactKind = v.ArtifactKind
+	p.fileBody = p.fileBody.Restored(body.Saved{ArtifactKind: v.ArtifactKind, DiffContext: v.DiffContext, FullContext: v.FullContext})
 	p.search = p.search.Within(v.SearchSubset)
 	p.filesHidden, p.detailsHidden = v.FilesHidden, v.DetailsHidden
 	p.installTarget(v.target())
@@ -182,7 +183,8 @@ func applyPageInputs(p *page, v savedPage) {
 		list.OtherFilesMode = nil
 	}
 	p.files = p.files.Restored(list, p.Comparison)
-	p.fullContext, p.infoOpen = v.FullContext, v.InfoOpen
+
+	p.infoOpen = v.InfoOpen
 	p.stashPart = v.StashPart
 	p.blame = p.blame.WithSelection(blame.RestoreSelection(v.savedBlameLine))
 	applyInputs(p, v.Inputs)
@@ -219,7 +221,7 @@ func restoreReadingPreview(p *page) {
 	p.dropReading()
 	sameRevision := saved.SourceRev == "" || saved.SourceRev == p.sourceRev
 	sameLiveTarget := saved.target().SameHeadScopedTarget(p.ReadingTarget)
-	if !sameLiveTarget && (saved.Comparison != p.Comparison || !sameRevision) || saved.CurrentPath != p.currentPath || saved.Mode != p.mode || saved.Side != p.Side || saved.Scope != p.Scope || saved.Kind == pagekind.Artifact && (p.kind != pagekind.Artifact || saved.ArtifactKind != p.artifactKind) {
+	if !sameLiveTarget && (saved.Comparison != p.Comparison || !sameRevision) || saved.CurrentPath != p.currentPath || saved.Mode != p.mode || saved.Side != p.Side || saved.Scope != p.Scope || saved.Kind == pagekind.Artifact && (p.kind != pagekind.Artifact || saved.ArtifactKind != p.fileBody.ArtifactKind()) {
 		return
 	}
 	if v := saved.readingWithPageContext(p); v != nil {
@@ -227,8 +229,8 @@ func restoreReadingPreview(p *page) {
 		p.bodyDelivery = filebodyview.Delivery{}
 		sourceDigest, diffDigest := p.bodyDocumentValue().ReadingDigests()
 		sourceMatches := sameRevision && (!readtarget.Mutable(p.sourceRev) || sourceDigest != "" && sourceDigest == v.SourceDigest)
-		if p.body != nil {
-			reading := p.body.Reading()
+		if p.fileBody.Model() != nil {
+			reading := p.fileBody.Reading()
 			if p.hasSource() && v.Code != nil {
 				reading.Code = *v.Code
 				if !sourceMatches {
@@ -247,32 +249,29 @@ func restoreReadingPreview(p *page) {
 					}
 				}
 			}
-			p.body.Install(reading)
+			p.fileBody = p.fileBody.WithReading(reading)
 		}
-		if p.toc != nil {
-			p.diagramModes = validDiagramModes(p, v.DiagramModes)
-			if sourceMatches || saved.liveViewport {
-				p.toc.scroll.X, p.toc.scroll.Y = v.MarkdownX, v.MarkdownY
-			} else {
-				p.toc.scroll.X, p.toc.scroll.Y = 0, 0
+		if p.fileBody.Outline() != nil {
+			x, y := v.MarkdownX, v.MarkdownY
+			if !sourceMatches && !saved.liveViewport {
+				x, y = 0, 0
 			}
-			p.toc.restoreVersion++
-			p.toc.open, p.toc.filter = v.TOCOpen, v.TOCFilter
+			p.fileBody = p.fileBody.RestoredPanel(v.TOCOpen, v.TOCFilter, x, y, v.DiagramModes)
 		}
 		p.files = p.files.MovedTo(v.Files, v.FilesAnchor)
 	}
 	switch saved.Preview {
 	case 0:
 		if p.hasDiff() {
-			p.pageState = p.withPreview(0)
+			p.installPreview(0)
 		}
 	case 1:
 		if p.hasSource() {
-			p.pageState = p.withPreview(1)
+			p.installPreview(1)
 		}
 	case 2:
 		if renderedPreviewAvailable(p) {
-			p.pageState = p.withPreview(2)
+			p.installPreview(2)
 		}
 	}
 }
@@ -281,12 +280,12 @@ func restoreReadingPreview(p *page) {
 // file's cursors and revealed ranges, adjusting only the context-driven flag.
 func (v *savedPage) readingWithPageContext(p *page) *pageReading {
 	reading := v.Reading
-	if reading == nil || reading.Diff == nil || p.diffContext == "" ||
-		(v.DiffContext == p.diffContext && v.FullContext == p.fullContext) {
+	if reading == nil || reading.Diff == nil || p.fileBody.Context() == "" ||
+		(v.DiffContext == p.fileBody.Context() && v.FullContext == p.fileBody.Full()) {
 		return reading
 	}
 	updated, diff := *reading, *reading.Diff
-	diff.ExpandUnchanged = p.fullContext || p.diffContext == "full"
+	diff.ExpandUnchanged = p.fileBody.Full() || p.fileBody.Context() == "full"
 	updated.Diff = &diff
 	return &updated
 }

@@ -7,6 +7,7 @@ import (
 	"xggit/internal/feature/about"
 	"xggit/internal/feature/activity"
 	"xggit/internal/feature/blame"
+	"xggit/internal/feature/body"
 	"xggit/internal/feature/browse"
 	"xggit/internal/feature/catalog"
 	"xggit/internal/feature/compare"
@@ -46,6 +47,7 @@ func registeredFeatures() []registeredFeature {
 		bindFeature(settings.Feature(), func(t availabilityContext) settings.Host { return t.settingsHost() }),
 		bindFeature(theme.Feature(), func(t availabilityContext) theme.Host { return t.themeHost() }),
 		bindFeature(restart.Feature(), func(t availabilityContext) restart.Host { return t.restartHost() }),
+		bindFeature(body.Feature(), func(t availabilityContext) body.Host { return &bodyHost{pageHost: t.pageHost()} }),
 		bindFeature(files.Feature(), func(t availabilityContext) files.Host { return t.filesHost() }),
 		bindFeature(tag.Feature(), func(t availabilityContext) tag.Host { return newTagHost(t) }),
 		bindFeature(versions.Feature(), func(t availabilityContext) versions.Host { return t.versionsHost() }),

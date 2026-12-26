@@ -94,8 +94,8 @@ func TestMermaidPreviewSourceCopyAndErrorFallback(t *testing.T) {
 	const code = "graph TD\n A --> B\n"
 	a, _, p := operationFixture(t)
 	p.currentPath = "README.md"
-	p.raw = []byte("```mermaid\n" + code + "```")
-	p.toc = parsedMarkdownTOC(string(p.raw))
+	p.fileBody = p.fileBody.WithRaw([]byte("```mermaid\n" + code + "```"))
+	p.fileBody = p.fileBody.WithOutline(parsedMarkdownTOC(p.fileBody.Text()))
 	p.preview = 2
 	installMarkdownViewFixture(p)
 	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(colors.Theme("gitweb")); a.markdownPreview(c, p) }, 600, 400)

@@ -30,7 +30,7 @@ func TestExternalHistoryPreservesDraftSelectionBodyAndReading(t *testing.T) {
 	p.query.Kind = ""
 	p.draft = p.draft.WithText("unsent draft").WithFilter(gitread.HistoryFilter{Path: "unsent path"})
 	p.restoreHistoryPosition(stdwidgets.ListPosition{Row: 1, Offset: 3})
-	originalBody := p.body
+	originalBody := p.fileBody.Model()
 	original := capturePage(p)
 	commands := len(a.commands.executions)
 	locSeq := s.locateJob.Seq
@@ -58,7 +58,7 @@ func TestExternalHistoryPreservesDraftSelectionBodyAndReading(t *testing.T) {
 	a.maintainExternalReads()
 	externalDrain(t, a, p, q)
 	got := capturePage(p)
-	if p.externalDirty || len(p.commits) != 3 || got.Commit != original.Commit || got.TopCommit != original.TopCommit || got.SearchText != original.SearchText || !reflect.DeepEqual(got.Inputs, original.Inputs) || p.body != originalBody || len(a.commands.executions) != commands || s.locateJob.Seq != locSeq {
+	if p.externalDirty || len(p.commits) != 3 || got.Commit != original.Commit || got.TopCommit != original.TopCommit || got.SearchText != original.SearchText || !reflect.DeepEqual(got.Inputs, original.Inputs) || p.fileBody.Model() != originalBody || len(a.commands.executions) != commands || s.locateJob.Seq != locSeq {
 		t.Fatalf("preservation mismatch dirty=%v count=%d old=%+v got=%+v", p.externalDirty, len(p.commits), original, got)
 	}
 }
@@ -68,7 +68,7 @@ func TestExternalHistoryRejectsLateDraftAndPanelChange(t *testing.T) {
 			a, p, q := historyReadFixture(t)
 
 			p.externalDirty = true
-			original := p.body
+			original := p.fileBody.Model()
 			a.maintainExternalReads()
 			if !p.primaryJob.Busy || p.listTarget() != nil {
 				t.Fatal("auto read interfered with command restore state")
@@ -79,7 +79,7 @@ func TestExternalHistoryRejectsLateDraftAndPanelChange(t *testing.T) {
 				p.filesHidden = !p.filesHidden
 			}
 			externalDrain(t, a, p, q)
-			if !p.externalDirty || p.body != original {
+			if !p.externalDirty || p.fileBody.Model() != original {
 				t.Fatal("late result published")
 			}
 			if change == "draft" && p.draft.Text() != "newer unsent" {
@@ -98,7 +98,7 @@ func TestExternalWorkingRepeatedEditAndFailedReadPreserveBody(t *testing.T) {
 	for i, body := range []string{"first external edit\n", "second external edit\n"} {
 		var expected stdreader.DiffReadingState
 		if i == 1 {
-			expected = p.body.Reading().Diff
+			expected = p.fileBody.Reading().Diff
 			expected.Y = 29
 			expected.Sides[1].Find = "unsent-find"
 			expected.Sides[1].FindOpen = true
@@ -114,19 +114,19 @@ func TestExternalWorkingRepeatedEditAndFailedReadPreserveBody(t *testing.T) {
 		externalDrain(t, a, p, q)
 		a.maintainExternalReads()
 		externalDrain(t, a, p, q)
-		if i == 1 && !reflect.DeepEqual(p.body.Reading().Diff, expected) {
-			t.Fatalf("worktree reading lost: old=%+v new=%+v", expected, p.body.Reading().Diff)
+		if i == 1 && !reflect.DeepEqual(p.fileBody.Reading().Diff, expected) {
+			t.Fatalf("worktree reading lost: old=%+v new=%+v", expected, p.fileBody.Reading().Diff)
 		}
-		if string(p.raw) != body {
-			t.Fatalf("worktree did not update: %q", p.raw)
+		if p.fileBody.Text() != body {
+			t.Fatalf("worktree did not update: %q", p.fileBody.Raw())
 		}
 	}
-	old := p.body
+	old := p.fileBody.Model()
 	a.prefs.GitExecutable = "/missing/git"
 	s.external = s.external.CheckAt(time.Time{})
 	a.maintainExternalReads()
 	externalDrain(t, a, p, q)
-	if p.body != old || s.external.Issue() == "" {
+	if p.fileBody.Model() != old || s.external.Issue() == "" {
 		t.Fatal("failed observation destroyed body or lacked error")
 	}
 	a.prefs.GitExecutable = ""
@@ -147,7 +147,7 @@ func TestExternalWorkingRepeatedEditAndFailedReadPreserveBody(t *testing.T) {
 	}
 	a.maintainExternalReads()
 	externalDrain(t, a, p, q)
-	if p.externalDirty || s.external.Failures() != 0 || string(p.raw) != "third external edit\n" {
+	if p.externalDirty || s.external.Failures() != 0 || p.fileBody.Text() != "third external edit\n" {
 		t.Fatal("reading the page did not settle the failures", s.external.Failures())
 	}
 	if err := os.WriteFile(path, []byte("fourth external edit\n"), 0600); err != nil {
@@ -161,7 +161,7 @@ func TestExternalWorkingRepeatedEditAndFailedReadPreserveBody(t *testing.T) {
 	}
 	a.maintainExternalReads()
 	externalDrain(t, a, p, q)
-	if !p.externalDirty || s.external.Failures() != 1 || s.external.Issue() == "" || string(p.raw) != "third external edit\n" {
+	if !p.externalDirty || s.external.Failures() != 1 || s.external.Issue() == "" || p.fileBody.Text() != "third external edit\n" {
 		t.Fatal("a page that could not be read does not delay the next check", s.external.Failures(), s.external.Issue())
 	}
 }

@@ -204,8 +204,8 @@ func TestLayoutPassImageResetAndCurrentSection(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleKeyboard(tt)
-	if p.zoom != 1 || !tt.HasText("100%") {
-		t.Fatal(p.zoom, tt.Texts())
+	if p.fileBody.Zoom() != 1 || !tt.HasText("100%") {
+		t.Fatal(p.fileBody.Zoom(), tt.Texts())
 	}
 	b, _ := logDetailTester(t)
 	log := ui.NewTester(b.logRecordView, 810, 540)

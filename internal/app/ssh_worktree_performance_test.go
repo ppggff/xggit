@@ -94,18 +94,18 @@ func TestRealSSHWorktreeFilePerformance(t *testing.T) {
 		} else {
 			setFileIdentity(p, f)
 			a.installFileContent(p, apply)
-			sample.Bytes = len(p.raw)
-			sample.Size = p.fileSize
-			sample.Deferred = p.largeFile
-			sample.Hash = fmt.Sprintf("%x", sha256.Sum256(p.raw))
-			if phase == "large-deferred" && !p.largeFile {
+			sample.Bytes = len(p.fileBody.Text())
+			sample.Size = p.fileBody.Size()
+			sample.Deferred = p.fileBody.Large()
+			sample.Hash = fmt.Sprintf("%x", sha256.Sum256(p.fileBody.Raw()))
+			if phase == "large-deferred" && !p.fileBody.Large() {
 				t.Error("large file wasn't deferred")
 			}
-			if phase == "large-explicit" && len(p.raw) != 16<<20 {
+			if phase == "large-explicit" && len(p.fileBody.Text()) != 16<<20 {
 				sample.Error = p.message
-				t.Error("large explicit payload", len(p.raw))
+				t.Error("large explicit payload", len(p.fileBody.Text()))
 			}
-			if name == "README.md" && len(p.raw) == 0 {
+			if name == "README.md" && len(p.fileBody.Text()) == 0 {
 				t.Error("working text missing")
 			}
 			if name == "preview.png" && !p.hasImage() {

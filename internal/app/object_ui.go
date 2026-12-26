@@ -505,7 +505,7 @@ func (a *App) objectViewport(out objectData, p *page, t address.Address) automat
 	if len(rows) == 0 {
 		return automationError("viewport_unavailable")
 	}
-	text, err := p.body.Text(side)
+	text, err := p.fileBody.Model().Text(side)
 	if err != nil {
 		return automationError("content_unavailable")
 	}

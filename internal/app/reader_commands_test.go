@@ -9,8 +9,12 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 	"xggit/internal/cmdexec"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/diagnostic"
+	"xggit/internal/feature/body"
 	"xggit/internal/feature/logs"
+	"xggit/internal/filereading"
+	"xggit/internal/readingcontrol"
 	"xggit/internal/stdreader"
 	"xggit/internal/workspacenav"
 )
@@ -327,4 +331,28 @@ func TestReaderNonPageCannotForgeDiffSide(t *testing.T) {
 			t.Fatal("fake side accepted", side, r)
 		}
 	}
+}
+
+type readerSummary = body.ReaderSummary
+
+var readerFact = body.ReaderFact
+
+func fileReaderFact(m *readerMount, view filereading.View, mode string) *readerSummary {
+	reading := view.Reading
+	reading.X, reading.Y, reading.AnchorLine, reading.AnchorOffset = 0, 0, 0, 0
+	reading.GoToOrigin = nil
+	return &readerSummary{Scope: m.args.Scope, Source: m.args.Source, Side: m.args.Target, Identity: m.identity, Mode: mode, StateKey: cmdkernel.Key(reading), FindOpen: reading.FindOpen, GoToOpen: reading.GoToOpen, LineCount: view.LineCount}
+}
+func fileReaderActualFact(m *readerMount, mode string) *readerSummary {
+	view, err := m.file.ReaderView(m.args.Target, m.page.fileBodyReadingValue())
+	if err != nil {
+		return nil
+	}
+	return fileReaderFact(m, view, mode)
+}
+func textReaderFact(m *readerMount, view readingcontrol.TextView, mode string) *readerSummary {
+	r := readingcontrol.CloneReading(view.Reading)
+	r.X, r.Y, r.AnchorLine, r.AnchorOffset = 0, 0, 0, 0
+	r.GoToOrigin = nil
+	return &readerSummary{Scope: m.args.Scope, Source: m.args.Source, Side: m.args.Target, Identity: m.identity, Mode: mode, StateKey: cmdkernel.Key(r), FindOpen: r.FindOpen, GoToOpen: r.GoToOpen, LineCount: view.LineCount}
 }

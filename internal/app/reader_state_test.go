@@ -36,7 +36,7 @@ func observedFileFixture(selections int) (*App, *page) {
 			r.FindScope = []editor.Selection{{Head: len("你好 cat cat")}}
 		}
 	}
-	p.body.Install(pose)
+	p.fileBody = p.fileBody.WithReading(pose)
 	return a, p
 }
 

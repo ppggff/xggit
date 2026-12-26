@@ -240,7 +240,7 @@ func (a *App) retireRepository(target *session) {
 }
 
 func refreshesSingleFile(p *page) bool {
-	return p.module != nil || p.kind == pagekind.Compare && p.ReadingTarget.StandaloneWorktreeFile(p.currentPath)
+	return p.fileBody.Module() != nil || p.kind == pagekind.Compare && p.ReadingTarget.StandaloneWorktreeFile(p.currentPath)
 }
 
 // Capture reading intent now. The read plan resolves saved names once.

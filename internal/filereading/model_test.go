@@ -309,3 +309,6 @@ func TestDiffCurrentHunkTracksCursorEvenOnCacheHit(t *testing.T) {
 		t.Fatal("missing patch position", i, ok)
 	}
 }
+
+// Test-only mutation for checking independence between documents.
+func (m *Model) Install(value filebodyview.Reading) { m.reading = copyReading(value) }

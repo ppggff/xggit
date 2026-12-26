@@ -28,7 +28,7 @@ var pageReads = map[string]struct {
 	"internal/app/search_context_result.go": {"readNearby", "beginNearbyRead", "nearbyCurrent", "publishNearby", "WithNearby", "",
 		[]string{"readtarget.SameRepository(p.repo, plan.repo)", "p.sourceRev == plan.revision", "resultProjectionToken(p) == plan.projection", "p.search.Asks(plan.wanted)"}},
 	"internal/app/filebody_result.go": {"prepareFileBodyRead", "beginFileBodyRead", "fileBodyReadCurrent", "publishFileBody", "installFileBodyResult", "",
-		[]string{"readtarget.SameComparison(p.repo, plan.repo, plan.comparison, plan.scope)", "fileBodyPoseKey(p) == plan.sourceKey"}},
+		[]string{"readtarget.SameComparison(p.repo, plan.repo, plan.input.Comparison, plan.input.Scope)", "fileBodyPoseKey(p) == plan.sourceKey"}},
 }
 
 // A read reports its own body, under the guard it started with. Only the read of

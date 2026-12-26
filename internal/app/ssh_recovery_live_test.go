@@ -159,7 +159,7 @@ func TestRealAppSSHDisconnectRetryCancelAndCurrentRestore(t *testing.T) {
 		t.Fatal("test comment draft was not saved to the current page")
 	}
 	body := func() string {
-		value := string(p.raw)
+		value := p.fileBody.Text()
 		if p.hasSource() {
 			value += bodyTextForTest(t, p, "source")
 		}

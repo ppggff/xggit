@@ -155,7 +155,7 @@ func workspaceResultSource(r *Report, rel string, file *ast.File) {
 					name, expression = x.Name, x
 				}
 			}
-			if name == "commitFileSelection" && (key != "internal/app/file_selection_execution.go:applyFileSelection" || !calls[expression]) {
+			if name == "commitFileSelection" && (key != "internal/app/file_selection_execution.go:BeginFile" || !calls[expression]) {
 				issue("file publisher escapes original command")
 			}
 			if allowed, ok := owners[name]; ok && (!slices.Contains(allowed, key) || !calls[expression]) {
@@ -163,12 +163,20 @@ func workspaceResultSource(r *Report, rel string, file *ast.File) {
 			}
 			return true
 		})
+		if fn != nil && rel == "internal/feature/body/selection.go" && fn.Name.Name == "CheckSelection" {
+			body := nodePublicationText(fn.Body)
+			for _, term := range []string{"g := v.live()", "!v.guard.Matches(g)", "!task || !validTask", "result.Selection.Dirs != nil && !validTree", "chosen.Path != v.path", "content.Repo != v.repo", "content.Binding != binding", "content.Revision != rev", "content.Path != path", "!v.ready || task"} {
+				if !strings.Contains(body, term) {
+					issue("file publication loses original target: " + term)
+				}
+			}
+		}
 		if fn != nil && fn.Name.Name == "commitFileSelection" {
 			if rel != "internal/app/file_selection_execution.go" {
 				issue("file publisher declared outside owner")
 			}
 			body := nodePublicationText(fn.Body)
-			for _, term := range []string{"e == nil || fileOf(e) == nil || a.commands.active != e", "!v.guard.Matches(a.fileSelectionGuard(v, nil))", "task.Execution != e", "task.Slot != &p.fileJob", "task.Generation != p.fileJob.Seq", "a.taskBinding != e.Kernel.Binding", "chosen.Path != v.path", "content.Repo != v.repo", "content.Binding != e.Kernel.Binding", "content.Revision != rev", "content.Path != path", "task.Kernel.Commit", "e.Kernel.Commit"} {
+			for _, term := range []string{"e == nil || fileOf(e) == nil || a.commands.active != e", "task.Execution == e", "task.Slot == &p.fileJob", "task.Generation == p.fileJob.Seq", "a.taskBinding == e.Kernel.Binding", "fileOf(e).CheckSelection(e.Kernel.Result.Target, e.Kernel.Binding, p.currentPath, result, task != nil, valid, tree != nil && tree.Key() == treeKey(p))", "task.Kernel.Commit", "e.Kernel.Commit"} {
 				if !strings.Contains(body, term) {
 					issue("file publication loses original target: " + term)
 				}

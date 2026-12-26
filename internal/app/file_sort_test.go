@@ -64,10 +64,10 @@ func TestFileSortSiblingsAndFolds(t *testing.T) {
 
 func TestFilesViewSortCommandsMenuAndRestore(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	old, body, path := fileTreeToken(p), p.body, p.currentPath
+	old, body, path := fileTreeToken(p), p.fileBody.Model(), p.currentPath
 	r := readRun(t, a, wait, "files.sort", cmdexec.Args{Sort: "name-desc", ProjectionToken: old})
 	e := r.Receipts[0].Effects[0]
-	if e.Kind != "files.view.applied" || files.ListFact.In(e.Before).Sort != "default" || files.ListFact.In(e.After).Sort != "name-desc" || p.body != body || p.currentPath != path || !slices.Equal(p.files.Tree().Roots(), []string{"README.md", "other.txt"}) {
+	if e.Kind != "files.view.applied" || files.ListFact.In(e.Before).Sort != "default" || files.ListFact.In(e.After).Sort != "name-desc" || p.fileBody.Model() != body || p.currentPath != path || !slices.Equal(p.files.Tree().Roots(), []string{"README.md", "other.txt"}) {
 		t.Fatal(e, p.files.Tree().Roots())
 	}
 	for _, args := range []cmdexec.Args{{}, {Sort: "bogus"}, {Sort: "name", ProjectionToken: old}} {

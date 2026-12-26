@@ -23,14 +23,14 @@ func TestDiagramClipboardNestedRenderIndicesAndCommandButton(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			a, p, _ := clipboardFixture(t)
 			p.currentPath = "README.md"
-			p.raw = []byte(source)
+			p.fileBody = p.fileBody.WithRaw([]byte(source))
 			p.sourceRev = p.commit.OID
-			p.toc = parsedMarkdownTOC(source)
+			p.fileBody = p.fileBody.WithOutline(parsedMarkdownTOC(source))
 			p.preview = 2
-			if len(p.toc.Diagrams) != 1 {
-				t.Fatal("nested Mermaid absent", p.toc.Diagrams)
+			if len(p.fileBody.Outline().Diagrams()) != 1 {
+				t.Fatal("nested Mermaid absent", p.fileBody.Outline().Diagrams())
 			}
-			block := p.toc.Diagrams[0]
+			block := p.fileBody.Outline().Diagrams()[0]
 			want := "graph LR\n A --> B\n"
 			// Nested blocks may retain parser-specific indentation. The domain
 			// clipboard read determines the actual finite block, not a UI label.
@@ -96,7 +96,7 @@ func TestDiagramClipboardNestedRenderIndicesAndCommandButton(t *testing.T) {
 				t.Fatal("diagram draft replayed")
 			}
 			before := tt.Clipboard()
-			p.raw = []byte(strings.ReplaceAll(source, "A --> B", "A --> C"))
+			p.fileBody = p.fileBody.WithRaw([]byte(strings.ReplaceAll(source, "A --> B", "A --> C")))
 			r = a.ExecuteUICommand(a.pageCommandRequest("clipboard.copy", string(cmdexec.EncodeArgs(cmdexec.Args{Kind: "diagram", Target: strconv.Itoa(block.Index), Revision: block.Key}))))
 			if r.Status != "rejected" || tt.Clipboard() != before {
 				t.Fatal("stale diagram copied", r)
@@ -107,7 +107,8 @@ func TestDiagramClipboardNestedRenderIndicesAndCommandButton(t *testing.T) {
 func TestDiagramSummaryBoundAndTransientOwnerNotSaved(t *testing.T) {
 	source := strings.Repeat("```mermaid\ngraph LR\n A --> B\n```\n\n", 140)
 	toc := parsedMarkdownTOC(source)
-	p := &page{toc: toc}
+	p := &page{}
+	p.fileBody = p.fileBody.WithOutline(toc)
 	state := markdownUIState(p)
 	if state.DiagramCount != 140 || state.DiagramsOmitted != 12 || len(state.Diagrams) != 128 {
 		t.Fatal("unbounded summaries", state)

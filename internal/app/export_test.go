@@ -67,7 +67,7 @@ func TestArtifactIntentAndExactHistorySelectionPersist(t *testing.T) {
 	co := gitread.Commit{OID: strings.Repeat("b", 40), Parents: []string{strings.Repeat("a", 40)}}
 	p := newPage(r, "", "artifact")
 	p.commit = co
-	p.artifactKind = "mail-patch"
+	p.fileBody = p.fileBody.WithArtifact("mail-patch", p.fileBody.ArtifactName())
 	p.Comparison = gitread.Comparison{Old: co.Parents[0], New: co.OID}
 	if !artifactMailAvailableForTest(p) {
 		t.Fatal("ordinary commit unavailable")
@@ -85,7 +85,7 @@ func TestArtifactIntentAndExactHistorySelectionPersist(t *testing.T) {
 	p.query.Exact = []string{co.OID, co.Parents[0]}
 	q := newPage(r, "", "")
 	applyPageInputs(q, capturePage(p))
-	if q.artifactKind != "mail-patch" || q.Comparison != p.Comparison || !reflect.DeepEqual(q.query.Exact, p.query.Exact) {
+	if q.fileBody.ArtifactKind() != "mail-patch" || q.Comparison != p.Comparison || !reflect.DeepEqual(q.query.Exact, p.query.Exact) {
 		t.Fatal("lost export or selection descriptor")
 	}
 	p.query.Exact[0] = "changed"
@@ -97,17 +97,17 @@ func TestArtifactIntentAndExactHistorySelectionPersist(t *testing.T) {
 func TestCancelArtifactPreservesRefreshAndRestoreDescriptor(t *testing.T) {
 	r := &gitread.Repo{Path: "/repo"}
 	p := newPage(r, "", "artifact")
-	p.artifactKind = "mail-patch"
+	p.fileBody = p.fileBody.WithArtifact("mail-patch", p.fileBody.ArtifactName())
 	p.commit = gitread.Commit{OID: strings.Repeat("b", 40)}
 	p.Comparison = gitread.Comparison{Old: strings.Repeat("a", 40), New: p.commit.OID}
 	p.fileJob.Busy = true
 	stale := p.fileJob.Seq
 	cancelPageRead(p)
-	(&App{}).completeTask(&p.fileJob, stale, func() { p.artifactKind = "wrong" }, nil, cmdkernel.DiscardCanceledRead)
+	(&App{}).completeTask(&p.fileJob, stale, func() { p.fileBody = p.fileBody.WithArtifact("wrong", p.fileBody.ArtifactName()) }, nil, cmdkernel.DiscardCanceledRead)
 	q := newPage(r, "", "artifact")
 	saved := capturePage(p)
 	applyPageInputs(q, saved)
-	if p.fileJob.Busy || q.artifactKind != "mail-patch" || q.Comparison != p.Comparison || saved.Commit != p.commit.OID || saved.Commit == "" {
+	if p.fileJob.Busy || q.fileBody.ArtifactKind() != "mail-patch" || q.Comparison != p.Comparison || saved.Commit != p.commit.OID || saved.Commit == "" {
 		t.Fatal("cancel lost descriptor", saved)
 	}
 	if q.Comparison.Old == "" || q.Comparison.New == "" {
@@ -119,9 +119,9 @@ func TestArtifactTabNamesDistinguishCommitFromEndpointComparison(t *testing.T) {
 	a := &App{prefs: defaults()}
 	p := newPage(nil, "", "artifact")
 	p.Comparison = gitread.Comparison{Old: strings.Repeat("a", 40), New: strings.Repeat("b", 40)}
-	p.artifactKind = "patch"
+	p.fileBody = p.fileBody.WithArtifact("patch", p.fileBody.ArtifactName())
 	pair := artifactTitle(a, p)
-	p.artifactKind = "mail-patch"
+	p.fileBody = p.fileBody.WithArtifact("mail-patch", p.fileBody.ArtifactName())
 	single := artifactTitle(a, p)
 	if pair == single || !strings.Contains(pair, "aaaaaaaaa → bbbbbbbbb") || !strings.Contains(single, "提交 Patch") {
 		t.Fatal(pair, single)
@@ -136,20 +136,20 @@ func TestCancelSingleFileCommandKeepsReadingAndRejectsLateResult(t *testing.T) {
 	p.currentPath = "kept.txt"
 	p.file = gitread.File{Path: p.currentPath}
 	p.files = p.files.WithFiles([]gitread.File{p.file}, p.mode == 1)
-	p.raw = []byte("kept content")
-	p.largeFile = true
-	p.fileSize = 16 << 20
+	p.fileBody = p.fileBody.WithRaw([]byte("kept content"))
+	p.fileBody = p.fileBody.WithNotice(p.fileBody.Module(), true, p.fileBody.Size(), p.fileBody.DiffSize())
+	p.fileBody = p.fileBody.WithNotice(p.fileBody.Module(), p.fileBody.Large(), 16<<20, p.fileBody.DiffSize())
 	p.draft = p.draft.WithText("unsubmitted cancel draft")
 	p.fileJob.Busy = true
 	stale := p.fileJob.Seq
 	canceled := false
 	p.fileJob.Cancel = func() { canceled = true }
 	result := a.ExecuteUICommand(a.pageCommandRequest("page.cancel", "{}"))
-	if result.Status != "completed" || !canceled || p.fileJob.Busy || p.files.Len() != 1 || p.currentPath != "kept.txt" || string(p.raw) != "kept content" || !p.largeFile || p.Comparison.Scope != "unstaged" {
+	if result.Status != "completed" || !canceled || p.fileJob.Busy || p.files.Len() != 1 || p.currentPath != "kept.txt" || p.fileBody.Text() != "kept content" || !p.fileBody.Large() || p.Comparison.Scope != "unstaged" {
 		t.Fatal(result, p.currentPath, p.Comparison)
 	}
-	a.completeTask(&p.fileJob, stale, func() { p.raw = []byte("late wrong content") }, nil, cmdkernel.DiscardCanceledRead)
-	if string(p.raw) != "kept content" {
+	a.completeTask(&p.fileJob, stale, func() { p.fileBody = p.fileBody.WithRaw([]byte("late wrong content")) }, nil, cmdkernel.DiscardCanceledRead)
+	if p.fileBody.Text() != "kept content" {
 		t.Fatal("late canceled file applied")
 	}
 	saved := pageSnapshot(p)
@@ -236,8 +236,8 @@ func TestArtifactPageHasItsNameAndForgetsAnOldMessage(t *testing.T) {
 	a, _, wait := readingFixture(t)
 	readRun(t, a, wait, "artifact.open", cmdexec.Args{Kind: "diff"})
 	p := a.current().current()
-	if p.artifactName != export.ArtifactName("diff", a.short(p.Comparison.Old), a.short(p.Comparison.New)) || p.title != artifactTitle(a, p) || p.title == "" {
-		t.Fatal(p.artifactName, p.title)
+	if p.fileBody.ArtifactName() != export.ArtifactName("diff", a.short(p.Comparison.Old), a.short(p.Comparison.New)) || p.title != artifactTitle(a, p) || p.title == "" {
+		t.Fatal(p.fileBody.ArtifactName(), p.title)
 	}
 	p.message = "old"
 	a.loadArtifact(p)

@@ -35,6 +35,19 @@ func checkFeatureState(r *Report, packages []*appsource.Package) {
 			}
 			seen = append(seen, t)
 			if named, ok := types.Unalias(t).(*types.Named); ok && named.Obj().Pkg() != nil {
+				// The immutable document holds detached patch data and three
+				// unexported, frozen text indexes. An editor buffer elsewhere,
+				// including on State itself, may retain editing authority.
+				if pkg.Path == "xggit/internal/feature/body" {
+					switch typeName(t) {
+					case "github.com/egoist/mygo/ui/editor.Buffer":
+						if slices.Contains([]string{"State.model.source", "State.model.old", "State.model.next"}, where) {
+							return
+						}
+					case "github.com/egoist/mygo/ui/editor.DiffLineRange", "github.com/egoist/mygo/ui/editor.DiffHunk", "github.com/egoist/mygo/ui/editor.PatchHunk", "github.com/egoist/mygo/ui/editor.FilePatch":
+						return
+					}
+				}
 				if slices.Contains(plainTypes, typeName(t)) {
 					return
 				}

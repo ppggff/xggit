@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"xggit/internal/diagnostic"
+	"xggit/internal/feature"
 )
 
 // Summary is the answer of ui.state about the logs. It names records and never
@@ -70,17 +71,7 @@ type Detail struct {
 	Find      Find   `json:"find"`
 }
 
-type Find struct {
-	Open          bool   `json:"open"`
-	Query         string `json:"query"`
-	CaseSensitive bool   `json:"caseSensitive"`
-	WholeWord     bool   `json:"wholeWord"`
-	Regexp        bool   `json:"regexp"`
-	InSelection   bool   `json:"inSelection"`
-	Matches       int    `json:"matches"`
-	Current       int    `json:"current"`
-	Error         string `json:"error,omitempty"`
-}
+type Find = feature.Find
 
 func (l *Engine) Summary(h Host) Summary {
 	c, store, read := l.Console(), h.Store(), &l.content

@@ -221,11 +221,11 @@ func TestEveryPageReadComparesItsTarget(t *testing.T) {
 	wantBody := *body
 	moved := *s.repo
 	moved.Head = "moved"
-	body.comparison.New, body.scope = s.repo.Head, "all"
-	wantBody.comparison, wantBody.scope = body.comparison, body.scope
+	body.input.Comparison.New, body.input.Scope = s.repo.Head, "all"
+	wantBody.input.Comparison, wantBody.input.Scope = body.input.Comparison, body.input.Scope
 	check("file", &body.pageRead, func() bool { return a.fileBodyReadCurrent(body) }, func() { *body = wantBody },
 		change{"document", func() { body.sourceKey = "other" }}, change{"HEAD under a working scope", func() { body.repo = &moved }},
-		change{"HEAD under a working comparison", func() { body.repo, body.scope, body.comparison.New = &moved, "", "WORKTREE" }})
+		change{"HEAD under a working comparison", func() { body.repo, body.input.Scope, body.input.Comparison.New = &moved, "", "WORKTREE" }})
 }
 
 // A result reaches the page only inside the change its command commits.

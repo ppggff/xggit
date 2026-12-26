@@ -31,12 +31,12 @@ func TestPreviewResourcesAreIndependentOfUserRootsAndStayOutOfSnapshots(t *testi
 	before := a.actions.Snapshot()
 	count := len(a.commands.order)
 	completed, result, failure, generation := p.fileJob.Completed, p.fileJob.Result, p.fileJob.Err, p.fileJob.Seq
-	body := string(p.raw)
+	body := p.fileBody.Text()
 	source, err := p.previewResources.Client().LoadImage("/README.md")
 	if err == nil || source != nil {
 		t.Fatal("text unexpectedly decoded as image")
 	}
-	if p.previewResources.ID() != id || p.fileJob.Completed != completed || p.fileJob.Result != result || p.fileJob.Err != failure || p.fileJob.Seq != generation || string(p.raw) != body || len(a.commands.order) != count || !reflect.DeepEqual(a.actions.Snapshot(), before) {
+	if p.previewResources.ID() != id || p.fileJob.Completed != completed || p.fileJob.Result != result || p.fileJob.Err != failure || p.fileJob.Seq != generation || p.fileBody.Text() != body || len(a.commands.order) != count || !reflect.DeepEqual(a.actions.Snapshot(), before) {
 		t.Fatal("derived failure changed body result or created a user root")
 	}
 	first, second := a.UIState(), a.UIState()
@@ -99,8 +99,8 @@ func TestPreviewResourcesMergeRetiresOnlyTrulyDiscardedPages(t *testing.T) {
 			replacement := newRepositorySession(historyread.Repository{Repo: p.repo})
 			q := replacement.pages.At(0)
 			q.currentPath, q.sourceRev = p.currentPath, p.sourceRev
-			q.raw = append([]byte(nil), p.raw...)
-			setBodySourceFixture(q, textCode(q.currentPath, q.raw))
+			q.fileBody = q.fileBody.WithRaw(append([]byte(nil), p.fileBody.Raw()...))
+			setBodySourceFixture(q, textCode(q.currentPath, q.fileBody.Raw()))
 			a.installMarkdownRead(q, p.repo, q.sourceRev, q.currentPath, gitread.NewBinding(a.gitExecutor()))
 			prepared := q.previewResources
 			defer prepared.Close()

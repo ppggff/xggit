@@ -56,10 +56,10 @@ func TestMergeStatsPublicationKeepsFileSelectionAndRejectsSupersededTarget(t *te
 	if !p.statsJob.Busy || p.detail.next.selected || !a.filesPage(p).Summary().PartialList || p.files.Len() != 1 || p.currentPath != "file0000" || !p.hasDiff() {
 		t.Fatal("first file was not independently readable", p.currentPath, p.files.Len())
 	}
-	body := p.body
+	body := p.fileBody.Model()
 	version := p.bodyDocumentVersion
 	fileSelectionApply(t, queue)
-	if p.body != body || p.bodyDocumentVersion != version || p.files.Partial() {
+	if p.fileBody.Model() != body || p.bodyDocumentVersion != version || p.files.Partial() {
 		t.Fatal("full list replaced the displayed document or stayed partial")
 	}
 	if !p.statsJob.Busy || p.detailJob.Busy || p.detail.next.selected || p.files.Len() != added+1 || !a.filesPage(p).Summary().StatisticsLoading {

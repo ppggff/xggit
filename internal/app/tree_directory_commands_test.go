@@ -83,7 +83,7 @@ func TestDirectoryReadCancellationAndProjectionAdmissionRealGit(t *testing.T) {
 	a, p, wait := readingFixture(t, "sha256")
 	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
 	q := fileSelectionQueue(a)
-	oldFile, oldCode, model := p.currentPath, p.body, p.files.Directory()
+	oldFile, oldCode, model := p.currentPath, p.fileBody.Model(), p.files.Directory()
 	token := fileTreeToken(p)
 	r := a.ExecuteUICommand(a.pageCommandRequest("tree.expand", string(cmdexec.EncodeArgs(cmdexec.Args{Tree: "files", Target: "deep", Expanded: cmdexec.Bool(true), ProjectionToken: token}))))
 	if r.Status != "accepted" || len(r.Tasks) != 1 || r.Tasks[0].Binding == nil || p.files.Directory() != model {
@@ -95,7 +95,7 @@ func TestDirectoryReadCancellationAndProjectionAdmissionRealGit(t *testing.T) {
 	}
 	fileSelectionApply(t, q)
 	r, _ = a.UICommandResult(r.RequestID)
-	if r.Status != "canceled" || p.files.Directory() != model || p.currentPath != oldFile || p.body != oldCode {
+	if r.Status != "canceled" || p.files.Directory() != model || p.currentPath != oldFile || p.fileBody.Model() != oldCode {
 		t.Fatal("collapsed directory published late", r)
 	}
 	before := a.UIState().Token

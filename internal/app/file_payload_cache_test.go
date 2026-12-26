@@ -13,10 +13,10 @@ func TestFileCacheCommandsTokenAndRestoration(t *testing.T) {
 	if state := a.UIState(); state.FilePayloadCache.Hits <= before.FilePayloadCache.Hits || state.Token == before.Token {
 		t.Fatal("command/query bypassed cache", state.FilePayloadCache)
 	}
-	oldDiff := p.body
+	oldDiff := p.fileBody.Model()
 	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
 	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "README.md"})
-	if p.body == oldDiff {
+	if p.fileBody.Model() == oldDiff {
 		t.Fatal("mutable DiffState shared")
 	}
 	p.draft = p.draft.WithText("unsubmitted cache draft")

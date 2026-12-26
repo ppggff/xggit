@@ -55,14 +55,14 @@ func TestSHA256ReadingCommandsAndRestoration(t *testing.T) {
 	}
 	tip := history.commit.OID
 	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
-	if history.Comparison.New != tip || history.Comparison.Old != history.commit.Parents[0] || !history.hasDiff() || string(history.raw) != "new\n" {
+	if history.Comparison.New != tip || history.Comparison.Old != history.commit.Parents[0] || !history.hasDiff() || string(history.fileBody.Raw()) != "new\n" {
 		t.Fatal("diff has wrong versions or content", history.Comparison)
 	}
 	frame := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.fileView(c, a.current(), history) }, 1000, 500)
 	frame.Frame()
 	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
 	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "deep/nested/你好 file.go"})
-	if history.currentPath != "deep/nested/你好 file.go" || string(history.raw) != "package main\n" {
+	if history.currentPath != "deep/nested/你好 file.go" || string(history.fileBody.Raw()) != "package main\n" {
 		t.Fatal("lazy tree lost path or content")
 	}
 	readRun(t, a, wait, "file.history", cmdexec.Args{Path: "other.txt", Revision: tip})
@@ -91,7 +91,7 @@ func TestSHA256ReadingCommandsAndRestoration(t *testing.T) {
 	readRun(t, a, wait, "search.select", cmdexec.Args{Path: "other.txt", Line: "1"})
 	search.draft = search.draft.WithText("unsubmitted SHA-256 draft")
 	readRun(t, a, wait, "search.open", cmdexec.Args{})
-	if opened := a.current().current(); opened.sourceRev != tip || opened.currentPath != "other.txt" || string(opened.raw) != "new\n" {
+	if opened := a.current().current(); opened.sourceRev != tip || opened.currentPath != "other.txt" || string(opened.fileBody.Raw()) != "new\n" {
 		t.Fatal("search opened another version", opened.sourceRev, opened.currentPath)
 	}
 	readRun(t, a, wait, "navigation.back", cmdexec.Args{})

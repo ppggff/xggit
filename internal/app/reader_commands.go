@@ -1,45 +1,15 @@
 package app
 
 import (
-	"context"
 	"fmt"
-	"strings"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
-	"xggit/internal/filebodyview"
 	"xggit/internal/filereading"
 	"xggit/internal/pagekind"
 	"xggit/internal/readingcontrol"
 	"xggit/internal/stdreader"
 )
-
-// Reader targets are mounted presentations, never a pointer supplied by a
-// caller. The ephemeral token changes when its document or editor is replaced.
-type readerSummary struct {
-	Scope, Source, Side, Identity, Mode, StateKey string
-	FindOpen, GoToOpen                            bool
-	LineCount                                     int
-}
-
-var readerFact = cmdkernel.NewFact[readerSummary](190, "reader")
-
-type fileReaderIntent struct {
-	model   *filereading.Model
-	after   filebodyview.Reading
-	failure error
-}
-type readerIntent struct {
-	file            *fileReaderIntent
-	text            *textReaderIntent
-	args, mountArgs cmdexec.Args
-	owner           *session
-	page            *page
-	guard           cmdkernel.Guard
-	before, after   cmdkernel.Target
-}
-
-func readerOf(e *cmdexec.Execution) *readerIntent { return cmdexec.ValueOf[readerIntent](e) }
 
 type readerMount struct {
 	file     *filereading.Model
@@ -56,26 +26,6 @@ type readerMount struct {
 type readerFocusRequest struct {
 	Token, Kind string
 	Serial      uint64
-}
-
-func readerCommand(id string) bool {
-	switch id {
-	case "reader.control", "content.find", "content.find.close", "content.find.move", "content.goto", "content.goto.apply", "content.goto.close", "diagnostics.find", "diagnostics.find.move", "diagnostics.find.close":
-		return true
-	}
-	return false
-}
-
-func readerArgs(id string, args cmdexec.Args) cmdexec.Args {
-	if strings.HasPrefix(id, "content.") {
-		args.Scope, args.Mode = "page", strings.TrimPrefix(id, "content.")
-	} else if strings.HasPrefix(id, "diagnostics.find") {
-		args.Scope, args.Target, args.Mode = "diagnostic", "source", strings.TrimPrefix(id, "diagnostics.")
-	}
-	if args.Target == "" {
-		args.Target = "source"
-	}
-	return args
 }
 
 func acceptsPageReader(p *page) bool {
@@ -104,7 +54,7 @@ func (a *App) readerMount(args cmdexec.Args) (*readerMount, error) {
 			return nil, err
 		}
 		v.owner, v.page = s, p
-		v.file = p.body
+		v.file = p.fileBody.Model()
 		v.args.Repository, v.args.Page = a.repositoryCommandKey(s), p.id
 		v.args.Source = cmdkernel.Key(struct {
 			Path, Revision, Old, New string
@@ -172,77 +122,6 @@ func (a *App) readerMount(args cmdexec.Args) (*readerMount, error) {
 		return nil, fmt.Errorf("阅读内容已变化，请重新查询")
 	}
 	return v, nil
-}
-
-func preparedReaderRequest(args cmdexec.Args) readingcontrol.Request {
-	return readingcontrol.Request{Mode: args.Mode, Direction: args.Direction, Line: args.Line, Folds: args.Folds, HasLine: args.Line != "" || args.Present["line"], HasProjection: args.ProjectionToken != "", AllowFolds: args.Scope == "definition" || args.Scope == "command-output" || args.Scope == "page" && args.Target == "source", Query: args.Query, CaseSensitive: args.CaseSensitive, WholeWord: args.WholeWord, Regexp: args.Regexp, InSelection: args.InSelection}
-}
-
-func (a *App) resolveReader(id string, args cmdexec.Args) (*readerIntent, error) {
-	if a.closing {
-		return nil, fmt.Errorf("应用正在关闭")
-	}
-	args = readerArgs(id, args)
-	if args.Scope == "page" {
-		if a.workspaceModalOpen() {
-			return nil, fmt.Errorf("请先关闭当前面板")
-		}
-		if err := a.capturePageBodyReading(args); err != nil {
-			return nil, err
-		}
-	}
-	if args.Scope == "diagnostic" {
-		if err := a.logs.CaptureText(); err != nil {
-			return nil, err
-		}
-	}
-	if args.Scope == "definition" || args.Scope == "command-output" {
-		if err := a.captureCommandNativeReading(args.Scope); err != nil {
-			return nil, err
-		}
-	}
-	m, err := a.readerMount(args)
-	if err != nil {
-		return nil, err
-	}
-	if m.file != nil {
-		return a.resolveFileReader(m, args)
-	}
-	if m.text != nil {
-		return a.resolveTextReader(m, args)
-	}
-	return nil, fmt.Errorf("阅读处理器缺少必要正文合同")
-}
-
-func (a *App) newReaderExecution(result cmdexec.Result, v *readerIntent) (*cmdexec.Execution, error) {
-	if v == nil || v.file == nil && v.text == nil || readerFact.In(v.after) == nil {
-		return nil, fmt.Errorf("阅读执行缺少必要正文合同")
-	}
-	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Guard: v.guard, Target: v.after})
-	if err != nil {
-		return nil, err
-	}
-	e := cmdexec.New(result, k, v)
-	e.ApplicationControl = true
-	k.OnTerminal = func() {
-		v.file = nil
-		v.text = nil
-		v.args, v.mountArgs = cmdexec.Args{}, cmdexec.Args{}
-		v.owner = nil
-		v.page = nil
-	}
-	return e, nil
-}
-
-func (a *App) applyReader(e *cmdexec.Execution) error {
-	v := readerOf(e)
-	if v.file != nil {
-		return a.applyFileReader(e)
-	}
-	if v.text != nil {
-		return a.applyTextReader(e)
-	}
-	return fmt.Errorf("阅读执行缺少必要正文合同")
 }
 
 // Every mounted toolbar and editor shortcut uses this adapter. Its token is

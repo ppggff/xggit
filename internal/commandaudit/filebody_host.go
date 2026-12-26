@@ -81,8 +81,8 @@ func fileBodyHostSource(r *Report, rel string, file *ast.File) {
 				"consumeFileBodyReport": {"report.Token != f.token", "!f.page.bodySource.native.Owns(report.Mount)", "!f.page.acceptsBodyPose(report)", "report.Scene != f.scene", "report.DocumentID != f.document", "!a.fileBodyFrameValid(f)", "action.Token != original", "f.requests[action.Key]", "a.ExecuteUICommand"},
 				"bindFileBodySource":    {"f.repoLifetime, f.pageLifetime", "a.fileBodyUI.Source(f.scene)"},
 				"fileBodyComponentPose": {"p.bodySource.native.Read()", "p.acceptsBodyPose(report)"},
-				"acceptsBodyPose":       {"p.bodySource.owner != p", "p.bodySourceModel != p.body", "!p.bodyRepoLifetime.Current()", "!p.bodyPageLifetime.Current()", "!p.bodySource.native.Owns(report.Mount)", "report.Scene != p.bodySource.scene", "report.DocumentID != p.bodySource.document", "report.ReadingVersion != p.bodyReadingVersion", "validFileBodyPose"},
-				"publishFileBody":       {"if (plan.execution != nil || result.failure == nil) && !fileBodyResultMatches(plan, result) {"},
+				"acceptsBodyPose":       {"p.bodySource.owner != p", "p.bodySourceModel != p.fileBody.Model()", "!p.bodyRepoLifetime.Current()", "!p.bodyPageLifetime.Current()", "!p.bodySource.native.Owns(report.Mount)", "report.Scene != p.bodySource.scene", "report.DocumentID != p.bodySource.document", "report.ReadingVersion != p.bodyReadingVersion", "validFileBodyPose"},
+				"publishFileBody":       {"if (plan.execution != nil || result.Failure == nil) && !plan.input.Matches(plan.repo, plan.resources.binding, result) {"},
 				"readSnapshotFileBody":  {"origin.execution != nil", "origin.task != nil", "!a.pageRestoreContinuationCurrent(origin)", "plan.snapshot, plan.resources = origin.snapshot, origin.resources"},
 			}
 			for _, guard := range required[fn.Name.Name] {
@@ -112,12 +112,12 @@ func fileBodyHostSource(r *Report, rel string, file *ast.File) {
 				case *ast.AssignStmt:
 					for _, lhs := range x.Lhs {
 						target := nodePublicationText(lhs)
-						if strings.HasPrefix(target, "p.") && target != "p.imageX" && target != "p.imageY" {
+						if strings.HasPrefix(target, "p.") && target != "p.fileBody" {
 							issue("primitive capture writes business state")
 						}
 					}
 				case *ast.CallExpr:
-					if !slices.Contains([]string{"p.fileBodyComponentPose", "p.installBodyComponentPose", "p.mergeBodyPose", "p.body.Reading", "p.hasSource", "p.hasDiff", "readingcontrol.Placed", "p.body.Install"}, callName(x.Fun)) {
+					if !slices.Contains([]string{"p.fileBodyComponentPose", "p.installBodyComponentPose", "p.mergeBodyPose", "p.fileBody.Reading", "p.fileBody.Model", "p.fileBody.At", "p.hasSource", "p.hasDiff", "readingcontrol.Placed", "p.fileBody.WithReading"}, callName(x.Fun)) {
 						issue("primitive capture calls unbounded helper")
 					}
 				case *ast.FuncLit, *ast.GoStmt:

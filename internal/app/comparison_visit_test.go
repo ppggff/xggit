@@ -39,11 +39,12 @@ func TestGoingBackToAComparisonRestoresItsReading(t *testing.T) {
 	old, next := p.commits[1], p.commits[0]
 	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{old.OID, next.OID}})
 	readRun(t, a, wait, "layout.panel", cmdexec.Args{Panel: compare.Items, Visible: cmdexec.Bool(true)})
-	p.infoOpen, p.fullContext, p.diffContext, p.detailsHidden = true, true, "7", true
+	p.infoOpen, p.detailsHidden = true, true
+	p.fileBody = p.fileBody.WithContext("7", true)
 	p.files = p.files.CollapseAll().Opening("docs").WithOptions(p.files.Options().WithFilter("READ")).Arranged(false, true)
 	p.files = p.files.Opening("only while filtering")
 	p.files = p.files.WithLeft(p.Comparison, &workspacesnapshot.AppFilesModeReading{Mode: 1, Path: "docs/guide.txt"})
-	diff := p.body.Reading().Diff
+	diff := p.fileBody.Reading().Diff
 	diff.Y = 29
 	restoreBodyDiffFixture(p, diff)
 	if !slices.Equal(p.files.KeptOpen(), []string{"docs"}) {
@@ -64,7 +65,8 @@ func TestGoingBackToAComparisonRestoresItsReading(t *testing.T) {
 			t.Error("the workspace file keeps the visit instead of the comparison:", k, before[k], during[k])
 		}
 	}
-	p.infoOpen, p.fullContext, p.diffContext, p.parent = false, false, "3", 1
+	p.infoOpen, p.parent = false, 1
+	p.fileBody = p.fileBody.WithContext("3", false)
 
 	r := a.ExecuteUICommand(a.pageCommandRequest("comparison.inspect", ""))
 	if domainOwnerOf(a.commands.executions[r.RequestID]) != a.current() {
@@ -83,8 +85,8 @@ func TestGoingBackToAComparisonRestoresItsReading(t *testing.T) {
 			t.Error("not restored:", k, before[k], after[k])
 		}
 	}
-	if p.parent != 0 || p.currentPath != path || p.body.Reading().Diff.Y != 29 {
-		t.Error("the file is not where it was left", p.parent, p.currentPath, p.body.Reading().Diff.Y)
+	if p.parent != 0 || p.currentPath != path || p.fileBody.Reading().Diff.Y != 29 {
+		t.Error("the file is not where it was left", p.parent, p.currentPath, p.fileBody.Reading().Diff.Y)
 	}
 }
 

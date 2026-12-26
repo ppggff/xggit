@@ -24,7 +24,7 @@ func TestDirectoryReadContinuationsRetainOwnerBindingAndFacts(t *testing.T) {
 	p.files = p.files.Opening("deep/nested")
 	q := fileSelectionQueue(a)
 	r := a.ExecuteUICommand(a.pageCommandRequest("tree.expand", `{"tree":"files","target":"deep","expanded":true}`))
-	oldPath, oldCode := p.currentPath, p.body
+	oldPath, oldCode := p.currentPath, p.fileBody.Model()
 	if r.Status != "accepted" || len(r.Receipts) != 1 || files.FolderFact.In(r.Receipts[0].Effects[0].After).Loaded || !files.FolderFact.In(r.Receipts[0].Effects[0].After).Expanded {
 		t.Fatal("expansion claimed metadata was already loaded", r)
 	}
@@ -42,7 +42,7 @@ func TestDirectoryReadContinuationsRetainOwnerBindingAndFacts(t *testing.T) {
 	}
 	fileSelectionApply(t, q)
 	done, _ := a.UICommandResult(r.RequestID)
-	if done.Status != "completed" || len(done.Receipts) != 3 || p.currentPath != oldPath || p.body != oldCode || p.treeJob.Busy || p.files.Reading().Folder != "" || (&App{}).folderReadState(p) != nil {
+	if done.Status != "completed" || len(done.Receipts) != 3 || p.currentPath != oldPath || p.fileBody.Model() != oldCode || p.treeJob.Busy || p.files.Reading().Folder != "" || (&App{}).folderReadState(p) != nil {
 		t.Fatal("directory chain did not settle", done)
 	}
 	for i, dir := range []string{"deep", "deep/nested"} {
@@ -90,7 +90,7 @@ func TestDirectoryBulkPreparedPublicationFailureAndCancellation(t *testing.T) {
 			a, p, wait := readingFixture(t)
 			readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
 			q := fileSelectionQueue(a)
-			oldModel, oldPath, oldCode := p.files.Directory(), p.currentPath, p.body
+			oldModel, oldPath, oldCode := p.files.Directory(), p.currentPath, p.fileBody.Model()
 			if mode == "failure" {
 				out, err := exec.Command("git", "-C", p.repo.Path, "rev-parse", "HEAD^{tree}").Output()
 				if err != nil {
@@ -133,7 +133,7 @@ func TestDirectoryBulkPreparedPublicationFailureAndCancellation(t *testing.T) {
 			if mode == "failure" {
 				want = "failed"
 			}
-			if done.Status != want || p.files.Reading().Folder != "" || p.files.Reading().Expand || p.currentPath != oldPath || p.body != oldCode || p.files.Options().Whole() || p.files.Options().Flat() {
+			if done.Status != want || p.files.Reading().Folder != "" || p.files.Reading().Expand || p.currentPath != oldPath || p.fileBody.Model() != oldCode || p.files.Options().Whole() || p.files.Options().Flat() {
 				t.Fatal("bulk result/context/reader", done)
 			}
 			if want == "completed" {
@@ -165,11 +165,11 @@ func TestDirectoryRetryNativeCommandAndFailureDoNotReplaceReader(t *testing.T) {
 	if err = os.Remove(object); err != nil {
 		t.Fatal(err)
 	}
-	oldPath, oldCode := p.currentPath, p.body
+	oldPath, oldCode := p.currentPath, p.fileBody.Model()
 	r := a.ExecuteUICommand(a.pageCommandRequest("tree.expand", `{"tree":"files","target":"deep","expanded":true}`))
 	fileSelectionApply(t, q)
 	done, _ := a.UICommandResult(r.RequestID)
-	if done.Status != "failed" || p.files.Directory().Failure("deep") == "" || len(done.Receipts) != 2 || done.Receipts[1].Effects[0].Kind != "directory.metadata.failed" || p.files.Reading().Folder != "" || p.body != oldCode {
+	if done.Status != "failed" || p.files.Directory().Failure("deep") == "" || len(done.Receipts) != 2 || done.Receipts[1].Effects[0].Kind != "directory.metadata.failed" || p.files.Reading().Folder != "" || p.fileBody.Model() != oldCode {
 		t.Fatal("failure lost metadata/reader or recorded success", done)
 	}
 	a.maintainDirectoryReads()
@@ -190,7 +190,7 @@ func TestDirectoryRetryNativeCommandAndFailureDoNotReplaceReader(t *testing.T) {
 	}
 	fileSelectionApply(t, q)
 	done, _ = a.UICommandResult(rid)
-	if done.Status != "completed" || p.files.Directory().Failure("deep") != "" || p.currentPath != oldPath || p.body != oldCode || len(done.Receipts) != 2 {
+	if done.Status != "completed" || p.files.Directory().Failure("deep") != "" || p.currentPath != oldPath || p.fileBody.Model() != oldCode || len(done.Receipts) != 2 {
 		t.Fatal(done)
 	}
 	if _, loaded := p.files.Directory().Folders()["deep"]; !loaded {

@@ -56,3 +56,16 @@ var (
 	TasksFact = cmdkernel.NewFactWith(110, "jobs", slices.Clone[[]TaskSummary], slices.Equal[[]TaskSummary])
 	TaskFact  = cmdkernel.NewFact[TaskSummary](370, "task")
 )
+
+// Applied content identity/counts only. Never retain code, matches or errors in
+// the result cache, nor treat a ready model as a persistence/Undo payload.
+type BodySummary struct {
+	SourceRevision string `json:"sourceRevision,omitempty"`
+	SourcePath     string `json:"sourcePath,omitempty"`
+	Kind           string `json:"kind"`
+	Status         string `json:"status"`
+	Revision       string `json:"revision,omitempty"`
+	Path           string `json:"path,omitempty"`
+	Count          int    `json:"count,omitempty"`
+	Bytes          int    `json:"bytes,omitempty"`
+}

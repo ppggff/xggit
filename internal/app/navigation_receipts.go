@@ -7,6 +7,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+
 	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
 	"xggit/internal/refname"
@@ -109,7 +110,7 @@ func (a *App) consumeNavigationReceipt(e *cmdexec.Execution, r cmdkernel.Receipt
 				a.projectReadingRecent(n, s, p)
 			}
 			// Search-result/selected-result pages can be fully prepared before creation.
-			if f.Kind == "page.created" && (p.raw != nil || p.hasDiff() || p.kind == pagekind.Revision && len(p.commits) > 0) {
+			if f.Kind == "page.created" && (p.fileBody.Loaded() || p.hasDiff() || p.kind == pagekind.Revision && len(p.commits) > 0) {
 				a.projectRecentPage(n, s, p)
 			}
 		case "repository.activated", "repository.installed", "repository.reconfigured":

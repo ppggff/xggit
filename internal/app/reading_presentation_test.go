@@ -148,16 +148,16 @@ func TestReadingPresentationImageAndMarkdownRestoreActualState(t *testing.T) {
 	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "pixel.png"})
 	readRun(t, a, wait, "file.view", cmdexec.Args{Mode: "preview"})
 	r := readRun(t, a, wait, "image.zoom", cmdexec.Args{Direction: "set", Value: "1.6"})
-	if p.zoom != 1.6 || feature.PresentationFact.In(presentationFacts(r, "reading.presentation.applied")[0].After).Zoom != 1.6 {
+	if p.fileBody.Zoom() != 1.6 || feature.PresentationFact.In(presentationFacts(r, "reading.presentation.applied")[0].After).Zoom != 1.6 {
 		t.Fatal("zoom")
 	}
 	fresh := restorePresentationPage(t, p)
-	if fresh.preview != 2 || !fresh.hasImage() || fresh.zoom != 1.6 {
-		t.Fatal("image restore", fresh.preview, fresh.zoom)
+	if fresh.preview != 2 || !fresh.hasImage() || fresh.fileBody.Zoom() != 1.6 {
+		t.Fatal("image restore", fresh.preview, fresh.fileBody.Zoom())
 	}
 	for _, v := range []string{"NaN", "Inf", "0", "4.1"} {
 		r := a.ExecuteUICommand(a.pageCommandRequest("image.zoom", string(cmdexec.EncodeArgs(cmdexec.Args{Direction: "set", Value: v}))))
-		if r.Status != "rejected" || p.zoom != 1.6 {
+		if r.Status != "rejected" || p.fileBody.Zoom() != 1.6 {
 			t.Fatal("invalid zoom", r)
 		}
 	}
@@ -166,16 +166,16 @@ func TestReadingPresentationImageAndMarkdownRestoreActualState(t *testing.T) {
 	readRun(t, a, wait, "markdown.toc", cmdexec.Args{Visible: cmdexec.Bool(true), Query: cmdexec.Text("Last")})
 	p.draft = p.draft.WithText("unsubmitted preview draft")
 	fresh = restorePresentationPage(t, p)
-	if fresh.preview != 2 || fresh.toc == nil || !fresh.toc.open || fresh.toc.filter != "Last" || fresh.draft.Text() != p.draft.Text() {
+	if fresh.preview != 2 || fresh.fileBody.Outline() == nil || !fresh.fileBody.Outline().Open() || fresh.fileBody.Outline().Filter() != "Last" || fresh.draft.Text() != p.draft.Text() {
 		t.Fatal("Markdown restore")
 	}
-	target := strconv.Itoa(p.toc.Headings[1].Start)
+	target := strconv.Itoa(p.fileBody.Outline().Headings()[1].Start)
 	r = readRun(t, a, wait, "markdown.toc", cmdexec.Args{Target: target})
-	if len(presentationFacts(r, "reading.navigation.requested")) != 1 || p.toc.open || p.toc.target != p.toc.Headings[1].Start {
+	if len(presentationFacts(r, "reading.navigation.requested")) != 1 || p.fileBody.Outline().Open() || p.fileBody.Outline().Target() != p.fileBody.Outline().Headings()[1].Start {
 		t.Fatal("heading request")
 	}
 	fresh = restorePresentationPage(t, p)
-	if fresh.toc.target != -1 || fresh.toc.open {
+	if fresh.fileBody.Outline().Target() != -1 || fresh.fileBody.Outline().Open() {
 		t.Fatal("restored pending heading operation")
 	}
 	if !reflect.DeepEqual(before, viewerFingerprint(t, p.repo.Path)) {
@@ -183,7 +183,7 @@ func TestReadingPresentationImageAndMarkdownRestoreActualState(t *testing.T) {
 	}
 	state := markdownUIState(p)
 	state.Headings[0].Title = "external"
-	if p.toc.Headings[0].Title == "external" {
+	if p.fileBody.Outline().Headings()[0].Title == "external" {
 		t.Fatal("heading query alias")
 	}
 }
@@ -228,15 +228,15 @@ func TestReadingPresentationFileLoadCommandUsesOriginalSizeLimit(t *testing.T) {
 	p = a.current().current()
 	readRun(t, a, wait, "comparison.configure", cmdexec.Args{Scope: "untracked"})
 	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "large.txt"})
-	if !p.largeFile {
+	if !p.fileBody.Large() {
 		t.Fatal("fixture not deferred")
 	}
 	r := readRun(t, a, wait, "file.load", cmdexec.Args{})
-	if p.largeFile || len(p.raw) != len(body) || len(r.Tasks) == 0 {
-		t.Fatal("explicit large load", r.Status, len(p.raw))
+	if p.fileBody.Large() || len(p.fileBody.Text()) != len(body) || len(r.Tasks) == 0 {
+		t.Fatal("explicit large load", r.Status, len(p.fileBody.Text()))
 	}
-	p.largeFile = true
-	p.fileSize = (32 << 20) + 1
+	p.fileBody = p.fileBody.WithNotice(p.fileBody.Module(), true, p.fileBody.Size(), p.fileBody.DiffSize())
+	p.fileBody = p.fileBody.WithNotice(p.fileBody.Module(), p.fileBody.Large(), (32<<20)+1, p.fileBody.DiffSize())
 	r = a.ExecuteUICommand(a.pageCommandRequest("file.load", `{}`))
 	if r.Status != "rejected" {
 		t.Fatal("32MiB bypass")
@@ -244,7 +244,7 @@ func TestReadingPresentationFileLoadCommandUsesOriginalSizeLimit(t *testing.T) {
 }
 func TestReadingPresentationFormsAndMarkdownBudget(t *testing.T) {
 	a, p, _ := readingFixture(t)
-	p.toc = parsedMarkdownTOC(strings.Repeat("# heading\n\n", 180))
+	p.fileBody = p.fileBody.WithOutline(parsedMarkdownTOC(strings.Repeat("# heading\n\n", 180)))
 	state := markdownUIState(p)
 	if state.Count != 180 || len(state.Headings) != 128 || state.Omitted != 52 {
 		t.Fatal("heading budget", state)

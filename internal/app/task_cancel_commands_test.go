@@ -34,9 +34,9 @@ func TestTaskCancelQueryReferenceTargetsExactJobAndGeneration(t *testing.T) {
 	if request == nil || request.ID != "task.cancel" || first.ExecutionID != r.RequestID {
 		t.Fatal("running file has no cancellation reference for the original request", first)
 	}
-	oldPath, oldCode := p.currentPath, p.body
+	oldPath, oldCode := p.currentPath, p.fileBody.Model()
 	result := a.ExecuteUICommand(*request)
-	if result.Status != "completed" || p.fileJob.Busy || !p.primaryJob.Busy || !a.current().recentJob.Busy || p.currentPath != oldPath || p.body != oldCode || result.Receipts[0].Effects[0].Kind != "task.cancel.requested" || feature.TaskFact.In(result.Receipts[0].Effects[0].After).ExecutionID != r.RequestID {
+	if result.Status != "completed" || p.fileJob.Busy || !p.primaryJob.Busy || !a.current().recentJob.Busy || p.currentPath != oldPath || p.fileBody.Model() != oldCode || result.Receipts[0].Effects[0].Kind != "task.cancel.requested" || feature.TaskFact.In(result.Receipts[0].Effects[0].After).ExecutionID != r.RequestID {
 		t.Fatal(result)
 	}
 	fileSelectionApply(t, queue)

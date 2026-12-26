@@ -17,6 +17,7 @@ func pageSlotSource(r *Report, rel string, file *ast.File) {
 	const blameState = "internal/feature/blame/state.go:"
 	const slots, history, detail = "page_slots.go:", "history_read_result.go:", "detail_read_result.go:"
 	owners := map[string][]string{
+		".installPreview":  {"body_pages.go:PublishBody", detail + "installDetailResult", "file_content.go:installFileContent", "reading_target.go:openPreparedReading", "reading_target.go:activateReadingTarget", "restore.go:restoreReadingPreview"},
 		".primary.park":    {slots + "awaitRestore", slots + "awaitList"},
 		".primary.replace": nil,
 		".primary.begin":   {slots + "beginPrimary"},
@@ -37,7 +38,7 @@ func pageSlotSource(r *Report, rel string, file *ast.File) {
 		".settleFile":     {"filebody_result.go:installFileBodyResult"},
 		".dropDetailMode": {"task_cancel_commands.go:cancelPageRead", "reading_transition.go:clearPending"},
 		".reopenAt":       {history + "installHistoryReading", history + "installHistoryResult", "page_visits.go:applyVisit", "restore.go:applyPageInputs"},
-		".dropReading":    {detail + "installDetailResult", detail + "installSnapshotDetailResult", history + "installHistoryResult", "file_reading_options.go:applyFileReadingOptions", "file_selection_execution.go:applyFileSelection", "history_location_execution.go:publishHistoryLocation", "restore.go:restoreReadingPreview"},
+		".dropReading":    {detail + "installDetailResult", detail + "installSnapshotDetailResult", history + "installHistoryResult", "file_reading_options.go:applyFileReadingOptions", "file_selection_execution.go:BeginFile", "history_location_execution.go:publishHistoryLocation", "restore.go:restoreReadingPreview"},
 		".reopenFile":     {slots + "reopenAt", "external_pages.go:readExternalPage", "file_reading_options.go:applyFileReadingOptions", "history_location_execution.go:publishHistoryLocation", "locate.go:clearRestoreForLocatedCommit", "pages.go:refreshDetailPage", "working_comment_locations.go:openWorkingCommentLocation"},
 	}
 	writers := map[string][]string{

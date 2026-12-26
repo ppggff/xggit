@@ -45,9 +45,6 @@ func (a *App) typedTaskGuard(e *cmdexec.Execution, j *cmdexec.Slot, generation u
 	if v, ok := cmdexec.IntentAs[guardedIntent](e); ok {
 		return v.taskGuard(a, generation)
 	}
-	if fileOf(e) != nil {
-		return a.fileSelectionGuard(fileOf(e), &generation)
-	}
 	if locateOf(e) != nil {
 		v := locateOf(e)
 		if !v.originGuard.Matches(a.liveLocationOrigin(v)) {

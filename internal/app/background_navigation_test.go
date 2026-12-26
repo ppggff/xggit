@@ -97,7 +97,7 @@ func TestHiddenRefreshInstallsOnlyOwner(t *testing.T) {
 			}
 			readRun(t, a, wait, "page.refresh", cmdexec.Args{Page: work.id})
 			readRun(t, a, wait, "file.select", cmdexec.Args{Page: work.id, Path: "other.txt"})
-			if string(work.raw) != "before\n" {
+			if string(work.fileBody.Raw()) != "before\n" {
 				t.Fatal("working page not loaded", work.currentPath)
 			}
 			var front *page
@@ -110,12 +110,12 @@ func TestHiddenRefreshInstallsOnlyOwner(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(p.repo.Path, "other.txt"), []byte("owner only\n"), 0600); err != nil {
 				t.Fatal(err)
 			}
-			before, focus, sibling, body := workspaceVisits(t, a), a.navigationFocus(), capturePage(front), front.body
+			before, focus, sibling, body := workspaceVisits(t, a), a.navigationFocus(), capturePage(front), front.fileBody.Model()
 			r := readRun(t, a, wait, "page.refresh", cmdexec.Args{Page: work.id})
-			if len(presentationFacts(r, "repository.refreshed")) != 1 || string(work.raw) != "owner only\n" {
-				t.Fatal("refresh missed owner", r.Status, work.currentPath, string(work.raw))
+			if len(presentationFacts(r, "repository.refreshed")) != 1 || string(work.fileBody.Raw()) != "owner only\n" {
+				t.Fatal("refresh missed owner", r.Status, work.currentPath, string(work.fileBody.Raw()))
 			}
-			if a.navigationFocus() != focus || a.current().current() != front || !reflect.DeepEqual(sibling, capturePage(front)) || body != front.body || workspaceVisits(t, a) != before {
+			if a.navigationFocus() != focus || a.current().current() != front || !reflect.DeepEqual(sibling, capturePage(front)) || body != front.fileBody.Model() || workspaceVisits(t, a) != before {
 				t.Fatal("hidden refresh changed foreground or recorded visits")
 			}
 		})
@@ -172,15 +172,15 @@ func TestExternalDisplayExpiresAcrossRoundTrip(t *testing.T) {
 					a.setExternalForeground(false)
 					a.setExternalForeground(true)
 				}
-				before, focus, body, checked := workspaceVisits(t, a), a.navigationFocus(), p.body, s.external.Checked()
+				before, focus, body, checked := workspaceVisits(t, a), a.navigationFocus(), p.fileBody.Model(), s.external.Checked()
 				count := len(p.commits)
 				deliver()
-				if p.body != body || len(p.commits) != count || !s.external.Checked().Equal(checked) || phase != "observation" && !p.externalDirty || focus != a.navigationFocus() || before != workspaceVisits(t, a) {
+				if p.fileBody.Model() != body || len(p.commits) != count || !s.external.Checked().Equal(checked) || phase != "observation" && !p.externalDirty || focus != a.navigationFocus() || before != workspaceVisits(t, a) {
 					t.Fatal("an expired external display updated the page, observation, or visits")
 				}
 				a.maintainExternalReads()
 				externalDrain(t, a, p, q)
-				if phase == "working" && string(p.raw) != "observed working edit\n" || phase == "history" && (len(p.commits) != 3 || p.externalDirty) || phase == "observation" && s.external.Checked().IsZero() {
+				if phase == "working" && p.fileBody.Text() != "observed working edit\n" || phase == "history" && (len(p.commits) != 3 || p.externalDirty) || phase == "observation" && s.external.Checked().IsZero() {
 					t.Fatal("current display did not receive fresh data", len(p.commits), p.externalDirty, p.currentPath, s.external.Issue())
 				}
 				if before != workspaceVisits(t, a) || focus != a.navigationFocus() {
@@ -302,7 +302,7 @@ func TestHiddenRefreshOfUnavailablePageKeepsForegroundRepository(t *testing.T) {
 			if route == "returned" {
 				readRun(t, a, wait, "repo.activate", cmdexec.Args{Repository: placeholder.repo.Identity()})
 			}
-			before, visit, body := a.navigationFocus(), string(navigationJSON(t, a)), peer.body
+			before, visit, body := a.navigationFocus(), string(navigationJSON(t, a)), peer.fileBody.Model()
 			recents := append([]string(nil), a.prefs.RecentRepos...)
 			done := waitReadLifecycle(t, a, q, r)
 			restored := a.sessions.At(a.sessions.Len() - 1)
@@ -319,7 +319,7 @@ func TestHiddenRefreshOfUnavailablePageKeepsForegroundRepository(t *testing.T) {
 					t.Fatal("returning to the placeholder recorded a new arrival")
 				}
 			default:
-				if a.current().current() != peer || a.navigationFocus() != before || peer.body != body || string(navigationJSON(t, a)) != visit || !reflect.DeepEqual(recents, a.prefs.RecentRepos) {
+				if a.current().current() != peer || a.navigationFocus() != before || peer.fileBody.Model() != body || string(navigationJSON(t, a)) != visit || !reflect.DeepEqual(recents, a.prefs.RecentRepos) {
 					t.Fatal("background repository retry changed foreground or recent visits")
 				}
 			}
@@ -336,13 +336,13 @@ func TestFrozenVisitKeepsLoadedWorkingPageWarm(t *testing.T) {
 	s := a.current()
 	work := s.current()
 	readRun(t, a, wait, "page.refresh", cmdexec.Args{Page: work.id})
-	body := work.body
-	if string(work.raw) != "still loaded\n" || body == nil {
+	body := work.fileBody.Model()
+	if string(work.fileBody.Raw()) != "still loaded\n" || body == nil {
 		t.Fatal("missing loaded working page")
 	}
 	readRun(t, a, wait, "todo.open", cmdexec.Args{})
 	r := readRun(t, a, wait, "navigation.back", cmdexec.Args{})
-	if s.current() != work || work.body != body || len(r.Tasks) != 0 {
+	if s.current() != work || work.fileBody.Model() != body || len(r.Tasks) != 0 {
 		t.Fatal("frozen visit re-read a loaded working page", len(r.Tasks))
 	}
 }

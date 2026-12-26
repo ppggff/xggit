@@ -23,12 +23,12 @@ func contextPageReady(p *page) bool {
 	return p != nil && !p.detail.next.selected && !p.loadingSnapshot && !p.primaryJob.Busy && !p.detailJob.Busy && !p.fileJob.Busy && p.primaryJob.Err == "" && p.detailJob.Err == "" && p.fileJob.Err == "" && !p.restoreUnfinished() && !p.placePending()
 }
 func contextBuffer(p *page, kind string) *editor.Buffer {
-	if p.largeFile || p.module != nil {
+	if p.fileBody.Large() || p.fileBody.Module() != nil {
 		return nil
 	}
 	target := map[string]string{"file": "source", "diff-old": "old", "diff-new": "new"}[kind]
-	if target != "" && p.body != nil {
-		if text, err := p.body.Text(target); err == nil {
+	if target != "" && p.fileBody.Model() != nil {
+		if text, err := p.fileBody.Model().Text(target); err == nil {
 			return editor.NewBuffer(text)
 		}
 	}

@@ -29,13 +29,13 @@ func TestMarkdownHostRejectsReplacedBodyAndRestoreReports(t *testing.T) {
 	frame := a.markdownProjection(p)
 	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
 	count := len(a.commands.order)
-	before := p.toc.filter
+	before := p.fileBody.Outline().Filter()
 	report := markdownui.Report{Actions: []markdownui.Action{{Kind: markdownui.OutlineFilter, Value: "stale"}}, HasReading: true, Y: 99}
-	if err := a.consumeMarkdownReport(p, frame, report); err == nil || p.toc.filter != before || len(a.commands.order) != count || p.toc.scroll.Y == 99 {
+	if err := a.consumeMarkdownReport(p, frame, report); err == nil || p.fileBody.Outline().Filter() != before || len(a.commands.order) != count || p.fileBody.Outline().Y() == 99 {
 		t.Fatal("old body report changed replacement", err)
 	}
 	frame = a.markdownProjection(p)
-	p.toc.restoreVersion++
+	p.fileBody = p.fileBody.RestoredPanel(p.fileBody.Outline().Open(), p.fileBody.Outline().Filter(), p.fileBody.Outline().X(), p.fileBody.Outline().Y(), p.fileBody.Diagrams())
 	if err := a.consumeMarkdownReport(p, frame, report); err == nil || len(a.commands.order) != count {
 		t.Fatal("old reading report overwrote snapshot installation", err)
 	}
@@ -50,8 +50,8 @@ func TestMarkdownHostRejectsReplacedBodyAndRestoreReports(t *testing.T) {
 func TestMarkdownCodeCopyUsesActualCommandAndFrozenBlock(t *testing.T) {
 	a, _, p := operationFixture(t)
 	p.currentPath, p.sourceRev = "README.md", p.commit.OID
-	p.raw = []byte("# Code\n\n```go\nfmt.Println(1)\n```\n")
-	p.toc = parsedMarkdownTOC(string(p.raw))
+	p.fileBody = p.fileBody.WithRaw([]byte("# Code\n\n```go\nfmt.Println(1)\n```\n"))
+	p.fileBody = p.fileBody.WithOutline(parsedMarkdownTOC(p.fileBody.Text()))
 	p.preview = 2
 	installMarkdownViewFixture(p)
 	tt := ui.NewTester(func(c *ui.Context) { a.markdownPreview(c, p) }, 600, 400)
@@ -69,9 +69,9 @@ func TestMarkdownCodeCopyUsesActualCommandAndFrozenBlock(t *testing.T) {
 	if !tt.HasText("已复制") {
 		t.Fatal("actual success not acknowledged to component")
 	}
-	block := p.toc.Blocks[0]
+	block := p.fileBody.Outline().Blocks()[0]
 	before := tt.Clipboard()
-	p.raw = []byte(strings.ReplaceAll(string(p.raw), "Println(1)", "Println(2)"))
+	p.fileBody = p.fileBody.WithRaw([]byte(strings.ReplaceAll(p.fileBody.Text(), "Println(1)", "Println(2)")))
 	r = a.ExecuteUICommand(a.pageExportRequest("clipboard.copy", cmdexec.Args{Kind: "markdown-code", Target: strconv.Itoa(block.Index), Revision: block.Key}))
 	if r.Status != "rejected" || tt.Clipboard() != before {
 		t.Fatal("changed body copied using old digest", r)
@@ -80,27 +80,27 @@ func TestMarkdownCodeCopyUsesActualCommandAndFrozenBlock(t *testing.T) {
 func TestMarkdownReadingRestoreInstallsWithoutSemanticEvents(t *testing.T) {
 	a, _, p := operationFixture(t)
 	p.currentPath, p.sourceRev = "README.md", p.commit.OID
-	p.raw = []byte("# Header\n\n" + strings.Repeat("paragraph\n\n", 150) + "```mermaid\ngraph LR\n A --> B\n```\n")
-	setBodySourceFixture(p, textCode(p.currentPath, p.raw))
-	p.toc = parsedMarkdownTOC(string(p.raw))
+	p.fileBody = p.fileBody.WithRaw([]byte("# Header\n\n" + strings.Repeat("paragraph\n\n", 150) + "```mermaid\ngraph LR\n A --> B\n```\n"))
+	setBodySourceFixture(p, textCode(p.currentPath, p.fileBody.Raw()))
+	p.fileBody = p.fileBody.WithOutline(parsedMarkdownTOC(p.fileBody.Text()))
 	p.preview = 2
 	installMarkdownViewFixture(p)
-	d := p.toc.Diagrams[0]
-	p.diagramModes = map[string]string{diagramModeKey(d.Index, d.Key): "source"}
-	p.toc.open, p.toc.filter, p.toc.scroll.Y = true, "saved filter", 450
+	d := p.fileBody.Outline().Diagrams()[0]
+	p.fileBody = p.fileBody.WithDiagrams(map[string]string{diagramModeKey(d.Index, d.Key): "source"})
+	p.fileBody = p.fileBody.WithPanel(true, "saved filter", p.fileBody.Outline().Target()).Scrolled(p.fileBody.Outline().X(), 450, false)
 	saved := capturePage(p)
 	count := len(a.commands.order)
-	p.toc = parsedMarkdownTOC(string(p.raw))
-	p.diagramModes = nil
+	p.fileBody = p.fileBody.WithOutline(parsedMarkdownTOC(p.fileBody.Text()))
+	p.fileBody = p.fileBody.WithDiagrams(nil)
 	installMarkdownViewFixture(p)
 	copy := saved
 	p.detail.next.reading = &copy
 	restoreReadingPreview(p)
-	if p.toc.target != -1 || p.toc.filter != "saved filter" || !p.toc.open || diagramMode(p, d.Index, d.Key) != "source" || p.toc.scroll.Y != 450 {
+	if p.fileBody.Outline().Target() != -1 || p.fileBody.Outline().Filter() != "saved filter" || !p.fileBody.Outline().Open() || diagramMode(p, d.Index, d.Key) != "source" || p.fileBody.Outline().Y() != 450 {
 		t.Fatal("reading snapshot lost")
 	}
 	_ = ui.NewTester(func(c *ui.Context) { a.markdownPreview(c, p) }, 600, 400)
-	if p.toc.scroll.Y != 450 || len(a.commands.order) != count {
+	if p.fileBody.Outline().Y() != 450 || len(a.commands.order) != count {
 		t.Fatal("restore replayed intent or lost reading")
 	}
 }
@@ -115,12 +115,12 @@ func TestPendingMarkdownDetailSnapshotIsReadOnlyWithoutGlobalError(t *testing.T)
 		t.Fatal("fixture is not pending detail")
 	}
 	count := len(a.commands.order)
-	before := p.toc.scroll
+	before := p.fileBody.Outline().Scroll()
 	_ = ui.NewTester(func(c *ui.Context) { a.markdownPreview(c, display) }, 600, 400)
-	if a.error != "" || len(a.commands.order) != count || p.toc.scroll != before {
+	if a.error != "" || len(a.commands.order) != count || p.fileBody.Outline().Scroll() != before {
 		t.Fatal("old detail consumed business report", a.error)
 	}
-	if a.markdownProjection(display).Values().Source != string(p.raw) || !a.markdownProjection(display).Values().ReadOnly {
+	if a.markdownProjection(display).Values().Source != p.fileBody.Text() || !a.markdownProjection(display).Values().ReadOnly {
 		t.Fatal("old detail lost read-only body")
 	}
 }
@@ -128,8 +128,8 @@ func TestPendingMarkdownDetailSnapshotIsReadOnlyWithoutGlobalError(t *testing.T)
 func TestEmptyClosedMarkdownCodeCopyPreservesNativeClipboardBehavior(t *testing.T) {
 	a, _, p := operationFixture(t)
 	p.currentPath, p.sourceRev = "README.md", p.commit.OID
-	p.raw = []byte("```go\n```\n")
-	p.toc = parsedMarkdownTOC(string(p.raw))
+	p.fileBody = p.fileBody.WithRaw([]byte("```go\n```\n"))
+	p.fileBody = p.fileBody.WithOutline(parsedMarkdownTOC(p.fileBody.Text()))
 	p.preview = 2
 	installMarkdownViewFixture(p)
 	tt := ui.NewTester(func(c *ui.Context) { a.markdownPreview(c, p) }, 600, 400)

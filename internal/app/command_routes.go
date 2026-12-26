@@ -100,23 +100,17 @@ func buildFormalCommandRoutes() map[commandHandler]commandRoute {
 			return commandInvocation{owner: v.owner, applicationControl: true}
 		}),
 		handleExecutionConfiguration: {accepts: commandIDs("settings.apply"), results: []feature.ResultID{feature.ResultExecution}, prepare: prepareSettingsApply},
-		handleReader: typedCommandRoute(readerCommand, []feature.ResultID{feature.ResultReader}, (*App).resolveReader, (*App).newReaderExecution, (*App).applyReader, func(v *readerIntent, _ cmdexec.Args) commandInvocation {
-			return commandInvocation{owner: v.owner, applicationControl: true}
-		}),
-		handleClipboard:     {results: []feature.ResultID{feature.ResultExternal}, accepts: commandIDs("clipboard.copy"), prepare: prepareClipboardCommand},
-		handleReadLifecycle: {results: []feature.ResultID{feature.ResultReading, feature.ResultRepository, feature.ResultCatalog, feature.ResultSelection}, accepts: readLifecycleCommand, prepare: prepareLifecycleCommand, candidate: true},
-		handleSearchStep:    {results: []feature.ResultID{feature.ResultSelection}, accepts: commandIDs("search.navigate"), prepare: prepareSearchStep, candidate: true},
-		handleWorkspace:     candidateCommandRoute(typedCommandRoute(workspaceCommand, []feature.ResultID{feature.ResultRepository}, (*App).resolveWorkspace, (*App).newWorkspaceExecution, (*App).applyWorkspace, func(v *workspaceIntent, _ cmdexec.Args) commandInvocation { return commandInvocation{owner: v.owner} })),
-		handleCancel:        {results: []feature.ResultID{feature.ResultCancel}, accepts: commandIDs("task.cancel", "page.cancel"), prepare: prepareCancelCommand},
-		handleFileSelection: argumentCommandRoute(commandIDs("file.select"), []feature.ResultID{feature.ResultSelection}, (*App).resolveFileSelection, (*App).newFileSelectionExecution, (*App).applyFileSelection, func(v *fileSelectionIntent, _ cmdexec.Args) commandInvocation {
-			return commandInvocation{owner: v.owner}
-		}),
-		handleHistorySelection: {results: []feature.ResultID{feature.ResultSelection}, accepts: commandIDs("history.select"), prepare: prepareHistorySelectionCommand},
-		handleLocation:         {results: []feature.ResultID{feature.ResultSelection}, accepts: commandIDs("history.locate", "history.latest"), prepare: prepareLocationCommand, candidate: true},
-		handleHistorySearch:    {results: []feature.ResultID{feature.ResultSelection}, accepts: commandIDs("history.search"), prepare: prepareHistorySearchCommand},
-		handleSidebar:          {results: []feature.ResultID{feature.ResultRepository}, accepts: commandIDs("sidebar.navigate"), prepare: prepareSidebarCommand},
-		handleTree:             {results: []feature.ResultID{feature.ResultReading}, accepts: commandIDs("tree.expand"), prepare: prepareTreeCommand},
-		handleQueryUiState:     {results: []feature.ResultID{feature.ResultObservation}, accepts: commandIDs("ui.state"), query: func(_ *App, before UIStateSnapshot, _ cmdexec.Args) (any, *cmdkernel.Error) { return before, nil }},
+		handleClipboard:              {results: []feature.ResultID{feature.ResultExternal}, accepts: commandIDs("clipboard.copy"), prepare: prepareClipboardCommand},
+		handleReadLifecycle:          {results: []feature.ResultID{feature.ResultReading, feature.ResultRepository, feature.ResultCatalog, feature.ResultSelection}, accepts: readLifecycleCommand, prepare: prepareLifecycleCommand, candidate: true},
+		handleSearchStep:             {results: []feature.ResultID{feature.ResultSelection}, accepts: commandIDs("search.navigate"), prepare: prepareSearchStep, candidate: true},
+		handleWorkspace:              candidateCommandRoute(typedCommandRoute(workspaceCommand, []feature.ResultID{feature.ResultRepository}, (*App).resolveWorkspace, (*App).newWorkspaceExecution, (*App).applyWorkspace, func(v *workspaceIntent, _ cmdexec.Args) commandInvocation { return commandInvocation{owner: v.owner} })),
+		handleCancel:                 {results: []feature.ResultID{feature.ResultCancel}, accepts: commandIDs("task.cancel", "page.cancel"), prepare: prepareCancelCommand},
+		handleHistorySelection:       {results: []feature.ResultID{feature.ResultSelection}, accepts: commandIDs("history.select"), prepare: prepareHistorySelectionCommand},
+		handleLocation:               {results: []feature.ResultID{feature.ResultSelection}, accepts: commandIDs("history.locate", "history.latest"), prepare: prepareLocationCommand, candidate: true},
+		handleHistorySearch:          {results: []feature.ResultID{feature.ResultSelection}, accepts: commandIDs("history.search"), prepare: prepareHistorySearchCommand},
+		handleSidebar:                {results: []feature.ResultID{feature.ResultRepository}, accepts: commandIDs("sidebar.navigate"), prepare: prepareSidebarCommand},
+		handleTree:                   {results: []feature.ResultID{feature.ResultReading}, accepts: commandIDs("tree.expand"), prepare: prepareTreeCommand},
+		handleQueryUiState:           {results: []feature.ResultID{feature.ResultObservation}, accepts: commandIDs("ui.state"), query: func(_ *App, before UIStateSnapshot, _ cmdexec.Args) (any, *cmdkernel.Error) { return before, nil }},
 		handleQueryUiCommands: {results: []feature.ResultID{feature.ResultObservation}, accepts: commandIDs("ui.commands"), query: func(a *App, _ UIStateSnapshot, _ cmdexec.Args) (any, *cmdkernel.Error) {
 			return a.UICommands(), nil
 		}},

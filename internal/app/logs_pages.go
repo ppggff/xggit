@@ -53,14 +53,11 @@ func (a *App) repositoryReport() string {
 	return fmt.Sprintf("%s · %s · %s · bare=%t · shallow=%t · partial=%s", token, r.Capabilities.GitVersion, r.Capabilities.ObjectFormat, r.Bare, r.Shallow, partial)
 }
 
-// logCommandDefinitions lists the commands about the console. Searching its
-// text and leaving it for another panel are the application's own.
+// logCommandDefinitions lists the commands about the console. Its text commands
+// share a reader with documents and command output.
 func logCommandDefinitions() []commandDefinition {
 	def := func(id string, handler commandHandler, admission feature.Admission, undo commandUndo, contract commandContract, title string, parameters ...feature.Parameter) commandDefinition {
 		return commandDefinition{handler: handler, contract: contract, admission: admission, undo: undo, UICommandSpec: UICommandSpec{ID: id, Title: title, Parameters: parameters}, action: "diagnostics"}
-	}
-	option := func(name, title string) feature.Parameter {
-		return feature.Parameter{Name: name, Title: title, Type: "boolean"}
 	}
 	return []commandDefinition{
 		featureDefinition("diagnostics.close"),
@@ -74,9 +71,9 @@ func logCommandDefinitions() []commandDefinition {
 		featureDefinition("diagnostics.detail.close"),
 		featureDefinition("diagnostics.section"),
 		featureDefinition("diagnostics.wrap"),
-		def("diagnostics.find", handleReader, feature.AdmitForeground, undoNone, contract(logs.Available, feature.StateLog, feature.ResultReader), "查找日志输出", feature.Parameter{Name: "query", Title: "查找文本", Type: "string"}, option("caseSensitive", "区分大小写"), option("wholeWord", "全词匹配"), option("regexp", "正则表达式"), option("inSelection", "仅选中范围")),
-		def("diagnostics.find.move", handleReader, feature.AdmitForeground, undoNone, contract(logs.Available, feature.StateLog, feature.ResultReader), "上一个或下一个日志匹配", feature.Parameter{Name: "direction", Title: "方向", Type: "string", Required: true, Enum: []string{"next", "previous"}}),
-		def("diagnostics.find.close", handleReader, feature.AdmitForeground, undoNone, contract(logs.Available, feature.StateLog, feature.ResultReader), "关闭日志输出查找"),
+		featureDefinition("diagnostics.find"),
+		featureDefinition("diagnostics.find.move"),
+		featureDefinition("diagnostics.find.close"),
 		featureDefinition("diagnostics.copy"),
 		featureDefinition("diagnostics.export"),
 		featureDefinition("diagnostics.clean"),

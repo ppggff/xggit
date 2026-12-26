@@ -261,8 +261,8 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 		q := a.current().current()
 		p.values["onlyFile"], p.values["follow"] = strconv.FormatBool(q.onlyFile), strconv.FormatBool(q.follow)
 	}
-	if id == "markdown.toc" && a.current() != nil && a.current().current() != nil && a.current().current().toc != nil {
-		p.values["query"] = a.current().current().toc.filter
+	if id == "markdown.toc" && a.current() != nil && a.current().current() != nil && a.current().current().fileBody.Outline() != nil {
+		p.values["query"] = a.current().current().fileBody.Outline().Filter()
 		p.values["target"] = ""
 	}
 	if id == "editor.configure" {

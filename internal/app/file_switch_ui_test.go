@@ -136,7 +136,7 @@ func TestFileSelectBusySaveCancelAndLatestRequest(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	tt := ui.NewTester(a.view, 900, 640)
 	settleKeyboard(tt)
-	oldPath, oldBody := p.currentPath, p.body
+	oldPath, oldBody := p.currentPath, p.fileBody.Model()
 	before := capturePage(p)
 	// The fixture deliberately queues UI completions, so this frame is taken
 	// while a real Git worker may have finished but has not published its data.
@@ -145,7 +145,7 @@ func TestFileSelectBusySaveCancelAndLatestRequest(t *testing.T) {
 		t.Fatal("file read did not start", started)
 	}
 	settleKeyboard(tt)
-	if p.currentPath != oldPath || p.body != oldBody || tt.HasText("更新详情…") {
+	if p.currentPath != oldPath || p.fileBody.Model() != oldBody || tt.HasText("更新详情…") {
 		t.Fatal("pending read replaced old identity/reader")
 	}
 	data, err := json.Marshal(capturePage(p))
@@ -160,12 +160,12 @@ func TestFileSelectBusySaveCancelAndLatestRequest(t *testing.T) {
 		t.Fatal("workspace persisted an uncommitted file request")
 	}
 	themeRun(t, a, "page.cancel", cmdexec.Args{})
-	if p.fileJob.Busy || p.currentPath != oldPath || p.body != oldBody {
+	if p.fileJob.Busy || p.currentPath != oldPath || p.fileBody.Model() != oldBody {
 		t.Fatal("cancel discarded retained content")
 	}
 	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
 	settleKeyboard(tt)
-	if p.currentPath != "other.txt" || p.body == oldBody || !p.hasSource() {
+	if p.currentPath != "other.txt" || p.fileBody.Model() == oldBody || !p.hasSource() {
 		t.Fatal("latest successful selection did not replace the reader")
 	}
 	q := newPage(p.repo, "history", "history")

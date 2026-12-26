@@ -503,7 +503,7 @@ func TestCatalogReloadConcreteBodiesKeepTaskAuthorityAndActualPageTarget(t *test
 			if !ok {
 				t.Fatal("missing source")
 			}
-			original, roots := string(p.raw), len(a.commands.order)
+			original, roots := p.fileBody.Text(), len(a.commands.order)
 			q := fileSelectionQueue(a)
 			got := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageCommandRequest("catalog.edit", string(cmdexec.EncodeArgs(cmdexec.Args{Repository: ref.SourceID, Git: "/usr/bin/git"})))))
 			if got.Status != "completed" || a.current().current() != p || len(a.commands.order) != roots+1 {
@@ -515,8 +515,8 @@ func TestCatalogReloadConcreteBodiesKeepTaskAuthorityAndActualPageTarget(t *test
 					actual = true
 				}
 			}
-			if !actual || kind == "blame" && len(p.blame.Lines()) != 3 || kind == "file-body" && (len(p.raw) == 0 || string(p.raw) != original) {
-				t.Fatal("lost concrete payload/actual lifecycle", kind, actual, len(p.blame.Lines()), len(p.raw))
+			if !actual || kind == "blame" && len(p.blame.Lines()) != 3 || kind == "file-body" && (len(p.fileBody.Text()) == 0 || p.fileBody.Text() != original) {
+				t.Fatal("lost concrete payload/actual lifecycle", kind, actual, len(p.blame.Lines()), len(p.fileBody.Text()))
 			}
 		})
 	}

@@ -20,7 +20,7 @@ func (a *App) artifactPage(s *session, v *export.Artifact, kind string) {
 	comparison := v.Comparison
 	comparison.IgnoreSpace = false
 	p.pageState = p.withComparison(comparison).withCommit(v.Commit)
-	p.artifactKind = v.Kind(kind)
+	p.fileBody = p.fileBody.WithArtifact(v.Kind(kind), p.fileBody.ArtifactName())
 	p.pageState = p.withTitle(artifactTitle(a, p))
 	if !a.addReadingPage(s, p) {
 		return
@@ -36,7 +36,7 @@ func (a *App) loadArtifact(p *page) {
 }
 
 func (a *App) prepareArtifactName(p *page) {
-	p.artifactName = export.ArtifactName(p.artifactKind, a.short(p.Comparison.Old), a.short(p.Comparison.New))
+	p.fileBody = p.fileBody.WithArtifact(p.fileBody.ArtifactKind(), export.ArtifactName(p.fileBody.ArtifactKind(), a.short(p.Comparison.Old), a.short(p.Comparison.New)))
 }
 
 func (a *App) artifactView(c *ui.Context, p *page) {
@@ -44,5 +44,5 @@ func (a *App) artifactView(c *ui.Context, p *page) {
 }
 
 func artifactTitle(a *App, p *page) string {
-	return export.ArtifactTitle(p.artifactKind, a.short(p.Comparison.Old), a.short(p.Comparison.New), a.tr)
+	return export.ArtifactTitle(p.fileBody.ArtifactKind(), a.short(p.Comparison.Old), a.short(p.Comparison.New), a.tr)
 }

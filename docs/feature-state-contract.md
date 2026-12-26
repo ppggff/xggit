@@ -1,5 +1,11 @@
 # 功能状态与命令约定
 
+## 正文、文件选择与各处文本阅读
+
+- `file.select`、`file.load` 与 `file.view` 作用于指定页的当前文件。用 `ui.state` 中的 `fileRequest`、`fileState`、`selectedTarget`、`displayedTarget` 和 `content` 核实请求与实际显示状态。文件未就绪时继续显示上一次成功内容，取消和失败不发布新路径。扩大的文件读取上限只对本次操作生效。
+- `diff.context`、`diff.expand`、`diff.navigate`、`image.zoom`、`markdown.toc` 和 `markdown.diagram` 分别由 `diff`、`imageZoom`、`imageFit` 与 `markdown` 反映。上下文默认继承设置，图片默认原尺寸，目录关闭，图表默认显示图形。页面保留显示选项，阅读位置按文档恢复。换文件或重启时先核对文档和块摘要，再安装保存值。
+- `reader.control`、`content.find`、`content.find.move`、`content.find.close`、`content.goto`、`content.goto.apply`、`content.goto.close` 与三条 `diagnostics.find` 系列命令只改变所属文档或面板的阅读状态。用 `readers`、页面 `content` 和日志摘要核实。默认查找和跳行关闭，未提交文本按原草稿规则保存，恢复不触发定位或焦点请求。上述命令均不增加全局设置。
+
 ## 界面优化的状态归属
 
 2026-12-22。只有作者头像新增了设置，其余沿用原有命令和存档。以下查询相对 `ui.state`，页面字段位于 `repositories[].pages[]`。恢复时只安装状态，不重放操作。

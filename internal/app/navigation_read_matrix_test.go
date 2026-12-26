@@ -86,8 +86,8 @@ func TestNavigationReadMatrix(t *testing.T) {
 						t.Fatalf("file.select: %+v", r)
 					}
 					fact := r.Receipts[0].Effects[0]
-					if fact.Kind != "file.selected" || fact.After.Owner != expected || fact.Before.Path != "README.md" || fact.After.Path != "other.txt" || !slices.Equal(fact.After.ObjectIDs, []string{comparison.Old, comparison.New}) || p.sourceRev != tc.rev || string(p.raw) != tc.body {
-						t.Fatalf("wrong file or receipt: %s %q %+v", p.sourceRev, p.raw, fact)
+					if fact.Kind != "file.selected" || fact.After.Owner != expected || fact.Before.Path != "README.md" || fact.After.Path != "other.txt" || !slices.Equal(fact.After.ObjectIDs, []string{comparison.Old, comparison.New}) || p.sourceRev != tc.rev || p.fileBody.Text() != tc.body {
+						t.Fatalf("wrong file or receipt: %s %q %+v", p.sourceRev, p.fileBody.Raw(), fact)
 					}
 					state := a.UIState()
 					homeAfter := capturePage(home)
@@ -142,7 +142,7 @@ func TestNavigationLateFileError(t *testing.T) {
 	readRun(t, a, waitReadQueue(a, q, t), "page.activate", cmdexec.Args{Page: peer.id})
 	trail, focus := workspaceVisits(t, a), a.navigationFocus()
 	oldReading, peerReading := capturePage(p), capturePage(peer)
-	oldBody, peerBody := p.body, peer.body
+	oldBody, peerBody := p.fileBody.Model(), peer.fileBody.Model()
 	deliver()
 	done, ok := a.UICommandResult(failed.RequestID)
 	if !ok || done.Status != "failed" || len(done.Receipts) != 0 || done.Target == nil || done.Target.Owner.PageID != p.id || done.Target.Path != path {
@@ -152,7 +152,7 @@ func TestNavigationLateFileError(t *testing.T) {
 	if request == nil || request.Status != "failed" || request.RequestID != failed.RequestID || request.Path != path {
 		t.Fatal("failure not queryable on original page", request)
 	}
-	if a.UIState().ActivePage != peer.id || a.navigationFocus() != focus || workspaceVisits(t, a) != trail || p.body != oldBody || peer.body != peerBody || !reflect.DeepEqual(oldReading, capturePage(p)) || !reflect.DeepEqual(peerReading, capturePage(peer)) {
+	if a.UIState().ActivePage != peer.id || a.navigationFocus() != focus || workspaceVisits(t, a) != trail || p.fileBody.Model() != oldBody || peer.fileBody.Model() != peerBody || !reflect.DeepEqual(oldReading, capturePage(p)) || !reflect.DeepEqual(peerReading, capturePage(peer)) {
 		t.Fatal("background error changed a reader, focus or visits")
 	}
 }
@@ -210,7 +210,7 @@ func TestNavigationSamePathOverSSH(t *testing.T) {
 	before, visits := capturePage(local), workspaceVisits(t, a)
 	a.fileCache.Clear()
 	result := readRun(t, a, wait, "file.select", cmdexec.Args{Repository: remote.repo.Identity(), Page: remote.id, Path: "README.md"})
-	if want == string(local.raw) || string(remote.raw) != want || len(result.Tasks) != 1 || result.Tasks[0].Binding == nil || result.Tasks[0].Binding.Backend != "ssh-native" || len(result.Receipts) != 1 || len(result.Receipts[0].Effects) != 1 || result.Receipts[0].Effects[0].After.Owner.PageID != remote.id {
+	if want == string(local.fileBody.Raw()) || string(remote.fileBody.Raw()) != want || len(result.Tasks) != 1 || result.Tasks[0].Binding == nil || result.Tasks[0].Binding.Backend != "ssh-native" || len(result.Receipts) != 1 || len(result.Receipts[0].Effects) != 1 || result.Receipts[0].Effects[0].After.Owner.PageID != remote.id {
 		t.Fatal("same-path remote read lost original content, task or receipt", result.Status)
 	}
 	if a.UIState().ActivePage != local.id || !reflect.DeepEqual(before, capturePage(local)) || workspaceVisits(t, a) != visits {
@@ -248,7 +248,7 @@ func TestBackgroundFileSelectionAfterSameWorktreeRediscovery(t *testing.T) {
 			history := workspaceVisits(t, a)
 			deliver()
 			done, _ := a.UICommandResult(r.RequestID)
-			if done.Status != "completed" || len(done.Receipts) != 1 || p.currentPath != "other.txt" || string(p.raw) != "new\n" {
+			if done.Status != "completed" || len(done.Receipts) != 1 || p.currentPath != "other.txt" || p.fileBody.Text() != "new\n" {
 				t.Fatal("same-source read did not reach its page", done.Status, done.Error, p.currentPath)
 			}
 			if a.current().current() != front || a.navigationFocus() != focus || navState(a.current()) != trail || state != "returned" && workspaceVisits(t, a) != history {

@@ -77,13 +77,13 @@ func TestRealConflictSourcesAbsentStagesAndRestore(t *testing.T) {
 			(&App{}).installFileContent(p, apply)
 			absent := f.Path == "added.txt" && side == 1 || f.Path == "deleted.txt" && side == 2
 			if absent {
-				if p.hasSource() || p.raw != nil || !strings.Contains(p.message, "不存在所选版本") {
+				if p.hasSource() || p.fileBody.Loaded() || !strings.Contains(p.message, "不存在所选版本") {
 					t.Fatal("missing stage faked content", f.Path, side, p.message)
 				}
 			} else {
 				want := []string{"", "base\n", "ours\n", "theirs\n"}[side]
-				if string(p.raw) != want {
-					t.Fatal(f.Path, side, string(p.raw), p.message)
+				if p.fileBody.Text() != want {
+					t.Fatal(f.Path, side, p.fileBody.Text(), p.message)
 				}
 			}
 			restored := newPage(r, "conflict", "working")

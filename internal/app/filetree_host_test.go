@@ -152,7 +152,7 @@ func TestFileTreeRejectedFileReadResetsNativeCandidateToAppliedFile(t *testing.T
 	a, p, _ := readingFixture(t)
 	// Reject before admission even though file.select can run without a window.
 	a.bindingFactory.Close()
-	original, body := p.currentPath, p.body
+	original, body := p.currentPath, p.fileBody.Model()
 	tt := ui.NewTester(func(c *ui.Context) { a.filesView(c, p) }, 500, 500)
 	roots := len(a.commands.order)
 	if err := tt.Click("other.txt"); err != nil {
@@ -160,7 +160,7 @@ func TestFileTreeRejectedFileReadResetsNativeCandidateToAppliedFile(t *testing.T
 	}
 	tt.Frame()
 	pose, ok := a.fileTreeUI.Reading(a.fileTreeScene(a.current(), p))
-	if !ok || pose.Cursor != original || p.currentPath != original || p.body != body || len(a.commands.order) != roots || p.fileJob.Busy {
+	if !ok || pose.Cursor != original || p.currentPath != original || p.fileBody.Model() != body || len(a.commands.order) != roots || p.fileJob.Busy {
 		t.Fatal("rejected selection retained pending business cursor", pose.Cursor, original, a.error)
 	}
 }

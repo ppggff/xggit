@@ -152,9 +152,9 @@ func TestBlameResultStaysOnItsPageAfterSwitching(t *testing.T) {
 			s := a.current()
 			front := s.pages.At(0)
 			s.pages.Select(front)
-			path, body := front.currentPath, front.body
+			path, body := front.currentPath, front.fileBody.Model()
 			late()
-			if s.current() != front || front.currentPath != path || front.body != body || front.blame.Shown() || len(front.blame.Lines()) != 0 {
+			if s.current() != front || front.currentPath != path || front.fileBody.Model() != body || front.blame.Shown() || len(front.blame.Lines()) != 0 {
 				t.Fatal("result reached the page in front")
 			}
 			if !p.blame.Shown() || len(p.blame.Lines()) == 0 || p.blame.Phase() != readwait.Idle {

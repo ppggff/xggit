@@ -60,8 +60,8 @@ func TestPageEventOwnershipAcrossNavigation(t *testing.T) {
 				t.Helper()
 				_ = a.consumeFileTreeReport(tree, pose)
 				_ = a.consumeMarkdownReport(p, markdown, edit)
-				if p.files.Place().Position != pos || p.toc.filter == "stale" || p.toc.scroll.Y == 77 || len(a.commands.order) != before {
-					t.Fatalf("expired report changed pose, input or commands: %v %q %v %d", p.files.Place().Position, p.toc.filter, p.toc.scroll.Y, len(a.commands.order)-before)
+				if p.files.Place().Position != pos || p.fileBody.Outline().Filter() == "stale" || p.fileBody.Outline().Y() == 77 || len(a.commands.order) != before {
+					t.Fatalf("expired report changed pose, input or commands: %v %q %v %d", p.files.Place().Position, p.fileBody.Outline().Filter(), p.fileBody.Outline().Y(), len(a.commands.order)-before)
 				}
 			}
 			check()
@@ -79,7 +79,7 @@ func TestPageEventOwnershipAcrossNavigation(t *testing.T) {
 					t.Errorf("%s reused the retired mount", name)
 				}
 			}
-			if err := a.consumeMarkdownReport(p, a.markdownProjection(p), markdownui.Report{HasReading: true, Y: 11}); err != nil || p.toc.scroll.Y != 11 {
+			if err := a.consumeMarkdownReport(p, a.markdownProjection(p), markdownui.Report{HasReading: true, Y: 11}); err != nil || p.fileBody.Outline().Y() != 11 {
 				t.Fatal("fresh report failed", err)
 			}
 		})
@@ -99,15 +99,15 @@ func TestPageEventOldMarkdownPressAfterReturn(t *testing.T) {
 	}
 	x, y := button.X+button.W/2, button.Y+button.H/2
 	tt.Press(x, y)
-	before, open := len(a.commands.order), p.toc.open
+	before, open := len(a.commands.order), p.fileBody.Outline().Open()
 	s.pages.Select(other)
 	s.pages.Select(p)
 	tt.Frame()
 	tt.Release(x, y)
-	if p.toc.open != open || len(a.commands.order) != before {
+	if p.fileBody.Outline().Open() != open || len(a.commands.order) != before {
 		t.Fatal("old press toggled the returned page")
 	}
-	if err := tt.Click("文档目录"); err != nil || p.toc.open == open {
+	if err := tt.Click("文档目录"); err != nil || p.fileBody.Outline().Open() == open {
 		t.Fatal("fresh click did not reach the original command", err)
 	}
 }
@@ -134,10 +134,10 @@ func TestPageReadAfterCloseAndUndoUsesOriginalInstance(t *testing.T) {
 	if reopened == p || reopened.id != p.id || reopened.commandInstance == p.commandInstance || reopened.currentPath != "README.md" {
 		t.Fatal("undo did not restore an independent reader", reopened.id, reopened.currentPath)
 	}
-	body, trail, focus := reopened.body, navState(s), a.navigationFocus()
+	body, trail, focus := reopened.fileBody.Model(), navState(s), a.navigationFocus()
 	deliver()
 	finished, _ := a.UICommandResult(result.RequestID)
-	if finished.Status != "canceled" || len(finished.Receipts) != 0 || reopened.currentPath != "README.md" || reopened.body != body || s.current() != reopened || navState(s) != trail || a.navigationFocus() != focus {
+	if finished.Status != "canceled" || len(finished.Receipts) != 0 || reopened.currentPath != "README.md" || reopened.fileBody.Model() != body || s.current() != reopened || navState(s) != trail || a.navigationFocus() != focus {
 		t.Fatal("old read reached the new instance", finished, reopened.currentPath)
 	}
 }

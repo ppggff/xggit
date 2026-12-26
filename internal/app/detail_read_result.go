@@ -89,7 +89,7 @@ func (a *App) prepareDetailRead(p *page, e *cmdexec.Execution) (*detailReadPlan,
 	p.treeJob.Stop()
 	p.files = p.files.Stopped()
 	modeChange := p.detail.next.mode != nil
-	plan := &detailReadPlan{owner: s, page: p, repo: p.repo, guard: guard, execution: e, job: &p.detailJob, kind: detailChanges, sourceKey: fileBodyPoseKey(p), selection: p.selected.Revision(), pendingMode: p.detail.next.mode, pendingSide: p.detail.next.side, ReadingTarget: p.ReadingTarget, mode: requestedDetailMode(p), preview: p.preview, full: p.fullContext, preserveOnFileError: modeChange}
+	plan := &detailReadPlan{owner: s, page: p, repo: p.repo, guard: guard, execution: e, job: &p.detailJob, kind: detailChanges, sourceKey: fileBodyPoseKey(p), selection: p.selected.Revision(), pendingMode: p.detail.next.mode, pendingSide: p.detail.next.side, ReadingTarget: p.ReadingTarget, mode: requestedDetailMode(p), preview: p.preview, full: p.fileBody.Full(), preserveOnFileError: modeChange}
 	plan.pair = p.comparison().Explicit()
 	if plan.pair {
 		plan.endpoints = p.comparison().Commits()
@@ -352,7 +352,7 @@ func (a *App) detailReadCurrent(plan *detailReadPlan) bool {
 	// executor or scheduler callback. Task and snapshot ports still require the
 	// exact binding installed by their original completion.
 	direct := plan.kind == detailShallow && !plan.snapshot && plan.task == nil
-	poseCurrent := fileBodyPoseKey(p) == plan.sourceKey && p.detail.next.mode == plan.pendingMode && p.detail.next.side == plan.pendingSide && p.fullContext == plan.full
+	poseCurrent := fileBodyPoseKey(p) == plan.sourceKey && p.detail.next.mode == plan.pendingMode && p.detail.next.side == plan.pendingSide && p.fileBody.Full() == plan.full
 	if plan.mergeStats != nil {
 		poseCurrent = plan.mode == p.mode && p.detail.next.mode == nil && plan.execution != nil && selectsHistory(plan.execution) && plan.job == &p.statsJob
 	}
@@ -634,7 +634,7 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 		p.files = list.WithOptions(list.Options().WithWhole(plan.whole)).WithDirectory(result.directory, true)
 		installIdentity(p, result.chosen)
 		if result.chosen.Path == "" {
-			p.pageState = p.withPreview(1)
+			p.installPreview(1)
 			p.message = "选择文件查看内容"
 			if plan.pendingMode != nil && plan.treeRequest.Path != "" {
 				p.message = "当前文件在此视图中不可见"
@@ -652,10 +652,10 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 		setFileIdentity(p, result.chosen)
 		a.installFileContent(p, result.content)
 		if plan.preview == 1 && p.hasSource() {
-			p.pageState = p.withPreview(1)
+			p.installPreview(1)
 		}
 		if plan.preview == 2 && renderedPreviewAvailable(p) {
-			p.pageState = p.withPreview(2)
+			p.installPreview(2)
 		}
 	}
 	rememberDetail(p)

@@ -370,7 +370,7 @@ func TestReadEntryButtonsUseStableCommands(t *testing.T) {
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatal(err, string(out))
 		}
-		p.module = &gitread.SubmoduleInfo{Initialized: true, HasRecorded: true, Path: "child", LocalPath: dir}
+		p.fileBody = p.fileBody.WithNotice(&gitread.SubmoduleInfo{Initialized: true, HasRecorded: true, Path: "child", LocalPath: dir}, p.fileBody.Large(), p.fileBody.Size(), p.fileBody.DiffSize())
 		tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.fileView(c, a.current(), p) }, 700, 400)
 		if err := tt.Click("打开本地子模块"); err != nil {
 			t.Fatal(err)

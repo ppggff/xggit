@@ -13,10 +13,10 @@ import (
 )
 
 func (p *page) bodyDocumentValue() filebodyview.Document {
-	if p == nil || p.body == nil {
+	if p == nil || p.fileBody.Model() == nil {
 		return filebodyview.Document{}
 	}
-	return p.body.Document()
+	return p.fileBody.Model().Document()
 }
 
 func validFileBodyPose(reading stdreader.ReadingState, length int) bool {
@@ -39,7 +39,7 @@ func (p *page) fileBodyComponentPose() (filebodyui.Report, bool) {
 }
 
 func (p *page) acceptsBodyPose(report filebodyui.Report) bool {
-	if p.bodySource.owner != p || p.bodySourceModel != p.body || !p.bodyRepoLifetime.Current() || !p.bodyPageLifetime.Current() || !p.bodySource.native.Owns(report.Mount) || report.Scene != p.bodySource.scene || report.DocumentID != p.bodySource.document || report.ReadingVersion != p.bodyReadingVersion {
+	if p.bodySource.owner != p || p.bodySourceModel != p.fileBody.Model() || !p.bodyRepoLifetime.Current() || !p.bodyPageLifetime.Current() || !p.bodySource.native.Owns(report.Mount) || report.Scene != p.bodySource.scene || report.DocumentID != p.bodySource.document || report.ReadingVersion != p.bodyReadingVersion {
 		return false
 	}
 	if p.hasSource() && !validFileBodyPose(report.Reading.Code, bodyLength(p, "source")) {
@@ -52,10 +52,10 @@ func (p *page) acceptsBodyPose(report filebodyui.Report) bool {
 }
 
 func (p *page) fileBodyReadingValue() filebodyview.Reading {
-	if p == nil || p.body == nil {
+	if p == nil || p.fileBody.Model() == nil {
 		return filebodyview.Reading{}
 	}
-	value := p.body.Reading()
+	value := p.fileBody.Reading()
 	if report, ok := p.fileBodyComponentPose(); ok {
 		return p.mergeBodyPose(value, report)
 	}
@@ -83,9 +83,9 @@ func (p *page) captureBodyComponentPose() {
 }
 
 func (p *page) installBodyComponentPose(report filebodyui.Report) {
-	p.imageX, p.imageY = report.ImageX, report.ImageY
-	if p.body != nil {
-		p.body.Install(p.mergeBodyPose(p.body.Reading(), report))
+	p.fileBody = p.fileBody.At(report.ImageX, report.ImageY)
+	if p.fileBody.Model() != nil {
+		p.fileBody = p.fileBody.WithReading(p.mergeBodyPose(p.fileBody.Reading(), report))
 	}
 }
 func (a *App) capturePageBodyReading(args cmdexec.Args) error {
@@ -104,14 +104,14 @@ func (p *page) fileBodyImagePosition() (float32, float32) {
 	if native, ok := p.fileBodyComponentPose(); ok {
 		return native.ImageX, native.ImageY
 	}
-	return p.imageX, p.imageY
+	return p.fileBody.X(), p.fileBody.Y()
 }
 
 func bodyLength(p *page, target string) int {
-	if p == nil || p.body == nil {
+	if p == nil || p.fileBody.Model() == nil {
 		return -1
 	}
-	n, err := p.body.Length(target)
+	n, err := p.fileBody.Model().Length(target)
 	if err != nil {
 		return -1
 	}

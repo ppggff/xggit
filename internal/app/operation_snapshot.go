@@ -78,7 +78,7 @@ func (a *App) operationState(s *session, target ...*page) []byte {
 				state.AppliedQuery.Tips = nil
 				state.Complete = false
 			}
-			v := savedPage{PageID: p.id, Title: p.title, Kind: p.kind, Path: p.repo.Location(), Query: state.AppliedQuery, Commit: p.commit.OID, Comparison: p.Comparison, CurrentPath: p.currentPath, SourceRev: p.sourceRev, Scope: p.Scope, Mode: p.mode, Preview: p.preview, Side: p.Side, Parent: p.parent, OnlyFile: p.onlyFile, FullContext: p.fullContext, SearchText: p.savedSearchText(), SearchKind: p.draft.Kind(), SearchRegexp: p.draft.Regexp(), ArtifactKind: p.artifactKind}
+			v := savedPage{PageID: p.id, Title: p.title, Kind: p.kind, Path: p.repo.Location(), Query: state.AppliedQuery, Commit: p.commit.OID, Comparison: p.Comparison, CurrentPath: p.currentPath, SourceRev: p.sourceRev, Scope: p.Scope, Mode: p.mode, Preview: p.preview, Side: p.Side, Parent: p.parent, OnlyFile: p.onlyFile, FullContext: p.fileBody.Full(), SearchText: p.savedSearchText(), SearchKind: p.draft.Kind(), SearchRegexp: p.draft.Regexp(), ArtifactKind: p.fileBody.ArtifactKind()}
 			v.Query.Text, v.Query.Kind, v.Query.Regexp = shownHistorySearch(p)
 			for _, field := range []*string{&state.AppliedQuery.Text, &v.Query.Text, &v.SearchText} {
 				if len(*field) > 4096 {

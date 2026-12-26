@@ -240,7 +240,7 @@ func dormantReader(t *testing.T, a *App, origin, reader *page) *page {
 	applyPageInputs(p, saved)
 	p.awaitRestore(&saved)
 	s.installSourcePages([]*page{origin, p}, 0, map[string]*page{})
-	if p.body != nil || p.id != reader.id {
+	if p.fileBody.Model() != nil || p.id != reader.id {
 		t.Fatal("invalid dormant fixture")
 	}
 	return p
@@ -332,7 +332,7 @@ func TestReadingTargetWaitsWithoutStealingFocus(t *testing.T) {
 				if got.Status != "completed" || s.current() != reader || bodyReaderViewForTest(t, reader, "source").Cursor.Line != 2 {
 					t.Fatal("failed to join", got.Error, got.Status)
 				}
-			} else if s.current() != foreground || got.Status == "completed" || reader.body == nil {
+			} else if s.current() != foreground || got.Status == "completed" || reader.fileBody.Model() == nil {
 				t.Fatal("late takeover or canceled shared read", got.Status)
 			}
 		})
@@ -383,7 +383,7 @@ func TestReadingTargetRestoresComment(t *testing.T) {
 	a, p, wait, req, _ := cliUIFixture(t)
 	g := automation.GitRequest{Old: p.repo.Head, New: p.repo.Head, Path: "README.md"}
 	source := showFile(t, a, req, wait)(g)
-	anchor := collaboration.Anchor{Kind: "line", Old: g.Old, New: g.New, OID: g.New, Path: g.Path, Side: "new", Line: 3, EndLine: 3, Context: cliSourceLineHash(string(source.raw), 3, 3)}
+	anchor := collaboration.Anchor{Kind: "line", Old: g.Old, New: g.New, OID: g.New, Path: g.Path, Side: "new", Line: 3, EndLine: 3, Context: cliSourceLineHash(string(source.fileBody.Raw()), 3, 3)}
 	store := a.collaboration.store
 	before := store.Snapshot().Revision
 	next, result, _, err := store.Prepare(before, "thread.create", collaboration.Request{Repository: a.collaborationSpace(a.current()), Kind: "line", Anchor: anchor, Body: "line in source", RequestID: "fixed-source-reuse"}, collaboration.Actor{ID: "local", Kind: "user"}, false)

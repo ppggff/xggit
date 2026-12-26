@@ -83,7 +83,7 @@ func (a *App) preparePageCreation(id string, args cmdexec.Args, s *session, p *p
 		if err := validateReadingPath(args.Path); err != nil {
 			return args, nil, err
 		}
-		if id == "file.blame" && args.Path == p.currentPath && (p.file.Mode == "160000" || p.module != nil) {
+		if id == "file.blame" && args.Path == p.currentPath && (p.file.Mode == "160000" || p.fileBody.Module() != nil) {
 			return args, nil, fmt.Errorf("子模块不支持文件 Blame")
 		}
 	case "workspace.open":

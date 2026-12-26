@@ -190,13 +190,13 @@ func TestDetailModePendingRetainsAppliedReadingAndCancel(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.detailView(c, a.current(), p) }, 900, 500)
 	settleKeyboard(tt)
-	oldPath, oldBody, oldTree := p.currentPath, p.body, p.files.Tree().Roots()[0]
+	oldPath, oldBody, oldTree := p.currentPath, p.fileBody.Model(), p.files.Tree().Roots()[0]
 	result := a.ExecuteUICommand(a.pageCommandRequest("detail.mode", `{"mode":"tree"}`))
 	if result.Status != "accepted" || requestedDetailMode(p) != 1 || p.mode != 0 {
 		t.Fatal(result, p.mode)
 	}
 	settleKeyboard(tt)
-	if tt.HasText("更新详情…") || p.currentPath != oldPath || p.body != oldBody || p.files.Tree().Roots()[0] != oldTree {
+	if tt.HasText("更新详情…") || p.currentPath != oldPath || p.fileBody.Model() != oldBody || p.files.Tree().Roots()[0] != oldTree {
 		t.Fatal("tree read replaced existing view")
 	}
 	saved := capturePage(p)
@@ -215,14 +215,14 @@ func TestDetailModePendingRetainsAppliedReadingAndCancel(t *testing.T) {
 		t.Fatal("changes mode kept directory")
 	}
 	// A failed target mode keeps the applied list and reader.
-	oldPath, oldBody = p.currentPath, p.body
+	oldPath, oldBody = p.currentPath, p.fileBody.Model()
 	p.files = p.files.WithoutKept() // Make the target perform a real metadata read.
 	a.prefs.GitExecutable = filepath.Join(t.TempDir(), "missing-git")
 	failed := wait(a.ExecuteUICommand(a.pageCommandRequest("detail.mode", `{"mode":"tree"}`)))
 	if failed.Error == nil || len(presentationFacts(failed, "reading.failed")) != 1 {
 		t.Fatal("missing actual mode failure", failed.Status, failed.Error)
 	}
-	if p.detail.next.mode != nil || p.currentPath != oldPath || p.body != oldBody || p.mode != 0 {
+	if p.detail.next.mode != nil || p.currentPath != oldPath || p.fileBody.Model() != oldBody || p.mode != 0 {
 		t.Fatal("mode failure erased last success")
 	}
 }
@@ -312,10 +312,10 @@ func TestToolbarLearnsAsyncPanelOpenBeforeReadCompletes(t *testing.T) {
 
 func TestDetailModeShallowAndExecutorBindingCancellation(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	oldPath, oldBody := p.currentPath, p.body
+	oldPath, oldBody := p.currentPath, p.fileBody.Model()
 	a.bindingFactory.Close()
 	r := wait(a.ExecuteUICommand(a.pageCommandRequest("detail.mode", `{"mode":"tree"}`)))
-	if r.Status != "canceled" || p.detail.next.mode != nil || p.mode != 0 || p.currentPath != oldPath || p.body != oldBody {
+	if r.Status != "canceled" || p.detail.next.mode != nil || p.mode != 0 || p.currentPath != oldPath || p.fileBody.Model() != oldBody {
 		t.Fatal("binding cancellation left pending mode", r)
 	}
 	a.bindingFactory = nil

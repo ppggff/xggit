@@ -558,7 +558,8 @@ func captureReading(p *page) *pageReading {
 	p.captureTagComponentPose()
 	p.captureInfoComponentPose()
 	p.captureSearchComponentPose()
-	v := &pageReading{savedTag: p.tag.Save(), savedBlame: p.blame.WithPosition(p.blameViewport()).Save(), ImageX: p.imageX, ImageY: p.imageY, InfoX: p.infoX, InfoY: p.infoY, ConditionX: p.historyConditionX, ConditionY: p.historyConditionY, History: p.historyPosition, savedMatches: p.search.Save(), GraphX: p.graphX, Zoom: p.zoom, ImageFit: p.imageFit}
+	preview := p.fileBody.Preview()
+	v := &pageReading{savedTag: p.tag.Save(), savedBlame: p.blame.WithPosition(p.blameViewport()).Save(), ImageX: p.fileBody.X(), ImageY: p.fileBody.Y(), InfoX: p.infoX, InfoY: p.infoY, ConditionX: p.historyConditionX, ConditionY: p.historyConditionY, History: p.historyPosition, savedMatches: p.search.Save(), GraphX: p.graphX, Zoom: preview.Zoom, ImageFit: preview.ImageFit}
 	v.Files, v.FilesAnchor = p.fileTreeViewport()
 	v.ImageX, v.ImageY = p.fileBodyImagePosition()
 	if hasHistory(p) {
@@ -593,22 +594,22 @@ func captureReading(p *page) *pageReading {
 		}
 	}
 	if p.hasSource() {
-		v.SourceDigest, _ = p.body.Document().ReadingDigests()
+		v.SourceDigest, _ = p.fileBody.Model().Document().ReadingDigests()
 		state := p.fileBodyReadingValue().Code
 		v.Code = &state
 	}
 	if p.hasDiff() {
-		_, v.DiffDigest = p.body.Document().ReadingDigests()
+		_, v.DiffDigest = p.fileBody.Model().Document().ReadingDigests()
 		state := p.fileBodyReadingValue().Diff
 		v.Diff = &state
 	}
-	if p.toc != nil {
-		v.DiagramModes = maps.Clone(p.diagramModes)
-		v.MarkdownX, v.MarkdownY = p.toc.scroll.X, p.toc.scroll.Y
-		if body, reading, ok := p.md.SnapshotReading(); ok && body == strconv.FormatUint(p.markdownInstance, 10) && reading.Version == p.toc.restoreVersion {
+	if p.fileBody.Outline() != nil {
+		v.DiagramModes = preview.DiagramModes
+		v.MarkdownX, v.MarkdownY = preview.MarkdownX, preview.MarkdownY
+		if body, reading, ok := p.md.SnapshotReading(); ok && body == strconv.FormatUint(p.markdownInstance, 10) && reading.Version == p.fileBody.Outline().Version() {
 			v.MarkdownX, v.MarkdownY = reading.X, reading.Y
 		}
-		v.TOCOpen, v.TOCFilter = p.toc.open, p.toc.filter
+		v.TOCOpen, v.TOCFilter = preview.TOCOpen, preview.TOCFilter
 	}
 	return v
 }
@@ -617,7 +618,7 @@ func restorePageReading(p *page, v *pageReading) {
 		return
 	}
 	p.tag = p.tag.MovedTo(tag.Restore(v.savedTag).Reading())
-	p.imageX, p.imageY = v.ImageX, v.ImageY
+	p.fileBody = p.fileBody.At(v.ImageX, v.ImageY)
 	p.infoReadingVersion++
 	p.infoX, p.infoY = v.InfoX, v.InfoY
 	if h := p.historyState(); h != nil {
@@ -633,7 +634,7 @@ func restorePageReading(p *page, v *pageReading) {
 	p.files = p.files.MovedTo(v.Files, v.FilesAnchor)
 	p.blame = p.blame.MovedTo(blame.Restore(v.savedBlame).Position())
 	p.search = p.search.ScrolledTo(v.savedMatches)
-	p.zoom, p.imageFit = v.Zoom, v.ImageFit
+	p.fileBody = p.fileBody.WithZoom(v.Zoom, v.ImageFit)
 }
 
 // Window geometry uses the same per-instance state directory, including QA.

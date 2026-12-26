@@ -56,7 +56,7 @@ func (a *App) copyHeaderValues(p *page) []copyValue {
 	if p == nil || !p.hasDiff() || p.fileJob.Busy || p.loadingSnapshot {
 		return nil
 	}
-	view, err := p.body.DiffView(p.fileBodyReadingValue(), a.fileBodyDiffOptions(p))
+	view, err := p.fileBody.Model().DiffView(p.fileBodyReadingValue(), a.fileBodyDiffOptions(p))
 	if err != nil {
 		return nil
 	}
@@ -65,7 +65,7 @@ func (a *App) copyHeaderValues(p *page) []copyValue {
 	if len(view.Visible) > 0 {
 		headers = nil
 		for _, h := range view.Visible {
-			headers = append(headers, p.diffHeaders.Header(h))
+			headers = append(headers, p.fileBody.Headers().Header(h))
 		}
 	}
 	for _, header := range headers {

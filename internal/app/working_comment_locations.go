@@ -217,7 +217,7 @@ func (a *App) openWorkingCommentLocation(v *readLifecycleIntent) {
 			} else if anchor.Kind == "line" {
 				q.reopenFile(row.Path)
 				q.pendingComment = &location
-				q.fullContext = true
+				q.fileBody = q.fileBody.WithFull(true)
 				view.Expanded = map[string]bool{anchorEditor(anchor): true}
 			}
 			q.installCollaborationView(view)

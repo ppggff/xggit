@@ -7,33 +7,20 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/detailread"
+	"xggit/internal/feature/body"
 	"xggit/internal/filebodyview"
-	"xggit/internal/filecontent"
-	"xggit/internal/filereading"
+
 	"xggit/internal/gitread"
 	"xggit/internal/readtarget"
-
-	"github.com/egoist/mygo/ui/editor"
 )
 
 // fileBodyRead freezes the original execution or an explicit installed-snapshot
 // read. Neither result port accepts an arbitrary state-install callback.
 type fileBodyRead struct {
 	pageRead
-	snapshot                          *savedPage
-	sourceKey                         string
-	comparison                        gitread.Comparison
-	mode, side, limit                 int
-	scope, kind, artifactKind, commit string
-	snapshotPatch                     string
-	file                              gitread.File
-}
-type fileBodyResult struct {
-	body     bodySummary
-	content  *filecontent.Content
-	artifact []byte
-	model    *filereading.Model
-	failure  error
+	snapshot  *savedPage
+	sourceKey string
+	input     body.Read
 }
 
 func (a *App) prepareFileBodyRead(p *page, kind string, f gitread.File, limit int) (*fileBodyRead, error) {
@@ -44,8 +31,10 @@ func (a *App) prepareFileBodyRead(p *page, kind string, f gitread.File, limit in
 	if kind != "file" && kind != "artifact" {
 		return nil, fmt.Errorf("未知正文读取类型")
 	}
-	plan := &fileBodyRead{pageRead: a.newPageRead(s, p, &p.fileJob, nil), sourceKey: fileBodyPoseKey(p), comparison: p.Comparison, mode: p.mode, side: p.Side, limit: limit, scope: p.Scope, kind: kind, artifactKind: p.artifactKind, commit: p.commit.OID, file: f}
-	if p.artifactKind == "comment-snapshot" {
+	plan := &fileBodyRead{pageRead: a.newPageRead(s, p, &p.fileJob, nil), sourceKey: fileBodyPoseKey(p),
+		input: body.Read{Kind: kind, ArtifactKind: p.fileBody.ArtifactKind(), Commit: p.commit.OID, FileRequest: detailread.FileRequest{
+			Comparison: p.Comparison, Mode: p.mode, Side: p.Side, Limit: limit, Scope: p.Scope, File: f}}}
+	if p.fileBody.ArtifactKind() == "comment-snapshot" {
 		state := a.collaboration.snapshot()
 		th, ok := state.Threads[strings.TrimPrefix(p.collaboration.Thread, "thread:")]
 		anchor := th.Anchor
@@ -59,7 +48,7 @@ func (a *App) prepareFileBodyRead(p *page, kind string, f gitread.File, limit in
 		if !ok || space != a.collaborationSpace(s) || anchor.Snapshot == "" {
 			return nil, fmt.Errorf("评论快照不可用")
 		}
-		plan.snapshotPatch = anchor.Patch
+		plan.input.SnapshotPatch = anchor.Patch
 	}
 	return plan, nil
 }
@@ -99,67 +88,38 @@ func (a *App) beginFileBodyRead(plan *fileBodyRead, parent *cmdexec.Task) {
 		a.error = "正文读取缺少发布合同"
 		return
 	}
-	operation := "load-file"
-	if plan.kind == "artifact" {
-		operation = "generate-artifact"
-	}
-	repo, reader := plan.repo, a.fileReader()
-	kind, artifactKind, commit, snapshotPatch := plan.kind, plan.artifactKind, plan.commit, plan.snapshotPatch
-	req := detailread.FileRequest{Comparison: plan.comparison, Mode: plan.mode, Side: plan.side, Scope: plan.scope, File: plan.file, Limit: plan.limit}
-	plan.start(a, parent, plan.repo.Location(), operation, func(ctx context.Context) (func(), error) {
-		result := fileBodyResult{body: bodySummary{Kind: kind, Revision: req.Comparison.New, Path: req.File.Path, Status: "ready"}}
-		if kind == "file" {
-			result.content, result.failure = reader.Read(ctx, repo, req)
-			if result.content != nil {
-				result.body.SourceRevision, result.body.SourcePath = result.content.Revision, result.content.Path
-			}
-		} else {
-			if artifactKind == "comment-snapshot" {
-				result.artifact = []byte(snapshotPatch)
-			} else if artifactKind == "mail-patch" {
-				result.artifact, result.failure = repo.MailPatch(ctx, commit)
-			} else {
-				result.artifact, result.failure = repo.ComparisonExport(ctx, req.Comparison, artifactKind != "diff")
-			}
-			if result.failure == nil {
-				document := filebodyview.NewDocument(filebodyview.DocumentValues{Source: editor.NewBuffer(string(result.artifact)).String(), SourcePath: "change.diff"}, editor.FilePatch{}, nil)
-				result.model, result.failure = filereading.New(document, true)
-				result.body.Bytes = len(result.artifact)
-			}
-		}
-		if result.failure != nil {
-			result.body.Status = "failed"
-			result.body.Bytes = 0
-		}
-		return func() { a.publishFileBody(plan, result) }, result.failure
+	repo, reader, input := plan.repo, a.fileReader(), plan.input
+	plan.start(a, parent, repo.Location(), input.Operation(), func(ctx context.Context) (func(), error) {
+		result := input.Load(ctx, repo, reader)
+		return func() { a.publishFileBody(plan, result) }, result.Failure
 	})
 }
 func (a *App) fileBodyReadCurrent(plan *fileBodyRead) bool {
 	p := plan.page
-	return plan.current(a) && readtarget.SameComparison(p.repo, plan.repo, plan.comparison, plan.scope) && fileBodyPoseKey(p) == plan.sourceKey
+	return plan.current(a) && readtarget.SameComparison(p.repo, plan.repo, plan.input.Comparison, plan.input.Scope) && fileBodyPoseKey(p) == plan.sourceKey
 }
-func (a *App) installFileBodyResult(plan *fileBodyRead, result fileBodyResult) {
+func (a *App) installFileBodyResult(plan *fileBodyRead, result body.Result) {
 	p := plan.page
 	p.captureBodyComponentPose()
-	if plan.kind == "file" {
-		setFileIdentity(p, plan.file)
-		a.installFileContent(p, result.content)
+	if plan.input.Kind == "file" {
+		setFileIdentity(p, plan.input.File)
+		a.installFileContent(p, result.Content)
 		rememberDetail(p)
 		p.settleFile()
 	} else {
-		p.raw, p.body = result.artifact, result.model
+		p.fileBody = p.fileBody.WithRaw(result.Artifact).WithModel(result.Model)
 		p.bodyDocumentVersion++
 		p.bodyReadingVersion++
 		p.bodyDelivery = filebodyview.Delivery{}
 		restoreReadingPreview(p)
 	}
 }
-func (a *App) publishFileBody(plan *fileBodyRead, result fileBodyResult) bool {
+func (a *App) publishFileBody(plan *fileBodyRead, result body.Result) bool {
 	if !a.fileBodyReadCurrent(plan) {
 		plan.discard()
 		return false
 	}
-	if (plan.execution != nil || result.failure == nil) && !fileBodyResultMatches(plan, result) {
+	if (plan.execution != nil || result.Failure == nil) && !plan.input.Matches(plan.repo, plan.resources.binding, result) {
 		plan.slot.Result, plan.slot.Completed = "failed", false
 		if plan.execution != nil {
 			plan.execution.Fail("missing_body_result", "正文结果与原请求合同不匹配")
@@ -168,26 +128,5 @@ func (a *App) publishFileBody(plan *fileBodyRead, result fileBodyResult) bool {
 		}
 		return false
 	}
-	return plan.publish(a, pageReadResult{body: result.body, install: func() { a.installFileBodyResult(plan, result) }})
-}
-
-func fileBodyResultMatches(plan *fileBodyRead, result fileBodyResult) bool {
-	if plan == nil || result.body.Kind != plan.kind || result.body.Revision != plan.comparison.New || result.body.Path != plan.file.Path {
-		return false
-	}
-	if result.failure != nil {
-		return result.body.Status == "failed" && result.body.Bytes == 0
-	}
-	if result.body.Status != "ready" {
-		return false
-	}
-	if plan.kind == "file" {
-		v := result.content
-		if v == nil {
-			return false
-		}
-		revision, path := fileSource(plan.repo, plan.comparison, plan.file, plan.scope, plan.side)
-		return v.Revision == revision && v.Path == path && (v.Repo == plan.repo && v.Binding == plan.resources.binding) && result.body.SourceRevision == revision && result.body.SourcePath == path
-	}
-	return plan.kind == "artifact" && result.model != nil && result.model.HasSource() && result.model.Document().Values().SourcePath == "change.diff" && result.body.Bytes == len(result.artifact)
+	return plan.publish(a, pageReadResult{body: result.Body, install: func() { a.installFileBodyResult(plan, result) }})
 }

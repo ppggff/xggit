@@ -144,7 +144,7 @@ func targetCommit(p *page) string {
 }
 func artifactTarget(p *page, t *navPageTarget) bool {
 	c := p.Comparison
-	t.Artifact, t.Comparison = p.artifactKind, &c
+	t.Artifact, t.Comparison = p.fileBody.ArtifactKind(), &c
 	if t.Artifact == "mail-patch" {
 		t.Revision = targetCommit(p)
 	}

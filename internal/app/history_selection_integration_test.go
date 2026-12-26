@@ -240,7 +240,7 @@ func TestHistorySelectionLateReadPreservesReplacementFileAndReading(t *testing.T
 			}
 			readRun(t, a, wait, "file.select", cmdexec.Args{Path: "README.md"})
 			readRun(t, a, wait, "editor.configure", cmdexec.Args{Scope: "page", Context: "full"})
-			if !p.hasDiff() || string(p.raw) != "# Second\n\nhello\n" {
+			if !p.hasDiff() || p.fileBody.Text() != "# Second\n\nhello\n" {
 				t.Fatal("replacement file did not load")
 			}
 			pose := p.fileBodyReadingValue().Diff
@@ -253,7 +253,7 @@ func TestHistorySelectionLateReadPreservesReplacementFileAndReading(t *testing.T
 			saved := pageSnapshot(p)
 			if state.DisplayedTarget == nil || state.DisplayedTarget.Commit != newCommit || state.ReadingPending ||
 				state.Comparison.Old != oldCommit || state.Comparison.New != newCommit || state.File != "README.md" ||
-				p.bodyDocumentVersion != version || string(p.raw) != "# Second\n\nhello\n" {
+				p.bodyDocumentVersion != version || p.fileBody.Text() != "# Second\n\nhello\n" {
 				t.Fatal("late read changed the displayed commit, comparison or file", state.DisplayedTarget, state.Comparison, state.File)
 			}
 			if state.EffectiveOptions.Context != "full" || saved.Reading.Diff == nil || !saved.Reading.Diff.ExpandUnchanged ||
@@ -386,8 +386,8 @@ func TestHistorySelectionHeadlessAndBackgroundDelivery(t *testing.T) {
 				t.Fatal("headless command moved foreground")
 			}
 			queried, ok := a.UICommandResult(result.RequestID)
-			if !ok || result.Status != "completed" || queried.AfterToken != result.AfterToken || len(result.Receipts) != 2 || result.Receipts[1].Effects[0].Kind != "history.detail.ready" || result.Receipts[1].Effects[0].After.Owner != owner || p.commit.OID != target || p.sourceRev != target || p.currentPath != "README.md" || string(p.raw) != "# First\n" || fileBodyPoseKey(other) != otherPose || string(other.raw) != "repository B\n" {
-				t.Fatal("detail installed on wrong owner or lost completion", scene, result, p.currentPath, string(p.raw))
+			if !ok || result.Status != "completed" || queried.AfterToken != result.AfterToken || len(result.Receipts) != 2 || result.Receipts[1].Effects[0].Kind != "history.detail.ready" || result.Receipts[1].Effects[0].After.Owner != owner || p.commit.OID != target || p.sourceRev != target || p.currentPath != "README.md" || p.fileBody.Text() != "# First\n" || fileBodyPoseKey(other) != otherPose || string(other.fileBody.Raw()) != "repository B\n" {
+				t.Fatal("detail installed on wrong owner or lost completion", scene, result, p.currentPath, p.fileBody.Text())
 			}
 		})
 	}
@@ -442,7 +442,7 @@ func TestHistorySelectionHeadlessReadErrorAndRetry(t *testing.T) {
 		t.Fatal("headless read failure did not settle", failed)
 	}
 	done := selectTarget()
-	if done.Status != "completed" || len(done.Receipts) != 2 || done.Receipts[1].Effects[0].Kind != "history.detail.ready" || p.sourceRev != target || string(p.raw) != "# First\n" {
+	if done.Status != "completed" || len(done.Receipts) != 2 || done.Receipts[1].Effects[0].Kind != "history.detail.ready" || p.sourceRev != target || p.fileBody.Text() != "# First\n" {
 		t.Fatal("retry did not install requested commit", done, p.currentPath)
 	}
 }

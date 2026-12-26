@@ -91,7 +91,7 @@ func TestSavedRenderedPreviewRestoredAfterRealFileLoad(t *testing.T) {
 		if wrong {
 			want = 1
 		}
-		if p.preview != want || p.detail.next.reading != nil || p.md == nil || !strings.Contains(string(p.raw), "Heading") {
+		if p.preview != want || p.detail.next.reading != nil || p.md == nil || !strings.Contains(p.fileBody.Text(), "Heading") {
 			t.Fatalf("preview=%d want %d", p.preview, want)
 		}
 	}

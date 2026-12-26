@@ -135,14 +135,14 @@ func TestHistoryExplicitArtifactRowUsesFrozenLoadedCommit(t *testing.T) {
 		t.Fatal(r.Error)
 	}
 	artifact := s.current()
-	if artifact == p || artifact.commit.OID != target.OID || artifact.Comparison.New != target.OID || artifact.Comparison.Old != p.repo.EmptyTree || artifact.artifactKind != "mail-patch" {
+	if artifact == p || artifact.commit.OID != target.OID || artifact.Comparison.New != target.OID || artifact.Comparison.Old != p.repo.EmptyTree || artifact.fileBody.ArtifactKind() != "mail-patch" {
 		t.Fatal("row artifact used ambient comparison", artifact.Comparison, artifact.commit.OID, r.Error)
 	}
 	r = wait(r)
 	if lifecycleOf(a.commands.executions[r.RequestID]).artifact != nil {
 		t.Fatal("terminal artifact execution retained frozen repository source")
 	}
-	if r.Status != "completed" || r.Target.Revision != target.OID || len(artifact.raw) == 0 || len(a.commands.order) != before+1 {
+	if r.Status != "completed" || r.Target.Revision != target.OID || len(artifact.fileBody.Raw()) == 0 || len(a.commands.order) != before+1 {
 		t.Fatal("actual artifact facts/payload missing", r.Status, r.Error)
 	}
 	roots := len(a.commands.order)

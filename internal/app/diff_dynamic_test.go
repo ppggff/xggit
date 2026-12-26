@@ -25,7 +25,7 @@ func dynamicFixture(t *testing.T, layout editor.DiffLayout) (*App, *page) {
 	setBodyDiffFixture(p, &stdreader.DiffState{DiffState: editor.DiffState{Layout: layout}})
 	setBodyFullPatchFixture(p, full)
 	setBodyHeadersFixture(p, compact.Hunks)
-	p.diffHeaders = filecontent.NewDiffHeaders(compact)
+	p.fileBody = p.fileBody.WithHeaders(filecontent.NewDiffHeaders(compact))
 	a.prefs.Layout = int(layout)
 	a.configurePageDiff(p)
 	installFileBodyFixture(p, full)
@@ -174,7 +174,7 @@ func TestDynamicDiffOneLineGapRestores(t *testing.T) {
 	full := editor.FilePatch{Hunks: []editor.PatchHunk{{OldStart: 1, OldLines: 5, NewStart: 1, NewLines: 5, Lines: lines}}}
 	setBodyDiffFixture(p, &stdreader.DiffState{DiffState: editor.DiffState{}})
 	setBodyFullPatchFixture(p, full)
-	p.diffHeaders = &filecontent.DiffHeaders{}
+	p.fileBody = p.fileBody.WithHeaders(&filecontent.DiffHeaders{})
 	if r := a.invokeDiffReading(p, "diff.context", "test", cmdexec.Args{Context: "0"}); r.Status != "completed" {
 		t.Fatal(r)
 	}
@@ -201,11 +201,11 @@ func TestReservedDriverNameNoLongerDisablesExpansion(t *testing.T) {
 	if out, err := exec.Command("git", "-C", p.repo.Path, "config", "diff.set.xfuncname", "^(special .*)").CombinedOutput(); err != nil {
 		t.Fatal(err, string(out))
 	}
-	p.fullContext = true
-	p.diffContext = "full"
+	p.fileBody = p.fileBody.WithFull(true)
+	p.fileBody = p.fileBody.WithContext("full", p.fileBody.Full())
 	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
 	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "README.md"})
-	if p.diffHeaders == nil || !p.bodyDocumentValue().Values().FullPatch {
+	if p.fileBody.Headers() == nil || !p.bodyDocumentValue().Values().FullPatch {
 		t.Fatal("driver inspection still blocked expansion")
 	}
 	if len(bodyDiffViewForTest(t, a, p).Headers) == 0 {

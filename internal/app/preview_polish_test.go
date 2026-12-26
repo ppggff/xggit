@@ -37,13 +37,13 @@ func TestPreviewPolishImageFitAndScrolling(t *testing.T) {
 	}
 	settleKeyboard(tt)
 	result := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
-	if result.CommandID != "image.zoom" || result.Status != "completed" || !p.imageFit || !a.UIState().Repositories[0].Pages[0].ImageFit {
-		t.Fatal(result.CommandID, result.Status, p.imageFit)
+	if result.CommandID != "image.zoom" || result.Status != "completed" || !p.fileBody.Fit() || !a.UIState().Repositories[0].Pages[0].ImageFit {
+		t.Fatal(result.CommandID, result.Status, p.fileBody.Fit())
 	}
 	if x, y := p.fileBodyImagePosition(); x != 0 || y != 0 {
 		t.Fatal("fit still clipped", x, y)
 	}
-	if fresh := restorePresentationPage(t, p); !fresh.imageFit || fresh.zoom != p.zoom {
+	if fresh := restorePresentationPage(t, p); !fresh.fileBody.Fit() || fresh.fileBody.Zoom() != p.fileBody.Zoom() {
 		t.Fatal("fit lost on restore")
 	}
 	if !decodeAppPageReading(encodeAppPageReading(*captureReading(p))).ImageFit {
@@ -53,13 +53,13 @@ func TestPreviewPolishImageFitAndScrolling(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleKeyboard(tt)
-	if p.imageFit || p.zoom >= .47 || p.zoom < .25 {
-		t.Fatal("zoom-out enlarged fitted bitmap", p.zoom)
+	if p.fileBody.Fit() || p.fileBody.Zoom() >= .47 || p.fileBody.Zoom() < .25 {
+		t.Fatal("zoom-out enlarged fitted bitmap", p.fileBody.Zoom())
 	}
 	readRun(t, a, wait, "image.zoom", cmdexec.Args{Direction: "reset"})
 	settleKeyboard(tt)
-	if p.imageFit || p.zoom != 1 {
-		t.Fatal("reset", p.imageFit, p.zoom)
+	if p.fileBody.Fit() || p.fileBody.Zoom() != 1 {
+		t.Fatal("reset", p.fileBody.Fit(), p.fileBody.Zoom())
 	}
 }
 
@@ -135,12 +135,12 @@ func TestPreviewPolishTOCNavigation(t *testing.T) {
 		n := len(a.commands.order)
 		tt.Key(0, ui.KeyEnter)
 		settleKeyboard(tt)
-		if len(a.commands.order) != n+1 || p.toc.open {
-			t.Fatal("wrong number of commands", query, len(a.commands.order)-n, p.toc.open)
+		if len(a.commands.order) != n+1 || p.fileBody.Outline().Open() {
+			t.Fatal("wrong number of commands", query, len(a.commands.order)-n, p.fileBody.Outline().Open())
 		}
 		result := mustUICommandResult(t, a, a.commands.order[n])
 		facts := presentationFacts(result, "reading.navigation.requested")
-		if result.CommandID != "markdown.toc" || len(facts) != 1 || feature.PresentationFact.In(facts[0].After).Target != p.toc.Headings[1].Start {
+		if result.CommandID != "markdown.toc" || len(facts) != 1 || feature.PresentationFact.In(facts[0].After).Target != p.fileBody.Outline().Headings()[1].Start {
 			t.Fatal(query, result.CommandID, facts)
 		}
 	}
@@ -150,7 +150,7 @@ func TestPreviewPolishTOCNavigation(t *testing.T) {
 		t.Fatal(err, tt.Texts())
 	}
 	settleKeyboard(tt)
-	if p.toc.filter != "" || !p.toc.open {
+	if p.fileBody.Outline().Filter() != "" || !p.fileBody.Outline().Open() {
 		t.Fatal("did not clear in place")
 	}
 }
@@ -182,7 +182,7 @@ func TestPreviewPolishActivityScopeAndFixedHeader(t *testing.T) {
 func TestPreviewPolishSubmoduleAndBell(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	a.prefs.History = 380
-	p.module = &gitread.SubmoduleInfo{Initialized: true, Dirty: true, HasRecorded: true, Recorded: strings.Repeat("1", 40), LocalHead: strings.Repeat("2", 40), Path: p.currentPath}
+	p.fileBody = p.fileBody.WithNotice(&gitread.SubmoduleInfo{Initialized: true, Dirty: true, HasRecorded: true, Recorded: strings.Repeat("1", 40), LocalHead: strings.Repeat("2", 40), Path: p.currentPath}, p.fileBody.Large(), p.fileBody.Size(), p.fileBody.DiffSize())
 	p.preview = 1
 	tt := ui.NewTester(a.view, 1010, 625)
 	settleKeyboard(tt)
@@ -190,7 +190,7 @@ func TestPreviewPolishSubmoduleAndBell(t *testing.T) {
 	if !ok || box.W == 0 || box.X+box.W > 960 {
 		t.Fatal(box, tt.Texts())
 	}
-	if err := tt.Click("复制本地 HEAD"); err != nil || tt.Clipboard() != p.module.LocalHead {
+	if err := tt.Click("复制本地 HEAD"); err != nil || tt.Clipboard() != p.fileBody.Module().LocalHead {
 		t.Fatal(err, a.error, tt.Clipboard())
 	}
 	settleKeyboard(tt)
@@ -223,7 +223,7 @@ func TestPreviewPolishPatchKeepsRawBytes(t *testing.T) {
 	readRun(t, a, wait, "history.search", cmdexec.Args{Kind: "message", Query: cmdexec.Text("更新项目说明")})
 	readRun(t, a, wait, "artifact.open", cmdexec.Args{Kind: "patch"})
 	artifact := a.current().current()
-	raw := bytes.Clone(artifact.raw)
+	raw := bytes.Clone(artifact.fileBody.Raw())
 	tt := ui.NewTester(func(c *ui.Context) { a.artifactView(c, artifact) }, 670, 424)
 	settleKeyboard(tt)
 	if !tt.HasText("林晓宁 · 更新项目说明") || !bytes.Contains(raw, []byte("Subject:")) {

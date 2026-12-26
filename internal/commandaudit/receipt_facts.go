@@ -36,7 +36,7 @@ var receiptFacts = map[string]string{
 	"SnapshotFact":           "internal/feature/logs/read.go",
 	"PresentationFact":       "internal/feature/reading.go",
 	"ProfileFact":            "internal/feature/connections/summary.go",
-	"readerFact":             "internal/app/reader_commands.go",
+	"ReaderFact":             "internal/feature/body/reader.go",
 	"readingFact":            "internal/app/reading_transition.go",
 	"referenceScopeFact":     "internal/app/reference_scope_commands.go",
 	"RecordFact":             "internal/feature/search/records.go",

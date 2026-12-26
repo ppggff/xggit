@@ -60,11 +60,11 @@ func TestDetailUIRealSSHModeFailureRetryCancelAndOriginalMetadata(t *testing.T) 
 		}
 		return r
 	}
-	oldBody, oldPath := p.body, p.currentPath
+	oldBody, oldPath := p.fileBody.Model(), p.currentPath
 	f.remote(t, "printf fail > "+owned+"/mode")
 	failed := waitReadLifecycle(t, a, q, start("文件树"))
 	tt.Frame()
-	if failed.Status != "failed" || p.mode != 0 || p.body != oldBody || p.currentPath != oldPath {
+	if failed.Status != "failed" || p.mode != 0 || p.fileBody.Model() != oldBody || p.currentPath != oldPath {
 		t.Fatal("failed tree replaced applied reader", failed.Status, failed.Error)
 	}
 	f.remote(t, "printf normal > "+owned+"/mode")

@@ -176,7 +176,7 @@ func (a *App) openCollaborationLocation(v *readLifecycleIntent) error {
 			}
 			fileLine := anchor.Kind == "line" && anchor.Old == anchor.New
 			if anchor.Kind == "line" && !fileLine {
-				q.fullContext = true
+				q.fileBody = q.fileBody.WithFull(true)
 			}
 			saved := capturePage(q)
 			saved.Commit, saved.TopCommit = anchor.OID, anchor.OID

@@ -70,11 +70,13 @@ func TestDiffReadingPreparedExecutionCannotWriteAfterInvalidation(t *testing.T) 
 	for _, scenario := range []string{"replacement", "changed-content", "closed-page", "canceled", "shutdown"} {
 		t.Run(scenario, func(t *testing.T) {
 			a, p := dynamicFixture(t, editor.DiffUnified)
-			v, err := a.resolveReadLifecycle("diff.context", cmdexec.Args{Context: "20"})
+			request := a.pageCommandRequest("diff.context", `{"context":"20"}`)
+			d, _ := findCommand(request.ID)
+			v, err := formalCommandRoutes[d.handler].prepare(a, request, cmdexec.Args{Context: "20"})
 			if err != nil {
 				t.Fatal(err)
 			}
-			e, err := a.newReadLifecycleExecution(cmdexec.Result{RequestID: newCommandRequestID(), CommandID: "diff.context"}, v)
+			e, err := v.start(cmdexec.Result{RequestID: newCommandRequestID(), CommandID: "diff.context"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -94,7 +96,7 @@ func TestDiffReadingPreparedExecutionCannotWriteAfterInvalidation(t *testing.T) 
 				a.closing = true
 			}
 			before := diffReadingState(p)
-			if err := a.applyDiffReading(v); err == nil || len(e.Kernel.Snapshot().Receipts) != 0 || !reflect.DeepEqual(before, diffReadingState(p)) {
+			if err := v.apply(a, e); err == nil || len(e.Kernel.Snapshot().Receipts) != 0 || !reflect.DeepEqual(before, diffReadingState(p)) {
 				t.Fatal("invalidated execution published", scenario, err)
 			}
 		})
@@ -109,7 +111,7 @@ func TestDiffReadingBackgroundOwnerRestoreAndNoop(t *testing.T) {
 	s.pages.Append(q)
 	s.pages.SelectAt(1)
 	r := a.invokeCommand("diff.context", "test", cmdexec.Args{Context: "full", Repository: a.repositoryCommandKey(s), Page: p.id})
-	if r.Status != "completed" || a.pageDiffContext(p) != "full" || q.diffContext != "" || s.current() != q {
+	if r.Status != "completed" || a.pageDiffContext(p) != "full" || q.fileBody.Context() != "" || s.current() != q {
 		t.Fatal("explicit background owner depended on foreground", r)
 	}
 	if r := a.invokeCommand("diff.context", "test", cmdexec.Args{Context: "full", Repository: a.repositoryCommandKey(s), Page: p.id}); r.Status != "completed" || len(r.Receipts) != 0 || r.CommittedToken != nil {
@@ -167,7 +169,7 @@ func TestDiffReadingExpansionReceiptsMatchNativeState(t *testing.T) {
 func TestDiffReadingReceiptIncludesInheritedFullContext(t *testing.T) {
 	a, p := dynamicFixture(t, editor.DiffSplit)
 	a.prefs.DiffContext = "full"
-	p.diffContext, p.fullContext = "", false
+	p.fileBody = p.fileBody.WithContext("", false)
 	a.configurePageDiff(p)
 	r := a.invokeDiffReading(p, "diff.expand", "test", cmdexec.Args{Direction: "collapse"})
 	facts := presentationFacts(r, "reading.diff.applied")

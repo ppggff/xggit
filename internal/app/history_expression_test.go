@@ -521,7 +521,7 @@ func testHistoryNativePreviousWaitsForFullList(t *testing.T, leavePage bool) {
 func TestHistoryLocateFoldedBeforeSearchCompletes(t *testing.T) {
 	a, p, merge, side, wait := historyGraphFixture(t)
 	readRun(t, a, wait, "history.fold", cmdexec.Args{Mode: "collapse", Target: merge})
-	selected, detail := historySelectionToken(p), p.body
+	selected, detail := historySelectionToken(p), p.fileBody.Model()
 	readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "locate", Kind: "hash", Query: cmdexec.Text(side)})
 	readRun(t, a, wait, "history.find", cmdexec.Args{Direction: "next"})
 	queue := make(chan func(), 3)
@@ -538,7 +538,7 @@ func TestHistoryLocateFoldedBeforeSearchCompletes(t *testing.T) {
 			t.Fatalf("no completion %s %s %s", p.scan.step, p.scan.failure, p.scan.pending)
 		}
 	}
-	if p.historyFind.Current != side || p.folds[merge] || p.historyRevealIndex < 0 || p.graph.Rows[p.historyRevealIndex].Commit.OID != side || p.body != detail || historySelectionToken(p) != selected {
+	if p.historyFind.Current != side || p.folds[merge] || p.historyRevealIndex < 0 || p.graph.Rows[p.historyRevealIndex].Commit.OID != side || p.fileBody.Model() != detail || historySelectionToken(p) != selected {
 		t.Fatalf("wrong target or changed reading: %+v, %v", p.historyFind, p.scan.failure)
 	}
 }

@@ -9,17 +9,19 @@ import (
 func TestLogPreparedReaderRejectsLaterReadingAndReopenedDetail(t *testing.T) {
 	a, _ := logDetailTester(t)
 	args := cmdexec.Args{Scope: "diagnostic", Target: "source", Mode: "find", Query: cmdexec.Text("Alpha")}
-	v, err := a.resolveReader("reader.control", args)
+	req := a.pageCommandRequest("reader.control", string(cmdexec.EncodeArgs(args)))
+	d, _ := findCommand(req.ID)
+	v, err := formalCommandRoutes[d.handler].prepare(a, req, args)
 	if err != nil {
 		t.Fatal(err)
 	}
 	diagnosticExecute(t, a, "find", `{"query":"other"}`)
 	before := logReading(a)
-	e, err := a.newReaderExecution(cmdexec.Result{RequestID: "stale-log-reader", CommandID: "reader.control"}, v)
+	e, err := v.start(cmdexec.Result{RequestID: "stale-log-reader", CommandID: "reader.control"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	applyError := a.applyReader(e)
+	applyError := v.apply(a, e)
 	e.Kernel.FinishBody(applyError)
 	if applyError == nil || !reflect.DeepEqual(before, logReading(a)) || len(e.Kernel.Snapshot().Receipts) != 0 {
 		t.Fatal("prepared reader overwrote a later actual reading", applyError)

@@ -9,17 +9,11 @@ import (
 )
 
 func validateFileReadingOptions(id string, args cmdexec.Args, p *page) error {
-	if id != "file.history.configure" && id != "file.load" {
+	if id != "file.history.configure" {
 		return nil
 	}
 	if p.restoreUnfinished() || p.primaryJob.Busy || p.detailJob.Busy || p.fileJob.Busy {
 		return fmt.Errorf("请等待读取完成")
-	}
-	if id == "file.load" {
-		if !p.largeFile || p.currentPath == "" || p.fileSize > 32<<20 {
-			return fmt.Errorf("当前文件不支持继续加载")
-		}
-		return nil
 	}
 	if p.kind != pagekind.File {
 		return fmt.Errorf("请先打开文件历史")
@@ -36,10 +30,6 @@ func (a *App) applyFileReadingOptions(v *readLifecycleIntent) error {
 	p, args := v.origin, v.args
 	if err := validateFileReadingOptions(v.id, args, p); err != nil {
 		return err
-	}
-	if v.id == "file.load" {
-		a.loadFileLimit(p, p.file, 32<<20)
-		return nil
 	}
 	before := feature.PresentationSummary{Kind: "file-history", OnlyFile: p.onlyFile, Follow: p.follow}
 	after := before

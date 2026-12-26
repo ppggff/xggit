@@ -41,10 +41,10 @@ func artifactExportFixture(t *testing.T) (*App, *page, chan func(), string) {
 	a, p, _ := readingFixture(t)
 	q := fileSelectionQueue(a)
 	p.kind = "artifact"
-	p.raw = []byte("diff --git a/你好 b/你好\n-full\n+body\n")
-	setBodySourceFixture(p, textCode("change.diff", p.raw))
-	p.artifactKind = "diff"
-	p.artifactName = "change.diff"
+	p.fileBody = p.fileBody.WithRaw([]byte("diff --git a/你好 b/你好\n-full\n+body\n"))
+	setBodySourceFixture(p, textCode("change.diff", p.fileBody.Raw()))
+	p.fileBody = p.fileBody.WithArtifact("diff", p.fileBody.ArtifactName())
+	p.fileBody = p.fileBody.WithArtifact(p.fileBody.ArtifactKind(), "change.diff")
 	path := filepath.Join(t.TempDir(), "change.diff")
 	a.exportSave = func(mygo.SaveDialogOptions) (string, error) { return path, nil }
 	return a, p, q, path
@@ -59,7 +59,7 @@ func assertNoExportTemps(t *testing.T, path string) {
 func TestFileExportArtifactFrozenBytesFactAndPostCommitCancel(t *testing.T) {
 	a, p, q, path := artifactExportFixture(t)
 	before := viewerFingerprint(t, p.repo.Path)
-	data := bytes.Clone(p.raw)
+	data := bytes.Clone(p.fileBody.Raw())
 	entered, release := make(chan struct{}), make(chan struct{})
 	a.exportSave = func(opts mygo.SaveDialogOptions) (string, error) {
 		if filepath.Base(opts.DefaultPath) != "change.diff" {
@@ -77,7 +77,7 @@ func TestFileExportArtifactFrozenBytesFactAndPostCommitCancel(t *testing.T) {
 	}
 	<-entered
 	// Retarget/close the browsing source while the save is pending.
-	p.raw = []byte("newer artifact")
+	p.fileBody = p.fileBody.WithRaw([]byte("newer artifact"))
 	a.sessions = workspacenav.Tabs[*session]{}
 	close(release)
 	r = waitExport(t, a, q, r)

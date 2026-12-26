@@ -23,7 +23,7 @@ func TestFileBodyIndependentArtifactAndWorktreeSnapshotContinuation(t *testing.T
 			if kind == "artifact" {
 				readRun(t, a, wait, "artifact.open", cmdexec.Args{Kind: "diff"})
 				p = s.current()
-				want = bytes.Clone(p.raw)
+				want = bytes.Clone(p.fileBody.Raw())
 				if len(want) == 0 || !p.hasSource() {
 					t.Fatal("missing actual artifact")
 				}
@@ -58,7 +58,7 @@ func TestFileBodyIndependentArtifactAndWorktreeSnapshotContinuation(t *testing.T
 					t.Fatal("snapshot body did not settle", q.primaryJob.Err, q.fileJob.Err, a.error)
 				}
 			}
-			if !q.hasSource() || !bytes.Equal(q.raw, want) || bodyTextForTest(t, q, "source") != string(want) || q.fileJob.Result != "ok" {
+			if !q.hasSource() || !bytes.Equal(q.fileBody.Raw(), want) || bodyTextForTest(t, q, "source") != string(want) || q.fileJob.Result != "ok" {
 				t.Fatal("installed identity did not continue actual body", q.fileJob.Result, q.fileJob.Err, a.error)
 			}
 			if q.restoring() || q.fileJob.Command != nil || len(a.commands.order) != count || q.bodyDelivery.Kind != "" {
@@ -105,9 +105,9 @@ func TestFileBodySnapshotLateSuccessAndFailureRejectReplacementPage(t *testing.T
 			replacement.id = q.id
 			replacement.draft = replacement.draft.WithText("unsubmitted replacement draft")
 			s.pages.Replace(s.pages.Len()-1, replacement)
-			before := p.body
+			before := p.fileBody.Model()
 			callback()
-			if q.body != nil || replacement.body != nil || p.body != before || replacement.draft.Text() != "unsubmitted replacement draft" || q.fileJob.Result != "canceled" || len(a.commands.order) != count {
+			if q.fileBody.Model() != nil || replacement.fileBody.Model() != nil || p.fileBody.Model() != before || replacement.draft.Text() != "unsubmitted replacement draft" || q.fileJob.Result != "canceled" || len(a.commands.order) != count {
 				t.Fatal("late snapshot body acquired replacement page", failed, q.fileJob.Result)
 			}
 		})

@@ -37,10 +37,10 @@ func fileSelectionApply(t *testing.T, q chan func()) {
 func TestFileSelectionTypedPublicationAndRequestedDisplayedState(t *testing.T) {
 	a, p, wait := readingFixture(t, "sha256")
 	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "README.md"})
-	oldCode, oldPath := p.body, p.currentPath
+	oldCode, oldPath := p.fileBody.Model(), p.currentPath
 	q := fileSelectionQueue(a)
 	r := a.ExecuteUICommand(a.pageCommandRequest("file.select", `{"path":"other.txt"}`))
-	if r.Status != "accepted" || r.Target.Path != "other.txt" || len(r.Receipts) != 0 || p.currentPath != oldPath || p.body != oldCode {
+	if r.Status != "accepted" || r.Target.Path != "other.txt" || len(r.Receipts) != 0 || p.currentPath != oldPath || p.fileBody.Model() != oldCode {
 		t.Fatal("request replaced prior publication", r)
 	}
 	state := a.UIState().Repositories[0].Pages[0]
@@ -49,7 +49,7 @@ func TestFileSelectionTypedPublicationAndRequestedDisplayedState(t *testing.T) {
 	}
 	fileSelectionApply(t, q)
 	done, _ := a.UICommandResult(r.RequestID)
-	if done.Status != "completed" || p.currentPath != "other.txt" || string(p.raw) != "new\n" || len(done.Receipts) != 1 {
+	if done.Status != "completed" || p.currentPath != "other.txt" || p.fileBody.Text() != "new\n" || len(done.Receipts) != 1 {
 		t.Fatal("prepared payload not committed", done)
 	}
 	fact := done.Receipts[0].Effects[0]
@@ -75,7 +75,7 @@ func TestFileSelectionStaleContextReplacementAndClosedOwner(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			a, p, wait := readingFixture(t)
 			readRun(t, a, wait, "file.select", cmdexec.Args{Path: "README.md"})
-			oldCode, oldPath := p.body, p.currentPath
+			oldCode, oldPath := p.fileBody.Model(), p.currentPath
 			q := fileSelectionQueue(a)
 			r := a.ExecuteUICommand(a.pageCommandRequest("file.select", `{"path":"other.txt"}`))
 			switch mode {
@@ -97,7 +97,7 @@ func TestFileSelectionStaleContextReplacementAndClosedOwner(t *testing.T) {
 				target.SinglePath = "README.md"
 				p.installTarget(target)
 			case "context":
-				p.fullContext = !p.fullContext
+				p.fileBody = p.fileBody.WithFull(!p.fileBody.Full())
 			case "selection":
 				p.selected.Clear()
 			case "reinstalled-document":
@@ -117,7 +117,7 @@ func TestFileSelectionStaleContextReplacementAndClosedOwner(t *testing.T) {
 				if done.Status != "completed" || p.currentPath != "other.txt" || a.sessions.Index() != 1 {
 					t.Fatal("background owner lost", done)
 				}
-			} else if done.Status != "canceled" || p.currentPath != oldPath || (mode != "replacement" && p.body != oldCode) || len(done.Receipts) != 0 {
+			} else if done.Status != "canceled" || p.currentPath != oldPath || (mode != "replacement" && p.fileBody.Model() != oldCode) || len(done.Receipts) != 0 {
 				t.Fatal("stale publication changed displayed file", done)
 			}
 		})
@@ -128,12 +128,12 @@ func TestFileSelectionFailureAndPendingRestartDoNotReplay(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
 	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "README.md"})
-	oldModel, oldCode := p.files.Directory(), p.body
+	oldModel, oldCode := p.files.Directory(), p.fileBody.Model()
 	q := fileSelectionQueue(a)
 	failed := a.ExecuteUICommand(a.pageCommandRequest("file.select", `{"path":"deep/missing.go"}`))
 	fileSelectionApply(t, q)
 	failed, _ = a.UICommandResult(failed.RequestID)
-	if failed.Status != "failed" || p.currentPath != "README.md" || p.body != oldCode || p.files.Directory() != oldModel || len(failed.Receipts) != 0 {
+	if failed.Status != "failed" || p.currentPath != "README.md" || p.fileBody.Model() != oldCode || p.files.Directory() != oldModel || len(failed.Receipts) != 0 {
 		t.Fatal("failed target published", failed)
 	}
 	request := a.UIState().Repositories[0].Pages[0].FileRequest
@@ -374,7 +374,7 @@ func TestFileSelectionLateDeliveryAfterWorktreeActivation(t *testing.T) {
 	pose := fileBodyPoseKey(replacement)
 	deliver()
 	got, _ := a.UICommandResult(pending.RequestID)
-	if got.Status != "canceled" || len(got.Receipts) != 0 || fileBodyPoseKey(replacement) != pose || string(replacement.raw) != "linked worktree\n" {
-		t.Fatal("old file reached replacement worktree", got, replacement.currentPath, string(replacement.raw))
+	if got.Status != "canceled" || len(got.Receipts) != 0 || fileBodyPoseKey(replacement) != pose || string(replacement.fileBody.Raw()) != "linked worktree\n" {
+		t.Fatal("old file reached replacement worktree", got, replacement.currentPath, string(replacement.fileBody.Raw()))
 	}
 }

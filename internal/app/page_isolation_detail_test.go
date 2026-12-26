@@ -16,13 +16,13 @@ func TestDetailSnapshotRetainsOnlyDisplayState(t *testing.T) {
 	p.query.Exact = []string{"other"}
 	p.files = p.files.Opening("dir")
 	p.readingOptions = &pageReadingOptions{Wrap: true}
-	p.diagramModes = map[string]string{"diagram": "source"}
+	p.fileBody = p.fileBody.WithDiagrams(map[string]string{"diagram": "source"})
 	showMatches(p, search.Query{}, gitread.Match{Text: "background"})
 	p.searchJob.Busy, p.metadataJob.Busy = true, true
 	p.awaitList(&savedPage{})
 	rememberDetail(p)
 	d := p.detail.shown
-	if d.detailDisplayOwner != p || !d.loadingSnapshot || d.currentPath != p.currentPath || d.body == p.body || d.commit.OID != p.commit.OID {
+	if d.detailDisplayOwner != p || !d.loadingSnapshot || d.currentPath != p.currentPath || d.fileBody.Model() == p.fileBody.Model() || d.commit.OID != p.commit.OID {
 		t.Fatal("lost displayed document")
 	}
 	if len(d.commits) != 0 || len(d.graph.Rows) != 0 || d.historyIndex != nil || d.query.Exact != nil || d.listTarget() != nil || d.search.Matches() != nil || d.bodySource.owner != nil || d.detail.shown != nil {
@@ -36,8 +36,8 @@ func TestDetailSnapshotRetainsOnlyDisplayState(t *testing.T) {
 	p.query.Tips[0] = "changed"
 	p.closeFolders()
 	p.readingOptions.Wrap = false
-	delete(p.diagramModes, "diagram")
-	if !d.files.Opened("dir") || !d.readingOptions.Wrap || d.diagramModes["diagram"] != "source" || d.query.Tips[0] != "tip" {
+	p.fileBody = p.fileBody.WithDiagram("diagram", "graph")
+	if !d.files.Opened("dir") || !d.readingOptions.Wrap || d.fileBody.Diagrams()["diagram"] != "source" || d.query.Tips[0] != "tip" {
 		t.Fatal("live changes leaked into displayed state")
 	}
 }

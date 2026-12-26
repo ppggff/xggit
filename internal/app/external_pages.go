@@ -130,7 +130,7 @@ func (a *App) maintainExternalReads() {
 	}
 	s.external = s.external.CheckAt(now.Add(external.Interval(observedRepo)))
 	path := p.currentPath
-	if p.file.Mode == "160000" || p.file.Status == "submodule" || p.module != nil {
+	if p.file.Mode == "160000" || p.file.Status == "submodule" || p.fileBody.Module() != nil {
 		path = "" // gitlink changes are covered by Git status, not file reads
 	}
 	read := &externalRead{display: display, manual: p.refreshPending, working: working, owner: s, ownerRepo: s.repo, page: p, repo: observedRepo, epoch: s.commandEpoch, path: p.currentPath, check: s.external.Check(observedRepo, working, path, p.refreshPending), resources: a.snapshotReadResources(observedRepo.Location())}

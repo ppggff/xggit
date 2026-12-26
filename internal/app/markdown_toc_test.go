@@ -13,8 +13,8 @@ import (
 func TestMarkdownTOCUsesParsedHeadingsAndUniqueOffsets(t *testing.T) {
 	source := "# **标题**\n\n```text\n# 代码不是标题\n```\n\n> # 引用标题\n\n第二节\n---\n\n## 重复\n\n## 重复\n"
 	toc := parsedMarkdownTOC(source)
-	if len(toc.Headings) != 4 || toc.Headings[0].Title != "标题" || toc.Headings[1].Title != "第二节" || toc.Headings[1].Level != 2 || toc.Headings[2].Start == toc.Headings[3].Start {
-		t.Fatal(toc.Headings)
+	if len(toc.Headings()) != 4 || toc.Headings()[0].Title != "标题" || toc.Headings()[1].Title != "第二节" || toc.Headings()[1].Level != 2 || toc.Headings()[2].Start == toc.Headings()[3].Start {
+		t.Fatal(toc.Headings())
 	}
 }
 func TestMarkdownTOCPopoverFiltersAndJumpsWithoutLosingHeadingFormat(t *testing.T) {
@@ -22,24 +22,25 @@ func TestMarkdownTOCPopoverFiltersAndJumpsWithoutLosingHeadingFormat(t *testing.
 	toc := parsedMarkdownTOC(source)
 	a := &App{prefs: defaults()}
 	p := newPage(&gitread.Repo{Path: "/repo"}, "Markdown", "compare")
-	p.toc, p.preview, p.currentPath = toc, 2, "README.md"
+	p.fileBody = p.fileBody.WithOutline(toc)
+	p.preview, p.currentPath = 2, "README.md"
 	a.sessions = workspacenav.Of(&session{repo: p.repo, pages: workspacenav.Of(p)})
-	p.raw = []byte(source)
+	p.fileBody = p.fileBody.WithRaw([]byte(source))
 	installMarkdownViewFixture(p)
-	scroll := &toc.scroll
+
 	tt := ui.NewTester(func(c *ui.Context) {
 		ui.Column(c).Fill().Children(func() {
 			a.markdownTOCButton(c, p)
 			a.markdownPreview(c, p)
 		})
 	}, 600, 400)
-	if scroll.Y != 0 {
+	if p.fileBody.Outline().Y() != 0 {
 		t.Fatal("initial scroll changed")
 	}
 	if err := tt.Click("文档目录"); err != nil {
 		t.Fatal(err)
 	}
-	if !toc.open {
+	if !p.fileBody.Outline().Open() {
 		t.Fatal("outline did not open")
 	}
 	if err := tt.Click("筛选标题"); err != nil {
@@ -53,8 +54,8 @@ func TestMarkdownTOCPopoverFiltersAndJumpsWithoutLosingHeadingFormat(t *testing.
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if toc.open || toc.target != -1 || scroll.Y <= 500 {
-		t.Fatal("jump did not close and scroll", toc.open, toc.target, scroll.Y)
+	if p.fileBody.Outline().Open() || p.fileBody.Outline().Target() != -1 || p.fileBody.Outline().Y() <= 500 {
+		t.Fatal("jump did not close and scroll", p.fileBody.Outline().Open(), p.fileBody.Outline().Target(), p.fileBody.Outline().Y())
 	}
 	if bounds, ok := tt.Find("末尾"); !ok || bounds.Y < 0 || bounds.Y+bounds.H > 400 {
 		t.Fatal("target heading not visible", bounds)
@@ -65,12 +66,12 @@ func TestMarkdownTOCPopoverFiltersAndJumpsWithoutLosingHeadingFormat(t *testing.
 	if err := tt.Click("文档目录"); err != nil {
 		t.Fatal(err)
 	}
-	if toc.filter != "末尾" {
+	if p.fileBody.Outline().Filter() != "末尾" {
 		t.Fatal("reopening lost directory filter")
 	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
-	if toc.open {
+	if p.fileBody.Outline().Open() {
 		t.Fatal("Escape did not close the directory through its command")
 	}
 

@@ -31,8 +31,8 @@ func TestPreviewResourcesRealSSHFailureAndRepositoryCancellation(t *testing.T) {
 	s := newRepositorySession(historyread.Repository{Repo: r})
 	p := s.current()
 	p.currentPath, p.sourceRev = "README.md", r.Head
-	p.raw = []byte("# remote document")
-	setBodySourceFixture(p, textCode(p.currentPath, p.raw))
+	p.fileBody = p.fileBody.WithRaw([]byte("# remote document"))
+	setBodySourceFixture(p, textCode(p.currentPath, p.fileBody.Raw()))
 	a.sessions = workspacenav.Of(s)
 	a.installMarkdownRead(p, r, p.sourceRev, p.currentPath, binding)
 	a.startPreviewResources()
@@ -48,7 +48,7 @@ func TestPreviewResourcesRealSSHFailureAndRepositoryCancellation(t *testing.T) {
 	// This is a real SSH blob read; the fixture README is text, so image
 	// decoding fails without changing the accepted primary document.
 	image, err := lifetime.Client().LoadImage("/README.md")
-	if image != nil || err == nil || len(a.commands.order) != count || string(p.raw) != "# remote document" {
+	if image != nil || err == nil || len(a.commands.order) != count || p.fileBody.Text() != "# remote document" {
 		t.Fatal("remote resource failure changed primary body or created a root", err)
 	}
 	f.remote(t, "printf slow > "+owned+"/mode")

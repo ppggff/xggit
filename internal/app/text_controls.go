@@ -28,8 +28,8 @@ func (a *App) textLifetime(key string) string {
 					if strings.HasSuffix(key, "/search-records") {
 						scene = p.searchPanel.Input()
 					}
-					if strings.HasSuffix(key, "/toc") && p.toc != nil {
-						scene = p.toc.inputInstance
+					if strings.HasSuffix(key, "/toc") && p.fileBody.Outline() != nil {
+						scene = p.fileBody.Outline().Instance()
 					}
 					return fmt.Sprintf("%s:%d:%d:%d", run, s.commandEpoch, p.commandInstance, scene)
 				}

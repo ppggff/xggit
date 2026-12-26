@@ -60,14 +60,14 @@ func TestFileBodyUIRealSSHReadingArtifactFailureCancelAndSnapshot(t *testing.T) 
 	}
 	artifact := waitReadLifecycle(t, a, queue, a.ExecuteUICommand(a.pageExportRequest("artifact.open", cmdexec.Args{Kind: "diff"})))
 	p = s.current()
-	if artifact.Status != "completed" || !p.hasSource() || len(p.raw) == 0 {
+	if artifact.Status != "completed" || !p.hasSource() || len(p.fileBody.Text()) == 0 {
 		t.Fatal("remote artifact", artifact.Status, artifact.Error)
 	}
-	want := bytes.Clone(p.raw)
+	want := bytes.Clone(p.fileBody.Raw())
 	saved := capturePage(p)
 	f.remote(t, "printf fail > "+owned+"/mode")
 	failed := waitReadLifecycle(t, a, queue, a.ExecuteUICommand(a.pageExportRequest("artifact.open", cmdexec.Args{Kind: "diff"})))
-	if failed.Status == "completed" || len(presentationFacts(failed, "page.body.failed")) != 1 || s.current().hasSource() || !bytes.Equal(want, p.raw) {
+	if failed.Status == "completed" || len(presentationFacts(failed, "page.body.failed")) != 1 || s.current().hasSource() || !bytes.Equal(want, p.fileBody.Raw()) {
 		t.Fatal("remote failure lost actual effect or retained body", failed.Status, failed.Error)
 	}
 	f.remote(t, "rm -f "+owned+"/ready\nprintf slow > "+owned+"/mode")
@@ -88,7 +88,7 @@ func TestFileBodyUIRealSSHReadingArtifactFailureCancelAndSnapshot(t *testing.T) 
 	}
 	themeRun(t, a, "page.cancel", cmdexec.Args{})
 	done := waitReadLifecycle(t, a, queue, started)
-	if done.Status == "completed" || canceledPage.fileJob.Busy || canceledPage.hasSource() || !bytes.Equal(want, p.raw) {
+	if done.Status == "completed" || canceledPage.fileJob.Busy || canceledPage.hasSource() || !bytes.Equal(want, p.fileBody.Raw()) {
 		t.Fatal("canceled remote body published late", done.Status, done.Error)
 	}
 	for _, pid := range pids {
@@ -108,7 +108,7 @@ func TestFileBodyUIRealSSHReadingArtifactFailureCancelAndSnapshot(t *testing.T) 
 	for q.primaryJob.Busy || q.fileJob.Busy {
 		fileSelectionApply(t, queue)
 	}
-	if !q.hasSource() || !bytes.Equal(want, q.raw) || len(a.commands.order) != count || q.fileJob.Command != nil || q.bodyDelivery.Kind != "" {
+	if !q.hasSource() || !bytes.Equal(want, q.fileBody.Raw()) || len(a.commands.order) != count || q.fileJob.Command != nil || q.bodyDelivery.Kind != "" {
 		t.Fatal("remote direct snapshot lost bound body or replayed action", q.fileJob.Err, a.error)
 	}
 	t.Log("headless SDK body + owned real OpenSSH/native Git: source Find/GoTo, actual artifact failure, cancellation/late-result rejection/PID release, independent snapshot continuation; original fixture fingerprint retained")

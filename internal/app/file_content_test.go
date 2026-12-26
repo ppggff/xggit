@@ -79,11 +79,11 @@ func changedFile(t *testing.T) (*App, *page, *filecontent.Content) {
 // caretLine is the text of the line that has the caret.
 func caretLine(t *testing.T, p *page, side string) string {
 	t.Helper()
-	text, err := p.body.Text(side)
+	text, err := p.fileBody.Model().Text(side)
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := p.body.Reading()
+	r := p.fileBody.Reading()
 	pose := map[string]stdreader.ReadingState{"source": r.Code, "old": r.Diff.Sides[0], "new": r.Diff.Sides[1]}[side]
 	if len(pose.Selections) != 1 {
 		return ""
@@ -104,22 +104,22 @@ func TestInstalledFileStartsWhereItWasAskedFor(t *testing.T) {
 		prepare func(*page)
 		check   func(*page) bool
 	}{
-		"plain":        {func(p *page) {}, func(p *page) bool { return !p.body.Reading().Diff.OldActive && p.bodyDelivery.Kind == "" }},
-		"one old file": {func(p *page) { single(p, 1) }, func(p *page) bool { return p.body.Reading().Diff.OldActive }},
-		"one new file": {func(p *page) { single(p, 0) }, func(p *page) bool { return !p.body.Reading().Diff.OldActive }},
-		"old side":     {func(p *page) { p.pageState = p.withSide(1) }, func(p *page) bool { return !p.body.Reading().Diff.OldActive }},
-		"whole file":   {func(p *page) { p.diffContext = "full" }, func(p *page) bool { return p.body.Reading().Diff.ExpandUnchanged }},
+		"plain":        {func(p *page) {}, func(p *page) bool { return !p.fileBody.Reading().Diff.OldActive && p.bodyDelivery.Kind == "" }},
+		"one old file": {func(p *page) { single(p, 1) }, func(p *page) bool { return p.fileBody.Reading().Diff.OldActive }},
+		"one new file": {func(p *page) { single(p, 0) }, func(p *page) bool { return !p.fileBody.Reading().Diff.OldActive }},
+		"old side":     {func(p *page) { p.pageState = p.withSide(1) }, func(p *page) bool { return !p.fileBody.Reading().Diff.OldActive }},
+		"whole file":   {func(p *page) { p.fileBody = p.fileBody.WithContext("full", p.fileBody.Full()) }, func(p *page) bool { return p.fileBody.Reading().Diff.ExpandUnchanged }},
 		"source line": {func(p *page) { p.pendingLine = 25 }, func(p *page) bool {
 			return p.pendingLine == 0 && caretLine(t, p, "source") == "line 26" && p.bodyDelivery == filebodyview.Delivery{Kind: "reveal", Version: p.bodyReadingVersion}
 		}},
 		"old comment": {func(p *page) { p.pendingComment = &collaboration.Anchor{Path: "other.txt", Side: "old", Line: 20} }, func(p *page) bool {
-			return p.pendingComment == nil && caretLine(t, p, "old") == "line 20" && p.body.Reading().Diff.OldActive && p.bodyDelivery == filebodyview.Delivery{Kind: "reveal", Version: p.bodyReadingVersion}
+			return p.pendingComment == nil && caretLine(t, p, "old") == "line 20" && p.fileBody.Reading().Diff.OldActive && p.bodyDelivery == filebodyview.Delivery{Kind: "reveal", Version: p.bodyReadingVersion}
 		}},
 		"comment on the last old line": {func(p *page) { p.pendingComment = &collaboration.Anchor{Path: "other.txt", Side: "old", Line: 40} }, func(p *page) bool {
 			return caretLine(t, p, "old") == "line 40"
 		}},
 		"new comment": {func(p *page) { p.pendingComment = &collaboration.Anchor{Path: "other.txt", Side: "new", Line: 29} }, func(p *page) bool {
-			return p.pendingComment == nil && caretLine(t, p, "new") == "thirty" && !p.body.Reading().Diff.OldActive
+			return p.pendingComment == nil && caretLine(t, p, "new") == "thirty" && !p.fileBody.Reading().Diff.OldActive
 		}},
 		"comment of another file": {func(p *page) { p.pendingComment = &collaboration.Anchor{Path: "README.md", Side: "old", Line: 20} }, func(p *page) bool {
 			return p.pendingComment != nil && p.bodyDelivery.Kind == ""
@@ -132,7 +132,7 @@ func TestInstalledFileStartsWhereItWasAskedFor(t *testing.T) {
 			p.bodyDelivery = filebodyview.Delivery{Kind: "reveal"}
 			a.installFileContent(p, v)
 			if !c.check(p) || (p.bodyDelivery.Kind != "") != (p.bodyReadingVersion == version+1) {
-				t.Errorf("%+v %+v %+v", p.body.Reading(), p.bodyDelivery, p.pendingComment)
+				t.Errorf("%+v %+v %+v", p.fileBody.Reading(), p.bodyDelivery, p.pendingComment)
 			}
 			if p.file.Stats == nil || p.file.Stats.Added != 2 || p.file.Stats.Deleted != 3 {
 				t.Error("the lines are not counted", p.file.Stats)
@@ -146,7 +146,7 @@ func TestInstalledNoticeReplacesTheFormerDocument(t *testing.T) {
 	a.installFileContent(p, v)
 	model, module := &filereading.Model{}, &gitread.SubmoduleInfo{Path: "module"}
 	a.installFileContent(p, &filecontent.Content{NoticeOnly: true, Model: model, Module: module, Message: "large", Large: true, FileSize: 3, DiffSize: 4, Revision: "r", Path: "p"})
-	if p.body != model || p.module != module || p.preview != 1 || p.message != "large" || !p.largeFile || p.fileSize != 3 || p.diffSize != 4 || p.sourceRev != "r" || p.sourcePath != "p" {
-		t.Error(p.body != model, p.module, p.preview, p.message, p.largeFile, p.fileSize, p.diffSize)
+	if p.fileBody.Model() != model || p.fileBody.Module() == nil || *p.fileBody.Module() != *module || p.preview != 1 || p.message != "large" || !p.fileBody.Large() || p.fileBody.Size() != 3 || p.fileBody.DiffSize() != 4 || p.sourceRev != "r" || p.sourcePath != "p" {
+		t.Error(p.fileBody.Model() != model, p.fileBody.Module(), p.preview, p.message, p.fileBody.Large(), p.fileBody.Size(), p.fileBody.DiffSize())
 	}
 }

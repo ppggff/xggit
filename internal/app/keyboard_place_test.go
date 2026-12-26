@@ -45,12 +45,16 @@ func TestKeyboardPlaceDescribesWhatIsInFront(t *testing.T) {
 		"loading":     {func() { p.loadingSnapshot = true }, func(v *keyboard.Place) { v.Loading = true }},
 		"reading":     {func() { p.fileJob.Busy = true }, func(v *keyboard.Place) { v.Readable = false }},
 		"failed":      {func() { p.fileJob.Err = "x" }, func(v *keyboard.Place) { v.Readable = false }},
-		"large":       {func() { p.largeFile = true }, func(v *keyboard.Place) { v.Readable = false }},
-		"module":      {func() { p.module = &gitread.SubmoduleInfo{} }, func(v *keyboard.Place) { v.Readable = false }},
-		"no files":    {func() { p.files = p.files.Emptied() }, func(v *keyboard.Place) { v.Readable = false }},
+		"large": {func() {
+			p.fileBody = p.fileBody.WithNotice(p.fileBody.Module(), true, p.fileBody.Size(), p.fileBody.DiffSize())
+		}, func(v *keyboard.Place) { v.Readable = false }},
+		"module": {func() {
+			p.fileBody = p.fileBody.WithNotice(&gitread.SubmoduleInfo{}, p.fileBody.Large(), p.fileBody.Size(), p.fileBody.DiffSize())
+		}, func(v *keyboard.Place) { v.Readable = false }},
+		"no files": {func() { p.files = p.files.Emptied() }, func(v *keyboard.Place) { v.Readable = false }},
 	} {
 		app, session, state := a.settings.State.Open(), s.unavailable, p.pageState
-		preview, commit, loading, job, large, module, files := p.preview, p.commit, p.loadingSnapshot, p.fileJob, p.largeFile, p.module, p.files
+		preview, commit, loading, job, large, module, files := p.preview, p.commit, p.loadingSnapshot, p.fileJob, p.fileBody.Large(), p.fileBody.Module(), p.files
 		tc.change()
 		expected := want
 		tc.place(&expected)
@@ -59,7 +63,8 @@ func TestKeyboardPlaceDescribesWhatIsInFront(t *testing.T) {
 		}
 		showSettings(a, app)
 		s.unavailable, p.pageState = session, state
-		p.preview, p.commit, p.loadingSnapshot, p.fileJob, p.largeFile, p.module, p.files = preview, commit, loading, job, large, module, files
+		p.preview, p.commit, p.loadingSnapshot, p.fileJob, p.files = preview, commit, loading, job, files
+		p.fileBody = p.fileBody.WithNotice(module, large, p.fileBody.Size(), p.fileBody.DiffSize())
 		a.messageOpen, a.chooseJob.Busy, a.commands.library.open, a.palette, a.commands.panel.open = false, false, false, false, false
 		a.versions.State = versions.State{}
 		showHistory(a, false)
@@ -364,15 +369,15 @@ func TestFocusKeepsWhereTheTextWasScrolledTo(t *testing.T) {
 		t.Fatal("no text")
 	}
 	tt.Scroll(text.X+text.W/2, text.Y+text.H/2, 0, 200)
-	behind := p.body.Reading()
+	behind := p.fileBody.Reading()
 	shown := behind.Diff.Y
 	behind.Diff.Y = 0
-	p.body.Install(behind)
+	p.fileBody = p.fileBody.WithReading(behind)
 	if shown == 0 || p.fileBodyReadingValue().Diff.Y != shown {
 		t.Fatal("the text has not moved", shown)
 	}
 	r := a.invokeCommand("ui.focus", "test", cmdexec.Args{Page: p.id, Target: "history"})
-	if got := p.body.Reading().Diff.Y; r.Status != "completed" || got != shown {
+	if got := p.fileBody.Reading().Diff.Y; r.Status != "completed" || got != shown {
 		t.Fatal(r.Status, got, shown)
 	}
 }

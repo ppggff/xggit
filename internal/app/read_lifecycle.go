@@ -15,18 +15,7 @@ import (
 	"xggit/internal/pagekind"
 )
 
-// Applied content identity/counts only. Never retain code, matches or errors in
-// the result cache, nor treat a ready model as a persistence/Undo payload.
-type bodySummary struct {
-	SourceRevision string `json:"sourceRevision,omitempty"`
-	SourcePath     string `json:"sourcePath,omitempty"`
-	Kind           string `json:"kind"`
-	Status         string `json:"status"`
-	Revision       string `json:"revision,omitempty"`
-	Path           string `json:"path,omitempty"`
-	Count          int    `json:"count,omitempty"`
-	Bytes          int    `json:"bytes,omitempty"`
-}
+type bodySummary = feature.BodySummary
 
 var bodyFact = cmdkernel.NewFact[bodySummary](340, "body")
 
@@ -53,7 +42,6 @@ type readLifecycleIntent struct {
 	referenceScope                      *referenceScopeIntent
 	reading                             *readingTransitionIntent
 	presentation                        *feature.PresentationSummary
-	diff                                *diffReadingIntent
 	load                                *historyLoadIntent
 	fold                                *historyFoldIntent
 	activate                            bool
@@ -87,7 +75,7 @@ func readLifecycleCommand(id string) bool {
 		return true
 	}
 	switch id {
-	case "repo.open", "repo.ssh.open", "catalog.activate", "page.refresh", "page.query.retry", "navigation.recent.open", "navigation.files.activate", "navigation.files.load", "worktree.activate", "history.main", "navigation.back", "navigation.forward", "history.order", "history.condition.remove", "history.load", "history.filter.add", "history.filters.clear", "search.navigate", "history.scope", "detail.mode", "file.side", "file.history.configure", "file.load":
+	case "repo.open", "repo.ssh.open", "catalog.activate", "page.refresh", "page.query.retry", "navigation.recent.open", "navigation.files.activate", "navigation.files.load", "worktree.activate", "history.main", "navigation.back", "navigation.forward", "history.order", "history.condition.remove", "history.load", "history.filter.add", "history.filters.clear", "search.navigate", "history.scope", "detail.mode", "file.side", "file.history.configure":
 		return true
 	}
 	return false
@@ -140,7 +128,7 @@ func (a *App) resolveReadLifecycle(id string, args cmdexec.Args) (*readLifecycle
 	}
 	v := &readLifecycleIntent{id: id, location: args.Path, route: id, args: args, recentPage: recent, startFocus: a.navigationFocus()}
 	v.application = id == "repo.open" || id == "repo.ssh.open" || id == "catalog.activate" || globalReadingPresentation(id, args)
-	if (id == "search.navigate" || readingPresentationCommand(id) || id == "file.history.configure" || id == "file.load" || id == "history.fold") && a.workspaceModalOpen() {
+	if (id == "search.navigate" || readingPresentationCommand(id) || id == "file.history.configure" || id == "history.fold") && a.workspaceModalOpen() {
 		return nil, fmt.Errorf("请先关闭当前面板")
 	}
 	if a.closing {
@@ -267,14 +255,7 @@ func (a *App) resolveReadLifecycle(id string, args cmdexec.Args) (*readLifecycle
 	if v.origin != nil {
 		v.origin.captureBodyComponentPose()
 	}
-	if diffReadingCommand(id) {
-		var err error
-		v.diff, err = a.prepareDiffReading(id, args, v.origin)
-		if err != nil {
-			return nil, err
-		}
-		v.presentation = &v.diff.after
-	} else if readingPresentationCommand(id) {
+	if readingPresentationCommand(id) {
 		_, after, _, _, err := a.readingPresentationPlan(id, args, v.origin)
 		if err != nil {
 			return nil, err
@@ -377,7 +358,7 @@ func (a *App) newReadLifecycleExecution(result cmdexec.Result, v *readLifecycleI
 		v.message = nil
 		v.commentLocation = nil
 		v.owner, v.origin, v.focus, v.binding, v.record, v.referenceScope = nil, nil, nil, nil, nil, nil
-		v.load, v.fold, v.diff, v.inputs = nil, nil, nil, nil
+		v.load, v.fold, v.inputs = nil, nil, nil
 		if f := v.fixedFile; f != nil {
 			f.owner = nil
 			f.origin = nil
@@ -419,7 +400,7 @@ func (a *App) applyReadLifecycle(e *cmdexec.Execution) error {
 	if v.presentation != nil {
 		return a.applyReadingPresentation(e, v)
 	}
-	if v.id == "file.history.configure" || v.id == "file.load" {
+	if v.id == "file.history.configure" {
 		return a.applyFileReadingOptions(v)
 	}
 	if v.fold != nil {

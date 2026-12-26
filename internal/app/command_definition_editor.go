@@ -106,7 +106,7 @@ func (a *App) resolveDefinitionEditor(d *definitionDraft, args cmdexec.Args) (*a
 			mode = "find.open"
 		}
 		var err error
-		after, err = index.Plan(after, preparedReaderRequest(cmdexec.Args{Mode: mode, Query: args.Query}))
+		after, err = index.Plan(after, readingcontrol.Request{Mode: mode, Query: args.Query})
 		if err != nil {
 			return nil, err
 		}

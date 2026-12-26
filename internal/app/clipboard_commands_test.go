@@ -98,10 +98,10 @@ func TestClipboardCommandRejectsStaleTargetsAndCopiesLargeArtifact(t *testing.T)
 		}
 	}
 	p.kind = "artifact"
-	p.raw = []byte(strings.Repeat("diff 日本語\n", 20000))
-	setBodySourceFixture(p, textCode("change.body", p.raw))
+	p.fileBody = p.fileBody.WithRaw([]byte(strings.Repeat("diff 日本語\n", 20000)))
+	setBodySourceFixture(p, textCode("change.body", p.fileBody.Raw()))
 	r := copyRun(t, a, cmdexec.Args{Kind: "artifact"})
-	if tt.Clipboard() != string(p.raw) || feature.ClipboardFact.In(*r.Target).Bytes != len(p.raw) {
+	if tt.Clipboard() != p.fileBody.Text() || feature.ClipboardFact.In(*r.Target).Bytes != len(p.fileBody.Text()) {
 		t.Fatal("artifact truncated")
 	}
 	rbytes, _ := json.Marshal(r)
@@ -244,8 +244,8 @@ func TestClipboardDoesNotCancelUndoOrRetargetNamedObjects(t *testing.T) {
 	}
 	old := tt.Clipboard()
 	p.kind = "artifact"
-	p.raw = []byte("diff")
-	setBodySourceFixture(p, textCode("change.body", p.raw))
+	p.fileBody = p.fileBody.WithRaw([]byte("diff"))
+	setBodySourceFixture(p, textCode("change.body", p.fileBody.Raw()))
 	if r := a.ExecuteUICommand(a.pageCommandRequest("clipboard.copy", `{"kind":"artifact","target":"old-artifact"}`)); r.Status != "rejected" || tt.Clipboard() != old {
 		t.Fatal("wrong named object copied")
 	}

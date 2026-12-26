@@ -195,8 +195,8 @@ func TestDetailReadEndsWithItsTarget(t *testing.T) {
 			}
 			tc.change(p)
 			plan.job.Seq = plan.generation // Leave the slot as the only thing that knows.
-			body := p.body
-			if installed := a.installSnapshotDetailResult(plan, result); installed != tc.keep || (p.body != body) != tc.keep {
+			body := p.fileBody.Model()
+			if installed := a.installSnapshotDetailResult(plan, result); installed != tc.keep || (p.fileBody.Model() != body) != tc.keep {
 				t.Fatal("wrong detail result shown", installed)
 			}
 		})
@@ -391,14 +391,14 @@ func TestVersionSideReadLeavesTheDetailTarget(t *testing.T) {
 
 func TestReplacedDetailTargetWithdrawsAVersionSide(t *testing.T) {
 	a, p, q := listedHistory(t)
-	raw := string(p.raw)
+	raw := p.fileBody.Text()
 	r := a.ExecuteUICommand(a.pageCommandRequest("file.side", `{"side":"old"}`))
 	if r.Status != "accepted" || p.detail.next.side == nil {
 		t.Fatal(r.Status, r.Error)
 	}
 	p.retargetDetail(false)
 	finishRead(t, q, &p.fileJob)
-	if p.Side != 0 || string(p.raw) != raw || readingValue(p).PendingSide != "" {
+	if p.Side != 0 || p.fileBody.Text() != raw || readingValue(p).PendingSide != "" {
 		t.Fatal("withdrawn version was installed", p.Side, p.detail.next)
 	}
 }
@@ -671,7 +671,7 @@ func TestLargeFileKeepsItsSavedPlaceUntilLoaded(t *testing.T) {
 			p := waitingCopy(t, a, saved)
 			a.maintainPageRestores()
 			settlePage(t, q, p)
-			if !p.largeFile || p.detail.next.reading == nil || readingPending(p) {
+			if !p.fileBody.Large() || p.detail.next.reading == nil || readingPending(p) {
 				t.Fatal("large file still waits or lost its place", p.message, p.fileJob.Err, p.detail)
 			}
 			if strings.HasPrefix(kind, "history") {
@@ -687,7 +687,7 @@ func TestLargeFileKeepsItsSavedPlaceUntilLoaded(t *testing.T) {
 					return
 				}
 			}
-			if r := runOnPage(t, a, q, p, "file.load", `{}`); r.Status != "completed" || p.largeFile || p.detail.next.reading != nil {
+			if r := runOnPage(t, a, q, p, "file.load", `{}`); r.Status != "completed" || p.fileBody.Large() || p.detail.next.reading != nil {
 				t.Fatal("loaded file did not use the saved place", r.Status, r.Error)
 			}
 		})

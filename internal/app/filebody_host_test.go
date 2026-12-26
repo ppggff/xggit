@@ -77,13 +77,13 @@ func TestFileBodySurfaceRequestsUseRegisteredParameterContracts(t *testing.T) {
 			a, _, p, _ := keyboardFixture(t)
 			switch kind {
 			case "module":
-				p.module = &gitread.SubmoduleInfo{Initialized: true, HasRecorded: true, LocalPath: "/owned/module"}
+				p.fileBody = p.fileBody.WithNotice(&gitread.SubmoduleInfo{Initialized: true, HasRecorded: true, LocalPath: "/owned/module"}, p.fileBody.Large(), p.fileBody.Size(), p.fileBody.DiffSize())
 			case "large":
-				p.largeFile = true
-				p.fileSize = 1 << 24
+				p.fileBody = p.fileBody.WithNotice(p.fileBody.Module(), true, p.fileBody.Size(), p.fileBody.DiffSize())
+				p.fileBody = p.fileBody.WithNotice(p.fileBody.Module(), p.fileBody.Large(), 1<<24, p.fileBody.DiffSize())
 			case "artifact":
 				p.kind = "artifact"
-				p.artifactKind = "diff"
+				p.fileBody = p.fileBody.WithArtifact("diff", p.fileBody.ArtifactName())
 			}
 			ui.NewTester(func(c *ui.Context) {
 				frame, err := a.projectFileBodySurface(c, a.current(), p)
@@ -322,7 +322,7 @@ func TestFileBodyCompareWorkingMountLifetime(t *testing.T) {
 			working := a.current().current()
 			readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
 			readRun(t, a, wait, "file.view", cmdexec.Args{Mode: view})
-			if compare.kind != "compare" || working.kind != "working" || string(compare.raw) == string(working.raw) {
+			if compare.kind != "compare" || working.kind != "working" || string(compare.fileBody.Raw()) == string(working.fileBody.Raw()) {
 				t.Fatal("fixture must show independent bodies")
 			}
 			otherRepoPage := openOtherNavigationRepo(t, a, wait)
@@ -358,7 +358,7 @@ func TestFileBodyCompareWorkingMountLifetime(t *testing.T) {
 			if _, ok := working.fileBodyComponentPose(); ok {
 				t.Fatal("A-B-A revived old pose before render")
 			}
-			oldPose := working.body.Reading()
+			oldPose := working.fileBody.Reading()
 			stale.Reading.Code.Y, stale.Reading.Diff.Y = 211, 399
 			stale.Inputs = []filebodyui.Input{{Key: "expired input"}}
 			stale.Error = "expired reader error"
@@ -370,7 +370,7 @@ func TestFileBodyCompareWorkingMountLifetime(t *testing.T) {
 			if frame.scene == staleFrame.scene || frame.document != staleFrame.document || oldSource.Owns(report.Mount) {
 				t.Fatal("returned page reused revoked mount")
 			}
-			if !reflect.DeepEqual(oldPose, working.body.Reading()) {
+			if !reflect.DeepEqual(oldPose, working.fileBody.Reading()) {
 				t.Fatal("stale report moved current viewport")
 			}
 			stale.Actions = []filebodyui.ReaderAction{{Scene: staleFrame.scene, Token: staleFrame.token, DocumentID: staleFrame.document, Mode: "find.open", Target: "source", Source: "button"}}
@@ -388,8 +388,8 @@ func TestFileBodyCompareWorkingMountLifetime(t *testing.T) {
 			if a.consumeFileBodyReport(staleFrame, stale) == nil || len(a.commands.order) != count {
 				t.Fatal("old report retargeted identical scene")
 			}
-			activePose := working.body.Reading()
-			beforeCompare := compare.body.Reading()
+			activePose := working.fileBody.Reading()
+			beforeCompare := compare.fileBody.Reading()
 			if view == "source" {
 				report.Reading.Code.Y = 45
 				report.Reading.Diff.Y = activePose.Diff.Y + 17
@@ -400,10 +400,10 @@ func TestFileBodyCompareWorkingMountLifetime(t *testing.T) {
 			if err := a.consumeFileBodyReport(frame, report); err != nil {
 				t.Fatal("valid new mount", err)
 			}
-			if reflect.DeepEqual(working.body.Reading(), activePose) || !reflect.DeepEqual(compare.body.Reading(), beforeCompare) {
+			if reflect.DeepEqual(working.fileBody.Reading(), activePose) || !reflect.DeepEqual(compare.fileBody.Reading(), beforeCompare) {
 				t.Fatal("fresh pose not installed on its own page")
 			}
-			after := working.body.Reading()
+			after := working.fileBody.Reading()
 			if view == "source" && !reflect.DeepEqual(after.Diff, activePose.Diff) || view == "diff" && !reflect.DeepEqual(after.Code, activePose.Code) {
 				t.Fatal("visible reader overwrote the other view")
 			}
@@ -427,7 +427,7 @@ func TestFileBodyCompareWorkingMountLifetime(t *testing.T) {
 			}
 			tester.Frame()
 			staleFrame, stale = frame, report
-			otherReading := otherRepoPage.body.Reading()
+			otherReading := otherRepoPage.fileBody.Reading()
 			readRun(t, a, wait, "repo.activate", cmdexec.Args{Repository: otherRepoPage.repo.Identity()})
 			if _, ok := working.fileBodyComponentPose(); ok {
 				t.Fatal("reader survived switch to another repository")
@@ -438,7 +438,7 @@ func TestFileBodyCompareWorkingMountLifetime(t *testing.T) {
 			}
 			before = len(a.commands.order)
 			stale.Actions = []filebodyui.ReaderAction{{Scene: staleFrame.scene, DocumentID: staleFrame.document, Token: staleFrame.token, Mode: "control", Key: "copy-path", Source: "button"}}
-			if a.consumeFileBodyReport(staleFrame, stale) == nil || len(a.commands.order) != before || !reflect.DeepEqual(otherReading, otherRepoPage.body.Reading()) {
+			if a.consumeFileBodyReport(staleFrame, stale) == nil || len(a.commands.order) != before || !reflect.DeepEqual(otherReading, otherRepoPage.fileBody.Reading()) {
 				t.Fatal("old reader affected a repository after a round trip")
 			}
 		})

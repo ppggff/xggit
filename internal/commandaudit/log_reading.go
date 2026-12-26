@@ -19,7 +19,7 @@ func logReadingSource(r *Report, rel string, file *ast.File) {
 			return true
 		})
 	}
-	if rel == "internal/app/text_reader_commands.go" {
+	if rel == "internal/app/reader_pages.go" || rel == "internal/feature/body/reader.go" {
 		for _, imp := range file.Imports {
 			if literal(imp.Path) == "github.com/egoist/mygo/ui/editor" {
 				issue("text commands reach the native reader")

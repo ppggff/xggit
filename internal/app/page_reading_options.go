@@ -19,10 +19,10 @@ func (a *App) effectiveReadingOptions(p *page) pageReadingOptions {
 		if p.readingOptions != nil {
 			value = *p.readingOptions
 		}
-		if p.diffContext != "" {
-			value.Context = preferences.DiffContext(p.diffContext)
+		if p.fileBody.Context() != "" {
+			value.Context = preferences.DiffContext(p.fileBody.Context())
 		}
-		if p.fullContext {
+		if p.fileBody.Full() {
 			value.Context = "full"
 		}
 	}

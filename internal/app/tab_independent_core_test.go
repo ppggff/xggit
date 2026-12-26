@@ -34,8 +34,8 @@ func openOtherNavigationRepo(t *testing.T, a *App, wait func(cmdexec.Result) cmd
 	t.Cleanup(s.stop)
 	p := s.current()
 	readRun(t, a, wait, "file.select", cmdexec.Args{Page: p.id, Path: "other.txt"})
-	if string(p.raw) != "repository B\n" {
-		t.Fatal("second repository did not display its own file", p.currentPath, string(p.raw))
+	if p.fileBody.Text() != "repository B\n" {
+		t.Fatal("second repository did not display its own file", p.currentPath, p.fileBody.Text())
 	}
 	return p
 }
@@ -175,9 +175,9 @@ func TestTabBoundaryExplicitFile(t *testing.T) {
 			}
 			fact := r.Receipts[0].Effects[0]
 			if fact.Kind != "file.selected" || fact.After.Owner != owner || !slices.Equal(fact.After.ObjectIDs, []string{comp.Old, comp.New}) ||
-				fact.After.Path != path || p.currentPath != payload.Path || p.sourceRev != payload.Revision || !slices.Equal(p.raw, payload.Raw) ||
-				a.current().current() != foreground || other.bodyDocumentVersion != bDocument || !reflect.DeepEqual(bReading, captureReading(other)) || other.currentPath != path || string(other.raw) != "repository B\n" {
-				t.Fatalf("wrong owner or content: %+v A=%s/%q B=%s/%q", fact, p.currentPath, p.raw, other.currentPath, other.raw)
+				fact.After.Path != path || p.currentPath != payload.Path || p.sourceRev != payload.Revision || !slices.Equal(p.fileBody.Raw(), payload.Raw) ||
+				a.current().current() != foreground || other.bodyDocumentVersion != bDocument || !reflect.DeepEqual(bReading, captureReading(other)) || other.currentPath != path || string(other.fileBody.Raw()) != "repository B\n" {
+				t.Fatalf("wrong owner or content: %+v A=%s/%q B=%s/%q", fact, p.currentPath, p.fileBody.Raw(), other.currentPath, other.fileBody.Raw())
 			}
 		})
 	}

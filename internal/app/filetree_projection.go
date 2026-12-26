@@ -109,7 +109,7 @@ func (a *App) fileTreeRowMenu(f fileTreeFrame, target string) ([]filetreeview.Me
 		blameRev, blamePath := fileSource(p.repo, p.Comparison, file, p.Scope, side)
 		return []filetreeview.MenuItem{
 			item(text("文件历史"), "file.history", cmdexec.Args{Path: historyPath, Revision: historyRev}, !fileNavigationTarget(p.repo, historyRev, historyPath)),
-			item("Blame", "file.blame", cmdexec.Args{Path: blamePath, Revision: blameRev}, !fileNavigationTarget(p.repo, blameRev, blamePath) || file.Mode == "160000" || file.Status == "submodule" || p.module != nil && file.Path == p.currentPath),
+			item("Blame", "file.blame", cmdexec.Args{Path: blamePath, Revision: blameRev}, !fileNavigationTarget(p.repo, blameRev, blamePath) || file.Mode == "160000" || file.Status == "submodule" || p.fileBody.Module() != nil && file.Path == p.currentPath),
 		}
 	}
 	var items []filetreeview.MenuItem

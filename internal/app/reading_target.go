@@ -27,7 +27,7 @@ func (a *App) openPreparedReading(v *readLifecycleIntent, candidate *page, conte
 	if content != nil {
 		a.installFileContent(candidate, content)
 		if side == "source" {
-			candidate.pageState = candidate.withPreview(1)
+			candidate.installPreview(1)
 		}
 		position, ok := a.planReadingPosition(candidate, side, line)
 		if !ok {
@@ -68,9 +68,9 @@ func (a *App) activateReadingTarget(v *readLifecycleIntent, dest *page, side str
 		if side != "" {
 			dest.detailsHidden = false
 			if side == "source" || !dest.hasDiff() {
-				dest.pageState = dest.withPreview(1)
+				dest.installPreview(1)
 			} else {
-				dest.pageState = dest.withPreview(0)
+				dest.installPreview(0)
 			}
 		}
 		position.install(dest)
@@ -89,7 +89,7 @@ func (p readingPosition) install(dest *page) {
 	if !p.changed {
 		return
 	}
-	dest.body.Install(p.value)
+	dest.fileBody = dest.fileBody.WithReading(p.value)
 	dest.bodyReadingVersion++
 	dest.bodyDelivery = filebodyview.Delivery{}
 	if p.reveal {
@@ -114,11 +114,11 @@ func (a *App) planReadingPosition(dest *page, side string, line int) (readingPos
 	if side != "source" {
 		row = diffReadingRow(dest.bodyDocumentValue(), side, line)
 	}
-	if row == 0 || dest.body == nil {
+	if row == 0 || dest.fileBody.Model() == nil {
 		a.commands.active.Fail("target_changed", a.tr("当前正文没有该行"))
 		return readingPosition{}, false
 	}
-	position, err := dest.body.PlanReader(side, readingcontrol.Request{Mode: "goto.apply", Line: fmt.Sprint(row), HasLine: true}, dest.fileBodyReadingValue(), a.fileBodyDiffOptions(dest))
+	position, err := dest.fileBody.Model().PlanReader(side, readingcontrol.Request{Mode: "goto.apply", Line: fmt.Sprint(row), HasLine: true}, dest.fileBodyReadingValue(), a.fileBodyDiffOptions(dest))
 	if err != nil {
 		a.commandContentFailure(err)
 		return readingPosition{}, false

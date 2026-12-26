@@ -136,7 +136,7 @@ func TestReadingCommandsRealGitModesStrictPathsAndFailure(t *testing.T) {
 	if !p.detailFocus || a.UIState().Layout.SidebarVisible {
 		t.Fatal("switching files lost the maximized layout")
 	}
-	if p.currentPath != "other.txt" || string(p.raw) != "new\n" || p.preview != 1 {
+	if p.currentPath != "other.txt" || p.fileBody.Text() != "new\n" || p.preview != 1 {
 		t.Fatal("file selection/source")
 	}
 	before := a.UIState().Token
@@ -159,13 +159,13 @@ func TestReadingCommandsRealGitModesStrictPathsAndFailure(t *testing.T) {
 	p.files = p.files.WithOptions(p.files.Options().WithFilter("README"))
 	p.files = p.files.Arranged(p.mode == 1, true)
 	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "deep/nested/你好 file.go"})
-	if p.currentPath != "deep/nested/你好 file.go" || string(p.raw) != "package main\n" || p.files.Options().Filter() != "README" {
+	if p.currentPath != "deep/nested/你好 file.go" || p.fileBody.Text() != "package main\n" || p.files.Options().Filter() != "README" {
 		t.Fatal("deep path/filter", p.currentPath)
 	}
 	for _, name := range []string{"deep/missing.go", "deep", "linked/no.go"} {
-		oldFile, oldCode, oldModel := p.currentPath, p.body, p.files.Directory()
+		oldFile, oldCode, oldModel := p.currentPath, p.fileBody.Model(), p.files.Directory()
 		r := wait(a.ExecuteUICommand(a.pageCommandRequest("file.select", string(cmdexec.EncodeArgs(cmdexec.Args{Path: name})))))
-		if r.Status != "failed" || p.currentPath != oldFile || p.body != oldCode || p.files.Directory() != oldModel {
+		if r.Status != "failed" || p.currentPath != oldFile || p.fileBody.Model() != oldCode || p.files.Directory() != oldModel {
 			t.Fatalf("invalid %s replaced prior content: %+v", name, r)
 		}
 	}
@@ -265,9 +265,9 @@ func TestReadingMissingBlobPreservesPreviousFileAndRejectsRestorePending(t *test
 	if err = os.Remove(filepath.Join(p.repo.Path, ".git", "objects", oid[:2], oid[2:])); err != nil {
 		t.Fatal(err)
 	}
-	oldPath, oldCode, oldModel := p.currentPath, p.body, p.files.Directory()
+	oldPath, oldCode, oldModel := p.currentPath, p.fileBody.Model(), p.files.Directory()
 	result := wait(a.ExecuteUICommand(a.pageCommandRequest("file.select", `{"path":"deep/nested/你好 file.go"}`)))
-	if result.Status != "failed" || p.currentPath != oldPath || p.body != oldCode || p.files.Directory() != oldModel {
+	if result.Status != "failed" || p.currentPath != oldPath || p.fileBody.Model() != oldCode || p.files.Directory() != oldModel {
 		t.Fatal("missing object replaced prior content", result)
 	}
 	p.awaitList(&savedPage{Mode: 0})

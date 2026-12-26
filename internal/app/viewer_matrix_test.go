@@ -108,12 +108,12 @@ func TestViewerRealGitByteAndLineMatrix(t *testing.T) {
 			if sample.deleted {
 				wantRaw = sample.old
 			}
-			if !bytes.Equal(p.raw, []byte(wantRaw)) {
+			if !bytes.Equal(p.fileBody.Raw(), []byte(wantRaw)) {
 				t.Fatal("selected raw bytes differ from committed input")
 			}
 			// Independent Git show and patch application check actual bytes,
 			// including CRLF and EOF, rather than the viewer's normalized text.
-			if got := git("show", p.sourceRev+":"+p.sourcePath); !bytes.Equal(got, p.raw) {
+			if got := git("show", p.sourceRev+":"+p.sourcePath); !bytes.Equal(got, p.fileBody.Raw()) {
 				t.Fatal("selected version/path differ from Git show")
 			}
 			patch, err := p.repo.PatchContext(context.Background(), p.Comparison, f, true)
@@ -135,7 +135,7 @@ func TestViewerRealGitByteAndLineMatrix(t *testing.T) {
 					t.Fatal("unsupported/metadata-only patch shown as a text diff", p.preview, p.message)
 				}
 				result := a.ExecuteUICommand(a.pageCommandRequest("file.view", `{"mode":"diff"}`))
-				if result.Status != "rejected" || !bytes.Equal(p.raw, []byte(wantRaw)) {
+				if result.Status != "rejected" || !bytes.Equal(p.fileBody.Raw(), []byte(wantRaw)) {
 					t.Fatal("unavailable diff was accepted or replaced content", result.Status)
 				}
 				apply, err := readFile(context.Background(), p.repo, p.Comparison, 0, 0, "", f, a)
@@ -147,7 +147,7 @@ func TestViewerRealGitByteAndLineMatrix(t *testing.T) {
 				applyPageInputs(q, state)
 				setFileIdentity(q, f)
 				a.installFileContent(q, apply)
-				if q.hasDiff() || q.preview != 1 || q.message != p.message || !bytes.Equal(q.raw, p.raw) {
+				if q.hasDiff() || q.preview != 1 || q.message != p.message || !bytes.Equal(q.fileBody.Raw(), p.fileBody.Raw()) {
 					t.Fatal("fallback lost after restore")
 				}
 				if sample.name == "renamed.txt" {
@@ -156,13 +156,13 @@ func TestViewerRealGitByteAndLineMatrix(t *testing.T) {
 						t.Fatal(err)
 					}
 					a.installFileContent(q, apply)
-					if q.sourcePath != "before.txt" || q.sourceRev != p.Comparison.Old || string(q.raw) != sample.old {
+					if q.sourcePath != "before.txt" || q.sourceRev != p.Comparison.Old || string(q.fileBody.Raw()) != sample.old {
 						t.Fatal("rename old side lost revision/path identity")
 					}
 				}
 				return
 			}
-			if !p.hasDiff() || p.diffHeaders == nil {
+			if !p.hasDiff() || p.fileBody.Headers() == nil {
 				t.Fatal("complete text diff missing")
 			}
 			again, err := readFile(context.Background(), p.repo, p.Comparison, 0, 0, "", f, a)
@@ -172,7 +172,7 @@ func TestViewerRealGitByteAndLineMatrix(t *testing.T) {
 			if f.Stats == nil || again.Stats == nil || *again.Stats != *f.Stats {
 				t.Fatal("viewer stats differ from Git numstat", f.Stats, again.Stats)
 			}
-			if added, deleted := p.body.Stats(); added != f.Stats.Added || deleted != f.Stats.Deleted {
+			if added, deleted := p.fileBody.Model().Stats(); added != f.Stats.Added || deleted != f.Stats.Deleted {
 				t.Fatal("display changes differ from Git numstat", added, deleted, f.Stats)
 			}
 			wantMarkers := 0
@@ -212,7 +212,7 @@ func TestViewerRealGitByteAndLineMatrix(t *testing.T) {
 				t.Run(fmt.Sprint(layout), func(t *testing.T) {
 					a.prefs.Layout = int(layout)
 					readRun(t, a, wait, "diff.context", cmdexec.Args{Context: "0"})
-					before := p.body.Hunks()
+					before := p.fileBody.Model().Hunks()
 					readRun(t, a, wait, "diff.expand", cmdexec.Args{Direction: "all"})
 					spans := bodyDiffViewForTest(t, a, p).Visible
 					if len(spans) != 1 || spans[0].OldStart != 0 || spans[0].NewStart != 0 || spans[0].OldEnd != fp.Hunks[0].OldLines || spans[0].NewEnd != fp.Hunks[0].NewLines {
@@ -234,7 +234,7 @@ func TestViewerRealGitByteAndLineMatrix(t *testing.T) {
 						}
 						tt.Frame()
 					}
-					if !reflect.DeepEqual(before, p.body.Hunks()) {
+					if !reflect.DeepEqual(before, p.fileBody.Model().Hunks()) {
 						t.Fatal("expansion changed Git boundaries")
 					}
 					saved, err := json.Marshal(capturePage(p))
@@ -253,7 +253,7 @@ func TestViewerRealGitByteAndLineMatrix(t *testing.T) {
 					}
 					setFileIdentity(q, f)
 					a.installFileContent(q, apply)
-					if !bytes.Equal(q.raw, p.raw) || q.sourceRev != p.sourceRev || !reflect.DeepEqual(bodyDiffViewForTest(t, a, q).Visible, bodyDiffViewForTest(t, a, p).Visible) || len(q.bodyDocumentValue().EOFMarkers()) != wantMarkers {
+					if !bytes.Equal(q.fileBody.Raw(), p.fileBody.Raw()) || q.sourceRev != p.sourceRev || !reflect.DeepEqual(bodyDiffViewForTest(t, a, q).Visible, bodyDiffViewForTest(t, a, p).Visible) || len(q.bodyDocumentValue().EOFMarkers()) != wantMarkers {
 						t.Fatal("restore lost bytes, ranges, identity or EOF metadata")
 					}
 				})
@@ -284,7 +284,7 @@ func TestViewerRealGitByteAndLineMatrix(t *testing.T) {
 		before := viewerFingerprint(t, r.Path)
 		readRun(t, a, wait, "history.search", cmdexec.Args{Query: &query, Kind: "message"})
 		readRun(t, a, wait, "file.select", cmdexec.Args{Path: "empty-added.txt"})
-		if p.file.Status != "D" || len(p.raw) != 0 || p.hasDiff() || !p.hasSource() || bodyTextForTest(t, p, "source") != "" || p.sourceRev != p.Comparison.Old || p.preview != 1 {
+		if p.file.Status != "D" || len(p.fileBody.Text()) != 0 || p.hasDiff() || !p.hasSource() || bodyTextForTest(t, p, "source") != "" || p.sourceRev != p.Comparison.Old || p.preview != 1 {
 			t.Fatal("empty deletion lost old-side source or became a phantom diff")
 		}
 		if !reflect.DeepEqual(before, viewerFingerprint(t, r.Path)) {

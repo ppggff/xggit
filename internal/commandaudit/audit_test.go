@@ -2122,13 +2122,13 @@ defer func(){if command!=nil{command.Finish(appliedTaskResult(j,id,err))};a.comm
 
 func TestExecutionValuesHaveOneLookupAndNamedWriters(t *testing.T) {
 	for _, item := range []struct{ file, source, want string }{
-		{"reader_commands.go", `func readerOf(e *cmdexec.Execution) *readerIntent { return cmdexec.ValueOf[readerIntent](e) }`, ""},
-		{"helper.go", `func readerOf(e *cmdexec.Execution) *readerIntent { return cmdexec.ValueOf[readerIntent](e) }`, "lookup does more than read"},
-		{"reader_commands.go", `func readerOf(e *cmdexec.Execution) *readerIntent { run(e); return cmdexec.ValueOf[readerIntent](e) }`, "lookup does more than read"},
-		{"helper.go", `func helper(e *cmdexec.Execution) { _ = cmdexec.ValueOf[readerIntent](e) }`, "read outside its lookup"},
-		{"helper.go", `func helper(e *cmdexec.Execution) { e.Attach(&readerIntent{}) }`, "changed outside its owner"},
+		{"auxiliary_commands.go", `func auxiliaryOf(e *cmdexec.Execution) *auxiliaryIntent { return cmdexec.ValueOf[auxiliaryIntent](e) }`, ""},
+		{"helper.go", `func auxiliaryOf(e *cmdexec.Execution) *auxiliaryIntent { return cmdexec.ValueOf[auxiliaryIntent](e) }`, "lookup does more than read"},
+		{"auxiliary_commands.go", `func auxiliaryOf(e *cmdexec.Execution) *auxiliaryIntent { run(e); return cmdexec.ValueOf[auxiliaryIntent](e) }`, "lookup does more than read"},
+		{"helper.go", `func helper(e *cmdexec.Execution) { _ = cmdexec.ValueOf[auxiliaryIntent](e) }`, "read outside its lookup"},
+		{"helper.go", `func helper(e *cmdexec.Execution) { e.Attach(&auxiliaryIntent{}) }`, "changed outside its owner"},
 		{"helper.go", `func helper(e *cmdexec.Execution) { keep := e.Attach; keep(nil) }`, "changed outside its owner"},
-		{"helper.go", `func helper(e *cmdexec.Execution) { _, _ = cmdexec.IntentAs[*readerIntent](e) }`, "read outside its lookup"},
+		{"helper.go", `func helper(e *cmdexec.Execution) { _, _ = cmdexec.IntentAs[*auxiliaryIntent](e) }`, "read outside its lookup"},
 		{"helper.go", `func helper(e *cmdexec.Execution) { cmdexec.Detach[panelCoordination](e) }`, "changed outside its owner"},
 	} {
 		root := t.TempDir()

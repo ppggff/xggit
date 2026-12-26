@@ -1,45 +1,18 @@
 package app
 
 import (
-	"fmt"
 	"xggit/internal/cmdexec"
-	"xggit/internal/feature/logs"
-	"xggit/internal/filereading"
+	"xggit/internal/feature/body"
 )
 
-type UIReaderState struct {
-	Scope     string            `json:"scope"`
-	Source    string            `json:"source"`
-	Side      string            `json:"side"`
-	Token     string            `json:"token"`
-	LineCount int               `json:"lineCount"`
-	Cursor    UIContentPosition `json:"cursor"`
-	Find      logs.Find         `json:"find"`
-	GoTo      UIContentGoTo     `json:"goto"`
-}
+type UIReaderState = body.UIReaderState
 
 func readerState(m *readerMount) (UIReaderState, error) {
-	var view filereading.View
+	v := body.Reader{Address: body.ReaderRequest{Scope: m.args.Scope, Source: m.args.Source, Target: m.args.Target}, Identity: m.identity, File: m.file, Text: m.text, Reading: m.reading}
 	if m.file != nil {
-		var err error
-		view, err = m.file.ReaderView(m.args.Target, m.page.fileBodyReadingValue())
-		if err != nil {
-			return UIReaderState{}, err
-		}
-	} else if m.text != nil {
-		value := m.text.View(m.reading)
-		view = filereading.View{Reading: value.Reading, Cursor: value.Cursor, GoTo: value.GoTo, HasGoTo: value.HasGoTo, LineCount: value.LineCount, Matches: value.Matches, Current: value.Current, FindError: value.FindError}
-	} else {
-		return UIReaderState{}, fmt.Errorf("阅读状态缺少必要正文合同")
+		v.Pose = m.page.fileBodyReadingValue()
 	}
-
-	r, pos := view.Reading, view.Cursor
-	v := UIReaderState{Scope: m.args.Scope, Source: m.args.Source, Side: m.args.Target, Token: m.identity, LineCount: view.LineCount, Cursor: UIContentPosition{pos.Line + 1, pos.Col + 1}, Find: logs.Find{Open: r.FindOpen, Query: r.Find, CaseSensitive: r.CaseSensitive, WholeWord: r.WholeWord, Regexp: r.Regex, InSelection: r.InSelection, Current: view.Current, Matches: view.Matches, Error: view.FindError}, GoTo: UIContentGoTo{Open: r.GoToOpen, Draft: r.GoToText}}
-	if target := view.GoTo; view.HasGoTo {
-		v.GoTo.Valid = true
-		v.GoTo.Target = &UIContentPosition{target.Line + 1, target.Col + 1}
-	}
-	return v, nil
+	return v.Report()
 }
 
 // Use only a mounted side of the same page in this observation. Artifact

@@ -30,6 +30,7 @@ import (
 	"xggit/internal/feature/activity"
 	"xggit/internal/feature/avatars"
 	"xggit/internal/feature/blame"
+	"xggit/internal/feature/body"
 	"xggit/internal/feature/browse"
 	"xggit/internal/feature/catalog"
 	"xggit/internal/feature/compare"
@@ -278,86 +279,78 @@ type page struct {
 	sidebarRefOrder                      *sidebarRefOrder
 	sidebarRowsProjection                sidebarRowsProjection
 
-	externalDirty                            bool
-	observation                              pageObservationCache
-	bodyImageData                            string
-	body                                     *filereading.Model
-	bodyDocumentVersion                      uint64
-	bodyReadingVersion                       uint64
-	bodyDelivery                             filebodyview.Delivery
-	bodySource                               pageSource[filebodyui.Source]
-	bodyRepoLifetime, bodyPageLifetime       workspacenav.Lifetime
-	bodySourceModel                          *filereading.Model
-	filesSource                              pageSource[filetreeui.ReadingSource]
-	detailDisplayOwner                       *page
-	historySource                            pageSource[historyui.ReadingSource]
-	primaryReady                             bool // Actual primary history data, including a valid empty result; runtime only.
-	commandInstance                          uint64
-	recordReadingVisit                       bool // explicit file/history/blame entry, runtime only
-	failedQuery, retryHistory                *QueryFailure
-	diffHeaders                              *filecontent.DiffHeaders
-	imageX, imageY                           float32
-	infoX, infoY                             float32
-	infoReadingVersion                       uint64
-	infoSource                               pageSource[detailui.Source]
-	inputsRestored                           bool
-	directoryRead                            *directoryDerivedRead
-	treeJob                                  cmdexec.Slot
-	loadingSnapshot                          bool
-	notice                                   string
-	detailFocus                              bool
-	filesHidden                              bool
-	detailsHidden                            bool
-	workingCounts                            map[string]int
-	primary                                  slotWait[primaryTarget] // runs on primaryJob
-	detail                                   detailSlot              // runs on detailJob
-	stashParts                               []gitread.Comparison
-	stashPart                                int
-	fullContext                              bool
-	diffContext                              string
-	infoOpen                                 bool
-	zoom                                     float32
-	imageFit                                 bool
+	externalDirty bool
+	observation   pageObservationCache
+
+	fileBody body.State
+
+	bodyDocumentVersion                uint64
+	bodyReadingVersion                 uint64
+	bodyDelivery                       filebodyview.Delivery
+	bodySource                         pageSource[filebodyui.Source]
+	bodyRepoLifetime, bodyPageLifetime workspacenav.Lifetime
+	bodySourceModel                    *filereading.Model
+	filesSource                        pageSource[filetreeui.ReadingSource]
+	detailDisplayOwner                 *page
+	historySource                      pageSource[historyui.ReadingSource]
+	primaryReady                       bool // Actual primary history data, including a valid empty result; runtime only.
+	commandInstance                    uint64
+	recordReadingVisit                 bool // explicit file/history/blame entry, runtime only
+	failedQuery, retryHistory          *QueryFailure
+
+	infoX, infoY       float32
+	infoReadingVersion uint64
+	infoSource         pageSource[detailui.Source]
+	inputsRestored     bool
+	directoryRead      *directoryDerivedRead
+	treeJob            cmdexec.Slot
+	loadingSnapshot    bool
+	notice             string
+	detailFocus        bool
+	filesHidden        bool
+	detailsHidden      bool
+	workingCounts      map[string]int
+	primary            slotWait[primaryTarget] // runs on primaryJob
+	detail             detailSlot              // runs on detailJob
+	stashParts         []gitread.Comparison
+	stashPart          int
+
+	infoOpen bool
+
 	primaryJob, detailJob, statsJob, fileJob cmdexec.Slot
 	metadataJob                              cmdexec.Slot
 	parent                                   int
 	files                                    files.State
 
-	raw                  []byte
-	module               *gitread.SubmoduleInfo
-	tag                  tag.State
-	tagContent           tag.Content
-	tagSource            pageSource[pageui.Source]
-	largeFile            bool
-	fileSize             int64
-	diffSize             int64
+	tag        tag.State
+	tagContent tag.Content
+	tagSource  pageSource[pageui.Source]
+
 	markdownInstance     uint64
 	md                   *markdownui.Runtime
 	previewResources     *previewexec.Lifetime
 	previewResourceError string
-	toc                  *markdownTOC
-	diagramModes         map[string]string
-	message              string
-	blame                blame.State
-	blameSource          pageSource[blameui.Source]
-	resultIdentity       resultProjectionIdentity
-	search               search.State
-	searchPanel          search.Panel
-	searchJob            cmdexec.Slot // reads the file around a match
-	searchSource         pageSource[searchui.Source]
-	searchAdvance        bool
-	recordSearch         bool
-	recordHistoryVisit   bool // explicit new revision-page read; never persisted
-	artifactKind         string
-	artifactName         string
-	pendingComment       *collaboration.Anchor
-	pendingLine          int
+
+	message            string
+	blame              blame.State
+	blameSource        pageSource[blameui.Source]
+	resultIdentity     resultProjectionIdentity
+	search             search.State
+	searchPanel        search.Panel
+	searchJob          cmdexec.Slot // reads the file around a match
+	searchSource       pageSource[searchui.Source]
+	searchAdvance      bool
+	recordSearch       bool
+	recordHistoryVisit bool // explicit new revision-page read; never persisted
+
+	pendingComment *collaboration.Anchor
+	pendingLine    int
 }
 
 func newPage(r *gitread.Repo, title string, kind pagekind.Kind) *page {
 	p := &page{
 		pageState:       pageState{id: operation.Token(), repo: r, title: title, kind: kind, onlyFile: true},
-		commandInstance: historyCommandIdentity.Add(1), zoom: 1,
+		commandInstance: historyCommandIdentity.Add(1), fileBody: body.New(),
 		blame: blame.New(), search: search.New(),
 		pageQueryState: pageQueryState{draft: historyread.NewDraft()}, historyPageState: historyPageState{row: -1},
 	}
@@ -1328,20 +1321,15 @@ func (p *page) clearCommitDetails(message string) {
 }
 func (p *page) clearCommitDetailsState(message string) {
 	stopPreviewResources(p)
-	p.md, p.toc = nil, nil
+	p.md = nil
 	p.previewResourceError = ""
 	p.detail.shown = nil
 	p.retargetDetail(false)
 	p.pageState = p.withCommit(gitread.Commit{}).withComparison(gitread.Comparison{}).withPath("").withFile(gitread.File{})
 	p.files = p.files.WithoutRead().WithoutDirectory().Emptied()
-	p.body, p.raw = nil, nil
-	p.bodyImageData = ""
+	p.fileBody = p.fileBody.Cleared()
 	p.bodyDelivery = filebodyview.Delivery{}
 	p.bodyDocumentVersion++
-	p.module = nil
-	p.largeFile = false
-	p.fileSize = 0
-	p.diffSize = 0
 	p.message = message
 }
 

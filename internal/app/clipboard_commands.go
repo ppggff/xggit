@@ -176,7 +176,7 @@ func (a *App) resolveClipboard(args cmdexec.Args) (*clipboardIntent, error) {
 				text = a.commitClipboardText(co, kind)
 				v.target.Revision = co.OID
 			case "diagram", "markdown-code":
-				if p.toc == nil || p.md == nil {
+				if p.fileBody.Outline() == nil || p.md == nil {
 					return nil, fmt.Errorf("Markdown 文件尚未读取")
 				}
 				index, err := strconv.Atoi(target)
@@ -184,7 +184,7 @@ func (a *App) resolveClipboard(args cmdexec.Args) (*clipboardIntent, error) {
 					return nil, fmt.Errorf("请选择图表源码块")
 				}
 				doc := parser.New(parser.Default)
-				doc.Set(string(p.raw))
+				doc.Set(p.fileBody.Text())
 				if index < 1 || index >= doc.Len() || doc.Block(index).Kind != parser.CodeBlock || doc.Block(index).Open || kind == "diagram" && doc.Block(index).Language() != "mermaid" {
 					return nil, fmt.Errorf("图表源码块已变化")
 				}
@@ -239,7 +239,7 @@ func (a *App) resolveClipboard(args cmdexec.Args) (*clipboardIntent, error) {
 				if p.kind != pagekind.Artifact || !p.hasSource() || p.fileJob.Busy {
 					return nil, fmt.Errorf("Diff/Patch 尚未读取")
 				}
-				text, target = string(p.raw), p.id
+				text, target = p.fileBody.Text(), p.id
 			case "tag-object", "tag-target":
 				id := p.tagContent.TargetID
 				if kind == "tag-object" {
@@ -251,12 +251,12 @@ func (a *App) resolveClipboard(args cmdexec.Args) (*clipboardIntent, error) {
 				}
 				target = p.tagContent.Info().Name
 			case "submodule-recorded", "submodule-head":
-				if p.module == nil {
+				if p.fileBody.Module() == nil {
 					return nil, fmt.Errorf("子模块尚未读取")
 				}
-				text, target = p.module.Recorded, p.module.Path
+				text, target = p.fileBody.Module().Recorded, p.fileBody.Module().Path
 				if kind == "submodule-head" {
-					text = p.module.LocalHead
+					text = p.fileBody.Module().LocalHead
 				}
 			default:
 				return nil, fmt.Errorf("复制内容类型无效")
@@ -427,8 +427,8 @@ func (a *App) clipboardSuggestions(field string) []string {
 		return out
 	}
 	if values["kind"] == "markdown-code" {
-		if p.toc != nil {
-			for _, block := range p.toc.Blocks {
+		if p.fileBody.Outline() != nil {
+			for _, block := range p.fileBody.Outline().Blocks() {
 				if !block.Open {
 					add(strconv.Itoa(block.Index))
 				}
@@ -437,8 +437,8 @@ func (a *App) clipboardSuggestions(field string) []string {
 		return out
 	}
 	if values["kind"] == "diagram" {
-		if p.toc != nil {
-			for _, block := range p.toc.Diagrams {
+		if p.fileBody.Outline() != nil {
+			for _, block := range p.fileBody.Outline().Diagrams() {
 				add(strconv.Itoa(block.Index))
 			}
 		}

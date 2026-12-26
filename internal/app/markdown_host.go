@@ -17,24 +17,24 @@ import (
 func (a *App) markdownProjection(p *page) markdownview.Snapshot {
 	owner := a.markdownOwner(p)
 	v := markdownview.Values{WrapCode: a.prefs.MarkdownCodeWrap, Target: -1, ReadOnly: p.loadingSnapshot, Owner: owner}
-	if p.toc != nil {
-		v.Source = p.toc.Source
+	if p.fileBody.Outline() != nil {
+		v.Source = p.fileBody.Outline().Source()
 	} else {
-		v.Source = string(p.raw)
+		v.Source = p.fileBody.Text()
 	}
 	v.InputKey = pageFocusKey(p, "toc")
 	v.InputLifetime = a.textLifetime(v.InputKey)
 	v.Labels = markdownview.Labels{Clear: a.tr("清除筛选"), Details: a.tr("详情"), HideDetails: a.tr("收起详情"), Outline: a.tr("文档目录"), Filter: a.tr("筛选标题"), FilterPlaceholder: a.tr("筛选标题…"), Heading: a.tr("目录："), NoHeadings: a.tr("没有匹配的标题"), Graph: a.tr("图形"), Source: a.tr("源码"), Copy: a.tr("复制图表源码"), Failed: a.tr("图表无法渲染，已显示源码"), Loading: a.tr("正在绘制图表…"), Waiting: a.tr("图形内存已满，可滚动后查看或切换到源码"), Image: a.tr("Mermaid 图表"), CodeCopy: a.tr("复制代码"), CopyLabel: a.tr("复制"), Copied: a.tr("已复制")}
 	headings := []markdownview.Heading{}
 	blocks := []markdownview.CodeBlock{}
-	if toc := p.toc; toc != nil {
-		v.Open, v.Filter, v.Target = toc.open, toc.filter, toc.target
-		v.Reading = markdownview.Reading{X: toc.scroll.X, Y: toc.scroll.Y, Version: toc.restoreVersion}
-		for _, h := range toc.Headings {
+	if toc := p.fileBody.Outline(); toc != nil {
+		v.Open, v.Filter, v.Target = toc.Open(), toc.Filter(), toc.Target()
+		v.Reading = markdownview.Reading{X: toc.X(), Y: toc.Y(), Version: toc.Version()}
+		for _, h := range toc.Headings() {
 			headings = append(headings, markdownview.Heading{Title: h.Title, Level: h.Level, Position: h.Start})
 		}
-		for _, d := range toc.Blocks {
-			blocks = append(blocks, markdownview.CodeBlock{Index: d.Index, Key: d.Key, Mode: diagramMode(p, d.Index, d.Key), Language: d.Language, Open: d.Open})
+		for _, d := range toc.Blocks() {
+			blocks = append(blocks, markdownview.CodeBlock{Index: d.Index, Key: d.Key, Mode: p.fileBody.Diagram(d.Index, d.Key), Language: d.Language, Open: d.Open})
 		}
 	}
 	return markdownview.New(v, headings, blocks)
@@ -69,7 +69,7 @@ func (a *App) consumeMarkdownReport(p *page, frame markdownview.Snapshot, report
 	if a.closing || p == nil || p.md == nil || v.Owner.Scene == "" || a.markdownOwner(p) != v.Owner {
 		return fmt.Errorf("Markdown阅读目标已变化")
 	}
-	if p.toc != nil && p.toc.restoreVersion != v.Reading.Version {
+	if p.fileBody.Outline() != nil && p.fileBody.Outline().Version() != v.Reading.Version {
 		return fmt.Errorf("Markdown阅读快照已替换")
 	}
 	if report.HasReading && (report.X < 0 || report.Y < 0 || math.IsNaN(float64(report.X)) || math.IsNaN(float64(report.Y)) || math.IsInf(float64(report.X), 0) || math.IsInf(float64(report.Y), 0)) {
@@ -83,11 +83,8 @@ func (a *App) consumeMarkdownReport(p *page, frame markdownview.Snapshot, report
 	if report.Input.Valid() {
 		a.registerNativeInput(v.InputKey, report.Input)
 	}
-	if report.HasReading && p.toc != nil {
-		p.toc.scroll.X, p.toc.scroll.Y = report.X, report.Y
-		if report.ConsumedTarget && report.Target == v.Target && p.toc.target == v.Target {
-			p.toc.target = -1
-		}
+	if report.HasReading && p.fileBody.Outline() != nil {
+		p.fileBody = p.fileBody.Scrolled(report.X, report.Y, report.ConsumedTarget && report.Target == v.Target && p.fileBody.Outline().Target() == v.Target)
 	}
 	for _, action := range report.Actions {
 		args := cmdexec.Args{Repository: v.Owner.Repository, Page: v.Owner.Page}

@@ -12,6 +12,31 @@ import (
 // checkFeatureControllers judges who may make them. The commands of a feature
 // change it through featureOnly, which nothing here calls.
 var pageParts = map[string]map[string][]string{
+	".fileBody": {
+		"app.go:newPage":                                          {"body.New"},
+		"app.go:clearCommitDetailsState":                          {"p.fileBody.Cleared"},
+		"artifact_pages.go:artifactPage":                          {"p.fileBody.WithArtifact"},
+		"artifact_pages.go:prepareArtifactName":                   {"p.fileBody.WithArtifact"},
+		"body_pages.go:PublishBody":                               {"u.State"},
+		"cli_ui_show.go:installCLIShow":                           {"p.fileBody.WithFull"},
+		"collaboration_index.go:openCollaborationLocation":        {"q.fileBody.WithFull"},
+		"comparison_pages.go:ShowCompared":                        {"p.fileBody.WithContext"},
+		"detail_requests.go:rememberDetail":                       {"p.fileBody.Shown"},
+		"diff_options.go:configurePageDiff":                       {"p.fileBody.WithReading"},
+		"file_content.go:installFileContent":                      {"p.fileBody.WithContent", "p.fileBody.WithReading"},
+		"filebody_host.go:revealCommentLine":                      {"p.fileBody.WithReading"},
+		"filebody_reading.go:installBodyComponentPose":            {"p.fileBody.At", "p.fileBody.WithReading"},
+		"filebody_result.go:installFileBodyResult":                {"p.fileBody.WithRaw(result.Artifact).WithModel"},
+		"markdown_host.go:consumeMarkdownReport":                  {"p.fileBody.Scrolled"},
+		"page_display.go:installFileIdentity":                     {"p.fileBody.Cleared"},
+		"reader_pages.go:InstallReader":                           {"p.fileBody.WithReading"},
+		"reading_presentation.go:readingPresentationPlan":         {"p.fileBody.WithContext"},
+		"reading_target.go:install":                               {"dest.fileBody.WithReading"},
+		"restore.go:applyPageInputs":                              {"p.fileBody.Restored"},
+		"restore.go:restoreReadingPreview":                        {"p.fileBody.WithReading", "p.fileBody.RestoredPanel"},
+		"working_comment_locations.go:openWorkingCommentLocation": {"q.fileBody.WithFull"},
+		"workspace_state.go:restorePageReading":                   {"p.fileBody.At", "p.fileBody.WithZoom"},
+	},
 	".files": {
 		"workspace_state.go:applyInputs":                        {"p.files.WithOptions"},
 		"workspace_state.go:restorePageReading":                 {"p.files.MovedTo"},
@@ -101,7 +126,7 @@ var pageParts = map[string]map[string][]string{
 }
 
 // featureOnly are methods of hosts for the commands of their feature.
-var featureOnly = []string{"SetState", "SetColumns", "ShowCommit", "ShowCompared", "ShowConfigured", "ReadDetails", "InstallFileList", "SetFolderRead", "ReleaseFileFocus"}
+var featureOnly = []string{"PublishBody", "InstallReader", "BeginFile", "BindFile", "HandoffFileInput", "LoadMore", "CaptureBody", "SetState", "SetColumns", "ShowCommit", "ShowCompared", "ShowConfigured", "ReadDetails", "InstallFileList", "SetFolderRead", "ReleaseFileFocus"}
 
 // Check every use, including returns, address expressions and composite
 // literals. A pointer to the page before a visit also exposes its maps.

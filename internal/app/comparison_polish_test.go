@@ -51,7 +51,7 @@ func TestComparisonPolishWorktreeSuffixes(t *testing.T) {
 func TestComparisonPolishHiddenCursorReveal(t *testing.T) {
 	a, p, merge, side, wait := historyGraphFixture(t)
 	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{side}, Cursor: side})
-	body, path, seq := p.body, p.currentPath, p.detailJob.Seq
+	body, path, seq := p.fileBody.Model(), p.currentPath, p.detailJob.Seq
 	readRun(t, a, wait, "history.fold", cmdexec.Args{Mode: "collapse", Target: merge})
 	tt := ui.NewTester(a.view, 995, 620)
 	settleKeyboard(tt)
@@ -62,7 +62,7 @@ func TestComparisonPolishHiddenCursorReveal(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleKeyboard(tt)
-	if p.row < 0 || p.historyRevealIndex != p.row || historyGraphCursor(p) != side || p.folds[merge] || p.currentPath != path || p.body != body || p.detailJob.Seq != seq || tt.HasText("含当前选择") {
+	if p.row < 0 || p.historyRevealIndex != p.row || historyGraphCursor(p) != side || p.folds[merge] || p.currentPath != path || p.fileBody.Model() != body || p.detailJob.Seq != seq || tt.HasText("含当前选择") {
 		t.Fatal("reveal replaced or lost current detail", a.error)
 	}
 	if r := a.ExecuteUICommand(a.pageCommandRequest("history.fold", string(cmdexec.EncodeArgs(cmdexec.Args{Mode: "reveal"})))); r.Error == nil {

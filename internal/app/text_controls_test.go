@@ -347,7 +347,7 @@ func TestTextInputNativePendingEditCannotCrossMarkdownFileReinstall(t *testing.T
 	a, p, wait := previewReadingFixture(t)
 	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "README.md"})
 	readRun(t, a, wait, "file.view", cmdexec.Args{Mode: "preview"})
-	old := p.toc
+	old := p.fileBody.Outline()
 	reload := false
 	tt := ui.NewTester(func(c *ui.Context) {
 		if reload {
@@ -355,7 +355,7 @@ func TestTextInputNativePendingEditCannotCrossMarkdownFileReinstall(t *testing.T
 			readRun(t, a, wait, "file.view", cmdexec.Args{Mode: "preview"})
 			reload = false
 		}
-		edit := renderTextValueForTest(c, a, pageFocusKey(p, "toc"), p.toc.filter)
+		edit := renderTextValueForTest(c, a, pageFocusKey(p, "toc"), p.fileBody.Outline().Filter())
 		if edit.Element.Width(220).Label("toc").Changed() {
 			a.invokeReadingPresentation(p, "markdown.toc", "test", cmdexec.Args{Query: cmdexec.Text(edit.Value)})
 		}
@@ -365,16 +365,16 @@ func TestTextInputNativePendingEditCannotCrossMarkdownFileReinstall(t *testing.T
 	}
 	reload = true
 	tt.Type("late")
-	if old == p.toc || old.filter != "" || p.toc.filter != "" || p.currentPath != "README.md" {
-		t.Fatal("old native input crossed actual same-file reinstall", old == p.toc, p.toc.filter)
+	if old == p.fileBody.Outline() || old.Filter() != "" || p.fileBody.Outline().Filter() != "" || p.currentPath != "README.md" {
+		t.Fatal("old native input crossed actual same-file reinstall", old == p.fileBody.Outline(), p.fileBody.Outline().Filter())
 	}
 	if err := tt.Click("toc"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Type("first")
 	tt.Type("second")
-	if p.toc.filter != "firstsecond" || !tt.Focused("toc") {
-		t.Fatal("normal TOC edits lost client", p.toc.filter)
+	if p.fileBody.Outline().Filter() != "firstsecond" || !tt.Focused("toc") {
+		t.Fatal("normal TOC edits lost client", p.fileBody.Outline().Filter())
 	}
 }
 

@@ -54,7 +54,7 @@ func stateScaleFixture(kind string, n int) *App {
 		}
 		setBodyDiffFixture(p, &stdreader.DiffState{DiffState: editor.DiffState{}})
 		setBodyFullPatchFixture(p, editor.FilePatch{Hunks: []editor.PatchHunk{{OldStart: 1, NewStart: 1, OldLines: n * 41, NewLines: n * 41, Lines: lines}}})
-		p.diffHeaders = filecontent.NewDiffHeaders(editor.FilePatch{})
+		p.fileBody = p.fileBody.WithHeaders(filecontent.NewDiffHeaders(editor.FilePatch{}))
 		a.configurePageDiff(p)
 	}
 	return a

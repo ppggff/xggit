@@ -35,7 +35,7 @@ func TestPageIsolationExternalFetchKeepsBothPageContexts(t *testing.T) {
 	}
 	before, background := capturePage(p), capturePage(other)
 	visits := workspaceVisits(t, a)
-	oldBody, count := p.body, len(p.commits)
+	oldBody, count := p.fileBody.Model(), len(p.commits)
 	git(peer, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-m", "external fetched commit")
 	git(p.repo.Path, "fetch", peer, "HEAD:refs/remotes/fixture/tracked")
 	s.external = s.external.CheckAt(time.Time{})
@@ -44,7 +44,7 @@ func TestPageIsolationExternalFetchKeepsBothPageContexts(t *testing.T) {
 		externalDrain(t, a, p, q)
 	}
 	after := capturePage(p)
-	if len(p.commits) != count+1 || p.externalDirty || after.Commit != before.Commit || p.body != oldBody || !reflect.DeepEqual(after.Inputs, before.Inputs) || !reflect.DeepEqual(after.Included, before.Included) {
+	if len(p.commits) != count+1 || p.externalDirty || after.Commit != before.Commit || p.fileBody.Model() != oldBody || !reflect.DeepEqual(after.Inputs, before.Inputs) || !reflect.DeepEqual(after.Included, before.Included) {
 		t.Fatal("external fetch failed to refresh while retaining foreground context")
 	}
 	state := a.UIState().Repositories[0]

@@ -21,8 +21,7 @@ func installBodyFixtureDocument(p *page, document filebodyview.Document, hasSour
 	if err != nil {
 		panic(err)
 	}
-	model.Install(reading)
-	p.body = model
+	p.fileBody = p.fileBody.WithModel(model).WithReading(reading)
 	p.bodyDocumentVersion++
 	p.bodyReadingVersion++
 	p.bodyDelivery = filebodyview.Delivery{}
@@ -97,7 +96,7 @@ func installFileBodyFixture(p *page, original ...editor.FilePatch) {
 }
 func bodyTextForTest(t *testing.T, p *page, target string) string {
 	t.Helper()
-	text, err := p.body.Text(target)
+	text, err := p.fileBody.Model().Text(target)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +108,7 @@ func bodyTextSnapshotForTest(t *testing.T, p *page, target string) editor.Snapsh
 }
 func bodyReaderViewForTest(t *testing.T, p *page, target string) filereading.View {
 	t.Helper()
-	view, err := p.body.ReaderView(target, p.fileBodyReadingValue())
+	view, err := p.fileBody.Model().ReaderView(target, p.fileBodyReadingValue())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,23 +116,23 @@ func bodyReaderViewForTest(t *testing.T, p *page, target string) filereading.Vie
 }
 func bodyDiffViewForTest(t *testing.T, a *App, p *page) filereading.DiffView {
 	t.Helper()
-	value, err := p.body.DiffView(p.fileBodyReadingValue(), a.fileBodyDiffOptions(p))
+	value, err := p.fileBody.Model().DiffView(p.fileBodyReadingValue(), a.fileBodyDiffOptions(p))
 	if err != nil {
 		t.Fatal(err)
 	}
 	return value
 }
 func restoreBodySourceFixture(p *page, value stdreader.ReadingState) {
-	reading := p.body.Reading()
+	reading := p.fileBody.Reading()
 	reading.Code = value
-	p.body.Install(reading)
+	p.fileBody = p.fileBody.WithReading(reading)
 	p.bodyReadingVersion++
 	p.bodyDelivery = filebodyview.Delivery{}
 }
 func restoreBodyDiffFixture(p *page, value stdreader.DiffReadingState) {
-	reading := p.body.Reading()
+	reading := p.fileBody.Reading()
 	reading.Diff = value
-	p.body.Install(reading)
+	p.fileBody = p.fileBody.WithReading(reading)
 	p.bodyReadingVersion++
 	p.bodyDelivery = filebodyview.Delivery{}
 }

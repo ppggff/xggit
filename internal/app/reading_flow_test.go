@@ -80,7 +80,7 @@ func TestLargeFileOptInAndOldIdentityCleanup(t *testing.T) {
 	}
 	setFileIdentity(p, f)
 	(&App{}).installFileContent(p, apply)
-	if !p.largeFile || p.fileSize != size || len(p.raw) != 0 || p.hasSource() {
+	if !p.fileBody.Large() || p.fileBody.Size() != size || len(p.fileBody.Text()) != 0 || p.hasSource() {
 		t.Fatal("automatic payload loaded")
 	}
 	apply, err = readFileLimit(context.Background(), r, p.Comparison, 1, 0, "", f, gitread.MaxOutput)
@@ -89,7 +89,7 @@ func TestLargeFileOptInAndOldIdentityCleanup(t *testing.T) {
 	}
 	setFileIdentity(p, f)
 	(&App{}).installFileContent(p, apply)
-	if p.largeFile || len(p.raw) != len(text) || !p.hasSource() {
+	if p.fileBody.Large() || len(p.fileBody.Text()) != len(text) || !p.hasSource() {
 		t.Fatal("opt-in payload missing")
 	}
 
@@ -110,12 +110,12 @@ func TestLargeFileOptInAndOldIdentityCleanup(t *testing.T) {
 	}
 	setFileIdentity(p, f)
 	(&App{}).installFileContent(p, apply)
-	if !p.largeFile || p.diffSize != size || p.fileSize != 6 || p.hasDiff() {
+	if !p.fileBody.Large() || p.fileBody.DiffSize() != size || p.fileBody.Size() != 6 || p.hasDiff() {
 		t.Fatal("large old side bypassed opt-in")
 	}
-	p.module = &gitread.SubmoduleInfo{Recorded: "old"}
+	p.fileBody = p.fileBody.WithNotice(&gitread.SubmoduleInfo{Recorded: "old"}, p.fileBody.Large(), p.fileBody.Size(), p.fileBody.DiffSize())
 	p.clearCommitDetails("empty")
-	if p.module != nil || p.largeFile || p.fileSize != 0 {
+	if p.fileBody.Module() != nil || p.fileBody.Large() || p.fileBody.Size() != 0 {
 		t.Fatal("old inspector identity survived")
 	}
 }
@@ -164,7 +164,7 @@ func TestTagAliasesAndFileOnlyRefreshIdentity(t *testing.T) {
 		t.Fatal("WORKTREE single file would be read as a tree")
 	}
 	p.Comparison.New = "commit"
-	p.module = &gitread.SubmoduleInfo{Path: "modules/demo"}
+	p.fileBody = p.fileBody.WithNotice(&gitread.SubmoduleInfo{Path: "modules/demo"}, p.fileBody.Large(), p.fileBody.Size(), p.fileBody.DiffSize())
 	if !refreshesSingleFile(p) {
 		t.Fatal("module would lose selected entry")
 	}
@@ -224,8 +224,8 @@ func TestOversizedPatchFallsBackToSelectedSource(t *testing.T) {
 	p := newPage(r, "working", "working")
 	setFileIdentity(p, f)
 	(&App{}).installFileContent(p, apply)
-	if p.hasDiff() || !p.hasSource() || len(p.raw) != n || p.preview != 1 || !strings.Contains(p.message, "Diff 超过") {
-		t.Fatal("missing source fallback", p.preview, p.message, len(p.raw))
+	if p.hasDiff() || !p.hasSource() || len(p.fileBody.Text()) != n || p.preview != 1 || !strings.Contains(p.message, "Diff 超过") {
+		t.Fatal("missing source fallback", p.preview, p.message, len(p.fileBody.Text()))
 	}
 }
 
@@ -284,8 +284,8 @@ func TestLargeOtherSideDoesNotBlockSmallSelectedSource(t *testing.T) {
 	}
 	setFileIdentity(p, f)
 	(&App{}).installFileContent(p, apply)
-	if !p.largeFile || p.fileSize != 5 || p.diffSize != 40<<20 {
-		t.Fatal("sizes mixed", p.fileSize, p.diffSize)
+	if !p.fileBody.Large() || p.fileBody.Size() != 5 || p.fileBody.DiffSize() != 40<<20 {
+		t.Fatal("sizes mixed", p.fileBody.Size(), p.fileBody.DiffSize())
 	}
 	apply, err = readFileLimit(context.Background(), r, comp, 0, 0, "unstaged", f, gitread.MaxOutput)
 	if err != nil {
@@ -293,7 +293,7 @@ func TestLargeOtherSideDoesNotBlockSmallSelectedSource(t *testing.T) {
 	}
 	setFileIdentity(p, f)
 	(&App{}).installFileContent(p, apply)
-	if p.largeFile || !p.hasSource() || string(p.raw) != "tiny\n" || p.hasDiff() {
+	if p.fileBody.Large() || !p.hasSource() || p.fileBody.Text() != "tiny\n" || p.hasDiff() {
 		t.Fatal("large other side blocked small source")
 	}
 }

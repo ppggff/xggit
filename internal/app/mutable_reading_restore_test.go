@@ -43,18 +43,18 @@ func TestMutableReadingThroughWorkspaceRestore(t *testing.T) {
 					readRun(t, a, wait, "comparison.configure", cmdexec.Args{Scope: scope})
 				}
 				readRun(t, a, wait, "file.select", cmdexec.Args{Page: p.id, Path: "README.md"})
-				if string(p.raw) != first || !p.hasDiff() {
-					t.Fatal("missing working file", p.Scope, p.sourceRev, string(p.raw))
+				if p.fileBody.Text() != first || !p.hasDiff() {
+					t.Fatal("missing working file", p.Scope, p.sourceRev, p.fileBody.Text())
 				}
-				pose := p.body.Reading()
+				pose := p.fileBody.Reading()
 				pos := stdreader.ReadingState{Selections: []editor.Selection{{Anchor: 7, Head: 10}}, Find: "needle", GoToText: "4", FindScope: []editor.Selection{{Anchor: 1, Head: 2}}, InSelection: true, AnchorLine: 1, Y: 17}
 				pose.Code = pos
 				pose.Diff.Sides[1] = pos
 				pose.Diff.HasSelection = true
 				pose.Diff.Y = 19
-				p.body.Install(pose)
+				p.fileBody = p.fileBody.WithReading(pose)
 				p.preview = 2
-				p.toc.open, p.toc.filter, p.toc.scroll.Y = true, "saved filter", 450
+				p.fileBody = p.fileBody.WithPanel(true, "saved filter", p.fileBody.Outline().Target()).Scrolled(p.fileBody.Outline().X(), 450, false)
 				a.captureSessions()
 				data, err := json.Marshal(encodeAppSavedSession(a.prefs.OpenSessions[0]))
 				if err != nil {
@@ -116,17 +116,17 @@ func TestMutableReadingThroughWorkspaceRestore(t *testing.T) {
 						t.Fatal("restore timed out")
 					}
 				}
-				if string(q.raw) != next || q.id != p.id || len(b.commands.order) != 0 {
-					t.Fatalf("restore target: %s/%q %s", q.Scope, q.raw, b.error)
+				if string(q.fileBody.Raw()) != next || q.id != p.id || len(b.commands.order) != 0 {
+					t.Fatalf("restore target: %s/%q %s", q.Scope, q.fileBody.Raw(), b.error)
 				}
 				wantScroll := float32(0)
 				if change == "same" || change == "opposite-side" {
 					wantScroll = 450
 				}
-				if q.preview != 2 || q.toc.scroll.Y != wantScroll || !q.toc.open || q.toc.filter != "saved filter" {
-					t.Fatalf("restored Markdown viewport=%v want=%v, preview=%v filter=%q", q.toc.scroll.Y, wantScroll, q.preview, q.toc.filter)
+				if q.preview != 2 || q.fileBody.Outline().Y() != wantScroll || !q.fileBody.Outline().Open() || q.fileBody.Outline().Filter() != "saved filter" {
+					t.Fatalf("restored Markdown viewport=%v want=%v, preview=%v filter=%q", q.fileBody.Outline().Y(), wantScroll, q.preview, q.fileBody.Outline().Filter())
 				}
-				got := q.body.Reading()
+				got := q.fileBody.Reading()
 				if got.Code.Find != "needle" || got.Code.GoToText != "4" || got.Diff.Sides[1].Find != "needle" {
 					t.Fatal("reader drafts lost", got)
 				}

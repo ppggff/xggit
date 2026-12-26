@@ -57,13 +57,13 @@ func TestHistoryFoldCommandPreservesHiddenSelectionBodyAndRestores(t *testing.T)
 	p.draft = p.draft.WithText("unsubmitted").WithFilter(gitread.HistoryFilter{Path: "draft/path"})
 	beforeRepo := viewerFingerprint(t, p.repo.Path)
 	detail, file, tree := p.detailJob.Seq, p.fileJob.Seq, p.treeJob.Seq
-	body, selected := p.body, historySelectionToken(p)
+	body, selected := p.fileBody.Model(), historySelectionToken(p)
 	projection := historyProjectionToken(p)
 	beforeRow := p.row
 	p.restoreHistoryPosition(stdwidgets.ListPosition{Row: beforeRow, Offset: 3})
 	r := readRun(t, a, wait, "history.fold", cmdexec.Args{Mode: "collapse", Target: merge, ProjectionToken: projection})
 	state := historyGraphState(p)
-	if p.row != -1 || p.hiddenGraphCursor != side || !p.selected.Has(side) || p.commit.OID != side || p.currentPath != "side.txt" || p.body != body || p.detailJob.Seq != detail || p.fileJob.Seq != file || p.treeJob.Seq != tree || historySelectionToken(p) != selected || historyProjectionToken(p) == projection {
+	if p.row != -1 || p.hiddenGraphCursor != side || !p.selected.Has(side) || p.commit.OID != side || p.currentPath != "side.txt" || p.fileBody.Model() != body || p.detailJob.Seq != detail || p.fileJob.Seq != file || p.treeJob.Seq != tree || historySelectionToken(p) != selected || historyProjectionToken(p) == projection {
 		t.Fatal("fold changed selection/body/job", state)
 	}
 	if state.CollapsedCount != 1 || state.HiddenCount != 1 || state.VisibleCount != 3 || state.Cursor != side || state.CursorVisible {

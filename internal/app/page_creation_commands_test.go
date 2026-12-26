@@ -109,7 +109,7 @@ func TestPageCreationCommandsPublishAndKeepRepositoryReadonly(t *testing.T) {
 			if id == "code.search" && (!p.draft.Regexp() || len(p.search.Matches()) == 0) {
 				t.Fatal("lost regexp or matches")
 			}
-			if id == "artifact.open" && len(p.raw) == 0 || id == "file.blame" && len(p.blame.Lines()) == 0 {
+			if id == "artifact.open" && len(p.fileBody.Text()) == 0 || id == "file.blame" && len(p.blame.Lines()) == 0 {
 				t.Fatal("mandatory reading did not finish")
 			}
 			if !reflect.DeepEqual(before, viewerFingerprint(t, origin.repo.Path)) {

@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/body"
 	"xggit/internal/pagekind"
 	"xggit/internal/repopath"
 )
@@ -27,7 +28,7 @@ func readingPageDisabled(p *page, id string) string {
 			return "请先加载可切换版本的文件"
 		}
 	case "file.view":
-		if p.currentPath == "" || p.module != nil || p.largeFile {
+		if p.currentPath == "" || p.fileBody.Module() != nil || p.fileBody.Large() {
 			return "请先加载可查看的文件"
 		}
 	}
@@ -57,15 +58,8 @@ func (a *App) validateReadingCommand(id string, args cmdexec.Args) error {
 	return nil
 }
 func validateReadingFile(p *page, name string) error {
-	if err := validateReadingPath(name); err != nil {
-		return err
-	}
-	if p.files.Directory() == nil {
-		if _, ok := p.files.Known(name); !ok {
-			return fmt.Errorf("当前文件列表没有此路径；可切换到文件树")
-		}
-	}
-	return nil
+	_, known := p.files.Known(name)
+	return body.ValidateFile(name, p.files.Directory() != nil, known)
 }
 
 func availableReadingViews(p *page) []string {

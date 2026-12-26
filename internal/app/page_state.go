@@ -119,3 +119,7 @@ func (s pageState) detached() pageState {
 	s.commit.Parents = slices.Clone(s.commit.Parents)
 	return s
 }
+
+// installPreview changes only the mode of an installed reading target.
+// Delivery and focus belong to the command or restore that selected the view.
+func (p *page) installPreview(preview int) { p.pageState = p.withPreview(preview) }

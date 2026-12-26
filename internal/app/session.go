@@ -232,7 +232,7 @@ func pageSnapshot(p *page) savedPage {
 		if p.inputsRestored || p.listTarget() != nil {
 			v.Collaboration = p.savedCollaborationView()
 			v.Reading = saved.readingWithPageContext(p)
-			v.DiffContext, v.FullContext = p.diffContext, p.fullContext
+			v.DiffContext, v.FullContext = p.fileBody.Context(), p.fileBody.Full()
 		}
 		v.ReferenceMode, v.Included, v.Hidden = p.referenceMode, cloneFlags(p.included), cloneFlags(p.hidden)
 		if p.inputsRestored {

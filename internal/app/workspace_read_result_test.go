@@ -17,7 +17,7 @@ func TestWorkspaceReadMissingExecutionPreservesExistingWork(t *testing.T) {
 	p.primaryJob = cmdexec.Slot{Busy: true, Seq: 41, Cancel: func() { canceled++ }}
 	p.detailJob = cmdexec.Slot{Busy: true, Seq: 43, Cancel: func() { canceled++ }}
 	p.fileJob = cmdexec.Slot{Busy: true, Seq: 47, Cancel: func() { canceled++ }}
-	model, path, roots := p.body, p.currentPath, len(a.commands.order)
+	model, path, roots := p.fileBody.Model(), p.currentPath, len(a.commands.order)
 	a.history(a.current(), p, false)
 	a.readCommandDetail(nil, p)
 	a.openJob.Seq = 99
@@ -29,7 +29,7 @@ func TestWorkspaceReadMissingExecutionPreservesExistingWork(t *testing.T) {
 	a.commands.active = observation
 	a.history(a.current(), p, false)
 	a.commands.active = nil
-	if a.error == "" || canceled != 0 || !p.primaryJob.Busy || !p.detailJob.Busy || !p.fileJob.Busy || p.primaryJob.Seq != 41 || p.detailJob.Seq != 43 || p.fileJob.Seq != 47 || p.body != model || p.currentPath != path || len(a.commands.order) != roots {
+	if a.error == "" || canceled != 0 || !p.primaryJob.Busy || !p.detailJob.Busy || !p.fileJob.Busy || p.primaryJob.Seq != 41 || p.detailJob.Seq != 43 || p.fileJob.Seq != 47 || p.fileBody.Model() != model || p.currentPath != path || len(a.commands.order) != roots {
 		t.Fatal("missing formal contract canceled or published existing work", a.error, canceled)
 	}
 }
@@ -136,7 +136,7 @@ func TestDetailSnapshotResultRejectsLateTargetsAndConsumesOnlyOnce(t *testing.T)
 		t.Run(change, func(t *testing.T) {
 			a, p, _ := readingFixture(t)
 			plan, result := snapshotDetailCandidateForTest(t, a, p)
-			model, path, version, roots := p.body, p.currentPath, p.bodyDocumentVersion, len(a.commands.order)
+			model, path, version, roots := p.fileBody.Model(), p.currentPath, p.bodyDocumentVersion, len(a.commands.order)
 			switch change {
 			case "page":
 				replacement := *p
@@ -163,7 +163,7 @@ func TestDetailSnapshotResultRejectsLateTargetsAndConsumesOnlyOnce(t *testing.T)
 			case "binding":
 				a.taskBinding = nil
 			case "full":
-				p.fullContext = !p.fullContext
+				p.fileBody = p.fileBody.WithFull(!p.fileBody.Full())
 			case "closing":
 				a.closing = true
 			case "payload":
@@ -177,11 +177,11 @@ func TestDetailSnapshotResultRejectsLateTargetsAndConsumesOnlyOnce(t *testing.T)
 				if !installed || p.bodyDocumentVersion <= version || p.currentPath != result.chosen.Path {
 					t.Fatal("actual snapshot result did not install")
 				}
-				body, installedVersion, outcome := p.body, p.bodyDocumentVersion, plan.job.Result
-				if a.installSnapshotDetailResult(plan, result) || p.body != body || p.bodyDocumentVersion != installedVersion || plan.job.Result != outcome {
+				body, installedVersion, outcome := p.fileBody.Model(), p.bodyDocumentVersion, plan.job.Result
+				if a.installSnapshotDetailResult(plan, result) || p.fileBody.Model() != body || p.bodyDocumentVersion != installedVersion || plan.job.Result != outcome {
 					t.Fatal("duplicate snapshot replayed or relabeled its consumed result")
 				}
-			} else if installed || p.body != model || p.currentPath != path || p.bodyDocumentVersion != version {
+			} else if installed || p.fileBody.Model() != model || p.currentPath != path || p.bodyDocumentVersion != version {
 				t.Fatal("late or mismatched result changed the old or replacement document")
 			}
 			if len(a.commands.order) != roots {

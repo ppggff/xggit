@@ -83,7 +83,7 @@ func sameReadingTarget(tab, candidate *page, content *filecontent.Content) bool 
 }
 
 func matchesReadingContent(tab, candidate *page, content *filecontent.Content) bool {
-	if tab.sourceRev != content.Revision || tab.sourcePath != content.Path || tab.largeFile || tab.body == nil {
+	if tab.sourceRev != content.Revision || tab.sourcePath != content.Path || tab.fileBody.Large() || tab.fileBody.Model() == nil {
 		return false
 	}
 	if content.Model.HasPatch() && content.Mode == 0 {
@@ -93,7 +93,7 @@ func matchesReadingContent(tab, candidate *page, content *filecontent.Content) b
 	} else if !tab.hasSource() {
 		return false
 	}
-	return bytes.Equal(tab.raw, content.Raw)
+	return bytes.Equal(tab.fileBody.Raw(), content.Raw)
 }
 
 func readingJob(p *page) *cmdexec.Slot {

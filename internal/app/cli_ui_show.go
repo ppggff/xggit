@@ -443,6 +443,7 @@ func (a *App) installCLIShow(plan *readLifecycleIntent, v cliShowSnapshot) {
 	}
 	p := newReadingPage(v.repo, title, v.readingLoad)
 	restorePageSidebar(p, capturePageSidebar(plan.origin))
-	p.primaryReady, p.fullContext = true, v.line > 0
+	p.primaryReady = true
+	p.fileBody = p.fileBody.WithFull(v.line > 0)
 	a.openPreparedReading(plan, p, v.content, v.revealSide, v.line)
 }

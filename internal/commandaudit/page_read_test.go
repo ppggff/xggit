@@ -52,7 +52,7 @@ func TestPageReadsShareOneStartCheckAndPublication(t *testing.T) {
 		{results, "		plan.discard()\n", "		plan.discard()\n		p := plan.page\n		p.search = search.New()\n", "publication acts before its admission in publishSearchResult"},
 		{results, "	if record {\n		v := makeSearchRecord", "	p.showResults(next, search.Results{})\n	if record {\n		v := makeSearchRecord", "installs outside its publication in searchText"},
 		{body, "", "", ""},
-		{body, "&& !fileBodyResultMatches(plan, result)", "&& false", "source or result guard missing"},
+		{body, "&& !plan.input.Matches(plan.repo, plan.resources.binding, result)", "&& false", "source or result guard missing"},
 		{"internal/app/other.go", "", "package app\nfunc helper(){a.newPageRead(s, p, slot, nil)}", "is prepared outside a listed read"},
 		{"internal/app/other.go", "", "package app\nfunc(r *pageRead)install(){}", "gains a method outside its file"},
 	} {

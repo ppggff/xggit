@@ -131,7 +131,7 @@ func TestTagCancellationInvalidationAndIndependentOrigin(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			a, origin, _ := readingFixture(t)
 			name, object := typedTagFixture(t, a, "annotated")
-			oldCode, oldPath := origin.body, origin.currentPath
+			oldCode, oldPath := origin.fileBody.Model(), origin.currentPath
 			q := fileSelectionQueue(a)
 			if mode == "failure" {
 				if err := os.Remove(filepath.Join(origin.repo.Common, "objects", object[:2], object[2:])); err != nil {
@@ -192,7 +192,7 @@ func TestTagCancellationInvalidationAndIndependentOrigin(t *testing.T) {
 			if mode == "origin-closed" || mode == "foreground-switch" || mode == "background" || mode == "worktree" {
 				want = "completed"
 			}
-			if done.Status != want || origin.body != oldCode || origin.currentPath != oldPath || len(done.Receipts) != map[bool]int{true: 2, false: 1}[want == "completed" || want == "failed"] {
+			if done.Status != want || origin.fileBody.Model() != oldCode || origin.currentPath != oldPath || len(done.Receipts) != map[bool]int{true: 2, false: 1}[want == "completed" || want == "failed"] {
 				t.Fatal("tag outcome/receipt/origin", done)
 			}
 			if want == "failed" && (len(presentationFacts(done, "page.body.failed")) != 1 || len(presentationFacts(done, "tag.loaded")) != 0) {
