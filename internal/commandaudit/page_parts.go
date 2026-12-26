@@ -113,9 +113,17 @@ func pagePartSource(r *Report, rel string, file *ast.File) {
 				}
 			}
 		}
-		ast.Inspect(decl, func(n ast.Node) bool {
+		ast.PreorderStack(decl, nil, func(n ast.Node, stack []ast.Node) bool {
 			switch x := n.(type) {
 			case *ast.SelectorExpr:
+				// Only the two launch sites may call this method. A method
+				// value or expression would let other owners bypass both.
+				if x.Sel.Name == "readNearby" {
+					call, direct := stack[len(stack)-1].(*ast.CallExpr)
+					if !direct || call.Fun != x || !slices.Contains(nearbyReaders, where) {
+						issue("is read outside a search in " + where)
+					}
+				}
 				if x.Sel.Name == "compared" && !slices.Contains(visitAccess, where) {
 					issue("is held outside its owner in " + where)
 				}
@@ -154,9 +162,6 @@ func pagePartSource(r *Report, rel string, file *ast.File) {
 			case *ast.CallExpr:
 				if name := selectorText(x.Fun); len(x.Args) > 0 && (name == "clear" || name == "delete") {
 					edited(x.Args[0])
-				}
-				if strings.HasSuffix(selectorText(x.Fun), ".readNearby") && !slices.Contains(nearbyReaders, where) {
-					issue("is read outside a search in " + where)
 				}
 			case *ast.IncDecStmt:
 				edited(x.X)
