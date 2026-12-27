@@ -17,6 +17,10 @@ var executionUses = []string{"CheckContext", "RequireEffects", "CommitGuard"}
 // other than through executionUses.
 func checkFeatureExecutions(r *Report, packages []*appsource.Package) {
 	for _, pkg := range packages {
+		if pkg.Path == appsource.Path {
+			checkPreparedAccess(r, pkg)
+			continue
+		}
 		for _, file := range pkg.Files {
 			rel := pkg.File(pkg.FileSet.PositionFor(file.Pos(), false).Filename)
 			if featureName(rel) == "" && !featureSupport(rel) {
@@ -29,6 +33,45 @@ func checkFeatureExecutions(r *Report, packages []*appsource.Package) {
 				}
 				return true
 			})
+		}
+	}
+}
+
+// Only the route builders and the guarded methods may touch the callbacks
+// or the identity of a started command. Use the actual field declarations so
+// that type aliases and embedded preparations do not grant access.
+func checkPreparedAccess(r *Report, pkg *appsource.Package) {
+	obj := pkg.Host.Scope().Lookup("preparedCommand")
+	if obj == nil {
+		return
+	}
+	fields, ok := obj.Type().Underlying().(*types.Struct)
+	if !ok {
+		return
+	}
+	private := map[types.Object]bool{}
+	for f := range fields.Fields() {
+		private[f] = f.Name() != "invocation"
+	}
+	for _, file := range pkg.Files {
+		rel := pkg.File(pkg.FileSet.PositionFor(file.Pos(), false).Filename)
+		for _, decl := range file.Decls {
+			owner := "package"
+			if fn, ok := decl.(*ast.FuncDecl); ok {
+				if f, ok := pkg.Info.Defs[fn.Name].(*types.Func); ok {
+					owner = rosterFunction(f)
+				}
+				if rel == "internal/app/command_routes.go" && slices.Contains([]string{"prepareTypedCommand", "preparedCommand.readyFor", "preparedCommand.start", "preparedCommand.apply"}, owner) ||
+					rel == bindingFile && slices.Contains([]string{"prepareFeatureIntent", "availabilityContext.readingPage"}, owner) {
+					continue
+				}
+			}
+			for n := range ast.Preorder(decl) {
+				if id, ok := n.(*ast.Ident); ok && private[pkg.Info.Uses[id]] {
+					r.Violations = append(r.Violations, "unguarded prepared command access: "+rel+":"+owner)
+					break
+				}
+			}
 		}
 	}
 }

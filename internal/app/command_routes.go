@@ -13,7 +13,7 @@ import (
 
 // A route binds the existing typed domain preparation, kernel constructor and
 // publication implementation. Only registration can select a route; none is a
-// catch-all executor. Preparations live only until their original kernel starts.
+// catch-all executor. A preparation can start and apply its own execution once.
 type commandRoute struct {
 	arguments  reflect.Type // Concrete request type from the owning feature.
 	id         string
@@ -29,17 +29,52 @@ type commandInvocation struct {
 	applicationControl bool
 	dismissNavigator   bool
 }
+
+// A preparation belongs to one registered command. Its private callbacks
+// must not run for another command or a different execution of the same one.
 type preparedCommand struct {
-	start      func(cmdexec.Result) (*cmdexec.Execution, error)
-	apply      func(*App, *cmdexec.Execution) error
+	id         string
 	invocation commandInvocation
+	begin      func(cmdexec.Result) (*cmdexec.Execution, error)
+	run        func(*App, *cmdexec.Execution) error
+	started    *cmdexec.Execution
 }
 
-func prepareTypedCommand[T any](a *App, intent *T, start func(*App, cmdexec.Result, *T) (*cmdexec.Execution, error), apply func(*App, *cmdexec.Execution) error, invocation commandInvocation) (*preparedCommand, error) {
+func (p *preparedCommand) readyFor(id string) bool {
+	return p != nil && p.id != "" && p.id == id && p.begin != nil && p.run != nil
+}
+
+func (p *preparedCommand) start(result cmdexec.Result) (*cmdexec.Execution, error) {
+	if !p.readyFor(result.CommandID) {
+		return nil, fmt.Errorf("命令缺少正式执行合同")
+	}
+	e, err := p.begin(result)
+	if err != nil {
+		return nil, err
+	}
+	p.begin = nil
+	p.started = e
+	return e, nil
+}
+
+func (p *preparedCommand) apply(a *App, e *cmdexec.Execution) error {
+	if p == nil || e == nil || p.started != e || e.Kernel == nil || e.Observation || !e.Typed() || e.IdentityMismatch(e.Result.RequestID, p.id) {
+		return fmt.Errorf("命令缺少正式执行合同")
+	}
+	run := p.run
+	p.started, p.run = nil, nil
+	return run(a, e)
+}
+
+func prepareTypedCommand[T any](id string, a *App, intent *T, start func(*App, cmdexec.Result, *T) (*cmdexec.Execution, error), apply func(*App, *cmdexec.Execution) error, invocation commandInvocation) (*preparedCommand, error) {
 	if intent == nil || start == nil || apply == nil {
 		return nil, fmt.Errorf("missing concrete formal command preparation")
 	}
-	return &preparedCommand{start: func(result cmdexec.Result) (*cmdexec.Execution, error) { return start(a, result, intent) }, apply: apply, invocation: invocation}, nil
+	return &preparedCommand{
+		id: id, invocation: invocation,
+		begin: func(result cmdexec.Result) (*cmdexec.Execution, error) { return start(a, result, intent) },
+		run:   apply,
+	}, nil
 }
 
 var formalCommandRoutes map[commandHandler]commandRoute

@@ -288,7 +288,7 @@ func TestRefusedFocusShowsNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, err := prepareFeatureIntent(h, v.Intent, commandInvocation{}).start(cmdexec.Result{RequestID: newCommandRequestID(), CommandID: "ui.focus"})
+	e, err := prepareFeatureIntent("ui.focus", h, v.Intent, commandInvocation{}).start(cmdexec.Result{RequestID: newCommandRequestID(), CommandID: "ui.focus"})
 	if err != nil {
 		t.Fatal(err)
 	}

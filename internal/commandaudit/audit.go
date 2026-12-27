@@ -101,6 +101,7 @@ func FindRoot(start string) (string, error) {
 // These implementation functions are part of the review surface too. A change
 // to dispatch/registration must not silently invalidate a reviewed route list.
 var executionAnchors = map[string]bool{
+	"*preparedCommand.readyFor": true, "*preparedCommand.start": true, "*preparedCommand.apply": true,
 	"*App.pageMountScene": true, "*App.commandOwnerPageByID": true,
 	"commandDefinitionAt": true, "builtinCommandExists": true, "localizeCommandParameters": true, "UICommands": true, "commandSuggestions": true,
 	"commandObservation.count": true, "commandObservation.choice": true, "builtinCommandSpec": true, "collectNavigatorSources": true,

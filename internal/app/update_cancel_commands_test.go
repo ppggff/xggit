@@ -207,7 +207,20 @@ func TestUpdateCancelMissingOriginalContractOrWrongCommandFails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if wrong, err := intent.start(cmdexec.Result{Version: UICommandSchema, RequestID: newCommandRequestID(), CommandID: "task.cancel"}); err == nil || wrong != nil {
+		t.Fatal("update cancellation entered generic slot command")
+	}
+	if err := intent.apply(a, &cmdexec.Execution{Result: cmdexec.Result{CommandID: "updates.cancel"}}); err == nil || updateControl(a).CancelRequested() {
+		t.Fatal("missing original cancel contract accepted")
+	}
 	proper := startPrepared(t, intent, "updates.cancel")
+	if duplicate, err := intent.start(proper.Result); err == nil || duplicate != nil {
+		t.Fatal("the same preparation started twice")
+	}
+	other := cmdexec.New(proper.Result, proper.Kernel, intent)
+	if err := intent.apply(a, other); err == nil || updateControl(a).CancelRequested() {
+		t.Fatal("a different execution borrowed the prepared cancellation")
+	}
 	reportInstallProgress(a, 10, 10)
 	err = intent.apply(a, proper)
 	proper.Kernel.FinishBody(err)

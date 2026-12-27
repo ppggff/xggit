@@ -527,9 +527,9 @@
       "reason": "原页命令集中根据会话和页面给输入副本补地址，继续经统一命令入口。"
     },
     "internal/app/ui_command_execution.go:*App.executeUICommand": {
-      "digest": "64b3464c3722d4bc47a0f42b872cf402d6572940138fe0313099de340e10d371",
+      "digest": "f7a43b32a8bd41dfdb395340c4c37f7f32897536b0002fc441113f6e9b01b1e1",
       "kind": "execution",
-      "reason": "在版本、存在性、重启、预期版本守卫后分流组合与内置命令，保留准备前准入、拒绝优先级、四重身份核验和原提交顺序。"
+      "reason": "查询沿原只读分支返回，动作启动前核对准备所属命令，随后复核请求和内核身份，安装合同并在原上下文内提交和结算。"
     },
     "internal/app/ui_command_execution.go:*App.trackUICommandTask": {
       "digest": "f184f2da4a35574e49beab1f5009efc6c3256c49f1df68fd4ca0b37d0e6f762f",
@@ -7502,9 +7502,9 @@
       "reason": "身份查询的新页面动作由已准备的历史计划给出，侧栏及消息覆盖顺序不变。"
     },
     "internal/app/command_routes.go:prepareTypedCommand": {
-      "digest": "3e8824daa201c555f1387e9877935f4719aea92e48631aeea7653d9475805d8a",
+      "digest": "48dcea2b1528874727dec369540e661a2a3941fcfec21b9b1951b096524d3664",
       "kind": "execution",
-      "reason": "G2b2b：唯一临时typed准备捕获，仅至原kernel启动/执行返回，随即释放；不存UI/恢复/全局，不接受旧执行链。"
+      "reason": "为具体的复制或定位目标绑定所登记的标识、原启动函数与提交函数，缺少任一项准备条件时不能交付。"
     },
     "internal/app/ui_command_panel.go:*App.commandFormDisabled": {
       "digest": "383977ae5c5de04ecfc7e2384cc793ad4537beb3424bcb768131e6b30efa6988",
@@ -10908,8 +10908,8 @@
     },
     "internal/app/command_domain_route.go:bindFeature": {
       "kind": "execution",
-      "digest": "ab6f5a53ec1c5b0df14f873f6dde3df2ef313c0ade58d1e0f844c16c554db15b",
-      "reason": "每个查询和执行都绑定当前功能自己的具体参数、唯一 ID 与唯一结果，保留目标选择、准备和内核交接。"
+      "digest": "99e863202c25a4cf34a9eb39f75bbaff2af40f634ac76aeb0e4c9ffded1eaed3",
+      "reason": "逐条绑定功能的可用规则、只读回答与准备函数，复制、导出、定位和页面读取都携带声明时的命令标识。"
     },
     "internal/app/command_domain_route.go:featureHandler": {
       "kind": "execution",
@@ -11413,8 +11413,8 @@
     },
     "internal/app/command_domain_route.go:prepareFeatureIntent": {
       "kind": "execution",
-      "digest": "9dc61b66153024e84cceb824d39dd205cdf02e066e6d4eb245caf9b8d2b27ae3",
-      "reason": "内核只接纳一次准备对象，转交时保留真正的目标类型并在可见前附上协调信息。"
+      "digest": "26b6d12a6958bb95a156a098d9bedbf3fd3f6e4942edfb59ec5a93a9f321a01f",
+      "reason": "为已准备的意图保留登记标识和原调用上下文，启动时建立内核、目标和释放动作，提交回调只调用该意图。"
     },
     "internal/app/command_domain_route.go:readsInBackground": {
       "kind": "execution",
@@ -21568,8 +21568,8 @@
     },
     "internal/app/command_domain_route.go:availabilityContext.readingPage": {
       "kind": "execution",
-      "digest": "6993f35f9901a9dbe69be24ac3a812f617e9b2f76b4cf86b9232851da785b0ec",
-      "reason": "只附加读取所需的来源、前台资格和防护，不把未使用的参数留在执行中。"
+      "digest": "b12ec4e5dd05a675b7f967114ffc0fbcf11943658ca7f8cb267e576b7e852bc6",
+      "reason": "为读取命令补入当前页面与来源守卫，沿用已登记的命令标识和同一个启动回调，结束时释放等待中的页面和原意图。"
     },
     "internal/app/comparison_controls.go:comparisonHistoryControls": {
       "kind": "execution",
@@ -39115,6 +39115,21 @@
       "kind": "execution",
       "digest": "d7bbc8f314652f41b102d01ea04b561c5586b4ec8ebabb7ac52d89cb976abc9c",
       "reason": "只从正式定义取操作名，未知标识返回空值，不按标识另行分类。"
+    },
+    "internal/app/command_routes.go:*preparedCommand.apply": {
+      "kind": "execution",
+      "digest": "1a3435ce9a2b4f591cc3b4c873489d2008c5005c2b36371987cdfc634752ab25",
+      "reason": "只接受这份准备实际启动的同一执行，拒绝缺内核、查询、无具体意图和身份不符的执行，调用前移除提交入口以防重放。"
+    },
+    "internal/app/command_routes.go:*preparedCommand.readyFor": {
+      "kind": "execution",
+      "digest": "ce83f85d8af5d695d575f6240d659cbe28a2098fe2a68a1545ab0168874e1e51",
+      "reason": "只判断命令标识与两项回调是否完整且仍可使用，不创建执行或发布结果。"
+    },
+    "internal/app/command_routes.go:*preparedCommand.start": {
+      "kind": "execution",
+      "digest": "bb9fb3dba323cebc74bec92a550654e4689bec7c63109ba7a8db021f5eea19ea",
+      "reason": "登记标识与待启动命令一致时才调用准备好的启动函数，成功后移除启动入口，只保留本次执行供提交核对。"
     }
   },
   "commands": {

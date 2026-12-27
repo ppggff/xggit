@@ -169,7 +169,7 @@ func TestFileExportDialogCancelProducerFailureAndRenameFailure(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				e, err := prepareFeatureIntent(h, v, commandInvocation{}).start(cmdexec.Result{RequestID: "fixture", CommandID: "artifact.export"})
+				e, err := prepareFeatureIntent("artifact.export", h, v, commandInvocation{}).start(cmdexec.Result{RequestID: "fixture", CommandID: "artifact.export"})
 				if err != nil {
 					t.Fatal(err)
 				}

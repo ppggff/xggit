@@ -68,6 +68,51 @@ func TestDomainRequestPreservesInvalidArgumentsCode(t *testing.T) {
 	}
 }
 
+// Exercise the one-use boundary without an application, a window or a task.
+func TestPreparationAppliesOnlyItsOwnExecutionOnce(t *testing.T) {
+	const id = "domain.example"
+	var absent *preparedCommand
+	if absent.readyFor(id) || absent.apply(nil, &cmdexec.Execution{}) == nil {
+		t.Fatal("a missing preparation can run")
+	}
+	p := prepareFeatureIntent(id, featureHost{}, testDomainIntent{}, commandInvocation{})
+	incomplete := *p
+	incomplete.id = ""
+	if incomplete.readyFor("") {
+		t.Fatal("accepted a missing command ID")
+	}
+	incomplete = *p
+	incomplete.run = nil
+	if incomplete.readyFor(id) {
+		t.Fatal("accepted a missing operation")
+	}
+	e, err := p.start(cmdexec.Result{RequestID: "request", CommandID: id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	original := *e
+	for name, change := range map[string]func(){
+		"missing kernel": func() { e.Kernel = nil },
+		"query":          func() { e.Observation = true },
+		"untyped":        func() { *e = cmdexec.Execution{Result: e.Result, Kernel: e.Kernel} },
+		"request":        func() { e.Result.RequestID = "another" },
+		"command":        func() { e.Result.CommandID = "another" },
+	} {
+		change()
+		if p.apply(nil, e) == nil {
+			t.Fatal("ran with", name)
+		}
+		*e = original
+	}
+	if err := p.apply(nil, e); err != nil {
+		t.Fatal(err)
+	}
+	if p.apply(nil, nil) == nil || p.apply(nil, e) == nil {
+		t.Fatal("replayed the operation")
+	}
+	e.Kernel.FinishBody(nil)
+}
+
 type testDomainIntent struct{}
 
 func (testDomainIntent) Start(featureHost) (feature.Start, error)    { return feature.Start{}, nil }

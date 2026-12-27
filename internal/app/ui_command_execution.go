@@ -113,7 +113,7 @@ func (a *App) executeUICommand(req UICommandRequest) cmdexec.Result {
 	if err != nil {
 		return reject(rejectionCode(err), err.Error())
 	}
-	if prepared == nil || prepared.start == nil || prepared.apply == nil {
+	if !prepared.readyFor(req.ID) {
 		return reject("missing_contract", "命令缺少正式执行合同")
 	}
 	invocation := prepared.invocation

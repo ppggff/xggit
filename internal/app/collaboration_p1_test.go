@@ -52,7 +52,7 @@ func TestCollaborationPreparedWriteRejectsReplacedStore(t *testing.T) {
 		t.Fatal(e)
 	}
 
-	prepared := prepareFeatureIntent[discussion.Host](h, h.bind(v), commandInvocation{})
+	prepared := prepareFeatureIntent[discussion.Host]("todo.create", h, h.bind(v), commandInvocation{})
 	execution, e := prepared.start(cmdexec.Result{RequestID: "stale", CommandID: "todo.create"})
 	if e != nil {
 		t.Fatal(e)

@@ -131,25 +131,25 @@ func bindFeature[H feature.Host](f feature.Feature[H], host func(availabilityCon
 			}
 			switch {
 			case v.Copy != nil:
-				return prepareTypedCommand(a, featureCopy(*v.Copy), (*App).newClipboardExecution, (*App).applyClipboard, invocation)
+				return prepareTypedCommand(d.ID, a, featureCopy(*v.Copy), (*App).newClipboardExecution, (*App).applyClipboard, invocation)
 			case v.Export != nil:
 				invocation.dismissNavigator = true
 				h, saving, err := target.saving(*v.Export)
 				if err != nil {
 					return nil, err
 				}
-				return prepareFeatureIntent(h, saving, invocation), nil
+				return prepareFeatureIntent(d.ID, h, saving, invocation), nil
 			case v.Locate != nil:
-				return prepareTypedCommand(a, target.locating(v.Locate), (*App).newHistoryLocationExecution, (*App).applyHistoryLocation, invocation)
+				return prepareTypedCommand(d.ID, a, target.locating(v.Locate), (*App).newHistoryLocationExecution, (*App).applyHistoryLocation, invocation)
 			case v.Intent != nil:
 				if named, ok := v.Intent.(feature.Described); ok {
 					invocation.action = named.Action()
 				}
 				if _, ok := v.Intent.(feature.PageReader); ok {
 					invocation.owner = target.owner
-					return target.readingPage(req.ID, prepareFeatureIntent(h, v.Intent, invocation)), nil
+					return target.readingPage(prepareFeatureIntent(d.ID, h, v.Intent, invocation)), nil
 				}
-				return prepareFeatureIntent(h, v.Intent, invocation), nil
+				return prepareFeatureIntent(d.ID, h, v.Intent, invocation), nil
 			}
 			return nil, fmt.Errorf("missing formal target: %s", req.ID)
 		}}})
@@ -159,13 +159,14 @@ func bindFeature[H feature.Host](f feature.Feature[H], host func(availabilityCon
 
 // readingPage lets a feature's command read its page anew. The reads are guarded,
 // recorded and ended as those of the application's own commands.
-func (t availabilityContext) readingPage(id string, prepared *preparedCommand) *preparedCommand {
-	begin, s, p := prepared.start, t.owner, t.page
+func (t availabilityContext) readingPage(prepared *preparedCommand) *preparedCommand {
+	id, begin := prepared.id, prepared.begin
+	s, p := t.owner, t.page
 	v := &readLifecycleIntent{
 		id: id, route: id, location: p.repo.Location(), owner: s, origin: p, startFocus: t.navigationFocus(),
 		activate: t.current() == s && (t.args.Page == "" || s.current() == p),
 	}
-	prepared.start = func(result cmdexec.Result) (*cmdexec.Execution, error) {
+	prepared.begin = func(result cmdexec.Result) (*cmdexec.Execution, error) {
 		e, err := begin(result)
 		if err != nil {
 			return nil, err
@@ -213,13 +214,14 @@ type coordinatedIntent interface {
 	bindExecution(*cmdexec.Execution)
 }
 
-func prepareFeatureIntent[H feature.Host](h H, intent feature.Intent[H], invocation commandInvocation) *preparedCommand {
+func prepareFeatureIntent[H feature.Host](id string, h H, intent feature.Intent[H], invocation commandInvocation) *preparedCommand {
 	work, coordinated := intent.(coordinatedIntent)
 	if coordinated {
 		invocation = work.commandContext()
 	}
 	return &preparedCommand{
-		start: func(result cmdexec.Result) (*cmdexec.Execution, error) {
+		id: id,
+		begin: func(result cmdexec.Result) (*cmdexec.Execution, error) {
 			v, err := intent.Start(h)
 			if err != nil {
 				return nil, err
@@ -239,7 +241,7 @@ func prepareFeatureIntent[H feature.Host](h H, intent feature.Intent[H], invocat
 			}
 			return e, nil
 		},
-		apply:      func(_ *App, e *cmdexec.Execution) error { return intent.Apply(h, e) },
+		run:        func(_ *App, e *cmdexec.Execution) error { return intent.Apply(h, e) },
 		invocation: invocation,
 	}
 }

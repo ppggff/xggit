@@ -209,8 +209,8 @@ func TestFavoriteSequenceCheckpointContainsSynchronousOriginalStepEffect(t *test
 		if err != nil {
 			return nil, err
 		}
-		apply := prepared.apply
-		prepared.apply = func(a *App, e *cmdexec.Execution) error {
+		apply := prepared.run
+		prepared.run = func(a *App, e *cmdexec.Execution) error {
 			if err := apply(a, e); err != nil {
 				return err
 			}

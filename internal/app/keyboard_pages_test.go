@@ -112,7 +112,7 @@ func TestFocusPreparedExecutionCannotPublishAfterCloseOrCancel(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		prepared := prepareFeatureIntent(h, v.Intent, commandInvocation{})
+		prepared := prepareFeatureIntent("ui.focus", h, v.Intent, commandInvocation{})
 		e, err := prepared.start(cmdexec.Result{RequestID: newCommandRequestID(), CommandID: "ui.focus"})
 		if err != nil {
 			t.Fatal(err)

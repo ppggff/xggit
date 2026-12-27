@@ -54,8 +54,8 @@ func TestForwardInversePayloadMissingPublicationContractFailsClosed(t *testing.T
 				if err != nil {
 					return nil, err
 				}
-				apply := prepared.apply
-				prepared.apply = func(a *App, e *cmdexec.Execution) error {
+				apply := prepared.run
+				prepared.run = func(a *App, e *cmdexec.Execution) error {
 					cmdexec.Detach[undoProjection](e)
 					return apply(a, e)
 				}
