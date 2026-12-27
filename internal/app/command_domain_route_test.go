@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	"errors"
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
@@ -75,21 +76,52 @@ func TestPreparationAppliesOnlyItsOwnExecutionOnce(t *testing.T) {
 	if absent.readyFor(id) || absent.apply(nil, &cmdexec.Execution{}) == nil {
 		t.Fatal("a missing preparation can run")
 	}
-	p := prepareFeatureIntent(id, featureHost{}, testDomainIntent{}, commandInvocation{})
-	incomplete := *p
+	prepare := func() *preparedCommand {
+		return prepareFeatureIntent(id, featureHost{}, testDomainIntent{}, commandInvocation{})
+	}
+	p := prepare()
+	incomplete := prepare()
 	incomplete.id = ""
 	if incomplete.readyFor("") {
 		t.Fatal("accepted a missing command ID")
 	}
-	incomplete = *p
+	incomplete = prepare()
 	incomplete.run = nil
 	if incomplete.readyFor(id) {
 		t.Fatal("accepted a missing operation")
 	}
-	e, err := p.start(cmdexec.Result{RequestID: "request", CommandID: id})
+	errUnavailable := errors.New("start failed")
+	var empty preparedCommand
+	if empty.readyFor(id) || empty.apply(nil, &cmdexec.Execution{}) == nil {
+		t.Fatal("an empty preparation can run")
+	}
+	begin := p.begin
+	first := true
+	p.begin = func(r cmdexec.Result) (*cmdexec.Execution, error) {
+		if p.readyFor(id) {
+			t.Fatal("reentrant start")
+		}
+		if first {
+			first = false
+			return nil, errUnavailable
+		}
+		return begin(r)
+	}
+	if _, err := p.start(cmdexec.Result{RequestID: "failed", CommandID: id}); err != errUnavailable || !p.readyFor(id) {
+		t.Fatal("failed start lost the preparation", err)
+	}
+	before := *p
+	result := cmdexec.Result{RequestID: "request", CommandID: id}
+	e, err := p.start(result)
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer e.Kernel.FinishBody(nil)
+	if duplicate, err := before.start(result); err == nil {
+		duplicate.Kernel.FinishBody(nil)
+		t.Error("copy started the same preparation twice")
+	}
+	after := *p
 	original := *e
 	for name, change := range map[string]func(){
 		"missing kernel": func() { e.Kernel = nil },
@@ -110,7 +142,9 @@ func TestPreparationAppliesOnlyItsOwnExecutionOnce(t *testing.T) {
 	if p.apply(nil, nil) == nil || p.apply(nil, e) == nil {
 		t.Fatal("replayed the operation")
 	}
-	e.Kernel.FinishBody(nil)
+	if after.apply(nil, e) == nil || before.apply(nil, e) == nil {
+		t.Error("copy replayed a submitted operation")
+	}
 }
 
 type testDomainIntent struct{}

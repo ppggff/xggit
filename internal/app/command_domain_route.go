@@ -219,7 +219,7 @@ func prepareFeatureIntent[H feature.Host](id string, h H, intent feature.Intent[
 	if coordinated {
 		invocation = work.commandContext()
 	}
-	return &preparedCommand{
+	action := &preparedAction{
 		id: id,
 		begin: func(result cmdexec.Result) (*cmdexec.Execution, error) {
 			v, err := intent.Start(h)
@@ -241,9 +241,9 @@ func prepareFeatureIntent[H feature.Host](id string, h H, intent feature.Intent[
 			}
 			return e, nil
 		},
-		run:        func(_ *App, e *cmdexec.Execution) error { return intent.Apply(h, e) },
-		invocation: invocation,
+		run: func(_ *App, e *cmdexec.Execution) error { return intent.Apply(h, e) },
 	}
+	return &preparedCommand{invocation: invocation, preparedAction: action}
 }
 
 // commandTarget is what a feature's command acts on: the page or repository its

@@ -68,7 +68,8 @@ func kernelOf(e *cmdexec.Execution) *cmdkernel.Execution { return nil }
 	for file, text := range map[string]string{
 		"go.mod": "module xggit\n\ngo 1.27\n",
 		"internal/app/command_routes.go": `package app
-type preparedCommand struct { begin, run func(); started bool }
+type preparedCommand struct { *preparedAction }
+type preparedAction struct { begin, run func(); started bool }
 func(p *preparedCommand) start(){p.begin();p.started=true}
 func(p *preparedCommand) apply(){if p.started {p.run()}}
 `,
@@ -79,6 +80,13 @@ func through(p *alias){p.start();p.apply()}
 func begin(p *alias){p.begin()}
 func borrowed(h holder){_=h.run}
 func forged(p *alias){p.started=true}
+func steal(p *alias){_=p.preparedAction}
+func replay(v *preparedAction){copy:=*v;_ = copy}
+func duplicate(p *alias){v:=*p;v.start();v.apply()}
+func overwrite(p,q *alias){*p=*q}
+func takeValue(p alias){p.apply()}
+type alternate alias
+func convert(p *alias){v:=*(*alternate)(p);_ = v}
 func unrelated(v struct{run func()}){v.run()}
 `,
 		"internal/cmdkernel/kernel.go":      "package cmdkernel\ntype Guard struct{ Owner int }\ntype Execution struct { Pending int; Result struct{ Receipts []int } }\nfunc (e *Execution) CheckContext() bool { return true }\nfunc (e *Execution) CommitGuard(Guard) error { return nil }\nfunc (e *Execution) Cancel() {}\n",
@@ -116,7 +124,7 @@ func unrelated(v struct{run func()}){v.run()}
 			t.Error("accepted", name)
 		}
 	}
-	for _, name := range []string{"begin", "borrowed", "forged"} {
+	for _, name := range []string{"begin", "borrowed", "forged", "duplicate", "overwrite", "takeValue", "convert", "steal", "replay"} {
 		if !strings.Contains(issues, "ui_command_execution.go:"+name+"\n") {
 			t.Error("accepted unguarded preparation", name)
 		}

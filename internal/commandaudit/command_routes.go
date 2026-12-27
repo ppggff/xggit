@@ -119,7 +119,7 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 				if id.Name == "validateCommandTarget" {
 					issue("retired generic target fallback returns")
 				}
-				if slices.Contains([]string{"preparedCommand", "commandInvocation", "prepareTypedCommand"}, id.Name) && !routeOwner && !execution {
+				if slices.Contains([]string{"preparedCommand", "preparedAction", "commandInvocation", "prepareTypedCommand"}, id.Name) && !routeOwner && !execution {
 					issue("helper retains typed execution preparation")
 				}
 				if id.Name == "commandRoute" && !routeOwner && !registry && rel != "internal/app/ui_commands.go" {

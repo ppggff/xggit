@@ -41,17 +41,39 @@ func checkFeatureExecutions(r *Report, packages []*appsource.Package) {
 // or the identity of a started command. Use the actual field declarations so
 // that type aliases and embedded preparations do not grant access.
 func checkPreparedAccess(r *Report, pkg *appsource.Package) {
-	obj := pkg.Host.Scope().Lookup("preparedCommand")
-	if obj == nil {
-		return
-	}
-	fields, ok := obj.Type().Underlying().(*types.Struct)
-	if !ok {
-		return
-	}
 	private := map[types.Object]bool{}
-	for f := range fields.Fields() {
-		private[f] = f.Name() != "invocation"
+	var protected []*types.Struct
+	for _, name := range []string{"preparedCommand", "preparedAction"} {
+		obj := pkg.Host.Scope().Lookup(name)
+		if obj == nil {
+			continue
+		}
+		if s, ok := obj.Type().Underlying().(*types.Struct); ok {
+			protected = append(protected, s)
+			for f := range s.Fields() {
+				private[f] = f.Name() != "invocation"
+			}
+		}
+	}
+	if len(protected) == 0 {
+		return
+	}
+	// Copying a whole value can restore the callbacks of a consumed action.
+	// Check the underlying struct as well as named and promoted fields.
+	unguarded := func(n ast.Node) bool {
+		if id, ok := n.(*ast.Ident); ok && private[pkg.Info.Uses[id]] {
+			return true
+		}
+		e, ok := n.(ast.Expr)
+		if !ok {
+			return false
+		}
+		value := pkg.Info.Types[e]
+		if !value.IsValue() || value.Type == nil {
+			return false
+		}
+		s, ok := value.Type.Underlying().(*types.Struct)
+		return ok && slices.ContainsFunc(protected, func(t *types.Struct) bool { return types.Identical(t, s) })
 	}
 	for _, file := range pkg.Files {
 		rel := pkg.File(pkg.FileSet.PositionFor(file.Pos(), false).Filename)
@@ -67,7 +89,7 @@ func checkPreparedAccess(r *Report, pkg *appsource.Package) {
 				}
 			}
 			for n := range ast.Preorder(decl) {
-				if id, ok := n.(*ast.Ident); ok && private[pkg.Info.Uses[id]] {
+				if unguarded(n) {
 					r.Violations = append(r.Violations, "unguarded prepared command access: "+rel+":"+owner)
 					break
 				}

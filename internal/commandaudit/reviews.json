@@ -7502,9 +7502,9 @@
       "reason": "身份查询的新页面动作由已准备的历史计划给出，侧栏及消息覆盖顺序不变。"
     },
     "internal/app/command_routes.go:prepareTypedCommand": {
-      "digest": "48dcea2b1528874727dec369540e661a2a3941fcfec21b9b1951b096524d3664",
+      "digest": "4daee2e087d4319a38fdc563b451f2ca24bc8523a8f3809919b2995c0c5c574d",
       "kind": "execution",
-      "reason": "为具体的复制或定位目标绑定所登记的标识、原启动函数与提交函数，缺少任一项准备条件时不能交付。"
+      "reason": "只有具体意图和两个回调都存在才构造共享动作，绑定原命令标识和启动时使用的意图，保留原调用上下文。"
     },
     "internal/app/ui_command_panel.go:*App.commandFormDisabled": {
       "digest": "383977ae5c5de04ecfc7e2384cc793ad4537beb3424bcb768131e6b30efa6988",
@@ -11413,8 +11413,8 @@
     },
     "internal/app/command_domain_route.go:prepareFeatureIntent": {
       "kind": "execution",
-      "digest": "26b6d12a6958bb95a156a098d9bedbf3fd3f6e4942edfb59ec5a93a9f321a01f",
-      "reason": "为已准备的意图保留登记标识和原调用上下文，启动时建立内核、目标和释放动作，提交回调只调用该意图。"
+      "digest": "86fbc045a88923f52273f3cb0f584ecf244e469c16d0e02e3dbecf424e4a76a6",
+      "reason": "为登记的命令建立唯一的准备动作，关联原意图、执行内核及释放回调。跨功能调用上下文仍取自原意图。"
     },
     "internal/app/command_domain_route.go:readsInBackground": {
       "kind": "execution",
@@ -39118,18 +39118,18 @@
     },
     "internal/app/command_routes.go:*preparedCommand.apply": {
       "kind": "execution",
-      "digest": "1a3435ce9a2b4f591cc3b4c873489d2008c5005c2b36371987cdfc634752ab25",
-      "reason": "只接受这份准备实际启动的同一执行，拒绝缺内核、查询、无具体意图和身份不符的执行，调用前移除提交入口以防重放。"
+      "digest": "8999926160a4f5cca9303d2a7e52141947e2b6f9656fdb2f72eba36f7d916362",
+      "reason": "核对非空动作和该动作启动的原执行，拒绝错误身份、未绑定或查询。在调用前清空共享的执行身份与提交回调，任何副本均不能再次提交。"
     },
     "internal/app/command_routes.go:*preparedCommand.readyFor": {
       "kind": "execution",
-      "digest": "ce83f85d8af5d695d575f6240d659cbe28a2098fe2a68a1545ab0168874e1e51",
-      "reason": "只判断命令标识与两项回调是否完整且仍可使用，不创建执行或发布结果。"
+      "digest": "a7be052253e0e5e7d3c712e32d3f49186c6eed5649d2668e60fa846c9e2acf98",
+      "reason": "只允许标识与登记一致、动作存在、启动及提交回调都尚未使用的准备对象启动。"
     },
     "internal/app/command_routes.go:*preparedCommand.start": {
       "kind": "execution",
-      "digest": "bb9fb3dba323cebc74bec92a550654e4689bec7c63109ba7a8db021f5eea19ea",
-      "reason": "登记标识与待启动命令一致时才调用准备好的启动函数，成功后移除启动入口，只保留本次执行供提交核对。"
+      "digest": "2c419b057a1c714c40bc84d5c877ed4458b2fc4b0ee353ed1f2f789c7a9bbb57",
+      "reason": "进入启动回调前先收回共享入口，失败时恢复它，成功时只保存本次启动的执行。复制外层值和回调重入都不能多启动一次。"
     },
     "internal/app/compare_checkpoint.go:*pageInputs.setComparisonInputs": {
       "kind": "execution",

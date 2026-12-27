@@ -33,32 +33,41 @@ type commandInvocation struct {
 // A preparation belongs to one registered command. Its private callbacks
 // must not run for another command or a different execution of the same one.
 type preparedCommand struct {
-	id         string
 	invocation commandInvocation
-	begin      func(cmdexec.Result) (*cmdexec.Execution, error)
-	run        func(*App, *cmdexec.Execution) error
-	started    *cmdexec.Execution
+	*preparedAction
+}
+
+// Copies share the callbacks and the execution they are allowed to submit.
+// Only the UI thread can start or submit an action.
+type preparedAction struct {
+	id      string
+	begin   func(cmdexec.Result) (*cmdexec.Execution, error)
+	run     func(*App, *cmdexec.Execution) error
+	started *cmdexec.Execution
 }
 
 func (p *preparedCommand) readyFor(id string) bool {
-	return p != nil && p.id != "" && p.id == id && p.begin != nil && p.run != nil
+	return p != nil && p.preparedAction != nil && p.id != "" && p.id == id && p.begin != nil && p.run != nil
 }
 
 func (p *preparedCommand) start(result cmdexec.Result) (*cmdexec.Execution, error) {
 	if !p.readyFor(result.CommandID) {
 		return nil, fmt.Errorf("命令缺少正式执行合同")
 	}
-	e, err := p.begin(result)
+	// Start may call back into the host. Reserve the action before doing so.
+	begin := p.begin
+	p.begin = nil
+	e, err := begin(result)
 	if err != nil {
+		p.begin = begin
 		return nil, err
 	}
-	p.begin = nil
 	p.started = e
 	return e, nil
 }
 
 func (p *preparedCommand) apply(a *App, e *cmdexec.Execution) error {
-	if p == nil || e == nil || p.started != e || e.Kernel == nil || e.Observation || !e.Typed() || e.IdentityMismatch(e.Result.RequestID, p.id) {
+	if p == nil || p.preparedAction == nil || e == nil || p.started != e || e.Kernel == nil || e.Observation || !e.Typed() || e.IdentityMismatch(e.Result.RequestID, p.id) {
 		return fmt.Errorf("命令缺少正式执行合同")
 	}
 	run := p.run
@@ -70,11 +79,12 @@ func prepareTypedCommand[T any](id string, a *App, intent *T, start func(*App, c
 	if intent == nil || start == nil || apply == nil {
 		return nil, fmt.Errorf("missing concrete formal command preparation")
 	}
-	return &preparedCommand{
-		id: id, invocation: invocation,
+	action := &preparedAction{
+		id:    id,
 		begin: func(result cmdexec.Result) (*cmdexec.Execution, error) { return start(a, result, intent) },
 		run:   apply,
-	}, nil
+	}
+	return &preparedCommand{invocation: invocation, preparedAction: action}, nil
 }
 
 var formalCommandRoutes map[commandHandler]commandRoute
