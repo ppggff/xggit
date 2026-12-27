@@ -30238,8 +30238,8 @@
     },
     "internal/app/compare_checkpoint.go:captureComparisonInputs": {
       "kind": "execution",
-      "digest": "133b9e5900bf4dde068ef272c98b72a9ed4fd3758d2a6ffbe9bbb92e0ce037a9",
-      "reason": "保存比较两端输入和查找草稿，用比较状态提供的输入副本保留未提交内容。"
+      "digest": "ae02d91b3ab3c33092c0cf2cc2b794ab7146df087199dca53541e47c560b1c52",
+      "reason": "通过登记的输入检查点读取当前比较的保存值，将三个字段写入原位置，不替换页面实例。"
     },
     "internal/app/compare_checkpoint.go:capturePageComparison": {
       "kind": "execution",
@@ -30248,8 +30248,8 @@
     },
     "internal/app/compare_checkpoint.go:coveredPage": {
       "kind": "execution",
-      "digest": "19e1b91e9444fa28a7341a76ab2880848f79e6b25c278db687850d983722039c",
-      "reason": "比较访问只在底页快照副本更新两端输入和比较选项，并保留底页原有的仅比较标志。"
+      "digest": "57979db9d64d6276f979f95876524fa92904c34198f1a7edfa3b1308e213ec0e",
+      "reason": "临时查看覆盖比较时先复制原页面的输入，再只覆盖比较字段和展示选项，保留原页提交列表和仅比较项设置。"
     },
     "internal/app/compare_checkpoint.go:decodeComparisonInputs": {
       "kind": "execution",
@@ -30273,8 +30273,8 @@
     },
     "internal/app/compare_checkpoint.go:installComparisonInputs": {
       "kind": "execution",
-      "digest": "6a891c3ddb7caf60f92e994aada5058e129dd8b499985aaf7dd6d2facce986d6",
-      "reason": "页面草稿阶段通过比较功能的 RestoreInputs 还原输入，不提交跳转。"
+      "digest": "d238fda7031d2cb14c98cc552fe52b98ea546a8ce9f8a3af33a15eb0799707e4",
+      "reason": "恢复适配器用原来的三个值构造比较输入，通过该页的不可变状态方法整体装上，不执行查询或切换命令。"
     },
     "internal/app/compare_checkpoint.go:installEndComparisonVisit": {
       "kind": "execution",
@@ -39130,6 +39130,11 @@
       "kind": "execution",
       "digest": "bb9fb3dba323cebc74bec92a550654e4689bec7c63109ba7a8db021f5eea19ea",
       "reason": "登记标识与待启动命令一致时才调用准备好的启动函数，成功后移除启动入口，只保留本次执行供提交核对。"
+    },
+    "internal/app/compare_checkpoint.go:*pageInputs.setComparisonInputs": {
+      "kind": "execution",
+      "digest": "394ee3827b4b8123d8270183f5d821dd3ed08ed29959ef6e080ea24dec0b7a86",
+      "reason": "只将比较查找条件和两端输入复制到给定的平铺记录，不修改运行中的页面或提交命令。"
     }
   },
   "commands": {

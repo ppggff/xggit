@@ -18016,8 +18016,6 @@ state
 -       "Regexp": false
 -      },
 -      "inputDrafts": {
--       "CompareA": "",
--       "CompareB": "",
 -       "Text": "",
 -       "Kind": "提交",
 -       "Path": "",
@@ -18033,6 +18031,8 @@ state
 -        "Until": ""
 -       },
 -       "FiltersOpen": false,
+-       "CompareA": "",
+-       "CompareB": "",
 -       "SearchRecordsOpen": false,
 -       "SearchRecordsFilter": ""
 -      },

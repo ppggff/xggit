@@ -8,12 +8,18 @@ import (
 	"xggit/internal/workspacesnapshot"
 )
 
+// The two endpoints follow the history fields in inputDrafts.
+func (v *pageInputs) setComparisonInputs(saved compare.SavedInputs) {
+	v.ComparisonFind, v.CompareA, v.CompareB = saved.ComparisonFind, saved.CompareA, saved.CompareB
+}
+
 func captureComparisonInputs(p *page, v *pageInputs) {
-	v.savedComparisonInputs = p.compare.Inputs().Save()
+	v.setComparisonInputs(p.compare.Inputs().Save())
 }
 
 func installComparisonInputs(p *page, v *pageInputs) {
-	p.compare = p.compare.WithInputs(compare.RestoreInputs(v.savedComparisonInputs))
+	saved := compare.SavedInputs{ComparisonFind: v.ComparisonFind, CompareA: v.CompareA, CompareB: v.CompareB}
+	p.compare = p.compare.WithInputs(compare.RestoreInputs(saved))
 }
 
 func encodeComparisonInputs(v *pageInputs, out *workspacesnapshot.AppPageInputs) {
@@ -61,7 +67,7 @@ func coveredPage(p *page) (savedPage, bool) {
 		v := *p.compared
 		if v.Inputs != nil {
 			inputs := *v.Inputs
-			inputs.savedComparisonInputs = p.compare.Inputs().Save()
+			inputs.setComparisonInputs(p.compare.Inputs().Save())
 			v.Inputs = &inputs
 		}
 		// The commits that are listed belong to what was shown before the visit.

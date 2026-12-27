@@ -8,7 +8,6 @@ import (
 	"xggit/internal/feature/activity"
 	"xggit/internal/feature/blame"
 	"xggit/internal/feature/catalog"
-	"xggit/internal/feature/compare"
 	"xggit/internal/feature/connections"
 	"xggit/internal/feature/logs"
 	"xggit/internal/feature/navigator"
@@ -26,22 +25,22 @@ import (
 )
 
 type pageInputs struct {
-	EditingTerm string                        `json:",omitempty"`
-	Find        workspacesnapshot.AppListFind `json:",omitzero"`
-	savedComparisonInputs
+	EditingTerm                                string                        `json:",omitempty"`
+	Find                                       workspacesnapshot.AppListFind `json:",omitzero"`
+	ComparisonFind                             workspacesnapshot.AppListFind `json:",omitzero"`
 	Text, Kind, Path, Since, Until, FileFilter string
 	Regexp, Follow                             bool
 	Filters                                    []gitread.HistoryFilter
 	FilterDraft                                gitread.HistoryFilter
 	FiltersOpen                                bool
 	ConditionsHidden                           bool `json:",omitempty"`
+	CompareA, CompareB                         string
 	savedSearchPanel
 }
 type savedTag = tag.Saved
 type savedBlame = blame.Saved
 type savedMatches = search.Saved
 type savedSearchPanel = search.SavedPanel
-type savedComparisonInputs = compare.SavedInputs
 type pageReading struct {
 	SourceDigest     string  `json:",omitempty"`
 	DiffDigest       string  `json:",omitempty"`
