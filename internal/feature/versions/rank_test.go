@@ -132,7 +132,7 @@ func TestCandidateDataBoundsPathIdentityAndLiteralRanking(t *testing.T) {
 		}
 	}
 	for _, entries := range [][]gitread.File{{{Path: "same"}, {Path: "same"}}, {{Path: strings.Repeat("x", pathBytes+1)}}} {
-		if _, err := list(context.Background(), entries, Source{}, "fixed"); err == nil {
+		if got, err := list(context.Background(), entries, Source{}, "fixed"); err == nil || got.candidates != nil {
 			t.Fatal("invalid snapshot accepted")
 		}
 	}

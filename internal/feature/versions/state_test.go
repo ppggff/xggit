@@ -1052,8 +1052,8 @@ func TestTheBytesOfAListingAreLimited(t *testing.T) {
 	if v, err := list(t.Context(), files, Source{}, "revision"); err != nil || len(v.candidates) != len(files) {
 		t.Error(len(v.candidates), err)
 	}
-	if _, err := list(t.Context(), append(files, gitread.File{Path: "a"}), Source{}, "revision"); err == nil {
-		t.Error("one byte too many")
+	if v, err := list(t.Context(), append(files, gitread.File{Path: "a"}), Source{}, "revision"); err == nil || v.candidates != nil {
+		t.Error("one byte too many", len(v.candidates), err)
 	}
 }
 

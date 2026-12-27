@@ -280,7 +280,11 @@ func TestDocument(t *testing.T) {
 }
 
 func TestMatches(t *testing.T) {
-	hits := []gitread.Match{{Path: "a,\"\tfile.go", Line: 7, Text: "中文,\"quoted\"\t"}, {Path: "b.go", Line: 8, Text: "second"}}
+	// The selected row exercises quoting in both CSV and JSON.
+	hits := []gitread.Match{
+		{Path: "b.go", Line: 8, Text: "second"},
+		{Path: "a,\"\tfile.go", Line: 7, Text: "中文,\"quoted\"\t"},
+	}
 	h := &fakeHost{source: page(func(s *Source) {
 		s.Kind = "search"
 		s.Matches = &Matches{Revision: "version", Text: "applied", Regexp: true, Rows: func(selected bool) []gitread.Match {
@@ -295,7 +299,11 @@ func TestMatches(t *testing.T) {
 		t.Fatal(err)
 	}
 	rows, err := csv.NewReader(strings.NewReader(content(t, x))).ReadAll()
-	want := [][]string{{"repo", "revision", "query", "regexp", "path", "line", "text"}, {"/repo", "version", "applied", "true", hits[0].Path, "7", hits[0].Text}, {"/repo", "version", "applied", "true", "b.go", "8", "second"}}
+	want := [][]string{
+		{"repo", "revision", "query", "regexp", "path", "line", "text"},
+		{"/repo", "version", "applied", "true", "b.go", "8", "second"},
+		{"/repo", "version", "applied", "true", hits[1].Path, "7", hits[1].Text},
+	}
 	if err != nil || !reflect.DeepEqual(rows, want) || x.Name != "xggit-code-search.csv" {
 		t.Error(rows, err, x.Name)
 	}
