@@ -87,10 +87,14 @@ func TestFavoriteForwardPairedColdInstallKeepsPayloadOrderAndDraft(t *testing.T)
 				args = referenceMenuInput{Kind: "branch", Target: "b", Direction: "first"}
 			}
 			var saved favorites.Change
+			beforeRequests := a.commands.Len()
 			favoritesThrough(t, func(h favorites.Host) favorites.Host { return lostFavorites{h, &saved} })
 			r := a.ExecuteUICommand(a.pageCommandRequest(id, string(cmdexec.EncodeArgs(args))))
 			if r.Status != "failed" || !strings.Contains(r.Error.Message, "simulated process loss") || len(r.Receipts) != 0 || cmdkernel.Key(a.prefs.Stars) != beforeStars || !reflect.DeepEqual(beforeUndo, saveUndo(s.undo.Entries(false))) {
 				t.Fatal("private pair published a speculative model", r.Status, r.Error)
+			}
+			if a.commands.Len() != beforeRequests+1 || a.commands.LatestID() != r.RequestID {
+				t.Fatal("saving the private pair started a second command")
 			}
 			change := saved
 			b := coldFavoriteState(t, a)

@@ -227,10 +227,13 @@ func TestAChangeIsForTheStateItWasPreparedFor(t *testing.T) {
 
 func TestSelectingShowsTheSourceOfAnEntry(t *testing.T) {
 	h := newHost(t)
-	h.show(SavedWindow{Window: Window{Open: true, Section: Connections, Selected: NewEntry}})
+	h.show(SavedWindow{Window: Window{Open: true, Section: Connections, Selected: NewEntry, Query: "raw filter", ProfileSelected: "connection/server"}})
 	session := h.engine.State.Session()
 	h.run(t, "catalog.select", `{"repository":"alpha","mode":"repositories"}`)
 	w := h.engine.State.Shown()
+	if w.Query != "raw filter" || w.ProfileSelected != "connection/server" {
+		t.Error("choosing a repository replaced a filter or profile", w)
+	}
 	if w.Selected != "a-main" || w.Section != Repositories || h.engine.State.drafts["a-main"].Path != "/alpha" || h.engine.State.Session() == session {
 		t.Fatal(w, h.engine.State.drafts)
 	}
@@ -486,8 +489,16 @@ func TestEntriesInTheOrderOfTheCatalog(t *testing.T) {
 		{"", "normal", "custom", "gamma beta alpha "}, {"文件", "normal", "custom", "gamma "}, {"HOST", "normal", "name", "gamma "}, {"G\n/ALPHA", "normal", "name", "alpha "}, {"alpha-2", "all", "name", ""},
 	} {
 		c.Sort = x.order
-		if got := names(Entries(c, x.query, x.mode)); got != x.want {
+		before := c.Clone()
+		rows := Entries(c, x.query, x.mode)
+		if got := names(rows); got != x.want {
 			t.Errorf("%+v: %s", x, got)
+		}
+		if len(rows) > 0 {
+			rows[0].Name = "changed"
+		}
+		if !reflect.DeepEqual(c, before) {
+			t.Fatal("read-only sort/filter mutated input")
 		}
 	}
 	for id, e := range c.Entries {

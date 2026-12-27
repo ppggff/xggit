@@ -77,6 +77,19 @@ func TestThemeReadTracksPreviewSavedEditsAndFallbacks(t *testing.T) {
 }
 
 func TestThemeWidgetColorOnlyForMatchingPalette(t *testing.T) {
+	for _, choice := range colors.Builtin {
+		a := &App{prefs: defaults()}
+		a.prefs.Theme = choice.ID
+		a.refreshTheme()
+		ui.NewTester(func(c *ui.Context) {
+			c.SetTheme(a.colors.Theme())
+			actual, plain := a.paint(c), colors.Palette{}.In(c.Theme())
+			if actual.Icon("branch") != plain.Icon("branch") || actual.Widget("input.border") != plain.Widget("input.border") || actual.Decorated("input.border") != plain.Decorated("input.border") {
+				t.Fatal("built-in value projection changed when attaching its Core owner", choice.ID)
+			}
+		}, 420, 280)
+	}
+
 	a := paletteObservationApp("custom")
 	a.prefs.CustomThemes[a.prefs.Theme].Colors["widget.icon"] = "#102030"
 	a.refreshTheme()

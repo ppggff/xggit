@@ -24,7 +24,7 @@ func replace(ctx context.Context, path string, produce func(context.Context, io.
 }
 
 func TestFileIsReplacedWholeOrNotAtAll(t *testing.T) {
-	for _, mode := range []string{"success", "producer-error", "cancel", "cancel-before", "directory"} {
+	for _, mode := range []string{"success", "shorter", "producer-error", "cancel", "cancel-before", "directory"} {
 		t.Run(mode, func(t *testing.T) {
 			dir := t.TempDir()
 			path := filepath.Join(dir, "out.bin")
@@ -43,6 +43,9 @@ func TestFileIsReplacedWholeOrNotAtAll(t *testing.T) {
 			sentinel := errors.New("fixture write failure")
 			called := false
 			data := bytes.Repeat([]byte{0, 255, 'x', '\n'}, 50000)
+			if mode == "shorter" {
+				data = []byte("short")
+			}
 			err := replace(ctx, path, func(ctx context.Context, w io.Writer) error {
 				called = true
 				if _, err := w.Write(data); err != nil {
@@ -56,7 +59,7 @@ func TestFileIsReplacedWholeOrNotAtAll(t *testing.T) {
 				}
 				return nil
 			})
-			if mode == "success" {
+			if mode == "success" || mode == "shorter" {
 				if err != nil {
 					t.Fatal(err)
 				}

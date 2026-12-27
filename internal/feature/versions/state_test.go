@@ -287,6 +287,15 @@ func TestFilterAndSelect(t *testing.T) {
 	if want := []string{"src/main.go", "src/main_test.go"}; !slices.Equal(f.c.State.Paths(), want) {
 		t.Error(f.c.State.Paths())
 	}
+	paths, rows := f.c.State.Paths(), f.window().Rows
+	if len(rows) != 2 || len(rows[0].HeadMatches) == 0 || len(paths) != 2 {
+		t.Fatal("missing highlighted files", rows)
+	}
+	first := rows[0].HeadMatches[0]
+	paths[0], rows[0].Path, rows[0].HeadMatches[0] = "changed", "changed", -1
+	if next := f.window().Rows; f.c.State.Paths()[0] != "src/main.go" || next[0].Path != "src/main.go" || next[0].HeadMatches[0] != first {
+		t.Fatal("the visible list shares paths or highlights with the picker")
+	}
 	f.refuses("select", `{"path":"docs/readme.md"}`, "当前候选中没有此路径，请先调整查询")
 	f.refuses("select", `{"path":"src/other.go"}`, "此版本没有该文件路径")
 	f.refuses("select", `{"path":"../main.go"}`, "")
@@ -561,6 +570,15 @@ func TestSaving(t *testing.T) {
 			t.Errorf("another %s: %+v", name, s.view)
 		}
 		f.front.commit, f.front.files = commit, files
+	}
+
+	empty := v
+	empty.Query = "absent"
+	f.c.Restore(f.fakeHost, empty)
+	f.run("load", `{}`)
+	f.Finish(t)
+	if s := f.c.State.Summary(); !s.Loaded || s.Matched != 0 || s.Row != -1 || s.Selected != "" {
+		t.Fatal("empty filtered snapshot retained a hidden target", s)
 	}
 
 	// Searching again starts a new list.

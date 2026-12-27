@@ -76,7 +76,8 @@ func TestSearchRecordsDeduplicateBoundAndKeepFavoritesAcrossReload(t *testing.T)
 	first := search.Record{Worktree: r.Path, Mode: "history", Query: gitread.Query{Text: "first", Kind: "作者", Tips: []string{"tip"}}}
 	a.rememberSearch(r, first)
 	id := a.prefs.Searches[r.Common][0].ID
-	a.prefs.Searches[r.Common][0].Starred = true
+	a.sessions = workspacenav.Of(&session{repo: r, pages: workspacenav.Of(newPage(r, "history", "history"))})
+	preferenceRun(t, a, "search.record.manage", preferenceExample{Mode: "star", Target: id})
 	for i := 0; i < 35; i++ {
 		v := first
 		v.Query.Text = fmt.Sprint(i)
@@ -97,6 +98,11 @@ func TestSearchRecordsDeduplicateBoundAndKeepFavoritesAcrossReload(t *testing.T)
 	loaded.load()
 	if len(loaded.prefs.Searches[r.Common]) != 31 || !loaded.prefs.Searches[r.Common][0].Starred {
 		t.Fatal("reload lost searches")
+	}
+	loaded.sessions = workspacenav.Of(&session{repo: r, pages: workspacenav.Of(newPage(r, "history", "history"))})
+	preferenceRun(t, loaded, "search.record.manage", preferenceExample{Mode: "delete", Target: id})
+	if len(loaded.prefs.Searches[r.Common]) != 30 {
+		t.Fatal("delete")
 	}
 	other := &gitread.Repo{Path: "/other", Common: "/other/.git"}
 	a.rememberSearch(other, search.Record{Worktree: "/other", Query: gitread.Query{Text: "other"}})

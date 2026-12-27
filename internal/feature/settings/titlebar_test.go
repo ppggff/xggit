@@ -40,6 +40,16 @@ func TestTheTitleBarIsSavedAtOnce(t *testing.T) {
 
 func TestTheTitleBarIsNotSavedOverOtherSettings(t *testing.T) {
 	off := false
+	probe := newHost()
+	prepared, err := prepareMotion(probe, Motion{Enabled: &off})
+	if err != nil {
+		t.Fatal(err)
+	}
+	off = true
+	if prepared.(*bar).after.Motion {
+		t.Fatal("preparation borrowed caller boolean")
+	}
+	off = false
 	for name, c := range map[string]struct {
 		change func(*fakeHost)
 		code   string

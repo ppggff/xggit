@@ -48,6 +48,7 @@ func TestRequestWaitsForWhatItWasMadeFor(t *testing.T) {
 	}{
 		"page":               {files, history(), true},
 		"repository":         {list, history(), true},
+		"invalid key":        {asked("files", "page/never/invalid"), history(), false},
 		"other page":         {files, with(func(p *Place) { p.Page = "q" }), false},
 		"list on other page": {list, with(func(p *Place) { p.Page = "q" }), true},
 		"list with no page":  {list, with(func(p *Place) { p.Page = "" }), true},
