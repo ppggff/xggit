@@ -1,6 +1,7 @@
 package commandaudit
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -44,14 +45,34 @@ func TestValueRulesKeepToValues(t *testing.T) {
 }
 
 func TestValueRulesAreReviewed(t *testing.T) {
-	for file, want := range map[string]bool{"internal/preferences/values.go": true, "internal/bookmark/bookmark.go": true, "internal/avatar/settings.go": true, "internal/avatar/avatar.go": false, "internal/sourceaccess/source.go": true, "internal/rowset/x.go": true, "internal/tablecolumns/x.go": true, "internal/refname/x.go": true, "internal/searchterm/x.go": true, "internal/filecontent/x.go": true, "internal/commandschema/x.go": true} {
-		r := scanned(t, map[string]string{file: "package x\nfunc Rule() int { return 1 }\n"})
+	cases := []struct {
+		file string
+		want bool
+	}{
+		{"internal/preferences/values.go", true},
+		{"internal/bookmark/bookmark.go", true},
+		{"internal/avatar/settings.go", true},
+		{"internal/avatar/avatar.go", false},
+		{"internal/sourceaccess/source.go", true},
+		{"internal/rowset/x.go", true},
+		{"internal/tablecolumns/x.go", true},
+		{"internal/refname/x.go", true},
+		{"internal/searchterm/x.go", true},
+		{"internal/filecontent/x.go", true},
+		{"internal/commandschema/x.go", true},
+	}
+	files := map[string]string{}
+	for i, tc := range cases {
+		files[tc.file] = fmt.Sprintf("package x\nfunc Rule%d() int { return 1 }\n", i)
+	}
+	r := scanned(t, files)
+	for _, tc := range cases {
 		found := false
 		for _, f := range r.Functions {
-			found = found || strings.HasPrefix(f.Key, file+":") && f.Boundary != ""
+			found = found || strings.HasPrefix(f.Key, tc.file+":") && f.Boundary != ""
 		}
-		if found != want {
-			t.Error(file, found)
+		if found != tc.want {
+			t.Error(tc.file, found)
 		}
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"xggit/internal/appexec"
@@ -453,31 +454,37 @@ func TestRestartSnapshotInstallationDoesNotReplayOrApplyDraft(t *testing.T) {
 	}
 }
 func TestRestartQuitVetoDeadlineReleasesRequestAndRetainsWindow(t *testing.T) {
-	a, host, service, q, _ := restartCommandFixture(t)
-	r := a.ExecuteUICommand(a.pageCommandRequest("app.restart", `{}`))
-	if r.Status != "accepted" {
-		t.Fatal(r.Status, r.Error)
-	}
-	late := host.callback
-	select {
-	case settle := <-q:
-		settle()
-	case <-time.After(17 * time.Second):
-		t.Fatal("quit veto stranded original root")
-	}
-	got := mustUICommandResult(t, a, r.RequestID)
-	if got.Status != "failed" || got.Error == nil || got.Error.Code != "restart_quit_not_completed" || a.closing || a.restarts.Pending() || service.calls != 0 || host.callback != nil {
-		t.Fatal("quit veto did not release retained window", got.Status, got.Error)
-	}
-	// Reading a result brings its token up to date, so look at what was kept.
-	kept := a.commands.Execution(r.RequestID).Result.AfterToken
-	if a.error != "退出未完成，当前窗口已保留" || kept != a.uiStateToken() {
-		t.Fatal("the window does not say why it stayed", a.error, kept, a.uiStateToken())
-	}
-	late()
-	if service.calls != 0 {
-		t.Fatal("late quit replayed expired request")
-	}
+	synctest.Test(t, func(t *testing.T) {
+		a, host, service, q, _ := restartCommandFixture(t)
+		start := time.Now()
+		r := a.ExecuteUICommand(a.pageCommandRequest("app.restart", `{}`))
+		if r.Status != "accepted" {
+			t.Fatal(r.Status, r.Error)
+		}
+		late := host.callback
+		select {
+		case settle := <-q:
+			if elapsed := time.Since(start); elapsed != 15*time.Second {
+				t.Fatalf("unexpected deadline after %v", elapsed)
+			}
+			settle()
+		case <-time.After(17 * time.Second):
+			t.Fatal("quit veto stranded original root")
+		}
+		got := mustUICommandResult(t, a, r.RequestID)
+		if got.Status != "failed" || got.Error == nil || got.Error.Code != "restart_quit_not_completed" || a.closing || a.restarts.Pending() || service.calls != 0 || host.callback != nil {
+			t.Fatal("quit veto did not release retained window", got.Status, got.Error)
+		}
+		// Reading a result brings its token up to date, so look at what was kept.
+		kept := a.commands.Execution(r.RequestID).Result.AfterToken
+		if a.error != "退出未完成，当前窗口已保留" || kept != a.uiStateToken() {
+			t.Fatal("the window does not say why it stayed", a.error, kept, a.uiStateToken())
+		}
+		late()
+		if service.calls != 0 {
+			t.Fatal("late quit replayed expired request")
+		}
+	})
 }
 
 func TestRestartCanceledContextAtQuitReleasesWithoutCallingLauncher(t *testing.T) {

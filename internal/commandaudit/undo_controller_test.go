@@ -1,6 +1,7 @@
 package commandaudit
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -20,10 +21,18 @@ func TestUndoStateHasOnlyItsPublishers(t *testing.T) {
 		{"v.stack.Normalized()", "by Normalized"},
 		{"v.stack.Summary()", ""},
 	}
-	for _, sample := range samples {
-		var r Report
-		checkFeatureControllers(&r, loadControllers(t, map[string]string{
-			"internal/feature/undo/state.go": `package undo
+	var body strings.Builder
+	body.WriteString(`package app
+ import inv "xggit/internal/feature/undo"
+ type State = inv.State
+ type session struct{stack State}
+`)
+	for i, sample := range samples {
+		fmt.Fprintf(&body, "func quiet%d(v *session,ptr *State){%s}\n", i, sample.source)
+	}
+	var r Report
+	checkFeatureControllers(&r, loadControllers(t, map[string]string{
+		"internal/feature/undo/state.go": `package undo
  type State struct{}
  func (*State) Summary(){}
  func (*State) Push(){}
@@ -31,16 +40,25 @@ func TestUndoStateHasOnlyItsPublishers(t *testing.T) {
  func (*State) Linked(){}
  func (*State) Normalized(){}
  func (*State) Seal(){}`,
-			"internal/app/helper.go": `package app
- import inv "xggit/internal/feature/undo"
- type State = inv.State
- type session struct{stack State}
- func quiet(v *session,ptr *State){` + sample.source + `}`,
-		}))
-		found := strings.Join(r.Violations, "\n")
+		"internal/app/helper.go": body.String(),
+	}))
+	matched := 0
+	for i, sample := range samples {
+		owner := fmt.Sprintf(": app/helper.go:quiet%d", i)
+		var issues []string
+		for _, issue := range r.Violations {
+			if strings.HasSuffix(issue, owner) {
+				issues = append(issues, issue)
+				matched++
+			}
+		}
+		found := strings.Join(issues, "\n")
 		if sample.reason == "" && found != "" || !strings.Contains(found, sample.reason) {
 			t.Errorf("%s: %s", sample.source, found)
 		}
+	}
+	if matched != len(r.Violations) {
+		t.Error("unexpected violation outside the sample functions", r.Violations)
 	}
 }
 

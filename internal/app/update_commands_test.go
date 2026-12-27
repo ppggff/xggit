@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"xggit/internal/buildinfo"
@@ -254,22 +255,31 @@ func TestUpdateCheckRejectsMissingBackendContractAndOldToken(t *testing.T) {
 // The service can complete without returning its context error. Only the
 // retained check deadline decides whether that result may be published.
 func TestUpdateCheckExpiredServiceCannotPublishOffer(t *testing.T) {
-	a, _, q, client := updateCommandFixture(t)
-	client.check = func(ctx context.Context) (updateexec.Candidate, error) {
-		<-ctx.Done()
-		return &updateCheckFixtureCandidate{info: updateexec.Summary{Version: "1.1.0"}}, nil
-	}
-	r := a.ExecuteUICommand(a.pageCommandRequest("updates.check", `{}`))
-	select {
-	case done := <-q:
-		done()
-	case <-time.After(25 * time.Second):
-		t.Fatal("expired check never settled")
-	}
-	got := mustUICommandResult(t, a, r.RequestID)
-	if got.Status != "failed" || got.Error.Code != "update_check_failed" || updateControl(a).Checked() || updateCandidateVersion(a) != "" || len(presentationFacts(got, "update.checked")) != 0 {
-		t.Fatal("expired service became success", got.Status, got.Error)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		a, _, q, client := updateCommandFixture(t)
+		client.check = func(ctx context.Context) (updateexec.Candidate, error) {
+			<-ctx.Done()
+			return &updateCheckFixtureCandidate{info: updateexec.Summary{Version: "1.1.0"}}, nil
+		}
+		start := time.Now()
+		r := a.ExecuteUICommand(a.pageCommandRequest("updates.check", `{}`))
+		if r.Status != "accepted" {
+			t.Fatal(r.Status, r.Error)
+		}
+		select {
+		case done := <-q:
+			if elapsed := time.Since(start); elapsed != 20*time.Second {
+				t.Fatalf("unexpected deadline after %v", elapsed)
+			}
+			done()
+		case <-time.After(25 * time.Second):
+			t.Fatal("expired check never settled")
+		}
+		got := mustUICommandResult(t, a, r.RequestID)
+		if got.Status != "failed" || got.Error == nil || got.Error.Code != "update_check_failed" || updateControl(a).Checked() || updateCandidateVersion(a) != "" || len(presentationFacts(got, "update.checked")) != 0 {
+			t.Fatal("expired service became success", got.Status, got.Error)
+		}
+	})
 }
 
 func TestUpdateCheckProjectionAndRestorationNeverExecuteService(t *testing.T) {

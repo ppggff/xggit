@@ -62,6 +62,14 @@ func TestSavedPagesRetainVersionsAndWorktree(t *testing.T) {
 	s := &session{repo: r, pages: workspacenav.Restore([]*page{main, p}, 1)}
 	a := &App{sessions: workspacenav.Of(s), prefs: defaults()}
 	a.captureSessions()
+	// A saved page can point at another worktree without making that
+	// worktree the owner of the whole session.
+	only := newPage(other, "history", "history")
+	peer := &session{repo: other, pages: workspacenav.Of(only)}
+	a.restoreSession(peer, a.prefs.OpenSessions...)
+	if peer.pages.Len() != 1 || peer.current() != only {
+		t.Fatal("restored the parent session into a linked worktree")
+	}
 	fresh := &session{repo: r, pages: workspacenav.Of(newPage(r, "history", "history"))}
 	a.startup = a.startup.WithSessions(a.prefs.OpenSessions)
 	a.restoreSession(fresh)

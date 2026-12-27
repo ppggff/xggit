@@ -120,20 +120,35 @@ func TestCatalogWritePublicAppliedSearchReloadKeepsSelectionContextAndDraft(t *t
 func TestCatalogWritePublicSavedPrefixSurvivesReloadFailure(t *testing.T) {
 	a, p, ref, _ := catalogActivationFixture(t)
 	s := a.current()
-	program := filepath.Join(t.TempDir(), "validate-only-git")
-	// Validation uses repository metadata. Ref enumeration is first required
-	// only by the post-save discovery, so the durable prefix is real.
-	script := "#!/bin/sh\nfor arg in \"$@\";do if [ \"$arg\" = for-each-ref ];then printf 'owned post-save metadata failure\\n' >&2;exit 7;fi;done\nexec /usr/bin/git \"$@\"\n"
-	if err := os.WriteFile(program, []byte(script), 0700); err != nil {
-		t.Fatal(err)
-	}
+	dir := t.TempDir()
 	q := fileSelectionQueue(a)
-	r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("catalog.edit", sourceExample{Repository: ref.SourceID, Git: program})))
-	data := r.Data.(catalogWriteResult)
-	c := a.catalog.Store().Snapshot()
-	_, _, source, _ := c.Lookup(ref.SourceID)
-	if r.Status != "failed" || !data.Validated || !data.CatalogChanged || data.Reloaded != 0 || c.Executions[source.ExecutionID].Git != program || len(presentationFacts(r, "repository.validated")) != 1 || len(presentationFacts(r, "catalog.entry.configured")) != 1 || len(presentationFacts(r, "repository.reloaded")) != 0 || a.current() != s || s.current() != p {
-		t.Fatal("post-save failure lost or invented a completed prefix", r.Status, r.Error, data)
+	// Each program passes validation. Fail discovery at progressively later
+	// reads, after zero, one and two parts of the new snapshot are available.
+	for _, stage := range []string{"for-each-ref", "worktree", "stash"} {
+		program := filepath.Join(dir, "fail-"+stage)
+		script := `#!/bin/sh
+for arg in "$@"; do
+	if [ "$arg" = "` + stage + `" ]; then
+		: > "$0.hit"
+		echo 'owned post-save metadata failure' >&2
+		exit 7
+	fi
+done
+exec /usr/bin/git "$@"
+`
+		if err := os.WriteFile(program, []byte(script), 0700); err != nil {
+			t.Fatal(err)
+		}
+		r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("catalog.edit", sourceExample{Repository: ref.SourceID, Git: program})))
+		if _, err := os.Stat(program + ".hit"); err != nil {
+			t.Fatalf("did not reach %s: %v", stage, err)
+		}
+		data := r.Data.(catalogWriteResult)
+		c := a.catalog.Store().Snapshot()
+		_, _, source, _ := c.Lookup(ref.SourceID)
+		if r.Status != "failed" || !data.Validated || !data.CatalogChanged || data.Reloaded != 0 || c.Executions[source.ExecutionID].Git != program || len(presentationFacts(r, "repository.validated")) != 1 || len(presentationFacts(r, "catalog.entry.configured")) != 1 || len(presentationFacts(r, "repository.reloaded")) != 0 || a.current() != s || s.current() != p {
+			t.Fatal(stage, "post-save failure lost or invented a completed prefix", r.Status, r.Error, data)
+		}
 	}
 }
 

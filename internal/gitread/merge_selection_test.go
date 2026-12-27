@@ -94,6 +94,43 @@ func TestMergeListReadyWhileCountsRunAcrossTaskContexts(t *testing.T) {
 	}
 }
 
+// A failed line count must discard the path list both when it runs inline
+// and when an earlier selection has already handed the list to the UI.
+func TestMergeCountFailureDoesNotPublishPartialFiles(t *testing.T) {
+	repo := &Repo{Path: "/test/merge"}
+	c := Comparison{Old: strings.Repeat("a", 40), New: strings.Repeat("b", 40)}
+	b := NewBinding(Executor{})
+	b.runner = fakeGitRunner{run: func(_ context.Context, q gitQuery) gitResult {
+		if slices.Contains(q.Args, "--numstat") {
+			return gitResult{Err: ErrLimit}
+		}
+		return gitResult{Output: fmt.Appendf(nil, ":100644 100644 %s %s M\x00file\x00", c.Old, c.New)}
+	}}
+	ctx := WithBinding(t.Context(), b)
+	var cache MergeChanges
+	if files, next, err := cache.First(ctx, ctx, repo, c); !errors.Is(err, ErrLimit) || files != nil || next != nil {
+		t.Fatal("inline count failure", files, next, err)
+	}
+
+	counts := startMergeFileRead(ctx, ctx, func(ctx context.Context) ([]File, error) {
+		_, err := repo.ChangeLineStats(ctx, c)
+		return nil, err
+	})
+	defer counts.stop()
+	pending := &PendingMerge{
+		selection: ctx, repo: repo, comparison: c, configuration: b.Info().ConfigurationID,
+		paths: []File{{Path: "file", OldPath: "file", Status: "M"}}, counts: counts, releaseStats: func() {},
+	}
+	canceled, cancel := context.WithCancel(ctx)
+	cancel()
+	if files, err := cache.Complete(canceled, repo, c, pending); !errors.Is(err, context.Canceled) || files != nil {
+		t.Fatal("canceled delivery", files, err)
+	}
+	if files, err := cache.Complete(ctx, repo, c, pending); !errors.Is(err, ErrLimit) || files != nil || len(cache.entries) != 0 {
+		t.Fatal("deferred count failure", files, err)
+	}
+}
+
 func TestEarlyMergeListChecksBothObjectsOfRename(t *testing.T) {
 	for _, size := range []int{40, 64} {
 		oldID, newID, zero := strings.Repeat("a", size), strings.Repeat("b", size), strings.Repeat("0", size)

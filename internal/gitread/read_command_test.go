@@ -32,13 +32,14 @@ func (w *stalledWriter) Write(p []byte) (int, error) {
 // readCommands runs the same script as local Git and as the SSH client.
 func readCommands(t *testing.T, script string) map[string]func(context.Context) *readCommand {
 	t.Helper()
+	work := t.TempDir()
 	program := filepath.Join(t.TempDir(), "program")
 	if err := os.WriteFile(program, []byte("#!/bin/sh\n"+script+"\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	return map[string]func(context.Context) *readCommand{
 		"local": func(ctx context.Context) *readCommand {
-			return command(WithExecutor(ctx, Executor{Executable: program, Path: program}), t.TempDir(), "version")
+			return command(WithExecutor(ctx, Executor{Executable: program, Path: program}), work, "version")
 		},
 		"ssh": func(ctx context.Context) *readCommand {
 			return sshCommand(ctx, SSHConfig{Host: "fixture", client: program}, remoteRequest{Op: "git", Args: []string{"version"}})
@@ -49,6 +50,7 @@ func readCommands(t *testing.T, script string) map[string]func(context.Context) 
 func TestReadCommandFinishesOutputAfterNormalExit(t *testing.T) {
 	for name, start := range readCommands(t, "printf output; printf warning >&2") {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			cmd := start(t.Context())
 			stdout, stderr := &stalledWriter{}, &stalledWriter{}
 			cmd.Stdout, cmd.Stderr = stdout, stderr
@@ -59,6 +61,7 @@ func TestReadCommandFinishesOutputAfterNormalExit(t *testing.T) {
 	}
 	for name, start := range readCommands(t, "(/bin/sleep 0.4; printf late) &\nprintf early-") {
 		t.Run(name+"/inherited", func(t *testing.T) {
+			t.Parallel()
 			if out, err := start(t.Context()).Output(); err != nil || string(out) != "early-late" {
 				t.Fatal("output after exit was dropped", err, string(out))
 			}
@@ -73,6 +76,7 @@ func TestReadCommandCancelStopsWaitingForInheritedPipes(t *testing.T) {
 	} {
 		for name, start := range readCommands(t, script) {
 			t.Run(name+"/"+state, func(t *testing.T) {
+				t.Parallel()
 				ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 				defer cancel()
 				began := time.Now()
@@ -95,6 +99,7 @@ func TestReadCommandCancelStopsWaitingForInheritedPipes(t *testing.T) {
 func TestReadCommandCancelReleasesCallerPipes(t *testing.T) {
 	for name, start := range readCommands(t, "/bin/sleep 15 &\nprintf partial\nwait") {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 			defer cancel()
 			cmd := start(ctx)

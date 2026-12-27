@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -18,6 +19,12 @@ func TestPublicNumbersSurviveBusinessRestore(t *testing.T) {
 	legacy.Comments["shared"] = Comment{ID: "shared", Thread: "shared", Body: "old question"}
 	legacy.Comments["reply"] = Comment{ID: "reply", Thread: "shared", Parent: "shared", Body: "old reply"}
 	legacy.Drafts["draft"] = Draft{ID: "draft", Space: "two", Body: "unpublished"}
+	legacy.Grants["reader"] = Grant{ID: "reader", Space: "one", CLIAccess: CLIRead}
+	legacy.Authors = map[string]CLIAuthor{}
+	for i := range 16 {
+		id := fmt.Sprintf("writer-%02d", i)
+		legacy.Authors[id] = CLIAuthor{ID: id, ClientID: "reader", Hash: Hash(id)}
+	}
 	path := filepath.Join(dir, StorageFile)
 	writeLegacy := func() {
 		t.Helper()
@@ -51,6 +58,15 @@ func TestPublicNumbersSurviveBusinessRestore(t *testing.T) {
 	if len(seen) != 4 || seen[0] || s.PublicNumber("one", "comment", "shared") != 0 {
 		t.Fatal("legacy object identities collided or crossed repositories", todo, thread, root, reply)
 	}
+	authors := s.MentionableAuthors("one")
+	if len(authors) != len(legacy.Authors) || len(s.MentionableAuthors("two")) != 0 {
+		t.Fatal("mention candidates crossed repositories", authors)
+	}
+	for i, author := range authors {
+		if author.Number == 0 || i > 0 && authors[i-1].Number >= author.Number {
+			t.Fatal("mention candidates out of public number order", authors)
+		}
+	}
 	appendTodo := func(id string) uint64 {
 		t.Helper()
 		next := s.Snapshot()
@@ -70,6 +86,9 @@ func TestPublicNumbersSurviveBusinessRestore(t *testing.T) {
 	s = open()
 	if got, err := s.PublicIdentity(); got != instance || err != nil {
 		t.Fatal(got, err)
+	}
+	if got := s.MentionableAuthors("one"); !slices.Equal(got, authors) {
+		t.Fatal("restore changed the numbered mention candidates", got)
 	}
 	if s.PublicNumber("two", "todo", "after-snapshot") != 0 || s.PublicNumber("one", "todo", "shared") != todo ||
 		s.PublicNumber("two", "thread", "shared") != thread || s.PublicNumber("two", "comment", "shared") != root ||

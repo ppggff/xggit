@@ -230,11 +230,7 @@ func TestReviewScopeNamesExistingFiles(t *testing.T) {
 // A reviewed name that no function has any more hides that its successor is
 // not reviewed.
 func TestReviewScopeNamesExistingFunctions(t *testing.T) {
-	root, err := FindRoot(".")
-	if err != nil {
-		t.Fatal(err)
-	}
-	r, err := Scan(root)
+	r, err := repositoryReport()
 	if err != nil {
 		t.Fatal(err)
 	}

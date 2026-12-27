@@ -156,11 +156,18 @@ func TestLocalUpdateDetectsAndInstallsSignedSameVersionBuild(t *testing.T) {
 		if bundle == candidate {
 			commands = append(commands, "-c", "Set CFBundleVersion 2")
 			executable := filepath.Join(bundle, "Contents/MacOS")
-			testBinary, err := os.Executable()
-			if err != nil {
+			// Both signed executables need the running architecture. Keep their
+			// size independent of the test suite and coverage instrumentation.
+			dir := t.TempDir()
+			if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\nfunc main() {}\n"), 0600); err != nil {
 				t.Fatal(err)
 			}
-			binary, err := os.ReadFile(testBinary)
+			build := exec.Command(filepath.Join(runtime.GOROOT(), "bin", "go"), "build", "-o", "program", "main.go")
+			build.Dir = dir
+			if output, err := build.CombinedOutput(); err != nil {
+				t.Fatalf("build update fixture: %v: %s", err, output)
+			}
+			binary, err := os.ReadFile(filepath.Join(dir, "program"))
 			if err != nil {
 				t.Fatal(err)
 			}

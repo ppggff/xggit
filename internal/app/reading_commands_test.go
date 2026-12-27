@@ -20,36 +20,11 @@ import (
 func readingFixture(t *testing.T, objectFormat ...string) (*App, *page, func(cmdexec.Result) cmdexec.Result) {
 	t.Helper()
 	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
-	dir := t.TempDir()
-	git := func(args ...string) {
-		t.Helper()
-		cmd := exec.Command("git", append([]string{"-C", dir, "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"}, args...)...)
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatal(args, err, string(out))
-		}
+	format := ""
+	if len(objectFormat) != 0 {
+		format = objectFormat[0]
 	}
-	initArgs := []string{"init"}
-	if len(objectFormat) > 0 {
-		initArgs = append(initArgs, "--object-format="+objectFormat[0])
-	}
-	git(initArgs...)
-	git("config", "user.name", "Reading Fixture")
-	git("config", "user.email", "reading@example.test")
-	os.MkdirAll(filepath.Join(dir, "deep/nested"), 0700)
-	for name, body := range map[string]string{"README.md": "# First\n", "other.txt": "old\n", "deep/nested/你好 file.go": "package main\n"} {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := os.Symlink("deep", filepath.Join(dir, "linked")); err != nil {
-		t.Fatal(err)
-	}
-	git("add", ".")
-	git("commit", "-m", "First")
-	os.WriteFile(filepath.Join(dir, "README.md"), []byte("# Second\n\nhello\n"), 0600)
-	os.WriteFile(filepath.Join(dir, "other.txt"), []byte("new\n"), 0600)
-	git("commit", "-am", "Second")
-	return openReadingFixture(t, dir)
+	return openReadingFixture(t, readingRepository(t, format))
 }
 
 func openReadingFixture(t *testing.T, dir string) (*App, *page, func(cmdexec.Result) cmdexec.Result) {
@@ -62,15 +37,8 @@ func openReadingFixture(t *testing.T, dir string) (*App, *page, func(cmdexec.Res
 	a := &App{prefs: defaults(), actions: operation.New(), uiPost: func(fn func()) { queue <- fn }}
 	p := newPage(r, "history", "history")
 	s := &session{commandEpoch: historyCommandIdentity.Add(1), repo: r, pages: workspacenav.Of(p)}
-	if s.current() == nil {
-		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
-	}
-	s.current().sidebar = s.current().sidebar.WithCollapsed(map[string]bool{})
-	if s.current() == nil {
-		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
-	}
-	s.current().timeline = s.current().timeline.WithIncluded(map[string]bool{})
-	s.current().timeline = s.current().timeline.WithHidden(map[string]bool{})
+	p.sidebar = p.sidebar.WithCollapsed(map[string]bool{})
+	p.timeline = p.timeline.WithIncluded(map[string]bool{}).WithHidden(map[string]bool{})
 	a.sessions = workspacenav.Of(s)
 	t.Cleanup(func() { s.stop(); a.openJob.Stop() })
 	a.refreshTheme()

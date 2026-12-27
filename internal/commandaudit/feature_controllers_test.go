@@ -6,7 +6,6 @@ import (
 	"go/parser"
 	"go/token"
 	"maps"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -19,11 +18,10 @@ import (
 // and methods the rules name.
 func loadControllers(t *testing.T, sources map[string]string) []*appsource.Package {
 	t.Helper()
-	root := t.TempDir()
 	results := map[string]string{
 		"Engine.Manager": "*selfupdate.Manager", "Store.CaptureMaintenance": "MaintenanceScope", "Store.CaptureExport": "ExportSnapshot", "MaintenanceScope.Prepare": "*MaintenanceLease",
 	}
-	files := map[string]string{"go.mod": "module xggit\n\ngo 1.27\n"}
+	files := map[string]string{}
 	for name := range openings {
 		dot := strings.LastIndex(name, ".")
 		file := strings.TrimPrefix(name[:dot], "xggit/") + "/open.go"
@@ -70,14 +68,17 @@ func loadControllers(t *testing.T, sources map[string]string) []*appsource.Packa
 		}
 		files[dir+"/"+strings.ToLower(typ)+".go"] = text.String()
 	}
+	return loadOwnedSamples(t, files)
+}
+
+// Self-contained snippets need only their own sources. Use the same Go
+// loader and package paths as the larger controller fixtures.
+func loadOwnedSamples(t *testing.T, files map[string]string) []*appsource.Package {
+	t.Helper()
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "go.mod"), "module xggit\n\ngo 1.27\n")
 	for name, text := range files {
-		path := filepath.Join(root, name)
-		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
-			t.Fatal(err)
-		}
+		writeFile(t, filepath.Join(root, name), text)
 	}
 	packages, err := appsource.LoadOwned(root)
 	if err != nil {
@@ -545,7 +546,7 @@ func TestTheSettingsOfARepositoryAreSavedOnlyForTheirFeature(t *testing.T) {
 			`return func() { h.a.prefs.Stars = 1 }, nil`: true,
 		} {
 			var r Report
-			checkFeatureControllers(&r, loadControllers(t, map[string]string{"internal/app/" + host.file: `package app
+			checkFeatureControllers(&r, loadOwnedSamples(t, map[string]string{"internal/app/" + host.file: `package app
 type prefs struct { Stars int }
 type App struct { prefs prefs }
 func (a *App) ` + host.write + `() error { return nil }
@@ -557,7 +558,7 @@ func (h ` + host.name + `) Save() (func(), error) { ` + body + ` }
 			}
 		}
 		var r Report
-		checkFeatureControllers(&r, loadControllers(t, map[string]string{"internal/app/" + host.file: `package app
+		checkFeatureControllers(&r, loadOwnedSamples(t, map[string]string{"internal/app/" + host.file: `package app
 type App struct {}
 type ` + host.name + ` struct { a *App }
 func (h ` + host.name + `) Save() (func(), error) { return nil, nil }
@@ -587,7 +588,7 @@ func TestSettingsOfAFeatureAreWrittenBeforeTheyAreInstalled(t *testing.T) {
 		`next := s.a.prefs; install := func() { s.a.prefs = next }; install(); if err := s.a.persistPrefs(next); err != nil { return nil, err }; return install, nil`: true,
 	} {
 		var r Report
-		checkFeatureControllers(&r, loadControllers(t, map[string]string{"internal/app/settings_apply.go": `package app
+		checkFeatureControllers(&r, loadOwnedSamples(t, map[string]string{"internal/app/settings_apply.go": `package app
 type prefs struct { Git string }
 type App struct { prefs prefs }
 func (a *App) persistPrefs(prefs) error { return nil }

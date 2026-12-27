@@ -19,7 +19,9 @@ python3 scripts/test-release-profile.py
 ./scripts/go.sh test ./internal/app -run '^TestRecorded(PageRestore|OldWorkspace)$'
 ```
 
-准备提交时保留完整的回归检查。分析慢用例时用 `./scripts/go.sh test -json` 找出耗时集中的用例，再检查外部进程、等待和夹具准备的开销。嵌套用例的时间计入父用例，统计时只算一层。
+准备提交时保留完整的回归检查。分析慢用例时用 `./scripts/go.sh test -count=1 -json` 重新运行，保留 Go 构建缓存。先按顶层用例找出耗时集中的部分，再检查外部进程、等待和样例准备。父子用例不要重复计时。并行子用例可以在父函数返回后执行，比较这类改动时看同一组用例的包耗时。
+
+精简测试时，先核对操作、初始状态、故障条件和断言。相同准备可以合并，写入仍使用独立仓库和状态目录。对照两版的测试名、跳过项和原有断言。生产代码没变时，用相同的 `-coverpkg` 范围和 `-covermode=set -coverprofile=文件名` 逐块比较命中位置，防止总百分比掩盖丢失的路径。
 
 提交交互改动前还要运行两项命令边界检查。
 
@@ -59,6 +61,8 @@ python3 scripts/test-release-profile.py
 ```sh
 XGGIT_RECORD=1 ./scripts/go.sh test ./internal/app -run 'TestRecorded(History|Reading|Files|Workspace|Discussion|OldWorkspace|PageRestore)$'
 ```
+
+`TestRecordedWorkspace` 中的快速跳转会在仓库绝对路径里模糊匹配 `long`。若仅候选数量或顺序有差异，先对照两版的 `TMPDIR` 和实际仓库路径。本次复测沿用系统临时目录，应用状态和仓库仍由每个测试独立创建。
 
 `BenchmarkLargeRepository` 在 5 万个提交和 5 万行文件的临时仓库上测量读取和滚动一帧：
 

@@ -6,7 +6,6 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
-	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -296,30 +295,10 @@ func TestViewerRealGitByteAndLineMatrix(t *testing.T) {
 func viewerFingerprint(t *testing.T, root string) map[string]string {
 	t.Helper()
 	out := map[string]string{}
-	if err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
-		if err != nil || entry.IsDir() {
-			return err
+	for _, file := range repositoryFiles(t, root) {
+		if !file.mode.IsDir() {
+			out[file.name] = fmt.Sprintf("%s:%x", file.mode, sha256.Sum256(file.data))
 		}
-		info, err := entry.Info()
-		if err != nil {
-			return err
-		}
-		var raw []byte
-		if entry.Type()&os.ModeSymlink != 0 {
-			var target string
-			target, err = os.Readlink(path)
-			raw = []byte(target)
-		} else {
-			raw, err = os.ReadFile(path)
-		}
-		if err != nil {
-			return err
-		}
-		rel, err := filepath.Rel(root, path)
-		out[rel] = fmt.Sprintf("%s:%x", info.Mode(), sha256.Sum256(raw))
-		return err
-	}); err != nil {
-		t.Fatal(err)
 	}
 	return out
 }

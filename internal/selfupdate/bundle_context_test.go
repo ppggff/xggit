@@ -34,6 +34,12 @@ func TestBundleCommandErrorPreservesNativeContextCancellation(t *testing.T) {
 			if err == nil || !errors.Is(bundleCommandError(ctx, err, sent.Load()), expected) {
 				t.Fatal("native context kill became tool failure", err, bundleCommandError(ctx, err, sent.Load()))
 			}
+			// A subsequent tool can see the same cancellation before Start.
+			next, killed := bundleCommand(ctx, "/bin/sh", "-c", "exit 0")
+			err = next.Run()
+			if next.Process != nil || killed.Load() || bundleCommandError(ctx, err, killed.Load()) != expected {
+				t.Fatal("lost cancellation before starting the next tool", err)
+			}
 		})
 	}
 }

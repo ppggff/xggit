@@ -6,7 +6,9 @@ import (
 	"go/token"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -42,7 +44,7 @@ func render(c *u.Context) {
 
 func writeSource(t *testing.T, root, name, source string) {
 	t.Helper()
-	if path := samplePath(name); path != "internal/app/"+name {
+	if path := samplePath(t, name); path != "internal/app/"+name {
 		writeFile(t, filepath.Join(root, "internal/app", name), "package app\n")
 		writeFile(t, filepath.Join(root, path), source)
 		return
@@ -50,8 +52,15 @@ func writeSource(t *testing.T, root, name, source string) {
 	writeFile(t, filepath.Join(root, "internal/app", name), source)
 }
 
-func samplePath(name string) string {
-	if dir := os.Getenv(movedSources); dir != "" && !hostFile(name) {
+func samplePath(t *testing.T, name string) string {
+	t.Helper()
+	if hostFile(name) {
+		return "internal/app/" + name
+	}
+	if test, _, _ := strings.Cut(t.Name(), "/"); slices.Contains(fixedLocationRules, test) {
+		t.Fatalf("%s moves with its package, remove %s from fixedLocationRules", name, test)
+	}
+	if dir := os.Getenv(movedSources); dir != "" {
 		return dir + "/" + name
 	}
 	return "internal/app/" + name
@@ -90,7 +99,7 @@ func TestReviewGateRejectsNewOrChangedInteractions(t *testing.T) {
 	scan := func(view, commands string) Report {
 		t.Helper()
 		r, _ := scanFeature(t, map[string]string{
-			samplePath("view.go"):               view,
+			samplePath(t, "view.go"):            view,
 			"internal/feature/sample/sample.go": commands,
 		})
 		return r
@@ -246,6 +255,16 @@ func TestSnapshotAndRecoveryAreClassifiedNotExecuted(t *testing.T) {
 	}
 }
 
+// The two read-only checks of this checkout can share the same scan. Never
+// cache scans of temporary trees, which may change even within a test.
+var repositoryReport = sync.OnceValues(func() (Report, error) {
+	root, err := FindRoot(".")
+	if err != nil {
+		return Report{}, err
+	}
+	return Scan(root)
+})
+
 func TestRepositoryCommandBoundariesReviewed(t *testing.T) {
 	root, err := FindRoot(".")
 	if err != nil {
@@ -255,7 +274,7 @@ func TestRepositoryCommandBoundariesReviewed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := Scan(root)
+	r, err := repositoryReport()
 	if err != nil {
 		t.Fatal(err)
 	}

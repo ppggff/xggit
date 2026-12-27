@@ -323,7 +323,7 @@ func TestBlameReceiptReportsTheRepositoryItRead(t *testing.T) {
 	a, source, _ := blameFixture(t)
 	q := fileSelectionQueue(a)
 	p, _ := blameReadStarts["refresh"](t, a, source)
-	late := finishBlameRead(t, q, p)
+	late := finishBlameRead(t, a, q, p)
 	head := p.repo.Head
 	moved := *p.repo
 	moved.Head = "moved"

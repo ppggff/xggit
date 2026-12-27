@@ -107,10 +107,31 @@ func TestWorkspacePolishMetadata(t *testing.T) {
 	run := func(id string, args cmdexec.Payload) { t.Helper(); readRun(t, a, wait, id, args) }
 	run("history.search", historyMenuInput{Kind: "message", Query: cmdexec.Text("")})
 	run("history.select", historyChoiceInput{Mode: "replace", Commits: []string{p.repo.Head}})
+	// Project every selection. Rendering just the final entry in a map
+	// leaves the rename and empty-content notices up to iteration order.
+	var body fileBodyFrame
+	reader := ui.NewTester(func(c *ui.Context) {
+		var err error
+		body, err = a.projectFileBodySurface(c, a.current(), p)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}, 820, 430)
 	for name, want := range map[string]string{"empty.txt": "新增空文件 · 0 字节", "binary.bin": "二进制文件 · 无文本差异预览", "README.md": "文件模式 · 100644 → 100755", "renamed.txt": "文件重命名 · 内容未变"} {
 		run("file.select", fileSelectionInput{Path: name})
 		if p.info.Notice() != want {
 			t.Errorf("%s: %q", name, p.info.Notice())
+		}
+		reader.Frame()
+		surface := body.model.Surface()
+		if name == "renamed.txt" {
+			want = "other.txt → renamed.txt · " + want
+		}
+		if surface.Path != name || surface.Message != want {
+			t.Errorf("%s: displayed %q for %q, want %q", name, surface.Message, surface.Path, want)
+		}
+		if (name == "empty.txt" || name == "binary.bin") && (!surface.HideContent || len(surface.Views) != 0 || surface.Markdown || surface.TOC) {
+			t.Errorf("%s: preview controls remain visible", name)
 		}
 	}
 	run("layout.panel", panelExample{Panel: "commit-info", Visible: cmdexec.Bool(true)})

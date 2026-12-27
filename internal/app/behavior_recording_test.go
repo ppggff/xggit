@@ -125,11 +125,13 @@ type behaviorRecorder struct {
 	out     bytes.Buffer
 	last    map[string][]string
 	names   map[string]map[string]string // kind, value and its number
-	replace []string
+	paths   *strings.Replacer
+	idLines map[string]string
 }
 
 func newBehaviorRecorder(t testing.TB, dir string) *behaviorRecorder {
-	r := &behaviorRecorder{t: t, last: map[string][]string{}, names: map[string]map[string]string{}}
+	r := &behaviorRecorder{t: t, last: map[string][]string{}, names: map[string]map[string]string{}, idLines: map[string]string{}}
+	var paths []string
 	for name, path := range map[string]string{"REPO": dir, "STATE": os.Getenv("XGGIT_STATE_DIR"), "PROGRAM": filepath.Dir(os.Args[0])} {
 		path, err := filepath.Abs(path)
 		if err != nil {
@@ -139,8 +141,9 @@ func newBehaviorRecorder(t testing.TB, dir string) *behaviorRecorder {
 		if err != nil {
 			t.Fatal(err)
 		}
-		r.replace = append(r.replace, real, name, path, name)
+		paths = append(paths, real, name, path, name)
 	}
+	r.paths = strings.NewReplacer(paths...)
 	return r
 }
 
@@ -181,7 +184,7 @@ func (r *behaviorRecorder) text(v any) []string {
 	if err := json.Indent(&b, raw, "", " "); err != nil {
 		r.t.Fatal(err)
 	}
-	text := strings.NewReplacer(r.replace...).Replace(b.String())
+	text := r.paths.Replace(b.String())
 	text = volatileTime.ReplaceAllStringFunc(text, func(s string) string {
 		if strings.HasPrefix(s, `"2026-01-02T03:`) {
 			return s
@@ -220,10 +223,21 @@ func (r *behaviorRecorder) text(v any) []string {
 		}
 		return part[1] + revisions[part[2]]
 	})
-	text = volatileText.ReplaceAllStringFunc(text, func(s string) string {
-		return r.number("ID", s)
-	})
-	lines := foldDefinitions(strings.Split(text, "\n"))
+	// IDs never span lines and their numbers stay fixed within a recording.
+	// Reuse identical lines from earlier snapshots, including the command list.
+	lines := strings.Split(text, "\n")
+	for i, line := range lines {
+		normalized, ok := r.idLines[line]
+		if !ok {
+			line = strings.Clone(line) // keep only this line of the JSON
+			normalized = volatileText.ReplaceAllStringFunc(line, func(s string) string {
+				return r.number("ID", s)
+			})
+			r.idLines[line] = normalized
+		}
+		lines[i] = normalized
+	}
+	lines = foldDefinitions(lines)
 	sortSets(lines)
 	return lines
 }
@@ -416,23 +430,26 @@ func (r *behaviorRun) busy() bool {
 // is running: otherwise the frames, and what they start, depend on its speed.
 func (r *behaviorRun) settle() {
 	r.t.Helper()
-	deadline := time.Now().Add(30 * time.Second)
+	r.settleAfter(0)
+}
+
+func (r *behaviorRun) settleAfter(pending int) {
+	r.t.Helper()
+	deadline := time.After(30 * time.Second)
 	for quiet := 0; quiet < 3; quiet++ {
 		r.frame()
-		for wait := 30 * time.Millisecond; ; {
+		// A read normally stays busy until this goroutine applies its result.
+		// Cancellation can release its slot before the worker posts back.
+		for pending > 0 || r.busy() || len(r.queue) != 0 {
 			select {
 			case fn := <-r.queue:
 				fn()
+				if pending > 0 {
+					pending--
+				}
 				quiet = 0
-				continue
-			case <-time.After(wait):
-			}
-			if !r.busy() {
-				break
-			}
-			quiet = 0
-			if time.Now().After(deadline) {
-				r.t.Fatal("work did not finish")
+			case <-deadline:
+				r.t.Fatalf("work did not finish (%d outstanding deliveries)", pending)
 			}
 		}
 	}
@@ -466,9 +483,13 @@ func (r *behaviorRun) step(s recordedStep) {
 		request.Arguments, _ = json.Marshal(args)
 	}
 	result := r.a.ExecuteUICommand(request)
+	pending := 0
 	if s.during != "" {
 		r.record("receipt", result)
 		for _, j := range r.a.commandJobRefs() {
+			if j.job.Busy && s.during != "observe" {
+				pending++
+			}
 			j.job.Started = j.job.Started.Add(-time.Second) // progress appears after a delay
 		}
 		r.observe()
@@ -477,7 +498,7 @@ func (r *behaviorRun) step(s recordedStep) {
 			r.record("receipt", r.a.ExecuteUICommand(r.a.pageCommandRequest(s.during, `{}`)))
 		}
 	}
-	r.settle()
+	r.settleAfter(pending)
 	if latest, ok := r.a.UICommandResult(result.RequestID); ok {
 		result = latest
 	}

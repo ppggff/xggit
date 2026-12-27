@@ -177,7 +177,7 @@ func(a *App) activateLifecyclePage(p pageOpenPlan){attach(p.install)}
 	wantIssue := func(file, name, operation string) {
 		t.Helper()
 		if !slices.ContainsFunc(issues, func(v string) bool {
-			return strings.HasPrefix(v, "unreviewed workspace navigation: "+samplePath(file)+":") && strings.HasSuffix(v, ": "+name+": "+operation)
+			return strings.HasPrefix(v, "unreviewed workspace navigation: "+samplePath(t, file)+":") && strings.HasSuffix(v, ": "+name+": "+operation)
 		}) {
 			t.Errorf("missing diagnostic for %s / %s in %s", name, operation, file)
 		}
@@ -196,7 +196,7 @@ func(a *App) activateLifecyclePage(p pageOpenPlan){attach(p.install)}
 			detached++
 		}
 	}
-	if detached != 3 || !slices.Contains(issues, "workspace navigation build coverage missing: "+samplePath("future_choice.go")) {
+	if detached != 3 || !slices.Contains(issues, "workspace navigation build coverage missing: "+samplePath(t, "future_choice.go")) {
 		t.Fatal("detached calls or unchecked build escaped", issues)
 	}
 	wantIssue("original_swap.go", "closedPageInverse.applyInverse", "workspaceTabs.install")

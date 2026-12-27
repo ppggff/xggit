@@ -1,6 +1,8 @@
 package commandaudit
 
 import (
+	"bytes"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -65,7 +67,8 @@ func TestMarkdownCompilerRejectsMutableProjectionAndBusinessAPIArguments(t *test
 		t.Fatal(err)
 	}
 	probe := t.TempDir()
-	mod := strings.Replace(string(module), "module xggit\n", "module xggit/internal/markdownui/compilerprobe\n", 1)
+	const prefix = "xggit/internal/markdownui/compilerprobe"
+	mod := strings.Replace(string(module), "module xggit\n", "module "+prefix+"\n", 1)
 	mod = strings.Replace(mod, "=> ../mygo", "=> "+strconv.Quote(filepath.Join(root, "..", "mygo")), 1)
 	mod += "\nrequire xggit v0.0.0\nreplace xggit => " + strconv.Quote(root) + "\n"
 	for name, data := range map[string][]byte{"go.mod": []byte(mod), "go.sum": sums} {
@@ -73,7 +76,7 @@ func TestMarkdownCompilerRejectsMutableProjectionAndBusinessAPIArguments(t *test
 			t.Fatal(err)
 		}
 	}
-	for _, tc := range []struct{ source, want string }{
+	cases := []struct{ source, want string }{
 		{`import r "xggit/internal/readingcontrol";var _=r.NewText("x").buffer`, "unexported field buffer"},
 		{`import r "xggit/internal/readingcontrol";var _=r.NewText("x").RequestFocus`, "has no field or method RequestFocus"},
 		{`import r "xggit/internal/readingcontrol";var _=r.NewText("x").Reading`, "has no field or method Reading"},
@@ -210,16 +213,44 @@ func TestMarkdownCompilerRejectsMutableProjectionAndBusinessAPIArguments(t *test
 		{`import u "xggit/internal/commandui";var _=u.New(func(){})`, "too many arguments"},
 		{`import u "xggit/internal/commandui";import e "github.com/egoist/mygo/ui/editor";var _=u.New().SourceOutcome(&e.State{})`, "cannot use &e.State"},
 		{`import u "xggit/internal/commandui";var _=u.New().library`, "has no field or method library"},
-	} {
-		if err := os.WriteFile(filepath.Join(probe, "probe.go"), []byte("package probe\n"+tc.source), 0600); err != nil {
-			t.Fatal(err)
+	}
+	// Build once, with a separate package for every snippet. Match both the
+	// outcome and the diagnostic to that package, even for identical errors.
+	for i, tc := range cases {
+		writeFile(t, filepath.Join(probe, strconv.Itoa(i), "probe.go"), "package probe\n"+tc.source)
+	}
+	cmd := exec.Command(filepath.Join(runtime.GOROOT(), "bin/go"), "test", "-mod=mod", "-run", "^$", "-json", "./...")
+	cmd.Dir = probe
+	cmd.Env = append(os.Environ(), "GOWORK=off", "GOPROXY=off", "GOSUMDB=off")
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if exit, ok := err.(*exec.ExitError); !ok || exit.ExitCode() != 1 {
+		t.Fatalf("expected compiler rejections, got %v: %s", err, stderr.String())
+	}
+	results, diagnostics := map[string]string{}, map[string]string{}
+	for line := range bytes.Lines(out) {
+		var event struct{ Action, Package, ImportPath, Output string }
+		if err := json.Unmarshal(line, &event); err != nil {
+			t.Fatalf("invalid go test event: %v: %s", err, line)
 		}
-		cmd := exec.Command(filepath.Join(runtime.GOROOT(), "bin/go"), "test", "-mod=mod", "-run", "^$", ".")
-		cmd.Dir = probe
-		cmd.Env = append(os.Environ(), "GOWORK=off", "GOPROXY=off", "GOSUMDB=off")
-		out, err := cmd.CombinedOutput()
-		if tc.want == "" && err != nil || tc.want != "" && (err == nil || !strings.Contains(string(out), tc.want)) {
-			t.Fatalf("compiler boundary mismatch %s: %v: %s", tc.source, err, out)
+		switch event.Action {
+		case "build-output":
+			diagnostics[event.ImportPath] += event.Output
+		case "pass", "skip", "fail":
+			results[event.Package] = event.Action
+		}
+	}
+	for i, tc := range cases {
+		pkg := prefix + "/" + strconv.Itoa(i)
+		// A successful package with no test files reports "skip".
+		got := results[pkg]
+		matches := got == "skip" || got == "pass"
+		if tc.want != "" {
+			matches = got == "fail" && strings.Contains(diagnostics[pkg], tc.want)
+		}
+		if !matches {
+			t.Errorf("compiler boundary mismatch %s: %s, want %q: %s%s", tc.source, got, tc.want, diagnostics[pkg], stderr.String())
 		}
 	}
 }

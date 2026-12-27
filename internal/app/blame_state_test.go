@@ -98,7 +98,7 @@ func TestBlameLateResultNeverReplacesAChangedTarget(t *testing.T) {
 				ensureUndoStorage(t, a)
 				q := fileSelectionQueue(a)
 				p, shown := begin(t, a, source)
-				late := finishBlameRead(t, q, p)
+				late := finishBlameRead(t, a, q, p)
 				before := shownBlame(p)
 				apply(t, a, p)
 				late()
@@ -116,28 +116,29 @@ func TestBlameLateResultNeverReplacesAChangedTarget(t *testing.T) {
 	}
 }
 
-// finishBlameRead waits for the running read and everything posted along with
-// it, and returns a function that delivers them.
-func finishBlameRead(t *testing.T, q chan func(), p *page) func() {
+// Keep the result posted by each active read without applying it. A refresh
+// also starts loadModules, which may finish on either side of the blame read.
+func finishBlameRead(t *testing.T, a *App, q chan func(), p *page) func() {
 	t.Helper()
 	for !p.primaryJob.Busy {
 		fileSelectionApply(t, q)
 	}
-	var late []func()
-	for wait := 10 * time.Second; ; wait = 250 * time.Millisecond {
+	count := 1
+	if a.current().moduleReadSlot().Busy {
+		count++
+	}
+	late := make([]func(), count)
+	deadline := time.After(10 * time.Second)
+	for i := range late {
 		select {
-		case fn := <-q:
-			late = append(late, fn)
-			continue
-		case <-time.After(wait):
+		case late[i] = <-q:
+		case <-deadline:
+			t.Fatalf("only %d of %d reads finished", i, count)
 		}
-		if len(late) == 0 {
-			t.Fatal("read did not finish")
-		}
-		return func() {
-			for _, fn := range late {
-				fn()
-			}
+	}
+	return func() {
+		for _, fn := range late {
+			fn()
 		}
 	}
 }
@@ -149,7 +150,7 @@ func TestBlameResultStaysOnItsPageAfterSwitching(t *testing.T) {
 			a, source, _ := blameFixture(t)
 			q := fileSelectionQueue(a)
 			p, _ := begin(t, a, source)
-			late := finishBlameRead(t, q, p)
+			late := finishBlameRead(t, a, q, p)
 			s := a.current()
 			front := s.pages.At(0)
 			s.pages.Select(front)
@@ -171,7 +172,7 @@ func TestBlameNewerReadWinsOverLateOne(t *testing.T) {
 	q := fileSelectionQueue(a)
 	p := waitingBlameCopy(a, source)
 	a.maintainPageRestores()
-	first := finishBlameRead(t, q, p)
+	first := finishBlameRead(t, a, q, p)
 	p.primaryJob.Stop()
 	r := a.ExecuteUICommand(a.pageCommandRequest("page.refresh", "{}"))
 	if r.Status != "accepted" {
@@ -251,7 +252,7 @@ func TestBlameOpenIsRememberedOnceRead(t *testing.T) {
 	q := fileSelectionQueue(a)
 	before := a.prefs.NavigatorRecent.Len()
 	p, _ := blameReadStarts["open"](t, a, source)
-	late := finishBlameRead(t, q, p)
+	late := finishBlameRead(t, a, q, p)
 	if a.prefs.NavigatorRecent.Len() != before {
 		t.Fatal("page remembered before it was read")
 	}
@@ -313,7 +314,7 @@ func TestBlameRestoreKeepsPageChangesMadeWhileReading(t *testing.T) {
 	q := fileSelectionQueue(a)
 	p := waitingBlameCopy(a, source)
 	a.maintainPageRestores()
-	late := finishBlameRead(t, q, p)
+	late := finishBlameRead(t, a, q, p)
 	preferenceRun(t, a, "sidebar.configure", preferenceExample{Page: p.id, Query: cmdexec.Text("typed meanwhile")})
 	want := pageSnapshot(p).Sidebar
 	late()

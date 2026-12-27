@@ -11,10 +11,27 @@ import (
 // movedSources makes writeSource put the samples into another directory.
 const movedSources = "XGGIT_AUDIT_SAMPLE_DIR"
 
-// These tests read the repository itself.
-var hostFileRules = []string{
+// The parent runs every test. These checks read the repository or build
+// packages at explicit paths, so neither relocation would change their input.
+// samplePath fails if a listed test ever starts using a movable fixture.
+var fixedLocationRules = []string{
 	"TestMarkdownCompilerRejectsMutableProjectionAndBusinessAPIArguments",
 	"TestRepositoryCommandBoundariesReviewed",
+	"TestReviewScopeNamesExistingFunctions",
+	"TestSettingsOfAFeatureAreWrittenBeforeTheyAreInstalled",
+	"TestTheSettingsOfARepositoryAreSavedOnlyForTheirFeature",
+	"TestUndoStateHasOnlyItsPublishers",
+	"TestFeatureStateIsPlainData",
+	"TestPageKindsStayInTheirTables",
+	"TestValueRulesKeepToValues",
+	"TestValueRulesAreReviewed",
+	"TestKernelKeepsReviewedNamesAndPlainValues",
+	"TestTypedEventPayloadsKeepTheirOriginalOwner",
+	"TestEventArgumentsOfFeaturesCannotNamePages",
+	"TestServicesCannotImportOwnedPackages",
+	"TestReadingOperationBelongsToItsPreparation",
+	"TestPageTargetsFollowCallsAcrossPackages",
+	"TestRulesCoverEveryOwnedDirectory",
 }
 
 func TestRulesFollowMovedCode(t *testing.T) {
@@ -24,7 +41,7 @@ func TestRulesFollowMovedCode(t *testing.T) {
 	for _, dir := range []string{"internal/feature/sample", "internal/cmdkernel/sample"} {
 		t.Run(dir, func(t *testing.T) {
 			t.Parallel()
-			cmd := exec.Command(os.Args[0], "-test.skip=^("+strings.Join(hostFileRules, "|")+")$")
+			cmd := exec.Command(os.Args[0], "-test.skip=^("+strings.Join(fixedLocationRules, "|")+")$")
 			cmd.Env = append(os.Environ(), movedSources+"="+dir)
 			if out, err := cmd.CombinedOutput(); err != nil {
 				t.Fatalf("%v\n%s", err, out)
