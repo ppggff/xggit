@@ -1,8 +1,8 @@
 # 当前命令注册合同（自动生成）
 
-由实际集中声明、正式typed路线、可用策略和状态/结果合同生成；不要手工同步此清单。运行 `./scripts/go.sh run ./scripts/command-contracts -write` 更新，省略 `-write` 检查漂移。新增交互的状态归属、命令和恢复要求见[功能状态约定](feature-state-contract.md)。
+清单对照各功能的声明与运行时登记生成。运行 `./scripts/go.sh run ./scripts/command-contracts -write` 更新，省略 `-write` 检查差异。新增交互时同步更新[功能状态约定](feature-state-contract.md)。
 
-查询只观察已加载投影；操作只沿原正式根、原目标与任务发布实际收据。合同不是成功事实，结果以真实receipt/终态为准。共同附带状态只由受限原执行协调者消费；恢复不重放动作。
+查询只读取已有数据，不改变业务状态。操作沿原请求、目标和任务发布回执。合同说明允许的变更，实际结果以回执和结束状态为准。附带状态由该次执行协调。恢复时不重放操作。
 
 ## 稳定声明与路线
 
@@ -298,7 +298,7 @@
 
 ## 实际效果、任务与通知
 
-命名空间以 `.*` 限定领域，核心在交换模型前校验；保存前的明确预检不发布事实。`read`使用原读取取消合同；`transaction`等实际验证/回滚结算。共同附带效果列在每个操作合同中，不能用于建立新用户根。
+`.*` 允许指定命名空间内的效果。内核在替换模型前校验合同，保存前的预检不产生回执。`read` 按读取任务的取消规则处理，`transaction` 等待验证或回滚完成后再结算。附带效果由原操作发布，不产生新的用户命令。
 
 | 合同 | 实际效果 | 允许任务策略 | 任务归属与取消 | 结果通知 |
 | --- | --- | --- | --- | --- |
@@ -320,4 +320,4 @@
 | undo | history.*, favorite.*, sidebar.*, search.*, undo.*, redo.*, page.*, repository.*, reading.*, file.*, directory.*, navigation.*, workspace.*, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested | read | 固定原Store/栈端点/载荷/Binding；读取成功后移栈，事务取消守原屏障 | 原逆向根/子步骤的实际效果，失败/取消/保存前缀与终态明确 |
 | update-restart | panel.opened, panel.refreshed, update.*, app.restart.*, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested | read, transaction | 原update/restart意图/代次；事务取消等待实际验证/回滚/退出释放 | 退出换包以 staged 记录交接，以新版实际校验和会话恢复确认健康。框架重启只记录请求，普通重启记录实际创建的进程 |
 
-用户preset/composite根关联user-sequence-plan、command-definitions与compiled-sequence；只拥有原编译计划sequence屏障，子步骤继续各自注册合同和实际完成前缀。源文本、已保存定义、运行计划及原生输入状态相互独立，恢复不会继续组合。
+用户预设和组合命令使用 `user-sequence-plan`、`command-definitions` 与 `compiled-sequence`。组合执行协调已经编译的计划，各步骤遵循自己的合同，保留实际完成的进度。源文本、已保存定义、运行计划和原生输入状态相互独立。恢复时不继续执行组合。

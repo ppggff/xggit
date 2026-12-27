@@ -497,16 +497,8 @@ func Scan(root string) (Report, error) {
 		}
 		paths = append(paths, more...)
 	}
-	ids := map[string]bool{}
-	_, registryErr := os.Stat(filepath.Join(root, "internal/app/command_registry.go"))
-	registeredCatalog := registryErr == nil
+	registry := newRegistrations()
 	hasNavigationImport := false
-	implementedHandlers := map[string]bool{}
-	var registrationDecls []ast.Decl
-	handlerValues := map[string]string{}
-	admissionValues := map[string]string{}
-	undoValues, featureUndoValues := map[string]string{}, map[string]string{}
-	availabilityValues, stateValues, resultValues := map[string]string{}, map[string]string{}, map[string]string{}
 	for _, path := range paths {
 		if strings.HasSuffix(path, "_test.go") {
 			continue
@@ -598,28 +590,9 @@ func Scan(root string) (Report, error) {
 			}
 		}
 		if application(rel) {
-			registrationDecls = append(registrationDecls, file.Decls...)
-		}
-		if application(rel) {
-			collectRegisteredValues(availabilityValues, rel, file, "AvailabilityID")
-			collectRegisteredValues(stateValues, rel, file, "StateID")
-			collectRegisteredValues(resultValues, rel, file, "ResultID")
-			collectRegisteredValues(admissionValues, rel, file, "Admission")
-			collectRegisteredValues(featureUndoValues, rel, file, "Undo")
-			for _, c := range featureCommands(&r, rel, file, func(p token.Pos) int { return fset.Position(p).Line }) {
-				if ids[c.ID] {
-					return r, fmt.Errorf("duplicate feature command %s", c.ID)
-				}
-				ids[c.ID] = true
-				r.Commands = append(r.Commands, c)
+			if err := registry.collect(&r, rel, file, fset); err != nil {
+				return r, err
 			}
-			for _, name := range featureBindings(&r, rel, file) {
-				implementedHandlers[name], handlerValues[name] = true, "feature"
-			}
-		}
-		if rel == "internal/app/command_registry.go" {
-			collectRegisteredValues(handlerValues, rel, file, "commandHandler")
-			collectRegisteredValues(undoValues, rel, file, "commandUndo")
 		}
 		updateIOPackage := strings.HasPrefix(rel, "internal/updateexec/") || strings.HasPrefix(rel, "internal/selfupdate/") || strings.HasPrefix(rel, "internal/appexec/")
 		if updateIOPackage {
@@ -892,11 +865,6 @@ func Scan(root string) (Report, error) {
 			}
 			if application(rel) {
 				ast.Inspect(fn.Body, func(n ast.Node) bool {
-					if call, ok := n.(*ast.CallExpr); ok {
-						if id, ok := call.Fun.(*ast.Ident); ok && id.Name == "def" && len(call.Args) > 0 && literal(call.Args[0]) != "" {
-							commandDeclarationUse = true
-						}
-					}
 					if lit, ok := n.(*ast.CompositeLit); ok {
 						if typ, ok := lit.Type.(*ast.Ident); ok && (typ.Name == "commandDefinition" || typ.Name == "commandRoute") {
 							commandDeclarationUse = true
@@ -957,7 +925,6 @@ func Scan(root string) (Report, error) {
 			}
 
 			ast.Inspect(fn, func(n ast.Node) bool {
-
 				switch v := n.(type) {
 				case *ast.Ident:
 					if taskSettlementCapability(v.Name) {
@@ -1116,171 +1083,9 @@ func Scan(root string) (Report, error) {
 				}
 				r.Functions = append(r.Functions, Function{Key: key, Line: fset.Position(fn.Pos()).Line, Digest: digest, Boundary: boundary, Calls: sorted(calls), Writes: sorted(writes)})
 			}
-			prefix := ""
-			if application(rel) {
-				// Read the actual local def constructor, including ID prefixes.
-				ast.Inspect(fn.Body, func(n ast.Node) bool {
-					assign, ok := n.(*ast.AssignStmt)
-					if !ok || len(assign.Lhs) != 1 || len(assign.Rhs) != 1 {
-						return true
-					}
-					name, ok := assign.Lhs[0].(*ast.Ident)
-					if !ok || name.Name != "def" {
-						return true
-					}
-					ast.Inspect(assign.Rhs[0], func(n ast.Node) bool {
-						kv, ok := n.(*ast.KeyValueExpr)
-						if !ok {
-							return true
-						}
-						key, ok := kv.Key.(*ast.Ident)
-						if ok && key.Name == "ID" {
-							if bin, ok := kv.Value.(*ast.BinaryExpr); ok && bin.Op == token.ADD {
-								prefix = literal(bin.X)
-							}
-						}
-						return true
-					})
-					return true
-				})
-				ast.Inspect(fn.Body, func(n ast.Node) bool {
-					call, ok := n.(*ast.CallExpr)
-					if !ok || len(call.Args) < 2 {
-						return true
-					}
-					id, ok := call.Fun.(*ast.Ident)
-					if !ok || id.Name != "def" || literal(call.Args[0]) == "" {
-						return true
-					}
-					cid := prefix + literal(call.Args[0])
-					if ids[cid] {
-						err = fmt.Errorf("duplicate literal command %s", cid)
-					}
-					ids[cid] = true
-					binding, title, admission, undo := "", literal(call.Args[1]), "", ""
-					availability, state, result := "", "", ""
-					if handler, ok := call.Args[1].(*ast.Ident); ok && len(call.Args) > 2 {
-						binding, title = handler.Name, literal(call.Args[2])
-						if len(call.Args) > 4 {
-							admission = declaredName(call.Args[2])
-							if value, ok := call.Args[3].(*ast.Ident); ok {
-								undo = value.Name
-							}
-							title = literal(call.Args[4])
-							if len(call.Args) > 5 {
-								availability, state, result = registeredContract(call.Args[4])
-								title = literal(call.Args[5])
-							}
-						}
-					}
-					r.Commands = append(r.Commands, Command{ID: cid, Title: title, Handler: binding, Admission: admission, Undo: undo, Availability: availability, State: state, Result: result, File: rel, Line: fset.Position(call.Pos()).Line})
-					return true
-				})
-				if err != nil {
-					return r, err
-				}
-			}
-			// Typed command declarations are discovered by syntax, independent of factory names.
-			if application(rel) {
-				ast.Inspect(fn.Body, func(n ast.Node) bool {
-					lit, ok := n.(*ast.CompositeLit)
-					if !ok {
-						return true
-					}
-					t, ok := lit.Type.(*ast.Ident)
-					if !ok || t.Name != "commandDefinition" {
-						return true
-					}
-					cid, title, binding, admission, undo := "", "", "", "", ""
-					availability, state, result := "", "", ""
-					for _, field := range lit.Elts {
-						kv, ok := field.(*ast.KeyValueExpr)
-						if !ok {
-							continue
-						}
-						key, ok := kv.Key.(*ast.Ident)
-						if !ok {
-							continue
-						}
-						if key.Name == "contract" {
-							availability, state, result = registeredContract(kv.Value)
-						}
-						if key.Name == "admission" {
-							admission = declaredName(kv.Value)
-						}
-						if key.Name == "undo" {
-							if id, ok := kv.Value.(*ast.Ident); ok {
-								undo = id.Name
-							}
-						}
-						if key.Name == "handler" {
-							if id, ok := kv.Value.(*ast.Ident); ok {
-								binding = id.Name
-							}
-						}
-						if key.Name == "UICommandSpec" {
-							ast.Inspect(kv.Value, func(n ast.Node) bool {
-								if field, ok := n.(*ast.KeyValueExpr); ok {
-									if key, ok := field.Key.(*ast.Ident); ok {
-										if key.Name == "ID" {
-											cid = literal(field.Value)
-										}
-										if key.Name == "Title" {
-											title = literal(field.Value)
-										}
-									}
-								}
-								return true
-							})
-						}
-					}
-					if cid != "" {
-						if ids[cid] {
-							err = fmt.Errorf("duplicate command %s", cid)
-						}
-						ids[cid] = true
-						r.Commands = append(r.Commands, Command{ID: cid, Title: title, Handler: binding, Admission: admission, Undo: undo, Availability: availability, State: state, Result: result, File: rel, Line: fset.Position(lit.Pos()).Line})
-					}
-					return false
-				})
-				if err != nil {
-					return r, err
-				}
-			}
 		}
 	}
-	collectRegisteredHandlers(implementedHandlers, &ast.File{Decls: registrationDecls})
-	if registeredCatalog {
-		for i := range r.Commands {
-			c := &r.Commands[i]
-			if c.Handler == "" || !implementedHandlers[c.Handler] || handlerValues[c.Handler] == "" {
-				r.Violations = append(r.Violations, "command registration lacks an implemented handler: "+c.ID+":"+c.Handler)
-			}
-			c.Handler = handlerValues[c.Handler]
-			if c.Handler == "feature" {
-				c.Handler += ":" + c.ID // Each feature command has a route of its own.
-			}
-			c.Admission = declaredValue(admissionValues, c.File, c.Admission)
-			if undo, ok := undoValues[c.Undo]; ok {
-				c.Undo = undo
-			} else {
-				c.Undo = declaredValue(featureUndoValues, c.File, c.Undo)
-			}
-			c.Availability, c.State, c.Result = declaredValue(availabilityValues, c.File, c.Availability), declaredValue(stateValues, c.File, c.State), declaredValue(resultValues, c.File, c.Result)
-			if c.Availability == "" || c.State == "" || c.Result == "" {
-				r.Violations = append(r.Violations, "command registration lacks availability/state/effect/task/recovery contracts: "+c.ID)
-			}
-			if !slices.Contains([]string{"foreground", "resolved-target", "explicit-or-foreground"}, c.Admission) || !slices.Contains([]string{"none", "favorite", "filter", "condition", "scope", "close-page"}, c.Undo) {
-				r.Violations = append(r.Violations, "command registration lacks target/undo contracts: "+c.ID)
-			}
-			if strings.HasPrefix(c.Handler, "query:") && (c.State != "observation" || c.Result != "observation") {
-				r.Violations = append(r.Violations, "query registration declares business lifecycle: "+c.ID)
-			}
-			if strings.HasPrefix(c.Handler, "query:") && c.Undo != "none" {
-				r.Violations = append(r.Violations, "query registration declares business undo: "+c.ID)
-			}
-		}
-	}
+	registry.resolve(&r)
 	slices.SortFunc(r.Functions, func(a, b Function) int { return strings.Compare(a.Key, b.Key) })
 	slices.SortFunc(r.Commands, func(a, b Command) int { return strings.Compare(a.ID, b.ID) })
 	for i := range r.Functions {
@@ -1296,7 +1101,7 @@ func Scan(root string) (Report, error) {
 				continue
 			}
 			ast.Inspect(fn.Body, func(n ast.Node) bool {
-				if lit, ok := n.(*ast.BasicLit); ok && ids[literal(lit)] {
+				if lit, ok := n.(*ast.BasicLit); ok && registry.ids[literal(lit)] {
 					used[literal(lit)] = true
 				}
 				return true
@@ -1395,7 +1200,7 @@ func Check(r Report, p Policy) []string {
 		}
 	}
 	seen = map[string]bool{}
-	routes := map[string]bool{"dedicated": true, "compatibility": true, "mixed": true, "query": true}
+	routes := map[string]bool{"dedicated": true, "query": true}
 	for _, c := range r.Commands {
 		seen[c.ID] = true
 		v, ok := p.Commands[c.ID]
@@ -1404,7 +1209,7 @@ func Check(r Report, p Policy) []string {
 		}
 		if c.Handler != "" {
 			expected := "dedicated"
-			if strings.HasPrefix(c.Handler, "query:") || strings.HasPrefix(c.Handler, "feature:") && c.State == "observation" {
+			if c.State == "observation" {
 				expected = "query"
 			}
 			if v.Route != expected {

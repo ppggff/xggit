@@ -1,6 +1,6 @@
 // Package structure checks how the application is divided: which packages may
 // import which, which feature owns every host file and every shared field, and
-// how often code writes a field that another feature owns.
+// whether any code writes a field that another feature owns.
 package structure
 
 import (
@@ -24,17 +24,11 @@ import (
 // File says which feature a host file belongs to and why it is in the host.
 type File struct{ Name, Owner, Kind string }
 
-// Field says which feature owns a field of the shared host structs, what the
-// field holds, where it is saved, and how many writes come from code
-// of another owner.
-type Field struct {
-	Struct, Name, Owner, Class, Saved string
-	Outside                           int
-}
+// Field says which feature owns a shared field, what it holds and where
+// it is saved. Only the owner can write it.
+type Field struct{ Struct, Name, Owner, Class, Saved string }
 
-// Kinds of host files. A split file still has to move into its owner's package;
-// the others are what the host keeps for a feature or for itself.
-var kinds = []string{"split", "mount", "coordination", "registry"}
+var kinds = []string{"mount", "coordination", "registry"}
 
 // Owners are the features, plus the parts shared by features: the pages, the
 // command kernel, text, and the application itself.
@@ -80,15 +74,11 @@ func ParseFiles(text string) ([]File, error) {
 }
 
 func ParseFields(text string) ([]Field, error) {
-	list, err := rows(text, 5)
+	list, err := rows(text, 4)
 	var out []Field
 	for _, r := range list {
 		owner, name, _ := strings.Cut(r[0], ".")
-		n, err := strconv.Atoi(r[4])
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, Field{owner, name, r[1], r[2], r[3], n})
+		out = append(out, Field{owner, name, r[1], r[2], r[3]})
 	}
 	return out, err
 }
@@ -212,8 +202,7 @@ func featureOf(path string) string {
 	return name
 }
 
-// CheckFields compares the table with the shared structs, and each count with
-// the writes found in the host.
+// CheckFields checks the shared structs against their declared owners and rejects foreign writes.
 func CheckFields(table []Field, files []File, host *appsource.Package) []string {
 	var issues []string
 	fileOwner := map[string]string{}
@@ -232,9 +221,6 @@ func CheckFields(table []Field, files []File, host *appsource.Package) []string 
 		}
 		if !slices.Contains(classes, f.Class) {
 			issues = append(issues, "unknown class: "+id+" "+f.Class)
-		}
-		if f.Outside != 0 {
-			issues = append(issues, "outside writes cannot be allowed: "+id)
 		}
 		if f.Saved != "-" {
 			for name := range strings.SplitSeq(f.Saved, ",") {
@@ -406,46 +392,6 @@ func Outside(table []Field, fileOwner map[string]string, host *appsource.Package
 		})
 	}
 	return counts
-}
-
-// reading are the parts of a page that a person moves between. Each becomes a
-// package of its own, so their files already use nothing that another declares.
-var reading = []string{"history", "search", "navigator", "sidebar", "body", "detail"}
-
-// CheckCalls finds what a file that still has to move uses from another part of
-// the page. What two of them share is declared in a file of the page or of the
-// text, and an action that spans them in a coordination file. Fields are left
-// to CheckFields.
-func CheckCalls(files []File, host *appsource.Package) []string {
-	home := map[string]string{}
-	for _, f := range files {
-		if f.Kind == "split" && slices.Contains(reading, f.Owner) {
-			home[f.Name] = f.Owner
-		}
-	}
-	name := func(at token.Pos) string { return filepath.Base(host.FileSet.Position(at).Filename) }
-	seen := map[string]bool{}
-	for _, file := range host.Files {
-		from := name(file.Pos())
-		if home[from] == "" {
-			continue
-		}
-		ast.Inspect(file, func(n ast.Node) bool {
-			id, ok := n.(*ast.Ident)
-			if !ok {
-				return true
-			}
-			o := host.Info.Uses[id]
-			if v, ok := o.(*types.Var); o == nil || o.Pkg() != host.Host || ok && v.IsField() {
-				return true
-			}
-			if owner := home[name(o.Pos())]; owner != "" && owner != home[from] {
-				seen[from+" uses "+o.Name()+" of "+owner] = true
-			}
-			return true
-		})
-	}
-	return slices.Sorted(maps.Keys(seen))
 }
 
 // CheckValues finds code that changes a value struct in place: a write into

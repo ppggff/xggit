@@ -121,7 +121,7 @@ flowchart TD
 - **应用服务**由 `feature.Host` 提供关闭状态、运行标识、翻译和界面状态令牌。各功能只声明自己需要的服务，含嵌入接口在内最多 12 个方法。`feature.CommandWork` 单独交付回执和任务服务。正文选择文件与操作阅读器使用不同的接口。比较页只有在发布回调里才拿到 `compare.Display`。
 - **命令**通过 `feature.NewCommand` 等构造函数声明定义、请求类型和准备函数。`Needs` 和准入策略决定是否核对仓库、页面以及前台身份。`repository` 在日志条件中可以另有含义。`Rule` 检查可用性，结果和阅读展示两种共享规则按命令绑定。`search.navigate` 和 `search.open` 的跨页规则由 `SharedResults` 显式声明。
 - **执行**使用本次请求的宿主。`Intent.Start` 交出目标、守卫、读取绑定和结束时的释放动作。需要任务的目标还要说明工作交付时应检查的身份，窗口通过 `feature.Reader` 等接口取得守卫。`feature.NewCopy`、`NewExport` 和 `NewLocate` 分别把准备好的内容、产物或提交位置交给原有的复制、写文件或定位流程。
-- **存档。** `feature.NewPart` 描述某个工作区记录里归功能所有的字段和恢复规则。`workspace_registry.go` 从同一份功能清单取出这些声明，登记采集、安装与双向转换函数。登记时拒绝空声明、重复归属、缺少适配器和顺序冲突。检查覆盖实际编解码字段、存档形状和每个恢复入口的调用范围。
+- **存档**由 `feature.NewPart` 描述某个工作区记录里归功能所有的字段和恢复规则。`workspace_registry.go` 从同一份功能清单取出这些声明，登记采集、安装与双向转换函数。登记时拒绝空声明、重复归属、缺少适配器和顺序冲突。检查覆盖实际编解码字段、存档形状和每个恢复入口的调用范围。
 
 命令的 `Intent` 可以实现 `feature.Transient`，说明这一次不进操作历史。设置窗口里的搜索用它，输入的文字因此不会留在记录里。
 
@@ -311,7 +311,7 @@ flowchart LR
 2. **准入**由 `executeUICommand` 检查版本、命令、是否正在重启和期望状态。`admitCommandInput` 依次校验参数、页面目标、可用性和逆向栈令牌。被拒请求不创建任务。
 3. **准备与执行**复用原请求身份。`prepare` 解析目标，`start` 只建立一次执行。核对执行和内核各自的请求、命令标识后，`apply` 应用改动或启动读取。
 4. **任务**由 `runTask` 在替换同槽旧任务时固定 Git 绑定。`cmdexec.Slot.RegisterTask` 绑定任务、父子关系和代次。`completeTask` 在窗口线程核对交付条件，丢弃过期读取。事务按实际结果结算。
-5. **发布**。`Commit`（`internal/cmdkernel/execution.go`）核对来源、仓库、工作树、页面实例和请求代次，以及效果是否在结果合同内，再一次性替换状态并留下回执。
+5. **发布**时，`Commit`（`internal/cmdkernel/execution.go`）核对来源、仓库、工作树、页面实例和请求代次，以及效果是否在结果合同内，再一次性替换状态并留下回执。
 
 `commandschema` 校验原始 JSON 的字段、类型和大小。`commandInput` 只保留原文、字段是否出现、仓库和页面地址，以及判定页面要求的 `panel`、`scope` 和 `kind`。登记的请求类型负责业务参数。`cmdexec.Payload` 为内部提交提供共同的类型约束。表单和组合调用通过登记的策略取得默认值、候选、目标要求和预览范围。
 
@@ -321,7 +321,9 @@ flowchart LR
 
 `App.queryAutomation` 把请求交给 `feature/cli` 的方法表。`automation` 先校验协议。本机对象请求走独立入口，其他本机请求在界面线程固定简写所指的目标，再按方法选择读取器。`automation_routes.go` 只登记方法和摘要函数。需要可变状态的读取器回到界面线程，后台读取使用已绑定的执行器和独立目标。
 
-当前全部命令见自动生成的[命令合同](command-contracts.md)。入口、分派和写入位置由 `internal/commandaudit` 检查，人工审查的原因保存在 `reviews.json`。规则适用于 `app`、`internal/cmdkernel`、`internal/cmdexec` 和 `internal/feature/` 下的功能包，范围由 `appsource.Owns` 决定。
+[命令合同](command-contracts.md) 由功能声明与运行时清单对照生成。`internal/commandaudit` 检查受理、登记、查询、任务和写入位置。审查追踪声明中的具名实现以及 `registeredFeatures` 对真实功能包的绑定。应用测试另对照每条运行时命令的处理器、目标、撤销和状态合同。逐项审查的理由保存在 `reviews.json`。
+
+[结构检查](../internal/structure) 对生产源码检查导入方向。Go 的私有声明限制外部访问，依赖检查也拒绝通过导出的函数、嵌入方法或子包跨功能调用。文件与字段表中的功能名必须与实际包名一致，另有四个共用归属 `app`、`kernel`、`page`、`text`。所有登记文件和功能留在宿主的文件都逐函数审查。
 
 ## 状态归属
 

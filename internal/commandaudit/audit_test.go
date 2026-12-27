@@ -38,10 +38,6 @@ import u "github.com/egoist/mygo/ui"
 func render(c *u.Context) {
  if report.Open { a.invokeCommand("demo.open", "button", args) }
 }
-func exampleCommandDefinitions() []definition {
- def := func(id, title string) definition { return definition{ID:"demo."+id} }
- return []definition{def("open", "Open")}
-}
 `
 
 func writeSource(t *testing.T, root, name, source string) {
@@ -90,13 +86,17 @@ func reviewed(r Report) Policy {
 }
 
 func TestReviewGateRejectsNewOrChangedInteractions(t *testing.T) {
-	root := t.TempDir()
-	writeSource(t, root, "view.go", fixture)
-	r, err := Scan(root)
-	if err != nil {
-		t.Fatal(err)
+	declaration := strings.Replace(sampleFeature, "sample.open", "demo.open", 1)
+	scan := func(view, commands string) Report {
+		t.Helper()
+		r, _ := scanFeature(t, map[string]string{
+			samplePath("view.go"):               view,
+			"internal/feature/sample/sample.go": commands,
+		})
+		return r
 	}
-	if len(r.Functions) != 2 || len(r.Commands) != 1 || r.Commands[0].ID != "demo.open" {
+	r := scan(fixture, declaration)
+	if len(r.Functions) != 4 || len(r.Commands) != 1 || r.Commands[0].ID != "demo.open" {
 		t.Fatalf("unexpected fixture inventory: %+v", r)
 	}
 	p := reviewed(r)
@@ -106,17 +106,17 @@ func TestReviewGateRejectsNewOrChangedInteractions(t *testing.T) {
 	for _, tc := range []struct{ name, source string }{
 		{"existing-intent-direct-write", strings.Replace(fixture, `a.invokeCommand("demo.open", "button", args)`, `a.settings = true`, 1)},
 		{"new-event-function", fixture + "\nfunc newlyAdded() { if button.Clicked() { a.settings = true } }\n"},
-		{"new-command", strings.Replace(fixture, `def("open", "Open")`, `def("open", "Open"), def("new", "New")`, 1)},
+		{"new-command", strings.Replace(declaration, `{feature.NewCommand(`, `{feature.NewCommand(feature.Definition{ID:"demo.new",Title:"New", Admission:feature.AdmitResolved,Availability:rules,State:StateID,Result:feature.ResultAuxiliary},prepare),feature.NewCommand(`, 1)},
 		{"new-context-function", fixture + "\nfunc another(c *u.Context) { helper() }\n"},
 		{"native-menu-factory", fixture + "\nfunc menuFactory() item { return item{Click: func() { a.settings = true }} }\n"},
 		{"removed-event", strings.Replace(fixture, "func render(c *u.Context)", "func renamed(c *u.Context)", 1)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			writeSource(t, root, "view.go", tc.source)
-			next, err := Scan(root)
-			if err != nil {
-				t.Fatal(err)
+			view, commands := tc.source, declaration
+			if tc.name == "new-command" {
+				view, commands = fixture, tc.source
 			}
+			next := scan(view, commands)
 			if issues := Check(next, p); len(issues) == 0 {
 				t.Fatal("unreviewed change escaped the boundary gate")
 			}
@@ -1519,58 +1519,24 @@ func TestLegacyTaskSettlementAndModelPhaseCannotReturn(t *testing.T) {
 }
 
 func TestRegisteredCommandsRequireConcreteImplementedBindings(t *testing.T) {
-	// The declaration and its contract constants move together in the package tests.
-	const metadata = `package app
- const admitForeground feature.Admission = "foreground"
- const availableObservation feature.AvailabilityID="observation"
- const stateObservation feature.StateID="observation"
- const resultObservation feature.ResultID="observation"
-`
-	registry := `package app
- type commandHandler string
- const handleQuery commandHandler = "query:ui.state"
- const handleAction commandHandler = "workspace"
- type commandUndo string
- const undoNone commandUndo = "none"
- `
-	dispatcher := `package app
- func buildFormalCommandRoutes()map[commandHandler]commandRoute{return map[commandHandler]commandRoute{
- handleAction:typedCommandRoute(workspaceCommand,[]feature.ResultID{resultRepository},(*App).resolveWorkspace,(*App).newWorkspaceExecution,(*App).applyWorkspace,applicationInvocation[workspaceIntent]),
- handleQuery:{results:[]feature.ResultID{resultObservation},accepts:commandIDs("demo.new"),query:func(a *App,before Snapshot,args arguments)(any,*cmdkernel.Error){return before,nil}},
- }}
- `
 	for _, source := range []string{
-		`func newCommandDefinitions(){def("demo.new","No explicit handler")}`,
-		`func newCommandDefinitions(){def("demo.new",handleMissing,"Missing handler")}`,
-		`func newCommandDefinitions(){def("demo.new",handleMetadataOnly,"Unimplemented handler")}`,
-		`func newCommandDefinitions(){def("demo.new",handleEmpty,"Empty branch")}`,
+		strings.Replace(sampleQuery, ",answer)", ",nil)", 1),
+		strings.Replace(sampleQuery, ",answer)", ",missing)", 1),
+		strings.Replace(sampleQuery, ",answer)", ",metadata)", 1) + "\nvar metadata func(Host, Args) (any,*cmdkernel.Error)",
+		strings.Replace(sampleQuery, "{return h.Snapshot(), nil}", "{}", 1),
+		strings.Replace(sampleQuery, "return feature.Feature", "answer:=other; return feature.Feature", 1),
 	} {
-		root := t.TempDir()
-		writeSource(t, root, "command_registry.go", registry+`const handleMetadataOnly commandHandler="metadata-only";const handleEmpty commandHandler="empty"`)
-		writeSource(t, root, "command_routes.go", dispatcher)
-		writeSource(t, root, "new_commands.go", metadata+source)
-		r, err := Scan(root)
-		if err != nil {
-			t.Fatal(err)
-		}
+		r, _ := scanFeature(t, map[string]string{"internal/feature/sample/sample.go": source})
 		if !strings.Contains(strings.Join(Check(r, reviewed(r)), "\n"), "lacks an implemented handler") {
 			t.Fatal("matching reviews hid missing registration", source)
 		}
 	}
-	root := t.TempDir()
-	writeSource(t, root, "command_registry.go", registry)
-	writeSource(t, root, "command_routes.go", dispatcher)
-	writeSource(t, root, "new_commands.go", metadata+`
- func newCommandDefinitions(){def("demo.new",handleQuery,admitForeground,undoNone,contract(availableObservation,stateObservation,resultObservation),"Query state")}`)
-	r, err := Scan(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(r.Commands) != 1 || r.Commands[0].Handler != "query:ui.state" || r.Commands[0].Title != "Query state" {
+	r, _ := scanFeature(t, map[string]string{"internal/feature/sample/sample.go": sampleQuery})
+	if len(r.Commands) != 1 || r.Commands[0].Handler != "feature:demo.new" || r.Commands[0].Title != "Query state" {
 		t.Fatal("handler/title inventory lost declaration", r.Commands)
 	}
 	p := reviewed(r)
-	p.Commands["demo.new"] = CommandReview{Route: "query", Reason: "explicit query", Handler: "query:ui.state", Admission: "foreground", Undo: "none", Availability: "observation", State: "observation", Result: "observation"}
+	p.Commands["demo.new"] = CommandReview{Route: "query", Reason: "explicit query", Handler: "feature:demo.new", Admission: "foreground", Undo: "none", Availability: "observation", State: "observation", Result: "observation"}
 	if issues := Check(r, p); len(issues) != 0 {
 		t.Fatal(issues)
 	}
@@ -1585,7 +1551,7 @@ func TestRegisteredCommandsRequireConcreteImplementedBindings(t *testing.T) {
 		if len(Check(r, p)) == 0 {
 			t.Fatal("contract change bypassed command review", contract)
 		}
-		p.Commands["demo.new"] = CommandReview{Route: "query", Reason: "explicit query", Handler: "query:ui.state", Admission: "foreground", Undo: "none", Availability: "observation", State: "observation", Result: "observation"}
+		p.Commands["demo.new"] = CommandReview{Route: "query", Reason: "explicit query", Handler: "feature:demo.new", Admission: "foreground", Undo: "none", Availability: "observation", State: "observation", Result: "observation"}
 	}
 	p.Commands["demo.new"] = CommandReview{Route: "query", Reason: "stale binding", Handler: "workspace", Admission: "foreground", Undo: "none", Availability: "observation", State: "observation", Result: "observation"}
 	if len(Check(r, p)) == 0 {
@@ -1627,30 +1593,18 @@ func TestRegistryMetadataCannotAcquireBusinessAuthorityOrEscape(t *testing.T) {
 }
 
 func TestRegisteredTargetAndInverseContractsCannotBeOmittedOrReclassified(t *testing.T) {
-	registry := `package app
-type commandHandler string
-const handleQuery commandHandler="query:ui.state"
-const admitForeground feature.Admission="foreground"
-type commandUndo string
-const undoNone commandUndo="none"
-const undoFavorite commandUndo="favorite"
-`
-	for _, declaration := range []string{
-		`def("demo.query",handleQuery,"Missing contracts")`,
-		`def("demo.query",handleQuery,admitMissing,undoNone,"Missing target")`,
-		`def("demo.query",handleQuery,admitForeground,undoMissing,"Missing inverse")`,
-		`def("demo.query",handleQuery,admitForeground,undoFavorite,"Query inverse")`,
+	for _, tc := range []struct{ fields, want string }{
+		{"", "lacks target/undo contracts"},
+		{"Admission: feature.Unknown", "lacks target/undo contracts"},
+		{"Admission: feature.AdmitForeground, Undo: missing", "lacks target/undo contracts"},
+		{"Admission: feature.AdmitForeground, Undo: feature.UndoFavorite", "query registration declares business undo"},
 	} {
-		root := t.TempDir()
-		writeSource(t, root, "command_registry.go", registry)
-		writeSource(t, root, "ui_command_execution.go", `package app
-func (a *App) executeUICommand(d definition){switch d.handler{case handleQuery:result.Data=before;return result}}`)
-		writeSource(t, root, "new_commands.go", "package app\nfunc newCommandDefinitions(){"+declaration+"}")
-		r, err := Scan(root)
-		if err != nil {
-			t.Fatal(err)
+		declaration := strings.Replace(sampleQuery, ", Admission:feature.AdmitForeground", "", 1)
+		if tc.fields != "" {
+			declaration = strings.Replace(declaration, "Availability:rules", "Availability:rules, "+tc.fields, 1)
 		}
-		if !strings.Contains(strings.Join(Check(r, reviewed(r)), "\n"), "registration") {
+		r, _ := scanFeature(t, map[string]string{"internal/feature/sample/sample.go": declaration})
+		if !strings.Contains(strings.Join(Check(r, reviewed(r)), "\n"), tc.want) {
 			t.Fatal("matching review hid missing target/inverse contract", declaration)
 		}
 	}

@@ -78,7 +78,29 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 		fn, _ := decl.(*ast.FuncDecl)
 		routeOwner := routes || typedBridge
 		ast.Inspect(decl, func(n ast.Node) bool {
+			// The host can adapt a registered feature and copy its metadata.
+			// It no longer defines individual commands or query implementations.
+			if call, ok := n.(*ast.CallExpr); ok {
+				if id, ok := call.Fun.(*ast.Ident); ok && id.Name == "def" {
+					issue("uses a retired command declaration")
+				}
+			}
+			if lit, ok := n.(*ast.CompositeLit); ok && len(lit.Elts) > 0 {
+				if id, ok := lit.Type.(*ast.Ident); ok && id.Name == "commandDefinition" && !(fn != nil && (typedBridge && fn.Name.Name == "command" || registry && fn.Name.Name == "commandObservationDefinition")) {
+					issue("declares a command outside its feature")
+				}
+			}
+			if routes {
+				if kv, ok := n.(*ast.KeyValueExpr); ok {
+					if key, ok := kv.Key.(*ast.Ident); ok && (key.Name == "query" || key.Name == "prepare") {
+						issue("constructs a handler outside the feature binding")
+					}
+				}
+			}
 			if id, ok := n.(*ast.Ident); ok {
+				if slices.Contains([]string{"buildFormalCommandRoutes", "typedCommandRoute", "argumentCommandRoute"}, id.Name) {
+					issue("restores a retired route factory")
+				}
 				if slices.Contains(constructors, id.Name) && !routeOwner && (fn == nil || fn.Name != id) {
 					issue("helper captures formal constructor outside registry")
 				}
@@ -88,7 +110,7 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 				if id.Name == "validateCommandTarget" {
 					issue("retired generic target fallback returns")
 				}
-				if slices.Contains([]string{"preparedCommand", "commandInvocation", "prepareTypedCommand", "typedCommandRoute", "argumentCommandRoute"}, id.Name) && !routeOwner && !execution {
+				if slices.Contains([]string{"preparedCommand", "commandInvocation", "prepareTypedCommand"}, id.Name) && !routeOwner && !execution {
 					issue("helper retains typed execution preparation")
 				}
 				if id.Name == "commandRoute" && !routeOwner && !registry && rel != "internal/app/ui_commands.go" {
@@ -110,10 +132,8 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 				if sw, ok := n.(*ast.SwitchStmt); ok && handlerSelector(sw.Tag) {
 					issue("parallel handler switch returns")
 				}
-				if bin, ok := n.(*ast.BinaryExpr); ok && handlerSelector(bin.X) {
-					if id, ok := bin.Y.(*ast.Ident); !ok || id.Name != "handleUndo" {
-						issue("parallel handler selection returns")
-					}
+				if bin, ok := n.(*ast.BinaryExpr); ok && (handlerSelector(bin.X) || handlerSelector(bin.Y)) {
+					issue("parallel handler selection returns")
 				}
 			}
 			return true
@@ -131,76 +151,6 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 				issue("binding imports hidden execution dependency")
 			}
 		}
-	}
-	if routes {
-		ast.Inspect(file, func(n ast.Node) bool {
-			kv, ok := n.(*ast.KeyValueExpr)
-			if !ok {
-				return true
-			}
-			key, ok := kv.Key.(*ast.Ident)
-			if !ok || key.Name != "query" {
-				return true
-			}
-			fn, ok := kv.Value.(*ast.FuncLit)
-			if !ok {
-				issue("query hides callable implementation")
-				return false
-			}
-			parents := map[ast.Node]ast.Node{}
-			var stack []ast.Node
-			ast.Inspect(fn.Body, func(n ast.Node) bool {
-				if n == nil {
-					stack = stack[:len(stack)-1]
-					return true
-				}
-				if len(stack) > 0 {
-					parents[n] = stack[len(stack)-1]
-				}
-				stack = append(stack, n)
-				return true
-			})
-			calls := map[*ast.SelectorExpr]bool{}
-			ast.Inspect(fn.Body, func(n ast.Node) bool {
-				if call, ok := n.(*ast.CallExpr); ok {
-					if s, ok := call.Fun.(*ast.SelectorExpr); ok {
-						calls[s] = true
-					}
-				}
-				return true
-			})
-			ast.Inspect(fn.Body, func(n ast.Node) bool {
-				if call, ok := n.(*ast.CallExpr); ok {
-					if !slices.Contains([]string{"a.sequenceResult", "a.definitionValidation"}, nodePublicationText(call.Fun)) {
-						issue("query invokes non-observation authority")
-					}
-				}
-				if sel, ok := n.(*ast.SelectorExpr); ok {
-					if !slices.Contains([]string{"DomainRaw", "Commands", "Error", "Code", "Message", "RequestID", "Target"}, sel.Sel.Name) && !calls[sel] {
-						issue("query retains a method value or non-projection authority")
-					}
-				}
-				if id, ok := n.(*ast.Ident); ok && id.Name == "a" {
-					if s, ok := parents[id].(*ast.SelectorExpr); !ok || s.X != id {
-						issue("query returns or captures writable owner")
-					}
-				}
-				if assign, ok := n.(*ast.AssignStmt); ok {
-					for _, lhs := range assign.Lhs {
-						switch lhs.(type) {
-						case *ast.SelectorExpr, *ast.IndexExpr:
-							issue("query writes nonlocal state")
-						}
-					}
-				}
-				switch n.(type) {
-				case *ast.FuncLit, *ast.GoStmt, *ast.DeferStmt:
-					issue("query retains callbacks or asynchronous work")
-				}
-				return true
-			})
-			return false
-		})
 	}
 	if routes || typedBridge || availability || contracts {
 		for _, decl := range file.Decls {

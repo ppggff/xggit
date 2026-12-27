@@ -2,7 +2,6 @@ package structure
 
 import (
 	_ "embed"
-	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -17,10 +16,6 @@ var filesText string
 
 //go:embed fields.txt
 var fieldsText string
-
-// Files that still have to move into a feature package. Lower it with every
-// file that leaves; it reaches zero when the division is complete.
-const unsplit = 0
 
 const root = "../.."
 
@@ -84,7 +79,6 @@ func TestEveryHostFileHasAnOwner(t *testing.T) {
 	for _, issue := range CheckFiles(files, hostFiles(t)) {
 		t.Error(issue)
 	}
-	n := 0
 	for _, f := range files {
 		src, err := os.ReadFile(filepath.Join(root, "internal/app", f.Name))
 		if err != nil {
@@ -93,47 +87,17 @@ func TestEveryHostFileHasAnOwner(t *testing.T) {
 		if err := CheckRole(f, src); err != nil {
 			t.Error(err)
 		}
-		if f.Kind == "split" {
-			n++
-		}
-	}
-	if n != unsplit {
-		t.Errorf("%d files still have to move, want %d", n, unsplit)
 	}
 }
 
-// XGGIT_STRUCTURE_LOWER=1 records counts that went down. It never raises one.
 func TestEverySharedFieldHasAnOwner(t *testing.T) {
 	files, fields := tables(t)
 	host, err := appsource.Load(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if os.Getenv("XGGIT_STRUCTURE_LOWER") == "1" {
-		lower(t, files, fields, host)
-		return
-	}
-	for _, issue := range slices.Concat(CheckFields(fields, files, host), CheckCalls(files, host), CheckValues(host), CheckStates(host), CheckServices(host)) {
+	for _, issue := range slices.Concat(CheckFields(fields, files, host), CheckValues(host), CheckStates(host), CheckServices(host)) {
 		t.Error(issue)
-	}
-}
-
-func lower(t *testing.T, files []File, fields []Field, host *appsource.Package) {
-	owners := map[string]string{}
-	for _, f := range files {
-		owners[f.Name] = f.Owner
-	}
-	found := Outside(fields, owners, host)
-	text := fieldsText
-	for _, f := range fields {
-		id := f.Struct + "." + f.Name
-		if n := found[id]; n < f.Outside {
-			row := fmt.Sprintf("%s %s %s %s ", id, f.Owner, f.Class, f.Saved)
-			text = strings.Replace(text, fmt.Sprintf("%s%d\n", row, f.Outside), fmt.Sprintf("%s%d\n", row, n), 1)
-		}
-	}
-	if err := os.WriteFile("fields.txt", []byte(text), 0o644); err != nil {
-		t.Fatal(err)
 	}
 }
 
@@ -180,7 +144,13 @@ func TestNewFilesFieldsAndWritesAreRefused(t *testing.T) {
 			t.Errorf("wrong file role result for %q, got %v", source, err)
 		}
 	}
-	files := []File{{"tag.go", "tag", "split"}, {"app.go", "app", "coordination"}}
+	files := []File{{"tag.go", "tag", "mount"}, {"app.go", "app", "coordination"}}
+	if got := CheckFiles([]File{{"old.go", "tag", "split"}}, []string{"old.go"}); !slices.Equal(got, []string{"unknown kind: old.go split"}) {
+		t.Errorf("unfinished feature in host: %q", got)
+	}
+	if _, err := ParseFields("page.tag tag state Tag 1"); err == nil {
+		t.Error("the table admitted a foreign writer")
+	}
 	if got := CheckFiles(files, []string{"tag.go", "app.go", "extra.go"}); !slices.Equal(got, []string{"new host file has no owner: extra.go"}) {
 		t.Errorf("files %q", got)
 	}
@@ -207,7 +177,7 @@ type savedPage struct { Tag []string; Reading *reading }
 type reading struct { TagX float32 }
 func (p *page) openTag(name string) { p.tag = append(p.tag, name); p.tagVersion.next() }
 `)
-	table := []Field{{"page", "tag", "tag", "state", "Tag,Reading.TagX", 0}, {"page", "tagVersion", "tag", "runtime", "-", 0}, {"page", "Target", "tag", "state", "-", 0}, {"page", "work", "tag", "runtime", "-", 0}}
+	table := []Field{{"page", "tag", "tag", "state", "Tag,Reading.TagX"}, {"page", "tagVersion", "tag", "runtime", "-"}, {"page", "Target", "tag", "state", "-"}, {"page", "work", "tag", "runtime", "-"}}
 	check := func(source string) []string {
 		t.Helper()
 		write("internal/app/app.go", source)
@@ -244,11 +214,6 @@ func (p *page) openTag(name string) { p.tag = append(p.tag, name); p.tagVersion.
 			t.Errorf("%s got %q, want %q", source, got, want)
 		}
 	}
-	table[0].Outside = 1
-	if issues := check("package app\nfunc f(p *page){p.tag=nil}"); !strings.Contains(strings.Join(issues, "\n"), "outside writes cannot be allowed: page.tag") {
-		t.Error("the table admitted a foreign writer", issues)
-	}
-	table[0].Outside = 0
 	for _, class := range []string{"runtime", "content"} {
 		table[0].Class = class
 		if issues := check("package app\n"); !strings.Contains(strings.Join(issues, "\n"), "saves "+class+" instead of state: page.tag") {
@@ -272,11 +237,11 @@ func (p *page) openTag(name string) { p.tag = append(p.tag, name); p.tagVersion.
 	// State embedded in a feature engine needs its own attribution. The
 	// runtime wrapper cannot claim the whole checkpoint.
 	write("internal/feature/work/work.go", "package work\ntype State struct{ shown bool }; type Engine struct { State State; Step int }\n")
-	table = []Field{{"page", "tag", "tag", "state", "Tag,Reading.TagX", 0}, {"page", "tagVersion", "tag", "runtime", "-", 0}, {"page", "Target", "tag", "state", "-", 0}, {"page", "work", "tag", "runtime", "-", 0}}
+	table = []Field{{"page", "tag", "tag", "state", "Tag,Reading.TagX"}, {"page", "tagVersion", "tag", "runtime", "-"}, {"page", "Target", "tag", "state", "-"}, {"page", "work", "tag", "runtime", "-"}}
 	if got := check("package app\n"); !slices.Equal(got, []string{"new shared field has no owner: page.work.State"}) {
 		t.Error("missing state row", got)
 	}
-	table = append(table, Field{"page", "work.State", "tag", "state", "Tag", 0})
+	table = append(table, Field{"page", "work.State", "tag", "state", "Tag"})
 	if got := check("package app\n"); len(got) != 0 {
 		t.Fatal(got)
 	}
@@ -392,30 +357,49 @@ func TestPartsOfAPageUseNothingOfEachOther(t *testing.T) {
 		}
 	}
 	write("go.mod", "module xggit\n\ngo 1.27\n")
-	write("internal/app/history.go", "package app\ntype page struct { row int }\ntype choice struct { id string }\nconst limit = 3\nfunc selected(p *page) int { return p.row }\nfunc (p *page) step() { p.row++ }\n")
-	write("internal/app/open.go", "package app\nfunc open(p *page) { p.step(); selected(p) }\n")
-	write("internal/app/values.go", "package app\nfunc short(id string) string { return id }\n")
-	files := []File{{"history.go", "history", "split"}, {"open.go", "app", "coordination"}, {"values.go", "page", "split"}, {"body.go", "body", "split"}, {"mount.go", "body", "mount"}, {"more.go", "history", "split"}}
-	for _, c := range []struct{ file, source, want string }{
-		{"body.go", `func f() { open(nil); short("") }`, ""},
-		{"body.go", `func f(v struct{ row int }) int { return v.row }`, ""},
-		{"body.go", `func f() { _ = selected }`, "body.go uses selected of history"},
-		{"body.go", `var f choice`, "body.go uses choice of history"},
-		{"body.go", `func f() int { return limit }`, "body.go uses limit of history"},
-		{"body.go", `type own struct{ page }; func f(o *own) { o.step() }`, "body.go uses page of history; body.go uses step of history"},
-		{"mount.go", `func f(p *page) { p.step() }`, ""},
-		{"more.go", `func f(p *page) { p.step() }`, ""},
+	write("internal/feature/history/history.go", `package history
+type Page struct { row int }
+type Choice struct { id string }
+const Limit = 3
+func Selected(p *Page) int { return p.row }
+func (p *Page) Step() { p.row++ }
+`)
+	write("internal/feature/history/more.go", `package history
+func more(p *Page){p.Step()}`)
+	write("internal/text/values.go", `package text
+func Short(id string) string { return id }`)
+	write("internal/app/mount.go", `package app
+import ("xggit/internal/feature/history"; "xggit/internal/text")
+func open(p *history.Page){ p.Step(); history.Selected(p) }
+func mount(p *history.Page){ open(p); text.Short("") }`)
+	write("internal/feature/body/body.go", `package body
+import "xggit/internal/text"
+func short() string {return text.Short("")}
+func row(v struct{row int})int{return v.row}`)
+
+	// Put each violation in a separate subpackage. Even exported names that
+	// compile, including promoted methods and renamed imports, are off limits.
+	var want []string
+	for _, c := range []struct{ name, source string }{
+		{"value", `func f() { _ = h.Selected }`},
+		{"typeuse", `var f h.Choice`},
+		{"constant", `func f() int { return h.Limit }`},
+		{"embedded", `type own struct{ h.Page }; func f(o *own) { o.Step() }`},
+		{"method", `var f = (*h.Page).Step`},
 	} {
-		write("internal/app/"+c.file, "package app\n"+c.source+"\n")
-		host, err := appsource.Load(dir)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got := strings.Join(CheckCalls(files, host), "; "); got != c.want {
-			t.Errorf("%s got %q, want %q", c.source, got, c.want)
-		}
-		if err := os.Remove(filepath.Join(dir, "internal/app", c.file)); err != nil {
-			t.Fatal(err)
-		}
+		dir := "internal/feature/body/" + c.name
+		write(dir+"/use.go", "package "+c.name+"\nimport h \"xggit/internal/feature/history\"\n"+c.source)
+		want = append(want, "xggit/"+dir+" must not import xggit/internal/feature/history")
+	}
+	if _, err := appsource.LoadOwned(dir); err != nil {
+		t.Fatal(err)
+	}
+	graph, err := Imports(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(want)
+	if got := CheckImports(graph); !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }

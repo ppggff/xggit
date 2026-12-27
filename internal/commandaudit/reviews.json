@@ -39050,6 +39050,71 @@
       "kind": "execution",
       "digest": "9788c8797a5a35c2e5005984c414294f67ea7ccac27553a5d940e426dd635a48",
       "reason": "只在工作树、来源、路径和上下文都与当前文档相符时返回显示行，使用已核实的行号校正位置。"
+    },
+    "internal/app/features.go:featureHost.Closing": {
+      "kind": "execution",
+      "digest": "029380db7bd99242d1c1a449190fc8b29649827bf857afa6df5ae5da12ff208d",
+      "reason": "返回窗口关闭状态，供功能放弃已失效的任务，不触发关闭或结算。"
+    },
+    "internal/app/features.go:featureHost.Run": {
+      "kind": "execution",
+      "digest": "2c1d8ae01b312138855b1d22bb1776279fd3a5e1a1cf5fe912f917b91867da80",
+      "reason": "读取当前运行标识，供功能限定请求和视图有效期，不在这里创建命令。"
+    },
+    "internal/app/features.go:featureHost.StateToken": {
+      "kind": "execution",
+      "digest": "cc0aaef79c38846c63d47a61b2b532b774ac8bf82a878c40bf13ae1c22167e69",
+      "reason": "通过窗口现有的状态版本入口取得核对令牌，避免由功能自行拼接版本。"
+    },
+    "internal/app/features.go:featureHost.Text": {
+      "kind": "execution",
+      "digest": "0af2f24ce78671a1cd854f2bf3183c20c34c547af39bcf80068d616b1d1a8c57",
+      "reason": "只将显示文字交给当前窗口的翻译函数，不转交业务对象。"
+    },
+    "internal/app/features.go:observationHost": {
+      "kind": "execution",
+      "digest": "b936ed85e301105e40abca5eae2a50f0709624fb65d4f47bd4fd81d5cf8a63cf",
+      "reason": "仅将四项公共窗口服务交给观察功能，无额外的任务或命令执行权限。"
+    },
+    "internal/app/features.go:registeredFeatures": {
+      "kind": "execution",
+      "digest": "eebe486872b6753efe7b37db172d7566f3563e9ab2a48f0851a7abc07d904f4f",
+      "reason": "逐个把 38 个功能的唯一入口接到对应宿主，按需要传入原仓库、页面、来源与执行前快照，不在登记时执行动作。"
+    },
+    "internal/app/page_kinds.go:*page.behavior": {
+      "kind": "execution",
+      "digest": "485c3a2791b7db99fc446f1f62875a5de00d8c25be090073195b64b2e37a054e",
+      "reason": "按当前页的真实类型取统一登记的行为，不在页面实例上另建分发表。"
+    },
+    "internal/app/page_kinds.go:commitHasDetails": {
+      "kind": "execution",
+      "digest": "d35d42cee05ddc1c8b4403f67b7873b98bf80c170b505eb723fe480405c66a42",
+      "reason": "用实际渲染的详情页的提交标识判断是否已有详情，保留载入中的已有画面。"
+    },
+    "internal/app/page_kinds.go:comparisonHasDetails": {
+      "kind": "execution",
+      "digest": "72841f1aa8040e5925dce9285c01944a3ea3b4c4f5a20ecab24fe4e1ed6be91d",
+      "reason": "仅检查已发布文件树的根节点数，不因询问页面状态发起读取。"
+    },
+    "internal/app/page_kinds.go:hasFileRoots": {
+      "kind": "execution",
+      "digest": "d413f90b1db787f0a23f4b0f67fb111605c8e2518a2e58e5303cc0d03525dc42",
+      "reason": "用当前比较的访问状态和显式端点判断是否显示详情，不改动访问栈。"
+    },
+    "internal/app/page_kinds.go:hasMatches": {
+      "kind": "execution",
+      "digest": "7caad657b79e3f13ef495109ac781f254428c866de5b603faed87c16e409a038",
+      "reason": "读取已发布搜索内容的命中数，等待目标不参与计算。"
+    },
+    "internal/app/page_kinds.go:todoHasDetails": {
+      "kind": "execution",
+      "digest": "84334d1848b04a8544dbef6839c2f0a1dab8fd15c598d28240253c341402344b",
+      "reason": "按 Todo 当前编辑标识与信息面板显隐判断详情可用性，不结束编辑。"
+    },
+    "internal/app/ui_commands.go:commandAction": {
+      "kind": "execution",
+      "digest": "d7bbc8f314652f41b102d01ea04b561c5586b4ec8ebabb7ac52d89cb976abc9c",
+      "reason": "只从正式定义取操作名，未知标识返回空值，不按标识另行分类。"
     }
   },
   "commands": {

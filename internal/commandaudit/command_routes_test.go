@@ -45,35 +45,13 @@ func TestCommandRoutesCannotLeakToUIRestoreOrHelpers(t *testing.T) {
 }
 
 func TestRegisteredLifecycleContractsCannotBeOmittedBehindValidRoute(t *testing.T) {
-	registry := `package app
- type commandHandler string
- const handleQuery commandHandler="query:ui.state"
- const admitForeground feature.Admission="foreground"
- type commandUndo string
- const undoNone commandUndo="none"
- const availableObservation feature.AvailabilityID="observation"
- const stateObservation feature.StateID="observation"
- const resultObservation feature.ResultID="observation"
- `
-	route := `package app
- func buildFormalCommandRoutes()map[commandHandler]commandRoute{return map[commandHandler]commandRoute{
- handleQuery:{results:[]feature.ResultID{resultObservation},accepts:commandIDs("demo.query"),query:func(a *App,before Snapshot,args arguments)(any,*cmdkernel.Error){return before,nil}},
- }}
- `
 	for _, declaration := range []string{
-		`def("demo.query",handleQuery,admitForeground,undoNone,"Missing lifecycle")`,
-		`def("demo.query",handleQuery,admitForeground,undoNone,contract(missingAvailability,stateObservation,resultObservation),"Missing availability")`,
-		`def("demo.query",handleQuery,admitForeground,undoNone,contract(availableObservation,missingState,resultObservation),"Missing state")`,
-		`def("demo.query",handleQuery,admitForeground,undoNone,contract(availableObservation,stateObservation,missingResult),"Missing result")`,
+		strings.Replace(sampleFeature, "Availability: rules, State: StateID, Result: feature.ResultAuxiliary", "", 1),
+		strings.Replace(sampleFeature, "Availability: rules", "Availability: missing", 1),
+		strings.Replace(sampleFeature, "State: StateID", "State: missing", 1),
+		strings.Replace(sampleFeature, "Result: feature.ResultAuxiliary", "Result: missing", 1),
 	} {
-		root := t.TempDir()
-		writeSource(t, root, "command_registry.go", registry)
-		writeSource(t, root, "command_routes.go", route)
-		writeSource(t, root, "new_commands.go", "package app\nfunc definitions(){"+declaration+"}")
-		r, err := Scan(root)
-		if err != nil {
-			t.Fatal(err)
-		}
+		r, _ := scanFeature(t, map[string]string{"internal/feature/sample/sample.go": declaration})
 		issues := strings.Join(Check(r, reviewed(r)), "\n")
 		if strings.Contains(issues, "lacks an implemented handler") || !strings.Contains(issues, "lacks availability/state/effect/task/recovery contracts") {
 			t.Fatal("valid route hid missing lifecycle contract", declaration, issues)

@@ -13,6 +13,7 @@ const sampleFeature = `package sample
 import ("xggit/internal/cmdexec"; "xggit/internal/feature")
 const StateID feature.StateID = "sample"
 const rules feature.AvailabilityID = "sample-open"
+func prepare(h Host, args Args) (feature.Intent[Host], error) {return h.Open(args)}
 func Feature() feature.Feature[Host] { return feature.Feature[Host]{Commands: []feature.Command[Host]{feature.NewCommand(feature.Definition{ID: "sample.open", Title: "Open", Admission: feature.AdmitResolved, Availability: rules, State: StateID, Result: feature.ResultAuxiliary}, prepare)}} }
 `
 
@@ -20,6 +21,16 @@ const sampleSupport = `package feature
 const AdmitResolved Admission = "resolved-target"
 const ResultAuxiliary ResultID = "auxiliary"
 const UndoFavorite Undo = "favorite"
+const AdmitForeground Admission = "foreground"
+const StateObservation StateID = "observation"
+const ResultObservation ResultID = "observation"
+`
+
+const sampleQuery = `package sample
+import ("xggit/internal/feature"; "xggit/internal/cmdkernel")
+const rules feature.AvailabilityID = "observation"
+func answer(h Host, args Args) (any,*cmdkernel.Error){return h.Snapshot(), nil}
+func Feature() feature.Feature[Host] {return feature.Feature[Host]{Commands: []feature.Command[Host]{feature.NewQuery(feature.Definition{ID:"demo.new", Title:"Query state", Admission:feature.AdmitForeground, Availability:rules},answer)}}}
 `
 
 const sampleList = `package app
@@ -31,6 +42,7 @@ func scanFeature(t *testing.T, files map[string]string) (Report, string) {
 	t.Helper()
 	root := t.TempDir()
 	for file, source := range map[string]string{
+		"internal/structure/files.txt":      "features.go app registry\n",
 		"internal/app/command_registry.go":  "package app\nconst undoNone commandUndo = \"none\"\n",
 		"internal/feature/command.go":       sampleSupport,
 		"internal/feature/sample/sample.go": sampleFeature,
@@ -93,6 +105,15 @@ func TestFeatureCommandsCannotBypassTheListOrTheDeclaration(t *testing.T) {
 		{"internal/app/features.go", "package app\nfunc registeredFeatures() []registeredFeature { return nil }", "lacks an implemented handler"},
 		{"internal/app/other.go", "package app\nfunc helper() { _ = bindFeature(sample.Feature(), nil) }", "outside the list"},
 		{"internal/app/features.go", strings.Replace(sampleList, "sample.Feature()", "sample.Other()", 1), "outside the list"},
+		{"internal/app/features.go", strings.Replace(sampleList, "sample.Feature()", "sample.Pages()", 1), "outside the list"},
+		{"internal/app/features.go", strings.Replace(sampleList, "internal/feature/sample", "internal/other/sample", 1), "outside the list"},
+		{"internal/app/features.go", strings.Replace(sampleList, "return []registeredFeature{", "return []registeredFeature{bindFeature(sample.Feature(), other), ", 1), "feature registered twice"},
+		{"internal/app/other.go", "package app\nimport \"xggit/internal/feature/sample\"\nvar extra=sample.Feature", "outside the list"},
+		{"internal/app/other.go", "package app\nfunc outside(){def(\"sample.new\", \"unbound\")}", "registered route"},
+		{"internal/app/other.go", "package app\nfunc extra() commandDefinition { return commandDefinition{UICommandSpec:UICommandSpec{ID:\"sample.new\"}} }", "registered route"},
+		{"internal/app/command_routes.go", "package app\nfunc buildFormalCommandRoutes(){}", "registered route"},
+		{"internal/app/command_routes.go", "package app\nfunc extra(){_=typedCommandRoute}", "registered route"},
+		{"internal/app/command_routes.go", "package app\nfunc extra(){_=route{query:func(){}}}", "registered route"},
 		{"internal/app/other.go", "package app\nfunc helper() { list := registeredFeatures; _ = list }", "outside the list"},
 		{"internal/app/command_availability.go", "package app\nfunc buildCommandAvailabilityProfiles(){_ = registeredFeatures()}", "outside the list"},
 		{"internal/app/command_registry.go", "package app\nfunc commandDefinitionAt(){_ = registeredFeatures()}", "outside the list"},
@@ -144,7 +165,7 @@ func TestApplicationSideOfAFeatureIsReviewed(t *testing.T) {
 			got = append(got, f.Key)
 		}
 	}
-	if want := []string{"internal/app/sample_host.go:plain", "internal/app/sample_pages.go:plain"}; !slices.Equal(got, want) {
+	if want := []string{"internal/app/sample_host.go:plain", "internal/app/sample_old.go:plain", "internal/app/sample_pages.go:plain"}; !slices.Equal(got, want) {
 		t.Fatal(got)
 	}
 	root, err := FindRoot(".")
@@ -155,7 +176,7 @@ func TestApplicationSideOfAFeatureIsReviewed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, want := range map[string]bool{"tag_pages.go": true, "discussion_commands.go": true, "page_state.go": false} {
+	for name, want := range map[string]bool{"features.go": true, "page_kinds.go": true, "tag_pages.go": true, "discussion_commands.go": true, "page_state.go": false} {
 		if files["internal/app/"+name] != want {
 			t.Errorf("%s: expected feature review = %t", name, want)
 		}

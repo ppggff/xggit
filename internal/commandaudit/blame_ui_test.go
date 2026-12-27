@@ -82,18 +82,18 @@ func TestBlameHostRejectsNativeOwnersAndMissingLifecycleFences(t *testing.T) {
 	}
 }
 func TestTypedCommandFactoryDiscoveryDoesNotDependOnFunctionName(t *testing.T) {
-	root := t.TempDir()
-	writeSource(t, root, "base.go", fixture)
-	writeSource(t, root, "arbitrary.go", `package app
- func arbitraryFactoryName()commandDefinition{return commandDefinition{handler:handleReadLifecycle,admission:admitExplicitOwner,undo:undoNone,UICommandSpec:UICommandSpec{ID:"search.columns",Title:"columns"}}}`)
-	r, err := Scan(root)
-	if err != nil {
-		t.Fatal(err)
+	source := strings.Replace(sampleFeature, "sample.open", "search.columns", 1)
+	source = strings.Replace(source, "func Feature() feature.Feature[Host] { return feature.Feature[Host]{Commands: []feature.Command[Host]{", `func Feature() feature.Feature[Host] {return feature.Feature[Host]{Commands:arbitraryFactoryName()}}
+func arbitraryFactoryName() []feature.Command[Host] {return []feature.Command[Host]{`, 1)
+	source = strings.Replace(source, "prepare)}} }", "prepare)} }", 1)
+	r, issues := scanFeature(t, map[string]string{"internal/feature/sample/sample.go": source})
+	if issues != "" {
+		t.Fatal(issues)
 	}
 	found := false
 	for _, command := range r.Commands {
 		if command.ID == "search.columns" {
-			found = command.Handler == "handleReadLifecycle" && command.Admission == "admitExplicitOwner" && command.Undo == "undoNone"
+			found = command.Handler == "feature:search.columns" && command.Admission == "resolved-target" && command.Undo == "none"
 		}
 	}
 	if !found {

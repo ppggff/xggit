@@ -1,291 +1,291 @@
-# Shared field, the feature that owns it, what it holds, where it is saved, and
-# how many writes come from files of other owners. App fields are saved in the
+# Shared field, the feature that owns it, what it holds and where it is saved.
+# Only the owner can write a field. App fields are saved in the
 # workspace file (or in prefs), session fields in its savedSession and the rest
 # in savedPage; Reading.X and Inputs.X are fields of those parts.
 # state: the user's choice. content: read from a source. derived: computed from
 # the two. runtime: belongs to a task or a component.
 # Engine rows cover runtime handles. Their State rows alone own saved fields.
-App.about about state - 0
-App.activity activity runtime - 0
-App.activity.State activity state Panels.Activity 0
-App.activityUI activity runtime - 0
-App.systemDark app derived - 0
-App.tabLayouts app state TabLayouts 0
-App.avatars avatars runtime - 0
-App.clipboardGeneration clipboard runtime - 0
-App.closing app runtime - 0
-App.exportSave app runtime - 0
-App.heap app runtime - 0
-App.notices panels state Notifications 0
-App.openExternal app runtime - 0
-App.openQueue workspace runtime - 0
-App.pageUI app runtime - 0
-App.previewResources body runtime - 0
-App.readerFocus app runtime - 0
-App.renderer app runtime - 0
-App.shellUI app runtime - 0
-App.themeOpen app runtime - 0
-App.uiPost app runtime - 0
-App.win app runtime - 0
-App.error app state - 0
-App.prefs app state prefs 0
-App.sessions app state Sessions,ActiveRepo 0
-App.blameMount blame runtime - 0
-App.blameUI blame runtime - 0
-App.fileCache body content - 0
-App.diagramBudget body runtime - 0
-App.fileBodyMount body runtime - 0
-App.fileBodyUI body runtime - 0
-App.markdownRendered body runtime - 0
-App.visibleMarkdown body runtime - 0
-App.chooseJob app runtime - 0
-App.openJob app runtime - 0
-App.catalog catalog runtime - 0
-App.catalog.State catalog state Panels.Catalog,Panels.PathInput 0
-App.sourceReadings catalog state SourceReadings 0
-App.automation cli runtime - 0
-App.collaboration discussion runtime - 0
-App.collaborationInputMount discussion runtime - 0
-App.collaborationInputRendered discussion runtime - 0
-App.collaborationMountSerial discussion runtime - 0
-App.collaborationUI discussion runtime - 0
-App.inlineCommentMounts discussion runtime - 0
-App.todoFindSerial discussion runtime - 0
-App.comparisonHistoryRead compare runtime - 0
-App.connections connections runtime - 0
-App.connections.State connections state Panels.SSH 0
-App.connectionUI connections runtime - 0
-App.sshTransport kernel runtime - 0
-App.detailMount detail runtime - 0
-App.detailUI detail runtime - 0
-App.messagePanel detail state Panels.Message,Panels.MessageCommit,Panels.MessageX,Panels.MessageY 0
-App.exports export runtime - 0
-App.exports.State export state - 0
-App.externalWindow external runtime - 0
-App.externalWatch external runtime - 0
-App.fileTreeRows files derived - 0
-App.fileTreeMount files runtime - 0
-App.fileTreeUI files runtime - 0
-App.historyRows history derived - 0
-App.branchBudget history runtime - 0
-App.historyMount history runtime - 0
-App.historyReportKey history runtime - 0
-App.historyUI history runtime - 0
-App.historyWake history runtime - 0
-App.bindingFactory kernel runtime - 0
-App.commands kernel runtime - 0
-App.commandBook palette runtime - 0
-App.commandLibrary palette state Panels.CommandLibrary 0
-App.commandPanel palette runtime - 0
-App.sequences sequence runtime - 0
-definitionRuntime.Book palette state Panels.CommandDefinitions 0
-definitionRuntime.store palette runtime - 0
-definitionRuntime.texts palette runtime - 0
-uiCommandPanel.State palette state Panels.Commands 0
-uiCommandPanel.result palette content - 0
-uiCommandPanel.output palette runtime - 0
-uiCommandPanel.lastPoll palette runtime - 0
-sequenceRuntime.history sequence state Panels.CommandSequences 0
-sequenceRuntime.live sequence runtime - 0
-App.taskBinding kernel runtime - 0
-App.taskExecutor kernel runtime - 0
-App.taskSourceID kernel runtime - 0
-App.keyboardUI keyboard runtime - 0
-App.keyboard keyboard state - 0
-App.logs logs runtime - 0
-App.logs.State logs state Panels.Logs,Panels.Diagnostics,Panels.DiagnosticX,Panels.DiagnosticY,Panels.DiagnosticFilter,Panels.DiagnosticSource,Panels.DiagnosticRepository,Panels.DiagnosticKind,Panels.DiagnosticOperation,Panels.DiagnosticAction 0
-App.logsUI logs runtime - 0
-App.clipboard clipboard runtime - 0
-App.navigationFilePickerScene versions runtime - 0
-App.navigationNavigatorScene navigator runtime - 0
-App.navigationUI navigator runtime - 0
-App.navPending navigator state - 0
-App.navigator navigator state Panels.NavigatorQuery,Panels.NavigatorCategory,Panels.NavigatorSelection,Panels.Palette 0
-App.actions operations runtime - 0
-App.operationsUI operations runtime - 0
-App.operations operations runtime - 0
-App.operations.State operations state Panels.Operations,Panels.ActionsList,Panels.ActionResult,Panels.ActionFilter,Panels.ActionExpanded,Panels.ActionRepoOnly 0
-App.commandUI palette runtime - 0
-App.browseUI browse runtime - 0
-App.browse browse runtime - 0
-App.browse.State browse state - 0
-App.restarts restart runtime - 0
-App.searchMount search runtime - 0
-App.searchUI search runtime - 0
-App.settingsReadingScene settings runtime - 0
-App.settingsUI settings runtime - 0
-App.settings settings runtime - 0
-App.settings.State settings state Panels.Settings,Panels.SettingsDraft,Panels.AutoLimitText,Panels.SettingsCategory,Panels.SettingsX,Panels.SettingsY,Panels.Numbers 0
-App.noteManager discussion state - 0
-App.management panels state - 0
-App.navigationSidebarRows sidebar derived - 0
-App.navigationSidebarScene sidebar runtime - 0
-App.tagMount tag runtime - 0
-App.colors theme derived - 0
-App.themes theme runtime - 0
-App.themes.State theme state Panels.ThemeEditor,Panels.ThemeEditorX,Panels.ThemeEditorY 0
-App.themeReadingScene theme runtime - 0
-App.themeUI theme runtime - 0
-App.updates updates runtime - 0
-App.updates.State updates state Panels.Updates 0
-App.updatesUI updates runtime - 0
-App.versions versions runtime - 0
-App.versions.State versions state Panels.VersionFiles 0
-App.resume workspace runtime - 0
-App.saveMu workspace runtime - 0
-App.startup workspace state - 0
-session.pages app state Pages,Active 0
-session.workPages app state WorkPages 0
-session.modules app content - 0
-session.refs app content - 0
+App.about about state -
+App.activity activity runtime -
+App.activity.State activity state Panels.Activity
+App.activityUI activity runtime -
+App.systemDark app derived -
+App.tabLayouts app state TabLayouts
+App.avatars avatars runtime -
+App.clipboardGeneration clipboard runtime -
+App.closing app runtime -
+App.exportSave app runtime -
+App.heap app runtime -
+App.notices panels state Notifications
+App.openExternal app runtime -
+App.openQueue workspace runtime -
+App.pageUI app runtime -
+App.previewResources body runtime -
+App.readerFocus app runtime -
+App.renderer app runtime -
+App.shellUI app runtime -
+App.themeOpen app runtime -
+App.uiPost app runtime -
+App.win app runtime -
+App.error app state -
+App.prefs app state prefs
+App.sessions app state Sessions,ActiveRepo
+App.blameMount blame runtime -
+App.blameUI blame runtime -
+App.fileCache body content -
+App.diagramBudget body runtime -
+App.fileBodyMount body runtime -
+App.fileBodyUI body runtime -
+App.markdownRendered body runtime -
+App.visibleMarkdown body runtime -
+App.chooseJob app runtime -
+App.openJob app runtime -
+App.catalog catalog runtime -
+App.catalog.State catalog state Panels.Catalog,Panels.PathInput
+App.sourceReadings catalog state SourceReadings
+App.automation cli runtime -
+App.collaboration discussion runtime -
+App.collaborationInputMount discussion runtime -
+App.collaborationInputRendered discussion runtime -
+App.collaborationMountSerial discussion runtime -
+App.collaborationUI discussion runtime -
+App.inlineCommentMounts discussion runtime -
+App.todoFindSerial discussion runtime -
+App.comparisonHistoryRead compare runtime -
+App.connections connections runtime -
+App.connections.State connections state Panels.SSH
+App.connectionUI connections runtime -
+App.sshTransport kernel runtime -
+App.detailMount detail runtime -
+App.detailUI detail runtime -
+App.messagePanel detail state Panels.Message,Panels.MessageCommit,Panels.MessageX,Panels.MessageY
+App.exports export runtime -
+App.exports.State export state -
+App.externalWindow external runtime -
+App.externalWatch external runtime -
+App.fileTreeRows files derived -
+App.fileTreeMount files runtime -
+App.fileTreeUI files runtime -
+App.historyRows history derived -
+App.branchBudget history runtime -
+App.historyMount history runtime -
+App.historyReportKey history runtime -
+App.historyUI history runtime -
+App.historyWake history runtime -
+App.bindingFactory kernel runtime -
+App.commands kernel runtime -
+App.commandBook palette runtime -
+App.commandLibrary palette state Panels.CommandLibrary
+App.commandPanel palette runtime -
+App.sequences sequence runtime -
+definitionRuntime.Book palette state Panels.CommandDefinitions
+definitionRuntime.store palette runtime -
+definitionRuntime.texts palette runtime -
+uiCommandPanel.State palette state Panels.Commands
+uiCommandPanel.result palette content -
+uiCommandPanel.output palette runtime -
+uiCommandPanel.lastPoll palette runtime -
+sequenceRuntime.history sequence state Panels.CommandSequences
+sequenceRuntime.live sequence runtime -
+App.taskBinding kernel runtime -
+App.taskExecutor kernel runtime -
+App.taskSourceID kernel runtime -
+App.keyboardUI keyboard runtime -
+App.keyboard keyboard state -
+App.logs logs runtime -
+App.logs.State logs state Panels.Logs,Panels.Diagnostics,Panels.DiagnosticX,Panels.DiagnosticY,Panels.DiagnosticFilter,Panels.DiagnosticSource,Panels.DiagnosticRepository,Panels.DiagnosticKind,Panels.DiagnosticOperation,Panels.DiagnosticAction
+App.logsUI logs runtime -
+App.clipboard clipboard runtime -
+App.navigationFilePickerScene versions runtime -
+App.navigationNavigatorScene navigator runtime -
+App.navigationUI navigator runtime -
+App.navPending navigator state -
+App.navigator navigator state Panels.NavigatorQuery,Panels.NavigatorCategory,Panels.NavigatorSelection,Panels.Palette
+App.actions operations runtime -
+App.operationsUI operations runtime -
+App.operations operations runtime -
+App.operations.State operations state Panels.Operations,Panels.ActionsList,Panels.ActionResult,Panels.ActionFilter,Panels.ActionExpanded,Panels.ActionRepoOnly
+App.commandUI palette runtime -
+App.browseUI browse runtime -
+App.browse browse runtime -
+App.browse.State browse state -
+App.restarts restart runtime -
+App.searchMount search runtime -
+App.searchUI search runtime -
+App.settingsReadingScene settings runtime -
+App.settingsUI settings runtime -
+App.settings settings runtime -
+App.settings.State settings state Panels.Settings,Panels.SettingsDraft,Panels.AutoLimitText,Panels.SettingsCategory,Panels.SettingsX,Panels.SettingsY,Panels.Numbers
+App.noteManager discussion state -
+App.management panels state -
+App.navigationSidebarRows sidebar derived -
+App.navigationSidebarScene sidebar runtime -
+App.tagMount tag runtime -
+App.colors theme derived -
+App.themes theme runtime -
+App.themes.State theme state Panels.ThemeEditor,Panels.ThemeEditorX,Panels.ThemeEditorY
+App.themeReadingScene theme runtime -
+App.themeUI theme runtime -
+App.updates updates runtime -
+App.updates.State updates state Panels.Updates
+App.updatesUI updates runtime -
+App.versions versions runtime -
+App.versions.State versions state Panels.VersionFiles
+App.resume workspace runtime -
+App.saveMu workspace runtime -
+App.startup workspace state -
+session.pages app state Pages,Active
+session.workPages app state WorkPages
+session.modules app content -
+session.refs app content -
 # The selected worktree is restored from repo.Location(), as on pageState.
-session.repo app state Path 0
-session.stashes app content - 0
-session.worktrees app content - 0
-session.moduleJob app runtime - 0
-session.displayName app state - 0
-session.temporary app state Temporary 0
-session.collaborationProjection discussion derived - 0
-session.mergeChanges detail content - 0
-session.external external content - 0
-session.externalJob external runtime - 0
-session.branchWindows history runtime - 0
-session.suspension history runtime - 0
-session.locateJob history runtime - 0
-session.commandEpoch kernel runtime - 0
-session.references app derived - 0
-session.recentJob navigator runtime - 0
-session.workJob navigator runtime - 0
-session.navigation navigator state Trail 0
-session.undo undo state Undo,Redo 0
-session.undoRun undo runtime - 0
-session.versionFilesJob versions runtime - 0
-session.unavailable workspace state - 0
-page.compare compare state ComparisonCommon,ComparisonCompact,ComparisonFileHistory,ComparisonHistoryOpen,ComparisonMetadata,ComparisonOnly,Inputs.ComparisonFind,Inputs.CompareA,Inputs.CompareB 0
-page.compared compare content - 0
-page.blameSource blame runtime - 0
-page.blame blame state BlameLine,BlameRow,Reading.Blame 0
-page.fileBody body state ArtifactKind,DiffContext,FullContext,Reading.Code,Reading.Diff,Reading.SourceDigest,Reading.DiffDigest,Reading.MarkdownX,Reading.MarkdownY,Reading.TOCOpen,Reading.TOCFilter,Reading.ImageX,Reading.ImageY,Reading.DiagramModes,Reading.Zoom,Reading.ImageFit 0
-page.bodyDelivery body runtime - 0
-page.bodyDocumentVersion body runtime - 0
-page.bodyPageLifetime body runtime - 0
-page.bodyReadingVersion body runtime - 0
-page.bodyRepoLifetime body runtime - 0
-page.bodySource body runtime - 0
-page.bodySourceModel body runtime - 0
-page.fileJob body runtime - 0
-page.markdownInstance body runtime - 0
-page.md body runtime - 0
-page.previewResourceError body runtime - 0
-page.previewResources body runtime - 0
-page.readingOptions page state ReadingOptions 0
-page.recordReadingVisit body state - 0
-page.collaborationIndex discussion derived - 0
-page.collaborationList discussion derived - 0
-page.collaborationRows discussion derived - 0
-page.todoFindCache discussion derived - 0
-page.workingCommentLocations discussion derived - 0
-page.collaborationIndexEpoch discussion runtime - 0
-page.locationJob discussion runtime - 0
-page.notes discussion state Collaboration 0
-page.info detail state DetailFocus,Parent,StashPart,InfoOpen,DetailsHidden,Reading.InfoX,Reading.InfoY 0
-page.detail detail runtime - 0
-page.detailDisplayOwner detail runtime - 0
-page.detailJob detail runtime - 0
-page.infoReadingVersion detail runtime - 0
-page.infoSource detail runtime - 0
-page.metadataJob detail runtime - 0
-page.statsJob detail runtime - 0
-page.externalDirty external state - 0
-page.files files state FilesHidden,OpenDirs,FileFilter,AppFilesLayout,AppFilesOrder,TreeCollapsed,OtherFilesMode,Reading.Files,Reading.FilesAnchor,Inputs.FileFilter 0
-page.directoryRead files runtime - 0
-page.filesSource files runtime - 0
-page.treeJob files runtime - 0
-page.avatars avatars content - 0
-page.avatarJob avatars runtime - 0
-page.historySource history runtime - 0
-page.referenceJob history runtime - 0
-page.retryHistory history runtime - 0
-page.queries page state FailedQuery,RequestedQuery 0
-page.historyPageState history runtime - 0
-page.inputsRestored history state - 0
-page.recordHistoryVisit history state - 0
-page.relatedOrigin history state RelatedOrigin 0
-page.commandInstance page runtime - 0
-page.primaryJob page runtime - 0
-page.loadingSnapshot page runtime - 0
-page.observation page runtime - 0
-page.primary page runtime - 0
-page.primaryReady page runtime - 0
-page.refreshPending page runtime - 0
-page.sourceJob page runtime - 0
-page.pageState page state - 0
-page.recordSearch history state - 0
-page.resultIdentity app derived - 0
-page.search search state SearchApplied,AppliedSearch,AppliedSearchRegexp,SearchSubset,Reading.Matches,Reading.MatchesAnchor,Reading.MatchRow,Reading.MatchTarget,Reading.MatchSelected,Reading.MatchSelectedTargets,Reading.SearchX,Reading.SearchY 0
-page.searchJob search runtime - 0
-page.searchPanel search state Inputs.SearchRecordsOpen,Inputs.SearchRecordsFilter 0
-page.searchSource search runtime - 0
-page.searchAdvance history state - 0
-page.sidebarRefOrder sidebar derived - 0
-page.sidebarRows sidebar derived - 0
-page.sidebarRowsProjection sidebar derived - 0
-page.sidebar sidebar state Sidebar 0
-page.sideReading sidebar state Sidebar 0
-page.membership sidebar derived - 0
-page.tag tag state SearchText,Inputs.Text,Reading.TagX,Reading.TagY 0
-page.tagContent tag content - 0
-page.tagSource tag runtime - 0
-pageState.commit page state Commit 0
-pageState.currentPath page state CurrentPath 0
-pageState.file page state - 0
-pageState.mode page state Mode 0
-pageState.preview page state Preview 0
-pageState.ReadingTarget page state Comparison,Scope,Side,SinglePath 0
-pageState.sourcePath page state - 0
-pageState.sourceRev page state SourceRev 0
-pageState.id page state PageID 0
-pageState.kind page state Kind 0
-pageState.onlyFile page state OnlyFile 0
-pageState.repo page state Path 0
-pageState.notice page state Notice 0
-pageState.title page state Title 0
-historyPageState.timeline history state SearchKind,SearchText,SearchRegexp,Inputs.Text,Inputs.Kind,Inputs.Regexp,Inputs.EditingTerm,Inputs.FilterDraft,Inputs.Follow,Query,Inputs.Path,Inputs.Since,Inputs.Until,Inputs.Filters,LoadedCount,Selected,TopCommit,AppliedFilter,Inputs.ConditionsHidden,Inputs.FiltersOpen,Folds,Included,Hidden,ReferenceMode,Inputs.Find,Reading.HistoryCursor,Reading.History,Reading.GraphX,Reading.ConditionX,Reading.ConditionY 0
-historyPageState.filterProgress history runtime - 0
-historyPageState.historyIndex history runtime - 0
-historyPageState.loadedFilter history derived - 0
-historyPageState.historyFindCache history derived - 0
-historyPageState.historyProjection history derived - 0
-historyPageState.enrich history runtime - 0
-historyPageState.filterRunning history runtime - 0
-historyPageState.graphViewport history runtime - 0
-historyPageState.historyConditionReadingVersion history runtime - 0
-historyPageState.historyFindReveal history runtime - 0
-historyPageState.historyFindRevision history runtime - 0
-historyPageState.historyMatchers history derived - 0
-historyPageState.historyFocusSerial history runtime - 0
-historyPageState.historyGraphReadingVersion history runtime - 0
-historyPageState.historyReadingVersion history runtime - 0
-historyPageState.historyRevealAlign history runtime - 0
-historyPageState.historyRevealIndex history runtime - 0
-historyPageState.historyRevealSerial history runtime - 0
-historyPageState.scan history runtime - 0
-historyPageState.historyFindIntent history runtime - 0
-historyPageState.locateConditions history derived - 0
-detailSlot.shown detail derived - 0
-detailSlot.slotWait detail runtime - 0
+session.repo app state Path
+session.stashes app content -
+session.worktrees app content -
+session.moduleJob app runtime -
+session.displayName app state -
+session.temporary app state Temporary
+session.collaborationProjection discussion derived -
+session.mergeChanges detail content -
+session.external external content -
+session.externalJob external runtime -
+session.branchWindows history runtime -
+session.suspension history runtime -
+session.locateJob history runtime -
+session.commandEpoch kernel runtime -
+session.references app derived -
+session.recentJob navigator runtime -
+session.workJob navigator runtime -
+session.navigation navigator state Trail
+session.undo undo state Undo,Redo
+session.undoRun undo runtime -
+session.versionFilesJob versions runtime -
+session.unavailable workspace state -
+page.compare compare state ComparisonCommon,ComparisonCompact,ComparisonFileHistory,ComparisonHistoryOpen,ComparisonMetadata,ComparisonOnly,Inputs.ComparisonFind,Inputs.CompareA,Inputs.CompareB
+page.compared compare content -
+page.blameSource blame runtime -
+page.blame blame state BlameLine,BlameRow,Reading.Blame
+page.fileBody body state ArtifactKind,DiffContext,FullContext,Reading.Code,Reading.Diff,Reading.SourceDigest,Reading.DiffDigest,Reading.MarkdownX,Reading.MarkdownY,Reading.TOCOpen,Reading.TOCFilter,Reading.ImageX,Reading.ImageY,Reading.DiagramModes,Reading.Zoom,Reading.ImageFit
+page.bodyDelivery body runtime -
+page.bodyDocumentVersion body runtime -
+page.bodyPageLifetime body runtime -
+page.bodyReadingVersion body runtime -
+page.bodyRepoLifetime body runtime -
+page.bodySource body runtime -
+page.bodySourceModel body runtime -
+page.fileJob body runtime -
+page.markdownInstance body runtime -
+page.md body runtime -
+page.previewResourceError body runtime -
+page.previewResources body runtime -
+page.readingOptions page state ReadingOptions
+page.recordReadingVisit body state -
+page.collaborationIndex discussion derived -
+page.collaborationList discussion derived -
+page.collaborationRows discussion derived -
+page.todoFindCache discussion derived -
+page.workingCommentLocations discussion derived -
+page.collaborationIndexEpoch discussion runtime -
+page.locationJob discussion runtime -
+page.notes discussion state Collaboration
+page.info detail state DetailFocus,Parent,StashPart,InfoOpen,DetailsHidden,Reading.InfoX,Reading.InfoY
+page.detail detail runtime -
+page.detailDisplayOwner detail runtime -
+page.detailJob detail runtime -
+page.infoReadingVersion detail runtime -
+page.infoSource detail runtime -
+page.metadataJob detail runtime -
+page.statsJob detail runtime -
+page.externalDirty external state -
+page.files files state FilesHidden,OpenDirs,FileFilter,AppFilesLayout,AppFilesOrder,TreeCollapsed,OtherFilesMode,Reading.Files,Reading.FilesAnchor,Inputs.FileFilter
+page.directoryRead files runtime -
+page.filesSource files runtime -
+page.treeJob files runtime -
+page.avatars avatars content -
+page.avatarJob avatars runtime -
+page.historySource history runtime -
+page.referenceJob history runtime -
+page.retryHistory history runtime -
+page.queries page state FailedQuery,RequestedQuery
+page.historyPageState history runtime -
+page.inputsRestored history state -
+page.recordHistoryVisit history state -
+page.relatedOrigin history state RelatedOrigin
+page.commandInstance page runtime -
+page.primaryJob page runtime -
+page.loadingSnapshot page runtime -
+page.observation page runtime -
+page.primary page runtime -
+page.primaryReady page runtime -
+page.refreshPending page runtime -
+page.sourceJob page runtime -
+page.pageState page state -
+page.recordSearch history state -
+page.resultIdentity app derived -
+page.search search state SearchApplied,AppliedSearch,AppliedSearchRegexp,SearchSubset,Reading.Matches,Reading.MatchesAnchor,Reading.MatchRow,Reading.MatchTarget,Reading.MatchSelected,Reading.MatchSelectedTargets,Reading.SearchX,Reading.SearchY
+page.searchJob search runtime -
+page.searchPanel search state Inputs.SearchRecordsOpen,Inputs.SearchRecordsFilter
+page.searchSource search runtime -
+page.searchAdvance history state -
+page.sidebarRefOrder sidebar derived -
+page.sidebarRows sidebar derived -
+page.sidebarRowsProjection sidebar derived -
+page.sidebar sidebar state Sidebar
+page.sideReading sidebar state Sidebar
+page.membership sidebar derived -
+page.tag tag state SearchText,Inputs.Text,Reading.TagX,Reading.TagY
+page.tagContent tag content -
+page.tagSource tag runtime -
+pageState.commit page state Commit
+pageState.currentPath page state CurrentPath
+pageState.file page state -
+pageState.mode page state Mode
+pageState.preview page state Preview
+pageState.ReadingTarget page state Comparison,Scope,Side,SinglePath
+pageState.sourcePath page state -
+pageState.sourceRev page state SourceRev
+pageState.id page state PageID
+pageState.kind page state Kind
+pageState.onlyFile page state OnlyFile
+pageState.repo page state Path
+pageState.notice page state Notice
+pageState.title page state Title
+historyPageState.timeline history state SearchKind,SearchText,SearchRegexp,Inputs.Text,Inputs.Kind,Inputs.Regexp,Inputs.EditingTerm,Inputs.FilterDraft,Inputs.Follow,Query,Inputs.Path,Inputs.Since,Inputs.Until,Inputs.Filters,LoadedCount,Selected,TopCommit,AppliedFilter,Inputs.ConditionsHidden,Inputs.FiltersOpen,Folds,Included,Hidden,ReferenceMode,Inputs.Find,Reading.HistoryCursor,Reading.History,Reading.GraphX,Reading.ConditionX,Reading.ConditionY
+historyPageState.filterProgress history runtime -
+historyPageState.historyIndex history runtime -
+historyPageState.loadedFilter history derived -
+historyPageState.historyFindCache history derived -
+historyPageState.historyProjection history derived -
+historyPageState.enrich history runtime -
+historyPageState.filterRunning history runtime -
+historyPageState.graphViewport history runtime -
+historyPageState.historyConditionReadingVersion history runtime -
+historyPageState.historyFindReveal history runtime -
+historyPageState.historyFindRevision history runtime -
+historyPageState.historyMatchers history derived -
+historyPageState.historyFocusSerial history runtime -
+historyPageState.historyGraphReadingVersion history runtime -
+historyPageState.historyReadingVersion history runtime -
+historyPageState.historyRevealAlign history runtime -
+historyPageState.historyRevealIndex history runtime -
+historyPageState.historyRevealSerial history runtime -
+historyPageState.scan history runtime -
+historyPageState.historyFindIntent history runtime -
+historyPageState.locateConditions history derived -
+detailSlot.shown detail derived -
+detailSlot.slotWait detail runtime -
 # Workspace input state is independent of pending restore and storage handles.
-workspaceRuntime.navigatorSession workspace runtime - 0
-workspaceRuntime.versionFiles workspace runtime - 0
-workspaceRuntime.legacySchema workspace runtime - 0
-workspaceRuntime.persisted workspace runtime - 0
-workspaceRuntime.store workspace runtime - 0
-workspaceRuntime.checkpointTimer workspace runtime - 0
-workspaceRuntime.snapshotBytes workspace runtime - 0
-workspaceRuntime.inputs workspace state Inputs 0
-workspaceRuntime.restoreInputs workspace runtime - 0
-workspaceRuntime.focus workspace state Focus 0
-workspaceRuntime.restoreFocus workspace state Focus 0
-workspaceRuntime.panels workspace runtime - 0
-workspaceRuntime.resumeToken workspace state ResumeToken 0
-workspaceRuntime.blocked workspace runtime - 0
+workspaceRuntime.navigatorSession workspace runtime -
+workspaceRuntime.versionFiles workspace runtime -
+workspaceRuntime.legacySchema workspace runtime -
+workspaceRuntime.persisted workspace runtime -
+workspaceRuntime.store workspace runtime -
+workspaceRuntime.checkpointTimer workspace runtime -
+workspaceRuntime.snapshotBytes workspace runtime -
+workspaceRuntime.inputs workspace state Inputs
+workspaceRuntime.restoreInputs workspace runtime -
+workspaceRuntime.focus workspace state Focus
+workspaceRuntime.restoreFocus workspace state Focus
+workspaceRuntime.panels workspace runtime -
+workspaceRuntime.resumeToken workspace state ResumeToken
+workspaceRuntime.blocked workspace runtime -

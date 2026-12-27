@@ -1,173 +1,89 @@
 package commandaudit
 
 import (
+	"fmt"
 	"go/ast"
 	"go/token"
+	"path"
 	"slices"
-	"strings"
 )
 
-// Concrete handler symbols must be consumed by the actual preparation/query
-// dispatcher. A metadata-only enum entry cannot make a new command executable.
-func collectRegisteredHandlers(out map[string]bool, file *ast.File) {
-	coordinators := map[string]*ast.FuncDecl{}
-	for _, decl := range file.Decls {
-		if fn, ok := decl.(*ast.FuncDecl); ok {
-			coordinators[fn.Name.Name] = fn
-		}
-	}
-	for _, decl := range file.Decls {
-		fn, ok := decl.(*ast.FuncDecl)
-		if !ok || fn.Name.Name != "buildFormalCommandRoutes" {
-			continue
-		}
-		ast.Inspect(fn.Body, func(n ast.Node) bool {
-			lit, ok := n.(*ast.CompositeLit)
-			if !ok {
-				return true
-			}
-			if _, ok := lit.Type.(*ast.MapType); !ok {
-				return true
-			}
-			for _, element := range lit.Elts {
-				kv, ok := element.(*ast.KeyValueExpr)
-				if !ok {
-					continue
-				}
-				key, ok := kv.Key.(*ast.Ident)
-				if !ok {
-					continue
-				}
-				if registeredRouteExpression(kv.Value, coordinators) {
-					out[key.Name] = true
-				}
-			}
-			return false
-		})
+// Join command declarations to their concrete functions and the package list.
+// A definition alone cannot make a command executable.
+type registrations struct {
+	declarations                                 []featureDeclaration
+	functions, bound, ids                        map[string]bool
+	availability, state, result, admission, undo map[string]string
+}
+
+func newRegistrations() *registrations {
+	return &registrations{
+		functions: map[string]bool{}, bound: map[string]bool{}, ids: map[string]bool{},
+		availability: map[string]string{}, state: map[string]string{}, result: map[string]string{}, admission: map[string]string{}, undo: map[string]string{},
 	}
 }
-func registeredRouteExpression(expr ast.Expr, coordinators map[string]*ast.FuncDecl) bool {
-	return registeredRouteExpressionSeen(expr, coordinators, map[string]bool{})
+
+func (s *registrations) collect(r *Report, rel string, file *ast.File, fset *token.FileSet) error {
+	for _, name := range featureBindings(r, rel, file) {
+		if s.bound[name] {
+			r.Violations = append(r.Violations, "feature registered twice: "+name)
+		}
+		s.bound[name] = true
+	}
+	if !featureExecution(rel) {
+		return nil
+	}
+	for _, d := range file.Decls {
+		if fn, ok := d.(*ast.FuncDecl); ok && fn.Recv == nil && fn.Body != nil && len(fn.Body.List) > 0 {
+			s.functions[path.Dir(rel)+"."+fn.Name.Name] = true
+		}
+	}
+	collectRegisteredValues(s.availability, rel, file, "AvailabilityID")
+	collectRegisteredValues(s.state, rel, file, "StateID")
+	collectRegisteredValues(s.result, rel, file, "ResultID")
+	collectRegisteredValues(s.admission, rel, file, "Admission")
+	collectRegisteredValues(s.undo, rel, file, "Undo")
+	for _, c := range featureCommands(r, rel, file, func(p token.Pos) int { return fset.Position(p).Line }) {
+		if s.ids[c.ID] {
+			return fmt.Errorf("duplicate feature command %s", c.ID)
+		}
+		s.ids[c.ID] = true
+		s.declarations = append(s.declarations, c)
+	}
+	return nil
 }
-func registeredRouteExpressionSeen(expr ast.Expr, coordinators map[string]*ast.FuncDecl, seen map[string]bool) bool {
-	if call, ok := expr.(*ast.CallExpr); ok {
-		name, ok := call.Fun.(*ast.Ident)
-		if !ok {
-			return false
+
+func (s *registrations) resolve(r *Report) {
+	for _, d := range s.declarations {
+		c := d.Command
+		owner := featureName(c.File)
+		if !s.bound[owner] || !s.functions[d.implementation] {
+			r.Violations = append(r.Violations, "command registration lacks an implemented handler: "+c.ID+":"+owner)
 		}
-		if len(call.Args) == 0 && !seen[name.Name] {
-			if factory := coordinators[name.Name]; factory != nil && factory.Body != nil && len(factory.Body.List) == 1 {
-				if ret, ok := factory.Body.List[0].(*ast.ReturnStmt); ok && len(ret.Results) == 1 {
-					seen[name.Name] = true
-					return registeredRouteExpressionSeen(ret.Results[0], coordinators, seen)
-				}
-			}
+		c.Handler = "feature:" + c.ID
+		c.Admission = declaredValue(s.admission, c.File, c.Admission)
+		if d.explicitUndo {
+			c.Undo = declaredValue(s.undo, c.File, c.Undo)
+		} else {
+			c.Undo = "none"
 		}
-		if !slices.Contains([]string{"typedCommandRoute", "argumentCommandRoute"}, name.Name) || len(call.Args) != 6 {
-			return false
+		c.Availability = declaredValue(s.availability, c.File, c.Availability)
+		c.State = declaredValue(s.state, c.File, c.State)
+		c.Result = declaredValue(s.result, c.File, c.Result)
+		if c.Availability == "" || c.State == "" || c.Result == "" {
+			r.Violations = append(r.Violations, "command registration lacks availability/state/effect/task/recovery contracts: "+c.ID)
 		}
-		supported := false
-		if id, ok := call.Args[0].(*ast.Ident); ok && id.Name != "nil" {
-			supported = true
+		if !slices.Contains([]string{"foreground", "resolved-target", "explicit-or-foreground"}, c.Admission) || !slices.Contains([]string{"none", "favorite", "filter", "condition", "scope", "close-page"}, c.Undo) {
+			r.Violations = append(r.Violations, "command registration lacks target/undo contracts: "+c.ID)
 		}
-		if c, ok := call.Args[0].(*ast.CallExpr); ok {
-			if id, ok := c.Fun.(*ast.Ident); ok && id.Name == "commandIDs" && len(c.Args) > 0 && !c.Ellipsis.IsValid() {
-				supported = true
-				for _, arg := range c.Args {
-					if literal(arg) == "" {
-						supported = false
-					}
-				}
-			}
+		if d.query != (c.State == "observation") || d.query != (c.Result == "observation") {
+			r.Violations = append(r.Violations, "query registration disagrees with its lifecycle: "+c.ID)
 		}
-		results, ok := call.Args[1].(*ast.CompositeLit)
-		if !supported || !ok || len(results.Elts) == 0 {
-			return false
+		if d.query && c.Undo != "none" {
+			r.Violations = append(r.Violations, "query registration declares business undo: "+c.ID)
 		}
-		for i, prefix := range []string{"resolve", "new", "apply"} {
-			sel, ok := call.Args[i+2].(*ast.SelectorExpr)
-			if !ok || !strings.HasPrefix(sel.Sel.Name, prefix) {
-				return false
-			}
-		}
-		if id, ok := call.Args[5].(*ast.Ident); ok && id.Name == "nil" {
-			return false
-		}
-		return true
+		r.Commands = append(r.Commands, c)
 	}
-	lit, ok := expr.(*ast.CompositeLit)
-	if !ok {
-		return false
-	}
-	prepared, query, accepts, results := false, false, false, false
-	for _, field := range lit.Elts {
-		kv, ok := field.(*ast.KeyValueExpr)
-		if !ok {
-			continue
-		}
-		key, ok := kv.Key.(*ast.Ident)
-		if !ok {
-			continue
-		}
-		if key.Name == "results" {
-			if list, ok := kv.Value.(*ast.CompositeLit); ok && len(list.Elts) > 0 {
-				results = true
-			}
-		}
-		if key.Name == "accepts" {
-			if id, ok := kv.Value.(*ast.Ident); ok {
-				accepts = id.Name != "nil"
-			}
-			if c, ok := kv.Value.(*ast.CallExpr); ok {
-				if id, ok := c.Fun.(*ast.Ident); ok && id.Name == "commandIDs" && len(c.Args) > 0 {
-					accepts = true
-				}
-			}
-		}
-		if key.Name == "query" {
-			fn, ok := kv.Value.(*ast.FuncLit)
-			query = ok && fn.Body != nil && len(fn.Body.List) > 0
-		}
-		if key.Name == "prepare" {
-			id, ok := kv.Value.(*ast.Ident)
-			if !ok {
-				continue
-			}
-			fn := coordinators[id.Name]
-			if fn == nil || fn.Body == nil {
-				continue
-			}
-			typed, resolve := false, false
-			ast.Inspect(fn.Body, func(n ast.Node) bool {
-				if call, ok := n.(*ast.CallExpr); ok {
-					if id, ok := call.Fun.(*ast.Ident); ok && (id.Name == "prepareTypedCommand" || id.Name == "prepareFeatureIntent") {
-						typed = true
-					}
-					if sel, ok := call.Fun.(*ast.SelectorExpr); ok && strings.HasPrefix(sel.Sel.Name, "resolve") {
-						resolve = true
-					}
-				}
-				return true
-			})
-			prepared = typed && resolve
-		}
-	}
-	return results && accepts && prepared != query
-}
-func registeredContract(expr ast.Expr) (availability, state, result string) {
-	call, ok := expr.(*ast.CallExpr)
-	if !ok || len(call.Args) != 3 {
-		return
-	}
-	name, ok := call.Fun.(*ast.Ident)
-	if !ok || name.Name != "contract" {
-		return
-	}
-	values := []*string{&availability, &state, &result}
-	for i, arg := range call.Args {
-		*values[i] = declaredName(arg)
-	}
-	return
 }
 
 func handlerSelector(expr ast.Expr) bool {
@@ -241,8 +157,8 @@ func registrySource(r *Report, rel string, file *ast.File) {
 		})
 		return
 	}
-	allowedFunctions := []string{"init", "valid", "query", "foreground", "info", "mustRegisterCommands", "registerCommands", "cloneCommandDefinition", "commandDefinitionAt", "builtinCommandExists", "commandDefinitions", "commandObservationCount", "commandObservationDefinition", "domainArguments", "findCommand", "commandFormFor"}
-	allowedCalls := append(slices.Clone(allowedFunctions), "buildCommandDefinitions", "buildFormalCommandRoutes", "buildCommandAvailabilityProfiles", "commandDefinitionInfo", "registeredFeatures", "registerInverses", "registerWorkspace", "checkpointParts", "featureHandler", "addStateContracts", "make", "len", "append", "panic", "string")
+	allowedFunctions := []string{"init", "valid", "query", "info", "mustRegisterCommands", "registerCommands", "cloneCommandDefinition", "commandDefinitionAt", "builtinCommandExists", "commandDefinitions", "commandObservationCount", "commandObservationDefinition", "domainArguments", "findCommand", "commandFormFor"}
+	allowedCalls := append(slices.Clone(allowedFunctions), "buildCommandDefinitions", "buildCommandAvailabilityProfiles", "commandDefinitionInfo", "registeredFeatures", "registerInverses", "registerWorkspace", "checkpointParts", "featureHandler", "addStateContracts", "make", "len", "append", "panic")
 	for _, imp := range file.Imports {
 		if imp.Name != nil || !slices.Contains([]string{"fmt", "reflect", "slices", "strings", "xggit/internal/commandschema", featurePackage}, literal(imp.Path)) {
 			r.Violations = append(r.Violations, "registered catalog imports execution authority: "+rel)
@@ -283,7 +199,7 @@ func registrySource(r *Report, rel string, file *ast.File) {
 				allowed = pkg.Name == "commandschema" && (sel.Sel.Name == "BuiltinID" || sel.Sel.Name == "CloneParameters") ||
 					pkg.Name == "feature" && (sel.Sel.Name == "Undo" || sel.Sel.Name == "ValidateParameters") || pkg.Name == "inverseRegistry" && (sel.Sel.Name == "HasPolicy" || sel.Sel.Name == "Policy") || pkg.Name == "fmt" && sel.Sel.Name == "Errorf" || pkg.Name == "strings" && sel.Sel.Name == "TrimSpace" || pkg.Name == "slices" && sel.Sel.Name == "Clone"
 			}
-			allowed = allowed || nodePublicationText(call.Fun) == "d.Definition.Contract.Clone" && len(call.Args) == 0 || slices.Contains([]string{"valid", "Valid", "validate", "clone", "allowsAsync", "query", "foreground", "info"}, sel.Sel.Name)
+			allowed = allowed || nodePublicationText(call.Fun) == "d.Definition.Contract.Clone" && len(call.Args) == 0 || slices.Contains([]string{"valid", "Valid", "validate", "allowsAsync", "query", "info"}, sel.Sel.Name)
 		}
 		if !allowed {
 			r.Violations = append(r.Violations, "registered catalog calls execution or unbounded helper: "+rel)

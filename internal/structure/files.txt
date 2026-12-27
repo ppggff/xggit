@@ -1,7 +1,7 @@
 # Host file, the feature that owns it, and why it is still in internal/app.
-# split: has to move into the owner's package. mount: connects a native
-# component. coordination: one user action, or one mechanism, that spans features. registry: lists
-# the features. "page", "text" and "kernel" are packages shared by features.
+# mount connects native controls. coordination links more than one feature
+# or handles a shared mechanism. registry binds declarations to the application.
+# Owners are feature packages or the shared app, kernel, page and text owners.
 about_host.go about mount
 activity_checkpoint.go activity coordination
 activity_host.go activity mount

@@ -82,8 +82,8 @@ func render(root string) ([]byte, error) {
 		return nil, fmt.Errorf("source/registry command count differs")
 	}
 	var out strings.Builder
-	out.WriteString("# 当前命令注册合同（自动生成）\n\n由实际集中声明、正式typed路线、可用策略和状态/结果合同生成；不要手工同步此清单。运行 `./scripts/go.sh run ./scripts/command-contracts -write` 更新，省略 `-write` 检查漂移。新增交互的状态归属、命令和恢复要求见[功能状态约定](feature-state-contract.md)。\n\n")
-	out.WriteString("查询只观察已加载投影；操作只沿原正式根、原目标与任务发布实际收据。合同不是成功事实，结果以真实receipt/终态为准。共同附带状态只由受限原执行协调者消费；恢复不重放动作。\n\n## 稳定声明与路线\n\n")
+	out.WriteString("# 当前命令注册合同（自动生成）\n\n清单对照各功能的声明与运行时登记生成。运行 `./scripts/go.sh run ./scripts/command-contracts -write` 更新，省略 `-write` 检查差异。新增交互时同步更新[功能状态约定](feature-state-contract.md)。\n\n")
+	out.WriteString("查询只读取已有数据，不改变业务状态。操作沿原请求、目标和任务发布回执。合同说明允许的变更，实际结果以回执和结束状态为准。附带状态由该次执行协调。恢复时不重放操作。\n\n## 稳定声明与路线\n\n")
 	row(&out, "ID", "正式处理器", "目标准入", "逆向", "可用策略", "主要状态", "实际结果")
 	row(&out, "---", "---", "---", "---", "---", "---", "---")
 	for _, c := range report.Commands {
@@ -109,7 +109,7 @@ func render(root string) ([]byte, error) {
 		s := states[id]
 		row(&out, id, strings.Join(s.Owners, ", "), strings.Join(s.Fields, ", "), s.Default, s.Save, s.SaveFailure, s.Restore)
 	}
-	out.WriteString("\n## 实际效果、任务与通知\n\n命名空间以 `.*` 限定领域，核心在交换模型前校验；保存前的明确预检不发布事实。`read`使用原读取取消合同；`transaction`等实际验证/回滚结算。共同附带效果列在每个操作合同中，不能用于建立新用户根。\n\n")
+	out.WriteString("\n## 实际效果、任务与通知\n\n`.*` 允许指定命名空间内的效果。内核在替换模型前校验合同，保存前的预检不产生回执。`read` 按读取任务的取消规则处理，`transaction` 等待验证或回滚完成后再结算。附带效果由原操作发布，不产生新的用户命令。\n\n")
 	row(&out, "合同", "实际效果", "允许任务策略", "任务归属与取消", "结果通知")
 	row(&out, "---", "---", "---", "---", "---")
 	ids = ids[:0]
@@ -121,6 +121,6 @@ func render(root string) ([]byte, error) {
 		r := results[id]
 		row(&out, id, strings.Join(r.Effects, ", "), strings.Join(r.TaskPolicies, ", "), r.Tasks, r.Notification)
 	}
-	out.WriteString("\n用户preset/composite根关联user-sequence-plan、command-definitions与compiled-sequence；只拥有原编译计划sequence屏障，子步骤继续各自注册合同和实际完成前缀。源文本、已保存定义、运行计划及原生输入状态相互独立，恢复不会继续组合。\n")
+	out.WriteString("\n用户预设和组合命令使用 `user-sequence-plan`、`command-definitions` 与 `compiled-sequence`。组合执行协调已经编译的计划，各步骤遵循自己的合同，保留实际完成的进度。源文本、已保存定义、运行计划和原生输入状态相互独立。恢复时不继续执行组合。\n")
 	return []byte(out.String()), nil
 }

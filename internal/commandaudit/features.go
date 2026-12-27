@@ -71,9 +71,8 @@ const sameAs = "="
 // it is reviewed, wherever a feature puts its commands and state.
 func featureExecution(rel string) bool { return featureSupport(rel) || featureName(rel) != "" }
 
-// featureSideFiles are the application files that belong to a feature with a
-// package of its own, by the list the structure check keeps. Each function in
-// them is reviewed: what a feature leaves in the application acts for it.
+// All registration files and all host files owned by a feature are reviewed.
+// A different role in the roster cannot exempt code that acts for a feature.
 func featureSideFiles(root string) (map[string]bool, error) {
 	raw, err := os.ReadFile(filepath.Join(root, "internal/structure/files.txt"))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -85,10 +84,10 @@ func featureSideFiles(root string) (map[string]bool, error) {
 	files := map[string]bool{}
 	for line := range strings.Lines(string(raw)) {
 		fields := strings.Fields(line)
-		if len(fields) != 3 || strings.HasPrefix(line, "#") || fields[2] == "split" {
+		if len(fields) != 3 || strings.HasPrefix(line, "#") {
 			continue
 		}
-		if info, err := os.Stat(filepath.Join(root, "internal/feature", fields[1])); err == nil && info.IsDir() {
+		if info, err := os.Stat(filepath.Join(root, "internal/feature", fields[1])); fields[2] == "registry" || err == nil && info.IsDir() {
 			files["internal/app/"+fields[0]] = true
 		}
 	}
@@ -104,9 +103,17 @@ var commandConstructors = []string{"NewCommand", "NewCopy", "NewExport", "NewLoc
 // definition says.
 const queryConstructor = "NewQuery"
 
+// A declaration has to name a function in the same package. The declaration
+// and the function can be in different files, in either order.
+type featureDeclaration struct {
+	Command
+	implementation      string
+	query, explicitUndo bool
+}
+
 // A feature declares each command in one call of a constructor, so that its
 // listing, availability and preparation can be reviewed together.
-func featureCommands(r *Report, rel string, file *ast.File, line func(token.Pos) int) []Command {
+func featureCommands(r *Report, rel string, file *ast.File, line func(token.Pos) int) []featureDeclaration {
 	issue := func(message string) { r.Violations = append(r.Violations, "feature "+message+": "+rel) }
 	if featureSupport(rel) {
 		for _, decl := range file.Decls {
@@ -138,7 +145,7 @@ func featureCommands(r *Report, rel string, file *ast.File, line func(token.Pos)
 			issue("package is reviewed by its own name")
 		}
 	}
-	var commands []Command
+	var commands []featureDeclaration
 	known := map[ast.Node]bool{}
 	ast.Inspect(file, func(n ast.Node) bool {
 		switch v := n.(type) {
@@ -152,13 +159,17 @@ func featureCommands(r *Report, rel string, file *ast.File, line func(token.Pos)
 				return true
 			}
 			lit, ok := v.Args[0].(*ast.CompositeLit)
-			_, prepared := v.Args[1].(*ast.Ident)
+			impl, prepared := v.Args[1].(*ast.Ident)
 			if !ok || !prepared || nodePublicationText(lit.Type) != "feature.Definition" {
 				issue("command is not declared in one place")
 				return true
 			}
 			known[lit.Type] = true
-			c := Command{Handler: "feature:" + name, Undo: "undoNone", File: rel, Line: line(v.Pos())}
+			c := featureDeclaration{Command: Command{File: rel, Line: line(v.Pos())}, query: nodePublicationText(v.Fun) == "feature."+queryConstructor}
+			// A local variable can shadow a function with the right name.
+			if impl.Obj == nil || impl.Obj.Kind == ast.Fun {
+				c.implementation = path.Dir(rel) + "." + impl.Name
+			}
 			for _, element := range lit.Elts {
 				kv, ok := element.(*ast.KeyValueExpr)
 				if !ok {
@@ -172,6 +183,7 @@ func featureCommands(r *Report, rel string, file *ast.File, line func(token.Pos)
 				case "Admission":
 					c.Admission = declaredName(kv.Value)
 				case "Undo":
+					c.explicitUndo = true
 					c.Undo = declaredName(kv.Value)
 				case "Availability":
 					c.Availability = declaredName(kv.Value)
@@ -181,7 +193,7 @@ func featureCommands(r *Report, rel string, file *ast.File, line func(token.Pos)
 					c.Result = declaredName(kv.Value)
 				}
 			}
-			if nodePublicationText(v.Fun) == "feature."+queryConstructor {
+			if c.query {
 				if c.State != "" || c.Result != "" {
 					issue("query declares a state or result of its own")
 				}
@@ -216,7 +228,11 @@ func featureBindings(r *Report, rel string, file *ast.File) []string {
 	}
 	var bound []string
 	bootstrapped := false
+	imports := map[string]bool{}
 	for _, imp := range file.Imports {
+		if name, ok := strings.CutPrefix(literal(imp.Path), featurePackage+"/"); ok && !strings.Contains(name, "/") && imp.Name == nil {
+			imports[name] = true
+		}
 		if imp.Name != nil && (literal(imp.Path) == featurePackage || strings.HasPrefix(literal(imp.Path), featurePackage+"/")) {
 			r.Violations = append(r.Violations, "feature package is reviewed by its own name: "+rel)
 		}
@@ -250,23 +266,18 @@ func featureBindings(r *Report, rel string, file *ast.File) []string {
 				}
 			}
 		}
-		if list && !plainBindings(fn) {
-			r.Violations = append(r.Violations, "feature joins the application outside the list: "+rel)
+		if list {
+			bindings, ok := listedBindings(fn, imports, known)
+			if !ok {
+				r.Violations = append(r.Violations, "feature joins the application outside the list: "+rel)
+			}
+			bound = append(bound, bindings...)
 		}
 		ast.Inspect(decl, func(n ast.Node) bool {
 			switch v := n.(type) {
-			case *ast.CallExpr:
-				id, ok := v.Fun.(*ast.Ident)
-				if !ok || id.Name != "bindFeature" || !list || len(v.Args) != 2 {
-					return true
-				}
-				call, ok := v.Args[0].(*ast.CallExpr)
-				if !ok || len(call.Args) != 0 {
-					return true
-				}
-				if sel, ok := call.Fun.(*ast.SelectorExpr); ok && slices.Contains([]string{"Feature", "Pages"}, sel.Sel.Name) {
-					known[id] = true
-					bound = append(bound, "feature:"+nodePublicationText(sel.X))
+			case *ast.SelectorExpr:
+				if pkg, ok := v.X.(*ast.Ident); ok && imports[pkg.Name] && v.Sel.Name == "Feature" && !known[v] {
+					r.Violations = append(r.Violations, "feature joins the application outside the list: "+rel)
 				}
 			case *ast.Ident:
 				if known[v] {
@@ -287,19 +298,44 @@ func featureBindings(r *Report, rel string, file *ast.File) []string {
 
 const bindingFile = "internal/app/command_domain_route.go"
 
-// plainBindings reports a list that only binds features, so that nothing
-// changes them on the way.
-func plainBindings(fn *ast.FuncDecl) bool {
-	if len(fn.Body.List) != 1 {
-		return false
+// Only direct entries of the form bindFeature(pkg.Feature(), host) can
+// register a package. Walk the entire body afterward to catch any other use.
+func listedBindings(fn *ast.FuncDecl, imports map[string]bool, known map[ast.Node]bool) ([]string, bool) {
+	if fn.Body == nil || len(fn.Body.List) != 1 {
+		return nil, false
 	}
 	ret, ok := fn.Body.List[0].(*ast.ReturnStmt)
 	if !ok || len(ret.Results) != 1 {
-		return false
+		return nil, false
 	}
 	lit, ok := ret.Results[0].(*ast.CompositeLit)
-	return ok && !slices.ContainsFunc(lit.Elts, func(e ast.Expr) bool {
-		call, ok := e.(*ast.CallExpr)
-		return !ok || callName(call.Fun) != "bindFeature"
-	})
+	if !ok {
+		return nil, false
+	}
+	var names []string
+	for _, elt := range lit.Elts {
+		bind, ok := elt.(*ast.CallExpr)
+		if !ok || len(bind.Args) != 2 || bind.Ellipsis.IsValid() {
+			return nil, false
+		}
+		id, ok := bind.Fun.(*ast.Ident)
+		if !ok || id.Name != "bindFeature" {
+			return nil, false
+		}
+		call, ok := bind.Args[0].(*ast.CallExpr)
+		if !ok || len(call.Args) != 0 {
+			return nil, false
+		}
+		sel, ok := call.Fun.(*ast.SelectorExpr)
+		if !ok || sel.Sel.Name != "Feature" {
+			return nil, false
+		}
+		pkg, ok := sel.X.(*ast.Ident)
+		if !ok || !imports[pkg.Name] {
+			return nil, false
+		}
+		known[id], known[sel] = true, true
+		names = append(names, pkg.Name)
+	}
+	return names, true
 }

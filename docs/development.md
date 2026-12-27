@@ -12,7 +12,16 @@
 python3 scripts/test-release-profile.py
 ```
 
-提交交互改动前运行两项命令边界检查：
+日常调试时先运行改动所在的功能包，再按接入方式选取应用用例。功能规则可以脱离窗口单独测。下面以页面命令为例，先验证目标准备和拒绝条件，再跑页面与旧存档的恢复对照。
+
+```sh
+./scripts/go.sh test ./internal/feature/pages
+./scripts/go.sh test ./internal/app -run '^TestRecorded(PageRestore|OldWorkspace)$'
+```
+
+准备提交时保留完整的回归检查。分析慢用例时用 `./scripts/go.sh test -json` 找出耗时集中的用例，再检查外部进程、等待和夹具准备的开销。嵌套用例的时间计入父用例，统计时只算一层。
+
+提交交互改动前还要运行两项命令边界检查。
 
 ```sh
 ./scripts/go.sh test ./internal/commandaudit
@@ -34,11 +43,16 @@ python3 scripts/test-release-profile.py
 
 搬走的字段改名后，JSON 里的键必须不变：原来不导出的字段导出时带 `json:"-"`，原来导出的字段改名时写明旧键。一个声明在新旧两处都存在时直接报错。
 
-拆分 `app` 期间由 `internal/structure` 的测试守住四件事：包的依赖方向，每个文件有归属且待搬文件数与记录相等，共享字段在归属功能之外的写入次数与记录相等，历史、搜索、快速跳转、侧栏、正文和详情待搬的文件不引用对方的声明。数字只能变小，减少后更新记录。例外是代码换了归属的那一步：原来算功能自己写的，可能变成在功能之外写，这时要在开发记录里写明哪些变大。搬走一个文件，还要删掉 `files.txt` 里它那一行，并把 `structure_test.go` 的 `unsplit` 改小：
+### 功能包和宿主
 
-```sh
-XGGIT_STRUCTURE_LOWER=1 ./scripts/go.sh test ./internal/structure -run SharedField
-```
+在 `internal/feature/<名称>` 编写功能，用唯一的 `Feature()` 接到 `internal/app/features.go` 的 `registeredFeatures`。声明和准备函数可以分文件，准备函数必须是同一个包内有实现的具名函数。用 `feature.NewQuery` 登记查询，其他命令按需要选用 `NewCommand`、`NewCopy`、`NewExport` 或 `NewLocate`。新增声明同时核对公开顺序、参数、可用策略和状态合同。查询只读，不登记撤销。
+
+- 功能不能导入 `app` 或其他功能。把共用的计算移到中立包，需要协调多个功能的动作留给窗口。
+- 在 [files.txt](../internal/structure/files.txt) 登记每个宿主生产文件，文件头说明原生挂载、跨功能协调或登记的具体职责。归属使用功能包名或共享的 `app`、`kernel`、`page`、`text`。功能留在窗口的代码以及所有登记文件都逐函数审查。
+- 在 [fields.txt](../internal/structure/fields.txt) 为共享字段登记唯一的归属、类别与存档位置。只有状态能写存档。没有存档位置时填 `-`。外部代码不得赋值、取可写地址或调用修改方法。
+- 运行 `./scripts/go.sh test ./internal/structure` 检查依赖与归属。新增功能时把包名加入 `owners`，同时在包内写直接测试。登记表、字段归属或命令合同改变时，先用反例证明检查能发现违规。
+
+### 录制与性能
 
 `TestRecorded*` 执行固定的命令序列，把回执、`ui.state` 和存档与 `internal/app/testdata/behavior/` 中的录制逐字节比较，也包括旧存档的恢复。只搬代码时录制不能变。有意改变行为时重新录制，并像代码一样审查差异（`git diff --text`）。`old/` 里的存档是拆分前写下的，不重新生成：
 
