@@ -86,8 +86,17 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 				}
 			}
 			if lit, ok := n.(*ast.CompositeLit); ok && len(lit.Elts) > 0 {
-				if id, ok := lit.Type.(*ast.Ident); ok && id.Name == "commandDefinition" && !(fn != nil && (typedBridge && fn.Name.Name == "command" || registry && fn.Name.Name == "commandObservationDefinition")) {
-					issue("declares a command outside its feature")
+				if id, ok := lit.Type.(*ast.Ident); ok {
+					switch id.Name {
+					case "commandDefinition":
+						if fn == nil || !(typedBridge && fn.Name.Name == "command" || registry && fn.Name.Name == "commandObservationDefinition") {
+							issue("declares a command outside its feature")
+						}
+					case "commandRoute":
+						if !typedBridge || fn == nil || fn.Recv != nil || fn.Name.Name != "bindFeature" {
+							issue("constructs a handler outside the feature binding")
+						}
+					}
 				}
 			}
 			if routes {

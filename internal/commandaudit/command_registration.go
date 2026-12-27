@@ -54,6 +54,13 @@ func (s *registrations) collect(r *Report, rel string, file *ast.File, fset *tok
 }
 
 func (s *registrations) resolve(r *Report) {
+	// Include features that only register observations. Their entry point
+	// belongs to the package named by the list, just like a command.
+	for name := range s.bound {
+		if !s.functions["internal/feature/"+name+".Feature"] {
+			r.Violations = append(r.Violations, "feature registration lacks an implemented handler: "+name+".Feature")
+		}
+	}
 	for _, d := range s.declarations {
 		c := d.Command
 		owner := featureName(c.File)

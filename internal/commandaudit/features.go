@@ -322,6 +322,9 @@ func listedBindings(fn *ast.FuncDecl, imports map[string]bool, known map[ast.Nod
 		if !ok || id.Name != "bindFeature" {
 			return nil, false
 		}
+		if host, ok := bind.Args[1].(*ast.Ident); ok && host.Name == "nil" {
+			return nil, false
+		}
 		call, ok := bind.Args[0].(*ast.CallExpr)
 		if !ok || len(call.Args) != 0 {
 			return nil, false
